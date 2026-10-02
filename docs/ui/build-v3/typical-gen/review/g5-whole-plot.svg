@@ -162,6 +162,10 @@
 <path d="M2.3172 8.1976C2.3172 8.1847 2.2962 8.1741 2.2704 8.1741C2.2446 8.1741 2.2235 8.1847 2.2235 8.1976C2.2235 8.2105 2.2446 8.2211 2.2704 8.2211C2.2962 8.2211 2.3172 8.2105 2.3172 8.1976" stroke-width="0.0035" fill="none"/>
 <path d="M2.2235 8.1979L2.1764 8.1508L2.1454 8.1508" stroke-width="0.0035" fill="none"/>
 <text x="2.1412" y="8.1731" font-family="Calibri, Carlito, sans-serif" font-size="0.07" text-anchor="end" stroke="none">D1</text>
+<line x1="2.2704" y1="5.8851" x2="2.3642" y2="5.9476" stroke-width="0.0035"/>
+<line x1="2.3642" y1="5.9476" x2="2.3642" y2="6.4476" stroke-width="0.0035"/>
+<line x1="2.2704" y1="5.8851" x2="2.4579" y2="5.9476" stroke-width="0.0035"/>
+<line x1="2.4579" y1="5.9476" x2="2.4579" y2="6.4476" stroke-width="0.0035"/>
 <line x1="2.2704" y1="8.2601" x2="2.2235" y2="8.3226" stroke-width="0.0035"/>
 <line x1="2.2235" y1="8.3226" x2="2.2235" y2="9.1976" stroke-width="0.0035"/>
 <line x1="2.2704" y1="8.2601" x2="2.3173" y2="8.3226" stroke-width="0.0035"/>
@@ -259,6 +263,8 @@
 <text x="1.5571" y="8.9795" font-family="Calibri, Carlito, sans-serif" font-size="0.07" text-anchor="middle" stroke="#fff" stroke-width="0.0167" paint-order="stroke" transform="rotate(-90 1.5571 8.9795)">Red</text>
 <text x="1.6508" y="8.5115" font-family="Calibri, Carlito, sans-serif" font-size="0.07" text-anchor="middle" stroke="#fff" stroke-width="0.0167" paint-order="stroke" transform="rotate(-90 1.6508 8.5115)">Black</text>
 <text x="1.6508" y="8.9795" font-family="Calibri, Carlito, sans-serif" font-size="0.07" text-anchor="middle" stroke="#fff" stroke-width="0.0167" paint-order="stroke" transform="rotate(-90 1.6508 8.9795)">Brown</text>
+<text x="2.3854" y="6.1365" font-family="Calibri, Carlito, sans-serif" font-size="0.07" text-anchor="middle" stroke="#fff" stroke-width="0.0167" paint-order="stroke" transform="rotate(-90 2.3854 6.1365)">White</text>
+<text x="2.4792" y="6.1365" font-family="Calibri, Carlito, sans-serif" font-size="0.07" text-anchor="middle" stroke="#fff" stroke-width="0.0167" paint-order="stroke" transform="rotate(-90 2.4792 6.1365)">Green</text>
 <text x="2.2448" y="8.542" font-family="Calibri, Carlito, sans-serif" font-size="0.07" text-anchor="middle" stroke="#fff" stroke-width="0.0167" paint-order="stroke" transform="rotate(-90 2.2448 8.542)">Red</text>
 <text x="2.3385" y="8.542" font-family="Calibri, Carlito, sans-serif" font-size="0.07" text-anchor="middle" stroke="#fff" stroke-width="0.0167" paint-order="stroke" transform="rotate(-90 2.3385 8.542)">Black</text>
 <text x="2.8075" y="8.542" font-family="Calibri, Carlito, sans-serif" font-size="0.07" text-anchor="middle" stroke="#fff" stroke-width="0.0167" paint-order="stroke" transform="rotate(-90 2.8075 8.542)">Red</text>

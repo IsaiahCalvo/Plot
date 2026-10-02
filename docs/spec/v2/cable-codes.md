@@ -13,11 +13,11 @@ Every row is plenum, indoor unless it says otherwise.
 | A1 | Ethernet, Data (CAT 6) | 23AWG, 4 pair | Every IP device: cameras, readers' controllers, speakers, APs, intercoms, sensors | Schneider (SE-011; Galaxy, 550 Madison and Columbia use A1 for CAT 6A) |
 | A4 | Ethernet, Data (CAT 6A) | 23AWG, 4 pair | Any device a job puts on CAT 6A (Wi-Fi APs, for example) | New |
 | C1 | Low voltage power, discrete wiring | 18AWG, 6 conductors | Access control, general | Schneider (SE-011) |
-| D1 | Low voltage power, discrete wiring | 18AWG, 4 conductors | Door outputs (D2, D5, B4), general | Schneider (SE-011) |
+| D1 | Low voltage power, discrete wiring | 18AWG, 4 conductors | Door outputs (D2, D5, B4, G5, T1 alarm), general | Schneider (SE-011) |
 | D2 | Low voltage power, discrete wiring | 22AWG, 8 conductors | General | Schneider (SE-011) |
 | D3 | Alarm bus (keypad, expander), shielded | 18AWG, 4 conductors, shielded | Intrusion alarm | New |
-| E1 | Low voltage power, discrete wiring | 22AWG, 2 conductors | Door relays, general | Schneider (SE-011) |
-| E2 | Low voltage power, discrete wiring | 18AWG, 2 conductors | General | Schneider (SE-011) |
+| E1 | Low voltage power, discrete wiring | 22AWG, 2 conductors | Door relays, dry outputs (T1 valid), general | Schneider (SE-011) |
+| E2 | Low voltage power, discrete wiring | 18AWG, 2 conductors | General, fire alarm interface (T1 FACP) | Schneider (SE-011) |
 | F1 | Low voltage power (intercom, devices) | 16AWG, 2 conductors | Intercom power, device power | Schneider (550 Madison F1) |
 | G1 | RS-485/422 data, audio | 22AWG, 1 pair | Panel and bus wiring | Schneider (SE-011) |
 | G4 | Card reader (OSDP) | 22AWG 1 pair + 18AWG 2 conductors | Access control (SE-011's second reader row) | Schneider (SE-011) |
@@ -43,7 +43,7 @@ Schneider gives each kind of cable a letter and each variant a number: A data, B
 ## Every code in the four Schneider sets
 
 - **SE-011 (Rock Center)**: A1 CAT 6; C1 18/6; D1 18/4; D2 22/8; E1 22/2; E2 18/2; G1 22/1P RS-485; G4 22/1P + 18/2 OSDP reader; L composite; L1 22/1P + 18/2 OSDP reader; L2 22/4 REX; L3 22/2 contact; L4 18/4 lock. Guest-room data set: A1 only.
-- **550 Madison**: A1 CAT 6A; A2 and A3 CAT 5e 25-pair (riser, plenum); B1 24/2P LON; B3 22/1P Infinet; C1 18/6 access reader; D1 18/4 audio; E1 18/2 audio; F1 16/2 power; G1 22/1P, G4 22/2P, G7 18/2P RS-485; H1 RG59 indoor; H4 RG59 outdoor; J1 RG6; K1 22/1P twisted-pair video; L1 22/3P reader; L2 22/4 REX; L3 22/2 contact; L4 18/4 lock or spare; N1 12-strand multimode fiber; N2 12-strand single-mode fiber.
+- **550 Madison**: A1 CAT 6A; A2 and A3 CAT 5e 25-pair (riser, plenum); B1 24/2P LON; B3 22/1P Infinet; C1 18/6 access reader; D1 18/4 audio; E1 18/2 audio; F1 16/2 power; G1 22/1P, G4 22/2P, G7 18/2P RS-485; H1 RG59 indoor; H4 RG59 outdoor; J1 RG6; K1 22/1P twisted-pair video; L1 22/3P reader; L2 22/4 REX; L3 22/2 contact; L4 18/4 lock or spare (the turnstile's valid outputs, which Plot's T1 tags E1); a turnstile FACP pair written "2C#18AWG", no code (Plot's T1: E2); N1 12-strand multimode fiber; N2 12-strand single-mode fiber.
 - **Columbia Site O**: A1 CAT 6A; C1 18/6 access reader; D1 18/4; E1 18/2; G4 22/2P RS-485; L1 22/3P reader; L2 22/4 REX; L3 22/2 contact; L4 18/4 lock.
 - **Galaxy (310 Hudson)**: A1 CAT 6A; B1 18/6 security and sound; D1 18/4 audio; E1 22/2 audio; F1 18/2 power; G1 22/1P RS-485; L1 22/2P OSDP reader (Windy City 415110-OSDP); L2 22/2 REX; L3 22/2 contact; L4 16/2 lock under 250 ft, 14/2 over; composites L, M, N, O, P per door type.
 

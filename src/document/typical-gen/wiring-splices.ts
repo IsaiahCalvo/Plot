@@ -69,10 +69,19 @@ export function drawSpliced(spec: TypicalSpec, plan: WiringPlan, b: Bands, pen: 
   const outs = asm ? drawAssembly(b, pen, asm, conductorX(plan, c, asmColors[0]!), conductorX(plan, c, asmColors[1]!), [netOf(c, asmColors[0]!), netOf(c, asmColors[1]!)], colorText) : [];
   if (!c.inBox) pen.seg(c.id, x, b.cableTop, x, brk, weightOf(c));
   const spareXs: number[] = [];
+  // A cable that starts in the box cuts its spares at its regroup: they rise from it as high as its first splice row.
+  const inBoxTop = c.inBox ? Math.min(conv - SE.fan, ...splices.filter((s) => s.ends.some((e) => e.cable === c.id)).map((s) => rowY(b, s))) : 0;
   shown.forEach((color) => {
     const net = netOf(c, color);
     const xi = conductorX(plan, c, color);
     const mine = mineOf(color);
+    if (isSpare(color) && c.inBox) {
+      // Galaxy B3's lower L2: the exit device's REX takes no power, so Red/Black stop short in the box.
+      pen.path(net, [[x, conv + SE.fan], [xi, conv], [xi, inBoxTop]]);
+      colorText(pen, xi, conv - words, color);
+      spareXs.push(xi);
+      return;
+    }
     if (isSpare(color) && !c.inBox) {
       // Cut in the box: SE-011 A1's spares, Galaxy pages 124 and 132.
       pen.path(net, [[x, brk], [xi, brk + SE.fan], [xi, brk + SE.spare]]);
@@ -108,7 +117,8 @@ export function drawSpliced(spec: TypicalSpec, plan: WiringPlan, b: Bands, pen: 
     pen.seg(net, xi, conv, x, conv + SE.fan);
     colorText(pen, xi, conv - words, color);
   });
-  spareWord(pen, c, spareXs, brk + SE.spare);
+  if (c.inBox) spareWord(pen, c, spareXs, inBoxTop - pt(9));
+  else spareWord(pen, c, spareXs, brk + SE.spare);
   // A cable that lands nowhere below the box stops there.
   if (!c.conductors.some((k) => k.to.length)) return x;
   const side = tickSide(plan.columns, c.id, c.tickSide);
