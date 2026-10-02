@@ -61,7 +61,8 @@ export function notesListHomeTerminals(spec: TypicalSpec, cable: CableSpec): boo
   if (!pairs.length) return true;
   return (spec.notes?.paragraphs ?? []).some((p) => {
     const text = norm(p);
-    return text.includes(`${cable.code} `) && pairs.every((s) => text.includes(s));
+    // "L4 Red NO, Black COM" or, one line per cable, "L4: Red NO, Black COM".
+    return new RegExp(`(^|\\W)${cable.code.replace(/[^\w]/g, "\\$&")}\\b`).test(text) && pairs.every((s) => text.includes(s));
   });
 }
 
@@ -71,9 +72,11 @@ export function homeTerminalLines(cable: CableSpec): string[] {
   return cable.conductors.filter((k) => map[k.color]).map((k) => `${k.color}: ${map[k.color]}`);
 }
 
-/** "ACM8 Output 1: 3.5 A max", one line per rated port. */
-export function homeRatingLines(cable: CableSpec): string[] {
+/** "ACM8 Output 1: 3.5 A max", one line per rated port; one port without its name ("3.5 A max") when `ports` is false. */
+export function homeRatingLines(cable: CableSpec, ports = true): string[] {
   const seen = new Map<string, number>();
   for (const r of Object.values(cable.homeRatings ?? {})) seen.set(r.port, Math.max(seen.get(r.port) ?? 0, r.mA));
-  return [...seen].map(([port, mA]) => `${port}: ${mA >= 1000 ? `${+(mA / 1000).toFixed(2)} A` : `${mA} mA`} max`);
+  const amps = (mA: number) => `${mA >= 1000 ? `${+(mA / 1000).toFixed(2)} A` : `${mA} mA`} max`;
+  if (!ports && seen.size === 1) return [amps([...seen.values()][0]!)];
+  return [...seen].map(([port, mA]) => `${port}: ${amps(mA)}`);
 }

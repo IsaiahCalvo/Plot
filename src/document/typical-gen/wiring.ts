@@ -98,7 +98,8 @@ export function wiringDiagram(spec: TypicalSpec): WiringOut {
       );
     }
     if (c.label) labels.push(...labelBox(x, b.labelTop, c.label, c.labelH !== undefined ? pt(c.labelH) : labelH, spec.context.kind === "door" ? "bottom" : "middle").prims);
-    pen.prims.push(...cableTick(x + pt(c.tagDx ?? 0), b.tagTop, c.code, c.topTickSide === "right" ? 1 : -1));
+    // A supply box's run is tagged where it leaves the box (Galaxy B5), so not again at the junction box top.
+    if (!supply) pen.prims.push(...cableTick(x + pt(c.tagDx ?? 0), b.tagTop, c.code, c.topTickSide === "right" ? 1 : -1));
   });
   if (spec.labelLegend && homes.length) {
     // SE-011: next to the label box on a one-cable typical, further out on the door (28.35 pt).

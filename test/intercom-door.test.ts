@@ -43,10 +43,11 @@ describe("A9 main-entrance intercom door", () => {
     expect(A9.notes!.paragraphs[0]).toContain("Paired to a Verkada door");
   });
 
-  it("lands the built-in reader's RS-485 on the reader block, Red/Black spare", () => {
+  it("lands the built-in reader's RS-485 and GND on the reader block, Red spare (TD53 install guide p.21)", () => {
     expect(trace("L1", "White")).toBe("Access Control Panel A → L1 White → Video Intercom RS-485 A-");
     expect(trace("L1", "Green")).toBe("Access Control Panel B → L1 Green → Video Intercom RS-485 B+");
-    expect(cable("L1").conductors.filter((k) => k.spare).map((k) => k.color)).toEqual(["Red", "Black"]);
+    expect(trace("L1", "Black")).toBe("Access Control Panel − → L1 Black → Video Intercom GND");
+    expect(cable("L1").conductors.filter((k) => k.spare).map((k) => k.color)).toEqual(["Red"]);
   });
 
   it("keeps A6's door: strike wet on NO and COM, contact on DPI, REX on REX1", () => {

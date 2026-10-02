@@ -62,8 +62,16 @@ describe("lock power supply at the home end of L4", () => {
       expect(words).toContain("OUTPUT 1");
       expect(words).toContain("NC");
       expect(words).toContain("COM");
-      expect(words).toContain("Altronix, AL600ULACM");
-      expect(words).toContain("ACM8 Output 1: 3.5 A max");
+      expect(words).toContain("AL600ULACM");
+      expect(words).toContain("3.5 A max");
+      // Schneider's screw terminals, 6.75 pt apart, and no name line longer than the box is tall.
+      const screws = w.prims.filter((p): p is Extract<Prim, { t: "circle" }> => p.t === "circle" && p.tag === "screwTerminal");
+      expect(screws).toHaveLength(2);
+      expect((screws[1]!.cx - screws[0]!.cx) * 72).toBeCloseTo(6.75, 2);
+      const names = texts(w.prims).filter((t) => t.tag === "homeName");
+      for (const t of names) expect(textWidth(t.s, t.size) * 72).toBeLessThanOrEqual(Math.max(33, box!.h * 72) + 3);
+      // L4 is tagged twice, as every other run: under the supply and at the lock.
+      expect(texts(w.prims).filter((t) => t.tag === "cableCode" && t.s === "L4")).toHaveLength(2);
       // Red lands on NC, Black on COM: each conductor rises to its own pin.
       const red = w.segments.filter((s) => s.net === "L4#0" && s.y1 < w.junctionBox!.y);
       const black = w.segments.filter((s) => s.net === "L4#1" && s.y1 < w.junctionBox!.y);
