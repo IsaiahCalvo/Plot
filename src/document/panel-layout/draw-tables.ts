@@ -1,6 +1,7 @@
 import { mAText, powerBudget, type BudgetRow } from "./budget.ts";
 import type { Landing, PanelBuild } from "./build.ts";
 import type { Table } from "./draw-kit.ts";
+import { distributionName } from "./names.ts";
 
 /**
  * The tables a panel sheet carries: the Termination Schedule (which board and
@@ -18,7 +19,11 @@ function typicalText(landing: Landing, sheetOf: SheetOf): string {
 }
 
 function lockText(landing: Landing): string {
-  if (landing.lockOutput) return `${landing.lockOutput.supply.tag} ${landing.lockOutput.supply.product.outputWord} ${landing.lockOutput.output}`;
+  if (landing.lockOutput) {
+    const { supply, output } = landing.lockOutput;
+    const on = supply.product.distribution ? distributionName(supply.tag) : supply.tag;
+    return `${on} ${supply.product.outputWord} ${output}`;
+  }
   if (!landing.board) return "";
   const spec = landing.door.wiring;
   const lock = !spec || spec.parts.some((p) => ["strike", "lock", "maglock", "exitDevice"].includes(p.kind));

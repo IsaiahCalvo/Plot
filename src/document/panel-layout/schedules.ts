@@ -40,7 +40,7 @@ export function boardRows(builds: readonly PanelBuild[], detail: DetailOf): stri
       if (!builtIn && !p.module) output += 1;
       const addr = p.addressSwitches ? addressText(++address, p.addressSwitches) : /M2150-\dDC$/.test(p.model) ? "5 (link center and right pins)" : "N/A";
       const ports = b.landings.filter((l) => l.board === x).length;
-      const jumpers = p.model.endsWith("LP1502") ? "J7 PASS (12 VDC in); J5 EOL on the last SIO unit" : p.model.endsWith("MR52") ? "J1 PT (12 VDC in); J4 EOL on the last unit only" : "";
+      const jumpers = p.model.endsWith("LP1502") ? "J7 PASS (12 VDC in); J5 EOL on (bus end)" : p.model.endsWith("MR52") ? "J1 PT (12 VDC in); J4 EOL on only at the bus's last unit" : "";
       const notes = [p.module ? "Mounted on the controller" : "", jumpers, ports ? `${ports} ${ports === 1 ? "door" : "doors"}` : ""].filter(Boolean).join(". ");
       return [where(b), builtIn ? verkadaBoxTag(b, x) : b.panel.tag, boardName(b, x), `${p.maker} ${p.model}`, detail(b, b.landings.filter((l) => l.board === x)), powered, builtIn || p.module ? "N/A" : String(output), addr, notes];
     });

@@ -44,7 +44,8 @@ export function packWall(items: readonly GearItem[]): { sheets: number; placed: 
       if (x + w > right) { ok = false; break; }
       placed.push({ item, x, y, lane: 0 });
       colW = Math.max(colW, w);
-      y += h + GAP;
+      // A box too small for its words prints them under it: leave room so the next box clears them.
+      y += h + GAP + (wordsInside(item) ? 0 : 1.5);
     }
     closeColumn();
     last = placed;
@@ -58,6 +59,15 @@ export const sizeText = (g: GearItem) => `${inch(g.size.h)}x${inch(g.size.w)}x${
 
 function fits(s: string, w: number, size = TEXT.body, bold = false): boolean {
   return textWidth(s, size, { bold }) <= w - pt(3);
+}
+
+function wordsOf(g: GearItem): string[] {
+  return [g.tag, g.kind === "rack" ? g.label : g.partNumber, g.byOthers ? "(by others)" : ""].filter(Boolean);
+}
+
+function wordsInside(g: GearItem): boolean {
+  const w = g.size.w * R;
+  return wordsOf(g).every((s, k) => fits(s, w, TEXT.body, k === 0)) && g.size.h * R > pt(30);
 }
 
 /** Boxes the EC wires to 120 VAC: supplies, enclosures and powered controllers; not PoE boxes or line-cord gear. */
@@ -75,8 +85,8 @@ function enclosure(p: Placed, x0: number, y0: number, key: number | undefined): 
   const nx = first ? cx : x0 + p.lane * R; // a lower box runs up the gap right of its column
   for (const dx of [-R, R]) out.push({ t: "line", x1: nx + dx, y1: first ? y : y + pt(4), x2: nx + dx, y2: y0 + (MARGIN + TROUGH) * R, w: WEIGHT.thin, tag: "nipple" });
   if (!first) for (const dy of [pt(3), pt(5)]) out.push({ t: "line", x1: x + w, y1: y + dy, x2: nx + (dy === pt(3) ? R : -R), y2: y + dy, w: WEIGHT.thin, tag: "nipple" });
-  const words = [g.tag, g.kind === "rack" ? g.label : g.partNumber, g.byOthers ? "(by others)" : ""].filter(Boolean);
-  const inside = words.every((s, k) => fits(s, w, TEXT.body, k === 0)) && h > pt(30);
+  const words = wordsOf(g);
+  const inside = wordsInside(g);
   if (inside) {
     words.forEach((s, k) => out.push({ t: "text", x: cx, y: y + pt(7 + k * 6), s, size: TEXT.body, anchor: "middle", bold: k === 0, tag: "gearWords" }));
     if (fits(sizeText(g), w) && h > pt(44)) out.push({ t: "text", x: cx, y: y + h - pt(3), s: sizeText(g), size: TEXT.body * 0.8, anchor: "middle", tag: "gearSize" });

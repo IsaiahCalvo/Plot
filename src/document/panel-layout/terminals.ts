@@ -24,7 +24,7 @@ function mercury(code: string, color: string, port: number): string | undefined 
 /** AMAG per-door words as LifeSafety Power's AMAG ProWire companion draws the 8DBC (P03-063 p14-16): READER, DOOR I/P. */
 function amag(code: string, color: string): string | undefined {
   const map: Record<string, Record<string, string>> = {
-    L1: { Red: "12V", Black: "0V", White: "TX+", Green: "TX-" },
+    L1: { Red: "12V", Black: "0V", White: "TX-", Green: "TX+" },
     L3: { Red: "DR+", Black: "DR-", White: "DR+", Green: "DR-" },
     L2: { White: "EX+", Green: "EX-" },
   };
