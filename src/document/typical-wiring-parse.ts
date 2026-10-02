@@ -87,7 +87,21 @@ function parseConductor(value: unknown): Conductor | null {
 function parseCable(value: unknown): CableSpec | null {
   if (!isRecord(value) || !str(value.id)) return null;
   const conductors = (Array.isArray(value.conductors) ? value.conductors : []).map(parseConductor).filter((c): c is Conductor => c !== null);
-  return { ...(value as unknown as CableSpec), code: str(value.code) ?? String(value.id), conductors };
+  return { ...(value as unknown as CableSpec), code: str(value.code) ?? String(value.id), conductors, ...plugOf(value) };
+}
+
+/**
+ * A cord's plug end: `plugTo: "SNS"` (the part's first jack), `"SNS:IN"` or
+ * `{ part: "SNS", terminal: "IN" }` (that jack), or `plugTo` and `plugJack` apart.
+ */
+function plugOf(value: Record<string, unknown>): Partial<CableSpec> {
+  const raw = value.plugTo;
+  const jack = str(value.plugJack);
+  if (isRecord(raw) && str(raw.part)) return { plugTo: String(raw.part), ...(str(raw.terminal) ?? jack ? { plugJack: str(raw.terminal) ?? jack } : {}) };
+  if (typeof raw !== "string") return {};
+  const at = /^([A-Za-z0-9_-]+):(.+)$/.exec(raw);
+  if (at) return { plugTo: at[1]!, plugJack: at[2]!.trim() };
+  return jack ? { plugTo: raw, plugJack: jack } : { plugTo: raw };
 }
 
 /** A Typical's wiring from a file, in today's shape; null when it is not wiring at all. */

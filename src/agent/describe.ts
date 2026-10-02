@@ -85,6 +85,7 @@ export function wiringView(spec: TypicalSpec) {
       product: part.productId,
       byOthers: part.byOthers ?? false,
       ...(part.drawMa ? { drawMa: part.drawMa } : {}),
+      ...(part.poe ? { poe: part.poe } : {}),
       terminals: part.terminals.map((t) => `${t.name}${t.role ? ` [${t.role}${t.contact ? ` ${t.contact}` : ""}]` : " [no role]"}${t.lead ? ` (${t.lead} lead)` : ""}`),
     })),
     cables: spec.cables.map((cable) => ({
@@ -92,7 +93,7 @@ export function wiringView(spec: TypicalSpec) {
       code: cable.code,
       home: cable.home ?? null,
       conductors: cable.conductors.map((c) => `${c.color} -> ${c.to.length ? c.to.map((r) => `${r.part}.${r.terminal}`).join(" + ") : c.spare ? "spare" : "nowhere"}`),
-      ...(cable.plugTo ? { plugTo: cable.plugTo } : {}),
+      ...(cable.plugTo ? { plugTo: cable.plugJack ? `${cable.plugTo}:${cable.plugJack}` : cable.plugTo } : {}),
     })),
     jumpers: (spec.jumpers ?? []).map((j) => `${j.a.part}.${j.a.terminal} = ${j.b.part}.${j.b.terminal}`),
   };

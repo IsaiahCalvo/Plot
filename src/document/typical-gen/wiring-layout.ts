@@ -2,6 +2,7 @@ import { TEXT, pt, textWidth, wrap, type Box } from "./geometry.ts";
 import { partById } from "./parts.ts";
 import { SE } from "./se011.ts";
 import type { CableSpec, PartSpec, TermRef, Terminal, TypicalSpec } from "./types.ts";
+import { isPortPanel, portPanelLayout } from "./port-panel.ts";
 
 /**
  * Where everything in a wiring diagram goes, before any line is drawn.
@@ -161,10 +162,12 @@ function placeRow(spec: TypicalSpec, parts: PartSpec[], x0: number): DeviceSlot[
     const prev = parts[i - 1];
     if (prev) x += gaps?.[i - 1] !== undefined ? pt(gaps[i - 1]!) : leads(prev) && leads(part) ? LEAD_GAP : DEVICE_GAP;
     const pitch = pitchFor(spec, part);
-    const terminals = shownTerminals(spec, part);
+    // A jack device that prints its ports (port-panel.ts): every jack and screw, at its own spacing.
+    const panel = isPortPanel(part) ? portPanelLayout(part) : undefined;
+    const terminals = panel ? part.terminals : shownTerminals(spec, part);
     // A measured box holds only the terminals it was measured with; a grown part falls back to the generator's pitch.
     const fixed = part.boxLayout && part.boxLayout.pins.length >= part.terminals.length ? part.boxLayout : undefined;
-    const w = fixed ? pt(fixed.w) : deviceWidth(part, terminals, pitch);
+    const w = panel ? panel.w : fixed ? pt(fixed.w) : deviceWidth(part, terminals, pitch);
     const pins = new Map<string, number>();
     const offs = pinOffsets(part, terminals, pitch);
     const span = offs.length ? offs[offs.length - 1]! : 0;
@@ -172,10 +175,10 @@ function placeRow(spec: TypicalSpec, parts: PartSpec[], x0: number): DeviceSlot[
     // A measured box puts each terminal where Schneider does (in the part's own terminal order).
     terminals.forEach((t, i) => {
       const k = part.terminals.indexOf(t);
-      pins.set(t.name, fixed && fixed.pins[k] !== undefined ? x + pt(fixed.pins[k]!) : start + offs[i]!);
+      pins.set(t.name, panel ? x + panel.pins.get(t.name)! : fixed && fixed.pins[k] !== undefined ? x + pt(fixed.pins[k]!) : start + offs[i]!);
     });
     const slot: DeviceSlot = { part, terminals, box: { x, y: 0, w, h: 0 }, pins };
-    if (part.showAllTerminals) slot.wired = usedTerminals(spec, part);
+    if (part.showAllTerminals || panel) slot.wired = usedTerminals(spec, part);
     x += w;
     return slot;
   });
@@ -195,9 +198,10 @@ export function spreadColumns(wish: { id: string; x: number }[], gap = MIN_COLUM
 export function planWiring(spec: TypicalSpec, left = 0.35): WiringPlan {
   const devices = placeRow(spec, endDevices(spec), left);
   const pinX = (t: TermRef) => devices.find((d) => d.part.id === t.part)?.pins.get(t.terminal);
-  const plugX = (id?: string) => {
+  // A cord into a named jack (CableSpec.plugJack) runs to that jack; else to the box's middle.
+  const plugX = (id?: string, jack?: string) => {
     const d = devices.find((s) => s.part.id === id);
-    return d ? d.box.x + d.box.w / 2 : undefined;
+    return d ? ((jack && d.pins.get(jack)) || d.box.x + d.box.w / 2) : undefined;
   };
   const wish: { id: string; x: number }[] = [];
   const insideParts = spec.parts.filter((p) => p.role === "inEnclosure");
@@ -207,7 +211,8 @@ export function planWiring(spec: TypicalSpec, left = 0.35): WiringPlan {
     if (chained(c)) continue;
     const xs = (c.columnOver ?? landings(c)).map(pinX).filter((x): x is number => x !== undefined);
     // A cord plugs into its device; a cord into a part that feeds another (an outlet) follows that one. A cable with no plug pulls nowhere.
-    const plug = c.plugTo ? (plugX(c.plugTo) ?? plugX(spec.cables.find((d) => d.from === c.plugTo)?.plugTo)) : undefined;
+    const cord = spec.cables.find((d) => d.from === c.plugTo);
+    const plug = c.plugTo ? (plugX(c.plugTo, c.plugJack) ?? plugX(cord?.plugTo, cord?.plugJack)) : undefined;
     if (plug !== undefined) xs.push(plug);
     if (xs.length) wish.push({ id: c.id, x: xs.reduce((a, b) => a + b, 0) / xs.length + pt(c.columnShift ?? 0) });
   }

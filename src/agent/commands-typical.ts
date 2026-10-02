@@ -50,6 +50,22 @@ function patchFrom(args: Args, document: PlotDocument): TypicalPatch {
   return patch as TypicalPatch;
 }
 
+/**
+ * What a wiring file says that the Typical keeps in its own fields: the notes
+ * (numbers and all), the default cable (its home runs' codes the job knows),
+ * and the cable label rule (the first home run's label). --note,
+ * --default-cable and --cable-rule still win.
+ */
+function wordsFromWiring(wiring: TypicalSpec, document: PlotDocument): Partial<TypicalPatch> {
+  const out: Record<string, unknown> = {};
+  if (wiring.notes?.paragraphs.length) out.notes = [...wiring.notes.paragraphs];
+  const known = wiring.cables.filter((c) => c.home).map((c) => c.code).filter((code) => document.cableTypes.some((t) => t.code === code));
+  if (known.length) out.defaultCable = parseCableText(known.join(", "), document.cableTypes);
+  const label = wiring.cables.find((c) => c.home && c.label)?.label;
+  if (label) out.cableLabelRule = label;
+  return out as Partial<TypicalPatch>;
+}
+
 function specOf(typical: Typical): TypicalSpec {
   const spec = typicalGenInput(typical);
   if (!spec) throw new Error(`${typicalCode(typical)} has no wiring yet. Give it one with: plot typical wiring <job> ${typicalCode(typical)} --wiring file.json`);
@@ -62,7 +78,7 @@ export const TYPICAL_COMMANDS: Command[] = [
   {
     name: "typical new",
     usage: `plot typical new <job> --kind ${TYPICAL_KINDS.join("|")} [--family A] [--wiring spec.json | --from-library <code or id>] [--title --subtitle --ingress --egress --fireAlarm --note --cable-rule --default-cable]`,
-    summary: "Add a Typical: blank, drawn from a wiring spec, or copied from the EDC library. The next free number in the family (default: the wiring's own letter).",
+    summary: "Add a Typical: blank, drawn from a wiring spec, or copied from the EDC library. The next free number in the family (default: the wiring's own letter). plot spec presets gives each wiring's kind: a ceiling PoE sensor (context sensor) is --kind misc.",
     run: (ctx, args) => {
       const from = flag(args, "from-library");
       if (from) {
@@ -76,7 +92,7 @@ export const TYPICAL_COMMANDS: Command[] = [
       const wiring = flag(args, "wiring") ? wiringArg(args) : null;
       const id = `typical-${crypto.randomUUID()}`;
       return write(ctx, args, (doc) => {
-        const patch: TypicalPatch = { ...(wiring ? { parts: keyedParts(wiring), drawing: { kind: "generated", generator: "typical-gen", spec: null } } : {}), ...patchFrom(args, doc) };
+        const patch: TypicalPatch = { ...(wiring ? { parts: keyedParts(wiring), drawing: { kind: "generated", generator: "typical-gen", spec: null }, ...wordsFromWiring(wiring, doc) } : {}), ...patchFrom(args, doc) };
         // No --family: the wiring's own letter (a "B4" maglock door stays a B), else the kind's first family.
         const family = flag(args, "family") ?? (/^[A-Z]/.exec(wiring?.code ?? "")?.[0] && TYPICAL_KIND_INFO[kind].families.includes(wiring!.code[0]!) ? wiring!.code[0] : undefined);
         const steps: PlotAction[] = [{ type: "addTypical", kind, family, id, patch }];

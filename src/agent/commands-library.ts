@@ -1,11 +1,12 @@
 import { writeFileSync } from "node:fs";
 import path from "node:path";
 import { builtinWirings } from "../document/circuit/index.ts";
+import { SENSOR_PRESETS } from "../document/typical-gen/presets/sensor-vape.ts";
 import { parseWiring } from "../document/typical-wiring-parse.ts";
 import { savePartToLibrary } from "../document/typicals-library.ts";
 import { typicalCode, typicalHeading } from "../document/typicals.ts";
 import { typicalWiring } from "../document/typical-gen-input.ts";
-import type { PartSpec } from "../document/typical-gen/types.ts";
+import type { PartSpec, TypicalSpec } from "../document/typical-gen/types.ts";
 import { arg, flag, need, readJson, type Args } from "./args.ts";
 import { checkTypicalSpec } from "./check.ts";
 import { wiringView } from "./describe.ts";
@@ -17,14 +18,18 @@ import { read, type Command } from "./command-types.ts";
 import { readVendorArt, vendorArtDir } from "../node/vendor-art.ts";
 
 /** Shipped wirings with unique names: a second "Door A1" (A1 with a Wiegand reader) becomes "Door A1 #2". */
-function presets() {
+function presets(): { name: string; spec: TypicalSpec; use?: string }[] {
   const seen = new Map<string, number>();
-  return builtinWirings().map((w) => {
+  const shipped = builtinWirings().map((w) => {
     const n = (seen.get(w.name) ?? 0) + 1;
     seen.set(w.name, n);
     return { name: n === 1 ? w.name : `${w.name} #${n}`, spec: w.spec };
   });
+  return [...shipped, ...SENSOR_PRESETS];
 }
+
+/** The `plot typical new --kind` each wiring context goes in: a ceiling sensor is a misc (M) Typical. */
+const TYPICAL_KIND_OF: Record<string, string> = { door: "door", ceiling: "camera", av: "av", net: "network", sensor: "misc", elev: "misc" };
 
 /** Write JSON to --out when given, else hand it back to print. */
 function emit(args: Args, value: unknown): unknown {
@@ -48,7 +53,7 @@ function partFile(args: Args): PartSpec {
 }
 
 export const LIBRARY_COMMANDS: Command[] = [
-  { name: "spec presets", usage: "plot spec presets", summary: "Every wiring Plot ships, by name: start a new system from the closest one.", run: () => presets().map((w) => ({ name: w.name, context: w.spec.context.kind, parts: w.spec.parts.map((p) => p.label) })) },
+  { name: "spec presets", usage: "plot spec presets", summary: "Every wiring Plot ships, by name: start a new system from the closest one.", run: () => presets().map((w) => ({ name: w.name, kind: TYPICAL_KIND_OF[w.spec.context.kind] ?? "misc", context: w.spec.context.kind, ...(w.use ? { use: w.use } : {}), parts: w.spec.parts.map((p) => p.label) })) },
   {
     name: "spec preset",
     usage: 'plot spec preset "Door B4" [--out file.json]',
