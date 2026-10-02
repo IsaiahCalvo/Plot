@@ -31,6 +31,20 @@ function amag(code: string, color: string): string | undefined {
   return map[code]?.[color];
 }
 
+/**
+ * A Verkada typical names the REX supply for all three boards at once
+ * ("12V+ (AUX; AC12: 12V Out +)"). Once the panel is known, print the one
+ * terminal that board has (bughunt 2, finding 17): the AC12's 12V Out header,
+ * the AC62's AUX1 block, the AUX block on the AC42 and AC43.
+ */
+export function onBoard(named: string, model: string | undefined): string {
+  const both = /^12V([+-]) \(AUX; AC12: 12V Out [+-]\)$/.exec(named);
+  if (!both || !model) return named;
+  const pole = both[1]!;
+  if (model === "AC12") return `12V Out ${pole}`;
+  return `12V${pole} (${model === "AC62" ? "AUX1" : "AUX"})`;
+}
+
 /** "−" for a printed minus, as the sheets write it. */
 const sign = (s: string): string => s.replace(/-(?=$| \()/, "−");
 
@@ -49,7 +63,7 @@ export function panelTerminal(spec: TypicalSpec, landing: Landing, cable: CableS
     return `${supply.tag} ${supply.product.outputWord} ${output} ${plus ? "+" : "−"}`;
   }
   const named = cable.homeTerminals?.[k.color];
-  if (named) return /AUX|FAI/.test(named) ? sign(named) : `${port} ${sign(named)}`.trim();
+  if (named) return /AUX|FAI/.test(named) ? sign(onBoard(named, board?.product.model)) : `${port} ${sign(named)}`.trim();
   if (!board || board.product.maker === "Verkada") return null;
   const mapped = board.product.maker === "AMAG" ? amag(cable.code, k.color) : mercury(cable.code, k.color, landing.port);
   if (mapped) return `${port} ${mapped}`;

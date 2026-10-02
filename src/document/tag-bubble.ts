@@ -40,9 +40,33 @@ const CODE_ROW = 0.36;
 export function bubbleTextOf(host: BubbleHost, device: Device): BubbleText {
   return {
     name: device.name,
-    cable: cableSpecText(device.cable, host.cableTypes ?? []),
+    cable: compactCableText(cableSpecText(device.cable, host.cableTypes ?? []), host.cableTypes ?? []),
     typical: bubbleTypicalText(device.typical, host.typicals ?? []),
   };
+}
+
+/** Most codes a bubble prints, as the longest library defaults do ("A1,U1,U3", "L,D1,E1"). */
+const MAX_BUBBLE_CODES = 3;
+/** A door's own conductors: reader, REX, contact, lock (L1 to L5), its power and trigger pairs (D, E). */
+const DOOR_PART = /^(\(\d+\))?(L\d|E\d|D\d)$/;
+
+/**
+ * A long cable list in a bubble (bughunt 2, finding 14): A9's intercom takes
+ * "A1,L2,L3,L4,E1,E2", and every bubble on the Sheet grew to fit it. The
+ * bubble prints the door's parts as its composite, as a reader's bubble says
+ * L ("A1,L"); the Device Schedule and the cable schedule keep every code.
+ * A list that is still long keeps its first codes and counts the rest ("N1,A1+2").
+ */
+export function compactCableText(text: string, types: readonly CableType[]): string {
+  const codes = text.split(",").filter(Boolean);
+  if (codes.length <= MAX_BUBBLE_CODES) return text;
+  const door = codes.filter((code) => DOOR_PART.test(code));
+  const composite = door.some((code) => code.endsWith("L5")) ? "LW" : "L";
+  const has = (code: string) => types.some((type) => type.code === code);
+  const out = door.length >= 2 && door.some((code) => /L\d$/.test(code)) && has(composite) ? [...codes.filter((code) => !DOOR_PART.test(code)), composite] : codes;
+  const unique = [...new Set(out)];
+  if (unique.length <= MAX_BUBBLE_CODES) return unique.join(",");
+  return `${unique.slice(0, MAX_BUBBLE_CODES - 1).join(",")}+${unique.length - (MAX_BUBBLE_CODES - 1)}`;
 }
 
 /** What an empty half of a bubble prints, as Schneider's do ("D-2-03 | -- | C2"). */

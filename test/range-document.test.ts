@@ -63,7 +63,7 @@ describe("coverage in a job", () => {
     const gaps = coverageGapsOn(document, sheet);
     expect(gaps.length).toBeGreaterThan(0);
     const text = coverageGapText(gaps[0]!);
-    expect(text).toMatch(/^Lock CR-1-0\d is [\d,]+ ft from the nearest gateway, WAP-1-01\. Its reach is 30 ft\.$/);
+    expect(text).toMatch(/^Lock CR-1-0\d is [\d,]+ ft from its nearest gateway, WAP-1-01, which reaches only 30 ft\.$/);
     // A long enough reach covers them all.
     document = act(document, { type: "setDeviceRange", deviceId: dev(document, "WAP-1-01").id, range: { reachFt: 500 } });
     expect(coverageGapsOn(document, sheetOf(document, "B1"))).toEqual([]);

@@ -1,5 +1,6 @@
 import type { CableType } from "../cable-types.ts";
-import { deviceBuilding, deviceHome, deviceSystem, isHeadEnd, type HomeHost } from "../closet-homes.ts";
+import { deviceBuilding, deviceHome, deviceSystem, isHeadEnd, systemHead, type HomeHost, type SystemHead } from "../closet-homes.ts";
+import { zoneFeeds } from "../systems/paging-zones.ts";
 import { closetPlanOf, sameBuilding, type Backbone, type Closet, type RiserSystem } from "../closets.ts";
 import { findCableType } from "../cable-types.ts";
 import { cableSpecText, type CableItem } from "../device-links.ts";
@@ -56,14 +57,16 @@ export type RiserClosetInfo = {
   readonly direct?: readonly DirectRun[];
 };
 
-export type DirectRun = { readonly code: string; readonly lines: readonly string[]; readonly here: boolean };
+/** `heads`: the head-end Devices named in the box (LENS-1-01, AMP-1-01). */
+export type DirectRun = { readonly code: string; readonly lines: readonly string[]; readonly here: boolean; readonly heads?: readonly string[] };
 
 /** Field codes the patch panel takes: the A family (CAT6, CAT6A, outdoor CAT6). */
 export function patched(code: string): boolean {
   return /^A\d/.test(code);
 }
 
-export type HeadEnd = { readonly id: string; readonly name: string; readonly codes: string };
+/** `system`: school-system gear (the LENS cabinet, an AMP), drawn where its runs land. */
+export type HeadEnd = { readonly id: string; readonly name: string; readonly codes: string; readonly system?: SystemHead };
 
 export type RiserBuilding = { readonly name: string; readonly floors: readonly number[] };
 
@@ -107,7 +110,8 @@ export function buildRiserModel(host: RiserHost): RiserModel {
     const home = deviceHome(host, device);
     if (!home) continue;
     if (isHeadEnd(host, device)) {
-      headEnd.set(home.closet.id, [...(headEnd.get(home.closet.id) ?? []), { id: device.id, name: device.name, codes: codesText(specItems(device.cable), host.cableTypes) }]);
+      const system = systemHead(host, device);
+      headEnd.set(home.closet.id, [...(headEnd.get(home.closet.id) ?? []), { id: device.id, name: device.name, codes: codesText(specItems(device.cable), host.cableTypes), ...(system ? { system } : {}) }]);
       continue;
     }
     const building = deviceBuilding(host, device);
@@ -145,12 +149,20 @@ export function buildRiserModel(host: RiserHost): RiserModel {
   });
   groups.sort((a, b) => a.floor - b.floor || a.side.localeCompare(b.side) || a.label.localeCompare(b.label, undefined, { numeric: true }));
   const lens = lensHead(host);
+  const feeds = zoneFeeds(host);
+  const headHome = new Map([...headEnd].flatMap(([closetId, list]) => list.map((head) => [head.id, closetId] as const)));
   const closets = plan.closets.map((closet): RiserClosetInfo => {
     const mine = groups.filter((group) => group.closetId === closet.id);
     const sum = (side: RiserSide): CableItem[] => mine.filter((group) => group.side === side).reduce<CableItem[]>((all, group) => addCables(all, group.cables), []);
     const left = sum("left");
-    const direct = directRuns(left.map((item) => ({ code: findCableType(host.cableTypes, item.cableTypeId)?.code ?? "", count: item.count })).filter((x) => x.code), closet, lens, plan.closets);
-    return { closet, main: closet.id === plan.mainId, headEnd: headEnd.get(closet.id) ?? [], bundles: { left, right: sum("right") }, ...(direct.length ? { direct } : {}) };
+    const heads = headEnd.get(closet.id) ?? [];
+    // The AMP on the plan that feeds this closet's speakers, when it sits in another closet (bughunt 2, finding 13).
+    const fedBy = mine.filter((group) => group.system === "paging").flatMap((group) => group.deviceIds).map((id) => feeds.get(id)).find((amp) => !!amp && headHome.get(amp.id) !== closet.id);
+    const ampAway = fedBy ? { name: fedBy.name, closet: plan.closets.find((c) => c.id === headHome.get(fedBy.id)) } : undefined;
+    const codes = left.map((item) => ({ code: findCableType(host.cableTypes, item.cableTypeId)?.code ?? "", count: item.count })).filter((x) => x.code);
+    const direct = directRuns(codes, closet, lens, plan.closets, heads, ampAway);
+    const drawn = new Set(direct.flatMap((run) => run.heads ?? []));
+    return { closet, main: closet.id === plan.mainId, headEnd: heads.filter((head) => !drawn.has(head.id)), bundles: { left, right: sum("right") }, ...(direct.length ? { direct } : {}) };
   });
   const buildings = [...floorsOf.entries()]
     .map(([name, floors]): RiserBuilding => {
@@ -173,18 +185,36 @@ function lensHead(host: RiserHost): { name: string; closetId: string | null } {
   return { name: two ? "LENS-2" : "LENS IP", closetId: head ? deviceHome(host, head)?.closet.id ?? null : null };
 }
 
-/** What each non-data family lands on: the LENS cabinet (here, or in its own Closet), the amplifier, the clock gear. */
-function directRuns(runs: readonly { code: string; count: number }[], closet: Closet, lens: { name: string; closetId: string | null }, all: readonly Closet[]): DirectRun[] {
+/**
+ * What each non-data family lands on: the LENS cabinet (here, or in its own
+ * Closet), the amplifier, the clock gear. The LENS head end and an AMP on the
+ * plan print their tags in that box (bughunt 2, finding 12), so they are not
+ * drawn again as gear of their own.
+ */
+function directRuns(
+  runs: readonly { code: string; count: number }[],
+  closet: Closet,
+  lens: { name: string; closetId: string | null },
+  all: readonly Closet[],
+  heads: readonly HeadEnd[],
+  ampAway?: { name: string; closet: Closet | undefined },
+): DirectRun[] {
   const out: DirectRun[] = [];
   const families = [...new Set(runs.filter((run) => !patched(run.code)).map((run) => run.code[0]!))];
+  const own = (system: HeadEnd["system"]) => heads.filter((head) => head.system === system);
   for (const family of families) {
     // "(3) S1", or "(3) S1, (1) S2" when a family brings two codes, as the feed tick says them.
     const code = runs.filter((run) => run.code[0] === family && !patched(run.code)).map((run) => `(${run.count}) ${run.code}`).join(", ");
     if (family === "S") {
       const away = lens.closetId && lens.closetId !== closet.id ? all.find((c) => c.id === lens.closetId) : undefined;
-      out.push(away ? { code, lines: [`To ${lens.name}`, `(${away.name})`], here: false } : { code, lines: [lens.name], here: true });
-    } else if (family === "U") out.push({ code, lines: ["AMP"], here: true });
-    else if (family === "Y") out.push({ code, lines: ["Clock", "Converter"], here: true });
+      const here = own("lens");
+      out.push(away ? { code, lines: [`To ${lens.name}`, `(${away.name})`], here: false } : { code, lines: [lens.name, ...here.map((h) => h.name)], here: true, heads: here.map((h) => h.id) });
+    } else if (family === "U") {
+      const here = own("amp");
+      if (here.length > 0) out.push({ code, lines: here.map((h) => h.name), here: true, heads: here.map((h) => h.id) });
+      else if (ampAway?.closet) out.push({ code, lines: [`To ${ampAway.name}`, `(${ampAway.closet.name})`], here: false });
+      else out.push({ code, lines: ["AMP"], here: true });
+    } else if (family === "Y") out.push({ code, lines: ["Clock", "Converter"], here: true });
   }
   return out;
 }

@@ -22,6 +22,11 @@ const PLURALS: Readonly<Record<string, string>> = {
   SW: "Switches",
   DO: "Data Outlets",
   LPR: "Plate Readers",
+  // LENS (bughunt 2, finding 12): the buttons are not the LENS IP cabinet.
+  LDB: "Lockdown Buttons",
+  LDS: "Lockdown Buttons",
+  "ST-E": "Exterior Strobes",
+  "ST-I": "Interior Strobes",
 };
 
 /** "Cameras" for series C; else the Category's name, which is already plural. */

@@ -1,5 +1,5 @@
 import { closetPlanOf, sameBuilding, type Closet, type ClosetPlan, type ClosetSource, type RiserSystem } from "./closets.ts";
-import { findBlock, findCategory, type Device, type Stencil } from "./device.ts";
+import { findBlock, findCategory, findSeries, type Device, type Stencil } from "./device.ts";
 import type { Sheet } from "./sheet.ts";
 import { findTypical, type Typical, type TypicalKind } from "./typicals.ts";
 
@@ -95,8 +95,26 @@ export function deviceSystem(host: Pick<HomeHost, "stencil" | "typicals">, devic
  * riser lists it in the Closet box, not as a field group.
  */
 export function isHeadEnd(host: Pick<HomeHost, "stencil">, device: Device): boolean {
+  if (systemHead(host, device)) return true;
   const block = findBlock(host.stencil, device.blockId);
   const category = block?.categoryId ? findCategory(host.stencil, block.categoryId) : undefined;
   const words = `${category?.id ?? ""} ${category?.name ?? ""}`.toLowerCase();
   return /\bacp\b|switches|\bswitch\b|\bnvr\b|controller/.test(words);
+}
+
+/** School-system gear that sits in the closet: the LENS head end and its expansions, the paging amplifier and adapter, the master clock. */
+export type SystemHead = "lens" | "amp" | "pa" | "mc";
+
+const HEAD_BLOCKS: Readonly<Record<string, SystemHead>> = {
+  "block-lens-ip": "lens", "block-lens-2": "lens", "block-exp": "lens", "block-amp": "amp", "block-pa": "pa", "block-mc": "mc",
+};
+const HEAD_PREFIXES: Readonly<Record<string, SystemHead>> = { LENS: "lens", EXP: "lens", AMP: "amp", PA: "pa", MC: "mc" };
+
+/** Which school-system head end a Device is, by its Block, else its tag prefix; null for field Devices. */
+export function systemHead(host: Pick<HomeHost, "stencil">, device: Device): SystemHead | null {
+  const byBlock = HEAD_BLOCKS[device.blockId];
+  if (byBlock) return byBlock;
+  const series = findSeries(host.stencil, device.seriesId);
+  const prefix = (series?.pieces.find((piece) => piece.kind === "text")?.value ?? "").toUpperCase();
+  return HEAD_PREFIXES[prefix] ?? null;
 }

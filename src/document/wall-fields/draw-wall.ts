@@ -45,7 +45,7 @@ export function packWall(items: readonly GearItem[]): { sheets: number; placed: 
       placed.push({ item, x, y, lane: 0 });
       colW = Math.max(colW, w);
       // A box too small for its words prints them under it: leave room so the next box clears them.
-      y += h + GAP + (wordsInside(item) ? 0 : 1.5);
+      y += h + GAP + (wordsInside(item) ? 0 : wordsBelowIn(item));
     }
     closeColumn();
     last = placed;
@@ -70,6 +70,18 @@ function wordsInside(g: GearItem): boolean {
   return wordsOf(g).every((s, k) => fits(s, w, TEXT.body, k === 0)) && g.size.h * R > pt(30);
 }
 
+const WORD_PITCH = 6;
+
+/** Plywood inches a short box's words take under it, so the next box down clears them (bughunt 2, finding 16). */
+function wordsBelowIn(g: GearItem): number {
+  return pt(wordsOf(g).length * WORD_PITCH + 3) / R;
+}
+
+/** The words' widest line, paper inches. */
+function wordsWidth(g: GearItem): number {
+  return Math.max(...wordsOf(g).map((s, k) => textWidth(s, TEXT.body, { bold: k === 0 })));
+}
+
 /** Boxes the EC wires to 120 VAC: supplies, enclosures and powered controllers; not PoE boxes or line-cord gear. */
 export function hardWired(g: GearItem): boolean {
   return g.kind === "unified" || g.kind === "lockPower" || (g.kind === "controller" && g.amps !== undefined);
@@ -91,11 +103,18 @@ function enclosure(p: Placed, x0: number, y0: number, key: number | undefined): 
     words.forEach((s, k) => out.push({ t: "text", x: cx, y: y + pt(7 + k * 6), s, size: TEXT.body, anchor: "middle", bold: k === 0, tag: "gearWords" }));
     if (fits(sizeText(g), w) && h > pt(44)) out.push({ t: "text", x: cx, y: y + h - pt(3), s: sizeText(g), size: TEXT.body * 0.8, anchor: "middle", tag: "gearSize" });
   } else {
-    // Too small for its words (an AC12): they go beside it on the right.
-    words.forEach((s, k) => out.push({ t: "text", x, y: y + h + pt(6 + k * 6), s, size: TEXT.body, bold: k === 0, tag: "gearWords" }));
+    // Too small for its words (an AC12, a UTI1): beside it on the right when its column has the room, clear of the
+    // nipples along its top; else under it, in the room packWall left.
+    const columnRight = x0 + (p.lane - (GAP + 2) / 2) * R;
+    const beside = columnRight - (x + w) - pt(6) >= wordsWidth(g);
+    const top = first ? pt(8) : pt(11);
+    words.forEach((s, k) => out.push(beside
+      ? { t: "text", x: x + w + pt(3), y: y + top + pt(k * WORD_PITCH), s, size: TEXT.body, bold: k === 0, tag: "gearWords" }
+      : { t: "text", x, y: y + h + pt(6 + k * WORD_PITCH), s, size: TEXT.body, bold: k === 0, tag: "gearWords" }));
   }
   if (g.kind === "rack") out.push({ t: "text", x: cx, y: y + h / 2 + pt(8), s: "See rack elevation", size: TEXT.body, anchor: "middle", italic: true, tag: "gearWords" });
-  if (key !== undefined) out.push(...keyAt(inside ? cx : x + w / 2, y + h / 2, key));
+  // The key sits mid-box, or under the words when a short box (an AC12) would put it on them.
+  if (key !== undefined) out.push(...keyAt(inside ? cx : x + w / 2, inside ? Math.max(y + h / 2, y + pt(7 + (words.length - 1) * WORD_PITCH + 9)) : y + h / 2, key));
   // Hard-wired boxes take 120 VAC from a junction box at their lower right, fed by the EC (SE-011 SEC-G02).
   if (hardWired(g)) {
     const j = 2 * R;

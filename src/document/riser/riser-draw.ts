@@ -116,7 +116,7 @@ function columnItems(input: DrawInput, page: BuildingPage, col: BandColumn, inde
     out.push(...drawn.items);
     placed.boxes.set(col.box.info.closet.id, { col: index, x: geom.boxX, y, w: col.box.w, h: col.box.h, anchors: drawn.anchors });
     feed = drawn.anchors.left.y;
-    rightFeed = col.box.info.headEnd.length > 0 ? drawn.anchors.right.y : null;
+    rightFeed = col.box.info.headEnd.some((head) => !head.system) ? drawn.anchors.right.y : null;
   }
   for (const side of ["left", "right"] as const) {
     const rows = col[side];

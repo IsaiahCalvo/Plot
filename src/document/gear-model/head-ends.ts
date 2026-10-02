@@ -40,7 +40,7 @@ export type HeadEndInput = {
   readonly speakers: readonly { readonly device: Device; readonly typical: Typical | undefined }[];
 };
 
-export type HeadEndBox = { readonly equipment: Equipment; readonly tag: string; readonly lands: readonly { deviceId: string; tag: string; at: string }[] };
+export type HeadEndBox = { readonly equipment: Equipment; readonly tag: string; readonly deviceId?: string; readonly lands: readonly { deviceId: string; tag: string; at: string }[] };
 
 export function headEnds(input: HeadEndInput, warnings: string[]): HeadEndBox[] {
   const out: HeadEndBox[] = [];

@@ -47,11 +47,31 @@ export function isPagingSpeaker(host: SystemHost, device: Device): boolean {
   return /^(SPK|HS|WSP|IPS)$/i.test(seriesPrefix(host, device));
 }
 
-export function isAmplifier(host: SystemHost, device: Device): boolean {
+export function isAmplifier(host: Pick<SystemHost, "stencil">, device: Device): boolean {
   return /^AMP$/i.test(seriesPrefix(host, device)) || /NQ-A4|TPU/i.test(deviceField(device, "model"));
 }
 
 const zoneKey = (text: string) => text.trim().split(/\s+/)[0]!.toLowerCase();
+
+/**
+ * The amplifier on the plan that feeds each zoned Device: its Zone ("1 Halls")
+ * named in an AMP's Zone list ("1, 2"). A Device with no zone, or a zone no
+ * AMP lists, is left out. The wall layouts and the riser home speaker lines here.
+ */
+export function zoneFeeds(host: Pick<SystemHost, "stencil" | "devices">): Map<string, Device> {
+  const amps = new Map<string, Device>();
+  for (const device of host.devices.filter((d) => isAmplifier(host, d))) {
+    for (const z of deviceField(device, "zone").split(/[,;]/).map((s) => s.trim()).filter(Boolean)) if (!amps.has(zoneKey(z))) amps.set(zoneKey(z), device);
+  }
+  const out = new Map<string, Device>();
+  if (amps.size === 0) return out;
+  for (const device of host.devices) {
+    const zone = deviceField(device, "zone").trim();
+    const amp = zone && !isAmplifier(host, device) ? amps.get(zoneKey(zone)) : undefined;
+    if (amp) out.set(device.id, amp);
+  }
+  return out;
+}
 
 export function ampProduct(device: Device): SystemProduct | undefined {
   const model = deviceField(device, "model");
