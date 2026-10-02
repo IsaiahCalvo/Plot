@@ -5,6 +5,7 @@ import { stacksOn } from "./device-fan.ts";
 import { drawingScaleForSheet } from "./scale.ts";
 import { polylineToBox } from "./pathways.ts";
 import { authoredSheets, drawingNumber, viewportBoxInches, type PlotLike, type Sheet } from "./sheet.ts";
+import { systemChecks, systemFindingText, type SystemFinding, type SystemHost } from "./systems/index.ts";
 import { runOverText, runsOverOn, type RunOver } from "./max-run.ts";
 import type { SetScheduleHost } from "./set-schedules/table.ts";
 import { coverageGapsOn, coverageGapText, type CoverageGap } from "./range-checks.ts";
@@ -23,6 +24,8 @@ export type SetWarning =
   | { readonly kind: "sameSpot"; readonly sheetId: string; readonly number: string; readonly tags: readonly string[] }
   /** A match line runs through the Notes list, so it prints over the words. */
   | { readonly kind: "matchOverNotes"; readonly sheetId: string; readonly number: string }
+  /** A school-system check (LENS, paging, clocks): systems/index.ts. */
+  | { readonly kind: "system"; readonly finding: SystemFinding }
   /** A routed cable longer than its cable allows (CAT 6 past 295 ft). Only on a scaled plan. */
   | { readonly kind: "runTooLong"; readonly sheetId: string; readonly number: string; readonly over: RunOver }
   /** A wireless lock past every gateway's reach, or two aimed radios that can't see each other. Scaled plans only. */
@@ -74,6 +77,9 @@ export function setWarnings(host: Host): SetWarning[] {
     const over = listOverflow(host as FrontHost);
     if (over.sheets > 0 || !over.log) out.push({ kind: "listShort", sheets: over.sheets });
   }
+  if (host.stencil && host.typicals && host.cableTypes) {
+    for (const finding of systemChecks(host as unknown as SystemHost)) out.push({ kind: "system", finding });
+  }
   return out;
 }
 
@@ -97,6 +103,8 @@ export function setWarningText(warning: SetWarning): string {
       return warning.sheets > 0 ? `The Drawing List has no room for ${warning.sheets} Sheet${warning.sheets === 1 ? "" : "s"}. Add a Drawing List Sheet.` : "The Drawing List has no room for its Revision Log. Add a Drawing List Sheet.";
     case "matchOverNotes":
       return `A match line on ${warning.number} runs through the Notes list. Move the line or the list so the notes read.`;
+    case "system":
+      return systemFindingText(warning.finding);
     case "runTooLong":
       return `${runOverText(warning.over, true)} Move the closet end or pick a cable that goes farther.`;
     case "coverage":

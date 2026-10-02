@@ -3,6 +3,9 @@ import { HORN_V3, SPEAKER_V1, SPEAKER_V2 } from "./av-speakers.ts";
 import { SIREN_V4, SPEAKER_STROBE_V6, STROBE_V5 } from "./av-alerts.ts";
 import { CALL_SWITCH_V8, IP_SPEAKER_V7 } from "./av-ip.ts";
 import { ATTENUATOR_V9, HEAD_END_V10 } from "./av-head.ts";
+import { LENS_NYQUIST_V15, NQ_ZONE_V11, STATION_V14 } from "./av-nyquist.ts";
+import { ALGO_PCM_V12, ALGO_ZONES_V13, LENS2_PCM_V16 } from "./av-legacy.ts";
+import { NQ_HEAD_V17 } from "./av-nyquist-head.ts";
 
 /**
  * The AV / paging typicals, family V (voice and paging), in code order. No
@@ -36,6 +39,14 @@ export const AV_TYPICALS: readonly TypicalSpec[] = [
   CALL_SWITCH_V8,
   ATTENUATOR_V9,
   HEAD_END_V10,
+  // School paging (2026-10-02, docs/reference/paging-design.md 5e): Nyquist C4000 on existing 70 V wire is EDC's default.
+  NQ_ZONE_V11,
+  ALGO_PCM_V12,
+  ALGO_ZONES_V13,
+  STATION_V14,
+  LENS_NYQUIST_V15,
+  LENS2_PCM_V16,
+  NQ_HEAD_V17,
 ].map(withLandings);
 
 const byCode = (code: string) => AV_TYPICALS.find((t) => t.code === code)!;
@@ -49,3 +60,8 @@ export const V7 = byCode("V7");
 export const V8 = byCode("V8");
 export const V9 = byCode("V9");
 export const V10 = byCode("V10");
+export const V11 = byCode("V11");
+export const V14 = byCode("V14");
+export const V15 = byCode("V15");
+export const V16 = byCode("V16");
+export const V17 = byCode("V17");

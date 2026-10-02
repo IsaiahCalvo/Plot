@@ -27,6 +27,11 @@ const SECTION_TITLES: { readonly [Kind in SetScheduleKind]: string } = {
   av: "Intercom and Paging Schedules",
   cable: "Schedules",
   bom: "Schedules",
+  clocks: "Clock Schedules",
+  stations: "Intercom and Paging Schedules",
+  amps: "Intercom and Paging Schedules",
+  zones: "Intercom and Paging Schedules",
+  lens: "LENS Schedules",
 };
 
 export function isSetScheduleSheet(sheet: Pick<Sheet, "kind" | "sheetTable">): boolean {

@@ -223,8 +223,12 @@ export const TYPICAL_COMMANDS: Command[] = [
         const typicals = wanted.length ? wanted.map((ref) => findTypicalRef(doc, ref)) : doc.typicals.filter((t) => typicalGenInput(t));
         const results = typicals.map((t) => checkTypicalSpec(specOf(t, doc), typicalCode(t)));
         // Quiet notes on the plans: they never fail the check.
-        const notes = setWarnings(doc).filter((w) => w.kind === "sameSpot" || w.kind === "runTooLong" || w.kind === "coverage").map(setWarningText);
-        return { pass: results.every((r) => r.pass), failing: results.filter((r) => !r.pass).map((r) => r.typical), results, ...(notes.length ? { notes } : {}) };
+        const warnings = setWarnings(doc);
+        const notes = warnings.filter((w) => w.kind === "sameSpot" || w.kind === "runTooLong" || w.kind === "coverage").map(setWarningText);
+        // LENS, paging and clock checks over the whole job (systems/): a "must fix" fails the check.
+        const systems = warnings.flatMap((w) => (w.kind === "system" ? [{ level: w.finding.level, text: setWarningText(w) }] : []));
+        const pass = results.every((r) => r.pass) && !systems.some((s) => s.level === "fail");
+        return { pass, failing: results.filter((r) => !r.pass).map((r) => r.typical), results, ...(systems.length ? { systems } : {}), ...(notes.length ? { notes } : {}) };
       }),
   },
 ];

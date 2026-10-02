@@ -37,10 +37,18 @@ Every row is plenum, indoor unless it says otherwise (the L and LW composites ar
 | L6 | Wireless lock PIM. One composite cable per hub run, no part number: prints "18/2 + 22/2 twisted pair, shielded". The pair goes to the hub's RS-485, the 18/2 to its power | 18AWG 2 conductors + 22AWG 1 pair, shielded (4) | Wireless lock PIM (C2) | New (2026-10-02; L1 stays the card reader's cable) |
 | N1 | Fiber optic backbone, OM3 multimode, armored. The default uplink between buildings or past 300 ft (Isaiah, 2026-10-02) | 6 strand, indoor / outdoor | Building to building, riser | Schneider (550 Madison N1, 12 strand) |
 | N2 | Fiber optic backbone, single mode | 6 strand, indoor / outdoor | Building to building, riser | Schneider (550 Madison N2, 12 strand) |
-| U1 | Speaker line, 25 V / 70 V | 16AWG, 2 conductors | Paging | New (Plot AV) |
+| S1 | LENS strobe home run | 18AWG, 2 conductors | LENS (X5, X6, X11): one home run per strobe to the nearest LENS supply, never daisy-chained | New (2026-10-02, lens-design.md 4) |
+| S2 | LENS lockdown station (contact and LED), 2-button box, supervision pair | 22AWG, 4 conductors | LENS (X2, X3, X9, X10) | New (2026-10-02) |
+| S3 | LENS 4-button box, remote status and reset station | 22AWG, 6 conductors | LENS (X4) | New (2026-10-02) |
+| S4 | LENS-2 board to its 66 block (factory, in the cabinet) | 24AWG, 25 pair, CAT 3 | LENS-2 | New (2026-10-02) |
+| U1 | Speaker line, 25 V / 70 V | 18AWG, 2 conductors (16AWG until 2026-10-02) | Paging | New (Plot AV); 18/2 per Bogen's wire loss chart (paging-design.md 2a) |
+| U1H | Speaker line, 25 V / 70 V, long or heavy run | 16AWG, 2 conductors | Paging, where the chart says 18/2 is too long | New (2026-10-02) |
 | U2 | Call switch CAN bus | 23AWG, 4 pair (CAT 6) | Paging | New (Plot AV) |
 | U3 | Alert contact pair (dry contact) | 18AWG, 2 conductors | Paging, sirens | New (Plot AV) |
-| U4 | Page audio (tip, ring) | 22AWG, 1 pair | Paging | New (Plot AV) |
+| U4 | Page audio, line level (tip, ring), shielded | 22AWG, 1 pair, shielded | Paging, LENS PA tie-in (X12, V12, V13, V16) | New (Plot AV); shield added 2026-10-02 |
+| U5 | Classroom station (speaker and call switch) | 22AWG, 2 pair, 1 pair shielded (West Penn 25357B) | Paging (V14, NQ-E7030) | New (2026-10-02) |
+| Y1 | Clock 2-wire run (power and time) | 18AWG, 2 conductors, stranded | Clocks (Z7) | New (2026-10-02) |
+| Y2 | Clock 2-wire run, long | 14AWG, 2 conductors, stranded | Clocks | New (2026-10-02) |
 
 ## How the letters work
 
@@ -69,4 +77,7 @@ A `.plt` saved before this table keeps its own cable list, so it opens unchanged
 6. Cellular jobs also run 1/2 inch heliax or 400-series coax: added as J2 with M7 (2026-10-02). J1 (RG6) is 75 Ω and stays for 75 Ω kits only.
 7. U2, the call-switch bus, is CAT 6, not Cat5e (Isaiah, 2026-10-02).
 8. Old jobs keep their 4-conductor L4 row; I recommend leaving saved jobs alone rather than rewriting them on open.
-9. Outdoor and direct-burial CAT 6 for poles is A7 (added 2026-10-02 with the pole typicals N12 and Q3; its installation reads "Outdoor, Direct Burial").
+9. LENS takes the letter S, which no Schneider set uses (2026-10-02): S1 strobe home run 18/2, S2 22/4, S3 22/6, S4 the LENS-2 25-pair. A LENS relay's dry contact stays E1 (22/2) and the ATS integrator contact E2 (18/2); IP lockdown buttons are A1.
+10. Paging (2026-10-02): U1 is 18/2 by default, U1H 16/2 for the long or heavy runs Bogen's chart names; U4 is shielded; U5 is the E7030 station cable. A saved job keeps its own U1 row.
+11. Clock wire takes Y (2026-10-02): W and Z read as typical families (Wi-Fi, clocks). Y1 18/2, Y2 14/2.
+12. Outdoor and direct-burial CAT 6 for poles is A7 (added 2026-10-02 with the pole typicals N12 and Q3; its installation reads "Outdoor, Direct Burial").
