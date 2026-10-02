@@ -26,7 +26,7 @@ All seven audit findings are fixed, the three unowned items are built, and Isaia
 
 ## Proof
 
-- `tsc` is clean; full vitest results are in the PR.
+- `tsc` is clean. Full vitest: 2,133 pass. The browser tests ran against the older Chromium here.
 - Each slice was used at 1440 px on a scratch jobs root; screenshots are beside this file.
 - A separate auditor compared D2 and A5 with Schneider at 400 dpi and found no defects.
 

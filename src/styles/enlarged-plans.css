@@ -102,7 +102,7 @@
   border: 1px solid var(--hairline-strong);
   border-radius: 8px;
   background: var(--panel);
-  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.12);
+  box-shadow: var(--shadow-popover);
   cursor: default;
   font: 12px var(--font-ui, system-ui);
   color: var(--ink);
