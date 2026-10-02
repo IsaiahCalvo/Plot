@@ -1,6 +1,6 @@
 # Decisions fixes: report
 
-All seven audit findings are fixed, the three unowned items are built. Isaiah's answers are in.
+All seven audit findings are fixed and the three unowned items are built.
 
 ## Fixed
 
