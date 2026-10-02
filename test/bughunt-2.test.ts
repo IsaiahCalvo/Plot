@@ -7,6 +7,8 @@ import { specGaps } from "../src/document/spec-facts.ts";
 import { panelJob } from "../src/document/panel-layout/index.ts";
 import { modelProblems } from "../src/document/links/document.ts";
 import { cableTag } from "../src/document/links/resolve.ts";
+import { typicalGenInput } from "../src/document/typical-gen-input.ts";
+import { applyWiringEdit } from "../src/document/typical-wiring-edit.ts";
 import { armTraceOnNextTool, isTraceMode, takeTraceArming } from "../src/sheet/draw-ui.ts";
 import { renderSelectionSectionHtml } from "../src/shell/selection-panel.ts";
 import { checkCircuit } from "../src/document/circuit/check.ts";
@@ -147,5 +149,28 @@ describe("Trace's Next shape says what Trace draws", () => {
     takeTraceArming();
     expect(isTraceMode()).toBe(false);
     expect(renderSelectionSectionHtml({ document: doc, sheet, tool: "polygon" })).toContain('data-next-paint="color"');
+  });
+});
+
+describe("the A9 intercom detail", () => {
+  const a9 = builtinTypicalsLibrary().typicals.find((t) => t.id === "lib-door-a9")!;
+  it("prints a different label on each cable, as its wiring names them", () => {
+    const labels = typicalGenInput(a9)!.cables.map((c) => c.label).filter(Boolean);
+    expect(labels).toContain("IC-xx-yy");
+    expect(labels).toContain("REX-P-xx-yy");
+    expect(new Set(labels).size).toBe(labels.length);
+  });
+  it("a changed rule still sets the shared tail, and A1 doors follow it as before", () => {
+    const a1 = builtinTypicalsLibrary().typicals.find((t) => t.id === "lib-door-a1")!;
+    const labels = typicalGenInput({ ...a1, cableLabelRule: "CR-310-xx" })!.cables.map((c) => c.label).filter(Boolean);
+    expect(labels.every((l) => /-310-xx$/.test(l!))).toBe(true);
+  });
+  it("its keyed row follows the surface box choice", () => {
+    const wiring = a9.wiring!;
+    const surface = { ...a9, wiring: applyWiringEdit(wiring, { op: "setWallMount", part: "IC", mount: "surface" } as never) };
+    const row = (t: typeof a9) => typicalGenInput(t)!.parts.find((p) => p.kind === "intercom")!.keyText;
+    expect(row(a9)).toMatch(/semi-flush in a double-gang back box/);
+    expect(row(surface)).toMatch(/on its surface box/);
+    expect(row(surface)).not.toMatch(/flush/);
   });
 });

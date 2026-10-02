@@ -1,3 +1,4 @@
+import { rowWithMount } from "./typical-gen/intercom-mount.ts";
 import { keyNumbers } from "./typical-gen/parts.ts";
 import type { CableSpec, PartSpec, TypicalSpec } from "./typical-gen/types.ts";
 import { typicalCode, typicalHeading, TYPICAL_KIND_INFO, type Typical, type TypicalPart } from "./typicals.ts";
@@ -37,19 +38,40 @@ function withKeyedParts(parts: readonly PartSpec[], keys: Map<string, number>, t
     const mine = key === undefined ? undefined : byKey.get(key);
     if (!mine) return part;
     const words = keyWords(mine);
-    return { ...part, ...(words ? { keyText: words } : {}), byOthers: mine.byOthers };
+    // An intercom's row follows its mount choice (semi-flush or surface box).
+    return { ...part, ...(words ? { keyText: rowWithMount(words, part) } : {}), byOthers: mine.byOthers };
   });
 }
 
-/** CR-D-xx-yy on the Typical sets every labelled cable's tail: DC-D-xx-yy, LU-D-xx-yy. */
+const tailOf = (label: string): string | undefined => /^[^-]+-(.+)$/.exec(label.trim())?.[1];
+
+/** The tail most of a wiring's cable labels share ("D-xx-yy"): the one the Typical's label rule stands for. */
+function houseTail(cables: readonly Pick<CableSpec, "label">[]): string | undefined {
+  const counts = new Map<string, number>();
+  for (const cable of cables) {
+    const tail = cable.label ? tailOf(cable.label) : undefined;
+    if (tail) counts.set(tail, (counts.get(tail) ?? 0) + 1);
+  }
+  return [...counts].sort((a, b) => b[1] - a[1])[0]?.[0];
+}
+
+/**
+ * A cable's label under the Typical's rule: CR-D-xx-yy sets the tail of every
+ * label that shares the house tail (DC-D-xx-yy, LU-D-xx-yy). A label made
+ * different on purpose keeps its own: A9's data cable IC-xx-yy and its sensor
+ * power REX-P-xx-yy, which the rule used to turn into a second IC-D and REX-D.
+ */
+export function labelUnderRule(label: string, rule: string, cables: readonly Pick<CableSpec, "label">[]): string {
+  const tail = tailOf(rule);
+  if (!tail) return label;
+  const house = houseTail(cables);
+  const mine = tailOf(label);
+  if (house !== undefined && mine !== undefined && mine !== house) return label;
+  return `${label.split("-")[0]}-${tail}`;
+}
+
 function withLabelRule(cables: readonly CableSpec[], rule: string): CableSpec[] {
-  const tail = /^[^-]+-(.+)$/.exec(rule.trim())?.[1];
-  if (!tail) return [...cables];
-  return cables.map((cable) => {
-    if (!cable.label) return cable;
-    const head = cable.label.split("-")[0];
-    return { ...cable, label: `${head}-${tail}` };
-  });
+  return cables.map((cable) => (cable.label ? { ...cable, label: labelUnderRule(cable.label, rule, cables) } : cable));
 }
 
 function notesOf(typical: Typical): TypicalSpec["notes"] {

@@ -29,7 +29,7 @@ const TD53_BASE: PartSpec = {
   id: "IC",
   kind: "intercom",
   label: "Video Intercom",
-  keyText: "Video Intercom with Built-in Card Reader, Verkada TD53, flush on a double-gang back box",
+  keyText: "Video Intercom with Built-in Card Reader, Verkada TD53, semi-flush in a double-gang back box",
   productId: "Verkada TD53",
   // TD53 datasheet p.2: 4.7 x 9.0 x 1.3 in.
   size: { w: 4.7, h: 9, d: 1.3 },
@@ -156,7 +156,7 @@ export const DOOR_VERKADA_INTERCOM: TypicalSpec = {
     paragraphs: [
       ...intercomDoorNotes("TD53", "p.20"),
       'Video Intercom: Verkada TD53 on PoE (A1), 4.7 x 9.0 x 1.3 in (TD53 datasheet p.2). Keep the top of the intercom no higher than 48" above the floor, so the call button and reader stay within ADA reach.',
-      "Mount it flush on a double-gang back box, or on the surface box that ships with it (TD53 install guide pp.9-15).",
+      "Mount it semi-flush in a double-gang back box, or on the surface box that ships with it (TD53 install guide pp.9-15).",
     ],
   },
   circuitExceptions: [

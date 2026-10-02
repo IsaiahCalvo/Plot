@@ -82,7 +82,7 @@ export const BUILTIN_A9 = verkadaDoor(
   "lib-door-a9", "A", 9, "Verkada Main-Entrance Intercom Door, Electric Strike, REX Motion Sensor",
   [
     part(1, "Door Contact"),
-    part(2, "Video Intercom with Built-in Card Reader, flush on a double-gang back box", "Verkada", "TD53"),
+    part(2, "Video Intercom with Built-in Card Reader, semi-flush in a double-gang back box", "Verkada", "TD53"),
     part(3, "Request-to-exit Motion Sensor", "Bosch", "DS160"),
     part(4, "Electric Strike, fail-secure", "", "", true),
     part(5, "Junction Box", "", "", true),

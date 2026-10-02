@@ -49,6 +49,19 @@ export function wallMountWords(productId: string, mount: WallMount): string {
  * The part set to `mount`: its depth (what sticks out, for the ADA check and
  * the drawing) and its key words follow. Null when the part has no choice.
  */
+const MOUNT_CLAUSE = /,? (?:(?:semi-)?flush (?:on|in) a double-gang back box|on its surface box)/;
+
+/**
+ * A keyed row's words with the mount the part is set to: the Typicals panel's
+ * row reads "flush on a double-gang back box" from the library, and kept it
+ * after he picked the surface box (bughunt 2).
+ */
+export function rowWithMount(words: string, part: PartSpec): string {
+  if (!intercomDepths(part) || !MOUNT_CLAUSE.test(words)) return words;
+  const where = wallMountOf(part) === "surface" ? "on its surface box" : "semi-flush in a double-gang back box";
+  return words.replace(MOUNT_CLAUSE, `, ${where}`);
+}
+
 export function withWallMount(part: PartSpec, mount: WallMount): PartSpec | null {
   const depth = intercomDepths(part)?.[mount];
   if (!depth) return null;

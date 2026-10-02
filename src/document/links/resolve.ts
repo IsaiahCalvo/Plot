@@ -1,6 +1,6 @@
 import { findCableType, type CableType } from "../cable-types.ts";
 import type { Device } from "../device.ts";
-import { typicalWiring } from "../typical-gen-input.ts";
+import { labelUnderRule, typicalWiring } from "../typical-gen-input.ts";
 import type { Conductor, CableSpec as WiringCable } from "../typical-gen/types.ts";
 import { findTypical, type Typical } from "../typicals.ts";
 import { portViewOfEnd, type PortView } from "./patch.ts";
@@ -116,11 +116,12 @@ export function cableTag(host: ResolveHost, run: CableRun): string {
   if (!device) return code;
   const typical = deviceTypical(host, device);
   const own = wiringCablesOf(host, run, typical)?.find((cable) => cable.label)?.label?.trim();
-  // A wiring cable's own label with blanks to fill (A9's "IC-xx-yy" beside its "IC-D-xx-yy") is the pattern the detail prints; else the rule's.
-  const whole = own && /-/.test(own) && /\b([a-z])\1\b/i.test(own) ? own : undefined;
-  const rule = whole ?? typical?.cableLabelRule.trim() ?? "";
+  // The label the detail prints for this cable (typical-gen-input.ts): the rule's tail, unless the label is different on purpose (A9's IC-xx-yy).
+  const ruleText = typical?.cableLabelRule.trim() ?? "";
+  const cables = typical ? typicalWiring(typical)?.cables ?? [] : [];
+  const rule = own ? labelUnderRule(own, ruleText, cables) : ruleText;
   const tail = /^[^-]+-(.+)$/.exec(rule)?.[1];
-  const head = whole ? rule.split("-")[0] : own?.split("-")[0] ?? rule.split("-")[0];
+  const head = rule.split("-")[0];
   if (tail && head) {
     const meaning = placeholders(typical ? typicalWiring(typical)?.labelLegend : undefined);
     const far = portViewOfEnd(host, run.b);
