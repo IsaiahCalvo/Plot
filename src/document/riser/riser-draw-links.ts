@@ -25,7 +25,7 @@ export function pageOfFloor(pages: readonly RiserPage[], building: string, floor
 
 export const bottomEdgeU = (placed: Pick<Placed, "bands" | "floors">): number => placed.bands.get(placed.floors[placed.floors.length - 1]!)!.bottom + 5;
 
-type Trunk = { col: number; side: "left" | "right"; closetId: string; rows: PlacedRow[]; feed: number | null; ends: number[]; x: number; lo: number; hi: number };
+type Trunk = { feedTurn?: number; col: number; side: "left" | "right"; closetId: string; rows: PlacedRow[]; feed: number | null; ends: number[]; x: number; lo: number; hi: number };
 
 function slash(u: Units, x: number, y: number, trace?: RiserTrace): RiserItem {
   return line(u.x(x - 1.15), u.x(y + 2.25), u.x(x + 1.15), u.x(y - 2.25), u.pt(U.lineW), trace);
@@ -74,7 +74,17 @@ function trunks(input: DrawInput, page: BuildingPage, placed: Placed): Trunk[] {
   for (const trunk of out) {
     const target = trunk.feed ?? trunk.ends[0]!;
     const ys = [...trunk.rows.map((row) => row.y + Math.sign(target - row.y) * U.bend), ...trunk.ends];
-    if (trunk.feed !== null) ys.push(trunk.feed);
+    // A feed at the trunk's end bends into it, so the trunk starts where that bend ends, not at the feed's level.
+    if (trunk.feed !== null) {
+      const above = ys.some((y) => y < trunk.feed! - 0.5);
+      const below = ys.some((y) => y > trunk.feed! + 0.5);
+      ys.push(above && below ? trunk.feed : above ? trunk.feed - U.bend : below ? trunk.feed + U.bend : trunk.feed);
+      trunk.lo = Math.min(...ys);
+      trunk.hi = Math.max(...ys);
+      if (!above && !below) trunk.lo = trunk.hi = trunk.feed;
+      trunk.feedTurn = above && below ? 0 : above ? -1 : below ? 1 : 0;
+      continue;
+    }
     trunk.lo = Math.min(...ys);
     trunk.hi = Math.max(...ys);
   }
@@ -121,9 +131,7 @@ function feedItems(input: DrawInput, page: BuildingPage, trunk: Trunk, where: Pl
   const info = input.model.closets.find((item) => item.closet.id === trunk.closetId)!;
   const trace: RiserTrace = { kind: "closet", id: trunk.closetId };
   const y = trunk.feed;
-  const above = trunk.lo < y - 0.5;
-  const below = trunk.hi > y + 0.5;
-  const turn = above && below ? 0 : above ? -U.bend : below ? U.bend : 0;
+  const turn = (trunk.feedTurn ?? 0) * U.bend;
   const anchor = trunk.side === "left" ? box.anchors.left : box.anchors.right;
   const points: [number, number][] = [];
   if (turn) points.push([u.x(trunk.x), u.x(y + 2 * turn)]);

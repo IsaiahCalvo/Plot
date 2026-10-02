@@ -108,7 +108,9 @@ function columnItems(input: DrawInput, page: BuildingPage, col: BandColumn, inde
   let feed: number | null = null;
   let rightFeed: number | null = null;
   if (col.box) {
-    const y = tall ? bottom - U.closetFoot - col.box.h : top + U.closetTop;
+    // On the Sheet's first band the closet drops into any spare room, up to a row, clear of the top edge.
+    const spare = Math.max(0, bottom - top - U.closetTop - col.box.h - 27);
+    const y = tall ? bottom - U.closetFoot - col.box.h : top + U.closetTop + (top < 1 ? Math.min(U.rowHead, spare) : 0);
     const drawn = drawClosetBox(input.u, col.box, geom.boxX, y, geom.f, patchCode(input, col.box.info));
     out.push(...drawn.items);
     placed.boxes.set(col.box.info.closet.id, { col: index, x: geom.boxX, y, w: col.box.w, h: col.box.h, anchors: drawn.anchors });
