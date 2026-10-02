@@ -235,6 +235,8 @@ export interface PartSpec {
   poe?: { class: number; watts: number };
   /** Real size in inches: width, height, depth (depth is the protrusion). */
   size: { w: number; h: number; d: number };
+  /** A video intercom's wall mount, which sets its depth (intercom-mount.ts). Absent: semi-flush. */
+  wallMount?: "semiFlush" | "surface";
   mount: Mount;
   slot: Slot;
   face: Face;

@@ -186,8 +186,14 @@ function setHtml(prompt: PrintPrompt): string {
       : item.kind === "noSystems"
         ? ` <button type="button" class="p-link" data-print-show="${escapeAttr(item.sheetId)}" data-print-field="systemsDescription">Show me</button>`
         : "";
-  const rows = list.map((item) => `<li><span>${escapeAttr(setWarningText(item))}</span>${show(item)}</li>`).join("");
-  return `<div class="print-warn" role="alert" data-print-set-list><p class="p-group">Sheets</p><ul>${rows}</ul></div>`;
+  const rows = (items: readonly SetWarning[]): string => items.map((item) => `<li><span>${escapeAttr(setWarningText(item))}</span>${show(item)}</li>`).join("");
+  // The spec's device facts get their own group: they are fixed on the Devices and Typicals, not the Sheets.
+  const sheets = list.filter((item) => item.kind !== "specFact");
+  const facts = list.filter((item) => item.kind === "specFact");
+  const group = (title: string, items: readonly SetWarning[], data: string, lead = ""): string =>
+    items.length ? `<div class="print-warn" role="alert" ${data}><p class="p-group">${title}</p>${lead}<ul>${rows(items)}</ul></div>` : "";
+  const lead = `<p class="print-warn-lead">The spec wants these on every device's row. Give the Device a Typical, or fill the field.</p>`;
+  return `${group("Sheets", sheets, "data-print-set-list")}${group("Device rows", facts, "data-print-spec-list", lead)}`;
 }
 
 export function styleFromPrompt(prompt: PrintPrompt): Partial<PatchingTableStyle> {

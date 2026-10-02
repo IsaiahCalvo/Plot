@@ -7,6 +7,7 @@ import { polylineToBox } from "./pathways.ts";
 import { authoredSheets, drawingNumber, viewportBoxInches, type PlotLike, type Sheet } from "./sheet.ts";
 import { runOverText, runsOverOn, type RunOver } from "./max-run.ts";
 import type { SetScheduleHost } from "./set-schedules/table.ts";
+import { SPEC_FACT_WORDS, specGaps, type SpecFact } from "./spec-facts.ts";
 
 /**
  * Gaps in the set that Issue lists before the PDF goes out, beside the title
@@ -23,7 +24,9 @@ export type SetWarning =
   /** A match line runs through the Notes list, so it prints over the words. */
   | { readonly kind: "matchOverNotes"; readonly sheetId: string; readonly number: string }
   /** A routed cable longer than its cable allows (CAT 6 past 295 ft). Only on a scaled plan. */
-  | { readonly kind: "runTooLong"; readonly sheetId: string; readonly number: string; readonly over: RunOver };
+  | { readonly kind: "runTooLong"; readonly sheetId: string; readonly number: string; readonly over: RunOver }
+  /** A fact Verkada's spec wants on each device's row that Plot has no source for (spec-facts.ts). */
+  | { readonly kind: "specFact"; readonly fact: SpecFact; readonly tags: readonly string[] };
 
 type Host = PlotLike & { readonly devices: readonly Device[] } & Partial<Omit<FrontHost, keyof PlotLike | "devices">>;
 
@@ -57,6 +60,7 @@ export function setWarnings(host: Host): SetWarning[] {
       }
     }
   }
+  for (const gap of specGaps(host)) out.push({ kind: "specFact", fact: gap.fact, tags: gap.tags });
   const blank = sheets.filter((sheet) => !sheet.titleBlock.systemsDescription.trim());
   if (blank.length > 0) {
     out.push({ kind: "noSystems", sheetId: blank[0]!.id, numbers: blank.map((sheet) => drawingNumber(sheet.id)) });
@@ -90,6 +94,10 @@ export function setWarningText(warning: SetWarning): string {
       return `A match line on ${warning.number} runs through the Notes list. Move the line or the list so the notes read.`;
     case "runTooLong":
       return `${runOverText(warning.over, true)} Move the closet end or pick a cable that goes farther.`;
+    case "specFact": {
+      const what = SPEC_FACT_WORDS[warning.fact];
+      return `No ${what}: ${listed(warning.tags)}.`;
+    }
     case "sameSpot":
       return `${warning.tags.length === 2 ? warning.tags.join(" and ") : listed(warning.tags)} sit on one spot on ${warning.number}. The plan shows them side by side. Move one if you meant two spots.`;
   }

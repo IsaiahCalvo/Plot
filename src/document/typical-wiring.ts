@@ -27,7 +27,9 @@ export type WiringEdit =
   | { readonly op: "deleteConductor"; readonly cable: string; readonly conductor: number }
   | { readonly op: "replacePart"; readonly part: string; readonly with: PartSpec }
   /** Where a lock cable's home run goes: one of LOCK_HOMES (typical-gen/lock-home.ts). */
-  | { readonly op: "setHome"; readonly cable: string; readonly home: string };
+  | { readonly op: "setHome"; readonly cable: string; readonly home: string }
+  /** A video intercom semi-flush or on its surface box (typical-gen/intercom-mount.ts). */
+  | { readonly op: "setWallMount"; readonly part: string; readonly mount: "semiFlush" | "surface" };
 
 /** The words a terminal shows: its printed text, else its name. */
 export function terminalText(terminal: Terminal): string {
@@ -136,6 +138,7 @@ export function wiringStepName(spec: TypicalSpec, edit: WiringEdit): string {
     case "addConductor": return `Add ${edit.color.trim()} conductor`;
     case "deleteConductor": return `Delete ${wire(edit.cable, edit.conductor)}`;
     case "replacePart": return `Use ${edit.with.label} for ${part?.label ?? "the part"}`;
+    case "setWallMount": return `Mount ${part?.label ?? "the intercom"} ${edit.mount === "surface" ? "on its surface box" : "semi-flush"}`;
     case "setHome": return `Run ${spec.cables.find((c) => c.id === edit.cable)?.code ?? "the cable"} ${edit.home.replace(/^To /, "to ")}`;
   }
 }

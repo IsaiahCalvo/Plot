@@ -152,7 +152,7 @@ export const TYPICAL_COMMANDS: Command[] = [
   },
   {
     name: "typical terminal",
-    usage: "plot typical terminal <job> <code> --edit '<json>'  (op: land, addTerminal, renameTerminal, setTerminal, deleteTerminal, moveTerminal, addConductor, deleteConductor, replacePart, setHome)",
+    usage: "plot typical terminal <job> <code> --edit '<json>'  (op: land, addTerminal, renameTerminal, setTerminal, deleteTerminal, moveTerminal, addConductor, deleteConductor, replacePart, setHome, setWallMount)",
     summary: "One terminal editor edit, or a JSON list of them, as one undo step.",
     run: (ctx, args) => {
       const raw = readJson(need(args, "edit", "a terminal editor edit as JSON"), "The edit");

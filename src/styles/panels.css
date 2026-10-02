@@ -1782,6 +1782,11 @@ button.sc-sync:hover > span {
   color: var(--warn);
 }
 
+/* The one line that says why the Device rows list matters, above its items. */
+.print-warn .print-warn-lead {
+  margin: 0;
+}
+
 .print-warn ul {
   display: flex;
   flex-direction: column;

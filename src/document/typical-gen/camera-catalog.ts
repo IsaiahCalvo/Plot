@@ -120,6 +120,13 @@ export const MOUNTS: Record<string, Product> = {
   "ACC-MNT-XLARM-1": mnt("Verkada", "ACC-MNT-XLARM-1", "Large Arm Mount", "vkXLArm", "arm", 8.5, 7.2),
   "ACC-MNT-SJBOX-1": mnt("Verkada", "ACC-MNT-SJBOX-1", "Square Junction Box Mount", "vkSJBox", "box", 5.04, 1.57),
   "ACC-MNT-CJBOX-1": mnt("Verkada", "ACC-MNT-CJBOX-1", "Circle Junction Box Mount", "vkCJBox", "box", 6.1, 1.76),
+  // Mini dome (CM42) mounts and the rest of Verkada's A&E mount drawings (extract-verkada-ae-mounts.py).
+  "ACC-MNT-MREC-1": mnt("Verkada", "ACC-MNT-MREC-1", "Mini Recessed Ceiling Mount", "vkMRec", "recessed", 5.88, 4.77),
+  "ACC-MNT-MPEND-1": mnt("Verkada", "ACC-MNT-MPEND-1", "Mini Pendant Cap Mount", "vkMPend", "pendant", 4.92, 1.34),
+  "ACC-MNT-MJBOX-1": mnt("Verkada", "ACC-MNT-MJBOX-1", "Mini Junction Box Mount", "vkMJBox", "box", 5.04, 0.31),
+  "ACC-MNT-LBRAC-1": mnt("Verkada", "ACC-MNT-LBRAC-1", "L-Bracket Mount", "vkLBrac", "bracket", 7.5, 5.04),
+  "ACC-MNT-ANGLE-1": mnt("Verkada", "ACC-MNT-ANGLE-1", "Angle Mount", "vkAngle", "box", 6.14, 3.2),
+  "ACC-MNT-CLIP-1": mnt("Verkada", "ACC-MNT-CLIP-1", "Ceiling Tile Clip", "vkClip", "recessed", 4.06, 0.52),
   // i-PRO.
   "WV-QWL500-W": mnt("i-PRO", "WV-QWL500-W", "Wall Mount Bracket", "iproWallQWL", "arm", 8, 2.8),
   "WV-QCN500-W": mnt("i-PRO", "WV-QCN500-W", "Corner Mount Bracket", "iproCornerQCN", "bracket", 3, 7),
