@@ -28,6 +28,9 @@ export function drawFrontSheet(page: PdfPageBuilder, host: FrontHost, sheet: She
       case "circle":
         page.strokeRgb(INK).lineWidthIn(0.012).circleIn(view.x + item.cx, view.y + item.cy, item.r, "s");
         break;
+      case "ring":
+        page.strokeRgb(INK).lineWidthIn(item.weight).ringsIn([item.points.map((point) => ({ xIn: view.x + point.x, yIn: view.y + point.y }))], "s");
+        break;
       case "figure":
         page.raw(figureOperators(item.figure, view.x + item.cx, view.y + item.cy, item.size, item.size));
         break;

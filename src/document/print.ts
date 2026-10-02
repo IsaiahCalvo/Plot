@@ -142,6 +142,17 @@ export function issueFileName(projectName: string): string {
   return `${validatePlotName(projectName, "File name")}.pdf`;
 }
 
+/**
+ * The issued PDF's name, by revision: "Lincoln MS Rev B.pdf". Each revision
+ * gets its own file, so older issues stay in the job folder. An issue he does
+ * not record is a check print and has its own name, which a later one replaces.
+ */
+export function issuedPdfName(base: string, revision: string | null): string {
+  const stem = validatePlotName(base.replace(/\.(plt|pdf)$/i, ""), "File name");
+  const rev = (revision ?? "").trim().replace(/[<>:"/\\|?*]/g, "-");
+  return `${stem} ${rev ? `Rev ${rev}` : "Check Print"}.pdf`;
+}
+
 function clip(value: string, max: number): string {
   if (value.length <= max) {
     return value;
@@ -166,6 +177,7 @@ function drawTitleBlock(page: PdfPageBuilder, document: PrintDocument, sheet: Sh
     address: tb.address,
     drawingTitle: tb.drawingTitle || sheet.name,
     forRecord: tb.forRecord,
+    stamp: tb.stamp,
     revisions: tb.revisions,
     companyAddress: tb.companyAddress,
     companyPhone: tb.companyPhone,

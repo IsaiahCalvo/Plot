@@ -64,7 +64,7 @@ import {
   type TitleBlockEdit,
   type PrintScope,
 } from "./document/model.ts";
-import { inspectIssuePdf, issueFileName, renderIssuePdf, sheetsForIssue as issuedSheetsInScope } from "./document/print.ts";
+import { inspectIssuePdf, issuedPdfName, renderIssuePdf, sheetsForIssue as issuedSheetsInScope } from "./document/print.ts";
 import { loadVendorArt, vendorArtReady } from "./shell/vendor-art-boot.ts";
 import { issueRecordOf, type RecordFields } from "./sheet/print-issue-record.ts";
 import { isReadOnlyScheduleKind, isScheduleKind, parseScheduleTsv, parseScheduleXlsx, serializeScheduleTsv, serializeScheduleXlsx } from "./document/schedule.ts";
@@ -1690,7 +1690,8 @@ async function confirmPrint(): Promise<void> {
     await vendorArtReady();
     const bytes = await renderIssuePdf(printed, scope);
     const inspection = inspectIssuePdf(bytes);
-    const fileName = issueFileName(state.document.project.name);
+    const revision = prompt.record ? (prompt.revNumber ?? "").trim() || null : null;
+    const fileName = issuedPdfName(state.openPath ? fileNameFromRelativePath(state.openPath) : state.document.project.name, revision);
     downloadBytes(bytes, fileName, "application/pdf");
     // The recorded issue is part of the job: save it with the PLT now, so a
     // refresh or a reopen still shows its Drawing List column.
@@ -1704,7 +1705,7 @@ async function confirmPrint(): Promise<void> {
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
             jobFolder: state.jobFolder,
-            fileName: fileNameFromRelativePath(state.openPath).replace(/\.plt$/i, ".pdf"),
+            fileName,
             document: printed,
             scope,
           }),

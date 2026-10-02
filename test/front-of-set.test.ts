@@ -6,7 +6,9 @@ import type { FrontItem } from "../src/document/front-layout-kit.ts";
 import { coverLines } from "../src/document/front-layout-cover.ts";
 import { renderIssuePdf } from "../src/document/print.ts";
 import { inspectIssuePdf } from "../src/document/pdf-write.ts";
-import { allSheets, titleBlockScaleLabel, type Sheet } from "../src/document/sheet.ts";
+import { allSheets, stampWord as stampOf, titleBlockScaleLabel, type Sheet } from "../src/document/sheet.ts";
+
+const stampWord = (sheet: Sheet): string => stampOf(sheet.titleBlock);
 import { BUILTIN_A1, builtinTypicalsLibrary } from "../src/document/typicals-builtin.ts";
 
 const act = (document: PlotDocument, action: PlotAction): PlotDocument => applyAction({ document, action });
@@ -147,12 +149,20 @@ describe("the Drawing List and issues", () => {
     expect(sheetsOf(doc, "A").map((sheet) => sheet.titleBlock.drawingTitle)).toEqual(["Cover", "Legend", "Drawing List"]);
   });
 
-  it("turns the For Record stamp on every Sheet with the set's status", () => {
+  it("prints the set's status word in every Sheet's strip, and none for None", () => {
     let doc = camerasOnly();
     doc = act(doc, { type: "editFront", edit: { field: "status", value: "For Record" } });
-    expect(allSheets(doc).every((sheet) => sheet.titleBlock.forRecord)).toBe(true);
+    expect(allSheets(doc).map(stampWord)).toEqual(allSheets(doc).map(() => "For Record"));
     doc = act(doc, { type: "editFront", edit: { field: "status", value: "Submitted" } });
-    expect(allSheets(doc).some((sheet) => sheet.titleBlock.forRecord)).toBe(false);
+    expect(new Set(allSheets(doc).map(stampWord))).toEqual(new Set(["Submitted"]));
+    doc = act(doc, { type: "editFront", edit: { field: "status", value: "Custom" } });
+    doc = act(doc, { type: "editFront", edit: { field: "customStatus", value: "For Review" } });
+    expect(new Set(allSheets(doc).map(stampWord))).toEqual(new Set(["For Review"]));
+    // A Sheet made later stamps like the rest, and the word survives a reopen.
+    doc = act(doc, { type: "createSheet", section: "B", buildingFloor: 2 });
+    expect(stampWord(parsePlot(serializePlot(doc)).sections.find((item) => item.letter === "B")!.sheets.at(-1)!)).toBe("For Review");
+    doc = act(doc, { type: "editFront", edit: { field: "status", value: "None" } });
+    expect(allSheets(doc).every((sheet) => !sheet.titleBlock.forRecord && !sheet.titleBlock.stamp)).toBe(true);
   });
 
   it("saves and reopens the front record; an old PLT opens without one", () => {

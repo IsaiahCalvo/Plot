@@ -237,6 +237,7 @@ const LABELS: Record<string, string | null> = {
   buildPatchingSchedule: "Build the Patching Schedule",
   createFrontSheets: "Add the front Sheets",
   setFrontCombine: "Change the Drawing List Sheet",
+  addListSheet: "Add a Drawing List Sheet",
   editFront: "Change the front Sheets",
   recordIssue: "Record issue",
 

@@ -19,6 +19,7 @@ import {
   emptyTitleBlock,
   titleSourceSheet,
   withSetWideTitle,
+  isSetWideField,
   emptyViewport,
   findSheet,
   isSheetKind,
@@ -720,13 +721,28 @@ function editTitleBlockOn(input: {
   }
   const titleBlock = applyTitleBlockEdit(current.titleBlock, input.edit);
   const name = input.edit.field === "drawingTitle" ? titleBlock.drawingTitle || current.name : current.name;
+  // Site, address, Systems and the like are typed once for the set: a blank
+  // Sheet takes the value, and every Sheet of the same building that read the
+  // same as this one follows. A campus job's other building, or a Sheet he
+  // typed differently, keeps its own.
+  const field = input.edit.field;
+  const wide = isSetWideField(field) ? field : null;
+  const was = wide ? current.titleBlock[wide] : "";
+  const building = current.building ?? "";
+  const follow = (sheet: Sheet): Sheet => {
+    if (!wide) return sheet;
+    const own = sheet.titleBlock[wide];
+    const same = own === was && (sheet.building ?? "") === building;
+    if (!same && own.trim() !== "") return sheet;
+    return { ...sheet, titleBlock: { ...sheet.titleBlock, [wide]: titleBlock[wide] } };
+  };
   return {
     ...input.document,
     project: { ...input.document.project, updatedAt: nowIso(input.now) },
     sections: input.document.sections.map((section) => ({
       ...section,
       sheets: section.sheets.map((sheet) =>
-        sheet.id === input.sheetId ? { ...sheet, name, titleBlock } : sheet,
+        sheet.id === input.sheetId ? { ...sheet, name, titleBlock } : follow(sheet),
       ),
     })),
   };
@@ -2533,6 +2549,7 @@ function parseTitleBlock(value: unknown, fallback: { projectName: string; drawin
     companySite: requireString(value.companySite, "Company site"),
     legalLine: requireString(value.legalLine, "Legal line"),
     forRecord: typeof value.forRecord === "boolean" ? value.forRecord : false,
+    ...(typeof value.stamp === "string" && value.stamp.trim() ? { stamp: value.stamp.trim().slice(0, 40) } : {}),
     revisions: Array.isArray(value.revisions) ? value.revisions.map(parseRevisionRow) : emptyTitleBlock(fallback).revisions,
   };
 }

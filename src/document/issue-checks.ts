@@ -1,4 +1,6 @@
 import type { Device } from "./device.ts";
+import type { FrontHost } from "./front-data.ts";
+import { listOverflow } from "./front-layout.ts";
 import { drawingScaleForSheet } from "./scale.ts";
 import { authoredSheets, drawingNumber, type PlotLike } from "./sheet.ts";
 
@@ -10,9 +12,10 @@ import { authoredSheets, drawingNumber, type PlotLike } from "./sheet.ts";
 export type SetWarning =
   | { readonly kind: "unplaced"; readonly tags: readonly string[] }
   | { readonly kind: "noScale"; readonly sheetId: string; readonly number: string }
-  | { readonly kind: "noSystems"; readonly sheetId: string; readonly numbers: readonly string[] };
+  | { readonly kind: "noSystems"; readonly sheetId: string; readonly numbers: readonly string[] }
+  | { readonly kind: "listShort"; readonly sheets: number };
 
-type Host = PlotLike & { readonly devices: readonly Device[] };
+type Host = PlotLike & { readonly devices: readonly Device[] } & Partial<Omit<FrontHost, keyof PlotLike | "devices">>;
 
 const LISTED = 5;
 
@@ -33,6 +36,10 @@ export function setWarnings(host: Host): SetWarning[] {
   if (blank.length > 0) {
     out.push({ kind: "noSystems", sheetId: blank[0]!.id, numbers: blank.map((sheet) => drawingNumber(sheet.id)) });
   }
+  if (host.stencil) {
+    const over = listOverflow(host as FrontHost);
+    if (over.sheets > 0 || !over.log) out.push({ kind: "listShort", sheets: over.sheets });
+  }
   return out;
 }
 
@@ -52,5 +59,7 @@ export function setWarningText(warning: SetWarning): string {
       return `${warning.number} has a floor plan but no Drawing Scale, so it prints NTS.`;
     case "noSystems":
       return `Systems Description is blank on ${warning.numbers.length === 1 ? warning.numbers[0] : listed(warning.numbers)}.`;
+    case "listShort":
+      return warning.sheets > 0 ? `The Drawing List has no room for ${warning.sheets} Sheet${warning.sheets === 1 ? "" : "s"}. Add a Drawing List Sheet.` : "The Drawing List has no room for its Revision Log. Add a Drawing List Sheet.";
   }
 }

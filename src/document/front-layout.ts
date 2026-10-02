@@ -1,10 +1,10 @@
-import { abbreviationsFor, cablesInSet, coverFacts, drawingList, labeling, legendSymbols, typicalIndex, type FrontHost } from "./front-data.ts";
+import { abbreviationsFor, cablesInSet, coverFacts, drawingList, labeling, legendSymbols, typicalIndex, type DrawingList, type FrontHost } from "./front-data.ts";
 import type { FrontItem } from "./front-layout-kit.ts";
 import { coverItems } from "./front-layout-cover.ts";
-import { drawingListItems } from "./front-layout-list.ts";
+import { drawingListItems, listTableWidth, planList } from "./front-layout-list.ts";
 import { legendItems, type LegendInput } from "./front-layout-legend.ts";
 import { frontOf } from "./front-matter.ts";
-import { isFrontSheet } from "./front-sheets.ts";
+import { frontSheetOf, isFrontSheet, listSheetsOf } from "./front-sheets.ts";
 import { viewportBoxInches, type Sheet } from "./sheet.ts";
 
 /**
@@ -32,17 +32,26 @@ export function frontItems(host: FrontHost, sheet: Sheet): FrontItem[] {
   switch (sheet.kind) {
     case "cover":
       return coverItems(coverFacts(host), box.w, box.h);
-    case "drawingList":
-      return shift(drawingListItems(drawingList(host), 0, w, h));
+    case "drawingList": {
+      // A long list runs on from one Drawing List Sheet to the next.
+      const pages = listSheetsOf(host.sections);
+      return shift(drawingListItems(drawingList(host), 0, w, h, Math.max(0, pages.findIndex((item) => item.id === sheet.id)), Math.max(1, pages.length)));
+    }
     case "legend": {
       if (!frontOf(host).combineLegendAndList) return shift(legendItems(legendInput(host), 0, w, h));
       // A small job: the list on the left, the Legend on the right (Rock Center SE-T-A02).
-      const listW = Math.min(w * 0.36, 11.5);
-      return shift([...drawingListItems(drawingList(host), 0, listW, h), ...legendItems(legendInput(host), listW + 0.8, w - listW - 0.8, h)]);
+      const list = drawingList(host);
+      const listW = combinedListWidth(list, w);
+      return shift([...drawingListItems(list, 0, listW, h, 0, 1, true), ...legendItems(legendInput(host), listW + 0.8, w - listW - 0.8, h)]);
     }
     default:
       return [];
   }
+}
+
+/** The list's share of a combined Sheet: one table wide, never more than 40 percent. */
+function combinedListWidth(list: DrawingList, w: number): number {
+  return Math.min(w * 0.4, listTableWidth(list));
 }
 
 function moved(item: FrontItem, d: number): FrontItem {
@@ -51,9 +60,28 @@ function moved(item: FrontItem, d: number): FrontItem {
       return { ...item, x1: item.x1 + d, y1: item.y1 + d, x2: item.x2 + d, y2: item.y2 + d };
     case "circle":
       return { ...item, cx: item.cx + d, cy: item.cy + d };
+    case "ring":
+      return { ...item, points: item.points.map((point) => ({ x: point.x + d, y: point.y + d })) };
     case "figure":
       return { ...item, cx: item.cx + d, cy: item.cy + d };
     default:
       return { ...item, x: item.x + d, y: item.y + d };
   }
+}
+
+/**
+ * How many Sheets of the set the Drawing List has no room for, and whether
+ * its Revision Log fits. The panel offers another Drawing List Sheet and the
+ * Issue warns while anything is left over.
+ */
+export function listOverflow(host: FrontHost): { readonly sheets: number; readonly log: boolean } {
+  const combined = frontOf(host).combineLegendAndList;
+  const pages = combined ? [] : listSheetsOf(host.sections);
+  const first = combined ? frontSheetOf(host.sections, "legend") : pages[0];
+  if (!first) return { sheets: 0, log: true };
+  const box = viewportBoxInches(first);
+  const list = drawingList(host);
+  const w = box.w - 0.8;
+  const plan = planList(list, combined ? combinedListWidth(list, w) : w, box.h - 0.8, Math.max(1, pages.length));
+  return { sheets: plan.unplaced, log: plan.logPlaced };
 }

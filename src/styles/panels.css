@@ -2366,3 +2366,8 @@ button.sc-sync:hover > span {
   gap: var(--sp-2);
   align-items: center;
 }
+
+.print-record .p-note {
+  margin: var(--sp-1) 0 0;
+  color: var(--ink-faint);
+}

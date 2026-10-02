@@ -1,86 +1,155 @@
 import type { DrawingList } from "./front-data.ts";
-import { clip, heading, HEAVY, lineIn, rule, table, text, type FrontItem } from "./front-layout-kit.ts";
+import { clip, cloud, delta, heading, HEAVY, lineIn, rule, table, text, wrap, type FrontItem } from "./front-layout-kit.ts";
 
 /**
  * The Drawing List, after SE-011's SEC-A04: Drawing Number, Drawing
- * Description, then one narrow column per issue with its revision number and
- * date on top and an X for each Sheet that went out (decision 6). Plot builds
- * it from the Sheets, so it can never miss one. A long list breaks into side
- * by side tables with the heading repeated; under them, the Revision Log.
+ * Description, then one narrow column per issue headed by its revision number,
+ * an X for each Sheet that went out, and a revision cloud with its delta round
+ * the newest column (decision 6). Plot builds it from the Sheets, so it never
+ * misses one. A long list fills side by side tables, then runs on to the next
+ * Drawing List Sheet, as Galaxy's A04 and A05 do; the Revision Log follows the
+ * last table. Rows never run past the frame: what does not fit is counted.
  */
 
-const PT = 16;
 const NUMBER_W = 2;
 const DESC_W = 7.4;
-const ISSUE_W = 1.1;
+const ISSUE_W = 0.8;
 const GAP = 0.6;
+const TOP = 0.75;
+const HEAD_H = 0.72;
+const PAD = 0.08;
+/** Type sizes tried largest first, each with its one-line row height. */
+const SIZES: readonly { pt: number; rowH: number }[] = [{ pt: 16, rowH: 0.36 }, { pt: 14, rowH: 0.31 }, { pt: 12, rowH: 0.27 }];
 
-function tableWidth(list: DrawingList): number {
-  return NUMBER_W + DESC_W + Math.max(1, list.issues.length) * ISSUE_W;
+type Size = (typeof SIZES)[number];
+export type ListTable = { readonly x: number; readonly from: number; readonly to: number };
+export type ListPage = { readonly tables: readonly ListTable[]; readonly log: { readonly x: number; readonly y: number } | null };
+export type ListPlan = { readonly size: Size; readonly pages: readonly ListPage[]; readonly unplaced: number; readonly logPlaced: boolean };
+
+const issueCols = (list: DrawingList): number => Math.max(1, list.issues.length);
+export const listTableWidth = (list: DrawingList): number => NUMBER_W + DESC_W + issueCols(list) * ISSUE_W;
+
+function rowHeights(list: DrawingList, size: Size): number[] {
+  const step = lineIn(size.pt, 1.2);
+  return list.rows.map((row) => size.rowH + (wrap(row.title, DESC_W - PAD * 2, size.pt).length - 1) * step);
 }
 
-function header(out: FrontItem[], list: DrawingList, x: number, y: number, headH: number): void {
-  out.push({ kind: "box", x, y, w: NUMBER_W, h: headH }, { kind: "box", x: x + NUMBER_W, y, w: DESC_W, h: headH });
-  out.push(text(x + NUMBER_W / 2, y + headH / 2 - 0.02, "Drawing", PT, true, "middle"), text(x + NUMBER_W / 2, y + headH / 2 + lineIn(PT), "Number", PT, true, "middle"));
-  out.push(text(x + NUMBER_W + DESC_W / 2, y + headH / 2 + 0.07, "Drawing Description", PT, true, "middle"));
-  let left = x + NUMBER_W;
-  left += DESC_W;
-  if (list.issues.length === 0) {
-    out.push({ kind: "box", x: left, y, w: ISSUE_W, h: headH });
-    return;
-  }
-  list.issues.forEach((issue, index) => {
-    out.push({ kind: "box", x: left, y, w: ISSUE_W, h: headH });
-    out.push(text(left + ISSUE_W / 2, y + headH / 2 - 0.02, clip(issue.number || String(index), ISSUE_W - 0.08, PT, true), PT, true, "middle"));
-    out.push(text(left + ISSUE_W / 2, y + headH / 2 + lineIn(10), clip(issue.date, ISSUE_W - 0.06, 9), 9, false, "middle"));
-    left += ISSUE_W;
-  });
-  // The newest issue is outlined heavy, where Schneider draws its cloud.
-  const last = x + NUMBER_W + DESC_W + (list.issues.length - 1) * ISSUE_W;
-  out.push(rule(last, y, last + ISSUE_W, y, HEAVY), rule(last, y, last, y + headH, HEAVY), rule(last + ISSUE_W, y, last + ISSUE_W, y + headH, HEAVY));
+function logHeight(list: DrawingList): number {
+  return list.issues.length === 0 ? 0 : 0.75 + (list.issues.length + 1) * 0.36;
 }
 
-/** Rows per table and the row height that fit the frame. */
-function fitRows(count: number, tables: number, room: number): { perTable: number; rowH: number } {
-  const perTable = Math.max(1, Math.ceil(count / tables));
-  return { perTable, rowH: Math.min(0.38, room / perTable) };
-}
-
-export function drawingListItems(list: DrawingList, x0: number, w: number, h: number): FrontItem[] {
-  const out: FrontItem[] = [];
-  const tw = tableWidth(list);
+/** Rows into tables, tables into pages; then where the Revision Log goes. */
+function planAt(list: DrawingList, size: Size, w: number, h: number, pages: number): ListPlan {
+  const tw = listTableWidth(list);
   const across = Math.max(1, Math.floor((w + GAP) / (tw + GAP)));
-  const headH = 0.72;
-  const top = 0.75;
-  const logRoom = list.issues.length > 0 ? 0.9 + (list.issues.length + 1) * 0.36 : 0;
-  // One table if it fits; more side by side only when the rows need them.
-  let tables = 1;
-  while (tables < across && (h - top - headH - 0.2) / Math.ceil(list.rows.length / tables) < 0.24) tables += 1;
-  const lastRoom = h - top - headH - 0.2 - (tables === across ? 0 : logRoom);
-  const { perTable, rowH } = fitRows(list.rows.length, tables, Math.min(h - top - headH - 0.2, lastRoom > 2 ? lastRoom : h - top - headH - 0.2));
-  let bottom = top;
-  for (let t = 0; t < tables; t += 1) {
-    const x = x0 + t * (tw + GAP);
-    out.push(text(x, 0.45, "Drawing List", PT + 3, true));
-    if (list.issues.length > 0) out.push(text(x + tw, 0.45, "Revision", PT + 3, true, "end"));
-    header(out, list, x, top, headH);
-    const rows = list.rows.slice(t * perTable, (t + 1) * perTable).map((row) => [row.number, row.title, ...(list.issues.length === 0 ? [""] : row.marks.map((mark) => (mark ? "X" : "")))]);
-    const columns = [{ label: "", w: NUMBER_W, align: "middle" as const }, { label: "", w: DESC_W }, ...Array.from({ length: Math.max(1, list.issues.length) }, () => ({ label: "", w: ISSUE_W, align: "middle" as const }))];
-    // The table helper draws a header row; give it zero height under ours.
-    const end = table(out, { x, y: top + headH, columns, rows, sizePt: Math.min(PT, rowH * 40), rowH, headH: 0 });
-    bottom = Math.max(bottom, end);
+  const room = h - TOP - HEAD_H - 0.1;
+  const heights = rowHeights(list, size);
+  const out: { tables: ListTable[]; log: ListPage["log"]; used: number[] }[] = [];
+  let at = 0;
+  for (let p = 0; p < pages && at < heights.length; p += 1) {
+    const page = { tables: [] as ListTable[], log: null, used: [] as number[] };
+    for (let t = 0; t < across && at < heights.length; t += 1) {
+      let used = 0;
+      const from = at;
+      while (at < heights.length && (used + heights[at]! <= room || at === from)) used += heights[at++]!;
+      page.tables.push({ x: t * (tw + GAP), from, to: at });
+      page.used.push(used);
+    }
+    out.push(page);
   }
-  if (list.issues.length === 0) {
-    out.push({ kind: "hint", x: x0, y: bottom + 0.45, text: "No issue yet. Issue the set and it gets a revision column with an X for each Sheet.", sizePt: 18 });
+  if (out.length === 0) out.push({ tables: [{ x: 0, from: 0, to: 0 }], log: null, used: [0] });
+  const logH = logHeight(list);
+  let logPlaced = logH === 0;
+  const last = out.at(-1)!;
+  if (!logPlaced && at >= heights.length) {
+    const below = TOP + HEAD_H + last.used.at(-1)! + 0.45;
+    if (below + logH <= h) last.log = { x: last.tables.at(-1)!.x, y: below };
+    else if (last.tables.length < across) last.log = { x: last.tables.length * (tw + GAP), y: 0.2 };
+    else if (out.length < pages) out.push({ tables: [], log: { x: 0, y: 0.2 }, used: [] });
+    logPlaced = Boolean(out.at(-1)!.log);
+  }
+  return { size, pages: out.map(({ tables, log }) => ({ tables, log })), unplaced: heights.length - at, logPlaced };
+}
+
+/** The largest type that fits on the Sheets there are; else the smallest, counting what is left over. */
+export function planList(list: DrawingList, w: number, h: number, pages: number): ListPlan {
+  let plan = planAt(list, SIZES[0]!, w, h, pages);
+  for (const size of SIZES.slice(1)) {
+    if (plan.unplaced === 0 && plan.logPlaced) return plan;
+    plan = planAt(list, size, w, h, pages);
+  }
+  return plan;
+}
+
+function header(out: FrontItem[], list: DrawingList, x: number, size: Size): void {
+  const y = TOP;
+  const pt = size.pt;
+  out.push({ kind: "box", x, y, w: NUMBER_W, h: HEAD_H }, { kind: "box", x: x + NUMBER_W, y, w: DESC_W, h: HEAD_H });
+  out.push(text(x + NUMBER_W / 2, y + HEAD_H / 2 - 0.03, "Drawing", pt, true, "middle"), text(x + NUMBER_W / 2, y + HEAD_H / 2 + lineIn(pt) - 0.03, "Number", pt, true, "middle"));
+  out.push(text(x + NUMBER_W + DESC_W / 2, y + HEAD_H / 2 + (pt / 72) * 0.35, "Drawing Description", pt, true, "middle"));
+  for (let i = 0; i < issueCols(list); i += 1) {
+    const left = x + NUMBER_W + DESC_W + i * ISSUE_W;
+    out.push({ kind: "box", x: left, y, w: ISSUE_W, h: HEAD_H });
+    const issue = list.issues[i];
+    if (issue) out.push(text(left + ISSUE_W / 2, y + HEAD_H / 2 + (pt / 72) * 0.35, clip(issue.number, ISSUE_W - 0.08, pt, true), pt, true, "middle"));
+  }
+}
+
+/** A heavy rule where one Section's Sheets end and the next begin, as SE-011 draws it. */
+function sectionRules(out: FrontItem[], list: DrawingList, table: ListTable, size: Size, x: number, w: number): void {
+  const heights = rowHeights(list, size);
+  let y = TOP + HEAD_H;
+  for (let i = table.from; i < table.to; i += 1) {
+    if (i > table.from && list.rows[i]!.number[0] !== list.rows[i - 1]!.number[0]) out.push(rule(x, y, x + w, y, HEAVY));
+    y += heights[i]!;
+  }
+}
+
+function tableItems(out: FrontItem[], list: DrawingList, part: ListTable, size: Size): number {
+  const tw = listTableWidth(list);
+  out.push(text(part.x, 0.5, "Drawing List", size.pt + 3, true));
+  if (list.issues.length > 0) out.push(text(part.x + tw, 0.5, "Revision Number", size.pt + 3, true, "end"));
+  header(out, list, part.x, size);
+  const rows = list.rows.slice(part.from, part.to).map((row) => [row.number, row.title, ...(list.issues.length === 0 ? [""] : row.marks.map((mark) => (mark ? "X" : "")))]);
+  const columns = [{ label: "", w: NUMBER_W, align: "middle" as const }, { label: "", w: DESC_W }, ...Array.from({ length: issueCols(list) }, () => ({ label: "", w: ISSUE_W, align: "middle" as const }))];
+  const bottom = table(out, { x: part.x, y: TOP + HEAD_H, columns, rows, sizePt: size.pt, rowH: size.rowH, headH: 0 });
+  sectionRules(out, list, part, size, part.x, tw);
+  if (list.issues.length > 0) {
+    // The cloud hugs the newest column; its delta sits off the bottom right corner.
+    const left = part.x + NUMBER_W + DESC_W + (list.issues.length - 1) * ISSUE_W;
+    out.push(cloud(left - 0.04, TOP - 0.04, ISSUE_W + 0.08, bottom - TOP + 0.08));
+    delta(out, left + ISSUE_W + 0.32, bottom + 0.05, 0.36, list.issues.at(-1)!.number);
+  }
+  return bottom;
+}
+
+function logItems(out: FrontItem[], list: DrawingList, at: { x: number; y: number }, w: number): void {
+  let y = heading(out, at.x, at.y, w, "Revision Log", 19);
+  const columns = [{ label: "Rev", w: w * 0.08, align: "middle" as const }, { label: "Date", w: w * 0.14, align: "middle" as const }, { label: "Description", w: w * 0.38 }, { label: "Reflects Changes Up To", w: w * 0.4 }];
+  y = table(out, { x: at.x, y, columns, rows: list.issues.map((issue) => [issue.number, issue.date, issue.description, issue.basis]), sizePt: 14, rowH: 0.36 });
+  void y;
+}
+
+/** One page of the list inside a box `w` by `h` at `x0`; `page` counts the Drawing List Sheets from 0. */
+export function drawingListItems(list: DrawingList, x0: number, w: number, h: number, page = 0, pages = 1, combined = false): FrontItem[] {
+  const plan = planList(list, w, h, pages);
+  const out: FrontItem[] = [];
+  const mine = plan.pages[page];
+  if (!mine) {
+    out.push({ kind: "hint", x: x0, y: 1, text: "The list fits on the Sheets before this one. Delete this Sheet or leave it blank.", sizePt: 18 });
     return out;
   }
-  const logX = x0 + (tables < across ? tables * (tw + GAP) : 0);
-  const logY = tables < across ? 0.2 : bottom + 0.4;
-  if (tables >= across && logY + logRoom > h) return out;
-  const logW = Math.min(w - (logX - x0), 16);
-  let y = heading(out, logX, logY, logW, "Revision Log", PT + 5);
-  const columns = [{ label: "#", w: logW * 0.07, align: "middle" as const }, { label: "Date", w: logW * 0.14, align: "middle" as const }, { label: "Description", w: logW * 0.39 }, { label: "Reflects Changes Up To", w: logW * 0.4 }];
-  y = table(out, { x: logX, y, columns, rows: list.issues.map((issue) => [issue.number, issue.date, issue.description, issue.basis]), sizePt: PT - 2, rowH: 0.36 });
-  void y;
+  let bottom = TOP;
+  for (const item of mine.tables) bottom = Math.max(bottom, tableItems(out, list, { ...item, x: x0 + item.x }, plan.size));
+  if (list.issues.length === 0 && page === 0) {
+    out.push({ kind: "hint", x: x0, y: bottom + 0.45, text: "No issue yet. Issue the set and it gets a revision column with an X for each Sheet.", sizePt: 18 });
+  }
+  if (mine.log) logItems(out, list, { x: x0 + mine.log.x, y: mine.log.y }, listTableWidth(list));
+  const last = page === pages - 1;
+  if (last && (plan.unplaced > 0 || !plan.logPlaced)) {
+    const what = plan.unplaced > 0 ? `${plan.unplaced} more Sheet${plan.unplaced === 1 ? "" : "s"} and the Revision Log do not fit.` : "The Revision Log does not fit.";
+    const fix = combined ? "Give the Drawing List its own Sheet." : "Add a Drawing List Sheet for the rest.";
+    out.push({ kind: "hint", x: x0, y: h - 0.15, text: `${what} ${fix}`, sizePt: 18 });
+  }
   return out;
 }

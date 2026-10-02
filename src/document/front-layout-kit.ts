@@ -1,4 +1,5 @@
 import type { FigureId } from "./device.ts";
+import { cloudOutline } from "./cloud.ts";
 import { boldWidthIn, regularWidthIn } from "./print-text.ts";
 
 /**
@@ -13,6 +14,8 @@ export type FrontItem =
   | { readonly kind: "rule"; readonly x1: number; readonly y1: number; readonly x2: number; readonly y2: number; readonly weight: number }
   | { readonly kind: "box"; readonly x: number; readonly y: number; readonly w: number; readonly h: number }
   | { readonly kind: "circle"; readonly cx: number; readonly cy: number; readonly r: number }
+  /** A closed outline: a revision cloud's scallops or a delta's triangle. */
+  | { readonly kind: "ring"; readonly points: readonly { readonly x: number; readonly y: number }[]; readonly weight: number }
   | { readonly kind: "figure"; readonly figure: FigureId; readonly cx: number; readonly cy: number; readonly size: number }
   | { readonly kind: "logo"; readonly x: number; readonly y: number; readonly w: number; readonly h: number };
 
@@ -101,4 +104,18 @@ export function table(out: FrontItem[], input: { x: number; y: number; columns: 
   if (headH > 0) cells(columns.map((column) => column.label), headH, true);
   input.rows.forEach((row) => cells(row, rowH, false));
   return y;
+}
+
+/** A revision cloud round a box: scallops about `scallop` inches across, bulging out. */
+export function cloud(x: number, y: number, w: number, h: number, weight = THIN * 1.6): FrontItem {
+  const points = cloudOutline({ xIn: x, yIn: y }, { xIn: x + w, yIn: y + h }).map((point) => ({ x: point.xIn, y: point.yIn }));
+  return { kind: "ring", points, weight };
+}
+
+/** The revision delta: a triangle `size` tall with the number inside, as Schneider tags a cloud. */
+export function delta(out: FrontItem[], cx: number, bottom: number, size: number, label: string): void {
+  const half = size / Math.sqrt(3);
+  out.push({ kind: "ring", points: [{ x: cx, y: bottom - size }, { x: cx + half, y: bottom }, { x: cx - half, y: bottom }], weight: THIN * 1.4 });
+  const pt = Math.max(6, size * 72 * 0.42);
+  out.push(text(cx, bottom - size * 0.18, label, pt, false, "middle"));
 }

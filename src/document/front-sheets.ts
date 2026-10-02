@@ -40,6 +40,11 @@ export function frontSheetOf(sections: readonly SectionLike[], kind: FrontKind):
   return undefined;
 }
 
+/** The Drawing List Sheets in set order: the first, then any it runs on to. */
+export function listSheetsOf(sections: readonly SectionLike[]): Sheet[] {
+  return sections.flatMap((section) => section.sheets.filter((sheet) => sheet.kind === "drawingList" && !sheet.viewport.underlay));
+}
+
 function freeId(sections: readonly SectionLike[], letter: string): string {
   const taken = new Set(sections.flatMap((section) => section.sheets.map((sheet) => sheet.id)));
   for (let n = 1; ; n += 1) {
@@ -55,6 +60,8 @@ function sharedTitleFields(sections: readonly SectionLike[]): Partial<Sheet["tit
     systemsDescription: first((sheet) => sheet.titleBlock.systemsDescription),
     site: first((sheet) => sheet.titleBlock.site),
     address: first((sheet) => sheet.titleBlock.address),
+    // The set's status stamp, so a front Sheet added later stamps like the rest.
+    ...(sheets[0] ? { forRecord: sheets[0].titleBlock.forRecord, ...(sheets[0].titleBlock.stamp ? { stamp: sheets[0].titleBlock.stamp } : {}) } : {}),
   };
 }
 
@@ -116,4 +123,11 @@ export function withCombinedFront<S extends SectionLike>(sections: readonly S[],
     sheets: section.sheets.filter((sheet) => !(combine && sheet.kind === "drawingList" && isFrontSheet(sheet))).map(retitle),
   })) as S[];
   return withFrontSheets(pruned, projectName, combine);
+}
+
+/** One more Drawing List Sheet for a long list to run on to, after the last one. */
+export function withListSheet<S extends SectionLike>(sections: readonly S[], projectName: string): S[] {
+  const sheet = makeFrontSheet(freeId(sections, "A"), "drawingList", projectName, sections, `${FRONT_TITLES.drawingList} (continued)`);
+  const next = sections.map((section) => (section.letter === "A" ? ({ ...section, sheets: [...section.sheets, sheet] } as S) : section));
+  return next.map((section) => (section.letter === "A" ? ({ ...section, sheets: frontFirst(section.sheets) } as S) : section));
 }
