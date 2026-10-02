@@ -4,7 +4,7 @@
 
 Screenshots: `docs/ui/build-v4/bughunt-1/`. Regression test: `test/bughunt-1.test.ts`.
 
-**Count:** 14 bugs. High 2, Medium 6, Low 6. Fixed 10. Left with a recommendation 4.
+**Count:** 14 bugs. High 2, Medium 6, Low 6. Fixed 10 in the hunt, the other 4 after it (below).
 
 ## Fixed
 
@@ -61,21 +61,33 @@ Screenshots: `docs/ui/build-v4/bughunt-1/`. Regression test: `test/bughunt-1.tes
 - Now: any read-only value that is only words ends in "…"; the full landing is its tooltip.
 - Shot: after `13-after-lands-on.png`; before in `04-pathway-modes-wrap.png` (right panel).
 
-## Left, with a recommendation
+## Fixed after the hunt (the four it left)
 
-### 11. Entering Viewport mode and switching Sheets take 200 to 470 ms (Medium)
-- Event timing: double-click into Viewport mode 330 ms (250 ms in handlers), Esc out 190 ms, a Sheet tab 190 to 470 ms. A profile shows the whole app re-rendered (`render`, `bindDesk`, `startCamera`) for a focus change.
-- Recommendation: make Viewport mode a class and camera switch on the desk, not a full `render()`; then cache each Sheet's desk markup. Rayon switches pages in one frame.
+Measured with `scripts/perf/sheet-switch-walk.mjs` on the built test site (`npm run site:build`), headless Chromium at 1440 x 900, Sample School after `?reset`, Event Timing (input to the next frame). Three runs after, two before; ranges are across runs.
 
-### 12. The Sample School fails its own Issue checks (Medium)
-- Fresh `?reset`, Issue: "40 link problems" (every card reader's L cable "has no far end"), "DPS1-1-01 feeds 22 loads, 5,225 mA... gives 4,000 mA", Systems Description blank on 11 Sheets.
-- The two checks disagree: the right panel and H02 say CR-1-03's lock lands on LPS1-1-01 Output 4, while Links calls the same L cable open. Recommendation: let the Links check count a cable the panel layout lands (src/document/links/check.ts, open ends), then split the sample's doors over two supplies in `scripts/demo/make-site-jobs.ts`, so a fresh sample issues clean and every warning he sees is his own. Shot: `09-sample-fails-own-checks.png`.
+| Action | Before | After |
+| --- | --- | --- |
+| Double-click into Viewport mode (median) | 152 to 176 ms | 48 to 64 ms |
+| Esc out of Viewport mode (median) | 160 ms | 48 to 80 ms |
+| Back to a Sheet: C01, H02, G01 | 104 to 176 ms | 56 to 80 ms |
+| Back to B01 (plan, 44 Devices) | 136 to 152 ms | 96 to 120 ms |
+| First visit: H02, G01 | 120 to 192 ms | 64 to 136 ms |
 
-### 13. The Viewport bar covers the bottom of the frame (Low)
-- After Place floor plan the blue "Editing Viewport" bar sits over the frame's lower edge. Recommendation: lift it above the dock only, or inset the fit by the bar's height. Shot: `11-viewport-bar-over-frame.png`.
+### 11. Entering Viewport mode and switching Sheets were slow (Medium)
+- Viewport mode is now a switch on the desk: `data-focus`, two classes, the dock's blue bar, and which camera the gestures move (`switchDeskMode` in `src/sheet/desk.ts`, `src/shell/mode-paint.ts`). The last paint's skeleton is rewritten into the other mode; if that is not exactly the new paint, the app paints in full as before.
+- A Sheet switch keeps the chrome: the few attributes and words that differ (current tab, Place or Replace floor plan) are written onto the nodes on screen, the desk alone is built new, and only the desk is bound again (`src/shell/sheet-paint.ts`). The desk's binds on chrome nodes carry one abort signal that the next desk bind pulls first (`src/shell/bind-scope.ts`), so nothing is bound twice. Checked: the listener count on every node, and the DOM itself, match a full paint after eight switches.
+- The drawn PDF plans of the last three Sheets are kept by paint key (`src/sheet/desk-underlay.ts`), so going back to a plan does not draw the PDF again. Any edit to the file, page, placement or scale draws it again.
+- Left: B01 is near the line (96 to 120 ms); most of it is the browser laying out the new desk. A first visit to a G, H or K Sheet still builds its drawing once (17 ms on H02), and a first visit that opens the Stencil for a fresh Sheet (C01) takes 170 to 210 ms.
 
-### 14. Phone width after a desktop window cuts the paper (Low)
-- Resize 1440 to 390: the title block is off the right edge; the paper does not refit. Isaiah does not use a phone; listed so nothing breaks. Recommendation: refit on the layout class change. Shot: `10-phone-after-resize.png`.
+### 12. The Sample School failed its own Issue checks (Medium)
+- The Links check now counts a door's cables as landed when the panel layout lands the door on an ACP board port, as H02 and the right panel show (`panelLanded` in `src/document/links/document.ts`).
+- The sample jobs (`scripts/demo/make-site-jobs.ts`): every camera and access point cable lands on a port of its closet's switch; each reader and its door contact sit within 3 ft, so they are one door; the front office push button names the Main Entry door; the two-story job has its own ACP in IDF 2; every Sheet has a Systems Description. The Sample School's DPS1-1-01 now carries 2,500 of 4,000 mA. Both samples issue with no warning (`test/bughunt-1-left.test.ts`).
+
+### 13. The Viewport bar covered the bottom of the frame (Low)
+- Fit sheet leaves the bar's height (46 px) free above and below the paper, so double-clicking in, which never moves the camera, puts the bar under the frame. Before, it covered the frame at 1440 x 760, 1280 x 720 and 1920 x 1080; now it is clear at all five sizes tried, and the paper's top stays clear of the tab strip.
+
+### 14. Phone width after a desktop window (Low)
+- A camera set in another layout (wide, medium, narrow, phone) fits again when the window crosses into a new one, even at a zoom he chose. Desktop zoomed in to phone used to keep the zoom with the paper far off screen; now it shows what opening on a phone shows. The phone's Fit is the plan by design (critique 2 and 3), so the title block sits right of the screen there.
 
 ## Checked and fine
 Zoom and pan stay at 60 fps (no long tasks, worst frame 17 ms). Undo and redo walk back Typical, Cable, drops, drags and grip moves. Live route length updates during a grip drag (52.9 to 69 ft). Rename then reload keeps the job (`Riverside ES Phase 2.plt`). Bad job folder names are refused in plain words. Empty Sheet rename keeps the old name. No console errors in any step.
