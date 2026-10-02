@@ -45,8 +45,8 @@ describe("H01 is Schneider's three schedules, with fire alarm and DIP switches",
   it("marks the Altronix lock supply's fire alarm tie-in and sets the ACM8 switches for the outputs used", () => {
     const b = panelJob(panelJobDoc(5, BUILTIN_A1)).builds[0]!;
     expect(supplyRows([b], detail).map((r) => [r[1], r[2], r[3], r[6], r[7]])).toEqual([
-      ["LPS-1-01", "LPS1-1-01", "Altronix AL600ULXB", "Yes", "SW1 ON (12 VDC)"],
-      ["DPS-1-01", "DPS1-1-01", "Altronix AL400ULXB2", "No", "SW1 ON (12 VDC)"],
+      ["LPS1-1-01", "LPS1-1-01", "Altronix AL600ULXB", "Yes", "SW1 ON (12 VDC)"],
+      ["DPS1-1-01", "DPS1-1-01", "Altronix AL400ULXB2", "No", "SW1 ON (12 VDC)"],
     ]);
     expect(distributionRows([b], detail).map((r) => [r[2], r[3], r[6], r[7]])).toEqual([
       ["LPS1-1-01-PDB1", "Altronix ACM8", "Yes", "SW1-SW5 OFF (drop on fire alarm), rest ON; FACP jumper intact (dry contact)"],

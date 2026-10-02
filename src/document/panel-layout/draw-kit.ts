@@ -8,6 +8,8 @@ import { textWidth, wrap, type Prim } from "../typical-gen/geometry.ts";
 export const FACE = "arial" as const;
 export const PT = { title: 18, head: 11, body: 8.5, small: 7.5, part: 9 } as const;
 export const W = { thin: 0.35, box: 0.75, frame: 1.2 } as const;
+/** Schedule grid weights as Schneider's schedules measure: 0.72 pt inner rules, 1.2 pt outer box. */
+export const GRID = { inner: 0.72, outer: 1.2 } as const;
 
 export class Ink {
   readonly prims: Prim[] = [];
@@ -98,7 +100,7 @@ export function drawTable(ink: Ink, x: number, y: number, table: Table, widths: 
       ink.text(cx + w / 2, top + ROW_IN * 0.68, cell, PT.body, { anchor: "middle", bold });
       cx += w;
     });
-    ink.rect(x, top, total, ROW_IN, W.thin);
+    ink.rect(x, top, total, ROW_IN, GRID.inner);
     top += ROW_IN;
   };
   row(table.head, true);
@@ -106,9 +108,9 @@ export function drawTable(ink: Ink, x: number, y: number, table: Table, widths: 
   let cx = x;
   for (const w of widths.slice(0, -1)) {
     cx += w;
-    ink.line(cx, y + 0.32, cx, top, W.thin);
+    ink.line(cx, y + 0.32, cx, top, GRID.inner);
   }
-  ink.rect(x, y + 0.32, total, top - y - 0.32, W.box);
+  ink.rect(x, y + 0.32, total, top - y - 0.32, GRID.outer);
   if (table.foot) top = ink.para(x, top + 0.04, table.foot, Math.max(total, 4), PT.small) + 0.08;
   return top;
 }

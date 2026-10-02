@@ -4,6 +4,7 @@ import { GEAR, type Equipment } from "./catalog.ts";
 import { homeRunsOf, isSwitchDevice, type Closet, type WallFieldHost } from "./closets.ts";
 import { rackFor } from "./rack-fill.ts";
 import { verkadaControllers } from "../gear-model/rules.ts";
+import { currentRows } from "./draw-tables.ts";
 import { closetAccess } from "../gear-model/closet-access.ts";
 import { headEnds } from "../gear-model/head-ends.ts";
 
@@ -121,7 +122,11 @@ export function closetGear(host: WallFieldHost, closet: Closet, closetCount: num
   if (net) wall.unshift(...(net.onWall ? [net.frame] : []));
   if (closet.implicit) warnings.unshift("No ACP or switch is on the plan, so Plot made one closet for the whole job. Put one in the closet's room to name it.");
   if (net && switches.length > 0 && switches.length < net.items.filter((i) => i.kind === "networkSwitch").length) warnings.push(`The drops need more switches than the ${switches.length} on the plan.`);
-  return { closet, wall, rack: net, runs: [...runs].map(([code, count]) => ({ code, count })).sort((a, b) => a.code.localeCompare(b.code)), warnings };
+  const out = { closet, wall, rack: net, runs: [...runs].map(([code, count]) => ({ code, count })).sort((a, b) => a.code.localeCompare(b.code)), warnings };
+  const { total } = currentRows(out);
+  // NEC 210.19/210.20: a continuous load on a 20 A circuit stays at 80%, 16 A.
+  if (total > 16) warnings.push(`${closet.name} draws ${total.toFixed(2)} A at 120 VAC. Ask the electrician for ${Math.ceil(total / 16)} dedicated 20 A circuits, 16 A each at most.`);
+  return out;
 }
 
 function unique(list: readonly Device[]): Device[] {

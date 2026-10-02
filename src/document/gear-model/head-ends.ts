@@ -23,12 +23,13 @@ export const AMP_WATTS = 60;
 export const AMP_LOAD = 0.8;
 export const DEFAULT_TAP_W = 1;
 
-const fromPart = (id: string, part: typeof AMP, description: string, partNumber: string, kind: Equipment["kind"]): Equipment => ({
-  id, kind, label: part.label, maker: "Bogen", description, partNumber, size: { h: part.size.h, w: part.size.w, d: part.size.d ?? 0 }, power: "120 VAC line cord",
+const fromPart = (id: string, part: typeof AMP, description: string, partNumber: string, kind: Equipment["kind"], amps: number): Equipment => ({
+  id, kind, label: part.label, maker: "Bogen", description, partNumber, size: { h: part.size.h, w: part.size.w, d: part.size.d ?? 0 }, amps,
 });
 
-export const PAGING_INTERFACE = fromPart("UTI1", UTI1, "Universal Telephone Interface", "UTI1", "pagingHead");
-export const PAGING_AMP = fromPart("TPU60B", AMP, "60 W Telephone Paging Amplifier", "TPU60B", "pagingHead");
+/** Bogen spec sheets: UTI1 120 VAC 0.5 A, TPU60B 120 VAC 1.5 A (docs/reference/products/closet-gear-sources.md section 9). */
+export const PAGING_INTERFACE = fromPart("UTI1", UTI1, "Universal Telephone Interface", "UTI1", "pagingHead", 0.5);
+export const PAGING_AMP = fromPart("TPU60B", AMP, "60 W Telephone Paging Amplifier", "TPU60B", "pagingHead", 1.5);
 export const LENS_HEAD: Equipment = {
   id: "LENS", kind: "lensHead", label: "LENS", maker: "EDC", description: "LENS Controller Enclosure (size to be confirmed)", partNumber: "LENS",
   size: { h: LENS_CABINET.h, w: LENS_CABINET.w, d: LENS_CABINET.d ?? 6 }, power: "To be confirmed", drops: 1,

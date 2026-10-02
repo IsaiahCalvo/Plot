@@ -34,9 +34,9 @@ export function boardEquipment(p: Board): Equipment {
   };
 }
 
-export function supplyEquipment(p: Supply): Equipment {
+export function supplyEquipment(p: Supply, role: "lock" | "board" = "lock"): Equipment {
   return {
-    id: p.model, kind: "lockPower", label: "Lock Power", maker: p.maker, description: p.description, partNumber: p.model, size: size(p),
+    id: p.model, kind: "lockPower", label: role === "lock" ? "Lock Power" : "Board Power", maker: p.maker, description: p.description, partNumber: p.model, size: size(p),
     ...(p.inputAmps !== undefined ? { amps: p.inputAmps } : { power: "Per model" }), doors: p.outputs,
   };
 }
@@ -76,7 +76,7 @@ export function accessBoxes(build: PanelBuild, virtual: boolean): AccessBox[] {
   }
   for (const s of build.supplies.filter((x) => supplyOnWall(build, x))) {
     const lands = build.landings.filter((l) => l.lockOutput?.supply === s).map((l) => ({ ...doorAt(l), at: `${s.product.outputWord} ${l.lockOutput!.output}` }));
-    out.push({ equipment: supplyEquipment(s.product), tag: s.tag, lands, panelTag });
+    out.push({ equipment: supplyEquipment(s.product, s.role), tag: s.tag, lands, panelTag });
   }
   return out;
 }

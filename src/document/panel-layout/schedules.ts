@@ -12,9 +12,12 @@ import { boardName, distributionName } from "./names.ts";
  * FAI, LifeSafety's FAI on the FPO, the MR52's address switches S1 to S5.
  */
 
-export type DetailOf = (build: PanelBuild) => string;
+/** The Typical Wiring Detail for the doors landing on one board or supply: "A1 (L01)". */
+export type DetailOf = (build: PanelBuild, landings: readonly PanelBuild["landings"][number][]) => string;
 
-const where = (b: PanelBuild) => b.panel.room || "";
+const where = (b: PanelBuild) => b.panel.room || `Floor ${b.panel.device.buildingFloor}`;
+/** A supply in its own box is its own enclosure, named as its tag, the same as the wall and G01. */
+const enclosureOf = (b: PanelBuild, s: PlacedSupply) => (s.outside ? s.tag : b.panel.tag);
 
 /** "1 (S1 ON)", "3 (S1, S2 ON)", "0 (all OFF)". */
 export function addressText(address: number, switches: number): string {
@@ -37,7 +40,7 @@ export function boardRows(builds: readonly PanelBuild[], detail: DetailOf): stri
       const addr = p.addressSwitches ? addressText(++address, p.addressSwitches) : "N/A";
       const ports = b.landings.filter((l) => l.board === x).length;
       const notes = [p.module ? "Mounted on the controller" : "", ports ? `${ports} ${ports === 1 ? "door" : "doors"}` : ""].filter(Boolean).join(". ");
-      return [where(b), b.panel.tag, boardName(b, x), `${p.maker} ${p.model}`, detail(b), powered, builtIn || p.module ? "N/A" : String(output), addr, notes];
+      return [where(b), b.panel.tag, boardName(b, x), `${p.maker} ${p.model}`, detail(b, b.landings.filter((l) => l.board === x)), powered, builtIn || p.module ? "N/A" : String(output), addr, notes];
     });
   });
 }
@@ -57,14 +60,14 @@ export function supplyRows(builds: readonly PanelBuild[], detail: DetailOf): str
     const own = b.family === "verkada"
       ? b.boards.map((x) => {
         const fai = x.product.fai;
-        return [where(b), b.panel.tag, `${boardName(b, x)} (built in)`, `${x.product.maker} ${x.product.model}`, detail(b), "12", fai ? "Yes, FAI" : "No", "Door voltage switches: 12VDC", fai ? "" : "No FAI: put the fire alarm relay's NC in series with the lock"];
+        return [where(b), b.panel.tag, `${boardName(b, x)} (built in)`, `${x.product.maker} ${x.product.model}`, detail(b, b.landings.filter((l) => l.board === x)), "12", fai ? "Yes, FAI" : "No", "Door voltage switches: 12VDC", fai ? "" : "No FAI: put the fire alarm relay's NC in series with the lock"];
       })
       : [];
     const rows = b.supplies.map((s) => {
       const p = s.product;
-      const enclosure = s.outside ? s.tag.replace(/^LPS\d+-/, "LPS-").replace(/^DPS\d+-/, "DPS-") : b.panel.tag;
+      const enclosure = enclosureOf(b, s);
       const fa = p.fai || p.distribution?.fai ? "Yes" : "No";
-      return [where(b), enclosure, s.tag, `${p.maker} ${p.board ?? p.model}`, detail(b), "12", fa, p.voltageSetting ?? "N/A", p.check ? "AMAG publishes no rating sheet for this supply" : ""];
+      return [where(b), enclosure, s.tag, `${p.maker} ${p.board ?? p.model}`, detail(b, s.role === "lock" ? b.landings.filter((l) => l.lockOutput?.supply === s) : b.landings), "12", fa, p.voltageSetting ?? "N/A", p.check ? "AMAG publishes no rating sheet for this supply" : ""];
     });
     return [...own, ...rows];
   });
@@ -76,9 +79,9 @@ export function distributionRows(builds: readonly PanelBuild[], detail: DetailOf
   return builds.flatMap((b) =>
     b.supplies.filter((s) => s.product.distribution).map((s) => {
       const d = s.product.distribution!;
-      const enclosure = s.outside ? s.tag.replace(/^LPS\d+-/, "LPS-").replace(/^DPS\d+-/, "DPS-") : b.panel.tag;
+      const enclosure = enclosureOf(b, s);
       const settings = d.model === "ACM8" ? acmSwitches(b, s) : /^M8/.test(d.model) ? "Zones set in NetLink: FAI on each lock zone" : "N/A";
-      return [where(b), enclosure, distributionName(s.tag), `${s.product.maker} ${d.model}`, detail(b), s.tag, d.fai ? "Yes" : "No", settings, ""];
+      return [where(b), enclosure, distributionName(s.tag), `${s.product.maker} ${d.model}`, detail(b, s.role === "lock" ? b.landings.filter((l) => l.lockOutput?.supply === s) : b.landings), s.tag, d.fai ? "Yes" : "No", settings, ""];
     }),
   );
 }

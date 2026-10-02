@@ -222,7 +222,6 @@ export interface AmagCabinet extends Enclosure {
 }
 const amagPsu = (model: string, amps: number): Supply => ({
   maker: "AMAG", description: "Power Supply", model, h: 6, w: 8, amps, outputs: 4, outputAmps: amps, outputWord: "Output", check: true,
-  distribution: { model: "F1-F4 Out", description: "Fused Outputs on the Power Supply", fai: false },
 });
 const amagTransformer = (model: string): Product => ({ maker: "AMAG", description: "Transformer", model, h: 4, w: 4, check: true });
 export const AMAG_CAB3A: AmagCabinet = {

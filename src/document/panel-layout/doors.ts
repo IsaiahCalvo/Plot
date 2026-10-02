@@ -4,6 +4,7 @@ import type { Sheet } from "../sheet.ts";
 import type { TypicalSpec } from "../typical-gen/types.ts";
 import { findTypical, type Typical } from "../typicals.ts";
 import type { PanelFamily } from "./catalog.ts";
+import { zoneRoomsOf } from "../auto-location.ts";
 import { endEquipmentId, equipmentOf, runsOf, type LinkLists } from "../links/types.ts";
 
 /**
@@ -64,11 +65,12 @@ export function isPanelDevice(stencil: Stencil, device: Device): boolean {
 }
 
 export function jobPanels(host: PanelHost): JobPanel[] {
+  const zones = zoneRoomsOf(host as unknown as Parameters<typeof zoneRoomsOf>[0]);
   return host.devices
     .filter((device) => isPanelDevice(host.stencil, device))
     .map((device) => {
       const model = deviceField(device, "model").trim();
-      return { device, tag: device.name, model, family: familyOfModel(model), room: deviceField(device, "location").trim() };
+      return { device, tag: device.name, model, family: familyOfModel(model), room: deviceField(device, "location").trim() || zones[device.id] || "" };
     })
     .sort((a, b) => a.tag.localeCompare(b.tag, undefined, { numeric: true }));
 }

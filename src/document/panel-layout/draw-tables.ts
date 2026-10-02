@@ -20,6 +20,9 @@ function typicalText(landing: Landing, sheetOf: SheetOf): string {
 function lockText(landing: Landing): string {
   if (landing.lockOutput) return `${landing.lockOutput.supply.tag} ${landing.lockOutput.supply.product.outputWord} ${landing.lockOutput.output}`;
   if (!landing.board) return "";
+  const spec = landing.door.wiring;
+  const lock = !spec || spec.parts.some((p) => ["strike", "lock", "maglock", "exitDevice"].includes(p.kind));
+  if (!lock) return "No lock";
   return landing.board.product.maker === "Verkada" ? `${landing.board.product.portWord} ${landing.port} relay (wet)` : "None";
 }
 

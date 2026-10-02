@@ -65,7 +65,11 @@ export function panelPages(job: PanelJob, sheetOf: SheetOf, h: number): PanelPag
   if (job.builds.length === 0) return [];
   const typeOf = (tag: string): string => panelTypeOf(job, tag)?.letter ?? "";
   // Typical Wiring Detail: the Panel Type page whose Typical Terminations the board follows.
-  const detail = (b: PanelBuild): string => `Panel Type ${typeOf(b.panel.tag)}`;
+  const detail = (b: PanelBuild, landings: readonly PanelBuild["landings"][number][]): string => {
+    const codes = [...new Map(landings.flatMap((l) => (l.door.typical ? [[l.door.typical.id, l.door.typical] as const] : []))).values()];
+    if (codes.length === 0) return `Panel Type ${typeOf(b.panel.tag)}`;
+    return codes.map((t) => `${t.family}${t.number}${sheetOf(t.id) ? ` (${sheetOf(t.id)})` : ""}`).join(", ");
+  };
   const rows = Math.floor((h - 1.4) / ROW_IN);
   const pages = flow(h01Tables(job.builds, detail), rows, 2);
   return [
@@ -74,11 +78,17 @@ export function panelPages(job: PanelJob, sheetOf: SheetOf, h: number): PanelPag
   ];
 }
 
+function fit(widths: number[], max: number): number[] {
+  const total = widths.reduce((s, w) => s + w, 0);
+  return total > max ? widths.map((w) => (w * max) / total) : widths;
+}
+
 function drawSchedule(ink: Ink, page: Extract<PanelPage, { kind: "schedule" }>, w: number): void {
   const colW = (w - MARGIN * 3) / 2;
   page.chunks.forEach((column, i) => {
     let y = 0.9;
-    for (const table of column) y = drawTable(ink, MARGIN + i * (colW + MARGIN), y, table, columnWidths(table, colW)) + 0.35;
+    // Natural widths, as Schneider sizes each column to its words; never wider than the page column.
+    for (const table of column) y = drawTable(ink, MARGIN + i * (colW + MARGIN), y, table, fit(columnWidths(table), colW)) + 0.35;
   });
 }
 
