@@ -15,6 +15,8 @@ import { autoRoomsFor, type AutoRooms } from "./auto-location.ts";
 import {
   drawingScaleLabel,
   emptyTitleBlock,
+  titleSourceSheet,
+  withSetWideTitle,
   emptyViewport,
   findSheet,
   isSheetKind,
@@ -649,11 +651,10 @@ function createSheetOn(input: {
     name: drawingTitle,
     kind: kindForSection(letter),
     template: sheetTemplateOf(EDC_ARCH_D_TEMPLATE),
-    titleBlock: emptyTitleBlock({
-      projectName: document.project.name,
-      drawingTitle,
-      template: EDC_ARCH_D_TEMPLATE,
-    }),
+    titleBlock: withSetWideTitle(
+      emptyTitleBlock({ projectName: document.project.name, drawingTitle, template: EDC_ARCH_D_TEMPLATE }),
+      titleSourceSheet(document)?.titleBlock,
+    ),
     viewport: emptyViewport(),
     buildingFloor,
     notes: null,
@@ -1594,7 +1595,7 @@ function applyActionCore(input: {
       const changed = applyTypicalAction(document, action);
       return Object.keys(changed).length === 0 ? document : { ...document, ...changed, project: { ...document.project, updatedAt: nowIso(input.now) } };
     } catch (error) {
-      throw new PlotDocumentError(error instanceof TypicalActionError ? error.message : "That Typical edit could not be made");
+      throw new PlotDocumentError(error instanceof TypicalActionError ? error.message : "Plot can't make that Typical edit");
     }
   }
   switch (action.type) {

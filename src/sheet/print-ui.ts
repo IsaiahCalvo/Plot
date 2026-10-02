@@ -7,6 +7,7 @@ import type { ModelFinding } from "../document/links/index.ts";
 import { findingHtml } from "./links-panel.ts";
 import { ipDevicesOf, isPatchingSheet } from "../document/patching.ts";
 import { networkCellProblem } from "./schedule-link.ts";
+import { setWarnings, setWarningText, type SetWarning } from "../document/issue-checks.ts";
 import { tbdTypicals, tbdTypicalText, tbdWarnings, tbdWarningText, type TbdTypical, type TbdWarning } from "../document/typical-issue.ts";
 
 /** main.ts fills this: close Issue, open the Device's Sheet with it picked. */
@@ -14,6 +15,9 @@ export const showTbdDevice = createSlot<(deviceId: string) => void>("showTbdDevi
 
 /** main.ts fills this: close Issue, open that Sheet in Title block mode on the field. */
 export const showTitleField = createSlot<(sheetId: string, field: string) => void>("showTitleField");
+
+/** main.ts fills this: close Issue, open that Sheet. */
+export const showIssueSheet = createSlot<(sheetId: string) => void>("showIssueSheet");
 
 /** main.ts fills this: close Issue, open the Patching Schedule on that Device's row. */
 export const showPatchingRow = createSlot<(deviceId: string) => void>("showPatchingRow");
@@ -74,6 +78,8 @@ export type PrintPrompt = {
   readonly tbdTypicals?: readonly TbdTypical[];
   /** The model checker's problems: ids that point at nothing, cables not landed, ports taken. */
   readonly links?: readonly ModelFinding[];
+  /** Unplaced Devices, plans with no scale, a blank Systems Description. */
+  readonly sets?: readonly SetWarning[];
 };
 
 export function printPromptFrom(document: PlotDocument): PrintPrompt {
@@ -96,6 +102,7 @@ export function printPromptFrom(document: PlotDocument): PrintPrompt {
     tbd: tbdWarnings(document),
     tbdTypicals: tbdTypicals(document),
     links: modelProblems(document),
+    sets: setWarnings(document),
   };
 }
 
@@ -148,6 +155,20 @@ function tbdHtml(prompt: PrintPrompt): string {
   const pending = `${typicals.length} Typical${typicals.length === 1 ? "" : "s"} to be issued`;
   const count = list.length === 0 ? pending : typicals.length === 0 ? devices : `${devices}; ${pending}`;
   return `<div class="print-warn is-tbd" role="alert" data-print-tbd-list><p class="p-group">${count}</p><ul class="print-tbd-list">${rows}</ul></div>`;
+}
+
+/** Gaps in the set itself, each with the way to it. Unplaced Devices wait in the Stencil. */
+function setHtml(prompt: PrintPrompt): string {
+  const list = prompt.sets ?? [];
+  if (list.length === 0) return "";
+  const show = (item: SetWarning): string =>
+    item.kind === "noScale"
+      ? ` <button type="button" class="p-link" data-print-sheet="${escapeAttr(item.sheetId)}">Show me</button>`
+      : item.kind === "noSystems"
+        ? ` <button type="button" class="p-link" data-print-show="${escapeAttr(item.sheetId)}" data-print-field="systemsDescription">Show me</button>`
+        : "";
+  const rows = list.map((item) => `<li><span>${escapeAttr(setWarningText(item))}</span>${show(item)}</li>`).join("");
+  return `<div class="print-warn" role="alert" data-print-set-list><p class="p-group">Sheets</p><ul>${rows}</ul></div>`;
 }
 
 export function styleFromPrompt(prompt: PrintPrompt): Partial<PatchingTableStyle> {
@@ -243,6 +264,7 @@ export function renderPrintDialogHtml(prompt: PrintPrompt, busy = false): string
               </span>
             </div>
           </div>
+          ${setHtml(prompt)}
           ${overflowHtml(prompt)}
           ${networkHtml(prompt)}
           ${tbdHtml(prompt)}
@@ -308,6 +330,12 @@ export function bindPrintDialog(input: {
     button.addEventListener("click", () => {
       input.onCancel();
       showTitleField.peek()?.(button.dataset.printShow ?? "", button.dataset.printField ?? "");
+    }),
+  );
+  dialog.querySelectorAll<HTMLElement>("[data-print-sheet]").forEach((button) =>
+    button.addEventListener("click", () => {
+      input.onCancel();
+      showIssueSheet.peek()?.(button.dataset.printSheet ?? "");
     }),
   );
   dialog.querySelectorAll<HTMLElement>("[data-print-network]").forEach((button) =>

@@ -2255,6 +2255,13 @@ span.cat-fold {
 
 .pp-row[data-override-note] .pp-val {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: var(--sp-2);
+  gap: var(--sp-1) var(--sp-2);
+}
+
+/* A next step under a field that has nothing to offer yet. */
+.pp-hint {
+  color: var(--ink-muted);
+  font: var(--weight-regular) var(--text-sm) / var(--lh-sm) var(--font-ui);
 }

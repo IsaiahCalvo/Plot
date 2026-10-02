@@ -1,5 +1,5 @@
 import type { Device } from "./device.ts";
-import { drawingNumber, emptyTitleBlock, emptyViewport, sheetTemplateOf, type Sheet } from "./sheet.ts";
+import { drawingNumber, emptyTitleBlock, emptyViewport, sheetTemplateOf, titleSourceSheet, withSetWideTitle, type Sheet, type TitleBlock } from "./sheet.ts";
 import { EDC_ARCH_D_TEMPLATE } from "./template.ts";
 import { compareTypicals, TYPICAL_KIND_INFO, TYPICAL_KINDS, type Typical, type TypicalKind } from "./typicals.ts";
 
@@ -70,13 +70,13 @@ function detailTitle(kind: TypicalKind, index: number, count: number): string {
   return count > 1 ? `${base} ${index + 1} of ${count}` : base;
 }
 
-function makeDetailSheet(id: string, name: string, projectName: string, existing?: Sheet): Sheet {
+function makeDetailSheet(id: string, name: string, projectName: string, existing?: Sheet, titleFrom?: TitleBlock): Sheet {
   const fresh: Sheet = {
     id,
     name,
     kind: "detail",
     template: sheetTemplateOf(EDC_ARCH_D_TEMPLATE),
-    titleBlock: emptyTitleBlock({ projectName, drawingTitle: name, template: EDC_ARCH_D_TEMPLATE }),
+    titleBlock: withSetWideTitle(emptyTitleBlock({ projectName, drawingTitle: name, template: EDC_ARCH_D_TEMPLATE }), titleFrom),
     viewport: emptyViewport(),
     buildingFloor: 1,
     notes: null,
@@ -100,6 +100,7 @@ function makeDetailSheet(id: string, name: string, projectName: string, existing
  */
 export function withDetailSheets<S extends SectionLike>(host: Omit<DetailHost, "sections"> & { readonly sections: readonly S[] }): readonly S[] {
   const layout = new Map(detailLayout(host).map((item) => [item.letter, item]));
+  const titleFrom = titleSourceSheet(host)?.titleBlock;
   let changed = false;
   const sections = host.sections.map((section): S => {
     const wanted = layout.get(section.letter);
@@ -109,7 +110,7 @@ export function withDetailSheets<S extends SectionLike>(host: Omit<DetailHost, "
     const count = wanted?.pages.length ?? 0;
     const ids = detailIds(section.letter, count, takenNumbers(section));
     const byId = new Map(old.map((sheet) => [sheet.id, sheet]));
-    const made = ids.map((id, index) => makeDetailSheet(id, detailTitle(wanted!.kind, index, count), host.project.name, byId.get(id)));
+    const made = ids.map((id, index) => makeDetailSheet(id, detailTitle(wanted!.kind, index, count), host.project.name, byId.get(id), titleFrom));
     const same = made.length === old.length && made.every((sheet, index) => sameSheet(sheet, old[index]!));
     if (same) return section;
     changed = true;

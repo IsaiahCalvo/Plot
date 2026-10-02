@@ -172,7 +172,7 @@ export function applyTypicalAction(host: TypicalHost, action: TypicalAction): Pa
   try {
     return applyCore(host, action);
   } catch (error) {
-    fail(error, "That Typical edit could not be made");
+    fail(error, "Plot can't make that Typical edit");
   }
 }
 

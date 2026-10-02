@@ -39,7 +39,7 @@ function typicalRow(document: PlotDocument, typical: Typical): string {
 
 function listHtml(document: PlotDocument): string {
   if (document.typicals.length === 0) {
-    return `<p class="empty-line">No Typicals in this job yet. Add one from the EDC library below, or make a new one with +.</p>`;
+    return `<p class="empty-line">No Typicals in this job yet. Add one from the EDC library below, or pick a kind and click Add.</p>`;
   }
   return TYPICAL_KINDS.map((kind) => {
     const rows = document.typicals.filter((typical) => typical.kind === kind).sort(compareTypicals);

@@ -243,7 +243,7 @@ function saveAs(): void {
       scheduleRender();
     })
     .catch((error: unknown) => {
-      state.note = error instanceof Error ? error.message : "The part could not be saved";
+      state.note = error instanceof Error ? error.message : "Plot can't save the part";
       scheduleRender();
     });
 }

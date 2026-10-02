@@ -130,6 +130,34 @@ export function emptyTitleBlock(input: {
   };
 }
 
+/** Title-block lines that read the same on every Sheet in a set. */
+export const SET_WIDE_TITLE_FIELDS = [
+  "systemsDescription",
+  "site",
+  "address",
+  "companyAddress",
+  "companyPhone",
+  "companySite",
+  "legalLine",
+] as const satisfies readonly TitleBlockTextField[];
+
+/**
+ * The Sheet a new one copies its set-wide lines from, so he types the site and
+ * address once: the first Sheet with any of them filled, else the first Sheet.
+ */
+export function titleSourceSheet(document: PlotLike): Sheet | undefined {
+  const sheets = authoredSheets(document);
+  return sheets.find((sheet) => sheet.titleBlock.systemsDescription || sheet.titleBlock.site || sheet.titleBlock.address) ?? sheets[0];
+}
+
+/** A fresh title block with the set-wide lines taken from another Sheet's. */
+export function withSetWideTitle(fresh: TitleBlock, from: TitleBlock | undefined): TitleBlock {
+  if (!from) return fresh;
+  const copied: Partial<Record<TitleBlockTextField, string>> = {};
+  for (const field of SET_WIDE_TITLE_FIELDS) copied[field] = from[field];
+  return { ...fresh, ...copied };
+}
+
 export function emptyViewport(): Viewport {
   return { drawingScale: null, underlay: null };
 }
