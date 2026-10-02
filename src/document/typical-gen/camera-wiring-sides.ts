@@ -41,29 +41,36 @@ export function drawSides(spec: TypicalSpec, laid: Stage[], pen: Pen): { bottom:
       bottom = Math.max(bottom, b.y + pt(30) + Math.max(...wrap(g.home!, TEXT.body, pt(60)).map((l) => textWidth(l, TEXT.body))));
     }
     // Power supply on the left, sensor on the right, of a main unit.
-    for (const c of spec.cables.filter((k) => (k.from === st.part.id || k.plugTo === st.part.id) && laid.every((s) => s.part.id !== (k.from === st.part.id ? k.plugTo : k.from)))) {
+    // A supply wired to a chain part (a fiber pole's media converter) lands its conductors there instead of plugging in.
+    const lands = (k: (typeof spec.cables)[number]) => !!k.from && !k.plugTo && k.conductors.some((q) => q.to.some((r) => r.part === st.part.id));
+    for (const c of spec.cables.filter((k) => (k.from === st.part.id || k.plugTo === st.part.id || lands(k)) && laid.every((s) => s.part.id !== (k.from === st.part.id ? k.plugTo : k.from)))) {
       const otherId = c.from === st.part.id ? c.plugTo : c.from;
       const other = otherId ? part(otherId) : undefined;
       if (!other || (other.kind !== "powerSupply" && other.kind !== "sensorUnit")) continue;
       const sz = BOX_SIZE.side;
-      const left = other.kind === "powerSupply";
+      const psu = other.kind === "powerSupply";
+      // A mid-chain box's name runs up its left side, so a supply feeding one sits on the right (a fiber pole's media converter).
+      const left = psu && st.kind !== "converter";
       // The supply's cable enters its side; the sensor's comes down into its top.
-      const sb: Box = { x: left ? b.x - pt(63) - sz.w : b.x + b.w + pt(63), y: b.y + pt(left ? 9 : 27), w: sz.w, h: sz.h };
-      const d = drawBox(other, left ? "unit" : "end", sb);
+      const sb: Box = { x: left ? b.x - pt(63) - sz.w : b.x + b.w + pt(63), y: b.y + pt(psu ? 9 : 27), w: sz.w, h: sz.h };
+      const d = drawBox(other, psu ? "unit" : "end", sb);
       // A power supply has no data jack: drop the jack square drawBox gives a unit.
-      pen.prims.push(...(left ? d.prims.filter((p) => !(p.t === "rect" && p.tag === undefined)) : d.prims));
+      pen.prims.push(...(psu ? d.prims.filter((p) => !(p.t === "rect" && p.tag === undefined)) : d.prims));
       boxes.push({ id: other.id, box: sb });
       bottom = Math.max(bottom, d.bottom);
       const y = b.y + pt(18);
       if (left) pen.path(c.id, [[sb.x + sb.w, y], [b.x, y]], WEIGHT.cable);
+      else if (psu) pen.path(c.id, [[b.x + b.w, y], [sb.x, y]], WEIGHT.cable);
       else pen.path(c.id, [[b.x + b.w, y], [sb.x + sb.w / 2, y], [sb.x + sb.w / 2, sb.y]], WEIGHT.cable);
-      const tx = left ? (sb.x + sb.w + b.x) / 2 : (b.x + b.w + sb.x + sb.w / 2) / 2;
+      const tx = left ? (sb.x + sb.w + b.x) / 2 : psu ? (b.x + b.w + sb.x) / 2 : (b.x + b.w + sb.x + sb.w / 2) / 2;
       if (c.tickText) pen.prims.push({ t: "text", x: tx, y: y - pt(3), s: c.tickText, size: TEXT.body, anchor: "middle", tag: "branchCode" });
       // Power from off-sheet into the supply ("120V (by others)", "Incoming 12VDC (By Others)").
       for (const h of spec.cables.filter((k) => k.home && k.plugTo === other.id)) {
         const hx = sb.x + sb.w / 2;
-        pen.seg(h.id, hx, sb.y, hx, sb.y - pt(40), WEIGHT.box);
-        wrap(h.home!, TEXT.body, pt(40)).forEach((l, k) => pen.prims.push({ t: "text", x: hx + pt(2.02) + k * pt(6), y: sb.y - pt(43.4), s: l, size: TEXT.body, rot: -90, tag: "home" }));
+        // A supply inside the box (a pole box) takes a shorter stub, so its words stay inside the dashed line.
+        const stub = other.within ? pt(18) : pt(40);
+        pen.seg(h.id, hx, sb.y, hx, sb.y - stub, WEIGHT.box);
+        wrap(h.home!, TEXT.body, pt(40)).forEach((l, k) => pen.prims.push({ t: "text", x: hx + pt(2.02) + k * pt(6), y: sb.y - stub - pt(3.4), s: l, size: TEXT.body, rot: -90, tag: "home" }));
       }
     }
   }

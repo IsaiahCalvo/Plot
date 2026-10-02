@@ -29,6 +29,8 @@ Compares the job mix in `edc-project-types.md` and `edc-project-types-2.md` (EDC
 | 9 | **Cellular repeater** | 13 jobs (4 %) | No typical, no stencils (amplifier, donor antenna, dome, tap, surge), no coax cable type. `wilson.md` is a placeholder |
 | 10 | **Vape / environmental sensor** | Few jobs so far but growing in schools | SV21/23/25 stencil exists; no ceiling-sensor typical (sensor, one Cat6, optional PoE splitter for two sensors); no HALO 3C stencil |
 
+Gap 3, built 2026-10-02: N12 (dome on a pole, outdoor CAT6 A7), N13 (dome on a pole, fiber with a media converter and its power), Q3 (CB63-TE license plate camera on a pole), S1 and S2 (CP63-E PTZ on a pole and on a wall arm). Sources and open questions: `docs/ui/build-v3/typical-gen/pole-ptz-lpr.md`. The pole cabinet, hardened PoE switch with battery and wireless or 5G backhaul are still open.
+
 Next after these: fiber between buildings (riser or site plan typical), clocks and bell controllers (Sapling), bus cameras with gateways, ATS signs on their own, stadium speakers.
 
 ## Cable types EDC uses that Plot has no code for

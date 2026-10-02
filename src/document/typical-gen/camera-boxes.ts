@@ -83,12 +83,20 @@ export function drawBox(p: PartSpec, kind: BoxKind, b: Box, last = true): { prim
   return { prims: out, bottom };
 }
 
-/** A connector at a box: RJ45 plug (SE-011), a BNC (barrel with a slash, Rock Center O1) or nothing. */
-export function connector(x: number, cy: number, facingDown: boolean, kind: "rj45" | "bnc" | "none"): Prim[] {
+/** A connector at a box: RJ45 plug (SE-011), a BNC (barrel with a slash, Rock Center O1), a duplex LC fiber plug, or nothing. */
+export function connector(x: number, cy: number, facingDown: boolean, kind: "rj45" | "bnc" | "lc" | "none"): Prim[] {
   if (kind === "none") return [];
   if (kind === "rj45") return plug(x, cy, facingDown);
   const w = pt(9);
   const h = PLUG.h;
+  if (kind === "lc") {
+    // Two ferrules side by side in one body: the duplex LC that plugs into an SFP.
+    return [
+      { t: "rect", x: x - w / 2, y: cy - h / 2, w, h, sw: WEIGHT.thin, fill: "#fff", tag: "lc" },
+      { t: "line", x1: x - w / 6, y1: cy - h / 2, x2: x - w / 6, y2: cy + h / 2, w: WEIGHT.thin, tag: "lc" },
+      { t: "line", x1: x + w / 6, y1: cy - h / 2, x2: x + w / 6, y2: cy + h / 2, w: WEIGHT.thin, tag: "lc" },
+    ];
+  }
   return [
     { t: "rect", x: x - w / 2, y: cy - h / 2, w, h, sw: WEIGHT.thin, fill: "#fff", tag: "bnc" },
     { t: "line", x1: x - w / 2 + pt(1.5), y1: cy + h * 0.2, x2: x + w / 2 - pt(1.5), y2: cy - h * 0.2, w: WEIGHT.thin, tag: "bnc" },

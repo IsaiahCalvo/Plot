@@ -44,7 +44,7 @@ i-PRO's stencil offers seven purposes in px/ft (30 to 210, plus plates and bills
 
 ## Lens data and sources
 
-35 of the 36 cameras in `CAMERAS` have lens data. One is blank on purpose: **Axis F1035-E** (fisheye sensor unit) has a published lens angle (194°) but no published image-circle size, and Plot does not guess.
+37 of the 38 cameras in `CAMERAS` have lens data. One is blank on purpose: **Axis F1035-E** (fisheye sensor unit) has a published lens angle (194°) but no published image-circle size, and Plot does not guess.
 
 Policy: the maker's own spec page or datasheet first; a reseller copy of the datasheet only where the maker's page did not load. Verkada publishes two angles, before and after lens distortion correction (LDC); Plot keeps the lens angle (before LDC), the number other makers print. i-PRO figures are 16:9 mode and agree with i-PRO's Visio stencil.
 
@@ -77,6 +77,8 @@ Policy: the maker's own spec page or datasheet first; a reseller copy of the dat
 | Verkada CB53-E | 109 to 38 | 2688 | single | verkada.com/security-cameras/bullet/cb53-e |
 | Verkada CH53-E | 105 to 39 per head | 2592 | 4 heads | verkada.com/security-cameras/multisensor/ch53-e |
 | Verkada CY53-E | 103 to 40 per head | 2592 | 2 heads | verkada.com/security-cameras/multisensor/cy53-e |
+| Verkada CP63-E | 64 to 2 | 3840 | single (PTZ: the cone shows the lens at its current zoom; pan is the heading) | CP63-E datasheet p.2, docs.verkada.com/docs/video-security-cp63-e-datasheet.pdf |
+| Verkada CB63-TE | 48 to 13 | 3840 | single (telephoto bullet for LPR) | CB63-TE datasheet p.2, docs.verkada.com/docs/video-security-cb63-te-datasheet.pdf |
 | i-PRO WV-S22500-V3L | 105 to 33 | 3072 | single | i-pro.com WV-S22500-V3L datasheet; i-PRO Visio stencil |
 | i-PRO WV-S25500-V3LN | 103 to 33 | 3072 | single | i-pro.com/products_and_solutions/en/surveillance/products/wv-s25500-v3ln |
 | i-PRO WV-S35402-F2L | 121 | 2688 | single | i-pro.com .../wv-s35402-f2l |

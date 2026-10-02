@@ -12,6 +12,7 @@ Every row is plenum, indoor unless it says otherwise.
 |---|---|---|---|---|
 | A1 | Ethernet, Data (CAT 6) | 23AWG, 4 pair | Every IP device: cameras, readers' controllers, speakers, APs, intercoms, sensors | Schneider (SE-011; Galaxy, 550 Madison and Columbia use A1 for CAT 6A) |
 | A4 | Ethernet, Data (CAT 6A) | 23AWG, 4 pair | Any device a job puts on CAT 6A (Wi-Fi APs, for example) | New |
+| A7 | Ethernet, Data (CAT 6), outdoor and direct burial | 23AWG, 4 pair, gel-filled | Pole and parking-lot cameras (N12, Q3) | New (2026-10-02) |
 | C1 | Low voltage power, discrete wiring | 18AWG, 6 conductors | Access control, general | Schneider (SE-011) |
 | D1 | Low voltage power, discrete wiring | 18AWG, 4 conductors | Door outputs (D2, D5, B4, G5, T1 alarm), general | Schneider (SE-011) |
 | D2 | Low voltage power, discrete wiring | 22AWG, 8 conductors | General | Schneider (SE-011) |
@@ -63,4 +64,4 @@ A `.plt` saved before this table keeps its own cable list, so it opens unchanged
 6. Cellular jobs also run 1/2 inch heliax or 400-series coax; I recommend adding it as J2 when the first cellular typical is built.
 7. U2, the call-switch bus, is Cat5e; I recommend moving it to A1 if EDC pulls CAT 6 there too.
 8. Old jobs keep their 4-conductor L4 row; I recommend leaving saved jobs alone rather than rewriting them on open.
-9. Outdoor and direct-burial CAT 6 for poles has no code; I recommend A7 for it when a pole typical needs it.
+9. Outdoor and direct-burial CAT 6 for poles is A7 (added 2026-10-02 with the pole typicals N12 and Q3; its installation reads "Outdoor, Direct Burial").

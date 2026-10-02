@@ -39,6 +39,15 @@ export interface Side {
   home?: string;
   art?: string;
   rank?: number;
+  /**
+   * A power supply that feeds a chain step (index into `chain`, e.g. the media
+   * converter on a fiber pole) over a two-conductor power cable, `code` (F1),
+   * instead of a cord into the main unit. Red lands +V to DC+, Black -V to DC-.
+   */
+  feeds?: number;
+  code?: string;
+  /** Enclosure id the supply sits in (the pole's weatherproof box). */
+  within?: string;
 }
 
 export interface CameraInput {
@@ -147,7 +156,17 @@ export function cameraTypical(i: CameraInput): TypicalSpec {
   }
   (i.sides ?? []).forEach((sd, k) => {
     const id = sd.kind === "psu" ? `PS${k + 1}` : `SN${k + 1}`;
-    parts.push(part(id, sd.kind === "psu" ? "powerSupply" : "sensorUnit", sd.label, { role: "inEnclosure", keyed: !!sd.key, keyText: sd.key, art: sd.art, size: { w: 1.2, h: 2.4, d: 1.2 } }));
+    parts.push(part(id, sd.kind === "psu" ? "powerSupply" : "sensorUnit", sd.label, { role: "inEnclosure", keyed: !!sd.key, keyText: sd.key, art: sd.art, size: { w: 1.2, h: 2.4, d: 1.2 }, ...(sd.within ? { within: sd.within } : {}) }));
+    if (sd.kind === "psu" && sd.feeds !== undefined) {
+      const fed = parts.find((p) => p.id === `S${sd.feeds! + 1}`);
+      if (!fed) throw new Error(`${i.code}: power supply feeds no chain step ${sd.feeds}`);
+      fed.terminals.push({ name: "DC+", role: "power+" }, { name: "DC-", role: "power-" });
+      parts[parts.length - 1]!.terminals.push({ name: "AC", text: "120VAC", role: "mains", jack: "cord" }, { name: "+V", role: "source+" }, { name: "-V", role: "source-" });
+      const land = (t: string, d: string) => [{ part: id, terminal: t }, { part: fed.id, terminal: d }];
+      cables.push({ id: `P${k + 1}`, code: sd.code ?? "F1", tickText: sd.cable ?? sd.code ?? "F1", from: id, conductors: [{ color: "Red", to: land("+V", "DC+") }, { color: "Black", to: land("-V", "DC-") }] });
+      if (sd.home) cables.push({ id: `H${k + 1}`, code: "PWR", home: sd.home, plugTo: id, conductors: [] });
+      return;
+    }
     cables.push(sd.kind === "psu" ? { id: `P${k + 1}`, code: "PWR", tickText: sd.cable, from: id, plugTo: unit, conductors: [] } : { id: `L${k + 1}`, code: "SNS", tickText: sd.cable, from: unit, plugTo: id, conductors: [] });
     if (sd.home) cables.push({ id: `H${k + 1}`, code: "PWR", home: sd.home, plugTo: id, conductors: [] });
   });

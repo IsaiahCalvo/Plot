@@ -84,19 +84,29 @@ function wallScene(env: ViewEnv, o: WallOpts): Scene {
       ax = hasAnchor(brk.art, "arm") ? artAnchor(brk.art, "arm", face, camY, s, turn)[0] : b.x;
       focus = union(focus, b);
     }
-    let thread: [number, number] = [ax - pt(30), camY + pt(6)];
-    if (armPart?.art) {
-      prims.push(...art(armPart.art, ax, camY, s));
-      const b = artBox(armPart.art, ax, camY, s);
-      bubbles.push({ part: armPart.id, at: [b.x + b.w * 0.55, b.y + b.h * 0.3] });
-      thread = hasAnchor(armPart.art, "thread") ? artAnchor(armPart.art, "thread", ax, camY, s) : [b.x + b.w * 0.15, b.y + b.h];
+    if (o.arm === "pole" && !armPart && !parts.mount("pendant") && cam.art) {
+      // No arm: the camera's own plate fixes to the pole mount (a Verkada bullet on ACC-MNT-POLE-1, hole pattern 2 "CB series").
+      prims.push(...art(cam.art, ax, camY, s, { rotate: 90 }));
+      const b = artBox(cam.art, ax, camY, s, { rotate: 90 });
+      bubbles.push({ part: cam.id, at: [b.x + b.w * 0.35, b.y + b.h / 2] });
       focus = union(focus, b);
+      // The pole runs on past the conduit run's end (camera-view-run.ts: 60 pt under the camera).
+      bottom = Math.max(bottom, b.y + b.h + pt(30), camY + pt(84));
+    } else {
+      let thread: [number, number] = [ax - pt(30), camY + pt(6)];
+      if (armPart?.art) {
+        prims.push(...art(armPart.art, ax, camY, s));
+        const b = artBox(armPart.art, ax, camY, s);
+        bubbles.push({ part: armPart.id, at: [b.x + b.w * 0.55, b.y + b.h * 0.3] });
+        thread = hasAnchor(armPart.art, "thread") ? artAnchor(armPart.art, "thread", ax, camY, s) : [b.x + b.w * 0.15, b.y + b.h];
+        focus = union(focus, b);
+      }
+      const hung = hangCamera(env, thread[0], thread[1]);
+      prims.push(...hung.prims);
+      bubbles.push(...hung.bubbles);
+      focus = union(focus, hung.kitBox, hung.camBox);
+      bottom = Math.max(bottom, hung.camBox.y + hung.camBox.h + pt(30));
     }
-    const hung = hangCamera(env, thread[0], thread[1]);
-    prims.push(...hung.prims);
-    bubbles.push(...hung.bubbles);
-    focus = union(focus, hung.kitBox, hung.camBox);
-    bottom = Math.max(bottom, hung.camBox.y + hung.camBox.h + pt(30));
   } else {
     const plate = parts.mount("box");
     let camX = face;
