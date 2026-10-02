@@ -41,7 +41,6 @@ import { readVendorArt, vendorArtDir } from "./vendor-art.ts";
 import { COMMANDS, runCommand } from "../agent/commands.ts";
 import { lastStepFor } from "../agent/journal.ts";
 import { readRevision } from "../document/plot-store.ts";
-import { parsePrintPaper } from "../document/print-paper.ts";
 
 /** The open job's revision, read again only when the file's time or size moves (the desk asks every few seconds). */
 const revisionCache = new Map<string, { key: string; revision: string | null }>();
@@ -359,7 +358,7 @@ export function plotLocalApi(): Plugin {
                 : plotFileName(document.project.name).replace(/\.plt$/i, ".pdf");
             const filePath = resolveUnderRoot(root, path.join(jobFolder, fileName.endsWith(".pdf") ? fileName : `${fileName}.pdf`));
             const scope = isRecord(body.scope) ? (body.scope as PrintScope) : { kind: "all" as const };
-            const issuedPath = await issuePlot({ document, path: filePath, scope, paper: body.paper === undefined ? undefined : parsePrintPaper(body.paper) });
+            const issuedPath = await issuePlot({ document, path: filePath, scope });
             const inspection = inspectIssuePdf(readFileSync(issuedPath));
             sendJson(res, 200, {
               path: path.relative(root, issuedPath),
