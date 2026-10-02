@@ -38,18 +38,18 @@ function dialogHtml(hasUnderlay: boolean): string {
             <input class="p-input" data-map-place type="text" value="${esc(lastPlace)}" placeholder="Address, or latitude, longitude" autocomplete="off" />
           </label>
           <label class="p-row"><span class="p-label">Background</span>
-            <select class="p-input" data-map-background>${options}</select>
+            <span class="pp-select"><select data-map-background aria-label="Background">${options}</select><svg class="pp-caret" viewBox="0 0 12 12" aria-hidden="true"><path d="m3 4.5 3 3 3-3"/></svg></span>
           </label>
           <p class="pp-note" data-map-replace ${hasUnderlay && lastBackground !== "none" ? "" : "hidden"}>The map takes the place of the floor plan or photo on this Sheet. Your lines and Devices stay.</p>
-          <label class="p-row"><span class="p-label">Map width in feet</span>
-            <input class="p-input" data-map-width type="text" inputmode="decimal" value="${esc(lastWidth)}" />
+          <label class="p-row"><span class="p-label">Map width</span>
+            <span class="p-field has-unit"><input class="p-input" data-map-width type="text" inputmode="decimal" value="${esc(lastWidth)}" aria-label="Map width in feet" /><span class="pp-unit">ft</span></span>
           </label>
           <label class="p-check"><input type="checkbox" data-map-outline ${lastOutline ? "checked" : ""} /><span>Add the building outline from OpenStreetMap</span></label>
-          <details class="map-key">
+          <details class="map-key p-disclosure">
             <summary>ArcGIS key</summary>
             <p class="pp-note" data-map-key-state>None of these backgrounds needs a key.</p>
             <label class="p-row"><span class="p-label">Key</span><input class="p-input" data-map-key type="password" autocomplete="off" placeholder="Paste your ArcGIS key" /></label>
-            <button type="button" class="secondary" data-map-key-save>Save key</button>
+            <div class="map-key-save"><button type="button" class="p-btn" data-map-key-save>Save key</button></div>
           </details>
           <p class="pp-note" data-map-status role="status" aria-live="polite"></p>
           <p class="field-error" data-map-error hidden></p>

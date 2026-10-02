@@ -280,6 +280,9 @@
   position: absolute;
   right: var(--sp-15);
   color: var(--ink-faint);
+  /* The field is a <label>, and base.css gives a label 0.8rem: the unit read
+     12.8px beside 12px digits. */
+  font: var(--weight-regular) var(--text-sm) / var(--lh-sm) var(--font-ui);
   pointer-events: none;
 }
 

@@ -427,6 +427,28 @@ body.is-renumbering [data-dock-slot] > :not(.renumber-stack, .edit-crumbs) {
   width: min(440px, 92vw);
 }
 
+/* Map background's ArcGIS key: the Issue dialog's Advanced disclosure, its
+   rows on the dialog's 8px rhythm, Save key under the field it saves. */
+.map-key[open] {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+}
+
+.map-key > summary {
+  align-self: flex-start;
+}
+
+/* The status line takes no room until it has words. */
+.map-dialog [data-map-status]:empty {
+  display: none;
+}
+
+.map-key-save {
+  display: flex;
+  padding-left: calc(76px + var(--sp-15));
+}
+
 .dup-title input {
   width: 100%;
 }
