@@ -1474,7 +1474,7 @@
       "schneider": null,
       "plotSvg": "lib-n13-pole-fiber-plot.svg",
       "plotPng": "lib-n13-pole-fiber-plot.png",
-      "changed": "N12 on a long run: fiber (N1, LC into the SFP) to an Altronix NetWaySP4BTWPX outdoor PoE switch on its PMK2 pole kit (Isaiah, 2026-10-02), which has its own power supply on 120VAC by the electrician, then the surge protector and ground, all in the pole's weatherproof box.",
+      "changed": "N12 on a long run: fiber (N1, LC into the SFP) to an Altronix NetWaySP4BTWPX outdoor PoE switch on its PMK2 pole kit (Isaiah, 2026-10-02), which has its own power supply on 120VAC by the electrician. The NetWay is its own outdoor box, so no NEMA pole box is drawn round it; the surge protector and its ground sit inside the NetWay's box (Isaiah, 2026-10-02).",
       "justified": [
         "No fiber pole in the four Schneider sets; Verkada's 'Use Verkada Cameras over Fiber' page gives the parts."
       ]
@@ -1618,7 +1618,7 @@
       "schneider": null,
       "plotSvg": "lib-c2-wireless-lock-pim-plot.svg",
       "plotPng": "lib-c2-wireless-lock-pim-plot.png",
-      "changed": "EDC library typical: the AD-400 carries its reader, REX switch and door position switch and runs on four AA batteries, so no wire goes to the door. The PIM400-485 is the only wired part: L1 from the controller's reader block, White A to TDA-, Green B to RDB+, Red + and Black - to POWER (Verkada's AD Series Wireless Lock Setup page). The PIM shows in the wiring only; its mounting, range and jumper rules are notes.",
+      "changed": "EDC library typical: the AD-400 carries its reader, REX switch and door position switch and runs on four AA batteries, so no wire goes to the door. The PIM400-485 is the only wired part, from the controller's reader block: a G2 shielded data pair (any twisted pair, no part number), White A to TDA-, Green B to RDB+, and an E2 power pair, Red + and Black - to POWER (Verkada's AD Series Wireless Lock Setup page). The PIM shows in the wiring only; its mounting, range and jumper rules are notes.",
       "justified": [
         "No Schneider counterpart: SE-011's C1 is an ASSA lock with no drawing; Schlage and Verkada sources in wireless-lock-vape.md."
       ]

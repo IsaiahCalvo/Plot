@@ -40,14 +40,18 @@ describe("pole, PTZ and LPR typicals", () => {
   it("the fiber pole lands N1 on an Altronix NetWay outdoor PoE switch on its pole kit, with surge and ground", () => {
     expect(home(EDC_N13).code).toBe("N1");
     expect(home(EDC_N13).connector).toBe("lc");
+    // The NetWay is its own outdoor box (Isaiah, 2026-10-02): no NEMA pole box round it.
+    const boxes = EDC_N13.parts.filter((p) => p.role === "enclosure");
+    expect(boxes.map((p) => p.keyText)).toEqual(["Altronix, Outdoor PoE Switch, NetWaySP4BTWPX, with PMK2 Pole Mount Kit"]);
+    expect(texts(EDC_N13).some((s) => /NEMA|Junction Box/.test(s))).toBe(false);
     const sw = EDC_N13.parts.find((p) => p.kind === "mediaConverter")!;
-    expect(sw.within).toBe("JB");
-    expect(sw.keyText).toBe("Altronix, Outdoor PoE Switch, NetWaySP4BTWPX, with PMK2 Pole Mount Kit");
+    const surge = EDC_N13.parts.find((p) => p.kind === "surgeProtector")!;
+    expect([sw.within, surge.within]).toEqual([boxes[0]!.id, boxes[0]!.id]);
     // The NetWay has its own power supply (Isaiah, 2026-10-02): no separate supply, no F1.
     expect(EDC_N13.parts.some((p) => p.kind === "powerSupply")).toBe(false);
     expect(EDC_N13.cables.some((c) => c.code === "F1")).toBe(false);
     expect(EDC_N13.cables.some((c) => c.code === "GND" && c.home?.includes("Ground"))).toBe(true);
-    expect(texts(EDC_N13)).toEqual(expect.arrayContaining(["N1", "Outdoor PoE Switch", "SFP"]));
+    expect(texts(EDC_N13)).toEqual(expect.arrayContaining(["N1", "PoE Switch", "SFP"]));
   });
 
   it("the PTZs are Schneider's pole and wall-arm pages with only the devices swapped", () => {
