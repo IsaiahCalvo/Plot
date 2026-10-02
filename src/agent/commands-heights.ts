@@ -35,8 +35,8 @@ export function heightsList(document: PlotDocument): unknown {
   const parts = HEIGHT_KINDS.map((item) => ({
     part: item.name,
     kind: item.kind,
-    height: mountWords(jobMount(heights, item.kind)!),
-    default: mountWords(item.mount),
+    height: mountWords(jobMount(heights, item.kind)!, item.to),
+    default: mountWords(item.mount, item.to),
     changed: heights?.[item.kind] !== undefined,
     typicals: typicalsUsing(document, item),
   }));

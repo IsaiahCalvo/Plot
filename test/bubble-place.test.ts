@@ -74,8 +74,8 @@ describe("split bubbles sit the way Schneider sets them", () => {
   });
 
   it("the leader ends on the symbol's printed outline, not on its box", () => {
-    // A camera fills less than its Device box: the leader reaches in to its ink.
-    const edge = (cos: number, sin: number) => glyphReachIn("camera", 0.25, 0.25, cos, sin);
+    // A round push button fills less than its Device box: the leader reaches in to its ink.
+    const edge = (cos: number, sin: number) => glyphReachIn("button", 0.25, 0.25, cos, sin, 0, "line");
     const ink = edge(1, 0)!;
     expect(ink).toBeGreaterThan(0.03);
     expect(ink).toBeLessThan(0.125);

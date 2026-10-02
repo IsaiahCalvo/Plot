@@ -5,6 +5,7 @@ import { drawLinks } from "./riser-draw-links.ts";
 import { U, type Units } from "./riser-geom.ts";
 import { line, text, type RiserItem } from "./riser-items.ts";
 import type { RiserClosetInfo, RiserGroup, RiserModel } from "./riser-model.ts";
+import { patched } from "./riser-model.ts";
 import { BELOW_NOTE_U, FOOT_U, type RiserPage } from "./riser-pages.ts";
 import { floorName } from "./riser-words.ts";
 
@@ -132,10 +133,15 @@ function columnItems(input: DrawInput, page: BuildingPage, col: BandColumn, inde
   return out;
 }
 
-/** The field cable the patch cords match: the closet's first left-side code, "A1". */
+/**
+ * The field cable the patch cords match: the closet's first left-side data
+ * code, "A1". Strobe, speaker and clock runs never go through the patch
+ * panel (ruling 2026-10-02), so a closet with none of its own data says only
+ * "Patch Cords".
+ */
 function patchCode(input: DrawInput, info: RiserClosetInfo): string {
-  const first = info.bundles.left[0];
-  return first ? input.cableTypes.find((type) => type.id === first.cableTypeId)?.code ?? "" : "";
+  const codes = info.bundles.left.map((item) => input.cableTypes.find((type) => type.id === item.cableTypeId)?.code ?? "");
+  return codes.find(patched) ?? "";
 }
 
 export function drawBuildingPage(input: DrawInput): RiserItem[] {

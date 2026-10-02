@@ -9,7 +9,6 @@
 <path d="M1.1797 2.5928L1.1562 2.6632L1.1328 2.5928L1.1797 2.5928" stroke="none" fill="#000000" fill-rule="evenodd"/>
 <path d="M1.1328 1.0461L1.1562 0.9757L1.1797 1.0461L1.1328 1.0461" stroke="none" fill="#000000" fill-rule="evenodd"/>
 <path d="M1.0779 1.8144L1.2548 1.8144L1.2548 1.8978L1.0779 1.8978Z" stroke="none" fill="#ffffff" fill-rule="evenodd"/>
-<text x="1.079" y="1.8775" font-family="Arial, &apos;Liberation Sans&apos;, Helvetica, sans-serif" font-size="0.07" text-anchor="start" stroke="none">4'-11&quot;</text>
 <path d="M2.375 2.6632L2.4375 2.7257" stroke-width="0.0035" fill="none"/>
 <path d="M2.4375 2.6632L2.5 2.7257" stroke-width="0.0035" fill="none"/>
 <path d="M2.5 2.6632L2.5625 2.7257" stroke-width="0.0035" fill="none"/>
@@ -31,7 +30,7 @@
 <path d="M1.8438 2.6632L1.9062 2.7257" stroke-width="0.0035" fill="none"/>
 <text x="1.3586" y="2.6308" font-family="Arial, &apos;Liberation Sans&apos;, Helvetica, sans-serif" font-size="0.07" text-anchor="start" stroke="none" font-weight="bold" font-style="italic">Floor</text>
 <path d="M1.3438 2.6632L1.9062 2.6632" stroke-width="0.0035" fill="none"/>
-<path d="M2.125 0.3975L2.125 2.8975" stroke-width="0.0035" fill="none"/>
+<path d="M2.125 0.3975L2.125 2.84" stroke-width="0.0035" fill="none"/>
 <text x="1.3819" y="0.3771" font-family="Arial, &apos;Liberation Sans&apos;, Helvetica, sans-serif" font-size="0.0833" text-anchor="start" stroke="none" font-weight="bold">Front View</text>
 <text x="2.5567" y="0.3771" font-family="Arial, &apos;Liberation Sans&apos;, Helvetica, sans-serif" font-size="0.0833" text-anchor="start" stroke="none" font-weight="bold">Side View</text>
 <path d="M1.3593 2.8975C1.3593 2.8717 1.3383 2.8507 1.3125 2.8507C1.2867 2.8507 1.2656 2.8717 1.2656 2.8975C1.2656 2.9235 1.2867 2.9444 1.3125 2.9444C1.3383 2.9444 1.3593 2.9235 1.3593 2.8975" stroke-width="0.0069" fill="#ffffff" fill-rule="evenodd"/>
@@ -84,8 +83,8 @@
 <path d="M1.5201 0.9757L1.7299 0.9757C1.7496 0.9757 1.7656 0.9917 1.7656 1.0114L1.7656 1.2212C1.7656 1.2409 1.7496 1.2569 1.7299 1.2569L1.5201 1.2569C1.5004 1.2569 1.4844 1.2409 1.4844 1.2212L1.4844 1.0114C1.4844 0.9917 1.5004 0.9757 1.5201 0.9757Z" stroke-width="0.0069" fill="none"/>
 <path d="M1.5558 1.0179L1.6942 1.0179C1.7103 1.0179 1.7234 1.031 1.7234 1.0471L1.7234 1.1855C1.7234 1.2016 1.7103 1.2147 1.6942 1.2147L1.5558 1.2147C1.5397 1.2147 1.5266 1.2016 1.5266 1.1855L1.5266 1.0471C1.5266 1.031 1.5397 1.0179 1.5558 1.0179Z" stroke-width="0.0035" fill="none"/>
 <path d="M1.625 1.2287L1.625 1.2287C1.6272 1.2287 1.6289 1.2304 1.6289 1.2325L1.6289 1.2325C1.6289 1.2347 1.6272 1.2364 1.625 1.2364L1.625 1.2364C1.6228 1.2364 1.6211 1.2347 1.6211 1.2325L1.6211 1.2325C1.6211 1.2304 1.6228 1.2287 1.625 1.2287Z" stroke-width="0.0035" fill="none"/>
-<path d="M2.8164 1.0651L2.844 1.0651C2.8547 1.0651 2.8634 1.0738 2.8634 1.0845L2.8634 1.3826C2.8634 1.3933 2.8547 1.402 2.844 1.402L2.8164 1.402C2.8056 1.402 2.7969 1.3933 2.7969 1.3826L2.7969 1.0845C2.7969 1.0738 2.8056 1.0651 2.8164 1.0651Z" stroke-width="0.0069" fill="none"/>
-<path d="M2.8654 1.1273L2.8732 1.1273C2.8742 1.1273 2.8751 1.1282 2.8751 1.1293L2.8751 1.3378C2.8751 1.3389 2.8742 1.3398 2.8732 1.3398L2.8654 1.3398C2.8643 1.3398 2.8634 1.3389 2.8634 1.3378L2.8634 1.1293C2.8634 1.1282 2.8643 1.1273 2.8654 1.1273Z" stroke-width="0.0035" fill="none"/>
+<path d="M2.8262 0.9757L2.8492 0.9757C2.8582 0.9757 2.8655 0.983 2.8655 0.9919L2.8655 1.2407C2.8655 1.2496 2.8582 1.2569 2.8492 1.2569L2.8262 1.2569C2.8172 1.2569 2.8099 1.2496 2.8099 1.2407L2.8099 0.9919C2.8099 0.983 2.8172 0.9757 2.8262 0.9757Z" stroke-width="0.0069" fill="none"/>
+<path d="M2.8671 1.0277L2.8736 1.0277C2.8745 1.0277 2.8752 1.0284 2.8752 1.0293L2.8752 1.2033C2.8752 1.2042 2.8745 1.2049 2.8736 1.2049L2.8671 1.2049C2.8662 1.2049 2.8655 1.2042 2.8655 1.2033L2.8655 1.0293C2.8655 1.0284 2.8662 1.0277 2.8671 1.0277Z" stroke-width="0.0035" fill="none"/>
 <path d="M1.5312 9.1866L2.7188 9.1866L2.7188 9.9483L1.5312 9.9483Z" stroke-width="0.01" fill="#ffffff" fill-rule="evenodd"/>
 <path d="M2.0312 9.2569L2.2188 9.2569L2.2188 9.3976L2.0312 9.3976Z" stroke-width="0.0035" fill="none"/>
 <path d="M2.0429 9.2686L2.2071 9.2686L2.2071 9.3624L2.1557 9.3624L2.1557 9.3858L2.0943 9.3858L2.0943 9.3624L2.0429 9.3624L2.0429 9.2686" stroke-width="0.0035" fill="#ffffff" fill-rule="evenodd"/>
@@ -127,9 +126,10 @@
 <text x="1.6067" y="1.2311" font-family="Arial, &apos;Liberation Sans&apos;, Helvetica, sans-serif" font-size="0.07" text-anchor="start" stroke="none">1</text>
 <text x="1.265" y="3.1004" font-family="Arial, &apos;Liberation Sans&apos;, Helvetica, sans-serif" font-size="0.0833" text-anchor="start" stroke="none" font-weight="bold">Wiring Details:</text>
 <text x="2.2374" y="3.9797" font-family="Arial, &apos;Liberation Sans&apos;, Helvetica, sans-serif" font-size="0.07" text-anchor="start" stroke="none" transform="rotate(-90 2.2374 3.9797)">(By Others)</text>
-<text x="1.4074" y="2.9137" font-family="Arial, &apos;Liberation Sans&apos;, Helvetica, sans-serif" font-size="0.07" text-anchor="start" stroke="none">HPE Aruba, Wi-Fi 6E Access Point, AP-635 w/ AP-220-MNT-W1 Mount</text>
+<text x="1.079" y="1.8775" font-family="Arial, &apos;Liberation Sans&apos;, Helvetica, sans-serif" font-size="0.07" text-anchor="start" stroke="none">10'-0&quot;</text>
+<text x="1.4074" y="2.9137" font-family="Arial, &apos;Liberation Sans&apos;, Helvetica, sans-serif" font-size="0.07" text-anchor="start" stroke="none">HPE Aruba, Wi-Fi 6E Access Point, AP-635 w/ AP-MNT-E Mount</text>
 <text x="1.627" y="9.8804" font-family="Arial, &apos;Liberation Sans&apos;, Helvetica, sans-serif" font-size="0.0967" text-anchor="start" stroke="none">Wireless Access Point</text>
-<text x="1.4431" y="8.5768" font-family="Arial, &apos;Liberation Sans&apos;, Helvetica, sans-serif" font-size="0.07" text-anchor="start" stroke="none">CAT6A Patch Cord</text>
+<text x="1.3915" y="8.5768" font-family="Arial, &apos;Liberation Sans&apos;, Helvetica, sans-serif" font-size="0.07" text-anchor="start" stroke="none">CAT6A Patch Cord</text>
 <text x="2.1469" y="4.3961" font-family="Calibri, Carlito, sans-serif" font-size="0.07" text-anchor="start" stroke="none" transform="rotate(-90 2.1469 4.3961)">W-yy-zz</text>
 <text x="1.9024" y="4.7637" font-family="Arial, &apos;Liberation Sans&apos;, Helvetica, sans-serif" font-size="0.07" text-anchor="start" stroke="none">A4</text>
 <text x="1.265" y="3.2394" font-family="Arial, &apos;Liberation Sans&apos;, Helvetica, sans-serif" font-size="0.0833" text-anchor="start" stroke="none" font-style="italic">Refer to the Patching Schedule for the switch port of each AP.</text>

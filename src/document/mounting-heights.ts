@@ -12,7 +12,13 @@ import type { HeightRef, Mount, PartKind, PartSpec, TypicalSpec } from "./typica
 
 export type JobHeights = Readonly<Partial<Record<PartKind, Mount>>>;
 
-export type HeightKind = { readonly kind: PartKind; readonly name: string; readonly mount: Mount };
+/**
+ * `to: "top"`: the job's height is measured to the part's top edge, not its
+ * center, because that is what the drawing dimensions (the wall AP's 10 ft,
+ * Isaiah 2026-10-02). The part still mounts by its center; withJobHeights
+ * turns the top into the center with the part's own height.
+ */
+export type HeightKind = { readonly kind: PartKind; readonly name: string; readonly mount: Mount; readonly to?: "top" };
 
 /** The kinds a job can set, in the order the panel lists them. */
 export const HEIGHT_KINDS: readonly HeightKind[] = [
@@ -31,6 +37,8 @@ export const HEIGHT_KINDS: readonly HeightKind[] = [
   { kind: "siren", name: "siren", mount: { heightIn: 90, ref: "floor" } },
   { kind: "glassBreak", name: "glass break sensor", mount: { heightIn: 90, ref: "floor" } },
   { kind: "telecomOutlet", name: "wall outlet", mount: { heightIn: 18, ref: "floor" } },
+  // Wall APs (W2, W4) at 10 ft to the AP's top edge by default (Isaiah 2026-10-02); a ceiling AP is measured from the ceiling and stays put.
+  { kind: "accessPoint", name: "wall access point", mount: { heightIn: 120, ref: "floor" }, to: "top" },
 ];
 
 export const HEIGHT_REFS: readonly HeightRef[] = ["floor", "frameTop", "ceiling"];
@@ -57,7 +65,8 @@ export function findHeightKind(words: string): HeightKind | undefined {
 const inches = (n: number): string => `${Math.round(n * 100) / 100} in`;
 
 /** "42 in above the floor", "4 in above the door frame", "18 in below the ceiling". */
-export function mountWords(mount: Mount): string {
+export function mountWords(mount: Mount, to?: "top"): string {
+  if (to === "top") return `${mountWords(mount)} to its top`;
   if (mount.ref === "floor") return `${inches(mount.heightIn)} above the floor`;
   if (mount.ref === "ceiling") return mount.heightIn < 0 ? `${inches(-mount.heightIn)} above the ceiling` : mount.heightIn === 0 ? "in the ceiling" : `${inches(mount.heightIn)} below the ceiling`;
   return mount.heightIn < 0 ? `${inches(-mount.heightIn)} below the top of the door frame` : `${inches(mount.heightIn)} above the door frame`;
@@ -79,9 +88,22 @@ export function jobMount(heights: JobHeights | undefined, kind: PartKind): Mount
   return heights?.[kind] ?? heightKind(kind)?.mount;
 }
 
+/** What the panel and the CLI print after the inches: "above the floor", or "above the floor to its top". */
+export function refWords(item: HeightKind, ref: HeightRef): string {
+  return item.to === "top" ? `${REF_WORDS[ref]} to its top` : REF_WORDS[ref];
+}
+
+/** The part's center for a job height: the same, or the top less half the part (ceiling heights grow down). */
+export function centerMount(part: PartSpec, mount: Mount): Mount {
+  if (heightKind(part.kind)?.to !== "top") return mount;
+  const half = part.size.h / 2;
+  const center = mount.ref === "ceiling" ? mount.heightIn + half : mount.heightIn - half;
+  return { heightIn: Math.round(center * 10000) / 10000, ref: mount.ref };
+}
+
 /** Does the job's height for this part's kind move it? Only when measured the same way as the part. */
 function takes(part: PartSpec, mount: Mount | undefined): mount is Mount {
-  return mount !== undefined && mount.ref === part.mount.ref && mount.heightIn !== part.mount.heightIn;
+  return mount !== undefined && mount.ref === part.mount.ref && Math.abs(mount.heightIn - part.mount.heightIn) > 1e-3;
 }
 
 /**
@@ -94,7 +116,8 @@ export function withJobHeights(spec: TypicalSpec, heights: JobHeights | undefine
   if (!heights || Object.keys(heights).length === 0) return spec;
   let changed = false;
   const parts = spec.parts.map((part) => {
-    const mount = heights[part.kind];
+    const set = heights[part.kind];
+    const mount = set && centerMount(part, set);
     if (!takes(part, mount)) return part;
     changed = true;
     return { ...part, mount };

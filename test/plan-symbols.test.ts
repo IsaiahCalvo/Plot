@@ -1,0 +1,94 @@
+import { describe, expect, it } from "vitest";
+import { applyAction, createProject } from "../src/document/index.ts";
+import { BUILTIN_A1 } from "../src/document/typicals-builtin.ts";
+import { EDC_N1, EDC_N4, EDC_N7, EDC_P1, EDC_Q1, EDC_R1, EDC_R2 } from "../src/document/typical-gen/presets/camera-library.ts";
+import { EDC_S1 } from "../src/document/typical-gen/presets/camera-pole-ptz-lpr.ts";
+import { deviceSymbol, drawnSymbol, parseSymbolKey, styleKey, symbolWords, type SymbolKey } from "../src/document/plan-symbols.ts";
+import { legendSymbolRows } from "../src/document/front-data.ts";
+import { glyphReachIn } from "../src/document/glyph-reach.ts";
+import { figureSvg } from "../src/sheet/figures.ts";
+import type { TypicalSpec } from "../src/document/typical-gen/types.ts";
+import type { Typical } from "../src/document/typicals.ts";
+
+type Doc = ReturnType<typeof createProject>;
+
+function cameraTypical(id: string, wiring: TypicalSpec): Typical {
+  return { ...BUILTIN_A1, id, kind: "camera", family: "N", subtitle: "Camera", parts: [], wiring };
+}
+
+/** One camera per Typical on Sheet B1, each in a row. */
+function camerasDoc(typicals: Typical[]): Doc {
+  let doc = applyAction({ document: createProject({ name: "Symbols" }), action: { type: "createSheet", section: "B", name: "Level 1", buildingFloor: 1 } });
+  typicals.forEach((_, index) => {
+    doc = applyAction({ document: doc, action: { type: "dropDevice", sheetId: "B1", blockId: "block-c", xIn: 3 + index, yIn: 4 } });
+  });
+  return { ...doc, typicals, devices: doc.devices.map((device, index) => ({ ...device, typical: { kind: "ref", typicalId: typicals[index]!.id } })) } as Doc;
+}
+
+const keysOf = (doc: Doc): SymbolKey[] => doc.devices.map((device) => deviceSymbol(doc, device, doc.stencil.blocks.find((block) => block.id === device.blockId)!));
+
+describe("each camera draws its kind, inside or out", () => {
+  const doc = camerasDoc([
+    cameraTypical("t-n1", EDC_N1),
+    cameraTypical("t-n4", EDC_N4),
+    cameraTypical("t-n7", EDC_N7),
+    cameraTypical("t-p1", EDC_P1),
+    cameraTypical("t-q1", EDC_Q1),
+    cameraTypical("t-r1", EDC_R1),
+    cameraTypical("t-r2", EDC_R2),
+    cameraTypical("t-s1", EDC_S1),
+  ]);
+
+  it("reads the product off the Typical", () => {
+    expect(keysOf(doc)).toEqual(["camera@CD43", "camera-ext@CD63-E", "camera@CM42", "camera360@CF83-E", "cameraBullet-ext@CB53-E", "camera360@CH53-E", "cameraDual-ext@CY53-E", "cameraPtz-ext@CP63-E"]);
+  });
+
+  it("names each one in plain words", () => {
+    expect(symbolWords("camera-ext@CD63-E")).toBe("Fixed camera, exterior (CD63-E)");
+    expect(symbolWords("cameraPtz")).toBe("PTZ camera, interior");
+  });
+
+  it("draws EDC's colors by model and the Line set's fill by side", () => {
+    expect(figureSvg("camera@CD53")).toContain('fill="#ffff00"');
+    expect(figureSvg("camera@CM42")).toContain('fill="#92d050"');
+    expect(figureSvg("camera-ext@CD63-E")).toContain('fill="#9b59d6"');
+    expect(figureSvg("camera", "", "line")).toContain('fill="#bfbfbf"');
+    expect(figureSvg("camera-ext", "", "line")).not.toContain('fill="#bfbfbf"');
+  });
+
+  it("gives the Legend one row per symbol the set draws", () => {
+    const edc = legendSymbolRows(doc);
+    expect(edc.style).toBe("edc");
+    expect(edc.rows.map((row) => row.figure)).toHaveLength(8);
+    // The Line set does not tell models apart: two fixed interior domes share a row.
+    const line = legendSymbolRows({ ...doc, lineSymbols: true });
+    expect(line.style).toBe("line");
+    expect(line.rows.map((row) => row.figure)).toEqual(["camera", "camera-ext", "camera360", "cameraBullet-ext", "cameraDual-ext", "cameraPtz-ext"]);
+    expect(line.rows[0]!.placed).toBe(2);
+    expect(line.rows[0]!.name).toBe("Fixed camera, interior");
+  });
+});
+
+describe("a symbol turns, its tag does not", () => {
+  const doc = camerasDoc([cameraTypical("t-n1", EDC_N1)]);
+  const device = doc.devices[0]!;
+
+  it("follows his Rotation, else the camera's heading", () => {
+    expect(drawnSymbol(doc, device)!.turnDeg).toBe(0);
+    expect(drawnSymbol(doc, { ...device, view: { headingDeg: 135 } })!.turnDeg).toBe(135);
+    expect(drawnSymbol(doc, { ...device, view: { headingDeg: 135 }, rotationDeg: 45 })!.turnDeg).toBe(45);
+  });
+
+  it("ends a leader on the turned outline", () => {
+    // The Line camera's lens reaches up (y down: sin -1). Turned 90°, it reaches right instead.
+    const up = glyphReachIn("camera", 1, 1, 0, -1, 0, "line")!;
+    const right = glyphReachIn("camera", 1, 1, 1, 0, 90, "line")!;
+    expect(right).toBeCloseTo(up, 6);
+    expect(glyphReachIn("camera", 1, 1, 1, 0, 0, "line")!).toBeLessThan(up);
+  });
+
+  it("keeps keys apart by set", () => {
+    expect(styleKey("camera-ext@CD63-E", "line")).toBe("camera-ext");
+    expect(parseSymbolKey("camera360-ext@CF83-E")).toEqual({ id: "camera360", exterior: true, model: "CF83-E" });
+  });
+});

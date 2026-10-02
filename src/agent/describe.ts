@@ -6,6 +6,7 @@ import { allSheets, drawingNumber } from "../document/sheet.ts";
 import { frameOf } from "../document/frame-hold.ts";
 import { typicalHeading, typicalCode, type Typical } from "../document/typicals.ts";
 import { typicalWiring } from "../document/typical-gen-input.ts";
+import { pendingLibraryTypical } from "../document/block-defaults.ts";
 import type { TypicalSpec } from "../document/typical-gen/types.ts";
 
 /**
@@ -53,8 +54,18 @@ export function blockList(document: PlotDocument) {
     block: block.name,
     id: block.id,
     category: block.categoryId ? (categories.get(block.categoryId) ?? null) : null,
-    defaultTypical: block.defaultTypicalId ? (document.typicals.find((t) => t.id === block.defaultTypicalId) ? typicalCode(document.typicals.find((t) => t.id === block.defaultTypicalId)!) : null) : null,
+    defaultTypical: blockDefaultCode(document, block.defaultTypicalId),
   }));
+}
+
+/**
+ * The code a Block's next Device takes: the job's Typical, or the library one
+ * its default names until the first Device copies it in (LDB says X1 on a new job).
+ */
+function blockDefaultCode(document: PlotDocument, id: string | null | undefined): string | null {
+  if (!id) return null;
+  const own = document.typicals.find((t) => t.id === id) ?? pendingLibraryTypical(id, document.typicals);
+  return own ? typicalCode(own) : null;
 }
 
 export function deviceList(document: PlotDocument, sheetId?: string) {

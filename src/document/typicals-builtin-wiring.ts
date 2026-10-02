@@ -49,7 +49,7 @@ export const BUILTIN_A2: Typical = {
   number: 2,
   title: "Layout and Wiring",
   subtitle: "Card Reader Door, Wiegand Reader",
-  drawing: { kind: "none" },
+  drawing: { kind: "generated", generator: "typical-gen", spec: null },
   parts: [
     part(1, "Door Contact"),
     part(2, "Card Reader, Wiegand"),
@@ -78,7 +78,7 @@ export const BUILTIN_A3: Typical = {
   number: 3,
   title: "Layout and Wiring",
   subtitle: "Card Reader Door, OSDP Reader (A1 with EDC's reader)",
-  drawing: { kind: "none" },
+  drawing: { kind: "generated", generator: "typical-gen", spec: null },
   parts: [
     part(1, "Door Contact"),
     part(2, "Card Reader, OSDP"),
@@ -102,7 +102,7 @@ export const BUILTIN_A5: Typical = {
   number: 5,
   title: "Layout and Wiring",
   subtitle: "Card Reader Door, Electric Strike, REX Motion Sensor",
-  drawing: { kind: "none" },
+  drawing: { kind: "generated", generator: "typical-gen", spec: null },
   parts: [part(1, "Door Contact"), part(2, "Card Reader"), part(3, "REX Motion Sensor"), part(4, "Electric Strike", true), part(5, "Junction Box", true)],
   operation: {
     ingress: "Valid card read releases electric strike and allows ingress.",

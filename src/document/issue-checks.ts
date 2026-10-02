@@ -8,6 +8,7 @@ import { authoredSheets, drawingNumber, viewportBoxInches, type PlotLike, type S
 import { systemChecks, systemFindingText, type SystemFinding, type SystemHost } from "./systems/index.ts";
 import { runOverText, runsOverOn, type RunOver } from "./max-run.ts";
 import type { SetScheduleHost } from "./set-schedules/table.ts";
+import { SPEC_FACT_WORDS, specGaps, type SpecFact } from "./spec-facts.ts";
 import { coverageGapsOn, coverageGapText, type CoverageGap } from "./range-checks.ts";
 
 /**
@@ -28,6 +29,8 @@ export type SetWarning =
   | { readonly kind: "system"; readonly finding: SystemFinding }
   /** A routed cable longer than its cable allows (CAT 6 past 295 ft). Only on a scaled plan. */
   | { readonly kind: "runTooLong"; readonly sheetId: string; readonly number: string; readonly over: RunOver }
+  /** A fact Verkada's spec wants on each device's row that Plot has no source for (spec-facts.ts). */
+  | { readonly kind: "specFact"; readonly fact: SpecFact; readonly tags: readonly string[] }
   /** A wireless lock past every gateway's reach, or two aimed radios that can't see each other. Scaled plans only. */
   | { readonly kind: "coverage"; readonly sheetId: string; readonly number: string; readonly gap: CoverageGap };
 
@@ -63,6 +66,7 @@ export function setWarnings(host: Host): SetWarning[] {
       }
     }
   }
+  for (const gap of specGaps(host)) out.push({ kind: "specFact", fact: gap.fact, tags: gap.tags });
   if (host.stencil) {
     const doc = host as unknown as Parameters<typeof coverageGapsOn>[0];
     for (const sheet of sheets) {
@@ -107,6 +111,10 @@ export function setWarningText(warning: SetWarning): string {
       return systemFindingText(warning.finding);
     case "runTooLong":
       return `${runOverText(warning.over, true)} Move the closet end or pick a cable that goes farther.`;
+    case "specFact": {
+      const what = SPEC_FACT_WORDS[warning.fact];
+      return `No ${what}: ${listed(warning.tags)}.`;
+    }
     case "coverage":
       return `On ${warning.number}: ${coverageGapText(warning.gap)}`;
     case "sameSpot":

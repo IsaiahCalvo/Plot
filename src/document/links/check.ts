@@ -22,12 +22,17 @@ const FITS: Partial<Record<FigureId, readonly TypicalKind[]>> = {
   switch: ["network", "misc"],
   wap: ["network"],
   speaker: ["av"],
+  strobe: ["av", "misc"],
+  clock: ["av", "misc"],
+  keypad: ["door", "intercom", "misc"],
+  rex: ["door"],
 };
 
 const FIGURE_WORDS: Partial<Record<FigureId, string>> = {
   camera: "a camera", cardReader: "a card reader", door: "a door", contact: "a door contact", motion: "a motion sensor",
   button: "a push button", acp: "an access control panel", intercom: "an intercom", switch: "a switch", wap: "a wireless access point",
-  speaker: "a speaker",
+  speaker: "a speaker", keypad: "a keypad", rex: "a request-to-exit sensor",
+  hub: "an alarm hub", gateway: "a gateway", airSensor: "an air quality sensor",
 };
 
 function cableName(host: CheckHost, run: CableRun): string {

@@ -132,7 +132,7 @@ export type WallEntry = { readonly id: string; readonly kind: WallColumnKind; re
 export function wallFieldPlan(host: WallFieldHost): { gear: ClosetGear[]; entries: WallEntry[] } {
   // Section G starts once an ACP or switch on the plan names a closet; a plan with only field Devices has none yet.
   const closets = closetsOf(host).filter((c) => !c.implicit);
-  const gear = closets.map((c) => closetGear(host, c, closets.length));
+  const gear = closets.map((c) => closetGear(host, c, closets.length, closets));
   const entries: WallEntry[] = [];
   for (const g of gear) {
     const c = g.closet;

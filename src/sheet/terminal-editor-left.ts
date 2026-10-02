@@ -2,6 +2,7 @@ import { LOCK_HOMES, isLockCable } from "../document/typical-gen/lock-home.ts";
 import type { CableSpec } from "../document/typical-gen/types.ts";
 import { wiringWarnings, type WiringWarning } from "../document/typical-wiring-check.ts";
 import { icon } from "../shell/icons.ts";
+import { intercomDepths, WALL_MOUNTS, WALL_MOUNT_WORDS, wallMountOf, wallMountWords } from "../document/typical-gen/intercom-mount.ts";
 import { keyText } from "../shell/keymap.ts";
 import { previewPaneHtml } from "./terminal-editor-panes.ts";
 import { esc, input, landingSelect, select, swatch, terminalRow, type EditorView } from "./terminal-editor-view.ts";
@@ -30,6 +31,16 @@ function homeRunsHtml(v: EditorView, cables: readonly CableSpec[]): string {
     return `<div class="te-home"><span class="te-home-label">${esc(label)}</span>${select(`home:${c.id}`, label, opts, `data-te-home="${esc(c.id)}" ${v.edit ? "" : "disabled"}`)}</div>`;
   });
   return rows.length ? `<div class="te-homes">${rows.join("")}</div>` : "";
+}
+
+/** A video intercom's wall mount, which sets its depth (intercom-mount.ts). Nothing for other parts. */
+function wallMountHtml(v: EditorView): string {
+  if (!intercomDepths(v.part)) return "";
+  const now = wallMountOf(v.part);
+  const opts = WALL_MOUNTS.map((m) => `<option value="${m}" ${m === now ? "selected" : ""}>${esc(WALL_MOUNT_WORDS[m])}</option>`).join("");
+  const label = "Wall mount";
+  return `<div class="te-homes"><div class="te-home"><span class="te-home-label">${label}</span>${select("wall-mount", label, opts, `data-te-wall-mount ${v.edit ? "" : "disabled"}`)}</div>
+    <p class="ty-hint">${esc(wallMountWords(v.part.productId, now).replace(/^./, (c) => c.toUpperCase()))}.</p></div>`;
 }
 
 function conductorsHtml(v: EditorView): string {
@@ -68,6 +79,7 @@ export function editorBodyHtml(v: EditorView): string {
   const empty = v.part.terminals.length === 0 ? `<tr><td colspan="7" class="te-empty">No terminals yet. Add the first one.</td></tr>` : "";
   return `<div class="te-left" data-te-left>
       <section class="te-section" aria-label="Terminals">
+        ${wallMountHtml(v)}
         ${sectionHead("Terminals", v.part.terminals.length, addTerminal)}
         <table class="te-grid te-terminals"><colgroup><col class="te-c-grip"><col class="te-c-pin"><col><col class="te-c-wire"><col class="te-c-kind"><col class="te-c-lead"><col class="te-c-del"></colgroup>
           <thead><tr><th><span class="sr-only">Move</span></th><th>Pin</th><th>Name</th><th>Wire</th><th>Kind</th><th>Lead</th><th><span class="sr-only">Delete</span></th></tr></thead><tbody>${rows}${empty}</tbody></table>

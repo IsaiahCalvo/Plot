@@ -12,7 +12,7 @@ describe("plot closet", () => {
     expect(first.changes.added).toEqual(["Sheet G01", "Closet MDF"]);
     const second = await ok("closet", "add", JOB, "--floor", "2", "--room", "2-14");
     expect(second.changes.added).toContain("Closet IDF 1");
-    // A new IDF gets its fiber backbone to the MDF in the same step.
+    // A new IDF gets its backbone to the MDF in the same step (one CAT6 in the building).
     expect(second.changes.added).toContain("Backbone IDF 1 to MDF");
     const list = await ok("closet", "list", JOB);
     expect(list.closets.map((c: any) => [c.closet, c.room, c.floor, c.main])).toEqual([

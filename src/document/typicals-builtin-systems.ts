@@ -62,7 +62,7 @@ export function systemTypical(spec: TypicalSpec, kind: TypicalKind, subtitle: st
     number,
     title: "Detail",
     subtitle,
-    drawing: { kind: "none" },
+    drawing: { kind: "generated", generator: "typical-gen", spec: null },
     parts: spec.parts.filter((p) => keys.has(p.id)).map((p) => keyedPart(keys.get(p.id)!, p)),
     operation: emptyOperation(),
     notes: spec.notes?.paragraphs ?? [],

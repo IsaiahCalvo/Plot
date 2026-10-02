@@ -56,7 +56,8 @@ function textBlock(typical: Typical, cableTypes: readonly CableType[], widthIn: 
   }
   if (typical.notes.length > 0) {
     add(typical.notes.length === 1 ? "Note:" : "Notes:", true, 0.12);
-    typical.notes.forEach((note, index) => add(typical.notes.length === 1 ? note : `${index + 1}. ${note}`));
+    // A note that carries its own number ("1. One clock per classroom") keeps it: never "1. 1.".
+    typical.notes.forEach((note, index) => add(typical.notes.length === 1 || /^\s*\d+[.)]\s/.test(note) ? note : `${index + 1}. ${note}`));
   }
   const cable = cableSpecText(typical.defaultCable, cableTypes);
   const facts = [cable ? `Cable: ${cable}.` : "", typical.cableLabelRule ? `Cable label: ${typical.cableLabelRule}` : ""].filter(Boolean).join(" ");

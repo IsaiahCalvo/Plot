@@ -7,6 +7,7 @@ import { closetLabel, riserCloset } from "../document/closets.ts";
 import type { Closet } from "../document/links/types.ts";
 import { underlayDisplayOf } from "../document/underlay-display.ts";
 import { figureSvg } from "./figures.ts";
+import { drawnSymbol, type SymbolHost } from "../document/plan-symbols.ts";
 
 /**
  * Enlarged closet plans on the desk (ledger G14). Each one is a frame on the
@@ -30,7 +31,12 @@ function esc(value: string): string {
   return value.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll('"', "&quot;");
 }
 
-type Host = { readonly devices: readonly Device[]; readonly stencil: Stencil; readonly closets?: readonly Closet[] };
+type Host = SymbolHost & { readonly devices: readonly Device[]; readonly stencil: Stencil; readonly closets?: readonly Closet[] };
+
+function symbolOf(host: Host, device: Device): string {
+  const drawn = drawnSymbol(host, device);
+  return drawn ? figureSvg(drawn.key, drawn.turnDeg ? `style="transform:rotate(${drawn.turnDeg}deg)"` : "", drawn.style) : "";
+}
 
 function devicesHtml(host: Host, sheet: Sheet, plan: EnlargedPlan, px: number): string {
   const crop = enlargedCrop(sheet, plan);
@@ -44,7 +50,7 @@ function devicesHtml(host: Host, sheet: Sheet, plan: EnlargedPlan, px: number): 
       const left = (at.xIn - plan.xIn - p.widthIn / 2) * px;
       const top = (at.yIn - plan.yIn - p.heightIn / 2) * px;
       return [
-        `<span class="enlarged-plan-device" style="left:${left}px;top:${top}px;width:${p.widthIn * px}px;height:${p.heightIn * px}px">${figureSvg(block.figure)}<span class="enlarged-plan-tag">${esc(device.name)}</span></span>`,
+        `<span class="enlarged-plan-device" style="left:${left}px;top:${top}px;width:${p.widthIn * px}px;height:${p.heightIn * px}px">${symbolOf(host, device)}<span class="enlarged-plan-tag">${esc(device.name)}</span></span>`,
       ];
     })
     .join("");

@@ -1,5 +1,6 @@
 import type { Conductor, PartSpec, Terminal, TypicalSpec } from "./typical-gen/types.ts";
 import { LOCK_HOMES, isLockCable, isLockHome } from "./typical-gen/lock-home.ts";
+import { WALL_MOUNTS, withWallMount } from "./typical-gen/intercom-mount.ts";
 import {
   findCable,
   findPart,
@@ -119,6 +120,13 @@ function applyCableEdit(spec: TypicalSpec, edit: WiringEdit): TypicalSpec {
       // The library product's terminals and words; this Typical's place for it.
       const next: PartSpec = { ...structuredClone(edit.with), id: part.id, mount: part.mount, slot: part.slot, face: part.face };
       return withPart(spec, next);
+    }
+    case "setWallMount": {
+      const part = findPart(spec, edit.part);
+      if (!WALL_MOUNTS.includes(edit.mount)) throw new WiringError("An intercom mounts semi-flush or on its surface box");
+      const next = withWallMount(part, edit.mount);
+      if (!next) throw new WiringError(`${part.label} has no surface or semi-flush choice`);
+      return (part.wallMount ?? "semiFlush") === edit.mount && part.keyText === next.keyText ? spec : withPart(spec, next);
     }
     case "setHome": {
       const cable = findCable(spec, edit.cable);

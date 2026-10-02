@@ -183,11 +183,12 @@ describe("symbol color on the PDF", () => {
 });
 
 describe("the black symbols option", () => {
-  it("turns the blue ink black and the pale fill white", () => {
+  it("turns the ink black, a colored fill grey and the pale fill white", () => {
     const ops = figureOperators("camera" as never, 1, 1, 0.25, 0.25, "black");
     const colors = [...ops.matchAll(/^([\d.]+) ([\d.]+) ([\d.]+) (rg|RG)$/gm)].map((m) => `${m[1]} ${m[2]} ${m[3]}`);
     expect(colors.length).toBeGreaterThan(0);
-    expect(colors.every((c) => c === "0 0 0" || c === "1 1 1")).toBe(true);
+    expect(colors.every((c) => c === "0 0 0" || c === "1 1 1" || c === "0.702 0.702 0.702")).toBe(true);
+    expect(colors).toContain("0 0 0");
   });
 });
 

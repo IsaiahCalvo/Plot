@@ -1,3 +1,4 @@
+import { typicalIsOutdoor } from "../plan-symbols.ts";
 import type { Device } from "../device.ts";
 import { deviceField } from "../device.ts";
 import { lensRange } from "../typical-gen/camera-lens.ts";
@@ -97,7 +98,6 @@ export function switchPortText(device: Device): string {
   return name || (switchPort ? `Port ${switchPort}` : "");
 }
 
-const OUTDOOR = /outdoor|exterior|pole|parking|weather/i;
 
 /** Camera type, installation and the parts, from the Typical's key list and wiring. */
 /** SE-011's Camera Type words: Fixed, Multisensor, PTZ, Fisheye, read off the Typical's own words. */
@@ -133,7 +133,7 @@ function hardwareOf(host: SetScheduleHost, device: Device): { type: string; form
   const [first, second, third] = keyed;
   const mount = typical?.wiring?.parts.find((part) => part.kind === "mountKit");
   const words = `${typical?.title ?? ""} ${typical?.subtitle ?? ""} ${typical?.cableLabelRule ?? ""}`;
-  const outdoor = OUTDOOR.test(words) || (typical?.wiring?.cables ?? []).some((cable) => cable.code === "A7");
+  const outdoor = typicalIsOutdoor(typical);
   const run = homeRuns(typical)[0];
   return {
     type: cameraTypeWord(`${typical?.subtitle ?? ""} ${first?.description ?? ""}`) || typical?.subtitle || "",

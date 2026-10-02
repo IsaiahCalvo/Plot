@@ -1462,7 +1462,7 @@
       "schneider": null,
       "plotSvg": "lib-n12-pole-cat6-plot.svg",
       "plotPng": "lib-n12-pole-cat6-plot.png",
-      "changed": "Mounts drawn from Verkada's A&E mechanical drawings (pendant cap, corner mount; docs/ui/build-v4/VERKADA-AE.md). Generated from Columbia O2's inputs (words, label, surge protector and ground in the box) with Verkada's pendant cap, arm and pole mount; home run A7, outdoor CAT6; a NEMA 4X weatherproof box.",
+      "changed": "Mounts drawn from Verkada's A&E mechanical drawings (pendant cap, corner mount; docs/ui/build-v4/VERKADA-AE.md). Generated from Columbia O2's inputs (words, label, surge protector and ground in the box) with Verkada's pendant cap, arm and pole mount; home run A7, outdoor CAT6; a NEMA 4X weatherproof box. Pole ruling 2026-10-02: the NetWay goes on poles fed by fiber or past 295 ft of copper (N13); a short copper pole keeps outdoor CAT6 into the NEMA box with its surge protector, and the notes say so.",
       "justified": [
         "No Schneider page carries an outdoor cable code; Columbia's lifted O2 prints A1, so this one is generated (N6 stays the one-to-one copy)."
       ]
@@ -1475,7 +1475,7 @@
       "schneider": null,
       "plotSvg": "lib-n13-pole-fiber-plot.svg",
       "plotPng": "lib-n13-pole-fiber-plot.png",
-      "changed": "Mounts drawn from Verkada's A&E mechanical drawings (pendant cap, corner mount; docs/ui/build-v4/VERKADA-AE.md). N12 on a long run: fiber (N1, LC into the SFP) to an Altronix NetWaySP4BTWPX outdoor PoE switch on its PMK2 pole kit (Isaiah, 2026-10-02), which has its own power supply on 120VAC by the electrician. The NetWay is its own outdoor box, so no NEMA pole box is drawn round it; the surge protector and its ground sit inside the NetWay's box (Isaiah, 2026-10-02).",
+      "changed": "Mounts drawn from Verkada's A&E mechanical drawings (pendant cap, corner mount; docs/ui/build-v4/VERKADA-AE.md). N12 on a long run: fiber (N1, LC into the SFP) to an Altronix NetWaySP4BTWPX outdoor PoE switch on its PMK2 pole kit (Isaiah, 2026-10-02), which has its own power supply on 120VAC by the electrician. The NetWay is its own outdoor box, so no NEMA pole box is drawn round it; the surge protector and its ground sit inside the NetWay's box (Isaiah, 2026-10-02). Pole ruling 2026-10-02: the NetWay goes on poles fed by fiber or past 295 ft of copper (N13); a short copper pole keeps outdoor CAT6 into the NEMA box with its surge protector, and the notes say so.",
       "justified": [
         "No fiber pole in the four Schneider sets; Verkada's 'Use Verkada Cameras over Fiber' page gives the parts."
       ]
@@ -1488,7 +1488,7 @@
       "schneider": null,
       "plotSvg": "lib-q3-lpr-pole-plot.svg",
       "plotPng": "lib-q3-lpr-pole-plot.png",
-      "changed": "The bullet's plate fixes straight to the pole mount (hole pattern 2, CB series) at 9'-0\", inside Verkada's 8 to 10 ft; A7 home run, surge and ground as N12; Verkada's LPR aiming rules as notes. The bullet is Verkada's own side view with its built-in visor (CB63-TE datasheet p.3).",
+      "changed": "The bullet's plate fixes straight to the pole mount (hole pattern 2, CB series) at 9'-0\", inside Verkada's 8 to 10 ft; A7 home run, surge and ground as N12; Verkada's LPR aiming rules as notes. The bullet is Verkada's own side view with its built-in visor (CB63-TE datasheet p.3). Pole ruling 2026-10-02: the NetWay goes on poles fed by fiber or past 295 ft of copper (N13); a short copper pole keeps outdoor CAT6 into the NEMA box with its surge protector, and the notes say so.",
       "justified": [
         "No LPR camera in the four Schneider sets."
       ]
@@ -1804,7 +1804,7 @@
       "schneider": null,
       "plotSvg": "lib-x7-lens-plot.svg",
       "plotPng": "lib-x7-lens-plot.png",
-      "changed": "Head-end view redrawn 2026-10-02: the LENS IP cabinet from the front, door removed, with every board as EDC's demo wall has it (supply, fuse block, Fusion server, two I/O modules, dialer, battery); this detail's parts bold, the rest thin. EDC library typical built from lens-design.md section 7 (T7): the wall or backboard view, the key list, operation and notes, and the wiring terminal to terminal with the makers' printed terminal names. Field cables land on the cabinet's terminal strip; short \"In Cabinet\" wires carry each conductor to its board.",
+      "changed": "Head-end view redrawn 2026-10-02: the LENS IP cabinet from the front, door removed, with every board as EDC's demo wall has it (supply, fuse block, Fusion server, two I/O modules, dialer, battery); this detail's parts bold, the rest thin. EDC library typical built from lens-design.md section 7 (T7): the wall or backboard view, the key list, operation and notes, and the wiring terminal to terminal with the makers' printed terminal names. Field cables land on the cabinet's terminal strip; short \"In Cabinet\" wires carry each conductor to its board. The 12 VDC barrel cord now runs down onto the fuse block's V4+ terminal (audit 2, 2026-10-02).",
       "justified": [
         "No Schneider counterpart: no LENS in the four Schneider sets. Sources: docs/reference/lens-design.md and lens-demo-wall.md (EDC's demo wall)."
       ]

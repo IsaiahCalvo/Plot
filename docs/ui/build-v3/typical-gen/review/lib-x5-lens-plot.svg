@@ -40,8 +40,8 @@
 <text x="0.4725" y="4.5912" font-family="Arial, &apos;Liberation Sans&apos;, Helvetica, sans-serif" font-size="0.07" text-anchor="start" stroke="none">3. Keep each run under 250 ft at 12 V; past that, check the voltage at the strobe (10.5 V or more) or use 16/2.</text>
 <text x="0.4725" y="4.7579" font-family="Arial, &apos;Liberation Sans&apos;, Helvetica, sans-serif" font-size="0.07" text-anchor="start" stroke="none">4. Blue lens. Never clear: clear means fire. Not a fire alarm notification appliance; never on an FACP circuit.</text>
 <text x="0.4725" y="4.9245" font-family="Arial, &apos;Liberation Sans&apos;, Helvetica, sans-serif" font-size="0.07" text-anchor="start" stroke="none">5. Strobe shall be mounted 8'-0&quot; AFF to center of device, unless otherwise noted.</text>
-<text x="0.4725" y="5.0912" font-family="Arial, &apos;Liberation Sans&apos;, Helvetica, sans-serif" font-size="0.07" text-anchor="start" stroke="none">6. Relay 1 and its D-1384 fuse carry 3 A at most: three RECT-37 strobes (1.0 A each, an estimate until Tomar's sheet is in). The head-end supply is 4 A; more strobes go on a LENS</text>
-<text x="0.4725" y="5.1745" font-family="Arial, &apos;Liberation Sans&apos;, Helvetica, sans-serif" font-size="0.07" text-anchor="start" stroke="none">expansion (Type X6).</text>
+<text x="0.4725" y="5.0912" font-family="Arial, &apos;Liberation Sans&apos;, Helvetica, sans-serif" font-size="0.07" text-anchor="start" stroke="none">6. A RECT-37 draws 0.79 A flashing (Tomar). Relay 1 and its D-1384 fuse carry 3 A: three strobes at most. The head end's 4 A supply also feeds the I/O modules and the dialer, so it takes</text>
+<text x="0.4725" y="5.1745" font-family="Arial, &apos;Liberation Sans&apos;, Helvetica, sans-serif" font-size="0.07" text-anchor="start" stroke="none">two strobes at 80%; more go on a LENS expansion (Type X6).</text>
 <line x1="2.1012" y1="8.6573" x2="2.1012" y2="6.067" stroke-width="0.0139"/>
 <line x1="2.1012" y1="6.067" x2="0.9085" y2="6.067" stroke-width="0.0139"/>
 <line x1="0.9085" y1="6.067" x2="0.9085" y2="7.3379" stroke-width="0.0139"/>

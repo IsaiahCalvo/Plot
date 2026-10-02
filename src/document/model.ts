@@ -411,6 +411,12 @@ export type PlotDocument = {
    * draws on colored Google Earth images (Isaiah, 2026-10-02).
    */
   readonly blackSymbols?: true;
+  /**
+   * True: Devices draw the Line set (black NCS outlines, filled inside),
+   * for black-and-white plans. Missing: EDC's colored Visio symbols, for
+   * aerials (Isaiah, 2026-10-02; plan-symbols.ts). The PDF follows it.
+   */
+  readonly lineSymbols?: true;
   /** The set's one paper size (Isaiah, 2026-10-02): 11x17 for the whole set. Missing: Arch D. */
   readonly printPaper?: "ansiB";
   /** Highest tag number ever given per Series and floor (tag-counters.ts). Missing is seeded from the Devices. */
@@ -451,7 +457,7 @@ export function projectTagPt(document: Pick<PlotDocument, "tagSizePt">): number 
 export type PlotAction =
   | LinkAction
   | { readonly type: "renameProject"; readonly name: string }
-  | { readonly type: "setSymbolStyle"; readonly symbolSizeIn?: number; readonly tagSizePt?: number; readonly blackSymbols?: boolean }
+  | { readonly type: "setSymbolStyle"; readonly symbolSizeIn?: number; readonly tagSizePt?: number; readonly blackSymbols?: boolean; readonly lineSymbols?: boolean }
   | { readonly type: "setPrintPaper"; readonly paper: "archD" | "ansiB" }
   | { readonly type: "useProjectSymbolSize"; readonly deviceIds: readonly string[] }
   | { readonly type: "createSheet"; readonly section: SectionLetter; readonly name?: string; readonly buildingFloor?: number }
@@ -1837,10 +1843,11 @@ function applyActionCore(input: {
     case "setSymbolStyle": {
       const symbolSizeIn = action.symbolSizeIn === undefined ? projectSymbolSizeIn(document) : wrapDeviceError(() => requireSymbolSize(action.symbolSizeIn!));
       const tagSizePt = action.tagSizePt === undefined ? projectTagPt(document) : wrapDeviceError(() => requireTagSize(action.tagSizePt!));
-      const { blackSymbols: _was, ...rest } = document;
+      const { blackSymbols: _was, lineSymbols: _wasLine, ...rest } = document;
       const black = action.blackSymbols ?? document.blackSymbols === true;
+      const lines = action.lineSymbols ?? document.lineSymbols === true;
       return withDevices(
-        { ...rest, symbolSizeIn, tagSizePt, ...(black ? { blackSymbols: true as const } : {}) },
+        { ...rest, symbolSizeIn, tagSizePt, ...(black ? { blackSymbols: true as const } : {}), ...(lines ? { lineSymbols: true as const } : {}) },
         withProjectSymbolSize(document.stencil, document.devices, symbolSizeIn),
         input.now,
       );
@@ -3152,7 +3159,7 @@ function parseSymbolStyle(
   raw: Record<string, unknown>,
   stencil: Stencil,
   devices: readonly Device[],
-): { symbolSizeIn: number; tagSizePt: number; devices: readonly Device[]; blackSymbols?: true } {
+): { symbolSizeIn: number; tagSizePt: number; devices: readonly Device[]; blackSymbols?: true; lineSymbols?: true } {
   const size = raw.symbolSizeIn;
   const tag = raw.tagSizePt;
   let symbolSizeIn = DEFAULT_SYMBOL_SIZE_IN;
@@ -3163,7 +3170,7 @@ function parseSymbolStyle(
   } catch (error) {
     throw new PlotDocumentError(error instanceof Error ? error.message : "The symbol size is damaged.");
   }
-  return { symbolSizeIn, tagSizePt, devices: withProjectSymbolSize(stencil, devices, symbolSizeIn), ...(raw.blackSymbols === true ? { blackSymbols: true as const } : {}) };
+  return { symbolSizeIn, tagSizePt, devices: withProjectSymbolSize(stencil, devices, symbolSizeIn), ...(raw.blackSymbols === true ? { blackSymbols: true as const } : {}), ...(raw.lineSymbols === true ? { lineSymbols: true as const } : {}) };
 }
 
 function parseTypicalParts(raw: Record<string, unknown>): { cableTypes: CableType[]; typicals: Typical[]; tagStyle: TagStyle } {

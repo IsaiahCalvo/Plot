@@ -34,7 +34,7 @@ export function drawFrontSheet(page: PdfPageBuilder, host: FrontHost, sheet: She
         page.strokeRgb(INK).lineWidthIn(item.weight).ringsIn([item.points.map((point) => ({ xIn: view.x + point.x, yIn: view.y + point.y }))], "s");
         break;
       case "figure":
-        page.raw(figureOperators(item.figure, view.x + item.cx, view.y + item.cy, item.size, item.size));
+        page.raw(figureOperators(item.figure, view.x + item.cx, view.y + item.cy, item.size, item.size, "own", 0, item.style));
         break;
       case "logo": {
         // The logo's paths are y-down; flip the page once around them.

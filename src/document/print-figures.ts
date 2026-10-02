@@ -1,5 +1,5 @@
 import { figureSvg } from "../sheet/figures.ts";
-import type { FigureId } from "./device.ts";
+import type { SymbolKey, SymbolStyle } from "./plan-symbols.ts";
 import { n, PT_PER_IN, ARCH_D_HEIGHT_IN, rgb } from "./pdf-write.ts";
 import { parseSvgPath, type FigPoint, type FigSegment } from "./print-svg-path.ts";
 
@@ -69,8 +69,8 @@ function roundRect(x: number, y: number, w: number, h: number, rIn: number): Fig
 }
 
 /** The figure's elements, in paint order, in its own 24-unit box (y down). */
-export function figureElements(figure: FigureId): FigureElement[] {
-  const svg = figureSvg(figure);
+export function figureElements(figure: SymbolKey, style: SymbolStyle = "edc"): FigureElement[] {
+  const svg = figureSvg(figure, "", style);
   const out: FigureElement[] = [];
   for (const match of svg.matchAll(/<(circle|rect|path)\b([^>]*)\/?>/g)) {
     const kind = match[1];
@@ -127,12 +127,15 @@ function color(hex: string, op: "rg" | "RG"): string {
  * Issued sets print symbols in black, as Schneider's do: a dark ink turns
  * black and a pale fill turns white, so the glyph still reads over the plan.
  */
-function inBlack(hex: string): string {
+function inBlack(hex: string, fill = false): string {
   const { r, g, b } = rgb(hex);
-  return 0.2126 * r + 0.7152 * g + 0.0722 * b >= 0.8 ? "#ffffff" : "#000000";
+  const lum = 0.2126 * r + 0.7152 * g + 0.0722 * b;
+  if (lum >= 0.8) return "#ffffff";
+  // A colored fill (the Line set's interior grey, an EDC cone) prints grey, so it reads as filled and its outline still shows.
+  return fill && lum >= 0.15 ? "#b3b3b3" : "#000000";
 }
 
-export function figureOperators(figure: FigureId, cxIn: number, cyIn: number, wIn: number, hIn: number, ink: "own" | "black" = "own", turnDeg = 0): string {
+export function figureOperators(figure: SymbolKey, cxIn: number, cyIn: number, wIn: number, hIn: number, ink: "own" | "black" = "own", turnDeg = 0, style: SymbolStyle = "edc"): string {
   const scaleIn = Math.min(wIn, hIn) / FIGURE_BOX;
   const s = scaleIn * PT_PER_IN;
   const left = (cxIn - (FIGURE_BOX / 2) * scaleIn) * PT_PER_IN;
@@ -146,13 +149,13 @@ export function figureOperators(figure: FigureId, cxIn: number, cyIn: number, wI
     ops.push(`1 0 0 1 ${n(cx)} ${n(cy)} cm`, `${Math.cos(a).toFixed(6)} ${Math.sin(a).toFixed(6)} ${(-Math.sin(a)).toFixed(6)} ${Math.cos(a).toFixed(6)} 0 0 cm`, `1 0 0 1 ${n(-cx)} ${n(-cy)} cm`);
   }
   ops.push(`${n(s)} 0 0 ${n(-s)} ${n(left)} ${n(top)} cm`);
-  for (const element of figureElements(figure)) {
+  for (const element of figureElements(figure, style)) {
     const { fill, stroke, width, cap, join } = element.paint;
     if (!fill && !stroke) {
       continue;
     }
     if (fill) {
-      ops.push(color(ink === "black" ? inBlack(fill) : fill, "rg"));
+      ops.push(color(ink === "black" ? inBlack(fill, true) : fill, "rg"));
     }
     if (stroke) {
       ops.push(color(ink === "black" ? inBlack(stroke) : stroke, "RG"), `${n(width)} w`, `${cap} J`, `${join} j`);
