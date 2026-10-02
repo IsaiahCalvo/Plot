@@ -370,8 +370,8 @@ export interface CableSpec {
   homeTerminals?: Record<string, string>;
   /**
    * The supply rating of each home end that powers something, by colour:
-   * which output it is ("reader port", "12V AUX output") and the most it
-   * gives, in mA (Verkada AC12 guide p.4: reader port 250 mA, 12V AUX 100 mA).
+   * which output it is ("reader port", "12V output") and the most it
+   * gives, in mA (Verkada AC12 guide p.4: reader port 250 mA, 12V Out 100 mA).
    * Two home ends that name the same port share its rating.
    */
   homeRatings?: Record<string, { port: string; mA: number }>;
@@ -749,7 +749,30 @@ export interface NetView {
   units?: number;
 }
 
-export type Context = DoorContext | CeilingContext | AvContext | NetContext;
+/**
+ * Ceiling sensors (vape and air quality, Plot's M family): the sensor on its
+ * mount plate under a lay-in tile (screwed through the tile) and on a box in a
+ * gypsum ceiling, side by side. Inches.
+ */
+export interface SensorContext {
+  kind: "sensor";
+  ceilingIn: number;
+  plenumIn: number;
+  views: SensorView[];
+  /** Callout on the horizontal cable, e.g. ["CAT6 Cable (A1)", "thru J-hooks to IDF"]. */
+  cableCallout?: string[];
+  /** Callout on the finished ceiling, e.g. the maker's highest mounting height. */
+  ceilingCallout?: string[];
+}
+
+export interface SensorView {
+  mount: "sensorGrid" | "sensorHardLid";
+  caption: string;
+  /** Parts drawn in this view, by id. Omitted: every part. */
+  parts?: string[];
+}
+
+export type Context = DoorContext | CeilingContext | AvContext | NetContext | SensorContext;
 
 /**
  * A line drawn the way paging lines are wired: a trunk cable with a parallel
@@ -849,6 +872,12 @@ export interface TypicalSpec {
   scenePaths?: Record<number, string>;
   /** Scene items (by index) to move, in inches: a bubble that follows its swapped device. */
   sceneMove?: { items: number[]; by: [number, number] }[];
+  /**
+   * Scene items (by index) drawn again, moved by `by` inches: a key line and
+   * a bubble for a part the Schneider page did not have (N5's corner mount).
+   * `text` gives a copied word run new words; `bind` binds it to new data.
+   */
+  sceneCopy?: { items: number[]; by: [number, number]; text?: Record<number, string>; bind?: Record<number, string> }[];
   /**
    * Circuit check findings this typical keeps on purpose, each with its reason
    * (document/circuit/check.ts). `key` is the finding's key. A built-in may

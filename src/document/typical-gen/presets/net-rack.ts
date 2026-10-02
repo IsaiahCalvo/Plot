@@ -69,8 +69,8 @@ function rackCables(): CableSpec[] {
   });
   return [
     { id: "N1", code: "N1", label: "FO-yy-zz", home: "To MDF (Fiber Backbone)", plugTo: "FE", conductors: [] },
-    { id: "A1", code: "A1", label: "DO-yy-zz", home: "From Data Outlets (Type J)", plugTo: "PP1", conductors: [] },
-    { id: "A4", code: "A4", label: "W-yy-zz", home: "From Access Points (Type W)", plugTo: "PP4", conductors: [] },
+    { id: "A1", code: "A1", label: "DO-yy-zz", home: "From Data Outlets (Type J) and CAT6 APs (Types W1, W2)", plugTo: "PP1", conductors: [] },
+    { id: "A4", code: "A4", label: "W-yy-zz", home: "From CAT6A Access Points (Types W3, W4)", plugTo: "PP4", conductors: [] },
     lead("FPC", "Fiber Patch Cord, LC-LC", ["FE", "LC"], ["SW1", "49"]),
     cord("PC1", "PP1", "SW1", "CAT6 Patch Cord"),
     cord("PC2", "PP2", "SW1", "CAT6 Patch Cord"),
@@ -95,8 +95,8 @@ export function idfRack(code: string, kind: "2" | "4"): TypicalSpec {
     notes: {
       heading: "Notes:",
       paragraphs: [
-        "1. 48-port switches sit between two 24-port patch panels (\"sandwiching\"), the cleanest patching (Rock Center SE-T-G01, note 2).",
-        "2. Access points patch from the CAT6A panel. Port counts and the switch for each port come from the Patching Schedule.",
+        "1. Each 48-port switch sits between two 24-port patch panels, so every patch cord runs one unit up or down.",
+        "2. APs on CAT6A (A4) land on the CAT6A panel; outlets and APs on CAT6 (A1) land on the CAT6 panels. The Patching Schedule gives the port counts and each port's switch.",
         `3. ${kind === "2" ? "Anchor the rack to the floor and brace it to the wall or ladder rack." : "Anchor the rack to the floor."} Bond it to the telecom ground bar with a #6 AWG conductor (by EC).`,
         "4. Switches plug into the PDU, the PDU into the UPS, the UPS into a dedicated 20A receptacle (by EC). Each item is by EDC unless marked by others.",
       ],

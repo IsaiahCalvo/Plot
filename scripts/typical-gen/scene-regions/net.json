@@ -3,7 +3,7 @@
     "device": [{ "part": "AP", "rect": [826, 91.5, 848, 129] }, { "part": "AP", "rect": [920.5, 92.5, 927.1, 129] }],
     "art": [
       { "part": "AP", "rect": [826.88, 92.25, 847.13, 128.32], "hug": "top", "use": "netApFront" },
-      { "part": "AP", "rect": [921.38, 93.38, 927.01, 128.25], "hug": "right", "use": "netApSide", "tag": "apSide" }
+      { "part": "AP", "rect": [922.31, 92.25, 927.01, 112.5], "hug": "right", "use": "netApSide", "tag": "apSide" }
     ],
     "bind": [
       { "to": "key:AP", "lines": [["Aiphone, IP Intercom substation, IX-DV", 1.4074, 2.9137]] },

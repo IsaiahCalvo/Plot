@@ -38,16 +38,21 @@ export function arubaAp(id = "AP"): PartSpec {
   };
 }
 
-/** Aruba's ceiling rail adapter for 9/16 in and 15/16 in T-bar (JW044A), clipped to the AP's back. */
+/**
+ * Aruba's 15/16 in ceiling T-rail mount (R3J16A), clipped to the bracket the
+ * AP-635 ships with. HPE's AP Accessories Guide: the AP-MNT-A to E family is
+ * "designed for the AP-5xx and future APs"; the AP-220-MNT kits are for the
+ * AP-1xx, 2xx and 3xx only. A 9/16 in grid takes AP-MNT-A (R3J15A).
+ */
 export const RAIL_ADAPTER: PartSpec = {
-  id: "MK", kind: "mountKit", label: "Ceiling Rail Adapter", keyText: "HPE Aruba, Ceiling Rail Adapter Kit, AP-220-MNT-C1",
-  productId: "HPE Aruba AP-220-MNT-C1", size: { w: 2.5, h: 0.4, d: 6 }, mount: { heightIn: -0.2, ref: "ceiling" }, slot: "ceiling", face: "both", terminals: [],
+  id: "MK", kind: "mountKit", label: "Ceiling Rail Mount", keyText: "HPE Aruba, Ceiling Rail Mount, 15/16\" T-Rail, AP-MNT-B",
+  productId: "HPE Aruba AP-MNT-B", size: { w: 2.5, h: 0.4, d: 6 }, mount: { heightIn: -0.2, ref: "ceiling" }, slot: "ceiling", face: "both", terminals: [],
 };
 
-/** Aruba's flat-surface wall and ceiling bracket (JW046A). */
+/** Aruba's wide flat-surface mount (R3J19A), drilled for 1- and 2-gang boxes (AP Accessories Guide). */
 export const FLAT_MOUNT: PartSpec = {
-  id: "MK2", kind: "mountKit", label: "Flat Surface Mount", keyText: "HPE Aruba, Flat Surface Wall/Ceiling Mount Kit, AP-220-MNT-W1",
-  productId: "HPE Aruba AP-220-MNT-W1", size: { w: 5, h: 0.4, d: 5 }, mount: { heightIn: -0.2, ref: "ceiling" }, slot: "ceiling", face: "both", terminals: [],
+  id: "MK2", kind: "mountKit", label: "Flat Surface Mount", keyText: "HPE Aruba, Flat Surface Mount for 1- and 2-Gang Boxes, AP-MNT-E",
+  productId: "HPE Aruba AP-MNT-E", size: { w: 5, h: 0.4, d: 5 }, mount: { heightIn: -0.2, ref: "ceiling" }, slot: "ceiling", face: "both", terminals: [],
 };
 
 /** A telecom outlet: one RJ45 jack on a faceplate, in the box above the device (SE-011 N1's). */

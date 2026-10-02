@@ -7,8 +7,8 @@ Built 2026-10-02. ClickUp gap 7 (`docs/reference/edc-project-gaps.md`): every ED
 | J1 | `lib-net-j1` | Wall data outlet, 2 jacks, A1 | Generated: front view (1:24, 18" AFF to center) and enlarged section (1:4): 4" square box 2-1/8" deep, single-gang mud ring 5/8", Leviton QuickPort plate, jacks, 3/4" conduit to above the ceiling, patch cord to the user's device. Wiring: SE-011 N1's, one home run per jack (`DOA-yy-zz`, `DOB-yy-zz`) "To Patch Panel in IDF" |
 | J2 | `lib-net-j2` | Wall data outlet, 4 jacks | J1 with four jacks and four home runs |
 | J3 | `lib-net-j3` | Ceiling data outlet, 1 jack | Generated: enlarged gypsum ceiling section, box above, ring through the board, plate and jack facing down, patch cord to the ceiling device (by others) |
-| W1 | `lib-net-w1` | HPE Aruba AP-635 on the ceiling, grid and hard lid, A1 | Generated in N1's way (slab, J-hooked cable, outlet, patch cord, words on leaders). Grid: AP on the T-bar by its rail adapter (AP-220-MNT-C1), outlet box above the tile, cord through the tile. Hard lid: AP on its flat mount (AP-220-MNT-W1) over a 4" box with a mud ring. Wiring: N1's |
-| W2 | `lib-net-w2` | The AP on a wall, A1 | **SE-011 K2A (SEC-K02, page 78) one to one, only the device swapped**: the Aiphone IX-DV becomes the AP (front and side views, mount in its key line "w/ AP-220-MNT-W1 Mount", as SE-011 O1 writes "w/Axis TF1901 Swivel Mount") |
+| W1 | `lib-net-w1` | HPE Aruba AP-635 on the ceiling, grid and hard lid, A1 | Generated in N1's way (slab, J-hooked cable, outlet, patch cord, words on leaders). Grid: AP on the T-bar by its rail mount (AP-MNT-B, 15/16"; AP-MNT-A for 9/16"), outlet box above the tile, cord through the tile. Hard lid: AP on its flat mount (AP-MNT-E) over a 4" box with a mud ring. Wiring: N1's |
+| W2 | `lib-net-w2` | The AP on a wall, A1 | **SE-011 K2A (SEC-K02, page 78) one to one, only the device swapped**: the Aiphone IX-DV becomes the AP (front and side views, mount in its key line "w/ AP-MNT-E Mount", as SE-011 O1 writes "w/Axis TF1901 Swivel Mount") |
 | W3, W4 | `lib-net-w3`, `lib-net-w4` | W1 and W2 on CAT6A | Home run code A4, "CAT6A Patch Cord" (Isaiah: Wi-Fi is sometimes on CAT6A) |
 | U1 | `lib-net-u1` | IDF rack, two-post (Panduit R2P, 45U) | Generated in SE-014's rack style (SE-T-G01 to G05): units numbered on the rail, items as labeled bars with key bubbles; fiber enclosure, managers, 48-port PoE switches sandwiched between 24-port panels, a CAT6A panel for APs, PDU, UPS; vertical managers each side; current table |
 | U2 | `lib-net-u2` | IDF rack, four-post (APC AR203A, 44U) | U1's contents on the four-post frame, no vertical managers |
@@ -48,13 +48,13 @@ All nine pass the circuit checker with no exceptions. Rack power is drawn as cor
 - Circuit checker: all nine pass with no exceptions (`test/network-typicals.test.ts` and the library loop in `test/circuit/builtin-circuits.test.ts`); every terminal has a role.
 - Generator: no wire crossings, no height conflicts on the outlets and APs; every drawing is finite.
 - App walk (`scripts/network-walk.mjs`, throwaway `PLOT_JOBS_ROOT`, vendor art loaded, 19 of 19 pass): W1, W2, J1 and U1 copied in from the library; each wiring dialog says no shorts, unpowered devices, open wires or wrong polarity. W1 on WAP-1-01, W2 on WAP-1-02, J1 on WAP-1-03, U1 on ACP-1-01: the bubbles read A1/W1, A1/W2, A1/J1 and N1,A1,A4/U1, and Plot made Network Details sheets T01 and T02 holding all four. On a 390 px phone the W2 wiring dialog fits and its check passes.
-- Known: on the app's detail sheet the rack bars stayed plain even with the vendor art loaded (the generator draws the faces when the bundle is registered before drawing, as the scratch renders show); W1's two sections make a wide column that prints small on a two-column sheet.
+- Fixed by the audit (`audit/network-audit.md`): the app never loaded the vendor art, so rack bars stayed plain; it now loads it at boot and redraws. Known: W1's two sections make a wide column that prints small on a two-column sheet.
 
 ## Sources (fetched or read 2026-10-02, not in the repo)
 
 - Schneider: SE-011 Rev2 p.78 (K1, K2, K2A), p.89 (M4), p.95 (N1); RCH Guest Room Data Outlet Shop Drawings Rev0 pp.3-17; RCH Telecom Rooms and Rack Elevations Rev1 pp.12-16 (SE-T-G01 to G05).
 - HPE Aruba AP-635 size, PoE class and ports: `docs/reference/products/hpe-aruba.md` (HPE 630 series data sheet excerpt, Macnica sheet).
-- Aruba mount kits: AP-220-MNT-C1 (JW044A) ceiling rail adapters for 9/16" and 15/16" T-bar, AP-220-MNT-W1 flat surface wall/ceiling bracket (CDW, Connection and Evernimble listings). Their fit to the 630 series is not confirmed by HPE (its install guide refuses scripted fetches).
+- Aruba mount kits: HPE's AP Accessories Guide (Ingram copy, read 2026-10-02): AP-MNT-A to E are "designed for the AP-5xx and future APs" (B: 15/16" T-rail, R3J16A; A: 9/16", R3J15A; E: flat surface drilled for 1- and 2-gang boxes, R3J19A); the AP-220-MNT kits are for the AP-1xx, 2xx and 3xx only. The first build used AP-220-MNT-C1 and -W1; the audit (`audit/network-audit.md`) moved W1 to W4 onto AP-MNT-B and AP-MNT-E.
 - Leviton QuickPort 41080 plates, eXtreme 61110-RW6 and Atlas-X1 6AUJK-RW6 jacks; Panduit Mini-Com CPP24FMWBLY, CJ688TGBL, CJ6X88TGBL, NM2, PR2VD06, R2P; Aruba CX 6100 JL675A; Leviton 5R1UD-S12; APC AR203A, AP9562, SMX2000LVUS: the vendor art bundles' model lists and the vendor-import survey; SMX2000LVUS is Schneider's own UPS on SE-T-G01.
 - Switch current: 3.5 A each, estimated from the JL675A's 370 W PoE budget plus about 50 W for the switch at 120 V; HPE's own maximum input figure was not read.
 
@@ -63,7 +63,7 @@ All nine pass the circuit checker with no exceptions. Rack power is drawn as cor
 1. I recommend a new Network kind with the letters J for data outlets, W for access points and U for racks, since every Schneider letter is already a door, camera, intercom or paging family.
 2. I recommend the wall AP keep Schneider's K2A height of 4'-11" to its top only as the copy, and that you tell me EDC's real wall AP height so I can set it.
 3. I recommend HPE Aruba's AP-635 as the default AP, and swapping the part number per job for the AP-735 or another model.
-4. I recommend checking Aruba's mount kits (AP-220-MNT-C1 and AP-220-MNT-W1) against the AP-630 install guide before the first job, since HPE's site would not let me read it.
+4. Settled by the audit: the AP-635 takes HPE's AP-MNT family (AP-MNT-B on a 15/16" grid, AP-MNT-A on 9/16", AP-MNT-E on a box or flat surface).
 5. I recommend 18" to center as the default wall outlet height, with the architect's elevations winning when they differ.
 6. I recommend Leviton QuickPort plates and jacks as the default, and swapping to Panduit Mini-Com when the job's patch panels are Panduit.
 7. I recommend each jack getting its own label with a letter (DOA-yy-zz, DOB-yy-zz), so the two ends of each cable match.

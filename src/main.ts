@@ -65,6 +65,7 @@ import {
   type PrintScope,
 } from "./document/model.ts";
 import { inspectIssuePdf, issueFileName, renderIssuePdf } from "./document/print.ts";
+import { loadVendorArt, vendorArtReady } from "./shell/vendor-art-boot.ts";
 import { isScheduleKind, parseScheduleTsv, parseScheduleXlsx, serializeScheduleTsv, serializeScheduleXlsx } from "./document/schedule.ts";
 import {
   isPatchingSheet,
@@ -1643,6 +1644,7 @@ async function confirmPrint(): Promise<void> {
     // The paper says what the Schedule shows: a blank Location prints the room
     // the plan names, not the Sheet number (round 7 review).
     const printed = withRoomsFilled(state.document, await roomsForBlankLocations(state.document).catch(() => []));
+    await vendorArtReady();
     const bytes = await renderIssuePdf(printed, scope);
     const inspection = inspectIssuePdf(bytes);
     const fileName = issueFileName(state.document.project.name);
@@ -4530,6 +4532,7 @@ async function boot(): Promise<void> {
 }
 
 async function bootSteps(): Promise<void> {
+  void loadVendorArt(() => render());
   const saved = readSession();
   if (saved.jobFolder) {
     state.jobFolder = saved.jobFolder;

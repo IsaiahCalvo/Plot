@@ -1276,13 +1276,13 @@
     },
     {
       "region": "v5-elevation",
-      "title": "V5 strobe: wall section (NFPA 72 lens 80–96 in)",
+      "title": "V5 strobe: wall section (NFPA 72 lens 80\u201396 in)",
       "typical": "V5",
       "reference": "SE-011 Rev2 (Rock Center), page 95",
       "referencePng": "v5-elevation-reference.png",
       "plotSvg": "v5-elevation-plot.svg",
       "plotPng": "v5-elevation-plot.png",
-      "changed": "Algo 8128 at 86\" to center (in the notes); its own 4.8 in lens (Algo's sheet) must stay wholly within 80–96\". N2's construction at N2's sizes: Telecom Outlet drawn in the box, patch cord out to the strobe, bubble inside the strobe.",
+      "changed": "Algo 8128 at 86\" to center (in the notes); its own 4.8 in lens (Algo's sheet) must stay wholly within 80\u201396\". N2's construction at N2's sizes: Telecom Outlet drawn in the box, patch cord out to the strobe, bubble inside the strobe.",
       "justified": []
     },
     {
@@ -1374,7 +1374,7 @@
       "schneider": null,
       "plotSvg": "a6-verkada-whole-plot.svg",
       "plotPng": "a6-verkada-whole-plot.png",
-      "changed": "EDC library typical: Verkada AD34 on an AC12, AC42 or AC62. Lock wet on the door relay NO and COM, To Access Control Panel. REX motion sensor's relay 1 to REX1 and GND, its power from the controller's 12V AUX output (audit/edc-library-fixes.md). Bosch's DS160 strip order, the reader shield note. Every controller landing listed under Door Operation (Verkada's printed words).",
+      "changed": "EDC library typical: Verkada AD34 on an AC12, AC42 or AC62. Lock wet on the door relay NO and COM, To Access Control Panel. REX motion sensor's relay 1 to REX1 and GND, its power from 12V+ and 12V\u2212 in the AUX block (AC42, AC62) or 12V Out on the AC12, which needs PoE+, PoE++ or DC (audit/edc-library-fixes-2.md). Bosch's DS160 strip order, the reader shield note. Every controller landing listed under Door Operation (Verkada's printed words).",
       "justified": [
         "No Schneider counterpart: Verkada doors are EDC's own (sources in verkada-doors.md)."
       ]
@@ -1474,9 +1474,10 @@
       "schneider": null,
       "plotSvg": "lib-n13-pole-fiber-plot.svg",
       "plotPng": "lib-n13-pole-fiber-plot.png",
-      "changed": "N12 on a long run: fiber (N1, LC into the SFP) to a hardened media converter with PoE out, its power supply on F1 (Red +V to DC+, Black -V to DC-) from 120VAC by others, then the surge protector and ground, all in the pole's weatherproof box.",
+      "changed": "N12 on a long run: fiber (N1, LC into the SFP) to a hardened media converter with PoE out, its power supply on F1 (Red +V to DC+, Black -V to DC-) from 120VAC by others, then the surge protector and ground, all in the pole's weatherproof box. Each color word stands one text height clear of the boxes.",
       "justified": [
-        "No fiber pole in the four Schneider sets; Verkada's 'Use Verkada Cameras over Fiber' page gives the parts."
+        "No fiber pole in the four Schneider sets; Verkada's 'Use Verkada Cameras over Fiber' page gives the parts.",
+        "F1 has no label box: it is a local cable inside the pole box, and Schneider labels only the runs that leave a box (Columbia O2's in-box patch cables carry a tag, no label box)."
       ]
     },
     {
@@ -1487,7 +1488,7 @@
       "schneider": null,
       "plotSvg": "lib-q3-lpr-pole-plot.svg",
       "plotPng": "lib-q3-lpr-pole-plot.png",
-      "changed": "The bullet's plate fixes straight to the pole mount (hole pattern 2, CB series) at 9'-0\", inside Verkada's 8 to 10 ft; A7 home run, surge and ground as N12; Verkada's LPR aiming rules as notes.",
+      "changed": "The bullet's plate fixes straight to the pole mount (hole pattern 2, CB series) at 9'-0\", inside Verkada's 8 to 10 ft; A7 home run, surge and ground as N12; Verkada's LPR aiming rules as notes. The bullet is Verkada's own side view with its built-in visor (CB63-TE datasheet p.3).",
       "justified": [
         "No LPR camera in the four Schneider sets."
       ]
@@ -1609,6 +1610,87 @@
       "justified": [
         "No Schneider set draws this detail; see network-typicals.md."
       ]
+    },
+    {
+      "region": "lib-c2-wireless-lock-pim",
+      "title": "Door Type C2 (Schlage AD-400 wireless lock on a PIM400-485, Verkada AC12 or AC42)",
+      "typical": "lib-c2",
+      "source": "none: no Schneider counterpart in the four jobs",
+      "schneider": null,
+      "plotSvg": "lib-c2-wireless-lock-pim-plot.svg",
+      "plotPng": "lib-c2-wireless-lock-pim-plot.png",
+      "changed": "EDC library typical: the AD-400 carries its reader, REX switch and door position switch and runs on four AA batteries, so no wire goes to the door. The PIM400-485 is the only wired part: L1 from the controller's reader block, White A to TDA-, Green B to RDB+, Red + and Black - to POWER (Verkada's AD Series Wireless Lock Setup page). The PIM shows in the wiring only; its mounting, range and jumper rules are notes.",
+      "justified": [
+        "No Schneider counterpart: SE-011's C1 is an ASSA lock with no drawing; Schlage and Verkada sources in wireless-lock-vape.md."
+      ]
+    },
+    {
+      "region": "lib-m5-vape-sensor",
+      "title": "Miscellaneous Type M5 (Verkada SV23 vape and air quality sensor, grid and hard lid)",
+      "typical": "lib-m5",
+      "source": "none: no Schneider counterpart in the four jobs",
+      "schneider": null,
+      "plotSvg": "lib-m5-vape-sensor-plot.svg",
+      "plotPng": "lib-m5-vape-sensor-plot.png",
+      "changed": "Generated in W1's way (slab, J-hooked CAT6, outlet in a 4\" box above the ceiling, patch cord down). Grid: the mount plate screwed through the tile with the three M4 x 50 mm machine screws, wing nuts and washers from the box. Hard lid: the plate on a single-gang mud ring over the box. A1 home run, N1's wiring. Verkada's 8 to 9 ft ceiling limit as a callout and a note.",
+      "justified": [
+        "No vape sensor in the four Schneider sets; the install steps are Verkada's SV21/SV23/SV25 install guide."
+      ]
+    },
+    {
+      "region": "lib-n4-dome-wall-arm",
+      "title": "Camera Type N4 (Verkada dome on a wall arm) beside Rock Center P3",
+      "typical": "lib-n4",
+      "source": "SE-011 Rev2 (Rock Center), page 97",
+      "schneider": "lib-n4-dome-wall-arm-schneider.png",
+      "plotSvg": "lib-n4-dome-wall-arm-plot.svg",
+      "plotPng": "lib-n4-dome-wall-arm-plot.png",
+      "changed": "EDC library typical: the Schneider page with only the devices swapped, the mounts joined part to part at the maker's sizes: ACC-MNT-ARM-1 on the stone wall's face, ACC-MNT-PEND-1 on its 1.5 in NPT end, the CD63-E on the cap (Verkada accessories catalog p.6, p.16).",
+      "justified": []
+    },
+    {
+      "region": "lib-n5-dome-corner",
+      "title": "Camera Type N5 (Verkada dome on a corner mount) beside Rock Center P3",
+      "typical": "lib-n5",
+      "source": "SE-011 Rev2 (Rock Center), page 97",
+      "schneider": "lib-n5-dome-corner-schneider.png",
+      "plotSvg": "lib-n5-dome-corner-plot.svg",
+      "plotPng": "lib-n5-dome-corner-plot.png",
+      "changed": "EDC library typical: the Schneider page with only the devices swapped, the mounts joined part to part at the maker's sizes: ACC-MNT-CORNER-1, then ACC-MNT-ARM-1 on its face plate, ACC-MNT-PEND-1 and the CD63-E (catalog p.6, p.14, p.16). The corner mount takes a fifth key line and bubble.",
+      "justified": []
+    },
+    {
+      "region": "lib-n6-dome-pole",
+      "title": "Camera Type N6 (Verkada dome on a pole) beside Columbia O2",
+      "typical": "lib-n6",
+      "source": "Columbia Site O Rev4, page 68",
+      "schneider": "lib-n6-dome-pole-schneider.png",
+      "plotSvg": "lib-n6-dome-pole-plot.svg",
+      "plotPng": "lib-n6-dome-pole-plot.png",
+      "changed": "EDC library typical: the Schneider page with only the devices swapped, the mounts joined part to part at the maker's sizes: ACC-MNT-POLE-1 at the pole's face, ACC-MNT-ARM-1, ACC-MNT-PEND-1 and the CD63-E; O2's arm underside and pendant canopy lines go with his parts.",
+      "justified": []
+    },
+    {
+      "region": "lib-r2-dual-wall-arm",
+      "title": "Camera Type R2 (Verkada dual-sensor on a wall arm) beside Rock Center P3",
+      "typical": "lib-r2",
+      "source": "SE-011 Rev2 (Rock Center), page 97",
+      "schneider": "lib-r2-dual-wall-arm-schneider.png",
+      "plotSvg": "lib-r2-dual-wall-arm-plot.svg",
+      "plotPng": "lib-r2-dual-wall-arm-plot.png",
+      "changed": "EDC library typical: the Schneider page with only the devices swapped, the mounts joined part to part at the maker's sizes: ACC-MNT-ARM-1, the two-camera pendant cap ACC-MNT-YPEND-1 (catalog p.23; PEND-1 fits domes only) and the CY53-E.",
+      "justified": []
+    },
+    {
+      "region": "lib-r3-multi-pole",
+      "title": "Camera Type R3 (i-PRO multi-sensor on a pole) beside Columbia O2",
+      "typical": "lib-r3",
+      "source": "Columbia Site O Rev4, page 68",
+      "schneider": "lib-r3-multi-pole-schneider.png",
+      "plotSvg": "lib-r3-multi-pole-plot.svg",
+      "plotPng": "lib-r3-multi-pole-plot.png",
+      "changed": "EDC library typical: the Schneider page with only the devices swapped, the mounts joined part to part at the maker's sizes: WV-QPL500-W, WV-QWL500-W and the WV-S8544L on its own attachment plate (WV-QWL500-W instructions, step 5), no pendant kit.",
+      "justified": []
     }
   ]
 }

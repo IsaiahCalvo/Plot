@@ -2,7 +2,7 @@ import type { TypicalSpec } from "../types.ts";
 import { DOOR_A1, DOOR_A1_OSDP, junctionBox } from "./door-a1.ts";
 import { DOOR_CTX } from "./door-separate.ts";
 import { ELECTRIC_STRIKE, MORTISE_LOCK_REX } from "./hardware-locks.ts";
-import { controllerTerminations, REX_HOME, SHIELD_NOTE, VERKADA_DOOR_CONTACT, VERKADA_READER, verkadaDs160, VK_L1, VK_L3, vkLock, vkRex } from "./door-verkada-parts.ts";
+import { controllerTerminations, REX_HOME, sensorPowerNote, SHIELD_NOTE, VERKADA_DOOR_CONTACT, VERKADA_READER, verkadaDs160, VK_L1, VK_L3, vkLock, vkRex } from "./door-verkada-parts.ts";
 
 /**
  * EDC's Verkada door typicals: a Verkada AD34 reader on a Verkada AC12, AC42
@@ -24,7 +24,7 @@ const A6_CABLES = [
   VK_L1,
   VK_L3,
   vkLock("ES", "+", "-", false),
-  // DS160 relay 1 (NO and C) to REX1 and its GND; Red/Black power the sensor from the controller's 12V AUX output.
+  // DS160 relay 1 (NO and C) to REX1 and its GND; Red/Black power the sensor from the controller's 12 V output (AUX on the AC42 and AC62, 12V Out on the AC12).
   vkRex([
     { color: "White", to: [{ part: "REX", terminal: "Relay 1 NO" }] },
     { color: "Green", to: [{ part: "REX", terminal: "Relay 1 C" }] },
@@ -59,6 +59,7 @@ export const DOOR_VERKADA_STRIKE: TypicalSpec = {
       "Egress: Free egress at all times by mechanical hardware. REX motion sensor provides request-to-exit signal to the controller's REX1 input.",
       "Fire Alarm Condition: Fail-secure strike stays locked from the entry side; free egress is kept.",
       controllerTerminations(A6_CABLES),
+      sensorPowerNote("With no power, the sensor reads as motion all the time, so REX1 stays on and the REX stops working."),
       SHIELD_NOTE,
     ],
   },

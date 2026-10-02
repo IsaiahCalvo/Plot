@@ -4,6 +4,9 @@ import { detailItems, type DetailItem } from "../document/detail-layout.ts";
 import { viewportBoxInches } from "../document/sheet.ts";
 import { generatedColumnSvg } from "../document/typical-drawing-svg.ts";
 import { ensurePaperFontsOnScreen } from "./paper-fonts-screen.ts";
+import { vendorArtGeneration, vendorArtStatus } from "../document/typical-gen/symbols/products/vendor.ts";
+import { typicalWiring } from "../document/typical-gen-input.ts";
+import type { Typical } from "../document/typicals.ts";
 
 /**
  * A detail Sheet on the desk: the same items the Issue prints
@@ -33,12 +36,29 @@ function itemSvg(item: DetailItem): string {
   }
 }
 
+/**
+ * One line on the desk (never on the Issue) when a Typical here names a
+ * maker's face that is not loaded: it says why the faces are plain.
+ */
+function vendorArtNote(typicals: readonly Typical[], w: number, h: number): string {
+  const why = vendorArtStatus().why;
+  if (!why) return "";
+  const wants = typicals.some((t) => typicalWiring(t)?.parts.some((p) => p.art?.startsWith("vendor:")));
+  if (!wants) return "";
+  const size = 0.1;
+  const width = Math.min(w - 0.2, why.length * size * 0.5);
+  return `<g class="ds-art-note" data-vendor-art-note="">
+      <rect x="0.08" y="${r(h - 0.2)}" width="${r(width + 0.12)}" height="${r(size * 1.8)}" fill="#fff8e1" stroke="#c9a227" stroke-width="0.01"/>
+      <text x="0.14" y="${r(h - 0.2 + size * 1.25)}" font-size="${size}" font-family="Arial, sans-serif" fill="#5c4a00">${esc(why)}</text>
+    </g>`;
+}
+
 /** Cached per Sheet object and Typicals list: a picture is a large string to rebuild on every paint. */
 const cache = new WeakMap<Sheet, { key: unknown[]; svg: string }>();
 
 export function renderDetailSheetSvg(input: { document: PlotDocument; sheet: Sheet }): string {
   if (!isDetailSheet(input.sheet)) return "";
-  const key = [input.document.typicals, input.document.devices, input.document.cableTypes, input.document.sections];
+  const key = [input.document.typicals, input.document.devices, input.document.cableTypes, input.document.sections, vendorArtGeneration()];
   const hit = cache.get(input.sheet);
   if (hit && hit.key.every((item, index) => item === key[index])) return hit.svg;
   const box = viewportBoxInches(input.sheet);
@@ -52,6 +72,7 @@ export function renderDetailSheetSvg(input: { document: PlotDocument; sheet: She
       <rect class="ds-paper" x="0" y="0" width="${r(box.w)}" height="${r(box.h)}"/>
       ${items.map(itemSvg).join("")}
       ${hits}
+      ${vendorArtNote(typicals, box.w, box.h)}
     </svg>`;
   cache.set(input.sheet, { key, svg });
   return svg;
