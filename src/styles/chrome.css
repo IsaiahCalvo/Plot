@@ -750,7 +750,11 @@ button:disabled,
   display: flex;
   flex-direction: column;
   gap: var(--sp-25);
-  width: 578px;
+  /* 578 wide, growing as the dock does when its cards need more: Pathway's
+     shape, kind and Once/Loop broke "Home run" and "J-hooks" over two lines
+     in 578 (bughunt 1). */
+  width: max-content;
+  min-width: 578px;
   max-width: 100%;
   pointer-events: none;
 }
@@ -761,6 +765,8 @@ button:disabled,
 
 .command-cards {
   display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
   align-items: flex-end;
   gap: var(--sp-25);
   pointer-events: none;
@@ -1355,9 +1361,11 @@ label.dock-btn {
 }
 
 /* Rayon's toast: top center, 8px down, radius 11, slides down 3px. */
+/* Below the Sheet tab card (30px tall), never on it: a toast over the tabs
+   hid G01 to G03 at 1440 wide with the Blocks panel open (bughunt 1). */
 .toast-stack {
   position: absolute;
-  top: var(--sp-2);
+  top: calc(var(--sp-2) + 30px + var(--sp-15));
   left: 50%;
   display: flex;
   flex-direction: column;
