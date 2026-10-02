@@ -20,9 +20,10 @@ export function headingToward(apex: { x: number; y: number }, pointer: { x: numb
 export function bindViewConeDrag(input: {
   viewport: HTMLElement;
   desk: HTMLElement;
-  onTurn: (deviceId: string, headingDeg: number) => void;
+  /** `beam` when the handle is a radio's (range-layer.ts), else a camera's. */
+  onTurn: (deviceId: string, headingDeg: number, what: "camera" | "beam") => void;
 }): void {
-  let live: { deviceId: string; apex: { x: number; y: number }; last: number | null } | null = null;
+  let live: { deviceId: string; apex: { x: number; y: number }; last: number | null; what: "camera" | "beam" } | null = null;
 
   const apexOf = (deviceId: string): { x: number; y: number } | null => {
     const mark = input.desk.querySelector<HTMLElement>(`.device-mark[data-device-id="${CSS.escape(deviceId)}"]`);
@@ -36,7 +37,7 @@ export function bindViewConeDrag(input: {
     const heading = headingToward(live.apex, { x: event.clientX, y: event.clientY }, event.shiftKey);
     if (heading === live.last) return;
     live.last = heading;
-    input.onTurn(live.deviceId, heading);
+    input.onTurn(live.deviceId, heading, live.what);
   };
 
   const end = (): void => {
@@ -49,12 +50,12 @@ export function bindViewConeDrag(input: {
   input.viewport.addEventListener(
     "pointerdown",
     (event) => {
-      const hit = event.target instanceof Element ? event.target.closest("[data-cone-handle]") : null;
-      const deviceId = hit?.getAttribute("data-cone-handle");
+      const hit = event.target instanceof Element ? event.target.closest("[data-cone-handle], [data-range-handle]") : null;
+      const deviceId = hit?.getAttribute("data-cone-handle") ?? hit?.getAttribute("data-range-handle");
       if (!deviceId || event.button !== 0) return;
       const apex = apexOf(deviceId);
       if (!apex) return;
-      live = { deviceId, apex, last: null };
+      live = { deviceId, apex, last: null, what: hit?.hasAttribute("data-range-handle") ? "beam" : "camera" };
       window.addEventListener("pointermove", move);
       window.addEventListener("pointerup", end);
       window.addEventListener("pointercancel", end);

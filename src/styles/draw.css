@@ -1104,6 +1104,59 @@
   cursor: grabbing;
 }
 
+/* Coverage (sheet/range-layer.ts): gateway circles and radio beams in the
+   Coverage Layer's color, in the cones' place in the stack. A lock no gateway
+   reaches gets a red ring. */
+.range-layer,
+.range-handles {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  pointer-events: none;
+}
+
+.range-layer {
+  z-index: 2;
+}
+
+.range-handles {
+  z-index: 7;
+}
+
+.range-shape {
+  fill: var(--range);
+  fill-opacity: 0.12;
+  stroke: var(--range);
+  stroke-opacity: 0.6;
+  stroke-width: 1;
+  vector-effect: non-scaling-stroke;
+}
+
+.range-shape.is-beam {
+  fill-opacity: 0.2;
+}
+
+.range-shape.is-picked {
+  fill-opacity: 0.24;
+  stroke-opacity: 0.95;
+}
+
+.range-miss {
+  fill: none;
+  stroke: var(--error);
+  stroke-width: 2;
+  stroke-dasharray: 4 3;
+  vector-effect: non-scaling-stroke;
+  pointer-events: auto;
+}
+
+.range-handles .view-cone-handle {
+  pointer-events: auto;
+  cursor: grab;
+}
+
 /* Cable pathways (sheet/pathway-layer.ts): the printed look in the Pathways
    Layer's color, over the Underlay and walls, under Devices. The picked one
    wears a blue halo and rings its Devices; its grips sit over everything. */

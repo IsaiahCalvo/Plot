@@ -251,6 +251,8 @@ const LABELS: Record<string, string | null> = {
   deleteDevice: "Delete Device",
   resizeDevice: "Resize Device",
   setDeviceView: "Change camera view",
+  setDeviceRange: "Change coverage",
+  aimRadios: "Aim radios",
   setDeviceTag: "Move tag",
   setDeviceRotation: "Turn Device",
   moveDevices: "Move Devices",

@@ -151,6 +151,8 @@ export type TextGeom = {
 export type CalloutGeom = {
   readonly kind: "callout";
   readonly tip: Point;
+  /** The leader's one bend point (Survey's knee). Absent is a straight leader. */
+  readonly knee?: Point;
   readonly origin: Point;
   readonly widthIn: number;
   readonly heightIn: number;
@@ -182,6 +184,11 @@ export type Shape = {
   readonly layerId: string;
   readonly stroke: StrokeStyle;
   readonly geom: ShapeGeom;
+  /**
+   * A cloud border on a rectangle, a closed polygon or a circle (cloud-border.ts),
+   * Survey's way. Absent is the plain line.
+   */
+  readonly border?: "cloud";
 };
 
 export type Box = {
@@ -296,6 +303,7 @@ export function geomPoints(geom: ShapeGeom): Point[] {
     case "callout":
       return [
         geom.tip,
+        ...(geom.knee ? [geom.knee] : []),
         geom.origin,
         { xIn: geom.origin.xIn + geom.widthIn, yIn: geom.origin.yIn + geom.heightIn },
       ];
@@ -367,17 +375,37 @@ export function geomSegments(geom: ShapeGeom): [Point, Point][] {
       [corners[3]!, corners[0]!],
     ];
     if (geom.kind === "callout") {
-      segs.push([geom.tip, calloutAnchor(geom)]);
+      const knee = calloutKnee(geom);
+      if (knee) segs.push([geom.tip, knee], [knee, calloutAnchor(geom)]);
+      else segs.push([geom.tip, calloutAnchor(geom)]);
     }
     return segs;
   }
   return [];
 }
 
+/**
+ * Where the leader leaves the box: the box edge nearest its bend point, or
+ * nearest the tip with no bend (Survey's calloutGeometry: line 1 snaps to the
+ * edge nearest the knee).
+ */
 export function calloutAnchor(geom: CalloutGeom): Point {
-  const x = Math.min(Math.max(geom.tip.xIn, geom.origin.xIn), geom.origin.xIn + geom.widthIn);
-  const y = Math.min(Math.max(geom.tip.yIn, geom.origin.yIn), geom.origin.yIn + geom.heightIn);
+  const toward = calloutKnee(geom) ?? geom.tip;
+  const x = Math.min(Math.max(toward.xIn, geom.origin.xIn), geom.origin.xIn + geom.widthIn);
+  const y = Math.min(Math.max(toward.yIn, geom.origin.yIn), geom.origin.yIn + geom.heightIn);
   return { xIn: x, yIn: y };
+}
+
+/** Closer than this to the tip or inside the box, a bend point draws as a straight leader (Survey's bad-knee rule). */
+export const KNEE_CLEAR_IN = 0.04;
+
+/** The bend the leader draws through, or null when there is none or it sits where it can't bend the line. */
+export function calloutKnee(geom: CalloutGeom): Point | null {
+  const knee = geom.knee;
+  if (!knee) return null;
+  const inside = knee.xIn > geom.origin.xIn - KNEE_CLEAR_IN && knee.xIn < geom.origin.xIn + geom.widthIn + KNEE_CLEAR_IN && knee.yIn > geom.origin.yIn - KNEE_CLEAR_IN && knee.yIn < geom.origin.yIn + geom.heightIn + KNEE_CLEAR_IN;
+  if (inside || Math.hypot(knee.xIn - geom.tip.xIn, knee.yIn - geom.tip.yIn) < KNEE_CLEAR_IN) return null;
+  return knee;
 }
 
 export function rectCorners(a: Point, b: Point): [Point, Point, Point, Point] {
@@ -655,6 +683,7 @@ export function scaleShape(shape: Shape, ratio: number): Shape {
       geom: fitTextGeom({
         ...geom,
         tip: scalePoint(geom.tip, origin),
+        ...(geom.knee ? { knee: scalePoint(geom.knee, origin) } : {}),
         origin: scalePoint(geom.origin, origin),
         widthIn: geom.widthIn * ratio,
         heightIn: geom.heightIn * ratio,
@@ -738,7 +767,7 @@ function mapGeom(geom: ShapeGeom, map: (point: Point) => Point, scaleLength: (le
     heightIn: Math.max(MIN_SHAPE_IN, Math.abs(far.yIn - origin.yIn)),
   };
   if (geom.kind === "callout") {
-    return fitTextGeom({ ...geom, tip: map(geom.tip), ...box });
+    return fitTextGeom({ ...geom, tip: map(geom.tip), ...(geom.knee ? { knee: map(geom.knee) } : {}), ...box });
   }
   return fitTextGeom({ ...geom, ...box });
 }
@@ -1223,6 +1252,7 @@ function parseGeom(value: unknown): ShapeGeom {
       return fitTextGeom<CalloutGeom>({
         kind: "callout",
         tip: requirePoint(value.tip, "Callout tip"),
+        ...(isRecord(value.knee) && Number.isFinite(value.knee.xIn) && Number.isFinite(value.knee.yIn) ? { knee: { xIn: value.knee.xIn as number, yIn: value.knee.yIn as number } } : {}),
         origin,
         widthIn,
         heightIn,
@@ -1248,6 +1278,7 @@ export function parseShape(value: unknown): Shape {
       layerId: typeof value.layerId === "string" ? value.layerId : LAYER_SHAPES,
       stroke: parseStroke(value.stroke),
       geom: parseGeom(value.geom),
+      ...(value.border === "cloud" ? { border: "cloud" as const } : {}),
     };
   }
   const xIn = value.xIn;

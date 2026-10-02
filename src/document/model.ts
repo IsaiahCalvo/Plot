@@ -224,6 +224,8 @@ import { IssueError, validateIssueSet, type PrintScope } from "./print.ts";
 import { defaultCableTypes, parseCableTypes, type CableType } from "./cable-types.ts";
 import type { Typical } from "./typicals.ts";
 import { patchDeviceView, type DeviceViewPatch } from "./view-cone.ts";
+import type { DeviceRangePatch } from "./range.ts";
+import { aimRadioPair, withDeviceRange } from "./range-actions.ts";
 import { normalRotation, parseTagAt } from "./device.ts";
 import { parseTypicals } from "./typicals-parse.ts";
 import { readyBlockDefault } from "./block-defaults.ts";
@@ -526,6 +528,10 @@ export type PlotAction =
   | { readonly type: "resizeDevice"; readonly deviceId: string; readonly widthIn: number; readonly heightIn: number }
   /** A camera's view cone: heading, zoom, purpose (view-cone.ts). A null clears that setting. */
   | { readonly type: "setDeviceView"; readonly deviceId: string; readonly view: DeviceViewPatch }
+  /** A Device's coverage: circle or beam, reach, width, heading (range.ts). A null clears that setting. */
+  | { readonly type: "setDeviceRange"; readonly deviceId: string; readonly range: DeviceRangePatch }
+  /** Turn two radios to face each other and pair them, one undo step. */
+  | { readonly type: "aimRadios"; readonly deviceId: string; readonly targetId: string }
   /** Pin a Device's tag where he dragged it, or null to let Plot place it again. */
   | { readonly type: "setDeviceTag"; readonly deviceIds: readonly string[]; readonly at: { readonly dxIn: number; readonly dyIn: number } | null }
   | { readonly type: "setDeviceRotation"; readonly deviceIds: readonly string[]; readonly rotationDeg: number }
@@ -580,7 +586,7 @@ export type PlotAction =
   | { readonly type: "chamferLines"; readonly sheetId: string; readonly firstId: string; readonly secondId: string; readonly distanceIn: number }
   | { readonly type: "setShapeEnd"; readonly sheetId: string; readonly shapeId: string; readonly end: ShapeEnd; readonly point: DrawPoint }
   | { readonly type: "editShapeVertex"; readonly sheetId: string; readonly shapeId: string; readonly op: VertexOp }
-  | { readonly type: "setShapeStroke"; readonly sheetId: string; readonly shapeId: string; readonly stroke?: Partial<StrokeStyle>; readonly heads?: Partial<Arrowheads> }
+  | { readonly type: "setShapeStroke"; readonly sheetId: string; readonly shapeId: string; readonly stroke?: Partial<StrokeStyle>; readonly heads?: Partial<Arrowheads>; readonly border?: "cloud" | "line" }
   | { readonly type: "drawPen"; readonly sheetId: string; readonly points: readonly DrawPoint[]; readonly stroke?: Partial<StrokeStyle> }
   | { readonly type: "drawFreehand"; readonly sheetId: string; readonly points: readonly DrawPoint[]; readonly stroke?: Partial<StrokeStyle> }
   | { readonly type: "drawCloud"; readonly sheetId: string; readonly a: DrawPoint; readonly b: DrawPoint; readonly stroke?: Partial<StrokeStyle> }
@@ -2167,6 +2173,10 @@ function applyActionCore(input: {
       const next: Device = view ? { ...rest, view } : rest;
       return withDevices(document, document.devices.map((item, i) => (i === at ? next : item)), input.now);
     }
+    case "setDeviceRange":
+      return withDevices(document, withDeviceRange(document.devices, action.deviceId, action.range), input.now);
+    case "aimRadios":
+      return withDevices(document, aimRadioPair(document.devices, action.deviceId, action.targetId), input.now);
     case "setDeviceRotation": {
       const deg = normalRotation(action.rotationDeg);
       if (deg === null) throw new PlotDocumentError("Type the turn in degrees, like 90");

@@ -9,9 +9,10 @@ import { selectionItems, type PickItem } from "../document/select.ts";
 
 import { viewportBoxInches } from "../document/sheet.ts";
 import { apertureInches, snapPoint, type SnapAxis, type SnapHit } from "../document/snap.ts";
-import { calloutAnchor, DEFAULT_ARROW_IN, DEFAULT_WEIGHT_IN, defaultStroke, geomSegments, isClosedGeom } from "../document/shapes.ts";
+import { calloutAnchor, calloutKnee, DEFAULT_ARROW_IN, DEFAULT_WEIGHT_IN, defaultStroke, geomSegments, isClosedGeom } from "../document/shapes.ts";
 import { arcFromConstruction, circleFromConstruction, type ArcConstruction, type CircleConstruction, type Shape, type StrokeStyle } from "../document/shapes.ts";
 import { cloudOutline } from "../document/cloud.ts";
+import { cloudBorderD, drawsCloud } from "../document/cloud-border.ts";
 import { PLAN_CASING_IN, planNeedsCasing } from "../document/underlay-display.ts";
 import { axisFromEdge, lockToAxis, sheetAxisDeg } from "../document/trace.ts";
 import { edgeSnap, warmEdgeField } from "./trace-edge-cache.ts";
@@ -671,11 +672,19 @@ export function svgForShape(shape: Shape, px: number, selected: boolean, zoom = 
     extras = `<rect ${hit} x="${x}" y="${y}" width="${w}" height="${h}" />`;
     if (geom.kind === "callout") {
       const anchor = calloutAnchor(geom);
-      const leader = `M${geom.tip.xIn * px} ${geom.tip.yIn * px} L${anchor.xIn * px} ${anchor.yIn * px}`;
+      // Survey's callout: tip, one bend point, then the box edge nearest the bend.
+      const knee = calloutKnee(geom);
+      const bend = knee ? ` L${knee.xIn * px} ${knee.yIn * px}` : "";
+      const leader = `M${geom.tip.xIn * px} ${geom.tip.yIn * px}${bend} L${anchor.xIn * px} ${anchor.yIn * px}`;
       extras += `<path ${hit} d="${leader}" />`;
       extras += `<path ${attrs} d="${leader}" />`;
-      extras += arrowHead(anchor, geom.tip, DEFAULT_ARROW_IN, px, shape.stroke.color, zoom);
+      extras += arrowHead(knee ?? anchor, geom.tip, DEFAULT_ARROW_IN, px, shape.stroke.color, zoom);
     }
+  }
+  if (drawsCloud(shape)) {
+    // The cloud border replaces the plain outline; the old outline still takes clicks.
+    // A traced outline keeps its fill and its map credit under the cloud.
+    visible = `${shapeFillSvg(shape, px)}<path ${attrs} d="${cloudBorderD(shape, px)}" />${osmCreditSvg(shape, px)}`;
   }
   if (geom.kind === "wall" || geom.kind === "zone") {
     ({ visible, extras } = wallShapeParts(shape, px, hitStrokeUnits(zoom, shape.stroke.weightIn)));

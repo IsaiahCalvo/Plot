@@ -8,6 +8,7 @@ import { allSheets, drawingSizeLabel, titleBlockScaleLabel } from "../document/s
 import { selectionItems } from "../document/select.ts";
 import { deviceField, isIpDevice, type Device } from "../document/device.ts";
 import { defaultStroke, geomBox, type Arrowheads, type Shape, type StrokeStyle } from "../document/shapes.ts";
+import { canCloud } from "../document/cloud-border.ts";
 import { deskFocus, saveState, selection } from "./contracts.ts";
 import { ownSiteSelectAction, titleBlockPanelEdit, titleBlockPanelHtml } from "./title-block-panel.ts";
 import { addFrontHtml, frontClickAction, frontFieldAction, frontPanelHtml, frontSelectAction } from "./front-panel.ts";
@@ -29,6 +30,7 @@ import { panelSection } from "../sheet/panel-fields.ts";
 import { hasLatchRetraction } from "../document/panel-layout/budget.ts";
 import { deviceLinksSection, linkResetAction, linkSelectAction } from "../sheet/typical-fields.ts";
 import { viewConeClickAction, viewConeFieldAction, viewConeSection, viewConeSelectAction } from "../sheet/view-cone-panel.ts";
+import { rangeClickAction, rangeFieldAction, rangeSection, rangeSelectAction } from "../sheet/range-panel.ts";
 import { installToolPaintListeners, nextPaintRowsHtml } from "./tool-paint-panel.ts";
 import { toolSetsSectionHtml } from "./tool-sets-panel.ts";
 import { isPaintTool } from "../document/tool-settings.ts";
@@ -181,6 +183,21 @@ function shapeStrokeRows(shapeIds: readonly string[], stroke: StrokeStyle): stri
     ${row("Dash", selectBox(`data-pp-stroke="dash" data-pp-shapes="${ids}" ${off}`, [...blank, ...dashes], "Dash"))}`;
 }
 
+/** Border: Line or Cloud, on rectangles, closed shapes and circles (cloud-border.ts). */
+function borderRow(shapes: readonly Shape[]): string {
+  const able = shapes.filter(canCloud);
+  if (able.length === 0) return "";
+  const ids = esc(able.map((shape) => shape.id).join(","));
+  const clouds = able.filter((shape) => shape.border === "cloud").length;
+  const mixed = clouds > 0 && clouds < able.length;
+  const options = [
+    ...(mixed ? [{ value: "", label: "Mixed", on: true }] : []),
+    { value: "line", label: "Line", on: !mixed && clouds === 0 },
+    { value: "cloud", label: "Cloud", on: !mixed && clouds > 0 },
+  ];
+  return row("Border", selectBox(`data-pp-border data-pp-shapes="${ids}" ${canEdit() ? "" : "disabled"}`, options, "Border"));
+}
+
 /**
  * Arrowheads: None, Solid, Open or Circle at each end, as Rayon's Ends row.
  * The choice goes to `setArrowheads`, which `bind-chrome.ts` calls on change.
@@ -265,6 +282,7 @@ function deviceBody(document: PlotDocument, deviceId: string): string {
     ${deviceLinksSection(document, device)}
     ${panelSection(document, device)}
     ${viewConeSection(document, device)}
+    ${rangeSection(document, device)}
     ${deviceCableSection(document, device)}
     ${networkSection(document, device)}
     ${deleteRow()}`;
@@ -403,7 +421,7 @@ function shapeBody(document: PlotDocument, sheet: Sheet, shapeId: string): strin
     ))}
     ${row("W,H", sizePair(box, who, sheetScale(sheet)))}`;
   const arrow = shape.geom.kind === "arrow" ? shape.geom : null;
-  const styleRows = `${shapeStrokeRows([shape.id], shape.stroke)}${arrow ? headRows(shape.id, arrow.heads) : ""}${textBackgroundRowHtml([shape])}${fillRowHtml([shape])}`;
+  const styleRows = `${shapeStrokeRows([shape.id], shape.stroke)}${borderRow([shape])}${arrow ? headRows(shape.id, arrow.heads) : ""}${textBackgroundRowHtml([shape])}${fillRowHtml([shape])}`;
   const length = lengthOf(shape);
   const props = length === null ? "" : section("properties", "Properties", row("Length", stat(formatRunLength(length, sheetScale(sheet)))));
   return `
@@ -438,7 +456,7 @@ function multiBody(document: PlotDocument, sheet: Sheet, items: readonly { kind:
     devices >= 2 ? row("Tags", `<button type="button" class="pp-btn" data-renumber-start title="Number these Devices again in walking order">${icon("renumber", 14)}Renumber…</button>`) : "",
   ].join("");
   const count = `<span class="pp-kind num">${items.length}</span>`;
-  const style = shapes.length > 0 ? section("style", "Style", shapeStrokeRows(shapeIds, shapes[0]!.stroke) + textBackgroundRowHtml(shapes) + fillRowHtml(shapes)) : "";
+  const style = shapes.length > 0 ? section("style", "Style", shapeStrokeRows(shapeIds, shapes[0]!.stroke) + borderRow(shapes) + textBackgroundRowHtml(shapes) + fillRowHtml(shapes)) : "";
   void document;
   // Rayon's multi-select Align row: the pick's own box is the reference.
   const movable = devices + shapeIds.length;
@@ -491,6 +509,11 @@ function onFoldClick(event: MouseEvent): void {
   const coneEdit = coneShow && canEdit() ? viewConeClickAction(coneShow) : null;
   if (coneEdit) {
     panelAction.peek()?.(coneEdit.action, coneEdit.done);
+    return;
+  }
+  const rangeEdit = event.target instanceof Element && canEdit() ? rangeClickAction(event.target) : null;
+  if (rangeEdit) {
+    panelAction.peek()?.(rangeEdit.action, rangeEdit.done);
     return;
   }
   const pathwayEdit = event.target instanceof Element && canEdit() ? pathwayClickAction(event.target) : null;
@@ -745,6 +768,11 @@ function onSelectChange(field: HTMLSelectElement, send: (action: PlotAction, don
     for (const shapeId of ids) {
       send({ type: "setShapeStroke", sheetId, shapeId, stroke }, "Stroke changed");
     }
+  } else if (field.dataset.ppBorder !== undefined && sheetId && (field.value === "cloud" || field.value === "line")) {
+    const border = field.value;
+    for (const shapeId of (field.dataset.ppShapes ?? "").split(",").filter(Boolean)) {
+      send({ type: "setShapeStroke", sheetId, shapeId, border }, border === "cloud" ? "Cloud border on" : "Plain border");
+    }
   } else if (field.dataset.frontStatus !== undefined) {
     const edit = frontSelectAction(field);
     if (edit) send(edit.action, edit.done);
@@ -752,6 +780,9 @@ function onSelectChange(field: HTMLSelectElement, send: (action: PlotAction, don
     send({ type: "editScheduleField", deviceId: field.dataset.deviceId, field: "type", value: field.value }, "Block changed");
   } else if (field.dataset.pathwayKindSelect !== undefined) {
     const edit = pathwaySelectAction(field);
+    if (edit) send(edit.action, edit.done);
+  } else if (field.dataset.rangeKind !== undefined || field.dataset.rangeAim !== undefined) {
+    const edit = rangeSelectAction(field);
     if (edit) send(edit.action, edit.done);
   } else if (field.dataset.conePurpose !== undefined) {
     const edit = viewConeSelectAction(field);
@@ -814,6 +845,10 @@ function actionFor(field: PanelField): Edit | string | null {
     case "cone-heading":
     case "cone-zoom":
       return field instanceof HTMLInputElement ? viewConeFieldAction(field) : null;
+    case "range-reach":
+    case "range-angle":
+    case "range-heading":
+      return field instanceof HTMLInputElement ? rangeFieldAction(field) : null;
     case "device-location":
       return { action: { type: "editScheduleField", deviceId, field: "location", value: field.value.trim() }, done: field.value.trim() ? "Location saved" : "Location follows the room" };
     case "device-model":
