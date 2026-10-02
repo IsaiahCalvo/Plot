@@ -142,10 +142,12 @@
   stroke: currentColor;
 }
 
+/* Regular weight, as the PDF prints it in Arial Narrow; each word carries its
+   printed length (textLength), so the face only sets the letter shapes. */
 .tag-bubble text {
   fill: currentColor;
-  font-family: var(--font-ui);
-  font-weight: 500;
+  font-family: "Arial Narrow", Arial, Helvetica, sans-serif;
+  font-weight: 400;
 }
 
 /* Once the desk has laid the tags out, each one sits at its own screen-px

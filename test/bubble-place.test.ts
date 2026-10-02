@@ -3,6 +3,7 @@ import { BUBBLE_GAP_IN, bubbleLeader, placeBubbles, type BubbleInput } from "../
 import { applyAction, createProject, type PlotDocument } from "../src/document/index.ts";
 import { printedTags } from "../src/document/print-devices.ts";
 import { parsePlot } from "../src/document/model.ts";
+import { glyphReachIn } from "../src/document/glyph-reach.ts";
 
 const D = 0.5;
 const R = D / 2;
@@ -65,11 +66,25 @@ describe("split bubbles sit the way Schneider sets them", () => {
     expect(Math.hypot(at[0]!.x - at[1]!.x, at[0]!.y - at[1]!.y)).toBeGreaterThanOrEqual(D);
   });
 
-  it("the leader runs from the glyph's edge to the ring", () => {
+  it("the leader runs from the glyph's edge to the ring, touching both", () => {
     const leader = bubbleLeader(0.25, 0.25, 1, 0, R)!;
-    expect(leader.x1).toBeCloseTo(0.135, 6);
+    expect(leader.x1).toBeCloseTo(0.125, 6);
     expect(leader.x2).toBeCloseTo(1 - R, 6);
     expect(bubbleLeader(0.25, 0.25, 0.125 + R + BUBBLE_GAP_IN, 0, R)).toBeUndefined();
+  });
+
+  it("the leader ends on the symbol's printed outline, not on its box", () => {
+    // A camera fills less than its Device box: the leader reaches in to its ink.
+    const edge = (cos: number, sin: number) => glyphReachIn("camera", 0.25, 0.25, cos, sin);
+    const ink = edge(1, 0)!;
+    expect(ink).toBeGreaterThan(0.03);
+    expect(ink).toBeLessThan(0.125);
+    const leader = bubbleLeader(0.25, 0.25, 1, 0, R, edge)!;
+    expect(leader.x1).toBeCloseTo(ink, 6);
+    // Whether it draws a leader at all still reads the box, so a touching bubble stays bare.
+    expect(bubbleLeader(0.25, 0.25, 0.125 + R + BUBBLE_GAP_IN, 0, R, edge)).toBeUndefined();
+    const [place] = placeBubbles([dev(5, 5, { edge, pinned: { dxIn: 1, dyIn: 0 } })], D);
+    expect(place!.leader!.x1).toBeCloseTo(ink, 6);
   });
 });
 
