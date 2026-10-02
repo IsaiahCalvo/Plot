@@ -1,0 +1,1184 @@
+{
+ "maker": "panduit",
+ "makerName": "Panduit",
+ "archive": "visio-stand-alone-shape-catalog.zip",
+ "url": "https://www.panduit.com/en/support/tools/visio.html",
+ "scale": 10,
+ "text": {
+  "*": {
+   "spread": 0.15
+  }
+ },
+ "looks": [
+  {
+   "id": "cj688tgbl",
+   "name": "Mini-Com Cat6 jack module CJ688TGBL / CJ688TPBL / CJ6X88TGBL",
+   "kind": "jack",
+   "stencil": "Panduit Patch Panels.vss",
+   "views": {
+    "front": "CJ688TGBL"
+   },
+   "models": [
+    {
+     "model": "CJ688TGBL",
+     "name": "Panduit CJ688TGBL"
+    },
+    {
+     "model": "CJ688TPBL",
+     "name": "Panduit CJ688TPBL"
+    },
+    {
+     "model": "CJ6X88TGBL",
+     "name": "Panduit CJ6X88TGBL"
+    }
+   ]
+  },
+  {
+   "id": "cpp24fmwbly",
+   "name": "Patch panel CPP24FMWBLY",
+   "kind": "patch-panel",
+   "stencil": "Panduit Patch Panels.vss",
+   "views": {
+    "front": "CPP24FMWBLY"
+   },
+   "models": [
+    {
+     "model": "CPP24FMWBLY",
+     "name": "Panduit CPP24FMWBLY"
+    }
+   ]
+  },
+  {
+   "id": "cpp24wbly",
+   "name": "Patch panel CPP24WBLY",
+   "kind": "patch-panel",
+   "stencil": "Panduit Patch Panels.vss",
+   "views": {
+    "front": "CPP24WBLY"
+   },
+   "models": [
+    {
+     "model": "CPP24WBLY",
+     "name": "Panduit CPP24WBLY"
+    }
+   ]
+  },
+  {
+   "id": "cpp32wbly",
+   "name": "Patch panel CPP32WBLY",
+   "kind": "patch-panel",
+   "stencil": "Panduit Patch Panels.vss",
+   "views": {
+    "front": "CPP32WBLY"
+   },
+   "models": [
+    {
+     "model": "CPP32WBLY",
+     "name": "Panduit CPP32WBLY"
+    }
+   ]
+  },
+  {
+   "id": "cpp48fmwbly",
+   "name": "Patch panel CPP48FMWBLY",
+   "kind": "patch-panel",
+   "stencil": "Panduit Patch Panels.vss",
+   "views": {
+    "front": "CPP48FMWBLY"
+   },
+   "models": [
+    {
+     "model": "CPP48FMWBLY",
+     "name": "Panduit CPP48FMWBLY"
+    }
+   ]
+  },
+  {
+   "id": "cpp48hdewbl",
+   "name": "Patch panel CPP48HDEWBL / CPP48HDVNSWBL",
+   "kind": "patch-panel",
+   "stencil": "Panduit Patch Panels.vss",
+   "views": {
+    "front": "CPP48HDEWBL"
+   },
+   "models": [
+    {
+     "model": "CPP48HDEWBL",
+     "name": "Panduit CPP48HDEWBL"
+    },
+    {
+     "model": "CPP48HDVNSWBL",
+     "name": "Panduit CPP48HDVNSWBL"
+    }
+   ]
+  },
+  {
+   "id": "cpp48hdwbly",
+   "name": "Patch panel CPP48HDWBLY",
+   "kind": "patch-panel",
+   "stencil": "Panduit Patch Panels.vss",
+   "views": {
+    "front": "CPP48HDWBLY"
+   },
+   "models": [
+    {
+     "model": "CPP48HDWBLY",
+     "name": "Panduit CPP48HDWBLY"
+    }
+   ]
+  },
+  {
+   "id": "cpp48wbly",
+   "name": "Patch panel CPP48WBLY",
+   "kind": "patch-panel",
+   "stencil": "Panduit Patch Panels.vss",
+   "views": {
+    "front": "CPP48WBLY"
+   },
+   "models": [
+    {
+     "model": "CPP48WBLY",
+     "name": "Panduit CPP48WBLY"
+    }
+   ]
+  },
+  {
+   "id": "cpp72fmwbly",
+   "name": "Patch panel CPP72FMWBLY",
+   "kind": "patch-panel",
+   "stencil": "Panduit Patch Panels.vss",
+   "views": {
+    "front": "CPP72FMWBLY"
+   },
+   "models": [
+    {
+     "model": "CPP72FMWBLY",
+     "name": "Panduit CPP72FMWBLY"
+    }
+   ]
+  },
+  {
+   "id": "cppa24fmwbly",
+   "name": "Patch panel CPPA24FMWBLY",
+   "kind": "patch-panel",
+   "stencil": "Panduit Patch Panels.vss",
+   "views": {
+    "front": "CPPA24FMWBLY"
+   },
+   "models": [
+    {
+     "model": "CPPA24FMWBLY",
+     "name": "Panduit CPPA24FMWBLY"
+    }
+   ]
+  },
+  {
+   "id": "cppa48fmwbly",
+   "name": "Patch panel CPPA48FMWBLY",
+   "kind": "patch-panel",
+   "stencil": "Panduit Patch Panels.vss",
+   "views": {
+    "front": "CPPA48FMWBLY"
+   },
+   "models": [
+    {
+     "model": "CPPA48FMWBLY",
+     "name": "Panduit CPPA48FMWBLY"
+    }
+   ]
+  },
+  {
+   "id": "cppa48hdewbl",
+   "name": "Patch panel CPPA48HDEWBL / CPPA48HDVNSWBL",
+   "kind": "patch-panel",
+   "stencil": "Panduit Patch Panels.vss",
+   "views": {
+    "front": "CPPA48HDEWBL"
+   },
+   "models": [
+    {
+     "model": "CPPA48HDEWBL",
+     "name": "Panduit CPPA48HDEWBL"
+    },
+    {
+     "model": "CPPA48HDVNSWBL",
+     "name": "Panduit CPPA48HDVNSWBL"
+    }
+   ]
+  },
+  {
+   "id": "cppa48hdwbly",
+   "name": "Patch panel CPPA48HDWBLY",
+   "kind": "patch-panel",
+   "stencil": "Panduit Patch Panels.vss",
+   "views": {
+    "front": "CPPA48HDWBLY"
+   },
+   "models": [
+    {
+     "model": "CPPA48HDWBLY",
+     "name": "Panduit CPPA48HDWBLY"
+    }
+   ]
+  },
+  {
+   "id": "cppa72fmwbly",
+   "name": "Patch panel CPPA72FMWBLY",
+   "kind": "patch-panel",
+   "stencil": "Panduit Patch Panels.vss",
+   "views": {
+    "front": "CPPA72FMWBLY"
+   },
+   "models": [
+    {
+     "model": "CPPA72FMWBLY",
+     "name": "Panduit CPPA72FMWBLY"
+    }
+   ]
+  },
+  {
+   "id": "cppl24m6bly",
+   "name": "Patch panel CPPL24M6BLY",
+   "kind": "patch-panel",
+   "stencil": "Panduit Patch Panels.vss",
+   "views": {
+    "front": "CPPL24M6BLY"
+   },
+   "models": [
+    {
+     "model": "CPPL24M6BLY",
+     "name": "Panduit CPPL24M6BLY"
+    }
+   ]
+  },
+  {
+   "id": "cppl24wbly",
+   "name": "Patch panel CPPL24WBLY",
+   "kind": "patch-panel",
+   "stencil": "Panduit Patch Panels.vss",
+   "views": {
+    "front": "CPPL24WBLY"
+   },
+   "models": [
+    {
+     "model": "CPPL24WBLY",
+     "name": "Panduit CPPL24WBLY"
+    }
+   ]
+  },
+  {
+   "id": "cppl48m6bly",
+   "name": "Patch panel CPPL48M6BLY",
+   "kind": "patch-panel",
+   "stencil": "Panduit Patch Panels.vss",
+   "views": {
+    "front": "CPPL48M6BLY"
+   },
+   "models": [
+    {
+     "model": "CPPL48M6BLY",
+     "name": "Panduit CPPL48M6BLY"
+    }
+   ]
+  },
+  {
+   "id": "cppl48wbly",
+   "name": "Patch panel CPPL48WBLY",
+   "kind": "patch-panel",
+   "stencil": "Panduit Patch Panels.vss",
+   "views": {
+    "front": "CPPL48WBLY"
+   },
+   "models": [
+    {
+     "model": "CPPL48WBLY",
+     "name": "Panduit CPPL48WBLY"
+    }
+   ]
+  },
+  {
+   "id": "cppla24wbly",
+   "name": "Patch panel CPPLA24WBLY",
+   "kind": "patch-panel",
+   "stencil": "Panduit Patch Panels.vss",
+   "views": {
+    "front": "CPPLA24WBLY"
+   },
+   "models": [
+    {
+     "model": "CPPLA24WBLY",
+     "name": "Panduit CPPLA24WBLY"
+    }
+   ]
+  },
+  {
+   "id": "cppla48wbly",
+   "name": "Patch panel CPPLA48WBLY",
+   "kind": "patch-panel",
+   "stencil": "Panduit Patch Panels.vss",
+   "views": {
+    "front": "CPPLA48WBLY"
+   },
+   "models": [
+    {
+     "model": "CPPLA48WBLY",
+     "name": "Panduit CPPLA48WBLY"
+    }
+   ]
+  },
+  {
+   "id": "cppla72wbly",
+   "name": "Patch panel CPPLA72WBLY",
+   "kind": "patch-panel",
+   "stencil": "Panduit Patch Panels.vss",
+   "views": {
+    "front": "CPPLA72WBLY"
+   },
+   "models": [
+    {
+     "model": "CPPLA72WBLY",
+     "name": "Panduit CPPLA72WBLY"
+    }
+   ]
+  },
+  {
+   "id": "dp24688tgy",
+   "name": "Patch panel DP24688TGY / DP246X88TGY",
+   "kind": "patch-panel",
+   "stencil": "Panduit Patch Panels.vss",
+   "views": {
+    "front": "DP24688TGY"
+   },
+   "models": [
+    {
+     "model": "DP24688TGY",
+     "name": "Panduit DP24688TGY"
+    },
+    {
+     "model": "DP246X88TGY",
+     "name": "Panduit DP246X88TGY"
+    }
+   ]
+  },
+  {
+   "id": "dp48688tgy",
+   "name": "Patch panel DP48688TGY / DP486X88TGY",
+   "kind": "patch-panel",
+   "stencil": "Panduit Patch Panels.vss",
+   "views": {
+    "front": "DP48688TGY"
+   },
+   "models": [
+    {
+     "model": "DP48688TGY",
+     "name": "Panduit DP48688TGY"
+    },
+    {
+     "model": "DP486X88TGY",
+     "name": "Panduit DP486X88TGY"
+    }
+   ]
+  },
+  {
+   "id": "dpa24688tgy",
+   "name": "Patch panel DPA24688TGY / DPA246X88TGY",
+   "kind": "patch-panel",
+   "stencil": "Panduit Patch Panels.vss",
+   "views": {
+    "front": "DPA24688TGY"
+   },
+   "models": [
+    {
+     "model": "DPA24688TGY",
+     "name": "Panduit DPA24688TGY"
+    },
+    {
+     "model": "DPA246X88TGY",
+     "name": "Panduit DPA246X88TGY"
+    }
+   ]
+  },
+  {
+   "id": "dpa48688tgy",
+   "name": "Patch panel DPA48688TGY / DPA486X88TGY",
+   "kind": "patch-panel",
+   "stencil": "Panduit Patch Panels.vss",
+   "views": {
+    "front": "DPA48688TGY"
+   },
+   "models": [
+    {
+     "model": "DPA48688TGY",
+     "name": "Panduit DPA48688TGY"
+    },
+    {
+     "model": "DPA486X88TGY",
+     "name": "Panduit DPA486X88TGY"
+    }
+   ]
+  },
+  {
+   "id": "uicmpp24bly",
+   "name": "Patch panel UICMPP24BLY",
+   "kind": "patch-panel",
+   "stencil": "Panduit Patch Panels.vss",
+   "views": {
+    "front": "UICMPP24BLY"
+   },
+   "models": [
+    {
+     "model": "UICMPP24BLY",
+     "name": "Panduit UICMPP24BLY"
+    }
+   ]
+  },
+  {
+   "id": "uicmpp48bly",
+   "name": "Patch panel UICMPP48BLY",
+   "kind": "patch-panel",
+   "stencil": "Panduit Patch Panels.vss",
+   "views": {
+    "front": "UICMPP48BLY"
+   },
+   "models": [
+    {
+     "model": "UICMPP48BLY",
+     "name": "Panduit UICMPP48BLY"
+    }
+   ]
+  },
+  {
+   "id": "uicmppa24bly",
+   "name": "Patch panel UICMPPA24BLY",
+   "kind": "patch-panel",
+   "stencil": "Panduit Patch Panels.vss",
+   "views": {
+    "front": "UICMPPA24BLY"
+   },
+   "models": [
+    {
+     "model": "UICMPPA24BLY",
+     "name": "Panduit UICMPPA24BLY"
+    }
+   ]
+  },
+  {
+   "id": "uicmppa48bly",
+   "name": "Patch panel UICMPPA48BLY",
+   "kind": "patch-panel",
+   "stencil": "Panduit Patch Panels.vss",
+   "views": {
+    "front": "UICMPPA48BLY"
+   },
+   "models": [
+    {
+     "model": "UICMPPA48BLY",
+     "name": "Panduit UICMPPA48BLY"
+    }
+   ]
+  },
+  {
+   "id": "cmph1",
+   "name": "Horizontal cable manager CMPH1 / CMPHF1",
+   "kind": "cable-manager-horizontal",
+   "stencil": "Panduit Horiz Cable Mgmt.vss",
+   "views": {
+    "front": "CMPH1"
+   },
+   "models": [
+    {
+     "model": "CMPH1",
+     "name": "Panduit CMPH1"
+    },
+    {
+     "model": "CMPHF1",
+     "name": "Panduit CMPHF1"
+    }
+   ]
+  },
+  {
+   "id": "cmph2",
+   "name": "Horizontal cable manager CMPH2",
+   "kind": "cable-manager-horizontal",
+   "stencil": "Panduit Horiz Cable Mgmt.vss",
+   "views": {
+    "front": "CMPH2"
+   },
+   "models": [
+    {
+     "model": "CMPH2",
+     "name": "Panduit CMPH2"
+    }
+   ]
+  },
+  {
+   "id": "cmphf2",
+   "name": "Horizontal cable manager CMPHF2",
+   "kind": "cable-manager-horizontal",
+   "stencil": "Panduit Horiz Cable Mgmt.vss",
+   "views": {
+    "front": "CMPHF2"
+   },
+   "models": [
+    {
+     "model": "CMPHF2",
+     "name": "Panduit CMPHF2"
+    }
+   ]
+  },
+  {
+   "id": "ncmh2",
+   "name": "Horizontal cable manager NCMH2 / NCMHF2",
+   "kind": "cable-manager-horizontal",
+   "stencil": "Panduit Horiz Cable Mgmt.vss",
+   "views": {
+    "front": "NCMH2"
+   },
+   "models": [
+    {
+     "model": "NCMH2",
+     "name": "Panduit NCMH2"
+    },
+    {
+     "model": "NCMHF2",
+     "name": "Panduit NCMHF2"
+    }
+   ]
+  },
+  {
+   "id": "ncmhf1",
+   "name": "Horizontal cable manager NCMHF1",
+   "kind": "cable-manager-horizontal",
+   "stencil": "Panduit Horiz Cable Mgmt.vss",
+   "views": {
+    "front": "NCMHF1"
+   },
+   "models": [
+    {
+     "model": "NCMHF1",
+     "name": "Panduit NCMHF1"
+    }
+   ]
+  },
+  {
+   "id": "nm1",
+   "name": "Horizontal cable manager NM1 / NMF1",
+   "kind": "cable-manager-horizontal",
+   "stencil": "Panduit Horiz Cable Mgmt.vss",
+   "views": {
+    "front": "NM1"
+   },
+   "models": [
+    {
+     "model": "NM1",
+     "name": "Panduit NM1"
+    },
+    {
+     "model": "NMF1",
+     "name": "Panduit NMF1"
+    }
+   ]
+  },
+  {
+   "id": "nm2",
+   "name": "Horizontal cable manager NM2 / NMF2",
+   "kind": "cable-manager-horizontal",
+   "stencil": "Panduit Horiz Cable Mgmt.vss",
+   "views": {
+    "front": "NM2"
+   },
+   "models": [
+    {
+     "model": "NM2",
+     "name": "Panduit NM2"
+    },
+    {
+     "model": "NMF2",
+     "name": "Panduit NMF2"
+    }
+   ]
+  },
+  {
+   "id": "nm3",
+   "name": "Horizontal cable manager NM3 / NMF3",
+   "kind": "cable-manager-horizontal",
+   "stencil": "Panduit Horiz Cable Mgmt.vss",
+   "views": {
+    "front": "NM3"
+   },
+   "models": [
+    {
+     "model": "NM3",
+     "name": "Panduit NM3"
+    },
+    {
+     "model": "NMF3",
+     "name": "Panduit NMF3"
+    }
+   ]
+  },
+  {
+   "id": "nm4",
+   "name": "Horizontal cable manager NM4 / NMF4",
+   "kind": "cable-manager-horizontal",
+   "stencil": "Panduit Horiz Cable Mgmt.vss",
+   "views": {
+    "front": "NM4"
+   },
+   "models": [
+    {
+     "model": "NM4",
+     "name": "Panduit NM4"
+    },
+    {
+     "model": "NMF4",
+     "name": "Panduit NMF4"
+    }
+   ]
+  },
+  {
+   "id": "wmp1e",
+   "name": "Horizontal cable manager WMP1E / WMPF1E / WMPH2E / WMPHF2E",
+   "kind": "cable-manager-horizontal",
+   "stencil": "Panduit Horiz Cable Mgmt.vss",
+   "views": {
+    "front": "WMP1E"
+   },
+   "models": [
+    {
+     "model": "WMP1E",
+     "name": "Panduit WMP1E"
+    },
+    {
+     "model": "WMPF1E",
+     "name": "Panduit WMPF1E"
+    },
+    {
+     "model": "WMPH2E",
+     "name": "Panduit WMPH2E"
+    },
+    {
+     "model": "WMPHF2E",
+     "name": "Panduit WMPHF2E"
+    }
+   ]
+  },
+  {
+   "id": "wmpfse",
+   "name": "Horizontal cable manager WMPFSE / WMPSE",
+   "kind": "cable-manager-horizontal",
+   "stencil": "Panduit Horiz Cable Mgmt.vss",
+   "views": {
+    "front": "WMPFSE"
+   },
+   "models": [
+    {
+     "model": "WMPFSE",
+     "name": "Panduit WMPFSE"
+    },
+    {
+     "model": "WMPSE",
+     "name": "Panduit WMPSE"
+    }
+   ]
+  },
+  {
+   "id": "nrv10",
+   "name": "Vertical cable manager NRV10 / NRVF10",
+   "kind": "cable-manager-vertical",
+   "stencil": "Panduit Vert Cable Mgmt.vss",
+   "views": {
+    "front": "NRV10"
+   },
+   "models": [
+    {
+     "model": "NRV10",
+     "name": "Panduit NRV10"
+    },
+    {
+     "model": "NRVF10",
+     "name": "Panduit NRVF10"
+    }
+   ]
+  },
+  {
+   "id": "nrv12",
+   "name": "Vertical cable manager NRV12 / NRVF12",
+   "kind": "cable-manager-vertical",
+   "stencil": "Panduit Vert Cable Mgmt.vss",
+   "views": {
+    "front": "NRV12"
+   },
+   "models": [
+    {
+     "model": "NRV12",
+     "name": "Panduit NRV12"
+    },
+    {
+     "model": "NRVF12",
+     "name": "Panduit NRVF12"
+    }
+   ]
+  },
+  {
+   "id": "nrv6",
+   "name": "Vertical cable manager NRV6 / NRVF6",
+   "kind": "cable-manager-vertical",
+   "stencil": "Panduit Vert Cable Mgmt.vss",
+   "views": {
+    "front": "NRV6"
+   },
+   "models": [
+    {
+     "model": "NRV6",
+     "name": "Panduit NRV6"
+    },
+    {
+     "model": "NRVF6",
+     "name": "Panduit NRVF6"
+    }
+   ]
+  },
+  {
+   "id": "pr2vd06xx",
+   "name": "Vertical cable manager PR2VD06xx / PR2VFD06xx",
+   "kind": "cable-manager-vertical",
+   "stencil": "Panduit Vert Cable Mgmt.vss",
+   "views": {
+    "front": "PR2VD06xx"
+   },
+   "models": [
+    {
+     "model": "PR2VD06xx",
+     "name": "Panduit PR2VD06xx"
+    },
+    {
+     "model": "PR2VFD06xx",
+     "name": "Panduit PR2VFD06xx"
+    }
+   ]
+  },
+  {
+   "id": "pr2vd08xx",
+   "name": "Vertical cable manager PR2VD08xx / PR2VFD08xx",
+   "kind": "cable-manager-vertical",
+   "stencil": "Panduit Vert Cable Mgmt.vss",
+   "views": {
+    "front": "PR2VD08xx"
+   },
+   "models": [
+    {
+     "model": "PR2VD08xx",
+     "name": "Panduit PR2VD08xx"
+    },
+    {
+     "model": "PR2VFD08xx",
+     "name": "Panduit PR2VFD08xx"
+    }
+   ]
+  },
+  {
+   "id": "pr2vd10xx",
+   "name": "Vertical cable manager PR2VD10xx / PR2VFD10xx",
+   "kind": "cable-manager-vertical",
+   "stencil": "Panduit Vert Cable Mgmt.vss",
+   "views": {
+    "front": "PR2VD10xx"
+   },
+   "models": [
+    {
+     "model": "PR2VD10xx",
+     "name": "Panduit PR2VD10xx"
+    },
+    {
+     "model": "PR2VFD10xx",
+     "name": "Panduit PR2VFD10xx"
+    }
+   ]
+  },
+  {
+   "id": "pr2vd12xx",
+   "name": "Vertical cable manager PR2VD12xx / PR2VFD12xx",
+   "kind": "cable-manager-vertical",
+   "stencil": "Panduit Vert Cable Mgmt.vss",
+   "views": {
+    "front": "PR2VD12xx"
+   },
+   "models": [
+    {
+     "model": "PR2VD12xx",
+     "name": "Panduit PR2VD12xx"
+    },
+    {
+     "model": "PR2VFD12xx",
+     "name": "Panduit PR2VFD12xx"
+    }
+   ]
+  },
+  {
+   "id": "prv10",
+   "name": "Vertical cable manager PRV10 / PRVF10",
+   "kind": "cable-manager-vertical",
+   "stencil": "Panduit Vert Cable Mgmt.vss",
+   "views": {
+    "front": "PRV10"
+   },
+   "models": [
+    {
+     "model": "PRV10",
+     "name": "Panduit PRV10"
+    },
+    {
+     "model": "PRVF10",
+     "name": "Panduit PRVF10"
+    }
+   ]
+  },
+  {
+   "id": "prv12",
+   "name": "Vertical cable manager PRV12 / PRVF12",
+   "kind": "cable-manager-vertical",
+   "stencil": "Panduit Vert Cable Mgmt.vss",
+   "views": {
+    "front": "PRV12"
+   },
+   "models": [
+    {
+     "model": "PRV12",
+     "name": "Panduit PRV12"
+    },
+    {
+     "model": "PRVF12",
+     "name": "Panduit PRVF12"
+    }
+   ]
+  },
+  {
+   "id": "prv6",
+   "name": "Vertical cable manager PRV6 / PRVF6",
+   "kind": "cable-manager-vertical",
+   "stencil": "Panduit Vert Cable Mgmt.vss",
+   "views": {
+    "front": "PRV6"
+   },
+   "models": [
+    {
+     "model": "PRV6",
+     "name": "Panduit PRV6"
+    },
+    {
+     "model": "PRVF6",
+     "name": "Panduit PRVF6"
+    }
+   ]
+  },
+  {
+   "id": "prv8",
+   "name": "Vertical cable manager PRV8 / PRVF8",
+   "kind": "cable-manager-vertical",
+   "stencil": "Panduit Vert Cable Mgmt.vss",
+   "views": {
+    "front": "PRV8"
+   },
+   "models": [
+    {
+     "model": "PRV8",
+     "name": "Panduit PRV8"
+    },
+    {
+     "model": "PRVF8",
+     "name": "Panduit PRVF8"
+    }
+   ]
+  },
+  {
+   "id": "wmpv45e",
+   "name": "Vertical cable manager WMPV45E / WMPVF45E",
+   "kind": "cable-manager-vertical",
+   "stencil": "Panduit Vert Cable Mgmt.vss",
+   "views": {
+    "front": "WMPV45E"
+   },
+   "models": [
+    {
+     "model": "WMPV45E",
+     "name": "Panduit WMPV45E"
+    },
+    {
+     "model": "WMPVF45E",
+     "name": "Panduit WMPVF45E"
+    }
+   ]
+  },
+  {
+   "id": "wmpvhc45e",
+   "name": "Vertical cable manager WMPVHC45E / WMPVHCF45E",
+   "kind": "cable-manager-vertical",
+   "stencil": "Panduit Vert Cable Mgmt.vss",
+   "views": {
+    "front": "WMPVHC45E"
+   },
+   "models": [
+    {
+     "model": "WMPVHC45E",
+     "name": "Panduit WMPVHC45E"
+    },
+    {
+     "model": "WMPVHCF45E",
+     "name": "Panduit WMPVHCF45E"
+    }
+   ]
+  },
+  {
+   "id": "pzwmc12",
+   "name": "Wall-mount cabinet PZWMC12",
+   "kind": "cabinet-wall",
+   "stencil": "Panduit Wall-Mount Cabinets Front.vss",
+   "views": {
+    "front": "PZWMC12 Front"
+   },
+   "models": [
+    {
+     "model": "PZWMC12",
+     "name": "Panduit PZWMC12"
+    }
+   ]
+  },
+  {
+   "id": "pzwmc1230p",
+   "name": "Wall-mount cabinet PZWMC1230P / PZWMC12P",
+   "kind": "cabinet-wall",
+   "stencil": "Panduit Wall-Mount Cabinets Front.vss",
+   "views": {
+    "front": "PZWMC1230P Front"
+   },
+   "models": [
+    {
+     "model": "PZWMC1230P",
+     "name": "Panduit PZWMC1230P"
+    },
+    {
+     "model": "PZWMC12P",
+     "name": "Panduit PZWMC12P"
+    }
+   ]
+  },
+  {
+   "id": "pzwmc1230w",
+   "name": "Wall-mount cabinet PZWMC1230W / PZWMC12W",
+   "kind": "cabinet-wall",
+   "stencil": "Panduit Wall-Mount Cabinets Front.vss",
+   "views": {
+    "front": "PZWMC1230W Front"
+   },
+   "models": [
+    {
+     "model": "PZWMC1230W",
+     "name": "Panduit PZWMC1230W"
+    },
+    {
+     "model": "PZWMC12W",
+     "name": "Panduit PZWMC12W"
+    }
+   ]
+  },
+  {
+   "id": "pzwmc18",
+   "name": "Wall-mount cabinet PZWMC18",
+   "kind": "cabinet-wall",
+   "stencil": "Panduit Wall-Mount Cabinets Front.vss",
+   "views": {
+    "front": "PZWMC18 Front"
+   },
+   "models": [
+    {
+     "model": "PZWMC18",
+     "name": "Panduit PZWMC18"
+    }
+   ]
+  },
+  {
+   "id": "pzwmc1830p",
+   "name": "Wall-mount cabinet PZWMC1830P / PZWMC18P",
+   "kind": "cabinet-wall",
+   "stencil": "Panduit Wall-Mount Cabinets Front.vss",
+   "views": {
+    "front": "PZWMC1830P Front"
+   },
+   "models": [
+    {
+     "model": "PZWMC1830P",
+     "name": "Panduit PZWMC1830P"
+    },
+    {
+     "model": "PZWMC18P",
+     "name": "Panduit PZWMC18P"
+    }
+   ]
+  },
+  {
+   "id": "pzwmc1830w",
+   "name": "Wall-mount cabinet PZWMC1830W / PZWMC18W",
+   "kind": "cabinet-wall",
+   "stencil": "Panduit Wall-Mount Cabinets Front.vss",
+   "views": {
+    "front": "PZWMC1830W Front"
+   },
+   "models": [
+    {
+     "model": "PZWMC1830W",
+     "name": "Panduit PZWMC1830W"
+    },
+    {
+     "model": "PZWMC18W",
+     "name": "Panduit PZWMC18W"
+    }
+   ]
+  },
+  {
+   "id": "pzwmc26",
+   "name": "Wall-mount cabinet PZWMC26",
+   "kind": "cabinet-wall",
+   "stencil": "Panduit Wall-Mount Cabinets Front.vss",
+   "views": {
+    "front": "PZWMC26 Front"
+   },
+   "models": [
+    {
+     "model": "PZWMC26",
+     "name": "Panduit PZWMC26"
+    }
+   ]
+  },
+  {
+   "id": "pzwmc2630p",
+   "name": "Wall-mount cabinet PZWMC2630P / PZWMC26P",
+   "kind": "cabinet-wall",
+   "stencil": "Panduit Wall-Mount Cabinets Front.vss",
+   "views": {
+    "front": "PZWMC2630P Front"
+   },
+   "models": [
+    {
+     "model": "PZWMC2630P",
+     "name": "Panduit PZWMC2630P"
+    },
+    {
+     "model": "PZWMC26P",
+     "name": "Panduit PZWMC26P"
+    }
+   ]
+  },
+  {
+   "id": "pzwmc2630w",
+   "name": "Wall-mount cabinet PZWMC2630W / PZWMC26W",
+   "kind": "cabinet-wall",
+   "stencil": "Panduit Wall-Mount Cabinets Front.vss",
+   "views": {
+    "front": "PZWMC2630W Front"
+   },
+   "models": [
+    {
+     "model": "PZWMC2630W",
+     "name": "Panduit PZWMC2630W"
+    },
+    {
+     "model": "PZWMC26W",
+     "name": "Panduit PZWMC26W"
+    }
+   ]
+  },
+  {
+   "id": "uicfp4",
+   "name": "Mini-Com faceplate UICFP4",
+   "kind": "faceplate",
+   "stencil": "Panduit MiniCom Faceplates.vss",
+   "views": {
+    "front": "UICFP4"
+   },
+   "models": [
+    {
+     "model": "UICFP4",
+     "name": "Panduit UICFP4"
+    }
+   ]
+  },
+  {
+   "id": "cbxq2xx-a",
+   "name": "Mini-Com surface mount box CBXQ2xx-A",
+   "kind": "surface-box",
+   "stencil": "Panduit Surface Mount Boxes.vss",
+   "views": {
+    "front": "CBXQ2xx-A Front",
+    "top": "CBXQ2xx-A Top"
+   },
+   "models": [
+    {
+     "model": "CBXQ2xx-A",
+     "name": "Panduit CBXQ2xx-A"
+    }
+   ]
+  },
+  {
+   "id": "kfpl80s2swh",
+   "name": "Keystone KFPL80S2SWH",
+   "kind": "faceplate",
+   "stencil": "Panduit Keystone Products.vss",
+   "views": {
+    "front": "KFPL80S2SWH Front"
+   },
+   "models": [
+    {
+     "model": "KFPL80S2SWH",
+     "name": "Panduit KFPL80S2SWH"
+    }
+   ]
+  },
+  {
+   "id": "kfpl86s2swh",
+   "name": "Keystone KFPL86S2SWH",
+   "kind": "faceplate",
+   "stencil": "Panduit Keystone Products.vss",
+   "views": {
+    "front": "KFPL86S2SWH Front"
+   },
+   "models": [
+    {
+     "model": "KFPL86S2SWH",
+     "name": "Panduit KFPL86S2SWH"
+    }
+   ]
+  },
+  {
+   "id": "kp24wsbl",
+   "name": "Keystone patch panel KP24WSBL",
+   "kind": "patch-panel",
+   "stencil": "Panduit Keystone Products.vss",
+   "views": {
+    "front": "KP24WSBL Front"
+   },
+   "models": [
+    {
+     "model": "KP24WSBL",
+     "name": "Panduit KP24WSBL"
+    }
+   ]
+  },
+  {
+   "id": "kjs6x88tc",
+   "name": "Keystone jack KJS6X88TC",
+   "kind": "jack",
+   "stencil": "Panduit Keystone Products.vss",
+   "views": {
+    "front": "KJS6X88TC Front"
+   },
+   "models": [
+    {
+     "model": "KJS6X88TC",
+     "name": "Panduit KJS6X88TC"
+    }
+   ]
+  }
+ ],
+ "license": "Panduit stand-alone Visio shape catalog, free download; no license for redistribution found, so treated like HPE's: use in EDC drawings, never inside Plot."
+}

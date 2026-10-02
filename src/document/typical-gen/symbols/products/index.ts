@@ -6,8 +6,11 @@ import { STENCILS as SCHLAGE } from "./schlage/index.ts";
 import { STENCILS as ALLEGION } from "./allegion/index.ts";
 import { STENCILS as ASSA_ABLOY } from "./assa-abloy/index.ts";
 import { STENCILS as MISC } from "./misc/index.ts";
+import { vendorModelStencil, vendorStencil } from "./vendor.ts";
 
 export type { ProductStencil, StencilModel, StencilView, PublishedSize } from "./types.ts";
+export { fetchVendorArt, parseVendorArt, registerVendorArt, unregisterVendorArt, vendorBundles, VENDOR_ART_FORMAT } from "./vendor.ts";
+export type { VendorArtBundle } from "./vendor.ts";
 
 /**
  * Product stencils: front, side (and sometimes top) views of the products EDC
@@ -22,8 +25,9 @@ export const PRODUCT_STENCILS: ProductStencil[] = [...VERKADA, ...AXIS, ...SCHLA
 
 const BY_ID = new Map(PRODUCT_STENCILS.map((s) => [s.id, s]));
 
+/** A look by id: built in, or vendor art registered at run time (vendor.ts). */
 export function productStencil(id: string): ProductStencil {
-  const s = BY_ID.get(id);
+  const s = BY_ID.get(id) ?? vendorStencil(id);
   if (!s) throw new Error(`No product stencil "${id}"`);
   return s;
 }
@@ -60,7 +64,9 @@ export function scaleStencilView(view: StencilView, sx: number, sy: number): Ste
 
 /** Resolve a model (`verkada/CD63-E`) to its shared stencil, sized to that model. */
 export function productModel(id: string): ProductModel {
-  const hit = PRODUCT_MODELS.get(id);
+  const vendor = vendorModelStencil(id);
+  const hit = PRODUCT_MODELS.get(id) ??
+    (vendor ? { stencil: vendor, model: vendor.models.find((m) => `${id.split("/")[0]}/${m.model}` === id)! } : undefined);
   if (!hit) throw new Error(`No product model "${id}"`);
   const views: Record<string, StencilView> = {};
   for (const [name, v] of Object.entries(hit.stencil.views)) {

@@ -1,0 +1,1277 @@
+{
+ "maker": "leviton",
+ "makerName": "Leviton",
+ "archive": "Leviton Visio stencil zips (one per family), unzipped into the maker folder",
+ "url": "https://leviton.com/support/resources/product-support/network-solutions/visio-stencils",
+ "scale": 10,
+ "text": {
+  "*": {
+   "spread": 0.15
+  }
+ },
+ "looks": [
+  {
+   "id": "5g596-u12",
+   "name": "Patch panel 5G596-U12 / 69586-U12",
+   "kind": "patch-panel",
+   "stencil": "Flat Rack Mount Patch Panels.vss",
+   "views": {
+    "front": "5G596-U12"
+   },
+   "models": [
+    {
+     "model": "5G596-U12",
+     "name": "Leviton 5G596-U12"
+    },
+    {
+     "model": "69586-U12",
+     "name": "Leviton 69586-U12"
+    }
+   ]
+  },
+  {
+   "id": "5g596-u24",
+   "name": "Patch panel 5G596-U24 / 69586-U24 / 6A586-U24",
+   "kind": "patch-panel",
+   "stencil": "Flat Rack Mount Patch Panels.vss",
+   "views": {
+    "front": "5G596-U24"
+   },
+   "models": [
+    {
+     "model": "5G596-U24",
+     "name": "Leviton 5G596-U24"
+    },
+    {
+     "model": "69586-U24",
+     "name": "Leviton 69586-U24"
+    },
+    {
+     "model": "6A586-U24",
+     "name": "Leviton 6A586-U24"
+    }
+   ]
+  },
+  {
+   "id": "5g596-u48",
+   "name": "Patch panel 5G596-U48 / 69586-U48 / 6A586-U48",
+   "kind": "patch-panel",
+   "stencil": "Flat Rack Mount Patch Panels.vss",
+   "views": {
+    "front": "5G596-U48"
+   },
+   "models": [
+    {
+     "model": "5G596-U48",
+     "name": "Leviton 5G596-U48"
+    },
+    {
+     "model": "69586-U48",
+     "name": "Leviton 69586-U48"
+    },
+    {
+     "model": "6A586-U48",
+     "name": "Leviton 6A586-U48"
+    }
+   ]
+  },
+  {
+   "id": "5g596-u96",
+   "name": "Patch panel 5G596-U96 / 69586-U96",
+   "kind": "patch-panel",
+   "stencil": "Flat Rack Mount Patch Panels.vss",
+   "views": {
+    "front": "5G596-U96"
+   },
+   "models": [
+    {
+     "model": "5G596-U96",
+     "name": "Leviton 5G596-U96"
+    },
+    {
+     "model": "69586-U96",
+     "name": "Leviton 69586-U96"
+    }
+   ]
+  },
+  {
+   "id": "49255-d48",
+   "name": "QuickPort patch panel 49255-D48",
+   "kind": "patch-panel",
+   "stencil": "Flat QuickPort Patch Panels.vss",
+   "views": {
+    "front": "49255-D48"
+   },
+   "models": [
+    {
+     "model": "49255-D48",
+     "name": "Leviton 49255-D48"
+    }
+   ]
+  },
+  {
+   "id": "49255-d72",
+   "name": "QuickPort patch panel 49255-D72",
+   "kind": "patch-panel",
+   "stencil": "Flat QuickPort Patch Panels.vss",
+   "views": {
+    "front": "49255-D72"
+   },
+   "models": [
+    {
+     "model": "49255-D72",
+     "name": "Leviton 49255-D72"
+    }
+   ]
+  },
+  {
+   "id": "49255-h24",
+   "name": "QuickPort patch panel 49255-H24",
+   "kind": "patch-panel",
+   "stencil": "Flat QuickPort Patch Panels.vss",
+   "views": {
+    "front": "49255-H24"
+   },
+   "models": [
+    {
+     "model": "49255-H24",
+     "name": "Leviton 49255-H24"
+    }
+   ]
+  },
+  {
+   "id": "49255-h48",
+   "name": "QuickPort patch panel 49255-H48",
+   "kind": "patch-panel",
+   "stencil": "Flat QuickPort Patch Panels.vss",
+   "views": {
+    "front": "49255-H48"
+   },
+   "models": [
+    {
+     "model": "49255-H48",
+     "name": "Leviton 49255-H48"
+    }
+   ]
+  },
+  {
+   "id": "5g270-u24",
+   "name": "QuickPort patch panel 5G270-U24 / 6910G-U24 / 69270-U24",
+   "kind": "patch-panel",
+   "stencil": "Flat QuickPort Patch Panels.vss",
+   "views": {
+    "front": "5G270-U24"
+   },
+   "models": [
+    {
+     "model": "5G270-U24",
+     "name": "Leviton 5G270-U24"
+    },
+    {
+     "model": "6910G-U24",
+     "name": "Leviton 6910G-U24"
+    },
+    {
+     "model": "69270-U24",
+     "name": "Leviton 69270-U24"
+    }
+   ]
+  },
+  {
+   "id": "5g270-u48",
+   "name": "QuickPort patch panel 5G270-U48 / 6910G-U48 / 69270-U48",
+   "kind": "patch-panel",
+   "stencil": "Flat QuickPort Patch Panels.vss",
+   "views": {
+    "front": "5G270-U48"
+   },
+   "models": [
+    {
+     "model": "5G270-U48",
+     "name": "Leviton 5G270-U48"
+    },
+    {
+     "model": "6910G-U48",
+     "name": "Leviton 6910G-U48"
+    },
+    {
+     "model": "69270-U48",
+     "name": "Leviton 69270-U48"
+    }
+   ]
+  },
+  {
+   "id": "49256-d48",
+   "name": "Angled patch panel 49256-D48",
+   "kind": "patch-panel",
+   "stencil": "Angled 110 and Quickport Patch Panels.vss",
+   "views": {
+    "front": "49256-D48"
+   },
+   "models": [
+    {
+     "model": "49256-D48",
+     "name": "Leviton 49256-D48"
+    }
+   ]
+  },
+  {
+   "id": "49256-h24",
+   "name": "Angled patch panel 49256-H24",
+   "kind": "patch-panel",
+   "stencil": "Angled 110 and Quickport Patch Panels.vss",
+   "views": {
+    "front": "49256-H24"
+   },
+   "models": [
+    {
+     "model": "49256-H24",
+     "name": "Leviton 49256-H24"
+    }
+   ]
+  },
+  {
+   "id": "49256-h48",
+   "name": "Angled patch panel 49256-H48",
+   "kind": "patch-panel",
+   "stencil": "Angled 110 and Quickport Patch Panels.vss",
+   "views": {
+    "front": "49256-H48"
+   },
+   "models": [
+    {
+     "model": "49256-H48",
+     "name": "Leviton 49256-H48"
+    }
+   ]
+  },
+  {
+   "id": "5g597-u24",
+   "name": "Angled patch panel 5G597-U24 / 69587-U24",
+   "kind": "patch-panel",
+   "stencil": "Angled 110 and Quickport Patch Panels.vss",
+   "views": {
+    "front": "5G597-U24"
+   },
+   "models": [
+    {
+     "model": "5G597-U24",
+     "name": "Leviton 5G597-U24"
+    },
+    {
+     "model": "69587-U24",
+     "name": "Leviton 69587-U24"
+    }
+   ]
+  },
+  {
+   "id": "5g597-u48",
+   "name": "Angled patch panel 5G597-U48",
+   "kind": "patch-panel",
+   "stencil": "Angled 110 and Quickport Patch Panels.vss",
+   "views": {
+    "front": "5G597-U48"
+   },
+   "models": [
+    {
+     "model": "5G597-U48",
+     "name": "Leviton 5G597-U48"
+    }
+   ]
+  },
+  {
+   "id": "69587-u48",
+   "name": "Angled patch panel 69587-U48",
+   "kind": "patch-panel",
+   "stencil": "Angled 110 and Quickport Patch Panels.vss",
+   "views": {
+    "front": "69587-U48"
+   },
+   "models": [
+    {
+     "model": "69587-U48",
+     "name": "Leviton 69587-U48"
+    }
+   ]
+  },
+  {
+   "id": "6a587-u24",
+   "name": "Angled patch panel 6A587-U24",
+   "kind": "patch-panel",
+   "stencil": "Angled 110 and Quickport Patch Panels.vss",
+   "views": {
+    "front": "6A587-U24"
+   },
+   "models": [
+    {
+     "model": "6A587-U24",
+     "name": "Leviton 6A587-U24"
+    }
+   ]
+  },
+  {
+   "id": "6a587-u48",
+   "name": "Angled patch panel 6A587-U48",
+   "kind": "patch-panel",
+   "stencil": "Angled 110 and Quickport Patch Panels.vss",
+   "views": {
+    "front": "6A587-U48"
+   },
+   "models": [
+    {
+     "model": "6A587-U48",
+     "name": "Leviton 6A587-U48"
+    }
+   ]
+  },
+  {
+   "id": "49252-p01",
+   "name": "Horizontal cable manager 49252-P01",
+   "kind": "cable-manager-horizontal",
+   "stencil": "Leviton_VISIO_Horizontal_Cable_Managers.vss",
+   "views": {
+    "front": "49252-P01"
+   },
+   "models": [
+    {
+     "model": "49252-P01",
+     "name": "Leviton 49252-P01"
+    }
+   ]
+  },
+  {
+   "id": "49252-p02",
+   "name": "Horizontal cable manager 49252-P02",
+   "kind": "cable-manager-horizontal",
+   "stencil": "Leviton_VISIO_Horizontal_Cable_Managers.vss",
+   "views": {
+    "front": "49252-P02"
+   },
+   "models": [
+    {
+     "model": "49252-P02",
+     "name": "Leviton 49252-P02"
+    }
+   ]
+  },
+  {
+   "id": "49253-2cm",
+   "name": "Horizontal cable manager 49253-2CM / 49253-BCM / 4925C-BCM",
+   "kind": "cable-manager-horizontal",
+   "stencil": "Leviton_VISIO_Horizontal_Cable_Managers.vss",
+   "views": {
+    "front": "49253-2CM"
+   },
+   "models": [
+    {
+     "model": "49253-2CM",
+     "name": "Leviton 49253-2CM"
+    },
+    {
+     "model": "49253-BCM",
+     "name": "Leviton 49253-BCM"
+    },
+    {
+     "model": "4925C-BCM",
+     "name": "Leviton 4925C-BCM"
+    }
+   ]
+  },
+  {
+   "id": "49253-4cm",
+   "name": "Horizontal cable manager 49253-4CM / 49253-6CM / 4925C-4CM",
+   "kind": "cable-manager-horizontal",
+   "stencil": "Leviton_VISIO_Horizontal_Cable_Managers.vss",
+   "views": {
+    "front": "49253-4CM"
+   },
+   "models": [
+    {
+     "model": "49253-4CM",
+     "name": "Leviton 49253-4CM"
+    },
+    {
+     "model": "49253-6CM",
+     "name": "Leviton 49253-6CM"
+    },
+    {
+     "model": "4925C-4CM",
+     "name": "Leviton 4925C-4CM"
+    }
+   ]
+  },
+  {
+   "id": "49253-lpm",
+   "name": "Horizontal cable manager 49253-LPM / 4925C-LPM",
+   "kind": "cable-manager-horizontal",
+   "stencil": "Leviton_VISIO_Horizontal_Cable_Managers.vss",
+   "views": {
+    "front": "49253-LPM"
+   },
+   "models": [
+    {
+     "model": "49253-LPM",
+     "name": "Leviton 49253-LPM"
+    },
+    {
+     "model": "4925C-LPM",
+     "name": "Leviton 4925C-LPM"
+    }
+   ]
+  },
+  {
+   "id": "49253-rcm",
+   "name": "Horizontal cable manager 49253-RCM",
+   "kind": "cable-manager-horizontal",
+   "stencil": "Leviton_VISIO_Horizontal_Cable_Managers.vss",
+   "views": {
+    "front": "49253-RCM"
+   },
+   "models": [
+    {
+     "model": "49253-RCM",
+     "name": "Leviton 49253-RCM"
+    }
+   ]
+  },
+  {
+   "id": "5r1ux-cmt",
+   "name": "Horizontal cable manager 5R1UX-CMT",
+   "kind": "cable-manager-horizontal",
+   "stencil": "Leviton_VISIO_Horizontal_Cable_Managers.vss",
+   "views": {
+    "front": "5R1UX-CMT Front Closed",
+    "open": "5R1UX-CMT Front Open"
+   },
+   "models": [
+    {
+     "model": "5R1UX-CMT",
+     "name": "Leviton 5R1UX-CMT"
+    }
+   ]
+  },
+  {
+   "id": "5r2ux-cmt",
+   "name": "Horizontal cable manager 5R2UX-CMT",
+   "kind": "cable-manager-horizontal",
+   "stencil": "Leviton_VISIO_Horizontal_Cable_Managers.vss",
+   "views": {
+    "front": "5R2UX-CMT Front Closed",
+    "open": "5R2UX-CMT Front Open"
+   },
+   "models": [
+    {
+     "model": "5R2UX-CMT",
+     "name": "Leviton 5R2UX-CMT"
+    }
+   ]
+  },
+  {
+   "id": "491ru-hfo",
+   "name": "Versiduct horizontal cable manager 491RU-HFO",
+   "kind": "cable-manager-horizontal",
+   "stencil": "Versiduct Horizontal.vss",
+   "views": {
+    "front": "491RU-HFO Front"
+   },
+   "models": [
+    {
+     "model": "491RU-HFO",
+     "name": "Leviton 491RU-HFO"
+    }
+   ]
+  },
+  {
+   "id": "492ru-hfo",
+   "name": "Versiduct horizontal cable manager 492RU-HFO",
+   "kind": "cable-manager-horizontal",
+   "stencil": "Versiduct Horizontal.vss",
+   "views": {
+    "front": "492RU-HFO Front"
+   },
+   "models": [
+    {
+     "model": "492RU-HFO",
+     "name": "Leviton 492RU-HFO"
+    }
+   ]
+  },
+  {
+   "id": "49254-ba1",
+   "name": "Blank rack panel 49254-BA1",
+   "kind": "blank-panel",
+   "stencil": "Blank Rack Covers.vss",
+   "views": {
+    "front": "49254-BA1"
+   },
+   "models": [
+    {
+     "model": "49254-BA1",
+     "name": "Leviton 49254-BA1"
+    }
+   ]
+  },
+  {
+   "id": "49254-ba2",
+   "name": "Blank rack panel 49254-BA2",
+   "kind": "blank-panel",
+   "stencil": "Blank Rack Covers.vss",
+   "views": {
+    "front": "49254-BA2"
+   },
+   "models": [
+    {
+     "model": "49254-BA2",
+     "name": "Leviton 49254-BA2"
+    }
+   ]
+  },
+  {
+   "id": "49254-bp1",
+   "name": "Blank rack panel 49254-BP1",
+   "kind": "blank-panel",
+   "stencil": "Blank Rack Covers.vss",
+   "views": {
+    "front": "49254-BP1"
+   },
+   "models": [
+    {
+     "model": "49254-BP1",
+     "name": "Leviton 49254-BP1"
+    }
+   ]
+  },
+  {
+   "id": "49254-bp2",
+   "name": "Blank rack panel 49254-BP2",
+   "kind": "blank-panel",
+   "stencil": "Blank Rack Covers.vss",
+   "views": {
+    "front": "49254-BP2"
+   },
+   "models": [
+    {
+     "model": "49254-BP2",
+     "name": "Leviton 49254-BP2"
+    }
+   ]
+  },
+  {
+   "id": "49254-bp4",
+   "name": "Blank rack panel 49254-BP4",
+   "kind": "blank-panel",
+   "stencil": "Blank Rack Covers.vss",
+   "views": {
+    "front": "49254-BP4"
+   },
+   "models": [
+    {
+     "model": "49254-BP4",
+     "name": "Leviton 49254-BP4"
+    }
+   ]
+  },
+  {
+   "id": "41ab2-1f4",
+   "name": "110 wiring block 41AB2-1F4",
+   "kind": "block-110",
+   "stencil": "110 Style Wiring Products.vss",
+   "views": {
+    "front": "41AB2-1F4"
+   },
+   "models": [
+    {
+     "model": "41AB2-1F4",
+     "name": "Leviton 41AB2-1F4"
+    }
+   ]
+  },
+  {
+   "id": "41ab2-3f4",
+   "name": "110 wiring block 41AB2-3F4",
+   "kind": "block-110",
+   "stencil": "110 Style Wiring Products.vss",
+   "views": {
+    "front": "41AB2-3F4"
+   },
+   "models": [
+    {
+     "model": "41AB2-3F4",
+     "name": "Leviton 41AB2-3F4"
+    }
+   ]
+  },
+  {
+   "id": "41dbr-1f4",
+   "name": "110 wiring block 41DBR-1F4",
+   "kind": "block-110",
+   "stencil": "110 Style Wiring Products.vss",
+   "views": {
+    "front": "41DBR-1F4"
+   },
+   "models": [
+    {
+     "model": "41DBR-1F4",
+     "name": "Leviton 41DBR-1F4"
+    }
+   ]
+  },
+  {
+   "id": "41dbr-2f4",
+   "name": "110 wiring block 41DBR-2F4",
+   "kind": "block-110",
+   "stencil": "110 Style Wiring Products.vss",
+   "views": {
+    "front": "41DBR-2F4"
+   },
+   "models": [
+    {
+     "model": "41DBR-2F4",
+     "name": "Leviton 41DBR-2F4"
+    }
+   ]
+  },
+  {
+   "id": "41dbr-3f4",
+   "name": "110 wiring block 41DBR-3F4",
+   "kind": "block-110",
+   "stencil": "110 Style Wiring Products.vss",
+   "views": {
+    "front": "41DBR-3F4"
+   },
+   "models": [
+    {
+     "model": "41DBR-3F4",
+     "name": "Leviton 41DBR-3F4"
+    }
+   ]
+  },
+  {
+   "id": "5r1ud-s12",
+   "name": "Opt-X UHDX fiber enclosure 5R1UD-S12",
+   "kind": "fiber-enclosure",
+   "stencil": "Opt-X_UHDX_Enclosures.vss",
+   "views": {
+    "front": "5R1UD-S12 Front Closed",
+    "open": "5R1UD-S12 Front Opened",
+    "rear": "5R1UD-S12 Rear"
+   },
+   "models": [
+    {
+     "model": "5R1UD-S12",
+     "name": "Leviton 5R1UD-S12"
+    }
+   ]
+  },
+  {
+   "id": "5r2ud-s24",
+   "name": "Opt-X UHDX fiber enclosure 5R2UD-S24",
+   "kind": "fiber-enclosure",
+   "stencil": "Opt-X_UHDX_Enclosures.vss",
+   "views": {
+    "front": "5R2UD-S24 Front Closed",
+    "open": "5R2UD-S24 Front Opened",
+    "rear": "5R2UD-S24 Rear"
+   },
+   "models": [
+    {
+     "model": "5R2UD-S24",
+     "name": "Leviton 5R2UD-S24"
+    }
+   ]
+  },
+  {
+   "id": "5r4ud-s48",
+   "name": "Opt-X UHDX fiber enclosure 5R4UD-S48",
+   "kind": "fiber-enclosure",
+   "stencil": "Opt-X_UHDX_Enclosures.vss",
+   "views": {
+    "front": "5R4UD-S48 Front Closed",
+    "open": "5R4UD-S48 Front Opened",
+    "rear": "5R4UD-S48 Rear"
+   },
+   "models": [
+    {
+     "model": "5R4UD-S48",
+     "name": "Leviton 5R4UD-S48"
+    }
+   ]
+  },
+  {
+   "id": "hdx1a-144",
+   "name": "HDX fiber patch panel HDX1A-144",
+   "kind": "fiber-panel",
+   "stencil": "UHDX_and_HDX_Patch_Panels.vss",
+   "views": {
+    "front": "HDX1A-144 Front"
+   },
+   "models": [
+    {
+     "model": "HDX1A-144",
+     "name": "Leviton HDX1A-144"
+    }
+   ]
+  },
+  {
+   "id": "hdx1f-144",
+   "name": "HDX fiber patch panel HDX1F-144",
+   "kind": "fiber-panel",
+   "stencil": "UHDX_and_HDX_Patch_Panels.vss",
+   "views": {
+    "front": "HDX1F-144 Front"
+   },
+   "models": [
+    {
+     "model": "HDX1F-144",
+     "name": "Leviton HDX1F-144"
+    }
+   ]
+  },
+  {
+   "id": "hdx1u-a96",
+   "name": "HDX fiber patch panel HDX1U-A96",
+   "kind": "fiber-panel",
+   "stencil": "UHDX_and_HDX_Patch_Panels.vss",
+   "views": {
+    "front": "HDX1U-A96 Front"
+   },
+   "models": [
+    {
+     "model": "HDX1U-A96",
+     "name": "Leviton HDX1U-A96"
+    }
+   ]
+  },
+  {
+   "id": "hdx1u-f96",
+   "name": "HDX fiber patch panel HDX1U-F96",
+   "kind": "fiber-panel",
+   "stencil": "UHDX_and_HDX_Patch_Panels.vss",
+   "views": {
+    "front": "HDX1U-F96 Front"
+   },
+   "models": [
+    {
+     "model": "HDX1U-F96",
+     "name": "Leviton HDX1U-F96"
+    }
+   ]
+  },
+  {
+   "id": "41080-1xp",
+   "name": "Wallplate 41080-1xP / 42080-1xS",
+   "kind": "faceplate",
+   "stencil": "Wallplates & Housings.vss",
+   "views": {
+    "front": "41080-1xP"
+   },
+   "models": [
+    {
+     "model": "41080-1xP",
+     "name": "Leviton 41080-1xP"
+    },
+    {
+     "model": "42080-1xS",
+     "name": "Leviton 42080-1xS"
+    }
+   ]
+  },
+  {
+   "id": "41080-2xp",
+   "name": "Wallplate 41080-2xP / 42080-2xS",
+   "kind": "faceplate",
+   "stencil": "Wallplates & Housings.vss",
+   "views": {
+    "front": "41080-2xP"
+   },
+   "models": [
+    {
+     "model": "41080-2xP",
+     "name": "Leviton 41080-2xP"
+    },
+    {
+     "model": "42080-2xS",
+     "name": "Leviton 42080-2xS"
+    }
+   ]
+  },
+  {
+   "id": "41080-3xp",
+   "name": "Wallplate 41080-3xP",
+   "kind": "faceplate",
+   "stencil": "Wallplates & Housings.vss",
+   "views": {
+    "front": "41080-3xP"
+   },
+   "models": [
+    {
+     "model": "41080-3xP",
+     "name": "Leviton 41080-3xP"
+    }
+   ]
+  },
+  {
+   "id": "41080-4xp",
+   "name": "Wallplate 41080-4xP",
+   "kind": "faceplate",
+   "stencil": "Wallplates & Housings.vss",
+   "views": {
+    "front": "41080-4xP"
+   },
+   "models": [
+    {
+     "model": "41080-4xP",
+     "name": "Leviton 41080-4xP"
+    }
+   ]
+  },
+  {
+   "id": "41080-6xp",
+   "name": "Wallplate 41080-6xP",
+   "kind": "faceplate",
+   "stencil": "Wallplates & Housings.vss",
+   "views": {
+    "front": "41080-6xP"
+   },
+   "models": [
+    {
+     "model": "41080-6xP",
+     "name": "Leviton 41080-6xP"
+    }
+   ]
+  },
+  {
+   "id": "41089-2xp",
+   "name": "Wallplate 41089-2xP",
+   "kind": "faceplate",
+   "stencil": "Wallplates & Housings.vss",
+   "views": {
+    "front": "41089-2xP Front",
+    "side": "41089-2xP Side"
+   },
+   "models": [
+    {
+     "model": "41089-2xP",
+     "name": "Leviton 41089-2xP"
+    }
+   ]
+  },
+  {
+   "id": "41089-4xp",
+   "name": "Wallplate 41089-4xP",
+   "kind": "faceplate",
+   "stencil": "Wallplates & Housings.vss",
+   "views": {
+    "front": "41089-4xP Front",
+    "side": "41089-4xP Side"
+   },
+   "models": [
+    {
+     "model": "41089-4xP",
+     "name": "Leviton 41089-4xP"
+    }
+   ]
+  },
+  {
+   "id": "41089-6xp",
+   "name": "Wallplate 41089-6xP",
+   "kind": "faceplate",
+   "stencil": "Wallplates & Housings.vss",
+   "views": {
+    "front": "41089-6xP Front",
+    "side": "41089-6xP Side"
+   },
+   "models": [
+    {
+     "model": "41089-6xP",
+     "name": "Leviton 41089-6xP"
+    }
+   ]
+  },
+  {
+   "id": "42080-12x",
+   "name": "Wallplate 42080-12x / 43080-S12",
+   "kind": "faceplate",
+   "stencil": "Wallplates & Housings.vss",
+   "views": {
+    "front": "42080-12x"
+   },
+   "models": [
+    {
+     "model": "42080-12x",
+     "name": "Leviton 42080-12x"
+    },
+    {
+     "model": "43080-S12",
+     "name": "Leviton 43080-S12"
+    }
+   ]
+  },
+  {
+   "id": "42080-1xp",
+   "name": "Wallplate 42080-1xP",
+   "kind": "faceplate",
+   "stencil": "Wallplates & Housings.vss",
+   "views": {
+    "front": "42080-1xP"
+   },
+   "models": [
+    {
+     "model": "42080-1xP",
+     "name": "Leviton 42080-1xP"
+    }
+   ]
+  },
+  {
+   "id": "42080-2xp",
+   "name": "Wallplate 42080-2xP",
+   "kind": "faceplate",
+   "stencil": "Wallplates & Housings.vss",
+   "views": {
+    "front": "42080-2xP"
+   },
+   "models": [
+    {
+     "model": "42080-2xP",
+     "name": "Leviton 42080-2xP"
+    }
+   ]
+  },
+  {
+   "id": "42080-3xp",
+   "name": "Wallplate 42080-3xP / 42080-3xS",
+   "kind": "faceplate",
+   "stencil": "Wallplates & Housings.vss",
+   "views": {
+    "front": "42080-3xP"
+   },
+   "models": [
+    {
+     "model": "42080-3xP",
+     "name": "Leviton 42080-3xP"
+    },
+    {
+     "model": "42080-3xS",
+     "name": "Leviton 42080-3xS"
+    }
+   ]
+  },
+  {
+   "id": "42080-4xp",
+   "name": "Wallplate 42080-4xP",
+   "kind": "faceplate",
+   "stencil": "Wallplates & Housings.vss",
+   "views": {
+    "front": "42080-4xP"
+   },
+   "models": [
+    {
+     "model": "42080-4xP",
+     "name": "Leviton 42080-4xP"
+    }
+   ]
+  },
+  {
+   "id": "42080-4xs",
+   "name": "Wallplate 42080-4xS",
+   "kind": "faceplate",
+   "stencil": "Wallplates & Housings.vss",
+   "views": {
+    "front": "42080-4xS"
+   },
+   "models": [
+    {
+     "model": "42080-4xS",
+     "name": "Leviton 42080-4xS"
+    }
+   ]
+  },
+  {
+   "id": "42080-6xp",
+   "name": "Wallplate 42080-6xP",
+   "kind": "faceplate",
+   "stencil": "Wallplates & Housings.vss",
+   "views": {
+    "front": "42080-6xP"
+   },
+   "models": [
+    {
+     "model": "42080-6xP",
+     "name": "Leviton 42080-6xP"
+    }
+   ]
+  },
+  {
+   "id": "42080-6xs",
+   "name": "Wallplate 42080-6xS",
+   "kind": "faceplate",
+   "stencil": "Wallplates & Housings.vss",
+   "views": {
+    "front": "42080-6xS"
+   },
+   "models": [
+    {
+     "model": "42080-6xS",
+     "name": "Leviton 42080-6xS"
+    }
+   ]
+  },
+  {
+   "id": "42080-8xp",
+   "name": "Wallplate 42080-8xP",
+   "kind": "faceplate",
+   "stencil": "Wallplates & Housings.vss",
+   "views": {
+    "front": "42080-8xP"
+   },
+   "models": [
+    {
+     "model": "42080-8xP",
+     "name": "Leviton 42080-8xP"
+    }
+   ]
+  },
+  {
+   "id": "43080-1s1",
+   "name": "Wallplate 43080-1S1",
+   "kind": "faceplate",
+   "stencil": "Wallplates & Housings.vss",
+   "views": {
+    "front": "43080-1S1"
+   },
+   "models": [
+    {
+     "model": "43080-1S1",
+     "name": "Leviton 43080-1S1"
+    }
+   ]
+  },
+  {
+   "id": "43080-1s2",
+   "name": "Wallplate 43080-1S2",
+   "kind": "faceplate",
+   "stencil": "Wallplates & Housings.vss",
+   "views": {
+    "front": "43080-1S2"
+   },
+   "models": [
+    {
+     "model": "43080-1S2",
+     "name": "Leviton 43080-1S2"
+    }
+   ]
+  },
+  {
+   "id": "43080-1s3",
+   "name": "Wallplate 43080-1S3",
+   "kind": "faceplate",
+   "stencil": "Wallplates & Housings.vss",
+   "views": {
+    "front": "43080-1S3"
+   },
+   "models": [
+    {
+     "model": "43080-1S3",
+     "name": "Leviton 43080-1S3"
+    }
+   ]
+  },
+  {
+   "id": "43080-1s4",
+   "name": "Wallplate 43080-1S4",
+   "kind": "faceplate",
+   "stencil": "Wallplates & Housings.vss",
+   "views": {
+    "front": "43080-1S4"
+   },
+   "models": [
+    {
+     "model": "43080-1S4",
+     "name": "Leviton 43080-1S4"
+    }
+   ]
+  },
+  {
+   "id": "43080-1s6",
+   "name": "Wallplate 43080-1S6",
+   "kind": "faceplate",
+   "stencil": "Wallplates & Housings.vss",
+   "views": {
+    "front": "43080-1S6"
+   },
+   "models": [
+    {
+     "model": "43080-1S6",
+     "name": "Leviton 43080-1S6"
+    }
+   ]
+  },
+  {
+   "id": "43080-2s2",
+   "name": "Wallplate 43080-2S2",
+   "kind": "faceplate",
+   "stencil": "Wallplates & Housings.vss",
+   "views": {
+    "front": "43080-2S2"
+   },
+   "models": [
+    {
+     "model": "43080-2S2",
+     "name": "Leviton 43080-2S2"
+    }
+   ]
+  },
+  {
+   "id": "43080-2s4",
+   "name": "Wallplate 43080-2S4",
+   "kind": "faceplate",
+   "stencil": "Wallplates & Housings.vss",
+   "views": {
+    "front": "43080-2S4"
+   },
+   "models": [
+    {
+     "model": "43080-2S4",
+     "name": "Leviton 43080-2S4"
+    }
+   ]
+  },
+  {
+   "id": "43080-2s6",
+   "name": "Wallplate 43080-2S6",
+   "kind": "faceplate",
+   "stencil": "Wallplates & Housings.vss",
+   "views": {
+    "front": "43080-2S6"
+   },
+   "models": [
+    {
+     "model": "43080-2S6",
+     "name": "Leviton 43080-2S6"
+    }
+   ]
+  },
+  {
+   "id": "43080-2s8",
+   "name": "Wallplate 43080-2S8",
+   "kind": "faceplate",
+   "stencil": "Wallplates & Housings.vss",
+   "views": {
+    "front": "43080-2S8"
+   },
+   "models": [
+    {
+     "model": "43080-2S8",
+     "name": "Leviton 43080-2S8"
+    }
+   ]
+  },
+  {
+   "id": "80401-x",
+   "name": "Wallplate 80401-x",
+   "kind": "faceplate",
+   "stencil": "Wallplates & Housings.vss",
+   "views": {
+    "front": "80401-x"
+   },
+   "models": [
+    {
+     "model": "80401-x",
+     "name": "Leviton 80401-x"
+    }
+   ]
+  },
+  {
+   "id": "80409-x",
+   "name": "Wallplate 80409-x",
+   "kind": "faceplate",
+   "stencil": "Wallplates & Housings.vss",
+   "views": {
+    "front": "80409-x"
+   },
+   "models": [
+    {
+     "model": "80409-x",
+     "name": "Leviton 80409-x"
+    }
+   ]
+  },
+  {
+   "id": "41108-rx3",
+   "name": "Jack 41108-Rx3 / 41108-Rx8",
+   "kind": "jack",
+   "stencil": "Jacks and Connectors.vss",
+   "views": {
+    "front": "41108-Rx3"
+   },
+   "models": [
+    {
+     "model": "41108-Rx3",
+     "name": "Leviton 41108-Rx3"
+    },
+    {
+     "model": "41108-Rx8",
+     "name": "Leviton 41108-Rx8"
+    }
+   ]
+  },
+  {
+   "id": "41108-rx5",
+   "name": "Jack 41108-Rx5 / 5G108-Rx5",
+   "kind": "jack",
+   "stencil": "Jacks and Connectors.vss",
+   "views": {
+    "front": "41108-Rx5"
+   },
+   "models": [
+    {
+     "model": "41108-Rx5",
+     "name": "Leviton 41108-Rx5"
+    },
+    {
+     "model": "5G108-Rx5",
+     "name": "Leviton 5G108-Rx5"
+    }
+   ]
+  },
+  {
+   "id": "5g110-rx5",
+   "name": "Jack 5G110-Rx5 / 6110G-Rx6 / 61110-RX6",
+   "kind": "jack",
+   "stencil": "Jacks and Connectors.vss",
+   "views": {
+    "front": "5G110-Rx5"
+   },
+   "models": [
+    {
+     "model": "5G110-Rx5",
+     "name": "Leviton 5G110-Rx5"
+    },
+    {
+     "model": "6110G-Rx6",
+     "name": "Leviton 6110G-Rx6"
+    },
+    {
+     "model": "61110-RX6",
+     "name": "Leviton 61110-RX6"
+    }
+   ]
+  },
+  {
+   "id": "6a10g-10g",
+   "name": "Jack 6A10G-10G",
+   "kind": "jack",
+   "stencil": "Jacks and Connectors.vss",
+   "views": {
+    "front": "6A10G-10G"
+   },
+   "models": [
+    {
+     "model": "6A10G-10G",
+     "name": "Leviton 6A10G-10G"
+    }
+   ]
+  }
+ ],
+ "license": "Leviton Network Solutions Visio stencils, free download; no redistribution license found, so treated like HPE's: use in EDC drawings, never inside Plot."
+}

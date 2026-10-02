@@ -37,6 +37,7 @@ import {
 import { parseTypical } from "../document/typicals-parse.ts";
 import { parseWiring } from "../document/typical-wiring-parse.ts";
 import { parseCableTypes } from "../document/cable-types.ts";
+import { readVendorArt, vendorArtDir } from "./vendor-art.ts";
 
 /**
  * The EDC Typicals library file sits in the jobs root beside the job folders
@@ -120,6 +121,12 @@ export function plotLocalApi(): Plugin {
 
           if (req.method === "GET" && url === "/api/jobs-root") {
             sendJson(res, 200, { jobsRoot: root });
+            return;
+          }
+
+          if (req.method === "GET" && url === "/api/vendor-art") {
+            // Makers' stencil art, kept outside the repo (PLOT_VENDOR_ART); empty when unset.
+            sendJson(res, 200, { dir: vendorArtDir(), ...readVendorArt() });
             return;
           }
 

@@ -1,0 +1,101 @@
+{
+ "maker": "apc",
+ "makerName": "APC by Schneider Electric",
+ "archive": "one .vss per product, from the CAD link on each se.com product page",
+ "url": "https://www.se.com/us/en/download/doc-group-type/120245927022-CAD,+Drawings,+&+Curves/",
+ "license": "APC: 'All Visio stencils are released to the public for free' (se.com FAQ FA158609); no redistribution license found, so treated like HPE's: use in EDC drawings, never inside Plot.",
+ "scale": 8,
+ "looks": [
+  {
+   "id": "ar3100",
+   "name": "NetShelter SX 42U enclosure, 600 mm wide x 1070 mm deep",
+   "kind": "rack-cabinet",
+   "stencil": "AR3100.vss",
+   "published": {
+    "w": 23.62,
+    "h": 78.39,
+    "d": 42.13
+   },
+   "views": {
+    "front": "AR3100 - Front view",
+    "rear": "AR3100 - Rear View",
+    "side": "AR3100 - Side View w/ Side Panels",
+    "side-open": "AR3100 - Side View w/o Side Panels",
+    "top": "AR3100 - Top View",
+    "frame": "AR3100 - Frame Only"
+   },
+   "models": [
+    {
+     "model": "AR3100",
+     "name": "APC by Schneider Electric AR3100"
+    }
+   ]
+  },
+  {
+   "id": "ar3104",
+   "name": "NetShelter SX 24U enclosure, 600 mm wide x 1070 mm deep",
+   "kind": "rack-cabinet",
+   "stencil": "AR3104.vss",
+   "published": {
+    "w": 23.62,
+    "h": 47.17,
+    "d": 42.13
+   },
+   "views": {
+    "front": "AR3104 - Front View",
+    "rear": "AR3104 - Rear View",
+    "side": "AR3104 - Side View w/ Side Panels",
+    "side-open": "AR3104 - Side View w/o Side Panels",
+    "top": "AR3104 - Top View",
+    "frame": "AR3104 - Frame Only"
+   },
+   "models": [
+    {
+     "model": "AR3104",
+     "name": "APC by Schneider Electric AR3104"
+    }
+   ]
+  },
+  {
+   "id": "ar3300",
+   "name": "NetShelter SX 42U enclosure, 600 mm wide x 1200 mm deep",
+   "kind": "rack-cabinet",
+   "stencil": "AR3300.vss",
+   "published": {
+    "w": 23.62,
+    "h": 78.39,
+    "d": 47.24
+   },
+   "views": {
+    "front": "AR3300 - Front View",
+    "rear": "AR3300 - Rear View",
+    "side": "AR3300 - Side View",
+    "top": "AR3300 - Top View",
+    "frame": "AR3300 - Front View w/o Door"
+   },
+   "models": [
+    {
+     "model": "AR3300",
+     "name": "APC by Schneider Electric AR3300"
+    }
+   ]
+  },
+  {
+   "id": "ar203a",
+   "name": "NetShelter 4-post open frame rack 44U, #12-24 threaded holes",
+   "kind": "rack-open-frame",
+   "stencil": "AR203A.vss",
+   "views": {
+    "front": "AR203A - Front View",
+    "rear": "AR203A - Rear View",
+    "top": "AR203A - Top View"
+   },
+   "models": [
+    {
+     "model": "AR203A",
+     "name": "APC by Schneider Electric AR203A"
+    }
+   ]
+  }
+ ]
+}
