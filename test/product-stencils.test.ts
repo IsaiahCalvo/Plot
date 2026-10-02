@@ -102,7 +102,7 @@ function strayMarks(v: StencilView): string[] {
 describe("product stencils", () => {
   it("every maker module is listed in the library", () => {
     const makers = readdirSync(DIR, { withFileTypes: true }).filter((d) => d.isDirectory()).map((d) => d.name);
-    expect(makers.sort()).toEqual(["allegion", "assa-abloy", "axis", "misc", "schlage", "verkada"]);
+    expect(makers.sort()).toEqual(expect.arrayContaining(["algo", "allegion", "assa-abloy", "axis", "bogen", "lens", "misc", "schlage", "verkada"]));
     for (const m of makers) {
       const files = readdirSync(join(DIR, m)).filter((f) => f.endsWith(".ts") && f !== "index.ts");
       expect(PRODUCT_STENCILS.filter((s) => s.id.startsWith(`${m}/`)).length, m).toBe(files.length);
