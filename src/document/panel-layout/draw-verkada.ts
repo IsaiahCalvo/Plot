@@ -2,12 +2,17 @@ import type { PanelBuild } from "./build.ts";
 import { Ink, PT, W } from "./draw-kit.ts";
 import type { Key } from "./draw-key.ts";
 import { boardName, distributionName, verkadaBoxTag } from "./names.ts";
+import { boardPrims, boardTerminal } from "./board-art.ts";
+import { terminationRows } from "./terminals.ts";
+import { VERKADA_BOARD_ART } from "./verkada-board-art.ts";
 
 /**
  * A Verkada panel: each controller is a sealed box with its board, power
  * supply and battery inside (panel-layouts.md, question 1: draw the closed
- * box). Drawn as Verkada's outline with the battery in the bottom, the
- * position letter, and any outside lock power supply beside it.
+ * box). Drawn as the open box with Verkada's own board front inside at real
+ * size (verkada-board-art.ts, from Verkada's A&E "Access Control Panel"
+ * drawings), a dot on every screw a door lands on, the battery in the
+ * bottom, the position letter, and any outside lock power supply beside it.
  */
 
 const GAP_IN = 4;
@@ -43,28 +48,61 @@ export function drawVerkada(ink: Ink, build: PanelBuild, key: Key, zone: { x: nu
     const h = box.h * s;
     const y = top + (realH * s - h);
     if (box.kind === "board") {
-      ink.rect(x, y, w, h, W.frame);
-      const p = box.board.product;
-      ink.text(x + 0.12, y + 0.3, box.board.position, 14);
-      ink.boxWords(x, y + h * 0.15, w, h * 0.35, [verkadaBoxTag(build, box.board), `${boardName(build, box.board)}: ${p.model}`], PT.part);
-      ink.balloon(x + w / 2, y + h * 0.58, key.of(p, " (board, power supply and battery inside)"));
-      const battery = build.batteries.find((b) => b.maker === "Verkada" && (p.model === "AC42" ? b.ah < 10 : b.ah >= 10));
-      if (battery) {
-        const bw = battery.w * s;
-        const bh = battery.h * s;
-        const bx = p.model === "AC62" ? x + w - bw - 0.15 : x + (w - bw) / 2;
-        ink.rect(bx, y + h - bh - 0.12, bw, bh, W.thin, { dash: [3, 2] });
-        ink.balloon(bx + bw / 2, y + h - bh / 2 - 0.12, key.of(battery));
-      }
-      // Verkada's guides: 2 in clear on the left for the box's door.
-      if (p.model !== "AC12") {
-        ink.line(x - 2 * s, y + h + 0.15, x, y + h + 0.15, W.thin);
-        ink.text(x - s, y + h + 0.36, "2 in clear", PT.small, { anchor: "middle" });
-      }
+      drawBoard(ink, build, key, box.board, x, y, w, h, s);
     } else {
       supplyBox(ink, key, build, box.supply, x, y, w, h);
     }
     x += w + GAP_IN * s;
   }
   return top + realH * s + 0.5;
+}
+
+/** Board front inside the box: centered across, this far down from the top, inches (the AC12 is the whole unit). */
+const TOP_IN: Record<string, number> = { AC12: 0, AC42: 1.0, AC62: 1.6 };
+
+function drawBoard(ink: Ink, build: PanelBuild, key: Key, board: PanelBuild["boards"][number], x: number, y: number, w: number, h: number, s: number): void {
+  const p = board.product;
+  const art = VERKADA_BOARD_ART[p.model as keyof typeof VERKADA_BOARD_ART];
+  ink.rect(x, y, w, h, W.frame);
+  const words = [verkadaBoxTag(build, board), `${boardName(build, board)}: ${p.model}`];
+  if (art) {
+    const ax = x + (w - art.size[0] * s) / 2;
+    const ay = y + (TOP_IN[p.model] ?? 1) * s;
+    ink.prims.push(...boardPrims(art, ax, ay, s));
+    // A dot on every screw a door's home run lands on (the Termination Schedule's Panel column).
+    for (const landing of build.landings.filter((l) => l.board === board)) {
+      for (const row of terminationRows(landing)) {
+        const at = boardTerminal(art, row.panel, ax, ay, s);
+        if (at) ink.prims.push({ t: "circle", cx: at[0], cy: at[1], r: Math.max(0.025, 0.05 * s), sw: 0, fill: "#000000" });
+      }
+    }
+    // Words and key number in the box's open side beside the board, or under a box the board fills.
+    const side = (w - art.size[0] * s) / 2;
+    if (side > 0.9) {
+      ink.text(x + 0.12, y + 0.3, board.position, 14);
+      ink.boxWords(x + w - side, y + h * 0.1, side, h * 0.3, words, PT.part);
+      ink.balloon(x + w - side / 2, y + h * 0.45, key.of(p, " (board, power supply and battery inside)"));
+    } else {
+      ink.text(x - 0.25, y + 0.2, board.position, 14);
+      ink.boxWords(x, y + h + 0.05, w, 0.45, words, PT.part);
+      ink.balloon(x + w + 0.2, y + h * 0.5, key.of(p, " (board and power supply inside)"));
+    }
+  } else {
+    ink.text(x + 0.12, y + 0.3, board.position, 14);
+    ink.boxWords(x, y + h * 0.15, w, h * 0.35, words, PT.part);
+    ink.balloon(x + w / 2, y + h * 0.58, key.of(p, " (board, power supply and battery inside)"));
+  }
+  const battery = build.batteries.find((b) => b.maker === "Verkada" && (p.model === "AC42" ? b.ah < 10 : b.ah >= 10));
+  if (battery && p.model !== "AC12") {
+    const bw = battery.w * s;
+    const bh = battery.h * s;
+    const bx = p.model === "AC62" ? x + w - bw - 0.15 : x + (w - bw) / 2;
+    ink.rect(bx, y + h - bh - 0.12, bw, bh, W.thin, { dash: [3, 2] });
+    ink.balloon(bx + bw / 2, y + h - bh / 2 - 0.12, key.of(battery));
+  }
+  // Verkada's guides: 2 in clear on the left for the box's door.
+  if (p.model !== "AC12") {
+    ink.line(x - 2 * s, y + h + 0.15, x, y + h + 0.15, W.thin);
+    ink.text(x - s, y + h + 0.36, "2 in clear", PT.small, { anchor: "middle" });
+  }
 }
