@@ -37,9 +37,17 @@ Full glossary: `CONTEXT.md`. What an agent needs:
 | Checks | `check` (every wired Typical in a job), `spec check` (a wiring file), `part check` |
 | Wiring files | `spec presets`, `spec preset`, `spec from`, `spec render` |
 | Library | `library list`, `part show`, `part save`, `stencil list` |
-| Anything else | `actions` lists every desk action with its fields; `act <job> --action '<json>'` applies any of them |
+| Closets | `closet list`, `closet add`, `closet edit`, `closet delete`, `closet floor-rule`, `closet wall`, `sheet building`; a Device's own closet is `device set --closet "IDF 1"\|none` |
+| Riser (Section C) | `riser show`, `riser main`, `riser backbone add`, `riser backbone edit`, `riser backbone remove`, `riser systems` |
+| Plan extras | `pathway list`, `pathway add`, `pathway edit`, `pathway delete`, `device tag`, `matchline list`, `matchline add`, `matchline target` |
+| Schedules | `schedule list`, `schedule show <access\|camera\|cable\|av\|bom\|door\|camera-grid>`, `schedule sheets` |
+| Front of the set | `front show`, `front add`, `front set`, `front combine`, `front legend`, `front abbreviation`, `front revision` |
+| Panels (Section H) | `panel list`, `panel show`, `panel set`, `panel assign`; a door's Panel field is also `device set --panel ACP-1-01` |
+| Anything else | `actions` lists every desk action with its fields; `act <job> --action '<json>'` applies any of them (cable runs and equipment: `addEquipment`, `landRun`, `setRunLabel`, …) |
 
 Every write goes through the desk's own action door (`applyAction`), so a command can do nothing the desk cannot, and each command is **one undo step**. Inside `act` JSON use ids (`plot device list` shows them); everywhere else use the names on the drawing.
+
+Names the first-wave commands take: a closet by its name (`MDF`, `"IDF 2"`, or `"IDF 1, Gym"` on a campus); a backbone by `--from`/`--to` closets (`--number 2` for a second one between the same two); a pathway or match line by its Sheet and number (`B01/2`); a panel by its ACP tag. `plot device list` shows each Device's `closet` and why (`override`, `floor`, `nearest`). `plot actions` follows the `PlotAction` union itself, so a new action appears there the day it is added; `test/agent-cli-catalog.test.ts` fails if one is missing.
 
 ## The desk and the command line together
 
