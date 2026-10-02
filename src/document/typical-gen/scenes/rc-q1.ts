@@ -6,7 +6,7 @@ export const SCENE_RC_Q1: Scene = {
   source: "SE-011 Rev2 (Rock Center), page 98, column [58, 22, 378, 782] pt",
   size: [4.4444, 10.5556],
   title: [1.5631, 0.1738],
-  art: [{"part": "MK1", "box": [1.5372, 0.7477, 0.7128, 0.5186], "rot": 7, "hug": "bottom", "from": "raster"}],
+  art: [{"part": "MK1", "box": [1.5372, 0.7477, 0.7128, 0.5186], "rot": 7, "hug": "bottom", "from": "raster", "use": "axisTP3201rc"}],
   items: [
     ["p", "M2.2507 0.8236L1.5916 0.7427L1.5366 1.1903L2.1957 1.2713Z", 0, "#ffffff", {"tag": "artMask"}],
     ["a", 0],
