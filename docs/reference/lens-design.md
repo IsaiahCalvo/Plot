@@ -128,7 +128,7 @@ Counts follow a real 2026 EDC LENS IP design. Plot adds one row per placed devic
 | 1 | – power supply | Altronix AL400ULXB2 set to 12 V DC (about 4 A) | AC-fail and battery-fail relays used | High |
 | 1 | – battery | 12 V 9 Ah SLA ("8 hr plus") | | High |
 | 1 | – fuse block | CZH-LABS D-1384, 6 outputs, 3 A fuses | | High |
-| 1 | – notification server | Singlewire InformaCast Fusion server | Needs internet; firewall allows Fusion, no proxy/TLS intercept | High |
+| 1 | – notification server | Singlewire InformaCast Fusion server | Needs internet; firewall allows Fusion, no proxy/TLS intercept. Own AC adapter on the UPS, not on the 12 V supply | High |
 | 2 | – I/O | AtlasIED IP-1522LR | "AC Power and Battery", "Reset and Strobes" | High |
 | 1 | – I/O for Evacuate/Shelter | AtlasIED IP-1522LR | Only with a 4-button box | Medium |
 | 1 | – backup dialer | Viking K-202-DVA | Needs a POTS line or ATA port | High |
@@ -223,17 +223,22 @@ Medium. Vout's voltage is not in the datasheet; if it is missing, use a fused 12
 
 ## 8. Answer 5c: checks for Plot's circuit checker
 
-Default load values Plot should use until the real datasheets are in the parts library (all at 12 V DC):
+Load values Plot uses, all at 12 V DC. Updated 2026-10-02 from the makers' documents (links in Sources, "Load figures"):
 
-| Load | Default | Source | Confidence |
+| Load | Plot uses | Source | Confidence |
 |---|---|---|---|
-| Tomar RECT-16 | 0.80 A steady, 0.45 A flashing average | Tomar: 0.76 A steady at 12 V | High |
-| Tomar RECT-37 | 1.0 A steady, 0.5 A flashing average | larger lamp; Tomar RECT-13 is 0.45 A average; LENS IP note "up to 4 strobes" on a 4 A supply | Low, replace with datasheet |
-| InformaCast Fusion server | 1.0 A | guess from the 9 Ah / "8 hr plus" note | Low |
-| IP-1522LR on DC | 0.23 A max | AtlasIED datasheet | High |
-| K-202-DVA | 0.5 A max (adapter rating) | Viking | High |
-| STI Stopper LED | 0.03 A | family typical | Low |
+| Tomar RECT-37 (blue) | 0.79 A flashing (supply, fuse, battery, voltage drop); 1.53 A peak kept on the part | The RECT-37 housing holds Tomar's R37 LED lamp. Tomar R37 Revolution single-color warning light: "Single Color (50% Duty Cycle): 0.79 Amps", "Maximum Input Current: 1.53A at 12.8VDC" | High (figure), Medium (that EDC's LENSRECT37B is this lamp) |
+| Tomar RECT-16 (blue) | 0.76 A | Tomar RECT-16: "0.76 amps in steady burn at +12VDC" (0.41 A at 24 V). No flashing figure given | High |
+| InformaCast Fusion server | not on the 12 V supply | Singlewire IPTA-IFS appliance: "Level 6 AC-DC adapter", non-PoE LAN port. Plugs into the 1500 VA UPS | High |
+| IP-1522LR on DC | 0.233 A max each | AtlasIED ATS007164 data sheet: "PoE and/or 9-28 VDC", "Max Current 233 mA" | High |
+| K-202-DVA | 0.5 A (adapter rating, an upper bound) | Viking manual: "Power: 120V AC/12V DC 500 mA, UL listed adapter provided". No idle or dialing draw published | High (rating), Low (real draw is lower) |
+| Viking DNA-510 | not on the 12 V supply | Own 13.8 VAC 1.25 A adapter (demo wall, Viking manual) | High |
+| ATS EverAlert Integrator | not on the 12 V supply; output relay 1 A max | Quick start: "Power Supply AC-9VDC Wall Plug"; output relay "maximum switched current and carrying current of 1A" | High |
+| STI Stopper LED | 0.03 A (estimate) | STI data sheet gives only "12-24VAC/VDC LED"; no current | Low |
+| LENS-2 board | 0.25 A (estimate) | not published | Low |
 | PoE devices (button, Algo 8180, 1522LR) | 15.4 W each at the switch (802.3af) | IEEE | High |
+
+What the numbers mean for a job (80% rule): the LENS IP head end's fixed load is 0.97 A (two 1522LRs and the dialer), so its AL400ULXB2 (3.2 A usable) takes two RECT-37 (2.55 A, 64%); a third is 83%. The expansion's AL1012ULXB takes ten RECT-37 (7.9 A), three per ACM8 output. A LENS-2 (AL1012ULXB, 0.75 A fixed) takes nine, six per 5 A circuit. Battery on the default job (head end, expansion, 3 buttons, 6 strobes): (0.97 x 4 + 2.55 x 0.25) / 0.8 = 5.6 Ah, inside 9 Ah. EDC's 2026 design put six RECT-37 on the head end; at Tomar's figure that is 4.7 A of strobes on a 4 A supply, so Plot moves four of them to the expansion.
 
 | # | Check | Rule | Fail / warn |
 |---|---|---|---|
@@ -241,7 +246,7 @@ Default load values Plot should use until the real datasheets are in the parts l
 | 2 | PSU budget | Sum of steady loads on each supply ≤ 80% of rating (AL400ULXB2 4 A, AL1012ULXB 10 A). Strobes counted at steady current. | Fail > 100%, warn > 80%. |
 | 3 | Output / fuse budget | Each D-1384 output ≤ its fuse (3 A); each 1522LR relay ≤ 3 A and ≤ 24 V DC; each ACM8 output ≤ 2.5 A; EverAlert output ≤ 1 A. | Fail. |
 | 4 | Battery | Ah ≥ (standby A × 4 h + alarm A × 0.25 h) / 0.8. 9 Ah default. | Warn. (LENS is not a listed ECS, so 4 h, not NFPA's 24 h, is the default; say so on the sheet.) |
-| 5 | Strobe voltage drop | V drop = I × 2 × L × R. 18 AWG R = 6.39 Ω per 1,000 ft. Supply 13.8 V, strobe minimum 10.5 V (drop ≤ 3.3 V). At 1.0 A that is about 258 ft; at 0.8 A about 323 ft. | Warn > 250 ft, fail when drop > 3.3 V. Fix: 16/2, or a closer expansion. |
+| 5 | Strobe voltage drop | V drop = I × 2 × L × R. 18 AWG R = 6.39 Ω per 1,000 ft. Supply 13.8 V, strobe minimum 10.5 V (drop ≤ 3.3 V). At 0.79 A (RECT-37) that is about 327 ft; at 0.76 A (RECT-16) about 340 ft. | Warn > 250 ft, fail when drop > 3.3 V. Fix: 16/2, or a closer expansion. |
 | 6 | No daisy chain | Each strobe has its own home run to a LENS supply. | Fail (EDC rule). |
 | 7 | Strobe circuit assignment | Every strobe has a circuit (fuse + relay or ACM8 output, or LENS-2 A/B pair). LENS-2: ≤ 7 per circuit on the stock block. | Fail if unassigned; warn if > 7 on LENS-2. |
 | 8 | Strobe color and type | Blue by default; never clear (clear means fire); exterior strobes are outdoor rated with bezel. | Warn. |
@@ -271,5 +276,7 @@ EDC and ClickUp (read only, no names): LENS 3 COPS-grant quote with `LENS*` part
 EDC public: LENS brochure, LENS + OPTICS brochure, LENS package sheet (I, II, III), LENS IP page, emergency notification page, case study pages (one names blue strobes). Patent [US 9,553,992 B1](https://patents.google.com/patent/US9553992B1/en). Photos and `lens/DEEP-LENS.md`.
 
 Laws and standards: [Alyssa's Law NJ (Campus Safety)](https://www.campussafetymagazine.com/press-releases/alyssas-law-panic-alarms-n-j-schools/64020/); [NJ A764 bill text](https://legiscan.com/NJ/text/A764/2018); [SIA: three states join Alyssa's Law, Oct 2025](https://www.securityindustry.org/2025/10/06/three-states-join-the-nationwide-push-for-alyssas-law/); [CSE: ENS best practices for schools (NFPA 72 Ch 24, amber)](https://www.csemag.com/emergency-notification-systems-best-practices-for-specifying-in-schools/); [CSE: mass notification strobes](https://www.csemag.com/?p=4422); [blue lockdown lights (TBR News)](https://tbrnewsmedia.com/?p=36962).
+
+Load figures (2026-10-02): [Tomar R37 Revolution single-color warning light (0.79 A flashing, 1.53 A max at 12.8 VDC)](https://automotive.tomar.com/products/r37-revolution-series-single-color-warning-led-light); [Tomar RECT-37 replacement housing (holds the R37 LED lamp)](https://automotive.tomar.com/products/rect-37-replacement-housing); [Tomar R37 technical data](https://automotive.tomar.com/blogs/product-technical-data/tagged/r37-multifunction); [Tomar RECT-16 (0.76 A steady at 12 VDC)](https://automotive.tomar.com/products/rect-16); [Singlewire regulatory: InformaCast Fusion Server Appliance IPTA-IFS, AC-DC adapter](https://singlewire.com/regulatory); [AtlasIED IED1522LR data sheet ATS007164 (233 mA, PoE and/or 9-28 VDC)](https://atlasIED.com/ATS007164-IED1522LR-Data-Sheet.pdf); [Viking K-202-DVA manual (12 VDC 500 mA adapter)](https://vikingelectronics.com/wp-content/uploads/K-202-DVA.pdf); [Viking K-202-DVA product page](https://vikingelectronics.com/products/k-202-dva/); [EverAlert Integrator quick start (9 VDC wall plug, 1 A output relay)](https://www.american-time.com/wp-content/uploads/2021/08/INST-EAI-EverAlert-Integrator-QuickStart.pdf); [STI Stopper Station data sheet (LED 12-24 VAC/VDC, no current)](https://cbdigitaletl-prod.s3.amazonaws.com/products-pdf/5190_10_STI%20Stopper%20Station%20Series%20Data%20Sheet.pdf).
 
 Makers: [Tomar RECT-16 specs](https://automotive.tomar.com/products/rect-16); [Tomar RECT-37 housing](https://automotive.tomar.com/products/rect-37-replacement-housing); [AtlasIED IED1522LR datasheet](https://atlasIED.com/ATS007164-IED1522LR-Data-Sheet.pdf); [AtlasIED IP-1522LR](https://api.atlasied.com/ip-1522lr); [CyberData 011049](https://www.cyberdata.net/products/011049-sip-call-button); [STI SS2424LD-EN](https://firealarm.com/product/sti-ss2424ld-en/); [Viking K-202-DVA](https://vikingelectronics.com/products/k-202-dva/); [Viking DNA-510 manual](https://www.ipphone-warehouse.com/content/pdf/viking/viking-dna-510-product-manual.pdf); [American Time INST-3394 STI to EverAlert](https://www.american-time.com/wp-content/uploads/2023/06/INST-3394-Wiring-Instructionsfor-STI-Lockdown-Button.pdf); [EverAlert Integrator quick start](https://www.american-time.com/wp-content/uploads/2021/08/INST-EAI-EverAlert-Integrator-QuickStart.pdf); [EverAlert long-distance note](https://www.american-time.com/wp-content/uploads/2023/08/EverAlert-Long-Distance-Integrator-Connections-with-Relay.pdf); [Algo InformaCast / DialCast guide](https://docs.algosolutions.com/docs/singlewire-informacast-integration-guide.md); [Visiplex VNS5100 (asmag)](https://www.asmag.com/product_detail.aspx?id=19762).

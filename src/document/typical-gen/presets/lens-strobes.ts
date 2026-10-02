@@ -42,7 +42,7 @@ export const LENS_X5: TypicalSpec = landed({
     heading: "Notes:",
     paragraphs: [
       ...STROBE_NOTES("the LENS IP head end", "STB"),
-      "6. Relay 1 and its D-1384 fuse carry 3 A at most: three RECT-37 strobes (1.0 A each, an estimate until Tomar's sheet is in). The head-end supply is 4 A; more strobes go on a LENS expansion (Type X6).",
+      "6. A RECT-37 draws 0.79 A flashing (Tomar). Relay 1 and its D-1384 fuse carry 3 A: three strobes at most. The head end's 4 A supply also feeds the I/O modules and the dialer, so it takes two strobes at 80%; more go on a LENS expansion (Type X6).",
     ],
   },
   circuitExceptions: [switchedOn("STB", "+", "The strobe")],
@@ -70,7 +70,7 @@ export const LENS_X6: TypicalSpec = landed({
     heading: "Notes:",
     paragraphs: [
       ...STROBE_NOTES("the LENS expansion", "STB"),
-      "6. Set each ACM8 output used for strobes to fail-secure (power on when triggered). Each output takes 2.5 A, the ACM8 10 A in all, the AL1012ULXB 10 A: keep the strobes at 80% (8 A) or less.",
+      "6. Set each ACM8 output used for strobes to fail-secure (power on when triggered). Each output takes 2.5 A (three RECT-37 at 0.79 A), the AL1012ULXB 10 A: keep the strobes at 80% (8 A), ten RECT-37, or less.",
       "7. Exterior strobes: outdoor rated with the bezel, wet-rated cable in raceway.",
     ],
   },

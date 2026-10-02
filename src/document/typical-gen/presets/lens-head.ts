@@ -9,7 +9,20 @@ import { LENS_LEGEND, ROOM, cable, inner, jump, landed } from "./lens-kit.ts";
  * drives the ATS integrator (relay 1) and the dialer (relay 2).
  */
 
-const HEAD_VIEW = { mount: "backboard" as const, caption: "LENS IP Head End - Backboard Elevation", widthIn: 60 };
+/**
+ * The LENS IP cabinet's boards as EDC's demo wall has them (lens-demo-wall.md
+ * 2): supply and fuse block on top, the Fusion server and the two I/O modules
+ * on the DIN rail, the dialer, the 9 Ah battery at the bottom. Sizes from the
+ * makers' sheets (Fusion server 4.6 x 4.4 in, Singlewire). Each detail draws
+ * its own parts bold, the rest thin.
+ */
+const HEAD_LAYOUT = [
+  [{ part: "PSU", words: "AL400ULXB2", w: 9, h: 4.5 }, { part: "FB", words: "D-1384", w: 4.5, h: 3 }],
+  [{ words: "Fusion Server", w: 4.6, h: 4.4 }, { part: "IO1", words: "IP-1522LR #1", w: 3.5, h: 4.4 }, { words: "IP-1522LR #2", w: 3.5, h: 4.4 }],
+  [{ part: "DLR", words: "K-202-DVA", w: 6, h: 4.5 }],
+  [{ words: "12 V 9 Ah Battery", w: 6, h: 3.7 }],
+];
+const HEAD_VIEW = { mount: "cabinet" as const, caption: "LENS IP Head End - Front Elevation, Door Removed", widthIn: 60, layout: HEAD_LAYOUT };
 const HEAD_LEGEND = ["Cable Label:", "yy-Cabinet Number", "zz-Device Number"];
 
 export const LENS_X7: TypicalSpec = landed({
