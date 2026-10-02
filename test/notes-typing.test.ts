@@ -3,9 +3,9 @@ import { mkdtempSync } from "node:fs";
 import { createServer } from "node:net";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { chromium, type Browser, type Page } from "playwright";
-import { openApp, reloadApp, warmApp } from "./walk-page.ts";
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { chromium, type Browser, type BrowserContext, type Page } from "playwright";
+import { openApp, warmApp } from "./walk-page.ts";
 
 
 type Server = { baseUrl: string; stop: () => Promise<void> };
@@ -56,7 +56,7 @@ async function startServer(): Promise<Server> {
     child = null;
   };
   try {
-    await waitForApi(baseUrl, 60_000);
+    await waitForApi(baseUrl, 180_000);
   } catch (error) {
     await stop();
     throw error;
@@ -69,10 +69,7 @@ async function startServer(): Promise<Server> {
  * swallowed them), and the Notes list types like a list in Word: Enter makes
  * the next note, Backspace on an empty one removes it, the arrows walk it.
  */
-async function openSheetWithNotes(page: Page, baseUrl: string): Promise<void> {
-  await openApp(page, baseUrl);
-  await page.evaluate(() => sessionStorage.clear());
-  await reloadApp(page);
+async function openSheetWithNotes(page: Page): Promise<void> {
   await page.click("[data-empty-create]");
   await page.fill("#job-folder", `notes-${Date.now()}`);
   await page.click("#create");
@@ -90,12 +87,28 @@ const onPaper = (page: Page): Promise<string[]> =>
 describe("typing Notes", () => {
   let server: Server;
   let browser: Browser;
+  let context: BrowserContext;
+  let page: Page;
 
   beforeAll(async () => {
     server = await startServer();
     browser = await chromium.launch({ channel: "chrome" }).catch(() => chromium.launch());
-    await warmApp(browser, server.baseUrl);
+    context = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+    await warmApp(context, server.baseUrl);
   }, 240_000);
+
+  // Loading the app is not what these tests time. On a loaded machine one
+  // load took 25 s, and each test used to load twice (open, then reload to
+  // clear sessionStorage, which a new tab never has) inside its own 60 s.
+  // The load runs here, on the hook's clock, until the app says it booted.
+  beforeEach(async () => {
+    page = await context.newPage();
+    await openApp(page, server.baseUrl);
+  }, 240_000);
+
+  afterEach(async () => {
+    await page?.close();
+  });
 
   afterAll(async () => {
     await browser?.close();
@@ -103,8 +116,7 @@ describe("typing Notes", () => {
   });
 
   it("keeps spaces in the Notes list and on the paper", async () => {
-    const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
-    await openSheetWithNotes(page, server.baseUrl);
+    await openSheetWithNotes(page);
     await page.click(".left-panel [data-nl-text] >> nth=0");
     await page.keyboard.type("a b");
     await expect.poll(() => listed(page), { timeout: 10_000 }).toEqual(["a b"]);
@@ -120,12 +132,10 @@ describe("typing Notes", () => {
       return event.defaultPrevented;
     });
     expect(prevented).toBe(false);
-    await page.close();
   }, 60_000);
 
   it("Enter adds the next note, Backspace on an empty one removes it, arrows move", async () => {
-    const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
-    await openSheetWithNotes(page, server.baseUrl);
+    await openSheetWithNotes(page);
     await page.click(".left-panel [data-nl-text] >> nth=0");
     await page.keyboard.type("First note");
     await page.keyboard.press("Enter");
@@ -146,6 +156,5 @@ describe("typing Notes", () => {
     await page.mouse.click(frame!.x + frame!.width * 0.5, frame!.y + frame!.height * 0.4);
     await page.waitForFunction(() => document.querySelectorAll("[data-marker-id]").length === 2);
     await expect.poll(() => page.evaluate(() => [...document.querySelectorAll("[data-marker-id] [data-marker-number]")].map((t) => t.textContent)), { timeout: 10_000 }).toEqual(["1", "1"]);
-    await page.close();
   }, 60_000);
 });

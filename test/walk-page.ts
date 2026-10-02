@@ -1,4 +1,4 @@
-import type { Browser, Page } from "playwright";
+import type { Browser, BrowserContext, Page } from "playwright";
 
 /**
  * Loading the app in a browser walk, by the app's own word that it is ready.
@@ -32,9 +32,10 @@ export async function reloadApp(page: Page): Promise<void> {
 
 /**
  * Build the page once before the tests, so the first test does not pay for
- * Vite's first transform of every module inside its own time limit.
+ * Vite's first transform of every module inside its own time limit. Warm the
+ * context the tests open their pages in, and they reuse its HTTP cache too.
  */
-export async function warmApp(browser: Browser, baseUrl: string): Promise<void> {
+export async function warmApp(browser: Browser | BrowserContext, baseUrl: string): Promise<void> {
   const page = await browser.newPage();
   await openApp(page, baseUrl);
   await page.close();
