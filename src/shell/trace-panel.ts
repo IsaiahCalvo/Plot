@@ -2,7 +2,7 @@ import type { PlotAction } from "../document/model.ts";
 import type { Sheet } from "../document/sheet.ts";
 import { POLYLINE_FILLS, type PolylineFill, type Shape } from "../document/shapes.ts";
 import { axisWords, sheetAxisDeg, traceOf } from "../document/trace.ts";
-import { setMatchMode, setTraceMode } from "../sheet/draw-ui.ts";
+import { armTraceOnNextTool, setMatchMode, setTraceMode } from "../sheet/draw-ui.ts";
 import type { PickItem } from "../document/select.ts";
 
 import { paintCommandPrompt } from "./command-bar.ts";
@@ -112,6 +112,7 @@ export function startTrace(sheetAxis: number | null): boolean {
   if (!button || button.disabled) {
     return false;
   }
+  armTraceOnNextTool(sheetAxis);
   button.click();
   setTraceMode(true, sheetAxis);
   paintCommandPrompt(document, "polygon", 0);

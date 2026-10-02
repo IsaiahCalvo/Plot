@@ -7,6 +7,8 @@ import { specGaps } from "../src/document/spec-facts.ts";
 import { panelJob } from "../src/document/panel-layout/index.ts";
 import { modelProblems } from "../src/document/links/document.ts";
 import { cableTag } from "../src/document/links/resolve.ts";
+import { armTraceOnNextTool, isTraceMode, takeTraceArming } from "../src/sheet/draw-ui.ts";
+import { renderSelectionSectionHtml } from "../src/shell/selection-panel.ts";
 import { checkCircuit } from "../src/document/circuit/check.ts";
 import { LENS_TYPICALS } from "../src/document/typical-gen/presets/lens-index.ts";
 import { systemChecks } from "../src/document/systems/index.ts";
@@ -129,5 +131,21 @@ describe("checker steps name an in-cabinet wire plainly", () => {
     const steps = LENS_TYPICALS.flatMap((spec) => checkCircuit(spec).problems.flatMap((p) => p.steps));
     expect(steps.length).toBeGreaterThan(0);
     expect(steps.filter((s) => /\( /.test(s))).toEqual([]);
+  });
+});
+
+describe("Trace's Next shape says what Trace draws", () => {
+  it("shows black 0.03 in while tracing, and Polygon's own paint after a plain dock click", () => {
+    const doc = newProjectDocument({ name: "Trace" });
+    const sheet = doc.sections.find((s) => s.letter === "B")!.sheets[0]!;
+    armTraceOnNextTool(null);
+    takeTraceArming();
+    expect(isTraceMode()).toBe(true);
+    const tracing = renderSelectionSectionHtml({ document: doc, sheet, tool: "polygon" });
+    expect(tracing).toContain("Trace draws the outline in black");
+    expect(tracing).not.toContain("data-toolset-save");
+    takeTraceArming();
+    expect(isTraceMode()).toBe(false);
+    expect(renderSelectionSectionHtml({ document: doc, sheet, tool: "polygon" })).toContain('data-next-paint="color"');
   });
 });

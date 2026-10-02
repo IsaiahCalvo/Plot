@@ -1143,6 +1143,20 @@ export function setTraceMode(on: boolean, sheetAxis: number | null = null): void
 /** The Sheet's axis when Trace started, for the first prompt before the pointer moves. */
 let traceStartAxis: number | null = null;
 
+/** Trace arms Polygon through the dock; the dock's click then turns Trace on, not off, so the panel paints for Trace. */
+let traceArming: { readonly axis: number | null } | null = null;
+
+export function armTraceOnNextTool(axis: number | null): void {
+  traceArming = { axis };
+}
+
+/** A dock click: the plain tool, unless Trace is arming it. */
+export function takeTraceArming(): void {
+  const arming = traceArming;
+  traceArming = null;
+  setTraceMode(arming !== null, arming?.axis ?? null);
+}
+
 export function isTraceMode(): boolean {
   return traceMode;
 }

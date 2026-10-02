@@ -1,4 +1,5 @@
 import { zoneRoomsOf } from "../document/auto-location.ts";
+import { isTraceMode, TRACE_STROKE } from "../sheet/draw-ui.ts";
 import { derivedRooms } from "../sheet/derived-rooms.ts";
 import { alignButtonsHtml } from "../sheet/edit-bar.ts";
 import { layerSelectHtml } from "../sheet/layer-move.ts";
@@ -1061,9 +1062,15 @@ export function renderSelectionSectionHtml(input: { document: PlotDocument; shee
     body = sheetSettingsBody(input.document, sheet);
   } else if (input.tool !== "select" && input.tool !== "erase" && input.tool !== "trim" && input.tool !== "lasso") {
     installToolPaintListeners();
-    const next = isPaintTool(input.tool) ? nextPaintRowsHtml(input.tool) : renderStrokeFieldsHtml(defaultStroke());
+    // Trace draws its outline in black whatever Polygon's own paint is (draw-ui.ts TRACE_STROKE).
+    const tracing = input.tool === "polygon" && isTraceMode();
+    const next = tracing
+      ? `${row("Color", stat("Black"))}${row("Stroke", stat(`${num(TRACE_STROKE.weightIn)} in`))}<p class="pp-note">Trace draws the outline in black. Polygon keeps its own color for your other shapes.</p>`
+      : isPaintTool(input.tool)
+        ? nextPaintRowsHtml(input.tool)
+        : renderStrokeFieldsHtml(defaultStroke());
     body = wallToolBody(input.tool) ?? section("next", "Next shape", next);
-    if (isPaintTool(input.tool)) body += toolSetsSectionHtml(input.tool);
+    if (isPaintTool(input.tool) && !tracing) body += toolSetsSectionHtml(input.tool);
   } else {
     body = sheetSettingsBody(input.document, sheet);
     if (input.tool === "select") body += toolSetsSectionHtml(input.tool);

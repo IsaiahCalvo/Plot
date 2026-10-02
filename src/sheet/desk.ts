@@ -61,7 +61,7 @@ import {
   currentDrawSession,
   drawHint,
   finishDraw,
-  setTraceMode,
+  takeTraceArming,
   setMatchMode,
   isDrawTool,
   resetDrawSession,
@@ -2009,7 +2009,7 @@ export function bindDesk(input: {
     button.addEventListener("click", () => {
       const tool = button.dataset.deskTool;
       // A tool picked from the dock is the plain tool; Trace arms Polygon itself after this.
-      setTraceMode(false);
+      takeTraceArming();
       setMatchMode(null);
       if (tool === "select" || tool === "erase" || tool === "trim" || tool === "offset" || tool === "fillet" || tool === "chamfer" || tool === "rotate" || tool === "move" || tool === "copy" || tool === "scale" || tool === "mirror" || tool === "array" || tool === "dimension" || tool === "measure" || tool === "opening" || tool === "zone" || isDrawTool(tool ?? "")) {
         if (tool !== input.tool) {
