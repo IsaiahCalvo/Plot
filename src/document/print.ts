@@ -54,7 +54,7 @@ import { isDetailSheet } from "./detail-sheets.ts";
 import { drawFrontSheet } from "./print-front.ts";
 import { isFrontSheet } from "./front-sheets.ts";
 import type { FrontHost } from "./front-data.ts";
-import type { FrontMatter, SetIssue } from "./front-matter.ts";
+import { jobNumberLine, type FrontMatter, type SetIssue } from "./front-matter.ts";
 import type { CableType } from "./cable-types.ts";
 import type { Typical } from "./typicals.ts";
 import type { TagStyle } from "./typical-actions.ts";
@@ -171,6 +171,7 @@ function drawTitleBlock(page: PdfPageBuilder, document: PrintDocument, sheet: Sh
     companyPhone: tb.companyPhone,
     companySite: tb.companySite,
     legalLine: tb.legalLine,
+    jobNumber: jobNumberLine(document),
   });
 }
 
