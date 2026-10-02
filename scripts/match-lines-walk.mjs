@@ -76,10 +76,10 @@ async function checkIssue(ctx, page, file) {
   }
   ctx.report("issue-writes-pdf", Boolean(pdf), { pdf });
   if (!pdf) return;
-  // A vertical label reads out one word per line; the em dash prints as itself.
+  // One label, printed once as Schneider does; the em dash prints as itself.
   const text = execFileSync("pdftotext", ["-f", "1", "-l", "1", "-raw", pdf, "-"]).toString("utf8");
   const labels = text.match(/MATCH\s+LINE\s+—\s+SEE\s+B02/g) ?? [];
-  ctx.report("pdf-has-label-door-and-room", labels.length === 2 && /^104A$/m.test(text) && /^104$/m.test(text), { labels: labels.length });
+  ctx.report("pdf-has-label-door-and-room", labels.length === 1 && /^104A$/m.test(text) && /^104$/m.test(text), { labels: labels.length });
   const out = path.join(outDir, `${ctx.label}-issued-b01`);
   execFileSync("pdftoppm", ["-r", "100", "-f", "1", "-l", "1", "-png", "-singlefile", pdf, out]);
   execFileSync("pdftoppm", ["-r", "400", "-f", "1", "-l", "1", "-png", "-singlefile", "-x", "200", "-y", "6000", "-W", "2400", "-H", "1800", pdf, `${out}-room`]);
