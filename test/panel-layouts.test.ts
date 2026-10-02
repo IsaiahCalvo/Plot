@@ -38,7 +38,9 @@ describe("panel layouts come from the job's doors", () => {
     expect(build.supplies.map((s) => s.product.model)).toEqual(["AL600ULACM", "AL400ULPD8"]);
     expect(build.landings.every((l) => l.lockOutput !== null)).toBe(true);
     const rows = powerBudget(build);
-    expect(rows.map((r) => r.supply)).toEqual([`LPS1-${build.panel.tag}`, `DPS1-${build.panel.tag}`]);
+    // Schneider's names: LPS1-1-01 for ACP-1-01's lock supply (Columbia SEC-J01 rule XX#-YY-ZZ).
+    const sfx = build.panel.tag.replace(/^ACP-/, "");
+    expect(rows.map((r) => r.supply)).toEqual([`LPS1-${sfx}`, `DPS1-${sfx}`]);
     expect(rows[1]!.totalMa).toBeGreaterThan(0);
   });
 

@@ -1,6 +1,7 @@
 import type { PanelBuild, PlacedBoard } from "./build.ts";
 import { Ink, PT, W } from "./draw-kit.ts";
 import type { Key } from "./draw-key.ts";
+import { supplyBox } from "./draw-verkada.ts";
 
 /**
  * A backplate panel (Mercury in an Altronix Trove, i-PRO in a LifeSafety
@@ -40,8 +41,11 @@ export function drawEnclosure(ink: Ink, build: PanelBuild, key: Key, zone: Zone)
   const door = build.boards.filter((b) => b.where === "door");
   const views = door.length > 0 ? 2 : 1;
   const gap = 1;
-  const s = Math.min((zone.w - gap * (views - 1)) / (enc.w * views), (zone.h - 0.6) / enc.h, 0.5);
-  const total = enc.w * s * views + gap * (views - 1);
+  // Supplies in their own boxes hang to the right, 4 in apart.
+  const outside = build.supplies.filter((one) => one.outside);
+  const outW = outside.reduce((sum, one) => sum + one.product.w + 4, 0);
+  const s = Math.min((zone.w - gap * (views - 1)) / (enc.w * views + outW), (zone.h - 0.6) / enc.h, 0.5);
+  const total = enc.w * s * views + gap * (views - 1) + outW * s;
   let x = zone.x + (zone.w - total) / 2;
   const y = zone.y + 0.5;
   const encKey = key.of(enc);
@@ -68,7 +72,7 @@ export function drawEnclosure(ink: Ink, build: PanelBuild, key: Key, zone: Zone)
   let sy = 1;
   const left = 0.5 + TROUGH + 0.5;
   const colW = 7;
-  for (const supply of build.supplies) {
+  for (const supply of build.supplies.filter((one) => !one.outside)) {
     const h = Math.min(supply.product.h, 7);
     ink.rect(inX(left), inY(sy), colW * s, h * s, W.box);
     ink.boxWords(inX(left), inY(sy), colW * s, h * s * 0.6, [supply.tag, supply.product.model], PT.part);
@@ -84,7 +88,7 @@ export function drawEnclosure(ink: Ink, build: PanelBuild, key: Key, zone: Zone)
     ink.boxWords(inX(px), inY(py), colW * s, h * s * 0.6, [part.description], PT.small);
     ink.balloon(inX(px + colW / 2), inY(py + h * 0.78), key.of(part));
   });
-  if (build.others.length > 0) {
+  if (build.family === "lens" && build.others.length > 0) {
     ink.text(x + (enc.w * s) / 2, y - 0.08, "To be confirmed: names only, no LENS build photo yet", PT.body, { anchor: "middle", italic: true });
   }
   // Boards in two columns, then the terminal strip.
@@ -109,5 +113,12 @@ export function drawEnclosure(ink: Ink, build: PanelBuild, key: Key, zone: Zone)
   ink.text(bz.x + bz.w + 0.2, bz.y + bz.h / 2 + 0.05, "4.00", PT.small);
   ink.balloon(inX(0.5) + 0.18, inY(enc.h) - 0.18, encKey, PT.small);
   if (build.batteries.length > 0) key.of(build.batteries[0]!, ` (${build.batteries.length})`);
+  let ox = x + enc.w * s + 4 * s;
+  for (const one of outside) {
+    const w = one.product.w * s;
+    const h = one.product.h * s;
+    supplyBox(ink, key, build, one, ox, y + enc.h * s - h, w, h);
+    ox += w + 4 * s;
+  }
   return y + enc.h * s + 0.4;
 }

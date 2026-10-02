@@ -10,12 +10,24 @@ import type { Key } from "./draw-key.ts";
  */
 
 const GAP_IN = 4;
-const LPS = { w: 12, h: 15.5 };
+
+/** A supply in its own box: the board at the top, the battery space hatched below. Shared with the backplate panels. */
+export function supplyBox(ink: Ink, key: Key, build: PanelBuild, supply: PanelBuild["supplies"][number], x: number, y: number, w: number, h: number): void {
+  const sp = supply.product;
+  ink.rect(x, y, w, h, W.frame);
+  ink.rect(x + w * 0.15, y + h * 0.08, w * 0.7, h * 0.4, W.box);
+  ink.boxWords(x + w * 0.15, y + h * 0.08, w * 0.7, h * 0.3, [supply.tag, sp.model], PT.part);
+  ink.balloon(x + w / 2, y + h * 0.4, key.of(sp));
+  const bz = { x: x + w * 0.08, y: y + h * 0.62, w: w * 0.84, h: h * 0.3 };
+  ink.hatch(bz.x, bz.y, bz.w, bz.h);
+  ink.rect(bz.x, bz.y, bz.w, bz.h, W.thin);
+  ink.balloon(bz.x + bz.w / 2, bz.y + bz.h / 2, key.of(build.batteries.find((b) => b.maker !== "Verkada") ?? { maker: "", description: "Battery", model: "" }, " (two)"));
+}
 
 export function drawVerkada(ink: Ink, build: PanelBuild, key: Key, zone: { x: number; y: number; w: number; h: number }): number {
   const boxes = [
     ...build.boards.map((b) => ({ w: b.product.w, h: b.product.h, kind: "board" as const, board: b })),
-    ...build.supplies.map((s) => ({ w: LPS.w, h: LPS.h, kind: "lps" as const, supply: s })),
+    ...build.supplies.map((s) => ({ w: s.product.w, h: s.product.h, kind: "lps" as const, supply: s })),
   ];
   const realW = boxes.reduce((s, b) => s + b.w, 0) + GAP_IN * (boxes.length - 1);
   const realH = Math.max(...boxes.map((b) => b.h));
@@ -27,8 +39,8 @@ export function drawVerkada(ink: Ink, build: PanelBuild, key: Key, zone: { x: nu
     const w = box.w * s;
     const h = box.h * s;
     const y = top + (realH * s - h);
-    ink.rect(x, y, w, h, W.frame);
     if (box.kind === "board") {
+      ink.rect(x, y, w, h, W.frame);
       const p = box.board.product;
       ink.text(x + 0.12, y + 0.3, box.board.position, 14);
       ink.boxWords(x, y + h * 0.15, w, h * 0.35, [`${p.model}`, build.panel.tag], PT.part);
@@ -47,15 +59,7 @@ export function drawVerkada(ink: Ink, build: PanelBuild, key: Key, zone: { x: nu
         ink.text(x - s, y + h + 0.36, "2 in clear", PT.small, { anchor: "middle" });
       }
     } else {
-      const sp = box.supply.product;
-      ink.rect(x + w * 0.15, y + h * 0.08, w * 0.7, h * 0.4, W.box);
-      ink.boxWords(x + w * 0.15, y + h * 0.08, w * 0.7, h * 0.3, [box.supply.tag, sp.model], PT.part);
-      ink.balloon(x + w / 2, y + h * 0.4, key.of(sp));
-      const bz = { x: x + w * 0.08, y: y + h * 0.62, w: w * 0.84, h: h * 0.3 };
-      ink.hatch(bz.x, bz.y, bz.w, bz.h);
-      ink.rect(bz.x, bz.y, bz.w, bz.h, W.thin);
-      ink.balloon(bz.x + bz.w / 2, bz.y + bz.h / 2, key.of(build.batteries.find((b) => b.maker !== "Verkada") ?? { maker: "", description: "Battery", model: "" }, " (two)"));
-      ink.balloon(x + 0.18, y + h - 0.18, key.of({ maker: sp.maker, description: "Enclosure for the lock power supply", model: "" }), PT.small);
+      supplyBox(ink, key, build, box.supply, x, y, w, h);
     }
     x += w + GAP_IN * s;
   }

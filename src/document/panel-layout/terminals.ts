@@ -9,12 +9,27 @@ import type { Landing } from "./build.ts";
  * two inputs and the lock output are filled in by cable code and colour.
  */
 
-const MERCURY: Record<string, Record<string, string>> = {
-  L1: { White: "D0/TR+", Green: "D1/TR-", Red: "VO", Black: "GND" },
-  L5: { Red: "VO", Black: "GND", Green: "D0/TR+", White: "D1/TR-", Orange: "LED", Brown: "BZR" },
-  L3: { Red: "IN DC", Black: "IN DC RTN", White: "IN DC", Green: "IN DC RTN" },
-  L2: { White: "IN REX", Green: "IN REX RTN" },
-};
+/** Mercury pins as printed (PLT-05244 p7, PLT-05248 p4): D0 pairs with TR-, D1 with TR+. Inputs by door: IN(2n-1) contact, IN(2n) REX. */
+function mercury(code: string, color: string, port: number): string | undefined {
+  const dc = `IN${2 * port - 1}`, rex = `IN${2 * port}`;
+  const map: Record<string, Record<string, string>> = {
+    L1: { White: "D1/CLK/TR+", Green: "D0/DAT/TR-", Red: "VO", Black: "GND" },
+    L5: { Red: "VO", Black: "GND", Green: "D0/DAT/TR-", White: "D1/CLK/TR+", Orange: "LED", Brown: "BZR" },
+    L3: { Red: dc, Black: dc, White: dc, Green: dc },
+    L2: { White: rex, Green: rex },
+  };
+  return map[code]?.[color];
+}
+
+/** AMAG per-door words as LifeSafety Power's AMAG ProWire companion draws the 8DBC (P03-063 p14-16): READER, DOOR I/P. */
+function amag(code: string, color: string): string | undefined {
+  const map: Record<string, Record<string, string>> = {
+    L1: { Red: "12V", Black: "0V", White: "TX+", Green: "TX-" },
+    L3: { Red: "DR+", Black: "DR-", White: "DR+", Green: "DR-" },
+    L2: { White: "EX+", Green: "EX-" },
+  };
+  return map[code]?.[color];
+}
 
 /** "−" for a printed minus, as the sheets write it. */
 const sign = (s: string): string => s.replace(/-(?=$| \()/, "−");
@@ -31,7 +46,7 @@ export function panelTerminal(spec: TypicalSpec, landing: Landing, cable: CableS
   const named = cable.homeTerminals?.[k.color];
   if (named) return /AUX|FAI/.test(named) ? sign(named) : `${port} ${sign(named)}`.trim();
   if (!board || board.product.maker === "Verkada") return null;
-  const mapped = MERCURY[cable.code]?.[k.color];
+  const mapped = board.product.maker === "AMAG" ? amag(cable.code, k.color) : mercury(cable.code, k.color, landing.port);
   if (mapped) return `${port} ${mapped}`;
   // REX power on a Mercury panel comes from the board supply.
   if (cable.code === "L2" && /red|black/i.test(k.color)) return `DPS1 ${/red/i.test(k.color) ? "+" : "−"} 12 VDC`;

@@ -1,0 +1,93 @@
+import type { PanelBuild, PlacedSupply } from "./build.ts";
+import type { Table } from "./draw-kit.ts";
+import { boardName, distributionName } from "./names.ts";
+
+/**
+ * Section H01 as Schneider prints it (SE-011 SEC-H01 and H02, Columbia and
+ * Galaxy SEC-I): one row per board, then one per power supply board, then one
+ * per distribution board. Fire alarm tie-in and the DIP switch and jumper
+ * settings come from the makers' guides (docs/reference/products/
+ * closet-gear-sources.md): the Altronix ACM8's SW1 to SW8 (OFF = the output
+ * drops on a fire alarm), the supply boards' SW1 voltage switch, Verkada's
+ * FAI, LifeSafety's FAI on the FPO, the MR52's address switches S1 to S5.
+ */
+
+export type DetailOf = (build: PanelBuild) => string;
+
+const where = (b: PanelBuild) => b.panel.room || "";
+
+/** "1 (S1 ON)", "3 (S1, S2 ON)", "0 (all OFF)". */
+export function addressText(address: number, switches: number): string {
+  const on = Array.from({ length: switches }, (_, k) => k).filter((k) => address & (1 << k)).map((k) => `S${k + 1}`);
+  return `${address} (${on.length ? `${on.join(", ")} ON` : "all OFF"})`;
+}
+
+export const BOARD_HEAD = ["Location", "Enclosure Name", "Access Control Board Name", "Part Number", "Typical Wiring Detail", "Powered By", "Power From Output", "Board Address", "Notes"] as const;
+
+export function boardRows(builds: readonly PanelBuild[], detail: DetailOf): string[][] {
+  return builds.flatMap((b) => {
+    const boardPower = b.supplies.find((s) => s.role === "board");
+    let address = 0;
+    let output = 0;
+    return b.boards.map((x) => {
+      const p = x.product;
+      const builtIn = b.family === "verkada";
+      const powered = builtIn ? "Built-in supply, 120 VAC" : x.product.module ? boardName(b, b.boards.find((o) => o.position === x.position && !o.product.module)!) : boardPower ? distributionName(boardPower.tag) : "";
+      if (!builtIn && !p.module) output += 1;
+      const addr = p.addressSwitches ? addressText(++address, p.addressSwitches) : "N/A";
+      const ports = b.landings.filter((l) => l.board === x).length;
+      const notes = [p.module ? "Mounted on the controller" : "", ports ? `${ports} ${ports === 1 ? "door" : "doors"}` : ""].filter(Boolean).join(". ");
+      return [where(b), b.panel.tag, boardName(b, x), `${p.maker} ${p.model}`, detail(b), powered, builtIn || p.module ? "N/A" : String(output), addr, notes];
+    });
+  });
+}
+
+/** The ACM8 output switches: OFF for every output a lock lands on, ON for the rest. */
+function acmSwitches(b: PanelBuild, s: PlacedSupply): string {
+  const used = b.landings.filter((l) => l.lockOutput?.supply === s).map((l) => l.lockOutput!.output).sort((x, y) => x - y);
+  if (used.length === 0) return "SW1-SW8 ON (no output follows the fire alarm)";
+  const off = used.length === 1 ? `SW${used[0]}` : `SW${used[0]}-SW${used.at(-1)}`;
+  return `${off} OFF (drop on fire alarm)${used.length < 8 ? ", rest ON" : ""}; FACP jumper intact (dry contact)`;
+}
+
+export const SUPPLY_HEAD = ["Location", "Enclosure Name", "Power Supply Board Name", "Part Number", "Typical Wiring Detail", "Output Voltage", "Fire Alarm Tie-In", "Dip Switch & Jumper Settings", "Notes"] as const;
+
+export function supplyRows(builds: readonly PanelBuild[], detail: DetailOf): string[][] {
+  return builds.flatMap((b) => {
+    const own = b.family === "verkada"
+      ? b.boards.map((x) => {
+        const fai = x.product.fai;
+        return [where(b), b.panel.tag, `${boardName(b, x)} (built in)`, `${x.product.maker} ${x.product.model}`, detail(b), "12", fai ? "Yes, FAI" : "No", "Door voltage switches: 12VDC", fai ? "" : "No FAI: put the fire alarm relay's NC in series with the lock"];
+      })
+      : [];
+    const rows = b.supplies.map((s) => {
+      const p = s.product;
+      const enclosure = s.outside ? s.tag.replace(/^LPS\d+-/, "LPS-").replace(/^DPS\d+-/, "DPS-") : b.panel.tag;
+      const fa = p.fai || p.distribution?.fai ? "Yes" : "No";
+      return [where(b), enclosure, s.tag, `${p.maker} ${p.board ?? p.model}`, detail(b), "12", fa, p.voltageSetting ?? "N/A", p.check ? "AMAG publishes no rating sheet for this supply" : ""];
+    });
+    return [...own, ...rows];
+  });
+}
+
+export const DISTRIBUTION_HEAD = ["Location", "Enclosure Name", "Power Distribution Board Name", "Part Number", "Typical Wiring Detail", "Powered By", "Fire Alarm Tie-In", "Dip Switch & Jumper Settings", "Notes"] as const;
+
+export function distributionRows(builds: readonly PanelBuild[], detail: DetailOf): string[][] {
+  return builds.flatMap((b) =>
+    b.supplies.filter((s) => s.product.distribution).map((s) => {
+      const d = s.product.distribution!;
+      const enclosure = s.outside ? s.tag.replace(/^LPS\d+-/, "LPS-").replace(/^DPS\d+-/, "DPS-") : b.panel.tag;
+      const settings = d.model === "ACM8" ? acmSwitches(b, s) : /^M8/.test(d.model) ? "Zones set in NetLink: FAI on each lock zone" : "N/A";
+      return [where(b), enclosure, distributionName(s.tag), `${s.product.maker} ${d.model}`, detail(b), s.tag, d.fai ? "Yes" : "No", settings, ""];
+    }),
+  );
+}
+
+/** The three H01 tables, Schneider's order. */
+export function h01Tables(builds: readonly PanelBuild[], detail: DetailOf): Table[] {
+  return [
+    { title: "Access Control System Board Schedule", head: [...BOARD_HEAD], rows: boardRows(builds, detail) },
+    { title: "Power Supply Board Schedule", head: [...SUPPLY_HEAD], rows: supplyRows(builds, detail), foot: "Fire Alarm Tie-In: wire the fire alarm relay (by others) as a dry contact to each board marked Yes." },
+    { title: "Power Distribution Board Schedule", head: [...DISTRIBUTION_HEAD], rows: distributionRows(builds, detail) },
+  ];
+}

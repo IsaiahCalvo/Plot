@@ -1,9 +1,12 @@
 import type { Drawing } from "../typical-gen/geometry.ts";
-import { BOARD_HEAD, BUDGET_HEAD, boardScheduleRows, budgetTable, ESTIMATE_FOOT, supplyScheduleRows, terminationTable, type SheetOf } from "./draw-tables.ts";
+import { budgetTable, terminationTable, type SheetOf } from "./draw-tables.ts";
+import { h01Tables } from "./schedules.ts";
+import type { PanelBuild } from "./build.ts";
 import { columnWidths, drawTable, FACE, Ink, PT, ROW_IN, type Table } from "./draw-kit.ts";
 import { Key } from "./draw-key.ts";
 import { drawEnclosure } from "./draw-enclosure.ts";
 import { drawVerkada } from "./draw-verkada.ts";
+import { drawAmag } from "./draw-amag.ts";
 import { drawWiring, wiringHeight } from "./draw-wiring.ts";
 import { FAMILY_WORDS, panelTypeOf, type PanelJob, type PanelType } from "./index.ts";
 import { panelNotes } from "./notes.ts";
@@ -61,10 +64,10 @@ function flow(tables: readonly Table[], rows: number, columns: number): Table[][
 export function panelPages(job: PanelJob, sheetOf: SheetOf, h: number): PanelPage[] {
   if (job.builds.length === 0) return [];
   const typeOf = (tag: string): string => panelTypeOf(job, tag)?.letter ?? "";
-  const boards: Table = { title: "Board Schedule", head: [...BOARD_HEAD], rows: boardScheduleRows(job.builds, sheetOf, typeOf) };
-  const supplies: Table = { title: "Power Supply Schedule", head: ["Enclosure", ...BUDGET_HEAD], rows: supplyScheduleRows(job.builds), foot: ESTIMATE_FOOT };
+  // Typical Wiring Detail: the Panel Type page whose Typical Terminations the board follows.
+  const detail = (b: PanelBuild): string => `Panel Type ${typeOf(b.panel.tag)}`;
   const rows = Math.floor((h - 1.4) / ROW_IN);
-  const pages = flow([boards, supplies], rows, 2);
+  const pages = flow(h01Tables(job.builds, detail), rows, 2);
   return [
     ...pages.map((chunks, index) => ({ kind: "schedule" as const, index, count: pages.length, chunks })),
     ...job.types.map((type) => ({ kind: "type" as const, type })),
@@ -86,7 +89,7 @@ function drawType(ink: Ink, type: PanelType, w: number, h: number, sheetOf: Shee
   const leftW = w * 0.47;
   const key = new Key();
   const zone = { x: MARGIN, y: 1.15, w: leftW, h: h * 0.56 };
-  let y = build.enclosure ? drawEnclosure(ink, build, key, zone) : drawVerkada(ink, build, key, zone);
+  let y = build.family === "amag" ? drawAmag(ink, build, key, zone) : build.enclosure ? drawEnclosure(ink, build, key, zone) : drawVerkada(ink, build, key, zone);
   ink.text(MARGIN, y + 0.1, "Components", PT.head, { bold: true });
   y += 0.15;
   for (const item of key.items) {

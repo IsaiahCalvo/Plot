@@ -69,30 +69,3 @@ export function budgetTable(build: PanelBuild): Table {
   const rows = powerBudget(build).map((row) => budgetCells(row, watts.get(row.supply)));
   return { title: "Power Budget", head: [...BUDGET_HEAD], rows: rows.length > 0 ? rows : [["", "", "Nothing to power yet", "", "", ""]], foot: ESTIMATE_FOOT };
 }
-
-/** SEC-H01: one row per door across every panel. */
-export function boardScheduleRows(builds: readonly PanelBuild[], sheetOf: SheetOf, typeOf: (tag: string) => string): string[][] {
-  return builds.flatMap((b) =>
-    b.landings.map((l) => [
-      b.panel.room || "",
-      b.panel.tag,
-      typeOf(b.panel.tag),
-      l.board ? `${l.board.position}` : "",
-      l.board ? `${l.board.product.maker} ${l.board.product.model}` : "No port",
-      l.door.name,
-      l.board ? `${l.board.product.portWord} ${l.port}` : "",
-      typicalText(l, sheetOf),
-      lockText(l),
-    ]),
-  );
-}
-
-export const BOARD_HEAD = ["Location", "Enclosure", "Panel Type", "Position", "Board", "Door", "Port", "Typical", "Lock Power"] as const;
-
-/** SEC-H02: every supply in every panel, with its budget. */
-export function supplyScheduleRows(builds: readonly PanelBuild[]): string[][] {
-  return builds.flatMap((b) => {
-    const watts = new Map(b.boards.map((x) => [`${x.product.model} (Position ${x.position})`, x.product.builtInWatts]));
-    return powerBudget(b).map((row) => [b.panel.tag, ...budgetCells(row, watts.get(row.supply))]);
-  });
-}
