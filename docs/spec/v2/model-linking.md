@@ -80,9 +80,17 @@ homeClosetId?: string;      // the Device override from riser decision 4
   schedule grid keep working, and every reader sees one answer.
   VLAN, IP, mask, gateway and MAC stay on the Device; they are its facts.
 - **Cable tags are derived.** A Device's run takes its Typical's label rule
-  (`CR-D-xx-yy`: the wiring cable's head, floor in xx, Device number in yy).
-  With no rule the tag is the Device tag, plus the code when it has more than
-  one cable. A typed `label` wins.
+  (`CR-D-xx-yy`): the wiring cable's head, then the rule's tail with each
+  placeholder filled from the Typical's label legend ("yy-Floor Number",
+  "zz-Device Number", "zz-Port Number", "yy-Rack Number"). With no legend,
+  xx is the floor and yy the Device number. With no rule the tag is the
+  Device tag, plus the code when it has more than one cable. A second cable
+  of one code adds `-2`. A typed `label` wins.
+- **Equipment that is a placed Device** (`deviceId`) takes the Device's tag
+  as its name, so a retag carries through.
+- **Typed equipment and cords** (`typed: true`) are the ones Plot made from
+  patch text. Plot drops them again once no cable uses them. Equipment he
+  edits or adds by hand is never dropped.
 - **Device terminals are derived.** A run's Device end lands on the terminals
   its Typical's wiring gives the cable with the same code, the n-th of that
   code for the n-th run.
@@ -107,7 +115,7 @@ Import from `src/document/links/index.ts`. Every function is pure.
 Writes go through `LinkAction` (`src/document/links/actions.ts`), dispatched by
 `applyAction` like every other edit: `addCloset`, `editCloset`,
 `deleteCloset`, `addEquipment`, `editEquipment`, `deleteEquipment`,
-`setRunEnd`, `setRunPathway`, `setRunLabel`, `addRun`, `deleteRun`,
+`setRunEnd`, `landRun`, `setRunPathway`, `setRunLabel`, `addRun`, `deleteRun`,
 `setHomeCloset`, `setFloorRule`. Deleting a closet or equipment opens every
 end that pointed at it; it never leaves a dangling id.
 
@@ -128,20 +136,26 @@ after every edit (`applyAction`):
 
 `checkModel(doc)` returns findings. Each reads by `docs/ui/writing-rules.md`:
 a bold label, then one plain sentence. It shows in the **Links** pane on the
-left rail, the same way the circuit checker shows in the terminal editor, and
-its problems also show in the Issue dialog. **Show** selects the Device.
+left rail (on the phone, the Links tab in the Layers drawer), the same way the
+circuit checker shows in the terminal editor, and its problems also show in
+the Issue dialog. **Show** opens the Device's Sheet with it picked. A cable
+that is not landed has a **Land on** list (the job's equipment, and each
+placed panel or switch Device); a switch or patch panel then asks for the port.
+
+A Typical's wiring calls a patch cord `PC`. It plugs in at the Device and is
+never on the cable legend, so the checker does not report it as missing.
 
 | Label | When |
 |---|---|
 | **Missing** | any id that points at nothing: a Device's Block, Series, Layer, Sheet, Typical, cable code or closet; a Typical's cable code (in its default cable or its wiring); a run's code, Device, equipment or pathway Sheet; equipment's closet or Device; a floor rule's closet |
 | **Not landed** | a Device's cable with an open far end |
 | **No terminal** | a Device's cable its Typical's wiring does not carry |
-| **Port taken** | two runs on one port |
+| **Port taken** | two cables on one port; on a patch panel port, one cable behind and one cord in front is normal, so two cables or two cords |
 | **No such port** | a numbered port above the equipment's port count |
 | **Wrong closet** | a cable lands on equipment in another closet than the Device's home closet |
 | **Wrong Typical** | the Typical is for another kind of Device (a door Typical on a camera) |
 | **Cable differs** | the Device's cable is set by hand and differs from its Typical's |
-| **Tag** | a tag that is not what its Series gives, or two Devices with one tag |
+| **Tag** | two Devices with one tag, or two cables with one tag (a problem); a tag typed by hand that its Series would not give (a note) |
 
 ## Open questions for Isaiah
 
