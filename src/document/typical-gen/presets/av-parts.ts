@@ -128,7 +128,11 @@ export function backBox(id: string, label: string, centerIn: number, size = { w:
   };
 }
 
-/** 16 AWG 2 conductor speaker cable: the 25 V / 70 V line. Red = the tap, Black = COM. */
+/**
+ * 18 AWG 2 conductor speaker cable (U1): the 25 V / 70 V line. Red = the tap,
+ * Black = COM. 16 AWG (U1H) when Bogen's wire loss chart says 18 is too long
+ * (docs/reference/paging-design.md 2a; 2026-10-02).
+ */
 export function speakerLine(id: string, home: string | undefined, label: string | undefined, conductors: Conductor[] = [{ color: "Red", to: [] }, { color: "Black", to: [] }]): CableSpec {
   return { id, code: "U1", ...(label ? { label } : {}), ...(home ? { home } : {}), conductors };
 }

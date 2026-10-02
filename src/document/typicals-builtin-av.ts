@@ -10,7 +10,7 @@ import { emptyOperation, type Typical, type TypicalPart } from "./typicals.ts";
  * default cables taken from the preset, so they drop into a job like A1.
  */
 
-const MAKERS = ["Bogen Nyquist", "Bogen", "Algo"];
+const MAKERS = ["Bogen Nyquist", "Bogen", "Algo", "Viking", "Grandstream", "TP-Link", "Middle Atlantic", "AtlasIED"];
 
 /** "Bogen, 8 in Ceiling Speaker, 25/70 V, S86T725PG8WBR" -> maker, description, part number (the key list re-joins them). */
 function keyedPart(key: number, p: PartSpec): TypicalPart {
@@ -27,7 +27,7 @@ const titleOf = (spec: TypicalSpec) => spec.title.replace(/^.*?Type V\d+:?\s+/, 
 function avTypical(spec: TypicalSpec): Typical {
   const keys = keyNumbers(spec);
   const number = Number(spec.code.slice(1));
-  const codes = [...new Set(spec.cables.map((c) => c.code).filter((c) => /^(U\d|A1)$/.test(c)))];
+  const codes = [...new Set(spec.cables.map((c) => c.code).filter((c) => /^(U\d+H?|A1)$/.test(c)))];
   const rule = spec.cables.find((c) => c.label)?.label ?? "";
   return {
     id: `lib-av-${spec.code.toLowerCase()}`,

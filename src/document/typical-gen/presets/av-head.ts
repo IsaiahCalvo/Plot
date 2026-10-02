@@ -36,7 +36,7 @@ export const ATTENUATOR_V9: TypicalSpec = {
   code: "V9",
   title: "Paging Type V9 Detail",
   font: "arial",
-  context: { kind: "av", ceilingIn: 108, plenumIn: 24, views: [{ mount: "wall", caption: "Recessed Wall Mounted - Interior", widthIn: 48 }], cableCallout: ["16/2 Speaker Cables (2)", "thru J-hooks or 3/4\" conduit"] },
+  context: { kind: "av", ceilingIn: 108, plenumIn: 24, views: [{ mount: "wall", caption: "Recessed Wall Mounted - Interior", widthIn: 48 }], cableCallout: ["18/2 Speaker Cables (2)", "thru J-hooks or 3/4\" conduit"] },
   parts: [ATTEN, backBox("BOX", "Double Gang Box", 48, { w: 4, h: 4, d: 2.5 }), SPK1, SPK2, { ...BACK_CAN, keyed: false, role: "remote" }],
   cables: [speakerLine("U1", AMP_HOME, "VC-xx-yy"), speakerLine("U1A", undefined, "SPK-xx-yy")],
   avLines: [

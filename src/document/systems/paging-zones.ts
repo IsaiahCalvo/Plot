@@ -1,0 +1,97 @@
+import { deviceField, type Device } from "../device.ts";
+import type { PartSpec } from "../typical-gen/types.ts";
+import { cableCodesOf, gaugeOf, runLengths, seriesPrefix, typicalOfDevice, type SystemHost } from "./host.ts";
+import { maxRunFt } from "./paging-products.ts";
+import { SYSTEM_PRODUCTS, type SystemProduct } from "./products.ts";
+
+/**
+ * Paging zones read off the job (docs/reference/paging-design.md 5b, 5c):
+ * each speaker's Zone field names its zone ("3 Halls"); each amplifier's Zone
+ * field lists the zones its channels feed, in channel order ("1, 2"). A zone's
+ * watts are its speakers' taps; its line voltage comes from the taps' words.
+ */
+
+export type ZoneSpeaker = { readonly device: Device; readonly watts: number; readonly lineV: 70 | 25 | null; readonly ip: boolean };
+export type Zone = {
+  readonly key: string;
+  readonly number: string;
+  readonly name: string;
+  readonly speakers: readonly ZoneSpeaker[];
+  readonly watts: number;
+  readonly lineVs: readonly (70 | 25)[];
+  readonly amp?: { readonly device: Device; readonly channel: number; readonly product: SystemProduct | undefined };
+  readonly gauge: number;
+  readonly code: string;
+  readonly longestFt: number | null;
+  readonly maxFt: number | null;
+};
+
+const SPEAKER_KINDS = new Set(["speaker", "horn"]);
+
+function mainPart(host: SystemHost, device: Device): PartSpec | undefined {
+  return typicalOfDevice(host, device)?.wiring?.parts.find((p) => SPEAKER_KINDS.has(p.kind) && p.role !== "remote" && !p.byOthers);
+}
+
+/** "Tap: 1 W @ 70 V" -> 1 W at 70 V; the part's tapWatts when it gives them. */
+export function speakerTap(host: SystemHost, device: Device): { watts: number; lineV: 70 | 25 | null } {
+  const part = mainPart(host, device);
+  const words = part?.tapText ?? "";
+  const m = /([\d/.]+)\s*W\s*@\s*(70|25)\s*V/i.exec(words);
+  const w = m ? m[1]!.split("/").reduce((a, b, i) => (i ? a / Number(b) : Number(b)), 0) : 0;
+  return { watts: part?.tapWatts ?? w, lineV: m ? (Number(m[2]) as 70 | 25) : part ? 70 : null };
+}
+
+export function isPagingSpeaker(host: SystemHost, device: Device): boolean {
+  const t = typicalOfDevice(host, device);
+  if (t?.kind === "av") return !!mainPart(host, device);
+  return /^(SPK|HS|WSP|IPS)$/i.test(seriesPrefix(host, device));
+}
+
+export function isAmplifier(host: SystemHost, device: Device): boolean {
+  return /^AMP$/i.test(seriesPrefix(host, device)) || /NQ-A4|TPU/i.test(deviceField(device, "model"));
+}
+
+const zoneKey = (text: string) => text.trim().split(/\s+/)[0]!.toLowerCase();
+
+export function ampProduct(device: Device): SystemProduct | undefined {
+  const model = deviceField(device, "model");
+  const id = /4120/.test(model) ? "nq-a4120" : /4300/.test(model) ? "nq-a4300" : /TPU-?100/i.test(model) ? "tpu100b" : /TPU-?60/i.test(model) ? "tpu60b" : "nq-a4060";
+  return SYSTEM_PRODUCTS.get(id);
+}
+
+export function pagingZones(host: SystemHost): Zone[] {
+  const runs = runLengths(host);
+  const byKey = new Map<string, { number: string; name: string; speakers: ZoneSpeaker[] }>();
+  for (const device of host.devices) {
+    if (!isPagingSpeaker(host, device)) continue;
+    const text = deviceField(device, "zone").trim();
+    if (!text) continue;
+    const key = zoneKey(text);
+    const [number, ...rest] = text.split(/\s+/);
+    const entry = byKey.get(key) ?? { number: number!, name: rest.join(" "), speakers: [] };
+    if (!entry.name && rest.length) entry.name = rest.join(" ");
+    const tap = speakerTap(host, device);
+    const ip = /IP|NQ-S18/i.test(typicalOfDevice(host, device)?.subtitle ?? "") || cableCodesOf(host, device).includes("A1");
+    entry.speakers.push({ device, watts: tap.watts, lineV: tap.lineV, ip });
+    byKey.set(key, entry);
+  }
+  const amps = new Map<string, { device: Device; channel: number }>();
+  for (const device of host.devices.filter((d) => isAmplifier(host, d))) {
+    deviceField(device, "zone").split(/[,;]/).map((s) => s.trim()).filter(Boolean).forEach((z, i) => amps.set(zoneKey(z), { device, channel: i + 1 }));
+  }
+  return [...byKey.entries()].sort((a, b) => a[1].number.localeCompare(b[1].number, undefined, { numeric: true })).map(([key, z]) => {
+    const watts = z.speakers.reduce((s, x) => s + x.watts, 0);
+    const lineVs = [...new Set(z.speakers.map((s) => s.lineV).filter((v): v is 70 | 25 => v !== null))];
+    const code = z.speakers.flatMap((s) => cableCodesOf(host, s.device)).find((c) => /^U1/.test(c)) ?? "U1";
+    const gauge = gaugeOf(host, code) ?? 18;
+    const feet = z.speakers.map((s) => runs.get(s.device.id)).filter((f): f is number => f !== undefined);
+    const amp = amps.get(key);
+    return {
+      key, number: z.number, name: z.name, speakers: z.speakers, watts, lineVs,
+      ...(amp ? { amp: { ...amp, product: ampProduct(amp.device) } } : {}),
+      gauge, code,
+      longestFt: feet.length ? Math.max(...feet) : null,
+      maxFt: maxRunFt(watts, gauge, lineVs.length === 1 && lineVs[0] === 25 ? 25 : 70),
+    };
+  });
+}

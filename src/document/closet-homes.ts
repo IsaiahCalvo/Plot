@@ -63,6 +63,8 @@ const KIND_SYSTEM: Partial<Record<TypicalKind, RiserSystem>> = {
   intercom: "intercom",
   av: "paging",
   network: "network",
+  lens: "lens",
+  clock: "clock",
 };
 
 /** What a Device's Category reads as. Null for things no cable runs to (furniture). */
@@ -71,7 +73,9 @@ function systemFromWords(words: string): RiserSystem | null {
   if (/furniture|chair|table|sofa/.test(text)) return null;
   if (/camera|cctv|video|nvr|lpr/.test(text)) return "video";
   if (/intercom|call station|aor/.test(text)) return "intercom";
-  if (/speaker|paging|page|horn|siren|clock|amplifier|bogen|lens/.test(text)) return "paging";
+  if (/\blens\b|lockdown|strobe|\bldb\b|\bats\b/.test(text)) return "lens";
+  if (/clock/.test(text)) return "clock";
+  if (/speaker|paging|page|horn|siren|amplifier|bogen/.test(text)) return "paging";
   if (/door|reader|contact|motion|button|rex|lock|acp|access|panel|keypad|alarm/.test(text)) return "access";
   if (/switch|wap|wi-?fi|access point|data|network|outlet|rack/.test(text)) return "network";
   return null;

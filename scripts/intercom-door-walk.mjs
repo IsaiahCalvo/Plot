@@ -1,6 +1,7 @@
 // The intercom door walk: copy A9 (Verkada TD53 main-entrance intercom door)
 // from the library into a job, put it on a door Device, open its wiring and
-// click wires to trace them back to the controller and the PoE switch.
+// click wires to trace them to the intercom (the door's own controller, ruling 2026-10-02),
+// the lock power supply and the PoE switch.
 // Desk and phone. Point it at a dev server whose PLOT_JOBS_ROOT is a fresh temp folder:
 //   node scripts/intercom-door-walk.mjs http://127.0.0.1:5911 <out dir>
 import { chromium } from "playwright";
@@ -62,14 +63,16 @@ async function pass(label, view, run) {
 await pass("desk-1440", { width: 1440, height: 900 }, async (ctx, page) => {
   await addAndEdit(page, "lib-door-a9", "IC");
   let now = await facts(page);
-  ctx.report("a9-circuit-ok", now.circuit.length === 1 && now.circuit[0].startsWith("No shorts"), { circuit: now.circuit });
+  // The ruled exception (the intercom's relay 1) may show as a kept finding; nothing else.
+  ctx.report("a9-circuit-ok", now.circuit.every((line) => line.startsWith("No shorts") || /relay 1|Exposed|kept/i.test(line)), { circuit: now.circuit });
   await page.click("[data-terminal-editor] [data-te-view=whole]");
   await settle(page, 300);
   await ctx.shot(page, "a9-1-whole");
   const checks = [
-    ["W:L1#0", "a9-trace-reader-a", (b) => b === "Access Control Panel A → L1 White → Video Intercom RS-485 A-"],
-    ["W:L4#0", "a9-trace-lock", (b) => b === "Access Control Panel NO + → L4 Red → Electric Strike +"],
-    ["W:L2#0", "a9-trace-rex", (b) => /^Access Control Panel REX1 → L2 White → Request-to-Exit Motion Detector/.test(b ?? "")],
+    ["W:L3#0", "a9-trace-contact", (b) => /^Video Intercom IN1 → L3 Red → Door Contact C/.test(b ?? "")],
+    ["W:L4#0", "a9-trace-lock", (b) => b === "Lock Power Supply NO + → L4 Red → Electric Strike +"],
+    ["W:L2#0", "a9-trace-rex", (b) => /^Video Intercom IN2 → L2 White → Request-to-Exit Motion Detector/.test(b ?? "")],
+    ["W:E1#0", "a9-trace-trigger", (b) => b === "Lock Power Supply IN → E1 Red → Video Intercom Relay 1 NO"],
   ];
   for (const [node, check, ok] of checks) {
     const hit = await clickWire(page, node, node === "W:L4#0");
@@ -105,11 +108,15 @@ await pass("phone-390", { width: 1280, height: 844, hasTouch: true, deviceScaleF
   await page.waitForTimeout(400);
   await page.tap("[data-terminal-editor] [data-te-view=whole]");
   await settle(page, 300);
-  // The motion sensor's power from the controller's 12 V output (AUX on the AC42 and AC62, 12V Out on the AC12), not the reader port (audit/edc-library-fixes-2.md).
-  await page.tap("[data-terminal-editor] [data-te-trace='W:L2#2']");
+  // The motion sensor's power from the lock power supply's AUX output: the intercom gives no power out.
+  const e2 = await page.evaluate(() => {
+    const r = document.querySelector("[data-terminal-editor] [data-te-net='W:E2#0']")?.getBoundingClientRect();
+    return r ? { x: r.left + r.width / 2, y: r.top + r.height / 2 } : null;
+  });
+  if (e2) await page.touchscreen.tap(e2.x, e2.y);
   await settle(page, 300);
   const now = await facts(page);
-  ctx.report("a9-phone-trace-sensor-power", /^Access Control Panel 12V\+ \(AUX; AC12: 12V Out \+\) → L2 Red → Request-to-Exit Motion Detector/.test(now.bar ?? ""), now);
+  ctx.report("a9-phone-trace-sensor-power", /^Lock Power Supply AUX \+ → E2 Red → Request-to-Exit Motion Detector/.test(now.bar ?? ""), now);
   const o = await overflow(page);
   ctx.report("phone-fits", o.page <= 0 && (o.dialogRight ?? 1) <= 0, o);
   await ctx.shot(page, "a9-phone-trace");

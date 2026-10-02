@@ -77,7 +77,7 @@ export const BUILTIN_B5 = verkadaDoor(
   DOOR_VERKADA_MAGLOCK, cables("L", "D1", "E1"),
 );
 
-/** EDC's main-entrance intercom door: TD53 with its built-in reader, A6's strike, contact and REX (intercom-door.md). */
+/** EDC's main-entrance intercom door: the TD53 with its built-in reader is the door's controller, wired to A6's strike, contact and REX (ruling 2026-10-02). */
 export const BUILTIN_A9 = verkadaDoor(
   "lib-door-a9", "A", 9, "Verkada Main-Entrance Intercom Door, Electric Strike, REX Motion Sensor",
   [
@@ -87,8 +87,9 @@ export const BUILTIN_A9 = verkadaDoor(
     part(4, "Electric Strike, fail-secure", "", "", true),
     part(5, "Junction Box", "", "", true),
   ],
-  // The composite door cable and the intercom's PoE home run; no release pair leaves the intercom.
-  DOOR_VERKADA_INTERCOM, cables("L", "A1"),
+  // The intercom is the door's controller (ruling 2026-10-02): its PoE home run, the door's own cables
+  // to it, and the trigger and sensor power pairs to the lock power supply.
+  DOOR_VERKADA_INTERCOM, cables("A1", "L2", "L3", "L4", "E1", "E2"),
 );
 
 /** Schlage AD-400 wireless lock on a PIM400-485 wired to a Verkada AC12 or AC42 (wireless-lock-vape.md). Only the PIM is wired. */
