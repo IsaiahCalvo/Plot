@@ -43,12 +43,13 @@ Then `node $S/check_bundle.ts $PLOT_VENDOR_ART/<maker>.json` and `plot stencil l
 ## 3. Define the parts
 
 1. Start from `$S/part-template.json` or a close library part (`plot library list`, `plot part show <id> --out p.json`).
-2. One terminal per printed terminal, `name` as printed (`text` when the printed words repeat), and a `role` from the manual: `source+`/`source-` a supply's outputs, `power+`/`power-`/`power~` a device's inputs, `mains`, `signal`, `data`, `relayC`/`relayNO`/`relayNC` with `contact` naming the set, `ground`. Give `drawMa` for anything powered.
+2. One terminal per printed terminal, `name` as printed (`text` when the printed words repeat), and a `role` from the manual: `source+`/`source-` a supply's outputs, `power+`/`power-`/`power~` a device's inputs, `mains`, `signal`, `data`, `relayC`/`relayNO`/`relayNC` with `contact` naming the set, `ground`. Give `drawMa` for anything powered from DC, and `poe: { "class": 3, "watts": 11 }` for anything powered over its RJ45 (from the datasheet). A plug-in device with more than one jack, or a printed screw block (`terminalBlocks: true`), prints every jack and screw by name in its wiring box.
 3. `plot part check p.json` until it passes, then `plot part save p.json --name "<Maker> <Model>"`.
 
 ## 4. Generate the typical
 
-1. `plot spec presets` and pick the closest shipped wiring (a door with a maglock: "Door B4"; a strike: "Door A5"). `plot spec preset "<name>" --out spec.json`.
+1. `plot spec presets` and pick the closest shipped wiring (a door with a maglock: "Door B4"; a strike: "Door A5"; a ceiling PoE sensor such as a vape or air quality sensor: "Sensor M5"). Each entry's `kind` is the `--kind` for `plot typical new` (a sensor is `misc`, context `sensor`). `plot spec preset "<name>" --out spec.json`.
+   A cord into one jack of several names it: `"plugTo": "SNS:IN"`. A sensor's words on the views come from the context: `sensorCallout`, `holeIn`, `holeCallout`, `ceilingCallout`, `cableCallout`.
 2. Head-end gear (a lock power supply, a panel) is not drawn on a door typical yet: it is the home end of its cable. Put its output terminal words in the cable's `homeTerminals`, its rating in `homeRatings`, and say the settings in a `--note` (homeTerminals do not print yet). Devices at the door go in as parts.
 3. Put the new parts in, wire them as the maker's diagram shows and as Isaiah's cabling rules say (`docs/agents/plot-for-agents.md`): cable codes from `docs/spec/v2/cable-codes.md`, `homeRoles` on every home run that carries power, `homeRatings` where a supply port is rated, `fireRelease` when the lock drops on a fire alarm.
 4. `plot spec check spec.json`: fix every `lint` error and every circuit finding. Read the finding's `steps`. Do not except a finding unless the maker's manual says the circuit is meant that way; then put the reason in `circuitExceptions`.
