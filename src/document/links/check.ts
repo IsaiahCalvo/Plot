@@ -145,6 +145,9 @@ export function checkModel(host: CheckHost): ModelFinding[] {
   }
   for (const same of tags.values()) {
     if (same.length < 2) continue;
+    // One Device's cables of one code share its tag on purpose; its bubble says "(2)A1".
+    const key = (run: CableRun): string => `${run.a.kind === "device" ? run.a.deviceId : run.id}|${run.cableTypeId ?? ""}`;
+    if (same.every((run) => key(run) === key(same[0]!))) continue;
     const first = same[0]!;
     out.push(finding("Tag", `ctag:${first.id}`, `${same.length} cables are tagged ${cableTag(host, first)}. Give each its own label.`, { runId: first.id, ...(first.a.kind === "device" ? { deviceId: first.a.deviceId } : {}) }));
   }

@@ -9,6 +9,7 @@ import { serializeSetSchedulesBook } from "../src/document/set-schedules/excel.t
 import { layoutSchedule, wrapCell } from "../src/document/set-schedules/layout.ts";
 import { setScheduleKindOfSheet } from "../src/document/set-schedules/sheets.ts";
 import { syncIssues, syncLine } from "../src/document/set-schedules/sync.ts";
+import { bubbleCableText } from "../src/document/set-schedules/table.ts";
 
 const demo = (): PlotDocument => parsePlot(readFileSync("src/demo/demo-job.json", "utf8"));
 const device = (document: PlotDocument, name: string) => document.devices.find((item) => item.name === name)!;
@@ -57,9 +58,12 @@ describe("the set's schedules, read off the demo job", () => {
     expect(runs.find((run) => run.code === "L4")?.to).toBe("LPS1-1-01");
   });
 
-  it("gives a second run of one cable its own tag", () => {
-    const runs = cableRunsOf(demo()).filter((run) => run.device === "C-1-02");
-    expect(runs.map((run) => run.tag)).toEqual(["C-01-02", "C-01-02-2"]);
+  it("keeps one tag for a second run of one cable, with the count on the bubble", () => {
+    const document = demo();
+    const runs = cableRunsOf(document).filter((run) => run.device === "C-1-02");
+    // No "-2": EDC and Schneider show two of one code as "(2)A1" on the Device's tag.
+    expect(runs.map((run) => run.tag)).toEqual(["C-01-02", "C-01-02"]);
+    expect(bubbleCableText(document, document.devices.find((device) => device.name === "C-1-02")!)).toMatch(/^\(2\)/);
   });
 
   it("groups the access points by the panel they land in, Schneider's way", () => {
