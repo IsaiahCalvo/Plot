@@ -6,6 +6,9 @@ import { STENCILS as SCHLAGE } from "./schlage/index.ts";
 import { STENCILS as ALLEGION } from "./allegion/index.ts";
 import { STENCILS as ASSA_ABLOY } from "./assa-abloy/index.ts";
 import { STENCILS as MISC } from "./misc/index.ts";
+import { STENCILS as BOGEN } from "./bogen/index.ts";
+import { STENCILS as LENS } from "./lens/index.ts";
+import { STENCILS as ALGO } from "./algo/index.ts";
 
 export type { ProductStencil, StencilModel, StencilView, PublishedSize } from "./types.ts";
 
@@ -18,7 +21,7 @@ export type { ProductStencil, StencilModel, StencilView, PublishedSize } from ".
  * scripts/typical-gen/extract-products.py. Catalog:
  * docs/reference/products/stencil-library.md.
  */
-export const PRODUCT_STENCILS: ProductStencil[] = [...VERKADA, ...AXIS, ...SCHLAGE, ...ALLEGION, ...ASSA_ABLOY, ...MISC];
+export const PRODUCT_STENCILS: ProductStencil[] = [...VERKADA, ...AXIS, ...SCHLAGE, ...ALLEGION, ...ASSA_ABLOY, ...MISC, ...BOGEN, ...LENS, ...ALGO];
 
 const BY_ID = new Map(PRODUCT_STENCILS.map((s) => [s.id, s]));
 

@@ -153,3 +153,7 @@ Added current models that share an existing look: CD53-E, CD22-E, CD32-E (a new 
 | `verkada/AX11` I/O controller (elevators, auxiliary devices) | fitted | front 12.6×16.3, side 4.4×16.3 | **AX11**: w 12.6 × h 16.3 × d 4.4 | [source](https://docs.verkada.com/docs/access-control-ax11-quick-start-guide.pdf) |
 | `verkada/dome-cd63` Dome camera, 4K varifocal (taller straight-sided dome) | vector | front 6.1×4.388, side 6.1×4.388 | **CD63**: dia 6.1 × h 4.39<br>**CD63-E**: dia 6.1 × h 4.39 | [source](https://docs.verkada.com/docs/video-security-cd63-datasheet.pdf) p3 |
 | `verkada/remote-cr63-te` Remote / LPR camera with arm mount, telephoto (longer hood) | vector | side 12×11.876, front 4.328×12.5 | **CR63-TE**: l 12 × w 4 × h 12.5 | [source](https://docs.verkada.com/docs/video-security-cr63-te-datasheet.pdf) p5 |
+
+## Bogen paging and LENS (2026-10-02)
+
+`bogen/`, `lens/` and `algo/` add 17 looks (36 models): Bogen ceiling, drop-in, wall-baffle, metal-box and Nyquist speakers, the SPT15A horn, RE84 / TB8, the NQ-E7020 call switch; the LENS lockdown button (STI SS2470LD-EN), RECT37 strobe (Tomar), ATS EverAlert display; Algo 8180 / 8186. Sources, checks and open questions: `docs/ui/build-v3/stencils/bogen-lens.md`.
