@@ -21,9 +21,11 @@ import type { TypicalOut } from "./detail.ts";
 const NO_WIRING: WiringOut = { prims: [], width: 0, height: 0, segments: [], deviceBoxes: [], junctionBox: null, resistors: [] };
 
 export function netTypical(spec: TypicalSpec, ctx: NetContext): TypicalOut {
-  const heights = resolveHeights(spec);
-  const views = netViews(spec, ctx, heights.aff);
   const rackOnly = ctx.views.every((v) => v.mount === "rack2" || v.mount === "rack4");
+  // A rack places its items by rack unit (net-rack.ts), not by height, so the
+  // height resolver leaves them out; it would only report moves nobody drew.
+  const heights = resolveHeights(rackOnly ? { ...spec, parts: spec.parts.filter((p) => !p.rackU && p.kind !== "rack" && p.kind !== "cableManager") } : spec);
+  const views = netViews(spec, ctx, heights.aff);
   const W = Math.max(4.6, views.width + pt(48));
   const titleLines = wrap(spec.title, TEXT.title, W - pt(16), { font: "arial", bold: true });
   const prims: Prim[] = titleLines.map((s, k) => ({ t: "text", x: W / 2, y: pt(12.58) + k * pt(11.95), s, size: TEXT.title, anchor: "middle", bold: true, font: "arial", tag: "title" }));

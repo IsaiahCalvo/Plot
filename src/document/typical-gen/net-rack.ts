@@ -24,15 +24,17 @@ import type { NetView, PartSpec, TypicalSpec } from "./types.ts";
 const R = 1 / 16;
 const U = 1.75;
 
-/** The maker's front face in an item's bar, when its vendor art is loaded; null otherwise (a plain bar). */
-function itemArt(p: PartSpec, x: number, y: number, w: number, h: number): Prim[] | null {
-  const m = /^vendor:([^:|]+):([^|]+)/.exec(p.art ?? "");
+/** The maker's face named by `art`, fitted and centered in a box, when its vendor art is loaded; null otherwise (plain). */
+function artIn(art: string | undefined, tag: string, x: number, y: number, w: number, h: number): Prim[] | null {
+  const m = /^vendor:([^:|]+):([^|]+)/.exec(art ?? "");
   if (!m || !vendorAsset(m[1]!, m[2]!)) return null;
   const v = (vendorModelStencil(m[1]!) ?? vendorStencil(m[1]!))!.views[m[2]!]!;
   const [vw, vh] = v.size;
   const k = Math.min(w / vw, h / vh);
-  return placeSymbol(p.art!, x + (w - vw * k) / 2, y + (h - vh * k) / 2, { scale: k, tag: `rackArt:${p.id}` });
+  return placeSymbol(art!, x + (w - vw * k) / 2, y + (h - vh * k) / 2, { scale: k, tag });
 }
+
+const itemArt = (p: PartSpec, x: number, y: number, w: number, h: number): Prim[] | null => artIn(p.art, `rackArt:${p.id}`, x, y, w, h);
 
 export function netRack(spec: TypicalSpec, view: NetView, parts: PartSpec[], keys: Map<string, number>, x0: number, top: number): ViewOut {
   const out: Prim[] = [];
@@ -52,24 +54,41 @@ export function netRack(spec: TypicalSpec, view: NetView, parts: PartSpec[], key
   const unitY = (u: number) => uTop + (units - u + 1) * U * R; // bottom of unit u
   const inner = left + railW;
   out.push(caption(inner + open / 2, top + pt(8), view.caption, `view:${view.mount}`));
-  // The frame: rails each side, top and bottom members (2-post base plate; 4-post frame).
-  out.push(rect(left, rackTop, railW, floorY - rackTop, "rail", WEIGHT.box, "#e6e6e6"));
-  out.push(rect(inner + open, rackTop, railW, floorY - rackTop, "rail", WEIGHT.box, "#e6e6e6"));
-  out.push(rect(left, rackTop, open + 2 * railW, 1.5 * R, "rackTop", WEIGHT.box, "#e6e6e6"));
-  out.push(rect(twoPost ? left - 2 * R : left, floorY - 2 * R, open + 2 * railW + (twoPost ? 4 * R : 0), 2 * R, "rackBase", WEIGHT.box, "#e6e6e6"));
-  if (!twoPost) {
+  // The frame: the maker's own front when loaded (APC AR203A, real size), else
+  // rails each side, top and bottom members (2-post base plate; 4-post frame).
+  const frameW = (rack?.size.w ?? 0) * R;
+  const frameArt = rack ? artIn(rack.art, `rackArt:${rack.id}`, inner + open / 2 - frameW / 2, rackTop, frameW, floorY - rackTop) : null;
+  if (frameArt) out.push(...frameArt);
+  else out.push(rect(left, rackTop, railW, floorY - rackTop, "rail", WEIGHT.box, "#e6e6e6"));
+  if (!frameArt) {
+    out.push(rect(inner + open, rackTop, railW, floorY - rackTop, "rail", WEIGHT.box, "#e6e6e6"));
+    out.push(rect(left, rackTop, open + 2 * railW, 1.5 * R, "rackTop", WEIGHT.box, "#e6e6e6"));
+    out.push(rect(twoPost ? left - 2 * R : left, floorY - 2 * R, open + 2 * railW + (twoPost ? 4 * R : 0), 2 * R, "rackBase", WEIGHT.box, "#e6e6e6"));
+  }
+  if (!twoPost && !frameArt) {
     // The rear posts seen through the opening edge, as a 4-post frame shows them.
     for (const x of [inner + 0.6 * R, inner + open - 0.6 * R]) out.push({ t: "line", x1: x, y1: rackTop + 1.5 * R, x2: x, y2: floorY - 2 * R, w: WEIGHT.thin, dash: [3, 2], tag: "rearPost" });
   }
   // Rack units on the left rail, 1 at the bottom (SE-014 numbers both rails).
+  // Over the maker's frame the rail holds its own holes and marks, so the
+  // numbers stand just outside it instead.
+  const frameLeft = inner + open / 2 - frameW / 2;
   for (let u = 1; u <= units; u++) {
     const y = unitY(u);
+    const ty = y - U * R / 2 + pt(1.2);
+    if (frameArt) {
+      out.push({ t: "line", x1: frameLeft - pt(2), y1: y, x2: frameLeft, y2: y, w: 0.2, tag: "ruTick" });
+      out.push({ t: "text", x: frameLeft - pt(2.5), y: ty, s: String(u), size: 3.2, anchor: "end", tag: "ru" });
+      continue;
+    }
     out.push({ t: "line", x1: left, y1: y, x2: left + railW * 0.35, y2: y, w: 0.2, tag: "ruTick" });
-    out.push({ t: "text", x: left + railW * 0.62, y: y - U * R / 2 + pt(1.2), s: String(u), size: 3.2, anchor: "middle", tag: "ru" });
+    out.push({ t: "text", x: left + railW * 0.62, y: ty, s: String(u), size: 3.2, anchor: "middle", tag: "ru" });
   }
   // Vertical cable managers beside a two-post rack.
   if (twoPost) for (const m of vcm.slice(0, 1)) {
     for (const x of [left - vcmW, inner + open + railW]) {
+      const face = artIn(m.art, `rackArt:${m.id}`, x, rackTop - 2 * R, vcmW, floorY - rackTop + 2 * R);
+      if (face) { out.push(...face); continue; }
       out.push(rect(x, rackTop - 2 * R, vcmW, floorY - rackTop + 2 * R, `vcm:${m.id}`, WEIGHT.box));
       for (let y = rackTop + 2 * R; y < floorY - 2 * R; y += 6 * R) out.push({ t: "line", x1: x + 0.8 * R, y1: y, x2: x + vcmW - 0.8 * R, y2: y, w: 0.2, tag: "vcmFinger" });
     }

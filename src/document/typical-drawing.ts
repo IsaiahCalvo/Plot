@@ -2,6 +2,7 @@ import { generateTypical, type Drawing, type Prim, type TypicalSpec } from "./ty
 import { textWidth, type Face } from "./typical-gen/geometry.ts";
 import { typicalGenInput } from "./typical-gen-input.ts";
 import type { Typical } from "./typicals.ts";
+import { vendorArtGeneration } from "./typical-gen/symbols/products/vendor.ts";
 
 /**
  * A generated Typical's drawing for its detail column: the generator's
@@ -9,7 +10,9 @@ import type { Typical } from "./typicals.ts";
  * like every other column), and the box its ink fills, in paper inches.
  *
  * Cached by the input's content, so a 60-sheet set does not regenerate on
- * every paint and an edit (a new input) always draws afresh.
+ * every paint and an edit (a new input) always draws afresh. The key holds
+ * the vendor art's generation too: the makers' art arrives after boot, and a
+ * column drawn plain before it came must draw again with the faces.
  */
 
 export type GeneratedColumn = {
@@ -23,7 +26,7 @@ export type GeneratedResult = { readonly ok: true; readonly column: GeneratedCol
 
 const CACHE_MAX = 96;
 const cache = new Map<string, GeneratedResult>();
-const byTypical = new WeakMap<Typical, GeneratedResult | null>();
+const byTypical = new WeakMap<Typical, { gen: number; result: GeneratedResult }>();
 let builds = 0;
 
 /** How many times the generator ran (tests read it to prove the cache). */
@@ -98,21 +101,22 @@ export function typicalHasForm(typical: Typical): boolean {
 /** The generated column for a Typical whose drawing is generated; null for any other drawing. */
 export function generatedColumn(typical: Typical): GeneratedResult | null {
   if (typical.drawing.kind !== "generated") return null;
+  const gen = vendorArtGeneration();
   const seen = byTypical.get(typical);
-  if (seen !== undefined) return seen;
+  if (seen !== undefined && seen.gen === gen) return seen.result;
   const spec = typicalGenInput(typical);
   if (!spec) {
     const none: GeneratedResult = { ok: false, reason: "No wiring to draw from yet" };
-    byTypical.set(typical, none);
+    byTypical.set(typical, { gen, result: none });
     return none;
   }
-  const hash = contentHash(JSON.stringify(spec));
+  const hash = `${contentHash(JSON.stringify(spec))}-v${gen}`;
   let hit = cache.get(hash);
   if (!hit) {
     hit = build(spec, hash);
     cache.set(hash, hit);
     if (cache.size > CACHE_MAX) cache.delete(cache.keys().next().value!);
   }
-  byTypical.set(typical, hit);
+  byTypical.set(typical, { gen, result: hit });
   return hit;
 }
