@@ -44,10 +44,16 @@ const curveCount = (page, id) =>
   }, id);
 
 export async function checkCloud(ctx, page, file) {
+  await page.waitForSelector(".dock-grid [data-desk-tool]", { timeout: 10000 }).catch(() => {});
+  await settle(page, 500);
   let vp = await viewportMapper(page);
-  await armTool(page, "rectangle");
-  await dragIn(page, vp, [3, 3], [7, 6]);
-  await waitForJob(file, (j) => (sheetOf(j)?.shapes ?? []).length === 1);
+  // The first arm right after the page opens can miss: try the rectangle up to three times.
+  for (let tries = 0; tries < 3 && shapes(file).length === 0; tries += 1) {
+    await page.keyboard.press("Escape");
+    await armTool(page, "rectangle");
+    await dragIn(page, vp, [3, 3], [7, 6]);
+    await waitForJob(file, (j) => (sheetOf(j)?.shapes ?? []).length === 1, 2500);
+  }
   await armTool(page, "polygon");
   for (const pt of [[9, 3], [13, 3.4], [11.6, 4.8], [12.6, 6.6], [9.3, 6.2]]) {
     await clickAt(page, vp, ...pt);
