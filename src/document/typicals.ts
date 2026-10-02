@@ -11,7 +11,7 @@ import type { TypicalSpec } from "./typical-gen/types.ts";
  * built separately), or a pointer at another firm's drawing.
  */
 
-export const TYPICAL_KINDS = ["door", "camera", "intercom", "misc", "av"] as const;
+export const TYPICAL_KINDS = ["door", "camera", "intercom", "misc", "av", "network"] as const;
 export type TypicalKind = (typeof TYPICAL_KINDS)[number];
 
 export type TypicalKindInfo = {
@@ -34,6 +34,8 @@ export const TYPICAL_KIND_INFO: { readonly [Kind in TypicalKind]: TypicalKindInf
   intercom: { label: "Intercom", section: "K", sheetTitle: "Intercom System Details", columns: 3, families: ["K"], titleWord: "Installation and Wiring Detail" },
   misc: { label: "Miscellaneous", section: "M", sheetTitle: "Miscellaneous Device Details", columns: 2, families: ["M"], titleWord: "Layout and Wiring" },
   av: { label: "Paging", section: "V", sheetTitle: "AV and Paging Details", columns: 2, families: ["V"], titleWord: "Detail" },
+  // Data outlets (J), Wi-Fi access points (W), IDF racks (U); section T after Schneider's telecom sheets (SE-T-...).
+  network: { label: "Network", section: "T", sheetTitle: "Network Details", columns: 2, families: ["J", "W", "U"], titleWord: "Detail" },
 };
 
 export type TypicalImage = {

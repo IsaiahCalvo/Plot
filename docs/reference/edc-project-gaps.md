@@ -31,6 +31,8 @@ Compares the job mix in `edc-project-types.md` and `edc-project-types-2.md` (EDC
 
 Gap 3, built 2026-10-02: N12 (dome on a pole, outdoor CAT6 A7), N13 (dome on a pole, fiber with a media converter and its power), Q3 (CB63-TE license plate camera on a pole), S1 and S2 (CP63-E PTZ on a pole and on a wall arm). Sources and open questions: `docs/ui/build-v3/typical-gen/pole-ptz-lpr.md`. The pole cabinet, hardened PoE switch with battery and wireless or 5G backhaul are still open.
 
+Gap 7, built 2026-10-02: data outlets J1 to J3, HPE Aruba access points W1 to W4 (ceiling grid and hard lid, wall; CAT6 or CAT6A), IDF racks U1 (two-post) and U2 (four-post). Sources and open questions: `docs/ui/build-v3/typical-gen/network-typicals.md`.
+
 Next after these: fiber between buildings (riser or site plan typical), clocks and bell controllers (Sapling), bus cameras with gateways, ATS signs on their own, stadium speakers.
 
 ## Cable types EDC uses that Plot has no code for

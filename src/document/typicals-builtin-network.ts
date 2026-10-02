@@ -1,0 +1,64 @@
+import { cableTypeIdFor } from "./cable-types.ts";
+import { keyNumbers } from "./typical-gen/parts.ts";
+import { NET_TYPICALS } from "./typical-gen/presets/net-index.ts";
+import type { PartSpec, TypicalSpec } from "./typical-gen/types.ts";
+import { emptyOperation, type Typical, type TypicalPart } from "./typicals.ts";
+
+/**
+ * EDC's network typicals in the built-in library (kind "network", section T):
+ * data outlets J1 to J3, Wi-Fi access points W1 to W4, IDF racks U1 and U2.
+ * Each draws from its generator preset (docs/ui/build-v3/typical-gen/network-typicals.md),
+ * so it prints on the detail sheet and its bubble shows its code.
+ */
+
+const MAKERS = ["HPE Aruba", "Leviton", "Panduit", "APC"];
+
+/** "Leviton, eXtreme CAT6 QuickPort Jack, 61110-RW6 (Qty 2)" -> maker, description, part number. */
+function keyedPart(key: number, p: PartSpec): TypicalPart {
+  const words = (p.keyText ?? p.label).split(", ");
+  const maker = words.length >= 3 && MAKERS.includes(words[0]!) ? words[0]! : "";
+  const partNumber = maker ? words[words.length - 1]! : "";
+  const description = maker ? words.slice(1, -1).join(", ") : words.join(", ");
+  return { key, description, maker, partNumber, byOthers: !!p.byOthers };
+}
+
+const SUBTITLES: Record<string, string> = {
+  J1: "Wall Data Outlet, 2 Jacks",
+  J2: "Wall Data Outlet, 4 Jacks",
+  J3: "Ceiling Data Outlet, 1 Jack",
+  W1: "Wi-Fi Access Point, Ceiling (Grid and Hard Lid), CAT6",
+  W2: "Wi-Fi Access Point, Wall, CAT6",
+  W3: "Wi-Fi Access Point, Ceiling (Grid and Hard Lid), CAT6A",
+  W4: "Wi-Fi Access Point, Wall, CAT6A",
+  U1: "IDF Rack, Two-Post",
+  U2: "IDF Rack, Four-Post",
+};
+
+/** "Network Type W2 Installation and Wiring Detail" -> "Installation and Wiring Detail". */
+const titleOf = (spec: TypicalSpec) => spec.title.replace(/^.*?Type [A-Z]\d+:?\s+/, "");
+
+function networkTypical(spec: TypicalSpec): Typical {
+  const keys = keyNumbers(spec);
+  const id = `lib-net-${spec.code.toLowerCase()}`;
+  // Default cables: the codes of the home runs (A1 or A4; the rack's fiber backbone too).
+  const codes = [...new Set(spec.cables.filter((c) => c.home && /^(A\d|N\d)$/.test(c.code)).map((c) => c.code))];
+  return {
+    id,
+    kind: "network",
+    family: spec.code[0]!,
+    number: Number(spec.code.slice(1)),
+    title: titleOf(spec),
+    subtitle: SUBTITLES[spec.code] ?? "",
+    drawing: { kind: "generated", generator: "typical-gen", spec: null },
+    parts: spec.parts.filter((p) => keys.has(p.id)).map((p) => keyedPart(keys.get(p.id)!, p)),
+    operation: emptyOperation(),
+    notes: spec.notes?.paragraphs ?? [],
+    defaultCable: codes.length ? { kind: "list", items: codes.map((code) => ({ cableTypeId: cableTypeIdFor(code), count: 1 })) } : { kind: "none" },
+    cableLabelRule: (spec.cables.find((c) => c.label)?.label ?? "").replace(/^DO[A-Z]-/, "DO-"),
+    pinned: false,
+    library: { id, version: 1 },
+    wiring: spec,
+  };
+}
+
+export const BUILTIN_NETWORK: readonly Typical[] = NET_TYPICALS.map(networkTypical);

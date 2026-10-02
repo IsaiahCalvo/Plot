@@ -74,7 +74,15 @@ export type PartKind =
   | "mediaConverter"
   | "mainUnit"
   | "sensorUnit"
-  | "networkSwitch";
+  | "networkSwitch"
+  // Network typicals: access points and the IDF rack.
+  | "accessPoint"
+  | "patchPanel"
+  | "cableManager"
+  | "fiberEnclosure"
+  | "ups"
+  | "pdu"
+  | "rack";
 
 /**
  * How the conductor is held. Data only: every terminal draws as the same open
@@ -249,6 +257,12 @@ export interface PartSpec {
   keyAs?: string;
   /** Elevation placement as the Schneider page draws it. */
   elevation?: PartElevation;
+  /** Lifted scenes: the art for one of Schneider's art boxes, by the box's tag, when one product shows two views (a front and a side). */
+  sceneArt?: Record<string, string>;
+  /** Rack items: the lowest rack unit the item fills (1 at the bottom) and its height in units. */
+  rackU?: { at: number; units: number };
+  /** Rack items: amps at 120 VAC, summed into the rack's current table. */
+  amps?: number;
 }
 
 /** Where a part sits on the door elevation when Schneider puts it somewhere the slot rule would not. */
@@ -686,7 +700,33 @@ export interface AvView {
   wall?: "gray" | "hatched";
 }
 
-export type Context = DoorContext | CeilingContext | AvContext;
+/**
+ * Network and structured-cabling views (Plot's network typicals: data
+ * outlets, Wi-Fi access points, IDF racks), side by side. Inches.
+ * apGrid / apHardLid: an access point under a lay-in tile on the T-bar, or on
+ * a box in a gypsum ceiling. outletWall / outletCeiling: a data outlet in a
+ * wall box with mud ring and faceplate, or in a ceiling. rack2 / rack4: a rack
+ * elevation, two-post or four-post, items as Schneider's labeled bars.
+ */
+export interface NetContext {
+  kind: "net";
+  ceilingIn: number;
+  plenumIn: number;
+  views: NetView[];
+  /** Callout on the horizontal cable in the views, e.g. ["CAT6 Cable (A1)", "thru J-hooks to IDF"]. */
+  cableCallout?: string[];
+}
+
+export interface NetView {
+  mount: "apGrid" | "apHardLid" | "outletWall" | "outletCeiling" | "rack2" | "rack4";
+  caption: string;
+  /** Parts drawn in this view, by id. Omitted: every part whose slot suits the view. */
+  parts?: string[];
+  /** Rack views: the rack's height in rack units. */
+  units?: number;
+}
+
+export type Context = DoorContext | CeilingContext | AvContext | NetContext;
 
 /**
  * A line drawn the way paging lines are wired: a trunk cable with a parallel

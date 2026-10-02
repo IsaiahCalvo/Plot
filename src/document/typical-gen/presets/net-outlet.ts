@@ -1,0 +1,93 @@
+import type { CableSpec, PartSpec, TypicalSpec } from "../types.ts";
+import { NET_LEGEND, catWord, type Cat } from "./net-parts.ts";
+
+/**
+ * Data outlet typicals (family J). No Schneider set draws a data outlet
+ * detail of its own: Rock Center's guest-room data outlet set points each
+ * outlet at the architect's room sheets (A-700 series), and SE-011 shows the
+ * outlet only as the "Telecom Outlet" box in its camera and intercom wiring
+ * (N1, K1, K2A). So the outlet is generated: a wall front view and an
+ * enlarged section (net-wall.ts), or a ceiling section (net-section.ts), and
+ * N1's wiring: one home run per jack onto the outlet, labeled, to the patch
+ * panel in the IDF, and the patch cord on to the user's device.
+ *
+ * Parts: Leviton QuickPort single-gang faceplate (41080 series, 2.78 x 4.54 in),
+ * Leviton eXtreme CAT 6 jacks (61110-RW6) or Atlas-X1 CAT 6A jacks (6AUJK-RW6),
+ * a 4 in square box 2-1/8 in deep and a single-gang mud ring (by others).
+ */
+
+const jackKey = (cat: Cat) => (cat === "A4" ? "Leviton, Atlas-X1 CAT6A QuickPort Jack, 6AUJK-RW6" : "Leviton, eXtreme CAT6 QuickPort Jack, 61110-RW6");
+const LETTERS = "ABCDEFGH";
+
+function parts(jacks: number, cat: Cat, ceiling: boolean): PartSpec[] {
+  const plate: PartSpec = {
+    id: "FP", kind: "other", label: "Faceplate", keyText: `Leviton, QuickPort Single-Gang Faceplate, ${jacks}-Port, 41080-${jacks}WP`,
+    productId: `Leviton 41080-${jacks}WP`, size: { w: 2.78, h: 4.54, d: 0.2 },
+    mount: ceiling ? { heightIn: 0, ref: "ceiling" } : { heightIn: 18, ref: "floor" }, slot: ceiling ? "ceiling" : "wall", face: "both",
+    dimension: !ceiling, terminals: [], art: `vendor:leviton/41080-${jacks >= 4 ? 4 : jacks}xP:front|netPlate${jacks >= 4 ? 4 : 2}`,
+  };
+  const jackParts: PartSpec[] = Array.from({ length: jacks }, (_, k) => ({
+    id: `JK${k + 1}`, kind: "telecomOutlet", label: jacks > 1 ? `Jack ${LETTERS[k]}` : "Telecom Outlet", keyText: `${jackKey(cat)} (Qty ${jacks})`,
+    productId: cat === "A4" ? "Leviton 6AUJK-RW6" : "Leviton 61110-RW6", size: { w: 0.6, h: 0.82, d: 1.2 },
+    mount: plate.mount, slot: plate.slot, face: "both", role: "inEnclosure", within: "JB",
+    terminals: [{ name: "Jack", jack: "rj45", role: "data" }], ...(k > 0 ? { keyAs: "JK1" } : {}),
+  }));
+  const box: PartSpec = {
+    id: "JB", kind: "junctionBox", label: "Outlet Box", keyText: "4\" Square Box, 2-1/8\" Deep", productId: "4 in. square box, 2-1/8 in deep",
+    byOthers: true, role: "enclosure", size: { w: 4, h: 4, d: 2.125 }, mount: plate.mount, slot: plate.slot, face: "both", terminals: [],
+  };
+  const ring: PartSpec = {
+    id: "MR", kind: "mountKit", label: "Mud Ring", keyText: "Single-Gang Mud Ring, 5/8\" Raise", productId: "Single-gang mud ring, 5/8 in",
+    byOthers: true, size: { w: 2.3, h: 3.8, d: 0.625 }, mount: plate.mount, slot: plate.slot, face: "both", terminals: [],
+  };
+  const device: PartSpec = {
+    id: "DEV", kind: "other", label: ceiling ? "Ceiling Device" : "User Device", productId: "Device by others", byOthers: true,
+    keyed: false, role: "remote", size: { w: 6, h: 6, d: 2 }, mount: plate.mount, slot: plate.slot, face: "both",
+    terminals: [{ name: "RJ45", jack: "rj45", role: "data" }],
+  };
+  return [plate, ...jackParts, box, ring, device];
+}
+
+function cables(jacks: number, cat: Cat): CableSpec[] {
+  const runs: CableSpec[] = Array.from({ length: jacks }, (_, k) => ({
+    id: k === 0 ? "A1" : `A1${LETTERS[k]}`, code: cat, label: jacks > 1 ? `DO${LETTERS[k]}-yy-zz` : "DO-yy-zz",
+    home: "To Patch Panel in IDF", plugTo: `JK${k + 1}`, conductors: [],
+  }));
+  return [...runs, { id: "PC", code: "PC", tickText: `${catWord(cat)} Patch Cord`, from: "JK1", plugTo: "DEV", conductors: [] }];
+}
+
+/** A data outlet: `jacks` drops on one faceplate, on the wall or in a gypsum ceiling. */
+export function dataOutlet(code: string, jacks: number, cat: Cat, where: "wall" | "ceiling"): TypicalSpec {
+  const ceiling = where === "ceiling";
+  return {
+    code,
+    title: `Network Type ${code} Detail`,
+    font: "arial",
+    context: {
+      kind: "net",
+      ceilingIn: 108,
+      plenumIn: 24,
+      views: ceiling
+        ? [{ mount: "outletCeiling", caption: "Ceiling Mounted - Gypsum Board", parts: ["FP", "JK1", "JB", "MR"] }]
+        : [{ mount: "outletWall", caption: "Wall Mounted - Interior" }],
+      cableCallout: [`(${jacks}) ${catWord(cat)} Cable${jacks > 1 ? "s" : ""} (${cat})`, "to Patch Panel in IDF"],
+    },
+    parts: parts(jacks, cat, ceiling),
+    cables: cables(jacks, cat),
+    labelLegend: NET_LEGEND,
+    notes: {
+      heading: "Notes:",
+      paragraphs: [
+        ceiling
+          ? "1. Lay-in tile ceilings: the box goes above the tile on a support bracket, the plate facing down through the tile."
+          : "1. Mount the outlet 18\" AFF to center unless the architect's elevations say otherwise (ADA reach 15\" to 48\").",
+        `2. Terminate each cable on its own jack, T568B, and on the matching ${catWord(cat)} patch panel port in the IDF. Label both ends.`,
+        "3. Test every link to its category (permanent link) and keep the report.",
+      ],
+    },
+  };
+}
+
+export const NET_J1 = dataOutlet("J1", 2, "A1", "wall");
+export const NET_J2 = dataOutlet("J2", 4, "A1", "wall");
+export const NET_J3 = dataOutlet("J3", 1, "A1", "ceiling");

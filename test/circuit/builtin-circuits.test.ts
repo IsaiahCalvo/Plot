@@ -14,7 +14,7 @@ const wirings = builtinWirings();
 describe("built-in typicals pass the circuit checker", () => {
   it("covers doors, cameras, AV and the library", () => {
     const groups = new Set(wirings.map((w) => w.name.split(" ")[0]));
-    expect([...groups]).toEqual(["Door", "Camera", "AV", "Library"]);
+    expect([...groups]).toEqual(["Door", "Camera", "AV", "Network", "Library"]);
     expect(wirings.length).toBeGreaterThan(100);
   });
 
