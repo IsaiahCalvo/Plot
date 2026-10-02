@@ -2,24 +2,24 @@
 
 Built 2026-10-02. Isaiah approved bringing in the makers' own stencils for the network and structured-cabling gear EDC installs, as many as possible. Survey and licences: `docs/reference/products/edc-stencil-coverage.md`, `stencils.md`.
 
-## Where the art lives (and why it is not in the repo)
+## Where the art lives
 
-The vendor licences allow the art in EDC's own drawings, not inside Plot (HPE/VisioCafe: "no redistribution, no modification"; Panduit, Leviton, APC and Fortinet publish no redistribution grant, so they are treated the same). There was no code precedent for Aruba: the earlier Aruba symbols were only stored as a download outside the repo. So this build sets the rule:
+The bundles are in this repo's `vendor-art/` folder. Isaiah decided (2026-10-02) to keep the makers' product art in the private Plot repo rather than a separate private repo: it is used in EDC's own drawings only, and the repo is never published. The licence notes stay in each bundle (HPE/VisioCafe: "no redistribution, no modification"; Panduit, Leviton, APC, Fortinet and Cisco Meraki publish no redistribution grant), so the art must not leave EDC: no public fork, no hosted demo build that ships it.
 
 | What | Where | In git? |
 |---|---|---|
-| Downloads (zips, .vssx, .vss) | `<downloads>/<maker>/` (this build: the session scratchpad, `vendor-src/`) | No |
-| Converted line work, one bundle per maker | `<art dir>/<maker>.json`, format `plot-vendor-art/1` (this build: scratchpad `vendor-art/`) | No |
+| Downloads (zips, .vssx, .vss) | `<downloads>/<maker>/`, outside the repo | No |
+| Converted line work, one bundle per maker | `vendor-art/<maker>.json`, format `plot-vendor-art/1` (largest about 6 MB; GitHub warns at 50 MB and refuses 100 MB, so no LFS) | Yes |
 | Which master is which view, which models share a look, sizes, licence notes | `scripts/typical-gen/vendor-sources/<maker>.json` | Yes (facts only, no geometry) |
 | Converter | `scripts/typical-gen/extract-vendor.py` + `vendor_*.py` | Yes |
 | Loader | `src/document/typical-gen/symbols/products/vendor.ts`, `src/node/vendor-art.ts`, `GET /api/vendor-art` | Yes |
 
-How it loads: set `PLOT_VENDOR_ART` to the art folder before `npm run dev`. The local server reads every `*.json` bundle there (`readVendorArt`) and serves them at `/api/vendor-art`; the app calls `fetchVendorArt()` (or `registerVendorArt(bundle)` in Node) and from then on `productStencil("hpe-aruba/ap-635")` and `productModel("hpe-aruba/AP-635")` resolve exactly like built-in looks. Unset, Plot runs with its built-in looks only. `PRODUCT_MODELS` (the shipped table) never contains vendor models. `test/vendor-art.test.ts` fails if a bundle or any line work lands in `src/`, `scripts/` or `docs/`.
+How it loads: the local server reads every `*.json` bundle in `vendor-art/` (`readVendorArt`) and serves them at `/api/vendor-art`; the app calls `fetchVendorArt()` (or `registerVendorArt(bundle)` in Node) and from then on `productStencil("hpe-aruba/ap-635")` and `productModel("hpe-aruba/AP-635")` resolve exactly like built-in looks. `PLOT_VENDOR_ART` set to another folder reads that folder instead (a fresh build, or an empty folder for plain faces). `PRODUCT_MODELS` (the shipped table) never contains vendor models. `test/vendor-art.test.ts` checks that `vendor-art/` holds one bundle per source list, each under 40 MB, and that no bundle or line work lands in `src/`, `scripts/` or `docs/`.
 
-On Isaiah's PC: keep the art folder outside both the repo and the jobs root (a folder in the jobs root would be listed as a job), for example `Documents\Plot Vendor Art\`, and point `PLOT_VENDOR_ART` at it. Rebuild it with:
+Rebuild a maker into the repo folder with:
 
 ```
-python3 scripts/typical-gen/extract-vendor.py <downloads dir> <art dir> [maker ...] [--check <dir>] [--only id,id]
+python3 scripts/typical-gen/extract-vendor.py <downloads dir> vendor-art [maker ...] [--check <dir>] [--only id,id]
 ```
 
 Needs `inkscape` (EMF import), `vss2xhtml`/`vss2raw` (libvisio-tools), Python `svgelements`, `shapely`, `numpy`, `Pillow`.
@@ -33,13 +33,13 @@ Needs `inkscape` (EMF import), `vss2xhtml`/`vss2raw` (libvisio-tools), Python `s
 4. `vendor_contrast.py` keeps only what a reader sees: each line is checked against Inkscape's own render of the same EMF; a line stays if the picture changes tone across it, if it is a drawn stroke, or if it is the outer silhouette. This removes shading facets and band edges.
 5. `vendor_text.py` drops lettering: rows of small closed shapes of uneven width (logos, model names, label text, approval marks). Rows of identical shapes (ports, LEDs) stay.
 6. Shared clean-up from the built-in pipeline: specks under 0.09 in, doubled strokes, stray marks (`products_vector.clean_view`).
-7. Scale: masters are drawn at 1:10 (HPE, Panduit, Leviton, Fortinet) or 1:8 (APC); the page size times that scale is the true size. Spot checks against published sizes: AP-635 8.66 in, AP-735 9.45 in, 6200F 17.40 x 1.73 in, 6100 12G 10.0 in, FG-60F 8.5 x 1.5 in, AR3100 23.62 x 78.39 in, AR3104 47.17 in high. The extractor warns when a look's front differs from a published width by more than 3 %.
+7. Scale: masters are drawn at 1:10 (HPE, Panduit, Leviton, Fortinet, Meraki) or 1:8 (APC); the page size times that scale is the true size. Spot checks against published sizes: AP-635 8.66 in, AP-735 9.45 in, 6200F 17.40 x 1.73 in, 6100 12G 10.0 in, FG-60F 8.5 x 1.5 in, AR3100 23.62 x 78.39 in, AR3104 47.17 in high. The extractor warns when a look's front differs from a published width by more than 3 %.
 
 One look per set of models that look alike: models were grouped by size plus a pixel comparison of their source renders (SKU variants such as TAA, PSU or colour suffixes share one look; a different port count is a different look). Current products only: the VisioCafe 2026 HPE set already prunes end-of-sale gear; on top of that the older Wi-Fi 5 and earlier APs (AP-1xx/2xx/3xx, Instant On AP11/12/15/17) and the first-build 6200F "A" parts were left out, as were Fortinet D/E/B/C-series switches and firewalls, FortiAP U and E series, and Panduit's discontinued DPoE midspans.
 
 ## What was added
 
-329 looks covering 518 models, 464 views (bundles total about 18 MB, outside the repo):
+374 looks covering 582 models, 520 views (bundles total about 19 MB, in `vendor-art/`). Cisco Meraki was added the same day from the stencil Isaiah uploaded:
 
 | Maker | Looks | Models | Views | Kinds | Source |
 |---|---|---|---|---|---|
@@ -48,6 +48,7 @@ One look per set of models that look alike: models were grouped by size plus a p
 | Panduit | 68 | 105 | 69 | 29 patch panels (Mini-Com CPP/CPPA/CPPL flat and angled, DP punch-down, keystone KP24), 13 vertical and 11 horizontal cable managers, 9 PanZone wall cabinets, faceplates, Mini-Com jack, surface box | Panduit stand-alone Visio shape catalog |
 | Leviton | 77 | 101 | 88 | 28 wall plates and surface boxes (41080, 42080, 43080, 41089 front and side, 80401/80409), 18 patch panels (eXtreme flat and angled, QuickPort), 10 horizontal managers, blank panels, 110 blocks, HDX fiber panels, Opt-X UHDX enclosures (front, open, rear), jacks | Leviton Network Solutions Visio page (one zip per family) |
 | APC | 4 | 4 | 20 | NetShelter SX AR3100, AR3104, AR3300 (front, rear, side with and without panels, top, frame) and AR203A 4-post open frame | per-product `.vss` from se.com |
+| Cisco Meraki | 45 | 64 | 56 | 21 switches (MS120, MS125, MS210, MS225, MS350, MS355, MS425, MS450; front, and rear where drawn), 7 Wi-Fi APs (MR20, MR30H, MR42E, MR45, MR53E, MR55, MR70), 10 MX security appliances (MX67/67W/67C, MX68/68W/68CW, MX84, MX100, MX250, MX450), 3 MV cameras (MV22, MV32, MV72), 2 MG21 cellular gateways, 2 Z3 teleworker gateways | Cisco's `Security - Cisco Meraki.vss` (2019-12), uploaded by Isaiah |
 
 Models were checked for current status as far as the sources allow: HPE does not publish end-of-sale dates ahead, so "current" for Aruba means "in VisioCafe's 2026 set, minus the pruned families above".
 
@@ -66,7 +67,7 @@ Test: `test/vendor-art.test.ts` (loader, validation, art never in the repo; with
 
 ## Could not get
 
-- **Cisco Catalyst 9200/9300 and Meraki.** cisco.com (Akamai) answers 403 to every scripted download, including `switches-catalyst-9000.zip`; the community copy (bhdicaire/visioStencils) could not be attached to this session. Download the zip by hand into `<downloads>/cisco/` and add `vendor-sources/cisco.json`; nothing else changes.
+- **Cisco Catalyst 9200/9300, and current Meraki (CW916x/9172 APs, MS130, MS390, MT sensors).** cisco.com (Akamai) answers 403 to every scripted download, including `switches-catalyst-9000.zip`; Isaiah's 2019 Meraki stencil (above) predates these; the community copy (bhdicaire/visioStencils) could not be attached to this session. Download the zip by hand into `<downloads>/cisco/` and add `vendor-sources/cisco.json`; nothing else changes.
 - **Panduit racks (R2P, R4P, CMR) and Panduit power.** The `Panduit Rack Products.vss` masters are Visio geometry that libvisio renders empty (no pages content), so there is nothing to convert on this toolchain. APC racks stand in.
 - **APC 2-post rack, WX wall-mount, AR3150 and AR204A.** Their se.com pages carry no Visio file.
 - **Chatsworth, Tripp Lite, Middle Atlantic.** Only in the community repo or behind an account.

@@ -103,7 +103,9 @@ function placeholders(legend: readonly string[] | undefined): Map<string, string
  * tail with its placeholders filled from the legend (floor, Device number,
  * the port or panel the far end lands on). A placeholder Plot cannot fill
  * stays as written. With no rule: the Device tag, plus the code when the
- * Device has more than one cable.
+ * Device runs more than one code. A second cable of one code shares the
+ * first one's tag, with no "-2": EDC and Schneider show the count on the
+ * Device's tag instead, as "(2)A1" (Isaiah, 2026-10-02).
  */
 export function cableTag(host: ResolveHost, run: CableRun): string {
   if (run.label) return run.label;
@@ -128,16 +130,11 @@ export function cableTag(host: ResolveHost, run: CableRun): string {
       if (/rack|board|panel/.test(what)) return farEq || ph;
       return ph;
     };
-    return `${head}-${tail.replace(/\b([a-z])\1\b/gi, (ph) => fill(ph))}${second(run)}`;
+    return `${head}-${tail.replace(/\b([a-z])\1\b/gi, (ph) => fill(ph))}`;
   }
-  const many = runsOfDevice(host, deviceId).length > 1;
-  return `${many && code ? `${device.name}-${code}` : device.name}${second(run)}`;
-}
-
-/** A Device's second and later cable of one code: "-2", "-3", so no two cables share a tag. */
-function second(run: CableRun): string {
-  const n = slotIndex(run);
-  return n > 1 ? `-${n}` : "";
+  // The code joins the tag only when the Device runs more than one kind of cable.
+  const many = new Set(runsOfDevice(host, deviceId).map((item) => item.cableTypeId)).size > 1;
+  return many && code ? `${device.name}-${code}` : device.name;
 }
 
 export type DeviceCable = {

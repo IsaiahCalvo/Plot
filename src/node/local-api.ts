@@ -173,7 +173,7 @@ export function plotLocalApi(): Plugin {
           }
 
           if (req.method === "GET" && url === "/api/vendor-art") {
-            // Makers' stencil art, kept outside the repo (PLOT_VENDOR_ART); empty when unset.
+            // Makers' stencil art from the repo's vendor-art/ folder (or PLOT_VENDOR_ART); empty when there is none.
             sendJson(res, 200, { dir: vendorArtDir(), ...readVendorArt() });
             return;
           }

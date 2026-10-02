@@ -4,9 +4,9 @@ import { vendorModelStencil, vendorStencil } from "./products/vendor.ts";
 /**
  * Art for the network typicals (docs/ui/build-v3/typical-gen/network-typicals.md).
  *
- * The makers' own looks (HPE Aruba, Panduit, Leviton, APC) are vendor art: their
- * licenses keep it out of the repo, so it loads at run time (PLOT_VENDOR_ART,
- * symbols/products/vendor.ts). A typical names it as
+ * The makers' own looks (HPE Aruba, Panduit, Leviton, APC, Fortinet, Cisco Meraki)
+ * are vendor art: bundles in the repo's vendor-art/ folder (or PLOT_VENDOR_ART),
+ * loaded at run time (symbols/products/vendor.ts). A typical names it as
  * `vendor:<maker>/<model>:<view>|<fallback>`; while the bundle is not loaded the
  * fallback, a clean outline drawn here from the maker's published size, stands in.
  *

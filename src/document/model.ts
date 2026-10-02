@@ -24,6 +24,7 @@ import {
   titleSourceSheet,
   withSetWideTitle,
   isSetWideField,
+  isSiteField,
   emptyViewport,
   findSheet,
   isSheetKind,
@@ -398,6 +399,12 @@ export type PlotDocument = {
   readonly symbolSizeIn?: number;
   /** Device tag type on paper, in points. Missing reads as the default. */
   readonly tagSizePt?: number;
+  /**
+   * True: the PDF prints Device symbols in black, for a black-and-white
+   * architectural plan. Missing: symbols keep their color, since EDC mostly
+   * draws on colored Google Earth images (Isaiah, 2026-10-02).
+   */
+  readonly blackSymbols?: true;
   /** Highest tag number ever given per Series and floor (tag-counters.ts). Missing is seeded from the Devices. */
   readonly tagCounters?: TagCounters;
   /** The Project's cable codes (A1, L, E2), seeded from the EDC list; the Legend prints them. */
@@ -436,7 +443,7 @@ export function projectTagPt(document: Pick<PlotDocument, "tagSizePt">): number 
 export type PlotAction =
   | LinkAction
   | { readonly type: "renameProject"; readonly name: string }
-  | { readonly type: "setSymbolStyle"; readonly symbolSizeIn?: number; readonly tagSizePt?: number }
+  | { readonly type: "setSymbolStyle"; readonly symbolSizeIn?: number; readonly tagSizePt?: number; readonly blackSymbols?: boolean }
   | { readonly type: "useProjectSymbolSize"; readonly deviceIds: readonly string[] }
   | { readonly type: "createSheet"; readonly section: SectionLetter; readonly name?: string; readonly buildingFloor?: number }
   /** A new Sheet seeded with a starter system diagram he arranges by hand (riser decision 9; system-diagram.ts). */
@@ -456,6 +463,8 @@ export type PlotAction =
   | { readonly type: "setSheetBuildingFloor"; readonly sheetId: string; readonly buildingFloor: number }
   | { readonly type: "setLastOpenSheet"; readonly sheetId: string | null }
   | { readonly type: "editTitleBlockField"; readonly sheetId: string; readonly edit: TitleBlockEdit }
+  /** Own: the Sheet keeps its site and address to itself. Off: it takes the set's again. */
+  | { readonly type: "setSheetOwnSite"; readonly sheetId: string; readonly own: boolean }
   | ({ readonly type: "placeUnderlay"; readonly sheetId: string } & PlaceUnderlayInput)
   | {
       readonly type: "nudgeUnderlay";
@@ -738,12 +747,14 @@ function editTitleBlockOn(input: {
   // Sheet takes the value, and every Sheet of the same building that read the
   // same as this one follows. A campus job's other building, or a Sheet he
   // typed differently, keeps its own.
+  // A Sheet with its own site and address keeps them to itself, and never
+  // takes the set's (Sheet.ownSite).
   const field = input.edit.field;
-  const wide = isSetWideField(field) ? field : null;
+  const wide = isSetWideField(field) && !(isSiteField(field) && current.ownSite) ? field : null;
   const was = wide ? current.titleBlock[wide] : "";
   const building = current.building ?? "";
   const follow = (sheet: Sheet): Sheet => {
-    if (!wide) return sheet;
+    if (!wide || (isSiteField(wide) && sheet.ownSite)) return sheet;
     const own = sheet.titleBlock[wide];
     const same = own === was && (sheet.building ?? "") === building;
     if (!same && own.trim() !== "") return sheet;
@@ -759,6 +770,21 @@ function editTitleBlockOn(input: {
       ),
     })),
   };
+}
+
+/**
+ * Turn a Sheet's own site and address on or off. On keeps what it prints now,
+ * ready to type over. Off takes the set's again, from the first Sheet that
+ * follows the set.
+ */
+function setSheetOwnSiteOn(document: PlotDocument, sheetId: string, own: boolean, now?: Date): PlotDocument {
+  const current = requireSheet(document, sheetId);
+  if (Boolean(current.ownSite) === own) return document;
+  const { ownSite: _was, ...rest } = current;
+  if (own) return updateSheet(document, sheetId, { ...rest, ownSite: true }, now);
+  const source = titleSourceSheet({ ...document, sections: document.sections.map((section) => ({ ...section, sheets: section.sheets.filter((sheet) => sheet.id !== sheetId) })) });
+  const titleBlock = source ? { ...current.titleBlock, site: source.titleBlock.site, address: source.titleBlock.address } : current.titleBlock;
+  return updateSheet(document, sheetId, { ...rest, titleBlock }, now);
 }
 
 function updateSheet(document: PlotDocument, sheetId: string, next: Sheet, now?: Date): PlotDocument {
@@ -1765,8 +1791,10 @@ function applyActionCore(input: {
     case "setSymbolStyle": {
       const symbolSizeIn = action.symbolSizeIn === undefined ? projectSymbolSizeIn(document) : wrapDeviceError(() => requireSymbolSize(action.symbolSizeIn!));
       const tagSizePt = action.tagSizePt === undefined ? projectTagPt(document) : wrapDeviceError(() => requireTagSize(action.tagSizePt!));
+      const { blackSymbols: _was, ...rest } = document;
+      const black = action.blackSymbols ?? document.blackSymbols === true;
       return withDevices(
-        { ...document, symbolSizeIn, tagSizePt },
+        { ...rest, symbolSizeIn, tagSizePt, ...(black ? { blackSymbols: true as const } : {}) },
         withProjectSymbolSize(document.stencil, document.devices, symbolSizeIn),
         input.now,
       );
@@ -1854,6 +1882,8 @@ function applyActionCore(input: {
         mode: action.mode,
         now: input.now,
       });
+    case "setSheetOwnSite":
+      return setSheetOwnSiteOn(document, action.sheetId, action.own, input.now);
     case "editTitleBlockField":
       return editTitleBlockOn({
         document,
@@ -2874,6 +2904,7 @@ function parseSheet(value: unknown, projectName: string): Sheet {
     viewport: parseViewport(value.viewport),
     buildingFloor,
     ...(typeof value.building === "string" && value.building.trim() ? { building: value.building.trim() } : {}),
+    ...(value.ownSite === true ? { ownSite: true as const } : {}),
     notes: parseNotesFrame(value.notes),
     sheetTable: parseSheetTable(value.sheetTable),
     views: parseSheetViews(value.views),
@@ -3034,7 +3065,7 @@ function parseSymbolStyle(
   raw: Record<string, unknown>,
   stencil: Stencil,
   devices: readonly Device[],
-): { symbolSizeIn: number; tagSizePt: number; devices: readonly Device[] } {
+): { symbolSizeIn: number; tagSizePt: number; devices: readonly Device[]; blackSymbols?: true } {
   const size = raw.symbolSizeIn;
   const tag = raw.tagSizePt;
   let symbolSizeIn = DEFAULT_SYMBOL_SIZE_IN;
@@ -3045,7 +3076,7 @@ function parseSymbolStyle(
   } catch (error) {
     throw new PlotDocumentError(error instanceof Error ? error.message : "The symbol size is damaged.");
   }
-  return { symbolSizeIn, tagSizePt, devices: withProjectSymbolSize(stencil, devices, symbolSizeIn) };
+  return { symbolSizeIn, tagSizePt, devices: withProjectSymbolSize(stencil, devices, symbolSizeIn), ...(raw.blackSymbols === true ? { blackSymbols: true as const } : {}) };
 }
 
 function parseTypicalParts(raw: Record<string, unknown>): { cableTypes: CableType[]; typicals: Typical[]; tagStyle: TagStyle } {

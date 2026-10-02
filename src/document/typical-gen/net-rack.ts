@@ -17,7 +17,7 @@ import type { NetView, PartSpec, TypicalSpec } from "./types.ts";
  * sizes with dimensions, scale None, every item by EDC or by others, a
  * current table summed from the parts).
  *
- * When the makers' vendor art is loaded (PLOT_VENDOR_ART), each item with a
+ * When the makers' vendor art is loaded (vendor-art/, or PLOT_VENDOR_ART), each item with a
  * look draws its front face in its bar and its name moves beside the rack on
  * a leader, so the words never sit on the art. 1:16.
  */

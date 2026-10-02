@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { deviceHome } from "../src/document/closet-homes.ts";
 import { closetPlanOf } from "../src/document/closets.ts";
+import { fiberBackboneCables } from "../src/document/closet-actions.ts";
 import { inspectIssuePdf } from "../src/document/pdf-write.ts";
 import { renderIssuePdf } from "../src/document/print.ts";
 import { buildRiserModel } from "../src/document/riser/riser-model.ts";
@@ -12,11 +13,14 @@ function campus() {
   let doc = schoolJob(3, { cameras: 3, doors: 1 });
   doc = act(doc, { type: "setSheetBuildingFloor", sheetId: "B3", buildingFloor: 1 });
   doc = act(doc, { type: "setSheetBuilding", sheetId: "B3", building: "Gym" });
-  return withClosets(doc, [
+  doc = withClosets(doc, [
     { id: "mdf", name: "MDF", floor: 1, room: "1-03" },
     { id: "idf2", name: "IDF 2", floor: 2 },
     { id: "gym", name: "IDF G", floor: 1, building: "Gym" },
   ]);
+  // EDC installs this campus's backbone, so the gym takes the fiber option.
+  const gym = closetPlanOf(doc).backbones.find((item) => item.fromClosetId === "gym")!;
+  return act(doc, { type: "editBackbone", backboneId: gym.id, cables: fiberBackboneCables(doc.cableTypes, false) });
 }
 
 describe("a campus linked by fiber", () => {

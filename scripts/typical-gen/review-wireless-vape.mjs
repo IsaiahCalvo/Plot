@@ -11,7 +11,7 @@ export const WV_PLOT_ONLY = [
     job: "lib-c2",
     name: "lib-c2-wireless-lock-pim",
     title: "Door Type C2 (Schlage AD-400 wireless lock on a PIM400-485, Verkada AC12 or AC42)",
-    changed: "EDC library typical: the AD-400 carries its reader, REX switch and door position switch and runs on four AA batteries, so no wire goes to the door. The PIM400-485 is the only wired part: L1 from the controller's reader block, White A to TDA-, Green B to RDB+, Red + and Black - to POWER (Verkada's AD Series Wireless Lock Setup page). The PIM shows in the wiring only; its mounting, range and jumper rules are notes.",
+    changed: "EDC library typical: the AD-400 carries its reader, REX switch and door position switch and runs on four AA batteries, so no wire goes to the door. The PIM400-485 is the only wired part, from the controller's reader block: a G2 shielded data pair (any twisted pair, no part number), White A to TDA-, Green B to RDB+, and an E2 power pair, Red + and Black - to POWER (Verkada's AD Series Wireless Lock Setup page). The PIM shows in the wiring only; its mounting, range and jumper rules are notes.",
     justified: ["No Schneider counterpart: SE-011's C1 is an ASSA lock with no drawing; Schlage and Verkada sources in wireless-lock-vape.md."],
   },
   {

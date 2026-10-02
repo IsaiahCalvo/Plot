@@ -29,9 +29,15 @@ const NETWAY = "Altronix, Outdoor PoE Switch, NetWaySP4BTWPX, with PMK2 Pole Mou
 const BOX = { id: "JB", label: "Weatherproof Junction Box (by others)", key: "Weatherproof Junction Box, NEMA 4X (by others)" };
 const GROUND = { wire: "Ground Wire 14 AWG Min, Max. 25 Ohms", to: "To Pole Ground (by others)" };
 
+/**
+ * The NetWay is its own outdoor box (Isaiah, 2026-10-02): N13 draws it as the
+ * enclosure, with no NEMA pole box around it.
+ */
+const NETWAY_BOX = { id: "NW", label: "Altronix NetWaySP4BTWPX, Outdoor Enclosure", key: NETWAY };
+
 /** Surge protector in the pole box, its ground, and the patch cable down to the camera (Columbia O2's chain). */
-const surgeToCamera = (rank: number): Step[] => [
-  { kind: "surge", label: "Surge Protector", within: "JB", feed: "Patch Cable (by Others)", key: DITEK, ports: ["OUT", "IN"], ground: GROUND, rank },
+const surgeToCamera = (rank: number, within = "JB"): Step[] => [
+  { kind: "surge", label: "Surge Protector", within, feed: "Patch Cable (by Others)", key: DITEK, ports: ["OUT", "IN"], ground: GROUND, rank },
   { kind: "camera", feed: "Outdoor Patch Cable (3' Length Minimum, by Others)" },
 ];
 
@@ -71,7 +77,9 @@ export const EDC_N12 = pole("N12", "Verkada Outdoor Dome – Pole, Outdoor CAT6"
  * N13: the same pole camera on a long run, fed by fiber. Isaiah's ruling
  * (2026-10-02): poles get an Altronix NetWaySP4BTWPX outdoor PoE switch on the
  * PMK2 pole kit, not a generic media converter. The NetWay has its own power
- * supply, so 120VAC lands on the switch and no separate supply is drawn.
+ * supply, so 120VAC lands on the switch and no separate supply is drawn. It is
+ * its own outdoor box too, so no NEMA pole box is drawn round it; the surge
+ * protector sits inside the NetWay's box.
  */
 export const EDC_N13 = pole("N13", "Verkada Outdoor Dome – Pole, Fiber", {
   camera: "CD63-E",
@@ -79,9 +87,10 @@ export const EDC_N13 = pole("N13", "Verkada Outdoor Dome – Pole, Fiber", {
   cableCode: "N1",
   home: "To Fiber Switch SFP Port",
   homeCallout: ["Fiber (N1 or N2)", "In Conduit"],
+  enclosures: [NETWAY_BOX],
   chain: [
-    { kind: "converter", label: "Outdoor PoE Switch", within: "JB", key: NETWAY, connector: "lc", ports: ["SFP", "PoE Out"], rank: 20 },
-    ...surgeToCamera(21),
+    { kind: "converter", label: "PoE Switch", within: "NW", connector: "lc", ports: ["SFP", "PoE Out"], rank: 20 },
+    ...surgeToCamera(21, "NW"),
   ],
   notes: [MOUNTING, "Use fiber where the run is over 328 ft (100 m).", "120VAC to the NetWay switch by the electrician. The switch has its own power supply."],
 });

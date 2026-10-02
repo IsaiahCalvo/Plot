@@ -1,21 +1,32 @@
 /**
- * The hosted demo has no local Plot server, so this answers the same `/api/*`
- * calls inside the browser. Projects live in this browser's storage (memory if
- * storage is blocked), the demo job is seeded on first visit, and Issue shows
- * the PDF on screen because the host does not allow downloads.
+ * The hosted demo and the live test site have no local Plot server, so this
+ * answers the same `/api/*` calls inside the browser. Projects live in this
+ * browser's storage (memory if storage is blocked), the sample jobs are seeded
+ * on first visit (or after `?reset`), and Issue also shows the PDF on screen
+ * because the host may block downloads.
  */
 import { parsePlot, type PlotDocument } from "../document/model.ts";
 import { renderIssuePdf, type PrintScope } from "../document/print.ts";
 import { inspectIssuePdf } from "../document/pdf-write.ts";
 import { parsePrintPaper } from "../document/print-paper.ts";
-import seed from "./demo-job.json";
 import { showIssuedPdf } from "./demo-preview.ts";
 import { emptyTypicalsLibrary, parseTypicalsLibrary, savePartToLibrary, saveTypicalToLibrary, type TypicalsLibrary } from "../document/typicals-library.ts";
 import { parseTypical } from "../document/typicals-parse.ts";
 import { parseWiring } from "../document/typical-wiring-parse.ts";
 import { parseCableTypes } from "../document/cable-types.ts";
 
-const LIBRARY_KEY = "plot.demo.typicals-library.v1";
+/** What a build seeds: each sample job by its `<job folder>/<file>.plt` path, and where the first visit opens. */
+export type DemoOptions = {
+  readonly seeds: Readonly<Record<string, unknown>>;
+  readonly open: { readonly jobFolder: string; readonly openPath: string; readonly selectedSheetId: string };
+  /** Storage key prefix, so two builds on one origin keep their own jobs. */
+  readonly keyPrefix?: string;
+  readonly jobsRoot?: string;
+};
+
+let options: DemoOptions = { seeds: {}, open: { jobFolder: "", openPath: "", selectedSheetId: "B1" } };
+const key = (name: string): string => `${options.keyPrefix ?? "plot.demo"}.${name}`;
+let LIBRARY_KEY = "plot.demo.typicals-library.v1";
 
 /** The demo's Typicals library lives in this browser, as its jobs do. */
 function readLibrary(): TypicalsLibrary {
@@ -27,15 +38,14 @@ function readLibrary(): TypicalsLibrary {
   }
 }
 
-const STORE_KEY = "plot.demo.plots.v2";
+let STORE_KEY = "plot.demo.plots.v2";
 /** Each job's revision, so two demo tabs refuse each other's stale saves as the server does. */
-const REVS_KEY = "plot.demo.revisions.v2";
+let REVS_KEY = "plot.demo.revisions.v2";
 /** The last few saves of each job, as the server's `.plot-backups` folder. */
-const BACKUPS_KEY = "plot.demo.backups.v2";
+let BACKUPS_KEY = "plot.demo.backups.v2";
 const BACKUPS_KEPT = 3;
 const SESSION_KEY = "plot.session.v1";
-const JOB = "Demo Office";
-const SEED_PATH = `${JOB}/Demo Office.plt`;
+const JOB = (): string => options.open.jobFolder;
 
 type Store = Record<string, PlotDocument>;
 type Revs = Record<string, string>;
@@ -100,10 +110,13 @@ function keepBackup(path: string, document: PlotDocument): void {
 function load(): Store {
   readRevs();
   if (memory) return memory;
+  let fresh = false;
   try {
     const raw = localStorage.getItem(STORE_KEY);
+    fresh = raw === null;
     memory = raw ? (JSON.parse(raw) as Store) : {};
   } catch {
+    fresh = true;
     memory = {};
   }
   // A job saved by an older demo is brought up to date the way the server
@@ -115,7 +128,10 @@ function load(): Store {
       delete memory[path];
     }
   }
-  if (!memory[SEED_PATH]) memory[SEED_PATH] = parsePlot(JSON.stringify(seed));
+  // The samples go in on the first visit only, so a renamed or changed sample stays as he left it.
+  if (fresh) {
+    for (const [path, seed] of Object.entries(options.seeds)) memory[path] ??= parsePlot(JSON.stringify(seed));
+  }
   return memory;
 }
 
@@ -132,7 +148,7 @@ function persist(store: Store): void {
 function seedSession(): void {
   try {
     if (!sessionStorage.getItem(SESSION_KEY)) {
-      sessionStorage.setItem(SESSION_KEY, JSON.stringify({ jobFolder: JOB, openPath: SEED_PATH, selectedSheetId: "B1" }));
+      sessionStorage.setItem(SESSION_KEY, JSON.stringify(options.open));
     }
   } catch {
     // A blocked sessionStorage just means the landing page shows first.
@@ -149,7 +165,7 @@ function json(status: number, body: unknown): Response {
 }
 
 function folders(store: Store): string[] {
-  return [...new Set([JOB, ...Object.keys(store).map((p) => p.split("/")[0]!)])].sort();
+  return [...new Set(Object.keys(store).map((p) => p.split("/")[0]!))].sort();
 }
 
 async function body(init?: RequestInit): Promise<Record<string, unknown>> {
@@ -160,7 +176,7 @@ async function body(init?: RequestInit): Promise<Record<string, unknown>> {
 async function handle(url: string, init?: RequestInit): Promise<Response> {
   const method = (init?.method ?? "GET").toUpperCase();
   const store = load();
-  if (method === "GET" && url === "/api/jobs-root") return json(200, { jobsRoot: "Demo (saved in this browser)" });
+  if (method === "GET" && url === "/api/jobs-root") return json(200, { jobsRoot: options.jobsRoot ?? "Demo (saved in this browser)" });
   if (method === "GET" && url === "/api/jobs") return json(200, { jobFolders: folders(store) });
   if (method === "GET" && url === "/api/typicals-library") return json(200, { library: readLibrary() });
   if (method === "POST" && (url === "/api/typicals-library/save" || url === "/api/typicals-library/save-part")) {
@@ -188,7 +204,7 @@ async function handle(url: string, init?: RequestInit): Promise<Response> {
   if (method === "POST" && url === "/api/plots/save") {
     const b = await body(init);
     const document = parsePlot(JSON.stringify(b.document));
-    const jobFolder = String(b.jobFolder ?? JOB).trim() || JOB;
+    const jobFolder = String(b.jobFolder ?? JOB()).trim() || JOB();
     const named = typeof b.fileName === "string" && b.fileName.trim() !== "";
     const fileName = named ? String(b.fileName).trim() : fileNameFor(document.project.name);
     const path = `${jobFolder}/${fileName}`;
@@ -244,17 +260,73 @@ async function handle(url: string, init?: RequestInit): Promise<Response> {
     const b = await body(init);
     const document = parsePlot(JSON.stringify(b.document));
     const scope = (b.scope as PrintScope | undefined) ?? { kind: "all" };
-    const bytes = await renderIssuePdf(document, scope, parsePrintPaper(b.paper));
+    // The desk has just drawn this PDF and handed it to the browser as a download: show those bytes, not a second render.
+    const bytes = lastPdf && Date.now() - lastPdf.at < 60_000 ? lastPdf.bytes : await renderIssuePdf(document, scope, parsePrintPaper(b.paper));
+    lastPdf = null;
     const inspection = inspectIssuePdf(bytes);
-    void showIssuedPdf(bytes, `${document.project.name}.pdf`);
-    return json(200, { path: `${document.project.name}.pdf (shown on screen)`, pageCount: inspection.pageCount, mediaBoxes: inspection.mediaBoxes });
+    const name = typeof b.fileName === "string" && b.fileName ? b.fileName : `${document.project.name}.pdf`;
+    shown = { bytes, name };
+    void showIssuedPdf(bytes, name);
+    return json(200, { path: `${name} (shown on screen)`, pageCount: inspection.pageCount, mediaBoxes: inspection.mediaBoxes });
   }
-  if (url.startsWith("/api/plots/patching-xlsx")) return json(404, { error: "The demo writes no Excel files" });
+  if (url.startsWith("/api/plots/patching-xlsx")) return json(404, { error: "The test site keeps no job Excel file. Use Import Excel instead." });
+  // The makers' art is licensed for EDC's drawings only, so the browser build carries none: racks show plain faces.
+  if (method === "GET" && url === "/api/vendor-art") return json(200, { dir: null, bundles: [], errors: [] });
+  if (method === "GET" && url.startsWith("/api/agent/revision")) return json(200, { revision: null, label: null });
   return json(404, { error: "Plot can't find that" });
 }
 
-export function installDemoApi(): void {
+/** The last PDF the desk handed the browser to download, and the last one shown. */
+let lastPdf: { bytes: Uint8Array; at: number } | null = null;
+let shown: { bytes: Uint8Array; name: string } | null = null;
+
+function catchPdfDownloads(): void {
+  const create = URL.createObjectURL.bind(URL);
+  URL.createObjectURL = (object: Blob | MediaSource): string => {
+    if (object instanceof Blob && object.type === "application/pdf") {
+      void object.arrayBuffer().then((buffer) => {
+        lastPdf = { bytes: new Uint8Array(buffer), at: Date.now() };
+      });
+    }
+    return create(object);
+  };
+  // "Open PDF" asks the local server for the issued file; here it shows the last one again.
+  const open = window.open.bind(window);
+  window.open = (url?: string | URL, target?: string, features?: string): Window | null => {
+    if (String(url ?? "").startsWith("/api/plots/pdf")) {
+      if (shown) void showIssuedPdf(shown.bytes, shown.name);
+      return null;
+    }
+    return open(url, target, features);
+  };
+}
+
+/** `?reset` in the address starts over: the sample jobs come back as built, and this browser's saves are cleared. */
+function resetIfAsked(): void {
+  const params = new URLSearchParams(window.location.search);
+  if (!params.has("reset")) return;
+  try {
+    for (const name of [STORE_KEY, REVS_KEY, BACKUPS_KEY, LIBRARY_KEY]) localStorage.removeItem(name);
+    sessionStorage.removeItem(SESSION_KEY);
+  } catch {
+    // Nothing kept, nothing to clear.
+  }
+  params.delete("reset");
+  const rest = params.toString();
+  history.replaceState(null, "", `${window.location.pathname}${rest ? `?${rest}` : ""}${window.location.hash}`);
+}
+
+export function installDemoApi(next: DemoOptions): void {
+  options = next;
+  if (next.keyPrefix) {
+    STORE_KEY = key("plots.v1");
+    REVS_KEY = key("revisions.v1");
+    BACKUPS_KEY = key("backups.v1");
+    LIBRARY_KEY = key("typicals-library.v1");
+  }
+  resetIfAsked();
   seedSession();
+  catchPdfDownloads();
   const real = window.fetch.bind(window);
   window.fetch = async (input: RequestInfo | URL, init?: RequestInit): Promise<Response> => {
     const url = typeof input === "string" ? input : input instanceof URL ? input.pathname + input.search : input.url;

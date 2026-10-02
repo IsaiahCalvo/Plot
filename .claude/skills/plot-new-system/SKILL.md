@@ -7,17 +7,17 @@ description: Bring a product line Plot does not have yet into Plot on your own (
 
 The everyday command line is in `.claude/skills/plot/SKILL.md`; the rules are in `docs/agents/plot-for-agents.md`. Read both first. This skill adds a whole product line, end to end, with no human in the loop unless a step below says **ask**.
 
-## 0. Folders (never inside the repo) and how to run the commands
+## 0. Folders and how to run the commands
 
-Run every command from the repo root, as one plain command, with full paths: no `cd`, no shell variables (`S=...`, `$DL`), no aliases, no heredocs and no `$(( ))`. Sandboxed agents are refused all of those. Pick three folders outside the repo and type them out each time:
+Run every command from the repo root, as one plain command, with full paths: no `cd`, no shell variables (`S=...`, `$DL`), no aliases, no heredocs and no `$(( ))`. Sandboxed agents are refused all of those. Type these folders out each time:
 
 - a jobs folder (a throwaway one, or the job Isaiah named): pass `--root <jobs folder>` to `node bin/plot.mjs`;
-- an art folder, outside the jobs folder: pass it as `--out-dir` to the stencil scripts, and put `PLOT_VENDOR_ART=<art folder>` in front of a `node bin/plot.mjs stencil ...` command;
-- a downloads folder for the makers' PDFs, web manuals and Visio files.
+- the art folder: the repo's `vendor-art/` (Plot reads it when `PLOT_VENDOR_ART` is unset); pass it as `--out-dir` to the stencil scripts;
+- a downloads folder outside the repo for the makers' PDFs, web manuals and Visio files.
 
 The scripts are in `.claude/skills/plot-new-system/scripts/`. Where a later step writes `$S/`, type that folder; where it writes `plot`, type `node bin/plot.mjs`; where it writes `$DL` or `$PLOT_VENDOR_ART`, type the folder. The PDF scripts need PyMuPDF: `pip install pymupdf`.
 
-Makers' licences allow their art in EDC's drawings, not inside Plot. PDFs, web manuals, Visio files, bundles and previews stay in the downloads and art folders. Only facts with sources (sizes, terminal names, ratings, page numbers) go in the repo.
+The finished bundles (`<maker>.json`) live in the private repo's `vendor-art/` folder, for EDC's own drawings (Isaiah, 2026-10-02). PDFs, web manuals, Visio files and previews stay in the downloads folder, outside the repo. Besides the bundles, only facts with sources (sizes, terminal names, ratings, page numbers) go in the repo.
 
 ## 1. Research the hardware
 

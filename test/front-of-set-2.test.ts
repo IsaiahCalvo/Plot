@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { applyAction, createProject, type PlotAction, type PlotDocument } from "../src/document/model.ts";
+import { applyAction, createProject, parsePlot, serializePlot, type PlotAction, type PlotDocument } from "../src/document/model.ts";
 import { coverFacts, drawingList } from "../src/document/front-data.ts";
 import { frontItems, listOverflow } from "../src/document/front-layout.ts";
 import type { FrontItem } from "../src/document/front-layout-kit.ts";
@@ -46,6 +46,35 @@ describe("set-wide title facts", () => {
     expect(new Set(allSheets(doc).filter((sheet) => sheet.id !== "B2").map((sheet) => sheet.titleBlock.site))).toEqual(new Set(["1001 Main Street"]));
     expect(allSheets(doc).filter((sheet) => sheet.titleBlock.drawingTitle === "Floor Plan - Level 3")).toHaveLength(1);
     expect(coverFacts(doc).site).toBe("1001 Main Street");
+  });
+});
+
+describe("a Sheet's own site and address", () => {
+  it("lets one Sheet print another school's site and address, while Systems stays shared", () => {
+    let doc = job(3);
+    doc = act(doc, { type: "editTitleBlockField", sheetId: "B1", edit: { field: "site", value: "Lincoln MS" } });
+    doc = act(doc, { type: "editTitleBlockField", sheetId: "B1", edit: { field: "address", value: "1000 Main Street" } });
+    doc = act(doc, { type: "editTitleBlockField", sheetId: "B1", edit: { field: "systemsDescription", value: "Access Control" } });
+    // One set, several schools: B3 is Washington ES.
+    doc = act(doc, { type: "setSheetOwnSite", sheetId: "B3", own: true });
+    doc = act(doc, { type: "editTitleBlockField", sheetId: "B3", edit: { field: "site", value: "Washington ES" } });
+    doc = act(doc, { type: "editTitleBlockField", sheetId: "B3", edit: { field: "address", value: "5 Elm Road" } });
+    const site = (id: string) => allSheets(doc).find((sheet) => sheet.id === id)!.titleBlock;
+    expect([site("B1").site, site("B2").site, site("B3").site]).toEqual(["Lincoln MS", "Lincoln MS", "Washington ES"]);
+    expect(site("B2").address).toBe("1000 Main Street");
+    // A change to the set's site skips B3.
+    doc = act(doc, { type: "editTitleBlockField", sheetId: "B2", edit: { field: "site", value: "Lincoln Middle School" } });
+    expect([site("B1").site, site("A1").site, site("B3").site]).toEqual(["Lincoln Middle School", "Lincoln Middle School", "Washington ES"]);
+    // Systems is shared even on B3.
+    doc = act(doc, { type: "editTitleBlockField", sheetId: "B3", edit: { field: "systemsDescription", value: "Access Control and CCTV" } });
+    expect(site("B1").systemsDescription).toBe("Access Control and CCTV");
+    // The cover reads the set's site, and the choice survives a save.
+    expect(coverFacts(doc).site).toBe("Lincoln Middle School");
+    expect(allSheets(parsePlot(serializePlot(doc))).find((sheet) => sheet.id === "B3")!.ownSite).toBe(true);
+    // Back to the set: B3 takes the set's site and address again.
+    doc = act(doc, { type: "setSheetOwnSite", sheetId: "B3", own: false });
+    expect([site("B3").site, site("B3").address]).toEqual(["Lincoln Middle School", "1000 Main Street"]);
+    expect(site("B3")).not.toHaveProperty("ownSite");
   });
 });
 

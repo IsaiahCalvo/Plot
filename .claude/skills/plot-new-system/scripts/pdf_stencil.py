@@ -11,8 +11,8 @@
 drawing (or --size-box) matches the published --width-in / --height-in, and written
 in inches, y down, origin at the drawing's top left. Text is never lifted. The
 bundle is <out-dir>/<maker>.json (format plot-vendor-art/1, default out dir
-$PLOT_VENDOR_ART); it must be outside every git repo, because the makers' art may
-not ship inside Plot. A preview (maker's page beside the line work, same scale) is
+$PLOT_VENDOR_ART, else the Plot repo's vendor-art/ folder, where the makers' art is
+kept for EDC's own drawings); any other folder inside a repo is refused. A preview (maker's page beside the line work, same scale) is
 written as <maker>--<look>--<view>.svg/.png next to the bundle, or at --preview.
 
 Run it once per view with the same --look to build up a stencil's views; the other
@@ -75,7 +75,7 @@ def args():
     a("--drop-text-shapes", action="store_true", help="drop rows of small closed shapes (lettering drawn as paths)")
     a("--text-max-h", type=float, default=0.25, help="inches at full size: taller shapes are never lettering")
     a("--note", default="", help="source note, e.g. 'Exterior view, page 2'")
-    a("--out-dir", default=os.environ.get("PLOT_VENDOR_ART"))
+    a("--out-dir", default=os.environ.get("PLOT_VENDOR_ART") or str(REPO / "vendor-art"))
     a("--preview", help="preview .svg path (a .png is written beside it)")
     return ap.parse_args()
 
@@ -166,13 +166,11 @@ def main():
     models = [m.strip() for v in a.model for m in v.split(",") if m.strip()]
     if not models or any("/" in m for m in models):
         sys.exit("--model needs at least one model number, with no '/'")
-    if not a.out_dir:
-        sys.exit("No --out-dir and PLOT_VENDOR_ART is not set")
     out = Path(a.out_dir).expanduser()
     repo = inside_git(out)
-    if repo:
-        sys.exit(f"Refusing to write maker art into a git repo ({repo}). Use a folder outside it, "
-                 "e.g. the PLOT_VENDOR_ART folder.")
+    if repo and out.resolve() != (REPO / "vendor-art").resolve():
+        sys.exit(f"Refusing to write maker art into a repo ({repo}) outside Plot's vendor-art/ folder. "
+                 "Use that folder, or one outside every repo.")
     out.mkdir(parents=True, exist_ok=True)
 
     doc = pymupdf.open(a.pdf)

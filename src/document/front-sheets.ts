@@ -55,11 +55,13 @@ function freeId(sections: readonly SectionLike[], letter: string): string {
 /** The job facts every title block repeats, from the first Sheet that has them. */
 function sharedTitleFields(sections: readonly SectionLike[]): Partial<Sheet["titleBlock"]> {
   const sheets = sections.flatMap((section) => section.sheets);
-  const first = (pick: (sheet: Sheet) => string): string => sheets.map(pick).find((value) => value.trim()) ?? "";
+  const first = (pick: (sheet: Sheet) => string, from = sheets): string => from.map(pick).find((value) => value.trim()) ?? "";
+  // The set's site and address, not a Sheet's own (Sheet.ownSite).
+  const shared = sheets.filter((sheet) => !sheet.ownSite);
   return {
     systemsDescription: first((sheet) => sheet.titleBlock.systemsDescription),
-    site: first((sheet) => sheet.titleBlock.site),
-    address: first((sheet) => sheet.titleBlock.address),
+    site: first((sheet) => sheet.titleBlock.site, shared),
+    address: first((sheet) => sheet.titleBlock.address, shared),
     // The set's status stamp, so a front Sheet added later stamps like the rest.
     ...(sheets[0] ? { forRecord: sheets[0].titleBlock.forRecord, ...(sheets[0].titleBlock.stamp ? { stamp: sheets[0].titleBlock.stamp } : {}) } : {}),
   };

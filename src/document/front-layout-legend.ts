@@ -1,5 +1,5 @@
 import type { Abbreviation } from "./front-matter.ts";
-import type { CableType } from "./cable-types.ts";
+import { cablePartText, type CableType } from "./cable-types.ts";
 import type { Labeling, LegendSymbol, TypicalIndexRow } from "./front-data.ts";
 import { clip, heading, lineIn, rule, text, widthOf, wrap, type Column, type FrontItem } from "./front-layout-kit.ts";
 
@@ -188,7 +188,8 @@ function cablesBlock(out: FrontItem[], cables: readonly CableType[], typicals: r
     y = heading(out, x, y, w, "Cable Types", HEAD_PT);
     // Type and Description centered, the rest from the left, as SE-011 sets them.
     const columns: Column[] = CABLE_COLUMNS.map(([label, share]) => ({ label, w: w * share, align: label === "Type" || label === "Description" ? "middle" : "start" }));
-    const rows = cables.map((type) => [type.code, type.description, type.application, type.installation, type.maker, type.partNumber]);
+    // No part number: the gauge and conductors print instead ("18/4"), never a blank.
+    const rows = cables.map((type) => [type.code, type.description, type.application, type.installation, type.maker, cablePartText(type)]);
     const done = openTable(out, { x, y, columns, rows, sizePt: size, maxY: h - 0.6 });
     y = done.y;
     const more = rows.length - done.shown;

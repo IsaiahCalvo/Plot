@@ -15,7 +15,7 @@ import {
   VENDOR_ART_FORMAT,
 } from "../src/document/typical-gen/symbols/products/index.ts";
 import type { ProductStencil } from "../src/document/typical-gen/symbols/products/index.ts";
-import { readVendorArt, vendorArtDir } from "../src/node/vendor-art.ts";
+import { readVendorArt, REPO_VENDOR_ART, vendorArtDir } from "../src/node/vendor-art.ts";
 
 /** Vendor stencil art (scripts/typical-gen/extract-vendor.py, docs/ui/build-v3/stencils/vendor-import.md). */
 
@@ -67,12 +67,13 @@ describe("vendor art", () => {
     expect(() => parseVendorArt(d)).toThrow();
   });
 
-  it("reads bundles from the PLOT_VENDOR_ART folder and reports broken files", () => {
+  it("reads bundles from the PLOT_VENDOR_ART folder (the repo's vendor-art/ when unset) and reports broken files", () => {
     const dir = mkdtempSync(join(tmpdir(), "plot-vendor-"));
     writeFileSync(join(dir, "acme.json"), JSON.stringify(bundle()));
     writeFileSync(join(dir, "broken.json"), "{");
     expect(vendorArtDir({ PLOT_VENDOR_ART: dir })).toBe(dir);
-    expect(vendorArtDir({})).toBeNull();
+    expect(vendorArtDir({})).toBe(REPO_VENDOR_ART);
+    expect(vendorArtDir({ PLOT_VENDOR_ART: "  " })).toBe(REPO_VENDOR_ART);
     expect(vendorArtDir({ PLOT_VENDOR_ART: join(dir, "missing") })).toBeNull();
     const { bundles, errors } = readVendorArt(dir);
     expect(bundles.map((x) => x.maker)).toEqual(["acme"]);
@@ -80,7 +81,7 @@ describe("vendor art", () => {
     expect(readVendorArt(null)).toEqual({ bundles: [], errors: [] });
   });
 
-  it("keeps the makers' art out of the repo: source lists hold names and sizes, never line work", () => {
+  it("keeps the makers' art in vendor-art/ only: source lists hold names and sizes, never line work", () => {
     const dir = join(ROOT, "scripts/typical-gen/vendor-sources");
     for (const f of readdirSync(dir)) {
       const text = readFileSync(join(dir, f), "utf8");
@@ -97,11 +98,16 @@ describe("vendor art", () => {
     for (const p of [...walk(join(ROOT, "src")), ...walk(join(ROOT, "scripts")), ...walk(join(ROOT, "docs"))]) {
       if (p.endsWith(".json")) expect(readFileSync(p, "utf8").includes(VENDOR_ART_FORMAT), p).toBe(false);
     }
+    // One bundle per source list, each well under GitHub's 50 MB warning (100 MB hard limit, no LFS here).
+    const makers = readdirSync(dir).map((f) => f.replace(/\.json$/, "")).sort();
+    expect(readdirSync(REPO_VENDOR_ART).filter((f) => f.endsWith(".json")).map((f) => f.replace(/\.json$/, "")).sort()).toEqual(makers);
+    for (const m of makers) expect(statSync(join(REPO_VENDOR_ART, `${m}.json`)).size, m).toBeLessThan(40 * 1024 * 1024);
   });
 
-  it("every bundle in PLOT_VENDOR_ART (when set) parses, with line work inside each view", () => {
+  it("every bundle in the art folder parses, with line work inside each view", () => {
     const { bundles, errors } = readVendorArt(vendorArtDir());
     expect(errors).toEqual([]);
+    if (!process.env.PLOT_VENDOR_ART?.trim()) expect(bundles.length).toBeGreaterThanOrEqual(6);
     for (const b of bundles) {
       const ids = new Set<string>();
       for (const s of b.stencils) {
@@ -133,7 +139,7 @@ describe("vendor art", () => {
     expect(logoFindings(text.stencils as unknown as ProductStencil[], new Map()).join()).toMatch(/PANDUIT/);
   });
 
-  it("no maker logo or wordmark in any look: built-in, and every bundle in PLOT_VENDOR_ART (when set)", () => {
+  it("no maker logo or wordmark in any look: built-in, and every bundle in the art folder", () => {
     const known = new Map(Object.entries(KNOWN_MARKS.marks));
     expect(known.size).toBeGreaterThan(10);
     const { bundles } = readVendorArt(vendorArtDir());
@@ -143,7 +149,7 @@ describe("vendor art", () => {
 });
 
 /** Wordmarks of the makers whose art Plot draws. A prim carrying one of these as text is a logo. */
-const WORDMARK = /\b(aruba|hpe|hewlett|fortinet|forti\w+|leviton|panduit|apc|schneider|instant\s*on|verkada|axis|schlage|allegion|bogen|algo)\b/i;
+const WORDMARK = /\b(aruba|hpe|hewlett|fortinet|forti\w+|leviton|panduit|apc|schneider|instant\s*on|cisco|meraki|verkada|axis|schlage|allegion|bogen|algo)\b/i;
 
 /** Every logo mark or wordmark text in these looks, as "<look> <view>: what". */
 function logoFindings(looks: ProductStencil[], known: Map<string, string>): string[] {

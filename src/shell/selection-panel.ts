@@ -1,3 +1,5 @@
+import { zoneRoomsOf } from "../document/auto-location.ts";
+import { derivedRooms } from "../sheet/derived-rooms.ts";
 import { alignButtonsHtml } from "../sheet/edit-bar.ts";
 import { layerSelectHtml } from "../sheet/layer-move.ts";
 import { projectSymbolSizeIn, projectTagPt, type PlotAction, type PlotDocument } from "../document/model.ts";
@@ -7,7 +9,7 @@ import { selectionItems } from "../document/select.ts";
 import { deviceField, isIpDevice, type Device } from "../document/device.ts";
 import { defaultStroke, geomBox, type Arrowheads, type Shape, type StrokeStyle } from "../document/shapes.ts";
 import { deskFocus, saveState, selection } from "./contracts.ts";
-import { titleBlockPanelEdit, titleBlockPanelHtml } from "./title-block-panel.ts";
+import { ownSiteSelectAction, titleBlockPanelEdit, titleBlockPanelHtml } from "./title-block-panel.ts";
 import { addFrontHtml, frontClickAction, frontFieldAction, frontPanelHtml, frontSelectAction } from "./front-panel.ts";
 import { revisionFieldEdit } from "./revisions-panel.ts";
 import { readFieldLength } from "../document/field-math.ts";
@@ -240,11 +242,14 @@ function deviceBody(document: PlotDocument, deviceId: string): string {
     ))}
     ${device.sizeOverride ? row("Size", `<button type="button" class="pp-btn pp-btn-inline" data-pp-project-size ${who} title="Give this Device the Project symbol size again">Use Project size</button>`) : ""}`
     : row("Placement", `<button type="button" class="pp-btn pp-btn-inline" data-place-unplaced="${esc(device.id)}" title="Or drag it from the Unplaced list onto the plan">Place on this Sheet</button>`);
+  // Location fills itself from the room (Zone) the Device sits in, shown gray;
+  // what he types wins, and clearing it gives the room back (Isaiah, 2026-10-02).
   const room = deviceField(device, "location");
+  const auto = zoneRoomsOf(document)[device.id] ?? derivedRooms().get(device.id) ?? "";
   const propertyRows = `
     ${row("Category", stat(category?.name ?? "None"))}
     ${row("Series", stat(series?.name ?? "None"))}
-    ${room ? row("Location", stat(room, "The room, from the Schedule")) : ""}`;
+    ${row("Location", input({ edit: "device-location", value: room, label: "Location", placeholder: auto || "Type the room", data: who }))}`;
   return `
     ${section("selection", "Selection", selectionRows, `<span class="pp-kind">Device</span>`)}
     ${section("modify", "Modify", modifyRows)}
@@ -729,6 +734,12 @@ function onSelectChange(field: HTMLSelectElement, send: (action: PlotAction, don
   } else if (field.dataset.linkSelect) {
     const edit = linkSelectAction(field);
     if (edit) send(edit.action, edit.done);
+  } else if (field.dataset.ppBlackSymbols !== undefined) {
+    const black = field.value === "black";
+    send({ type: "setSymbolStyle", blackSymbols: black }, black ? "Symbols print in black" : "Symbols print in color");
+  } else if (field.dataset.tbpOwnSite !== undefined) {
+    const edit = ownSiteSelectAction(field);
+    if (edit) send(edit.action, edit.done);
   }
 }
 
@@ -769,6 +780,8 @@ function actionFor(field: PanelField): Edit | string | null {
     case "cone-heading":
     case "cone-zoom":
       return field instanceof HTMLInputElement ? viewConeFieldAction(field) : null;
+    case "device-location":
+      return { action: { type: "editScheduleField", deviceId, field: "location", value: field.value.trim() }, done: field.value.trim() ? "Location saved" : "Location follows the room" };
     case "device-model":
     case "device-panel": {
       const key = edit === "device-model" ? "model" : "panel";
@@ -878,7 +891,12 @@ function sheetSettingsBody(document: PlotDocument, sheet: Sheet | null): string 
     ${row("Name", input({ edit: "project-name", value: document.project.name, label: "Project name" }))}
     ${row("Sheets", stat(String(sheets)))}
     ${row("Symbols", input({ edit: "project-symbol", value: num(projectSymbolSizeIn(document)), label: "Device symbol size on paper, every Sheet", unit: "in", numeric: true }))}
-    ${row("Tags", input({ edit: "project-tag", value: num(projectTagPt(document)), label: "Device tag size on paper, 6.75 pt or more", unit: "pt", numeric: true }))}`;
+    ${row("Tags", input({ edit: "project-tag", value: num(projectTagPt(document)), label: "Device tag size on paper, 6.75 pt or more", unit: "pt", numeric: true }))}
+    ${row("Symbol ink", selectBox(`data-pp-black-symbols ${canEdit() ? "" : "disabled"}`, [
+      { value: "color", label: "Color", on: !document.blackSymbols },
+      { value: "black", label: "Black", on: Boolean(document.blackSymbols) },
+    ], "Symbol ink on the PDF"))}
+    <p class="pp-note">Color reads best on an aerial. Pick Black for a black-and-white plan.</p>`;
   const project = section("project", "Project", projectRows + addFrontHtml(document));
   if (!sheet) {
     return `${project}<p class="pp-empty">Open a Sheet to see its settings.</p>`;

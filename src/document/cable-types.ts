@@ -50,6 +50,8 @@ const EDC_CABLES: readonly Seed[] = [
   ["E2", "18AWG – 2C", "Low Voltage Power, Discrete Wiring", "Belden", "6300FE"],
   ["F1", "16AWG – 2C", "Low Voltage Power (Intercom, Devices)", "Belden", "6200UE"],
   ["G1", "22AWG – 1P", "RS-485/422 Data, Audio", "Belden", "82761"],
+  // Any shielded twisted pair, no part number (Isaiah, 2026-10-02): the wireless lock PIM's RS-485 data.
+  ["G2", "22AWG – 1P, Shielded", "RS-485 Data (Wireless Lock PIM)", "", ""],
   ["G4", "22AWG – 1P, 18AWG – 2C", "Card Reader (OSDP)", "Remee", "725936"],
   ["J1", "18AWG – RG6/U", "Coax, Cellular Repeater / DAS", "", ""],
   // WilsonPro boosters are 50 ohm with N connectors: 1/2 in plenum coax (heliax) for the donor and indoor runs.
@@ -69,10 +71,39 @@ const EDC_CABLES: readonly Seed[] = [
   // typical family of the four Schneider jobs or Elyon's AV set, so the codes
   // read as paging cables only. Maker left for the job to fill.
   ["U1", "16AWG – 2C", "Speaker Line, 25 V / 70 V", "", ""],
-  ["U2", "24AWG – 4P (Cat5e)", "Call Switch CAN Bus", "", ""],
+  // CAT6, not Cat5e (Isaiah, 2026-10-02).
+  ["U2", "23AWG – 4P (CAT 6)", "Call Switch CAN Bus", "", ""],
   ["U3", "18AWG – 2C", "Alert Contact Pair (Dry Contact)", "", ""],
   ["U4", "22AWG – 1P", "Page Audio (Tip, Ring)", "", ""],
 ];
+
+/**
+ * A cable's gauge and conductors the way an installer says them: "18AWG – 4C"
+ * is "18/4", "22AWG – 1P, Shielded" is "22/2 twisted pair, shielded", a CAT
+ * cable is "CAT 6A". Blank when the words name no gauge (fiber, coax, a
+ * composite's parts).
+ */
+export function gaugeText(type: Pick<CableType, "description" | "application">): string {
+  const cat = /\bCAT ?(5e|6A|6)\b/i.exec(`${type.description} ${type.application}`);
+  if (cat) return `CAT ${cat[1]!.toUpperCase().replace("E", "e")}`;
+  const parts: string[] = [];
+  for (const match of type.description.matchAll(/(\d+)\s*AWG\s*[–-]\s*(\d+)\s*([CP])/gi)) {
+    const [, gauge, count, kind] = match;
+    const n = Number(count);
+    if (kind!.toUpperCase() === "C") parts.push(`${gauge}/${n}`);
+    else parts.push(n === 1 ? `${gauge}/2 twisted pair` : `${gauge}/${n * 2}, ${n} twisted pairs`);
+  }
+  if (parts.length === 0) return "";
+  return `${parts.join(" + ")}${/shielded/i.test(type.description) ? ", shielded" : ""}`;
+}
+
+/**
+ * What a schedule prints for a cable's part number: the part, else its gauge
+ * and conductors (Isaiah, 2026-10-02: no blank part number), else blank.
+ */
+export function cablePartText(type: Pick<CableType, "description" | "application" | "partNumber">): string {
+  return type.partNumber.trim() || gaugeText(type);
+}
 
 /** Stable ids, so a seeded code renamed in one job still matches the library's. */
 export function cableTypeIdFor(code: string): string {

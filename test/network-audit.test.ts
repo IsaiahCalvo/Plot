@@ -63,7 +63,7 @@ describe("network audit", () => {
   it("says in plain words why the faces are plain", async () => {
     const reply = (body: unknown) => (async () => new Response(JSON.stringify(body))) as unknown as typeof fetch;
     expect(await fetchVendorArt(reply({ dir: null, bundles: [], errors: [] }))).toBe(0);
-    expect(vendorArtStatus().why).toMatch(/^No makers' art folder is set/);
+    expect(vendorArtStatus().why).toMatch(/^Plot found no makers' art folder/);
     expect(await fetchVendorArt(reply({ dir: "/art", bundles: [bundle("apc", [look("apc/ar203a", "AR203A", 23.53, 83.89)])], errors: [] }))).toBe(1);
     expect(vendorArtStatus().why).toBe("");
   });

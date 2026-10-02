@@ -28,16 +28,16 @@ describe("wireless lock and vape sensor typicals", () => {
     expect(Number.isFinite(drawing.width) && Number.isFinite(drawing.height)).toBe(true);
   });
 
-  it("C2 wires only the PIM, on Verkada's four landings", () => {
-    const l1 = DOOR_WIRELESS_PIM.cables.find((c) => c.code === "L1")!;
-    expect(DOOR_WIRELESS_PIM.cables).toHaveLength(1);
-    expect(l1.home).toBe("To Access Control Panel");
-    expect(l1.homeTerminals).toEqual({ White: "A", Green: "B", Red: "+", Black: "-" });
-    expect(l1.conductors.map((k) => [k.color, k.to.map((t) => `${t.part} ${t.terminal}`)])).toEqual([
-      ["White", ["PIM TDA-"]],
-      ["Green", ["PIM RDB+"]],
-      ["Red", ["PIM +"]],
-      ["Black", ["PIM -"]],
+  it("C2 wires only the PIM, on Verkada's four landings: a G2 data pair and an E2 power pair", () => {
+    // The data pair is any shielded twisted pair, no part number (Isaiah, 2026-10-02).
+    expect(DOOR_WIRELESS_PIM.cables.map((c) => c.code)).toEqual(["G2", "E2"]);
+    const landings = DOOR_WIRELESS_PIM.cables.flatMap((c) => c.conductors.map((k) => [c.code, k.color, c.homeTerminals![k.color], k.to.map((t) => `${t.part} ${t.terminal}`)]));
+    expect(DOOR_WIRELESS_PIM.cables.every((c) => c.home === "To Access Control Panel")).toBe(true);
+    expect(landings).toEqual([
+      ["G2", "White", "A", ["PIM TDA-"]],
+      ["G2", "Green", "B", ["PIM RDB+"]],
+      ["E2", "Red", "+", ["PIM +"]],
+      ["E2", "Black", "-", ["PIM -"]],
     ]);
     // The lock and its door position switch carry no wires: batteries and radio.
     expect(DOOR_WIRELESS_PIM.parts.filter((p) => p.terminals.length === 0).map((p) => p.id)).toEqual(["DPS", "LK"]);
@@ -45,14 +45,14 @@ describe("wireless lock and vape sensor typicals", () => {
 
   it("C2's PIM draws no more than the reader port gives", () => {
     const pim = DOOR_WIRELESS_PIM.parts.find((p) => p.id === "PIM")!;
-    const l1 = DOOR_WIRELESS_PIM.cables[0]!;
-    expect(pim.drawMa).toBeLessThanOrEqual(l1.homeRatings!.Red!.mA);
+    const power = DOOR_WIRELESS_PIM.cables.find((c) => c.code === "E2")!;
+    expect(pim.drawMa).toBeLessThanOrEqual(power.homeRatings!.Red!.mA);
   });
 
   it("C2 traces from the controller's + to the PIM's power", () => {
     const net = buildNetlist(DOOR_WIRELESS_PIM);
-    const t = traceFrom(net, conductorId("L1", 2));
-    expect(t.words).toBe("Access Control Panel + → L1 Red → Panel Interface Module POWER +");
+    const t = traceFrom(net, conductorId("E2", 0));
+    expect(t.words).toBe("Access Control Panel + → E2 Red → Panel Interface Module POWER +");
   });
 
   it("M5 is one A1 PoE run onto an outlet and a patch cord into the sensor", () => {

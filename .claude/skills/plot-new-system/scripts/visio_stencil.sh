@@ -6,8 +6,8 @@
 # <downloads dir>/<maker>/ holds the archive named in scripts/typical-gen/vendor-sources/<maker>.json.
 # Checks for inkscape, vss2xhtml (libvisio-tools) and the Python modules extract-vendor.py
 # needs, prints how to install what is missing (installs it with --install), then runs
-# scripts/typical-gen/extract-vendor.py. The art dir must be outside the repo: the makers'
-# terms allow the art in EDC's drawings, not inside Plot.
+# scripts/typical-gen/extract-vendor.py. The art dir is the repo's vendor-art/ folder (where
+# the makers' art is kept, for EDC's own drawings) or a folder outside every repo.
 set -euo pipefail
 
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -23,13 +23,15 @@ downloads="$1"; art="$2"; shift 2
 
 abs() { python3 -c 'import os,sys; print(os.path.realpath(sys.argv[1]))' "$1"; }
 art_abs="$(abs "$art")"
-case "$art_abs/" in
-  "$repo"/*) echo "Refusing: the art dir $art_abs is inside the repo ($repo). Use a folder outside it, e.g. \$PLOT_VENDOR_ART." >&2; exit 1 ;;
-esac
-probe="$art_abs"
-while [[ ! -d "$probe" && "$probe" != "/" ]]; do probe="$(dirname "$probe")"; done
-if top="$(git -C "$probe" rev-parse --show-toplevel 2>/dev/null)"; then
-  echo "Refusing: the art dir $art_abs is inside the git repo $top." >&2; exit 1
+if [[ "$art_abs" != "$repo/vendor-art" ]]; then
+  case "$art_abs/" in
+    "$repo"/*) echo "Refusing: the art dir $art_abs is inside the repo ($repo) but not its vendor-art/ folder." >&2; exit 1 ;;
+  esac
+  probe="$art_abs"
+  while [[ ! -d "$probe" && "$probe" != "/" ]]; do probe="$(dirname "$probe")"; done
+  if top="$(git -C "$probe" rev-parse --show-toplevel 2>/dev/null)"; then
+    echo "Refusing: the art dir $art_abs is inside the git repo $top." >&2; exit 1
+  fi
 fi
 [[ -d "$downloads" ]] || { echo "No downloads dir: $downloads" >&2; exit 1; }
 

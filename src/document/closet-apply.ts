@@ -91,7 +91,7 @@ export function prepareClosetLinkAction(host: ClosetHost, action: LinkAction): L
 
 /**
  * After any edit that changes the Closets: the first Closet is the main one
- * (MDF) until he picks another; every new IDF gets its backbone to the MDF
+ * (MDF) until he picks another; every new IDF gets its uplink (one CAT6 to the existing switch) to the MDF
  * (fiber codes added when the job lacks them); a deleted Closet's backbones
  * go with it, and those that ran to it run to the main one.
  */
@@ -111,7 +111,7 @@ export function riserInStep<H extends ClosetHost>(before: ClosetHost, after: H):
   let cableTypes = after.cableTypes;
   if (main && fresh.length > 0) {
     cableTypes = withFiberCodes(cableTypes);
-    backbones = [...backbones, ...fresh.map((closet) => ({ id: `backbone-${closet.id}`, fromClosetId: closet.id, toClosetId: main.id, cables: defaultBackboneCables(cableTypes, sameBuilding(main.building ?? "", closet.building ?? "")) }))];
+    backbones = [...backbones, ...fresh.map((closet) => ({ id: `backbone-${closet.id}`, fromClosetId: closet.id, toClosetId: main.id, cables: defaultBackboneCables(cableTypes) }))];
   }
   const next: RiserData = { ...riser, ...(mainId ? { mainClosetId: mainId } : {}), backbones };
   if (!mainId) delete (next as { mainClosetId?: string }).mainClosetId;

@@ -7,7 +7,7 @@ import { buildingName } from "./riser-pages.ts";
 import { addCables, cableCountText, floorName } from "./riser-words.ts";
 
 /**
- * Backbone cables between closets (IDF to MDF fiber), drawn as Schneider
+ * Backbone cables between closets (IDF to MDF: CAT6 by default, fiber when EDC installs it), drawn as Schneider
  * draws a riser trunk: one shared lane per column, just right of the boxes,
  * where no other box sits. Each closet steps into the lane once, and its tick
  * counts every backbone cable it sends: "(1) N1" at an IDF, "(6) N1" at the

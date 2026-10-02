@@ -133,6 +133,12 @@ export const JOB_COMMANDS: Command[] = [
       ]),
   },
   {
+    name: "sheet own-site",
+    usage: "plot sheet own-site <job> <sheet> [--off]",
+    summary: "Give a Sheet its own site and address (one set, several schools). --off takes the set's again.",
+    run: (ctx, args) => write(ctx, args, (doc) => [{ type: "setSheetOwnSite", sheetId: findSheetRef(doc, arg(args, 1, "the Sheet")).id, own: !bool(args, "off") }]),
+  },
+  {
     name: "sheet floor",
     usage: "plot sheet floor <job> <sheet> --floor 2",
     summary: "Set the building floor a Sheet shows; its Devices take the new floor in their names.",
