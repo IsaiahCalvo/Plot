@@ -5,9 +5,8 @@ import { AMP_HOME, AV_LEGEND, BACK_CAN, NEXT, backBox, ceilingSpeaker, speakerLi
  * V9 volume control on a 70 V line (Bogen AT35A, wired as Bogen's Speaker
  * Line Attenuator drawing: the 70V RED lead on the line, COM BLACK on the
  * common, GREEN out to the speakers' taps, spliced in the box) and V10 the
- * paging head-end: Bogen's MVP130BG pair on an always-on pass-through link,
- * the UTI1's PAGE ONLY feeding the source end and the far end feeding the
- * TPU60B (av-head-end.ts).
+ * paging head-end: one rack, the telephone system's trunk port into the
+ * UTI1, the UTI1's PAGE ONLY into the TPU60B's TEL input (av-head-end.ts).
  */
 
 const ATTEN: PartSpec = {

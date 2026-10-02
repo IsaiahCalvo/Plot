@@ -111,7 +111,7 @@
 <line x1="4.4135" y1="8.5565" x2="4.4739" y2="8.5565" stroke-width="0.0035"/>
 <line x1="4.4739" y1="8.5565" x2="4.4739" y2="8.612" stroke-width="0.0035"/>
 <rect x="1.9531" y="6.612" width="1.3681" height="2.8958" stroke-width="0.0035" fill="none" stroke-dasharray="0.0243 0.0174"/>
-<text x="1.9114" y="9.4537" font-family="Arial, &apos;Liberation Sans&apos;, Helvetica, sans-serif" font-size="0.07" text-anchor="start" stroke="none" transform="rotate(-90 1.9114 9.4537)">Equipment Rack, Source End</text>
+<text x="1.9114" y="9.4537" font-family="Arial, &apos;Liberation Sans&apos;, Helvetica, sans-serif" font-size="0.07" text-anchor="start" stroke="none" transform="rotate(-90 1.9114 9.4537)">Equipment Rack</text>
 <rect x="3.9253" y="6.612" width="1.1736" height="0.9722" stroke-width="0.0035" fill="none" stroke-dasharray="0.0243 0.0174"/>
 <text x="3.8836" y="7.5301" font-family="Arial, &apos;Liberation Sans&apos;, Helvetica, sans-serif" font-size="0.07" text-anchor="start" stroke="none" transform="rotate(-90 3.8836 7.5301)">Signal Box</text>
 <rect x="2.1093" y="8.612" width="1.0556" height="0.8264" stroke-width="0.0069" fill="none"/>
