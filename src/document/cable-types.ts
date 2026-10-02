@@ -58,12 +58,13 @@ const EDC_CABLES: readonly Seed[] = [
   // EDC's "banana" cable (Isaiah, 2026-10-02): Prysmian CAROL, riser 4ERS1S by default, plenum 4EPL1S as the alternative.
   ["L", "L1, L2, L3, L4", "Access Control Card Reader Door (OSDP)", "Prysmian", "CAROL 4ERS1S (plenum: 4EPL1S)", "Riser, Indoor"],
   ["LW", "L5, L2, L3, L4", "Access Control Card Reader Door (Wiegand)", "Prysmian", "CAROL 4ERS1S (plenum: 4EPL1S)", "Riser, Indoor"],
-  // One composite cable, no part number (Isaiah, 2026-10-02): prints "18/2 + 22/2 twisted pair, shielded".
-  ["L1", "18AWG – 2C, 22AWG – 1P, Shielded", "Card Reader (OSDP, RS-485), Wireless Lock PIM", "", ""],
+  ["L1", "22AWG – 1P, 18AWG – 2C", "Card Reader (OSDP, RS-485)", "Remee", "725936"],
   ["L2", "22AWG – 4C", "Request to Exit", "Remee", "725224"],
   ["L3", "22AWG – 2C", "Door Contact", "Remee", "725220"],
   ["L4", "18AWG – 2C", "Door Lock", "Belden", "6300FE"],
   ["L5", "22AWG – 3P", "Card Reader (Wiegand)", "Belden", "6542FE"],
+  // The wireless lock PIM's own cable, no part number (Isaiah, 2026-10-02): prints "18/2 + 22/2 twisted pair, shielded".
+  ["L6", "18AWG – 2C, 22AWG – 1P, Shielded", "Wireless Lock PIM", "", ""],
   ["N1", "6 Strand, OM3 Multimode, Armored", "Fiber Optic Backbone", "", "", "Indoor / Outdoor"],
   ["N2", "6 Strand, Single Mode", "Fiber Optic Backbone", "", "", "Indoor / Outdoor"],
   // Paging (AV typicals, family V): not on SE-011. U is in no cable legend or
