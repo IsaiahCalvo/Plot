@@ -24,6 +24,7 @@ import { symbolPanelBody } from "../sheet/symbol-panel.ts";
 import { matchLinePanelBody, matchLineToolBody } from "../sheet/match-line-panel.ts";
 import { textBackgroundRowHtml, underlaySectionHtml } from "./underlay-panel.ts";
 import { panelSection } from "../sheet/panel-fields.ts";
+import { hasLatchRetraction } from "../document/panel-layout/budget.ts";
 import { deviceLinksSection, linkResetAction, linkSelectAction } from "../sheet/typical-fields.ts";
 import { viewConeClickAction, viewConeFieldAction, viewConeSection, viewConeSelectAction } from "../sheet/view-cone-panel.ts";
 import { deviceCableSection, pathwayClickAction, pathwayFieldAction, pathwayPanelBody, pathwaySelectAction } from "../sheet/pathway-panel.ts";
@@ -249,7 +250,8 @@ function deviceBody(document: PlotDocument, deviceId: string): string {
   const propertyRows = `
     ${row("Category", stat(category?.name ?? "None"))}
     ${row("Series", stat(series?.name ?? "None"))}
-    ${row("Location", input({ edit: "device-location", value: room, label: "Location", placeholder: auto || "Type the room", data: who }))}`;
+    ${row("Location", input({ edit: "device-location", value: room, label: "Location", placeholder: auto || "Type the room", data: who }))}
+    ${exitSupplyRow(document, device)}`;
   return `
     ${section("selection", "Selection", selectionRows, `<span class="pp-kind">Device</span>`)}
     ${section("modify", "Modify", modifyRows)}
@@ -267,6 +269,23 @@ function deviceBody(document: PlotDocument, deviceId: string): string {
  * audit 3). The Patching Schedule is where it is typed; the jump opens it on
  * this Device's row.
  */
+/**
+ * A latch-retraction exit door's own supply (Von Duprin PS914), per door
+ * (Isaiah, 2026-10-02): drawn by default; Off when the main supply is big
+ * enough. Shown only on a Device whose door Typical has that exit device.
+ */
+function exitSupplyRow(document: PlotDocument, device: Device): string {
+  const link = device.typical;
+  const typical = link?.kind === "ref" ? document.typicals.find((t) => t.id === link.typicalId) : undefined;
+  if (!hasLatchRetraction(typical?.wiring)) return "";
+  const off = /^(off|no|none|main)/i.test(deviceField(device, "exitSupply").trim());
+  return `${row("Exit supply", selectBox(`data-pp-exit-supply data-device-id="${esc(device.id)}" ${canEdit() ? "" : "disabled"}`, [
+    { value: "", label: "Own supply at the door", on: !off },
+    { value: "Off", label: "Main lock supply", on: off },
+  ], "Exit device power supply"))}
+    <p class="pp-note">Pick the main lock supply when it has room for this exit device.</p>`;
+}
+
 function networkSection(document: PlotDocument, device: Device): string {
   if (!isIpDevice(document.stencil, device)) return "";
   const p = device.patch;
@@ -737,6 +756,9 @@ function onSelectChange(field: HTMLSelectElement, send: (action: PlotAction, don
   } else if (field.dataset.ppBlackSymbols !== undefined) {
     const black = field.value === "black";
     send({ type: "setSymbolStyle", blackSymbols: black }, black ? "Symbols print in black" : "Symbols print in color");
+  } else if (field.dataset.ppExitSupply !== undefined && field.dataset.deviceId) {
+    const off = field.value === "Off";
+    send({ type: "editScheduleField", deviceId: field.dataset.deviceId, field: "exitSupply", value: off ? "Off" : "" }, off ? "The exit device runs on the main lock supply" : "The exit device has its own supply");
   } else if (field.dataset.ppPaper !== undefined) {
     const small = field.value === "ansiB";
     send({ type: "setPrintPaper", paper: small ? "ansiB" : "archD" }, small ? "The set prints on 11 x 17" : "The set prints on Arch D");

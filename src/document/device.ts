@@ -139,8 +139,11 @@ export function parseTagAt(value: unknown): DeviceTagAt | undefined {
  * Facts typed per Device. The last four feed the set's schedules (Isaiah,
  * 2026-10-02): a door's "Unlock on FA" (Yes or No; blank follows its
  * Typical), and a camera's Surface, Ceiling Type and Wall Type (SE-011 N01).
+ * `exitSupply` is a latch-retraction exit door's own power supply (Von Duprin
+ * PS914): "Off" when the main lock supply is big enough; blank or anything
+ * else keeps it (Isaiah, 2026-10-02: per door, drawn by default).
  */
-export const DEVICE_FIELD_KEYS = ["location", "model", "mountHeight", "door", "hardware", "panel", "fireRelease", "surface", "ceilingType", "wallType"] as const;
+export const DEVICE_FIELD_KEYS = ["location", "model", "mountHeight", "door", "hardware", "panel", "fireRelease", "surface", "ceilingType", "wallType", "exitSupply"] as const;
 export type DeviceFieldKey = (typeof DEVICE_FIELD_KEYS)[number];
 export type DeviceFields = { readonly [Key in DeviceFieldKey]?: string };
 
