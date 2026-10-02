@@ -196,12 +196,12 @@ export function damageReason(fileName: string, error: unknown): string {
   const message = error instanceof Error ? error.message : "";
   const newer = /Unsupported PLT version: (\d+)/.exec(message);
   if (newer) {
-    return `${fileName} could not be opened: it was saved by a newer Plot (file version ${newer[1]}).`;
+    return `Plot can't open ${fileName}. A newer Plot saved it (file version ${newer[1]}).`;
   }
   if (message === "File is not a PLT") {
-    return `${fileName} could not be opened: it is not a Plot job file.`;
+    return `Plot can't open ${fileName}. It is not a Plot job file.`;
   }
-  return `${fileName} could not be opened: the file is damaged or incomplete.`;
+  return `Plot can't open ${fileName}. The file is damaged or incomplete.`;
 }
 
 export type SavedPlot = { path: string; revision: string; modifiedAt: string; backup: string | null };
@@ -247,7 +247,7 @@ export function writePlot(input: {
   }
   if (!input.create && typeof input.baseRevision === "string") {
     if (!current) {
-      throw new PlotSaveRefused("missing", `${name} is no longer in the job folder. It was moved, renamed or deleted outside Plot.`);
+      throw new PlotSaveRefused("missing", `${name} is no longer in the job folder. Someone moved, renamed or deleted it outside Plot.`);
     }
     if (current.revision !== input.baseRevision) {
       throw new PlotSaveRefused("stale", `${name} changed in another window since this one last saved.`, current);
@@ -351,7 +351,7 @@ export function renamePlot(input: {
   const current = readRevision(from);
   if (typeof input.baseRevision === "string") {
     if (!current) {
-      throw new PlotSaveRefused("missing", `${path.basename(from)} is no longer in the job folder. It was moved, renamed or deleted outside Plot.`);
+      throw new PlotSaveRefused("missing", `${path.basename(from)} is no longer in the job folder. Someone moved, renamed or deleted it outside Plot.`);
     }
     if (current.revision !== input.baseRevision) {
       throw new PlotSaveRefused("stale", `${path.basename(from)} changed in another window since this one last saved.`, current);

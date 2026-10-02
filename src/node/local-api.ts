@@ -144,7 +144,7 @@ export function plotLocalApi(): Plugin {
             const body = await readJson(req);
             const part = isRecord(body) ? parseWiring({ context: {}, parts: [body.part] })?.parts[0] : undefined;
             if (!isRecord(body) || typeof body.name !== "string" || !body.name.trim() || !part) {
-              sendJson(res, 400, { error: "A part and a name are required" });
+              sendJson(res, 400, { error: "Plot needs a part and a name" });
               return;
             }
             const library = savePartToLibrary(readTypicalsLibrary(root), body.name, part);
@@ -195,7 +195,7 @@ export function plotLocalApi(): Plugin {
           if (req.method === "POST" && url === "/api/plots/save") {
             const body = await readJson(req);
             if (!isRecord(body) || typeof body.jobFolder !== "string" || !("document" in body)) {
-              sendJson(res, 400, { error: "jobFolder and document are required" });
+              sendJson(res, 400, { error: "Plot needs a job folder and a document" });
               return;
             }
             const document = preparePlotForSave(parsePlot(JSON.stringify(body.document)));
@@ -219,7 +219,7 @@ export function plotLocalApi(): Plugin {
           if (req.method === "POST" && url === "/api/plots/rename") {
             const body = await readJson(req);
             if (!isRecord(body) || typeof body.path !== "string" || typeof body.name !== "string" || !("document" in body)) {
-              sendJson(res, 400, { error: "path, name and document are required" });
+              sendJson(res, 400, { error: "Plot needs a path, a name and a document" });
               return;
             }
             const from = resolveUnderRoot(root, body.path);
@@ -248,7 +248,7 @@ export function plotLocalApi(): Plugin {
           if (req.method === "POST" && url === "/api/plots/restore-backup") {
             const body = await readJson(req);
             if (!isRecord(body) || typeof body.path !== "string" || typeof body.backup !== "string") {
-              sendJson(res, 400, { error: "path and backup are required" });
+              sendJson(res, 400, { error: "Plot needs a path and a backup" });
               return;
             }
             const filePath = resolveUnderRoot(root, body.path);
@@ -293,7 +293,7 @@ export function plotLocalApi(): Plugin {
           if (req.method === "POST" && url === "/api/plots/issue") {
             const body = await readJson(req);
             if (!isRecord(body) || typeof body.jobFolder !== "string" || !("document" in body)) {
-              sendJson(res, 400, { error: "jobFolder and document are required" });
+              sendJson(res, 400, { error: "Plot needs a job folder and a document" });
               return;
             }
             const document = preparePlotForSave(parsePlot(JSON.stringify(body.document)));
@@ -326,7 +326,7 @@ export function plotLocalApi(): Plugin {
             return;
           }
 
-          sendJson(res, 404, { error: "Not found" });
+          sendJson(res, 404, { error: "Plot can't find that" });
         } catch (error) {
           if (error instanceof PlotSaveRefused) {
             sendJson(res, 409, { error: error.message, code: error.code, current: error.current });
@@ -336,7 +336,7 @@ export function plotLocalApi(): Plugin {
             sendJson(res, 422, { error: error.message, code: error.code, fileName: error.fileName, backup: error.backup });
             return;
           }
-          const message = error instanceof Error ? error.message : "Request failed";
+          const message = error instanceof Error ? error.message : "Plot's server hit a problem";
           const missing = message.includes("ENOENT");
           sendJson(res, missing ? 404 : 400, {
             error: missing ? "That PLT is not on disk" : message,

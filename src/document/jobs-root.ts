@@ -35,7 +35,7 @@ export function resolveUnderRoot(root: string, relativePath: string): string {
   const rootResolved = path.resolve(root);
   const resolved = path.resolve(rootResolved, relativePath);
   if (resolved !== rootResolved && !resolved.startsWith(`${rootResolved}${path.sep}`)) {
-    throw new Error("Path is outside the jobs root");
+    throw new Error("That path is outside the jobs folder");
   }
   return resolved;
 }

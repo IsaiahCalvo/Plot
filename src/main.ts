@@ -531,7 +531,7 @@ async function api<T extends object>(url: string, init?: RequestInit): Promise<T
   const response = await fetch(url, init);
   const body = (await response.json()) as T | ErrorResponse;
   if (!response.ok) {
-    const message = "error" in body ? body.error : `Request failed (${response.status})`;
+    const message = "error" in body ? body.error : `The Plot server answered ${response.status}`;
     throw Object.assign(new Error(message), { status: response.status, body });
   }
   return body as T;
@@ -1564,7 +1564,7 @@ async function writeStep(before: PlotDocument | null, okPrefix: string): Promise
     await refreshAllPlots({ quiet: true });
   } catch (error) {
     // The old name is taken by another job now: keep this file, save the step.
-    setStatus(`${error instanceof Error ? error.message : "Could not rename the file"} The file keeps its name.`, "error");
+    setStatus(`${error instanceof Error ? error.message : "Plot can't rename the file"} The file keeps its name.`, "error");
     await writeOpen(okPrefix);
   }
 }
@@ -4265,7 +4265,7 @@ async function createAndSave(): Promise<void> {
   try {
     validateJobFolderName(state.jobFolder);
   } catch (error) {
-    state.jobError = error instanceof Error ? error.message : "Job folder is invalid";
+    state.jobError = error instanceof Error ? error.message : "Plot can't use that job folder name";
     setStatus(state.jobError, "error");
     render();
     return;
@@ -4273,7 +4273,7 @@ async function createAndSave(): Promise<void> {
   try {
     validatePlotName(state.projectName, "Project name");
   } catch (error) {
-    state.nameError = error instanceof Error ? error.message : "Project name is invalid";
+    state.nameError = error instanceof Error ? error.message : "Plot can't use that Project name";
     setStatus(state.nameError, "error");
     render();
     return;
@@ -4319,7 +4319,7 @@ async function createAndSave(): Promise<void> {
     await refreshJobs();
     await refreshAllPlots({ quiet: true });
   } catch (error) {
-    const message = error instanceof Error ? error.message : "Create failed";
+    const message = error instanceof Error ? error.message : "Plot can't create that Project";
     // A taken name is said under the field that caused it, not only in a toast.
     if (/already exists/.test(message)) state.nameError = message;
     setStatus(message, "error");
@@ -4344,7 +4344,7 @@ async function renameAndSave(name?: string): Promise<void> {
   try {
     validatePlotName(state.renameName, "Project name");
   } catch (error) {
-    state.renameError = error instanceof Error ? error.message : "Project name is invalid";
+    state.renameError = error instanceof Error ? error.message : "Plot can't use that Project name";
     setStatus(state.renameError, "error");
     render();
     return;
@@ -4372,7 +4372,7 @@ async function renameAndSave(name?: string): Promise<void> {
     setStatus(`Renamed to ${saved.document.project.name} · the file is now ${fileNameFromRelativePath(saved.path)}`);
     await refreshAllPlots({ quiet: true });
   } catch (error) {
-    setStatus(error instanceof Error ? error.message : "Rename failed", "error");
+    setStatus(error instanceof Error ? error.message : "Plot can't rename the Project", "error");
   } finally {
     state.busy = false;
     render();
@@ -4419,7 +4419,7 @@ async function openExisting(relativePath: string): Promise<void> {
     // A damaged file names itself and offers its newest backup (critique 5, finding 4).
     // The banner says it once, with the backup; a toast on top said it twice (critique 6).
     if (!reportOpenError(error, relativePath)) {
-      setStatus(error instanceof Error ? error.message : "Open failed", "error");
+      setStatus(error instanceof Error ? error.message : "Plot can't open that file", "error");
     }
   } finally {
     state.busy = false;
@@ -4488,7 +4488,7 @@ async function refreshAllPlots(input?: { quiet?: boolean }): Promise<void> {
     if (ask !== plotsAsked) return;
     state.plots = [];
     if (!input?.quiet) {
-      setStatus(error instanceof Error ? error.message : "Could not list PLTs", "error");
+      setStatus(error instanceof Error ? error.message : "Plot can't list the job files", "error");
     }
   }
   render();
@@ -4558,7 +4558,7 @@ async function bootSteps(): Promise<void> {
       return;
     }
   } catch (error) {
-    setStatus(error instanceof Error ? error.message : "Could not reach the local Plot server", "error");
+    setStatus(error instanceof Error ? error.message : "Plot can't reach its local server", "error");
   }
   render();
 }

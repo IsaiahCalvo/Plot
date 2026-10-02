@@ -17,11 +17,11 @@ function escapeAttr(value: string): string {
 }
 
 const SAVE_WHY: Record<SaveState, string> = {
-  saved: "Every change is written as you work",
-  saving: "Writing the job file now",
-  unsaved: "Not written yet. Ctrl S writes it again.",
-  failed: "Plot could not write the job file. Your changes are kept on this page and Plot keeps trying.",
-  conflict: "The job file changed in another window. Nothing here is written until you choose.",
+  saved: "Plot saves every change as you work",
+  saving: "Saving the job file now",
+  unsaved: "Not saved yet. Press Ctrl+S to save.",
+  failed: "Plot can't save the job file. It keeps your changes on this page and keeps trying.",
+  conflict: "The job file changed in another window. Plot saves nothing here until you choose.",
   readonly: "This job is open in another tab. Take over editing to change it here.",
 };
 

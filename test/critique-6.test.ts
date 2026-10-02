@@ -32,8 +32,8 @@ describe("names Windows cannot hold (finding 4)", () => {
   });
 
   it("refuses a job folder ending in a dot, but not a Project name", () => {
-    expect(() => validateJobFolderName("Trailing. ")).toThrow(/cannot end with a dot/);
-    expect(() => assertSafeRelativeName("Smith Co.", "Job folder")).toThrow(/cannot end with a dot/);
+    expect(() => validateJobFolderName("Trailing. ")).toThrow(/can.t end with a dot/);
+    expect(() => assertSafeRelativeName("Smith Co.", "Job folder")).toThrow(/can.t end with a dot/);
     expect(validatePlotName("Smith Co.", "Project name")).toBe("Smith Co.");
     expect(validateJobFolderName("Riverside Clinic")).toBe("Riverside Clinic");
   });
@@ -54,8 +54,8 @@ describe("the Open list reads each file (leftover a)", () => {
     expect(fine.projectName).toBe("Riverside Clinic");
     expect(Number.isNaN(Date.parse(fine.modifiedAt))).toBe(false);
 
-    expect(inspectPlot(truncated).damage).toBe("Broken Copy.plt could not be opened: the file is damaged or incomplete.");
-    expect(inspectPlot(empty).damage).toMatch(/^Empty\.plt could not be opened/);
+    expect(inspectPlot(truncated).damage).toBe("Plot can't open Broken Copy.plt. The file is damaged or incomplete.");
+    expect(inspectPlot(empty).damage).toMatch(/^Plot can't open Empty\.plt\./);
     expect(inspectPlot(empty).projectName).toBeNull();
   });
 
