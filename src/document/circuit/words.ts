@@ -15,7 +15,7 @@ export function homeName(home: string): string {
 }
 
 export function terminalWords(part: PartSpec | undefined, terminal: Terminal | undefined, name: string): string {
-  let words = (terminal?.text ?? name).replace(/(^|\s)-$/, "$1−");
+  let words = (terminal?.text || name).replace(/(^|\s)-$/, "$1−");
   // "Normal Closed (NC)" is printed on both of a sensor's relays: say which.
   if (terminal?.contact && !words.includes(terminal.contact)) words = `${terminal.contact} ${words}`;
   return `${part?.label ?? "a part that is gone"} ${words}`;

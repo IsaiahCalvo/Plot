@@ -1,3 +1,4 @@
+import type { JobHeights } from "./mounting-heights.ts";
 import type { CableType } from "./cable-types.ts";
 import { detailItems } from "./detail-layout.ts";
 import { detailColumnsOf, isDetailSheet, typicalSheetOf, typicalsOnDetailSheet, type DetailHost } from "./detail-sheets.ts";
@@ -23,6 +24,7 @@ type DetailPrintHost = {
   readonly typicals?: readonly Typical[];
   readonly cableTypes?: readonly CableType[];
   readonly stencil?: DetailHost["stencil"];
+  readonly mountingHeights?: JobHeights;
 };
 
 const INK = "#111111";
@@ -41,6 +43,7 @@ export function drawDetailSheet(page: PdfPageBuilder, document: DetailPrintHost,
     : detailItems({
     typicals: typicalsOnDetailSheet(host, sheet),
     cableTypes: document.cableTypes ?? [],
+    heights: document.mountingHeights,
     columns: detailColumnsOf(host, sheet),
     w: view.w,
     h: view.h,

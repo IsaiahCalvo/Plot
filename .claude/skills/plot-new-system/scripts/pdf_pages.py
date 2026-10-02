@@ -12,7 +12,11 @@ Needs PyMuPDF (pip install pymupdf).
 """
 import argparse
 import json
+import signal
 import sys
+
+if hasattr(signal, "SIGPIPE"):  # piped to head: stop quietly (Windows has no SIGPIPE)
+    signal.signal(signal.SIGPIPE, signal.SIG_DFL)
 
 try:
     import pymupdf

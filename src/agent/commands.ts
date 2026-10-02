@@ -5,6 +5,14 @@ import { JOB_COMMANDS } from "./commands-job.ts";
 import { DEVICE_COMMANDS } from "./commands-device.ts";
 import { TYPICAL_COMMANDS } from "./commands-typical.ts";
 import { LIBRARY_COMMANDS } from "./commands-library.ts";
+import { HEIGHTS_COMMANDS } from "./commands-heights.ts";
+import { CLOSET_COMMANDS } from "./commands-closet.ts";
+import { RISER_COMMANDS } from "./commands-riser.ts";
+import { PATHWAY_COMMANDS } from "./commands-pathway.ts";
+import { SCHEDULE_COMMANDS } from "./commands-schedule.ts";
+import { FRONT_COMMANDS } from "./commands-front.ts";
+import { PANEL_COMMANDS } from "./commands-panel.ts";
+import { BLOCK_COMMANDS } from "./commands-block.ts";
 import type { Command } from "./command-types.ts";
 
 /**
@@ -13,13 +21,27 @@ import type { Command } from "./command-types.ts";
  * from tests. Docs: docs/agents/plot-for-agents.md.
  */
 
-export const COMMANDS: readonly Command[] = [...JOB_COMMANDS, ...DEVICE_COMMANDS, ...TYPICAL_COMMANDS, ...LIBRARY_COMMANDS];
+export const COMMANDS: readonly Command[] = [
+  ...JOB_COMMANDS,
+  ...DEVICE_COMMANDS,
+  ...TYPICAL_COMMANDS,
+  ...HEIGHTS_COMMANDS,
+  ...LIBRARY_COMMANDS,
+  // The first v4 wave: closets, riser, pathways and the plan, schedules, front of the set, panels.
+  ...CLOSET_COMMANDS,
+  ...RISER_COMMANDS,
+  ...PATHWAY_COMMANDS,
+  ...SCHEDULE_COMMANDS,
+  ...FRONT_COMMANDS,
+  ...PANEL_COMMANDS,
+  ...BLOCK_COMMANDS,
+];
 
-export type CommandReply = { ok: true; command: string; result: unknown } | { ok: false; command?: string; error: string; usage?: string };
+export type CommandReply = { ok: true; command: string; result: unknown } | { ok: false; command?: string; error: string; usage?: string; detail?: string };
 
-/** The command the words name: the longest name that starts them ("typical new" before "typical"). */
+/** The command the words name: the longest name that starts them ("riser backbone add" before "riser"). */
 export function findCommand(words: readonly string[]): { command: Command; rest: string[] } | null {
-  for (const size of [2, 1]) {
+  for (const size of [3, 2, 1]) {
     const name = words.slice(0, size).join(" ");
     const command = COMMANDS.find((c) => c.name === name);
     if (command) return { command, rest: words.slice(size) };
@@ -60,6 +82,8 @@ export async function runCommand(root: string, argv: readonly string[]): Promise
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
     const usage = error instanceof ArgsError || error instanceof AgentRefError || error instanceof AgentError ? command.usage : undefined;
-    return { ok: false, command: command.name, error: message, ...(usage ? { usage } : {}) };
+    // A damaged job file keeps the file check's own words for the agent.
+    const detail = (error as { detail?: unknown } | null)?.detail;
+    return { ok: false, command: command.name, error: message, ...(usage ? { usage } : {}), ...(typeof detail === "string" && detail !== message ? { detail } : {}) };
   }
 }

@@ -37,6 +37,10 @@ export const DOOR_STRIKE: TypicalSpec = {
       // Bosch DS160 class PIR: form C relay 1 to the panel REX input (NO + C), 12-30 V power.
       // Printed terminal words not confirmed (primer), so terminals are named by function.
       productId: "PIR request-to-exit sensor (e.g. Bosch DS160)",
+      // Bosch DS160 guide F01U252567-01 §4.1-4.5: relay 1 is a REX signal only, so SE-011's own G1 setting
+      // (docs/reference/products/bosch-ds160.md). Switch 3 must be ON or C-NO is closed at idle.
+      dipSwitch: [1, 3, 7],
+      dipNote: "DIP 1, 3, 7 ON: LED on, fail safe, 0.5 sec, high sensitivity",
       size: { w: 6.5, h: 1.8, d: 1.6 },
       mount: { heightIn: 4, ref: "frameTop" },
       slot: "overDoor",

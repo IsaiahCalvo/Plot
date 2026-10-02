@@ -53,6 +53,7 @@ Single-context repo. Glossary is `CONTEXT.md`. ADRs will live in `docs/adr/` whe
 ## Learned User Preferences
 
 - When a step does not need Isaiah, keep going. Put a short status in the same message as the next action. Stop only when you cannot continue without him, or before anything destructive: deleting data, force-pushing, or changing anything outside this repository.
+- Isaiah won't use Plot on a phone (2026-10-02). Build no new phone features. Still check a phone-width viewport so nothing breaks.
 - Write to Isaiah in plain everyday English: short words, active voice, no jargon, and no metaphors. Cut extra words. Status replies are one or two sentences and lead with whether the work is done and whether anything is still running. He stops reading long reports.
 - Every word the app shows (labels, hints, warnings, checker messages) follows `docs/ui/writing-rules.md`: active voice, "you", present tense, short common words, answer first, bullets to scan, natural English above all.
 - Never show Isaiah a deliberately broken typical without saying so in the picture itself. Test mistakes must be ones an installer could really make.

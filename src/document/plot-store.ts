@@ -31,6 +31,7 @@ import path from "node:path";
 import { parsePlot, serializePlot, type PlotDocument } from "./model.ts";
 import { patchingXlsxPathFor, serializePatchingXlsx } from "./patching.ts";
 import { withAutoLocations, zoneRoomsOf } from "./auto-location.ts";
+import { openFailure, openFailureTip, technicalDetail } from "./file-errors.ts";
 
 export const BACKUP_FOLDER = ".plot-backups";
 
@@ -55,10 +56,13 @@ export class PlotDamaged extends Error {
   readonly code = "damaged";
   readonly fileName: string;
   readonly backup: BackupInfo | null;
-  constructor(fileName: string, message: string, backup: BackupInfo | null) {
+  /** The file check's own words, for agents and the command line. */
+  readonly detail: string | null;
+  constructor(fileName: string, message: string, backup: BackupInfo | null, detail: string | null = null) {
     super(message);
     this.fileName = fileName;
     this.backup = backup;
+    this.detail = detail;
   }
 }
 
@@ -191,17 +195,9 @@ export function latestGoodBackup(filePath: string): BackupInfo | null {
   return null;
 }
 
-/** Why a file will not open, in words Isaiah can act on. */
+/** Why a file will not open, in words Isaiah can act on (src/document/file-errors.ts). */
 export function damageReason(fileName: string, error: unknown): string {
-  const message = error instanceof Error ? error.message : "";
-  const newer = /Unsupported PLT version: (\d+)/.exec(message);
-  if (newer) {
-    return `Plot can't open ${fileName}. A newer Plot saved it (file version ${newer[1]}).`;
-  }
-  if (message === "File is not a PLT") {
-    return `Plot can't open ${fileName}. It is not a Plot job file.`;
-  }
-  return `Plot can't open ${fileName}. The file is damaged or incomplete.`;
+  return openFailure(fileName, error);
 }
 
 export type SavedPlot = { path: string; revision: string; modifiedAt: string; backup: string | null };
@@ -268,7 +264,7 @@ export function readPlot(filePath: string): { document: PlotDocument } & Revisio
     return { document, revision: revisionOf(bytes), modifiedAt: statSync(filePath).mtime.toISOString() };
   } catch (error) {
     const name = path.basename(filePath);
-    throw new PlotDamaged(name, damageReason(name, error), latestGoodBackup(filePath));
+    throw new PlotDamaged(name, damageReason(name, error), latestGoodBackup(filePath), technicalDetail(error));
   }
 }
 
@@ -276,7 +272,7 @@ export function readPlot(filePath: string): { document: PlotDocument } & Revisio
 export type PlotListing = {
   modifiedAt: string;
   projectName: string | null;
-  /** The reason it will not open, in words; null when it opens. */
+  /** Why it will not open and what to do, in words; null when it opens. */
   damage: string | null;
   /** The newest backup that opens, when the file itself does not. */
   backup: BackupInfo | null;
@@ -303,7 +299,8 @@ export function inspectPlot(filePath: string): PlotListing {
     listing = { modifiedAt: stat.mtime.toISOString(), projectName: document.project.name, damage: null, backup: null };
   } catch (error) {
     const name = path.basename(filePath);
-    listing = { modifiedAt: stat.mtime.toISOString(), projectName: null, damage: damageReason(name, error), backup: latestGoodBackup(filePath) };
+    const backup = latestGoodBackup(filePath);
+    listing = { modifiedAt: stat.mtime.toISOString(), projectName: null, damage: openFailureTip(damageReason(name, error), backup !== null), backup };
   }
   listingCache.set(filePath, { key, listing });
   return listing;

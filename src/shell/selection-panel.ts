@@ -762,7 +762,7 @@ function onSelectChange(field: HTMLSelectElement, send: (action: PlotAction, don
     send({ type: "editScheduleField", deviceId: field.dataset.deviceId, field: "exitSupply", value: off ? "Off" : "" }, off ? "The exit device runs on the main lock supply" : "The exit device has its own supply");
   } else if (field.dataset.ppPaper !== undefined) {
     const small = field.value === "ansiB";
-    send({ type: "setPrintPaper", paper: small ? "ansiB" : "archD" }, small ? "The set prints on 11 x 17" : "The set prints on Arch D");
+    send({ type: "setPrintPaper", paper: small ? "ansiB" : "archD" }, small ? "The set prints on 11x17" : "The set prints on Arch D");
   } else if (field.dataset.tbpOwnSite !== undefined) {
     const edit = ownSiteSelectAction(field);
     if (edit) send(edit.action, edit.done);
@@ -931,9 +931,9 @@ function sheetSettingsBody(document: PlotDocument, sheet: Sheet | null): string 
     <p class="pp-note">Color reads best on an aerial. Pick Black for a black-and-white plan.</p>
     ${row("Paper", selectBox(`data-pp-paper ${canEdit() ? "" : "disabled"}`, [
       { value: "archD", label: "Arch D (36 x 24)", on: document.printPaper !== "ansiB" },
-      { value: "ansiB", label: "11 x 17", on: document.printPaper === "ansiB" },
+      { value: "ansiB", label: "11x17", on: document.printPaper === "ansiB" },
     ], "Paper size for the whole set"))}
-    <p class="pp-note">One size for the whole set. On 11 x 17 each Sheet shrinks to fit, so a printed scale no longer measures true.</p>`;
+    <p class="pp-note">One size for the whole set. On 11x17 each Sheet shrinks to fit, so a printed scale no longer measures true.</p>`;
   const project = section("project", "Project", projectRows + addFrontHtml(document));
   if (!sheet) {
     return `${project}<p class="pp-empty">Open a Sheet to see its settings.</p>`;

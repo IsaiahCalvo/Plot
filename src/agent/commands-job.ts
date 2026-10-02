@@ -10,7 +10,10 @@ import { plotFileName, resolveUnderRoot } from "../document/jobs-root.ts";
 import { readFileSync } from "node:fs";
 import type { SectionLetter } from "../document/model.ts";
 import type { TitleBlockTextField } from "../document/sheet.ts";
-import { arg, bool, flag, need, num, type Args } from "./args.ts";
+import { systemDiagramSteps } from "../document/system-diagram-steps.ts";
+import { arg, ArgsError, bool, flag, need, num, type Args } from "./args.ts";
+import { parsePrintPaper, printPaperLabel, readPrintPaper } from "../document/print-paper.ts";
+import { setPaper } from "../document/print.ts";
 import { blockList, jobSummary, sheetList } from "./describe.ts";
 import { findBlockRef, findSheetRef } from "./refs.ts";
 import { newJob, openJob, redoStep, undoStep } from "./session.ts";
@@ -66,17 +69,20 @@ export const JOB_COMMANDS: Command[] = [
   },
   {
     name: "job issue",
-    usage: "plot job issue <job> [--out name.pdf] [--from 1 --to 4]",
-    summary: "Print the set (or a page range) to one PDF in the job folder, as Issue does.",
+    usage: "plot job issue <job> [--out name.pdf] [--from 1 --to 4] [--paper 11x17]",
+    summary: "Print the set (or a page range) to one PDF in the job folder, as Issue does. It prints on the set's paper (Arch D unless the Project picks 11x17); --paper 11x17 or --paper arch-d overrides it.",
     run: async (ctx, args) => {
       const job = openJob(ctx.root, jobArg(args));
       const name = flag(args, "out") ?? plotFileName(job.document.project.name).replace(/\.plt$/i, ".pdf");
       const file = resolveUnderRoot(ctx.root, path.join(path.dirname(job.relative), name.endsWith(".pdf") ? name : `${name}.pdf`));
       const from = num(args, "from");
       const scope = from === undefined ? { kind: "all" as const } : { kind: "range" as const, from, to: num(args, "to") ?? from };
-      const issued = await issuePlot({ document: job.document, path: file, scope });
+      const named = flag(args, "paper");
+      const paper = named === undefined ? setPaper(job.document) : readPrintPaper(named);
+      if (paper === null) throw new ArgsError(`Plot prints on Arch D or 11x17, not "${named}". Use --paper 11x17 for half size.`);
+      const issued = await issuePlot({ document: job.document, path: file, scope, paper });
       const pdf = inspectIssuePdf(readFileSync(issued));
-      return { pdf: path.relative(ctx.root, issued), pages: pdf.pageCount };
+      return { pdf: path.relative(ctx.root, issued), pages: pdf.pageCount, paper: printPaperLabel(paper) };
     },
   },
   { name: "undo", usage: "plot undo <job>", summary: "Take back the last command-line step on this job.", run: (ctx, args) => undoStep(openJob(ctx.root, jobArg(args))) },
@@ -94,6 +100,13 @@ export const JOB_COMMANDS: Command[] = [
     summary: "Add a Sheet to a Section (B is floor plans).",
     run: (ctx, args) =>
       write(ctx, args, [{ type: "createSheet", section: need(args, "section", "a Section letter, like B").toUpperCase() as SectionLetter, name: flag(args, "name"), buildingFloor: num(args, "floor") }]),
+  },
+  {
+    name: "sheet diagram",
+    usage: 'plot sheet diagram <job> [--section C] [--name "System Diagram"]',
+    summary: "Add a system diagram Sheet: a network bar with one box per product in the job, as plain Shapes you arrange by hand. Plot does not update it later.",
+    run: (ctx, args) =>
+      write(ctx, args, (doc) => systemDiagramSteps(doc, { section: flag(args, "section")?.toUpperCase() as SectionLetter | undefined, name: flag(args, "name") }).actions, "Add system diagram"),
   },
   {
     name: "sheet duplicate",

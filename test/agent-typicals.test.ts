@@ -33,13 +33,13 @@ describe("plot command layer: Typicals", () => {
     const spec = path.join(root, "b4.json");
     await ok("spec", "preset", "Door B4", "--out", spec);
     const step = await ok("typical", "new", JOB, "--kind", "door", "--family", "B", "--wiring", spec, "--subtitle", "Cage door, maglock");
-    expect(step.changes.added).toEqual(["Typical B1"]);
-    const shown = await ok("typical", "show", JOB, "B1");
+    expect(step.changes.added).toEqual(["Typical B4"]);
+    const shown = await ok("typical", "show", JOB, "B4");
     expect(shown.drawing).toBe("generated");
     expect(shown.parts[0]).toMatch(/^1\. Door Contact/);
     expect(shown.wiring.cables.find((c: { code: string }) => c.code === "L4").conductors).toEqual(["Red -> ML.Lock +", "Black -> ML.Lock -"]);
-    await ok("device", "add", JOB, "--block", "CR", "--typical", "B1");
-    expect((await ok("device", "list", JOB))[0].typical).toBe("B1");
+    await ok("device", "add", JOB, "--block", "CR", "--typical", "B4");
+    expect((await ok("device", "list", JOB))[0].typical).toBe("B4");
     const check = await ok("check", JOB);
     expect(check).toMatchObject({ pass: true, failing: [] });
   });
@@ -49,12 +49,12 @@ describe("plot command layer: Typicals", () => {
     await ok("spec", "preset", "Door B4", "--out", spec);
     await ok("typical", "new", JOB, "--kind", "door", "--wiring", spec);
     // L4 is the lock cable; conductor 0 is Red. Land it on the lock's − instead of +.
-    await ok("typical", "terminal", JOB, "B1", "--edit", JSON.stringify([{ op: "land", cable: "L4", conductor: 0, to: { part: "ML", terminal: "Lock -" } }, { op: "land", cable: "L4", conductor: 1, to: { part: "ML", terminal: "Lock +" } }]));
-    const bad = await ok("check", JOB, "B1");
+    await ok("typical", "terminal", JOB, "B4", "--edit", JSON.stringify([{ op: "land", cable: "L4", conductor: 0, to: { part: "ML", terminal: "Lock -" } }, { op: "land", cable: "L4", conductor: 1, to: { part: "ML", terminal: "Lock +" } }]));
+    const bad = await ok("check", JOB, "B4");
     expect(bad.pass).toBe(false);
     expect(bad.results[0].circuit.map((p: { text: string }) => p.text)).toContain("Wrong polarity: the maglock's − gets + from the lock power supply on L4 Red.");
     await ok("undo", JOB);
-    expect((await ok("check", JOB, "B1")).pass).toBe(true);
+    expect((await ok("check", JOB, "B4")).pass).toBe(true);
   });
 
   it("refuses a part with a terminal that has no role, and saves one that is complete", async () => {
@@ -90,9 +90,9 @@ describe("the same commands through the local API", () => {
     const base = `http://127.0.0.1:${(server.address() as { port: number }).port}`;
     const post = (argv: string[]) => fetch(`${base}/api/agent/run`, { method: "POST", body: JSON.stringify({ argv }) }).then((r) => r.json());
     const reply = await post(["sheet", "add", JOB, "--section", "B", "--name", "Ground Floor"]);
-    expect(reply).toMatchObject({ ok: true, command: "sheet add", result: { label: "Add Sheet B01" } });
+    expect(reply).toMatchObject({ ok: true, command: "sheet add", result: { label: "Add Sheet B02" } });
     const head = await fetch(`${base}/api/agent/revision?path=${encodeURIComponent("Cage Doors/Cage Doors.plt")}`).then((r) => r.json());
-    expect(head).toEqual({ revision: reply.result.revision, label: "Add Sheet B01" });
+    expect(head).toEqual({ revision: reply.result.revision, label: "Add Sheet B02" });
     expect(await post(["sheet", "nope", JOB])).toMatchObject({ ok: false, error: expect.stringMatching(/no command "sheet nope"/) });
   });
 });

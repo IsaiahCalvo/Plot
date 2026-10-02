@@ -61,7 +61,7 @@ function newId(): string {
 
 function requireFinite(value: number, label: string): number {
   if (typeof value !== "number" || !Number.isFinite(value)) {
-    throw new NotesError(`${label} is invalid`);
+    throw new NotesError(`${label} needs a number.`);
   }
   return value;
 }
@@ -75,7 +75,7 @@ export function requireNoteNumber(value: number): number {
 
 export function requireNoteText(value: string): string {
   if (typeof value !== "string") {
-    throw new NotesError("Note text is invalid");
+    throw new NotesError("Type the note as text.");
   }
   if (value.length > NOTE_TEXT_MAX) {
     throw new NotesError(`That note is too long. Keep it to ${NOTE_TEXT_MAX} characters.`);

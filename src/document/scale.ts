@@ -92,7 +92,7 @@ export function nearestStandardScale(paperInPerWorldIn: number, tolerance = SNAP
 
 export function requireFiniteNumber(value: number, label: string): number {
   if (typeof value !== "number" || !Number.isFinite(value)) {
-    throw new Error(`${label} is invalid`);
+    throw new Error(`${label} needs a number.`);
   }
   return value;
 }
@@ -107,7 +107,7 @@ export function viewportToUnderlay(point: ScalePoint, placement: UnderlayPlaceme
   const width = requireFiniteNumber(placement.widthIn, "Underlay width");
   const height = requireFiniteNumber(placement.heightIn, "Underlay height");
   if (width <= 0 || height <= 0) {
-    throw new Error("Underlay size is invalid");
+    throw new Error("The floor plan has no size. Place it again.");
   }
   return {
     u: (requireFiniteNumber(point.xIn, "Point X") - placement.xIn) / width,
@@ -199,7 +199,7 @@ function formatFeetInches(totalInches: number): string {
 export function formatDrawingScale(paperInPerWorldIn: number): string {
   const ratio = requireFiniteNumber(paperInPerWorldIn, "Drawing Scale");
   if (ratio <= 0) {
-    throw new Error("Drawing Scale is invalid");
+    throw new Error("The Drawing Scale needs a number above 0.");
   }
 
   for (const scale of ARCH_SCALES) {
@@ -250,11 +250,11 @@ export function resolveScalePages(input: {
 }): number[] {
   const pageCount = requireFiniteNumber(input.pageCount, "Page count");
   if (!Number.isInteger(pageCount) || pageCount < 1) {
-    throw new Error("Page count is invalid");
+    throw new Error("The page count needs a whole number of 1 or more.");
   }
   const page = requireFiniteNumber(input.page, "Underlay page");
   if (!Number.isInteger(page) || page < 1) {
-    throw new Error("Underlay page is invalid");
+    throw new Error("The page number needs to be 1 or more.");
   }
 
   if (input.apply.kind === "thisPage") {
@@ -311,7 +311,7 @@ export function computeCalibration(
   const worldInches = parseWorldInches(input.length);
   const snap = input.snapTo !== undefined ? requireFiniteNumber(input.snapTo, "Snap scale") : null;
   if (snap !== null && !(snap > 0)) {
-    throw new Error("Snap scale is invalid");
+    throw new Error("The snap scale needs a number above 0.");
   }
   const paperInPerWorldIn = snap ?? paper / worldInches;
   const label = formatDrawingScale(paperInPerWorldIn);

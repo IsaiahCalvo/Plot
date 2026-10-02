@@ -8,9 +8,12 @@ import { applyLayerAction, type LayerAction } from "./layer-actions.ts";
 import { applyPathwayAction, carryPathwaysOn, deletePathwayOn, type PathwayAction } from "./pathway-actions.ts";
 import { followMovedDevices, pathwaysField, prunePathwayLinks } from "./pathways.ts";
 import { withHomeRunCloset } from "./home-run-closet.ts";
+import { applyEnlargedPlanAction, type EnlargedPlanAction } from "./enlarged-plan-actions.ts";
+import { enlargedPlansField } from "./enlarged-plans.ts";
 import { renumberDevicesOn, type RenumberAction } from "./renumber.ts";
 import { applySheetAction, nextFreeSheetId, type SheetAction } from "./sheet-actions.ts";
 import { applyManageSheetAction, placeUnplacedDeviceOn, type ManageAction } from "./manage-actions.ts";
+import { SYSTEM_DIAGRAM_SECTION, SYSTEM_DIAGRAM_TITLE, withSystemDiagram } from "./system-diagram.ts";
 import { carryUnderlayScale } from "./underlay-carry.ts";
 import { relinkDimensions } from "./dimension-links.ts";
 import { movePlanContents } from "./move-plan.ts";
@@ -219,6 +222,7 @@ import type { Typical } from "./typicals.ts";
 import { patchDeviceView, type DeviceViewPatch } from "./view-cone.ts";
 import { normalRotation, parseTagAt } from "./device.ts";
 import { parseTypicals } from "./typicals-parse.ts";
+import { readyBlockDefault } from "./block-defaults.ts";
 import {
   applyTypicalAction,
   isTypicalAction,
@@ -232,6 +236,8 @@ import { applyFrontAction, FrontActionError, isFrontAction, type FrontAction } f
 import { parseFrontMatter, parseSetIssues, type FrontMatter, type SetIssue } from "./front-matter.ts";
 import { applyClosetSettingAction, isClosetSettingAction, parseClosetSettings, type ClosetSettingAction } from "./wall-fields/actions.ts";
 import type { ClosetSetting } from "./wall-fields/closets.ts";
+import { applyMountingHeightAction, isMountingHeightAction, parseMountingHeights, type MountingHeightAction } from "./mounting-heights-actions.ts";
+import { MountingHeightError, type JobHeights } from "./mounting-heights.ts";
 import { withWallFieldSheets } from "./wall-fields/sheets.ts";
 import { applyClosetAction, ClosetError, isClosetAction, prepareClosetLinkAction, riserInStep, type ClosetAction } from "./closet-actions.ts";
 import type { RiserData } from "./closets.ts";
@@ -399,7 +405,7 @@ export type PlotDocument = {
    * draws on colored Google Earth images (Isaiah, 2026-10-02).
    */
   readonly blackSymbols?: true;
-  /** The set's one paper size (Isaiah, 2026-10-02): 11 x 17 for the whole set. Missing: Arch D. */
+  /** The set's one paper size (Isaiah, 2026-10-02): 11x17 for the whole set. Missing: Arch D. */
   readonly printPaper?: "ansiB";
   /** Highest tag number ever given per Series and floor (tag-counters.ts). Missing is seeded from the Devices. */
   readonly tagCounters?: TagCounters;
@@ -422,6 +428,8 @@ export type PlotDocument = {
   readonly closetSettings?: readonly ClosetSetting[];
   /** The riser's own data: the main Closet, backbones, hidden systems (closets.ts). The Closets themselves are model-linking's. */
   readonly riser?: RiserData;
+  /** The job's own mounting heights by part kind (mounting-heights.ts). Absent: every part on its default. */
+  readonly mountingHeights?: JobHeights;
 };
 
 /** The Project's Device symbol size in paper inches. */
@@ -441,6 +449,8 @@ export type PlotAction =
   | { readonly type: "setPrintPaper"; readonly paper: "archD" | "ansiB" }
   | { readonly type: "useProjectSymbolSize"; readonly deviceIds: readonly string[] }
   | { readonly type: "createSheet"; readonly section: SectionLetter; readonly name?: string; readonly buildingFloor?: number }
+  /** A new Sheet seeded with a starter system diagram he arranges by hand (riser decision 9; system-diagram.ts). */
+  | { readonly type: "addSystemDiagram"; readonly section?: SectionLetter; readonly name?: string }
   | {
       readonly type: "duplicateSheet";
       readonly sheetId: string;
@@ -589,9 +599,11 @@ export type PlotAction =
   | { readonly type: "issueSet"; readonly scope?: PrintScope }
   | DimensionAction
   | PathwayAction
+  | EnlargedPlanAction
   | TypicalAction
   | FrontAction
   | ClosetSettingAction
+  | MountingHeightAction
   | LayerAction
   | RenumberAction
   | SheetAction
@@ -606,7 +618,7 @@ function requireProjectName(name: string): string {
   try {
     return validatePlotName(name, "Project name");
   } catch (error) {
-    throw new PlotDocumentError(error instanceof Error ? error.message : "Project name is invalid");
+    throw new PlotDocumentError(error instanceof Error ? error.message : "Plot can't use that Project name.");
   }
 }
 
@@ -692,7 +704,7 @@ function createSheetOn(input: {
   try {
     buildingFloor = requireBuildingFloor(input.buildingFloor ?? 1);
   } catch (error) {
-    throw new PlotDocumentError(error instanceof Error ? error.message : "Building floor is invalid");
+    throw new PlotDocumentError(error instanceof Error ? error.message : "Type a building floor number.");
   }
   const id = nextSheetId(document, letter);
   const drawingTitle = input.name?.trim() ? input.name.trim() : `Sheet ${drawingNumber(id)}`;
@@ -1557,14 +1569,14 @@ function applyTitleBlockEdit(titleBlock: TitleBlock, edit: TitleBlockEdit): Titl
     }
     case "revisions": {
       const rows = edit.value.map((row) => {
-        if (!row || typeof row !== "object") throw new PlotDocumentError("PLT revision row is invalid");
+        if (!row || typeof row !== "object") throw new PlotDocumentError("Plot can't read that revision row.");
         const text = (value: unknown): string => (typeof value === "string" ? value : "");
         return { number: text(row.number), date: text(row.date), description: text(row.description), by: text(row.by) };
       });
       try {
         return { ...titleBlock, revisions: packRevisions(rows) };
       } catch (error) {
-        throw new PlotDocumentError(error instanceof Error ? error.message : "Revision rows are invalid");
+        throw new PlotDocumentError(error instanceof Error ? error.message : "Plot can't read those revision rows.");
       }
     }
     default:
@@ -1762,6 +1774,15 @@ function applyActionCore(input: {
       throw new PlotDocumentError(error instanceof LinkError || error instanceof ClosetError ? error.message : "That link edit could not be made");
     }
   }
+  if (isMountingHeightAction(action)) {
+    try {
+      const { mountingHeights: _old, ...rest } = document;
+      const mountingHeights = applyMountingHeightAction(document.mountingHeights, action);
+      return { ...rest, ...(mountingHeights ? { mountingHeights } : {}), project: { ...document.project, updatedAt: nowIso(input.now) } };
+    } catch (error) {
+      throw new PlotDocumentError(error instanceof MountingHeightError ? error.message : "Plot can't change that mounting height.");
+    }
+  }
   if (isClosetSettingAction(action)) {
     return { ...document, closetSettings: applyClosetSettingAction(document.closetSettings, action), project: { ...document.project, updatedAt: nowIso(input.now) } };
   }
@@ -1783,7 +1804,7 @@ function applyActionCore(input: {
   }
   switch (action.type) {
     case "setPrintPaper": {
-      if (action.paper !== "archD" && action.paper !== "ansiB") throw new PlotDocumentError("Pick Arch D or 11 x 17");
+      if (action.paper !== "archD" && action.paper !== "ansiB") throw new PlotDocumentError("Pick Arch D or 11x17");
       if ((document.printPaper ?? "archD") === action.paper) return document;
       const { printPaper: _was, ...rest } = document;
       return { ...rest, ...(action.paper === "ansiB" ? { printPaper: "ansiB" as const } : {}), project: { ...document.project, updatedAt: nowIso(input.now) } };
@@ -1861,7 +1882,7 @@ function applyActionCore(input: {
       });
     case "dropDevice":
       return dropDeviceActionOn({
-        document,
+        document: readyBlockDefault(document, action.blockId),
         sheetId: action.sheetId,
         blockId: action.blockId,
         xIn: action.xIn,
@@ -1870,7 +1891,7 @@ function applyActionCore(input: {
       });
     case "createUnplacedDevice":
       return createUnplacedDeviceActionOn({
-        document,
+        document: readyBlockDefault(document, action.blockId),
         blockId: action.blockId,
         buildingFloor: action.buildingFloor,
         now: input.now,
@@ -2532,6 +2553,10 @@ function applyActionCore(input: {
       return withSheetSelection(document, action.sheetId, input.now, (sheet) => ({
         sheet: wrapDrawError(() => withHomeRunCloset(document, sheet, applyPathwayAction(sheet, document.devices, action), action)),
       }));
+    case "enlargedPlan":
+      return withSheetSelection(document, action.sheetId, input.now, (sheet) => ({
+        sheet: wrapDrawError(() => applyEnlargedPlanAction(sheet, action)),
+      }));
     case "addLayer":
     case "deleteLayer":
     case "moveLayer":
@@ -2540,6 +2565,11 @@ function applyActionCore(input: {
       const changed = wrapSelectError(() => applyLayerAction(document, action));
       const next = { ...document, ...changed } as PlotDocument;
       return changed.devices || changed.sections ? withDevices(next, next.devices, input.now) : { ...next, project: { ...next.project, updatedAt: nowIso(input.now) } };
+    }
+    case "addSystemDiagram": {
+      const section = action.section ?? SYSTEM_DIAGRAM_SECTION;
+      const id = nextSheetId(document, section);
+      return withSystemDiagram(createSheetOn({ document, section, name: action.name?.trim() || SYSTEM_DIAGRAM_TITLE, now: input.now }), id);
     }
     case "deleteSheet":
     case "moveSheet":
@@ -2587,7 +2617,7 @@ function parseDuplicateBringDevices(value: unknown): boolean {
     return true;
   }
   if (value !== true && value !== false) {
-    throw new PlotDocumentError("PLT Duplicate bring-devices choice is invalid");
+    throw new PlotDocumentError("The Duplicate Sheet setting is damaged.");
   }
   return value;
 }
@@ -2597,7 +2627,7 @@ function parseLastOpenSheetId(value: unknown): string | null {
     return null;
   }
   if (typeof value !== "string") {
-    throw new PlotDocumentError("PLT last-open Sheet is invalid");
+    throw new PlotDocumentError("The last-open Sheet setting is damaged.");
   }
   return value;
 }
@@ -2608,20 +2638,20 @@ function isSectionLetter(value: unknown): value is SectionLetter {
 
 function requireString(value: unknown, label: string): string {
   if (typeof value !== "string") {
-    throw new PlotDocumentError(`${label} is invalid`);
+    throw new PlotDocumentError(`${label} is damaged.`);
   }
   return value;
 }
 
 function parseRevisionRow(value: unknown): RevisionRow {
   if (!isRecord(value)) {
-    throw new PlotDocumentError("PLT revision row is invalid");
+    throw new PlotDocumentError("A revision row in the title block is damaged.");
   }
   return {
-    number: requireString(value.number, "Revision #"),
-    date: requireString(value.date, "Revision date"),
-    description: requireString(value.description, "Revision description"),
-    by: requireString(value.by, "Revision by"),
+    number: requireString(value.number, "A revision number"),
+    date: requireString(value.date, "A revision date"),
+    description: requireString(value.description, "A revision description"),
+    by: requireString(value.by, "A revision's By field"),
   };
 }
 
@@ -2630,15 +2660,15 @@ function parseTitleBlock(value: unknown, fallback: { projectName: string; drawin
     return emptyTitleBlock(fallback);
   }
   return {
-    systemsDescription: requireString(value.systemsDescription, "Systems Description"),
-    projectName: requireString(value.projectName, "Title-block project name"),
-    site: requireString(value.site, "Site"),
-    address: requireString(value.address, "Address"),
-    drawingTitle: requireString(value.drawingTitle, "Drawing title"),
-    companyAddress: requireString(value.companyAddress, "Company address"),
-    companyPhone: requireString(value.companyPhone, "Company phone"),
-    companySite: requireString(value.companySite, "Company site"),
-    legalLine: requireString(value.legalLine, "Legal line"),
+    systemsDescription: requireString(value.systemsDescription, "The title block's Systems Description"),
+    projectName: requireString(value.projectName, "The title block's project name"),
+    site: requireString(value.site, "The title block's site"),
+    address: requireString(value.address, "The title block's address"),
+    drawingTitle: requireString(value.drawingTitle, "The title block's drawing title"),
+    companyAddress: requireString(value.companyAddress, "The title block's company address"),
+    companyPhone: requireString(value.companyPhone, "The title block's company phone"),
+    companySite: requireString(value.companySite, "The title block's company website"),
+    legalLine: requireString(value.legalLine, "The title block's legal line"),
     forRecord: typeof value.forRecord === "boolean" ? value.forRecord : false,
     ...(typeof value.stamp === "string" && value.stamp.trim() ? { stamp: value.stamp.trim().slice(0, 40) } : {}),
     revisions: Array.isArray(value.revisions) ? value.revisions.map(parseRevisionRow) : emptyTitleBlock(fallback).revisions,
@@ -2647,37 +2677,37 @@ function parseTitleBlock(value: unknown, fallback: { projectName: string; drawin
 
 function parseUnderlaySource(value: unknown): UnderlaySource {
   if (!isRecord(value)) {
-    throw new PlotDocumentError("PLT Underlay source is invalid");
+    throw new PlotDocumentError("The floor plan file on one Sheet is damaged.");
   }
   const kind = value.kind;
   if (kind !== "pdf" && kind !== "image") {
-    throw new PlotDocumentError("PLT Underlay kind is invalid");
+    throw new PlotDocumentError("The floor plan's file type is damaged.");
   }
   const unit = value.unit;
   if (unit !== "px" && unit !== "pdfUser") {
-    throw new PlotDocumentError("PLT Underlay source unit is invalid");
+    throw new PlotDocumentError("The floor plan's units are damaged.");
   }
   const page = value.page;
   if (typeof page !== "number" || !Number.isInteger(page) || page < 1) {
-    throw new PlotDocumentError("PLT Underlay page is invalid");
+    throw new PlotDocumentError("The floor plan's page number is damaged.");
   }
   const pageCount = value.pageCount === undefined ? 1 : value.pageCount;
   if (typeof pageCount !== "number" || !Number.isInteger(pageCount) || pageCount < 1) {
-    throw new PlotDocumentError("PLT Underlay page count is invalid");
+    throw new PlotDocumentError("The floor plan's page count is damaged.");
   }
   const width = value.width;
   const height = value.height;
   if (typeof width !== "number" || !Number.isFinite(width) || width <= 0) {
-    throw new PlotDocumentError("PLT Underlay source width is invalid");
+    throw new PlotDocumentError("The floor plan file's width is damaged.");
   }
   if (typeof height !== "number" || !Number.isFinite(height) || height <= 0) {
-    throw new PlotDocumentError("PLT Underlay source height is invalid");
+    throw new PlotDocumentError("The floor plan file's height is damaged.");
   }
   return {
     kind,
-    fileName: requireString(value.fileName, "Underlay file name"),
-    mimeType: requireString(value.mimeType, "Underlay MIME type"),
-    bytesBase64: requireString(value.bytesBase64, "Underlay bytes"),
+    fileName: requireString(value.fileName, "The floor plan's file name"),
+    mimeType: requireString(value.mimeType, "The floor plan's file type"),
+    bytesBase64: requireString(value.bytesBase64, "The floor plan's file"),
     page,
     pageCount,
     width,
@@ -2688,62 +2718,62 @@ function parseUnderlaySource(value: unknown): UnderlaySource {
 
 function parseUnderlayPlacement(value: unknown): UnderlayPlacement {
   if (!isRecord(value)) {
-    throw new PlotDocumentError("PLT Underlay placement is invalid");
+    throw new PlotDocumentError("The floor plan's place on the Sheet is damaged.");
   }
   const xIn = value.xIn;
   const yIn = value.yIn;
   const widthIn = value.widthIn;
   const heightIn = value.heightIn;
   if (typeof xIn !== "number" || !Number.isFinite(xIn)) {
-    throw new PlotDocumentError("PLT Underlay X is invalid");
+    throw new PlotDocumentError("The floor plan's place on the Sheet is damaged.");
   }
   if (typeof yIn !== "number" || !Number.isFinite(yIn)) {
-    throw new PlotDocumentError("PLT Underlay Y is invalid");
+    throw new PlotDocumentError("The floor plan's place on the Sheet is damaged.");
   }
   if (typeof widthIn !== "number" || !Number.isFinite(widthIn) || widthIn <= 0) {
-    throw new PlotDocumentError("PLT Underlay width is invalid");
+    throw new PlotDocumentError("The floor plan's size on the Sheet is damaged.");
   }
   if (typeof heightIn !== "number" || !Number.isFinite(heightIn) || heightIn <= 0) {
-    throw new PlotDocumentError("PLT Underlay height is invalid");
+    throw new PlotDocumentError("The floor plan's size on the Sheet is damaged.");
   }
   return { xIn, yIn, widthIn, heightIn };
 }
 
 function parseScaleUv(value: unknown, label: string): { u: number; v: number } {
   if (!isRecord(value)) {
-    throw new PlotDocumentError(`${label} is invalid`);
+    throw new PlotDocumentError(`${label} is damaged.`);
   }
   const u = value.u;
   const v = value.v;
   if (typeof u !== "number" || !Number.isFinite(u) || typeof v !== "number" || !Number.isFinite(v)) {
-    throw new PlotDocumentError(`${label} is invalid`);
+    throw new PlotDocumentError(`${label} is damaged.`);
   }
   return { u, v };
 }
 
 function parsePageScale(value: unknown): UnderlayPageScale {
   if (!isRecord(value)) {
-    throw new PlotDocumentError("PLT Drawing Scale page is invalid");
+    throw new PlotDocumentError("A Drawing Scale on the floor plan is damaged.");
   }
   const page = value.page;
   const paperInPerWorldIn = value.paperInPerWorldIn;
   const worldInches = value.worldInches;
   if (typeof page !== "number" || !Number.isInteger(page) || page < 1) {
-    throw new PlotDocumentError("PLT Drawing Scale page is invalid");
+    throw new PlotDocumentError("A Drawing Scale on the floor plan is damaged.");
   }
   if (typeof paperInPerWorldIn !== "number" || !Number.isFinite(paperInPerWorldIn) || paperInPerWorldIn <= 0) {
-    throw new PlotDocumentError("PLT Drawing Scale ratio is invalid");
+    throw new PlotDocumentError("A Drawing Scale's ratio is damaged.");
   }
   if (typeof worldInches !== "number" || !Number.isFinite(worldInches) || worldInches <= 0) {
-    throw new PlotDocumentError("PLT Drawing Scale length is invalid");
+    throw new PlotDocumentError("A Drawing Scale's length is damaged.");
   }
   return {
     page,
-    label: requireString(value.label, "Drawing Scale"),
+    label: requireString(value.label, "A Drawing Scale's name"),
     paperInPerWorldIn,
     worldInches,
-    a: parseScaleUv(value.a, "Drawing Scale first point"),
-    b: parseScaleUv(value.b, "Drawing Scale second point"),
+    a: parseScaleUv(value.a, "A Drawing Scale's first point"),
+    b: parseScaleUv(value.b, "A Drawing Scale's second point"),
   };
 }
 
@@ -2752,7 +2782,7 @@ function parseUnderlay(value: unknown): Underlay | null {
     return null;
   }
   if (!isRecord(value)) {
-    throw new PlotDocumentError("PLT Underlay is invalid");
+    throw new PlotDocumentError("The floor plan on one Sheet is damaged.");
   }
   const pageScales = Array.isArray(value.pageScales) ? value.pageScales.map(parsePageScale) : [];
   const display = parseUnderlayDisplay(value.display);
@@ -2772,7 +2802,7 @@ function parseViewport(value: unknown): Viewport {
   let drawingScale: string | null = null;
   if (value.drawingScale !== null && value.drawingScale !== undefined) {
     if (typeof value.drawingScale !== "string") {
-      throw new PlotDocumentError("Drawing Scale is invalid");
+      throw new PlotDocumentError("The Drawing Scale on one Sheet is damaged.");
     }
     drawingScale = value.drawingScale;
   }
@@ -2781,7 +2811,7 @@ function parseViewport(value: unknown): Viewport {
 
 function parseNote(value: unknown): Note {
   if (!isRecord(value) || typeof value.id !== "string") {
-    throw new PlotDocumentError("PLT Note is invalid");
+    throw new PlotDocumentError("A Note is damaged.");
   }
   try {
     return {
@@ -2790,7 +2820,7 @@ function parseNote(value: unknown): Note {
       text: requireNoteText(typeof value.text === "string" ? value.text : ""),
     };
   } catch (error) {
-    throw new PlotDocumentError(error instanceof Error ? error.message : "PLT Note is invalid");
+    throw new PlotDocumentError(error instanceof Error ? error.message : "A Note is damaged.");
   }
 }
 
@@ -2799,7 +2829,7 @@ function parseNotesFrame(value: unknown): NotesFrame | null {
     return null;
   }
   if (!isRecord(value)) {
-    throw new PlotDocumentError("PLT Notes are invalid");
+    throw new PlotDocumentError("The Notes on one Sheet are damaged.");
   }
   const xIn = value.xIn;
   const yIn = value.yIn;
@@ -2817,10 +2847,10 @@ function parseNotesFrame(value: unknown): NotesFrame | null {
     !Number.isFinite(heightIn) ||
     heightIn <= 0
   ) {
-    throw new PlotDocumentError("PLT Notes frame is invalid");
+    throw new PlotDocumentError("The Notes box on one Sheet is damaged.");
   }
   if (!Array.isArray(value.notes)) {
-    throw new PlotDocumentError("PLT Notes list is invalid");
+    throw new PlotDocumentError("The Notes list on one Sheet is damaged.");
   }
   return {
     xIn,
@@ -2837,12 +2867,12 @@ function parseNotesFrame(value: unknown): NotesFrame | null {
 
 function parseMarker(value: unknown): Marker {
   if (!isRecord(value) || typeof value.id !== "string" || typeof value.noteId !== "string") {
-    throw new PlotDocumentError("PLT Marker is invalid");
+    throw new PlotDocumentError("A Marker is damaged.");
   }
   const xIn = value.xIn;
   const yIn = value.yIn;
   if (typeof xIn !== "number" || !Number.isFinite(xIn) || typeof yIn !== "number" || !Number.isFinite(yIn)) {
-    throw new PlotDocumentError("PLT Marker point is invalid");
+    throw new PlotDocumentError("A Marker's place is damaged.");
   }
   return {
     id: value.id,
@@ -2859,7 +2889,7 @@ function parseSelection(value: unknown): PlotSelection {
     return emptySelection();
   }
   if (!isRecord(value) || typeof value.kind !== "string") {
-    throw new PlotDocumentError("PLT selection is invalid");
+    throw new PlotDocumentError("The saved selection is damaged.");
   }
   if (value.kind === "none") {
     return emptySelection();
@@ -2874,15 +2904,15 @@ function parseSelection(value: unknown): PlotSelection {
     try {
       return { kind: "pick", sheetId: value.sheetId, items: parsePickItems(value.items) };
     } catch (error) {
-      throw new PlotDocumentError(error instanceof Error ? error.message : "PLT selection is invalid");
+      throw new PlotDocumentError(error instanceof Error ? error.message : "The saved selection is damaged.");
     }
   }
-  throw new PlotDocumentError("PLT selection is invalid");
+  throw new PlotDocumentError("The saved selection is damaged.");
 }
 
 function parseSheet(value: unknown, projectName: string): Sheet {
   if (!isRecord(value) || typeof value.id !== "string" || typeof value.name !== "string") {
-    throw new PlotDocumentError("PLT Sheet is invalid");
+    throw new PlotDocumentError("A Sheet is damaged.");
   }
   const kind = isSheetKind(value.kind) ? value.kind : "plan";
   const templateRecord = isRecord(value.template) ? value.template : null;
@@ -2898,7 +2928,7 @@ function parseSheet(value: unknown, projectName: string): Sheet {
   let buildingFloor = 1;
   if (value.buildingFloor !== undefined) {
     if (typeof value.buildingFloor !== "number" || !Number.isInteger(value.buildingFloor) || value.buildingFloor < 1) {
-      throw new PlotDocumentError("PLT building floor is invalid");
+      throw new PlotDocumentError("A Sheet's building floor is damaged.");
     }
     buildingFloor = value.buildingFloor;
   }
@@ -2919,15 +2949,16 @@ function parseSheet(value: unknown, projectName: string): Sheet {
     shapes: parseShapes(value.shapes),
     layerStates: parseSheetLayerStates(value.layerStates),
     ...pathwaysField(value.pathways),
+    ...enlargedPlansField(value.enlargedPlans),
   });
 }
 
 function parseSection(value: unknown, projectName: string): Section {
   if (!isRecord(value) || !isSectionLetter(value.letter) || typeof value.title !== "string") {
-    throw new PlotDocumentError("PLT Section is invalid");
+    throw new PlotDocumentError("A Section is damaged.");
   }
   if (!Array.isArray(value.sheets)) {
-    throw new PlotDocumentError(`Section ${value.letter} is missing Sheets`);
+    throw new PlotDocumentError(`Section ${value.letter} is damaged: its Sheets are missing.`);
   }
   return {
     letter: value.letter,
@@ -2939,7 +2970,7 @@ function parseSection(value: unknown, projectName: string): Section {
 function withEmptySlots(sections: readonly Section[]): Section[] {
   const byLetter = new Map(sections.map((section) => [section.letter, section]));
   if (byLetter.size !== sections.length) {
-    throw new PlotDocumentError("PLT has duplicate Section letters");
+    throw new PlotDocumentError("The Sections are damaged: two share one letter.");
   }
   return emptySections().map((slot) => byLetter.get(slot.letter) ?? slot);
 }
@@ -2949,19 +2980,19 @@ export function parsePlot(text: string): PlotDocument {
   try {
     raw = JSON.parse(text);
   } catch {
-    throw new PlotDocumentError("PLT is not valid JSON");
+    throw new PlotDocumentError("The file is damaged: its text is garbled or cut short.");
   }
   if (!isRecord(raw)) {
-    throw new PlotDocumentError("PLT root must be an object");
+    throw new PlotDocumentError("The file is damaged: it holds no job.");
   }
   if (raw.kind !== PLOT_KIND) {
-    throw new PlotDocumentError("File is not a PLT");
+    throw new PlotDocumentError("This is not a Plot job file.");
   }
   if (raw.version !== PLOT_VERSION) {
-    throw new PlotDocumentError(`Unsupported PLT version: ${String(raw.version)}`);
+    throw new PlotDocumentError(`A newer Plot saved this file (file version ${String(raw.version)}).`);
   }
   if (!isRecord(raw.project)) {
-    throw new PlotDocumentError("PLT is missing a Project");
+    throw new PlotDocumentError("The file is damaged: its Project is missing.");
   }
   const { id, name, createdAt, updatedAt } = raw.project;
   if (
@@ -2970,16 +3001,16 @@ export function parsePlot(text: string): PlotDocument {
     typeof createdAt !== "string" ||
     typeof updatedAt !== "string"
   ) {
-    throw new PlotDocumentError("PLT Project is invalid");
+    throw new PlotDocumentError("The Project details are damaged.");
   }
   if (!Array.isArray(raw.sections)) {
-    throw new PlotDocumentError("PLT is missing Sections");
+    throw new PlotDocumentError("The file is damaged: its Sections are missing.");
   }
   let catalog;
   try {
     catalog = parseDeviceCatalog(raw);
   } catch (error) {
-    throw new PlotDocumentError(error instanceof Error ? error.message : "PLT Devices are invalid");
+    throw new PlotDocumentError(error instanceof Error ? error.message : "The Devices are damaged.");
   }
   let layers: Layer[];
   let groups: Group[];
@@ -2987,7 +3018,7 @@ export function parsePlot(text: string): PlotDocument {
     layers = parseLayers(raw.layers);
     groups = parseGroups(raw.groups);
   } catch (error) {
-    throw new PlotDocumentError(error instanceof Error ? error.message : "PLT Layers are invalid");
+    throw new PlotDocumentError(error instanceof Error ? error.message : "The Layers are damaged.");
   }
   const parsed: PlotDocument = {
     kind: PLOT_KIND,
@@ -3004,21 +3035,21 @@ export function parsePlot(text: string): PlotDocument {
       try {
         return parseScheduleView(raw.scheduleView);
       } catch (error) {
-        throw new PlotDocumentError(error instanceof Error ? error.message : "PLT Schedule view is invalid");
+        throw new PlotDocumentError(error instanceof Error ? error.message : "A Schedule view is damaged.");
       }
     })(),
     scheduleCopies: (() => {
       try {
         return parseScheduleCopies(raw.scheduleCopies);
       } catch (error) {
-        throw new PlotDocumentError(error instanceof Error ? error.message : "PLT Schedule copies are invalid");
+        throw new PlotDocumentError(error instanceof Error ? error.message : "The saved Schedule rows are damaged.");
       }
     })(),
     patchingTableStyle: (() => {
       try {
         return parsePatchingTableStyle(raw.patchingTableStyle);
       } catch (error) {
-        throw new PlotDocumentError(error instanceof Error ? error.message : "PLT Patching table style is invalid");
+        throw new PlotDocumentError(error instanceof Error ? error.message : "The Patching Schedule's table style is damaged.");
       }
     })(),
     lastOpenSheetId: parseLastOpenSheetId(raw.lastOpenSheetId),
@@ -3034,6 +3065,14 @@ export function parsePlot(text: string): PlotDocument {
       const closetSettings = parseClosetSettings(raw.closetSettings);
       return closetSettings ? { closetSettings } : {};
     })(),
+    ...(() => {
+      try {
+        const mountingHeights = parseMountingHeights(raw.mountingHeights);
+        return mountingHeights ? { mountingHeights } : {};
+      } catch (error) {
+        throw new PlotDocumentError(error instanceof Error ? error.message : "This job's mounting heights are not readable.");
+      }
+    })(),
   };
   const linked = syncAllDeviceLinks(parsed);
   if (linked !== parsed.devices) (parsed as { devices: readonly Device[] }).devices = linked;
@@ -3042,7 +3081,7 @@ export function parsePlot(text: string): PlotDocument {
   try {
     links = parseLinkLists(raw);
   } catch (error) {
-    throw new PlotDocumentError(error instanceof Error ? error.message : "PLT cables are invalid");
+    throw new PlotDocumentError(error instanceof Error ? error.message : "The cables are damaged.");
   }
   Object.assign(parsed, links);
   const riser = parseRiserData(raw.riser, new Set((links.closets ?? []).map((closet) => closet.id)), new Set(parsed.cableTypes.map((type) => type.id)));
@@ -3073,7 +3112,7 @@ function parseSymbolStyle(
     if (size !== undefined) symbolSizeIn = requireSymbolSize(size as number);
     if (tag !== undefined) tagSizePt = requireTagSize(tag as number);
   } catch (error) {
-    throw new PlotDocumentError(error instanceof Error ? error.message : "PLT symbol size is invalid");
+    throw new PlotDocumentError(error instanceof Error ? error.message : "The symbol size is damaged.");
   }
   return { symbolSizeIn, tagSizePt, devices: withProjectSymbolSize(stencil, devices, symbolSizeIn), ...(raw.blackSymbols === true ? { blackSymbols: true as const } : {}) };
 }
@@ -3083,7 +3122,7 @@ function parseTypicalParts(raw: Record<string, unknown>): { cableTypes: CableTyp
     const tagStyle = raw.tagStyle === "name" || raw.tagStyle === "bubble" ? raw.tagStyle : "auto";
     return { cableTypes: parseCableTypes(raw.cableTypes), typicals: parseTypicals(raw.typicals), tagStyle };
   } catch (error) {
-    throw new PlotDocumentError(error instanceof Error ? error.message : "PLT Typicals are invalid");
+    throw new PlotDocumentError(error instanceof Error ? error.message : "The Typicals are damaged.");
   }
 }
 

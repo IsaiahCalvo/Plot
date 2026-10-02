@@ -148,7 +148,10 @@ function build(spec: TypicalSpec, options: DetailOptions): TypicalOut {
   if (spec.notes) {
     const width = spec.layout?.notesWidth !== undefined ? pt(spec.layout.notesWidth) : spec.context.kind === "av" ? pt(420) : pt(245);
     // An AV note can carry a part's mounting height as {ID} (SEC-M01 M3 gives the height in its note): it follows the job's heights.
-    const paragraphs = spec.context.kind === "av" ? spec.notes.paragraphs.map((t) => t.replace(/\{(\w+)\}/g, (m, id: string) => (heights.aff[id] === undefined ? m : formatHeight(heights.aff[id]!)))) : spec.notes.paragraphs;
+    const av = spec.context.kind === "av";
+    const filled = av ? spec.notes.paragraphs.map((t) => t.replace(/\{(\w+)\}/g, (m, id: string) => (heights.aff[id] === undefined ? m : formatHeight(heights.aff[id]!)))) : spec.notes.paragraphs;
+    // AV notes print numbered, as V10 does; notes typed without numbers (from the Typicals panel or --note) get them.
+    const paragraphs = av && filled.length > 1 && !filled.some((t) => /^\d+\.\s/.test(t)) ? filled.map((t, i) => `${i + 1}. ${t}`) : filled;
     const n = notesBlock(spec.notes.heading, paragraphs, notesX, notesY, width, spec.layout?.notesHeadingFont, spec.layout?.notesFont, spec.layout?.notesHyphenate);
     prims.push(...n.prims);
     y = n.lastBaseline;
@@ -191,15 +194,10 @@ function doorTitle(spec: TypicalSpec, W: number): Prim[] {
   const runs: { s: string; font: "calibri" | "arial" }[] =
     spec.titleFont === "calibri" || !m || !m[2] ? [{ s: spec.title, font: "calibri" }] : [{ s: m[1]!, font: "calibri" }, { s: m[2]!, font: "arial" }];
   const widths = runs.map((r) => textWidth(r.s, TEXT.title, { font: r.font, bold: true }));
-  let x = spec.titleAt !== undefined ? pt(spec.titleAt) : W / 2 - widths.reduce((a, b) => a + b, 0) / 2;
-  return runs.map((r, i) => {
-    // SVG drops a leading space, so the second run starts after it.
-    const lead = r.s.length - r.s.trimStart().length;
-    const dx = lead ? textWidth(r.s.slice(0, lead), TEXT.title, { font: r.font, bold: true }) : 0;
-    const p: Prim = { t: "text", x: x + dx, y: pt(12.58), s: r.s.trimStart(), size: TEXT.title, anchor: "start", bold: true, font: r.font, tag: "title" };
-    x += widths[i]!;
-    return p;
-  });
+  const x = spec.titleAt !== undefined ? pt(spec.titleAt) : W / 2 - widths.reduce((a, b) => a + b, 0) / 2;
+  // One text element: the second run flows on from the first in any renderer, so its space is never lost.
+  const [first, second] = runs;
+  return [{ t: "text", x, y: pt(12.58), s: first!.s, size: TEXT.title, anchor: "start", bold: true, font: first!.font, tag: "title", ...(second ? { tail: second } : {}) }];
 }
 
 /** Left and right ink of a drawing, words measured with their real extent. */

@@ -1,6 +1,7 @@
 import { applyAction, type PlotAction, type PlotDocument } from "./model.ts";
 import { MANAGE_ACTION_LABELS } from "./manage-actions.ts";
 import { PATHWAY_ACTION_LABELS } from "./pathway-actions.ts";
+import { ENLARGED_PLAN_ACTION_LABELS } from "./enlarged-plan-actions.ts";
 import { allSheets, drawingNumber } from "./sheet.ts";
 import { usedRevisions } from "./revisions.ts";
 import { wiringStepName } from "./typical-wiring.ts";
@@ -207,6 +208,7 @@ export function applyBatchWithHistory(input: {
 const LABELS: Record<string, string | null> = {
   ...MANAGE_ACTION_LABELS,
   ...PATHWAY_ACTION_LABELS,
+  ...ENLARGED_PLAN_ACTION_LABELS,
   // Not steps: selection, view state, and IO.
   clearSelection: null,
   selectItems: null,
@@ -353,6 +355,7 @@ const LABELS: Record<string, string | null> = {
   setDeviceCable: "Set Cable",
   setDeviceLinkText: "Set Typical or Cable",
   setBlockDefaultTypical: "Set Block default Typical",
+  addBlock: "Add Block",
   setTagStyle: "Change tag style",
 };
 

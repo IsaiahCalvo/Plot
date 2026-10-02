@@ -26,15 +26,15 @@ function text(value: unknown): string {
 }
 
 function id(value: unknown, what: string): string {
-  if (typeof value !== "string" || value.length === 0) throw new LinkError(`PLT ${what} has no id`);
+  if (typeof value !== "string" || value.length === 0) throw new LinkError(`The ${what} list is damaged: one entry has no id.`);
   return value;
 }
 
 function list<T>(value: unknown, what: string, item: (raw: Record<string, unknown>) => T): T[] | undefined {
   if (value === undefined || value === null) return undefined;
-  if (!Array.isArray(value)) throw new LinkError(`PLT ${what} is invalid`);
+  if (!Array.isArray(value)) throw new LinkError(`The ${what} list is damaged.`);
   return value.map((raw) => {
-    if (!isRecord(raw)) throw new LinkError(`PLT ${what} is invalid`);
+    if (!isRecord(raw)) throw new LinkError(`The ${what} list is damaged.`);
     return item(raw);
   });
 }

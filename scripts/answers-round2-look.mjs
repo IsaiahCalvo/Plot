@@ -34,7 +34,7 @@ try {
   await page.waitForTimeout(1500);
   await page.keyboard.press("Escape");
   await page.waitForTimeout(300);
-  // Nothing picked: the Project panel's Paper pick, then 11 x 17 for the whole set.
+  // Nothing picked: the Project panel's Paper pick, then 11x17 for the whole set.
   const paper = page.locator("select[data-pp-paper]").first();
   check(await paper.isVisible().catch(() => false), "the Project panel shows a Paper pick");
   await page.screenshot({ path: path.join(out, "round2-paper-pick.png") });
@@ -42,7 +42,7 @@ try {
   await page.waitForTimeout(800);
   const size = await page.locator("[data-field='drawingSize'], [data-tb-field='drawingSize']").first().textContent().catch(() => "");
   const body = await page.evaluate(() => document.body.innerText);
-  check(/11 x 17/.test(`${size} ${body}`), "the title block reads 11 x 17", size);
+  check(/11x17/.test(`${size} ${body}`), "the title block reads 11x17", size);
   await page.screenshot({ path: path.join(out, "round2-paper-11x17.png") });
   // A Device's Rotation: type 90 and the symbol turns.
   const mark = page.locator(".device-mark[data-device-id]").nth(1);

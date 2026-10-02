@@ -33,7 +33,15 @@ function things(document: PlotDocument): Named[][] {
     document.typicals.map((typical) => ({ key: `typical:${typical.id}`, name: `Typical ${typicalCode(typical)}`, value: typical })),
     document.cableTypes.map((type) => ({ key: `cable:${type.id}`, name: `Cable Type ${type.code}`, value: type })),
     document.layers.map((layer) => ({ key: `layer:${layer.id}`, name: `Layer ${layer.name}`, value: layer })),
+    // The first v4 wave's own records, named as the drawing names them.
+    (document.closets ?? []).map((closet) => ({ key: `closet:${closet.id}`, name: `Closet ${closet.building ? `${closet.name}, ${closet.building}` : closet.name}`, value: closet })),
+    (document.riser?.backbones ?? []).map((backbone) => ({ key: `backbone:${backbone.id}`, name: `Backbone ${closetWord(document, backbone.fromClosetId)} to ${closetWord(document, backbone.toClosetId)}`, value: backbone })),
+    (document.issues ?? []).map((issue) => ({ key: `issue:${issue.id}`, name: `Revision ${issue.number}`, value: issue })),
   ];
+}
+
+function closetWord(document: PlotDocument, id: string): string {
+  return document.closets?.find((closet) => closet.id === id)?.name ?? id;
 }
 
 export function changesBetween(before: PlotDocument, after: PlotDocument): Changes {
@@ -43,6 +51,11 @@ export function changesBetween(before: PlotDocument, after: PlotDocument): Chang
   const b = things(after);
   a.forEach((list, index) => diff(list, b[index]!, out));
   if (before.stencil !== after.stencil) out.changed.push("Stencil");
+  if (before.mountingHeights !== after.mountingHeights) out.changed.push("Mounting heights");
+  if (before.front !== after.front) out.changed.push("Front of the set");
+  if (before.riser?.mainClosetId !== after.riser?.mainClosetId || before.riser?.hiddenSystems !== after.riser?.hiddenSystems) out.changed.push("Riser");
+  if (before.closetFloorRules !== after.closetFloorRules) out.changed.push("Closet floor rules");
+  if (before.closetSettings !== after.closetSettings) out.changed.push("Closet settings");
   if (before.project.name !== after.project.name) out.changed.push(`Project name (now ${after.project.name})`);
   return out;
 }

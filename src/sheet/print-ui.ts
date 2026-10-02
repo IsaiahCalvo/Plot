@@ -1,5 +1,5 @@
 import type { PlotDocument, PatchingTableStyle, PrintScope } from "../document/model.ts";
-import { issuedSheets } from "../document/print.ts";
+import { issuedSheets, setPaper } from "../document/print.ts";
 import { titleBlockOverflows, type TitleOverflow } from "../document/title-block-fit.ts";
 import { createSlot } from "../shell/store.ts";
 import { modelProblems } from "../document/links/document.ts";
@@ -10,8 +10,8 @@ import { networkCellProblem } from "./schedule-link.ts";
 import { setWarnings, setWarningText, type SetWarning } from "../document/issue-checks.ts";
 import { bindRecordToggle, readRecordFields, recordDefaults, recordHtml, type RecordFields } from "./print-issue-record.ts";
 import { panelJob, type PanelFinding } from "../document/panel-layout/index.ts";
+import { sheetCountOnPaper, type PrintPaper } from "../document/print-paper.ts";
 import { tbdTypicals, tbdTypicalText, tbdWarnings, tbdWarningText, type TbdTypical, type TbdWarning } from "../document/typical-issue.ts";
-import { paperName } from "../document/pdf-write.ts";
 
 /** main.ts fills this: close Issue, open the Device's Sheet with it picked. */
 export const showTbdDevice = createSlot<(deviceId: string) => void>("showTbdDevice");
@@ -71,8 +71,8 @@ export type PrintPrompt = Partial<RecordFields> & {
   readonly footerIn: string;
   readonly error: string;
   readonly pageCount: number;
-  /** The set's paper, in words: "Arch D" or "11 x 17". */
-  readonly paper?: string;
+  /** One paper size for the whole set: Arch D, or 11x17 half size (riser decision 11). */
+  readonly paper?: PrintPaper;
   /** Title block fields that will not fit their box even shrunk (critique 4, finding 3). */
   readonly overflows?: readonly TitleOverflow[];
   /** Network cells the Patching Sheets would print wrong (review 8). */
@@ -104,7 +104,8 @@ export function printPromptFrom(document: PlotDocument): PrintPrompt {
     footerIn: String(style.footerIn),
     error: "",
     pageCount: count,
-    paper: paperName(document.printPaper),
+    // Starts on the set's paper, the Project panel's Paper pick.
+    paper: setPaper(document),
     overflows: titleBlockOverflows(issuedSheets(document)),
     network: networkWarnings(document),
     tbd: tbdWarnings(document),
@@ -219,6 +220,17 @@ export function previewIssueCount(prompt: PrintPrompt): number {
   return Math.max(0, Math.min(to, prompt.pageCount) - from + 1);
 }
 
+/** Arch D or 11x17 for the whole set, with the one line that says what half size does. */
+function paperHtml(prompt: PrintPrompt, disabled: string): string {
+  const paper = prompt.paper ?? "arch-d";
+  const seg = (value: PrintPaper, label: string): string =>
+    `<label class="p-seg-item"><input data-print-paper="${value}" type="radio" name="print-paper" ${paper === value ? "checked" : ""} ${disabled} /><span>${label}</span></label>`;
+  const note = paper === "half" ? `<p class="print-paper-note" data-print-paper-note>Half size scales each Sheet to fit 11x17. Scales on the drawings no longer read true.</p>` : "";
+  return `<div class="p-row"><span class="p-label" id="print-paper-label">Paper</span>
+              <div class="p-seg" role="radiogroup" aria-labelledby="print-paper-label">${seg("arch-d", "Arch D")}${seg("half", "11x17 half size")}</div>
+            </div>${note}`;
+}
+
 /** Advanced stays open across a repaint once he has opened it. */
 let advancedOpen = false;
 
@@ -239,7 +251,7 @@ function previewLine(prompt: PrintPrompt): string {
   if (count === 0) {
     return "That range has no Sheets in it.";
   }
-  return `${count} ${prompt.paper ?? "Arch D"} Sheet${count === 1 ? "" : "s"} in one PDF.`;
+  return `${sheetCountOnPaper(count, prompt.paper)} in one PDF.`;
 }
 
 /**
@@ -263,18 +275,19 @@ export function renderPrintDialogHtml(prompt: PrintPrompt, busy = false): string
     ? `<p class="field-error p-foot-note" data-print-error>${escapeAttr(prompt.error)}</p>`
     : `<p class="print-preview p-foot-note" data-print-preview>${escapeAttr(previewLine(prompt))}</p>`;
   return `
-    <div class="dialog-backdrop" data-print-dialog data-page-count="${prompt.pageCount}" data-paper="${escapeAttr(prompt.paper ?? "Arch D")}">
+    <div class="dialog-backdrop" data-print-dialog data-page-count="${prompt.pageCount}">
       <div class="dialog print-dialog" role="dialog" aria-modal="true" aria-labelledby="print-set-title" tabindex="-1">
         <div class="dialog-head">
           <h2 id="print-set-title">Issue</h2>
           <button type="button" class="p-btn is-icon dialog-x" data-print-cancel aria-label="Close" ${disabled}><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button>
         </div>
-        <p class="dialog-sub">One PDF of this Project's Sheets. Every page is ${escapeAttr(prompt.paper ?? "Arch D")}.</p>
+        <p class="dialog-sub">One PDF of this Project's Sheets, all on one paper size.</p>
         <form id="print-set-form" novalidate>
           <div class="print-body">
             <div class="p-row"><span class="p-label" id="print-pages-label">Pages</span>
               <div class="p-seg" role="radiogroup" aria-labelledby="print-pages-label">${seg("all", "Whole set")}${seg("range", "Page range")}</div>
             </div>
+            ${paperHtml(prompt, disabled)}
             <div class="p-row print-range" ${range ? "" : "hidden"}><span class="p-label">From, to</span>
               <span class="pp-pair">
                 <input class="p-input" data-print-from type="number" min="1" step="1" inputmode="numeric" aria-label="From page" value="${escapeAttr(prompt.from)}" ${disabled} />
@@ -340,9 +353,11 @@ export function bindPrintDialog(input: {
   }
   const kind = (): "all" | "range" =>
     dialog.querySelector<HTMLInputElement>('[data-print-kind="range"]')?.checked ? "range" : "all";
+  const paper = (): PrintPaper =>
+    dialog.querySelector<HTMLInputElement>('[data-print-paper="half"]')?.checked ? "half" : "arch-d";
   form.addEventListener("submit", (event) => {
     event.preventDefault();
-    input.onChange({ ...readFields(dialog), kind: kind() });
+    input.onChange({ ...readFields(dialog), kind: kind(), paper: paper() });
     input.onConfirm();
   });
   dialog.querySelectorAll("[data-print-cancel]").forEach((button) => button.addEventListener("click", () => input.onCancel()));
@@ -385,20 +400,20 @@ export function bindPrintDialog(input: {
   dialog.querySelector<HTMLDetailsElement>(".print-advanced")?.addEventListener("toggle", (event) => {
     advancedOpen = (event.currentTarget as HTMLDetailsElement).open;
   });
-  dialog.querySelectorAll<HTMLInputElement>("[data-print-kind]").forEach((radio) => {
+  dialog.querySelectorAll<HTMLInputElement>("[data-print-kind], [data-print-paper]").forEach((radio) => {
     radio.addEventListener("change", () => {
       if (radio.checked) {
-        input.onChange({ ...readFields(dialog), kind: kind() });
+        input.onChange({ ...readFields(dialog), kind: kind(), paper: paper() });
       }
     });
   });
   const preview = dialog.querySelector<HTMLElement>("[data-print-preview]");
-  const base = { pageCount: Number(dialog.getAttribute("data-page-count") ?? "0"), paper: dialog.getAttribute("data-paper") ?? "Arch D" };
+  const base = { pageCount: Number(dialog.getAttribute("data-page-count") ?? "0") };
   dialog.querySelectorAll<HTMLInputElement>("[data-print-from], [data-print-to]").forEach((field) => {
     field.addEventListener("input", () => {
       if (preview) {
         const patch = readFields(dialog);
-        preview.textContent = previewLine({ ...(patch as PrintPrompt), kind: kind(), pageCount: base.pageCount, paper: base.paper, error: "" });
+        preview.textContent = previewLine({ ...(patch as PrintPrompt), kind: kind(), paper: paper(), pageCount: base.pageCount, error: "" });
       }
     });
   });

@@ -190,7 +190,7 @@ export function defaultStroke(partial?: Partial<StrokeStyle>): StrokeStyle {
   }
   const dash = (partial?.dash ?? []).map((item, index) => {
     if (typeof item !== "number" || !Number.isFinite(item) || item < 0) {
-      throw new Error("Dash is invalid");
+      throw new Error("Each dash length needs a number of 0 or more.");
     }
     return item;
   });
@@ -481,10 +481,10 @@ export function normalizeBox(x0: number, y0: number, x1: number, y1: number): Bo
 
 export function requireSize(widthIn: number, heightIn: number, label: string): { widthIn: number; heightIn: number } {
   if (typeof widthIn !== "number" || !Number.isFinite(widthIn) || typeof heightIn !== "number" || !Number.isFinite(heightIn)) {
-    throw new Error(`${label} size is invalid`);
+    throw new Error(`${label} size needs a number.`);
   }
   if (widthIn <= 0 || heightIn <= 0) {
-    throw new Error(`${label} size must be above 0`);
+    throw new Error(`${label} size needs to be above 0.`);
   }
   if (widthIn < MIN_SHAPE_IN || heightIn < MIN_SHAPE_IN) {
     throw new Error(`${label} is too small`);
@@ -1072,11 +1072,11 @@ function parseDash(value: unknown): readonly number[] {
     return [];
   }
   if (!Array.isArray(value)) {
-    throw new Error("PLT Shape dash is invalid");
+    throw new Error("A Shape's dash pattern is damaged.");
   }
   return value.map((item) => {
     if (typeof item !== "number" || !Number.isFinite(item) || item < 0) {
-      throw new Error("PLT Shape dash is invalid");
+      throw new Error("A Shape's dash pattern is damaged.");
     }
     return item;
   });
@@ -1108,7 +1108,7 @@ function parseHeads(value: unknown): Arrowheads {
 
 function parseGeom(value: unknown): ShapeGeom {
   if (!isRecord(value) || typeof value.kind !== "string") {
-    throw new Error("PLT Shape geometry is invalid");
+    throw new Error("A Shape's drawing is damaged.");
   }
   if (value.kind === "line" || value.kind === "arrow") {
     const a = requirePoint(value.a, "Shape start");
@@ -1121,7 +1121,7 @@ function parseGeom(value: unknown): ShapeGeom {
   }
   if (value.kind === "polyline") {
     if (!Array.isArray(value.points) || value.points.length < 2) {
-      throw new Error("PLT polyline is invalid");
+      throw new Error("A polyline is damaged.");
     }
     return {
       kind: "polyline",
@@ -1135,7 +1135,7 @@ function parseGeom(value: unknown): ShapeGeom {
   if (value.kind === "circle") {
     const construction = value.construction;
     if (construction !== "radius" && construction !== "diameter" && construction !== "2point" && construction !== "3point") {
-      throw new Error("PLT Circle construction is invalid");
+      throw new Error("A circle is damaged.");
     }
     return {
       kind: "circle",
@@ -1148,7 +1148,7 @@ function parseGeom(value: unknown): ShapeGeom {
   if (value.kind === "arc") {
     const construction = value.construction;
     if (construction !== "3point" && construction !== "cse") {
-      throw new Error("PLT Arc construction is invalid");
+      throw new Error("An arc is damaged.");
     }
     return {
       kind: "arc",
@@ -1162,7 +1162,7 @@ function parseGeom(value: unknown): ShapeGeom {
   }
   if (value.kind === "pen") {
     if (!Array.isArray(value.points) || value.points.length < 2) {
-      throw new Error("PLT Pen is invalid");
+      throw new Error("A Pen stroke is damaged.");
     }
     return { kind: "pen", points: value.points.map((point, index) => requirePoint(point, `Pen point ${index + 1}`)) };
   }
@@ -1216,12 +1216,12 @@ function parseGeom(value: unknown): ShapeGeom {
   if (value.kind === "dimension") {
     return parseDimensionGeom(value);
   }
-  throw new Error("PLT Shape geometry is invalid");
+  throw new Error("A Shape's drawing is damaged.");
 }
 
 export function parseShape(value: unknown): Shape {
   if (!isRecord(value) || typeof value.id !== "string") {
-    throw new Error("PLT Shape is invalid");
+    throw new Error("A Shape is damaged.");
   }
   if (value.geom !== undefined) {
     return {
@@ -1247,7 +1247,7 @@ export function parseShape(value: unknown): Shape {
     !Number.isFinite(heightIn) ||
     heightIn <= 0
   ) {
-    throw new Error("PLT Shape is invalid");
+    throw new Error("A Shape is damaged.");
   }
   return {
     id: value.id,
@@ -1266,7 +1266,7 @@ export function parseShapes(value: unknown): Shape[] {
     return [];
   }
   if (!Array.isArray(value)) {
-    throw new Error("PLT Shapes are invalid");
+    throw new Error("The Shapes are damaged.");
   }
   return value.map(parseShape);
 }

@@ -1,0 +1,48 @@
+import { describe, expect, it } from "vitest";
+import { JOB, useJob } from "./agent-cli-kit.ts";
+
+/** `plot schedule ...`: the set schedules as Plot builds them, read as JSON, and put on Sheets. */
+
+const { ok, fails, revision } = useJob(async (cli) => {
+  await cli.ok("typical", "new", JOB, "--kind", "camera", "--from-library", "N1");
+  await cli.ok("device", "add", JOB, "--block", "C", "--sheet", "B01", "--at", "5,5", "--typical", "N1", "--location", "Lobby");
+  await cli.ok("device", "add", JOB, "--block", "C", "--sheet", "B02", "--at", "5,5", "--typical", "N1");
+});
+
+describe("plot schedule", () => {
+  it("lists every schedule with its rows and sync line", async () => {
+    const list = await ok("schedule", "list", JOB);
+    expect(list.map((s: any) => s.schedule)).toEqual(["access", "camera", "cable", "av", "bom", "door", "camera-grid"]);
+    expect(list.find((s: any) => s.schedule === "camera")).toMatchObject({ title: "Camera Schedule", section: "N", rows: 2, sheets: [], sync: "Matches the plan." });
+  });
+
+  it("reads the cable schedule's rows by column header, with the Devices each row reads", async () => {
+    const cable = await ok("schedule", "show", JOB, "cable");
+    expect(cable.title).toBe("Cable Schedule");
+    expect(cable.columns[0]).toBe("Cable Tag");
+    const rows = cable.groups.flatMap((group: any) => group.rows);
+    expect(rows.length).toBe(cable.rows);
+    expect(rows.map((row: any) => row.devices[0])).toEqual(expect.arrayContaining(["C-1-01", "C-2-01"]));
+    expect(rows[0].cells["Cable"]).toBe("A1");
+    const grid = await ok("schedule", "show", JOB, "camera-grid");
+    expect(grid.rows[0]).toMatchObject({ Tag: "C-1-01", Location: "Lobby" });
+  });
+
+  it("puts the camera schedule on N Sheets that follow every edit, as one undo step", async () => {
+    const step = await ok("schedule", "sheets", JOB, "Camera Schedule");
+    expect(step.changes.added).toEqual(["Sheet N01"]);
+    expect((await ok("schedule", "show", JOB, "camera")).sheets).toEqual(["N01"]);
+    await ok("device", "add", JOB, "--block", "C", "--sheet", "B01", "--at", "9,5", "--typical", "N1");
+    expect((await ok("schedule", "show", JOB, "camera")).rows).toBe(3);
+    await ok("undo", JOB);
+    await ok("undo", JOB);
+    expect((await ok("schedule", "show", JOB, "camera")).sheets).toEqual([]);
+  });
+
+  it("says which schedules exist when a name is wrong, and writes nothing", async () => {
+    const before = revision();
+    expect((await fails("schedule", "show", JOB, "fire")).error).toBe('There is no schedule "fire". Plot has: access, camera, cable, av, bom, door, camera-grid.');
+    expect((await fails("schedule", "sheets", JOB, "door")).error).toMatch(/Use one of: access, camera, cable, av, bom/);
+    expect(revision()).toBe(before);
+  });
+});

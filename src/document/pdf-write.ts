@@ -11,29 +11,6 @@ export const ARCH_D_HEIGHT_IN = 24;
 export const ARCH_D_WIDTH_PT = ARCH_D_WIDTH_IN * PT_PER_IN;
 export const ARCH_D_HEIGHT_PT = ARCH_D_HEIGHT_IN * PT_PER_IN;
 
-/**
- * The set's one paper size (Isaiah, 2026-10-02): Arch D, or 11 x 17 (ANSI B)
- * for the whole set. Every Sheet is laid out on Arch D; on 11 x 17 each page
- * is scaled to fit (11/24, about 46%) and centered, as a half-size set prints.
- */
-export type PrintPaper = "archD" | "ansiB";
-export const ANSI_B_WIDTH_IN = 17;
-export const ANSI_B_HEIGHT_IN = 11;
-
-/** "Arch D" or "11 x 17": the paper's name in the app's words. */
-export function paperName(paper: PrintPaper = "archD"): string {
-  return paper === "ansiB" ? "11 x 17" : "Arch D";
-}
-
-/** Page size in points, and the scale and left offset that fit an Arch D layout on it. */
-export function paperFit(paper: PrintPaper = "archD"): { widthPt: number; heightPt: number; scale: number; dxPt: number; dyPt: number } {
-  if (paper !== "ansiB") return { widthPt: ARCH_D_WIDTH_PT, heightPt: ARCH_D_HEIGHT_PT, scale: 1, dxPt: 0, dyPt: 0 };
-  const widthPt = ANSI_B_WIDTH_IN * PT_PER_IN;
-  const heightPt = ANSI_B_HEIGHT_IN * PT_PER_IN;
-  const scale = Math.min(widthPt / ARCH_D_WIDTH_PT, heightPt / ARCH_D_HEIGHT_PT);
-  return { widthPt, heightPt, scale, dxPt: (widthPt - ARCH_D_WIDTH_PT * scale) / 2, dyPt: (heightPt - ARCH_D_HEIGHT_PT * scale) / 2 };
-}
-
 /** F1 Helvetica, F2 Helvetica-Bold, F3 Times-Roman, F4 Times-Bold, F5 Helvetica-Oblique, and the narrow Helvetica. */
 export type PdfFont = "F1" | "F2" | "F3" | "F4" | "F5" | "ArialNarrow";
 
@@ -657,10 +634,7 @@ function silentToUnicode(): string {
  * compressed, so what prints is unchanged and `inspectIssuePdf` still reads
  * it. No object streams, for the same reason and for older PDF readers.
  */
-export async function writeArchDPdf(pages: readonly PdfPageContent[], paper: PrintPaper = "archD"): Promise<Uint8Array> {
-  const fit = paperFit(paper);
-  const wrap = (operators: string): string =>
-    fit.scale === 1 ? operators : `q ${fit.scale.toFixed(6)} 0 0 ${fit.scale.toFixed(6)} ${n(fit.dxPt)} ${n(fit.dyPt)} cm\n${operators}\nQ`;
+export async function writeArchDPdf(pages: readonly PdfPageContent[]): Promise<Uint8Array> {
   if (pages.length === 0) {
     throw new Error("This Project has no Sheets to Issue");
   }
@@ -678,7 +652,7 @@ export async function writeArchDPdf(pages: readonly PdfPageContent[], paper: Pri
   }
   await embedPaperFonts(context, fonts, pages, silent);
   for (const content of pages) {
-    const page = doc.addPage([fit.widthPt, fit.heightPt]);
+    const page = doc.addPage([ARCH_D_WIDTH_PT, ARCH_D_HEIGHT_PT]);
     const resources = context.obj({ Font: fonts });
     if (content.images.length > 0) {
       const xobjects = context.obj({});
@@ -703,7 +677,7 @@ export async function writeArchDPdf(pages: readonly PdfPageContent[], paper: Pri
       resources.set(PDFName.of("ExtGState"), states);
     }
     page.node.set(PDFName.of("Resources"), resources);
-    page.node.set(PDFName.of("Contents"), context.register(context.stream(ascii(wrap(content.operators)), {})));
+    page.node.set(PDFName.of("Contents"), context.register(context.stream(ascii(content.operators), {})));
   }
   return doc.save({ useObjectStreams: false, addDefaultPage: false });
 }

@@ -1,0 +1,116 @@
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import path from "node:path";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { runCommand } from "../src/agent/commands.ts";
+import { readPlot } from "../src/document/plot-store.ts";
+import { newProjectDocument } from "../src/document/new-project.ts";
+import { EDC_BLOCK_DEFAULTS, pendingLibraryTypical } from "../src/document/block-defaults.ts";
+import { applyAction, createProject, type PlotDocument } from "../src/document/model.ts";
+import { allSheets } from "../src/document/sheet.ts";
+import { modelFindings } from "../src/document/links/document.ts";
+import { typicalCode } from "../src/document/typicals.ts";
+
+/**
+ * Ledger A1 and T5: the desk's New Project and `plot job new` make the same
+ * job (front Sheets, B01, Blocks with EDC's default Typicals), and a dropped
+ * camera or door gets its Typical and cable with no typing.
+ */
+
+function drop(document: PlotDocument, blockId: string): PlotDocument {
+  const b01 = allSheets(document).find((sheet) => sheet.kind === "plan")!;
+  return applyAction({ document, action: { type: "dropDevice", sheetId: b01.id, blockId, xIn: 10, yIn: 8 } });
+}
+
+function linksOf(document: PlotDocument) {
+  return document.devices.map((device) => {
+    const typical = device.typical?.kind === "ref" ? document.typicals.find((t) => t.id === (device.typical as { typicalId: string }).typicalId) : null;
+    const cable = device.cable?.kind === "list" ? device.cable.items.map((item) => document.cableTypes.find((c) => c.id === item.cableTypeId)?.code).join(",") : (device.cable?.kind ?? null);
+    return [device.name, typical ? typicalCode(typical) : null, cable];
+  });
+}
+
+describe("a new Project", () => {
+  it("starts with A01 Cover, A02 Legend, A03 Drawing List and the floor plan B01", () => {
+    const document = newProjectDocument({ name: "Maple" });
+    expect(allSheets(document).map((sheet) => sheet.kind)).toEqual(["cover", "legend", "drawingList", "plan"]);
+  });
+
+  it("keeps the PLT small: Blocks point at the library, no Typical is copied yet", () => {
+    const document = newProjectDocument({ name: "Maple" });
+    expect(document.typicals).toEqual([]);
+    const defaults = Object.fromEntries(document.stencil.blocks.filter((b) => b.defaultTypicalId).map((b) => [b.name, b.defaultTypicalId]));
+    expect(defaults).toEqual({ C: "lib-camera-n1", CR: "lib-door-a6", IC: "lib-door-a9", WAP: "lib-net-w1" });
+    for (const id of Object.values(EDC_BLOCK_DEFAULTS)) expect(pendingLibraryTypical(id, [])).not.toBeNull();
+    // A default waiting for its first Device is not reported as missing.
+    expect(modelFindings(document).filter((f) => f.key.includes("bdefault:"))).toEqual([]);
+  });
+});
+
+describe("a dropped Device takes its Block's default Typical and cable", () => {
+  it("gives a camera N1 on A1, a door A6 on L, an intercom A9, a WAP W1; furniture and door parts none", () => {
+    let document = newProjectDocument({ name: "Maple" });
+    for (const block of ["block-c", "block-cr", "block-ic", "block-wap", "block-chair", "block-dc"]) document = drop(document, block);
+    expect(linksOf(document)).toEqual([
+      ["C-1-01", "N1", "A1"],
+      ["CR-1-01", "A6", "L"],
+      ["IC-1-01", "A9", "L,A1"],
+      ["WAP-1-01", "W1", "A1"],
+      ["FN-1-01", null, null],
+      ["DC-1-01", null, null],
+    ]);
+    expect(document.typicals.map(typicalCode)).toEqual(["N1", "A6", "A9", "W1"]);
+  });
+
+  it("copies the library Typical once, and uses the job's own copy when it has one", () => {
+    let document = newProjectDocument({ name: "Maple" });
+    document = drop(drop(document, "block-c"), "block-c");
+    expect(document.typicals.map(typicalCode)).toEqual(["N1"]);
+    expect(linksOf(document).map((row) => row[1])).toEqual(["N1", "N1"]);
+  });
+
+  it("does not bring back a default he cleared", () => {
+    let document = newProjectDocument({ name: "Maple" });
+    document = applyAction({ document, action: { type: "setBlockDefaultTypical", blockId: "block-c", typicalId: null } as never });
+    document = drop(document, "block-c");
+    expect(document.typicals).toEqual([]);
+    expect(linksOf(document)).toEqual([["C-1-01", null, null]]);
+  });
+
+  it("leaves an old job (no defaults on its Blocks) as it was", () => {
+    const document = drop(applyAction({ document: createProject({ name: "Old" }), action: { type: "createSheet", section: "B", buildingFloor: 1 } }), "block-c");
+    expect(document.typicals).toEqual([]);
+    expect(linksOf(document)).toEqual([["C-1-01", null, null]]);
+  });
+});
+
+describe("plot job new is the desk's New Project", () => {
+  let root = "";
+  beforeEach(() => (root = mkdtempSync(path.join(tmpdir(), "plot-newjob-"))));
+  afterEach(() => rmSync(root, { recursive: true, force: true }));
+
+  async function ok(...argv: string[]): Promise<any> {
+    const reply = await runCommand(root, argv);
+    if (!reply.ok) throw new Error(`${argv.join(" ")}: ${reply.error}`);
+    return reply.result;
+  }
+
+  it("makes the same Sheets and Block defaults, and a camera gets N1 after copying N1 from the library", async () => {
+    await ok("job", "new", "Maple", "--name", "Maple");
+    const saved = readPlot(path.join(root, "Maple/Maple.plt")).document;
+    const desk = newProjectDocument({ name: "Maple" });
+    expect(allSheets(saved).map((s) => s.kind)).toEqual(allSheets(desk).map((s) => s.kind));
+    expect(saved.stencil.blocks.map((b) => b.defaultTypicalId ?? null)).toEqual(desk.stencil.blocks.map((b) => b.defaultTypicalId ?? null));
+    expect((await ok("sheet", "list", "Maple")).map((s: { sheet: string; title: string }) => `${s.sheet} ${s.title}`).slice(0, 3)).toEqual(["A01 Cover", "A02 Legend", "A03 Drawing List"]);
+    expect((await ok("sheet", "list", "Maple"))[3].sheet).toBe("B01");
+    await ok("typical", "new", "Maple", "--from-library", "N1");
+    await ok("device", "add", "Maple", "--block", "C", "--sheet", "B01", "--at", "10,8");
+    await ok("device", "add", "Maple", "--block", "CR");
+    const devices = await ok("device", "list", "Maple");
+    expect(devices.map((d: { device: string; typical: string; cable: string }) => [d.device, d.typical, d.cable])).toEqual([
+      ["C-1-01", "N1", "A1"],
+      ["CR-1-01", "A6", "L"],
+    ]);
+    expect((await ok("job", "show", "Maple")).typicals).toEqual(["N1", "A6"]);
+  }, 60_000);
+});

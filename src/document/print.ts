@@ -43,6 +43,7 @@ import type { PlanTextBox } from "./plan-text.ts";
 import { loadPlanText } from "./plan-text-read.ts";
 import { underlayDisplayOf, underlayWashAlpha, type UnderlayDisplay } from "./underlay-display.ts";
 import { drawDevices } from "./print-devices.ts";
+import { drawEnlargedPlans } from "./print-enlarged.ts";
 import { drawViewCones } from "./print-view-cones.ts";
 import { drawPathways } from "./print-pathways.ts";
 import { drawMatchLineLabels } from "./print-match-lines.ts";
@@ -55,7 +56,7 @@ import { isDetailSheet } from "./detail-sheets.ts";
 import { drawFrontSheet } from "./print-front.ts";
 import { isFrontSheet } from "./front-sheets.ts";
 import type { FrontHost } from "./front-data.ts";
-import type { FrontMatter, SetIssue } from "./front-matter.ts";
+import { jobNumberLine, type FrontMatter, type SetIssue } from "./front-matter.ts";
 import type { CableType } from "./cable-types.ts";
 import type { Typical } from "./typicals.ts";
 import type { TagStyle } from "./typical-actions.ts";
@@ -66,6 +67,7 @@ import {
   type PdfUnderlaySource,
   type PdfUnderlayUse,
 } from "./print-underlay-pdf.ts";
+import { onPaper, type PrintPaper } from "./print-paper.ts";
 
 export type PrintScope =
   | { readonly kind: "all" }
@@ -78,8 +80,8 @@ export type PrintDocument = {
   readonly devices: readonly Device[];
   readonly patchingTableStyle: PatchingTableStyle;
   readonly tagSizePt?: number;
-  /** The set's one paper size; Arch D when absent. */
-  readonly printPaper?: import("./pdf-write.ts").PrintPaper;
+  /** The set's one paper size (Project panel); Arch D when absent. An Issue with no paper of its own prints on it. */
+  readonly printPaper?: "archD" | "ansiB";
   /** For the split bubbles and the detail Sheets; a document from before Typicals has none. */
   readonly typicals?: readonly Typical[];
   readonly cableTypes?: readonly CableType[];
@@ -186,6 +188,7 @@ function drawTitleBlock(page: PdfPageBuilder, document: PrintDocument, sheet: Sh
     companyPhone: tb.companyPhone,
     companySite: tb.companySite,
     legalLine: tb.legalLine,
+    jobNumber: jobNumberLine(document),
   });
 }
 
@@ -407,6 +410,8 @@ function renderSheetPage(document: PrintDocument, sheet: Sheet, pdfSource: PdfUn
     drawMarkers(page, sheet);
     page.restore();
     drawViewportEdge(page, sheet);
+    // Enlarged closet plans (G14): zoomed frames of the same plan, over it.
+    drawEnlargedPlans(page, document, sheet, use ? pdfSource : null);
     drawNotesFrame(page, sheet);
   }
   return { page: page.build(), use };
@@ -434,14 +439,20 @@ async function loadPdfUnderlays(sheets: readonly Sheet[]): Promise<Map<string, P
  * The Issue PDF. Async because a PDF Underlay is read and copied into the page
  * by pdf-lib, which also writes the file (`writeArchDPdf`).
  */
-export async function renderIssuePdf(document: PrintDocument, scope?: PrintScope): Promise<Uint8Array> {
+/** The paper the whole set prints on, from the Project's Paper pick (Isaiah, 2026-10-02: one size per set). */
+export function setPaper(document: Pick<PrintDocument, "printPaper">): PrintPaper {
+  return document.printPaper === "ansiB" ? "half" : "arch-d";
+}
+
+export async function renderIssuePdf(document: PrintDocument, scope?: PrintScope, paper?: PrintPaper): Promise<Uint8Array> {
   const sheets = sheetsForIssue(document, scope);
   const sources = await loadPdfUnderlays(sheets);
   // The plan's words, read as the desk reads them, so each Zone tag steps off the architect's label in the same spot.
   const words = await Promise.all(sheets.map((sheet) => (isPatchingSheet(sheet) || isDetailSheet(sheet) || isRiserSheet(sheet) ? Promise.resolve([]) : loadPlanText(sheet).catch(() => []))));
   const built = sheets.map((sheet, index) => renderSheetPage(document, sheet, sources.get(sheet.id) ?? null, words[index] ?? []));
-  const bytes = await writeArchDPdf(built.map((item) => item.page), document.printPaper ?? "archD");
-  return attachPdfUnderlays(bytes, built.map((item) => item.use));
+  const bytes = await writeArchDPdf(built.map((item) => item.page));
+  // Half size (11x17) is one transform per page at write time (riser decision 11).
+  return onPaper(await attachPdfUnderlays(bytes, built.map((item) => item.use)), paper ?? setPaper(document));
 }
 
 export function validateIssueSet(document: PrintDocument, scope?: PrintScope): PrintScope {

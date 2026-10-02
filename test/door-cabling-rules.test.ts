@@ -5,6 +5,7 @@ import { applyWiringEdit } from "../src/document/typical-wiring-edit.ts";
 import { wiringStepName } from "../src/document/typical-wiring.ts";
 import type { TypicalSpec } from "../src/document/typical-gen/types.ts";
 import { cableTypeByCode, defaultCableTypes } from "../src/document/cable-types.ts";
+import { BUILTIN_A5 } from "../src/document/typicals-builtin-wiring.ts";
 
 /** Isaiah's door cabling rules (2026-10-01): docs/ui/build-v3/typical-gen/audit/doors-cabling-rules.md. */
 const DOORS: Record<string, TypicalSpec> = {
@@ -69,6 +70,14 @@ describe("DS160 DIP notes", () => {
     expect(texts(gen.DOOR_MAGLOCK)).toContain("DIP 1, 2, 3, 5, 6, 7 ON: LED on, timer restarts, fail safe, 4 sec, high sensitivity");
     expect(texts(gen.DOOR_STRIKE_MOTION)).toContain("DIP 1, 3, 7 ON: LED on, fail safe, 0.5 sec, high sensitivity");
   });
+  it("A5 and library A5 print the REX-only setting, 1, 3, 7 (ledger W8)", () => {
+    const note = "DIP 1, 3, 7 ON: LED on, fail safe, 0.5 sec, high sensitivity";
+    for (const spec of [gen.DOOR_STRIKE, BUILTIN_A5.wiring!]) {
+      expect(spec.parts.find((p) => p.id === "REX")!.dipSwitch).toEqual([1, 3, 7]);
+      expect(texts(spec)).toContain(note);
+      expect(wiringDiagram(spec).prims.filter((p) => p.tag === "dipSwitch")).toHaveLength(1);
+    }
+  });
   it("the pneumatic button's name is two lines", () => {
     expect(gen.rexPushButton().nameLines).toEqual(["Pneumatic Push Button", "(Form Z Contact)"]);
   });
@@ -90,7 +99,7 @@ describe("every cable is in the one table and draws all its conductors", () => {
   const types = defaultCableTypes();
   /** "22AWG – 1P, 18AWG – 2C" → 4. */
   const count = (description: string) => [...description.matchAll(/(\d+)([CP])\b/g)].reduce((n, m) => n + Number(m[1]) * (m[2] === "P" ? 2 : 1), 0);
-  for (const [code, spec] of Object.entries({ B3: gen.DOOR_PAIR_EXIT, G5: gen.DOOR_SLIDER, T1: gen.TURNSTILE })) {
+  for (const [code, spec] of Object.entries({ A5: gen.DOOR_STRIKE, B3: gen.DOOR_PAIR_EXIT, D2: gen.DOOR_OVERHEAD, G5: gen.DOOR_SLIDER, T1: gen.TURNSTILE })) {
     it(`${code}: codes from the table, conductor counts as the table says`, () => {
       for (const c of spec.cables) {
         const row = cableTypeByCode(types, c.code);
@@ -101,6 +110,13 @@ describe("every cable is in the one table and draws all its conductors", () => {
   }
   it("T1's valid outputs are not on the lock cable", () => {
     expect(gen.TURNSTILE.cables.filter((c) => c.code === "L4")).toEqual([]);
+  });
+  it("D2's D1 draws all four: Red/Black on the operator, White/Green spare and labeled (ledger W9)", () => {
+    const d1 = gen.DOOR_OVERHEAD.cables.find((c) => c.id === "D1")!;
+    expect(d1.conductors).toHaveLength(4);
+    expect(d1.conductors.filter((k) => k.spare).map((k) => k.color)).toEqual(["White", "Green"]);
+    expect(d1.spareLabel).toBe("Spare");
+    expect(texts(gen.DOOR_OVERHEAD).filter((s) => s === "Spare")).toHaveLength(2);
   });
   it("B3's lower REX cable cuts its Red/Black spare in the box", () => {
     const l2b = gen.DOOR_PAIR_EXIT.cables.find((c) => c.id === "L2b")!;

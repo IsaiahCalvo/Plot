@@ -29,11 +29,18 @@ No app needs to be open: `plot` edits the job files headless. If the app has the
 ## Which command
 
 - Place a Device: `plot device add <job> --block C --sheet B01 --at 12,8 [--location Lobby --typical A1 --cable A1]`. No `--sheet`: it goes on the Schedule only.
+- A new job (`plot job new`) has A01 Cover, A02 Legend, A03 Drawing List and B01, as the desk makes it. Its Blocks carry EDC defaults: a C gets N1 and A1, a CR (the door) A6 and L, an IC A9, a WAP W1. The library Typical comes into the job with its first Device.
 - Move: `plot device move <job> C-1-01 --by 2,0` or `--to 14,8`. Place an unplaced one: `--to x,y --sheet B01`.
-- Facts, Typical, cable, patching: `plot device set <job> C-1-01 [--description --location --model --mountHeight --door --hardware --tag --typical --cable --switch --switchPort --patchPanelPort --vlan --ip --subnetMask --gateway --mac]`.
+- Facts, Typical, cable, patching: `plot device set <job> C-1-01 [--description --location --model --mountHeight --door --hardware --panel --closet --tag --typical --cable --switch --switchPort --patchPanelPort --vlan --ip --subnetMask --gateway --mac]`.
 - Typical from the EDC library: `plot typical new <job> --from-library A1`. From a wiring file: `--kind door --wiring file.json`.
 - Change wiring: `plot spec from <job> A1 --out a1.json` → edit → `plot spec check a1.json` → `plot typical wiring <job> A1 --wiring a1.json`. One landing or terminal: `plot typical terminal <job> A1 --edit '<json>'`.
 - Typical words: `plot typical edit <job> A1 --subtitle … --ingress … --egress … --fireAlarm … --note …`.
+- Closets: `plot closet add <job> --floor 2 [--room 2-14]` (MDF first, then IDF 1…; a new IDF gets an N1 backbone), `closet list|edit|delete`, `closet floor-rule <job> --floor 2 --closet "IDF 1"`, `closet wall <job> MDF --wall existing --network others`. One Device: `plot device set <job> C-2-01 --closet MDF` (or `none`).
+- Riser: `plot riser show <job>`, `riser main <job> "IDF 1"`, `riser backbone add|edit|remove <job> --from "IDF 1" --to MDF [--cables "N1, (2)A4"]`, `riser systems <job> --hide paging` / `--show all`. Campus: `plot sheet building <job> B03 --building Gym`.
+- Pathways: `plot pathway add <job> --sheet B01 --kind conduit|homeRun|jHooks|tray --points "5,5 8,5 8,2" [--size 1" --to IDF-1 --spacing 4 --devices C-1-01]`, `pathway list|edit|delete` (name one `B01/1`). Tag bubble: `plot device tag <job> C-1-01 --at 0.4,-0.3` or `--back`. Match line: `plot matchline add <job> --sheet B01 --from 15,1 --to 15,10 --target B02`.
+- Schedules: `plot schedule list <job>`, `plot schedule show <job> cable` (rows as JSON, plus the sync line), `plot schedule sheets <job> camera` to print one.
+- Front of the set: `plot front add <job>`, `front show`, `front set <job> --jobNumber … --submittalNumber … --status "For Record"`, `front legend <job> C hide`, `front abbreviation <job> PTZ --meaning "Pan Tilt Zoom"`, `front combine <job> on`, `front revision <job> --description "Issued for Submittal" --by IC`.
+- Panels: `plot panel list|show <job> [ACP-1-01]`, `panel set <job> ACP-1-01 --model AC42`, `panel assign <job> D-1-02 --panel ACP-1-02` (or `device set D-1-02 --panel ACP-1-02`).
 - Anything the desk does that has no command: `plot actions <word>` to find it, then `plot act <job> --action '<json>'` (ids, not tags).
 - Print the set: `plot job issue <job>`.
 

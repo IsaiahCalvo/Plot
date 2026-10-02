@@ -8,7 +8,7 @@ Agreed with Isaiah on 2026-09-30, from `docs/reference/schneider/study/cover-and
 4. Revisions belong to the whole set, not each Sheet.
 5. Issue records the issue (revision number, description, basis line such as "Up to Bulletin 8") and which Sheets went out. The Drawing List builds itself from that record.
 6. The Drawing List has one column per issue, revision number and date on top, an X for each Sheet that went out.
-7. A job or project number prints only when EDC has a real one. It is typed once and prints on both the cover and the title block.
+7. A job or project number prints only when EDC has a real one. It is typed once and prints on both the cover and the title block. Confirmed 2026-10-02: EDC rarely uses job numbers, so the field stays optional and neither the cover nor the title block prints anything when it is blank.
 8. A submittal number (Schneider's "SE-011") is an optional cover field. Blank does not print.
 9. Set-wide notes go in a numbered Notes frame on the cover, the same Notes tool as the floor plans. No General Notes Sheet.
 10. Status is a pick list: Submitted, For Record, As Built, None, Custom. Custom turns the field into a text box so he can type any status.
