@@ -6,6 +6,8 @@ import { drawingScaleForSheet } from "./scale.ts";
 import { polylineToBox } from "./pathways.ts";
 import { authoredSheets, drawingNumber, viewportBoxInches, type PlotLike, type Sheet } from "./sheet.ts";
 import { systemChecks, systemFindingText, type SystemFinding, type SystemHost } from "./systems/index.ts";
+import { runOverText, runsOverOn, type RunOver } from "./max-run.ts";
+import type { SetScheduleHost } from "./set-schedules/table.ts";
 
 /**
  * Gaps in the set that Issue lists before the PDF goes out, beside the title
@@ -22,7 +24,9 @@ export type SetWarning =
   /** A match line runs through the Notes list, so it prints over the words. */
   | { readonly kind: "matchOverNotes"; readonly sheetId: string; readonly number: string }
   /** A school-system check (LENS, paging, clocks): systems/index.ts. */
-  | { readonly kind: "system"; readonly finding: SystemFinding };
+  | { readonly kind: "system"; readonly finding: SystemFinding }
+  /** A routed cable longer than its cable allows (CAT 6 past 295 ft). Only on a scaled plan. */
+  | { readonly kind: "runTooLong"; readonly sheetId: string; readonly number: string; readonly over: RunOver };
 
 type Host = PlotLike & { readonly devices: readonly Device[] } & Partial<Omit<FrontHost, keyof PlotLike | "devices">>;
 
@@ -48,6 +52,13 @@ export function setWarnings(host: Host): SetWarning[] {
   }
   for (const sheet of sheets) {
     if (matchLineCrossesNotes(sheet)) out.push({ kind: "matchOverNotes", sheetId: sheet.id, number: drawingNumber(sheet.id) });
+  }
+  if (host.typicals && host.cableTypes && host.stencil) {
+    for (const sheet of sheets) {
+      for (const over of runsOverOn(host as unknown as SetScheduleHost, sheet)) {
+        out.push({ kind: "runTooLong", sheetId: sheet.id, number: drawingNumber(sheet.id), over });
+      }
+    }
   }
   const blank = sheets.filter((sheet) => !sheet.titleBlock.systemsDescription.trim());
   if (blank.length > 0) {
@@ -85,6 +96,8 @@ export function setWarningText(warning: SetWarning): string {
       return `A match line on ${warning.number} runs through the Notes list. Move the line or the list so the notes read.`;
     case "system":
       return systemFindingText(warning.finding);
+    case "runTooLong":
+      return `${runOverText(warning.over, true)} Move the closet end or pick a cable that goes farther.`;
     case "sameSpot":
       return `${warning.tags.length === 2 ? warning.tags.join(" and ") : listed(warning.tags)} sit on one spot on ${warning.number}. The plan shows them side by side. Move one if you meant two spots.`;
   }

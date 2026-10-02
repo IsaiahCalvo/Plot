@@ -33,7 +33,7 @@ const bubble = (document: PlotDocument, index = -1) => {
 describe("Cable Types and Typicals on the Project", () => {
   it("seeds a new Project with the EDC cable list and no Typicals", () => {
     const doc = createProject({ name: "Job", now: NOW });
-    expect(doc.cableTypes.map((type) => type.code)).toEqual(["A1", "A4", "A7", "C1", "D1", "D2", "D3", "D4", "E1", "E2", "F1", "G1", "G4", "J1", "J2", "L", "LW", "L1", "L2", "L3", "L4", "L5", "N1", "N2", "S1", "S2", "S3", "S4", "U1", "U1H", "U2", "U3", "U4", "U5", "Y1", "Y2"]);
+    expect(doc.cableTypes.map((type) => type.code)).toEqual(["A1", "A4", "A7", "C1", "D1", "D2", "D3", "D4", "E1", "E2", "F1", "G1", "G4", "J1", "J2", "L", "LW", "L1", "L2", "L3", "L4", "L5", "L6", "N1", "N2", "S1", "S2", "S3", "S4", "U1", "U1H", "U2", "U3", "U4", "U5", "Y1", "Y2"]);
     expect(doc.typicals).toEqual([]);
     expect(doc.tagStyle).toBe("auto");
   });

@@ -60,7 +60,7 @@ describe("a dropped Device takes its Block's default Typical and cable", () => {
     expect(linksOf(document)).toEqual([
       ["C-1-01", "N1", "A1"],
       ["CR-1-01", "A6", "L"],
-      ["IC-1-01", "A9", "L,A1"],
+      ["IC-1-01", "A9", "A1,L2,L3,L4,E1,E2"],
       ["WAP-1-01", "W1", "A1"],
       ["FN-1-01", null, null],
       ["DC-1-01", null, null],

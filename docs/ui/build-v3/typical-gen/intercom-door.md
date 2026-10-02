@@ -1,5 +1,7 @@
 # Main-entrance intercom door (A9)
 
+> **Rewired 2026-10-02 (ruling in `docs/spec/v2/typicals-decisions.md`):** the TD53 is now the door's own controller, as its install guide p.20 wires it. The contact is on IN 1 and the REX on IN 2. Relay 1 triggers a lock power supply, which powers the strike. Nothing runs to an access control panel. The reader-mode wiring below is the history.
+
 Built 2026-10-02. The ClickUp survey ranked the main-entrance video intercom door as EDC's number 2 gap (`docs/reference/edc-project-gaps.md`, gap 2). A9 is a library typical in the style of A6: a Verkada TD53 video intercom with its built-in reader, beside a door on a Verkada AC12, AC42 or AC62.
 
 | Code | Library id | Door | Code file |

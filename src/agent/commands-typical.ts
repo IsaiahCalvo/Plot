@@ -216,7 +216,7 @@ export const TYPICAL_COMMANDS: Command[] = [
   {
     name: "check",
     usage: "plot check <job> [code...]",
-    summary: "Run the circuit checker and the drawing checks on every wired Typical (or the ones named). pass is true when nothing is open. notes lists Devices that sit on one spot; they never fail it.",
+    summary: "Run the circuit checker and the drawing checks on every wired Typical (or the ones named). pass is true when nothing is open. notes lists Devices that sit on one spot and cable runs past their limit; they never fail it.",
     run: (ctx, args) =>
       read(ctx, args, (doc) => {
         const wanted = flags(args, "typical").concat(args.positional.slice(1));
@@ -224,7 +224,7 @@ export const TYPICAL_COMMANDS: Command[] = [
         const results = typicals.map((t) => checkTypicalSpec(specOf(t, doc), typicalCode(t)));
         // Quiet notes on the plans: they never fail the check.
         const warnings = setWarnings(doc);
-        const notes = warnings.filter((w) => w.kind === "sameSpot").map(setWarningText);
+        const notes = warnings.filter((w) => w.kind === "sameSpot" || w.kind === "runTooLong").map(setWarningText);
         // LENS, paging and clock checks over the whole job (systems/): a "must fix" fails the check.
         const systems = warnings.flatMap((w) => (w.kind === "system" ? [{ level: w.finding.level, text: setWarningText(w) }] : []));
         const pass = results.every((r) => r.pass) && !systems.some((s) => s.level === "fail");

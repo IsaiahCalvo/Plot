@@ -58,4 +58,4 @@ Plot now draws EDC's three school systems end to end: parts, cable codes, plan s
 
 ## Tests
 
-`npx tsc --noEmit` clean. `npx vitest run --maxWorkers=1 --exclude "**/*walk*"`: 198 files, 2443 tests passed, 3 skipped. New: `test/systems-lens.test.ts`, `systems-paging.test.ts`, `systems-clock.test.ts`. `npm run test:walk`: 97 steps, 0 failures. `npm run site:build`: built.
+`npx tsc --noEmit` clean. `npx vitest run --maxWorkers=1 --exclude "**/*walk*"`: 198 files, 2443 tests passed, 3 skipped; after merging the branch, 204 files, 2481 passed. New: `test/systems-lens.test.ts`, `systems-paging.test.ts`, `systems-clock.test.ts`. `npm run test:walk`: 97 steps, 0 failures. `npm run site:build`: built.

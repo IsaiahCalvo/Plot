@@ -3,7 +3,6 @@ import path from "node:path";
 import { PLOT_EXTENSION, type PlotDocument } from "./model.ts";
 import { readPlot, writePlot } from "./plot-store.ts";
 import { issueFileName, renderIssuePdf, type PrintScope } from "./print.ts";
-import type { PrintPaper } from "./print-paper.ts";
 
 export function ensurePlotPath(filePath: string): string {
   return filePath.endsWith(PLOT_EXTENSION) ? filePath : `${filePath}${PLOT_EXTENSION}`;
@@ -34,12 +33,12 @@ export function openPlot(input: { path: string }): PlotDocument {
   return readPlot(ensurePlotPath(input.path)).document;
 }
 
-export async function issuePlot(input: { document: PlotDocument; path: string; scope?: PrintScope; paper?: PrintPaper }): Promise<string> {
+export async function issuePlot(input: { document: PlotDocument; path: string; scope?: PrintScope }): Promise<string> {
   const outPath = input.path.toLowerCase().endsWith(".pdf")
     ? input.path
     : path.join(path.dirname(input.path), issueFileName(input.document.project.name));
   mkdirSync(path.dirname(outPath), { recursive: true });
-  writeFileSync(outPath, await renderIssuePdf(input.document, input.scope, input.paper));
+  writeFileSync(outPath, await renderIssuePdf(input.document, input.scope));
   return outPath;
 }
 

@@ -1,8 +1,9 @@
 // The 11x17 half-size Issue walk (riser decision 11). Point it at a dev server
 // whose PLOT_JOBS_ROOT holds a scratch copy of the demo job at Demo/Demo Office.plt:
 //   node scripts/half-size-walk.mjs http://127.0.0.1:5197 <out dir> [width]
-// Opens Issue, checks Arch D is the default, picks 11x17, issues, and prints
-// what the status line says. Screenshots go to <out dir>.
+// Opens Issue and checks it shows Arch D with no paper pick of its own, then
+// picks 11x17 in the Project panel (one size per set, Isaiah 2026-10-02),
+// issues, and prints what the status line says. Screenshots go to <out dir>.
 import path from "node:path";
 import { chromium } from "playwright";
 
@@ -17,30 +18,27 @@ const shot = (name) => page.screenshot({ path: path.join(outDir, `${name}-${widt
 await page.goto(`${baseUrl}/?plot=${encodeURIComponent("Demo/Demo Office.plt")}`);
 await page.waitForSelector("#print-set", { state: "attached" });
 await page.waitForTimeout(1500);
-await page.evaluate(() => document.querySelector("#print-set")?.click());
-await page.waitForSelector("[data-print-dialog]");
-const first = await page.evaluate(() => ({
-  checked: document.querySelector("[data-print-paper]:checked")?.getAttribute("data-print-paper"),
-  preview: document.querySelector("[data-print-preview]")?.textContent,
-  note: !!document.querySelector("[data-print-paper-note]"),
-}));
-report("arch-d-default", first.checked === "arch-d" && !first.note, first);
+const openIssue = async () => {
+  await page.evaluate(() => document.querySelector("#print-set")?.click());
+  await page.waitForSelector("[data-print-dialog]");
+  return page.evaluate(() => ({
+    paper: document.querySelector("[data-print-paper]")?.getAttribute("data-print-paper"),
+    radios: document.querySelectorAll('input[name="print-paper"]').length,
+    preview: document.querySelector("[data-print-preview]")?.textContent,
+    note: !!document.querySelector("[data-print-paper-note]"),
+  }));
+};
+const first = await openIssue();
+report("arch-d-default-no-pick", first.paper === "arch-d" && first.radios === 0 && !first.note, first);
 await shot("issue-arch-d");
-await page.click('label:has([data-print-paper="half"])');
-await page.waitForSelector("[data-print-paper-note]");
-const half = await page.evaluate(() => ({
-  checked: document.querySelector("[data-print-paper]:checked")?.getAttribute("data-print-paper"),
-  preview: document.querySelector("[data-print-preview]")?.textContent,
-  note: document.querySelector("[data-print-paper-note]")?.textContent,
-}));
-report("half-picked", half.checked === "half" && /11x17/.test(half.preview ?? ""), half);
+await page.click("[data-print-cancel]");
+await page.keyboard.press("Escape");
+await page.waitForTimeout(300);
+await page.locator("select[data-pp-paper]").first().selectOption("ansiB");
+await page.waitForTimeout(600);
+const half = await openIssue();
+report("half-from-project", half.paper === "half" && half.radios === 0 && /11x17/.test(half.preview ?? ""), half);
 await shot("issue-half");
-// Page range keeps the paper choice across the repaint.
-await page.click('label:has([data-print-kind="range"])');
-await page.waitForTimeout(200);
-const kept = await page.evaluate(() => document.querySelector("[data-print-paper]:checked")?.getAttribute("data-print-paper"));
-report("paper-survives-repaint", kept === "half", { kept });
-await page.click('label:has([data-print-kind="all"])');
 const download = page.waitForEvent("download", { timeout: 30000 }).catch(() => null);
 await page.click("[data-print-confirm]");
 await download;

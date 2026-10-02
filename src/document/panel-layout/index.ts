@@ -96,6 +96,7 @@ export function panelTypeOf(job: PanelJob, panelTag: string): PanelType | null {
 /** Where a door lands, in words: "ACP-1-01, AC42 Position A, Door 2". */
 export function landingWords(job: PanelJob, doorId: string): string | null {
   for (const build of job.builds) {
+    if (build.ownController.some((door) => door.id === doorId)) return `${build.panel.tag}, the intercom is its own controller`;
     const landing = build.landings.find((l) => l.door.id === doorId);
     if (!landing) continue;
     if (!landing.board) return `${build.panel.tag}, no port left`;

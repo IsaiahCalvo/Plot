@@ -56,6 +56,8 @@ export interface PanelBuild {
   /** LENS parts and other plain boxes. */
   readonly others: readonly Product[];
   readonly landings: readonly Landing[];
+  /** Verkada intercom doors (TD53): the intercom is the door's own controller, so they take no port here. */
+  readonly ownController: readonly JobDoor[];
   /** True when he typed the model, so Plot did not size it. */
   readonly fixed: boolean;
 }
@@ -80,17 +82,18 @@ export function lifeSafetyPower(model: string): boolean {
   return /\bFPO|LIFE\s?SAFETY|\bLSP\b/i.test(model);
 }
 
-/** A Verkada intercom door (TD53, TD63): its own one-door controller, so the intercom and the door are not licensed twice. */
+/** A Verkada intercom door (TD53, TD63): the intercom is the door's own controller, so the door is not licensed twice (EDC's ClickUp jobs). */
 export function isIntercomDoor(door: JobDoor): boolean {
   return door.wiring?.parts.some((part) => part.kind === "intercom" && /verkada|\bTD[56]\d/i.test(`${part.productId} ${part.keyText ?? ""}`)) ?? false;
 }
 
 function verkadaBoards(model: string, count: number, intercoms: number): { boards: Board[]; fixed: boolean } {
+  if (count === 0 && intercoms > 0) return { boards: [], fixed: false };
   const m = model.toUpperCase();
   const typed = /AC\s?12/.test(m) ? VERKADA_AC12 : /AC\s?42/.test(m) ? VERKADA_AC42 : /AC\s?43/.test(m) ? VERKADA_AC43 : /AC\s?62/.test(m) ? VERKADA_AC62 : null;
   if (typed) return { boards: [typed], fixed: true };
   const byModel = { AC12: VERKADA_AC12, AC42: VERKADA_AC42, AC43: VERKADA_AC43, AC62: VERKADA_AC62 };
-  return { boards: verkadaControllers(count, intercoms).map((m) => byModel[m]), fixed: false };
+  return { boards: verkadaControllers(count).map((m) => byModel[m]), fixed: false };
 }
 
 function mercuryBoards(family: PanelFamily, count: number): Board[] {
@@ -159,9 +162,9 @@ function batteries(family: PanelFamily, boards: readonly PlacedBoard[], power: r
 
 export function buildPanel(panel: JobPanel, given: readonly JobDoor[]): PanelBuild {
   const family = panel.family ?? familyOfDoors(given);
-  // Verkada intercom doors land last, each on its own AC12 after the shared controllers.
+  // A Verkada intercom door is its own controller: it takes no port on this panel.
   const intercoms = family === "verkada" ? given.filter(isIntercomDoor) : [];
-  const doors = intercoms.length > 0 ? [...given.filter((door) => !intercoms.includes(door)), ...intercoms] : given;
+  const doors = intercoms.length > 0 ? given.filter((door) => !intercoms.includes(door)) : given;
   const amag = family === "amag" ? amagBuild(doors.length) : null;
   const lsp = (family === "mercury" || family === "amag") && lifeSafetyPower(panel.model);
   const enclosure = family === "verkada" ? null : amag ? amag.cabinet : family === "ipro" || lsp ? LSP_E8M : family === "lens" ? LENS_CABINET : ALTRONIX_TROVE;
@@ -191,6 +194,6 @@ export function buildPanel(panel: JobPanel, given: readonly JobDoor[]): PanelBui
   });
   return {
     panel, family, enclosure, boards, supplies: power, batteries: batteries(family, boards, power),
-    others: family === "lens" ? LENS_PARTS : amag ? [amag.cabinet.transformer] : [], landings, fixed: chosen.fixed,
+    others: family === "lens" ? LENS_PARTS : amag ? [amag.cabinet.transformer] : [], landings, ownController: intercoms, fixed: chosen.fixed,
   };
 }

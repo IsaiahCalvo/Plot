@@ -1,32 +1,26 @@
 import type { CableSpec, PartSpec, TypicalSpec } from "../types.ts";
-import { DOOR_A1, junctionBox } from "./door-a1.ts";
+import { DOOR_A1, junctionBox, SUPPLY_PAIR } from "./door-a1.ts";
 import { DOOR_CTX } from "./door-separate.ts";
 import { ELECTRIC_STRIKE } from "./hardware-locks.ts";
-import { VERKADA_DOOR_CONTACT, verkadaDs160, VK_L1, VK_L3, vkLock, vkRex } from "./door-verkada-parts.ts";
+import { VERKADA_DOOR_CONTACT, verkadaDs160 } from "./door-verkada-parts.ts";
 
 /**
  * A9: EDC's main-entrance intercom door. A Verkada TD53 video intercom with
- * its built-in reader beside a door on a Verkada AC12, AC42 or AC62. Sources
- * and page numbers: docs/ui/build-v3/typical-gen/intercom-door.md.
+ * its built-in reader is the door's own access controller (ruling 2026-10-02,
+ * docs/spec/v2/typicals-decisions.md): it takes no AC12, AC43 or AC62 port and
+ * no RS-485 runs to a panel. Wired as Verkada's TD53 install guide p.20,
+ * "Option 1: Connect as an access controller":
  *
- * - The intercom runs on PoE over A1 (TD53 datasheet p.2; "Wire a
- *   Second-Generation Video Intercom": a PoE or PoE+ switch port).
- * - Its built-in reader reaches the controller's RS-485 reader block on L1
- *   White/Green (TD53 datasheet p.2, "to standalone Verkada access controller
- *   via RS-485"; p.4 terminal block "RS-485 B+", "RS-485 A-"), with the
- *   intercom's GND on the reader port's - (TD53 install guide p.21, "Connect
- *   as an external badge reader": A, B, GND to A, B, -). The intercom is
- *   powered by PoE, so L1 Red is spare, cut back and taped in the box.
- * - No relay wire leaves the intercom. A call answered in Command unlocks the
- *   door through the controller, with the intercom's door mode set to
- *   "Paired to a Verkada door" (help page "Configure Second-Generation Video
- *   Intercoms", Door and Unlock: "If the intercom is paired to a Verkada
- *   Access Controller, configure these options in the Access controller
- *   settings"). A relay pair from the intercom to the controller's AUX input
- *   would sit on the unsecured side, where anyone who takes the intercom off
- *   the wall could short it and open the door.
- * - The door itself is A6: strike wet on the door relay, contact on DPI,
- *   REX motion sensor on REX1.
+ * - PoE over A1 from the IDF switch (TD53 guide p.3: 802.3af, 802.3at for the
+ *   extended temperature range).
+ * - The door contact on IN 1 and the REX motion sensor's relay 1 on IN 2, each
+ *   with GND ("DPI must connect to IN 1", "REX must connect to IN 2").
+ * - The TD53's relays are dry (30 VDC at 1 A, p.3), so relay 1 NO and COM
+ *   trigger a lock power supply's input; the supply's output powers the
+ *   fail-secure strike on NO and COM. The supply's AUX output powers the sensor.
+ * - The relay sits on the unsecured side, which the circuit checker calls an
+ *   exposed release; the ruling keeps Verkada's wiring (circuitExceptions).
+ * Earlier sources (reader-mode wiring): docs/ui/build-v3/typical-gen/intercom-door.md.
  */
 
 /** Verkada TD53 terminal block as printed on the datasheet (p.4): Relay 1 NC COM NO, Relay 2 NC COM NO, IN3 IN2 IN1 GND, RS-485 B+ A-. */
@@ -74,30 +68,65 @@ export const IC_A1: CableSpec = {
   id: "A1", code: "A1", label: "IC-xx-yy", home: "To PoE Switch (By Others)", plugTo: "IC", conductors: [],
 };
 
-/** L1 to the reader block: White A, Green B, Black - to the intercom's GND (TD53 install guide p.21); Red spare (the intercom is on PoE). */
-export const IC_L1: CableSpec = {
-  ...VK_L1,
-  homeTerminals: { White: "A", Green: "B", Black: "-" },
+/** The intercom is the home end of the door's own cables: its terminal block is the panel. */
+const TO_INTERCOM = "To Video Intercom";
+
+/** Door contact L3 to the intercom: DPI must be IN 1 (TD53 install guide p.20). */
+export const IC_L3: CableSpec = {
+  id: "L3", code: "L3", label: "DC-D-xx-yy", home: TO_INTERCOM, homePart: "IC",
+  homeTerminals: { Red: "IN1", Black: "GND" },
   conductors: [
-    { color: "White", to: [{ part: "IC", terminal: "RS-485 A-" }] },
-    { color: "Green", to: [{ part: "IC", terminal: "RS-485 B+" }] },
-    { color: "Black", to: [{ part: "IC", terminal: "GND" }] },
-    { color: "Red", to: [], spare: true },
+    { color: "Red", to: [{ part: "DC", terminal: "C" }] },
+    { color: "Black", to: [{ part: "DC", terminal: "NC" }] },
   ],
 };
 
-const A9_CABLES: CableSpec[] = [
-  IC_A1,
-  IC_L1,
-  VK_L3,
-  vkLock("ES", "+", "-", false),
-  vkRex([
+/** REX L2 to the intercom: REX must be IN 2 (TD53 install guide p.20). Red and Black spare: the sensor's power comes on E2. */
+export const IC_L2: CableSpec = {
+  id: "L2", code: "L2", label: "REX-D-xx-yy", home: TO_INTERCOM, homePart: "IC",
+  homeTerminals: { White: "IN2", Green: "GND" },
+  conductors: [
     { color: "White", to: [{ part: "REX", terminal: "Relay 1 NO" }] },
     { color: "Green", to: [{ part: "REX", terminal: "Relay 1 C" }] },
+    { color: "Red", to: [], spare: true },
+    { color: "Black", to: [], spare: true },
+  ],
+};
+
+/**
+ * E1 to the lock power supply's trigger input: the intercom's relay 1 NO and
+ * COM to IN and GND (TD53 install guide p.20, "Connect as an access controller").
+ */
+export const IC_E1: CableSpec = {
+  id: "E1", code: "E1", label: "IC-D-xx-yy", home: "To Lock Power Supply",
+  homeTerminals: { Red: "IN", Black: "GND" },
+  conductors: [
+    { color: "Red", to: [{ part: "IC", terminal: "Relay 1 NO" }] },
+    { color: "Black", to: [{ part: "IC", terminal: "Relay 1 COM" }] },
+  ],
+};
+
+/** E2: the motion sensor's 12 VDC from the lock power supply's AUX output (the intercom gives no power out). */
+export const IC_E2: CableSpec = {
+  id: "E2", code: "E2", label: "REX-P-xx-yy", home: "To Lock Power Supply", homeRoles: SUPPLY_PAIR,
+  homeTerminals: { Red: "AUX +", Black: "AUX -" },
+  conductors: [
     { color: "Red", to: [{ part: "REX", terminal: "Power +" }] },
     { color: "Black", to: [{ part: "REX", terminal: "Power -" }] },
-  ]),
-];
+  ],
+};
+
+/** L4: the strike on the supply's output, fail secure on NO and COM (TD53 install guide p.20). The TD53's relays are dry (30 VDC, 1 A; p.3). */
+export const IC_L4: CableSpec = {
+  id: "L4", code: "L4", label: "LU-D-xx-yy", home: "To Lock Power Supply", homeRoles: SUPPLY_PAIR,
+  homeTerminals: { Red: "NO", Black: "COM" },
+  conductors: [
+    { color: "Red", to: [{ part: "ES", terminal: "+" }] },
+    { color: "Black", to: [{ part: "ES", terminal: "-" }] },
+  ],
+};
+
+const A9_CABLES: CableSpec[] = [IC_E1, IC_A1, IC_L2, IC_E2, IC_L4, IC_L3];
 
 export const DOOR_VERKADA_INTERCOM: TypicalSpec = {
   code: "A9",
@@ -108,7 +137,7 @@ export const DOOR_VERKADA_INTERCOM: TypicalSpec = {
     VERKADA_TD53,
     {
       ...verkadaDs160("REX"),
-      // As A6 and G1: relay 1 tells REX1, the strike is not broken.
+      // As A6 and G1: relay 1 tells the intercom's REX input, the strike is not broken.
       dipSwitch: [1, 3, 7],
       dipNote: "DIP 1, 3, 7 ON: LED on, fail safe, 0.5 sec, high sensitivity",
     },
@@ -121,39 +150,37 @@ export const DOOR_VERKADA_INTERCOM: TypicalSpec = {
   notes: {
     heading: "Door Operation",
     paragraphs: [
-      ...intercomDoorNotes("TD53", "p.21"),
+      ...intercomDoorNotes("TD53", "p.20"),
       'Video Intercom: Verkada TD53 on PoE (A1), 4.7 x 9.0 x 1.3 in (TD53 datasheet p.2). Keep the top of the intercom no higher than 48" above the floor, so the call button and reader stay within ADA reach.',
       "Mount it flush on a double-gang back box, or on the surface box that ships with it (TD53 install guide pp.9-15).",
     ],
   },
+  circuitExceptions: [
+    {
+      key: "exposed:IC",
+      why: "Ruled 2026-10-02: the TD53 is the door's own controller, so its relay 1 triggers the lock power supply, as Verkada's TD53 install guide p.20 wires it. The supply sits on the secure side, and the TD53 reports tamper by its accelerometer (p.3).",
+    },
+  ],
 };
 
 /**
  * The Door Operation notes of a Verkada intercom door (A9's TD53, a TD63 copy):
- * short lines, one idea each, one per cable and per controller (Verkada
- * review 2). `guide` is the install guide page that wires the intercom as an
- * external badge reader (TD53 p.21, TD63 p.22); `keypad` adds the PIN.
+ * short lines, one idea each. The intercom is the door's own controller
+ * (ruling 2026-10-02, typicals-decisions.md). `guide` is the install guide
+ * page that wires it as an access controller (TD53 p.20); `keypad` adds the PIN.
  */
 export function intercomDoorNotes(model: string, guide: string, keypad = false): string[] {
   return [
-    `Ingress: ${keypad ? "Enter a valid PIN on the intercom keypad, tap" : "Tap"} a card on the intercom's built-in reader, or answer the call in Command or the Verkada app. The controller's door relay then releases the electric strike.`,
-    `Set up the intercom as an external badge reader on this door (${model} install guide ${guide}). No relay wire leaves the intercom, so nothing on the unsecured side can open the door.`,
-    "Egress: Free egress at all times by mechanical hardware. The REX motion sensor sends a request-to-exit signal to the controller's REX1 input.",
+    `Ingress: ${keypad ? "Enter a valid PIN on the intercom keypad, tap" : "Tap"} a card on the intercom's built-in reader, or answer the call in Command or the Verkada app. The intercom's relay 1 then switches the lock power supply, which releases the electric strike.`,
+    "Egress: Free egress at all times by mechanical hardware. The REX motion sensor tells the intercom's IN 2 that someone is leaving, so the door does not report a forced open.",
     "Fire Alarm Condition: The fail-secure strike stays locked from the entry side. You can still exit freely.",
-    "Lock Power: Set this door's lock voltage switch on the controller to 12 VDC or 24 VDC to match the strike. Left at None, the relay is dry and the strike gets no power.",
-    // AC12 datasheet p.2 and p.4, AC42 datasheet p.2, AC62 datasheet p.2 (docs/reference/products/verkada-access.md).
-    "Wet Relay Rating: AC12 and AC42 give 700 mA at 12 V or 350 mA at 24 V. AC62 gives 1 A at 12 V or 0.5 A at 24 V. Check the strike's current against your controller.",
-    "Verkada Controller Terminations (AC12, AC42 or AC62):",
-    "L1: White A, Green B, Black −, all on the reader port.",
-    "L2: White REX1, Green GND (REX1). Red and Black power the sensor (see Motion Sensor Power).",
-    "L3: Red DPI, Black GND (DPI).",
-    "L4: Red NO, Black COM.",
-    `Intercom Reader Wiring: Land the intercom's A, B and GND on the reader port's A, B and − (${model} install guide ${guide}).`,
-    "The intercom runs on PoE, so L1 Red is spare. Cut it back and tape it in the junction box.",
-    "Motion Sensor Power, AC42 or AC62: Land L2 Red on 12V+ and Black on 12V− in the AUX block (AC42 guide p.18, AC62 guide p.20).",
-    "Motion Sensor Power, AC12: Land L2 Red and Black on Out + and − of the 12V header at the top of the board (AC12 guide p.7).",
-    "On plain 802.3af PoE the AC12's 12V Out is off, so the motion sensor has no power, reads motion all the time, and REX1 stays on. Power the AC12 from PoE+ (802.3at), PoE++ or a 12 VDC supply (AC12 datasheet p.4).",
-    // Verkada, "Recommended Wires for Access Controllers" (docs/reference/products/verkada-access.md).
-    "Reader Cable Shield: Use shielded cable for L1. Ground the drain at one end only, on the controller's chassis ground (AC42 guide p.15). The intercom has no drain screw.",
+    `Set up the intercom as the door's own access controller (${model} install guide ${guide}). It takes no port on an access control panel, and nothing runs to one.`,
+    `Intercom Terminations (${model} install guide ${guide}):`,
+    "L3: Red IN 1 (the door contact must be on IN 1), Black GND.",
+    "L2: White IN 2 (the REX must be on IN 2), Green GND. Red and Black are spare: cut them back and tape them in the junction box.",
+    "E1: Red Relay 1 NO, Black Relay 1 COM, to the lock power supply's trigger input IN and GND.",
+    "E2: Red and Black bring 12 VDC from the lock power supply's AUX output to the motion sensor.",
+    "L4: Red NO, Black COM on the lock power supply's output (fail secure).",
+    "Lock Power Supply: Mount it on the secure side. The intercom's relays are dry (30 VDC at 1 A), so they cannot power the strike themselves.",
   ];
 }

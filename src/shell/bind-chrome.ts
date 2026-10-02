@@ -16,6 +16,7 @@ import { placeFlyouts } from "./flyouts.ts";
 import { matchesShortcut, type ShortcutId } from "./keymap.ts";
 import { bindTooltips, hideTooltip } from "./tooltip.ts";
 import { bindCommandLine, focusCommandLine, setCommandLineRepaint } from "./command-line.ts";
+import { setToolSettings, toolSettings } from "../sheet/tool-settings-client.ts";
 
 /**
  * Everything the chrome listens to, plus the one function that puts W1's own
@@ -167,6 +168,13 @@ function onChromeClick(event: MouseEvent): void {
     return;
   }
 
+  // Lock to 45° is his setting, kept with his tool paint (main.ts applies it).
+  if (hit("[data-polar-toggle]")) {
+    const settings = toolSettings();
+    setToolSettings({ ...settings, polarLock: !settings.polarLock });
+    return;
+  }
+
   if (hit("[data-toast-close]")) {
     hit<HTMLElement>(".toast")?.remove();
     return;
@@ -188,7 +196,7 @@ function onChromeClick(event: MouseEvent): void {
   // On a phone the tools are a drawer standing on the desk. Once he has a tool
   // in his hand the desk is where he needs to be, so the drawer gets out of the
   // way. `desk.ts` arms the tool from its own listener on the button.
-  if (hit("[data-desk-tool]") && chromeState().phoneStop !== null) {
+  if ((hit("[data-desk-tool]") || hit("[data-toolset-use]")) && chromeState().phoneStop !== null) {
     closePhoneDrawer();
   }
 

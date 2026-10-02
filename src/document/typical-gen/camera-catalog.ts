@@ -52,7 +52,7 @@ export const CAMERAS: Record<string, Product> = {
   // Verkada (EDC). Power: Verkada camera power requirements page.
   CD43: cam("Verkada", "CD43", "Fixed Dome Camera", "vkCD43", 6.1, 4.29, "dome", "802.3af (802.3at with IR)"),
   "CD63-E": cam("Verkada", "CD63-E", "Outdoor Dome Camera", "vkCD63E", 6.1, 4.39, "dome", "802.3at", true),
-  CM42: cam("Verkada", "CM42", "Mini Dome Camera", "vkCM42", 4.3, 2.6, "miniDome", "802.3af"),
+  CM42: cam("Verkada", "CM42", "Mini Dome Camera", "vkCM42", 4.9, 2.8, "miniDome", "802.3af"),
   "CM42-S": cam("Verkada", "CM42-S", "Split Camera Sensor", "vkCM42Ssensor", 1.43, 1.87, "modular", "802.3af at the main unit"),
   "CF83-E": cam("Verkada", "CF83-E", "Fisheye Camera", "vkCF83E", 6.1, 3.0, "fisheye", "802.3at", true),
   "CB53-E": cam("Verkada", "CB53-E", "Bullet Camera", "vkCB53E", 11.85, 3.94, "bullet", "802.3at", true),
@@ -105,8 +105,9 @@ export const MOUNTS: Record<string, Product> = {
   F8235: { maker: "Axis", model: "F8235", what: "Fisheye Accessory", role: "lens", size: { w: 1, h: 1, d: 1 } },
   "FA-BRACKET": { maker: "Axis", model: "", what: "Mounting Bracket (included with Camera)", role: "lens", size: { w: 1, h: 1, d: 1 } },
   // Verkada.
-  "ACC-MNT-REC-2": mnt("Verkada", "ACC-MNT-REC-2", "Recessed Ceiling Mount", "vkRec", "recessed", 8.3, 4),
-  "ACC-MNT-PEND-1": mnt("Verkada", "ACC-MNT-PEND-1", "Pendant Cap Mount", "vkPend", "pendant", 6.1, 1.4),
+  "ACC-MNT-REC-2": mnt("Verkada", "ACC-MNT-REC-2", "Recessed Ceiling Mount", "vkRec", "recessed", 8.3, 3.69),
+  "ACC-MNT-PEND-1": mnt("Verkada", "ACC-MNT-PEND-1", "Pendant Cap Mount", "vkPend", "pendant", 6.1, 1.43),
+  "ACC-MNT-UPEND-1": mnt("Verkada", "ACC-MNT-UPEND-1", "Umbrella Pendant Cap Mount", "vkUPend", "pendant", 6.77, 2.65),
   "ACC-MNT-ARM-1": mnt("Verkada", "ACC-MNT-ARM-1", "Arm Mount", "vkArm", "arm", 9.3, 5.0),
   "ACC-MNT-CORNER-1": mnt("Verkada", "ACC-MNT-CORNER-1", "Corner Mount", "vkCorner", "bracket", 7.9, 7.5),
   // CY53-E on an arm: its own two-camera pendant cap (accessories catalog p.23; ACC-MNT-PEND-1 fits domes and fisheyes, p.16).
@@ -117,7 +118,8 @@ export const MOUNTS: Record<string, Product> = {
   // CP63-E: the pendant cap ships with the camera (datasheet p.3); the large arm and pole mount are its listed accessories (p.6).
   "CP63-CAP": mnt("Verkada", "", "Pendant Cap (included with Camera)", "vkCP63Cap", "pendant", 6.0, 2.75),
   "ACC-MNT-XLARM-1": mnt("Verkada", "ACC-MNT-XLARM-1", "Large Arm Mount", "vkXLArm", "arm", 8.5, 7.2),
-  "ACC-MNT-SJBOX-1": mnt("Verkada", "ACC-MNT-SJBOX-1", "Square Junction Box Mount", "vkSJBox", "box", 5, 1.8),
+  "ACC-MNT-SJBOX-1": mnt("Verkada", "ACC-MNT-SJBOX-1", "Square Junction Box Mount", "vkSJBox", "box", 5.04, 1.57),
+  "ACC-MNT-CJBOX-1": mnt("Verkada", "ACC-MNT-CJBOX-1", "Circle Junction Box Mount", "vkCJBox", "box", 6.1, 1.76),
   // i-PRO.
   "WV-QWL500-W": mnt("i-PRO", "WV-QWL500-W", "Wall Mount Bracket", "iproWallQWL", "arm", 8, 2.8),
   "WV-QCN500-W": mnt("i-PRO", "WV-QCN500-W", "Corner Mount Bracket", "iproCornerQCN", "bracket", 3, 7),
