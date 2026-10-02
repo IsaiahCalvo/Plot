@@ -18,7 +18,7 @@ export class SheetViewError extends Error {
 
 function requireFinite(value: number, label: string): number {
   if (typeof value !== "number" || !Number.isFinite(value)) {
-    throw new SheetViewError(`${label} is invalid`);
+    throw new SheetViewError(`${label} needs a number.`);
   }
   return value;
 }
@@ -90,15 +90,15 @@ export function parseSheetViews(value: unknown): SheetView[] {
     return [];
   }
   if (!Array.isArray(value)) {
-    throw new SheetViewError("Views are invalid");
+    throw new SheetViewError("The saved Views on one Sheet are damaged.");
   }
   return value.map((item) => {
     if (typeof item !== "object" || item === null) {
-      throw new SheetViewError("View is invalid");
+      throw new SheetViewError("A saved View is damaged.");
     }
     const raw = item as Record<string, unknown>;
     if (typeof raw.id !== "string" || raw.id.length === 0) {
-      throw new SheetViewError("View id is invalid");
+      throw new SheetViewError("A saved View is damaged: it has no id.");
     }
     const box = clampSheetView(
       { widthIn: 36, heightIn: 24 },

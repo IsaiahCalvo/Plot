@@ -163,7 +163,7 @@ describe("the sixth review's fixes, in the browser", () => {
     const broken = page.locator(".open-dialog .landing-row", { hasText: "Broken Copy" });
     await broken.waitFor();
     expect(await broken.getAttribute("class")).toContain("is-damaged");
-    expect(await broken.getAttribute("data-tip")).toBe("Plot can't open Broken Copy.plt. The file is damaged or incomplete.");
+    expect(await broken.getAttribute("data-tip")).toBe("Plot can't open Broken Copy.plt. The file is damaged: its text is garbled or cut short. There is no backup of it yet. Send the file to Isaiah.");
     const good = page.locator(".open-dialog .landing-row", { hasText: "Good One" });
     expect(await good.getAttribute("aria-current")).toBe("true");
     await broken.click();

@@ -738,7 +738,7 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 
 function parseCopyRow(value: unknown): ScheduleCopyRow {
   if (!isRecord(value)) {
-    throw new Error("PLT Schedule copy is invalid");
+    throw new Error("A saved Schedule row is damaged.");
   }
   return {
     ...(parseDeviceFields(value) ?? {}),
@@ -754,7 +754,7 @@ export function parseScheduleCopies(value: unknown): ScheduleCopies {
     return emptyScheduleCopies();
   }
   if (!isRecord(value)) {
-    throw new Error("PLT Schedule copies are invalid");
+    throw new Error("The saved Schedule rows are damaged.");
   }
   return {
     camera: Array.isArray(value.camera) ? value.camera.map(parseCopyRow) : [],
@@ -768,7 +768,7 @@ export function parseScheduleView(value: unknown): OpenScheduleKind | null {
     return null;
   }
   if (!isOpenScheduleKind(value)) {
-    throw new Error("PLT Schedule view is invalid");
+    throw new Error("A Schedule view is damaged.");
   }
   return value;
 }
