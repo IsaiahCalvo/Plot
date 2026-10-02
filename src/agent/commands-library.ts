@@ -73,11 +73,12 @@ export const LIBRARY_COMMANDS: Command[] = [
   {
     name: "spec presets",
     usage: "plot spec presets [word]",
-    summary: "Every wiring Plot ships, by name: start a new system from the closest one. A word (door, maglock, intercom) keeps only the wirings whose name, kind or parts have it.",
+    summary: "Every wiring Plot ships, by name: start a new system from the closest one. A word (door, maglock, intercom) keeps only the wirings whose name, kind, use, parts or products (a maker: verkada, altronix) have it.",
     run: (_ctx, args) => {
       const word = args.positional[0]?.toLowerCase();
       const all = presets().map((w) => ({ name: w.name, kind: TYPICAL_KIND_OF[w.spec.context.kind] ?? "misc", context: w.spec.context.kind, ...(w.use ? { use: w.use } : {}), parts: w.spec.parts.map((p) => p.label) }));
-      return word ? all.filter((w) => [w.name, w.context, ...w.parts].some((s) => s.toLowerCase().includes(word))) : all;
+      const products = new Map(presets().map((w) => [w.name, w.spec.parts.map((p) => p.productId ?? "")]));
+      return word ? all.filter((w) => [w.name, w.context, w.use ?? "", ...w.parts, ...products.get(w.name)!].some((s) => s.toLowerCase().includes(word))) : all;
     },
   },
   {

@@ -14,7 +14,7 @@ Researched 2026-10-02 from the two maker PDFs below. "Not published" means neith
 - I/O: 3 dry inputs, 2 dry relays rated 30 VDC at 1 A resistive, 1 RS-485 port. Datasheet p.2, guide p.3. The relays are dry: they switch, they do not power a lock.
 - Included: flush mount plate, surface mount box, T10 screwdriver, hardware kit, grommet punch. Extra: conduit mount box ACC-INT-COND-3, angle mount ACC-INT-ANGLE-3, trim plate ACC-INT-TRIM-1, rain hood ACC-INT-HOOD-1, PoE over 2-wire ACC-POE-2WIRE, security relay ACC-IOX-RELAY. Datasheet p.5.
 - Cable bay: left grommet for the PoE cable, right grommet for low voltage, center for either. Guide p.17.
-- Datasheet power consumption "37-57V, 0.62-0.40A" (p.2) works out to about 23 W, inside the PoE+ 25.5 W figure. Plot has no PoE watts field, so the part carries no `drawMa`.
+- Datasheet power consumption "37-57V, 0.62-0.40A" (p.2) works out to about 23 W, inside the PoE+ 25.5 W figure. The part gives it as `poe: { "class": 4, "watts": 25.5 }`, not `drawMa`.
 - Mounting height: **not published** (checked datasheet and install guide). Keep operable parts within ADA reach (48 in max, `ada-and-heights.md`).
 
 ### Terminal block, as printed

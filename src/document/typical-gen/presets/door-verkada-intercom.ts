@@ -120,8 +120,8 @@ export const DOOR_VERKADA_INTERCOM: TypicalSpec = {
     heading: "Door Operation",
     paragraphs: [
       ...intercomDoorNotes("TD53", "p.21"),
-      'Video Intercom: Verkada TD53 on PoE (A1), 4.7 x 9.0 x 1.3 in (TD53 datasheet). Keep the top of the intercom no higher than 48" above the floor, so the call button and reader stay within ADA reach.',
-      "Mount it flush on a double-gang back box, or on the surface box that ships with it (TD53 datasheet).",
+      'Video Intercom: Verkada TD53 on PoE (A1), 4.7 x 9.0 x 1.3 in (TD53 datasheet p.2). Keep the top of the intercom no higher than 48" above the floor, so the call button and reader stay within ADA reach.',
+      "Mount it flush on a double-gang back box, or on the surface box that ships with it (TD53 install guide pp.9-15).",
     ],
   },
 };
@@ -134,7 +134,7 @@ export const DOOR_VERKADA_INTERCOM: TypicalSpec = {
  */
 export function intercomDoorNotes(model: string, guide: string, keypad = false): string[] {
   return [
-    `Ingress: ${keypad ? "Enter a valid PIN on the intercom keypad, read" : "Read"} a card on the intercom's built-in reader, or answer the call in Command or the Verkada app. The controller's door relay then releases the electric strike.`,
+    `Ingress: ${keypad ? "Enter a valid PIN on the intercom keypad, tap" : "Tap"} a card on the intercom's built-in reader, or answer the call in Command or the Verkada app. The controller's door relay then releases the electric strike.`,
     `Set up the intercom as an external badge reader on this door (${model} install guide ${guide}). No relay wire leaves the intercom, so nothing on the unsecured side can open the door.`,
     "Egress: Free egress at all times by mechanical hardware. The REX motion sensor sends a request-to-exit signal to the controller's REX1 input.",
     "Fire Alarm Condition: The fail-secure strike stays locked from the entry side. You can still exit freely.",
@@ -142,7 +142,7 @@ export function intercomDoorNotes(model: string, guide: string, keypad = false):
     // AC12 datasheet p.2 and p.4, AC42 datasheet p.2, AC62 datasheet p.2 (docs/reference/products/verkada-access.md).
     "Wet Relay Rating: AC12 and AC42 give 700 mA at 12 V or 350 mA at 24 V. AC62 gives 1 A at 12 V or 0.5 A at 24 V. Check the strike's current against your controller.",
     "Verkada Controller Terminations (AC12, AC42 or AC62):",
-    "L1: White A, Green B, Black −, all on the reader port. Red is spare.",
+    "L1: White A, Green B, Black −, all on the reader port.",
     "L2: White REX1, Green GND (REX1). Red and Black power the sensor (see Motion Sensor Power).",
     "L3: Red DPI, Black GND (DPI).",
     "L4: Red NO, Black COM.",
@@ -152,6 +152,6 @@ export function intercomDoorNotes(model: string, guide: string, keypad = false):
     "Motion Sensor Power, AC12: Land L2 Red and Black on Out + and − of the 12V header at the top of the board (AC12 guide p.7).",
     "On plain 802.3af PoE the AC12's 12V Out is off, so the motion sensor has no power, reads motion all the time, and REX1 stays on. Power the AC12 from PoE+ (802.3at), PoE++ or a 12 VDC supply (AC12 datasheet p.4).",
     // Verkada, "Recommended Wires for Access Controllers" (docs/reference/products/verkada-access.md).
-    "Reader Cable Shield: Use shielded cable for L1. Ground the drain at one end only, near the intercom.",
+    "Reader Cable Shield: Use shielded cable for L1. Ground the drain at one end only, on the controller's chassis ground (AC42 guide p.15). The intercom has no drain screw.",
   ];
 }
