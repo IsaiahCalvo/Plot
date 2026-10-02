@@ -19,29 +19,38 @@ const PLY_AFF = 6;
 const GAP = 2;
 const MARGIN = 3;
 const TROUGH = 4;
+const TOP = MARGIN + TROUGH + 8;
 
-export type Placed = { readonly item: GearItem; readonly x: number; readonly y: number };
+/** `lane`: the x, inches, of the gap right of the box's column, where a lower box runs its nipples up. */
+export type Placed = { readonly item: GearItem; readonly x: number; readonly y: number; readonly lane: number };
 
 /**
- * Inches on the plywood from its top-left. One row under the trough, top
- * edges level and 2 in apart, as RCH SEC-G02 hangs its enclosures; a sheet is
- * added while the row is too wide (up to four). Past that, a second row, and
- * its nipples run up the gap beside the box above.
+ * Inches on the plywood from its top-left: boxes in columns under the trough,
+ * top edges level, 2 in apart, on as few 4 x 8 sheets as hold them (up to
+ * six). A box under another runs its nipples up the gap on its right.
  */
 export function packWall(items: readonly GearItem[]): { sheets: number; placed: Placed[] } {
-  const top = MARGIN + TROUGH + 8;
-  const rowW = items.reduce((s, g) => s + g.size.w, 0) + GAP * Math.max(0, items.length - 1);
-  const sheets = Math.min(4, Math.max(1, Math.ceil((rowW + 2 * MARGIN) / PLY_W)));
-  const width = sheets * PLY_W - 2 * MARGIN;
-  const placed: Placed[] = [];
-  let x = MARGIN, y = top, rowH = 0;
-  for (const item of items) {
-    if (x + item.size.w > MARGIN + width && x > MARGIN) { x = MARGIN; y += rowH + GAP * 3; rowH = 0; }
-    placed.push({ item, x, y });
-    x += item.size.w + GAP;
-    rowH = Math.max(rowH, item.size.h);
+  const top = TOP;
+  const bottom = PLY_H - 16; // the receptacle and tie-in sit below
+  let last: Placed[] = [];
+  for (let sheets = 1; sheets <= 6; sheets += 1) {
+    const right = sheets * PLY_W - MARGIN;
+    const placed: { item: GearItem; x: number; y: number; lane: number }[] = [];
+    let x = MARGIN, colW = 0, y = top, ok = true, colStart = 0;
+    const closeColumn = () => { for (const p of placed.slice(colStart)) p.lane = x + colW + (GAP + 2) / 2; colStart = placed.length; };
+    for (const item of items) {
+      const { w, h } = item.size;
+      if (y > top && y + h > bottom) { closeColumn(); x += colW + GAP + 2; colW = 0; y = top; }
+      if (x + w > right) { ok = false; break; }
+      placed.push({ item, x, y, lane: 0 });
+      colW = Math.max(colW, w);
+      y += h + GAP;
+    }
+    closeColumn();
+    last = placed;
+    if (ok) return { sheets, placed };
   }
-  return { sheets, placed };
+  return { sheets: 6, placed: last };
 }
 
 const inch = (n: number) => `${Math.round(n * 10) / 10}"`;
@@ -57,10 +66,10 @@ function enclosure(p: Placed, x0: number, y0: number, key: number | undefined): 
   const out: Prim[] = [rect(x, y, w, h, `gear:${g.key}`, WEIGHT.box, "#ffffff")];
   // EMT nipple pair up to the trough.
   const cx = x + w / 2;
-  const first = p.y <= MARGIN + TROUGH + 8;
-  const nx = first ? cx : x + w + R; // a second-row box runs up the gap on its right
+  const first = p.y <= TOP;
+  const nx = first ? cx : x0 + p.lane * R; // a lower box runs up the gap right of its column
   for (const dx of [-R, R]) out.push({ t: "line", x1: nx + dx, y1: first ? y : y + pt(4), x2: nx + dx, y2: y0 + (MARGIN + TROUGH) * R, w: WEIGHT.thin, tag: "nipple" });
-  if (!first) out.push({ t: "line", x1: x + w, y1: y + pt(4), x2: nx + R, y2: y + pt(4), w: WEIGHT.thin, tag: "nipple" });
+  if (!first) for (const dy of [pt(3), pt(5)]) out.push({ t: "line", x1: x + w, y1: y + dy, x2: nx + (dy === pt(3) ? R : -R), y2: y + dy, w: WEIGHT.thin, tag: "nipple" });
   const words = [g.tag, g.kind === "rack" ? g.label : g.partNumber, g.byOthers ? "(by others)" : ""].filter(Boolean);
   const inside = words.every((s, k) => fits(s, w, TEXT.body, k === 0)) && h > pt(30);
   if (inside) {

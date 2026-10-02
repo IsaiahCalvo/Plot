@@ -53,12 +53,13 @@ describe("closets and their gear come from the job", () => {
     expect(gear.rack!.items.filter((i) => i.kind === "networkSwitch")).toHaveLength(7);
   });
 
-  it("makes one closet for a job with no ACP or switch, and says so", () => {
+  it("makes one closet for a job with no ACP or switch, says so, and waits to print it", () => {
     const doc = drop(act(createProject({ name: "Cameras only" }), { type: "createSheet", section: "B" }), "B1", "block-c", 4, 4);
     const closets = closetsOf(doc);
     expect(closets.map((c) => [c.name, c.implicit, c.field.length])).toEqual([["Main closet", true, 1]]);
     expect(closetGear(doc, closets[0]!, 1).warnings[0]).toMatch(/^No ACP or switch is on the plan/);
-    expect(doc.sections.find((s) => s.letter === "G")!.sheets.map((s) => s.id)).toEqual(["G1"]);
+    // No Section G until an ACP or switch names the closet.
+    expect(doc.sections.find((s) => s.letter === "G")!.sheets).toEqual([]);
   });
 
   it("writes tag ranges the way the riser does", () => {

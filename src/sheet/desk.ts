@@ -78,6 +78,7 @@ import { renderPatchingTableSvg } from "./patching-table.ts";
 import { isPatchingSheet as isPatchingOnly } from "../document/patching.ts";
 import { isDetailSheet } from "../document/detail-sheets.ts";
 import { renderDetailSheetSvg } from "./detail-sheet-view.ts";
+import { openClosetCard } from "./closet-card.ts";
 
 /**
  * Sheets whose Viewport Plot fills itself (the Patching Schedule's table, the
@@ -1455,6 +1456,19 @@ export function bindDesk(input: {
       }
       const inViewport =
         Boolean(target.closest("[data-viewport]")) || clickHitsViewport(desk, event.clientX, event.clientY);
+      // A G Sheet's column opens its closet's settings.
+      // Found by the pointer, not the target: the plan's layers sit over the sheet's drawing.
+      const closet = isDetailSheet(sheet)
+        ? [...desk.querySelectorAll<SVGElement>("[data-open-closet]")].find((hit) => {
+            const box = hit.getBoundingClientRect();
+            return event.clientX >= box.left && event.clientX <= box.right && event.clientY >= box.top && event.clientY <= box.bottom;
+          }) ?? null
+        : null;
+      if (closet) {
+        event.preventDefault();
+        openClosetCard(closet.dataset.openCloset ?? "", { x: event.clientX, y: event.clientY });
+        return;
+      }
       // A detail Sheet's column opens its Typical in the Typicals panel.
       const column = isDetailSheet(sheet) && target instanceof Element ? target.closest<SVGElement>("[data-open-typical]") : null;
       if (column) {

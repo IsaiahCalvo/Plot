@@ -17,6 +17,13 @@ export function wallFieldItems(columns: readonly WallColumn[], w: number, h: num
   const items: DetailItem[] = [];
   const colW = w / WALL_FIELD_COLUMNS;
   for (let col = 1; col < WALL_FIELD_COLUMNS; col += 1) items.push({ kind: "rule", x1: col * colW, y1: PAD_IN, x2: col * colW, y2: h - PAD_IN });
+  // One scale for the Sheet, the smallest any column needs, so words read the same size across it.
+  const room = (c: WallColumn) => {
+    const inner = colW - PAD_IN * 2;
+    const titleH = (boldWidthIn(c.title, DETAIL_TITLE_PT) <= inner ? 1 : 2) * lineIn(DETAIL_TITLE_PT) + 0.25;
+    return Math.min(inner / c.column.box.w, Math.max(0.5, h - 2 * PAD_IN - titleH) / c.column.box.h, 2.2);
+  };
+  const shared = Math.min(...columns.map(room));
   columns.forEach((c, index) => {
     const left = index * colW + PAD_IN;
     const inner = colW - PAD_IN * 2;
@@ -28,7 +35,7 @@ export function wallFieldItems(columns: readonly WallColumn[], w: number, h: num
     }
     y += 0.25;
     const box = c.column.box;
-    const scale = Math.min(inner / box.w, Math.max(0.5, h - PAD_IN - y) / box.h, 2.2);
+    const scale = shared;
     items.push({ kind: "generated", x: left + (inner - box.w * scale) / 2, y, scale, column: c.column, typicalId: c.id });
   });
   return items;
