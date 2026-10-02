@@ -31,6 +31,6 @@ Built 2026-10-02 on `claude/gallant-brahmagupta-12ilw6`. Each ruling is also one
 ## Tests
 
 - `npx tsc --noEmit`: clean.
-- `npx vitest run --maxWorkers=1 --exclude "**/*walk*"`, after merging the integration branch: 193 files passed, 3 skipped (env-gated); 2320 tests passed, 3 skipped, 0 failed.
+- `npx vitest run --maxWorkers=1 --exclude "**/*walk*"`, after merging the integration branch: 195 files passed, 3 skipped (env-gated); 2321 tests passed, 3 skipped, 0 failed.
 - `npm run test:walk`: 97 steps, 0 failures (throwaway jobs root).
 - `scripts/answers-round2-look.mjs`: 6 of 6.
