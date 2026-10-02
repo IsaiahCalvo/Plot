@@ -13,7 +13,7 @@ import type { Landing } from "./build.ts";
 function mercury(code: string, color: string, port: number): string | undefined {
   const dc = `IN${2 * port - 1}`, rex = `IN${2 * port}`;
   const map: Record<string, Record<string, string>> = {
-    L1: { White: "D1/CLK/TR+", Green: "D0/DAT/TR-", Red: "VO", Black: "GND" },
+    L1: { White: "D0/DAT/TR-", Green: "D1/CLK/TR+", Red: "VO", Black: "GND" },
     L5: { Red: "VO", Black: "GND", Green: "D0/DAT/TR-", White: "D1/CLK/TR+", Orange: "LED", Brown: "BZR" },
     L3: { Red: dc, Black: dc, White: dc, Green: dc },
     L2: { White: rex, Green: rex },

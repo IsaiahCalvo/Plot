@@ -62,7 +62,7 @@ function fits(s: string, w: number, size = TEXT.body, bold = false): boolean {
 
 /** Boxes the EC wires to 120 VAC: supplies, enclosures and powered controllers; not PoE boxes or line-cord gear. */
 export function hardWired(g: GearItem): boolean {
-  return g.amps !== undefined && (g.kind === "controller" || g.kind === "unified" || g.kind === "lockPower");
+  return g.kind === "unified" || g.kind === "lockPower" || (g.kind === "controller" && g.amps !== undefined);
 }
 
 function enclosure(p: Placed, x0: number, y0: number, key: number | undefined): Prim[] {
@@ -82,7 +82,7 @@ function enclosure(p: Placed, x0: number, y0: number, key: number | undefined): 
     if (fits(sizeText(g), w) && h > pt(44)) out.push({ t: "text", x: cx, y: y + h - pt(3), s: sizeText(g), size: TEXT.body * 0.8, anchor: "middle", tag: "gearSize" });
   } else {
     // Too small for its words (an AC12): they go beside it on the right.
-    words.forEach((s, k) => out.push({ t: "text", x: x + w + pt(3), y: y + pt(5 + k * 6), s, size: TEXT.body, bold: k === 0, tag: "gearWords" }));
+    words.forEach((s, k) => out.push({ t: "text", x, y: y + h + pt(6 + k * 6), s, size: TEXT.body, bold: k === 0, tag: "gearWords" }));
   }
   if (g.kind === "rack") out.push({ t: "text", x: cx, y: y + h / 2 + pt(8), s: "See rack elevation", size: TEXT.body, anchor: "middle", italic: true, tag: "gearWords" });
   if (key !== undefined) out.push(...keyAt(inside ? cx : x + w / 2, y + h / 2, key));

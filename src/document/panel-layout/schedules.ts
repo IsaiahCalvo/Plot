@@ -1,6 +1,6 @@
 import type { PanelBuild, PlacedSupply } from "./build.ts";
 import type { Table } from "./draw-kit.ts";
-import { boardName, distributionName } from "./names.ts";
+import { boardName, distributionName, verkadaBoxTag } from "./names.ts";
 
 /**
  * Section H01 as Schneider prints it (SE-011 SEC-H01 and H02, Columbia and
@@ -40,8 +40,9 @@ export function boardRows(builds: readonly PanelBuild[], detail: DetailOf): stri
       if (!builtIn && !p.module) output += 1;
       const addr = p.addressSwitches ? addressText(++address, p.addressSwitches) : /M2150-\dDC$/.test(p.model) ? "5 (link center and right pins)" : "N/A";
       const ports = b.landings.filter((l) => l.board === x).length;
-      const notes = [p.module ? "Mounted on the controller" : "", ports ? `${ports} ${ports === 1 ? "door" : "doors"}` : ""].filter(Boolean).join(". ");
-      return [where(b), b.panel.tag, boardName(b, x), `${p.maker} ${p.model}`, detail(b, b.landings.filter((l) => l.board === x)), powered, builtIn || p.module ? "N/A" : String(output), addr, notes];
+      const jumpers = p.model.endsWith("LP1502") ? "J7 PASS (12 VDC in); J5 EOL on the last SIO unit" : p.model.endsWith("MR52") ? "J1 PT (12 VDC in); J4 EOL on the last unit only" : "";
+      const notes = [p.module ? "Mounted on the controller" : "", jumpers, ports ? `${ports} ${ports === 1 ? "door" : "doors"}` : ""].filter(Boolean).join(". ");
+      return [where(b), builtIn ? verkadaBoxTag(b, x) : b.panel.tag, boardName(b, x), `${p.maker} ${p.model}`, detail(b, b.landings.filter((l) => l.board === x)), powered, builtIn || p.module ? "N/A" : String(output), addr, notes];
     });
   });
 }
@@ -61,7 +62,7 @@ export function supplyRows(builds: readonly PanelBuild[], detail: DetailOf): str
     const own = b.family === "verkada"
       ? b.boards.map((x) => {
         const fai = x.product.fai;
-        return [where(b), b.panel.tag, `${boardName(b, x)} (built in)`, `${x.product.maker} ${x.product.model}`, detail(b, b.landings.filter((l) => l.board === x)), "12", fai ? "Yes, FAI" : "No", "Door voltage switches: 12VDC", fai ? "" : "No FAI: put the fire alarm relay's NC in series with the lock"];
+        return [where(b), verkadaBoxTag(b, x), `${boardName(b, x)} (built in)`, `${x.product.maker} ${x.product.model}`, detail(b, b.landings.filter((l) => l.board === x)), "12", fai ? "Yes" : "No", "Door voltage switches: 12VDC", fai ? "" : "No FAI: put the fire alarm relay's NC in series with the lock"];
       })
       : [];
     const rows = b.supplies.map((s) => {

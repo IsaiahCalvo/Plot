@@ -16,6 +16,12 @@ export function boardName(build: PanelBuild, board: PlacedBoard): string {
   return `RM${same((b) => !b.product.module && !/LP\d|DBC|DBU|X3300|AC24|OC4/.test(b.product.model))}-${sfx}`;
 }
 
+/** A Verkada controller is its own sealed box: ACP-1-01, or ACP-1-01-A and -B when one panel needs two. */
+export function verkadaBoxTag(build: PanelBuild, board: PlacedBoard): string {
+  const boxes = build.boards.filter((b) => !b.product.module);
+  return boxes.length > 1 ? `${build.panel.tag}-${board.position}` : build.panel.tag;
+}
+
 /** The distribution board's name on a supply: LPS1-1-01-PDB1. */
 export function distributionName(supplyTag: string): string {
   return `${supplyTag}-PDB1`;

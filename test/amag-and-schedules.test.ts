@@ -56,6 +56,6 @@ describe("H01 is Schneider's three schedules, with fire alarm and DIP switches",
 
   it("gives each Verkada controller its own FAI row", () => {
     const b = panelJob(panelJobDoc(3)).builds[0]!;
-    expect(supplyRows([b], detail).map((r) => [r[2], r[6], r[7]])).toEqual([["SC1-1-01 (built in)", "Yes, FAI", "Door voltage switches: 12VDC"]]);
+    expect(supplyRows([b], detail).map((r) => [r[2], r[6], r[7]])).toEqual([["SC1-1-01 (built in)", "Yes", "Door voltage switches: 12VDC"]]);
   });
 });

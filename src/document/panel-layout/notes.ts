@@ -8,7 +8,7 @@ export function panelNotes(build: PanelBuild): string[] {
     notes.push("Leave 2 in clear on the left of each AC42 and AC62 so its door opens.");
     notes.push("Locks are wet: each door port's relay powers its lock at 12 VDC. Set the door's voltage switch to 12VDC.");
     if (build.supplies.length > 0) notes.push("Maglocks and other locks marked for a lock power supply land on the Altronix lock power supply beside the controller. Its fire alarm input releases them.");
-    notes.push("Wire the fire alarm relay (by others) to the controller's FAI so a fire alarm releases every wet lock. The AC12 has no FAI: put the relay's NC contact in series with the lock.");
+    notes.push("Wire the fire alarm relay (by others) to the controller's FAI. On a fire alarm the controller cuts its wet lock power: fail-safe locks release, fail-secure strikes stay locked and the lever still lets people out. The AC12 has no FAI: put the relay's NC contact in series with the lock.");
   } else if (build.family === "amag") {
     notes.push("The panel shop mounts the AMAG controller, its AC8/4 module and the AMAG power supply in the enclosure. The AC8/4 takes the supplies' AC fail and battery fail contacts.");
     notes.push("The transformer feeds the AMAG power supply. Land 120 VAC on the transformer, not the board.");

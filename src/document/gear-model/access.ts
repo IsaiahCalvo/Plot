@@ -1,5 +1,6 @@
 import type { PanelBuild, PlacedSupply } from "../panel-layout/build.ts";
 import type { Board, Enclosure, Supply } from "../panel-layout/catalog.ts";
+import { verkadaBoxTag } from "../panel-layout/names.ts";
 import type { GearKind, Equipment } from "../wall-fields/catalog.ts";
 
 /**
@@ -66,7 +67,7 @@ export function accessBoxes(build: PanelBuild, virtual: boolean): AccessBox[] {
   if (build.enclosure === null) {
     build.boards.forEach((b) => {
       const lands = build.landings.filter((l) => l.board === b).map((l) => ({ ...doorAt(l), at: `${b.product.portWord} ${l.port}` }));
-      const own = build.boards.length > 1 ? `${tag}-${b.position}` : tag;
+      const own = verkadaBoxTag(build, b);
       out.push({ equipment: boardEquipment(b.product), tag: own, ...(deviceId ? { deviceId } : {}), lands, panelTag });
     });
   } else {

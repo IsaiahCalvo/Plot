@@ -1,6 +1,7 @@
 import type { PanelBuild } from "./build.ts";
 import { Ink, PT, W } from "./draw-kit.ts";
 import type { Key } from "./draw-key.ts";
+import { verkadaBoxTag } from "./names.ts";
 
 /**
  * A Verkada panel: each controller is a sealed box with its board, power
@@ -30,10 +31,11 @@ export function drawVerkada(ink: Ink, build: PanelBuild, key: Key, zone: { x: nu
     ...build.boards.map((b) => ({ w: b.product.w, h: b.product.h, kind: "board" as const, board: b })),
     ...build.supplies.map((s) => ({ w: s.product.w, h: s.product.h, kind: "lps" as const, supply: s })),
   ];
-  const realW = boxes.reduce((s, b) => s + b.w, 0) + GAP_IN * (boxes.length - 1);
+  // 2 in clear left of the first box (Verkada), plus room for its words.
+  const realW = boxes.reduce((s, b) => s + b.w, 0) + GAP_IN * (boxes.length - 1) + 6;
   const realH = Math.max(...boxes.map((b) => b.h));
   const s = Math.min(zone.w / realW, (zone.h - 0.6) / realH, 0.55);
-  let x = zone.x + (zone.w - realW * s) / 2;
+  let x = zone.x + (zone.w - realW * s) / 2 + 6 * s;
   const top = zone.y + 0.5;
   ink.text(zone.x + zone.w / 2, zone.y + 0.25, "Enclosure", PT.head, { anchor: "middle", italic: true });
   for (const box of boxes) {
@@ -44,7 +46,7 @@ export function drawVerkada(ink: Ink, build: PanelBuild, key: Key, zone: { x: nu
       ink.rect(x, y, w, h, W.frame);
       const p = box.board.product;
       ink.text(x + 0.12, y + 0.3, box.board.position, 14);
-      ink.boxWords(x, y + h * 0.15, w, h * 0.35, [`${p.model}`, build.panel.tag], PT.part);
+      ink.boxWords(x, y + h * 0.15, w, h * 0.35, [`${p.model}`, verkadaBoxTag(build, box.board)], PT.part);
       ink.balloon(x + w / 2, y + h * 0.58, key.of(p, " (board, power supply and battery inside)"));
       const battery = build.batteries.find((b) => b.maker === "Verkada" && (p.model === "AC42" ? b.ah < 10 : b.ah >= 10));
       if (battery) {
