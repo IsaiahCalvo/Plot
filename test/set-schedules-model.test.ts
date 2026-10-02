@@ -135,3 +135,32 @@ describe("schedules take typing back through the model, with undo", () => {
     expect(gridViewOf(wired(), "bom").columns.every((item) => item.readOnly)).toBe(true);
   });
 });
+
+describe("Isaiah's 2026-10-02 schedule decisions", () => {
+  it("sets Unlock on FA per door, typed on any of its Devices, blank following the Typical", () => {
+    let document = wired();
+    const door = (doc: PlotDocument) => column(doc, "access", "Unlock on FA", (row) => row.includes("D-1-01"));
+    expect(door(document)).toBe("Yes");
+    const view = gridViewOf(document, "access");
+    const col = view.columns.find((item) => item.title === "Unlock on FA")!;
+    const row = view.ids[view.cells.findIndex((cells) => cells.includes("D-1-01"))]!;
+    document = commitGridEdits({ document, actions: actionsForEdits(view, [{ deviceId: row, key: col.key, value: "no" }]), history: createHistory() });
+    expect(door(document)).toBe("No");
+    expect(column(document, "access", "Unlock on FA", (cells) => cells.includes("D-1-03"))).toBe("Yes");
+  });
+
+  it("prints the camera's Surface, Ceiling Type and Wall Type, typed or read off the mount", () => {
+    let document = wired();
+    const cell = (doc: PlotDocument, header: string) => column(doc, "camera", header, (row) => row[0] === "C-1-01");
+    expect([cell(document, "Surface"), cell(document, "Ceiling Type"), cell(document, "Wall Type")]).toEqual(["Ceiling", "", "N/A"]);
+    document = act(document, { type: "editScheduleField", deviceId: named(document, "C-1-01").id, field: "ceilingType", value: "Acoustical" });
+    expect(cell(document, "Ceiling Type")).toBe("Acoustical");
+  });
+
+  it("says TBD for a part with no maker, and names the closet's amplifier on a speaker line", () => {
+    let document = wired();
+    expect(column(document, "bom", "Manufacturer", (row) => row[1] === "Door Contact")).toBe("TBD");
+    document = act(document, { type: "addEquipment", equipment: { id: "eq-amp", kind: "amplifier", name: "AMP-1", closetId: "closet-mdf" } });
+    expect(column(document, "bom", "Item", (row) => row[1] === "Amplifier")).toBe("AMP-1");
+  });
+});

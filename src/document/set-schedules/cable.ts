@@ -23,7 +23,7 @@ import { findCableType } from "../cable-types.ts";
 import type { CableRun as LinkRun } from "../links/types.ts";
 import { panelJob, type Landing, type PanelHost } from "../panel-layout/index.ts";
 import { panelTerminal } from "../panel-layout/terminals.ts";
-import { closetText, homeClosetOf, panelClosetOf, runClosetOf, runRoute, switchOf, switchText } from "./where.ts";
+import { closetText, homeClosetOf, panelClosetOf, runClosetOf, runRoute, switchOf, switchText, amplifierOf } from "./where.ts";
 import { cableParts, cableTag as linkTag, deviceTypical, endText, runsOfDevice as linkRunsOf, wiringCablesOf, type ResolveHost } from "../links/resolve.ts";
 
 /**
@@ -107,6 +107,11 @@ const POWER_HOME = /power supply|\blps\b|power distribution/i;
  */
 function enclosureText(host: SetScheduleHost, device: Device, home: string | undefined): string {
   const words = homeText(home);
+  // An amplifier home: the amplifier in the Device's closet, then the zone words.
+  if (/amplifier/i.test(words)) {
+    const amp = amplifierOf(host, device);
+    return amp ? words.replace(/^amplifier\b/i, amp) : words;
+  }
   // A switch home: the switch the Patching Schedule or the closet names.
   if (/switch|poe/i.test(words)) {
     const found = switchOf(host, device);

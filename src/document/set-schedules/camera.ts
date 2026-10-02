@@ -30,6 +30,10 @@ const COLUMNS: readonly SetColumn[] = [
   { key: "type", header: "Camera Type", weight: 1.4, align: "center" },
   { key: "description", header: "Device Description", weight: 1.3, edit: { kind: "field", field: "description" } },
   { key: "inOut", header: "In/Out", weight: 0.5, align: "center" },
+  // SE-011 N01's mounting columns (Isaiah, 2026-10-02): typed, else read off the mount.
+  { key: "surface", header: "Surface", weight: 0.6, edit: { kind: "field", field: "surface" }, align: "center" },
+  { key: "ceilingType", header: "Ceiling Type", weight: 0.8, edit: { kind: "field", field: "ceilingType" }, align: "center" },
+  { key: "wallType", header: "Wall Type", weight: 0.7, edit: { kind: "field", field: "wallType" }, align: "center" },
   { key: "installation", header: "Installation", weight: 1.3, align: "center" },
   { key: "cables", header: "Cables", weight: 0.6, edit: { kind: "link", field: "cable" }, align: "center" },
   { key: "maker", header: "Manufacturer", weight: 0.9, align: "center" },
@@ -154,6 +158,19 @@ function terminationText(host: SetScheduleHost, device: Device, home: string): s
   return closet ? closetText(closet) : switchPortText(device) || home;
 }
 
+/**
+ * Surface, Ceiling Type and Wall Type: what he typed, else what the mount
+ * says. A recessed, pendant or surface mount is on a ceiling, a wall or pole
+ * mount on a wall; the other surface's type is then N/A, as SE-011 prints it.
+ */
+function mountingCells(device: Device, installation: string): [string, string, string] {
+  const typed = (key: "surface" | "ceilingType" | "wallType"): string => deviceField(device, key).trim();
+  const surface = typed("surface") || (/recessed|pendant|surface/i.test(installation) ? "Ceiling" : /wall|pole/i.test(installation) ? "Wall" : "");
+  const ceiling = typed("ceilingType") || (/^wall$/i.test(surface) ? "N/A" : "");
+  const wall = typed("wallType") || (/^ceiling$/i.test(surface) ? "N/A" : "");
+  return [surface, ceiling, wall];
+}
+
 export function cameraSchedule(host: SetScheduleHost): SetTable {
   // Schneider's camera lists are flat: floor, then device number.
   const rows = [...cameraDevices(host)].sort(byFloorThenTag).map((device) => {
@@ -168,6 +185,7 @@ export function cameraSchedule(host: SetScheduleHost): SetTable {
         gear.type,
         device.description || gear.form,
         gear.inOut,
+        ...mountingCells(device, gear.installation),
         gear.installation,
         bubbleCableText(host, device),
         gear.maker || view.model.split(" ")[0] || "",

@@ -31,13 +31,10 @@ Proof: type check clean, all tests pass, `scripts/schedules-walk.mjs` 13 of 13 a
 - Some library parts lack a maker.
 - Wire colors, lock fail-safe or secure, and switch ports are not in the model.
 
-## Questions for Isaiah
+## Isaiah's answers (2026-10-02: all eight as recommended)
 
-1. ANSI B or Arch D for schedules? I recommend Arch D for now.
-2. Should Unlock on FA follow each door? I recommend yes.
-3. Should Camera add Surface, Ceiling and Wall Type? I recommend yes.
-4. Should I keep Camera's lens columns and the IP column? I recommend keeping both.
-5. Should cable tags pad the floor (C-01-01)? I recommend yes.
-6. Should parts with no maker print TBD? I recommend yes.
-7. Should amplifiers be equipment in a closet? I recommend yes.
-8. Should the gray header fill stay? I recommend yes.
+- Arch D stays; lens and IP columns stay; cable tags keep the padded floor; the gray header stays.
+- **Unlock on FA** is set per door in the Access schedule; blank follows the Typical.
+- **Camera** adds Surface, Ceiling Type and Wall Type, typed or read off the mount.
+- **BOM** says TBD for a part with no maker or part number.
+- **Amplifiers** are closet equipment; a speaker line names it (AMP-1).

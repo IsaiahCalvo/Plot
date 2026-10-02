@@ -45,7 +45,7 @@ const COLUMNS: readonly SetColumn[] = [
   { key: "devicePower", header: "Device Power Terminations", weight: 1.6, stack: true },
   { key: "detail", header: "Typical Wiring Detail", weight: 1, edit: { kind: "link", field: "typical" }, align: "center" },
   { key: "lockType", header: "Lock Type (Fail Safe/Secure)", weight: 1, align: "center" },
-  { key: "fire", header: "Unlock on FA", weight: 0.6, align: "center" },
+  { key: "fire", header: "Unlock on FA", weight: 0.6, edit: { kind: "field", field: "fireRelease" }, align: "center" },
   { key: "notes", header: "Notes", weight: 1.6, edit: { kind: "field", field: "description" } },
 ];
 
@@ -220,6 +220,9 @@ function lockTypeText(parts: readonly PartSpec[]): string {
 
 /** SE-011's "Unlock on FA": the lock cable's power is cut on a fire alarm, by the cable, a maglock or the Typical's own operation. */
 function fireText(host: SetScheduleHost, door: AccessDoor, cables: readonly WiringCable[], parts: readonly PartSpec[]): string {
+  // Set per door (Isaiah, 2026-10-02): what he typed wins; blank follows the Typical.
+  const typed = firstOf(door, (device) => deviceField(device, "fireRelease").trim());
+  if (typed) return /^y/i.test(typed) ? "Yes" : /^n/i.test(typed) ? "No" : typed;
   if (cables.some((cable) => cable.fireRelease) || parts.some((part) => part.kind === "maglock")) return "Yes";
   const words = firstOf(door, (device) => typicalOf(host, device)?.operation.fireAlarm);
   if (/free ingress|unlock|release/i.test(words)) return "Yes";

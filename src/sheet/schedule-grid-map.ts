@@ -98,6 +98,10 @@ const CAMERA_COLUMNS: readonly GridColumn[] = [
   { key: "description", title: "Description", readOnly: false, width: 132 },
   CABLE,
   TYPICAL,
+  // SE-011 N01's mounting columns, typed (Isaiah, 2026-10-02).
+  { key: "surface", title: "Surface", readOnly: false, width: 80 },
+  { key: "ceilingType", title: "Ceiling type", readOnly: false, width: 100 },
+  { key: "wallType", title: "Wall type", readOnly: false, width: 88 },
   // Read off the camera's Typical and view cone, and its patch fields: the
   // printed Camera Schedule's lens columns, so the two never disagree.
   { key: "lens", title: "Lens (H)", readOnly: true, width: 96 },
@@ -279,7 +283,7 @@ function setActionsForEdit(view: GridView, edit: GridEdit): GridEditAction[] {
   const action = setActionForEdit(view, edit);
   if (!action || action.type !== "editScheduleField" || !target || how?.kind !== "field") return action ? [action] : [];
   // A door's name and panel belong to every Device on the door, so the door stays one door.
-  if (how.field !== "door" && how.field !== "panel") return [action];
+  if (how.field !== "door" && how.field !== "panel" && how.field !== "fireRelease") return [action];
   return target.deviceIds.map((deviceId) => ({ ...action, deviceId }));
 }
 

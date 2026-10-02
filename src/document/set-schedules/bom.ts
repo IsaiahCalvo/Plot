@@ -24,6 +24,11 @@ const COLUMNS = [
   { key: "where", header: "Where", weight: 2.2 },
 ] as const;
 
+/** "TBD" for a maker or part number still to choose; a part by others needs neither. */
+function tbd(value: string, byOthers: boolean): string {
+  return value.trim() || (byOthers ? "" : "TBD");
+}
+
 function counted(host: SetScheduleHost): Device[] {
   return host.devices.filter((device) => blockOf(host, device)?.categoryId !== "furniture");
 }
@@ -69,7 +74,7 @@ function deviceGroup(host: SetScheduleHost, devices: readonly Device[]): SetGrou
       const what = typical ? `${typicalCode(typical)} ${typical.subtitle || typical.title}`.trim() : `${bucket.category}, no Typical yet`;
       return {
         deviceIds: bucket.devices.map((device) => device.id),
-        cells: [typical ? typicalCode(typical) : bucket.block, what, first?.maker ?? "", first?.partNumber ?? "", String(bucket.devices.length), floorsText(bucket.devices)],
+        cells: [typical ? typicalCode(typical) : bucket.block, what, typical ? tbd(first?.maker ?? "", false) : "", typical ? tbd(first?.partNumber ?? "", false) : "", String(bucket.devices.length), floorsText(bucket.devices)],
       };
     });
   return { heading: "Devices", rows };
@@ -99,7 +104,8 @@ function partGroup(host: SetScheduleHost, devices: readonly Device[]): SetGroup 
     .sort((a, b) => Number(a.byOthers) - Number(b.byOthers) || a.maker.localeCompare(b.maker) || a.part.localeCompare(b.part) || a.description.localeCompare(b.description))
     .map((entry): SetRow => ({
       deviceIds: [...entry.ids],
-      cells: [[...entry.codes].sort().join(", "), entry.byOthers ? `${entry.description} (by others)` : entry.description, entry.maker, entry.part, String(entry.qty), `${entry.ids.size} Device${entry.ids.size === 1 ? "" : "s"}`],
+      // A part we buy with no maker or part number says TBD, not a blank (Isaiah, 2026-10-02).
+      cells: [[...entry.codes].sort().join(", "), entry.byOthers ? `${entry.description} (by others)` : entry.description, tbd(entry.maker, entry.byOthers), tbd(entry.part, entry.byOthers), String(entry.qty), `${entry.ids.size} Device${entry.ids.size === 1 ? "" : "s"}`],
     }));
   return { heading: "Parts", rows };
 }
@@ -125,7 +131,7 @@ function cableGroup(host: SetScheduleHost, devices: readonly Device[]): SetGroup
       const what = type ? `${type.application}, ${type.description}` : code === "TBD" ? "Cable not chosen yet" : "Not in this job's Cable Types";
       // Cable is bought by the foot: the Qty is feet once every run is measured.
       const qty = String(entry.runs);
-      return { deviceIds: [...entry.ids], cells: [code, what, type?.maker ?? "", type?.partNumber ?? "", qty, runsText(entry)] };
+      return { deviceIds: [...entry.ids], cells: [code, what, type ? tbd(type.maker, false) : "", type ? tbd(type.partNumber, false) : "", qty, runsText(entry)] };
     });
   return { heading: "Cables", rows };
 }
@@ -162,7 +168,7 @@ function headEndGroup(host: SetScheduleHost): SetGroup {
     for (const battery of build.batteries) add("Battery", battery, tag, id);
     for (const other of build.others) add("Part", other, tag, id);
   }
-  const words: Record<string, string> = { switch: "Network Switch", patchPanel: "Patch Panel", power: "Power Supply", other: "Equipment" };
+  const words: Record<string, string> = { switch: "Network Switch", patchPanel: "Patch Panel", power: "Power Supply", amplifier: "Amplifier", other: "Equipment" };
   for (const record of equipmentOf(host)) {
     if (record.deviceId || record.kind === "panel" || record.typed) continue;
     const ports = record.portCount ? `, ${record.portCount} ports` : "";
@@ -171,7 +177,7 @@ function headEndGroup(host: SetScheduleHost): SetGroup {
   }
   const rows = [...items.values()].map((entry): SetRow => ({
     deviceIds: [...entry.ids],
-    cells: [entry.item, entry.description, entry.maker, entry.part, String(entry.qty), [...entry.where].join(", ")],
+    cells: [entry.item, entry.description, tbd(entry.maker, /by others/i.test(entry.description)), tbd(entry.part, /by others/i.test(entry.description)), String(entry.qty), [...entry.where].join(", ")],
   }));
   return { heading: "Head End", rows };
 }

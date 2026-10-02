@@ -102,3 +102,14 @@ export function switchOf(host: SetScheduleHost, device: Device): { board: string
 export function switchText(found: { board: string; port: string }): string {
   return found.port ? `${found.board} port ${found.port}` : found.board;
 }
+
+/**
+ * The amplifier a speaker line goes home to (Isaiah, 2026-10-02: amplifiers
+ * are closet equipment): the one amplifier in the Device's closet. Null when
+ * the closet has none, or more than one to choose from.
+ */
+export function amplifierOf(host: SetScheduleHost, device: Device): string | null {
+  const closet = homeClosetOf(host, device);
+  const amps = closet ? equipmentOf(host).filter((item) => item.kind === "amplifier" && item.closetId === closet.id && item.name) : [];
+  return amps.length === 1 ? amps[0]!.name : null;
+}

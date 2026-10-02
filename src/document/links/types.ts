@@ -16,7 +16,8 @@ export type Closet = {
   readonly contents?: readonly string[];
 };
 
-export const EQUIPMENT_KINDS = ["switch", "patchPanel", "panel", "power", "other"] as const;
+/** An amplifier is closet equipment too (Isaiah, 2026-10-02): speaker lines land on its zones. */
+export const EQUIPMENT_KINDS = ["switch", "patchPanel", "panel", "power", "amplifier", "other"] as const;
 export type EquipmentKind = (typeof EQUIPMENT_KINDS)[number];
 
 export type Equipment = {

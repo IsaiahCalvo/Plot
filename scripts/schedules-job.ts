@@ -57,6 +57,8 @@ export function schedulesJob(): PlotDocument {
     doc,
     { type: "addEquipment", equipment: { id: "eq-acp", kind: "panel", name: "ACP-1-01", closetId: "closet-mdf", deviceId: named("ACP-1-01").id } },
     { type: "addEquipment", equipment: { id: "eq-sw1", kind: "switch", name: "SW1", closetId: "closet-mdf", portCount: 48 } },
+    // The paging amplifier is closet equipment too; its maker is still to choose.
+    { type: "addEquipment", equipment: { id: "eq-amp1", kind: "amplifier", name: "AMP-1", closetId: "closet-mdf" } },
   );
   // One home run down the plan's middle to the MDF beside the ACP, passing the doors and cameras.
   doc = act(doc, {

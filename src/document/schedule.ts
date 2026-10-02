@@ -248,6 +248,10 @@ function rowOf(document: ScheduleHost, device: Device, hardware?: DoorHardware, 
     door: deviceField(device, "door") || hardware?.name || "",
     hardware: deviceField(device, "hardware"),
     panel: deviceField(device, "panel"),
+    fireRelease: deviceField(device, "fireRelease"),
+    surface: deviceField(device, "surface"),
+    ceilingType: deviceField(device, "ceilingType"),
+    wallType: deviceField(device, "wallType"),
     reader: hardware?.reader.join(", ") ?? "",
     contact: hardware?.contact.join(", ") ?? "",
     rex: hardware?.rex.join(", ") ?? "",
@@ -705,6 +709,10 @@ export const FIELD_HEADER: { readonly [Key in DeviceFieldKey]: string } = {
   door: "Door",
   hardware: "Hardware",
   panel: "Panel",
+  fireRelease: "Unlock on FA",
+  surface: "Surface",
+  ceilingType: "Ceiling Type",
+  wallType: "Wall Type",
 };
 
 /** Pasted or `.csv` text: tabs when any line has one, else commas; Papa reads the quotes. */
