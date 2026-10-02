@@ -62,7 +62,7 @@ Also checked: the built test site (`npm run site:build`, served from `dist-site/
 ## Tests
 
 - `npx tsc --noEmit`: clean.
-- `npx vitest run --maxWorkers=1 --exclude "**/*walk*"`: after merging the branch's newer work, 194 files passed, 3 skipped (env-gated); 2336 tests passed, 3 skipped, 0 failed. New: `tool-paint`, `tool-sets`, `max-run`, `polar-lock`, `pathway-curves`.
+- `npx vitest run --maxWorkers=1 --exclude "**/*walk*"`: after merging the branch's newer work, 196 files passed, 3 skipped (env-gated); 2337 tests passed, 3 skipped, 0 failed. New: `tool-paint`, `tool-sets`, `max-run`, `polar-lock`, `pathway-curves`.
 - `npm run test:walk`: 97 steps, 0 failures (desktop and phone, throwaway jobs root), before and after the merge. The tools walk: 38 of 38 after the merge too.
 - `npm run site:build`: builds (34 files, 11.6 MB).
 
