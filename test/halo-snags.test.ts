@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { buildNetlist } from "../src/document/circuit/index.ts";
-import { generateTypical } from "../src/document/typical-gen/index.ts";
+import { generateTypical, leaderCrossings } from "../src/document/typical-gen/index.ts";
+import type { Prim } from "../src/document/typical-gen/geometry.ts";
 import { SENSOR_VAPE_M5 } from "../src/document/typical-gen/presets/sensor-vape.ts";
 import { numbered } from "../src/document/typical-gen/sensor-detail.ts";
 import { parseWiring } from "../src/document/typical-wiring-parse.ts";
@@ -125,6 +126,36 @@ describe("HALO 3C snags", () => {
     const spec = haloSpec("SNS:IN", { plenumIn: 1.5 });
     const reasons = generateTypical(spec).report.conflicts.map((c) => c.reason).join(" ");
     expect(reasons).toMatch(/runs through the words "Finished Ceiling"/);
+  });
+
+  it("the grid box's centre sits at its mount height, 8 in over the tile at the view's scale", () => {
+    const prims = generateTypical(haloSpec()).drawing.prims;
+    const box = prims.find((p) => p.t === "rect" && p.tag === "outletBox")!;
+    const tileTop = Math.min(...prims.flatMap((p) => (p.t === "rect" && p.tag === "tile" ? [p.y] : [])));
+    expect(box.t === "rect" && (tileTop - (box.y + box.h / 2)) * 12).toBeCloseTo(8, 1);
+  });
+
+  it("jacks draw in the part's terminal order (HALO's back: OUT, then IN)", () => {
+    const spec = haloSpec();
+    const sns = spec.parts.find((p) => p.id === "SNS")!;
+    sns.terminals = [sns.terminals[1]!, sns.terminals[0]!, ...sns.terminals.slice(2)];
+    const prims = generateTypical(spec).drawing.prims;
+    const x = (name: string) => {
+      const p = prims.find((q) => q.tag === `jack:SNS:${name}`);
+      return p && p.t === "rect" ? p.x : NaN;
+    };
+    expect(x("OUT")).toBeLessThan(x("IN"));
+  });
+
+  it("the overlap check catches callout leaders that cross, or run through an arrowhead or a tile", () => {
+    const leader = (pts: [number, number][]): Prim => ({ t: "poly", pts, w: 0.25, tag: "leader" });
+    expect(leaderCrossings([leader([[0, 0], [1, 1]]), leader([[0, 1], [1, 0]])])).toContain("two callout leaders cross");
+    const arrow: Prim = { t: "poly", pts: [[0.48, 0.48], [0.52, 0.48], [0.5, 0.53]], closed: true, w: 0.25, tag: "arrow" };
+    expect(leaderCrossings([leader([[0, 0.5], [1, 0.5]]), arrow])).toContain("a callout leader runs through another callout's arrowhead");
+    const tile: Prim = { t: "rect", x: 0, y: 0.45, w: 1, h: 0.1, sw: 0.25, tag: "tile" };
+    expect(leaderCrossings([leader([[0, 0.5], [1, 0.5]]), tile])).toContain("a callout leader runs inside the ceiling tile or board");
+    // HALO review 2: the hole callout on the right crossed the ceiling callout's arrowhead; it now sits on the left, clear.
+    expect(leaderCrossings(generateTypical(haloSpec()).drawing.prims)).toEqual([]);
   });
 
   it("notes print numbered", () => {
