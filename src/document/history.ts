@@ -1,5 +1,6 @@
 import { applyAction, type PlotAction, type PlotDocument } from "./model.ts";
 import { MANAGE_ACTION_LABELS } from "./manage-actions.ts";
+import { PATHWAY_ACTION_LABELS } from "./pathway-actions.ts";
 import { allSheets, drawingNumber } from "./sheet.ts";
 import { usedRevisions } from "./revisions.ts";
 import { wiringStepName } from "./typical-wiring.ts";
@@ -205,6 +206,7 @@ export function applyBatchWithHistory(input: {
  */
 const LABELS: Record<string, string | null> = {
   ...MANAGE_ACTION_LABELS,
+  ...PATHWAY_ACTION_LABELS,
   // Not steps: selection, view state, and IO.
   clearSelection: null,
   selectItems: null,
@@ -233,6 +235,10 @@ const LABELS: Record<string, string | null> = {
   setSheetBuildingFloor: "Change building floor",
   resizeSheetByRatio: "Resize everything by ratio",
   buildPatchingSchedule: "Build the Patching Schedule",
+  createFrontSheets: "Add the front Sheets",
+  setFrontCombine: "Change the Drawing List Sheet",
+  editFront: "Change the front Sheets",
+  recordIssue: "Record issue",
 
   // Devices and the Stencil.
   dropDevice: "Place Device",
@@ -240,6 +246,7 @@ const LABELS: Record<string, string | null> = {
   deleteDevice: "Delete Device",
   resizeDevice: "Resize Device",
   setDeviceView: "Change camera view",
+  setDeviceTag: "Move tag",
   moveDevices: "Move Devices",
   resizeBlockOnSheet: "Resize Block on this Sheet",
 
@@ -253,6 +260,8 @@ const LABELS: Record<string, string | null> = {
   editWalls: "Change Wall or opening",
   drawZone: "Add Zone",
   drawZoneDivider: "Zone divider",
+  drawMatchLine: "Draw match line",
+  setMatchLineTarget: "Change match line Sheet",
   offsetLine: "Offset Line",
   filletLines: "Fillet",
   chamferLines: "Chamfer",
@@ -332,6 +341,7 @@ const LABELS: Record<string, string | null> = {
   copyLibraryTypical: "Add Typical from the library",
   editTypical: "Edit Typical",
   editTypicalWiring: "Edit terminals",
+  setTypicalWiring: "Replace the wiring",
   setTypicalCode: "Renumber Typical",
   renumberTypicals: "Renumber Typicals",
   deleteTypical: "Delete Typical",

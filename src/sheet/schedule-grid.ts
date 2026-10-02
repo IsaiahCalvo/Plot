@@ -2,7 +2,7 @@ import jspreadsheet from "jspreadsheet-ce";
 import "jsuites/dist/jsuites.css";
 import "jspreadsheet-ce/dist/jspreadsheet.css";
 import type { OpenScheduleKind, PlotDocument } from "../document/model.ts";
-import { gridViewOf, planGridPaste, type GridEdit, type GridPastePlan, type GridView } from "./schedule-grid-map.ts";
+import { deviceOfGridRow, gridViewOf, planGridPaste, type GridEdit, type GridPastePlan, type GridView } from "./schedule-grid-map.ts";
 import { installGridKeys, type GridKeyTarget } from "./schedule-grid-keys.ts";
 import { tileWords } from "./stencil.ts";
 import { selectedDeviceIds } from "../document/select.ts";
@@ -315,7 +315,8 @@ function create(input: { document: PlotDocument; kind: OpenScheduleKind; view: G
       focusSink();
       if (!state || state.syncing || !origin || y1 !== y2) return;
       const target = state;
-      const deviceId = target.ids[y1];
+      // A schedule with several rows per Device ("id#2") finds the Device itself.
+      const deviceId = deviceOfGridRow(target.ids[y1]);
       if (!deviceId || deviceId === target.linked) return;
       window.clearTimeout(pickTimer);
       // Arrowing down the rows walks the plan with them, after the key settles.

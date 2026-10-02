@@ -1,0 +1,92 @@
+import { closetsOf } from "../document/wall-fields/closets.ts";
+import { closetGear } from "../document/wall-fields/gear.ts";
+import { esc, sheetHost } from "./sheet-manage.ts";
+import { floatBeside } from "../shell/float.ts";
+
+/**
+ * Double-click a closet's column on a G Sheet: a small card with the two
+ * things only he knows (decisions 1 and 5). Is the wall new plywood Plot can
+ * lay out, or an existing wall nobody has measured? Who furnishes the rack,
+ * switches, UPS and PDU? It also lists what Plot wants him to check. Each
+ * change is one undo step and the Sheet redraws at once.
+ */
+
+let closeOpen: (() => void) | null = null;
+
+export function closeClosetCard(): boolean {
+  if (!closeOpen) return false;
+  closeOpen();
+  return true;
+}
+
+function cardHtml(key: string): string | null {
+  const doc = sheetHost.peek()?.document();
+  if (!doc) return null;
+  const closets = closetsOf(doc);
+  const closet = closets.find((c) => c.key === key);
+  if (!closet) return null;
+  const gear = closetGear(doc, closet, closets.length);
+  const wall = closet.setting.wall ?? "new";
+  const net = closet.setting.network ?? "edc";
+  const opt = (value: string, on: string, words: string) => `<option value="${value}" ${value === on ? "selected" : ""}>${esc(words)}</option>`;
+  const count = closet.field.length;
+  const checks = gear.warnings.length
+    ? `<p class="closet-card-sub">Check these:</p><ul class="closet-card-checks">${gear.warnings.map((w) => `<li>${esc(w)}</li>`).join("")}</ul>`
+    : `<p class="closet-card-sub">Nothing to check.</p>`;
+  return `
+    <p class="popover-head">${esc(closet.name)}</p>
+    <p class="closet-card-sub">Floor ${closet.floor}. ${count === 1 ? "1 Device homes" : `${count} Devices home`} here.</p>
+    <label class="menu-field"><span>Wall</span><select data-closet-wall aria-label="Wall">${opt("new", wall, "New plywood, Plot lays it out")}${opt("existing", wall, "Existing wall, field verify")}</select></label>
+    <label class="menu-field"><span>Rack, switches, UPS and PDU</span><select data-closet-network aria-label="Who furnishes the network gear">${opt("edc", net, "By EDC")}${opt("others", net, "By others")}</select></label>
+    ${checks}
+    <div class="sheet-add-actions"><button type="button" class="p-btn is-primary" data-closet-done>Done</button></div>`;
+}
+
+export function openClosetCard(key: string, at: { x: number; y: number }): void {
+  closeClosetCard();
+  const host = sheetHost.peek();
+  const html = cardHtml(key);
+  if (!host || !html) return;
+  const card = document.createElement("form");
+  card.className = "popover sheet-add closet-card";
+  card.dataset.closetCard = key;
+  card.setAttribute("aria-label", "Closet settings");
+  card.innerHTML = html;
+  document.body.append(card);
+  floatBeside(card, at, { placement: "bottom-start", gap: 6 });
+  const send = (patch: { wall?: "new" | "existing"; network?: "edc" | "others" }, words: string): void => {
+    host.run([{ type: "setClosetSetting", closetKey: key, ...patch }], "Closet setting", words);
+    const next = cardHtml(key);
+    if (next) card.innerHTML = next;
+    bind();
+  };
+  const bind = (): void => {
+    card.querySelector<HTMLSelectElement>("[data-closet-wall]")?.addEventListener("change", (event) => {
+      const value = (event.target as HTMLSelectElement).value === "existing" ? "existing" : "new";
+      send({ wall: value }, value === "existing" ? "The wall prints as existing conditions" : "Plot lays out the wall");
+    });
+    card.querySelector<HTMLSelectElement>("[data-closet-network]")?.addEventListener("change", (event) => {
+      const value = (event.target as HTMLSelectElement).value === "others" ? "others" : "edc";
+      send({ network: value }, value === "others" ? "The network gear is by others" : "The network gear is by EDC");
+    });
+    card.querySelector("[data-closet-done]")?.addEventListener("click", close);
+  };
+  const away = (event: Event): void => {
+    if (event.target instanceof Node && card.contains(event.target)) return;
+    close();
+  };
+  const close = (): void => {
+    card.remove();
+    closeOpen = null;
+    window.removeEventListener("pointerdown", away, true);
+  };
+  closeOpen = close;
+  window.addEventListener("pointerdown", away, true);
+  card.addEventListener("submit", (event) => { event.preventDefault(); close(); });
+  card.addEventListener("keydown", (event) => {
+    event.stopPropagation();
+    if (event.key === "Escape") { event.preventDefault(); close(); }
+  });
+  bind();
+  card.querySelector<HTMLSelectElement>("[data-closet-wall]")?.focus({ preventScroll: true });
+}

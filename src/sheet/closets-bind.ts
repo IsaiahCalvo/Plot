@@ -1,0 +1,152 @@
+import type { ClosetAction as RiserAction } from "../document/closet-actions.ts";
+import type { LinkAction } from "../document/links/actions.ts";
+import { closetPlanOf, RISER_SYSTEMS, type RiserSystem } from "../document/closets.ts";
+import { parseCableText } from "../document/device-links.ts";
+import { cableTypeByCode, defaultCableTypes } from "../document/cable-types.ts";
+import type { PlotDocument, Sheet } from "../document/model.ts";
+import { selectedDeviceIds } from "../document/select.ts";
+import { saveState } from "../shell/contracts.ts";
+import { panelAction } from "../shell/selection-panel.ts";
+
+/**
+ * The Closets panel's wiring, delegated once on the document so a repaint
+ * never loses a listener. A field commits on change (Enter or leaving it);
+ * a refusal says why under the field and keeps what he typed.
+ */
+
+/** The riser's own actions, or model-linking's closet actions (add, edit, delete, floor rule, override). */
+type ClosetAction = RiserAction | LinkAction;
+
+let current: { document: PlotDocument; sheet: Sheet | null } | null = null;
+
+export function rememberClosetsDocument(document: PlotDocument, sheet: Sheet | null): void {
+  current = { document, sheet };
+}
+
+function send(action: ClosetAction, done: string): string | null {
+  const sender = panelAction.peek();
+  if (!sender || saveState.get() === "readonly") return "This job is open read-only";
+  const refused = sender(action, done, true);
+  return typeof refused === "string" ? refused : null;
+}
+
+function showError(field: HTMLElement, why: string): void {
+  const holder = field.closest(".clo-row, .clo-bb-row, .clo-floor-row") ?? field.parentElement;
+  holder?.parentElement?.querySelectorAll(".pp-error[data-cl-error]").forEach((node) => node.remove());
+  const note = document.createElement("p");
+  note.className = "pp-error";
+  note.dataset.clError = "";
+  note.setAttribute("role", "alert");
+  note.textContent = why.endsWith(".") ? why : `${why}.`;
+  holder?.after(note);
+  field.setAttribute("aria-invalid", "true");
+  field.addEventListener("input", () => {
+    note.remove();
+    field.removeAttribute("aria-invalid");
+  }, { once: true });
+}
+
+function sendFrom(field: HTMLElement, action: ClosetAction, done: string): void {
+  const value = field instanceof HTMLInputElement ? field.value : null;
+  const key = field.dataset.clKey;
+  const refused = send(action, done);
+  if (!refused) return;
+  // The repaint rebuilt the pane: put his text back and say why there.
+  const again = (key && document.querySelector<HTMLElement>(`[data-closets-pane] [data-cl-key="${CSS.escape(key)}"]`)) || field;
+  if (again instanceof HTMLInputElement && value !== null) again.value = value;
+  showError(again, refused);
+  again.focus();
+}
+
+function fieldAction(field: HTMLInputElement | HTMLSelectElement): { action: ClosetAction; done: string } | null {
+  const doc = current?.document;
+  if (!doc) return null;
+  const value = field.value;
+  const data = field.dataset;
+  if (data.clCloset && data.clField) {
+    const closetId = data.clCloset;
+    if (data.clField === "floor") return { action: { type: "editCloset", closetId, patch: { buildingFloor: Number(value) } }, done: "Closet floor changed" };
+    if (data.clField === "contents") return { action: { type: "editCloset", closetId, patch: { contents: value.split(/[,;\n]/) } }, done: "Closet changed" };
+    return { action: { type: "editCloset", closetId, patch: { [data.clField]: value } }, done: "Closet changed" };
+  }
+  if (data.clBb && data.clBbField === "to") return { action: { type: "editBackbone", backboneId: data.clBb, toClosetId: value }, done: "Backbone changed" };
+  if (data.clBb && data.clBbField === "cables") {
+    // An older job may lack a standard EDC code (A4, N2): bring it in from the EDC list.
+    const known = [...doc.cableTypes, ...defaultCableTypes().filter((type) => !cableTypeByCode(doc.cableTypes, type.code))];
+    const spec = parseCableText(value, known);
+    if (spec.kind === "list") {
+      for (const item of spec.items) {
+        const type = known.find((one) => one.id === item.cableTypeId)!;
+        if (!doc.cableTypes.some((one) => one.id === type.id)) {
+          const { id: _id, ...rest } = type;
+          panelAction.peek()?.({ type: "addCableType", cableType: { ...rest, id: type.id } }, `Cable ${type.code} added`, true);
+        }
+      }
+    }
+    if (spec.kind !== "list" && spec.kind !== "blank") throw new Error("Type the cable codes, like N1 or (2)N1, A4");
+    return { action: { type: "editBackbone", backboneId: data.clBb, cables: spec.kind === "list" ? spec.items : [] }, done: "Backbone cables changed" };
+  }
+  if (data.clFloor) {
+    const [building, floor] = [data.clFloor.slice(0, data.clFloor.lastIndexOf("|")), Number(data.clFloor.slice(data.clFloor.lastIndexOf("|") + 1))];
+    return { action: { type: "setFloorRule", building, buildingFloor: floor, closetId: value || null }, done: value ? "Floor sent to that closet" : "Floor back to the nearest closet" };
+  }
+  if (data.clSheet) return { action: { type: "setSheetBuilding", sheetId: data.clSheet, building: value }, done: "Building set" };
+  if (field.hasAttribute("data-cl-send") && value) {
+    return { action: { type: "setHomeCloset", deviceIds: selectedDeviceIds(doc.selection), closetId: value }, done: "Sent to that closet" };
+  }
+  if (data.clSystem) {
+    const boxes = [...document.querySelectorAll<HTMLInputElement>("[data-closets-pane] [data-cl-system]")];
+    const hidden = RISER_SYSTEMS.filter((system) => boxes.some((box) => box.dataset.clSystem === system && !box.checked)) as RiserSystem[];
+    return { action: { type: "setRiserSystems", hidden }, done: "Riser filter changed" };
+  }
+  return null;
+}
+
+function onChange(event: Event): void {
+  const field = event.target;
+  if (!(field instanceof HTMLInputElement || field instanceof HTMLSelectElement) || !field.closest("[data-closets-pane]")) return;
+  if (field instanceof HTMLInputElement && field.type !== "checkbox" && field.value === field.dataset.was) return;
+  try {
+    const made = fieldAction(field);
+    if (made) sendFrom(field, made.action, made.done);
+  } catch (error) {
+    showError(field, error instanceof Error ? error.message : "Plot can't make that change");
+  }
+}
+
+function onClick(event: MouseEvent): void {
+  const target = event.target instanceof Element ? event.target.closest<HTMLElement>("[data-closets-pane] button") : null;
+  const doc = current?.document;
+  if (!target || !doc || (target as HTMLButtonElement).disabled) return;
+  const data = target.dataset;
+  const plan = closetPlanOf(doc);
+  let made: { action: ClosetAction; done: string } | null = null;
+  if (target.hasAttribute("data-cl-add")) {
+    const sheet = current?.sheet;
+    made = { action: { type: "addCloset", closet: { buildingFloor: sheet?.buildingFloor ?? 1, building: sheet?.building ?? "" } }, done: "Closet added" };
+  } else if (data.clMain) made = { action: { type: "setMainCloset", closetId: data.clMain }, done: "Main closet set" };
+  else if (data.clDelete) made = { action: { type: "deleteCloset", closetId: data.clDelete }, done: "Closet deleted" };
+  else if (data.clBbDelete) made = { action: { type: "deleteBackbone", backboneId: data.clBbDelete }, done: "Backbone deleted" };
+  else if (data.clBbAdd) {
+    const to = plan.closets.find((closet) => closet.id === plan.mainId && closet.id !== data.clBbAdd) ?? plan.closets.find((closet) => closet.id !== data.clBbAdd);
+    if (to) made = { action: { type: "addBackbone", fromClosetId: data.clBbAdd, toClosetId: to.id }, done: "Backbone added" };
+  } else if (target.hasAttribute("data-cl-clear")) {
+    made = { action: { type: "setHomeCloset", deviceIds: selectedDeviceIds(doc.selection), closetId: null }, done: "Back to the floor rule" };
+  }
+  if (!made) return;
+  event.preventDefault();
+  const refused = send(made.action, made.done);
+  if (refused) showError(target, refused);
+}
+
+export function bindClosetsPanel(): void {
+  document.addEventListener("change", onChange);
+  document.addEventListener("click", onClick);
+  document.addEventListener("keydown", (event) => {
+    const field = event.target;
+    if (event.key === "Enter" && field instanceof HTMLInputElement && field.closest("[data-closets-pane]") && field.type !== "checkbox") {
+      event.preventDefault();
+      field.dispatchEvent(new Event("change", { bubbles: true }));
+    }
+  });
+}

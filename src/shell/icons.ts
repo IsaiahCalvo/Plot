@@ -17,7 +17,7 @@ export type IconName =
   | "search" | "chev" | "chevs" | "plus" | "minus" | "more" | "ruler" | "file" | "sheet"
   | "save" | "warn" | "trash" | "folder" | "menu" | "x" | "check" | "enter" | "caret" | "keyboard" | "info" | "grip"
   | EditIconName
-  | "opening" | "zone" | "divider" | "flip" | "renumber" | "history" | "list" | "typical" | "route";
+  | "opening" | "zone" | "divider" | "matchline" | "flip" | "renumber" | "history" | "list" | "typical" | "route" | "network";
 
 const SYMBOLS: Readonly<Record<IconName, string>> = {
   plot: `<rect x="3" y="3" width="18" height="18" rx="1"/><path d="M3 15h9V3"/>`,
@@ -36,6 +36,8 @@ const SYMBOLS: Readonly<Record<IconName, string>> = {
   zone: `<path d="M5 3a2 2 0 0 0-2 2"/><path d="M19 3a2 2 0 0 1 2 2"/><path d="M21 19a2 2 0 0 1-2 2"/><path d="M5 21a2 2 0 0 1-2-2"/><path d="M9 3h1"/><path d="M9 21h1"/><path d="M14 3h1"/><path d="M14 21h1"/><path d="M3 9v1"/><path d="M21 9v1"/><path d="M3 14v1"/><path d="M21 14v1"/>`,
   // Lucide square-split-horizontal, for Rayon's Zone divider: one room, split in two.
   divider: `<path d="M8 19H5c-1 0-2-1-2-2V7c0-1 1-2 2-2h3"/><path d="M16 5h3c1 0 2 1 2 2v10c0 1-1 2-2 2h-3"/><path d="M12 4v16"/>`,
+  // Lucide unfold-vertical: a dashed line the plan carries on past, for the Match line.
+  matchline: `<path d="M12 22v-6"/><path d="M12 8V2"/><path d="M4 12H2"/><path d="M10 12H8"/><path d="M16 12h-2"/><path d="M22 12h-2"/><path d="m15 19-3 3-3-3"/><path d="m15 5-3-3-3 3"/>`,
   flip: `<path d="m3 7 5 5-5 5V7"/><path d="m21 7-5 5 5 5V7"/><path d="M12 20v2"/><path d="M12 14v2"/><path d="M12 8v2"/><path d="M12 2v2"/>`,
   wall: `<path d="M4 18 16 6"/><path d="M8 20 20 8"/>`,
   offset: `<path d="M4 16 14 6"/><path d="M10 18 20 8"/>`,
@@ -103,6 +105,8 @@ const SYMBOLS: Readonly<Record<IconName, string>> = {
   info: `<circle cx="12" cy="12" r="9"/><path d="M12 16v-4"/><path d="M12 8h.01"/>`,
   // Lucide route, for tracing a wire's circuit end to end.
   route: `<circle cx="6" cy="19" r="3"/><path d="M9 19h8.5a3.5 3.5 0 0 0 0-7h-11a3.5 3.5 0 0 1 0-7H15"/><circle cx="18" cy="5" r="3"/>`,
+  // Lucide network, for the Closets panel: the closets and the cables between them.
+  network: `<rect x="16" y="16" width="6" height="6" rx="1"/><rect x="2" y="16" width="6" height="6" rx="1"/><rect x="9" y="2" width="6" height="6" rx="1"/><path d="M5 16v-3a1 1 0 0 1 1-1h12a1 1 0 0 1 1 1v3"/><path d="M12 12V8"/>`,
   ...EDIT_SYMBOLS,
 };
 

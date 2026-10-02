@@ -2,8 +2,14 @@ import type { PlotDocument, PatchingTableStyle, PrintScope } from "../document/m
 import { issuedSheets } from "../document/print.ts";
 import { titleBlockOverflows, type TitleOverflow } from "../document/title-block-fit.ts";
 import { createSlot } from "../shell/store.ts";
+import { modelProblems } from "../document/links/document.ts";
+import type { ModelFinding } from "../document/links/index.ts";
+import { findingHtml } from "./links-panel.ts";
 import { ipDevicesOf, isPatchingSheet } from "../document/patching.ts";
 import { networkCellProblem } from "./schedule-link.ts";
+import { setWarnings, setWarningText, type SetWarning } from "../document/issue-checks.ts";
+import { bindRecordToggle, readRecordFields, recordDefaults, recordHtml, type RecordFields } from "./print-issue-record.ts";
+import { panelJob, type PanelFinding } from "../document/panel-layout/index.ts";
 import { tbdTypicals, tbdTypicalText, tbdWarnings, tbdWarningText, type TbdTypical, type TbdWarning } from "../document/typical-issue.ts";
 
 /** main.ts fills this: close Issue, open the Device's Sheet with it picked. */
@@ -11,6 +17,9 @@ export const showTbdDevice = createSlot<(deviceId: string) => void>("showTbdDevi
 
 /** main.ts fills this: close Issue, open that Sheet in Title block mode on the field. */
 export const showTitleField = createSlot<(sheetId: string, field: string) => void>("showTitleField");
+
+/** main.ts fills this: close Issue, open that Sheet. */
+export const showIssueSheet = createSlot<(sheetId: string) => void>("showIssueSheet");
 
 /** main.ts fills this: close Issue, open the Patching Schedule on that Device's row. */
 export const showPatchingRow = createSlot<(deviceId: string) => void>("showPatchingRow");
@@ -49,7 +58,7 @@ function escapeAttr(value: string): string {
   return value.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll('"', "&quot;");
 }
 
-export type PrintPrompt = {
+export type PrintPrompt = Partial<RecordFields> & {
   readonly kind: "all" | "range";
   readonly from: string;
   readonly to: string;
@@ -69,6 +78,12 @@ export type PrintPrompt = {
   readonly tbd?: readonly TbdWarning[];
   /** Typicals in the set with no drawing yet: their columns print "Typical to be issued". */
   readonly tbdTypicals?: readonly TbdTypical[];
+  /** The model checker's problems: ids that point at nothing, cables not landed, ports taken. */
+  readonly links?: readonly ModelFinding[];
+  /** Unplaced Devices, plans with no scale, a blank Systems Description. */
+  readonly sets?: readonly SetWarning[];
+  /** The circuit checker over the panel side: ports, landings, shared outputs, supply budgets. */
+  readonly panels?: readonly PanelFinding[];
 };
 
 export function printPromptFrom(document: PlotDocument): PrintPrompt {
@@ -90,6 +105,10 @@ export function printPromptFrom(document: PlotDocument): PrintPrompt {
     network: networkWarnings(document),
     tbd: tbdWarnings(document),
     tbdTypicals: tbdTypicals(document),
+    links: modelProblems(document),
+    sets: setWarnings(document),
+    ...recordDefaults(document),
+    panels: panelJob(document).findings,
   };
 }
 
@@ -116,6 +135,27 @@ function networkHtml(prompt: PrintPrompt): string {
   return `<div class="print-warn" role="alert"><p class="p-group">Patching Schedule</p><ul>${rows}${tail}</ul></div>`;
 }
 
+/** The model checker's problems, the first five; the Links pane lists them all. */
+function linksHtml(prompt: PrintPrompt): string {
+  const list = prompt.links ?? [];
+  if (list.length === 0) return "";
+  const shown = list.slice(0, 5);
+  const more = list.length - shown.length;
+  const rows = shown
+    .map((item) => `<li><span>${findingHtml(item.text)}</span>${item.deviceId ? ` <button type="button" class="p-link" data-print-tbd="${escapeAttr(item.deviceId)}">Show me</button>` : ""}</li>`)
+    .join("");
+  const tail = more > 0 ? `<li><span>and ${more} more in the Links pane.</span></li>` : "";
+  return `<div class="print-warn" role="alert" data-print-links><p class="p-group">${list.length} link problem${list.length === 1 ? "" : "s"}</p><ul>${rows}${tail}</ul></div>`;
+}
+
+/** Panel-side circuit findings, so a panel that cannot power its doors never goes out unseen. */
+function panelsHtml(prompt: PrintPrompt): string {
+  const list = prompt.panels ?? [];
+  if (list.length === 0) return "";
+  const rows = list.map((item) => `<li data-print-panel="${escapeAttr(item.panel)}"><span>${escapeAttr(item.panel)}: ${escapeAttr(item.text)}</span></li>`).join("");
+  return `<div class="print-warn is-tbd" role="alert" data-print-panels><p class="p-group">Panel layouts: ${list.length} to fix</p><ul class="print-tbd-list">${rows}</ul></div>`;
+}
+
 /** Every TBD, listed before the set goes out; a long list scrolls in the scroll component. */
 function tbdHtml(prompt: PrintPrompt): string {
   const list = prompt.tbd ?? [];
@@ -129,6 +169,20 @@ function tbdHtml(prompt: PrintPrompt): string {
   const pending = `${typicals.length} Typical${typicals.length === 1 ? "" : "s"} to be issued`;
   const count = list.length === 0 ? pending : typicals.length === 0 ? devices : `${devices}; ${pending}`;
   return `<div class="print-warn is-tbd" role="alert" data-print-tbd-list><p class="p-group">${count}</p><ul class="print-tbd-list">${rows}</ul></div>`;
+}
+
+/** Gaps in the set itself, each with the way to it. Unplaced Devices wait in the Stencil. */
+function setHtml(prompt: PrintPrompt): string {
+  const list = prompt.sets ?? [];
+  if (list.length === 0) return "";
+  const show = (item: SetWarning): string =>
+    item.kind === "noScale"
+      ? ` <button type="button" class="p-link" data-print-sheet="${escapeAttr(item.sheetId)}">Show me</button>`
+      : item.kind === "noSystems"
+        ? ` <button type="button" class="p-link" data-print-show="${escapeAttr(item.sheetId)}" data-print-field="systemsDescription">Show me</button>`
+        : "";
+  const rows = list.map((item) => `<li><span>${escapeAttr(setWarningText(item))}</span>${show(item)}</li>`).join("");
+  return `<div class="print-warn" role="alert" data-print-set-list><p class="p-group">Sheets</p><ul>${rows}</ul></div>`;
 }
 
 export function styleFromPrompt(prompt: PrintPrompt): Partial<PatchingTableStyle> {
@@ -224,9 +278,13 @@ export function renderPrintDialogHtml(prompt: PrintPrompt, busy = false): string
               </span>
             </div>
           </div>
+          ${setHtml(prompt)}
+          ${prompt.revNumber !== undefined ? recordHtml(prompt as RecordFields, disabled) : ""}
           ${overflowHtml(prompt)}
           ${networkHtml(prompt)}
+          ${panelsHtml(prompt)}
           ${tbdHtml(prompt)}
+          ${linksHtml(prompt)}
           <details class="print-advanced p-disclosure" ${advancedOpen ? "open" : ""}>
             <summary>Advanced</summary>
             <div class="print-style"><p class="p-group">Patching table</p>${styleRows}</div>
@@ -257,7 +315,7 @@ function readFields(root: ParentNode): Partial<PrintPrompt> {
     const value = read(`[${field.attr}]`);
     if (value !== undefined) patch[field.key] = value;
   }
-  return patch as Partial<PrintPrompt>;
+  return { ...patch, ...readRecordFields(root) } as Partial<PrintPrompt>;
 }
 
 /**
@@ -290,6 +348,12 @@ export function bindPrintDialog(input: {
       showTitleField.peek()?.(button.dataset.printShow ?? "", button.dataset.printField ?? "");
     }),
   );
+  dialog.querySelectorAll<HTMLElement>("[data-print-sheet]").forEach((button) =>
+    button.addEventListener("click", () => {
+      input.onCancel();
+      showIssueSheet.peek()?.(button.dataset.printSheet ?? "");
+    }),
+  );
   dialog.querySelectorAll<HTMLElement>("[data-print-network]").forEach((button) =>
     button.addEventListener("click", () => {
       input.onCancel();
@@ -302,6 +366,7 @@ export function bindPrintDialog(input: {
       showTbdDevice.peek()?.(button.dataset.printTbd ?? "");
     }),
   );
+  bindRecordToggle(dialog);
   const box = dialog.querySelector<HTMLElement>(".dialog");
   if (box && !box.contains(document.activeElement)) {
     box.focus({ preventScroll: true });

@@ -1,4 +1,4 @@
-import { drawingNumber, emptyTitleBlock, emptyViewport, sheetTemplateOf, viewportBoxInches, type Sheet } from "./sheet.ts";
+import { drawingNumber, emptyTitleBlock, emptyViewport, sheetTemplateOf, titleSourceSheet, viewportBoxInches, withSetWideTitle, type Sheet, type TitleBlock } from "./sheet.ts";
 import { EDC_ARCH_D_TEMPLATE } from "./template.ts";
 import { deviceField, emptyDevicePatch, findBlock, findCategory, isIpBlock, isIpDevice, withDeviceField, type Block, type Device, type DevicePatch, type Stencil } from "./device.ts";
 import { createUnplacedFromExcel } from "./schedule.ts";
@@ -417,17 +417,16 @@ export function rowsOnPatchingSheet(
   return rows.slice(start, start + take);
 }
 
-function makePatchingSheet(input: { id: string; name: string; projectName: string; existing?: Sheet }): Sheet {
+function makePatchingSheet(input: { id: string; name: string; projectName: string; existing?: Sheet; titleFrom?: TitleBlock }): Sheet {
   const generated: Sheet = {
     id: input.id,
     name: input.name,
     kind: "schedule",
     template: sheetTemplateOf(EDC_ARCH_D_TEMPLATE),
-    titleBlock: emptyTitleBlock({
-      projectName: input.projectName,
-      drawingTitle: input.name,
-      template: EDC_ARCH_D_TEMPLATE,
-    }),
+    titleBlock: withSetWideTitle(
+      emptyTitleBlock({ projectName: input.projectName, drawingTitle: input.name, template: EDC_ARCH_D_TEMPLATE }),
+      input.titleFrom,
+    ),
     viewport: emptyViewport(),
     buildingFloor: 1,
     notes: null,
@@ -479,6 +478,7 @@ export function buildPatchingScheduleOn(input: {
 }): PatchingSection[] {
   const sizes = patchingSheetSizes(ipDevicesOf(input).length);
   const existing = existingPatchingSheets(input.sections);
+  const titleFrom = titleSourceSheet(input)?.titleBlock;
   const generated = sizes.map((_size, index) => {
     const id = patchingSheetId(index);
     const name =
@@ -488,6 +488,7 @@ export function buildPatchingScheduleOn(input: {
       name,
       projectName: input.projectName,
       existing: existing.get(id),
+      titleFrom,
     });
   });
   return input.sections.map((section) => {

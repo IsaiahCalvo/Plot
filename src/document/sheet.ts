@@ -2,6 +2,7 @@ import type { SheetLayerState } from "./layers.ts";
 import type { Marker, NotesFrame } from "./notes.ts";
 import type { SheetTable } from "./sheet-table.ts";
 import type { SheetView } from "./sheet-view.ts";
+import type { Pathway } from "./pathways.ts";
 import type { Shape } from "./shapes.ts";
 import { EDC_ARCH_D_TEMPLATE, type PaperSize, type Template } from "./template.ts";
 import type { Underlay } from "./underlay.ts";
@@ -10,10 +11,12 @@ export const AUTHORED_SHEET_KINDS = [
   "cover",
   "key",
   "legend",
+  "drawingList",
   "plan",
   "typical",
   "detail",
   "schedule",
+  "riser",
 ] as const;
 
 export const EXCLUDED_SHEET_KINDS = ["transmittal", "cutSheet", "attachment"] as const;
@@ -61,12 +64,16 @@ export type Sheet = {
   readonly titleBlock: TitleBlock;
   readonly viewport: Viewport;
   readonly buildingFloor: number;
+  /** The building on a campus job ("Gym"). Absent on a one-building job. */
+  readonly building?: string;
   readonly notes: NotesFrame | null;
   readonly sheetTable: SheetTable | null;
   readonly views: readonly SheetView[];
   readonly markers: readonly Marker[];
   readonly shapes: readonly Shape[];
   readonly layerStates: readonly SheetLayerState[];
+  /** Cable pathways (pathways.ts). Absent on a Sheet that has none, so old jobs read and save unchanged. */
+  readonly pathways?: readonly Pathway[];
 };
 
 export const TITLE_BLOCK_TEXT_FIELDS = [
@@ -130,6 +137,34 @@ export function emptyTitleBlock(input: {
   };
 }
 
+/** Title-block lines that read the same on every Sheet in a set. */
+export const SET_WIDE_TITLE_FIELDS = [
+  "systemsDescription",
+  "site",
+  "address",
+  "companyAddress",
+  "companyPhone",
+  "companySite",
+  "legalLine",
+] as const satisfies readonly TitleBlockTextField[];
+
+/**
+ * The Sheet a new one copies its set-wide lines from, so he types the site and
+ * address once: the first Sheet with any of them filled, else the first Sheet.
+ */
+export function titleSourceSheet(document: PlotLike): Sheet | undefined {
+  const sheets = authoredSheets(document);
+  return sheets.find((sheet) => sheet.titleBlock.systemsDescription || sheet.titleBlock.site || sheet.titleBlock.address) ?? sheets[0];
+}
+
+/** A fresh title block with the set-wide lines taken from another Sheet's. */
+export function withSetWideTitle(fresh: TitleBlock, from: TitleBlock | undefined): TitleBlock {
+  if (!from) return fresh;
+  const copied: Partial<Record<TitleBlockTextField, string>> = {};
+  for (const field of SET_WIDE_TITLE_FIELDS) copied[field] = from[field];
+  return { ...fresh, ...copied };
+}
+
 export function emptyViewport(): Viewport {
   return { drawingScale: null, underlay: null };
 }
@@ -173,8 +208,8 @@ export function titleBlockScaleLabel(sheet: Sheet): string {
   if (sheet.kind === "schedule") {
     return "";
   }
-  // Schneider's detail Sheets print "None": their details have no scale (typicals study).
-  if (sheet.kind === "detail") {
+  // Schneider's detail and front Sheets print "None": they have no scale (typicals and cover studies).
+  if (sheet.kind === "detail" || ((sheet.kind === "cover" || sheet.kind === "legend" || sheet.kind === "drawingList") && !sheet.viewport.underlay)) {
     return "None";
   }
   const label = drawingScaleLabel(sheet);

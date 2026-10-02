@@ -1,0 +1,113 @@
+/* --- Links: the model checker's findings (src/sheet/links-panel.ts) ------- */
+
+.lk {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-1);
+  padding: var(--sp-1) var(--sp-25) var(--sp-25);
+}
+
+.lk-summary {
+  margin: 0;
+  color: var(--ink-muted);
+  font: var(--weight-regular) var(--text-sm) / var(--lh-sm) var(--font-ui);
+}
+
+.lk-group {
+  margin: var(--sp-2) 0 0;
+  color: var(--ink-strong);
+  font: var(--weight-medium) var(--text-sm) / var(--lh-sm) var(--font-ui);
+}
+
+.lk-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-05);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.lk-row,
+.lk-ok {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--sp-15);
+  min-height: var(--h-control);
+  padding: var(--sp-1) var(--sp-05) var(--sp-1) var(--sp-2);
+  border-radius: var(--r-control);
+  font: var(--weight-regular) var(--text-sm) / var(--lh-sm) var(--font-ui);
+}
+
+.lk-row {
+  background: var(--warn-wash);
+  color: var(--warn);
+}
+
+.lk-row.is-note {
+  background: var(--fill);
+  color: var(--ink-muted);
+}
+
+.lk-row > svg,
+.lk-ok > svg {
+  flex: none;
+  margin-top: 2px;
+}
+
+.lk-row > span {
+  flex: 1;
+  min-width: 0;
+  color: var(--ink-strong);
+  overflow-wrap: anywhere;
+}
+
+.lk-show {
+  flex: none;
+  align-self: center;
+}
+
+.lk-ok {
+  padding-left: var(--sp-05);
+  color: var(--ok);
+}
+
+.lk-ok span {
+  color: var(--ink-muted);
+}
+
+.lk-body {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: var(--sp-1);
+  min-width: 0;
+}
+
+.lk-body > span {
+  color: var(--ink-strong);
+  overflow-wrap: anywhere;
+}
+
+.lk-land {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-1);
+  color: var(--ink-muted);
+}
+
+.lk-land .pp-select {
+  flex: 1;
+  min-width: 0;
+}
+
+.lk-port {
+  width: 72px;
+  height: var(--h-control);
+  padding: 0 var(--sp-1);
+  border: 1px solid var(--hairline-strong);
+  border-radius: var(--r-control);
+  background: var(--chrome);
+  color: var(--ink-strong);
+  font: inherit;
+}

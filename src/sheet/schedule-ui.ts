@@ -5,7 +5,9 @@ import {
   type ScheduleClashChoice,
   type ScheduleKind,
 } from "../document/model.ts";
-import { isOpenScheduleKind, scheduleRowsOf, scheduleTitle } from "../document/schedule.ts";
+import { isOpenScheduleKind, isReadOnlyScheduleKind, scheduleRowsOf, scheduleTitle, type ReadOnlyScheduleKind } from "../document/schedule.ts";
+import { SET_SCHEDULE_INFO, rowCount, setScheduleOf } from "../document/set-schedules/index.ts";
+import { printedKindOf, printedOnSheets, syncViewOf } from "./schedule-sync.ts";
 import { isPatchingField, isPatchingSheet, patchingRowsOf, type PatchingField } from "../document/patching.ts";
 
 function patchingOnSheets(document: PlotDocument): boolean {
@@ -56,6 +58,8 @@ const FIND_SVG = `<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle
 const WIDE_SVG = `<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 3h6v6"/><path d="M9 21H3v-6"/><path d="m21 3-7 7"/><path d="m3 21 7-7"/></svg>`;
 const MORE_SVG = `<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/></svg>`;
 const DOWN_SVG = `<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v12"/><path d="m7 11 5 5 5-5"/><path d="M5 20h14"/></svg>`;
+const CHECK_SVG = `<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>`;
+const ALERT_SVG = `<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/><path d="M12 9v4"/><path d="M12 17h.01"/></svg>`;
 const UP_SVG = `<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 16V4"/><path d="m7 9 5-5 5 5"/><path d="M5 20h14"/></svg>`;
 
 /**
@@ -70,12 +74,21 @@ function scheduleHeadHtml(input: {
   extra: readonly { attr: string; label: string }[];
   /** The Patching Schedule builds its own Sheets instead of a table on this one. */
   place?: { attr: string; label: string; title: string };
+  /** Read off the model: no Import, no paste, no typed rooms. */
+  readOnly?: boolean;
+  /** The sync check's one line, under the title. */
+  sync?: SyncView;
+  unit?: string;
 }): string {
   const place = input.place ?? { attr: "data-place-sheet-table", label: "Put on sheet", title: "Place this table on a Sheet" };
   const more = [
     { attr: "data-copy-schedule", label: "Copy as text" },
-    { attr: "data-paste-schedule", label: "Paste from Excel…" },
-    { attr: "data-fill-rooms", label: "Fill Locations from the plan" },
+    ...(input.readOnly
+      ? []
+      : [
+          { attr: "data-paste-schedule", label: "Paste from Excel…" },
+          { attr: "data-fill-rooms", label: "Fill Locations from the plan" },
+        ]),
     ...input.extra,
   ]
     .map((item) => `<button type="button" class="sc-menu-item" role="menuitem" ${item.attr}>${escapeAttr(item.label)}</button>`)
@@ -87,19 +100,19 @@ function scheduleHeadHtml(input: {
     { forward: ".schedule-card [data-open-find]", label: "Find…" },
     { forward: ".schedule-card [data-schedule-wide]", label: "Full width" },
     { forward: `.schedule-card .sc-place`, label: place.label },
-    { forward: ".schedule-card [data-import-pick]", label: "Import .xlsx…" },
+    ...(input.readOnly ? [] : [{ forward: ".schedule-card [data-import-pick]", label: "Import .xlsx…" }]),
   ]
     .map((item) => `<button type="button" class="sc-menu-item sc-menu-narrow" role="menuitem" data-forward="${escapeAttr(item.forward)}">${escapeAttr(item.label)}</button>`)
     .join("");
   return `
       <header class="sc-head">
-        <h2 class="sc-title" id="schedule-card-title">${TABLE_SVG}<span>${escapeAttr(input.title)}</span><span class="sc-count num">${input.count} row${input.count === 1 ? "" : "s"}</span></h2>
+        <h2 class="sc-title" id="schedule-card-title">${TABLE_SVG}<span>${escapeAttr(input.title)}</span><span class="sc-count num">${input.count} ${input.unit ?? "row"}${input.count === 1 ? "" : "s"}</span></h2>
         <div class="sc-actions">
           <button type="button" class="p-btn is-icon" data-open-find aria-label="Find a tag, room or IP" title="Find (Ctrl+F)">${FIND_SVG}</button>
           <button type="button" class="p-btn is-icon sc-wide-btn" data-schedule-wide aria-pressed="false" aria-label="Full width" title="Full width">${WIDE_SVG}</button>
           <button type="button" class="p-btn sc-place" ${place.attr} title="${escapeAttr(place.title)}">${escapeAttr(place.label)}</button>
-          <button type="button" class="p-btn" data-import-pick title="Update rows from an Excel file, matched by Tag">${UP_SVG}Import .xlsx</button>
-          <input type="file" hidden tabindex="-1" accept=".xlsx,.xls,.ods,.csv,.tsv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel,text/csv" data-import-schedule-xlsx />
+          ${input.readOnly ? "" : `<button type="button" class="p-btn" data-import-pick title="Update rows from an Excel file, matched by Tag">${UP_SVG}Import .xlsx</button>
+          <input type="file" hidden tabindex="-1" accept=".xlsx,.xls,.ods,.csv,.tsv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel,text/csv" data-import-schedule-xlsx />`}
           <button type="button" class="p-btn is-primary" data-export-schedule-xlsx title="Save this schedule as an Excel file">${DOWN_SVG}Export .xlsx</button>
           <details class="sc-more">
             <summary class="p-btn is-icon" aria-label="More schedule actions" title="More">${MORE_SVG}</summary>
@@ -108,7 +121,23 @@ function scheduleHeadHtml(input: {
           <span class="sc-sep" aria-hidden="true"></span>
           <button type="button" class="p-btn is-icon" data-close-schedule aria-label="Close the schedule" title="Close (Esc)">${CLOSE_SVG}</button>
         </div>
-      </header>`;
+      </header>
+      ${input.sync ? syncLineHtml(input.sync) : ""}`;
+}
+
+export type SyncView = { readonly line: string; readonly ok: boolean; readonly deviceId: string | null; readonly all: readonly string[] };
+
+/**
+ * The sync check's one line: green when the schedule matches the plan, amber
+ * when it does not, naming the first place. Clicking it finds that Device on
+ * the plan; hovering lists every place (set-schedules/sync.ts).
+ */
+function syncLineHtml(sync: SyncView): string {
+  const tip = sync.all.length > 1 ? sync.all.slice(0, 12).join("\n") + (sync.all.length > 12 ? `\nAnd ${sync.all.length - 12} more.` : "") : sync.line;
+  const find = sync.deviceId ? ` data-sync-device="${escapeAttr(sync.deviceId)}"` : "";
+  const tag = sync.deviceId ? "button" : "p";
+  const type = sync.deviceId ? ` type="button"` : "";
+  return `<${tag}${type} class="sc-sync ${sync.ok ? "is-ok" : "is-off"}" data-schedule-sync${find} title="${escapeAttr(tip)}">${sync.ok ? CHECK_SVG : ALERT_SVG}<span>${escapeAttr(sync.line)}</span></${tag}>`;
 }
 
 /**
@@ -118,11 +147,7 @@ function scheduleHeadHtml(input: {
  */
 export function renderSchedulesListHtml(input: { document: PlotDocument; open: OpenScheduleKind | null }): string {
   const subs = cardSubs(input.document);
-  const cards: readonly { kind: OpenScheduleKind; title: string; sub: string }[] = [
-    { kind: "camera", title: "Camera Schedule", sub: subs.camera },
-    { kind: "door", title: "Door Schedule", sub: subs.door },
-    { kind: "patching", title: "Patching Schedule", sub: subs.patching },
-  ];
+  const cards: readonly { kind: OpenScheduleKind; title: string; sub: string }[] = CARD_KINDS.map((kind) => ({ kind, title: CARD_TITLES[kind], sub: subs[kind] }));
   return `
     <div class="sc-list" data-schedule-list>
       ${cards
@@ -131,6 +156,7 @@ export function renderSchedulesListHtml(input: { document: PlotDocument; open: O
         <button type="button" class="sc-card" data-open-schedule="${card.kind}" aria-pressed="${input.open === card.kind}">
           <span class="sc-card-ic">${TABLE_SVG}</span>
           <span class="sc-card-text"><span class="sc-card-title">${card.title}</span><span class="sc-card-sub num">${card.sub}</span></span>
+          ${cardSyncHtml(input.document, card.kind)}
         </button>`,
         )
         .join("")}
@@ -144,18 +170,45 @@ export function renderSchedulesListHtml(input: { document: PlotDocument; open: O
  */
 let subsCache: { key: readonly unknown[]; subs: CardSubs } | null = null;
 
-type CardSubs = { camera: string; door: string; patching: string };
+const CARD_KINDS = ["camera", "door", "patching", "access", "cable", "av", "bom"] as const satisfies readonly OpenScheduleKind[];
+
+const CARD_TITLES: { readonly [Kind in OpenScheduleKind]: string } = {
+  camera: "Camera Schedule",
+  door: "Door Schedule",
+  patching: "Patching Schedule",
+  access: "Access Point Schedule",
+  cable: "Cable Schedule",
+  av: "AV and Paging Schedule",
+  bom: "Device Count and BOM",
+};
+
+type CardSubs = { readonly [Kind in OpenScheduleKind]: string };
+
+/** The last sync check per card, worked out with the counts (off the edit's own frame). */
+let cardSync: Partial<Record<OpenScheduleKind, SyncView>> = {};
+
+/** A small mark on a card whose schedule disagrees with the plan; its title says where. */
+function cardSyncHtml(_document: PlotDocument, kind: OpenScheduleKind): string {
+  const sync = cardSync[kind];
+  const off = sync && !sync.ok;
+  return `<span class="sc-card-sync" data-card-sync ${off ? "" : "hidden"} title="${escapeAttr(sync?.line ?? "")}" aria-label="${escapeAttr(sync?.line ?? "")}">${ALERT_SVG}</span>`;
+}
 
 function subsKey(document: PlotDocument): readonly unknown[] {
-  return [document.devices, document.stencil, document.sections, document.layers];
+  return [document.devices, document.stencil, document.sections, document.layers, document.typicals, document.cableTypes, document.scheduleCopies];
 }
 
 function countSubs(document: PlotDocument): CardSubs {
-  const subs = {
+  const subs: CardSubs = {
     camera: plural(scheduleRowsOf(document, "camera").length, "camera"),
     door: doorCount(document),
     patching: plural(patchingRowsOf(document).length, "IP Device"),
+    access: plural(rowCount(setScheduleOf(document, "access")), "door"),
+    cable: plural(rowCount(setScheduleOf(document, "cable")), "cable"),
+    av: plural(rowCount(setScheduleOf(document, "av")), "device"),
+    bom: plural(document.devices.length, "Device"),
   };
+  cardSync = Object.fromEntries(CARD_KINDS.map((kind) => [kind, syncViewOf(document, kind)]));
   subsCache = { key: subsKey(document), subs };
   return subs;
 }
@@ -176,9 +229,16 @@ function countSoon(document: PlotDocument): void {
     subsWaiting = null;
     if (!next) return;
     const subs = countSubs(next);
-    for (const kind of ["camera", "door", "patching"] as const) {
+    for (const kind of CARD_KINDS) {
       const node = globalThis.document.querySelector(`[data-open-schedule="${kind}"] .sc-card-sub`);
       if (node && node.textContent !== subs[kind]) node.textContent = subs[kind];
+      const mark = globalThis.document.querySelector<HTMLElement>(`[data-open-schedule="${kind}"] [data-card-sync]`);
+      const sync = cardSync[kind];
+      if (mark && sync) {
+        mark.hidden = sync.ok;
+        mark.title = sync.line;
+        mark.setAttribute("aria-label", sync.line);
+      }
     }
   }, 120);
 }
@@ -227,7 +287,9 @@ export function renderScheduleNavHtml(input: { scheduleView: OpenScheduleKind | 
  */
 function gridSlotHtml(input: { kind: OpenScheduleKind; empty: string; rows: number }): string {
   const doors = input.kind === "door" ? " Plot makes one door from a Door Block, readers, contacts and REX that sit within 3 ft of each other or of a drawn door. A lone reader and contact within 6 ft also make one door (a pair of doors)." : "";
-  const hint = `<p class="sc-grid-hint" data-schedule-hint>Arrows, Tab and Enter move. Type to replace, F2 to edit. Paste a block from Excel. Click a header arrow to sort. Pick a row to find its Device on the plan.${doors}</p>`;
+  const hint = isReadOnlyScheduleKind(input.kind)
+    ? `<p class="sc-grid-hint" data-schedule-hint>Plot fills this table from the plan, the Typicals and the cables. To change a row, change those. Pick a row to find its Device on the plan.</p>`
+    : `<p class="sc-grid-hint" data-schedule-hint>Arrows, Tab and Enter move. Type to replace, F2 to edit. Paste a block from Excel. Click a header arrow to sort. Pick a row to find its Device on the plan.${doors}</p>`;
   return `
       <div class="schedule-table-wrap sc-wrap" data-schedule-grid-wrap>
         ${input.rows === 0 ? `<div class="sc-empty-row">${input.empty}</div>` : `<div class="sc-grid-slot" data-schedule-grid-slot="${input.kind}"></div>`}
@@ -245,7 +307,13 @@ function renderCameraDoorScheduleHtml(input: {
   const empty = `<p class="empty-note" data-schedule-empty>No ${input.kind === "camera" ? "camera" : "door"} Devices yet. Drag a Block onto the Sheet, or paste rows from Excel.</p>`;
   return `
     <section class="schedule schedule-card" data-schedule="${input.kind}" aria-labelledby="schedule-card-title">
-      ${scheduleHeadHtml({ title, count: rows.length, extra: [] })}
+      ${scheduleHeadHtml({
+        title,
+        count: rows.length,
+        extra: [{ attr: "data-place-sheet-table", label: "Show as a table on this Sheet" }],
+        place: putOnSheets(input.document, input.kind),
+        sync: syncViewOf(input.document, input.kind),
+      })}
       ${gridSlotHtml({ kind: input.kind, empty, rows: rows.length })}
     </section>`;
 }
@@ -261,6 +329,7 @@ function renderPatchingScheduleHtml(input: {
       ${scheduleHeadHtml({
         title: "Patching Schedule",
         count: rows.length,
+        sync: syncViewOf(input.document, "patching"),
         extra: [{ attr: "data-apply-job-patching", label: "Apply the job's Excel" }],
         place: patchingOnSheets(input.document)
           ? { attr: "data-show-patching-sheet", label: "Update Sheets", title: "Refresh the Patching Schedule Sheets (PS1…) in the issued set" }
@@ -270,6 +339,39 @@ function renderPatchingScheduleHtml(input: {
     </section>`;
 }
 
+/** The card's Sheets button: build the printed schedule, or go to it once it is in the set. */
+function putOnSheets(document: PlotDocument, kind: OpenScheduleKind): { attr: string; label: string; title: string } {
+  const printed = printedKindOf(kind);
+  const letter = printed ? SET_SCHEDULE_INFO[printed].section : "";
+  return printedOnSheets(document, kind)
+    ? { attr: "data-put-schedule-sheets", label: "Go to Sheets", title: `Open this schedule's Sheets in Section ${letter}. They update with every edit.` }
+    : { attr: "data-put-schedule-sheets", label: "Put on Sheets", title: `Add this schedule's Sheets to Section ${letter}. They print with the set and update with every edit.` };
+}
+
+/**
+ * A schedule read off the model (access points, cables, AV and paging, the
+ * bill of materials): the same card, every cell read-only, no Import. To
+ * change a row, change the plan, the Typical or the Camera, Door or Patching
+ * Schedule.
+ */
+function renderReadOnlyScheduleHtml(input: { document: PlotDocument; kind: ReadOnlyScheduleKind }): string {
+  const info = SET_SCHEDULE_INFO[input.kind];
+  const count = rowCount(setScheduleOf(input.document, input.kind));
+  const empty = `<p class="empty-note" data-schedule-empty>${READ_ONLY_EMPTY[input.kind]}</p>`;
+  return `
+    <section class="schedule schedule-card is-read-only" data-schedule="${input.kind}" aria-labelledby="schedule-card-title">
+      ${scheduleHeadHtml({ title: info.title, count, unit: info.unit, extra: [], readOnly: true, place: putOnSheets(input.document, input.kind), sync: syncViewOf(input.document, input.kind) })}
+      ${gridSlotHtml({ kind: input.kind, empty, rows: count })}
+    </section>`;
+}
+
+const READ_ONLY_EMPTY: { readonly [Kind in ReadOnlyScheduleKind]: string } = {
+  access: "No doors yet. Drop a door, reader or contact on the plan.",
+  cable: "No cables yet. Give a Device a Typical or a cable in its bubble.",
+  av: "No AV, paging or intercom Devices yet. Give a Device a paging or intercom Typical.",
+  bom: "No Devices yet. Drag a Block onto the Sheet.",
+};
+
 export function renderScheduleHtml(input: {
   document: PlotDocument;
   kind: OpenScheduleKind;
@@ -277,6 +379,9 @@ export function renderScheduleHtml(input: {
 }): string {
   if (input.kind === "patching") {
     return renderPatchingScheduleHtml(input);
+  }
+  if (isReadOnlyScheduleKind(input.kind)) {
+    return renderReadOnlyScheduleHtml({ document: input.document, kind: input.kind });
   }
   return renderCameraDoorScheduleHtml({
     document: input.document,
@@ -416,9 +521,20 @@ export function bindScheduleView(input: {
   onPaste: () => void;
   onImportXlsx: (file: File) => void;
   onFillRooms?: () => void;
+  /** Put the open schedule on its printed Sheets, or go to them. */
+  onPutOnSheets?: () => void;
+  /** The sync line names a Device: find it on the plan. */
+  onSyncPick?: (deviceId: string) => void;
 }): void {
   input.root.querySelector("[data-fill-rooms]")?.addEventListener("click", () => {
     input.onFillRooms?.();
+  });
+  input.root.querySelector("[data-put-schedule-sheets]")?.addEventListener("click", () => {
+    input.onPutOnSheets?.();
+  });
+  input.root.querySelector<HTMLElement>("[data-sync-device]")?.addEventListener("click", (event) => {
+    const id = (event.currentTarget as HTMLElement).dataset.syncDevice;
+    if (id) input.onSyncPick?.(id);
   });
   input.root.querySelectorAll<HTMLButtonElement>("[data-open-schedule]").forEach((button) => {
     button.addEventListener("click", () => {

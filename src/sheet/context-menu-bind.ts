@@ -76,7 +76,10 @@ function show(event: MouseEvent): void {
   // A grip of the picked Shape is that Shape, even where another one lies on top.
   const gripOf = event.target instanceof Element ? event.target.closest("[data-handle][data-handle-shape]")?.getAttribute("data-handle-shape") : null;
   const onGrip = gripOf && picked.some((p) => p.kind === "shape" && p.id === gripOf) ? { kind: "shape" as const, id: gripOf } : null;
-  const hit = onGrip ?? itemAt(d.document, d.sheet, at, d.zoom());
+  // A tag stands off its Device on a leader; right-clicking it is that Device.
+  const tagOf = event.target instanceof Element ? event.target.closest(".device-label")?.closest<HTMLElement>(".device-mark[data-device-id]")?.dataset.deviceId : undefined;
+  const onTag = tagOf ? { kind: "device" as const, id: tagOf } : null;
+  const hit = onGrip ?? onTag ?? itemAt(d.document, d.sheet, at, d.zoom());
   const fresh = hit && !picked.some((p) => p.kind === hit.kind && p.id === hit.id);
   if (fresh) {
     selectItems.peek()?.([hit]);

@@ -1,0 +1,104 @@
+import type { FigureId } from "./device.ts";
+import { boldWidthIn, regularWidthIn } from "./print-text.ts";
+
+/**
+ * A front Sheet's drawing as plain items in Viewport inches, like the detail
+ * Sheets' (detail-layout.ts): the desk paints them as SVG and the Issue writes
+ * them to the PDF, so screen and paper agree line for line. A `hint` is a
+ * screen-only line that tells him what fills an empty part; paper never gets it.
+ */
+export type FrontItem =
+  | { readonly kind: "text"; readonly x: number; readonly y: number; readonly text: string; readonly sizePt: number; readonly bold: boolean; readonly anchor: "start" | "middle" | "end" }
+  | { readonly kind: "hint"; readonly x: number; readonly y: number; readonly text: string; readonly sizePt: number }
+  | { readonly kind: "rule"; readonly x1: number; readonly y1: number; readonly x2: number; readonly y2: number; readonly weight: number }
+  | { readonly kind: "box"; readonly x: number; readonly y: number; readonly w: number; readonly h: number }
+  | { readonly kind: "circle"; readonly cx: number; readonly cy: number; readonly r: number }
+  | { readonly kind: "figure"; readonly figure: FigureId; readonly cx: number; readonly cy: number; readonly size: number }
+  | { readonly kind: "logo"; readonly x: number; readonly y: number; readonly w: number; readonly h: number };
+
+export const THIN = 0.01;
+export const HEAVY = 0.025;
+
+export function widthOf(text: string, sizePt: number, bold: boolean): number {
+  return bold ? boldWidthIn(text, sizePt) : regularWidthIn(text, sizePt);
+}
+
+export function lineIn(sizePt: number, leading = 1.3): number {
+  return (sizePt / 72) * leading;
+}
+
+export function text(x: number, y: number, value: string, sizePt: number, bold = false, anchor: "start" | "middle" | "end" = "start"): FrontItem {
+  return { kind: "text", x, y, text: value, sizePt, bold, anchor };
+}
+
+export function rule(x1: number, y1: number, x2: number, y2: number, weight = THIN): FrontItem {
+  return { kind: "rule", x1, y1, x2, y2, weight };
+}
+
+/** Words wrapped at spaces to `maxIn`; a word wider than the line is cut. */
+export function wrap(value: string, maxIn: number, sizePt: number, bold = false): string[] {
+  const lines: string[] = [];
+  let line = "";
+  for (const word of value.split(/\s+/).filter(Boolean)) {
+    const candidate = line ? `${line} ${word}` : word;
+    if (line && widthOf(candidate, sizePt, bold) > maxIn) {
+      lines.push(line);
+      line = word;
+    } else {
+      line = candidate;
+    }
+  }
+  if (line) lines.push(line);
+  return lines.map((item) => clip(item, maxIn, sizePt, bold));
+}
+
+/** The text cut with "..." so it fits `maxIn`. */
+export function clip(value: string, maxIn: number, sizePt: number, bold = false): string {
+  if (widthOf(value, sizePt, bold) <= maxIn) return value;
+  let cut = value;
+  while (cut.length > 1 && widthOf(`${cut}...`, sizePt, bold) > maxIn) cut = cut.slice(0, -1);
+  return `${cut.trimEnd()}...`;
+}
+
+/** A bold section heading with a heavy rule under it, Schneider's Legend style. Returns the y below it. */
+export function heading(out: FrontItem[], x: number, y: number, w: number, value: string, sizePt: number): number {
+  out.push(text(x, y + sizePt / 72, value, sizePt, true));
+  const under = y + lineIn(sizePt, 1.45);
+  out.push(rule(x, under, x + w, under, HEAVY));
+  return under + 0.18;
+}
+
+export type Column = { readonly label: string; readonly w: number; readonly align?: "start" | "middle" };
+
+/**
+ * A ruled table: a header row and one row per entry, cells clipped to their
+ * column, a box around every cell. Returns the y under the last row.
+ */
+export function table(out: FrontItem[], input: { x: number; y: number; columns: readonly Column[]; rows: readonly (readonly string[])[]; sizePt: number; rowH: number; headH?: number }): number {
+  const { x, columns, sizePt, rowH } = input;
+  const headH = input.headH ?? rowH;
+  const pad = 0.08;
+  let y = input.y;
+  const cells = (values: readonly string[], minH: number, bold: boolean): void => {
+    // A long cell wraps onto more lines and the whole row grows with it, as Excel's wrap does.
+    const lines = columns.map((column, index) => wrap(values[index] ?? "", column.w - pad * 2, sizePt, bold));
+    const most = Math.max(1, ...lines.map((cell) => cell.length));
+    const step = lineIn(sizePt, 1.2);
+    const h = Math.max(minH, minH + (most - 1) * step);
+    let left = x;
+    columns.forEach((column, index) => {
+      out.push({ kind: "box", x: left, y, w: column.w, h });
+      const cell = lines[index]!;
+      const top = y + h / 2 - ((cell.length - 1) * step) / 2 + (sizePt / 72) * 0.35;
+      cell.forEach((value, line) => {
+        const base = top + line * step;
+        out.push(column.align === "middle" ? text(left + column.w / 2, base, value, sizePt, bold, "middle") : text(left + pad, base, value, sizePt, bold));
+      });
+      left += column.w;
+    });
+    y += h;
+  };
+  if (headH > 0) cells(columns.map((column) => column.label), headH, true);
+  input.rows.forEach((row) => cells(row, rowH, false));
+  return y;
+}

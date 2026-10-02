@@ -1351,6 +1351,65 @@ span.cat-fold {
   color: var(--ink-muted);
 }
 
+/* A schedule that disagrees with the plan: a small amber mark at the card's
+   end; its title names the first place (set-schedules/sync.ts). */
+.sc-card-sync {
+  display: inline-flex;
+  margin-left: auto;
+  color: var(--warn);
+}
+
+.sc-card-sync[hidden] {
+  display: none;
+}
+
+.sc-card-sync .ic {
+  width: 14px;
+  height: 14px;
+}
+
+/* The sync check's one line under the schedule card's title. */
+.sc-sync {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-15);
+  min-width: 0;
+  margin: 0 0 var(--sp-2);
+  padding: var(--sp-1) var(--sp-2);
+  border: 0;
+  border-radius: var(--r-control);
+  background: transparent;
+  color: var(--ok);
+  font: var(--weight-regular) var(--text-xs) / var(--lh-sm) var(--font-ui);
+  text-align: left;
+}
+
+.sc-sync > span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.sc-sync .ic {
+  width: 14px;
+  height: 14px;
+  flex: none;
+}
+
+.sc-sync.is-off {
+  background: var(--warn-wash);
+  color: var(--warn);
+}
+
+button.sc-sync {
+  cursor: pointer;
+}
+
+button.sc-sync:hover > span {
+  text-decoration: underline;
+}
+
 @media (max-width: 767px) {
   .schedule-dock {
     top: calc(var(--h-phone-top-bar) + var(--sp-2));
@@ -2255,6 +2314,55 @@ span.cat-fold {
 
 .pp-row[data-override-note] .pp-val {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
+  gap: var(--sp-1) var(--sp-2);
+}
+
+/* A next step under a field that has nothing to offer yet. */
+.pp-hint {
+  color: var(--ink-muted);
+  font: var(--weight-regular) var(--text-sm) / var(--lh-sm) var(--font-ui);
+}
+
+/* Front Sheet panel (front-panel.ts): Legend rows and abbreviations as a
+   list of toggles. Pressed rows print; a muted row is hidden. */
+.fp-list {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  margin: 0 0 var(--sp-2);
+}
+
+#app .seg-item.fp-row {
+  display: flex;
+  justify-content: space-between;
   gap: var(--sp-2);
+  width: 100%;
+  height: 24px;
+  background: transparent;
+  color: var(--ink-faint);
+  text-align: left;
+  cursor: pointer;
+}
+
+#app .seg-item.fp-row[aria-pressed="true"] {
+  color: var(--ink);
+}
+
+#app .seg-item.fp-row:hover:not(:disabled) {
+  background: var(--accent-wash);
+}
+
+.fp-row .fp-count {
+  overflow: hidden;
+  color: var(--ink-faint);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.print-record .p-check {
+  display: flex;
+  gap: var(--sp-2);
+  align-items: center;
 }

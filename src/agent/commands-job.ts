@@ -1,0 +1,143 @@
+import path from "node:path";
+import { readdirSync, statSync } from "node:fs";
+import { listPlotsInJobFolder } from "../document/files.ts";
+import { inspectPlot, renamePlot } from "../document/plot-store.ts";
+import { applyAction } from "../document/model.ts";
+import { existsSync, rmSync } from "node:fs";
+import { journalPathFor } from "./journal.ts";
+import { issuePlot, inspectIssuePdf } from "../document/index.ts";
+import { plotFileName, resolveUnderRoot } from "../document/jobs-root.ts";
+import { readFileSync } from "node:fs";
+import type { SectionLetter } from "../document/model.ts";
+import type { TitleBlockTextField } from "../document/sheet.ts";
+import { arg, bool, flag, need, num, type Args } from "./args.ts";
+import { blockList, jobSummary, sheetList } from "./describe.ts";
+import { findBlockRef, findSheetRef } from "./refs.ts";
+import { newJob, openJob, redoStep, undoStep } from "./session.ts";
+import { journalTimeline } from "./journal.ts";
+import { read, write, type Command, type Ctx } from "./command-types.ts";
+
+const jobArg = (args: Args) => arg(args, 0, "the job: a job folder or Folder/File.plt");
+
+function listJobs(ctx: Ctx) {
+  const folders = readdirSync(ctx.root).filter((name) => !name.startsWith(".") && statSync(path.join(ctx.root, name)).isDirectory()).sort();
+  return {
+    jobsRoot: ctx.root,
+    jobs: folders.map((folder) => ({
+      folder,
+      plots: listPlotsInJobFolder({ folder: path.join(ctx.root, folder) }).map((file) => ({ path: path.relative(ctx.root, file), ...inspectPlot(file) })),
+    })),
+  };
+}
+
+export const JOB_COMMANDS: Command[] = [
+  { name: "jobs", usage: "plot jobs", summary: "List the job folders and their PLTs under the jobs root.", run: (ctx) => listJobs(ctx) },
+  {
+    name: "job new",
+    usage: 'plot job new <job folder> --name "Project name"',
+    summary: "Make a new PLT in a job folder (the folder is made if missing).",
+    run: (ctx, args) => {
+      const job = newJob(ctx.root, { folder: arg(args, 0, "the job folder name"), name: need(args, "name", "the project name") });
+      return { job: job.relative, revision: job.revision, ...jobSummary(job.document) };
+    },
+  },
+  {
+    name: "job show",
+    usage: "plot job show <job>",
+    summary: "What the job holds: Sheets, Devices, Typicals, Cable Types, Blocks.",
+    run: (ctx, args) => {
+      const job = openJob(ctx.root, jobArg(args));
+      return { job: job.relative, revision: job.revision, ...jobSummary(job.document) };
+    },
+  },
+  {
+    name: "job rename",
+    usage: 'plot job rename <job> --name "New project name"',
+    summary: "Rename the project and its PLT together, as the desk does. Command-line undo starts again after it; rename back to undo it.",
+    run: (ctx, args) => {
+      const job = openJob(ctx.root, jobArg(args));
+      const document = applyAction({ document: job.document, action: { type: "renameProject", name: need(args, "name", "the new project name") } });
+      const to = resolveUnderRoot(ctx.root, path.join(path.dirname(job.relative), plotFileName(document.project.name)));
+      const saved = renamePlot({ document, from: job.path, to, baseRevision: job.revision });
+      // The steps before a rename name the old file: the command-line history starts again here.
+      for (const file of [journalPathFor(job.path), journalPathFor(job.path).replace(/\.json$/, ".last.json")]) if (existsSync(file)) rmSync(file);
+      return { job: path.relative(ctx.root, to), was: job.relative, label: `Rename Project to ${document.project.name}`, revision: saved.revision, note: "Command-line undo starts again from here" };
+    },
+  },
+  {
+    name: "job issue",
+    usage: "plot job issue <job> [--out name.pdf] [--from 1 --to 4]",
+    summary: "Print the set (or a page range) to one PDF in the job folder, as Issue does.",
+    run: async (ctx, args) => {
+      const job = openJob(ctx.root, jobArg(args));
+      const name = flag(args, "out") ?? plotFileName(job.document.project.name).replace(/\.plt$/i, ".pdf");
+      const file = resolveUnderRoot(ctx.root, path.join(path.dirname(job.relative), name.endsWith(".pdf") ? name : `${name}.pdf`));
+      const from = num(args, "from");
+      const scope = from === undefined ? { kind: "all" as const } : { kind: "range" as const, from, to: num(args, "to") ?? from };
+      const issued = await issuePlot({ document: job.document, path: file, scope });
+      const pdf = inspectIssuePdf(readFileSync(issued));
+      return { pdf: path.relative(ctx.root, issued), pages: pdf.pageCount };
+    },
+  },
+  { name: "undo", usage: "plot undo <job>", summary: "Take back the last command-line step on this job.", run: (ctx, args) => undoStep(openJob(ctx.root, jobArg(args))) },
+  { name: "redo", usage: "plot redo <job>", summary: "Put back the step you just undid.", run: (ctx, args) => redoStep(openJob(ctx.root, jobArg(args))) },
+  {
+    name: "history",
+    usage: "plot history <job>",
+    summary: "The command-line steps you can undo (newest first) and redo.",
+    run: (ctx, args) => journalTimeline(openJob(ctx.root, jobArg(args)).path),
+  },
+  { name: "sheet list", usage: "plot sheet list <job>", summary: "Every Sheet with its drawing number, floor and clear Viewport area (inches).", run: (ctx, args) => read(ctx, args, sheetList) },
+  {
+    name: "sheet add",
+    usage: 'plot sheet add <job> --section B [--name "Second Floor"] [--floor 2]',
+    summary: "Add a Sheet to a Section (B is floor plans).",
+    run: (ctx, args) =>
+      write(ctx, args, [{ type: "createSheet", section: need(args, "section", "a Section letter, like B").toUpperCase() as SectionLetter, name: flag(args, "name"), buildingFloor: num(args, "floor") }]),
+  },
+  {
+    name: "sheet duplicate",
+    usage: "plot sheet duplicate <job> <sheet> --floor 3 [--no-devices] [--title T]",
+    summary: "Copy a Sheet to another building floor; its Devices come too unless --no-devices.",
+    run: (ctx, args) =>
+      write(ctx, args, (doc) => [
+        { type: "duplicateSheet", sheetId: findSheetRef(doc, arg(args, 1, "the Sheet, like B01")).id, buildingFloor: num(args, "floor") ?? 1, bringDevices: !bool(args, "no-devices"), title: flag(args, "title") },
+      ]),
+  },
+  {
+    name: "sheet delete",
+    usage: "plot sheet delete <job> <sheet> [--devices unplace|delete]",
+    summary: "Delete a Sheet. Its Devices go back to the Schedule (unplace) unless you say delete.",
+    run: (ctx, args) =>
+      write(ctx, args, (doc) => [{ type: "deleteSheet", sheetId: findSheetRef(doc, arg(args, 1, "the Sheet")).id, devices: flag(args, "devices") === "delete" ? "delete" : "unplace" }]),
+  },
+  {
+    name: "sheet title",
+    usage: "plot sheet title <job> <sheet> --field drawingTitle --value \"First Floor Plan\"",
+    summary: "Set a title block field: systemsDescription, projectName, site, address, drawingTitle.",
+    run: (ctx, args) =>
+      write(ctx, args, (doc) => [
+        { type: "editTitleBlockField", sheetId: findSheetRef(doc, arg(args, 1, "the Sheet")).id, edit: { field: need(args, "field", "the title block field") as TitleBlockTextField, value: need(args, "value", "the words") } },
+      ]),
+  },
+  {
+    name: "sheet floor",
+    usage: "plot sheet floor <job> <sheet> --floor 2",
+    summary: "Set the building floor a Sheet shows; its Devices take the new floor in their names.",
+    run: (ctx, args) => write(ctx, args, (doc) => [{ type: "setSheetBuildingFloor", sheetId: findSheetRef(doc, arg(args, 1, "the Sheet")).id, buildingFloor: num(args, "floor") ?? 1 }]),
+  },
+  { name: "block list", usage: "plot block list <job>", summary: "The Blocks you can drop as Devices, with their Category and default Typical.", run: (ctx, args) => read(ctx, args, blockList) },
+  {
+    name: "block typical",
+    usage: "plot block typical <job> <block> --typical A1|none",
+    summary: "Set the Typical every new Device of this Block takes.",
+    run: (ctx, args) =>
+      write(ctx, args, (doc) => {
+        const want = need(args, "typical", "a Typical code, or none");
+        const typical = /^none$/i.test(want) ? null : doc.typicals.find((t) => `${t.family}${t.number}`.toUpperCase() === want.toUpperCase());
+        if (typical === undefined) throw new Error(`There is no Typical ${want}`);
+        return [{ type: "setBlockDefaultTypical", blockId: findBlockRef(doc, arg(args, 1, "the Block")).id, typicalId: typical ? typical.id : null }];
+      }),
+  },
+];
+

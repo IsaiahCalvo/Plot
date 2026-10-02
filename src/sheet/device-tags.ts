@@ -356,8 +356,9 @@ function layoutLayer(layer: HTMLElement, tags: ReadonlyMap<string, PaperTag>, sh
     // deviceFrameBox), so its tag steps out past them instead of under them.
     const first = mark.classList.contains("is-selected");
     const picked = first ? PICKED_FRAME_PX + Math.max(0, (20 - Math.min(gw, gh)) / 2) : 0;
-    const growX = Math.max(picked, gw / 2 - (widthIn / 2) * k);
-    const growY = Math.max(picked, gh / 2 - (heightIn / 2) * k);
+    // A tag out on a leader already stands clear of the frame: it stays on its paper spot.
+    const growX = tag.leader ? 0 : Math.max(picked, gw / 2 - (widthIn / 2) * k);
+    const growY = tag.leader ? 0 : Math.max(picked, gh / 2 - (heightIn / 2) * k);
     // The 10 px layout size, before the scale that sets the tag's screen size.
     const w = (size.w * px) / 10;
     const h = (size.h * px) / 10;
@@ -376,7 +377,9 @@ function layoutLayer(layer: HTMLElement, tags: ReadonlyMap<string, PaperTag>, sh
     setVar(label, "--tag-dy", String(dy));
     const side = tag.leader ? "out" : "paper";
     if (mark.dataset.tagSide !== side) mark.dataset.tagSide = side;
-    drawLeader(mark, tag.leader ? { x1: tag.leader.x1 * k, y1: tag.leader.y1 * k, x2: sx, y2: sy } : undefined);
+    // A bubble's leader stops at its ring, not at its box's corner.
+    const end = tag.leader && tag.bubbleIn ? { x2: tag.leader.x2 * k, y2: tag.leader.y2 * k } : { x2: sx, y2: sy };
+    drawLeader(mark, tag.leader ? { x1: tag.leader.x1 * k, y1: tag.leader.y1 * k, ...end } : undefined);
     // In the layer's own screen-px frame: the crowd check only compares tags with each other.
     const left = (Number.parseFloat(mark.style.left) || 0) * s + dx;
     const top = (Number.parseFloat(mark.style.top) || 0) * s + dy;

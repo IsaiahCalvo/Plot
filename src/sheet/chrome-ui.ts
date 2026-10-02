@@ -166,7 +166,7 @@ export function renderOpenPlotsDialogHtml(input: {
     <div class="dialog-backdrop" data-open-dialog>
       <div class="dialog open-dialog" role="dialog" aria-modal="true" aria-labelledby="open-plots-title">
         <h2 id="open-plots-title">Open PLT</h2>
-        ${rows ? `<ul class="landing-list plots" aria-label="Job files">${rows}</ul>` : `<p class="empty-note">No PLTs yet. Create a Project to start one.</p>`}
+        ${rows ? `<ul class="landing-list plots" aria-label="Job files">${rows}</ul>` : `<p class="empty-note">No PLTs in the jobs folder yet. New Project makes one.</p>`}
         <div class="dialog-actions">
           <button type="button" class="p-btn" data-open-cancel ${input.busy ? "disabled" : ""}>Cancel</button>
         </div>
@@ -187,7 +187,7 @@ export function renderEmptyDeskActionsHtml(_kind: "project"): string {
 
 /** §10 — the line inside an empty Viewport. */
 export const EMPTY_VIEWPORT_COPY =
-  "Drop a floor-plan PDF or image here, or use Place ▸ Place floor plan.";
+  "Drop a floor-plan PDF or picture here, or pick one.";
 
 export function renderViewportEmptyHtml(): string {
   return `

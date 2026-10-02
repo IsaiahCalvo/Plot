@@ -1,0 +1,49 @@
+import { toTsv } from "../delimited.ts";
+import { writeXlsxBook, writeXlsxSheet, type XlsxTab } from "../xlsx.ts";
+import { SET_SCHEDULE_INFO, SET_SCHEDULE_KINDS, setScheduleOf, type SetScheduleKind } from "./index.ts";
+import { tableRows, type SetScheduleHost, type SetTable } from "./table.ts";
+
+/**
+ * Excel for the schedules Plot reads off the model. The file is what the
+ * Sheet prints, with a Floor or group row where the Sheet has a band, and a
+ * bold, frozen header, as the Patching Schedule's export writes it. Nothing
+ * comes back from these files: a change belongs on the plan, in a Typical or
+ * in the Camera, Door or Patching Schedule, which do read Excel back.
+ */
+
+/** Rows for Excel: the header, each group heading on a row of its own, the rows, then any total. */
+export function setScheduleRows(table: SetTable): string[][] {
+  return tableRows(table);
+}
+
+export function serializeSetScheduleTsv(host: SetScheduleHost, kind: SetScheduleKind): string {
+  return toTsv(setScheduleRows(setScheduleOf(host, kind)));
+}
+
+/** Excel's tab names are 31 characters at most: the long titles get a short one. */
+const TAB_NAMES: { readonly [Kind in SetScheduleKind]: string } = {
+  access: "Access Point Schedule",
+  camera: "Camera Schedule",
+  cable: "Cable Schedule",
+  av: "AV and Paging Schedule",
+  bom: "Device Count and BOM",
+};
+
+export function setScheduleTab(host: SetScheduleHost, kind: SetScheduleKind): XlsxTab {
+  return { sheetName: TAB_NAMES[kind], rows: setScheduleRows(setScheduleOf(host, kind)) };
+}
+
+export function serializeSetScheduleXlsx(host: SetScheduleHost, kind: SetScheduleKind): Uint8Array {
+  return writeXlsxSheet(setScheduleTab(host, kind));
+}
+
+/** Every set schedule in one workbook, one tab each, in the set's order. */
+export function serializeSetSchedulesBook(host: SetScheduleHost, extra: readonly XlsxTab[] = []): Uint8Array {
+  return writeXlsxBook([...SET_SCHEDULE_KINDS.map((kind) => setScheduleTab(host, kind)), ...extra]);
+}
+
+/** "550 Madison Cable Schedule.xlsx". */
+export function setScheduleFileName(projectName: string, kind: SetScheduleKind): string {
+  const safe = projectName.replace(/[\\/:*?"<>|]+/g, " ").trim() || "Plot";
+  return `${safe} ${SET_SCHEDULE_INFO[kind].title}.xlsx`;
+}

@@ -1,0 +1,157 @@
+import { mkdirSync, readdirSync, statSync } from "node:fs";
+import path from "node:path";
+import { applyAction, createProject, PlotDocumentError, type PlotAction, type PlotDocument } from "../document/model.ts";
+import { historyLabel, nameTheStep } from "../document/history.ts";
+import { assertSafeRelativeName, plotFileName, resolveUnderRoot } from "../document/jobs-root.ts";
+import { listPlotsInJobFolder } from "../document/files.ts";
+import { readPlot, readRevision, writePlot } from "../document/plot-store.ts";
+import { readJournal, recordStep, writeJournal } from "./journal.ts";
+import { changesBetween, type Changes } from "./changes.ts";
+
+/**
+ * The command layer's one write path. A job is opened from the jobs root,
+ * each action goes through `applyAction` (the same door every desk edit goes
+ * through, `src/main.ts` applyTracked), the step is named the way the desk's
+ * History names it, and the file is written with the revision it was read
+ * at, so a save the desk made in between is never written over.
+ */
+
+export class AgentError extends Error {
+  readonly name = "AgentError";
+}
+
+export type OpenJob = { root: string; path: string; relative: string; document: PlotDocument; revision: string };
+
+/** "Job/Job.plt", a job folder holding one PLT, or an absolute path inside the jobs root. */
+export function resolveJob(root: string, ref: string): string {
+  const trimmed = ref.trim();
+  if (!trimmed) throw new AgentError("Name a job: a job folder, or Folder/File.plt");
+  const target = resolveUnderRoot(root, trimmed);
+  if (trimmed.toLowerCase().endsWith(".plt")) return target;
+  let plots: string[];
+  try {
+    if (!statSync(target).isDirectory()) throw new Error("not a folder");
+    plots = listPlotsInJobFolder({ folder: target });
+  } catch {
+    const folders = readdirSync(root).filter((name) => !name.startsWith("."));
+    throw new AgentError(`There is no job folder "${trimmed}". The jobs root has: ${folders.join(", ") || "nothing yet"}.`);
+  }
+  if (plots.length === 1) return plots[0]!;
+  if (plots.length === 0) throw new AgentError(`${trimmed} has no PLT yet. Make one with: plot job new "${trimmed}" --name "Project name"`);
+  throw new AgentError(`${trimmed} holds ${plots.length} PLTs. Name one: ${plots.map((p) => path.relative(root, p)).join(", ")}`);
+}
+
+export function openJob(root: string, ref: string): OpenJob {
+  const file = resolveJob(root, ref);
+  const opened = readPlot(file);
+  return { root, path: file, relative: path.relative(root, file), document: opened.document, revision: opened.revision };
+}
+
+export function newJob(root: string, input: { folder: string; name: string; now?: Date }): OpenJob {
+  const folder = assertSafeRelativeName(input.folder, "Job folder");
+  let document: PlotDocument;
+  try {
+    document = createProject({ name: input.name, now: input.now });
+  } catch (error) {
+    throw new AgentError(error instanceof Error ? error.message : "That project name will not work");
+  }
+  const file = resolveUnderRoot(root, path.join(folder, plotFileName(document.project.name)));
+  mkdirSync(path.dirname(file), { recursive: true });
+  const saved = writePlot({ document, path: file, create: true });
+  return { root, path: file, relative: path.relative(root, file), document, revision: saved.revision };
+}
+
+export type StepResult = {
+  readonly job: string;
+  readonly label: string;
+  readonly changed: boolean;
+  readonly revision: string;
+  readonly changes: Changes;
+  readonly dryRun?: boolean;
+};
+
+/** An action, or a function that reads the document so far (a Device the step before made) and gives the next actions. */
+export type Step = PlotAction | ((document: PlotDocument) => readonly PlotAction[]);
+
+/** Apply actions in order as one undo step, then save. Nothing is written when any action fails. */
+export function applySteps(job: OpenJob, steps: readonly Step[], options: { label?: string; dryRun?: boolean; now?: Date } = {}): StepResult & { document: PlotDocument } {
+  if (steps.length === 0) throw new AgentError("Give at least one action");
+  const before = job.document;
+  let next = before;
+  const names: string[] = [];
+  const actions: PlotAction[] = [];
+  const run = (action: PlotAction, index: number): void => {
+    actions.push(action);
+    try {
+      const after = applyAction({ document: next, action, now: options.now });
+      const plain = historyLabel(action);
+      if (plain) names.push(nameTheStep(plain, action, next, after));
+      next = after;
+    } catch (error) {
+      const why = error instanceof Error ? error.message : String(error);
+      const which = steps.length > 1 || index > 0 ? ` (action ${index + 1}, ${action.type})` : "";
+      throw new AgentError(`Plot did not make that change${which}: ${why}`);
+    }
+  };
+  for (const step of steps) {
+    if (typeof step === "function") step(next).forEach((action) => run(action, actions.length));
+    else run(step, actions.length);
+  }
+  const label = options.label ?? (names.length === 1 ? names[0]! : names.length ? `${names[0]}, then ${names.length - 1} more ${names.length === 2 ? "edit" : "edits"}` : actions[0]!.type);
+  const changes = changesBetween(before, next);
+  const changed = next !== before;
+  if (!changed || options.dryRun) {
+    return { job: job.relative, label, changed, revision: job.revision, changes, document: next, ...(options.dryRun ? { dryRun: true } : {}) };
+  }
+  const saved = writePlot({ document: next, path: job.path, baseRevision: job.revision });
+  recordStep(job.path, { label, at: new Date().toISOString(), document: before, revision: saved.revision });
+  job.document = next;
+  job.revision = saved.revision;
+  return { job: job.relative, label, changed, revision: saved.revision, changes, document: next };
+}
+
+function stale(job: OpenJob, revision: string): void {
+  if (job.revision !== revision) {
+    throw new AgentError(`${path.basename(job.path)} changed outside this command line since that step (the desk saved it). Undo it in the desk with Ctrl+Z instead.`);
+  }
+}
+
+/** Take back the last command-line step. */
+export function undoStep(job: OpenJob): StepResult {
+  const journal = readJournal(job.path);
+  const step = journal.past.at(-1);
+  if (!step) throw new AgentError("There is nothing to undo from the command line");
+  stale(job, step.revision);
+  const saved = writePlot({ document: step.document, path: job.path, baseRevision: job.revision });
+  journal.past.pop();
+  const at = new Date().toISOString();
+  journal.future.unshift({ label: step.label, at, document: job.document, revision: saved.revision });
+  writeJournal(job.path, journal, { revision: saved.revision, label: `Undo ${step.label}`, at });
+  const changes = changesBetween(job.document, step.document);
+  job.document = step.document;
+  job.revision = saved.revision;
+  return { job: job.relative, label: `Undo ${step.label}`, changed: true, revision: saved.revision, changes };
+}
+
+/** Put back the last step undone. */
+export function redoStep(job: OpenJob): StepResult {
+  const journal = readJournal(job.path);
+  const step = journal.future[0];
+  if (!step) throw new AgentError("There is nothing to redo");
+  stale(job, step.revision);
+  const saved = writePlot({ document: step.document, path: job.path, baseRevision: job.revision });
+  journal.future.shift();
+  const at = new Date().toISOString();
+  journal.past.push({ label: step.label, at, document: job.document, revision: saved.revision });
+  writeJournal(job.path, journal, { revision: saved.revision, label: `Redo ${step.label}`, at });
+  const changes = changesBetween(job.document, step.document);
+  job.document = step.document;
+  job.revision = saved.revision;
+  return { job: job.relative, label: `Redo ${step.label}`, changed: true, revision: saved.revision, changes };
+}
+
+export function currentRevision(job: OpenJob): string | null {
+  return readRevision(job.path)?.revision ?? null;
+}
+
+export { PlotDocumentError };

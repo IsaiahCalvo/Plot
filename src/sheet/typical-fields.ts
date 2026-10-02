@@ -60,6 +60,7 @@ export function deviceLinksSection(document: PlotDocument, device: Device): stri
   const rows = `
     ${row("Typical", picker, typicalOverride ? `data-override` : "")}
     ${typicalOverride ? row("", `${mark(true)}${reset("typical", `Block's Typical (${defaults.typical || "blank"})`)}`, "data-override-note") : ""}
+    ${canEdit() && document.typicals.length === 0 ? row("", `<span class="pp-hint">No Typicals in this job yet. Add them in the Typicals panel.</span>`, "data-override-note") : ""}
     ${typicalRef ? row("Detail", stat(`${typicalSlotText(device.typical, document.typicals)} on ${typicalRef}`, "The detail Sheet this Typical prints on")) : ""}
     ${row("Cable", input({ edit: "device-cable", value: cable, label: "Cable", placeholder: CABLE_HINT, data: `${who} list="pp-cable-codes"` }), cableOverride ? `data-override` : "")}
     ${cableOverride ? row("", `${mark(true)}${reset("cable", `Typical's cable (${defaults.cable || "blank"})`)}`, "data-override-note") : ""}

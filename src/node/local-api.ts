@@ -38,6 +38,26 @@ import { parseTypical } from "../document/typicals-parse.ts";
 import { parseWiring } from "../document/typical-wiring-parse.ts";
 import { parseCableTypes } from "../document/cable-types.ts";
 import { readVendorArt, vendorArtDir } from "./vendor-art.ts";
+import { COMMANDS, runCommand } from "../agent/commands.ts";
+import { lastStepFor } from "../agent/journal.ts";
+import { readRevision } from "../document/plot-store.ts";
+
+/** The open job's revision, read again only when the file's time or size moves (the desk asks every few seconds). */
+const revisionCache = new Map<string, { key: string; revision: string | null }>();
+function cheapRevision(filePath: string): string | null {
+  let key: string;
+  try {
+    const stat = statSync(filePath);
+    key = `${stat.mtimeMs}:${stat.size}`;
+  } catch {
+    return null;
+  }
+  const hit = revisionCache.get(filePath);
+  if (hit?.key === key) return hit.revision;
+  const revision = readRevision(filePath)?.revision ?? null;
+  revisionCache.set(filePath, { key, revision });
+  return revision;
+}
 
 /**
  * The EDC Typicals library file sits in the jobs root beside the job folders
@@ -121,6 +141,33 @@ export function plotLocalApi(): Plugin {
 
           if (req.method === "GET" && url === "/api/jobs-root") {
             sendJson(res, 200, { jobsRoot: root });
+            return;
+          }
+
+          // The agent command layer (docs/agents/plot-for-agents.md): the same commands as the `plot` CLI.
+          if (req.method === "GET" && url === "/api/agent/commands") {
+            sendJson(res, 200, { commands: COMMANDS.map(({ name, usage, summary }) => ({ name, usage, summary })) });
+            return;
+          }
+
+          // The desk asks this every few seconds, to follow edits made from the command line.
+          const outside = /^\/api\/agent\/revision\?path=(.+)$/.exec(url);
+          if (req.method === "GET" && outside) {
+            const filePath = resolveUnderRoot(root, decodeURIComponent(outside[1] ?? ""));
+            const revision = cheapRevision(filePath);
+            const last = revision ? lastStepFor(filePath, revision) : null;
+            sendJson(res, 200, { revision, label: last?.label ?? null });
+            return;
+          }
+
+          if (req.method === "POST" && url === "/api/agent/run") {
+            const body = await readJson(req);
+            if (!isRecord(body) || !Array.isArray(body.argv) || !body.argv.every((word) => typeof word === "string")) {
+              sendJson(res, 400, { ok: false, error: "Send the command's words as argv, a list of strings" });
+              return;
+            }
+            const reply = await runCommand(root, body.argv as string[]);
+            sendJson(res, reply.ok ? 200 : 422, reply);
             return;
           }
 

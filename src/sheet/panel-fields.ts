@@ -1,0 +1,46 @@
+import type { PlotDocument } from "../document/model.ts";
+import { deviceField, type Device } from "../document/device.ts";
+import { doorRoleOf } from "../document/door-schedule.ts";
+import { typicalSheetOf } from "../document/detail-sheets.ts";
+import { isPanelDevice } from "../document/panel-layout/doors.ts";
+import { FAMILY_WORDS, landingWords, panelJob, panelTypeOf } from "../document/panel-layout/index.ts";
+import { panelTypeSheet } from "../document/panel-sheets.ts";
+import { ppKit } from "../shell/selection-panel.ts";
+
+/**
+ * The panel a Device belongs to, in the right panel. An ACP takes a Model
+ * (what the panel is); a door's hardware takes a Panel (which ACP it lands
+ * on, blank for the nearest). Both show where Plot put it on Section H.
+ */
+
+export const MODEL_HINT = "AC42, AC62, LP1502, MonitorCast, LENS";
+
+export function panelSection(document: PlotDocument, device: Device): string {
+  const { esc, row, section, stat, input } = ppKit;
+  const who = `data-device-id="${esc(device.id)}"`;
+  const job = panelJob(document);
+  if (isPanelDevice(document.stencil, device)) {
+    const build = job.builds.find((item) => item.panel.device.id === device.id);
+    const type = panelTypeOf(job, device.name);
+    const sheet = type ? panelTypeSheet(document, type.letter, (id) => typicalSheetOf(document, id)) : null;
+    const doors = build?.landings.length ?? 0;
+    const findings = job.findings.filter((item) => item.panel === device.name).length;
+    const what = build ? `${FAMILY_WORDS[build.family]}, ${build.boards.map((b) => b.product.model).join(" + ") || "no boards"}` : "";
+    const rows = `
+      ${row("Model", input({ edit: "device-model", value: deviceField(device, "model"), label: "Model", placeholder: `Blank: Plot picks. ${MODEL_HINT}`, data: who }))}
+      ${what ? row("Builds", stat(what, "What Plot puts in this panel")) : ""}
+      ${row("Doors", stat(`${doors} door${doors === 1 ? "" : "s"} land here`))}
+      ${type ? row("Layout", stat(`Panel Type ${type.letter}${sheet ? ` on ${sheet}` : ""}`, "The panel layout Sheet in Section H")) : ""}
+      ${findings ? row("Checks", stat(`${findings} to fix. See Issue.`, "Panel-side circuit checks")) : ""}`;
+    return section("panel", "Panel", rows);
+  }
+  if (!doorRoleOf(document.stencil, device)) return "";
+  const door = job.doors.find((item) => item.members.some((member) => member.id === device.id));
+  const lands = door ? landingWords(job, door.id) : null;
+  const named = deviceField(device, "panel") || door?.panelText || "";
+  const short = lands ? lands.split(", ").filter((_, i, all) => i === 0 || i === all.length - 1 || all.length <= 2).join(", ") : named ? `No ACP is named ${named}` : "No ACP on this job yet";
+  const rows = `
+    ${row("Panel", input({ edit: "device-panel", value: deviceField(device, "panel"), label: "Panel", placeholder: "Blank: the nearest ACP", data: who }))}
+    ${row("Lands on", stat(short, lands ?? "The board and port Plot gave this door"))}`;
+  return section("panel", "Panel", rows);
+}

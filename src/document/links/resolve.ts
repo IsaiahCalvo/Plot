@@ -1,0 +1,179 @@
+import { findCableType, type CableType } from "../cable-types.ts";
+import type { Device } from "../device.ts";
+import { typicalWiring } from "../typical-gen-input.ts";
+import type { Conductor, CableSpec as WiringCable } from "../typical-gen/types.ts";
+import { findTypical, type Typical } from "../typicals.ts";
+import { portViewOfEnd, type PortView } from "./patch.ts";
+import { equipmentOf, runsOf, type CableRun, type Equipment, type LinkLists, type RunEnd } from "./types.ts";
+
+/**
+ * The read side of the links: what other parts of Plot (schedules, risers,
+ * wall fields, panel layouts) call to follow a reference. All pure.
+ */
+
+export type ResolveHost = LinkLists & {
+  readonly devices: readonly Device[];
+  readonly cableTypes: readonly CableType[];
+  readonly typicals: readonly Typical[];
+};
+
+export function runsOfDevice(doc: LinkLists, deviceId: string): CableRun[] {
+  return runsOf(doc).filter((run) => run.slot !== undefined && run.a.kind === "device" && run.a.deviceId === deviceId);
+}
+
+export function runsAtEquipment(doc: LinkLists, equipmentId: string): CableRun[] {
+  const on = (end: RunEnd): boolean => (end.kind === "port" || end.kind === "equipment") && end.equipmentId === equipmentId;
+  return runsOf(doc).filter((run) => on(run.a) || on(run.b));
+}
+
+export function findEquipment(doc: LinkLists, id: string): Equipment | undefined {
+  return equipmentOf(doc).find((item) => item.id === id);
+}
+
+/** Composite codes name their parts in the description: L is "L1, L2, L3, L4". */
+export function cableParts(type: CableType, types: readonly CableType[]): string[] {
+  const parts = type.description.split(",").map((part) => part.trim());
+  return parts.length > 1 && parts.every((code) => types.some((item) => item.code === code)) ? parts : [type.code];
+}
+
+/** The n-th run of a code in a Device's list (1 for "A1#1"). */
+function slotIndex(run: CableRun): number {
+  const n = Number(/#(\d+)$/.exec(run.slot ?? "")?.[1]);
+  return Number.isInteger(n) && n >= 1 ? n : 1;
+}
+
+/** The Typical a Device uses, or null. */
+export function deviceTypical(host: ResolveHost, device: Device): Typical | null {
+  return device.typical?.kind === "ref" ? findTypical(host.typicals, device.typical.typicalId) ?? null : null;
+}
+
+/**
+ * The wiring cables a run lands on at the Device: the n-th wiring cable with
+ * its code, or every part of a composite. Null when the Typical has no wiring.
+ */
+export function wiringCablesOf(host: ResolveHost, run: CableRun, typical: Typical | null): WiringCable[] | null {
+  const wiring = typical ? typicalWiring(typical) : null;
+  if (!wiring) return null;
+  const type = run.cableTypeId ? findCableType(host.cableTypes, run.cableTypeId) : undefined;
+  if (!type) return [];
+  const codes = cableParts(type, host.cableTypes);
+  return codes.flatMap((code) => {
+    const same = wiring.cables.filter((cable) => cable.code === code);
+    const pick = same[Math.min(slotIndex(run), same.length) - 1];
+    return pick ? [pick] : [];
+  });
+}
+
+/** Terminal words for each conductor a run lands at the Device end: "Red: Lock +". */
+export function deviceTerminals(host: ResolveHost, run: CableRun, typical: Typical | null): string[] {
+  const cables = wiringCablesOf(host, run, typical) ?? [];
+  const words = (conductor: Conductor): string => conductor.to.map((ref) => `${ref.part} ${ref.terminal}`).join(", ") || (conductor.spare ? "spare" : "not landed");
+  return cables.flatMap((cable) =>
+    cable.conductors.length === 0 && cable.plugTo
+      ? [`${cable.code}: plugs into ${cable.plugTo}`]
+      : cable.conductors.map((conductor) => `${cable.code} ${conductor.color}: ${words(conductor)}`),
+  );
+}
+
+function two(value: number): string {
+  return String(Math.max(0, value)).padStart(2, "0");
+}
+
+/**
+ * What each placeholder in a label rule stands for, from the Typical's label
+ * legend ("yy-Floor Number", "zz-Port Number"). With no legend: xx is the
+ * floor and yy the Device number, as on Schneider's door details.
+ */
+function placeholders(legend: readonly string[] | undefined): Map<string, string> {
+  const out = new Map<string, string>();
+  for (const line of legend ?? []) {
+    const match = /^([a-z]{2})\s*-\s*(.+)$/i.exec(line.trim());
+    if (match) out.set(match[1]!.toLowerCase(), match[2]!.toLowerCase());
+  }
+  if (out.size === 0) {
+    out.set("xx", "floor");
+    out.set("yy", "device");
+  }
+  return out;
+}
+
+/**
+ * A run's cable tag. A tag he typed wins. A Device's cable takes its
+ * Typical's label rule: the wiring cable's head (CR, DC), then the rule's
+ * tail with its placeholders filled from the legend (floor, Device number,
+ * the port or panel the far end lands on). A placeholder Plot cannot fill
+ * stays as written. With no rule: the Device tag, plus the code when the
+ * Device has more than one cable.
+ */
+export function cableTag(host: ResolveHost, run: CableRun): string {
+  if (run.label) return run.label;
+  const code = run.cableTypeId ? findCableType(host.cableTypes, run.cableTypeId)?.code ?? "" : "";
+  if (run.a.kind !== "device") return code;
+  const deviceId = run.a.deviceId;
+  const device = host.devices.find((item) => item.id === deviceId);
+  if (!device) return code;
+  const typical = deviceTypical(host, device);
+  const rule = typical?.cableLabelRule.trim() ?? "";
+  const tail = /^[^-]+-(.+)$/.exec(rule)?.[1];
+  const head = wiringCablesOf(host, run, typical)?.find((cable) => cable.label)?.label?.split("-")[0] ?? rule.split("-")[0];
+  if (tail && head) {
+    const meaning = placeholders(typical ? typicalWiring(typical)?.labelLegend : undefined);
+    const far = portViewOfEnd(host, run.b);
+    const farEq = run.b.kind === "port" || run.b.kind === "equipment" ? findEquipment(host, run.b.equipmentId)?.name ?? "" : "";
+    const fill = (ph: string): string => {
+      const what = meaning.get(ph.toLowerCase()) ?? "";
+      if (/floor/.test(what)) return two(device.buildingFloor);
+      if (/device/.test(what)) return two(device.sequence);
+      if (/port/.test(what)) return far.patchPanelPort || far.switchPort || ph;
+      if (/rack|board|panel/.test(what)) return farEq || ph;
+      return ph;
+    };
+    return `${head}-${tail.replace(/\b([a-z])\1\b/gi, (ph) => fill(ph))}${second(run)}`;
+  }
+  const many = runsOfDevice(host, deviceId).length > 1;
+  return `${many && code ? `${device.name}-${code}` : device.name}${second(run)}`;
+}
+
+/** A Device's second and later cable of one code: "-2", "-3", so no two cables share a tag. */
+function second(run: CableRun): string {
+  const n = slotIndex(run);
+  return n > 1 ? `-${n}` : "";
+}
+
+export type DeviceCable = {
+  readonly run: CableRun;
+  readonly cableType: CableType | null;
+  readonly tag: string;
+  /** Where the far end lands, through a patch panel cord to the switch. */
+  readonly home: PortView & { readonly equipment: Equipment | null };
+  /** How a schedule prints the far end: "SW1 port 12", "ACP-2", "not landed". */
+  readonly homeText: string;
+  /** The Device-end terminals from the Typical's wiring. */
+  readonly terminals: readonly string[];
+};
+
+export function endText(doc: LinkLists, end: RunEnd): string {
+  if (end.kind === "open") return "not landed";
+  if (end.kind === "device") return "a Device";
+  const eq = findEquipment(doc, end.equipmentId);
+  const name = eq?.name || (eq ? "unnamed equipment" : "missing equipment");
+  if (end.kind === "equipment") return end.terminal ? `${name} ${end.terminal}` : name;
+  return end.port ? `${name} port ${end.port}` : `${name}, port not chosen`;
+}
+
+/** Every cable of one Device, resolved. */
+export function deviceCables(host: ResolveHost, deviceId: string): DeviceCable[] {
+  const device = host.devices.find((item) => item.id === deviceId);
+  const typical = device ? deviceTypical(host, device) : null;
+  return runsOfDevice(host, deviceId).map((run) => {
+    const equipmentId = run.b.kind === "port" || run.b.kind === "equipment" ? run.b.equipmentId : null;
+    return {
+      run,
+      cableType: run.cableTypeId ? findCableType(host.cableTypes, run.cableTypeId) ?? null : null,
+      tag: cableTag(host, run),
+      home: { ...portViewOfEnd(host, run.b), equipment: equipmentId ? findEquipment(host, equipmentId) ?? null : null },
+      homeText: endText(host, run.b),
+      terminals: deviceTerminals(host, run, typical),
+    };
+  });
+}

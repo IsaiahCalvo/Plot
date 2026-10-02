@@ -66,6 +66,13 @@ export function movePlanContents(input: {
       viewport: { ...sheet.viewport, underlay: movedUnderlay },
       shapes: sheet.shapes.map((shape) => (free(shape.layerId) ? translateShape(shape, dxIn, dyIn) : shape)),
       markers: sheet.markers.map((marker) => (free(marker.layerId) ? { ...marker, xIn: marker.xIn + dxIn, yIn: marker.yIn + dyIn } : marker)),
+      ...(sheet.pathways
+        ? {
+            pathways: sheet.pathways.map((pathway) =>
+              free(pathway.layerId) ? { ...pathway, points: pathway.points.map((point) => ({ xIn: point.xIn + dxIn, yIn: point.yIn + dyIn })) } : pathway,
+            ),
+          }
+        : {}),
     },
   };
 }

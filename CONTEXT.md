@@ -98,7 +98,7 @@ _Avoid_: annotation, Block geometry.
 
 **IP Device**: a Device whose Category (or solo Block) is flagged IP. Cameras, intercoms, switches, WAPs, and access control panels are IP. Doors, contacts, motions, and push buttons are not. Only IP Devices get a row on the Patching Schedule.
 
-**Patch**: where a Device lands on the closet side: switch, switch port, patch-panel port, VLAN, IP, subnet mask, gateway, and MAC. These are fields on the Device. They are not a drawn Cable and not a second object.
+**Patch**: where a Device lands on the closet side: switch, switch port, patch-panel port, VLAN, IP, subnet mask, gateway, and MAC. Switch, switch port and patch-panel port show where the Device's data Cable lands; typing them moves the Cable. VLAN, IP, mask, gateway and MAC are fields on the Device.
 
 **Schedule**: a table view of Devices that stays in lockstep with them. One row is one Device. Camera and door Schedules are filtered views. Excel is how you edit the rows after they exist; paste and `.xlsx` update a Schedule by tag.
 
@@ -111,7 +111,15 @@ _Avoid_: passwords, licenses, BACnet, servers, Github as a column name (that is 
 
 **Patching Sheet**: a generated Arch D Sheet that holds one slice of the Patching Schedule. Twenty-one IP Devices fill one Sheet. A few leftover rows tighten onto the previous Sheet instead of a lonely last page.
 
-**Cable**: the run pulled to a Device. Reserved on the Device. Not drawn in version 1.
+**Cable**: the run pulled to a Device. One per cable in the Device's cable list (`L,D1` is two). It has two ends: the Device, and where it lands (a switch or patch panel port, or a panel). Its tag comes from the Typical's label rule. See `docs/spec/v2/model-linking.md`.
+
+**Closet**: a room that holds equipment (MDF, IDF-2): name, floor, room. Each Device has a home closet: its own choice, else its floor's rule, else the nearest closet on or below its floor.
+
+**Equipment**: a switch, patch panel, panel or power supply in a Closet. A panel drawn on the plan is the same Device.
+
+**Patch cord**: the short cord from a patch panel port to a switch port.
+
+**Links**: the pane that lists every broken link in the job: an id that points at nothing, a cable not landed, two cables on one port.
 
 **Typical**: a standard install detail for a Device. Reserved on the Device. Not authored in version 1.
 

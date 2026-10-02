@@ -8,9 +8,11 @@ import { isEditTool } from "../sheet/edit-spec.ts";
 import { renderAnnotateStackHtml } from "./annotate-bar.ts";
 import { isAnnotateTool } from "../sheet/annotate-state.ts";
 import { installWallCommandListeners, wallArgsCardHtml, wallModesHtml } from "../sheet/wall-command.ts";
+import { installPathwayCommandListeners, pathwayArgsCardHtml, pathwayModesHtml } from "../sheet/pathway-command.ts";
 import { keyText } from "./keymap.ts";
 
 installWallCommandListeners();
+installPathwayCommandListeners();
 
 /**
  * Rayon's command flow, measured: while a command waits, the dock is replaced
@@ -68,6 +70,10 @@ function argsCardHtml(tool: DeskTool, pending: number, scaled: boolean): string 
   if (wallArgs !== null) {
     return wallArgs;
   }
+  const pathwayArgs = pathwayArgsCardHtml(tool);
+  if (pathwayArgs !== null) {
+    return pathwayArgs;
+  }
   if (SPAN_TOOLS.includes(tool)) {
     // Scaled: a bare number is feet and 12'6" reads like a tape. Unscaled: paper inches.
     return `<div class="command-card command-args" data-command-fields ${pending > 0 ? "" : "hidden"}>${pill("Distance", "data-command-distance", scaled ? "ft/in" : "in")}${pill("Angle", "data-command-angle", "°")}</div>`;
@@ -106,7 +112,7 @@ function modesCardHtml(tool: DeskTool, circle: CircleConstruction, arc: ArcConst
   if (isEditTool(tool)) {
     return editModesCardHtml();
   }
-  const construction = constructionSegHtml(tool, circle, arc) || wallModesHtml(tool);
+  const construction = constructionSegHtml(tool, circle, arc) || wallModesHtml(tool) || pathwayModesHtml(tool);
   const repeat = isDrawTool(tool) || tool === "opening" || tool === "zone" ? repeatSegHtml() : "";
   if (!construction && !repeat) {
     return "";

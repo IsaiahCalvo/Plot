@@ -1,0 +1,126 @@
+/**
+ * The links between every part of a job: closets, the equipment in them, and
+ * cable runs with both ends (docs/spec/v2/model-linking.md). Every list is
+ * optional on the Project, so a PLT from before reads unchanged.
+ */
+
+export type Closet = {
+  readonly id: string;
+  readonly name: string;
+  readonly buildingFloor: number;
+  /** Room number or name, "Room 412". */
+  readonly room: string;
+  /** Risers: blank or absent on a one-building job; "Gym", "Building B" on a campus. */
+  readonly building?: string;
+  /** Risers: what the riser prints inside the box, "PP (C6)". Absent: the riser's defaults. */
+  readonly contents?: readonly string[];
+};
+
+export const EQUIPMENT_KINDS = ["switch", "patchPanel", "panel", "power", "other"] as const;
+export type EquipmentKind = (typeof EQUIPMENT_KINDS)[number];
+
+export type Equipment = {
+  readonly id: string;
+  readonly kind: EquipmentKind;
+  /** "SW1", "ACP-2". Blank when he typed a port with no switch name. */
+  readonly name: string;
+  readonly closetId: string | null;
+  /** Switches and patch panels: how many ports. Absent means not known. */
+  readonly portCount?: number;
+  /** The placed Device this is, for a panel drawn on the plan (wall-field decision 11). */
+  readonly deviceId?: string;
+  readonly maker?: string;
+  readonly model?: string;
+  readonly byOthers?: boolean;
+  /** Made from text he typed in a patch cell; Plot drops it again once no cable uses it. */
+  readonly typed?: true;
+};
+
+export type RunEnd =
+  | { readonly kind: "open" }
+  | { readonly kind: "device"; readonly deviceId: string }
+  | { readonly kind: "port"; readonly equipmentId: string; readonly port: string }
+  | { readonly kind: "equipment"; readonly equipmentId: string; readonly terminal?: string };
+
+export type PathwayLeg = {
+  readonly sheetId: string;
+  readonly points: readonly { readonly xIn: number; readonly yIn: number }[];
+};
+
+export type Pathway = { readonly legs: readonly PathwayLeg[] };
+
+export type CableRun = {
+  readonly id: string;
+  /** Its code in the Project's Cable Types. Null: no code chosen (a patch cord, or a patch with no cable). */
+  readonly cableTypeId: string | null;
+  /** For a Device's cable, the Device end. */
+  readonly a: RunEnd;
+  readonly b: RunEnd;
+  /** One of a Device's cables: "<cableTypeId>#<n>", or "patch". Plot keeps these in step with the cable list. */
+  readonly slot?: string;
+  /** A patch cord between two ports. */
+  readonly cord?: true;
+  /** A cord made from patch text; Plot drops it once no cable lands on its patch panel port. */
+  readonly typed?: true;
+  /** A cable tag he typed. Absent: derived (cableTag). */
+  readonly label?: string;
+  readonly pathway?: Pathway;
+  readonly lengthFt?: number;
+};
+
+/** Risers add the building: a rule with no building is for the one-building job. */
+export type FloorRule = { readonly buildingFloor: number; readonly closetId: string; readonly building?: string };
+
+/** "Gym" and " gym " are one building; absent and blank are the one building. */
+export function sameBuildingName(a: string | undefined, b: string | undefined): boolean {
+  return (a ?? "").trim().toLowerCase() === (b ?? "").trim().toLowerCase();
+}
+
+/** What the links read and write on the Project. */
+export type LinkLists = {
+  readonly closets?: readonly Closet[];
+  readonly equipment?: readonly Equipment[];
+  readonly cableRuns?: readonly CableRun[];
+  readonly closetFloorRules?: readonly FloorRule[];
+};
+
+export const OPEN_END: RunEnd = { kind: "open" };
+
+export class LinkError extends Error {
+  readonly name = "LinkError";
+}
+
+export function closetsOf(doc: LinkLists): readonly Closet[] {
+  return doc.closets ?? [];
+}
+
+export function equipmentOf(doc: LinkLists): readonly Equipment[] {
+  return doc.equipment ?? [];
+}
+
+export function runsOf(doc: LinkLists): readonly CableRun[] {
+  return doc.cableRuns ?? [];
+}
+
+export function floorRulesOf(doc: LinkLists): readonly FloorRule[] {
+  return doc.closetFloorRules ?? [];
+}
+
+export function endEquipmentId(end: RunEnd): string | null {
+  return end.kind === "port" || end.kind === "equipment" ? end.equipmentId : null;
+}
+
+export function sameEnd(a: RunEnd, b: RunEnd): boolean {
+  if (a.kind !== b.kind) return false;
+  if (a.kind === "device" && b.kind === "device") return a.deviceId === b.deviceId;
+  if (a.kind === "port" && b.kind === "port") return a.equipmentId === b.equipmentId && a.port === b.port;
+  if (a.kind === "equipment" && b.kind === "equipment") return a.equipmentId === b.equipmentId && (a.terminal ?? "") === (b.terminal ?? "");
+  return true;
+}
+
+/** A slot key: "<cableTypeId>#<n>", n from 1. */
+export function slotKey(cableTypeId: string, n: number): string {
+  return `${cableTypeId}#${n}`;
+}
+
+export const PATCH_SLOT = "patch";

@@ -71,7 +71,7 @@ const PHONE_TOOLS: readonly DeskTool[] = ["select", "measure", "cloud", "text", 
  * Review 8: the dock's Elements group, so a room can be walled, opened, zoned
  * and split from the phone too (the desk's Zone divider shipped without it).
  */
-const PHONE_ELEMENTS: readonly DeskTool[] = ["wall", "opening", "zone", "divider"];
+const PHONE_ELEMENTS: readonly DeskTool[] = ["wall", "opening", "zone", "divider", "pathway"];
 
 export function renderPhoneToolsHtml(armed: DeskTool): string {
   const tile = (tool: DeskTool): string => {

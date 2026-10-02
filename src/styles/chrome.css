@@ -2257,6 +2257,18 @@ label.dock-btn {
   overflow-x: auto;
 }
 
+/* A pill and four kinds do not fit one phone row: the modes take their own
+   row, and each word stays on one line ("Home run", not "Home / run"). */
+.is-phone .command-cards {
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  row-gap: var(--sp-2);
+}
+
+.is-phone .command-modes .seg-item {
+  white-space: nowrap;
+}
+
 /* Top-left: which Sheet, and whether it is saved, in words and a dot. */
 .is-phone .phone-chip {
   position: absolute;

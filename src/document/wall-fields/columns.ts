@@ -1,0 +1,157 @@
+import { TEXT, WEIGHT, pt, setBodyFace, shift, type Prim } from "../typical-gen/geometry.ts";
+import { contentHash, inkBox, type GeneratedColumn } from "../typical-drawing.ts";
+import { closetsOf, type Closet, type WallFieldHost } from "./closets.ts";
+import { closetGear, type ClosetGear, type GearItem } from "./gear.ts";
+import { wallPrims, sizeText } from "./draw-wall.ts";
+import { rackPrims } from "./draw-rack.ts";
+import { amps, currentRows, keyLine, keyList, table, terminationRows, type Block } from "./draw-tables.ts";
+
+/**
+ * Each closet as the columns a G sheet prints (decision 8, one per room):
+ * its wall layout and, when it has one, its rack elevation. An existing
+ * closet nobody has surveyed prints one column instead (decision 1):
+ * "Existing conditions, field verify", with only EDC's gear, its size and
+ * its power, so the installer knows what has to fit. Key numbers are fixed
+ * across the whole set, as Schneider keeps item 7 the CAT6 panel everywhere.
+ */
+
+export type WallColumnKind = "wall" | "rack" | "existing";
+
+export type WallColumn = {
+  readonly id: string;
+  readonly closetKey: string;
+  readonly kind: WallColumnKind;
+  readonly title: string;
+  readonly column: GeneratedColumn;
+};
+
+export type WallFieldSet = { readonly gear: readonly ClosetGear[]; readonly columns: readonly WallColumn[] };
+
+const TABLE_W = pt(230);
+
+function stack(drawing: Prim[], blocks: ((y: number, w: number) => Block | null)[]): Prim[] {
+  const box = inkBox(drawing, "arial");
+  const w = Math.max(TABLE_W, box.w);
+  const out = [...drawing];
+  let y = box.y + box.h + pt(14);
+  for (const make of blocks) {
+    const b = make(y, w);
+    if (!b) continue;
+    out.push(...shift(b.prims, box.x, 0));
+    y += b.h + pt(12);
+  }
+  return out;
+}
+
+function column(id: string, closet: Closet, kind: WallColumnKind, title: string, prims: Prim[]): WallColumn {
+  const drawing = { width: 0, height: 0, prims, face: "arial" as const };
+  return { id, closetKey: closet.key, kind, title, column: { drawing, box: inkBox(prims, "arial"), hash: contentHash(JSON.stringify(prims)) } };
+}
+
+const keyBlock = (items: readonly GearItem[], keys: Map<string, number>) => (y: number, w: number) => {
+  const seen = new Map<number, string>();
+  for (const g of items) { const k = keys.get(g.id); if (k !== undefined && !seen.has(k)) seen.set(k, keyLine(g)); }
+  return seen.size ? keyList([...seen].sort((a, b) => a[0] - b[0]).map(([key, text]) => ({ key, text })), 0, y, w) : null;
+};
+
+const termBlock = (items: readonly GearItem[]) => (y: number, w: number) => {
+  const rows = terminationRows(items);
+  return rows.length ? table("Terminations", ["Box: Devices that land on it", "Runs"], rows, null, 0, y, w) : null;
+};
+
+function wallColumn(gear: ClosetGear, keys: Map<string, number>): Prim[] {
+  const keyOf = (g: GearItem) => keys.get(g.id);
+  const { rows, total } = currentRows(gear);
+  return stack(wallPrims(gear, keyOf), [
+    keyBlock(gear.wall, keys),
+    (y, w) => (rows.length ? table("Current (120 VAC)", ["Equipment", "Max. Amps"], rows, ["Total", amps(total)], 0, y, w) : null),
+    termBlock(gear.wall),
+  ]);
+}
+
+function rackColumn(gear: ClosetGear, keys: Map<string, number>): Prim[] | null {
+  const drawn = rackPrims(gear, (g) => keys.get(g.id));
+  if (!drawn || !gear.rack) return null;
+  const powered = gear.rack.items.filter((g) => g.kind !== "ups" && (g.amps !== undefined || g.power));
+  const total = powered.reduce((s, g) => s + (g.amps ?? 0), 0);
+  return stack(drawn.prims, [
+    keyBlock([gear.rack.frame, ...gear.rack.items], keys),
+    (y, w) => (powered.length ? table("Rack Power (120 VAC)", ["Equipment", "Max. Amps"], powered.map((g) => [`${g.tag || g.label}, ${g.partNumber || g.label}`, g.amps !== undefined ? amps(g.amps) : g.power!]), ["Total on the UPS", amps(total)], 0, y, w) : null),
+    termBlock(gear.rack.items),
+  ]);
+}
+
+function existingColumn(gear: ClosetGear, keys: Map<string, number>): Prim[] {
+  const w = TABLE_W, h = 3.2;
+  const words = ["Existing conditions, field verify", "Plot has no survey of this wall or rack.", "Fit the equipment listed below.", "A photo of the wall can replace this box later."];
+  const box: Prim[] = [{ t: "rect", x: 0, y: 0, w, h, sw: WEIGHT.box, dash: [4, 3], tag: "existingBox" }];
+  words.forEach((s, k) => box.push({ t: "text", x: w / 2, y: h / 2 - pt(10) + k * pt(9), s, size: k === 0 ? TEXT.name : TEXT.body, anchor: "middle", bold: k === 0, tag: "existingWords" }));
+  const wallItems = gear.wall.filter((g) => g.kind !== "rack");
+  const rackItems = gear.rack?.items ?? [];
+  const units = rackItems.reduce((s, g) => s + (g.units ?? 0), 0);
+  const fit: [string, string][] = [
+    ...wallItems.map((g): [string, string] => [`${g.tag}, ${g.partNumber}, ${sizeText(g)}`, g.amps !== undefined ? amps(g.amps) : g.power ?? ""]),
+    ...(units ? [[`Rack space: ${units}U for ${rackItems.filter((g) => g.tag).map((g) => g.tag).join(", ")}`, ""] as [string, string]] : []),
+  ];
+  const { rows, total } = currentRows(gear);
+  return stack(box, [
+    (y) => (fit.length ? table("EDC equipment to fit", ["Equipment and size", "Max. Amps"], fit, null, 0, y, w) : null),
+    (y) => (rows.length ? table("Current (120 VAC)", ["Equipment", "Max. Amps"], rows, ["Total", amps(total)], 0, y, w) : null),
+    keyBlock([...gear.wall, ...rackItems], keys),
+    termBlock([...gear.wall, ...rackItems]),
+  ]);
+}
+
+/** Key numbers in order of first use across the set. */
+function keyNumbers(gear: readonly ClosetGear[]): Map<string, number> {
+  const keys = new Map<string, number>();
+  for (const g of gear) for (const item of [...g.wall, ...(g.rack ? [g.rack.frame, ...g.rack.items] : [])]) if (!keys.has(item.id)) keys.set(item.id, keys.size + 1);
+  return keys;
+}
+
+let memo: { key: readonly unknown[]; set: WallFieldSet } | null = null;
+
+/** Every column of the set, drawn. The last one is kept: the desk paints a G Sheet many times between edits. */
+export function wallFieldSet(host: WallFieldHost): WallFieldSet {
+  const key = [host.devices, host.typicals, host.cableTypes, host.closets, host.closetFloorRules, host.closetSettings, host.riser, host.stencil, host.sections];
+  if (memo && memo.key.every((item, index) => item === key[index])) return memo.set;
+  // Words are measured in the face they print in.
+  const prev = setBodyFace("arial");
+  try {
+    const set = buildSet(host);
+    memo = { key, set };
+    return set;
+  } finally {
+    setBodyFace(prev);
+  }
+}
+
+export type WallEntry = { readonly id: string; readonly kind: WallColumnKind; readonly title: string; readonly gear: ClosetGear };
+
+/** The columns the set needs, in order, without drawing them: cheap enough for every edit. */
+export function wallFieldPlan(host: WallFieldHost): { gear: ClosetGear[]; entries: WallEntry[] } {
+  // Section G starts once an ACP or switch on the plan names a closet; a plan with only field Devices has none yet.
+  const closets = closetsOf(host).filter((c) => !c.implicit);
+  const gear = closets.map((c) => closetGear(host, c, closets.length));
+  const entries: WallEntry[] = [];
+  for (const g of gear) {
+    const c = g.closet;
+    if (c.setting.wall === "existing") {
+      entries.push({ id: `${c.key}:existing`, kind: "existing", title: `Wall Layout ${c.name}, Existing Conditions`, gear: g });
+      continue;
+    }
+    if (g.wall.length > 0 || !g.rack) entries.push({ id: `${c.key}:wall`, kind: "wall", title: `Wall Layout ${c.name}`, gear: g });
+    if (g.rack) entries.push({ id: `${c.key}:rack`, kind: "rack", title: `Rack Elevation ${c.name}`, gear: g });
+  }
+  return { gear, entries };
+}
+
+function buildSet(host: WallFieldHost): WallFieldSet {
+  const { gear, entries } = wallFieldPlan(host);
+  const keys = keyNumbers(gear);
+  const columns = entries.map((e) => {
+    const prims = e.kind === "existing" ? existingColumn(e.gear, keys) : e.kind === "wall" ? wallColumn(e.gear, keys) : rackColumn(e.gear, keys) ?? [];
+    return column(e.id, e.gear.closet, e.kind, e.title, prims);
+  });
+  return { gear, columns };
+}

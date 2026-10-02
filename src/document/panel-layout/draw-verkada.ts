@@ -1,0 +1,63 @@
+import type { PanelBuild } from "./build.ts";
+import { Ink, PT, W } from "./draw-kit.ts";
+import type { Key } from "./draw-key.ts";
+
+/**
+ * A Verkada panel: each controller is a sealed box with its board, power
+ * supply and battery inside (panel-layouts.md, question 1: draw the closed
+ * box). Drawn as Verkada's outline with the battery in the bottom, the
+ * position letter, and any outside lock power supply beside it.
+ */
+
+const GAP_IN = 4;
+const LPS = { w: 12, h: 15.5 };
+
+export function drawVerkada(ink: Ink, build: PanelBuild, key: Key, zone: { x: number; y: number; w: number; h: number }): number {
+  const boxes = [
+    ...build.boards.map((b) => ({ w: b.product.w, h: b.product.h, kind: "board" as const, board: b })),
+    ...build.supplies.map((s) => ({ w: LPS.w, h: LPS.h, kind: "lps" as const, supply: s })),
+  ];
+  const realW = boxes.reduce((s, b) => s + b.w, 0) + GAP_IN * (boxes.length - 1);
+  const realH = Math.max(...boxes.map((b) => b.h));
+  const s = Math.min(zone.w / realW, (zone.h - 0.6) / realH, 0.55);
+  let x = zone.x + (zone.w - realW * s) / 2;
+  const top = zone.y + 0.5;
+  ink.text(zone.x + zone.w / 2, zone.y + 0.25, "Enclosure", PT.head, { anchor: "middle", italic: true });
+  for (const box of boxes) {
+    const w = box.w * s;
+    const h = box.h * s;
+    const y = top + (realH * s - h);
+    ink.rect(x, y, w, h, W.frame);
+    if (box.kind === "board") {
+      const p = box.board.product;
+      ink.text(x + 0.12, y + 0.3, box.board.position, 14);
+      ink.boxWords(x, y + h * 0.15, w, h * 0.35, [`${p.model}`, build.panel.tag], PT.part);
+      ink.balloon(x + w / 2, y + h * 0.58, key.of(p, " (board, power supply and battery inside)"));
+      const battery = build.batteries.find((b) => b.maker === "Verkada" && (p.model === "AC42" ? b.ah < 10 : b.ah >= 10));
+      if (battery) {
+        const bw = battery.w * s;
+        const bh = battery.h * s;
+        const bx = p.model === "AC62" ? x + w - bw - 0.15 : x + (w - bw) / 2;
+        ink.rect(bx, y + h - bh - 0.12, bw, bh, W.thin, { dash: [3, 2] });
+        ink.balloon(bx + bw / 2, y + h - bh / 2 - 0.12, key.of(battery));
+      }
+      // Verkada's guides: 2 in clear on the left for the box's door.
+      if (p.model !== "AC12") {
+        ink.line(x - 2 * s, y + h + 0.15, x, y + h + 0.15, W.thin);
+        ink.text(x - s, y + h + 0.36, "2 in clear", PT.small, { anchor: "middle" });
+      }
+    } else {
+      const sp = box.supply.product;
+      ink.rect(x + w * 0.15, y + h * 0.08, w * 0.7, h * 0.4, W.box);
+      ink.boxWords(x + w * 0.15, y + h * 0.08, w * 0.7, h * 0.3, [box.supply.tag, sp.model], PT.part);
+      ink.balloon(x + w / 2, y + h * 0.4, key.of(sp));
+      const bz = { x: x + w * 0.08, y: y + h * 0.62, w: w * 0.84, h: h * 0.3 };
+      ink.hatch(bz.x, bz.y, bz.w, bz.h);
+      ink.rect(bz.x, bz.y, bz.w, bz.h, W.thin);
+      ink.balloon(bz.x + bz.w / 2, bz.y + bz.h / 2, key.of(build.batteries.find((b) => b.maker !== "Verkada") ?? { maker: "", description: "Battery", model: "" }, " (two)"));
+      ink.balloon(x + 0.18, y + h - 0.18, key.of({ maker: sp.maker, description: "Enclosure for the lock power supply", model: "" }), PT.small);
+    }
+    x += w + GAP_IN * s;
+  }
+  return top + realH * s + 0.5;
+}

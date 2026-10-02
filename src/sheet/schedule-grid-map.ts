@@ -7,7 +7,8 @@ import {
   type PatchingExcelRow,
   type PatchingField,
 } from "../document/patching.ts";
-import { parseScheduleTable, scheduleRowsOf, type ScheduleExcelRow } from "../document/schedule.ts";
+import { isReadOnlyScheduleKind, parseScheduleTable, scheduleRowsOf, type ReadOnlyScheduleKind, type ScheduleExcelRow } from "../document/schedule.ts";
+import { cameraView, setScheduleOf } from "../document/set-schedules/index.ts";
 import { isDeviceFieldKey, type DeviceFieldKey } from "../document/device.ts";
 import { parseDelimited } from "../document/delimited.ts";
 import { cableSpecText, typicalSlotText } from "../document/device-links.ts";
@@ -20,7 +21,27 @@ import { compareTypicals, typicalCode } from "../document/typicals.ts";
  * The grid engine itself (Jspreadsheet CE) lives in `schedule-grid.ts`.
  */
 
-export type GridColumnKey = "tag" | "type" | "sheet" | "reader" | "contact" | "rex" | "cable" | "typical" | PatchingField | DeviceFieldKey;
+export type GridColumnKey =
+  | "tag"
+  | "type"
+  | "sheet"
+  | "reader"
+  | "contact"
+  | "rex"
+  | "cable"
+  | "typical"
+  | "cableLength"
+  | "pathway"
+  | PatchingField
+  | DeviceFieldKey
+  /** Camera lens columns, read off the Typical and the view cone (set-schedules/camera.ts). */
+  | "lens"
+  | "angle"
+  | "heading"
+  | "purpose"
+  | "reach"
+  /** A column of a schedule read off the model, by its place. */
+  | `set-${number}`;
 
 export type GridColumn = {
   readonly key: GridColumnKey;
@@ -46,6 +67,9 @@ export type GridView = {
 /** Schneider's schedules carry the bubble's two lower halves: Cables and Installation Detail. */
 const CABLE: GridColumn = { key: "cable", title: "Cable", readOnly: false, width: 64 };
 const TYPICAL: GridColumn = { key: "typical", title: "Typical", readOnly: false, width: 68 };
+/** Read off the Pathways on the plan (pathways.ts), never typed. */
+const CABLE_LENGTH: GridColumn = { key: "cableLength", title: "Cable length", readOnly: true, width: 108 };
+const PATHWAY: GridColumn = { key: "pathway", title: "Pathway", readOnly: true, width: 128 };
 
 // Sized so a Camera or Door Schedule fits the 792px card without scrolling
 // sideways; full width gives Description the rest.
@@ -68,6 +92,18 @@ const CAMERA_COLUMNS: readonly GridColumn[] = [
   { key: "description", title: "Description", readOnly: false, width: 132 },
   CABLE,
   TYPICAL,
+  // Read off the camera's Typical and view cone, and its patch fields: the
+  // printed Camera Schedule's lens columns, so the two never disagree.
+  { key: "lens", title: "Lens (H)", readOnly: true, width: 96 },
+  { key: "angle", title: "Set to", readOnly: true, width: 64 },
+  { key: "heading", title: "Heading", readOnly: true, width: 72 },
+  { key: "purpose", title: "Purpose", readOnly: true, width: 84 },
+  { key: "reach", title: "Reach", readOnly: true, width: 64 },
+  { key: "switch", title: "Switch", readOnly: true, width: 88 },
+  { key: "switchPort", title: "Switch port", readOnly: true, width: 92 },
+  { key: "ip", title: "IP", readOnly: true, width: 100 },
+  CABLE_LENGTH,
+  PATHWAY,
 ];
 
 /**
@@ -86,6 +122,8 @@ const DOOR_COLUMNS: readonly GridColumn[] = [
   { key: "description", title: "Description", readOnly: false, width: 114 },
   CABLE,
   TYPICAL,
+  CABLE_LENGTH,
+  PATHWAY,
 ];
 
 /** 1258px in all: the full-width card shows every column at 1440 (workflow audit 13). */
@@ -106,14 +144,58 @@ const PATCHING_COLUMNS: readonly GridColumn[] = [
   TYPICAL,
 ];
 
-export function gridColumns(kind: OpenScheduleKind): readonly GridColumn[] {
+export function gridColumns(kind: OpenScheduleKind, document?: PlotDocument): readonly GridColumn[] {
+  if (isReadOnlyScheduleKind(kind)) return document ? setGridOf(document, kind).columns : [];
   return kind === "patching" ? PATCHING_COLUMNS : kind === "camera" ? CAMERA_COLUMNS : DOOR_COLUMNS;
+}
+
+/**
+ * A schedule read off the model, as a grid: every column read-only, a group
+ * column first when the table has groups (Floor on the Cable Schedule), one
+ * row per printed row. A Device with several rows (a cable per run) gets ids
+ * "id", "id#2", so each row keeps its own number; the part before # finds
+ * the Device on the plan.
+ */
+function setGridOf(document: PlotDocument, kind: ReadOnlyScheduleKind): { columns: GridColumn[]; ids: string[]; cells: string[][] } {
+  const table = setScheduleOf(document, kind);
+  const grouped = table.groups.length > 1 && table.groups.some((group) => group.heading);
+  const columns: GridColumn[] = [
+    ...(grouped ? [{ key: "set-0" as const, title: kind === "cable" ? "Floor" : "Group", readOnly: true, width: 80 }] : []),
+    ...table.columns.map((column, index) => ({ key: `set-${index + 1}` as const, title: column.header, readOnly: true, width: Math.round(48 + column.weight * 56) })),
+  ];
+  const seen = new Map<string, number>();
+  const ids: string[] = [];
+  const cells: string[][] = [];
+  table.groups.forEach((group) => {
+    for (const row of group.rows) {
+      const first = row.deviceIds[0] ?? "";
+      const count = (seen.get(first) ?? 0) + 1;
+      seen.set(first, count);
+      ids.push(first ? (count > 1 ? `${first}#${count}` : first) : `#row-${ids.length + 1}`);
+      cells.push([...(grouped ? [group.heading] : []), ...row.cells]);
+    }
+  });
+  if (table.total) {
+    ids.push("#total");
+    cells.push([...(grouped ? [""] : []), ...table.total]);
+  }
+  return { columns, ids, cells };
+}
+
+/** The Device a grid row stands for: the id before any "#". */
+export function deviceOfGridRow(id: string | null | undefined): string | null {
+  const device = (id ?? "").split("#")[0] ?? "";
+  return device || null;
 }
 
 /** The grid's rows, straight from the Devices: a row is a Device. */
 export function gridViewOf(shown: PlotDocument, kind: OpenScheduleKind): GridView {
   // Blank Locations show the plan's room, read on the fly (derived-rooms.ts).
   const document = withDerivedLocations(shown);
+  if (isReadOnlyScheduleKind(kind)) {
+    const grid = setGridOf(document, kind);
+    return { kind, columns: grid.columns, ids: grid.ids, cells: grid.cells };
+  }
   const columns = gridColumns(kind);
   const typed = new Map(shown.devices.map((device) => [device.id, Boolean(device.fields?.location)]));
   const autoLocation = new Set(document.devices.filter((device) => device.fields?.location && !typed.get(device.id)).map((device) => device.id));
@@ -133,11 +215,20 @@ export function gridViewOf(shown: PlotDocument, kind: OpenScheduleKind): GridVie
     return { kind, columns, ids: rows.map((row) => row.deviceId), cells: rows.map((row) => columns.map((column) => cell(row, column.key))), autoLocation, overridden, typicalSource };
   }
   const rows = scheduleRowsOf(document, kind);
+  const byDevice = new Map(document.devices.map((device) => [device.id, device]));
+  const derived = (deviceId: string, key: GridColumnKey): string | null => {
+    if (kind !== "camera") return null;
+    const device = byDevice.get(deviceId);
+    if (!device) return null;
+    if (key === "switch" || key === "switchPort" || key === "ip") return device.patch[key];
+    if (key === "lens" || key === "angle" || key === "heading" || key === "purpose" || key === "reach") return cameraView(document, device)[key];
+    return null;
+  };
   return {
     kind,
     columns,
     ids: rows.map((row) => row.deviceId),
-    cells: rows.map((row) => columns.map((column) => link(row.deviceId, column.key) ?? String(row[column.key as keyof typeof row] ?? ""))),
+    cells: rows.map((row) => columns.map((column) => link(row.deviceId, column.key) ?? derived(row.deviceId, column.key) ?? String(row[column.key as keyof typeof row] ?? ""))),
     autoLocation,
     overridden,
     typicalSource,
@@ -275,6 +366,10 @@ export function planGridPaste(input: {
 }): GridPastePlan {
   const { view } = input;
   const block = splitClipboardBlock(input.text);
+  // A schedule read off the model takes no typing: a paste changes nothing.
+  if (isReadOnlyScheduleKind(view.kind)) {
+    return { header: false, renames: [], edits: [], scheduleRows: [], patchingRows: [], skipped: 0 };
+  }
   const patching = view.kind === "patching";
   if (hasHeaderRow(block)) {
     return {

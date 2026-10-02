@@ -1,0 +1,135 @@
+import {
+  ClosetError,
+  cleanText,
+  closetPlanOf,
+  DEFAULT_CLOSET_CONTENTS,
+  defaultBackboneCables,
+  isRiserSystem,
+  nextName,
+  requireCloset,
+  requireClosetFloor,
+  requireClosetName,
+  uniqueName,
+  type ClosetAction,
+  type ClosetHost,
+} from "./closet-actions.ts";
+import { sameBuilding, type Backbone, type RiserData } from "./closets.ts";
+import { cableTypeByCode, defaultCableTypes, type CableType } from "./cable-types.ts";
+import type { LinkAction } from "./links/actions.ts";
+import type { Closet as LinkCloset } from "./links/types.ts";
+
+function withRiser<H extends ClosetHost>(host: H, riser: RiserData): H {
+  return { ...host, riser };
+}
+
+/** A job saved before the fiber codes gets N1 and N2 the first time it needs a backbone. */
+function withFiberCodes(types: readonly CableType[]): readonly CableType[] {
+  const missing = defaultCableTypes().filter((type) => (type.code === "N1" || type.code === "N2") && !cableTypeByCode(types, type.code));
+  return missing.length === 0 ? types : [...types, ...missing];
+}
+
+/**
+ * The riser's names, checks and defaults on model-linking's closet actions:
+ * MDF then IDF 1, IDF 2 for a closet with no name, one name per building,
+ * floors 1 to 200, the default contents. Throws ClosetError in his words.
+ */
+export function prepareClosetLinkAction(host: ClosetHost, action: LinkAction): LinkAction {
+  const plan = closetPlanOf(host);
+  switch (action.type) {
+    case "addCloset": {
+      const given = action.closet;
+      const building = cleanText(given.building ?? "", "building name", 40);
+      const name = given.name === undefined ? nextName(plan, building) : requireClosetName(given.name);
+      uniqueName(plan, name, building, null);
+      if (given.id && plan.closets.some((item) => item.id === given.id)) throw new ClosetError("That closet is already in the job");
+      const closet = {
+        ...given,
+        name,
+        room: cleanText(given.room ?? "", "room number", 20),
+        buildingFloor: requireClosetFloor(given.buildingFloor),
+        contents: given.contents ? given.contents.map((item) => cleanText(item, "item", 40)).filter(Boolean) : [...DEFAULT_CLOSET_CONTENTS],
+        ...(building ? { building } : {}),
+      };
+      if (!building) delete (closet as { building?: string }).building;
+      return { ...action, closet };
+    }
+    case "editCloset": {
+      const old = requireCloset(plan, action.closetId);
+      const patch = action.patch;
+      const building = patch.building === undefined ? old.building : cleanText(patch.building, "building name", 40);
+      const name = patch.name === undefined ? old.name : requireClosetName(patch.name);
+      uniqueName(plan, name, building, old.id);
+      const next: Partial<Omit<LinkCloset, "id">> = {
+        ...patch,
+        ...(patch.name === undefined ? {} : { name }),
+        ...(patch.building === undefined ? {} : { building }),
+        ...(patch.room === undefined ? {} : { room: cleanText(patch.room, "room number", 20) }),
+        ...(patch.buildingFloor === undefined ? {} : { buildingFloor: requireClosetFloor(patch.buildingFloor) }),
+        ...(patch.contents === undefined ? {} : { contents: patch.contents.map((item) => cleanText(item, "item", 40)).filter(Boolean) }),
+      };
+      return { ...action, patch: next };
+    }
+    case "deleteCloset":
+      requireCloset(plan, action.closetId);
+      return action;
+    case "setFloorRule":
+      requireClosetFloor(action.buildingFloor);
+      if (action.closetId) requireCloset(plan, action.closetId);
+      return { ...action, building: cleanText(action.building ?? "", "building name", 40) };
+    case "setHomeCloset": {
+      if (action.deviceIds.length === 0) throw new ClosetError("Select the Devices to send first");
+      const known = new Set(host.devices.map((device) => device.id));
+      const ids = [...new Set(action.deviceIds.filter((id) => known.has(id)))];
+      if (ids.length === 0) throw new ClosetError("Those Devices are gone");
+      if (action.closetId) requireCloset(plan, action.closetId);
+      return { ...action, deviceIds: ids };
+    }
+    default:
+      return action;
+  }
+}
+
+/**
+ * After any edit that changes the Closets: the first Closet is the main one
+ * (MDF) until he picks another; every new IDF gets its backbone to the MDF
+ * (fiber codes added when the job lacks them); a deleted Closet's backbones
+ * go with it, and those that ran to it run to the main one.
+ */
+export function riserInStep<H extends ClosetHost>(before: ClosetHost, after: H): H {
+  if (after.closets === before.closets) return after;
+  const old = new Set((before.closets ?? []).map((closet) => closet.id));
+  const closets = after.closets ?? [];
+  const ids = new Set(closets.map((closet) => closet.id));
+  const riser = after.riser ?? {};
+  const mainId = riser.mainClosetId && ids.has(riser.mainClosetId) ? riser.mainClosetId : closets[0]?.id;
+  let backbones: readonly Backbone[] = (riser.backbones ?? [])
+    .filter((item) => ids.has(item.fromClosetId))
+    .map((item) => (!ids.has(item.toClosetId) && mainId ? { ...item, toClosetId: mainId } : item))
+    .filter((item) => ids.has(item.toClosetId) && item.toClosetId !== item.fromClosetId);
+  const main = closets.find((closet) => closet.id === mainId);
+  const fresh = closets.filter((closet) => !old.has(closet.id) && closet.id !== mainId && !backbones.some((item) => item.fromClosetId === closet.id));
+  let cableTypes = after.cableTypes;
+  if (main && fresh.length > 0) {
+    cableTypes = withFiberCodes(cableTypes);
+    backbones = [...backbones, ...fresh.map((closet) => ({ id: `backbone-${closet.id}`, fromClosetId: closet.id, toClosetId: main.id, cables: defaultBackboneCables(cableTypes, sameBuilding(main.building ?? "", closet.building ?? "")) }))];
+  }
+  const next: RiserData = { ...riser, ...(mainId ? { mainClosetId: mainId } : {}), backbones };
+  if (!mainId) delete (next as { mainClosetId?: string }).mainClosetId;
+  return { ...withRiser(after, next), cableTypes };
+}
+
+export function applyClosetAction<H extends ClosetHost>(host: H, action: ClosetAction): H {
+  const plan = closetPlanOf(host);
+  const riser = host.riser ?? {};
+  switch (action.type) {
+    case "setMainCloset":
+      requireCloset(plan, action.closetId);
+      return withRiser(host, { ...riser, mainClosetId: action.closetId });
+    case "setRiserSystems":
+      return withRiser(host, { ...riser, hiddenSystems: [...new Set(action.hidden.filter(isRiserSystem))] });
+    default:
+      return applyBackboneAction(host, action);
+  }
+}
+
+import { applyBackboneAction } from "./closet-backbone.ts";

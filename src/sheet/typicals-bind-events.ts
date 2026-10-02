@@ -149,7 +149,7 @@ function onEditorClick(hit: (selector: string) => HTMLElement | null, typicalId:
     const doc = typicalsDocument();
     void saveToLibrary(typical, doc?.cableTypes ?? [])
       .then(() => say(`${typical.family}${typical.number} saved to the EDC library`))
-      .catch((error: unknown) => say(error instanceof Error ? error.message : "The library could not be saved"));
+      .catch((error: unknown) => say(error instanceof Error ? error.message : "Plot can't save the library"));
     return;
   }
   const remove = hit("[data-ty-delete]");
@@ -178,7 +178,7 @@ function onChange(event: Event): void {
       .then((picture) => {
         if (picture) send({ type: "editTypical", typicalId: typical.id, patch: { drawing: picture } }, `Picture set for ${typical.family}${typical.number}`);
       })
-      .catch((error: unknown) => say(error instanceof Error ? error.message : "That file could not be read"));
+      .catch((error: unknown) => say(error instanceof Error ? error.message : "Plot can't read that file"));
     return;
   }
   if ((field instanceof HTMLInputElement || field instanceof HTMLTextAreaElement) && field.dataset.tyKey && canEdit()) commitField(field);

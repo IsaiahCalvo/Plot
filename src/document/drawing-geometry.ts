@@ -55,7 +55,7 @@ export function movedFarEnough(zoom: number, from: Point, to: Point, screenPx = 
   return traveledPx(zoom, from, to) > screenPx;
 }
 
-export type DragOutTool = "line" | "divider" | "arrow" | "wall" | "rectangle" | "view" | "circle" | "cloud" | "text";
+export type DragOutTool = "line" | "divider" | "matchline" | "arrow" | "wall" | "rectangle" | "view" | "circle" | "cloud" | "text";
 
 /**
  * Spec 4.4.6 -- below the gate nothing happens: no Shape, no selection change,

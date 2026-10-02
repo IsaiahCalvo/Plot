@@ -1,0 +1,227 @@
+import { panelJob, type PanelHost } from "../panel-layout/index.ts";
+import type { LinkLists } from "../links/types.ts";
+import type { CableType } from "../cable-types.ts";
+import { findCableType } from "../cable-types.ts";
+import { cableSpecText, type CableSpec } from "../device-links.ts";
+import { deviceField, findBlock, findCategory, type Device, type Stencil } from "../device.ts";
+import { typicalSheetOf } from "../detail-sheets.ts";
+import type { Sheet } from "../sheet.ts";
+import { drawingNumber } from "../sheet.ts";
+import { typicalCode, type Typical } from "../typicals.ts";
+import type { CableSpec as WiringCable } from "../typical-gen/types.ts";
+import { deviceTypical } from "../view-cone-resolve.ts";
+
+/**
+ * The shared shape of the set's schedules (door hardware and access, camera,
+ * cable, AV and paging, device count). Each one is built fresh from the model
+ * every time it is shown, printed or exported, so a row can never drift from
+ * the Device, Typical, cable or patch facts it reads.
+ */
+
+export type SetScheduleHost = LinkLists & {
+  readonly stencil: Stencil;
+  readonly devices: readonly Device[];
+  readonly typicals: readonly Typical[];
+  readonly cableTypes: readonly CableType[];
+  readonly sections: readonly { readonly letter: string; readonly title: string; readonly sheets: readonly Sheet[] }[];
+};
+
+export type SetColumn = {
+  readonly key: string;
+  readonly header: string;
+  /** Share of the printed width; the cells wrap inside it. */
+  readonly weight: number;
+};
+
+export type SetRow = {
+  /** The Devices this row reads; picking the row finds the first on the plan. */
+  readonly deviceIds: readonly string[];
+  readonly cells: readonly string[];
+};
+
+export type SetGroup = {
+  /** "Floor 2", "Cables to the Access Control Panel". Blank: no heading row. */
+  readonly heading: string;
+  readonly rows: readonly SetRow[];
+};
+
+export type SetTable = {
+  readonly title: string;
+  readonly columns: readonly SetColumn[];
+  readonly groups: readonly SetGroup[];
+  /** A last bold row, like a count total. */
+  readonly total?: readonly string[];
+  /** Leading columns printed once per run of equal cells, as Schneider merges Termination Location. */
+  readonly mergedColumns?: number;
+};
+
+export function rowCount(table: SetTable): number {
+  return table.groups.reduce((sum, group) => sum + group.rows.length, 0);
+}
+
+/** Header row first, then each group's heading (when it has one) and rows, then the total. */
+export function tableRows(table: SetTable): string[][] {
+  const out: string[][] = [table.columns.map((column) => column.header)];
+  for (const group of table.groups) {
+    if (group.heading && table.groups.length > 1) out.push([group.heading, ...table.columns.slice(1).map(() => "")]);
+    for (const row of group.rows) out.push([...row.cells]);
+  }
+  if (table.total) out.push([...table.total]);
+  return out;
+}
+
+export function blockOf(host: Pick<SetScheduleHost, "stencil">, device: Device) {
+  return findBlock(host.stencil, device.blockId);
+}
+
+export function categoryIdOf(host: Pick<SetScheduleHost, "stencil">, device: Device): string {
+  return blockOf(host, device)?.categoryId ?? "";
+}
+
+export function categoryNameOf(host: Pick<SetScheduleHost, "stencil">, device: Device): string {
+  const id = categoryIdOf(host, device);
+  return (id && findCategory(host.stencil, id)?.name) || blockOf(host, device)?.name || "";
+}
+
+export function typicalOf(host: SetScheduleHost, device: Device): Typical | null {
+  return deviceTypical(host, device);
+}
+
+export function typicalText(host: SetScheduleHost, device: Device): string {
+  if (device.typical?.kind === "tbd") return "TBD";
+  const typical = typicalOf(host, device);
+  return typical ? typicalCode(typical) : "";
+}
+
+/** The cable the bubble shows: his choice, else his Typical's default. */
+export function bubbleCable(host: SetScheduleHost, device: Device): CableSpec {
+  if (device.cable) return device.cable;
+  return typicalOf(host, device)?.defaultCable ?? { kind: "blank" };
+}
+
+export function bubbleCableText(host: SetScheduleHost, device: Device): string {
+  return cableSpecText(bubbleCable(host, device), host.cableTypes);
+}
+
+export function sheetOf(device: Device): string {
+  return device.placement.kind === "placed" ? drawingNumber(device.placement.sheetId) : "Unplaced";
+}
+
+export function locationOf(device: Device): string {
+  return deviceField(device, "location");
+}
+
+export function floorText(floor: number): string {
+  return `Floor ${floor}`;
+}
+
+/** Devices in floor, then tag order: the order Schneider's schedules read. */
+export function byFloorThenTag(a: Device, b: Device): number {
+  return a.buildingFloor - b.buildingFloor || a.seriesId.localeCompare(b.seriesId) || a.sequence - b.sequence || a.name.localeCompare(b.name);
+}
+
+export function groupByFloor(devices: readonly Device[], row: (device: Device) => SetRow | SetRow[]): SetGroup[] {
+  const floors = new Map<number, SetRow[]>();
+  for (const device of [...devices].sort(byFloorThenTag)) {
+    const list = floors.get(device.buildingFloor) ?? [];
+    const made = row(device);
+    list.push(...(Array.isArray(made) ? made : [made]));
+    floors.set(device.buildingFloor, list);
+  }
+  return [...floors.entries()].sort((a, b) => a[0] - b[0]).map(([floor, rows]) => ({ heading: floorText(floor), rows }));
+}
+
+function pad(value: number, width: number): string {
+  return String(value).padStart(width, "0");
+}
+
+/**
+ * A cable's printed tag from its Typical's label rule: "CR-D-xx-yy" on the
+ * door D-2-07 reads CR-D-02-07. The first run of placeholder letters is the
+ * floor and the last is the Device's number; one run alone is the number.
+ */
+export function cableTag(rule: string, device: Pick<Device, "buildingFloor" | "sequence">): string {
+  const runs = [...rule.matchAll(/([a-z])\1+/g)];
+  if (runs.length === 0) return rule;
+  let out = rule;
+  const last = runs[runs.length - 1]!;
+  const swap = (run: RegExpMatchArray, value: number): void => {
+    const at = run.index ?? 0;
+    out = out.slice(0, at) + pad(value, run[0].length) + out.slice(at + run[0].length);
+  };
+  // Right to left, so each swap keeps the earlier runs where they were.
+  swap(last, device.sequence);
+  if (runs.length > 1) swap(runs[0]!, device.buildingFloor);
+  return out;
+}
+
+/** The cables a Device's Typical runs home: its wiring's cables that leave the box. */
+export function homeRuns(typical: Typical | null): WiringCable[] {
+  const cables = typical?.wiring?.cables ?? [];
+  return cables.filter((cable) => !cable.inBox && !cable.inRack && !cable.from);
+}
+
+export function cableTypeOf(host: Pick<SetScheduleHost, "cableTypes">, code: string): CableType | undefined {
+  const wanted = code.trim().toUpperCase();
+  return host.cableTypes.find((type) => type.code.toUpperCase() === wanted);
+}
+
+export function cableCodesOf(host: SetScheduleHost, spec: CableSpec): string[] {
+  if (spec.kind !== "list") return [];
+  return spec.items.flatMap((item) => Array.from({ length: item.count }, () => findCableType(host.cableTypes, item.cableTypeId)?.code ?? "?"));
+}
+
+/** "Red: NO, Black: COM": where each conductor lands at the home end. */
+export function homeTerminalsText(cable: WiringCable): string {
+  const map = cable.homeTerminals ?? {};
+  return Object.entries(map)
+    .map(([color, terminal]) => `${color}: ${terminal}`)
+    .join(", ");
+}
+
+/** "To Access Control Panel" reads "Access Control Panel". */
+export function homeText(home: string | undefined): string {
+  return (home ?? "").replace(/^to\s+/i, "").trim();
+}
+
+export function joinTags(tags: readonly string[]): string {
+  return tags.filter(Boolean).join(", ");
+}
+
+/**
+ * The access control panel a door terminates in: an ACP Device on the same
+ * floor, the nearest one on the same Sheet when there are several. Null when
+ * the floor has none, which the sync check reports.
+ */
+export function panelFor(host: SetScheduleHost, device: Device): Device | null {
+  // Integration: a door lands where the panel layouts land it (panel-layout/doors.ts:
+  // its landed cable, then its Panel field), so Section I and Section H agree.
+  // Only Plot's own guess stays on the door's floor, as this schedule always had it.
+  const job = panelJob(host as unknown as PanelHost);
+  const door = job.doors.find((item) => item.members.some((member) => member.id === device.id));
+  const build = door ? job.builds.find((item) => item.landings.some((landing) => landing.door.id === door.id)) : undefined;
+  if (door && build && (door.landedOnId || door.panelText || build.panel.device.buildingFloor === device.buildingFloor)) return build.panel.device;
+  const panels = host.devices.filter((item) => categoryIdOf(host, item) === "acp" && item.buildingFloor === device.buildingFloor);
+  if (panels.length <= 1) return panels[0] ?? null;
+  const here = device.placement;
+  if (here.kind !== "placed") return panels[0]!;
+  let best: Device = panels[0]!;
+  let bestD = Number.POSITIVE_INFINITY;
+  for (const panel of panels) {
+    const there = panel.placement;
+    const d = there.kind === "placed" && there.sheetId === here.sheetId ? Math.hypot(there.xIn - here.xIn, there.yIn - here.yIn) : Number.POSITIVE_INFINITY - 1;
+    if (d < bestD) {
+      bestD = d;
+      best = panel;
+    }
+  }
+  return best;
+}
+
+/** "A1 (L01)": the Typical's code and the detail Sheet it prints on, as Schneider writes "A1(SEC-L01)". */
+export function typicalDetailText(host: SetScheduleHost, device: Device): string {
+  const code = typicalText(host, device);
+  const typical = typicalOf(host, device);
+  const sheet = typical ? typicalSheetOf(host, typical.id) : null;
+  return sheet ? `${code} (${sheet})` : code;
+}

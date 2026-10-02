@@ -8,6 +8,7 @@ import { deviceField, isIpDevice, type Device } from "../document/device.ts";
 import { defaultStroke, geomBox, type Arrowheads, type Shape, type StrokeStyle } from "../document/shapes.ts";
 import { deskFocus, saveState, selection } from "./contracts.ts";
 import { titleBlockPanelEdit, titleBlockPanelHtml } from "./title-block-panel.ts";
+import { addFrontHtml, frontClickAction, frontFieldAction, frontPanelHtml, frontSelectAction } from "./front-panel.ts";
 import { revisionFieldEdit } from "./revisions-panel.ts";
 import { readFieldLength } from "../document/field-math.ts";
 import { sheetScale } from "../document/wall-scene.ts";
@@ -18,9 +19,12 @@ import { dimensionBodyHtml, installDimensionPanel, nextDimensionHtml, rememberDi
 import { wallPanelBody, wallToolBody } from "../sheet/wall-panel.ts";
 import { formatRunLength, formatSpan, parseSpan } from "../sheet/wall-units.ts";
 import { symbolPanelBody } from "../sheet/symbol-panel.ts";
+import { matchLinePanelBody, matchLineToolBody } from "../sheet/match-line-panel.ts";
 import { textBackgroundRowHtml, underlaySectionHtml } from "./underlay-panel.ts";
+import { panelSection } from "../sheet/panel-fields.ts";
 import { deviceLinksSection, linkResetAction, linkSelectAction } from "../sheet/typical-fields.ts";
 import { viewConeClickAction, viewConeFieldAction, viewConeSection, viewConeSelectAction } from "../sheet/view-cone-panel.ts";
+import { deviceCableSection, pathwayClickAction, pathwayFieldAction, pathwayPanelBody, pathwaySelectAction } from "../sheet/pathway-panel.ts";
 
 /**
  * The right panel's property grid, on Rayon's measured layout: 28 px rows on a
@@ -246,7 +250,9 @@ function deviceBody(document: PlotDocument, deviceId: string): string {
     ${section("modify", "Modify", modifyRows)}
     ${section("properties", "Properties", propertyRows)}
     ${deviceLinksSection(document, device)}
+    ${panelSection(document, device)}
     ${viewConeSection(document, device)}
+    ${deviceCableSection(document, device)}
     ${networkSection(document, device)}
     ${deleteRow()}`;
 }
@@ -440,6 +446,11 @@ function installPanelListeners(): void {
 }
 
 function onFoldClick(event: MouseEvent): void {
+  const front = event.target instanceof Element && canEdit() ? frontClickAction(event.target) : null;
+  if (front) {
+    panelAction.peek()?.(front.action, front.done);
+    return;
+  }
   const reset = event.target instanceof Element ? event.target.closest<HTMLElement>("[data-link-reset]") : null;
   const resetEdit = reset && canEdit() ? linkResetAction(reset) : null;
   if (resetEdit) {
@@ -450,6 +461,11 @@ function onFoldClick(event: MouseEvent): void {
   const coneEdit = coneShow && canEdit() ? viewConeClickAction(coneShow) : null;
   if (coneEdit) {
     panelAction.peek()?.(coneEdit.action, coneEdit.done);
+    return;
+  }
+  const pathwayEdit = event.target instanceof Element && canEdit() ? pathwayClickAction(event.target) : null;
+  if (pathwayEdit) {
+    panelAction.peek()?.(pathwayEdit.action, pathwayEdit.done);
     return;
   }
   const give = event.target instanceof Element ? event.target.closest<HTMLElement>("[data-pp-project-size]") : null;
@@ -677,7 +693,8 @@ function commitField(field: PanelField, byKey: boolean): "sent" | "refused" | "s
   const action = actionFor(field);
   if (typeof action === "string") {
     refuse(field, action, byKey);
-    if (byKey) delete field.dataset.ppSent;
+    // Nothing went out, so the same words typed again must be tried again.
+    delete field.dataset.ppSent;
     return "refused";
   }
   if (!action) return "same";
@@ -698,8 +715,14 @@ function onSelectChange(field: HTMLSelectElement, send: (action: PlotAction, don
     for (const shapeId of ids) {
       send({ type: "setShapeStroke", sheetId, shapeId, stroke }, "Stroke changed");
     }
+  } else if (field.dataset.frontStatus !== undefined) {
+    const edit = frontSelectAction(field);
+    if (edit) send(edit.action, edit.done);
   } else if (field.dataset.ppBlock !== undefined && field.dataset.deviceId) {
     send({ type: "editScheduleField", deviceId: field.dataset.deviceId, field: "type", value: field.value }, "Block changed");
+  } else if (field.dataset.pathwayKindSelect !== undefined) {
+    const edit = pathwaySelectAction(field);
+    if (edit) send(edit.action, edit.done);
   } else if (field.dataset.conePurpose !== undefined) {
     const edit = viewConeSelectAction(field);
     if (edit) send(edit.action, edit.done);
@@ -739,10 +762,22 @@ function actionFor(field: PanelField): Edit | string | null {
   const deviceId = field.dataset.deviceId ?? "";
   const shapeId = field.dataset.shapeIdEdit ?? "";
   const sheetId = (document.querySelector("[data-desk]") as HTMLElement | null)?.dataset.sheetId ?? "";
+  if (edit?.startsWith("front-") && field instanceof HTMLInputElement) {
+    return frontFieldAction(field);
+  }
   switch (edit) {
     case "cone-heading":
     case "cone-zoom":
       return field instanceof HTMLInputElement ? viewConeFieldAction(field) : null;
+    case "device-model":
+    case "device-panel": {
+      const key = edit === "device-model" ? "model" : "panel";
+      return { action: { type: "editScheduleField", deviceId, field: key, value: field.value.trim() }, done: key === "model" ? "Model saved" : field.value.trim() ? "Panel set" : "Panel follows the nearest ACP" };
+    }
+    case "pathway-to":
+    case "pathway-size":
+    case "pathway-spacing":
+      return field instanceof HTMLInputElement ? pathwayFieldAction(field) : null;
     case "device-cable":
       // Blank is a choice too: this Device takes no cable on this job.
       return { action: { type: "setDeviceLinkText", deviceId, field: "cable", text: field.value }, done: field.value.trim() ? "Cable set" : "Cable left blank" };
@@ -843,7 +878,7 @@ function sheetSettingsBody(document: PlotDocument, sheet: Sheet | null): string 
     ${row("Sheets", stat(String(sheets)))}
     ${row("Symbols", input({ edit: "project-symbol", value: num(projectSymbolSizeIn(document)), label: "Device symbol size on paper, every Sheet", unit: "in", numeric: true }))}
     ${row("Tags", input({ edit: "project-tag", value: num(projectTagPt(document)), label: "Device tag size on paper, 6.75 pt or more", unit: "pt", numeric: true }))}`;
-  const project = section("project", "Project", projectRows);
+  const project = section("project", "Project", projectRows + addFrontHtml(document));
   if (!sheet) {
     return `${project}<p class="pp-empty">Open a Sheet to see its settings.</p>`;
   }
@@ -862,7 +897,7 @@ function sheetSettingsBody(document: PlotDocument, sheet: Sheet | null): string 
     ${underlay ? "" : row("Underlay", stat("None", "Place floor plan puts a PDF or a picture here"))}`;
   const duplicate = `<div class="pp-actions"><button type="button" class="pp-btn" data-forward="[data-duplicate-sheet]" title="Copy this Sheet onto a new floor" ${canEdit() ? "" : "disabled"}>${icon("copy", 14)}Duplicate sheet</button></div>`;
   const titleBlock = deskFocus.get() === "titleBlock" ? titleBlockPanelHtml(sheet) : "";
-  return `${titleBlock}${project}${section("sheet", "Sheet", sheetRows)}${underlaySectionHtml(sheet)}${duplicate}`;
+  return `${titleBlock}${frontPanelHtml(document, sheet)}${project}${section("sheet", "Sheet", sheetRows)}${underlaySectionHtml(sheet)}${duplicate}`;
 }
 
 /**
@@ -903,14 +938,22 @@ export function renderSelectionSectionHtml(input: { document: PlotDocument; shee
     body = noteBody(sheet);
   } else if (current?.kind === "marker") {
     body = markerBody(sheet, current.markerId);
+  } else if (items.length === 1 && items[0]!.kind === "pathway") {
+    body = pathwayPanelBody(input.document, sheet, items) ?? sheetSettingsBody(input.document, sheet);
   } else if (items.length === 1 && items[0]!.kind === "device") {
     body = deviceBody(input.document, items[0]!.id);
   } else if (items.length === 1 && items[0]!.kind === "shape") {
-    body = symbolPanelBody(input.document, sheet, items) ?? wallPanelBody(input.document, sheet, items) ?? shapeBody(input.document, sheet, items[0]!.id);
+    body =
+      symbolPanelBody(input.document, sheet, items) ??
+      matchLinePanelBody(input.document, sheet, items) ??
+      wallPanelBody(input.document, sheet, items) ??
+      shapeBody(input.document, sheet, items[0]!.id);
   } else if (items.length > 1) {
     body = wallPanelBody(input.document, sheet, items) ?? multiBody(input.document, sheet, items);
   } else if (input.tool === "dimension") {
     body = nextDimensionHtml();
+  } else if (input.tool === "matchline") {
+    body = matchLineToolBody(input.document, sheet);
   } else if (input.tool === "measure") {
     body = sheetSettingsBody(input.document, sheet);
   } else if (input.tool !== "select" && input.tool !== "erase" && input.tool !== "trim" && input.tool !== "lasso") {

@@ -147,7 +147,7 @@ describe("the eighth review's fixes, in the browser", () => {
     expect(during.x).toBeGreaterThanOrEqual(box.x - 1);
     await page.mouse.up();
     await saved(page);
-    const marker = readJob(server.root, "Marker Eight").sections.flatMap((s: { sheets: unknown[] }) => s.sheets)[0].markers[0];
+    const marker = readJob(server.root, "Marker Eight").sections.flatMap((s: { sheets: { id: string }[] }) => s.sheets).find((sheet: { id: string }) => sheet.id === "B1").markers[0];
     expect(marker.xIn).toBeGreaterThan(0);
     await page.close();
   }, 90_000);

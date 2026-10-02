@@ -1,0 +1,143 @@
+import { describe, expect, it } from "vitest";
+import { createProject, parsePlot, serializePlot, type PlotDocument } from "../src/document/model.ts";
+import { closetsOf } from "../src/document/wall-fields/closets.ts";
+import { closetGear, controllersFor } from "../src/document/wall-fields/gear.ts";
+import { wallFieldSet } from "../src/document/wall-fields/columns.ts";
+import { wallColumnsOnSheet } from "../src/document/wall-fields/sheets.ts";
+import { tagRanges } from "../src/document/wall-fields/draw-tables.ts";
+import { titleBlockScaleLabel } from "../src/document/sheet.ts";
+import { renderIssuePdf } from "../src/document/print.ts";
+import { inspectIssuePdf } from "../src/document/pdf-write.ts";
+import { act, copyLib, drop, schoolJob } from "./wall-fields-job.ts";
+
+const g = (doc: PlotDocument) => doc.sections.find((s) => s.letter === "G")!;
+const texts = (doc: PlotDocument) => wallFieldSet(doc).columns.flatMap((c) => c.column.drawing.prims.flatMap((p) => (p.t === "text" ? [p.s] : [])));
+
+describe("closets and their gear come from the job", () => {
+  it("picks Verkada controllers by door count", () => {
+    expect(controllersFor(1).map((e) => e.id)).toEqual(["AC12"]);
+    expect(controllersFor(4).map((e) => e.id)).toEqual(["AC42"]);
+    expect(controllersFor(6).map((e) => e.id)).toEqual(["AC42", "AC42"]);
+    expect(controllersFor(12).map((e) => e.id)).toEqual(["AC62"]);
+    expect(controllersFor(20).map((e) => e.id)).toEqual(["AC62", "AC42"]);
+  });
+
+  it("homes each Device to its floor's closet, by room name", () => {
+    const doc = schoolJob({ floor2Cameras: 3 });
+    const closets = closetsOf(doc);
+    expect(closets.map((c) => [c.name, c.floor, c.headEnds.map((d) => d.name)])).toEqual([["IDF 1-05", 1, ["ACP-1-01", "SW-1-01"]], ["IDF 2-05", 2, ["SW-2-01"]]]);
+    expect(closets.map((c) => c.field.length)).toEqual([38, 3]);
+  });
+
+  it("sizes the rack from the drops: 24-port panels around a 48-port switch, the ACPs' own drops counted", () => {
+    const doc = schoolJob();
+    const gear = closetGear(doc, closetsOf(doc)[0]!, 1);
+    expect(gear.wall.map((i) => i.partNumber)).toEqual(["11791-712", "AC42", "AC42"]);
+    expect(gear.runs).toEqual([{ code: "A1", count: 30 }, { code: "A4", count: 2 }, { code: "L", count: 6 }]);
+    const rack = gear.rack!;
+    expect(rack.onWall).toBe(true);
+    expect(rack.items.map((i) => i.tag || i.label)).toEqual(["Cable Manager", "PP-1", "SW-1-01", "PP-2", "Cable Manager", "PP-3", "PDU-1", "UPS-1"]);
+    // 30 cameras plus the two controllers on CAT6, the two APs on CAT6A.
+    expect(rack.items.find((i) => i.tag === "PP-2")!.lands.map((l) => l.tag)).toEqual(["C-1-25", "C-1-26", "C-1-27", "C-1-28", "C-1-29", "C-1-30", "ACP-1-01", "ACP 2"]);
+    expect(rack.items.find((i) => i.tag === "PP-3")!.partNumber).toMatch(/CJ6X88TGBL/);
+    expect(gear.wall[1]!.lands.map((l) => l.at)).toEqual(["Door 1", "Door 2", "Door 3", "Door 4"]);
+    expect(gear.warnings).toEqual(["AC42 for 2 doors has no ACP on the plan. Put an ACP in IDF 1-05 to give it a tag."]);
+  });
+
+  it("moves to a floor rack when a wall rack is too small, and an AC62 past eight doors", () => {
+    const doc = schoolJob({ doors: 12, cameras: 300, aps: 0 });
+    const gear = closetGear(doc, closetsOf(doc)[0]!, 1);
+    expect(gear.wall.map((i) => i.partNumber)).toEqual(["AC62"]);
+    expect(gear.rack!.frame.partNumber).toBe("R2P");
+    expect(gear.rack!.onWall).toBe(false);
+    expect(gear.rack!.items.filter((i) => i.kind === "networkSwitch")).toHaveLength(7);
+  });
+
+  it("makes one closet for a job with no ACP or switch, says so, and waits to print it", () => {
+    const doc = drop(act(createProject({ name: "Cameras only" }), { type: "createSheet", section: "B" }), "B1", "block-c", 4, 4);
+    const closets = closetsOf(doc);
+    expect(closets.map((c) => [c.name, c.implicit, c.field.length])).toEqual([["Main closet", true, 1]]);
+    expect(closetGear(doc, closets[0]!, 1).warnings[0]).toMatch(/^No ACP or switch is on the plan/);
+    // No Section G until an ACP or switch names the closet.
+    expect(doc.sections.find((s) => s.letter === "G")!.sheets).toEqual([]);
+  });
+
+  it("writes tag ranges the way the riser does", () => {
+    expect(tagRanges(["C-1-01", "C-1-02", "C-1-03", "C-1-05", "WAP-1-01"])).toBe("C-1-01 thru C-1-03, C-1-05, WAP-1-01");
+  });
+});
+
+describe("Section G lays itself out and follows the plan", () => {
+  it("makes G01 with four columns a Sheet, scale None, and adds G02 when full", () => {
+    let doc = schoolJob({ floor2Cameras: 3 });
+    expect(g(doc).sheets.map((s) => s.id)).toEqual(["G1"]);
+    expect(g(doc).title).toBe("Wall Layouts and Rack Elevations");
+    expect(titleBlockScaleLabel(g(doc).sheets[0]!)).toBe("None");
+    expect(wallColumnsOnSheet(doc, g(doc).sheets[0]!).map((c) => c.title)).toEqual(["Wall Layout IDF 1-05", "Rack Elevation IDF 1-05", "Wall Layout IDF 2-05", "Rack Elevation IDF 2-05"]);
+    const sheet3 = doc.sections.find((s) => s.letter === "B")!.sheets[0]!.id;
+    doc = drop(doc, sheet3, "block-sw", 30, 15, "MDF 1-01");
+    expect(g(doc).sheets.map((s) => s.titleBlock.drawingTitle)).toEqual(["Wall Layouts and Rack Elevations 1 of 2", "Wall Layouts and Rack Elevations 2 of 2"]);
+    expect(() => act(doc, { type: "deleteSheet", sheetId: "G1", devices: "unplace" })).toThrow();
+  });
+
+  it("redraws when a door is added on the plan, and undoes with it", () => {
+    let doc = schoolJob({ doors: 4 });
+    expect(closetGear(doc, closetsOf(doc)[0]!, 1).wall.map((i) => i.partNumber)).toEqual(["11791-712", "AC42"]);
+    const typicalId = doc.typicals.find((t) => t.family === "A")!.id;
+    doc = drop(doc, "B1", "block-d", 12, 6);
+    doc = act(doc, { type: "setDeviceTypical", deviceIds: [doc.devices.at(-1)!.id], value: { kind: "ref", typicalId } });
+    expect(texts(doc)).toContain("Incoming Cables: (30) A1, (2) A4, (5) L");
+    expect(closetGear(doc, closetsOf(doc)[0]!, 1).wall.map((i) => i.partNumber)).toEqual(["11791-712", "AC42", "AC42"]);
+  });
+
+  it("draws an existing closet as a field-verify box with only EDC's gear, and keeps the setting through save and reopen", () => {
+    let doc = schoolJob({ floor2Cameras: 3 });
+    doc = act(doc, { type: "setClosetSetting", closetKey: "IDF 2-05", wall: "existing" });
+    const titles = wallFieldSet(doc).columns.map((c) => c.title);
+    expect(titles).toEqual(["Wall Layout IDF 1-05", "Rack Elevation IDF 1-05", "Wall Layout IDF 2-05, Existing Conditions"]);
+    expect(texts(doc)).toContain("Existing conditions, field verify");
+    const back = parsePlot(serializePlot(doc));
+    expect(back.closetSettings).toEqual([{ key: "idf 2-05", wall: "existing" }]);
+    expect(wallFieldSet(back).columns.map((c) => c.title)).toEqual(titles);
+  });
+
+  it("marks the network gear by others, and homes a Device to another closet by hand", () => {
+    let doc = schoolJob({ floor2Cameras: 3 });
+    doc = act(doc, { type: "setClosetSetting", closetKey: "idf 1-05", network: "others" });
+    const gear = closetGear(doc, closetsOf(doc)[0]!, 2);
+    expect(gear.rack!.items.filter((i) => i.byOthers).map((i) => i.kind).sort()).toEqual(["networkSwitch", "pdu", "ups"]);
+    expect(gear.rack!.frame.byOthers).toBe(true);
+    const camera = doc.devices.find((d) => d.name === "C-1-01")!;
+    // Integration: homing by hand is model-linking's setHomeCloset, on the job's own closets.
+    doc = act(doc, { type: "addCloset", closet: { id: "closet-1", name: "IDF 1-05", buildingFloor: 1, room: "1-05" } });
+    doc = act(doc, { type: "addCloset", closet: { id: "closet-2", name: "IDF 2-05", buildingFloor: 2, room: "2-05" } });
+    expect(closetsOf(doc).map((c) => [c.key, c.headEnds.map((d) => d.name)])).toEqual([["closet-1", ["ACP-1-01", "SW-1-01"]], ["closet-2", ["SW-2-01"]]]);
+    expect(closetsOf(doc)[1]!.field.map((d) => d.name)).not.toContain("C-1-01");
+    doc = act(doc, { type: "setHomeCloset", deviceIds: [camera.id], closetId: "closet-2" });
+    expect(closetsOf(doc)[1]!.field.map((d) => d.name)).toContain("C-1-01");
+    doc = act(doc, { type: "setHomeCloset", deviceIds: [camera.id], closetId: null });
+    expect(closetsOf(doc)[1]!.field.map((d) => d.name)).not.toContain("C-1-01");
+  });
+
+  it("keeps Schneider-style doors off the Verkada count and puts them in a unified enclosure", () => {
+    let doc = schoolJob({ doors: 0, cameras: 0, aps: 0 });
+    const a1 = copyLib(doc, "A1");
+    doc = a1.doc;
+    for (let k = 0; k < 3; k += 1) {
+      doc = drop(doc, "B1", "block-d", 4 + k, 8);
+      doc = act(doc, { type: "setDeviceTypical", deviceIds: [doc.devices.at(-1)!.id], value: { kind: "ref", typicalId: a1.id } });
+    }
+    const gear = closetGear(doc, closetsOf(doc)[0]!, 1);
+    expect(gear.wall.map((i) => i.partNumber)).toContain("FPO150/250-2D8P2M8NL4E4M1");
+    expect(gear.wall.some((i) => i.kind === "controller")).toBe(false);
+  });
+
+  it("issues the G Sheet in the PDF with its words", async () => {
+    const doc = schoolJob({ floor2Cameras: 3 });
+    const bytes = await renderIssuePdf(doc);
+    expect(inspectIssuePdf(bytes).pageCount).toBeGreaterThanOrEqual(2);
+    const raw = Buffer.from(bytes).toString("latin1");
+    expect(raw).toMatch(/\(Wall Layout IDF 1-05\) Tj/);
+    expect(raw).toMatch(/Incoming Cables/);
+  });
+});

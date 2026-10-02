@@ -1,9 +1,12 @@
+import { applyLinkAction, isLinkAction, LinkError, linksStep, parseLinkLists, type CableRun, type Closet, type Equipment, type FloorRule, type LinkAction } from "./links/index.ts";
 import { applyEditVerb, type EditVerb } from "./edit-verbs.ts";
 import { parseUnderlayDisplay, withUnderlayDisplay, type UnderlayDisplay } from "./underlay-display.ts";
 import { withTextBackground, type TextBackground } from "./text-background.ts";
 import { validatePlotName } from "./names.ts";
 import { applyDimensionAction, type DimensionAction } from "./dimension-actions.ts";
 import { applyLayerAction, type LayerAction } from "./layer-actions.ts";
+import { applyPathwayAction, deletePathwayOn, type PathwayAction } from "./pathway-actions.ts";
+import { pathwaysField, prunePathwayLinks } from "./pathways.ts";
 import { renumberDevicesOn, type RenumberAction } from "./renumber.ts";
 import { applySheetAction, nextFreeSheetId, type SheetAction } from "./sheet-actions.ts";
 import { applyManageSheetAction, placeUnplacedDeviceOn, type ManageAction } from "./manage-actions.ts";
@@ -14,6 +17,8 @@ import { autoRoomsFor, type AutoRooms } from "./auto-location.ts";
 import {
   drawingScaleLabel,
   emptyTitleBlock,
+  titleSourceSheet,
+  withSetWideTitle,
   emptyViewport,
   findSheet,
   isSheetKind,
@@ -164,6 +169,7 @@ import { resizeBlockOnSheetOn, resizeDeviceOn, resizeSheetByRatioOn } from "./re
 import { editShapeVertexOn, type VertexOp } from "./vertex-edit.ts";
 import { holdTouched, pullInsideFrame, type HoldMode } from "./frame-keep.ts";
 import { drawZoneDividerOn } from "./zone-divide.ts";
+import { drawMatchLineOn, setMatchLineTargetOn } from "./match-line-actions.ts";
 import { packRevisions } from "./revisions.ts";
 import { applyWallEdit, drawWallsOn, drawZoneOn, refitZones, stretchJoinedWalls, type WallEdit } from "./wall-actions.ts";
 import { editSymbolOn, placeSymbolOn, type SymbolPatch } from "./symbol-actions.ts";
@@ -176,6 +182,7 @@ import {
   editScheduleFieldOn,
   emptyScheduleCopies,
   isOpenScheduleKind,
+  isReadOnlyScheduleKind,
   isScheduleKind,
   markScheduleCopiedOn,
   parseScheduleCopies,
@@ -207,6 +214,7 @@ import { IssueError, validateIssueSet, type PrintScope } from "./print.ts";
 import { defaultCableTypes, parseCableTypes, type CableType } from "./cable-types.ts";
 import type { Typical } from "./typicals.ts";
 import { patchDeviceView, type DeviceViewPatch } from "./view-cone.ts";
+import { parseTagAt } from "./device.ts";
 import { parseTypicals } from "./typicals-parse.ts";
 import {
   applyTypicalAction,
@@ -217,6 +225,17 @@ import {
   type TypicalAction,
 } from "./typical-actions.ts";
 import { withDetailSheets } from "./detail-sheets.ts";
+import { applyFrontAction, FrontActionError, isFrontAction, type FrontAction } from "./front-actions.ts";
+import { parseFrontMatter, parseSetIssues, type FrontMatter, type SetIssue } from "./front-matter.ts";
+import { applyClosetSettingAction, isClosetSettingAction, parseClosetSettings, type ClosetSettingAction } from "./wall-fields/actions.ts";
+import type { ClosetSetting } from "./wall-fields/closets.ts";
+import { withWallFieldSheets } from "./wall-fields/sheets.ts";
+import { applyClosetAction, ClosetError, isClosetAction, prepareClosetLinkAction, riserInStep, type ClosetAction } from "./closet-actions.ts";
+import type { RiserData } from "./closets.ts";
+import { parseRiserData } from "./closet-parse.ts";
+import { withRiserSheets } from "./riser/riser-sheets.ts";
+import { isSetScheduleKind, type SetScheduleKind } from "./set-schedules/index.ts";
+import { isSetScheduleSheet, setSchedulesOnSheets, withSetScheduleSheets } from "./set-schedules/sheets.ts";
 
 export const PLOT_KIND = "plot.plt" as const;
 export const PLOT_VERSION = 1 as const;
@@ -379,6 +398,19 @@ export type PlotDocument = {
   readonly typicals: readonly Typical[];
   /** Plain name tags, the split bubble, or auto: the bubble once any Device has a Typical or Cable. */
   readonly tagStyle?: TagStyle;
+  /** Closets, the equipment in them, and every cable run with both ends (links/, docs/spec/v2/model-linking.md). Absent in a PLT from before. */
+  readonly closets?: readonly Closet[];
+  readonly equipment?: readonly Equipment[];
+  readonly cableRuns?: readonly CableRun[];
+  readonly closetFloorRules?: readonly FloorRule[];
+  /** The cover's own facts and his Legend edits (front-matter.ts). Missing reads as the defaults. */
+  readonly front?: FrontMatter;
+  /** The set's issues, oldest first: the Drawing List's X columns. Missing reads as none. */
+  readonly issues?: readonly SetIssue[];
+  /** The wall fields' per-closet settings (wall-fields/closets.ts), keyed by closet id or room key. Absent: every closet on the defaults. */
+  readonly closetSettings?: readonly ClosetSetting[];
+  /** The riser's own data: the main Closet, backbones, hidden systems (closets.ts). The Closets themselves are model-linking's. */
+  readonly riser?: RiserData;
 };
 
 /** The Project's Device symbol size in paper inches. */
@@ -392,6 +424,7 @@ export function projectTagPt(document: Pick<PlotDocument, "tagSizePt">): number 
 }
 
 export type PlotAction =
+  | LinkAction
   | { readonly type: "renameProject"; readonly name: string }
   | { readonly type: "setSymbolStyle"; readonly symbolSizeIn?: number; readonly tagSizePt?: number }
   | { readonly type: "useProjectSymbolSize"; readonly deviceIds: readonly string[] }
@@ -457,6 +490,8 @@ export type PlotAction =
   | { readonly type: "resizeDevice"; readonly deviceId: string; readonly widthIn: number; readonly heightIn: number }
   /** A camera's view cone: heading, zoom, purpose (view-cone.ts). A null clears that setting. */
   | { readonly type: "setDeviceView"; readonly deviceId: string; readonly view: DeviceViewPatch }
+  /** Pin a Device's tag where he dragged it, or null to let Plot place it again. */
+  | { readonly type: "setDeviceTag"; readonly deviceIds: readonly string[]; readonly at: { readonly dxIn: number; readonly dyIn: number } | null }
   | { readonly type: "moveDevices"; readonly sheetId: string; readonly deviceIds: readonly string[]; readonly dxIn: number; readonly dyIn: number }
   | { readonly type: "resizeBlockOnSheet"; readonly sheetId: string; readonly blockId: string; readonly widthIn: number; readonly heightIn: number }
   | { readonly type: "resizeSheetByRatio"; readonly sheetId: string; readonly ratio: number }
@@ -471,6 +506,9 @@ export type PlotAction =
   | { readonly type: "drawZone"; readonly sheetId: string; readonly at: DrawPoint; readonly name?: string; readonly id?: string }
   /** Rayon's Zone divider: bounds Zones like a Wall's face, and splits a Zone it crosses (zone-divide.ts). */
   | { readonly type: "drawZoneDivider"; readonly sheetId: string; readonly a: DrawPoint; readonly b: DrawPoint; readonly id?: string; readonly zoneIds?: readonly string[] }
+  /** A match line pointed at the Sheet the plan carries on to (match-lines.ts). */
+  | { readonly type: "drawMatchLine"; readonly sheetId: string; readonly a: DrawPoint; readonly b: DrawPoint; readonly targetSheetId?: string | null; readonly id?: string }
+  | { readonly type: "setMatchLineTarget"; readonly sheetId: string; readonly shapeId: string; readonly targetSheetId: string | null }
   | { readonly type: "placeSymbol"; readonly sheetId: string; readonly symbolId: string; readonly at: DrawPoint; readonly id?: string; readonly widthIn?: number; readonly heightIn?: number; readonly rotationDeg?: number }
   | { readonly type: "editSymbol"; readonly sheetId: string; readonly shapeId: string; readonly patch: SymbolPatch }
   | { readonly type: "offsetLine"; readonly sheetId: string; readonly shapeId: string; readonly through: DrawPoint }
@@ -522,6 +560,8 @@ export type PlotAction =
     }
   | { readonly type: "editScheduleField"; readonly deviceId: string; readonly field: ScheduleField | "tag"; readonly value: string }
   | { readonly type: "buildPatchingSchedule" }
+  /** Put a set schedule (access, camera, cable, AV, BOM) on its own Sheets; they keep in step after that. */
+  | { readonly type: "putScheduleOnSheets"; readonly kind: SetScheduleKind }
   | {
       readonly type: "applyPatchingExcel";
       readonly rows: readonly PatchingExcelRow[];
@@ -533,11 +573,15 @@ export type PlotAction =
   | { readonly type: "setPatchingTableStyle"; readonly style: Partial<PatchingTableStyle> }
   | { readonly type: "issueSet"; readonly scope?: PrintScope }
   | DimensionAction
+  | PathwayAction
   | TypicalAction
+  | FrontAction
+  | ClosetSettingAction
   | LayerAction
   | RenumberAction
   | SheetAction
-  | ManageAction;
+  | ManageAction
+  | ClosetAction;
 
 export class PlotDocumentError extends Error {
   readonly name = "PlotDocumentError";
@@ -642,11 +686,10 @@ function createSheetOn(input: {
     name: drawingTitle,
     kind: kindForSection(letter),
     template: sheetTemplateOf(EDC_ARCH_D_TEMPLATE),
-    titleBlock: emptyTitleBlock({
-      projectName: document.project.name,
-      drawingTitle,
-      template: EDC_ARCH_D_TEMPLATE,
-    }),
+    titleBlock: withSetWideTitle(
+      emptyTitleBlock({ projectName: document.project.name, drawingTitle, template: EDC_ARCH_D_TEMPLATE }),
+      titleSourceSheet(document)?.titleBlock,
+    ),
     viewport: emptyViewport(),
     buildingFloor,
     notes: null,
@@ -999,6 +1042,9 @@ function layerIdOfItem(document: PlotDocument, sheet: Sheet, item: PickItem): st
   if (item.kind === "note") {
     return sheet.notes?.layerId ?? null;
   }
+  if (item.kind === "pathway") {
+    return sheet.pathways?.find((pathway) => pathway.id === item.id)?.layerId ?? null;
+  }
   return sheet.markers.find((marker) => marker.id === item.id)?.layerId ?? null;
 }
 
@@ -1058,6 +1104,12 @@ function deleteSelectionOn(input: {
   for (const item of items) {
     if (item.kind === "shape" && currentSheet.shapes.some((shape) => shape.id === item.id)) {
       currentSheet = wrapSelectError(() => deleteShapeOn(currentSheet, item.id));
+      next = updateSheet(next, sheetId, currentSheet, input.now);
+    }
+  }
+  for (const item of items) {
+    if (item.kind === "pathway" && currentSheet.pathways?.some((pathway) => pathway.id === item.id)) {
+      currentSheet = wrapSelectError(() => deletePathwayOn(currentSheet, item.id));
       next = updateSheet(next, sheetId, currentSheet, input.now);
     }
   }
@@ -1236,8 +1288,8 @@ function duplicateSheetOn(input: {
   now?: Date;
 }): PlotDocument {
   const source = requireSheet(input.document, input.sheetId);
-  if (isPatchingSheet(source) || source.kind === "detail") {
-    throw new PlotDocumentError("You can duplicate a plan Sheet, not a Patching Schedule or detail Sheet");
+  if (isPatchingSheet(source) || source.kind === "detail" || isSetScheduleSheet(source)) {
+    throw new PlotDocumentError("You can duplicate a plan Sheet, not a schedule or detail Sheet");
   }
   const buildingFloor = wrapDeviceError(() => requireBuildingFloor(input.buildingFloor));
   const letter = sectionLetterOf(input.document, input.sheetId);
@@ -1461,7 +1513,63 @@ export function applyAction(input: { document: PlotDocument; action: PlotAction;
   const core = withTagCounters(input.document.tagCounters, () => applyActionCore(input));
   const mode = holdModeFor(input.action);
   const held = mode && core !== input.document ? holdTouched(input.document, core, mode.sheetId, mode.mode) : core;
-  return detailsInStep(input.document, linksInStep(input.document, countersInStep(input.document, patchingInStep(input.document, relinkDimensions(input.document, followWalls(input.document, held))))));
+  return pathwaysInStep(input.document, risersInStep(input.document, wallsInStep(input.document, detailsInStep(input.document, setSchedulesInStep(input.document, runsInStep(input.document, linksInStep(input.document, countersInStep(input.document, patchingInStep(input.document, relinkDimensions(input.document, followWalls(input.document, held)))))))))));
+}
+
+/**
+ * A Device's cable runs follow its cable list, patch text he typed lands on
+ * the runs, and every Device's patch text reads back from them (links/step.ts).
+ */
+function runsInStep(before: PlotDocument, after: PlotDocument): PlotDocument {
+  if (after === before) return after;
+  const same = after.devices === before.devices && after.cableTypes === before.cableTypes && after.cableRuns === before.cableRuns && after.equipment === before.equipment && after.closets === before.closets && after.closetFloorRules === before.closetFloorRules;
+  if (same) return after;
+  const changed = linksStep(after, before.devices);
+  return Object.keys(changed).length === 0 ? after : { ...after, ...changed };
+}
+
+/** Section G lays itself out again when the closets' Devices, cables or settings may have changed (wall-fields/sheets.ts). */
+function wallsInStep(before: PlotDocument, after: PlotDocument): PlotDocument {
+  if (after === before || (after.devices === before.devices && after.typicals === before.typicals && after.sections === before.sections && after.closets === before.closets && after.closetFloorRules === before.closetFloorRules && after.closetSettings === before.closetSettings && after.riser === before.riser && after.cableTypes === before.cableTypes)) return after;
+  const sections = withWallFieldSheets(after);
+  return sections === after.sections ? after : { ...after, sections: sections as PlotDocument["sections"] };
+}
+
+/**
+ * The riser follows the Closets in the same step: a new IDF's backbone to the
+ * MDF, a deleted Closet's backbones (closet-apply.ts), then the riser Sheets
+ * (riser/riser-sheets.ts).
+ */
+function risersInStep(before: PlotDocument, input: PlotDocument): PlotDocument {
+  if (input === before) return input;
+  const after = riserInStep(before, input);
+  if (after.devices === before.devices && after.closets === before.closets && after.closetFloorRules === before.closetFloorRules && after.riser === before.riser && after.sections === before.sections && after.typicals === before.typicals && after.cableTypes === before.cableTypes) return after;
+  const sections = withRiserSheets(after);
+  return sections === after.sections ? after : { ...after, sections: sections as PlotDocument["sections"] };
+}
+
+/**
+ * The set's schedule Sheets lay themselves out again whenever their rows may
+ * have changed, before the detail Sheets take the numbers left in a Section
+ * (set-schedules/sheets.ts).
+ */
+function setSchedulesInStep(before: PlotDocument, after: PlotDocument): PlotDocument {
+  if (after === before || (after.devices === before.devices && after.typicals === before.typicals && after.cableTypes === before.cableTypes && after.stencil === before.stencil && after.sections === before.sections && after.cableRuns === before.cableRuns && after.equipment === before.equipment)) return after;
+  const sections = withSetScheduleSheets(after);
+  return sections === after.sections ? after : { ...after, sections: sections as PlotDocument["sections"] };
+}
+
+/** A Device deleted, unplaced or moved to another Sheet drops off every Pathway, in the same step (pathways.ts). */
+function pathwaysInStep(before: PlotDocument, after: PlotDocument): PlotDocument {
+  if (after === before || after.devices === before.devices) return after;
+  let changed = false;
+  const sections = after.sections.map((section) => {
+    const sheets = prunePathwayLinks(section.sheets, after.devices);
+    if (!sheets) return section;
+    changed = true;
+    return { ...section, sheets };
+  });
+  return changed ? { ...after, sections: sections as PlotDocument["sections"] } : after;
 }
 
 /**
@@ -1562,12 +1670,39 @@ function applyActionCore(input: {
   now?: Date;
 }): PlotDocument {
   const { document, action } = input;
+  if (isFrontAction(action)) {
+    try {
+      const changed = applyFrontAction(document, action, input.now);
+      return Object.keys(changed).length === 0 ? document : { ...document, ...changed, project: { ...document.project, updatedAt: nowIso(input.now) } };
+    } catch (error) {
+      throw new PlotDocumentError(error instanceof FrontActionError ? error.message : "That change to the front Sheets could not be made");
+    }
+  }
+  if (isLinkAction(action)) {
+    try {
+      const changed = applyLinkAction(document, prepareClosetLinkAction(document, action));
+      return Object.keys(changed).length === 0 ? document : { ...document, ...changed, project: { ...document.project, updatedAt: nowIso(input.now) } };
+    } catch (error) {
+      throw new PlotDocumentError(error instanceof LinkError || error instanceof ClosetError ? error.message : "That link edit could not be made");
+    }
+  }
+  if (isClosetSettingAction(action)) {
+    return { ...document, closetSettings: applyClosetSettingAction(document.closetSettings, action), project: { ...document.project, updatedAt: nowIso(input.now) } };
+  }
+  if (isClosetAction(action)) {
+    try {
+      const changed = applyClosetAction(document, action);
+      return { ...changed, project: { ...document.project, updatedAt: nowIso(input.now) } };
+    } catch (error) {
+      throw new PlotDocumentError(error instanceof ClosetError ? error.message : "That closet edit could not be made");
+    }
+  }
   if (isTypicalAction(action)) {
     try {
       const changed = applyTypicalAction(document, action);
       return Object.keys(changed).length === 0 ? document : { ...document, ...changed, project: { ...document.project, updatedAt: nowIso(input.now) } };
     } catch (error) {
-      throw new PlotDocumentError(error instanceof TypicalActionError ? error.message : "That Typical edit could not be made");
+      throw new PlotDocumentError(error instanceof TypicalActionError ? error.message : "Plot can't make that Typical edit");
     }
   }
   switch (action.type) {
@@ -1883,6 +2018,20 @@ function applyActionCore(input: {
       const next: Device = view ? { ...rest, view } : rest;
       return withDevices(document, document.devices.map((item, i) => (i === at ? next : item)), input.now);
     }
+    case "setDeviceTag": {
+      const ids = new Set(action.deviceIds);
+      const at = action.at ? parseTagAt(action.at) : undefined;
+      if (action.at && !at) throw new Error("Keep the tag within 6 in of its Device");
+      let changed = false;
+      const devices = document.devices.map((device) => {
+        if (!ids.has(device.id)) return device;
+        const { tagAt: _old, ...rest } = device;
+        if (!at && !device.tagAt) return device;
+        changed = true;
+        return at ? { ...rest, tagAt: at } : rest;
+      });
+      return changed ? withDevices(document, devices, input.now) : document;
+    }
     case "resizeDevice":
       return resizeDeviceActionOn({
         document,
@@ -1969,6 +2118,16 @@ function applyActionCore(input: {
       const out = wrapDrawError(() => drawZoneDividerOn(sheet, document.devices, action));
       const next = updateSheet(document, action.sheetId, out.sheet, input.now);
       return out.devices === document.devices ? next : withDevices(next, out.devices, input.now);
+    }
+    case "drawMatchLine":
+      return withSheetSelection(document, action.sheetId, input.now, (sheet) => ({ sheet: wrapDrawError(() => drawMatchLineOn(sheet, action)) }));
+    case "setMatchLineTarget": {
+      if (action.targetSheetId && !findSheet(document, action.targetSheetId)) {
+        throw new PlotDocumentError("That Sheet is not in this Project");
+      }
+      return withSheetSelection(document, action.sheetId, input.now, (sheet) => ({
+        sheet: wrapDrawError(() => setMatchLineTargetOn(sheet, action.shapeId, action.targetSheetId)),
+      }));
     }
     case "placeSymbol":
       return withSheetSelection(document, action.sheetId, input.now, (sheet) => ({ sheet: wrapDrawError(() => placeSymbolOn(sheet, action)) }));
@@ -2123,6 +2282,10 @@ function applyActionCore(input: {
       if (!isOpenScheduleKind(action.kind)) {
         throw new PlotDocumentError("Export a Camera Schedule, Door Schedule, or Patching Schedule");
       }
+      // A schedule read off the model keeps no Excel copy: Excel cannot change it.
+      if (isReadOnlyScheduleKind(action.kind)) {
+        return document;
+      }
       if (action.kind === "patching") {
         return {
           ...document,
@@ -2143,6 +2306,18 @@ function applyActionCore(input: {
         ...buildPatchingOn(document, input.now),
         scheduleView: "patching",
       };
+    case "putScheduleOnSheets": {
+      if (!isSetScheduleKind(action.kind)) {
+        throw new PlotDocumentError("Put the access, camera, cable, AV or materials schedule on Sheets");
+      }
+      const on = setSchedulesOnSheets(document.sections);
+      on.add(action.kind);
+      return {
+        ...document,
+        project: { ...document.project, updatedAt: nowIso(input.now) },
+        sections: withSetScheduleSheets(document, on) as PlotDocument["sections"],
+      };
+    }
     case "applyPatchingExcel": {
       try {
         const result = applyPatchingExcelOn({
@@ -2244,6 +2419,11 @@ function applyActionCore(input: {
     case "unlinkDimension":
       return withSheetSelection(document, action.sheetId, input.now, (sheet) => ({
         sheet: wrapDrawError(() => applyDimensionAction(sheet, action)),
+      }));
+    case "drawPathway":
+    case "editPathway":
+      return withSheetSelection(document, action.sheetId, input.now, (sheet) => ({
+        sheet: wrapDrawError(() => applyPathwayAction(sheet, document.devices, action)),
       }));
     case "addLayer":
     case "deleteLayer":
@@ -2622,12 +2802,14 @@ function parseSheet(value: unknown, projectName: string): Sheet {
     titleBlock: parseTitleBlock(value.titleBlock, { projectName, drawingTitle: value.name }),
     viewport: parseViewport(value.viewport),
     buildingFloor,
+    ...(typeof value.building === "string" && value.building.trim() ? { building: value.building.trim() } : {}),
     notes: parseNotesFrame(value.notes),
     sheetTable: parseSheetTable(value.sheetTable),
     views: parseSheetViews(value.views),
     markers: Array.isArray(value.markers) ? value.markers.map(parseMarker) : [],
     shapes: parseShapes(value.shapes),
     layerStates: parseSheetLayerStates(value.layerStates),
+    ...pathwaysField(value.pathways),
   });
 }
 
@@ -2736,9 +2918,26 @@ export function parsePlot(text: string): PlotDocument {
     tagCounters: raiseTagCounters(catalog.stencil, catalog.devices, parseTagCounters(raw.tagCounters)),
     // A PLT from before Typicals: the EDC cable list, no Typicals, tags in auto style.
     ...parseTypicalParts(raw),
+    // A PLT from before the front Sheets: default cover facts, no issues recorded.
+    ...frontParts(raw),
+    ...(() => {
+      const closetSettings = parseClosetSettings(raw.closetSettings);
+      return closetSettings ? { closetSettings } : {};
+    })(),
   };
   const linked = syncAllDeviceLinks(parsed);
   if (linked !== parsed.devices) (parsed as { devices: readonly Device[] }).devices = linked;
+  // Closets, equipment and cable runs: a PLT from before has none, so its patch text builds them.
+  let links;
+  try {
+    links = parseLinkLists(raw);
+  } catch (error) {
+    throw new PlotDocumentError(error instanceof Error ? error.message : "PLT cables are invalid");
+  }
+  Object.assign(parsed, links);
+  const riser = parseRiserData(raw.riser, new Set((links.closets ?? []).map((closet) => closet.id)), new Set(parsed.cableTypes.map((type) => type.id)));
+  if (riser) (parsed as { riser?: RiserData }).riser = riser;
+  Object.assign(parsed, linksStep(parsed, links.cableRuns ? parsed.devices : null));
   const incoming = parseSelection(raw.selection);
   const selectedSheet = incoming.kind === "none" ? undefined : findSheet(parsed, incoming.sheetId);
   const lastOpenSheetId =
@@ -2776,6 +2975,12 @@ function parseTypicalParts(raw: Record<string, unknown>): { cableTypes: CableTyp
   } catch (error) {
     throw new PlotDocumentError(error instanceof Error ? error.message : "PLT Typicals are invalid");
   }
+}
+
+function frontParts(raw: Record<string, unknown>): { front?: FrontMatter; issues?: SetIssue[] } {
+  const front = parseFrontMatter(raw.front);
+  const issues = parseSetIssues(raw.issues);
+  return { ...(front ? { front } : {}), ...(issues ? { issues } : {}) };
 }
 
 export function serializePlot(document: PlotDocument): string {

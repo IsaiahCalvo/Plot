@@ -13,7 +13,10 @@ import { renderMarkupsListHtml } from "../sheet/markups-panel.ts";
 import { keyText } from "./keymap.ts";
 import { renderTypicalsPaneHtml } from "../sheet/typicals-pane.ts";
 import { rememberTypicalsDocument } from "../sheet/typicals-bind.ts";
+import { rememberClosetsDocument } from "../sheet/closets-bind.ts";
+import { renderClosetsPaneHtml } from "../sheet/closets-pane.ts";
 import { saveState } from "./contracts.ts";
+import { renderLinksListHtml } from "../sheet/links-panel.ts";
 
 /**
  * Rayon's left side, measured: a 44px icon rail (43px buttons, 20px glyphs, a
@@ -38,6 +41,8 @@ const RAIL: readonly (readonly { pane: LeftPane; label: string; glyph: IconName;
     { pane: "stencil", label: "Stencil", glyph: "block", key: keyText("panel-stencil") },
     { pane: "schedules", label: "Schedules", glyph: "table", key: keyText("panel-schedules") },
     { pane: "typicals", label: "Typicals", glyph: "typical" },
+    { pane: "closets", label: "Closets and riser", glyph: "network" },
+    { pane: "links", label: "Links", glyph: "route" },
   ],
   [
     { pane: "notes", label: "Notes", glyph: "notes", key: keyText("panel-notes") },
@@ -70,11 +75,11 @@ function railHtml(fileHtml: string, menuOpen: boolean): string {
     </nav>`;
 }
 
-/** On the phone the Layers drawer holds four panes; these tabs pick one. */
+/** On the phone the Layers drawer holds five panes; these tabs pick one. */
 export function phonePaneTabsHtml(): string {
   const stop = chromeState().phoneStop;
   const pane = chromeState().leftPanel;
-  const tabs: readonly [string, string][] = [["props", "Properties"], ["layers", "Layers"], ["notes", "Notes"], ["schedules", "Schedules"]];
+  const tabs: readonly [string, string][] = [["props", "Properties"], ["layers", "Layers"], ["notes", "Notes"], ["schedules", "Schedules"], ["links", "Links"]];
   return `<div class="phone-pane-tabs seg" role="tablist" aria-label="Show">${tabs
     .map(([id, label]) => {
       const on = id === "props" ? stop === "props" : stop === "layers" && pane === id;
@@ -98,6 +103,12 @@ export type LeftPanelInput = {
 function typicalsPane(input: LeftPanelInput): string {
   rememberTypicalsDocument(input.document);
   return renderTypicalsPaneHtml(input.document, !input.busy && saveState.get() !== "readonly");
+}
+
+/** The Closets pane: closets, backbones, floor rules and the riser filter. */
+function closetsPane(input: LeftPanelInput): string {
+  rememberClosetsDocument(input.document, input.sheet);
+  return renderClosetsPaneHtml(input.document, input.sheet, !input.busy && saveState.get() !== "readonly");
 }
 
 export function renderLeftSideHtml(input: LeftPanelInput): string {
@@ -128,6 +139,14 @@ export function renderLeftSideHtml(input: LeftPanelInput): string {
     {
       name: "typicals",
       html: `${head("Typicals")}<div class="pane-body is-flush">${slot("typicals-pane", typicalsPane(input))}</div>`,
+    },
+    {
+      name: "closets",
+      html: `${head("Closets")}<div class="pane-body is-flush">${slot("closets-pane", closetsPane(input))}</div>`,
+    },
+    {
+      name: "links",
+      html: `${head("Links")}<div class="pane-body is-flush">${slot("links-list", renderLinksListHtml(input.document))}</div>`,
     },
     {
       name: "notes",

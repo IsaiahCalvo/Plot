@@ -395,6 +395,9 @@ export function pruneSelection(selection: PlotSelection, sheet: Sheet | undefine
     if (item.kind === "shape") {
       return sheet.shapes.some((shape) => shape.id === item.id);
     }
+    if (item.kind === "pathway") {
+      return (sheet.pathways ?? []).some((pathway) => pathway.id === item.id);
+    }
     return true;
   });
   if (items.length === 0) {

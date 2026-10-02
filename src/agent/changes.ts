@@ -1,0 +1,48 @@
+import type { PlotDocument } from "../document/model.ts";
+import { allSheets, drawingNumber } from "../document/sheet.ts";
+import { typicalCode } from "../document/typicals.ts";
+
+/**
+ * What one step changed, by name: so an agent reads "added C-1-03, changed
+ * A1" back from every command and knows the edit landed where it meant.
+ */
+
+export type Changes = {
+  readonly added: readonly string[];
+  readonly removed: readonly string[];
+  readonly changed: readonly string[];
+};
+
+type Named = { key: string; name: string; value: unknown };
+
+function diff(before: readonly Named[], after: readonly Named[], out: { added: string[]; removed: string[]; changed: string[] }): void {
+  const old = new Map(before.map((item) => [item.key, item]));
+  const now = new Map(after.map((item) => [item.key, item]));
+  for (const item of after) {
+    const was = old.get(item.key);
+    if (!was) out.added.push(item.name);
+    else if (was.value !== item.value) out.changed.push(item.name === was.name ? item.name : `${was.name} (now ${item.name})`);
+  }
+  for (const item of before) if (!now.has(item.key)) out.removed.push(item.name);
+}
+
+function things(document: PlotDocument): Named[][] {
+  return [
+    document.devices.map((device) => ({ key: `device:${device.id}`, name: `Device ${device.name}`, value: device })),
+    allSheets(document).map((sheet) => ({ key: `sheet:${sheet.id}`, name: `Sheet ${drawingNumber(sheet.id)}`, value: sheet })),
+    document.typicals.map((typical) => ({ key: `typical:${typical.id}`, name: `Typical ${typicalCode(typical)}`, value: typical })),
+    document.cableTypes.map((type) => ({ key: `cable:${type.id}`, name: `Cable Type ${type.code}`, value: type })),
+    document.layers.map((layer) => ({ key: `layer:${layer.id}`, name: `Layer ${layer.name}`, value: layer })),
+  ];
+}
+
+export function changesBetween(before: PlotDocument, after: PlotDocument): Changes {
+  const out = { added: [] as string[], removed: [] as string[], changed: [] as string[] };
+  if (before === after) return out;
+  const a = things(before);
+  const b = things(after);
+  a.forEach((list, index) => diff(list, b[index]!, out));
+  if (before.stencil !== after.stencil) out.changed.push("Stencil");
+  if (before.project.name !== after.project.name) out.changed.push(`Project name (now ${after.project.name})`);
+  return out;
+}

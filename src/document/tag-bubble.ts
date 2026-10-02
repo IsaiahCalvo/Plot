@@ -69,7 +69,8 @@ export function bubbleDiameterIn(texts: readonly BubbleText[], sizePt: number): 
   const lowerPt = sizePt * BUBBLE_LOWER_RATIO;
   let radius = sizeIn * 1.35;
   for (const text of texts) {
-    radius = Math.max(radius, tagWidthIn(text.name, sizePt) / 1.7);
+    // The name sits above the cross line, where the chord is narrower than the circle.
+    radius = Math.max(radius, tagWidthIn(text.name, sizePt) / 1.45);
     radius = Math.max(radius, tagWidthIn(text.cable, lowerPt) / 0.8, tagWidthIn(text.typical, lowerPt) / 0.8);
   }
   return Math.round(radius * 2 * 1000) / 1000;

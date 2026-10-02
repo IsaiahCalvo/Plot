@@ -58,6 +58,14 @@ function onChange(event: Event): void {
     send({ op: "zoneName", shapeId: wallId, name: text }, "Zone renamed");
     return;
   }
+  if (edit === "zone-number") {
+    send({ op: "zoneNumber", shapeId: wallId, number: text }, text ? `Room number is ${text}` : "Took the room number off");
+    return;
+  }
+  if (edit === "door-number") {
+    send({ op: "setOpening", shapeId: wallId, openingId, patch: { number: text } }, text ? `Door number is ${text}` : "Took the door number off");
+    return;
+  }
   if (edit === "thickness" || edit === "next-thickness") {
     const value = parseThickness(text, scale);
     if (value === null || value < 0.01 || value > 2) {

@@ -26,6 +26,8 @@ import { doorHardware, doorOfHardware, doorRoleOf, isDoorScheduleRow, type DoorH
 import { decideField, firstRowPerTag, matchTagCase, type BlockChoices, type ImportReport, type SkippedRow } from "./excel-import.ts";
 import { emptyPatchingCopies, parsePatchingCopies, type PatchingCopyRow } from "./patching.ts";
 import { autoLocationOf, excelLocation, type AutoRooms } from "./auto-location.ts";
+import { cableLengthText, deviceRuns, type DeviceRun } from "./pathways.ts";
+import type { CableRun as CableRunRecord } from "./links/types.ts";
 
 export type ScheduleHost = {
   readonly stencil: Stencil;
@@ -33,12 +35,30 @@ export type ScheduleHost = {
   readonly scheduleCopies: ScheduleCopies;
   /** The Sheets, so the Door Schedule can see Openings and each plan's scale. */
   readonly sections?: readonly { readonly sheets: readonly Sheet[] }[];
+  /** Model-linking's cable runs: a length he set on one wins over the drawn route's (links/types.ts). */
+  readonly cableRuns?: readonly CableRunRecord[];
 };
+
+/**
+ * Integration: the drawn Pathways (pathways.ts, shared routes on a Sheet)
+ * measure a Device's cable; model-linking's run record can also carry a
+ * length. A length on the Device's own run wins; else the drawn route's.
+ */
+function withRecordedLength(document: ScheduleHost, device: Device, run: DeviceRun | undefined): DeviceRun | undefined {
+  const own = document.cableRuns?.find((item) => item.a.kind === "device" && item.a.deviceId === device.id && item.lengthFt !== undefined);
+  if (!own) return run;
+  return { pathwayId: run?.pathwayId ?? "", sheetId: run?.sheetId ?? "", label: run?.label ?? "", lengthFt: own.lengthFt! };
+}
 
 export const SCHEDULE_KINDS = ["camera", "door"] as const;
 export type ScheduleKind = (typeof SCHEDULE_KINDS)[number];
 
-export const OPEN_SCHEDULE_KINDS = ["camera", "door", "patching"] as const;
+/**
+ * Every schedule the Schedules panel opens. Camera, Door and Patching are
+ * edited in the grid and round-trip through Excel; Access, Cable, AV and BOM
+ * are read off the model (set-schedules/) and only export.
+ */
+export const OPEN_SCHEDULE_KINDS = ["camera", "door", "patching", "access", "cable", "av", "bom"] as const;
 export type OpenScheduleKind = (typeof OPEN_SCHEDULE_KINDS)[number];
 
 export const SCHEDULE_FIELDS = ["type", "description", ...DEVICE_FIELD_KEYS] as const;
@@ -51,7 +71,10 @@ export const SCHEDULE_HEADERS = ["Tag", "Type", "Sheet", "Description"] as const
  * carries its room, model and mounting height; a Door row names the door it
  * serves and its hardware, so the rows group by door (workflow audit 13).
  */
-export const SCHEDULE_COLUMNS: { readonly [Kind in ScheduleKind]: readonly { key: "tag" | "sheet" | ScheduleField; header: string }[] } = {
+/** Read off the plan's Pathways, never typed: Excel export writes them and import skips them. */
+export type ComputedScheduleKey = "cableLength" | "pathway";
+
+export const SCHEDULE_COLUMNS: { readonly [Kind in ScheduleKind]: readonly { key: "tag" | "sheet" | ScheduleField | ComputedScheduleKey; header: string }[] } = {
   camera: [
     { key: "tag", header: "Tag" },
     { key: "type", header: "Type" },
@@ -60,6 +83,8 @@ export const SCHEDULE_COLUMNS: { readonly [Kind in ScheduleKind]: readonly { key
     { key: "model", header: "Model" },
     { key: "mountHeight", header: "Mount height" },
     { key: "description", header: "Description" },
+    { key: "cableLength", header: "Cable length" },
+    { key: "pathway", header: "Pathway" },
   ],
   door: [
     { key: "tag", header: "Tag" },
@@ -67,8 +92,11 @@ export const SCHEDULE_COLUMNS: { readonly [Kind in ScheduleKind]: readonly { key
     { key: "sheet", header: "Sheet" },
     { key: "door", header: "Door" },
     { key: "hardware", header: "Hardware" },
+    { key: "panel", header: "Panel" },
     { key: "location", header: "Location" },
     { key: "description", header: "Description" },
+    { key: "cableLength", header: "Cable length" },
+    { key: "pathway", header: "Pathway" },
   ],
 };
 
@@ -131,6 +159,10 @@ export type ScheduleRowView = {
   readonly reader: string;
   readonly contact: string;
   readonly rex: string;
+  /** Feet of cable along its Pathway with slack (142 ft), blank when none or no scale. */
+  readonly cableLength: string;
+  /** The Pathways that serve it, in words: Conduit 3/4". */
+  readonly pathway: string;
 } & { readonly [Key in DeviceFieldKey]: string };
 
 export class ScheduleClashError extends Error {
@@ -152,7 +184,15 @@ export function isScheduleKind(value: unknown): value is ScheduleKind {
 }
 
 export function isOpenScheduleKind(value: unknown): value is OpenScheduleKind {
-  return isScheduleKind(value) || value === "patching";
+  return typeof value === "string" && (OPEN_SCHEDULE_KINDS as readonly string[]).includes(value);
+}
+
+/** The schedules Plot builds from the model alone: no typing, no Excel import. */
+export const READ_ONLY_SCHEDULE_KINDS = ["access", "cable", "av", "bom"] as const;
+export type ReadOnlyScheduleKind = (typeof READ_ONLY_SCHEDULE_KINDS)[number];
+
+export function isReadOnlyScheduleKind(value: unknown): value is ReadOnlyScheduleKind {
+  return typeof value === "string" && (READ_ONLY_SCHEDULE_KINDS as readonly string[]).includes(value);
 }
 
 export function scheduleTitle(kind: ScheduleKind): string {
@@ -194,7 +234,7 @@ export function typeLabelOfDevice(stencil: Stencil, device: Device): string {
   return blockOf(stencil, device)?.name ?? "";
 }
 
-function rowOf(document: ScheduleHost, device: Device, hardware?: DoorHardware): ScheduleRowView {
+function rowOf(document: ScheduleHost, device: Device, hardware?: DoorHardware, run?: DeviceRun): ScheduleRowView {
   return {
     deviceId: device.id,
     tag: device.name,
@@ -207,9 +247,12 @@ function rowOf(document: ScheduleHost, device: Device, hardware?: DoorHardware):
     mountHeight: deviceField(device, "mountHeight"),
     door: deviceField(device, "door") || hardware?.name || "",
     hardware: deviceField(device, "hardware"),
+    panel: deviceField(device, "panel"),
     reader: hardware?.reader.join(", ") ?? "",
     contact: hardware?.contact.join(", ") ?? "",
     rex: hardware?.rex.join(", ") ?? "",
+    cableLength: cableLengthText(withRecordedLength(document, device, run)),
+    pathway: run?.label ?? "",
   };
 }
 
@@ -220,10 +263,11 @@ function rowOf(document: ScheduleHost, device: Device, hardware?: DoorHardware):
  */
 export function scheduleRowsOf(document: ScheduleHost, kind: ScheduleKind): ScheduleRowView[] {
   const devices = devicesOnSchedule(document, kind);
-  if (kind !== "door") {
-    return devices.map((device) => rowOf(document, device));
-  }
   const sheets = document.sections?.flatMap((section) => section.sheets) ?? [];
+  const runs = deviceRuns(sheets, devices);
+  if (kind !== "door") {
+    return devices.map((device) => rowOf(document, device, undefined, runs.get(device.id)));
+  }
   const attached = doorOfHardware(document.stencil, document.devices, sheets);
   const hardware = doorHardware(document.stencil, document.devices, sheets);
   // Doors first on each floor, then the loose hardware; the Series order holds within each.
@@ -231,7 +275,7 @@ export function scheduleRowsOf(document: ScheduleHost, kind: ScheduleKind): Sche
   return devices
     .filter((device) => isDoorScheduleRow(document.stencil, device, attached))
     .sort((a, b) => a.buildingFloor - b.buildingFloor || loose(a) - loose(b))
-    .map((device) => rowOf(document, device, hardware.get(device.id)));
+    .map((device) => rowOf(document, device, hardware.get(device.id), runs.get(device.id)));
 }
 
 /** Every Device in the Schedule's Category, for the three-way Excel rule: hardware on a door included. */
@@ -660,6 +704,7 @@ export const FIELD_HEADER: { readonly [Key in DeviceFieldKey]: string } = {
   mountHeight: "Mount height",
   door: "Door",
   hardware: "Hardware",
+  panel: "Panel",
 };
 
 /** Pasted or `.csv` text: tabs when any line has one, else commas; Papa reads the quotes. */

@@ -1,0 +1,172 @@
+import { boldWidthIn, regularWidthIn } from "../print-text.ts";
+import type { SetTable } from "./table.ts";
+
+/**
+ * One schedule cut into printed pages, as items in Viewport inches: fills,
+ * rules and words. The desk paints these items as SVG and the Issue prints
+ * the same items, so the screen and the paper agree (as detail-layout.ts does
+ * for Typicals). The header row repeats on every page; a row never splits.
+ */
+
+export type ScheduleItem =
+  | { readonly kind: "fill"; readonly x: number; readonly y: number; readonly w: number; readonly h: number; readonly color: string }
+  | { readonly kind: "rule"; readonly x1: number; readonly y1: number; readonly x2: number; readonly y2: number; readonly heavy?: boolean }
+  | { readonly kind: "text"; readonly x: number; readonly y: number; readonly text: string; readonly sizePt: number; readonly bold: boolean };
+
+/** Arial Narrow is Helvetica at 82 % width, as pdf-write.ts sets it. */
+const NARROW = 0.82;
+export const PAGE_PAD_IN = 0.45;
+const TITLE_PT = 16;
+const CELL_PAD_X = 0.05;
+const CELL_PAD_Y = 0.04;
+export const HEADER_FILL = "#e9e9e9";
+export const BAND_FILL = "#f4f4f4";
+
+/** Fewer columns read larger: 10 pt to 13 columns, then 9 pt (Schneider sets theirs at about this size on ANSI B). */
+export function scheduleTypePt(columns: number): number {
+  return columns <= 13 ? 10 : 9;
+}
+
+function widthIn(text: string, sizePt: number, bold: boolean): number {
+  return bold ? boldWidthIn(text, sizePt) : regularWidthIn(text, sizePt) * NARROW;
+}
+
+/** Words wrapped to the cell, at spaces, slashes and commas; a word longer than the cell breaks where it must. */
+export function wrapCell(text: string, maxIn: number, sizePt: number, bold = false): string[] {
+  const lines: string[] = [];
+  let line = "";
+  const push = (piece: string): void => {
+    for (const ch of piece) {
+      if (line && widthIn(line + ch, sizePt, bold) > maxIn) {
+        lines.push(line);
+        line = "";
+      }
+      line += ch;
+    }
+  };
+  for (const word of text.split(/(?<=[ /,])/)) {
+    const candidate = line + word;
+    if (!line || widthIn(candidate.trimEnd(), sizePt, bold) <= maxIn) {
+      if (!line && widthIn(word.trimEnd(), sizePt, bold) > maxIn) push(word);
+      else line = candidate;
+      continue;
+    }
+    lines.push(line.trimEnd());
+    line = "";
+    if (widthIn(word.trimEnd(), sizePt, bold) > maxIn) push(word);
+    else line = word;
+  }
+  if (line.trim() || lines.length === 0) lines.push(line.trimEnd());
+  return lines;
+}
+
+type Line = { readonly kind: "row" | "band" | "total"; readonly raw: readonly string[]; readonly cells: readonly string[][]; readonly h: number; readonly merged: readonly boolean[] };
+
+export type SchedulePage = { readonly lines: readonly Line[] };
+
+export type ScheduleLayout = {
+  readonly typePt: number;
+  readonly lineIn: number;
+  readonly widths: readonly number[];
+  readonly header: Line;
+  readonly pages: readonly SchedulePage[];
+  readonly top: number;
+};
+
+function lineOf(kind: Line["kind"], cells: readonly string[], widths: readonly number[], typePt: number, lineIn: number, merged: readonly boolean[] = []): Line {
+  const bold = kind !== "row";
+  const wrapped = kind === "band" ? [[cells[0] ?? ""]] : cells.map((cell, index) => (merged[index] ? [""] : wrapCell(cell, (widths[index] ?? 1) - CELL_PAD_X * 2, typePt, bold)));
+  const count = Math.max(1, ...wrapped.map((cell) => cell.length));
+  return { kind, raw: cells, cells: wrapped, h: count * lineIn + CELL_PAD_Y * 2, merged };
+}
+
+/** The table's rows as printed lines, each knowing its height, with merged repeats blanked. */
+function linesOf(table: SetTable, widths: readonly number[], typePt: number, lineIn: number): Line[] {
+  const out: Line[] = [];
+  const merge = table.mergedColumns ?? 0;
+  for (const group of table.groups) {
+    if (group.heading && table.groups.length > 1) out.push(lineOf("band", [group.heading], widths, typePt, lineIn));
+    let previous: readonly string[] | null = null;
+    for (const row of group.rows) {
+      const merged = row.cells.map((cell, index) => index < merge && previous !== null && row.cells.slice(0, index + 1).every((value, at) => value === previous![at]));
+      out.push(lineOf("row", row.cells, widths, typePt, lineIn, merged));
+      previous = row.cells;
+    }
+  }
+  if (table.total) out.push(lineOf("total", table.total, widths, typePt, lineIn));
+  return out;
+}
+
+/** The whole schedule cut into pages that fit a `w` by `h` Viewport. */
+export function layoutSchedule(table: SetTable, box: { readonly w: number; readonly h: number }, empty = "No rows yet."): ScheduleLayout {
+  const typePt = scheduleTypePt(table.columns.length);
+  const lineIn = (typePt * 1.22) / 72;
+  const inner = box.w - PAGE_PAD_IN * 2;
+  const weight = table.columns.reduce((sum, column) => sum + column.weight, 0) || 1;
+  const widths = table.columns.map((column) => (column.weight / weight) * inner);
+  const header = lineOf("total", table.columns.map((column) => column.header), widths, typePt, lineIn);
+  const top = PAGE_PAD_IN + (TITLE_PT / 72) * 1.6;
+  const room = box.h - top - PAGE_PAD_IN - header.h;
+  const lines = linesOf(table, widths, typePt, lineIn);
+  const all = lines.length > 0 ? lines : [lineOf("row", [empty, ...widths.slice(1).map(() => "")], widths, typePt, lineIn)];
+  const pages: SchedulePage[] = [];
+  let page: Line[] = [];
+  let used = 0;
+  for (const line of all) {
+    if (page.length > 0 && used + line.h > room) {
+      pages.push({ lines: page });
+      // A merged run carries on onto the next page with its words shown again.
+      page = [];
+      used = 0;
+    }
+    const shown = page.length === 0 && line.merged.some(Boolean) ? lineOf(line.kind, line.raw, widths, typePt, lineIn) : line;
+    page.push(shown);
+    used += shown.h;
+  }
+  pages.push({ lines: page });
+  return { typePt, lineIn, widths, header, pages, top };
+}
+
+/** One page's items, in Viewport inches: the title, the header row, then the rows. */
+export function schedulePageItems(layout: ScheduleLayout, pageIndex: number, title: string): ScheduleItem[] {
+  const items: ScheduleItem[] = [];
+  const page = layout.pages[pageIndex] ?? { lines: [] };
+  const x0 = PAGE_PAD_IN;
+  const right = x0 + layout.widths.reduce((sum, width) => sum + width, 0);
+  const lefts = layout.widths.map((_, index) => x0 + layout.widths.slice(0, index).reduce((sum, width) => sum + width, 0));
+  items.push({ kind: "text", x: x0, y: PAGE_PAD_IN + TITLE_PT / 72, text: title, sizePt: TITLE_PT, bold: true });
+  const words = (line: Line, top: number): void => {
+    line.cells.forEach((cell, col) => {
+      cell.forEach((text, at) => {
+        if (text) items.push({ kind: "text", x: (lefts[col] ?? x0) + CELL_PAD_X, y: top + CELL_PAD_Y + layout.lineIn * (at + 0.78), text, sizePt: layout.typePt, bold: line.kind !== "row" });
+      });
+    });
+  };
+  let y = layout.top;
+  items.push({ kind: "fill", x: x0, y, w: right - x0, h: layout.header.h, color: HEADER_FILL });
+  words(layout.header, y);
+  items.push({ kind: "rule", x1: x0, y1: y, x2: right, y2: y, heavy: true });
+  y += layout.header.h;
+  items.push({ kind: "rule", x1: x0, y1: y, x2: right, y2: y, heavy: true });
+  const columnBreaks: { y0: number; y1: number; band: boolean }[] = [{ y0: layout.top, y1: y, band: false }];
+  for (const line of page.lines) {
+    if (line.kind === "band") {
+      items.push({ kind: "fill", x: x0, y, w: right - x0, h: line.h, color: BAND_FILL });
+      items.push({ kind: "text", x: x0 + CELL_PAD_X, y: y + CELL_PAD_Y + layout.lineIn * 0.78, text: line.cells[0]?.[0] ?? "", sizePt: layout.typePt, bold: true });
+    } else {
+      // A merged cell keeps its top open, so the run reads as one cell.
+      lefts.forEach((left, col) => {
+        if (!line.merged[col]) items.push({ kind: "rule", x1: left, y1: y, x2: left + (layout.widths[col] ?? 0), y2: y });
+      });
+      words(line, y);
+    }
+    columnBreaks.push({ y0: y, y1: y + line.h, band: line.kind === "band" });
+    y += line.h;
+  }
+  items.push({ kind: "rule", x1: x0, y1: y, x2: right, y2: y, heavy: true });
+  for (const run of columnBreaks) {
+    const edges = run.band ? [x0, right] : [...lefts, right];
+    for (const x of edges) items.push({ kind: "rule", x1: x, y1: run.y0, x2: x, y2: run.y1, heavy: x === x0 || x === right });
+  }
+  return items;
+}

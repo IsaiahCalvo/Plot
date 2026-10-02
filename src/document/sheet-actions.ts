@@ -2,10 +2,12 @@ import { deleteDeviceOn, type Device, type DeviceDeleteMode, type Stencil } from
 import { isPatchingSheet, PATCHING_SECTION } from "./patching.ts";
 import { drawingNumber, type Sheet } from "./sheet.ts";
 import { isDetailSheet } from "./detail-sheets.ts";
+import { isRiserSheet } from "./riser/riser-sheets.ts";
+import { isSetScheduleSheet, setScheduleKindOfSheet } from "./set-schedules/sheets.ts";
 
-/** Sheets Plot lays out itself: the Patching Schedule's and the Typicals' detail Sheets. */
+/** Sheets Plot lays out itself: the Patching Schedule's, the set schedules' and the Typicals' detail Sheets. */
 function isGeneratedSheet(sheet: Sheet): boolean {
-  return isPatchingSheet(sheet) || isDetailSheet(sheet);
+  return isPatchingSheet(sheet) || isDetailSheet(sheet) || isRiserSheet(sheet) || isSetScheduleSheet(sheet);
 }
 
 /**
@@ -157,6 +159,17 @@ export function applyRenumber<H extends SheetHost>(host: H, ids: ReadonlyMap<str
 }
 
 /**
+ * A match line that named a deleted Sheet names none, so its label reads
+ * MATCH LINE and a new Sheet later given that number is not named by mistake.
+ */
+function dropMatchTargets(sheet: Sheet, gone: ReadonlySet<string>): Sheet {
+  const named = (shape: Sheet["shapes"][number]): boolean =>
+    shape.geom.kind === "matchline" && shape.geom.targetSheetId !== null && gone.has(shape.geom.targetSheetId);
+  if (!sheet.shapes.some(named)) return sheet;
+  return { ...sheet, shapes: sheet.shapes.map((shape) => (named(shape) && shape.geom.kind === "matchline" ? { ...shape, geom: { ...shape.geom, targetSheetId: null } } : shape)) };
+}
+
+/**
  * Delete a Sheet. Its Devices become Unplaced (kept, back in the Unplaced
  * well) or are deleted with it, his choice. A Patching Schedule Sheet takes
  * the whole Patching Schedule off the Sheets, since its pages are one table;
@@ -165,12 +178,19 @@ export function applyRenumber<H extends SheetHost>(host: H, ids: ReadonlyMap<str
 function deleteSheet<H extends SheetHost>(host: H, sheetId: string, fate: SheetDeviceFate): H {
   const section = sectionOf(host, sheetId);
   const sheet = section.sheets.find((item) => item.id === sheetId)!;
+  if (isRiserSheet(sheet)) {
+    throw new SheetActionError("Plot draws the riser from your closets. To drop it, leave the job with one closet.");
+  }
   if (isDetailSheet(sheet)) {
     throw new SheetActionError("Plot lays out Detail Sheets from the Typicals in use. To drop one, unpin its Typical or take it off its Devices.");
   }
+  // A schedule's pages are one table: deleting one takes that schedule off the Sheets.
+  const schedule = setScheduleKindOfSheet(sheet);
   const gone = new Set(isPatchingSheet(sheet)
     ? host.sections.flatMap((item) => item.sheets).filter((item) => isPatchingSheet(item)).map((item) => item.id)
-    : [sheetId]);
+    : schedule
+      ? host.sections.flatMap((item) => item.sheets).filter((item) => setScheduleKindOfSheet(item) === schedule).map((item) => item.id)
+      : [sheetId]);
   const onIt = (device: Device): boolean => device.placement.kind === "placed" && gone.has(device.placement.sheetId);
   let devices: Device[] = [...host.devices];
   if (fate === "delete") {
@@ -180,7 +200,7 @@ function deleteSheet<H extends SheetHost>(host: H, sheetId: string, fate: SheetD
   } else {
     devices = devices.map((device) => (onIt(device) ? { ...device, placement: { kind: "unplaced" as const } } : device));
   }
-  const sections = host.sections.map((item) => ({ ...item, sheets: item.sheets.filter((one) => !gone.has(one.id)) }));
+  const sections = host.sections.map((item) => ({ ...item, sheets: item.sheets.filter((one) => !gone.has(one.id)).map((one) => dropMatchTargets(one, gone)) }));
   const lastOpenSheetId = host.lastOpenSheetId && gone.has(host.lastOpenSheetId) ? null : host.lastOpenSheetId;
   // The gap stays: B01, B03 is right after deleting B02 (spec story 27).
   return { ...host, sections, devices, lastOpenSheetId };
@@ -204,8 +224,14 @@ function moveSheet<H extends SheetHost>(host: H, sheetId: string, letter: string
   if (isPatchingSheet(sheet)) {
     throw new SheetActionError(`The Patching Schedule's Sheets stay together at the end of Section ${PATCHING_SECTION}`);
   }
+  if (isRiserSheet(sheet)) {
+    throw new SheetActionError("Riser Sheets stay in floor order at the start of Section C");
+  }
   if (isDetailSheet(sheet)) {
     throw new SheetActionError("Detail Sheets stay in code order at the end of their Section");
+  }
+  if (isSetScheduleSheet(sheet)) {
+    throw new SheetActionError("A schedule's Sheets stay together in their Section, ahead of the detail Sheets");
   }
   if (!host.sections.some((item) => item.letter === letter)) throw new SheetActionError(`There is no Section ${letter}`);
   const at = clampMoveIndex(host, sheetId, letter, index);
