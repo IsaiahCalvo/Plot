@@ -148,6 +148,7 @@ import { sheetHost } from "./sheet/sheet-manage.ts";
 import { sheetIdAfter } from "./document/sheet-actions.ts";
 import { bindHistoryPanel, historyJump } from "./sheet/history-panel.ts";
 import { bindMarkupsPanel } from "./sheet/markups-panel.ts";
+import { bindLinksPanel, showLinkedDevice } from "./sheet/links-panel.ts";
 import { editShapeTextInPlace, provideShapeTextEditing, reattachTextEditor } from "./sheet/text-edit.ts";
 import {
   bindPrintDialog,
@@ -4627,6 +4628,7 @@ function provideSlots(): void {
   showPatchingRow.provide((deviceId) => {
     void openSchedule("patching").then(() => window.requestAnimationFrame(() => linkScheduleRow(deviceId)));
   });
+  showLinkedDevice.provide((deviceId) => showDevice(deviceId, true));
   showTbdDevice.provide((deviceId) => {
     const device = state.document?.devices.find((item) => item.id === deviceId);
     if (!device) return;
@@ -4848,6 +4850,7 @@ provideKeyPlace({
 });
 bindHistoryPanel();
 bindMarkupsPanel();
+bindLinksPanel();
 
 provideSlots();
 configureSaveGuard({

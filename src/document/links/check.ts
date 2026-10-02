@@ -1,0 +1,155 @@
+import { findCableType } from "../cable-types.ts";
+import { cableSpecText, sameCable } from "../device-links.ts";
+import { findBlock, findSeries, formatDeviceName, type Device, type FigureId } from "../device.ts";
+import { typicalCode, TYPICAL_KIND_INFO, type Typical, type TypicalKind } from "../typicals.ts";
+import { checkRefs, finding, type CheckHost, type ModelFinding } from "./check-refs.ts";
+import { homeClosetOf } from "./closets.ts";
+import { cableTag, deviceTypical, endText, findEquipment, wiringCablesOf } from "./resolve.ts";
+import { closetsOf, runsOf, type CableRun, type RunEnd } from "./types.ts";
+
+export type { CheckHost, FindingLabel, ModelFinding } from "./check-refs.ts";
+
+/** The kinds of Typical that fit each symbol. A symbol not listed takes any. */
+const FITS: Partial<Record<FigureId, readonly TypicalKind[]>> = {
+  camera: ["camera"],
+  cardReader: ["door", "intercom"],
+  door: ["door", "intercom"],
+  contact: ["door"],
+  motion: ["door", "misc"],
+  button: ["door", "misc", "av"],
+  acp: ["door", "misc"],
+  intercom: ["intercom", "door"],
+  switch: ["network", "misc"],
+  wap: ["network"],
+};
+
+const FIGURE_WORDS: Partial<Record<FigureId, string>> = {
+  camera: "a camera", cardReader: "a card reader", door: "a door", contact: "a door contact", motion: "a motion sensor",
+  button: "a push button", acp: "an access control panel", intercom: "an intercom", switch: "a switch", wap: "a wireless access point",
+};
+
+function cableName(host: CheckHost, run: CableRun): string {
+  const code = run.cableTypeId ? findCableType(host.cableTypes, run.cableTypeId)?.code : undefined;
+  const tag = cableTag(host, run);
+  if (run.cord) return `the patch cord ${tagOf(run, host)}`.trim();
+  return code && tag !== code ? `cable ${tag} (${code})` : `cable ${tag || "with no tag"}`;
+}
+
+function tagOf(run: CableRun, host: CheckHost): string {
+  return run.label ?? `from ${endText(host, run.a)} to ${endText(host, run.b)}`;
+}
+
+function landedOn(end: RunEnd): string | null {
+  return end.kind === "port" && end.port ? `${end.equipmentId}\u0000${end.port}` : null;
+}
+
+function checkRuns(host: CheckHost, devices: ReadonlyMap<string, Device>): ModelFinding[] {
+  const out: ModelFinding[] = [];
+  const onPort = new Map<string, CableRun[]>();
+  for (const run of runsOf(host)) {
+    const name = cableName(host, run);
+    const device = run.a.kind === "device" ? devices.get(run.a.deviceId) : undefined;
+    const at = { runId: run.id, ...(device ? { deviceId: device.id } : {}) };
+    for (const end of [run.a, run.b]) {
+      const key = landedOn(end);
+      if (key) onPort.set(key, [...(onPort.get(key) ?? []), run]);
+      const whose = device ? `${device.name}'s ${name}` : name.charAt(0).toUpperCase() + name.slice(1);
+      if (end.kind === "port" && end.port === "" && findEquipment(host, end.equipmentId)) out.push(finding("Not landed", `noport:${run.id}`, `${whose} reaches ${endText(host, end).replace(/, port not chosen$/, "")}, but no port is chosen.`, at));
+    }
+    if (run.b.kind === "open" || run.a.kind === "open") {
+      const where = device ? `${device.name}'s ${name}` : name;
+      out.push(finding("Not landed", `open:${run.id}`, `${where} has no far end. Land it on a port or a panel.`, at));
+    }
+    const port = run.b.kind === "port" ? Number(run.b.port) : Number.NaN;
+    const eq = run.b.kind === "port" ? findEquipment(host, run.b.equipmentId) : undefined;
+    if (eq?.portCount && Number.isInteger(port) && (port < 1 || port > eq.portCount)) {
+      out.push(finding("No such port", `port:${run.id}`, `${eq.name || "this equipment"} has ${eq.portCount} ports, but ${name} lands on port ${port}.`, at));
+    }
+    if (device && eq?.closetId) {
+      const home = homeClosetOf(host, device);
+      const there = closetsOf(host).find((closet) => closet.id === eq.closetId);
+      if (home && there && home.closet.id !== there.id) {
+        out.push(finding("Wrong closet", `closet:${run.id}`, `${device.name} belongs to ${home.closet.name}, but its cable lands on ${eq.name} in ${there.name}.`, at));
+      }
+    }
+  }
+  for (const [key, runs] of onPort) {
+    const [equipmentId, port] = key.split("\u0000") as [string, string];
+    // A patch panel port takes one cable behind and one cord in front; any other port is one jack.
+    const panel = findEquipment(host, equipmentId)?.kind === "patchPanel";
+    const cords = runs.filter((run) => run.cord).length;
+    if (panel ? runs.length - cords < 2 && cords < 2 : runs.length < 2) continue;
+    const where = endText(host, { kind: "port", equipmentId, port });
+    // Devices first, cords last: "C-1-02 and a patch cord".
+    const named = (panel && runs.length - cords >= 2 ? runs.filter((run) => !run.cord) : runs).slice().sort((x, y) => Number(Boolean(x.cord)) - Number(Boolean(y.cord)));
+    const who = named.map((run) => (run.cord ? "a patch cord" : (run.a.kind === "device" ? devices.get(run.a.deviceId)?.name : undefined) ?? cableName(host, run)));
+    const list = who.length === 2 ? `${who[0]} and ${who[1]} both` : `${who.slice(0, -1).join(", ")} and ${who.at(-1)} all`;
+    const sentence = `${list.charAt(0).toUpperCase()}${list.slice(1)} land on ${where}.`;
+    const first = runs.find((run) => run.a.kind === "device");
+    out.push(finding("Port taken", `taken:${key}`, sentence, { equipmentId, ...(first?.a.kind === "device" ? { deviceId: first.a.deviceId } : {}) }));
+  }
+  return out;
+}
+
+function checkDevice(host: CheckHost, device: Device, typical: Typical | null, runs: readonly CableRun[]): ModelFinding[] {
+  const out: ModelFinding[] = [];
+  const at = { deviceId: device.id };
+  const block = findBlock(host.stencil, device.blockId);
+  const fits = block ? FITS[block.figure] : undefined;
+  if (typical && fits && !fits.includes(typical.kind)) {
+    const what = TYPICAL_KIND_INFO[typical.kind].label.toLowerCase();
+    out.push(finding("Wrong Typical", `kind:${device.id}`, `${device.name} is ${FIGURE_WORDS[block!.figure]}, but Typical ${typicalCode(typical)} is a ${what} detail.`, { ...at, typicalId: typical.id }));
+  }
+  if (typical && device.cable?.override && !sameCable(device.cable, typical.defaultCable)) {
+    const mine = cableSpecText(device.cable, host.cableTypes) || "blank";
+    const theirs = cableSpecText(typical.defaultCable, host.cableTypes) || "no cable";
+    out.push({ ...finding("Cable differs", `cable:${device.id}`, `${device.name} is set to ${mine} by hand; Typical ${typicalCode(typical)} calls for ${theirs}.`, at), level: "note" });
+  }
+  for (const run of runs) {
+    if (!run.slot || !run.cableTypeId) continue;
+    const landed = wiringCablesOf(host, run, typical);
+    if (landed && landed.length === 0) {
+      const code = findCableType(host.cableTypes, run.cableTypeId)?.code ?? "this";
+      out.push(finding("No terminal", `term:${run.id}`, `${device.name}'s ${code} cable is not in Typical ${typicalCode(typical!)}'s wiring, so nothing says where it lands.`, { ...at, runId: run.id }));
+    }
+  }
+  const series = findSeries(host.stencil, device.seriesId);
+  const expected = series ? formatDeviceName(series, device.buildingFloor, device.sequence) : device.name;
+  // A tag typed in a Schedule is allowed; worth knowing, since renumbering will not touch it the same way.
+  if (expected !== device.name) out.push({ ...finding("Tag", `series:${device.id}`, `${device.name} is typed by hand; its Series and floor would give ${expected}.`, at), level: "note" });
+  return out;
+}
+
+/** Every link problem in the job, problems before notes. */
+export function checkModel(host: CheckHost): ModelFinding[] {
+  const devices = new Map(host.devices.map((device) => [device.id, device]));
+  const byId = new Map(runsOf(host).map((run) => [run.id, run]));
+  const runName = (id: string): string => {
+    const run = byId.get(id);
+    return run ? cableName(host, run) : "a cable";
+  };
+  const out = [...checkRefs(host, runName), ...checkRuns(host, devices)];
+  const owned = new Map<string, CableRun[]>();
+  for (const run of runsOf(host)) if (run.a.kind === "device") owned.set(run.a.deviceId, [...(owned.get(run.a.deviceId) ?? []), run]);
+  const seen = new Map<string, Device[]>();
+  for (const device of host.devices) {
+    out.push(...checkDevice(host, device, deviceTypical(host, device), owned.get(device.id) ?? []));
+    const key = device.name.trim().toUpperCase();
+    seen.set(key, [...(seen.get(key) ?? []), device]);
+  }
+  const tags = new Map<string, CableRun[]>();
+  for (const run of runsOf(host)) {
+    if (run.cord) continue;
+    const tag = cableTag(host, run).trim().toUpperCase();
+    if (tag) tags.set(tag, [...(tags.get(tag) ?? []), run]);
+  }
+  for (const same of tags.values()) {
+    if (same.length < 2) continue;
+    const first = same[0]!;
+    out.push(finding("Tag", `ctag:${first.id}`, `${same.length} cables are tagged ${cableTag(host, first)}. Give each its own label.`, { runId: first.id, ...(first.a.kind === "device" ? { deviceId: first.a.deviceId } : {}) }));
+  }
+  for (const same of seen.values()) {
+    if (same.length > 1) out.push(finding("Tag", `twice:${same[0]!.id}`, `${same.length} Devices are tagged ${same[0]!.name}.`, { deviceId: same[0]!.id }));
+  }
+  return out.sort((a, b) => (a.level === b.level ? 0 : a.level === "problem" ? -1 : 1));
+}

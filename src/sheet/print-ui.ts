@@ -2,6 +2,9 @@ import type { PlotDocument, PatchingTableStyle, PrintScope } from "../document/m
 import { issuedSheets } from "../document/print.ts";
 import { titleBlockOverflows, type TitleOverflow } from "../document/title-block-fit.ts";
 import { createSlot } from "../shell/store.ts";
+import { modelProblems } from "../document/links/document.ts";
+import type { ModelFinding } from "../document/links/index.ts";
+import { findingHtml } from "./links-panel.ts";
 import { ipDevicesOf, isPatchingSheet } from "../document/patching.ts";
 import { networkCellProblem } from "./schedule-link.ts";
 import { tbdTypicals, tbdTypicalText, tbdWarnings, tbdWarningText, type TbdTypical, type TbdWarning } from "../document/typical-issue.ts";
@@ -69,6 +72,8 @@ export type PrintPrompt = {
   readonly tbd?: readonly TbdWarning[];
   /** Typicals in the set with no drawing yet: their columns print "Typical to be issued". */
   readonly tbdTypicals?: readonly TbdTypical[];
+  /** The model checker's problems: ids that point at nothing, cables not landed, ports taken. */
+  readonly links?: readonly ModelFinding[];
 };
 
 export function printPromptFrom(document: PlotDocument): PrintPrompt {
@@ -90,6 +95,7 @@ export function printPromptFrom(document: PlotDocument): PrintPrompt {
     network: networkWarnings(document),
     tbd: tbdWarnings(document),
     tbdTypicals: tbdTypicals(document),
+    links: modelProblems(document),
   };
 }
 
@@ -114,6 +120,19 @@ function networkHtml(prompt: PrintPrompt): string {
     .join("");
   const tail = more > 0 ? `<li><span>and ${more} more in the Patching Schedule.</span></li>` : "";
   return `<div class="print-warn" role="alert"><p class="p-group">Patching Schedule</p><ul>${rows}${tail}</ul></div>`;
+}
+
+/** The model checker's problems, the first five; the Links pane lists them all. */
+function linksHtml(prompt: PrintPrompt): string {
+  const list = prompt.links ?? [];
+  if (list.length === 0) return "";
+  const shown = list.slice(0, 5);
+  const more = list.length - shown.length;
+  const rows = shown
+    .map((item) => `<li><span>${findingHtml(item.text)}</span>${item.deviceId ? ` <button type="button" class="p-link" data-print-tbd="${escapeAttr(item.deviceId)}">Show me</button>` : ""}</li>`)
+    .join("");
+  const tail = more > 0 ? `<li><span>and ${more} more in the Links pane.</span></li>` : "";
+  return `<div class="print-warn" role="alert" data-print-links><p class="p-group">${list.length} link problem${list.length === 1 ? "" : "s"}</p><ul>${rows}${tail}</ul></div>`;
 }
 
 /** Every TBD, listed before the set goes out; a long list scrolls in the scroll component. */
@@ -227,6 +246,7 @@ export function renderPrintDialogHtml(prompt: PrintPrompt, busy = false): string
           ${overflowHtml(prompt)}
           ${networkHtml(prompt)}
           ${tbdHtml(prompt)}
+          ${linksHtml(prompt)}
           <details class="print-advanced p-disclosure" ${advancedOpen ? "open" : ""}>
             <summary>Advanced</summary>
             <div class="print-style"><p class="p-group">Patching table</p>${styleRows}</div>

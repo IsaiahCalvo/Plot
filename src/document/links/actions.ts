@@ -1,0 +1,179 @@
+import type { Device } from "../device.ts";
+import {
+  closetsOf,
+  endEquipmentId,
+  equipmentOf,
+  floorRulesOf,
+  LinkError,
+  OPEN_END,
+  runsOf,
+  type CableRun,
+  type Closet,
+  type Equipment,
+  type LinkLists,
+  type Pathway,
+  type RunEnd,
+} from "./types.ts";
+
+/**
+ * Every write to the links. Deleting a closet or equipment opens every end
+ * that pointed at it, so no id is ever left pointing at nothing.
+ */
+
+export type LinkAction =
+  | { readonly type: "addCloset"; readonly closet: Omit<Closet, "id"> & { readonly id?: string } }
+  | { readonly type: "editCloset"; readonly closetId: string; readonly patch: Partial<Omit<Closet, "id">> }
+  | { readonly type: "deleteCloset"; readonly closetId: string }
+  | { readonly type: "addEquipment"; readonly equipment: Omit<Equipment, "id" | "typed"> & { readonly id?: string } }
+  | { readonly type: "editEquipment"; readonly equipmentId: string; readonly patch: Partial<Omit<Equipment, "id" | "typed">> }
+  | { readonly type: "deleteEquipment"; readonly equipmentId: string }
+  | { readonly type: "addRun"; readonly run: Omit<CableRun, "id" | "slot" | "typed"> & { readonly id?: string } }
+  | { readonly type: "deleteRun"; readonly runId: string }
+  | { readonly type: "setRunEnd"; readonly runId: string; readonly end: "a" | "b"; readonly to: RunEnd }
+  /** Land a cable's far end on equipment, or on a placed panel Device (its equipment is made the first time). */
+  | { readonly type: "landRun"; readonly runId: string; readonly on: { readonly equipmentId: string } | { readonly deviceId: string }; readonly port?: string }
+  | { readonly type: "setRunPathway"; readonly runId: string; readonly pathway: Pathway | null }
+  | { readonly type: "setRunLabel"; readonly runId: string; readonly label: string }
+  | { readonly type: "setHomeCloset"; readonly deviceIds: readonly string[]; readonly closetId: string | null }
+  | { readonly type: "setFloorRule"; readonly buildingFloor: number; readonly closetId: string | null };
+
+export const LINK_ACTION_TYPES = [
+  "addCloset", "editCloset", "deleteCloset", "addEquipment", "editEquipment", "deleteEquipment",
+  "addRun", "deleteRun", "setRunEnd", "landRun", "setRunPathway", "setRunLabel", "setHomeCloset", "setFloorRule",
+] as const;
+
+export function isLinkAction(action: { readonly type: string }): action is LinkAction {
+  return (LINK_ACTION_TYPES as readonly string[]).includes(action.type);
+}
+
+export type LinkHost = LinkLists & { readonly devices: readonly Device[] };
+
+function newId(prefix: string): string {
+  return `${prefix}:${crypto.randomUUID()}`;
+}
+
+function need<T extends { id: string }>(items: readonly T[], id: string, what: string): T {
+  const found = items.find((item) => item.id === id);
+  if (!found) throw new LinkError(`That ${what} is not in this job`);
+  return found;
+}
+
+function closetName(name: string): string {
+  const clean = name.trim();
+  if (!clean) throw new LinkError("Type a closet name, like MDF or IDF-2");
+  return clean;
+}
+
+function openEndsAt(runs: readonly CableRun[], equipmentId: string): CableRun[] {
+  return runs.map((run) => {
+    const a = endEquipmentId(run.a) === equipmentId ? OPEN_END : run.a;
+    const b = endEquipmentId(run.b) === equipmentId ? OPEN_END : run.b;
+    return a === run.a && b === run.b ? run : { ...run, a, b };
+  });
+}
+
+function checkEnd(host: LinkHost, end: RunEnd): RunEnd {
+  if (end.kind === "device") need(host.devices, end.deviceId, "Device");
+  if (end.kind === "port" || end.kind === "equipment") need(equipmentOf(host), end.equipmentId, "equipment");
+  if (end.kind === "port") return { ...end, port: end.port.trim() };
+  return end;
+}
+
+function editRun(host: LinkHost, runId: string, work: (run: CableRun) => CableRun): Partial<LinkLists> {
+  need(runsOf(host), runId, "cable");
+  return { cableRuns: runsOf(host).map((run) => (run.id === runId ? work(run) : run)) };
+}
+
+export function applyLinkAction(host: LinkHost, action: LinkAction): Partial<LinkLists> & { devices?: readonly Device[] } {
+  const closets = closetsOf(host);
+  const equipment = equipmentOf(host);
+  switch (action.type) {
+    case "addCloset":
+      return { closets: [...closets, { ...action.closet, id: action.closet.id ?? newId("closet"), name: closetName(action.closet.name), room: action.closet.room.trim() }] };
+    case "editCloset": {
+      need(closets, action.closetId, "closet");
+      const name = action.patch.name === undefined ? undefined : closetName(action.patch.name);
+      return { closets: closets.map((item) => (item.id === action.closetId ? { ...item, ...action.patch, ...(name ? { name } : {}) } : item)) };
+    }
+    case "deleteCloset": {
+      need(closets, action.closetId, "closet");
+      const devices = host.devices.map((device) => {
+        if (device.homeClosetId !== action.closetId) return device;
+        const { homeClosetId: _gone, ...rest } = device;
+        return rest as Device;
+      });
+      return {
+        closets: closets.filter((item) => item.id !== action.closetId),
+        equipment: equipment.map((item) => (item.closetId === action.closetId ? { ...item, closetId: null } : item)),
+        closetFloorRules: floorRulesOf(host).filter((rule) => rule.closetId !== action.closetId),
+        devices,
+      };
+    }
+    case "addEquipment":
+      return { equipment: [...equipment, { ...action.equipment, id: action.equipment.id ?? newId("eq"), name: action.equipment.name.trim() }] };
+    case "editEquipment": {
+      need(equipment, action.equipmentId, "equipment");
+      // Equipment he edits is his: Plot no longer drops it when nothing uses it.
+      return { equipment: equipment.map((item) => (item.id === action.equipmentId ? (({ typed: _t, ...rest }) => ({ ...rest, ...action.patch }))(item) : item)) };
+    }
+    case "deleteEquipment":
+      need(equipment, action.equipmentId, "equipment");
+      return { equipment: equipment.filter((item) => item.id !== action.equipmentId), cableRuns: openEndsAt(runsOf(host), action.equipmentId) };
+    case "addRun":
+      return { cableRuns: [...runsOf(host), { ...action.run, id: action.run.id ?? newId("run"), a: checkEnd(host, action.run.a), b: checkEnd(host, action.run.b) }] };
+    case "deleteRun": {
+      const run = need(runsOf(host), action.runId, "cable");
+      if (run.slot) throw new LinkError("This cable comes from the Device's cable list; change the list instead");
+      return { cableRuns: runsOf(host).filter((item) => item.id !== action.runId) };
+    }
+    case "setRunEnd":
+      return editRun(host, action.runId, (run) => ({ ...run, [action.end]: checkEnd(host, action.to) }));
+    case "landRun": {
+      need(runsOf(host), action.runId, "cable");
+      let list = equipment;
+      let target: Equipment;
+      if ("deviceId" in action.on) {
+        const device = need(host.devices, action.on.deviceId, "Device");
+        const mine = equipment.find((item) => item.deviceId === device.id);
+        target = mine ?? { id: newId("eq"), kind: "panel", name: device.name, closetId: null, deviceId: device.id };
+        if (!mine) list = [...equipment, target];
+      } else {
+        target = need(equipment, action.on.equipmentId, "equipment");
+      }
+      const port = action.port?.trim();
+      // A switch or patch panel takes a port, chosen now or next; a panel takes its terminals.
+      const ported = target.kind === "switch" || target.kind === "patchPanel";
+      const to: RunEnd = ported || port ? { kind: "port", equipmentId: target.id, port: port ?? "" } : { kind: "equipment", equipmentId: target.id };
+      return { equipment: list, cableRuns: runsOf(host).map((run) => (run.id === action.runId ? { ...run, b: to } : run)) };
+    }
+    case "setRunPathway":
+      return editRun(host, action.runId, (run) => {
+        if (action.pathway) return { ...run, pathway: action.pathway };
+        const { pathway: _gone, ...rest } = run;
+        return rest;
+      });
+    case "setRunLabel":
+      return editRun(host, action.runId, (run) => {
+        const label = action.label.trim();
+        if (label) return { ...run, label };
+        const { label: _gone, ...rest } = run;
+        return rest;
+      });
+    case "setHomeCloset": {
+      if (action.closetId) need(closets, action.closetId, "closet");
+      const ids = new Set(action.deviceIds);
+      const devices = host.devices.map((device) => {
+        if (!ids.has(device.id)) return device;
+        if (action.closetId) return { ...device, homeClosetId: action.closetId };
+        const { homeClosetId: _gone, ...rest } = device;
+        return rest as Device;
+      });
+      return { devices };
+    }
+    case "setFloorRule": {
+      if (action.closetId) need(closets, action.closetId, "closet");
+      const others = floorRulesOf(host).filter((rule) => rule.buildingFloor !== action.buildingFloor);
+      return { closetFloorRules: action.closetId ? [...others, { buildingFloor: action.buildingFloor, closetId: action.closetId }] : others };
+    }
+  }
+}
