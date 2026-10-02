@@ -6,6 +6,7 @@ import path from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { chromium, type Browser, type Page } from "playwright";
 import { STRIP_FIELD_ORDER } from "../src/sheet/title-block-layout.ts";
+import { openApp, warmApp } from "./walk-page.ts";
 
 /**
  * §6.6's acceptance recipe, run in a real browser at both widths.
@@ -77,7 +78,7 @@ async function startServer(): Promise<Server> {
     child = null;
   };
   try {
-    await waitForApi(baseUrl, 60_000);
+    await waitForApi(baseUrl, 180_000);
   } catch (error) {
     await stop();
     throw error;
@@ -85,11 +86,16 @@ async function startServer(): Promise<Server> {
   return { baseUrl, stop };
 }
 
-/** A Sheet with every field filled, including §6.6's 65-character description. */
+/**
+ * A Sheet with every field filled, including §6.6's 65-character description.
+ *
+ * The page is a new tab, so its sessionStorage is already empty: one load, to
+ * the app's own booted mark and with no clock of its own. Two loads under
+ * `goto(networkidle)`'s 30 s clock is what failed the desktop half on a
+ * loaded machine, since it paid for Vite's first build of every module.
+ */
 async function openFilledSheet(page: Page, baseUrl: string): Promise<void> {
-  await page.goto(baseUrl, { waitUntil: "networkidle" });
-  await page.evaluate(() => sessionStorage.clear());
-  await page.reload({ waitUntil: "networkidle" });
+  await openApp(page, baseUrl);
   await page.waitForSelector("[data-desk='empty']");
   await page.click("[data-empty-create]");
   await page.fill("#job-folder", `w4-pixels-${Date.now()}`);
@@ -116,8 +122,7 @@ async function openFilledSheet(page: Page, baseUrl: string): Promise<void> {
   await page.fill('.title-edit [data-tb-rev-row="0"][data-tb-rev-col="description"]', "Issued for permit");
   await page.fill('.title-edit [data-tb-rev-row="0"][data-tb-rev-col="by"]', "IC");
   await page.keyboard.press("Escape");
-  await page.waitForTimeout(400);
-  expect(await page.locator(".title-strip.is-editing").count()).toBe(0);
+  await page.waitForSelector(".title-strip.is-editing", { state: "detached" });
 }
 
 let browser: Browser;
@@ -126,7 +131,8 @@ let server: Server;
 beforeAll(async () => {
   server = await startServer();
   browser = await chromium.launch();
-}, 120_000);
+  await warmApp(browser, server.baseUrl);
+}, 240_000);
 
 afterAll(async () => {
   await browser?.close();
@@ -324,7 +330,7 @@ describe.each(VIEWPORTS)("title block editing at $name", ({ width, height }) => 
         "*, *::before, *::after { caret-color: transparent !important; } [data-w4-shot-hidden] { visibility: hidden !important; }",
     });
     await revealStrip(page);
-  }, 180_000);
+  }, 240_000);
 
   afterAll(async () => {
     await page?.close();
