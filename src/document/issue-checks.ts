@@ -1,7 +1,8 @@
 import type { Device } from "./device.ts";
 import { stacksOn } from "./device-fan.ts";
 import { drawingScaleForSheet } from "./scale.ts";
-import { authoredSheets, drawingNumber, type PlotLike } from "./sheet.ts";
+import { polylineToBox } from "./pathways.ts";
+import { authoredSheets, drawingNumber, viewportBoxInches, type PlotLike, type Sheet } from "./sheet.ts";
 
 /**
  * Gaps in the set that Issue lists before the PDF goes out, beside the title
@@ -13,7 +14,9 @@ export type SetWarning =
   | { readonly kind: "noScale"; readonly sheetId: string; readonly number: string }
   | { readonly kind: "noSystems"; readonly sheetId: string; readonly numbers: readonly string[] }
   /** Devices on one spot: the plan draws them side by side, so a quiet note, not a stop. */
-  | { readonly kind: "sameSpot"; readonly sheetId: string; readonly number: string; readonly tags: readonly string[] };
+  | { readonly kind: "sameSpot"; readonly sheetId: string; readonly number: string; readonly tags: readonly string[] }
+  /** A match line runs through the Notes list, so it prints over the words. */
+  | { readonly kind: "matchOverNotes"; readonly sheetId: string; readonly number: string };
 
 type Host = PlotLike & { readonly devices: readonly Device[] };
 
@@ -36,6 +39,9 @@ export function setWarnings(host: Host): SetWarning[] {
     for (const stack of stacksOn(host.devices, sheet.id)) {
       out.push({ kind: "sameSpot", sheetId: sheet.id, number: drawingNumber(sheet.id), tags: stack.map((device) => device.name) });
     }
+  }
+  for (const sheet of sheets) {
+    if (matchLineCrossesNotes(sheet)) out.push({ kind: "matchOverNotes", sheetId: sheet.id, number: drawingNumber(sheet.id) });
   }
   const blank = sheets.filter((sheet) => !sheet.titleBlock.systemsDescription.trim());
   if (blank.length > 0) {
@@ -60,7 +66,18 @@ export function setWarningText(warning: SetWarning): string {
       return `${warning.number} has a floor plan but no Drawing Scale, so it prints NTS.`;
     case "noSystems":
       return `Systems Description is blank on ${warning.numbers.length === 1 ? warning.numbers[0] : listed(warning.numbers)}.`;
+    case "matchOverNotes":
+      return `A match line on ${warning.number} runs through the Notes list. Move the line or the list so the notes read.`;
     case "sameSpot":
       return `${warning.tags.length === 2 ? warning.tags.join(" and ") : listed(warning.tags)} sit on one spot on ${warning.number}. The plan shows them side by side. Move one if you meant two spots.`;
   }
+}
+
+/** Whether a match line's leg passes through the Notes frame, in Viewport inches. */
+function matchLineCrossesNotes(sheet: Sheet): boolean {
+  const notes = sheet.notes;
+  if (!notes || !notes.notes.some((note) => note.text.trim())) return false;
+  const view = viewportBoxInches(sheet);
+  const box = { xIn: notes.xIn - view.x, yIn: notes.yIn - view.y, widthIn: notes.widthIn, heightIn: notes.heightIn };
+  return sheet.shapes.some((shape) => shape.geom.kind === "matchline" && polylineToBox([shape.geom.a, shape.geom.b], box) === 0);
 }

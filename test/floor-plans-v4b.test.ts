@@ -4,7 +4,7 @@ import { applyAction } from "../src/document/index.ts";
 import { parsePlot, type PlotDocument } from "../src/document/model.ts";
 import { deviceRuns } from "../src/document/pathways.ts";
 import { pickByCrossing, pickByWindow } from "../src/document/select.ts";
-import { allSheets } from "../src/document/sheet.ts";
+import { allSheets, viewportBoxInches } from "../src/document/sheet.ts";
 import { fanShifts, stacksOn } from "../src/document/device-fan.ts";
 import { setWarnings, setWarningText } from "../src/document/issue-checks.ts";
 import { figureOperators } from "../src/document/print-figures.ts";
@@ -198,5 +198,22 @@ describe("an empty bubble half", () => {
     expect(bubbleTextOf({ devices: [device] } as never, device).cable).toBe("");
     const words = bubbleWordsOf({ devices: [device], typicals: [], cableTypes: [] } as never, device);
     expect(words).toEqual({ name: device.name, cable: "--", typical: "--" });
+  });
+});
+
+describe("a match line through the Notes list", () => {
+  it("gets a quiet note at Issue, and none when it stays clear", () => {
+    let doc = applyAction({ document: demo(), action: { type: "addNotes", sheetId: "B1" } });
+    doc = applyAction({ document: doc, action: { type: "addNoteItem", sheetId: "B1", text: "Verify mounting height." } });
+    const sheet = sheetOf(doc);
+    const view = viewportBoxInches(sheet);
+    const frame = sheet.notes!;
+    // The frame in Viewport inches: its middle, and a spot well clear of it.
+    const mid = p(frame.xIn - view.x + frame.widthIn / 2, frame.yIn - view.y + frame.heightIn / 2);
+    const clearX = mid.xIn > view.w / 2 ? 1 : view.w - 1;
+    const line = (x: number) => applyAction({ document: doc, action: { type: "drawMatchLine", sheetId: "B1", a: p(x, 0.5), b: p(x, view.h - 0.5), targetSheetId: "B2" } as never });
+    expect(setWarnings(line(clearX)).some((w) => w.kind === "matchOverNotes")).toBe(false);
+    const crossed = setWarnings(line(mid.xIn)).find((w) => w.kind === "matchOverNotes")!;
+    expect(setWarningText(crossed)).toBe("A match line on B01 runs through the Notes list. Move the line or the list so the notes read.");
   });
 });
