@@ -105,11 +105,11 @@ await pass("phone-390", { width: 1280, height: 844, hasTouch: true, deviceScaleF
   await page.waitForTimeout(400);
   await page.tap("[data-terminal-editor] [data-te-view=whole]");
   await settle(page, 300);
-  // The motion sensor's power from the controller's 12V AUX output, not the reader port (audit/edc-library-fixes.md).
+  // The motion sensor's power from the controller's 12 V output (AUX on the AC42 and AC62, 12V Out on the AC12), not the reader port (audit/edc-library-fixes-2.md).
   await page.tap("[data-terminal-editor] [data-te-trace='W:L2#2']");
   await settle(page, 300);
   const now = await facts(page);
-  ctx.report("a9-phone-trace-sensor-power", /^Access Control Panel 12V\+ \(AUX\) → L2 Red → Request-to-Exit Motion Detector/.test(now.bar ?? ""), now);
+  ctx.report("a9-phone-trace-sensor-power", /^Access Control Panel 12V\+ \(AUX; AC12: 12V Out \+\) → L2 Red → Request-to-Exit Motion Detector/.test(now.bar ?? ""), now);
   const o = await overflow(page);
   ctx.report("phone-fits", o.page <= 0 && (o.dialogRight ?? 1) <= 0, o);
   await ctx.shot(page, "a9-phone-trace");

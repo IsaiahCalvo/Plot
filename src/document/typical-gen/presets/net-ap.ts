@@ -13,12 +13,13 @@ import { FLAT_MOUNT, NET_LEGEND, RAIL_ADAPTER, arubaAp, box, catWord, outlet, po
  * device hung under a lay-in tile, so the ceiling typical is generated in
  * SE-011 N1's way (slab, finished ceiling, outlet above, patch cord down,
  * words on leaders) with the AP on Aruba's ceiling rail adapter in a grid
- * and on Aruba's flat mount over a box in a hard lid (net-view.ts).
+ * and on Aruba's flat mount over a box in a hard lid (net-view.ts). Mounts are
+ * the AP-MNT family HPE names for the AP-5xx and later (AP-MNT-B, AP-MNT-E).
  */
 
 const NOTE_CEILING = [
-  "1. Mount the AP level, face down, centered in the room as the Wi-Fi survey shows.",
-  "2. Grid: clip the rail adapter to the T-bar; do not hang the AP from the tile. Hard lid: fix the flat mount over the box.",
+  "1. Mount the AP level, face down, where the Wi-Fi survey places it.",
+  "2. Grid: clip the rail mount to the T-bar (AP-MNT-A on a 9/16\" grid); do not hang the AP from the tile. Hard lid: screw the flat mount to the box.",
   "3. Leave a 1 ft service loop of the horizontal cable above the ceiling.",
 ];
 
@@ -27,7 +28,7 @@ export function apCeiling(code: string, cat: Cat): TypicalSpec {
   const ap = arubaAp();
   return {
     code,
-    title: `Network Type ${code} Detail`,
+    title: `Network Type ${code} Installation and Wiring Detail`,
     font: "arial",
     context: {
       kind: "net",
@@ -50,8 +51,10 @@ export function apCeiling(code: string, cat: Cat): TypicalSpec {
 export function apWall(code: string, cat: Cat): TypicalSpec {
   const ap = arubaAp();
   // One key, as K2A keys its one device: the mount rides in the AP's words (Schneider's "w/" habit, SE-011 O1).
-  ap.keyText = "HPE Aruba, Wi-Fi 6E Access Point, AP-635 w/ AP-220-MNT-W1 Mount";
+  ap.keyText = "HPE Aruba, Wi-Fi 6E Access Point, AP-635 w/ AP-MNT-E Mount";
   ap.slot = "wall";
+  // On a wall the AP's 2.01 in depth is what stands out into the room (ADA's 4 in limit), not its 8.66 in face.
+  ap.size = { w: 8.66, h: 8.66, d: 2.01 };
   ap.mount = { heightIn: 59 - 8.66 / 2, ref: "floor" };
   ap.sceneArt = { apSide: "netApSide" };
   return {

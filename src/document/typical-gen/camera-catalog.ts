@@ -106,9 +106,11 @@ export const MOUNTS: Record<string, Product> = {
   "FA-BRACKET": { maker: "Axis", model: "", what: "Mounting Bracket (included with Camera)", role: "lens", size: { w: 1, h: 1, d: 1 } },
   // Verkada.
   "ACC-MNT-REC-2": mnt("Verkada", "ACC-MNT-REC-2", "Recessed Ceiling Mount", "vkRec", "recessed", 8.3, 4),
-  "ACC-MNT-PEND-1": mnt("Verkada", "ACC-MNT-PEND-1", "Pendant Cap Mount", "vkPend", "pendant", 6.1, 3.2),
-  "ACC-MNT-ARM-1": mnt("Verkada", "ACC-MNT-ARM-1", "Arm Mount", "vkArm", "arm", 9.5, 3.2),
-  "ACC-MNT-CORNER-1": mnt("Verkada", "ACC-MNT-CORNER-1", "Corner Mount", "vkCorner", "bracket", 3, 7),
+  "ACC-MNT-PEND-1": mnt("Verkada", "ACC-MNT-PEND-1", "Pendant Cap Mount", "vkPend", "pendant", 6.1, 1.4),
+  "ACC-MNT-ARM-1": mnt("Verkada", "ACC-MNT-ARM-1", "Arm Mount", "vkArm", "arm", 9.3, 5.0),
+  "ACC-MNT-CORNER-1": mnt("Verkada", "ACC-MNT-CORNER-1", "Corner Mount", "vkCorner", "bracket", 7.9, 7.5),
+  // CY53-E on an arm: its own two-camera pendant cap (accessories catalog p.23; ACC-MNT-PEND-1 fits domes and fisheyes, p.16).
+  "ACC-MNT-YPEND-1": mnt("Verkada", "ACC-MNT-YPEND-1", "Two-Camera Multisensor Pendant Cap Mount", "vkYPend", "pendant", 10.0, 2.6),
   "ACC-MNT-POLE-1": mnt("Verkada", "ACC-MNT-POLE-1", "Pole Mount", "vkPole", "bracket", 3.1, 7.7),
   "ACC-MNT-HREC-1": mnt("Verkada", "ACC-MNT-HREC-1", "Four-Camera Multisensor Recessed Ceiling Mount", "vkHRec", "recessed", 12.8, 4.4),
   "ACC-MNT-HPEND-1": mnt("Verkada", "ACC-MNT-HPEND-1", "Four-Camera Multisensor Pendant Cap Mount", "vkHPend", "pendant", 10.3, 3.6),

@@ -83,7 +83,8 @@ function wallScene(env: ViewEnv, o: WallOpts): Scene {
       const b = artBox(brk.art, face, camY, s, turn);
       // A bracket too narrow for its bubble (a pole mount at a long camera's scale) takes it just under its foot, clear of the pole line.
       const narrow = o.arm === "pole" && b.w < pt(12);
-      bubbles.push({ part: brk.id, at: narrow ? [b.x + b.w / 2 - pt(2), b.y + b.h + pt(5)] : [b.x + b.w / 2, b.y + b.h * 0.25] });
+      // A pole mount takes its bubble halfway down, between its two straps.
+      bubbles.push({ part: brk.id, at: narrow ? [b.x + b.w / 2 - pt(2), b.y + b.h + pt(5)] : [b.x + b.w / 2, b.y + b.h * (o.arm === "pole" ? 0.5 : 0.25)] });
       ax = hasAnchor(brk.art, "arm") ? artAnchor(brk.art, "arm", face, camY, s, turn)[0] : b.x;
       focus = union(focus, b);
     }

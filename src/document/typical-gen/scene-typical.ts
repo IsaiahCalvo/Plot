@@ -98,7 +98,20 @@ export function sceneDrawing(spec: TypicalSpec, scene: Scene = sceneById(spec.sc
   const moved = new Map<number, [number, number]>();
   for (const m of spec.sceneMove ?? []) for (const k of m.items) moved.set(k, m.by);
   let stacked = false;
-  for (const [n, raw] of scene.items.entries()) {
+  // Copies go after the scene's own items, so the indices of drop, move and paths still name his items.
+  const copies: Scene["items"] = [];
+  for (const c of spec.sceneCopy ?? [])
+    for (const k of c.items) {
+      let it = moveItem(scene.items[k]!, c.by);
+      if (it[0] === "t") {
+        const x: SceneExtra = { ...(it[8] ?? {}) };
+        if (c.bind?.[k]) x.bind = [c.bind[k]!, 0];
+        else delete x.bind;
+        it = [it[0], it[1], it[2], c.text?.[k] ?? it[3], it[4], it[5], it[6], it[7], x];
+      }
+      copies.push(it);
+    }
+  for (const [n, raw] of [...scene.items, ...copies].entries()) {
     if (drop.has(n)) continue;
     const redrawn = spec.scenePaths?.[n];
     const base = redrawn && raw[0] === "p" ? (["p", redrawn, raw[2], raw[3], raw[4]] as Scene["items"][number]) : raw;
@@ -109,7 +122,8 @@ export function sceneDrawing(spec: TypicalSpec, scene: Scene = sceneById(spec.sc
       if (stack?.parts.includes(a.part)) {
         if (stacked) continue;
         stacked = true;
-        const head = scene.art.find((x) => x.part === stack.parts[0])!;
+        // A part the scene never had (N5's corner mount) starts the stack in the first stacked box there is.
+        const head = (scene.art.find((x) => x.part === stack.parts[0]) ?? a)!;
         const arts = stack.parts.map((id) => artOf(spec, id)!);
         lifted.push(...placeStack(arts, { ...head, box: stack.box ?? head.box, rot: stack.rot ?? head.rot }, head.tag ?? "cameraArt"));
         continue;

@@ -2,7 +2,7 @@ import type { CableSpec, PartSpec, TypicalSpec } from "../types.ts";
 import { DOOR_A1, junctionBox } from "./door-a1.ts";
 import { DOOR_CTX } from "./door-separate.ts";
 import { ELECTRIC_STRIKE } from "./hardware-locks.ts";
-import { controllerTerminations, PANEL, VERKADA_DOOR_CONTACT, verkadaDs160, VK_L1, VK_L3, vkLock, vkRex } from "./door-verkada-parts.ts";
+import { controllerTerminations, PANEL, sensorPowerNote, VERKADA_DOOR_CONTACT, verkadaDs160, VK_L1, VK_L3, vkLock, vkRex } from "./door-verkada-parts.ts";
 
 /**
  * A9: EDC's main-entrance intercom door. A Verkada TD53 video intercom with
@@ -125,6 +125,7 @@ export const DOOR_VERKADA_INTERCOM: TypicalSpec = {
       "Egress: Free egress at all times by mechanical hardware. REX motion sensor provides request-to-exit signal to the controller's REX1 input.",
       "Fire Alarm Condition: Fail-secure strike stays locked from the entry side; free egress is kept.",
       controllerTerminations(A9_CABLES.filter((c) => c.home === PANEL)),
+      sensorPowerNote("With no power, the sensor reads as motion all the time, so REX1 stays on and the REX stops working."),
       // The TD53 has no drain lead, so only the controller end of the shield is named.
       "Reader Cable Shield: Use shielded cable for L1, and land the shield on the controller's drain screw only (AC12 guide p.25, AC42 guide p.15).",
       'Video Intercom: Verkada TD53 on PoE (A1). Top of the intercom no higher than 48" above the floor, so the call button and the reader stay within ADA reach. Flush on a double-gang back box, or on the surface box included with it.',

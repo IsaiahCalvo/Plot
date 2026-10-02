@@ -1,7 +1,7 @@
 import { TEXT, bounds, pt, shift, wrap, type Prim } from "./geometry.ts";
 import { resolveHeights } from "./heights.ts";
 import { keyList, notesBlock } from "./annotate.ts";
-import type { WiringOut } from "./wiring.ts";
+import type { Segment, WiringOut } from "./wiring.ts";
 import { outletWiring } from "./net-wiring.ts";
 import { findCrossings } from "./check.ts";
 import { netViews } from "./net-view.ts";
@@ -16,16 +16,29 @@ import { undrawnConductors } from "./detail.ts";
  * them, the notes, then the wiring diagram (the PoE home run onto the telecom
  * outlet, the patch cord to the device, as N1). A rack has no wiring diagram,
  * as Schneider's rack elevations have none: its patching is the Patching
- * Schedule; it carries the current table instead.
+ * Schedule; it carries the current table instead, and draws its in-rack
+ * cords (fiber jumper, line cords) in the elevation (net-rack-cords.ts).
  */
 
-// A rack elevation draws its cords in the rack itself, not on a wiring diagram, so it leaves no conductor "undrawn".
 const NO_WIRING: WiringOut = { prims: [], width: 0, height: 0, segments: [], deviceBoxes: [], junctionBox: null, resistors: [] };
 
+/** A rack draws its cords in the elevation (net-rack-cords.ts): each cord's run, as the circuit check reads a wiring segment. */
+function cordSegments(prims: readonly Prim[]): Segment[] {
+  const out: Segment[] = [];
+  for (const p of prims) {
+    if (p.t !== "poly" || !p.tag?.startsWith("cord:")) continue;
+    const net = `${p.tag.slice(5)}#0`;
+    for (let i = 1; i < p.pts.length; i++) out.push({ net, x1: p.pts[i - 1]![0], y1: p.pts[i - 1]![1], x2: p.pts[i]![0], y2: p.pts[i]![1] });
+  }
+  return out;
+}
+
 export function netTypical(spec: TypicalSpec, ctx: NetContext): TypicalOut {
-  const heights = resolveHeights(spec);
-  const views = netViews(spec, ctx, heights.aff);
   const rackOnly = ctx.views.every((v) => v.mount === "rack2" || v.mount === "rack4");
+  // A rack places its items by rack unit (net-rack.ts), not by height, so the
+  // height resolver leaves them out; it would only report moves nobody drew.
+  const heights = resolveHeights(rackOnly ? { ...spec, parts: spec.parts.filter((p) => !p.rackU && p.kind !== "rack" && p.kind !== "cableManager") } : spec);
+  const views = netViews(spec, ctx, heights.aff);
   const W = Math.max(4.6, views.width + pt(48));
   const titleLines = wrap(spec.title, TEXT.title, W - pt(16), { font: "arial", bold: true });
   const prims: Prim[] = titleLines.map((s, k) => ({ t: "text", x: W / 2, y: pt(12.58) + k * pt(11.95), s, size: TEXT.title, anchor: "middle", bold: true, font: "arial", tag: "title" }));
@@ -60,7 +73,7 @@ export function netTypical(spec: TypicalSpec, ctx: NetContext): TypicalOut {
   const all = bounds(prims);
   return {
     drawing: { width: Math.max(W, all.x + all.w + pt(4.5)), height, prims },
-    report: { moves: heights.moves, conflicts: heights.conflicts, crossings: findCrossings(wiring.segments).length, undrawn: wiring === NO_WIRING ? [] : undrawnConductors(spec, wiring.segments) },
+    report: { moves: heights.moves, conflicts: heights.conflicts, crossings: findCrossings(wiring.segments).length, undrawn: undrawnConductors(spec, rackOnly ? cordSegments(views.prims) : wiring.segments) },
     wiring,
     aff: heights.aff,
   };

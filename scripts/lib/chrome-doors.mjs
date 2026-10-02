@@ -40,6 +40,11 @@ export async function openerFor(page, selector) {
       const box = node.getBoundingClientRect();
       return box.width > 0 && box.height > 0 && getComputedStyle(node).visibility !== "hidden";
     };
+    /** The first match on screen, else the first match: a pane can repeat its tab strip. */
+    const pick = (selector) => {
+      const all = [...document.querySelectorAll(selector)];
+      return all.find(seen) ?? all[0] ?? null;
+    };
     const frame = document.querySelector("[data-app-frame]");
     const phone = frame?.classList.contains("is-phone") === true;
     const stopFor = (node) => {
@@ -47,8 +52,16 @@ export async function openerFor(page, selector) {
       if (drawer) {
         return drawer;
       }
+      // The phone shows the same left panel in a drawer: Sheets and Stencil
+      // have their own stops, and Layers, Notes and Schedules are tabs in the
+      // Layers drawer.
+      const leftPane = node.closest("[data-left-pane]")?.getAttribute("data-left-pane");
+      if (leftPane) {
+        return leftPane;
+      }
       const region = node.closest("[data-region]")?.getAttribute("data-region");
-      return region === "left-rail" ? "stencil" : region === "right-rail" ? "layers" : region === "tool-bar" ? "tools" : null;
+      // The floating dock is not on the phone; its Tools drawer has its own tiles.
+      return region === "left-rail" ? "stencil" : region === "right-rail" ? "props" : null;
     };
     /** Every door that could stand between us and this control, nearest first. */
     const doors = (node) => {
@@ -60,15 +73,22 @@ export async function openerFor(page, selector) {
       const tabMenu = node.closest(".popover.tab-menu");
       if (tabMenu?.hasAttribute("hidden")) {
         out.push({
-          node: document.querySelector(`[data-sheet-tab="${tabMenu.getAttribute("data-tab-menu")}"]`),
+          node: pick(`[data-sheet-tab="${tabMenu.getAttribute("data-tab-menu")}"]`),
           action: "contextmenu",
         });
+      }
+      // Rayon's frame: one left panel, switched by the icon rail's buttons.
+      const leftPane = node.closest("[data-left-pane]");
+      if (leftPane?.hasAttribute("hidden")) {
+        const name = leftPane.getAttribute("data-left-pane");
+        out.push({ node: pick(`[data-left-panel="${name}"]`), action: "click" });
+        out.push({ node: pick(`[data-phone-pane="${name}"]`), action: "click" });
       }
       const pane = node.closest("[data-rail-pane]");
       if (pane?.hasAttribute("hidden")) {
         const name = pane.getAttribute("data-rail-pane");
-        out.push({ node: document.querySelector(`[data-rail-tab="${name}"]`), action: "click" });
-        out.push({ node: document.querySelector(`[data-rail-strip="${name}"]`), action: "click" });
+        out.push({ node: pick(`[data-rail-tab="${name}"]`), action: "click" });
+        out.push({ node: pick(`[data-rail-strip="${name}"]`), action: "click" });
       }
       const rail = node.closest(".rail-right, .rail-left");
       if (rail) {
@@ -80,7 +100,11 @@ export async function openerFor(page, selector) {
       if (phone) {
         const stop = stopFor(node);
         if (stop !== null && frame.getAttribute("data-phone-open") !== stop) {
-          out.push({ node: document.querySelector(`.phone-bottom [data-phone-stop="${stop}"]`), action: "click" });
+          // Properties, Layers, Notes and Schedules share the Layers drawer:
+          // its tab when the drawer is up, its stop when it is not.
+          out.push({ node: pick(`[data-phone-pane="${stop}"]`), action: "click" });
+          const drawer = ["props", "notes", "schedules"].includes(stop) ? "layers" : stop;
+          out.push({ node: pick(`.phone-bottom [data-phone-stop="${drawer}"]`), action: "click" });
         }
       }
       return out;
@@ -95,13 +119,23 @@ export async function openerFor(page, selector) {
         return { action: "click", isVerb: true };
       }
     }
-    for (const node of [...document.querySelectorAll(sel), ...proxies]) {
+    // The hidden `.chrome-proxies` copies are the verbs' addresses, never a
+    // control a person sees, so no door leads to them.
+    const targets = [...document.querySelectorAll(sel), ...proxies].filter((node) => !node.closest(".chrome-proxies"));
+    for (const node of targets) {
       for (const door of doors(node)) {
         if (door.node && seen(door.node)) {
           door.node.setAttribute("data-walk-open", "1");
           return { action: door.action, isVerb: false };
         }
       }
+    }
+    // While a command runs the dock is swapped for its command bar, so a dock
+    // control is not on the page at all. Done hands the dock back.
+    const done = document.querySelector("[data-dock-slot] [data-command-done]");
+    if (done && seen(done)) {
+      done.setAttribute("data-walk-open", "1");
+      return { action: "click", isVerb: false };
     }
     return null;
   }, selector);

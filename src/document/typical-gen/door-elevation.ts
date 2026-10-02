@@ -73,7 +73,8 @@ function onView(p: PartSpec, v: DoorView): boolean {
 function drawViewParts(spec: TypicalSpec, v: DoorView, aff: Record<string, number>, keys: Map<string, number>): Prim[] {
   const out: Prim[] = [];
   const jb = spec.parts.find((p) => p.role === "enclosure");
-  const shown = spec.parts.filter((p) => onView(p, v) && p.role !== "enclosure");
+  // A remote part (C2's PIM, on the wall by the controller) shows only in the wiring.
+  const shown = spec.parts.filter((p) => onView(p, v) && p.role !== "enclosure" && p.role !== "remote");
   const wired = shown.filter((p) => p.elevation?.conduit ?? (isWired(spec, p.id) && !fedThrough(spec, p.id)));
   // SE-011: the junction box sits over the middle of the door, a 9 pt square (G1's 1.1 pt left of it).
   const jbX = px(v, v.totalIn / 2) + pt(v.ctx.jbDx ?? 0);
