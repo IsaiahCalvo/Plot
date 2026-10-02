@@ -5,6 +5,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { chromium, type Browser, type Page } from "playwright";
+import { openApp, reloadApp, warmApp } from "./walk-page.ts";
 
 /**
  * The seventh review, in the browser: Esc steps back one thing at a time in
@@ -54,9 +55,9 @@ async function startServer(): Promise<Server> {
 }
 
 async function createJob(page: Page, baseUrl: string, folder: string, name: string): Promise<void> {
-  await page.goto(baseUrl, { waitUntil: "networkidle" });
+  await openApp(page, baseUrl);
   await page.evaluate(() => sessionStorage.clear());
-  await page.reload({ waitUntil: "networkidle" });
+  await reloadApp(page);
   await page.click("[data-empty-create]");
   await page.fill("#job-folder", folder);
   await page.fill("#project-name", name);
@@ -68,6 +69,9 @@ async function createJob(page: Page, baseUrl: string, folder: string, name: stri
 const deskFocus = (page: Page): Promise<string | undefined> =>
   page.evaluate(() => document.querySelector<HTMLElement>("[data-desk]")?.dataset.focus);
 
+const planZoom = (page: Page): Promise<string> =>
+  page.evaluate(() => document.querySelector<HTMLElement>("[data-viewport-world]")?.style.transform ?? "");
+
 /** Double-click into the Viewport and zoom the plan in there. */
 async function zoomIntoViewport(page: Page): Promise<{ x: number; y: number }> {
   const box = (await page.locator("[data-viewport]").boundingBox())!;
@@ -76,14 +80,16 @@ async function zoomIntoViewport(page: Page): Promise<{ x: number; y: number }> {
   await expect.poll(() => deskFocus(page), { timeout: 5000 }).toBe("viewport");
   await page.mouse.move(at.x, at.y);
   await page.keyboard.down("Control");
-  for (let i = 0; i < 4; i += 1) await page.mouse.wheel(0, -100);
+  // mouse.wheel does not wait for the page to take the notch. Wait for each
+  // one to move the plan, so the zoom read after is the zoom all four made.
+  for (let i = 0; i < 4; i += 1) {
+    const before = await planZoom(page);
+    await page.mouse.wheel(0, -100);
+    await expect.poll(() => planZoom(page), { timeout: 10_000 }).not.toBe(before);
+  }
   await page.keyboard.up("Control");
-  await page.waitForTimeout(300);
   return at;
 }
-
-const planZoom = (page: Page): Promise<string> =>
-  page.evaluate(() => document.querySelector<HTMLElement>("[data-viewport-world]")?.style.transform ?? "");
 
 describe("the seventh review's fixes, in the browser", () => {
   let server: Server;
@@ -92,7 +98,8 @@ describe("the seventh review's fixes, in the browser", () => {
   beforeAll(async () => {
     server = await startServer();
     browser = await chromium.launch({ channel: "chrome" }).catch(() => chromium.launch());
-  }, 90_000);
+    await warmApp(browser, server.baseUrl);
+  }, 240_000);
 
   afterAll(async () => {
     await browser?.close();
@@ -136,7 +143,7 @@ describe("the seventh review's fixes, in the browser", () => {
     await desk.close();
     const phone = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
     const page = await phone.newPage();
-    await page.goto(`${server.baseUrl}/?plot=${encodeURIComponent("Phone Job/Phone Job.plt")}`, { waitUntil: "networkidle" });
+    await openApp(page, `${server.baseUrl}/?plot=${encodeURIComponent("Phone Job/Phone Job.plt")}`);
     await page.locator('[data-device-id][aria-label^="C-1-01,"]').first().tap({ force: true });
     await expect.poll(() => page.locator("[data-device-card]").count(), { timeout: 5000 }).toBe(1);
     await page.waitForTimeout(500);

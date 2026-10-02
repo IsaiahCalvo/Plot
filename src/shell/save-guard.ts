@@ -77,12 +77,39 @@ function stopRetrying(): void {
   countdown = undefined;
 }
 
+/**
+ * Writes the desk has queued or has in flight (its one-at-a-time chain). A
+ * redo pressed during an undo's rename waits its turn; until it has run, the
+ * job is not on disk as he sees it, so the title must not say Saved and
+ * closing the tab must still ask. It used to say Saved between the two.
+ */
+let pendingWrites = 0;
+
+/** A write joins the desk's queue: the title says Saving until the queue drains. Call the result when it has run. */
+export function holdSaving(): () => void {
+  pendingWrites += 1;
+  const now = saveState.get();
+  if (now === "saved" || now === "unsaved") saveState.set("saving");
+  let released = false;
+  return () => {
+    if (released) return;
+    released = true;
+    pendingWrites -= 1;
+    if (pendingWrites === 0 && saveState.get() === "saving") saveState.set("saved");
+  };
+}
+
+/** One write landed: Saved, unless another is still queued behind it. */
+function settled(): void {
+  saveState.set(pendingWrites > 1 ? "saving" : "saved");
+}
+
 function saved(reply: Record<string, unknown>): void {
   revision = typeof reply.revision === "string" ? reply.revision : revision;
   failures = 0;
   lastFailed = null;
   stopRetrying();
-  saveState.set("saved");
+  settled();
   hideBanner("failed");
 }
 
@@ -271,7 +298,7 @@ export function opened(path: string, rev: string | null): void {
   stopRetrying();
   hideBanner();
   mode = "editor";
-  saveState.set("saved");
+  settled();
   claimFor(path);
 }
 

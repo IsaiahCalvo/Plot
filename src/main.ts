@@ -1,7 +1,7 @@
 import { onPlanTextRead, usePdfjs, type PdfjsLike } from "./document/plan-text-read.ts";
 import { bindScrollAreas } from "./shell/scroll-area.ts";
 import { bindModalTraps } from "./shell/modal-trap.ts";
-import { placeFlyouts } from "./shell/flyouts.ts";
+import { holdOpenMenus, placeFlyouts } from "./shell/flyouts.ts";
 import { keyText, matchesShortcut } from "./shell/keymap.ts";
 import { installReadOnlyFields } from "./shell/read-only.ts";
 import { focusDeskForKeys, installTabStart } from "./shell/tab-start.ts";
@@ -14,7 +14,7 @@ import { selectionSheetId } from "./document/select.ts";
 import { takeDragHeld, takeFrameHold } from "./document/frame-keep.ts";
 import { frameOf, holdDelta, placedDeviceBox, shapePaintBox } from "./document/frame-hold.ts";
 import { jsonBody } from "./document/save-body.ts";
-import { blocksEdits, configureSaveGuard, guardedRename, guardedSave, opened as guardOpened, reportOpenError } from "./shell/save-guard.ts";
+import { blocksEdits, configureSaveGuard, guardedRename, guardedSave, holdSaving, opened as guardOpened, reportOpenError } from "./shell/save-guard.ts";
 import {
   createHistory,
   historyLabel,
@@ -97,7 +97,7 @@ import { CHROME_SURFACES } from "./shell/layout.ts";
 import { commandPrompt, finishDraw, isDrawTool, resetDrawSession, setSnapping, type DrawCommit, type DeskTool } from "./sheet/draw-ui.ts";
 import { bindAnnotate } from "./sheet/annotate-wire.ts";
 import { selectedNoteOf, syncMarkerNumbers } from "./sheet/notes.ts";
-import { focusNoteRow, installNotesList, notesListActions } from "./sheet/notes-list-bind.ts";
+import { focusNoteRow, installNotesList, keepNoteFocus, notesListActions } from "./sheet/notes-list-bind.ts";
 import { bindStencil, renderDeleteDialogHtml, renderStencilHtml, tileWords } from "./sheet/stencil.ts";
 import { bindDuplicateExtras, nextDuplicateFloor, renderDuplicateDialogHtml, suggestedDuplicateTitle, type DuplicatePrompt } from "./sheet/duplicate-ui.ts";
 import {
@@ -702,11 +702,14 @@ function render(): void {
   }
   paintCounts.full += 1;
   const restorePanelFocus = keepPanelFocus();
+  const restoreNoteFocus = keepNoteFocus();
   const restoreDeviceFocus = keepDeviceFocus();
   clearPortaledPopovers();
   stashUnderlayGraphic(app);
   stashScheduleGrid();
+  const keepMenusStill = holdOpenMenus(app);
   app.innerHTML = fillSlots(paint);
+  keepMenusStill();
   adoptDeviceLayer(app);
   clearDirtySlots();
   lastPaint = { ...paint, key };
@@ -716,6 +719,7 @@ function render(): void {
   placeFlyouts();
   reattachTextEditor();
   restorePanelFocus();
+  restoreNoteFocus();
   restoreDeviceFocus();
   followDerivedRooms();
   syncSheetStrip();
@@ -731,12 +735,15 @@ function patchPaint(app: HTMLElement, paint: SplitPaint): boolean {
     return false;
   }
   const restorePanelFocus = names.includes("props") ? keepPanelFocus() : () => {};
+  const restoreNoteFocus = keepNoteFocus();
   const restoreDeviceFocus = keepDeviceFocus();
   // The Device layer is patched mark by mark, not swapped (sheet/device-layer.ts).
   const slotNames = names.includes("devices") && patchDeviceLayer(app) ? names.filter((name) => name !== "devices") : names;
+  const keepMenusStill = holdOpenMenus(app);
   if (!patchSlots(app, paint.slots, slotNames)) {
     return false;
   }
+  keepMenusStill();
   if (names.includes("devices")) {
     // New marks carry no tag layout yet; it is measured once, reads before writes.
     const desk = app.querySelector<HTMLElement>("[data-desk]");
@@ -749,6 +756,7 @@ function patchPaint(app: HTMLElement, paint: SplitPaint): boolean {
   applyChromeState();
   reattachTextEditor();
   restorePanelFocus();
+  restoreNoteFocus();
   restoreDeviceFocus();
   // A patch can take the focused node with it (a picked Device's mark). The
   // desk takes the keys back, as a full paint's bind does, so Esc, Ctrl+0 and
@@ -1505,7 +1513,8 @@ function readField(id: string): string {
 }
 
 async function persistOpen(okPrefix: string): Promise<PlotResponse | null> {
-  const run = persistChain.then(() => writeOpen(okPrefix));
+  const release = holdSaving();
+  const run = persistChain.then(() => writeOpen(okPrefix)).finally(release);
   persistChain = run.then(
     () => undefined,
     () => undefined,
@@ -1522,7 +1531,8 @@ async function persistOpen(okPrefix: string): Promise<PlotResponse | null> {
 async function persistStep(before: PlotDocument | null, okPrefix: string): Promise<void> {
   // Queued behind any save or rename in flight, so a quick redo after an undo
   // reads the file name the undo left, not the one it was moving away from.
-  const run = persistChain.then(() => writeStep(before, okPrefix));
+  const release = holdSaving();
+  const run = persistChain.then(() => writeStep(before, okPrefix)).finally(release);
   persistChain = run.then(
     () => undefined,
     () => undefined,
@@ -4300,6 +4310,12 @@ async function createAndSave(): Promise<void> {
     closeChromeMenus();
     state.fileDialog = null;
     setStatus(state.selectedSheetId ? `Created ${saved.document.project.name} · place the floor plan on ${drawingNumber(state.selectedSheetId)}` : "Saved");
+    // The job is made and on screen: it is his now. The job lists below are
+    // only bookkeeping; held busy through them, Add Sheet and Rename did
+    // nothing for a second or more, and the busy flag's end repainted the
+    // whole desk under his next click.
+    state.busy = false;
+    render();
     await refreshJobs();
     await refreshAllPlots({ quiet: true });
   } catch (error) {
@@ -4411,9 +4427,13 @@ async function openExisting(relativePath: string): Promise<void> {
   }
 }
 
+let jobsAsked = 0;
+
+/** The job folders; like the PLT list, only the newest ask's answer is kept. */
 async function refreshJobs(): Promise<void> {
+  const ask = ++jobsAsked;
   const jobs = await api<JobsResponse>("/api/jobs");
-  state.jobFolders = jobs.jobFolders;
+  if (ask === jobsAsked) state.jobFolders = jobs.jobFolders;
 }
 
 /** True until he types a Project name of his own in the Create dialog. */
@@ -4443,9 +4463,19 @@ function closeFileDialog(): void {
   render();
 }
 
+/**
+ * Each listing asked for, numbered. Two can be out at once (the one a create
+ * starts, then Open another's own), and the older answer can come back last:
+ * it used to overwrite the newer list, so a file written between the two asks
+ * never showed in the Open dialog. Only the newest ask's answer is kept.
+ */
+let plotsAsked = 0;
+
 async function refreshAllPlots(input?: { quiet?: boolean }): Promise<void> {
+  const ask = ++plotsAsked;
   try {
     const listed = await api<PlotsResponse>("/api/plots");
+    if (ask !== plotsAsked) return;
     state.plots = listed.plots;
     if (!input?.quiet) {
       setStatus(
@@ -4455,6 +4485,7 @@ async function refreshAllPlots(input?: { quiet?: boolean }): Promise<void> {
       );
     }
   } catch (error) {
+    if (ask !== plotsAsked) return;
     state.plots = [];
     if (!input?.quiet) {
       setStatus(error instanceof Error ? error.message : "Could not list PLTs", "error");
@@ -4485,7 +4516,19 @@ function escapeAttr(value: string): string {
   return escapeHtml(value);
 }
 
+/**
+ * Boot, then mark the page booted: the jobs, the PLT list and any reopened
+ * job are in. The browser walks wait on this mark, not on a quiet network.
+ */
 async function boot(): Promise<void> {
+  try {
+    await bootSteps();
+  } finally {
+    document.documentElement.dataset.booted = "true";
+  }
+}
+
+async function bootSteps(): Promise<void> {
   const saved = readSession();
   if (saved.jobFolder) {
     state.jobFolder = saved.jobFolder;

@@ -5,6 +5,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { chromium, type Browser, type Page } from "playwright";
+import { openApp, reloadApp, warmApp } from "./walk-page.ts";
 
 
 type Server = { baseUrl: string; stop: () => Promise<void> };
@@ -69,9 +70,9 @@ async function startServer(): Promise<Server> {
  * the next note, Backspace on an empty one removes it, the arrows walk it.
  */
 async function openSheetWithNotes(page: Page, baseUrl: string): Promise<void> {
-  await page.goto(baseUrl, { waitUntil: "networkidle" });
+  await openApp(page, baseUrl);
   await page.evaluate(() => sessionStorage.clear());
-  await page.reload({ waitUntil: "networkidle" });
+  await reloadApp(page);
   await page.click("[data-empty-create]");
   await page.fill("#job-folder", `notes-${Date.now()}`);
   await page.click("#create");
@@ -93,7 +94,8 @@ describe("typing Notes", () => {
   beforeAll(async () => {
     server = await startServer();
     browser = await chromium.launch({ channel: "chrome" }).catch(() => chromium.launch());
-  }, 90_000);
+    await warmApp(browser, server.baseUrl);
+  }, 240_000);
 
   afterAll(async () => {
     await browser?.close();
