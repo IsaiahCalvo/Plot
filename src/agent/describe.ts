@@ -89,7 +89,7 @@ export function wiringView(spec: TypicalSpec) {
     })),
     cables: spec.cables.map((cable) => ({
       id: cable.id,
-      code: cable.code,
+      code: cable.code || "no code",
       home: cable.home ?? null,
       conductors: cable.conductors.map((c) => `${c.color} -> ${c.to.length ? c.to.map((r) => `${r.part}.${r.terminal}`).join(" + ") : c.spare ? "spare" : "nowhere"}`),
       ...(cable.plugTo ? { plugTo: cable.plugTo } : {}),

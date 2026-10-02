@@ -126,7 +126,7 @@ describe("head-end", () => {
     expect(texts(V10, "clipName")).toEqual(["Shorting Clip"]);
     expect(V10.notes!.paragraphs.join(" ")).toMatch(/shorting clip between COM and GND in place/);
     expect(texts(V10, "jackName")).not.toContain("COMMAND");
-    expect(texts(V10, "stripName")).toEqual(expect.arrayContaining(["AUX CONTACT", "TONES", "TEL"]));
+    expect(texts(V10, "stripName")).toEqual(expect.arrayContaining(["AUX CONTACT", "TONES", "TEL BAL"]));
     expect(V10.avLines!.some((l) => l.from?.part === "UTI1" && l.from.lands.includes("AC"))).toBe(true);
   });
 

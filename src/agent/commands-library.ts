@@ -9,7 +9,7 @@ import type { PartSpec } from "../document/typical-gen/types.ts";
 import { arg, flag, need, readJson, type Args } from "./args.ts";
 import { checkTypicalSpec } from "./check.ts";
 import { wiringView } from "./describe.ts";
-import { lintPart, lintSpec } from "./lint.ts";
+import { lintPart, lintSpec, rejectUnknownJacks } from "./lint.ts";
 import { readSavedLibrary, shownLibrary, writeSavedLibrary } from "./library.ts";
 import { findTypicalRef } from "./refs.ts";
 import { renderTypical } from "./render.ts";
@@ -35,13 +35,16 @@ function emit(args: Args, value: unknown): unknown {
 }
 
 function specFile(args: Args) {
-  const spec = parseWiring(readJson(arg(args, 0, "the wiring spec JSON file"), "The wiring"));
+  const raw = readJson(arg(args, 0, "the wiring spec JSON file"), "The wiring");
+  rejectUnknownJacks((raw as { parts?: unknown } | null)?.parts ?? []);
+  const spec = parseWiring(raw);
   if (!spec) throw new Error("That is not wiring: it needs context, parts and cables");
   return spec;
 }
 
 function partFile(args: Args): PartSpec {
   const raw = readJson(arg(args, 0, "the part JSON file"), "The part");
+  rejectUnknownJacks(raw);
   const part = parseWiring({ context: {}, parts: [raw] })?.parts[0];
   if (!part) throw new Error("That is not a part: it needs at least an id");
   return part;

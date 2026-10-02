@@ -5,6 +5,7 @@ import { JOB_COMMANDS } from "./commands-job.ts";
 import { DEVICE_COMMANDS } from "./commands-device.ts";
 import { TYPICAL_COMMANDS } from "./commands-typical.ts";
 import { LIBRARY_COMMANDS } from "./commands-library.ts";
+import { BLOCK_COMMANDS } from "./commands-block.ts";
 import type { Command } from "./command-types.ts";
 
 /**
@@ -13,7 +14,7 @@ import type { Command } from "./command-types.ts";
  * from tests. Docs: docs/agents/plot-for-agents.md.
  */
 
-export const COMMANDS: readonly Command[] = [...JOB_COMMANDS, ...DEVICE_COMMANDS, ...TYPICAL_COMMANDS, ...LIBRARY_COMMANDS];
+export const COMMANDS: readonly Command[] = [...JOB_COMMANDS, ...DEVICE_COMMANDS, ...TYPICAL_COMMANDS, ...LIBRARY_COMMANDS, ...BLOCK_COMMANDS];
 
 export type CommandReply = { ok: true; command: string; result: unknown } | { ok: false; command?: string; error: string; usage?: string };
 
