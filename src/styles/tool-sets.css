@@ -37,6 +37,12 @@
   background: var(--swatch);
 }
 
+/* The color input sits inside at opacity 0, so its own focus ring never
+   shows: the swatch carries it, as every other control does. */
+#app .paint-swatch.is-custom:has(input:focus-visible) {
+  box-shadow: var(--focus-ring);
+}
+
 .paint-swatch input[type="color"] {
   position: absolute;
   inset: 0;
@@ -76,8 +82,10 @@
   cursor: pointer;
 }
 
+/* Filled at rest, a step darker on hover, like every secondary button; the
+   blue wash is kept for the tool that is armed. */
 #app .tool-preset-arm:hover {
-  background: var(--accent-wash);
+  background: var(--hairline-mid);
 }
 
 #app .tool-preset-arm[aria-pressed="true"] {
@@ -103,6 +111,8 @@
 }
 
 #app .tool-preset-drop {
+  display: grid;
+  place-items: center;
   width: 24px;
   height: 24px;
   padding: 0;
