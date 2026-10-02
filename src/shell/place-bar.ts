@@ -63,9 +63,15 @@ function toggle(value: PlaceRepeat, label: string): string {
 export function renderPlacingStackHtml(): string {
   const symbol = !placing && libraryView.armed ? librarySymbol(libraryView.armed) : undefined;
   if (!placing && !symbol) return "";
+  // A finger taps and has no arrow keys: the phone's line is short enough to show the tag.
+  const touch = typeof matchMedia === "function" && matchMedia("(pointer: coarse)").matches;
   const prompt = placing
-    ? `Click the plan, or arrows and Enter, to drop <b>${esc(placing.name)}</b> · next <b class="num">${esc(placing.next)}</b>`
-    : `Click the plan to place <b>${esc(symbol!.name)}</b> · R turns it`;
+    ? touch
+      ? `Tap the plan to drop <b>${esc(placing.name)}</b> · next <b class="num">${esc(placing.next)}</b>`
+      : `Click the plan, or arrows and Enter, to drop <b>${esc(placing.name)}</b> · next <b class="num">${esc(placing.next)}</b>`
+    : touch
+      ? `Tap the plan to place <b>${esc(symbol!.name)}</b>`
+      : `Click the plan to place <b>${esc(symbol!.name)}</b> · R turns it`;
   return `
     <div class="command-stack" data-place-stack>
       <div class="command-cards"><span class="grow"></span>
