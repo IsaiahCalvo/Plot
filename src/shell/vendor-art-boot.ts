@@ -1,7 +1,7 @@
 import { fetchVendorArt } from "../document/typical-gen/symbols/products/vendor.ts";
 
 /**
- * The makers' art (PLOT_VENDOR_ART, docs/ui/build-v3/stencils/vendor-import.md)
+ * The makers' art (vendor-art/ or PLOT_VENDOR_ART, docs/ui/build-v3/stencils/vendor-import.md)
  * loads once at boot, beside the jobs, so a large bundle never holds the desk
  * up. When it lands the app repaints: generated columns key their caches on
  * the art's generation and draw again with the faces. The Issue waits for it,

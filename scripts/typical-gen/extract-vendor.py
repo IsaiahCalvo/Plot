@@ -1,16 +1,17 @@
-"""Build EDC's vendor stencil art (makers' own Visio stencils) into a bundle OUTSIDE the repo.
+"""Build EDC's vendor stencil art (makers' own Visio stencils) into one bundle per maker.
 
     python3 scripts/typical-gen/extract-vendor.py <downloads dir> <art dir> [maker ...] [--check <dir>]
 
 <downloads dir>/<maker>/ holds the maker's stencil archive named in
 scripts/typical-gen/vendor-sources/<maker>.json ("archive"; a .zip of .vssx/.vss
-files, or the stencil files themselves). Nothing from it is kept in the repo.
+files, or the stencil files themselves). The downloads are not kept in the repo.
 
-The vendor licenses allow the art in EDC's own drawings but not inside Plot, so the
-result is written to <art dir>/<maker>.json (format "plot-vendor-art/1") and loaded at
-run time from the folder named by PLOT_VENDOR_ART (src/document/vendor-art.ts). The
-repo keeps only this script and the source lists: which master is which view, which
-models share a look. Each look is the maker's drawing at the maker's true scale (the
+The result is written to <art dir>/<maker>.json (format "plot-vendor-art/1"). The art
+dir is normally the repo's vendor-art/ folder: the bundles are kept in this private
+repo for EDC's own drawings (Isaiah, 2026-10-02) and loaded at run time from there, or
+from the folder named by PLOT_VENDOR_ART (src/node/vendor-art.ts). The downloads stay
+out of the repo; the source lists say which master is which view and which models
+share a look. Each look is the maker's drawing at the maker's true scale (the
 masters are drawn 1 in = `scale` in on the page); see vendor_build.py for how EMF art
 becomes line work, and docs/ui/build-v3/stencils/vendor-import.md. Makers' logos and
 wordmarks are removed on the way (vendor_logos.py, the "logos" list in each source file;

@@ -22,7 +22,7 @@ Full glossary: `CONTEXT.md`. What an agent needs:
 - **Typical**: a numbered install detail (`A1`, `B4`, `N1`). It is drawn from its **wiring**: parts with terminals, cables with conductors landed on terminals. Devices point at a Typical; renumbering never loses them. Giving a Device its first Typical of a kind adds that kind's detail Sheet (L01 for doors); the step's `changes` say so.
 - **Cable Type**: a code from `docs/spec/v2/cable-codes.md` (A1 CAT 6, L1 OSDP reader, L4 lock…).
 - **EDC library**: Typicals and parts saved for every job, in `plot-typicals-library.json` in the jobs root, on top of the ones Plot ships.
-- **Stencil art**: makers' drawings turned into line work, kept outside the repo in `PLOT_VENDOR_ART` (licences forbid shipping it).
+- **Stencil art**: makers' drawings turned into line work, one bundle per maker in the repo's `vendor-art/` folder (private repo, EDC's own drawings only). `PLOT_VENDOR_ART` points Plot at another folder.
 
 ## Commands
 

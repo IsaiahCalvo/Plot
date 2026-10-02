@@ -1,1 +1,2 @@
 .cursor/install-cloud-skills.sh text eol=lf
+vendor-art/*.json -diff linguist-generated=true

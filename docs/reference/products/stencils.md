@@ -114,4 +114,4 @@ Hanwha site policy (https://www.hanwhavision.com/en/?p=6950): "You are free to u
 ## Ask before using any of this in the app
 
 - Written leave from Verkada and i-PRO through EDC's partner reps would unlock their drawings for EDC's own shop drawings. It would still not cover shipping them inside Plot.
-- If this repo ever goes public, delete `(kept outside the repo) stencils/hpe-aruba/` first.
+- If this repo ever goes public, delete `vendor-art/` (the makers' art, kept here for EDC's own drawings since 2026-10-02) and `(kept outside the repo) stencils/hpe-aruba/` first.

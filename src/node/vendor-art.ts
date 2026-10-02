@@ -1,16 +1,20 @@
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import path from "node:path";
+import { fileURLToPath } from "node:url";
 import { parseVendorArt, type VendorArtBundle } from "../document/typical-gen/symbols/products/vendor.ts";
 
 /**
- * Vendor stencil art lives outside the repo (the makers' licences forbid shipping
- * it in Plot). PLOT_VENDOR_ART names the folder that holds the bundles written by
- * scripts/typical-gen/extract-vendor.py, one `<maker>.json` each. Unset or missing
- * means no vendor art: Plot runs with its built-in looks only.
+ * The makers' stencil art, one `<maker>.json` bundle each (format "plot-vendor-art/1",
+ * written by scripts/typical-gen/extract-vendor.py). It is kept in this private repo's
+ * `vendor-art/` folder (Isaiah, 2026-10-02: EDC's own drawings only; the repo is never
+ * published). PLOT_VENDOR_ART, when set, names another folder to read instead (a fresh
+ * build, or none: an empty folder). A folder that does not exist means no vendor art:
+ * Plot runs with its built-in looks only.
  */
+export const REPO_VENDOR_ART = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..", "vendor-art");
+
 export function vendorArtDir(env: NodeJS.ProcessEnv = process.env): string | null {
-  const dir = env.PLOT_VENDOR_ART?.trim();
-  if (!dir) return null;
+  const dir = env.PLOT_VENDOR_ART?.trim() || REPO_VENDOR_ART;
   try {
     return statSync(dir).isDirectory() ? path.resolve(dir) : null;
   } catch {
