@@ -71,7 +71,9 @@ export interface Enclosure extends Product {
 
 /** Verkada door port words, as the AC12, AC42 and AC62 guides print them (door-verkada-parts.ts). */
 const VERKADA_PORT = ["A", "B", "+", "-", "D0", "D1", "LED", "BZR", "NC", "COM", "NO", "REX1", "GND (REX1)", "REX2", "GND (REX2)", "DPI", "GND (DPI)"];
-const VERKADA_SHARED = ["12V+ (AUX)", "12V- (AUX)", "AUX IN1", "AUX IN2", "FAI"];
+// Integration: the base branch's EDC library re-audit (645e5b3) renamed the REX supply terminals to
+// name the AC12's 12V Out header too; both spellings land on the shared 12 V output.
+const VERKADA_SHARED = ["12V+ (AUX)", "12V- (AUX)", "12V+ (AUX; AC12: 12V Out +)", "12V- (AUX; AC12: 12V Out -)", "AUX IN1", "AUX IN2", "FAI"];
 
 export const VERKADA_AC12: Board = {
   maker: "Verkada", description: "1-Door Access Controller", model: "AC12", h: 6.9, w: 6.9,

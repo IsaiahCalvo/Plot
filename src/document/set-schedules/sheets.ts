@@ -1,4 +1,5 @@
 import { isDetailSheet } from "../detail-sheets.ts";
+import { isWallFieldSheet } from "../wall-fields/sheets.ts";
 import { drawingNumber, emptyTitleBlock, emptyViewport, sheetTemplateOf, viewportBoxInches, type Sheet } from "../sheet.ts";
 import { EDC_ARCH_D_TEMPLATE } from "../template.ts";
 import { SET_SCHEDULE_INFO, SET_SCHEDULE_KINDS, isSetScheduleKind, setScheduleOf, type SetScheduleKind } from "./index.ts";
@@ -121,8 +122,10 @@ export function withSetScheduleSheets<S extends SectionLike>(host: ScheduleSheet
     const kinds = SET_SCHEDULE_KINDS.filter((kind) => on.has(kind) && SET_SCHEDULE_INFO[kind].section === section.letter);
     const old = section.sheets.filter(isSetScheduleSheet);
     if (kinds.length === 0 && old.length === 0) return section;
-    const plain = section.sheets.filter((sheet) => !isSetScheduleSheet(sheet) && !isDetailSheet(sheet));
-    const details = section.sheets.filter(isDetailSheet);
+    // Integration: Section G's wall fields (wall-fields/sheets.ts) keep their numbers, G01 first;
+    // the cable schedule and BOM take the numbers after them, so adding a schedule never renumbers a wall field.
+    const plain = section.sheets.filter((sheet) => !isSetScheduleSheet(sheet) && (!isDetailSheet(sheet) || isWallFieldSheet(sheet)));
+    const details = section.sheets.filter((sheet) => isDetailSheet(sheet) && !isWallFieldSheet(sheet));
     const taken = new Set(plain.map((sheet) => drawingNumber(sheet.id)));
     const byId = new Map(old.map((sheet) => [sheet.id, sheet]));
     const made: Sheet[] = [];
