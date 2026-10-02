@@ -1,0 +1,129 @@
+import type { PlanSymbolId } from "../document/plan-symbols.ts";
+import { arcPath, at, box, dot, f, hatchCircle, hatchRect, letters, line, ring, shape, waves, type Pen } from "./figures-kit.ts";
+import { lineArt } from "./figures-line.ts";
+import { CAMERA_LENSES } from "../document/typical-gen/camera-lens.ts";
+
+/**
+ * The EDC set: the symbols EDC's own Visio designs use, redrawn clean
+ * (Isaiah's gallery, 2026-10-02). Bright, color-coded per model, so they read
+ * on a Google Earth aerial. A camera is a lens circle with its view cone
+ * flaring up the page; the model picks the color. Kinds EDC has no symbol for
+ * fall back to the Line set.
+ */
+
+const BLACK: Pen = { ink: "#000000", w: 1 };
+const pen = (ink: string, w = 1): Pen => ({ ink, w });
+
+/** EDC's camera colors, by model. Unknown models: teal inside, pink outside. */
+const CAMERA_COLOR: Readonly<Record<string, string>> = {
+  CD53: "#ffff00", CD52: "#ffff00", CD62: "#ffff00",
+  CM42: "#92d050", "CM42-S": "#92d050", CM41: "#92d050",
+  "CD43-E": "#9b59d6", "CD63-E": "#9b59d6", "CD53-E": "#9b59d6",
+  CD43: "#2e8b9a", CD63: "#2e8b9a",
+};
+const INSIDE = "#2e8b9a";
+const OUTSIDE = "#f08080";
+
+export function edcCameraColor(model: string, exterior: boolean): string {
+  return CAMERA_COLOR[model] ?? (exterior ? OUTSIDE : INSIDE);
+}
+
+/** The lens circle at the back and the cone flaring forward. */
+function cone(color: string, spread = 6.5, reach = 4.5, back = 17.5): string {
+  return `${shape(BLACK, `M12 ${f(back)} L${f(12 - spread)} ${f(reach)} H${f(12 + spread)} Z`, color)}${ring(BLACK, 12, back, 2.8, color)}`;
+}
+
+function grid(n: number): string {
+  const step = 12 / n;
+  const d = Array.from({ length: n - 1 }, (_, i) => `M${f(6 + step * (i + 1))} 6 V18 M6 ${f(6 + step * (i + 1))} H18`).join(" ");
+  return `${box(pen("#000000", 1.4), 6, 6, 12, 12, "#ffffff")}${line(pen("#000000", 1.4), d)}`;
+}
+
+function labelBox(word: string, color: string): string {
+  const w = Math.max(12, word.length * 4.8 + 4);
+  return `${box(pen("#1d5e2a", 0.9), 12 - w / 2, 6.5, w, 11, color)}${letters(BLACK, word, 12, 12, 5, 1.1)}`;
+}
+
+function target(color: string): string {
+  return `${ring(pen(color, 2.4), 12, 12, 7.4, "#ffffff")}${ring(pen(color, 2), 12, 12, 4.2, "#ffffff")}${dot(12, 12, 1.8, color)}`;
+}
+
+/** A fisheye: its lens says so, else its model starts CF; no model reads as one. */
+function isFisheye(model: string): boolean {
+  if (!model) return true;
+  const key = Object.keys(CAMERA_LENSES).find((name) => name.endsWith(` ${model}`));
+  return key ? CAMERA_LENSES[key]!.layout === "fisheye" : /^CF|fish/i.test(model);
+}
+
+/** EDC's multisensor: an orange square with its diagonals and the lens in the middle. */
+function multisensor(): string {
+  return `${box(pen("#000000", 1.2), 4.5, 4.5, 15, 15, "#f4b183")}${line(pen("#000000", 0.9), "M4.5 4.5 L19.5 19.5 M19.5 4.5 L4.5 19.5")}${ring(pen("#c55a11", 1.2), 12, 12, 3, "#e46c0a")}`;
+}
+
+/** PTZ: a green arrow sweeping round the lens. */
+function panArrow(): string {
+  const [hx, hy] = at(12, 13, 8, 40);
+  const [ax, ay] = at(hx, hy, 3.2, 40 - 90);
+  const [bx, by] = at(hx, hy, 3.2, 40 + 90);
+  const [tx, ty] = at(12, 13, 8, 75);
+  return `${line(pen("#00a650", 3), arcPath(12, 13, 8, 70, 40 + 360 - 50))}${shape(pen("#00a650", 0.5), `M${f(ax)} ${f(ay)} L${f(tx)} ${f(ty)} L${f(bx)} ${f(by)} Z`, "#00a650")}`;
+}
+
+export function edcArt(id: PlanSymbolId, exterior: boolean, model: string): string | null {
+  switch (id) {
+    case "camera":
+      if (/varifocal/i.test(model)) return `${shape(BLACK, "M12 17.5 L5.5 4.5 H18.5 Z", "#ffffff")}${hatchRect(5.5, 4.5, 13, 13, 1.6, OUTSIDE)}${ring(BLACK, 12, 17.5, 2.8, "#ffffff")}`;
+      return cone(edcCameraColor(model, exterior));
+    case "cameraBullet":
+      // A long, narrow red wedge.
+      return cone("#ff0000", 3.2, 2.5, 19);
+    case "cameraDual":
+      // Two red cones at an angle off one lens.
+      return `${shape(BLACK, "M12 17 L4 6.5 L9.4 4.4 Z", "#ff0000")}${shape(BLACK, "M12 17 L14.6 4.4 L20 6.5 Z", "#ff0000")}${ring(BLACK, 12, 17, 2.8, "#ff0000")}`;
+    case "camera360":
+      if (isFisheye(model)) return `${ring(BLACK, 12, 12, 8, "#ffffff", 1.6)}${hatchCircle(12, 12, 8, 1.4, "#7a4fb5")}${ring(BLACK, 12, 12, 3.2, "#8064a2")}`;
+      return multisensor();
+    case "camera180":
+    case "camera270":
+      return multisensor();
+    case "cameraPtz":
+      return `${panArrow()}${cone("#8fd9a8", 4.5, 6, 15)}`;
+    case "door":
+      return `${box(pen("#ff6666", 1.1), 3.5, 7.5, 17, 9, "#ffffff")}${hatchRect(3.5, 7.5, 17, 9, 1.3, "#ff6666", 0.35)}`;
+    case "contact":
+      return `${box(pen("#2fbf5b", 1.1), 4.5, 8, 15, 8, "#ffffff")}${hatchRect(4.5, 8, 15, 8, 1.3, "#2fbf5b", 0.35)}`;
+    case "intercom":
+      return `${box(pen("#8c8c3c", 1), 7.5, 4, 9, 16, "#ffff00")}${line(pen("#000000", 1.5), "M12 7.5 V16.5")}`;
+    case "cardReader":
+      if (/^AD3/i.test(model)) return grid(2);
+      return shape(pen("#0b4f8a", 0.8), "M10 4.5 H14 V10 H19.5 V14 H14 V19.5 H10 V14 H4.5 V10 H10 Z", "#1f78c8");
+    case "keypad":
+      return grid(3);
+    case "rex":
+      return `${ring(pen("#a30000", 0.8), 12, 12, 8, "#ff0000")}${letters(pen("#ffffff", 0.8), "EXIT", 12, 12, 3.4, 0.8)}`;
+    case "button":
+      return `${box(pen("#000000", 1.6), 4.5, 4.5, 15, 15, "#ffffff")}${line(pen("#000000", 1.3), "M7.5 16 H16.5 M9.5 16 V9 H14.5 V16")}`;
+    case "wirelessLock":
+      return `${shape(BLACK, "M11 20 L8.5 12 H15.5 L13 20 Z", "#ff0000")}${line(pen("#ff0000", 1.1), `${arcPath(12, 12.5, 3, -50, 50)} ${arcPath(12, 12.5, 5.4, -50, 50)} ${arcPath(12, 12.5, 7.8, -50, 50)}`)}`;
+    case "wap":
+      return `${ring(pen("#ff0000", 1.2), 12, 12, 8, "#ffffff")}${waves(pen("#000000", 1.5), 12, 11, 5.4)}`;
+    case "gateway":
+      return `${ring(pen("#000000", 1.2), 12, 12, 8, "#ffffff")}${waves(pen("#000000", 1.5), 12, 11, 5.4)}`;
+    case "pim":
+      return labelBox("PIM", "#ff8c1a");
+    case "switch":
+      return labelBox(/^[AMIDFPC]{2,4}$/.test(model) ? model : "IDF", "#22e04a");
+    case "acp":
+      return labelBox("ACP", "#22e04a");
+    case "equipment":
+      return labelBox(/^[AMPIDFC]{2,4}$/.test(model) ? model : "AMP", "#22e04a");
+    case "airSensor":
+      return target(/^SV/i.test(model) ? "#ff0000" : "#1f6fb5");
+    case "speaker":
+      // A horn: filled yellow outside, plain inside.
+      // The flare curves out from a wide neck, so it never reads as a camera's pointed cone.
+      return `${shape(BLACK, "M10 16.5 C9.6 11.5 6.8 7.4 4 4.5 H20 C17.2 7.4 14.4 11.5 14 16.5 Z", exterior ? "#ffff00" : "#ffffff", 1.2)}${ring(pen("#000000", 1.2), 12, 18.4, 2.4, "#ffffff")}`;
+    default:
+      return lineArt(id, exterior);
+  }
+}

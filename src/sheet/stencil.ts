@@ -117,6 +117,14 @@ const FIGURE_WORD: Readonly<Record<string, string>> = {
   sofa: "Sofa",
   speaker: "Speaker",
   equipment: "Equipment",
+  keypad: "Keypad",
+  rex: "Request to exit",
+  panic: "Panic button",
+  strobe: "Strobe",
+  clock: "Clock",
+  hub: "Alarm hub",
+  gateway: "Gateway",
+  airSensor: "Air sensor",
 };
 
 /** Blocks that share a figure but not a job: the two paging boxes both draw as "equipment". */

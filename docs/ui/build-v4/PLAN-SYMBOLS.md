@@ -1,0 +1,69 @@
+# Plan symbols
+
+Plot's Devices now draw real plan symbols, in two sets you pick per job. The plan, the Legend and the Issue PDF all follow the choice. Screenshots are in `plan-symbols/`.
+
+## The two sets
+
+**EDC color** (the default, for Google Earth aerials)
+- Redrawn clean from the symbols in EDC's own Visio designs (Isaiah's gallery, 2026-10-02). No raster images.
+- A camera is a lens circle with its view cone. The model picks the color:
+  - CD53 yellow, CM42 green, CD43-E and CD63-E purple, CD43 teal.
+  - Any other camera: teal inside, pink outside.
+  - Bullet: a long red wedge. Dual-lens: two red cones. Multisensor: an orange square with an X. Fisheye: a hatched purple circle. PTZ: a green arrow round the lens.
+- Access: card reader blue plus, AD34 two-by-two grid, keypad three-by-three grid, door red hatched box, door contact green hatched box, intercom yellow box with an I, request to exit a red EXIT button, push button a square with a pressed button.
+- Network and alarm: access point a Wi-Fi sign in a red ring, gateway in a black ring, PIM orange box, IDF and ACP green boxes, AMP green box, air quality sensor a blue target (Verkada SV a red one), speaker a horn (yellow outside, white inside).
+- Kinds EDC has no symbol for (motion, panic, strobe, clock, hub) use the Line drawing.
+
+**Line** (for black-and-white plans)
+- NCS plan symbols redrawn after Verkada's Bluebeam tool set (49 tools in `model-symbols-specs/btx`), not copied.
+- **Filled grey is interior, outlined is exterior.**
+- Cameras: fixed (body with the lens flaring out), bullet (longer body), PTZ (two-way arrow over the lens), dual-head, and 180, 270 and 360 multisensors (half, three-quarter and whole ring).
+- Boxed codes for access devices, as Bluebeam does: R card reader, K keypad, DC door contact, IC intercom.
+- Air quality sensor (ring cut in a grid), motion sensor (box with the detector fan), REX (fan with RX), hub (H in a ring), panic button (P), speaker (S), clock (hands), strobe (flash in a box), access point (Wi-Fi in a ring), gateway (antenna on a mast), wireless lock (R with waves), PIM.
+- Head-end boxes, the door and furniture keep one drawing, in black.
+
+## How a Device picks its symbol
+
+- The Block's figure is the start. Eight figures are new, so you can add a Block for them: keypad, REX, panic button, strobe, clock, alarm hub, gateway and air quality sensor.
+- A camera's Typical picks the kind. Plot reads the camera part's product: the catalog form (PTZ, bullet, dual lens, fisheye), else the lens (heads, panorama), else the Typical's words. Verkada CH53-E is a 360 multisensor, CY53-E dual-head, CF83-E fisheye, CP63-E PTZ, CB53-E bullet.
+- Other kinds read the Block name and the Typical's words: "panic" or "lockdown" makes a panic button, "keypad" a keypad, "clock" a clock, "strobe" with no speaker a strobe, "gateway" a gateway, "PIM" a panel interface.
+- Inside or outside is the camera schedule's In/Out rule, now shared (`typicalIsOutdoor`): the Typical's words or its wiring title say outdoor, exterior, pole, parking or weather, a view is marked exterior, or it runs the outdoor cable A7.
+- Code: `src/document/plan-symbols.ts`. Drawings: `src/sheet/figures-edc.ts`, `figures-line.ts`, `figures-kit.ts`.
+
+## Turning
+
+- Every symbol points up the page at 0°.
+- It turns by the Device's Rotation. A camera with no Rotation turns to its view heading, so the lens points where the cone does.
+- The tag never turns. A bubble's leader ends on the turned outline (`glyph-reach.ts`).
+
+## Legend
+
+- The Legend prints one row per symbol the set draws. A Block with a fixed camera inside and a PTZ outside gets two rows.
+- In EDC color each camera model gets its own row ("Fixed camera, exterior (CD63-E)"). In Line they share by kind and side ("Fixed camera, interior").
+- A Block named only by a code ("ST") prints what it is ("Strobe").
+
+## Where to switch
+
+- Nothing picked: the right panel's Project section has **Symbol set**: EDC color or Line.
+- **Symbol ink** still turns the PDF black. In black ink a colored fill prints grey, so a filled body still reads as filled.
+
+## Checked
+
+- `npm run test:walk`-style walk: `node scripts/plan-symbols-walk.mjs <out>` (own dev server, throwaway jobs root). At 1440 px: every Device draws, EDC colors show, Rotation and heading turn the symbol, Rotation 45° turns it with the tag upright, switching to Line repaints and survives a refresh, the Legend lists both sets' rows. At 390 px: the symbols draw and nothing scrolls sideways.
+- Job with one of every symbol: `node scripts/plan-symbols-job.ts <jobs root> [pdf dir]` writes the job and the Issue PDF in EDC color, black ink and Line.
+- One page of every symbol: `node scripts/plan-symbols-sheet.ts out.html`.
+- Tests: `test/plan-symbols.test.ts`, and `test/print-devices.test.ts` now reads every symbol in both sets.
+
+## Screenshots (`plan-symbols/`)
+
+- **Before:** `before-symbols.png`. One placeholder per Block; every camera the same circle, no inside or outside.
+- **After, every symbol:** `after-symbols-both-sets.png`.
+- **Desk at 1440:** `after-desk-edc-fit.png`, `after-desk-edc-zoomed.png`, `after-desk-rotated-45.png`, `after-desk-line-fit.png`.
+- **Legend:** `after-legend-edc.png`, `after-legend-line.png`, `after-pdf-legend.png`.
+- **Issue PDF, plan B01:** `after-pdf-edc.png`, `after-pdf-black-ink.png`, `after-pdf-line.png`.
+- **Phone:** `after-phone.png`.
+
+## Open
+
+- EDC's varifocal 4K camera (hatched pink) needs a model to key on; Plot draws it only for a model named "varifocal".
+- In black ink every EDC camera prints the same grey cone. Pick Line for black-and-white plans.

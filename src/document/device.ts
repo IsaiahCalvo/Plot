@@ -24,6 +24,15 @@ export const FIGURE_IDS = [
   // Paging and AV (family V typicals): a speaker or horn, and a head-end box (amplifier, paging adapter).
   "speaker",
   "equipment",
+  // Plan symbols after Verkada's Bluebeam set and NCS (docs/ui/build-v4/PLAN-SYMBOLS.md).
+  "keypad",
+  "rex",
+  "panic",
+  "strobe",
+  "clock",
+  "hub",
+  "gateway",
+  "airSensor",
 ] as const;
 export type FigureId = (typeof FIGURE_IDS)[number];
 

@@ -8,7 +8,7 @@ import { figureElements } from "../src/document/print-figures.ts";
 import { tagSizePt } from "../src/document/print-devices.ts";
 import { headPath } from "../src/document/print-shape-geometry.ts";
 import { figureSvg } from "../src/sheet/figures.ts";
-import type { FigureId } from "../src/document/device.ts";
+import { PLAN_SYMBOL_IDS, type SymbolKey } from "../src/document/plan-symbols.ts";
 
 type Doc = ReturnType<typeof createProject>;
 
@@ -24,7 +24,7 @@ async function content(document: Doc): Promise<string> {
   return [...text.matchAll(/stream\n([\s\S]*?)\nendstream/g)].map((m) => m[1] ?? "").join("\n");
 }
 
-const FIGURES: FigureId[] = ["camera", "cardReader", "door", "contact", "motion", "button", "acp", "intercom", "switch", "chair", "table", "sofa", "wap"];
+const FIGURES: SymbolKey[] = [...PLAN_SYMBOL_IDS, "camera-ext@CD43-E", "camera@CD53", "camera@CM42", "cardReader@AD34", "airSensor@SV23"];
 
 describe("a Device prints its Block figure", () => {
   it("prints a camera as the Stencil's camera, not a plain circle", async () => {
@@ -41,17 +41,17 @@ describe("a Device prints its Block figure", () => {
     // By default the symbol keeps its color: EDC draws on colored aerials (Isaiah, 2026-10-02).
     const colored = await content(doc);
     expect(colored).toContain(cm);
-    expect(figureOf(colored)).not.toMatch(/^0 0 0 RG$/m);
-    // The black option, for a black-and-white plan.
+    // EDC's set: an interior camera with no model is a teal cone flaring up from its lens circle.
+    expect(figureOf(colored)).toMatch(/0\.18 0\.545 0\.604 rg\n0 0 0 RG\n1 w\n0 J\n1 j\n12 17\.5 m 5\.5 4\.5 l 18\.5 4\.5 l h B/);
+    // The black option, for a black-and-white plan: the cone prints grey under a black outline.
     const pdf = await content(applyAction({ document: doc, action: { type: "setSymbolStyle", blackSymbols: true } }));
     expect(pdf).toContain(cm);
     const figure = figureOf(pdf);
-    // Ring: white fill, black 1.6 stroke, filled and stroked.
-    expect(figure).toMatch(/1 1 1 rg\n0 0 0 RG\n1\.6 w\n0 J\n0 j\n20\.2 12 m [\d. c]+ h B/);
-    // Lens: solid black dot, radius 3.4.
-    expect(figure).toMatch(/0 0 0 rg\n15\.4 12 m [\d. c]+ h f/);
-    // Lens hood: a round-capped stroke from (4.2, 8.2) to (7, 10.1).
-    expect(figure).toMatch(/1\.4 w\n1 J\n0 j\n4\.2 8\.2 m 7 10\.1 l S/);
+    expect(figure).toMatch(/0\.702 0\.702 0\.702 rg\n0 0 0 RG\n1 w\n0 J\n1 j\n12 17\.5 m 5\.5 4\.5 l 18\.5 4\.5 l h B/);
+    // The Line set: Bluebeam's body and flared lens, filled grey inside.
+    const line = figureOf(await content(applyAction({ document: doc, action: { type: "setSymbolStyle", lineSymbols: true } })));
+    expect(line).toMatch(/0\.749 0\.749 0\.749 rg\n0\.078 0\.078 0\.078 RG\n1\.4 w\n0 J\n0 j\n9 10 m 15 10 l 15 20 l 9 20 l h B/);
+    expect(line).toMatch(/12 10 m 8\.6 5\.6 l 15\.4 5\.6 l h B/);
     // The old placeholder's figure-name caption is gone; the tag prints once
     // as a white halo and once in ink.
     expect(pdf).not.toContain("(camera) Tj");
@@ -59,9 +59,9 @@ describe("a Device prints its Block figure", () => {
     expect(pdf).toMatch(/1 1 1 RG\n[\d.]+ w\n1 j\nBT\n1 Tr/);
   });
 
-  it.each(FIGURES)("reads every element of the %s figure", (figure) => {
-    const elements = figureElements(figure);
-    const count = figureSvg(figure).match(/<(circle|rect|path)\b/g)?.length ?? 0;
+  it.each(FIGURES.flatMap((figure) => [[figure, "edc"], [figure, "line"]] as const))("reads every element of the %s figure (%s set)", (figure, style) => {
+    const elements = figureElements(figure, style);
+    const count = figureSvg(figure, "", style).match(/<(circle|rect|path)\b/g)?.length ?? 0;
     expect(elements).toHaveLength(count);
     for (const element of elements) {
       expect(element.segments[0]?.kind).toBe("M");
@@ -76,18 +76,19 @@ describe("a Device prints its Block figure", () => {
     }
   });
 
-  it("turns the WAP's relative arcs into curves that land where the SVG says", () => {
-    const wave = figureElements("wap")[1]!.segments;
-    const ends = wave.filter((seg) => seg.kind !== "Z").map((seg) => ("to" in seg ? seg.to : null));
-    const close = (a: { x: number; y: number } | null, x: number, y: number) => {
-      expect(a!.x).toBeCloseTo(x, 6);
-      expect(a!.y).toBeCloseTo(y, 6);
-    };
-    expect(wave.filter((seg) => seg.kind === "C").length).toBeGreaterThanOrEqual(3);
-    // "M8.2 13.4 a5.2 5.2 0 0 1 7.6 0" ends at (15.8, 13.4), just before the next move.
-    const secondMove = wave.findIndex((seg, i) => i > 0 && seg.kind === "M");
-    close(ends[secondMove - 1] ?? null, 15.8, 13.4);
-    close(ends[ends.length - 1] ?? null, 19.6, 7.8);
+  it("turns the WAP's arcs into curves that land where the SVG says", () => {
+    const svg = figureSvg("wap", "", "line");
+    const waves = figureElements("wap", "line").find((element) => element.segments.some((seg) => seg.kind === "C") && !element.paint.fill)!.segments;
+    const d = /<path d="([^"]*A[^"]*)" fill="none"/.exec(svg)![1]!;
+    // Each arc's own end point, "A rx ry rot large sweep x y", is where its last curve lands.
+    const arcEnds = [...d.matchAll(/A[\d.]+ [\d.]+ 0 [01] [01] ([\d.]+) ([\d.]+)/g)].map((m) => ({ x: Number(m[1]), y: Number(m[2]) }));
+    const landings = waves.flatMap((seg, i) => (seg.kind === "C" && waves[i + 1]?.kind !== "C" ? [seg.to] : []));
+    expect(arcEnds).toHaveLength(3);
+    expect(landings).toHaveLength(3);
+    landings.forEach((to, i) => {
+      expect(to.x).toBeCloseTo(arcEnds[i]!.x, 6);
+      expect(to.y).toBeCloseTo(arcEnds[i]!.y, 6);
+    });
   });
 });
 

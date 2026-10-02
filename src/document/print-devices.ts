@@ -11,6 +11,7 @@ import { figureOperators } from "./print-figures.ts";
 import { geometryForSnap, type SnapSegment } from "./snap.ts";
 import { BUBBLE_FONT, bubbleWordWidthIn, TAG_FONT, tagCharSpacingPt, tagWidthIn } from "./print-tag-font.ts";
 import { glyphReachIn } from "./glyph-reach.ts";
+import { drawnSymbol, type SymbolHost } from "./plan-symbols.ts";
 import { shapePrintPaths } from "./print-shape-geometry.ts";
 import { frameOf } from "./frame-hold.ts";
 import { wallScene, wordsAndGlyphs, zoneTagLines } from "./wall-scene.ts";
@@ -44,7 +45,7 @@ export function tagSizePt(projectPt: number = DEFAULT_TAG_PT): number {
   return Math.max(MIN_TAG_PT, Number.isFinite(projectPt) ? projectPt : DEFAULT_TAG_PT);
 }
 
-type TagDocument = BubbleHost & { readonly tagSizePt?: number; readonly stencil?: Stencil; readonly layers?: readonly unknown[] };
+type TagDocument = BubbleHost & { readonly tagSizePt?: number; readonly stencil?: Stencil; readonly layers?: readonly unknown[]; readonly lineSymbols?: true };
 
 export type ConeAim = { readonly headingDeg: number; readonly spreadDeg: number };
 
@@ -143,8 +144,8 @@ export function printedTags(
   aims?: ReadonlyMap<string, ConeAim>,
   /** The plan's own words in the Viewport's inches (plan-text-read.ts). */
   planText?: readonly PlanTextBox[],
-  /** The Stencil the glyphs print from: a leader then ends on the symbol's outline. */
-  stencil?: Stencil,
+  /** The job the glyphs print from: a leader then ends on the symbol's outline. */
+  symbols?: SymbolHost,
 ): PrintedTag[] {
   const sizePt = tagSizePt(projectPt);
   const items = devices.map((device) => {
@@ -157,7 +158,7 @@ export function printedTags(
     return { device, cx, cy, sizePt, w, h, glyph };
   });
   items.sort((a, b) => a.glyph.top - b.glyph.top || a.glyph.left - b.glyph.left);
-  if (bubbleIn) return printedBubbles(items, obstacles, originX, originY, bubbleIn, bounds, aims, planText, stencil);
+  if (bubbleIn) return printedBubbles(items, obstacles, originX, originY, bubbleIn, bounds, aims, planText, symbols);
   // The screen's 1-2 px gaps are in screen px; at 100% they are 1/96 in each,
   // which placeTags adds in its own units, so scale in and out of px.
   const px = PRINT_PX_PER_IN;
@@ -232,11 +233,11 @@ function printedBubbles(
   bounds?: { left: number; top: number; right: number; bottom: number },
   aims?: ReadonlyMap<string, ConeAim>,
   planText: readonly PlanTextBox[] = [],
-  stencil?: Stencil,
+  symbols?: SymbolHost,
 ): PrintedTag[] {
   const r = diameterIn / 2;
   const places = placeBubbles(
-    items.map((item) => ({ cx: item.cx, cy: item.cy, w: item.device.placement.widthIn, h: item.device.placement.heightIn, ...(item.device.tagAt ? { pinned: item.device.tagAt } : {}), ...aimOf(aims, item.device.id), ...edgeOf(stencil, item.device) })),
+    items.map((item) => ({ cx: item.cx, cy: item.cy, w: item.device.placement.widthIn, h: item.device.placement.heightIn, ...(item.device.tagAt ? { pinned: item.device.tagAt } : {}), ...aimOf(aims, item.device.id), ...edgeOf(symbols, item.device) })),
     diameterIn,
     obstacles.map((seg) => ({ a: { x: originX + seg.a.xIn, y: originY + seg.a.yIn }, b: { x: originX + seg.b.xIn, y: originY + seg.b.yIn } })),
     bounds,
@@ -257,11 +258,15 @@ function printedBubbles(
 }
 
 /** The symbol's printed outline, for a leader to end on (glyph-reach.ts). */
-function edgeOf(stencil: Stencil | undefined, device: Placed): { edge?: (cos: number, sin: number) => number | undefined } {
-  const block = stencil ? findBlock(stencil, device.blockId) : undefined;
-  if (!block) return {};
+function edgeOf(host: SymbolHost | undefined, device: Placed): { edge?: (cos: number, sin: number) => number | undefined } {
+  const drawn = host ? drawnSymbol(host, device) : null;
+  if (!drawn) return {};
   const { widthIn, heightIn } = device.placement;
-  return { edge: (cos, sin) => glyphReachIn(block.figure, widthIn, heightIn, cos, sin) };
+  return { edge: (cos, sin) => glyphReachIn(drawn.key, widthIn, heightIn, cos, sin, drawn.turnDeg, drawn.style) };
+}
+
+function symbolHostOf(document: { readonly stencil?: Stencil; readonly typicals?: SymbolHost["typicals"]; readonly lineSymbols?: true }): SymbolHost | undefined {
+  return document.stencil ? { stencil: document.stencil, ...(document.typicals ? { typicals: document.typicals } : {}), ...(document.lineSymbols ? { lineSymbols: true as const } : {}) } : undefined;
 }
 
 function aimOf(aims: ReadonlyMap<string, ConeAim> | undefined, id: string): { aim?: ConeAim } {
@@ -362,14 +367,14 @@ export function paperTagsFor(document: TagDocument, sheet: Sheet, planText?: rea
   const pt = tagSizePt(document.tagSizePt);
   const cached = tagCache.get(sheet);
   // The plan's words land a moment after the Sheet opens; then the tags lay out again.
-  const key = [document.typicals, document.cableTypes, document.tagStyle, planText, document.stencil];
+  const key = [document.typicals, document.cableTypes, document.tagStyle, planText, document.stencil, document.lineSymbols];
   if (cached && cached.devices === document.devices && cached.pt === pt && cached.key.every((item, index) => item === key[index])) {
     return cached.tags;
   }
   const devices = shownDevices(document, sheet);
   const bubbleIn = sheetBubbleIn(document, devices);
   const tags = new Map<string, PaperTag>();
-  for (const tag of printedTags(devices, 0, 0, tagObstacles(sheet), pt, tagBounds(sheet, 0, 0), bubbleIn, coneAims(document, sheet), wordsToKeepClear(sheet, planText, document.devices), document.stencil)) {
+  for (const tag of printedTags(devices, 0, 0, tagObstacles(sheet), pt, tagBounds(sheet, 0, 0), bubbleIn, coneAims(document, sheet), wordsToKeepClear(sheet, planText, document.devices), symbolHostOf(document))) {
     tags.set(tag.device.id, { box: tag.box, sizePt: tag.sizePt, ...(bubbleIn ? { bubbleIn } : {}), ...(tag.leader ? { leader: tag.leader } : {}) });
   }
   tagCache.set(sheet, { devices: document.devices, pt, key, tags });
@@ -377,7 +382,7 @@ export function paperTagsFor(document: TagDocument, sheet: Sheet, planText?: rea
 }
 
 /** Every placed Device on a visible layer: its Block figure, then its tag. */
-export function drawDevices(page: PdfPageBuilder, document: TagDocument & { stencil: Stencil; blackSymbols?: true }, sheet: Sheet, planText?: readonly PlanTextBox[]): void {
+export function drawDevices(page: PdfPageBuilder, document: TagDocument & { stencil: Stencil; blackSymbols?: true; lineSymbols?: true }, sheet: Sheet, planText?: readonly PlanTextBox[]): void {
   const view = viewportBoxInches(sheet);
   const devices = shownDevices(document, sheet);
   if (planNeedsCasing(sheet)) {
@@ -391,15 +396,15 @@ export function drawDevices(page: PdfPageBuilder, document: TagDocument & { sten
     }
   }
   for (const device of devices) {
-    const block = findBlock(document.stencil, device.blockId);
+    const drawn = drawnSymbol(document, device);
     const p = device.placement;
-    if (block) {
+    if (drawn) {
       // Color by default (EDC draws on colored aerials); black only when the job asks (Isaiah, 2026-10-02).
-      page.raw(figureOperators(block.figure, view.x + p.xIn, view.y + p.yIn, p.widthIn, p.heightIn, document.blackSymbols ? "black" : "own", device.rotationDeg ?? 0));
+      page.raw(figureOperators(drawn.key, view.x + p.xIn, view.y + p.yIn, p.widthIn, p.heightIn, document.blackSymbols ? "black" : "own", drawn.turnDeg, drawn.style));
     }
   }
   const bubbleIn = sheetBubbleIn(document, devices);
-  const tags = printedTags(devices, view.x, view.y, tagObstacles(sheet), document.tagSizePt, tagBounds(sheet, view.x, view.y), bubbleIn, coneAims(document, sheet), wordsToKeepClear(sheet, planText, document.devices), document.stencil);
+  const tags = printedTags(devices, view.x, view.y, tagObstacles(sheet), document.tagSizePt, tagBounds(sheet, view.x, view.y), bubbleIn, coneAims(document, sheet), wordsToKeepClear(sheet, planText, document.devices), symbolHostOf(document));
   drawLeaders(page, tags, view.x, view.y, bubbleIn ? BUBBLE_STROKE_IN : LEADER_STROKE_IN);
   if (bubbleIn) {
     for (const tag of tags) drawBubble(page, document, tag, bubbleIn, view.y);

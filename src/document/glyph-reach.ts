@@ -1,4 +1,4 @@
-import type { FigureId } from "./device.ts";
+import type { SymbolKey, SymbolStyle } from "./plan-symbols.ts";
 import { figureElements, FIGURE_BOX } from "./print-figures.ts";
 import { rgb } from "./pdf-write.ts";
 
@@ -10,7 +10,7 @@ import { rgb } from "./pdf-write.ts";
 
 type Seg = { ax: number; ay: number; bx: number; by: number };
 
-const flat = new Map<FigureId, Seg[]>();
+const flat = new Map<string, Seg[]>();
 
 /** Dark ink on the issued set (print-figures.ts `inBlack`): pale paint prints white and does not count. */
 function dark(hex: string | null): boolean {
@@ -20,11 +20,11 @@ function dark(hex: string | null): boolean {
 }
 
 /** The figure's inked outlines as straight pieces in its 24-unit box, curves cut in 12. */
-function inkSegments(figure: FigureId): Seg[] {
-  const hit = flat.get(figure);
+function inkSegments(figure: SymbolKey, style: SymbolStyle): Seg[] {
+  const hit = flat.get(`${style}|${figure}`);
   if (hit) return hit;
   const out: Seg[] = [];
-  for (const element of figureElements(figure)) {
+  for (const element of figureElements(figure, style)) {
     const stroked = dark(element.paint.stroke);
     if (!stroked && !dark(element.paint.fill)) continue;
     let start = { x: 0, y: 0 };
@@ -54,7 +54,7 @@ function inkSegments(figure: FigureId): Seg[] {
       }
     }
   }
-  flat.set(figure, out);
+  flat.set(`${style}|${figure}`, out);
   return out;
 }
 
@@ -64,10 +64,14 @@ function inkSegments(figure: FigureId): Seg[] {
  * along (cos, sin), y down: a leader ending there overlaps the stroke, so
  * it touches with no gap. Undefined when the ray meets no ink.
  */
-export function glyphReachIn(figure: FigureId, wIn: number, hIn: number, cos: number, sin: number): number | undefined {
+export function glyphReachIn(figure: SymbolKey, wIn: number, hIn: number, cosIn: number, sinIn: number, turnDeg = 0, style: SymbolStyle = "edc"): number | undefined {
   const c = FIGURE_BOX / 2;
+  // The symbol turned clockwise: look along the same ray in its own, upright frame.
+  const a = (turnDeg * Math.PI) / 180;
+  const cos = cosIn * Math.cos(a) + sinIn * Math.sin(a);
+  const sin = -cosIn * Math.sin(a) + sinIn * Math.cos(a);
   let best = -1;
-  for (const s of inkSegments(figure)) {
+  for (const s of inkSegments(figure, style)) {
     // Solve c + t(cos, sin) = a + u(b - a) for t >= 0, 0 <= u <= 1.
     const ex = s.bx - s.ax;
     const ey = s.by - s.ay;

@@ -1,7 +1,8 @@
 import { abbreviationMeaning, abbreviationsInSet } from "./abbreviations.ts";
 import type { CableType } from "./cable-types.ts";
 import { typicalSheetOf, typicalsInSet } from "./detail-sheets.ts";
-import type { Device, FigureId, Series, Stencil } from "./device.ts";
+import type { Device, Series, Stencil } from "./device.ts";
+import { deviceSymbol, parseSymbolKey, styleKey, SYMBOL_WORDS, symbolStyleOf, symbolWords, type SymbolKey, type SymbolStyle } from "./plan-symbols.ts";
 import { frontOf, statusWord, type Abbreviation, type FrontMatter, type SetIssue } from "./front-matter.ts";
 import { frontSheetOf } from "./front-sheets.ts";
 import { usedRevisions } from "./revisions.ts";
@@ -26,6 +27,7 @@ export type FrontHost = {
   readonly tagStyle?: "auto" | "name" | "bubble";
   readonly front?: FrontMatter;
   readonly issues?: readonly SetIssue[];
+  readonly lineSymbols?: true;
 };
 
 export type CoverFacts = {
@@ -78,7 +80,7 @@ export function coverFacts(host: FrontHost): CoverFacts {
   };
 }
 
-export type LegendSymbol = { readonly blockId: string; readonly figure: FigureId; readonly code: string; readonly name: string; readonly hidden: boolean; readonly placed: number };
+export type LegendSymbol = { readonly blockId: string; readonly figure: SymbolKey; readonly code: string; readonly name: string; readonly hidden: boolean; readonly placed: number };
 
 /** Devices on Sheets of the set, per Block. */
 export function placedCounts(host: FrontHost): Map<string, number> {
@@ -111,6 +113,36 @@ export function legendRows(host: FrontHost): LegendSymbol[] {
 
 export function legendSymbols(host: FrontHost): LegendSymbol[] {
   return legendRows(host).filter((row) => !row.hidden);
+}
+
+/**
+ * The Legend as it prints: each shown Block once per symbol its Devices draw
+ * in the job's set, so a fixed camera inside and a PTZ outside get a row each
+ * (plan-symbols.ts). A Block added by hand with nothing placed keeps one row.
+ */
+export function legendSymbolRows(host: FrontHost): { rows: LegendSymbol[]; style: SymbolStyle } {
+  const style = symbolStyleOf(host);
+  const sheets = new Set(authoredSheets(host).map((sheet) => sheet.id));
+  const rows = legendSymbols(host).flatMap((row) => {
+    const block = host.stencil.blocks.find((item) => item.id === row.blockId);
+    if (!block) return [row];
+    const keys = new Map<SymbolKey, number>();
+    for (const device of host.devices) {
+      if (device.blockId !== block.id || device.placement.kind !== "placed" || !sheets.has(device.placement.sheetId)) continue;
+      const key = styleKey(deviceSymbol(host, device, block), style);
+      keys.set(key, (keys.get(key) ?? 0) + 1);
+    }
+    if (keys.size === 0) return [row];
+    // One plain kind keeps the Block's own name, unless that is only a bare code ("ST"): then the symbol says what it is.
+    const named = (key: SymbolKey): string => {
+      const parts = parseSymbolKey(key);
+      const plain = keys.size === 1 && parts.id === block.figure && !parts.exterior;
+      if (!plain) return symbolWords(key);
+      return row.code && row.name === row.code ? SYMBOL_WORDS[parts.id] : row.name;
+    };
+    return [...keys].map(([key, placed]) => ({ ...row, figure: key, placed, name: named(key) }));
+  });
+  return { rows, style };
 }
 
 /** Cable codes the set uses: on its Devices and its printed Typicals, with a composite's members. */

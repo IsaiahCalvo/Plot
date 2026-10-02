@@ -195,7 +195,13 @@
    corner handles of a picked Device are drawn by the resize layer. */
 .desk[data-focus="viewport"][data-tool="select"] .device-mark:hover .figure-svg [stroke="#1f4e79"],
 .device-mark.is-selected .figure-svg [stroke="#1f4e79"],
-.device-mark.is-prehover .figure-svg [stroke="#1f4e79"] {
+.device-mark.is-prehover .figure-svg [stroke="#1f4e79"],
+.desk[data-focus="viewport"][data-tool="select"] .device-mark:hover .figure-svg [stroke="#000000"],
+.device-mark.is-selected .figure-svg [stroke="#000000"],
+.device-mark.is-prehover .figure-svg [stroke="#000000"],
+.desk[data-focus="viewport"][data-tool="select"] .device-mark:hover .figure-svg [stroke="#141414"],
+.device-mark.is-selected .figure-svg [stroke="#141414"],
+.device-mark.is-prehover .figure-svg [stroke="#141414"] {
   stroke: var(--select);
 }
 

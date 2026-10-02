@@ -757,6 +757,9 @@ function onSelectChange(field: HTMLSelectElement, send: (action: PlotAction, don
   } else if (field.dataset.linkSelect) {
     const edit = linkSelectAction(field);
     if (edit) send(edit.action, edit.done);
+  } else if (field.dataset.ppSymbolSet !== undefined) {
+    const lines = field.value === "line";
+    send({ type: "setSymbolStyle", lineSymbols: lines }, lines ? "Symbols use the Line set" : "Symbols use EDC's colors");
   } else if (field.dataset.ppBlackSymbols !== undefined) {
     const black = field.value === "black";
     send({ type: "setSymbolStyle", blackSymbols: black }, black ? "Symbols print in black" : "Symbols print in color");
@@ -927,11 +930,15 @@ function sheetSettingsBody(document: PlotDocument, sheet: Sheet | null): string 
     ${row("Sheets", stat(String(sheets)))}
     ${row("Symbols", input({ edit: "project-symbol", value: num(projectSymbolSizeIn(document)), label: "Device symbol size on paper, every Sheet", unit: "in", numeric: true }))}
     ${row("Tags", input({ edit: "project-tag", value: num(projectTagPt(document)), label: "Device tag size on paper, 6.75 pt or more", unit: "pt", numeric: true }))}
+    ${row("Symbol set", selectBox(`data-pp-symbol-set ${canEdit() ? "" : "disabled"}`, [
+      { value: "edc", label: "EDC color", on: !document.lineSymbols },
+      { value: "line", label: "Line", on: Boolean(document.lineSymbols) },
+    ], "Which symbols the plans and the PDF draw"))}
     ${row("Symbol ink", selectBox(`data-pp-black-symbols ${canEdit() ? "" : "disabled"}`, [
       { value: "color", label: "Color", on: !document.blackSymbols },
       { value: "black", label: "Black", on: Boolean(document.blackSymbols) },
     ], "Symbol ink on the PDF"))}
-    <p class="pp-note">Color reads best on an aerial. Pick Black for a black-and-white plan.</p>
+    <p class="pp-note">EDC color reads best on an aerial. For a black-and-white plan, pick Line, and Black ink for the PDF.</p>
     ${row("Paper", selectBox(`data-pp-paper ${canEdit() ? "" : "disabled"}`, [
       { value: "archD", label: "Arch D (36 x 24)", on: document.printPaper !== "ansiB" },
       { value: "ansiB", label: "11x17", on: document.printPaper === "ansiB" },

@@ -1,4 +1,4 @@
-import { abbreviationsFor, cablesInSet, coverFacts, drawingList, labeling, legendSymbols, typicalIndex, type DrawingList, type FrontHost } from "./front-data.ts";
+import { abbreviationsFor, cablesInSet, coverFacts, drawingList, labeling, legendSymbolRows, typicalIndex, type DrawingList, type FrontHost } from "./front-data.ts";
 import type { FrontItem } from "./front-layout-kit.ts";
 import { coverItems } from "./front-layout-cover.ts";
 import { drawingListItems, listTableWidth, planList } from "./front-layout-list.ts";
@@ -13,8 +13,10 @@ import { viewportBoxInches, type Sheet } from "./sheet.ts";
  */
 
 function legendInput(host: FrontHost): LegendInput {
+  const legend = legendSymbolRows(host);
   return {
-    symbols: legendSymbols(host),
+    symbols: legend.rows,
+    symbolStyle: legend.style,
     abbreviations: abbreviationsFor(host),
     labeling: labeling(host),
     cables: cablesInSet(host),
