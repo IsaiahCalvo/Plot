@@ -78,11 +78,11 @@ Tried to break: no scale, zero reach, words in number fields, zero beam width, a
 ## Tests
 
 - `npx tsc --noEmit`: clean.
-- `npx vitest run --maxWorkers=1 --exclude "**/*walk*"`: after merging the branch's newer work (Verkada A&E, LENS, paging and clock systems), 207 files passed, 3 skipped (env-gated); 2503 tests passed, 3 skipped, 0 failed. New: `range`, `range-document`, `cloud-border`. `print-shapes` now expects the Cloud tool's cubic scallops.
+- `npx vitest run --maxWorkers=1 --exclude "**/*walk*"`: after merging the branch's newer work (Verkada A&E, LENS, paging and clock systems, trace and shape fill), 210 files passed, 3 skipped (env-gated); 2533 tests passed, 3 skipped, 0 failed. New: `range`, `range-document`, `cloud-border`. `print-shapes` now expects the Cloud tool's cubic scallops.
 - `npm run test:walk`: 97 steps, 0 failures (desktop and phone, throwaway jobs root). One run after the merge missed "6 Excel back" (the import's word came after the walk's 400 ms wait, under load from other test runs); the re-run passed.
 - The Tools 1 walk (`scripts/tools-walk.mjs`) still passes 38 of 38 with the new cloud engine.
 - `npm run site:build`: builds (34 files, 12.8 MB).
-- The Tools 2 walk: 42 of 42, run twice after the merge.
+- The Tools 2 walk: 42 of 42 after each merge. A clouded traced polygon keeps its fill and map credit.
 
 ## Left for later
 
