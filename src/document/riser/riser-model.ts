@@ -47,7 +47,21 @@ export type RiserClosetInfo = {
   readonly headEnd: readonly HeadEnd[];
   /** All field runs into the Closet, per side: (47) A1. */
   readonly bundles: { readonly [S in RiserSide]: readonly CableItem[] };
+  /**
+   * Left-side runs that are not data and so never land in the patch panel
+   * (ruling 2026-10-02): strobe home runs (S) to the LENS cabinet, speaker
+   * lines (U) to the paging amplifier, clock runs (Y) to the clock gear. What
+   * each lands on, in words, and whether that gear is in this Closet.
+   */
+  readonly direct?: readonly DirectRun[];
 };
+
+export type DirectRun = { readonly code: string; readonly lines: readonly string[]; readonly here: boolean };
+
+/** Field codes the patch panel takes: the A family (CAT6, CAT6A, outdoor CAT6). */
+export function patched(code: string): boolean {
+  return /^A\d/.test(code);
+}
 
 export type HeadEnd = { readonly id: string; readonly name: string; readonly codes: string };
 
@@ -130,10 +144,13 @@ export function buildRiserModel(host: RiserHost): RiserModel {
     };
   });
   groups.sort((a, b) => a.floor - b.floor || a.side.localeCompare(b.side) || a.label.localeCompare(b.label, undefined, { numeric: true }));
+  const lens = lensHead(host);
   const closets = plan.closets.map((closet): RiserClosetInfo => {
     const mine = groups.filter((group) => group.closetId === closet.id);
     const sum = (side: RiserSide): CableItem[] => mine.filter((group) => group.side === side).reduce<CableItem[]>((all, group) => addCables(all, group.cables), []);
-    return { closet, main: closet.id === plan.mainId, headEnd: headEnd.get(closet.id) ?? [], bundles: { left: sum("left"), right: sum("right") } };
+    const left = sum("left");
+    const direct = directRuns(left.map((item) => ({ code: findCableType(host.cableTypes, item.cableTypeId)?.code ?? "", count: item.count })).filter((x) => x.code), closet, lens, plan.closets);
+    return { closet, main: closet.id === plan.mainId, headEnd: headEnd.get(closet.id) ?? [], bundles: { left, right: sum("right") }, ...(direct.length ? { direct } : {}) };
   });
   const buildings = [...floorsOf.entries()]
     .map(([name, floors]): RiserBuilding => {
@@ -147,6 +164,29 @@ export function buildRiserModel(host: RiserHost): RiserModel {
     return plan.closets.some((closet) => closet.id === plan.mainId && sameBuilding(closet.building, name));
   }
   return { buildings, closets, groups, backbones: plan.backbones, hidden: [...hidden] };
+}
+
+/** The job's LENS head end and the Closet it is homed to, if any. */
+function lensHead(host: RiserHost): { name: string; closetId: string | null } {
+  const head = (host.devices as readonly Device[]).find((d) => d.blockId === "block-lens-ip" || d.blockId === "block-lens-2" || /^LENS-\d/.test(d.name));
+  const two = !!head && (head.blockId === "block-lens-2" || /lens-?2/i.test(head.fields?.model ?? ""));
+  return { name: two ? "LENS-2" : "LENS IP", closetId: head ? deviceHome(host, head)?.closet.id ?? null : null };
+}
+
+/** What each non-data family lands on: the LENS cabinet (here, or in its own Closet), the amplifier, the clock gear. */
+function directRuns(runs: readonly { code: string; count: number }[], closet: Closet, lens: { name: string; closetId: string | null }, all: readonly Closet[]): DirectRun[] {
+  const out: DirectRun[] = [];
+  const families = [...new Set(runs.filter((run) => !patched(run.code)).map((run) => run.code[0]!))];
+  for (const family of families) {
+    // "(3) S1", or "(3) S1, (1) S2" when a family brings two codes, as the feed tick says them.
+    const code = runs.filter((run) => run.code[0] === family && !patched(run.code)).map((run) => `(${run.count}) ${run.code}`).join(", ");
+    if (family === "S") {
+      const away = lens.closetId && lens.closetId !== closet.id ? all.find((c) => c.id === lens.closetId) : undefined;
+      out.push(away ? { code, lines: [`To ${lens.name}`, `(${away.name})`], here: false } : { code, lines: [lens.name], here: true });
+    } else if (family === "U") out.push({ code, lines: ["AMP"], here: true });
+    else if (family === "Y") out.push({ code, lines: ["Clock", "Converter"], here: true });
+  }
+  return out;
 }
 
 /** Riser decision 1: a job with more than one Closet gets a riser. */

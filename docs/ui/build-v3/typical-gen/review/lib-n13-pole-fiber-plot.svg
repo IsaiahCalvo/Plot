@@ -57,7 +57,7 @@
 <text x="1.4135" y="4.9864" font-family="Arial, &apos;Liberation Sans&apos;, Helvetica, sans-serif" font-size="0.07" text-anchor="start" stroke="none">Altronix, Outdoor PoE Switch, NetWaySP4BTWPX, with PMK2 Pole Mount Kit</text>
 <text x="0.5228" y="5.3828" font-family="Arial, &apos;Liberation Sans&apos;, Helvetica, sans-serif" font-size="0.07" text-anchor="start" stroke="none" font-weight="bold">Mounting Details:</text>
 <text x="0.5228" y="5.5495" font-family="Arial, &apos;Liberation Sans&apos;, Helvetica, sans-serif" font-size="0.07" text-anchor="start" stroke="none">Refer to camera mounting instructions for additional information</text>
-<text x="0.5228" y="5.7162" font-family="Arial, &apos;Liberation Sans&apos;, Helvetica, sans-serif" font-size="0.07" text-anchor="start" stroke="none">Use fiber where the run is over 328 ft (100 m).</text>
+<text x="0.5228" y="5.7162" font-family="Arial, &apos;Liberation Sans&apos;, Helvetica, sans-serif" font-size="0.07" text-anchor="start" stroke="none">For a pole fed by fiber, or by more than 295 ft of copper.</text>
 <text x="0.5228" y="5.8828" font-family="Arial, &apos;Liberation Sans&apos;, Helvetica, sans-serif" font-size="0.07" text-anchor="start" stroke="none">120VAC to the NetWay switch by the electrician. The switch has its own power supply.</text>
 <text x="2.0009" y="6.6612" font-family="Arial, &apos;Liberation Sans&apos;, Helvetica, sans-serif" font-size="0.07" text-anchor="start" stroke="none" transform="rotate(-90 2.0009 6.6612)">To Fiber</text>
 <text x="2.0843" y="6.6612" font-family="Arial, &apos;Liberation Sans&apos;, Helvetica, sans-serif" font-size="0.07" text-anchor="start" stroke="none" transform="rotate(-90 2.0843 6.6612)">Switch SFP</text>

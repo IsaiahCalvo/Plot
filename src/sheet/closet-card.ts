@@ -26,7 +26,7 @@ function cardHtml(key: string): string | null {
   const closets = closetsOf(doc);
   const closet = closets.find((c) => c.key === key);
   if (!closet) return null;
-  const gear = closetGear(doc, closet, closets.length);
+  const gear = closetGear(doc, closet, closets.length, closets);
   const wall = closet.setting.wall ?? "new";
   const net = closet.setting.network ?? "edc";
   const rack = closet.setting.rack ?? "auto";

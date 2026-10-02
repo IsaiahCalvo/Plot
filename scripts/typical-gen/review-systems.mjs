@@ -56,7 +56,7 @@ export const SYS_PLOT_ONLY = LENS.map(([key, what, t]) => ({
   job: `lib-${key}`,
   name: `lib-${key}-lens`,
   title: `LENS Type ${key.toUpperCase()} (${what})`,
-  changed: `EDC library typical built from lens-design.md section 7 (${t}): the wall or backboard view, the key list, operation and notes, and the wiring terminal to terminal with the makers' printed terminal names. Field cables land on the cabinet's terminal strip; short "In Cabinet" wires carry each conductor to its board.${CABINET[key] ? ` ${CABINET[key]}` : ""}`,
+  changed: `EDC library typical built from lens-design.md section 7 (${t}): the wall or backboard view, the key list, operation and notes, and the wiring terminal to terminal with the makers' printed terminal names. Field cables land on the cabinet's terminal strip; short "In Cabinet" wires carry each conductor to its board.${CABINET[key] ? ` ${CABINET[key]}` : ""}${key === "x7" ? " The 12 VDC barrel cord now runs down onto the fuse block's V4+ terminal (audit 2, 2026-10-02)." : ""}`,
   justified: ["No Schneider counterpart: no LENS in the four Schneider sets. Sources: docs/reference/lens-design.md and lens-demo-wall.md (EDC's demo wall)."],
 }));
 

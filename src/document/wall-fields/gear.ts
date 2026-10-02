@@ -1,12 +1,13 @@
 import { findBlock, deviceField, type Device } from "../device.ts";
 import type { Typical } from "../typicals.ts";
 import { GEAR, type Equipment } from "./catalog.ts";
-import { homeRunsOf, isSwitchDevice, type Closet, type WallFieldHost } from "./closets.ts";
+import { closetsOf, homeRunsOf, isSwitchDevice, type Closet, type WallFieldHost } from "./closets.ts";
 import { rackFor } from "./rack-fill.ts";
 import { verkadaControllers } from "../gear-model/rules.ts";
 import { currentRows } from "./draw-tables.ts";
 import { closetAccess } from "../gear-model/closet-access.ts";
 import { headEnds } from "../gear-model/head-ends.ts";
+import { lensWall } from "../gear-model/lens-head.ts";
 
 /**
  * What one closet needs, from the Devices homed to it: the access
@@ -66,13 +67,6 @@ export function controllersFor(n: number): Equipment[] {
   return n <= 0 ? [] : verkadaControllers(n).map((m) => GEAR[m]!);
 }
 
-/** A LENS button, strobe or sign: its Block or Typical says LENS or lockdown. */
-function isLensDevice(host: WallFieldHost, device: Device): boolean {
-  const block = findBlock(host.stencil, device.blockId);
-  const typical = typicalOf(host, device);
-  return /\blens\b|lockdown/i.test(`${block?.name ?? ""} ${block?.categoryId ?? ""} ${typical?.title ?? ""} ${typical?.subtitle ?? ""}`);
-}
-
 function nonVerkadaCamera(host: WallFieldHost, device: Device): boolean {
   if (findBlock(host.stencil, device.blockId)?.categoryId !== "cameras") return false;
   const words = [deviceField(device, "model"), ...(typicalOf(host, device)?.wiring?.parts.map((p) => p.productId) ?? [])].join(" ");
@@ -81,11 +75,14 @@ function nonVerkadaCamera(host: WallFieldHost, device: Device): boolean {
 
 const item = (eq: Equipment, key: string, tag: string, byOthers: boolean, lands: Landing[] = [], deviceId?: string): GearItem => ({ ...eq, key, tag, byOthers, lands, ...(deviceId ? { deviceId } : {}) });
 
-export function closetGear(host: WallFieldHost, closet: Closet, closetCount: number): ClosetGear {
+/**
+ * `closets`: every closet of the job, so the LENS cabinet lands in one of
+ * them (lens-head.ts); found again from the host when not given.
+ */
+export function closetGear(host: WallFieldHost, closet: Closet, closetCount: number, closets?: readonly Closet[]): ClosetGear {
   const warnings: string[] = [];
   const runs = new Map<string, number>();
   const doors: Device[] = [], cat6: Device[] = [], cat6a: Device[] = [], paging: Device[] = [], alarm: Device[] = [];
-  const lens: Device[] = [];
   let fiber = false, nvr = false;
   for (const device of closet.field) {
     for (const run of homeRunsOf(host, device)) {
@@ -99,7 +96,6 @@ export function closetGear(host: WallFieldHost, closet: Closet, closetCount: num
       else if (/^N\d$/.test(run.code)) fiber = true;
     }
     if (nonVerkadaCamera(host, device)) nvr = true;
-    if (isLensDevice(host, device)) lens.push(device);
   }
   const switches = closet.headEnds.filter((d) => isSwitchDevice(host.stencil, d));
   const wall: GearItem[] = [];
@@ -110,10 +106,12 @@ export function closetGear(host: WallFieldHost, closet: Closet, closetCount: num
   }
   const lensPanel = wall.some((g) => g.partNumber === "LENS");
   const speakers = unique(paging).map((device) => ({ device, typical: typicalOf(host, device) }));
-  for (const box of headEnds({ floor: closet.floor, speakers, lens: unique(lens), lensPanel }, warnings)) {
-    const code = box.equipment.kind === "pagingHead" ? "U1" : "U3";
-    wall.push(item(box.equipment, `head:${box.tag}`, box.tag, false, box.lands.map((l) => ({ ...l, code }))));
+  for (const box of headEnds({ floor: closet.floor, speakers }, warnings)) {
+    wall.push(item(box.equipment, `head:${box.tag}`, box.tag, false, box.lands.map((l) => ({ ...l, code: "U1" }))));
   }
+  // LENS: the head end cabinet and its expansions, in the one closet that holds them (ruling 2026-10-02).
+  const lens = lensPanel ? null : lensWall(host, closets ?? closetsOf(host));
+  if (lens?.closetKey === closet.key) for (const box of lens.boxes) wall.push(item(box.equipment, `lens:${box.tag}`, box.tag, false, [...box.lands], box.deviceId));
   if (alarm.length > 0) wall.push(item(GEAR.BP52!, "alarm", `AP-${closet.floor}-01`, false, unique(alarm).map((d, n) => ({ deviceId: d.id, tag: d.name, code: "D3", at: `Zone ${n + 1}` }))));
   // Network: the drops, and the gear's own.
   const own = wall.filter((g) => g.drops).map((g) => ({ tag: g.tag, ...(g.deviceId ? { deviceId: g.deviceId } : {}) }));

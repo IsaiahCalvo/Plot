@@ -1,5 +1,5 @@
 import type { HeightRef, Mount, PartKind } from "./typical-gen/types.ts";
-import { HEIGHT_REFS, heightKind, heightProblem, MountingHeightError, REF_WORDS, type JobHeights } from "./mounting-heights.ts";
+import { HEIGHT_REFS, heightKind, heightProblem, MountingHeightError, REF_WORDS, refWords, type JobHeights } from "./mounting-heights.ts";
 
 /**
  * His mounting height edits (T14), each one undo step, and the PLT's
@@ -70,5 +70,6 @@ export function setHeightDone(action: MountingHeightAction): string {
   const item = heightKind(action.kind);
   const name = item ? item.name[0]!.toUpperCase() + item.name.slice(1) : action.kind;
   if (action.type === "resetMountingHeight") return `${name} back to its default height`;
-  return `${name} at ${action.heightIn} in ${REF_WORDS[action.ref ?? item?.mount.ref ?? "floor"]}`;
+  const ref = action.ref ?? item?.mount.ref ?? "floor";
+  return `${name} at ${action.heightIn} in ${item ? refWords(item, ref) : REF_WORDS[ref]}`;
 }

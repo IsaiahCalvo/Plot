@@ -23,6 +23,13 @@ import { swapDevices } from "./camera-swap.ts";
  */
 
 const MOUNTING = "Refer to camera mounting instructions for additional information";
+/**
+ * Which pole gets the NetWay (ruling 2026-10-02): a pole fed by fiber, or by
+ * more than 295 ft of copper (TIA-568's 90 m link), gets the Altronix
+ * NetWaySP4BTWPX (N13). A short copper pole keeps outdoor CAT6 into a NEMA
+ * box with a surge protector (N12, Q3, S1).
+ */
+export const SHORT_COPPER_POLE = "Copper run of 295 ft or less: outdoor CAT6 into the NEMA box with its surge protector. Fiber, or a longer run, gets the NetWay pole switch (N13).";
 const DITEK = "Ditek, PoE Surge Protector, DTK-MRJPOE";
 /** Pole switch (Isaiah, 2026-10-02): hardened outdoor PoE switch with an SFP uplink, on its pole mount kit. */
 const NETWAY = "Altronix, Outdoor PoE Switch, NetWaySP4BTWPX, with PMK2 Pole Mount Kit";
@@ -68,9 +75,9 @@ export const EDC_N12 = pole("N12", "Verkada Outdoor Dome – Pole, Outdoor CAT6"
   camera: "CD63-E",
   mounts: DOME_MOUNTS,
   cableCode: "A7",
-  homeCallout: ["Outdoor CAT6 (A7)", "In Conduit, 328 ft Max."],
+  homeCallout: ["Outdoor CAT6 (A7)", "In Conduit, 295 ft Max."],
   chain: [{ kind: "outlet", label: "Data Outlet (by others)", within: "JB" }, ...surgeToCamera(20)],
-  notes: [MOUNTING, "Run over 328 ft (100 m): use the fiber pole camera, N13."],
+  notes: [MOUNTING, SHORT_COPPER_POLE],
 });
 
 /**
@@ -92,7 +99,7 @@ export const EDC_N13 = pole("N13", "Verkada Outdoor Dome – Pole, Fiber", {
     { kind: "converter", label: "PoE Switch", within: "NW", connector: "lc", ports: ["SFP", "PoE Out"], rank: 20 },
     ...surgeToCamera(21, "NW"),
   ],
-  notes: [MOUNTING, "Use fiber where the run is over 328 ft (100 m).", "120VAC to the NetWay switch by the electrician. The switch has its own power supply."],
+  notes: [MOUNTING, "For a pole fed by fiber, or by more than 295 ft of copper.", "120VAC to the NetWay switch by the electrician. The switch has its own power supply."],
 });
 
 /** Q3: Verkada telephoto bullet for license plates on a pole, at Verkada's 8 to 10 ft. */
@@ -103,7 +110,7 @@ export const EDC_Q3 = pole("Q3", "Verkada License Plate Camera – Pole", {
   // The height is part of the LPR rule (8 to 10 ft), so the view dimensions it.
   views: [{ ...POLE_VIEW, heightDim: true }],
   cableCode: "A7",
-  homeCallout: ["Outdoor CAT6 (A7)", "In Conduit, 328 ft Max."],
+  homeCallout: ["Outdoor CAT6 (A7)", "In Conduit, 295 ft Max."],
   chain: [{ kind: "outlet", label: "Data Outlet (by others)", within: "JB" }, ...surgeToCamera(20)],
   noteHeading: "LPR Mounting (Verkada):",
   notes: [
@@ -112,6 +119,7 @@ export const EDC_Q3 = pole("Q3", "Verkada License Plate Camera – Pole", {
     "Keep plates within 115 ft (35 m); up to three lanes at speeds to 80 mph.",
     "Do not face east or west along the horizon (sun glare). No overhang in front of the IR.",
     "Add a context camera for a wide view; LPR mode turns off people and vehicle analytics.",
+    SHORT_COPPER_POLE,
   ],
 });
 
@@ -143,7 +151,7 @@ export const EDC_S1: TypicalSpec = {
     { items: [448, 449], by: [0.221, -0.235] },
     { items: [241, 242], by: [0.221, -0.014] },
   ],
-  notes: { heading: S1_BASE.notes!.heading, paragraphs: [...S1_BASE.notes!.paragraphs, PTZ_POE] },
+  notes: { heading: S1_BASE.notes!.heading, paragraphs: [...S1_BASE.notes!.paragraphs, PTZ_POE, SHORT_COPPER_POLE] },
   // Under the key list, clear of the elevation (O2's one note line has no room under it).
   sceneNotesAt: [0.4286, 3.75],
 };

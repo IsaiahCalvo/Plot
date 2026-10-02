@@ -41,6 +41,17 @@ export function drawEnds(spec: TypicalSpec, plan: AvPlan, spans: Span[], ports: 
     const p = ports.get(portKey(s, st.part))!;
     if (p.jack || !s.cable.conductors.length) {
       if (p.jack && p.jack !== "cord") pen.prims.push(...cordPlug(p.jack, x, plugTop + PLUG.h / 2, true));
+      // A cord with no conductors of its own that lands on a screw (X7's 12 VDC barrel cord on the fuse block's V4+):
+      // carry it on down to that terminal, so it never stops short in the air (audit 2, 2026-10-02).
+      const pin = !p.jack && st.lands[0] ? pinOf(plan, st.part, st.lands[0]) : undefined;
+      if (pin !== undefined) {
+        const lead = leadDevice(st.part);
+        const from = opens(st.part) ? b.leadCab : b.cab;
+        const turn = lead ? b.leadFanEnd : b.fanEnd;
+        const w = WEIGHT.cable;
+        if (Math.abs(pin - x) < 1e-6) pen.seg(s.id, x, from, x, b.devTop, w);
+        else pen.path(s.id, [[x, from], [x, turn], [pin, turn], [pin, b.devTop]], w);
+      }
       continue;
     }
     const part = partById(spec, st.part);

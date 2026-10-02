@@ -1,7 +1,7 @@
 import { sameBuilding } from "../closets.ts";
 import { U } from "./riser-geom.ts";
 import { textWidth, wrapLabel } from "./riser-items.ts";
-import type { RiserClosetInfo, RiserGroup, RiserModel } from "./riser-model.ts";
+import type { RiserClosetInfo, RiserGroup, RiserModel, DirectRun } from "./riser-model.ts";
 
 /**
  * Floor bands, Schneider's anatomy, in u (riser-geom.ts). A band per floor,
@@ -27,7 +27,8 @@ export type ColumnGeom = {
 };
 
 export type GroupRow = { readonly group: RiserGroup; readonly lines: readonly string[]; readonly h: number };
-export type StackItem = { readonly lines: readonly string[]; readonly side: string; readonly w: number; readonly h: number };
+/** `direct`: gear a non-data run lands on (the LENS cabinet, the amplifier), fed straight off the closet's feed, not from the patch panel. */
+export type StackItem = { readonly lines: readonly string[]; readonly side: string; readonly w: number; readonly h: number; readonly direct?: DirectRun };
 export type ClosetBox = { readonly info: RiserClosetInfo; readonly stack: readonly StackItem[]; readonly w: number; readonly h: number };
 export type BandColumn = { readonly left: readonly GroupRow[]; readonly right: readonly GroupRow[]; readonly box: ClosetBox | null };
 export type Band = { readonly building: string; readonly floor: number; readonly cols: readonly BandColumn[]; readonly h: number };
@@ -49,6 +50,12 @@ export function stackItem(content: string): StackItem {
   return { lines, side: code ? inner : "", w, h: Math.max(U.itemH, lines.length * U.linePitch + 6) };
 }
 
+/** A non-data run's gear as a stack item: its words, boxed when the gear is in this closet. */
+function directItem(run: DirectRun): StackItem {
+  const w = Math.max(U.itemW, ...run.lines.map((one) => widthU(one) + 2));
+  return { lines: run.lines, side: "", w, h: Math.max(U.itemH, run.lines.length * U.linePitch + 6), direct: run };
+}
+
 function stackWidth(stack: readonly StackItem[]): number {
   return Math.max(U.itemW, ...stack.map((item) => item.w + (item.side ? widthU(item.side) + 2 : 0)));
 }
@@ -59,7 +66,7 @@ export function headOffset(stack: readonly StackItem[], f: number): number {
 }
 
 export function closetBoxSize(info: RiserClosetInfo, f: number): { w: number; h: number; stack: StackItem[] } {
-  const stack = info.closet.contents.map(stackItem);
+  const stack = [...info.closet.contents.map(stackItem), ...(info.direct ?? []).map(directItem)];
   const heads = info.headEnd.length;
   const top = heads > 0 ? U.stackTopHead : U.stackTop;
   const stackH = stack.reduce((sum, item, index) => sum + item.h + (index > 0 ? U.stackGap : 0), 0);

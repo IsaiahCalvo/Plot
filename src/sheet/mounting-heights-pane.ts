@@ -1,5 +1,5 @@
 import type { PlotDocument } from "../document/model.ts";
-import { HEIGHT_KINDS, jobMount, mountWords, REF_WORDS, type HeightKind } from "../document/mounting-heights.ts";
+import { HEIGHT_KINDS, jobMount, mountWords, refWords, type HeightKind } from "../document/mounting-heights.ts";
 import { typicalHeightReport } from "../document/height-words.ts";
 import { typicalWiring } from "../document/typical-gen-input.ts";
 import { typicalCode, type Typical } from "../document/typicals.ts";
@@ -33,12 +33,12 @@ function heightRow(document: PlotDocument, item: HeightKind, edit: boolean): str
   const facts = [used.length ? `In ${used.join(", ")}` : "Not in this job", changed ? `default ${item.mount.heightIn} in` : ""].filter(Boolean).join(" · ");
   const value = String(mount.heightIn);
   const reset = changed
-    ? `<button type="button" class="p-btn is-icon is-small" data-ty-height-reset="${item.kind}" aria-label="${esc(`Put the ${item.name} back on ${mountWords(item.mount)}`)}" title="Back to the default" ${edit ? "" : "disabled"}>${icon("undo", 12)}</button>`
+    ? `<button type="button" class="p-btn is-icon is-small" data-ty-height-reset="${item.kind}" aria-label="${esc(`Put the ${item.name} back on ${mountWords(item.mount, item.to)}`)}" title="Back to the default" ${edit ? "" : "disabled"}>${icon("undo", 12)}</button>`
     : "";
   return `<div class="ty-height-row${changed ? " is-changed" : ""}">
       <span class="ty-name"><span class="ty-height-name">${esc(cap(item.name))}</span><span class="ty-facts">${esc(facts)}</span></span>
-      <label class="pp-input ty-height-in"><input type="text" inputmode="decimal" ${edit ? "" : "readonly"} data-ty-key="height-${item.kind}" data-ty-height="${item.kind}" value="${esc(value)}" data-was="${esc(value)}" aria-label="${esc(`${cap(item.name)} height in inches ${REF_WORDS[mount.ref]}`)}" autocomplete="off" /></label>
-      <span class="ty-height-ref">in ${esc(REF_WORDS[mount.ref])}</span>
+      <label class="pp-input ty-height-in"><input type="text" inputmode="decimal" ${edit ? "" : "readonly"} data-ty-key="height-${item.kind}" data-ty-height="${item.kind}" value="${esc(value)}" data-was="${esc(value)}" aria-label="${esc(`${cap(item.name)} height in inches ${refWords(item, mount.ref)}`)}" autocomplete="off" /></label>
+      <span class="ty-height-ref">in ${esc(refWords(item, mount.ref))}</span>
       ${reset}
     </div>`;
 }

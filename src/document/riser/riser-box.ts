@@ -49,7 +49,8 @@ export function drawClosetBox(u: Units, box: ClosetBox, x: number, y: number, f:
   const centers: { x: number; y: number; w: number; h: number }[] = [];
   box.stack.forEach((item, index) => {
     if (index > 0) sy += U.stackGap;
-    out.push({ kind: "box", x: u.x(sx), y: u.x(sy), w: u.x(item.w), h: u.x(item.h), widthPt: u.pt(U.boxW), trace });
+    // Gear in another closet (strobes to the LENS cabinet in the MDF) is words only, no box.
+    if (!item.direct || item.direct.here) out.push({ kind: "box", x: u.x(sx), y: u.x(sy), w: u.x(item.w), h: u.x(item.h), widthPt: u.pt(U.boxW), trace });
     const first = sy + item.h / 2 - ((item.lines.length - 1) * U.linePitch) / 2 + 1.8;
     item.lines.forEach((one, at) => out.push(text(u.x(sx + item.w / 2), u.x(first + at * U.linePitch), one, { size: u.pt(U.textPt), anchor: "middle", trace })));
     if (item.side) out.push(text(u.x(sx + item.w + 1), u.x(sy + item.h - 2), item.side, { size: u.pt(U.textPt), trace }));
@@ -57,7 +58,7 @@ export function drawClosetBox(u: Units, box: ClosetBox, x: number, y: number, f:
     sy += item.h;
   });
   // The patch cords between the first two parts, as C01 runs them from PP to SW.
-  const [a, b] = centers;
+  const [a, b] = centers.filter((_, i) => !box.stack[i]?.direct);
   if (a && b) {
     const cx = a.x + a.w / 2;
     const cy = (a.y + a.h + b.y) / 2;
@@ -72,6 +73,17 @@ export function drawClosetBox(u: Units, box: ClosetBox, x: number, y: number, f:
   }
   const pp = centers[0] ?? { x: sx, y: y + U.stackTop, w: U.itemW, h: U.itemH };
   const ppY = pp.y + pp.h / 2;
+  // Non-data runs leave the feed before the patch panel and land on their own gear, each with its code (ruling 2026-10-02).
+  const forkX = x + (sx - x) * 0.45;
+  box.stack.forEach((item, index) => {
+    const at = centers[index];
+    if (!item.direct || !at) return;
+    const cy = at.y + at.h / 2;
+    out.push(roundedPath([[u.x(forkX), u.x(ppY)], [u.x(forkX), u.x(cy)], [u.x(at.x), u.x(cy)]], u.x(U.bend / 2), lw, trace));
+    const tx = forkX + (at.x - forkX) * 0.55;
+    out.push(tick(u, tx, cy, false, trace));
+    out.push(...codeLabel(u, tx, cy, item.direct.code, "left", trace));
+  });
   const hx = x + headOffset(box.stack, f);
   let right = { x: x + box.w, y: ppY };
   heads.forEach((head, index) => {

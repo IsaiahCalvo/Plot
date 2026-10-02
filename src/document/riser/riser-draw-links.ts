@@ -7,6 +7,7 @@ import { U, type Units } from "./riser-geom.ts";
 import { line, roundedPath, text, type RiserItem, type RiserTrace } from "./riser-items.ts";
 import type { RiserPage } from "./riser-pages.ts";
 import { cableCountText, floorName } from "./riser-words.ts";
+import { patched } from "./riser-model.ts";
 
 /**
  * The cables on a building Sheet, C01's way. Each group's branch runs from a
@@ -139,9 +140,14 @@ function feedItems(input: DrawInput, page: BuildingPage, trunk: Trunk, where: Pl
   if (turn) points.push([u.x(trunk.x), u.x(y + 2 * turn)]);
   points.push([u.x(trunk.x), u.x(y)], [u.x(anchor.x), u.x(y)]);
   const out: RiserItem[] = [roundedPath(points, u.x(U.bend), u.pt(U.lineW), trace)];
-  const count = cableCountText(info.bundles[trunk.side], input.cableTypes);
+  // Past the fork only the data runs go on to the patch panel; strobe and speaker runs have their own ticks (ruling 2026-10-02).
+  const codeOf = (id: string) => input.cableTypes.find((type) => type.id === id)?.code ?? "";
+  const bundle = trunk.side === "left" && info.direct?.length ? info.bundles.left.filter((item) => patched(codeOf(item.cableTypeId))) : info.bundles[trunk.side];
+  const count = cableCountText(bundle, input.cableTypes);
   // Room for "(15) A1" between the box's edge and the tick, as C01 leaves room for "(8) A1".
-  const tx = trunk.side === "left" ? Math.min(box.x + Math.max(U.feedTick * page.columns[trunk.col]!.f, widthU(count) + U.codeGap + 4), anchor.x - 5) : box.x + box.w + 24;
+  const tx0 = trunk.side === "left" ? Math.min(box.x + Math.max(U.feedTick * page.columns[trunk.col]!.f, widthU(count) + U.codeGap + 4), anchor.x - 5) : box.x + box.w + 24;
+  // With a fork (riser-box.ts, at 45% of the way in), the data tick sits past it.
+  const tx = trunk.side === "left" && info.direct?.length ? Math.min(Math.max(tx0, box.x + (anchor.x - box.x) * 0.45 + 6), anchor.x - 5) : tx0;
   // A row level with the feed carries the code itself: one tick on one cable, as Galaxy's door run.
   // (C01 keeps both on the left: "A1 (Typ.)" on the row and "(8) A1" inside the box.)
   const level = trunk.side === "right" && trunk.rows.some((row) => Math.abs(row.y - y) < 0.5);
@@ -184,13 +190,23 @@ export function drawLinks(input: DrawInput, page: BuildingPage, where: Placed): 
 /** One note per run of nearby lines at an edge: the same words say it once. */
 function edgeNotes(u: Units, notes: readonly EdgeNote[], where: Placed): RiserItem[] {
   const out: RiserItem[] = [];
-  const kept: { x: number; top: boolean; lines: string[] }[] = [];
+  const kept: { x: number; top: boolean; notes: (readonly string[])[] }[] = [];
   for (const note of [...notes].sort((a, b) => a.x - b.x)) {
     const near = kept.find((one) => one.top === note.top && Math.abs(one.x - note.x) < 60);
-    if (near) {
-      for (const one of note.lines) if (!near.lines.includes(one)) near.lines.push(one);
-    } else kept.push({ x: note.x, top: note.top, lines: [...note.lines] });
+    if (!near) kept.push({ x: note.x, top: note.top, notes: [note.lines] });
+    else if (!near.notes.some((one) => one.join("|") === note.lines.join("|"))) near.notes.push(note.lines);
   }
-  for (const note of kept) out.push(...continuation(u, note.x, note.top, note.top ? TOP_EDGE_U : bottomEdgeU(where), note.lines));
+  for (const note of kept) {
+    // Two different notes on one line each, so both fit above the slash and none runs into it (audit 2, 2026-10-02).
+    const lines = note.notes.length === 1 ? note.notes[0]! : [...new Set(note.notes.map(oneLine))];
+    out.push(...continuation(u, note.x, note.top, note.top ? TOP_EDGE_U : bottomEdgeU(where), lines));
+  }
   return out;
+}
+
+/** "To 5th Floor", "(See C03", "for Continuation)" as "To 5th Floor (See C03)". */
+export function oneLine(lines: readonly string[]): string {
+  const see = lines.find((one) => one.startsWith("(See "));
+  const head = lines.filter((one) => !one.startsWith("(See ") && one !== "for Continuation)").join(" ");
+  return see ? `${head} ${see.endsWith(")") ? see : `${see})`}` : head;
 }
