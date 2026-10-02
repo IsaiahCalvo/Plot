@@ -20,6 +20,7 @@ import { formatRunLength, formatSpan, parseSpan } from "../sheet/wall-units.ts";
 import { symbolPanelBody } from "../sheet/symbol-panel.ts";
 import { textBackgroundRowHtml, underlaySectionHtml } from "./underlay-panel.ts";
 import { deviceLinksSection, linkResetAction, linkSelectAction } from "../sheet/typical-fields.ts";
+import { viewConeClickAction, viewConeFieldAction, viewConeSection, viewConeSelectAction } from "../sheet/view-cone-panel.ts";
 
 /**
  * The right panel's property grid, on Rayon's measured layout: 28 px rows on a
@@ -245,6 +246,7 @@ function deviceBody(document: PlotDocument, deviceId: string): string {
     ${section("modify", "Modify", modifyRows)}
     ${section("properties", "Properties", propertyRows)}
     ${deviceLinksSection(document, device)}
+    ${viewConeSection(document, device)}
     ${networkSection(document, device)}
     ${deleteRow()}`;
 }
@@ -442,6 +444,12 @@ function onFoldClick(event: MouseEvent): void {
   const resetEdit = reset && canEdit() ? linkResetAction(reset) : null;
   if (resetEdit) {
     panelAction.peek()?.(resetEdit.action, resetEdit.done);
+    return;
+  }
+  const coneShow = event.target instanceof Element ? event.target.closest<HTMLElement>("[data-cone-show]") : null;
+  const coneEdit = coneShow && canEdit() ? viewConeClickAction(coneShow) : null;
+  if (coneEdit) {
+    panelAction.peek()?.(coneEdit.action, coneEdit.done);
     return;
   }
   const give = event.target instanceof Element ? event.target.closest<HTMLElement>("[data-pp-project-size]") : null;
@@ -692,6 +700,9 @@ function onSelectChange(field: HTMLSelectElement, send: (action: PlotAction, don
     }
   } else if (field.dataset.ppBlock !== undefined && field.dataset.deviceId) {
     send({ type: "editScheduleField", deviceId: field.dataset.deviceId, field: "type", value: field.value }, "Block changed");
+  } else if (field.dataset.conePurpose !== undefined) {
+    const edit = viewConeSelectAction(field);
+    if (edit) send(edit.action, edit.done);
   } else if (field.dataset.linkSelect) {
     const edit = linkSelectAction(field);
     if (edit) send(edit.action, edit.done);
@@ -729,6 +740,9 @@ function actionFor(field: PanelField): Edit | string | null {
   const shapeId = field.dataset.shapeIdEdit ?? "";
   const sheetId = (document.querySelector("[data-desk]") as HTMLElement | null)?.dataset.sheetId ?? "";
   switch (edit) {
+    case "cone-heading":
+    case "cone-zoom":
+      return field instanceof HTMLInputElement ? viewConeFieldAction(field) : null;
     case "device-cable":
       // Blank is a choice too: this Device takes no cable on this job.
       return { action: { type: "setDeviceLinkText", deviceId, field: "cable", text: field.value }, done: field.value.trim() ? "Cable set" : "Cable left blank" };

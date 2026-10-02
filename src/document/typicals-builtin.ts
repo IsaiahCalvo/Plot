@@ -3,7 +3,7 @@ import type { CableSpec } from "./device-links.ts";
 import { SE011_A1_IMAGE, SE011_N1_IMAGE } from "./typical-seed-images.ts";
 import { TYPICALS_LIBRARY_KIND, type TypicalsLibrary } from "./typicals-library.ts";
 import { emptyOperation, type Typical, type TypicalPart } from "./typicals.ts";
-import { BUILTIN_A2, BUILTIN_A5, builtinLibraryParts } from "./typicals-builtin-wiring.ts";
+import { BUILTIN_A2, BUILTIN_A3, BUILTIN_A5, builtinLibraryParts } from "./typicals-builtin-wiring.ts";
 import { DOOR_A1 } from "./typical-gen/presets/door-a1.ts";
 import { CAMERA_N1 } from "./typical-gen/presets/camera-n1.ts";
 import { BUILTIN_AV } from "./typicals-builtin-av.ts";
@@ -107,7 +107,7 @@ export function builtinTypicalsLibrary(): TypicalsLibrary {
   return {
     kind: TYPICALS_LIBRARY_KIND,
     version: 1,
-    typicals: [BUILTIN_A1, BUILTIN_A2, BUILTIN_A5, BUILTIN_C1, BUILTIN_M4, BUILTIN_N1, ...BUILTIN_AV],
+    typicals: [BUILTIN_A1, BUILTIN_A2, BUILTIN_A3, BUILTIN_A5, BUILTIN_C1, BUILTIN_M4, BUILTIN_N1, ...BUILTIN_AV],
     parts: builtinLibraryParts(),
     cableTypes: defaultCableTypes(),
     updatedAt: "",

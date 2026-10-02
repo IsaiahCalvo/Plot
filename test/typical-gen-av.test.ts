@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { adaProblem, drawingToSvg, findCollisions, findCrossings, generateTypical, type TypicalSpec } from "../src/document/typical-gen/index.ts";
 import { AV_TYPICALS, V1, V10, V3, V4, V5, V9 } from "../src/document/typical-gen/presets/av-index.ts";
-import { T725_TAPS, tapLands } from "../src/document/typical-gen/presets/av-parts.ts";
+import { BR_TAPS, tapLands } from "../src/document/typical-gen/presets/av-parts.ts";
 import { AV_REVIEW } from "../scripts/typical-gen/review-av-regions.mjs";
 
 /** AV / paging typicals (family V): collisions, heights, looped 70 V lines, junction boxes, vector only, review set. */
@@ -10,10 +10,17 @@ const CASES: [string, TypicalSpec][] = AV_TYPICALS.map((t) => [t.code, t]);
 const texts = (spec: TypicalSpec, tag: string) => generateTypical(spec).drawing.prims.filter((p) => p.t === "text" && p.tag === tag).map((p) => (p.t === "text" ? p.s : ""));
 
 describe("AV typicals", () => {
-  it.each(CASES)("%s: no collisions and no crossing wires", (_, spec) => {
+  it.each(CASES)("%s: no collisions, no hops, and wires cross only plainly on straight runs inside a dashed box", (_, spec) => {
     const t = generateTypical(spec);
     expect(findCollisions(t.drawing)).toEqual([]);
-    expect(findCrossings(t.wiring.segments)).toEqual([]);
+    expect(t.drawing.prims.some((p) => p.tag === "hop")).toBe(false);
+    // SE-011 M3: plain crossings on straight runs inside the Junction Box (or the rack), fans onto screws clean.
+    // The one exception is V4's N–GND jumper over the +VS wire on the siren's own board (open question for Isaiah).
+    const boxes = t.wiring.prims.filter((p) => p.t === "rect" && p.tag === "junctionBox");
+    const inBox = (x: number, y: number) => boxes.some((b) => b.t === "rect" && x > b.x && x < b.x + b.w && y > b.y && y < b.y + b.h);
+    const at = (a: { x1: number; y1: number; x2: number }, b: { x1: number; y1: number; x2: number; y2: number }): [number, number] => (a.x1 === a.x2 ? [a.x1, b.y1] : [b.x1, a.y1]);
+    const bad = findCrossings(t.wiring.segments).filter(([a, b]) => !/^J\d/.test(a.net) && !/^J\d/.test(b.net) && !inBox(...at(a, b)));
+    expect(bad).toEqual([]);
   });
 
   it.each(CASES)("%s: every height is legal (ADA reach and protrusion, NFPA 72 strobe lens) and nothing collides", (_, spec) => {
@@ -22,7 +29,8 @@ describe("AV typicals", () => {
     for (const p of spec.parts) {
       if (p.slot === "ceiling" || p.role === "remote") continue;
       expect(adaProblem(p, t.aff[p.id]!), `${spec.code} ${p.id}`).toBeNull();
-      if (p.kind === "strobe") expect(t.aff[p.id]! - 2.4).toBeGreaterThanOrEqual(80), expect(t.aff[p.id]! + 2.4).toBeLessThanOrEqual(96);
+      const lens = (p.codeBand?.spanIn ?? 0) / 2;
+      if (p.kind === "strobe") expect(lens).toBeGreaterThan(0), expect(t.aff[p.id]! - lens).toBeGreaterThanOrEqual(80), expect(t.aff[p.id]! + lens).toBeLessThanOrEqual(96);
       if (p.slot === "wall" && p.size.d > 4 && !p.art) expect(t.aff[p.id]! - p.size.h / 2).toBeGreaterThanOrEqual(80);
       if (p.operable) expect(t.aff[p.id]!).toBeLessThanOrEqual(48);
     }
@@ -36,10 +44,21 @@ describe("AV typicals", () => {
     expect(spec.font).toBe("arial");
   });
 
-  it.each(CASES)("%s: every device in the wiring sits in a dashed box, and nothing is spliced outside one", (_, spec) => {
+  it.each(CASES)("%s: every field device hangs below its Junction Box (head-end in its rack), and nothing is spliced outside a box", (_, spec) => {
     const t = generateTypical(spec);
     const boxes = t.drawing.prims.filter((p) => p.t === "rect" && p.tag === "junctionBox");
     expect(boxes.length).toBeGreaterThan(0);
+    // The dashed box is what the sections show the cable ending in: a wall box, a ceiling speaker's back can, the siren's signal box, a rack.
+    const want: Record<string, string[]> = { V1: ["Back Can"], V4: ["Equipment Rack, Source End", "Signal Box"], V7: ["Junction Box"], V9: ["Junction Box", "Back Can"], V10: ["Equipment Rack, Source End", "Equipment Rack, Far End"] };
+    expect(new Set(texts(spec, "jbLabel"))).toEqual(new Set(want[spec.code] ?? ["Junction Box"]));
+    for (const d of t.drawing.prims.filter((p) => p.t === "rect" && p.tag?.startsWith("device:"))) {
+      if (d.t !== "rect") continue;
+      const part = spec.parts.find((q) => `device:${q.id}` === d.tag);
+      if (!part) continue; // the telecom outlet or patch panel drawn in a box
+      const rack = part.within && spec.parts.find((q) => q.id === part.within)?.role === "enclosure";
+      const over = boxes.some((b) => b.t === "rect" && b.x < d.x + d.w && d.x < b.x + b.w && (rack ? b.y < d.y && b.y + b.h > d.y + d.h : b.y + b.h < d.y));
+      expect(over, `${spec.code} ${part.id}`).toBe(true);
+    }
     for (const d of t.drawing.prims.filter((p) => p.tag === "dot")) {
       if (d.t !== "circle") continue;
       expect(boxes.some((b) => b.t === "rect" && d.cx > b.x && d.cx < b.x + b.w && d.cy > b.y && d.cy < b.y + b.h), `${spec.code} dot at ${d.cx},${d.cy}`).toBe(true);
@@ -72,11 +91,11 @@ describe("70 V speaker line", () => {
     expect(texts(V1, "deviceName").filter((s) => s.startsWith("Tap: "))).toEqual(["Tap: 1 W @ 70 V", "Tap: 2 W @ 70 V", "Tap: 1/2 W @ 70 V"]);
   });
 
-  it("the T725 strip shows its 25 V and 70 V taps", () => {
-    const words = T725_TAPS.map((t) => t.text ?? t.name);
-    expect(words).toContain("COM");
-    for (const w of ["25V 4W", "25V 2W", "25V 1W", "70V 1/2W", "70V 1/4W", "70V 1/8W"]) expect(words).toContain(w);
-    expect(words).toContain("70V 4W, 25V 1/2W");
+  it("the BR strip is labeled as Bogen specifies (4, 2, 1, 1/2, 1/4, 1/8 W and COM), and a speaker shows only the tap and COM it uses", () => {
+    expect(BR_TAPS.map((t) => t.name)).toEqual(["4W", "2W", "1W", "1/2W", "1/4W", "1/8W", "COM"]);
+    expect(texts(V1, "terminalName")).toEqual(["1W", "COM", "2W", "COM", "1/2W", "COM"]);
+    // Loop on the screws: no splice dot anywhere in V1.
+    expect(generateTypical(V1).drawing.prims.some((p) => p.tag === "dot")).toBe(false);
   });
 
   it("V3: the SPT15A's screws are 1 and 2, and the tap is a 70 V selector position", () => {
@@ -90,18 +109,39 @@ describe("70 V speaker line", () => {
 });
 
 describe("head-end", () => {
-  it("V10: the MVP130BG's FXS/FXO is a modular cord into the UTI1, whose PAGE ONLY T and R feed the TPU60B's TEL", () => {
+  it("V10: Bogen's MVP130BG pair: UTI1 PAGE ONLY onto the source MVP130BG, the far-end MVP130BG onto the TPU60B's TEL; the clip shown and decided", () => {
+    const po = V10.avLines!.find((l) => l.cable === "PO")!;
+    expect(po.from).toEqual({ part: "UTI1", lands: ["PO T", "PO R"] });
+    expect(po.drops[0]).toEqual({ part: "MVP", lands: ["FXS/FXO", "FXS/FXO"] });
     const cord = V10.avLines!.find((l) => l.cable === "CORD")!;
-    expect(cord.from).toEqual({ part: "MVP", lands: ["FXS/FXO"] });
-    expect(cord.drops[0]!.lands).toEqual(["TRUNK"]);
-    const u4 = V10.avLines!.find((l) => l.cable === "U4")!;
-    expect(u4.drops[0]!.lands).toEqual(["TEL T", "TEL R"]);
-    expect(V10.avLines!.some((l) => l.from?.lands.includes("GND"))).toBe(true);
+    expect(cord.from!.part).toBe("MVP2");
+    expect(cord.from!.lands[0]).toBe("FXS/FXO");
+    expect(cord.drops[0]).toEqual({ part: "AMP", lands: ["TEL T", "TEL R"] });
+    expect(V10.parts.find((p) => p.id === "MVP2")!.keyAs).toBe("MVP");
+    // No undefined SIP phone system: the UTI1 takes the telephone system's trunk or page port.
+    expect(V10.cables.map((c) => c.home ?? "").join(" ")).not.toMatch(/SIP/);
+    expect(V10.avLines!.find((l) => l.cable === "TEL")!.drops[0]).toEqual({ part: "UTI1", lands: ["TP"] });
+    // Tone trigger: Red on TN, Black on C.
+    expect(V10.avLines!.find((l) => l.cable === "U3A")!.drops[0]!.lands).toEqual(["TN", "C"]);
+    expect(generateTypical(V10).drawing.prims.some((p) => p.tag === "shortingClip")).toBe(true);
+    expect(texts(V10, "clipName")).toEqual(["Shorting Clip"]);
+    expect(V10.notes!.paragraphs.join(" ")).toMatch(/shorting clip between COM and GND in place/);
+    expect(texts(V10, "jackName")).toEqual(expect.arrayContaining(["COMMAND"]));
+    expect(texts(V10, "stripName")).toEqual(expect.arrayContaining(["AUX CONTACT", "TONES", "TEL"]));
+    expect(V10.avLines!.some((l) => l.from?.part === "UTI1" && l.from.lands.includes("AC"))).toBe(true);
   });
 
-  it("V4: the siren is switched by the UTI1 AUX contact on its own 24 VDC, drawn in the head-end", () => {
-    expect(texts(V4, "terminalName")).toEqual(expect.arrayContaining(["N.C.", "COM", "N.O.", "+", "−"]));
-    expect(V4.jumpers).toEqual([{ a: { part: "UTI1", terminal: "PM+" }, b: { part: "UTI1", terminal: "AUXCOM" } }]);
+  it("V4: a named siren on its own power, started by the UTI1 AUX dry contact on the tone trigger only, never on a voice page", () => {
+    const siren = V4.parts.find((p) => p.kind === "siren")!;
+    expect(siren.productId).toBe("Edwards 5530M-24N5");
+    expect(V4.avLines![0]!.from).toEqual({ part: "UTI1", lands: ["AUXCOM", "NO"] });
+    expect(V4.avLines![0]!.drops[0]!.lands).toEqual(["IN4", "+VS"]);
+    expect(V4.jumpers).toEqual([{ a: { part: "SIR", terminal: "N" }, b: { part: "SIR", terminal: "GND" } }]);
+    expect(V4.notes!.paragraphs.join(" ")).toMatch(/tone trigger event only/);
+    expect(V4.notes!.paragraphs.join(" ")).toMatch(/Tone Follow Contact/);
+    // Edwards Figure 4: 120 VAC spliced to the two black leads and earth ground to green/yellow, in the signal box.
+    expect(V4.avLines!.find((l) => l.cable === "PWR")!.drops[0]!.lands).toEqual(["L1", "L2", "EG"]);
+    expect(V4.operation!.paragraphs.join(" ")).toMatch(/Voice pages do not sound the siren/);
   });
 });
 
@@ -127,6 +167,29 @@ describe("AV in the built-in Typicals library", () => {
       expect(spec.title).toMatch(/^Paging Type V\d+ Detail$/);
       expect(findCollisions(generateTypical(spec).drawing)).toEqual([]);
     }
+  });
+});
+
+describe("AV re-audit 3 fixes", () => {
+  it("V1, V2, V3, V9: every conductor fanned onto a looped device is named (four words per device)", () => {
+    for (const spec of [V1, V3, V9, AV_TYPICALS.find((t) => t.code === "V2")!]) {
+      const t = generateTypical(spec);
+      const words = t.wiring.prims.filter((p) => p.t === "text" && p.tag === "color").map((p) => (p.t === "text" ? p.s : ""));
+      expect(words.filter((w) => w === "Red").length).toBeGreaterThanOrEqual(2);
+      expect(words.filter((w) => w === "Black").length).toBeGreaterThanOrEqual(2);
+    }
+  });
+  it("V3: the horn's screws reach its transformer through the tap selector, and the secondary its driver", () => {
+    const prims = generateTypical(V3).wiring.prims;
+    expect(prims.filter((p) => p.tag === "art:lead").length).toBe(4);
+    expect(prims.some((p) => p.tag === "art:transformer")).toBe(true);
+    expect(prims.filter((p) => p.tag === "art:selector").length).toBeGreaterThanOrEqual(2);
+  });
+  it("V10: the UTI1 interface, its switches and GND STRT are stated", () => {
+    const n = V10.notes!.paragraphs.join(" ");
+    expect(n).toMatch(/loop start trunk port/);
+    expect(n).toMatch(/GS\/LS to LS, TRUNK\/STATION to TRUNK/);
+    expect(n).toMatch(/GND STRT .* leave it unconnected/);
   });
 });
 

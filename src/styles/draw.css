@@ -1058,3 +1058,54 @@
   border-radius: 50%;
   box-shadow: 0 0 0 2px var(--paper);
 }
+
+/* Camera view cones (sheet/view-cone-layer.ts): a pale fan in the View cones
+   Layer's color over the Underlay, under walls, Shapes and Devices. The turn
+   handle at the picked cone's tip sits over everything. */
+.view-cone-layer,
+.view-cone-handles {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  pointer-events: none;
+}
+
+.view-cone-layer {
+  z-index: 2;
+}
+
+.view-cone-handles {
+  z-index: 7;
+}
+
+.view-cone {
+  fill: var(--cone);
+  fill-opacity: 0.16;
+  stroke: var(--cone);
+  stroke-opacity: 0.55;
+  stroke-width: 1;
+  vector-effect: non-scaling-stroke;
+}
+
+.view-cone.is-picked {
+  fill-opacity: 0.24;
+  stroke-opacity: 0.9;
+}
+
+.view-cone-aim {
+  stroke: var(--select);
+  stroke-width: 1;
+  stroke-dasharray: 4 3;
+  vector-effect: non-scaling-stroke;
+}
+
+.view-cone-handles .view-cone-handle {
+  pointer-events: auto;
+  cursor: grab;
+}
+
+.view-cone-handles .view-cone-handle:active {
+  cursor: grabbing;
+}

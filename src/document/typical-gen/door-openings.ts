@@ -1,4 +1,4 @@
-import { WEIGHT, pt, type Prim } from "./geometry.ts";
+import { WEIGHT, pt, type PathSeg, type Prim } from "./geometry.ts";
 import { placeSymbol } from "./symbols/index.ts";
 import { edges, openingOf, px, py, type DoorView } from "./door-view.ts";
 
@@ -35,7 +35,8 @@ export function drawOpening(v: DoorView, withLever: boolean, leverIn: number): P
   const leaves: [number, number][] = kind === "pair" || kind === "slider" ? [[v.openL, mid], [mid, v.openR]] : [[v.openL, v.openR]];
   if (kind === "pair") {
     // Meeting stiles under a flat astragal.
-    out.push(line(mid - ASTRAGAL_IN / 2, 0, mid - ASTRAGAL_IN / 2, top), line(mid + ASTRAGAL_IN / 2, 0, mid + ASTRAGAL_IN / 2, top));
+    if (ctx.astragal === false) out.push(line(mid, 0, mid, top));
+    else out.push(line(mid - ASTRAGAL_IN / 2, 0, mid - ASTRAGAL_IN / 2, top), line(mid + ASTRAGAL_IN / 2, 0, mid + ASTRAGAL_IN / 2, top));
     if (withLever) out.push(...lever("active"), ...lever("inactive"));
   } else if (kind === "slider") {
     out.push(line(mid, 0, mid, top));
@@ -50,7 +51,7 @@ export function drawOpening(v: DoorView, withLever: boolean, leverIn: number): P
   } else if (withLever) {
     out.push(...lever("active"));
   }
-  if (ctx.glass || kind === "slider") for (const [a, b] of leaves) out.push(...lite(a, b, top, kind === "slider" ? 3 : 4.5, rect, line));
+  if (ctx.glass || kind === "slider") for (const [a, b] of leaves) out.push(...lite(a, b, top, line));
   return out;
 }
 
@@ -64,23 +65,45 @@ export function crashBar(v: DoorView, leaf: "active" | "inactive", affIn: number
   return { t: "poly", pts: [[x0, y0], [x0, y1], [x1, y1], [x1, y0]], closed: true, w: WEIGHT.thin, tag: "crashBar" };
 }
 
-/** A glass lite in a leaf: storefront stiles and rails, Schneider's two pairs of hatch strokes. */
-function lite(x0: number, x1: number, top: number, stile: number, rect: Pen, line: Pen): Prim[] {
-  const l = x0 + stile;
-  const r = x1 - stile;
-  const b = 10;
-  const t = top - stile;
-  const out = [rect(l, b, r, t)];
-  const s = Math.min(6, (r - l) / 4);
-  for (const k of [0, 1.5]) {
-    out.push(line(r - s - k - 2, t - 2 - k, r - 2 - k, t - s - 2 - k));
-    out.push(line(l + 2 + k, b + s + 2 + k, l + s + 2 + k, b + 2 + k));
+/**
+ * A glass leaf as SE-011 SEC-L07 G1 draws it: no inner leaf outline, a top
+ * rail 6 in under the head (y 94.5 on page 87) and a bottom rail 6.4 in off the floor, and
+ * Schneider's three hatch strokes at the upper left and the lower right
+ * (measured in points on the 72 pt door, here in real inches: x 4/3 of a point).
+ */
+function lite(x0: number, x1: number, top: number, line: Pen): Prim[] {
+  const k = 4 / 3;
+  const tl = (a: number, b: number, c: number, d: number) => line(x0 + a * k, top - b * k, x0 + c * k, top - d * k);
+  const br = (a: number, b: number, c: number, d: number) => line(x1 + a * k, b * k, x1 + c * k, d * k);
+  return [
+    line(x0, top - 6, x1, top - 6),
+    line(x0, 6.4, x1, 6.4),
+    tl(5.07, 7.31, 1.69, 10.12), tl(7.21, 10.12, 3.83, 12.94), tl(7.32, 7.87, 1.69, 12.32),
+    br(-5.62, 11.81, -9, 9), br(-3.48, 9, -6.86, 6.19), br(-3.37, 11.25, -9, 6.81),
+  ];
+}
+
+/** SE-011 SEC-L03 B4's mesh: a pattern of bars filling the opening, cut at its edges, no leaf outline (page 83). */
+function patternMesh(v: DoorView, grid: { pitch: number; bar: number; dx: number; dxEntry?: number }): Prim[] {
+  const x0 = px(v, v.openL);
+  const x1 = px(v, v.openR);
+  const y0 = py(v, v.ctx.heightIn);
+  const y1 = v.floorY;
+  const bar = (x: number, y: number, w: number, h: number): Prim => ({ t: "rect", x, y, w, h, sw: 0, fill: "#000", tag: "mesh" });
+  const out: Prim[] = [];
+  const dx = v.face === "entry" ? (grid.dxEntry ?? grid.dx) : grid.dx;
+  for (let x = x0 - pt(dx); x < x1; x += pt(grid.pitch)) {
+    const a = Math.max(x, x0);
+    const b = Math.min(x + pt(grid.bar), x1);
+    if (b > a) out.push(bar(a, y0, b - a, y1 - y0));
   }
+  for (let y = y0; y < y1; y += pt(grid.pitch)) out.push(bar(x0, y, x1 - x0, Math.min(pt(grid.bar), y1 - y)));
   return out;
 }
 
-/** Cage door mesh: sixteen rows high, square cells, inside a 1-1/2 in leaf frame (SE-011 SEC-L03 B4). */
+/** Cage door mesh: SE-011 B4's pattern when the context has one, else sixteen rows of square cells inside a 1-1/2 in leaf frame. */
 function mesh(v: DoorView, line: Pen): Prim[] {
+  if (v.ctx.mesh) return patternMesh(v, v.ctx.mesh);
   const top = v.ctx.heightIn;
   const f = 1.5;
   const out: Prim[] = [line(v.openL + f, f, v.openR - f, f), line(v.openL + f, top - f, v.openR - f, top - f), line(v.openL + f, f, v.openL + f, top - f), line(v.openR - f, f, v.openR - f, top - f)];
@@ -88,6 +111,55 @@ function mesh(v: DoorView, line: Pen): Prim[] {
   for (let x = v.openL + f + step; x < v.openR - f - step / 4; x += step) out.push(line(x, f, x, top - f));
   for (let k = 1; k < 16; k++) out.push(line(v.openL + f, f + k * step, v.openR - f, f + k * step));
   return out;
+}
+
+/**
+ * Door hardware drawn at the lock height, as SE-011 draws it (points on its
+ * 72 pt door, real inches here): plate (B4: a 3.38 x 6.75 pt trim plate
+ * 1.68 pt in from the latch edge, cylinder near its top), pull (G1 entry: a
+ * 1.12 pt bar 3.38 to 4.5 pt off the latch edge, 18 to 94.5 in), bar (G1 exit:
+ * a closed L, down the hinge stile then across to the latch at the lock height).
+ */
+export function drawTrim(v: DoorView, kind: string, lockIn: number): Prim[] {
+  if (kind === "none" || kind === "lever") return [];
+  const { hinge, latch, latchSign } = edges(v);
+  const k = 4 / 3;
+  if (kind === "plate") {
+    const xEdge = px(v, latch) - latchSign * pt(1.68);
+    const x = latchSign > 0 ? xEdge - pt(3.38) : xEdge;
+    const y = py(v, lockIn) - pt(3.375);
+    return [
+      { t: "rect", x, y, w: pt(3.38), h: pt(6.75), sw: WEIGHT.thin, fill: "#fff", tag: "trim" },
+      { t: "circle", cx: x + pt(1.69), cy: y + pt(1.87), r: pt(0.85), sw: WEIGHT.thin, tag: "trim" },
+    ];
+  }
+  if (kind === "pull") {
+    // SE-011 G1 (page 87): a white 1.12 pt bar, 3.38 to 4.5 pt off the latch edge (147.37-148.49 against 151.87).
+    const a = px(v, latch - latchSign * 3.38 * k);
+    const b = px(v, latch - latchSign * 4.5 * k);
+    return [{ t: "rect", x: Math.min(a, b), y: py(v, 94.5), w: Math.abs(b - a), h: py(v, 18) - py(v, 94.5), sw: WEIGHT.thin, fill: "#fff", tag: "trim" }];
+  }
+  // bar (SE-011 G1 exit, page 87): one closed outline 1.12 pt wide, 3.23 pt in from the hinge edge, from 1.97 pt under
+  // the head down to the lock height, bending (3.75 and 2.41 pt radii) to run to 3.24 pt short of the latch edge, where
+  // a cap closes it. White inside, so the glass rail breaks around it as on the page.
+  const d = latchSign; // from the hinge edge into the leaf
+  const xo = px(v, hinge) + d * pt(3.23);
+  const xi = xo + d * pt(1.12);
+  const yTop = py(v, v.ctx.heightIn) + pt(1.97);
+  const yo = py(v, lockIn) + pt(1.12);
+  const yi = py(v, lockIn);
+  const end = px(v, latch) - d * pt(3.24);
+  const ro = pt(3.75);
+  const ri = pt(2.41);
+  const c = 0.5523;
+  const segs: PathSeg[] = [
+    ["M", xi, yTop], ["L", xo, yTop], ["L", xo, yo - ro],
+    ["C", xo, yo - ro + c * ro, xo + d * (ro - c * ro), yo, xo + d * ro, yo],
+    ["L", end, yo], ["L", end, yi], ["L", xi + d * ri, yi],
+    ["C", xi + d * (ri - c * ri), yi, xi, yi - ri + c * ri, xi, yi - ri],
+    ["Z"],
+  ];
+  return [{ t: "path", segs, w: WEIGHT.thin, fill: "#fff", tag: "trim" }];
 }
 
 /** Two pedestal cabinets either side of the lane, glass barrier wings into it. */

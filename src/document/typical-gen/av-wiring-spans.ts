@@ -8,8 +8,8 @@ import type { AvLine, CableSpec, Terminal, TypicalSpec } from "./types.ts";
  * a home run from the top (or a device it starts from) into its first device,
  * then a cable from each device to the next, the way speakers are looped in
  * and out on their own terminals (Bogen's parallel drawing), never spliced in
- * free air. A line can end in words ("To Next Speaker"), or rise from a device
- * to words at the top ("To Zone Speakers").
+ * free air. A line that goes on ("To Next Speaker") or starts at a device
+ * ("To Zone Speakers") rises to its words at the top, as a home run does.
  */
 
 export interface Stop {
@@ -21,9 +21,11 @@ export interface Span {
   id: string;
   line: number;
   cable: CableSpec;
-  kind: "home" | "link" | "end" | "open";
+  kind: "home" | "link" | "open";
   from?: Stop;
   to?: Stop;
+  /** Words at the top of an open run ("To Next Speaker", "To Zone Speakers"). */
+  words?: string;
 }
 
 /** Where one line meets one device: the cable comes in at xIn and leaves at xOut. */
@@ -51,11 +53,13 @@ export function spansOf(spec: TypicalSpec): Span[] {
   (spec.avLines ?? []).forEach((l, li) => {
     const cable = cableOf(spec, l);
     const stops: Stop[] = [...(l.from ? [l.from] : []), ...l.drops];
-    const add = (kind: Span["kind"], from?: Stop, to?: Stop) => out.push({ id: `${cable.id}-${out.length}`, line: li, cable, kind, ...(from ? { from } : {}), ...(to ? { to } : {}) });
-    if (!l.from) add("home", undefined, stops[0]);
+    const add = (kind: Span["kind"], from?: Stop, to?: Stop, words?: string) =>
+      out.push({ id: `${cable.id}-${out.length}`, line: li, cable, kind, ...(from ? { from } : {}), ...(to ? { to } : {}), ...(words ? { words } : {}) });
+    if (!l.from) add("home", undefined, stops[0], cable.home);
     for (let i = 0; i + 1 < stops.length; i++) add("link", stops[i], stops[i + 1]);
-    if (l.end) add("end", stops[stops.length - 1]);
-    else if (l.from && !l.drops.length) add("open", l.from);
+    // The line goes on to the next device: it rises to the top like a home run, with its words and label box (SE-011's open ends).
+    if (l.end) add("open", stops[stops.length - 1], undefined, l.end);
+    else if (l.from && !l.drops.length) add("open", l.from, undefined, cable.home);
   });
   return out;
 }
@@ -79,8 +83,8 @@ export function portsOf(spec: TypicalSpec, plan: AvPlan, spans: Span[]): Map<str
       const mine = spans.filter((s) => s.line === li);
       const inbound = mine.some((s) => s.to?.part === st.part);
       const outbound = mine.some((s) => s.from?.part === st.part);
-      const through = cable.conductors.length > 0 && inbound && outbound;
-      const jack = cable.conductors.length ? undefined : terminalOf(spec, st.part, names[0]!)?.jack;
+      const jack = terminalOf(spec, st.part, names[0]!)?.jack;
+      const through = cable.conductors.length > 0 && !jack && inbound && outbound;
       ports.set(`${li}:${st.part}`, { xIn: through ? col - THROUGH : col, xOut: through ? col + THROUGH : col, lo: Math.min(...xs), hi: Math.max(...xs), ...(jack ? { jack } : {}) });
     }
   });

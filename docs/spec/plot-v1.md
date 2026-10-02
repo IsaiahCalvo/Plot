@@ -181,7 +181,7 @@ Cover sheet authoring, Key sheet authoring, drawing list, risers, typicals, rack
 
 - Day-one user is Isaiah only.
 - Version 2 is Visio import. Keep Blocks as masters so that work has a place to land.
-- Schneider PDFs stay out of the repo. Pointer: `docs/reference/schneider/README.md`. Primary local file is SE-011 in Downloads.
+- Schneider reference PDFs are in `references/schneider/`. Start with SE-011. Pointer: `docs/reference/schneider/README.md`.
 - Three planning rounds are in this spec: the first map (paper, title block, Devices, Excel, file), the authoring cluster (tools, zoom, scale, snap, layers, erase), and the daily-job cluster (image Underlay, 15 degree Shift snap, movable Notes, Issue to PDF, generate Schedules from placed Devices). That is enough to describe Isaiah's floor-plan day and how a set leaves the machine. It is not AutoCAD or Visio as products.
 - Still later: the CAD catalog (offset, fillet, hatch, ortho, grid, Block-from-selection, dimensions), cover and Key Sheets, Visio import (version 2), and the rest of a site-config workbook (enterprise servers, passwords, the Network VLAN plan). Device VLAN on the Patching Schedule is in version 1.
 - RCH evidence: Field Devices held 353 rows, mostly cameras tagged `C-SC-01`, `C-1-01`. IP Devices had Switch / Port Number / Patch Panel Port / VLAN / IP / mask / gateway / MAC on the same device row. The Patching Schedule is that network slice, one table for every patched Device.

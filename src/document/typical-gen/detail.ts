@@ -1,10 +1,11 @@
-import { TEXT, bounds, getBodyFace, pt, setBodyFace, shift, wrap, type Drawing, type Face, type Prim } from "./geometry.ts";
+import { TEXT, bounds, getBodyFace, pt, setBodyFace, shift, textWidth, wrap, type Drawing, type Face, type Prim } from "./geometry.ts";
 import { resolveHeights, type Conflict, type Move } from "./heights.ts";
 import { doorElevations } from "./door-elevation.ts";
 import { ceilingSection } from "./ceiling-view.ts";
 import { avViews } from "./av-view.ts";
 import { avWiringDiagram } from "./av-wiring.ts";
 import { keyList, notesBlock } from "./annotate.ts";
+import { formatHeight } from "./parts.ts";
 import { wiringDiagram, type WiringOut } from "./wiring.ts";
 import { chainWiring } from "./camera-wiring.ts";
 import { findCrossings } from "./check.ts";
@@ -74,7 +75,10 @@ function build(spec: TypicalSpec, options: DetailOptions): TypicalOut {
   // A title wider than the column wraps (550 Madison's "Camera Type N2: ... – Pendant Wall/Column Mount" runs two lines).
   const titleLines = wrap(spec.title, TEXT.title, W - pt(16), { font: "arial", bold: true });
   const titleDrop = (titleLines.length - 1) * pt(11.95);
-  const prims: Prim[] = titleLines.map((s, k) => ({ t: "text", x: W / 2, y: pt(12.58) + k * pt(11.95), s, size: TEXT.title, anchor: "middle", bold: true, font: "arial", tag: "title" }));
+  const prims: Prim[] =
+    spec.context.kind === "door" && titleLines.length === 1
+      ? doorTitle(spec, W)
+      : titleLines.map((s, k) => ({ t: "text", x: W / 2, y: pt(12.58) + k * pt(11.95), s, size: TEXT.title, anchor: "middle", bold: true, font: "arial", tag: "title" }));
   let notesY: number;
   let notesX: number;
   if (spec.context.kind === "door") {
@@ -82,10 +86,13 @@ function build(spec: TypicalSpec, options: DetailOptions): TypicalOut {
     const ex = pt(20.5);
     const ey = pt(50) - elev.ceilingY + titleDrop; // ceiling line 50 pt under the column top (lower under a two-line title)
     prims.push(...shift(elev.prims, ex, ey));
-    const keys = keyList(spec, ex + elev.viewsRight + pt(4.5), ey + elev.ceilingY + pt(21.37));
+    const at = spec.layout?.keysAt;
+    const kr = spec.layout?.keysRow ?? [7.875, 5.625];
+    const keys = at ? keyList(spec, pt(at[0]), pt(at[1]) + titleDrop, pt(spec.layout?.keysWidth ?? 78), pt(kr[0]), pt(kr[1])) : keyList(spec, ex + elev.viewsRight + pt(4.5), ey + elev.ceilingY + pt(21.37));
     prims.push(...keys.prims);
-    notesY = ey + elev.floorY + pt(26.52);
-    notesX = pt(34.02);
+    const nat = spec.layout?.notesAt;
+    notesY = nat ? pt(nat[1]) + titleDrop : ey + elev.floorY + pt(26.52);
+    notesX = nat ? pt(nat[0]) : pt(34.02);
   } else if (spec.context.kind === "av") {
     // AV (V family): views side by side, centred; keys and notes under them, left aligned.
     const av = avViews(spec, spec.context, heights.aff);
@@ -113,7 +120,10 @@ function build(spec: TypicalSpec, options: DetailOptions): TypicalOut {
     notesY = o.lastBaseline + pt(18);
   }
   if (spec.notes) {
-    const n = notesBlock(spec.notes.heading, spec.notes.paragraphs, notesX, notesY, spec.context.kind === "av" ? pt(420) : pt(245));
+    const width = spec.layout?.notesWidth !== undefined ? pt(spec.layout.notesWidth) : spec.context.kind === "av" ? pt(420) : pt(245);
+    // An AV note can carry a part's mounting height as {ID} (SEC-M01 M3 gives the height in its note): it follows the job's heights.
+    const paragraphs = spec.context.kind === "av" ? spec.notes.paragraphs.map((t) => t.replace(/\{(\w+)\}/g, (m, id: string) => (heights.aff[id] === undefined ? m : formatHeight(heights.aff[id]!)))) : spec.notes.paragraphs;
+    const n = notesBlock(spec.notes.heading, paragraphs, notesX, notesY, width, spec.layout?.notesHeadingFont, spec.layout?.notesFont, spec.layout?.notesHyphenate);
     prims.push(...n.prims);
     y = n.lastBaseline;
   }
@@ -124,9 +134,12 @@ function build(spec: TypicalSpec, options: DetailOptions): TypicalOut {
   // does the same unless the notes run long, then keeps 30 pt between the last
   // note line and the top of the home-run words. The box sits on the column centre.
   const jb = wiring.junctionBox;
-  const dx = jb ? W / 2 - (jb.x + jb.w / 2) : (W - wb.w) / 2 - wb.x;
+  const jbLeft = spec.layout?.jbLeft;
+  const devicesLeft = spec.layout?.devicesLeft;
+  const firstBox = wiring.deviceBoxes[0]?.box;
+  const dx = jb ? (jbLeft !== undefined ? pt(jbLeft) - jb.x : W / 2 - (jb.x + jb.w / 2)) : devicesLeft !== undefined && firstBox ? pt(devicesLeft) - firstBox.x : (W - wb.w) / 2 - wb.x;
   const byText = y + pt(30) - 0.03; // wiring words top out 0.03 in under its origin
-  const dy = jb ? Math.max(pt(338) - jb.y, byText) : byText + pt(9.9);
+  const dy = jb ? Math.max(pt(338) - jb.y, byText) : devicesLeft !== undefined && wiring.jbTop !== undefined ? pt(338) - wiring.jbTop : byText + pt(9.9);
   prims.push(...shift(wiring.prims, dx, dy));
   const height = dy + wiring.height;
   // A wiring diagram wider than the column (many devices, wide boxes) must not
@@ -140,6 +153,27 @@ function build(spec: TypicalSpec, options: DetailOptions): TypicalOut {
     wiring,
     aff: heights.aff,
   };
+}
+
+/**
+ * A door title the way Schneider sets it: "Door Type A1" in Calibri Bold and
+ * " Layout and Wiring" in Arial Bold (or all Calibri Bold), one baseline,
+ * centred on the column unless the typical says where Schneider starts it.
+ */
+function doorTitle(spec: TypicalSpec, W: number): Prim[] {
+  const m = /^(.*?\bType \S+)(.*)$/.exec(spec.title);
+  const runs: { s: string; font: "calibri" | "arial" }[] =
+    spec.titleFont === "calibri" || !m || !m[2] ? [{ s: spec.title, font: "calibri" }] : [{ s: m[1]!, font: "calibri" }, { s: m[2]!, font: "arial" }];
+  const widths = runs.map((r) => textWidth(r.s, TEXT.title, { font: r.font, bold: true }));
+  let x = spec.titleAt !== undefined ? pt(spec.titleAt) : W / 2 - widths.reduce((a, b) => a + b, 0) / 2;
+  return runs.map((r, i) => {
+    // SVG drops a leading space, so the second run starts after it.
+    const lead = r.s.length - r.s.trimStart().length;
+    const dx = lead ? textWidth(r.s.slice(0, lead), TEXT.title, { font: r.font, bold: true }) : 0;
+    const p: Prim = { t: "text", x: x + dx, y: pt(12.58), s: r.s.trimStart(), size: TEXT.title, anchor: "start", bold: true, font: r.font, tag: "title" };
+    x += widths[i]!;
+    return p;
+  });
 }
 
 /** Left and right ink of a drawing, words measured with their real extent. */

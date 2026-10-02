@@ -1,5 +1,5 @@
 import { cableTypeIdFor } from "./cable-types.ts";
-import { CARD_READER_WIEGAND, DOOR_A1, DOOR_CONTACT, withWiegandReader } from "./typical-gen/presets/door-a1.ts";
+import { CARD_READER_WIEGAND, DOOR_A1, DOOR_A1_OSDP, DOOR_CONTACT, withWiegandReader } from "./typical-gen/presets/door-a1.ts";
 import { DOOR_STRIKE } from "./typical-gen/presets/door-strike.ts";
 import type { PartSpec, TypicalSpec } from "./typical-gen/types.ts";
 import type { LibraryPart } from "./typicals-library-parts.ts";
@@ -64,6 +64,35 @@ export const BUILTIN_A2: Typical = {
   pinned: false,
   library: { id: "lib-door-a2", version: 1 },
   wiring: { ...withWiegandReader(DOOR_A1), code: "A2", title: "Door Type A2 Layout and Wiring" },
+};
+
+/**
+ * EDC's copy of A1 with the 4-wire OSDP reader (HID Signo, Verkada AD34) and
+ * EDC's 3'-0" x 7'-0" door: the SE-011 reproduction with only the device
+ * swapped (Isaiah's ruling, 2026-10-01). The generator calls it A1-OSDP.
+ */
+export const BUILTIN_A3: Typical = {
+  id: "lib-door-a3",
+  kind: "door",
+  family: "A",
+  number: 3,
+  title: "Layout and Wiring",
+  subtitle: "Card Reader Door, OSDP Reader (A1 with EDC's reader)",
+  drawing: { kind: "none" },
+  parts: [
+    part(1, "Door Contact"),
+    part(2, "Card Reader, OSDP"),
+    part(3, "Electrified Mortise Lock with REX Switch", true),
+    part(4, "Electrified Power Transfer Hinge", true),
+    part(5, "Junction Box", true),
+  ],
+  operation: DOOR_OPERATION,
+  notes: ["Cable Label: xx-Floor Number, yy-Device Number."],
+  defaultCable: { kind: "list", items: [{ cableTypeId: cableTypeIdFor("L"), count: 1 }] },
+  cableLabelRule: "CR-D-xx-yy",
+  pinned: false,
+  library: { id: "lib-door-a3", version: 1 },
+  wiring: { ...DOOR_A1_OSDP, code: "A3", title: "Door Type A3 Layout and Wiring" },
 };
 
 export const BUILTIN_A5: Typical = {

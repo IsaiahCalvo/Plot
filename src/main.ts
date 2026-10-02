@@ -79,7 +79,9 @@ import { installManage } from "./sheet/manage-ui.ts";
 import { allSheets, drawingNumber, findSheet, TITLE_BLOCK_TEXT_FIELDS, viewportBoxInches, type TitleBlockTextField } from "./document/sheet.ts";
 import { validateJobFolderName, validatePlotName } from "./document/names.ts";
 import { plotPathForBoot } from "./document/boot-plot.ts";
-import { cameraFor, bindDesk, repaintShapeLayers, stashUnderlayGraphic, updateDeskLive } from "./sheet/desk.ts";
+import { cameraFor, bindDesk, layerZoomFor, repaintShapeLayers, stashUnderlayGraphic, updateDeskLive } from "./sheet/desk.ts";
+import { repaintViewCones } from "./sheet/view-cone-layer.ts";
+import { PX_PER_IN } from "./sheet/camera.ts";
 import { changedSlots, clearDirtySlots, onSlotPatched, patchSlots, splitSlots, type SplitPaint } from "./shell/paint-slots.ts";
 import { layoutDeviceTags } from "./sheet/device-tags.ts";
 import { adoptDeviceLayer, patchDeviceLayer } from "./sheet/device-layer.ts";
@@ -1205,6 +1207,18 @@ function bind(): void {
       },
       onResizeDevice: (deviceId, widthIn, heightIn) => {
         void resizeDevice(deviceId, widthIn, heightIn);
+      },
+      onTurnCamera: (deviceId, headingDeg) => {
+        if (!state.document) return;
+        try {
+          // Every frame of the turn writes; the release is the one undo step.
+          dragWrite(`drag:camera-turn:${deviceId}`, { type: "setDeviceView", deviceId, view: { headingDeg } }, "Turn camera");
+          saveSoon("Saved heading");
+          const sheet = state.selectedSheetId ? findSheet(state.document, state.selectedSheetId) : null;
+          if (sheet) repaintViewCones({ document: state.document, sheet, pxPerIn: PX_PER_IN, zoom: layerZoomFor(sheet.id) });
+        } catch (error) {
+          setStatus(error instanceof Error ? error.message : "Could not turn that camera", "error");
+        }
       },
       onMoveDevices: (deviceIds, dxIn, dyIn) => {
         void moveDevices(deviceIds, dxIn, dyIn);
