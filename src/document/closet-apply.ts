@@ -111,7 +111,7 @@ export function riserInStep<H extends ClosetHost>(before: ClosetHost, after: H):
   let cableTypes = after.cableTypes;
   if (main && fresh.length > 0) {
     cableTypes = withFiberCodes(cableTypes);
-    backbones = [...backbones, ...fresh.map((closet) => ({ id: `backbone-${closet.id}`, fromClosetId: closet.id, toClosetId: main.id, cables: defaultBackboneCables(cableTypes) }))];
+    backbones = [...backbones, ...fresh.map((closet) => ({ id: `backbone-${closet.id}`, fromClosetId: closet.id, toClosetId: main.id, cables: defaultBackboneCables(cableTypes, sameBuilding(main.building ?? "", closet.building ?? "")) }))];
   }
   const next: RiserData = { ...riser, ...(mainId ? { mainClosetId: mainId } : {}), backbones };
   if (!mainId) delete (next as { mainClosetId?: string }).mainClosetId;

@@ -32,8 +32,9 @@ describe("Verkada board fronts", () => {
     }
   });
 
-  it("find every panel landing of four A6 doors on an AC42", () => {
+  it("find every panel landing of four A6 doors on an AC43 (drawn with the AC42 front)", () => {
     const build = panelJob(panelJobDoc(4)).builds[0]!;
+    expect(build.boards[0]!.product.model).toMatch(/AC4[23]/);
     const art = VERKADA_BOARD_ART.AC42;
     const panels = build.landings.flatMap((l) => terminationRows(l).map((r) => r.panel)).filter((p) => p !== "Spare" && p !== "Not landed");
     expect(panels.length).toBeGreaterThan(30);

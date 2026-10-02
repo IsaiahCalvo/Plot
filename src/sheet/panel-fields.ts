@@ -13,7 +13,7 @@ import { ppKit } from "../shell/selection-panel.ts";
  * on, blank for the nearest). Both show where Plot put it on Section H.
  */
 
-export const MODEL_HINT = "AC42, AC62, LP1502, MonitorCast, LENS";
+export const MODEL_HINT = "AC43, AC62, LP1502, MonitorCast, LENS";
 
 export function panelSection(document: PlotDocument, device: Device): string {
   const { esc, row, section, stat, input } = ppKit;

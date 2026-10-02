@@ -395,7 +395,7 @@ export function drawDevices(page: PdfPageBuilder, document: TagDocument & { sten
     const p = device.placement;
     if (block) {
       // Color by default (EDC draws on colored aerials); black only when the job asks (Isaiah, 2026-10-02).
-      page.raw(figureOperators(block.figure, view.x + p.xIn, view.y + p.yIn, p.widthIn, p.heightIn, document.blackSymbols ? "black" : "own"));
+      page.raw(figureOperators(block.figure, view.x + p.xIn, view.y + p.yIn, p.widthIn, p.heightIn, document.blackSymbols ? "black" : "own", device.rotationDeg ?? 0));
     }
   }
   const bubbleIn = sheetBubbleIn(document, devices);

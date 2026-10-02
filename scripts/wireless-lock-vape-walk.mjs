@@ -82,8 +82,8 @@ await pass("desk-1440", { width: 1440, height: 900 }, async (ctx, page) => {
   await settle(page, 300);
   await ctx.shot(page, "c2-whole");
   const checks = [
-    ["W:E2#0", "c2-trace-power", (b) => b === "Access Control Panel + → E2 Red → Panel Interface Module POWER +"],
-    ["W:G2#0", "c2-trace-data-a", (b) => b === "Access Control Panel A → G2 White → Panel Interface Module TDA-"],
+    ["W:L1#2", "c2-trace-power", (b) => b === "Access Control Panel + → L1 Red → Panel Interface Module POWER +"],
+    ["W:L1#0", "c2-trace-data-a", (b) => b === "Access Control Panel A → L1 White → Panel Interface Module TDA-"],
   ];
   for (const [node, check, ok] of checks) {
     const hit = await clickWire(page, node);
@@ -123,10 +123,10 @@ await pass("phone-390", { width: 1280, height: 844, hasTouch: true, deviceScaleF
   await page.waitForTimeout(400);
   await page.tap("[data-terminal-editor] [data-te-view=whole]");
   await settle(page, 300);
-  await page.tap("[data-terminal-editor] [data-te-trace='W:G2#1']");
+  await page.tap("[data-terminal-editor] [data-te-trace='W:L1#1']");
   await settle(page, 300);
   const now = await facts(page);
-  ctx.report("c2-phone-trace-data-b", now.bar === "Access Control Panel B → G2 Green → Panel Interface Module RDB+", now);
+  ctx.report("c2-phone-trace-data-b", now.bar === "Access Control Panel B → L1 Green → Panel Interface Module RDB+", now);
   const o = await overflow(page);
   ctx.report("phone-fits", o.page <= 0 && (o.dialogRight ?? 1) <= 0, o);
   await ctx.shot(page, "c2-phone-trace");

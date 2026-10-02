@@ -50,8 +50,6 @@ const EDC_CABLES: readonly Seed[] = [
   ["E2", "18AWG – 2C", "Low Voltage Power, Discrete Wiring", "Belden", "6300FE"],
   ["F1", "16AWG – 2C", "Low Voltage Power (Intercom, Devices)", "Belden", "6200UE"],
   ["G1", "22AWG – 1P", "RS-485/422 Data, Audio", "Belden", "82761"],
-  // Any shielded twisted pair, no part number (Isaiah, 2026-10-02): the wireless lock PIM's RS-485 data.
-  ["G2", "22AWG – 1P, Shielded", "RS-485 Data (Wireless Lock PIM)", "", ""],
   ["G4", "22AWG – 1P, 18AWG – 2C", "Card Reader (OSDP)", "Remee", "725936"],
   ["J1", "18AWG – RG6/U", "Coax, Cellular Repeater / DAS", "", ""],
   // WilsonPro boosters are 50 ohm with N connectors: 1/2 in plenum coax (heliax) for the donor and indoor runs.
@@ -60,12 +58,13 @@ const EDC_CABLES: readonly Seed[] = [
   // EDC's "banana" cable (Isaiah, 2026-10-02): Prysmian CAROL, riser 4ERS1S by default, plenum 4EPL1S as the alternative.
   ["L", "L1, L2, L3, L4", "Access Control Card Reader Door (OSDP)", "Prysmian", "CAROL 4ERS1S (plenum: 4EPL1S)", "Riser, Indoor"],
   ["LW", "L5, L2, L3, L4", "Access Control Card Reader Door (Wiegand)", "Prysmian", "CAROL 4ERS1S (plenum: 4EPL1S)", "Riser, Indoor"],
-  ["L1", "22AWG – 1P, 18AWG – 2C", "Card Reader (OSDP, RS-485)", "Remee", "725936"],
+  // One composite cable, no part number (Isaiah, 2026-10-02): prints "18/2 + 22/2 twisted pair, shielded".
+  ["L1", "18AWG – 2C, 22AWG – 1P, Shielded", "Card Reader (OSDP, RS-485), Wireless Lock PIM", "", ""],
   ["L2", "22AWG – 4C", "Request to Exit", "Remee", "725224"],
   ["L3", "22AWG – 2C", "Door Contact", "Remee", "725220"],
   ["L4", "18AWG – 2C", "Door Lock", "Belden", "6300FE"],
   ["L5", "22AWG – 3P", "Card Reader (Wiegand)", "Belden", "6542FE"],
-  ["N1", "6 Strand, Multimode", "Fiber Optic Backbone", "", "", "Indoor / Outdoor"],
+  ["N1", "6 Strand, OM3 Multimode, Armored", "Fiber Optic Backbone", "", "", "Indoor / Outdoor"],
   ["N2", "6 Strand, Single Mode", "Fiber Optic Backbone", "", "", "Indoor / Outdoor"],
   // Paging (AV typicals, family V): not on SE-011. U is in no cable legend or
   // typical family of the four Schneider jobs or Elyon's AV set, so the codes

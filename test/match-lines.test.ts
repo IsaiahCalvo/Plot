@@ -4,6 +4,8 @@ import { applyAction, createProject, findSheet, parsePlot, renderIssuePdf, seria
 import { matchLineLabels, matchLineText, MATCH_LINE_WEIGHT_IN, parseMatchLineGeom, uprightAngleDeg, type MatchLineGeom } from "../src/document/match-lines.ts";
 import { defaultMatchTarget } from "../src/document/match-line-actions.ts";
 import { parseShape, rotateShapeOn } from "../src/document/shapes.ts";
+import { encodeUnderlayBytes } from "../src/document/underlay.ts";
+import { makePng } from "./underlay-fixtures.ts";
 
 /**
  * Match lines: a heavy dashed line with "MATCH LINE — SEE B02" at each end,
@@ -153,5 +155,26 @@ describe("the issued PDF", () => {
     const added = apply(doc, { type: "createSheet", section: "B", buildingFloor: 2 });
     expect(findSheet(added, "B2")).toBeDefined();
     expect(lineOf(added).targetSheetId).toBeNull();
+  });
+});
+
+describe("a match line's partner (Isaiah, 2026-10-02)", () => {
+  const plan = encodeUnderlayBytes(makePng({ width: 48, height: 32, r: 20, g: 90, b: 180 }));
+  const under = (sheetId: string): Action => ({ type: "placeUnderlay", sheetId, fileName: "plan.png", mimeType: "image/png", bytesBase64: plan, sourceWidth: 48, sourceHeight: 32 });
+  const shared = () => apply(createProject({ name: "Match" }), { type: "createSheet", section: "B", buildingFloor: 1 }, { type: "createSheet", section: "B", buildingFloor: 1 }, under("B1"), under("B2"));
+
+  it("draws itself on the other Sheet, pointing back, where both Sheets show the same plan", () => {
+    const doc = apply(shared(), { type: "nudgeUnderlay", sheetId: "B2", xIn: -4, yIn: 0 }, { type: "drawMatchLine", sheetId: "B1", a: P(10, 2), b: P(10, 12), targetSheetId: "B2" });
+    const partner = lineOf(doc, "B2");
+    expect(partner.targetSheetId).toBe("B1");
+    expect(partner.a.xIn).toBeCloseTo(6, 6);
+    expect(partner.b.xIn).toBeCloseTo(6, 6);
+    // Pointing it again adds no second partner.
+    const again = apply(doc, { type: "setMatchLineTarget", sheetId: "B1", shapeId: findSheet(doc, "B1")!.shapes.at(-1)!.id, targetSheetId: "B2" });
+    expect(findSheet(again, "B2")!.shapes.filter((s) => s.geom.kind === "matchline")).toHaveLength(1);
+  });
+
+  it("leaves the other Sheet alone when it shows another plan", () => {
+    expect(findSheet(twoPlans(), "B2")!.shapes.some((s) => s.geom.kind === "matchline")).toBe(false);
   });
 });

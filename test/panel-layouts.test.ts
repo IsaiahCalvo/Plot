@@ -1,19 +1,19 @@
 import { describe, expect, it } from "vitest";
 import { panelJob, powerBudget, landingWords } from "../src/document/panel-layout/index.ts";
 import { BUILTIN_A1 } from "../src/document/typicals-builtin.ts";
-import { BUILTIN_A6 } from "../src/document/typicals-builtin-verkada.ts";
+import { BUILTIN_A6, BUILTIN_A9 } from "../src/document/typicals-builtin-verkada.ts";
 import { panelJobDoc } from "./panel-job.ts";
 import { applyAction } from "../src/document/model.ts";
 
 describe("panel layouts come from the job's doors", () => {
-  it("lands four Verkada doors on one AC42, one door port each", () => {
+  it("lands four Verkada doors on one AC43, one door port each", () => {
     const job = panelJob(panelJobDoc(4));
     expect(job.builds).toHaveLength(1);
     const build = job.builds[0]!;
     expect(build.family).toBe("verkada");
-    expect(build.boards.map((b) => b.product.model)).toEqual(["AC42"]);
+    expect(build.boards.map((b) => b.product.model)).toEqual(["AC43"]);
     expect(build.landings.map((l) => l.port)).toEqual([1, 2, 3, 4]);
-    expect(landingWords(job, build.landings[1]!.door.id)).toBe(`${build.panel.tag}, AC42 Position A, Door 2`);
+    expect(landingWords(job, build.landings[1]!.door.id)).toBe(`${build.panel.tag}, AC43 Position A, Door 2`);
     expect(job.types.map((t) => t.letter)).toEqual(["A"]);
   });
 
@@ -23,8 +23,8 @@ describe("panel layouts come from the job's doors", () => {
     expect(texts.some((t) => /^Overload: .*12V AUX output feeds 4 devices, 260 mA in all/.test(t))).toBe(true);
   });
 
-  it("moves to two AC42s past four doors, an AC62 past eight, and a typed AC42 runs out of ports", () => {
-    expect(panelJob(panelJobDoc(6)).builds[0]!.boards.map((b) => `${b.product.model} ${b.position}`)).toEqual(["AC42 A", "AC42 B"]);
+  it("moves to two AC43s past four doors, an AC62 past eight, and a typed AC42 runs out of ports", () => {
+    expect(panelJob(panelJobDoc(6)).builds[0]!.boards.map((b) => `${b.product.model} ${b.position}`)).toEqual(["AC43 A", "AC43 B"]);
     expect(panelJob(panelJobDoc(9)).builds[0]!.boards.map((b) => b.product.model)).toEqual(["AC62"]);
     const fixed = panelJob(panelJobDoc(6, BUILTIN_A6, "AC42"));
     expect(fixed.findings.some((f) => /^No port: 2 doors/.test(f.text))).toBe(true);
@@ -100,5 +100,21 @@ describe("panel layouts hold up to mistakes", () => {
     const acp = doc.devices.find((d) => d.name.startsWith("ACP"))!;
     doc = act(doc, { type: "deleteDevice", deviceId: acp.id });
     expect(doc.sections.find((s) => s.letter === "H")!.sheets).toEqual([]);
+  });
+
+  it("gives each Verkada intercom door its own AC12, after the shared controllers (Isaiah, 2026-10-02)", () => {
+    const build = panelJob(panelJobDoc(3, BUILTIN_A9)).builds[0]!;
+    expect(build.boards.map((b) => b.product.model)).toEqual(["AC12", "AC12", "AC12"]);
+    expect(build.landings.every((l) => l.port === 1)).toBe(true);
+  });
+
+  it("defaults lock power to the Altronix AL600ULACM and takes LifeSafety Power when the Model names it", () => {
+    const altronix = panelJob(panelJobDoc(5, BUILTIN_A1)).builds[0]!;
+    expect(altronix.supplies.filter((s) => s.role === "lock").map((s) => s.product.model)).toEqual(["AL600ULACM"]);
+    expect(altronix.enclosure?.model).toBe("Trove2M2");
+    const lsp = panelJob(panelJobDoc(5, BUILTIN_A1, "LP1502 FPO")).builds[0]!;
+    expect(lsp.family).toBe("mercury");
+    expect(lsp.supplies.map((s) => s.product.model)).toEqual(["FPO250-M8", "FPO150-D8P"]);
+    expect(lsp.enclosure?.model).toBe("E8M2");
   });
 });

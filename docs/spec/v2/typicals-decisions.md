@@ -98,3 +98,18 @@ Isaiah's answers, round 1 (2026-10-02). What changed: `docs/ui/build-v4/ANSWERS-
 - 2026-10-02: The lock cable label stays "To Lock Power Supply".
 - 2026-10-02: Plan symbols print in color by default (EDC draws on colored aerials); black symbols are an option, off by default, for black-and-white plans.
 - 2026-10-02: An IDF's uplink defaults to one CAT6 to the school's existing switch; fiber only when EDC installs or replaces the backbone.
+
+Isaiah's answers, round 2 (2026-10-02). What changed: `docs/ui/build-v4/ANSWERS-ROUND-2.md`.
+
+- 2026-10-02: One paper size for the whole set, Arch D by default; 11 x 17 is a set-wide pick and each Sheet shrinks to fit (never per sheet type).
+- 2026-10-02: A latch-retraction exit device's own supply (Von Duprin PS914) is a per-door choice, on by default as Schneider draws it; Off puts its load on the main lock supply.
+- 2026-10-02: A riser Sheet holds all of a building's floors up to eight; past that, or when they do not fit, the floors split as evenly as they can (7: one Sheet, else 4 and 3), never one floor alone.
+- 2026-10-02: A room's area never prints.
+- 2026-10-02: A match line draws its partner on the Sheet it points to, pointing back, when both Sheets show the same plan.
+- 2026-10-02: Accepted as recommended: white-filled bubbles, a dragged tag stays put, Devices rotate with a Rotation field, a cable with no far end only warns, the newest Drawing List column gets a cloud, no blank revision columns, the Legend keeps its Typicals table, the Revision Log keeps "Reflects Changes Up To", each check print replaces the last, one riser look (SE-011), a camera's Ceiling Type stays blank until typed, and a speaker line lands on a numbered amplifier zone once amplifiers have zones.
+- 2026-10-02: Non-Verkada lock power defaults to the Altronix AL600ULACM; the Trove2M2 (Mercury) and LifeSafety Power FPO are the alternates.
+- 2026-10-02: Verkada controllers by doors per closet: 1, AC12; 2 to 4, AC43; 5 to 8, two AC43s; 9 to 16, AC62; each TD53 intercom door is its own controller (an AC12).
+- 2026-10-02: An IDF's wall rack defaults to a 12U Middle Atlantic EWR, closed and lockable; 6U, 18U and an existing rack by others are the options; it fills fiber box, cable manager, patch panel and switch pairs, then UPS.
+- 2026-10-02: An IDF's uplink is one CAT6 to the existing switch, port by owner IT, inside one building; between buildings or past 300 ft it is 6-strand OM3 armored multimode fiber (N1).
+- 2026-10-02: The wireless lock hub (PIM) takes one cable, not two: L1, an 18/2 for power and a 22/2 shielded twisted pair for data in one jacket, no part number ("18/2 + 22/2 twisted pair, shielded"); the G2 and E2 split is undone.
+- 2026-10-02: In the parts list, a cable with no part number leaves the maker blank, not "Any".

@@ -5,8 +5,8 @@ import type { RiserModel } from "./riser-model.ts";
 
 /**
  * Riser Sheets, Schneider's order: each building's floors cut into Sheets
- * bottom up (the first Sheet holds the lowest floors), a cut made where the
- * next band would not fit. The bands on a Sheet then share its height, as
+ * bottom up (the first Sheet holds the lowest floors), split evenly when
+ * they will not fit on one (riserFloorSplit). The bands on a Sheet then share its height, as
  * C01 gives each of its six floors the same 126 pt. A campus gets one more
  * Sheet first: the fiber between its buildings.
  */
@@ -41,20 +41,52 @@ export function riserKindTitle(model: Pick<RiserModel, "hidden">): string {
   return shown.length === 1 ? `${RISER_SYSTEM_LABELS[shown[0]!]} Riser` : "Security System Riser";
 }
 
-function packBottomUp(bands: readonly Band[], budget: number): Band[][] {
-  const pages: Band[][] = [];
-  let page: Band[] = [];
-  let used = 0;
-  for (const band of [...bands].reverse()) {
-    if (page.length > 0 && used + band.h > budget) {
-      pages.push(page.reverse());
-      page = [];
-      used = 0;
-    }
-    page.push(band);
-    used += band.h;
+/**
+ * Most floors on one riser Sheet (Isaiah, 2026-10-02): a building that fits
+ * prints whole on one Sheet up to this many floors; Columbia fits eight.
+ */
+export const RISER_FLOORS_MAX = 8;
+
+/** `n` floors cut into `sheets` groups as evenly as can be, bottom up: the lower Sheets take the extra floor. */
+export function evenFloorSplit(n: number, sheets: number): number[] {
+  const k = Math.max(1, Math.min(Math.floor(sheets), Math.max(n, 1)));
+  const base = Math.floor(n / k);
+  const extra = n - base * k;
+  return Array.from({ length: k }, (_, i) => base + (i < extra ? 1 : 0));
+}
+
+/**
+ * Floors per riser Sheet, bottom up. All floors on one Sheet when there are
+ * no more than `max` and their bands fit the height; past that, the fewest
+ * Sheets that fit, split as evenly as can be (7 floors: one Sheet, else 4 and
+ * 3, never 6 and 1). `heights` are the bands bottom up, in u.
+ */
+export function riserFloorSplit(heights: readonly number[], budget: number, max = RISER_FLOORS_MAX): number[] {
+  const n = heights.length;
+  if (n === 0) return [];
+  const fits = (sizes: readonly number[]): boolean => {
+    let at = 0;
+    return sizes.every((size) => {
+      const sum = heights.slice(at, at + size).reduce((s, h) => s + h, 0);
+      at += size;
+      return size === 1 || sum <= budget;
+    });
+  };
+  for (let k = Math.ceil(n / Math.max(1, max)); k <= n; k += 1) {
+    const sizes = evenFloorSplit(n, k);
+    if (fits(sizes)) return sizes;
   }
-  if (page.length > 0) pages.push(page.reverse());
+  return evenFloorSplit(n, n);
+}
+
+function packBottomUp(bands: readonly Band[], budget: number): Band[][] {
+  const bottomUp = [...bands].reverse();
+  const pages: Band[][] = [];
+  let at = 0;
+  for (const size of riserFloorSplit(bottomUp.map((band) => band.h), budget)) {
+    pages.push(bottomUp.slice(at, at + size).reverse());
+    at += size;
+  }
   return pages;
 }
 

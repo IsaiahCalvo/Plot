@@ -72,14 +72,13 @@ describe("the architecture prints gray", () => {
     expect(text).not.toMatch(/0\.631 0\.384 0\.027/);
   });
 
-  it("adds square feet only when the Sheet has a scale", () => {
+  it("never prints the area, even when the Sheet has a scale (Isaiah, 2026-10-02)", () => {
     const plain = wallScene(findSheet(room(), S)!).zones[0]!;
     expect(printRoomTagLines(plain).map((line) => line.text)).toEqual(["Office"]);
     const zone = wallScene(scaled(findSheet(room(), S)!)).zones[0]!;
-    const lines = printRoomTagLines(zone).map((line) => line.text);
-    expect(lines[0]).toBe("Office");
-    expect(lines.at(-1)).toMatch(/sq ft$/);
-    expect(ops(scaled(findSheet(room(), S)!))).toMatch(/sq ft\) Tj/);
+    expect(zone.area).toMatch(/sq ft$/);
+    expect(printRoomTagLines(zone).map((line) => line.text)).toEqual(["Office"]);
+    expect(ops(scaled(findSheet(room(), S)!))).not.toMatch(/sq ft\) Tj/);
   });
 });
 

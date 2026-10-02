@@ -5,7 +5,7 @@ export function panelNotes(build: PanelBuild): string[] {
   const notes: string[] = [];
   if (build.family === "verkada") {
     notes.push("Each Verkada controller comes as one sealed box: its board, power supply and battery are inside. Do not open it to add parts.");
-    notes.push("Leave 2 in clear on the left of each AC42 and AC62 so its door opens.");
+    notes.push("Leave 2 in clear on the left of each AC42, AC43 and AC62 so its door opens.");
     notes.push("Locks are wet: each door port's relay powers its lock at 12 VDC. Set the door's voltage switch to 12VDC.");
     if (build.supplies.length > 0) notes.push("Maglocks and other locks marked for a lock power supply land on the Altronix lock power supply beside the controller. Its fire alarm input releases them.");
     notes.push("Wire the fire alarm relay (by others) to the controller's FAI. On a fire alarm the controller cuts its wet lock power: fail-safe locks release, fail-secure strikes stay locked and the lever still lets people out. The AC12 has no FAI: put the relay's NC contact in series with the lock.");

@@ -132,9 +132,9 @@ function cableGroup(host: SetScheduleHost, devices: readonly Device[]): SetGroup
       const what = type ? `${type.application}, ${type.description}` : code === "TBD" ? "Cable not chosen yet" : "Not in this job's Cable Types";
       // Cable is bought by the foot: the Qty is feet once every run is measured.
       const qty = String(entry.runs);
-      // No part number: print its gauge and conductors ("22/2 twisted pair, shielded"), any maker.
+      // No part number: print its gauge and conductors ("22/2 twisted pair, shielded") and leave the maker blank (Isaiah, 2026-10-02).
       const part = type ? cablePartText(type) : "";
-      const maker = type ? (type.maker.trim() || (part ? "Any" : "TBD")) : "";
+      const maker = type ? (type.maker.trim() || (type.partNumber.trim() ? "TBD" : "")) : "";
       return { deviceIds: [...entry.ids], cells: [code, what, maker, type ? tbd(part, false) : "", qty, runsText(entry)] };
     });
   return { heading: "Cables", rows };

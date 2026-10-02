@@ -58,11 +58,13 @@ export function drawVerkada(ink: Ink, build: PanelBuild, key: Key, zone: { x: nu
 }
 
 /** Board front inside the box: centered across, this far down from the top, inches (the AC12 is the whole unit). */
-const TOP_IN: Record<string, number> = { AC12: 0, AC42: 1.0, AC62: 1.6 };
+const TOP_IN: Record<string, number> = { AC12: 0, AC42: 1.0, AC43: 1.0, AC62: 1.6 };
 
 function drawBoard(ink: Ink, build: PanelBuild, key: Key, board: PanelBuild["boards"][number], x: number, y: number, w: number, h: number, s: number): void {
   const p = board.product;
-  const art = VERKADA_BOARD_ART[p.model as keyof typeof VERKADA_BOARD_ART];
+  // Verkada's AC43 A&E download holds the AC42's chassis and door drawings and no board front of its own:
+  // the AC43 draws the AC42's front, its four-door successor with the same ports (to be confirmed).
+  const art = VERKADA_BOARD_ART[(p.model === "AC43" ? "AC42" : p.model) as keyof typeof VERKADA_BOARD_ART];
   ink.rect(x, y, w, h, W.frame);
   const words = [verkadaBoxTag(build, board), `${boardName(build, board)}: ${p.model}`];
   if (art) {
@@ -92,8 +94,8 @@ function drawBoard(ink: Ink, build: PanelBuild, key: Key, board: PanelBuild["boa
     ink.boxWords(x, y + h * 0.15, w, h * 0.35, words, PT.part);
     ink.balloon(x + w / 2, y + h * 0.58, key.of(p, " (board, power supply and battery inside)"));
   }
-  const battery = build.batteries.find((b) => b.maker === "Verkada" && (p.model === "AC42" ? b.ah < 10 : b.ah >= 10));
-  if (battery && p.model !== "AC12") {
+  const battery = p.model === "AC12" ? undefined : build.batteries.find((b) => b.maker === "Verkada" && (p.model === "AC62" ? b.ah >= 10 : b.ah < 10));
+  if (battery) {
     const bw = battery.w * s;
     const bh = battery.h * s;
     const bx = p.model === "AC62" ? x + w - bw - 0.15 : x + (w - bw) / 2;

@@ -175,7 +175,7 @@ import { resizeBlockOnSheetOn, resizeDeviceOn, resizeSheetByRatioOn } from "./re
 import { editShapeVertexOn, type VertexOp } from "./vertex-edit.ts";
 import { holdTouched, pullInsideFrame, type HoldMode } from "./frame-keep.ts";
 import { drawZoneDividerOn } from "./zone-divide.ts";
-import { drawMatchLineOn, setMatchLineTargetOn } from "./match-line-actions.ts";
+import { drawMatchLineOn, setMatchLineTargetOn, withMatchLinePartner } from "./match-line-actions.ts";
 import { packRevisions } from "./revisions.ts";
 import { applyWallEdit, drawWallsOn, drawZoneOn, refitZones, stretchJoinedWalls, type WallEdit } from "./wall-actions.ts";
 import { editSymbolOn, placeSymbolOn, type SymbolPatch } from "./symbol-actions.ts";
@@ -220,7 +220,7 @@ import { IssueError, validateIssueSet, type PrintScope } from "./print.ts";
 import { defaultCableTypes, parseCableTypes, type CableType } from "./cable-types.ts";
 import type { Typical } from "./typicals.ts";
 import { patchDeviceView, type DeviceViewPatch } from "./view-cone.ts";
-import { parseTagAt } from "./device.ts";
+import { normalRotation, parseTagAt } from "./device.ts";
 import { parseTypicals } from "./typicals-parse.ts";
 import { readyBlockDefault } from "./block-defaults.ts";
 import {
@@ -405,6 +405,8 @@ export type PlotDocument = {
    * draws on colored Google Earth images (Isaiah, 2026-10-02).
    */
   readonly blackSymbols?: true;
+  /** The set's one paper size (Isaiah, 2026-10-02): 11x17 for the whole set. Missing: Arch D. */
+  readonly printPaper?: "ansiB";
   /** Highest tag number ever given per Series and floor (tag-counters.ts). Missing is seeded from the Devices. */
   readonly tagCounters?: TagCounters;
   /** The Project's cable codes (A1, L, E2), seeded from the EDC list; the Legend prints them. */
@@ -444,6 +446,7 @@ export type PlotAction =
   | LinkAction
   | { readonly type: "renameProject"; readonly name: string }
   | { readonly type: "setSymbolStyle"; readonly symbolSizeIn?: number; readonly tagSizePt?: number; readonly blackSymbols?: boolean }
+  | { readonly type: "setPrintPaper"; readonly paper: "archD" | "ansiB" }
   | { readonly type: "useProjectSymbolSize"; readonly deviceIds: readonly string[] }
   | { readonly type: "createSheet"; readonly section: SectionLetter; readonly name?: string; readonly buildingFloor?: number }
   /** A new Sheet seeded with a starter system diagram he arranges by hand (riser decision 9; system-diagram.ts). */
@@ -513,6 +516,7 @@ export type PlotAction =
   | { readonly type: "setDeviceView"; readonly deviceId: string; readonly view: DeviceViewPatch }
   /** Pin a Device's tag where he dragged it, or null to let Plot place it again. */
   | { readonly type: "setDeviceTag"; readonly deviceIds: readonly string[]; readonly at: { readonly dxIn: number; readonly dyIn: number } | null }
+  | { readonly type: "setDeviceRotation"; readonly deviceIds: readonly string[]; readonly rotationDeg: number }
   | { readonly type: "moveDevices"; readonly sheetId: string; readonly deviceIds: readonly string[]; readonly dxIn: number; readonly dyIn: number; readonly pathwayIds?: readonly string[] }
   | { readonly type: "resizeBlockOnSheet"; readonly sheetId: string; readonly blockId: string; readonly widthIn: number; readonly heightIn: number }
   | { readonly type: "resizeSheetByRatio"; readonly sheetId: string; readonly ratio: number }
@@ -796,6 +800,17 @@ function updateSheet(document: PlotDocument, sheetId: string, next: Sheet, now?:
       sheets: section.sheets.map((sheet) => (sheet.id === sheetId ? next : sheet)),
     })),
   };
+}
+
+/** A match line's partner on the Sheet it points to, in the same undo step (match-line-actions.ts). */
+function withPartnerOf(document: PlotDocument, sheetId: string, shapeId: string, now?: Date): PlotDocument {
+  const from = findSheet(document, sheetId);
+  const shape = from?.shapes.find((item) => item.id === shapeId);
+  const targetId = shape?.geom.kind === "matchline" ? shape.geom.targetSheetId : null;
+  const target = targetId ? findSheet(document, targetId) : undefined;
+  if (!from || !shape || !target) return document;
+  const next = withMatchLinePartner(from, shape, target);
+  return next === target ? document : updateSheet(document, target.id, next, now);
 }
 
 function requireSheet(document: PlotDocument, sheetId: string): Sheet {
@@ -1788,6 +1803,12 @@ function applyActionCore(input: {
     }
   }
   switch (action.type) {
+    case "setPrintPaper": {
+      if (action.paper !== "archD" && action.paper !== "ansiB") throw new PlotDocumentError("Pick Arch D or 11x17");
+      if ((document.printPaper ?? "archD") === action.paper) return document;
+      const { printPaper: _was, ...rest } = document;
+      return { ...rest, ...(action.paper === "ansiB" ? { printPaper: "ansiB" as const } : {}), project: { ...document.project, updatedAt: nowIso(input.now) } };
+    }
     case "setSymbolStyle": {
       const symbolSizeIn = action.symbolSizeIn === undefined ? projectSymbolSizeIn(document) : wrapDeviceError(() => requireSymbolSize(action.symbolSizeIn!));
       const tagSizePt = action.tagSizePt === undefined ? projectTagPt(document) : wrapDeviceError(() => requireTagSize(action.tagSizePt!));
@@ -2107,6 +2128,19 @@ function applyActionCore(input: {
       const next: Device = view ? { ...rest, view } : rest;
       return withDevices(document, document.devices.map((item, i) => (i === at ? next : item)), input.now);
     }
+    case "setDeviceRotation": {
+      const deg = normalRotation(action.rotationDeg);
+      if (deg === null) throw new PlotDocumentError("Type the turn in degrees, like 90");
+      const ids = new Set(action.deviceIds);
+      let changed = false;
+      const devices = document.devices.map((device) => {
+        if (!ids.has(device.id) || (device.rotationDeg ?? 0) === deg) return device;
+        changed = true;
+        const { rotationDeg: _old, ...rest } = device;
+        return deg ? { ...rest, rotationDeg: deg } : rest;
+      });
+      return changed ? withDevices(document, devices, input.now) : document;
+    }
     case "setDeviceTag": {
       const ids = new Set(action.deviceIds);
       const at = action.at ? parseTagAt(action.at) : undefined;
@@ -2208,15 +2242,18 @@ function applyActionCore(input: {
       const next = updateSheet(document, action.sheetId, out.sheet, input.now);
       return out.devices === document.devices ? next : withDevices(next, out.devices, input.now);
     }
-    case "drawMatchLine":
-      return withSheetSelection(document, action.sheetId, input.now, (sheet) => ({ sheet: wrapDrawError(() => drawMatchLineOn(sheet, action)) }));
+    case "drawMatchLine": {
+      const drawn = withSheetSelection(document, action.sheetId, input.now, (sheet) => ({ sheet: wrapDrawError(() => drawMatchLineOn(sheet, action)) }));
+      return withPartnerOf(drawn, action.sheetId, requireSheet(drawn, action.sheetId).shapes.at(-1)?.id ?? "", input.now);
+    }
     case "setMatchLineTarget": {
       if (action.targetSheetId && !findSheet(document, action.targetSheetId)) {
         throw new PlotDocumentError("That Sheet is not in this Project");
       }
-      return withSheetSelection(document, action.sheetId, input.now, (sheet) => ({
+      const pointed = withSheetSelection(document, action.sheetId, input.now, (sheet) => ({
         sheet: wrapDrawError(() => setMatchLineTargetOn(sheet, action.shapeId, action.targetSheetId)),
       }));
+      return withPartnerOf(pointed, action.sheetId, action.shapeId, input.now);
     }
     case "placeSymbol":
       return withSheetSelection(document, action.sheetId, input.now, (sheet) => ({ sheet: wrapDrawError(() => placeSymbolOn(sheet, action)) }));
@@ -3017,6 +3054,7 @@ export function parsePlot(text: string): PlotDocument {
     })(),
     lastOpenSheetId: parseLastOpenSheetId(raw.lastOpenSheetId),
     ...parseSymbolStyle(raw, catalog.stencil, catalog.devices),
+    ...(raw.printPaper === "ansiB" ? { printPaper: "ansiB" as const } : {}),
     // A PLT from before the counter seeds it from its highest tag; a saved one is never lowered.
     tagCounters: raiseTagCounters(catalog.stencil, catalog.devices, parseTagCounters(raw.tagCounters)),
     // A PLT from before Typicals: the EDC cable list, no Typicals, tags in auto style.
