@@ -103,6 +103,8 @@ import { applyChromeState, bindAppFrame, closeOverlaidLeftPanel, closePhoneDrawe
 import { chromeState, openLeftPanel, setChromeState, toggleDrawRepeat, type DrawRepeat } from "./shell/chrome-state.ts";
 import { openCommandLine } from "./shell/command-line.ts";
 import { commandById, registerCommand, runCommand } from "./shell/command-registry.ts";
+import { enlargedPlanApply } from "./sheet/enlarged-plan-bind.ts";
+import { installEnlargedPlanCommand } from "./sheet/enlarged-plan-command.ts";
 import { CHROME_SURFACES } from "./shell/layout.ts";
 import { commandPrompt, finishDraw, isDrawTool, resetDrawSession, setSnapping, type DrawCommit, type DeskTool } from "./sheet/draw-ui.ts";
 import { nextMatchTarget } from "./sheet/match-line-panel.ts";
@@ -4747,6 +4749,19 @@ function provideSlots(): void {
   });
   currentDocument.provide(() => state.document);
   historyStep.provide((direction) => void (direction === "undo" ? undoStep() : redoStep()));
+  // Enlarged closet plans (G14): the command, and each change as one undo step.
+  installEnlargedPlanCommand();
+  enlargedPlanApply.provide((op, done) => {
+    if (!state.document || !state.selectedSheetId) return;
+    try {
+      state.document = applyTracked({ document: state.document, action: { type: "enlargedPlan", sheetId: state.selectedSheetId, ...op } });
+      render();
+      void persistOpen(done);
+    } catch (error) {
+      setStatus(error instanceof Error ? error.message : "Plot can't change that enlarged plan", "error");
+      render();
+    }
+  });
   registerCommand({
     id: "select-all",
     label: "Select all on this Sheet",
