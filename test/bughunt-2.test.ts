@@ -174,3 +174,11 @@ describe("the A9 intercom detail", () => {
     expect(row(surface)).not.toMatch(/flush/);
   });
 });
+
+describe("X1 tells the installer the same CAT6 limit Plot checks", () => {
+  it("says 295 ft, not 328 ft", () => {
+    const notes = (LENS_TYPICALS[0]!.notes?.paragraphs ?? []).join(" ");
+    expect(notes).toMatch(/295 ft/);
+    expect(notes).not.toMatch(/stop at 328/);
+  });
+});

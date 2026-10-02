@@ -27,7 +27,7 @@ export const LENS_X1: TypicalSpec = landed({
     heading: "Notes:",
     paragraphs: [
       "1. Lockdown buttons are PoE and need their own CAT6 run and switch port. Do not share the run or the port with cameras or access control.",
-      "2. CAT6 runs stop at 328 ft (100 m) from the switch.",
+      "2. CAT6 runs stop at 295 ft from the switch: the 328 ft (100 m) channel less the patch cords.",
       "3. Button shall be mounted {LDB} AFF to center of device, unless otherwise noted.",
     ],
   },
