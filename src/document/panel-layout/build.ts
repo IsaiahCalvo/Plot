@@ -66,7 +66,9 @@ const LETTERS = "ABCDEFGHIJKLMNOPQRSTUVWXYZ";
 
 /** Verkada when any door's typical is wired for a Verkada controller, AMAG for an AMAG one, else Mercury. */
 export function familyOfDoors(doors: readonly JobDoor[]): PanelFamily {
-  const says = (re: RegExp) => doors.some((door) => door.wiring?.parts.some((part) => re.test(`${part.productId} ${part.keyText ?? ""}`)) || re.test(door.typical?.subtitle ?? ""));
+  // "OSDP card reader (e.g. HID Signo, Verkada AD34)" names examples, not the maker: A5 is not a Verkada door.
+  const named = (words: string) => words.replace(/\(e\.g\.[^)]*\)/gi, "");
+  const says = (re: RegExp) => doors.some((door) => door.wiring?.parts.some((part) => re.test(named(`${part.productId} ${part.keyText ?? ""}`))) || re.test(door.typical?.subtitle ?? ""));
   return says(/verkada/i) ? "verkada" : says(/\bamag\b|m2150/i) ? "amag" : "mercury";
 }
 

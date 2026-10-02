@@ -7,6 +7,8 @@ import { specGaps } from "../src/document/spec-facts.ts";
 import { panelJob } from "../src/document/panel-layout/index.ts";
 import { modelProblems } from "../src/document/links/document.ts";
 import { cableTag } from "../src/document/links/resolve.ts";
+import { readFileSync } from "node:fs";
+import { sampleSchool } from "../scripts/demo/make-site-jobs.ts";
 import { typicalGenInput } from "../src/document/typical-gen-input.ts";
 import { applyWiringEdit } from "../src/document/typical-wiring-edit.ts";
 import { armTraceOnNextTool, isTraceMode, takeTraceArming } from "../src/sheet/draw-ui.ts";
@@ -180,5 +182,15 @@ describe("X1 tells the installer the same CAT6 limit Plot checks", () => {
     const notes = (LENS_TYPICALS[0]!.notes?.paragraphs ?? []).join(" ");
     expect(notes).toMatch(/295 ft/);
     expect(notes).not.toMatch(/stop at 328/);
+  });
+});
+
+describe("an A5 door is not a Verkada door", () => {
+  it("keeps the Sample School's panel Mercury, with the A9 intercom its own controller", () => {
+    const doc = sampleSchool(readFileSync("scripts/demo/demo-floor-plan.pdf"), readFileSync("scripts/demo/demo-aerial.png"));
+    const build = panelJob(doc).builds.find((b) => b.panel.tag === "ACP-1-01")!;
+    expect(build.family).toBe("mercury");
+    expect(build.landings.some((l) => l.door.name === "Main Entry" && l.board)).toBe(true);
+    expect(build.ownController.map((d) => d.lead.name)).toEqual(["IC-1-01"]);
   });
 });
