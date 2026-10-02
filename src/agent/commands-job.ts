@@ -3,7 +3,7 @@ import { readdirSync, statSync } from "node:fs";
 import { listPlotsInJobFolder } from "../document/files.ts";
 import { inspectPlot, renamePlot } from "../document/plot-store.ts";
 import { applyAction } from "../document/model.ts";
-import { existsSync, renameSync } from "node:fs";
+import { existsSync, rmSync } from "node:fs";
 import { journalPathFor } from "./journal.ts";
 import { issuePlot, inspectIssuePdf } from "../document/index.ts";
 import { plotFileName, resolveUnderRoot } from "../document/jobs-root.ts";
@@ -53,17 +53,15 @@ export const JOB_COMMANDS: Command[] = [
   {
     name: "job rename",
     usage: 'plot job rename <job> --name "New project name"',
-    summary: "Rename the project and its PLT together, as the desk does. Undo it by renaming back.",
+    summary: "Rename the project and its PLT together, as the desk does. Command-line undo starts again after it; rename back to undo it.",
     run: (ctx, args) => {
       const job = openJob(ctx.root, jobArg(args));
       const document = applyAction({ document: job.document, action: { type: "renameProject", name: need(args, "name", "the new project name") } });
       const to = resolveUnderRoot(ctx.root, path.join(path.dirname(job.relative), plotFileName(document.project.name)));
       const saved = renamePlot({ document, from: job.path, to, baseRevision: job.revision });
-      // The command-line undo steps follow the file.
-      for (const [from, dest] of [[journalPathFor(job.path), journalPathFor(to)], [journalPathFor(job.path).replace(/\.json$/, ".last.json"), journalPathFor(to).replace(/\.json$/, ".last.json")]] as const) {
-        if (from !== dest && existsSync(from)) renameSync(from, dest);
-      }
-      return { job: path.relative(ctx.root, to), was: job.relative, label: `Rename Project to ${document.project.name}`, revision: saved.revision };
+      // The steps before a rename name the old file: the command-line history starts again here.
+      for (const file of [journalPathFor(job.path), journalPathFor(job.path).replace(/\.json$/, ".last.json")]) if (existsSync(file)) rmSync(file);
+      return { job: path.relative(ctx.root, to), was: job.relative, label: `Rename Project to ${document.project.name}`, revision: saved.revision, note: "Command-line undo starts again from here" };
     },
   },
   {

@@ -88,12 +88,12 @@ describe("plot command layer: job, sheets and devices", () => {
     expect(readPlot(path.join(root, FILE)).revision).toBe(before);
   });
 
-  it("renames the project and its file together, and keeps the undo steps with it", async () => {
+  it("renames the project and its file together; command-line undo starts again", async () => {
     await ok("device", "add", JOB, "--block", "C", "--sheet", "B01", "--at", "10,8");
     const renamed = await ok("job", "rename", JOB, "--name", "Maple Annex");
     expect(renamed.job).toBe("Maple School/Maple Annex.plt");
     expect((await ok("job", "show", JOB)).project).toBe("Maple Annex");
-    expect((await ok("undo", JOB)).label).toBe("Undo Place Device C-1-01");
+    expect((await fails("undo", JOB)).error).toBe("There is nothing to undo from the command line");
   });
 
   it("asks which PLT when a job folder holds two", async () => {
