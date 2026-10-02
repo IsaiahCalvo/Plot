@@ -229,6 +229,8 @@ import { applyFrontAction, FrontActionError, isFrontAction, type FrontAction } f
 import { parseFrontMatter, parseSetIssues, type FrontMatter, type SetIssue } from "./front-matter.ts";
 import { applyClosetSettingAction, isClosetSettingAction, parseClosetSettings, type ClosetSettingAction } from "./wall-fields/actions.ts";
 import type { ClosetSetting } from "./wall-fields/closets.ts";
+import { applyMountingHeightAction, isMountingHeightAction, parseMountingHeights, type MountingHeightAction } from "./mounting-heights-actions.ts";
+import { MountingHeightError, type JobHeights } from "./mounting-heights.ts";
 import { withWallFieldSheets } from "./wall-fields/sheets.ts";
 import { applyClosetAction, ClosetError, isClosetAction, prepareClosetLinkAction, riserInStep, type ClosetAction } from "./closet-actions.ts";
 import type { RiserData } from "./closets.ts";
@@ -411,6 +413,8 @@ export type PlotDocument = {
   readonly closetSettings?: readonly ClosetSetting[];
   /** The riser's own data: the main Closet, backbones, hidden systems (closets.ts). The Closets themselves are model-linking's. */
   readonly riser?: RiserData;
+  /** The job's own mounting heights by part kind (mounting-heights.ts). Absent: every part on its default. */
+  readonly mountingHeights?: JobHeights;
 };
 
 /** The Project's Device symbol size in paper inches. */
@@ -577,6 +581,7 @@ export type PlotAction =
   | TypicalAction
   | FrontAction
   | ClosetSettingAction
+  | MountingHeightAction
   | LayerAction
   | RenumberAction
   | SheetAction
@@ -1684,6 +1689,15 @@ function applyActionCore(input: {
       return Object.keys(changed).length === 0 ? document : { ...document, ...changed, project: { ...document.project, updatedAt: nowIso(input.now) } };
     } catch (error) {
       throw new PlotDocumentError(error instanceof LinkError || error instanceof ClosetError ? error.message : "That link edit could not be made");
+    }
+  }
+  if (isMountingHeightAction(action)) {
+    try {
+      const { mountingHeights: _old, ...rest } = document;
+      const mountingHeights = applyMountingHeightAction(document.mountingHeights, action);
+      return { ...rest, ...(mountingHeights ? { mountingHeights } : {}), project: { ...document.project, updatedAt: nowIso(input.now) } };
+    } catch (error) {
+      throw new PlotDocumentError(error instanceof MountingHeightError ? error.message : "Plot can't change that mounting height.");
     }
   }
   if (isClosetSettingAction(action)) {
@@ -2923,6 +2937,14 @@ export function parsePlot(text: string): PlotDocument {
     ...(() => {
       const closetSettings = parseClosetSettings(raw.closetSettings);
       return closetSettings ? { closetSettings } : {};
+    })(),
+    ...(() => {
+      try {
+        const mountingHeights = parseMountingHeights(raw.mountingHeights);
+        return mountingHeights ? { mountingHeights } : {};
+      } catch (error) {
+        throw new PlotDocumentError(error instanceof Error ? error.message : "This job's mounting heights are not readable.");
+      }
     })(),
   };
   const linked = syncAllDeviceLinks(parsed);

@@ -13,7 +13,7 @@ import type { PlotAction } from "../document/model.ts";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 // Integration: the link, front Sheet, closet/riser, wall field and pathway actions the other v4 branches added.
-const SOURCES = ["model.ts", "typical-actions.ts", "layer-actions.ts", "renumber.ts", "sheet-actions.ts", "manage-actions.ts", "dimension-actions.ts", "links/actions.ts", "front-actions.ts", "closet-actions.ts", "wall-fields/actions.ts", "pathway-actions.ts"];
+const SOURCES = ["model.ts", "typical-actions.ts", "layer-actions.ts", "renumber.ts", "sheet-actions.ts", "manage-actions.ts", "dimension-actions.ts", "links/actions.ts", "front-actions.ts", "closet-actions.ts", "wall-fields/actions.ts", "pathway-actions.ts", "mounting-heights-actions.ts"];
 
 export type ActionEntry = { readonly type: string; readonly fields: string; readonly step: string | null; readonly file: string };
 
