@@ -115,6 +115,8 @@ const FIGURE_WORD: Readonly<Record<string, string>> = {
   chair: "Chair",
   table: "Table",
   sofa: "Sofa",
+  speaker: "Speaker",
+  equipment: "Equipment",
 };
 
 /**

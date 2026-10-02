@@ -148,7 +148,10 @@ function build(spec: TypicalSpec, options: DetailOptions): TypicalOut {
   if (spec.notes) {
     const width = spec.layout?.notesWidth !== undefined ? pt(spec.layout.notesWidth) : spec.context.kind === "av" ? pt(420) : pt(245);
     // An AV note can carry a part's mounting height as {ID} (SEC-M01 M3 gives the height in its note): it follows the job's heights.
-    const paragraphs = spec.context.kind === "av" ? spec.notes.paragraphs.map((t) => t.replace(/\{(\w+)\}/g, (m, id: string) => (heights.aff[id] === undefined ? m : formatHeight(heights.aff[id]!)))) : spec.notes.paragraphs;
+    const av = spec.context.kind === "av";
+    const filled = av ? spec.notes.paragraphs.map((t) => t.replace(/\{(\w+)\}/g, (m, id: string) => (heights.aff[id] === undefined ? m : formatHeight(heights.aff[id]!)))) : spec.notes.paragraphs;
+    // AV notes print numbered, as V10 does; notes typed without numbers (from the Typicals panel or --note) get them.
+    const paragraphs = av && filled.length > 1 && !filled.some((t) => /^\d+\.\s/.test(t)) ? filled.map((t, i) => `${i + 1}. ${t}`) : filled;
     const n = notesBlock(spec.notes.heading, paragraphs, notesX, notesY, width, spec.layout?.notesHeadingFont, spec.layout?.notesFont, spec.layout?.notesHyphenate);
     prims.push(...n.prims);
     y = n.lastBaseline;

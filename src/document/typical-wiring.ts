@@ -31,7 +31,7 @@ export type WiringEdit =
 
 /** The words a terminal shows: its printed text, else its name. */
 export function terminalText(terminal: Terminal): string {
-  return terminal.text ?? terminal.name;
+  return terminal.text || terminal.name;
 }
 
 export function findPart(spec: TypicalSpec, id: string): PartSpec {

@@ -11,6 +11,7 @@ import { PATHWAY_COMMANDS } from "./commands-pathway.ts";
 import { SCHEDULE_COMMANDS } from "./commands-schedule.ts";
 import { FRONT_COMMANDS } from "./commands-front.ts";
 import { PANEL_COMMANDS } from "./commands-panel.ts";
+import { BLOCK_COMMANDS } from "./commands-block.ts";
 import type { Command } from "./command-types.ts";
 
 /**
@@ -31,6 +32,7 @@ export const COMMANDS: readonly Command[] = [
   ...SCHEDULE_COMMANDS,
   ...FRONT_COMMANDS,
   ...PANEL_COMMANDS,
+  ...BLOCK_COMMANDS,
 ];
 
 export type CommandReply = { ok: true; command: string; result: unknown } | { ok: false; command?: string; error: string; usage?: string };

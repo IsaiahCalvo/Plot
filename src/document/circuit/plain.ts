@@ -66,7 +66,7 @@ export function terminalName(spec: TypicalSpec, partId: string | undefined, term
   if (t?.role === "power+" || t?.role === "source+") return "+";
   if (t?.role === "power-" || t?.role === "source-") return "−";
   if (t?.role?.startsWith("relay") && t.contact) return t.name.replace(/^Relay\b/, "relay");
-  return sign(t?.text ?? terminal ?? "");
+  return sign(t?.text || terminal || "");
 }
 
 /** "the push button's NO 2", "the maglock's +". */

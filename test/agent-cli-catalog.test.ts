@@ -21,7 +21,7 @@ import type { PathwayAction } from "../src/document/pathway-actions.ts";
 
 // prettier-ignore
 const ALL = [
-  "addBackbone", "addCableType", "addCloset", "addEquipment", "addLayer", "addMarker", "addNoteItem", "addNotes", "addRun", "addTypical",
+  "addBackbone", "addBlock", "addCableType", "addCloset", "addEquipment", "addLayer", "addMarker", "addNoteItem", "addNotes", "addRun", "addTypical",
   "applyPatchingExcel", "applyScheduleExcel", "arrayShape", "bendShape", "buildPatchingSchedule", "calibrateDrawingScale", "chamferLines",
   "clearSelection", "closeSchedule", "copyLibraryTypical", "copyShape", "createFrontSheets", "createSheet", "createUnplacedDevice", "deleteBackbone",
   "deleteCableType", "deleteCloset", "deleteDevice", "deleteEquipment", "deleteLayer", "deleteMarker", "deleteNote", "deleteRevisionRow",

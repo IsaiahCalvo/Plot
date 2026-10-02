@@ -56,7 +56,7 @@ function blockId(document: ReturnType<typeof createProject>, name: string): stri
 }
 
 describe("default Stencil", () => {
-  it("ships C, CR, D, DC, MD, PB, ACP, IC, Switch, and WAP", () => {
+  it("ships C, CR, D, DC, MD, PB, ACP, IC, Switch, WAP, furniture and the paging SPK, AMP and PA", () => {
     const created = createProject({ name: "Woodland Library" });
     expect(created.stencil.blocks.map((block) => block.name)).toEqual([
       "C",
@@ -72,6 +72,9 @@ describe("default Stencil", () => {
       "Chair",
       "Table",
       "Sofa",
+      "SPK",
+      "AMP",
+      "PA",
     ]);
   });
 
@@ -80,7 +83,7 @@ describe("default Stencil", () => {
     const ip = created.stencil.categories.filter((category) => category.ip).map((category) => category.name);
     const dry = created.stencil.categories.filter((category) => !category.ip).map((category) => category.name);
     expect(ip).toEqual(["Cameras", "ACP", "Intercoms", "Switches", "WAPs"]);
-    expect(dry).toEqual(["Doors", "Motions", "Buttons", "Furniture"]);
+    expect(dry).toEqual(["Doors", "Motions", "Buttons", "Furniture", "Paging"]);
     for (const name of ["C", "IC", "Switch", "WAP", "ACP"]) {
       expect(isIpBlock(created.stencil, findBlock(created.stencil, blockId(created, name))!)).toBe(true);
     }

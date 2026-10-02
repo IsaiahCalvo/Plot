@@ -126,7 +126,7 @@ describe("head-end", () => {
     expect(texts(V10, "clipName")).toEqual(["Shorting Clip"]);
     expect(V10.notes!.paragraphs.join(" ")).toMatch(/shorting clip between COM and GND in place/);
     expect(texts(V10, "jackName")).not.toContain("COMMAND");
-    expect(texts(V10, "stripName")).toEqual(expect.arrayContaining(["AUX CONTACT", "TONES", "TEL"]));
+    expect(texts(V10, "stripName")).toEqual(expect.arrayContaining(["AUX CONTACT", "TONES", "TEL BAL"]));
     expect(V10.avLines!.some((l) => l.from?.part === "UTI1" && l.from.lands.includes("AC"))).toBe(true);
   });
 
@@ -163,7 +163,8 @@ describe("AV in the built-in Typicals library", () => {
     expect(TYPICAL_KIND_INFO.av.section).toBe("V");
     for (const t of av) {
       const spec = typicalGenInput(t)!;
-      expect(spec.title).toMatch(/^Paging Type V\d+ Detail$/);
+      // The render's title is the Typical's heading, subtitle and all ("Paging Type V1 Detail: Ceiling Speaker").
+      expect(spec.title).toMatch(/^Paging Type V\d+ Detail: \S/);
       expect(findCollisions(generateTypical(spec).drawing)).toEqual([]);
     }
   });

@@ -21,6 +21,9 @@ export const FIGURE_IDS = [
   "chair",
   "table",
   "sofa",
+  // Paging and AV (family V typicals): a speaker or horn, and a head-end box (amplifier, paging adapter).
+  "speaker",
+  "equipment",
 ] as const;
 export type FigureId = (typeof FIGURE_IDS)[number];
 
@@ -338,6 +341,7 @@ export function defaultStencil(): Stencil {
       defaultCategory({ id: "switches", name: "Switches", ip: true, seriesIds: ["series-sw"] }),
       defaultCategory({ id: "waps", name: "WAPs", ip: true, seriesIds: ["series-wap"] }),
       defaultCategory({ id: "furniture", name: "Furniture", ip: false, seriesIds: ["series-fn"] }),
+      defaultCategory({ id: "paging", name: "Paging", ip: false, seriesIds: ["series-spk", "series-amp", "series-pa"] }),
     ],
     series: [
       defaultSeries("series-c", "C"),
@@ -351,6 +355,9 @@ export function defaultStencil(): Stencil {
       defaultSeries("series-sw", "SW"),
       defaultSeries("series-wap", "WAP"),
       defaultSeries("series-fn", "FN"),
+      defaultSeries("series-spk", "SPK"),
+      defaultSeries("series-amp", "AMP"),
+      defaultSeries("series-pa", "PA"),
     ],
     blocks: [
       defaultBlock({ id: "block-c", name: "C", categoryId: "cameras", seriesId: "series-c", figure: "camera" }),
@@ -372,6 +379,9 @@ export function defaultStencil(): Stencil {
       defaultBlock({ id: "block-chair", name: "Chair", categoryId: "furniture", seriesId: "series-fn", figure: "chair" }),
       defaultBlock({ id: "block-table", name: "Table", categoryId: "furniture", seriesId: "series-fn", figure: "table" }),
       defaultBlock({ id: "block-sofa", name: "Sofa", categoryId: "furniture", seriesId: "series-fn", figure: "sofa" }),
+      defaultBlock({ id: "block-spk", name: "SPK", categoryId: "paging", seriesId: "series-spk", figure: "speaker" }),
+      defaultBlock({ id: "block-amp", name: "AMP", categoryId: "paging", seriesId: "series-amp", figure: "equipment" }),
+      defaultBlock({ id: "block-pa", name: "PA", categoryId: "paging", seriesId: "series-pa", figure: "equipment" }),
     ],
   };
 }

@@ -98,6 +98,10 @@ export type TerminalKind = "screw" | "spring" | "plain";
 
 export const TERMINAL_KINDS: readonly TerminalKind[] = ["screw", "spring", "plain"];
 
+/** Every jack a terminal can be (Terminal.jack). */
+export const JACK_KINDS = ["rj45", "rj11", "barrel", "xlr", "3.5mm", "n", "cord"] as const;
+export type JackKind = (typeof JACK_KINDS)[number];
+
 export interface Terminal {
   /** Unique id on the part, used by connections, e.g. "RS-485:A". */
   name: string;
@@ -113,10 +117,11 @@ export interface Terminal {
   blockStart?: boolean;
   /**
    * AV wiring: the terminal is a jack a cord plugs into (RJ45, an RJ11
-   * modular jack, a barrel power jack) or a cord wired into the chassis,
-   * not a screw. `text` is the word printed by it ("ETHERNET", "FXS/FXO").
+   * modular jack, a barrel power jack, an XLR or mini-XLR audio jack, a
+   * 3.5 mm audio jack, an N coax connector) or a cord wired into the
+   * chassis, not a screw. `text` is the word printed by it ("ETHERNET", "FXS/FXO").
    */
-  jack?: "rj45" | "rj11" | "barrel" | "cord" | "n";
+  jack?: JackKind;
   /** AV wiring: name of the printed terminal strip this terminal starts (UTI1 "AUX CONTACT", "TONES"), printed under the strip. */
   strip?: string;
   /**
@@ -269,6 +274,12 @@ export interface PartSpec {
    * only the terminals the typical uses (plus pigtails, which exist either way).
    */
   showAllTerminals?: boolean;
+  /**
+   * How the part sits on a rack shelf. "upright" (default): it stands as it
+   * hangs on a wall, so the elevation shows w x h (Bogen's UTI1). "flat": it
+   * lies on its back, so the elevation shows w x d (Algo's 8301, 7.1 x 1.3 in).
+   */
+  onShelf?: "upright" | "flat";
   /**
    * A code band the part's center must stay in, beside ADA: NFPA 72 puts a
    * wall strobe's lens 80–96 in AFF. Heights never leave it; an override

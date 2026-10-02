@@ -1,4 +1,4 @@
-import { TERMINAL_ROLES, type CableSpec, type PartSpec, type TypicalSpec } from "../document/typical-gen/types.ts";
+import { JACK_KINDS, TERMINAL_ROLES, type CableSpec, type PartSpec, type TypicalSpec } from "../document/typical-gen/types.ts";
 
 /**
  * Checks on a part or a wiring spec an agent wrote, before Plot draws or
@@ -104,7 +104,14 @@ export function lintSpec(spec: TypicalSpec): Lint {
     advice.push(...one.advice);
   }
   for (const cable of spec.cables ?? []) {
-    if (!cable.code || cable.code === cable.id && !/^[A-Z]\d+$/.test(cable.code)) advice.push(`cable ${cable.id} has no code from the cable legend (like L4); a patch cord or cord in a rack needs none`);
+    // A field cable: a home run EDC pulls (not a cord in the rack, not the electrician's 120 VAC feed).
+    const roleAt = (r: { part: string; terminal: string }) => spec.parts.find((p) => p.id === r.part)?.terminals.find((t) => t.name === r.terminal)?.role;
+    // Landings in the conductors, or (AV wiring) in the lines that draw the cable.
+    const lineEnds = (spec.avLines ?? []).filter((l) => l.cable === cable.id).flatMap((l) => [...(l.from ? [l.from] : []), ...l.drops]).flatMap((e) => e.lands.filter((t): t is string => !!t).map((terminal) => ({ part: e.part, terminal })));
+    const landed = [...cable.conductors.flatMap((c) => c.to), ...lineEnds];
+    const field = !!cable.home && !cable.inRack && !cable.inBox && !cable.plugTo && !cable.tickText && landed.length > 0 && !landed.some((r) => roleAt(r) === "mains");
+    if (!cable.code && field) out.push(`cable ${cable.id} runs in the field but has no code; give it one from docs/spec/v2/cable-codes.md (like U4), or set inRack if it stays in the rack`);
+    else if (!cable.code || (cable.code === cable.id && !/^[A-Z]\d+$/.test(cable.code))) advice.push(`cable ${cable.id} has no code from the cable legend (like L4); a patch cord or cord in a rack needs none`);
     for (const c of cable.conductors ?? []) {
       for (const ref of c.to) {
         const part = spec.parts.find((p) => p.id === ref.part);
@@ -138,4 +145,29 @@ function lintPlug(spec: TypicalSpec, cable: CableSpec, out: string[], advice: st
     at = next ? spec.parts.find((p) => p.id === next.plugTo) : undefined;
   }
   if (at?.poe && at.poe.watts > cable.homePoeW) out.push(`${at.id} draws ${at.poe.watts} W of PoE, more than the ${cable.homePoeW} W the switch port on ${cable.code} gives`);
+}
+
+const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
+
+/**
+ * Jack values Plot does not know, read from the part as written: reading a
+ * file drops them, so without this the part would pass and draw a plain
+ * screw. `raw` is one raw part or a raw wiring's parts list.
+ */
+export function unknownJacks(raw: unknown): string[] {
+  const out: string[] = [];
+  for (const part of Array.isArray(raw) ? raw : [raw]) {
+    if (!isRecord(part) || !Array.isArray(part.terminals)) continue;
+    for (const t of part.terminals) {
+      if (!isRecord(t) || t.jack === undefined || (JACK_KINDS as readonly unknown[]).includes(t.jack)) continue;
+      out.push(`${String(part.id ?? "part")}: terminal ${String(t.name)} has jack ${JSON.stringify(t.jack)}, which Plot does not know. Use one of: ${JACK_KINDS.join(", ")}`);
+    }
+  }
+  return out;
+}
+
+/** Stop a part or wiring file with an unknown jack, naming the jacks Plot knows. */
+export function rejectUnknownJacks(raw: unknown): void {
+  const problems = unknownJacks(raw);
+  if (problems.length) throw new Error(problems.join("\n"));
 }
