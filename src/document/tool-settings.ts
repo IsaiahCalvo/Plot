@@ -1,0 +1,156 @@
+import { defaultStroke, type StrokeStyle } from "./shapes.ts";
+import { parseTextBackground, type TextBackground } from "./text-background.ts";
+
+/**
+ * Tool settings: how each drawing tool draws next, and his saved Tool sets.
+ * They belong to the person, not the job, so they live in one file beside the
+ * job folders (the Typicals library's place), never in a .plt.
+ *
+ * Paint per tool is Survey's model (`DEFAULT_TOOL_PREFERENCES`): arming a tool
+ * loads the paint it drew with last, and a change writes back to that tool only.
+ * Tool sets are Walkthu's (`favorite-tools-store.ts`): named lists of presets,
+ * each one a tool plus its full paint.
+ */
+
+export const TOOL_SETTINGS_FILE = "plot-tool-settings.json";
+
+/** The drawing tools that remember their own paint. */
+export const PAINT_TOOLS = [
+  "line", "arrow", "polyline", "polygon", "rectangle", "circle", "arc",
+  "pen", "freehand", "cloud", "text", "callout",
+] as const;
+export type PaintTool = (typeof PAINT_TOOLS)[number];
+
+export function isPaintTool(tool: string): tool is PaintTool {
+  return (PAINT_TOOLS as readonly string[]).includes(tool);
+}
+
+/** Text box and Callout also carry what sits behind their words. */
+export type ToolPaint = {
+  readonly stroke: StrokeStyle;
+  readonly background?: TextBackground;
+};
+
+export type ToolPreset = {
+  readonly id: string;
+  readonly tool: PaintTool;
+  readonly label: string;
+  readonly paint: ToolPaint;
+};
+
+export type ToolSet = {
+  readonly id: string;
+  readonly name: string;
+  readonly presets: readonly ToolPreset[];
+};
+
+export type ToolSettings = {
+  readonly version: 1;
+  readonly paint: Readonly<Partial<Record<PaintTool, ToolPaint>>>;
+  readonly toolSets: readonly ToolSet[];
+  readonly activeSetId: string;
+};
+
+export const MAX_TOOL_SETS = 8;
+export const MAX_PRESETS = 12;
+export const MAX_SET_NAME = 32;
+
+/** Three quick colors and Plot's own navy, Survey's quick style row. */
+export const QUICK_COLORS: readonly { readonly value: string; readonly label: string }[] = [
+  { value: "#16324f", label: "Navy" },
+  { value: "#000000", label: "Black" },
+  { value: "#d32f2f", label: "Red" },
+  { value: "#1e6fd9", label: "Blue" },
+];
+
+const DEFAULT_SET_ID = "tool-set-default";
+
+export function defaultToolSettings(): ToolSettings {
+  return { version: 1, paint: {}, toolSets: [{ id: DEFAULT_SET_ID, name: "My tools", presets: [] }], activeSetId: DEFAULT_SET_ID };
+}
+
+export function defaultPaint(): ToolPaint {
+  return { stroke: defaultStroke() };
+}
+
+/** The paint the tool drew with last, or Plot's default. */
+export function paintForTool(settings: ToolSettings, tool: string): ToolPaint {
+  return isPaintTool(tool) ? settings.paint[tool] ?? defaultPaint() : defaultPaint();
+}
+
+export function withToolPaint(settings: ToolSettings, tool: PaintTool, paint: ToolPaint): ToolSettings {
+  return { ...settings, paint: { ...settings.paint, [tool]: cleanPaint(paint) } };
+}
+
+export function activeToolSet(settings: ToolSettings): ToolSet {
+  return settings.toolSets.find((set) => set.id === settings.activeSetId) ?? settings.toolSets[0]!;
+}
+
+const HEX = /^#[0-9a-f]{6}$/i;
+
+function cleanPaint(paint: ToolPaint): ToolPaint {
+  const stroke = defaultStroke(paint.stroke);
+  const color = HEX.test(stroke.color) ? stroke.color.toLowerCase() : defaultStroke().color;
+  const background = parseTextBackground(paint.background);
+  return { stroke: { ...stroke, color }, ...(background ? { background } : {}) };
+}
+
+/** A bad paint record is dropped, never thrown on: old or hand-edited files still load. */
+export function parsePaint(raw: unknown): ToolPaint | null {
+  if (!isRecord(raw) || !isRecord(raw.stroke)) return null;
+  try {
+    return cleanPaint({ stroke: raw.stroke as StrokeStyle, background: raw.background as TextBackground });
+  } catch {
+    return null;
+  }
+}
+
+function parsePreset(raw: unknown): ToolPreset | null {
+  if (!isRecord(raw) || typeof raw.tool !== "string" || !isPaintTool(raw.tool)) return null;
+  const paint = parsePaint(raw.paint);
+  if (!paint) return null;
+  const id = typeof raw.id === "string" && raw.id ? raw.id : newId("preset");
+  const label = typeof raw.label === "string" && raw.label.trim() ? raw.label.trim().slice(0, MAX_SET_NAME) : raw.tool;
+  return { id, tool: raw.tool, label, paint };
+}
+
+function parseSet(raw: unknown): ToolSet | null {
+  if (!isRecord(raw) || typeof raw.id !== "string" || !raw.id) return null;
+  const presets = Array.isArray(raw.presets) ? raw.presets.map(parsePreset).filter((p): p is ToolPreset => p !== null).slice(0, MAX_PRESETS) : [];
+  return { id: raw.id, name: cleanName(raw.name) ?? "Tool set", presets };
+}
+
+export function parseToolSettings(raw: unknown): ToolSettings {
+  const base = defaultToolSettings();
+  if (!isRecord(raw)) return base;
+  const paint: Partial<Record<PaintTool, ToolPaint>> = {};
+  if (isRecord(raw.paint)) {
+    for (const tool of PAINT_TOOLS) {
+      const one = parsePaint(raw.paint[tool]);
+      if (one) paint[tool] = one;
+    }
+  }
+  const seen = new Set<string>();
+  const sets = (Array.isArray(raw.toolSets) ? raw.toolSets : [])
+    .map(parseSet)
+    .filter((set): set is ToolSet => set !== null && !seen.has(set.id) && Boolean(seen.add(set.id)))
+    .slice(0, MAX_TOOL_SETS);
+  const toolSets = sets.length > 0 ? sets : base.toolSets;
+  const activeSetId = toolSets.some((set) => set.id === raw.activeSetId) ? (raw.activeSetId as string) : toolSets[0]!.id;
+  return { version: 1, paint, toolSets, activeSetId };
+}
+
+export function cleanName(raw: unknown): string | null {
+  if (typeof raw !== "string") return null;
+  const name = raw.replace(/\s+/g, " ").trim().slice(0, MAX_SET_NAME);
+  return name || null;
+}
+
+export function newId(prefix: string): string {
+  const uuid = typeof crypto !== "undefined" && "randomUUID" in crypto ? crypto.randomUUID() : `${Date.now()}-${Math.random().toString(36).slice(2)}`;
+  return `${prefix}-${uuid}`;
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}

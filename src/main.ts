@@ -184,6 +184,9 @@ import {
   type ChromeOpen,
   type LandingPlot,
 } from "./sheet/chrome-ui.ts";
+import { isPaintTool, paintForTool, withToolPaint } from "./document/tool-settings.ts";
+import type { TextBackground } from "./document/text-background.ts";
+import { loadToolSettings, onToolSettingsChange, setToolSettings, toolSettings } from "./sheet/tool-settings-client.ts";
 
 type JobsRootResponse = { jobsRoot: string };
 type JobsResponse = { jobFolders: string[] };
@@ -1139,6 +1142,10 @@ function bind(): void {
       },
       onStroke: (stroke) => {
         state.stroke = stroke;
+        if (isPaintTool(state.tool)) {
+          const tool = state.tool;
+          setToolSettings(withToolPaint(toolSettings(), tool, { ...paintForTool(toolSettings(), tool), stroke }));
+        }
         render();
       },
       onDraw: (commit) => {
@@ -3542,6 +3549,10 @@ async function editShapeText(shapeId: string, text: string): Promise<void> {
 /** §4.2 — one place arms a tool, so the tool bar and the desk cannot disagree. */
 function armDeskTool(tool: DeskTool): void {
   state.tool = tool;
+  // Each drawing tool draws with the paint it used last (Survey's tools do).
+  if (isPaintTool(tool)) {
+    state.stroke = paintForTool(toolSettings(), tool).stroke;
+  }
   state.pendingBlockId = null;
   state.pendingMarkerNoteId = tool === "select" ? state.pendingMarkerNoteId : null;
   state.chrome = { ...state.chrome, draw: false };
@@ -3727,6 +3738,7 @@ function drawAction(commit: ShapeCommit, sheetId: string): PlotAction {
       heightIn: Math.abs(commit.b.yIn - commit.a.yIn),
       text: commit.text ?? "",
       stroke: commit.stroke,
+      ...nextBackground("text"),
     };
   }
   if (commit.type === "drawCallout") {
@@ -3741,12 +3753,19 @@ function drawAction(commit: ShapeCommit, sheetId: string): PlotAction {
       heightIn: Math.abs(commit.b.yIn - commit.a.yIn),
       text: commit.text ?? "",
       stroke: commit.stroke,
+      ...nextBackground("callout"),
     };
   }
   if (commit.type === "drawView") {
     return { type: "drawView", sheetId, a: commit.a, b: commit.b };
   }
   return { type: "drawArc", sheetId, construction: commit.construction, points: commit.points, stroke: commit.stroke };
+}
+
+/** The background a new Text box or Callout gets: the one that tool last used, when not the default. */
+function nextBackground(tool: "text" | "callout"): { background?: TextBackground } {
+  const background = paintForTool(toolSettings(), tool).background;
+  return background && background !== "border" ? { background } : {};
 }
 
 function savedShapeStatus(commit: ShapeCommit): string {
@@ -4812,6 +4831,14 @@ function provideSlots(): void {
   armTool.provide((tool) => {
     armDeskTool(tool);
   });
+  // His paint per tool and Tool sets cross jobs: a user file, not the .plt.
+  onToolSettingsChange(() => {
+    if (isPaintTool(state.tool)) {
+      state.stroke = paintForTool(toolSettings(), state.tool).stroke;
+    }
+    render();
+  });
+  void loadToolSettings();
   showPatchingRow.provide((deviceId) => {
     void openSchedule("patching").then(() => window.requestAnimationFrame(() => linkScheduleRow(deviceId)));
   });
