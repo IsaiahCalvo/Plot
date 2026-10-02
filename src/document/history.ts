@@ -256,6 +256,8 @@ const LABELS: Record<string, string | null> = {
   editWalls: "Change Wall or opening",
   drawZone: "Add Zone",
   drawZoneDivider: "Zone divider",
+  drawMatchLine: "Draw match line",
+  setMatchLineTarget: "Change match line Sheet",
   offsetLine: "Offset Line",
   filletLines: "Fillet",
   chamferLines: "Chamfer",

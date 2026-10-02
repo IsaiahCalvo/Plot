@@ -59,6 +59,8 @@ export const TOOL_FACTS: Readonly<Record<DeskTool, ToolFacts>> = {
   divider: { label: "Zone divider", icon: "divider", key: "DV" },
   // A cable route: home run, conduit, J-hooks or tray. Typed PW, then Enter.
   pathway: { label: "Pathway", icon: "route", key: "PW" },
+  // AutoCAD has no match line command; ML is the name drafters say.
+  matchline: { label: "Match line", icon: "matchline", key: null, alias: "ML" },
 };
 
 /** §11's letter map: the letter that, typed then Space, runs each tool. */

@@ -22,6 +22,7 @@ import {
 import { viewportBoxInches, type Sheet } from "./sheet.ts";
 import { mapWallGeom, parseWallGeom, setWallEnd, type WallGeom } from "./walls.ts";
 import { parseDividerGeom, parseZoneGeom, type DividerGeom, type ZoneGeom } from "./zones.ts";
+import { parseMatchLineGeom, type MatchLineGeom } from "./match-lines.ts";
 import { distanceToSymbol, mapSymbolGeom, parseSymbolGeom, symbolContainsPoint, symbolCorners, type SymbolGeom } from "./symbols.ts";
 
 export type { Cubic } from "./ink.ts";
@@ -159,6 +160,7 @@ export type ShapeGeom =
   | WallGeom
   | ZoneGeom
   | DividerGeom
+  | MatchLineGeom
   | SymbolGeom;
 
 export type Shape = {
@@ -271,6 +273,7 @@ export function geomPoints(geom: ShapeGeom): Point[] {
       return dimensionOutline(geom);
     case "wall":
     case "divider":
+    case "matchline":
       return [geom.a, geom.b];
     case "zone":
       return [...geom.points];
@@ -289,7 +292,7 @@ export function geomSegments(geom: ShapeGeom): [Point, Point][] {
   if (geom.kind === "dimension") {
     return dimensionSegments(geom);
   }
-  if (geom.kind === "wall" || geom.kind === "divider") {
+  if (geom.kind === "wall" || geom.kind === "divider" || geom.kind === "matchline") {
     return [[geom.a, geom.b]];
   }
   if (geom.kind === "zone" || geom.kind === "symbol") {
@@ -577,7 +580,7 @@ export function scaleShape(shape: Shape, ratio: number): Shape {
   const box = geomBox(shape.geom);
   const origin = { xIn: box.xIn + box.widthIn / 2, yIn: box.yIn + box.heightIn / 2 };
   const geom = shape.geom;
-  if (geom.kind === "wall" || geom.kind === "zone" || geom.kind === "symbol" || geom.kind === "divider") {
+  if (geom.kind === "wall" || geom.kind === "zone" || geom.kind === "symbol" || geom.kind === "divider" || geom.kind === "matchline") {
     return scaleShapeAbout(shape, ratio, origin);
   }
   if (geom.kind === "line" || geom.kind === "arrow") {
@@ -676,7 +679,7 @@ function mapGeom(geom: ShapeGeom, map: (point: Point) => Point, scaleLength: (le
   if (geom.kind === "zone") {
     return { ...geom, points: geom.points.map(map) };
   }
-  if (geom.kind === "divider") {
+  if (geom.kind === "divider" || geom.kind === "matchline") {
     return { ...geom, a: map(geom.a), b: map(geom.b) };
   }
   if (geom.kind === "symbol") {
@@ -884,6 +887,9 @@ export function setShapeEnd(shape: Shape, end: ShapeEnd, point: Point): Shape {
   }
   if (shape.geom.kind === "divider") {
     return { ...shape, geom: { ...shape.geom, [end]: requirePoint(point, "Zone divider end") } };
+  }
+  if (shape.geom.kind === "matchline") {
+    return { ...shape, geom: { ...shape.geom, [end]: requirePoint(point, "Match line end") } };
   }
   if (shape.geom.kind !== "line" && shape.geom.kind !== "arrow") {
     throw new Error("Only a Line or an Arrow has ends to drag");
@@ -1176,6 +1182,9 @@ function parseGeom(value: unknown): ShapeGeom {
   }
   if (value.kind === "zone") {
     return parseZoneGeom(value);
+  }
+  if (value.kind === "matchline") {
+    return parseMatchLineGeom(value);
   }
   if (value.kind === "divider") {
     return parseDividerGeom(value);

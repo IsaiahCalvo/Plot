@@ -166,6 +166,7 @@ import { resizeBlockOnSheetOn, resizeDeviceOn, resizeSheetByRatioOn } from "./re
 import { editShapeVertexOn, type VertexOp } from "./vertex-edit.ts";
 import { holdTouched, pullInsideFrame, type HoldMode } from "./frame-keep.ts";
 import { drawZoneDividerOn } from "./zone-divide.ts";
+import { drawMatchLineOn, setMatchLineTargetOn } from "./match-line-actions.ts";
 import { packRevisions } from "./revisions.ts";
 import { applyWallEdit, drawWallsOn, drawZoneOn, refitZones, stretchJoinedWalls, type WallEdit } from "./wall-actions.ts";
 import { editSymbolOn, placeSymbolOn, type SymbolPatch } from "./symbol-actions.ts";
@@ -476,6 +477,9 @@ export type PlotAction =
   | { readonly type: "drawZone"; readonly sheetId: string; readonly at: DrawPoint; readonly name?: string; readonly id?: string }
   /** Rayon's Zone divider: bounds Zones like a Wall's face, and splits a Zone it crosses (zone-divide.ts). */
   | { readonly type: "drawZoneDivider"; readonly sheetId: string; readonly a: DrawPoint; readonly b: DrawPoint; readonly id?: string; readonly zoneIds?: readonly string[] }
+  /** A match line pointed at the Sheet the plan carries on to (match-lines.ts). */
+  | { readonly type: "drawMatchLine"; readonly sheetId: string; readonly a: DrawPoint; readonly b: DrawPoint; readonly targetSheetId?: string | null; readonly id?: string }
+  | { readonly type: "setMatchLineTarget"; readonly sheetId: string; readonly shapeId: string; readonly targetSheetId: string | null }
   | { readonly type: "placeSymbol"; readonly sheetId: string; readonly symbolId: string; readonly at: DrawPoint; readonly id?: string; readonly widthIn?: number; readonly heightIn?: number; readonly rotationDeg?: number }
   | { readonly type: "editSymbol"; readonly sheetId: string; readonly shapeId: string; readonly patch: SymbolPatch }
   | { readonly type: "offsetLine"; readonly sheetId: string; readonly shapeId: string; readonly through: DrawPoint }
@@ -2011,6 +2015,16 @@ function applyActionCore(input: {
       const out = wrapDrawError(() => drawZoneDividerOn(sheet, document.devices, action));
       const next = updateSheet(document, action.sheetId, out.sheet, input.now);
       return out.devices === document.devices ? next : withDevices(next, out.devices, input.now);
+    }
+    case "drawMatchLine":
+      return withSheetSelection(document, action.sheetId, input.now, (sheet) => ({ sheet: wrapDrawError(() => drawMatchLineOn(sheet, action)) }));
+    case "setMatchLineTarget": {
+      if (action.targetSheetId && !findSheet(document, action.targetSheetId)) {
+        throw new PlotDocumentError("That Sheet is not in this Project");
+      }
+      return withSheetSelection(document, action.sheetId, input.now, (sheet) => ({
+        sheet: wrapDrawError(() => setMatchLineTargetOn(sheet, action.shapeId, action.targetSheetId)),
+      }));
     }
     case "placeSymbol":
       return withSheetSelection(document, action.sheetId, input.now, (sheet) => ({ sheet: wrapDrawError(() => placeSymbolOn(sheet, action)) }));

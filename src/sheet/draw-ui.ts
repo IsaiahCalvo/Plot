@@ -49,11 +49,13 @@ import { draftThicknessIn, syncOpeningFocus, wallDraft } from "./wall-focus.ts";
 import { draftPathway } from "./pathway-command.ts";
 import { pathwayDraftSvg } from "./pathway-layer.ts";
 import { layerColor, LAYER_PATHWAYS } from "../document/layers.ts";
+import { matchLineShapeParts } from "./match-line-svg.ts";
 
 export type DrawTool =
   | "line"
   | "wall"
   | "divider"
+  | "matchline"
   | "arrow"
   | "polyline"
   | "polygon"
@@ -73,6 +75,7 @@ export const DRAW_TOOLS: readonly DrawTool[] = [
   "line",
   "wall",
   "divider",
+  "matchline",
   "arrow",
   "polyline",
   "polygon",
@@ -93,6 +96,7 @@ export const CLICK_DRAW_TOOLS: readonly DrawTool[] = [
   "line",
   "wall",
   "divider",
+  "matchline",
   "arrow",
   "polyline",
   "polygon",
@@ -110,6 +114,7 @@ export type DrawCommit =
   | { readonly type: "drawLine"; readonly a: Point; readonly b: Point; readonly stroke: StrokeStyle }
   | { readonly type: "drawWall"; readonly a: Point; readonly b: Point; readonly stroke: StrokeStyle }
   | { readonly type: "drawZoneDivider"; readonly a: Point; readonly b: Point }
+  | { readonly type: "drawMatchLine"; readonly a: Point; readonly b: Point }
   | { readonly type: "drawWalls"; readonly points: readonly Point[]; readonly closed: boolean; readonly thicknessIn: number | null }
   | { readonly type: "drawArrow"; readonly a: Point; readonly b: Point; readonly stroke: StrokeStyle }
   | { readonly type: "drawPolyline"; readonly points: readonly Point[]; readonly stroke: StrokeStyle }
@@ -169,6 +174,7 @@ const DRAW_LABEL: { readonly [Tool in DrawTool]: string } = {
   line: "Line",
   wall: "Wall",
   divider: "Zone divider",
+  matchline: "Match line",
   arrow: "Arrow",
   polyline: "Polyline",
   polygon: "Polygon",
@@ -339,6 +345,9 @@ export function commandPrompt(tool: DeskTool, pending: number): string {
   if (tool === "pathway") {
     return pending ? "Set the next point or click a Device, double-click to finish" : "Set the first point or click a Device";
   }
+  if (tool === "matchline") {
+    return pending ? "Set the other end" : "Set the first point, where this plan stops";
+  }
   if (pending > 0 && (tool === "line" || tool === "wall" || tool === "arrow" || tool === "polyline")) {
     return tool === "polyline" ? "Set another point or type a distance, double-click to finish" : "Set another point or type a distance";
   }
@@ -427,6 +436,11 @@ export function drawHint(tool: DeskTool, pending: number): string {
     return pending
       ? "Pathway · Click the next point · Click a Device to link it · Enter or double-click finishes · Esc cancels"
       : "Pathway · Click points from the Devices to the closet · Shift locks 15°";
+  }
+  if (tool === "matchline") {
+    return pending
+      ? "Match line · Click the other end · Shift locks 15° · Esc cancels"
+      : "Match line · Click two points where this plan stops and the next Sheet picks up";
   }
   if (tool === "divider") {
     return pending
@@ -636,6 +650,9 @@ export function svgForShape(shape: Shape, px: number, selected: boolean, zoom = 
   if (geom.kind === "symbol") {
     ({ visible, extras } = symbolShapeParts(shape, px, zoom, selected));
   }
+  if (geom.kind === "matchline") {
+    ({ visible, extras } = matchLineShapeParts(shape, px, attrs, hit));
+  }
   if (geom.kind === "divider") {
     // Rayon's Zone divider: a thin dashed guide, a hairline at every zoom. It never prints.
     const d = `M${geom.a.xIn * px} ${geom.a.yIn * px} L${geom.b.xIn * px} ${geom.b.yIn * px}`;
@@ -843,7 +860,7 @@ function previewPoints(session: DrawSession): Point[] {
   const next =
     last &&
     !session.snap &&
-    (session.tool === "line" || session.tool === "divider" || session.tool === "wall" || session.tool === "arrow" || session.tool === "polyline" || session.tool === "polygon" || session.tool === "pathway")
+    (session.tool === "line" || session.tool === "divider" || session.tool === "matchline" || session.tool === "wall" || session.tool === "arrow" || session.tool === "polyline" || session.tool === "polygon" || session.tool === "pathway")
       ? constrainSegmentTo15(last, session.cursor, session.shift)
       : session.cursor;
   return [...session.points, next];
@@ -870,7 +887,7 @@ export function paintDrawOverlay(overlay: SVGSVGElement, sheet: Sheet, live: Dra
     // Rayon's wall draft: the whole run so far, joined, in selection blue.
     const closes = pts.length >= 4 && samePoint(pts[0]!, pts[pts.length - 1]!, 1e-6);
     overlay.insertAdjacentHTML("beforeend", wallDraftSvg(closes ? pts.slice(0, -1) : pts, draftThicknessIn(sheetScaleOf(sheet)), PX_PER_IN, closes));
-  } else if ((live.tool === "line" || live.tool === "arrow" || live.tool === "divider") && pts.length >= 2) {
+  } else if ((live.tool === "line" || live.tool === "arrow" || live.tool === "divider" || live.tool === "matchline") && pts.length >= 2) {
     // Spec 4.5 -- a line preview is deliberately provisional: dashed, half
     // opaque, and with no arrowhead. The head appears only at commit.
     overlay.insertAdjacentHTML("beforeend", previewSegmentSvg(pts, stroke, PX_PER_IN, zoom));
@@ -1048,7 +1065,7 @@ export function resolveDrawPoint(input: {
   const live = session;
   const from = live?.points[live.points.length - 1] ?? null;
   const segmentTool =
-    live?.tool === "line" || live?.tool === "divider" || live?.tool === "wall" || live?.tool === "arrow" || live?.tool === "polyline" || live?.tool === "polygon" || live?.tool === "pathway";
+    live?.tool === "line" || live?.tool === "divider" || live?.tool === "matchline" || live?.tool === "wall" || live?.tool === "arrow" || live?.tool === "polyline" || live?.tool === "polygon" || live?.tool === "pathway";
   // Axis first: Shift locks to 15° steps; without it, a segment within 5° of
   // square locks square. Only snaps on that axis count, so a room stays square.
   const axis = segmentTool && from ? segmentAxis(from, input.cursor, input.shift) : null;
@@ -1169,6 +1186,11 @@ export function finishDraw(): DrawCommit | null {
     resetDrawSession();
     return commit;
   }
+  if (tool === "matchline" && pts[0] && pts[1]) {
+    const commit = { type: "drawMatchLine" as const, a: pts[0], b: pts[1] };
+    resetDrawSession();
+    return commit;
+  }
   if (tool === "line" && pts[0] && pts[1]) {
     const commit = { type: "drawLine" as const, a: pts[0], b: pts[1], stroke };
     resetDrawSession();
@@ -1260,7 +1282,7 @@ export function finishDraw(): DrawCommit | null {
  */
 export function isDragOutTool(tool: DeskTool): tool is DragOutTool {
   // Wall is not one: Rayon's Wall keeps going, corner after corner, like Polyline.
-  return tool === "line" || tool === "divider" || tool === "arrow" || tool === "rectangle" || tool === "view" || tool === "cloud" || tool === "text" || tool === "circle";
+  return tool === "line" || tool === "divider" || tool === "matchline" || tool === "arrow" || tool === "rectangle" || tool === "view" || tool === "cloud" || tool === "text" || tool === "circle";
 }
 
 /**

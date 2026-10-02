@@ -49,7 +49,7 @@ export const DOCK_GROUPS: readonly Group[] = [
   { id: "g-elements", title: "Elements", faces: [t("wall"), t("opening"), t("zone"), t("divider")], menu: [t("wall"), t("opening"), t("zone"), t("divider"), t("pathway")] },
   { id: "g-lines", title: "Lines", faces: [t("line"), t("polyline"), t("arc"), t("arrow")], menu: [t("line"), t("polyline"), t("arc"), t("arrow")] },
   { id: "g-shapes", title: "Shapes", faces: [t("rectangle"), t("circle"), t("polygon"), t("cloud")], menu: [t("rectangle"), t("circle"), t("polygon"), t("cloud")] },
-  { id: "g-annotate", title: "Annotate", faces: [t("dimension"), t("callout"), t("text"), t("measure")], menu: [t("dimension"), t("measure"), t("text"), t("callout"), t("arrow"), t("pen"), t("freehand")] },
+  { id: "g-annotate", title: "Annotate", faces: [t("dimension"), t("callout"), t("text"), t("measure")], menu: [t("dimension"), t("measure"), t("text"), t("callout"), t("matchline"), t("arrow"), t("pen"), t("freehand")] },
   { id: "g-place", title: "Place", faces: [floorPlan, block, notesFrame, marker], menu: [floorPlan, calibrate, block, notesFrame, marker, t("view")] },
   { id: "g-modify", title: "Modify", faces: [t("move"), t("copy"), t("rotate"), t("erase")], menu: [t("move"), t("copy"), t("rotate"), t("scale"), t("mirror"), t("array"), t("polar"), t("align"), t("offset")] },
   { id: "g-edit", title: "Edit", faces: [t("trim"), t("fillet"), group, ungroup], menu: [t("trim"), t("extend"), t("erase"), t("fillet"), t("chamfer"), t("join"), t("explode"), t("break"), t("divide"), group, ungroup] },

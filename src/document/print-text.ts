@@ -16,7 +16,7 @@ const HELVETICA_BOLD_WIDTHS = [
 ];
 
 /** The few Latin-1 signs the title block prints, the same in both weights. */
-const LATIN1_WIDTHS: Readonly<Record<number, number>> = { 0xa0: 278, 0xb7: 278 };
+const LATIN1_WIDTHS: Readonly<Record<number, number>> = { 0xa0: 278, 0xb7: 278, 0x2014: 1000 };
 
 /** 13 CSS px at 96 px per inch, in points. */
 export const SHAPE_TEXT_PT = 13 * 0.75;

@@ -52,7 +52,22 @@ export type Opening = {
   readonly hinge: "start" | "end";
   /** Which face it swings to: +1 is the wall's left side, -1 its right. */
   readonly side: 1 | -1;
+  /** The architect's door number, such as 104A. Doors only; absent when he set none. */
+  readonly number?: string;
 };
+
+/** A door number fits its tag: a short mark, not a sentence. */
+export const DOOR_NUMBER_MAX = 8;
+
+/** Openings that are doors, and so can carry a door number and a door tag. */
+export function isDoorKind(kind: OpeningKind): boolean {
+  return kind === "door" || kind === "double" || kind === "sliding";
+}
+
+/** A typed door number, tidied: one line, no spaces at the ends, cut to fit its tag. Empty means none. */
+export function cleanDoorNumber(value: unknown): string {
+  return typeof value === "string" ? value.replace(/\s+/g, " ").trim().slice(0, DOOR_NUMBER_MAX).trim() : "";
+}
 
 export type WallFill = "solid" | "none";
 
@@ -117,8 +132,10 @@ function parseOpening(value: unknown, lengthIn: number): Opening {
   if (!isRecord(value) || typeof value.id !== "string" || !isOpeningKind(value.kind)) {
     throw new Error("PLT Opening is invalid");
   }
+  const number = isDoorKind(value.kind) ? cleanDoorNumber(value.number) : "";
   return clampOpening(
     {
+      ...(number ? { number } : {}),
       id: value.id,
       kind: value.kind,
       layerId: typeof value.layerId === "string" ? value.layerId : LAYER_OPENINGS,

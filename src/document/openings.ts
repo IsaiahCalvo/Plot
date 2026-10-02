@@ -1,5 +1,6 @@
 import { distance, MIN_SEGMENT_IN, type Point } from "./geom.ts";
-import { clampOpening, LAYER_OPENINGS, type Opening, type OpeningKind, type WallGeom } from "./walls.ts";
+import { regularWidthIn } from "./print-text.ts";
+import { clampOpening, isDoorKind, LAYER_OPENINGS, type Opening, type OpeningKind, type WallGeom } from "./walls.ts";
 
 /**
  * The plan symbol of a door or window, as the standard architectural marks
@@ -114,4 +115,35 @@ export function newOpening(input: { kind: OpeningKind; offsetIn: number; widthIn
     hinge: input.hinge ?? "start",
     side: input.side ?? 1,
   };
+}
+
+/** Door tag type on paper: a small regular face, the size of a Device tag's number. */
+export const DOOR_TAG_PT = 7;
+/** Paper inches: the tag's height, and the room each side of the number. */
+export const DOOR_TAG_H_IN = 0.15;
+export const DOOR_TAG_PAD_IN = 0.04;
+/** Paper inches between the wall face and the near edge of a tag on a slider. */
+const DOOR_TAG_GAP_IN = 0.04;
+
+/** A door number's tag: a pill around the number, centered on `at`, always upright. */
+export type DoorTag = { readonly at: Point; readonly widthIn: number; readonly heightIn: number; readonly text: string };
+
+/**
+ * Where a door's number sits, as an architect tags a door: in a small rounded
+ * box just off the leaf on the side it swings to, inside the swing, held
+ * upright at a fixed paper size whatever the wall's angle. A door with no
+ * number, or a window, has no tag.
+ */
+export function doorTag(geom: WallGeom, opening: Opening): DoorTag | null {
+  const text = opening.number?.trim() ?? "";
+  if (!text || !isDoorKind(opening.kind)) return null;
+  const f = wallFrame(geom);
+  const o = clampOpening(opening, f.lengthIn);
+  const widthIn = Math.max(DOOR_TAG_H_IN, regularWidthIn(text, DOOR_TAG_PT) + DOOR_TAG_PAD_IN * 2);
+  // How far the tag's center stands off the wall face: inside a single leaf's
+  // quarter circle, between a pair's two leaves, or just off a slider's face.
+  const clear = DOOR_TAG_H_IN / 2 + DOOR_TAG_GAP_IN;
+  const off = o.kind === "door" ? Math.max(o.widthIn * 0.45, clear) : o.kind === "double" ? Math.max(o.widthIn * 0.3, clear) : clear;
+  const at = wallPoint(geom, o.offsetIn, o.side * (f.h + off));
+  return { at, widthIn, heightIn: DOOR_TAG_H_IN, text };
 }

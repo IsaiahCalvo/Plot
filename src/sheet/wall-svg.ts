@@ -2,11 +2,12 @@ import "../styles/walls.css";
 import { haloAttrs } from "./halo.ts";
 import type { Point } from "../document/geom.ts";
 import type { SymbolMark } from "../document/openings.ts";
-import { openingPickRing } from "../document/openings.ts";
+import { DOOR_TAG_PT, openingPickRing, type DoorTag } from "../document/openings.ts";
+import { DOOR_TAG_EDGE_IN, doorTagBaselineIn, doorTagPath } from "../document/print-door-tags.ts";
 import type { Shape } from "../document/shapes.ts";
 import type { Sheet } from "../document/sheet.ts";
 import { wallOutline } from "../document/wall-geometry.ts";
-import { sheetScale, WALL_FILL, wallScene, ZONE_AREA_PT, ZONE_LINE_IN, ZONE_NAME_PT, ZONE_TINT_ALPHA, type WallScene } from "../document/wall-scene.ts";
+import { sheetScale, WALL_FILL, wallScene, ZONE_TINT_ALPHA, zoneTagLines, type WallScene } from "../document/wall-scene.ts";
 import type { WallGeom } from "../document/walls.ts";
 import { focusedOpening, noteSheet } from "./wall-focus.ts";
 
@@ -47,6 +48,19 @@ function markSvg(mark: SymbolMark, px: number, weightIn: number): string {
   const y1 = (mark.cy + Math.sin(end) * mark.r) * px;
   const large = mark.sweepRad > Math.PI ? 1 : 0;
   return `<path d="M${n(x0)} ${n(y0)} A${n(mark.r * px)} ${n(mark.r * px)} 0 ${large} 1 ${n(x1)} ${n(y1)}" stroke-width="${n(weightIn * 0.5 * px)}" />`;
+}
+
+/**
+ * A door number's tag: the same white pill and centered number the PDF prints
+ * (print-door-tags.ts), at a fixed paper size and always upright.
+ */
+export function doorTagSvg(tag: DoorTag, px: number, ink: string): string {
+  const path = doorTagPath(tag);
+  const d = `M${n(path.start.xIn * px)} ${n(path.start.yIn * px)} ${path.segments
+    .map((seg) => (seg.kind === "L" ? `L${n(seg.to.xIn * px)} ${n(seg.to.yIn * px)}` : `C${n(seg.c1.xIn * px)} ${n(seg.c1.yIn * px)} ${n(seg.c2.xIn * px)} ${n(seg.c2.yIn * px)} ${n(seg.to.xIn * px)} ${n(seg.to.yIn * px)}`))
+    .join(" ")} Z`;
+  const size = (DOOR_TAG_PT / 72) * px;
+  return `<g class="door-tag"><path d="${d}" fill="#fff" stroke="${esc(ink)}" stroke-width="${n(DOOR_TAG_EDGE_IN * px)}" /><text x="${n(tag.at.xIn * px)}" y="${n(doorTagBaselineIn(tag) * px)}" font-size="${n(size)}" text-anchor="middle" fill="${esc(ink)}">${esc(tag.text)}</text></g>`;
 }
 
 /**
@@ -100,19 +114,21 @@ export function wallSceneAboveSvg(scene: WallScene, sheet: Sheet, px: number): s
       const picked = focus?.wallId === item.wallId && focus.openingId === item.openingId;
       const ring = ringsPath([openingPickRing(wall.geom, opening)], px);
       const marks = item.marks.map((mark) => markSvg(mark, px, scene.stroke.weightIn)).join("");
-      return `<g class="opening-mark ${picked ? "is-selected" : ""}" data-opening-id="${esc(item.openingId)}" data-opening-wall="${esc(item.wallId)}"><path class="opening-hit" d="${ring}" />${picked ? `<path class="opening-frame" d="${ring}" />` : ""}<g class="opening-ink" stroke="${esc(scene.stroke.color)}" fill="${WALL_FILL}">${marks}</g></g>`;
+      const tag = item.tag ? doorTagSvg(item.tag, px, scene.stroke.color) : "";
+      return `<g class="opening-mark ${picked ? "is-selected" : ""}" data-opening-id="${esc(item.openingId)}" data-opening-wall="${esc(item.wallId)}"><path class="opening-hit" d="${ring}" />${picked ? `<path class="opening-frame" d="${ring}" />` : ""}<g class="opening-ink" stroke="${esc(scene.stroke.color)}" fill="${WALL_FILL}">${marks}</g>${tag}</g>`;
     })
     .join("");
   const tags = scene.zones
     .filter((zone) => !zone.hidden)
     .map((zone) => {
       const x = zone.at.xIn * px;
-      const y = zone.at.yIn * px;
-      const name = zone.name
-        ? `<text class="zone-name" x="${n(x)}" y="${n(y - (ZONE_LINE_IN / 2 - 0.03) * px)}" font-size="${n((ZONE_NAME_PT / 72) * px)}" fill="${esc(zone.color)}" ${haloAttrs((ZONE_NAME_PT / 72) * px)}>${esc(zone.name)}</text>`
-        : "";
-      const area = `<text class="zone-area" x="${n(x)}" y="${n(y + (zone.name ? ZONE_LINE_IN / 2 + 0.03 : 0.04) * px)}" font-size="${n((ZONE_AREA_PT / 72) * px)}" fill="${esc(zone.color)}" ${haloAttrs((ZONE_AREA_PT / 72) * px)}>${esc(zone.area)}</text>`;
-      return `<g class="zone-tag" aria-hidden="true">${name}${area}</g>`;
+      const lines = zoneTagLines(zone)
+        .map((line) => {
+          const size = (line.pt / 72) * px;
+          return `<text class="zone-${line.role}" x="${n(x)}" y="${n((zone.at.yIn + line.dyIn) * px)}" font-size="${n(size)}" fill="${esc(zone.color)}" ${haloAttrs(size)}>${esc(line.text)}</text>`;
+        })
+        .join("");
+      return `<g class="zone-tag" aria-hidden="true">${lines}</g>`;
     })
     .join("");
   return `<g class="wall-scene-above">${openings}${tags}</g>`;

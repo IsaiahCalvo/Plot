@@ -41,6 +41,7 @@ import { underlayDisplayOf, underlayWashAlpha, type UnderlayDisplay } from "./un
 import { drawDevices } from "./print-devices.ts";
 import { drawViewCones } from "./print-view-cones.ts";
 import { drawPathways } from "./print-pathways.ts";
+import { drawMatchLineLabels } from "./print-match-lines.ts";
 import type { Layer } from "./layers.ts";
 import { drawDetailSheet } from "./print-details.ts";
 import { isDetailSheet } from "./detail-sheets.ts";
@@ -350,6 +351,7 @@ function renderSheetPage(document: PrintDocument, sheet: Sheet, pdfSource: PdfUn
     drawShapes(page, sheet, "text");
     // Cable pathways run over the plan and its walls, under the Devices they serve.
     drawPathways(page, document, sheet);
+    drawMatchLineLabels(page, document, sheet);
     // Devices and their tags are the top annotation layer: no arrow or callout prints over a tag.
     drawDevices(page, document, sheet, planText);
     drawMarkers(page, sheet);

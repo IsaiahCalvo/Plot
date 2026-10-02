@@ -1,5 +1,6 @@
 import { selection as pickedNow } from "../shell/contracts.ts";
 import { endMovePlan } from "./move-plan.ts";
+import { noteProjectSheets } from "./match-line-svg.ts";
 import { isTouchMoveArmed } from "./device-drag.ts";
 import { isTextEntryTarget } from "../document/history.ts";
 import { matchesShortcut } from "../shell/keymap.ts";
@@ -261,6 +262,8 @@ export function renderDeskRegionHtml(input: DeskRenderInput): string {
   const view = viewportBoxInches(input.sheet);
   const pendingMarker = Boolean(input.pendingMarkerNoteId);
   const tool = input.tool ?? "select";
+  // A match line's label names its target only while that Sheet is in the Project.
+  noteProjectSheets(input.document);
   return `
     <div class="desk-frame">
     <div class="desk" data-desk="sheet" data-sheet-id="${escapeAttr(input.sheet.id)}" data-focus="${input.focus}" data-tool="${tool}" tabindex="0">

@@ -4,8 +4,8 @@ import type { Shape } from "../document/shapes.ts";
 import type { Sheet } from "../document/sheet.ts";
 import { isWall } from "../document/wall-actions.ts";
 import { sheetScale } from "../document/wall-scene.ts";
-import { OPENING_KINDS, OPENING_WORD, wallLength, type Opening, type WallGeom } from "../document/walls.ts";
-import { zoneAreaLabel, type ZoneGeom } from "../document/zones.ts";
+import { DOOR_NUMBER_MAX, isDoorKind, OPENING_KINDS, OPENING_WORD, wallLength, type Opening, type WallGeom } from "../document/walls.ts";
+import { ZONE_NUMBER_MAX, zoneAreaLabel, type ZoneGeom } from "../document/zones.ts";
 import { icon } from "../shell/icons.ts";
 import { ppKit } from "../shell/selection-panel.ts";
 import { draftOpeningWidthIn, draftThicknessIn, focusedOpening, openSheetScale, wallDraft } from "./wall-focus.ts";
@@ -34,8 +34,13 @@ function flipButtons(wallId: string, opening: Opening): string {
 function openingBody(document: PlotDocument, wall: Shape & { readonly geom: WallGeom }, opening: Opening, scale: number | null): string {
   const who = `data-wall-id="${ppKit.esc(wall.id)}" data-opening-id="${ppKit.esc(opening.id)}"`;
   const kinds = OPENING_KINDS.map((kind) => ({ value: kind, label: OPENING_WORD[kind], on: kind === opening.kind }));
+  // A door carries the architect's door number; it prints in a tag by the leaf.
+  const number = isDoorKind(opening.kind)
+    ? ppKit.row("Number", field("door-number", opening.number ?? "", "Door number", "", `${who} maxlength="${DOOR_NUMBER_MAX}" placeholder="Such as 104A"`))
+    : "";
   const selection = `
     ${ppKit.row("Kind", ppKit.selectBox(`data-wall-select="kind" ${who}`, kinds, "Opening kind"))}
+    ${number}
     ${ppKit.row("Layer", ppKit.layerValue(document, opening.layerId))}
     ${ppKit.row("Host", ppKit.stat(`Wall, ${formatSpan(wallLength(wall.geom), scale)} long`))}`;
   const start = opening.offsetIn - opening.widthIn / 2;
@@ -94,6 +99,7 @@ function zoneBody(document: PlotDocument, zone: Shape & { readonly geom: ZoneGeo
   const who = `data-wall-id="${ppKit.esc(zone.id)}"`;
   const rows = `
     ${ppKit.row("Name", field("zone-name", zone.geom.name, "Zone name", "", `${who} placeholder="Name this room"`))}
+    ${ppKit.row("Number", field("zone-number", zone.geom.number ?? "", "Room number", "", `${who} maxlength="${ZONE_NUMBER_MAX}" placeholder="Such as 104"`))}
     ${ppKit.row("Layer", ppKit.layerValue(document, zone.layerId, [{ kind: "shape", id: zone.id }]))}`;
   const props = ppKit.row("Area", ppKit.stat(zoneAreaLabel(zone.geom.points, scale), scale ? "Measured at the inside faces of the walls" : "Calibrate the Drawing Scale to read square feet"));
   return `

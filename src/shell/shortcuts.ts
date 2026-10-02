@@ -64,7 +64,7 @@ export function shortcutGroups(): readonly Group[] {
         ["15° steps while drawing", "Shift"],
       ],
     },
-    { title: "Draw", rows: tools(["line", "wall", "arrow", "polyline", "rectangle", "circle", "polygon", "cloud", "pen", "text", "callout", "dimension", "zone", "divider", "opening", "pathway"]) },
+    { title: "Draw", rows: tools(["line", "wall", "arrow", "polyline", "rectangle", "circle", "polygon", "cloud", "pen", "text", "callout", "dimension", "matchline", "zone", "divider", "opening", "pathway"]) },
     {
       title: "Modify",
       rows: [

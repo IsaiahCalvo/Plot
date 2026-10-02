@@ -96,6 +96,9 @@ export function shapePrintPaths(shape: Shape): PrintPath[] {
     if (heads?.start) {
       out.push(headPath(pts[1] ?? geom.b, geom.a, weight, heads.startStyle));
     }
+  } else if (geom.kind === "matchline") {
+    // The line only; its labels name a Sheet, so print-match-lines.ts sets them with the Project in hand.
+    out.push(polyPath([geom.a, geom.b], false));
   } else if (geom.kind === "polyline") {
     out.push(polyPath(geom.points, geom.closed));
   } else if (geom.kind === "pen") {
