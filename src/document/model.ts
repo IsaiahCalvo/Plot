@@ -217,6 +217,10 @@ import {
   type TypicalAction,
 } from "./typical-actions.ts";
 import { withDetailSheets } from "./detail-sheets.ts";
+import { applyClosetAction, ClosetError, isClosetAction, type ClosetAction } from "./closet-actions.ts";
+import type { ClosetPlan } from "./closets.ts";
+import { parseClosetPlan } from "./closet-parse.ts";
+import { withRiserSheets } from "./riser/riser-sheets.ts";
 
 export const PLOT_KIND = "plot.plt" as const;
 export const PLOT_VERSION = 1 as const;
@@ -379,6 +383,8 @@ export type PlotDocument = {
   readonly typicals: readonly Typical[];
   /** Plain name tags, the split bubble, or auto: the bubble once any Device has a Typical or Cable. */
   readonly tagStyle?: TagStyle;
+  /** Closets, floor rules, backbone cables and the riser filter (riser decisions). Absent before the first Closet. */
+  readonly closets?: ClosetPlan;
 };
 
 /** The Project's Device symbol size in paper inches. */
@@ -537,7 +543,8 @@ export type PlotAction =
   | LayerAction
   | RenumberAction
   | SheetAction
-  | ManageAction;
+  | ManageAction
+  | ClosetAction;
 
 export class PlotDocumentError extends Error {
   readonly name = "PlotDocumentError";
@@ -1461,7 +1468,14 @@ export function applyAction(input: { document: PlotDocument; action: PlotAction;
   const core = withTagCounters(input.document.tagCounters, () => applyActionCore(input));
   const mode = holdModeFor(input.action);
   const held = mode && core !== input.document ? holdTouched(input.document, core, mode.sheetId, mode.mode) : core;
-  return detailsInStep(input.document, linksInStep(input.document, countersInStep(input.document, patchingInStep(input.document, relinkDimensions(input.document, followWalls(input.document, held))))));
+  return risersInStep(input.document, detailsInStep(input.document, linksInStep(input.document, countersInStep(input.document, patchingInStep(input.document, relinkDimensions(input.document, followWalls(input.document, held)))))));
+}
+
+/** The riser Sheets follow the Closets and the Devices in the same step (riser/riser-sheets.ts). */
+function risersInStep(before: PlotDocument, after: PlotDocument): PlotDocument {
+  if (after === before || (after.devices === before.devices && after.closets === before.closets && after.sections === before.sections && after.typicals === before.typicals)) return after;
+  const sections = withRiserSheets(after);
+  return sections === after.sections ? after : { ...after, sections: sections as PlotDocument["sections"] };
 }
 
 /**
@@ -1562,6 +1576,14 @@ function applyActionCore(input: {
   now?: Date;
 }): PlotDocument {
   const { document, action } = input;
+  if (isClosetAction(action)) {
+    try {
+      const changed = applyClosetAction(document, action);
+      return { ...changed, project: { ...document.project, updatedAt: nowIso(input.now) } };
+    } catch (error) {
+      throw new PlotDocumentError(error instanceof ClosetError ? error.message : "That closet edit could not be made");
+    }
+  }
   if (isTypicalAction(action)) {
     try {
       const changed = applyTypicalAction(document, action);
@@ -2622,6 +2644,7 @@ function parseSheet(value: unknown, projectName: string): Sheet {
     titleBlock: parseTitleBlock(value.titleBlock, { projectName, drawingTitle: value.name }),
     viewport: parseViewport(value.viewport),
     buildingFloor,
+    ...(typeof value.building === "string" && value.building.trim() ? { building: value.building.trim() } : {}),
     notes: parseNotesFrame(value.notes),
     sheetTable: parseSheetTable(value.sheetTable),
     views: parseSheetViews(value.views),
@@ -2737,6 +2760,11 @@ export function parsePlot(text: string): PlotDocument {
     // A PLT from before Typicals: the EDC cable list, no Typicals, tags in auto style.
     ...parseTypicalParts(raw),
   };
+  if (raw.closets !== undefined) {
+    const deviceIds = new Set(parsed.devices.map((device) => device.id));
+    const cableIds = new Set(parsed.cableTypes.map((type) => type.id));
+    (parsed as { closets?: ClosetPlan }).closets = parseClosetPlan(raw.closets, deviceIds, cableIds);
+  }
   const linked = syncAllDeviceLinks(parsed);
   if (linked !== parsed.devices) (parsed as { devices: readonly Device[] }).devices = linked;
   const incoming = parseSelection(raw.selection);

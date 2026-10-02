@@ -2,10 +2,11 @@ import { deleteDeviceOn, type Device, type DeviceDeleteMode, type Stencil } from
 import { isPatchingSheet, PATCHING_SECTION } from "./patching.ts";
 import { drawingNumber, type Sheet } from "./sheet.ts";
 import { isDetailSheet } from "./detail-sheets.ts";
+import { isRiserSheet } from "./riser/riser-sheets.ts";
 
 /** Sheets Plot lays out itself: the Patching Schedule's and the Typicals' detail Sheets. */
 function isGeneratedSheet(sheet: Sheet): boolean {
-  return isPatchingSheet(sheet) || isDetailSheet(sheet);
+  return isPatchingSheet(sheet) || isDetailSheet(sheet) || isRiserSheet(sheet);
 }
 
 /**
@@ -165,6 +166,9 @@ export function applyRenumber<H extends SheetHost>(host: H, ids: ReadonlyMap<str
 function deleteSheet<H extends SheetHost>(host: H, sheetId: string, fate: SheetDeviceFate): H {
   const section = sectionOf(host, sheetId);
   const sheet = section.sheets.find((item) => item.id === sheetId)!;
+  if (isRiserSheet(sheet)) {
+    throw new SheetActionError("Plot draws the riser from your closets. To drop it, leave the job with one closet.");
+  }
   if (isDetailSheet(sheet)) {
     throw new SheetActionError("Plot lays out Detail Sheets from the Typicals in use. To drop one, unpin its Typical or take it off its Devices.");
   }
@@ -203,6 +207,9 @@ function moveSheet<H extends SheetHost>(host: H, sheetId: string, letter: string
   const sheet = from.sheets.find((item) => item.id === sheetId)!;
   if (isPatchingSheet(sheet)) {
     throw new SheetActionError(`The Patching Schedule's Sheets stay together at the end of Section ${PATCHING_SECTION}`);
+  }
+  if (isRiserSheet(sheet)) {
+    throw new SheetActionError("Riser Sheets stay in floor order at the start of Section C");
   }
   if (isDetailSheet(sheet)) {
     throw new SheetActionError("Detail Sheets stay in code order at the end of their Section");
