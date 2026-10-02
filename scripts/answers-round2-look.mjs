@@ -48,7 +48,8 @@ try {
   await page.locator("[data-sheet-tab]").filter({ hasText: "B01" }).first().click().catch(() => undefined);
   await page.waitForTimeout(1000);
   const mark = page.locator(".device-mark[data-device-id]").nth(1);
-  await mark.click();
+  // From the Sheet, a double-click enters Viewport mode with the Device picked.
+  await mark.dblclick({ force: true });
   await page.waitForTimeout(500);
   const turn = page.locator("input[data-pp-edit='device-turn']").first();
   check(await turn.isVisible().catch(() => false), "a picked Device shows a Rotation field");
