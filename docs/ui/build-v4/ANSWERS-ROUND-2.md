@@ -4,7 +4,7 @@ Built 2026-10-02 on `claude/gallant-brahmagupta-12ilw6`. Each ruling is also one
 
 ## Per ruling
 
-1. **One paper size.** Done. The Project panel has a Paper pick: Arch D (default) or 11 x 17 for the whole set (`printPaper`, action `setPrintPaper`). On 11 x 17 each page is the Arch D layout scaled to fit (11/24) and centered; underlays scale with it. The title block's Drawing Size and the Issue dialog say "11 x 17". The panel warns that a printed scale no longer measures true. Follow-up: a "Half size" note next to each scale, if Isaiah wants one.
+1. **One paper size.** Done. The Project panel has a Paper pick: Arch D (default) or 11x17 for the whole set (`printPaper`, action `setPrintPaper`). The integration branch built the 11x17 writer in parallel (`print-paper.ts`: each Arch D page scaled to fit, 11/24, and centered; the Issue dialog's Paper choice; `plot job issue --paper`). The merge keeps that one writer: the Issue dialog and `plot job issue` start on the set's pick, and an Issue that names no paper prints on it. The title block's Drawing Size reads "11x17". The panel warns that a printed scale no longer measures true. Follow-up: whether the Issue dialog's per-issue choice should stay now that the set has one.
 2. **Exit device supply (PS914).** Done as a per-door choice. A Device whose door Typical has a latch-retraction exit device (QEL) shows "Exit supply" in its panel: "Own supply at the door" (default) or "Main lock supply" (`exitSupply` field). With its own supply, the exit device's load leaves the panel's power budget; Off puts it back on the main lock supply. No built-in door Typical has a QEL exit device yet, so the PS914 is not yet drawn in any typical.
 3. **Riser floors per Sheet.** Done. `riserFloorSplit` (`riser/riser-pages.ts`): all floors on one Sheet up to eight when they fit; else the fewest Sheets that fit, split evenly, lower Sheets taking the extra floor (7: one Sheet, else 4 + 3; never 6 + 1). Unit tests in `test/riser-floor-split.test.ts`.
 4. **Room area.** Done. Room tags print name and number only. The desk still shows the area in the tag and the panel's Area row.
@@ -31,6 +31,6 @@ Built 2026-10-02 on `claude/gallant-brahmagupta-12ilw6`. Each ruling is also one
 ## Tests
 
 - `npx tsc --noEmit`: clean.
-- `npx vitest run --maxWorkers=1 --exclude "**/*walk*"`: 167 files passed, 3 skipped (env-gated); 2163 tests passed, 3 skipped, 0 failed.
+- `npx vitest run --maxWorkers=1 --exclude "**/*walk*"`, after merging the integration branch: 193 files passed, 3 skipped (env-gated); 2320 tests passed, 3 skipped, 0 failed.
 - `npm run test:walk`: 97 steps, 0 failures (throwaway jobs root).
 - `scripts/answers-round2-look.mjs`: 6 of 6.

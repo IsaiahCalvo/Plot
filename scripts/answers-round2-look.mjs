@@ -44,7 +44,9 @@ try {
   const body = await page.evaluate(() => document.body.innerText);
   check(/11x17/.test(`${size} ${body}`), "the title block reads 11x17", size);
   await page.screenshot({ path: path.join(out, "round2-paper-11x17.png") });
-  // A Device's Rotation: type 90 and the symbol turns.
+  // A Device's Rotation: type 90 and the symbol turns. A new job opens on its Cover, so go to B01.
+  await page.locator("[data-sheet-tab]").filter({ hasText: "B01" }).first().click().catch(() => undefined);
+  await page.waitForTimeout(1000);
   const mark = page.locator(".device-mark[data-device-id]").nth(1);
   await mark.click();
   await page.waitForTimeout(500);
