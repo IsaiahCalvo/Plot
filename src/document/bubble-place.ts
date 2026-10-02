@@ -9,6 +9,8 @@
  * Paper inches throughout, with each answer measured from its Device's center.
  */
 
+import { BoxGrid, segmentBox } from "./bubble-grid.ts";
+
 type Rect = { left: number; top: number; right: number; bottom: number };
 type Segment = { a: { x: number; y: number }; b: { x: number; y: number } };
 
@@ -115,9 +117,14 @@ function crowdOrder(items: readonly BubbleInput[], r: number): number[] {
  */
 export function placeBubbles(items: readonly BubbleInput[], diameterIn: number, lines: readonly Segment[] = [], bounds?: Rect): BubblePlace[] {
   const r = diameterIn / 2;
-  const glyphs = items.map((item): Rect => ({ left: item.cx - item.w / 2, top: item.cy - item.h / 2, right: item.cx + item.w / 2, bottom: item.cy + item.h / 2 }));
-  const circles: { x: number; y: number }[] = [];
-  const leaders: Segment[] = [];
+  const grow = (box: Rect, by: number): Rect => ({ left: box.left - by, top: box.top - by, right: box.right + by, bottom: box.bottom + by });
+  const glyphs = new BoxGrid<number>(Math.max(diameterIn * 2, 0.25));
+  const circles = new BoxGrid<{ x: number; y: number }>(Math.max(diameterIn * 2, 0.25));
+  const leaders = new BoxGrid<Segment>(Math.max(diameterIn * 2, 0.25));
+  const walls = new BoxGrid<Segment>(Math.max(diameterIn * 2, 0.25));
+  const rects = items.map((item): Rect => ({ left: item.cx - item.w / 2, top: item.cy - item.h / 2, right: item.cx + item.w / 2, bottom: item.cy + item.h / 2 }));
+  rects.forEach((rect, index) => glyphs.add(rect, index));
+  for (const line of lines) walls.add(segmentBox(line), line);
   const out: BubblePlace[] = items.map(() => ({ dx: 0, dy: 0 }));
   for (const index of crowdOrder(items, r)) {
     const item = items[index]!;
@@ -128,20 +135,31 @@ export function placeBubbles(items: readonly BubbleInput[], diameterIn: number, 
       const place: BubblePlace = { dx, dy, ...optionalLeader(bubbleLeader(item.w, item.h, dx, dy, r)) };
       let cost = base;
       if (bounds && (x - r < bounds.left || y - r < bounds.top || x + r > bounds.right || y + r > bounds.bottom)) cost += OUT_OF_BOUNDS;
-      glyphs.forEach((glyph, other) => {
-        if (circleHitsRect(x, y, r + BUBBLE_GAP_IN / 2, glyph)) cost += other === index ? HARD * 2 : HARD;
+      const disc = grow({ left: x, top: y, right: x, bottom: y }, r + BUBBLE_GAP_IN);
+      glyphs.near(disc, (other) => {
+        if (circleHitsRect(x, y, r + BUBBLE_GAP_IN / 2, rects[other]!)) cost += other === index ? HARD * 2 : HARD;
       });
-      for (const c of circles) if (Math.hypot(c.x - x, c.y - y) < r * 2 + BUBBLE_GAP_IN) cost += HARD;
-      for (const seg of leaders) if (segmentNear(seg, x, y) < r) cost += LEADER_CROSS;
+      circles.near(grow(disc, r), (c) => {
+        if (Math.hypot(c.x - x, c.y - y) < r * 2 + BUBBLE_GAP_IN) cost += HARD;
+      });
+      leaders.near(disc, (seg) => {
+        if (segmentNear(seg, x, y) < r) cost += LEADER_CROSS;
+      });
       const mine = leaderSegment(item, place);
       if (mine) {
-        for (const c of circles) if (segmentNear(mine, c.x, c.y) < r) cost += LEADER_CROSS;
-        glyphs.forEach((glyph, other) => {
+        const reach = segmentBox(mine);
+        circles.near(grow(reach, r), (c) => {
+          if (segmentNear(mine, c.x, c.y) < r) cost += LEADER_CROSS;
+        });
+        glyphs.near(reach, (other) => {
+          const glyph = rects[other]!;
           const half = Math.max(glyph.right - glyph.left, glyph.bottom - glyph.top) / 2;
           if (other !== index && segmentNear(mine, (glyph.left + glyph.right) / 2, (glyph.top + glyph.bottom) / 2) < half) cost += LEADER_CROSS / 2;
         });
       }
-      for (const line of lines) if (segmentNear(line, x, y) < r) cost += LINE_COST;
+      walls.near(disc, (line) => {
+        if (segmentNear(line, x, y) < r) cost += LINE_COST;
+      });
       if (!pick.best || cost < pick.best.cost) pick.best = { place, cost };
     };
     if (item.pinned) {
@@ -159,9 +177,10 @@ export function placeBubbles(items: readonly BubbleInput[], diameterIn: number, 
     }
     const chosen = pick.best!.place;
     out[index] = chosen;
-    circles.push({ x: item.cx + chosen.dx, y: item.cy + chosen.dy });
+    const at = { x: item.cx + chosen.dx, y: item.cy + chosen.dy };
+    circles.add({ left: at.x, top: at.y, right: at.x, bottom: at.y }, at);
     const seg = leaderSegment(item, chosen);
-    if (seg) leaders.push(seg);
+    if (seg) leaders.add(segmentBox(seg), seg);
   }
   return out;
 }
