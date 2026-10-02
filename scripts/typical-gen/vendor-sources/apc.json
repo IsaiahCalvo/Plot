@@ -29,7 +29,17 @@
      "model": "AR3100",
      "name": "APC by Schneider Electric AR3100"
     }
-   ]
+   ],
+   "dropIn": {
+    "top": [
+     [
+      9.2,
+      22.45,
+      14.4,
+      24.1
+     ]
+    ]
+   }
   },
   {
    "id": "ar3104",
@@ -54,7 +64,17 @@
      "model": "AR3104",
      "name": "APC by Schneider Electric AR3104"
     }
-   ]
+   ],
+   "dropIn": {
+    "top": [
+     [
+      9.74,
+      21.33,
+      14.94,
+      23.0
+     ]
+    ]
+   }
   },
   {
    "id": "ar3300",
@@ -78,7 +98,17 @@
      "model": "AR3300",
      "name": "APC by Schneider Electric AR3300"
     }
-   ]
+   ],
+   "dropIn": {
+    "top": [
+     [
+      9.23,
+      27.15,
+      14.43,
+      28.82
+     ]
+    ]
+   }
   },
   {
    "id": "ar203a",

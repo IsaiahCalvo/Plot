@@ -12,7 +12,7 @@ import { STENCILS as ALGO } from "./algo/index.ts";
 import { vendorModelStencil, vendorStencil } from "./vendor.ts";
 
 export type { ProductStencil, StencilModel, StencilView, PublishedSize } from "./types.ts";
-export { fetchVendorArt, parseVendorArt, registerVendorArt, unregisterVendorArt, vendorArtGeneration, vendorArtStatus, vendorBundles, VENDOR_ART_FORMAT } from "./vendor.ts";
+export { fetchVendorArt, markPrints, parseVendorArt, registerVendorArt, unregisterVendorArt, vendorArtGeneration, vendorArtStatus, vendorBundles, VENDOR_ART_FORMAT } from "./vendor.ts";
 export type { VendorArtBundle, VendorArtStatus } from "./vendor.ts";
 
 /**

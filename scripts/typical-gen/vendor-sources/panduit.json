@@ -9,6 +9,29 @@
    "spread": 0.15
   }
  },
+ "logos": [
+  {
+   "name": "panduit-logo",
+   "glyphs": [
+    "1dc6f1b2be",
+    "1e0c72a4c1",
+    "213a48ff9a",
+    "289c57af3f",
+    "28a0e693d4",
+    "3b9278e6b4",
+    "4b3e98dc05",
+    "6b84c5bc33",
+    "8a0ceb850b",
+    "d03dcd7a7d",
+    "ed7290af65",
+    "f80e2cfdf3",
+    "f8416e0ff3"
+   ],
+   "min": 4,
+   "chain": 1.0,
+   "pad": 0.6
+  }
+ ],
  "looks": [
   {
    "id": "cj688tgbl",
