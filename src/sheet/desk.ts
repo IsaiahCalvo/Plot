@@ -78,6 +78,7 @@ import { paintEnlargedPlans } from "./enlarged-plan-paint.ts";
 import { pickHint, renderPickOverlayHtml, renderResizeHandlesHtml, renderShapeLayerHtml } from "./select-ui.ts";
 import { renderDeviceLayerHtml } from "./stencil.ts";
 import { renderViewConeLayerHtml } from "./view-cone-layer.ts";
+import { renderRangeLayerHtml } from "./range-layer.ts";
 import { renderPathwayLayerHtml } from "./pathway-layer.ts";
 import type { PathwayPatch } from "../document/pathway-actions.ts";
 import { renderPatchingTableSvg } from "./patching-table.ts";
@@ -301,6 +302,12 @@ export function renderDeskRegionHtml(input: DeskRenderInput): string {
               ${isSetScheduleSheet(input.sheet) ? renderSetScheduleSheetSvg({ document: input.document, sheet: input.sheet }) : ""}
               <div class="underlay-host" data-underlay-host="true"></div>
               ${slot("cones", renderViewConeLayerHtml({
+                document: input.document,
+                sheet: input.sheet,
+                pxPerIn: PX_PER_IN,
+                zoom: layerZoomFor(input.sheet.id),
+              }))}
+              ${slot("coverage", renderRangeLayerHtml({
                 document: input.document,
                 sheet: input.sheet,
                 pxPerIn: PX_PER_IN,
@@ -546,7 +553,7 @@ export function bindDesk(input: {
   onMoveTag?: (deviceId: string, dxIn: number, dyIn: number) => void;
   onResizeDevice?: (deviceId: string, widthIn: number, heightIn: number) => void;
   /** The view cone handle turned a camera (view-cone-drag.ts). */
-  onTurnCamera?: (deviceId: string, headingDeg: number) => void;
+  onTurnCamera?: (deviceId: string, headingDeg: number, what?: "camera" | "beam") => void;
   /** A Pathway grip moved a point (pathway-drag.ts). */
   onEditPathway?: (pathwayId: string, patch: PathwayPatch) => void;
   onResizeBlock?: (blockId: string, widthIn: number, heightIn: number) => void;

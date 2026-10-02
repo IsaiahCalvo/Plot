@@ -27,6 +27,7 @@ import { panelSection } from "../sheet/panel-fields.ts";
 import { hasLatchRetraction } from "../document/panel-layout/budget.ts";
 import { deviceLinksSection, linkResetAction, linkSelectAction } from "../sheet/typical-fields.ts";
 import { viewConeClickAction, viewConeFieldAction, viewConeSection, viewConeSelectAction } from "../sheet/view-cone-panel.ts";
+import { rangeClickAction, rangeFieldAction, rangeSection, rangeSelectAction } from "../sheet/range-panel.ts";
 import { installToolPaintListeners, nextPaintRowsHtml } from "./tool-paint-panel.ts";
 import { toolSetsSectionHtml } from "./tool-sets-panel.ts";
 import { isPaintTool } from "../document/tool-settings.ts";
@@ -263,6 +264,7 @@ function deviceBody(document: PlotDocument, deviceId: string): string {
     ${deviceLinksSection(document, device)}
     ${panelSection(document, device)}
     ${viewConeSection(document, device)}
+    ${rangeSection(document, device)}
     ${deviceCableSection(document, device)}
     ${networkSection(document, device)}
     ${deleteRow()}`;
@@ -489,6 +491,11 @@ function onFoldClick(event: MouseEvent): void {
   const coneEdit = coneShow && canEdit() ? viewConeClickAction(coneShow) : null;
   if (coneEdit) {
     panelAction.peek()?.(coneEdit.action, coneEdit.done);
+    return;
+  }
+  const rangeEdit = event.target instanceof Element && canEdit() ? rangeClickAction(event.target) : null;
+  if (rangeEdit) {
+    panelAction.peek()?.(rangeEdit.action, rangeEdit.done);
     return;
   }
   const pathwayEdit = event.target instanceof Element && canEdit() ? pathwayClickAction(event.target) : null;
@@ -751,6 +758,9 @@ function onSelectChange(field: HTMLSelectElement, send: (action: PlotAction, don
   } else if (field.dataset.pathwayKindSelect !== undefined) {
     const edit = pathwaySelectAction(field);
     if (edit) send(edit.action, edit.done);
+  } else if (field.dataset.rangeKind !== undefined || field.dataset.rangeAim !== undefined) {
+    const edit = rangeSelectAction(field);
+    if (edit) send(edit.action, edit.done);
   } else if (field.dataset.conePurpose !== undefined) {
     const edit = viewConeSelectAction(field);
     if (edit) send(edit.action, edit.done);
@@ -809,6 +819,10 @@ function actionFor(field: PanelField): Edit | string | null {
     case "cone-heading":
     case "cone-zoom":
       return field instanceof HTMLInputElement ? viewConeFieldAction(field) : null;
+    case "range-reach":
+    case "range-angle":
+    case "range-heading":
+      return field instanceof HTMLInputElement ? rangeFieldAction(field) : null;
     case "device-location":
       return { action: { type: "editScheduleField", deviceId, field: "location", value: field.value.trim() }, done: field.value.trim() ? "Location saved" : "Location follows the room" };
     case "device-model":

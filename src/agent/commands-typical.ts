@@ -223,7 +223,7 @@ export const TYPICAL_COMMANDS: Command[] = [
         const typicals = wanted.length ? wanted.map((ref) => findTypicalRef(doc, ref)) : doc.typicals.filter((t) => typicalGenInput(t));
         const results = typicals.map((t) => checkTypicalSpec(specOf(t, doc), typicalCode(t)));
         // Quiet notes on the plans: they never fail the check.
-        const notes = setWarnings(doc).filter((w) => w.kind === "sameSpot" || w.kind === "runTooLong").map(setWarningText);
+        const notes = setWarnings(doc).filter((w) => w.kind === "sameSpot" || w.kind === "runTooLong" || w.kind === "coverage").map(setWarningText);
         return { pass: results.every((r) => r.pass), failing: results.filter((r) => !r.pass).map((r) => r.typical), results, ...(notes.length ? { notes } : {}) };
       }),
   },

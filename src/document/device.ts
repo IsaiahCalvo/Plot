@@ -3,6 +3,7 @@ import { pageScaleOf } from "./scale.ts";
 import { viewportBoxInches, type Sheet } from "./sheet.ts";
 import { parseDeviceCable, parseDeviceTypical, type DeviceCableLink, type DeviceTypicalLink } from "./device-links.ts";
 import { parseDeviceView, type DeviceView } from "./view-cone.ts";
+import { parseDeviceRange, type DeviceRange } from "./range.ts";
 
 export const DEVICE_DELETE_MODES = ["resequence", "gap"] as const;
 export type DeviceDeleteMode = (typeof DEVICE_DELETE_MODES)[number];
@@ -108,6 +109,11 @@ export type Device = {
    * (docs/spec/v2/view-cones.md). Absent means the defaults.
    */
   readonly view?: DeviceView;
+  /**
+   * Coverage he typed over the product's: circle or beam, reach, beam width,
+   * heading, and the radio it is aimed at (range.ts). Absent follows the Typical.
+   */
+  readonly range?: DeviceRange;
   /** The closet he sent this one Device to, over the floor rule (riser decision 4; links/closets.ts). */
   readonly homeClosetId?: string;
   /**
@@ -984,6 +990,7 @@ function parseDevice(value: unknown): Device {
     ...withParsedFields(value.fields),
     ...(value.sizeOverride === true ? { sizeOverride: true as const } : {}),
     ...withParsedView(value.view),
+    ...withParsedRange(value.range),
     ...(typeof value.homeClosetId === "string" && value.homeClosetId ? { homeClosetId: value.homeClosetId } : {}),
     ...withParsedTagAt(value.tagAt),
     ...(normalRotation(value.rotationDeg) ? { rotationDeg: normalRotation(value.rotationDeg)! } : {}),
@@ -993,6 +1000,11 @@ function parseDevice(value: unknown): Device {
 function withParsedTagAt(value: unknown): { tagAt?: DeviceTagAt } {
   const tagAt = parseTagAt(value);
   return tagAt ? { tagAt } : {};
+}
+
+function withParsedRange(value: unknown): { range?: DeviceRange } {
+  const range = parseDeviceRange(value);
+  return range ? { range } : {};
 }
 
 function withParsedView(value: unknown): { view?: DeviceView } {

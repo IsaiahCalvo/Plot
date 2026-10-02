@@ -45,6 +45,7 @@ import { underlayDisplayOf, underlayWashAlpha, type UnderlayDisplay } from "./un
 import { drawDevices } from "./print-devices.ts";
 import { drawEnlargedPlans } from "./print-enlarged.ts";
 import { drawViewCones } from "./print-view-cones.ts";
+import { drawRanges } from "./print-ranges.ts";
 import { drawPathways } from "./print-pathways.ts";
 import { drawMatchLineLabels } from "./print-match-lines.ts";
 import type { Layer } from "./layers.ts";
@@ -400,6 +401,8 @@ function renderSheetPage(document: PrintDocument, sheet: Sheet, pdfSource: PdfUn
     use = drawUnderlay(page, sheet, pdfSource);
     // Camera view cones sit on the plan, under walls, Shapes and Devices, as on the desk.
     drawViewCones(page, document, sheet);
+    // Gateway circles and radio beams, only with the Coverage Layer on.
+    drawRanges(page, document, sheet);
     drawShapes(page, sheet, "strokes", planText, document.devices);
     drawShapes(page, sheet, "text");
     // Cable pathways run over the plan and its walls, under the Devices they serve.

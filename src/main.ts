@@ -89,6 +89,7 @@ import { validateJobFolderName, validatePlotName } from "./document/names.ts";
 import { plotPathForBoot } from "./document/boot-plot.ts";
 import { cameraFor, bindDesk, layerZoomFor, repaintShapeLayers, stashUnderlayGraphic, updateDeskLive } from "./sheet/desk.ts";
 import { repaintViewCones } from "./sheet/view-cone-layer.ts";
+import { repaintRanges } from "./sheet/range-layer.ts";
 import { pathwayDrawAction, pathwayDrawnStatus } from "./sheet/pathway-command.ts";
 import { repaintPathways } from "./sheet/pathway-layer.ts";
 import { PX_PER_IN } from "./sheet/camera.ts";
@@ -1269,8 +1270,19 @@ function bind(): void {
           setStatus(error instanceof Error ? error.message : "Plot can't move that point", "error");
         }
       },
-      onTurnCamera: (deviceId, headingDeg) => {
+      onTurnCamera: (deviceId, headingDeg, what) => {
         if (!state.document) return;
+        if (what === "beam") {
+          try {
+            dragWrite(`drag:radio-turn:${deviceId}`, { type: "setDeviceRange", deviceId, range: { headingDeg } }, "Turn radio");
+            saveSoon("Saved heading");
+            const sheet = state.selectedSheetId ? findSheet(state.document, state.selectedSheetId) : null;
+            if (sheet) repaintRanges({ document: state.document, sheet, pxPerIn: PX_PER_IN, zoom: layerZoomFor(sheet.id) });
+          } catch (error) {
+            setStatus(error instanceof Error ? error.message : "Plot can't turn that radio", "error");
+          }
+          return;
+        }
         try {
           // Every frame of the turn writes; the release is the one undo step.
           dragWrite(`drag:camera-turn:${deviceId}`, { type: "setDeviceView", deviceId, view: { headingDeg } }, "Turn camera");

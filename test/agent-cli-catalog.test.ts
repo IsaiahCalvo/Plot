@@ -45,6 +45,8 @@ const ALL = [
   "addListSheet", "addSystemDiagram", "enlargedPlan", "moveRiserLabel", "resetMountingHeight", "resetRiserLabels", "setMountingHeight", "setSheetOwnSite",
   // Round 2: set-wide paper, Device rotation.
   "setPrintPaper", "setDeviceRotation",
+  // Tools 2: coverage circles and radio beams.
+  "setDeviceRange", "aimRadios",
 ] as const satisfies readonly PlotAction["type"][];
 
 // A new PlotAction type that ALL lacks makes this line a type error: add the type to ALL.

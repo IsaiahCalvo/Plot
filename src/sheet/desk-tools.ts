@@ -149,7 +149,7 @@ export function bindUnderlay(input: {
   onDropShape?: (xIn: number, yIn: number) => void;
   onResizeDevice?: (deviceId: string, widthIn: number, heightIn: number) => void;
   /** The view cone handle turned a camera (view-cone-drag.ts). */
-  onTurnCamera?: (deviceId: string, headingDeg: number) => void;
+  onTurnCamera?: (deviceId: string, headingDeg: number, what?: "camera" | "beam") => void;
   /** A Pathway grip moved a point (pathway-drag.ts). */
   onEditPathway?: (pathwayId: string, patch: PathwayPatch) => void;
   onResizeBlock?: (blockId: string, widthIn: number, heightIn: number) => void;
@@ -432,7 +432,7 @@ export function bindUnderlay(input: {
     return true;
   };
   viewport.addEventListener("pointerdown", beginDeviceResize, true);
-  bindViewConeDrag({ viewport, desk: input.desk, onTurn: (deviceId, headingDeg) => input.onTurnCamera?.(deviceId, headingDeg) });
+  bindViewConeDrag({ viewport, desk: input.desk, onTurn: (deviceId, headingDeg, what) => input.onTurnCamera?.(deviceId, headingDeg, what) });
   bindPathwayEditing({
     viewport,
     get sheet() { return input.sheet; },
