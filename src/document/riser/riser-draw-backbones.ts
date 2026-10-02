@@ -92,16 +92,34 @@ export function drawBackbones(input: DrawInput, page: BuildingPage, placed: Plac
     const to = far.get(closetId);
     const words = `${cables.length > 0 ? cableCountText(cables, input.cableTypes) : "Cable not set"}${to && alone ? ` to ${[...new Set(to)].join(", ")}` : ""}`;
     const tx = box.x + box.w + LANE_GAP / 2;
-    out.push({ kind: "tick", cx: u.x(tx), cy: u.x(y), rx: u.x(U.tickRx), ry: u.x(U.tickRy), widthPt: u.pt(U.lineW), trace });
+    // One tick per run, at its far end from the main closet (the IDF), as Schneider ticks each run once.
+    const sends = stub.backbones.some((backbone) => backbone.fromClosetId === closetId);
+    if (sends) out.push({ kind: "tick", cx: u.x(tx), cy: u.x(y), rx: u.x(U.tickRx), ry: u.x(U.tickRy), widthPt: u.pt(U.lineW), trace });
     // The words take a second line under the closet's name, so the two never meet.
     out.push(text(u.x(box.x + 6), u.x(box.y + box.h + U.closetLabel + U.linePitch), `Backbone: ${words}`, { size: u.pt(U.textPt), trace, bold: cables.length === 0 }));
   }
   const notes: EdgeNote[] = [];
   const edgeBottom = bottomEdgeU(placed);
-  for (const lane of lanes.values()) {
+  for (const [col, lane] of lanes) {
     const ys = [...lane.ys, ...(lane.top.length ? [TOP_EDGE_U] : []), ...(lane.bottom.length ? [edgeBottom] : [])];
     const trace: RiserTrace = { kind: "backbone", id: [...lane.ids][0]! };
-    if (ys.length > 1) out.push(line(u.x(lane.x), u.x(Math.min(...ys)), u.x(lane.x), u.x(Math.max(...ys)), u.pt(U.lineW), trace));
+    if (ys.length > 1) {
+      // Where a copper feed crosses the lane, the fiber breaks 2.5 u each side: crossed, not joined.
+      const lo = Math.min(...ys);
+      const hi = Math.max(...ys);
+      const feeds = new Set(model.closets.filter((info) => info.bundles.right.length > 0).map((info) => info.closet.id));
+      const cuts = [...placed.boxes.entries()]
+        .filter(([id, box]) => feeds.has(id) && box.col === col && box.anchors.right.x < lane.x)
+        .map(([, box]) => box.anchors.right.y)
+        .filter((y) => y > lo + 3 && y < hi - 3 && !lane.ys.some((one) => Math.abs(one - y) < 3))
+        .sort((a, b) => a - b);
+      let from = lo;
+      for (const cut of [...cuts, hi + 2.5]) {
+        const to = Math.min(cut - 2.5, hi);
+        if (to > from) out.push(line(u.x(lane.x), u.x(from), u.x(lane.x), u.x(to), u.pt(U.lineW), trace));
+        from = cut + 2.5;
+      }
+    }
     if (lane.top.length) notes.push({ x: lane.x, top: true, lines: [...new Set(lane.top)] });
     if (lane.bottom.length) notes.push({ x: lane.x, top: false, lines: [...new Set(lane.bottom)] });
   }
