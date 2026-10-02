@@ -36,6 +36,8 @@ describe("the set's schedules, read off the demo job", () => {
     expect(at("Camera Part Number")).toBe("P3265-LV");
     expect(at("Lens (H)")).toBe("36° to 100°");
     expect(at("Reach")).toMatch(/^\d+ ft$/);
+    // EDC never assigns camera IPs, so the printed schedule has no IP column.
+    expect(rows[0]).not.toContain("IP Address");
   });
 
   it("follows the camera's view: a new heading and purpose show in its row", () => {

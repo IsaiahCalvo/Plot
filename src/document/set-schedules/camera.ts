@@ -12,7 +12,7 @@ import { runsOfDevice as linkRunsOf } from "../links/resolve.ts";
  * The Camera Schedule as the set prints it: one row per camera, by floor.
  * The camera model comes from its Typical (Device -> Typical -> camera part),
  * the lens figures and reach from the same table the view cones use
- * (docs/spec/v2/view-cones.md), and the switch, port and IP from the
+ * (docs/spec/v2/view-cones.md), and the switch and port from the
  * Patching Schedule's own fields, so the two never disagree.
  */
 
@@ -48,7 +48,8 @@ const COLUMNS: readonly SetColumn[] = [
   { key: "heading", header: "Heading", weight: 0.6, align: "center" },
   { key: "purpose", header: "Purpose", weight: 0.75, align: "center" },
   { key: "reach", header: "Reach", weight: 0.55, align: "center" },
-  { key: "ip", header: "IP Address", weight: 1, edit: { kind: "patch", field: "ip" } },
+  // No IP column: EDC never assigns camera IPs (Isaiah, 2026-10-02). The
+  // Patching Schedule still keeps the IP field for a job that has them.
 ];
 
 export function isCamera(host: SetScheduleHost, device: Device): boolean {
@@ -201,7 +202,6 @@ export function cameraSchedule(host: SetScheduleHost): SetTable {
         view.heading,
         view.purpose,
         view.reach,
-        device.patch.ip,
       ],
     };
   });
