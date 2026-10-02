@@ -40,7 +40,7 @@ describe("A9 main-entrance intercom door", () => {
 
   it("runs no release wire from the intercom: anyone outside could short it (audit/edc-library-audit.md, A9 item 1)", () => {
     expect(cable("E1")).toBeUndefined();
-    expect(A9.notes!.paragraphs[0]).toContain("Paired to a Verkada door");
+    expect(A9.notes!.paragraphs[1]).toContain("external badge reader");
   });
 
   it("lands the built-in reader's RS-485 and GND on the reader block, Red spare (TD53 install guide p.21)", () => {

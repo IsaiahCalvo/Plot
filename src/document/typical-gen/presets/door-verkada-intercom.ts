@@ -2,7 +2,7 @@ import type { CableSpec, PartSpec, TypicalSpec } from "../types.ts";
 import { DOOR_A1, junctionBox } from "./door-a1.ts";
 import { DOOR_CTX } from "./door-separate.ts";
 import { ELECTRIC_STRIKE } from "./hardware-locks.ts";
-import { controllerTerminations, PANEL, sensorPowerNote, VERKADA_DOOR_CONTACT, verkadaDs160, VK_L1, VK_L3, vkLock, vkRex } from "./door-verkada-parts.ts";
+import { VERKADA_DOOR_CONTACT, verkadaDs160, VK_L1, VK_L3, vkLock, vkRex } from "./door-verkada-parts.ts";
 
 /**
  * A9: EDC's main-entrance intercom door. A Verkada TD53 video intercom with
@@ -119,16 +119,38 @@ export const DOOR_VERKADA_INTERCOM: TypicalSpec = {
   notes: {
     heading: "Door Operation",
     paragraphs: [
-      "Ingress: Valid card read on the intercom's built-in reader, or someone answering the call in Command or the Verkada app and unlocking the door, energizes the controller's door relay and releases the electric strike. Set the intercom's door mode to Paired to a Verkada door; no relay wire leaves the intercom, so nothing on the unsecured side can open the door.",
-      "Egress: Free egress at all times by mechanical hardware. The REX motion sensor sends a request-to-exit signal to the controller's REX1 input.",
-      "Fire Alarm Condition: The fail-secure strike stays locked from the entry side. You can still exit freely.",
-      "Lock Power: Set this door's lock voltage switch on the controller to 12 VDC or 24 VDC to match the strike. Left at None, the relay is dry and the strike gets no power. Check the strike's current: the AC62 wet relay gives 1 A at 12 V or 0.5 A at 24 V.",
-      controllerTerminations(A9_CABLES.filter((c) => c.home === PANEL)),
-      sensorPowerNote("With no power, the sensor reads as motion all the time, so REX1 stays on and the REX stops working."),
-      "Intercom Reader Wiring: Land the intercom's A, B and GND on the reader port's A, B and - (TD53 install guide p.21). The intercom runs on PoE, so cut back L1 Red and tape it in the junction box, at both ends.",
-      // Verkada, "Recommended Wires for Access Controllers" (docs/reference/products/verkada-access.md).
-      "Reader Cable Shield: Use shielded cable for L1. Ground the drain at one end only, near the intercom.",
+      ...intercomDoorNotes("TD53", "p.21"),
       'Video Intercom: Verkada TD53 on PoE (A1). Top of the intercom no higher than 48" above the floor, so the call button and the reader stay within ADA reach. Flush on a double-gang back box, or on the surface box included with it.',
     ],
   },
 };
+
+/**
+ * The Door Operation notes of a Verkada intercom door (A9's TD53, a TD63 copy):
+ * short lines, one idea each, one per cable and per controller (Verkada
+ * review 2). `guide` is the install guide page that wires the intercom as an
+ * external badge reader (TD53 p.21, TD63 p.22); `keypad` adds the PIN.
+ */
+export function intercomDoorNotes(model: string, guide: string, keypad = false): string[] {
+  return [
+    `Ingress: ${keypad ? "Enter a valid PIN on the intercom keypad, read" : "Read"} a card on the intercom's built-in reader, or answer the call in Command or the Verkada app. The controller's door relay then releases the electric strike.`,
+    `Set the intercom up as an external badge reader on this door (${model} install guide ${guide}). No relay wire leaves the intercom, so nothing on the unsecured side can open the door.`,
+    "Egress: Free egress at all times by mechanical hardware. The REX motion sensor sends a request-to-exit signal to the controller's REX1 input.",
+    "Fire Alarm Condition: The fail-secure strike stays locked from the entry side. You can still exit freely.",
+    "Lock Power: Set this door's lock voltage switch on the controller to 12 VDC or 24 VDC to match the strike. Left at None, the relay is dry and the strike gets no power.",
+    // AC12 datasheet p.2 and p.4, AC42 datasheet p.2, AC62 datasheet p.2 (docs/reference/products/verkada-access.md).
+    "Wet Relay Rating: AC12 and AC42 give 700 mA at 12 V or 350 mA at 24 V; an AC12 on plain 802.3af PoE gives 500 mA or 250 mA. AC62 gives 1 A at 12 V or 0.5 A at 24 V. Check the strike's current against your controller.",
+    "Verkada Controller Terminations (AC12, AC42 or AC62):",
+    "L1: White A, Green B, Black on − of the reader port. Red is spare.",
+    "L2: White REX1, Green GND (REX1). Red and Black power the sensor (see Motion Sensor Power).",
+    "L3: Red DPI, Black GND (DPI).",
+    "L4: Red NO, Black COM.",
+    `Intercom Reader Wiring: Land the intercom's A, B and GND on the reader port's A, B and − (${model} install guide ${guide}).`,
+    "The intercom runs on PoE, so cut back L1 Red and tape it in the junction box, at both ends.",
+    "Motion Sensor Power, AC42 or AC62: Land L2 Red on 12V+ and Black on 12V− in the AUX block (AC42 guide p.18, AC62 guide p.20).",
+    "Motion Sensor Power, AC12: Land L2 Red and Black on Out + and − of the 12V header at the top of the board (AC12 guide p.7).",
+    "On plain 802.3af PoE the AC12's 12V Out is off, so the motion sensor has no power, reads motion all the time, and REX1 stays on. Power the AC12 from PoE+ (802.3at), PoE++ or a 12 VDC supply (AC12 guide p.5).",
+    // Verkada, "Recommended Wires for Access Controllers" (docs/reference/products/verkada-access.md).
+    "Reader Cable Shield: Use shielded cable for L1. Ground the drain at one end only, near the intercom.",
+  ];
+}
