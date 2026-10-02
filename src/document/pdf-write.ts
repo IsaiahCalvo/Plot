@@ -71,6 +71,8 @@ export function pdfEscape(text: string): string {
     .replaceAll("‘", "'")
     .replaceAll("–", "-")
     .replaceAll("—", "-")
+    // The minus sign the panel terminals print (12V− (AUX)) is not in WinAnsi.
+    .replaceAll("−", "-")
     .replace(/[“”„]/g, '"')
     // A line break in a one-line cell (a Description typed on two lines) prints
     // as a space, the way the grid shows it, not as "?" (round 7 review).

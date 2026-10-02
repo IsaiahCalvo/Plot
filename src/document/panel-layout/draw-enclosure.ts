@@ -92,7 +92,8 @@ export function drawEnclosure(ink: Ink, build: PanelBuild, key: Key, zone: Zone)
     ink.text(x + (enc.w * s) / 2, y - 0.08, "To be confirmed: names only, no LENS build photo yet", PT.body, { anchor: "middle", italic: true });
   }
   // Boards in two columns, then the terminal strip.
-  const bx = left + colW + 1;
+  // Boards start past the supply column only when something is in it.
+  const bx = sy > 1 || build.others.length > 0 ? left + colW + 1 : left;
   slots(ink, key, build.boards.filter((b) => b.where === "main"), inX(bx), inY(1), s);
   const tx = enc.w - 0.5 - TROUGH - 0.4 - 1.25;
   const th = bottom - 3;
