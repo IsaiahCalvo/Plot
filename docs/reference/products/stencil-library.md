@@ -15,7 +15,7 @@ Vector stencils (front, side and sometimes back, top or bottom views) of the pro
 | Independent check, stencil next to source | `scripts/typical-gen/verify-stencils.py`; results in `docs/ui/build-v3/stencils/VERIFY.md` |
 | Contact sheets for review | `docs/ui/build-v3/stencils/<maker>.svg` / `.png`, `all.png` (`node --experimental-strip-types scripts/typical-gen/stencil-sheet.mjs`) |
 | Test | `test/product-stencils.test.ts` |
-| Makers' own Visio art (Aruba, Fortinet, Panduit, Leviton, APC): kept outside the repo, loaded at run time from `PLOT_VENDOR_ART` | `docs/ui/build-v3/stencils/vendor-import.md` |
+| Makers' own Visio art (Aruba, Fortinet, Panduit, Leviton, APC, Cisco Meraki): bundles in `vendor-art/`, loaded at run time (`PLOT_VENDOR_ART` overrides the folder) | `docs/ui/build-v3/stencils/vendor-import.md` |
 | Honeywell intrusion (VISTA-21iP, 6160, IS3035, 702, 467 battery) and WilsonPro booster (Enterprise 1300, 311233, 304412, 859902, 859105/859119): `drawn` by hand to published sizes with `products/drawn.ts`, not by the extractor (2026-10-02, M6 and M7) | `symbols/products/honeywell/`, `symbols/products/wilson/`; sources in `docs/ui/build-v3/typical-gen/intrusion-cellular.md` |
 
 The source PDFs are **not** in the repo. Every stencil links its public URL; download them into `<dir>/<maker>/` (file names as in the JSON) and run `python3 scripts/typical-gen/extract-products.py <dir> [maker ...] [--manifest m.json]`, then `python3 scripts/typical-gen/verify-stencils.py <dir> m.json <out dir>`. `misc` holds Interlogix/Edwards, Bosch, Honeywell and dormakaba.

@@ -7,18 +7,18 @@ description: Bring a product line Plot does not have yet into Plot on your own (
 
 The everyday command line is in `.claude/skills/plot/SKILL.md`; the rules are in `docs/agents/plot-for-agents.md`. Read both first. This skill adds a whole product line, end to end, with no human in the loop unless a step below says **ask**.
 
-## 0. Folders (never inside the repo)
+## 0. Folders
 
 ```sh
 alias plot="node bin/plot.mjs"
 export PLOT_JOBS_ROOT=<throwaway jobs folder>      # or the job Isaiah named
-export PLOT_VENDOR_ART=<art folder outside the repo, outside the jobs root>
+export PLOT_VENDOR_ART="$PWD/vendor-art"            # the repo's art folder (Plot reads it when this is unset)
 export DL=<downloads folder outside the repo>       # makers' PDFs, Visio files
 S=.claude/skills/plot-new-system/scripts
 pip install pymupdf    # the PDF scripts need it
 ```
 
-Makers' licences allow their art in EDC's drawings, not inside Plot. PDFs, Visio files, bundles and previews stay in `$DL` and `$PLOT_VENDOR_ART`. Only facts with sources (sizes, terminal names, ratings, page numbers) go in the repo.
+The finished bundles (`<maker>.json`) live in the private repo's `vendor-art/` folder, for EDC's own drawings (Isaiah, 2026-10-02). PDFs, Visio files and previews stay in `$DL`, outside the repo. Besides the bundles, only facts with sources (sizes, terminal names, ratings, page numbers) go in the repo.
 
 ## 1. Research the hardware
 

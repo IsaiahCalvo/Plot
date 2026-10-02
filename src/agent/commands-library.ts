@@ -140,10 +140,10 @@ export const LIBRARY_COMMANDS: Command[] = [
   {
     name: "stencil list",
     usage: "plot stencil list [maker]",
-    summary: "The makers' art Plot has loaded from PLOT_VENDOR_ART (kept outside the repo): each look, its models and views with sizes.",
+    summary: "The makers' art Plot has loaded from its vendor-art folder (or PLOT_VENDOR_ART): each look, its models and views with sizes.",
     run: (_ctx, args) => {
       const dir = vendorArtDir();
-      if (!dir) return { dir: null, looks: [], note: "PLOT_VENDOR_ART is not set, or is not a folder: Plot uses its built-in looks only" };
+      if (!dir) return { dir: null, looks: [], note: "No makers' art folder: PLOT_VENDOR_ART is not a folder, or Plot's vendor-art folder is missing. Plot uses its built-in looks only" };
       const { bundles, errors } = readVendorArt(dir);
       const maker = args.positional[0];
       const looks = bundles
