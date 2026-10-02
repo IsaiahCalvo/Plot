@@ -1,3 +1,4 @@
+import { blockWord } from "../document/block-words.ts";
 import { categoryOfBlock, isIpBlock, unplacedDevices } from "../document/device.ts";
 import { DEVICE_PLATE_PAD_IN, planNeedsCasing } from "../document/underlay-display.ts";
 import { isLayerHidden } from "../document/layers.ts";
@@ -101,53 +102,6 @@ export function renderStencilHtml(input: {
 const foldedCategories = new Set<string>();
 let stencilQuery = "";
 
-const FIGURE_WORD: Readonly<Record<string, string>> = {
-  camera: "Camera",
-  cardReader: "Card reader",
-  door: "Door",
-  contact: "Door contact",
-  motion: "Motion",
-  button: "Push button",
-  acp: "Access panel",
-  intercom: "Intercom",
-  switch: "Switch",
-  wap: "Wireless AP",
-  chair: "Chair",
-  table: "Table",
-  sofa: "Sofa",
-  speaker: "Speaker",
-  equipment: "Equipment",
-  lockdown: "Lockdown button",
-  strobe: "Strobe",
-  buttonBox: "Button box",
-  lensPanel: "LENS cabinet",
-  sign: "Signboard",
-  clock: "Wireless clock",
-  clockIp: "IP clock",
-  clockWired: "Wired clock",
-  clockTwo: "Two-sided clock",
-  clockGuard: "Gym clock (guard)",
-  clockDigital: "Digital clock",
-  clockMaster: "Master clock",
-  repeater: "Clock repeater",
-};
-
-/** Blocks that share a figure but not a job: the two paging boxes both draw as "equipment". */
-const SERIES_WORD: Readonly<Record<string, string>> = {
-  AMP: "Amplifier",
-  PA: "Paging adapter",
-  // LENS: two strobes share one figure, so each reads by its job.
-  "ST-E": "Exterior strobe",
-  "ST-I": "Interior strobe",
-  EXP: "LENS expansion",
-  LDB: "Lockdown button",
-  LDS: "Lockdown station",
-  RSS: "Status station",
-  ATS: "ATS signboard",
-  "CP-2": "Two-sided IP clock",
-  CB: "Clock converter box",
-};
-
 /**
  * One name per tile. A Block named by its tag prefix ("C") reads as its
  * figure ("Camera"); a Block with a real name ("Chair") keeps it. The series
@@ -155,9 +109,7 @@ const SERIES_WORD: Readonly<Record<string, string>> = {
  */
 export function tileWords(document: PlotDocument, block: Block): { name: string; series: string } {
   const series = document.stencil.series.find((item) => item.id === block.seriesId)?.name ?? "";
-  const byPrefix = block.name === series;
-  const name = byPrefix ? (SERIES_WORD[series] ?? FIGURE_WORD[block.figure] ?? block.name) : block.name;
-  return { name, series: series || block.name };
+  return { name: blockWord(block, series), series: series || block.name };
 }
 
 function matches(document: PlotDocument, block: Block, category: Category | null): boolean {

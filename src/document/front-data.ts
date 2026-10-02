@@ -1,4 +1,5 @@
 import { abbreviationMeaning, abbreviationsInSet } from "./abbreviations.ts";
+import { blockWord, titleWords } from "./block-words.ts";
 import type { CableType } from "./cable-types.ts";
 import { typicalSheetOf, typicalsInSet } from "./detail-sheets.ts";
 import type { Device, FigureId, Series, Stencil } from "./device.ts";
@@ -90,7 +91,8 @@ export function placedCounts(host: FrontHost): Map<string, number> {
   return counts;
 }
 
-const isCode = (name: string): boolean => /^[A-Z][A-Z0-9/]{0,5}$/.test(name.trim());
+// "ST-I", "CW-2" and "CP-2" are codes too.
+const isCode = (name: string): boolean => /^[A-Z][A-Z0-9/-]{0,5}$/.test(name.trim());
 
 /**
  * Every Block of the Stencil as a Legend row, in Stencil order. `hidden` rows
@@ -104,7 +106,8 @@ export function legendRows(host: FrontHost): LegendSymbol[] {
     const placed = counts.get(block.id) ?? 0;
     const shown = (placed > 0 && !front.legendHidden.includes(block.id)) || front.legendAdded.includes(block.id);
     const code = isCode(block.name) ? block.name.trim() : "";
-    const name = (code && abbreviationMeaning(code)) || block.name;
+    const series = host.stencil.series.find((item) => item.id === block.seriesId)?.name ?? "";
+    const name = (code && abbreviationMeaning(code)) || (code ? titleWords(blockWord(block, series)) : block.name);
     return { blockId: block.id, figure: block.figure, code, name, hidden: !shown, placed };
   });
 }
@@ -178,7 +181,17 @@ function setTexts(host: FrontHost): string[] {
 }
 
 export function abbreviationsFor(host: FrontHost): Abbreviation[] {
-  return abbreviationsInSet(frontOf(host), setTexts(host));
+  const listed = abbreviationsInSet(frontOf(host), setTexts(host));
+  // A Legend row's code the master list lacks (SPK, ST-I, CW) is spelled out
+  // here too, so every tag prefix on the plans has a meaning (bughunt 1).
+  const front = frontOf(host);
+  const hidden = new Set(front.abbreviationsHidden.map((code) => code.toUpperCase()));
+  const have = new Set(listed.map((item) => item.code.toUpperCase()));
+  const extra = legendSymbols(host)
+    .filter((row) => row.code && row.name !== row.code && !have.has(row.code) && !hidden.has(row.code))
+    .map((row) => ({ code: row.code, meaning: row.name }));
+  const unique = extra.filter((item, i) => extra.findIndex((other) => other.code === item.code) === i);
+  return unique.length ? [...listed, ...unique].sort((a, b) => a.code.localeCompare(b.code)) : listed;
 }
 
 export type ListRow = { readonly number: string; readonly title: string; readonly marks: readonly boolean[] };

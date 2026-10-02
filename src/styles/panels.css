@@ -317,8 +317,11 @@
   font-variant-numeric: tabular-nums;
 }
 
-/* A flex box never draws an ellipsis; a long file name needs a block (critique 6). */
-.pp-static.pp-ellipsis {
+/* A flex box never draws an ellipsis; a long file name needs a block (critique 6).
+   Any value that is only words gets the same, so "Lands on ACP-1-01, lock on
+   LPS1-1" ends in "…" instead of cutting at the panel edge (bughunt 1). */
+.pp-static.pp-ellipsis,
+.pp-static:not(:has(> *)) {
   display: block;
   line-height: var(--h-control);
 }

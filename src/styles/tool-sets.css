@@ -14,6 +14,9 @@
   flex: none;
   width: 20px;
   height: 20px;
+  /* The custom swatch is a <label>, and a label carries a bottom margin that
+     lifted it 5px above the others and made the Color row taller (bughunt 1). */
+  margin: 0;
   padding: 0;
   border: 1px solid var(--hairline-strong);
   border-radius: 50%;

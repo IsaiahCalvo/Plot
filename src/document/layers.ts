@@ -20,6 +20,11 @@ export const LAYER_INTERCOMS = "layer-intercoms";
 export const LAYER_SWITCHES = "layer-switches";
 export const LAYER_WAPS = "layer-waps";
 export const LAYER_FURNITURE = "layer-furniture";
+// School systems: paging, LENS lockdown and clocks. Bughunt 1: their Devices
+// fell to Shapes, so hiding Shapes hid every speaker, strobe and clock.
+export const LAYER_PAGING = "layer-paging";
+export const LAYER_LENS = "layer-lens";
+export const LAYER_CLOCKS = "layer-clocks";
 export const LAYER_NOTES = "layer-notes";
 export const LAYER_MARKERS = "layer-markers";
 export const LAYER_UNDERLAY = "layer-underlay";
@@ -60,6 +65,11 @@ const CATEGORY_LAYER: { readonly [categoryId: string]: string } = {
   switches: LAYER_SWITCHES,
   waps: LAYER_WAPS,
   furniture: LAYER_FURNITURE,
+  paging: LAYER_PAGING,
+  lens: LAYER_LENS,
+  "lens-ip": LAYER_LENS,
+  clocks: LAYER_CLOCKS,
+  "clocks-ip": LAYER_CLOCKS,
 };
 
 export function defaultLayers(): Layer[] {
@@ -72,6 +82,9 @@ export function defaultLayers(): Layer[] {
     { id: LAYER_INTERCOMS, name: "Intercoms" },
     { id: LAYER_SWITCHES, name: "Switches" },
     { id: LAYER_WAPS, name: "WAPs" },
+    { id: LAYER_PAGING, name: "Paging" },
+    { id: LAYER_LENS, name: "LENS" },
+    { id: LAYER_CLOCKS, name: "Clocks" },
     { id: LAYER_FURNITURE, name: "Furniture" },
     { id: LAYER_NOTES, name: "Notes" },
     { id: LAYER_MARKERS, name: "Markers" },
@@ -101,6 +114,9 @@ const LAYER_COLORS: { readonly [layerId: string]: string } = {
   [LAYER_SWITCHES]: "#15803d",
   [LAYER_WAPS]: "#0891b2",
   [LAYER_FURNITURE]: "#8b6f47",
+  [LAYER_PAGING]: "#7c3aed",
+  [LAYER_LENS]: "#dc2626",
+  [LAYER_CLOCKS]: "#15803d",
   [LAYER_NOTES]: "#4b5563",
   [LAYER_MARKERS]: "#dc2626",
   [LAYER_UNDERLAY]: "#7b8290",
@@ -222,10 +238,16 @@ export function parseLayers(value: unknown): Layer[] {
   if (ids.size !== layers.length) {
     throw new Error("The Layers are damaged: two share one id.");
   }
+  // A built-in Layer an older file lacks goes in after the built-in before it,
+  // so Paging, LENS and Clocks sit beside WAPs, not under Pathways (bughunt 1).
+  let previous: string | null = null;
   for (const layer of defaultLayers()) {
     if (!ids.has(layer.id)) {
-      layers.push(layer);
+      const at = previous === null ? 0 : layers.findIndex((item) => item.id === previous) + 1;
+      layers.splice(at, 0, layer);
+      ids.add(layer.id);
     }
+    previous = layer.id;
   }
   return layers;
 }
