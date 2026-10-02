@@ -54,6 +54,8 @@ Single-context repo. Glossary is `CONTEXT.md`. ADRs will live in `docs/adr/` whe
 
 - When a step does not need Isaiah, keep going. Put a short status in the same message as the next action. Stop only when you cannot continue without him, or before anything destructive: deleting data, force-pushing, or changing anything outside this repository.
 - Write to Isaiah in plain everyday English: short words, active voice, no jargon, and no metaphors. Cut extra words. Status replies are one or two sentences and lead with whether the work is done and whether anything is still running. He stops reading long reports.
+- Every word the app shows (labels, hints, warnings, checker messages) follows `docs/ui/writing-rules.md`: active voice, "you", present tense, short common words, answer first, bullets to scan, natural English above all.
+- Never show Isaiah a deliberately broken typical without saying so in the picture itself. Test mistakes must be ones an installer could really make.
 - When he must decide something, give one sentence per decision with the recommendation built in, then proceed unless he objects.
 - Heavy work runs in parallel background subagents or Cloud sessions, not in the planning chat itself. He wants to close his laptop. He gets angry when work runs one thing at a time or keeps asking him to approve permissions.
 - CAD cameras, Visio-style draw, and Excel grids come from an existing engine or a first-party app we already own. Name the job, find the open-source tool, embed it or steal its model, then restyle. Do not invent viewport zoom, draw kernels, or spreadsheet grids. Map: `docs/research/oss-building-blocks.md`.
