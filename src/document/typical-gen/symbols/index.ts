@@ -6,6 +6,7 @@ import { CAMERA_ART } from "./camera-art.ts";
 import { CAMERA_ART_GX } from "./camera-art-gx.ts";
 import { CAMERA_SHAPES } from "../camera-shape-set.ts";
 import type { SymbolAsset } from "./types.ts";
+import { networkSymbol } from "./network-art.ts";
 
 /**
  * Symbols as data: Schneider's line work lifted from the SE-011 vector PDF
@@ -31,7 +32,8 @@ export interface Placement {
 }
 
 export function symbolAsset(id: string): SymbolAsset {
-  const s = ALL[id];
+  // Network art: drawn looks, and vendor looks loaded at run time (network-art.ts).
+  const s = ALL[id] ?? networkSymbol(id);
   if (!s) throw new Error(`No symbol "${id}"`);
   return s;
 }

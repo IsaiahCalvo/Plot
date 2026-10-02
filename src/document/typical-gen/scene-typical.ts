@@ -41,9 +41,11 @@ function faceOf(code: string): { font: Face; bold?: boolean; italic?: boolean } 
 }
 
 /** The art id a part draws with: its own `art`, else its catalog product's. */
-function artOf(spec: TypicalSpec, part: string): string | undefined {
+function artOf(spec: TypicalSpec, part: string, tag?: string): string | undefined {
   const p = spec.parts.find((q) => q.id === part);
   if (!p) return undefined;
+  // One product in two of his boxes (a front and a side view): the art for that box.
+  if (tag && p.sceneArt?.[tag]) return p.sceneArt[tag];
   if (p.art) return p.art;
   // A part written out by hand (CAMERA_N1) names its product; the catalog knows its art.
   return [...Object.values(CAMERAS), ...Object.values(MOUNTS)].find((c) => `${c.maker} ${c.model}` === p.productId)?.art;
@@ -58,7 +60,7 @@ export function sceneDrawing(spec: TypicalSpec, scene: Scene = sceneById(spec.sc
   for (const it of scene.items) {
     if (it[0] === "a") {
       const a = scene.art[it[1]]!;
-      const art = (!swap.has(a.part) && a.use) || artOf(spec, a.part);
+      const art = (!swap.has(a.part) && a.use) || artOf(spec, a.part, a.tag);
       if (!art || (a.from === "vector" && !swap.has(a.part))) continue;
       if (!spec.parts.some((p) => p.id === a.part)) continue;
       lifted.push(...placeArt(art, a, !swap.has(a.part), a.tag ?? "cameraArt"));

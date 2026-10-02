@@ -1,0 +1,18 @@
+{
+  "rc-k2a": { "pdf": "rc", "page": 78, "rect": [720, 22, 1062, 782], "own": [720, 22, 1112, 782], "clouds": true, "cloudArcs": true, "drop": [[1062, 8, 1100, 40]],
+    "device": [{ "part": "AP", "rect": [826, 91.5, 848, 129] }, { "part": "AP", "rect": [920.5, 92.5, 927.1, 129] }],
+    "art": [
+      { "part": "AP", "rect": [826.88, 92.25, 847.13, 128.32], "hug": "top", "use": "netApFront" },
+      { "part": "AP", "rect": [921.38, 93.38, 927.01, 128.25], "hug": "right", "use": "netApSide", "tag": "apSide" }
+    ],
+    "bind": [
+      { "to": "key:AP", "lines": [["Aiphone, IP Intercom substation, IX-DV", 1.4074, 2.9137]] },
+      { "to": "label:AP", "lines": [["Video Substation", 1.7376, 9.8804]] },
+      { "to": "label:TO", "lines": [["Telecom Outlet", 1.6833, 6.4211]] },
+      { "to": "cable:A1:label", "lines": [["IC-yy-zz", 2.1469, 4.3961]] },
+      { "to": "cable:A1:home", "lines": [["To PoE Switch", 2.154, 3.9797], ["(By Others)", 2.2374, 3.9797]] },
+      { "to": "cable:A1:code", "lines": [["A1", 1.9024, 4.7637]] },
+      { "to": "cable:PC:tickText", "lines": [["CAT6 Patch Cord", 1.4431, 8.5768]] },
+      { "to": "note:0", "lines": [["Refer to Intercom Schedule (Drawing SEC-K01) for additional", 1.265, 3.2394], ["termination details.", 1.265, 3.3394]] }
+    ] }
+}

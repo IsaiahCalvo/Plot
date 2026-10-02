@@ -11,6 +11,7 @@ import { chainWiring } from "./camera-wiring.ts";
 import { findCrossings } from "./check.ts";
 import { sceneDrawing } from "./scene-typical.ts";
 import { SCENES } from "./scenes/index.ts";
+import { netTypical } from "./net-detail.ts";
 import { textBox } from "./collisions.ts";
 import type { TypicalSpec } from "./types.ts";
 
@@ -64,6 +65,8 @@ function build(spec: TypicalSpec, options: DetailOptions): TypicalOut {
       aff: heights.aff,
     };
   }
+  // Network typicals (data outlets, access points, racks): net-detail.ts.
+  if (spec.context.kind === "net") return netTypical(spec, spec.context);
   // Column layout measured on SE-011 (A1: SEC-L01 left column, N1: SEC-O01 left half).
   // A camera typical with one view runs in a narrower column (SE-011 SEC-O02: three to a sheet).
   const oneView = spec.context.kind === "ceiling" && (spec.context.views?.length ?? 1) === 1;

@@ -31,8 +31,9 @@ const { REVIEW: SE011_REGIONS } = await import(pathToFileURL(join(root, "scripts
 const { HARDWARE_REVIEW, PLOT_ONLY: HARDWARE_PLOT_ONLY } = await import(pathToFileURL(join(root, "scripts/typical-gen/review-regions-hardware.mjs")).href);
 const { CAMERA_REVIEW } = await import(pathToFileURL(join(root, "scripts/typical-gen/review-cameras.mjs")).href);
 const { POLE_JOBS, POLE_REVIEW, POLE_PLOT_ONLY } = await import(pathToFileURL(join(root, "scripts/typical-gen/review-pole-ptz-lpr.mjs")).href);
-const REVIEW = [...SE011_REGIONS, ...HARDWARE_REVIEW, ...CAMERA_REVIEW, ...POLE_REVIEW];
-const PLOT_ONLY = [...HARDWARE_PLOT_ONLY, ...POLE_PLOT_ONLY];
+const { NET_JOBS, NET_REVIEW, NET_PLOT_ONLY } = await import(pathToFileURL(join(root, "scripts/typical-gen/review-network.mjs")).href);
+const REVIEW = [...SE011_REGIONS, ...HARDWARE_REVIEW, ...CAMERA_REVIEW, ...POLE_REVIEW, ...NET_REVIEW];
+const PLOT_ONLY = [...HARDWARE_PLOT_ONLY, ...POLE_PLOT_ONLY, ...NET_PLOT_ONLY];
 const { AV_REVIEW } = await import(pathToFileURL(join(root, "scripts/typical-gen/review-av-regions.mjs")).href);
 const { AV_TYPICALS } = await import(pathToFileURL(join(root, "src/document/typical-gen/presets/av-index.ts")).href);
 const { chromium } = await import("playwright");
@@ -81,6 +82,8 @@ for (const [job, list] of [["rc", gen.ROCK_CENTER_CAMERAS], ["550", gen.MADISON_
 }
 // EDC's pole, PTZ and LPR library cameras (review-pole-ptz-lpr.mjs).
 for (const [key, code] of Object.entries(POLE_JOBS)) jobs[key] = gen.EDC_CAMERAS.find((s) => s.code === code);
+// EDC's network typicals (review-network.mjs).
+for (const [key, code] of Object.entries(NET_JOBS)) jobs[key] = gen.NET_TYPICALS.find((s) => s.code === code);
 
 const fontDir = join(root, "src/document/typical-gen/fonts");
 const face = (file, weight, style) =>

@@ -12,6 +12,7 @@ import { COLUMBIA_CAMERAS } from "../typical-gen/presets/camera-columbia.ts";
 import { GALAXY_CAMERAS } from "../typical-gen/presets/camera-galaxy.ts";
 import { EDC_CAMERAS } from "../typical-gen/presets/camera-library.ts";
 import { AV_TYPICALS } from "../typical-gen/presets/av-index.ts";
+import { NET_TYPICALS } from "../typical-gen/presets/net-index.ts";
 import { builtinTypicalsLibrary } from "../typicals-builtin.ts";
 
 /**
@@ -38,6 +39,7 @@ export function builtinWirings(): BuiltinWiring[] {
   add("Camera Galaxy", GALAXY_CAMERAS);
   add("Camera EDC library", EDC_CAMERAS);
   add("AV", AV_TYPICALS);
+  add("Network", NET_TYPICALS);
   for (const typical of builtinTypicalsLibrary().typicals) {
     if (typical.wiring) out.push({ name: `Library ${typical.id}`, spec: typical.wiring });
   }
