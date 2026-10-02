@@ -163,7 +163,8 @@ function terminationText(host: SetScheduleHost, device: Device, home: string): s
  * says. A recessed, pendant or surface mount is on a ceiling, a wall or pole
  * mount on a wall; the other surface's type is then N/A, as SE-011 prints it.
  */
-function mountingCells(device: Device, installation: string): [string, string, string] {
+export function cameraMounting(host: SetScheduleHost, device: Device): [string, string, string] {
+  const installation = hardwareOf(host, device).installation;
   const typed = (key: "surface" | "ceilingType" | "wallType"): string => deviceField(device, key).trim();
   const surface = typed("surface") || (/recessed|pendant|surface/i.test(installation) ? "Ceiling" : /wall|pole/i.test(installation) ? "Wall" : "");
   const ceiling = typed("ceilingType") || (/^wall$/i.test(surface) ? "N/A" : "");
@@ -185,7 +186,7 @@ export function cameraSchedule(host: SetScheduleHost): SetTable {
         gear.type,
         device.description || gear.form,
         gear.inOut,
-        ...mountingCells(device, gear.installation),
+        ...cameraMounting(host, device),
         gear.installation,
         bubbleCableText(host, device),
         gear.maker || view.model.split(" ")[0] || "",

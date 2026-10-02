@@ -8,7 +8,7 @@ import {
   type PatchingField,
 } from "../document/patching.ts";
 import { isReadOnlyScheduleKind, parseScheduleTable, scheduleRowsOf, type ReadOnlyScheduleKind, type ScheduleExcelRow } from "../document/schedule.ts";
-import { cameraView, setScheduleOf, type SetCellEdit } from "../document/set-schedules/index.ts";
+import { cameraMounting, cameraView, setScheduleOf, type SetCellEdit } from "../document/set-schedules/index.ts";
 import { isDeviceFieldKey, type DeviceFieldKey } from "../document/device.ts";
 import { parseDelimited } from "../document/delimited.ts";
 import { cableSpecText, typicalSlotText } from "../document/device-links.ts";
@@ -244,6 +244,8 @@ export function gridViewOf(shown: PlotDocument, kind: OpenScheduleKind): GridVie
     if (!device) return null;
     if (key === "switch" || key === "switchPort" || key === "ip") return device.patch[key];
     if (key === "lens" || key === "angle" || key === "heading" || key === "purpose" || key === "reach") return cameraView(document, device)[key];
+    // Typed, else read off the mount: the same words the printed Camera Schedule shows.
+    if (key === "surface" || key === "ceilingType" || key === "wallType") return cameraMounting(document, device)[["surface", "ceilingType", "wallType"].indexOf(key)]!;
     return null;
   };
   return {
