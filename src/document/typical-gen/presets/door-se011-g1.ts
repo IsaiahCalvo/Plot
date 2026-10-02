@@ -1,5 +1,5 @@
 import type { DoorContext, TypicalSpec } from "../types.ts";
-import { CARD_READER_SE011, DOOR_A1, DOOR_CONTACT, junctionBox } from "./door-a1.ts";
+import { CARD_READER_SE011, DOOR_A1, DOOR_CONTACT, junctionBox, SUPPLY_PAIR } from "./door-a1.ts";
 import { rexMotion } from "./hardware-devices.ts";
 
 const lands = (part: string, ...terms: string[]) => terms.map((terminal) => ({ part, terminal }));
@@ -43,8 +43,8 @@ export const DOOR_STRIKE_MOTION: TypicalSpec = {
       face: "exit",
       elevation: { fromCenterIn: -18.2, conduit: false },
       terminals: [
-        { name: "+", lead: "Red" },
-        { name: "-", lead: "Black" },
+        { name: "+", lead: "Red", role: "power+" },
+        { name: "-", lead: "Black", role: "power-" },
       ],
       internals: [{ kind: "coil", terminals: ["+", "-"] }],
     },
@@ -62,7 +62,7 @@ export const DOOR_STRIKE_MOTION: TypicalSpec = {
   cables: [
     DOOR_A1.cables[0]!,
     {
-      id: "L2", code: "L2", label: "REX-D-xx-yy", home: "To Access Control Panel",
+      id: "L2", code: "L2", label: "REX-D-xx-yy", home: "To Access Control Panel", homeRoles: SUPPLY_PAIR,
       // SE-011: the column over the power pins plus a pitch; Green and White fan to the next slots, then slant into relay 1.
       columnOver: lands("REX", "Power -", "Power +"),
       columnShift: 6.75,
@@ -81,7 +81,7 @@ export const DOOR_STRIKE_MOTION: TypicalSpec = {
       // Approved difference (Isaiah, 2026-10-01): SE-011's G1 leaves the strike's
       // leads ending in a peak, so nothing powers it. Plot gives it A1's lock
       // home run, as SE-011 SEC-L01 draws it: L4, LU-D-xx-yy, to the lock power supply.
-      id: "L4", code: "L4", label: "LU-D-xx-yy", home: "To Lock Power Supply",
+      id: "L4", code: "L4", label: "LU-D-xx-yy", home: "To Lock Power Supply", homeRoles: SUPPLY_PAIR,
       conductors: [
         { color: "Red", to: lands("ES", "+") },
         { color: "Black", to: lands("ES", "-") },

@@ -7,6 +7,7 @@ import { icon } from "../shell/icons.ts";
 import { panelAction } from "../shell/selection-panel.ts";
 import { applyCameras } from "./terminal-editor-camera.ts";
 import { editorFootHtml } from "./terminal-editor-panes.ts";
+import type { TraceTarget } from "./terminal-trace.ts";
 import { editorBodyHtml, esc } from "./terminal-editor-view.ts";
 import { currentLibrary } from "./typicals-library-client.ts";
 import "../styles/terminal-editor.css";
@@ -29,6 +30,8 @@ export type EditorState = {
   /** Words about the library ("Saved to the EDC library"). */
   status: string | null;
   wholeOpen: boolean;
+  /** The lit circuit on the whole wiring diagram: a clicked wire or a finding. */
+  trace: TraceTarget;
   /** Where the caret goes after the next repaint: a row and column, or a key. */
   focus: { row: number; col: string } | { key: string } | null;
 };
@@ -79,7 +82,7 @@ export function setNote(note: string | null): void {
 }
 
 export function openTerminalEditor(typicalId: string, partId: string): void {
-  state = { typicalId, partId, confirmDelete: null, savingAs: false, note: null, status: null, wholeOpen: false, focus: { row: 0, col: "name" } };
+  state = { typicalId, partId, confirmDelete: null, savingAs: false, note: null, status: null, wholeOpen: false, trace: null, focus: { row: 0, col: "name" } };
   unwatch?.();
   unwatch = historyFacts.peek()?.onChange(() => scheduleRender()) ?? null;
   renderNow();
@@ -144,7 +147,7 @@ export function renderNow(): void {
   }
   const scroll = root.querySelector(".te-left")?.scrollTop ?? 0;
   const edit = canEditWiring();
-  const view = { code: typicalCode(target.typical), spec: target.spec, part: target.part, edit, confirmDelete: state.confirmDelete, savingAs: state.savingAs, libraryParts: currentLibrary().parts ?? [], note: state.status, wholeOpen: state.wholeOpen };
+  const view = { code: typicalCode(target.typical), spec: target.spec, part: target.part, edit, confirmDelete: state.confirmDelete, savingAs: state.savingAs, libraryParts: currentLibrary().parts ?? [], note: state.status, wholeOpen: state.wholeOpen, trace: state.trace };
   root.innerHTML = `<section class="dialog te-dialog" role="dialog" aria-modal="true" aria-labelledby="te-title">
       <div class="dialog-head te-head"><h2 id="te-title">${esc(`Terminals: ${target.part.label}`)} <span class="te-code num">${esc(view.code)}</span></h2>
         <button type="button" class="p-btn is-icon dialog-x" data-te-close data-te-key="close" aria-label="Close the terminal editor" data-tip="Close">${icon("x", 14)}</button></div>

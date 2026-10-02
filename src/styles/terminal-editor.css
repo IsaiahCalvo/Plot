@@ -603,6 +603,84 @@
   pointer-events: none;
 }
 
+/* --- circuit tracing (terminal-trace.ts) ----------------------------------- */
+
+/* The lit circuit: a wash under the ink, one screen weight at any zoom. */
+.te-trace-lit line {
+  stroke: var(--accent-mid);
+  stroke-width: 6px;
+  stroke-opacity: 0.55;
+  vector-effect: non-scaling-stroke;
+}
+
+.te-trace-lit.is-problem line {
+  stroke: var(--error);
+  stroke-opacity: 0.45;
+}
+
+/* Every wire is a click target a finger wide; hover shows which one. */
+.te-net-hits line {
+  stroke: transparent;
+  stroke-width: 12px;
+  vector-effect: non-scaling-stroke;
+  cursor: pointer;
+  pointer-events: stroke;
+}
+
+.te-net-hits line:hover {
+  stroke: var(--accent);
+  stroke-opacity: 0.35;
+}
+
+.te-trace-bar {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--sp-15);
+  min-height: var(--h-control);
+  margin: 0;
+  padding: var(--sp-05) var(--sp-05) var(--sp-05) var(--sp-2);
+  border-radius: var(--r-control);
+}
+
+.te-trace-bar span {
+  flex: 1;
+  min-width: 0;
+}
+
+.te-trace-bar.is-on {
+  background: var(--accent-wash);
+  color: var(--accent);
+}
+
+.te-trace-bar.is-on span {
+  color: var(--ink-strong);
+}
+
+.te-trace-bar.is-problem {
+  background: var(--error-wash);
+  color: var(--error);
+}
+
+.te-warning.is-kept {
+  background: var(--accent-wash);
+  color: var(--ink-muted);
+}
+
+.te-kept {
+  display: block;
+  color: var(--ink-muted);
+}
+
+.te-circuit .p-btn[aria-pressed="true"] {
+  background: var(--accent-wash);
+  color: var(--accent);
+}
+
+.te-trace-btn {
+  color: var(--ink-muted);
+}
+
 /* --- phone: one column, the picture on top at a fixed height -------------- */
 
 @media (max-width: 860px) {

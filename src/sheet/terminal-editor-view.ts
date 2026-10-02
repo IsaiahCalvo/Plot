@@ -5,6 +5,7 @@ import { terminalText, wiresOn } from "../document/typical-wiring.ts";
 import type { LibraryPart } from "../document/typicals-library-parts.ts";
 import { icon } from "../shell/icons.ts";
 import { keyText } from "../shell/keymap.ts";
+import type { TraceTarget } from "./terminal-trace.ts";
 
 /**
  * The terminal editor's markup: KiCad's pin table on the left (one row per
@@ -25,6 +26,8 @@ export type EditorView = {
   readonly note: string | null;
   /** The right pane shows the whole wiring diagram instead of this part. */
   readonly wholeOpen: boolean;
+  /** The lit circuit on the whole wiring diagram. */
+  readonly trace?: TraceTarget;
 };
 
 export const esc = (s: string): string => s.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll('"', "&quot;");

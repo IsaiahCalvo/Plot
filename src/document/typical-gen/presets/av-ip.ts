@@ -68,7 +68,8 @@ const NQ_WALL: PartSpec = {
   face: "both",
   dimension: true,
   // The network jack, then the pluggable CAN block as the Nyquist module prints it (NQ-S1810CT-T1 guide, Figure 3: "CAN 2.0  5V CANH CANL GND").
-  terminals: [RJ45, { name: "5V" }, { name: "CANH" }, { name: "CANL" }, { name: "GND" }],
+  // The module's 5V and GND feed the call switches on the bus.
+  terminals: [RJ45, { name: "5V", role: "source+" }, { name: "CANH", role: "signal" }, { name: "CANL", role: "signal" }, { name: "GND", role: "source-" }],
   within: "SBOX",
 };
 
@@ -85,7 +86,7 @@ const CALL_SWITCH: PartSpec = {
   operable: true,
   dimension: true,
   // Back screw terminals as Bogen prints them (NQ-E7020 Application Manual, 740-00075B: "four screw-terminal connections (GND, CL, CH, 5V)").
-  terminals: [{ name: "GND" }, { name: "CL" }, { name: "CH" }, { name: "5V" }],
+  terminals: [{ name: "GND", role: "power-" }, { name: "CL", role: "signal" }, { name: "CH", role: "signal" }, { name: "5V", role: "power+" }],
   within: "CBOX",
 };
 

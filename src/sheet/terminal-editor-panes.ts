@@ -1,6 +1,7 @@
 import { icon } from "../shell/icons.ts";
 import { esc, input, select, type EditorView } from "./terminal-editor-view.ts";
 import { devicePreviewSvg, wiringPreviewSvg } from "./terminal-preview.ts";
+import { traceBarHtml } from "./terminal-trace.ts";
 
 /**
  * The terminal editor's right pane and its footer. The pane is one stage
@@ -24,7 +25,7 @@ export function previewPaneHtml(v: EditorView): string {
   const view = v.wholeOpen ? "whole" : "part";
   const tab = (id: string, words: string): string =>
     `<button type="button" class="p-seg-btn" data-te-view="${id}" data-te-key="view-${id}" aria-pressed="${id === view}">${words}</button>`;
-  const picture = v.wholeOpen ? wiringPreviewSvg(v.spec) : devicePreviewSvg(v.spec, v.part);
+  const picture = v.wholeOpen ? wiringPreviewSvg(v.spec, v.trace ?? null) : devicePreviewSvg(v.spec, v.part);
   const hint = v.wholeOpen
     ? "The wiring diagram as the detail sheet prints it."
     : "Drag a terminal along the box to move it. Drag a wire end onto a terminal to land it.";
@@ -34,6 +35,7 @@ export function previewPaneHtml(v: EditorView): string {
         ${picture}
         ${zoomBar()}
       </div>
+      ${v.wholeOpen ? traceBarHtml(v.spec, v.trace ?? null) : ""}
       <p class="ty-hint te-hint">${esc(hint)} <span class="te-keys">Ctrl+scroll or pinch zooms, dragging the paper pans, a double-click fits.</span></p>
     </div>`;
 }

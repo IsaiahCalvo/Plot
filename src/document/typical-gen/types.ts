@@ -105,7 +105,44 @@ export interface Terminal {
   jack?: "rj45" | "rj11" | "barrel" | "cord";
   /** AV wiring: name of the printed terminal strip this terminal starts (UTI1 "AUX CONTACT", "TONES"), printed under the strip. */
   strip?: string;
+  /**
+   * What the terminal does in the circuit, from the product's own sheet. The
+   * circuit checker (document/circuit) reads it; it never guesses from the
+   * terminal's words. Omitted: unknown, traced but left out of the power checks.
+   */
+  role?: TerminalRole;
+  /**
+   * For relay roles: the contact set the terminal belongs to, e.g. "Relay 1".
+   * C and NO of one set make a normally open contact, C and NC a normally closed one.
+   */
+  contact?: string;
 }
+
+/**
+ * A terminal's part in the circuit (docs/spec/v2/circuit-tracing.md).
+ * source+ / source-: the device supplies DC power (a supply's output).
+ * power+ / power-: the device takes DC power. power~: takes power either way
+ * round (12-24 VAC/VDC, a not-polarized latch retraction). mains: a line cord
+ * to building power, by others. signal: inputs, outputs, data pairs, audio
+ * lines, I/O commons. data: a jack or port a cord plugs into (RJ45, BNC).
+ * relayC / relayNO / relayNC: a dry contact's common, normally open and
+ * normally closed terminals. ground: earth (a surge protector's ground lug).
+ */
+export type TerminalRole =
+  | "source+"
+  | "source-"
+  | "power+"
+  | "power-"
+  | "power~"
+  | "mains"
+  | "signal"
+  | "data"
+  | "relayC"
+  | "relayNO"
+  | "relayNC"
+  | "ground";
+
+export const TERMINAL_ROLES: readonly TerminalRole[] = ["source+", "source-", "power+", "power-", "power~", "mains", "signal", "data", "relayC", "relayNO", "relayNC", "ground"];
 
 export interface PartSpec {
   /** Short id used by connections, e.g. "CR". */
@@ -298,6 +335,12 @@ export interface CableSpec {
    * A lock cable's home is one of `LOCK_HOMES` (lock-home.ts), chosen per typical.
    */
   home?: string;
+  /**
+   * What the home end of each conductor is, by colour (the panel's aux power
+   * output: "source+"). Omitted: the home end gives what the conductor's own
+   * landings take (a conductor landed on a lock's + is fed by a supply's +).
+   */
+  homeRoles?: Record<string, TerminalRole>;
   /**
    * Word printed under the cable's cut spare conductors in the junction box
    * (Galaxy SEC-L03 pages 124 and 132: "Spare"). Omitted: SE-011's way, the
@@ -711,4 +754,10 @@ export interface TypicalSpec {
   scene?: string;
   /** Parts whose product differs from the scene's (an EDC library swap): their Schneider device line work is left out and their art fills his box. */
   sceneSwap?: string[];
+  /**
+   * Circuit check findings this typical keeps on purpose, each with its reason
+   * (document/circuit/check.ts). `key` is the finding's key. A built-in may
+   * carry one only with a reason written for Isaiah.
+   */
+  circuitExceptions?: { key: string; why: string }[];
 }

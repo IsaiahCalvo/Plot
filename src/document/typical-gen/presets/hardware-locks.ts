@@ -34,17 +34,17 @@ export interface MaglockOptions {
  */
 export function maglock(o: MaglockOptions = {}): PartSpec {
   const terminals: PartSpec["terminals"] = [
-    { name: "Lock +", lead: "Red" },
-    { name: "Lock -", lead: "Black" },
+    { name: "Lock +", lead: "Red", role: "power+" },
+    { name: "Lock -", lead: "Black", role: "power-" },
   ];
   const internals: NonNullable<PartSpec["internals"]> = [{ kind: "coil", terminals: ["Lock +", "Lock -"], caption: "Lock" }];
   if (o.dps) {
     // Common in the middle, as SE-011 draws a form C contact.
-    terminals.push({ name: "DPS NO", lead: "Blue" }, { name: "DPS C", lead: "Yellow" }, { name: "DPS NC", lead: "Brown" });
+    terminals.push({ name: "DPS NO", lead: "Blue", role: "relayNO", contact: "DPS" }, { name: "DPS C", lead: "Yellow", role: "relayC", contact: "DPS" }, { name: "DPS NC", lead: "Brown", role: "relayNC", contact: "DPS" });
     internals.push({ kind: "contactNO", terminals: ["DPS NO", "DPS C"] }, { kind: "contactNC", terminals: ["DPS NC", "DPS C"], caption: "Door Contact" });
   }
   if (o.bond) {
-    terminals.push({ name: "Bond NO", lead: "Green" }, { name: "Bond C", lead: "White" }, { name: "Bond NC", lead: "Orange" });
+    terminals.push({ name: "Bond NO", lead: "Green", role: "relayNO", contact: "Bond" }, { name: "Bond C", lead: "White", role: "relayC", contact: "Bond" }, { name: "Bond NC", lead: "Orange", role: "relayNC", contact: "Bond" });
     internals.push({ kind: "contactNO", terminals: ["Bond NO", "Bond C"] }, { kind: "contactNC", terminals: ["Bond NC", "Bond C"], caption: "Bond Sensor" });
   }
   const extras = [o.dps ? "Built-in Door Contact" : "", o.bond ? "Bond Sensor" : ""].filter(Boolean);
@@ -86,10 +86,10 @@ export function exitDevice(o: ExitDeviceOptions = {}): PartSpec {
   const terminals: PartSpec["terminals"] = [];
   const internals: NonNullable<PartSpec["internals"]> = [];
   if (o.qel) {
-    terminals.push({ name: "QEL 1", lead: "Red" }, { name: "QEL 2", lead: "Black" });
+    terminals.push({ name: "QEL 1", lead: "Red", role: "power~" }, { name: "QEL 2", lead: "Black", role: "power~" });
     internals.push({ kind: "coil", terminals: ["QEL 1", "QEL 2"], caption: "QEL" });
   }
-  terminals.push({ name: "RX NO", lead: "Blue" }, { name: "RX C", lead: "Green" }, { name: "RX NC", lead: "Yellow" });
+  terminals.push({ name: "RX NO", lead: "Blue", role: "relayNO" }, { name: "RX C", lead: "Green", role: "relayC" }, { name: "RX NC", lead: "Yellow", role: "relayNC" });
   internals.push({ kind: "contactNO", terminals: ["RX NO", "RX C"] }, { kind: "contactNC", terminals: ["RX NC", "RX C"], caption: "RX Switch" });
   return {
     id: o.id ?? "EX",

@@ -1,5 +1,5 @@
 import type { CableSpec, DoorContext, TypicalSpec } from "../types.ts";
-import { CARD_READER, DOOR_A1, junctionBox } from "./door-a1.ts";
+import { CARD_READER, DOOR_A1, junctionBox, SUPPLY_PAIR } from "./door-a1.ts";
 import { DOOR_CTX } from "./door-separate.ts";
 import { doorContact, glassBreak, rexPushButton } from "./hardware-devices.ts";
 import { ELECTRIC_STRIKE } from "./hardware-locks.ts";
@@ -21,7 +21,7 @@ const out = (part: string): CableSpec => ({
  * NO, Green on C; the button takes no power, so Red/Black are spare, cut in the box.
  */
 const L2_BUTTON: CableSpec = {
-  id: "L2", code: "L2", label: "REX-D-xx-yy", home: "To Access Control Panel",
+  id: "L2", code: "L2", label: "REX-D-xx-yy", home: "To Access Control Panel", homeRoles: SUPPLY_PAIR,
   conductors: [
     { color: "White", to: [{ part: "PB", terminal: "NO" }] },
     { color: "Green", to: [{ part: "PB", terminal: "C" }] },
@@ -60,7 +60,7 @@ export const DOOR_CAGE: TypicalSpec = {
   cables: [
     L1,
     {
-      id: "L2", code: "L2", label: "REX-D-xx-yy", home: "To Access Control Panel", topTickSide: "right", columnOver: lands("PB", "NO 1"), columnShift: -20,
+      id: "L2", code: "L2", label: "REX-D-xx-yy", home: "To Access Control Panel", homeRoles: SUPPLY_PAIR, topTickSide: "right", columnOver: lands("PB", "NO 1"), columnShift: -20,
       conductors: [
         { color: "Green", to: [] },
         { color: "White", to: [] },
@@ -80,7 +80,7 @@ export const DOOR_CAGE: TypicalSpec = {
       ],
     },
     {
-      id: "L4", code: "L4", label: "LU-D-xx-yy", home: "To Lock Power Supply",
+      id: "L4", code: "L4", label: "LU-D-xx-yy", home: "To Lock Power Supply", homeRoles: SUPPLY_PAIR,
       conductors: [
         { color: "Red", to: lands("ES", "+") },
         { color: "Black", to: lands("ES", "-") },
@@ -126,7 +126,7 @@ export const DOOR_SLIDER: TypicalSpec = {
     out("OP"),
     {
       // A four-conductor cable like the REX cable (power plus the alarm contact), so it takes that cable's code, L2, not the operator's D1.
-      id: "GB", code: "L2", label: "GB-D-xx-yy", home: "To Access Control Panel",
+      id: "GB", code: "L2", label: "GB-D-xx-yy", home: "To Access Control Panel", homeRoles: SUPPLY_PAIR,
       conductors: [
         { color: "Red", to: [{ part: "GB", terminal: "V+" }] },
         { color: "Black", to: [{ part: "GB", terminal: "V-" }] },

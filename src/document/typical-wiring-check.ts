@@ -31,7 +31,9 @@ export function wiringWarnings(spec: TypicalSpec, onlyPart?: string): WiringWarn
     if (cable.plugTo) continue;
     cable.conductors.forEach((conductor, index) => {
       const who = `${conductor.color} of ${cable.code}`;
-      if (conductor.to.length === 0 && !conductor.spare) {
+      // A conductor joined at a junction-box splice is landed there (SE-011 B4's L2 onto the button's D1).
+      const spliced = (spec.boxSplices ?? []).some((s) => s.ends.some((e) => e.cable === cable.id && e.color === conductor.color));
+      if (conductor.to.length === 0 && !conductor.spare && !spliced) {
         out.push({ kind: "unlanded", text: `${who} is landed nowhere. Land it on a terminal or mark it spare.`, cable: cable.id, conductor: index });
       }
       for (const ref of conductor.to) {

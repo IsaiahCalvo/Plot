@@ -62,7 +62,7 @@ export const CAMERA_N1: TypicalSpec = {
       mount: { heightIn: -8, ref: "ceiling" },
       slot: "aboveCeiling",
       face: "both",
-      terminals: [{ name: "Jack" }],
+      terminals: [{ name: "Jack", role: "data" }],
     },
     {
       id: "JB",

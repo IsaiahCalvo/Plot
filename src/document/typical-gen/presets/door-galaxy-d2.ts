@@ -1,5 +1,5 @@
 import type { PartSpec, TypicalSpec } from "../types.ts";
-import { junctionBox } from "./door-a1.ts";
+import { junctionBox, SUPPLY_PAIR } from "./door-a1.ts";
 import { GALAXY_DOOR, GALAXY_READER } from "./door-galaxy.ts";
 import { rexPushButton } from "./hardware-devices.ts";
 import { doorOperator, overheadContact } from "./hardware-more.ts";
@@ -59,7 +59,7 @@ export const DOOR_OVERHEAD: TypicalSpec = {
       boxLayout: { w: 27, pins: [6.75, 20.25] },
       mount: { heightIn: 98, ref: "floor" },
       elevation: { fromCenterIn: 43.2 },
-      terminals: [{ name: "Open", text: "" }, { name: "Open Com", text: "" }],
+      terminals: [{ name: "Open", text: "", role: "signal" }, { name: "Open Com", text: "", role: "signal" }],
       pinY: 6.75,
     },
     { ...GALAXY_READER, elevation: { fromCenterIn: 57.1 } },
@@ -74,7 +74,7 @@ export const DOOR_OVERHEAD: TypicalSpec = {
   ],
   cables: [
     {
-      id: "L1", code: "L1", label: "CR-310-Ryyzz", home: "To Access Control Panel", columnShift: -3.45,
+      id: "L1", code: "L1", label: "CR-310-Ryyzz", home: "To Access Control Panel", homeRoles: SUPPLY_PAIR, columnShift: -3.45,
       conductors: [
         { color: "Black", to: lands("CR", "Ground") },
         { color: "Red", to: lands("CR", "+VDC") },
@@ -93,7 +93,7 @@ export const DOOR_OVERHEAD: TypicalSpec = {
     {
       // Galaxy draws a two-conductor REX (Red NO, Black C). Isaiah's rule: four conductors, the REX
       // pair on White/Green; the button takes no power, so Red/Black are spare, marked as Galaxy marks spares.
-      id: "L2", code: "L2", label: "REX-310-Ryyzz", home: "To Access Control Panel", spareLabel: "Spare",
+      id: "L2", code: "L2", label: "REX-310-Ryyzz", home: "To Access Control Panel", homeRoles: SUPPLY_PAIR, spareLabel: "Spare",
       conductors: [
         { color: "White", to: lands("PB", "NO") },
         { color: "Green", to: lands("PB", "C") },

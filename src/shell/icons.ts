@@ -17,7 +17,7 @@ export type IconName =
   | "search" | "chev" | "chevs" | "plus" | "minus" | "more" | "ruler" | "file" | "sheet"
   | "save" | "warn" | "trash" | "folder" | "menu" | "x" | "check" | "enter" | "caret" | "keyboard" | "info" | "grip"
   | EditIconName
-  | "opening" | "zone" | "divider" | "flip" | "renumber" | "history" | "list" | "typical";
+  | "opening" | "zone" | "divider" | "flip" | "renumber" | "history" | "list" | "typical" | "route";
 
 const SYMBOLS: Readonly<Record<IconName, string>> = {
   plot: `<rect x="3" y="3" width="18" height="18" rx="1"/><path d="M3 15h9V3"/>`,
@@ -101,6 +101,8 @@ const SYMBOLS: Readonly<Record<IconName, string>> = {
   caret: `<path d="m7 14 5-5 5 5"/>`,
   keyboard: `<rect x="2" y="5" width="20" height="14" rx="2"/><path d="M6 9h.01M10 9h.01M14 9h.01M18 9h.01M6 13h.01M18 13h.01M9 15h6"/>`,
   info: `<circle cx="12" cy="12" r="9"/><path d="M12 16v-4"/><path d="M12 8h.01"/>`,
+  // Lucide route, for tracing a wire's circuit end to end.
+  route: `<circle cx="6" cy="19" r="3"/><path d="M9 19h8.5a3.5 3.5 0 0 0 0-7h-11a3.5 3.5 0 0 1 0-7H15"/><circle cx="18" cy="5" r="3"/>`,
   ...EDIT_SYMBOLS,
 };
 

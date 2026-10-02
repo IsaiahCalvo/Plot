@@ -1,5 +1,5 @@
 import type { CableSpec, DoorContext, PartSpec, TypicalSpec } from "../types.ts";
-import { CARD_READER_SE011, DOOR_A1, DOOR_A1_OSDP, junctionBox } from "./door-a1.ts";
+import { CARD_READER_SE011, DOOR_A1, DOOR_A1_OSDP, junctionBox, SUPPLY_PAIR } from "./door-a1.ts";
 import { rexMotion, rexPushButton } from "./hardware-devices.ts";
 import { DOOR_STRIKE_MOTION } from "./door-se011-g1.ts";
 
@@ -31,11 +31,11 @@ const B4_MAGLOCK: PartSpec = {
   face: "exit",
   elevation: { fromCenterIn: 22.45, conduit: false },
   terminals: [
-    { name: "Lock +", lead: "Red" },
-    { name: "Lock -", lead: "Black" },
-    { name: "DPS NO", lead: "White" },
-    { name: "DPS C", lead: "Black" },
-    { name: "DPS NC", lead: "Red" },
+    { name: "Lock +", lead: "Red", role: "power+" },
+    { name: "Lock -", lead: "Black", role: "power-" },
+    { name: "DPS NO", lead: "White", role: "relayNO" },
+    { name: "DPS C", lead: "Black", role: "relayC" },
+    { name: "DPS NC", lead: "Red", role: "relayNC" },
   ],
   internals: [
     { kind: "coil", terminals: ["Lock +", "Lock -"], caption: "Lock" },
@@ -109,7 +109,7 @@ export const DOOR_MAGLOCK: TypicalSpec = {
   cables: [
     L1,
     {
-      id: "L2", code: "L2", label: "REX-D-xx-yy", home: "To Access Control Panel", tickSide: "left", topTickSide: "right", homeDx: -2.23,
+      id: "L2", code: "L2", label: "REX-D-xx-yy", home: "To Access Control Panel", homeRoles: SUPPLY_PAIR, tickSide: "left", topTickSide: "right", homeDx: -2.23,
       columnOver: lands("REX", "Relay 1 C", "Relay 1 NO"),
       boxConductors: ["Green", "White"],
       conductors: [
@@ -136,7 +136,7 @@ export const DOOR_MAGLOCK: TypicalSpec = {
       ],
     },
     {
-      id: "L4", code: "L4", label: "LU-D-xx-yy", home: "To Lock Power Supply",
+      id: "L4", code: "L4", label: "LU-D-xx-yy", home: "To Lock Power Supply", homeRoles: SUPPLY_PAIR,
       conductors: [
         { color: "Red", to: lands("ML", "Lock +") },
         { color: "Black", to: lands("ML", "Lock -") },

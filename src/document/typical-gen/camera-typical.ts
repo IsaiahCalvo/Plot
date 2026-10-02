@@ -108,7 +108,7 @@ export function cameraTypical(i: CameraInput): TypicalSpec {
   parts.push({
     id: camId, kind: "camera", label: i.cameraLabel ?? "IP Camera", keyText: keyOf(camP, i.cameraKey), productId: `${camP.maker} ${camP.model}`, art: camP.art,
     size: { w: camP.size.w, h: onWall ? camP.size.w : camP.size.h, d: onWall ? camP.size.h : camP.size.w }, mount, slot, face: "both",
-    terminals: [{ name: "PoE", text: "RJ45 (PoE)" }], internals: [{ kind: "jack", terminals: [] }],
+    terminals: [{ name: "PoE", text: "RJ45 (PoE)", role: "data" }], internals: [{ kind: "jack", terminals: [] }],
   });
   (i.mounts ?? []).forEach((m, k) => {
     const id = typeof m === "string" ? m : m.id;
@@ -129,8 +129,8 @@ export function cameraTypical(i: CameraInput): TypicalSpec {
       id = `S${k + 1}`;
       const kinds: Record<Exclude<StepKind, "camera">, PartSpec["kind"]> = { outlet: "telecomOutlet", switch: "networkSwitch", surge: "surgeProtector", converter: "mediaConverter", unit: "mainUnit" };
       const words: Record<Exclude<StepKind, "camera">, string> = { outlet: "Telecom Outlet", switch: "Ethernet Switch (By Others)", surge: "Surge Suppressor", converter: "Media Converter", unit: "Main Unit" };
-      const terms: Terminal[] = (st.ports ?? (st.kind === "surge" ? ["IN", "OUT"] : ["In", "Out"])).map((t) => ({ name: t }));
-      if (st.kind === "surge") terms.push({ name: "GND" });
+      const terms: Terminal[] = (st.ports ?? (st.kind === "surge" ? ["IN", "OUT"] : ["In", "Out"])).map((t) => ({ name: t, role: "data" as const }));
+      if (st.kind === "surge") terms.push({ name: "GND", role: "ground" });
       parts.push(part(id, kinds[st.kind], st.label ?? words[st.kind], { role: "inEnclosure", within: st.within, keyed: !!st.key, keyText: st.key, terminals: terms, art: st.art }));
     } else if (st.within) parts[0]!.within = st.within;
     if (k === 0) cables.push({ id: "A1", code: i.cableCode ?? "A1", label: i.label ?? "C-yy-zz", home: i.home ?? "To PoE Switch (By Others)", plugTo: id, conductors: [], connector: st.connector });

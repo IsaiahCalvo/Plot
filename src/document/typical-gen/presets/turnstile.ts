@@ -1,5 +1,5 @@
 import type { TypicalSpec } from "../types.ts";
-import { CARD_READER, DOOR_A1, junctionBox } from "./door-a1.ts";
+import { CARD_READER, DOOR_A1, junctionBox, SUPPLY_PAIR } from "./door-a1.ts";
 import { turnstileController } from "./hardware-more.ts";
 
 const lands = (part: string, ...terms: string[]) => terms.map((terminal) => ({ part, terminal }));
@@ -26,7 +26,7 @@ export const TURNSTILE: TypicalSpec = {
   cables: [
     { ...DOOR_A1.cables[0]!, label: "TS-PEDX-IN" },
     {
-      id: "L1X", code: "L1", label: "TS-PEDX-OUT", home: "To Access Control Panel",
+      id: "L1X", code: "L1", label: "TS-PEDX-OUT", home: "To Access Control Panel", homeRoles: SUPPLY_PAIR,
       conductors: [
         { color: "White", to: lands("CRX", "RS-485:A") },
         { color: "Green", to: lands("CRX", "RS-485:B") },

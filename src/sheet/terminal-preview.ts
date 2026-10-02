@@ -6,6 +6,7 @@ import { wiringDiagram } from "../document/typical-gen/wiring.ts";
 import { drawDevice, deviceBoxHeight } from "../document/typical-gen/wiring-devices.ts";
 import { pinOffsets, type DeviceSlot } from "../document/typical-gen/wiring-layout.ts";
 import { terminalText } from "../document/typical-wiring.ts";
+import { traceLayers, type TraceTarget } from "./terminal-trace.ts";
 
 /**
  * The terminal editor's live picture, drawn by the typical generator itself
@@ -101,13 +102,18 @@ export function devicePreviewSvg(spec: TypicalSpec, part: PartSpec): string {
 }
 
 /** The whole wiring diagram, as the detail sheet will print it. Words when it cannot be drawn yet. */
-export function wiringPreviewSvg(spec: TypicalSpec): string {
+export function wiringPreviewSvg(spec: TypicalSpec, trace: TraceTarget = null): string {
   const ids = new Set(spec.parts.map((p) => p.id));
   // A landing on a part that is gone would stop the generator: leave it out of the picture.
   const drawable: TypicalSpec = { ...spec, cables: spec.cables.map((c) => ({ ...c, conductors: c.conductors.map((k) => ({ ...k, to: k.to.filter((r) => ids.has(r.part)) })) })) };
   try {
     const out = wiringDiagram(drawable);
-    return drawingToSvg({ prims: out.prims, width: out.width, height: out.height, face: spec.font ?? "calibri" }, 120).replace("<svg ", '<svg class="te-svg te-whole" ');
+    const svg = drawingToSvg({ prims: out.prims, width: out.width, height: out.height, face: spec.font ?? "calibri" }, 120).replace("<svg ", '<svg class="te-svg te-whole" ');
+    // The lit circuit sits on the white paper under the ink; the wire hit lines sit over everything.
+    const { under, over } = traceLayers(spec, out, trace);
+    const paper = svg.indexOf("/>", svg.indexOf("<rect")) + 2;
+    const end = svg.lastIndexOf("</svg>");
+    return `${svg.slice(0, paper)}${under}${svg.slice(paper, end)}${over}</svg>`;
   } catch (error) {
     return `<p class="ty-hint">The diagram cannot be drawn yet: ${esc(error instanceof Error ? error.message : String(error))}</p>`;
   }
