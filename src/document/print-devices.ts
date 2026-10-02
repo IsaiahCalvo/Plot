@@ -68,9 +68,35 @@ export type PrintedTag = {
   readonly leader?: { x1: number; y1: number; x2: number; y2: number };
 };
 
+/** The arrow end of a home run counts this many times over: a bubble steps a ring away rather than hide it. */
+const ARROW_WEIGHT = 4;
+const ARROW_REACH_IN = 0.2;
+
+/**
+ * Cable routes a tag keeps off: every leg, and a home run's last 0.2 in (its
+ * arrowhead and TO IDF-1) weighted so a bubble never sits on the closet end.
+ */
+function pathwayObstacles(sheet: Sheet): SnapSegment[] {
+  const out: SnapSegment[] = [];
+  for (const pathway of sheet.pathways ?? []) {
+    if (isLayerHidden(sheet.layerStates, pathway.layerId)) continue;
+    const pts = pathway.points;
+    for (let i = 1; i < pts.length; i += 1) out.push({ a: pts[i - 1]!, b: pts[i]! });
+    const end = pts[pts.length - 1];
+    const before = pts[pts.length - 2];
+    if (pathway.kind !== "homeRun" || !end || !before) continue;
+    const len = Math.hypot(end.xIn - before.xIn, end.yIn - before.yIn) || 1;
+    const t = Math.min(1, ARROW_REACH_IN / len);
+    const from = { xIn: end.xIn + (before.xIn - end.xIn) * t, yIn: end.yIn + (before.yIn - end.yIn) * t };
+    for (let k = 0; k < ARROW_WEIGHT; k += 1) out.push({ a: from, b: end });
+  }
+  return out;
+}
+
 /** Drawn lines tags keep off, in the Viewport's inches: every visible Shape's segments. */
 export function tagObstacles(sheet: Sheet): SnapSegment[] {
   const segments = geometryForSnap({ sheet, devices: [] }).segments;
+  segments.push(...pathwayObstacles(sheet));
   // Arrowheads and callout heads are wider than their shaft: a tag keeps off
   // the whole head, as it keeps off another tag (critique 3, finding 8).
   for (const shape of sheet.shapes) {
