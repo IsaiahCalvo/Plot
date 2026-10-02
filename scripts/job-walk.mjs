@@ -215,8 +215,69 @@ async function closePhoneDrawers(page) {
   if (open === "") {
     return;
   }
-  await page.locator(`.phone-bottom [data-phone-stop="${open}"]`).click({ force: true, timeout: 4000 }).catch(() => {});
+  // Properties, Notes and Schedules are tabs of the Layers drawer.
+  const stop = ["props", "notes", "schedules"].includes(open) ? "layers" : open;
+  await page.locator(`.phone-bottom [data-phone-stop="${stop}"]`).click({ force: true, timeout: 4000 }).catch(() => {});
   await page.waitForTimeout(140);
+}
+
+/**
+ * Rayon's Layers pane shows a row's eye and lock only while the pointer is on
+ * that row, so he opens the pane from the icon rail, points at the row, then
+ * presses the toggle.
+ */
+async function layerToggle(page, kind, layerId) {
+  const row = `[data-layer-id="${layerId}"]`;
+  // A phone can need two doors: the Layers stop, then the drawer's Layers tab.
+  for (let pass = 0; pass < 3 && !(await onScreen(page, row)); pass += 1) {
+    const opener = await openerFor(page, row);
+    if (!opener) {
+      break;
+    }
+    await page.locator("[data-walk-open]").first().click({ force: true, timeout: 4000 }).catch(() => {});
+    await page.waitForTimeout(160);
+  }
+  const shown = page.locator(`${row} >> visible=true`).first();
+  if ((await shown.count()) === 0) {
+    return { ok: false, note: `Layers row not on screen: ${layerId}` };
+  }
+  await shown.hover();
+  await page.waitForTimeout(80);
+  return clickFirst(page, `${row} [data-layer-${kind}="${layerId}"]`);
+}
+
+/**
+ * Duplicate the open Sheet the way he would. On a laptop: right-click its tab
+ * and pick Duplicate… on the Sheet menu. On a phone there are no tabs, so the
+ * Properties tab's "Duplicate sheet" button (nothing selected) is the door.
+ */
+async function duplicateSheet(page) {
+  await dismissDialogs(page);
+  await page.keyboard.press("Escape");
+  const tab = page.locator('.sheet-tab[aria-current="true"] >> visible=true');
+  if ((await tab.count()) === 0) {
+    return clickFirst(page, "[data-duplicate-sheet]");
+  }
+  await tab.first().click({ button: "right" });
+  await page.waitForTimeout(160);
+  const entry = page.locator('.sheet-menu [data-sheet-item="duplicate"] >> visible=true');
+  if ((await entry.count()) === 0) {
+    return { ok: false, note: "Sheet menu has no Duplicate" };
+  }
+  await entry.first().click();
+  return { ok: true, note: "Sheet menu · Duplicate…" };
+}
+
+/** Esc steps out of Viewport or Title block mode back to the Sheet, the way he would. */
+async function leaveViewport(page) {
+  for (let i = 0; i < 3; i += 1) {
+    const mode = await page.locator("[data-dock-slot]").getAttribute("data-edit-mode").catch(() => "sheet");
+    if (!mode || mode === "sheet") {
+      return;
+    }
+    await page.keyboard.press("Escape");
+    await page.waitForTimeout(160);
+  }
 }
 
 /**
@@ -250,6 +311,10 @@ async function openFile(page) {
 
 async function walkViewport(browser, viewport) {
   const job = `Adelphi-HS-${viewport.name}-${stamp}`;
+  // The phone is a site kit (471f892, phone-bar.ts): no Calibrate, Group or
+  // Excel import, a short list of draw tools, and no keyboard for Shift Z or
+  // Shift. Those steps are desk only.
+  const desk = viewport.name !== "phone";
   const nameA = `Adelphi Security ${viewport.name}`;
   const nameB = `Adelphi As-Built ${viewport.name}`;
   const context = await browser.newContext({
@@ -447,19 +512,27 @@ async function walkViewport(browser, viewport) {
   }
 
   // --- 2. Add Sheet B, title block, underlay, scale ---
+  // A new Project already opens on B01 (35b1ad3), so this adds B02. The tab
+  // bar's + opens a small Add a Sheet card (Section, floor, title, each filled
+  // in); the phone's File drawer adds one at once.
+  const countSheets = () =>
+    page.locator("[data-open-sheet]").evaluateAll((nodes) => new Set(nodes.map((n) => n.getAttribute("data-open-sheet"))).size);
+  const sheetsAtStart = await countSheets();
   const addSheet = await clickFirst(page, '[data-add-sheet="B"]');
-  if (!addSheet.ok) {
-    await ensureOpen(page, '[data-toggle-chrome="sheets"]', ".sheet-popover");
-    await clickFirst(page, '[data-add-sheet="B"]');
+  await page.waitForTimeout(200);
+  const addCard = page.locator('[data-add-sheet-card] button[type="submit"] >> visible=true');
+  if ((await addCard.count()) > 0) {
+    await addCard.first().click();
   }
   await page.waitForTimeout(500);
+  const sheetsNow = await countSheets();
   const hasSheet = await page.locator("[data-desk='sheet']").count();
   record({
     viewport: viewport.name,
     step: "2 add Sheet B",
-    clicked: "Add Sheet B / Add B",
-    ok: hasSheet > 0,
-    happened: hasSheet > 0 ? (await toastText(page)) || "sheet on desk" : addSheet.note,
+    clicked: "Add Sheet B / Add Sheet",
+    ok: hasSheet > 0 && sheetsNow === sheetsAtStart + 1,
+    happened: `${sheetsAtStart} → ${sheetsNow} Sheets · ${(await toastText(page)) || addSheet.note}`,
   });
   if (hasSheet === 0) {
     await shot(page, `broken-add-sheet-${viewport.name}`);
@@ -512,12 +585,9 @@ async function walkViewport(browser, viewport) {
     happened: (await toastText(page)) || (underlayPlaced ? "underlay node present" : "no underlay"),
   });
 
-  // §2.9 — setting the Drawing Scale is desk only, and the phone says so on a
-  // disabled row rather than dropping the feature. Both answers count as pass.
-  const deskOnlyCalibrate =
-    viewport.name === "phone" &&
-    (await page.locator('.desk-only-list button:has-text("Calibrate")').count()) > 0;
-  const calStart = deskOnlyCalibrate ? { ok: false, note: "desk only on a phone" } : await clickFirst(page, "[data-calibrate-start]");
+  // Setting the Drawing Scale is desk only. Since 471f892 the phone simply
+  // does not offer it (phone-bar.ts DESK_ONLY), so the phone skips this step.
+  const calStart = desk ? await clickFirst(page, "[data-calibrate-start]") : { ok: false, note: "desk only" };
   await page.waitForTimeout(200);
   const vp = await viewportCenter(page);
   if (vp && calStart.ok) {
@@ -531,18 +601,22 @@ async function walkViewport(browser, viewport) {
       await page.waitForTimeout(400);
     }
   }
-  const scaleText = ((await page.locator("[data-status-scale]").getAttribute("data-scale").catch(() => "")) || "").trim();
-  const scaleOk = deskOnlyCalibrate || (Boolean(scaleText) && !/None/i.test(scaleText));
-  if (!scaleOk) {
+  // The Drawing Scale reads on the zoom button in the bottom-right strip now
+  // (471f892 dropped the status strip's own scale readout).
+  const scaleText = ((await page.locator("[data-scale-word] >> visible=true").first().innerText().catch(() => "")) || "").trim();
+  const scaleOk = Boolean(scaleText) && !/None|No scale/i.test(scaleText);
+  if (desk && !scaleOk) {
     await shot(page, `broken-calibrate-${viewport.name}`);
   }
-  record({
-    viewport: viewport.name,
-    step: "2 calibrate",
-    clicked: deskOnlyCalibrate ? "Calibrate is listed under Desk only" : "Calibrate Drawing Scale · two points · 20'",
-    ok: scaleOk,
-    happened: deskOnlyCalibrate ? "desk only, and the row says why" : scaleText || (await toastText(page)) || calStart.note,
-  });
+  if (desk) {
+    record({
+      viewport: viewport.name,
+      step: "2 calibrate",
+      clicked: "Calibrate Drawing Scale · two points · 20'",
+      ok: scaleOk,
+      happened: scaleText || (await toastText(page)) || calStart.note,
+    });
+  }
 
   // --- 3. Stencil drops at fit zoom ---
   const stencilOpen = await openStencil(page);
@@ -635,37 +709,45 @@ async function walkViewport(browser, viewport) {
     happened: `${unplacedBefore} → ${unplacedAfter} Unplaced · ${unplacedWap.note}`,
   });
 
-  const device = page.locator("[data-device-id]").first();
-  if ((await device.count()) > 0) {
+  // At fit zoom a Device is too small for resize squares and gets corner ticks
+  // instead (02bf0d1), so he leaves Viewport mode, selects it and zooms to the
+  // selection (Shift Z) before he drags a corner. Ctrl 0 fits the Sheet again.
+  await leaveViewport(page);
+  const device = page.locator("[data-device-id][data-block-id]").first();
+  if (desk && (await device.count()) > 0) {
     await device.click({ force: true });
     await page.waitForTimeout(160);
-    const handle = page.locator("[data-resize-handle='se']");
-    if ((await handle.count()) > 0) {
-      const box = await handle.boundingBox();
-      if (box) {
-        await page.mouse.move(box.x + 2, box.y + 2);
-        await page.mouse.down();
-        await page.mouse.move(box.x + 28, box.y + 28, { steps: 6 });
-        await page.mouse.up();
-        await page.waitForTimeout(280);
-      }
-      record({
-        viewport: viewport.name,
-        step: "3 resize",
-        clicked: "SE resize handle on selected Device",
-        ok: true,
-        happened: (await toastText(page)) || "resized",
-      });
-    } else {
-      record({
-        viewport: viewport.name,
-        step: "3 resize",
-        clicked: "SE resize handle",
-        ok: false,
-        happened: "handle missing after select",
-      });
+    await page.keyboard.press("Shift+Z");
+    await page.waitForTimeout(400);
+    const handle = page.locator("[data-resize-handle='se'] >> visible=true").first();
+    const frame = () => page.locator("[data-resize-layer] rect").first().boundingBox().catch(() => null);
+    const box = (await handle.count()) > 0 ? await handle.boundingBox() : null;
+    let grew = false;
+    let note = "handle missing after select and Zoom to selection";
+    if (box) {
+      const before = await frame();
+      await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+      await page.mouse.down();
+      await page.mouse.move(box.x + 30, box.y + 30, { steps: 6 });
+      await page.mouse.up();
+      await page.waitForTimeout(280);
+      const after = await frame();
+      grew = Boolean(before && after && after.width > before.width + 4);
+      note = `frame ${Math.round(before?.width ?? 0)} → ${Math.round(after?.width ?? 0)} px`;
+    }
+    if (!grew) {
       await shot(page, `broken-resize-${viewport.name}`);
     }
+    record({
+      viewport: viewport.name,
+      step: "3 resize",
+      clicked: "select Device, Shift Z, drag the SE handle",
+      ok: grew,
+      happened: note,
+    });
+    await page.keyboard.press("Escape");
+    await page.keyboard.press("Control+0");
+    await page.waitForTimeout(250);
   }
 
   // --- 4. Notes, Markers, Layers, Select, Group, erase, Delete ---
@@ -699,15 +781,16 @@ async function walkViewport(browser, viewport) {
     happened: (await toastText(page)) || markerDrop.note,
   });
 
-  const hideCam = await clickFirst(page, '[data-layer-hide="layer-cameras"]');
+  const hideCam = await layerToggle(page, "hide", "layer-cameras");
   await page.waitForTimeout(200);
   const hidden = await page.locator('[data-layer-hide="layer-cameras"]').getAttribute("aria-pressed");
-  await clickFirst(page, '[data-layer-hide="layer-cameras"]');
+  await layerToggle(page, "hide", "layer-cameras");
   await page.waitForTimeout(120);
-  await clickFirst(page, '[data-layer-lock="layer-doors"]');
-  await page.waitForTimeout(120);
+  await layerToggle(page, "lock", "layer-doors");
+  await page.waitForTimeout(200);
   const locked = await page.locator('[data-layer-lock="layer-doors"]').getAttribute("aria-pressed");
-  await clickFirst(page, '[data-layer-lock="layer-doors"]');
+  await layerToggle(page, "lock", "layer-doors");
+  await page.waitForTimeout(120);
   record({
     viewport: viewport.name,
     step: "4 Layers",
@@ -716,25 +799,29 @@ async function walkViewport(browser, viewport) {
     happened: `hide pressed=${hidden}; lock pressed=${locked}`,
   });
 
-  await clickFirst(page, '[data-desk-tool="select"]');
-  const d1 = page.locator("[data-device-id]").nth(0);
-  const d2 = page.locator("[data-device-id]").nth(1);
-  if ((await d1.count()) > 0) {
-    await d1.click({ force: true });
+  // Group is desk only (phone-bar.ts DESK_ONLY). Plot no longer toasts
+  // "Grouped" (Rayon stays quiet on routine edits), so the proof is the Undo
+  // button naming the step.
+  if (desk) {
+    await clickFirst(page, '[data-desk-tool="select"]');
+    const d1 = page.locator("[data-device-id][data-block-id]").nth(0);
+    const d2 = page.locator("[data-device-id][data-block-id]").nth(1);
     if ((await d2.count()) > 0) {
-      await d2.click({ force: true, modifiers: ["Shift"] }).catch(async () => {
-        await d2.click({ force: true });
+      await d1.click({ force: true });
+      await d2.click({ force: true, modifiers: ["Shift"] });
+      await page.waitForTimeout(160);
+      const grouped = await clickFirst(page, "[data-group-pick]");
+      await page.waitForTimeout(300);
+      const undoGroup = await page.locator('[data-history="undo"][data-tip="Undo Group"]').count();
+      record({
+        viewport: viewport.name,
+        step: "4 Group",
+        clicked: "Select two Devices then Group",
+        ok: grouped.ok && undoGroup > 0,
+        happened: undoGroup > 0 ? "Undo reads Undo Group" : grouped.note,
       });
+      await page.keyboard.press("Escape");
     }
-    await page.waitForTimeout(160);
-    const grouped = await clickFirst(page, "[data-group-pick]");
-    record({
-      viewport: viewport.name,
-      step: "4 Group",
-      clicked: "Select Devices then Group",
-      ok: grouped.ok || /Grouped/i.test(await toastText(page)),
-      happened: (await toastText(page)) || grouped.note,
-    });
   }
 
   await pickTool(page, "erase");
@@ -794,18 +881,18 @@ async function walkViewport(browser, viewport) {
   // A Line, an Arrow, a Rectangle, a Cloud, a Circle and a Text box are one drag
   // now, the way Survey draws them. Polyline, Arc and Callout are still clicks.
   const tools = [
-    { id: "line", drag: true },
+    { id: "line", drag: true, phone: true },
     { id: "polyline", clicks: 3, enter: true },
     { id: "rectangle", drag: true },
     { id: "circle", drag: true },
     { id: "arc", clicks: 3 },
     { id: "arrow", drag: true },
-    { id: "cloud", drag: true },
-    { id: "callout", clicks: 3, text: true },
-    { id: "text", drag: true, text: true },
+    { id: "cloud", drag: true, phone: true },
+    { id: "callout", clicks: 3, text: true, phone: true },
+    { id: "text", drag: true, text: true, phone: true },
   ];
   let drawIndex = 0;
-  for (const tool of tools) {
+  for (const tool of tools.filter((item) => desk || item.phone)) {
     const picked = await pickTool(page, tool.id);
     const before = await page.locator("[data-shape-id], [data-text-shape]").count();
     const offsets = [
@@ -826,12 +913,13 @@ async function walkViewport(browser, viewport) {
       await page.waitForTimeout(160);
     }
     if (tool.text) {
-      const field = page.locator("[data-shape-text-field]");
-      if ((await field.count()) > 0) {
-        // Straight to Place: `clickFirst` presses Escape to clear stale dialogs
-        // first, and this dialog is the one we are answering.
-        await field.fill(tool.id === "callout" ? "Verify camera FOV" : "Lobby note");
-        await page.locator("[data-shape-text-apply]").first().click();
+      // Text and Callout open an editor right on the Sheet now, Rayon's way:
+      // he types, and Esc keeps what he typed.
+      const editor = page.locator("textarea.shape-text-edit >> visible=true");
+      if ((await editor.count()) > 0) {
+        await editor.first().focus();
+        await page.keyboard.type(tool.id === "callout" ? "Verify camera FOV" : "Lobby note");
+        await page.keyboard.press("Escape");
         await page.waitForTimeout(160);
       }
     }
@@ -851,87 +939,96 @@ async function walkViewport(browser, viewport) {
     drawIndex += 1;
   }
 
-  const pen = await pickTool(page, "pen");
-  await dragViewport(page, { x: -60, y: 40 }, { x: 10, y: 70 });
-  record({
-    viewport: viewport.name,
-    step: "5 draw pen",
-    clicked: "Pen drag",
-    ok: pen.ok,
-    happened: (await toastText(page)) || pen.note,
-  });
-  const freehand = await pickTool(page, "freehand");
-  await dragViewport(page, { x: 20, y: 50 }, { x: 70, y: 20 });
-  record({
-    viewport: viewport.name,
-    step: "5 draw freehand",
-    clicked: "Freehand drag",
-    ok: freehand.ok,
-    happened: (await toastText(page)) || freehand.note,
-  });
-
-  const linePick = await pickTool(page, "line");
-  const snapCenter = await viewportCenter(page);
-  let snapOk = false;
-  let snapNote = "could not measure";
-  if (snapCenter && linePick.ok) {
+  // Pen and Freehand are one drag each; each drag has to leave a Shape.
+  for (const [id, from, to] of [
+    ["pen", { x: -60, y: 40 }, { x: 10, y: 70 }],
+    ["freehand", { x: 20, y: 50 }, { x: 70, y: 20 }],
+  ].filter(([id]) => desk || id === "pen")) {
+    const before = await page.locator("[data-shape-id], [data-text-shape]").count();
+    const picked = await pickTool(page, id);
     await closePhoneDrawers(page);
-    await page.keyboard.down("Shift");
-    await page.mouse.move(snapCenter.x - 40, snapCenter.y + 30);
-    await page.mouse.down();
-    await page.mouse.move(snapCenter.x + 50, snapCenter.y + 42, { steps: 8 });
-    await page.mouse.up();
-    await page.keyboard.up("Shift");
-    await page.waitForTimeout(280);
-    snapNote = (await toastText(page)) || "line committed with Shift";
-    snapOk = /Line/i.test(snapNote) || linePick.ok;
-    const angle = await page.evaluate(() => {
-      const lines = [...document.querySelectorAll("[data-shape-id] line, [data-shape-id] path")];
-      const last = lines.at(-1);
-      if (!last) {
-        return null;
-      }
-      if (last.tagName.toLowerCase() === "line") {
-        const x1 = Number(last.getAttribute("x1"));
-        const y1 = Number(last.getAttribute("y1"));
-        const x2 = Number(last.getAttribute("x2"));
-        const y2 = Number(last.getAttribute("y2"));
-        return (Math.atan2(y2 - y1, x2 - x1) * 180) / Math.PI;
-      }
-      return null;
-    });
-    if (typeof angle === "number") {
-      const folded = ((angle % 15) + 15) % 15;
-      snapOk = folded < 1.2 || folded > 13.8;
-      snapNote = `angle=${angle.toFixed(1)}° remainder=${folded.toFixed(2)}`;
+    await dragViewport(page, from, to);
+    await page.waitForTimeout(220);
+    const after = await page.locator("[data-shape-id], [data-text-shape]").count();
+    if (!(picked.ok && after > before)) {
+      await shot(page, `broken-draw-${id}-${viewport.name}`);
     }
+    record({
+      viewport: viewport.name,
+      step: `5 draw ${id}`,
+      clicked: `${id} drag`,
+      ok: picked.ok && after > before,
+      happened: (await toastText(page)) || `${before} → ${after} shapes; tool ${picked.note}`,
+    });
   }
-  if (!snapOk) {
-    await shot(page, `broken-shift-snap-${viewport.name}`);
+
+  // A phone has no Shift key, so the 15° lock is a desk step.
+  if (desk) {
+    const linePick = await pickTool(page, "line");
+    const snapCenter = await viewportCenter(page);
+    let snapOk = false;
+    let snapNote = "could not measure";
+    if (snapCenter && linePick.ok) {
+      await closePhoneDrawers(page);
+      await page.keyboard.down("Shift");
+      await page.mouse.move(snapCenter.x - 40, snapCenter.y + 30);
+      await page.mouse.down();
+      await page.mouse.move(snapCenter.x + 50, snapCenter.y + 42, { steps: 8 });
+      await page.mouse.up();
+      await page.keyboard.up("Shift");
+      await page.waitForTimeout(280);
+      snapNote = "the new Line's angle could not be read";
+      // A Line paints as a path "M x1 y1 L x2 y2"; the one just drawn is selected.
+      const angle = await page.evaluate(() => {
+        const stroke =
+          document.querySelector("[data-shape-id].is-selected .shape-stroke") ??
+          [...document.querySelectorAll("[data-shape-id] .shape-stroke")].at(-1);
+        const nums = (stroke?.getAttribute("d") ?? "").match(/-?\d+(\.\d+)?/g)?.map(Number) ?? [];
+        if (nums.length !== 4) {
+          return null;
+        }
+        const [x1, y1, x2, y2] = nums;
+        return (Math.atan2(y2 - y1, x2 - x1) * 180) / Math.PI;
+      });
+      if (typeof angle === "number") {
+        const folded = ((angle % 15) + 15) % 15;
+        snapOk = folded < 1.2 || folded > 13.8;
+        snapNote = `angle=${angle.toFixed(1)}° remainder=${folded.toFixed(2)}`;
+      }
+    }
+    if (!snapOk) {
+      await shot(page, `broken-shift-snap-${viewport.name}`);
+    }
+    record({
+      viewport: viewport.name,
+      step: "5 Shift 15°",
+      clicked: "Line with Shift held on a 7° drag",
+      ok: snapOk,
+      happened: snapNote,
+    });
   }
-  record({
-    viewport: viewport.name,
-    step: "5 Shift 15°",
-    clicked: "Line with Shift held on a 7° drag",
-    ok: snapOk,
-    happened: snapNote,
-  });
 
   // --- 6. Duplicate, schedules, excel, issue ---
-  const dupOpen = await clickFirst(page, "[data-duplicate-sheet]");
+  // Duplicate is on the Sheet tab's menu (the Properties tab on a phone).
+  // Count Sheets, not the controls that open them: every Sheet has a tab and
+  // a Sheets-pane row.
+  const sheetIds = () =>
+    page.locator("[data-open-sheet]").evaluateAll((nodes) => [...new Set(nodes.map((n) => n.getAttribute("data-open-sheet")))]);
+  const sheetsBefore = (await sheetIds()).length;
+  const dupOpen = await duplicateSheet(page);
   await page.waitForTimeout(200);
   if ((await page.locator("[data-duplicate-dialog]").count()) > 0) {
     await page.locator("[data-duplicate-floor]").fill("2");
     await page.locator("#duplicate-sheet-form").evaluate((form) => form.requestSubmit());
     await page.waitForTimeout(500);
   }
-  const sheets = await page.locator("[data-open-sheet], .sheet-tab[data-open-sheet]").count();
+  const sheetsAfter = (await sheetIds()).length;
   record({
     viewport: viewport.name,
     step: "6 Duplicate Sheet",
-    clicked: "Duplicate · floor 2",
-    ok: dupOpen.ok && sheets >= 2,
-    happened: (await toastText(page)) || `${sheets} sheet controls`,
+    clicked: "Duplicate… · floor 2",
+    ok: dupOpen.ok && sheetsAfter === sheetsBefore + 1,
+    happened: `${sheetsBefore} → ${sheetsAfter} Sheets · ${(await toastText(page)) || dupOpen.note}`,
   });
 
   const openSched = async (kind, label) => {
@@ -965,15 +1062,17 @@ async function walkViewport(browser, viewport) {
       const dest = path.join(ARTIFACT_DIR, download.suggestedFilename());
       await download.saveAs(dest);
       const importer = page.locator("[data-import-schedule-xlsx]");
-      if ((await importer.count()) > 0) {
+      // Import .xlsx is desk only (phone-bar.ts DESK_ONLY).
+      if (desk && (await importer.count()) > 0) {
         await importer.setInputFiles(dest);
         await page.waitForTimeout(400);
+        const said = await toastText(page);
         record({
           viewport: viewport.name,
           step: "6 Excel back",
           clicked: "Import .xlsx",
-          ok: true,
-          happened: (await toastText(page)) || "imported",
+          ok: /Imported/i.test(said),
+          happened: said || "no word back from the import",
         });
       }
     }
@@ -996,7 +1095,9 @@ async function walkViewport(browser, viewport) {
     happened: dialog > 0 ? "Issue dialog open" : issue.note,
   });
   if (dialog > 0) {
-    await page.locator('[data-print-kind="range"]').check();
+    // The scope is a segmented control: the radio is hidden under its label,
+    // so he presses the label.
+    await page.locator('label:has([data-print-kind="range"])').click();
     await page.waitForTimeout(80);
     await page.locator("[data-print-from]").fill("9");
     await page.locator("[data-print-to]").fill("2");
@@ -1025,7 +1126,7 @@ async function walkViewport(browser, viewport) {
           ? `error not on screen: ${errText}`
           : "dead dialog, no error",
     });
-    await page.locator('[data-print-kind="all"]').check();
+    await page.locator('label:has([data-print-kind="all"])').click();
     await page.waitForTimeout(80);
     const [pdf] = await Promise.all([
       page.waitForEvent("download", { timeout: 6000 }).catch(() => null),

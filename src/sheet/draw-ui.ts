@@ -1173,6 +1173,13 @@ export function finishDraw(): DrawCommit | null {
     resetDrawSession();
     return commit;
   }
+  // A Pen or Freehand with no stroke yet has nothing to finish: Done then just
+  // leaves the tool, as it does for every other tool. Committing the empty
+  // stroke raised "Pen needs a stroke" and kept the tool armed.
+  if ((tool === "pen" || tool === "freehand") && pts.length < 2) {
+    resetDrawSession();
+    return null;
+  }
   if (tool === "pen") {
     const commit = { type: "drawPen" as const, points: pts, stroke };
     resetDrawSession();
