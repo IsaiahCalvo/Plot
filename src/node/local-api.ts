@@ -39,6 +39,7 @@ import { parseToolSettings, TOOL_SETTINGS_FILE, type ToolSettings } from "../doc
 import { parseWiring } from "../document/typical-wiring-parse.ts";
 import { parseCableTypes } from "../document/cable-types.ts";
 import { readVendorArt, vendorArtDir } from "./vendor-art.ts";
+import { handleMapApi } from "./map-api.ts";
 import { COMMANDS, runCommand } from "../agent/commands.ts";
 import { lastStepFor } from "../agent/journal.ts";
 import { readRevision } from "../document/plot-store.ts";
@@ -156,6 +157,10 @@ export function plotLocalApi(): Plugin {
 
         try {
           const root = jobsRoot();
+
+          if (url.startsWith("/api/map/") && (await handleMapApi({ req, res, url, root, send: sendJson, body: () => readJson(req) }))) {
+            return;
+          }
 
           if (req.method === "GET" && url === "/api/jobs-root") {
             sendJson(res, 200, { jobsRoot: root });

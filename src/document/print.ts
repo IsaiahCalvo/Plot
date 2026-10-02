@@ -13,6 +13,7 @@ import {
   type Sheet,
 } from "./sheet.ts";
 import { isLayerHidden } from "./layers.ts";
+import { underlayPrints } from "./trace.ts";
 import type { Device, Stencil } from "./device.ts";
 import {
   DEFAULT_PATCHING_TABLE_STYLE,
@@ -217,7 +218,8 @@ function washUnderlay(page: PdfPageBuilder, box: { x: number; y: number; w: numb
 function drawUnderlay(page: PdfPageBuilder, sheet: Sheet, pdfSource: PdfUnderlaySource | null): PdfUnderlayUse | null {
   const underlay = sheet.viewport.underlay;
   // An empty Viewport prints blank paper: the word "Viewport" is a screen hint only.
-  if (!underlay || isLayerHidden(sheet.layerStates, underlay.layerId)) {
+  // A photo he traced and hid for print (trace.ts) leaves only his black lines.
+  if (!underlay || !underlayPrints(sheet)) {
     return null;
   }
   const place = underlay.placement;

@@ -5,7 +5,8 @@ import type { Device } from "../document/device.ts";
 import { constrainSegmentTo15, distance, samePoint, MIN_SEGMENT_IN, type Point } from "../document/geom.ts";
 import { isLayerHidden } from "../document/layers.ts";
 import type { PlotSelection, Sheet } from "../document/model.ts";
-import { selectionItems } from "../document/select.ts";
+import { selectionItems, type PickItem } from "../document/select.ts";
+
 import { viewportBoxInches } from "../document/sheet.ts";
 import { apertureInches, snapPoint, type SnapAxis, type SnapHit } from "../document/snap.ts";
 import { calloutAnchor, calloutKnee, DEFAULT_ARROW_IN, DEFAULT_WEIGHT_IN, defaultStroke, geomSegments, isClosedGeom } from "../document/shapes.ts";
@@ -13,7 +14,12 @@ import { arcFromConstruction, circleFromConstruction, type ArcConstruction, type
 import { cloudOutline } from "../document/cloud.ts";
 import { cloudBorderD, drawsCloud } from "../document/cloud-border.ts";
 import { PLAN_CASING_IN, planNeedsCasing } from "../document/underlay-display.ts";
+import { axisFromEdge, lockToAxis, sheetAxisDeg } from "../document/trace.ts";
+import { edgeSnap, warmEdgeField } from "./trace-edge-cache.ts";
+
+
 import { textBackgroundOf } from "../document/text-background.ts";
+import { osmCreditSvg, shapeFillSvg } from "../document/print-fill.ts";
 import {
   bodyInsetIn,
   dragOutPassesGate,
@@ -121,7 +127,7 @@ export type DrawCommit =
   | { readonly type: "drawWalls"; readonly points: readonly Point[]; readonly closed: boolean; readonly thicknessIn: number | null }
   | { readonly type: "drawArrow"; readonly a: Point; readonly b: Point; readonly stroke: StrokeStyle }
   | { readonly type: "drawPolyline"; readonly points: readonly Point[]; readonly stroke: StrokeStyle }
-  | { readonly type: "drawPolygon"; readonly points: readonly Point[]; readonly stroke: StrokeStyle }
+  | { readonly type: "drawPolygon"; readonly points: readonly Point[]; readonly stroke: StrokeStyle; readonly traceAxisDeg?: number }
   | { readonly type: "drawRectangle"; readonly a: Point; readonly b: Point; readonly stroke: StrokeStyle }
   | { readonly type: "drawCircle"; readonly construction: CircleConstruction; readonly points: readonly Point[]; readonly stroke: StrokeStyle }
   | { readonly type: "drawArc"; readonly construction: ArcConstruction; readonly points: readonly Point[]; readonly stroke: StrokeStyle }
@@ -131,7 +137,9 @@ export type DrawCommit =
   | { readonly type: "drawText"; readonly a: Point; readonly b: Point; readonly stroke: StrokeStyle; readonly text?: string }
   | { readonly type: "drawCallout"; readonly tip: Point; readonly a: Point; readonly b: Point; readonly stroke: StrokeStyle; readonly text?: string }
   | { readonly type: "drawView"; readonly a: Point; readonly b: Point }
-  | { readonly type: "drawPathway"; readonly points: readonly Point[] };
+  | { readonly type: "drawPathway"; readonly points: readonly Point[] }
+  /** Line up (two-point match): the pick's two points and where each lands. */
+  | { readonly type: "matchPoints"; readonly items: readonly PickItem[]; readonly from: readonly [Point, Point]; readonly to: readonly [Point, Point] };
 
 type DrawSession = {
   sheetId: string;
@@ -147,6 +155,10 @@ type DrawSession = {
   drag: { pointerId: number; start: Point; current: Point } | null;
   /** A Pathway arc's middle click, waiting for the arc's end. */
   arcThrough?: Point | null;
+  /** The Sheet's building axis when the pointer last moved (trace.ts). */
+  sheetAxis?: number | null;
+  /** The axis this trace's first edge set, kept with the Polygon when it is done. */
+  traceAxisDeg?: number | null;
 };
 
 let session: DrawSession | null = null;
@@ -370,9 +382,16 @@ export function commandPrompt(tool: DeskTool, pending: number): string {
   if (tool === "arc" && pending > 0) {
     return pending === 1 ? "Set the second point" : "Set the end point";
   }
+  if (tool === "polygon" && traceMode) {
+    return traceHint(pending);
+  }
+  if (tool === "polyline" && matchPick) {
+    return MATCH_PROMPTS[Math.min(pending, 3)]!;
+  }
   if (tool === "polygon" && pending > 0) {
     return pending < 3 ? "Set another point" : "Set another point, or the first point to close";
   }
+
   if (tool === "line" || tool === "wall" || tool === "arrow" || tool === "polyline" || tool === "arc" || tool === "polygon" || tool === "pen" || tool === "freehand") {
     return "Set the first point";
   }
@@ -477,6 +496,9 @@ export function drawHint(tool: DeskTool, pending: number): string {
     return pending
       ? "Polyline · Click the next point · Enter or double-click finishes · Esc cancels"
       : "Polyline · Click points · Enter finishes · Esc cancels";
+  }
+  if (tool === "polygon" && traceMode) {
+    return traceHint(pending);
   }
   if (tool === "polygon") {
     return pending
@@ -605,7 +627,7 @@ export function svgForShape(shape: Shape, px: number, selected: boolean, zoom = 
     }
   } else if (geom.kind === "polyline") {
     const d = pathFromPoints(geom.points, px, geom.closed);
-    visible = `<path ${attrs} d="${d}" />`;
+    visible = `${shapeFillSvg(shape, px)}<path ${attrs} d="${d}" />${osmCreditSvg(shape, px)}`;
     extras = `<path ${hit} d="${d}" />`;
   } else if (geom.kind === "rectangle") {
     const x = Math.min(geom.a.xIn, geom.b.xIn) * px;
@@ -661,7 +683,8 @@ export function svgForShape(shape: Shape, px: number, selected: boolean, zoom = 
   }
   if (drawsCloud(shape)) {
     // The cloud border replaces the plain outline; the old outline still takes clicks.
-    visible = `<path ${attrs} d="${cloudBorderD(shape, px)}" />`;
+    // A traced outline keeps its fill and its map credit under the cloud.
+    visible = `${shapeFillSvg(shape, px)}<path ${attrs} d="${cloudBorderD(shape, px)}" />${osmCreditSvg(shape, px)}`;
   }
   if (geom.kind === "wall" || geom.kind === "zone") {
     ({ visible, extras } = wallShapeParts(shape, px, hitStrokeUnits(zoom, shape.stroke.weightIn)));
@@ -889,7 +912,7 @@ function previewPoints(session: DrawSession): Point[] {
     last &&
     !session.snap &&
     (session.tool === "line" || session.tool === "divider" || session.tool === "matchline" || session.tool === "wall" || session.tool === "arrow" || session.tool === "polyline" || session.tool === "polygon" || session.tool === "pathway")
-      ? constrainSegmentTo15(last, session.cursor, session.shift)
+      ? constrainSegmentTo15(last, session.cursor, session.shift && session.sheetAxis == null && session.traceAxisDeg == null)
       : session.cursor;
   return [...session.points, next];
 }
@@ -1023,8 +1046,15 @@ export function ensureDrawSession(input: {
   arc: ArcConstruction;
   stroke: StrokeStyle;
 }): DrawSession {
+  if (input.tool !== "polygon") {
+    traceMode = false;
+  }
+  if (input.tool !== "polyline") {
+    matchPick = null;
+  }
   if (!session || session.sheetId !== input.sheetId || session.tool !== input.tool) {
     session = {
+
       sheetId: input.sheetId,
       tool: input.tool,
       points: [],
@@ -1075,18 +1105,85 @@ export function isPolarLock(): boolean {
   return polarLock;
 }
 
-/** The axis a new segment from `from` locks to, or null when it is free. */
-export function segmentAxis(from: Point, cursor: Point, shift: boolean): SnapAxis | null {
-  if (distance(from, cursor) < MIN_SEGMENT_IN) {
-    return null;
+/**
+ * The axis a new segment from `from` locks to, or null when it is free. With a
+ * building axis (trace.ts) the steps start from it, so a turned school's walls
+ * square to the school and not to the page.
+ */
+export function segmentAxis(from: Point, cursor: Point, shift: boolean, axisDeg: number | null = null): SnapAxis | null {
+  const angleRad = lockToAxis({
+    from,
+    cursor,
+    axisDeg: axisDeg ?? 0,
+    stepDeg: shift ? 15 : polarLock ? 45 : 90,
+    lockDeg: shift ? null : axisDeg !== null ? TRACE_LOCK_DEG : SQUARE_LOCK_DEG,
+  });
+  return angleRad === null ? null : { from, angleRad };
+}
+
+/**
+ * Degrees off the building axis a traced edge may lean and still lock: wider
+ * than the page's 5, because a school seen from above is nearly all square.
+ */
+export const TRACE_LOCK_DEG = 8;
+
+/**
+ * Trace (trace.ts): the Polygon tool drawing a building's outline over a photo.
+ * It draws in black; with no building axis yet, its first edge sets one.
+ */
+let traceMode = false;
+
+export const TRACE_STROKE: StrokeStyle = { weightIn: 0.03, dash: [], color: "#000000" };
+
+export function setTraceMode(on: boolean, sheetAxis: number | null = null): void {
+  traceMode = on;
+  traceStartAxis = sheetAxis;
+}
+
+/** The Sheet's axis when Trace started, for the first prompt before the pointer moves. */
+let traceStartAxis: number | null = null;
+
+export function isTraceMode(): boolean {
+  return traceMode;
+}
+
+/**
+ * Line up (two-point match): Polyline's clicks read as a corner on the picked
+ * outline, the same corner on the photo, a second corner, and its spot. Four
+ * clicks make one `matchPoints` commit; nothing is drawn.
+ */
+let matchPick: readonly PickItem[] | null = null;
+
+export function setMatchMode(items: readonly PickItem[] | null): void {
+  matchPick = items && items.length > 0 ? items : null;
+}
+
+export function isMatchMode(): boolean {
+  return matchPick !== null;
+}
+
+const MATCH_PROMPTS = [
+  "Line up: set a corner of the outline",
+  "Set the same corner on the photo",
+  "Set a second corner of the outline, far from the first",
+  "Set that corner on the photo",
+];
+
+/** The axis the live session squares to: one its first edge just set, else the Sheet's. */
+function liveAxis(live: DrawSession | null, sheet: Sheet): number | null {
+  return live?.traceAxisDeg ?? sheetAxisDeg(sheet);
+}
+
+/** Trace's prompt in the command bar, step by step. */
+export function traceHint(pending: number): string {
+  const axisKnown = (session?.sheetAxis ?? traceStartAxis) != null || session?.traceAxisDeg != null;
+  if (pending === 0) {
+    return axisKnown ? "Trace: set a corner of the building" : "Trace: set a corner at one end of the building's longest side";
   }
-  const angle = Math.atan2(cursor.yIn - from.yIn, cursor.xIn - from.xIn);
-  const step = ((shift ? 15 : polarLock ? 45 : 90) * Math.PI) / 180;
-  const locked = Math.round(angle / step) * step;
-  if (!shift && Math.abs(angle - locked) > (SQUARE_LOCK_DEG * Math.PI) / 180) {
-    return null;
+  if (pending === 1 && !axisKnown) {
+    return "Set the other end of that side. The rest of the outline squares to it";
   }
-  return { from, angleRad: locked };
+  return pending < 3 ? "Set the next corner" : "Set the next corner, or the first corner to close";
 }
 
 /** The cursor dropped onto the axis line. */
@@ -1110,7 +1207,17 @@ export function resolveDrawPoint(input: {
     live?.tool === "line" || live?.tool === "divider" || live?.tool === "matchline" || live?.tool === "wall" || live?.tool === "arrow" || live?.tool === "polyline" || live?.tool === "polygon" || live?.tool === "pathway";
   // Axis first: Shift locks to 15° steps; without it, a segment within 5° of
   // square locks square. Only snaps on that axis count, so a room stays square.
-  const axis = segmentTool && from ? segmentAxis(from, input.cursor, input.shift) : null;
+  // Tracing with no building axis yet, the first edge is free: it sets the axis.
+  if (live) {
+    live.sheetAxis = sheetAxisDeg(input.sheet);
+  }
+  const axisDeg = liveAxis(live, input.sheet);
+  const freeFirstEdge = traceMode && live?.tool === "polygon" && axisDeg === null && !input.shift;
+  if (traceMode) {
+    warmEdgeField(input.sheet);
+  }
+  // Line up's clicks hop between the outline and the photo: no squaring between them.
+  const axis = segmentTool && from && !freeFirstEdge && !matchPick ? segmentAxis(from, input.cursor, input.shift, axisDeg) : null;
   // A Pathway point pressed on a Device lands on its middle, and the route serves it.
   const device = live?.tool === "pathway" ? deviceUnder(input.sheet, input.devices, input.cursor) : null;
   if (live && device) {
@@ -1143,6 +1250,14 @@ export function resolveDrawPoint(input: {
       // Landing on a corner of this run (closing the room) is an endpoint.
       const corner = (live?.points ?? []).some((p) => samePoint(p, track, 1e-6));
       hit = { kind: corner ? "endpoint" : "perpendicular", point: track, distance: distance(track, input.cursor) };
+    } else if (traceMode && snapping) {
+      // Trace: the corner lands on the photo's edge across this side, still on the axis.
+      warmEdgeField(input.sheet);
+      const edge = edgeSnap(input.sheet, point, axis.angleRad, apertureInches(input.zoom));
+      if (edge) {
+        point = edge;
+        hit = { kind: "nearest", point: edge, distance: distance(edge, input.cursor) };
+      }
     }
   } else if (!snap && snapping && live && live.points.length >= 2) {
     // Off-axis, the corners already placed in this run still pull like endpoints.
@@ -1196,7 +1311,8 @@ export function addDrawPoint(point: Point): DrawCommit | "pending" | "close-poly
     return null;
   }
   const last = session.points[session.points.length - 1];
-  if (last && samePoint(last, point)) {
+  // Line up may click the same spot twice: a corner already where it belongs.
+  if (last && samePoint(last, point) && !matchPick) {
     return "pending";
   }
   if (session.tool === "wall" && session.points.length >= 3 && samePoint(session.points[0]!, point, 1e-6)) {
@@ -1223,6 +1339,12 @@ export function addDrawPoint(point: Point): DrawCommit | "pending" | "close-poly
   }
   session.points = [...session.points, point];
   session.cursor = point;
+  if (matchPick && session.tool === "polyline" && session.points.length >= 4) {
+    return finishDraw();
+  }
+  if (traceMode && session.tool === "polygon" && session.points.length === 2 && session.sheetAxis == null && session.traceAxisDeg == null) {
+    session.traceAxisDeg = axisFromEdge(session.points[0]!, point);
+  }
   if (session.points.length >= neededPoints(session) && session.tool !== "polyline" && session.tool !== "polygon") {
     return finishDraw();
   }
@@ -1269,13 +1391,22 @@ export function finishDraw(): DrawCommit | null {
     resetDrawSession();
     return commit;
   }
+  if (tool === "polyline" && matchPick) {
+    const items = matchPick;
+    matchPick = null;
+    resetDrawSession();
+    return pts.length >= 4 ? { type: "matchPoints" as const, items, from: [pts[0]!, pts[2]!], to: [pts[1]!, pts[3]!] } : null;
+  }
   if (tool === "polyline" && pts.length >= 2) {
     const commit = { type: "drawPolyline" as const, points: pts, stroke };
     resetDrawSession();
     return commit;
   }
   if (tool === "polygon" && pts.length >= 3) {
-    const commit = { type: "drawPolygon" as const, points: pts, stroke };
+    const axis = traceMode ? session.traceAxisDeg : null;
+    const commit = traceMode
+      ? { type: "drawPolygon" as const, points: pts, stroke: TRACE_STROKE, ...(axis != null ? { traceAxisDeg: axis } : {}) }
+      : { type: "drawPolygon" as const, points: pts, stroke };
     resetDrawSession();
     return commit;
   }

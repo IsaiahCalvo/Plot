@@ -8,6 +8,7 @@ import { pageScaleOf } from "../document/scale.ts";
 import { printedScaleLabel } from "../document/printed-scale.ts";
 import { isLayerLocked } from "../document/layers.ts";
 import { icon } from "./icons.ts";
+import { traceSectionHtml } from "./trace-panel.ts";
 
 /**
  * The right panel's Underlay section (nothing picked) and the Background row on
@@ -52,7 +53,7 @@ export function underlaySectionHtml(sheet: Sheet): string {
     ${ppKit.row("Lock", planLockButton(sheet, off))}
     ${ppKit.row("Plan", `<div class="pp-inline-actions"><button type="button" class="pp-btn pp-btn-inline" data-underlay-replace title="Choose another PDF or image for this Viewport" ${off}>Replace…</button><button type="button" class="pp-btn pp-btn-inline" data-underlay-remove title="Take the floor plan off this Sheet; your work stays" ${off}>Remove</button></div>`)}`;
   installUnderlayPanelListeners();
-  return ppKit.section("underlay", "Underlay", rows);
+  return ppKit.section("underlay", "Underlay", rows) + traceSectionHtml(sheet);
 }
 
 /**

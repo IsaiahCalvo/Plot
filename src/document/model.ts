@@ -1,6 +1,9 @@
 import { applyLinkAction, isLinkAction, LinkError, linksStep, parseLinkLists, type CableRun, type Closet, type Equipment, type FloorRule, type LinkAction } from "./links/index.ts";
 import { applyEditVerb, type EditVerb } from "./edit-verbs.ts";
 import { parseUnderlayDisplay, withUnderlayDisplay, type UnderlayDisplay } from "./underlay-display.ts";
+import { parseUnderlayTrace, withShapeFill, withUnderlayTrace, type UnderlayTracePatch } from "./trace.ts";
+import type { PolylineFill } from "./shapes.ts";
+
 import { withTextBackground, type TextBackground } from "./text-background.ts";
 import { validatePlotName } from "./names.ts";
 import { applyDimensionAction, type DimensionAction } from "./dimension-actions.ts";
@@ -483,6 +486,8 @@ export type PlotAction =
   /** Pull everything the frame cuts back inside it (frame-keep.ts). */
   | { readonly type: "pullIntoViewport"; readonly sheetId: string }
   | { readonly type: "setUnderlayDisplay"; readonly sheetId: string; readonly display: Partial<UnderlayDisplay> }
+  /** Trace (trace.ts): the building's axis, and whether the photo prints. */
+  | { readonly type: "setUnderlayTrace"; readonly sheetId: string; readonly trace: UnderlayTracePatch }
   | { readonly type: "setTextBackground"; readonly sheetId: string; readonly shapeIds: readonly string[]; readonly background: TextBackground }
   | ({ readonly type: "calibrateDrawingScale"; readonly sheetId: string } & CalibrateDrawingScaleInput)
   | { readonly type: "dropDevice"; readonly sheetId: string; readonly blockId: string; readonly xIn: number; readonly yIn: number }
@@ -546,7 +551,20 @@ export type PlotAction =
   | { readonly type: "offsetLine"; readonly sheetId: string; readonly shapeId: string; readonly through: DrawPoint }
   | { readonly type: "drawArrow"; readonly sheetId: string; readonly a: DrawPoint; readonly b: DrawPoint; readonly stroke?: Partial<StrokeStyle>; readonly heads?: Partial<Arrowheads>; readonly mid?: DrawPoint | null }
   | { readonly type: "drawPolyline"; readonly sheetId: string; readonly points: readonly DrawPoint[]; readonly stroke?: Partial<StrokeStyle> }
-  | { readonly type: "drawPolygon"; readonly sheetId: string; readonly points: readonly DrawPoint[]; readonly stroke?: Partial<StrokeStyle> }
+  | {
+      readonly type: "drawPolygon";
+      readonly sheetId: string;
+      readonly points: readonly DrawPoint[];
+      readonly stroke?: Partial<StrokeStyle>;
+      readonly fill?: PolylineFill;
+      /** "osm": a starter outline from OpenStreetMap; it prints a credit beside it. */
+      readonly source?: "osm";
+      /** A traced
+ outline's first edge: the Underlay takes it as the building axis when it has none. */
+      readonly traceAxisDeg?: number;
+    }
+  /** Fill on closed Polylines (trace.ts): gray, hatch, white, or none. */
+  | { readonly type: "setShapeFill"; readonly sheetId: string; readonly shapeIds: readonly string[]; readonly fill: PolylineFill | "none" }
   | { readonly type: "drawRectangle"; readonly sheetId: string; readonly a: DrawPoint; readonly b: DrawPoint; readonly stroke?: Partial<StrokeStyle> }
   | { readonly type: "drawCircle"; readonly sheetId: string; readonly construction: CircleConstruction; readonly points: readonly DrawPoint[]; readonly stroke?: Partial<StrokeStyle> }
   | { readonly type: "drawArc"; readonly sheetId: string; readonly construction: ArcConstruction; readonly points: readonly DrawPoint[]; readonly stroke?: Partial<StrokeStyle> }
@@ -1705,7 +1723,7 @@ function patchingInStep(before: PlotDocument, after: PlotDocument): PlotDocument
   return shape(synced) === shape(after) ? after : synced;
 }
 
-const HELD_VERBS: ReadonlySet<string> = new Set(["move", "copy", "rotate", "scale", "mirror", "array", "polar", "paste", "align"]);
+const HELD_VERBS: ReadonlySet<string> = new Set(["move", "copy", "rotate", "scale", "mirror", "array", "polar", "paste", "align", "match"]);
 
 /**
  * The edits that put a Device, Shape or Marker somewhere, and how the frame
@@ -1936,8 +1954,21 @@ function applyActionCore(input: {
       const underlay = withUnderlayDisplay(current.viewport.underlay, action.display);
       return updateSheet(document, action.sheetId, { ...current, viewport: { ...current.viewport, underlay } }, input.now);
     }
+    case "setShapeFill": {
+      const current = requireSheet(document, action.sheetId);
+      return updateSheet(document, action.sheetId, withShapeFill(current, action.shapeIds, action.fill), input.now);
+    }
+    case "setUnderlayTrace": {
+      const current = requireSheet(document, action.sheetId);
+      if (!current.viewport.underlay) {
+        throw new PlotDocumentError("Place a floor plan or photo first");
+      }
+      const underlay = withUnderlayTrace(current.viewport.underlay, action.trace);
+      return updateSheet(document, action.sheetId, { ...current, viewport: { ...current.viewport, underlay } }, input.now);
+    }
     case "setTextBackground": {
       const current = requireSheet(document, action.sheetId);
+
       return updateSheet(document, action.sheetId, withTextBackground(current, action.shapeIds, action.background), input.now);
     }
     case "nudgeUnderlay":
@@ -2802,12 +2833,14 @@ function parseUnderlay(value: unknown): Underlay | null {
   }
   const pageScales = Array.isArray(value.pageScales) ? value.pageScales.map(parsePageScale) : [];
   const display = parseUnderlayDisplay(value.display);
+  const trace = parseUnderlayTrace(value.trace);
   return {
     source: parseUnderlaySource(value.source),
     placement: parseUnderlayPlacement(value.placement),
     pageScales,
     layerId: typeof value.layerId === "string" ? value.layerId : LAYER_UNDERLAY,
     ...(display ? { display } : {}),
+    ...(trace ? { trace } : {}),
   };
 }
 

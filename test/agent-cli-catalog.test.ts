@@ -47,6 +47,8 @@ const ALL = [
   "setPrintPaper", "setDeviceRotation",
   // Tools 2: coverage circles and radio beams.
   "setDeviceRange", "aimRadios",
+  // Trace: the building axis, the photo kept off the print, and fill on a traced outline.
+  "setUnderlayTrace", "setShapeFill",
 ] as const satisfies readonly PlotAction["type"][];
 
 // A new PlotAction type that ALL lacks makes this line a type error: add the type to ALL.

@@ -295,6 +295,8 @@ async function handle(url: string, init?: RequestInit): Promise<Response> {
   // The makers' art is licensed for EDC's drawings only, so the browser build carries none: racks show plain faces.
   if (method === "GET" && url === "/api/vendor-art") return json(200, { dir: null, bundles: [], errors: [] });
   if (method === "GET" && url.startsWith("/api/agent/revision")) return json(200, { revision: null, label: null });
+  // Maps go through the local app on his computer (src/node/map-api.ts); this site has none.
+  if (url.startsWith("/api/map/")) return json(503, { error: "Maps need the Plot app on your computer. This test site can't reach map services." });
   return json(404, { error: "Plot can't find that" });
 }
 

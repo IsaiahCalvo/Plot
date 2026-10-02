@@ -18,7 +18,7 @@ export type IconName =
   | "save" | "warn" | "trash" | "folder" | "menu" | "x" | "check" | "enter" | "caret" | "keyboard" | "info" | "grip"
   | EditIconName
   | "opening" | "zone" | "divider" | "matchline" | "flip" | "renumber" | "history" | "list" | "typical" | "route" | "network"
-  | "bookmarkPlus" | "pencil" | "arrowUp" | "arrowDown";
+  | "bookmarkPlus" | "pencil" | "arrowUp" | "arrowDown" | "map";
 
 const SYMBOLS: Readonly<Record<IconName, string>> = {
   plot: `<rect x="3" y="3" width="18" height="18" rx="1"/><path d="M3 15h9V3"/>`,
@@ -56,6 +56,8 @@ const SYMBOLS: Readonly<Record<IconName, string>> = {
   square: `<rect x="4" y="4" width="16" height="16" rx="1"/>`,
   circle: `<circle cx="12" cy="12" r="8"/>`,
   polygon: `<path d="M12 3l8 6-3 10H7L4 9z"/>`,
+  // Lucide "map".
+  map: `<path d="M14.106 5.553a2 2 0 0 0 1.788 0l3.659-1.83A1 1 0 0 1 21 4.619v12.764a1 1 0 0 1-.553.894l-4.553 2.277a2 2 0 0 1-1.788 0l-4.212-2.106a2 2 0 0 0-1.788 0l-3.659 1.83A1 1 0 0 1 3 19.381V6.618a1 1 0 0 1 .553-.894l4.553-2.277a2 2 0 0 1 1.788 0z"/><path d="M15 5.764v15"/><path d="M9 3.236v15"/>`,
   cloud: `<path d="M6 16a3 3 0 0 1 .5-6 4 4 0 0 1 7.3-2A3.5 3.5 0 0 1 19 11a3 3 0 0 1-1 5.8"/><path d="M6 16h12"/>`,
   pen: `<path d="m12 19 7-7 3 3-7 7-3-3z"/><path d="M18 13l-1.5-7.5L2 2l3.5 14.5L13 18l5-5z"/><path d="M2 2l7.6 7.6"/>`,
   freehand: `<path d="M3 17c3-8 6 4 9-2s4 3 9-4"/>`,
