@@ -8,7 +8,7 @@ import type { PartSpec } from "./types.ts";
  * drawn from the published size). Sizes are inches (w x h x d, h = drop).
  */
 
-export type CameraForm = "dome" | "miniDome" | "bullet" | "fisheye" | "multiSensor" | "dualLens" | "panoramic" | "corner" | "modular";
+export type CameraForm = "dome" | "miniDome" | "bullet" | "fisheye" | "multiSensor" | "dualLens" | "panoramic" | "corner" | "modular" | "ptz";
 
 export interface Product {
   maker: string;
@@ -58,6 +58,9 @@ export const CAMERAS: Record<string, Product> = {
   "CB53-E": cam("Verkada", "CB53-E", "Bullet Camera", "vkCB53E", 11.85, 3.94, "bullet", "802.3at", true),
   "CH53-E": cam("Verkada", "CH53-E", "Multisensor Camera", "vkCH53E", 10.32, 4.61, "multiSensor", "802.3bt Type 3", true),
   "CY53-E": cam("Verkada", "CY53-E", "Dual-Sensor Camera", "vkCY53E", 9.96, 4.53, "dualLens", "802.3at", true),
+  // Pole, PTZ and LPR (docs/ui/build-v3/typical-gen/pole-ptz-lpr.md). Sizes and power: CP63-E datasheet p.2-3, CB63-TE datasheet p.2-3.
+  "CP63-E": cam("Verkada", "CP63-E", "PTZ Camera", "vkCP63E", 10.08, 13.23, "ptz", "802.3bt Type 3 (51 W)", true),
+  "CB63-TE": cam("Verkada", "CB63-TE", "Telephoto Bullet Camera (LPR)", "vkCB63TE", 11.85, 3.94, "bullet", "802.3at (23 W)", true),
   // i-PRO (EDC).
   "WV-S22500-V3L": cam("i-PRO", "WV-S22500-V3L", "Indoor Dome Camera", "iproS22500", 5.1, 4.04, "dome", "802.3af Class 0, 11.5 W"),
   "WV-S25500-V3LN": cam("i-PRO", "WV-S25500-V3LN", "Outdoor Dome Camera", "iproS25500", 6.06, 4.13, "dome", "802.3af Class 0, 11.5 W", true),
@@ -109,6 +112,9 @@ export const MOUNTS: Record<string, Product> = {
   "ACC-MNT-POLE-1": mnt("Verkada", "ACC-MNT-POLE-1", "Pole Mount", "vkPole", "bracket", 2.6, 8),
   "ACC-MNT-HREC-1": mnt("Verkada", "ACC-MNT-HREC-1", "Four-Camera Multisensor Recessed Ceiling Mount", "vkHRec", "recessed", 12.8, 4.4),
   "ACC-MNT-HPEND-1": mnt("Verkada", "ACC-MNT-HPEND-1", "Four-Camera Multisensor Pendant Cap Mount", "vkHPend", "pendant", 10.3, 3.6),
+  // CP63-E: the pendant cap ships with the camera (datasheet p.3); the large arm and pole mount are its listed accessories (p.6).
+  "CP63-CAP": mnt("Verkada", "", "Pendant Cap (included with Camera)", "vkCP63Cap", "pendant", 6.0, 2.75),
+  "ACC-MNT-XLARM-1": mnt("Verkada", "ACC-MNT-XLARM-1", "Large Arm Mount", "vkXLArm", "arm", 12.0, 4.0),
   "ACC-MNT-SJBOX-1": mnt("Verkada", "ACC-MNT-SJBOX-1", "Square Junction Box Mount", "vkSJBox", "box", 5, 1.8),
   // i-PRO.
   "WV-QWL500-W": mnt("i-PRO", "WV-QWL500-W", "Wall Mount Bracket", "iproWallQWL", "arm", 8, 2.8),

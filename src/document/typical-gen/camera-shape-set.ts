@@ -1,4 +1,4 @@
-import { backBox, bracket, bullet, cornerWedge, dome, fisheye, multiSensor, pendantCap, recessedCan, sensorHead, mountArt, sideArt, wallArm } from "./camera-shapes.ts";
+import { backBox, bracket, bullet, cornerWedge, dome, fisheye, multiSensor, pendantCap, ptz, recessedCan, sensorHead, mountArt, sideArt, wallArm } from "./camera-shapes.ts";
 import { VERKADA_MOUNT_ART } from "./symbols/verkada-mount-art.ts";
 import { VERKADA_SIDE_ART } from "./symbols/verkada-side-art.ts";
 import type { SymbolAsset } from "./symbols/types.ts";
@@ -24,6 +24,10 @@ export const CAMERA_SHAPES: Record<string, SymbolAsset> = {
   vkCB53E: bullet(`${VK}: CB53-E bullet, L 11.85 in, Ø 3.94 in`, 11.85, 3.94, 4.6),
   vkCH53E: sideArt(`${VK}: CH53-E four-head multisensor, Ø 10.32 in, H 4.61 in with mount plate; traced from Verkada's side-view mechanical drawing`, VERKADA_SIDE_ART.ch53, 10.32, 4.61),
   vkCY53E: sideArt(`${VK}: CY53-E two-camera multisensor, 9.96 x 5.63 in, H 4.53 in with mount plate; Verkada's own side-view line drawing`, VERKADA_SIDE_ART.cy53, 9.96, 4.53),
+  vkCB63TE: bullet(`${VK}: CB63-TE telephoto bullet, L 11.85 in, Ø 3.94 in (CB63-TE datasheet p.3)`, 11.85, 3.94, 4.6),
+  vkCP63E: ptz(`${VK}: CP63-E PTZ, Ø 10.08 in, H 13.23 in without its pendant cap, 15.98 in with it (CP63-E datasheet p.3)`, 10.08, 13.23),
+  vkCP63Cap: pendantCap(`${VK}: CP63-E pendant cap, included with the camera; 2.75 in tall (15.98 in with the cap less 13.23 in without, datasheet p.3); width not published, drawn at 6.0 in`, 6.0, 2.75),
+  vkXLArm: wallArm(`${VK_MNT} (ACC-MNT-XLARM-1, install guide: 3/4" NPT conduit entry at the base, 1.5" NPT thread for the pendant cap)`, 12.0, 4.0, 7.0),
   vkCM42Ssensor: sensorHead(`${VK}: CM42-S sensor unit, 1.43 x 1.87 x 1.58 in`, 1.43, 1.87),
   vkPend: pendantCap(`${VK_MNT} (ACC-MNT-PEND-1)`, 6.1, 3.2),
   vkArm: wallArm(`${VK_MNT} (ACC-MNT-ARM-1)`, 9.5, 3.2, 5.5),

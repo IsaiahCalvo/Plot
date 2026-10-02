@@ -94,6 +94,20 @@ export function bullet(source: string, len: number, dia: number, plate: number, 
   return asset(source, o, t, { lens: [len * 0.67, yb - dia / 2] });
 }
 
+/**
+ * PTZ dome without its pendant cap: a short collar on top (y = 0, where the
+ * cap locks on), the drum-shaped pan housing, then the tilt dome hanging under it.
+ */
+export function ptz(source: string, d: number, h: number): SymbolAsset {
+  const collar = h * 0.1;
+  const drum = h * 0.58;
+  const o = new Pen().rect(-d * 0.28, 0, d * 0.56, collar).band(collar, d * 0.8, collar + drum, d);
+  o.bowl(0, collar + drum, d * 0.42, h - collar - drum);
+  const t = new Pen().M(-d * 0.45, collar + drum * 0.55).L(d * 0.45, collar + drum * 0.55).rect(-d * 0.46, collar + drum - 0.12, d * 0.92, 0.12);
+  t.rect(-d * 0.09, collar + drum + (h - collar - drum) * 0.35, d * 0.18, (h - collar - drum) * 0.3);
+  return asset(source, o, t, { lens: [0, h * 0.85] });
+}
+
 /** Modular or split sensor head (pinhole, elevator lens): a short cylinder, lens at its end. */
 export function sensorHead(source: string, dia: number, len: number): SymbolAsset {
   const o = new Pen().rect(-dia / 2, 0, dia, len);

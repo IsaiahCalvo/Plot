@@ -38,6 +38,8 @@ const EDC_CABLES: readonly Seed[] = [
   // CAT6 is always A1, in every system. CAT6A gets its own code so one job can mix them.
   ["A1", "23AWG – 4P", "Ethernet, Data (CAT 6)", "Belden", "24130091000"],
   ["A4", "23AWG – 4P", "Ethernet, Data (CAT 6A)", "", ""],
+  // Outdoor runs (poles, parking lots): CAT6 rated for wet locations and direct burial, gel-filled.
+  ["A7", "23AWG – 4P", "Ethernet, Data (CAT 6), Outdoor", "", "", "Outdoor, Direct Burial"],
   ["C1", "18AWG – 6C", "Low Voltage Power, Discrete Wiring", "Remee", "725228S"],
   ["D1", "18AWG – 4C", "Low Voltage Power, Discrete Wiring", "Remee", "725184"],
   ["D2", "22AWG – 8C", "Low Voltage Power, Discrete Wiring", "Belden", "6506UE"],

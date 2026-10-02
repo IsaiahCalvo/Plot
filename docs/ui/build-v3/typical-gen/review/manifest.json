@@ -1276,13 +1276,13 @@
     },
     {
       "region": "v5-elevation",
-      "title": "V5 strobe: wall section (NFPA 72 lens 80–96 in)",
+      "title": "V5 strobe: wall section (NFPA 72 lens 80\u201396 in)",
       "typical": "V5",
       "reference": "SE-011 Rev2 (Rock Center), page 95",
       "referencePng": "v5-elevation-reference.png",
       "plotSvg": "v5-elevation-plot.svg",
       "plotPng": "v5-elevation-plot.png",
-      "changed": "Algo 8128 at 86\" to center (in the notes); its own 4.8 in lens (Algo's sheet) must stay wholly within 80–96\". N2's construction at N2's sizes: Telecom Outlet drawn in the box, patch cord out to the strobe, bubble inside the strobe.",
+      "changed": "Algo 8128 at 86\" to center (in the notes); its own 4.8 in lens (Algo's sheet) must stay wholly within 80\u201396\". N2's construction at N2's sizes: Telecom Outlet drawn in the box, patch cord out to the strobe, bubble inside the strobe.",
       "justified": []
     },
     {
@@ -1425,6 +1425,71 @@
       "changed": "EDC library typical: A6 with a Verkada TD53 video intercom in place of the AD34. A1 home run plugged into the intercom (PoE). L1 White/Green from the intercom's RS-485 to the controller's reader block, Red/Black spare. E1 from the intercom's Relay 1 NO and COM to the controller's AUX input and GND (door release). Top of the intercom at 48 in AFF.",
       "justified": [
         "No Schneider counterpart: the intercom door is EDC's own (sources in intercom-door.md)."
+      ]
+    },
+    {
+      "region": "lib-s1-ptz-pole",
+      "title": "Camera Type S1 (Verkada PTZ on a pole) beside Columbia O2",
+      "typical": "lib-s1",
+      "source": "Columbia Site O Rev4, page 68",
+      "schneider": "lib-s1-ptz-pole-schneider.png",
+      "plotSvg": "lib-s1-ptz-pole-plot.svg",
+      "plotPng": "lib-s1-ptz-pole-plot.png",
+      "changed": "EDC library typical: the Schneider page with only the devices swapped (Verkada CP63-E PTZ on its own pendant cap, ACC-MNT-XLARM-1 large arm, ACC-MNT-POLE-1 pole mount) on Columbia Site O SEC-O02's pole, box, surge protector and ground.",
+      "justified": [
+        "Device art: the CP63-E, its cap and the large arm are drawn from Verkada's published sizes (no vector drawing), fitted to Schneider's device boxes, so the PTZ reads small in his dome's box."
+      ]
+    },
+    {
+      "region": "lib-s2-ptz-wall",
+      "title": "Camera Type S2 (Verkada PTZ on a wall arm) beside Rock Center P3",
+      "typical": "lib-s2",
+      "source": "SE-011 Rev2 (Rock Center), page 97",
+      "schneider": "lib-s2-ptz-wall-schneider.png",
+      "plotSvg": "lib-s2-ptz-wall-plot.svg",
+      "plotPng": "lib-s2-ptz-wall-plot.png",
+      "changed": "EDC library typical: the Schneider page with only the devices swapped (Verkada CP63-E PTZ on its own pendant cap, ACC-MNT-XLARM-1 large arm) on SE-011 P3's stone wall, junction box and notes.",
+      "justified": [
+        "Device art: the CP63-E, its cap and the large arm are drawn from Verkada's published sizes (no vector drawing), fitted to Schneider's device boxes, so the PTZ reads small in his dome's box."
+      ]
+    },
+    {
+      "region": "lib-n12-pole-cat6",
+      "title": "Camera Type N12 (Verkada outdoor dome on a pole, outdoor CAT6)",
+      "typical": "lib-n12",
+      "source": "none: no Schneider counterpart in the four jobs",
+      "schneider": null,
+      "plotSvg": "lib-n12-pole-cat6-plot.svg",
+      "plotPng": "lib-n12-pole-cat6-plot.png",
+      "changed": "Generated from Columbia O2's inputs (words, label, surge protector and ground in the box) with Verkada's pendant cap, arm and pole mount; home run A7, outdoor CAT6; a NEMA 4X weatherproof box.",
+      "justified": [
+        "No Schneider page carries an outdoor cable code; Columbia's lifted O2 prints A1, so this one is generated (N6 stays the one-to-one copy)."
+      ]
+    },
+    {
+      "region": "lib-n13-pole-fiber",
+      "title": "Camera Type N13 (Verkada outdoor dome on a pole, fiber)",
+      "typical": "lib-n13",
+      "source": "none: no Schneider counterpart in the four jobs",
+      "schneider": null,
+      "plotSvg": "lib-n13-pole-fiber-plot.svg",
+      "plotPng": "lib-n13-pole-fiber-plot.png",
+      "changed": "N12 on a long run: fiber (N1, LC into the SFP) to a hardened media converter with PoE out, its power supply on F1 (Red +V to DC+, Black -V to DC-) from 120VAC by others, then the surge protector and ground, all in the pole's weatherproof box.",
+      "justified": [
+        "No fiber pole in the four Schneider sets; Verkada's 'Use Verkada Cameras over Fiber' page gives the parts."
+      ]
+    },
+    {
+      "region": "lib-q3-lpr-pole",
+      "title": "Camera Type Q3 (Verkada CB63-TE license plate camera on a pole)",
+      "typical": "lib-q3",
+      "source": "none: no Schneider counterpart in the four jobs",
+      "schneider": null,
+      "plotSvg": "lib-q3-lpr-pole-plot.svg",
+      "plotPng": "lib-q3-lpr-pole-plot.png",
+      "changed": "The bullet's plate fixes straight to the pole mount (hole pattern 2, CB series) at 9'-0\", inside Verkada's 8 to 10 ft; A7 home run, surge and ground as N12; Verkada's LPR aiming rules as notes.",
+      "justified": [
+        "No LPR camera in the four Schneider sets."
       ]
     }
   ]

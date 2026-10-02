@@ -1,8 +1,9 @@
-import { CAMERAS, MOUNTS, type Product } from "../camera-catalog.ts";
 import type { TypicalSpec } from "../types.ts";
 import { CAMERA_N1 } from "./camera-n1.ts";
 import { RC_N2, RC_N3, RC_O1, RC_P1, RC_P3, RC_P4, RC_Q2, RC_R1 } from "./camera-rock-center.ts";
 import { COL_N2, COL_N3, COL_O2 } from "./camera-columbia.ts";
+import { swapDevices } from "./camera-swap.ts";
+import { EDC_POLE_PTZ_LPR } from "./camera-pole-ptz-lpr.ts";
 
 /**
  * EDC's camera typical library: the lines EDC sells (Verkada, i-PRO, Hanwha)
@@ -13,34 +14,11 @@ import { COL_N2, COL_N3, COL_O2 } from "./camera-columbia.ts";
  * words and its terminals. Walls, ceilings, conduit, boxes, callouts, notes and
  * the wiring column stay Schneider's. Family letters follow Schneider's camera
  * families: N domes, O elevator and split, P fisheye and panoramic, Q bullets,
- * R multi-sensor and dual-lens.
+ * R multi-sensor and dual-lens; S pan-tilt-zoom. Pole runs and license-plate
+ * cameras: presets/camera-pole-ptz-lpr.ts.
  */
 
-const product = (key: string): Product => {
-  const p = CAMERAS[key] ?? MOUNTS[key];
-  if (!p) throw new Error(`No camera product "${key}"`);
-  return p;
-};
-
-/** `base` with its parts swapped (part id to catalog key), renamed `code` / `title`. */
-export function swapDevices(base: TypicalSpec, code: string, title: string, swaps: Record<string, string>, keys: Record<string, string> = {}): TypicalSpec {
-  const spec: TypicalSpec = structuredClone(base);
-  spec.code = code;
-  spec.title = `Camera Type ${code}: ${title}`;
-  for (const [id, key] of Object.entries(swaps)) {
-    const part = spec.parts.find((p) => p.id === id);
-    if (!part) throw new Error(`${base.code} has no part ${id}`);
-    const p = product(key);
-    part.productId = `${p.maker} ${p.model}`;
-    part.keyText = keys[id] ?? `${p.maker}, ${p.what}, ${p.model}`;
-    part.art = p.art;
-    if (part.kind === "mountKit") part.label = p.what;
-    else part.size = { w: p.size.w, h: part.size.h === part.size.w ? p.size.w : p.size.h, d: part.size.d === part.size.w ? p.size.w : p.size.h };
-  }
-  for (const [id, words] of Object.entries(keys)) if (!(id in swaps)) spec.parts.find((p) => p.id === id)!.keyText = words;
-  spec.sceneSwap = Object.keys(swaps);
-  return spec;
-}
+export { swapDevices };
 
 // N: domes.
 export const EDC_N1 = swapDevices(CAMERA_N1, "N1", "Verkada Fixed Dome – Recessed or Surface Ceiling", { CAM: "CD43", MK: "ACC-MNT-REC-2" });
@@ -73,4 +51,4 @@ export const EDC_R3 = swapDevices(COL_O2, "R3", "i-PRO Multi-Sensor – Pole", {
 export const EDC_R4 = swapDevices(RC_R1, "R4", "Hanwha Multi-Directional – Surface Ceiling", { CAM: "PNM-7000VD" });
 
 /** The EDC library camera typicals. */
-export const EDC_CAMERAS: TypicalSpec[] = [EDC_N1, EDC_N2, EDC_N3, EDC_N4, EDC_N5, EDC_N6, EDC_N7, EDC_N8, EDC_N9, EDC_N10, EDC_N11, EDC_O1, EDC_P1, EDC_P2, EDC_Q1, EDC_Q2, EDC_R1, EDC_R2, EDC_R3, EDC_R4];
+export const EDC_CAMERAS: TypicalSpec[] = [EDC_N1, EDC_N2, EDC_N3, EDC_N4, EDC_N5, EDC_N6, EDC_N7, EDC_N8, EDC_N9, EDC_N10, EDC_N11, EDC_O1, EDC_P1, EDC_P2, EDC_Q1, EDC_Q2, EDC_R1, EDC_R2, EDC_R3, EDC_R4, ...EDC_POLE_PTZ_LPR];

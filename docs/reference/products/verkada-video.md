@@ -21,12 +21,14 @@ Researched 2026-09-30. Current models only; older ones (CD42, CD52, CB52, CM41) 
 | CH52-E | 4-head multisensor, 4 × 5 MP | Ø 10.82 in, H 4.65 in with plate | Ceiling or wall; pendant cap, arm, corner, pole | 802.3bt 27.7 W / 38.7 W | No | IK10, IP66 |
 | CH53-E / CH63-E | 4-head multisensor | Ø 10.32 in, H 4.61 in with plate | Same as CH52-E | 802.3bt 35 W / 51 W | Mic | IK10 |
 | CP52-E | PTZ, 5 MP, 28× zoom | Ø 10.08 in, H 15.98 in with pendant cap | Pendant cap included; corner, pole, large arm | 802.3bt 42.3 W / 44.0 W | No | IK10, IP66 |
+| CP63-E | PTZ, 4K, 32× zoom (current) | Ø 10.08 in, H 15.98 in with pendant cap, 13.23 in without | Pendant cap included; ACC-MNT-XLARM-1 large arm, ACC-MNT-CORNER-1, ACC-MNT-POLE-1 | 802.3bt Type 3, 48 W with IR, 51 W extended temp | No | IK10, IP66 |
+| CB63-TE | Telephoto bullet, 4K, 15–50 mm; Verkada's LPR camera (with CB53-TE) | L 11.85 in, Ø 3.94 in | Wall or pole (plate on ACC-MNT-POLE-1), junction box adapter included | 802.3at, 23 W | None | IK10, IP66/67 |
 
 Mount kits named on the datasheets: ACC-MNT-ARM-1 (arm), ACC-MNT-CORNER-1 (corner), ACC-MNT-PEND-1 (pendant cap), ACC-MNT-POLE-1 (pole), ACC-MNT-XLARM-1 (large arm). PoE++ injector ACC-POE-90W-NA. The help center has a "Camera Mount Matrix" page that maps each camera to its mounts.
 
 Back box: **not published** as a requirement. The mount plate screws to the surface.
 
-Mounting height: **not published** by Verkada for cameras.
+Mounting height: **not published** by Verkada for most cameras. The CP52-E install guide (p.3) says 8 to 10 ft on a wall arm; the LPR help page says 8 to 10 ft for CB53 and CB63 bullets. Pole, PTZ and LPR typicals and their sources: `docs/ui/build-v3/typical-gen/pole-ptz-lpr.md`.
 
 Sources: [Camera power requirements](https://help.verkada.com/verkada-cameras/installation/camera-power-requirements.md), [CD43](https://docs.verkada.com/docs/video-security-cd43-datasheet.pdf), [CD53](https://docs.verkada.com/docs/video-security-cd53-datasheet.pdf), [CD63-E](https://docs.verkada.com/docs/video-security-cd63-e-datasheet.pdf), [CM42-S](https://docs.verkada.com/docs/video-security-cm42-s-datasheet.pdf), [CB53-E](https://docs.verkada.com/docs/video-security-cb53-e-datasheet.pdf), [CF83-E](https://docs.verkada.com/docs/video-security-cf83-e-datasheet.pdf), [CY53-E](https://docs.verkada.com/docs/video-security-cy53-e-datasheet.pdf), [CH53-E](https://docs.verkada.com/docs/video-security-ch53-e-datasheet.pdf), [Fisheye overview](https://docs.verkada.com/docs/video-security-fisheye-series-overview.pdf), [Multisensor overview](https://docs.verkada.com/docs/video-security-multisensor-series-overview.pdf), [PTZ overview](https://docs.verkada.com/docs/video-security-ptz-series-overview.pdf), [Mount matrix](https://help.verkada.com/verkada-cameras/installation/camera-deployment/camera-mount-matrix.md).
 

@@ -362,8 +362,8 @@ export interface CableSpec {
   tickText?: string;
   /** No conductors: the whole cable plugs into `plugTo` (RJ45 and similar). */
   plugTo?: string;
-  /** Chain wiring: the plug drawn at each end. Default RJ45; BNC for coax; none for fiber or a wire. */
-  connector?: "rj45" | "bnc" | "none";
+  /** Chain wiring: the plug drawn at each end. Default RJ45; BNC for coax; LC (duplex fiber) into a media converter's SFP; none for a wire. */
+  connector?: "rj45" | "bnc" | "lc" | "none";
   /** AV wiring: a cord that stays inside its rack (to the rack power strip): its words sit inside the rack, not at the top. */
   inRack?: boolean;
   conductors: Conductor[];

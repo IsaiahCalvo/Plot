@@ -1,0 +1,109 @@
+import { cameraTypical, type CameraInput, type Step } from "../camera-typical.ts";
+import type { TypicalSpec } from "../types.ts";
+import { COL_O2 } from "./camera-columbia.ts";
+import { RC_P3 } from "./camera-rock-center.ts";
+import { swapDevices } from "./camera-swap.ts";
+
+/**
+ * EDC's outdoor pole, PTZ and license-plate typicals (ClickUp gap 3; sources
+ * and Isaiah's questions in docs/ui/build-v3/typical-gen/pole-ptz-lpr.md).
+ *
+ * The only Schneider pole detail in the four sets is Columbia O2 (SEC-O02,
+ * page 68: pendant kit, wall arm, back box on a pole, surge protector and
+ * ground in the junction box). The PTZ on a pole is that page with only the
+ * devices swapped: Verkada's CP63-E hangs from its own pendant cap on the
+ * large arm (ACC-MNT-XLARM-1) on the pole mount (ACC-MNT-POLE-1), the same
+ * three-piece stack. The PTZ on a wall is Rock Center P3 (pendant kit on a
+ * wall arm) swapped the same way.
+ *
+ * The pole cameras with their cable runs (outdoor CAT6 A7, or fiber with a
+ * media converter and its power) and the LPR bullet have no Schneider page:
+ * they are generated from Columbia O2's own inputs (words, boxes, surge and
+ * ground) with EDC's parts in the chain.
+ */
+
+const MOUNTING = "Refer to camera mounting instructions for additional information";
+const DITEK = "Ditek, PoE Surge Protector, DTK-MRJPOE";
+const BOX = { id: "JB", label: "Weatherproof Junction Box (by others)", key: "Weatherproof Junction Box, NEMA 4X (by others)" };
+const GROUND = { wire: "Ground Wire 14 AWG Min, Max. 25 Ohms", to: "To Pole Ground (by others)" };
+
+/** Surge protector in the pole box, its ground, and the patch cable down to the camera (Columbia O2's chain). */
+const surgeToCamera = (rank: number): Step[] => [
+  { kind: "surge", label: "Surge Protector", within: "JB", feed: "Patch Cable (by Others)", key: DITEK, ports: ["OUT", "IN"], ground: GROUND, rank },
+  { kind: "camera", feed: "Outdoor Patch Cable (3' Length Minimum, by Others)" },
+];
+
+/** Columbia O2's inputs: its words, its label, its pole view. */
+function pole(code: string, title: string, more: Partial<CameraInput> & Pick<CameraInput, "camera" | "chain">): TypicalSpec {
+  return cameraTypical({
+    code,
+    title: `Camera Type ${code}: ${title}`,
+    cameraLabel: "Camera",
+    views: [{ mount: "pole", caption: "Pole Mounted - Exterior", exterior: true, conduit: ["Network Cable", "In Conduit Up The Pole"] }],
+    enclosures: [BOX],
+    home: "To PoE Network Switch",
+    label: "C-YY-ZZ",
+    labelLegend: false,
+    homeCallout: ["To Network Switch", "(by others)"],
+    noteHeading: "Mounting Details:",
+    notes: [MOUNTING],
+    ...more,
+  });
+}
+
+const DOME_MOUNTS = ["ACC-MNT-PEND-1", "ACC-MNT-ARM-1", "ACC-MNT-POLE-1"];
+
+/** N12: outdoor dome on a pole, outdoor-rated CAT6 (A7) home run, surge and ground in the pole box. */
+export const EDC_N12 = pole("N12", "Verkada Outdoor Dome – Pole, Outdoor CAT6", {
+  camera: "CD63-E",
+  mounts: DOME_MOUNTS,
+  cableCode: "A7",
+  homeCallout: ["Outdoor CAT6 (A7)", "In Conduit, 328 ft Max."],
+  chain: [{ kind: "outlet", label: "Data Outlet (by others)", within: "JB" }, ...surgeToCamera(20)],
+  notes: [MOUNTING, "Run over 328 ft (100 m): use the fiber pole camera, N13."],
+});
+
+/** N13: the same pole camera on a long run: fiber to a media converter with PoE out, its power supply, surge and ground. */
+export const EDC_N13 = pole("N13", "Verkada Outdoor Dome – Pole, Fiber", {
+  camera: "CD63-E",
+  mounts: DOME_MOUNTS,
+  cableCode: "N1",
+  home: "To Fiber Switch SFP Port",
+  homeCallout: ["Fiber (N1 or N2)", "In Conduit"],
+  chain: [
+    { kind: "converter", label: "Media Converter", within: "JB", key: "Media Converter, Hardened, SFP to PoE+ (by others)", connector: "lc", ports: ["SFP", "PoE Out"], rank: 20 },
+    ...surgeToCamera(21),
+  ],
+  sides: [{ kind: "psu", label: "Power Supply", feeds: 0, code: "F1", cable: "F1", within: "JB", key: "Power Supply for Media Converter (by others)", home: "120VAC (by others)", rank: 22 }],
+  notes: [MOUNTING, "Use fiber where the run is over 328 ft (100 m). 120VAC to the pole box by the electrician."],
+});
+
+/** Q3: Verkada telephoto bullet for license plates on a pole, at Verkada's 8 to 10 ft. */
+export const EDC_Q3 = pole("Q3", "Verkada License Plate Camera – Pole", {
+  camera: "CB63-TE",
+  mounts: ["ACC-MNT-POLE-1"],
+  mountHeightIn: 108,
+  cableCode: "A7",
+  homeCallout: ["Outdoor CAT6 (A7)", "In Conduit, 328 ft Max."],
+  chain: [{ kind: "outlet", label: "Data Outlet (by others)", within: "JB" }, ...surgeToCamera(20)],
+  noteHeading: "LPR Mounting (Verkada):",
+  notes: [
+    "Mount the camera 8 to 10 ft above the ground, upright, not rotated.",
+    "Aim within 30° of the plate, up and down and side to side; 45° is fine in parking lots, 15° on highways.",
+    "Keep plates within 115 ft (35 m); up to three lanes at speeds to 80 mph.",
+    "Do not face east or west along the horizon (sun glare). No overhang in front of the IR.",
+    "Add a context camera for a wide view; LPR mode turns off people and vehicle analytics.",
+  ],
+});
+
+const PTZ = { CAM: "CP63-E", MK1: "CP63-CAP", MK2: "ACC-MNT-XLARM-1" };
+const PTZ_KEYS = { MK1: "Verkada, Pendant Cap (included with Camera)" };
+
+/** S1: PTZ on a pole, Columbia O2 with only the devices swapped. */
+export const EDC_S1 = swapDevices(COL_O2, "S1", "Verkada PTZ – Pole", { ...PTZ, MK3: "ACC-MNT-POLE-1" }, PTZ_KEYS);
+
+/** S2: PTZ on a wall arm, Rock Center P3 with only the devices swapped. */
+export const EDC_S2 = swapDevices(RC_P3, "S2", "Verkada PTZ – Wall Arm", PTZ, PTZ_KEYS);
+
+/** Pole, PTZ and LPR typicals in library order. */
+export const EDC_POLE_PTZ_LPR: TypicalSpec[] = [EDC_N12, EDC_N13, EDC_Q3, EDC_S1, EDC_S2];

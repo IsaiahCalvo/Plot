@@ -51,9 +51,14 @@ describe("lifted scenes", () => {
   });
 
   it("every EDC library typical stands on a lifted scene, swapped devices named", () => {
+    // No Schneider page has an outdoor cable code, a fiber pole or an LPR camera, so these three
+    // are generated from Columbia O2's inputs (docs/ui/build-v3/typical-gen/pole-ptz-lpr.md).
+    const generated = new Set(["N12", "N13", "Q3"]);
     for (const s of EDC_CAMERAS) {
-      expect(s.scene, s.code).toBeTruthy();
-      expect(s.sceneSwap?.length, s.code).toBeGreaterThan(0);
+      if (!generated.has(s.code)) {
+        expect(s.scene, s.code).toBeTruthy();
+        expect(s.sceneSwap?.length, s.code).toBeGreaterThan(0);
+      }
       expect(findCollisions(generateTypical(s).drawing), s.code).toEqual([]);
     }
   });

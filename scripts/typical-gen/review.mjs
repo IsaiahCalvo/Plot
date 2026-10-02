@@ -28,9 +28,11 @@ mkdirSync(out, { recursive: true });
 const gen = await import(pathToFileURL(join(root, "src/document/typical-gen/index.ts")).href);
 const { anchorOf } = await import(pathToFileURL(join(root, "scripts/typical-gen/regions.mjs")).href);
 const { REVIEW: SE011_REGIONS } = await import(pathToFileURL(join(root, "scripts/typical-gen/review-regions.mjs")).href);
-const { HARDWARE_REVIEW, PLOT_ONLY } = await import(pathToFileURL(join(root, "scripts/typical-gen/review-regions-hardware.mjs")).href);
+const { HARDWARE_REVIEW, PLOT_ONLY: HARDWARE_PLOT_ONLY } = await import(pathToFileURL(join(root, "scripts/typical-gen/review-regions-hardware.mjs")).href);
 const { CAMERA_REVIEW } = await import(pathToFileURL(join(root, "scripts/typical-gen/review-cameras.mjs")).href);
-const REVIEW = [...SE011_REGIONS, ...HARDWARE_REVIEW, ...CAMERA_REVIEW];
+const { POLE_JOBS, POLE_REVIEW, POLE_PLOT_ONLY } = await import(pathToFileURL(join(root, "scripts/typical-gen/review-pole-ptz-lpr.mjs")).href);
+const REVIEW = [...SE011_REGIONS, ...HARDWARE_REVIEW, ...CAMERA_REVIEW, ...POLE_REVIEW];
+const PLOT_ONLY = [...HARDWARE_PLOT_ONLY, ...POLE_PLOT_ONLY];
 const { AV_REVIEW } = await import(pathToFileURL(join(root, "scripts/typical-gen/review-av-regions.mjs")).href);
 const { AV_TYPICALS } = await import(pathToFileURL(join(root, "src/document/typical-gen/presets/av-index.ts")).href);
 const { chromium } = await import("playwright");
@@ -77,6 +79,8 @@ const jobs = {
 for (const [job, list] of [["rc", gen.ROCK_CENTER_CAMERAS], ["550", gen.MADISON_550_CAMERAS], ["col", gen.COLUMBIA_CAMERAS], ["gx", gen.GALAXY_CAMERAS]]) {
   for (const spec of list) jobs[`${job}-${spec.code}`] = spec;
 }
+// EDC's pole, PTZ and LPR library cameras (review-pole-ptz-lpr.mjs).
+for (const [key, code] of Object.entries(POLE_JOBS)) jobs[key] = gen.EDC_CAMERAS.find((s) => s.code === code);
 
 const fontDir = join(root, "src/document/typical-gen/fonts");
 const face = (file, weight, style) =>
