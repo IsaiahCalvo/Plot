@@ -262,7 +262,11 @@ export async function guardedRename(input: { path: string; name: string; documen
   }
   saved(reply.body);
   const path = String(reply.body.path);
-  jobLock.release();
+  // Let go only when the file moved. Renaming to the name it already has keeps
+  // the same file: letting go and asking again at once finds the browser still
+  // holding the old lock, so the tab turned read-only and then said "the other
+  // tab closed this job".
+  if (path !== input.path) jobLock.release();
   opened(path, String(reply.body.revision));
   return { path, revision: String(reply.body.revision), document: reply.body.document as PlotDocument };
 }
