@@ -53,7 +53,8 @@ export function conduitCallout(v: DoorView, allTaps: [number, number][], routes:
   if (!label || allTaps.length === 0) return [];
   const taps = clearTaps(v, allTaps, routes);
   const ceil = py(v, v.ctx.ceilingIn);
-  const one = taps.length === 1;
+  // The words keep the fanned layout even when only one leader is left clear.
+  const one = allTaps.length === 1;
   const o = v.ctx.callout?.one;
   const m = v.ctx.callout?.many;
   const tapY = ceil + pt(one ? o?.below ?? 13.5 : m?.below ?? 9);
