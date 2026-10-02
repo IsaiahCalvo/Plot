@@ -72,6 +72,11 @@ Cable-code fixes (2026-10-02, after `audit/doors-v10-final-2.md`; renders and cr
 - B3 lower REX cable (box to the inactive leaf's hinge): rule-driven difference from Galaxy p. 127, which draws it on two conductors (Red/Black). Plot draws four, as the upper L2: White/Green on the hinge pins at Galaxy's x, Red/Black rising from the regroup and cut in the box, with Galaxy's word "Spare" over them.
 - G5 operator output (D1, 18/4): Red/Black on Open Input and Common, White/Green spare, stopping short under the tag, SE-011's way. EDC preset, so no source to differ from.
 - T1 codes, rule-driven differences from 550 Madison p. 76: the valid outputs TS-PEDX-IN-VALID and TS-PEDX-OUT-VALID are dry relay outputs, so they take E1 (22/2, door relays) in place of Madison's L4, which is now only the lock cable. Madison's "2C#18AWG" FACP pair is E2 (18/2), already in the table, so no new row. D1 (TS-PED1-IN-Alarm, 18/4) keeps Madison's code and now shows White/Green spare. Label boxes, words and the shared-return splice are unchanged.
+- Lock power supply (2026-10-02): door typicals never draw the lock power supply or the access control panel. The lock cable ends in a label, "To power supply" (AMAG, Mercury, Lenel, Genetec with Altronix) or "To access control panel" (Verkada). Power supply cabinets appear only on wall layouts and risers.
+- Wall access points (2026-10-02): mount at 10 ft by default (Meraki says 10 to 15 ft; Isaiah said use the maker's guidance). You can change it per job.
+- Maglock position (2026-10-02): maglocks sit on the header by default; a typical can move one to latch height when the job needs it.
+- Composite door cable (2026-10-02): Prysmian CAROL "banana" cable, 4ERS1S riser by default, 4EPL1S plenum as the alternative. See `docs/reference/edc-standard-parts.md`.
+- Pole cameras (2026-10-02): poles get an Altronix NetWaySP4BTWPX outdoor PoE switch with the PMK2 pole kit, fed by fiber. PhyBridge (EC10, CLEER24) is for reusing coax only.
 
 Isaiah's answers to the audit's open questions (2026-10-02, relayed by the coordinating session):
 
