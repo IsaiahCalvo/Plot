@@ -1,3 +1,4 @@
+import { conflictWords, moveWords } from "../document/height-words.ts";
 import { checkCircuit } from "../document/circuit/index.ts";
 import { wiringWarnings } from "../document/typical-wiring-check.ts";
 import { generateTypical } from "../document/typical-gen/index.ts";
@@ -50,8 +51,8 @@ function drawingCheck(spec: TypicalSpec): TypicalCheck["drawing"] {
     return {
       // Crossings are advice (Schneider's own pages have some); a conductor left off the drawing is not.
       ok: r.undrawn.length === 0,
-      moves: r.moves.map((m) => `${m.part} moved from ${m.fromIn} in to ${m.toIn} in: ${m.because}`),
-      conflicts: r.conflicts.map((c) => `${c.part}: ${c.reason}`),
+      moves: r.moves.map((m) => moveWords(spec, m)),
+      conflicts: r.conflicts.map((c) => conflictWords(spec, c)),
       crossings: r.crossings,
       undrawn: r.undrawn,
     };

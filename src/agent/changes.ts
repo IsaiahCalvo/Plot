@@ -43,6 +43,7 @@ export function changesBetween(before: PlotDocument, after: PlotDocument): Chang
   const b = things(after);
   a.forEach((list, index) => diff(list, b[index]!, out));
   if (before.stencil !== after.stencil) out.changed.push("Stencil");
+  if (before.mountingHeights !== after.mountingHeights) out.changed.push("Mounting heights");
   if (before.project.name !== after.project.name) out.changed.push(`Project name (now ${after.project.name})`);
   return out;
 }

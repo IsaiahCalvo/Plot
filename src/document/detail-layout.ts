@@ -1,3 +1,4 @@
+import type { JobHeights } from "./mounting-heights.ts";
 import type { CableType } from "./cable-types.ts";
 import { cableSpecText } from "./device-links.ts";
 import { boldWidthIn, wrapRegularText } from "./print-text.ts";
@@ -74,6 +75,8 @@ function fitImage(image: TypicalImage, box: { x: number; y: number; w: number; h
 export function detailItems(input: {
   readonly typicals: readonly Typical[];
   readonly cableTypes: readonly CableType[];
+  /** The job's mounting heights (T14). Absent: every part on its default. */
+  readonly heights?: JobHeights;
   readonly columns: number;
   readonly w: number;
   readonly h: number;
@@ -95,7 +98,7 @@ export function detailItems(input: {
       items.push({ kind: "text", x: left + inner / 2, y, text: line, sizePt: DETAIL_TITLE_PT, bold: true, anchor: "middle" });
     }
     y += 0.25;
-    const generated = generatedColumn(typical);
+    const generated = generatedColumn(typical, input.heights);
     if (generated?.ok) {
       // The generated column already carries its keyed list, operation and wiring.
       const box = generated.column.box;
