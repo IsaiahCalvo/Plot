@@ -19,10 +19,12 @@ import { dimensionBodyHtml, installDimensionPanel, nextDimensionHtml, rememberDi
 import { wallPanelBody, wallToolBody } from "../sheet/wall-panel.ts";
 import { formatRunLength, formatSpan, parseSpan } from "../sheet/wall-units.ts";
 import { symbolPanelBody } from "../sheet/symbol-panel.ts";
+import { matchLinePanelBody, matchLineToolBody } from "../sheet/match-line-panel.ts";
 import { textBackgroundRowHtml, underlaySectionHtml } from "./underlay-panel.ts";
 import { panelSection } from "../sheet/panel-fields.ts";
 import { deviceLinksSection, linkResetAction, linkSelectAction } from "../sheet/typical-fields.ts";
 import { viewConeClickAction, viewConeFieldAction, viewConeSection, viewConeSelectAction } from "../sheet/view-cone-panel.ts";
+import { deviceCableSection, pathwayClickAction, pathwayFieldAction, pathwayPanelBody, pathwaySelectAction } from "../sheet/pathway-panel.ts";
 
 /**
  * The right panel's property grid, on Rayon's measured layout: 28 px rows on a
@@ -250,6 +252,7 @@ function deviceBody(document: PlotDocument, deviceId: string): string {
     ${deviceLinksSection(document, device)}
     ${panelSection(document, device)}
     ${viewConeSection(document, device)}
+    ${deviceCableSection(document, device)}
     ${networkSection(document, device)}
     ${deleteRow()}`;
 }
@@ -458,6 +461,11 @@ function onFoldClick(event: MouseEvent): void {
   const coneEdit = coneShow && canEdit() ? viewConeClickAction(coneShow) : null;
   if (coneEdit) {
     panelAction.peek()?.(coneEdit.action, coneEdit.done);
+    return;
+  }
+  const pathwayEdit = event.target instanceof Element && canEdit() ? pathwayClickAction(event.target) : null;
+  if (pathwayEdit) {
+    panelAction.peek()?.(pathwayEdit.action, pathwayEdit.done);
     return;
   }
   const give = event.target instanceof Element ? event.target.closest<HTMLElement>("[data-pp-project-size]") : null;
@@ -712,6 +720,9 @@ function onSelectChange(field: HTMLSelectElement, send: (action: PlotAction, don
     if (edit) send(edit.action, edit.done);
   } else if (field.dataset.ppBlock !== undefined && field.dataset.deviceId) {
     send({ type: "editScheduleField", deviceId: field.dataset.deviceId, field: "type", value: field.value }, "Block changed");
+  } else if (field.dataset.pathwayKindSelect !== undefined) {
+    const edit = pathwaySelectAction(field);
+    if (edit) send(edit.action, edit.done);
   } else if (field.dataset.conePurpose !== undefined) {
     const edit = viewConeSelectAction(field);
     if (edit) send(edit.action, edit.done);
@@ -763,6 +774,10 @@ function actionFor(field: PanelField): Edit | string | null {
       const key = edit === "device-model" ? "model" : "panel";
       return { action: { type: "editScheduleField", deviceId, field: key, value: field.value.trim() }, done: key === "model" ? "Model saved" : field.value.trim() ? "Panel set" : "Panel follows the nearest ACP" };
     }
+    case "pathway-to":
+    case "pathway-size":
+    case "pathway-spacing":
+      return field instanceof HTMLInputElement ? pathwayFieldAction(field) : null;
     case "device-cable":
       // Blank is a choice too: this Device takes no cable on this job.
       return { action: { type: "setDeviceLinkText", deviceId, field: "cable", text: field.value }, done: field.value.trim() ? "Cable set" : "Cable left blank" };
@@ -923,14 +938,22 @@ export function renderSelectionSectionHtml(input: { document: PlotDocument; shee
     body = noteBody(sheet);
   } else if (current?.kind === "marker") {
     body = markerBody(sheet, current.markerId);
+  } else if (items.length === 1 && items[0]!.kind === "pathway") {
+    body = pathwayPanelBody(input.document, sheet, items) ?? sheetSettingsBody(input.document, sheet);
   } else if (items.length === 1 && items[0]!.kind === "device") {
     body = deviceBody(input.document, items[0]!.id);
   } else if (items.length === 1 && items[0]!.kind === "shape") {
-    body = symbolPanelBody(input.document, sheet, items) ?? wallPanelBody(input.document, sheet, items) ?? shapeBody(input.document, sheet, items[0]!.id);
+    body =
+      symbolPanelBody(input.document, sheet, items) ??
+      matchLinePanelBody(input.document, sheet, items) ??
+      wallPanelBody(input.document, sheet, items) ??
+      shapeBody(input.document, sheet, items[0]!.id);
   } else if (items.length > 1) {
     body = wallPanelBody(input.document, sheet, items) ?? multiBody(input.document, sheet, items);
   } else if (input.tool === "dimension") {
     body = nextDimensionHtml();
+  } else if (input.tool === "matchline") {
+    body = matchLineToolBody(input.document, sheet);
   } else if (input.tool === "measure") {
     body = sheetSettingsBody(input.document, sheet);
   } else if (input.tool !== "select" && input.tool !== "erase" && input.tool !== "trim" && input.tool !== "lasso") {

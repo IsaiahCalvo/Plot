@@ -1,0 +1,109 @@
+import { describe, expect, it } from "vitest";
+import { BUBBLE_GAP_IN, bubbleLeader, placeBubbles, type BubbleInput } from "../src/document/bubble-place.ts";
+import { applyAction, createProject, type PlotDocument } from "../src/document/index.ts";
+import { printedTags } from "../src/document/print-devices.ts";
+import { parsePlot } from "../src/document/model.ts";
+
+const D = 0.5;
+const R = D / 2;
+const dev = (cx: number, cy: number, extra: Partial<BubbleInput> = {}): BubbleInput => ({ cx, cy, w: 0.25, h: 0.25, ...extra });
+const centers = (items: readonly BubbleInput[], places: ReturnType<typeof placeBubbles>) =>
+  places.map((p, i) => ({ x: items[i]!.cx + p.dx, y: items[i]!.cy + p.dy }));
+
+describe("split bubbles sit the way Schneider sets them", () => {
+  it("a lone Device's bubble touches it, above, with no leader", () => {
+    const [place] = placeBubbles([dev(5, 5)], D);
+    expect(place!.dx).toBeCloseTo(0, 6);
+    expect(place!.dy).toBeCloseTo(-(0.125 + R + BUBBLE_GAP_IN), 6);
+    expect(place!.leader).toBeUndefined();
+  });
+
+  it("a door's four Devices within a foot get four clear bubbles near them, each with a leader when moved", () => {
+    const items = [dev(5, 5), dev(5.3, 5.2), dev(4.88, 5.12), dev(4.7, 5.3)];
+    const places = placeBubbles(items, D);
+    const at = centers(items, places);
+    for (let i = 0; i < at.length; i += 1) {
+      for (let j = i + 1; j < at.length; j += 1) {
+        expect(Math.hypot(at[i]!.x - at[j]!.x, at[i]!.y - at[j]!.y)).toBeGreaterThanOrEqual(D + BUBBLE_GAP_IN - 1e-6);
+      }
+      // Never more than a couple of bubbles away from its own Device.
+      expect(Math.hypot(places[i]!.dx, places[i]!.dy)).toBeLessThan(D * 3);
+      // No bubble covers any glyph.
+      for (const item of items) {
+        const nx = Math.min(Math.max(at[i]!.x, item.cx - 0.125), item.cx + 0.125) - at[i]!.x;
+        const ny = Math.min(Math.max(at[i]!.y, item.cy - 0.125), item.cy + 0.125) - at[i]!.y;
+        expect(Math.hypot(nx, ny)).toBeGreaterThanOrEqual(R);
+      }
+    }
+    expect(places.some((p) => p.leader)).toBe(true);
+  });
+
+  it("two Devices on one spot still get two bubbles, apart", () => {
+    const items = [dev(5, 5), dev(5, 5)];
+    const at = centers(items, placeBubbles(items, D));
+    expect(Math.hypot(at[0]!.x - at[1]!.x, at[0]!.y - at[1]!.y)).toBeGreaterThanOrEqual(D);
+  });
+
+  it("sits over a wall rather than flee the building", () => {
+    // A corridor wall right above the Device: Schneider lets the bubble cross it.
+    const wall = { a: { x: 0, y: 4.8 }, b: { x: 10, y: 4.8 } };
+    const [place] = placeBubbles([dev(5, 5)], D, [wall]);
+    expect(Math.hypot(place!.dx, place!.dy)).toBeLessThan(D);
+  });
+
+  it("stays inside the Viewport at its edge", () => {
+    const [place] = placeBubbles([dev(0.3, 0.3)], D, [], { left: 0, top: 0, right: 10, bottom: 10 });
+    expect(0.3 + place!.dx - R).toBeGreaterThanOrEqual(0);
+    expect(0.3 + place!.dy - R).toBeGreaterThanOrEqual(0);
+  });
+
+  it("a dragged bubble stays where he put it, and the rest flow round it", () => {
+    const items = [dev(5, 5, { pinned: { dxIn: 0, dyIn: -0.43 } }), dev(5, 5.1)];
+    const places = placeBubbles(items, D);
+    expect(places[0]).toMatchObject({ dx: 0, dy: -0.43 });
+    const at = centers(items, places);
+    expect(Math.hypot(at[0]!.x - at[1]!.x, at[0]!.y - at[1]!.y)).toBeGreaterThanOrEqual(D);
+  });
+
+  it("the leader runs from the glyph's edge to the ring", () => {
+    const leader = bubbleLeader(0.25, 0.25, 1, 0, R)!;
+    expect(leader.x1).toBeCloseTo(0.135, 6);
+    expect(leader.x2).toBeCloseTo(1 - R, 6);
+    expect(bubbleLeader(0.25, 0.25, 0.125 + R + BUBBLE_GAP_IN, 0, R)).toBeUndefined();
+  });
+});
+
+describe("a dragged tag is saved on its Device", () => {
+  const job = (): PlotDocument => {
+    let doc = applyAction({ document: createProject({ name: "Tags" }), action: { type: "createSheet", section: "B", buildingFloor: 1 } });
+    doc = applyAction({ document: doc, action: { type: "dropDevice", sheetId: "B1", blockId: "block-c", xIn: 5, yIn: 5 } });
+    return doc;
+  };
+
+  it("pins, round-trips through the PLT, and puts back", () => {
+    const doc = job();
+    const id = doc.devices[0]!.id;
+    const pinned = applyAction({ document: doc, action: { type: "setDeviceTag", deviceIds: [id], at: { dxIn: 1, dyIn: -0.5 } } });
+    expect(pinned.devices[0]!.tagAt).toEqual({ dxIn: 1, dyIn: -0.5 });
+    expect(parsePlot(JSON.stringify(pinned)).devices[0]!.tagAt).toEqual({ dxIn: 1, dyIn: -0.5 });
+    const back = applyAction({ document: pinned, action: { type: "setDeviceTag", deviceIds: [id], at: null } });
+    expect(back.devices[0]!.tagAt).toBeUndefined();
+  });
+
+  it("refuses a tag thrown off the sheet, and drops a bad one on read", () => {
+    const doc = job();
+    const id = doc.devices[0]!.id;
+    expect(() => applyAction({ document: doc, action: { type: "setDeviceTag", deviceIds: [id], at: { dxIn: 40, dyIn: 0 } } })).toThrow(/6 in/);
+    const raw = JSON.parse(JSON.stringify(doc));
+    raw.devices[0].tagAt = { dxIn: "x", dyIn: 1 };
+    expect(parsePlot(JSON.stringify(raw)).devices[0]!.tagAt).toBeUndefined();
+  });
+
+  it("a pinned name tag prints where he left it, with a leader", () => {
+    const doc = applyAction({ document: job(), action: { type: "setDeviceTag", deviceIds: [job().devices[0]!.id], at: { dxIn: 0, dyIn: 0 } } });
+    const device = { ...doc.devices[0]!, tagAt: { dxIn: 1.5, dyIn: 0 } } as Parameters<typeof printedTags>[0][number];
+    const [tag] = printedTags([device], 0, 0);
+    expect((tag!.box.left + tag!.box.right) / 2).toBeCloseTo(1.5, 6);
+    expect(tag!.leader).toBeDefined();
+  });
+});

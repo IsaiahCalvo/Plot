@@ -30,6 +30,8 @@ export type GridColumnKey =
   | "rex"
   | "cable"
   | "typical"
+  | "cableLength"
+  | "pathway"
   | PatchingField
   | DeviceFieldKey
   /** Camera lens columns, read off the Typical and the view cone (set-schedules/camera.ts). */
@@ -65,6 +67,9 @@ export type GridView = {
 /** Schneider's schedules carry the bubble's two lower halves: Cables and Installation Detail. */
 const CABLE: GridColumn = { key: "cable", title: "Cable", readOnly: false, width: 64 };
 const TYPICAL: GridColumn = { key: "typical", title: "Typical", readOnly: false, width: 68 };
+/** Read off the Pathways on the plan (pathways.ts), never typed. */
+const CABLE_LENGTH: GridColumn = { key: "cableLength", title: "Cable length", readOnly: true, width: 108 };
+const PATHWAY: GridColumn = { key: "pathway", title: "Pathway", readOnly: true, width: 128 };
 
 // Sized so a Camera or Door Schedule fits the 792px card without scrolling
 // sideways; full width gives Description the rest.
@@ -97,6 +102,8 @@ const CAMERA_COLUMNS: readonly GridColumn[] = [
   { key: "switch", title: "Switch", readOnly: true, width: 88 },
   { key: "switchPort", title: "Switch port", readOnly: true, width: 92 },
   { key: "ip", title: "IP", readOnly: true, width: 100 },
+  CABLE_LENGTH,
+  PATHWAY,
 ];
 
 /**
@@ -115,6 +122,8 @@ const DOOR_COLUMNS: readonly GridColumn[] = [
   { key: "description", title: "Description", readOnly: false, width: 114 },
   CABLE,
   TYPICAL,
+  CABLE_LENGTH,
+  PATHWAY,
 ];
 
 /** 1258px in all: the full-width card shows every column at 1440 (workflow audit 13). */

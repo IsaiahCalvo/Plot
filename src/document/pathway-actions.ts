@@ -1,0 +1,172 @@
+import { MIN_SEGMENT_IN, requirePoint, samePoint, type Point } from "./geom.ts";
+import { isLayerLocked } from "./layers.ts";
+import {
+  defaultSize,
+  devicesNearRoute,
+  isPathwayKind,
+  kindHasSize,
+  LAYER_PATHWAYS,
+  polylineLengthIn,
+  type Pathway,
+  type PathwayKind,
+} from "./pathways.ts";
+import { viewportBoxInches, type Sheet } from "./sheet.ts";
+
+/**
+ * The edits a Pathway takes, each one undo step: draw one, and change one
+ * (kind, size, closet, spacing, its points, or the Devices it serves).
+ * Delete rides on Delete with the Pathway picked (model.ts).
+ */
+export type PathwayPatch = {
+  readonly kind?: PathwayKind;
+  /** Blank clears it. */
+  readonly size?: string;
+  readonly toLabel?: string;
+  readonly spacingFt?: number;
+  readonly points?: readonly Point[];
+  readonly deviceIds?: readonly string[];
+};
+
+export type PathwayAction =
+  | {
+      readonly type: "drawPathway";
+      readonly sheetId: string;
+      /** The new Pathway's id, so the command that drew it can pick it. Fresh when missing. */
+      readonly id?: string;
+      readonly kind: PathwayKind;
+      readonly points: readonly Point[];
+      readonly size?: string;
+      readonly toLabel?: string;
+      readonly spacingFt?: number;
+      /** Devices he clicked while drawing; the ones the route passes are added. */
+      readonly deviceIds?: readonly string[];
+    }
+  | { readonly type: "editPathway"; readonly sheetId: string; readonly pathwayId: string; readonly patch: PathwayPatch };
+
+export const PATHWAY_ACTION_TYPES: readonly PathwayAction["type"][] = ["drawPathway", "editPathway"];
+
+export const PATHWAY_ACTION_LABELS: Readonly<Record<PathwayAction["type"], string>> = {
+  drawPathway: "Draw pathway",
+  editPathway: "Change pathway",
+};
+
+export function isPathwayAction(action: { readonly type: string }): action is PathwayAction {
+  return (PATHWAY_ACTION_TYPES as readonly string[]).includes(action.type);
+}
+
+type PlacedLike = Parameters<typeof devicesNearRoute>[1][number];
+
+function refuseLocked(sheet: Sheet): void {
+  if (isLayerLocked(sheet.layerStates, LAYER_PATHWAYS)) {
+    throw new Error("The Pathways Layer is locked on this Sheet. Unlock it in Layers first.");
+  }
+}
+
+/** Two or more points inside the Viewport, with repeats dropped, and some length to them. */
+function cleanPoints(sheet: Sheet, points: readonly Point[]): Point[] {
+  const view = viewportBoxInches(sheet);
+  const slack = 0.01;
+  const out: Point[] = [];
+  for (const raw of points) {
+    const point = requirePoint(raw, "Pathway point");
+    if (point.xIn < -slack || point.yIn < -slack || point.xIn > view.w + slack || point.yIn > view.h + slack) {
+      throw new Error("Draw a pathway inside the Viewport");
+    }
+    if (!out.length || !samePoint(out[out.length - 1]!, point)) out.push(point);
+  }
+  if (out.length < 2 || polylineLengthIn(out) < MIN_SEGMENT_IN * 10) {
+    throw new Error("A pathway needs two points apart");
+  }
+  return out;
+}
+
+function cleanText(value: string | undefined): string | undefined {
+  const text = value?.trim().slice(0, 40);
+  return text ? text : undefined;
+}
+
+function cleanSpacing(value: number | undefined): number | undefined {
+  if (value === undefined) return undefined;
+  if (!Number.isFinite(value) || value <= 0 || value > 100) throw new Error("Type a J-hook spacing from 1 to 100 ft");
+  return value;
+}
+
+/** The Pathway as stored: words trimmed, empty ones left off. */
+function shaped(input: Omit<Pathway, "size" | "toLabel" | "spacingFt"> & { size?: string; toLabel?: string; spacingFt?: number }): Pathway {
+  const size = kindHasSize(input.kind) ? cleanText(input.size) : undefined;
+  const toLabel = input.kind === "homeRun" ? cleanText(input.toLabel) : undefined;
+  const spacingFt = input.kind === "jHooks" ? input.spacingFt : undefined;
+  return {
+    id: input.id,
+    kind: input.kind,
+    layerId: input.layerId,
+    points: input.points,
+    ...(size ? { size } : {}),
+    ...(toLabel ? { toLabel } : {}),
+    ...(spacingFt ? { spacingFt } : {}),
+    deviceIds: [...new Set(input.deviceIds)],
+  };
+}
+
+function onlyHere(ids: readonly string[], devices: readonly PlacedLike[], sheetId: string): string[] {
+  const here = new Set(devices.filter((device) => device.placement.kind === "placed" && device.placement.sheetId === sheetId).map((device) => device.id));
+  return ids.filter((id) => here.has(id));
+}
+
+export function drawPathwayOn(sheet: Sheet, devices: readonly PlacedLike[], action: Extract<PathwayAction, { type: "drawPathway" }>): Sheet {
+  refuseLocked(sheet);
+  if (!isPathwayKind(action.kind)) throw new Error("Pick a pathway kind");
+  const points = cleanPoints(sheet, action.points);
+  const clicked = onlyHere(action.deviceIds ?? [], devices, sheet.id);
+  // A home run ends in the closet: the panel or switch it lands on is where
+  // the cables go, not a Device the route serves.
+  const last = points[points.length - 1]!;
+  const closet = action.kind === "homeRun" ? new Set(devicesNearRoute([last, last], devices, sheet.id)) : new Set<string>();
+  const passed = devicesNearRoute(points, devices, sheet.id).filter((id) => !closet.has(id));
+  const pathway = shaped({
+    id: action.id ?? crypto.randomUUID(),
+    kind: action.kind,
+    layerId: LAYER_PATHWAYS,
+    points,
+    size: action.size ?? defaultSize(action.kind),
+    toLabel: action.toLabel,
+    spacingFt: cleanSpacing(action.spacingFt),
+    deviceIds: [...clicked, ...passed],
+  });
+  if ((sheet.pathways ?? []).some((item) => item.id === pathway.id)) throw new Error("That pathway is already on this Sheet");
+  return { ...sheet, pathways: [...(sheet.pathways ?? []), pathway] };
+}
+
+export function editPathwayOn(sheet: Sheet, devices: readonly PlacedLike[], action: Extract<PathwayAction, { type: "editPathway" }>): Sheet {
+  refuseLocked(sheet);
+  const current = (sheet.pathways ?? []).find((item) => item.id === action.pathwayId);
+  if (!current) throw new Error("That pathway is gone");
+  const patch = action.patch;
+  if (patch.kind !== undefined && !isPathwayKind(patch.kind)) throw new Error("Pick a pathway kind");
+  const kind = patch.kind ?? current.kind;
+  // A new kind with a size starts at its stock size, not the old kind's.
+  const size = patch.size !== undefined ? patch.size : kind !== current.kind ? defaultSize(kind) : current.size;
+  const next = shaped({
+    ...current,
+    kind,
+    points: patch.points ? cleanPoints(sheet, patch.points) : current.points,
+    size,
+    toLabel: patch.toLabel !== undefined ? patch.toLabel : current.toLabel,
+    spacingFt: patch.spacingFt !== undefined ? cleanSpacing(patch.spacingFt) : current.spacingFt,
+    deviceIds: patch.deviceIds ? onlyHere(patch.deviceIds, devices, sheet.id) : current.deviceIds,
+  });
+  return { ...sheet, pathways: (sheet.pathways ?? []).map((item) => (item.id === current.id ? next : item)) };
+}
+
+/** Delete with the Pathway picked. The Sheet loses the field when it was the last. */
+export function deletePathwayOn(sheet: Sheet, pathwayId: string): Sheet {
+  refuseLocked(sheet);
+  const rest = (sheet.pathways ?? []).filter((item) => item.id !== pathwayId);
+  if (rest.length > 0) return { ...sheet, pathways: rest };
+  const { pathways: _gone, ...bare } = sheet;
+  return bare;
+}
+
+export function applyPathwayAction(sheet: Sheet, devices: readonly PlacedLike[], action: PathwayAction): Sheet {
+  return action.type === "drawPathway" ? drawPathwayOn(sheet, devices, action) : editPathwayOn(sheet, devices, action);
+}

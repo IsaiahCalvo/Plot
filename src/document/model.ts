@@ -5,6 +5,8 @@ import { withTextBackground, type TextBackground } from "./text-background.ts";
 import { validatePlotName } from "./names.ts";
 import { applyDimensionAction, type DimensionAction } from "./dimension-actions.ts";
 import { applyLayerAction, type LayerAction } from "./layer-actions.ts";
+import { applyPathwayAction, deletePathwayOn, type PathwayAction } from "./pathway-actions.ts";
+import { pathwaysField, prunePathwayLinks } from "./pathways.ts";
 import { renumberDevicesOn, type RenumberAction } from "./renumber.ts";
 import { applySheetAction, nextFreeSheetId, type SheetAction } from "./sheet-actions.ts";
 import { applyManageSheetAction, placeUnplacedDeviceOn, type ManageAction } from "./manage-actions.ts";
@@ -167,6 +169,7 @@ import { resizeBlockOnSheetOn, resizeDeviceOn, resizeSheetByRatioOn } from "./re
 import { editShapeVertexOn, type VertexOp } from "./vertex-edit.ts";
 import { holdTouched, pullInsideFrame, type HoldMode } from "./frame-keep.ts";
 import { drawZoneDividerOn } from "./zone-divide.ts";
+import { drawMatchLineOn, setMatchLineTargetOn } from "./match-line-actions.ts";
 import { packRevisions } from "./revisions.ts";
 import { applyWallEdit, drawWallsOn, drawZoneOn, refitZones, stretchJoinedWalls, type WallEdit } from "./wall-actions.ts";
 import { editSymbolOn, placeSymbolOn, type SymbolPatch } from "./symbol-actions.ts";
@@ -211,6 +214,7 @@ import { IssueError, validateIssueSet, type PrintScope } from "./print.ts";
 import { defaultCableTypes, parseCableTypes, type CableType } from "./cable-types.ts";
 import type { Typical } from "./typicals.ts";
 import { patchDeviceView, type DeviceViewPatch } from "./view-cone.ts";
+import { parseTagAt } from "./device.ts";
 import { parseTypicals } from "./typicals-parse.ts";
 import {
   applyTypicalAction,
@@ -486,6 +490,8 @@ export type PlotAction =
   | { readonly type: "resizeDevice"; readonly deviceId: string; readonly widthIn: number; readonly heightIn: number }
   /** A camera's view cone: heading, zoom, purpose (view-cone.ts). A null clears that setting. */
   | { readonly type: "setDeviceView"; readonly deviceId: string; readonly view: DeviceViewPatch }
+  /** Pin a Device's tag where he dragged it, or null to let Plot place it again. */
+  | { readonly type: "setDeviceTag"; readonly deviceIds: readonly string[]; readonly at: { readonly dxIn: number; readonly dyIn: number } | null }
   | { readonly type: "moveDevices"; readonly sheetId: string; readonly deviceIds: readonly string[]; readonly dxIn: number; readonly dyIn: number }
   | { readonly type: "resizeBlockOnSheet"; readonly sheetId: string; readonly blockId: string; readonly widthIn: number; readonly heightIn: number }
   | { readonly type: "resizeSheetByRatio"; readonly sheetId: string; readonly ratio: number }
@@ -500,6 +506,9 @@ export type PlotAction =
   | { readonly type: "drawZone"; readonly sheetId: string; readonly at: DrawPoint; readonly name?: string; readonly id?: string }
   /** Rayon's Zone divider: bounds Zones like a Wall's face, and splits a Zone it crosses (zone-divide.ts). */
   | { readonly type: "drawZoneDivider"; readonly sheetId: string; readonly a: DrawPoint; readonly b: DrawPoint; readonly id?: string; readonly zoneIds?: readonly string[] }
+  /** A match line pointed at the Sheet the plan carries on to (match-lines.ts). */
+  | { readonly type: "drawMatchLine"; readonly sheetId: string; readonly a: DrawPoint; readonly b: DrawPoint; readonly targetSheetId?: string | null; readonly id?: string }
+  | { readonly type: "setMatchLineTarget"; readonly sheetId: string; readonly shapeId: string; readonly targetSheetId: string | null }
   | { readonly type: "placeSymbol"; readonly sheetId: string; readonly symbolId: string; readonly at: DrawPoint; readonly id?: string; readonly widthIn?: number; readonly heightIn?: number; readonly rotationDeg?: number }
   | { readonly type: "editSymbol"; readonly sheetId: string; readonly shapeId: string; readonly patch: SymbolPatch }
   | { readonly type: "offsetLine"; readonly sheetId: string; readonly shapeId: string; readonly through: DrawPoint }
@@ -564,6 +573,7 @@ export type PlotAction =
   | { readonly type: "setPatchingTableStyle"; readonly style: Partial<PatchingTableStyle> }
   | { readonly type: "issueSet"; readonly scope?: PrintScope }
   | DimensionAction
+  | PathwayAction
   | TypicalAction
   | FrontAction
   | ClosetSettingAction
@@ -1032,6 +1042,9 @@ function layerIdOfItem(document: PlotDocument, sheet: Sheet, item: PickItem): st
   if (item.kind === "note") {
     return sheet.notes?.layerId ?? null;
   }
+  if (item.kind === "pathway") {
+    return sheet.pathways?.find((pathway) => pathway.id === item.id)?.layerId ?? null;
+  }
   return sheet.markers.find((marker) => marker.id === item.id)?.layerId ?? null;
 }
 
@@ -1091,6 +1104,12 @@ function deleteSelectionOn(input: {
   for (const item of items) {
     if (item.kind === "shape" && currentSheet.shapes.some((shape) => shape.id === item.id)) {
       currentSheet = wrapSelectError(() => deleteShapeOn(currentSheet, item.id));
+      next = updateSheet(next, sheetId, currentSheet, input.now);
+    }
+  }
+  for (const item of items) {
+    if (item.kind === "pathway" && currentSheet.pathways?.some((pathway) => pathway.id === item.id)) {
+      currentSheet = wrapSelectError(() => deletePathwayOn(currentSheet, item.id));
       next = updateSheet(next, sheetId, currentSheet, input.now);
     }
   }
@@ -1494,7 +1513,7 @@ export function applyAction(input: { document: PlotDocument; action: PlotAction;
   const core = withTagCounters(input.document.tagCounters, () => applyActionCore(input));
   const mode = holdModeFor(input.action);
   const held = mode && core !== input.document ? holdTouched(input.document, core, mode.sheetId, mode.mode) : core;
-  return risersInStep(input.document, wallsInStep(input.document, detailsInStep(input.document, setSchedulesInStep(input.document, runsInStep(input.document, linksInStep(input.document, countersInStep(input.document, patchingInStep(input.document, relinkDimensions(input.document, followWalls(input.document, held))))))))));
+  return pathwaysInStep(input.document, risersInStep(input.document, wallsInStep(input.document, detailsInStep(input.document, setSchedulesInStep(input.document, runsInStep(input.document, linksInStep(input.document, countersInStep(input.document, patchingInStep(input.document, relinkDimensions(input.document, followWalls(input.document, held)))))))))));
 }
 
 /**
@@ -1538,6 +1557,19 @@ function setSchedulesInStep(before: PlotDocument, after: PlotDocument): PlotDocu
   if (after === before || (after.devices === before.devices && after.typicals === before.typicals && after.cableTypes === before.cableTypes && after.stencil === before.stencil && after.sections === before.sections && after.cableRuns === before.cableRuns && after.equipment === before.equipment)) return after;
   const sections = withSetScheduleSheets(after);
   return sections === after.sections ? after : { ...after, sections: sections as PlotDocument["sections"] };
+}
+
+/** A Device deleted, unplaced or moved to another Sheet drops off every Pathway, in the same step (pathways.ts). */
+function pathwaysInStep(before: PlotDocument, after: PlotDocument): PlotDocument {
+  if (after === before || after.devices === before.devices) return after;
+  let changed = false;
+  const sections = after.sections.map((section) => {
+    const sheets = prunePathwayLinks(section.sheets, after.devices);
+    if (!sheets) return section;
+    changed = true;
+    return { ...section, sheets };
+  });
+  return changed ? { ...after, sections: sections as PlotDocument["sections"] } : after;
 }
 
 /**
@@ -1986,6 +2018,20 @@ function applyActionCore(input: {
       const next: Device = view ? { ...rest, view } : rest;
       return withDevices(document, document.devices.map((item, i) => (i === at ? next : item)), input.now);
     }
+    case "setDeviceTag": {
+      const ids = new Set(action.deviceIds);
+      const at = action.at ? parseTagAt(action.at) : undefined;
+      if (action.at && !at) throw new Error("Keep the tag within 6 in of its Device");
+      let changed = false;
+      const devices = document.devices.map((device) => {
+        if (!ids.has(device.id)) return device;
+        const { tagAt: _old, ...rest } = device;
+        if (!at && !device.tagAt) return device;
+        changed = true;
+        return at ? { ...rest, tagAt: at } : rest;
+      });
+      return changed ? withDevices(document, devices, input.now) : document;
+    }
     case "resizeDevice":
       return resizeDeviceActionOn({
         document,
@@ -2072,6 +2118,16 @@ function applyActionCore(input: {
       const out = wrapDrawError(() => drawZoneDividerOn(sheet, document.devices, action));
       const next = updateSheet(document, action.sheetId, out.sheet, input.now);
       return out.devices === document.devices ? next : withDevices(next, out.devices, input.now);
+    }
+    case "drawMatchLine":
+      return withSheetSelection(document, action.sheetId, input.now, (sheet) => ({ sheet: wrapDrawError(() => drawMatchLineOn(sheet, action)) }));
+    case "setMatchLineTarget": {
+      if (action.targetSheetId && !findSheet(document, action.targetSheetId)) {
+        throw new PlotDocumentError("That Sheet is not in this Project");
+      }
+      return withSheetSelection(document, action.sheetId, input.now, (sheet) => ({
+        sheet: wrapDrawError(() => setMatchLineTargetOn(sheet, action.shapeId, action.targetSheetId)),
+      }));
     }
     case "placeSymbol":
       return withSheetSelection(document, action.sheetId, input.now, (sheet) => ({ sheet: wrapDrawError(() => placeSymbolOn(sheet, action)) }));
@@ -2363,6 +2419,11 @@ function applyActionCore(input: {
     case "unlinkDimension":
       return withSheetSelection(document, action.sheetId, input.now, (sheet) => ({
         sheet: wrapDrawError(() => applyDimensionAction(sheet, action)),
+      }));
+    case "drawPathway":
+    case "editPathway":
+      return withSheetSelection(document, action.sheetId, input.now, (sheet) => ({
+        sheet: wrapDrawError(() => applyPathwayAction(sheet, document.devices, action)),
       }));
     case "addLayer":
     case "deleteLayer":
@@ -2748,6 +2809,7 @@ function parseSheet(value: unknown, projectName: string): Sheet {
     markers: Array.isArray(value.markers) ? value.markers.map(parseMarker) : [],
     shapes: parseShapes(value.shapes),
     layerStates: parseSheetLayerStates(value.layerStates),
+    ...pathwaysField(value.pathways),
   });
 }
 

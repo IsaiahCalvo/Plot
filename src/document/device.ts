@@ -107,7 +107,26 @@ export type Device = {
   readonly view?: DeviceView;
   /** The closet he sent this one Device to, over the floor rule (riser decision 4; links/closets.ts). */
   readonly homeClosetId?: string;
+  /**
+   * Where he dragged this Device's tag: its center, in paper inches from the
+   * Device's center. Absent means Plot places it (bubble-place.ts).
+   */
+  readonly tagAt?: DeviceTagAt;
 };
+
+export type DeviceTagAt = { readonly dxIn: number; readonly dyIn: number };
+
+/** A tag is held within this many paper inches of its Device. */
+export const TAG_AT_MAX_IN = 6;
+
+/** A saved tag offset, or none when it is missing, not numbers, or absurd. */
+export function parseTagAt(value: unknown): DeviceTagAt | undefined {
+  if (!isRecord(value)) return undefined;
+  const { dxIn, dyIn } = value;
+  if (typeof dxIn !== "number" || typeof dyIn !== "number" || !Number.isFinite(dxIn) || !Number.isFinite(dyIn)) return undefined;
+  if (Math.abs(dxIn) > TAG_AT_MAX_IN || Math.abs(dyIn) > TAG_AT_MAX_IN) return undefined;
+  return { dxIn, dyIn };
+}
 
 /**
  * Room, model and mounting facts a Schedule row carries (workflow audit 13).
@@ -935,7 +954,13 @@ function parseDevice(value: unknown): Device {
     ...(value.sizeOverride === true ? { sizeOverride: true as const } : {}),
     ...withParsedView(value.view),
     ...(typeof value.homeClosetId === "string" && value.homeClosetId ? { homeClosetId: value.homeClosetId } : {}),
+    ...withParsedTagAt(value.tagAt),
   };
+}
+
+function withParsedTagAt(value: unknown): { tagAt?: DeviceTagAt } {
+  const tagAt = parseTagAt(value);
+  return tagAt ? { tagAt } : {};
 }
 
 function withParsedView(value: unknown): { view?: DeviceView } {

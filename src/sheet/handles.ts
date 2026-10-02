@@ -127,7 +127,7 @@ export function handleAxesOf(id: HandleId): { x: boolean; y: boolean } {
 export type HandleMode = "box" | "ends";
 
 export function handleModeFor(shape: Shape): HandleMode {
-  return shape.geom.kind === "line" || shape.geom.kind === "arrow" || shape.geom.kind === "wall" || shape.geom.kind === "divider" ? "ends" : "box";
+  return shape.geom.kind === "line" || shape.geom.kind === "arrow" || shape.geom.kind === "wall" || shape.geom.kind === "divider" || shape.geom.kind === "matchline" ? "ends" : "box";
 }
 
 /** Spec 5.3 -- the set degrades rather than letting grabbers overlap. */
@@ -211,7 +211,7 @@ export function handlesForShape(input: { shape: Shape; box: Box; zoom: number; b
       ...bend,
     ];
   }
-  if (geom.kind === "wall" || geom.kind === "divider") {
+  if (geom.kind === "wall" || geom.kind === "divider" || geom.kind === "matchline") {
     // A Wall is edited by its two ends; its neighbors follow (wall-actions.ts).
     return [
       { id: "p1", shape: "endpoint", xIn: geom.a.xIn, yIn: geom.a.yIn },

@@ -1,0 +1,324 @@
+import { distance, projectOnSegment, type Point } from "./geom.ts";
+import { LAYER_PATHWAYS } from "./layers.ts";
+import { pageScaleOf } from "./scale.ts";
+import type { Sheet } from "./sheet.ts";
+
+/**
+ * Cable pathways on a plan Sheet: the route a cable takes from its Devices
+ * back to the closet. A Pathway is a polyline in the Viewport's paper inches,
+ * the same space Shapes use, with the Devices it serves. Its length on paper
+ * times the plan's scale gives each Device's cable length for the Schedules.
+ *
+ * Four kinds, in the trade's words: a home run (the cable itself, from the
+ * Devices to the IDF), conduit (with a trade size), J-hooks (with a spacing)
+ * and cable tray (with a width). A home run's last point is the closet end.
+ */
+
+export { LAYER_PATHWAYS };
+
+export type PathwayKind = "homeRun" | "conduit" | "jHooks" | "tray";
+export const PATHWAY_KINDS: readonly PathwayKind[] = ["homeRun", "conduit", "jHooks", "tray"];
+
+export const PATHWAY_WORD: Readonly<Record<PathwayKind, string>> = {
+  homeRun: "Home run",
+  conduit: "Conduit",
+  jHooks: "J-hooks",
+  tray: "Cable tray",
+};
+
+/** Feet of cable left coiled at each end, added to every run. One number for the whole job. */
+export const SLACK_FT = 10;
+export const DEFAULT_JHOOK_SPACING_FT = 4;
+export const DEFAULT_CONDUIT_SIZE = '3/4"';
+export const DEFAULT_TRAY_SIZE = '12"';
+export const DEFAULT_CLOSET = "IDF-1";
+/** A route that passes this close to a Device's glyph, on paper, serves it. */
+export const LINK_REACH_IN = 0.125;
+
+export type Pathway = {
+  readonly id: string;
+  readonly kind: PathwayKind;
+  readonly layerId: string;
+  readonly points: readonly Point[];
+  /** Conduit trade size or tray width, as he types it: 3/4", 12". */
+  readonly size?: string;
+  /** A home run's closet end, IDF-1. */
+  readonly toLabel?: string;
+  /** J-hook spacing in real feet. */
+  readonly spacingFt?: number;
+  readonly deviceIds: readonly string[];
+};
+
+export function isPathwayKind(value: unknown): value is PathwayKind {
+  return typeof value === "string" && (PATHWAY_KINDS as readonly string[]).includes(value);
+}
+
+/** Whether the kind carries a size: conduit and tray do. */
+export function kindHasSize(kind: PathwayKind): boolean {
+  return kind === "conduit" || kind === "tray";
+}
+
+export function defaultSize(kind: PathwayKind): string | undefined {
+  return kind === "conduit" ? DEFAULT_CONDUIT_SIZE : kind === "tray" ? DEFAULT_TRAY_SIZE : undefined;
+}
+
+export function spacingOf(pathway: Pick<Pathway, "spacingFt">): number {
+  const own = pathway.spacingFt;
+  return typeof own === "number" && own > 0 ? own : DEFAULT_JHOOK_SPACING_FT;
+}
+
+/** What the Schedule and the panel call it: Conduit 3/4", Home run to IDF-1. */
+export function pathwayLabel(pathway: Pick<Pathway, "kind" | "size" | "toLabel" | "spacingFt">): string {
+  const word = PATHWAY_WORD[pathway.kind];
+  if (pathway.kind === "homeRun") {
+    const to = pathway.toLabel?.trim();
+    return to ? `${word} to ${to}` : word;
+  }
+  if (pathway.kind === "jHooks") {
+    return `${word} every ${spacingOf(pathway)} ft`;
+  }
+  const size = pathway.size?.trim();
+  return size ? `${word} ${size}` : word;
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+function parsePoint(value: unknown): Point | null {
+  if (!isRecord(value) || typeof value.xIn !== "number" || typeof value.yIn !== "number") return null;
+  return Number.isFinite(value.xIn) && Number.isFinite(value.yIn) ? { xIn: value.xIn, yIn: value.yIn } : null;
+}
+
+function cleanText(value: unknown, max = 40): string | undefined {
+  if (typeof value !== "string") return undefined;
+  const text = value.trim().slice(0, max);
+  return text ? text : undefined;
+}
+
+/** One stored Pathway, or null when it cannot be one. */
+export function parsePathway(value: unknown): Pathway | null {
+  if (!isRecord(value) || typeof value.id !== "string" || !value.id || !isPathwayKind(value.kind)) return null;
+  if (!Array.isArray(value.points)) return null;
+  const points = value.points.map(parsePoint);
+  if (points.length < 2 || points.some((point) => point === null)) return null;
+  const deviceIds = Array.isArray(value.deviceIds) ? [...new Set(value.deviceIds.filter((id): id is string => typeof id === "string" && id.length > 0))] : [];
+  const size = cleanText(value.size);
+  const toLabel = cleanText(value.toLabel);
+  const spacing = typeof value.spacingFt === "number" && Number.isFinite(value.spacingFt) && value.spacingFt > 0 ? value.spacingFt : undefined;
+  return {
+    id: value.id,
+    kind: value.kind,
+    layerId: typeof value.layerId === "string" && value.layerId ? value.layerId : LAYER_PATHWAYS,
+    points: points as Point[],
+    ...(size ? { size } : {}),
+    ...(toLabel ? { toLabel } : {}),
+    ...(spacing ? { spacingFt: spacing } : {}),
+    deviceIds,
+  };
+}
+
+/** A Sheet's Pathways from the .plt. Missing is none; a bad entry is dropped, never the job. */
+export function parsePathways(value: unknown): Pathway[] {
+  if (!Array.isArray(value)) return [];
+  const seen = new Set<string>();
+  const out: Pathway[] = [];
+  for (const item of value) {
+    const pathway = parsePathway(item);
+    if (!pathway || seen.has(pathway.id)) continue;
+    seen.add(pathway.id);
+    out.push(pathway);
+  }
+  return out;
+}
+
+/** The field a parsed Sheet carries: absent when it has none, so old jobs save unchanged. */
+export function pathwaysField(value: unknown): { pathways?: Pathway[] } {
+  const pathways = parsePathways(value);
+  return pathways.length > 0 ? { pathways } : {};
+}
+
+/** The polyline's length on paper, inches. */
+export function polylineLengthIn(points: readonly Point[]): number {
+  let total = 0;
+  for (let i = 1; i < points.length; i += 1) total += distance(points[i - 1]!, points[i]!);
+  return total;
+}
+
+/** The nearest point on the polyline, how far it is, and how far along the line it sits. */
+export function nearestOnPolyline(points: readonly Point[], point: Point): { point: Point; distance: number; alongIn: number } {
+  let best = { point: points[0] ?? point, distance: points[0] ? distance(points[0], point) : Infinity, alongIn: 0 };
+  let along = 0;
+  for (let i = 1; i < points.length; i += 1) {
+    const a = points[i - 1]!;
+    const b = points[i]!;
+    const hit = projectOnSegment(point, a, b);
+    const length = distance(a, b);
+    if (hit.distance < best.distance) best = { point: hit.point, distance: hit.distance, alongIn: along + hit.t * length };
+    along += length;
+  }
+  return best;
+}
+
+/**
+ * The cable's path on paper from a Device to the closet end: straight to where
+ * it meets the route, then along the route to its last point.
+ */
+export function routeLengthIn(points: readonly Point[], device: Point): number {
+  const near = nearestOnPolyline(points, device);
+  return near.distance + Math.max(0, polylineLengthIn(points) - near.alongIn);
+}
+
+/**
+ * Paper inches into feet of cable at the plan's scale (paper inches per real
+ * inch), plus the slack, rounded up to the next foot. No scale, no length.
+ */
+export function cableFeet(paperIn: number, paperInPerWorldIn: number | null, slackFt = SLACK_FT): number | null {
+  if (!paperInPerWorldIn || !(paperInPerWorldIn > 0) || !Number.isFinite(paperIn)) return null;
+  const feet = paperIn / paperInPerWorldIn / 12 + slackFt;
+  // A hair over a whole foot from float noise is still that foot.
+  return Math.max(0, Math.ceil(feet - 1e-9));
+}
+
+/** Real feet along the whole route, rounded to a tenth, for the panel. */
+export function pathwayFeet(points: readonly Point[], paperInPerWorldIn: number | null): number | null {
+  if (!paperInPerWorldIn || !(paperInPerWorldIn > 0)) return null;
+  return Math.round((polylineLengthIn(points) / paperInPerWorldIn / 12) * 10) / 10;
+}
+
+type Box = { readonly xIn: number; readonly yIn: number; readonly widthIn: number; readonly heightIn: number };
+
+function inBox(point: Point, box: Box): boolean {
+  return point.xIn >= box.xIn && point.xIn <= box.xIn + box.widthIn && point.yIn >= box.yIn && point.yIn <= box.yIn + box.heightIn;
+}
+
+function segmentsCross(a: Point, b: Point, c: Point, d: Point): boolean {
+  const side = (p: Point, q: Point, r: Point): number => (q.xIn - p.xIn) * (r.yIn - p.yIn) - (q.yIn - p.yIn) * (r.xIn - p.xIn);
+  const d1 = side(c, d, a);
+  const d2 = side(c, d, b);
+  const d3 = side(a, b, c);
+  const d4 = side(a, b, d);
+  return d1 * d2 <= 0 && d3 * d4 <= 0 && !(d1 === 0 && d2 === 0 && d3 === 0 && d4 === 0);
+}
+
+/** How far a segment comes to a box: zero when it touches or crosses it. */
+export function segmentToBox(a: Point, b: Point, box: Box): number {
+  if (inBox(a, box) || inBox(b, box)) return 0;
+  const corners: Point[] = [
+    { xIn: box.xIn, yIn: box.yIn },
+    { xIn: box.xIn + box.widthIn, yIn: box.yIn },
+    { xIn: box.xIn + box.widthIn, yIn: box.yIn + box.heightIn },
+    { xIn: box.xIn, yIn: box.yIn + box.heightIn },
+  ];
+  for (let i = 0; i < 4; i += 1) {
+    if (segmentsCross(a, b, corners[i]!, corners[(i + 1) % 4]!)) return 0;
+  }
+  const toCorners = Math.min(...corners.map((corner) => projectOnSegment(corner, a, b).distance));
+  const toEdges = Math.min(...[a, b].flatMap((end) => corners.map((corner, i) => projectOnSegment(end, corner, corners[(i + 1) % 4]!).distance)));
+  return Math.min(toCorners, toEdges);
+}
+
+/** How far the route comes to a box, paper inches. */
+export function polylineToBox(points: readonly Point[], box: Box): number {
+  let best = Infinity;
+  for (let i = 1; i < points.length; i += 1) best = Math.min(best, segmentToBox(points[i - 1]!, points[i]!, box));
+  return best;
+}
+
+type PlacedLike = {
+  readonly id: string;
+  readonly placement: { readonly kind: "unplaced" } | { readonly kind: "placed"; readonly sheetId: string; readonly xIn: number; readonly yIn: number; readonly widthIn: number; readonly heightIn: number };
+};
+type SheetLike = { readonly id: string; readonly pathways?: readonly Pathway[]; readonly viewport: Sheet["viewport"] };
+
+function placedOn<T extends PlacedLike>(device: T, sheetId: string): (T["placement"] & { kind: "placed" }) | null {
+  const at = device.placement;
+  return at.kind === "placed" && at.sheetId === sheetId ? (at as T["placement"] & { kind: "placed" }) : null;
+}
+
+/** The Devices on this Sheet whose glyph the route passes within reach of, in Device order. */
+export function devicesNearRoute(points: readonly Point[], devices: readonly PlacedLike[], sheetId: string, reachIn = LINK_REACH_IN): string[] {
+  return devices.flatMap((device) => {
+    const at = placedOn(device, sheetId);
+    if (!at) return [];
+    const box = { xIn: at.xIn - at.widthIn / 2, yIn: at.yIn - at.heightIn / 2, widthIn: at.widthIn, heightIn: at.heightIn };
+    return polylineToBox(points, box) <= reachIn ? [device.id] : [];
+  });
+}
+
+/** The plan's scale, paper inches per real inch, or null when it has none. */
+export function planScaleOf(sheet: Pick<Sheet, "viewport">): number | null {
+  const underlay = sheet.viewport.underlay;
+  return underlay ? (pageScaleOf(underlay)?.paperInPerWorldIn ?? null) : null;
+}
+
+export type DeviceRun = {
+  /** The route the length is measured along: a home run when one serves it. */
+  readonly pathwayId: string;
+  readonly sheetId: string;
+  /** Feet of cable with slack, or null when the plan has no scale. */
+  readonly lengthFt: number | null;
+  /** Every Pathway serving it, in words: Home run to IDF-1, Conduit 3/4". */
+  readonly label: string;
+};
+
+/** One Device's run on its Sheet, or null when no Pathway serves it. */
+export function deviceRunOn(sheet: SheetLike, device: PlacedLike): DeviceRun | null {
+  const at = placedOn(device, sheet.id);
+  if (!at) return null;
+  const serving = (sheet.pathways ?? []).filter((pathway) => pathway.deviceIds.includes(device.id));
+  if (serving.length === 0) return null;
+  const route = serving.find((pathway) => pathway.kind === "homeRun") ?? serving[0]!;
+  const lengthFt = cableFeet(routeLengthIn(route.points, at), planScaleOf(sheet));
+  const label = [...new Set(serving.map(pathwayLabel))].join(", ");
+  return { pathwayId: route.id, sheetId: sheet.id, lengthFt, label };
+}
+
+/** Every served Device's run across the Sheets, by Device id. */
+export function deviceRuns(sheets: readonly SheetLike[], devices: readonly PlacedLike[]): Map<string, DeviceRun> {
+  const runs = new Map<string, DeviceRun>();
+  const byId = new Map(sheets.map((sheet) => [sheet.id, sheet]));
+  for (const device of devices) {
+    if (device.placement.kind !== "placed") continue;
+    const sheet = byId.get(device.placement.sheetId);
+    const run = sheet?.pathways?.length ? deviceRunOn(sheet, device) : null;
+    if (run) runs.set(device.id, run);
+  }
+  return runs;
+}
+
+/** The Schedule's Cable length cell: 142 ft, or blank. */
+export function cableLengthText(run: DeviceRun | undefined | null): string {
+  return run && run.lengthFt !== null ? `${run.lengthFt} ft` : "";
+}
+
+/**
+ * A Pathway only serves Devices placed on its own Sheet: a deleted or moved
+ * Device drops off every route, in the same step. The same Sheets come back
+ * when nothing changed.
+ */
+export function prunePathwayLinks<S extends SheetLike>(sheets: readonly S[], devices: readonly PlacedLike[]): S[] | null {
+  let changed = false;
+  const onSheet = new Map<string, Set<string>>();
+  for (const device of devices) {
+    if (device.placement.kind !== "placed") continue;
+    const set = onSheet.get(device.placement.sheetId) ?? new Set<string>();
+    set.add(device.id);
+    onSheet.set(device.placement.sheetId, set);
+  }
+  const next = sheets.map((sheet) => {
+    if (!sheet.pathways?.length) return sheet;
+    const here = onSheet.get(sheet.id) ?? new Set<string>();
+    let touched = false;
+    const pathways = sheet.pathways.map((pathway) => {
+      const kept = pathway.deviceIds.filter((id) => here.has(id));
+      if (kept.length === pathway.deviceIds.length) return pathway;
+      touched = true;
+      return { ...pathway, deviceIds: kept };
+    });
+    if (!touched) return sheet;
+    changed = true;
+    return { ...sheet, pathways };
+  });
+  return changed ? next : null;
+}

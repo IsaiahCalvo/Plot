@@ -87,11 +87,15 @@ import { validateJobFolderName, validatePlotName } from "./document/names.ts";
 import { plotPathForBoot } from "./document/boot-plot.ts";
 import { cameraFor, bindDesk, layerZoomFor, repaintShapeLayers, stashUnderlayGraphic, updateDeskLive } from "./sheet/desk.ts";
 import { repaintViewCones } from "./sheet/view-cone-layer.ts";
+import { pathwayDrawAction, pathwayDrawnStatus } from "./sheet/pathway-command.ts";
+import { repaintPathways } from "./sheet/pathway-layer.ts";
 import { PX_PER_IN } from "./sheet/camera.ts";
 import { changedSlots, clearDirtySlots, onSlotPatched, patchSlots, splitSlots, type SplitPaint } from "./shell/paint-slots.ts";
 import { layoutDeviceTags } from "./sheet/device-tags.ts";
 import { adoptDeviceLayer, patchDeviceLayer } from "./sheet/device-layer.ts";
 import { paperTagsFor } from "./document/print-devices.ts";
+import { planTextNow } from "./document/plan-text-read.ts";
+import { TAG_AT_MAX_IN } from "./document/device.ts";
 import { renderAppFrameHtml } from "./shell/frame.ts";
 import { keepPanelFocus, panelAction } from "./shell/selection-panel.ts";
 import { wallDrawAction, wallDrawStatus } from "./sheet/wall-tools.ts";
@@ -101,6 +105,7 @@ import { openCommandLine } from "./shell/command-line.ts";
 import { commandById, registerCommand, runCommand } from "./shell/command-registry.ts";
 import { CHROME_SURFACES } from "./shell/layout.ts";
 import { commandPrompt, finishDraw, isDrawTool, resetDrawSession, setSnapping, type DrawCommit, type DeskTool } from "./sheet/draw-ui.ts";
+import { nextMatchTarget } from "./sheet/match-line-panel.ts";
 import { bindAnnotate } from "./sheet/annotate-wire.ts";
 import { selectedNoteOf, syncMarkerNumbers } from "./sheet/notes.ts";
 import { focusNoteRow, installNotesList, keepNoteFocus, notesListActions } from "./sheet/notes-list-bind.ts";
@@ -756,7 +761,7 @@ function patchPaint(app: HTMLElement, paint: SplitPaint): boolean {
   if (names.includes("devices")) {
     // New marks carry no tag layout yet; it is measured once, reads before writes.
     const desk = app.querySelector<HTMLElement>("[data-desk]");
-    if (desk) layoutDeviceTags(desk, paperTagsFor(state.document, sheet));
+    if (desk) layoutDeviceTags(desk, paperTagsFor(state.document, sheet, planTextNow(sheet)));
     syncDeviceTabStop(app);
   }
   refreshScheduleGrid(state.document);
@@ -1225,6 +1230,19 @@ function bind(): void {
       onResizeDevice: (deviceId, widthIn, heightIn) => {
         void resizeDevice(deviceId, widthIn, heightIn);
       },
+      onEditPathway: (pathwayId, patch) => {
+        const sheet = selectedSheet();
+        if (!state.document || !sheet) return;
+        try {
+          // Every frame of the drag writes; the release is the one undo step.
+          dragWrite(`drag:pathway:${pathwayId}`, { type: "editPathway", sheetId: sheet.id, pathwayId, patch }, "Move pathway point");
+          saveSoon("Saved pathway");
+          const now = findSheet(state.document, sheet.id);
+          if (now) repaintPathways({ document: state.document, sheet: now, pxPerIn: PX_PER_IN, zoom: layerZoomFor(now.id) });
+        } catch (error) {
+          setStatus(error instanceof Error ? error.message : "Plot can't move that point", "error");
+        }
+      },
       onTurnCamera: (deviceId, headingDeg) => {
         if (!state.document) return;
         try {
@@ -1239,6 +1257,9 @@ function bind(): void {
       },
       onMoveDevices: (deviceIds, dxIn, dyIn) => {
         void moveDevices(deviceIds, dxIn, dyIn);
+      },
+      onMoveTag: (deviceId, dxIn, dyIn) => {
+        moveTag(deviceId, dxIn, dyIn);
       },
       onResizeBlock: (deviceId, widthIn, heightIn) => {
         void resizeBlock(deviceId, widthIn, heightIn);
@@ -3351,6 +3372,31 @@ async function moveDevices(deviceIds: readonly string[], dxIn: number, dyIn: num
   saveSoon("Saved");
 }
 
+/**
+ * Pin a Device's tag where he dropped it: its laid-out center plus the drag.
+ * The tag stays within 6 in of its Device, so a slip never loses it.
+ */
+function moveTag(deviceId: string, dxIn: number, dyIn: number): void {
+  if (!state.document || !state.selectedSheetId) return;
+  const sheet = findSheet(state.document, state.selectedSheetId);
+  const box = sheet ? paperTagsFor(state.document, sheet, planTextNow(sheet)).get(deviceId)?.box : undefined;
+  if (!box) return;
+  const hold = (value: number): number => Math.round(Math.min(TAG_AT_MAX_IN, Math.max(-TAG_AT_MAX_IN, value)) * 1000) / 1000;
+  const at = { dxIn: hold((box.left + box.right) / 2 + dxIn), dyIn: hold((box.top + box.bottom) / 2 + dyIn) };
+  try {
+    state.document = applyTracked({ document: state.document, action: { type: "setDeviceTag", deviceIds: [deviceId], at } });
+    state.document = applyTracked({
+      document: state.document,
+      action: { type: "selectItems", sheetId: state.selectedSheetId, items: [{ kind: "device" as const, id: deviceId }] },
+    });
+    syncSelectedDevice();
+  } catch (error) {
+    setStatus(error instanceof Error ? error.message : "Plot can't move that tag", "error");
+  }
+  render();
+  saveSoon("Saved");
+}
+
 async function selectItems(items: readonly PickItem[]): Promise<void> {
   if (!state.document || !state.selectedSheetId) {
     return;
@@ -3476,6 +3522,9 @@ function armDeskTool(tool: DeskTool): void {
 }
 
 function toolLabel(tool: DeskTool): string {
+  if (tool === "matchline") {
+    return "Match line · click two points where this plan stops";
+  }
   if (tool === "line") {
     return "Line · click two points · Shift locks 15°";
   }
@@ -3532,11 +3581,19 @@ async function drawCommit(commit: DrawCommit): Promise<void> {
     return;
   }
   try {
-    const action = drawAction(commit, state.selectedSheetId);
+    // A Pathway is not a Shape: it carries its own id, and is picked by it.
+    const pathwayId = commit.type === "drawPathway" ? crypto.randomUUID() : null;
+    const action = commit.type === "drawPathway" ? pathwayDrawAction(commit.points, state.selectedSheetId, pathwayId!) : drawAction(commit, state.selectedSheetId);
     state.document = applyTracked({ document: state.document, action });
     // Rayon leaves what it just drew selected, so the panel shows the new
     // Shape and a Device picked before the draw stops painting blue.
-    const created = findSheet(state.document, state.selectedSheetId)?.shapes.at(-1);
+    const created = pathwayId ? undefined : findSheet(state.document, state.selectedSheetId)?.shapes.at(-1);
+    if (pathwayId) {
+      state.document = applyTracked({
+        document: state.document,
+        action: { type: "selectItems", sheetId: state.selectedSheetId, items: [{ kind: "pathway", id: pathwayId }] },
+      });
+    }
     if (created) {
       state.document = applyTracked({
         document: state.document,
@@ -3553,11 +3610,17 @@ async function drawCommit(commit: DrawCommit): Promise<void> {
       state.tool = "select";
       resetDrawSession();
     }
-    await persistOpen("Saved Shape");
+    await persistOpen(pathwayId ? "Saved pathway" : "Saved Shape");
     if (once && state.tool === "select") {
       resetDrawSession();
     }
-    setStatus(splitZone && splitZone.geom.kind === "zone" ? `Split the Zone. Type a name for ${splitZone.geom.name}` : savedShapeStatus(commit));
+    setStatus(
+      pathwayId
+        ? pathwayDrawnStatus(state.document, state.selectedSheetId, pathwayId)
+        : splitZone && splitZone.geom.kind === "zone"
+          ? `Split the Zone. Type a name for ${splitZone.geom.name}`
+          : savedShapeStatus(commit as ShapeCommit),
+    );
     render();
     if (splitZone) focusZoneName();
     return;
@@ -3577,7 +3640,10 @@ function focusZoneName(): void {
   });
 }
 
-function drawAction(commit: DrawCommit, sheetId: string): PlotAction {
+/** Every draw commit that makes a Shape: all but a Pathway. */
+type ShapeCommit = Exclude<DrawCommit, { readonly type: "drawPathway" }>;
+
+function drawAction(commit: ShapeCommit, sheetId: string): PlotAction {
   if (commit.type === "drawWalls") {
     return wallDrawAction(commit, sheetId, selectedSheet());
   }
@@ -3589,6 +3655,11 @@ function drawAction(commit: DrawCommit, sheetId: string): PlotAction {
   }
   if (commit.type === "drawZoneDivider") {
     return { type: "drawZoneDivider", sheetId, a: commit.a, b: commit.b };
+  }
+  if (commit.type === "drawMatchLine") {
+    // It points at the Sheet picked in the panel, else the next floor plan Sheet.
+    const targetSheetId = state.document ? nextMatchTarget(state.document, sheetId) : null;
+    return { type: "drawMatchLine", sheetId, a: commit.a, b: commit.b, targetSheetId };
   }
   if (commit.type === "drawArrow") {
     return { type: "drawArrow", sheetId, a: commit.a, b: commit.b, stroke: commit.stroke };
@@ -3647,7 +3718,7 @@ function drawAction(commit: DrawCommit, sheetId: string): PlotAction {
   return { type: "drawArc", sheetId, construction: commit.construction, points: commit.points, stroke: commit.stroke };
 }
 
-function savedShapeStatus(commit: DrawCommit): string {
+function savedShapeStatus(commit: ShapeCommit): string {
   if (commit.type === "drawWalls") {
     return wallDrawStatus(commit);
   }
@@ -3659,6 +3730,9 @@ function savedShapeStatus(commit: DrawCommit): string {
   }
   if (commit.type === "drawZoneDivider") {
     return "Drew a Zone divider";
+  }
+  if (commit.type === "drawMatchLine") {
+    return "Drew a match line";
   }
   if (commit.type === "drawArrow") {
     return "Drew an Arrow";

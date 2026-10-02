@@ -1,5 +1,6 @@
 import { selection as pickedNow } from "../shell/contracts.ts";
 import { endMovePlan } from "./move-plan.ts";
+import { noteProjectSheets } from "./match-line-svg.ts";
 import { isTouchMoveArmed } from "./device-drag.ts";
 import { isTextEntryTarget } from "../document/history.ts";
 import { matchesShortcut } from "../shell/keymap.ts";
@@ -74,6 +75,8 @@ import { bindSheetViews, paintSheetViewCrops, renderSheetViewsHtml } from "./she
 import { pickHint, renderPickOverlayHtml, renderResizeHandlesHtml, renderShapeLayerHtml } from "./select-ui.ts";
 import { renderDeviceLayerHtml } from "./stencil.ts";
 import { renderViewConeLayerHtml } from "./view-cone-layer.ts";
+import { renderPathwayLayerHtml } from "./pathway-layer.ts";
+import type { PathwayPatch } from "../document/pathway-actions.ts";
 import { renderPatchingTableSvg } from "./patching-table.ts";
 import { isPatchingSheet as isPatchingOnly } from "../document/patching.ts";
 import { isDetailSheet } from "../document/detail-sheets.ts";
@@ -102,6 +105,7 @@ import { UNDERLAY_FADED_MATRIX } from "../document/underlay-display.ts";
 import { layoutDeviceTags } from "./device-tags.ts";
 import { refreshUnderlayDetail } from "./underlay-detail.ts";
 import { paperTagsFor } from "../document/print-devices.ts";
+import { planTextNow } from "../document/plan-text-read.ts";
 import { reattachTextEditor } from "./text-edit.ts";
 import { createDoubleTapTracker, DOUBLE_TAP_TOUCH_SLOP_PX } from "./double-tap.ts";
 export { underlayPaintKey } from "./underlay-paint-key.ts";
@@ -266,6 +270,8 @@ export function renderDeskRegionHtml(input: DeskRenderInput): string {
   const view = viewportBoxInches(input.sheet);
   const pendingMarker = Boolean(input.pendingMarkerNoteId);
   const tool = input.tool ?? "select";
+  // A match line's label names its target only while that Sheet is in the Project.
+  noteProjectSheets(input.document);
   return `
     <div class="desk-frame">
     <div class="desk" data-desk="sheet" data-sheet-id="${escapeAttr(input.sheet.id)}" data-focus="${input.focus}" data-tool="${tool}" tabindex="0">
@@ -283,6 +289,12 @@ export function renderDeskRegionHtml(input: DeskRenderInput): string {
               ${isSetScheduleSheet(input.sheet) ? renderSetScheduleSheetSvg({ document: input.document, sheet: input.sheet }) : ""}
               <div class="underlay-host" data-underlay-host="true"></div>
               ${slot("cones", renderViewConeLayerHtml({
+                document: input.document,
+                sheet: input.sheet,
+                pxPerIn: PX_PER_IN,
+                zoom: layerZoomFor(input.sheet.id),
+              }))}
+              ${slot("pathways", renderPathwayLayerHtml({
                 document: input.document,
                 sheet: input.sheet,
                 pxPerIn: PX_PER_IN,
@@ -516,9 +528,13 @@ export function bindDesk(input: {
   onGroup?: () => void;
   onUngroup?: () => void;
   onMoveDevices?: (deviceIds: readonly string[], dxIn: number, dyIn: number) => void;
+  /** A Device's tag dragged by this much, paper inches (device-drag.ts). */
+  onMoveTag?: (deviceId: string, dxIn: number, dyIn: number) => void;
   onResizeDevice?: (deviceId: string, widthIn: number, heightIn: number) => void;
   /** The view cone handle turned a camera (view-cone-drag.ts). */
   onTurnCamera?: (deviceId: string, headingDeg: number) => void;
+  /** A Pathway grip moved a point (pathway-drag.ts). */
+  onEditPathway?: (pathwayId: string, patch: PathwayPatch) => void;
   onResizeBlock?: (blockId: string, widthIn: number, heightIn: number) => void;
   onResizeRatio?: (ratio: number) => void;
   onLayerHide?: (layerId: string, hidden: boolean) => void;
@@ -624,7 +640,7 @@ export function bindDesk(input: {
           );
         }
       }
-      if (live.document) layoutDeviceTags(desk, paperTagsFor(live.document, live.sheet));
+      if (live.document) layoutDeviceTags(desk, paperTagsFor(live.document, live.sheet, planTextNow(live.sheet)));
     });
   };
 
@@ -1150,7 +1166,7 @@ export function bindDesk(input: {
   if (typeof document !== "undefined" && document.fonts) {
     void document.fonts.ready.then(() => {
       if (desk.isConnected) {
-        if (live.document) layoutDeviceTags(desk, paperTagsFor(live.document, live.sheet));
+        if (live.document) layoutDeviceTags(desk, paperTagsFor(live.document, live.sheet, planTextNow(live.sheet)));
       }
     });
   }
@@ -1597,6 +1613,10 @@ export function bindDesk(input: {
     }
     if (event.key === "Enter" && !isTextEntryTarget(event.target) && isDrawTool(input.tool ?? "select") && currentDrawSession()) {
       event.preventDefault();
+      // This Enter finishes the draw. Once is back on Select by now, and the
+      // window's Enter would read that as "run the last command again" and
+      // arm the tool he just finished with.
+      event.stopPropagation();
       const commit = finishDraw();
       if (commit) {
         input.onDraw?.(commit);
@@ -1701,6 +1721,7 @@ export function bindDesk(input: {
     onDropShape: input.onDropShape,
     onResizeDevice: input.onResizeDevice,
     onTurnCamera: input.onTurnCamera,
+    onEditPathway: input.onEditPathway,
     onResizeBlock: input.onResizeBlock,
     onResizeRatio: input.onResizeRatio,
     pendingMarkerNoteId: input.pendingMarkerNoteId ?? null,
@@ -1743,6 +1764,7 @@ export function bindDesk(input: {
         zoom: () => camera.zoom * vpCam.zoom,
         enabled: () => (input.tool ?? "select") === "select" && !input.pendingBlockId && !input.pendingMarkerNoteId,
         onMoveDevices: input.onMoveDevices,
+        onMoveTag: input.onMoveTag,
         // The marks stop at the frame's edge while he drags, as the drop will (frame-hold.ts).
         hold: (ids, dxIn, dyIn) => {
           const boxes = (live.document ?? input.document)?.devices.filter((device) => ids.includes(device.id)).flatMap((device) => placedDeviceBox(device) ?? []);
@@ -1876,7 +1898,7 @@ export function bindDesk(input: {
     const underlay = input.sheet?.viewport.underlay ?? null;
     const span = parseTypedLength(distance.value, underlay ? (pageScaleOf(underlay)?.paperInPerWorldIn ?? null) : null);
     if (span === null) {
-      if (distance.value.trim() === "" && (input.tool === "wall" || input.tool === "polyline")) {
+      if (distance.value.trim() === "" && (input.tool === "wall" || input.tool === "polyline" || input.tool === "pathway")) {
         // Rayon: Enter with nothing typed validates the run so far.
         const done = finishDraw();
         if (done) {

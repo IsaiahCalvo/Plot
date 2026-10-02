@@ -12,11 +12,15 @@ export { LAYER_ZONES };
  */
 
 export const ZONE_NAME_MAX = 60;
+/** A room number is a short mark: 104, B-12, 2041A. */
+export const ZONE_NUMBER_MAX = 10;
 
 export type ZoneGeom = {
   readonly kind: "zone";
   readonly points: readonly Point[];
   readonly name: string;
+  /** The architect's room number, shown under the name. Absent when he set none. */
+  readonly number?: string;
 };
 
 /** Shoelace area in paper square inches. */
@@ -94,21 +98,24 @@ export function parseDividerGeom(value: Record<string, unknown>): DividerGeom {
   return { kind: "divider", a: requirePoint(value.a, "Zone divider start"), b: requirePoint(value.b, "Zone divider end") };
 }
 
-/** The Zone a point sits in: the smallest one that holds it, so a room inside a room wins. */
+/**
+ * The room a point sits in, as the schedules' Location reads it: the smallest
+ * Zone that holds it, so a room inside a room wins, named "NAME NUMBER".
+ */
 export function zoneNameAt(shapes: readonly { readonly geom: { readonly kind: string } }[], point: Point): string {
   let best: ZoneGeom | null = null;
   let bestArea = Number.POSITIVE_INFINITY;
   for (const shape of shapes) {
     if (shape.geom.kind !== "zone") continue;
     const zone = shape.geom as ZoneGeom;
-    if (!zone.name || !insideRing(point, zone.points)) continue;
+    if (!zoneRoomLabel(zone) || !insideRing(point, zone.points)) continue;
     const area = ringArea(zone.points);
     if (area < bestArea) {
       best = zone;
       bestArea = area;
     }
   }
-  return best?.name ?? "";
+  return best ? zoneRoomLabel(best) : "";
 }
 
 function insideRing(point: Point, ring: readonly Point[]): boolean {
@@ -127,13 +134,25 @@ export function cleanZoneName(value: string): string {
   return value.replace(/\s+/g, " ").trim().slice(0, ZONE_NAME_MAX);
 }
 
+/** A typed room number, tidied and cut to fit its tag. Empty means none. */
+export function cleanZoneNumber(value: unknown): string {
+  return typeof value === "string" ? value.replace(/\s+/g, " ").trim().slice(0, ZONE_NUMBER_MAX).trim() : "";
+}
+
+/** How the schedules name the room: "OFFICE 104" with a number, the name alone without one. */
+export function zoneRoomLabel(zone: Pick<ZoneGeom, "name" | "number">): string {
+  return [zone.name, zone.number ?? ""].map((part) => part.trim()).filter(Boolean).join(" ");
+}
+
 export function parseZoneGeom(value: Record<string, unknown>): ZoneGeom {
   if (!Array.isArray(value.points) || value.points.length < 3 || value.points.length > MAX_POLY_POINTS) {
     throw new Error("PLT Zone is invalid");
   }
+  const number = cleanZoneNumber(value.number);
   return {
     kind: "zone",
     points: value.points.map((point, index) => requirePoint(point, `Zone point ${index + 1}`)),
     name: typeof value.name === "string" ? cleanZoneName(value.name) : "",
+    ...(number ? { number } : {}),
   };
 }

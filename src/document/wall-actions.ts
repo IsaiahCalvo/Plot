@@ -6,7 +6,9 @@ import type { Sheet } from "./sheet.ts";
 import { JOIN_TOL_IN, pointInRing, zoneRooms, type DividerInput } from "./wall-geometry.ts";
 import {
   clampOpening,
+  cleanDoorNumber,
   DEFAULT_WALL_IN,
+  isDoorKind,
   isOpeningKind,
   LAYER_OPENINGS,
   LAYER_WALLS,
@@ -18,7 +20,7 @@ import {
   type WallFill,
   type WallGeom,
 } from "./walls.ts";
-import { cleanZoneName, LAYER_ZONES, zoneLabelPoint } from "./zones.ts";
+import { cleanZoneName, cleanZoneNumber, LAYER_ZONES, zoneLabelPoint } from "./zones.ts";
 
 /** Walls print a touch heavier than a Line, as a cut wall does on a plan. */
 export const WALL_STROKE_IN = 0.02;
@@ -37,10 +39,11 @@ export type WallEdit =
       readonly side?: 1 | -1;
       readonly hinge?: "start" | "end";
     }
-  | { readonly op: "setOpening"; readonly shapeId: string; readonly openingId: string; readonly patch: Partial<Pick<Opening, "kind" | "offsetIn" | "widthIn" | "side" | "hinge">> }
+  | { readonly op: "setOpening"; readonly shapeId: string; readonly openingId: string; readonly patch: Partial<Pick<Opening, "kind" | "offsetIn" | "widthIn" | "side" | "hinge" | "number">> }
   | { readonly op: "moveOpening"; readonly shapeId: string; readonly openingId: string; readonly toShapeId: string; readonly offsetIn: number }
   | { readonly op: "deleteOpening"; readonly shapeId: string; readonly openingId: string }
-  | { readonly op: "zoneName"; readonly shapeId: string; readonly name: string };
+  | { readonly op: "zoneName"; readonly shapeId: string; readonly name: string }
+  | { readonly op: "zoneNumber"; readonly shapeId: string; readonly number: string };
 
 export function isWall(shape: Shape | undefined): shape is Shape & { readonly geom: WallGeom } {
   return shape?.geom.kind === "wall";
@@ -116,6 +119,16 @@ function requireWidth(widthIn: number, lengthIn: number): number {
   return widthIn;
 }
 
+/**
+ * The door number after an edit: a typed one replaces it (empty clears it),
+ * and a window carries none, so turning a door into a window drops it.
+ */
+function withDoorNumber(opening: Opening, typed: string | undefined): Opening {
+  const { number: was, ...rest } = opening;
+  const number = typed === undefined ? (was ?? "") : cleanDoorNumber(typed);
+  return number && isDoorKind(opening.kind) ? { ...rest, number } : rest;
+}
+
 function editOpenings(sheet: Sheet, edit: WallEdit & { readonly op: "addOpening" | "setOpening" | "moveOpening" | "deleteOpening" }): Sheet {
   refuseLocked(sheet, LAYER_OPENINGS, "Openings");
   if (edit.op === "addOpening") {
@@ -132,14 +145,14 @@ function editOpenings(sheet: Sheet, edit: WallEdit & { readonly op: "addOpening"
   if (edit.op === "setOpening") {
     const patch = edit.patch;
     return changeWall(sheet, edit.shapeId, (geom) =>
-      changeOpening(geom, edit.openingId, (opening) => ({
+      changeOpening(geom, edit.openingId, (opening) => withDoorNumber({
         ...opening,
         ...(patch.kind && isOpeningKind(patch.kind) ? { kind: patch.kind } : {}),
         ...(patch.offsetIn !== undefined && Number.isFinite(patch.offsetIn) ? { offsetIn: patch.offsetIn } : {}),
         ...(patch.side === 1 || patch.side === -1 ? { side: patch.side } : {}),
         ...(patch.hinge === "start" || patch.hinge === "end" ? { hinge: patch.hinge } : {}),
         widthIn: patch.widthIn === undefined ? opening.widthIn : requireWidth(patch.widthIn, wallLength(geom)),
-      })),
+      }, patch.number)),
     );
   }
   if (edit.op === "deleteOpening") {
@@ -161,6 +174,21 @@ function editOpenings(sheet: Sheet, edit: WallEdit & { readonly op: "addOpening"
 export function applyWallEdit(sheet: Sheet, edit: WallEdit): Sheet {
   if (edit.op === "addOpening" || edit.op === "setOpening" || edit.op === "moveOpening" || edit.op === "deleteOpening") {
     return editOpenings(sheet, edit);
+  }
+  if (edit.op === "zoneNumber") {
+    refuseLocked(sheet, LAYER_ZONES, "Zones");
+    if (sheet.shapes.find((shape) => shape.id === edit.shapeId)?.geom.kind !== "zone") {
+      throw new Error("That Zone is not on this Sheet");
+    }
+    const number = cleanZoneNumber(edit.number);
+    return {
+      ...sheet,
+      shapes: sheet.shapes.map((shape) => {
+        if (shape.id !== edit.shapeId || shape.geom.kind !== "zone") return shape;
+        const { number: _was, ...geom } = shape.geom;
+        return { ...shape, geom: number ? { ...geom, number } : geom };
+      }),
+    };
   }
   if (edit.op === "zoneName") {
     refuseLocked(sheet, LAYER_ZONES, "Zones");
