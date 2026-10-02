@@ -1,0 +1,47 @@
+// Live test site entry (npm run site:build): the whole app in the browser,
+// jobs kept in this browser, two made-up sample schools seeded on the first
+// visit. The samples sit beside the page as seed/*.json, so the app's own
+// scripts stay the same size and the samples load only when they are needed.
+import "../styles/app.css";
+import "./demo.css";
+import { installDemoApi } from "./demo-api.ts";
+
+const PREFIX = "plot.site";
+const SAMPLES = [
+  ["Sample School/Sample School.plt", "seed/sample-school.json"],
+  ["Sample Two-Story School/Sample Two-Story School.plt", "seed/sample-two-story.json"],
+] as const;
+
+/** True when this browser has no saved jobs yet (or `?reset` asks to start over). */
+function firstVisit(): boolean {
+  if (new URLSearchParams(window.location.search).has("reset")) return true;
+  try {
+    return localStorage.getItem(`${PREFIX}.plots.v1`) === null;
+  } catch {
+    return true;
+  }
+}
+
+async function loadSamples(): Promise<Record<string, unknown>> {
+  if (!firstVisit()) return {};
+  const seeds: Record<string, unknown> = {};
+  await Promise.all(
+    SAMPLES.map(async ([path, file]) => {
+      try {
+        const response = await fetch(new URL(file, document.baseURI));
+        if (response.ok) seeds[path] = await response.json();
+      } catch {
+        // A sample that will not load is left out; New Project still works.
+      }
+    }),
+  );
+  return seeds;
+}
+
+installDemoApi({
+  seeds: await loadSamples(),
+  open: { jobFolder: "Sample School", openPath: SAMPLES[0][0], selectedSheetId: "B1" },
+  keyPrefix: PREFIX,
+  jobsRoot: "Test site (saved in this browser only)",
+});
+await import("../main.ts");
