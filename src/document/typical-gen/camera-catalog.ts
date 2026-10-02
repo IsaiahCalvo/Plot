@@ -106,7 +106,8 @@ export const MOUNTS: Record<string, Product> = {
   "FA-BRACKET": { maker: "Axis", model: "", what: "Mounting Bracket (included with Camera)", role: "lens", size: { w: 1, h: 1, d: 1 } },
   // Verkada.
   "ACC-MNT-REC-2": mnt("Verkada", "ACC-MNT-REC-2", "Recessed Ceiling Mount", "vkRec", "recessed", 8.3, 3.69),
-  "ACC-MNT-PEND-1": mnt("Verkada", "ACC-MNT-PEND-1", "Pendant Cap Mount", "vkPend", "pendant", 6.1, 1.4),
+  "ACC-MNT-PEND-1": mnt("Verkada", "ACC-MNT-PEND-1", "Pendant Cap Mount", "vkPend", "pendant", 6.1, 1.43),
+  "ACC-MNT-UPEND-1": mnt("Verkada", "ACC-MNT-UPEND-1", "Umbrella Pendant Cap Mount", "vkUPend", "pendant", 6.77, 2.65),
   "ACC-MNT-ARM-1": mnt("Verkada", "ACC-MNT-ARM-1", "Arm Mount", "vkArm", "arm", 9.3, 5.0),
   "ACC-MNT-CORNER-1": mnt("Verkada", "ACC-MNT-CORNER-1", "Corner Mount", "vkCorner", "bracket", 7.9, 7.5),
   // CY53-E on an arm: its own two-camera pendant cap (accessories catalog p.23; ACC-MNT-PEND-1 fits domes and fisheyes, p.16).
@@ -118,6 +119,7 @@ export const MOUNTS: Record<string, Product> = {
   "CP63-CAP": mnt("Verkada", "", "Pendant Cap (included with Camera)", "vkCP63Cap", "pendant", 6.0, 2.75),
   "ACC-MNT-XLARM-1": mnt("Verkada", "ACC-MNT-XLARM-1", "Large Arm Mount", "vkXLArm", "arm", 8.5, 7.2),
   "ACC-MNT-SJBOX-1": mnt("Verkada", "ACC-MNT-SJBOX-1", "Square Junction Box Mount", "vkSJBox", "box", 5.04, 1.57),
+  "ACC-MNT-CJBOX-1": mnt("Verkada", "ACC-MNT-CJBOX-1", "Circle Junction Box Mount", "vkCJBox", "box", 6.1, 1.76),
   // i-PRO.
   "WV-QWL500-W": mnt("i-PRO", "WV-QWL500-W", "Wall Mount Bracket", "iproWallQWL", "arm", 8, 2.8),
   "WV-QCN500-W": mnt("i-PRO", "WV-QCN500-W", "Corner Mount Bracket", "iproCornerQCN", "bracket", 3, 7),

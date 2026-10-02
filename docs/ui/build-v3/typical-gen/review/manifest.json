@@ -1461,7 +1461,7 @@
       "schneider": null,
       "plotSvg": "lib-n12-pole-cat6-plot.svg",
       "plotPng": "lib-n12-pole-cat6-plot.png",
-      "changed": "Generated from Columbia O2's inputs (words, label, surge protector and ground in the box) with Verkada's pendant cap, arm and pole mount; home run A7, outdoor CAT6; a NEMA 4X weatherproof box.",
+      "changed": "Mounts drawn from Verkada's A&E mechanical drawings (pendant cap, corner mount; docs/ui/build-v4/VERKADA-AE.md). Generated from Columbia O2's inputs (words, label, surge protector and ground in the box) with Verkada's pendant cap, arm and pole mount; home run A7, outdoor CAT6; a NEMA 4X weatherproof box.",
       "justified": [
         "No Schneider page carries an outdoor cable code; Columbia's lifted O2 prints A1, so this one is generated (N6 stays the one-to-one copy)."
       ]
@@ -1474,7 +1474,7 @@
       "schneider": null,
       "plotSvg": "lib-n13-pole-fiber-plot.svg",
       "plotPng": "lib-n13-pole-fiber-plot.png",
-      "changed": "N12 on a long run: fiber (N1, LC into the SFP) to an Altronix NetWaySP4BTWPX outdoor PoE switch on its PMK2 pole kit (Isaiah, 2026-10-02), which has its own power supply on 120VAC by the electrician. The NetWay is its own outdoor box, so no NEMA pole box is drawn round it; the surge protector and its ground sit inside the NetWay's box (Isaiah, 2026-10-02).",
+      "changed": "Mounts drawn from Verkada's A&E mechanical drawings (pendant cap, corner mount; docs/ui/build-v4/VERKADA-AE.md). N12 on a long run: fiber (N1, LC into the SFP) to an Altronix NetWaySP4BTWPX outdoor PoE switch on its PMK2 pole kit (Isaiah, 2026-10-02), which has its own power supply on 120VAC by the electrician. The NetWay is its own outdoor box, so no NEMA pole box is drawn round it; the surge protector and its ground sit inside the NetWay's box (Isaiah, 2026-10-02).",
       "justified": [
         "No fiber pole in the four Schneider sets; Verkada's 'Use Verkada Cameras over Fiber' page gives the parts."
       ]
@@ -1644,7 +1644,7 @@
       "schneider": "lib-n4-dome-wall-arm-schneider.png",
       "plotSvg": "lib-n4-dome-wall-arm-plot.svg",
       "plotPng": "lib-n4-dome-wall-arm-plot.png",
-      "changed": "EDC library typical: the Schneider page with only the devices swapped, the mounts joined part to part at the maker's sizes: ACC-MNT-ARM-1 on the stone wall's face, ACC-MNT-PEND-1 on its 1.5 in NPT end, the CD63-E on the cap (Verkada accessories catalog p.6, p.16).",
+      "changed": "Mounts drawn from Verkada's A&E mechanical drawings (pendant cap, corner mount; docs/ui/build-v4/VERKADA-AE.md). EDC library typical: the Schneider page with only the devices swapped, the mounts joined part to part at the maker's sizes: ACC-MNT-ARM-1 on the stone wall's face, ACC-MNT-PEND-1 on its 1.5 in NPT end, the CD63-E on the cap (Verkada accessories catalog p.6, p.16).",
       "justified": []
     },
     {
@@ -1655,7 +1655,7 @@
       "schneider": "lib-n5-dome-corner-schneider.png",
       "plotSvg": "lib-n5-dome-corner-plot.svg",
       "plotPng": "lib-n5-dome-corner-plot.png",
-      "changed": "EDC library typical: the Schneider page with only the devices swapped, the mounts joined part to part at the maker's sizes: ACC-MNT-CORNER-1, then ACC-MNT-ARM-1 on its face plate, ACC-MNT-PEND-1 and the CD63-E (catalog p.6, p.14, p.16). The corner mount takes a fifth key line and bubble.",
+      "changed": "Mounts drawn from Verkada's A&E mechanical drawings (pendant cap, corner mount; docs/ui/build-v4/VERKADA-AE.md). EDC library typical: the Schneider page with only the devices swapped, the mounts joined part to part at the maker's sizes: ACC-MNT-CORNER-1, then ACC-MNT-ARM-1 on its face plate, ACC-MNT-PEND-1 and the CD63-E (catalog p.6, p.14, p.16). The corner mount takes a fifth key line and bubble.",
       "justified": []
     },
     {
@@ -1666,7 +1666,7 @@
       "schneider": "lib-n6-dome-pole-schneider.png",
       "plotSvg": "lib-n6-dome-pole-plot.svg",
       "plotPng": "lib-n6-dome-pole-plot.png",
-      "changed": "EDC library typical: the Schneider page with only the devices swapped, the mounts joined part to part at the maker's sizes: ACC-MNT-POLE-1 at the pole's face, ACC-MNT-ARM-1, ACC-MNT-PEND-1 and the CD63-E; O2's arm underside and pendant canopy lines go with his parts.",
+      "changed": "Mounts drawn from Verkada's A&E mechanical drawings (pendant cap, corner mount; docs/ui/build-v4/VERKADA-AE.md). EDC library typical: the Schneider page with only the devices swapped, the mounts joined part to part at the maker's sizes: ACC-MNT-POLE-1 at the pole's face, ACC-MNT-ARM-1, ACC-MNT-PEND-1 and the CD63-E; O2's arm underside and pendant canopy lines go with his parts.",
       "justified": []
     },
     {
