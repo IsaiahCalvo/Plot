@@ -190,6 +190,20 @@ describe("AV re-audit 3 fixes", () => {
     expect(n).toMatch(/GS\/LS to LS, TRUNK\/STATION to TRUNK/);
     expect(n).toMatch(/GND STRT .* leave it unconnected/);
   });
+  it("V10 rack: the TPU60B at the top with 2 in open below it, the UTI1 at Bogen's size under it; note 7 gives the Tip and Ring polarity", () => {
+    const rects = generateTypical(V10).drawing.prims.flatMap((p) => (p.t === "rect" ? [p] : []));
+    const near = (a: number, b: number) => Math.abs(a - b) < 0.01 / 24;
+    const rack = rects.find((r) => r.tag === "rack")!;
+    const amp = rects.find((r) => r.tag === "part:AMP" && near(r.w, 14.19 / 24))!;
+    const uti = rects.find((r) => r.tag === "part:UTI1" && near(r.w, 12.19 / 24))!;
+    expect(uti && near(uti.h, 5.25 / 24)).toBe(true);
+    // TPU manual p. 5: nothing above the amplifier, at least 2 in below it.
+    expect(amp.y - rack.y).toBeLessThan(1 / 24);
+    expect(rects.filter((r) => r.tag?.startsWith("part:") && r.x >= rack.x && r.x < rack.x + rack.w && r.y + r.h <= amp.y)).toEqual([]);
+    expect(uti.y - (amp.y + amp.h)).toBeGreaterThanOrEqual(2 / 24);
+    expect(uti.y + uti.h).toBeLessThanOrEqual(rack.y + rack.h);
+    expect(V10.notes!.paragraphs[6]).toMatch(/Tip and Ring \(24 VDC\) and have a specific polarity/);
+  });
 });
 
 describe("AV review set", () => {

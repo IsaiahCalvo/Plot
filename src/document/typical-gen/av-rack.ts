@@ -7,7 +7,8 @@ import type { AvView, PartSpec } from "./types.ts";
 
 /**
  * The head-end as a rack elevation, the form Elyon's Rock Center AV set uses
- * (RCH page 15): a 19 in wall-mount rack, a shelf with the UTI1 on it, the TPU60B on its RPK82 rack kit, the receptacle beside the
+ * (RCH page 15): a 19 in wall-mount rack, the TPU60B on its RPK82 rack kit at the top (TPU manual
+ * p. 5), 2" open under it, a shelf with the UTI1 standing on it, the receptacle beside the
  * rack with the amplifier's line cord to it, the field cables leaving the
  * rack top for the ceiling, and floor-to-centre heights of the rack and the
  * receptacle. Equipment too small to hold a bubble inside its outline is
@@ -19,6 +20,8 @@ import type { AvView, PartSpec } from "./types.ts";
 const S = 1 / 24;
 const U = 1.75;
 const TOP_IN = 70;
+/** Clear space under the amplifier, TPU manual p. 5: at least 2" (1 rack space). */
+const AMP_CLEAR_IN = 2;
 
 export function rackView(view: AvView, parts: PartSpec[], aff: Record<string, number>, keys: Map<string, number>, x0: number, top: number): ViewOut {
   const out: Prim[] = [];
@@ -52,18 +55,27 @@ export function rackView(view: AvView, parts: PartSpec[], aff: Record<string, nu
   out.push({ t: "rect", x: rx, y: rTop, w: rw, h: rh, sw: WEIGHT.box, tag: "rack" });
   for (const x of [rx + rail, rx + rw - rail]) out.push({ t: "line", x1: x, y1: rTop, x2: x, y2: rTop + rh, w: WEIGHT.thin, tag: "rackRail" });
   keyLeft(rack, rx, rTop + rh - pt(3));
-  // Top 1U: the patch panel the LAN lands on, with its port row.
-  const panel = parts.find((p) => p.art === "patchPanel");
-  let y = rTop + 0.5 * S;
-  if (panel) {
-    const ph = U * S;
-    out.push({ t: "rect", x: rx + rail, y, w: rw - 2 * rail, h: ph, sw: WEIGHT.box, tag: `part:${panel.id}` });
-    for (let i = 0; i < 12; i++) out.push({ t: "rect", x: rx + rail + 2 * S + i * 1.2 * S, y: y + 0.45 * S, w: 0.8 * S, h: 0.8 * S, sw: WEIGHT.thin, tag: "port" });
-    keyLeft(panel, rx + rail, y + ph / 2);
-    y += ph;
+  // TPU manual 54-5900-01F p. 5: mount the amplifier at the top of the rack so nothing is above it,
+  // with at least 2" (1 rack space) clear below it. So the top 5U is the RPK82 with the TPU60B.
+  const ky = rTop + 0.5 * S;
+  if (amp) {
+    const w = amp.size.w * S;
+    const h = amp.size.h * S;
+    const ax = rx + (rw - w) / 2;
+    const ay = ky + (5 * U * S - h) / 2;
+    out.push({ t: "rect", x: ax, y: ay, w, h, sw: WEIGHT.box, tag: `part:${amp.id}` });
+    key(amp, ax + w / 2, ky + 5 * U * S / 2);
+    if (kit) {
+      // The RPK82's two brackets carry the amplifier between the rails.
+      for (const [bx, bw] of [[rx + rail, ax - rx - rail], [ax + w, rx + rw - rail - ax - w]] as const) out.push({ t: "rect", x: bx, y: ay, w: bw, h, sw: WEIGHT.box, tag: `part:${kit.id}` });
+      keyLeft(kit, rx + rail, ay + h * 0.75);
+    }
   }
-  // Next 2U: the shelf and the interfaces standing on it (V10: the UTI1).
-  const shelfY = y + 2 * U * S;
+  // Then 2" open under the amplifier, then the shelf with the interfaces standing on it (V10: the UTI1,
+  // face out at Bogen's 12-3/16 W x 5-1/4 H, UTI1 manual p. 18, as it hangs on a wall).
+  let y = ky + (amp ? 5 * U * S + AMP_CLEAR_IN * S : 0);
+  const tallest = Math.max(0, ...onShelf.map((p) => p.size.h));
+  const shelfY = y + tallest * S;
   if (shelf) {
     out.push({ t: "rect", x: rx + rail, y: shelfY, w: rw - 2 * rail, h: 0.25 * S, sw: WEIGHT.thin, tag: "shelf" });
     keyLeft(shelf, rx + rail, shelfY + 0.125 * S);
@@ -78,24 +90,20 @@ export function rackView(view: AvView, parts: PartSpec[], aff: Record<string, nu
     else keyLeft(p, sx, shelfY - h / 2);
     sx += w + 1.5 * S;
   }
-  // Next 5U: the RPK82 brackets with the TPU60B between them.
-  const ky = shelfY + 0.25 * S + 0.5 * S;
-  if (amp) {
-    const w = amp.size.w * S;
-    const h = amp.size.h * S;
-    const ax = rx + (rw - w) / 2;
-    const ay = ky + (5 * U * S - h) / 2;
-    out.push({ t: "rect", x: ax, y: ay, w, h, sw: WEIGHT.box, tag: `part:${amp.id}` });
-    key(amp, ax + w / 2, ky + 5 * U * S / 2);
-    if (kit) {
-      // The RPK82's two brackets carry the amplifier between the rails.
-      for (const [bx, bw] of [[rx + rail, ax - rx - rail], [ax + w, rx + rw - rail - ax - w]] as const) out.push({ t: "rect", x: bx, y: ay, w: bw, h, sw: WEIGHT.box, tag: `part:${kit.id}` });
-      keyLeft(kit, rx + rail, ay + h * 0.75);
-    }
+  y = shelfY + (shelf || onShelf.length ? 0.25 * S : 0);
+  // A 1U patch panel, if the rack has one, with its port row.
+  const panel = parts.find((p) => p.art === "patchPanel");
+  if (panel) {
+    const ph = U * S;
+    y += 0.5 * S;
+    out.push({ t: "rect", x: rx + rail, y, w: rw - 2 * rail, h: ph, sw: WEIGHT.box, tag: `part:${panel.id}` });
+    for (let i = 0; i < 12; i++) out.push({ t: "rect", x: rx + rail + 2 * S + i * 1.2 * S, y: y + 0.45 * S, w: 0.8 * S, h: 0.8 * S, sw: WEIGHT.thin, tag: "port" });
+    keyLeft(panel, rx + rail, y + ph / 2);
+    y += ph;
   }
   // Then 1U: the rack power strip every line cord plugs into; its cord to the receptacle beside the rack.
   const strip = parts.find((p) => p.art === "powerStrip");
-  const py = ky + 5 * U * S + 0.5 * S;
+  const py = y + 0.5 * S;
   if (strip) {
     out.push({ t: "rect", x: rx + rail, y: py, w: rw - 2 * rail, h: U * S, sw: WEIGHT.box, tag: `part:${strip.id}` });
     for (let i = 0; i < 6; i++) out.push({ t: "circle", cx: rx + rail + 2.5 * S + i * 2 * S, cy: py + U * S / 2, r: 0.35 * S, sw: WEIGHT.thin, tag: "outlet" });
