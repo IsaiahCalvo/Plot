@@ -1820,6 +1820,41 @@ button.sc-sync:hover > span {
   color: var(--warn);
 }
 
+/* The folded Device rows group opens on the Advanced disclosure's chevron,
+   not the browser's triangle. */
+.print-spec > summary {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-1);
+  list-style: none;
+  cursor: pointer;
+}
+
+.print-spec > summary::-webkit-details-marker {
+  display: none;
+}
+
+.print-spec > summary::before {
+  content: "";
+  flex: none;
+  width: 5px;
+  height: 5px;
+  margin: 0 var(--sp-1) 0 var(--sp-05);
+  border-right: 1.3px solid currentColor;
+  border-bottom: 1.3px solid currentColor;
+  transform: rotate(-45deg);
+}
+
+.print-spec[open] > summary::before {
+  transform: rotate(45deg);
+}
+
+.print-spec > summary:focus-visible {
+  outline: none;
+  border-radius: var(--r-small);
+  box-shadow: var(--focus-ring);
+}
+
 .print-warn .p-link {
   flex: none;
   padding: 0;
