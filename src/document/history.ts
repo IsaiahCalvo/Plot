@@ -1,5 +1,6 @@
 import { applyAction, type PlotAction, type PlotDocument } from "./model.ts";
 import { MANAGE_ACTION_LABELS } from "./manage-actions.ts";
+import { PATHWAY_ACTION_LABELS } from "./pathway-actions.ts";
 import { allSheets, drawingNumber } from "./sheet.ts";
 import { usedRevisions } from "./revisions.ts";
 import { wiringStepName } from "./typical-wiring.ts";
@@ -205,6 +206,7 @@ export function applyBatchWithHistory(input: {
  */
 const LABELS: Record<string, string | null> = {
   ...MANAGE_ACTION_LABELS,
+  ...PATHWAY_ACTION_LABELS,
   // Not steps: selection, view state, and IO.
   clearSelection: null,
   selectItems: null,

@@ -34,6 +34,8 @@ export const LAYER_ZONES = "layer-zones";
  * the cones show and print. Off on every Sheet until he turns it on.
  */
 export const LAYER_VIEW_CONES = "layer-view-cones";
+/** Cable pathways: home runs, conduit, J-hooks and tray (pathways.ts). */
+export const LAYER_PATHWAYS = "layer-pathways";
 
 /** Layers that start hidden on a Sheet, so a new feature changes no drawing until asked for. */
 const HIDDEN_BY_DEFAULT: ReadonlySet<string> = new Set([LAYER_VIEW_CONES]);
@@ -75,6 +77,7 @@ export function defaultLayers(): Layer[] {
     { id: LAYER_OPENINGS, name: "Openings" },
     { id: LAYER_ZONES, name: "Zones" },
     { id: LAYER_VIEW_CONES, name: "View cones" },
+    { id: LAYER_PATHWAYS, name: "Pathways" },
   ];
 }
 
@@ -101,6 +104,7 @@ const LAYER_COLORS: { readonly [layerId: string]: string } = {
   [LAYER_OPENINGS]: "#0f766e",
   [LAYER_ZONES]: "#a16207",
   [LAYER_VIEW_CONES]: "#0891b2",
+  [LAYER_PATHWAYS]: "#ea580c",
 };
 
 export function layerColor(layerId: string, layers?: readonly Layer[]): string {

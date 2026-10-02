@@ -4,6 +4,8 @@ import { withTextBackground, type TextBackground } from "./text-background.ts";
 import { validatePlotName } from "./names.ts";
 import { applyDimensionAction, type DimensionAction } from "./dimension-actions.ts";
 import { applyLayerAction, type LayerAction } from "./layer-actions.ts";
+import { applyPathwayAction, deletePathwayOn, type PathwayAction } from "./pathway-actions.ts";
+import { pathwaysField, prunePathwayLinks } from "./pathways.ts";
 import { renumberDevicesOn, type RenumberAction } from "./renumber.ts";
 import { applySheetAction, nextFreeSheetId, type SheetAction } from "./sheet-actions.ts";
 import { applyManageSheetAction, placeUnplacedDeviceOn, type ManageAction } from "./manage-actions.ts";
@@ -533,6 +535,7 @@ export type PlotAction =
   | { readonly type: "setPatchingTableStyle"; readonly style: Partial<PatchingTableStyle> }
   | { readonly type: "issueSet"; readonly scope?: PrintScope }
   | DimensionAction
+  | PathwayAction
   | TypicalAction
   | LayerAction
   | RenumberAction
@@ -999,6 +1002,9 @@ function layerIdOfItem(document: PlotDocument, sheet: Sheet, item: PickItem): st
   if (item.kind === "note") {
     return sheet.notes?.layerId ?? null;
   }
+  if (item.kind === "pathway") {
+    return sheet.pathways?.find((pathway) => pathway.id === item.id)?.layerId ?? null;
+  }
   return sheet.markers.find((marker) => marker.id === item.id)?.layerId ?? null;
 }
 
@@ -1058,6 +1064,12 @@ function deleteSelectionOn(input: {
   for (const item of items) {
     if (item.kind === "shape" && currentSheet.shapes.some((shape) => shape.id === item.id)) {
       currentSheet = wrapSelectError(() => deleteShapeOn(currentSheet, item.id));
+      next = updateSheet(next, sheetId, currentSheet, input.now);
+    }
+  }
+  for (const item of items) {
+    if (item.kind === "pathway" && currentSheet.pathways?.some((pathway) => pathway.id === item.id)) {
+      currentSheet = wrapSelectError(() => deletePathwayOn(currentSheet, item.id));
       next = updateSheet(next, sheetId, currentSheet, input.now);
     }
   }
@@ -1461,7 +1473,20 @@ export function applyAction(input: { document: PlotDocument; action: PlotAction;
   const core = withTagCounters(input.document.tagCounters, () => applyActionCore(input));
   const mode = holdModeFor(input.action);
   const held = mode && core !== input.document ? holdTouched(input.document, core, mode.sheetId, mode.mode) : core;
-  return detailsInStep(input.document, linksInStep(input.document, countersInStep(input.document, patchingInStep(input.document, relinkDimensions(input.document, followWalls(input.document, held))))));
+  return pathwaysInStep(input.document, detailsInStep(input.document, linksInStep(input.document, countersInStep(input.document, patchingInStep(input.document, relinkDimensions(input.document, followWalls(input.document, held)))))));
+}
+
+/** A Device deleted, unplaced or moved to another Sheet drops off every Pathway, in the same step (pathways.ts). */
+function pathwaysInStep(before: PlotDocument, after: PlotDocument): PlotDocument {
+  if (after === before || after.devices === before.devices) return after;
+  let changed = false;
+  const sections = after.sections.map((section) => {
+    const sheets = prunePathwayLinks(section.sheets, after.devices);
+    if (!sheets) return section;
+    changed = true;
+    return { ...section, sheets };
+  });
+  return changed ? { ...after, sections: sections as PlotDocument["sections"] } : after;
 }
 
 /**
@@ -2245,6 +2270,11 @@ function applyActionCore(input: {
       return withSheetSelection(document, action.sheetId, input.now, (sheet) => ({
         sheet: wrapDrawError(() => applyDimensionAction(sheet, action)),
       }));
+    case "drawPathway":
+    case "editPathway":
+      return withSheetSelection(document, action.sheetId, input.now, (sheet) => ({
+        sheet: wrapDrawError(() => applyPathwayAction(sheet, document.devices, action)),
+      }));
     case "addLayer":
     case "deleteLayer":
     case "moveLayer":
@@ -2628,6 +2658,7 @@ function parseSheet(value: unknown, projectName: string): Sheet {
     markers: Array.isArray(value.markers) ? value.markers.map(parseMarker) : [],
     shapes: parseShapes(value.shapes),
     layerStates: parseSheetLayerStates(value.layerStates),
+    ...pathwaysField(value.pathways),
   });
 }
 
