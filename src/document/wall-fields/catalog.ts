@@ -63,6 +63,12 @@ export const GEAR: Readonly<Record<string, Equipment>> = {
   PP6: rackItem("PP6", "patchPanel", "Patch Panel, 24P, CAT6", "Panduit", "Mini-Com Patch Panel 24-Port with CAT6 Jacks", "CPP24FMWBLY + CJ688TGBL", 1, { art: "vendor:panduit/CPP24FMWBLY:front" }),
   PP6A: rackItem("PP6A", "patchPanel", "Patch Panel, 24P, CAT6A", "Panduit", "Mini-Com Patch Panel 24-Port with CAT6A Jacks", "CPP24FMWBLY + CJ6X88TGBL", 1, { art: "vendor:panduit/CPP24FMWBLY:front" }),
   SW48: rackItem("SW48", "networkSwitch", "PoE Switch, 48P", "HPE Aruba", "CX 6100 48G Class4 PoE 4SFP+ 370W Switch", "JL675A", 1, { amps: 3.5, art: "vendor:hpe-aruba/JL675A:front" }),
+  // Cisco Meraki, when he picks Meraki for a closet: the MS130 line, which replaced the MS120 and MS125 (end of sale
+  // 2025-03-28). Meraki MS130 datasheet: 48P 1.73 x 17.32 x 13.4 in, 1U, 803 W max (6.7 A), 740 W PoE; 24P
+  // 1.73 x 17.32 x 10 in, 406 W max (3.4 A), 370 W PoE. Meraki's own Visio set (vendor-art/meraki.json, 2019) has no
+  // MS130 face, so the bar draws the MS120-48FP and MS120-24P faces: the same 1U 48 (or 24) RJ45 plus 4 SFP layout.
+  SW48M: rackItem("SW48M", "networkSwitch", "PoE Switch, 48P", "Cisco Meraki", "MS130 48-Port PoE+ 4SFP 740W Cloud Managed Switch", "MS130-48P", 1, { amps: 6.7, art: "vendor:meraki/MS120-48FP:front" }),
+  SW24M: rackItem("SW24M", "networkSwitch", "PoE Switch, 24P", "Cisco Meraki", "MS130 24-Port PoE+ 4SFP 370W Cloud Managed Switch", "MS130-24P", 1, { amps: 3.4, art: "vendor:meraki/MS120-24P:front" }),
   HCM: rackItem("HCM", "cableManager", "Cable Manager", "Panduit", "2RU Horizontal Cable Manager", "NM2", 2, { art: "vendor:panduit/NM2:front" }),
   FE: rackItem("FE", "fiberEnclosure", "Fiber Enclosure", "Leviton", "Opt-X UHDX 1RU Fiber Enclosure", "5R1UD-S12", 1, { art: "vendor:leviton/5R1UD-S12:front" }),
   PDU: rackItem("PDU", "pdu", "PDU", "APC", "Basic Rack PDU 1U, 120V 15A, (10) 5-15R", "AP9562", 1),
@@ -75,5 +81,19 @@ export const RACKS = [GEAR.RACK12!, GEAR.RACK18!, GEAR.RACK40!, GEAR.RACK45!];
 
 /** The rack he picks for a closet: Plot sizes it (12U, else 18U), a set size, or the existing rack, by others. */
 export type RackChoice = "auto" | "6" | "12" | "18" | "existing";
+
+/** Who makes a closet's switches: HPE Aruba (EDC's default) or Cisco Meraki. */
+export type SwitchMaker = "aruba" | "meraki";
+export const SWITCH_MAKERS: readonly SwitchMaker[] = ["aruba", "meraki"];
+
+/**
+ * The switch for one rack slot. Aruba is always the 48-port JL675A, as before.
+ * Meraki is the 48-port MS130-48P, or the 24-port MS130-24P when the switch
+ * lands 18 drops or fewer (a quarter of its ports kept spare).
+ */
+export function switchFor(maker: SwitchMaker | undefined, drops: number): Equipment {
+  if (maker !== "meraki") return GEAR.SW48!;
+  return drops <= 18 ? GEAR.SW24M! : GEAR.SW48M!;
+}
 
 export const RACK_BY_CHOICE: Readonly<Record<"6" | "12" | "18", Equipment>> = { "6": GEAR.RACK6!, "12": GEAR.RACK12!, "18": GEAR.RACK18! };

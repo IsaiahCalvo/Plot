@@ -29,6 +29,8 @@ export type ClosetSetting = {
   readonly network?: NetworkBy;
   /** The rack: Plot sizes it (missing or "auto": EDC's 12U, else 18U), a set size, or the existing rack, by others. */
   readonly rack?: import("./catalog.ts").RackChoice;
+  /** Who makes the switches: HPE Aruba (missing) or Cisco Meraki. */
+  readonly switchMaker?: import("./catalog.ts").SwitchMaker;
 };
 
 /**

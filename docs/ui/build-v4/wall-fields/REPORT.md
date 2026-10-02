@@ -11,6 +11,7 @@ Section G now builds itself from the job: per closet, a wall layout and a rack e
   - An Altronix AL600ULACM per 8 locks on a supply; a LifeSafety Power enclosure for non-Verkada doors.
   - Patch panels and switches from the drops, ACP drops included, 24-port panels around 48-port switches.
   - The smallest Chatsworth wall rack that fits (12U, 20U, 40U), else a 45U floor rack.
+  - Switch maker per closet (2026-10-02): HPE Aruba CX 6100 JL675A by default, or Cisco Meraki: MS130-48P, or MS130-24P when a switch lands 18 drops or fewer. Meraki's Visio set has no MS130 face, so the rack draws the MS120-48FP and MS120-24P faces (same 1U layout); the key and parts list name the MS130. Closet card "Switches", or `plot closet wall <job> <closet> --switches meraki`.
 - **Rack elevation:** the U1 rack's drawer; plain labeled bars unless the vendor art is loaded.
 - **Existing closets** print "Existing conditions, field verify" with only EDC's gear, its size and amps.
 - **Double-click a column** to set the wall and who furnishes the network gear. Edits undo and save.

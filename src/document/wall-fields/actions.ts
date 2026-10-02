@@ -1,5 +1,5 @@
 import { closetKeyOf, type ClosetSetting, type NetworkBy, type WallKind } from "./closets.ts";
-import type { RackChoice } from "./catalog.ts";
+import { SWITCH_MAKERS, type RackChoice, type SwitchMaker } from "./catalog.ts";
 
 /**
  * His closet edits for the wall fields: an existing wall nobody has measured
@@ -11,7 +11,7 @@ import type { RackChoice } from "./catalog.ts";
  * branch's own setDeviceCloset and setFloorCloset were folded into those.
  */
 
-export type ClosetSettingAction = { readonly type: "setClosetSetting"; readonly closetKey: string; readonly wall?: WallKind; readonly network?: NetworkBy; readonly rack?: RackChoice };
+export type ClosetSettingAction = { readonly type: "setClosetSetting"; readonly closetKey: string; readonly wall?: WallKind; readonly network?: NetworkBy; readonly rack?: RackChoice; readonly switchMaker?: SwitchMaker };
 
 export const CLOSET_SETTING_ACTION_TYPES: readonly ClosetSettingAction["type"][] = ["setClosetSetting"];
 
@@ -32,6 +32,7 @@ export function applyClosetSettingAction(settings: readonly ClosetSetting[] | un
     ...(action.wall && WALLS.includes(action.wall) ? { wall: action.wall } : {}),
     ...(action.network && NETWORKS.includes(action.network) ? { network: action.network } : {}),
     ...(action.rack && RACK_CHOICES.includes(action.rack) ? { rack: action.rack } : {}),
+    ...(action.switchMaker && SWITCH_MAKERS.includes(action.switchMaker) ? { switchMaker: action.switchMaker } : {}),
   };
   return [...list.filter((s) => s.key !== key), next];
 }
@@ -42,7 +43,7 @@ export function parseClosetSettings(value: unknown): readonly ClosetSetting[] | 
   const settings = value.flatMap((s): ClosetSetting[] => {
     if (!s || typeof s !== "object" || typeof (s as ClosetSetting).key !== "string") return [];
     const one = s as ClosetSetting;
-    return [{ key: one.key, ...(WALLS.includes(one.wall!) ? { wall: one.wall } : {}), ...(NETWORKS.includes(one.network!) ? { network: one.network } : {}), ...(RACK_CHOICES.includes(one.rack!) ? { rack: one.rack } : {}) }];
+    return [{ key: one.key, ...(WALLS.includes(one.wall!) ? { wall: one.wall } : {}), ...(NETWORKS.includes(one.network!) ? { network: one.network } : {}), ...(RACK_CHOICES.includes(one.rack!) ? { rack: one.rack } : {}), ...(SWITCH_MAKERS.includes(one.switchMaker!) ? { switchMaker: one.switchMaker } : {}) }];
   });
   return settings.length ? settings : undefined;
 }

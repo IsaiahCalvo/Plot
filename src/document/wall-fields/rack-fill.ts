@@ -1,5 +1,5 @@
 import type { Device } from "../device.ts";
-import { GEAR, PORTS_PER_PANEL, PORTS_PER_SWITCH, RACK_BY_CHOICE, RACKS, type Equipment, type RackChoice } from "./catalog.ts";
+import { GEAR, PORTS_PER_PANEL, PORTS_PER_SWITCH, RACK_BY_CHOICE, RACKS, switchFor, type Equipment, type RackChoice, type SwitchMaker } from "./catalog.ts";
 import type { Closet } from "./closets.ts";
 import { rackSpare, switchCount } from "../gear-model/rules.ts";
 import type { GearItem, Landing } from "./gear.ts";
@@ -31,6 +31,8 @@ export type RackInput = {
   readonly byOthers: boolean;
   /** His rack pick for the closet; missing is auto. */
   readonly choice?: RackChoice;
+  /** His switch maker for the closet; missing is HPE Aruba. */
+  readonly switchMaker?: SwitchMaker;
 };
 
 export type RackOut = { readonly frame: GearItem; readonly items: readonly GearItem[]; readonly onWall: boolean; readonly warning?: string };
@@ -63,7 +65,7 @@ export function rackFor(input: RackInput): RackOut | null {
   for (let s = 0; s < needed; s += 1) {
     const plan = input.switches[s];
     const lands = all.slice(s * PORTS_PER_SWITCH, (s + 1) * PORTS_PER_SWITCH).map((d, k) => landing(d, "", d.typedSwitch ?? `Port ${k + 1}`));
-    switches.push(make(GEAR.SW48!, `sw${s + 1}`, plan?.name ?? `SW-${s + 1}`, others, lands, plan?.id));
+    switches.push(make(switchFor(input.switchMaker, lands.length),`sw${s + 1}`, plan?.name ?? `SW-${s + 1}`, others, lands, plan?.id));
   }
   // Top to bottom.
   const top: GearItem[] = [];

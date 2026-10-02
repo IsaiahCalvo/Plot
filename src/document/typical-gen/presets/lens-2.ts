@@ -24,11 +24,30 @@ function block(pairs: readonly { pair: number; words: string; roles: readonly [T
   };
 }
 
+/**
+ * The LENS-2 cabinet's boards as EDC's demo wall has them (lens-demo-wall.md
+ * 1.1 and 4.3, photos 06, 26, 60): the AL1012ULXB supply top left on the TED1
+ * plate, the 50-pair 66 block full height at the right, the DNA-510 announcer
+ * and K-202-DVA dialer side by side, the LENS-2 Rev 3 logic board with its two
+ * time delay relay cards (TDR1, TDR2), and the 6-way fuse block at the floor.
+ * Sizes are read off the photos against the TED1 plate. Each detail draws its
+ * own parts bold, the rest thin.
+ */
+function lens2Layout(bold: "BLK" | "DNA") {
+  const b = (id: "BLK" | "DNA", words: string, w: number, h: number) => (bold === id ? { part: id, words, w, h } : { words, w, h });
+  return [
+    [{ words: "AL1012ULXB", w: 9, h: 4.5 }, b("BLK", "66 Block", 3, 10)],
+    [b("DNA", "DNA-510", 6, 4), { words: "K-202-DVA", w: 6, h: 4.5 }],
+    [{ words: "LENS-2 Rev 3", w: 9, h: 6 }, { words: "TDR1", w: 1.5, h: 3 }, { words: "TDR2", w: 1.5, h: 3 }, { words: "Fuse Block", w: 4.5, h: 2.5 }],
+  ];
+}
+const LENS2_VIEW = { mount: "cabinet" as const, caption: "LENS-2 Controller - Front Elevation, Door Removed", widthIn: 60, parts: ["CAB"] };
+
 export const LENS_X10: TypicalSpec = landed({
   code: "X10",
   title: "LENS Type X10 Detail",
   font: "arial",
-  context: { kind: "av", ...ROOM, views: [{ mount: "wall", caption: "Recessed Wall Mounted - Interior", widthIn: 48 }], cableCallout: ["22/4 Cable (S2)", "thru J-hooks or 3/4\" conduit"] },
+  context: { kind: "av", ...ROOM, views: [{ mount: "wall", caption: "Recessed Wall Mounted - Interior", widthIn: 48 }, { ...LENS2_VIEW, layout: lens2Layout("BLK") }], cableCallout: ["22/4 Cable (S2)", "thru J-hooks or 3/4\" conduit"] },
   deviceOrder: ["LDS", "BLK"],
   parts: [STOPPER, BUTTON_BOX_BACK, LENS2_CAB, block([{ pair: 26, words: "LD BUTTON", roles: ["signal", "signal"] }, { pair: 27, words: "LD POWER", roles: ["source+", "source-"] }])],
   cables: [cable("S2", "S2", ["Red", "White", "Green", "Black"], { label: "LDS-xx-yy" })],
@@ -50,7 +69,7 @@ export const LENS_X11: TypicalSpec = landed({
   code: "X11",
   title: "LENS Type X11 Detail",
   font: "arial",
-  context: { kind: "av", ...ROOM, views: [{ mount: "wall", caption: "Surface Wall Mounted - Interior", widthIn: 48 }], cableCallout: ["18/2 Cable (S1)", "thru J-hooks or 3/4\" conduit"] },
+  context: { kind: "av", ...ROOM, views: [{ mount: "wall", caption: "Surface Wall Mounted - Interior", widthIn: 48 }, { ...LENS2_VIEW, layout: lens2Layout("BLK") }], cableCallout: ["18/2 Cable (S1)", "thru J-hooks or 3/4\" conduit"] },
   deviceOrder: ["STB", "BLK"],
   parts: [strobe(false), STROBE_BOX(false), LENS2_CAB, block([{ pair: 37, words: "STROBES A", roles: ["source+", "source-"] }])],
   cables: [cable("S1", "S1", ["Red", "Black"], { label: "ST-I-xx-yy" })],
@@ -83,7 +102,7 @@ export const LENS_X12: TypicalSpec = landed({
   code: "X12",
   title: "LENS Type X12 Detail",
   font: "arial",
-  context: { kind: "av", ...ROOM, views: [{ mount: "backboard", caption: "LENS-2 Controller - Backboard Elevation", widthIn: 60 }] },
+  context: { kind: "av", ...ROOM, views: [{ ...LENS2_VIEW, layout: lens2Layout("DNA") }] },
   deviceOrder: ["DNA"],
   parts: [LENS2_CAB_KEYED, DNA510],
   cables: [

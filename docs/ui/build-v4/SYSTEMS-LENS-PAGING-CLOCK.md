@@ -14,7 +14,7 @@ Plot now draws EDC's three school systems end to end: parts, cable codes, plan s
 | Typicals | LENS X1–X12 `typical-gen/presets/lens-*.ts`; paging V11–V17 `av-nyquist*.ts`, `av-legacy.ts`; clocks Z1–Z8 `clock*.ts`; library `typicals-builtin-systems.ts`, `typicals-builtin-av.ts` |
 | Plan symbols and Blocks | `device.ts` (Categories LENS IP, LENS, Clocks IP, Clocks), `sheet/figures.ts` (lockdown, strobe, buttonBox, lensPanel, sign, eight clock figures) |
 | Cable codes | `cable-types.ts`, `docs/spec/v2/cable-codes.md`: S1–S4 (LENS), U1 18/2, U1H, U4 shielded, U5, Y1–Y2 (clocks) |
-| Review images | `docs/ui/build-v3/typical-gen/review/lib-x*-lens-plot.png`, `lib-v1[1-7]-paging-plot.png`, `lib-z*-clock-plot.png`; `scripts/typical-gen/review-systems.mjs`. X7–X9 and V17 draw the cabinet from the front with its boards (`typical-gen/av-cabinet.ts`); Z3 draws the SAG-1200 guard |
+| Review images | `docs/ui/build-v3/typical-gen/review/lib-x*-lens-plot.png`, `lib-v1[1-7]-paging-plot.png`, `lib-z*-clock-plot.png`; `scripts/typical-gen/review-systems.mjs`. X7–X12 and V17 draw the cabinet from the front with its boards (`typical-gen/av-cabinet.ts`); X10–X12 show the LENS-2 cabinet (AL1012ULXB, 66 block, DNA-510, K-202-DVA, LENS-2 board with TDR1 and TDR2, fuse block) beside the field device; Z3 draws the SAG-1200 guard |
 
 ## LENS (family X, section X)
 

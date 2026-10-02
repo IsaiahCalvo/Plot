@@ -1804,7 +1804,7 @@
       "schneider": null,
       "plotSvg": "lib-x7-lens-plot.svg",
       "plotPng": "lib-x7-lens-plot.png",
-      "changed": "Head-end view redrawn 2026-10-02: the LENS IP cabinet from the front, door removed, with every board as EDC's demo wall has it (supply, fuse block, Fusion server, two I/O modules, dialer, battery); this detail's parts bold, the rest thin. EDC library typical built from lens-design.md section 7 (T7): the wall or backboard view, the key list, operation and notes, and the wiring terminal to terminal with the makers' printed terminal names. Field cables land on the cabinet's terminal strip; short \"In Cabinet\" wires carry each conductor to its board. The 12 VDC barrel cord now runs down onto the fuse block's V4+ terminal (audit 2, 2026-10-02).",
+      "changed": "Head-end view redrawn 2026-10-02: the LENS IP cabinet from the front, door removed, with every board as EDC's demo wall has it (supply, fuse block, Fusion server, two I/O modules, dialer, battery); this detail's parts bold, the rest thin. EDC library typical built from lens-design.md section 7 (T7): the wall or backboard view, the key list, operation and notes, and the wiring terminal to terminal with the makers' printed terminal names. Field cables land on the cabinet's terminal strip; short \"In Cabinet\" wires carry each conductor to its board. The LENS IP cabinet is drawn from the front, door off, with its boards (lens-demo-wall.md 1.3); this detail's parts bold. The 12 VDC barrel cord now runs down onto the fuse block's V4+ terminal (audit 2, 2026-10-02).",
       "justified": [
         "No Schneider counterpart: no LENS in the four Schneider sets. Sources: docs/reference/lens-design.md and lens-demo-wall.md (EDC's demo wall)."
       ]
@@ -1817,7 +1817,7 @@
       "schneider": null,
       "plotSvg": "lib-x8-lens-plot.svg",
       "plotPng": "lib-x8-lens-plot.png",
-      "changed": "Head-end view redrawn 2026-10-02: the LENS IP cabinet from the front with its boards, this detail's I/O module bold, and the EverAlert Integrator beside the cabinet. EDC library typical built from lens-design.md section 7 (T8): the wall or backboard view, the key list, operation and notes, and the wiring terminal to terminal with the makers' printed terminal names. Field cables land on the cabinet's terminal strip; short \"In Cabinet\" wires carry each conductor to its board.",
+      "changed": "Head-end view redrawn 2026-10-02: the LENS IP cabinet from the front with its boards, this detail's I/O module bold, and the EverAlert Integrator beside the cabinet. EDC library typical built from lens-design.md section 7 (T8): the wall or backboard view, the key list, operation and notes, and the wiring terminal to terminal with the makers' printed terminal names. Field cables land on the cabinet's terminal strip; short \"In Cabinet\" wires carry each conductor to its board. The LENS IP cabinet is drawn from the front, door off, with its boards (lens-demo-wall.md 1.3); this detail's parts bold.",
       "justified": [
         "No Schneider counterpart: no LENS in the four Schneider sets. Sources: docs/reference/lens-design.md and lens-demo-wall.md (EDC's demo wall)."
       ]
@@ -1830,7 +1830,7 @@
       "schneider": null,
       "plotSvg": "lib-x9-lens-plot.svg",
       "plotPng": "lib-x9-lens-plot.png",
-      "changed": "Head-end view redrawn 2026-10-02: the LENS IP cabinet from the front with its boards, the AL400ULXB2 and the I/O module it supervises bold. EDC library typical built from lens-design.md section 7 (T9): the wall or backboard view, the key list, operation and notes, and the wiring terminal to terminal with the makers' printed terminal names. Field cables land on the cabinet's terminal strip; short \"In Cabinet\" wires carry each conductor to its board.",
+      "changed": "Head-end view redrawn 2026-10-02: the LENS IP cabinet from the front with its boards, the AL400ULXB2 and the I/O module it supervises bold. EDC library typical built from lens-design.md section 7 (T9): the wall or backboard view, the key list, operation and notes, and the wiring terminal to terminal with the makers' printed terminal names. Field cables land on the cabinet's terminal strip; short \"In Cabinet\" wires carry each conductor to its board. The LENS IP cabinet is drawn from the front, door off, with its boards (lens-demo-wall.md 1.3); this detail's parts bold.",
       "justified": [
         "No Schneider counterpart: no LENS in the four Schneider sets. Sources: docs/reference/lens-design.md and lens-demo-wall.md (EDC's demo wall)."
       ]
@@ -1843,7 +1843,7 @@
       "schneider": null,
       "plotSvg": "lib-x10-lens-plot.svg",
       "plotPng": "lib-x10-lens-plot.png",
-      "changed": "EDC library typical built from lens-design.md section 7 (T10): the wall or backboard view, the key list, operation and notes, and the wiring terminal to terminal with the makers' printed terminal names. Field cables land on the cabinet's terminal strip; short \"In Cabinet\" wires carry each conductor to its board.",
+      "changed": "EDC library typical built from lens-design.md section 7 (T10): the wall or backboard view, the key list, operation and notes, and the wiring terminal to terminal with the makers' printed terminal names. Field cables land on the cabinet's terminal strip; short \"In Cabinet\" wires carry each conductor to its board. The LENS-2 cabinet is drawn from the front, door off, with its boards as EDC's demo wall has them (lens-demo-wall.md 1.1 and 4.3): AL1012ULXB, 66 block, DNA-510, K-202-DVA, LENS-2 Rev 3 with TDR1 and TDR2, fuse block; this detail's part bold.",
       "justified": [
         "No Schneider counterpart: no LENS in the four Schneider sets. Sources: docs/reference/lens-design.md and lens-demo-wall.md (EDC's demo wall)."
       ]
@@ -1856,7 +1856,7 @@
       "schneider": null,
       "plotSvg": "lib-x11-lens-plot.svg",
       "plotPng": "lib-x11-lens-plot.png",
-      "changed": "EDC library typical built from lens-design.md section 7 (T11): the wall or backboard view, the key list, operation and notes, and the wiring terminal to terminal with the makers' printed terminal names. Field cables land on the cabinet's terminal strip; short \"In Cabinet\" wires carry each conductor to its board.",
+      "changed": "EDC library typical built from lens-design.md section 7 (T11): the wall or backboard view, the key list, operation and notes, and the wiring terminal to terminal with the makers' printed terminal names. Field cables land on the cabinet's terminal strip; short \"In Cabinet\" wires carry each conductor to its board. The LENS-2 cabinet is drawn from the front, door off, with its boards as EDC's demo wall has them (lens-demo-wall.md 1.1 and 4.3): AL1012ULXB, 66 block, DNA-510, K-202-DVA, LENS-2 Rev 3 with TDR1 and TDR2, fuse block; this detail's part bold.",
       "justified": [
         "No Schneider counterpart: no LENS in the four Schneider sets. Sources: docs/reference/lens-design.md and lens-demo-wall.md (EDC's demo wall)."
       ]
@@ -1869,7 +1869,7 @@
       "schneider": null,
       "plotSvg": "lib-x12-lens-plot.svg",
       "plotPng": "lib-x12-lens-plot.png",
-      "changed": "EDC library typical built from lens-design.md section 7 (T12): the wall or backboard view, the key list, operation and notes, and the wiring terminal to terminal with the makers' printed terminal names. Field cables land on the cabinet's terminal strip; short \"In Cabinet\" wires carry each conductor to its board.",
+      "changed": "EDC library typical built from lens-design.md section 7 (T12): the wall or backboard view, the key list, operation and notes, and the wiring terminal to terminal with the makers' printed terminal names. Field cables land on the cabinet's terminal strip; short \"In Cabinet\" wires carry each conductor to its board. The LENS-2 cabinet is drawn from the front, door off, with its boards as EDC's demo wall has them (lens-demo-wall.md 1.1 and 4.3): AL1012ULXB, 66 block, DNA-510, K-202-DVA, LENS-2 Rev 3 with TDR1 and TDR2, fuse block; this detail's part bold.",
       "justified": [
         "No Schneider counterpart: no LENS in the four Schneider sets. Sources: docs/reference/lens-design.md and lens-demo-wall.md (EDC's demo wall)."
       ]
