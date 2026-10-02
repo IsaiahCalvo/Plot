@@ -7,24 +7,25 @@ description: Bring a product line Plot does not have yet into Plot on your own (
 
 The everyday command line is in `.claude/skills/plot/SKILL.md`; the rules are in `docs/agents/plot-for-agents.md`. Read both first. This skill adds a whole product line, end to end, with no human in the loop unless a step below says **ask**.
 
-## 0. Folders (never inside the repo)
+## 0. Folders (never inside the repo) and how to run the commands
 
-```sh
-alias plot="node bin/plot.mjs"
-export PLOT_JOBS_ROOT=<throwaway jobs folder>      # or the job Isaiah named
-export PLOT_VENDOR_ART=<art folder outside the repo, outside the jobs root>
-export DL=<downloads folder outside the repo>       # makers' PDFs, Visio files
-S=.claude/skills/plot-new-system/scripts
-pip install pymupdf    # the PDF scripts need it
-```
+Run every command from the repo root, as one plain command, with full paths: no `cd`, no shell variables (`S=...`, `$DL`), no aliases, no heredocs and no `$(( ))`. Sandboxed agents are refused all of those. Pick three folders outside the repo and type them out each time:
 
-Makers' licences allow their art in EDC's drawings, not inside Plot. PDFs, Visio files, bundles and previews stay in `$DL` and `$PLOT_VENDOR_ART`. Only facts with sources (sizes, terminal names, ratings, page numbers) go in the repo.
+- a jobs folder (a throwaway one, or the job Isaiah named): pass `--root <jobs folder>` to `node bin/plot.mjs`;
+- an art folder, outside the jobs folder: pass it as `--out-dir` to the stencil scripts, and put `PLOT_VENDOR_ART=<art folder>` in front of a `node bin/plot.mjs stencil ...` command;
+- a downloads folder for the makers' PDFs, web manuals and Visio files.
+
+The scripts are in `.claude/skills/plot-new-system/scripts/`. Where a later step writes `$S/`, type that folder; where it writes `plot`, type `node bin/plot.mjs`; where it writes `$DL` or `$PLOT_VENDOR_ART`, type the folder. The PDF scripts need PyMuPDF: `pip install pymupdf`.
+
+Makers' licences allow their art in EDC's drawings, not inside Plot. PDFs, web manuals, Visio files, bundles and previews stay in the downloads and art folders. Only facts with sources (sizes, terminal names, ratings, page numbers) go in the repo.
 
 ## 1. Research the hardware
 
 1. Find what EDC would install: the maker's current models for the job (product pages, datasheets, installation manuals). Read `docs/reference/products/README.md` and the maker's file there if it exists.
-2. Download the install manual and datasheet: `bash $S/fetch_doc.sh <url> $DL/<maker>`. It prints each page's vector and text counts.
-3. Find the pages that matter: `python3 $S/pdf_pages.py <pdf> --render <page> page.png` and look; `--words <page>` gives every printed word with its box.
+2. Download the install manual and datasheet: `bash .claude/skills/plot-new-system/scripts/fetch_doc.sh <url> <downloads>/<maker>`. It prints each page's vector and text counts. When it says `"ok": false` because the link gave a web page (a login or a robot check), find another link or download it by hand.
+   - When the quick-start link 403s, try the maker's install guide, often named `<model>-install-guide.pdf` beside it, and a web search for "<maker> <model> installation guide pdf".
+   - When the manual is a web site, not a PDF (Algo's docs.algosolutions.com, other document360 or help-center pages): `python3 .claude/skills/plot-new-system/scripts/fetch_html_doc.py <url> <downloads>/<maker> --name <model>`. It saves the page's text with its headings as `<model>.md` and its pictures (wiring diagrams, terminal photos) in `<model>-images/`. Read the text, look at the pictures.
+3. Find the pages that matter: `python3 .claude/skills/plot-new-system/scripts/pdf_pages.py <pdf> --render <page> <downloads>/page.png` and look; `--words <page>` gives every printed word with its box.
 4. Write down, with the page each came from: real size (w, h, d in inches), mounting and height, every terminal **as printed** and what it does, supply ratings (volts, amps per output), current draw of each powered device, the maker's wiring diagram page, any jumper or DIP setting.
 5. Save those facts as `docs/reference/products/<maker>.md` (the same table style as the other files there). Mark anything not published as **not published**, never guessed.
 
@@ -32,13 +33,16 @@ Makers' licences allow their art in EDC's drawings, not inside Plot. PDFs, Visio
 
 Pick the first that works:
 
-- **Visio stencil from the maker** (VisioCafe, the maker's site): `bash $S/visio_stencil.sh $DL/<maker> $PLOT_VENDOR_ART <maker>` (needs Inkscape and libvisio-tools; `--install` tries apt). See `docs/ui/build-v3/stencils/vendor-import.md`.
-- **Vector dimension drawing in a PDF** (most datasheets): find the view's box with `pdf_pages.py --render`, then
-  `python3 $S/pdf_stencil.py --pdf <pdf> --page N --clip x0,y0,x1,y1 --maker <maker> --maker-name "<Maker>" --license "<terms in short>" --source <url> --look <look> --model <MODEL> --name "<name>" --kind <kind> --view front --width-in W --height-in H --drop-dims --drop-text-shapes`.
-  Repeat per view (side, top) with the same `--look`.
+- **Visio stencil from the maker** (VisioCafe, the maker's site): `bash .claude/skills/plot-new-system/scripts/visio_stencil.sh <downloads>/<maker> <art folder> <maker>` (needs Inkscape and libvisio-tools; `--install` tries apt). See `docs/ui/build-v3/stencils/vendor-import.md`.
+- **Vector dimension drawing in a PDF** (most datasheets): find one view's box with `pdf_pages.py --render <page> <png> --clip x0,y0,x1,y1`. Take the whole view with a little margin; dimension marks inside the clip are fine. Then
+  `python3 .claude/skills/plot-new-system/scripts/pdf_stencil.py --pdf <pdf> --page N --clip x0,y0,x1,y1 --out-dir <art folder> --maker <maker> --maker-name "<Maker>" --license "<terms in short>" --source <url> --look <look> --model <MODEL> --name "<name>" --kind <kind> --view front --width-in W --height-in H --drop-dims --drop-text-shapes`.
+  Repeat per view (side, top) with the same `--look`; each view keeps its own page, clip and note.
+  - `--drop-dims` drops the dimension marks: dimension, extension and leader lines, arrowheads, centerlines (dash-dot, or thin lines through a hole's center), center marks, and small glyphs such as a diameter sign beside a dimension number. It keeps the heavy outline and thin lines that end on the product's own edges.
+  - Give the published size this view shows. A side view's width is the depth: pass `--width-in D` or only `--height-in`. When the width and height you pass do not fit the drawn view's shape (off by more than 3 %), the script stops and says so: pass only the size that matches this view, or set `--size-box` around the part that size covers.
+  - Self-check of the script: `python3 .claude/skills/plot-new-system/scripts/test_pdf_stencil.py` prints `ok`.
 - **Photos only**: no stencil; the part is drawn from its published size. Say so in the report.
 
-Then `node $S/check_bundle.ts $PLOT_VENDOR_ART/<maker>.json` and `plot stencil list <maker>`. **Look** at the preview PNG beside the maker's page: same outline, size matches the published size within 3 %, no dimension lines or lettering left. A part uses the look with `"art": "vendor:<maker>/<MODEL>:front"` where the generator draws product art (rack items, access points); door and camera wiring boxes do not draw it yet.
+Then `node .claude/skills/plot-new-system/scripts/check_bundle.ts <art folder>/<maker>.json` and `PLOT_VENDOR_ART=<art folder> node bin/plot.mjs stencil list <maker>`. **Look** at the preview PNG beside the maker's page (`<maker>--<look>--<view>.png` in the art folder): same outline, size matches the published size within 3 %, no dimension lines, arrows, centerlines or lettering left. If a mark is left, tighten the clip around the view or use `--size-box`, and say which mark in the report. A part uses the look with `"art": "vendor:<maker>/<MODEL>:front"` where the generator draws product art (rack items, access points); door and camera wiring boxes do not draw it yet.
 
 ## 3. Define the parts
 
