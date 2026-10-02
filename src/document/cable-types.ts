@@ -64,7 +64,7 @@ const EDC_CABLES: readonly Seed[] = [
   ["L3", "22AWG – 2C", "Door Contact", "Remee", "725220"],
   ["L4", "18AWG – 2C", "Door Lock", "Belden", "6300FE"],
   ["L5", "22AWG – 3P", "Card Reader (Wiegand)", "Belden", "6542FE"],
-  ["N1", "6 Strand, Multimode", "Fiber Optic Backbone", "", "", "Indoor / Outdoor"],
+  ["N1", "6 Strand, OM3 Multimode, Armored", "Fiber Optic Backbone", "", "", "Indoor / Outdoor"],
   ["N2", "6 Strand, Single Mode", "Fiber Optic Backbone", "", "", "Indoor / Outdoor"],
   // Paging (AV typicals, family V): not on SE-011. U is in no cable legend or
   // typical family of the four Schneider jobs or Elyon's AV set, so the codes

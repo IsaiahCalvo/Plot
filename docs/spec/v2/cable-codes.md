@@ -34,7 +34,7 @@ Every row is plenum, indoor unless it says otherwise (the L and LW composites ar
 | L3 | Door contact | 22AWG, 2 conductors | Access control | Schneider (SE-011) |
 | L4 | Door lock | 18AWG, 2 conductors | Access control | Schneider (SE-011 had 4 conductors; Galaxy draws 2) |
 | L5 | Card reader (Wiegand) | 22AWG, 3 pair (6) | Access control | New code; cable is Schneider's L1 on 550 Madison and Columbia |
-| N1 | Fiber optic backbone, multimode | 6 strand, indoor / outdoor | Building to building, riser | Schneider (550 Madison N1, 12 strand) |
+| N1 | Fiber optic backbone, OM3 multimode, armored. The default uplink between buildings or past 300 ft (Isaiah, 2026-10-02) | 6 strand, indoor / outdoor | Building to building, riser | Schneider (550 Madison N1, 12 strand) |
 | N2 | Fiber optic backbone, single mode | 6 strand, indoor / outdoor | Building to building, riser | Schneider (550 Madison N2, 12 strand) |
 | U1 | Speaker line, 25 V / 70 V | 16AWG, 2 conductors | Paging | New (Plot AV) |
 | U2 | Call switch CAN bus | 23AWG, 4 pair (CAT 6) | Paging | New (Plot AV) |
