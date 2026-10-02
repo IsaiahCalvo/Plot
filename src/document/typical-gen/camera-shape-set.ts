@@ -1,4 +1,4 @@
-import { backBox, bracket, bullet, cornerWedge, dome, fisheye, multiSensor, pendantCap, ptz, recessedCan, sensorHead, mountArt, sideArt, wallArm } from "./camera-shapes.ts";
+import { backBox, bracket, bullet, cornerWedge, dome, fisheye, multiSensor, pendantCap, poleMount, ptz, recessedCan, sensorHead, mountArt, sideArt, wallArm, xlArm } from "./camera-shapes.ts";
 import { VERKADA_MOUNT_ART } from "./symbols/verkada-mount-art.ts";
 import { VERKADA_SIDE_ART } from "./symbols/verkada-side-art.ts";
 import type { SymbolAsset } from "./symbols/types.ts";
@@ -27,12 +27,12 @@ export const CAMERA_SHAPES: Record<string, SymbolAsset> = {
   vkCB63TE: bullet(`${VK}: CB63-TE telephoto bullet, L 11.85 in, Ø 3.94 in (CB63-TE datasheet p.3)`, 11.85, 3.94, 4.6),
   vkCP63E: ptz(`${VK}: CP63-E PTZ, Ø 10.08 in, H 13.23 in without its pendant cap, 15.98 in with it (CP63-E datasheet p.3)`, 10.08, 13.23),
   vkCP63Cap: pendantCap(`${VK}: CP63-E pendant cap, included with the camera; 2.75 in tall (15.98 in with the cap less 13.23 in without, datasheet p.3); width not published, drawn at 6.0 in`, 6.0, 2.75),
-  vkXLArm: wallArm(`${VK_MNT} (ACC-MNT-XLARM-1, install guide: 3/4" NPT conduit entry at the base, 1.5" NPT thread for the pendant cap)`, 12.0, 4.0, 7.0),
+  vkXLArm: xlArm("Verkada ACC-MNT-XLARM-1 side view, traced from Verkada's dimension drawing (accessories catalog p.13): 215.9 mm reach, 183.4 mm plate; 1.5 in NPT hub for the pendant cap (XLARM install guide p.5)"),
   vkCM42Ssensor: sensorHead(`${VK}: CM42-S sensor unit, 1.43 x 1.87 x 1.58 in`, 1.43, 1.87),
   vkPend: pendantCap(`${VK_MNT} (ACC-MNT-PEND-1)`, 6.1, 3.2),
   vkArm: wallArm(`${VK_MNT} (ACC-MNT-ARM-1)`, 9.5, 3.2, 5.5),
   vkCorner: bracket(`${VK_MNT} (ACC-MNT-CORNER-1)`, 3.0, 7.0, "corner"),
-  vkPole: bracket(`${VK_MNT} (ACC-MNT-POLE-1)`, 2.6, 8.0, "pole"),
+  vkPole: poleMount("Verkada ACC-MNT-POLE-1 side view, traced from Verkada's dimension drawing (accessories catalog p.15): 195 x 79.9 mm"),
   vkRec: recessedCan(`${VK_MNT} (ACC-MNT-REC-2)`, 6.5, 4.0, 8.3),
   vkHRec: recessedCan(`${VK_MNT} (ACC-MNT-HREC-1)`, 10.6, 4.4, 12.8),
   vkHPend: pendantCap(`${VK_MNT} (ACC-MNT-HPEND-1)`, 10.3, 3.6),

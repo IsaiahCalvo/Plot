@@ -26,6 +26,23 @@ export interface TypicalReport {
   conflicts: Conflict[];
   /** Wire pairs that cross; the layout aims for none. */
   crossings: number;
+  /** Conductors the wiring diagram leaves off ("F1 Red"): every conductor a cable has is drawn. */
+  undrawn: string[];
+}
+
+/** Conductors with no wiring segment of their own (a cable drawn as one bold line); a one-wire cable may carry its own id. */
+export function undrawnConductors(spec: TypicalSpec, segments: readonly { net: string }[]): string[] {
+  // A segment's net is its conductor ("L4#0"), maybe with a tail (":low", "~lead") or an AV run's span ("U1-2#0").
+  const nets = new Set(segments.map((s) => s.net.replace(/[:~].*$/, "").replace(/-\d+(?=#|$)/, "")));
+  const out: string[] = [];
+  for (const c of spec.cables) {
+    if (c.plugTo && !c.conductors.length) continue;
+    c.conductors.forEach((k, i) => {
+      if (nets.has(`${c.id}#${i}`) || (c.conductors.length === 1 && nets.has(c.id))) return;
+      out.push(`${c.code} ${k.color}`);
+    });
+  }
+  return out;
 }
 
 export interface TypicalOut {
@@ -60,7 +77,7 @@ function build(spec: TypicalSpec, options: DetailOptions): TypicalOut {
     const wiring = spec.wiringLayout === "chain" ? chainWiring(spec) : wiringDiagram(spec);
     return {
       drawing: sceneDrawing(spec),
-      report: { moves: heights.moves, conflicts: heights.conflicts, crossings: findCrossings(wiring.segments).length },
+      report: { moves: heights.moves, conflicts: heights.conflicts, crossings: findCrossings(wiring.segments).length, undrawn: undrawnConductors(spec, wiring.segments) },
       wiring,
       aff: heights.aff,
     };
@@ -152,7 +169,7 @@ function build(spec: TypicalSpec, options: DetailOptions): TypicalOut {
   const move = left < 0 ? pad - left : 0;
   return {
     drawing: { width: Math.max(W, wb.w, right + move + pad), height, prims: move ? shift(prims, move, 0) : prims },
-    report: { moves: heights.moves, conflicts: heights.conflicts, crossings: findCrossings(wiring.segments).length },
+    report: { moves: heights.moves, conflicts: heights.conflicts, crossings: findCrossings(wiring.segments).length, undrawn: undrawnConductors(spec, wiring.segments) },
     wiring,
     aff: heights.aff,
   };

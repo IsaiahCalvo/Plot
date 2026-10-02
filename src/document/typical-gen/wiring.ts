@@ -193,6 +193,8 @@ function drawPlugged(plan: WiringPlan, b: Bands, pen: Pen, c: CableSpec) {
     const low = b.devTop - pt(4.5) - PLUG.h;
     pen.seg(c.id, x, b.cableTop, x, low, WEIGHT.cable);
     pen.prims.push(...plug(x, low + PLUG.h / 2, true));
+    // The jack it plugs into, in the device box under the plug, as SE-011 draws a camera's.
+    pen.prims.push(jack(x, b.devTop + SE.pitch * 2));
   }
   if (device && src) {
     const top = src.box.y + src.box.h + pt(4.5);

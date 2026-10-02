@@ -1,6 +1,7 @@
 import { TEXT, WEIGHT, pt, textWidth, wrap, type Box, type Prim } from "./geometry.ts";
 import { BOX_SIZE, drawBox } from "./camera-boxes.ts";
 import { cableTick } from "./symbols.ts";
+import { drawFeed } from "./camera-wiring-feed.ts";
 import type { Pen } from "./wiring.ts";
 import type { Stage } from "./camera-wiring.ts";
 import type { PartSpec, TypicalSpec } from "./types.ts";
@@ -52,18 +53,22 @@ export function drawSides(spec: TypicalSpec, laid: Stage[], pen: Pen): { bottom:
       // A mid-chain box's name runs up its left side, so a supply feeding one sits on the right (a fiber pole's media converter).
       const left = psu && st.kind !== "converter";
       // The supply's cable enters its side; the sensor's comes down into its top.
-      const sb: Box = { x: left ? b.x - pt(63) - sz.w : b.x + b.w + pt(63), y: b.y + pt(psu ? 9 : 27), w: sz.w, h: sz.h };
+      // A supply that lands its conductors on the part (F1 to a converter) sits further out, so each conductor breaks out with its color word.
+      const feeds = psu && c.conductors.length > 0;
+      const gap = feeds ? pt(99) : pt(63);
+      const sb: Box = { x: left ? b.x - gap - sz.w : b.x + b.w + gap, y: b.y + pt(psu ? 9 : 27), w: sz.w, h: sz.h };
       const d = drawBox(other, psu ? "unit" : "end", sb);
       // A power supply has no data jack: drop the jack square drawBox gives a unit.
       pen.prims.push(...(psu ? d.prims.filter((p) => !(p.t === "rect" && p.tag === undefined)) : d.prims));
       boxes.push({ id: other.id, box: sb });
       bottom = Math.max(bottom, d.bottom);
       const y = b.y + pt(18);
-      if (left) pen.path(c.id, [[sb.x + sb.w, y], [b.x, y]], WEIGHT.cable);
+      if (feeds && !left) pen.prims.push(...drawFeed(pen, c, other, st.part, b, sb, y + pt(4)));
+      else if (left) pen.path(c.id, [[sb.x + sb.w, y], [b.x, y]], WEIGHT.cable);
       else if (psu) pen.path(c.id, [[b.x + b.w, y], [sb.x, y]], WEIGHT.cable);
       else pen.path(c.id, [[b.x + b.w, y], [sb.x + sb.w / 2, y], [sb.x + sb.w / 2, sb.y]], WEIGHT.cable);
       const tx = left ? (sb.x + sb.w + b.x) / 2 : psu ? (b.x + b.w + sb.x) / 2 : (b.x + b.w + sb.x + sb.w / 2) / 2;
-      if (c.tickText) pen.prims.push({ t: "text", x: tx, y: y - pt(3), s: c.tickText, size: TEXT.body, anchor: "middle", tag: "branchCode" });
+      if (c.tickText && !feeds) pen.prims.push({ t: "text", x: tx, y: y - pt(3), s: c.tickText, size: TEXT.body, anchor: "middle", tag: "branchCode" });
       // Power from off-sheet into the supply ("120V (by others)", "Incoming 12VDC (By Others)").
       for (const h of spec.cables.filter((k) => k.home && k.plugTo === other.id)) {
         const hx = sb.x + sb.w / 2;

@@ -4,6 +4,8 @@ import { PLUG, cableTick, dashedBox, labelBox, labelBoxHeight } from "./symbols.
 import { Pen, type WiringOut } from "./wiring.ts";
 import { BOX_SIZE, boxKind, connector, drawBox, hasBottomJack } from "./camera-boxes.ts";
 import { drawSides } from "./camera-wiring-sides.ts";
+import { bubble } from "./door-view.ts";
+import { keyNumbers } from "./parts.ts";
 import type { CableSpec, PartSpec, TypicalSpec } from "./types.ts";
 
 /**
@@ -108,6 +110,18 @@ export function chainWiring(spec: TypicalSpec): WiringOut {
   const sides = drawSides(spec, laid, pen);
   bottom = Math.max(bottom, sides.bottom);
   deviceBoxes.push(...sides.boxes);
+  // Every keyed part in the boxes carries its key bubble (Columbia O2 tags its surge protector "2"), so each key line tags something.
+  // The camera's and the mounts' bubbles are on the elevation; an enclosure's is on the pole.
+  const keys = keyNumbers(spec);
+  for (const d of deviceBoxes) {
+    const p = spec.parts.find((q) => q.id === d.id);
+    const n = keys.get(d.id);
+    if (!p || n === undefined || p.kind === "camera" || p.kind === "sensorUnit") continue;
+    // Clear of the words in each box: a supply's terminals sit high, a converter's power terminals on its right.
+    const at: [number, number] =
+      p.kind === "powerSupply" ? [d.box.x + d.box.w / 2, d.box.y + d.box.h * 0.72] : p.kind === "mediaConverter" ? [d.box.x + pt(10), d.box.y + d.box.h / 2] : [d.box.x + d.box.w / 2, d.box.y + d.box.h / 2];
+    pen.prims.push(...bubble(at[0], at[1], n));
+  }
   const jb = drawEnclosures(spec, laid, [...sides.boxes, ...sides.branches], firstTop, pen);
   pen.prims.push(...labels);
   const xs = [...deviceBoxes.map((d) => d.box.x), ...(jb ? [jb.x] : [])];

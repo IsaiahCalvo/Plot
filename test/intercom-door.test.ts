@@ -38,9 +38,9 @@ describe("A9 main-entrance intercom door", () => {
     expect(net.edges.some((e) => e.kind === "plug" && e.b === "T:IC:PoE")).toBe(true);
   });
 
-  it("sends the door release from Relay 1 to the controller's AUX input", () => {
-    expect(trace("E1", "Red")).toBe("Access Control Panel AUX IN 1 → E1 Red → Video Intercom Relay 1 NO");
-    expect(trace("E1", "Black")).toMatch(/^Access Control Panel GND \(AUX IN 1\) → E1 Black → Video Intercom Relay 1 COM/);
+  it("runs no release wire from the intercom: anyone outside could short it (audit/edc-library-audit.md, A9 item 1)", () => {
+    expect(cable("E1")).toBeUndefined();
+    expect(A9.notes!.paragraphs[0]).toContain("Paired to a Verkada door");
   });
 
   it("lands the built-in reader's RS-485 on the reader block, Red/Black spare", () => {
@@ -65,7 +65,7 @@ describe("A9 main-entrance intercom door", () => {
     const t = builtinTypicalsLibrary().typicals.find((x) => x.id === "lib-door-a9")!;
     expect(`${t.family}${t.number}`).toBe("A9");
     expect(t.wiring).toBe(A9);
-    expect(t.defaultCable).toEqual({ kind: "list", items: ["L", "A1", "E1"].map((code) => ({ cableTypeId: cableTypeIdFor(code), count: 1 })) });
+    expect(t.defaultCable).toEqual({ kind: "list", items: ["L", "A1"].map((code) => ({ cableTypeId: cableTypeIdFor(code), count: 1 })) });
     expect(t.parts.find((p) => p.partNumber === "TD53")).toMatchObject({ maker: "Verkada" });
   });
 });

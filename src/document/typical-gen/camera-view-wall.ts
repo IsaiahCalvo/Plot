@@ -4,6 +4,7 @@ import { runCable } from "./camera-view-run.ts";
 import { VIEW_W, realSize, registerScene, viewScale, type Scene, type ViewEnv } from "./camera-view.ts";
 import { tile, union } from "./camera-view-ceiling.ts";
 import { hangCamera } from "./camera-view-pendant.ts";
+import { floorDim } from "./av-view-parts.ts";
 import type { Callout } from "./camera-callouts.ts";
 import type { CeilingView } from "./types.ts";
 
@@ -80,14 +81,18 @@ function wallScene(env: ViewEnv, o: WallOpts): Scene {
       const turn = brk.mountRole === "box" ? { rotate: 90 } : {};
       prims.push(...art(brk.art, face, camY, s, turn));
       const b = artBox(brk.art, face, camY, s, turn);
-      bubbles.push({ part: brk.id, at: [b.x + b.w / 2, b.y + b.h * 0.25] });
+      // A bracket too narrow for its bubble (a pole mount at a long camera's scale) takes it just under its foot, clear of the pole line.
+      const narrow = o.arm === "pole" && b.w < pt(12);
+      bubbles.push({ part: brk.id, at: narrow ? [b.x + b.w / 2 - pt(2), b.y + b.h + pt(5)] : [b.x + b.w / 2, b.y + b.h * 0.25] });
       ax = hasAnchor(brk.art, "arm") ? artAnchor(brk.art, "arm", face, camY, s, turn)[0] : b.x;
       focus = union(focus, b);
     }
     if (o.arm === "pole" && !armPart && !parts.mount("pendant") && cam.art) {
       // No arm: the camera's own plate fixes to the pole mount (a Verkada bullet on ACC-MNT-POLE-1, hole pattern 2 "CB series").
-      prims.push(...art(cam.art, ax, camY, s, { rotate: 90 }));
-      const b = artBox(cam.art, ax, camY, s, { rotate: 90 });
+      // Mirrored before the turn, so the bullet's sun shield lands on top of it, where the product has it.
+      const turn = { rotate: 90, flipX: true };
+      prims.push(...art(cam.art, ax, camY, s, turn));
+      const b = artBox(cam.art, ax, camY, s, turn);
       bubbles.push({ part: cam.id, at: [b.x + b.w * 0.35, b.y + b.h / 2] });
       focus = union(focus, b);
       // The pole runs on past the conduit run's end (camera-view-run.ts: 60 pt under the camera).
@@ -126,29 +131,58 @@ function wallScene(env: ViewEnv, o: WallOpts): Scene {
     }
   }
   const top = o.arm === "pole" ? slabY : ceilY - pt(22);
+  // A keyed pole box (the NEMA 4X box that holds the surge protector) hangs on the pole's back face under the mount, with its bubble.
+  let poleBox: Box | undefined;
+  if (o.arm === "pole" && parts.jb && parts.jb.keyed !== false && parts.jb.keyText) {
+    // Under the cable's callout (camera-view-run.ts aims it 30 pt under the camera), so its words stay clear of the box.
+    const under = Math.max(camY + pt(48), focus.y + focus.h + pt(14));
+    poleBox = { x: wallX + T, y: under, w: pt(10), h: pt(16) };
+    prims.push(boxRect(poleBox.x, poleBox.y, poleBox.w, poleBox.h, "poleBox"));
+    bubbles.push({ part: parts.jb.id, at: [poleBox.x + poleBox.w + pt(7), poleBox.y + poleBox.h / 2] });
+    bottom = Math.max(bottom, poleBox.y + poleBox.h + pt(48));
+  }
   if (o.arm === "pole") {
-    prims.push(...pole(wallX, top, bottom));
+    const mountBottom = Math.max(focus.y + focus.h, camY + pt(6));
+    prims.push(...pole(wallX, top, bottom, ((poleBox ? poleBox.y + poleBox.h : mountBottom) + bottom) / 2));
+    // The camera's height above grade (Q3: 9'-0", inside Verkada's 8 to 10 ft for LPR), left of the camera, as the door typicals dimension a reader.
+    if (view.heightDim && cam.mount.ref === "floor") {
+      const left = focus.x - pt(8);
+      prims.push(...floorDim(left, focus.x, camY, bottom, cam.mount.heightIn));
+      prims.push({ t: "line", x1: left - pt(5), y1: bottom, x2: wallX - pt(8), y2: bottom, w: WEIGHT.thin, tag: "dimExt" });
+    }
   } else {
     prims.push(...wallBand(view, wallX, top, bottom, view.surfaceLabel ?? (o.arm === "corner" ? "Wall Corner" : "Wall")));
     if (ext) prims.push(surfaceWords(wallX - pt(3), bottom + pt(8), "Exterior", undefined, "end"), surfaceWords(wallX + T + pt(3), bottom + pt(8), "Interior"));
   }
   if (o.soffit) prims.push(boxRect(wallX + T, top - pt(26), pt(64), pt(26), "soffit"), surfaceWords(wallX + T + pt(66), top - pt(16), "Soffit"));
-  const run = runCable(env, o, { wallX, ceilY, camY, box, top });
+  const run = runCable(env, o, { wallX, ceilY, camY, box, top, poleBox });
   prims.push(...run.prims);
   callouts.push(...run.callouts);
   return { prims, callouts, bubbles, focus, bottom: bottom + (ext ? pt(10) : 0) };
 }
 
-/** A pole: two lines, a base plate, a break mark half way down. */
-function pole(x: number, top: number, bottom: number): Prim[] {
-  const m = (top + bottom) / 2;
+/**
+ * A pole: two lines, a base plate, and Columbia O2's break (SEC-O02, page 68):
+ * a white knockout across the pole and two parallel zigzags through it, each
+ * running out past both sides, under the mount at `at`.
+ */
+function pole(x: number, top: number, bottom: number, at: number): Prim[] {
+  // O2's break, measured in its pole widths (0.1667 in pole: knockout 0.1875 x 0.1267, zigzags 0.37 across, 0.06 apart).
+  const k = T / 0.1667;
+  const y0 = at - 0.07 * k;
+  const zig = (dx: number, dy: number): Prim => ({
+    t: "poly",
+    pts: [[x - 0.1208 * k + dx, y0 + dy], [x + 0.0667 * k + dx, y0 + 0.0775 * k + dy], [x + 0.0667 * k + dx, y0 + dy], [x + 0.2467 * k + dx, y0 + 0.0933 * k + dy]],
+    w: WEIGHT.box,
+    tag: "break",
+  });
   return [
-    { t: "line", x1: x, y1: top, x2: x, y2: m - pt(4), w: WEIGHT.box, tag: "pole" },
-    { t: "line", x1: x + T, y1: top, x2: x + T, y2: m - pt(4), w: WEIGHT.box, tag: "pole" },
-    { t: "line", x1: x, y1: m + pt(4), x2: x, y2: bottom, w: WEIGHT.box, tag: "pole" },
-    { t: "line", x1: x + T, y1: m + pt(4), x2: x + T, y2: bottom, w: WEIGHT.box, tag: "pole" },
+    { t: "line", x1: x, y1: top, x2: x, y2: bottom, w: WEIGHT.box, tag: "pole" },
+    { t: "line", x1: x + T, y1: top, x2: x + T, y2: bottom, w: WEIGHT.box, tag: "pole" },
     { t: "line", x1: x, y1: top, x2: x + T, y2: top, w: WEIGHT.box, tag: "pole" },
-    { t: "poly", pts: [[x - pt(3), m - pt(2)], [x + T * 0.4, m - pt(2)], [x + T * 0.6, m + pt(2)], [x + T + pt(3), m + pt(2)]], w: WEIGHT.thin, tag: "break" },
+    { t: "rect", x: x - 0.0116 * k, y: y0 + 0.0142 * k, w: 0.1875 * k, h: 0.1267 * k, sw: 0, fill: "#fff", tag: "breakKnockout" },
+    zig(0, 0),
+    zig(0.035 * k, 0.06 * k),
     { t: "rect", x: x - pt(6), y: bottom, w: T + pt(12), h: pt(2.5), sw: WEIGHT.box, tag: "basePlate" },
     surfaceWords(x + T + pt(9), bottom - pt(2), "Pole"),
   ];

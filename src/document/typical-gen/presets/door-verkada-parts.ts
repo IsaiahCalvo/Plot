@@ -1,6 +1,7 @@
 import type { CableSpec, Conductor, PartSpec } from "../types.ts";
 import { SUPPLY_PAIR } from "./door-a1.ts";
 import { DOOR_STRIKE } from "./door-strike.ts";
+import { rexMotion } from "./hardware-devices.ts";
 
 /**
  * Parts and cables for EDC's Verkada door typicals (A6, A7, A8, B5). Every
@@ -33,6 +34,8 @@ export const VERKADA_READER: PartSpec = {
   operable: true,
   priority: 10,
   dimension: true,
+  // AD34 datasheet p.2: "12V, 250mA max", the whole of a reader port (AC12 guide p.4).
+  drawMa: 250,
   // Each lead's Verkada name under its circle, as Galaxy prints its reader's leads.
   pinRow: true,
   terminals: [
@@ -53,10 +56,32 @@ export const VERKADA_DOOR_CONTACT: PartSpec = {
   productId: "Recessed door contact, closed loop (placeholder)",
 };
 
+/**
+ * Bosch DS160 as Bosch prints its relay strip: NO C NC, NO C NC (guide
+ * F01U252567-01, Fig. 8). SE-011's art has NC C NO; the Schneider copies (B4,
+ * G1) keep his, the EDC typicals follow the product.
+ */
+export function verkadaDs160(id = "REX"): PartSpec {
+  const base = rexMotion(id);
+  const order = ["NO", "C", "NC"];
+  const relay = (n: number) => order.map((k, i) => ({ ...base.terminals.find((t) => t.name === `Relay ${n} ${k}`)!, blockStart: n === 1 && i === 0 }));
+  return {
+    ...base,
+    keyText: "Request-to-exit Motion Sensor",
+    // Bosch guide p.8: 65 mA at 12 VDC in fail safe mode with alarm and sounder on, the most it draws.
+    drawMa: 65,
+    terminals: [...base.terminals.filter((t) => !t.name.startsWith("Relay")), ...relay(1), ...relay(2)],
+  };
+}
+
+/** Reader port: 12 VDC at 250 mA (AC12 guide p.4; AC42 guide p.7, "< 250mA per reader"). */
+const READER_PORT = { port: "reader port", mA: 250 };
+
 /** Reader cable L1 (RS-485, four conductors) to the door's RS-485 block: + - A B (AC12 guide pages 7 and 20). */
 export const VK_L1: CableSpec = {
   id: "L1", code: "L1", label: "CR-D-xx-yy", home: PANEL, homeRoles: SUPPLY_PAIR,
   homeTerminals: { White: "A", Green: "B", Red: "+", Black: "-" },
+  homeRatings: { Red: READER_PORT },
   conductors: [
     { color: "White", to: [{ part: "CR", terminal: "RS485-A" }] },
     { color: "Green", to: [{ part: "CR", terminal: "RS485-B" }] },
@@ -92,13 +117,36 @@ export function vkLock(part: string, plus: string, minus: string, failSafe: bool
   };
 }
 
-/** REX home ends: the REX pair on REX1 and its GND; Red/Black from the + and - of an unused reader port. */
-export const REX_HOME = { White: "REX1", Green: "GND (REX1)", Red: "+", Black: "-" } as const;
+/**
+ * REX home ends: the REX pair on REX1 and its GND; Red/Black from the
+ * controller's 12V AUX output, never the reader's own port, which the AD34
+ * can use up alone. Verkada, "Wire a Door to a Verkada Access Controller",
+ * Powered REX: "You can utilize the 12V port for any unused reader or the AUX
+ * to power the REX device". The AUX output gives 100 mA on the AC12 (guide
+ * p.4), 250 mA on the AC42 (guide p.7) and 1 A on the AC62 (guide p.8); the
+ * DS160 draws 65 mA at most.
+ */
+export const REX_HOME = { White: "REX1", Green: "GND (REX1)", Red: "12V+ (AUX)", Black: "12V- (AUX)" } as const;
+
+/** The AC12's 12V AUX output, the smallest of the three controllers'. */
+const AUX_OUT = { port: "12V AUX output", mA: 100 };
 
 /** REX cable L2, four conductors (Isaiah's rule): Green/White the REX pair, Red/Black power or spare. */
 export function vkRex(conductors: Conductor[], extra: Partial<CableSpec> = {}): CableSpec {
-  return { id: "L2", code: "L2", label: "REX-D-xx-yy", home: PANEL, homeRoles: SUPPLY_PAIR, homeTerminals: { ...REX_HOME }, ...extra, conductors };
+  return { id: "L2", code: "L2", label: "REX-D-xx-yy", home: PANEL, homeRoles: SUPPLY_PAIR, homeTerminals: { ...REX_HOME }, homeRatings: { Red: AUX_OUT }, ...extra, conductors };
 }
+
+/** The reader cable's shield (AC12 guide p.25: "You must use shield wiring ... particularly for the card reader"; AC42 guide p.15). */
+export const SHIELD_NOTE =
+  "Reader Cable Shield: Use shielded cable for L1. Join the reader's Silver drain lead to the shield, and land the shield on the controller's drain screw only (AC12 guide p.25, AC42 guide p.15).";
+
+/**
+ * How a fire alarm drops a wet fail-safe lock at the Verkada controller: the
+ * AC42's and AC62's fire alarm interface cuts power to every wet relay (AC42
+ * guide p.19, AC62 guide p.21); the AC12 has no fire alarm input (guide p.4).
+ */
+export const VK_FIRE_RELEASE =
+  "AC42 or AC62: wire the fire alarm control panel's relay (by others) to the controller's FAI, which cuts power to every wet lock (AC42 guide p.19, AC62 guide p.21). AC12, which has no fire alarm input: wire the fire alarm relay's NC contact (by others) in series with L4 Red at the controller.";
 
 /**
  * One line naming every home-run landing at the Verkada controller, built
@@ -108,9 +156,9 @@ export function controllerTerminations(cables: readonly CableSpec[]): string {
   const runs = cables
     .filter((c) => c.homeTerminals)
     .map((c) => {
-      const lands = c.conductors.filter((k) => !k.spare && c.homeTerminals![k.color]).map((k) => `${k.color} ${c.homeTerminals![k.color]!.replace(/^-$/, "−")}`);
+      const lands = c.conductors.filter((k) => !k.spare && c.homeTerminals![k.color]).map((k) => `${k.color} ${c.homeTerminals![k.color]!.replace(/-(?=$| \()/, "−")}`);
       const spares = c.conductors.filter((k) => k.spare).map((k) => k.color);
       return `${c.code} ${lands.join(", ")}${spares.length ? `; ${spares.join(" and ")} spare` : ""}`;
     });
-  return `Verkada Controller Terminations (AC12, AC42 or AC62 door port): ${runs.join(". ")}.`;
+  return `Verkada Controller Terminations (AC12, AC42 or AC62): ${runs.join(". ")}.`;
 }
