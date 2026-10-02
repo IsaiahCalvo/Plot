@@ -31,7 +31,7 @@ export function symbolStyleOf(document: { readonly lineSymbols?: true }): Symbol
 }
 
 /** Symbols that draw filled inside and outlined outside. Furniture, doors and head-end boxes do not. */
-const TWO_FILL = new Set<PlanSymbolId>(["camera", ...CAMERA_SYMBOLS, "cardReader", "keypad", "contact", "rex", "motion", "button", "panic", "intercom", "strobe", "speaker", "clock", "hub", "wap", "airSensor", "wirelessLock"]);
+const TWO_FILL = new Set<PlanSymbolId>(["camera", ...CAMERA_SYMBOLS, "cardReader", "keypad", "contact", "rex", "motion", "button", "lockdown", "intercom", "strobe", "speaker", "clock", "hub", "wap", "airSensor", "wirelessLock"]);
 
 export function hasExterior(id: PlanSymbolId): boolean {
   return TWO_FILL.has(id);
@@ -61,7 +61,9 @@ export const SYMBOL_WORDS: Readonly<Record<PlanSymbolId, string>> = {
   camera270: "270° multisensor camera", camera360: "360° camera", cardReader: "Card reader", door: "Door", contact: "Door contact",
   motion: "Motion sensor", button: "Push button", acp: "Access control panel", intercom: "Intercom", switch: "Network switch",
   wap: "Wireless access point", chair: "Chair", table: "Table", sofa: "Sofa", speaker: "Speaker", equipment: "Equipment",
-  keypad: "Keypad", rex: "Request-to-exit sensor", panic: "Panic button", strobe: "Strobe", clock: "Clock", hub: "Alarm hub",
+  keypad: "Keypad", rex: "Request-to-exit sensor", lockdown: "Lockdown button", strobe: "Strobe", clock: "Clock", hub: "Alarm hub",
+  buttonBox: "Button box", lensPanel: "LENS cabinet", sign: "Signboard", clockIp: "IP clock", clockWired: "Wired clock", clockTwo: "Two-sided clock",
+  clockGuard: "Gym clock", clockDigital: "Digital clock", clockMaster: "Master clock", repeater: "Clock repeater",
   gateway: "Gateway", airSensor: "Air quality sensor",
 };
 
@@ -116,7 +118,7 @@ export function cameraSymbol(typical: Typical | null): PlanSymbolId {
 /** A generic figure narrowed by the words on its Block and Typical. */
 function refine(figure: FigureId, words: string): PlanSymbolId {
   if (figure === "button" || figure === "motion") {
-    if (/panic|lockdown|duress|hold[- ]?up/i.test(words)) return "panic";
+    if (/panic|lockdown|duress|hold[- ]?up/i.test(words)) return "lockdown";
     if (/\brex\b|request[- ]to[- ]exit/i.test(words) && !/card reader door/i.test(words)) return "rex";
   }
   if ((figure === "cardReader" || figure === "door") && /wireless (lock|reader)|wireless lockset|\bNDE|\bLE[BM]?\b/i.test(words)) return "wirelessLock";

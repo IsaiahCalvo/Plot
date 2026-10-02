@@ -1,0 +1,89 @@
+import { deviceField, type Device } from "../device.ts";
+import { fmt, typicalCodeOf } from "../systems/host.ts";
+import { ampProduct, isAmplifier, isPagingSpeaker, pagingZones, speakerTap } from "../systems/paging-zones.ts";
+import { byFloorThenTag, locationOf, type SetColumn, type SetScheduleHost, type SetTable } from "./table.ts";
+
+/**
+ * The paging schedules (docs/reference/paging-design.md 5b to 5d): one row
+ * per zone, one per amplifier channel, one per classroom station on an
+ * NQ-E7030. Read off the speakers' and amplifiers' Zone fields every time.
+ */
+
+const col = (key: string, header: string, weight: number): SetColumn => ({ key, header, weight, align: "center" });
+
+const ZONE_COLUMNS: readonly SetColumn[] = [
+  col("zone", "Zone", 0.5), { key: "name", header: "Name", weight: 1.3 }, col("type", "Type", 0.9), col("fedBy", "Fed By (Amp, Channel)", 1.2),
+  col("volts", "Line V", 0.5), col("speakers", "Speakers", 0.6), col("taps", "Tap W Total", 0.7), col("channel", "Channel W", 0.7),
+  col("load", "Load %", 0.6), col("cable", "Cable", 0.5), col("longest", "Longest Run (ft)", 0.8), col("max", "Max Allowed (ft)", 0.8), col("allCall", "All Call", 0.5),
+];
+
+export function zoneScheduleDevices(host: SetScheduleHost): Device[] {
+  return pagingZones(host).flatMap((z) => z.speakers.map((s) => s.device));
+}
+
+export function zoneSchedule(host: SetScheduleHost): SetTable {
+  const rows = pagingZones(host).map((z) => {
+    const rating = z.amp?.product?.rating;
+    return {
+      deviceIds: z.speakers.map((s) => s.device.id),
+      cells: [
+        z.number, z.name, z.speakers.every((s) => s.ip) ? "IP speakers" : "Paging", z.amp ? `${z.amp.device.name}, Ch ${z.amp.channel}` : "",
+        z.lineVs.map((v) => `${v} V`).join(", "), String(z.speakers.length), fmt(z.watts), rating ? String(rating) : "",
+        rating ? `${fmt((z.watts / rating) * 100, 0)}%` : "", z.code, z.longestFt === null ? "" : String(z.longestFt), z.maxFt === null ? "" : String(z.maxFt), "Yes",
+      ],
+    };
+  });
+  const total = ["", "All zones", "", "", "", String(rows.reduce((s, r) => s + Number(r.cells[5]), 0)), fmt(rows.reduce((s, r) => s + Number(r.cells[6]), 0)), "", "", "", "", "", ""];
+  return { title: "Paging Zone Schedule", columns: ZONE_COLUMNS, groups: [{ heading: "", rows }], ...(rows.length ? { total } : {}) };
+}
+
+const AMP_COLUMNS: readonly SetColumn[] = [
+  { key: "tag", header: "Amp Tag", weight: 0.8, edit: { kind: "field", field: "tag" }, align: "center" }, { key: "model", header: "Model", weight: 1.1, edit: { kind: "field", field: "model" }, align: "center" },
+  col("mode", "Mode", 0.9), col("channel", "Channel", 0.5), col("watts", "W per Channel", 0.7), col("zone", "Zone", 1.1), col("taps", "Tap W Total", 0.7), col("load", "Load %", 0.6),
+  col("input", "Input", 0.9), col("power", "Power", 0.9),
+];
+
+export function ampScheduleDevices(host: SetScheduleHost): Device[] {
+  return host.devices.filter((d) => isAmplifier(host, d));
+}
+
+export function ampSchedule(host: SetScheduleHost): SetTable {
+  const zones = pagingZones(host);
+  const rows = ampScheduleDevices(host).sort(byFloorThenTag).flatMap((amp) => {
+    const product = ampProduct(amp);
+    const rating = product?.rating ?? 120;
+    const nyquist = /NQ-A/.test(product?.model ?? "");
+    return [1, 2].map((channel) => {
+      const z = zones.find((x) => x.amp?.device.id === amp.id && x.amp.channel === channel);
+      return {
+        deviceIds: [amp.id],
+        cells: [amp.name, deviceField(amp, "model") || product?.model || "", nyquist ? "Bridged, 70 V" : "70 V", String(channel), String(rating),
+          z ? `${z.number}${z.name ? ` ${z.name}` : ""}` : "Spare", z ? fmt(z.watts) : "", z ? `${fmt((z.watts / rating) * 100, 0)}%` : "", nyquist ? "Nyquist network" : "Paging interface", "Wall cabinet UPS"],
+      };
+    });
+  });
+  return { title: "Amplifier Schedule", columns: AMP_COLUMNS, groups: [{ heading: "", rows }] };
+}
+
+const STATION_COLUMNS: readonly SetColumn[] = [
+  col("bridge", "Bridge", 0.5), col("port", "Port", 0.5), { key: "tag", header: "Device Name", weight: 0.9, edit: { kind: "field", field: "tag" }, align: "center" },
+  { key: "room", header: "Room", weight: 1.3, edit: { kind: "field", field: "location" } }, col("tap", "Tap (25 V)", 0.7), col("call", "Call Switch", 0.8), col("watts", "W", 0.4), col("cable", "Cable", 0.5),
+];
+
+export function stationScheduleDevices(host: SetScheduleHost): Device[] {
+  return host.devices.filter((d) => isPagingSpeaker(host, d) && typicalCodeOf(host, d) === "V14");
+}
+
+export function stationSchedule(host: SetScheduleHost): SetTable {
+  const list = stationScheduleDevices(host).sort(byFloorThenTag);
+  const next = new Map<string, number>();
+  const rows = list.map((d) => {
+    const panel = deviceField(d, "panel");
+    const bridge = /bridge\s*(\d+)/i.exec(panel)?.[1] ?? "1";
+    const port = /port\s*(\d+)/i.exec(panel)?.[1] ?? String((next.get(bridge) ?? 0) + 1);
+    next.set(bridge, Math.max(next.get(bridge) ?? 0, Number(port)));
+    const tap = speakerTap(host, d);
+    return { deviceIds: [d.id], cells: [bridge, port, d.name, locationOf(d, host), `${fmt(tap.watts, 2)} W`, "Analog (CA15C)", fmt(tap.watts, 2), "U5"] };
+  });
+  return { title: "Station Schedule", columns: STATION_COLUMNS, groups: [{ heading: "", rows }] };
+}

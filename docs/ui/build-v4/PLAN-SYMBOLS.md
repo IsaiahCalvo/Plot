@@ -12,21 +12,21 @@ Plot's Devices now draw real plan symbols, in two sets you pick per job. The pla
   - Bullet: a long red wedge. Dual-lens: two red cones. Multisensor: an orange square with an X. Fisheye: a hatched purple circle. PTZ: a green arrow round the lens.
 - Access: card reader blue plus, AD34 two-by-two grid, keypad three-by-three grid, door red hatched box, door contact green hatched box, intercom yellow box with an I, request to exit a red EXIT button, push button a square with a pressed button.
 - Network and alarm: access point a Wi-Fi sign in a red ring, gateway in a black ring, PIM orange box, IDF and ACP green boxes, AMP green box, air quality sensor a blue target (Verkada SV a red one), speaker a horn (yellow outside, white inside).
-- Kinds EDC has no symbol for (motion, panic, strobe, clock, hub) use the Line drawing.
+- Kinds EDC has no symbol for use the LENS and clock drawings (lockdown button, strobe, button box, LENS cabinet, signboard, the eight clocks), else the Line drawing (motion, hub).
 
 **Line** (for black-and-white plans)
 - NCS plan symbols redrawn after Verkada's Bluebeam tool set (49 tools in `model-symbols-specs/btx`), not copied.
 - **Filled grey is interior, outlined is exterior.**
 - Cameras: fixed (body with the lens flaring out), bullet (longer body), PTZ (two-way arrow over the lens), dual-head, and 180, 270 and 360 multisensors (half, three-quarter and whole ring).
 - Boxed codes for access devices, as Bluebeam does: R card reader, K keypad, DC door contact, IC intercom.
-- Air quality sensor (ring cut in a grid), motion sensor (box with the detector fan), REX (fan with RX), hub (H in a ring), panic button (P), speaker (S), clock (hands), strobe (flash in a box), access point (Wi-Fi in a ring), gateway (antenna on a mast), wireless lock (R with waves), PIM.
-- Head-end boxes, the door and furniture keep one drawing, in black.
+- Air quality sensor (ring cut in a grid), motion sensor (box with the detector fan), REX (fan with RX), hub (H in a ring), lockdown button (P), speaker (S), clock (hands), strobe (flash in a box), access point (Wi-Fi in a ring), gateway (antenna on a mast), wireless lock (R with waves), PIM.
+- Head-end boxes, the door, furniture, and the LENS and clock kinds with no Line drawing keep their one drawing, inked black.
 
 ## How a Device picks its symbol
 
-- The Block's figure is the start. Eight figures are new, so you can add a Block for them: keypad, REX, panic button, strobe, clock, alarm hub, gateway and air quality sensor.
+- The Block's figure is the start. Five figures are new, so you can add a Block for them: keypad, REX, alarm hub, gateway and air quality sensor. The LENS and clock work added lockdown, strobe, the clocks and the rest; this set reuses them.
 - A camera's Typical picks the kind. Plot reads the camera part's product: the catalog form (PTZ, bullet, dual lens, fisheye), else the lens (heads, panorama), else the Typical's words. Verkada CH53-E is a 360 multisensor, CY53-E dual-head, CF83-E fisheye, CP63-E PTZ, CB53-E bullet.
-- Other kinds read the Block name and the Typical's words: "panic" or "lockdown" makes a panic button, "keypad" a keypad, "clock" a clock, "strobe" with no speaker a strobe, "gateway" a gateway, "PIM" a panel interface.
+- Other kinds read the Block name and the Typical's words: "panic" or "lockdown" makes a lockdown button, "keypad" a keypad, "clock" a clock, "strobe" with no speaker a strobe, "gateway" a gateway, "PIM" a panel interface.
 - Inside or outside is the camera schedule's In/Out rule, now shared (`typicalIsOutdoor`): the Typical's words or its wiring title say outdoor, exterior, pole, parking or weather, a view is marked exterior, or it runs the outdoor cable A7.
 - Code: `src/document/plan-symbols.ts`. Drawings: `src/sheet/figures-edc.ts`, `figures-line.ts`, `figures-kit.ts`.
 

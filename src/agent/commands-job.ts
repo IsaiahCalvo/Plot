@@ -107,10 +107,13 @@ export const JOB_COMMANDS: Command[] = [
   },
   {
     name: "sheet diagram",
-    usage: 'plot sheet diagram <job> [--section C] [--name "System Diagram"]',
-    summary: "Add a system diagram Sheet: a network bar with one box per product in the job, as plain Shapes you arrange by hand. Plot does not update it later.",
-    run: (ctx, args) =>
-      write(ctx, args, (doc) => systemDiagramSteps(doc, { section: flag(args, "section")?.toUpperCase() as SectionLetter | undefined, name: flag(args, "name") }).actions, "Add system diagram"),
+    usage: 'plot sheet diagram <job> [--section C] [--name "System Diagram"] [--system lens|paging|clock]',
+    summary: "Add a system diagram Sheet: a network bar with one box per product in the job, as plain Shapes you arrange by hand. With --system, a LENS, paging or clock riser drawn from that system's Devices instead. Plot does not update it later.",
+    run: (ctx, args) => {
+      const system = flag(args, "system")?.toLowerCase();
+      if (system && system !== "lens" && system !== "paging" && system !== "clock") throw new Error("Use --system lens, paging or clock.");
+      return write(ctx, args, (doc) => systemDiagramSteps(doc, { section: flag(args, "section")?.toUpperCase() as SectionLetter | undefined, name: flag(args, "name"), ...(system ? { system: system as "lens" | "paging" | "clock" } : {}) }).actions, system ? `Add ${system} riser` : "Add system diagram");
+    },
   },
   {
     name: "sheet duplicate",

@@ -1,0 +1,55 @@
+import type { SystemProduct } from "./products.ts";
+
+/**
+ * Paging and intercom parts: docs/reference/paging-design.md (4a, 4b, 5f)
+ * and paging-demo-wall.md. EDC's default is a Nyquist C4000 head end on the
+ * school's existing 70 V speaker wire. An amplifier's `rating` is watts per
+ * channel at the mode Plot uses (bridged 70 V on the NQ-A G2 amps).
+ */
+export const PAGING_PRODUCTS: readonly SystemProduct[] = [
+  { id: "nq-sysctrl", system: "paging", maker: "Bogen", model: "NQ-SYSCTRL", description: "Nyquist System Controller", poeW: 0, source: "paging-design.md 4a (EDC quotes)" },
+  { id: "nq-c4000-b1", system: "paging", maker: "Bogen", model: "NQ-C4000-B1", description: "Nyquist C4000 Software Bundle, 3 Zones", rating: 3, source: "paging-design.md 4a" },
+  { id: "nq-c4000-b2", system: "paging", maker: "Bogen", model: "NQ-C4000-B2", description: "Nyquist C4000 Software Bundle, 9 Zones", rating: 9, source: "paging-design.md 4a" },
+  { id: "nq-c4000-b3", system: "paging", maker: "Bogen", model: "NQ-C4000-B3", description: "Nyquist C4000 Software Bundle, 24 Zones", rating: 24, source: "paging-design.md 4a" },
+  { id: "nq-e7010", system: "paging", maker: "Bogen", model: "NQ-E7010", description: "Nyquist I/O Controller (8 Contact Inputs, 8 Outputs)", poeW: 15.4, source: "paging-demo-wall.md 2d" },
+  { id: "nq-t1100", system: "paging", maker: "Bogen", model: "NQ-T1100", description: "Nyquist Admin Phone", poeW: 15.4, source: "paging-design.md 4a" },
+  { id: "nq-p0100", system: "paging", maker: "Bogen", model: "NQ-P0100", description: "Nyquist 4-Channel Matrix Mixer Preamp", source: "paging-design.md 4a" },
+  { id: "nq-a4060", system: "paging", maker: "Bogen", model: "NQ-A4060-G2", description: "Nyquist Amplifier, 2 x 120 W at 70 V (Bridged)", rating: 120, source: "Bogen NQ-A G2 spec sheet 740-00153C" },
+  { id: "nq-a4120", system: "paging", maker: "Bogen", model: "NQ-A4120-G2", description: "Nyquist Amplifier, 2 x 240 W at 70 V (Bridged)", rating: 240, source: "Bogen NQ-A G2 spec sheet 740-00153C" },
+  { id: "nq-a4300", system: "paging", maker: "Bogen", model: "NQ-A4300-G2", description: "Nyquist Amplifier, 2 x 600 W at 70 V (Bridged)", rating: 600, estimate: "NQ-A4300-G2 600 W per bridged channel is read from the model name", source: "paging-design.md 1a" },
+  { id: "tpu100b", system: "paging", maker: "Bogen", model: "TPU-100B", description: "Paging Amplifier, 100 W (Legacy)", rating: 100, source: "paging-demo-wall.md 1" },
+  { id: "tpu60b", system: "paging", maker: "Bogen", model: "TPU60B", description: "Paging Amplifier, 60 W (Legacy)", rating: 60, source: "Bogen TPU manual" },
+  { id: "nq-e7030", system: "paging", maker: "Bogen", model: "NQ-E7030", description: "Nyquist Analog Station Bridge, 24 Stations, 120 W, 25 V", rating: 120, source: "Bogen NQ-E7030 spec sheet (40 W a port, 120 W a bridge)" },
+  { id: "algo8373", system: "paging", maker: "Algo", model: "8373", description: "IP Zone Paging Adapter, 3 Zones, 500 W at 70 V", rating: 500, poeW: 15.4, source: "Algo 8373 guide" },
+  { id: "algo8301", system: "paging", maker: "Algo", model: "8301", description: "IP Paging Adapter and Scheduler", poeW: 15.4, source: "Algo 8301 sheet (Class 0)" },
+  { id: "ddu250", system: "paging", maker: "Bogen", model: "DDU250", description: "Desk Paging Microphone", source: "paging-design.md 4a" },
+  { id: "ht813", system: "paging", maker: "Grandstream", model: "HT813", description: "ATA, 1 FXS + 1 FXO (Phone System Tie-In)", source: "paging-design.md 4a" },
+  { id: "sg1016pe", system: "paging", maker: "TP-Link", model: "TL-SG1016PE", description: "16-Port Switch, 8 PoE+ Ports", rating: 110, estimate: "TL-SG1016PE PoE budget 110 W is from TP-Link's listing; confirm on the job's switch", source: "paging-design.md 4a" },
+  { id: "nq-s1810ct", system: "paging", maker: "Bogen", model: "NQ-S1810CT-T1", description: "Nyquist IP Ceiling Speaker (PoE Class 3)", poeW: 13, source: "paging-design.md 2c (Class 3, 13 W budget)" },
+  { id: "nq-e7020", system: "paging", maker: "Bogen", model: "NQ-E7020-G2", description: "Nyquist Digital Call Switch (CAN Bus)", source: "Bogen NQ-E7020 manual" },
+  { id: "ca15c", system: "paging", maker: "Bogen", model: "CA15C", description: "Analog Call-In Switch", source: "paging-design.md 0.6" },
+  { id: "s86t725", system: "paging", maker: "Bogen", model: "S86T725PG8WBR", description: "8 in Ceiling Speaker, 25/70 V Transformer", source: "bogen.md tap table" },
+];
+
+/**
+ * Bogen's wire loss chart for 70 V lines (System Design Guide): the longest
+ * run in feet, amplifier to last speaker, by total watts on the run, at 10%
+ * of the power lost in the wire. 25 V lines allow 1/8 of these.
+ */
+export const BOGEN_LOSS_WATTS = [5, 10, 15, 30, 50, 100, 200] as const;
+export const BOGEN_LOSS_FEET: Readonly<Record<number, readonly number[]>> = {
+  16: [10000, 7000, 4600, 2300, 1400, 700, 350],
+  18: [9000, 4500, 2800, 1400, 830, 415, 205],
+  20: [5500, 2700, 1800, 900, 540, 270, 135],
+  22: [3400, 1700, 1100, 550, 330, 115, 60],
+  24: [2100, 1000, 700, 350, 210, 105, 50],
+};
+
+/** Longest run Bogen's chart allows for `watts` on `gauge` AWG at `lineV` (70 or 25): the next chart column up. */
+export function maxRunFt(watts: number, gauge: number, lineV: 70 | 25 = 70): number | null {
+  const row = BOGEN_LOSS_FEET[gauge];
+  if (!row) return null;
+  const i = BOGEN_LOSS_WATTS.findIndex((w) => watts <= w);
+  const feet = i < 0 ? (row.at(-1)! * BOGEN_LOSS_WATTS.at(-1)!) / watts : row[i]!;
+  return lineV === 25 ? Math.floor(feet / 8) : feet;
+}

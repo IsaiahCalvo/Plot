@@ -22,7 +22,7 @@ import type { Closet as LinkCloset, FloorRule as LinkFloorRule } from "./links/t
  */
 
 /** The four Schneider systems plus the network Plot draws (APs, data). */
-export const RISER_SYSTEMS = ["access", "video", "intercom", "paging", "network"] as const;
+export const RISER_SYSTEMS = ["access", "video", "intercom", "paging", "network", "lens", "clock"] as const;
 export type RiserSystem = (typeof RISER_SYSTEMS)[number];
 
 export const RISER_SYSTEM_LABELS: { readonly [S in RiserSystem]: string } = {
@@ -31,6 +31,8 @@ export const RISER_SYSTEM_LABELS: { readonly [S in RiserSystem]: string } = {
   intercom: "Intercom",
   paging: "Paging",
   network: "Network",
+  lens: "LENS lockdown",
+  clock: "Clocks",
 };
 
 export type Closet = {

@@ -4,6 +4,9 @@ import { avDevices, avSchedule } from "./av.ts";
 import { bomDevices, bomSchedule } from "./bom.ts";
 import { cableRunsOf, cableSchedule } from "./cable.ts";
 import { cameraDevices, cameraSchedule } from "./camera.ts";
+import { clockSchedule, clockScheduleDevices } from "./clock.ts";
+import { zoneSchedule, zoneScheduleDevices, ampSchedule, ampScheduleDevices, stationSchedule, stationScheduleDevices } from "./paging.ts";
+import { lensSchedule, lensScheduleDevices } from "./lens.ts";
 import type { SetScheduleHost, SetTable } from "./table.ts";
 
 export * from "./table.ts";
@@ -19,7 +22,7 @@ export { cameraSchedule, cameraDevices, cameraView, cameraMounting } from "./cam
  * K intercom and paging, plus the cable schedule and the bill of materials
  * in G with Schneider's other tables.
  */
-export const SET_SCHEDULE_KINDS = ["access", "camera", "cable", "av", "bom"] as const;
+export const SET_SCHEDULE_KINDS = ["access", "camera", "cable", "av", "bom", "lens", "zones", "amps", "stations", "clocks"] as const;
 export type SetScheduleKind = (typeof SET_SCHEDULE_KINDS)[number];
 
 export type SetScheduleInfo = {
@@ -36,6 +39,11 @@ export const SET_SCHEDULE_INFO: { readonly [Kind in SetScheduleKind]: SetSchedul
   cable: { title: "Cable Schedule", section: "G", unit: "cable" },
   av: { title: "AV and Paging Schedule", section: "K", unit: "device" },
   bom: { title: "Device Count and Bill of Materials", section: "G", unit: "line" },
+  clocks: { title: "Clock Schedule", section: "K", unit: "clock" },
+  stations: { title: "Station Schedule", section: "K", unit: "station" },
+  amps: { title: "Amplifier Schedule", section: "K", unit: "channel" },
+  zones: { title: "Paging Zone Schedule", section: "K", unit: "zone" },
+  lens: { title: "LENS Device Schedule", section: "K", unit: "device" },
 };
 
 export function isSetScheduleKind(value: unknown): value is SetScheduleKind {
@@ -54,6 +62,16 @@ export function setScheduleOf(host: SetScheduleHost, kind: SetScheduleKind): Set
       return avSchedule(host);
     case "bom":
       return bomSchedule(host);
+    case "clocks":
+      return clockSchedule(host);
+    case "stations":
+      return stationSchedule(host);
+    case "amps":
+      return ampSchedule(host);
+    case "zones":
+      return zoneSchedule(host);
+    case "lens":
+      return lensSchedule(host);
   }
 }
 
@@ -72,5 +90,15 @@ export function devicesOnSetSchedule(host: SetScheduleHost, kind: SetScheduleKin
       return avDevices(host);
     case "bom":
       return bomDevices(host);
+    case "clocks":
+      return clockScheduleDevices(host);
+    case "stations":
+      return stationScheduleDevices(host);
+    case "amps":
+      return ampScheduleDevices(host);
+    case "zones":
+      return zoneScheduleDevices(host);
+    case "lens":
+      return lensScheduleDevices(host);
   }
 }

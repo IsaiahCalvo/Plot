@@ -20,7 +20,7 @@ const CAMERAS: readonly [string, TypicalSpec][] = [["N1", EDC_N1], ["N4", EDC_N4
 
 /** Blocks the default Stencil lacks: name, figure, Category. */
 const MORE: readonly [string, string, string][] = [
-  ["K", "keypad", "doors"], ["REX", "rex", "doors"], ["PNC", "panic", "buttons"], ["ST", "strobe", "paging"], ["CLK", "clock", "paging"],
+  ["K", "keypad", "doors"], ["REX", "rex", "doors"], ["PNC", "lockdown", "buttons"], ["STB", "strobe", "paging"], ["CLK", "clock", "paging"],
   ["GW", "gateway", "waps"], ["H", "hub", "motions"], ["AQ", "airSensor", "motions"], ["PIM", "equipment", "doors"],
 ];
 
@@ -45,7 +45,7 @@ export function planSymbolsJob(): PlotDocument {
   const blockOf = (name: string): string => doc.stencil.blocks.find((block) => block.name === name)!.id;
   const rows: readonly (readonly string[])[] = [
     ["CR", "K", "DC", "REX", "MD", "PB", "PNC", "IC"],
-    ["SPK", "ST", "CLK", "WAP", "GW", "H", "AQ", "PIM", "AMP", "Switch", "ACP"],
+    ["SPK", "STB", "CLK", "WAP", "GW", "H", "AQ", "PIM", "AMP", "Switch", "ACP"],
   ];
   rows.forEach((names, row) =>
     names.forEach((name, index) => {

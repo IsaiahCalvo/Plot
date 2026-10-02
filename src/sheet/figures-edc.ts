@@ -1,6 +1,5 @@
 import type { PlanSymbolId } from "../document/plan-symbols.ts";
 import { arcPath, at, box, dot, f, hatchCircle, hatchRect, letters, line, ring, shape, waves, type Pen } from "./figures-kit.ts";
-import { lineArt } from "./figures-line.ts";
 import { CAMERA_LENSES } from "../document/typical-gen/camera-lens.ts";
 
 /**
@@ -8,7 +7,7 @@ import { CAMERA_LENSES } from "../document/typical-gen/camera-lens.ts";
  * (Isaiah's gallery, 2026-10-02). Bright, color-coded per model, so they read
  * on a Google Earth aerial. A camera is a lens circle with its view cone
  * flaring up the page; the model picks the color. Kinds EDC has no symbol for
- * fall back to the Line set.
+ * use the LENS and clock drawings, else the Line set (figures.ts).
  */
 
 const BLACK: Pen = { ink: "#000000", w: 1 };
@@ -124,6 +123,7 @@ export function edcArt(id: PlanSymbolId, exterior: boolean, model: string): stri
       // The flare curves out from a wide neck, so it never reads as a camera's pointed cone.
       return `${shape(BLACK, "M10 16.5 C9.6 11.5 6.8 7.4 4 4.5 H20 C17.2 7.4 14.4 11.5 14 16.5 Z", exterior ? "#ffff00" : "#ffffff", 1.2)}${ring(pen("#000000", 1.2), 12, 18.4, 2.4, "#ffffff")}`;
     default:
-      return lineArt(id, exterior);
+      // No EDC symbol: figures.ts uses the shared drawing, else the Line one.
+      return null;
   }
 }

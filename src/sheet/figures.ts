@@ -1,6 +1,7 @@
 import { parseSymbolKey, type SymbolKey, type SymbolStyle } from "../document/plan-symbols.ts";
 import { edcArt } from "./figures-edc.ts";
 import { LINE_INK, LINE_OPEN, lineArt } from "./figures-line.ts";
+import { LENS_FIGURES } from "./figures-lens.ts";
 
 /**
  * A plan symbol as SVG in a 24-unit box. `key` is a Block figure ("camera")
@@ -18,9 +19,13 @@ export function symbolBody(key: SymbolKey, style: SymbolStyle = "edc"): string {
   const hit = cache.get(`${style}|${key}`);
   if (hit !== undefined) return hit;
   const { id, exterior, model } = parseSymbolKey(key);
-  const shared = HEAD_END[id as keyof typeof HEAD_END] ?? HEAD_END.equipment;
-  // The Line set keeps to black ink: the shared boxes lose their blue.
-  const drawn = (style === "edc" ? edcArt(id, exterior, model) : lineArt(id, exterior)) ?? (style === "line" ? shared.replaceAll("#1f4e79", LINE_INK).replaceAll("#f4f7fb", LINE_OPEN) : shared);
+  const shared: string | undefined = HEAD_END[id as keyof typeof HEAD_END] ?? LENS_FIGURES[id as keyof typeof LENS_FIGURES];
+  // EDC's own symbol, else the shared drawing (LENS, clocks, head-end boxes), else the Line drawing.
+  // The Line set keeps to black ink: the shared drawings lose their blue.
+  const drawn =
+    style === "edc"
+      ? (edcArt(id, exterior, model) ?? shared ?? lineArt(id, exterior) ?? HEAD_END.equipment)
+      : (lineArt(id, exterior) ?? (shared ?? HEAD_END.equipment).replaceAll("#1f4e79", LINE_INK).replaceAll("#f4f7fb", LINE_OPEN).replaceAll("#dbe6f0", "#d9d9d9"));
   cache.set(`${style}|${key}`, drawn);
   return drawn;
 }

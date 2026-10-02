@@ -24,12 +24,24 @@ export const FIGURE_IDS = [
   // Paging and AV (family V typicals): a speaker or horn, and a head-end box (amplifier, paging adapter).
   "speaker",
   "equipment",
+  // LENS lockdown: the lockdown button, a strobe, a button box or status station, the head-end cabinet, a signboard.
+  "lockdown",
+  "strobe",
+  "buttonBox",
+  "lensPanel",
+  "sign",
+  // Clocks (docs/reference/clock-design.md 4a): wireless, IP, wired, two-sided, guarded, digital, the master and a repeater.
+  "clock",
+  "clockIp",
+  "clockWired",
+  "clockTwo",
+  "clockGuard",
+  "clockDigital",
+  "clockMaster",
+  "repeater",
   // Plan symbols after Verkada's Bluebeam set and NCS (docs/ui/build-v4/PLAN-SYMBOLS.md).
   "keypad",
   "rex",
-  "panic",
-  "strobe",
-  "clock",
   "hub",
   "gateway",
   "airSensor",
@@ -167,8 +179,10 @@ export function parseTagAt(value: unknown): DeviceTagAt | undefined {
  * `exitSupply` is a latch-retraction exit door's own power supply (Von Duprin
  * PS914): "Off" when the main lock supply is big enough; blank or anything
  * else keeps it (Isaiah, 2026-10-02: per door, drawn by default).
+ * `zone` is a paging Device's zone ("3 Halls"); on an amplifier, the zones its
+ * channels feed in channel order ("1, 2"). docs/reference/paging-design.md 5b.
  */
-export const DEVICE_FIELD_KEYS = ["location", "model", "mountHeight", "door", "hardware", "panel", "fireRelease", "surface", "ceilingType", "wallType", "exitSupply"] as const;
+export const DEVICE_FIELD_KEYS = ["location", "model", "mountHeight", "door", "hardware", "panel", "fireRelease", "surface", "ceilingType", "wallType", "exitSupply", "zone"] as const;
 export type DeviceFieldKey = (typeof DEVICE_FIELD_KEYS)[number];
 export type DeviceFields = { readonly [Key in DeviceFieldKey]?: string };
 
@@ -372,6 +386,13 @@ export function defaultStencil(): Stencil {
       defaultCategory({ id: "waps", name: "WAPs", ip: true, seriesIds: ["series-wap"] }),
       defaultCategory({ id: "furniture", name: "Furniture", ip: false, seriesIds: ["series-fn"] }),
       defaultCategory({ id: "paging", name: "Paging", ip: false, seriesIds: ["series-spk", "series-amp", "series-pa"] }),
+      // LENS lockdown, EDC's tags (docs/reference/lens-design.md 0.10). LENS IP is the default head end;
+      // its PoE lockdown buttons and the head end are IP Devices (Patching rows), the wired parts are not.
+      defaultCategory({ id: "lens-ip", name: "LENS IP", ip: true, seriesIds: ["series-ldb", "series-lens"] }),
+      defaultCategory({ id: "lens", name: "LENS", ip: false, seriesIds: ["series-st-e", "series-st-i", "series-exp", "series-bb", "series-lds", "series-rss", "series-ats"] }),
+      // Clocks (clock-design.md 4a). Sapling wireless is the default; the master and the PoE clocks are IP Devices.
+      defaultCategory({ id: "clocks", name: "Clocks", ip: false, seriesIds: ["series-cw", "series-cwg", "series-cw2", "series-dw", "series-cl", "series-rpt", "series-cb"] }),
+      defaultCategory({ id: "clocks-ip", name: "Clocks IP", ip: true, seriesIds: ["series-cp", "series-cp2", "series-mc"] }),
     ],
     series: [
       defaultSeries("series-c", "C"),
@@ -388,6 +409,25 @@ export function defaultStencil(): Stencil {
       defaultSeries("series-spk", "SPK"),
       defaultSeries("series-amp", "AMP"),
       defaultSeries("series-pa", "PA"),
+      defaultSeries("series-ldb", "LDB"),
+      defaultSeries("series-st-e", "ST-E"),
+      defaultSeries("series-st-i", "ST-I"),
+      defaultSeries("series-lens", "LENS"),
+      defaultSeries("series-exp", "EXP"),
+      defaultSeries("series-bb", "BB"),
+      defaultSeries("series-rss", "RSS"),
+      defaultSeries("series-ats", "ATS"),
+      defaultSeries("series-lds", "LDS"),
+      defaultSeries("series-cw", "CW"),
+      defaultSeries("series-cwg", "CWG"),
+      defaultSeries("series-cw2", "CW-2"),
+      defaultSeries("series-dw", "DW"),
+      defaultSeries("series-cl", "CL"),
+      defaultSeries("series-rpt", "RPT"),
+      defaultSeries("series-cb", "CB"),
+      defaultSeries("series-cp", "CP"),
+      defaultSeries("series-cp2", "CP-2"),
+      defaultSeries("series-mc", "MC"),
     ],
     blocks: [
       defaultBlock({ id: "block-c", name: "C", categoryId: "cameras", seriesId: "series-c", figure: "camera" }),
@@ -412,6 +452,27 @@ export function defaultStencil(): Stencil {
       defaultBlock({ id: "block-spk", name: "SPK", categoryId: "paging", seriesId: "series-spk", figure: "speaker" }),
       defaultBlock({ id: "block-amp", name: "AMP", categoryId: "paging", seriesId: "series-amp", figure: "equipment" }),
       defaultBlock({ id: "block-pa", name: "PA", categoryId: "paging", seriesId: "series-pa", figure: "equipment" }),
+      defaultBlock({ id: "block-lens-ip", name: "LENS IP", categoryId: "lens-ip", seriesId: "series-lens", figure: "lensPanel" }),
+      defaultBlock({ id: "block-lens-2", name: "LENS-2", categoryId: "lens", seriesId: "series-lens", figure: "lensPanel" }),
+      defaultBlock({ id: "block-exp", name: "EXP", categoryId: "lens", seriesId: "series-exp", figure: "lensPanel" }),
+      defaultBlock({ id: "block-ldb", name: "LDB", categoryId: "lens-ip", seriesId: "series-ldb", figure: "lockdown" }),
+      defaultBlock({ id: "block-ldb-wired", name: "LDS", categoryId: "lens", seriesId: "series-lds", figure: "lockdown" }),
+      defaultBlock({ id: "block-st-e", name: "ST-E", categoryId: "lens", seriesId: "series-st-e", figure: "strobe" }),
+      defaultBlock({ id: "block-st-i", name: "ST-I", categoryId: "lens", seriesId: "series-st-i", figure: "strobe" }),
+      defaultBlock({ id: "block-bb", name: "BB (2 Buttons)", categoryId: "lens", seriesId: "series-bb", figure: "buttonBox" }),
+      defaultBlock({ id: "block-bb4", name: "BB (4 Buttons)", categoryId: "lens", seriesId: "series-bb", figure: "buttonBox" }),
+      defaultBlock({ id: "block-rss", name: "RSS", categoryId: "lens", seriesId: "series-rss", figure: "buttonBox" }),
+      defaultBlock({ id: "block-ats", name: "ATS", categoryId: "lens", seriesId: "series-ats", figure: "sign" }),
+      defaultBlock({ id: "block-cw", name: "CW", categoryId: "clocks", seriesId: "series-cw", figure: "clock" }),
+      defaultBlock({ id: "block-cwg", name: "CWG", categoryId: "clocks", seriesId: "series-cwg", figure: "clockGuard" }),
+      defaultBlock({ id: "block-cw2", name: "CW-2", categoryId: "clocks", seriesId: "series-cw2", figure: "clockTwo" }),
+      defaultBlock({ id: "block-dw", name: "DW", categoryId: "clocks", seriesId: "series-dw", figure: "clockDigital" }),
+      defaultBlock({ id: "block-cl", name: "CL", categoryId: "clocks", seriesId: "series-cl", figure: "clockWired" }),
+      defaultBlock({ id: "block-cp", name: "CP", categoryId: "clocks-ip", seriesId: "series-cp", figure: "clockIp" }),
+      defaultBlock({ id: "block-cp2", name: "CP-2", categoryId: "clocks-ip", seriesId: "series-cp2", figure: "clockTwo" }),
+      defaultBlock({ id: "block-mc", name: "MC", categoryId: "clocks-ip", seriesId: "series-mc", figure: "clockMaster" }),
+      defaultBlock({ id: "block-rpt", name: "RPT", categoryId: "clocks", seriesId: "series-rpt", figure: "repeater" }),
+      defaultBlock({ id: "block-cb", name: "CB", categoryId: "clocks", seriesId: "series-cb", figure: "equipment" }),
     ],
   };
 }

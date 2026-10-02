@@ -7,7 +7,7 @@ import { SYSTEM_DIAGRAM_SECTION } from "./system-diagram.ts";
  * command line: add it seeded, then keep it ahead of any Patching Schedule
  * Sheets in its Section. Also returns the new Sheet's id.
  */
-export function systemDiagramSteps(document: PlotDocument, input: { section?: SectionLetter; name?: string } = {}): { id: string; actions: PlotAction[] } {
+export function systemDiagramSteps(document: PlotDocument, input: { section?: SectionLetter; name?: string; system?: "lens" | "paging" | "clock" } = {}): { id: string; actions: PlotAction[] } {
   const section = input.section ?? SYSTEM_DIAGRAM_SECTION;
   const id = nextSheetId(document, section);
   const plain = document.sections.find((item) => item.letter === section)?.sheets.filter((sheet) => !isPatchingSheet(sheet)).length ?? 0;
@@ -15,7 +15,7 @@ export function systemDiagramSteps(document: PlotDocument, input: { section?: Se
   return {
     id,
     actions: [
-      { type: "addSystemDiagram", section, ...(name ? { name } : {}) },
+      { type: "addSystemDiagram", section, ...(name ? { name } : {}), ...(input.system ? { system: input.system } : {}) },
       { type: "moveSheet", sheetId: id, section, index: plain },
     ],
   };

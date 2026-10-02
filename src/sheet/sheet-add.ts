@@ -6,13 +6,16 @@ import { SYSTEM_DIAGRAM_SECTION, SYSTEM_DIAGRAM_TITLE } from "../document/system
 import { systemDiagramSteps } from "../document/system-diagram-steps.ts";
 
 /** Add a system diagram Sheet, seeded from the job's products, and open it: one undo step. */
-export function addSystemDiagramAt(letter: SectionLetter, name?: string): void {
+export function addSystemDiagramAt(letter: SectionLetter, name?: string, system?: "lens" | "paging" | "clock"): void {
   const host = sheetHost.peek();
   const doc = host?.document();
   if (!host || !doc) return;
-  const { id, actions } = systemDiagramSteps(doc, { section: letter, name });
-  host.run(actions, "Add system diagram", `Added system diagram ${drawingNumber(id)}`, id);
+  const { id, actions } = systemDiagramSteps(doc, { section: letter, name, system });
+  const what = system ? RISER_WORDS[system] : "system diagram";
+  host.run(actions, `Add ${what}`, `Added ${what} ${drawingNumber(id)}`, id);
 }
+
+const RISER_WORDS = { lens: "LENS riser", paging: "paging riser", clock: "clock riser" } as const;
 
 /**
  * The Sheets panel's `+`: a small card that asks the three things a new Sheet
@@ -47,7 +50,7 @@ export function openAddSheet(anchor: HTMLElement): void {
   card.setAttribute("aria-label", "Add a Sheet");
   card.innerHTML = `
     <p class="popover-head">Add a Sheet</p>
-    <label class="menu-field"><span>Start with</span><select data-add-kind aria-label="Start with"><option value="blank" selected>A blank Sheet</option><option value="diagram">A system diagram</option></select></label>
+    <label class="menu-field"><span>Start with</span><select data-add-kind aria-label="Start with"><option value="blank" selected>A blank Sheet</option><option value="diagram">A system diagram</option><option value="lens">A LENS riser</option><option value="paging">A paging riser</option><option value="clock">A clock riser</option></select></label>
     <label class="menu-field"><span>Section</span><select data-add-section aria-label="Section">${options}</select></label>
     <label class="menu-field"><span>Floor in the building</span><input data-add-floor type="number" min="1" step="1" inputmode="numeric" value="${nextFloor(doc, start)}" /></label>
     <label class="menu-field"><span>Title</span><input data-add-name type="text" maxlength="120" placeholder="Sheet ${esc(drawingNumber(nextSheetId(doc, start)))}" /></label>
@@ -62,9 +65,10 @@ export function openAddSheet(anchor: HTMLElement): void {
   const error = card.querySelector<HTMLElement>("[data-add-error]")!;
   const kind = card.querySelector<HTMLSelectElement>("[data-add-kind]")!;
   const floorField = floor.closest<HTMLElement>(".menu-field")!;
-  const diagram = (): boolean => kind.value === "diagram";
+  const diagram = (): boolean => kind.value !== "blank";
+  const system = (): "lens" | "paging" | "clock" | undefined => (kind.value === "lens" || kind.value === "paging" || kind.value === "clock" ? kind.value : undefined);
   const placeholder = (): void => {
-    name.placeholder = diagram() ? SYSTEM_DIAGRAM_TITLE : `Sheet ${drawingNumber(nextSheetId(doc, section.value as SectionLetter))}`;
+    name.placeholder = system() ? `${RISER_WORDS[system()!][0]!.toUpperCase()}${RISER_WORDS[system()!].slice(1)}` : diagram() ? SYSTEM_DIAGRAM_TITLE : `Sheet ${drawingNumber(nextSheetId(doc, section.value as SectionLetter))}`;
   };
   section.addEventListener("change", () => {
     floor.value = String(nextFloor(doc, section.value as SectionLetter));
@@ -100,7 +104,7 @@ export function openAddSheet(anchor: HTMLElement): void {
     event.preventDefault();
     if (diagram()) {
       close();
-      addSystemDiagramAt(section.value as SectionLetter, name.value.trim() || undefined);
+      addSystemDiagramAt(section.value as SectionLetter, name.value.trim() || undefined, system());
       return;
     }
     const value = Number(floor.value);

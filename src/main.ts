@@ -34,6 +34,7 @@ import {
   historyFacts,
   repaintApp,
   currentDocument,
+  showStatus,
   historyStep,
   saveState,
   selection,
@@ -100,6 +101,7 @@ import { planTextNow } from "./document/plan-text-read.ts";
 import { TAG_AT_MAX_IN } from "./document/device.ts";
 import { renderAppFrameHtml } from "./shell/frame.ts";
 import { keepPanelFocus, panelAction } from "./shell/selection-panel.ts";
+import "./shell/map-dialog.ts";
 import { wallDrawAction, wallDrawStatus } from "./sheet/wall-tools.ts";
 import { applyChromeState, bindAppFrame, closeOverlaidLeftPanel, closePhoneDrawer } from "./shell/bind-chrome.ts";
 import { chromeState, openLeftPanel, setChromeState, toggleDrawRepeat, type DrawRepeat } from "./shell/chrome-state.ts";
@@ -108,7 +110,7 @@ import { commandById, registerCommand, runCommand } from "./shell/command-regist
 import { enlargedPlanApply } from "./sheet/enlarged-plan-bind.ts";
 import { installEnlargedPlanCommand } from "./sheet/enlarged-plan-command.ts";
 import { CHROME_SURFACES } from "./shell/layout.ts";
-import { commandPrompt, finishDraw, isDrawTool, resetDrawSession, setPolarLock, setSnapping, type DrawCommit, type DeskTool } from "./sheet/draw-ui.ts";
+import { commandPrompt, finishDraw, isDrawTool, isTraceMode, resetDrawSession, setPolarLock, setSnapping, type DrawCommit, type DeskTool } from "./sheet/draw-ui.ts";
 import { nextMatchTarget } from "./sheet/match-line-panel.ts";
 import { bindAnnotate } from "./sheet/annotate-wire.ts";
 import { selectedNoteOf, syncMarkerNumbers } from "./sheet/notes.ts";
@@ -3636,6 +3638,11 @@ async function drawCommit(commit: DrawCommit): Promise<void> {
   if (!state.document || !state.selectedSheetId) {
     return;
   }
+  if (commit.type === "matchPoints") {
+    await lineUpCommit(commit);
+    return;
+  }
+
   try {
     // A Pathway is not a Shape: it carries its own id, and is picked by it.
     const pathwayId = commit.type === "drawPathway" ? crypto.randomUUID() : null;
@@ -3697,7 +3704,30 @@ function focusZoneName(): void {
 }
 
 /** Every draw commit that makes a Shape: all but a Pathway. */
-type ShapeCommit = Exclude<DrawCommit, { readonly type: "drawPathway" }>;
+type ShapeCommit = Exclude<DrawCommit, { readonly type: "drawPathway" } | { readonly type: "matchPoints" }>;
+
+/** Line up (two-point match): the pick moves, turns and grows as one step, then stays picked. */
+async function lineUpCommit(commit: Extract<DrawCommit, { readonly type: "matchPoints" }>): Promise<void> {
+  if (!state.document || !state.selectedSheetId) {
+    return;
+  }
+  const sheetId = state.selectedSheetId;
+  try {
+    state.document = applyTracked({ document: state.document, action: { type: "editVerb", sheetId, edit: { verb: "match", items: commit.items, from: commit.from, to: commit.to } } });
+    state.document = applyTracked({ document: state.document, action: { type: "selectItems", sheetId, items: [...commit.items] } });
+    state.tool = "select";
+    resetDrawSession();
+    await persistOpen("Saved Shape");
+    // The desk opened a fresh Polyline run after the commit; Line up is done.
+    resetDrawSession();
+    setStatus("Lined up. Check a third corner against the photo.");
+  } catch (error) {
+    state.tool = "select";
+    resetDrawSession();
+    setStatus(error instanceof Error ? error.message : "Plot can't line that up", "error");
+  }
+  render();
+}
 
 function drawAction(commit: ShapeCommit, sheetId: string): PlotAction {
   if (commit.type === "drawWalls") {
@@ -3724,7 +3754,7 @@ function drawAction(commit: ShapeCommit, sheetId: string): PlotAction {
     return { type: "drawPolyline", sheetId, points: commit.points, stroke: commit.stroke };
   }
   if (commit.type === "drawPolygon") {
-    return { type: "drawPolygon", sheetId, points: commit.points, stroke: commit.stroke };
+    return { type: "drawPolygon", sheetId, points: commit.points, stroke: commit.stroke, ...(commit.traceAxisDeg !== undefined ? { traceAxisDeg: commit.traceAxisDeg } : {}) };
   }
   if (commit.type === "drawRectangle") {
     return { type: "drawRectangle", sheetId, a: commit.a, b: commit.b, stroke: commit.stroke };
@@ -3805,7 +3835,7 @@ function savedShapeStatus(commit: ShapeCommit): string {
     return "Drew a Polyline";
   }
   if (commit.type === "drawPolygon") {
-    return "Drew a Polygon";
+    return commit.traceAxisDeg !== undefined ? "Traced the outline. Plot squares your next lines to this building." : isTraceMode() ? "Traced the outline" : "Drew a Polygon";
   }
   if (commit.type === "drawRectangle") {
     return "Drew a Rectangle";
@@ -4807,6 +4837,10 @@ function provideSlots(): void {
     render();
   });
   currentDocument.provide(() => state.document);
+  showStatus.provide((message, kind = "ok") => {
+    setStatus(message, kind);
+    render();
+  });
   historyStep.provide((direction) => void (direction === "undo" ? undoStep() : redoStep()));
   // Enlarged closet plans (G14): the command, and each change as one undo step.
   installEnlargedPlanCommand();

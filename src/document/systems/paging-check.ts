@@ -1,0 +1,90 @@
+import { deviceField, type Device } from "../device.ts";
+import { cableCodesOf, finding, fmt, tagList, typicalCodeOf, type SystemFinding, type SystemHost } from "./host.ts";
+import { isHead, lensDevices } from "./lens-roles.ts";
+import { isAmplifier, isPagingSpeaker, pagingZones, speakerTap, type Zone } from "./paging-zones.ts";
+
+/**
+ * The paging checks (docs/reference/paging-design.md 5f): amplifier load,
+ * Bogen's wire loss chart, one line voltage per zone, NQ-E7030 and Algo
+ * 8373 limits, LENS on an emergency all-call input, every speaker in a zone.
+ */
+
+const P = "paging";
+
+export function pagingChecks(host: SystemHost): SystemFinding[] {
+  const speakers = host.devices.filter((d) => isPagingSpeaker(host, d));
+  const amps = host.devices.filter((d) => isAmplifier(host, d));
+  if (!speakers.length && !amps.length) return [];
+  const out: SystemFinding[] = [];
+  const zones = pagingZones(host);
+  for (const z of zones) zoneChecks(out, z);
+  ampChecks(out, zones);
+  const loose = speakers.filter((d) => !deviceField(d, "zone").trim() && !isStation(host, d));
+  if (loose.length) out.push(finding(P, "warn", "zone", `Give ${tagList(loose)} a Zone: a speaker in no zone hears no page and no All Call.`, loose));
+  stations(out, host, speakers.filter((d) => isStation(host, d)));
+  lensTieIn(out, host, speakers, amps);
+  return out;
+}
+
+/** Typicals that land LENS on an emergency input: Algo 8301 on OVERRIDE, NQ-E7010, PCM2000 OVERRIDE, the DNA-510, the Nyquist head end's E7010. */
+const TIE_INS = ["V12", "V15", "V16", "V17", "X12"];
+
+const isStation = (host: SystemHost, d: Device) => typicalCodeOf(host, d) === "V14";
+const zoneWords = (z: Zone) => `Zone ${z.number}${z.name ? ` ${z.name}` : ""}`;
+
+function zoneChecks(out: SystemFinding[], z: Zone): void {
+  const devices = z.speakers.map((s) => s.device);
+  if (z.lineVs.length > 1) out.push(finding(P, "fail", "volts", `Use one line voltage on ${zoneWords(z)}: it mixes 70 V and 25 V taps. Set every speaker's tap for the zone's line.`, devices));
+  if (z.longestFt !== null && z.maxFt !== null && z.longestFt > z.maxFt) {
+    const fix = z.gauge > 16 ? "Use 16/2 (U1H) or split the zone" : "Split the zone";
+    out.push(finding(P, "fail", "loss", `${zoneWords(z)} has ${fmt(z.watts)} W on ${z.longestFt} ft of ${z.gauge}/2; Bogen's chart allows ${z.maxFt} ft. ${fix}.`, devices));
+  }
+  if (!z.amp && z.speakers.some((s) => !s.ip)) out.push(finding(P, "warn", "noamp", `Feed ${zoneWords(z)} from an amplifier: type its zone number in an AMP's Zone field, one zone per channel.`, devices));
+}
+
+function ampChecks(out: SystemFinding[], zones: readonly Zone[]): void {
+  const byAmp = new Map<Device, Zone[]>();
+  for (const z of zones) if (z.amp) byAmp.set(z.amp.device, [...(byAmp.get(z.amp.device) ?? []), z]);
+  for (const [amp, list] of byAmp) {
+    const product = list[0]!.amp!.product;
+    const rating = product?.rating ?? 120;
+    for (const z of list) {
+      const pct = (z.watts / rating) * 100;
+      const words = `${amp.name} channel ${z.amp!.channel} carries ${fmt(z.watts)} W of speakers on a ${rating} W channel (${fmt(pct, 0)}%).`;
+      if (pct > 100) out.push(finding(P, "fail", `amp${z.amp!.channel}`, `${words} Move some speakers or use a bigger amplifier.`, [amp]));
+      else if (pct > 80) out.push(finding(P, "warn", `amp${z.amp!.channel}`, `${words} Keep it at 80% or less.`, [amp]));
+    }
+    if (/8373/.test(deviceField(amp, "model"))) {
+      const total = list.reduce((s, z) => s + z.watts, 0);
+      if (total > 500) out.push(finding(P, "fail", "8373", `${amp.name}'s Algo 8373 switches ${fmt(total)} W; it takes 500 W at 70 V. Split the zones over two adapters.`, [amp]));
+    }
+  }
+}
+
+function stations(out: SystemFinding[], host: SystemHost, list: readonly Device[]): void {
+  const bridges = new Map<string, Device[]>();
+  for (const d of list) {
+    const bridge = /bridge\s*(\d+)/i.exec(deviceField(d, "panel"))?.[1] ?? "1";
+    bridges.set(bridge, [...(bridges.get(bridge) ?? []), d]);
+    if (!cableCodesOf(host, d).includes("U5")) out.push(finding(P, "warn", "talkback", `${d.name} talks back on unshielded cable. Bogen allows it, but use U5 (shielded) where the room is noisy.`, [d]));
+    const tap = speakerTap(host, d);
+    if (tap.lineV === 70) out.push(finding(P, "fail", "e7030v", `Set ${d.name} to a 25 V tap: every NQ-E7030 station runs at 25 V.`, [d]));
+    if (tap.watts > 40) out.push(finding(P, "fail", "e7030port", `${d.name} takes ${tap.watts} W; an NQ-E7030 port gives 40 W.`, [d]));
+  }
+  for (const [n, ds] of bridges) {
+    const watts = ds.reduce((s, d) => s + speakerTap(host, d).watts, 0);
+    if (ds.length > 24) out.push(finding(P, "fail", "e7030count", `Bridge ${n} has ${ds.length} stations; an NQ-E7030 takes 24. Add a bridge.`, ds));
+    if (watts > 120) out.push(finding(P, "fail", "e7030watts", `Bridge ${n} carries ${fmt(watts)} W; an NQ-E7030 gives 120 W. Add a bridge.`, ds));
+  }
+}
+
+function lensTieIn(out: SystemFinding[], host: SystemHost, speakers: readonly Device[], amps: readonly Device[]): void {
+  const heads = lensDevices(host).filter((x) => isHead(x.role));
+  if (!heads.length) return;
+  const codes = new Set(host.typicals.map((t) => `${t.family}${t.number}`));
+  const tied = TIE_INS.some((c) => codes.has(c)) || host.devices.some((d) => TIE_INS.includes(typicalCodeOf(host, d)));
+  if (tied) return;
+  const pa = host.devices.filter((d) => /^PA$/i.test(deviceField(d, "panel")) || typicalCodeOf(host, d) === "V17");
+  if (!speakers.length && !amps.length && !pa.length) return;
+  out.push(finding(P, "fail", "lens", "Tie LENS into paging as an emergency all-call: Type V15 (Nyquist NQ-E7010 input) or V16 (PCM2000 OVERRIDE). A LENS page on a normal page input does not cut in.", heads.map((h) => h.device)));
+}

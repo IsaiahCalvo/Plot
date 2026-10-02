@@ -84,7 +84,7 @@ export function lineArt(id: PlanSymbolId, exterior: boolean): string | null {
       return `${box(PEN, 4.5, 6, 15, 12.5, body)}${line(PEN, "M4.5 6 L12 18.5 L19.5 6", 1.1)}${letters(PEN, "RX", 12, 9.6, 4, 1)}`;
     case "hub":
       return ringed("H", body);
-    case "panic":
+    case "lockdown":
       return ringed("P", body);
     case "button":
       return `${ring(PEN, 12, 12, 7.6, body)}${ring(PEN, 12, 12, 3.4, LINE_INK)}`;

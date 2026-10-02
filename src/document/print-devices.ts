@@ -385,7 +385,7 @@ export function paperTagsFor(document: TagDocument, sheet: Sheet, planText?: rea
 export function drawDevices(page: PdfPageBuilder, document: TagDocument & { stencil: Stencil; blackSymbols?: true; lineSymbols?: true }, sheet: Sheet, planText?: readonly PlanTextBox[]): void {
   const view = viewportBoxInches(sheet);
   const devices = shownDevices(document, sheet);
-  if (planNeedsCasing(sheet)) {
+  if (planNeedsCasing(sheet, true)) {
     // `.device-layer.is-cased`: a white plate under each glyph over a Color Underlay.
     page.fillRgb("#ffffff");
     for (const device of devices) {

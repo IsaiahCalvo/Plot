@@ -1,6 +1,7 @@
 import { LAYER_UNDERLAY } from "./layers.ts";
 import type { Sheet } from "./sheet.ts";
 import { suggestUnderlayTone, type UnderlayDisplay, type UnderlayTone } from "./underlay-display.ts";
+import type { UnderlayTrace } from "./trace.ts";
 
 /** pdf.js `AnnotationMode.DISABLE`. Kept here so Node tests never load pdf.js. */
 export const UNDERLAY_PDF_ANNOTATION_MODE = 0;
@@ -61,7 +62,10 @@ export type Underlay = {
   readonly layerId: string;
   /** Faded or Color, and opacity. Missing means Faded, as every v1 job was. */
   readonly display?: UnderlayDisplay;
+  /** The traced building's axis and whether the photo prints (trace.ts). Missing means neither. */
+  readonly trace?: UnderlayTrace;
 };
+
 
 export type PlaceUnderlayInput = {
   readonly fileName: string;
