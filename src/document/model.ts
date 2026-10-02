@@ -172,7 +172,7 @@ import { resizeBlockOnSheetOn, resizeDeviceOn, resizeSheetByRatioOn } from "./re
 import { editShapeVertexOn, type VertexOp } from "./vertex-edit.ts";
 import { holdTouched, pullInsideFrame, type HoldMode } from "./frame-keep.ts";
 import { drawZoneDividerOn } from "./zone-divide.ts";
-import { drawMatchLineOn, setMatchLineTargetOn } from "./match-line-actions.ts";
+import { drawMatchLineOn, setMatchLineTargetOn, withMatchLinePartner } from "./match-line-actions.ts";
 import { packRevisions } from "./revisions.ts";
 import { applyWallEdit, drawWallsOn, drawZoneOn, refitZones, stretchJoinedWalls, type WallEdit } from "./wall-actions.ts";
 import { editSymbolOn, placeSymbolOn, type SymbolPatch } from "./symbol-actions.ts";
@@ -788,6 +788,17 @@ function updateSheet(document: PlotDocument, sheetId: string, next: Sheet, now?:
       sheets: section.sheets.map((sheet) => (sheet.id === sheetId ? next : sheet)),
     })),
   };
+}
+
+/** A match line's partner on the Sheet it points to, in the same undo step (match-line-actions.ts). */
+function withPartnerOf(document: PlotDocument, sheetId: string, shapeId: string, now?: Date): PlotDocument {
+  const from = findSheet(document, sheetId);
+  const shape = from?.shapes.find((item) => item.id === shapeId);
+  const targetId = shape?.geom.kind === "matchline" ? shape.geom.targetSheetId : null;
+  const target = targetId ? findSheet(document, targetId) : undefined;
+  if (!from || !shape || !target) return document;
+  const next = withMatchLinePartner(from, shape, target);
+  return next === target ? document : updateSheet(document, target.id, next, now);
 }
 
 function requireSheet(document: PlotDocument, sheetId: string): Sheet {
@@ -2210,15 +2221,18 @@ function applyActionCore(input: {
       const next = updateSheet(document, action.sheetId, out.sheet, input.now);
       return out.devices === document.devices ? next : withDevices(next, out.devices, input.now);
     }
-    case "drawMatchLine":
-      return withSheetSelection(document, action.sheetId, input.now, (sheet) => ({ sheet: wrapDrawError(() => drawMatchLineOn(sheet, action)) }));
+    case "drawMatchLine": {
+      const drawn = withSheetSelection(document, action.sheetId, input.now, (sheet) => ({ sheet: wrapDrawError(() => drawMatchLineOn(sheet, action)) }));
+      return withPartnerOf(drawn, action.sheetId, requireSheet(drawn, action.sheetId).shapes.at(-1)?.id ?? "", input.now);
+    }
     case "setMatchLineTarget": {
       if (action.targetSheetId && !findSheet(document, action.targetSheetId)) {
         throw new PlotDocumentError("That Sheet is not in this Project");
       }
-      return withSheetSelection(document, action.sheetId, input.now, (sheet) => ({
+      const pointed = withSheetSelection(document, action.sheetId, input.now, (sheet) => ({
         sheet: wrapDrawError(() => setMatchLineTargetOn(sheet, action.shapeId, action.targetSheetId)),
       }));
+      return withPartnerOf(pointed, action.sheetId, action.shapeId, input.now);
     }
     case "placeSymbol":
       return withSheetSelection(document, action.sheetId, input.now, (sheet) => ({ sheet: wrapDrawError(() => placeSymbolOn(sheet, action)) }));
