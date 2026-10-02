@@ -133,7 +133,7 @@ import { prepareUnderlay } from "./sheet/page-picker.ts";
 import { placeMode, setPlacing } from "./shell/place-bar.ts";
 import { editHost } from "./sheet/edit-spec.ts";
 import { setDeskFocus } from "./sheet/move-plan.ts";
-import { showPatchingRow, showTbdDevice, showTitleField } from "./sheet/print-ui.ts";
+import { showIssueSheet, showPatchingRow, showTbdDevice, showTitleField } from "./sheet/print-ui.ts";
 import { bindTypicalsPanel } from "./sheet/typicals-bind.ts";
 import { deleteToast, keepDeleteChoice } from "./document/delete-choice.ts";
 import { bindEditKeys } from "./sheet/edit-keys.ts";
@@ -4633,6 +4633,9 @@ function provideSlots(): void {
     }
     openSheet(device.placement.sheetId);
     void selectItems([{ kind: "device", id: deviceId }]);
+  });
+  showIssueSheet.provide((sheetId) => {
+    openSheet(sheetId);
   });
   showTitleField.provide((sheetId, field) => {
     openSheet(sheetId);

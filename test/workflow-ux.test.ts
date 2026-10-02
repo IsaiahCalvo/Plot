@@ -1,0 +1,66 @@
+import { describe, expect, it } from "vitest";
+import { applyAction, createProject, type PlotDocument } from "../src/document/model.ts";
+import { setWarnings, setWarningText } from "../src/document/issue-checks.ts";
+import { findSheet } from "../src/document/sheet.ts";
+import { printPromptFrom, renderPrintDialogHtml } from "../src/sheet/print-ui.ts";
+import { deviceLinksSection } from "../src/sheet/typical-fields.ts";
+import { panelAction } from "../src/shell/selection-panel.ts";
+
+function job(): PlotDocument {
+  return applyAction({ document: createProject({ name: "Lincoln MS" }), action: { type: "createSheet", section: "B", buildingFloor: 1 } });
+}
+
+function type(document: PlotDocument, sheetId: string, field: "systemsDescription" | "site" | "address", value: string): PlotDocument {
+  return applyAction({ document, action: { type: "editTitleBlockField", sheetId, edit: { field, value } } });
+}
+
+describe("a new Sheet takes the set-wide title lines", () => {
+  it("copies Systems Description, site and address from the Sheet he filled", () => {
+    let document = job();
+    document = type(document, "B1", "systemsDescription", "Security Systems");
+    document = type(document, "B1", "site", "Lincoln Middle School");
+    document = type(document, "B1", "address", "12 Main St");
+    document = applyAction({ document, action: { type: "createSheet", section: "B", buildingFloor: 2 } });
+    const second = findSheet(document, "B2")!;
+    expect(second.titleBlock.systemsDescription).toBe("Security Systems");
+    expect(second.titleBlock.site).toBe("Lincoln Middle School");
+    expect(second.titleBlock.address).toBe("12 Main St");
+    expect(second.titleBlock.drawingTitle).toBe("Sheet B02");
+  });
+
+  it("leaves the first Sheet of a job blank", () => {
+    expect(findSheet(job(), "B1")!.titleBlock.systemsDescription).toBe("");
+  });
+});
+
+describe("Issue lists gaps in the set", () => {
+  it("names Unplaced Devices and blank Systems Description", () => {
+    let document = job();
+    const blockId = document.stencil.blocks[0]!.id;
+    document = applyAction({ document, action: { type: "createUnplacedDevice", blockId } });
+    const warnings = setWarnings(document);
+    const texts = warnings.map(setWarningText);
+    expect(texts.some((text) => /1 Device is Unplaced, so no plan shows it: /.test(text))).toBe(true);
+    expect(texts).toContain("Systems Description is blank on B01.");
+    const html = renderPrintDialogHtml(printPromptFrom(document));
+    expect(html).toContain("data-print-set-list");
+    expect(html).toContain('data-print-field="systemsDescription"');
+  });
+
+  it("says nothing once the set is whole", () => {
+    const document = type(job(), "B1", "systemsDescription", "Security Systems");
+    expect(setWarnings(document)).toEqual([]);
+    expect(renderPrintDialogHtml(printPromptFrom(document))).not.toContain("data-print-set-list");
+  });
+});
+
+describe("a Device's Typical picker in a job with no Typicals", () => {
+  it("says where Typicals come from", () => {
+    let document = job();
+    const blockId = document.stencil.blocks[0]!.id;
+    document = applyAction({ document, action: { type: "dropDevice", sheetId: "B1", blockId, xIn: 3, yIn: 3 } });
+    expect(document.typicals).toHaveLength(0);
+    panelAction.provide(() => undefined);
+    expect(deviceLinksSection(document, document.devices[0]!)).toContain("Add them in the Typicals panel");
+  });
+});

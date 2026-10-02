@@ -52,7 +52,7 @@ export async function savePartToLibraryFile(name: string, part: PartSpec): Promi
     body: JSON.stringify({ name, part }),
   });
   const body = (await response.json()) as { library?: unknown; error?: string };
-  if (!response.ok || !body.library) throw new Error(body.error ?? "The part could not be saved");
+  if (!response.ok || !body.library) throw new Error(body.error ?? "Plot can't save the part");
   saved = parseTypicalsLibrary(JSON.stringify(body.library));
   announce();
   return currentLibrary();
@@ -66,7 +66,7 @@ export async function saveToLibrary(typical: Typical, cableTypes: readonly Cable
     body: JSON.stringify({ typical, cableTypes }),
   });
   const body = (await response.json()) as { library?: unknown; error?: string };
-  if (!response.ok || !body.library) throw new Error(body.error ?? "The library could not be saved");
+  if (!response.ok || !body.library) throw new Error(body.error ?? "Plot can't save the library");
   saved = parseTypicalsLibrary(JSON.stringify(body.library));
   announce();
   return currentLibrary();
