@@ -7,8 +7,7 @@ import type { AvView, PartSpec } from "./types.ts";
 
 /**
  * The head-end as a rack elevation, the form Elyon's Rock Center AV set uses
- * (RCH page 15): a 19 in wall-mount rack, a shelf with the MVP130BG and the
- * UTI1 on it, the TPU60B on its RPK82 rack kit, the receptacle beside the
+ * (RCH page 15): a 19 in wall-mount rack, a shelf with the UTI1 on it, the TPU60B on its RPK82 rack kit, the receptacle beside the
  * rack with the amplifier's line cord to it, the field cables leaving the
  * rack top for the ceiling, and floor-to-centre heights of the rack and the
  * receptacle. Equipment too small to hold a bubble inside its outline is
@@ -63,7 +62,7 @@ export function rackView(view: AvView, parts: PartSpec[], aff: Record<string, nu
     keyLeft(panel, rx + rail, y + ph / 2);
     y += ph;
   }
-  // Next 2U: the shelf, the MVP130BG and the UTI1 standing on it.
+  // Next 2U: the shelf and the interfaces standing on it (V10: the UTI1).
   const shelfY = y + 2 * U * S;
   if (shelf) {
     out.push({ t: "rect", x: rx + rail, y: shelfY, w: rw - 2 * rail, h: 0.25 * S, sw: WEIGHT.thin, tag: "shelf" });
@@ -94,7 +93,7 @@ export function rackView(view: AvView, parts: PartSpec[], aff: Record<string, nu
       keyLeft(kit, rx + rail, ay + h * 0.75);
     }
   }
-  // Then 1U: the rack power strip every line cord and the MVP130BG supply plug into; its cord to the receptacle beside the rack.
+  // Then 1U: the rack power strip every line cord plugs into; its cord to the receptacle beside the rack.
   const strip = parts.find((p) => p.art === "powerStrip");
   const py = ky + 5 * U * S + 0.5 * S;
   if (strip) {

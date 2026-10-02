@@ -49,7 +49,7 @@ describe("AV typicals", () => {
     const boxes = t.drawing.prims.filter((p) => p.t === "rect" && p.tag === "junctionBox");
     expect(boxes.length).toBeGreaterThan(0);
     // The dashed box is what the sections show the cable ending in: a wall box, a ceiling speaker's back can, the siren's signal box, a rack.
-    const want: Record<string, string[]> = { V1: ["Back Can"], V4: ["Equipment Rack, Source End", "Signal Box"], V7: ["Junction Box"], V9: ["Junction Box", "Back Can"], V10: ["Equipment Rack, Source End", "Equipment Rack, Far End"] };
+    const want: Record<string, string[]> = { V1: ["Back Can"], V4: ["Equipment Rack", "Signal Box"], V7: ["Junction Box"], V9: ["Junction Box", "Back Can"], V10: ["Equipment Rack"] };
     expect(new Set(texts(spec, "jbLabel"))).toEqual(new Set(want[spec.code] ?? ["Junction Box"]));
     for (const d of t.drawing.prims.filter((p) => p.t === "rect" && p.tag?.startsWith("device:"))) {
       if (d.t !== "rect") continue;
@@ -109,15 +109,14 @@ describe("70 V speaker line", () => {
 });
 
 describe("head-end", () => {
-  it("V10: Bogen's MVP130BG pair: UTI1 PAGE ONLY onto the source MVP130BG, the far-end MVP130BG onto the TPU60B's TEL; the clip shown and decided", () => {
+  it("V10: one rack, the UTI1's PAGE ONLY straight onto the TPU60B's TEL (no MVP130BG); the clip shown and decided", () => {
     const po = V10.avLines!.find((l) => l.cable === "PO")!;
     expect(po.from).toEqual({ part: "UTI1", lands: ["PO T", "PO R"] });
-    expect(po.drops[0]).toEqual({ part: "MVP", lands: ["FXS/FXO", "FXS/FXO"] });
-    const cord = V10.avLines!.find((l) => l.cable === "CORD")!;
-    expect(cord.from!.part).toBe("MVP2");
-    expect(cord.from!.lands[0]).toBe("FXS/FXO");
-    expect(cord.drops[0]).toEqual({ part: "AMP", lands: ["TEL T", "TEL R"] });
-    expect(V10.parts.find((p) => p.id === "MVP2")!.keyAs).toBe("MVP");
+    expect(po.drops[0]).toEqual({ part: "AMP", lands: ["TEL T", "TEL R"] });
+    expect(V10.cables.find((c) => c.id === "PO")!.conductors.map((c) => c.color)).toEqual(["Blue", "Black"]);
+    expect(V10.parts.some((p) => p.productId === "Bogen MVP130BG")).toBe(false);
+    expect(V10.context.kind === "av" && V10.context.views).toHaveLength(1);
+    expect(V10.parts.filter((p) => p.role === "enclosure").map((p) => p.id)).toEqual(["RACK"]);
     // No undefined SIP phone system: the UTI1 takes the telephone system's trunk or page port.
     expect(V10.cables.map((c) => c.home ?? "").join(" ")).not.toMatch(/SIP/);
     expect(V10.avLines!.find((l) => l.cable === "TEL")!.drops[0]).toEqual({ part: "UTI1", lands: ["TP"] });
@@ -126,7 +125,7 @@ describe("head-end", () => {
     expect(generateTypical(V10).drawing.prims.some((p) => p.tag === "shortingClip")).toBe(true);
     expect(texts(V10, "clipName")).toEqual(["Shorting Clip"]);
     expect(V10.notes!.paragraphs.join(" ")).toMatch(/shorting clip between COM and GND in place/);
-    expect(texts(V10, "jackName")).toEqual(expect.arrayContaining(["COMMAND"]));
+    expect(texts(V10, "jackName")).not.toContain("COMMAND");
     expect(texts(V10, "stripName")).toEqual(expect.arrayContaining(["AUX CONTACT", "TONES", "TEL"]));
     expect(V10.avLines!.some((l) => l.from?.part === "UTI1" && l.from.lands.includes("AC"))).toBe(true);
   });
