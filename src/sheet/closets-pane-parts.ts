@@ -57,7 +57,7 @@ export function floorsHtml(document: PlotDocument, model: RiserModel, edit: bool
 
 export function systemsHtml(document: PlotDocument, edit: boolean): string {
   const hidden = new Set(closetPlanOf(document).hiddenSystems);
-  const boxes = RISER_SYSTEMS.map((system) => `<label class="clo-check"><input type="checkbox" data-cl-system="${system}" ${hidden.has(system) ? "" : "checked"} ${edit ? "" : "disabled"} /> ${esc(RISER_SYSTEM_LABELS[system])}</label>`);
+  const boxes = RISER_SYSTEMS.map((system) => `<label class="p-check clo-check"><input type="checkbox" data-cl-system="${system}" ${hidden.has(system) ? "" : "checked"} ${edit ? "" : "disabled"} /><span>${esc(RISER_SYSTEM_LABELS[system])}</span></label>`);
   const moved = Object.keys(document.riser?.labelOffsets ?? {}).length;
   const reset = moved > 0
     ? `<button type="button" class="p-btn is-ghost clo-bb-add" data-cl-labels-reset ${edit ? "" : "disabled"}>Put ${moved === 1 ? "the moved label" : `all ${moved} moved labels`} back</button>`

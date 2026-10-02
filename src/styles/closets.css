@@ -49,14 +49,14 @@
 }
 
 .clo-cap {
-  font-size: 11px;
+  font-size: var(--text-sm);
   color: var(--ink-muted);
   flex: 0 0 auto;
 }
 
 .clo-facts {
   margin: 0;
-  font-size: 11px;
+  font-size: var(--text-sm);
   color: var(--ink-muted);
 }
 
@@ -78,7 +78,7 @@
 }
 
 .clo-bb-to {
-  font-size: 11px;
+  font-size: var(--text-sm);
   color: var(--ink-muted);
 }
 
@@ -100,7 +100,7 @@
 }
 
 .clo-floor-name {
-  font-size: 12px;
+  font-size: var(--text-sm);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -109,16 +109,17 @@
 .clo-checks {
   display: flex;
   flex-wrap: wrap;
-  gap: 4px 12px;
+  gap: 0 var(--sp-3);
 }
 
+/* The dialogs' checkbox (.p-check): 16px box, the accent tick, 28px row. */
 .clo-check {
   display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  font-size: 12px;
+  font-size: var(--text-sm);
+  white-space: nowrap;
 }
 
-.clo-check {
-  white-space: nowrap;
+.clo-check input:disabled {
+  cursor: default;
+  opacity: 0.4;
 }
