@@ -1,6 +1,6 @@
 import { CAMERAS, MOUNTS } from "./camera-catalog.ts";
-import type { Drawing, Face, PathSeg, Prim } from "./geometry.ts";
-import { placeArt } from "./scene-art.ts";
+import { wrap, type Drawing, type Face, type PathSeg, type Prim } from "./geometry.ts";
+import { placeArt, placeStack } from "./scene-art.ts";
 import { boundValue, rebind, type Text } from "./scene-bind.ts";
 import { sceneById } from "./scenes/index.ts";
 import type { Scene, SceneExtra } from "./scenes/types.ts";
@@ -49,15 +49,69 @@ function artOf(spec: TypicalSpec, part: string): string | undefined {
   return [...Object.values(CAMERAS), ...Object.values(MOUNTS)].find((c) => `${c.maker} ${c.model}` === p.productId)?.art;
 }
 
+/**
+ * Note paragraphs past the scene's own (an EDC note on a Schneider copy, such
+ * as S2's PoE line): set in the notes' face and size, wrapped to the column,
+ * one paragraph gap under the last note, or at `sceneNotesAt`.
+ */
+function extraNotes(spec: TypicalSpec, scene: Scene, groups: Map<string, Text[]>): Prim[] {
+  const bound = [...groups.keys()].filter((k) => k.startsWith("note:")).map((k) => Number(k.slice(5)));
+  const paras = spec.notes?.paragraphs ?? [];
+  if (!bound.length || paras.length <= Math.max(...bound) + 1) return [];
+  const last = Math.max(...bound);
+  const lines = groups.get(`note:${last}`)!;
+  const ref = lines[0]!;
+  const lineH = lines.length > 1 ? lines[1]!.y - ref.y : (ref.size / 72) * 1.2;
+  const first = groups.get("note:0");
+  const gap = first && last > 0 ? groups.get("note:1")![0]!.y - first[first.length - 1]!.y : lineH * 2;
+  const style = { font: (ref.font ?? "arial") as Face, bold: ref.bold, italic: ref.italic };
+  let [x, y] = spec.sceneNotesAt ?? [ref.x, lines[lines.length - 1]!.y + gap];
+  const out: Prim[] = [];
+  for (let k = last + 1; k < paras.length; k++) {
+    const words = wrap(paras[k]!, ref.size, scene.size[0] - x - 0.15, style);
+    words.forEach((s, i) => out.push({ t: "text", x, y: y + i * lineH, s, size: ref.size, ...style, tag: `bound:note:${k}` }));
+    y += (words.length - 1) * lineH + gap;
+  }
+  return out;
+}
+
+/** A scene item moved by (dx, dy) inches: a word run's origin, or every point of a path. */
+function moveItem(it: Scene["items"][number], [dx, dy]: [number, number]): Scene["items"][number] {
+  if (it[0] === "t") return [it[0], it[1] + dx, it[2] + dy, it[3], it[4], it[5], it[6], it[7], it[8]];
+  if (it[0] !== "p") return it;
+  const d = parsePath(it[1])
+    .map((sg) => (sg[0] === "Z" ? "Z" : sg[0] === "C" ? `C${sg[1] + dx} ${sg[2] + dy} ${sg[3] + dx} ${sg[4] + dy} ${sg[5] + dx} ${sg[6] + dy}` : `${sg[0]}${sg[1] + dx} ${sg[2] + dy}`))
+    .join("");
+  return [it[0], d, it[2], it[3], it[4]];
+}
+
 export function sceneDrawing(spec: TypicalSpec, scene: Scene = sceneById(spec.scene!)): Drawing {
   const swap = new Set(spec.sceneSwap ?? []);
   const lifted: Prim[] = [];
   const later: Prim[] = [];
   const groups = new Map<string, Text[]>();
   const slots = new Map<string, number>();
-  for (const it of scene.items) {
+  const stack = spec.sceneStack;
+  const drop = new Set(spec.sceneDrop ?? []);
+  const moved = new Map<number, [number, number]>();
+  for (const m of spec.sceneMove ?? []) for (const k of m.items) moved.set(k, m.by);
+  let stacked = false;
+  for (const [n, raw] of scene.items.entries()) {
+    if (drop.has(n)) continue;
+    const redrawn = spec.scenePaths?.[n];
+    const base = redrawn && raw[0] === "p" ? (["p", redrawn, raw[2], raw[3], raw[4]] as Scene["items"][number]) : raw;
+    const it = moved.has(n) ? moveItem(base, moved.get(n)!) : base;
     if (it[0] === "a") {
       const a = scene.art[it[1]]!;
+      // A swapped mounting stack is drawn once, where its first part's art is painted, joined part to part.
+      if (stack?.parts.includes(a.part)) {
+        if (stacked) continue;
+        stacked = true;
+        const head = scene.art.find((x) => x.part === stack.parts[0])!;
+        const arts = stack.parts.map((id) => artOf(spec, id)!);
+        lifted.push(...placeStack(arts, { ...head, box: stack.box ?? head.box, rot: stack.rot ?? head.rot }, head.tag ?? "cameraArt"));
+        continue;
+      }
       const art = (!swap.has(a.part) && a.use) || artOf(spec, a.part);
       if (!art || (a.from === "vector" && !swap.has(a.part))) continue;
       if (!spec.parts.some((p) => p.id === a.part)) continue;
@@ -90,7 +144,7 @@ export function sceneDrawing(spec: TypicalSpec, scene: Scene = sceneById(spec.sc
     groups.get(src)!.push(p);
   }
   // Bound words: Schneider's lines while the data agrees; set again (after `lifted`) when it does not.
-  const drop = new Set<number>();
+  const dropped = new Set<number>();
   for (const [src, lines] of groups) {
     const at = slots.get(src)!;
     const centered = src === "title" || src.startsWith("label:") || src.startsWith("term:");
@@ -101,10 +155,11 @@ export function sceneDrawing(spec: TypicalSpec, scene: Scene = sceneById(spec.sc
       lifted[at] = lines[0]!;
       lifted.push(...lines.slice(1));
     } else {
-      drop.add(at);
+      dropped.add(at);
       later.push(...res.prims.map((q) => ({ ...q, tag: q.tag ?? `bound:${src}` })));
     }
   }
-  const kept = lifted.filter((_, k) => !drop.has(k));
+  later.push(...extraNotes(spec, scene, groups));
+  const kept = lifted.filter((_, k) => !dropped.has(k));
   return { width: scene.size[0], height: scene.size[1], prims: [...kept, ...later], lifted: kept.length };
 }

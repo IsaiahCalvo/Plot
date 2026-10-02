@@ -17,6 +17,8 @@ export interface WallGeo {
   camY: number;
   box: Box;
   top: number;
+  /** The keyed box on a pole's back face, if any: the cable runs down inside the pole to it. */
+  poleBox?: Box;
 }
 
 const T = pt(10);
@@ -29,7 +31,13 @@ export function runCable(env: ViewEnv, o: WallOpts, g: WallGeo): { prims: Prim[]
   const ext = !!view.exterior;
   if (o.arm === "pole") {
     const x = wallX + T / 2;
-    prims.push({ t: "line", x1: x, y1: camY, x2: x, y2: camY + pt(60), w: WEIGHT.box, dash: DASH, tag: "poleCable" });
+    const pb = g.poleBox;
+    prims.push({ t: "line", x1: x, y1: camY, x2: x, y2: pb ? pb.y + pb.h / 2 : camY + pt(60), w: WEIGHT.box, dash: DASH, tag: "poleCable" });
+    // Into the pole box through the pole wall, and on down the pole in conduit.
+    if (pb) {
+      prims.push({ t: "line", x1: x, y1: pb.y + pb.h / 2, x2: pb.x, y2: pb.y + pb.h / 2, w: WEIGHT.box, dash: DASH, tag: "poleCable" });
+      prims.push({ t: "line", x1: x, y1: pb.y + pb.h / 2, x2: x, y2: pb.y + pb.h + pt(30), w: WEIGHT.box, dash: DASH, tag: "poleCable" });
+    }
     callouts.push({ lines: view.conduit ?? ["Network Cable", "To Surge Suppressor", "At Building Entry"], target: [x, camY + pt(30)], side: 1, end: "tap", what: "cable" });
     return { prims, callouts };
   }

@@ -167,6 +167,12 @@ export interface PartSpec {
   /** Maker and model, e.g. "HID, RP40". Placeholder until the library fills it. */
   productId: string;
   byOthers?: boolean;
+  /**
+   * Most current the part draws from a DC supply, in mA, from its datasheet
+   * (Verkada AD34: 250, AD34 datasheet p.2). The circuit checker adds it up
+   * against the rating of the port that feeds it (CableSpec.homeRatings).
+   */
+  drawMa?: number;
   /** Real size in inches: width, height, depth (depth is the protrusion). */
   size: { w: number; h: number; d: number };
   mount: Mount;
@@ -348,6 +354,21 @@ export interface CableSpec {
    * list it. Omitted: the home end is named only by `home`.
    */
   homeTerminals?: Record<string, string>;
+  /**
+   * The supply rating of each home end that powers something, by colour:
+   * which output it is ("reader port", "12V AUX output") and the most it
+   * gives, in mA (Verkada AC12 guide p.4: reader port 250 mA, 12V AUX 100 mA).
+   * Two home ends that name the same port share its rating.
+   */
+  homeRatings?: Record<string, { port: string; mA: number }>;
+  /**
+   * How a fire alarm cuts this lock cable's power at its home end, in words,
+   * when nothing on the sheet does it (Verkada AC42 or AC62: the controller's
+   * fire alarm interface; AC12: a fire alarm relay by others in series with
+   * L4 Red). The circuit checker needs it, or a fire alarm part on the sheet,
+   * before a typical may promise that the lock releases on a fire alarm.
+   */
+  fireRelease?: string;
   /**
    * Word printed under the cable's cut spare conductors in the junction box
    * (Galaxy SEC-L03 pages 124 and 132: "Spare"). Omitted: SE-011's way, the
@@ -655,6 +676,8 @@ export interface CeilingView {
   conduit?: string[];
   /** Extra or replacement callouts, e.g. { target: "surface", lines: ["See Note 1"] }. */
   callouts?: { target: CalloutTarget; lines: string[] }[];
+  /** Dimension the camera's center above grade (a pole camera whose height matters, Q3's LPR at 9'-0"). */
+  heightDim?: boolean;
 }
 
 /**
@@ -768,6 +791,24 @@ export interface TypicalSpec {
   scene?: string;
   /** Parts whose product differs from the scene's (an EDC library swap): their Schneider device line work is left out and their art fills his box. */
   sceneSwap?: string[];
+  /**
+   * Swapped parts drawn as one mounting stack at their real sizes, joined
+   * where the maker says they join (a pendant cap screwed onto the arm's
+   * thread, the camera on the cap). The first part fills its scene box,
+   * turned `rot` degrees (or fills `box`, inches, where the device must sit
+   * elsewhere, such as a pole mount that ends at the pole's face, not inside
+   * it); each next part hangs from the one before at the same
+   * scale. Without it each swapped part fills its own Schneider box.
+   */
+  sceneStack?: { parts: string[]; rot?: number; box?: [number, number, number, number] };
+  /** Scene items (by index) to leave out: line work of a Schneider device that the swap replaced but the lift did not tag. */
+  sceneDrop?: number[];
+  /** Where note paragraphs the scene has no lines for start (inches, first baseline); omitted: under the scene's last note. */
+  sceneNotesAt?: [number, number];
+  /** Scene paths (by index) redrawn with new path data: a cord that now ends at a different part. */
+  scenePaths?: Record<number, string>;
+  /** Scene items (by index) to move, in inches: a bubble that follows its swapped device. */
+  sceneMove?: { items: number[]; by: [number, number] }[];
   /**
    * Circuit check findings this typical keeps on purpose, each with its reason
    * (document/circuit/check.ts). `key` is the finding's key. A built-in may

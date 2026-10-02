@@ -72,3 +72,47 @@ export function placeArt(artId: string, a: SceneArt, same: boolean, tag = "camer
     tag,
   }));
 }
+
+/** Where a part joins the one it hangs from: a pole mount's arm face, an arm's thread, a cap's camera seat. */
+const JOINS = ["arm", "thread", "camera"] as const;
+
+/**
+ * Swapped parts as one mounting stack at their real sizes (TypicalSpec.sceneStack):
+ * the first part fills its box (`a`, turned `a.rot`, kept in proportion and
+ * hugging its mounting face); each next part, unturned, puts its origin on the
+ * join of the part before, at the same scale. Arts are stored in real inches,
+ * so a pendant cap lands on the arm's 1.5 in NPT thread and the camera under
+ * the cap, as Verkada's install guides show them.
+ */
+export function placeStack(arts: string[], a: SceneArt, tag = "cameraArt"): Prim[] {
+  const first = symbolAsset(arts[0]!);
+  const r = (a.rot * Math.PI) / 180;
+  const c = Math.cos(r);
+  const s = Math.sin(r);
+  const turn = (x: number, y: number): Pt => [x * c - y * s, x * s + y * c];
+  const b = bboxOf(first.prims.map((p) => mapSegs(p.segs, turn)));
+  const [X, Y, W, H] = a.box;
+  const k = Math.min(W / Math.max(b.x1 - b.x0, 1e-6), H / Math.max(b.y1 - b.y0, 1e-6));
+  let ox = X + (W - (b.x1 - b.x0) * k) / 2;
+  let oy = Y + (H - (b.y1 - b.y0) * k) / 2;
+  if (a.hug === "left") ox = X;
+  if (a.hug === "right") ox = X + W - (b.x1 - b.x0) * k;
+  if (a.hug === "top") oy = Y;
+  if (a.hug === "bottom") oy = Y + H - (b.y1 - b.y0) * k;
+  let at = (x: number, y: number): Pt => {
+    const [tx, ty] = turn(x, y);
+    return [ox + (tx - b.x0) * k, oy + (ty - b.y0) * k];
+  };
+  const out: Prim[] = [];
+  arts.forEach((id, i) => {
+    const asset = symbolAsset(id);
+    if (i > 0) {
+      const prev = symbolAsset(arts[i - 1]!);
+      const join = JOINS.find((j) => prev.anchors[j]);
+      const [jx, jy] = join ? at(...prev.anchors[join]!) : at(0, 0);
+      at = (x: number, y: number): Pt => [jx + x * k, jy + y * k];
+    }
+    for (const p of asset.prims) out.push({ t: "path", segs: mapSegs(p.segs, at), w: p.w, fill: p.fill, dash: p.dash, ...(p.stroke ? { stroke: p.stroke } : {}), tag });
+  });
+  return out;
+}

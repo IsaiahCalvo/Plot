@@ -150,6 +150,39 @@ export function bracket(source: string, w: number, h: number, kind: "corner" | "
   return asset(source, o, t, { arm: [-w, 0] });
 }
 
+/**
+ * Verkada ACC-MNT-XLARM-1 in side view, traced from Verkada's dimension
+ * drawing (accessories catalog p.13: 215.9 mm reach, 183.4 mm tall plate):
+ * the wall plate at x = 0 on the right, the arm sweeping left to the round
+ * hub whose 1.5 in female NPT opens downward (`thread`), the body dropping
+ * to the 3/4 in NPT conduit entry at the plate's foot.
+ */
+export function xlArm(source: string): SymbolAsset {
+  const o = new Pen().rect(-0.47, -3.64, 0.47, 7.28);
+  o.M(-0.47, -3.49).C(-0.62, -3.2, -0.72, -2.98, -0.93, -2.93).L(-7.49, -2.31).C(-7.9, -2.27, -8.3, -2.22, -8.5, -2.04).L(-8.5, -0.12).L(-6.31, -0.12).L(-6.28, -0.46);
+  o.C(-6.25, -0.62, -6.1, -0.7, -5.98, -0.69).C(-4.4, -0.62, -2.7, -0.2, -2.19, 0.35).C(-1.9, 0.8, -1.8, 1.6, -1.77, 2.54).L(-1.68, 3.64).L(-0.47, 3.64);
+  const t = new Pen().M(-0.34, -3.64).L(-0.34, 3.64).M(-7.49, -2.04).L(-7.49, -0.12);
+  t.M(-0.67, -0.91).C(-0.9, -1.25, -1.1, -1.4, -1.35, -1.4).L(-7.07, -1.5).L(-7.49, -1.33);
+  return asset(source, o, t, { thread: [-7.95, -0.12] });
+}
+
+/**
+ * Verkada ACC-MNT-POLE-1 in side view, traced from Verkada's dimension drawing
+ * (accessories catalog p.15): 7.7 in tall, 3.1 in deep; the mounting plate at
+ * the left with a strap slot near each end, the saddle stepping in where it
+ * meets the pole, the pole at x = 0 on the right. `arm`: the plate's middle.
+ */
+export function poleMount(source: string): SymbolAsset {
+  const h = 7.7 / 2;
+  const d = 3.1;
+  const o = new Pen().M(-d, -h).L(-0.45, -h).L(0, -h + 0.45).L(0, -1.95).L(-0.75, -1.45).L(-0.75, 1.45).L(0, 1.95).L(0, h - 0.45).L(-0.45, h).L(-d, h).Z();
+  const t = new Pen().M(-d + 0.12, -h).L(-d + 0.12, h);
+  for (const y of [-h + 0.6, h - 1.6]) t.rect(-d + 0.3, y, 0.2, 1.0);
+  // Pole straps through the slots, round the pole.
+  for (const y of [-h + 1.1, h - 1.1]) t.rect(-d + 0.3, y - 0.12, d + 0.1, 0.24);
+  return asset(source, o, t, { arm: [-d, 0] });
+}
+
 /** Back box or junction-box adapter on a wall at x = 0, reaching left by `d`. */
 export function backBox(source: string, h: number, d: number): SymbolAsset {
   const o = new Pen().rect(-d, -h / 2, d, h);

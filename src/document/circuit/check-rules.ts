@@ -1,0 +1,75 @@
+import { defaultCableTypes } from "../cable-types.ts";
+import type { CableSpec, PartSpec } from "../typical-gen/types.ts";
+import type { CircuitProblem } from "./check.ts";
+import type { Netlist } from "./netlist.ts";
+import { cap, homePhrase, partName } from "./plain.ts";
+import { homeName } from "./words.ts";
+import { spread, type Moved } from "./walk.ts";
+
+/**
+ * Checks for mistakes that are not a broken circuit but still fail on site
+ * (found in the EDC library audit, audit/edc-library-audit.md):
+ *
+ * - no wires: a discrete-wire cable (F1, L4, E1 ...) with no conductors;
+ * - overload: devices on one supply port draw more than the port gives;
+ * - not wired: the door operation promises a function nothing is wired to do;
+ * - exposed release: a relay on the unsecured side wired to open the door.
+ *
+ * Each headline follows docs/ui/writing-rules.md: the label, then one plain sentence.
+ */
+
+type Out = CircuitProblem[];
+const problem = (kind: CircuitProblem["kind"], key: string, text: string, start?: string): CircuitProblem => ({ kind, key, text, steps: [], edges: [], ...(start ? { start } : {}) });
+
+/** Codes in the cable table that are separate conductors (2C, 4C, a pair), not a cord, coax or fiber. */
+const DISCRETE = new Set(defaultCableTypes().filter((t) => /\d+[CP]\b/.test(t.description) && !/Ethernet|Coax|Fiber|Cat5e/i.test(`${t.application} ${t.description}`)).map((t) => t.code));
+
+/** "the power supply", "the access control panel": where a cable's ends are. */
+function endWords(net: Netlist, c: CableSpec): string {
+  const ids = [c.from, c.plugTo, ...c.conductors.flatMap((k) => k.to.map((r) => r.part))].filter((x): x is string => !!x);
+  const ends = [...new Set(ids)].map((id) => `the ${partName(net.spec, id)}`);
+  if (c.home) ends.unshift(`the ${homeName(c.home).toLowerCase()}`);
+  if (ends.length > 1) return ` from ${ends[0]} to ${ends[1]}`;
+  return ends.length ? ` ${c.from && !c.home ? "from" : "to"} ${ends[0]}` : "";
+}
+
+function noConductors(net: Netlist, out: Out): void {
+  for (const c of net.spec.cables) {
+    if (c.conductors.length || c.plugTo || !DISCRETE.has(c.code)) continue;
+    out.push(problem("wires", `wires:${c.id}`, `No wires: ${c.code} runs${endWords(net, c)} with no conductors. Add each conductor the cable has, so you can land it.`));
+  }
+}
+
+function overload(net: Netlist, states: Moved[], out: Out): void {
+  const ports = new Map<string, { mA: number; homes: string[]; words: string }>();
+  for (const n of net.nodes.values()) {
+    if (n.kind !== "home" || n.role !== "source+") continue;
+    const c = net.spec.cables.find((x) => x.id === n.cable);
+    const rating = c?.homeRatings?.[c.conductors[n.conductor ?? 0]?.color ?? ""];
+    if (!c || !rating) continue;
+    const key = `${homeName(c.home ?? "")}|${rating.port}`;
+    const p = ports.get(key) ?? { mA: rating.mA, homes: [], words: `${homePhrase(net.spec, n)}'s ${rating.port}` };
+    p.mA = Math.min(p.mA, rating.mA);
+    p.homes.push(n.id);
+    ports.set(key, p);
+  }
+  for (const [key, p] of ports) {
+    const fed = new Map<string, PartSpec>();
+    for (const moved of states) {
+      for (const h of p.homes) {
+        for (const id of spread(net, h, moved, "power").keys()) {
+          const t = net.nodes.get(id)!;
+          const part = net.spec.parts.find((q) => q.id === t.part);
+          if (t.kind === "terminal" && t.role === "power+" && part?.drawMa) fed.set(part.id, part);
+        }
+      }
+    }
+    const total = [...fed.values()].reduce((s, q) => s + q.drawMa!, 0);
+    if (total <= p.mA) continue;
+    const list = [...fed.values()].map((q) => `the ${partName(net.spec, q.id)} (${q.drawMa} mA)`);
+    const who = list.length > 1 ? `${list.slice(0, -1).join(", ")} and ${list[list.length - 1]}` : list[0];
+    out.push(problem("overload", `overload:${key}`, `Overload: ${p.words} feeds ${who}, ${total} mA in all. It gives ${p.mA} mA at most. Power one of them from another output.`));
+  }
+}
+
+export { DISCRETE, noConductors, overload, endWords };

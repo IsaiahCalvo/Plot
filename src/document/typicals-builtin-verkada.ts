@@ -68,7 +68,7 @@ export const BUILTIN_B5 = verkadaDoor(
   [
     part(1, "Door Contact"),
     READER(2),
-    part(3, "Electromagnetic Lock, fail-safe", "Securitron", "M62", true),
+    part(3, "Magnetic Lock, fail-safe", "Securitron", "M62", true),
     part(4, "Request-to-exit Motion Sensor", "Bosch", "DS160"),
     part(5, "Request-to-exit Push Button, form Z"),
     part(6, "Junction Box", "", "", true),
@@ -86,8 +86,8 @@ export const BUILTIN_A9 = verkadaDoor(
     part(4, "Electric Strike, fail-secure", "", "", true),
     part(5, "Junction Box", "", "", true),
   ],
-  // The composite door cable, the intercom's PoE home run and its door release pair.
-  DOOR_VERKADA_INTERCOM, cables("L", "A1", "E1"),
+  // The composite door cable and the intercom's PoE home run; no release pair leaves the intercom.
+  DOOR_VERKADA_INTERCOM, cables("L", "A1"),
 );
 
 export const BUILTIN_VERKADA_DOORS: readonly Typical[] = [BUILTIN_A6, BUILTIN_A7, BUILTIN_A8, BUILTIN_B5, BUILTIN_A9];

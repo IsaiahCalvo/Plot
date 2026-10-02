@@ -40,8 +40,8 @@ Controller side. The words are as Verkada prints them on the door port. The far 
 | L4 | Black | `COM` | source- | AC12 guide p.19 ("LOCK (-) negative and ground wire goes into COM") |
 | L2 | White | `REX1` | signal (REX expected normally open) | AC12 guide p.7 and p.21; AC42 guide p.16 |
 | L2 | Green | `GND` beside REX1 | signal return | AC12 guide p.3 |
-| L2 | Red | `+` of an unused reader port (A6, B5) | source+ | help page step 4, "Powered REX"; AC12 guide p.23 (PIR powered from Reader + and -) |
-| L2 | Black | `-` of that port | source- | same |
+| L2 | Red | `12V+ (AUX)`, the controller's 12V AUX output (A6, A9, B5) | source+ (100 mA on the AC12) | help page step 4, "Powered REX"; AC12 guide p.4; AC42 guide p.7; AC62 guide p.8 |
+| L2 | Black | `12V- (AUX)` | source- | same |
 
 Device side.
 
@@ -64,7 +64,7 @@ The AD34 also has a Silver drain lead. Verkada says to join it to the cable's sh
 
 - **Cable codes** follow `docs/spec/v2/cable-codes.md` and Isaiah's rules: L1 four-conductor RS-485 reader (the AD34 is RS-485, never Wiegand); L2 four-conductor REX; L3 two-conductor contact; L4 two-conductor lock. A6, A7 and B5 default to the composite L; B5 adds D1 and E1 in the box; A8 lists L1, L3 and L4 because it has no REX.
 - **Lock home.** Verkada's controller powers the lock (wet), so every L4 says "To Access Control Panel" (Isaiah, 2026-10-01). The lock lands on the door relay: NO and COM for fail secure, NC and COM for fail safe.
-- **REX power.** A6 and B5 power the DS160 from an unused reader port's `+` and `-` (Verkada's "Powered REX"). In A7 the lock's own switch needs no power, so L2 Red/Black are cut and capped in the box (Isaiah's four-conductor rule).
+- **REX power.** A6, A9 and B5 power the DS160 from the controller's 12V AUX output (Verkada's "Powered REX"), never the reader's own port, which the AD34 can use up alone (changed after `audit/edc-library-audit.md`; see `audit/edc-library-fixes.md`). In A7 the lock's own switch needs no power, so L2 Red/Black are cut and capped in the box (Isaiah's four-conductor rule).
 - **A6 REX is a signal only.** Free egress is mechanical; relay 1 tells REX1 (DIP 1, 3, 7 ON, as G1).
 - **B5 is B4's safe wiring.** The maglock's + runs through the motion sensor's relay 2 (NC) and the button's NC pole in the junction box, so either one drops the lock. That is Verkada's "wire the REX directly to the maglock" (AC12 guide p.23; AC42 guide p.17; AC62 guide p.19). The button's NO pole joins the REX pair (Green/White), never the sensor's power (Red/Black). The test proves that splicing it onto Red/Black, as SE-011 drew B4, is caught as a short. B5 keeps B4's DIP setting (1, 2, 3, 5, 6, 7 ON).
 - **New data field.** `CableSpec.homeTerminals` names the panel terminal each conductor lands on, by colour. The circuit trace reads it, and `controllerTerminations()` writes the notes line from it. Saved jobs keep it (the wiring reader keeps unknown cable fields).
@@ -81,10 +81,10 @@ The AD34 also has a Silver drain lead. Verkada says to join it to the cable's sh
 ## Questions for Isaiah
 
 1. Verkada says maglocks should and crash bars must use an outside power supply, so I recommend keeping B5 on the controller for maglocks under 700 mA and adding a dry variant with an Altronix supply for QEL crash bars.
-2. Powering the REX motion sensor from an unused reader port's + and - is Verkada's own advice, so I recommend keeping it rather than the AUX 12 V output.
+2. Resolved by the EDC library audit: the REX motion sensor runs on the AUX 12 V output, which every controller has, not an unused reader port, which an AC42 or AC62 door lacks.
 3. The input returns are not printed on the port, but Verkada's text calls them GND, so I recommend Plot keep "GND".
 4. Verkada's 1k end-of-line supervision is optional, so I recommend leaving it off these typicals unless a spec asks for it.
 5. A8 has no REX, so I recommend listing L1, L3 and L4 instead of the composite, unless EDC only stocks the composite roll.
 6. I recommend the codes A6, A7, A8 and B5 as built; say if you want a different family letter for Verkada doors.
-7. The AC12 has no fire alarm input, so I recommend a note that on an AC12 the fire alarm relay breaks maglock power, by others.
+7. Done after the audit: B5's note wires the fire alarm to the AC42 or AC62 FAI, or puts the fire alarm relay (by others) in series with L4 Red on an AC12.
 8. Verkada's strike drawing wires the REX across the lock relay so a REX also releases the strike; I recommend keeping A6's REX as a signal only, like A5, since egress is mechanical.

@@ -206,7 +206,8 @@ export function planWiring(spec: TypicalSpec, left = 0.35): WiringPlan {
   for (const c of spec.cables) {
     if (chained(c)) continue;
     const xs = (c.columnOver ?? landings(c)).map(pinX).filter((x): x is number => x !== undefined);
-    const plug = plugX(c.plugTo) ?? plugX(spec.cables.find((d) => d.from === c.plugTo)?.plugTo);
+    // A cord plugs into its device; a cord into a part that feeds another (an outlet) follows that one. A cable with no plug pulls nowhere.
+    const plug = c.plugTo ? (plugX(c.plugTo) ?? plugX(spec.cables.find((d) => d.from === c.plugTo)?.plugTo)) : undefined;
     if (plug !== undefined) xs.push(plug);
     if (xs.length) wish.push({ id: c.id, x: xs.reduce((a, b) => a + b, 0) / xs.length + pt(c.columnShift ?? 0) });
   }
