@@ -9,7 +9,7 @@ Three fresh agents each added a product with only the `plot` command line and th
 | Algo 8301 paging adapter | V11 | 4 | Pass |
 | HALO 3C vape sensor | M1 | 3 | Pass |
 | Verkada TD63 keypad intercom | A10 (and the shipped A9 fixed to match) | 5 | Pass |
-| Lock power supply box (Schneider fidelity audit) | B4 + Altronix | SUPPLY_ROUNDS | SUPPLY_RESULT |
+| Lock power supply box (Schneider fidelity audit) | B4 + Altronix | 3 (a 4th was stopped) | Not passed yet |
 
 ## What I fixed
 
@@ -32,11 +32,13 @@ Three fresh agents each added a product with only the `plot` command line and th
 - Equipment and cable runs have only `plot act`, no named commands.
 - `keyedParts` still packs maker and model into the description.
 - The network J2 label box touches its junction box.
+- The supply box failed audit 3: its terminal words sat too close to the circles, and an overlap-check change moved two other typicals. I fixed both. All 143 shipped wirings render as before except A9's notes. No fresh audit has checked it since.
+- A routine note relayed later rulings: no supply box on door typicals, and maglocks on the header. They came by an automated message, not from you, and they undo part of this task, so I did not apply them.
 
 ## Questions for Isaiah
 
-1. Should a lock power supply on the backboard draw as a box at the top of L4, or only as "To Lock Power Supply"? I recommend the box.
-2. Should that box print the model and rating, or "(by others)" as Schneider does? I recommend model and rating.
+1. Do door typicals really never draw the lock power supply box, as the relayed ruling says? If so, I remove it and keep the label "To Lock Power Supply".
+2. If the box stays, should it print the model and rating, or "(by others)" as Schneider does? I recommend model and rating.
 3. Should HALO run on shielded CAT6 with its own code, as the maker asks? I recommend plain A1 unless the job spec says shielded.
 4. Should Verkada intercom doors keep their long controller notes (19 lines)? I recommend yes.
 5. Should the REX stay on REX1 only, not also wired in parallel with the strike? I recommend REX1 only.
