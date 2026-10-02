@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { cableTypeByCode, cableTypeIdFor, defaultCableTypes, parseCableTypes } from "../src/document/cable-types.ts";
+import { cablePartText, cableTypeByCode, cableTypeIdFor, defaultCableTypes, gaugeText, parseCableTypes } from "../src/document/cable-types.ts";
 import * as gen from "../src/document/typical-gen/index.ts";
 import { wiringDiagram } from "../src/document/typical-gen/wiring.ts";
 import { BUILTIN_A2, BUILTIN_A3 } from "../src/document/typicals-builtin-wiring.ts";
@@ -61,5 +61,22 @@ describe("the reader cable code follows the reader", () => {
   it("A2 defaults to the Wiegand composite, A3 to the OSDP one", () => {
     expect(BUILTIN_A2.defaultCable).toEqual({ kind: "list", items: [{ cableTypeId: cableTypeIdFor("LW"), count: 1 }] });
     expect(BUILTIN_A3.defaultCable).toEqual({ kind: "list", items: [{ cableTypeId: cableTypeIdFor("L"), count: 1 }] });
+  });
+});
+
+describe("Isaiah's 2026-10-02 cable rulings", () => {
+  it("prints gauge and conductors where a cable has no part number", () => {
+    expect(cablePartText(row("D3"))).toBe("18/4, shielded");
+    expect(cablePartText(row("D4"))).toBe("22/4");
+    expect(cablePartText(row("G2"))).toBe("22/2 twisted pair, shielded");
+    expect(cablePartText(row("A4"))).toBe("CAT 6A");
+    // A part number still wins; fiber names no gauge.
+    expect(cablePartText(row("E2"))).toBe("6300FE");
+    expect(cablePartText(row("N1"))).toBe("");
+  });
+
+  it("runs the call-switch bus U2 on CAT 6", () => {
+    expect(row("U2").description).toContain("CAT 6");
+    expect(gaugeText(row("U2"))).toBe("CAT 6");
   });
 });

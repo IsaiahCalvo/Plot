@@ -34,10 +34,10 @@ Fetched 2026-10-02 into the session scratchpad (`scratchpad/schlage/`, `scratchp
 
 | Part | Terminal (as printed) | Role | Wired to | Source |
 |---|---|---|---|---|
-| PIM400-485 | `POWER +` | power~ (input not polarized) | L1 Red, controller `+` (reader port, 250 mA) | PIM guide pp.4, 5, 9; Verkada setup page |
-| PIM400-485 | `POWER -` | power~ | L1 Black, controller `-` | same |
-| PIM400-485 | `TDA-` | signal | L1 White, controller `A` | Verkada setup page |
-| PIM400-485 | `RDB+` | signal | L1 Green, controller `B` | Verkada setup page |
+| PIM400-485 | `POWER +` | power~ (input not polarized) | E2 Red, controller `+` (reader port, 250 mA) | PIM guide pp.4, 5, 9; Verkada setup page |
+| PIM400-485 | `POWER -` | power~ | E2 Black, controller `-` | same |
+| PIM400-485 | `TDA-` | signal | G2 White, controller `A` | Verkada setup page |
+| PIM400-485 | `RDB+` | signal | G2 Green, controller `B` | Verkada setup page |
 | PIM400-485 | `RDA-`, `TDB+` | signal | nothing (tied by the 2|4 jumpers) | PIM guide pp.4, 9 |
 | PIM400-485 | `GND` | signal | nothing, as Verkada and Schlage p.10 draw it | PIM guide p.10 |
 | AD-400 lock, door position switch | none | | no wires: batteries and radio; the DPS leads go to the lock board | AD-400 data sheet p.1; install p.5 |
@@ -47,7 +47,7 @@ Fetched 2026-10-02 into the session scratchpad (`scratchpad/schlage/`, `scratchp
 
 ## Decisions
 
-- **C2 cable.** L1 (one pair plus two power conductors) matches Verkada's "2 wires for data and 2 wires for power". Label `PIM-xx-yy`, home "To Access Control Panel". The PIM's 250 mA fills the AC12 reader port (250 mA), so the checker's overload test passes at exactly the limit.
+- **C2 cable.** Two runs, as Verkada says "2 wires for data and 2 wires for power": G2, any shielded twisted pair with no part number ("22/2 twisted pair, shielded"), label `PIM-xx-yy`; and E2 power, 18/2, label `PIMPWR-xx-yy` (Isaiah, 2026-10-02; this replaced one L1). Both go "To Access Control Panel". The PIM's 250 mA fills the AC12 reader port (250 mA), so the checker's overload test passes at exactly the limit.
 - **No door contact, no REX device.** The AD-400 has both built in, so C2 shows the lock's own DPS option in the frame head and nothing else at the door.
 - **The PIM shows in the wiring only** (`role: "remote"`). Two small shared fixes made that work: the door elevation leaves remote parts off (`door-elevation.ts`), and the terminal editor lists a remote part that has terminals (`typical-wiring-check.ts`). The walk found the second one: C2's PIM had no "Edit terminals" button.
 - **Family letters.** C is Schneider's wireless-lock family (C1 is the Assa lock with no drawing), so the AD-400 is C2. M5 joins M4 (the Zigbee gateway) in Miscellaneous.

@@ -6,6 +6,8 @@ Isaiah's rules (2026-10-01 and 2026-10-02): CAT6 is always A1. REX cable has fou
 
 ## The table
 
+A cable with no part number prints its gauge and conductors in the part number column ("18/4", "22/2 twisted pair, shielded", "CAT 6A"), never a blank (Isaiah, 2026-10-02).
+
 Every row is plenum, indoor unless it says otherwise (the L and LW composites are riser).
 
 | Code | Cable | Conductors and gauge | System(s) | Source |
@@ -22,6 +24,7 @@ Every row is plenum, indoor unless it says otherwise (the L and LW composites ar
 | E2 | Low voltage power, discrete wiring | 18AWG, 2 conductors | General, fire alarm interface (T1 FACP) | Schneider (SE-011) |
 | F1 | Low voltage power (intercom, devices) | 16AWG, 2 conductors | Intercom power, device power | Schneider (550 Madison F1) |
 | G1 | RS-485/422 data, audio | 22AWG, 1 pair | Panel and bus wiring | Schneider (SE-011) |
+| G2 | RS-485 data, wireless lock PIM, shielded. Any twisted pair, no part number: prints "22/2 twisted pair, shielded" | 22AWG, 1 pair, shielded | Wireless lock PIM (C2) | New (2026-10-02) |
 | G4 | Card reader (OSDP) | 22AWG 1 pair + 18AWG 2 conductors | Access control (SE-011's second reader row) | Schneider (SE-011) |
 | J1 | Coax, RG6/U | 18AWG center, RG6 | Cellular repeater, DAS (75 Ω kits) | Schneider (550 Madison J1, CCTV) |
 | J2 | Coax, 1/2 in plenum (heliax), 50 Ω | N connectors | Cellular booster donor and indoor runs (M7, WilsonPro) | New (2026-10-02) |
