@@ -38,3 +38,8 @@ Proof: type check clean, all tests pass, `scripts/schedules-walk.mjs` 13 of 13 a
 - **Camera** adds Surface, Ceiling Type and Wall Type, typed or read off the mount.
 - **BOM** says TBD for a part with no maker or part number.
 - **Amplifiers** are closet equipment; a speaker line names it (AMP-1).
+
+## Questions left
+
+1. Should a camera's Ceiling Type default to Acoustical when its mount is recessed? I recommend leaving it blank until typed.
+2. Should a speaker line land on a numbered amplifier zone once amplifiers have zones? I recommend yes.
