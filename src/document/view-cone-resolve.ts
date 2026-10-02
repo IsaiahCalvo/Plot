@@ -50,6 +50,8 @@ export function typicalCamera(typical: Typical): { product: string; heightM: num
     }
     return { product: part.productId, heightM };
   }
+  // A door is never a camera, even when a key row names a REX motion "sensor" with a part number.
+  if (spec?.context.kind === "door") return null;
   for (const row of typical.parts) {
     const product = `${row.maker} ${row.partNumber}`.trim();
     if (row.partNumber && lensForProduct(product)) return { product, heightM: null };

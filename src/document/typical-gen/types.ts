@@ -342,6 +342,13 @@ export interface CableSpec {
    */
   homeRoles?: Record<string, TerminalRole>;
   /**
+   * The terminal each conductor lands on at the home end, by colour, as the
+   * panel prints it (a Verkada door port: L4 Red "NO", Black "COM"). The
+   * circuit trace reads it ("Access Control Panel NO +"); the typical's notes
+   * list it. Omitted: the home end is named only by `home`.
+   */
+  homeTerminals?: Record<string, string>;
+  /**
    * Word printed under the cable's cut spare conductors in the junction box
    * (Galaxy SEC-L03 pages 124 and 132: "Spare"). Omitted: SE-011's way, the
    * spares stop short with their colour words only.

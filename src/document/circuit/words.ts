@@ -25,7 +25,8 @@ const SIGN: Record<string, string> = { "source+": " +", "source-": " −", "sour
 
 /** A node as a path step: a home end carries its sign, a conductor's middle has no words. */
 export function nodeWords(n: NetNode): string {
-  if (n.kind === "home") return `${n.words}${SIGN[n.role ?? ""] ?? ""}`;
+  // A home terminal printed "+" or "-" (a Verkada reader port) already says its sign.
+  if (n.kind === "home") return /\s[+-]$/.test(n.words) ? n.words.replace(/-$/, "−") : `${n.words}${SIGN[n.role ?? ""] ?? ""}`;
   return n.words;
 }
 

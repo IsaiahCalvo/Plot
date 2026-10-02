@@ -109,7 +109,8 @@ function addConductor(b: NetBuilder, c: CableSpec, k: Conductor, i: number): voi
   const top = b.node({ id: conductorId(c.id, i), kind: "wire", words: "", ...base });
   if (c.home && !c.plugTo) {
     const role = c.homeRoles?.[k.color];
-    const home = b.node({ id: `H:${c.id}#${i}`, kind: "home", words: homeName(c.home), ...base, role });
+    const at = c.homeTerminals?.[k.color];
+    const home = b.node({ id: `H:${c.id}#${i}`, kind: "home", words: at ? `${homeName(c.home)} ${at}` : homeName(c.home), ...base, role });
     b.edge({ a: home, b: top, kind: "conductor", words, net: c.id, ...base });
   }
   const cut = splitAt(b.spec, c.id, k.color);
