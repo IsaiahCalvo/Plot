@@ -1,4 +1,5 @@
 import { readFileSync } from "node:fs";
+import { boldWidthIn } from "../src/document/print-text.ts";
 import { describe, expect, it } from "vitest";
 import { applyAction } from "../src/document/index.ts";
 import { parsePlot, type PlotDocument } from "../src/document/model.ts";
@@ -94,12 +95,17 @@ describe("pathways in a job", () => {
     expect(sheetOf(document).pathways).toBeUndefined();
   });
 
-  it("draws the closet end short of the panel glyph, the same on screen and paper", () => {
+  it("draws the closet end short of the panel glyph, with TO IDF-1 beside the shaft, off the panel and its bubble", () => {
     const document = withHomeRun();
     const [drawing] = pathwayScene(sheetOf(document), document.devices);
     const tip = drawing!.fills[0]![0]!;
     expect(tip.yIn).toBeGreaterThan(4.97 + 0.1);
-    expect(drawing!.labels[0]!.text).toBe("TO IDF-1");
-    expect(drawing!.labels[0]!.yIn).toBeLessThan(4.97);
+    const label = drawing!.labels[0]!;
+    expect(label.text).toBe("TO IDF-1");
+    // The panel glyph spans 4.845 to 5.095; the label's capitals sit below it, back along the shaft.
+    expect(label.yIn - (label.sizePt / 72) * 0.72).toBeGreaterThan(4.97 + 0.125);
+    // Beside the vertical shaft at x 18.74, on either side, never across it.
+    const right = label.xIn + boldWidthIn(label.text, label.sizePt);
+    expect(label.xIn > 18.74 || right < 18.74).toBe(true);
   });
 });

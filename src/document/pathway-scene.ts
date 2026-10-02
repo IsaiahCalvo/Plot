@@ -10,7 +10,7 @@ import type { Sheet } from "./sheet.ts";
  * (src/sheet/pathway-layer.ts) and the issued PDF (print-pathways.ts) both
  * draw exactly this, so print matches the screen:
  *
- * - Home run: a solid line with an arrowhead at the closet end and TO IDF-1 past it.
+ * - Home run: a solid line with an arrowhead at the closet end and TO IDF-1 beside it.
  * - Conduit: a heavier solid line with its size along it, 3/4"C.
  * - J-hooks: a dashed line with a small hook at every spacing.
  * - Cable tray: two thin parallel lines, as wide as the tray at the plan's scale.
@@ -118,7 +118,7 @@ function sideLabel(points: readonly Point[], text: string, gapIn: number): Pathw
 
 /**
  * A home run that ends on the panel in the closet stops at the panel's
- * glyph: the arrow touches it and TO IDF-1 sits past it, never under it.
+ * glyph: the arrow touches it and TO IDF-1 sits beside the shaft, never under it.
  */
 function homeRunDrawing(pathway: Pathway, clearIn: number): Omit<PathwayDrawing, "id"> {
   const pts = pathway.points;
@@ -133,7 +133,10 @@ function homeRunDrawing(pathway: Pathway, clearIn: number): Omit<PathwayDrawing,
   // The line stops inside the head, so its square end never pokes past the point.
   const line = [...pts.slice(0, -1), at(tip, u, -long * 0.5)];
   const to = pathway.toLabel?.trim();
-  const labels = to ? [labelOut(`TO ${to.toUpperCase()}`, end, u, clearIn > 0 ? clearIn + 0.09 : 0.06, CLOSET_PT, true)] : [];
+  // Beside the shaft at the arrow's base, not past the tip: past the tip is
+  // the panel and its tag bubble, and the words landed on both.
+  const side = n.y < 0 || (n.y === 0 && n.x < 0) ? n : { x: -n.x, y: -n.y };
+  const labels = to ? [labelOut(`TO ${to.toUpperCase()}`, at(base, u, -0.04), side, ARROW_HALF_IN + 0.04, CLOSET_PT, true)] : [];
   return { strokes: [{ points: line, weightIn: HOME_RUN_IN, dash: [] }], fills: [head], labels };
 }
 
