@@ -8,6 +8,9 @@ import { drawGeneratedColumn } from "./print-typical-gen.ts";
 import { viewportBoxInches, type Sheet } from "./sheet.ts";
 import type { Typical } from "./typicals.ts";
 import { decodeUnderlayBytes } from "./underlay.ts";
+import { isWallFieldSheet, wallColumnsOnSheet } from "./wall-fields/sheets.ts";
+import { wallFieldItems } from "./wall-fields/layout.ts";
+import type { WallFieldHost } from "./wall-fields/closets.ts";
 
 /**
  * A detail Sheet in the issued PDF: the items the desk paints
@@ -27,7 +30,9 @@ export function drawDetailSheet(page: PdfPageBuilder, document: DetailPrintHost,
   if (!isDetailSheet(sheet)) return;
   const host = { ...document, typicals: document.typicals ?? [] } as unknown as DetailHost;
   const view = viewportBoxInches(sheet);
-  const items = detailItems({
+  const items = isWallFieldSheet(sheet)
+    ? wallFieldItems(wallColumnsOnSheet(document as unknown as WallFieldHost & { sections: DetailHost["sections"] }, sheet), view.w, view.h)
+    : detailItems({
     typicals: typicalsOnDetailSheet(host, sheet),
     cableTypes: document.cableTypes ?? [],
     columns: detailColumnsOf(host, sheet),

@@ -4,6 +4,8 @@ import { detailItems, type DetailItem } from "../document/detail-layout.ts";
 import { viewportBoxInches } from "../document/sheet.ts";
 import { generatedColumnSvg } from "../document/typical-drawing-svg.ts";
 import { ensurePaperFontsOnScreen } from "./paper-fonts-screen.ts";
+import { isWallFieldSheet, wallColumnsOnSheet, WALL_FIELD_COLUMNS } from "../document/wall-fields/sheets.ts";
+import { wallFieldItems } from "../document/wall-fields/layout.ts";
 
 /**
  * A detail Sheet on the desk: the same items the Issue prints
@@ -38,10 +40,15 @@ const cache = new WeakMap<Sheet, { key: unknown[]; svg: string }>();
 
 export function renderDetailSheetSvg(input: { document: PlotDocument; sheet: Sheet }): string {
   if (!isDetailSheet(input.sheet)) return "";
-  const key = [input.document.typicals, input.document.devices, input.document.cableTypes, input.document.sections];
+  const key = [input.document.typicals, input.document.devices, input.document.cableTypes, input.document.sections, input.document.closets, input.document.stencil];
   const hit = cache.get(input.sheet);
   if (hit && hit.key.every((item, index) => item === key[index])) return hit.svg;
   const box = viewportBoxInches(input.sheet);
+  if (isWallFieldSheet(input.sheet)) {
+    const svg = wallSheetSvg(input.document, input.sheet, box);
+    cache.set(input.sheet, { key, svg });
+    return svg;
+  }
   const typicals = typicalsOnDetailSheet(input.document, input.sheet);
   const items = detailItems({ typicals, cableTypes: input.document.cableTypes, columns: detailColumnsOf(input.document, input.sheet), w: box.w, h: box.h });
   const columns = detailColumnsOf(input.document, input.sheet);
@@ -55,4 +62,17 @@ export function renderDetailSheetSvg(input: { document: PlotDocument; sheet: She
     </svg>`;
   cache.set(input.sheet, { key, svg });
   return svg;
+}
+
+/** A G Sheet: its closets' columns, and a hit per column so a click opens that closet's settings. */
+function wallSheetSvg(document: PlotDocument, sheet: Sheet, box: { w: number; h: number }): string {
+  const columns = wallColumnsOnSheet(document, sheet);
+  const items = wallFieldItems(columns, box.w, box.h);
+  const colW = box.w / WALL_FIELD_COLUMNS;
+  const hits = columns.map((c, index) => `<rect class="ds-hit" data-open-closet="${esc(c.closetKey)}" x="${r(index * colW)}" y="0" width="${r(colW)}" height="${r(box.h)}"><title>${esc(`${c.title}: double-click for closet settings`)}</title></rect>`).join("");
+  return `<svg class="detail-sheet wall-field-sheet" viewBox="0 0 ${r(box.w)} ${r(box.h)}" width="100%" height="100%" preserveAspectRatio="none" aria-label="${esc(sheet.titleBlock.drawingTitle || sheet.name)}">
+      <rect class="ds-paper" x="0" y="0" width="${r(box.w)}" height="${r(box.h)}"/>
+      ${items.map(itemSvg).join("")}
+      ${hits}
+    </svg>`;
 }

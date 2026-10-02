@@ -47,7 +47,7 @@ function drawable(spec: TypicalSpec): TypicalSpec {
   return { ...spec, cables: spec.cables.map((c) => ({ ...c, conductors: c.conductors.map((k) => ({ ...k, to: k.to.filter((r) => ids.has(r.part)) })) })) };
 }
 
-function inkBox(prims: readonly Prim[], face: Face): GeneratedColumn["box"] {
+export function inkBox(prims: readonly Prim[], face: Face): GeneratedColumn["box"] {
   let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
   const add = (x: number, y: number): void => {
     x0 = Math.min(x0, x); y0 = Math.min(y0, y); x1 = Math.max(x1, x); y1 = Math.max(y1, y);

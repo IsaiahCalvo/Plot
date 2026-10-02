@@ -217,6 +217,9 @@ import {
   type TypicalAction,
 } from "./typical-actions.ts";
 import { withDetailSheets } from "./detail-sheets.ts";
+import { applyClosetAction, isClosetAction, parseClosetBook, type ClosetAction } from "./wall-fields/actions.ts";
+import type { ClosetBook } from "./wall-fields/closets.ts";
+import { withWallFieldSheets } from "./wall-fields/sheets.ts";
 
 export const PLOT_KIND = "plot.plt" as const;
 export const PLOT_VERSION = 1 as const;
@@ -379,6 +382,8 @@ export type PlotDocument = {
   readonly typicals: readonly Typical[];
   /** Plain name tags, the split bubble, or auto: the bubble once any Device has a Typical or Cable. */
   readonly tagStyle?: TagStyle;
+  /** Closet settings and home overrides (wall-fields/closets.ts). Absent: every closet on the rule. */
+  readonly closets?: ClosetBook;
 };
 
 /** The Project's Device symbol size in paper inches. */
@@ -534,6 +539,7 @@ export type PlotAction =
   | { readonly type: "issueSet"; readonly scope?: PrintScope }
   | DimensionAction
   | TypicalAction
+  | ClosetAction
   | LayerAction
   | RenumberAction
   | SheetAction
@@ -1461,7 +1467,14 @@ export function applyAction(input: { document: PlotDocument; action: PlotAction;
   const core = withTagCounters(input.document.tagCounters, () => applyActionCore(input));
   const mode = holdModeFor(input.action);
   const held = mode && core !== input.document ? holdTouched(input.document, core, mode.sheetId, mode.mode) : core;
-  return detailsInStep(input.document, linksInStep(input.document, countersInStep(input.document, patchingInStep(input.document, relinkDimensions(input.document, followWalls(input.document, held))))));
+  return wallsInStep(input.document, detailsInStep(input.document, linksInStep(input.document, countersInStep(input.document, patchingInStep(input.document, relinkDimensions(input.document, followWalls(input.document, held)))))));
+}
+
+/** Section G lays itself out again when the closets' Devices, cables or settings may have changed (wall-fields/sheets.ts). */
+function wallsInStep(before: PlotDocument, after: PlotDocument): PlotDocument {
+  if (after === before || (after.devices === before.devices && after.typicals === before.typicals && after.sections === before.sections && after.closets === before.closets && after.cableTypes === before.cableTypes)) return after;
+  const sections = withWallFieldSheets(after);
+  return sections === after.sections ? after : { ...after, sections: sections as PlotDocument["sections"] };
 }
 
 /**
@@ -1562,6 +1575,9 @@ function applyActionCore(input: {
   now?: Date;
 }): PlotDocument {
   const { document, action } = input;
+  if (isClosetAction(action)) {
+    return { ...document, closets: applyClosetAction(document.closets, action), project: { ...document.project, updatedAt: nowIso(input.now) } };
+  }
   if (isTypicalAction(action)) {
     try {
       const changed = applyTypicalAction(document, action);
@@ -2736,6 +2752,10 @@ export function parsePlot(text: string): PlotDocument {
     tagCounters: raiseTagCounters(catalog.stencil, catalog.devices, parseTagCounters(raw.tagCounters)),
     // A PLT from before Typicals: the EDC cable list, no Typicals, tags in auto style.
     ...parseTypicalParts(raw),
+    ...(() => {
+      const closets = parseClosetBook(raw.closets);
+      return closets ? { closets } : {};
+    })(),
   };
   const linked = syncAllDeviceLinks(parsed);
   if (linked !== parsed.devices) (parsed as { devices: readonly Device[] }).devices = linked;
