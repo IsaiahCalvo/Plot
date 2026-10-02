@@ -20,7 +20,7 @@ import pymupdf
 sys.path.insert(0, os.path.dirname(__file__))
 from scene_lift_pdf import clip_line, drawings, fmt, images, ink_box, texts  # noqa: E402
 from scene_lift_hatch import flatten, hatch, tile_marks, to_cell  # noqa: E402
-from scene_lift_trace import trace  # noqa: E402
+from scene_lift_trace import posterize, trace  # noqa: E402
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "../.."))
 OUT = os.path.join(ROOT, "src/document/typical-gen/scenes")
@@ -255,6 +255,10 @@ def lift(name, cfg, pdf_dir):
         marks = to_cell(tile_marks(doc, info["xref"], data), m, tuple(disp))
         lines, dots = hatch(marks, (disp.x0, disp.y0, disp.width, disp.height), flatten(outline["segs"]))
         gray = lambda g: "#" + f"{g:02x}" * 3
+        if cfg.get("opaqueHatch"):
+            # His pattern cell is an opaque picture: its white hides what was drawn under the hatched area.
+            back = "".join("M" + "L".join(f"{fmt(px)} {fmt(py)}" for px, py in (conv(*q) for q in ring)) + "Z" for ring in flatten(outline["segs"]))
+            items.append((li - 0.01, ["p", back, 0, "#ffffff", {"eo": 1, "tag": "hatchBack"}]))
         by_w = {}
         for a, b2, w, g in lines:
             pa, pb = conv(*a), conv(*b2)
@@ -268,7 +272,7 @@ def lift(name, cfg, pdf_dir):
         for g, dd in by_g.items():
             items.append((li, ["p", "".join(dd), 0, gray(g), {"tag": "hatch"}]))
         report["patterns"] = report.get("patterns", 0) + 1
-    art, masks, traced = [], [], {}
+    art, masks, traced, fills = [], [], {}, {}
     imgs = {im["k"]: im for im in images(page, rect)}
     # An `img` may be a raster under 8 pt (Galaxy's gang box plate, O1's sensor in its ceiling hole).
     small = {im["k"]: im for im in images(page, rect, 0)}
@@ -286,12 +290,18 @@ def lift(name, cfg, pdf_dir):
             seq = img_seq.get(im["k"], 10**9)
             items.append((seq, ["p", mask, 0, "#ffffff", {"tag": "artMask"}]))
             masks.append((n, seq, (min(p[0] for p in pts), min(p[1] for p in pts), max(p[0] for p in pts), max(p[1] for p in pts))))
-            if a.get("trace"):
+            if a.get("trace") == "fill":
+                # His small picture as filled vector regions per gray band (same outline, size and shading).
+                art[-1]["from"] = "vector"
+                fills[n] = True
+                traced[n] = [["p", "".join("M" + "L".join(f"{fmt(x)} {fmt(y)}" for x, y in (conv(p.x, p.y) for p in poly)) + "Z" for poly in polys), 0, fill, {"eo": 1, "tag": f"device:{a['part']}"}]
+                             for polys, fill in posterize(doc, im["xref"], pymupdf.Matrix(*im["transform"]) * M)]
+            elif a.get("trace"):
                 # No maker vector drawing: Schneider's picture traced to line work, kept unless the part is swapped.
                 art[-1]["from"] = "vector"
                 polys = trace(doc, im["xref"], pymupdf.Matrix(*im["transform"]) * M, dark=a.get("dark", 150), inner=a.get("inner", True))
                 d = "".join("M" + "L".join(f"{fmt(x)} {fmt(y)}" for x, y in (conv(p.x, p.y) for p in poly)) for poly in polys)
-                traced[n] = ["p", d, a.get("w", 0.3), "", {"tag": f"device:{a['part']}"}]
+                traced[n] = [["p", d, a.get("w", 0.3), "", {"tag": f"device:{a['part']}"}]]
         else:
             seqs = [s for s, it in items if it[0] == "p" and len(it) > 4 and it[4].get("tag") == f"device:{a['part']}"]
             items.append(((min(seqs) - 0.5) if seqs else 10**9, ["a", n]))
@@ -300,7 +310,10 @@ def lift(name, cfg, pdf_dir):
         top = max(s2 for _, s2, c in masks if c[0] < b[2] and b[0] < c[2] and c[1] < b[3] and b[1] < c[3])
         items.append((max(seq, top) + 0.5, ["a", n]))
         if n in traced:
-            items.append((max(seq, top) + 0.6, traced[n]))
+            # A filled picture keeps his paint order: a later raster's white still hides it, as on his sheet.
+            at = seq if fills.get(n) else max(seq, top)
+            for i, t in enumerate(traced[n]):
+                items.append((at + 0.6 + i * 0.01, t))
     for k in imgs:
         print(f"  ! {name}: image {k} at {[round(v, 1) for v in imgs[k]['bbox']]} not mapped to art")
     items.sort(key=lambda it: it[0])

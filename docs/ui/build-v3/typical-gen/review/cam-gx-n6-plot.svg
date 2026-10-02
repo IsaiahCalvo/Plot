@@ -98,14 +98,17 @@
 <path d="M1.1197 0.4913L2.0103 0.4913L2.0103 1.4132L1.1197 1.4132Z" stroke-width="0.01" fill="#ffffff" fill-rule="evenodd"/>
 <path d="M0.881 1.8964L1.119 1.8964L1.119 2.8171L0.881 2.8171Z" stroke-width="0.0035" fill="#f2f2f2" fill-rule="evenodd"/>
 <text x="1.1944" y="2.8175" font-family="Arial, &apos;Liberation Sans&apos;, Helvetica, sans-serif" font-size="0.07" text-anchor="start" stroke="none" font-weight="bold" font-style="italic" transform="rotate(-90 1.1944 2.8175)">Glass Wall</text>
+<path d="M0.881 1.4121L0.9435 1.4121L0.9435 1.614L0.881 1.614Z" stroke="none" fill="#ffffff" fill-rule="evenodd"/>
 <path d="M0.8935 1.4121L0.881 1.4246M0.9435 1.4454L0.881 1.5079M0.9435 1.5287L0.881 1.5912M0.9435 1.6121L0.9415 1.614" stroke-width="0.0011" stroke="#dbdbdb" fill="none"/>
 <path d="M0.881 1.4121L0.9435 1.4121L0.9435 1.614L0.881 1.614Z" stroke-width="0.0035" fill="none"/>
+<path d="M0.881 1.7077L0.9435 1.7077L0.9435 1.8964L0.881 1.8964Z" stroke="none" fill="#ffffff" fill-rule="evenodd"/>
 <path d="M0.9312 1.7077L0.881 1.7579M0.9435 1.7787L0.881 1.8412M0.9435 1.8621L0.9092 1.8964" stroke-width="0.0011" stroke="#dbdbdb" fill="none"/>
 <path d="M0.881 1.7077L0.9435 1.7077L0.9435 1.8964L0.881 1.8964Z" stroke-width="0.0035" fill="none"/>
 <path d="M0.881 0.4914L1.119 0.4914L1.119 1.4121L0.881 1.4121Z" stroke-width="0.0035" fill="#f2f2f2" fill-rule="evenodd"/>
 <path d="M0.9435 1.4132L0.994 1.4132L0.994 1.4757L0.9435 1.4757Z" stroke-width="0.0035" fill="#f2f2f2" fill-rule="evenodd"/>
 <text x="1.5342" y="1.5525" font-family="Arial, &apos;Liberation Sans&apos;, Helvetica, sans-serif" font-size="0.07" text-anchor="start" stroke="none" font-weight="bold" font-style="italic">Finished Ceiling</text>
 <path d="M1.1189 1.4132L2.9782 1.4132L2.9782 1.4757L1.1189 1.4757Z" stroke-width="0.0035" fill="#f2f2f2" fill-rule="evenodd"/>
+<path d="M1.0564 1.4757L1.1189 1.4757L1.1189 1.8964L1.0564 1.8964Z" stroke="none" fill="#ffffff" fill-rule="evenodd"/>
 <path d="M1.0799 1.4757L1.0564 1.4992M1.1103 1.5285L1.0564 1.5825M1.1103 1.6119L1.0564 1.6658M1.1103 1.6952L1.0564 1.7492M1.1103 1.7785L1.0564 1.8325M1.1103 1.8619L1.0758 1.8964M1.1189 1.52L1.1119 1.527M1.1189 1.6033L1.1119 1.6103M1.1189 1.6867L1.1119 1.6937M1.1189 1.77L1.1119 1.777M1.1189 1.8533L1.1119 1.8603" stroke-width="0.0011" stroke="#dbdbdb" fill="none"/>
 <path d="M1.0564 1.4757L1.1189 1.4757L1.1189 1.8964L1.0564 1.8964Z" stroke-width="0.0035" fill="none"/>
 <path d="M1.3221 1.9444L1.2283 1.9444L0.9939 1.8199" stroke-width="0.0035" fill="none"/>

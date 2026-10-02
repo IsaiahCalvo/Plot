@@ -23,7 +23,7 @@ const LIFT_ART = "Device art: the maker's crisp vector drawing (Axis dimension d
 const LIFT_FONTS = "Fonts: Carlito for Calibri, Liberation Sans for Arial (metric twins), so glyph edges differ by under a pixel at 300 dpi.";
 const LIFT_CLOUDS = "Columbia's revision clouds and delta 4 are job revision marks and are left off (needs Isaiah's sign-off).";
 // Galaxy: lifted too (scene-regions/gx.json); its columns run rule to rule.
-const GX_ART = "Device art: Axis's own vector drawing in the ink box of Schneider's raster; the soffit and wall cameras (N5 to N10, N16) in Axis's side view as he shows them, base on the wall. Schneider's T94B02M plate (N3) and F8235 accessory (O1) have no maker drawing and are his pictures traced to line work. Where he pasted his generic dome picture for another product (N4, N11, N12, N13), that product's own drawing fills his box.";
+const GX_ART = "Device art: where Axis's own vector drawing matches Schneider's picture (N1 mount, the soffit and wall side views N6 to N9 and N16, the N12 to N14 pendant, arm and corner kits) it fills his ink box; where it does not (his generic dome picture on N1, N2, N4, N5, N10, N11, N12, N13, N17; the N3 dome and gang box plate; O1's sensor, accessory and main unit) his picture is redrawn as filled vector regions per gray band, so outline, size, shading and paint order are his.";
 const GX_MARKS = "Revision clouds and deltas (N5, N6, N8, N10, N12, N13, N14, O1, N16) are job revision marks and are left off, per the rulings.";
 const RENDER = "Schneider's CAD export stacks each line several times, so his crop looks heavier on screen; widths are the same in print.";
 

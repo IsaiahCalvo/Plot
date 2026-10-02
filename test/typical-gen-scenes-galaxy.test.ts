@@ -26,8 +26,10 @@ describe("Galaxy lifted scenes", () => {
     const sc = SCENES[id]!;
     expect(d.width).toBeCloseTo(sc.size[0], 6);
     expect(drawingToSvg(d)).not.toMatch(/<image|data:image|NaN|undefined/);
-    const art = d.prims.filter((p) => p.tag === "cameraArt" && p.t === "path");
+    // Maker art in his ink box ("cameraArt"), or his own picture redrawn as vector regions ("device:<part>").
+    const art = d.prims.filter((p) => (p.tag === "cameraArt" || p.tag?.startsWith("device:")) && p.t === "path");
     expect(art.length).toBeGreaterThan(0);
+    for (const a of sc.art) expect(art.some((p) => p.tag === "cameraArt" || p.tag === `device:${a.part}`), `${id} ${a.part}`).toBe(true);
     for (const p of art)
       if (p.t === "path")
         for (const s of p.segs) if (s[0] !== "Z") {
