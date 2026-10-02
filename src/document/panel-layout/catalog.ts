@@ -113,6 +113,12 @@ export const VERKADA_AC42: Board = {
   maker: "Verkada", description: "4-Door Access Controller", model: "AC42", h: 16.4, w: 12.6, d: 4.6, inputAmps: 1.5,
   doors: 4, portWord: "Door", port: VERKADA_PORT, shared: VERKADA_SHARED, readerMa: 250, auxMa: 250, wetLockMa: 700, builtInWatts: 60, sealed: true, fai: true,
 };
+/**
+ * AC43, the AC42's successor (AC42 end of sale 2026-07-16; EDC's calculator uses the AC43 from September 2026).
+ * Size from the AC43 datasheet (stencil-library.md: 12.6 x 16.4 x 4.6 in). Ratings carried over from the AC42
+ * until the AC43 sheet is in the repo, so it carries `check`.
+ */
+export const VERKADA_AC43: Board = { ...VERKADA_AC42, model: "AC43", check: true };
 export const VERKADA_AC62: Board = {
   maker: "Verkada", description: "16-Door Access Controller", model: "AC62", h: 30, w: 20, d: 7, inputAmps: 2.92,
   doors: 16, portWord: "Door", port: VERKADA_PORT, shared: VERKADA_SHARED, readerMa: 250, auxMa: 1000, wetLockMa: 1000, builtInWatts: 350, sealed: true, fai: true,

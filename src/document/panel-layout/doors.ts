@@ -11,7 +11,7 @@ import { endEquipmentId, equipmentOf, runsOf, type LinkLists } from "../links/ty
  * The job's doors and access control panels, and which panel each door lands
  * on. A door is a Door Schedule row (door-schedule.ts): a door Device, or
  * hardware grouped into one. A panel is an ACP Device; its Model field says
- * what it is (AC42, AC62, LP1502, MonitorCast, LENS), or blank to let Plot
+ * what it is (AC43, AC62, LP1502, MonitorCast, LENS), or blank to let Plot
  * choose from the doors' typicals. A door lands on the ACP its cable run
  * lands on in the job's links (model-linking: a run whose far end is the
  * ACP's equipment), else the panel its Panel field names, else the nearest
@@ -53,10 +53,10 @@ export interface JobPanel {
 export function familyOfModel(model: string): PanelFamily | null {
   const m = model.toUpperCase();
   if (/LENS/.test(m)) return "lens";
-  if (/AC\s?(12|42|62)|VERKADA/.test(m)) return "verkada";
+  if (/AC\s?(12|42|43|62)|VERKADA/.test(m)) return "verkada";
   if (/I-?PRO|MONITORCAST|\bMC-/.test(m)) return "ipro";
   if (/AMAG|M2150|SYMMETRY/.test(m)) return "amag";
-  if (/LP\s?15|MR\s?5|MERCURY|ALTRONIX|LENEL/.test(m)) return "mercury";
+  if (/LP\s?15|MR\s?5|MERCURY|ALTRONIX|LENEL|LIFE\s?SAFETY|\bFPO/.test(m)) return "mercury";
   return null;
 }
 

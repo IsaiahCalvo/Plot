@@ -48,7 +48,7 @@ export function drawVerkada(ink: Ink, build: PanelBuild, key: Key, zone: { x: nu
       ink.text(x + 0.12, y + 0.3, box.board.position, 14);
       ink.boxWords(x, y + h * 0.15, w, h * 0.35, [verkadaBoxTag(build, box.board), `${boardName(build, box.board)}: ${p.model}`], PT.part);
       ink.balloon(x + w / 2, y + h * 0.58, key.of(p, " (board, power supply and battery inside)"));
-      const battery = build.batteries.find((b) => b.maker === "Verkada" && (p.model === "AC42" ? b.ah < 10 : b.ah >= 10));
+      const battery = p.model === "AC12" ? undefined : build.batteries.find((b) => b.maker === "Verkada" && (p.model === "AC62" ? b.ah >= 10 : b.ah < 10));
       if (battery) {
         const bw = battery.w * s;
         const bh = battery.h * s;

@@ -57,7 +57,7 @@ await pass("desk", { width: 1440, height: 900 }, async (ctx, page) => {
   await tab(page, "G1");
   await ctx.shot(page, "g01-enclosures");
   const g1 = await sheetWords(page);
-  ctx.report("enclosure schedule lists the ACP's two AC42s", /Enclosure Schedule/.test(g1) && g1.includes("ACP-1-01-A") && g1.includes("ACP-1-01-B") && g1.includes("H02"), { g1: g1.slice(0, 300) });
+  ctx.report("enclosure schedule lists the ACP's two AC43s", /Enclosure Schedule/.test(g1) && g1.includes("ACP-1-01-A") && g1.includes("ACP-1-01-B") && g1.includes("H02"), { g1: g1.slice(0, 300) });
   await tab(page, "G2");
   await ctx.shot(page, "g02");
   const cols = await columns(page);
