@@ -7,6 +7,7 @@ import { specGaps } from "../src/document/spec-facts.ts";
 import { panelJob } from "../src/document/panel-layout/index.ts";
 import { modelProblems } from "../src/document/links/document.ts";
 import { cableTag } from "../src/document/links/resolve.ts";
+import { systemChecks } from "../src/document/systems/index.ts";
 import { labeling, legendSymbolRows } from "../src/document/front-data.ts";
 import { withClosets } from "./riser-helpers.ts";
 
@@ -103,5 +104,20 @@ describe("the Legend names the school systems' codes", () => {
     expect(names).toContain("Exterior Strobe");
     expect(names).toContain("Interior Strobe");
     expect(names).not.toContain("Strobe, exterior");
+  });
+});
+
+describe("LENS checks agree with the rest of Plot", () => {
+  it("an IP lockdown button past 295 ft of CAT6 fails, as the max-run warning does", () => {
+    const doc = lensSchool(0, 0);
+    let next = act(doc, { type: "dropDevice", sheetId: doc.sections.find((s) => s.letter === "B")!.sheets.find((s) => s.kind === "plan")!.id, blockId: "block-ldb", xIn: 9, yIn: 3 });
+    const ldb = next.devices.at(-1)!;
+    next = { ...next, cableRuns: (next.cableRuns ?? []).map((run) => (run.a.kind === "device" && run.a.deviceId === ldb.id ? { ...run, lengthFt: 310 } : run)) };
+    const text = systemChecks(next).map((f) => f.text).find((t) => /CAT6/.test(t));
+    expect(text).toBe(`${ldb.name} runs 310 ft of CAT6; CAT6 stops at 295 ft. Add a closer switch.`);
+  });
+  it("an overloaded output says its limit once, in plain words", () => {
+    const text = systemChecks(lensSchool(9, 0)).map((f) => f.text).find((t) => /output 1/.test(t)) ?? "";
+    expect(text).toMatch(/^LENS-1-01 output 1 carries [\d.]+ A of strobes, over its 3 A limit \(IP-1522LR relay and D-1384 fuse\)\. Spread the strobes or add an expansion\.$/);
   });
 });

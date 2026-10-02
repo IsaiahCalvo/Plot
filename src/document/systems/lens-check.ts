@@ -3,6 +3,7 @@ import { cableCodesOf, finding, fmt, gaugeOf, runLengths, tagList, type SystemFi
 import { isButton, isHead, isStrobe, lensDevices, strobeProduct, type LensDevice } from "./lens-roles.ts";
 import { batteryNeedAh, lensPower, voltageDrop, type SupplyLoad } from "./lens-power.ts";
 import { lensWiringFindings } from "./lens-wiring-check.ts";
+import { ETHERNET_MAX_RUN_FT } from "../max-run.ts";
 
 /**
  * The LENS checks (docs/reference/lens-design.md 8): police path, supply and
@@ -70,7 +71,7 @@ function supplyChecks(out: SystemFinding[], load: SupplyLoad, hasExp: boolean): 
   if (pct > 100) out.push(finding(L, "fail", "psu", `${words} ${fix}.${est}`, [supply.device, ...load.strobes]));
   else if (pct > 80) out.push(finding(L, "warn", "psu", `${words} Keep it at 80% or less: ${fix.toLowerCase()}.${est}`, [supply.device, ...load.strobes]));
   load.outputAmps.forEach((amps, i) => {
-    if (amps > model.outputA) out.push(finding(L, "fail", `output${i + 1}`, `${tag} output ${i + 1} carries ${fmt(amps)} A of strobes; each ${model.outputWords} takes ${fmt(model.outputA)} A. Spread the strobes or add an expansion.`, [supply.device]));
+    if (amps > model.outputA) out.push(finding(L, "fail", `output${i + 1}`, `${tag} output ${i + 1} carries ${fmt(amps)} A of strobes, over its ${fmt(model.outputA)} A limit (${model.outputWords}). Spread the strobes or add an expansion.`, [supply.device]));
   });
   if (supply.role === "head2" && load.strobes.length > 14) out.push(finding(L, "warn", "positions", `${tag} has ${load.strobes.length} strobes; the punch block holds 7 per circuit (14). Put the rest on a LENS Exp-2.`, [supply.device]));
   if (model.batteryAh > 0) {
@@ -100,7 +101,7 @@ function networkRuns(out: SystemFinding[], host: SystemHost, list: readonly Lens
   const ip = list.filter((x) => x.role === "ldbIp" || x.role === "headIp");
   for (const { device } of ip) {
     const feet = runs.get(device.id);
-    if (feet !== undefined && feet > 328) out.push(finding(L, "fail", "cat6", `${device.name} runs ${feet} ft of CAT6; Ethernet stops at 328 ft. Add a closer switch.`, [device]));
+    if (feet !== undefined && feet > ETHERNET_MAX_RUN_FT) out.push(finding(L, "fail", "cat6", `${device.name} runs ${feet} ft of CAT6; CAT6 stops at ${ETHERNET_MAX_RUN_FT} ft. Add a closer switch.`, [device]));
   }
   const ports = new Map<string, Device[]>();
   for (const device of host.devices) {

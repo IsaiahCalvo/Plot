@@ -43,7 +43,7 @@ export function supplyModel(role: "headIp" | "head2" | "exp", evacuate: boolean)
       ],
       outputs: 2,
       outputA: 3,
-      outputWords: "IP-1522LR relay (3 A) on a D-1384 3 A fuse",
+      outputWords: "IP-1522LR relay and D-1384 fuse",
       batteryAh: P("battery-9").rating!,
       ups: ["InformaCast Fusion server (its own AC adapter)", "AL400ULXB2 (120 VAC in)"],
     };
@@ -58,12 +58,12 @@ export function supplyModel(role: "headIp" | "head2" | "exp", evacuate: boolean)
       ],
       outputs: 2,
       outputA: 5,
-      outputWords: "strobe circuit (A or B) on a 5 A fuse",
+      outputWords: "strobe circuit (A or B) and its fuse",
       batteryAh: P("battery-9").rating!,
       ups: ["DNA-510 announcer (its own 13.8 VAC adapter)", "AL1012ULXB (120 VAC in)"],
     };
   }
-  return { psu: "Altronix AL1012ULXB", ratingA: P("al1012").rating!, base: [], outputs: 8, outputA: P("acm8").rating!, outputWords: "ACM8 output (2.5 A)", batteryAh: 0, ups: ["AL1012ULXB (120 VAC in)"] };
+  return { psu: "Altronix AL1012ULXB", ratingA: P("al1012").rating!, base: [], outputs: 8, outputA: P("acm8").rating!, outputWords: "ACM8 output", batteryAh: 0, ups: ["AL1012ULXB (120 VAC in)"] };
 }
 
 export type SupplyLoad = {
