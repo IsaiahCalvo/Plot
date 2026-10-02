@@ -7,6 +7,7 @@ import { applyDimensionAction, type DimensionAction } from "./dimension-actions.
 import { applyLayerAction, type LayerAction } from "./layer-actions.ts";
 import { applyPathwayAction, deletePathwayOn, type PathwayAction } from "./pathway-actions.ts";
 import { pathwaysField, prunePathwayLinks } from "./pathways.ts";
+import { withHomeRunCloset } from "./home-run-closet.ts";
 import { renumberDevicesOn, type RenumberAction } from "./renumber.ts";
 import { applySheetAction, nextFreeSheetId, type SheetAction } from "./sheet-actions.ts";
 import { applyManageSheetAction, placeUnplacedDeviceOn, type ManageAction } from "./manage-actions.ts";
@@ -2423,7 +2424,7 @@ function applyActionCore(input: {
     case "drawPathway":
     case "editPathway":
       return withSheetSelection(document, action.sheetId, input.now, (sheet) => ({
-        sheet: wrapDrawError(() => applyPathwayAction(sheet, document.devices, action)),
+        sheet: wrapDrawError(() => withHomeRunCloset(document, sheet, applyPathwayAction(sheet, document.devices, action), action)),
       }));
     case "addLayer":
     case "deleteLayer":

@@ -55,8 +55,10 @@ export async function checkDraw(ctx, page, file) {
   await ctx.shot(page, "elements-menu");
   await page.keyboard.press("Escape");
   await armPathway(page, "homeRun");
-  const pill = await page.inputValue("[data-pathway-closet]").catch(() => "");
-  ctx.report("command-bar-home-run", pill === "IDF-1", { pill });
+  // Blank: the home run takes its Devices' home closet (IDF-1 on the demo, which has no closets).
+  const pill = await page.inputValue("[data-pathway-closet]").catch(() => null);
+  const hint = await page.getAttribute("[data-pathway-closet]", "placeholder").catch(() => null);
+  ctx.report("command-bar-home-run", pill === "" && hint === "Home closet", { pill, hint });
   await ctx.shot(page, "command-bar-home-run");
   const vp = await viewportMapper(page);
   for (const [x, y] of HOME_RUN.slice(0, -1)) await clickAt(page, vp, x, y);
