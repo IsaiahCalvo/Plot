@@ -31,6 +31,15 @@ def main():
         doc = docs.setdefault(r["pdf"], pymupdf.open(os.path.join(pdf_dir, PDFS[r["pdf"]])))
         pix = doc[r["page"] - 1].get_pixmap(dpi=dpi, clip=pymupdf.Rect(*r["rect"]), alpha=False)
         a = Image.frombytes("RGB", (pix.width, pix.height), pix.samples)
+        if r.get("notes"):
+            # The sheet's Notes column, set right of the column as the scene sets it.
+            nx = doc[r["page"] - 1].get_pixmap(dpi=dpi, clip=pymupdf.Rect(*r["notes"]), alpha=False)
+            n = Image.frombytes("RGB", (nx.width, nx.height), nx.samples)
+            w = round((r["rect"][2] - r["rect"][0] + r["notes"][2] - r["notes"][0]) * dpi / 72)
+            both = Image.new("RGB", (w, a.height), "white")
+            both.paste(a, (0, 0))
+            both.paste(n, (w - n.width, 0))
+            a = both
         b = Image.open(r["plot"]).convert("RGB").resize(a.size)
         ga, gb = ImageOps.grayscale(a), ImageOps.grayscale(b)
         A, B = 255 - np.asarray(ga, dtype=np.int16), 255 - np.asarray(gb, dtype=np.int16)

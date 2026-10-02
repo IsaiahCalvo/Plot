@@ -16,12 +16,17 @@ const out = (part: string): CableSpec => ({
     { color: "Black", to: [{ part, terminal: "Open Com" }] },
   ],
 });
-/** L2 to a form C push button: Red on NO (White lead), Black on C, as Galaxy SEC-L05 D2. */
+/**
+ * L2 to a form C push button, four conductors (Isaiah's REX rule): White on
+ * NO, Green on C; the button takes no power, so Red/Black are spare, cut in the box.
+ */
 const L2_BUTTON: CableSpec = {
   id: "L2", code: "L2", label: "REX-D-xx-yy", home: "To Access Control Panel",
   conductors: [
-    { color: "Red", to: [{ part: "PB", terminal: "NO" }] },
-    { color: "Black", to: [{ part: "PB", terminal: "C" }] },
+    { color: "White", to: [{ part: "PB", terminal: "NO" }] },
+    { color: "Green", to: [{ part: "PB", terminal: "C" }] },
+    { color: "Red", to: [], spare: true },
+    { color: "Black", to: [], spare: true },
   ],
 };
 
@@ -62,7 +67,8 @@ export const DOOR_CAGE: TypicalSpec = {
         { color: "Red", to: [], spare: true },
         { color: "Black", to: [], spare: true },
       ],
-      boxConductors: ["Green", "White"],
+      // Isaiah's four-conductor REX rule: the button needs no power, so Red/Black break out and are cut in the box.
+      boxConductors: ["Green", "White", "Red", "Black"],
     },
     {
       id: "D1", code: "D1", inBox: true, boxConductors: ["White", "Green", "Red", "Black"],

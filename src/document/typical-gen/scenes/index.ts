@@ -33,6 +33,7 @@ import { SCENE_GX_N14 } from "./gx-n14.ts";
 import { SCENE_GX_O1 } from "./gx-o1.ts";
 import { SCENE_GX_N16 } from "./gx-n16.ts";
 import { SCENE_GX_N17 } from "./gx-n17.ts";
+import { SCENES_550 } from "./index-550.ts";
 
 /**
  * Every lifted Schneider scene, by id (<job>-<code>). Made by
@@ -44,6 +45,7 @@ export const SCENES: Record<string, Scene> = Object.fromEntries(
     SCENE_RC_N1, SCENE_RC_N2, SCENE_RC_N3, SCENE_RC_P1, SCENE_RC_P2, SCENE_RC_P3, SCENE_RC_P4, SCENE_RC_Q1, SCENE_RC_Q2, SCENE_RC_O1, SCENE_RC_P5, SCENE_RC_R1,
     SCENE_COL_N1, SCENE_COL_N2, SCENE_COL_N3, SCENE_COL_O1, SCENE_COL_O2,
     SCENE_GX_N1, SCENE_GX_N2, SCENE_GX_N3, SCENE_GX_N4, SCENE_GX_N5, SCENE_GX_N6, SCENE_GX_N7, SCENE_GX_N8, SCENE_GX_N9, SCENE_GX_N10, SCENE_GX_N11, SCENE_GX_N12, SCENE_GX_N13, SCENE_GX_N14, SCENE_GX_O1, SCENE_GX_N16, SCENE_GX_N17,
+    ...SCENES_550,
   ].map((s) => [s.id, s]),
 );
 

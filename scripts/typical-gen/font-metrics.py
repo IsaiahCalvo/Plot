@@ -15,6 +15,9 @@ from fontTools.ttLib import TTFont
 ROOT = Path(__file__).resolve().parents[2]
 FONTS = ROOT / "src/document/typical-gen/fonts"
 LIB = Path("/usr/share/fonts/truetype/liberation")
+DEJAVU = Path("/usr/share/fonts/truetype/dejavu")
+# fonts-dejavu-core ships no oblique cuts; matplotlib's copy of DejaVu Sans has them.
+DEJAVU_OBLIQUE = Path("/usr/local/lib/python3.11/dist-packages/matplotlib/mpl-data/fonts/ttf")
 FACES = {
     "calibri": FONTS / "carlito-latin-400-normal.woff",
     "calibri-italic": FONTS / "carlito-latin-400-italic.woff",
@@ -23,6 +26,11 @@ FACES = {
     "arial-italic": LIB / "LiberationSans-Italic.ttf",
     "arial-bold": LIB / "LiberationSans-Bold.ttf",
     "arial-bold-italic": LIB / "LiberationSans-BoldItalic.ttf",
+    # 550 Madison sets its details in Verdana; Plot draws it in DejaVu Sans (Bitstream Vera's heir), each run fitted to his width.
+    "verdana": DEJAVU / "DejaVuSans.ttf",
+    "verdana-bold": DEJAVU / "DejaVuSans-Bold.ttf",
+    "verdana-italic": DEJAVU_OBLIQUE / "DejaVuSans-Oblique.ttf",
+    "verdana-bold-italic": DEJAVU_OBLIQUE / "DejaVuSans-BoldOblique.ttf",
 }
 CHARS = "".join(chr(c) for c in range(32, 127)) + "“”–Ω°’"
 

@@ -91,13 +91,16 @@ function runs(text: string, font: PaperFont): { font: PaperFont; text: string }[
 
 function textOps(page: PdfPageBuilder, p: Extract<Prim, { t: "text" }>, body: Face): string {
   const face = p.font ?? body;
-  const width = textWidth(p.s, p.size, { font: face, bold: p.bold, italic: p.italic });
+  const natural = textWidth(p.s, p.size, { font: face, bold: p.bold, italic: p.italic });
+  // A lifted Verdana run (550 Madison) prints in DejaVu Sans scaled to the width Schneider's Verdana set, as the screen's textLength does.
+  const fit = face === "verdana" && p.len && natural > 0 ? p.len / natural : 1;
+  const width = natural * fit;
   const start = p.anchor === "middle" ? -width / 2 : p.anchor === "end" ? -width : 0;
   const rad = ((p.rot ?? 0) * Math.PI) / 180;
   const cos = Math.cos(rad);
   const sin = Math.sin(rad);
   // y runs down here, so the text matrix flips glyphs upright, then turns them.
-  const tm = `${n(cos)} ${n(sin)} ${n(sin)} ${n(-cos)} ${n(p.x + start * cos)} ${n(p.y + start * sin)} Tm`;
+  const tm = `${n(cos)} ${n(sin)} ${n(sin)} ${n(-cos)} ${n(p.x + start * cos)} ${n(p.y + start * sin)} Tm${fit !== 1 ? ` ${n(fit * 100)} Tz` : ""}`;
   const font = paperFontFor(face, Boolean(p.bold), Boolean(p.italic));
   const show = (halo: boolean): string =>
     runs(p.s, font)
@@ -106,9 +109,11 @@ function textOps(page: PdfPageBuilder, p: Extract<Prim, { t: "text" }>, body: Fa
         return `/${halo ? paperHaloResource(run.font) : name} ${n(p.size / PT_PER_IN)} Tf (${paperString(run.text)}) Tj`;
       })
       .join(" ");
-  if (!p.halo) return `BT 0 Tr ${tm} ${show(false)} ET`;
+  // Tz outlives ET: a fitted run keeps its scale inside q ... Q.
+  const wrap = (ops: string): string => (fit !== 1 ? `q ${ops} Q` : ops);
+  if (!p.halo) return wrap(`BT 0 Tr ${tm} ${show(false)} ET`);
   // A white outline under the ink, in the silent twin face, marked an Artifact.
-  return `/Artifact BMC q 1 1 1 RG ${IN(1.2)} w 1 j BT 1 Tr ${tm} ${show(true)} ET Q EMC BT 0 Tr ${tm} ${show(false)} ET`;
+  return wrap(`/Artifact BMC q 1 1 1 RG ${IN(1.2)} w 1 j BT 1 Tr ${tm} ${show(true)} ET Q EMC BT 0 Tr ${tm} ${show(false)} ET`);
 }
 
 /** Draw one generated column at its place in the Viewport (`view` is the Viewport's page box, inches). */

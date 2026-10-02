@@ -19,7 +19,7 @@ const CALLOUTS = "Callout words are Schneider's; their spots are chosen by the c
 const WIRING = "The wiring column uses SE-011's N1 boxes, plugs, label box and code tags for every job, so the boxes of 550 Madison, Columbia and Galaxy (other sizes, \"8-pin Modular Jack\" and \"RJ45 Connector\" arrows) read the SE-011 way.";
 // Rock Center and Columbia are lifted scenes (scripts/typical-gen/lift-scene.py): only these stay different.
 const LIFTED = "Lifted from Schneider's PDF by construction (scripts/typical-gen/lift-scene.py): every path and word of his column in place, the pattern hatches as vector line work at his pitch and phase; only the device rasters are replaced and the revision clouds and deltas left off.";
-const LIFT_ART = "Device art: the maker's crisp vector drawing (Axis dimension drawings) fitted to the ink bounds of Schneider's raster, so outline box, size and position are his; the TQ5001-E wall mount has no maker drawing and is Schneider's picture traced to line work.";
+const LIFT_ART = "Device art: the maker's crisp vector drawing of the device and view Schneider pictured (Axis dimension drawings), fitted to the ink bounds of his raster, so outline, size and position are his. Where his picture is the P3265-LV dome (P1, P2, P3, P5, whatever the key names) the P3265-LV is drawn; R1 is the P4705-PLVE front view with both domes. The TQ5001-E wall mount (P3) and the Q2 P3265-LVE have no matching maker view and are his picture traced to line work.";
 const LIFT_FONTS = "Fonts: Carlito for Calibri, Liberation Sans for Arial (metric twins), so glyph edges differ by under a pixel at 300 dpi.";
 const LIFT_CLOUDS = "Columbia's revision clouds and delta 4 are job revision marks and are left off (needs Isaiah's sign-off).";
 // Galaxy: lifted too (scene-regions/gx.json); its columns run rule to rule.
@@ -28,42 +28,42 @@ const GX_MARKS = "Revision clouds and deltas (N5, N6, N8, N10, N12, N13, N14, O1
 const RENDER = "Schneider's CAD export stacks each line several times, so his crop looks heavier on screen; widths are the same in print.";
 
 const ROWS = [
-  ["rc", 95, "N2", [846.04, 34.51], [580.5, 22, 1111.6, 782]],
-  ["rc", 96, "N3", [215.99, 34.51], [58, 22, 419.6, 782]],
-  ["rc", 96, "P1", [623.26, 34.51], [419.6, 22, 826.9, 782]],
-  ["rc", 97, "P2", [274.47, 34.51], [58, 22, 463.5, 782]],
-  ["rc", 97, "P3", [652.49, 34.51], [463.5, 22, 812.3, 782]],
-  ["rc", 97, "P4", [972.03, 34.51], [812.3, 22, 1112, 782]],
-  ["rc", 98, "Q1", [224.99, 34.51], [58, 22, 373.5, 782]],
-  ["rc", 98, "Q2", [522.02, 34.51], [373.5, 22, 688.5, 782]],
-  ["rc", 98, "O1", [855.07, 34.51], [688.5, 22, 1021.6, 782]],
-  ["rc", 99, "P5", [224.96, 34.51], [58, 22, 373.5, 782]],
-  ["rc", 99, "R1", [522.02, 34.51], [373.5, 22, 670.6, 782]],
-  ["550", 66, "N1", [208.4, 28.26], [58, 22, 353.5, 782]],
-  ["550", 66, "N2", [498.66, 28.26], [353.5, 22, 646.0, 782]],
-  ["550", 66, "N3", [793.36, 28.26], [646.0, 22, 940.7, 782]],
-  ["550", 67, "N4", [217.43, 28.26], [58, 22, 361.4, 782]],
-  ["550", 67, "N5", [505.4, 28.26], [361.4, 22, 645.8, 782]],
-  ["550", 67, "O1", [786.21, 28.26], [645.8, 22, 926.6, 782]],
-  ["550", 68, "O2", [206.6, 28.26], [58, 22, 356.0, 782]],
-  ["550", 68, "O3", [505.41, 28.26], [356.0, 22, 649.4, 782]],
-  ["550", 68, "O4", [793.41, 28.26], [649.4, 22, 937.4, 782]],
-  ["550", 69, "P1", [199.36, 28.26], [58, 22, 345.2, 782]],
-  ["550", 69, "P2", [490.96, 28.26], [345.2, 22, 635.0, 782]],
-  ["550", 69, "Q1", [779.05, 28.26], [635.0, 22, 923.1, 782]],
-  ["550", 70, "Q2", [199.37, 28.26], [58, 22, 349.7, 782]],
-  ["550", 70, "R1", [499.99, 28.26], [349.7, 22, 648.5, 782]],
-  ["550", 70, "S1", [796.99, 28.26], [648.5, 22, 945.5, 782]],
-  ["550", 71, "E1", [208.36, 28.26], [58, 22, 356.9, 782]],
-  ["550", 71, "E2", [505.4, 28.26], [356.9, 22, 649.4, 782]],
-  ["550", 71, "Q3", [793.45, 28.26], [649.4, 22, 937.5, 782]],
-  ["550", 72, "N6", [198.06, 28.26], [58, 22, 343.8, 782]],
-  ["550", 72, "N7", [489.61, 28.26], [343.8, 22, 635.4, 782]],
-  ["col", 67, "N1", [187.35, 41.88], [58, 22, 320.5, 782]],
-  ["col", 67, "N2", [453.64, 41.88], [320.5, 22, 586.8, 782]],
-  ["col", 67, "N3", [720.04, 41.88], [586.8, 22, 854.0, 782]],
-  ["col", 67, "O1", [987.9, 35.88], [854.0, 22, 1112, 782]],
-  ["col", 68, "O2", [201.04, 41.88], [58, 22, 344.1, 782]],
+  ["rc", 95, "N2", [846.04, 34.51], [576, 22, 1111.6, 782]],
+  ["rc", 96, "N3", [215.99, 34.51], [58, 22, 360, 782]],
+  ["rc", 96, "P1", [623.26, 34.51], [360, 22, 886.5, 782]],
+  ["rc", 97, "P2", [274.47, 34.51], [58, 22, 477, 782]],
+  ["rc", 97, "P3", [652.49, 34.51], [477, 22, 828, 782]],
+  ["rc", 97, "P4", [972.03, 34.51], [828, 22, 1112, 782]],
+  ["rc", 98, "Q1", [224.99, 34.51], [58, 22, 378, 782]],
+  ["rc", 98, "Q2", [522.02, 34.51], [378, 22, 666, 782]],
+  ["rc", 98, "O1", [855.07, 34.51], [666, 22, 1044, 782]],
+  ["rc", 99, "P5", [224.96, 34.51], [58, 22, 378, 782]],
+  ["rc", 99, "R1", [522.02, 34.51], [378, 22, 666, 782]],
+  ["550", 66, "N1", [207.05, 28.26], [54, 18, 360, 774], [936, 18, 1119.6, 774]],
+  ["550", 66, "N2", [498.65, 28.26], [360, 18, 648, 774], [936, 18, 1119.6, 774]],
+  ["550", 66, "N3", [791.99, 28.26], [648, 18, 936, 774], [936, 18, 1119.6, 774]],
+  ["550", 67, "N4", [216.05, 28.26], [54, 18, 360, 774], [936, 18, 1119.6, 774]],
+  ["550", 67, "N5", [504.05, 28.26], [360, 18, 648, 774], [936, 18, 1119.6, 774]],
+  ["550", 67, "O1", [784.81, 28.26], [648, 18, 936, 774], [936, 18, 1119.6, 774]],
+  ["550", 68, "O2", [205.21, 28.26], [54, 18, 360, 774], [936, 18, 1119.6, 774]],
+  ["550", 68, "O3", [504.04, 28.26], [360, 18, 648, 774], [936, 18, 1119.6, 774]],
+  ["550", 68, "O4", [792.01, 28.26], [648, 18, 936, 774], [936, 18, 1119.6, 774]],
+  ["550", 69, "P1", [198.00, 28.26], [54, 18, 345.6, 774], [921.6, 18, 1119.6, 774]],
+  ["550", 69, "P2", [489.60, 28.26], [345.6, 18, 633.6, 774], [921.6, 18, 1119.6, 774]],
+  ["550", 69, "Q1", [777.69, 28.26], [633.6, 18, 921.6, 774], [921.6, 18, 1119.6, 774]],
+  ["550", 70, "Q2", [198.01, 28.26], [54, 18, 345.6, 774], [939.6, 18, 1119.6, 774]],
+  ["550", 70, "R1", [498.63, 28.26], [345.6, 18, 651.6, 774], [939.6, 18, 1119.6, 774]],
+  ["550", 70, "S1", [795.63, 28.26], [651.6, 18, 939.6, 774], [939.6, 18, 1119.6, 774]],
+  ["550", 71, "E1", [207.00, 28.26], [54, 18, 360, 774], [936, 18, 1119.6, 774]],
+  ["550", 71, "E2", [504.01, 28.26], [360, 18, 648, 774], [936, 18, 1119.6, 774]],
+  ["550", 71, "Q3", [792.09, 28.26], [648, 18, 936, 774], [936, 18, 1119.6, 774]],
+  ["550", 72, "N6", [198.05, 28.26], [54, 18, 345.6, 774], [941, 18, 1119.6, 774]],
+  ["550", 72, "N7", [489.61, 28.26], [345.6, 18, 637.2, 774], [941, 18, 1119.6, 774]],
+  ["col", 67, "N1", [187.35, 41.88], [58, 22, 320.3, 782]],
+  ["col", 67, "N2", [453.64, 41.88], [320.3, 22, 590.4, 782]],
+  ["col", 67, "N3", [720.04, 41.88], [590.4, 22, 853.2, 782]],
+  ["col", 67, "O1", [987.9, 35.88], [853.2, 22, 1112, 782]],
+  ["col", 68, "O2", [201.04, 41.88], [58, 22, 363.4, 782]],
   ["gx", 146, "N1", [314.99, 34.51], [58, 22, 576.3, 782]],
   ["gx", 146, "N2", [778.53, 34.51], [575.7, 22, 1112, 782]],
   ["gx", 147, "N3", [205.02, 34.51], [58, 22, 360.3, 782]],
@@ -96,3 +96,14 @@ export const CAMERA_REVIEW = ROWS.map(([job, page, code, s, rect]) => ({
   changed: job === "rc" || job === "col" || job === "gx" ? LIFTED : "New: generated from data (camera, mounts, mounting views, chain) instead of copied.",
   justified: job === "rc" ? [LIFT_ART, LIFT_FONTS] : job === "col" ? [LIFT_FONTS, LIFT_CLOUDS] : job === "gx" ? [GX_ART, LIFT_FONTS, GX_MARKS] : [ART, CALLOUTS, WIRING, RENDER],
 }));
+
+// 550 Madison is lifted too (scene-regions/550.json): each column with its sheet's numbered "Notes:" column set
+// to its right (`notes`: that column's rect on the page; review.mjs crops both and sets them side by side).
+const LIFT_550_ART = "Device art: 550 Madison draws most devices as vector line work, kept as his. His Hanwha pictures (P1, P2, Q1, Q2, Q3) have no maker vector drawing in his pose and are his pictures traced to line work in his outline box.";
+const LIFT_550_FONTS = "Fonts: 550 Madison sets every word in Verdana; Plot draws and prints it in DejaVu Sans (Bitstream Vera's heir), each run scaled to the width his Verdana set (needs Isaiah's approval of the substitute).";
+const LIFT_550_NOTES = "The sheet's numbered Notes column stands right of each column, so \"See Note 2\" and \"See Note 3\" resolve; R1 and S1's revision cloud and delta 2 are left off.";
+for (const r of CAMERA_REVIEW) {
+  if (!r.job.startsWith("550-")) continue;
+  const row = ROWS.find(([job, , code]) => job === "550" && `550-${code}` === r.job);
+  Object.assign(r, { notes: row[5], changed: LIFTED, justified: [LIFT_550_ART, LIFT_550_FONTS, LIFT_550_NOTES] });
+}

@@ -1,4 +1,4 @@
-import { pt } from "./geometry.ts";
+import { TEXT, pt } from "./geometry.ts";
 import { SE } from "./se011.ts";
 import { cableTick, dot } from "./symbols.ts";
 import { tickSide, type WiringPlan } from "./wiring-layout.ts";
@@ -61,12 +61,24 @@ export function drawSpliced(spec: TypicalSpec, plan: WiringPlan, b: Bands, pen: 
   const splices = spec.boxSplices ?? [];
   const asm = c.assembly && c.assembly.tag === undefined ? c.assembly : undefined;
   const shown = shownOf(c);
-  const outs = asm ? drawAssembly(b, pen, asm, conductorX(plan, c, shown[0]!), conductorX(plan, c, shown[1]!), [netOf(c, shown[0]!), netOf(c, shown[1]!)], colorText) : [];
+  const mineOf = (color: string) => splices.flatMap((s) => s.ends.filter((e) => e.cable === c.id && e.color === color).map((e) => ({ s, e })));
+  // A spare is a conductor meant to land nowhere that no splice names: it breaks out and stops short.
+  const isSpare = (color: string) => !!c.conductors.find((k) => k.color === color)?.spare && !mineOf(color).length;
+  const asmColors = shown.filter((color) => !isSpare(color)).slice(0, 2);
+  const outs = asm ? drawAssembly(b, pen, asm, conductorX(plan, c, asmColors[0]!), conductorX(plan, c, asmColors[1]!), [netOf(c, asmColors[0]!), netOf(c, asmColors[1]!)], colorText) : [];
   if (!c.inBox) pen.seg(c.id, x, b.cableTop, x, brk, weightOf(c));
-  shown.forEach((color, k) => {
+  const spareXs: number[] = [];
+  shown.forEach((color) => {
     const net = netOf(c, color);
     const xi = conductorX(plan, c, color);
-    const mine = splices.flatMap((s) => s.ends.filter((e) => e.cable === c.id && e.color === color).map((e) => ({ s, e })));
+    const mine = mineOf(color);
+    if (isSpare(color) && !c.inBox) {
+      // Cut in the box: SE-011 A1's spares, Galaxy pages 124 and 132.
+      pen.path(net, [[x, brk], [xi, brk + SE.fan], [xi, brk + SE.spare]]);
+      colorText(pen, xi, brk + SE.colorBelow, color);
+      spareXs.push(xi);
+      return;
+    }
     let top = brk + SE.fan;
     if (c.inBox) {
       const first = mine[0];
@@ -79,7 +91,7 @@ export function drawSpliced(spec: TypicalSpec, plan: WiringPlan, b: Bands, pen: 
     if (asm) {
       // Into the assembly's Blue leads, and on from its Black ones.
       pen.seg(net, xi, top, xi, b.jbTop + pt(asm.dots));
-      top = outs[k]!;
+      top = outs[asmColors.indexOf(color)]!;
     }
     const stop = mine.find((q) => q.e.part === "stop");
     const resume = mine.find((q) => q.e.part === "resume");
@@ -95,6 +107,7 @@ export function drawSpliced(spec: TypicalSpec, plan: WiringPlan, b: Bands, pen: 
     pen.seg(net, xi, conv, x, conv + SE.fan);
     colorText(pen, xi, conv - words, color);
   });
+  spareWord(pen, c, spareXs, brk + SE.spare);
   // A cable that lands nowhere below the box stops there.
   if (!c.conductors.some((k) => k.to.length)) return x;
   const side = tickSide(plan.columns, c.id, c.tickSide);
@@ -110,6 +123,13 @@ export function drawSpliced(spec: TypicalSpec, plan: WiringPlan, b: Bands, pen: 
 }
 
 const rowY = (b: Bands, s: BoxSplice) => b.jbTop + pt(s.y);
+
+/** Galaxy's word under a cable's cut spares (pages 124 and 132), centred on them, when the cable asks for it. */
+export function spareWord(pen: Pen, c: CableSpec, xs: number[], end: number) {
+  if (!c.spareLabel || !xs.length) return;
+  const x = (Math.min(...xs) + Math.max(...xs)) / 2;
+  pen.prims.push({ t: "text", x, y: end + pt(6), s: c.spareLabel, size: TEXT.body, anchor: "middle", tag: "spare" });
+}
 
 /** The splice rows: a dot on each joined conductor and a straight link between them. */
 export function drawBoxSplices(spec: TypicalSpec, plan: WiringPlan, b: Bands, pen: Pen) {

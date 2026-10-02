@@ -58,6 +58,7 @@ function commit(field: HTMLInputElement | HTMLSelectElement): boolean {
     const [cable, index] = splitWire(field.dataset.teLand);
     return sendWiring({ op: "land", cable, conductor: index, to: landingFromKey(field.value) }, "Conductor landed");
   }
+  if (field.dataset.teHome) return sendWiring({ op: "setHome", cable: field.dataset.teHome, home: field.value }, "Home run saved");
   if (field.dataset.teUsePart !== undefined && field.value) {
     const chosen = (currentLibrary().parts ?? []).find((p) => p.id === field.value);
     return chosen ? sendWiring({ op: "replacePart", part, with: chosen.part }, `Now ${chosen.name}; land its wires`) : false;

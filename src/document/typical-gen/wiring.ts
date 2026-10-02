@@ -2,7 +2,7 @@ import { TEXT, WEIGHT, getBodyFace, pt, textWidth, wrap, type Box, type Prim } f
 import { SE } from "./se011.ts";
 import { PLUG, cableTick, dashedBox, jack, labelBox, labelBoxHeight, plug } from "./symbols.ts";
 import { placeSymbol } from "./symbols/index.ts";
-import { deviceBoxHeight, drawDevice } from "./wiring-devices.ts";
+import { DIP_NOTE_Y, deviceBoxHeight, drawDevice } from "./wiring-devices.ts";
 import { planWiring, stripNameLines, type DeviceSlot, type WiringPlan } from "./wiring-layout.ts";
 import { drawConductors } from "./wiring-conductors.ts";
 import type { CableSpec, TypicalSpec } from "./types.ts";
@@ -117,7 +117,7 @@ export function wiringDiagram(spec: TypicalSpec): WiringOut {
     pen.prims.push(...drawDevice(d, b.devTop));
     const h = deviceBoxHeight(d);
     deviceBoxes.push({ id: d.part.id, box: { ...d.box, y: b.devTop, h } });
-    bottom = Math.max(bottom, b.devTop + h + SE.nameGap + 3 * SE.nameLine, d.part.dipSwitch ? b.devTop + h + pt(32) : 0);
+    bottom = Math.max(bottom, b.devTop + h + SE.nameGap + 3 * SE.nameLine, d.part.dipSwitch ? b.devTop + h + pt(d.part.dipNote ? DIP_NOTE_Y + 2 : 32) : 0);
   }
   const width = Math.max(plan.width, ...(jbBox ? [jbBox.x + jbBox.w + 0.1] : []));
   return { prims: pen.prims, width, height: bottom, segments: pen.segments, deviceBoxes, junctionBox: jbBox, jbTop: b.jbTop, resistors: pen.resistors };

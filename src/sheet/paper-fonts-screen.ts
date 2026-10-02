@@ -15,6 +15,10 @@ const FACES: readonly (readonly [PaperFont, string, string, string])[] = [
   ["liberation-bold", "Liberation Sans", "700", "normal"],
   ["liberation-italic", "Liberation Sans", "400", "italic"],
   ["liberation-bold-italic", "Liberation Sans", "700", "italic"],
+  ["dejavu", "DejaVu Sans", "400", "normal"],
+  ["dejavu-bold", "DejaVu Sans", "700", "normal"],
+  ["dejavu-italic", "DejaVu Sans", "400", "italic"],
+  ["dejavu-bold-italic", "DejaVu Sans", "700", "italic"],
 ];
 
 let started = false;

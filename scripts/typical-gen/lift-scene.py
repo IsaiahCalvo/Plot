@@ -20,7 +20,7 @@ import pymupdf
 sys.path.insert(0, os.path.dirname(__file__))
 from scene_lift_pdf import clip_line, drawings, fmt, images, ink_box, texts  # noqa: E402
 from scene_lift_hatch import flatten, hatch, tile_marks, to_cell  # noqa: E402
-from scene_lift_trace import posterize, trace  # noqa: E402
+from scene_lift_trace import has_smask, posterize, trace  # noqa: E402
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "../.."))
 OUT = os.path.join(ROOT, "src/document/typical-gen/scenes")
@@ -128,12 +128,12 @@ def path_d(d, rect, conv):
 BINDS = {}
 
 
-def lift(name, cfg, pdf_dir):
+def lift(name, cfg, pdf_dir, ox=0.0, raw_items=False):
     doc = pymupdf.open(os.path.join(pdf_dir, PDFS[cfg["pdf"]]))
     page = doc[cfg["page"] - 1]
     rect = cfg["rect"]
     x0, y0 = rect[0], rect[1]
-    conv = lambda x, y: (round((x - x0) / 72, 4), round((y - y0) / 72, 4))
+    conv = lambda x, y: (round((x - x0) / 72 + ox, 4), round((y - y0) / 72, 4))
     drops = [tuple(r) for r in cfg.get("drop", [])]
     devices = cfg.get("device", []) + [a for a in cfg.get("art", []) if "img" not in a]
     tags = cfg.get("tags", [])
@@ -161,7 +161,8 @@ def lift(name, cfg, pdf_dir):
             cx, cy = (d["bbox"][0] + d["bbox"][2]) / 2, (d["bbox"][1] + d["bbox"][3]) / 2
             if not (own[0] <= cx <= own[2] and own[1] <= cy <= own[3]):
                 continue
-        dd = path_d(d, (-1e6, -1e6, 1e6, 1e6) if whole else rect, conv)
+        # A column rule on the window's edge is kept (its stored x may be a float step outside).
+        dd = path_d(d, (-1e6, -1e6, 1e6, 1e6) if whole else (rect[0] - 0.01, rect[1] - 0.01, rect[2] + 0.01, rect[3] + 0.01), conv)
         if not dd:
             continue
         w = d["w"] if d["stroke"] else 0
@@ -175,7 +176,7 @@ def lift(name, cfg, pdf_dir):
             if not balloon and inside(d["bbox"], dv["rect"]):
                 tag = f"device:{dv['part']}"
         for t in tags:
-            if inside(d["bbox"], t["rect"]) and (not t.get("dashed") or d["dash"]):
+            if not t.get("textOnly") and inside(d["bbox"], t["rect"]) and (not t.get("dashed") or d["dash"]):
                 tag = t["tag"]
         item = ["p", dd, round(w, 3), fill]
         extra = {}
@@ -219,10 +220,8 @@ def lift(name, cfg, pdf_dir):
         if extra:
             item.append(extra)
         items.append((t["seq"], item))
-    for k, b in enumerate(binds):
-        for li, line in enumerate(b["lines"]):
-            if (k, li) not in used:
-                raise SystemExit(f"{name}: bind line not found: {line!r}")
+    report["used"] = used
+    report["binds"] = binds
     # Paint order of rasters: MuPDF's bbox log index is the drawings' seqno.
     log = page.get_bboxlog()
     raw = [(k, pymupdf.Rect(i["bbox"]), i) for k, i in enumerate(page.get_image_info(xrefs=True))]
@@ -278,7 +277,8 @@ def lift(name, cfg, pdf_dir):
     small = {im["k"]: im for im in images(page, rect, 0)}
     for a in cfg.get("art", []):
         im = (imgs.pop(a["img"], None) or small[a["img"]]) if "img" in a else None
-        box = ink_box(doc, im, page) if im else tuple(a["rect"])
+        # "rect" with "img": the art box is that rect, not the raster's ink bounds (one picture of several parts).
+        box = tuple(a["rect"]) if "rect" in a else ink_box(doc, im, page)
         bx, by = conv(box[0], box[1])
         n = len(art)
         art.append({"part": a["part"], "box": [bx, by, round((box[2] - box[0]) / 72, 4), round((box[3] - box[1]) / 72, 4)], "rot": a.get("rot", 0), "hug": a.get("hug", "center"), "from": "raster" if im else "vector", **({"tag": a["tag"]} if a.get("tag") else {}), **({"use": a["use"]} if a.get("use") else {})})
@@ -288,7 +288,8 @@ def lift(name, cfg, pdf_dir):
             pts = [conv(p.x, p.y) for p in (q.ul, q.ur, q.lr, q.ll)]
             mask = "M" + "L".join(f"{fmt(x)} {fmt(y)}" for x, y in pts) + "Z"
             seq = img_seq.get(im["k"], 10**9)
-            items.append((seq, ["p", mask, 0, "#ffffff", {"tag": "artMask"}]))
+            if not has_smask(doc, im["xref"]):  # a soft-masked picture hides nothing outside its shape
+                items.append((seq, ["p", mask, 0, "#ffffff", {"tag": "artMask"}]))
             masks.append((n, seq, (min(p[0] for p in pts), min(p[1] for p in pts), max(p[0] for p in pts), max(p[1] for p in pts))))
             if a.get("trace") == "fill":
                 # His small picture as filled vector regions per gray band (same outline, size and shading).
@@ -299,23 +300,40 @@ def lift(name, cfg, pdf_dir):
             elif a.get("trace"):
                 # No maker vector drawing: Schneider's picture traced to line work, kept unless the part is swapped.
                 art[-1]["from"] = "vector"
-                polys = trace(doc, im["xref"], pymupdf.Matrix(*im["transform"]) * M, dark=a.get("dark", 150), inner=a.get("inner", True))
-                d = "".join("M" + "L".join(f"{fmt(x)} {fmt(y)}" for x, y in (conv(p.x, p.y) for p in poly)) for poly in polys)
-                traced[n] = [["p", d, a.get("w", 0.3), "", {"tag": f"device:{a['part']}"}]]
+                solid = [] if a.get("fillDark") else None
+                polys = trace(doc, im["xref"], pymupdf.Matrix(*im["transform"]) * M, dark=a.get("dark", 150), inner=a.get("inner", True), filled=solid, skeleton=a.get("skeleton", False))
+                path = lambda ps, z="": "".join("M" + "L".join(f"{fmt(x)} {fmt(y)}" for x, y in (conv(p.x, p.y) for p in poly)) + z for poly in ps)
+                traced[n] = [["p", path(polys), a.get("w", 0.3), "", {"tag": f"device:{a['part']}"}]]
+                if solid:
+                    traced[n].append(["p", path(solid, "Z"), 0, "#000000", {"tag": f"device:{a['part']}"}])
         else:
             seqs = [s for s, it in items if it[0] == "p" and len(it) > 4 and it[4].get("tag") == f"device:{a['part']}"]
             items.append(((min(seqs) - 0.5) if seqs else 10**9, ["a", n]))
     # Art goes over every raster mask it overlaps (Schneider's pictures overlap; their white must not hide the next device's art).
+    # `under`: the art keeps its own picture's place, so a later picture's white hides it where his does (a camera under its pendant kit).
     for n, seq, b in masks:
-        top = max(s2 for _, s2, c in masks if c[0] < b[2] and b[0] < c[2] and c[1] < b[3] and b[1] < c[3])
+        top = seq if cfg["art"][n].get("under") else max(s2 for _, s2, c in masks if c[0] < b[2] and b[0] < c[2] and c[1] < b[3] and b[1] < c[3])
         items.append((max(seq, top) + 0.5, ["a", n]))
-        if n in traced:
-            # A filled picture keeps his paint order: a later raster's white still hides it, as on his sheet.
-            at = seq if fills.get(n) else max(seq, top)
-            for i, t in enumerate(traced[n]):
-                items.append((at + 0.6 + i * 0.01, t))
+        # A filled picture keeps his paint order: a later raster's white still hides it, as on his sheet.
+        at = seq if fills.get(n) else max(seq, top)
+        for j, tp in enumerate(traced.get(n, [])):
+            items.append((at + 0.6 + j * 0.01, tp))
     for k in imgs:
         print(f"  ! {name}: image {k} at {[round(v, 1) for v in imgs[k]['bbox']]} not mapped to art")
+    if raw_items:
+        return items, report
+    if cfg.get("notes"):
+        # The sheet's numbered "Notes:" column (550 Madison), set right of the column so "See Note 2" resolves.
+        nr = cfg["notes"]
+        sub = {"pdf": cfg["pdf"], "page": cfg["page"], "rect": nr, "bind": report["binds"], "tags": [{"rect": list(nr), "tag": "sheetNotes", "text": True, "textOnly": True}]}
+        extra, rep2 = lift(name + "#notes", sub, pdf_dir, ox=round(W / 72, 4), raw_items=True)
+        items += extra
+        report["used"] |= rep2["used"]
+        W += nr[2] - nr[0]
+    for k, b in enumerate(report["binds"]):
+        for li, line in enumerate(b["lines"]):
+            if (k, li) not in report["used"]:
+                raise SystemExit(f"{name}: bind line not found: {line!r}")
     items.sort(key=lambda it: it[0])
     return {
         "id": name,

@@ -69,7 +69,7 @@ export const SIREN_V4: TypicalSpec = {
     views: [{ mount: "wall", caption: "Concrete Surface Wall Mounted - Interior", widthIn: 48, wall: "hatched" }],
   },
   // The UTI1 is the head-end's (Type V10): drawn in the wiring, not keyed here.
-  parts: [SIREN, SIGNAL_BOX, UTI1_V4, { ...HEAD_RACK, label: "Equipment Rack, Source End" }],
+  parts: [SIREN, SIGNAL_BOX, UTI1_V4, HEAD_RACK],
   cables: [
     { id: "U3", code: "U3", label: "SIR-yy-zz", conductors: [{ color: "Red", to: [] }, { color: "Black", to: [] }] },
     { id: "PWR", code: "", home: "To 120 VAC Circuit (By Electrical Contractor)", conductors: [{ color: "Black", to: [] }, { color: "White", to: [] }, { color: "Green", to: [] }] },

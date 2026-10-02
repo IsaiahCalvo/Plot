@@ -69,7 +69,7 @@ export function drawDevice(slot: DeviceSlot, top: number): Prim[] {
   (part.boxCaption ?? []).forEach((s, i) =>
     out.push({ t: "text", x: box.x + box.w / 2, y: top + pt(18.7) + i * SE.nameLine, s, size: TEXT.name, anchor: "middle", tag: "caption" }),
   );
-  if (part.dipSwitch) out.push(...dipSwitch(box.x, top + h, part.dipSwitch));
+  if (part.dipSwitch) out.push(...dipSwitch(box.x, top + h, part.dipSwitch, part.dipNote));
   for (const inner of part.internals ?? []) if (inner.kind === "pushButtonZ") out.push(...pushButtonZ(slot, inner.terminals, top));
   const compact = !!part.compactContacts || !!part.internals?.some((i) => i.kind === "coil");
   for (const inner of part.internals ?? []) out.push(...drawInternal(slot, inner.kind, inner.terminals, inner.caption, top, compact));
@@ -200,7 +200,10 @@ function pinRowWords(slot: DeviceSlot, top: number, h: number): Prim[] {
  * 6.75 pt apart, each with its slider filled at the top (ON) or the bottom
  * (OFF), the number in the cell, ON / OFF on the right.
  */
-function dipSwitch(x: number, bottom: number, on: number[]): Prim[] {
+/** Baseline of the DIP note, points under the device box: 6.5 pt under the frame. */
+export const DIP_NOTE_Y = 38;
+
+function dipSwitch(x: number, bottom: number, on: number[], note?: string): Prim[] {
   const out: Prim[] = [{ t: "rect", x: x + pt(5.06), y: bottom + pt(18), w: pt(78.19), h: pt(13.5), sw: WEIGHT.box, tag: "dipSwitch" }];
   for (let i = 0; i < 10; i++) {
     const cx = x + pt(6.19 + 6.75 * i);
@@ -211,5 +214,7 @@ function dipSwitch(x: number, bottom: number, on: number[]): Prim[] {
   }
   out.push({ t: "text", x: x + pt(73.67), y: bottom + pt(22.7), s: "ON", size: TEXT.body, font: "calibri" });
   out.push({ t: "text", x: x + pt(73.67), y: bottom + pt(30.3), s: "OFF", size: TEXT.body, font: "calibri" });
+  // Isaiah (2026-10-01): one plain line under the picture, centred on the frame, so nobody decodes sliders.
+  if (note) out.push({ t: "text", x: x + pt(5.06 + 78.19 / 2), y: bottom + pt(DIP_NOTE_Y), s: note, size: TEXT.body, anchor: "middle", font: "calibri", tag: "dipNote" });
   return out;
 }

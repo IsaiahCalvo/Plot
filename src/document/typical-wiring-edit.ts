@@ -1,4 +1,5 @@
 import type { Conductor, PartSpec, Terminal, TypicalSpec } from "./typical-gen/types.ts";
+import { LOCK_HOMES, isLockCable, isLockHome } from "./typical-gen/lock-home.ts";
 import {
   findCable,
   findPart,
@@ -118,6 +119,13 @@ function applyCableEdit(spec: TypicalSpec, edit: WiringEdit): TypicalSpec {
       // The library product's terminals and words; this Typical's place for it.
       const next: PartSpec = { ...structuredClone(edit.with), id: part.id, mount: part.mount, slot: part.slot, face: part.face };
       return withPart(spec, next);
+    }
+    case "setHome": {
+      const cable = findCable(spec, edit.cable);
+      if (!isLockCable(spec, cable)) throw new WiringError(`${cable.code} is not a lock cable`);
+      if (!isLockHome(edit.home)) throw new WiringError(`A lock goes ${LOCK_HOMES.join(" or ").toLowerCase()}`);
+      if (cable.home === edit.home) return spec;
+      return { ...spec, cables: spec.cables.map((c) => (c.id === cable.id ? { ...c, home: edit.home } : c)) };
     }
     default:
       throw new WiringError(`Unknown wiring edit ${(edit as { op: string }).op}`);

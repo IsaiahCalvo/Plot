@@ -20,6 +20,18 @@ def main() -> None:
         # Rects are measured on the page as displayed; PyMuPDF's clip takes displayed
         # coordinates on rotated sheets too (550 Madison and Columbia are stored rotated 90 deg).
         pix = page.get_pixmap(dpi=c["dpi"], clip=pymupdf.Rect(*c["rect"]), alpha=False)
+        if c.get("notes"):
+            # 550 Madison: the sheet's Notes column set right of the column, as the lifted scene sets it.
+            from PIL import Image
+            a = Image.frombytes("RGB", (pix.width, pix.height), pix.samples)
+            nx = page.get_pixmap(dpi=c["dpi"], clip=pymupdf.Rect(*c["notes"]), alpha=False)
+            n = Image.frombytes("RGB", (nx.width, nx.height), nx.samples)
+            w = round((c["rect"][2] - c["rect"][0] + c["notes"][2] - c["notes"][0]) * c["dpi"] / 72)
+            both = Image.new("RGB", (w, a.height), "white")
+            both.paste(a, (0, 0))
+            both.paste(n, (w - n.width, 0))
+            both.save(c["png"])
+            continue
         pix.save(c["png"])
     os.remove(sys.argv[1])
 

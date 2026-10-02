@@ -9,7 +9,28 @@ import numpy as np
 import pymupdf
 
 
+def has_smask(doc, xref):
+    """A picture with a soft mask (550 Madison's Hanwha pictures): its shape is in the mask, not the color."""
+    return smask_of(doc, xref) > 0
+
+
+def smask_of(doc, xref):
+    return (doc.extract_image(xref) or {}).get("smask", 0) if xref else 0
+
+
 def raster(doc, xref):
+    if has_smask(doc, xref):
+        # Composite over white: ink where the mask is opaque.
+        base = pymupdf.Pixmap(doc, xref)
+        if base.n != 3:
+            base = pymupdf.Pixmap(pymupdf.csRGB, base)
+        mask = pymupdf.Pixmap(doc, smask_of(doc, xref))
+        col = np.frombuffer(base.samples, dtype=np.uint8).reshape(base.height, base.width, base.n)[:, :, :3].mean(axis=2)
+        al = np.frombuffer(mask.samples, dtype=np.uint8).reshape(mask.height, mask.width, mask.n)[:, :, 0].astype(float)
+        if al.shape != col.shape:
+            from scipy.ndimage import zoom
+            al = zoom(al, (col.shape[0] / al.shape[0], col.shape[1] / al.shape[1]), order=1)
+        return 255 - (al / 255) * (255 - col)
     pix = pymupdf.Pixmap(doc, xref)
     if pix.alpha:
         pix = pymupdf.Pixmap(pix, 0)
@@ -43,8 +64,9 @@ def walk(skel):
     return lines
 
 
-def trace(doc, xref, m, up=4, dark=150, tol=0.8, min_len=10, inner=True):
-    """Polylines (lists of displayed points) for image xref placed by matrix m (image unit square to page)."""
+def trace(doc, xref, m, up=4, dark=150, tol=0.8, min_len=10, inner=True, filled=None, skeleton=False):
+    """Polylines (lists of displayed points) for image xref placed by matrix m (image unit square to page).
+    `filled`: a list that receives the outlines of solid dark areas (a black lens) to be filled, not stroked."""
     from scipy.ndimage import gaussian_filter, zoom
     from skimage.measure import approximate_polygon, find_contours
     from skimage.morphology import binary_dilation, binary_opening, disk, skeletonize
@@ -54,6 +76,14 @@ def trace(doc, xref, m, up=4, dark=150, tol=0.8, min_len=10, inner=True):
     pad = np.pad(big, 2, constant_values=255)
     to_page = lambda c: [pymupdf.Point((x - 2) / (W * up), (y - 2) / (H * up)) * m for y, x in c]
     out = []
+    if skeleton:
+        # A line picture drawn in thick strokes (550 Madison's Hanwha pictures): each stroke's center line,
+        # stroked at his weight, so a stroke reads as one line and not as its two edges.
+        sharp = np.pad(zoom(g, up, order=0), 2, constant_values=255)  # no blur: two strokes a pixel apart stay two
+        for line in walk(skeletonize(sharp < dark)):
+            if len(line) >= min_len * up / 4:
+                out.append(to_page(approximate_polygon(np.array(line, dtype=float), tolerance=tol * up)))
+        return out
     rings = [c for c in find_contours(pad, 246) if len(c) >= min_len * up]
     if not inner:
         # The silhouette alone: drop light highlights inside the body (rings inside another ring's box).
@@ -69,7 +99,7 @@ def trace(doc, xref, m, up=4, dark=150, tol=0.8, min_len=10, inner=True):
     wide = binary_opening(dk, disk(int(up * 1.5)))
     for c in find_contours(wide.astype(float), 0.5):
         if len(c) >= min_len * up:
-            out.append(to_page(approximate_polygon(c, tolerance=tol * up)))
+            (filled if filled is not None else out).append(to_page(approximate_polygon(c, tolerance=tol * up)))
     for line in walk(skeletonize(dk & ~binary_dilation(wide, disk(1)))):
         if len(line) >= min_len * up / 2:
             out.append(to_page(approximate_polygon(np.array(line, dtype=float), tolerance=tol * up)))

@@ -1,8 +1,9 @@
 import { PAPER_FONTS, type PaperFont, type PaperFontData } from "./types.ts";
 
 /**
- * The faces a generated typical prints in: Carlito (Calibri's metric twin) and
- * Liberation Sans (Arial's), the same advance widths the generator measured.
+ * The faces a generated typical prints in: Carlito (Calibri's metric twin),
+ * Liberation Sans (Arial's) and DejaVu Sans (Verdana's stand-in, fitted per run),
+ * the same advance widths the generator measured.
  * Each is a small WinAnsi cut (scripts/typical-gen/paper-fonts.py), loaded
  * only when a set prints or paints a generated typical.
  */
@@ -20,6 +21,10 @@ const LOADERS: { readonly [K in PaperFont]: () => Promise<{ default: PaperFontDa
   "liberation-bold": () => import("./liberation-bold.ts"),
   "liberation-italic": () => import("./liberation-italic.ts"),
   "liberation-bold-italic": () => import("./liberation-bold-italic.ts"),
+  dejavu: () => import("./dejavu.ts"),
+  "dejavu-bold": () => import("./dejavu-bold.ts"),
+  "dejavu-italic": () => import("./dejavu-italic.ts"),
+  "dejavu-bold-italic": () => import("./dejavu-bold-italic.ts"),
 };
 
 const loaded = new Map<PaperFont, Promise<PaperFontData>>();
@@ -46,6 +51,8 @@ export function paperHaloResource(font: PaperFont): string {
 /** The face for a typical-gen text style. Carlito has no bold italic: bold stands in, as the metrics do. */
 export function paperFontFor(face: "calibri" | "arial" | "verdana", bold: boolean, italic: boolean): PaperFont {
   if (face === "calibri") return bold ? "carlito-bold" : italic ? "carlito-italic" : "carlito";
+  // Verdana (550 Madison) prints in DejaVu Sans, as the screen draws it; print-typical-gen.ts fits each run to his width.
+  if (face === "verdana") return bold && italic ? "dejavu-bold-italic" : bold ? "dejavu-bold" : italic ? "dejavu-italic" : "dejavu";
   if (bold && italic) return "liberation-bold-italic";
   return bold ? "liberation-bold" : italic ? "liberation-italic" : "liberation";
 }

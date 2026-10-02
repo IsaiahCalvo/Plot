@@ -91,10 +91,14 @@ export const DOOR_OVERHEAD: TypicalSpec = {
       ],
     },
     {
-      id: "L2", code: "L2", label: "REX-310-Ryyzz", home: "To Access Control Panel",
+      // Galaxy draws a two-conductor REX (Red NO, Black C). Isaiah's rule: four conductors, the REX
+      // pair on White/Green; the button takes no power, so Red/Black are spare, marked as Galaxy marks spares.
+      id: "L2", code: "L2", label: "REX-310-Ryyzz", home: "To Access Control Panel", spareLabel: "Spare",
       conductors: [
-        { color: "Red", to: lands("PB", "NO") },
-        { color: "Black", to: lands("PB", "C") },
+        { color: "White", to: lands("PB", "NO") },
+        { color: "Green", to: lands("PB", "C") },
+        { color: "Red", to: [], spare: true },
+        { color: "Black", to: [], spare: true },
       ],
     },
     {
