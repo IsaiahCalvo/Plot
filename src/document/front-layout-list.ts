@@ -1,5 +1,5 @@
 import type { DrawingList } from "./front-data.ts";
-import { clip, cloud, delta, heading, HEAVY, lineIn, rule, table, text, wrap, type FrontItem } from "./front-layout-kit.ts";
+import { clip, cloud, delta, HEAVY, lineIn, rule, table, text, wrap, type FrontItem } from "./front-layout-kit.ts";
 
 /**
  * The Drawing List, after SE-011's SEC-A04: Drawing Number, Drawing
@@ -11,15 +11,15 @@ import { clip, cloud, delta, heading, HEAVY, lineIn, rule, table, text, wrap, ty
  * last table. Rows never run past the frame: what does not fit is counted.
  */
 
-const NUMBER_W = 2;
-const DESC_W = 7.4;
+const NUMBER_W = 2.3;
+const DESC_W = 8.6;
 const ISSUE_W = 0.8;
 const GAP = 0.6;
 const TOP = 0.75;
 const HEAD_H = 0.72;
 const PAD = 0.08;
 /** Type sizes tried largest first, each with its one-line row height. */
-const SIZES: readonly { pt: number; rowH: number }[] = [{ pt: 16, rowH: 0.36 }, { pt: 14, rowH: 0.31 }, { pt: 12, rowH: 0.27 }];
+const SIZES: readonly { pt: number; rowH: number }[] = [{ pt: 20, rowH: 0.42 }, { pt: 17, rowH: 0.36 }, { pt: 14, rowH: 0.31 }, { pt: 12, rowH: 0.27 }];
 
 type Size = (typeof SIZES)[number];
 export type ListTable = { readonly x: number; readonly from: number; readonly to: number };
@@ -35,7 +35,7 @@ function rowHeights(list: DrawingList, size: Size): number[] {
 }
 
 function logHeight(list: DrawingList): number {
-  return list.issues.length === 0 ? 0 : 0.75 + (list.issues.length + 1) * 0.36;
+  return list.issues.length === 0 ? 0 : 0.75 + (list.issues.length + 1) * 0.44;
 }
 
 /** Rows into tables, tables into pages; then where the Revision Log goes. */
@@ -107,8 +107,8 @@ function sectionRules(out: FrontItem[], list: DrawingList, table: ListTable, siz
 
 function tableItems(out: FrontItem[], list: DrawingList, part: ListTable, size: Size): number {
   const tw = listTableWidth(list);
-  out.push(text(part.x, 0.5, "Drawing List", size.pt + 3, true));
-  if (list.issues.length > 0) out.push(text(part.x + tw, 0.5, "Revision Number", size.pt + 3, true, "end"));
+  out.push(text(part.x, 0.55, "Drawing List", size.pt, true));
+  if (list.issues.length > 0) out.push(text(part.x + tw, 0.55, "Revision Number", size.pt, true, "end"));
   header(out, list, part.x, size);
   const rows = list.rows.slice(part.from, part.to).map((row) => [row.number, row.title, ...(list.issues.length === 0 ? [""] : row.marks.map((mark) => (mark ? "X" : "")))]);
   const columns = [{ label: "", w: NUMBER_W, align: "middle" as const }, { label: "", w: DESC_W }, ...Array.from({ length: issueCols(list) }, () => ({ label: "", w: ISSUE_W, align: "middle" as const }))];
@@ -117,16 +117,18 @@ function tableItems(out: FrontItem[], list: DrawingList, part: ListTable, size: 
   if (list.issues.length > 0) {
     // The cloud hugs the newest column; its delta sits off the bottom right corner.
     const left = part.x + NUMBER_W + DESC_W + (list.issues.length - 1) * ISSUE_W;
-    out.push(cloud(left - 0.04, TOP - 0.04, ISSUE_W + 0.08, bottom - TOP + 0.08));
-    delta(out, left + ISSUE_W + 0.32, bottom + 0.05, 0.36, list.issues.at(-1)!.number);
+    out.push(cloud(left - 0.05, TOP - 0.05, ISSUE_W + 0.1, bottom - TOP + 0.1));
+    delta(out, left + ISSUE_W + 0.4, bottom + 0.1, 0.4, list.issues.at(-1)!.number);
   }
   return bottom;
 }
 
 function logItems(out: FrontItem[], list: DrawingList, at: { x: number; y: number }, w: number): void {
-  let y = heading(out, at.x, at.y, w, "Revision Log", 19);
+  // SE-011's log: a plain bold title at the list's own size, no rule.
+  out.push(text(at.x, at.y + 0.3, "Revision Log", 17, true));
+  let y = at.y + 0.5;
   const columns = [{ label: "Rev", w: w * 0.08, align: "middle" as const }, { label: "Date", w: w * 0.14, align: "middle" as const }, { label: "Description", w: w * 0.38 }, { label: "Reflects Changes Up To", w: w * 0.4 }];
-  y = table(out, { x: at.x, y, columns, rows: list.issues.map((issue) => [issue.number, issue.date, issue.description, issue.basis]), sizePt: 14, rowH: 0.36 });
+  y = table(out, { x: at.x, y, columns, rows: list.issues.map((issue) => [issue.number, issue.date, issue.description, issue.basis]), sizePt: 16, rowH: 0.4 });
   void y;
 }
 

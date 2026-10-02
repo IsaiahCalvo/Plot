@@ -59,13 +59,13 @@ describe("the front Sheets", () => {
     doc = act(doc, { type: "editTitleBlockField", sheetId: "B1", edit: { field: "systemsDescription", value: "Security System" } });
     let lines = coverLines(coverFacts(doc)).map((line) => line.value);
     expect(lines).toEqual(["Woodland Park Public Library", "1000 Main Street", "Security System"]);
-    expect(lines.join(" ")).not.toMatch(/Submittal|Job Number|Revision/);
+    expect(lines.join(" ")).not.toMatch(/Submittal|Project Number|Revision/);
     doc = act(doc, { type: "editFront", edit: { field: "submittalNumber", value: "SE-011" } });
     doc = act(doc, { type: "editFront", edit: { field: "jobNumber", value: "EDC-2291" } });
     doc = act(doc, { type: "editFront", edit: { field: "basisLine", value: "Up to Bulletin 8" } });
     lines = coverLines(coverFacts(doc)).map((line) => line.value);
     expect(lines).toContain("Submittal Number: SE-011");
-    expect(lines).toContain("Job Number: EDC-2291");
+    expect(lines).toContain("Project Number: EDC-2291");
     expect(lines).toContain("(Up to Bulletin 8)");
   });
 

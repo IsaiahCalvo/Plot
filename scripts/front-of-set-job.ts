@@ -19,6 +19,7 @@ export function rockCenterJob(floors = 24): PlotDocument {
   for (let floor = 2; floor <= floors; floor += 1) doc = act(doc, { type: "createSheet", section: "B", buildingFloor: floor });
   doc = act(doc, { type: "editFront", edit: { field: "submittalNumber", value: "SE-011" } });
   doc = act(doc, { type: "editFront", edit: { field: "jobNumber", value: "NC22N5380" } });
+  doc = act(doc, { type: "editFront", edit: { field: "status", value: "For Record" } });
   doc = act(doc, { type: "copyLibraryTypical", typical: BUILTIN_A1, cableTypes: builtinTypicalsLibrary().cableTypes, id: "a1" });
   for (const x of [3, 6, 9]) {
     doc = act(doc, { type: "dropDevice", sheetId: "B1", blockId: "block-d", xIn: x, yIn: 5 });

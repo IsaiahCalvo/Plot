@@ -1,5 +1,4 @@
 import type { FigureId } from "./device.ts";
-import { cloudOutline } from "./cloud.ts";
 import { boldWidthIn, regularWidthIn } from "./print-text.ts";
 
 /**
@@ -106,9 +105,34 @@ export function table(out: FrontItem[], input: { x: number; y: number; columns: 
   return y;
 }
 
-/** A revision cloud round a box: scallops about `scallop` inches across, bulging out. */
-export function cloud(x: number, y: number, w: number, h: number, weight = THIN * 1.6): FrontItem {
-  const points = cloudOutline({ xIn: x, yIn: y }, { xIn: x + w, yIn: y + h }).map((point) => ({ x: point.xIn, y: point.yIn }));
+/**
+ * A revision cloud round a box: half-circle scallops about `chord` inches
+ * across, bulging out, meeting in cusps on the box's edge, as a hand-drawn
+ * AutoCAD REVCLOUD does.
+ */
+export function cloud(x: number, y: number, w: number, h: number, weight = THIN * 1.6, chord = 0.22): FrontItem {
+  const corners = [{ x, y }, { x: x + w, y }, { x: x + w, y: y + h }, { x, y: y + h }];
+  const points: { x: number; y: number }[] = [];
+  corners.forEach((from, side) => {
+    const to = corners[(side + 1) % 4]!;
+    const len = Math.hypot(to.x - from.x, to.y - from.y);
+    const count = Math.max(1, Math.round(len / chord));
+    const ux = (to.x - from.x) / len;
+    const uy = (to.y - from.y) / len;
+    // Clockwise in y-down screen space, so the outward normal is (uy, -ux).
+    const nx = uy;
+    const ny = -ux;
+    const r = len / count / 2;
+    for (let i = 0; i < count; i += 1) {
+      const mid = (i + 0.5) * 2 * r;
+      for (let step = 0; step < 8; step += 1) {
+        const angle = Math.PI - (Math.PI * step) / 8;
+        const along = mid + r * Math.cos(angle);
+        const out = r * Math.sin(angle);
+        points.push({ x: from.x + ux * along + nx * out, y: from.y + uy * along + ny * out });
+      }
+    }
+  });
   return { kind: "ring", points, weight };
 }
 

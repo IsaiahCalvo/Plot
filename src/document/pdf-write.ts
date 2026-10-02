@@ -69,8 +69,9 @@ export function pdfEscape(text: string): string {
     .replaceAll("…", "...")
     .replaceAll("’", "'")
     .replaceAll("‘", "'")
-    .replaceAll("–", "-")
-    .replaceAll("—", "-")
+    // WinAnsi has both dashes: "Bulletin 8 – 04/24/2025" keeps its en dash.
+    .replaceAll("–", "\\226")
+    .replaceAll("—", "\\227")
     .replace(/[“”„]/g, '"')
     // A line break in a one-line cell (a Description typed on two lines) prints
     // as a space, the way the grid shows it, not as "?" (round 7 review).

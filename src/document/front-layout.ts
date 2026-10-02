@@ -31,7 +31,7 @@ export function frontItems(host: FrontHost, sheet: Sheet): FrontItem[] {
   const shift = (items: FrontItem[]): FrontItem[] => items.map((item) => moved(item, pad));
   switch (sheet.kind) {
     case "cover":
-      return coverItems(coverFacts(host), box.w, box.h);
+      return coverItems(coverFacts(host), box.w, box.h, box.x);
     case "drawingList": {
       // A long list runs on from one Drawing List Sheet to the next.
       const pages = listSheetsOf(host.sections);
