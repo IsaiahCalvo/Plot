@@ -383,10 +383,20 @@ export interface CableSpec {
   /**
    * The terminal each conductor lands on at the home end, by colour, as the
    * panel prints it (a Verkada door port: L4 Red "NO", Black "COM"). The
-   * circuit trace reads it ("Access Control Panel NO +"); the typical's notes
-   * list it. Omitted: the home end is named only by `home`.
+   * circuit trace reads it ("Access Control Panel NO +"). The wiring prints
+   * it in the home part's box, or beside the home words when there is no
+   * home part and the notes do not list it. Omitted: the home end is named
+   * only by `home`.
    */
   homeTerminals?: Record<string, string>;
+  /**
+   * The head-end part the home end lands on, by id: a lock power supply
+   * (role "remote", slot "backboard"). The wiring draws it as a box at the
+   * top of the cable with its `homeTerminals` and `homeRatings`; the door
+   * elevation and key list leave it out (home-part.ts). Omitted: a remote
+   * backboard part with every `homeTerminals` name is used, if there is one.
+   */
+  homePart?: string;
   /**
    * The supply rating of each home end that powers something, by colour:
    * which output it is ("reader port", "12V output") and the most it

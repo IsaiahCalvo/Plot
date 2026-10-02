@@ -153,6 +153,21 @@ function pitchFor(spec: TypicalSpec, part: PartSpec): number {
   return across ? PIN_PITCH * 2.6 : PIN_PITCH;
 }
 
+/**
+ * A hand-measured box layout is used only when every terminal it shows sits
+ * inside the box, a terminal circle clear of each edge, and no two shown
+ * terminals share a spot (Verkada TD63 run: unused pins set to 0 put GND on
+ * the box border). Otherwise the generator places the pins.
+ */
+export function fitsBox(part: PartSpec, shown: Terminal[], layout: { w: number; pins: number[] }): boolean {
+  const xs = shown.filter((t) => !t.jack).map((t) => layout.pins[part.terminals.indexOf(t)]);
+  if (xs.some((x) => x === undefined || !Number.isFinite(x))) return false;
+  const r = 2.25; // SE-011's terminal circle radius, points
+  const sorted = (xs as number[]).sort((a, b) => a - b);
+  if (sorted.length && (sorted[0]! < r || sorted[sorted.length - 1]! > layout.w - r)) return false;
+  return sorted.every((x, i) => i === 0 || x - sorted[i - 1]! >= 2 * r);
+}
+
 function placeRow(spec: TypicalSpec, parts: PartSpec[], x0: number): DeviceSlot[] {
   let x = x0;
   const leads = (p: PartSpec) => p.terminals.length > 0 && p.terminals.every((t) => t.lead);
@@ -163,7 +178,7 @@ function placeRow(spec: TypicalSpec, parts: PartSpec[], x0: number): DeviceSlot[
     const pitch = pitchFor(spec, part);
     const terminals = shownTerminals(spec, part);
     // A measured box holds only the terminals it was measured with; a grown part falls back to the generator's pitch.
-    const fixed = part.boxLayout && part.boxLayout.pins.length >= part.terminals.length ? part.boxLayout : undefined;
+    const fixed = part.boxLayout && part.boxLayout.pins.length >= part.terminals.length && fitsBox(part, terminals, part.boxLayout) ? part.boxLayout : undefined;
     const w = fixed ? pt(fixed.w) : deviceWidth(part, terminals, pitch);
     const pins = new Map<string, number>();
     const offs = pinOffsets(part, terminals, pitch);
