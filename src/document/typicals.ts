@@ -11,7 +11,7 @@ import type { TypicalSpec } from "./typical-gen/types.ts";
  * built separately), or a pointer at another firm's drawing.
  */
 
-export const TYPICAL_KINDS = ["door", "camera", "intercom", "misc", "av", "network"] as const;
+export const TYPICAL_KINDS = ["door", "camera", "intercom", "misc", "av", "network", "lens", "clock"] as const;
 export type TypicalKind = (typeof TYPICAL_KINDS)[number];
 
 export type TypicalKindInfo = {
@@ -36,6 +36,9 @@ export const TYPICAL_KIND_INFO: { readonly [Kind in TypicalKind]: TypicalKindInf
   av: { label: "Paging", section: "V", sheetTitle: "AV and Paging Details", columns: 2, families: ["V"], titleWord: "Detail" },
   // Data outlets (J), Wi-Fi access points (W), IDF racks (U); section T after Schneider's telecom sheets (SE-T-...).
   network: { label: "Network", section: "T", sheetTitle: "Network Details", columns: 2, families: ["J", "W", "U"], titleWord: "Detail" },
+  // EDC's school systems (2026-10-02): no Schneider set uses X or Z, so the codes read as LENS and clocks only.
+  lens: { label: "LENS", section: "X", sheetTitle: "LENS Lockdown Details", columns: 2, families: ["X"], titleWord: "Detail" },
+  clock: { label: "Clock", section: "Z", sheetTitle: "Clock System Details", columns: 2, families: ["Z"], titleWord: "Detail" },
 };
 
 export type TypicalImage = {

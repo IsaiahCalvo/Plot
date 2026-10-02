@@ -56,6 +56,29 @@ const FIGURE_PATHS: { readonly [Id in FigureId]: string } = {
     <rect x="3.4" y="7" width="17.2" height="10" rx="1" fill="#f4f7fb" stroke="#1f4e79" stroke-width="1.6"/>
     <circle cx="7" cy="12" r="1.3" fill="#1f4e79"/>
     <path d="M10.4 10.4 h7 M10.4 13.6 h7" stroke="#1f4e79" stroke-width="1.3" stroke-linecap="round"/>`,
+  // Lockdown button: a square plate with the Stopper's octagon push button.
+  lockdown: `
+    <rect x="4" y="4" width="16" height="16" rx="1.4" fill="#f4f7fb" stroke="#1f4e79" stroke-width="1.6"/>
+    <path d="M10.1 7.4 h3.8 l2.7 2.7 v3.8 l-2.7 2.7 h-3.8 l-2.7 -2.7 v-3.8 Z" fill="#1f4e79" stroke="#1f4e79" stroke-width="1" stroke-linejoin="round"/>`,
+  // Strobe: a lens bar with flash rays above and below.
+  strobe: `
+    <rect x="5" y="9" width="14" height="6" rx="1.2" fill="#dbe6f0" stroke="#1f4e79" stroke-width="1.6"/>
+    <path d="M8 6.6 L7 4.4 M12 6.4 V4 M16 6.6 L17 4.4 M8 17.4 L7 19.6 M12 17.6 V20 M16 17.4 L17 19.6" fill="none" stroke="#1f4e79" stroke-width="1.4" stroke-linecap="round"/>`,
+  // Button box: a box with a row of round buttons.
+  buttonBox: `
+    <rect x="3.4" y="6.4" width="17.2" height="11.2" rx="1.2" fill="#f4f7fb" stroke="#1f4e79" stroke-width="1.6"/>
+    <circle cx="8" cy="12" r="1.8" fill="#1f4e79"/>
+    <circle cx="12" cy="12" r="1.8" fill="#1f4e79"/>
+    <circle cx="16" cy="12" r="1.8" fill="none" stroke="#1f4e79" stroke-width="1.2"/>`,
+  // LENS cabinet: a cabinet with a door seam and a lamp.
+  lensPanel: `
+    <rect x="4.6" y="3.6" width="14.8" height="16.8" rx="1" fill="#f4f7fb" stroke="#1f4e79" stroke-width="1.6"/>
+    <path d="M7.4 8 h9.2 M7.4 11 h9.2 M7.4 14 h6" stroke="#1f4e79" stroke-width="1.3" stroke-linecap="round"/>
+    <circle cx="16.2" cy="16.6" r="1.3" fill="#1f4e79"/>`,
+  // Signboard: a wide display on two short legs.
+  sign: `
+    <rect x="2.8" y="6.4" width="18.4" height="9.2" rx="0.8" fill="#f4f7fb" stroke="#1f4e79" stroke-width="1.6"/>
+    <path d="M5.6 9.4 h12.8 M5.6 12.6 h8.4 M8 15.6 v3 M16 15.6 v3" stroke="#1f4e79" stroke-width="1.3" stroke-linecap="round"/>`,
   wap: `
     <circle cx="12" cy="16.6" r="1.6" fill="#1f4e79"/>
     <path d="M8.2 13.4 a5.2 5.2 0 0 1 7.6 0 M6.2 10.6 a8.2 8.2 0 0 1 11.6 0 M4.4 7.8 a10.8 10.8 0 0 1 15.2 0" fill="none" stroke="#1f4e79" stroke-width="1.5" stroke-linecap="round"/>`,

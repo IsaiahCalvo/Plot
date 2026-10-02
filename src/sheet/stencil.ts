@@ -117,10 +117,26 @@ const FIGURE_WORD: Readonly<Record<string, string>> = {
   sofa: "Sofa",
   speaker: "Speaker",
   equipment: "Equipment",
+  lockdown: "Lockdown button",
+  strobe: "Strobe",
+  buttonBox: "Button box",
+  lensPanel: "LENS cabinet",
+  sign: "Signboard",
 };
 
 /** Blocks that share a figure but not a job: the two paging boxes both draw as "equipment". */
-const SERIES_WORD: Readonly<Record<string, string>> = { AMP: "Amplifier", PA: "Paging adapter" };
+const SERIES_WORD: Readonly<Record<string, string>> = {
+  AMP: "Amplifier",
+  PA: "Paging adapter",
+  // LENS: two strobes share one figure, so each reads by its job.
+  "ST-E": "Exterior strobe",
+  "ST-I": "Interior strobe",
+  EXP: "LENS expansion",
+  LDB: "Lockdown button",
+  LDS: "Lockdown station",
+  RSS: "Status station",
+  ATS: "ATS signboard",
+};
 
 /**
  * One name per tile. A Block named by its tag prefix ("C") reads as its

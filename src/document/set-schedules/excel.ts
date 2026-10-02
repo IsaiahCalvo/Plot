@@ -27,6 +27,10 @@ const TAB_NAMES: { readonly [Kind in SetScheduleKind]: string } = {
   cable: "Cable Schedule",
   av: "AV and Paging Schedule",
   bom: "Device Count and BOM",
+  stations: "Station Schedule",
+  amps: "Amplifier Schedule",
+  zones: "Paging Zone Schedule",
+  lens: "LENS Device Schedule",
 };
 
 export function setScheduleTab(host: SetScheduleHost, kind: SetScheduleKind): XlsxTab {

@@ -28,6 +28,11 @@ export const FIGURE_WORDS: Readonly<Record<FigureId, string>> = {
   sofa: "sofa couch lounge",
   speaker: "speaker horn paging siren strobe ceiling speaker wall speaker spk",
   equipment: "equipment amplifier amp paging adapter interface head end rack box pa",
+  lockdown: "lockdown button panic button stopper ldb lens alyssa",
+  strobe: "strobe beacon light lens lockdown blue st-e st-i exterior interior",
+  buttonBox: "button box strobes on reset evacuate shelter status station bb rss lens",
+  lensPanel: "lens head end cabinet controller expansion exp informacast lens ip lens-2",
+  sign: "sign signboard ats everalert display message board",
 };
 
 export type SearchHit =

@@ -40,7 +40,12 @@ describe("a new Project", () => {
     const document = newProjectDocument({ name: "Maple" });
     expect(document.typicals).toEqual([]);
     const defaults = Object.fromEntries(document.stencil.blocks.filter((b) => b.defaultTypicalId).map((b) => [b.name, b.defaultTypicalId]));
-    expect(defaults).toEqual({ C: "lib-camera-n1", CR: "lib-door-a6", IC: "lib-door-a9", WAP: "lib-net-w1" });
+    expect(defaults).toEqual({
+      C: "lib-camera-n1", CR: "lib-door-a6", IC: "lib-door-a9", WAP: "lib-net-w1",
+      // School systems (2026-10-02): LENS IP field Devices, paging on a Nyquist head end.
+      LDB: "lib-lens-x1", LDS: "lib-lens-x2", "BB (2 Buttons)": "lib-lens-x3", "BB (4 Buttons)": "lib-lens-x4", "ST-I": "lib-lens-x5", "ST-E": "lib-lens-x6",
+      PA: "lib-av-v17", SPK: "lib-av-v11",
+    });
     for (const id of Object.values(EDC_BLOCK_DEFAULTS)) expect(pendingLibraryTypical(id, [])).not.toBeNull();
     // A default waiting for its first Device is not reported as missing.
     expect(modelFindings(document).filter((f) => f.key.includes("bdefault:"))).toEqual([]);

@@ -5,6 +5,7 @@ import { stacksOn } from "./device-fan.ts";
 import { drawingScaleForSheet } from "./scale.ts";
 import { polylineToBox } from "./pathways.ts";
 import { authoredSheets, drawingNumber, viewportBoxInches, type PlotLike, type Sheet } from "./sheet.ts";
+import { systemChecks, systemFindingText, type SystemFinding, type SystemHost } from "./systems/index.ts";
 
 /**
  * Gaps in the set that Issue lists before the PDF goes out, beside the title
@@ -19,7 +20,9 @@ export type SetWarning =
   /** Devices on one spot: the plan draws them side by side, so a quiet note, not a stop. */
   | { readonly kind: "sameSpot"; readonly sheetId: string; readonly number: string; readonly tags: readonly string[] }
   /** A match line runs through the Notes list, so it prints over the words. */
-  | { readonly kind: "matchOverNotes"; readonly sheetId: string; readonly number: string };
+  | { readonly kind: "matchOverNotes"; readonly sheetId: string; readonly number: string }
+  /** A school-system check (LENS, paging, clocks): systems/index.ts. */
+  | { readonly kind: "system"; readonly finding: SystemFinding };
 
 type Host = PlotLike & { readonly devices: readonly Device[] } & Partial<Omit<FrontHost, keyof PlotLike | "devices">>;
 
@@ -54,6 +57,9 @@ export function setWarnings(host: Host): SetWarning[] {
     const over = listOverflow(host as FrontHost);
     if (over.sheets > 0 || !over.log) out.push({ kind: "listShort", sheets: over.sheets });
   }
+  if (host.stencil && host.typicals && host.cableTypes) {
+    for (const finding of systemChecks(host as unknown as SystemHost)) out.push({ kind: "system", finding });
+  }
   return out;
 }
 
@@ -77,6 +83,8 @@ export function setWarningText(warning: SetWarning): string {
       return warning.sheets > 0 ? `The Drawing List has no room for ${warning.sheets} Sheet${warning.sheets === 1 ? "" : "s"}. Add a Drawing List Sheet.` : "The Drawing List has no room for its Revision Log. Add a Drawing List Sheet.";
     case "matchOverNotes":
       return `A match line on ${warning.number} runs through the Notes list. Move the line or the list so the notes read.`;
+    case "system":
+      return systemFindingText(warning.finding);
     case "sameSpot":
       return `${warning.tags.length === 2 ? warning.tags.join(" and ") : listed(warning.tags)} sit on one spot on ${warning.number}. The plan shows them side by side. Move one if you meant two spots.`;
   }

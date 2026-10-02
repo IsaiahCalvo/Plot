@@ -1,0 +1,121 @@
+import { deviceField, type Device } from "../device.ts";
+import { cableCodesOf, finding, fmt, gaugeOf, runLengths, tagList, type SystemFinding, type SystemHost } from "./host.ts";
+import { isButton, isHead, isStrobe, lensDevices, strobeProduct, type LensDevice } from "./lens-roles.ts";
+import { batteryNeedAh, lensPower, voltageDrop, type SupplyLoad } from "./lens-power.ts";
+import { lensWiringFindings } from "./lens-wiring-check.ts";
+
+/**
+ * The LENS checks (docs/reference/lens-design.md 8): police path, supply and
+ * output budgets, battery, strobe voltage drop, home runs, network runs,
+ * reset path, loop guard and supervision. Each finding is one sentence that
+ * says what is wrong and what to do.
+ */
+
+const L = "lens";
+const STROBE_MIN_V = 10.5;
+const SUPPLY_V = 13.8;
+
+export function lensChecks(host: SystemHost): SystemFinding[] {
+  const list = lensDevices(host);
+  if (!list.length) return [];
+  const out: SystemFinding[] = [];
+  const heads = list.filter((x) => isHead(x.role));
+  const buttons = list.filter((x) => isButton(x.role)).map((x) => x.device);
+  const strobes = list.filter((x) => isStrobe(x.role)).map((x) => x.device);
+  policePath(out, heads, buttons);
+  const power = lensPower(list);
+  if (power.orphans.length) out.push(finding(L, "fail", "no-supply", `Add a LENS head end: ${tagList(power.orphans)} ${power.orphans.length === 1 ? "has" : "have"} no supply to land on.`, power.orphans));
+  if (power.chained.length) out.push(finding(L, "fail", "daisy", `Give ${tagList(power.chained)} ${power.chained.length === 1 ? "its own home run" : "their own home runs"}: EDC never daisy-chains strobes. Set Panel to a head end or expansion.`, power.chained));
+  if (power.unknown.length) out.push(finding(L, "warn", "panel", `Check the Panel on ${tagList(power.unknown)}: it names no LENS head end or expansion, so Plot lands ${power.unknown.length === 1 ? "it" : "them"} where there is room.`, power.unknown));
+  for (const load of power.loads) supplyChecks(out, load, power.loads.some((l) => l.supply.role === "exp"));
+  strobeRuns(out, host, strobes);
+  for (const s of strobes) {
+    const model = deviceField(s, "model");
+    if (/clear|white/i.test(model)) out.push(finding(L, "warn", "clear", `Use a blue lens on ${s.name}: a clear strobe means fire. LENS strobes are blue unless the district plan says otherwise.`, [s]));
+    if (/facp|nac|fire/i.test(deviceField(s, "panel"))) out.push(finding(L, "fail", "nac", `Move ${s.name} off the fire alarm: LENS strobes never ride an FACP circuit. Link to the fire alarm only by a dry contact.`, [s]));
+  }
+  networkRuns(out, host, list);
+  if (strobes.length && !list.some((x) => x.role === "bb2" || x.role === "bb4" || x.role === "ldbWired" || x.role === "rss")) {
+    out.push(finding(L, "warn", "reset", "Add a button box with Reset: IP lockdown buttons have no reset key, so nothing on the plan turns the strobes off."));
+  }
+  const tdr = heads.filter((h) => !/tdr/i.test(deviceField(h.device, "model")));
+  if (heads.length > 1 && tdr.length) out.push(finding(L, "fail", "tdr", `Add a TDR (time delay relay) each way between ${tagList(heads.map((h) => h.device))}: two LENS controllers that trigger each other loop without one. Note "TDR" in each head end's Model.`, tdr.map((h) => h.device)));
+  for (const h of heads.filter((x) => x.role === "head2")) out.push(finding(L, "info", "pbx", `${h.device.name}: the phone code trigger needs two analog station ports (Trig1, Trig2) and jumper J3 on ENA.`, [h.device]));
+  const wired = list.filter((x) => x.role === "ldbWired" || isStrobe(x.role)).map((x) => x.device);
+  if (wired.length) out.push(finding(L, "info", "unsupervised", "Wired lockdown stations and strobe runs are not supervised: LENS is not a listed fire or mass notification panel. The sheet says so in its notes.", wired));
+  dupes(out, list);
+  out.push(...lensWiringFindings(host));
+  return out;
+}
+
+function policePath(out: SystemFinding[], heads: readonly LensDevice[], buttons: readonly Device[]): void {
+  if (!buttons.length) return;
+  if (!heads.length) {
+    out.push(finding(L, "fail", "police", `Add a LENS head end: ${tagList(buttons)} reach no police call. Alyssa's Law needs every lockdown button linked to police.`, buttons));
+    return;
+  }
+  if (heads.every((h) => h.role === "head2")) {
+    out.push(finding(L, "warn", "police-one", "Only the dialer calls police on this LENS-2 job. Keep its phone line live, or add an InformaCast 911 call as a second path.", heads.map((h) => h.device)));
+  }
+}
+
+function supplyChecks(out: SystemFinding[], load: SupplyLoad, hasExp: boolean): void {
+  const { model, supply } = load;
+  const tag = supply.device.name;
+  const pct = (load.totalA / model.ratingA) * 100;
+  const guess = [...model.base.filter((b) => b.estimate).map((b) => b.estimate!), ...(load.strobes.some((s) => strobeProduct(s).estimate) ? [strobeProduct(load.strobes.find((s) => strobeProduct(s).estimate)!).estimate!] : [])];
+  const est = guess.length ? ` (${guess.join("; ")}.)` : "";
+  const fix = supply.role === "exp" || hasExp ? "Move strobes to another expansion" : "Add a LENS expansion (EXP) for the extra strobes";
+  const words = `${tag} carries ${fmt(load.totalA)} A on its ${fmt(model.ratingA, 0)} A ${model.psu} (${fmt(pct, 0)}%).`;
+  if (pct > 100) out.push(finding(L, "fail", "psu", `${words} ${fix}.${est}`, [supply.device, ...load.strobes]));
+  else if (pct > 80) out.push(finding(L, "warn", "psu", `${words} Keep it at 80% or less: ${fix.toLowerCase()}.${est}`, [supply.device, ...load.strobes]));
+  load.outputAmps.forEach((amps, i) => {
+    if (amps > model.outputA) out.push(finding(L, "fail", `output${i + 1}`, `${tag} output ${i + 1} carries ${fmt(amps)} A of strobes; each ${model.outputWords} takes ${fmt(model.outputA)} A. Spread the strobes or add an expansion.`, [supply.device]));
+  });
+  if (supply.role === "head2" && load.strobes.length > 14) out.push(finding(L, "warn", "positions", `${tag} has ${load.strobes.length} strobes; the punch block holds 7 per circuit (14). Put the rest on a LENS Exp-2.`, [supply.device]));
+  if (model.batteryAh > 0) {
+    const need = batteryNeedAh(load.baseA, load.totalA);
+    if (need > model.batteryAh) out.push(finding(L, "warn", "battery", `${tag} needs a ${fmt(need)} Ah battery for 4 hours standby and 15 minutes of strobes; the cabinet holds ${model.batteryAh} Ah. Use a bigger battery or move strobes.`, [supply.device]));
+  }
+}
+
+function strobeRuns(out: SystemFinding[], host: SystemHost, strobes: readonly Device[]): void {
+  const runs = runLengths(host);
+  for (const s of strobes) {
+    const codes = cableCodesOf(host, s);
+    const gauge = codes.map((c) => gaugeOf(host, c)).find((g): g is number => g !== null) ?? 18;
+    const feet = runs.get(s.id);
+    if (codes.length > 1) out.push(finding(L, "warn", "cables", `${s.name} lists ${codes.length} cables. A strobe takes one 18/2 home run (S1).`, [s]));
+    if (feet === undefined) continue;
+    const amps = strobeProduct(s).steadyA!;
+    const drop = voltageDrop(amps, feet, gauge);
+    if (gauge > 18 && feet > 50) out.push(finding(L, "fail", "gauge", `Use 18/2 (S1) for ${s.name}: ${gauge} AWG is too thin for a ${feet} ft strobe run.`, [s]));
+    else if (drop > SUPPLY_V - STROBE_MIN_V) out.push(finding(L, "fail", "drop", `${s.name} loses ${fmt(drop)} V on ${feet} ft of ${gauge} AWG, so it gets ${fmt(SUPPLY_V - drop)} V; it needs ${STROBE_MIN_V} V. Use 16/2 or land it on a closer expansion.`, [s]));
+    else if (feet > 250) out.push(finding(L, "warn", "long", `${s.name} runs ${feet} ft. Past 250 ft, check the voltage at the strobe (${fmt(SUPPLY_V - drop)} V here).`, [s]));
+  }
+}
+
+function networkRuns(out: SystemFinding[], host: SystemHost, list: readonly LensDevice[]): void {
+  const runs = runLengths(host);
+  const ip = list.filter((x) => x.role === "ldbIp" || x.role === "headIp");
+  for (const { device } of ip) {
+    const feet = runs.get(device.id);
+    if (feet !== undefined && feet > 328) out.push(finding(L, "fail", "cat6", `${device.name} runs ${feet} ft of CAT6; Ethernet stops at 328 ft. Add a closer switch.`, [device]));
+  }
+  const ports = new Map<string, Device[]>();
+  for (const device of host.devices) {
+    const { switch: sw, switchPort: port } = device.patch;
+    if (sw.trim() && port.trim()) ports.set(`${sw.trim()}|${port.trim()}`, [...(ports.get(`${sw.trim()}|${port.trim()}`) ?? []), device]);
+  }
+  for (const { device } of list.filter((x) => x.role === "ldbIp")) {
+    const key = `${device.patch.switch.trim()}|${device.patch.switchPort.trim()}`;
+    const shared = ports.get(key) ?? [];
+    if (shared.length > 1) out.push(finding(L, "warn", "port", `Give ${device.name} its own switch port: it shares ${device.patch.switch} port ${device.patch.switchPort} with ${tagList(shared.filter((d) => d !== device))}.`, shared));
+  }
+}
+
+function dupes(out: SystemFinding[], list: readonly LensDevice[]): void {
+  const seen = new Map<string, Device[]>();
+  for (const { device } of list) seen.set(device.name.toUpperCase(), [...(seen.get(device.name.toUpperCase()) ?? []), device]);
+  for (const [, devices] of seen) if (devices.length > 1) out.push(finding(L, "warn", "tag", `Give each Device its own tag: ${devices.length} LENS Devices are ${devices[0]!.name}.`, devices));
+}

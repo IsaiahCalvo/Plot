@@ -58,7 +58,7 @@ export type ScheduleKind = (typeof SCHEDULE_KINDS)[number];
  * edited in the grid and round-trip through Excel; Access, Cable, AV and BOM
  * are read off the model (set-schedules/) and only export.
  */
-export const OPEN_SCHEDULE_KINDS = ["camera", "door", "patching", "access", "cable", "av", "bom"] as const;
+export const OPEN_SCHEDULE_KINDS = ["camera", "door", "patching", "access", "cable", "av", "bom", "lens", "zones", "amps", "stations"] as const;
 export type OpenScheduleKind = (typeof OPEN_SCHEDULE_KINDS)[number];
 
 export const SCHEDULE_FIELDS = ["type", "description", ...DEVICE_FIELD_KEYS] as const;
@@ -188,7 +188,7 @@ export function isOpenScheduleKind(value: unknown): value is OpenScheduleKind {
 }
 
 /** The schedules Plot builds from the model alone: no typing, no Excel import. */
-export const READ_ONLY_SCHEDULE_KINDS = ["access", "cable", "av", "bom"] as const;
+export const READ_ONLY_SCHEDULE_KINDS = ["access", "cable", "av", "bom", "lens", "zones", "amps", "stations"] as const;
 export type ReadOnlyScheduleKind = (typeof READ_ONLY_SCHEDULE_KINDS)[number];
 
 export function isReadOnlyScheduleKind(value: unknown): value is ReadOnlyScheduleKind {
@@ -253,6 +253,7 @@ function rowOf(document: ScheduleHost, device: Device, hardware?: DoorHardware, 
     ceilingType: deviceField(device, "ceilingType"),
     wallType: deviceField(device, "wallType"),
     exitSupply: deviceField(device, "exitSupply"),
+    zone: deviceField(device, "zone"),
     reader: hardware?.reader.join(", ") ?? "",
     contact: hardware?.contact.join(", ") ?? "",
     rex: hardware?.rex.join(", ") ?? "",
@@ -715,6 +716,7 @@ export const FIELD_HEADER: { readonly [Key in DeviceFieldKey]: string } = {
   ceilingType: "Ceiling Type",
   wallType: "Wall Type",
   exitSupply: "Exit Device Supply",
+  zone: "Zone",
 };
 
 /** Pasted or `.csv` text: tabs when any line has one, else commas; Papa reads the quotes. */

@@ -66,14 +66,26 @@ const EDC_CABLES: readonly Seed[] = [
   ["L5", "22AWG – 3P", "Card Reader (Wiegand)", "Belden", "6542FE"],
   ["N1", "6 Strand, OM3 Multimode, Armored", "Fiber Optic Backbone", "", "", "Indoor / Outdoor"],
   ["N2", "6 Strand, Single Mode", "Fiber Optic Backbone", "", "", "Indoor / Outdoor"],
+  // LENS lockdown (docs/reference/lens-design.md 4). S is in no Schneider legend. Dry contacts
+  // from a LENS relay stay E1 (22/2), the ATS integrator contact E2 (18/2), IP buttons A1.
+  // EDC's rule: one 18/2 home run per strobe to the nearest LENS supply, never daisy-chained.
+  ["S1", "18AWG – 2C", "LENS Strobe Home Run", "", ""],
+  ["S2", "22AWG – 4C", "LENS Lockdown Station (Contact and LED)", "", ""],
+  ["S3", "22AWG – 6C", "LENS Button Box, Status Station", "", ""],
+  ["S4", "24AWG – 25P (CAT 3)", "LENS-2 Board to Punch Block (Factory)", "", ""],
   // Paging (AV typicals, family V): not on SE-011. U is in no cable legend or
   // typical family of the four Schneider jobs or Elyon's AV set, so the codes
   // read as paging cables only. Maker left for the job to fill.
-  ["U1", "16AWG – 2C", "Speaker Line, 25 V / 70 V", "", ""],
+  // 18/2 by default, 16/2 (U1H) only where Bogen's wire loss chart says 18 is too long (paging-design.md 2a, 2026-10-02).
+  ["U1", "18AWG – 2C", "Speaker Line, 25 V / 70 V", "", ""],
+  ["U1H", "16AWG – 2C", "Speaker Line, 25 V / 70 V, Long or Heavy Run", "", ""],
   // CAT6, not Cat5e (Isaiah, 2026-10-02).
   ["U2", "23AWG – 4P (CAT 6)", "Call Switch CAN Bus", "", ""],
   ["U3", "18AWG – 2C", "Alert Contact Pair (Dry Contact)", "", ""],
-  ["U4", "22AWG – 1P", "Page Audio (Tip, Ring)", "", ""],
+  // Balanced line-level audio: shielded, the shield grounded at one end (Bogen design guide).
+  ["U4", "22AWG – 1P, Shielded", "Page Audio, Line Level (Tip, Ring)", "", ""],
+  // Classroom intercom station on an NQ-E7030: the speaker (talkback mic) on the shielded pair, the call switch on the plain pair (West Penn 25357B or equal).
+  ["U5", "22AWG – 2P, 1P Shielded", "Classroom Station (Speaker and Call Switch)", "West Penn", "25357B"],
 ];
 
 /**

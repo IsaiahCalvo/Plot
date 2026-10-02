@@ -14,6 +14,7 @@ import { renumberDevicesOn, type RenumberAction } from "./renumber.ts";
 import { applySheetAction, nextFreeSheetId, type SheetAction } from "./sheet-actions.ts";
 import { applyManageSheetAction, placeUnplacedDeviceOn, type ManageAction } from "./manage-actions.ts";
 import { SYSTEM_DIAGRAM_SECTION, SYSTEM_DIAGRAM_TITLE, withSystemDiagram } from "./system-diagram.ts";
+import { isRiserSystem, systemRiserOf, withSystemRiser } from "./systems/risers.ts";
 import { carryUnderlayScale } from "./underlay-carry.ts";
 import { relinkDimensions } from "./dimension-links.ts";
 import { movePlanContents } from "./move-plan.ts";
@@ -450,7 +451,7 @@ export type PlotAction =
   | { readonly type: "useProjectSymbolSize"; readonly deviceIds: readonly string[] }
   | { readonly type: "createSheet"; readonly section: SectionLetter; readonly name?: string; readonly buildingFloor?: number }
   /** A new Sheet seeded with a starter system diagram he arranges by hand (riser decision 9; system-diagram.ts). */
-  | { readonly type: "addSystemDiagram"; readonly section?: SectionLetter; readonly name?: string }
+  | { readonly type: "addSystemDiagram"; readonly section?: SectionLetter; readonly name?: string; readonly system?: "lens" | "paging" | "clock" }
   | {
       readonly type: "duplicateSheet";
       readonly sheetId: string;
@@ -2569,6 +2570,11 @@ function applyActionCore(input: {
     case "addSystemDiagram": {
       const section = action.section ?? SYSTEM_DIAGRAM_SECTION;
       const id = nextSheetId(document, section);
+      // A school system's riser (LENS, paging, clocks) seeds from that system's Devices instead (systems/risers.ts).
+      if (action.system && isRiserSystem(action.system)) {
+        const title = action.name?.trim() || systemRiserOf(document, action.system).title;
+        return withSystemRiser(createSheetOn({ document, section, name: title, now: input.now }), id, action.system);
+      }
       return withSystemDiagram(createSheetOn({ document, section, name: action.name?.trim() || SYSTEM_DIAGRAM_TITLE, now: input.now }), id);
     }
     case "deleteSheet":
