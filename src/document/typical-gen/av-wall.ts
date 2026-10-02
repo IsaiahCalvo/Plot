@@ -1,7 +1,7 @@
 import { TEXT, WEIGHT, pt, shift, type Prim } from "./geometry.ts";
 import type { Callout } from "./camera-callouts.ts";
 import { keyAt, stackCallouts, type ViewOut, inkBounds } from "./av-view-parts.ts";
-import { deviceArt } from "./av-wall-art.ts";
+import { deviceArt, deviceScale } from "./av-wall-art.ts";
 import { N2, cableOverCeiling, conduit, grayWall, wallWord } from "./av-wall-n2.ts";
 import { surfaceView } from "./av-wall-surface.ts";
 import type { AvContext, AvView, PartSpec } from "./types.ts";
@@ -62,6 +62,8 @@ export function wallView(view: AvView, ctx: AvContext, parts: PartSpec[], _aff: 
     out.push(...art.prims);
     const k = keys.get(d.id);
     if (k) out.push(...keyAt(art.key[0], art.key[1], k));
+    const guard = parts.find((p) => p.art === "guard" && p.within === d.id);
+    if (guard) out.push(...guardArt(guard, d, wallL, cy, keys.get(guard.id)));
     if (!box) return;
     const bt = cy - N2.boxH / 2;
     const first = above === ceilY + N2.conduitTop;
@@ -92,4 +94,26 @@ export function wallView(view: AvView, ctx: AvContext, parts: PartSpec[], _aff: 
   const all = inkBounds(out);
   const dx = Math.max(0, x0 - all.x);
   return { prims: dx ? shift(out, dx, 0) : out, w: all.x + all.w - x0 + dx + pt(4), h: all.y + all.h - top + pt(4) };
+}
+
+/**
+ * A wire guard (Sapling SAG-1200) over a wall device, from the side: the
+ * cage stands off the wall past the device's face, its front and top and
+ * bottom bars drawn bold, the wire mesh between the device and the front
+ * thin. Same scale as the device. Keyed from the room side.
+ */
+function guardArt(guard: PartSpec, d: PartSpec, face: number, cy: number, key: number | undefined): Prim[] {
+  const s = deviceScale(d);
+  const gh = guard.size.h * s;
+  const gd = guard.size.d * s;
+  const top = cy - gh / 2;
+  const fx = face - gd;
+  const devFront = face - d.size.d * s;
+  const tag = `part:${guard.id}`;
+  const out: Prim[] = [{ t: "poly", pts: [[face, top], [fx, top], [fx, top + gh], [face, top + gh]], w: WEIGHT.box, tag }];
+  // Mesh in front of the device: wires every sixth of the height and two across the depth.
+  for (let i = 1; i < 6; i++) out.push({ t: "line", x1: fx, y1: top + (gh * i) / 6, x2: devFront - pt(1), y2: top + (gh * i) / 6, w: WEIGHT.thin, tag });
+  for (const f of [1 / 3, 2 / 3]) out.push({ t: "line", x1: fx + (devFront - fx) * f, y1: top, x2: fx + (devFront - fx) * f, y2: top + gh, w: WEIGHT.thin, tag });
+  if (key) out.push(...keyAt(fx, top + gh / 12, key, -pt(14), -pt(8)));
+  return out;
 }

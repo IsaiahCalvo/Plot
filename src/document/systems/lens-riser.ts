@@ -42,7 +42,7 @@ export function lensRiser(host: SystemHost): SystemRiser {
   if (lens2) {
     boxes.push({ id: "head", col: 1, text: `${head} LENS-2 Controller: 66 block, Viking DNA-510 announcer, Viking K-202-DVA dialer, AL1012ULXB 12 V supply` });
   } else {
-    boxes.push({ id: "head", col: 1, text: `${head} LENS IP Head End: InformaCast Fusion server, IP-1522LR "AC Power and Battery" and "Reset and Strobes", K-202-DVA dialer, D-1384 fuses, AL400ULXB2 + 9 Ah battery` });
+    boxes.push({ id: "head", col: 1, text: `${head} LENS IP Head End: InformaCast Fusion server (AC adapter on the UPS), IP-1522LR "AC Power and Battery" and "Reset and Strobes", K-202-DVA dialer, D-1384 fuses, AL400ULXB2 + 9 Ah battery` });
     boxes.push({ id: "switch", col: 1, text: "PoE switch (by others): lockdown buttons on their own ports" });
   }
   for (const e of exps) boxes.push({ id: e.device.id, col: 1, text: `${e.device.name} LENS Expansion: AL1012ULXB + ACM8` });
@@ -51,7 +51,8 @@ export function lensRiser(host: SystemHost): SystemRiser {
   boxes.push({ id: "phones", col: 2, text: lens2 ? "Phone system: Trig1, Trig2 analog ports and one contact" : "Phones, PC pop-ups, SMS, app (InformaCast)" });
   boxes.push({ id: "pa", col: 2, text: "Paging head end: emergency all-call" });
   if (signs.length) boxes.push({ id: "signs", col: 2, text: count(signs, "ATS signboards (Wi-Fi, 120 VAC)") });
-  boxes.push({ id: "power", col: 2, text: "120 VAC by the electrician; 1500 VA UPS" });
+  const onUps = [...new Set(power.loads.flatMap((l) => l.model.ups))];
+  boxes.push({ id: "power", col: 2, text: `120 VAC by the electrician; 1500 VA UPS${onUps.length ? ` feeds: ${onUps.join(", ")}` : ""}` });
   const into = lens2 ? "head" : "switch";
   for (const b of buttons) links.push({ from: b.id, to: lens2 ? "head" : into, label: lens2 ? "S2 (22/4)" : "A1 (CAT6, PoE)" });
   for (const b of boxesOf) links.push({ from: b.id, to: "head", label: "S2 / S3 (22/4, 22/6)" });
