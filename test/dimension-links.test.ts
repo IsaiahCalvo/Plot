@@ -128,6 +128,6 @@ describe("associative Dimensions", () => {
     const document = sheetWithRect();
     expect(() =>
       applyAction({ document, action: { type: "drawDimension", sheetId: "B1", a: { xIn: 1, yIn: 1 }, b: { xIn: 1, yIn: 1 }, angleRad: null } }),
-    ).toThrow("two points apart");
+    ).toThrow("two different points");
   });
 });

@@ -307,7 +307,7 @@ describe("Resize", () => {
     expect(document.devices[0]?.placement).toMatchObject({ kind: "placed", widthIn: width * 2 });
     expect(() =>
       applyAction({ document, action: { type: "resizeSheetByRatio", sheetId: "B1", ratio: 0 } }),
-    ).toThrow(/greater than zero/);
+    ).toThrow(/above 0/);
     expect(() =>
       applyAction({ document, action: { type: "resizeSheetByRatio", sheetId: "B1", ratio: 80 } }),
     ).toThrow(/too large/);

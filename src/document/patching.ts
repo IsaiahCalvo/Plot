@@ -230,7 +230,7 @@ export class PatchingClashError extends Error {
   readonly clashes: readonly PatchingClash[];
 
   constructor(clashes: readonly PatchingClash[]) {
-    super("Same-field clash. Keep mine or take Excel.");
+    super("Plot and Excel both changed this cell. Keep mine or take Excel.");
     this.clashes = clashes;
   }
 }
@@ -552,12 +552,12 @@ export function parsePatchingTable(rows: readonly (readonly string[])[]): Patchi
   const joined = headers.map((header) => header.trim().toLowerCase()).join(" ");
   for (const forbidden of FORBIDDEN_PATCHING_HEADERS) {
     if (headerIndex(headers, forbidden) >= 0 || joined.includes(forbidden)) {
-      throw new Error("Patching Schedule does not take passwords, licenses, BACnet, or servers");
+      throw new Error("The Patching Schedule has no place for passwords, licenses, BACnet or servers");
     }
   }
   const tagAt = headerIndex(headers, "Tag");
   if (tagAt < 0) {
-    throw new Error("Excel needs a Tag column");
+    throw new Error("The Excel file needs a Tag column");
   }
   const parsed: PatchingExcelRow[] = [];
   const locationAt = headerIndex(headers, "Location");
@@ -751,7 +751,7 @@ export function applyPatchingExcelOn(input: {
         ? stencil.blocks.find((item) => item.id === picked && isIpBlock(stencil, item))
         : ipBlockForTag(stencil, row.tag);
       if (!block) {
-        skipped.push({ tag: row.tag, reason: "unknown-block", why: "No Device has this tag, and Plot cannot tell its Block from the prefix." });
+        skipped.push({ tag: row.tag, reason: "unknown-block", why: "No Device has this tag, and Plot can't tell its Block from the prefix." });
         continue;
       }
       let device: Device = {

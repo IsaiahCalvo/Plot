@@ -138,7 +138,7 @@ export class ScheduleClashError extends Error {
   readonly clashes: readonly ScheduleClash[];
 
   constructor(clashes: readonly ScheduleClash[]) {
-    super("Same-field clash. Keep mine or take Excel.");
+    super("Plot and Excel both changed this cell. Keep mine or take Excel.");
     this.clashes = clashes;
   }
 }
@@ -325,7 +325,7 @@ function resolveBlockForRow(
         `${row.tag} is a ${category?.name.replace(/s$/, "") ?? other.name} Device, not a ${kind === "camera" ? "camera" : "door"}`,
       );
     }
-    throw new Error(`${row.tag} has unknown Type ${row.type.trim()}`);
+    throw new Error(`${row.tag} has a Type Plot doesn't know: ${row.type.trim()}`);
   }
   if (existing) {
     const current = requireBlock(stencil, existing.blockId);
@@ -500,7 +500,7 @@ export function applyScheduleExcelOn(input: {
     try {
       block = chosen ?? resolveBlockForRow(stencil, input.kind, row, existing);
     } catch (error) {
-      const why = error instanceof Error ? error.message.replace(`${row.tag} `, "This row ") : "Plot cannot tell its Block.";
+      const why = error instanceof Error ? error.message.replace(`${row.tag} `, "This row ") : "Plot can't tell its Block.";
       skipped.push({ tag: row.tag, reason: "unknown-block", why: `${why}.`.replace(/\.\.$/, ".") });
       continue;
     }
@@ -594,7 +594,7 @@ export function editScheduleFieldOn(input: {
   }
   const block = findBlockByName(input.document.stencil, kind, input.value);
   if (!block) {
-    throw new Error(`${device.name} has unknown Type ${input.value.trim()}`);
+    throw new Error(`${device.name} has a Type Plot doesn't know: ${input.value.trim()}`);
   }
   return input.document.devices.map((item) => (item.id === device.id ? withScheduleType(item, block) : item));
 }
@@ -607,7 +607,7 @@ export function editScheduleFieldOn(input: {
 function renameDeviceOn(devices: readonly Device[], device: Device, value: string): Device[] {
   const tag = normalizeTag(value);
   if (tag.length === 0) {
-    throw new Error("A Tag cannot be blank");
+    throw new Error("Type a Tag");
   }
   if (tag === device.name) {
     return [...devices];
@@ -629,7 +629,7 @@ export function parseScheduleTable(rows: readonly (readonly string[])[]): Schedu
   const headers = rows[0] ?? [];
   const tagAt = headerIndex(headers, "Tag");
   if (tagAt < 0) {
-    throw new Error("Excel needs a Tag column");
+    throw new Error("The Excel file needs a Tag column");
   }
   const typeAt = headerIndex(headers, "Type");
   const sheetAt = headerIndex(headers, "Sheet");

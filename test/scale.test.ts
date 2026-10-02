@@ -80,8 +80,8 @@ describe("typed length and Drawing Scale labels", () => {
     expect(parseWorldInches("6\"")).toBe(6);
     expect(parseWorldInches("12 in")).toBe(12);
     expect(() => parseWorldInches("")).toThrow(/length/i);
-    expect(() => parseWorldInches("0")).toThrow(/greater than zero/);
-    expect(() => parseWorldInches("-10'")).toThrow(/greater than zero/);
+    expect(() => parseWorldInches("0")).toThrow(/above 0/);
+    expect(() => parseWorldInches("-10'")).toThrow(/above 0/);
     expect(() => parseWorldInches("nope")).toThrow(/20'/);
   });
 
@@ -247,13 +247,13 @@ describe("calibrate Drawing Scale", () => {
         document: placed,
         action: { type: "calibrateDrawingScale", sheetId: "B1", ...points, length: "0'", apply: { kind: "thisPage" } },
       }),
-    ).toThrow(/greater than zero/);
+    ).toThrow(/above 0/);
     expect(() =>
       applyAction({
         document: placed,
         action: { type: "calibrateDrawingScale", sheetId: "B1", ...points, length: "-12'", apply: { kind: "thisPage" } },
       }),
-    ).toThrow(/greater than zero/);
+    ).toThrow(/above 0/);
     expect(() =>
       applyAction({
         document: placed,
@@ -344,7 +344,7 @@ describe("calibrate Drawing Scale", () => {
           apply: { kind: "range", from: 1, to: 2 },
         },
       }),
-    ).toThrow(/only page 1/);
+    ).toThrow(/only one page/);
 
     expect(
       resolveScalePages({

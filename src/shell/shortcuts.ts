@@ -79,7 +79,7 @@ export function shortcutGroups(): readonly Group[] {
         keys("select-all"),
       ],
     },
-    { title: "Place", rows: [keys("panel-stencil"), ["Arm the Block on a tile", "↵"], ["Drop it at the cursor", "Arrows, ↵"], ["Notes frame", "N ↵"], ["Marker", `${MARKER_KEY} ↵`]] },
+    { title: "Place", rows: [keys("panel-stencil"), ["Pick the Block on a tile", "↵"], ["Drop it at the cursor", "Arrows, ↵"], ["Notes frame", "N ↵"], ["Marker", `${MARKER_KEY} ↵`]] },
     { title: "Panels", rows: [keys("left-panel"), keys("panel-layers"), keys("panel-notes"), keys("panel-schedules"), keys("snap")] },
     { title: "File", rows: [keys("save"), keys("issue"), keys("shortcuts", "This sheet")] },
     {

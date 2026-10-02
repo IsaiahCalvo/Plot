@@ -126,7 +126,7 @@ function failed(why: string, document: PlotDocument): null {
     showBanner({
       kind: "failed",
       tone: "error",
-      text: `Not saved. ${why} Your changes are kept on this page and Plot tries again${seconds > 0 ? ` in ${seconds} s` : " now"}. Keep this tab open.`,
+      text: `Not saved. ${why} Plot keeps your changes on this page and tries again${seconds > 0 ? ` in ${seconds} s` : " now"}. Keep this tab open.`,
       actions: [{ label: "Retry now", primary: true, run: () => retryNow() }],
     });
   };
@@ -169,7 +169,7 @@ async function saveAsCopy(sameName = false): Promise<void> {
   try {
     const reply = await post("/api/plots/save", { jobFolder: now.jobFolder, fileName, document: now.document, create: true, lean: true });
     if (reply.status !== 200) {
-      deps?.toast(String(reply.body.error ?? "Could not save the copy"), "error");
+      deps?.toast(String(reply.body.error ?? "Plot can't save the copy"), "error");
       return;
     }
     const path = String(reply.body.path);
@@ -181,7 +181,7 @@ async function saveAsCopy(sameName = false): Promise<void> {
     deps?.adopt(path);
     deps?.toast(sameName ? `Saved ${fileNameOf(path)} back in the job folder` : `Saved your changes as ${fileNameOf(path)}`);
   } catch {
-    deps?.toast("Could not reach the Plot server to save the copy", "error");
+    deps?.toast("Plot can't reach its server to save the copy", "error");
   }
 }
 
@@ -194,7 +194,7 @@ function conflict(code: string, why: string): null {
     showBanner({
       kind: "conflict",
       tone: "error",
-      text: `${name} is no longer in the job folder. It was moved, renamed or deleted outside Plot. Your changes here are not saved yet.`,
+      text: `${name} is no longer in the job folder. Someone moved, renamed or deleted it outside Plot. Your changes here are not saved yet.`,
       actions: [
         { label: "Save it back here", primary: true, run: () => void saveAsCopy(true) },
         { label: "Save mine as a copy", run: () => void saveAsCopy() },
@@ -230,7 +230,7 @@ export async function guardedSave(input: SaveInput): Promise<SaveReply | null> {
   try {
     reply = await post("/api/plots/save", { ...input, baseRevision: revision, lean: true });
   } catch {
-    return failed("Plot cannot reach its local server.", input.document);
+    return failed("Plot can't reach its local server.", input.document);
   }
   if (reply.status === 409 && reply.body.code === "stale" && (await diskIsLastAttempt(`${input.jobFolder}/${input.fileName}`))) {
     return guardedSave(input);
@@ -258,7 +258,7 @@ export async function guardedRename(input: { path: string; name: string; documen
   }
   if (reply.status !== 200) {
     saveState.set("saved");
-    throw new Error(String(reply.body.error ?? "Rename failed"));
+    throw new Error(String(reply.body.error ?? "Plot can't rename the file"));
   }
   saved(reply.body);
   const path = String(reply.body.path);
@@ -308,7 +308,7 @@ function claimFor(path: string): void {
   claiming = jobLock.claim(path).then((result) => {
     if (token !== claimToken || openPath !== path || result !== "readonly") return;
     mode = "readonly";
-    showReadOnly(`${fileNameOf(path).replace(/\.plt$/i, "")} is open in another tab. This tab is read-only so the two cannot write over each other.`);
+    showReadOnly(`${fileNameOf(path).replace(/\.plt$/i, "")} is open in another tab. This tab is read-only, so the two can't write over each other.`);
   });
 }
 
@@ -355,12 +355,12 @@ export function reportOpenError(error: unknown, path: string): boolean {
 async function restore(path: string, backup: string): Promise<void> {
   const reply = await post("/api/plots/restore-backup", { path, backup });
   if (reply.status !== 200) {
-    deps?.toast(String(reply.body.error ?? "Could not open that backup"), "error");
+    deps?.toast(String(reply.body.error ?? "Plot can't open that backup"), "error");
     return;
   }
   hideBanner("damaged");
   await deps?.reopen(path);
-  deps?.toast(`Opened the backup. The damaged file is kept in the job's .plot-backups folder.`);
+  deps?.toast(`Opened the backup. Plot keeps the damaged file in the job's .plot-backups folder.`);
 }
 
 /**

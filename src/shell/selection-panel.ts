@@ -780,7 +780,7 @@ function actionFor(field: PanelField): Edit | string | null {
       const id = field.dataset.sheetId ?? "";
       return Number.isInteger(floor) && floor >= 1 && floor <= 999
         ? { action: { type: "setSheetBuildingFloor", sheetId: id, buildingFloor: floor }, done: "Floor changed" }
-        : "Type a whole floor number from 1 up";
+        : "Type a floor number of 1 or more";
     }
     case "device-w":
     case "device-h": {
@@ -851,7 +851,7 @@ function sheetSettingsBody(document: PlotDocument, sheet: Sheet | null): string 
   const calibrate = underlay
     ? `<button type="button" class="pp-join" data-forward="[data-calibrate-start]" title="Calibrate the Drawing Scale off two points" aria-label="Calibrate Drawing Scale" ${canEdit() ? "" : "disabled"}>${icon("ruler", 14)}</button>`
     : "";
-  const scale = `<div class="pp-joined">${stat(titleBlockScaleLabel(sheet) || "—", underlay ? "Calibrate sets this off two points on the Underlay. NTS prints for a plan with no scale." : "Place an Underlay first. NTS prints for a plan with no scale.")}${calibrate}</div>`;
+  const scale = `<div class="pp-joined">${stat(titleBlockScaleLabel(sheet) || "—", underlay ? "Calibrate sets this from two points on the Underlay. A plan with no scale prints NTS." : "Place an Underlay first. A plan with no scale prints NTS.")}${calibrate}</div>`;
   const floor = { edit: "sheet-floor", value: String(sheet.buildingFloor), label: "Building floor", numeric: true, data: `data-sheet-id="${esc(sheet.id)}"` };
   const sheetRows = `
     ${row("Name", input({ edit: "sheet-name", value: sheet.titleBlock.drawingTitle || sheet.name, label: "Sheet name", data: `data-sheet-id="${esc(sheet.id)}"` }))}

@@ -123,7 +123,7 @@ export function chamferCorner(first: LineEnds, second: LineEnds, distanceIn: num
 
 function linePair(sheet: Sheet, firstId: string, secondId: string): { first: Shape; second: Shape; firstEnds: LineEnds; secondEnds: LineEnds } {
   if (isLayerLocked(sheet.layerStates, LAYER_SHAPES)) {
-    throw new Error("Shapes is locked on this Sheet.");
+    throw new Error("The Shapes Layer is locked on this Sheet. Unlock it in Layers first.");
   }
   if (firstId === secondId) {
     throw new Error("Pick two different lines");
@@ -157,7 +157,7 @@ export function filletLinesOn(sheet: Sheet, input: { firstId: string; secondId: 
   const { first, firstEnds, secondEnds } = linePair(sheet, input.firstId, input.secondId);
   const cut = filletCorner(firstEnds, secondEnds, input.radiusIn);
   if (!cut.arc) {
-    throw new Error("Could not fillet those lines");
+    throw new Error("Plot can't fillet those lines");
   }
   for (const point of [cut.first.a, cut.first.b, cut.second.a, cut.second.b]) {
     requireViewportPoint(sheet, point, "Fillet");
@@ -175,7 +175,7 @@ export function chamferLinesOn(sheet: Sheet, input: { firstId: string; secondId:
   const { first, firstEnds, secondEnds } = linePair(sheet, input.firstId, input.secondId);
   const cut = chamferCorner(firstEnds, secondEnds, input.distanceIn);
   if (!cut.bridge) {
-    throw new Error("Could not chamfer those lines");
+    throw new Error("Plot can't chamfer those lines");
   }
   for (const point of [cut.first.a, cut.first.b, cut.second.a, cut.second.b, cut.bridge.a, cut.bridge.b]) {
     requireViewportPoint(sheet, point, "Chamfer");

@@ -107,7 +107,7 @@ export function askKeepScale(label: string): Promise<boolean | null> {
   host.innerHTML = `
     <div class="dialog" role="dialog" aria-modal="true" aria-labelledby="keep-scale-title">
       <div class="dialog-head"><h2 id="keep-scale-title">Keep ${esc(label)}?</h2></div>
-      <p class="dialog-sub">The new page is a different size from the old one. Keep the Drawing Scale when both pages print at the same scale; otherwise fit the page and calibrate it again.</p>
+      <p class="dialog-sub">The new page is a different size from the old one. Keep the Drawing Scale if both pages print at the same scale. If not, fit the page and calibrate it again.</p>
       <div class="dialog-actions">
         <button type="button" class="secondary" data-keep-scale-no>Fit and calibrate</button>
         <button type="button" data-keep-scale-yes>Keep ${esc(label)}</button>
@@ -162,7 +162,7 @@ export function askPlaceAtScale(input: { printed: string; target: string }): Pro
   host.innerHTML = `
     <div class="dialog" role="dialog" aria-modal="true" aria-labelledby="place-scale-title">
       <div class="dialog-head"><h2 id="place-scale-title">Place at ${esc(input.target)}?</h2></div>
-      <p class="dialog-sub">This plan says it was drawn at ${esc(input.printed)}. ${esc(input.target)} is the largest standard scale that fits the Viewport, and the title block will print it.</p>
+      <p class="dialog-sub">This plan says it is drawn at ${esc(input.printed)}. ${esc(input.target)} is the largest standard scale that fits the Viewport, and the title block prints it.</p>
       <div class="dialog-actions">
         <button type="button" class="secondary" data-place-scale-no>Fit the page</button>
         <button type="button" data-place-scale-yes>Place at ${esc(input.target)}</button>

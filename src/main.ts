@@ -326,7 +326,7 @@ function nudgeSelection(dxIn: number, dyIn: number): void {
     }
     if (hold.held) sayHeld();
   } catch (error) {
-    setStatus(error instanceof Error ? error.message : "Could not nudge that", "error");
+    setStatus(error instanceof Error ? error.message : "Plot can't nudge that", "error");
   }
   fieldSession = { key, label: shapeIds.length + deviceIds.length === 1 ? "Nudge" : `Nudge ${shapeIds.length + deviceIds.length}` };
   window.clearTimeout(nudgeTimer);
@@ -358,7 +358,7 @@ function transformPick(edit: PickTransform, policy: CheckpointPolicy): void {
   try {
     state.document = applyTracked({ document: base, action: { type: "editVerb", sheetId, edit: { ...edit, items } }, policy });
   } catch (error) {
-    setStatus(error instanceof Error ? error.message : "Could not change the pick", "error");
+    setStatus(error instanceof Error ? error.message : "Plot can't change the pick", "error");
   }
   render();
   if (policy !== "skip") {
@@ -531,7 +531,7 @@ async function api<T extends object>(url: string, init?: RequestInit): Promise<T
   const response = await fetch(url, init);
   const body = (await response.json()) as T | ErrorResponse;
   if (!response.ok) {
-    const message = "error" in body ? body.error : `Request failed (${response.status})`;
+    const message = "error" in body ? body.error : `The Plot server answered ${response.status}`;
     throw Object.assign(new Error(message), { status: response.status, body });
   }
   return body as T;
@@ -1225,7 +1225,7 @@ function bind(): void {
           const sheet = state.selectedSheetId ? findSheet(state.document, state.selectedSheetId) : null;
           if (sheet) repaintViewCones({ document: state.document, sheet, pxPerIn: PX_PER_IN, zoom: layerZoomFor(sheet.id) });
         } catch (error) {
-          setStatus(error instanceof Error ? error.message : "Could not turn that camera", "error");
+          setStatus(error instanceof Error ? error.message : "Plot can't turn that camera", "error");
         }
       },
       onMoveDevices: (deviceIds, dxIn, dyIn) => {
@@ -1249,7 +1249,7 @@ function bind(): void {
           state.document = applyTracked({ document: state.document, action: { type: "renameLayer", layerId, name } });
           saveSoon("Saved");
         } catch (error) {
-          setStatus(error instanceof Error ? error.message : "Could not rename that Layer", "error");
+          setStatus(error instanceof Error ? error.message : "Plot can't rename that Layer", "error");
         }
         render();
       },
@@ -1334,7 +1334,7 @@ function bind(): void {
           closePhoneDrawer();
           closeOverlaidLeftPanel();
         }
-        setStatus(blockId ? "Click the plan to drop it. Each click drops the next tag; Esc stops" : "");
+        setStatus(blockId ? "Click the plan to drop it. Each click drops the next tag. Esc stops." : "");
         render();
       },
       onDropDevice: (blockId, xIn, yIn) => {
@@ -1564,7 +1564,7 @@ async function writeStep(before: PlotDocument | null, okPrefix: string): Promise
     await refreshAllPlots({ quiet: true });
   } catch (error) {
     // The old name is taken by another job now: keep this file, save the step.
-    setStatus(`${error instanceof Error ? error.message : "Could not rename the file"} The file keeps its name.`, "error");
+    setStatus(`${error instanceof Error ? error.message : "Plot can't rename the file"} The file keeps its name.`, "error");
     await writeOpen(okPrefix);
   }
 }
@@ -1606,7 +1606,7 @@ async function writeOpen(okPrefix: string): Promise<PlotResponse | null> {
 
 function openPrintPrompt(): void {
   if (!state.document) {
-    setStatus("Create a Project or open a PLT before you Print", "error");
+    setStatus("Open or create a Project before you Issue", "error");
     render();
     return;
   }
@@ -1674,7 +1674,7 @@ async function confirmPrint(): Promise<void> {
     }
     state.printPrompt = null;
   } catch (error) {
-    const message = error instanceof Error ? error.message : "Could not Issue that PDF";
+    const message = error instanceof Error ? error.message : "Plot can't Issue that PDF";
     if (state.printPrompt) {
       state.printPrompt = { ...state.printPrompt, error: message };
     }
@@ -1783,7 +1783,7 @@ async function placeUnderlay(file: File): Promise<void> {
         ? `Drawing Scale ${after.viewport.drawingScale} kept for ${source.fileName}${page}`
         : `Placed ${source.fileName}${page} on ${state.selectedSheetId}`);
   } catch (error) {
-    const message = error instanceof Error ? error.message : "Could not place that Underlay";
+    const message = error instanceof Error ? error.message : "Plot can't place that Underlay";
     setStatus(message, "error");
   }
   render();
@@ -1811,7 +1811,7 @@ async function nudgeUnderlay(xIn: number, yIn: number): Promise<void> {
       void persistOpen("Saved Underlay");
     }, 280);
   } catch (error) {
-    setStatus(error instanceof Error ? error.message : "Could not nudge the Underlay", "error");
+    setStatus(error instanceof Error ? error.message : "Plot can't nudge the Underlay", "error");
     render();
   }
 }
@@ -1842,7 +1842,7 @@ async function calibrateDrawingScale(input: CalibrateDrawingScaleInput): Promise
     const label = after ? after.viewport.drawingScale : null;
     setStatus(label ? `Drawing Scale ${label} on ${state.selectedSheetId}` : "Drawing Scale set");
   } catch (error) {
-    setStatus(error instanceof Error ? error.message : "Could not set Drawing Scale", "error");
+    setStatus(error instanceof Error ? error.message : "Plot can't set Drawing Scale", "error");
   }
   render();
 }
@@ -1897,7 +1897,7 @@ async function confirmDuplicate(): Promise<void> {
   if (buildingFloor === null) {
     state.duplicatePrompt = {
       ...prompt,
-      error: "Building floor must be a whole number of 1 or more",
+      error: "Type a building floor of 1 or more",
     };
     render();
     document.querySelector<HTMLInputElement>("[data-duplicate-floor]")?.focus();
@@ -1946,10 +1946,10 @@ async function confirmDuplicate(): Promise<void> {
     if (state.duplicatePrompt) {
       state.duplicatePrompt = {
         ...state.duplicatePrompt,
-        error: error instanceof Error ? error.message : "Could not duplicate that Sheet",
+        error: error instanceof Error ? error.message : "Plot can't duplicate that Sheet",
       };
     } else {
-      setStatus(error instanceof Error ? error.message : "Could not duplicate that Sheet", "error");
+      setStatus(error instanceof Error ? error.message : "Plot can't duplicate that Sheet", "error");
     }
   } finally {
     state.busy = false;
@@ -1981,7 +1981,7 @@ async function addSheet(section: SectionLetter): Promise<void> {
     await persistOpen("Saved");
     setStatus(created ? `Sheet ${drawingNumber(created.id)}` : "Sheet created");
   } catch (error) {
-    setStatus(error instanceof Error ? error.message : "Could not add a Sheet", "error");
+    setStatus(error instanceof Error ? error.message : "Plot can't add a Sheet", "error");
   } finally {
     state.busy = false;
     render();
@@ -2026,7 +2026,7 @@ async function dropDevice(blockId: string, xIn: number, yIn: number): Promise<vo
     await persistOpen("Saved Device");
     setStatus(said);
   } catch (error) {
-    setStatus(error instanceof Error ? error.message : "Could not drop that Device", "error");
+    setStatus(error instanceof Error ? error.message : "Plot can't drop that Device", "error");
   }
   render();
 }
@@ -2047,7 +2047,7 @@ async function createUnplaced(blockId: string): Promise<void> {
     await persistOpen("Saved Device");
     setStatus(created ? `Unplaced ${created.name}` : "Created Unplaced Device");
   } catch (error) {
-    setStatus(error instanceof Error ? error.message : "Could not create that Unplaced Device", "error");
+    setStatus(error instanceof Error ? error.message : "Plot can't create that Unplaced Device", "error");
   }
   render();
 }
@@ -2083,7 +2083,7 @@ async function openSchedule(kind: OpenScheduleKind): Promise<void> {
     state.chrome = { ...CHROME_CLOSED, stencil: state.chrome.stencil };
     setStatus("");
   } catch (error) {
-    setStatus(error instanceof Error ? error.message : "Could not open that Schedule", "error");
+    setStatus(error instanceof Error ? error.message : "Plot can't open that Schedule", "error");
   }
   render();
   void readDerivedRooms();
@@ -2136,7 +2136,7 @@ async function fillRoomsFromPlan(): Promise<void> {
   if (!state.document) return;
   const found = await roomsForBlankLocations(state.document);
   if (!state.document || found.length === 0) {
-    setStatus("No blank Location has a room label near it on the plan");
+    setStatus("Plot found no room names near the blank Locations");
     render();
     return;
   }
@@ -2182,7 +2182,7 @@ async function showPatchingSheet(): Promise<void> {
         : `Added Sheet${added.length === 1 ? "" : "s"} ${added.map(drawingNumber).join(", ")} ${added.length === 1 ? where.replace("They print", "It prints") : where}`;
     setStatus(message, "ok", after[0] ?? null);
   } catch (error) {
-    setStatus(error instanceof Error ? error.message : "Could not open that Patching Schedule Sheet", "error");
+    setStatus(error instanceof Error ? error.message : "Plot can't open that Patching Schedule Sheet", "error");
   }
   render();
 }
@@ -2198,7 +2198,7 @@ async function closeSchedule(): Promise<void> {
     });
     setStatus("");
   } catch (error) {
-    setStatus(error instanceof Error ? error.message : "Could not close that Schedule", "error");
+    setStatus(error instanceof Error ? error.message : "Plot can't close that Schedule", "error");
   }
   render();
 }
@@ -2242,7 +2242,7 @@ async function exportScheduleXlsx(): Promise<void> {
     await persistOpen("Saved Schedule copy");
     setStatus(`Exported ${scheduleStatusName(kind)}`);
   } catch (error) {
-    setStatus(error instanceof Error ? error.message : "Could not export that Schedule", "error");
+    setStatus(error instanceof Error ? error.message : "Plot can't export that Schedule", "error");
   }
   render();
 }
@@ -2266,7 +2266,7 @@ async function copySchedule(): Promise<void> {
     await persistOpen("Saved Schedule copy");
     setStatus("Copied Schedule");
   } catch (error) {
-    setStatus(error instanceof Error ? error.message : "Could not copy that Schedule", "error");
+    setStatus(error instanceof Error ? error.message : "Plot can't copy that Schedule", "error");
   }
   render();
 }
@@ -2316,7 +2316,7 @@ async function applyPastedSchedule(text: string): Promise<void> {
       return;
     }
     state.pastePrompt = {
-      error: error instanceof Error ? error.message : "Could not paste that Schedule",
+      error: error instanceof Error ? error.message : "Plot can't paste that Schedule",
     };
     setStatus(state.pastePrompt.error, "error");
   }
@@ -2333,7 +2333,7 @@ async function importScheduleXlsx(file: File): Promise<void> {
     }
   } catch (error) {
     if (!(error instanceof ScheduleClashError) && !(error instanceof PatchingClashError)) {
-      setStatus(error instanceof Error ? error.message : "Could not import that Excel file", "error");
+      setStatus(error instanceof Error ? error.message : "Plot can't import that Excel file", "error");
     }
   }
   render();
@@ -2354,7 +2354,7 @@ async function applyJobPatchingExcel(): Promise<void> {
     await applyPatchingRows(await parsePatchingXlsx(bytes));
   } catch (error) {
     if (!(error instanceof PatchingClashError)) {
-      setStatus(error instanceof Error ? error.message : "Could not apply that job Excel", "error");
+      setStatus(error instanceof Error ? error.message : "Plot can't apply that job Excel", "error");
     }
   }
   render();
@@ -2400,7 +2400,7 @@ async function applyScheduleRows(
       setStatus(`Plot and Excel disagree on ${error.clashes.length} cell${error.clashes.length === 1 ? "" : "s"}. Pick which to keep.`);
       throw error;
     }
-    setStatus(error instanceof Error ? error.message : "Could not apply Excel", "error");
+    setStatus(error instanceof Error ? error.message : "Plot can't apply Excel", "error");
     throw error;
   }
 }
@@ -2444,7 +2444,7 @@ async function applyPatchingRows(
       setStatus(`Plot and Excel disagree on ${error.clashes.length} cell${error.clashes.length === 1 ? "" : "s"}. Pick which to keep.`);
       throw error;
     }
-    setStatus(error instanceof Error ? error.message : "Could not apply Excel", "error");
+    setStatus(error instanceof Error ? error.message : "Plot can't apply Excel", "error");
     throw error;
   }
 }
@@ -2545,7 +2545,7 @@ async function applyClashChoices(): Promise<void> {
     return choice ? [{ tag: clash.tag, field: clash.field, choice }] : [];
   });
   if (resolutions.length !== state.clashPrompt.clashes.length) {
-    setStatus("Choose keep mine or take Excel for each clash", "error");
+    setStatus("Pick Keep mine or Take Excel for each cell", "error");
     render();
     return;
   }
@@ -2592,7 +2592,7 @@ const scheduleGridHandlers: GridHandlers = {
         }, 280);
       }
     } catch (error) {
-      setStatus(error instanceof Error ? error.message : "Could not edit that Schedule cell", "error");
+      setStatus(error instanceof Error ? error.message : "Plot can't edit that Schedule cell", "error");
     }
     render();
   },
@@ -2638,11 +2638,11 @@ async function applyGridPaste(kind: OpenScheduleKind, plan: GridPastePlan): Prom
     }
     if (plan.skipped > 0) {
       const rows = `${plan.skipped} row${plan.skipped === 1 ? "" : "s"}`;
-      setStatus(`Pasted. ${rows} past the last Device had no Tag and were left out.`, "error");
+      setStatus(`Pasted. Plot left out ${rows} past the last Device because they had no Tag.`, "error");
     }
   } catch (error) {
     if (!(error instanceof ScheduleClashError) && !(error instanceof PatchingClashError)) {
-      setStatus(error instanceof Error ? error.message : "Could not paste those cells", "error");
+      setStatus(error instanceof Error ? error.message : "Plot can't paste those cells", "error");
     }
   }
   render();
@@ -2661,7 +2661,7 @@ async function setBuildingFloor(buildingFloor: number): Promise<void> {
     await persistOpen("Saved building floor");
     setStatus(`Building floor ${buildingFloor} on ${state.selectedSheetId}`);
   } catch (error) {
-    setStatus(error instanceof Error ? error.message : "Could not set building floor", "error");
+    setStatus(error instanceof Error ? error.message : "Plot can't set building floor", "error");
   }
   render();
 }
@@ -2681,7 +2681,7 @@ async function placeOpenScheduleOnSheet(): Promise<void> {
     await persistOpen("Saved schedule on the sheet");
     setStatus("Schedule is on the sheet. Drag its title to move it.");
   } catch (error) {
-    setStatus(error instanceof Error ? error.message : "Could not put the schedule on the sheet", "error");
+    setStatus(error instanceof Error ? error.message : "Plot can't put the schedule on the sheet", "error");
   }
   render();
 }
@@ -2697,7 +2697,7 @@ async function moveSheetTable(xIn: number, yIn: number): Promise<void> {
     });
     await persistOpen("Moved schedule");
   } catch (error) {
-    setStatus(error instanceof Error ? error.message : "Could not move the schedule", "error");
+    setStatus(error instanceof Error ? error.message : "Plot can't move the schedule", "error");
     render();
   }
 }
@@ -2711,7 +2711,7 @@ async function zoomSheetView(viewId: string, zoom: number): Promise<void> {
     await persistOpen("Zoomed View");
     render();
   } catch (error) {
-    setStatus(error instanceof Error ? error.message : "Could not zoom that View", "error");
+    setStatus(error instanceof Error ? error.message : "Plot can't zoom that View", "error");
     render();
   }
 }
@@ -2727,7 +2727,7 @@ async function moveSheetView(viewId: string, xIn: number, yIn: number): Promise<
     });
     await persistOpen("Moved View");
   } catch (error) {
-    setStatus(error instanceof Error ? error.message : "Could not move that View", "error");
+    setStatus(error instanceof Error ? error.message : "Plot can't move that View", "error");
     render();
   }
 }
@@ -2766,7 +2766,7 @@ async function addNotes(): Promise<void> {
     }
     await persistOpen("Saved Notes");
   } catch (error) {
-    setStatus(error instanceof Error ? error.message : "Could not add Notes", "error");
+    setStatus(error instanceof Error ? error.message : "Plot can't add Notes", "error");
     render();
   }
 }
@@ -2795,7 +2795,7 @@ async function addNoteItem(): Promise<string | null> {
     // after Enter land in it rather than in the note he just left.
     void persistOpen("Saved Note");
   } catch (error) {
-    setStatus(error instanceof Error ? error.message : "Could not add a Note", "error");
+    setStatus(error instanceof Error ? error.message : "Plot can't add a Note", "error");
     render();
   }
   return createdId;
@@ -2822,7 +2822,7 @@ async function editNote(noteId: string, patch: { number?: number; text?: string 
       void persistOpen("Saved Notes");
     }, 280);
   } catch (error) {
-    setStatus(error instanceof Error ? error.message : "Could not edit that Note", "error");
+    setStatus(error instanceof Error ? error.message : "Plot can't edit that Note", "error");
     render();
   }
 }
@@ -2838,7 +2838,7 @@ async function moveNotes(xIn: number, yIn: number): Promise<void> {
       void persistOpen("Saved Notes");
     }, 280);
   } catch (error) {
-    setStatus(error instanceof Error ? error.message : "Could not move Notes", "error");
+    setStatus(error instanceof Error ? error.message : "Plot can't move Notes", "error");
     render();
   }
 }
@@ -2854,7 +2854,7 @@ async function resizeNotes(widthIn: number, heightIn: number): Promise<void> {
       void persistOpen("Saved Notes");
     }, 280);
   } catch (error) {
-    setStatus(error instanceof Error ? error.message : "Could not resize Notes", "error");
+    setStatus(error instanceof Error ? error.message : "Plot can't resize Notes", "error");
     render();
   }
 }
@@ -2921,7 +2921,7 @@ async function selectMarker(markerId: string | null): Promise<void> {
       action: { type: "selectMarker", sheetId: state.selectedSheetId, markerId },
     });
   } catch (error) {
-    setStatus(error instanceof Error ? error.message : "Could not select that Marker", "error");
+    setStatus(error instanceof Error ? error.message : "Plot can't select that Marker", "error");
   }
   render();
 }
@@ -2969,7 +2969,7 @@ async function setPuff(puff: boolean): Promise<void> {
     await persistOpen("Saved Marker");
     setStatus(puff ? "Puff on that Marker" : "Puff off that Marker");
   } catch (error) {
-    setStatus(error instanceof Error ? error.message : "Could not set puff", "error");
+    setStatus(error instanceof Error ? error.message : "Plot can't set puff", "error");
   }
   render();
 }
@@ -3003,7 +3003,7 @@ async function dropMarker(noteId: string, xIn: number, yIn: number, puff: boolea
     setStatus(said);
   } catch (error) {
     state.pendingMarkerNoteId = null;
-    setStatus(error instanceof Error ? error.message : "Could not drop that Marker", "error");
+    setStatus(error instanceof Error ? error.message : "Plot can't drop that Marker", "error");
   }
   render();
 }
@@ -3033,9 +3033,9 @@ async function retargetSelectedMarker(noteId: string): Promise<void> {
       throw new Error("Retargeting a Marker must not rename the list");
     }
     await persistOpen("Saved Marker");
-    setStatus("Marker points at a different Note");
+    setStatus("The Marker now points at another Note");
   } catch (error) {
-    setStatus(error instanceof Error ? error.message : "Could not retarget that Marker", "error");
+    setStatus(error instanceof Error ? error.message : "Plot can't retarget that Marker", "error");
   }
   render();
 }
@@ -3067,7 +3067,7 @@ async function deleteSelectedNote(noteId?: string): Promise<void> {
         : `Deleted Note ${note.number}`,
     );
   } catch (error) {
-    setStatus(error instanceof Error ? error.message : "Could not delete that Note", "error");
+    setStatus(error instanceof Error ? error.message : "Plot can't delete that Note", "error");
   }
   render();
 }
@@ -3084,7 +3084,7 @@ async function deleteSelectedMarker(): Promise<void> {
     await persistOpen("Saved Marker");
     setStatus("Deleted Marker");
   } catch (error) {
-    setStatus(error instanceof Error ? error.message : "Could not delete that Marker", "error");
+    setStatus(error instanceof Error ? error.message : "Plot can't delete that Marker", "error");
   }
   render();
 }
@@ -3215,7 +3215,7 @@ async function deleteCurrentSelection(mode?: DeviceDeleteMode): Promise<void> {
     await persistOpen("Saved");
     setStatus("Deleted the pick");
   } catch (error) {
-    setStatus(error instanceof Error ? error.message : "Could not delete that pick", "error");
+    setStatus(error instanceof Error ? error.message : "Plot can't delete that pick", "error");
   }
   render();
 }
@@ -3262,7 +3262,7 @@ async function moveDevices(deviceIds: readonly string[], dxIn: number, dyIn: num
     });
     syncSelectedDevice();
   } catch (error) {
-    setStatus(error instanceof Error ? error.message : "Could not move that", "error");
+    setStatus(error instanceof Error ? error.message : "Plot can't move that", "error");
   }
   // Paint first, then write: the drop shows at once, not after the save.
   render();
@@ -3284,7 +3284,7 @@ async function selectItems(items: readonly PickItem[]): Promise<void> {
     });
     syncSelectedDevice();
   } catch (error) {
-    setStatus(error instanceof Error ? error.message : "Could not select", "error");
+    setStatus(error instanceof Error ? error.message : "Plot can't select", "error");
   }
   const held = gestureLive ? findSheet(state.document, state.selectedSheetId) : null;
   if (held) {
@@ -3307,7 +3307,7 @@ async function runSelect(
     const count = selectionItems(state.document.selection).length;
     setStatus(count === 0 ? "Nothing in that pick" : `Picked ${count}`);
   } catch (error) {
-    setStatus(error instanceof Error ? error.message : "Could not pick", "error");
+    setStatus(error instanceof Error ? error.message : "Plot can't pick", "error");
   }
   render();
 }
@@ -3324,7 +3324,7 @@ async function eraseAt(xIn: number, yIn: number): Promise<void> {
     await persistOpen("Saved");
     setStatus("Erased");
   } catch (error) {
-    setStatus(error instanceof Error ? error.message : "Could not erase", "error");
+    setStatus(error instanceof Error ? error.message : "Plot can't erase", "error");
   }
   render();
 }
@@ -3341,7 +3341,7 @@ async function partialErase(path: readonly { xIn: number; yIn: number }[]): Prom
     await persistOpen("Saved");
     setStatus("Carved Pen");
   } catch (error) {
-    setStatus(error instanceof Error ? error.message : "Could not carve Pen", "error");
+    setStatus(error instanceof Error ? error.message : "Plot can't carve Pen", "error");
   }
   render();
 }
@@ -3358,7 +3358,7 @@ async function trimAt(xIn: number, yIn: number, zoom = 1): Promise<void> {
     await persistOpen("Saved");
     setStatus("Trimmed");
   } catch (error) {
-    setStatus(error instanceof Error ? error.message : "Could not trim", "error");
+    setStatus(error instanceof Error ? error.message : "Plot can't trim", "error");
   }
   render();
 }
@@ -3375,7 +3375,7 @@ async function editShapeText(shapeId: string, text: string): Promise<void> {
     await persistOpen("Saved");
     setStatus("Updated text");
   } catch (error) {
-    setStatus(error instanceof Error ? error.message : "Could not edit that text", "error");
+    setStatus(error instanceof Error ? error.message : "Plot can't edit that text", "error");
   }
   render();
 }
@@ -3395,7 +3395,7 @@ function armDeskTool(tool: DeskTool): void {
 
 function toolLabel(tool: DeskTool): string {
   if (tool === "line") {
-    return "Line · click two points · Shift 15°";
+    return "Line · click two points · Shift locks 15°";
   }
   if (tool === "wall") {
     return "Wall · click each corner · Done or Enter finishes";
@@ -3404,13 +3404,13 @@ function toolLabel(tool: DeskTool): string {
     return "Offset · click a Line, then click the side";
   }
   if (tool === "arrow") {
-    return "Arrow · click two points · Shift 15°";
+    return "Arrow · click two points · Shift locks 15°";
   }
   if (tool === "polyline") {
-    return "Polyline · click vertices · Enter finishes";
+    return "Polyline · click points · Enter finishes";
   }
   if (tool === "polygon") {
-    return "Polygon · closed polyline · Enter closes";
+    return "Polygon · click points · Enter closes";
   }
   if (tool === "rectangle") {
     return "Rectangle · click two corners";
@@ -3425,16 +3425,16 @@ function toolLabel(tool: DeskTool): string {
     return "Pen · press and drag to ink";
   }
   if (tool === "freehand") {
-    return "Freehand · press and drag · release fits cubics";
+    return "Freehand · press and drag to draw a smooth curve";
   }
   if (tool === "cloud") {
-    return "Cloud · click two corners · scalloped revision cloud";
+    return "Cloud · click two corners for a revision cloud";
   }
   if (tool === "text") {
     return "Text · click two corners, then type · not a Note";
   }
   if (tool === "callout") {
-    return "Callout · tip, then box · not a Note";
+    return "Callout · click the tip, then the box · not a Note";
   }
   if (tool === "view") {
     return "View · drag a window on the Sheet";
@@ -3480,7 +3480,7 @@ async function drawCommit(commit: DrawCommit): Promise<void> {
     if (splitZone) focusZoneName();
     return;
   } catch (error) {
-    setStatus(error instanceof Error ? error.message : "Could not draw that Shape", "error");
+    setStatus(error instanceof Error ? error.message : "Plot can't draw that Shape", "error");
   }
   render();
 }
@@ -3661,7 +3661,7 @@ function editShapes(action: PlotAction, policy: CheckpointPolicy = "normal"): vo
       void persistOpen("Saved Shape");
     }, 280);
   } catch (error) {
-    setStatus(error instanceof Error ? error.message : "Could not change that Shape", "error");
+    setStatus(error instanceof Error ? error.message : "Plot can't change that Shape", "error");
     render();
   }
 }
@@ -3677,7 +3677,7 @@ async function groupPick(): Promise<void> {
     const after = state.document.devices.map((device) => device.name);
     setStatus(JSON.stringify(names) === JSON.stringify(after) ? "Grouped · tags unchanged" : "Grouped");
   } catch (error) {
-    setStatus(error instanceof Error ? error.message : "Could not Group", "error");
+    setStatus(error instanceof Error ? error.message : "Plot can't Group", "error");
   }
   render();
 }
@@ -3691,7 +3691,7 @@ async function ungroupPick(): Promise<void> {
     await persistOpen("Saved");
     setStatus("Ungrouped");
   } catch (error) {
-    setStatus(error instanceof Error ? error.message : "Could not ungroup", "error");
+    setStatus(error instanceof Error ? error.message : "Plot can't ungroup", "error");
   }
   render();
 }
@@ -3708,7 +3708,7 @@ async function resizeDevice(deviceId: string, widthIn: number, heightIn: number)
       void persistOpen("Saved size");
     }, 280);
   } catch (error) {
-    setStatus(error instanceof Error ? error.message : "Could not resize that Device", "error");
+    setStatus(error instanceof Error ? error.message : "Plot can't resize that Device", "error");
     render();
   }
 }
@@ -3735,7 +3735,7 @@ async function resizeBlock(deviceId: string, widthIn: number, heightIn: number):
     await persistOpen("Saved size");
     setStatus(`Resized ${device.name.replace(/-\d+-\d+$/, "") || "Block"} on this Sheet`);
   } catch (error) {
-    setStatus(error instanceof Error ? error.message : "Could not resize that Block", "error");
+    setStatus(error instanceof Error ? error.message : "Plot can't resize that Block", "error");
   }
   render();
 }
@@ -3752,7 +3752,7 @@ async function resizeRatio(ratio: number): Promise<void> {
     await persistOpen("Saved size");
     setStatus(`Resized this Sheet by ${ratio}`);
   } catch (error) {
-    setStatus(error instanceof Error ? error.message : "Could not resize this Sheet", "error");
+    setStatus(error instanceof Error ? error.message : "Plot can't resize this Sheet", "error");
   }
   render();
 }
@@ -3785,7 +3785,7 @@ async function setLayer(patch: { layerId: string; hidden?: boolean; locked?: boo
           : `Updated ${name}`,
     );
   } catch (error) {
-    setStatus(error instanceof Error ? error.message : "Could not change that Layer", "error");
+    setStatus(error instanceof Error ? error.message : "Plot can't change that Layer", "error");
   }
   render();
 }
@@ -3815,7 +3815,7 @@ async function confirmDelete(mode: DeviceDeleteMode): Promise<void> {
     await persistOpen("Saved");
     setStatus(`Deleted ${name}`);
   } catch (error) {
-    setStatus(error instanceof Error ? error.message : "Could not delete that Device", "error");
+    setStatus(error instanceof Error ? error.message : "Plot can't delete that Device", "error");
   }
   render();
 }
@@ -4265,7 +4265,7 @@ async function createAndSave(): Promise<void> {
   try {
     validateJobFolderName(state.jobFolder);
   } catch (error) {
-    state.jobError = error instanceof Error ? error.message : "Job folder is invalid";
+    state.jobError = error instanceof Error ? error.message : "Plot can't use that job folder name";
     setStatus(state.jobError, "error");
     render();
     return;
@@ -4273,7 +4273,7 @@ async function createAndSave(): Promise<void> {
   try {
     validatePlotName(state.projectName, "Project name");
   } catch (error) {
-    state.nameError = error instanceof Error ? error.message : "Project name is invalid";
+    state.nameError = error instanceof Error ? error.message : "Plot can't use that Project name";
     setStatus(state.nameError, "error");
     render();
     return;
@@ -4319,7 +4319,7 @@ async function createAndSave(): Promise<void> {
     await refreshJobs();
     await refreshAllPlots({ quiet: true });
   } catch (error) {
-    const message = error instanceof Error ? error.message : "Create failed";
+    const message = error instanceof Error ? error.message : "Plot can't create that Project";
     // A taken name is said under the field that caused it, not only in a toast.
     if (/already exists/.test(message)) state.nameError = message;
     setStatus(message, "error");
@@ -4344,7 +4344,7 @@ async function renameAndSave(name?: string): Promise<void> {
   try {
     validatePlotName(state.renameName, "Project name");
   } catch (error) {
-    state.renameError = error instanceof Error ? error.message : "Project name is invalid";
+    state.renameError = error instanceof Error ? error.message : "Plot can't use that Project name";
     setStatus(state.renameError, "error");
     render();
     return;
@@ -4372,7 +4372,7 @@ async function renameAndSave(name?: string): Promise<void> {
     setStatus(`Renamed to ${saved.document.project.name} · the file is now ${fileNameFromRelativePath(saved.path)}`);
     await refreshAllPlots({ quiet: true });
   } catch (error) {
-    setStatus(error instanceof Error ? error.message : "Rename failed", "error");
+    setStatus(error instanceof Error ? error.message : "Plot can't rename the Project", "error");
   } finally {
     state.busy = false;
     render();
@@ -4419,7 +4419,7 @@ async function openExisting(relativePath: string): Promise<void> {
     // A damaged file names itself and offers its newest backup (critique 5, finding 4).
     // The banner says it once, with the backup; a toast on top said it twice (critique 6).
     if (!reportOpenError(error, relativePath)) {
-      setStatus(error instanceof Error ? error.message : "Open failed", "error");
+      setStatus(error instanceof Error ? error.message : "Plot can't open that file", "error");
     }
   } finally {
     state.busy = false;
@@ -4488,7 +4488,7 @@ async function refreshAllPlots(input?: { quiet?: boolean }): Promise<void> {
     if (ask !== plotsAsked) return;
     state.plots = [];
     if (!input?.quiet) {
-      setStatus(error instanceof Error ? error.message : "Could not list PLTs", "error");
+      setStatus(error instanceof Error ? error.message : "Plot can't list the job files", "error");
     }
   }
   render();
@@ -4558,7 +4558,7 @@ async function bootSteps(): Promise<void> {
       return;
     }
   } catch (error) {
-    setStatus(error instanceof Error ? error.message : "Could not reach the local Plot server", "error");
+    setStatus(error instanceof Error ? error.message : "Plot can't reach its local server", "error");
   }
   render();
 }
@@ -4628,7 +4628,7 @@ function provideSlots(): void {
     const device = state.document?.devices.find((item) => item.id === deviceId);
     if (!device) return;
     if (device.placement.kind !== "placed") {
-      setStatus(`${device.name} is unplaced; set its Typical and Cable in a Schedule`);
+      setStatus(`${device.name} is Unplaced. Set its Typical and Cable in a Schedule.`);
       return;
     }
     openSheet(device.placement.sheetId);
@@ -4660,7 +4660,7 @@ function provideSlots(): void {
         render();
         return true;
       } catch (error) {
-        setStatus(error instanceof Error ? error.message : "Could not do that", "error");
+        setStatus(error instanceof Error ? error.message : "Plot can't do that", "error");
         render();
         return false;
       }
@@ -4710,7 +4710,7 @@ function provideSlots(): void {
       void persistOpen(done);
       setStatus(done);
     } catch (error) {
-      const why = error instanceof Error ? error.message : "Could not make that change";
+      const why = error instanceof Error ? error.message : "Plot can't make that change";
       // A number field says why in place and keeps what he typed; others toast.
       if (inline) {
         return why;
@@ -4766,7 +4766,7 @@ function runSheetEdit(actions: readonly PlotAction[], label: string, done: strin
       next = after;
     }
   } catch (error) {
-    setStatus(error instanceof Error ? error.message : "Could not change the Sheets", "error");
+    setStatus(error instanceof Error ? error.message : "Plot can't change the Sheets", "error");
     render();
     return false;
   }

@@ -108,7 +108,7 @@ export function renderPhoneFileDrawerHtml(input: { document: PlotDocument }): st
       </div>
       <div class="phone-drawer-body">
         ${row("Issue a PDF", "print", "#print-set", "The whole set, ready to hand over")}
-        ${row("Save now", "save", "#save-plot", "Writes the job file again")}
+        ${row("Save now", "save", "#save-plot", "Saves the job file now")}
         ${row("Add a Sheet", "plus", `[data-add-sheet="${escapeAttr(section)}"]`, `A new Sheet in Section ${section}`)}
         <div class="phone-rename" data-rename-slot></div>
         <button type="button" class="phone-row" data-show-pane="history">${icon("history", 20)}<span class="phone-row-text"><b>History</b><span>Every step, to go back or forward</span></span></button>

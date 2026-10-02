@@ -8,10 +8,10 @@ export const MAX_RESIZE_RATIO = 40;
 
 function requireRatio(ratio: number): number {
   if (typeof ratio !== "number" || !Number.isFinite(ratio)) {
-    throw new Error("Resize ratio is invalid");
+    throw new Error("Type a resize ratio");
   }
   if (ratio <= 0) {
-    throw new Error("Resize ratio must be greater than zero");
+    throw new Error("Type a resize ratio above 0");
   }
   if (ratio < MIN_RESIZE_RATIO) {
     throw new Error("Resize ratio is too small");

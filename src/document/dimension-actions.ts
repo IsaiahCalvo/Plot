@@ -46,7 +46,7 @@ export function isDimensionAction(action: { readonly type: string }): action is 
 
 function refuseLocked(sheet: Sheet): void {
   if (isLayerLocked(sheet.layerStates, LAYER_DIMENSIONS)) {
-    throw new Error("Dimensions is locked on this Sheet. Unlock it in Layers first.");
+    throw new Error("The Dimensions Layer is locked on this Sheet. Unlock it in Layers first.");
   }
 }
 
@@ -71,7 +71,7 @@ export function drawDimensionOn(sheet: Sheet, input: Extract<DimensionAction, { 
   const a = inView(sheet, input.a, "Dimension start");
   const b = inView(sheet, input.b, "Dimension end");
   if (distance(a, b) < 0.01) {
-    throw new Error("A Dimension needs two points apart");
+    throw new Error("A Dimension needs two different points");
   }
   const geom: DimensionGeom = {
     kind: "dimension",

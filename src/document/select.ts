@@ -368,8 +368,8 @@ export function assertUnlocked(input: { sheet: Sheet; layers: readonly Layer[]; 
   if (!isLayerLocked(input.sheet.layerStates, input.layerId)) {
     return;
   }
-  const name = input.layers.find((layer) => layer.id === input.layerId)?.name ?? "That Layer";
-  throw new Error(`${name} is locked on this Sheet`);
+  const name = input.layers.find((layer) => layer.id === input.layerId)?.name;
+  throw new Error(name ? `The ${name} Layer is locked on this Sheet` : "That Layer is locked on this Sheet");
 }
 
 export function groupSelectionOn(input: { selection: PlotSelection; groups: readonly Group[] }): Group[] {

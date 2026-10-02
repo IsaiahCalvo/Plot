@@ -18,9 +18,9 @@ const MAC_SAME_SEPARATOR = /^[0-9a-f]{12}$|^[0-9a-f]{2}(:[0-9a-f]{2}){5}$|^[0-9a
 export function networkCellProblem(key: GridColumnKey, value: string): string | null {
   const text = value.trim();
   if (!text) return null;
-  if (key === "ip" || key === "gateway") return IPV4.test(text) ? null : "Not an IPv4 address, such as 10.20.1.11";
-  if (key === "subnetMask") return IPV4.test(text) ? null : "Not a subnet mask, such as 255.255.255.0";
-  if (key === "mac") return MAC.test(text) && MAC_SAME_SEPARATOR.test(text) ? null : "Not a MAC address, such as 00:40:8C:AA:BB:01";
+  if (key === "ip" || key === "gateway") return IPV4.test(text) ? null : "Type an IP address like 10.20.1.11";
+  if (key === "subnetMask") return IPV4.test(text) ? null : "Type a subnet mask like 255.255.255.0";
+  if (key === "mac") return MAC.test(text) && MAC_SAME_SEPARATOR.test(text) ? null : "Type a MAC address like 00:40:8C:AA:BB:01";
   return null;
 }
 

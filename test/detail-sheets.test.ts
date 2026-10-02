@@ -57,7 +57,7 @@ describe("detail Sheets lay themselves out", () => {
     doc = act(doc, { type: "editTitleBlockField", sheetId: "L1", edit: { field: "site", value: "32 West 48th" } });
     doc = act(doc, { type: "editTypical", typicalId: "a1", patch: { subtitle: "Single door" } });
     expect(section(doc, "L").sheets[0]!.titleBlock.site).toBe("32 West 48th");
-    expect(() => act(doc, { type: "deleteSheet", sheetId: "L1", devices: "unplace" })).toThrow(/lay themselves out/);
+    expect(() => act(doc, { type: "deleteSheet", sheetId: "L1", devices: "unplace" })).toThrow(/lays out Detail Sheets/);
     expect(() => act(doc, { type: "dropDevice", sheetId: "L1", blockId: "block-d", xIn: 3, yIn: 3 })).toThrow(/detail Sheet/);
   });
 

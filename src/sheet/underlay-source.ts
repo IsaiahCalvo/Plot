@@ -45,7 +45,7 @@ export async function inspectPdfBytes(input: {
       await pdf.destroy();
     }
   } catch (error) {
-    throw new Error(error instanceof Error && error.message.startsWith("That ") ? error.message : "That PDF could not be read");
+    throw new Error(error instanceof Error && error.message.startsWith("That ") ? error.message : "Plot can't read that PDF");
   }
 }
 
@@ -66,7 +66,7 @@ export async function inspectImageBytes(input: {
       const tone = suggestUnderlayTone("image", samplePixels(bitmap));
       bitmap.close();
       if (width <= 0 || height <= 0) {
-        throw new Error("That image could not be read");
+        throw new Error("Plot can't read that image");
       }
       return {
         fileName: input.fileName,
@@ -78,7 +78,7 @@ export async function inspectImageBytes(input: {
         tone,
       };
     } catch (error) {
-      if (error instanceof Error && error.message === "That image could not be read") {
+      if (error instanceof Error && error.message === "Plot can't read that image") {
         throw error;
       }
     }
@@ -120,14 +120,14 @@ function imageSizeFromElement(blob: Blob): Promise<{ width: number; height: numb
     image.onload = () => {
       URL.revokeObjectURL(url);
       if (image.naturalWidth <= 0 || image.naturalHeight <= 0) {
-        reject(new Error("That image could not be read"));
+        reject(new Error("Plot can't read that image"));
         return;
       }
       resolve({ width: image.naturalWidth, height: image.naturalHeight });
     };
     image.onerror = () => {
       URL.revokeObjectURL(url);
-      reject(new Error("That image could not be read"));
+      reject(new Error("Plot can't read that image"));
     };
     image.src = url;
   });

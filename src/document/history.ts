@@ -279,7 +279,7 @@ const LABELS: Record<string, string | null> = {
   resizeShape: "Resize Shape",
   rotateShape: "Rotate Shape",
   setShapeEnd: "Drag Shape end",
-  editShapeVertex: "Edit vertex",
+  editShapeVertex: "Edit a point",
   eraseAt: "Erase",
   partialErase: "Carve Pen",
   trimAt: "Trim",
@@ -316,7 +316,7 @@ const LABELS: Record<string, string | null> = {
   // Title block.
   editTitleBlockField: "Edit the title block",
   revision: "Edit a revision row",
-  forRecord: "Toggle For Record",
+  forRecord: "Turn For Record on or off",
 
   // Schedules.
   applyScheduleExcel: "Import schedule rows",

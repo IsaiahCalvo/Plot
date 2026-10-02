@@ -373,7 +373,7 @@ describe("Trim", () => {
         document: onlyLine,
         action: { type: "trimAt", sheetId: "B1", xIn: 4, yIn: 4 },
       }),
-    ).toThrow(/cutting edge/);
+    ).toThrow(/to cut against/);
     document = applyAction({
       document,
       action: { type: "drawPolyline", sheetId: "B1", points: [{ xIn: 3, yIn: 2 }, { xIn: 3, yIn: 7 }] },

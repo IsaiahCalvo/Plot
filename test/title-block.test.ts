@@ -95,9 +95,9 @@ describe("title block field helpers", () => {
     expect(overflowLineCount({ over: 0.4, lineHeight: 12 })).toBe(0);
     expect(overflowLineCount({ over: 13, lineHeight: 12 })).toBe(2);
     expect(overflowSentence("Systems Description", 1)).toBe(
-      "Systems Description is 1 line over its box and will clip when issued.",
+      "Systems Description is 1 line over its box and gets cut off when issued.",
     );
-    expect(overflowSentence("Address", 3)).toBe("Address is 3 lines over its box and will clip when issued.");
+    expect(overflowSentence("Address", 3)).toBe("Address is 3 lines over its box and gets cut off when issued.");
   });
 
   it("takes a pasted paragraph into a single-line field as one line", () => {

@@ -286,11 +286,11 @@ describe("the Sheet a reopened PLT lands on", () => {
 
 describe("plot names and collisions", () => {
   it("rejects empty, whitespace, illegal, path, and overlong names", () => {
-    expect(() => validatePlotName("", "Project name")).toThrow(/required/);
-    expect(() => validatePlotName("   ", "Project name")).toThrow(/required/);
-    expect(() => validatePlotName("Adelphi<>Site", "Project name")).toThrow(/cannot use these characters/);
-    expect(() => validatePlotName("Adelphi/Site", "Job folder")).toThrow(/cannot contain a path/);
-    expect(() => validatePlotName("..", "Job folder")).toThrow(/single folder/);
+    expect(() => validatePlotName("", "Project name")).toThrow(/is empty/);
+    expect(() => validatePlotName("   ", "Project name")).toThrow(/is empty/);
+    expect(() => validatePlotName("Adelphi<>Site", "Project name")).toThrow(/can.t use these characters/);
+    expect(() => validatePlotName("Adelphi/Site", "Job folder")).toThrow(/can.t contain/);
+    expect(() => validatePlotName("..", "Job folder")).toThrow(/real name/);
     expect(() => validatePlotName("A".repeat(81), "Project name")).toThrow(/too long/);
   });
 

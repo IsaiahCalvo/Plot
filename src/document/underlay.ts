@@ -119,7 +119,7 @@ export function decodeUnderlayBytes(bytesBase64: string): Uint8Array {
     if (error instanceof Error && error.message === "That file is empty") {
       throw error;
     }
-    throw new Error("That file could not be read");
+    throw new Error("Plot can't read that file");
   }
 }
 
@@ -203,7 +203,7 @@ export function buildUnderlay(input: PlaceUnderlayInput & { viewport: { w: numbe
     throw new Error("Underlay page must be 1 or later");
   }
   if (kind === "image" && page !== 1) {
-    throw new Error("Image Underlays do not have pages");
+    throw new Error("An image has no pages");
   }
   const pageCount = kind === "image" ? 1 : (input.pageCount ?? 1);
   if (!Number.isInteger(pageCount) || pageCount < 1) {

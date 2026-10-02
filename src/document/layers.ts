@@ -139,7 +139,7 @@ export function findLayer(layers: readonly Layer[], layerId: string): Layer | un
 export function requireLayer(layers: readonly Layer[], layerId: string): Layer {
   const layer = findLayer(layers, layerId);
   if (!layer) {
-    throw new Error("That Layer is not on this Project");
+    throw new Error("That Layer is not in this Project");
   }
   return layer;
 }

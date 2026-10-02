@@ -329,7 +329,7 @@ function create(input: { document: PlotDocument; kind: OpenScheduleKind; view: G
   });
   const sheet = worksheets[0];
   if (!sheet) {
-    throw new Error("The Schedule grid did not start");
+    throw new Error("Plot can't show the Schedule grid");
   }
   sheet.ignoreHistory = true;
   // The card, not the engine, scrolls the rows. Flagging overflow after
@@ -489,7 +489,7 @@ function keyTarget(state: Live): GridKeyTarget {
         const plan = planGridPaste({ view: { ...state.view, ids: state.ids, cells: state.sheet.getData().map((row) => row.map((value) => String(value ?? ""))) }, text, anchor: { row: box.y1, col: box.x1 } });
         state.handlers.onPaste(state.kind, plan);
       } catch (error) {
-        state.handlers.onError(error instanceof Error ? error.message : "Could not paste those cells");
+        state.handlers.onError(error instanceof Error ? error.message : "Plot can't paste those cells");
       }
     },
   };

@@ -96,17 +96,17 @@ export function editPromptText(tool: EditTool, input: { picking: boolean; step: 
   switch (tool) {
     case "move":
     case "copy":
-      return s === 0 ? "Pick start point" : "Pick end point or type a distance";
+      return s === 0 ? "Pick the start point" : "Pick the end point or type a distance";
     case "rotate":
       return s === 0 ? "Pick the center point" : "Pick the angle or type it";
     case "scale":
       return s === 0 ? "Pick the base point" : "Pick a point or type the factor";
     case "mirror":
-      return s === 0 ? "Pick first point of the mirror line" : "Pick second point";
+      return s === 0 ? "Pick the first point of the mirror line" : "Pick the second point";
     case "array":
-      return s === 0 ? "Pick base point" : "Pick the spacing point or type a distance";
+      return s === 0 ? "Pick the base point" : "Pick the spacing point or type a distance";
     case "polar":
-      return s === 0 ? "Pick the center point" : "Type count and angle, then press Enter";
+      return s === 0 ? "Pick the center point" : "Type the count and angle, then press Enter";
     case "align":
       return "Choose how to align";
     case "join":

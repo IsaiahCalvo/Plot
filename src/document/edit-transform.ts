@@ -32,7 +32,7 @@ export function rotation(deg: number, center: Point): Placement {
 
 export function scaling(ratio: number, origin: Point): Placement {
   if (!(ratio > 0) || !Number.isFinite(ratio)) {
-    throw new Error("Scale needs a factor above zero");
+    throw new Error("Type a scale factor above 0");
   }
   return {
     shape: (shape) => scaleShapeAbout(shape, ratio, origin),
@@ -125,7 +125,7 @@ export function arrayPlacements(dxIn: number, dyIn: number, count: number): Plac
 export function polarPlacements(center: Point, count: number, fillDeg: number, turnItems: boolean): Placement[] {
   const total = Math.round(count);
   if (!(total >= 2) || total > 100) throw new Error("Polar array makes 2 to 100 round the center");
-  if (!Number.isFinite(fillDeg) || fillDeg === 0 || Math.abs(fillDeg) > 360) throw new Error("Fill angle runs from 1° to 360°");
+  if (!Number.isFinite(fillDeg) || fillDeg === 0 || Math.abs(fillDeg) > 360) throw new Error("Type a fill angle from 1° to 360°");
   const step = Math.abs(Math.abs(fillDeg) - 360) < 1e-9 ? fillDeg / total : fillDeg / (total - 1);
   return Array.from({ length: total - 1 }, (_, i) => {
     const turn = rotation(step * (i + 1), center);

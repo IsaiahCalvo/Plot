@@ -120,7 +120,7 @@ export function vertexAnchor(spec: VertexSpec, index: number): Point | null {
 
 function requireIndex(spec: VertexSpec, index: number): void {
   if (!Number.isInteger(index) || index < 0 || index >= spec.points.length) {
-    throw new Error("That vertex is not on this Shape");
+    throw new Error("That point is not on this Shape");
   }
 }
 
@@ -164,7 +164,7 @@ function withPoints(geom: ShapeGeom, points: readonly Point[]): ShapeGeom {
 export function applyVertexOp(geom: ShapeGeom, op: VertexOp): ShapeGeom {
   const spec = vertexSpec(geom);
   if (!spec) {
-    throw new Error("That Shape has no vertices to edit");
+    throw new Error("That Shape has no points to edit");
   }
   const points = [...spec.points];
   if (op.op === "move") {
@@ -174,7 +174,7 @@ export function applyVertexOp(geom: ShapeGeom, op: VertexOp): ShapeGeom {
   }
   if (op.op === "insert") {
     if (!spec.canInsert) {
-      throw new Error("That Shape takes no new vertices");
+      throw new Error("That Shape takes no new points");
     }
     const sides = spec.closed ? points.length : points.length - 1;
     if (!Number.isInteger(op.after) || op.after < 0 || op.after >= sides) {

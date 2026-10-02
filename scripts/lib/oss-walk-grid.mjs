@@ -104,7 +104,7 @@ export async function checkImports(ctx, page, files) {
       dialog: document.querySelector('[aria-modal="true"] h2, [aria-modal="true"] .dialog-head')?.textContent?.trim() ?? "",
     }));
     const rows = await descriptions(page);
-    const failed = /could not|needs a Tag|not a workbook|invalid|error/i.test(state.toast) || errors.length > 0;
+    const failed = /could not|can.t|needs a Tag|not a workbook|invalid|error/i.test(state.toast) || errors.length > 0;
     ctx.report(`import-${kind}`, !failed, { ...state, first4: rows?.slice(0, 4), errors });
     await ctx.shot(page, `import-${kind}`);
     const cancel = page.locator('[aria-modal="true"] button', { hasText: /Cancel|Close|Done|Skip/ }).first();

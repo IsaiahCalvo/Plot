@@ -140,7 +140,7 @@ export function setWallEnd(geom: WallGeom, end: "a" | "b", point: Point): WallGe
   const a = end === "a" ? point : geom.a;
   const b = end === "b" ? point : geom.b;
   if (distance(a, b) < MIN_SEGMENT_IN) {
-    throw new Error("A Wall needs two distinct ends");
+    throw new Error("A Wall needs two different ends");
   }
   const length = Math.max(wallLength(geom), MIN_SEGMENT_IN);
   const slid =

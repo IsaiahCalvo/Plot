@@ -37,7 +37,7 @@ export async function rasterPdfUnderlay(input: {
     target.height = Math.max(1, Math.round(viewport.height));
     const context = target.getContext("2d", { alpha: false });
     if (!context) {
-      throw new Error("That PDF could not be drawn");
+      throw new Error("Plot can't draw that PDF");
     }
     context.fillStyle = "#fff";
     context.fillRect(0, 0, target.width, target.height);
