@@ -12,24 +12,40 @@ export type RiserTrace =
   | { readonly kind: "backbone"; readonly id: string }
   | { readonly kind: "closet"; readonly id: string };
 
-export type RiserItem =
-  | { readonly kind: "line"; readonly x1: number; readonly y1: number; readonly x2: number; readonly y2: number; readonly weight: "thin" | "heavy"; readonly dashed?: boolean; readonly trace?: RiserTrace }
-  | { readonly kind: "box"; readonly x: number; readonly y: number; readonly w: number; readonly h: number; readonly dashed: boolean; readonly trace?: RiserTrace }
-  | { readonly kind: "text"; readonly x: number; readonly y: number; readonly text: string; readonly sizePt: number; readonly bold: boolean; readonly anchor: "start" | "middle" | "end"; readonly trace?: RiserTrace }
-  /** Schneider's cable tick: a small ellipse on the line, the code beside it. */
-  | { readonly kind: "tick"; readonly cx: number; readonly cy: number; readonly trace?: RiserTrace };
+/** A straight run to a point, or a cubic curve through two controls. Inches. */
+export type RiserSegment =
+  | { readonly kind: "L"; readonly x: number; readonly y: number }
+  | { readonly kind: "C"; readonly x1: number; readonly y1: number; readonly x2: number; readonly y2: number; readonly x: number; readonly y: number };
 
-export const RISER_TEXT_PT = 9;
-export const RISER_SMALL_PT = 7.5;
-export const RISER_HEAD_PT = 11;
-export const LINE_IN = (RISER_TEXT_PT / 72) * 1.35;
+export type RiserItem =
+  | { readonly kind: "line"; readonly x1: number; readonly y1: number; readonly x2: number; readonly y2: number; readonly widthPt: number; readonly trace?: RiserTrace }
+  /** A run with rounded corners, Schneider's branch into a trunk. */
+  | { readonly kind: "path"; readonly x: number; readonly y: number; readonly segments: readonly RiserSegment[]; readonly widthPt: number; readonly trace?: RiserTrace }
+  | { readonly kind: "box"; readonly x: number; readonly y: number; readonly w: number; readonly h: number; readonly widthPt: number; readonly dash?: readonly [number, number]; readonly trace?: RiserTrace }
+  | {
+      readonly kind: "text";
+      readonly x: number;
+      readonly y: number;
+      readonly text: string;
+      readonly sizePt: number;
+      readonly bold: boolean;
+      readonly italic?: boolean;
+      /** Characters [from, to) set small and raised: the "th" in "4th Floor". */
+      readonly sup?: readonly [number, number];
+      readonly anchor: "start" | "middle" | "end";
+      readonly trace?: RiserTrace;
+      /** A group label he can drag: the group's key. */
+      readonly label?: string;
+    }
+  /** Schneider's cable tick: a small ellipse across the line, its code beside it. */
+  | { readonly kind: "tick"; readonly cx: number; readonly cy: number; readonly rx: number; readonly ry: number; readonly widthPt: number; readonly trace?: RiserTrace };
 
 export function textWidth(text: string, sizePt: number, bold = false): number {
   return bold ? boldWidthIn(text, sizePt) : regularWidthIn(text, sizePt);
 }
 
-/** Wrap a group label at its commas first, so a tag range never splits mid-tag. */
-export function wrapLabel(text: string, widthIn: number, sizePt = RISER_TEXT_PT): string[] {
+/** Wrap a tag list at its commas first, so a tag range never splits mid-tag. */
+export function wrapLabel(text: string, widthIn: number, sizePt: number): string[] {
   const pieces = text.split(/(?<=,) /);
   const lines: string[] = [];
   let line = "";
@@ -44,32 +60,63 @@ export function wrapLabel(text: string, widthIn: number, sizePt = RISER_TEXT_PT)
   return lines.flatMap((one) => (regularWidthIn(one, sizePt) > widthIn ? wrapRegularText(one, widthIn, sizePt) : [one]));
 }
 
-export function text(x: number, y: number, value: string, options: { size?: number; bold?: boolean; anchor?: "start" | "middle" | "end"; trace?: RiserTrace } = {}): RiserItem {
-  return { kind: "text", x, y, text: value, sizePt: options.size ?? RISER_TEXT_PT, bold: options.bold ?? false, anchor: options.anchor ?? "start", ...(options.trace ? { trace: options.trace } : {}) };
+export type TextOptions = { size: number; bold?: boolean; italic?: boolean; anchor?: "start" | "middle" | "end"; trace?: RiserTrace; sup?: readonly [number, number]; label?: string };
+
+export function text(x: number, y: number, value: string, options: TextOptions): RiserItem {
+  return {
+    kind: "text",
+    x,
+    y,
+    text: value,
+    sizePt: options.size,
+    bold: options.bold ?? false,
+    anchor: options.anchor ?? "start",
+    ...(options.italic ? { italic: true } : {}),
+    ...(options.sup ? { sup: options.sup } : {}),
+    ...(options.trace ? { trace: options.trace } : {}),
+    ...(options.label ? { label: options.label } : {}),
+  };
 }
 
-export function line(x1: number, y1: number, x2: number, y2: number, trace?: RiserTrace, weight: "thin" | "heavy" = "thin"): RiserItem {
-  return { kind: "line", x1, y1, x2, y2, weight, ...(trace ? { trace } : {}) };
+export function line(x1: number, y1: number, x2: number, y2: number, widthPt: number, trace?: RiserTrace): RiserItem {
+  return { kind: "line", x1, y1, x2, y2, widthPt, ...(trace ? { trace } : {}) };
 }
 
-/** A labeled cable run: the line, a tick near `labelAt`, and the code text above it. */
-export function cableRun(points: readonly (readonly [number, number])[], label: string, trace: RiserTrace, labelSide: "start" | "end" = "start"): RiserItem[] {
-  const items: RiserItem[] = [];
+/**
+ * A polyline whose inside corners are rounded with radius `r` (inches), the
+ * way Schneider bends a branch into its trunk. Runs shorter than the radius
+ * get a smaller bend.
+ */
+export function roundedPath(points: readonly (readonly [number, number])[], r: number, widthPt: number, trace?: RiserTrace): RiserItem {
+  const k = 0.5523;
+  const segments: RiserSegment[] = [];
   for (let at = 1; at < points.length; at += 1) {
-    const [x1, y1] = points[at - 1]!;
-    const [x2, y2] = points[at]!;
-    items.push(line(x1, y1, x2, y2, trace));
+    const [x0, y0] = points[at - 1]!;
+    const [x1, y1] = points[at]!;
+    const next = points[at + 1];
+    if (!next) {
+      segments.push({ kind: "L", x: x1, y: y1 });
+      continue;
+    }
+    const [x2, y2] = next;
+    const inLen = Math.hypot(x1 - x0, y1 - y0);
+    const outLen = Math.hypot(x2 - x1, y2 - y1);
+    const bend = Math.min(r, inLen / 2, outLen / 2);
+    if (bend < 1e-6) {
+      segments.push({ kind: "L", x: x1, y: y1 });
+      continue;
+    }
+    const ux = (x1 - x0) / inLen;
+    const uy = (y1 - y0) / inLen;
+    const vx = (x2 - x1) / outLen;
+    const vy = (y2 - y1) / outLen;
+    const ax = x1 - ux * bend;
+    const ay = y1 - uy * bend;
+    const bx = x1 + vx * bend;
+    const by = y1 + vy * bend;
+    segments.push({ kind: "L", x: ax, y: ay });
+    segments.push({ kind: "C", x1: ax + ux * bend * k, y1: ay + uy * bend * k, x2: bx - vx * bend * k, y2: by - vy * bend * k, x: bx, y: by });
   }
-  const [ax, ay] = points[0]!;
-  const [bx, by] = points[1] ?? points[0]!;
-  const horizontal = Math.abs(by - ay) < 1e-6;
-  const cx = horizontal ? ax + Math.sign(bx - ax || 1) * 0.18 : ax;
-  const cy = horizontal ? ay : ay + Math.sign(by - ay || 1) * 0.18;
-  items.push({ kind: "tick", cx, cy, trace });
-  if (label) {
-    const anchor = horizontal ? (bx >= ax ? "start" : "end") : labelSide;
-    const tx = horizontal ? cx + (bx >= ax ? 0.1 : -0.1) : cx + (labelSide === "start" ? 0.1 : -0.1);
-    items.push(text(tx, horizontal ? cy - 0.06 : cy + 0.04, label, { size: RISER_SMALL_PT, anchor, trace }));
-  }
-  return items;
+  const [sx, sy] = points[0]!;
+  return { kind: "path", x: sx, y: sy, segments, widthPt, ...(trace ? { trace } : {}) };
 }

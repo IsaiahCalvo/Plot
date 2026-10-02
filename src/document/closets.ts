@@ -79,6 +79,8 @@ export type RiserData = {
   readonly mainClosetId?: string;
   readonly backbones?: readonly Backbone[];
   readonly hiddenSystems?: readonly RiserSystem[];
+  /** Group labels he dragged on the riser, by group key: inches off where Plot puts them. */
+  readonly labelOffsets?: Readonly<Record<string, { readonly dxIn: number; readonly dyIn: number }>>;
 };
 
 /** Where the Closets live on the Project: model-linking's lists plus the riser's own data. */

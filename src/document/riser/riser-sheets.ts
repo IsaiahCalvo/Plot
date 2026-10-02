@@ -1,9 +1,9 @@
 import type { CableType } from "../cable-types.ts";
 import { drawingNumber, emptyTitleBlock, emptyViewport, sheetTemplateOf, viewportBoxInches, type Sheet } from "../sheet.ts";
 import { EDC_ARCH_D_TEMPLATE } from "../template.ts";
-import { geometryFor } from "./riser-bands.ts";
 import { drawCampusPage } from "./riser-campus.ts";
 import { drawBuildingPage } from "./riser-draw.ts";
+import { unitsFor } from "./riser-geom.ts";
 import type { RiserItem } from "./riser-items.ts";
 import { buildRiserModel, wantsRiser, type RiserHost, type RiserModel } from "./riser-model.ts";
 import { riserPages, type RiserPage } from "./riser-pages.ts";
@@ -30,7 +30,7 @@ const VIEW = viewportBoxInches({ template: { paper: PAPER } } as Sheet);
 /** The riser's pages for this job. Empty when the job has one Closet or none. */
 export function riserLayout(host: RiserHost): { model: RiserModel; pages: RiserPage[] } {
   const model = buildRiserModel(host);
-  return { model, pages: wantsRiser(host) ? riserPages(model, geometryFor(VIEW.w), VIEW.h) : [] };
+  return { model, pages: wantsRiser(host) ? riserPages(model, unitsFor(VIEW.w, VIEW.h)) : [] };
 }
 
 function riserIds(section: SectionLike | undefined, count: number): string[] {
@@ -102,7 +102,7 @@ export function riserItemsForSheet(host: RiserHost & { readonly cableTypes: read
   const section = (host.sections as readonly SectionLike[]).find((item) => item.letter === RISER_SECTION);
   const numbers = (section?.sheets.filter(isRiserSheet) ?? []).map((one) => drawingNumber(one.id));
   const box = viewportBoxInches(sheet);
-  const input = { model, pages, pageIndex, numbers, cableTypes: host.cableTypes, g: geometryFor(box.w), h: box.h };
+  const input = { model, pages, pageIndex, numbers, cableTypes: host.cableTypes, u: unitsFor(box.w, box.h), offsets: host.riser?.labelOffsets ?? {} };
   const page = pages[pageIndex];
   const items = !page ? [] : page.kind === "campus" ? drawCampusPage(input) : drawBuildingPage(input);
   cache.set(sheet, { key, items });

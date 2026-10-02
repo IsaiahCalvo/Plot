@@ -1,6 +1,7 @@
 import type { CableType } from "../cable-types.ts";
 import { deviceBuilding, deviceHome, deviceSystem, isHeadEnd, type HomeHost } from "../closet-homes.ts";
 import { closetPlanOf, sameBuilding, type Backbone, type Closet, type RiserSystem } from "../closets.ts";
+import { findCableType } from "../cable-types.ts";
 import { cableSpecText, type CableItem } from "../device-links.ts";
 import { findBlock, findCategory, findSeries, type Device } from "../device.ts";
 import { addCables, cableCountText, groupWord, missingCableText, specItems, tagRange } from "./riser-words.ts";
@@ -24,6 +25,13 @@ export type RiserGroup = {
   readonly deviceIds: readonly string[];
   /** "To Cameras (Typ. of 4): C-4-01 thru C-4-04". */
   readonly label: string;
+  /** The label's first line, "To Cameras (Typ. of 4):", and its tag list. */
+  readonly head: string;
+  readonly tags: string;
+  /** What the branch's tick says, Schneider's way: "A1 (Typ.)", "L,D1 (Typ.)", or "Cable not set". */
+  readonly codeText: string;
+  /** True when the Devices have no cable code at all, so the riser flags it. */
+  readonly missing: boolean;
   /** Every run on the branch, summed: (4) A1. */
   readonly cables: readonly CableItem[];
   /** "(4) A1", or "Cable TBD" when the Devices have no code. */
@@ -35,11 +43,13 @@ export type RiserGroup = {
 export type RiserClosetInfo = {
   readonly closet: Closet;
   readonly main: boolean;
-  /** Head-end Devices homed here (ACP-1-01), listed inside the box. */
-  readonly headEnd: readonly string[];
+  /** Head-end Devices homed here (ACP-1-01), drawn inside the box with their cable codes. */
+  readonly headEnd: readonly HeadEnd[];
   /** All field runs into the Closet, per side: (47) A1. */
   readonly bundles: { readonly [S in RiserSide]: readonly CableItem[] };
 };
+
+export type HeadEnd = { readonly id: string; readonly name: string; readonly codes: string };
 
 export type RiserBuilding = { readonly name: string; readonly floors: readonly number[] };
 
@@ -51,21 +61,26 @@ export type RiserModel = {
   readonly hidden: readonly RiserSystem[];
 };
 
-function groupLabel(host: RiserHost, devices: readonly Device[]): string {
+function groupHead(host: RiserHost, devices: readonly Device[]): string {
   const first = devices[0]!;
   const series = findSeries(host.stencil, first.seriesId);
   const prefix = series?.pieces.find((piece) => piece.kind === "text")?.value ?? series?.name ?? "";
   const block = findBlock(host.stencil, first.blockId);
   const category = block?.categoryId ? findCategory(host.stencil, block.categoryId) : undefined;
   const word = groupWord(prefix, category?.name ?? block?.name ?? "");
-  return `To ${word} (Typ. of ${devices.length}): ${tagRange(devices)}`;
+  return `To ${word} (Typ. of ${devices.length}):`;
+}
+
+/** "A1", "L,D1", "(2) A1": one Device's codes, as the tick on its branch says them. */
+export function codesText(items: readonly CableItem[], types: RiserHost["cableTypes"]): string {
+  return items.map((item) => `${item.count > 1 ? `(${item.count}) ` : ""}${findCableType(types, item.cableTypeId)?.code ?? "?"}`).join(",");
 }
 
 export function buildRiserModel(host: RiserHost): RiserModel {
   const plan = closetPlanOf(host);
   const hidden = new Set(plan.hiddenSystems);
   const buckets = new Map<string, { building: string; floor: number; system: RiserSystem; closetId: string; devices: Device[]; overrides: number }>();
-  const headEnd = new Map<string, string[]>();
+  const headEnd = new Map<string, HeadEnd[]>();
   const floorsOf = new Map<string, Set<number>>();
   const addFloor = (building: string, floor: number): void => {
     const key = [...floorsOf.keys()].find((name) => sameBuilding(name, building)) ?? building;
@@ -78,7 +93,7 @@ export function buildRiserModel(host: RiserHost): RiserModel {
     const home = deviceHome(host, device);
     if (!home) continue;
     if (isHeadEnd(host, device)) {
-      headEnd.set(home.closet.id, [...(headEnd.get(home.closet.id) ?? []), device.name]);
+      headEnd.set(home.closet.id, [...(headEnd.get(home.closet.id) ?? []), { id: device.id, name: device.name, codes: codesText(specItems(device.cable), host.cableTypes) }]);
       continue;
     }
     const building = deviceBuilding(host, device);
@@ -93,6 +108,9 @@ export function buildRiserModel(host: RiserHost): RiserModel {
   const groups: RiserGroup[] = [...buckets.entries()].map(([key, bucket]) => {
     const cables = bucket.devices.reduce<CableItem[]>((sum, device) => addCables(sum, specItems(device.cable)), []);
     const kind = bucket.devices[0]!.cable?.kind;
+    const head = groupHead(host, bucket.devices);
+    const tags = tagRange(bucket.devices);
+    const one = specItems(bucket.devices[0]!.cable);
     return {
       key,
       building: bucket.building,
@@ -101,7 +119,11 @@ export function buildRiserModel(host: RiserHost): RiserModel {
       side: bucket.system === "access" ? "right" : "left",
       closetId: bucket.closetId,
       deviceIds: bucket.devices.map((device) => device.id),
-      label: groupLabel(host, bucket.devices),
+      label: `${head} ${tags}`,
+      head,
+      tags,
+      codeText: one.length > 0 ? `${codesText(one, host.cableTypes)} (Typ.)` : missingCableText(kind),
+      missing: one.length === 0 && kind !== "none" && kind !== "tbd",
       cables,
       cableText: cables.length > 0 ? cableCountText(cables, host.cableTypes) : missingCableText(kind),
       overrides: bucket.overrides,

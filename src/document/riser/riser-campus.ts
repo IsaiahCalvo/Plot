@@ -2,50 +2,53 @@ import { closetLabel, sameBuilding } from "../closets.ts";
 import { backboneText } from "./riser-draw-backbones.ts";
 import type { DrawInput } from "./riser-draw.ts";
 import { pageOfFloor } from "./riser-draw-links.ts";
-import { cableRun, line, RISER_SMALL_PT, text, type RiserItem } from "./riser-items.ts";
-import { legendItems } from "./riser-legend.ts";
-import { buildingName, HEADER_IN } from "./riser-pages.ts";
+import { U } from "./riser-geom.ts";
+import { roundedPath, text, type RiserItem } from "./riser-items.ts";
+import { buildingName } from "./riser-pages.ts";
 import { floorName } from "./riser-words.ts";
 
 /**
- * The campus Sheet: each building a dashed column with its Closets stacked
- * by floor, and every backbone cable between them. Runs between buildings go
- * down to a bus under the buildings and across, so no line crosses a
- * building it does not serve.
+ * The campus Sheet: each building a dashed column with its closets stacked
+ * by floor, and every backbone cable between them, in the riser's own pen
+ * and type. Runs between buildings go down to a bus under the buildings and
+ * across, so no line crosses a building it does not serve.
  */
 
-const BOX_H = 0.9;
-const BOX_GAP = 0.45;
+const BOX_H = 30;
+const BOX_GAP = 16;
+const GAP = 60;
 
 export function drawCampusPage(input: DrawInput): RiserItem[] {
-  const { model, g } = input;
-  const out: RiserItem[] = [line(0, HEADER_IN, g.w, HEADER_IN)];
+  const { model, u } = input;
+  const W = u.w / u.k;
+  const size = u.pt(U.textPt);
+  const lw = u.pt(U.lineW);
+  const out: RiserItem[] = [];
   const buildings = model.buildings;
   const n = buildings.length;
-  const colW = Math.min(8.5, (g.w - 0.8 - (n - 1) * 1.6) / n);
-  const startX = (g.w - (n * colW + (n - 1) * 1.6)) / 2;
+  const colW = Math.min(300, (W - 60 - (n - 1) * GAP) / n);
+  const startX = (W - (n * colW + (n - 1) * GAP)) / 2;
   const spots = new Map<string, { x: number; y: number; w: number; building: number }>();
   let bottom = 0;
+  const top = 60;
   buildings.forEach((building, index) => {
-    const x = startX + index * (colW + 1.6);
+    const x = startX + index * (colW + GAP);
     const closets = model.closets.filter((info) => sameBuilding(info.closet.building, building.name)).sort((a, b) => b.closet.buildingFloor - a.closet.buildingFloor);
-    const top = HEADER_IN + 1;
-    const h = 0.8 + closets.length * (BOX_H + BOX_GAP);
-    out.push({ kind: "box", x, y: top, w: colW, h, dashed: true });
+    const h = 26 + closets.length * (BOX_H + BOX_GAP);
+    out.push({ kind: "box", x: u.x(x), y: u.x(top), w: u.x(colW), h: u.x(h), widthPt: u.pt(U.closetW), dash: [u.x(U.closetDash[0]), u.x(U.closetDash[1])] });
     const at = pageOfFloor(input.pages, building.name, building.floors[building.floors.length - 1] ?? 1);
-    out.push(text(x + 0.2, top + 0.42, `${buildingName(building.name)}${at >= 0 ? ` (See ${input.numbers[at]})` : ""}`, { bold: true, size: 14 }));
+    out.push(text(u.x(x), u.x(top + h + U.closetLabel), `${buildingName(building.name)}${at >= 0 ? ` (See ${input.numbers[at]})` : ""}`, { bold: true, size }));
     closets.forEach((info, row) => {
-      const y = top + 0.8 + row * (BOX_H + BOX_GAP);
-      const w = colW - 2.2;
+      const y = top + 16 + row * (BOX_H + BOX_GAP);
+      const w = colW - 70;
       const trace = { kind: "closet", id: info.closet.id } as const;
-      out.push({ kind: "box", x: x + 0.25, y, w, h: BOX_H, dashed: false, trace });
-      out.push(text(x + 0.37, y + 0.36, `${closetLabel(info.closet)}${info.main ? " · Main" : ""}`, { bold: true, size: 11, trace }));
-      out.push(text(x + 0.37, y + 0.68, floorName(info.closet.buildingFloor), { size: 9, trace }));
-      spots.set(info.closet.id, { x: x + 0.25, y, w, building: index });
+      out.push({ kind: "box", x: u.x(x + 8), y: u.x(y), w: u.x(w), h: u.x(BOX_H), widthPt: u.pt(U.boxW), trace });
+      out.push(text(u.x(x + 12), u.x(y + 12), `${closetLabel(info.closet)}${info.main ? " · Main" : ""}`, { bold: true, size, trace }));
+      out.push(text(u.x(x + 12), u.x(y + 21), floorName(info.closet.buildingFloor), { size, italic: true, trace, sup: [String(info.closet.buildingFloor).length, String(info.closet.buildingFloor).length + 2] }));
+      spots.set(info.closet.id, { x: x + 8, y, w, building: index });
     });
-    bottom = Math.max(bottom, top + h);
+    bottom = Math.max(bottom, top + h + 14);
   });
-  const codes = new Set<string>();
   const lanes = new Map<number, number>();
   model.backbones.forEach((backbone, index) => {
     const a = spots.get(backbone.fromClosetId);
@@ -54,23 +57,25 @@ export function drawCampusPage(input: DrawInput): RiserItem[] {
     const laneOf = (spot: typeof a): number => {
       const k = lanes.get(spot.building) ?? 0;
       lanes.set(spot.building, k + 1);
-      return spot.x + spot.w + 0.2 + (k % 6) * 0.25;
+      return spot.x + spot.w + 8 + (k % 6) * 8;
     };
     const ya = a.y + BOX_H / 2;
-    const yb = b.y + BOX_H / 2 + 0.1;
+    const yb = b.y + BOX_H / 2 + 3;
     const la = laneOf(a);
     const points: [number, number][] = [[a.x + a.w, ya], [la, ya]];
     if (a.building === b.building) points.push([la, yb]);
     else {
-      const bus = bottom + 0.4 + index * 0.22;
+      const bus = bottom + 8 + index * 7;
       const lb = laneOf(b);
       points.push([la, bus], [lb, bus], [lb, yb]);
     }
     points.push([b.x + b.w, yb]);
-    out.push(...cableRun(points, backboneText(backbone, input), { kind: "backbone", id: backbone.id }));
-    backbone.cables.forEach((item) => codes.add(item.cableTypeId));
+    const trace = { kind: "backbone", id: backbone.id } as const;
+    out.push(roundedPath(points.map(([px, py]) => [u.x(px), u.x(py)] as [number, number]), u.x(U.bend / 2), lw, trace));
+    const tx = a.x + a.w + 4;
+    out.push({ kind: "tick", cx: u.x(tx), cy: u.x(ya), rx: u.x(U.tickRx), ry: u.x(U.tickRy), widthPt: lw, trace });
+    out.push(text(u.x(tx + 3), u.x(ya - 5.1), backboneText(backbone, input), { size, trace }));
   });
-  out.push(text(0.4, HEADER_IN - 0.15, "Backbone cables between closets", { bold: true }));
-  out.push(...legendItems(codes, input.cableTypes, g));
+  out.push(text(u.x(U.floorInset), u.x(30), "Backbone cables between closets", { bold: true, size }));
   return out;
 }
