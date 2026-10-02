@@ -190,10 +190,15 @@ function setHtml(prompt: PrintPrompt): string {
   // The spec's device facts get their own group: they are fixed on the Devices and Typicals, not the Sheets.
   const sheets = list.filter((item) => item.kind !== "specFact");
   const facts = list.filter((item) => item.kind === "specFact");
-  const group = (title: string, items: readonly SetWarning[], data: string, lead = ""): string =>
-    items.length ? `<div class="print-warn" role="alert" ${data}><p class="p-group">${title}</p>${lead}<ul>${rows(items)}</ul></div>` : "";
-  const lead = `<p class="print-warn-lead">The spec wants these on every device's row. Give the Device a Typical, or fill the field.</p>`;
-  return `${group("Sheets", sheets, "data-print-set-list")}${group("Device rows", facts, "data-print-spec-list", lead)}`;
+  const group = (title: string, items: readonly SetWarning[], data: string): string =>
+    items.length ? `<div class="print-warn" role="alert" ${data}><p class="p-group">${title}</p><ul>${rows(items)}</ul></div>` : "";
+  // Folded by default, so a long list never pushes the Issue button and its error off a small screen.
+  const tags = new Set(facts.flatMap((item) => (item.kind === "specFact" ? item.tags : [])));
+  const specs = facts.length
+    ? `<details class="print-warn print-spec" role="alert" data-print-spec-list><summary class="p-group">Device rows: ${facts.length} fact${facts.length === 1 ? "" : "s"} missing on ${tags.size} Device${tags.size === 1 ? "" : "s"}</summary>
+      <p class="print-warn-lead">The spec wants these on every device's row. Give the Device a Typical, or fill the field.</p><ul>${rows(facts)}</ul></details>`
+    : "";
+  return `${group("Sheets", sheets, "data-print-set-list")}${specs}`;
 }
 
 export function styleFromPrompt(prompt: PrintPrompt): Partial<PatchingTableStyle> {

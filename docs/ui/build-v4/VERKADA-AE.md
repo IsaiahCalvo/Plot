@@ -54,7 +54,7 @@ Plot now draws Verkada's own A&E art for the panel boards, the AD34 and AD64 rea
 
 **Issue check: the spec's device facts** (`spec-facts.ts`)
 - Verkada's spec wants each device's legend or schedule row to show mounting height, back box, part number, voltage, cable, label and panel termination.
-- Issue lists, under **Device rows**, every placed Device with no source for one of them, one line per fact ("No voltage: CR-1-01, K-1-01."). Furniture is left out. A Device's own Mount height, Model and Panel fields count.
+- Issue lists, under **Device rows** (folded, with a count), every placed Device with no source for one of them, one line per fact ("No voltage: CR-1-01, K-1-01."). Furniture is left out. A Device's own Mount height, Model and Panel fields count.
 - See `after-issue-spec-facts.png`. Walk: `node scripts/verkada-leftovers-walk.mjs <out>`.
 
 ## Not done

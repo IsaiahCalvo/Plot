@@ -40,6 +40,7 @@ try {
   await page.waitForSelector("[data-print-spec-list]", { timeout: 10000 });
   const facts = await page.evaluate(() => [...document.querySelectorAll("[data-print-spec-list] li")].map((li) => li.textContent?.trim()));
   ctx.report("issue-lists-spec-facts", facts.length > 0 && facts.every((line) => /^No [a-z ]+: .+\.$/.test(line ?? "")), { facts: facts.slice(0, 3), count: facts.length });
+  await page.click("[data-print-spec-list] > summary");
   await page.locator("[data-print-spec-list]").scrollIntoViewIfNeeded();
   await ctx.shot(page, "issue-spec-facts");
 } catch (error) {
