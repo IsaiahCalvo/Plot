@@ -2,7 +2,7 @@
 
 ## What I built
 
-Section G now builds itself from the job: per closet, a wall layout and a rack elevation, four to an Arch D sheet, scale None, as in Schneider's G sheets.
+Section G now builds itself from the job: per closet, a wall layout and a rack elevation, four to a sheet, scale None.
 
 - **Closets** come from the ACPs and switches on the plan, named by their room. Each Device with a home run goes to its floor's closet, the one its switch names, or one you pick.
 - **Wall layout:** plywood (by others) 6 in above the floor, a 4x4 trough, incoming cable counts, and each box at real size with tag, key bubble and HxWxD. Below it: key, current table, terminations.
@@ -11,16 +11,16 @@ Section G now builds itself from the job: per closet, a wall layout and a rack e
   - An Altronix AL600ULACM per 8 locks on a supply; a LifeSafety Power enclosure for non-Verkada doors.
   - Patch panels and switches from the drops, ACP drops included, 24-port panels around 48-port switches.
   - The smallest Chatsworth wall rack that fits (12U, 20U, 40U), else a 45U floor rack.
-- **Rack elevation:** drawn by the U1 rack's drawer. Makers' fronts show when the vendor art is loaded; otherwise you get plain labeled bars.
+- **Rack elevation:** the U1 rack's drawer; plain labeled bars unless the vendor art is loaded.
 - **Existing closets** print "Existing conditions, field verify" with only EDC's gear, its size and amps.
-- **Double-click a column** to set the wall and who furnishes the network gear, and to see what to check. Edits undo and save.
+- **Double-click a column** to set the wall and who furnishes the network gear. Edits undo and save.
 
 Code: `src/document/wall-fields/`, `src/sheet/closet-card.ts`.
 
 ## How I proved it
 
 - `tsc` is clean. Vitest: 1862 pass, 13 new in `test/wall-fields.test.ts`. The same 5 browser tests fail before and after (this VM lacks Playwright's headless shell).
-- `scripts/wall-fields-walk.mjs`, throwaway jobs folder, 13 of 13 pass. It covers the card, existing closets, undo and redo, a deleted camera updating the count, a refresh, and phone width.
+- `scripts/wall-fields-walk.mjs`, throwaway jobs folder, 13 of 13 pass.
 - Screenshots: `walk/desk-g01.png`, `walk/desk-card.png`, `walk/desk-existing.png`, `walk/phone-card.png`, and the issued page `g01-issued.png`.
 
 ## What is left
