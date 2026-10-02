@@ -6,7 +6,7 @@ Isaiah's rules (2026-10-01 and 2026-10-02): CAT6 is always A1. REX cable has fou
 
 ## The table
 
-Every row is plenum, indoor unless it says otherwise.
+Every row is plenum, indoor unless it says otherwise (the L and LW composites are riser).
 
 | Code | Cable | Conductors and gauge | System(s) | Source |
 |---|---|---|---|---|
@@ -25,8 +25,8 @@ Every row is plenum, indoor unless it says otherwise.
 | G4 | Card reader (OSDP) | 22AWG 1 pair + 18AWG 2 conductors | Access control (SE-011's second reader row) | Schneider (SE-011) |
 | J1 | Coax, RG6/U | 18AWG center, RG6 | Cellular repeater, DAS (75 Ω kits) | Schneider (550 Madison J1, CCTV) |
 | J2 | Coax, 1/2 in plenum (heliax), 50 Ω | N connectors | Cellular booster donor and indoor runs (M7, WilsonPro) | New (2026-10-02) |
-| L | Composite door cable: L1, L2, L3, L4 | 12 conductors | Card reader door, RS-485 reader | Schneider (SE-011), lock row fixed |
-| LW | Composite door cable: L5, L2, L3, L4 | 14 conductors | Card reader door, Wiegand reader | New |
+| L | Composite door cable ("banana"): L1, L2, L3, L4. Prysmian CAROL 4ERS1S, riser; 4EPL1S plenum as the alternative | 12 conductors | Card reader door, RS-485 reader | Schneider (SE-011), lock row fixed |
+| LW | Composite door cable ("banana"): L5, L2, L3, L4. Prysmian CAROL 4ERS1S, riser; 4EPL1S plenum as the alternative | 14 conductors | Card reader door, Wiegand reader | New |
 | L1 | Card reader (OSDP, RS-485) | 22AWG 1 pair + 18AWG 2 conductors (4) | Access control | Schneider (SE-011) |
 | L2 | Request to exit | 22AWG, 4 conductors | Access control | Schneider (SE-011) |
 | L3 | Door contact | 22AWG, 2 conductors | Access control | Schneider (SE-011) |
@@ -61,7 +61,7 @@ A `.plt` saved before this table keeps its own cable list, so it opens unchanged
 1. CAT 6A takes A4, the first A number no Schneider set uses; I recommend A4 over A6, which reads too much like "CAT 6".
 2. The Wiegand door composite is LW; I recommend keeping it, because Schneider's other single letters (M, N, O, P) already mean other things on Galaxy or 550 Madison.
 3. The lock cable is 18 gauge, as SE-011 had it; I recommend 18 gauge, with 16 gauge (Galaxy) chosen per job for long runs.
-4. The composite L and LW rows have no part number yet; I recommend filling in the banana roll EDC actually stocks once Isaiah names it.
+4. Answered (Isaiah, 2026-10-02): the composite L and LW rows are Prysmian CAROL 4ERS1S (riser) by default, with 4EPL1S (plenum) as the alternative. Both rows print as riser.
 5. Fiber rows say 6 strand; I recommend leaving the strand count editable per job, since Schneider used 12.
 6. Cellular jobs also run 1/2 inch heliax or 400-series coax: added as J2 with M7 (2026-10-02). J1 (RG6) is 75 Ω and stays for 75 Ω kits only.
 7. U2, the call-switch bus, is Cat5e; I recommend moving it to A1 if EDC pulls CAT 6 there too.
