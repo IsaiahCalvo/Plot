@@ -7,6 +7,7 @@ import { specGaps } from "../src/document/spec-facts.ts";
 import { panelJob } from "../src/document/panel-layout/index.ts";
 import { modelProblems } from "../src/document/links/document.ts";
 import { cableTag } from "../src/document/links/resolve.ts";
+import { labeling, legendSymbolRows } from "../src/document/front-data.ts";
 import { withClosets } from "./riser-helpers.ts";
 
 /** Bughunt 2 (docs/ui/build-v4/BUGHUNT-2.md): one test per fix. */
@@ -82,5 +83,25 @@ describe("a Verkada intercom door beside a Mercury panel", () => {
     expect(tags).toContain("IC-01-01");
     expect(tags).toContain("IC-D-01-01");
     expect(new Set(tags).size).toBe(tags.length);
+  });
+});
+
+describe("the Legend names the school systems' codes", () => {
+  let doc = newProjectDocument({ name: "Words" });
+  const plan = doc.sections.find((s) => s.letter === "B")!.sheets[0]!.id;
+  for (const [blockId, x] of [["block-spk", 2], ["block-st-e", 4], ["block-st-i", 6], ["block-cw", 8]] as const) {
+    doc = act(doc, { type: "dropDevice", sheetId: plan, blockId, xIn: x, yIn: 4 });
+  }
+  it("Device Labeling says what SPK and CW are, not SPK SPK", () => {
+    const types = Object.fromEntries((labeling(doc)?.types ?? []).map((t) => [t.code, t.meaning]));
+    expect(types.SPK).toBe("Speaker");
+    expect(types.CW).toBe("Wireless Clock");
+    for (const [code, meaning] of Object.entries(types)) expect(meaning).not.toBe(code);
+  });
+  it("the exterior strobe row reads Exterior Strobe beside Interior Strobe", () => {
+    const names = legendSymbolRows(doc).rows.map((row) => row.name);
+    expect(names).toContain("Exterior Strobe");
+    expect(names).toContain("Interior Strobe");
+    expect(names).not.toContain("Strobe, exterior");
   });
 });

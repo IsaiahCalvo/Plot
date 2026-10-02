@@ -139,7 +139,8 @@ export function legendSymbolRows(host: FrontHost): { rows: LegendSymbol[]; style
     // One plain kind keeps the Block's own name, unless that is only a bare code ("ST"): then the symbol says what it is.
     const named = (key: SymbolKey): string => {
       const parts = parseSymbolKey(key);
-      const plain = keys.size === 1 && parts.id === block.figure && !parts.exterior;
+      // "Exterior Strobe" already says it is outside: not "Strobe, exterior" beside "Interior Strobe".
+      const plain = keys.size === 1 && parts.id === block.figure && (!parts.exterior || /exterior/i.test(row.name));
       if (!plain) return symbolWords(key);
       return row.code && row.name === row.code ? SYMBOL_WORDS[parts.id] : row.name;
     };
@@ -183,14 +184,17 @@ function patternOf(series: Series): string {
 }
 
 export function labeling(host: FrontHost): Labeling | null {
-  const blocks = new Set(legendSymbols(host).map((row) => row.blockId));
+  const rows = legendSymbols(host);
+  const blocks = new Set(rows.map((row) => row.blockId));
+  // The Legend row's plain name ("Speaker"), not the Block's bare code ("SPK SPK", bughunt 2).
+  const rowName = new Map(rows.map((row) => [row.blockId, row.name]));
   const used = host.stencil.blocks.filter((block) => blocks.has(block.id));
   const series = [...new Map(used.map((block) => [block.seriesId, host.stencil.series.find((item) => item.id === block.seriesId)])).values()].filter((item): item is Series => Boolean(item));
   if (series.length === 0) return null;
   const types = new Map<string, string>();
   for (const block of used) {
     const prefix = host.stencil.series.find((item) => item.id === block.seriesId)?.pieces.find((piece) => piece.kind === "text");
-    if (prefix?.kind === "text" && !types.has(prefix.value)) types.set(prefix.value, abbreviationMeaning(prefix.value) || block.name);
+    if (prefix?.kind === "text" && !types.has(prefix.value)) types.set(prefix.value, abbreviationMeaning(prefix.value) || rowName.get(block.id) || block.name);
   }
   return {
     pattern: patternOf(series[0]!),
