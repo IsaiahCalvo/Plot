@@ -39,4 +39,6 @@ export { DOOR_VERKADA_MORTISE, DOOR_VERKADA_NO_REX, DOOR_VERKADA_STRIKE } from "
 export { DOOR_VERKADA_MAGLOCK } from "./presets/door-verkada-maglock.ts";
 export { DOOR_VERKADA_INTERCOM, VERKADA_TD53 } from "./presets/door-verkada-intercom.ts";
 export { VERKADA_READER, controllerTerminations } from "./presets/door-verkada-parts.ts";
+export { AD400_LOCK, DOOR_WIRELESS_PIM, PIM400 } from "./presets/door-wireless-pim.ts";
+export { SENSOR_VAPE_M5, VERKADA_SV23 } from "./presets/sensor-vape.ts";
 export { NET_TYPICALS, NET_J1, NET_J2, NET_J3, NET_W1, NET_W2, NET_W3, NET_W4, NET_U1, NET_U2 } from "./presets/net-index.ts";

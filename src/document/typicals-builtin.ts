@@ -9,6 +9,7 @@ import { CAMERA_N1 } from "./typical-gen/presets/camera-n1.ts";
 import { BUILTIN_AV } from "./typicals-builtin-av.ts";
 import { BUILTIN_VERKADA_DOORS } from "./typicals-builtin-verkada.ts";
 import { BUILTIN_NETWORK } from "./typicals-builtin-network.ts";
+import { BUILTIN_SENSORS } from "./typicals-builtin-sensors.ts";
 
 /**
  * The Typicals Plot ships, like the built-in Blocks: Schneider's Rock Center
@@ -109,7 +110,7 @@ export function builtinTypicalsLibrary(): TypicalsLibrary {
   return {
     kind: TYPICALS_LIBRARY_KIND,
     version: 1,
-    typicals: [BUILTIN_A1, BUILTIN_A2, BUILTIN_A3, BUILTIN_A5, ...BUILTIN_VERKADA_DOORS, BUILTIN_C1, BUILTIN_M4, BUILTIN_N1, ...BUILTIN_AV, ...BUILTIN_NETWORK],
+    typicals: [BUILTIN_A1, BUILTIN_A2, BUILTIN_A3, BUILTIN_A5, ...BUILTIN_VERKADA_DOORS, BUILTIN_C1, BUILTIN_M4, ...BUILTIN_SENSORS, BUILTIN_N1, ...BUILTIN_AV, ...BUILTIN_NETWORK],
     parts: builtinLibraryParts(),
     cableTypes: defaultCableTypes(),
     updatedAt: "",
