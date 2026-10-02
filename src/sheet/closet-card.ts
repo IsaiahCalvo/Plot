@@ -39,10 +39,10 @@ function cardHtml(key: string): string | null {
   return `
     <p class="popover-head">${esc(closet.name)}</p>
     <p class="closet-card-sub">Floor ${closet.floor}. ${count === 1 ? "1 Device homes" : `${count} Devices home`} here.</p>
-    <label class="menu-field"><span>Wall</span><select data-closet-wall aria-label="Wall">${opt("new", wall, "New plywood, Plot lays it out")}${opt("existing", wall, "Existing wall, field verify")}</select></label>
-    <label class="menu-field"><span>Rack</span><select data-closet-rack aria-label="Rack">${opt("auto", rack, "Plot picks: 12U, or 18U if it's full")}${opt("6", rack, "6U wall rack")}${opt("12", rack, "12U wall rack")}${opt("18", rack, "18U wall rack")}${opt("existing", rack, "Existing rack, by others")}</select></label>
-    <label class="menu-field"><span>Switches</span><select data-closet-switches aria-label="Switches">${opt("aruba", maker, "HPE Aruba CX 6100")}${opt("meraki", maker, "Cisco Meraki MS130")}</select></label>
-    <label class="menu-field"><span>Rack, switches, UPS and PDU</span><select data-closet-network aria-label="Who furnishes the network gear">${opt("edc", net, "By EDC")}${opt("others", net, "By others")}</select></label>
+    <label class="menu-field"><span>Wall</span><span class="pp-select"><select data-closet-wall aria-label="Wall">${opt("new", wall, "New plywood, Plot lays it out")}${opt("existing", wall, "Existing wall, field verify")}</select><svg class="pp-caret" viewBox="0 0 12 12" aria-hidden="true"><path d="m3 4.5 3 3 3-3"/></svg></span></label>
+    <label class="menu-field"><span>Rack</span><span class="pp-select"><select data-closet-rack aria-label="Rack">${opt("auto", rack, "Plot picks: 12U, or 18U if it's full")}${opt("6", rack, "6U wall rack")}${opt("12", rack, "12U wall rack")}${opt("18", rack, "18U wall rack")}${opt("existing", rack, "Existing rack, by others")}</select><svg class="pp-caret" viewBox="0 0 12 12" aria-hidden="true"><path d="m3 4.5 3 3 3-3"/></svg></span></label>
+    <label class="menu-field"><span>Switches</span><span class="pp-select"><select data-closet-switches aria-label="Switches">${opt("aruba", maker, "HPE Aruba CX 6100")}${opt("meraki", maker, "Cisco Meraki MS130")}</select><svg class="pp-caret" viewBox="0 0 12 12" aria-hidden="true"><path d="m3 4.5 3 3 3-3"/></svg></span></label>
+    <label class="menu-field"><span>Rack, switches, UPS and PDU</span><span class="pp-select"><select data-closet-network aria-label="Who furnishes the network gear">${opt("edc", net, "By EDC")}${opt("others", net, "By others")}</select><svg class="pp-caret" viewBox="0 0 12 12" aria-hidden="true"><path d="m3 4.5 3 3 3-3"/></svg></span></label>
     ${checks}
     <div class="sheet-add-actions"><button type="button" class="p-btn is-primary" data-closet-done>Done</button></div>`;
 }

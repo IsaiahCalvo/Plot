@@ -50,8 +50,8 @@ export function openAddSheet(anchor: HTMLElement): void {
   card.setAttribute("aria-label", "Add a Sheet");
   card.innerHTML = `
     <p class="popover-head">Add a Sheet</p>
-    <label class="menu-field"><span>Start with</span><select data-add-kind aria-label="Start with"><option value="blank" selected>A blank Sheet</option><option value="diagram">A system diagram</option><option value="lens">A LENS riser</option><option value="paging">A paging riser</option><option value="clock">A clock riser</option></select></label>
-    <label class="menu-field"><span>Section</span><select data-add-section aria-label="Section">${options}</select></label>
+    <label class="menu-field"><span>Start with</span><span class="pp-select"><select data-add-kind aria-label="Start with"><option value="blank" selected>A blank Sheet</option><option value="diagram">A system diagram</option><option value="lens">A LENS riser</option><option value="paging">A paging riser</option><option value="clock">A clock riser</option></select><svg class="pp-caret" viewBox="0 0 12 12" aria-hidden="true"><path d="m3 4.5 3 3 3-3"/></svg></span></label>
+    <label class="menu-field"><span>Section</span><span class="pp-select"><select data-add-section aria-label="Section">${options}</select><svg class="pp-caret" viewBox="0 0 12 12" aria-hidden="true"><path d="m3 4.5 3 3 3-3"/></svg></span></label>
     <label class="menu-field"><span>Floor in the building</span><input data-add-floor type="number" min="1" step="1" inputmode="numeric" value="${nextFloor(doc, start)}" /></label>
     <label class="menu-field"><span>Title</span><input data-add-name type="text" maxlength="120" placeholder="Sheet ${esc(drawingNumber(nextSheetId(doc, start)))}" /></label>
     <p class="sheet-add-error" data-add-error role="alert" hidden></p>

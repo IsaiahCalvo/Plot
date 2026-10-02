@@ -201,6 +201,21 @@ body.is-sheet-dragging * {
   font: var(--weight-regular) var(--text-sm) / var(--lh-sm) var(--font-ui);
 }
 
+/* The panel's select: no native arrow, the Lucide caret at the right, the
+   hairline edge on hover (src/shell/selection-panel.ts selectBox). */
+.sheet-menu .menu-field .pp-select select,
+.sheet-add .menu-field .pp-select select {
+  appearance: none;
+  padding-right: 22px;
+  cursor: pointer;
+}
+
+.sheet-menu .menu-field .pp-select select:hover:not(:disabled),
+.sheet-add .menu-field .pp-select select:hover:not(:disabled),
+.sheet-add .menu-field input:hover {
+  border-color: var(--hairline-strong);
+}
+
 .sheet-add .menu-field input:focus,
 .sheet-menu .menu-field select:focus,
 .sheet-add .menu-field select:focus {

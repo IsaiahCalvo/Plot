@@ -84,7 +84,7 @@ export function openSheetMenu(input: { sheetId: string; x: number; y: number; an
     <div class="menu-rule" role="separator"></div>
     ${menuButton("up", "Move earlier", icon("chev", 14), patching || where.index === 0, keyText("sheet-earlier"))}
     ${menuButton("down", "Move later", icon("chev", 14), patching || where.index >= where.count - 1, keyText("sheet-later"))}
-    <label class="menu-field"><span>Section</span><select data-sheet-section ${patching ? "disabled" : ""} aria-label="Move to Section">${sections}</select></label>
+    <label class="menu-field"><span>Section</span><span class="pp-select"><select data-sheet-section ${patching ? "disabled" : ""} aria-label="Move to Section">${sections}</select><svg class="pp-caret" viewBox="0 0 12 12" aria-hidden="true"><path d="m3 4.5 3 3 3-3"/></svg></span></label>
     <label class="menu-field"><span>Floor in the building</span><input data-sheet-floor type="number" min="1" step="1" inputmode="numeric" value="${sheet.buildingFloor}" ${patching ? "disabled" : ""} /></label>
     <div class="menu-rule" role="separator"></div>
     ${menuButton("delete", patching ? "Take the Patching Schedule off the Sheets…" : "Delete…", icon("trash", 14), false, keyText("delete"))}`;
