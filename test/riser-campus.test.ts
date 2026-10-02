@@ -54,7 +54,8 @@ describe("a campus linked by fiber", () => {
     const bytes = await renderIssuePdf(doc);
     const raw = Buffer.from(bytes).toString("latin1");
     expect(inspectIssuePdf(bytes).pageCount).toBeGreaterThanOrEqual(5);
-    expect(raw).toContain("(To Cameras \\(Typ. of 3\\): C-1-01 thru C-1-03) Tj");
+    expect(raw).toContain("(To Cameras \\(Typ. of 3\\):) Tj");
+    expect(raw).toContain("(C-1-01 thru C-1-03) Tj");
     expect(raw).toContain("(Backbone cables between closets) Tj");
   });
 });
@@ -68,6 +69,9 @@ describe("a tall building splits bottom up", () => {
     const first = riserItemsForSheet(doc, sheets[0]!);
     const floors = first.filter((item) => item.kind === "text" && /^\d+\w\w Floor$/.test(item.text)).map((item) => (item as { text: string }).text);
     expect(floors.at(-1)).toBe("1st Floor");
-    expect(first.some((item) => item.kind === "text" && /^To \d+\w\w Floor \(See C02 for Continuation\)$/.test(item.text))).toBe(true);
+    // Schneider's note over the run that goes on up: "To 7th Floor / (See C02 / for Continuation)".
+    const words = first.flatMap((item) => (item.kind === "text" ? [item.text] : []));
+    const at = words.findIndex((one) => /^To \d+\w\w Floor$/.test(one));
+    expect(words.slice(at, at + 3)).toEqual([expect.stringMatching(/^To 7th Floor$/), "(See C02", "for Continuation)"]);
   });
 });

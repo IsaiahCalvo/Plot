@@ -62,7 +62,7 @@ describe("a K-12 school with one MDF and two IDFs", () => {
     const items = riserItemsForSheet(base, riserSheets(base)[0]!);
     const traced = items.filter((item) => item.trace?.kind === "backbone").map((item) => item.trace);
     expect(new Set(traced.map((trace) => (trace as { id: string }).id))).toEqual(new Set(plan.backbones.map((item) => item.id)));
-    expect(items.some((item) => item.kind === "text" && item.text === "(1) N1")).toBe(true);
+    expect(items.some((item) => item.kind === "text" && item.text === "Backbone: (1) N1")).toBe(true);
   });
 
   it("follows a floor rule, then a Device override, and clears the override", () => {

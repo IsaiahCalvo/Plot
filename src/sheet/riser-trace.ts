@@ -50,7 +50,7 @@ export function describeTrace(document: PlotDocument, attr: string, value: strin
     const devices = document.devices.filter((device) => group.deviceIds.includes(device.id));
     const closet = findCloset(plan, group.closetId);
     const sheets = [...new Set(devices.flatMap((device) => (device.placement.kind === "placed" ? [drawingNumber(device.placement.sheetId)] : [])))];
-    return `${tagRange(devices)}: ${group.cableText} to ${closet ? closetLabel(closet) : "its closet"}${sheets.length ? `, on ${sheets.join(", ")}` : ""}. Double-click to select them.`;
+    return `${tagRange(devices)}: ${group.missing ? "no cable set" : group.cableText} to ${closet ? closetLabel(closet) : "its closet"}${sheets.length ? `, on ${sheets.join(", ")}` : ""}. Double-click to select them. Drag the label to move it.`;
   }
   if (attr === "data-riser-backbone") {
     const backbone = plan.backbones.find((item) => item.id === value);
@@ -62,9 +62,73 @@ export function describeTrace(document: PlotDocument, attr: string, value: strin
   return closet ? `${closetLabel(closet)}. Double-click to edit it.` : "";
 }
 
+/**
+ * Dragging a group's label moves it on the riser (one undo step), so he can
+ * clear a crowded spot. The label's lines move together; the branch keeps
+ * its tick and stretches to meet the label.
+ */
+let drag: { key: string; svg: SVGSVGElement; x: number; y: number; dx: number; dy: number; moved: boolean; pointer: number } | null = null;
+let justDragged = false;
+
+function svgDelta(svg: SVGSVGElement, dxPx: number, dyPx: number): { dx: number; dy: number } {
+  const m = svg.getScreenCTM();
+  return m ? { dx: dxPx / m.a, dy: dyPx / m.d } : { dx: 0, dy: 0 };
+}
+
+function labelsOf(key: string): SVGTextElement[] {
+  return [...document.querySelectorAll<SVGTextElement>(`.riser-sheet text[data-riser-label="${CSS.escape(key)}"]`)];
+}
+
+function onLabelDown(event: PointerEvent): void {
+  const el = event.target instanceof Element ? event.target.closest<SVGTextElement>(".riser-sheet text[data-riser-label]") : null;
+  const svg = el?.closest<SVGSVGElement>("svg.riser-sheet");
+  if (!el || !svg || event.button !== 0 || !current) return;
+  drag = { key: el.dataset.riserLabel ?? "", svg, x: event.clientX, y: event.clientY, dx: 0, dy: 0, moved: false, pointer: event.pointerId };
+}
+
+function onLabelMove(event: PointerEvent): void {
+  if (!drag || event.pointerId !== drag.pointer) return;
+  if (!drag.moved && Math.hypot(event.clientX - drag.x, event.clientY - drag.y) < 4) return;
+  drag.moved = true;
+  event.preventDefault();
+  event.stopPropagation();
+  const { dx, dy } = svgDelta(drag.svg, event.clientX - drag.x, event.clientY - drag.y);
+  drag.dx = dx;
+  drag.dy = dy;
+  for (const el of labelsOf(drag.key)) el.setAttribute("transform", `translate(${dx} ${dy})`);
+}
+
+function onLabelUp(event: PointerEvent): void {
+  if (!drag || event.pointerId !== drag.pointer) return;
+  const done = drag;
+  drag = null;
+  if (!done.moved || !current) return;
+  event.preventDefault();
+  event.stopPropagation();
+  justDragged = true;
+  setTimeout(() => (justDragged = false), 0);
+  const was = current.riser?.labelOffsets?.[done.key] ?? { dxIn: 0, dyIn: 0 };
+  const said = panelAction.peek()?.({ type: "moveRiserLabel", key: done.key, dxIn: was.dxIn + done.dx, dyIn: was.dyIn + done.dy }, "Label moved");
+  if (typeof said === "string" && said) {
+    for (const el of labelsOf(done.key)) el.removeAttribute("transform");
+    editHost.peek()?.say(said);
+  }
+}
+
 export function bindRiserTrace(): void {
   document.addEventListener("pointerover", (event) => light(traced(event.target)));
+  document.addEventListener("pointerdown", onLabelDown, true);
+  document.addEventListener("pointermove", onLabelMove, true);
+  document.addEventListener("pointerup", onLabelUp, true);
+  document.addEventListener("pointercancel", () => {
+    if (drag) for (const el of labelsOf(drag.key)) el.removeAttribute("transform");
+    drag = null;
+  }, true);
   document.addEventListener("click", (event) => {
+    if (justDragged) {
+      event.stopPropagation();
+      return;
+    }
     const hit = traced(event.target);
     if (!hit || !current) return;
     event.stopPropagation();

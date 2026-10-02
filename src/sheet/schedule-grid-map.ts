@@ -40,6 +40,8 @@ export type GridColumnKey =
   | "heading"
   | "purpose"
   | "reach"
+  /** Patching: the home closet a row sits under, on a job with two or more closets. */
+  | "closet"
   /** A column of a schedule read off the model, by its place. */
   | `set-${number}`;
 
@@ -144,6 +146,8 @@ const PATCHING_COLUMNS: readonly GridColumn[] = [
   TYPICAL,
 ];
 
+const PATCHING_CLOSET_COLUMN: GridColumn = { key: "closet", title: "Closet", readOnly: true, width: 100 };
+
 export function gridColumns(kind: OpenScheduleKind, document?: PlotDocument): readonly GridColumn[] {
   if (isReadOnlyScheduleKind(kind)) return document ? setGridOf(document, kind).columns : [];
   return kind === "patching" ? PATCHING_COLUMNS : kind === "camera" ? CAMERA_COLUMNS : DOOR_COLUMNS;
@@ -210,9 +214,11 @@ export function gridViewOf(shown: PlotDocument, kind: OpenScheduleKind): GridVie
   const typicalSource = ["", ...[...shown.typicals].sort(compareTypicals).map(typicalCode), "TBD"];
   if (kind === "patching") {
     const rows = patchingRowsOf(document);
+    // Two or more closets: rows come grouped by home closet, and a Closet column leads, as Floor leads the Cable Schedule.
+    const shownColumns = rows.some((row) => row.closet) ? [PATCHING_CLOSET_COLUMN, ...columns] : columns;
     const cell = (row: (typeof rows)[number], key: GridColumnKey): string =>
       link(row.deviceId, key) ?? (key === "location" ? row.room : key === "sheet" ? row.sheet : String(row[key as keyof typeof row] ?? ""));
-    return { kind, columns, ids: rows.map((row) => row.deviceId), cells: rows.map((row) => columns.map((column) => cell(row, column.key))), autoLocation, overridden, typicalSource };
+    return { kind, columns: shownColumns, ids: rows.map((row) => row.deviceId), cells: rows.map((row) => shownColumns.map((column) => cell(row, column.key))), autoLocation, overridden, typicalSource };
   }
   const rows = scheduleRowsOf(document, kind);
   const byDevice = new Map(document.devices.map((device) => [device.id, device]));

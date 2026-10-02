@@ -1,6 +1,5 @@
 import type { Point } from "../document/geom.ts";
 import {
-  DEFAULT_CLOSET,
   DEFAULT_CONDUIT_SIZE,
   DEFAULT_JHOOK_SPACING_FT,
   DEFAULT_TRAY_SIZE,
@@ -31,7 +30,8 @@ export const pathwayDraft: {
   spacingFt: number;
 } = {
   kind: "homeRun",
-  closet: DEFAULT_CLOSET,
+  /** Blank: each home run goes to its Devices' home closet (IDF-1 on a job with no closets). */
+  closet: "",
   conduitSize: DEFAULT_CONDUIT_SIZE,
   traySize: DEFAULT_TRAY_SIZE,
   spacingFt: DEFAULT_JHOOK_SPACING_FT,
@@ -40,7 +40,7 @@ export const pathwayDraft: {
 /** The fields the next Pathway is drawn with. */
 export function draftFields(): { kind: PathwayKind; size?: string; toLabel?: string; spacingFt?: number } {
   const kind = pathwayDraft.kind;
-  if (kind === "homeRun") return { kind, toLabel: pathwayDraft.closet };
+  if (kind === "homeRun") return pathwayDraft.closet ? { kind, toLabel: pathwayDraft.closet } : { kind };
   if (kind === "conduit") return { kind, size: pathwayDraft.conduitSize };
   if (kind === "tray") return { kind, size: pathwayDraft.traySize };
   return { kind, spacingFt: pathwayDraft.spacingFt };
@@ -69,10 +69,10 @@ function esc(value: string): string {
   return value.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll('"', "&quot;");
 }
 
-function pill(label: string, attr: string, value: string, unit: string, numeric = false): string {
+function pill(label: string, attr: string, value: string, unit: string, numeric = false, placeholder = ""): string {
   const mode = numeric ? `inputmode="decimal"` : "";
   const tail = unit ? `<span class="arg-unit">${esc(unit)}</span>` : "";
-  return `<label class="arg-pill"><span class="arg-label">${esc(label)}</span><input ${attr} ${mode} autocomplete="off" spellcheck="false" value="${esc(value)}" data-was="${esc(value)}" />${tail}</label>`;
+  return `<label class="arg-pill"><span class="arg-label">${esc(label)}</span><input ${attr} ${mode} autocomplete="off" spellcheck="false" placeholder="${esc(placeholder)}" value="${esc(value)}" data-was="${esc(value)}" />${tail}</label>`;
 }
 
 /** The args card for Pathway, or null for every other tool. */
@@ -81,7 +81,7 @@ export function pathwayArgsCardHtml(tool: DeskTool): string | null {
   const kind = pathwayDraft.kind;
   const field =
     kind === "homeRun"
-      ? pill("To", "data-pathway-closet", pathwayDraft.closet, "")
+      ? pill("To", "data-pathway-closet", pathwayDraft.closet, "", false, "Home closet")
       : kind === "conduit"
         ? pill("Size", "data-pathway-size", pathwayDraft.conduitSize, "")
         : kind === "tray"
@@ -111,7 +111,7 @@ function readField(field: HTMLInputElement): void {
   if (field.value.trim() === (field.dataset.was ?? "").trim()) return;
   const text = field.value.trim().slice(0, 40);
   if (field.dataset.pathwayCloset !== undefined) {
-    if (!text) return refuse(field);
+    // Blank goes back to each Device's home closet.
     pathwayDraft.closet = text;
   } else if (field.dataset.pathwaySize !== undefined) {
     if (!text) return refuse(field);

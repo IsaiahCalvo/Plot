@@ -299,29 +299,16 @@
   fill: var(--paper);
 }
 
+/* Pen widths and dashes come from each item (Schneider's 0.25 pt lines, 0.72 pt closet boxes). */
 .riser-sheet .rs-line,
-.riser-sheet .rs-box {
+.riser-sheet .rs-box,
+.riser-sheet .rs-tick {
   fill: none;
   stroke: var(--paper-ink);
-  stroke-width: 0.012;
-}
-
-.riser-sheet .rs-line.is-heavy {
-  stroke-width: 0.025;
 }
 
 .riser-sheet .rs-box {
   fill: var(--paper);
-}
-
-.riser-sheet .rs-box.is-dashed {
-  stroke-dasharray: 0.08 0.06;
-}
-
-.riser-sheet .rs-tick {
-  fill: var(--paper);
-  stroke: var(--paper-ink);
-  stroke-width: 0.012;
 }
 
 .riser-sheet .rs-text {
@@ -333,6 +320,15 @@
   font-weight: 700;
 }
 
+.riser-sheet .rs-text.is-italic {
+  font-style: italic;
+}
+
+/* A group label he can drag to clear room on the riser. */
+.riser-sheet text[data-riser-label] {
+  cursor: move;
+}
+
 .riser-sheet [data-riser-group],
 .riser-sheet [data-riser-backbone] {
   pointer-events: visiblePainted;
@@ -340,7 +336,9 @@
 }
 
 .riser-sheet line[data-riser-group],
-.riser-sheet line[data-riser-backbone] {
+.riser-sheet line[data-riser-backbone],
+.riser-sheet path[data-riser-group],
+.riser-sheet path[data-riser-backbone] {
   pointer-events: stroke;
   stroke-linecap: round;
 }
@@ -349,9 +347,10 @@
   stroke: var(--accent);
 }
 
-.riser-sheet text.is-traced,
-.riser-sheet ellipse.is-traced {
+/* Text takes the accent as fill only: a stroke on text would use SVG's 1-inch default here. */
+.riser-sheet text.is-traced {
   fill: var(--accent);
+  stroke: none;
 }
 
 .underlay-host {

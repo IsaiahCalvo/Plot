@@ -1,0 +1,119 @@
+[
+ {
+  "check": "one-closet-no-riser",
+  "ok": true,
+  "tabs": [
+   "B1",
+   "B2",
+   "B3",
+   "B4",
+   "G1",
+   "H1",
+   "H2",
+   "H3",
+   "L1",
+   "O1"
+  ]
+ },
+ {
+  "check": "two-closets-riser",
+  "ok": true,
+  "tabs": [
+   "B1",
+   "B2",
+   "B3",
+   "B4",
+   "C1",
+   "G1",
+   "H1",
+   "H2",
+   "H3",
+   "L1",
+   "O1"
+  ]
+ },
+ {
+  "check": "blank-name-refused",
+  "ok": true,
+  "errors": [
+   "Type a closet name, like MDF or IDF 2."
+  ]
+ },
+ {
+  "check": "duplicate-name-refused",
+  "ok": true,
+  "errors": [
+   "This job already has a closet named MDF."
+  ]
+ },
+ {
+  "check": "backbone-cables-edit",
+  "ok": true,
+  "bb": "N1,(2)A4"
+ },
+ {
+  "check": "bad-cable-refused",
+  "ok": true,
+  "errors": [
+   "Cable Z9 is not in this Project's Cable Types."
+  ]
+ },
+ {
+  "check": "override-shown",
+  "ok": true
+ },
+ {
+  "check": "label-dragged",
+  "ok": true,
+  "startBox": {
+   "x": 463.7709045410156,
+   "y": 216.6636199951172,
+   "width": 36.5947265625,
+   "height": 4
+  },
+  "movedBox": {
+   "x": 429.7637634277344,
+   "y": 234.65802001953125,
+   "width": 36.594757080078125,
+   "height": 4
+  }
+ },
+ {
+  "check": "hover-traces",
+  "ok": true
+ },
+ {
+  "check": "click-says-run",
+  "ok": true,
+  "said": "C-3-02: (2) A1 to IDF 2 (2-14), on B04. Double-click to select them. Drag the label to move it."
+ },
+ {
+  "check": "dblclick-opens-plan",
+  "ok": true,
+  "sel": "B4"
+ },
+ {
+  "check": "saved-after-reload",
+  "ok": true,
+  "saved": [
+   "MDF",
+   "IDF 2"
+  ]
+ },
+ {
+  "check": "label-kept-after-reload",
+  "ok": true
+ },
+ {
+  "check": "labels-put-back",
+  "ok": true
+ },
+ {
+  "check": "phone-no-side-scroll",
+  "ok": true
+ },
+ {
+  "check": "phone-shows-riser",
+  "ok": true
+ }
+]

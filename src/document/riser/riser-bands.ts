@@ -1,132 +1,161 @@
 import { sameBuilding } from "../closets.ts";
-import { LINE_IN, RISER_SMALL_PT, textWidth, wrapLabel } from "./riser-items.ts";
+import { U } from "./riser-geom.ts";
+import { textWidth, wrapLabel } from "./riser-items.ts";
 import type { RiserClosetInfo, RiserGroup, RiserModel } from "./riser-model.ts";
 
 /**
- * Floor bands (Schneider's anatomy): one full-width band per floor, highest
- * at the top, its height set by what it holds. Closets sit in three slots
- * across the middle; the hub (the Closet most backbones run to) takes the
- * middle slot and the others alternate left and right.
+ * Floor bands, Schneider's anatomy, in u (riser-geom.ts). A band per floor,
+ * highest at the top. Across the band sit columns, one per closet that shares
+ * the floor (Galaxy's West and East, Rock Center's two Tele Rooms). A closet
+ * keeps its column on every floor, so its trunks run straight up and down,
+ * and every group is drawn in its home closet's column. Lines never cross a
+ * box: each column owns its own strip of the Sheet.
  */
 
-export type Geometry = {
-  readonly w: number;
-  readonly textEnd: number;
-  readonly branchStart: number;
-  readonly leftTrunk: number;
-  readonly rightTrunk: number;
-  readonly trunkStep: number;
-  readonly slotX: readonly [number, number, number];
+export type ColumnGeom = {
+  readonly x0: number;
+  readonly f: number;
+  readonly labelRight: number;
+  readonly tickLeft: number;
+  readonly trunkLeft: number;
+  readonly boxX: number;
   readonly boxW: number;
-  readonly rightBranchEnd: number;
-  readonly rightText: number;
+  readonly trunkRight: number;
+  readonly tickRight: number;
+  readonly labelLeft: number;
+  readonly end: number;
 };
 
-export function geometryFor(w: number): Geometry {
-  const k = w / 32.6;
+export type GroupRow = { readonly group: RiserGroup; readonly lines: readonly string[]; readonly h: number };
+export type StackItem = { readonly lines: readonly string[]; readonly side: string; readonly w: number; readonly h: number };
+export type ClosetBox = { readonly info: RiserClosetInfo; readonly stack: readonly StackItem[]; readonly w: number; readonly h: number };
+export type BandColumn = { readonly left: readonly GroupRow[]; readonly right: readonly GroupRow[]; readonly box: ClosetBox | null };
+export type Band = { readonly building: string; readonly floor: number; readonly cols: readonly BandColumn[]; readonly h: number };
+export type BuildingLayout = { readonly columns: readonly ColumnGeom[]; readonly columnOf: ReadonlyMap<string, number>; readonly bands: readonly Band[] };
+
+/** Text width in u at the riser's 5 pt. */
+export function widthU(value: string, bold = false): number {
+  return textWidth(value, U.textPt, bold) * 72;
+}
+
+/** "SW (by others)" as two lines; "PP (C6)" as "PP" with its cable code beside it. */
+export function stackItem(content: string): StackItem {
+  const match = /^(.*?)\s*\(([^)]*)\)\s*$/.exec(content.trim());
+  const name = (match?.[1] ?? content).trim();
+  const inner = match?.[2]?.trim() ?? "";
+  const code = /^[A-Z]{1,2}\d{1,2}[A-Z]?$/.test(inner);
+  const lines = inner && !code ? [name, `(${inner.toLowerCase() === "by others" ? "by others" : inner})`] : [name];
+  const w = Math.max(U.itemW, ...lines.map((one) => widthU(one) + 2));
+  return { lines, side: code ? inner : "", w, h: Math.max(U.itemH, lines.length * U.linePitch + 6) };
+}
+
+function stackWidth(stack: readonly StackItem[]): number {
+  return Math.max(U.itemW, ...stack.map((item) => item.w + (item.side ? widthU(item.side) + 2 : 0)));
+}
+
+/** How far into the box the head-end column starts. */
+export function headOffset(stack: readonly StackItem[], f: number): number {
+  return Math.max(U.headX * f, U.stackX * f + stackWidth(stack) + 34);
+}
+
+export function closetBoxSize(info: RiserClosetInfo, f: number): { w: number; h: number; stack: StackItem[] } {
+  const stack = info.closet.contents.map(stackItem);
+  const heads = info.headEnd.length;
+  const top = heads > 0 ? U.stackTopHead : U.stackTop;
+  const stackH = stack.reduce((sum, item, index) => sum + item.h + (index > 0 ? U.stackGap : 0), 0);
+  const headW = Math.max(U.itemW, ...info.headEnd.map((item) => widthU(item.name) + 6));
+  const inner = heads > 0 ? headOffset(stack, f) + headW + 12 : U.stackX * f + stackWidth(stack) + 20;
+  const h = Math.max(top + stackH, heads > 0 ? U.headTop + (heads - 1) * U.headPitch + U.headH : 0) + U.closetPad;
+  return { w: inner, h: Math.max(h, U.closetMinH), stack };
+}
+
+/** Each closet's column: on its floor, closets take columns in the job's order, the main closet first. */
+export function closetColumns(model: RiserModel, building: string): { columnOf: Map<string, number>; count: number } {
+  const here = model.closets.filter((info) => sameBuilding(info.closet.building, building));
+  const columnOf = new Map<string, number>();
+  let count = 1;
+  for (const floor of new Set(here.map((info) => info.closet.buildingFloor))) {
+    const mates = here.filter((info) => info.closet.buildingFloor === floor).sort((a, b) => Number(b.main) - Number(a.main));
+    mates.forEach((info, index) => columnOf.set(info.closet.id, index));
+    count = Math.max(count, mates.length);
+  }
+  return { columnOf, count };
+}
+
+/** A column with access groups spans C01's full 700 u; one without stops after its box. */
+const SPAN_NO_RIGHT = 470;
+
+function columnGeom(x: number, colW: number, span: number, f: number, boxW: number): ColumnGeom {
+  const x0 = x + (colW - span * f) / 2;
+  const c = U.col;
+  const boxX = x0 + c.boxX * f;
+  // Room past the box for the backbone lane (12 u) and the access feed's tick and count before the trunk.
+  const trunkRight = Math.max(x0 + c.trunkRight * f, boxX + boxW + 52);
   return {
-    w,
-    textEnd: 8.4 * k,
-    branchStart: 8.5 * k,
-    leftTrunk: 10.6 * k,
-    rightTrunk: 22 * k,
-    trunkStep: 0.25,
-    slotX: [11.2 * k, 14.9 * k, 18.6 * k],
-    boxW: 2.8 * k,
-    rightBranchEnd: 24.2 * k,
-    rightText: 24.3 * k,
+    x0,
+    f,
+    labelRight: x0 + c.labelRight * f,
+    tickLeft: x0 + c.tickLeft * f,
+    trunkLeft: x0 + c.trunkLeft * f,
+    boxX,
+    boxW,
+    trunkRight,
+    tickRight: trunkRight + (c.tickRight - c.trunkRight),
+    labelLeft: trunkRight + (c.labelLeft - c.trunkRight) * Math.max(f, 0.75),
+    end: x + colW,
   };
 }
 
-export type GroupRow = { readonly group: RiserGroup; readonly lines: readonly string[]; readonly h: number };
-export type ClosetBox = { readonly info: RiserClosetInfo; readonly slot: 0 | 1 | 2; readonly rows: readonly (readonly string[])[]; readonly h: number };
-export type Band = {
-  readonly building: string;
-  readonly floor: number;
-  readonly left: readonly GroupRow[];
-  readonly right: readonly GroupRow[];
-  readonly closets: readonly ClosetBox[];
-  readonly h: number;
-};
-
-const ROW_GAP = 0.16;
-const BAND_TOP = 0.3;
-const BAND_FOOT = 0.38;
-const ITEM_H = 0.26;
-const BOX_HEAD = 0.36;
-
-function rows(groups: readonly RiserGroup[], widthIn: number): GroupRow[] {
+function rows(groups: readonly RiserGroup[], widthUnits: number): GroupRow[] {
   return groups.map((group) => {
-    const lines = wrapLabel(group.label, widthIn);
-    return { group, lines, h: lines.length * LINE_IN + ROW_GAP };
+    const lines = [...wrapLabel(group.head, widthUnits / 72, U.textPt), ...wrapLabel(group.tags, widthUnits / 72, U.textPt)];
+    return { group, lines, h: lines.length * U.linePitch + U.rowGap };
   });
 }
 
-/** The labeled parts inside a Closet box, packed into rows that fit its width. */
-function packContents(items: readonly string[], widthIn: number): string[][] {
-  const out: string[][] = [];
-  let row: string[] = [];
-  let used = 0;
-  for (const item of items) {
-    const w = textWidth(item, RISER_SMALL_PT) + 0.2;
-    if (row.length > 0 && used + w > widthIn) {
-      out.push(row);
-      row = [];
-      used = 0;
-    }
-    row.push(item);
-    used += w + 0.08;
-  }
-  if (row.length > 0) out.push(row);
-  return out;
-}
-
-export function closetBoxHeight(rowCount: number): number {
-  return BOX_HEAD + rowCount * (ITEM_H + 0.08) + 0.1;
-}
-
-/** Hub in the middle; the rest alternate left and right, low floors first. */
-export function closetSlots(model: RiserModel, building: string): Map<string, 0 | 1 | 2> {
-  const here = model.closets.filter((info) => sameBuilding(info.closet.building, building));
-  const incoming = (id: string): number => model.backbones.filter((item) => item.toClosetId === id).length;
-  const hub = [...here].sort((a, b) => incoming(b.closet.id) - incoming(a.closet.id) || Number(b.main) - Number(a.main) || a.closet.buildingFloor - b.closet.buildingFloor)[0];
-  const slots = new Map<string, 0 | 1 | 2>();
-  let next: 0 | 2 = 0;
-  for (const info of [...here].sort((a, b) => a.closet.buildingFloor - b.closet.buildingFloor)) {
-    if (info === hub) slots.set(info.closet.id, 1);
-    else {
-      slots.set(info.closet.id, next);
-      next = next === 0 ? 2 : 0;
-    }
-  }
-  return slots;
-}
-
-export function buildBands(model: RiserModel, building: string, g: Geometry): Band[] {
+export function buildingLayout(model: RiserModel, building: string, widthUnits: number): BuildingLayout {
   const entry = model.buildings.find((item) => sameBuilding(item.name, building));
-  if (!entry) return [];
-  const slots = closetSlots(model, building);
-  return entry.floors.map((floor): Band => {
-    const groups = model.groups.filter((group) => sameBuilding(group.building, building) && group.floor === floor);
-    const left = rows(groups.filter((group) => group.side === "left"), g.textEnd - 0.4);
-    const right = rows(groups.filter((group) => group.side === "right"), g.w - 0.4 - g.rightText);
-    const closets = model.closets
-      .filter((info) => sameBuilding(info.closet.building, building) && info.closet.buildingFloor === floor)
-      .map((info): ClosetBox => {
-        const packed = packContents([...info.closet.contents, ...info.headEnd], g.boxW - 0.2);
-        return { info, slot: slots.get(info.closet.id) ?? 0, rows: packed, h: closetBoxHeight(packed.length) };
-      });
-    const stack = ([0, 1, 2] as const).map((slot) => closets.filter((box) => box.slot === slot).reduce((sum, box) => sum + box.h + 0.25, 0));
-    const body = Math.max(
-      left.reduce((sum, row) => sum + row.h, 0),
-      right.reduce((sum, row) => sum + row.h, 0),
-      ...stack,
-      0.5,
-    );
-    return { building, floor, left, right, closets, h: BAND_TOP + body + BAND_FOOT };
+  if (!entry) return { columns: [], columnOf: new Map(), bands: [] };
+  const { columnOf, count } = closetColumns(model, building);
+  const here = model.closets.filter((info) => sameBuilding(info.closet.building, building));
+  const inCol = (col: number) => here.filter((info) => (columnOf.get(info.closet.id) ?? 0) === col);
+  const spans = Array.from({ length: count }, (_, col) => {
+    const ids = new Set(inCol(col).map((info) => info.closet.id));
+    const right = model.groups.some((group) => group.side === "right" && ids.has(group.closetId)) || inCol(col).some((info) => info.headEnd.length > 0);
+    return right || count === 1 ? U.col.span : SPAN_NO_RIGHT;
   });
+  const total = spans.reduce((sum, span) => sum + span, 0);
+  const f = Math.min(widthUnits / total, 1.35);
+  let x = 0;
+  const columns = spans.map((span, col) => {
+    const colW = (span / total) * widthUnits;
+    // A column with no access side takes C01's narrower second closet (127 u), and always stops 40 u short of its edge.
+    const least = spans[col] === SPAN_NO_RIGHT ? 127 : U.col.boxW;
+    const room = colW - (columnGeom(x, colW, spans[col]!, f, 0).boxX - x) - 40;
+    const boxW = Math.min(Math.max(least, ...inCol(col).map((info) => closetBoxSize(info, f).w)), Math.max(room, least));
+    const geom = columnGeom(x, colW, span, f, boxW);
+    x += colW;
+    return geom;
+  });
+  const bands = entry.floors.map((floor): Band => {
+    const cols = columns.map((geom, col): BandColumn => {
+      const groups = model.groups.filter((group) => sameBuilding(group.building, building) && group.floor === floor && (columnOf.get(group.closetId) ?? 0) === col);
+      const info = here.find((one) => one.closet.buildingFloor === floor && (columnOf.get(one.closet.id) ?? 0) === col);
+      const size = info ? closetBoxSize(info, geom.f) : null;
+      return {
+        left: rows(groups.filter((group) => group.side === "left"), geom.labelRight - geom.x0 - 8),
+        right: rows(groups.filter((group) => group.side === "right"), geom.end - geom.labelLeft - 8),
+        box: info && size ? { info, stack: size.stack, w: geom.boxW, h: size.h } : null,
+      };
+    });
+    const need = cols.map((col) =>
+      Math.max(
+        U.rowHead + col.left.reduce((sum, row) => sum + row.h, 0) + U.rowFoot,
+        U.rowHead + col.right.reduce((sum, row) => sum + row.h, 0) + U.rowFoot,
+        col.box ? U.closetTop + col.box.h + 27 : 0,
+      ),
+    );
+    return { building, floor, cols, h: Math.max(U.bandMin, ...need) };
+  });
+  return { columns, columnOf, bands };
 }
-
-export const BAND_TOP_IN = BAND_TOP;
-export const ITEM_H_IN = ITEM_H;
-export const BOX_HEAD_IN = BOX_HEAD;

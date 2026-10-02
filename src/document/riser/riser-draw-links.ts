@@ -1,87 +1,196 @@
 import { sameBuilding } from "../closets.ts";
-import { cableRun, line, RISER_SMALL_PT, text, type RiserItem } from "./riser-items.ts";
-import type { RiserGroup } from "./riser-model.ts";
-import { FOOT_IN, HEADER_IN, type RiserPage } from "./riser-pages.ts";
+import { widthU } from "./riser-bands.ts";
+import { codeLabel } from "./riser-box.ts";
+import { drawBackbones, type EdgeNote } from "./riser-draw-backbones.ts";
+import type { BuildingPage, DrawInput, Placed, PlacedRow } from "./riser-draw.ts";
+import { U, type Units } from "./riser-geom.ts";
+import { line, roundedPath, text, type RiserItem, type RiserTrace } from "./riser-items.ts";
+import type { RiserPage } from "./riser-pages.ts";
 import { cableCountText, floorName } from "./riser-words.ts";
-import { drawBackbones } from "./riser-draw-backbones.ts";
-import type { DrawInput } from "./riser-draw.ts";
 
 /**
- * The cables on a building Sheet: each group's branch to its home Closet's
- * trunk, each trunk's feed into its Closet with the bundle count, and the
- * backbone cables between Closets. A run whose other end is on another Sheet
- * goes to the Sheet's edge, and the edge says which Sheet it continues on.
+ * The cables on a building Sheet, C01's way. Each group's branch runs from a
+ * slash at its label, through its coded tick, and bends into its home
+ * closet's trunk; the trunk runs to the closet's feed, which carries the
+ * bundle count into the box. A trunk whose closet is on another Sheet runs to
+ * the Sheet's edge, with "To 5th Floor (See C02 for Continuation)" over it.
  */
 
-export type Spot = { readonly id: string; readonly x: number; readonly y: number; readonly w: number; readonly h: number };
-export type Placed = {
-  readonly closets: Map<string, Spot>;
-  readonly groups: Map<string, { readonly y: number; readonly group: RiserGroup }>;
-  readonly floors: readonly number[];
-};
-
-export const topEdge = (): number => HEADER_IN + 0.02;
-export const bottomEdge = (h: number): number => h - FOOT_IN;
+export const TOP_EDGE_U = 22.7;
 
 /** The page index holding a floor of a building, or -1. */
 export function pageOfFloor(pages: readonly RiserPage[], building: string, floor: number): number {
   return pages.findIndex((page) => page.kind === "building" && sameBuilding(page.building, building) && page.bands.some((band) => band.floor === floor));
 }
 
-export function drawLinks(input: DrawInput, page: Extract<RiserPage, { kind: "building" }>, placed: Placed): { items: RiserItem[]; codes: Set<string> } {
-  const { model, g, h } = input;
-  const out: RiserItem[] = [];
-  const codes = new Set<string>();
-  const high = Math.max(...placed.floors);
-  const low = Math.min(...placed.floors);
-  const onPage = [...placed.groups.values()].map((item) => item.group);
-  for (const side of ["left", "right"] as const) {
-    // A trunk per Closet that has this side's groups here, or sits here and has them elsewhere.
-    const homes = model.closets.filter((info) =>
-      onPage.some((group) => group.side === side && group.closetId === info.closet.id) ||
-      (placed.closets.has(info.closet.id) && info.bundles[side].length > 0),
-    );
-    homes.forEach((info, index) => {
-      const x = side === "left" ? g.leftTrunk - index * g.trunkStep : g.rightTrunk + index * g.trunkStep;
-      const trace = { kind: "closet", id: info.closet.id } as const;
-      const ys: number[] = [];
-      for (const { y, group } of placed.groups.values()) {
-        if (group.side !== side || group.closetId !== info.closet.id) continue;
-        const from = side === "left" ? g.branchStart : g.rightBranchEnd;
-        out.push(...cableRun([[from, y], [x, y]], group.cableText, { kind: "group", key: group.key }));
-        group.cables.forEach((item) => codes.add(item.cableTypeId));
-        ys.push(y);
-      }
-      const spot = placed.closets.get(info.closet.id);
-      if (spot) {
-        const fy = spot.y + 0.3;
-        const edge = side === "left" ? spot.x : spot.x + spot.w;
-        out.push(...cableRun([[edge, fy], [x, fy]], cableCountText(info.bundles[side], input.cableTypes), trace));
-        ys.push(fy);
-      }
-      // Runs that continue on another Sheet of this building go to the edge.
-      const mine = model.groups.filter((group) => group.side === side && group.closetId === info.closet.id && sameBuilding(group.building, page.building));
-      const closetFloor = info.closet.buildingFloor;
-      const offAbove = mine.some((group) => group.floor > high) || (!spot && closetFloor > high);
-      const offBelow = mine.some((group) => group.floor < low) || (!spot && closetFloor < low);
-      if (offAbove) ys.push(topEdge());
-      if (offBelow) ys.push(bottomEdge(h));
-      if (!spot && !sameBuilding(info.closet.building, page.building)) ys.push(topEdge());
-      if (ys.length > 1) out.push(line(x, Math.min(...ys), x, Math.max(...ys), trace, "heavy"));
-    });
-  }
-  const back = drawBackbones(input, page, placed);
-  out.push(...back.items);
-  back.codes.forEach((code) => codes.add(code));
-  out.push(...continuationNotes(input, page, high, low));
-  return { items: out, codes };
+export const bottomEdgeU = (placed: Pick<Placed, "bands" | "floors">): number => placed.bands.get(placed.floors[placed.floors.length - 1]!)!.bottom + 5;
+
+type Trunk = { feedTurn?: number; col: number; side: "left" | "right"; closetId: string; rows: PlacedRow[]; feed: number | null; ends: number[]; x: number; lo: number; hi: number };
+
+function slash(u: Units, x: number, y: number, trace?: RiserTrace): RiserItem {
+  return line(u.x(x - 1.15), u.x(y + 2.25), u.x(x + 1.15), u.x(y - 2.25), u.pt(U.lineW), trace);
 }
 
-function continuationNotes(input: DrawInput, page: Extract<RiserPage, { kind: "building" }>, high: number, low: number): RiserItem[] {
+/** A continuation note over (or under) a trunk's end: three lines, centered on it. */
+export function continuation(u: Units, x: number, top: boolean, y: number, lines: readonly string[]): RiserItem[] {
+  // Under the last floor line the words start clear of the slash: 8.5 u down, as Columbia's C02 sets its note.
+  const first = top ? Math.max(U.noteTop + 1.5, TOP_EDGE_U - 3.7 - (lines.length - 1) * U.linePitch) : y + 8.5;
+  const out: RiserItem[] = lines.map((value, index) => {
+    const sup = index === 0 ? /^To (\d+)(st|nd|rd|th) Floor/.exec(value) : null;
+    return text(u.x(x), u.x(first + index * U.linePitch), value, { size: u.pt(U.textPt), anchor: "middle", ...(sup ? { sup: [3 + sup[1]!.length, 5 + sup[1]!.length] as const } : {}) });
+  });
+  const end = top ? TOP_EDGE_U : y;
+  out.push(line(u.x(x + 5.9), u.x(end - 2), u.x(x - 6.2), u.x(end + 2.1), u.pt(U.lineW)));
+  return out;
+}
+
+function trunks(input: DrawInput, page: BuildingPage, placed: Placed): Trunk[] {
+  const high = Math.max(...placed.floors);
+  const low = Math.min(...placed.floors);
+  const bottom = bottomEdgeU(placed);
+  const out: Trunk[] = [];
+  const keys = new Set(placed.rows.map((row) => `${row.col}|${row.side}|${row.group.closetId}`));
+  for (const info of input.model.closets) {
+    const col = page.columnOf.get(info.closet.id);
+    if (col === undefined || !placed.boxes.has(info.closet.id)) continue;
+    for (const side of ["left", "right"] as const) if (info.bundles[side].length > 0) keys.add(`${col}|${side}|${info.closet.id}`);
+  }
+  for (const key of keys) {
+    const [colText, side, closetId] = key.split("|") as [string, "left" | "right", string];
+    const col = Number(colText);
+    const rows = placed.rows.filter((row) => row.col === col && row.side === side && row.group.closetId === closetId);
+    const box = placed.boxes.get(closetId);
+    const closet = input.model.closets.find((info) => info.closet.id === closetId)?.closet;
+    const ends: number[] = [];
+    const elsewhere = input.model.groups.filter((group) => group.closetId === closetId && group.side === side && sameBuilding(group.building, page.building) && !placed.floors.includes(group.floor));
+    if (!box) ends.push(!closet || !sameBuilding(closet.building, page.building) || closet.buildingFloor > high ? TOP_EDGE_U : bottom);
+    if (elsewhere.some((group) => group.floor > high)) ends.push(TOP_EDGE_U);
+    if (elsewhere.some((group) => group.floor < low)) ends.push(bottom);
+    const feed = box ? (side === "left" ? box.anchors.left.y : box.anchors.right.y) : null;
+    if (rows.length === 0 && ends.length === 0) continue;
+    out.push({ col, side, closetId, rows, feed, ends, x: 0, lo: 0, hi: 0 });
+  }
+  // Span of each trunk, then a lane per trunk so two never overlap (C01 runs two side by side).
+  for (const trunk of out) {
+    const target = trunk.feed ?? trunk.ends[0]!;
+    // A row level with the feed runs straight on through it and adds nothing to the trunk's span.
+    const bent = trunk.rows.filter((row) => trunk.feed === null || Math.abs(row.y - trunk.feed) > 0.5);
+    const ys = [...bent.map((row) => row.y + Math.sign(target - row.y) * U.bend), ...trunk.ends];
+    // A feed at the trunk's end bends into it, so the trunk starts where that bend ends, not at the feed's level.
+    if (trunk.feed !== null) {
+      const above = ys.some((y) => y < trunk.feed! - 0.5);
+      const below = ys.some((y) => y > trunk.feed! + 0.5);
+      ys.push(above && below ? trunk.feed : above ? trunk.feed - U.bend : below ? trunk.feed + U.bend : trunk.feed);
+      trunk.lo = Math.min(...ys);
+      trunk.hi = Math.max(...ys);
+      if (!above && !below) trunk.lo = trunk.hi = trunk.feed;
+      trunk.feedTurn = above && below ? 0 : above ? -1 : below ? 1 : 0;
+      continue;
+    }
+    trunk.lo = Math.min(...ys);
+    trunk.hi = Math.max(...ys);
+  }
+  const lanes = new Map<string, { lo: number; hi: number }[][]>();
+  for (const trunk of [...out].sort((a, b) => a.lo - b.lo)) {
+    const key = `${trunk.col}|${trunk.side}`;
+    const used = lanes.get(key) ?? [];
+    let k = used.findIndex((spans) => spans.every((span) => trunk.lo > span.hi + 4 || trunk.hi < span.lo - 4));
+    if (k < 0) k = used.push([]) - 1;
+    used[k]!.push({ lo: trunk.lo, hi: trunk.hi });
+    lanes.set(key, used);
+    const geom = page.columns[trunk.col]!;
+    trunk.x = trunk.side === "left" ? geom.trunkLeft + (k % 4) * U.col.trunkStep : geom.trunkRight - (k % 4) * U.col.trunkStep;
+  }
+  return out;
+}
+
+function branchItems(input: DrawInput, page: BuildingPage, trunk: Trunk, row: PlacedRow): RiserItem[] {
+  const { u } = input;
+  const geom = page.columns[row.col]!;
+  const trace: RiserTrace = { kind: "group", key: row.group.key };
+  const off = input.offsets[row.group.key];
+  const dx = (off?.dxIn ?? 0) / u.k;
+  const dy = (off?.dyIn ?? 0) / u.k;
+  const left = row.side === "left";
+  const tickX = left ? geom.tickLeft : geom.tickRight;
+  const start = left ? Math.min(geom.labelRight + U.col.slash + dx, tickX - 10) : Math.max(geom.labelLeft - 4.2 + dx, tickX + 10);
+  const target = trunk.feed ?? trunk.ends[0]!;
+  const bend = Math.abs(target - row.y) > 0.5 ? Math.sign(target - row.y) * U.bend : 0;
+  const points: [number, number][] = [[u.x(start), u.x(row.y)], [u.x(trunk.x), u.x(row.y)]];
+  // Run on past the bend so the full 7.7 u radius fits; the trunk covers the rest.
+  if (bend) points.push([u.x(trunk.x), u.x(row.y + 2 * bend)]);
+  const out: RiserItem[] = [roundedPath(points, u.x(U.bend), u.pt(U.lineW), trace), slash(u, start, row.y, trace)];
+  if (Math.abs(dy) > 2) out.push(line(u.x(start), u.x(row.y), u.x(start + (left ? -3 : 3)), u.x(row.y + dy + 1), u.pt(U.lineW), trace));
+  out.push({ kind: "tick", cx: u.x(tickX), cy: u.x(row.y), rx: u.x(U.tickRx), ry: u.x(U.tickRy), widthPt: u.pt(U.lineW), trace });
+  out.push(...codeLabel(u, tickX, row.y, row.group.codeText, row.side, trace, row.group.missing));
+  return out;
+}
+
+function feedItems(input: DrawInput, page: BuildingPage, trunk: Trunk, where: Placed): RiserItem[] {
+  const { u } = input;
+  const box = where.boxes.get(trunk.closetId);
+  if (!box || trunk.feed === null) return [];
+  const info = input.model.closets.find((item) => item.closet.id === trunk.closetId)!;
+  const trace: RiserTrace = { kind: "closet", id: trunk.closetId };
+  const y = trunk.feed;
+  const turn = (trunk.feedTurn ?? 0) * U.bend;
+  const anchor = trunk.side === "left" ? box.anchors.left : box.anchors.right;
+  const points: [number, number][] = [];
+  if (turn) points.push([u.x(trunk.x), u.x(y + 2 * turn)]);
+  points.push([u.x(trunk.x), u.x(y)], [u.x(anchor.x), u.x(y)]);
+  const out: RiserItem[] = [roundedPath(points, u.x(U.bend), u.pt(U.lineW), trace)];
+  const count = cableCountText(info.bundles[trunk.side], input.cableTypes);
+  // Room for "(15) A1" between the box's edge and the tick, as C01 leaves room for "(8) A1".
+  const tx = trunk.side === "left" ? Math.min(box.x + Math.max(U.feedTick * page.columns[trunk.col]!.f, widthU(count) + U.codeGap + 4), anchor.x - 5) : box.x + box.w + 24;
+  // A row level with the feed carries the code itself: one tick on one cable, as Galaxy's door run.
+  // (C01 keeps both on the left: "A1 (Typ.)" on the row and "(8) A1" inside the box.)
+  const level = trunk.side === "right" && trunk.rows.some((row) => Math.abs(row.y - y) < 0.5);
+  if (count && !level) {
+    out.push({ kind: "tick", cx: u.x(tx), cy: u.x(y), rx: u.x(U.tickRx), ry: u.x(U.tickRy), widthPt: u.pt(U.lineW), trace });
+    out.push(...codeLabel(u, tx, y, count, trunk.side === "left" ? "left" : "right", trace));
+  }
+  return out;
+}
+
+export function drawLinks(input: DrawInput, page: BuildingPage, where: Placed): RiserItem[] {
+  const { u } = input;
   const out: RiserItem[] = [];
-  const above = pageOfFloor(input.pages, page.building, high + 1);
-  const below = pageOfFloor(input.pages, page.building, low - 1);
-  if (above >= 0) out.push(text(0.4, topEdge() + 0.2, `To ${floorName(high + 1)} (See ${input.numbers[above]} for Continuation)`, { size: RISER_SMALL_PT, bold: true }));
-  if (below >= 0) out.push(text(0.4, bottomEdge(input.h) + 0.2, `To ${floorName(low - 1)} (See ${input.numbers[below]} for Continuation)`, { size: RISER_SMALL_PT, bold: true }));
+  const all = trunks(input, page, where);
+  const high = Math.max(...where.floors);
+  const low = Math.min(...where.floors);
+  const notes: EdgeNote[] = [];
+  for (const trunk of all) {
+    const trace: RiserTrace = { kind: "closet", id: trunk.closetId };
+    if (trunk.hi - trunk.lo > 0.5) out.push(line(u.x(trunk.x), u.x(trunk.lo), u.x(trunk.x), u.x(trunk.hi), u.pt(U.lineW), trace));
+    for (const row of trunk.rows) out.push(...branchItems(input, page, trunk, row));
+    out.push(...feedItems(input, page, trunk, where));
+    for (const end of new Set(trunk.ends)) {
+      const top = end === TOP_EDGE_U;
+      const closet = input.model.closets.find((info) => info.closet.id === trunk.closetId)?.closet;
+      const away = closet && !sameBuilding(closet.building, page.building);
+      const floor = top ? high + 1 : low - 1;
+      const at = away ? pageOfFloor(input.pages, closet.building, closet.buildingFloor) : pageOfFloor(input.pages, page.building, floor);
+      const see = at >= 0 ? input.numbers[at]! : "";
+      const head = away ? `To ${closet.name}, ${closet.building}` : `To ${floorName(floor)}`;
+      notes.push({ x: trunk.x, top, lines: see ? [head, `(See ${see}`, "for Continuation)"] : [head] });
+    }
+  }
+  const back = drawBackbones(input, page, where);
+  out.push(...back.items);
+  out.push(...edgeNotes(u, [...notes, ...back.notes], where));
+  return out;
+}
+
+/** One note per run of nearby lines at an edge: the same words say it once. */
+function edgeNotes(u: Units, notes: readonly EdgeNote[], where: Placed): RiserItem[] {
+  const out: RiserItem[] = [];
+  const kept: { x: number; top: boolean; lines: string[] }[] = [];
+  for (const note of [...notes].sort((a, b) => a.x - b.x)) {
+    const near = kept.find((one) => one.top === note.top && Math.abs(one.x - note.x) < 60);
+    if (near) {
+      for (const one of note.lines) if (!near.lines.includes(one)) near.lines.push(one);
+    } else kept.push({ x: note.x, top: note.top, lines: [...note.lines] });
+  }
+  for (const note of kept) out.push(...continuation(u, note.x, note.top, note.top ? TOP_EDGE_U : bottomEdgeU(where), note.lines));
   return out;
 }
