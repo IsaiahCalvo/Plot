@@ -233,6 +233,7 @@ const LABELS: Record<string, string | null> = {
   renumberSheets: "Renumber Sheets",
   duplicateSheet: "Duplicate Sheet",
   setSheetBuildingFloor: "Change building floor",
+  setSheetOwnSite: "Change site and address",
   resizeSheetByRatio: "Resize everything by ratio",
   buildPatchingSchedule: "Build the Patching Schedule",
   createFrontSheets: "Add the front Sheets",

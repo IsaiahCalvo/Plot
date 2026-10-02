@@ -7,7 +7,7 @@ import { selectionItems } from "../document/select.ts";
 import { deviceField, isIpDevice, type Device } from "../document/device.ts";
 import { defaultStroke, geomBox, type Arrowheads, type Shape, type StrokeStyle } from "../document/shapes.ts";
 import { deskFocus, saveState, selection } from "./contracts.ts";
-import { titleBlockPanelEdit, titleBlockPanelHtml } from "./title-block-panel.ts";
+import { ownSiteSelectAction, titleBlockPanelEdit, titleBlockPanelHtml } from "./title-block-panel.ts";
 import { addFrontHtml, frontClickAction, frontFieldAction, frontPanelHtml, frontSelectAction } from "./front-panel.ts";
 import { revisionFieldEdit } from "./revisions-panel.ts";
 import { readFieldLength } from "../document/field-math.ts";
@@ -728,6 +728,9 @@ function onSelectChange(field: HTMLSelectElement, send: (action: PlotAction, don
     if (edit) send(edit.action, edit.done);
   } else if (field.dataset.linkSelect) {
     const edit = linkSelectAction(field);
+    if (edit) send(edit.action, edit.done);
+  } else if (field.dataset.tbpOwnSite !== undefined) {
+    const edit = ownSiteSelectAction(field);
     if (edit) send(edit.action, edit.done);
   }
 }

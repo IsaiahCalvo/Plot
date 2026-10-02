@@ -21,6 +21,7 @@ import {
   titleSourceSheet,
   withSetWideTitle,
   isSetWideField,
+  isSiteField,
   emptyViewport,
   findSheet,
   isSheetKind,
@@ -446,6 +447,8 @@ export type PlotAction =
   | { readonly type: "setSheetBuildingFloor"; readonly sheetId: string; readonly buildingFloor: number }
   | { readonly type: "setLastOpenSheet"; readonly sheetId: string | null }
   | { readonly type: "editTitleBlockField"; readonly sheetId: string; readonly edit: TitleBlockEdit }
+  /** Own: the Sheet keeps its site and address to itself. Off: it takes the set's again. */
+  | { readonly type: "setSheetOwnSite"; readonly sheetId: string; readonly own: boolean }
   | ({ readonly type: "placeUnderlay"; readonly sheetId: string } & PlaceUnderlayInput)
   | {
       readonly type: "nudgeUnderlay";
@@ -726,12 +729,14 @@ function editTitleBlockOn(input: {
   // Sheet takes the value, and every Sheet of the same building that read the
   // same as this one follows. A campus job's other building, or a Sheet he
   // typed differently, keeps its own.
+  // A Sheet with its own site and address keeps them to itself, and never
+  // takes the set's (Sheet.ownSite).
   const field = input.edit.field;
-  const wide = isSetWideField(field) ? field : null;
+  const wide = isSetWideField(field) && !(isSiteField(field) && current.ownSite) ? field : null;
   const was = wide ? current.titleBlock[wide] : "";
   const building = current.building ?? "";
   const follow = (sheet: Sheet): Sheet => {
-    if (!wide) return sheet;
+    if (!wide || (isSiteField(wide) && sheet.ownSite)) return sheet;
     const own = sheet.titleBlock[wide];
     const same = own === was && (sheet.building ?? "") === building;
     if (!same && own.trim() !== "") return sheet;
@@ -747,6 +752,21 @@ function editTitleBlockOn(input: {
       ),
     })),
   };
+}
+
+/**
+ * Turn a Sheet's own site and address on or off. On keeps what it prints now,
+ * ready to type over. Off takes the set's again, from the first Sheet that
+ * follows the set.
+ */
+function setSheetOwnSiteOn(document: PlotDocument, sheetId: string, own: boolean, now?: Date): PlotDocument {
+  const current = requireSheet(document, sheetId);
+  if (Boolean(current.ownSite) === own) return document;
+  const { ownSite: _was, ...rest } = current;
+  if (own) return updateSheet(document, sheetId, { ...rest, ownSite: true }, now);
+  const source = titleSourceSheet({ ...document, sections: document.sections.map((section) => ({ ...section, sheets: section.sheets.filter((sheet) => sheet.id !== sheetId) })) });
+  const titleBlock = source ? { ...current.titleBlock, site: source.titleBlock.site, address: source.titleBlock.address } : current.titleBlock;
+  return updateSheet(document, sheetId, { ...rest, titleBlock }, now);
 }
 
 function updateSheet(document: PlotDocument, sheetId: string, next: Sheet, now?: Date): PlotDocument {
@@ -1833,6 +1853,8 @@ function applyActionCore(input: {
         mode: action.mode,
         now: input.now,
       });
+    case "setSheetOwnSite":
+      return setSheetOwnSiteOn(document, action.sheetId, action.own, input.now);
     case "editTitleBlockField":
       return editTitleBlockOn({
         document,
@@ -2844,6 +2866,7 @@ function parseSheet(value: unknown, projectName: string): Sheet {
     viewport: parseViewport(value.viewport),
     buildingFloor,
     ...(typeof value.building === "string" && value.building.trim() ? { building: value.building.trim() } : {}),
+    ...(value.ownSite === true ? { ownSite: true as const } : {}),
     notes: parseNotesFrame(value.notes),
     sheetTable: parseSheetTable(value.sheetTable),
     views: parseSheetViews(value.views),

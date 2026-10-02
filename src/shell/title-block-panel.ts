@@ -30,6 +30,36 @@ function valueOf(sheet: Sheet, field: TitleBlockTextField): string {
   return field === "drawingTitle" ? sheet.titleBlock.drawingTitle || sheet.name : String(tb[field] ?? "");
 }
 
+/**
+ * Whose site and address this Sheet prints: the set's, typed once for every
+ * Sheet, or its own, for a set that covers several schools (Sheet.ownSite).
+ */
+function ownSiteHtml(sheet: Sheet): string {
+  const off = ppKit.canEdit() ? "" : "disabled";
+  const pick = ppKit.selectBox(
+    `data-tbp-own-site data-sheet-id="${ppKit.esc(sheet.id)}" ${off}`,
+    [
+      { value: "set", label: "Same on every Sheet", on: !sheet.ownSite },
+      { value: "own", label: "This Sheet only", on: Boolean(sheet.ownSite) },
+    ],
+    "Site and address",
+  );
+  const note = sheet.ownSite
+    ? `<p class="pp-note">This Sheet keeps its own site and address. Typing here changes no other Sheet.</p>`
+    : `<p class="pp-note">You type the site and address once. Every Sheet prints them.</p>`;
+  return ppKit.row("Site for", pick) + note;
+}
+
+/** The Site and address pick list into one action, or null when the select is not it. */
+export function ownSiteSelectAction(field: HTMLSelectElement): { action: PlotAction; done: string } | null {
+  if (field.dataset.tbpOwnSite === undefined || !field.dataset.sheetId) return null;
+  const own = field.value === "own";
+  return {
+    action: { type: "setSheetOwnSite", sheetId: field.dataset.sheetId, own },
+    done: own ? "This Sheet keeps its own site and address" : "This Sheet prints the set's site and address",
+  };
+}
+
 export function titleBlockPanelHtml(sheet: Sheet): string {
   const rows = FIELDS.map(({ field, label }) => {
     const value = valueOf(sheet, field);
@@ -39,7 +69,8 @@ export function titleBlockPanelHtml(sheet: Sheet): string {
       : fit && fit.scale < 1
         ? `<p class="pp-note">${fit.lines === 2 ? "Two lines" : "Shrunk"} at ${Math.round(fit.scale * 100)}% to fit its box.</p>`
         : "";
-    return ppKit.row(label, ppKit.input({ edit: "tb-field", value, label, data: `data-tbp-field="${field}" data-sheet-id="${ppKit.esc(sheet.id)}"` })) + note;
+    const input = ppKit.row(label, ppKit.input({ edit: "tb-field", value, label, data: `data-tbp-field="${field}" data-sheet-id="${ppKit.esc(sheet.id)}"` })) + note;
+    return field === "address" ? input + ownSiteHtml(sheet) : input;
   }).join("");
   return ppKit.section("title-block", "Title block", rows) + revisionsSectionHtml(sheet);
 }
