@@ -88,6 +88,19 @@ describe("plot command layer: job, sheets and devices", () => {
     expect(readPlot(path.join(root, FILE)).revision).toBe(before);
   });
 
+  it("renames the project and its file together, and keeps the undo steps with it", async () => {
+    await ok("device", "add", JOB, "--block", "C", "--sheet", "B01", "--at", "10,8");
+    const renamed = await ok("job", "rename", JOB, "--name", "Maple Annex");
+    expect(renamed.job).toBe("Maple School/Maple Annex.plt");
+    expect((await ok("job", "show", JOB)).project).toBe("Maple Annex");
+    expect((await ok("undo", JOB)).label).toBe("Undo Place Device C-1-01");
+  });
+
+  it("asks which PLT when a job folder holds two", async () => {
+    await ok("job", "new", JOB, "--name", "Second Copy");
+    expect((await fails("job", "show", JOB)).error).toBe("Maple School holds 2 PLTs. Name one: Maple School/Maple Street School.plt, Maple School/Second Copy.plt");
+  });
+
   it("lists every action type the desk applies, including the new whole-wiring edit", () => {
     const types = actionCatalog().map((entry) => entry.type);
     expect(types.length).toBeGreaterThan(120);
