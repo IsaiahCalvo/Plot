@@ -7,6 +7,7 @@ import { bubblesOn } from "../document/tag-bubble.ts";
 import { icon } from "../shell/icons.ts";
 import { currentLibrary } from "./typicals-library-client.ts";
 import { typicalEditorHtml } from "./typical-editor.ts";
+import { mountingHeightsHtml } from "./mounting-heights-pane.ts";
 
 /**
  * The Typicals panel (left rail): the job's Typicals by kind with how many
@@ -105,6 +106,7 @@ export function renderTypicalsPaneHtml(document: PlotDocument, edit: boolean): s
       <div class="ty-list">${listHtml(document)}</div>
       ${open ? typicalEditorHtml(document, open, edit) : ""}
       ${libraryHtml(document, edit)}
+      ${mountingHeightsHtml(document, edit)}
       ${cablesHtml(document, edit)}
     </div>`;
 }
