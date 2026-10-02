@@ -493,6 +493,13 @@
   padding: var(--sp-3) var(--sp-2) var(--sp-3) var(--sp-5);
 }
 
+/* Inside a section the body already sets the left edge: a button row there
+   starts where the labels start, like Delete and Duplicate sheet outside one,
+   not 20px further in. */
+.pp-body > .pp-actions {
+  padding: var(--sp-05) 0;
+}
+
 .pp-empty {
   margin: 0;
   padding: var(--sp-3) var(--sp-2) var(--sp-3) var(--sp-5);

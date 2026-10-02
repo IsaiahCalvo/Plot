@@ -76,7 +76,7 @@ export function toolSetsSectionHtml(armedTool: string): string {
   const canSave = isPaintTool(armedTool) && active.presets.length < MAX_PRESETS;
   const presets = active.presets.length
     ? `<div class="tool-presets" data-toolset-presets>${active.presets.map((p) => presetHtml(p, armedTool, isPaintTool(armedTool))).join("")}</div>`
-    : `<p class="tool-sets-empty">${isPaintTool(armedTool) ? "No tools yet. Save this one to start the set." : "No tools yet. Pick a drawing tool, then save it here."}</p>`;
+    : `<p class="pp-note tool-sets-empty">${isPaintTool(armedTool) ? "No tools yet. Save this one to start the set." : "No tools yet. Pick a drawing tool, then save it here."}</p>`;
   const save = isPaintTool(armedTool)
     ? `<div class="pp-actions"><button type="button" class="pp-btn" data-toolset-save="${armedTool}" ${canSave ? "" : "disabled"}>${icon("bookmarkPlus", 14)}Save ${esc(TOOL_FACTS[armedTool].label)} to this set</button></div>`
     : "";

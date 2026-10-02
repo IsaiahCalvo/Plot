@@ -118,11 +118,6 @@
   color: var(--error);
 }
 
-.tool-sets-empty {
-  margin: 0;
-  color: var(--ink-muted);
-}
-
 #app .tool-set-verbs > .pp-btn.is-icon {
   flex: 1 1 0;
   justify-content: center;
