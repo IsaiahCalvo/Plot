@@ -10,7 +10,10 @@ import type { PartSpec } from "../types.ts";
  *   with a grounding plug ("DO NOT use extension cords").
  *   The TRUNK/PAGE PORT modular jack takes the telephone system's loop start trunk
  *   port, switches LS and TRUNK (UTI1 manual p. 7; GND STRT unused, ground start only).
- * - TPU60B: TEL (T, R), 70 V, COM, GND, with the factory COM–GND shorting clip.
+ * - TPU60B (TPU manual 54-5900-01E): input strip MUSIC MUTE over two unmarked
+ *   screws (shorted mutes the music, p. 6 and p. 11), TEL BAL (T, R; a 600-ohm,
+ *   dry-loop, balanced input, p. 6, Fig. 4); output strip 70 V, COM, GND, with
+ *   the factory COM–GND shorting clip (p. 8). Size 14-1/4 x 8-3/8 x 3-5/8 in (p. 11).
  * The audio path is the UTI1's PAGE ONLY T and R onto the TPU's TEL T and R
  * (UTI1 manual p. 11; TPU manual p. 6, Fig. 4; Bogen's "UTI312 to TPU
  * Amplifiers"), all in one rack.
@@ -63,7 +66,10 @@ export const AMP: PartSpec = {
   id: "AMP", kind: "amplifier", label: "Paging Amplifier", nameLines: ["Paging Amplifier", "(Bogen TPU60B)"], keyText: "Bogen, 60 W Telephone Paging Amplifier, TPU60B",
   productId: "Bogen TPU60B", size: { w: 14.19, h: 8.375, d: 3.625 }, mount: { heightIn: 60, ref: "floor" }, slot: "backboard", face: "both",
   terminals: [
-    { name: "TEL T", text: "T", strip: "TEL", role: "signal" },
+    // Bogen prints MUSIC MUTE once over two blank screws (p. 6, Fig. 4): a blank text prints nothing under each.
+    { name: "MUSIC MUTE 1", text: "", strip: "MUSIC MUTE", role: "signal" },
+    { name: "MUSIC MUTE 2", text: "", role: "signal" },
+    { name: "TEL T", text: "T", strip: "TEL BAL", role: "signal" },
     { name: "TEL R", text: "R", role: "signal" },
     { name: "70V", text: "70 V", blockStart: true, role: "signal" },
     { name: "COM", role: "signal" },

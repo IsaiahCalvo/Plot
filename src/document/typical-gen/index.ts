@@ -11,7 +11,7 @@ export { ADA, adaProblem, mountToAff, resolveHeights, type Conflict, type Height
 export { generateTypical, type TypicalOut, type TypicalReport } from "./detail.ts";
 export { wiringDiagram, type Segment, type WiringOut } from "./wiring.ts";
 export { findCrossings, segmentEntersBox, segmentsCross } from "./check.ts";
-export { findCollisions, textBox, type Collision } from "./collisions.ts";
+export { findCollisions, leaderCrossings, textBox, type Collision } from "./collisions.ts";
 export { drawingToSvg } from "./svg.ts";
 export { CARD_READER, CARD_READER_OSDP, CARD_READER_SE011, CARD_READER_WIEGAND, DOOR_A1, DOOR_A1_OSDP, L5_WIEGAND, withDoorSize, withWiegandReader } from "./presets/door-a1.ts";
 export { DOOR_STRIKE } from "./presets/door-strike.ts";

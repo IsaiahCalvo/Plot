@@ -11,10 +11,18 @@
   "role": "remote",
   "drawMa": 0,
   "terminals": [
-    { "name": "printed name", "role": "source+" },
-    { "name": "printed name", "role": "source-" },
-    { "name": "printed name", "role": "relayC", "contact": "Relay 1" },
-    { "name": "printed name", "role": "relayNO", "contact": "Relay 1" },
-    { "name": "printed name", "role": "relayNC", "contact": "Relay 1" }
+    { "name": "DC +", "role": "source+" },
+    { "name": "DC -", "role": "source-" },
+    { "name": "Power +", "role": "power+" },
+    { "name": "Power -", "role": "power-" },
+    { "name": "BAT +", "role": "battery+" },
+    { "name": "BAT -", "role": "battery-" },
+    { "name": "C", "role": "relayC", "contact": "Relay 1" },
+    { "name": "NO", "role": "relayNO", "contact": "Relay 1" },
+    { "name": "NC", "role": "relayNC", "contact": "Relay 1" }
+  ],
+  "factoryWiring": [
+    { "from": "DC +", "to": "Power +" },
+    { "from": "DC -", "to": "Power -", "note": "Factory wired" }
   ]
 }

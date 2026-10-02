@@ -86,7 +86,9 @@ export type PartKind =
   // Cellular booster typicals: the outdoor (donor) antenna, the indoor (server) antennas, coax splitters and taps.
   | "donorAntenna"
   | "serverAntenna"
-  | "splitter";
+  | "splitter"
+  // A standby battery a supply charges (Altronix BAT + and −).
+  | "battery";
 
 /**
  * How the conductor is held. Data only: every terminal draws as the same open
@@ -95,6 +97,10 @@ export type PartKind =
 export type TerminalKind = "screw" | "spring" | "plain";
 
 export const TERMINAL_KINDS: readonly TerminalKind[] = ["screw", "spring", "plain"];
+
+/** Every jack a terminal can be (Terminal.jack). */
+export const JACK_KINDS = ["rj45", "rj11", "barrel", "xlr", "3.5mm", "n", "cord"] as const;
+export type JackKind = (typeof JACK_KINDS)[number];
 
 export interface Terminal {
   /** Unique id on the part, used by connections, e.g. "RS-485:A". */
@@ -111,10 +117,11 @@ export interface Terminal {
   blockStart?: boolean;
   /**
    * AV wiring: the terminal is a jack a cord plugs into (RJ45, an RJ11
-   * modular jack, a barrel power jack) or a cord wired into the chassis,
-   * not a screw. `text` is the word printed by it ("ETHERNET", "FXS/FXO").
+   * modular jack, a barrel power jack, an XLR or mini-XLR audio jack, a
+   * 3.5 mm audio jack, an N coax connector) or a cord wired into the
+   * chassis, not a screw. `text` is the word printed by it ("ETHERNET", "FXS/FXO").
    */
-  jack?: "rj45" | "rj11" | "barrel" | "cord" | "n";
+  jack?: JackKind;
   /** AV wiring: name of the printed terminal strip this terminal starts (UTI1 "AUX CONTACT", "TONES"), printed under the strip. */
   strip?: string;
   /**
@@ -149,6 +156,12 @@ export interface Terminal {
  * lines, I/O commons. data: a jack or port a cord plugs into (RJ45, BNC).
  * relayC / relayNO / relayNC: a dry contact's common, normally open and
  * normally closed terminals. ground: earth (a surge protector's ground lug).
+ * battery+ / battery-: a standby battery's terminals, on the battery and on
+ * the supply's BAT screws that charge it and that feed the load from it when
+ * mains power fails. They pair with each other only, never with a device.
+ * audioOut / audioIn: which way audio flows. audioOut drives (a line out, an
+ * amplifier's 70 V output); audioIn listens (a line in, an amplifier's TEL
+ * BAL input, a speaker's tap). Control inputs such as MUSIC MUTE stay signal.
  */
 export type TerminalRole =
   | "source+"
@@ -162,9 +175,27 @@ export type TerminalRole =
   | "relayC"
   | "relayNO"
   | "relayNC"
-  | "ground";
+  | "ground"
+  | "battery+"
+  | "battery-"
+  | "audioOut"
+  | "audioIn";
 
-export const TERMINAL_ROLES: readonly TerminalRole[] = ["source+", "source-", "power+", "power-", "power~", "mains", "signal", "data", "relayC", "relayNO", "relayNC", "ground"];
+export const TERMINAL_ROLES: readonly TerminalRole[] = ["source+", "source-", "power+", "power-", "power~", "mains", "signal", "data", "relayC", "relayNO", "relayNC", "ground", "battery+", "battery-", "audioOut", "audioIn"];
+
+/**
+ * Wiring the maker puts inside a part at the factory: a link from one of its
+ * terminals to another (Altronix AL600ULACM: the supply board's DC output to
+ * the ACM8's Power and Control inputs). The circuit checker treats it as a
+ * real conductor; the wiring diagram draws it dashed inside the box, never as
+ * a jumper outside it. `from` and `to` are terminal names on the same part.
+ */
+export interface FactoryLink {
+  from: string;
+  to: string;
+  /** Words for the trace and the drawing when "Factory wired" is not enough. */
+  note?: string;
+}
 
 export interface PartSpec {
   /** Short id used by connections, e.g. "CR". */
@@ -195,6 +226,13 @@ export interface PartSpec {
    * against the rating of the port that feeds it (CableSpec.homeRatings).
    */
   drawMa?: number;
+  /**
+   * Power over Ethernet the part takes through its data jack, from its
+   * datasheet: the 802.3 class (0-8) and the most watts it draws (HALO 3C:
+   * class 3, 11 W, datasheet p.2). Plot checks the watts fit the class and,
+   * when the home run names one, the switch port (CableSpec.homePoeW).
+   */
+  poe?: { class: number; watts: number };
   /** Real size in inches: width, height, depth (depth is the protrusion). */
   size: { w: number; h: number; d: number };
   mount: Mount;
@@ -215,6 +253,8 @@ export interface PartSpec {
   terminals: Terminal[];
   /** Inside the device box: switch or coil pictures, grouped by terminals. */
   internals?: Internal[];
+  /** Links the maker wires inside the part at the factory (FactoryLink). */
+  factoryWiring?: FactoryLink[];
   /** Screw terminal circles this far under the box top, points (Galaxy D2's operator: 6.75, where pigtail circles sit). Default 3.38. */
   pinY?: number;
   /** Contacts drawn high, plates 18 pt and the bus 31.5 pt under the box top, as beside a coil (Galaxy B3's exit device). */
@@ -234,6 +274,12 @@ export interface PartSpec {
    * only the terminals the typical uses (plus pigtails, which exist either way).
    */
   showAllTerminals?: boolean;
+  /**
+   * How the part sits on a rack shelf. "upright" (default): it stands as it
+   * hangs on a wall, so the elevation shows w x h (Bogen's UTI1). "flat": it
+   * lies on its back, so the elevation shows w x d (Algo's 8301, 7.1 x 1.3 in).
+   */
+  onShelf?: "upright" | "flat";
   /**
    * A code band the part's center must stay in, beside ADA: NFPA 72 puts a
    * wall strobe's lens 80–96 in AFF. Heights never leave it; an override
@@ -383,10 +429,20 @@ export interface CableSpec {
   /**
    * The terminal each conductor lands on at the home end, by colour, as the
    * panel prints it (a Verkada door port: L4 Red "NO", Black "COM"). The
-   * circuit trace reads it ("Access Control Panel NO +"); the typical's notes
-   * list it. Omitted: the home end is named only by `home`.
+   * circuit trace reads it ("Access Control Panel NO +"). The wiring prints
+   * it in the home part's box, or beside the home words when there is no
+   * home part and the notes do not list it. Omitted: the home end is named
+   * only by `home`.
    */
   homeTerminals?: Record<string, string>;
+  /**
+   * The head-end part the home end lands on, by id: a lock power supply
+   * (role "remote", slot "backboard"). The wiring draws it as a box at the
+   * top of the cable with its `homeTerminals` and `homeRatings`; the door
+   * elevation and key list leave it out (home-part.ts). Omitted: a remote
+   * backboard part with every `homeTerminals` name is used, if there is one.
+   */
+  homePart?: string;
   /**
    * The supply rating of each home end that powers something, by colour:
    * which output it is ("reader port", "12V output") and the most it
@@ -416,6 +472,14 @@ export interface CableSpec {
   tickText?: string;
   /** No conductors: the whole cable plugs into `plugTo` (RJ45 and similar). */
   plugTo?: string;
+  /**
+   * The jack on `plugTo` the cord plugs into, by terminal name, when the part
+   * has more than one (HALO 3C: "IN", not "OUT"). A file may also write
+   * `plugTo: "SNS:IN"` or `plugTo: { part: "SNS", terminal: "IN" }`.
+   */
+  plugJack?: string;
+  /** The most PoE watts the home end's switch port gives (802.3af 15.4, at 30, bt 60 or 90). Plot checks the PoE parts behind it. */
+  homePoeW?: number;
   /** Chain wiring: the plug drawn at each end. Default RJ45; BNC for coax; LC (duplex fiber) into a media converter's SFP; none for a wire. */
   connector?: "rj45" | "bnc" | "lc" | "none";
   /** AV wiring: a cord that stays inside its rack (to the rack power strip): its words sit inside the rack, not at the top. */
@@ -782,6 +846,12 @@ export interface SensorContext {
   cableCallout?: string[];
   /** Callout on the finished ceiling, e.g. the maker's highest mounting height. */
   ceilingCallout?: string[];
+  /** Callout on the sensor and its plate, in the maker's words (Verkada: "Mount Plate (with sensor)"). Omitted: none, the key number names it. */
+  sensorCallout?: string[];
+  /** Cable hole through the tile or board under the plate, inches (HALO 3C: 0.75). Default 1. */
+  holeIn?: number;
+  /** Callout on that hole in the grid view, e.g. ["3/4\" Hole in Tile"]. Omitted: none. */
+  holeCallout?: string[];
 }
 
 export interface SensorView {
@@ -789,6 +859,8 @@ export interface SensorView {
   caption: string;
   /** Parts drawn in this view, by id. Omitted: every part. */
   parts?: string[];
+  /** This view's own sensor callout, when it differs from the context's. */
+  sensorCallout?: string[];
 }
 
 /**

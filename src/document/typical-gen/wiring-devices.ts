@@ -1,8 +1,10 @@
-import { TEXT, WEIGHT, pt, textWidth, wrap, type Prim } from "./geometry.ts";
+import { DASH, TEXT, WEIGHT, pt, textWidth, wrap, type Prim } from "./geometry.ts";
 import { SE } from "./se011.ts";
 import { coil, contact, jack, openTerminal, TERMINAL_R } from "./symbols.ts";
 import { anchorAt } from "./symbols/index.ts";
 import { terminalLabel, terminalTextDepth, type DeviceSlot } from "./wiring-layout.ts";
+import { drawPortPanel, isPortPanel, portPanelHeight } from "./port-panel.ts";
+import type { FactoryLink } from "./types.ts";
 
 /**
  * Device boxes along the bottom of a wiring diagram, laid out the way SE-011
@@ -15,6 +17,7 @@ import { terminalLabel, terminalTextDepth, type DeviceSlot } from "./wiring-layo
 const NAME_OVERHANG = pt(1.5);
 
 export function deviceBoxHeight(slot: DeviceSlot): number {
+  if (isPortPanel(slot.part)) return portPanelHeight(slot.part);
   const depth = terminalTextDepth(slot.terminals, !!slot.part.terminalBlocks);
   return depth > SE.deviceH + pt(1) ? depth + pt(1) : SE.deviceH;
 }
@@ -26,7 +29,10 @@ export function drawDevice(slot: DeviceSlot, top: number): Prim[] {
   const { part, box } = slot;
   const h = deviceBoxHeight(slot);
   const out: Prim[] = [{ t: "rect", x: box.x, y: top, w: box.w, h, sw: WEIGHT.box, tag: `device:${part.id}` }];
-  if (isJack(slot)) {
+  const panel = isPortPanel(part);
+  if (panel) {
+    out.push(...drawPortPanel(part, slot.pins, slot.wired, top));
+  } else if (isJack(slot)) {
     out.push(jack(box.x + box.w / 2, top + SE.pitch * 2));
   } else {
     for (const t of slot.terminals) {
@@ -63,7 +69,8 @@ export function drawDevice(slot: DeviceSlot, top: number): Prim[] {
       }
     }
   }
-  if (part.terminalBlocks) out.push(...blockStrips(slot, top));
+  if (part.terminalBlocks && !panel) out.push(...blockStrips(slot, top));
+  out.push(...contactCaptions(slot, top, h));
   if (part.pinRow) out.push(...pinRowWords(slot, top, h));
   // Galaxy D2's operator: its words centred in the box, 18.7 pt down, 7.2 pt apart.
   (part.boxCaption ?? []).forEach((s, i) =>
@@ -73,6 +80,7 @@ export function drawDevice(slot: DeviceSlot, top: number): Prim[] {
   for (const inner of part.internals ?? []) if (inner.kind === "pushButtonZ") out.push(...pushButtonZ(slot, inner.terminals, top));
   const compact = !!part.compactContacts || !!part.internals?.some((i) => i.kind === "coil");
   for (const inner of part.internals ?? []) out.push(...drawInternal(slot, inner.kind, inner.terminals, inner.caption, top, compact));
+  out.push(...factoryLinks(slot, part.factoryWiring ?? [], top, h));
   if (part.boxNote) {
     // SE-011: the note sits just outside the box, on its left, reading upward.
     out.push({ t: "text", x: box.x - SE.noteDx, y: top + h - SE.noteDy, s: part.boxNote, size: TEXT.body, rot: -90, anchor: "start", tag: "boxNote" });
@@ -122,6 +130,28 @@ function drawInternal(slot: DeviceSlot, kind: string, terms: string[], caption: 
   return out;
 }
 
+/**
+ * Wiring the maker puts inside the box (PartSpec.factoryWiring): a light
+ * dashed link low in the box between the two terminals (each link a step
+ * higher, so two never overlap), or a dashed drop from the one terminal the
+ * diagram shows, and "Factory wired" once along the box bottom.
+ */
+function factoryLinks(slot: DeviceSlot, links: readonly FactoryLink[], top: number, h: number): Prim[] {
+  const out: Prim[] = [];
+  const notes = new Set<string>();
+  const legTop = top + SE.pitch + (SE.pitch * 2) / 6;
+  links.forEach((f) => {
+    const xs = [f.from, f.to].map((t) => slot.pins.get(t)).filter((x): x is number => x !== undefined);
+    if (!xs.length) return;
+    const y = top + h - pt(8) - out.length * pt(2.5);
+    const pts: [number, number][] = xs.length > 1 ? [[xs[0]!, legTop], [xs[0]!, y], [xs[1]!, y], [xs[1]!, legTop]] : [[xs[0]!, legTop], [xs[0]!, y]];
+    out.push({ t: "poly", pts, w: WEIGHT.thin, dash: DASH, tag: "factoryWiring" });
+    notes.add(f.note ?? "Factory wired");
+  });
+  if (out.length) out.push({ t: "text", x: slot.box.x + slot.box.w / 2, y: top + h - pt(2.5), s: [...notes].join(", "), size: TEXT.body, anchor: "middle", tag: "factoryWiring" });
+  return out;
+}
+
 /** The printed terminal blocks: one 0.25 pt strip per run of terminals, half a pitch past each end. */
 function blockStrips(slot: DeviceSlot, top: number): Prim[] {
   const runs: number[][] = [];
@@ -139,6 +169,22 @@ function blockStrips(slot: DeviceSlot, top: number): Prim[] {
     sw: WEIGHT.thin,
     tag: "terminalBlock",
   }));
+}
+
+/**
+ * Contact sets with no picture, named under their pins along the box foot
+ * ("Relay 1", "Relay 2"), as the TD63 datasheet (p.4) labels its block.
+ */
+function contactCaptions(slot: DeviceSlot, top: number, h: number): Prim[] {
+  if (slot.part.kind !== "intercom" && slot.part.kind !== "cardReader") return [];
+  const pictured = (name: string) => !!slot.part.internals?.some((i) => i.terminals.includes(name));
+  const sets = new Map<string, number[]>();
+  for (const t of slot.terminals) {
+    if (!t.contact || t.lead || pictured(t.name)) continue;
+    sets.set(t.contact, [...(sets.get(t.contact) ?? []), slot.pins.get(t.name)!]);
+  }
+  if (sets.size < 2) return [];
+  return [...sets].map(([name, xs]) => ({ t: "text", x: (Math.min(...xs) + Math.max(...xs)) / 2, y: top + h - pt(3.4), s: name, size: TEXT.body, anchor: "middle", tag: "contactCaption" }) as Prim);
 }
 
 /** "Lock" on one line, "REX / Switch" on two: wrapped to the group's span plus a pitch (SE-011). */

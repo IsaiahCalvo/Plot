@@ -54,7 +54,8 @@ const along = (t: Text): [number, number] => {
  * Lines of one bound source (in line order) set for `value`. Returns them
  * unchanged when the value is what they say; null when the value is gone.
  */
-export function rebind(lines: Text[], value: string | null, centered: boolean, maxWidth?: number): { same: boolean; prims: Text[] } {
+/** `rightEdge`: keep the line's right end where Schneider set it (tick words that end at their leader). */
+export function rebind(lines: Text[], value: string | null, centered: boolean, maxWidth?: number, rightEdge = false): { same: boolean; prims: Text[] } {
   if (value === null) return { same: false, prims: [] };
   if (norm(value) === norm(lines.map((l) => l.s).join(" "))) return { same: true, prims: lines };
   const first = lines[0]!;
@@ -74,6 +75,10 @@ export function rebind(lines: Text[], value: string | null, centered: boolean, m
       const old = base.len ?? textWidth(base.s, base.size, style);
       x += ux * (old - len) / 2;
       y += uy * (old - len) / 2;
+    } else if (rightEdge && first.anchor !== "middle" && first.anchor !== "end") {
+      const old = base.len ?? textWidth(base.s, base.size, style);
+      x += ux * (old - len);
+      y += uy * (old - len);
     }
     const { len: _len, ...rest } = first;
     return { ...rest, x, y, s, ...(face === "verdana" ? { len } : {}) };

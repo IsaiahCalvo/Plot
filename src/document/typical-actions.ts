@@ -10,6 +10,7 @@ import {
   type TypicalSlot,
 } from "./device-links.ts";
 import type { Device, Stencil } from "./device.ts";
+import { addBlockToStencil } from "./block-add.ts";
 import { copyLibraryTypical } from "./typicals-library.ts";
 import { WiringError, type WiringEdit } from "./typical-wiring.ts";
 import { applyWiringEdit } from "./typical-wiring-edit.ts";
@@ -68,11 +69,14 @@ export type TypicalAction =
   | { readonly type: "setDeviceCable"; readonly deviceIds: readonly string[]; readonly value: CableSpec | "default" }
   | { readonly type: "setDeviceLinkText"; readonly deviceId: string; readonly field: "typical" | "cable"; readonly text: string }
   | { readonly type: "setBlockDefaultTypical"; readonly blockId: string; readonly typicalId: string | null }
+  /** A new Block for a device kind the Stencil lacks (block-add.ts): name, figure, tag prefix, Category. */
+  | { readonly type: "addBlock"; readonly name: string; readonly figure: string; readonly prefix?: string; readonly category?: string; readonly typicalId?: string }
   | { readonly type: "setTagStyle"; readonly style: TagStyle };
 
 export const TYPICAL_ACTION_TYPES: readonly TypicalAction["type"][] = [
   "addCableType", "editCableType", "deleteCableType", "addTypical", "copyLibraryTypical", "editTypical", "editTypicalWiring", "setTypicalWiring", "setTypicalCode",
   "renumberTypicals", "deleteTypical", "setDeviceTypical", "setDeviceCable", "setDeviceLinkText", "setBlockDefaultTypical", "setTagStyle",
+  "addBlock",
 ];
 
 export function isTypicalAction(action: { readonly type: string }): action is TypicalAction {
@@ -302,6 +306,17 @@ function applyDeviceCore(host: TypicalHost, action: TypicalAction): Partial<Typi
         block.id !== action.blockId ? block : action.typicalId ? { ...block, defaultTypicalId: action.typicalId } : withoutDefault(block),
       );
       return { stencil: { ...host.stencil, blocks } };
+    }
+    case "addBlock": {
+      if (action.typicalId) requireTypical(host, action.typicalId);
+      let made: ReturnType<typeof addBlockToStencil>;
+      try {
+        made = addBlockToStencil(host.stencil, action);
+      } catch (error) {
+        throw new TypicalActionError(error instanceof Error ? error.message : String(error));
+      }
+      if (!action.typicalId) return { stencil: made.stencil };
+      return { stencil: { ...made.stencil, blocks: made.stencil.blocks.map((b) => (b.id === made.block.id ? { ...b, defaultTypicalId: action.typicalId } : b)) } };
     }
     case "setTagStyle":
       if (action.style !== "auto" && action.style !== "name" && action.style !== "bubble") throw new TypicalActionError("Pick a tag style");

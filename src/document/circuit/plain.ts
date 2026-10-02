@@ -39,6 +39,7 @@ const NAME: Partial<Record<PartKind, string>> = {
   donorAntenna: "donor antenna",
   serverAntenna: "dome antenna",
   splitter: "splitter",
+  battery: "battery",
 };
 
 function kindName(p: PartSpec): string | undefined {
@@ -65,7 +66,7 @@ export function terminalName(spec: TypicalSpec, partId: string | undefined, term
   if (t?.role === "power+" || t?.role === "source+") return "+";
   if (t?.role === "power-" || t?.role === "source-") return "−";
   if (t?.role?.startsWith("relay") && t.contact) return t.name.replace(/^Relay\b/, "relay");
-  return sign(t?.text ?? terminal ?? "");
+  return sign(t?.text || terminal || "");
 }
 
 /** "the push button's NO 2", "the maglock's +". */
@@ -151,6 +152,7 @@ export function pathSteps(net: Netlist, start: string, edges: readonly NetEdge[]
       const set = net.spec.parts.find((p) => p.id === t.part)?.terminals.find((x) => x.name === t.terminal)?.contact;
       out.push(`Through the ${partName(net.spec, t.part)}'s ${set ? `${set.toLowerCase()} ` : ""}${e.words}`);
     }
+    if (e.kind === "factory") out.push(`Through the ${partName(net.spec, net.nodes.get(e.a)?.part)}'s ${e.words}`);
     if (e.kind === "via") out.push(cap(partName(net.spec, net.nodes.get(e.b)?.part ?? net.nodes.get(e.a)?.part)));
     if (e.kind === "resistor") out.push(cap(e.words));
     at = e.a === at ? e.b : e.a;

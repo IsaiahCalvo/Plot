@@ -166,7 +166,7 @@ export function sceneDrawing(spec: TypicalSpec, scene: Scene = sceneById(spec.sc
     const centered = src === "title" || src.startsWith("label:") || src.startsWith("term:");
     // Level words wrap inside the column (an EDC title or key runs longer than Schneider's); turned words keep his one line.
     const room = src === "title" ? scene.size[0] - 0.4 : !lines[0]!.rot ? scene.size[0] - lines[0]!.x - 0.05 : undefined;
-    const res = rebind(lines, boundValue(spec, src), centered, room);
+    const res = rebind(lines, boundValue(spec, src), centered, room, /^cable:.*:tickText$/.test(src) && !lines[0]!.rot);
     if (res.same) {
       lifted[at] = lines[0]!;
       lifted.push(...lines.slice(1));

@@ -1,40 +1,10 @@
-"""Clean-up and conversion for pdf_stencil.py: drop dimension lines, specks and lettering,
-map stroke weights, and write pieces as Plot path prims in inches (y down)."""
+"""Clean-up and conversion for pdf_stencil.py: drop specks and lettering, map stroke weights,
+and write pieces as Plot path prims in inches (y down). Dimension marks: pdf_stencil_dims.py."""
 
-from pdf_stencil_geom import EPS, piece_box
+from pdf_stencil_geom import piece_box
 
 THIN, NORMAL, HEAVY = 0.25, 0.5, 0.7
 GLYPH_H = 0.25  # inches at full size: bigger shapes are not lettering (keypad buttons stay)
-
-
-def drop_dims(pieces, clip, maxw):
-    """Thin straight lines that run out of the clip (extension and dimension lines), and small
-    filled triangles (arrowheads). The product's own heavy outline is never touched."""
-    r = (clip.x0, clip.y0, clip.x1, clip.y1)
-
-    def on_edge(p):
-        return min(abs(p[0] - r[0]), abs(p[0] - r[2]), abs(p[1] - r[1]), abs(p[1] - r[3])) <= EPS * 2
-
-    def line(pc):
-        """One straight line, however many pieces it is stored in."""
-        if any(s[0] != "l" for s in pc["segs"]):
-            return False
-        a, b = pc["segs"][0][1], pc["segs"][-1][-1]
-        L = max(((b[0] - a[0]) ** 2 + (b[1] - a[1]) ** 2) ** 0.5, 1e-9)
-        return all(abs((b[0] - a[0]) * (a[1] - s[2][1]) - (a[0] - s[2][0]) * (b[1] - a[1])) / L <= 0.3 for s in pc["segs"])
-
-    out = []
-    for pc in pieces:
-        straight = line(pc)
-        thin = pc["w"] is not None and pc["w"] < 0.75 * maxw
-        ends = [pc["segs"][0][1], pc["segs"][-1][-1]]
-        if straight and thin and not pc["closed"] and any(on_edge(p) for p in ends):
-            continue
-        b = piece_box(pc)
-        if pc["w"] is None and all(s[0] == "l" for s in pc["segs"]) and len(pc["segs"]) <= 4 and max(b[2] - b[0], b[3] - b[1]) < 8:
-            continue
-        out.append(pc)
-    return out
 
 
 def weight(w, maxw, distinct):
@@ -117,13 +87,14 @@ def _rows(boxes, glyph_h=GLYPH_H):
 
 
 def drop_text_shapes(pieces, k, glyph_h=GLYPH_H):
-    """Lettering drawn as paths: rows of small closed shapes of uneven width. k = inches per point."""
+    """Lettering drawn as paths: rows of small closed shapes of uneven width. k = inches per point.
+    Returns the pieces kept and the rows' boxes in points."""
     boxes = [tuple(v * k for v in piece_box(pc)) + (_length(pc) * k,) for pc in pieces]
     closed = [b for b, pc in zip(boxes, pieces) if pc["closed"]]
     rows = _rows(closed, glyph_h) + [(b[1], b[0], b[3], b[2]) for b in _rows([(b[1], b[0], b[3], b[2], b[4]) for b in closed], glyph_h)]
     keep = [pc for b, pc in zip(boxes, pieces)
             if not any(b[0] >= r[0] and b[1] >= r[1] and b[2] <= r[2] and b[3] <= r[3] for r in rows)]
-    return keep, len(rows)
+    return keep, [tuple(v / k for v in r) for r in rows]
 
 
 def _length(pc):

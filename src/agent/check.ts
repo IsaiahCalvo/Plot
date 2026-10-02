@@ -1,7 +1,7 @@
 import { conflictWords, moveWords } from "../document/height-words.ts";
 import { checkCircuit } from "../document/circuit/index.ts";
 import { wiringWarnings } from "../document/typical-wiring-check.ts";
-import { generateTypical } from "../document/typical-gen/index.ts";
+import { findCollisions, generateTypical, leaderCrossings } from "../document/typical-gen/index.ts";
 import type { TypicalSpec } from "../document/typical-gen/types.ts";
 
 /**
@@ -30,6 +30,8 @@ export type TypicalCheck = {
     readonly conflicts: readonly string[];
     readonly crossings: number;
     readonly undrawn: readonly string[];
+    /** Words a line runs through, or words on words, anywhere on the detail: for the visual check. */
+    readonly overlaps: readonly string[];
   };
   /** Terminals the checker cannot reason about: no role from the maker's sheet. */
   readonly unknownRoles: readonly string[];
@@ -55,9 +57,13 @@ function drawingCheck(spec: TypicalSpec): TypicalCheck["drawing"] {
       conflicts: r.conflicts.map((c) => conflictWords(spec, c)),
       crossings: r.crossings,
       undrawn: r.undrawn,
+      overlaps: findCollisions(out.drawing)
+        .filter((c) => c.kind === "text/line" || c.kind === "text/text")
+        .map((c) => (c.kind === "text/text" ? `the words ${c.a} and ${c.b} overlap` : `a line (${c.b}) runs through the words ${c.a}`))
+        .concat(leaderCrossings(out.drawing.prims)),
     };
   } catch (error) {
-    return { ok: false, error: error instanceof Error ? error.message : String(error), moves: [], conflicts: [], crossings: 0, undrawn: [] };
+    return { ok: false, error: error instanceof Error ? error.message : String(error), moves: [], conflicts: [], crossings: 0, undrawn: [], overlaps: [] };
   }
 }
 

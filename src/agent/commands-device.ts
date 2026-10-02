@@ -6,6 +6,7 @@ import { cableTypeList, deviceList } from "./describe.ts";
 import { findBlockRef, findCableTypeRef, findDeviceRef, findSheetRef } from "./refs.ts";
 import { read, write, type Command } from "./command-types.ts";
 import { actionCatalog } from "./actions-catalog.ts";
+import { homeClosetActions } from "./commands-closet.ts";
 
 /** Devices after the first positional (the job): one or more tags. */
 function deviceRefs(args: Args): string[] {
@@ -34,7 +35,7 @@ function fieldActions(deviceId: string, args: Args): PlotAction[] {
   return out;
 }
 
-const FIELD_HELP = `--description, --location, --model, --mountHeight, --door, --hardware, --tag, --typical A1, --cable "2xA1", and the Patching fields --switch --switchPort --patchPanelPort --vlan --ip --subnetMask --gateway --mac`;
+const FIELD_HELP = `--description, --location, --model, --mountHeight, --door, --hardware, --panel ACP-1, --closet "IDF 1"|none, --tag, --typical A1 (prints that Typical on its detail Sheet, like L01, and adds that Sheet when needed), --cable "2xA1", and the Patching fields --switch --switchPort --patchPanelPort --vlan --ip --subnetMask --gateway --mac`;
 
 export const DEVICE_COMMANDS: Command[] = [
   { name: "device list", usage: "plot device list <job> [--sheet B01]", summary: "Every Device: tag, Block, Sheet and spot, Typical, cable, Schedule and Patching facts.", run: (ctx, args) => read(ctx, args, (doc) => deviceList(doc, flag(args, "sheet") ? findSheetRef(doc, flag(args, "sheet")!).id : undefined)) },
@@ -52,17 +53,18 @@ export const DEVICE_COMMANDS: Command[] = [
           : { type: "createUnplacedDevice", blockId: block.id, buildingFloor: num(args, "floor") };
         return [first, (next: PlotDocument) => {
           const made = next.devices.find((d) => !before.has(d.id));
-          return made ? fieldActions(made.id, args) : [];
+          return made ? [...fieldActions(made.id, args), ...homeClosetActions(next, [made.id], args)] : [];
         }];
       }),
   },
   {
     name: "device set",
     usage: `plot device set <job> <device...> [${FIELD_HELP}]`,
-    summary: "Change a Device's facts, Typical or cable: the same edits as the Schedule grid and the Device card.",
+    summary: "Change a Device's facts, Typical or cable: the same edits as the Schedule grid and the Device card. --typical also prints the Typical on its detail Sheet (like L01) and adds that Sheet when needed; the reply's changes list it.",
     run: (ctx, args) =>
       write(ctx, args, (doc) => {
-        const actions = deviceRefs(args).flatMap((ref) => fieldActions(findDeviceRef(doc, ref).id, args));
+        const ids = deviceRefs(args).map((ref) => findDeviceRef(doc, ref).id);
+        const actions = [...ids.flatMap((id) => fieldActions(id, args)), ...homeClosetActions(doc, ids, args)];
         if (actions.length === 0) throw new Error(`Say what to change: ${FIELD_HELP}`);
         return actions;
       }),

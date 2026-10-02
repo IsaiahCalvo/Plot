@@ -1,4 +1,4 @@
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { historyLabel } from "../document/history.ts";
@@ -9,13 +9,75 @@ import type { PlotAction } from "../document/model.ts";
  * union itself, so the list can never fall behind the app. Each entry is the
  * action's type, its fields as TypeScript writes them, and the name History
  * gives the step (null: not an undo step, such as a selection).
+ *
+ * The union is followed, not listed: `PlotAction` in model.ts names other
+ * unions (`| LinkAction`, `| PathwayAction`), and each is read from the file
+ * under src/document that declares it. A new action file is found the day
+ * it joins the union. test/agent-cli-catalog.test.ts holds the check.
  */
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
-// Integration: the link, front Sheet, closet/riser, wall field and pathway actions the other v4 branches added.
-const SOURCES = ["model.ts", "typical-actions.ts", "layer-actions.ts", "renumber.ts", "sheet-actions.ts", "manage-actions.ts", "dimension-actions.ts", "links/actions.ts", "front-actions.ts", "closet-actions.ts", "wall-fields/actions.ts", "pathway-actions.ts", "mounting-heights-actions.ts"];
+const DOCUMENT = path.join(HERE, "..", "document");
 
 export type ActionEntry = { readonly type: string; readonly fields: string; readonly step: string | null; readonly file: string };
+
+/** Every `.ts` file under src/document, by path relative to it. */
+function documentFiles(dir = DOCUMENT): string[] {
+  return readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
+    const full = path.join(dir, entry.name);
+    if (entry.isDirectory()) return documentFiles(full);
+    return entry.name.endsWith(".ts") ? [path.relative(DOCUMENT, full).split(path.sep).join("/")] : [];
+  });
+}
+
+/** `export type <name> = ...;` from the `=` to the `;` that ends it, or null. */
+function aliasBody(text: string, name: string): string | null {
+  const m = new RegExp(`export type ${name}\\s*=`).exec(text);
+  if (!m) return null;
+  const from = m.index + m[0].length - 1;
+  let depth = 0;
+  for (let i = from + 1; i < text.length; i += 1) {
+    const c = text[i];
+    if (c === "{" || c === "(" || c === "[") depth += 1;
+    else if (c === "}" || c === ")" || c === "]") depth -= 1;
+    else if (c === ";" && depth === 0) return text.slice(from, i);
+  }
+  return text.slice(from);
+}
+
+/** The words of a union outside every brace: where its named members show. */
+function topLevel(body: string): string {
+  let depth = 0;
+  let flat = "";
+  for (const c of body) {
+    if (c === "{" || c === "(") depth += 1;
+    else if (c === "}" || c === ")") depth -= 1;
+    else if (depth === 0) flat += c;
+  }
+  return flat;
+}
+
+/** PlotAction and every named union inside it, each with the file that declares it. */
+function actionUnions(): { file: string; body: string }[] {
+  // Comments can hold a `;` or a lone `(`: drop them before reading the brackets.
+  const bare = (text: string) => text.replace(/\/\*[\s\S]*?\*\//g, "").replace(/(^|\s)\/\/.*$/gm, "$1");
+  const texts = documentFiles().map((file) => ({ file, text: bare(readFileSync(path.join(DOCUMENT, file), "utf8")) }));
+  const out: { file: string; body: string }[] = [];
+  const seen = new Set<string>();
+  const visit = (name: string): void => {
+    if (seen.has(name)) return;
+    seen.add(name);
+    for (const { file, text } of texts) {
+      const body = aliasBody(text, name);
+      if (body === null) continue;
+      out.push({ file, body });
+      for (const m of topLevel(body).matchAll(/(?:^|[|=])\s*([A-Z]\w*Action)\b/g)) visit(m[1]!);
+      return;
+    }
+  };
+  visit("PlotAction");
+  return out;
+}
 
 /** The `{ ... }` starting at `open`, braces balanced. */
 function block(text: string, open: number): string {
@@ -45,8 +107,7 @@ let cached: ActionEntry[] | null = null;
 export function actionCatalog(): ActionEntry[] {
   if (cached) return cached;
   const seen = new Map<string, ActionEntry>();
-  for (const file of SOURCES) {
-    const text = readFileSync(path.join(HERE, "..", "document", file), "utf8");
+  for (const { file, body: text } of actionUnions()) {
     const re = /\{\s*(?:\/\*\*[\s\S]*?\*\/\s*)?readonly type: "(\w+)"/g;
     for (let m = re.exec(text); m; m = re.exec(text)) {
       const type = m[1]!;

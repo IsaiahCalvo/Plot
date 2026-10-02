@@ -1,6 +1,6 @@
 import { pt, textWidth, type Box, type Drawing, type Face, type Prim } from "./geometry.ts";
 import { FONT_METRICS } from "./fonts/metrics.ts";
-import { findCrossings, segmentEntersBox } from "./check.ts";
+import { findCrossings, segmentEntersBox, segmentsCross } from "./check.ts";
 import type { Segment } from "./wiring.ts";
 
 /**
@@ -11,11 +11,12 @@ import type { Segment } from "./wiring.ts";
  *    a wire with a white halo (colour names, the dimension), and words that sit
  *    on a white-filled shape covering the lines under it (key digits, labels);
  *  - no cable label box touches a dashed boundary, nor any wire but its own cable;
- *  - wires of different cables never cross or run on top of each other.
+ *  - wires of different cables never cross or run on top of each other;
+ *  - a callout leader never crosses a conduit (SE-011 G1: one leader per side, clear of every run).
  */
 
 export interface Collision {
-  kind: "text/text" | "text/line" | "label/boundary" | "label/wire" | "wire/wire";
+  kind: "text/text" | "text/line" | "label/boundary" | "label/wire" | "wire/wire" | "leader/conduit";
   a: string;
   b: string;
   /** Where, paper inches. */
@@ -25,12 +26,18 @@ export interface Collision {
 
 type Seg = Segment & { tag: string; dashed: boolean };
 
-/** Text extent, paper inches: real advance widths, cap height above the baseline, 0.21 em below. */
-export function textBox(p: Extract<Prim, { t: "text" }>, face: Face): Box {
+/**
+ * Text extent, paper inches: real advance widths, cap height above the
+ * baseline, 0.21 em below. Layout uses it as is. `inked` (the overlap check
+ * only) keeps that room below only when a letter hangs below the line (g, j,
+ * p, q, y, a comma or bracket), so stacked capitals are not called a clash.
+ */
+export function textBox(p: Extract<Prim, { t: "text" }>, face: Face, inked = false): Box {
   const font = p.font ?? face;
-  const w = p.len ?? textWidth(p.s, p.size, { font, bold: p.bold, italic: p.italic });
+  const w = p.len ?? textWidth(p.s, p.size, { font, bold: p.bold, italic: p.italic }) + (p.tail ? textWidth(p.tail.s, p.size, { font: p.tail.font, bold: p.bold, italic: p.italic }) : 0);
   const cap = ((FONT_METRICS[font]?.cap ?? 700) / 1000) * pt(p.size);
-  const desc = 0.21 * pt(p.size);
+  const hangs = /[gjpqy,;()[\]{}|/_]/.test(p.s + (p.tail?.s ?? ""));
+  const desc = (hangs || !inked ? 0.21 : 0.02) * pt(p.size);
   const a = p.anchor === "middle" ? -w / 2 : p.anchor === "end" ? -w : 0;
   if (p.rot === -90) return { x: p.x - cap, y: p.y - a - w, w: cap + desc, h: w };
   if (p.rot && Math.abs(p.rot) > 0.01) {
@@ -106,7 +113,7 @@ export function findCollisions(d: Drawing): Collision[] {
   const hits: Collision[] = [];
   // A lifted scene (Drawing.lifted) is Schneider's own sheet: only Plot-set prims are checked against it.
   const lifted = new Set(d.prims.slice(0, d.lifted ?? 0));
-  const texts = d.prims.filter((p): p is Extract<Prim, { t: "text" }> => p.t === "text").map((p) => ({ p, box: textBox(p, face), scene: lifted.has(p) }));
+  const texts = d.prims.filter((p): p is Extract<Prim, { t: "text" }> => p.t === "text").map((p) => ({ p, box: textBox(p, face, true), scene: lifted.has(p) }));
   const segs = d.prims.flatMap((p) => segmentsOf(p).map((s) => ({ ...s, scene: lifted.has(p) })));
 
   const covers = d.prims.map(filledBox).filter((b): b is Box => !!b);
@@ -140,5 +147,71 @@ export function findCollisions(d: Drawing): Collision[] {
   }
 
   for (const [a, b] of findCrossings(wires)) hits.push({ kind: "wire/wire", a: a.net, b: b.net, x: a.x1, y: a.y1 });
+
+  const leaders = segs.filter((s) => s.tag === "conduitLeader");
+  const conduits = segs.filter((s) => s.tag === "conduit");
+  for (const l of leaders) {
+    const c = conduits.find((s) => segmentsCross(l, s));
+    if (c) hits.push({ kind: "leader/conduit", a: "conduitLeader", b: "conduit", x: l.x1, y: l.y1 });
+  }
   return hits;
+}
+
+/**
+ * Callout leaders that cross each other or pass through another callout's
+ * arrowhead, and leaders that run along inside a drawn ceiling tile or board
+ * (Schneider's leaders never cross). Kept apart from findCollisions so the
+ * typicals that already pass it stay as they are; the sensor views and
+ * `plot check` read it.
+ */
+export function leaderCrossings(prims: Prim[]): string[] {
+  const leaders = prims.filter((p) => p.tag === "leader").map((p) => ({ p, segs: segmentsOf(p) }));
+  const out: string[] = [];
+  for (let i = 0; i < leaders.length; i++) {
+    for (let j = i + 1; j < leaders.length; j++) {
+      if (leaders[i]!.segs.some((s) => leaders[j]!.segs.some((t) => segmentsCross(s, t)))) out.push("two callout leaders cross");
+    }
+  }
+  const boxOf = (p: Prim): Box | null => {
+    const segs = segmentsOf({ ...p, ...(p.t === "path" ? { w: 1 } : {}) } as Prim);
+    if (!segs.length) return null;
+    const xs = segs.flatMap((s) => [s.x1, s.x2]);
+    const ys = segs.flatMap((s) => [s.y1, s.y2]);
+    return { x: Math.min(...xs), y: Math.min(...ys), w: Math.max(...xs) - Math.min(...xs), h: Math.max(...ys) - Math.min(...ys) };
+  };
+  const arrows = prims.filter((p) => p.tag === "arrow").map(boxOf).filter((b): b is Box => !!b);
+  for (const { p, segs } of leaders) {
+    const tip = p.t === "poly" ? p.pts[p.pts.length - 1]! : [NaN, NaN];
+    for (const box of arrows) {
+      // Its own arrowhead sits on its tip.
+      if (Math.hypot(box.x + box.w / 2 - tip[0]!, box.y + box.h / 2 - tip[1]!) < Math.max(box.w, box.h)) continue;
+      if (segs.some((s) => segmentEntersBox(s, shrink(box, pt(0.2))))) out.push("a callout leader runs through another callout's arrowhead");
+    }
+  }
+  // A leader running along inside a tile or board for more than 6 pt.
+  const slabs = prims.flatMap((p) => (p.t === "rect" && (p.tag === "tile" || p.tag === "gypsum") ? [p] : []));
+  for (const { segs } of leaders) {
+    if (segs.some((s) => slabs.some((r) => clipLength(s, r) > pt(6)))) out.push("a callout leader runs inside the ceiling tile or board");
+  }
+  return [...new Set(out)];
+}
+
+/** Length of a segment inside a box. */
+function clipLength(s: Seg, b: Box): number {
+  let t0 = 0;
+  let t1 = 1;
+  const dx = s.x2 - s.x1;
+  const dy = s.y2 - s.y1;
+  const p = [-dx, dx, -dy, dy];
+  const q = [s.x1 - b.x, b.x + b.w - s.x1, s.y1 - b.y, b.y + b.h - s.y1];
+  for (let i = 0; i < 4; i++) {
+    if (Math.abs(p[i]!) < 1e-12) {
+      if (q[i]! < 0) return 0;
+      continue;
+    }
+    const r = q[i]! / p[i]!;
+    if (p[i]! < 0) t0 = Math.max(t0, r);
+    else t1 = Math.min(t1, r);
+  }
+  return t1 > t0 ? (t1 - t0) * Math.hypot(dx, dy) : 0;
 }

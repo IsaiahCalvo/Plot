@@ -1,6 +1,6 @@
 import { keyNumbers } from "./typical-gen/parts.ts";
 import type { CableSpec, PartSpec, TypicalSpec } from "./typical-gen/types.ts";
-import { typicalCode, TYPICAL_KIND_INFO, type Typical, type TypicalPart } from "./typicals.ts";
+import { typicalCode, typicalHeading, TYPICAL_KIND_INFO, type Typical, type TypicalPart } from "./typicals.ts";
 import { withJobHeights, type JobHeights } from "./mounting-heights.ts";
 
 /**
@@ -77,7 +77,8 @@ export function typicalGenInput(typical: Typical, heights?: JobHeights): Typical
   return {
     ...base,
     code: typicalCode(typical),
-    title: `${TYPICAL_KIND_INFO[typical.kind].label} Type ${typicalCode(typical)} ${typical.title.trim() || TYPICAL_KIND_INFO[typical.kind].titleWord}`,
+    // The heading the detail Sheet prints over the column, subtitle and all, so a lone render reads the same.
+    title: typicalHeading(typical),
     parts: withKeyedParts(base.parts, keys, typical),
     cables: withLabelRule(base.cables, typical.cableLabelRule),
     notes: notesOf(typical),

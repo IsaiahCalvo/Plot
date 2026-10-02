@@ -30,7 +30,7 @@ Full glossary: `CONTEXT.md`. What an agent needs:
 | Jobs | `jobs`, `job new`, `job show`, `job issue` |
 | Undo | `undo`, `redo`, `history` (command-line steps, kept in `.plot-history/` beside the PLT) |
 | Sheets | `sheet list`, `sheet add`, `sheet duplicate`, `sheet delete`, `sheet title`, `sheet floor` |
-| Blocks | `block list`, `block typical` |
+| Blocks | `block list`, `block find`, `block add`, `block typical` |
 | Devices | `device list`, `device add`, `device set`, `device move`, `device delete`, `device renumber` |
 | Cable Types | `cable list`, `cable add`, `cable edit`, `cable delete` |
 | Typicals | `typical list`, `typical show`, `typical new`, `typical edit`, `typical wiring`, `typical terminal`, `typical code`, `typical delete`, `typical render`, `typical save-to-library` |
@@ -38,9 +38,17 @@ Full glossary: `CONTEXT.md`. What an agent needs:
 | Checks | `check` (every wired Typical in a job), `spec check` (a wiring file), `part check` |
 | Wiring files | `spec presets`, `spec preset`, `spec from`, `spec render` |
 | Library | `library list`, `part show`, `part save`, `stencil list` |
-| Anything else | `actions` lists every desk action with its fields; `act <job> --action '<json>'` applies any of them |
+| Closets | `closet list`, `closet add`, `closet edit`, `closet delete`, `closet floor-rule`, `closet wall`, `sheet building`; a Device's own closet is `device set --closet "IDF 1"\|none` |
+| Riser (Section C) | `riser show`, `riser main`, `riser backbone add`, `riser backbone edit`, `riser backbone remove`, `riser systems` |
+| Plan extras | `pathway list`, `pathway add`, `pathway edit`, `pathway delete`, `device tag`, `matchline list`, `matchline add`, `matchline target` |
+| Schedules | `schedule list`, `schedule show <access\|camera\|cable\|av\|bom\|door\|camera-grid>`, `schedule sheets` |
+| Front of the set | `front show`, `front add`, `front set`, `front combine`, `front legend`, `front abbreviation`, `front revision` |
+| Panels (Section H) | `panel list`, `panel show`, `panel set`, `panel assign`; a door's Panel field is also `device set --panel ACP-1-01` |
+| Anything else | `actions` lists every desk action with its fields; `act <job> --action '<json>'` applies any of them (cable runs and equipment: `addEquipment`, `landRun`, `setRunLabel`, …) |
 
 Every write goes through the desk's own action door (`applyAction`), so a command can do nothing the desk cannot, and each command is **one undo step**. Inside `act` JSON use ids (`plot device list` shows them); everywhere else use the names on the drawing.
+
+Names the first-wave commands take: a closet by its name (`MDF`, `"IDF 2"`, or `"IDF 1, Gym"` on a campus); a backbone by `--from`/`--to` closets (`--number 2` for a second one between the same two); a pathway or match line by its Sheet and number (`B01/2`); a panel by its ACP tag. `plot device list` shows each Device's `closet` and why (`override`, `floor`, `nearest`). `plot actions` follows the `PlotAction` union itself, so a new action appears there the day it is added; `test/agent-cli-catalog.test.ts` fails if one is missing.
 
 ## The desk and the command line together
 
@@ -67,7 +75,9 @@ Change a Typical's wiring: `plot spec from <job> A1 --out a1.json`, edit the JSO
 ## Fidelity rules (`docs/spec/v2/typicals-decisions.md`)
 
 - A typical matches Schneider one to one. Allowed differences: the device itself, vector art for raster, and formatting Isaiah approves. Nothing else without his sign-off.
-- Every terminal is named as the product prints it, with its **role** from the maker's sheet (`source+`, `power+`, `relayNO`…). Never guess a role from the words. Give `drawMa` from the datasheet for anything that takes power.
+- Every terminal is named as the product prints it, with its **role** from the maker's sheet (`source+`, `power+`, `relayNO`…). Never guess a role from the words. Give `drawMa` from the datasheet for anything that takes DC power, and `poe { class, watts }` for anything powered over its RJ45; a home run may give `homePoeW`, the switch port's watts.
+- Terminal roles: `source+`/`source-` a supply's outputs; `power+`/`power-` a device's DC inputs, `power~` either way round; `mains`; `signal`; `data` (a jack); `relayC`/`relayNO`/`relayNC` with `contact` naming the set; `ground`; `battery+`/`battery-` a standby battery's terminals, on the battery and on the supply's BAT screws that charge it and feed the load from it when mains power fails. The checker pairs battery terminals only with each other: land BAT + on the battery's + and BAT − on its −, or leave both spare. It reports a battery landed backwards, one side left off, or a device fed from BAT. `audioOut`/`audioIn` say which way audio flows: `audioOut` drives (a line out, a paging output, an amplifier's 70 V output), `audioIn` listens (a line in, an amplifier's TEL BAL input, a speaker's tap). A control input such as MUSIC MUTE stays `signal`. The checker reports an output into another output, an output landed on anything but an audio input, and inputs tied together with no output feeding them.
+- Wiring the maker does inside a part goes in the part's `factoryWiring`: `[{ "from": "DC +", "to": "Power +", "note": "optional words" }]`, both ends terminal names on that part. The checker treats each link as a wire (the Altronix ACM8's Power and Control inputs fed from the supply board), `part check` refuses an end the part does not have, and the wiring diagram draws it dashed inside the box, labelled "Factory wired". Never use spec `jumpers` for it; they draw as loose wires.
 - Real sizes and heights from the maker; ADA reach ranges hold. Cite the source page in a comment or note.
 - Every wire runs through the junction box, so each joint can be tested there.
 - A typical is done when `plot check` passes **and** an independent reviewer (a model that did not build it) has looked at the render beside the maker's drawing.
