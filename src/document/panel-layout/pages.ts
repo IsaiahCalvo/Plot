@@ -1,0 +1,124 @@
+import type { Drawing } from "../typical-gen/geometry.ts";
+import { BOARD_HEAD, BUDGET_HEAD, boardScheduleRows, budgetTable, ESTIMATE_FOOT, supplyScheduleRows, terminationTable, type SheetOf } from "./draw-tables.ts";
+import { columnWidths, drawTable, FACE, Ink, PT, ROW_IN, type Table } from "./draw-kit.ts";
+import { Key } from "./draw-key.ts";
+import { drawEnclosure } from "./draw-enclosure.ts";
+import { drawVerkada } from "./draw-verkada.ts";
+import { drawWiring, wiringHeight } from "./draw-wiring.ts";
+import { FAMILY_WORDS, panelTypeOf, type PanelJob, type PanelType } from "./index.ts";
+import { panelNotes } from "./notes.ts";
+
+/**
+ * Section H as pages: the Board Schedule first (every door on every panel,
+ * then every supply, Schneider's SEC-H01 and H02), then one Layout Details
+ * page per Panel Type (SEC-H03 on). Each page is one drawing in sheet inches.
+ */
+
+export type PanelPage =
+  | { readonly kind: "schedule"; readonly index: number; readonly count: number; readonly chunks: readonly Table[][] }
+  | { readonly kind: "type"; readonly type: PanelType };
+
+const MARGIN = 0.4;
+
+export function panelPageTitle(page: PanelPage): string {
+  if (page.kind === "schedule") return `Access Control Board Schedule${page.count > 1 ? ` ${page.index + 1} of ${page.count}` : ""}`;
+  return `Panel Type ${page.type.letter} Layout Details`;
+}
+
+/** Tables cut into page columns of `rows` rows each, the header repeated on every piece. */
+function flow(tables: readonly Table[], rows: number, columns: number): Table[][][] {
+  const pieces: { table: Table; size: number }[] = [];
+  for (const t of tables) {
+    for (let at = 0, part = 0; at < Math.max(1, t.rows.length); part += 1) {
+      const take = Math.max(1, rows - 3);
+      const slice = t.rows.slice(at, at + take);
+      pieces.push({ table: { ...t, title: part === 0 ? t.title : `${t.title} (continued)`, rows: slice, foot: at + take >= t.rows.length ? t.foot : undefined }, size: slice.length + 3 + (t.foot ? 2 : 0) });
+      at += take;
+    }
+  }
+  const pages: Table[][][] = [];
+  let column: Table[] = [];
+  let used = 0;
+  let page: Table[][] = [];
+  for (const p of pieces) {
+    if (used + p.size > rows && column.length > 0) {
+      page.push(column);
+      column = [];
+      used = 0;
+      if (page.length === columns) {
+        pages.push(page);
+        page = [];
+      }
+    }
+    column.push(p.table);
+    used += p.size;
+  }
+  if (column.length > 0) page.push(column);
+  if (page.length > 0) pages.push(page);
+  return pages;
+}
+
+export function panelPages(job: PanelJob, sheetOf: SheetOf, h: number): PanelPage[] {
+  if (job.builds.length === 0) return [];
+  const typeOf = (tag: string): string => panelTypeOf(job, tag)?.letter ?? "";
+  const boards: Table = { title: "Board Schedule", head: [...BOARD_HEAD], rows: boardScheduleRows(job.builds, sheetOf, typeOf) };
+  const supplies: Table = { title: "Power Supply Schedule", head: ["Enclosure", ...BUDGET_HEAD], rows: supplyScheduleRows(job.builds), foot: ESTIMATE_FOOT };
+  const rows = Math.floor((h - 1.4) / ROW_IN);
+  const pages = flow([boards, supplies], rows, 2);
+  return [
+    ...pages.map((chunks, index) => ({ kind: "schedule" as const, index, count: pages.length, chunks })),
+    ...job.types.map((type) => ({ kind: "type" as const, type })),
+  ];
+}
+
+function drawSchedule(ink: Ink, page: Extract<PanelPage, { kind: "schedule" }>, w: number): void {
+  const colW = (w - MARGIN * 3) / 2;
+  page.chunks.forEach((column, i) => {
+    let y = 0.9;
+    for (const table of column) y = drawTable(ink, MARGIN + i * (colW + MARGIN), y, table, columnWidths(table, colW)) + 0.35;
+  });
+}
+
+function drawType(ink: Ink, type: PanelType, w: number, h: number, sheetOf: SheetOf): void {
+  const build = type.builds[0]!;
+  const others = type.builds.map((b) => (b.panel.room ? `${b.panel.tag} (${b.panel.room})` : b.panel.tag));
+  ink.para(MARGIN, 0.75, `${FAMILY_WORDS[build.family]}. Typical for: ${others.join(", ")}.`, w * 0.9, PT.body);
+  const leftW = w * 0.47;
+  const key = new Key();
+  const zone = { x: MARGIN, y: 1.15, w: leftW, h: h * 0.56 };
+  let y = build.enclosure ? drawEnclosure(ink, build, key, zone) : drawVerkada(ink, build, key, zone);
+  ink.text(MARGIN, y + 0.1, "Components", PT.head, { bold: true });
+  y += 0.15;
+  for (const item of key.items) {
+    ink.balloon(MARGIN + 0.15, y + 0.17, item.n);
+    y = ink.para(MARGIN + 0.38, y + 0.03, item.text, leftW - 0.5, PT.body) + 0.08;
+  }
+  ink.text(MARGIN, y + 0.35, "Notes", PT.head, { bold: true });
+  y += 0.4;
+  panelNotes(build).forEach((note, i) => { y = ink.para(MARGIN, y, `${i + 1}. ${note}`, leftW, PT.body) + 0.03; });
+  const rx = MARGIN + leftW + 0.6;
+  const rw = w - rx - MARGIN;
+  let ry = 1.15;
+  const tables = build.family === "lens" ? [] : [terminationTable(build, sheetOf), budgetTable(build)];
+  for (const table of tables) {
+    ry = drawTable(ink, rx, ry, table, columnWidths(table)) + 0.35;
+  }
+  const seen = new Set<string>();
+  for (const landing of build.landings) {
+    const id = landing.door.typical?.id ?? "";
+    if (!id || seen.has(id) || !landing.board) continue;
+    if (ry + wiringHeight(landing) > h - 0.3) break;
+    seen.add(id);
+    ry = drawWiring(ink, landing, rx, ry, rw) + 0.3;
+  }
+}
+
+/** One page as a drawing, `w` x `h` sheet inches. */
+export function panelPageDrawing(job: PanelJob, page: PanelPage, w: number, h: number, sheetOf: SheetOf): Drawing {
+  const ink = new Ink();
+  const title = page.kind === "type" ? `Panel Type ${page.type.letter} – Layout Details (${page.type.builds[0]!.panel.tag})` : panelPageTitle(page);
+  ink.text(w / 2, 0.5, title, PT.title, { anchor: "middle", bold: true });
+  if (page.kind === "schedule") drawSchedule(ink, page, w);
+  else drawType(ink, page.type, w, h, sheetOf);
+  return { width: w, height: h, prims: ink.prims, face: FACE };
+}

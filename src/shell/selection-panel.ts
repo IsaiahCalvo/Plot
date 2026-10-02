@@ -20,6 +20,7 @@ import { wallPanelBody, wallToolBody } from "../sheet/wall-panel.ts";
 import { formatRunLength, formatSpan, parseSpan } from "../sheet/wall-units.ts";
 import { symbolPanelBody } from "../sheet/symbol-panel.ts";
 import { textBackgroundRowHtml, underlaySectionHtml } from "./underlay-panel.ts";
+import { panelSection } from "../sheet/panel-fields.ts";
 import { deviceLinksSection, linkResetAction, linkSelectAction } from "../sheet/typical-fields.ts";
 import { viewConeClickAction, viewConeFieldAction, viewConeSection, viewConeSelectAction } from "../sheet/view-cone-panel.ts";
 
@@ -247,6 +248,7 @@ function deviceBody(document: PlotDocument, deviceId: string): string {
     ${section("modify", "Modify", modifyRows)}
     ${section("properties", "Properties", propertyRows)}
     ${deviceLinksSection(document, device)}
+    ${panelSection(document, device)}
     ${viewConeSection(document, device)}
     ${networkSection(document, device)}
     ${deleteRow()}`;
@@ -756,6 +758,11 @@ function actionFor(field: PanelField): Edit | string | null {
     case "cone-heading":
     case "cone-zoom":
       return field instanceof HTMLInputElement ? viewConeFieldAction(field) : null;
+    case "device-model":
+    case "device-panel": {
+      const key = edit === "device-model" ? "model" : "panel";
+      return { action: { type: "editScheduleField", deviceId, field: key, value: field.value.trim() }, done: key === "model" ? "Model saved" : field.value.trim() ? "Panel set" : "Panel follows the nearest ACP" };
+    }
     case "device-cable":
       // Blank is a choice too: this Device takes no cable on this job.
       return { action: { type: "setDeviceLinkText", deviceId, field: "cable", text: field.value }, done: field.value.trim() ? "Cable set" : "Cable left blank" };

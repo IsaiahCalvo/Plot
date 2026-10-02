@@ -9,6 +9,7 @@ import { ipDevicesOf, isPatchingSheet } from "../document/patching.ts";
 import { networkCellProblem } from "./schedule-link.ts";
 import { setWarnings, setWarningText, type SetWarning } from "../document/issue-checks.ts";
 import { bindRecordToggle, readRecordFields, recordDefaults, recordHtml, type RecordFields } from "./print-issue-record.ts";
+import { panelJob, type PanelFinding } from "../document/panel-layout/index.ts";
 import { tbdTypicals, tbdTypicalText, tbdWarnings, tbdWarningText, type TbdTypical, type TbdWarning } from "../document/typical-issue.ts";
 
 /** main.ts fills this: close Issue, open the Device's Sheet with it picked. */
@@ -81,6 +82,8 @@ export type PrintPrompt = Partial<RecordFields> & {
   readonly links?: readonly ModelFinding[];
   /** Unplaced Devices, plans with no scale, a blank Systems Description. */
   readonly sets?: readonly SetWarning[];
+  /** The circuit checker over the panel side: ports, landings, shared outputs, supply budgets. */
+  readonly panels?: readonly PanelFinding[];
 };
 
 export function printPromptFrom(document: PlotDocument): PrintPrompt {
@@ -105,6 +108,7 @@ export function printPromptFrom(document: PlotDocument): PrintPrompt {
     links: modelProblems(document),
     sets: setWarnings(document),
     ...recordDefaults(document),
+    panels: panelJob(document).findings,
   };
 }
 
@@ -142,6 +146,14 @@ function linksHtml(prompt: PrintPrompt): string {
     .join("");
   const tail = more > 0 ? `<li><span>and ${more} more in the Links pane.</span></li>` : "";
   return `<div class="print-warn" role="alert" data-print-links><p class="p-group">${list.length} link problem${list.length === 1 ? "" : "s"}</p><ul>${rows}${tail}</ul></div>`;
+}
+
+/** Panel-side circuit findings, so a panel that cannot power its doors never goes out unseen. */
+function panelsHtml(prompt: PrintPrompt): string {
+  const list = prompt.panels ?? [];
+  if (list.length === 0) return "";
+  const rows = list.map((item) => `<li data-print-panel="${escapeAttr(item.panel)}"><span>${escapeAttr(item.panel)}: ${escapeAttr(item.text)}</span></li>`).join("");
+  return `<div class="print-warn is-tbd" role="alert" data-print-panels><p class="p-group">Panel layouts: ${list.length} to fix</p><ul class="print-tbd-list">${rows}</ul></div>`;
 }
 
 /** Every TBD, listed before the set goes out; a long list scrolls in the scroll component. */
@@ -270,6 +282,7 @@ export function renderPrintDialogHtml(prompt: PrintPrompt, busy = false): string
           ${prompt.revNumber !== undefined ? recordHtml(prompt as RecordFields, disabled) : ""}
           ${overflowHtml(prompt)}
           ${networkHtml(prompt)}
+          ${panelsHtml(prompt)}
           ${tbdHtml(prompt)}
           ${linksHtml(prompt)}
           <details class="print-advanced p-disclosure" ${advancedOpen ? "open" : ""}>

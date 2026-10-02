@@ -67,6 +67,7 @@ export const SCHEDULE_COLUMNS: { readonly [Kind in ScheduleKind]: readonly { key
     { key: "sheet", header: "Sheet" },
     { key: "door", header: "Door" },
     { key: "hardware", header: "Hardware" },
+    { key: "panel", header: "Panel" },
     { key: "location", header: "Location" },
     { key: "description", header: "Description" },
   ],
@@ -207,6 +208,7 @@ function rowOf(document: ScheduleHost, device: Device, hardware?: DoorHardware):
     mountHeight: deviceField(device, "mountHeight"),
     door: deviceField(device, "door") || hardware?.name || "",
     hardware: deviceField(device, "hardware"),
+    panel: deviceField(device, "panel"),
     reader: hardware?.reader.join(", ") ?? "",
     contact: hardware?.contact.join(", ") ?? "",
     rex: hardware?.rex.join(", ") ?? "",
@@ -660,6 +662,7 @@ export const FIELD_HEADER: { readonly [Key in DeviceFieldKey]: string } = {
   mountHeight: "Mount height",
   door: "Door",
   hardware: "Hardware",
+  panel: "Panel",
 };
 
 /** Pasted or `.csv` text: tabs when any line has one, else commas; Papa reads the quotes. */

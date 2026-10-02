@@ -1,6 +1,7 @@
 import type { CableType } from "./cable-types.ts";
 import { detailItems } from "./detail-layout.ts";
-import { detailColumnsOf, isDetailSheet, typicalsOnDetailSheet, type DetailHost } from "./detail-sheets.ts";
+import { detailColumnsOf, isDetailSheet, typicalSheetOf, typicalsOnDetailSheet, type DetailHost } from "./detail-sheets.ts";
+import { panelSheetColumn, type PanelSheetHost } from "./panel-sheets.ts";
 import type { Device } from "./device.ts";
 import { imageFromBytes, type PdfPageBuilder } from "./pdf-write.ts";
 import { boldWidthIn, regularWidthIn } from "./print-text.ts";
@@ -22,6 +23,7 @@ type DetailPrintHost = {
   readonly devices: readonly Device[];
   readonly typicals?: readonly Typical[];
   readonly cableTypes?: readonly CableType[];
+  readonly stencil?: DetailHost["stencil"];
 };
 
 const INK = "#111111";
@@ -30,6 +32,11 @@ export function drawDetailSheet(page: PdfPageBuilder, document: DetailPrintHost,
   if (!isDetailSheet(sheet)) return;
   const host = { ...document, typicals: document.typicals ?? [] } as unknown as DetailHost;
   const view = viewportBoxInches(sheet);
+  const panel = host.stencil ? panelSheetColumn(host as unknown as PanelSheetHost, sheet, (id) => typicalSheetOf(host, id)) : null;
+  if (panel) {
+    drawGeneratedColumn(page, { x: 0, y: 0, scale: 1, column: panel }, view);
+    return;
+  }
   const items = isWallFieldSheet(sheet)
     ? wallFieldItems(wallColumnsOnSheet(document as unknown as WallFieldHost & { sections: DetailHost["sections"] }, sheet), view.w, view.h)
     : detailItems({
