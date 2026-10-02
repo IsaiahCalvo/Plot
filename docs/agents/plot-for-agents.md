@@ -50,9 +50,9 @@ Every write goes through the desk's own action door (`applyAction`), so a comman
 ## Recipes
 
 ```sh
-plot job new "Maple School" --name "Maple Street School"
-plot sheet add "Maple School" --section B --name "First Floor" --floor 1
-plot device add "Maple School" --block C --sheet B01 --at 12,8 --location Lobby --model CD43
+plot job new "Maple School" --name "Maple Street School"   # A01-A03 front Sheets and B01, as the desk's New Project
+plot sheet add "Maple School" --section B --name "Second Floor" --floor 2
+plot device add "Maple School" --block C --sheet B01 --at 12,8 --location Lobby --model CD43   # gets N1 and A1 from its Block
 plot device move "Maple School" C-1-01 --by 2,0
 plot device set "Maple School" C-1-01 --ip 10.0.0.21 --switch IDF1-SW1 --switchPort 14
 plot typical new "Maple School" --from-library A1
