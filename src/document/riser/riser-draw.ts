@@ -144,9 +144,9 @@ export function drawBuildingPage(input: DrawInput): RiserItem[] {
   const H = u.h / u.k;
   const out: RiserItem[] = [];
   const placed: Placed = { boxes: new Map(), rows: [], floors: page.bands.map((band) => band.floor), bands: new Map(), W, H };
-  // Bands that do not fill the Sheet sit at its foot, the room above left blank (550 Madison's way).
   const used = page.bands.reduce((sum, band) => sum + band.h, 0);
-  let top = Math.max(0, H - FOOT_U - (page.index > 0 ? BELOW_NOTE_U : 0) - used);
+  // Bands that do not fill the Sheet sit a little below its middle, the room above and below left blank (550 Madison's way).
+  let top = Math.max(0, (H - FOOT_U - (page.index > 0 ? BELOW_NOTE_U : 0) - used) * 0.55);
   for (const band of page.bands) {
     const bottom = top + band.h;
     placed.bands.set(band.floor, { top, bottom });

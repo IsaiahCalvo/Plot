@@ -87,7 +87,9 @@ export function drawClosetBox(u: Units, box: ClosetBox, x: number, y: number, f:
       : [[pp.x + pp.w, ppY], [x + U.headBend * f, ppY], [x + U.headBend * f, cy], [hx, cy]];
     out.push(roundedPath(run.map(([px, py]) => [u.x(px), u.x(py)] as [number, number]), u.x(U.bend), lw, trace));
     out.push(tick(u, tx, cy, false, trace));
-    if (head.codes) out.push(...codeLabel(u, tx, cy, head.codes, "left", trace));
+    // Every tick says its cable: the gear's own code, else the patch panel's field code (C01's "A1" to the NVR).
+    const codes = head.codes || patch;
+    if (codes) out.push(...codeLabel(u, tx, cy, codes, "left", trace));
     if (index === 0) right = { x: hx + hw, y: cy };
   });
   return { items: out, anchors: { left: { x: pp.x, y: ppY }, right } };

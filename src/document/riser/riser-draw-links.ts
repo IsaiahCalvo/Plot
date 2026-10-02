@@ -131,8 +131,10 @@ function feedItems(input: DrawInput, page: BuildingPage, trunk: Trunk, where: Pl
   const out: RiserItem[] = [roundedPath(points, u.x(U.bend), u.pt(U.lineW), trace)];
   const count = cableCountText(info.bundles[trunk.side], input.cableTypes);
   // Room for "(15) A1" between the box's edge and the tick, as C01 leaves room for "(8) A1".
-  const tx = trunk.side === "left" ? Math.min(box.x + Math.max(U.feedTick * page.columns[trunk.col]!.f, widthU(count) + U.codeGap + 4), anchor.x - 5) : page.columns[trunk.col]!.trunkRight - 12;
-  if (count) {
+  const tx = trunk.side === "left" ? Math.min(box.x + Math.max(U.feedTick * page.columns[trunk.col]!.f, widthU(count) + U.codeGap + 4), anchor.x - 5) : box.x + box.w + 24;
+  // A row level with the feed carries the code itself: one tick on one cable, as Galaxy's door run.
+  const level = trunk.rows.some((row) => Math.abs(row.y - y) < 0.5);
+  if (count && !level) {
     out.push({ kind: "tick", cx: u.x(tx), cy: u.x(y), rx: u.x(U.tickRx), ry: u.x(U.tickRy), widthPt: u.pt(U.lineW), trace });
     out.push(...codeLabel(u, tx, y, count, trunk.side === "left" ? "left" : "right", trace));
   }

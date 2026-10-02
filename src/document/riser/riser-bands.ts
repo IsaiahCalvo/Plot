@@ -66,7 +66,7 @@ export function closetBoxSize(info: RiserClosetInfo, f: number): { w: number; h:
   const headW = Math.max(U.itemW, ...info.headEnd.map((item) => widthU(item.name) + 6));
   const inner = heads > 0 ? headOffset(stack, f) + headW + 12 : U.stackX * f + stackWidth(stack) + 20;
   const h = Math.max(top + stackH, heads > 0 ? U.headTop + (heads - 1) * U.headPitch + U.headH : 0) + U.closetPad;
-  return { w: Math.max(U.boxW, inner), h: Math.max(h, U.closetMinH), stack };
+  return { w: Math.max(U.col.boxW, inner), h: Math.max(h, U.closetMinH), stack };
 }
 
 /** Each closet's column: on its floor, closets take columns in the job's order, the main closet first. */
@@ -89,7 +89,8 @@ function columnGeom(x: number, colW: number, span: number, f: number, boxW: numb
   const x0 = x + (colW - span * f) / 2;
   const c = U.col;
   const boxX = x0 + c.boxX * f;
-  const trunkRight = Math.max(x0 + c.trunkRight * f, boxX + boxW + 30);
+  // Room past the box for the backbone lane (12 u) and the access feed's tick and count before the trunk.
+  const trunkRight = Math.max(x0 + c.trunkRight * f, boxX + boxW + 52);
   return {
     x0,
     f,
@@ -128,7 +129,7 @@ export function buildingLayout(model: RiserModel, building: string, widthUnits: 
   let x = 0;
   const columns = spans.map((span, col) => {
     const colW = (span / total) * widthUnits;
-    const boxW = Math.max(U.boxW, ...inCol(col).map((info) => closetBoxSize(info, f).w));
+    const boxW = Math.max(U.col.boxW, ...inCol(col).map((info) => closetBoxSize(info, f).w));
     const geom = columnGeom(x, colW, span, f, boxW);
     x += colW;
     return geom;
