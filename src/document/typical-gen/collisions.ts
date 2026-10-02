@@ -26,13 +26,18 @@ export interface Collision {
 
 type Seg = Segment & { tag: string; dashed: boolean };
 
-/** Text extent, paper inches: real advance widths, cap height above the baseline, 0.21 em below when a letter hangs below it (g, j, p, q, y, a comma or bracket). */
-export function textBox(p: Extract<Prim, { t: "text" }>, face: Face): Box {
+/**
+ * Text extent, paper inches: real advance widths, cap height above the
+ * baseline, 0.21 em below. Layout uses it as is. `inked` (the overlap check
+ * only) keeps that room below only when a letter hangs below the line (g, j,
+ * p, q, y, a comma or bracket), so stacked capitals are not called a clash.
+ */
+export function textBox(p: Extract<Prim, { t: "text" }>, face: Face, inked = false): Box {
   const font = p.font ?? face;
   const w = p.len ?? textWidth(p.s, p.size, { font, bold: p.bold, italic: p.italic }) + (p.tail ? textWidth(p.tail.s, p.size, { font: p.tail.font, bold: p.bold, italic: p.italic }) : 0);
   const cap = ((FONT_METRICS[font]?.cap ?? 700) / 1000) * pt(p.size);
   const hangs = /[gjpqy,;()[\]{}|/_]/.test(p.s + (p.tail?.s ?? ""));
-  const desc = (hangs ? 0.21 : 0.02) * pt(p.size);
+  const desc = (hangs || !inked ? 0.21 : 0.02) * pt(p.size);
   const a = p.anchor === "middle" ? -w / 2 : p.anchor === "end" ? -w : 0;
   if (p.rot === -90) return { x: p.x - cap, y: p.y - a - w, w: cap + desc, h: w };
   if (p.rot && Math.abs(p.rot) > 0.01) {
@@ -108,7 +113,7 @@ export function findCollisions(d: Drawing): Collision[] {
   const hits: Collision[] = [];
   // A lifted scene (Drawing.lifted) is Schneider's own sheet: only Plot-set prims are checked against it.
   const lifted = new Set(d.prims.slice(0, d.lifted ?? 0));
-  const texts = d.prims.filter((p): p is Extract<Prim, { t: "text" }> => p.t === "text").map((p) => ({ p, box: textBox(p, face), scene: lifted.has(p) }));
+  const texts = d.prims.filter((p): p is Extract<Prim, { t: "text" }> => p.t === "text").map((p) => ({ p, box: textBox(p, face, true), scene: lifted.has(p) }));
   const segs = d.prims.flatMap((p) => segmentsOf(p).map((s) => ({ ...s, scene: lifted.has(p) })));
 
   const covers = d.prims.map(filledBox).filter((b): b is Box => !!b);

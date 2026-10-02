@@ -38,6 +38,8 @@ export const VERKADA_TD53: PartSpec = {
   productId: "Verkada TD53",
   // TD53 datasheet p.2: 4.7 x 9.0 x 1.3 in.
   size: { w: 4.7, h: 9, d: 1.3 },
+  // TD53 guide p.3: PoE+ (802.3at), Class 4, 25.5 W.
+  poe: { class: 4, watts: 25.5 },
   // Verkada publishes no height. The top of the unit at 48 in AFF keeps the call button and the reader
   // inside the ADA forward reach (308.2.1, 309.3), so its centre sits at 43.5 in.
   mount: { heightIn: 43.5, ref: "floor" },

@@ -30,10 +30,10 @@ const G = {
   /** Terminal pitch 6.75 pt (the fan spreads 3.4 pt each side), block 4.5 pt past the end pins. */
   pitch: pt(6.75),
   pinPad: pt(4.5),
-  /** Block 15.75 pt tall: group words' baseline 5.1 pt down, terminal words' 9.16 pt (just clear of the circle tops, as Galaxy's "+ -"), circles 11.81 pt. */
+  /** Block 15.75 pt tall: group words' baseline 4.75 pt down, terminal words' 8.95 pt: Galaxy puts its short "+ -" at 9.16, and 6 pt capitals need 0.3 pt of air above the circles and below the group words, circles 11.81 pt. */
   blockH: pt(15.75),
-  row1: pt(5.1),
-  row2: pt(9.16),
+  row1: pt(4.75),
+  row2: pt(8.95),
   circleY: pt(11.81),
   /** Schneider's screw terminal: a 4.94 pt circle, 0.24 pt line, white inside, a 45° slash 3.2 pt long. */
   screwR: pt(2.47),
