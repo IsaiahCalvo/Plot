@@ -393,7 +393,8 @@ async function walkViewport(browser, viewport) {
   await page.locator("#job-folder").fill(job);
   await page.locator("#project-name").fill(nameA);
   await page.locator("#create").click();
-  await page.waitForTimeout(600);
+  // Wait for the job to open, not a fixed 600 ms: a loaded machine took longer and failed here.
+  await page.waitForSelector(".app.has-project", { timeout: 20000 }).catch(() => {});
   const created = await page.locator(".app.has-project").count();
   record({
     viewport: viewport.name,
@@ -415,7 +416,7 @@ async function walkViewport(browser, viewport) {
   await page.locator("#job-folder").fill(job);
   await page.locator("#project-name").fill(nameB);
   await page.locator("#create").click();
-  await page.waitForTimeout(600);
+  await page.waitForSelector(".app.has-project", { timeout: 20000 }).catch(() => {});
   await openFile(page);
   const fileCreate = await page.locator("#create-form, #create").count();
   record({
@@ -1177,7 +1178,7 @@ async function walkViewport(browser, viewport) {
   const reopenOwn = page.locator(`[data-open-dialog] [data-open-path*="${job}"]`).first();
   if ((await reopenOwn.count()) > 0) {
     await reopenOwn.click();
-    await page.waitForTimeout(600);
+    await page.waitForSelector("[data-desk='sheet']", { timeout: 20000 }).catch(() => {});
   }
   const backOnSheet = await page.locator("[data-desk='sheet']").count();
   const noSheetsMark = await page.locator("[data-empty-desk]").count();

@@ -1,4 +1,4 @@
-import { fittedFontCss, type FitField } from "../document/title-block-fit.ts";
+import { drawingTitleClipIn, drawingTitleIsCut, drawingTitleLineLimit, fittedFontCss, type FitField } from "../document/title-block-fit.ts";
 import type { PlotDocument, Sheet } from "../document/model.ts";
 import {
   titleBlockScaleLabel,
@@ -36,6 +36,19 @@ function field(name: string, options?: { readonly readOnly?: boolean }): string 
 function fit(name: FitField, text: string): string {
   const css = fittedFontCss(name, text);
   return css ? ` style="${css}"` : "";
+}
+
+/**
+ * The Drawing Title keeps its box (BUGHUNT-3, finding 6): it shrinks like the
+ * other fields, then stops at the lines its box holds and ends in "…", as the
+ * PDF does. The full text stays in the field for editing.
+ */
+function titleFit(text: string): string {
+  if (!drawingTitleIsCut(text)) return fit("drawingTitle", text);
+  // The clamp puts the "…"; the clip hides the lines after it, which Chrome still paints in the box's bottom pad.
+  const clip = `--tb-title-clip:${drawingTitleClipIn(text).toFixed(4)}in`;
+  const css = [fittedFontCss("drawingTitle", text), `-webkit-line-clamp:${drawingTitleLineLimit(text)}`, clip].filter(Boolean).join(";");
+  return ` style="${css}"`;
 }
 
 function revisionRows(sheet: Sheet): string {
@@ -99,7 +112,7 @@ export function titleStripHtml(input: { sheet: Sheet; document: PlotDocument }):
             <div class="proj-site"${field("site")}${fit("site", tb.site)}>${esc(tb.site)}</div>
             <div class="proj-addr"${field("address")}${fit("address", tb.address)}>${esc(tb.address)}</div>${jobLine(document)}
           </div>
-          <div class="proj-title"${field("drawingTitle")}${fit("drawingTitle", tb.drawingTitle || sheet.name)}>${esc(tb.drawingTitle || sheet.name)}</div>
+          <div class="proj-title${drawingTitleIsCut(tb.drawingTitle || sheet.name) ? " is-cut" : ""}"${field("drawingTitle")}${titleFit(tb.drawingTitle || sheet.name)}>${esc(tb.drawingTitle || sheet.name)}</div>
         </div>
         <div class="tb-blank"></div>
         <div class="tb-rev">

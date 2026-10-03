@@ -200,11 +200,33 @@
   margin-top: 0.04in;
 }
 
+/* The title keeps its 0.7in box whatever its length (BUGHUNT-3, finding 6). */
 .proj-title {
   flex: 0 0 0.7in;
+  min-height: 0;
+  box-sizing: border-box;
+  height: 0.7in;
   border-top: 1px solid var(--paper-ink);
   padding: 0.13in 0.18in;
   font: 400 21.6pt/1.05 var(--font-paper);
+}
+
+/* Only a title too long for its box: it stops at the lines the box holds and
+   ends in "…", as the PDF does (`clampedDrawingTitle`). The line count and the
+   clip come inline from title-block.ts. While he types in it, the clamp lifts
+   and the box scrolls to his caret instead of growing into the project lines.
+   A title that fits is never clipped (design spec §6, item 34). */
+.proj-title.is-cut {
+  overflow: hidden;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  clip-path: inset(0 0 var(--tb-title-clip, 0) 0);
+}
+
+.title-strip.is-editing .proj-title.is-cut:focus {
+  display: block;
+  clip-path: none;
 }
 
 .tb-blank {

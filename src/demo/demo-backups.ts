@@ -1,0 +1,94 @@
+import type { PlotDocument } from "../document/model.ts";
+
+/**
+ * The test site's backups: the last few saves of each job, as the server's
+ * `.plot-backups` folder. Writing them copies every kept job into browser
+ * storage, 17 to 30 ms on a 230-Device job, and it used to run inside each
+ * save, so on the click of a Loop drop (BUGHUNT-3, finding 8). Now a save
+ * only notes the copy; the write waits for the browser to be idle, and runs
+ * at once before anything reads the backups or the page goes away.
+ */
+export type Backups = Record<string, { file: string; savedAt: string; document: PlotDocument }[]>;
+
+type Pending = { readonly path: string; readonly savedAt: string; readonly document: PlotDocument };
+
+export type BackupWriter = {
+  /** Notes `document` as the newest backup of `path`; written when idle. */
+  keep(path: string, document: PlotDocument, now?: Date): void;
+  /** Every job's backups, with any noted ones written first. */
+  read(): Backups;
+  /** Writes the noted backups now. */
+  flush(): void;
+  /** Forgets noted backups (a reset clears storage under them). */
+  clear(): void;
+  /** How many saves wait to be written (tests). */
+  readonly waiting: number;
+};
+
+type Schedule = (run: () => void) => void;
+
+/** requestIdleCallback where the browser has it, with a 2 s cap; a short timer elsewhere. */
+const whenIdle: Schedule = (run) => {
+  const idle = (globalThis as { requestIdleCallback?: (cb: () => void, opts?: { timeout: number }) => number }).requestIdleCallback;
+  if (typeof idle === "function") idle(run, { timeout: 2000 });
+  else setTimeout(run, 250);
+};
+
+export function createBackupWriter(input: { storageKey: () => string; kept: number; schedule?: Schedule; storage?: () => Storage }): BackupWriter {
+  const storage = input.storage ?? (() => localStorage);
+  const schedule = input.schedule ?? whenIdle;
+  let pending: Pending[] = [];
+  let scheduled = false;
+
+  const readStored = (): Backups => {
+    try {
+      return JSON.parse(storage().getItem(input.storageKey()) ?? "{}") as Backups;
+    } catch {
+      return {};
+    }
+  };
+
+  const flush = (): void => {
+    scheduled = false;
+    if (pending.length === 0) return;
+    const all = readStored();
+    for (const { path, savedAt, document } of pending) {
+      const file = `${savedAt.replace(/:/g, "-").replace(".", "-")}.plt`;
+      all[path] = [{ file, savedAt, document }, ...(all[path] ?? [])].slice(0, input.kept);
+    }
+    pending = [];
+    try {
+      storage().setItem(input.storageKey(), JSON.stringify(all));
+    } catch {
+      // A full browser store keeps the job, not its backups.
+      try {
+        storage().removeItem(input.storageKey());
+      } catch {
+        // Nothing more to do.
+      }
+    }
+  };
+
+  return {
+    keep(path, document, now = new Date()) {
+      pending.push({ path, savedAt: now.toISOString(), document });
+      // Only the newest few per job are kept, so a long burst of drops never queues more.
+      const mine = pending.filter((item) => item.path === path);
+      if (mine.length > input.kept) pending.splice(pending.indexOf(mine[0]!), 1);
+      if (scheduled) return;
+      scheduled = true;
+      schedule(flush);
+    },
+    read() {
+      flush();
+      return readStored();
+    },
+    flush,
+    clear() {
+      pending = [];
+    },
+    get waiting() {
+      return pending.length;
+    },
+  };
+}

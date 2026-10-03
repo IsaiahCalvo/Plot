@@ -6,7 +6,7 @@ import { libraryView } from "../sheet/library-panel.ts";
 import { librarySymbol } from "../library/catalog.ts";
 import { icon } from "./icons.ts";
 import { keyText, matchesShortcut } from "./keymap.ts";
-import { slot } from "./paint-slots.ts";
+import { markSlotDirty, slot } from "./paint-slots.ts";
 
 /**
  * Placing Blocks, the way Visio's stamp and Rayon's Loop work (workflow audit
@@ -60,19 +60,67 @@ function toggle(value: PlaceRepeat, label: string): string {
   return `<button type="button" class="seg-item" data-place-repeat="${value}" aria-pressed="${placeMode.repeat === value}" data-tip="${label}" data-tip-key="${keyText("place-repeat")}" aria-label="${label}">${label}</button>`;
 }
 
-/** The bar that stands in the dock slot while a Block is armed. Empty otherwise. */
-export function renderPlacingStackHtml(): string {
+/** How long a placing note ("Click inside the plan frame") stands in for the prompt. */
+export const PLACE_NOTE_MS = 1600;
+
+/** A short note shown in place of the prompt, until `until` (performance.now ms). */
+let note: { text: string; until: number } | null = null;
+let noteTimer = 0;
+
+function isTouch(): boolean {
+  return typeof matchMedia === "function" && matchMedia("(pointer: coarse)").matches;
+}
+
+/**
+ * BUGHUNT-3, finding 7: a click on the paper outside the plan frame drops
+ * nothing. The command bar says so for a moment, then shows its prompt again.
+ */
+export function flashPlaceNote(text: string, now: number = performance.now()): void {
+  note = { text, until: now + PLACE_NOTE_MS };
+  writePrompt();
+  if (typeof window === "undefined") return;
+  window.clearTimeout(noteTimer);
+  noteTimer = window.setTimeout(() => {
+    note = null;
+    writePrompt();
+  }, PLACE_NOTE_MS);
+}
+
+/** Writes the prompt into the bar now, outside a paint; the next paint keeps it (slot marked dirty). */
+function writePrompt(): void {
+  if (typeof document === "undefined") return;
+  const node = document.querySelector<HTMLElement>("[data-place-stack] .command-prompt");
+  if (!node) return;
+  const html = promptHtml();
+  if (!html) return;
+  node.innerHTML = slot("place-prompt", html);
+  markSlotDirty("place-prompt");
+}
+
+function noteShowing(now: number = performance.now()): boolean {
+  return note !== null && now < note.until;
+}
+
+/** The bar's line: the note while it stands, else what a click drops and the next tag. */
+function promptHtml(): string {
   const symbol = !placing && libraryView.armed ? librarySymbol(libraryView.armed) : undefined;
   if (!placing && !symbol) return "";
+  if (note && noteShowing()) return `<span class="command-note">${esc(note.text)}</span>`;
   // A finger taps and has no arrow keys: the phone's line is short enough to show the tag.
-  const touch = typeof matchMedia === "function" && matchMedia("(pointer: coarse)").matches;
-  const prompt = placing
+  const touch = isTouch();
+  return placing
     ? touch
       ? `Tap the plan to drop <b>${esc(placing.name)}</b> · next <b class="num">${esc(placing.next)}</b>`
       : `Click the plan, or arrows and Enter, to drop <b>${esc(placing.name)}</b> · next <b class="num">${esc(placing.next)}</b>`
     : touch
       ? `Tap the plan to place <b>${esc(symbol!.name)}</b>`
       : `Click the plan to place <b>${esc(symbol!.name)}</b> · R turns it`;
+}
+
+/** The bar that stands in the dock slot while a Block is armed. Empty otherwise. */
+export function renderPlacingStackHtml(): string {
+  const prompt = promptHtml();
+  if (!prompt) return "";
   return `
     <div class="command-stack" data-place-stack>
       <div class="command-cards"><span class="grow"></span>
@@ -84,6 +132,13 @@ export function renderPlacingStackHtml(): string {
         <button type="button" class="p-btn is-primary command-done" data-place-done data-tip="Stop placing" data-tip-key="${keyText("stop")}">Done</button>
       </div>
     </div>`;
+}
+
+/** True for a press on a Sheet's paper or the desk around it, off the plan frame and off any control. */
+export function missesPlanFrame(target: Element): boolean {
+  if (!target.closest('[data-desk="sheet"]')) return false;
+  if (target.closest("[data-viewport]")) return false;
+  return !target.closest("button, input, select, textarea, a, [role='button'], [data-scroll-rails], [data-calibrate-card]");
 }
 
 function install(): void {
@@ -98,6 +153,12 @@ function install(): void {
       document.body.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
     }
   });
+  // A press on the Sheet's paper outside the plan frame drops nothing; say why.
+  document.addEventListener("pointerdown", (event) => {
+    if (event.button !== 0 || !isPlacing()) return;
+    const target = event.target instanceof Element ? event.target : null;
+    if (target && missesPlanFrame(target)) flashPlaceNote(isTouch() ? "Tap inside the plan frame" : "Click inside the plan frame");
+  }, true);
   window.addEventListener("keydown", (event) => {
     const typing = event.target instanceof HTMLElement && /^(INPUT|TEXTAREA|SELECT)$/.test(event.target.tagName);
     if (typing || !matchesShortcut(event, "place-repeat")) return;

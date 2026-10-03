@@ -1,7 +1,7 @@
-import { mkdtempSync, rmSync } from "node:fs";
+import { cpSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { afterEach, beforeEach, expect } from "vitest";
+import { afterAll, afterEach, beforeAll, beforeEach, expect } from "vitest";
 import { runCommand, type CommandReply } from "../src/agent/commands.ts";
 import { readPlot } from "../src/document/plot-store.ts";
 
@@ -38,8 +38,14 @@ export function useJob(setup: (cli: Cli) => Promise<void> = async () => {}): Cli
     revision: () => readPlot(path.join(root, FILE)).revision,
     root: () => root,
   };
-  beforeEach(async () => {
-    root = mkdtempSync(path.join(tmpdir(), "plot-agent-v4-"));
+  // The job is built once per file and copied for each test. Building it ran
+  // six or more commands per test, each a read, a check and an fsync'd write;
+  // under a loaded machine that alone ran past the 10 s hook timeout
+  // (BUGHUNT-3). A copy of the folder is the same job, undo steps and all.
+  let template = "";
+  beforeAll(async () => {
+    template = mkdtempSync(path.join(tmpdir(), "plot-agent-v4-base-"));
+    root = template;
     await cli.ok("job", "new", JOB, "--name", "Maple Street School");
     // `job new` starts a job with A01 to A03 and B01 (decisions-fixes). These tests add the front
     // themselves, so drop it, and make B01 the first floor.
@@ -48,6 +54,11 @@ export function useJob(setup: (cli: Cli) => Promise<void> = async () => {}): Cli
     await cli.ok("sheet", "add", JOB, "--section", "B", "--name", "Second Floor", "--floor", "2");
     await setup(cli);
   });
+  beforeEach(() => {
+    root = mkdtempSync(path.join(tmpdir(), "plot-agent-v4-"));
+    cpSync(template, root, { recursive: true });
+  });
   afterEach(() => rmSync(root, { recursive: true, force: true }));
+  afterAll(() => rmSync(template, { recursive: true, force: true }));
   return cli;
 }

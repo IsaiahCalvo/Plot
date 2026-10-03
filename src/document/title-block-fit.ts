@@ -1,5 +1,5 @@
-import { META_WIDTH_IN, PROJECT_WIDTH_IN, SYSTEMS_HEIGHT_IN } from "../sheet/title-block-layout.ts";
-import { PX, TB_CSS, wrapLines, type TextStyle } from "./print-title-block-css.ts";
+import { META_WIDTH_IN, PROJECT_TITLE_HEIGHT_IN, PROJECT_WIDTH_IN, SYSTEMS_HEIGHT_IN } from "../sheet/title-block-layout.ts";
+import { PX, TB_CSS, lineIn, widthIn, wrapLines, type TextStyle } from "./print-title-block-css.ts";
 import { drawingNumber, type Sheet } from "./sheet.ts";
 import { pdfUnprintable } from "./pdf-write.ts";
 
@@ -152,4 +152,53 @@ export function titleBlockUnprintable(sheets: readonly Sheet[]): TitleUnprintabl
     }
   }
   return out;
+}
+
+/** Room under the last title line for its descenders; the bottom pad gives the rest. */
+const TITLE_DESCENDER_IN = 0.05;
+
+/**
+ * How many lines of the Drawing Title its fixed box holds at the size it
+ * prints (BUGHUNT-3, finding 6): two at the 70% floor, one at full size. A
+ * longer title is cut there with "…", on screen and on paper, so it never
+ * pushes into the project lines or prints over the next box. The panel and
+ * Issue still warn that it is too long.
+ */
+export function drawingTitleLineLimit(text: string): number {
+  const style = fittedStyle("drawingTitle", text);
+  const room = PROJECT_TITLE_HEIGHT_IN - PX - TB_CSS.titlePad.top - TITLE_DESCENDER_IN;
+  return Math.max(1, Math.floor(room / lineIn(style) + 1e-6));
+}
+
+/** How much of the title box's bottom the screen hides, so only its kept lines show (paper inches). */
+export function drawingTitleClipIn(text: string): number {
+  const style = fittedStyle("drawingTitle", text);
+  const used = PX + TB_CSS.titlePad.top + drawingTitleLineLimit(text) * lineIn(style);
+  return Math.max(0, PROJECT_TITLE_HEIGHT_IN - used);
+}
+
+/** The title as it prints: wrapped as the screen wraps it, cut to its box's lines with "…". */
+export function clampedDrawingTitle(text: string): string {
+  const style = fittedStyle("drawingTitle", text);
+  const maxIn = FIT_SPECS.drawingTitle.widthIn;
+  const limit = drawingTitleLineLimit(text);
+  const lines = wrapLines(text, maxIn, style).map((line) => fitWithEllipsis(line, maxIn, style, false));
+  if (lines.length <= limit) return lines.join("\n");
+  const kept = lines.slice(0, limit);
+  kept[limit - 1] = fitWithEllipsis(kept[limit - 1]!, maxIn, style, true);
+  return kept.join("\n");
+}
+
+/** True when the title is longer than its box holds, so screen and paper cut it with "…". */
+export function drawingTitleIsCut(text: string): boolean {
+  const style = fittedStyle("drawingTitle", text);
+  return clampedDrawingTitle(text) !== wrapLines(text, FIT_SPECS.drawingTitle.widthIn, style).join("\n");
+}
+
+/** Cuts a line to `maxIn` with "…"; `force` adds the "…" even when the line fits (more text follows). */
+function fitWithEllipsis(line: string, maxIn: number, style: TextStyle, force: boolean): string {
+  if (!force && widthIn(line, style) <= maxIn) return line;
+  let head = line.trimEnd();
+  while (head && widthIn(`${head}…`, style) > maxIn) head = head.slice(0, -1).trimEnd();
+  return `${head}…`;
 }

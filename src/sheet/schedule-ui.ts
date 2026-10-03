@@ -208,7 +208,8 @@ function countSubs(document: PlotDocument): CardSubs {
     camera: plural(scheduleRowsOf(document, "camera").length, "camera"),
     door: doorCount(document),
     patching: plural(patchingRowsOf(document).length, "IP Device"),
-    access: plural(rowCount(setScheduleOf(document, "access")), "door"),
+    // "Card readers" under the title, so beside the Wireless AP Block no one reads it as Wi-Fi.
+    access: `Card readers · ${plural(rowCount(setScheduleOf(document, "access")), "door")}`,
     cable: plural(rowCount(setScheduleOf(document, "cable")), "cable"),
     av: plural(rowCount(setScheduleOf(document, "av")), "device"),
     bom: plural(document.devices.length, "Device"),

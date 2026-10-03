@@ -829,6 +829,11 @@ button:disabled,
   font-weight: 700;
 }
 
+/* "Click inside the plan frame": a press that dropped nothing (place-bar.ts). */
+.command-note {
+  color: var(--warn);
+}
+
 .command-readout {
   color: var(--ink-muted);
   white-space: nowrap;

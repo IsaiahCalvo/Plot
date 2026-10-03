@@ -2213,12 +2213,30 @@ async function dropDevice(blockId: string, xIn: number, yIn: number): Promise<vo
     // Device he could not see yet.
     setStatus(said);
     render();
-    await persistOpen("Saved Device");
+    const painted = paintedState();
+    const saved = await persistOpen("Saved Device");
     setStatus(said);
+    // BUGHUNT-3, finding 8: the save changes nothing on screen when it lands
+    // (same job, same file, same words), so the drop skips a second paint of
+    // a 230-Device desk. A failed save, or an edit made meanwhile, still paints.
+    if (saved && samePaintedState(painted)) return;
   } catch (error) {
     setStatus(error instanceof Error ? error.message : "Plot can't drop that Device", "error");
   }
   render();
+}
+
+type PaintedState = { readonly document: PlotDocument | null; readonly path: string | null; readonly status: string; readonly kind: string; readonly sheetId: string | null };
+
+/** What the last paint showed that a save can change: the job, its file, the status words, the Sheet. */
+function paintedState(): PaintedState {
+  return { document: state.document, path: state.openPath, status: state.status, kind: state.statusKind, sheetId: state.selectedSheetId };
+}
+
+/** True when nothing a paint shows changed since `before` was taken. */
+function samePaintedState(before: PaintedState): boolean {
+  const now = paintedState();
+  return now.document === before.document && now.path === before.path && now.status === before.status && now.kind === before.kind && now.sheetId === before.sheetId;
 }
 
 async function createUnplaced(blockId: string): Promise<void> {

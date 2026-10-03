@@ -14,6 +14,7 @@ import { parseTypical } from "../document/typicals-parse.ts";
 import { parseWiring } from "../document/typical-wiring-parse.ts";
 import { parseCableTypes } from "../document/cable-types.ts";
 import { parseToolSettings } from "../document/tool-settings.ts";
+import { createBackupWriter, type Backups } from "./demo-backups.ts";
 
 /** What a build seeds: each sample job by its `<job folder>/<file>.plt` path, and where the first visit opens. */
 export type DemoOptions = {
@@ -61,7 +62,6 @@ const JOB = (): string => options.open.jobFolder;
 
 type Store = Record<string, PlotDocument>;
 type Revs = Record<string, string>;
-type Backups = Record<string, { file: string; savedAt: string; document: PlotDocument }[]>;
 let memory: Store | null = null;
 let seenRevs = "";
 let memoryRevs: Revs = {};
@@ -95,28 +95,15 @@ function nextRev(): string {
   return `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
 }
 
+/** Backups are written when the browser is idle, not inside the save (demo-backups.ts). */
+const backups = createBackupWriter({ storageKey: () => BACKUPS_KEY, kept: BACKUPS_KEPT });
+
 function readBackups(): Backups {
-  try {
-    return JSON.parse(localStorage.getItem(BACKUPS_KEY) ?? "{}") as Backups;
-  } catch {
-    return {};
-  }
+  return backups.read();
 }
 
 function keepBackup(path: string, document: PlotDocument): void {
-  const all = readBackups();
-  const now = new Date().toISOString();
-  all[path] = [{ file: `${now.replace(/:/g, "-").replace(".", "-")}.plt`, savedAt: now, document }, ...(all[path] ?? [])].slice(0, BACKUPS_KEPT);
-  try {
-    localStorage.setItem(BACKUPS_KEY, JSON.stringify(all));
-  } catch {
-    // A full browser store keeps the job, not its backups.
-    try {
-      localStorage.removeItem(BACKUPS_KEY);
-    } catch {
-      // Nothing more to do.
-    }
-  }
+  backups.keep(path, document);
 }
 
 function load(): Store {
@@ -329,6 +316,7 @@ function catchPdfDownloads(): void {
 function resetIfAsked(): void {
   const params = new URLSearchParams(window.location.search);
   if (!params.has("reset")) return;
+  backups.clear();
   try {
     for (const name of [STORE_KEY, REVS_KEY, BACKUPS_KEY, LIBRARY_KEY, TOOLS_KEY]) localStorage.removeItem(name);
     sessionStorage.removeItem(SESSION_KEY);
@@ -350,6 +338,8 @@ export function installDemoApi(next: DemoOptions): void {
     TOOLS_KEY = key("tool-settings.v1");
   }
   resetIfAsked();
+  // A backup noted but not yet written goes down before the page does.
+  window.addEventListener("pagehide", () => backups.flush());
   seedSession();
   catchPdfDownloads();
   const real = window.fetch.bind(window);

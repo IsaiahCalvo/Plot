@@ -14,7 +14,7 @@ import { PX, TB_CSS, block, blockHeight, type TbRect, type TbText } from "./prin
 
 export type { TbRect, TbText };
 import { layoutBrand, layoutRevision } from "./print-title-block-parts.ts";
-import { fittedStyle } from "./title-block-fit.ts";
+import { clampedDrawingTitle, fittedStyle } from "./title-block-fit.ts";
 
 /**
  * The title block as the screen lays it out, in strip inches: x runs along the
@@ -112,7 +112,7 @@ function layoutProject(values: TitleBlockPrintValues, rules: TbRect[], texts: Tb
   if (job) block(texts, job, TB_CSS.projJob, box, y, "left");
 
   const tp = TB_CSS.titlePad;
-  block(texts, values.drawingTitle, fittedStyle("drawingTitle", values.drawingTitle), { x: x0 + tp.x, w: innerW - 2 * tp.x }, titleTop + PX + tp.top, "left");
+  block(texts, clampedDrawingTitle(values.drawingTitle), fittedStyle("drawingTitle", values.drawingTitle), { x: x0 + tp.x, w: innerW - 2 * tp.x }, titleTop + PX + tp.top, "left");
 }
 
 export function titleBlockPrintLayout(values: TitleBlockPrintValues): TitleBlockPrintLayout {
