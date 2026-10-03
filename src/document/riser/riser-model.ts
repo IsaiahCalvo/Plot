@@ -103,6 +103,26 @@ export function codesText(items: readonly CableItem[], types: RiserHost["cableTy
   return items.map((item) => `${item.count > 1 ? `(${item.count}) ` : ""}${findCableType(types, item.cableTypeId)?.code ?? "?"}`).join(",");
 }
 
+const SWITCH_ENTRY = /^\s*SW\b/i;
+
+/**
+ * The closet's one Switch Device is the switch its "SW (by others)" names, the rack switch G02 draws:
+ * the riser draws it once, in the closet's stack as "SW-1-01 (by others)", not again beside the
+ * ACP (Schneider fidelity round 4). Two switch Devices, or no SW in the closet's words, keep both.
+ */
+function rackSwitch(host: RiserHost, closet: Closet, heads: readonly HeadEnd[]): { head: HeadEnd; closet: Closet } | null {
+  const at = closet.contents.findIndex((item) => SWITCH_ENTRY.test(item));
+  if (at < 0) return null;
+  const devices: readonly Device[] = host.devices;
+  const switches = heads.filter((head) => {
+    const device = devices.find((item) => item.id === head.id);
+    return !!device && findBlock(host.stencil, device.blockId)?.figure === "switch";
+  });
+  if (switches.length !== 1) return null;
+  const head = switches[0]!;
+  return { head, closet: { ...closet, contents: closet.contents.map((item, index) => (index === at ? item.replace(SWITCH_ENTRY, head.name) : item)) } };
+}
+
 export function buildRiserModel(host: RiserHost): RiserModel {
   const plan = closetPlanOf(host);
   const hidden = new Set(plan.hiddenSystems);
@@ -176,7 +196,9 @@ export function buildRiserModel(host: RiserHost): RiserModel {
     const codes = left.map((item) => ({ code: findCableType(host.cableTypes, item.cableTypeId)?.code ?? "", count: item.count })).filter((x) => x.code);
     const direct = directRuns(codes, closet, lens, plan.closets, heads, ampAway);
     const drawn = new Set(direct.flatMap((run) => run.heads ?? []));
-    return { closet, main: closet.id === plan.mainId, headEnd: heads.filter((head) => !drawn.has(head.id)), bundles: { left, right: sum("right") }, ...(direct.length ? { direct } : {}) };
+    const rack = rackSwitch(host, closet, heads);
+    if (rack) drawn.add(rack.head.id);
+    return { closet: rack?.closet ?? closet, main: closet.id === plan.mainId, headEnd: heads.filter((head) => !drawn.has(head.id)), bundles: { left, right: sum("right") }, ...(direct.length ? { direct } : {}) };
   });
   const buildings = [...floorsOf.entries()]
     .map(([name, floors]): RiserBuilding => {

@@ -3,7 +3,10 @@ import { barWords } from "../src/document/typical-gen/net-rack.ts";
 import { TEXT, pt, textWidth } from "../src/document/typical-gen/geometry.ts";
 import { columnWidths } from "../src/document/set-schedules/layout.ts";
 import type { SetTable } from "../src/document/set-schedules/table.ts";
-import { JOB, useJob } from "./agent-cli-kit.ts";
+import path from "node:path";
+import { readPlot } from "../src/document/plot-store.ts";
+import { buildRiserModel } from "../src/document/riser/riser-model.ts";
+import { FILE, JOB, useJob } from "./agent-cli-kit.ts";
 
 /** Schneider fidelity, round 4 (docs/ui/build-v4/SCHNEIDER-FIDELITY.md, round 4). */
 
@@ -60,7 +63,7 @@ describe("schedule columns are as wide as their words", () => {
   });
 });
 
-const { ok } = useJob(async (cli) => {
+const { ok, root } = useJob(async (cli) => {
   await cli.ok("front", "add", JOB);
 });
 
@@ -84,5 +87,26 @@ describe("a 70 V speaker's cable goes to its amplifier channel", () => {
     const rows = cableRows(await ok("schedule", "show", JOB, "cable"));
     const speaker = rows.find((row) => row.From === "SPK-1-01")!;
     expect(speaker.To).toMatch(/^AMP-1-01, Ch \d$/);
+  });
+});
+
+describe("the riser draws the closet's switch once", () => {
+  it("names the switch Device in the closet's SW box and leaves it out of the head end", async () => {
+    await ok("closet", "add", JOB, "--floor", "1", "--name", "MDF", "--room", "120");
+    await ok("device", "add", JOB, "--block", "SW", "--sheet", "B01", "--at", "4,4", "--location", "MDF 120");
+    await ok("device", "add", JOB, "--block", "ACP", "--sheet", "B01", "--at", "5,4");
+    await ok("device", "add", JOB, "--block", "C", "--sheet", "B01", "--at", "8,8");
+    const mdf = buildRiserModel(readPlot(path.join(root(), FILE)).document as never).closets.find((info) => info.closet.name === "MDF")!;
+    expect(mdf.closet.contents.some((item) => /^SW-1-01 \(by others\)$/i.test(item))).toBe(true);
+    expect(mdf.headEnd.map((head) => head.name)).not.toContain("SW-1-01");
+    expect(mdf.headEnd.map((head) => head.name)).toContain("ACP-1-01");
+  });
+
+  it("keeps both when the closet holds two switch Devices", async () => {
+    await ok("closet", "add", JOB, "--floor", "1", "--name", "MDF", "--room", "120");
+    for (const at of ["4,4", "4,5"]) await ok("device", "add", JOB, "--block", "SW", "--sheet", "B01", "--at", at, "--location", "MDF 120");
+    const mdf = buildRiserModel(readPlot(path.join(root(), FILE)).document as never).closets.find((info) => info.closet.name === "MDF")!;
+    expect(mdf.closet.contents.some((item) => /^SW \(by others\)$/i.test(item))).toBe(true);
+    expect(mdf.headEnd.filter((head) => /^SW-/.test(head.name))).toHaveLength(2);
   });
 });
