@@ -11,5 +11,5 @@ export function newProjectDocument(input: { name: string; now?: Date }): PlotDoc
   const blank = createProject(input);
   const seeded: PlotDocument = { ...blank, stencil: withEdcBlockDefaults(blank.stencil) };
   const front = applyAction({ document: seeded, action: { type: "createFrontSheets" }, now: input.now });
-  return applyAction({ document: front, action: { type: "createSheet", section: "B", buildingFloor: 1 }, now: input.now });
+  return applyAction({ document: front, action: { type: "createSheet", section: "B", name: "First Floor Plan", buildingFloor: 1 }, now: input.now });
 }

@@ -103,10 +103,25 @@ function blocksHtml(document: PlotDocument, typical: Typical, edit: boolean): st
   return row("Blocks", `<div class="ty-chips">${chips}${picker}</div>`, "data-tall");
 }
 
+/**
+ * Ingress, egress and fire alarm say how a door works. A camera or speaker
+ * Typical asked for them under "Camera operation" (bughunt 4), so they show
+ * on a door, or on any Typical that already has words in them.
+ */
+function operationHtml(typical: Typical, edit: boolean): string {
+  const op = typical.operation;
+  const filled = [op.ingress, op.egress, op.fireAlarm].some((text) => text.trim() !== "");
+  const head = `<p class="p-group">${esc(TYPICAL_KIND_INFO[typical.kind].label)} operation</p>`;
+  if (typical.kind !== "door" && typical.kind !== "intercom" && !filled) return `<p class="p-group">Notes</p>`;
+  return `${head}
+      ${row("Ingress", area("ingress", op.ingress, "Ingress", edit), "data-tall")}
+      ${row("Egress", area("egress", op.egress, "Egress", edit), "data-tall")}
+      ${row("Fire alarm", area("fireAlarm", op.fireAlarm, "Fire alarm condition", edit), "data-tall")}`;
+}
+
 export function typicalEditorHtml(document: PlotDocument, typical: Typical, edit: boolean): string {
   const info = TYPICAL_KIND_INFO[typical.kind];
   const code = `<div class="pp-pair">${field("family", typical.family, "Family letter", edit, 'maxlength="1"')}${field("number", String(typical.number), "Number", edit, 'inputmode="numeric"')}</div>`;
-  const op = typical.operation;
   const cable = cableSpecText(typical.defaultCable, document.cableTypes);
   return `<section class="ty-editor" data-ty-editor="${esc(typical.id)}" aria-label="${esc(`Edit ${typicalCode(typical)}`)}">
       <div class="ty-editor-head"><h3 class="num">${esc(typicalHeading(typical))}</h3>
@@ -120,10 +135,7 @@ export function typicalEditorHtml(document: PlotDocument, typical: Typical, edit
       ${partsHtml(typical, edit)}
       ${wiringHtml(typical, edit)}
       ${typicalMovesHtml(document, typical)}
-      <p class="p-group">${esc(info.label)} operation</p>
-      ${row("Ingress", area("ingress", op.ingress, "Ingress", edit), "data-tall")}
-      ${row("Egress", area("egress", op.egress, "Egress", edit), "data-tall")}
-      ${row("Fire alarm", area("fireAlarm", op.fireAlarm, "Fire alarm condition", edit), "data-tall")}
+      ${operationHtml(typical, edit)}
       ${row("Notes", area("notes", typical.notes.join("\n"), "Notes, one per line", edit, "One note per line"), "data-tall")}
       <p class="p-group">Cable</p>
       ${row("Default", field("defaultCable", cable, "Default cable", edit, `list="pp-cable-codes" placeholder="${esc(CABLE_HINT)}"`))}

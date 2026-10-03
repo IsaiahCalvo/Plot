@@ -156,7 +156,7 @@ function groundFloor(doc0: PlotDocument, plan1: Buffer): { doc: PlotDocument; wi
 }
 
 export function sampleSchool(plan1: Buffer, aerial: Buffer): PlotDocument {
-  let doc = act(createProject({ name: "Sample School" }), { type: "createFrontSheets" } as PlotAction, { type: "createSheet", section: "B", buildingFloor: 1 });
+  let doc = act(createProject({ name: "Sample School" }), { type: "createFrontSheets" } as PlotAction, { type: "createSheet", section: "B", name: "First Floor Plan", buildingFloor: 1 });
   doc = titleBlock(withTypicals(doc), "Sample School");
   const ground = groundFloor(doc, plan1);
   doc = wingToIdf(closets(ground.doc, 1), ground.wing);
@@ -168,7 +168,7 @@ export function sampleSchool(plan1: Buffer, aerial: Buffer): PlotDocument {
 }
 
 export function sampleTwoStory(plan1: Buffer, plan2: Buffer): PlotDocument {
-  let doc = act(createProject({ name: "Sample Two-Story School" }), { type: "createSheet", section: "B", buildingFloor: 1 }, { type: "createSheet", section: "B", buildingFloor: 2 });
+  let doc = act(createProject({ name: "Sample Two-Story School" }), { type: "createSheet", section: "B", name: "First Floor Plan", buildingFloor: 1 }, { type: "createSheet", section: "B", name: "Second Floor Plan", buildingFloor: 2 });
   doc = titleBlock(withTypicals(doc), "Sample Two-Story School");
   const ground = groundFloor(doc, plan1);
   doc = placeSchoolPlan(ground.doc, "B2", plan2, "Sample School Floor 2.pdf");

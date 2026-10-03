@@ -4706,6 +4706,7 @@ async function createAndSave(): Promise<void> {
     state.renameName = saved.document.project.name;
     writeSession();
     closeChromeMenus();
+    createStash = null;
     state.fileDialog = null;
     setStatus(state.selectedSheetId ? `Created ${saved.document.project.name} · place the floor plan on ${drawingNumber(state.selectedSheetId)}` : "Saved");
     // The job is made and on screen: it is his now. The job lists below are
@@ -4836,8 +4837,18 @@ async function refreshJobs(): Promise<void> {
 
 /** True until he types a Project name of his own in the Create dialog. */
 let nameFollowsFolder = true;
+/** The open job's folder and name while the Create dialog is up. */
+let createStash: { jobFolder: string; projectName: string } | null = null;
 
 function openCreateDialog(): void {
+  // A new Project starts a new job folder. Filling in the open job's folder and
+  // name made the first Create fail with "already exists" (bughunt 4).
+  // The open job's folder and name are put back on Cancel: saves go to state.jobFolder.
+  if (state.document) {
+    createStash = { jobFolder: state.jobFolder, projectName: state.projectName };
+    state.jobFolder = "";
+    state.projectName = "";
+  }
   nameFollowsFolder = state.projectName.trim() === "" || state.projectName === state.jobFolder;
   closeChromeMenus();
   state.fileDialog = "create";
@@ -4857,6 +4868,11 @@ function closeFileDialog(): void {
   if (!state.fileDialog) {
     return;
   }
+  if (state.fileDialog === "create" && createStash) {
+    state.jobFolder = createStash.jobFolder;
+    state.projectName = createStash.projectName;
+  }
+  createStash = null;
   state.fileDialog = null;
   render();
 }
@@ -5057,8 +5073,8 @@ function provideSlots(): void {
       setStatus(`${device.name} is Unplaced. Set its Typical and Cable in a Schedule.`);
       return;
     }
-    openSheet(device.placement.sheetId);
-    void selectItems([{ kind: "device", id: deviceId }]);
+    // Zoom to it as the Links pane's Show does: a Device off screen was picked but never seen.
+    showDevice(deviceId, true);
   });
   showIssueSheet.provide((sheetId) => {
     openSheet(sheetId);

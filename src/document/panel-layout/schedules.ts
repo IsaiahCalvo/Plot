@@ -90,9 +90,12 @@ export function distributionRows(builds: readonly PanelBuild[], detail: DetailOf
 
 /** The three H01 tables, Schneider's order. */
 export function h01Tables(builds: readonly PanelBuild[], detail: DetailOf): Table[] {
+  // A job with no distribution board (every Verkada job) leaves its table out
+  // rather than printing an empty header row (bughunt 4).
+  const distribution = distributionRows(builds, detail);
   return [
     { title: "Access Control System Board Schedule", head: [...BOARD_HEAD], rows: boardRows(builds, detail) },
     { title: "Power Supply Board Schedule", head: [...SUPPLY_HEAD], rows: supplyRows(builds, detail), foot: "Fire Alarm Tie-In: wire the fire alarm relay (by others) as a dry contact to each board marked Yes." },
-    { title: "Power Distribution Board Schedule", head: [...DISTRIBUTION_HEAD], rows: distributionRows(builds, detail) },
+    ...(distribution.length > 0 ? [{ title: "Power Distribution Board Schedule", head: [...DISTRIBUTION_HEAD], rows: distribution }] : []),
   ];
 }

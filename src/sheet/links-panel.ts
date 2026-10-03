@@ -64,10 +64,14 @@ function plural(count: number, one: string, many = `${one}s`): string {
 }
 
 /** What the job holds, in one line: "12 Devices, 18 cables (14 landed), 2 switches." */
-function summary(doc: PlotDocument): string {
+export function linksSummary(doc: PlotDocument): string {
   const cables = runsOf(doc).filter((run) => !run.cord);
   const landed = cables.filter((run) => run.b.kind !== "open").length;
-  const switches = equipmentOf(doc).filter((item) => item.kind === "switch").length;
+  // A switch is closet equipment or a Switch Device on the plan not tied to one.
+  const equipment = equipmentOf(doc);
+  const tied = new Set(equipment.map((item) => item.deviceId).filter(Boolean));
+  const switchDevices = doc.devices.filter((device) => !tied.has(device.id) && findBlock(doc.stencil, device.blockId)?.figure === "switch").length;
+  const switches = equipment.filter((item) => item.kind === "switch").length + switchDevices;
   const closets = doc.closets?.length ?? 0;
   const parts = [plural(doc.devices.length, "Device"), `${plural(cables.length, "cable")} (${landed} landed)`, plural(switches, "switch", "switches")];
   if (closets > 0) parts.push(plural(closets, "closet"));
@@ -90,7 +94,7 @@ export function renderLinksListHtml(doc: PlotDocument): string {
     ? `<p class="lk-group">${plural(notes.length, "note")}</p><ul class="lk-list">${notes.map(row).join("")}</ul>`
     : "";
   return `<div class="lk" data-links>
-    <p class="lk-summary">${esc(summary(doc))}</p>
+    <p class="lk-summary">${esc(linksSummary(doc))}</p>
     <p class="lk-group">${head}</p>
     <ul class="lk-list" aria-live="polite">${problems.length > 0 ? problems.map(row).join("") : ok}</ul>
     ${noteList}
