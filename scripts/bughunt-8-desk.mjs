@@ -158,6 +158,53 @@ await page.keyboard.press("Control+z");
 doc = await waitDisk(file, (d) => d.closets.some((c) => c.name === "IDF 2"));
 say("undo rename:", doc.closets.map((c) => c.name).join(", "), "| switches:", doc.equipment.filter((e) => e.kind === "switch").map((e) => e.name).join(", "));
 
-// PART3
+// 6. A pick on B01, then Shift-pick on B02: what does Delete take?
+await page.keyboard.press("Escape");
+await page.locator('[data-left-panel="stencil"]').first().click().catch(() => {});
+await page.click('[data-sheet-tab="B1"]');
+await page.waitForTimeout(800);
+await enterViewport(page);
+doc = readJob(file);
+await pick(page, byName(doc, "WAP-1-01").id);
+await page.click('[data-sheet-tab="B2"]');
+await page.waitForTimeout(800);
+await enterViewport(page);
+await pick(page, byName(doc, "WAP-2-01").id, true);
+say("selection panel after B02 Shift-pick:", (await page.locator(".pp-section, [data-pp-sect]").first().innerText().catch(() => "")).replace(/\s+/g, " ").slice(0, 120));
+const n1 = count(doc);
+await page.keyboard.press("Delete");
+await page.waitForTimeout(600);
+const gap = page.getByRole("button", { name: "Leave a gap" }).first();
+if (await gap.count()) await gap.click();
+doc = await waitDisk(file, (d) => count(d) < n1);
+say("deleted:", ["WAP-1-01", "WAP-2-01"].filter((n) => !byName(doc, n)).join(", ") || "(none)", "| undo:", await undoTip());
+await page.keyboard.press("Control+z");
+doc = await waitDisk(file, (d) => count(d) === n1);
+say("after undo:", count(doc));
+
+// 7. Issue from the desk: how long, and what it says.
+await page.keyboard.press("Escape");
+t0 = Date.now();
+await page.locator("button", { hasText: /^Issue$/ }).first().click();
+await page.waitForTimeout(800);
+await shot("07-issue-dialog-1440");
+const go = page.locator("[role=dialog] button, dialog button", { hasText: /Issue|Print|Save PDF/ }).last();
+say("issue dialog buttons:", JSON.stringify(await page.locator("[role=dialog] button, dialog button").allTextContents().catch(() => [])));
+if (await go.count()) {
+  t0 = Date.now();
+  await go.click();
+  for (let i = 0; i < 120; i += 1) {
+    await page.waitForTimeout(500);
+    const t = await page.locator(".toast").allInnerTexts().catch(() => []);
+    if (t.some((x) => /pdf|issued|printed|saved/i.test(x))) { say("issue toast:", t.join(" / "), "after", Date.now() - t0, "ms"); break; }
+  }
+}
+await shot("08-issued-1440");
+
+// 8. Phone width only must not break.
+await page.setViewportSize({ width: 390, height: 844 });
+await page.waitForTimeout(800);
+say("phone scrollWidth:", await page.evaluate(() => document.documentElement.scrollWidth));
+await shot("09-phone");
 say("errors", JSON.stringify(errors.slice(0, 10)));
 await browser.close();
