@@ -1,5 +1,5 @@
 import { findCableType, type CableType } from "../cable-types.ts";
-import type { Device } from "../device.ts";
+import { deviceField, type Device } from "../device.ts";
 import { labelUnderRule, typicalWiring } from "../typical-gen-input.ts";
 import type { Conductor, CableSpec as WiringCable } from "../typical-gen/types.ts";
 import { findTypical, type Typical } from "../typicals.ts";
@@ -90,10 +90,7 @@ function placeholders(legend: readonly string[] | undefined): Map<string, string
     const match = /^([a-z]{2})\s*-\s*(.+)$/i.exec(line.trim());
     if (match) out.set(match[1]!.toLowerCase(), match[2]!.toLowerCase());
   }
-  if (out.size === 0) {
-    out.set("xx", "floor");
-    out.set("yy", "device");
-  }
+  // No legend: cableTag reads each placeholder by its place (xx-yy is floor, then Device).
   return out;
 }
 
@@ -126,9 +123,19 @@ export function cableTag(host: ResolveHost, run: CableRun): string {
     const meaning = placeholders(typical ? typicalWiring(typical)?.labelLegend : undefined);
     const far = portViewOfEnd(host, run.b);
     const farEq = run.b.kind === "port" || run.b.kind === "equipment" ? findEquipment(host, run.b.equipmentId)?.name ?? "" : "";
+    // A placeholder the legend does not name goes by its place, Schneider's way: the last
+    // is the Device number, the one before it the floor (N6's C-YY-ZZ printed C-12-ZZ).
+    const order = [...new Set((tail.match(/\b([a-z])\1\b/gi) ?? []).map((ph) => ph.toLowerCase()))];
+    const zone = deviceField(device, "zone").trim().split(/\s+/)[0] ?? "";
     const fill = (ph: string): string => {
-      const what = meaning.get(ph.toLowerCase()) ?? "";
+      const at = order.indexOf(ph.toLowerCase());
+      const what = meaning.get(ph.toLowerCase()) ?? (at === order.length - 1 ? "device" : at === order.length - 2 ? "floor" : "");
       if (/floor/.test(what)) return two(device.buildingFloor);
+      if (/zone/.test(what)) return /^\d+$/.test(zone) ? two(Number(zone)) : ph;
+      if (/amp/.test(what)) {
+        const amp = zone ? host.devices.find((d) => /^AMP-/i.test(d.name) && deviceField(d, "zone").split(/[,;]/).some((z) => z.trim().split(/\s+/)[0] === zone)) : undefined;
+        return amp ? two(amp.sequence) : ph;
+      }
       if (/device/.test(what)) return two(device.sequence);
       if (/port/.test(what)) return far.patchPanelPort || far.switchPort || ph;
       if (/rack|board|panel/.test(what)) return farEq || ph;
