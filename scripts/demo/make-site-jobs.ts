@@ -11,6 +11,7 @@ import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { createProject, preparePlotForSave, type PlotAction, type PlotDocument } from "../../src/document/index.ts";
 import { builtinTypicalsLibrary } from "../../src/document/typicals-builtin.ts";
+import { withEdcBlockDefaults } from "../../src/document/block-defaults.ts";
 import { SET_SCHEDULE_KINDS } from "../../src/document/set-schedules/index.ts";
 import { act, dropAll, planToSheet, placeSchoolPlan, type Drop } from "./site-job-kit.ts";
 import { addSitePlan } from "./site-plan-sheet.ts";
@@ -34,7 +35,8 @@ function withTypicals(document: PlotDocument): PlotDocument {
     doc = act(doc, { type: "copyLibraryTypical", typical, cableTypes: library.cableTypes, id });
     if (blockId) doc = act(doc, { type: "setBlockDefaultTypical", blockId, typicalId: id });
   }
-  return doc;
+  // Every other Block takes EDC's default, as a New Project's do: a Verkada camera, speaker or clock dropped on a sample gets its Typical (bughunt 5).
+  return { ...doc, stencil: withEdcBlockDefaults(doc.stencil) };
 }
 
 function titleBlock(document: PlotDocument, name: string): PlotDocument {

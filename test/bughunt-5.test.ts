@@ -7,6 +7,9 @@ import { jobTypicalCode } from "../src/agent/commands-device.ts";
 import { newProjectDocument } from "../src/document/new-project.ts";
 import { renderStencilHtml } from "../src/sheet/stencil.ts";
 import { typicalCode } from "../src/document/typicals.ts";
+import { MAP_SOURCES, mapFileName } from "../src/document/map-sources.ts";
+import { editScheduleFieldOn } from "../src/document/schedule.ts";
+import { typicalDeletedWords } from "../src/document/typical-numbers.ts";
 
 /**
  * Bughunt 5 (docs/ui/build-v4/BUGHUNT-5.md): one test per fix.
@@ -73,5 +76,34 @@ describe("bughunt 5: More cameras counts what it hides", () => {
     const last = cameras.at(-1)!.id;
     expect(renderStencilHtml({ document, pendingBlockId: null, selectedDeviceId: null })).toContain("More cameras (7)");
     expect(renderStencilHtml({ document, pendingBlockId: last, selectedDeviceId: null })).toContain("More cameras (6)");
+  });
+});
+
+describe("bughunt 5: small fixes", () => {
+  it("a Verkada camera dropped on a sample job gets its Typical", async () => {
+    const { sampleSchool } = await import("../scripts/demo/make-site-jobs.ts");
+    const doc = sampleSchool(readFileSync("scripts/demo/demo-floor-plan.pdf"), readFileSync("scripts/demo/demo-aerial.png"));
+    const byId = new Map(doc.stencil.blocks.map((block) => [block.id, block.defaultTypicalId]));
+    expect(byId.get("block-vk-cd53")).toBe("lib-camera-vk-n14");
+    expect(byId.get("block-spk")).toBe("lib-av-v11");
+    expect(byId.get("block-c")).toBe("sample-camera-n1");
+  });
+
+  it("no Esri credit in a map picture's file name", () => {
+    for (const source of MAP_SOURCES) expect(mapFileName(source)).not.toMatch(/esri|usgs|\(/i);
+    expect(mapFileName({ label: "Aerial photo (Esri)" })).toBe("Map, Aerial photo.jpg");
+  });
+
+  it("refuses a tag that differs from another only by capitals", () => {
+    const doc = newProjectDocument({ name: "Tags" });
+    const host = { ...doc, devices: [{ id: "a", name: "C-1-01" }, { id: "b", name: "CR-1-01" }] } as never;
+    expect(() => editScheduleFieldOn({ document: host, deviceId: "b", field: "tag", value: "c-1-01" })).toThrow("C-1-01 is already a Device in this Project");
+    expect(editScheduleFieldOn({ document: host, deviceId: "a", field: "tag", value: "c-1-01" })[0]!.name).toBe("c-1-01");
+  });
+
+  it("says how many Devices lose a deleted Typical", () => {
+    const document = { stencil: { blocks: [{ id: "block-cr", defaultTypicalId: "t1" }] }, devices: [{ blockId: "block-cr" }, { blockId: "block-cr", typical: { override: true } }, { blockId: "block-c" }] };
+    expect(typicalDeletedWords(document, { id: "t1", family: "A", number: 1 })).toBe("A1 deleted. 1 Device that took it from its Block has no Typical now. Ctrl Z brings it back.");
+    expect(typicalDeletedWords(document, { id: "t2", family: "N", number: 1 })).toBe("N1 deleted");
   });
 });

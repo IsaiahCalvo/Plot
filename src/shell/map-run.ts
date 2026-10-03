@@ -1,7 +1,7 @@
 import type { PlotAction, PlotDocument } from "../document/model.ts";
 import { FEET_PER_M, offsetLatLon, type LatLon } from "../document/map-geo.ts";
 import { footprintBox, frameWithoutMap, insideView, mapScaleFor, mapWidthForBuilding, ringToViewport, shiftFootprint, type GroundFrame } from "../document/map-place.ts";
-import { longestSideDeg, mapSource, type Footprint, type MapSourceId } from "../document/map-sources.ts";
+import { longestSideDeg, mapFileName, mapSource, type Footprint, type MapSourceId } from "../document/map-sources.ts";
 import { pageScaleOf } from "../document/scale.ts";
 import { findSheet, viewportBoxInches, type Sheet } from "../document/sheet.ts";
 import { normalizeAxisDeg, sheetAxisDeg } from "../document/trace.ts";
@@ -45,7 +45,7 @@ async function placeMap(sheetId: string, background: MapSourceId, at: LatLon, wi
   const picture = await fetchMapPicture(source, at, widthM, (widthM * view.h) / view.w);
   const { plan } = picture;
   act(
-    { type: "placeUnderlay", sheetId, fileName: `Map, ${source.label}.jpg`, mimeType: picture.mimeType, bytesBase64: picture.bytesBase64, sourceWidth: plan.widthPx, sourceHeight: plan.heightPx, tone: "color" },
+    { type: "placeUnderlay", sheetId, fileName: mapFileName(source), mimeType: picture.mimeType, bytesBase64: picture.bytesBase64, sourceWidth: plan.widthPx, sourceHeight: plan.heightPx, tone: "color" },
     "Map placed",
   );
   const groundM = plan.widthPx * plan.mpp;

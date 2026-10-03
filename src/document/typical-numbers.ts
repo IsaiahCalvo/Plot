@@ -57,3 +57,20 @@ export function typicalGapText(gap: TypicalGap): string {
 export function renumberTypicalActions(typicals: readonly Typical[]): { readonly type: "renumberTypicals"; readonly family: string }[] {
   return typicalGaps(typicals).map((gap) => ({ type: "renumberTypicals", family: gap.family }));
 }
+
+/**
+ * The toast after Delete on a Typical. Devices that took it from their Block
+ * lose it with no question asked, so say how many (bughunt 5):
+ * "A1 deleted. 12 Devices that took it from their Block have no Typical now. Ctrl Z brings it back."
+ */
+export function typicalDeletedWords(
+  document: { readonly devices: readonly { readonly blockId: string; readonly typical?: { readonly override?: boolean } | null }[]; readonly stencil: { readonly blocks: readonly { readonly id: string; readonly defaultTypicalId?: string }[] } } | null,
+  typical: Pick<Typical, "id" | "family" | "number">,
+): string {
+  const code = `${typical.family}${typical.number}`;
+  if (!document) return `${code} deleted`;
+  const blocks = new Set(document.stencil.blocks.filter((block) => block.defaultTypicalId === typical.id).map((block) => block.id));
+  const count = document.devices.filter((device) => blocks.has(device.blockId) && !device.typical?.override).length;
+  if (count === 0) return `${code} deleted`;
+  return `${code} deleted. ${count === 1 ? "1 Device that took it from its Block has" : `${count} Devices that took it from their Block have`} no Typical now. Ctrl Z brings it back.`;
+}

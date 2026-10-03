@@ -1,5 +1,6 @@
 import type { TypicalKind } from "../document/typicals.ts";
 import { libraryIdOf } from "../document/typicals-library.ts";
+import { typicalDeletedWords } from "../document/typical-numbers.ts";
 import { repaintApp } from "../shell/contracts.ts";
 import {
   canEdit,
@@ -174,7 +175,7 @@ function onEditorClick(hit: (selector: string) => HTMLElement | null, typicalId:
   }
   const remove = hit("[data-ty-delete]");
   if (remove) {
-    const refused = send({ type: "deleteTypical", typicalId }, `${typical.family}${typical.number} deleted`);
+    const refused = send({ type: "deleteTypical", typicalId }, typicalDeletedWords(typicalsDocument(), typical));
     if (refused) showError(remove, refused);
     else typicalsPaneState.openId = null;
   }

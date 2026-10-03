@@ -662,8 +662,10 @@ function renameDeviceOn(devices: readonly Device[], device: Device, value: strin
   if (tag === device.name) {
     return [...devices];
   }
-  if (devices.some((item) => item.id !== device.id && item.name === tag)) {
-    throw new Error(`${tag} is already a Device in this Project`);
+  // C-1-01 and c-1-01 read as one tag to the installer, to Find and to plot (bughunt 5).
+  const taken = devices.find((item) => item.id !== device.id && item.name.toLowerCase() === tag.toLowerCase());
+  if (taken) {
+    throw new Error(`${taken.name} is already a Device in this Project`);
   }
   return devices.map((item) => (item.id === device.id ? { ...item, name: tag } : item));
 }

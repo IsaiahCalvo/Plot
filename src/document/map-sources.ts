@@ -41,6 +41,15 @@ export const MAP_SOURCES: readonly MapSource[] = [
 
 export const DEFAULT_MAP_SOURCE: MapSourceId = "esri-imagery";
 
+/**
+ * The Underlay's file name for a map picture: "Map, Aerial photo.jpg". The
+ * maker stays out of it, because a set that cannot draw the picture prints the
+ * file name in its place, and no Esri credit prints anywhere (ruling 2026-10-02; bughunt 5).
+ */
+export function mapFileName(source: Pick<MapSource, "label">): string {
+  return `Map, ${source.label.replace(/\s*\([^)]*\)\s*$/, "")}.jpg`;
+}
+
 export function mapSource(id: string): MapSource | null {
   return MAP_SOURCES.find((source) => source.id === id) ?? null;
 }
