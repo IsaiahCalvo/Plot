@@ -8,6 +8,7 @@ import type { TypicalSpec } from "./typical-gen/types.ts";
 import { CAMERAS } from "./typical-gen/camera-catalog.ts";
 import { doorOfHardware } from "./door-schedule.ts";
 import { isHeadEnd } from "./wall-fields/closets.ts";
+import { systemHead } from "./closet-homes.ts";
 
 /** A camera's power from the catalog ("802.3at"): PoE is its voltage. */
 const POWERED = new Set(Object.values(CAMERAS).filter((item) => item.power).map((item) => `${item.maker} ${item.model}`));
@@ -210,7 +211,8 @@ export function specGaps(host: Host): { fact: SpecFact; tags: string[] }[] {
     const figure = findBlock(stencil, device.blockId)?.figure;
     if (!figure || NOT_DEVICES.has(figure)) continue;
     // An ACP or a switch prints on its panel layout or rack elevation (Sections H and G), not on a device row.
-    if (isHeadEnd(stencil, device) || covered.has(device.id)) continue;
+    // So do the LENS head end and its expansions: the wall layout draws the real cabinets (ruling 2026-10-02, decisions audit 3).
+    if (isHeadEnd(stencil, device) || systemHead({ stencil }, device) === "lens" || covered.has(device.id)) continue;
     for (const fact of missingFacts({ ...host, stencil }, device)) gaps.set(fact, [...(gaps.get(fact) ?? []), device.name]);
   }
   return SPEC_FACTS.filter((fact) => gaps.has(fact)).map((fact) => ({ fact, tags: gaps.get(fact)!.sort((a, b) => a.localeCompare(b, undefined, { numeric: true })) }));

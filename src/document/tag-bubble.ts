@@ -67,7 +67,8 @@ const DOOR_PART = /^(\(\d+\))?(L\d|E\d|D\d)$/;
  * "A1,L2,L3,L4,E1,E2", and every bubble on the Sheet grew to fit it. The
  * bubble prints the door's parts as its composite, as a reader's bubble says
  * L ("A1,L"); the Device Schedule and the cable schedule keep every code.
- * A list that is still long keeps its first codes and counts the rest ("N1,A1+2").
+ * A list that is still long keeps its first code and counts the rest ("N1+3"),
+ * the same form a three-code list takes when it does not fit (decisions audit 3).
  */
 export function compactCableText(text: string, types: readonly CableType[]): string {
   const codes = text.split(",").filter(Boolean);
@@ -78,7 +79,8 @@ export function compactCableText(text: string, types: readonly CableType[]): str
   const out = door.length >= 2 && door.some((code) => /L\d$/.test(code)) && has(composite) ? [...codes.filter((code) => !DOOR_PART.test(code)), composite] : codes;
   const unique = [...new Set(out)];
   if (unique.length <= MAX_BUBBLE_CODES) return unique.join(",");
-  return `${unique.slice(0, MAX_BUBBLE_CODES - 1).join(",")}+${unique.length - (MAX_BUBBLE_CODES - 1)}`;
+  // Counted the one way the Sheet's bubbles count ("A1+2", countedCodes): first code, then how many more.
+  return `${unique[0]}+${unique.length - 1}`;
 }
 
 /** What an empty half of a bubble prints, as Schneider's do ("D-2-03 | -- | C2"). */

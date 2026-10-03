@@ -1,10 +1,11 @@
-import { deviceField, type Device } from "../device.ts";
+import type { Device } from "../device.ts";
 import type { Typical } from "../typicals.ts";
 import { deviceHome, systemHead, type HomeHost } from "../closet-homes.ts";
 import { zoneFeeds, ampProduct } from "../systems/paging-zones.ts";
 import { homeRunsOf, type Closet, type WallFieldHost } from "../wall-fields/closets.ts";
 import { DEFAULT_TAP_W, PAGING_AMP, PAGING_INTERFACE, headEnds, tapOf, type HeadEndBox } from "./head-ends.ts";
 import type { Equipment } from "../wall-fields/catalog.ts";
+import { NQ_RACK } from "../typical-gen/presets/av-nyquist-parts.ts";
 
 /**
  * Speaker lines on the wall layouts (bughunt 2, finding 13): a speaker whose
@@ -33,12 +34,26 @@ export function ampCloset(host: WallFieldHost, closets: readonly Closet[], amp: 
   return closets.find((c) => c.key === home?.closet.id) ?? closets.find((c) => c.floor === amp.buildingFloor) ?? closets[0];
 }
 
-/** A plan AMP as wall gear: its model when he typed one, else the TPU60B Plot sizes for. */
-function ampEquipment(amp: Device): Equipment {
-  if (!deviceField(amp, "model").trim()) return PAGING_AMP;
+/**
+ * A plan AMP as wall gear: the amplifier its Typed model names, else the one
+ * the zones check counts (ampProduct: the AMP Block's V18, a Nyquist
+ * NQ-A4060-G2). A Nyquist amplifier hangs in V18's 10U wall cabinet; only a
+ * typed legacy TPU keeps the TPU60B box (decisions audit 3: the wall layout
+ * drew every AMP as a TPU60B while its Typical and the zones check said
+ * NQ-A4060-G2).
+ */
+export function ampEquipment(amp: Device): Equipment {
   const product = ampProduct(amp);
-  return product ? { ...PAGING_AMP, maker: product.maker, description: product.description, partNumber: product.model } : PAGING_AMP;
+  if (!product) return PAGING_AMP;
+  const base = { ...PAGING_AMP, maker: product.maker, description: product.description, partNumber: product.model };
+  if (!isNyquistAmp(product.model)) return base;
+  const { w, h, d } = NQ_RACK.size;
+  const { amps: _legacyAmps, ...rest } = base;
+  return { ...rest, id: `NQ-CAB-${product.model}`, label: "Amplifier Cabinet", description: `${product.description}, in a 10U Wall Cabinet`, size: { h, w, d: d ?? 0 }, power: "Per model" };
 }
+
+/** A Nyquist amplifier takes its audio over the network; only a legacy TPU needs the UTI1 telephone interface. */
+const isNyquistAmp = (model: string) => /^NQ-/i.test(model);
 
 export function pagingPlan(
   host: WallFieldHost,
@@ -68,7 +83,7 @@ export function pagingPlan(
   const fed = host.devices.filter((d) => fedHere(d) && homeRunsOf(host, d).some((r) => isU1(r.code)) && homed.has(d.id));
   const arriving = fed.filter((d) => !local.some((l) => l.id === d.id));
   const amps = [...new Set(fed.map((d) => feeds.get(d.id)!))];
-  if (amps.length > 0 && !boxes.some((b) => b.equipment.id === PAGING_INTERFACE.id)) boxes.unshift({ equipment: PAGING_INTERFACE, tag: `UTI-${closet.floor}-01`, lands: [] });
+  if (amps.some((amp) => !isNyquistAmp(ampEquipment(amp).partNumber)) && !boxes.some((b) => b.equipment.id === PAGING_INTERFACE.id)) boxes.unshift({ equipment: PAGING_INTERFACE, tag: `UTI-${closet.floor}-01`, lands: [] });
   for (const amp of amps) {
     const lands = fed.filter((d) => feeds.get(d.id) === amp).map((d) => ({ deviceId: d.id, tag: d.name, at: `70 V (${tapOf(typicalOf(d)) ?? DEFAULT_TAP_W} W)` }));
     boxes.push({ equipment: ampEquipment(amp), tag: amp.name, deviceId: amp.id, lands });

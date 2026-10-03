@@ -74,7 +74,8 @@ describe("speaker lines run to the AMP that feeds their zone (finding 13)", () =
 
   it("gives IDF 2 no amplifier when the MDF's AMP-1-01 feeds its speakers", () => {
     const doc = zonedSchool();
-    expect(amps(doc)).toEqual({ MDF: ["UTI-1-01", "AMP-1-01"], "IDF 2": [] });
+    // The AMP is a Nyquist NQ-A4060-G2 (V18, ruling 2026-10-03): no UTI1 telephone interface beside it (decisions audit 3).
+    expect(amps(doc)).toEqual({ MDF: ["AMP-1-01"], "IDF 2": [] });
     expect(u1(doc)).toEqual({ MDF: u1(school()).MDF! + 2, "IDF 2": 0 });
     const amp = wallFieldPlan(doc).gear[0]!.wall.find((i) => i.tag === "AMP-1-01")!;
     expect(amp.lands).toHaveLength(5);
@@ -115,7 +116,7 @@ describe("a long cable list keeps the bubbles their normal size (finding 14)", (
     const types = builtinTypicalsLibrary().cableTypes;
     expect(compactCableText("A1,U1,U3", types)).toBe("A1,U1,U3");
     expect(compactCableText("L,D1,E1", types)).toBe("L,D1,E1");
-    expect(compactCableText("N1,A1,A4,U1", types)).toBe("N1,A1+2");
+    expect(compactCableText("N1,A1,A4,U1", types)).toBe("N1+3");
   });
 });
 

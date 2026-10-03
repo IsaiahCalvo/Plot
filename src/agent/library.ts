@@ -1,5 +1,6 @@
 import { existsSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import path from "node:path";
+import { ArgsError } from "./args.ts";
 import type { PlotAction, PlotDocument } from "../document/model.ts";
 import { typicalCode } from "../document/typicals.ts";
 import { builtinTypicalsLibrary } from "../document/typicals-builtin.ts";
@@ -32,7 +33,7 @@ export function shownLibrary(root: string): TypicalsLibrary {
  * The step that copies a library Typical into a job when a command names one
  * the job does not have yet (`device set --typical A7`, `block add --typical
  * M4`), as a Block's library default comes in with its first Device. None
- * when the job has the code, or the library does not.
+ * when the job has the code; an error naming both when neither has it.
  */
 export function libraryCopySteps(root: string, document: PlotDocument, code: string | undefined): PlotAction[] {
   const want = code?.trim().toUpperCase();
@@ -40,5 +41,7 @@ export function libraryCopySteps(root: string, document: PlotDocument, code: str
   if (document.typicals.some((t) => typicalCode(t).toUpperCase() === want)) return [];
   const library = shownLibrary(root);
   const source = library.typicals.find((t) => typicalCode(t).toUpperCase() === want);
-  return source ? [{ type: "copyLibraryTypical", typical: source, cableTypes: library.cableTypes }] : [];
+  // A code in neither: say so in plain words, not the desk action's "not in this Project" (decisions audit 3).
+  if (!source) throw new ArgsError(`There is no Typical ${code!.trim()} in this job or the EDC library. The job has: ${document.typicals.map(typicalCode).join(", ") || "none"}. See plot library list.`);
+  return [{ type: "copyLibraryTypical", typical: source, cableTypes: library.cableTypes }];
 }
