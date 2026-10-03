@@ -48,12 +48,12 @@ describe("placing a PDF at a standard scale", () => {
     expect(sheet.viewport.underlay!.pageScales[0]!.paperInPerWorldIn).toBeCloseTo(3 / 16 / 12, 12);
   });
 
-  it("prints NTS for a plan with no scale, and a blank on a Schedule Sheet", () => {
+  it("prints NTS for a plan with no scale, and None on a Schedule Sheet, as Schneider's schedules do", () => {
     expect(titleBlockScaleLabel(B(withSheet()))).toBe("NTS");
     let document = applyAction({ document: withSheet(), action: { type: "createUnplacedDevice", blockId: "block-c", buildingFloor: 1 } });
     document = applyAction({ document, action: { type: "buildPatchingSchedule" } });
     const patching = document.sections.flatMap((section) => section.sheets).find((sheet) => sheet.kind === "schedule");
     expect(patching).toBeDefined();
-    expect(titleBlockScaleLabel(patching!)).toBe("");
+    expect(titleBlockScaleLabel(patching!)).toBe("None");
   });
 });

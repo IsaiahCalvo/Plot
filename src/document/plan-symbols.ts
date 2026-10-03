@@ -138,7 +138,10 @@ function refine(figure: FigureId, words: string): PlanSymbolId {
 
 type Doc = { readonly typicals?: readonly Typical[]; readonly stencil: { readonly blocks: readonly Block[] } };
 
-/** The model the EDC set colors by: the camera, the reader or the speaker in the Typical ("CD53"). */
+/** "OSDP card reader (e.g. HID Signo, Verkada AD34)", "Card reader, SE-011 terminal strip (OSDP, +24 VDC)": words, not a model. */
+const GENERIC_PRODUCT = /[,()]|\be\.g\./i;
+
+/** The model the EDC set colors by:the camera, the reader or the speaker in the Typical ("CD53"). */
 function modelOf(typical: Typical | null, id: PlanSymbolId): string {
   if (!typical) return "";
   const camera = id.startsWith("camera") ? typicalCamera(typical) : null;
@@ -147,6 +150,9 @@ function modelOf(typical: Typical | null, id: PlanSymbolId): string {
   const want = kinds[id];
   const part = want ? typical.wiring?.parts.find((item) => want.includes(item.kind)) : undefined;
   const product = part?.productId ?? "";
+  // A product that is a description names no model: the Legend printed
+  // "Card reader, interior (cardreadere.g.HIDSignoVerkadaAD34)" (Schneider fidelity audit).
+  if (GENERIC_PRODUCT.test(product)) return "";
   return product.split(" ").slice(1).join(" ") || product;
 }
 

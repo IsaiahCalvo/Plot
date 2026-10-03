@@ -176,7 +176,7 @@ const CARD_TITLES: { readonly [Kind in OpenScheduleKind]: string } = {
   camera: "Camera Schedule",
   door: "Door Schedule",
   patching: "Patching Schedule",
-  access: "Access Point Schedule",
+  access: "Access Control Point Schedule",
   cable: "Cable Schedule",
   av: "AV and Paging Schedule",
   bom: "Device Count and BOM",

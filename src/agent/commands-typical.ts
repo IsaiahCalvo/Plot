@@ -83,6 +83,10 @@ function wordsFromWiring(wiring: TypicalSpec, document: PlotDocument): Partial<T
   if (known.length) out.defaultCable = parseCableText(known.join(", "), document.cableTypes);
   const label = wiring.cables.find((c) => c.home && c.label)?.label;
   if (label) out.cableLabelRule = label;
+  // "Camera Type N4: Verkada Outdoor Dome – Wall Arm" names the detail; without it the Legend's
+  // Typicals table and the detail title printed a bare "Detail" (Schneider fidelity audit).
+  const named = /^[^:]*\bType\s+[A-Z]+\d+[A-Z]?\s*:\s*(.+)$/i.exec(wiring.title ?? "")?.[1]?.trim();
+  if (named) out.subtitle = named;
   return out as Partial<TypicalPatch>;
 }
 

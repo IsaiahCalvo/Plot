@@ -33,7 +33,10 @@ export async function embedPaperFonts(context: PDFContext, fonts: PDFDict, pages
         FontFile2: file,
       }),
     );
-    const encoding = context.obj({ Type: "Encoding", BaseEncoding: "WinAnsiEncoding", Differences: [OHM_CODE, "Omega"] });
+    // The glyph's own name in the face: Liberation Sans calls it Omegagreek. "Omega" there read as
+    // the ohm sign U+2126, which the face lacks, and 1kΩ printed as 1k and a box (Schneider fidelity audit).
+    const ohm = font.startsWith("liberation") ? "Omegagreek" : "Omega";
+    const encoding = context.obj({ Type: "Encoding", BaseEncoding: "WinAnsiEncoding", Differences: [OHM_CODE, ohm] });
     const base = {
       Type: "Font",
       Subtype: "TrueType",

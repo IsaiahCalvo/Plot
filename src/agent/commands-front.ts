@@ -107,7 +107,8 @@ export const FRONT_COMMANDS: Command[] = [
           number: flag(args, "number") ?? nextIssueNumber(doc),
           date: flag(args, "date") ?? "",
           description: need(args, "description", "what this issue is, like Issued for Submittal"),
-          basis: flag(args, "basis") ?? "",
+          // As the Issue dialog does: the cover's basis line carries over unless you give another.
+          basis: flag(args, "basis") ?? frontOf(doc).basisLine,
           by: flag(args, "by") ?? "",
           ...(sheets.length ? { sheetIds: sheets.map((ref) => findSheetRef(doc, ref).id) } : {}),
         };

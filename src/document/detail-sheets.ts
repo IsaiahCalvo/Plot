@@ -2,6 +2,7 @@ import type { Device, Stencil } from "./device.ts";
 import { PANEL_SECTION, PANEL_SECTION_TITLE, panelSheetTitles, type PanelSheetHost } from "./panel-sheets.ts";
 import { drawingNumber, emptyTitleBlock, emptyViewport, sheetTemplateOf, titleSourceSheet, viewportBoxInches, withSetWideTitle, type Sheet, type TitleBlock } from "./sheet.ts";
 import { generatedColumn } from "./typical-drawing.ts";
+import { MAX_DETAIL_SCALE } from "./detail-layout.ts";
 import { EDC_ARCH_D_TEMPLATE } from "./template.ts";
 import { compareTypicals, TYPICAL_KIND_INFO, TYPICAL_KINDS, type Typical, type TypicalKind } from "./typicals.ts";
 
@@ -64,6 +65,8 @@ export function detailPages(typicals: readonly Typical[], columns: number): Typi
 
 /** Below this share of the size it would print across the whole Sheet, a column is too narrow for a drawing. */
 const FULL_SHEET_BELOW = 0.7;
+/** Under this a column's body words print under about 6 pt (the generator sets them at 5 pt). */
+const MIN_COLUMN_SCALE = 1.2;
 let detailView: { w: number; h: number } | null = null;
 
 /**
@@ -78,9 +81,11 @@ export function needsFullSheet(typical: Typical, columns: number): boolean {
   const box = generated.column.box;
   const pad = 0.7;
   const tall = view.h - 1.5;
-  const inColumn = Math.min((view.w / columns - pad) / box.w, tall / box.h);
-  const full = Math.min((view.w - pad) / box.w, tall / box.h);
-  return inColumn < full * FULL_SHEET_BELOW;
+  const inColumn = Math.min((view.w / columns - pad) / box.w, tall / box.h, MAX_DETAIL_SCALE);
+  const full = Math.min((view.w - pad) / box.w, tall / box.h, MAX_DETAIL_SCALE);
+  // Only a drawing too small to read in its column takes a Sheet: a small clock elevation
+  // already reads at full size in one (Schneider fidelity audit: Z2 sat alone on Z02).
+  return inColumn < MIN_COLUMN_SCALE && inColumn < full * FULL_SHEET_BELOW;
 }
 
 export type DetailLayout = { readonly kind: TypicalKind; readonly letter: string; readonly pages: readonly (readonly Typical[])[] };

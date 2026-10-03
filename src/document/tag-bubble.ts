@@ -134,9 +134,28 @@ export function bubbleWordsFit(text: BubbleText, r: number, sizePt: number): boo
 export function bubbleDiameterIn(texts: readonly BubbleText[], sizePt: number): number {
   let radius = (sizePt / 72) * (BUBBLE_MIN_DIAMETER_RATIO / 2);
   for (const text of texts) {
-    while (!bubbleWordsFit(text, radius, sizePt)) radius += 0.0025;
+    // A list of three codes never sets the Sheet's size: it prints counted (bubbleWordsIn).
+    const sized = { ...text, cable: countedCodes(text.cable), typical: countedCodes(text.typical) };
+    while (!bubbleWordsFit(sized, radius, sizePt)) radius += 0.0025;
   }
   return Math.round(radius * 2 * 1000) / 1000;
+}
+
+/** Codes in one half past two keep their first and count the rest: "A1,U1,U3" prints "A1+2". */
+function countedCodes(list: string): string {
+  const codes = list.split(",").filter(Boolean);
+  return codes.length > 2 ? `${codes[0]}+${codes.length - 1}` : list;
+}
+
+/**
+ * The words one bubble prints at the Sheet's shared size. Schneider's bubbles
+ * are one size with the words filling them; one head end's "A1,U1,U3" grew
+ * every bubble on a plan by two thirds (Schneider fidelity audit). A code list
+ * that does not fit prints counted ("A1+2"); the schedules keep every code.
+ */
+export function bubbleWordsIn(text: BubbleText, diameterIn: number, sizePt: number): BubbleText {
+  if (bubbleWordsFit(text, diameterIn / 2, sizePt)) return text;
+  return { ...text, cable: countedCodes(text.cable), typical: countedCodes(text.typical) };
 }
 
 export type BubbleLayout = {
