@@ -22,7 +22,7 @@ import { NO_BACKUP_ADVICE, UPDATE_ADVICE, newerVersionIn } from "../document/fil
 export type SaveInput = { jobFolder: string; fileName: string; document: PlotDocument };
 export type SaveReply = { path: string; revision: string; document?: PlotDocument; /** Words the desk shows instead of its own after this save. */ notice?: string };
 
-const EXCEL_KEPT_WORDS = "Your job Excel has edits Plot lacks. To take them, apply the job's Excel in the Patching Schedule.";
+const EXCEL_KEPT_WORDS = "Your job Excel has edits Plot lacks. Apply them now, or later from the Patching Schedule.";
 type Deps = {
   /** Run the desk's save again (its queue, its okPrefix). */
   retry(): void;

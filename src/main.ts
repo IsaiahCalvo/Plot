@@ -1777,7 +1777,8 @@ async function writeOpen(okPrefix: string): Promise<PlotResponse | null> {
   state.document = reply.document;
   state.openPath = saved.path;
   writeSession();
-  setStatus(saved.notice ?? okPrefix);
+  // The job Excel's notice carries its Apply: the Patching Schedule keeps that step in its More menu.
+  setStatus(saved.notice ?? okPrefix, "ok", null, saved.notice ? { label: "Apply", run: () => void applyJobPatchingExcel() } : null);
   return reply;
 }
 
