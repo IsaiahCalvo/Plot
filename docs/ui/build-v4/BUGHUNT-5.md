@@ -72,5 +72,6 @@ Tests: `test/bughunt-5.test.ts` (8).
 
 ## Tests
 - `npx tsc --noEmit`: clean.
-- `npx vitest run --maxWorkers=1 --exclude "**/*walk*"`: see the commit; new `test/bughunt-5.test.ts` (8).
-- `npm run test:walk` (throwaway jobs root) and `npm run site:build`: pass.
+- `npx vitest run --maxWorkers=1 --exclude "**/*walk*"`: 237 files passed, 3 skipped; 2901 tests passed, 3 skipped. New: `test/bughunt-5.test.ts` (8).
+- `npm run test:walk` (throwaway jobs root): 97 steps, 0 failures.
+- `npm run site:build`: builds (34 files, 13.01 MB).
