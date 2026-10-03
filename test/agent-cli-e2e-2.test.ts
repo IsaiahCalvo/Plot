@@ -61,3 +61,13 @@ describe("plot job issue", () => {
     expect(issued.warnings.join(" ")).toContain("C-1-01");
   });
 });
+
+describe("plot undo and redo", () => {
+  it("name only what the step changed, not every record in the job", async () => {
+    await ok("device", "add", JOB, "--block", "C", "--sheet", "B01", "--at", "5,5");
+    await ok("device", "add", JOB, "--block", "C", "--sheet", "B01", "--at", "8,5");
+    await ok("device", "move", JOB, "C-1-02", "--by", "1,0");
+    expect((await ok("undo", JOB)).changes).toEqual({ added: [], removed: [], changed: ["Device C-1-02"] });
+    expect((await ok("redo", JOB)).changes).toEqual({ added: [], removed: [], changed: ["Device C-1-02"] });
+  });
+});

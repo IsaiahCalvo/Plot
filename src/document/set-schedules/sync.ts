@@ -89,7 +89,7 @@ function modelIssues(host: SetScheduleHost, device: Device): SyncIssue[] {
   const plain = (value: string): string => value.toLowerCase().replace(/[^a-z0-9]/g, "");
   if (plain(product).includes(plain(typed)) || plain(typed).includes(plain(product))) return [];
   const typical = typicalOf(host, device);
-  return [{ deviceId: device.id, tag: device.name, text: `${device.name}'s Model says ${typed}, but its Typical ${typical ? typicalCode(typical) : ""} is a ${product}.`.replace("Typical  is", "Typical is") }];
+  return [{ deviceId: device.id, tag: device.name, text: `${device.name}'s Model says ${typed}, but its Typical ${typical ? typicalCode(typical) : ""} is ${/^[AEIOU]/i.test(product) ? "an" : "a"} ${product}.`.replace("Typical  is", "Typical is") }];
 }
 
 function duplicateTags(devices: readonly Device[]): SyncIssue[] {

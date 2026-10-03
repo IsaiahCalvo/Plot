@@ -13,6 +13,15 @@ export type Changes = {
   readonly changed: readonly string[];
 };
 
+/**
+ * Changed in what it holds, not only a new object: undo and redo read the
+ * step's document back from its journal file, so every record is a new
+ * object and a reference check called the whole job changed (CLI-E2E).
+ */
+function differs(a: unknown, b: unknown): boolean {
+  return a !== b && JSON.stringify(a) !== JSON.stringify(b);
+}
+
 type Named = { key: string; name: string; value: unknown };
 
 function diff(before: readonly Named[], after: readonly Named[], out: { added: string[]; removed: string[]; changed: string[] }): void {
@@ -21,7 +30,7 @@ function diff(before: readonly Named[], after: readonly Named[], out: { added: s
   for (const item of after) {
     const was = old.get(item.key);
     if (!was) out.added.push(item.name);
-    else if (was.value !== item.value) out.changed.push(item.name === was.name ? item.name : `${was.name} (now ${item.name})`);
+    else if (differs(was.value, item.value)) out.changed.push(item.name === was.name ? item.name : `${was.name} (now ${item.name})`);
   }
   for (const item of before) if (!now.has(item.key)) out.removed.push(item.name);
 }
@@ -50,12 +59,12 @@ export function changesBetween(before: PlotDocument, after: PlotDocument): Chang
   const a = things(before);
   const b = things(after);
   a.forEach((list, index) => diff(list, b[index]!, out));
-  if (before.stencil !== after.stencil) out.changed.push("Stencil");
-  if (before.mountingHeights !== after.mountingHeights) out.changed.push("Mounting heights");
-  if (before.front !== after.front) out.changed.push("Front of the set");
-  if (before.riser?.mainClosetId !== after.riser?.mainClosetId || before.riser?.hiddenSystems !== after.riser?.hiddenSystems) out.changed.push("Riser");
-  if (before.closetFloorRules !== after.closetFloorRules) out.changed.push("Closet floor rules");
-  if (before.closetSettings !== after.closetSettings) out.changed.push("Closet settings");
+  if (differs(before.stencil, after.stencil)) out.changed.push("Stencil");
+  if (differs(before.mountingHeights, after.mountingHeights)) out.changed.push("Mounting heights");
+  if (differs(before.front, after.front)) out.changed.push("Front of the set");
+  if (before.riser?.mainClosetId !== after.riser?.mainClosetId || differs(before.riser?.hiddenSystems, after.riser?.hiddenSystems)) out.changed.push("Riser");
+  if (differs(before.closetFloorRules, after.closetFloorRules)) out.changed.push("Closet floor rules");
+  if (differs(before.closetSettings, after.closetSettings)) out.changed.push("Closet settings");
   if (before.project.name !== after.project.name) out.changed.push(`Project name (now ${after.project.name})`);
   return out;
 }
