@@ -455,7 +455,7 @@ function drawBubble(page: PdfPageBuilder, document: TagDocument, tag: PrintedTag
   const layout = bubbleLayout(diameterIn, tag.sizePt);
   page.fillRgb(TAG_HALO).strokeRgb(TAG_COLOR).lineWidthIn(BUBBLE_STROKE_IN).circleIn(cx, centerY, r - BUBBLE_STROKE_IN / 2, "b");
   page.lineIn(cx - r + BUBBLE_STROKE_IN / 2, centerY, cx + r - BUBBLE_STROKE_IN / 2, centerY);
-  page.lineIn(cx, centerY, cx, centerY + r - BUBBLE_STROKE_IN / 2);
+  if (!text.see) page.lineIn(cx, centerY, cx, centerY + r - BUBBLE_STROKE_IN / 2);
   const word = (value: string, at: { dx: number; dy: number; sizePt: number }): void => {
     if (!value) return;
     page.textIn({
@@ -470,4 +470,5 @@ function drawBubble(page: PdfPageBuilder, document: TagDocument, tag: PrintedTag
   word(text.name, layout.name);
   word(text.cable, layout.cable);
   word(text.typical, layout.typical);
+  if (text.see) word(text.see, { ...layout.cable, dx: 0 });
 }

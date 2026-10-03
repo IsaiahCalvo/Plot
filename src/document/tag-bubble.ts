@@ -5,6 +5,7 @@ import { bubbleWordWidthIn } from "./print-tag-font.ts";
 import type { TagStyle } from "./typical-actions.ts";
 import { typicalHasForm } from "./typical-drawing.ts";
 import { findTypical, type Typical } from "./typicals.ts";
+import { headEndSheetOf } from "./wall-fields/see-sheet.ts";
 
 /**
  * The split bubble (Schneider's "Device Labeling"): a circle cut across the
@@ -14,7 +15,13 @@ import { findTypical, type Typical } from "./typicals.ts";
  * the same numbers from here.
  */
 
-export type BubbleText = { readonly name: string; readonly cable: string; readonly typical: string };
+export type BubbleText = {
+  readonly name: string;
+  readonly cable: string;
+  readonly typical: string;
+  /** Head-end gear: the lower half, uncut, sends the reader to its wall layout ("See G02"). */
+  readonly see?: string;
+};
 
 export type BubbleHost = {
   readonly devices: readonly Device[];
@@ -75,6 +82,10 @@ export const EMPTY_HALF_TEXT = "--";
 /** The words a bubble draws: a half with nothing in it says "--", never blank. */
 export function bubbleWordsOf(host: BubbleHost, device: Device): BubbleText {
   const text = bubbleTextOf(host, device);
+  if (!text.cable && !text.typical) {
+    const sheet = headEndSheetOf(host as Parameters<typeof headEndSheetOf>[0], device.id);
+    if (sheet) return { name: text.name, cable: "", typical: "", see: `See ${sheet}` };
+  }
   return { name: text.name, cable: text.cable || EMPTY_HALF_TEXT, typical: text.typical || EMPTY_HALF_TEXT };
 }
 
@@ -123,6 +134,7 @@ export function bubbleWordsFit(text: BubbleText, r: number, sizePt: number): boo
   if (top >= inner || nameHalf * nameHalf + top * top > inner * inner) return false;
   // Each code in its quarter: clear of the half line and inside the ring.
   const room = codeReachIn(r, sizePt) - air;
+  if (text.see) return bubbleWordWidthIn(text.see, sizePt) <= room * 2;
   return bubbleWordWidthIn(text.cable, sizePt) <= room && bubbleWordWidthIn(text.typical, sizePt) <= room;
 }
 
@@ -154,7 +166,7 @@ function countedCodes(list: string): string {
  * that does not fit prints counted ("A1+2"); the schedules keep every code.
  */
 export function bubbleWordsIn(text: BubbleText, diameterIn: number, sizePt: number): BubbleText {
-  if (bubbleWordsFit(text, diameterIn / 2, sizePt)) return text;
+  if (text.see || bubbleWordsFit(text, diameterIn / 2, sizePt)) return text;
   return { ...text, cable: countedCodes(text.cable), typical: countedCodes(text.typical) };
 }
 
@@ -204,8 +216,9 @@ export function bubbleSvg(text: BubbleText, diameterIn: number, sizePt: number):
   const svg =
     `<svg class="tag-bubble" viewBox="0 0 ${px} ${px}" width="${px}" height="${px}" aria-hidden="true">` +
     `<circle cx="${c}" cy="${c}" r="${r2(r)}" stroke-width="${w}"/>` +
-    `<path d="M${c - r} ${c}H${c + r}M${c} ${c}V${c + r}" stroke-width="${w}"/>` +
+    `<path d="M${c - r} ${c}H${c + r}${text.see ? "" : `M${c} ${c}V${c + r}`}" stroke-width="${w}"/>` +
     word(text.name, layout.name, "tb-name") +
+    word(text.see ?? "", { ...layout.cable, dx: 0 }, "tb-see") +
     word(text.cable, layout.cable, "tb-cable") +
     word(text.typical, layout.typical, "tb-typical") +
     `</svg>`;

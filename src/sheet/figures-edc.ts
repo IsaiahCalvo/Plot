@@ -111,7 +111,8 @@ export function edcArt(id: PlanSymbolId, exterior: boolean, model: string): stri
     case "pim":
       return labelBox("PIM", "#ff8c1a");
     case "switch":
-      return labelBox(/^[AMIDFPC]{2,4}$/.test(model) ? model : "IDF", "#22e04a");
+      // A switch box reads SW, as Schneider's legend boxes the gear; "IDF" named the room, not the switch.
+      return labelBox(/^[A-Z]{2,4}$/.test(model) ? model : "SW", "#22e04a");
     case "acp":
       return labelBox("ACP", "#22e04a");
     case "equipment":

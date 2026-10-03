@@ -11,8 +11,9 @@ import { panelTypeSheet, type PanelSheetHost } from "../panel-sheets.ts";
 
 /**
  * Section G lays itself out from the job, the way the detail Sections do
- * (decisions 2, 3 and 8): one wall layout and one rack elevation per closet,
- * four to a Sheet, side by side, scale None. The Sheets are Plot's detail
+ * (decisions 2, 3 and 8): one closet to a Sheet, its wall layout and its
+ * rack elevation side by side, scale None, the drawings as large as the
+ * Sheet allows (Schneider gives one wall half an 11 x 17 sheet). The Sheets are Plot's detail
  * Sheets in Section G, so they cannot be deleted or moved by hand and they
  * keep his title block edits by id. Any edit to the Devices, their Typicals
  * or cables, or a closet setting draws them again in the same step.
@@ -20,7 +21,22 @@ import { panelTypeSheet, type PanelSheetHost } from "../panel-sheets.ts";
 
 export const WALL_FIELD_SECTION = "G";
 export const WALL_FIELD_TITLE = "Wall Layouts and Rack Elevations";
-export const WALL_FIELD_COLUMNS = 4;
+/** Most columns a G Sheet holds: one closet's wall layout and rack elevation. */
+export const WALL_FIELD_COLUMNS = 2;
+
+/** Entries grouped a Sheet each: one closet's columns, in the set's order. */
+export function wallPageGroups<T extends { readonly id: string }>(entries: readonly T[]): T[][] {
+  const pages: T[][] = [];
+  let last = "";
+  for (const e of entries) {
+    const closet = e.id.slice(0, e.id.lastIndexOf(":"));
+    const page = pages.at(-1);
+    if (page && closet === last && page.length < WALL_FIELD_COLUMNS) page.push(e);
+    else pages.push([e]);
+    last = closet;
+  }
+  return pages;
+}
 
 type SectionLike = { readonly letter: string; readonly title: string; readonly sheets: readonly Sheet[] };
 
@@ -56,9 +72,15 @@ function hasSchedule(host: WallFieldHost): boolean {
   return wallFieldPlan(host).gear.some((g) => g.wall.some((i) => i.panelTag !== undefined || i.kind === "alarmPanel" || i.kind === "lensHead"));
 }
 
+/** G Sheets in drawing-number order, so a wall Sheet added after the schedules still prints by its number. */
+function byNumber(sheets: readonly Sheet[]): Sheet[] {
+  const n = (sheet: Sheet) => Number(/\d+/.exec(sheet.id)?.[0] ?? 0);
+  return [...sheets].sort((a, b) => n(a) - n(b));
+}
+
 export function withWallFieldSheets<S extends SectionLike>(host: Omit<WallFieldHost, "sections"> & { readonly sections: readonly S[]; readonly project: { readonly name: string } }): readonly S[] {
   const schedule = hasSchedule(host);
-  const walls = Math.ceil(wallFieldPlan(host).entries.length / WALL_FIELD_COLUMNS);
+  const walls = wallPageGroups(wallFieldPlan(host).entries).length;
   const count = walls + (schedule && walls > 0 ? 1 : 0);
   let changed = false;
   const sections = host.sections.map((section): S => {
@@ -72,7 +94,7 @@ export function withWallFieldSheets<S extends SectionLike>(host: Omit<WallFieldH
     const made = ids.map((id, index) => makeDetailSheet(id, title(index, count, schedule && walls > 0), host.project.name, byId.get(id), titleFrom));
     if (made.length === old.length && made.every((sheet, index) => sameSheet(sheet, old[index]!))) return section;
     changed = true;
-    return { ...section, title: count ? section.title || WALL_FIELD_TITLE : section.title === WALL_FIELD_TITLE ? "" : section.title, sheets: [...plain, ...made.map((sheet, index) => (old[index] && sameSheet(sheet, old[index]!) ? old[index]! : sheet))] } as unknown as S;
+    return { ...section, title: count ? section.title || WALL_FIELD_TITLE : section.title === WALL_FIELD_TITLE ? "" : section.title, sheets: byNumber([...plain, ...made.map((sheet, index) => (old[index] && sameSheet(sheet, old[index]!) ? old[index]! : sheet))]) } as unknown as S;
   });
   return changed ? sections : host.sections;
 }
@@ -84,7 +106,7 @@ export function wallColumnsOnSheet(host: Omit<WallFieldHost, "sections"> & { rea
   let index = section?.sheets.filter(isWallFieldSheet).findIndex((one) => one.id === sheet.id) ?? -1;
   if (hasSchedule(host)) index -= 1;
   if (index < 0) return [];
-  return wallFieldSet(host).columns.slice(index * WALL_FIELD_COLUMNS, (index + 1) * WALL_FIELD_COLUMNS);
+  return wallPageGroups(wallFieldSet(host).columns)[index] ?? [];
 }
 
 /** Is this G Sheet the Enclosure Schedule? */

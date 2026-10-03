@@ -100,20 +100,21 @@ describe("closets and their gear come from the job", () => {
 });
 
 describe("Section G lays itself out and follows the plan", () => {
-  it("opens with the Enclosure Schedule on G01, then four columns a Sheet, scale None, and adds a Sheet when full", () => {
+  it("opens with the Enclosure Schedule on G01, then one closet a Sheet (its wall and rack), scale None, and adds a Sheet for a new closet", () => {
     let doc = schoolJob({ floor2Cameras: 3 });
-    expect(g(doc).sheets.map((s) => [s.id, s.titleBlock.drawingTitle])).toEqual([["G1", "Enclosure Schedule"], ["G2", "Wall Layouts and Rack Elevations"]]);
+    expect(g(doc).sheets.map((s) => [s.id, s.titleBlock.drawingTitle])).toEqual([["G1", "Enclosure Schedule"], ["G2", "Wall Layouts and Rack Elevations 1 of 2"], ["G3", "Wall Layouts and Rack Elevations 2 of 2"]]);
     expect(g(doc).title).toBe("Wall Layouts and Rack Elevations");
     expect(titleBlockScaleLabel(g(doc).sheets[1]!)).toBe("None");
     expect(wallColumnsOnSheet(doc, g(doc).sheets[0]!)).toEqual([]);
-    expect(wallColumnsOnSheet(doc, g(doc).sheets[1]!).map((c) => c.title)).toEqual(["Wall Layout IDF 1-05", "Rack Elevation IDF 1-05", "Wall Layout IDF 2-05", "Rack Elevation IDF 2-05"]);
+    expect(wallColumnsOnSheet(doc, g(doc).sheets[1]!).map((c) => c.title)).toEqual(["Wall Layout IDF 1-05", "Rack Elevation IDF 1-05"]);
+    expect(wallColumnsOnSheet(doc, g(doc).sheets[2]!).map((c) => c.title)).toEqual(["Wall Layout IDF 2-05", "Rack Elevation IDF 2-05"]);
     expect(enclosureScheduleRows(doc).map((r) => [r.floor, r.location, r.name, r.partNumber, r.panelType, r.drawing])).toEqual([
       ["1", "IDF 1-05", "ACP-1-01-A", "AC43", "A", "H02"],
       ["1", "IDF 1-05", "ACP-1-01-B", "AC43", "A", "H02"],
     ]);
     const sheet3 = doc.sections.find((s) => s.letter === "B")!.sheets[0]!.id;
     doc = drop(doc, sheet3, "block-sw", 30, 15, "MDF 1-01");
-    expect(g(doc).sheets.map((s) => s.titleBlock.drawingTitle)).toEqual(["Enclosure Schedule", "Wall Layouts and Rack Elevations 1 of 2", "Wall Layouts and Rack Elevations 2 of 2"]);
+    expect(g(doc).sheets.map((s) => s.titleBlock.drawingTitle)).toEqual(["Enclosure Schedule", "Wall Layouts and Rack Elevations 1 of 3", "Wall Layouts and Rack Elevations 2 of 3", "Wall Layouts and Rack Elevations 3 of 3"]);
     expect(() => act(doc, { type: "deleteSheet", sheetId: "G1", devices: "unplace" })).toThrow();
   });
 

@@ -1,5 +1,5 @@
 import type { Drawing } from "../typical-gen/geometry.ts";
-import { FACE, GRID, Ink, PT, widthOf } from "../panel-layout/draw-kit.ts";
+import { FACE, GRID, Ink, widthOf } from "../panel-layout/draw-kit.ts";
 import type { ClosetGear, GearItem } from "../wall-fields/gear.ts";
 
 /**
@@ -56,19 +56,22 @@ export function enclosureRows(gear: readonly ClosetGear[], typeOf: TypeOf): Encl
 const ROW = 0.2;
 const HEAD = 0.36;
 const PAD = 0.12;
+/** Words at 9 pt, the detail Sheets' tables; the title at 12. */
+const BODY_PT = 9;
+const HEAD_PT = 12;
 
 /** The schedule as a drawing at the top left of a `w` x `h` Sheet, as SEC-G01. */
 export function enclosureScheduleDrawing(rows: readonly EnclosureRow[], w: number, h: number): Drawing {
   const ink = new Ink();
   const cells = (r: EnclosureRow) => [r.floor, r.location, r.name, r.description, r.partNumber, r.panelType, r.drawing, r.notes];
-  const widths = ENCLOSURE_HEAD.map((head, i) => Math.max(...head.map((s) => widthOf(s, PT.body, true)), ...rows.map((r) => widthOf(cells(r)[i]!, PT.body)), 0.4) + PAD);
+  const widths = ENCLOSURE_HEAD.map((head, i) => Math.max(...head.map((s) => widthOf(s, BODY_PT, true)), ...rows.map((r) => widthOf(cells(r)[i]!, BODY_PT)), 0.4) + PAD);
   const x0 = 0.4;
   let y = 0.4;
-  ink.text(x0, y + 0.18, "Enclosure Schedule", PT.head, { bold: true });
+  ink.text(x0, y + 0.18, "Enclosure Schedule", HEAD_PT, { bold: true });
   y += 0.28;
   const total = widths.reduce((s, v) => s + v, 0);
   const xs = widths.reduce<number[]>((acc, v) => [...acc, acc.at(-1)! + v], [x0]);
-  ENCLOSURE_HEAD.forEach((head, i) => head.forEach((s, k) => ink.text(xs[i]! + widths[i]! / 2, y + HEAD / 2 + (k - (head.length - 1) / 2) * 0.13 + 0.04, s, PT.body, { anchor: "middle", bold: true })));
+  ENCLOSURE_HEAD.forEach((head, i) => head.forEach((s, k) => ink.text(xs[i]! + widths[i]! / 2, y + HEAD / 2 + (k - (head.length - 1) / 2) * 0.13 + 0.04, s, BODY_PT, { anchor: "middle", bold: true })));
   ink.rect(x0, y, total, HEAD, GRID.inner);
   const top = y;
   y += HEAD;
@@ -80,17 +83,17 @@ export function enclosureScheduleDrawing(rows: readonly EnclosureRow[], w: numbe
     c.forEach((s, i) => {
       if (i === 1) return;
       const left = i === 3;
-      ink.text(left ? xs[i]! + 0.05 : xs[i]! + widths[i]! / 2, y + ROW * 0.72, s, PT.body, { anchor: left ? "start" : "middle" });
+      ink.text(left ? xs[i]! + 0.05 : xs[i]! + widths[i]! / 2, y + ROW * 0.72, s, BODY_PT, { anchor: left ? "start" : "middle" });
       ink.line(xs[i]!, y + ROW, xs[i + 1]!, y + ROW, GRID.inner);
     });
     if (first) {
-      ink.text(xs[1]! + widths[1]! / 2, y + (ROW * count) / 2 + 0.04, r.location, PT.body, { anchor: "middle" });
+      ink.text(xs[1]! + widths[1]! / 2, y + (ROW * count) / 2 + 0.04, r.location, BODY_PT, { anchor: "middle" });
       ink.line(xs[1]!, y + ROW * count, xs[2]!, y + ROW * count, GRID.inner);
     }
     y += ROW;
   });
   for (const x of xs.slice(1, -1)) ink.line(x, top, x, y, GRID.inner);
   ink.rect(x0, top, total, y - top, GRID.outer);
-  if (rows.length === 0) ink.text(x0, y + 0.25, "No enclosures yet. Place an ACP on a floor plan.", PT.body);
+  if (rows.length === 0) ink.text(x0, y + 0.25, "No enclosures yet. Place an ACP on a floor plan.", BODY_PT);
   return { width: w, height: h, prims: ink.prims, face: FACE };
 }
