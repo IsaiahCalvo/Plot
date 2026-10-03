@@ -20,7 +20,8 @@ export const TOOL_FACTS: Readonly<Record<DeskTool, ToolFacts>> = {
   wall: { label: "Wall", icon: "wall", key: "W" },
   arrow: { label: "Arrow", icon: "arrow", key: "A" },
   polyline: { label: "Polyline", icon: "polyline", key: null, alias: "PL" },
-  arc: { label: "Arc", icon: "arc", key: null },
+  // Rayon and AutoCAD give Arc A, but A is Arrow here; U is free and looks like an arc.
+  arc: { label: "Arc", icon: "arc", key: "U" },
   rectangle: { label: "Rectangle", icon: "square", key: "R", alias: "REC" },
   circle: { label: "Circle", icon: "circle", key: "C" },
   polygon: { label: "Polygon", icon: "polygon", key: null, alias: "POL" },
