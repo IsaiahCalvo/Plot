@@ -85,7 +85,9 @@ function deviceGroup(host: SetScheduleHost, devices: readonly Device[]): SetGrou
       const typical = bucket.typical;
       const first = typical?.parts.find((part) => part.key === 1);
       const byOthers = !typical && bucket.devices.every((device) => switchDeviceByOthers(host, device));
-      const what = typical ? `${typicalCode(typical)} ${typical.subtitle || typical.title}`.trim() : byOthers ? `${bucket.category} (by others)` : `${bucket.category}, no Typical yet`;
+      // An ACP is drawn on its H Sheet and counted board by board under Head End, not missing a Typical (CLI-E2E-2).
+      const panel = !typical && bucket.devices.every((device) => blockOf(host, device)?.figure === "acp");
+      const what = typical ? `${typicalCode(typical)} ${typical.subtitle || typical.title}`.trim() : byOthers ? `${bucket.category} (by others)` : panel ? `${bucket.category}, see Head End and the H Sheets` : `${bucket.category}, no Typical yet`;
       return {
         deviceIds: bucket.devices.map((device) => device.id),
         cells: [typical ? typicalCode(typical) : bucket.block, what, typical ? tbd(first?.maker ?? "", false) : "", typical ? tbd(first?.partNumber ?? "", false) : "", String(bucket.devices.length), floorsText(bucket.devices)],

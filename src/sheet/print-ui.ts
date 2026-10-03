@@ -6,7 +6,7 @@ import { modelProblems } from "../document/links/document.ts";
 import type { ModelFinding } from "../document/links/index.ts";
 import { findingHtml } from "./links-panel.ts";
 import { ipDevicesOf, isPatchingSheet } from "../document/patching.ts";
-import { networkCellProblem } from "./schedule-link.ts";
+import { networkWarnings, type NetworkWarning } from "../document/issue-network.ts";
 import { setWarnings, setWarningText, type SetWarning } from "../document/issue-checks.ts";
 import { bindRecordToggle, readRecordFields, recordDefaults, recordHtml, type RecordFields } from "./print-issue-record.ts";
 import { panelJob, type PanelFinding } from "../document/panel-layout/index.ts";
@@ -29,35 +29,7 @@ export const showIssueSheet = createSlot<(sheetId: string) => void>("showIssueSh
 /** main.ts fills this: close Issue, open the Patching Schedule on that Device's row. */
 export const showPatchingRow = createSlot<(deviceId: string) => void>("showPatchingRow");
 
-/** A network cell the installer's sheet would print wrong (review 8: 10.20.1.300 printed unmarked). */
-export type NetworkWarning = { readonly deviceId: string; readonly tag: string; readonly text: string };
-
-const NETWORK_FIELDS = [
-  ["ip", "IP"],
-  ["subnetMask", "Subnet mask"],
-  ["gateway", "Gateway"],
-  ["mac", "MAC"],
-] as const;
-
-/** Impossible or repeated network cells on the Patching Sheets this Issue prints. */
-export function networkWarnings(document: PlotDocument): NetworkWarning[] {
-  if (!issuedSheets(document).some((sheet) => isPatchingSheet(sheet))) return [];
-  const out: NetworkWarning[] = [];
-  const devices = ipDevicesOf(document);
-  const firstWithIp = new Map<string, string>();
-  for (const device of devices) {
-    for (const [key, label] of NETWORK_FIELDS) {
-      const value = device.patch[key].trim();
-      if (value && networkCellProblem(key, value)) out.push({ deviceId: device.id, tag: device.name, text: `${label} ${value} is not a real ${key === "mac" ? "MAC address" : key === "subnetMask" ? "subnet mask" : "IPv4 address"}.` });
-    }
-    const ip = device.patch.ip.trim();
-    if (!ip) continue;
-    const other = firstWithIp.get(ip);
-    if (other) out.push({ deviceId: device.id, tag: device.name, text: `IP ${ip} is also ${other}'s.` });
-    else firstWithIp.set(ip, device.name);
-  }
-  return out;
-}
+export { networkWarnings, type NetworkWarning } from "../document/issue-network.ts";
 
 function escapeAttr(value: string): string {
   return value.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll('"', "&quot;");

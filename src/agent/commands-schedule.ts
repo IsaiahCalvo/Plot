@@ -80,11 +80,16 @@ export const SCHEDULE_COMMANDS: Command[] = [
   },
   {
     name: "schedule sheets",
-    usage: `plot schedule sheets <job> <${SET_SCHEDULE_KINDS.join("|")}> | <door|camera-grid> --sheet I02 [--remove]`,
-    summary: "Put a set schedule on its own Sheets (I, N, K or G). They keep in step with every edit after that. The Door Schedule and the Camera grid go on one Sheet you name as a table, as Place schedule does; --remove takes that table off.",
+    usage: `plot schedule sheets <job> <${SET_SCHEDULE_KINDS.join("|")}|patching> | <door|camera-grid> --sheet I02 [--remove]`,
+    summary: "Put a set schedule on its own Sheets (I, N, K or G). They keep in step with every edit after that. patching builds the Patching Schedule Sheets from each Device's switch, port and network facts, as the Schedule's Build does. The Door Schedule and the Camera grid go on one Sheet you name as a table, as Place schedule does; --remove takes that table off.",
     run: (ctx, args) =>
       write(ctx, args, (doc) => {
-        const name = findScheduleRef(arg(args, 1, "the schedule"));
+        const ref = arg(args, 1, "the schedule");
+        if (/^patching( schedule)?$/i.test(ref.trim())) {
+          if (flag(args, "sheet") !== undefined || bool(args, "remove")) throw new ArgsError("The Patching Schedule makes its own Sheets. Leave out --sheet and --remove.");
+          return [{ type: "buildPatchingSchedule" }];
+        }
+        const name = findScheduleRef(ref);
         if (name === "door" || name === "camera-grid") {
           const sheet = findSheetRef(doc, need(args, "sheet", `the Sheet the ${titleOf(name)} goes on, like I02 (plot sheet add <job> --section I makes one)`));
           if (bool(args, "remove")) return [{ type: "removeSheetTable", sheetId: sheet.id }];

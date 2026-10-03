@@ -2,6 +2,7 @@ import { mAText, powerBudget, type BudgetRow } from "./budget.ts";
 import type { Landing, PanelBuild } from "./build.ts";
 import type { Table } from "./draw-kit.ts";
 import { distributionName } from "./names.ts";
+import { hasPim } from "./wireless.ts";
 
 /**
  * The tables a panel sheet carries: the Termination Schedule (which board and
@@ -28,6 +29,8 @@ function lockText(landing: Landing): string {
   const spec = landing.door.wiring;
   const lock = !spec || spec.parts.some((p) => ["strike", "lock", "maglock", "exitDevice"].includes(p.kind));
   if (!lock) return "No lock";
+  // A C2 lock talks to its PIM by radio and runs on its own batteries: no relay powers it (CLI-E2E-2).
+  if (hasPim(spec)) return "None (battery lock)";
   return landing.board.product.maker === "Verkada" ? `${landing.board.product.portWord} ${landing.port} relay (wet)` : "None";
 }
 

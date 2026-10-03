@@ -6,20 +6,19 @@ import { applyAction } from "../document/model.ts";
 import { existsSync, rmSync } from "node:fs";
 import { journalPathFor } from "./journal.ts";
 import { issuePlot, inspectIssuePdf } from "../document/index.ts";
-import { setWarnings, setWarningText } from "../document/issue-checks.ts";
 import { plotFileName, resolveUnderRoot } from "../document/jobs-root.ts";
 import { readFileSync } from "node:fs";
 import type { SectionLetter } from "../document/model.ts";
 import { SET_WIDE_TITLE_FIELDS, TITLE_BLOCK_TEXT_FIELDS, type TitleBlockTextField } from "../document/sheet.ts";
 import { systemDiagramSteps } from "../document/system-diagram-steps.ts";
 import { arg, ArgsError, bool, flag, need, num, words, type Args } from "./args.ts";
-import { typicalGapText, typicalGaps } from "../document/typical-numbers.ts";
 import { printPaperLabel, readPrintPaper } from "../document/print-paper.ts";
 import { setPaper } from "../document/print.ts";
 import { blockList, jobSummary, sheetList } from "./describe.ts";
 import { findBlockRef, findSheetRef } from "./refs.ts";
 import { applySteps, newJob, openJob, redoStep, undoStep } from "./session.ts";
 import { journalTimeline } from "./journal.ts";
+import { issueWarnings } from "./issue-warnings.ts";
 import { read, write, type Command, type Ctx } from "./command-types.ts";
 import { libraryCopySteps } from "./library.ts";
 import { typicalByCode } from "./commands-block.ts";
@@ -91,10 +90,8 @@ export const JOB_COMMANDS: Command[] = [
       const paper = setPaper(job.document);
       const issued = await issuePlot({ document: job.document, path: file, scope });
       const pdf = inspectIssuePdf(readFileSync(issued));
-      // The gaps Issue lists in the desk before the PDF goes out: warnings, never a stop.
-      // Typical numbers that skip (ruling 2026-10-03): the desk's Issue lists them beside Renumber Typicals.
-      const gaps = typicalGaps(job.document.typicals).map((gap) => `${typicalGapText(gap)} Run plot typical renumber to do it.`);
-      const warnings = [...setWarnings(job.document).map(setWarningText), ...gaps];
+      // Every gap the desk's Issue lists before the PDF goes out: warnings, never a stop.
+      const warnings = issueWarnings(job.document);
       return { pdf: path.relative(ctx.root, issued), pages: pdf.pageCount, paper: printPaperLabel(paper), ...(warnings.length ? { warnings } : {}) };
     },
   },

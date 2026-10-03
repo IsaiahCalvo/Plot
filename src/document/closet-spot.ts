@@ -41,6 +41,11 @@ function widthFor(text: string, sizePt: number = SHAPE_TEXT_PT): number {
   return Math.max(0.6, boldWidthIn(text, sizePt) + SHAPE_TEXT_PAD_X_IN * 2 + 0.16);
 }
 
+/** The tag's box, inches: what `plot closet spot --at` centers on its spot. */
+export function closetSpotSize(closet: Pick<Closet, "name" | "room">, sizePt: number): { widthIn: number; heightIn: number } {
+  return { widthIn: widthFor(closetSpotText(closet), sizePt), heightIn: heightFor(sizePt) };
+}
+
 /** The Sheet with the closet's tag drawn at `at` (the plan's middle when absent), and the new Text box's id. */
 export function drawClosetSpot(sheet: Sheet, closet: Closet, at?: Point, sizePt: number = closetSpotPt({})): { sheet: Sheet; shapeId: string } {
   const text = closetSpotText(closet);

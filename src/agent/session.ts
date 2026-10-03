@@ -101,7 +101,8 @@ export function applySteps(job: OpenJob, steps: readonly Step[], options: { labe
   }
   const label = options.label ?? (names.length === 1 ? names[0]! : names.length ? `${names[0]}, then ${names.length - 1} more ${names.length === 2 ? "edit" : "edits"}` : actions[0]!.type);
   const changes = changesBetween(before, next);
-  const changed = next !== before;
+  // A step that leaves the saved file as it was (a north arrow turned to where it points) saves no empty undo step (CLI-E2E-2).
+  const changed = next !== before && savedForm(next) !== savedForm(before);
   if (!changed || options.dryRun) {
     return { job: job.relative, label, changed, revision: job.revision, changes, document: next, ...(options.dryRun ? { dryRun: true } : {}) };
   }
@@ -112,6 +113,11 @@ export function applySteps(job: OpenJob, steps: readonly Step[], options: { labe
   job.document = stored;
   job.revision = saved.revision;
   return { job: job.relative, label, changed, revision: saved.revision, changes, document: next };
+}
+
+/** The file's contents with its last-edited time left out: what a step really changed. */
+function savedForm(document: PlotDocument): string {
+  return serializePlot({ ...document, project: { ...document.project, updatedAt: "" } });
 }
 
 function stale(job: OpenJob, revision: string): void {

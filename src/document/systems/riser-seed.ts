@@ -76,7 +76,12 @@ export function seedSystemRiser(sheet: Sheet, riser: SystemRiser): Sheet {
     const x2 = rightward ? b.x : b.x + b.w;
     const y1 = Math.min(a.y + a.h - 0.1, a.y + 0.15 + n * 0.12);
     const y2 = b.y + b.h / 2;
-    const elbow = rightward ? x2 - 0.25 - (n % 3) * 0.1 : x2 + 0.25;
+    // A box that fans out turns each line far enough from its target that the line's label fits on its own last leg,
+    // clear of the target box (CLI-E2E-2: "SIP, plus RJ11 backup" ran into the Police box).
+    const fans = riser.links.filter((l) => l.from === link.from).length > 1;
+    const elbow = rightward
+      ? fans ? Math.max(x1 + 0.15, x2 - LABEL_W_IN - 0.15 - (n % 3) * 0.1) : x2 - 0.25 - (n % 3) * 0.1
+      : x2 + 0.25;
     if (Math.abs(x1 - x2) < 0.05) continue;
     next = Math.abs(y1 - y2) < 0.01
       ? drawLineOn(next, { a: { xIn: x1, yIn: y1 }, b: { xIn: x2, yIn: y2 }, stroke })
@@ -85,7 +90,8 @@ export function seedSystemRiser(sheet: Sheet, riser: SystemRiser): Sheet {
       const h = shapeTextHeightIn(link.label, LABEL_W_IN);
       // A box with one line out labels it by the box; a box that fans out labels each line by its far end, so the words never stack.
       const many = riser.links.filter((l) => l.from === link.from).length > 1;
-      const lx = many ? (rightward ? Math.max(elbow + 0.05, x2 - LABEL_W_IN - 0.05) : x2 + 0.05) : rightward ? x1 + 0.08 : elbow + 0.08;
+      // A lone line labels itself halfway along its first leg, clear of a label that sits by the box it leaves (the ATS's "Wi-Fi" beside "E2").
+      const lx = many ? (rightward ? elbow + 0.05 : x2 + 0.05) : rightward ? Math.max(x1 + 0.08, (x1 + elbow) / 2 - LABEL_W_IN / 2) : elbow + 0.08;
       const ly = many ? y2 - h - 0.02 : y1 - h - 0.02;
       next = drawTextOn(next, { origin: { xIn: lx, yIn: Math.max(0.2, ly) }, widthIn: LABEL_W_IN, heightIn: h, text: link.label });
       next = withTextBackground(next, [next.shapes.at(-1)!.id], "none");

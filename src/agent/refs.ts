@@ -43,7 +43,11 @@ export function findBlockRef(document: PlotDocument, ref: string): Block {
   const want = norm(ref);
   const blocks = document.stencil.blocks;
   const hit = blocks.find((block) => block.id === ref.trim() || norm(block.name) === want || norm(block.id.replace(/^block-/, "")) === want);
-  return hit ?? miss("Block", ref, blocks.map((block) => block.name));
+  if (hit) return hit;
+  // A camera Block by its model alone: CD53 is "Verkada CD53", CB53 and CB53-E are "Verkada CB53-E" (CLI-E2E-2).
+  const model = (block: Block): string => norm(block.name).replace(/^VERKADA\s+/, "");
+  const byModel = blocks.filter((block) => model(block) === want.replace(/^VERKADA\s+/, "") || model(block) === `${want.replace(/^VERKADA\s+/, "")}-E`);
+  return byModel.length === 1 ? byModel[0]! : miss("Block", ref, blocks.map((block) => block.name));
 }
 
 export function findTypicalRef(document: PlotDocument, ref: string): Typical {

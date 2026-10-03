@@ -22,8 +22,8 @@ const FITS: Partial<Record<FigureId, readonly TypicalKind[]>> = {
   switch: ["network", "misc"],
   wap: ["network"],
   speaker: ["av"],
-  strobe: ["av", "misc"],
-  clock: ["av", "misc"],
+  strobe: ["av", "misc", "lens"],
+  clock: ["av", "misc", "clock"],
   keypad: ["door", "intercom", "misc"],
   rex: ["door"],
 };
@@ -32,8 +32,26 @@ const FIGURE_WORDS: Partial<Record<FigureId, string>> = {
   camera: "a camera", cardReader: "a card reader", door: "a door", contact: "a door contact", motion: "a motion sensor",
   button: "a push button", acp: "an access control panel", intercom: "an intercom", switch: "a switch", wap: "a wireless access point",
   speaker: "a speaker", keypad: "a keypad", rex: "a request-to-exit sensor",
-  hub: "an alarm hub", gateway: "a gateway", airSensor: "an air quality sensor",
+  hub: "an alarm hub", gateway: "a gateway", airSensor: "an air quality sensor", strobe: "a strobe", clock: "a clock",
 };
+
+/**
+ * School-system field cables (LENS strobes and buttons, 70 V speaker lines,
+ * clock wire) land on the head end their system plans name: the LENS
+ * cabinet or its expansion, the amplifier zone, the clock converter. The
+ * cable schedule and riser print that end, so no far end is missing
+ * (ruling 2026-10-03, "A field cable that lands on the head end the detail
+ * draws"). Data cables (A codes) still need a switch port.
+ */
+const SYSTEM_KINDS: readonly TypicalKind[] = ["lens", "av", "clock"];
+
+function systemLanded(host: CheckHost, run: CableRun, device: Device | undefined): boolean {
+  if (!device || !run.cableTypeId) return false;
+  const code = findCableType(host.cableTypes, run.cableTypeId)?.code;
+  if (!code || /^A\d+$/i.test(code)) return false;
+  const typical = deviceTypical(host, device);
+  return !!typical && SYSTEM_KINDS.includes(typical.kind);
+}
 
 function cableName(host: CheckHost, run: CableRun): string {
   const code = run.cableTypeId ? findCableType(host.cableTypes, run.cableTypeId)?.code : undefined;
@@ -65,7 +83,7 @@ function checkRuns(host: CheckHost, devices: ReadonlyMap<string, Device>): Model
     }
     // A door's cables land where H02 and the right panel say: its ACP board port and lock output.
     const panelLands = run.a.kind === "device" && host.panelLanded?.has(run.a.deviceId) === true;
-    if ((run.b.kind === "open" && !panelLands) || run.a.kind === "open") {
+    if ((run.b.kind === "open" && !panelLands && !systemLanded(host, run, device)) || run.a.kind === "open") {
       const where = device ? `${device.name}'s ${name}` : name;
       out.push(finding("Not landed", `open:${run.id}`, `${where} has no far end. Land it on a port or a panel.`, at));
     }
@@ -107,7 +125,7 @@ function checkDevice(host: CheckHost, device: Device, typical: Typical | null, r
   const fits = block ? FITS[block.figure] : undefined;
   if (typical && fits && !fits.includes(typical.kind)) {
     const what = TYPICAL_KIND_INFO[typical.kind].label.toLowerCase();
-    out.push(finding("Wrong Typical", `kind:${device.id}`, `${device.name} is ${FIGURE_WORDS[block!.figure]}, but Typical ${typicalCode(typical)} is a ${what} detail.`, { ...at, typicalId: typical.id }));
+    out.push(finding("Wrong Typical", `kind:${device.id}`, `${device.name} is ${FIGURE_WORDS[block!.figure] ?? `a ${block!.name}`}, but Typical ${typicalCode(typical)} is a ${what} detail.`, { ...at, typicalId: typical.id }));
   }
   if (typical && device.cable?.override && !sameCable(device.cable, typical.defaultCable)) {
     const mine = cableSpecText(device.cable, host.cableTypes) || "blank";
@@ -157,6 +175,11 @@ export function checkModel(host: CheckHost): ModelFinding[] {
     // One Device's cables of one code share its tag on purpose; its bubble says "(2)A1".
     const key = (run: CableRun): string => `${run.a.kind === "device" ? run.a.deviceId : run.id}|${run.cableTypeId ?? ""}`;
     if (same.every((run) => key(run) === key(same[0]!))) continue;
+    // One Device's cables share its tag whatever their codes (PA-01-01 on the head end's A1 and U3).
+    if (same.every((run) => run.a.kind === "device" && same[0]!.a.kind === "device" && run.a.deviceId === same[0]!.a.deviceId)) continue;
+    // A paging zone's speakers ride one 70 V line, labeled for the zone (ZN-01-01) on purpose.
+    const zoneLine = (run: CableRun): boolean => run.cableTypeId === same[0]!.cableTypeId && systemLanded(host, run, run.a.kind === "device" ? devices.get(run.a.deviceId) : undefined) && deviceTypical(host, devices.get((run.a as { deviceId: string }).deviceId)!)?.kind === "av";
+    if (same.every(zoneLine)) continue;
     const first = same[0]!;
     out.push(finding("Tag", `ctag:${first.id}`, `${same.length} cables are tagged ${cableTag(host, first)}. Give each its own label.`, { runId: first.id, ...(first.a.kind === "device" ? { deviceId: first.a.deviceId } : {}) }));
   }

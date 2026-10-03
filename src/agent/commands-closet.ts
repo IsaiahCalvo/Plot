@@ -8,6 +8,9 @@ import { SWITCH_MAKERS, type SwitchMaker } from "../document/wall-fields/catalog
 import { ArgsError, arg, bool, flag, flags, need, num, type Args } from "./args.ts";
 import { closetName, findClosetRef, findSheetRef } from "./refs.ts";
 import { read, write, type Command } from "./command-types.ts";
+import { closetSpotPt, closetSpotSize } from "../document/closet-spot.ts";
+import { landAllPlan, landAllPlans } from "../document/land-all.ts";
+import { parsePair } from "./refs.ts";
 
 /**
  * Closets (MDF, IDF 2): the rooms a job's cables run home to. Named the way
@@ -126,6 +129,34 @@ export const CLOSET_COMMANDS: Command[] = [
         if (network !== undefined && !NETWORKS.includes(network as NetworkBy)) throw new ArgsError(`--network is edc or others, not "${network}"`);
         return [{ type: "setClosetSetting", closetKey, ...(wall ? { wall: wall as WallKind } : {}), ...(network ? { network: network as NetworkBy } : {}), ...(switches ? { switchMaker: switches as SwitchMaker } : {}) }];
       }),
+  },
+  {
+    name: "closet spot",
+    usage: "plot closet spot <job> <closet> --sheet B01 [--at x,y]",
+    summary: 'Put the closet\'s tag, "MDF (108)", on a plan Sheet, as the closet card\'s Show on plan does: centered on --at (Viewport inches), else in the middle of the plan. A second call moves it.',
+    run: (ctx, args) =>
+      write(ctx, args, (doc) => {
+        const closet = findClosetRef(doc, arg(args, 1, 'the closet, like MDF or "IDF 2"'));
+        const sheet = findSheetRef(doc, need(args, "sheet", "the plan Sheet, like B01"));
+        const where = flag(args, "at");
+        if (!where) return [{ type: "placeClosetSpot", closetId: closet.id, sheetId: sheet.id }];
+        const center = parsePair(where, "--at");
+        const size = closetSpotSize(closet, closetSpotPt(doc));
+        const at = { xIn: center.x - size.widthIn / 2, yIn: center.y - size.heightIn / 2 };
+        return [{ type: "placeClosetSpot", closetId: closet.id, sheetId: sheet.id, at }];
+      }),
+  },
+  {
+    name: "closet land-all",
+    usage: "plot closet land-all <job> [<closet>]",
+    summary: 'Land every data cable homed to a closet that has no far end on that closet\'s switch, one free port each in tag order, as the Links pane\'s "Land all" does. A closet with no switch gets a new one, "SW-MDF". With no closet, every closet that has cables waiting.',
+    run: (ctx, args) =>
+      write(ctx, args, (doc) => {
+        const ref = args.positional[1];
+        const plans = ref === undefined ? landAllPlans(doc) : [landAllPlan(doc, findClosetRef(doc, ref))].flatMap((plan) => plan ?? []);
+        if (plans.length === 0) throw new ArgsError(ref === undefined ? "No closet has data cables waiting for a switch port." : `No data cables homed to ${ref} wait for a switch port.`);
+        return plans.map((plan) => plan.action as PlotAction);
+      }, "Land all"),
   },
   {
     name: "sheet building",

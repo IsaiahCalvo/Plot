@@ -29,7 +29,7 @@ Full glossary: `CONTEXT.md`. What an agent needs:
 
 | Job | Commands |
 |---|---|
-| Jobs | `jobs`, `job new`, `job show`, `job rename`, `job issue` (its reply lists the warnings the desk's Issue shows) |
+| Jobs | `jobs`, `job new`, `job show`, `job rename`, `job issue` (its reply lists every warning the desk's Issue shows: title block, Patching cells, TBD Typicals, link problems, set gaps, panel findings, Typical numbers) |
 | Undo | `undo`, `redo`, `history` (command-line steps, kept in `.plot-history/` beside the PLT) |
 | Sheets | `sheet list`, `sheet add`, `sheet duplicate`, `sheet delete`, `sheet title` (site, address and Systems Description are set-wide), `sheet floor`, `sheet own-site`, `sheet north`, `sheet diagram` |
 | Floor plan | `sheet plan` (a PDF page, PNG or JPEG under a plan Sheet, at a standard scale), `sheet scale` (two points a known length apart), `sheet notes` (numbered notes and markers), `sheet layer` (show, hide or lock a Layer on a Sheet) |
@@ -41,10 +41,10 @@ Full glossary: `CONTEXT.md`. What an agent needs:
 | Checks | `check` (every wired Typical in a job), `spec check` (a wiring file), `part check` |
 | Wiring files | `spec presets`, `spec preset`, `spec from`, `spec render` |
 | Library | `library list`, `part show`, `part save`, `stencil list` |
-| Closets | `closet list`, `closet add`, `closet edit`, `closet delete`, `closet floor-rule`, `closet wall`, `sheet building`; a Device's own closet is `device set --closet "IDF 1"\|none` |
+| Closets | `closet list`, `closet add`, `closet edit`, `closet delete`, `closet floor-rule`, `closet wall`, `closet spot` (its "MDF (108)" tag on a plan), `closet land-all` (Land all: data cables onto the closet switch), `sheet building`; a Device's own closet is `device set --closet "IDF 1"\|none` |
 | Riser (Section C) | `riser show`, `riser main`, `riser backbone add`, `riser backbone edit`, `riser backbone remove`, `riser systems` |
 | Plan extras | `pathway list`, `pathway add`, `pathway edit`, `pathway delete`, `device tag`, `matchline list`, `matchline add`, `matchline target` |
-| Schedules | `schedule list`, `schedule show <access\|camera\|cable\|av\|bom\|lens\|zones\|amps\|stations\|clocks\|door\|camera-grid>`, `schedule sheets` (the Door Schedule and Camera grid take `--sheet`) |
+| Schedules | `schedule list`, `schedule show <access\|camera\|cable\|av\|bom\|lens\|zones\|amps\|stations\|clocks\|door\|camera-grid>`, `schedule sheets` (the Door Schedule and Camera grid take `--sheet`; `schedule sheets <job> patching` builds the Patching Schedule) |
 | Front of the set | `front show`, `front add`, `front set`, `front combine`, `front legend`, `front abbreviation`, `front revision` |
 | Panels (Section H) | `panel list`, `panel show`, `panel set`, `panel assign`; a door's Panel field is also `device set --panel ACP-1-01` |
 | Anything else | `actions` lists every desk action with its fields; `act <job> --action '<json>'` applies any of them (cable runs and equipment: `addEquipment`, `landRun`, `setRunLabel`, …) |
@@ -77,7 +77,7 @@ Change a Typical's wiring: `plot spec from <job> A1 --out a1.json`, edit the JSO
 
 ### A whole job, start to finish (no app open)
 
-Proven end to end in `docs/ui/build-v4/CLI-E2E.md`. Paths to files are full paths.
+Proven end to end in `docs/ui/build-v4/CLI-E2E.md` and `CLI-E2E-2.md` (a mixed Verkada job, a LENS, paging and clock job, a Mercury job). Paths to files are full paths.
 
 ```sh
 plot job new "Oak Ridge" --name "Oak Ridge Middle School"          # A01-A03 and B01, with general notes on B01
@@ -93,6 +93,7 @@ plot sheet plan "Oak Ridge" B02 --file /full/path/plans.pdf --page 2
 ```sh
 plot closet add "Oak Ridge" --floor 1 --room 1-05                   # MDF
 plot closet add "Oak Ridge" --floor 2 --room 2-05                   # IDF 1, with its backbone
+plot closet spot "Oak Ridge" MDF --sheet B01 --at 26.1,8.0          # the "MDF (1-05)" tag, centered there
 plot device add "Oak Ridge" --block C --sheet B01 --at 9.27,10.6 --location Corridor   # N1, A1
 plot device add "Oak Ridge" --block CR --sheet B01 --at 5.25,10.6 --door 100A        # Verkada door A6, cable L
 plot device set "Oak Ridge" CR-1-02 --typical A7                     # a library code comes into the job
@@ -102,7 +103,13 @@ plot device add "Oak Ridge" --block SPK --sheet B01 --at 7.5,6.0 --zone 1       
 plot device add "Oak Ridge" --block AMP --sheet B01 --at 6.0,15.6 --location MDF
 plot device add "Oak Ridge" --block CW --sheet B01 --at 8.0,5.5                     # clocks: CW, MC, CP...
 plot device add "Oak Ridge" --block LDB --sheet B01 --at 12.0,10.6                  # LENS: LDB, ST-I, "LENS IP"...
+plot device add "Oak Ridge" --block CD53 --sheet B01 --at 14,10.6                   # a Verkada camera Block by its model (Block "Verkada CD53"; CB53 finds "Verkada CB53-E")
+plot device set "Oak Ridge" LENS-1-01 --typical X7                                  # Blocks with no default Typical: the LENS IP head end (X7 to X9), ATS (X8)
+plot closet land-all "Oak Ridge"                                                    # every waiting data cable onto its closet's switch, "SW-MDF"; run it again after new data Devices
+plot schedule sheets "Oak Ridge" patching                                           # the Patching Schedule Sheets
 ```
+
+Panels: a Verkada AC42 takes PIM400-485s (C2 doors, M4 gateways), but Plot gives each PIM its own door port, so plan at most four doors and PIMs together on one AC42 (see `docs/ui/build-v4/CLI-E2E-2.md`). An AC62 or AC43 takes no PIM; `panel list` and `job issue` say so.
 
 Wireless locks and radios need a Block of their own, and coverage needs a scaled plan:
 
