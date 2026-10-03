@@ -14,7 +14,9 @@ export function verkadaModelHint(document: Pick<PlotDocument, "stencil" | "typic
   const model = deviceField(device, "model").trim().toUpperCase();
   if (!model) return null;
   if (findBlock(document.stencil, device.blockId)?.categoryId !== "cameras") return null;
-  const match = VERKADA_CAMERA_BLOCK_IDS.find(([, name]) => name.toUpperCase() === model);
+  // "Verkada CB53", "cb53-e" and "CB53-E" all name the CB53-E (bughunt 6).
+  const bare = (words: string): string => words.toUpperCase().replace(/^VERKADA\s+/, "").replace(/\s+/g, "").replace(/-E$/, "");
+  const match = VERKADA_CAMERA_BLOCK_IDS.find(([, name]) => bare(name) === bare(model));
   if (!match) return null;
   const [blockId, name, libraryId] = match;
   if (device.blockId === blockId) return null;

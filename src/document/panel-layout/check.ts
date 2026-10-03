@@ -127,7 +127,10 @@ export function checkPanel(build: PanelBuild): PanelFinding[] {
   if (lost.length > 0) {
     const ports = build.boards.reduce((s, b) => s + b.product.doors, 0);
     const model = build.boards.map((b) => b.product.model).join(" and ");
-    out.push({ panel: tag, kind: "port", text: `No port: ${lost.length} door${lost.length === 1 ? " lands" : "s land"} on ${tag}, and its ${model} has ${ports} door port${ports === 1 ? "" : "s"}, all taken (${lost.map((l) => l.door.name).join(", ")}). Use a bigger controller, or land them on another panel.` });
+    // Name the doors left out, not the ones that took the ports (bughunt 6).
+    const names = lost.map((l) => l.door.name).join(", ");
+    const one = lost.length === 1;
+    out.push({ panel: tag, kind: "port", text: `No port: ${lost.length} door${one ? "" : "s"} (${names}) can't land on ${tag}. Its ${model} has ${ports} door port${ports === 1 ? "" : "s"}, and other doors take ${ports === 1 ? "it" : "them"}. Use a bigger controller, or land ${one ? "that door" : "them"} on another panel.` });
   }
   const enc = build.enclosure;
   if (enc && build.boards.length > enc.slots + enc.doorSlots) {

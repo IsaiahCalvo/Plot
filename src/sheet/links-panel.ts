@@ -82,7 +82,8 @@ export function linksSummary(doc: PlotDocument): string {
 /** "Land all 5 on SW-1-01": one button per closet whose data cables wait for a far end. */
 export function landAllButton(plan: LandAllPlan): string {
   const what = `${plural(plan.count, "cable")}`;
-  const words = plan.isNew ? `Land ${what} on a new ` : `Land all ${what} on `;
+  // "Land all 1 cable" reads wrong; one cable is "Land 1 cable" (bughunt 6).
+  const words = plan.isNew ? `Land ${what} on a new ` : plan.count === 1 ? `Land ${what} on ` : `Land all ${what} on `;
   // The switch's tag never breaks at its hyphen ("SW-" over "MDF").
   return `<button type="button" class="p-btn lk-land-all" data-link-land-all="${esc(plan.closet.id)}">${icon("route", 14)}<span>${esc(words)}<span class="lk-nowrap">${esc(plan.switchName)}</span></span></button>`;
 }

@@ -139,6 +139,7 @@ function categoryHtml(document: PlotDocument, category: Category, pendingBlockId
   // A long group (13 cameras) shows its six most used, so the groups under it stay in view (ruling 2026-10-03).
   const top = topBlockIds(document, blocks, pendingBlockId);
   const hasMore = top !== null;
+  const ranked = hasMore ? rankedBlockIds(document, blocks) : null;
   const expanded = stencilQuery.trim() !== "" || expandedCategories.has(category.id);
   const more = hasMore
     ? `<button type="button" class="cat-more" data-cat-more="${escapeAttr(category.id)}" aria-expanded="${expanded}" ${stencilQuery.trim() ? "hidden" : ""}>${escapeAttr(moreWords(category.name, blocks.length - (top?.size ?? 0), expanded))}</button>`
@@ -150,7 +151,7 @@ function categoryHtml(document: PlotDocument, category: Category, pendingBlockId
           <svg class="pp-chev" viewBox="0 0 12 12" aria-hidden="true"><path d="m3 4.5 3 3 3-3"/></svg><span>${escapeAttr(category.name)}</span>
         </button>${ip}<span class="cat-count num">${blocks.length}</span>
       </h3>
-      <div class="tiles" data-category-tiles="${escapeAttr(category.id)}">${blocks.map((block) => blockHtml(document, block, pendingBlockId, !matches(document, block, category), !!top && !top.has(block.id))).join("")}</div>
+      <div class="tiles" data-category-tiles="${escapeAttr(category.id)}">${blocks.map((block) => blockHtml(document, block, pendingBlockId, !matches(document, block, category), !!top && !top.has(block.id), ranked?.indexOf(block.id))).join("")}</div>
       ${more}
     </div>`;
 }
@@ -163,14 +164,38 @@ export const SHOWN_TILES = 6;
  * stencil's order (Verkada first). The armed Block always shows. Null when
  * the group is short enough to show whole.
  */
-export function topBlockIds(document: Pick<PlotDocument, "devices">, blocks: readonly Block[], pendingBlockId: string | null): Set<string> | null {
-  if (blocks.length <= SHOWN_TILES + 1) return null;
+export function topBlockIds(document: Pick<PlotDocument, "devices">, blocks: readonly Block[], pendingBlockId: string | null, shown = SHOWN_TILES): Set<string> | null {
+  if (blocks.length <= shown + 1) return null;
+  return pickShown(rankedBlockIds(document, blocks), pendingBlockId, shown);
+}
+
+/** A group's Blocks, most used on this job first, then the stencil's order. */
+export function rankedBlockIds(document: Pick<PlotDocument, "devices">, blocks: readonly Block[]): string[] {
   const used = new Map<string, number>();
   for (const device of document.devices) used.set(device.blockId, (used.get(device.blockId) ?? 0) + 1);
-  const ranked = blocks.map((block, index) => ({ id: block.id, index, count: used.get(block.id) ?? 0 })).sort((a, b) => b.count - a.count || a.index - b.index);
-  const top = new Set(ranked.slice(0, SHOWN_TILES).map((item) => item.id));
-  if (pendingBlockId && blocks.some((block) => block.id === pendingBlockId)) top.add(pendingBlockId);
-  return top;
+  return blocks
+    .map((block, index) => ({ id: block.id, index, count: used.get(block.id) ?? 0 }))
+    .sort((a, b) => b.count - a.count || a.index - b.index)
+    .map((item) => item.id);
+}
+
+/**
+ * The first `shown` of the ranked ids, plus the armed Block when it is not
+ * one of them (ruling 2026-10-03: "plus the armed Block").
+ */
+export function pickShown(ranked: readonly string[], pendingBlockId: string | null, shown: number): Set<string> {
+  const top = ranked.slice(0, shown);
+  if (pendingBlockId && ranked.includes(pendingBlockId) && !top.includes(pendingBlockId)) top.push(pendingBlockId);
+  return new Set(top);
+}
+
+/**
+ * How many tiles a folded long group shows in `columns` columns: whole rows,
+ * at least six. Three columns show six, four show eight, five show ten.
+ */
+export function shownForColumns(columns: number): number {
+  const cols = Math.max(1, Math.floor(columns));
+  return cols * Math.ceil(SHOWN_TILES / cols);
 }
 
 /** "More cameras (7)" or "Fewer cameras". */
@@ -179,14 +204,14 @@ export function moreWords(categoryName: string, hidden: number, expanded: boolea
   return expanded ? `Fewer ${name}` : `More ${name} (${hidden})`;
 }
 
-function blockHtml(document: PlotDocument, block: Block, pendingBlockId: string | null, hidden = false, extra = false): string {
+function blockHtml(document: PlotDocument, block: Block, pendingBlockId: string | null, hidden = false, extra = false, rank?: number): string {
   const pending = block.id === pendingBlockId ? "true" : "false";
   const ip = isIpBlock(document.stencil, block);
   const category = categoryOfBlock(document.stencil, block);
   const words = tileWords(document, block);
   const about = `${words.name} (${words.series}${category ? `, ${category.name}` : ""}${ip ? ", IP" : ""}). Drag onto the Viewport, or right-click to add an Unplaced Device`;
   return `
-    <button type="button" class="tile${extra ? " is-more" : ""}" draggable="true" data-block-id="${escapeAttr(block.id)}" data-block-name="${escapeAttr(block.name)}" aria-pressed="${pending}" aria-label="${escapeAttr(words.name)}" title="${escapeAttr(about)}" data-search="${escapeAttr(blockHaystack(document, block, words.name))}" ${hidden ? "hidden" : ""}>
+    <button type="button" class="tile${extra ? " is-more" : ""}" draggable="true" data-block-id="${escapeAttr(block.id)}" data-block-name="${escapeAttr(block.name)}" aria-pressed="${pending}"${rank !== undefined && rank >= 0 ? ` data-rank="${rank}"` : ""} aria-label="${escapeAttr(words.name)}" title="${escapeAttr(about)}" data-search="${escapeAttr(blockHaystack(document, block, words.name))}" ${hidden ? "hidden" : ""}>
       <span class="tile-fig">${figureSvg(block.figure)}</span>
       <span class="tile-name">${escapeAttr(words.name)}</span>
       <span class="tile-series">${escapeAttr(words.series)}</span>
@@ -282,6 +307,7 @@ export function bindStencil(input: {
     });
   });
   if (stencilQuery) filterStencil(stencil);
+  watchWholeRows(stencil);
   stencil.querySelectorAll<HTMLButtonElement>("[data-cat-fold]").forEach((button) => {
     button.addEventListener("click", () => {
       const id = button.dataset.catFold;
@@ -397,6 +423,51 @@ function syncMore(cat: Element, expanded: boolean): void {
   const name = cat.querySelector(".cat-fold span")?.textContent ?? "";
   button.textContent = moreWords(name, cat.querySelectorAll(".tile.is-more").length, expanded);
 }
+
+let rowsObserver: ResizeObserver | null = null;
+
+/** Refit the long groups now and each time the panel changes width. */
+function watchWholeRows(stencil: Element): void {
+  rowsObserver?.disconnect();
+  fitWholeRows(stencil);
+  if (typeof ResizeObserver === "undefined") return;
+  let lastWidth = -1;
+  rowsObserver = new ResizeObserver(() => {
+    const width = (stencil as HTMLElement).clientWidth;
+    if (width === lastWidth) return;
+    lastWidth = width;
+    fitWholeRows(stencil);
+  });
+  rowsObserver.observe(stencil);
+}
+
+/**
+ * A folded long group shows whole rows at any panel width: six tiles in three
+ * columns, eight in four, ten in five (bughunt 6; it showed five and one).
+ */
+function fitWholeRows(stencil: Element): void {
+  stencil.querySelectorAll<HTMLElement>(".cat.has-more").forEach((cat) => {
+    const grid = cat.querySelector<HTMLElement>(".tiles");
+    const tiles = [...cat.querySelectorAll<HTMLElement>(".tile[data-rank]")];
+    const width = grid?.clientWidth || cat.clientWidth;
+    if (!grid || tiles.length === 0 || width <= 0) return;
+    const gap = Number.parseFloat(getComputedStyle(grid).columnGap) || 0;
+    const columns = Math.max(1, Math.floor((width + gap) / (TILE_MIN_PX + gap)));
+    const shown = shownForColumns(columns);
+    const ranked = [...tiles].sort((a, b) => Number(a.dataset.rank) - Number(b.dataset.rank));
+    const pending = tiles.find((tile) => tile.getAttribute("aria-pressed") === "true")?.dataset.blockId ?? null;
+    const ids = ranked.map((tile) => tile.dataset.blockId ?? "");
+    const short = tiles.length <= shown + 1;
+    const top = short ? new Set(ids) : pickShown(ids, pending, shown);
+    tiles.forEach((tile) => tile.classList.toggle("is-more", !top.has(tile.dataset.blockId ?? "")));
+    const more = cat.querySelector<HTMLElement>("[data-cat-more]");
+    if (more) more.classList.toggle("is-short", short);
+    syncMore(cat, cat.classList.contains("is-expanded"));
+  });
+}
+
+/** The tile grid's smallest column (`[data-stencil] .tiles` in panels.css). */
+const TILE_MIN_PX = 72;
 
 /** Live search: hide tiles that do not match, then categories left empty. */
 function filterStencil(stencil: Element): void {

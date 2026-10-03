@@ -2465,3 +2465,7 @@ button.sc-sync:hover > span {
 [data-stencil] .cat.is-folded .cat-more {
   display: none;
 }
+/* At this width every camera fits in whole rows, so there is nothing to fold (bughunt 6). */
+[data-stencil] .cat-more.is-short {
+  display: none;
+}

@@ -60,6 +60,29 @@ export function syncSheetStrip(): void {
   }
   strip = { left: scroller.scrollLeft, open };
   paintEdges(rail);
+  watchStripWidth(rail);
+}
+
+let watched: { rail: HTMLElement; width: number; observer: ResizeObserver } | null = null;
+
+/**
+ * When the strip gets narrower or wider (the left panel opens or is dragged
+ * wider, the window changes), the open Sheet's tab comes back into view
+ * (bughunt 6: dragging the panel wide left T01 off the strip's end).
+ */
+function watchStripWidth(rail: HTMLElement): void {
+  if (watched?.rail === rail || typeof ResizeObserver === "undefined") return;
+  watched?.observer.disconnect();
+  const observer = new ResizeObserver(() => {
+    if (!watched || watched.rail !== rail) return;
+    const width = Math.round(rail.getBoundingClientRect().width);
+    if (width === watched.width) return;
+    watched.width = width;
+    strip = { ...strip, open: null };
+    syncSheetStrip();
+  });
+  watched = { rail, width: Math.round(rail.getBoundingClientRect().width), observer };
+  observer.observe(rail);
 }
 
 function onWheel(event: WheelEvent): void {

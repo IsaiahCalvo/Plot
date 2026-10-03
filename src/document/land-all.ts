@@ -144,7 +144,8 @@ export function autoLandNew<H extends LandHost>(before: LandHost, after: H): H {
  * all name SW-1-01. One equipment ties to one untied Device, in order. The
  * same host back when nothing ties.
  */
-export function adoptSwitchDevices<H extends LandHost>(host: H): H {
+export function adoptSwitchDevices<H extends LandHost>(input: H): H {
+  const host = untieGoneSwitches(input);
   const list = equipmentOf(host);
   const loose = list.filter((item) => item.kind === "switch" && item.closetId && !item.deviceId && !item.typed);
   if (loose.length === 0) return host;
@@ -165,6 +166,28 @@ export function adoptSwitchDevices<H extends LandHost>(host: H): H {
   const equipment = list.map((item) => {
     const device = deviceFor.get(item.id);
     return device ? { ...item, deviceId: device.id, name: device.name } : item;
+  });
+  return { ...host, equipment };
+}
+
+/**
+ * A closet's switch whose Switch Device was deleted is the closet's switch
+ * again, "SW-MDF", so its cables keep landing and the parts list still counts
+ * it (bughunt 6: it kept the gone Device's tag and left the parts list). A
+ * Switch Device still in that closet takes it over in the same step.
+ */
+function untieGoneSwitches<H extends LandHost>(host: H): H {
+  const list = equipmentOf(host);
+  const ids = new Set(host.devices.map((device) => device.id));
+  const gone = (item: Equipment): boolean => item.kind === "switch" && !!item.closetId && !!item.deviceId && !item.typed && !ids.has(item.deviceId);
+  if (!list.some(gone)) return host;
+  const closets = closetsOf(host);
+  const equipment = list.map((item) => {
+    if (!gone(item)) return item;
+    const closet = closets.find((one) => one.id === item.closetId);
+    const { deviceId: _gone, ...rest } = item;
+    void _gone;
+    return { ...rest, name: closet ? newSwitchName(closet) : item.name };
   });
   return { ...host, equipment };
 }

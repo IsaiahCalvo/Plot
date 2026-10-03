@@ -3,7 +3,8 @@
  * left panel has a 6 px handle with an e-resize cursor and no line, and its
  * width stays between 264 and 528 px. The width is one CSS token,
  * `--w-left-rail`, so the canvas, the Sheet tabs and the Schedule card all
- * follow. Double-click the edge for 264 again. Arrow keys move it 16 px.
+ * follow. Double-click the edge for 264 again. Arrow keys move it 16 px;
+ * Home and End go to the narrowest and widest.
  *
  * The width is a per-viewer convenience kept in this browser; a blocked or
  * empty store just gives 264.
@@ -18,6 +19,22 @@ export function clampLeftPanelWidth(width: number): number {
   if (!Number.isFinite(width)) return LEFT_PANEL_MIN;
   return Math.round(Math.min(LEFT_PANEL_MAX, Math.max(LEFT_PANEL_MIN, width)));
 }
+
+/** Room the rail, the right panel and a strip of canvas need beside the left panel. */
+const BESIDE_PX = 44 + 264 + 200;
+
+/**
+ * The width the panel takes in a window `viewport` px wide: the wanted width,
+ * but never so wide that it covers the right panel (bughunt 6: 528 px in an
+ * 800 px window ran under the properties panel).
+ */
+export function fitLeftPanelWidth(width: number, viewport: number): number {
+  const room = Number.isFinite(viewport) ? viewport - BESIDE_PX : LEFT_PANEL_MAX;
+  return Math.max(LEFT_PANEL_MIN, Math.min(clampLeftPanelWidth(width), Math.floor(room)));
+}
+
+/** The width he asked for; the window may show less. */
+let wanted = LEFT_PANEL_MIN;
 
 function readSaved(): number | null {
   try {
@@ -37,7 +54,9 @@ function save(width: number): void {
   }
 }
 
-function apply(width: number): void {
+function apply(asked: number): void {
+  wanted = clampLeftPanelWidth(asked);
+  const width = fitLeftPanelWidth(wanted, window.innerWidth);
   const root = document.documentElement;
   if (width === LEFT_PANEL_MIN) root.style.removeProperty("--w-left-rail");
   else root.style.setProperty("--w-left-rail", `${width}px`);
@@ -64,6 +83,9 @@ export function bindLeftPanelResize(): void {
   marks.__plotLeftResize = true;
   const saved = readSaved();
   if (saved !== null) apply(saved);
+  window.addEventListener("resize", () => {
+    if (wanted !== LEFT_PANEL_MIN) apply(wanted);
+  });
 
   document.addEventListener("pointerdown", (event) => {
     const handle = (event.target as Element | null)?.closest?.<HTMLElement>("[data-left-resize]");
@@ -76,7 +98,7 @@ export function bindLeftPanelResize(): void {
     document.documentElement.classList.add("is-resizing-panel");
     let width = current();
     const move = (e: PointerEvent): void => {
-      width = clampLeftPanelWidth(e.clientX - left);
+      width = fitLeftPanelWidth(e.clientX - left, window.innerWidth);
       apply(width);
     };
     const done = (): void => {
@@ -101,10 +123,11 @@ export function bindLeftPanelResize(): void {
   window.addEventListener("keydown", (event) => {
     if (!(event.target as Element | null)?.closest?.("[data-left-resize]")) return;
     const by = event.key === "ArrowRight" ? STEP : event.key === "ArrowLeft" ? -STEP : 0;
-    if (!by && event.key !== "Home") return;
+    if (!by && event.key !== "Home" && event.key !== "End") return;
     event.preventDefault();
     event.stopPropagation();
-    const width = event.key === "Home" ? LEFT_PANEL_MIN : clampLeftPanelWidth(current() + by);
+    const end = fitLeftPanelWidth(LEFT_PANEL_MAX, window.innerWidth);
+    const width = event.key === "Home" ? LEFT_PANEL_MIN : event.key === "End" ? end : Math.min(end, clampLeftPanelWidth(current() + by));
     apply(width);
     save(width);
   }, true);

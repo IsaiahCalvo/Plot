@@ -6,6 +6,7 @@ import { accessDoors } from "./access.ts";
 import { panelJob, type PanelHost } from "../panel-layout/index.ts";
 import type { Product } from "../panel-layout/catalog.ts";
 import { closetsOf, equipmentOf } from "../links/types.ts";
+import { homeClosetOf, type HomeClosetDoc } from "../links/closets.ts";
 import { closetSwitchByOthers, type NetworkHost } from "../closet-network.ts";
 import { blockOf, categoryNameOf, typicalOf, type SetGroup, type SetRow, type SetScheduleHost, type SetTable } from "./table.ts";
 
@@ -61,7 +62,11 @@ function floorsText(devices: readonly Device[]): string {
 /** A Switch Device that is its closet's switch follows the closet's one "by others" setting, as G02 and the riser do. */
 function switchDeviceByOthers(host: SetScheduleHost, device: Device): boolean {
   const tied = equipmentOf(host).find((item) => item.deviceId === device.id && item.kind === "switch" && item.closetId);
-  return !!tied?.closetId && closetSwitchByOthers(host as NetworkHost, tied.closetId);
+  if (tied?.closetId) return closetSwitchByOthers(host as NetworkHost, tied.closetId);
+  // A second Switch Device in the closet is furnished the same way (bughunt 6).
+  if (blockOf(host, device)?.figure !== "switch") return false;
+  const home = homeClosetOf(host as unknown as HomeClosetDoc, device)?.closet;
+  return !!home && closetSwitchByOthers(host as NetworkHost, home.id);
 }
 
 function deviceGroup(host: SetScheduleHost, devices: readonly Device[]): SetGroup {
