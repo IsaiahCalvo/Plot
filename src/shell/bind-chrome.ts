@@ -15,6 +15,7 @@ import { refreshStatusStrip } from "./status-strip.ts";
 import { placeFlyouts } from "./flyouts.ts";
 import { matchesShortcut, type ShortcutId } from "./keymap.ts";
 import { bindTooltips, hideTooltip } from "./tooltip.ts";
+import { bindLeftPanelResize } from "./panel-resize.ts";
 import { bindCommandLine, focusCommandLine, setCommandLineRepaint } from "./command-line.ts";
 import { setToolSettings, toolSettings } from "../sheet/tool-settings-client.ts";
 
@@ -380,6 +381,7 @@ export function bindAppFrame(root: ParentNode = document): void {
   bindChromeVerbs();
   bindKeys();
   bindTooltips();
+  bindLeftPanelResize();
   bindCommandLine();
   setCommandLineRepaint(() => repaintDockSlot());
   followCamera();

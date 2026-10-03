@@ -41,6 +41,10 @@ export function syncSheetStrip(): void {
   const rail = document.querySelector<HTMLElement>("[data-sheet-tab-rail]");
   const scroller = rail?.querySelector<HTMLElement>("[data-sheet-tabs]");
   if (!rail || !scroller) return;
+  // A fresh paint has no is-overflow yet, so the list button is hidden and the
+  // strip is wider than it will be. Settle that first, or the last tab scrolls
+  // to an end that the list button then covers (Rayon parity 4).
+  paintEdges(rail);
   const current = scroller.querySelector<HTMLElement>('[data-sheet-tab][aria-selected="true"]');
   const open = current?.dataset.sheetTab ?? null;
   if (Math.abs(scroller.scrollLeft - strip.left) > 1) scroller.scrollLeft = strip.left;

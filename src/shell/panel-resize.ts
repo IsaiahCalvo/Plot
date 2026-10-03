@@ -1,0 +1,111 @@
+/**
+ * The left panel's width, dragged at its right edge (Rayon parity 4). Rayon's
+ * left panel has a 6 px handle with an e-resize cursor and no line, and its
+ * width stays between 264 and 528 px. The width is one CSS token,
+ * `--w-left-rail`, so the canvas, the Sheet tabs and the Schedule card all
+ * follow. Double-click the edge for 264 again. Arrow keys move it 16 px.
+ *
+ * The width is a per-viewer convenience kept in this browser; a blocked or
+ * empty store just gives 264.
+ */
+
+export const LEFT_PANEL_MIN = 264;
+export const LEFT_PANEL_MAX = 528;
+const KEY = "plot.leftPanelWidth";
+const STEP = 16;
+
+export function clampLeftPanelWidth(width: number): number {
+  if (!Number.isFinite(width)) return LEFT_PANEL_MIN;
+  return Math.round(Math.min(LEFT_PANEL_MAX, Math.max(LEFT_PANEL_MIN, width)));
+}
+
+function readSaved(): number | null {
+  try {
+    const raw = window.localStorage.getItem(KEY);
+    return raw ? clampLeftPanelWidth(Number(raw)) : null;
+  } catch {
+    return null;
+  }
+}
+
+function save(width: number): void {
+  try {
+    if (width === LEFT_PANEL_MIN) window.localStorage.removeItem(KEY);
+    else window.localStorage.setItem(KEY, String(width));
+  } catch {
+    // A private window or blocked storage: the width lasts until reload.
+  }
+}
+
+function apply(width: number): void {
+  const root = document.documentElement;
+  if (width === LEFT_PANEL_MIN) root.style.removeProperty("--w-left-rail");
+  else root.style.setProperty("--w-left-rail", `${width}px`);
+  document.querySelectorAll<HTMLElement>("[data-left-resize]").forEach((handle) => handle.setAttribute("aria-valuenow", String(width)));
+}
+
+function current(): number {
+  const host = document.querySelector<HTMLElement>("[data-left-panel-host]");
+  return clampLeftPanelWidth(host?.getBoundingClientRect().width || LEFT_PANEL_MIN);
+}
+
+/** The handle, inside the left panel. */
+export function leftPanelResizeHtml(): string {
+  return `<span class="panel-resize" data-left-resize role="separator" tabindex="0" aria-orientation="vertical" aria-label="Panel width" aria-valuemin="${LEFT_PANEL_MIN}" aria-valuemax="${LEFT_PANEL_MAX}" aria-valuenow="${readSavedSafe()}" title="Drag to change the panel's width. Double-click for the normal width."></span>`;
+}
+
+function readSavedSafe(): number {
+  return typeof window === "undefined" ? LEFT_PANEL_MIN : readSaved() ?? LEFT_PANEL_MIN;
+}
+
+export function bindLeftPanelResize(): void {
+  const marks = window as unknown as Record<string, boolean>;
+  if (marks.__plotLeftResize) return;
+  marks.__plotLeftResize = true;
+  const saved = readSaved();
+  if (saved !== null) apply(saved);
+
+  document.addEventListener("pointerdown", (event) => {
+    const handle = (event.target as Element | null)?.closest?.<HTMLElement>("[data-left-resize]");
+    if (!handle || event.button !== 0) return;
+    const host = handle.closest<HTMLElement>("[data-left-panel-host]");
+    if (!host) return;
+    event.preventDefault();
+    const left = host.getBoundingClientRect().left;
+    handle.setPointerCapture(event.pointerId);
+    document.documentElement.classList.add("is-resizing-panel");
+    let width = current();
+    const move = (e: PointerEvent): void => {
+      width = clampLeftPanelWidth(e.clientX - left);
+      apply(width);
+    };
+    const done = (): void => {
+      handle.removeEventListener("pointermove", move);
+      handle.removeEventListener("pointerup", done);
+      handle.removeEventListener("pointercancel", done);
+      document.documentElement.classList.remove("is-resizing-panel");
+      save(width);
+    };
+    handle.addEventListener("pointermove", move);
+    handle.addEventListener("pointerup", done);
+    handle.addEventListener("pointercancel", done);
+  });
+
+  document.addEventListener("dblclick", (event) => {
+    if (!(event.target as Element | null)?.closest?.("[data-left-resize]")) return;
+    apply(LEFT_PANEL_MIN);
+    save(LEFT_PANEL_MIN);
+  });
+
+  // Capture on window, so the arrows reach the handle before the desk's nudge keys.
+  window.addEventListener("keydown", (event) => {
+    if (!(event.target as Element | null)?.closest?.("[data-left-resize]")) return;
+    const by = event.key === "ArrowRight" ? STEP : event.key === "ArrowLeft" ? -STEP : 0;
+    if (!by && event.key !== "Home") return;
+    event.preventDefault();
+    event.stopPropagation();
+    const width = event.key === "Home" ? LEFT_PANEL_MIN : clampLeftPanelWidth(current() + by);
+    apply(width);
+    save(width);
+  }, true);
+}

@@ -17,6 +17,7 @@ import { rememberClosetsDocument } from "../sheet/closets-bind.ts";
 import { renderClosetsPaneHtml } from "../sheet/closets-pane.ts";
 import { saveState } from "./contracts.ts";
 import { renderLinksListHtml } from "../sheet/links-panel.ts";
+import { leftPanelResizeHtml } from "./panel-resize.ts";
 
 /**
  * Rayon's left side, measured: a 44px icon rail (43px buttons, 20px glyphs, a
@@ -170,5 +171,6 @@ export function renderLeftSideHtml(input: LeftPanelInput): string {
       <span class="phone-grab" aria-hidden="true"></span>
       ${phonePaneTabsHtml()}
       ${body}
+      ${leftPanelResizeHtml()}
     </div>`;
 }
