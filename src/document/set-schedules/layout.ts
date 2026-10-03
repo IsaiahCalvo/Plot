@@ -34,6 +34,20 @@ function widthIn(text: string, sizePt: number, bold: boolean): number {
 
 /** Words wrapped to the cell, at spaces, slashes and commas; a word longer than the cell breaks where it must. */
 export function wrapCell(text: string, maxIn: number, sizePt: number, bold = false): string[] {
+  const key = `${bold ? 1 : 0}|${sizePt}|${maxIn}|${text}`;
+  const hit = wrapCache.get(key);
+  if (hit) return [...hit];
+  const lines = wrapCellNow(text, maxIn, sizePt, bold);
+  if (wrapCache.size >= WRAP_CACHE_MAX) wrapCache.clear();
+  wrapCache.set(key, lines);
+  return [...lines];
+}
+
+/** Wrapped cells by words, width and type: a schedule lays out again on every Device change, and most rows read the same. */
+const wrapCache = new Map<string, readonly string[]>();
+const WRAP_CACHE_MAX = 20000;
+
+function wrapCellNow(text: string, maxIn: number, sizePt: number, bold: boolean): string[] {
   const lines: string[] = [];
   let line = "";
   const push = (piece: string): void => {

@@ -205,10 +205,25 @@ export function detailColumnsOf(host: Pick<DetailHost, "sections" | "typicals" |
 
 /** "A1 (L01)": the Typical's code and the detail Sheet it prints on. */
 export function typicalSheetOf(host: Pick<DetailHost, "typicals" | "devices" | "sections">, typicalId: string): string | null {
+  return detailSheetIndex(host).get(typicalId) ?? null;
+}
+
+/**
+ * Every printed Typical's first detail Sheet, worked out once per model
+ * state: a schedule asks for each of its rows, and asking sheet by sheet
+ * laid the details out again for every Device (each drop, set schedules).
+ */
+let sheetIndexCache: { key: readonly unknown[]; index: Map<string, string> } | null = null;
+
+function detailSheetIndex(host: Pick<DetailHost, "typicals" | "devices" | "sections">): Map<string, string> {
+  const key = [host.sections, host.typicals, host.devices];
+  if (sheetIndexCache && sheetIndexCache.key.every((item, at) => item === key[at])) return sheetIndexCache.index;
+  const index = new Map<string, string>();
   for (const section of host.sections) {
     for (const sheet of section.sheets.filter(isDetailSheet)) {
-      if (typicalsOnDetailSheet(host, sheet).some((typical) => typical.id === typicalId)) return drawingNumber(sheet.id);
+      for (const typical of typicalsOnDetailSheet(host, sheet)) if (!index.has(typical.id)) index.set(typical.id, drawingNumber(sheet.id));
     }
   }
-  return null;
+  sheetIndexCache = { key, index };
+  return index;
 }

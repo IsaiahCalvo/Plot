@@ -249,8 +249,19 @@ function cabledRuns(host: SetScheduleHost, device: Device): CableRun[] {
   return runs;
 }
 
+/**
+ * The last host's runs. The cable schedule, the bill of materials and the AV
+ * schedule each read them in one layout pass; every field of the host the
+ * same (the model is never changed in place) gives the same runs.
+ */
+let runsCache: { key: readonly unknown[]; runs: CableRun[] } | null = null;
+
 export function cableRunsOf(host: SetScheduleHost): CableRun[] {
-  return host.devices.flatMap((device) => runsOfDevice(host, device));
+  const key = [...Object.keys(host), ...Object.values(host)];
+  if (runsCache && runsCache.key.length === key.length && runsCache.key.every((item, at) => item === key[at])) return [...runsCache.runs];
+  const runs = host.devices.flatMap((device) => runsOfDevice(host, device));
+  runsCache = { key, runs };
+  return [...runs];
 }
 
 const COLUMNS: readonly SetColumn[] = [

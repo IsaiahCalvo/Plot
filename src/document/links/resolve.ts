@@ -17,8 +17,23 @@ export type ResolveHost = LinkLists & {
   readonly typicals: readonly Typical[];
 };
 
+/** A run list's Device runs by Device id, built once per list: a schedule asks for every Device. */
+const runsByDevice = new WeakMap<readonly CableRun[], Map<string, CableRun[]>>();
+
 export function runsOfDevice(doc: LinkLists, deviceId: string): CableRun[] {
-  return runsOf(doc).filter((run) => run.slot !== undefined && run.a.kind === "device" && run.a.deviceId === deviceId);
+  const runs = runsOf(doc);
+  let index = runsByDevice.get(runs);
+  if (!index) {
+    index = new Map();
+    for (const run of runs) {
+      if (run.slot === undefined || run.a.kind !== "device") continue;
+      const list = index.get(run.a.deviceId);
+      if (list) list.push(run);
+      else index.set(run.a.deviceId, [run]);
+    }
+    runsByDevice.set(runs, index);
+  }
+  return [...(index.get(deviceId) ?? [])];
 }
 
 export function runsAtEquipment(doc: LinkLists, equipmentId: string): CableRun[] {
