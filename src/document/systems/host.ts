@@ -6,6 +6,7 @@ import { deviceRuns } from "../pathways.ts";
 import type { Sheet } from "../sheet.ts";
 import type { Typical } from "../typicals.ts";
 import { deviceTypical } from "../view-cone-resolve.ts";
+import { libraryCodeOf } from "../typical-numbers.ts";
 import type { SystemName } from "./products.ts";
 
 /**
@@ -57,10 +58,10 @@ export function typicalOfDevice(host: Pick<SystemHost, "typicals" | "stencil">, 
   return deviceTypical(host, device) ?? undefined;
 }
 
-/** "X5" for a Device on LENS Type X5; blank when it names none. */
+/** "X5" for a Device on LENS Type X5; blank when it names none. The library code, so a renumbered job's X2 copied from X5 still reads X5. */
 export function typicalCodeOf(host: Pick<SystemHost, "typicals" | "stencil">, device: Device): string {
   const t = typicalOfDevice(host, device);
-  return t ? `${t.family}${t.number}` : "";
+  return t ? libraryCodeOf(t) : "";
 }
 
 /**

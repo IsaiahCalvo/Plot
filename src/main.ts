@@ -154,7 +154,8 @@ import { prepareUnderlay } from "./sheet/page-picker.ts";
 import { placeMode, setPlacing } from "./shell/place-bar.ts";
 import { editHost } from "./sheet/edit-spec.ts";
 import { setDeskFocus } from "./sheet/move-plan.ts";
-import { showIssueSheet, showPatchingRow, showTbdDevice, showTitleField } from "./sheet/print-ui.ts";
+import { renumberTypicalsNow, showIssueSheet, showPatchingRow, showTbdDevice, showTitleField } from "./sheet/print-ui.ts";
+import { renumberTypicalActions, typicalGaps } from "./document/typical-numbers.ts";
 import { bindTypicalsPanel } from "./sheet/typicals-bind.ts";
 import { bindClosetsPanel } from "./sheet/closets-bind.ts";
 import { bindRiserTrace } from "./sheet/riser-trace.ts";
@@ -5084,6 +5085,16 @@ function provideSlots(): void {
     }
     // Zoom to it as the Links pane's Show does: a Device off screen was picked but never seen.
     showDevice(deviceId, true);
+  });
+  renumberTypicalsNow.provide(() => {
+    const doc = state.document;
+    if (!doc) return;
+    const actions = renumberTypicalActions(doc.typicals);
+    if (actions.length === 0) return;
+    // One undo step for every family (ruling 2026-10-03).
+    if (!runSheetEdit(actions as PlotAction[], "Renumber Typicals", "Typicals renumbered from 1 in each family")) return;
+    if (state.printPrompt && state.document) state.printPrompt = { ...state.printPrompt, typicalGaps: typicalGaps(state.document.typicals) };
+    render();
   });
   showIssueSheet.provide((sheetId) => {
     openSheet(sheetId);

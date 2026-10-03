@@ -11,7 +11,11 @@ import { setWarnings, setWarningText, type SetWarning } from "../document/issue-
 import { bindRecordToggle, readRecordFields, recordDefaults, recordHtml, type RecordFields } from "./print-issue-record.ts";
 import { panelJob, type PanelFinding } from "../document/panel-layout/index.ts";
 import { sheetCountOnPaper, type PrintPaper } from "../document/print-paper.ts";
+import { typicalGaps, typicalGapText, type TypicalGap } from "../document/typical-numbers.ts";
 import { tbdTypicals, tbdTypicalText, tbdWarnings, tbdWarningText, type TbdTypical, type TbdWarning } from "../document/typical-issue.ts";
+
+/** main.ts fills this: Renumber Typicals as one undo step, then repaint Issue. */
+export const renumberTypicalsNow = createSlot<() => void>("renumberTypicalsNow");
 
 /** main.ts fills this: close Issue, open the Device's Sheet with it picked. */
 export const showTbdDevice = createSlot<(deviceId: string) => void>("showTbdDevice");
@@ -89,6 +93,8 @@ export type PrintPrompt = Partial<RecordFields> & {
   readonly sets?: readonly SetWarning[];
   /** The circuit checker over the panel side: ports, landings, shared outputs, supply budgets. */
   readonly panels?: readonly PanelFinding[];
+  /** Typical families whose numbers skip (N1, N14): Renumber Typicals closes them up (ruling 2026-10-03). */
+  readonly typicalGaps?: readonly TypicalGap[];
 };
 
 export function printPromptFrom(document: PlotDocument): PrintPrompt {
@@ -117,6 +123,7 @@ export function printPromptFrom(document: PlotDocument): PrintPrompt {
     sets: setWarnings(document),
     ...recordDefaults(document),
     panels: panelJob(document).findings,
+    typicalGaps: typicalGaps(document.typicals),
   };
 }
 
@@ -181,6 +188,16 @@ function panelsHtml(prompt: PrintPrompt): string {
   if (list.length === 0) return "";
   const rows = list.map((item) => `<li data-print-panel="${escapeAttr(item.panel)}"><span>${escapeAttr(item.panel)}: ${escapeAttr(item.text)}</span></li>`).join("");
   return `<div class="print-warn is-tbd" role="alert" data-print-panels><p class="p-group">Panel layouts: ${list.length} to fix</p><ul class="print-tbd-list">${rows}</ul></div>`;
+}
+
+/** Typical numbers that skip, with one button that closes them all up. */
+export function typicalGapsHtml(prompt: Pick<PrintPrompt, "typicalGaps">): string {
+  const list = prompt.typicalGaps ?? [];
+  if (list.length === 0) return "";
+  const rows = list.map((gap) => `<li><span>${escapeAttr(typicalGapText(gap))}</span></li>`).join("");
+  return `<div class="print-warn" role="alert" data-print-typical-gaps><p class="p-group">Typical numbers</p><ul>${rows}</ul>
+    <p class="print-warn-lead">Devices keep their Typicals. Notes copied from the library still say the library's numbers.</p>
+    <button type="button" class="p-btn" data-print-renumber-typicals>Renumber Typicals</button></div>`;
 }
 
 /** Every TBD, listed before the set goes out; a long list scrolls in the scroll component. */
@@ -334,6 +351,7 @@ export function renderPrintDialogHtml(prompt: PrintPrompt, busy = false): string
           ${panelsHtml(prompt)}
           ${tbdHtml(prompt)}
           ${linksHtml(prompt)}
+          ${typicalGapsHtml(prompt)}
           <details class="print-advanced p-disclosure" ${advancedOpen ? "open" : ""}>
             <summary>Advanced</summary>
             <div class="print-style"><p class="p-group">Patching table</p>${styleRows}</div>
@@ -415,6 +433,10 @@ export function bindPrintDialog(input: {
       showTbdDevice.peek()?.(button.dataset.printTbd ?? "");
     }),
   );
+  dialog.querySelector<HTMLElement>("[data-print-renumber-typicals]")?.addEventListener("click", () => {
+    input.onChange(readFields(dialog));
+    renumberTypicalsNow.peek()?.();
+  });
   bindRecordToggle(dialog);
   const box = dialog.querySelector<HTMLElement>(".dialog");
   if (box && !box.contains(document.activeElement)) {

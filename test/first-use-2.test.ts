@@ -86,6 +86,33 @@ describe("one setting says who furnishes a closet's switch", () => {
   });
 });
 
+describe("Typical numbers on a job", () => {
+  it("keeps library numbers, warns about the gap at Issue, and Renumber Typicals closes it up in one step", async () => {
+    const { typicalGaps, typicalGapText, renumberTypicalActions, libraryCodeOf } = await import("../src/document/typical-numbers.ts");
+    const { typicalCode } = await import("../src/document/typicals.ts");
+    const { typicalCodeOf } = await import("../src/document/systems/host.ts");
+    const { typicalGapsHtml, printPromptFrom } = await import("../src/sheet/print-ui.ts");
+    const doc = act(job(), drop("block-vk-cd53", 6));
+    const cams = doc.typicals.filter((item) => item.family === "N").map(typicalCode).sort();
+    expect(cams).toEqual(["N1", "N14"]);
+    const gap = typicalGaps(doc.typicals).find((item) => item.family === "N")!;
+    expect(typicalGapText(gap)).toBe("N Typicals skip numbers: N1, N14. Renumber Typicals makes them N1, N2.");
+    expect(typicalGapsHtml(printPromptFrom(doc))).toContain("Renumber Typicals");
+    const after = act(doc, ...(renumberTypicalActions(doc.typicals) as PlotAction[]));
+    expect(typicalGaps(after.typicals)).toEqual([]);
+    const cd53 = after.devices.find((device) => device.blockId === "block-vk-cd53")!;
+    const { deviceTypical } = await import("../src/document/view-cone-resolve.ts");
+    const typical = deviceTypical(after, cd53)!;
+    expect(typicalCode(typical)).toBe("N2");
+    // The link to the library stays: the systems still know it as N14.
+    expect(libraryCodeOf(typical)).toBe("N14");
+    expect(typicalCodeOf(after, cd53)).toBe("N14");
+    const { findTypicalRef } = await import("../src/agent/refs.ts");
+    expect(findTypicalRef(after, "N14").id).toBe(typical.id);
+    expect(typicalGapsHtml(printPromptFrom(after))).toBe("");
+  });
+});
+
 describe("the Blocks panel's long Cameras group", () => {
   it("shows six cameras, the job's most used first, and folds the rest under More cameras", async () => {
     const { topBlockIds, moreWords, SHOWN_TILES } = await import("../src/sheet/stencil.ts");

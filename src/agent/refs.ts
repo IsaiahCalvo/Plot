@@ -1,4 +1,5 @@
 import type { Block, Device } from "../document/device.ts";
+import { libraryCodeOf } from "../document/typical-numbers.ts";
 import type { PlotDocument } from "../document/model.ts";
 import { allSheets, drawingNumber, type Sheet } from "../document/sheet.ts";
 import { typicalCode, type Typical } from "../document/typicals.ts";
@@ -47,7 +48,9 @@ export function findBlockRef(document: PlotDocument, ref: string): Block {
 
 export function findTypicalRef(document: PlotDocument, ref: string): Typical {
   const want = norm(ref);
-  const hit = document.typicals.find((typical) => typical.id === ref.trim() || norm(typicalCode(typical)) === want);
+  const hit = document.typicals.find((typical) => typical.id === ref.trim() || norm(typicalCode(typical)) === want)
+    // A renumbered job's N2 is still found by its library code, N14 (ruling 2026-10-03).
+    ?? document.typicals.find((typical) => norm(libraryCodeOf(typical)) === want);
   return hit ?? miss("Typical", ref, document.typicals.map((typical) => typicalCode(typical)));
 }
 
