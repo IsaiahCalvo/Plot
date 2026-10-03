@@ -36,7 +36,7 @@ export const NQ_AMP_V18: TypicalSpec = {
   deviceOrder: ["AMP"],
   parts: [AMP, NQ_RACK],
   cables: [
-    { id: "NET", code: "A1", label: "AMP-yy-zz", home: "To Paging Network Switch (By Others)", plugTo: "AMP", conductors: [] },
+    { id: "NET", code: "A1", label: "AMP-yy-zz", home: "To Paging Switch in Head End Cabinet (Type V17)", plugTo: "AMP", conductors: [] },
     zone(1),
     zone(2),
     { id: "AC", code: "", home: "To 120 VAC Receptacle or UPS (By Others)", plugTo: "AMP:AC", conductors: [] },
@@ -51,7 +51,7 @@ export const NQ_AMP_V18: TypicalSpec = {
   notes: {
     heading: "Notes:",
     paragraphs: [
-      "1. The Nyquist system controller (Type V17) finds the amplifier on the network; one CAT6 (A1) to the paging switch carries its audio and control.",
+      "1. The Nyquist system controller (Type V17) finds the amplifier on the network; one CAT6 (A1) to the TL-SG1016PE switch in the head end cabinet carries its audio and control.",
       "2. Bridged: one channel per existing 70 V zone, CH 1 and CH 2. Keep each zone's speaker taps at 80% of 120 W or less (96 W).",
       "3. Keep 1U of open space above and below the amplifier for air.",
       "4. Plug the line cord into a UPS receptacle. Keep 70 V lines out of any cable or sheath with phone or data pairs.",

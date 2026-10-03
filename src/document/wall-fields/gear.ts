@@ -10,6 +10,7 @@ import { pagingPlan } from "../gear-model/paging-feeds.ts";
 import { lensWall } from "../gear-model/lens-head.ts";
 import { deviceTypical, typicalCamera } from "../view-cone-resolve.ts";
 import { schoolHeads } from "../gear-model/school-heads.ts";
+import { pagingHeadFor, type LandHost } from "../land-all.ts";
 
 /**
  * What one closet needs, from the Devices homed to it: the access
@@ -93,7 +94,10 @@ export function closetGear(host: WallFieldHost, closet: Closet, closetCount: num
       runs.set(run.code, (runs.get(run.code) ?? 0) + run.count);
       if (DOOR.test(run.code)) {
         doors.push(device);
-      } else if (CAT6.test(run.code)) for (let k = 0; k < run.count; k += 1) cat6.push(device);
+      } else if (CAT6.test(run.code)) {
+        // An amplifier's CAT6 lands on the paging head end's own TL-SG1016PE, not a rack switch port (CLI-E2E-2).
+        if (!pagingHeadFor(host as unknown as LandHost, device)) for (let k = 0; k < run.count; k += 1) cat6.push(device);
+      }
       else if (run.code === "A4") for (let k = 0; k < run.count; k += 1) cat6a.push(device);
       else if (run.code === "U1") paging.push(device);
       else if (run.code === "D3") alarm.push(device);

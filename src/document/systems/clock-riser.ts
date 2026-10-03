@@ -1,4 +1,5 @@
 import { tagList, type SystemHost } from "./host.ts";
+import { closetSwitchWords } from "./closet-switch-name.ts";
 import { clockDevices, isIpClock, isWireless } from "./clock-roles.ts";
 import { poeWattsOf } from "./poe-check.ts";
 import type { RiserBox, RiserLink, SystemRiser } from "./riser-seed.ts";
@@ -11,13 +12,15 @@ import type { RiserBox, RiserLink, SystemRiser } from "./riser-seed.ts";
  */
 export function clockRiser(host: SystemHost): SystemRiser {
   const list = clockDevices(host);
+  const masters = list.filter((x) => x.role === "mc").map((x) => x.device);
+  // The closet switch by its own name, as G02 and the Patching Schedule print it (CLI-E2E-2).
+  const sw = closetSwitchWords(host, masters, ", network switch");
   const boxes: RiserBox[] = [
     { id: "ntp", col: 0, text: "Internet or district NTP server (by others)" },
-    { id: "sw", col: 0, text: "MDF network switch (by others)" },
+    { id: "sw", col: 0, text: sw ?? "MDF network switch (by others)" },
     { id: "ups", col: 0, text: "120 VAC outlet on the UPS (electrician)" },
   ];
   const links: RiserLink[] = [{ from: "ntp", to: "sw", label: "Network" }];
-  const masters = list.filter((x) => x.role === "mc").map((x) => x.device);
   boxes.push({ id: "mc", col: 1, text: masters.length ? `${tagList(masters)} master clock: Sapling SMA 3000, 900 MHz transmitter, 4 relays. Static IP, UDP 123 out.` : "Master clock (MC): add one" });
   links.push({ from: "sw", to: "mc", label: "A1 (CAT6)" }, { from: "ups", to: "mc", label: "120 VAC" });
   const wireless = list.filter((x) => isWireless(x.role)).map((x) => x.device);

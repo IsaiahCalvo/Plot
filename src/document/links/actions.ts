@@ -35,7 +35,7 @@ export type LinkAction =
   /** Land a cable's far end on equipment, or on a placed panel Device (its equipment is made the first time). */
   | { readonly type: "landRun"; readonly runId: string; readonly on: { readonly equipmentId: string } | { readonly deviceId: string; readonly asKind?: EquipmentKind }; readonly port?: string }
   /** Land many cables at once on one switch, each on its own port (land-all.ts); a new switch is made in the closet when `on` says so. */
-  | { readonly type: "landRuns"; readonly on: LandTarget; readonly lands: readonly { readonly runId: string; readonly port: string }[] }
+  | { readonly type: "landRuns"; readonly on: LandTarget; readonly lands: readonly { readonly runId: string; readonly port: string; readonly on?: LandTarget }[] }
   | { readonly type: "setRunPathway"; readonly runId: string; readonly pathway: Pathway | null }
   | { readonly type: "setRunLabel"; readonly runId: string; readonly label: string }
   | { readonly type: "setHomeCloset"; readonly deviceIds: readonly string[]; readonly closetId: string | null }
@@ -151,11 +151,19 @@ export function applyLinkAction(host: LinkHost, action: LinkAction): Partial<Lin
       return { equipment: list, cableRuns: runsOf(host).map((run) => (run.id === action.runId ? { ...run, b: to } : run)) };
     }
     case "landRuns": {
-      const made = landTarget(host, action.on);
-      const ends = new Map(action.lands.map((land) => [land.runId, land.port.trim()]));
+      // A land may name its own target: an amplifier's CAT6 goes to the paging head end's switch (CLI-E2E-2).
+      let equipment = equipmentOf(host);
+      const ends = new Map<string, RunEnd>();
+      for (const on of new Set([action.on, ...action.lands.flatMap((land) => (land.on ? [land.on] : []))])) {
+        const lands = action.lands.filter((land) => (land.on ?? action.on) === on);
+        if (lands.length === 0) continue;
+        const made = landTarget({ ...host, equipment }, on);
+        equipment = made.list;
+        for (const land of lands) ends.set(land.runId, { kind: "port", equipmentId: made.target.id, port: land.port.trim() });
+      }
       for (const runId of ends.keys()) need(runsOf(host), runId, "cable");
-      const cableRuns = runsOf(host).map((run) => (ends.has(run.id) ? { ...run, b: { kind: "port", equipmentId: made.target.id, port: ends.get(run.id)! } as RunEnd } : run));
-      return { equipment: made.list, cableRuns };
+      const cableRuns = runsOf(host).map((run) => (ends.has(run.id) ? { ...run, b: ends.get(run.id)! } : run));
+      return { equipment, cableRuns };
     }
     case "setRunPathway":
       return editRun(host, action.runId, (run) => {

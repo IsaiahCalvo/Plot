@@ -46,7 +46,7 @@ describe("naming a Verkada camera Block by its model", () => {
   it("finds Verkada CD53 from CD53 and Verkada CB53-E from CB53", async () => {
     await ok("device", "add", JOB, "--block", "CD53", "--sheet", "B01", "--at", "5,5");
     await ok("device", "add", JOB, "--block", "cb53", "--sheet", "B01", "--at", "8,5");
-    const typicals = doc().devices.map((d) => doc().typicals.find((t) => t.id === d.typicalId)?.library?.code ?? "");
+    const typicals = doc().devices.map((d) => d.typical ?? null);
     expect(doc().devices.map((d) => doc().stencil.blocks.find((b) => b.id === d.blockId)?.name)).toEqual(["Verkada CD53", "Verkada CB53-E"]);
     expect(typicals.length).toBe(2);
     expect((await fails("device", "add", JOB, "--block", "CX99")).error).toContain('There is no Block "CX99"');

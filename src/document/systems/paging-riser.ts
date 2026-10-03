@@ -1,5 +1,6 @@
 import { deviceField } from "../device.ts";
 import { fmt, typicalCodeOf, type SystemHost } from "./host.ts";
+import { closetSwitchWords } from "./closet-switch-name.ts";
 import { isHead, lensDevices } from "./lens-roles.ts";
 import { ampProduct, isAmplifier, isPagingSpeaker, pagingZones } from "./paging-zones.ts";
 import type { RiserBox, RiserLink, SystemRiser } from "./riser-seed.ts";
@@ -46,7 +47,9 @@ export function pagingRiser(host: SystemHost): SystemRiser {
     links.push({ from: "head", to: "lens", label: "U3 into NQ-E7010 input 1" });
   }
   boxes.push({ id: "bells", col: 2, text: "Bells: Nyquist schedule; clocks share the school's NTP server" });
-  boxes.push({ id: "net", col: 2, text: "School network (by others)" });
+  // The head end's uplink lands on the closet switch, named as G02 names it; the amplifiers stay on the cabinet's TL-SG1016PE.
+  const closetSw = closetSwitchWords(host, host.devices.filter((d) => typicalCodeOf(host, d) === "V17"));
+  boxes.push({ id: "net", col: 2, text: closetSw ? `School network: ${closetSw}` : "School network (by others)" });
   links.push({ from: "switch", to: "net", label: "A1 uplink" });
   return {
     title: "Paging Riser",

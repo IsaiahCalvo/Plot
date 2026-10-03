@@ -5,7 +5,7 @@ import {
   type Battery, type Board, type Enclosure, type PanelFamily, type Product, type Supply,
 } from "./catalog.ts";
 import type { JobDoor, JobPanel } from "./doors.ts";
-import { gatewayOnFamily } from "./wireless.ts";
+import { gatewayOnFamily, hasPim } from "./wireless.ts";
 import { boardCount, lockSupplyCount, verkadaControllers } from "../gear-model/rules.ts";
 import { AMAG_4DBC, AMAG_4DC, AMAG_8DBC, AMAG_8DC, AMAG_AC84, AMAG_CAB3A, AMAG_CAB4A, AMAG_CAB5, type AmagCabinet } from "./catalog.ts";
 
@@ -44,6 +44,11 @@ export interface Landing {
   readonly lockOutput: { readonly supply: PlacedSupply; readonly output: number } | null;
   /** The lock goes "To Lock Power Supply". */
   readonly dryLock: boolean;
+  /**
+   * A PIM400-485 on a Verkada AC12 or AC42: its place (1-based) on the one RS-485 bus that
+   * every PIM on the board shares on Door 1 (Reader 1), daisy-chained. It takes no door port of its own.
+   */
+  readonly pimBus?: number;
 }
 
 /** A wireless lock on this panel: it lands by radio on its gateway, not on a door port. */
@@ -179,6 +184,19 @@ function batteries(family: PanelFamily, boards: readonly PlacedBoard[], power: r
   return power.flatMap((p) => (p.product.maker === "AMAG" ? [BATTERY_7AH] : [BATTERY_7AH, BATTERY_7AH]));
 }
 
+/**
+ * The board whose Door 1 (the AC12's Reader 1) takes the job's PIM400-485s: the first AC12 or AC42.
+ * Verkada, "Schlage AD Series Wireless Lock Setup", read 2026-10-03:
+ * https://help.verkada.com/access-control/installation/wiring-best-practices-for-third-party-wireless-locks/ad-series-wireless-lock-setup
+ * "For AC12 integrations, wire the PIM to the RS-485 inputs on Reader 1. For AC42 integrations, wire the
+ * PIM to the RS-485 inputs on Door 1." "Can wire up to 4 PIM Hubs per ACU." "Data Wires (A&B) must all be
+ * daisy chained to AUX/Door 1 RS-485 inputs in a linear bus topology." "Each hub must be powered individually."
+ * The AC41 takes its PIMs on the AUX cassette (terminals.ts) and keeps its own count.
+ */
+function pimBusBoard(boards: readonly PlacedBoard[]): PlacedBoard | null {
+  return boards.find((b) => b.product.model === "AC12" || b.product.model === "AC42") ?? null;
+}
+
 export function buildPanel(panel: JobPanel, given: readonly JobDoor[], wireless: readonly WirelessLock[] = []): PanelBuild {
   // A Verkada intercom door is its own controller: it takes no port on this panel, whatever
   // its boards are, so it never turns a Mercury panel into a Verkada one. Alone, it still says Verkada.
@@ -198,11 +216,25 @@ export function buildPanel(panel: JobPanel, given: readonly JobDoor[], wireless:
   const power = supplies(family, panel.tag, dry.length, amag?.cabinet ?? null, lsp);
   const lockSupplies = power.filter((s) => s.role === "lock");
   let dryIndex = 0;
-  const landings: Landing[] = (access ? doors : []).map((door, index) => {
-    let at = index;
+  // Verkada AC12 and AC42: every PIM rides Door 1's (Reader 1's) RS-485, daisy-chained, and takes no other
+  // door port; Door 1 then holds no wired door (ruling 2026-10-03, sources in pimBusBoard).
+  const busBoard = family === "verkada" ? pimBusBoard(boards) : null;
+  const onBus = busBoard ? doors.filter((door) => door.gateway || hasPim(door.wiring)) : [];
+  const portDoors = doors.filter((door) => !onBus.includes(door));
+  const landings: Landing[] = (access ? doors : []).map((door) => {
+    const bus = onBus.indexOf(door);
+    if (bus >= 0 && busBoard) {
+      const lockOutput = null;
+      return { door, board: busBoard, port: 1, lockOutput, dryLock: false, pimBus: bus + 1 };
+    }
+    let at = portDoors.indexOf(door);
     const board = boards.find((b) => {
-      if (at < b.product.doors) return true;
-      at -= b.product.doors;
+      const reserved = onBus.length > 0 && b === busBoard ? 1 : 0;
+      if (at < b.product.doors - reserved) {
+        at += reserved;
+        return true;
+      }
+      at -= b.product.doors - reserved;
       return false;
     }) ?? null;
     const dryLock = dry.includes(door);

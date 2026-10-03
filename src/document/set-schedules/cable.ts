@@ -23,6 +23,7 @@ import { findCableType } from "../cable-types.ts";
 import type { CableRun as LinkRun } from "../links/types.ts";
 import { panelJob, type Landing, type PanelHost } from "../panel-layout/index.ts";
 import { panelTerminal } from "../panel-layout/terminals.ts";
+import { pagingHeadFor, type LandHost } from "../land-all.ts";
 import { closetText, homeClosetOf, panelClosetOf, runClosetOf, runRoute, switchOf, switchText, amplifierOf } from "./where.ts";
 import { lensLandings } from "../systems/lens-power.ts";
 import { isStrobe, lensDevices, lensRole } from "../systems/lens-roles.ts";
@@ -107,6 +108,12 @@ const POWER_HOME = /power supply|\blps\b|power distribution/i;
  * (ACP-1-01); lock power names the supply in that panel. Anything else keeps
  * the Typical's words (PoE Switch (By Others)).
  */
+/** An amplifier on the paging head end's own switch reads "PA-1-01 TL-SG1016PE port 7" (CLI-E2E-2). */
+function onPagingHead(host: SetScheduleHost, device: Device, text: string): string {
+  const head = pagingHeadFor(host as unknown as LandHost, device);
+  return head && text.startsWith(`${head.name} port `) ? text.replace(`${head.name} port `, `${head.name} TL-SG1016PE port `) : text;
+}
+
 function enclosureText(host: SetScheduleHost, device: Device, home: string | undefined): string {
   // A LENS strobe lands on its cabinet, the head end or an expansion (decisions audit 3).
   const lens = lensLanding(host, device);
@@ -168,7 +175,7 @@ function linkedRows(host: SetScheduleHost, device: Device, base: Base, rule: str
         code,
         composite: parts.length > 1 ? type.code : "",
         tag: partTag,
-        to: landed ? endText(host, run.b) : enclosureText(host, device, cable?.home),
+        to: landed ? onPagingHead(host, device, endText(host, run.b)) : enclosureText(host, device, cable?.home),
         terminations: terminationsText(host, device, code, cable),
         fromWiring: !!cable,
         runId: run.id,

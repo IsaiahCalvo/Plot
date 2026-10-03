@@ -109,7 +109,7 @@ plot closet land-all "Oak Ridge"                                                
 plot schedule sheets "Oak Ridge" patching                                           # the Patching Schedule Sheets
 ```
 
-Panels: a Verkada AC42 takes PIM400-485s (C2 doors, M4 gateways), but Plot gives each PIM its own door port, so plan at most four doors and PIMs together on one AC42 (see `docs/ui/build-v4/CLI-E2E-2.md`). An AC62 or AC43 takes no PIM; `panel list` and `job issue` say so.
+Panels: a Verkada AC42 (or AC12) takes up to four PIM400-485s (C2 doors, M4 gateways), all chained on Door 1's RS-485 (Reader 1 on the AC12). Wired doors then take Doors 2 to 4; a fifth PIM warns. The AC41 takes its PIMs on the AUX cassette. An AC62 or AC43 takes no PIM; `panel list` and `job issue` say so.
 
 Wireless locks and radios need a Block of their own, and coverage needs a scaled plan:
 

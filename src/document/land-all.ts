@@ -3,6 +3,8 @@ import { closetsOf, equipmentOf, homeClosetOf, isDataCode, runsOf, type CableRun
 import type { LandTarget } from "./links/actions.ts";
 import type { PlotDocument } from "./model.ts";
 import { closetSwitchByOthers } from "./closet-network.ts";
+import { typicalCodeOf } from "./systems/host.ts";
+import { isAmplifier } from "./systems/paging-zones.ts";
 
 /**
  * "Land all on SW-1-01" (first-use ruling 2026-10-03): every data cable homed
@@ -11,7 +13,7 @@ import { closetSwitchByOthers } from "./closet-network.ts";
  * free port by itself, when its closet already has a switch.
  */
 
-export type LandHost = Pick<PlotDocument, "devices" | "stencil" | "cableTypes" | "closets" | "equipment" | "cableRuns" | "riser" | "sections" | "closetSettings">;
+export type LandHost = Pick<PlotDocument, "devices" | "stencil" | "cableTypes" | "closets" | "equipment" | "cableRuns" | "riser" | "sections" | "closetSettings"> & Partial<Pick<PlotDocument, "typicals">>;
 
 /** The switch a closet's cables land on: closet equipment first, else a Switch Device homed there. */
 export type ClosetSwitch =
@@ -76,12 +78,46 @@ export function freePorts(host: LandHost, equipment: Equipment | null, count: nu
   return out;
 }
 
+/**
+ * The paging head end (V17) whose TL-SG1016PE takes the amplifiers' CAT6 (CLI-E2E-2, ruling 2026-10-03):
+ * paging-design.md 4a puts the switch in the head end's 10U cabinet, and V17, V18 and the paging riser draw
+ * each amplifier on it. Only the head end's own uplink lands on the closet switch. V17 patches its own
+ * Ports 1 to 5 and takes the uplink on Port 6, so amplifiers start at Port 7, up to the switch's 16.
+ */
+export const PAGING_SWITCH_FIRST_PORT = 7;
+const PAGING_SWITCH_PORTS = 16;
+
+export function pagingHeadFor(host: LandHost, device: Device): Device | null {
+  if (!host.typicals || !isAmplifier(host, device)) return null;
+  const typicals = host.typicals;
+  return host.devices.find((d) => d.id !== device.id && typicalCodeOf({ typicals, stencil: host.stencil }, d) === "V17") ?? null;
+}
+
+/** Free ports on the head end's switch for `count` amplifiers, from Port 7. */
+function pagingPorts(host: LandHost, head: Device, count: number): string[] {
+  const tied = equipmentOf(host).find((item) => item.deviceId === head.id);
+  const taken = tied ? takenPorts(host, tied.id) : new Set<string>();
+  const out: string[] = [];
+  for (let port = PAGING_SWITCH_FIRST_PORT; port <= PAGING_SWITCH_PORTS && out.length < count; port += 1) if (!taken.has(String(port))) out.push(String(port));
+  return out;
+}
+
 export type LandAllPlan = { readonly closet: Closet; readonly switchName: string; readonly isNew: boolean; readonly count: number; readonly action: LinkAction };
 
 /** What "Land all" does in one closet, or null when nothing waits there. */
 export function landAllPlan(host: LandHost, closet: Closet): LandAllPlan | null {
-  const runs = unlandedIn(host, closet);
-  if (runs.length === 0) return null;
+  const waiting = unlandedIn(host, closet);
+  if (waiting.length === 0) return null;
+  const devices = new Map(host.devices.map((device) => [device.id, device]));
+  const headOf = (run: CableRun): Device | null => (run.a.kind === "device" && devices.has(run.a.deviceId) ? pagingHeadFor(host, devices.get(run.a.deviceId)!) : null);
+  const amps = waiting.filter((run) => headOf(run));
+  const runs = waiting.filter((run) => !amps.includes(run));
+  const head = amps.length > 0 ? headOf(amps[0]!) : null;
+  const ampLands = head ? pagingPorts(host, head, amps.length).map((port, index) => ({ runId: amps[index]!.id, port, on: { deviceId: head.id, closetId: null } as LandTarget })) : [];
+  if (runs.length === 0) {
+    if (!head || ampLands.length === 0) return null;
+    return { closet, switchName: `${head.name} TL-SG1016PE`, isNew: false, count: ampLands.length, action: { type: "landRuns", on: ampLands[0]!.on, lands: ampLands } };
+  }
   const sw = closetSwitch(host, closet);
   const equipment = sw?.kind === "equipment" ? sw.equipment : null;
   const ports = freePorts(host, equipment, runs.length);
@@ -91,7 +127,7 @@ export function landAllPlan(host: LandHost, closet: Closet): LandAllPlan | null 
     : sw?.kind === "device"
       ? { deviceId: sw.device.id, closetId: closet.id }
       : { newSwitch: { name: newSwitchName(closet), closetId: closet.id, ...(switchByOthers(host, closet) ? { byOthers: true } : {}) } };
-  const lands = ports.map((port, index) => ({ runId: runs[index]!.id, port }));
+  const lands = [...ports.map((port, index) => ({ runId: runs[index]!.id, port })), ...ampLands];
   return { closet, switchName: sw?.name ?? newSwitchName(closet), isNew: !sw, count: lands.length, action: { type: "landRuns", on, lands } };
 }
 
