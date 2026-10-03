@@ -1,6 +1,37 @@
 import { describe, expect, it } from "vitest";
 import { supplyLayout } from "../src/document/panel-layout/draw-enclosure.ts";
 import { bubbleDiameterIn, bubbleWordsFit, bubbleWordsIn, longTagFloorPt } from "../src/document/tag-bubble.ts";
+import { splitColumn } from "../src/document/detail-bands.ts";
+import { detailItems } from "../src/document/detail-layout.ts";
+import { builtinTypicalsLibrary } from "../src/document/typicals-builtin.ts";
+import { typicalByCode } from "../src/document/typicals.ts";
+import type { GeneratedColumn } from "../src/document/typical-drawing.ts";
+
+describe("a detail alone on its Sheet stands its halves side by side", () => {
+  const rect = (y: number, h: number) => ({ t: "rect" as const, x: 0, y, w: 2, h, sw: 0.01 });
+  const column = (prims: GeneratedColumn["drawing"]["prims"]): GeneratedColumn => ({ drawing: { width: 4, height: 10, prims }, box: { x: 0, y: 0, w: 2, h: 10 }, hash: "t" });
+
+  it("cuts a column at its widest clear band across", () => {
+    const halves = splitColumn(column([rect(0, 3), rect(3.2, 0.5), rect(6, 4)]))!;
+    expect(halves).not.toBeNull();
+    expect(halves[0].drawing.prims).toHaveLength(2);
+    expect(halves[1].box.y).toBe(6);
+  });
+
+  it("never makes a half of a sliver at either end", () => {
+    expect(splitColumn(column([rect(0, 9), rect(9.6, 0.4)]))).toBeNull();
+  });
+
+  it("puts V18's cabinet beside its wiring on a Sheet of its own, and keeps the stack in a column", () => {
+    const v18 = typicalByCode(builtinTypicalsLibrary().typicals, "V18")!;
+    const alone = detailItems({ typicals: [v18], cableTypes: [], columns: 1, w: 32.6, h: 21.4 }).filter((i) => i.kind === "generated");
+    expect(alone).toHaveLength(2);
+    expect(alone[1]!.x).toBeGreaterThan(alone[0]!.x);
+    expect(alone[1]!.y).toBe(alone[0]!.y);
+    const shared = detailItems({ typicals: [v18, v18, v18], cableTypes: [], columns: 3, w: 32.6, h: 21.4 }).filter((i) => i.kind === "generated");
+    expect(shared).toHaveLength(3);
+  });
+});
 
 /** Schneider fidelity, round 3 (docs/ui/build-v4/SCHNEIDER-FIDELITY.md, round 3). */
 

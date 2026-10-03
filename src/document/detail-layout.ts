@@ -3,6 +3,7 @@ import type { CableType } from "./cable-types.ts";
 import { cableSpecText } from "./device-links.ts";
 import { boldWidthIn, wrapRegularText } from "./print-text.ts";
 import { generatedColumn, type GeneratedColumn } from "./typical-drawing.ts";
+import { SIDE_GAP_IN, sideBySideScale, splitColumn } from "./detail-bands.ts";
 import { typicalHeading, TYPICAL_KIND_INFO, type Typical, type TypicalImage } from "./typicals.ts";
 
 /**
@@ -19,6 +20,9 @@ import { typicalHeading, TYPICAL_KIND_INFO, type Typical, type TypicalImage } fr
  * a small clock elevation used to fill its column at 21 pt (Schneider fidelity audit).
  */
 export const MAX_DETAIL_SCALE = 2.3;
+
+/** A stack narrower than this share of its Sheet reads as a tall, narrow strip. */
+const NARROW_SHARE = 0.4;
 
 export type DetailItem =
   | { readonly kind: "rule"; readonly x1: number; readonly y1: number; readonly x2: number; readonly y2: number }
@@ -110,7 +114,20 @@ export function detailItems(input: {
     if (generated?.ok) {
       // The generated column already carries its keyed list, operation and wiring.
       const box = generated.column.box;
-      const scale = Math.min(inner / box.w, Math.max(0.5, input.h - PAD_IN - y) / box.h, MAX_DETAIL_SCALE);
+      const tall = Math.max(0.5, input.h - PAD_IN - y);
+      const scale = Math.min(inner / box.w, tall / box.h, MAX_DETAIL_SCALE);
+      // Alone on its Sheet, a tall narrow stack: the mounting view beside the wiring, at no smaller a scale.
+      const halves = input.typicals.length === 1 && input.columns === 1 ? splitColumn(generated.column) : null;
+      const side = halves ? sideBySideScale(halves, inner, tall, MAX_DETAIL_SCALE) : 0;
+      if (halves && side >= scale * 0.999 && box.w * scale < inner * NARROW_SHARE) {
+        const [a, b] = halves;
+        let x = left + (inner - (a.box.w + b.box.w) * side - SIDE_GAP_IN) / 2;
+        for (const half of halves) {
+          items.push({ kind: "generated", x, y, scale: side, column: half, typicalId: typical.id });
+          x += half.box.w * side + SIDE_GAP_IN;
+        }
+        return;
+      }
       items.push({ kind: "generated", x: left + (inner - box.w * scale) / 2, y, scale, column: generated.column, typicalId: typical.id });
       return;
     }
