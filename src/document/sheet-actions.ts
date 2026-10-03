@@ -95,6 +95,16 @@ export function nextFreeSheetId(sections: readonly SectionLike[], letter: string
 }
 
 /**
+ * The lowest free id in a Section, for a Sheet Plot makes itself (a riser or
+ * system diagram): deleting C01 to C03 and adding the risers again gives C01
+ * to C03, not C04 to C06 (CLI-E2E-2). A Sheet he adds keeps nextFreeSheetId.
+ */
+export function lowestFreeSheetId(sections: readonly SectionLike[], letter: string): string {
+  const taken = new Set(sections.flatMap((section) => section.sheets.map((sheet) => drawingNumber(sheet.id))));
+  for (let place = 1; ; place += 1) if (!taken.has(drawingNumber(numberedId(letter, place)))) return numberedId(letter, place);
+}
+
+/**
  * The new id of every Sheet whose Drawing Number changes when the Sections are
  * read in their current order (the explicit Renumber Sheets command). An id that already reads right (B01 for B1) is
  * kept, so nothing churns that did not move.

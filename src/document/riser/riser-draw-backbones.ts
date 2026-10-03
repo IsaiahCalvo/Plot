@@ -1,6 +1,6 @@
 import { findCableType } from "../cable-types.ts";
 import { closetLabel, sameBuilding, type Backbone } from "../closets.ts";
-import type { BuildingPage, DrawInput, Placed } from "./riser-draw.ts";
+import type { BuildingPage, DrawInput, Placed, PlacedBox } from "./riser-draw.ts";
 import { bottomEdgeU, pageOfFloor, TOP_EDGE_U } from "./riser-draw-links.ts";
 import { U } from "./riser-geom.ts";
 import { line, text, type RiserItem, type RiserTrace } from "./riser-items.ts";
@@ -26,6 +26,17 @@ export type EdgeNote = { readonly x: number; readonly top: boolean; readonly lin
 
 const LANE_GAP = 12;
 
+/**
+ * The y (u) a same-floor run between two columns crosses at: halfway between the lower closet's
+ * second line of words and the floor's name over the floor line. Null when no room is left there.
+ */
+function footed(pa: PlacedBox, pb: PlacedBox, band: { readonly bottom: number } | undefined): number | null {
+  if (!band) return null;
+  const words = Math.max(pa.y + pa.h, pb.y + pb.h) + U.closetLabel + U.linePitch + 2;
+  const floorWords = band.bottom - U.floorText - 5;
+  return floorWords - words >= 3 ? (words + floorWords) / 2 : null;
+}
+
 export function drawBackbones(input: DrawInput, page: BuildingPage, placed: Placed): { items: RiserItem[]; notes: EdgeNote[] } {
   const { u, model } = input;
   const out: RiserItem[] = [];
@@ -40,6 +51,7 @@ export function drawBackbones(input: DrawInput, page: BuildingPage, placed: Plac
     return lane;
   };
   const stubs = new Map<string, { backbones: Backbone[] }>();
+  const joined: [PlacedBox, PlacedBox, Backbone, number][] = [];
   const far = new Map<string, string[]>();
   const across = new Set<string>();
   const continuation = (floor: number): string[] => {
@@ -72,9 +84,13 @@ export function drawBackbones(input: DrawInput, page: BuildingPage, placed: Plac
       } else if (closet.buildingFloor > high) lane.top.push(continuation(high + 1));
       else if (closet.buildingFloor < low) lane.bottom.push(continuation(low - 1));
     });
-    // Between two columns no line is drawn along the floor: each end's label names the other closet.
+    // Between two columns on one floor the run goes down each lane and across the band's foot, under the
+    // closets' words (CLI-E2E-2). Elsewhere no line is drawn along the floor: each end's label names the other closet.
     const [pa, pb] = boxes;
-    if (pa && pb && pa.col !== pb.col) {
+    const foot = pa && pb && pa.col !== pb.col && a.buildingFloor === b.buildingFloor ? footed(pa, pb, placed.bands.get(a.buildingFloor)) : null;
+    if (pa && pb && foot !== null) {
+      joined.push([pa, pb, backbone, foot]);
+    } else if (pa && pb && pa.col !== pb.col) {
       far.set(a.id, [...(far.get(a.id) ?? []), closetLabel(b)]);
       far.set(b.id, [...(far.get(b.id) ?? []), closetLabel(a)]);
       across.add(backbone.id);
@@ -103,6 +119,15 @@ export function drawBackbones(input: DrawInput, page: BuildingPage, placed: Plac
     if (sends) out.push({ kind: "tick", cx: u.x(tx), cy: u.x(y), rx: u.x(U.tickRx), ry: u.x(U.tickRy), widthPt: u.pt(U.lineW), trace });
     // The words take a second line under the closet's name, so the two never meet.
     out.push(text(u.x(box.x + 6), u.x(box.y + box.h + U.closetLabel + U.linePitch), `Backbone: ${words}`, { size: u.pt(U.textPt), trace, bold: cables.length === 0 }));
+  }
+  for (const [pa, pb, backbone, foot] of joined) {
+    const trace: RiserTrace = { kind: "backbone", id: backbone.id };
+    const xs = [pa, pb].map((box) => {
+      const x = laneOf(box.col).x;
+      out.push(line(u.x(x), u.x(box.y + box.h - 8), u.x(x), u.x(foot), u.pt(U.lineW), trace));
+      return x;
+    });
+    out.push(line(u.x(Math.min(...xs)), u.x(foot), u.x(Math.max(...xs)), u.x(foot), u.pt(U.lineW), trace));
   }
   const notes: EdgeNote[] = [];
   const edgeBottom = bottomEdgeU(placed);

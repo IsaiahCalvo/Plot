@@ -3,6 +3,8 @@ import { describe, expect, it } from "vitest";
 import { readPlot } from "../src/document/plot-store.ts";
 import { panelJob } from "../src/document/panel-layout/index.ts";
 import { checkPanel } from "../src/document/panel-layout/check.ts";
+import { buildRiserModel } from "../src/document/riser/riser-model.ts";
+import { isRiserSheet, riserItemsForSheet } from "../src/document/riser/riser-sheets.ts";
 import { FILE, JOB, useJob } from "./agent-cli-kit.ts";
 
 /**
@@ -73,5 +75,56 @@ describe("the clock and paging risers name the closet switch", () => {
     expect(clock).toContain("SW-MDF, network switch (by others)");
     expect(clock.filter((t) => /MDF network switch/.test(t))).toEqual([]);
     expect(await texts("paging")).toContain("School network: SW-MDF (by others)");
+  });
+});
+
+describe("a C2 door on the riser", () => {
+  it("lists with the card readers, with PIM, not as a gateway", async () => {
+    await ok("device", "add", JOB, "--block", "ACP", "--sheet", "B01", "--at", "20,5", "--model", "AC42");
+    await ok("device", "add", JOB, "--block", "CR", "--sheet", "B01", "--at", "10,5", "--door", "106", "--typical", "C2");
+    const heads = buildRiserModel(doc() as never).groups.map((g) => g.head);
+    expect(heads.filter((head) => /Gateways/.test(head))).toEqual([]);
+    expect(heads.some((head) => / with PIM \(Typ\. of 1\):$/.test(head))).toBe(true);
+  });
+});
+
+describe("the ATS Block", () => {
+  it("takes X8 by default", async () => {
+    await ok("device", "add", JOB, "--block", "LENS IP", "--sheet", "B01", "--at", "20,5");
+    const added = await ok("device", "add", JOB, "--block", "ATS", "--sheet", "B01", "--at", "6,5");
+    const tag = (added.changes.added as string[]).find((name) => /ATS/.test(name))!.replace("Device ", "");
+    const ats = doc().devices.find((d) => d.name === tag)!;
+    const typical = doc().typicals.find((t) => ats.typical?.kind === "ref" && t.id === ats.typical.typicalId);
+    expect(typical ? `${typical.family}${typical.number}` : "").toBe("X8");
+  });
+});
+
+describe("Sheet numbers Plot makes", () => {
+  it("reuses the lowest free number after a delete", async () => {
+    await ok("device", "add", JOB, "--block", "MC", "--sheet", "B01", "--at", "19,5");
+    const made = async (system: string) => ((await ok("sheet", "diagram", JOB, "--system", system)).changes.added as string[])[0];
+    expect([await made("clock"), await made("paging"), await made("lens")]).toEqual(["Sheet C01", "Sheet C02", "Sheet C03"]);
+    for (const sheet of ["C01", "C02", "C03"]) await ok("sheet", "delete", JOB, sheet);
+    expect([await made("clock"), await made("paging")]).toEqual(["Sheet C01", "Sheet C02"]);
+    await ok("sheet", "delete", JOB, "C01");
+    expect(await made("lens")).toBe("Sheet C01");
+    const order = doc().sections.find((s) => s.letter === "C")!.sheets.map((s) => s.id);
+    expect(order).toEqual(["C1", "C2"]);
+  });
+});
+
+describe("a same-floor IDF's backbone", () => {
+  it("draws a line across to the MDF, not a stub", async () => {
+    await ok("device", "add", JOB, "--block", "ACP", "--sheet", "B01", "--at", "20,5", "--model", "AC42");
+    await ok("device", "add", JOB, "--block", "CR", "--sheet", "B01", "--at", "10,5", "--door", "106", "--typical", "A2");
+    await ok("closet", "add", JOB, "--floor", "1", "--room", "140");
+    await ok("device", "add", JOB, "--block", "C", "--sheet", "B01", "--at", "3,9", "--closet", "IDF 1");
+    const host = doc();
+    const sheet = host.sections.flatMap((s) => s.sheets).find((s) => isRiserSheet(s))!;
+    const items = riserItemsForSheet(host as never, sheet);
+    const lines = items.flatMap((item) => (item.kind === "line" && item.trace?.kind === "backbone" ? [item] : []));
+    const across = lines.filter((l) => Math.abs(l.y1 - l.y2) < 0.01 && Math.abs(l.x2 - l.x1) > 5);
+    expect(across).toHaveLength(1);
+    expect(items.some((item) => item.kind === "text" && /^Backbone: \(1\) A1, port by owner IT$/.test(item.text))).toBe(true);
   });
 });

@@ -31,6 +31,8 @@ export const EDC_BLOCK_DEFAULTS: Readonly<Record<string, string>> = {
   "block-bb4": "lib-lens-x4",
   "block-st-i": "lib-lens-x5",
   "block-st-e": "lib-lens-x6",
+  // The ATS signboard on its integrator (CLI-E2E-2, 2026-10-03): a bare ATS drew seven spec warnings.
+  "block-ats": "lib-lens-x8",
   // Paging (2026-10-02): a Nyquist C4000 head end on the existing 70 V wire is EDC's default.
   "block-pa": "lib-av-v17",
   "block-spk": "lib-av-v11",

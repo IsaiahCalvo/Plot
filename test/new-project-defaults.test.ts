@@ -47,7 +47,7 @@ describe("a new Project", () => {
       "Verkada CB53-E": "lib-camera-vk-q1", "Verkada CB63-E": "lib-camera-vk-q4", "Verkada CH53-E": "lib-camera-vk-r1", "Verkada CH63-E": "lib-camera-vk-r5",
       "Verkada CY53-E": "lib-camera-vk-r2", "Verkada CY63-E": "lib-camera-vk-r6", "Verkada CP63-E": "lib-camera-vk-s2", "Verkada CF83-E": "lib-camera-vk-p1", IC: "lib-door-a9", WAP: "lib-net-w1",
       // School systems (2026-10-02): LENS IP field Devices, paging on a Nyquist head end.
-      LDB: "lib-lens-x1", LDS: "lib-lens-x2", "BB (2 Buttons)": "lib-lens-x3", "BB (4 Buttons)": "lib-lens-x4", "ST-I": "lib-lens-x5", "ST-E": "lib-lens-x6",
+      LDB: "lib-lens-x1", LDS: "lib-lens-x2", "BB (2 Buttons)": "lib-lens-x3", "BB (4 Buttons)": "lib-lens-x4", "ST-I": "lib-lens-x5", "ST-E": "lib-lens-x6", ATS: "lib-lens-x8",
       PA: "lib-av-v17", SPK: "lib-av-v11",
       // An amplifier on its own (2026-10-03).
       AMP: "lib-av-v18",

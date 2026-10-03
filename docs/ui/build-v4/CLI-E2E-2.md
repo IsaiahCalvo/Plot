@@ -40,16 +40,18 @@ All three ran on a throwaway jobs root over a two-page PDF floor plan made with 
 
 Tests: `test/cli-e2e-2.test.ts`.
 
-## Left, for Isaiah or later
+## Left, for Isaiah or later (all seven fixed 2026-10-03, tests in `test/cli-e2e-2-left.test.ts`)
 
 1. **Fixed 2026-10-03: AC42 PIMs take door ports.** Verkada's page confirms it; every PIM on an AC42 or AC12 now chains on Door 1 (Reader 1), wired doors take Doors 2 to 4, and a fifth PIM warns (ruling in `typicals-decisions.md`). Was: Plot puts the C2 door's PIM on Door 3 and the M4 gateway on Door 4, and a fifth and sixth (a second floor's C2 and gateway) fail with "No port". Verkada's setup page says the AC42 takes PIMs on Door 1 only, up to four. Recommendation: on the AC42 (and the AC12's Reader 1) every PIM rides Door 1's RS-485 and takes no other door port; Door 1 then holds no wired door. This changes the panel model, so it needs a ruling.
 2. **Fixed 2026-10-03: two switches for the paging head end.** Land all puts the amplifier on the head end's TL-SG1016PE (Port 7 up) and only the V17 uplink on SW-MDF. Was: Land all puts PA-1-01's and AMP-1-01's CAT6 on SW-MDF, while V17, V18 and the paging riser draw them on the cabinet's TL-SG1016PE. Recommendation: make the V17 cabinet's TL-SG1016PE the paging switch; Land all lands the amplifier there and only the V17 uplink on SW-MDF.
-3. **The riser calls a C2 door a gateway:** "To Schlage PIM400-485 Gateways (Typ. of 1): CR-1-05". Recommendation: list a C2 door with the card readers ("with PIM") and keep the gateway line for M4 Devices.
-4. **Sheet numbers are not reused.** Deleting C01 to C03 and adding the risers again gave C04 to C06. Recommendation: a new Sheet takes the lowest free number in its Section.
-5. **A same-floor IDF's backbone** prints as a stub "(1) A1" beside the IDF box with no line to the MDF. It reads, but a line would be clearer. Recommendation: draw it across to the MDF on the same floor band.
+3. **Fixed 2026-10-03: the riser called a C2 door a gateway.** It now lists it as "To Card Readers with PIM"; only M4 reads as a gateway. Was: "To Schlage PIM400-485 Gateways (Typ. of 1): CR-1-05". Recommendation: list a C2 door with the card readers ("with PIM") and keep the gateway line for M4 Devices.
+4. **Fixed 2026-10-03: Sheet numbers were not reused.** A riser or system diagram Plot makes now takes the lowest free number (C01 again); a Sheet he adds keeps one past the highest. Was: Deleting C01 to C03 and adding the risers again gave C04 to C06. Recommendation: a new Sheet takes the lowest free number in its Section.
+5. **Fixed 2026-10-03: a same-floor IDF's backbone** now runs down each lane and across the floor band to the MDF. Was: it printed as a stub "(1) A1" beside the IDF box with no line to the MDF. It reads, but a line would be clearer. Recommendation: draw it across to the MDF on the same floor band.
 6. **Fixed 2026-10-03: the clock riser said "MDF network switch (by others)"**; it now says "SW-MDF, network switch (by others)", and the paging riser's network box names SW-MDF too. The master's cable lands on SW-MDF. Recommendation: the seeded clock and paging risers name the closet's switch the way G02 does.
-7. **The ATS Block has no default Typical**, so a bare ATS draws seven spec warnings. The 2026-10-02 ruling lists the LENS Blocks' defaults without it. Recommendation: give ATS X8 by default.
+7. **Fixed 2026-10-03: the ATS Block had no default Typical**; it now takes X8. Was: it had none, so a bare ATS draws seven spec warnings. The 2026-10-02 ruling lists the LENS Blocks' defaults without it. Recommendation: give ATS X8 by default.
 
 ## Checks run
 
 `npx tsc --noEmit` clean. `npx vitest run --maxWorkers=1 --exclude "**/*walk*"`: 244 files, 2962 tests pass (3 skipped). `npm run test:walk`: 97 steps, 0 failures. `npm run site:build`: built.
+
+After the seven left items (2026-10-03): `npx tsc --noEmit` clean. `npx vitest run --maxWorkers=1 --exclude "**/*walk*"`: 245 files, 2970 tests pass (3 skipped). `npm run test:walk`: 97 steps, 0 failures. `npm run site:build`: built. Looked at with `pdftoppm -r 100`: H02 (PIMs on Door 1), the paging and clock risers (C01, C02) and the security riser with a same-floor IDF.

@@ -1,4 +1,4 @@
-import { nextSheetId, type PlotAction, type PlotDocument, type SectionLetter } from "./model.ts";
+import { autoSheetId, type PlotAction, type PlotDocument, type SectionLetter } from "./model.ts";
 import { isPatchingSheet } from "./patching.ts";
 import { SYSTEM_DIAGRAM_SECTION } from "./system-diagram.ts";
 
@@ -9,8 +9,10 @@ import { SYSTEM_DIAGRAM_SECTION } from "./system-diagram.ts";
  */
 export function systemDiagramSteps(document: PlotDocument, input: { section?: SectionLetter; name?: string; system?: "lens" | "paging" | "clock" } = {}): { id: string; actions: PlotAction[] } {
   const section = input.section ?? SYSTEM_DIAGRAM_SECTION;
-  const id = nextSheetId(document, section);
-  const plain = document.sections.find((item) => item.letter === section)?.sheets.filter((sheet) => !isPatchingSheet(sheet)).length ?? 0;
+  const id = autoSheetId(document, section);
+  // In number order among the plain Sheets: a reused C01 goes before C02 (CLI-E2E-2).
+  const place = (sheetId: string): number => Number(/(\d+)$/.exec(sheetId)?.[1] ?? 0);
+  const plain = document.sections.find((item) => item.letter === section)?.sheets.filter((sheet) => !isPatchingSheet(sheet) && place(sheet.id) < place(id)).length ?? 0;
   const name = input.name?.trim();
   return {
     id,

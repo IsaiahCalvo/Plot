@@ -7,6 +7,8 @@ import { findCableType } from "../cable-types.ts";
 import { cableSpecText, type CableItem } from "../device-links.ts";
 import { findBlock, findCategory, findSeries, type Device } from "../device.ts";
 import { deviceCoverage } from "../range-resolve.ts";
+import { findTypical } from "../typicals.ts";
+import { isGatewaySpec } from "../panel-layout/wireless.ts";
 import { addCables, cableCountText, groupWord, missingCableText, specItems, tagRange } from "./riser-words.ts";
 
 /**
@@ -88,7 +90,11 @@ function groupHead(host: RiserHost, devices: readonly Device[]): string {
   const category = block?.categoryId ? findCategory(host.stencil, block.categoryId) : undefined;
   // A gateway is not the locks it serves: name the gateway (decisions audit 3), "To Schlage PIM400-485 Gateways".
   const gear = deviceCoverage(host, first);
-  const word = gear?.role === "gateway" ? `${gear.product || "Wireless"} Gateways` : groupWord(prefix, category?.name ?? block?.name ?? "");
+  // A C2 door draws its PIM with the lock but is still a door: it lists with the card readers, "with PIM" (CLI-E2E-2).
+  const plain = groupWord(prefix, category?.name ?? block?.name ?? "");
+  const link = first.typical;
+  const wiring = link?.kind === "ref" ? findTypical(host.typicals, link.typicalId)?.wiring : undefined;
+  const word = gear?.role !== "gateway" ? plain : wiring && !isGatewaySpec(wiring) ? `${plain} with PIM` : `${gear.product || "Wireless"} Gateways`;
   return `To ${word} (Typ. of ${devices.length}):`;
 }
 

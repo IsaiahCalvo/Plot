@@ -14,7 +14,7 @@ import { withHomeRunCloset } from "./home-run-closet.ts";
 import { applyEnlargedPlanAction, type EnlargedPlanAction } from "./enlarged-plan-actions.ts";
 import { enlargedPlansField } from "./enlarged-plans.ts";
 import { renumberDevicesOn, type RenumberAction } from "./renumber.ts";
-import { applySheetAction, nextFreeSheetId, type SheetAction } from "./sheet-actions.ts";
+import { applySheetAction, lowestFreeSheetId, nextFreeSheetId, type SheetAction } from "./sheet-actions.ts";
 import { applyManageSheetAction, placeUnplacedDeviceOn, type ManageAction } from "./manage-actions.ts";
 import { SYSTEM_DIAGRAM_SECTION, SYSTEM_DIAGRAM_TITLE, withSystemDiagram } from "./system-diagram.ts";
 import { isRiserSystem, systemRiserOf, withSystemRiser } from "./systems/risers.ts";
@@ -729,9 +729,15 @@ export function nextSheetId(document: PlotDocument, letter: SectionLetter): stri
   return nextFreeSheetId(document.sections, letter);
 }
 
+/** A Sheet Plot makes itself (a riser, a system diagram) takes the Section's lowest free number. */
+export function autoSheetId(document: PlotDocument, letter: SectionLetter): string {
+  return lowestFreeSheetId(document.sections, letter);
+}
+
 function createSheetOn(input: {
   document: PlotDocument;
   section: SectionLetter;
+  id?: string;
   name?: string;
   buildingFloor?: number;
   now?: Date;
@@ -746,7 +752,7 @@ function createSheetOn(input: {
   } catch (error) {
     throw new PlotDocumentError(error instanceof Error ? error.message : "Type a building floor number.");
   }
-  const id = nextSheetId(document, letter);
+  const id = input.id ?? nextSheetId(document, letter);
   const drawingTitle = input.name?.trim() ? input.name.trim() : `Sheet ${drawingNumber(id)}`;
   const sheet: Sheet = {
     id,
@@ -2673,13 +2679,13 @@ function applyActionCore(input: {
     }
     case "addSystemDiagram": {
       const section = action.section ?? SYSTEM_DIAGRAM_SECTION;
-      const id = nextSheetId(document, section);
+      const id = autoSheetId(document, section);
       // A school system's riser (LENS, paging, clocks) seeds from that system's Devices instead (systems/risers.ts).
       if (action.system && isRiserSystem(action.system)) {
         const title = action.name?.trim() || systemRiserOf(document, action.system).title;
-        return withSystemRiser(createSheetOn({ document, section, name: title, now: input.now }), id, action.system);
+        return withSystemRiser(createSheetOn({ document, section, id, name: title, now: input.now }), id, action.system);
       }
-      return withSystemDiagram(createSheetOn({ document, section, name: action.name?.trim() || SYSTEM_DIAGRAM_TITLE, now: input.now }), id);
+      return withSystemDiagram(createSheetOn({ document, section, id, name: action.name?.trim() || SYSTEM_DIAGRAM_TITLE, now: input.now }), id);
     }
     case "deleteSheet":
     case "moveSheet":
