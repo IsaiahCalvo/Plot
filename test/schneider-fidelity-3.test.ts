@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { supplyLayout } from "../src/document/panel-layout/draw-enclosure.ts";
+import { bubbleDiameterIn, bubbleWordsFit, bubbleWordsIn, longTagFloorPt } from "../src/document/tag-bubble.ts";
 
 /** Schneider fidelity, round 3 (docs/ui/build-v4/SCHNEIDER-FIDELITY.md, round 3). */
 
@@ -26,5 +27,36 @@ describe("H views keep the layout that draws largest", () => {
   it("keeps the row when there is nothing to move or the row already fills the view", () => {
     expect(supplyLayout(enc, 1, 1, [], zone).kind).toBe("row");
     expect(supplyLayout(enc, 1, 1, boxes, { x: 0, y: 0, w: 80, h: 18 }).kind).toBe("row");
+  });
+});
+
+describe("a long tag no longer grows every bubble on its Sheet", () => {
+  const short = (n: number) => ({ name: `C-1-0${n}`, cable: "A1", typical: "N1" });
+  const plain = [1, 2, 3, 4, 5, 6].map(short);
+  const lens = { name: "LENS-1-01", cable: "S1", typical: "X7" };
+  const strobe = { name: "ST-E-1-01", cable: "S1", typical: "X6" };
+
+  it("keeps the short tags' size, words a quarter of the ring", () => {
+    const d = bubbleDiameterIn([...plain, lens, strobe], 9);
+    expect(d).toBe(bubbleDiameterIn(plain, 9));
+    expect(9 / (d * 72)).toBeGreaterThan(0.24);
+  });
+
+  it("prints a long tag's words smaller, never under three quarters of the type", () => {
+    const d = bubbleDiameterIn([...plain, lens, strobe], 9);
+    for (const long of [lens, strobe]) {
+      const words = bubbleWordsIn(long, d, 9);
+      expect(words.sizePt).toBeDefined();
+      expect(words.sizePt!).toBeGreaterThanOrEqual(longTagFloorPt(9));
+      expect(bubbleWordsFit(words, d / 2, words.sizePt!)).toBe(true);
+    }
+    expect(bubbleWordsIn(short(1), d, 9).sizePt).toBeUndefined();
+  });
+
+  it("grows the bubble only for a tag too long even at that floor", () => {
+    const huge = { name: "LENS-EXP-1-01", cable: "S1", typical: "X7" };
+    const d = bubbleDiameterIn([...plain, huge], 9);
+    expect(d).toBeGreaterThan(bubbleDiameterIn(plain, 9));
+    expect(bubbleWordsFit(bubbleWordsIn(huge, d, 9), d / 2, longTagFloorPt(9))).toBe(true);
   });
 });

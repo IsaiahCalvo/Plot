@@ -452,7 +452,7 @@ function drawBubble(page: PdfPageBuilder, document: TagDocument, tag: PrintedTag
   const cx = tag.xIn + r;
   const centerY = originY + tag.device.placement.yIn + tag.box.top + r;
   const text = bubbleWordsIn(bubbleWordsOf(document, tag.device), diameterIn, tag.sizePt);
-  const layout = bubbleLayout(diameterIn, tag.sizePt);
+  const layout = bubbleLayout(diameterIn, text.sizePt ?? tag.sizePt);
   page.fillRgb(TAG_HALO).strokeRgb(TAG_COLOR).lineWidthIn(BUBBLE_STROKE_IN).circleIn(cx, centerY, r - BUBBLE_STROKE_IN / 2, "b");
   page.lineIn(cx - r + BUBBLE_STROKE_IN / 2, centerY, cx + r - BUBBLE_STROKE_IN / 2, centerY);
   if (!text.see) page.lineIn(cx, centerY, cx, centerY + r - BUBBLE_STROKE_IN / 2);

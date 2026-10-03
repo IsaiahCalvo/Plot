@@ -65,7 +65,7 @@ function labelHtml(device: Placed, document: PlotDocument, bubble: BubbleOn): { 
   if (!bubble) return { html: `<span class="device-label" aria-hidden="true">${escapeAttr(device.name)}</span>`, key: "" };
   const text = bubbleWordsIn(bubbleWordsOf(document, device), bubble.diameterIn, bubble.sizePt);
   const drawn = bubbleSvg(text, bubble.diameterIn, bubble.sizePt);
-  const key = `${text.cable}|${text.typical}|${text.see ?? ""}|${bubble.diameterIn}|${bubble.sizePt}`;
+  const key = `${text.cable}|${text.typical}|${text.see ?? ""}|${text.sizePt ?? ""}|${bubble.diameterIn}|${bubble.sizePt}`;
   return { html: `<span class="device-label is-bubble" aria-hidden="true" data-bubble-px="${drawn.px}" style="width:${drawn.px}px;height:${drawn.px}px">${drawn.svg}</span>`, key };
 }
 

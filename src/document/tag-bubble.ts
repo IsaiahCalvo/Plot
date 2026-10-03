@@ -12,7 +12,8 @@ import { isDoorPartHost, readerDoorOf } from "./door-parts.ts";
  * The split bubble (Schneider's "Device Labeling"): a circle cut across the
  * middle, its lower half cut again. Name on top, cable bottom-left, typical
  * bottom-right, all three one size in Arial Narrow. Every bubble on a Sheet is
- * one size, the size the longest words need. The desk and the issued PDF read
+ * one size, the size most of its tags need; a longer tag sets its words
+ * smaller (Schneider fidelity, round 3). The desk and the issued PDF read
  * the same numbers from here.
  */
 
@@ -22,6 +23,8 @@ export type BubbleText = {
   readonly typical: string;
   /** Head-end gear: the lower half, uncut, sends the reader to its wall layout ("See G02"). */
   readonly see?: string;
+  /** A long tag's words, set smaller than the Sheet's type so its bubble keeps the Sheet's size. */
+  readonly sizePt?: number;
 };
 
 export type BubbleHost = {
@@ -160,13 +163,27 @@ export function bubbleWordsFit(text: BubbleText, r: number, sizePt: number): boo
  * the type, where the name fits above the cross line and each code its quarter.
  */
 export function bubbleDiameterIn(texts: readonly BubbleText[], sizePt: number): number {
-  let radius = (sizePt / 72) * (BUBBLE_MIN_DIAMETER_RATIO / 2);
-  for (const text of texts) {
-    // A list of three codes never sets the Sheet's size: it prints counted (bubbleWordsIn).
-    const sized = { ...text, cable: countedCodes(text.cable), typical: countedCodes(text.typical) };
-    while (!bubbleWordsFit(sized, radius, sizePt)) radius += 0.0025;
-  }
+  const least = (sizePt / 72) * (BUBBLE_MIN_DIAMETER_RATIO / 2);
+  // A list of three codes never sets the Sheet's size: it prints counted (bubbleWordsIn).
+  const sized = texts.map((text) => ({ ...text, cable: countedCodes(text.cable), typical: countedCodes(text.typical) }));
+  const radiusFor = (text: BubbleText, pt: number, from: number): number => {
+    let radius = from;
+    while (!bubbleWordsFit(text, radius, pt)) radius += 0.0025;
+    return radius;
+  };
+  // The size most of the Sheet's tags need: one long tag (LENS-1-01, ST-E-1-01)
+  // no longer grows every bubble, so short tags keep Schneider's quarter.
+  const needs = sized.map((text) => radiusFor(text, sizePt, least)).sort((a, b) => a - b);
+  let radius = needs.length > 0 ? needs[Math.floor((needs.length - 1) / 2)]! : least;
+  // A longer tag prints its words smaller (bubbleWordsIn); only a tag too long even at the floor grows the bubble.
+  const floor = longTagFloorPt(sizePt);
+  for (const text of sized) radius = radiusFor(text, floor, radius);
   return Math.round(radius * 2 * 1000) / 1000;
+}
+
+/** How small a long tag's words may go: three quarters of the Sheet's type, never under the 3/32 in (6.75 pt) floor. */
+export function longTagFloorPt(sizePt: number): number {
+  return Math.min(sizePt, Math.max(sizePt * 0.75, 6.75));
 }
 
 /** Codes in one half past two keep their first and count the rest: "A1,U1,U3" prints "A1+2". */
@@ -182,8 +199,16 @@ function countedCodes(list: string): string {
  * that does not fit prints counted ("A1+2"); the schedules keep every code.
  */
 export function bubbleWordsIn(text: BubbleText, diameterIn: number, sizePt: number): BubbleText {
-  if (text.see || bubbleWordsFit(text, diameterIn / 2, sizePt)) return text;
-  return { ...text, cable: countedCodes(text.cable), typical: countedCodes(text.typical) };
+  const r = diameterIn / 2;
+  if (bubbleWordsFit(text, r, sizePt)) return text;
+  const counted = text.see ? text : { ...text, cable: countedCodes(text.cable), typical: countedCodes(text.typical) };
+  if (bubbleWordsFit(counted, r, sizePt)) return counted;
+  // A tag longer than most on the Sheet: its three words one size smaller, as large as fit.
+  const floor = longTagFloorPt(sizePt);
+  for (let pt = sizePt - 0.25; pt > floor; pt -= 0.25) {
+    if (bubbleWordsFit(counted, r, pt)) return { ...counted, sizePt: pt };
+  }
+  return { ...counted, sizePt: floor };
 }
 
 export type BubbleLayout = {
@@ -217,7 +242,7 @@ export function bubbleSvg(text: BubbleText, diameterIn: number, sizePt: number):
   const unit = 10 / (sizePt / 72);
   const r2 = (value: number): number => Math.round(value * 100) / 100;
   const px = r2(diameterIn * unit);
-  const layout = bubbleLayout(diameterIn, sizePt);
+  const layout = bubbleLayout(diameterIn, text.sizePt ?? sizePt);
   const c = px / 2;
   const r = c - (BUBBLE_STROKE_IN * unit) / 2;
   const word = (value: string, at: BubbleLayout["name"], cls: string): string => {
