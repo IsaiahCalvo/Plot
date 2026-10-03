@@ -95,8 +95,8 @@ export const JOB_COMMANDS: Command[] = [
       return { pdf: path.relative(ctx.root, issued), pages: pdf.pageCount, paper: printPaperLabel(paper), ...(warnings.length ? { warnings } : {}) };
     },
   },
-  { name: "undo", usage: "plot undo <job>", summary: "Take back the last command-line step on this job.", run: (ctx, args) => undoStep(openJob(ctx.root, jobArg(args))) },
-  { name: "redo", usage: "plot redo <job>", summary: "Put back the step you just undid.", run: (ctx, args) => redoStep(openJob(ctx.root, jobArg(args))) },
+  { name: "undo", usage: "plot undo <job> [--dry-run]", summary: "Take back the last command-line step on this job. --dry-run shows what it would take back.", run: (ctx, args) => undoStep(openJob(ctx.root, jobArg(args)), { dryRun: bool(args, "dry-run") }) },
+  { name: "redo", usage: "plot redo <job> [--dry-run]", summary: "Put back the step you just undid. --dry-run shows what it would put back.", run: (ctx, args) => redoStep(openJob(ctx.root, jobArg(args)), { dryRun: bool(args, "dry-run") }) },
   {
     name: "history",
     usage: "plot history <job>",

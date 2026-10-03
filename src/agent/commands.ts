@@ -70,6 +70,7 @@ export function helpText(topic?: string): string {
 }
 
 /** Flags every command takes: the step's name, a dry run, help, and the jobs root. */
+const NO_DRY_RUN = ["job new", "job rename", "job issue", "part save", "typical render", "spec render"];
 const EVERY_COMMAND = ["label", "dry-run", "help", "root"];
 /** Old spellings that still work but are not shown in the usage. */
 const ALIASES: { readonly [command: string]: readonly string[] } = { check: ["typical"] };
@@ -97,6 +98,10 @@ export async function runCommand(root: string, argv: readonly string[]): Promise
   const { command, rest } = found;
   const args = parseArgs(rest);
   if (args.flags.has("help")) return { ok: true, command: command.name, result: `${command.usage}\n${command.summary}` };
+  // These write files themselves, not through one undo step, so a dry run would still write (CLI-E2E).
+  if (args.flags.has("dry-run") && NO_DRY_RUN.includes(command.name)) {
+    return { ok: false, command: command.name, error: `plot ${command.name} has no --dry-run: it would still write. Leave it out to run it.`, usage: command.usage };
+  }
   const unknown = unknownFlags(command, args);
   if (unknown.length) {
     return { ok: false, command: command.name, error: `plot ${command.name} takes no ${unknown.map((f) => `--${f}`).join(", ")}. It takes: ${[...usageFlags(command)].map((f) => `--${f}`).join(" ") || "no flags"}.`, usage: command.usage };

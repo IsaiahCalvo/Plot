@@ -119,11 +119,12 @@ function stale(job: OpenJob, revision: string): void {
 }
 
 /** Take back the last command-line step. */
-export function undoStep(job: OpenJob): StepResult {
+export function undoStep(job: OpenJob, options: { dryRun?: boolean } = {}): StepResult {
   const journal = readJournal(job.path);
   const step = journal.past.at(-1);
   if (!step) throw new AgentError("There is nothing to undo from the command line");
   stale(job, step.revision);
+  if (options.dryRun) return { job: job.relative, label: `Undo ${step.label}`, changed: true, revision: job.revision, changes: changesBetween(job.document, step.document), dryRun: true };
   const saved = writePlot({ document: step.document, path: job.path, baseRevision: job.revision });
   journal.past.pop();
   const at = new Date().toISOString();
@@ -136,11 +137,12 @@ export function undoStep(job: OpenJob): StepResult {
 }
 
 /** Put back the last step undone. */
-export function redoStep(job: OpenJob): StepResult {
+export function redoStep(job: OpenJob, options: { dryRun?: boolean } = {}): StepResult {
   const journal = readJournal(job.path);
   const step = journal.future[0];
   if (!step) throw new AgentError("There is nothing to redo");
   stale(job, step.revision);
+  if (options.dryRun) return { job: job.relative, label: `Redo ${step.label}`, changed: true, revision: job.revision, changes: changesBetween(job.document, step.document), dryRun: true };
   const saved = writePlot({ document: step.document, path: job.path, baseRevision: job.revision });
   journal.future.shift();
   const at = new Date().toISOString();

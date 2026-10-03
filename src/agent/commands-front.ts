@@ -1,3 +1,4 @@
+import { AgentError } from "./session.ts";
 import type { PlotAction, PlotDocument } from "../document/model.ts";
 import { abbreviationsFor, cablesInSet, coverFacts, drawingList, legendRows, typicalIndex } from "../document/front-data.ts";
 import { nextIssueNumber } from "../document/front-actions.ts";
@@ -48,7 +49,13 @@ function frontEdits(args: Args): FrontEdit[] {
 
 export const FRONT_COMMANDS: Command[] = [
   { name: "front show", usage: "plot front show <job>", summary: "The front of the set: cover facts, Legend rows, abbreviations, cable codes, Typical index, Drawing List and every recorded issue.", run: (ctx, args) => read(ctx, args, frontView) },
-  { name: "front add", usage: "plot front add <job>", summary: "Add the front Sheets (A01 Cover, A02 Legend, A03 Drawing List) to a job that has none.", run: (ctx, args) => write(ctx, args, [{ type: "createFrontSheets" }]) },
+  { name: "front add", usage: "plot front add <job>", summary: "Add the front Sheets (A01 Cover, A02 Legend, A03 Drawing List) to a job that has none.", run: (ctx, args) =>
+      write(ctx, args, (doc) => {
+        // It made no change on a job that has them, yet saved an undo step (CLI-E2E).
+        const front = allSheets(doc).filter((sheet) => sheet.kind === "cover" || sheet.kind === "legend" || sheet.kind === "drawingList");
+        if (front.length) throw new AgentError(`This job has its front Sheets already: ${front.map((sheet) => drawingNumber(sheet.id)).join(", ")}.`);
+        return [{ type: "createFrontSheets" }];
+      }) },
   {
     name: "front set",
     usage: `plot front set <job> [--jobNumber 24-118] [--submittalNumber SE-011] [--basisLine "Up to Bulletin 8"] [--status "${ISSUE_STATUSES.join('"|"')}"] [--customStatus "For Bid"]`,

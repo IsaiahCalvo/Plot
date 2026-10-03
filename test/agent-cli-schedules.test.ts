@@ -42,7 +42,7 @@ describe("plot schedule", () => {
   it("says which schedules exist when a name is wrong, and writes nothing", async () => {
     const before = revision();
     expect((await fails("schedule", "show", JOB, "fire")).error).toBe('There is no schedule "fire". Plot has: access, camera, cable, av, bom, lens, zones, amps, stations, clocks, door, camera-grid.');
-    expect((await fails("schedule", "sheets", JOB, "door")).error).toMatch(/Use one of: access, camera, cable, av, bom/);
+    expect((await fails("schedule", "sheets", JOB, "door")).error).toContain("Give --sheet (the Sheet the Door Schedule goes on");
     expect(revision()).toBe(before);
   });
 });
