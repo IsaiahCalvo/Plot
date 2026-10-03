@@ -49,6 +49,8 @@ const ALL = [
   "setDeviceRange", "aimRadios",
   // Trace: the building axis, the photo kept off the print, and fill on a traced outline.
   "setUnderlayTrace", "setShapeFill",
+  // Schneider fidelity 2: plan furniture.
+  "setNorthArrow", "addGeneralNotes",
 ] as const satisfies readonly PlotAction["type"][];
 
 // A new PlotAction type that ALL lacks makes this line a type error: add the type to ALL.

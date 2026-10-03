@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { TEXT } from "../src/document/typical-gen/geometry.ts";
-import { bubbleWordsOf } from "../src/document/tag-bubble.ts";
+import { BUBBLE_WORD_STROKE_PT, bubbleDiameterIn, bubbleWordsOf } from "../src/document/tag-bubble.ts";
+import { northDegOf, planFurniture } from "../src/document/plan-furniture.ts";
+import { viewportBoxInches } from "../src/document/sheet.ts";
 import { wallColumnsOnSheet, wallSheetItems } from "../src/document/wall-fields/sheets.ts";
 import { WALL_MAX_SCALE } from "../src/document/wall-fields/layout.ts";
 import { panelJob } from "../src/document/panel-layout/index.ts";
@@ -66,5 +68,51 @@ describe("head-end gear on a plan", () => {
     // A field Device keeps its split bubble.
     const camera = doc.devices.find((d) => d.blockId === "block-c")!;
     expect(bubbleWordsOf(doc, camera).see).toBeUndefined();
+  });
+});
+
+describe("plan sheet furniture", () => {
+  const plans = () => act(newProjectDocument({ name: "Furniture" }), { type: "createSheet", section: "B" });
+  const bSheets = (doc: ReturnType<typeof plans>) => doc.sections.find((s) => s.letter === "B")!.sheets;
+
+  it("prints a north arrow that turns with the plan, and a key plan once a floor takes two Sheets", () => {
+    let doc = plans();
+    const [b1, b2] = bSheets(doc);
+    // Two Sheets of floor 1: each gets a key plan with itself hatched.
+    const first = planFurniture(doc, b1!)!;
+    const tags = first.column.drawing.prims.map((p) => p.tag);
+    expect(tags).toContain("northArrow");
+    expect(tags).toContain("keyHatch");
+    expect(first.column.drawing.prims.flatMap((p) => (p.t === "text" && p.tag === "keyNumber" ? [p.s] : []))).toEqual(["B01", "B02"]);
+    doc = act(doc, { type: "setSheetBuildingFloor", sheetId: b2!.id, buildingFloor: 2 });
+    expect(planFurniture(doc, bSheets(doc)[0]!)!.column.drawing.prims.some((p) => p.tag === "keyHatch")).toBe(false);
+    // Turned 90 degrees, the tip points right of the ring's center.
+    doc = act(doc, { type: "setNorthArrow", sheetId: b1!.id, deg: 90 });
+    const prims = planFurniture(doc, bSheets(doc)[0]!)!.column.drawing.prims;
+    const ring = prims.find((p) => p.tag === "northRing")!;
+    const dart = prims.find((p) => p.tag === "northArrow")!;
+    if (ring.t !== "circle" || dart.t !== "poly") throw new Error("no arrow");
+    expect(dart.pts[0]![0]).toBeGreaterThan(ring.cx + 0.3);
+    doc = act(doc, { type: "setNorthArrow", sheetId: b1!.id, hidden: true });
+    expect(planFurniture(doc, bSheets(doc)[0]!)).toBeNull();
+    expect(northDegOf(bSheets(doc)[0]!)).toBeNull();
+  });
+
+  it("puts general notes in the upper right of the drawing area, as Schneider's plans carry them", () => {
+    let doc = plans();
+    doc = act(doc, { type: "addGeneralNotes", sheetId: bSheets(doc)[0]!.id });
+    const sheet = bSheets(doc)[0]!;
+    const view = viewportBoxInches(sheet);
+    expect(sheet.notes!.notes).toHaveLength(3);
+    expect(sheet.notes!.yIn).toBeLessThan(view.y + 0.5);
+    expect(sheet.notes!.xIn + sheet.notes!.widthIn).toBeGreaterThan(view.x + view.w - 0.5);
+  });
+});
+
+describe("bubble words", () => {
+  it("print about a quarter of the circle, in a medium weight", () => {
+    expect(BUBBLE_WORD_STROKE_PT).toBeGreaterThan(0);
+    const d = bubbleDiameterIn([{ name: "C-6-01", cable: "A1", typical: "N1" }], 9) * 72;
+    expect(9 / d).toBeGreaterThanOrEqual(0.24);
   });
 });

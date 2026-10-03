@@ -270,6 +270,8 @@ export class PdfPageBuilder {
     font?: PdfFont;
     color?: string;
     widthScale?: number;
+    /** A medium weight: the glyphs also stroked this many points wide in their own color (render mode 2). */
+    strokePt?: number;
   }): this {
     const pt = pageToPdf(input.xIn, input.yIn);
     const font = input.font ?? "F1";
@@ -277,14 +279,22 @@ export class PdfPageBuilder {
       this.fillRgb(input.color);
     }
     const scale = input.widthScale ?? (font === "ArialNarrow" ? 82 : 100);
+    const heavy = input.strokePt !== undefined && input.strokePt > 0;
+    if (heavy) {
+      this.chunks.push("q");
+      this.strokeRgb(input.color ?? "#000000");
+      this.chunks.push(`${n(input.strokePt!)} w`, "1 j");
+    }
     this.chunks.push(
       "BT",
+      ...(heavy ? ["2 Tr"] : []),
       `/${font} ${n(input.sizePt)} Tf`,
       `${n(scale)} Tz`,
       `${n(pt.x)} ${n(pt.y)} Td`,
       `(${pdfEscape(input.text)}) Tj`,
       "ET",
     );
+    if (heavy) this.chunks.push("Q");
     return this;
   }
 

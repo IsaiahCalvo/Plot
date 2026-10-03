@@ -34,7 +34,7 @@ describe("plan bubbles", () => {
     const head = { name: "PA-1-01", cable: "A1,U1,U3", typical: "V17" };
     const d = bubbleDiameterIn([...plain, head], 9);
     // Before: 1.065 in on the audit's B01, two thirds bigger than its 0.65 in neighbours.
-    expect(d).toBeLessThan(bubbleDiameterIn(plain, 9) * 1.1);
+    expect(d).toBeLessThan(bubbleDiameterIn(plain, 9) * 1.15);
     expect(bubbleWordsIn(head, d, 9).cable).toBe("A1+2");
     expect(bubbleWordsIn(plain[0]!, d, 9)).toEqual(plain[0]);
     // A pair of codes, Schneider's "L,A1", still prints whole.

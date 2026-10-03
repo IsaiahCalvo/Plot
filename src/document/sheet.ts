@@ -75,6 +75,12 @@ export type Sheet = {
    * the Sheet follows the set. Systems stays shared either way.
    */
   readonly ownSite?: true;
+  /**
+   * The north arrow a floor plan prints (plan-furniture.ts): degrees
+   * clockwise from straight up that north points, so it turns with a plan
+   * placed off true north, or hidden. Absent: north straight up.
+   */
+  readonly north?: { readonly deg: number; readonly hidden?: true };
   readonly notes: NotesFrame | null;
   readonly sheetTable: SheetTable | null;
   readonly views: readonly SheetView[];

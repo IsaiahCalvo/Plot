@@ -237,6 +237,8 @@ const LABELS: Record<string, string | null> = {
   duplicateSheet: "Duplicate Sheet",
   setSheetBuildingFloor: "Change building floor",
   setSheetOwnSite: "Change site and address",
+  setNorthArrow: "Turn north arrow",
+  addGeneralNotes: "Add general notes",
   resizeSheetByRatio: "Resize everything by ratio",
   buildPatchingSchedule: "Build the Patching Schedule",
   createFrontSheets: "Add the front Sheets",

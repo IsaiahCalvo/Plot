@@ -22,7 +22,7 @@ import { matchLineText } from "./match-lines.ts";
 import { pathwayScene } from "./pathway-scene.ts";
 import { drawnAt, fanShifts } from "./device-fan.ts";
 import { LEADER_FROM_IN, placeBubbles } from "./bubble-place.ts";
-import { BUBBLE_STROKE_IN, bubbleDiameterIn, bubbleLayout, bubblesOn, bubbleWordsIn, bubbleWordsOf, type BubbleHost } from "./tag-bubble.ts";
+import { BUBBLE_STROKE_IN, BUBBLE_WORD_STROKE_PT, bubbleDiameterIn, bubbleLayout, bubblesOn, bubbleWordsIn, bubbleWordsOf, type BubbleHost } from "./tag-bubble.ts";
 
 /**
  * Printed sizes that the screen holds in screen pixels are read at 100%, the
@@ -465,6 +465,7 @@ function drawBubble(page: PdfPageBuilder, document: TagDocument, tag: PrintedTag
       sizePt: at.sizePt,
       color: TAG_COLOR,
       font: BUBBLE_FONT,
+      strokePt: BUBBLE_WORD_STROKE_PT,
     });
   };
   word(text.name, layout.name);

@@ -141,7 +141,7 @@
   stroke: currentColor;
 }
 
-/* Regular weight, as the PDF prints it in Arial Narrow; each word carries its
+/* Arial Narrow, stroked to a medium weight as the PDF prints it; each word carries its
    printed length (textLength), so the face only sets the letter shapes. */
 .tag-bubble text {
   fill: currentColor;

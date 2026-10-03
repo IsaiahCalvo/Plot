@@ -56,13 +56,13 @@ describe("the split bubble", () => {
     expect(blank).not.toContain("tb-typical");
   });
 
-  it("is set Schneider's way: heavy ring, one regular narrow size, type about a fifth of the circle", () => {
+  it("is set Schneider's way: heavy ring, one narrow size, type about a quarter of the circle (SE-011 B08)", () => {
     // Ring 1.0 to 1.8 pt on Arch D, never lighter than the symbols' 1.2 pt.
     expect(BUBBLE_STROKE_IN * 72).toBeGreaterThanOrEqual(1.1);
     expect(BUBBLE_STROKE_IN * 72).toBeLessThanOrEqual(1.8);
     const d = bubbleDiameterIn([{ name: "D-1-01", cable: "L", typical: "A1" }], 9) * 72;
-    expect(9 / d).toBeGreaterThanOrEqual(0.2);
-    expect(9 / d).toBeLessThanOrEqual(0.23);
+    expect(9 / d).toBeGreaterThanOrEqual(0.23);
+    expect(9 / d).toBeLessThanOrEqual(0.26);
     expect((BUBBLE_STROKE_IN * 72) / d).toBeGreaterThanOrEqual(0.02);
     const layout = bubbleLayout(d / 72, 9);
     expect(new Set([layout.name.sizePt, layout.cable.sizePt, layout.typical.sizePt])).toEqual(new Set([9]));
