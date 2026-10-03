@@ -13,6 +13,13 @@ import { typicalHeading, TYPICAL_KIND_INFO, type Typical, type TypicalImage } fr
  * PDF, so the two agree line for line.
  */
 
+/**
+ * The most a generated detail grows: body words near 11.5 pt, the size door
+ * and camera details print at. Schneider sets every detail in one type size;
+ * a small clock elevation used to fill its column at 21 pt (Schneider fidelity audit).
+ */
+export const MAX_DETAIL_SCALE = 2.3;
+
 export type DetailItem =
   | { readonly kind: "rule"; readonly x1: number; readonly y1: number; readonly x2: number; readonly y2: number }
   | { readonly kind: "text"; readonly x: number; readonly y: number; readonly text: string; readonly sizePt: number; readonly bold: boolean; readonly anchor: "start" | "middle" }
@@ -103,7 +110,7 @@ export function detailItems(input: {
     if (generated?.ok) {
       // The generated column already carries its keyed list, operation and wiring.
       const box = generated.column.box;
-      const scale = Math.min(inner / box.w, Math.max(0.5, input.h - PAD_IN - y) / box.h);
+      const scale = Math.min(inner / box.w, Math.max(0.5, input.h - PAD_IN - y) / box.h, MAX_DETAIL_SCALE);
       items.push({ kind: "generated", x: left + (inner - box.w * scale) / 2, y, scale, column: generated.column, typicalId: typical.id });
       return;
     }
