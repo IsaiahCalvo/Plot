@@ -84,6 +84,6 @@ Smaller ones:
 ## Checks
 
 - `npx tsc --noEmit`: clean.
-- `npx vitest run --maxWorkers=1 --exclude "**/*walk*"`: see the report below.
-- `npm run test:walk` (throwaway jobs root): see the report below.
+- `npx vitest run --maxWorkers=1 --exclude "**/*walk*"`: 232 files, 2820 tests pass, 3 skipped.
+- `npm run test:walk` (throwaway jobs root): 97 steps, 0 failures.
 - `npm run site:build`: built; the fixes above were checked on the rebuilt site.
