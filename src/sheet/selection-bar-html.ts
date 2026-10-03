@@ -1,0 +1,63 @@
+import { icon, type IconName } from "../shell/icons.ts";
+import { keyText } from "../shell/keymap.ts";
+import { tipAttrs } from "../shell/tooltip.ts";
+
+/**
+ * Rayon's selection bar (live study section 4, `FloatingRightBar`): a 38 px
+ * card with "Selecting" at 60 % and what is picked, then the few actions used
+ * most. Plot's copy floats just above the pick instead of over the dock (the
+ * dock keeps its own row), and its buttons are the right-click menu's own:
+ * Move to Sheet, Duplicate, Send to closet, Typical, Delete.
+ */
+
+export type SelectionBarFacts = {
+  /** Every picked item. */
+  readonly count: number;
+  /** How many of them are Devices. */
+  readonly devices: number;
+  /** The one Device's tag, or the one Shape's kind word, when one thing is picked. */
+  readonly oneName?: string;
+  /** Another plan Sheet to move the Devices to. */
+  readonly canMoveSheet: boolean;
+  /** The job has a closet to send Devices to. */
+  readonly hasClosets: boolean;
+  /** Read-only job: the bar names the pick but offers no changes. */
+  readonly readOnly?: boolean;
+};
+
+export type SelectionBarAction = "move-sheet" | "duplicate" | "closet" | "typical" | "delete";
+
+/** What the bar says is picked: "C101", "Line", "3 Devices", "2 Shapes", "4 items". */
+export function selectionWord(facts: SelectionBarFacts): string {
+  if (facts.count === 1 && facts.oneName) return facts.oneName;
+  if (facts.devices === facts.count) return facts.count === 1 ? "1 Device" : `${facts.count} Devices`;
+  if (facts.devices === 0) return facts.count === 1 ? "1 Shape" : `${facts.count} Shapes`;
+  return `${facts.count} items`;
+}
+
+type Button = { readonly id: SelectionBarAction; readonly label: string; readonly icon: IconName; readonly key?: string; readonly menu?: boolean };
+
+/** The buttons this pick gets, in the bar's order. Device rows only when Devices are picked. */
+export function selectionBarButtons(facts: SelectionBarFacts): Button[] {
+  if (facts.readOnly || facts.count === 0) return [];
+  const out: Button[] = [];
+  if (facts.devices > 0 && facts.canMoveSheet) out.push({ id: "move-sheet", label: "Move to Sheet", icon: "sheet", menu: true });
+  out.push({ id: "duplicate", label: "Duplicate", icon: "copy", key: keyText("duplicate") });
+  if (facts.devices > 0 && facts.hasClosets) out.push({ id: "closet", label: "Send to closet", icon: "network", menu: true });
+  if (facts.devices > 0) out.push({ id: "typical", label: "Typical", icon: "typical", menu: true });
+  out.push({ id: "delete", label: "Delete", icon: "trash", key: keyText("delete") });
+  return out;
+}
+
+function esc(value: string): string {
+  return value.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll('"', "&quot;");
+}
+
+/** The bar's inside: the words, a rule, then one 28 px icon button per action. */
+export function selectionBarHtml(facts: SelectionBarFacts): string {
+  const buttons = selectionBarButtons(facts)
+    .map((b) => `<button type="button" class="dock-btn sel-bar-btn" data-sel-bar="${b.id}" ${b.menu ? `aria-haspopup="menu"` : ""} ${tipAttrs(b.menu ? `${b.label}…` : b.label, b.key ?? null)}>${icon(b.icon)}</button>`)
+    .join("");
+  const words = `<span class="sel-bar-words"><span class="sel-bar-lead">Selecting</span> <span class="sel-bar-what" data-sel-bar-what>${esc(selectionWord(facts))}</span></span>`;
+  return `${words}${buttons ? `<span class="sel-bar-rule" aria-hidden="true"></span>${buttons}` : ""}`;
+}

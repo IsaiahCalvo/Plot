@@ -50,6 +50,11 @@
 
 /* --- right-click menu: 180 wide, radius 11, padding 4, 28px rows ---------- */
 
+/* The selection bar's Typical list: long Typical names show whole. */
+.canvas-menu.is-wide {
+  width: 300px;
+}
+
 .canvas-menu {
   position: fixed;
   z-index: 400;
@@ -172,6 +177,9 @@
   box-shadow: var(--shadow-float);
   overflow: hidden;
   cursor: pointer;
+  /* Its host lets clicks through to the desk; the minimap itself takes them. */
+  pointer-events: auto;
+  touch-action: none;
 }
 
 .minimap svg {
@@ -185,6 +193,12 @@
   stroke: var(--hairline-strong);
 }
 
+.minimap .mm-lines {
+  fill: none;
+  stroke: var(--hairline-strong);
+  stroke-width: 0.8;
+}
+
 .minimap .mm-thing {
   fill: var(--hairline-strong);
 }
@@ -195,6 +209,74 @@
 }
 
 .is-phone .minimap {
+  display: none;
+}
+
+/* --- selection bar: Rayon's 38px card, radius 12, padding 5 5 5 6, gap 4 -- */
+
+.selection-bar {
+  position: absolute;
+  z-index: 290;
+  display: flex;
+  align-items: center;
+  gap: var(--sp-1);
+  height: var(--h-bar);
+  padding: 5px 5px 5px 6px;
+  border-radius: var(--r-dock);
+  background: var(--chrome);
+  box-shadow: var(--shadow-float);
+  font-family: var(--font-ui);
+  font-size: var(--text-xs);
+  line-height: var(--lh-xs);
+  letter-spacing: var(--tracking-ui);
+  color: var(--ink-strong);
+  white-space: nowrap;
+  pointer-events: auto;
+}
+
+.selection-bar[hidden] {
+  display: none;
+}
+
+.sel-bar-words {
+  display: inline-flex;
+  gap: var(--sp-1);
+  padding: 0 var(--sp-1) 0 var(--sp-05);
+  font-weight: var(--weight-medium);
+}
+
+.sel-bar-lead {
+  opacity: 0.6;
+}
+
+.sel-bar-what {
+  max-width: 160px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.sel-bar-rule {
+  width: 1px;
+  height: 16px;
+  margin: 0 var(--sp-05);
+  background: var(--hairline-mid);
+}
+
+#app .sel-bar-btn {
+  border-radius: var(--r-control);
+  background: transparent;
+  transition: none;
+}
+
+#app .sel-bar-btn:hover {
+  background: var(--fill);
+}
+
+#app .sel-bar-btn[data-sel-bar="delete"]:hover {
+  color: var(--error);
+}
+
+.is-phone .selection-bar {
   display: none;
 }
 
