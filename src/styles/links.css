@@ -130,3 +130,7 @@
   line-height: 1.3;
   padding-block: var(--sp-1);
 }
+
+.lk-nowrap {
+  white-space: nowrap;
+}

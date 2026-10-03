@@ -23,7 +23,7 @@ describe("first use: land every camera on the closet's switch at once", () => {
     let doc = act(newProjectDocument({ name: "Riverside" }), drop("block-vk-cd43", 3), drop("block-vk-cd43", 4), drop("block-wap", 5), drop("block-cr", 8), closet("MDF", "120"));
     const plans = landAllPlans(doc);
     expect(plans.map((plan) => [plan.switchName, plan.isNew, plan.count])).toEqual([["SW-MDF", true, 3]]);
-    expect(renderLinksListHtml(doc)).toContain("Land 3 cables on a new SW-MDF");
+    expect(renderLinksListHtml(doc).replace(/<[^>]+>/g, "")).toContain("Land 3 cables on a new SW-MDF");
     doc = act(doc, plans[0]!.action as PlotAction);
     expect(equipmentOf(doc).map((item) => [item.name, item.kind, item.byOthers])).toEqual([["SW-MDF", "switch", true]]);
     expect([port(doc, "C-1-01"), port(doc, "C-1-02"), port(doc, "WAP-1-01")].map((view) => `${view.switch} ${view.switchPort}`)).toEqual(["SW-MDF 1", "SW-MDF 2", "SW-MDF 3"]);
