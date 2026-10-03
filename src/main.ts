@@ -246,6 +246,9 @@ type AppState = {
   chrome: ChromeOpen;
 };
 
+/** The job's Excel holds edits the job lacks: the Patching Schedule shows Apply in its toolbar (refreshJobExcelEdits). */
+let jobExcelEdits = false;
+
 const SESSION_KEY = "plot.session.v1";
 
 const state: AppState = {
@@ -989,6 +992,7 @@ function appHtml(): string {
           document: state.document,
           kind: state.document.scheduleView,
           selectedDeviceId: state.selectedDeviceId,
+          jobExcelEdits,
         })}</aside>`
       : "";
 
@@ -1538,6 +1542,7 @@ function bind(): void {
       root: document.querySelector(".app") ?? document.body,
       onOpen: (kind: OpenScheduleKind) => {
         void openSchedule(kind);
+        if (kind === "patching") void refreshJobExcelEdits();
       },
       onClose: () => {
         void closeSchedule();
@@ -1736,8 +1741,11 @@ async function writeStep(before: PlotDocument | null, okPrefix: string): Promise
     state.openPath = saved.path;
     state.projectName = saved.document.project.name;
     state.renameName = saved.document.project.name;
+    jobExcelEdits = saved.excelKept === true;
     writeSession();
-    setStatus(`${okPrefix.startsWith("Undo") ? "Renamed the file back to" : "Renamed the file to"} ${fileNameFromRelativePath(saved.path)}`);
+    const renamed = `${okPrefix.startsWith("Undo") ? "Renamed the file back to" : "Renamed the file to"} ${fileNameFromRelativePath(saved.path)}`;
+    // The job's Excel moved with the file; edits he has not applied stay and the notice offers Apply.
+    setStatus(saved.notice ? `${renamed}. ${saved.notice}` : renamed, "ok", null, saved.notice ? { label: "Apply", run: () => void applyJobPatchingExcel() } : null);
     await refreshAllPlots({ quiet: true });
   } catch (error) {
     // The old name is taken by another job now: keep this file, save the step.
@@ -1776,6 +1784,7 @@ async function writeOpen(okPrefix: string): Promise<PlotResponse | null> {
   }
   state.document = reply.document;
   state.openPath = saved.path;
+  jobExcelEdits = saved.excelKept === true;
   writeSession();
   // The job Excel's notice carries its Apply: the Patching Schedule keeps that step in its More menu.
   setStatus(saved.notice ?? okPrefix, "ok", null, saved.notice ? { label: "Apply", run: () => void applyJobPatchingExcel() } : null);
@@ -2602,6 +2611,26 @@ async function importScheduleXlsx(file: File): Promise<void> {
   }
   render();
 }
+
+/**
+ * Does the job's Excel hold edits the job lacks (bughunt 8, left item 2)? Asked when the job opens, when
+ * the Patching Schedule opens and when he comes back to the window (from Excel); every save answers too.
+ */
+async function refreshJobExcelEdits(): Promise<void> {
+  const path = state.openPath;
+  if (!path) return;
+  try {
+    const reply = await api<{ edits: boolean }>(`/api/plots/patching-xlsx-edits?path=${encodeURIComponent(path)}`);
+    if (state.openPath !== path || reply.edits === jobExcelEdits) return;
+    jobExcelEdits = reply.edits;
+    render();
+  } catch {
+    // The test site keeps no job Excel.
+  }
+}
+window.addEventListener("focus", () => {
+  if (state.document?.scheduleView === "patching") void refreshJobExcelEdits();
+});
 
 async function applyJobPatchingExcel(): Promise<void> {
   if (!state.document || !state.openPath) {
@@ -4775,8 +4804,10 @@ async function renameAndSave(name?: string): Promise<void> {
     state.openPath = saved.path;
     state.projectName = saved.document.project.name;
     state.renameName = saved.document.project.name;
+    jobExcelEdits = saved.excelKept === true;
     writeSession();
-    setStatus(`Renamed to ${saved.document.project.name} · the file is now ${fileNameFromRelativePath(saved.path)}`);
+    const renamed = `Renamed to ${saved.document.project.name} · the file is now ${fileNameFromRelativePath(saved.path)}`;
+    setStatus(saved.notice ? `${renamed}. ${saved.notice}` : renamed, "ok", null, saved.notice ? { label: "Apply", run: () => void applyJobPatchingExcel() } : null);
     await refreshAllPlots({ quiet: true });
   } catch (error) {
     setStatus(error instanceof Error ? error.message : "Plot can't rename the Project", "error");
@@ -4807,6 +4838,8 @@ async function openExisting(relativePath: string): Promise<void> {
     history.reset(state.document);
     state.openPath = opened.path;
     guardOpened(opened.path, opened.revision ?? null);
+    jobExcelEdits = false;
+    void refreshJobExcelEdits();
     state.jobFolder = jobFolderFromRelativePath(opened.path);
     state.projectName = opened.document.project.name;
     state.renameName = opened.document.project.name;

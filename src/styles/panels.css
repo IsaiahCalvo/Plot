@@ -1419,6 +1419,20 @@ button.sc-sync {
   cursor: pointer;
 }
 
+/* The job's Excel holds edits Plot lacks: one amber line under the title (bughunt 8). */
+.sc-excel-edits {
+  margin: 0 0 var(--sp-2);
+  padding: var(--sp-1) var(--sp-2);
+  border-radius: var(--r-control);
+  background: var(--warn-wash);
+  color: var(--warn);
+  font: var(--weight-regular) var(--text-xs) / var(--lh-sm) var(--font-ui);
+}
+
+.sc-lead {
+  white-space: nowrap;
+}
+
 button.sc-sync:hover > span {
   text-decoration: underline;
 }

@@ -1,0 +1,94 @@
+import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+import path from "node:path";
+import { describe, expect, it } from "vitest";
+import { patchingExcelHoldsEdits, readPlot } from "../src/document/plot-store.ts";
+import { applyPatchingExcelOn, parsePatchingXlsx, patchingTableOf, PATCHING_TITLE } from "../src/document/patching.ts";
+import { writeXlsxSheet } from "../src/document/xlsx.ts";
+import { findBlock } from "../src/document/device.ts";
+import { renderScheduleHtml } from "../src/sheet/schedule-ui.ts";
+import { FILE, JOB, useJob } from "./agent-cli-kit.ts";
+
+/** The five items bughunt 8 left (docs/ui/build-v4/BUGHUNT-8.md, "Left"). */
+
+const { ok, root } = useJob(async (cli) => {
+  await cli.ok("closet", "add", JOB, "--floor", "1", "--room", "108");
+});
+
+const doc = () => readPlot(path.join(root(), FILE)).document;
+const folder = () => path.join(root(), JOB);
+const xlsxOf = (name: string) => path.join(folder(), `${name} Patching Schedule.xlsx`);
+
+/** Type an IP for C-1-01 and a new row C-1-09 into the job's Excel, as he would in Excel. */
+function typeIntoExcel(file: string, ip: string): void {
+  const rows = patchingTableOf(doc()).map((cells) => [...cells]);
+  const at = rows[0]!.indexOf("IP");
+  rows.find((cells) => cells[0] === "C-1-01")![at] = ip;
+  rows.push(["C-1-09", ...rows[0]!.slice(1).map(() => "")]);
+  writeFileSync(file, writeXlsxSheet({ sheetName: PATCHING_TITLE, rows }));
+}
+const ipIn = async (file: string, tag = "C-1-01") => (await parsePatchingXlsx(new Uint8Array(readFileSync(file)))).find((row) => row.tag === tag)?.ip;
+
+describe("renaming the job file carries its Excel along", () => {
+  it("keeps edits he has not applied, under the new name, and says so", async () => {
+    await ok("device", "add", JOB, "--block", "C", "--sheet", "B01", "--at", "6,3");
+    typeIntoExcel(xlsxOf("Maple Street School"), "10.1.1.20");
+    const renamed = await ok("job", "rename", JOB, "--name", "Maple Annex");
+    expect(renamed.excel).toContain("Your job Excel has edits Plot lacks");
+    expect(existsSync(xlsxOf("Maple Street School"))).toBe(false);
+    expect(await ipIn(xlsxOf("Maple Annex"))).toBe("10.1.1.20");
+    expect(await ipIn(xlsxOf("Maple Annex"), "C-1-09")).toBe("");
+    // The keep rule still knows what Plot last wrote: the edits wait for Apply.
+    expect(patchingExcelHoldsEdits(path.join(folder(), "Maple Annex.plt"), readPlot(path.join(folder(), "Maple Annex.plt")).document)).toBe(true);
+    // Renamed back, the workbook follows again.
+    await ok("job", "rename", "Maple School/Maple Annex.plt", "--name", "Maple Street School");
+    expect(await ipIn(xlsxOf("Maple Street School"))).toBe("10.1.1.20");
+  });
+
+  it("renames an unedited workbook to match, and moves a stray one under the new name to the backups", async () => {
+    await ok("device", "add", JOB, "--block", "C", "--sheet", "B01", "--at", "6,3");
+    writeFileSync(xlsxOf("Maple Annex"), "a workbook left from an older job");
+    const renamed = await ok("job", "rename", JOB, "--name", "Maple Annex");
+    expect(renamed.excel).toBeUndefined();
+    expect(existsSync(xlsxOf("Maple Street School"))).toBe(false);
+    expect((await parsePatchingXlsx(new Uint8Array(readFileSync(xlsxOf("Maple Annex"))))).map((row) => row.tag)).toContain("C-1-01");
+    const backups = readdirSync(path.join(folder(), ".plot-backups", "Maple Annex"));
+    expect(backups.some((file) => file.startsWith("replaced-") && file.endsWith("Maple Annex Patching Schedule.xlsx"))).toBe(true);
+  });
+});
+
+describe("the Patching Schedule shows Apply when the job's Excel holds edits", () => {
+  it("puts Apply Excel edits in the toolbar and a line under the title", async () => {
+    await ok("device", "add", JOB, "--block", "C", "--sheet", "B01", "--at", "6,3");
+    const plt = path.join(root(), FILE);
+    expect(patchingExcelHoldsEdits(plt, doc())).toBe(false);
+    typeIntoExcel(xlsxOf("Maple Street School"), "10.1.1.21");
+    expect(patchingExcelHoldsEdits(plt, doc())).toBe(true);
+    const html = renderScheduleHtml({ document: doc(), kind: "patching", selectedDeviceId: null, jobExcelEdits: true });
+    const actions = html.slice(html.indexOf('class="sc-actions"'), html.indexOf('class="sc-more"'));
+    expect(actions).toContain("data-apply-job-patching");
+    expect(actions).toContain("Apply Excel edits");
+    expect(html).toContain("Your job Excel has edits Plot lacks.");
+    const plain = renderScheduleHtml({ document: doc(), kind: "patching", selectedDeviceId: null, jobExcelEdits: false });
+    expect(plain).not.toContain("Apply Excel edits");
+    expect(plain).toContain("Apply the job's Excel");
+  });
+});
+
+describe("a row added in Excel takes the job's own Block for its prefix", () => {
+  it("comes in as the job's Verkada camera, not the stock Axis C", async () => {
+    await ok("device", "add", JOB, "--block", "CD53", "--sheet", "B01", "--at", "6,3");
+    await ok("device", "add", JOB, "--block", "CD53", "--sheet", "B01", "--at", "8,3");
+    await ok("device", "add", JOB, "--block", "CD43", "--sheet", "B01", "--at", "10,3");
+    const now = doc();
+    const rows = await parsePatchingXlsx(writeXlsxSheet({ sheetName: PATCHING_TITLE, rows: [...patchingTableOf(now), ["C-1-09"]] }));
+    const applied = applyPatchingExcelOn({ document: now, rows });
+    expect(applied.report.added).toEqual([{ tag: "C-1-09", block: "Verkada CD53" }]);
+    expect(findBlock(now.stencil, applied.devices.find((d) => d.name === "C-1-09")!.blockId)?.name).toBe("Verkada CD53");
+  });
+
+  it("takes the stock Block when the job has none of that prefix", async () => {
+    const now = doc();
+    const rows = await parsePatchingXlsx(writeXlsxSheet({ sheetName: PATCHING_TITLE, rows: [...patchingTableOf(now), ["C-1-09"]] }));
+    expect(applyPatchingExcelOn({ document: now, rows }).report.added).toEqual([{ tag: "C-1-09", block: "C" }]);
+  });
+});

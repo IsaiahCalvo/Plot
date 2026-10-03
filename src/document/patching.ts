@@ -778,8 +778,26 @@ function categoryLabel(stencil: Stencil, device: Device): string {
   return category?.name.replace(/s$/, "") ?? block?.name ?? "other";
 }
 
-/** The IP Block a new tag names by its prefix (`SW-1-01` is a Switch), if any. */
-export function ipBlockForTag(stencil: Stencil, tag: string): Block | undefined {
+/**
+ * The IP Block a new tag names by its prefix (`SW-1-01` is a Switch), if any. Given the job's Devices,
+ * it is the Block this job uses most among the IP Blocks that tag the same way, so a row added in Excel
+ * to an all-Verkada job comes in as the job's Verkada camera, not the stock Axis "C" (bughunt 8, left
+ * item 3). With no Device of that prefix in the job, the stock Block.
+ */
+export function ipBlockForTag(stencil: Stencil, tag: string, devices: readonly Device[] = []): Block | undefined {
+  const stock = stockIpBlockForTag(stencil, tag);
+  if (!stock) return undefined;
+  const kin = stencil.blocks.filter((block) => block.seriesId === stock.seriesId && isIpBlock(stencil, block));
+  const uses = new Map<string, number>();
+  for (const device of devices) {
+    if (kin.some((block) => block.id === device.blockId)) uses.set(device.blockId, (uses.get(device.blockId) ?? 0) + 1);
+  }
+  const top = Math.max(0, ...uses.values());
+  if (top === 0 || (uses.get(stock.id) ?? 0) === top) return stock;
+  return kin.find((block) => uses.get(block.id) === top) ?? stock;
+}
+
+function stockIpBlockForTag(stencil: Stencil, tag: string): Block | undefined {
   const ip = stencil.blocks.filter((block) => isIpBlock(stencil, block));
   const byName = ip.slice().sort((a, b) => b.name.length - a.name.length);
   for (const block of byName) {
@@ -829,7 +847,7 @@ export function applyPatchingExcelOn(input: {
       const picked = input.blocks?.[row.tag];
       const block = picked
         ? stencil.blocks.find((item) => item.id === picked && isIpBlock(stencil, item))
-        : ipBlockForTag(stencil, row.tag);
+        : ipBlockForTag(stencil, row.tag, input.document.devices);
       if (!block) {
         skipped.push({ tag: row.tag, reason: "unknown-block", why: "No Device has this tag, and Plot can't tell its Block from the prefix." });
         continue;

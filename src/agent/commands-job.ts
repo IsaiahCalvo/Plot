@@ -16,7 +16,7 @@ import { printPaperLabel, readPrintPaper } from "../document/print-paper.ts";
 import { setPaper } from "../document/print.ts";
 import { blockList, jobSummary, sheetList } from "./describe.ts";
 import { findBlockRef, findSheetRef } from "./refs.ts";
-import { applySteps, newJob, openJob, redoStep, undoStep } from "./session.ts";
+import { applySteps, EXCEL_KEPT, newJob, openJob, redoStep, undoStep } from "./session.ts";
 import { journalTimeline } from "./journal.ts";
 import { issueWarnings } from "./issue-warnings.ts";
 import { read, write, type Command, type Ctx } from "./command-types.ts";
@@ -68,7 +68,7 @@ export const JOB_COMMANDS: Command[] = [
       const saved = renamePlot({ document, from: job.path, to, baseRevision: job.revision });
       // The steps before a rename name the old file: the command-line history starts again here.
       for (const file of [journalPathFor(job.path), journalPathFor(job.path).replace(/\.json$/, ".last.json")]) if (existsSync(file)) rmSync(file);
-      return { job: path.relative(ctx.root, to), was: job.relative, label: `Rename Project to ${document.project.name}`, revision: saved.revision, note: "Command-line undo starts again from here" };
+      return { job: path.relative(ctx.root, to), was: job.relative, label: `Rename Project to ${document.project.name}`, revision: saved.revision, note: "Command-line undo starts again from here", ...(saved.patchingExcelKept ? { excel: EXCEL_KEPT } : {}) };
     },
   },
   {

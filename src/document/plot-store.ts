@@ -24,7 +24,6 @@ import {
   renameSync,
   rmSync,
   statSync,
-  unlinkSync,
   writeSync,
 } from "node:fs";
 import path from "node:path";
@@ -271,19 +270,29 @@ export function writePatchingSidecar(filePath: string, document: PlotDocument): 
   const target = patchingXlsxPathFor(filePath);
   const table = patchingTableOf(withAutoLocations(document, zoneRoomsOf(document)));
   const record = patchingRecordFor(filePath);
-  if (existsSync(target)) {
-    let last: string[][] | null = null;
-    try {
-      last = existsSync(record) ? (JSON.parse(readFileSync(record, "utf8")) as { rows: string[][] }).rows : null;
-    } catch {
-      last = null;
-    }
-    if (excelHoldsEdits(readFileSync(target), last, table)) return true;
-  }
+  if (holdsEdits(filePath, table)) return true;
   writeFileAtomic(target, writeXlsxSheet({ sheetName: PATCHING_TITLE, rows: table }));
   mkdirSync(path.dirname(record), { recursive: true });
   writeFileAtomic(record, JSON.stringify({ rows: table }));
   return false;
+}
+
+function holdsEdits(filePath: string, table: readonly (readonly string[])[]): boolean {
+  const target = patchingXlsxPathFor(filePath);
+  if (!existsSync(target)) return false;
+  const record = patchingRecordFor(filePath);
+  let last: string[][] | null = null;
+  try {
+    last = existsSync(record) ? (JSON.parse(readFileSync(record, "utf8")) as { rows: string[][] }).rows : null;
+  } catch {
+    last = null;
+  }
+  return excelHoldsEdits(readFileSync(target), last, table);
+}
+
+/** True when the job's Excel beside this PLT holds edits the job lacks: the desk shows Apply in the toolbar. */
+export function patchingExcelHoldsEdits(filePath: string, document: PlotDocument): boolean {
+  return holdsEdits(filePath, patchingTableOf(withAutoLocations(document, zoneRoomsOf(document))));
 }
 
 /** Open a job file, or say which file is damaged and which backup opens. */
@@ -358,9 +367,35 @@ export function restoreBackup(input: { path: string; backup: string; now?: Date 
 }
 
 /**
+ * Rename the job's Excel to match the new file name. A workbook already under the new name (left
+ * from an older job of that name) goes to the backups, not the bin. When Excel holds the old file
+ * open (Windows refuses the rename), it is copied and the old one stays.
+ */
+function carryPatchingSidecar(from: string, to: string, caseOnly: boolean, now?: Date): void {
+  const oldSidecar = patchingXlsxPathFor(from);
+  const newSidecar = patchingXlsxPathFor(to);
+  if (!existsSync(oldSidecar)) return;
+  if (caseOnly) {
+    renameSync(oldSidecar, `${oldSidecar}.renaming`);
+    renameSync(`${oldSidecar}.renaming`, newSidecar);
+    return;
+  }
+  if (existsSync(newSidecar)) {
+    const folder = backupFolderFor(to);
+    mkdirSync(folder, { recursive: true });
+    renameSync(newSidecar, path.join(folder, `replaced-${stampFor(now ?? new Date())} ${path.basename(newSidecar)}`));
+  }
+  try {
+    renameSync(oldSidecar, newSidecar);
+  } catch {
+    copyFileSync(oldSidecar, newSidecar);
+  }
+}
+
+/**
  * Save the document under a new file name in the same job folder: the new file
- * is written whole before the old one (and its Excel sidecar) goes, and the
- * backups move with it. Refused when the name is taken or the old file changed.
+ * is written whole before the old one goes; the backups and the job's Excel
+ * move with it. Refused when the name is taken or the old file changed.
  */
 export function renamePlot(input: {
   document: PlotDocument;
@@ -409,13 +444,12 @@ export function renamePlot(input: {
     // redo could leave the pair behind).
     renameSync(from, to);
   }
+  // The job's Excel moves with the file before the save, so the save's keep rule sees his workbook
+  // under its new name: edits he has not applied stay (bughunt 8, left item 4). Never deleted.
+  carryPatchingSidecar(from, to, caseOnly, input.now);
   const saved = writePlot({ document: input.document, path: to, policy: input.policy, now: input.now });
   if (!caseOnly) {
     rmSync(from, { force: true });
-  }
-  const oldSidecar = patchingXlsxPathFor(from);
-  if (!caseOnly && existsSync(oldSidecar)) {
-    unlinkSync(oldSidecar);
   }
   return saved;
 }

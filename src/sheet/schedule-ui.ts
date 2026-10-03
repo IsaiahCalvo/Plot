@@ -79,6 +79,8 @@ function scheduleHeadHtml(input: {
   /** The sync check's one line, under the title. */
   sync?: SyncView;
   unit?: string;
+  /** A button in the toolbar itself, before Import (the job Excel's Apply when it holds edits). */
+  lead?: { attr: string; label: string; title: string };
 }): string {
   const place = input.place ?? { attr: "data-place-sheet-table", label: "Put on sheet", title: "Place this table on a Sheet" };
   const more = [
@@ -111,6 +113,7 @@ function scheduleHeadHtml(input: {
           <button type="button" class="p-btn is-icon" data-open-find aria-label="Find a tag, room or IP" title="Find (Ctrl+F)">${FIND_SVG}</button>
           <button type="button" class="p-btn is-icon sc-wide-btn" data-schedule-wide aria-pressed="false" aria-label="Full width" title="Full width">${WIDE_SVG}</button>
           <button type="button" class="p-btn sc-place" ${place.attr} title="${escapeAttr(place.title)}">${escapeAttr(place.label)}</button>
+          ${input.lead ? `<button type="button" class="p-btn is-primary sc-lead" ${input.lead.attr} title="${escapeAttr(input.lead.title)}">${escapeAttr(input.lead.label)}</button>` : ""}
           ${input.readOnly ? "" : `<button type="button" class="p-btn" data-import-pick title="Update rows from an Excel file, matched by Tag">${UP_SVG}Import .xlsx</button>
           <input type="file" hidden tabindex="-1" accept=".xlsx,.xls,.ods,.csv,.tsv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel,text/csv" data-import-schedule-xlsx />`}
           <button type="button" class="p-btn is-primary" data-export-schedule-xlsx title="Save this schedule as an Excel file">${DOWN_SVG}Export .xlsx</button>
@@ -334,6 +337,7 @@ function renderCameraDoorScheduleHtml(input: {
 function renderPatchingScheduleHtml(input: {
   document: PlotDocument;
   selectedDeviceId: string | null;
+  jobExcelEdits?: boolean;
 }): string {
   const rows = patchingRowsOf(input.document);
   const empty = `<p class="empty-note" data-schedule-empty>No IP Devices yet. Cameras, intercoms, switches, WAPs and the ACP get a row here.</p>`;
@@ -344,10 +348,13 @@ function renderPatchingScheduleHtml(input: {
         count: rows.length,
         sync: syncViewOf(input.document, "patching"),
         extra: [{ attr: "data-apply-job-patching", label: "Apply the job's Excel" }],
+        // Bughunt 8, left item 2: with edits waiting in the job's Excel, Apply sits in the toolbar and a line says why.
+        ...(input.jobExcelEdits ? { lead: { attr: "data-apply-job-patching", label: "Apply Excel edits", title: "Bring in the edits you typed into the job's Excel, matched by Tag" } } : {}),
         place: patchingOnSheets(input.document)
           ? { attr: "data-show-patching-sheet", label: "Update Sheets", title: "Refresh the Patching Schedule Sheets (PS1…) in the issued set" }
           : { attr: "data-show-patching-sheet", label: "Put on Sheets", title: "Add Patching Schedule Sheets (PS1…) to Section D. They print with the set." },
       })}
+      ${input.jobExcelEdits ? `<p class="sc-excel-edits" data-job-excel-edits role="status">Your job Excel has edits Plot lacks. Press <b>Apply Excel edits</b> to bring them in.</p>` : ""}
       ${gridSlotHtml({ kind: "patching", empty, rows: rows.length })}
     </section>`;
 }
@@ -394,6 +401,8 @@ export function renderScheduleHtml(input: {
   document: PlotDocument;
   kind: OpenScheduleKind;
   selectedDeviceId: string | null;
+  /** The job's Excel holds edits the job lacks (the save's keep rule). */
+  jobExcelEdits?: boolean;
 }): string {
   if (input.kind === "patching") {
     return renderPatchingScheduleHtml(input);
@@ -565,9 +574,12 @@ export function bindScheduleView(input: {
   input.root.querySelector("[data-show-patching-sheet]")?.addEventListener("click", () => {
     input.onShowPatchingSheet?.();
   });
-  input.root.querySelector("[data-apply-job-patching]")?.addEventListener("click", () => {
-    input.onApplyJobExcel?.();
-  });
+  input.root.querySelectorAll("[data-apply-job-patching]").forEach((button) =>
+    button.addEventListener("click", () => {
+      button.closest<HTMLDetailsElement>(".sc-more")?.removeAttribute("open");
+      input.onApplyJobExcel?.();
+    }),
+  );
   input.root.querySelector("[data-close-schedule]")?.addEventListener("click", () => {
     input.onClose();
   });

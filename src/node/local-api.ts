@@ -23,6 +23,7 @@ import {
   PlotSaveRefused,
   readPlot,
   renamePlot,
+  patchingExcelHoldsEdits,
   restoreBackup,
   writePlot,
 } from "../document/plot-store.ts";
@@ -321,7 +322,7 @@ export function plotLocalApi(): Plugin {
               to,
               baseRevision: typeof body.baseRevision === "string" ? body.baseRevision : null,
             });
-            sendJson(res, 200, { document, path: path.relative(root, to), revision: saved.revision, modifiedAt: saved.modifiedAt });
+            sendJson(res, 200, { document, path: path.relative(root, to), revision: saved.revision, modifiedAt: saved.modifiedAt, ...(saved.patchingExcelKept ? { patchingExcelKept: true } : {}) });
             return;
           }
 
@@ -344,6 +345,14 @@ export function plotLocalApi(): Plugin {
             const filePath = resolveUnderRoot(root, body.path);
             const restored = restoreBackup({ path: filePath, backup: body.backup });
             sendJson(res, 200, { ...restored, path: path.relative(root, filePath) });
+            return;
+          }
+
+          const editsAsk = /^\/api\/plots\/patching-xlsx-edits\?path=(.+)$/.exec(url);
+          if (req.method === "GET" && editsAsk) {
+            const filePath = resolveUnderRoot(root, decodeURIComponent(editsAsk[1] ?? ""));
+            const edits = existsSync(filePath) ? patchingExcelHoldsEdits(filePath, readPlot(filePath).document) : false;
+            sendJson(res, 200, { edits });
             return;
           }
 

@@ -20,7 +20,7 @@ import { hideBanner, pulseBanner, showBanner } from "./save-banner.ts";
 import { NO_BACKUP_ADVICE, UPDATE_ADVICE, newerVersionIn } from "../document/file-errors.ts";
 
 export type SaveInput = { jobFolder: string; fileName: string; document: PlotDocument };
-export type SaveReply = { path: string; revision: string; document?: PlotDocument; /** Words the desk shows instead of its own after this save. */ notice?: string };
+export type SaveReply = { path: string; revision: string; document?: PlotDocument; /** Words the desk shows instead of its own after this save. */ notice?: string; /** The job's Excel held edits, so the save left it. */ excelKept?: boolean };
 
 const EXCEL_KEPT_WORDS = "Your job Excel has edits Plot lacks. Apply them now, or later from the Patching Schedule.";
 type Deps = {
@@ -251,7 +251,7 @@ export async function guardedSave(input: SaveInput): Promise<SaveReply | null> {
   // His typed edits in the job's Excel stay until he applies them: the desk says so once a session (bughunt 8).
   const notice = reply.body.patchingExcelKept === true && !excelKeptTold ? EXCEL_KEPT_WORDS : undefined;
   if (notice) excelKeptTold = true;
-  return { path: String(reply.body.path), revision: String(reply.body.revision), ...(notice ? { notice } : {}) };
+  return { path: String(reply.body.path), revision: String(reply.body.revision), excelKept: reply.body.patchingExcelKept === true, ...(notice ? { notice } : {}) };
 }
 
 /** Rename the job file with the Project (critique 5, finding 9). Throws with a plain reason. */
@@ -277,7 +277,9 @@ export async function guardedRename(input: { path: string; name: string; documen
   // tab closed this job".
   if (path !== input.path) jobLock.release();
   opened(path, String(reply.body.revision));
-  return { path, revision: String(reply.body.revision), document: reply.body.document as PlotDocument };
+  const notice = reply.body.patchingExcelKept === true && !excelKeptTold ? EXCEL_KEPT_WORDS : undefined;
+  if (notice) excelKeptTold = true;
+  return { path, revision: String(reply.body.revision), document: reply.body.document as PlotDocument, excelKept: reply.body.patchingExcelKept === true, ...(notice ? { notice } : {}) };
 }
 
 function showReadOnly(why: string): void {
