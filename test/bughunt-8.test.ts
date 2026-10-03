@@ -118,3 +118,16 @@ describe("renaming a closet after Land all", () => {
     expect(sw()).toBe("SW-IDF 2");
   });
 });
+
+describe("a pasted card reader", () => {
+  it("is its own door, not a second reader on the first one's door", async () => {
+    await ok("device", "add", JOB, "--block", "ACP", "--sheet", "B01", "--at", "20,5");
+    await ok("device", "add", JOB, "--block", "CR", "--sheet", "B01", "--at", "6,5", "--door", "101");
+    let now = doc();
+    const reader = now.devices.find((d) => d.name === "CR-1-01")!;
+    const clip = clipOf({ shapes: [], devices: [reader], pathways: [] });
+    now = applyAction({ document: now, action: { type: "editVerb", sheetId: "B1", edit: { verb: "paste", clip, dxIn: 6, dyIn: 0 } } });
+    const doors = panelJob(now).doors.map((d) => [d.name, d.members.map((m) => m.name).join(",")]);
+    expect(doors).toEqual([["101", "CR-1-01"], ["CR-1-02", "CR-1-02"]]);
+  });
+});

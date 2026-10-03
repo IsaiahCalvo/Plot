@@ -106,6 +106,11 @@ export function transformPicks(input: { sheet: Sheet; devices: readonly Device[]
  * the network settings. The switch, port, address and MAC are one Device's own, so
  * the copy starts with them blank.
  */
+function withoutDoor(fields: NonNullable<Device["fields"]>): Partial<Device> {
+  const { door: _door, ...rest } = structuredClone(fields) as Record<string, string>;
+  return Object.keys(rest).length > 0 ? { fields: rest as Device["fields"] } : {};
+}
+
 function carriedFields(device: Device): Partial<Device> {
   return {
     typical: device.typical,
@@ -114,7 +119,10 @@ function carriedFields(device: Device): Partial<Device> {
     // keeping the switch name with no port left it on the first copy's switch with a blank port (bughunt 8).
     patch: { ...device.patch, switch: "", switchPort: "", patchPanelPort: "", ip: "", mac: "" },
     ...(device.sizeOverride ? { sizeOverride: true as const } : {}),
-    ...(device.fields ? { fields: structuredClone(device.fields) } : {}),
+    // The door number is one door's own, as the IP is: a copied reader kept "101" and joined door 101 as
+    // a second reader, so it never got a door port or a Door Schedule row (bughunt 8). The copy's door
+    // parts still group by where they sit.
+    ...(device.fields ? withoutDoor(device.fields) : {}),
     ...(device.view ? { view: structuredClone(device.view) } : {}),
     ...(device.homeClosetId ? { homeClosetId: device.homeClosetId } : {}),
     ...(device.rotationDeg ? { rotationDeg: device.rotationDeg } : {}),
