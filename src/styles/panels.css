@@ -2443,3 +2443,25 @@ button.sc-sync:hover > span {
   color: var(--error);
   font-weight: var(--weight-medium);
 }
+
+/* A long group (13 cameras) shows six tiles, then "More cameras (7)" (ruling 2026-10-03). */
+[data-stencil] .cat.has-more:not(.is-expanded) .tile.is-more {
+  display: none;
+}
+[data-stencil] .cat-more {
+  display: block;
+  margin: 4px 0 2px;
+  padding: 2px 4px;
+  border: 0;
+  background: none;
+  color: var(--accent, #2563eb);
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+[data-stencil] .cat-more:hover {
+  text-decoration: underline;
+}
+[data-stencil] .cat.is-folded .cat-more {
+  display: none;
+}

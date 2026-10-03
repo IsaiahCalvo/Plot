@@ -85,3 +85,25 @@ describe("one setting says who furnishes a closet's switch", () => {
     expect(patchingLinesOf(doc).flatMap((line) => (line.kind === "band" ? [line.heading] : []))[0]).toBe("MDF (120)");
   });
 });
+
+describe("the Blocks panel's long Cameras group", () => {
+  it("shows six cameras, the job's most used first, and folds the rest under More cameras", async () => {
+    const { topBlockIds, moreWords, SHOWN_TILES } = await import("../src/sheet/stencil.ts");
+    const doc = job();
+    const cameras = doc.stencil.blocks.filter((block) => block.categoryId === "cameras");
+    expect(cameras.length).toBeGreaterThan(SHOWN_TILES + 1);
+    const top = topBlockIds(doc, cameras, null)!;
+    expect(top.size).toBe(6);
+    expect(top.has("block-vk-cd43")).toBe(true);
+    // A camera he uses climbs into the six.
+    const last = cameras[cameras.length - 1]!;
+    expect(top.has(last.id)).toBe(false);
+    const used = act(doc, drop(last.id, 6), drop(last.id, 7));
+    expect(topBlockIds(used, cameras, null)!.has(last.id)).toBe(true);
+    // The armed camera always shows.
+    expect(topBlockIds(doc, cameras, cameras[10]!.id)!.has(cameras[10]!.id)).toBe(true);
+    expect(topBlockIds(doc, cameras.slice(0, 7), null)).toBeNull();
+    expect(moreWords("Cameras", 7, false)).toBe("More cameras (7)");
+    expect(moreWords("Cameras", 7, true)).toBe("Fewer cameras");
+  });
+});

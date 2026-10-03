@@ -100,6 +100,8 @@ export function renderStencilHtml(input: {
 
 /** Categories he has folded, and the search he typed, survive a repaint. */
 const foldedCategories = new Set<string>();
+/** Long groups he opened with "More cameras". */
+const expandedCategories = new Set<string>();
 let stencilQuery = "";
 
 /**
@@ -134,25 +136,57 @@ function categoryHtml(document: PlotDocument, category: Category, pendingBlockId
     </div>`;
   }
   const open = stencilQuery.trim() !== "" || !foldedCategories.has(category.id);
+  // A long group (13 cameras) shows its six most used, so the groups under it stay in view (ruling 2026-10-03).
+  const top = topBlockIds(document, blocks, pendingBlockId);
+  const hasMore = top !== null;
+  const expanded = stencilQuery.trim() !== "" || expandedCategories.has(category.id);
+  const more = hasMore
+    ? `<button type="button" class="cat-more" data-cat-more="${escapeAttr(category.id)}" aria-expanded="${expanded}" ${stencilQuery.trim() ? "hidden" : ""}>${escapeAttr(moreWords(category.name, blocks.length - SHOWN_TILES, expanded))}</button>`
+    : "";
   return `
-    <div class="cat ${open ? "" : "is-folded"}" data-cat="${escapeAttr(category.id)}" ${hits === 0 ? "hidden" : ""}>
+    <div class="cat ${open ? "" : "is-folded"} ${hasMore ? "has-more" : ""} ${expanded ? "is-expanded" : ""}" data-cat="${escapeAttr(category.id)}" ${hits === 0 ? "hidden" : ""}>
       <h3 class="cat-head" data-category="${escapeAttr(category.id)}">
         <button type="button" class="cat-fold" data-cat-fold="${escapeAttr(category.id)}" aria-expanded="${open}">
           <svg class="pp-chev" viewBox="0 0 12 12" aria-hidden="true"><path d="m3 4.5 3 3 3-3"/></svg><span>${escapeAttr(category.name)}</span>
         </button>${ip}<span class="cat-count num">${blocks.length}</span>
       </h3>
-      <div class="tiles" data-category-tiles="${escapeAttr(category.id)}">${blocks.map((block) => blockHtml(document, block, pendingBlockId, !matches(document, block, category))).join("")}</div>
+      <div class="tiles" data-category-tiles="${escapeAttr(category.id)}">${blocks.map((block) => blockHtml(document, block, pendingBlockId, !matches(document, block, category), !!top && !top.has(block.id))).join("")}</div>
+      ${more}
     </div>`;
 }
 
-function blockHtml(document: PlotDocument, block: Block, pendingBlockId: string | null, hidden = false): string {
+/** How many tiles a long group shows before "More cameras". */
+export const SHOWN_TILES = 6;
+
+/**
+ * The six tiles a long group shows: the Blocks this job uses most, then the
+ * stencil's order (Verkada first). The armed Block always shows. Null when
+ * the group is short enough to show whole.
+ */
+export function topBlockIds(document: Pick<PlotDocument, "devices">, blocks: readonly Block[], pendingBlockId: string | null): Set<string> | null {
+  if (blocks.length <= SHOWN_TILES + 1) return null;
+  const used = new Map<string, number>();
+  for (const device of document.devices) used.set(device.blockId, (used.get(device.blockId) ?? 0) + 1);
+  const ranked = blocks.map((block, index) => ({ id: block.id, index, count: used.get(block.id) ?? 0 })).sort((a, b) => b.count - a.count || a.index - b.index);
+  const top = new Set(ranked.slice(0, SHOWN_TILES).map((item) => item.id));
+  if (pendingBlockId && blocks.some((block) => block.id === pendingBlockId)) top.add(pendingBlockId);
+  return top;
+}
+
+/** "More cameras (7)" or "Fewer cameras". */
+export function moreWords(categoryName: string, hidden: number, expanded: boolean): string {
+  const name = categoryName.trim().toLowerCase() || "Blocks";
+  return expanded ? `Fewer ${name}` : `More ${name} (${hidden})`;
+}
+
+function blockHtml(document: PlotDocument, block: Block, pendingBlockId: string | null, hidden = false, extra = false): string {
   const pending = block.id === pendingBlockId ? "true" : "false";
   const ip = isIpBlock(document.stencil, block);
   const category = categoryOfBlock(document.stencil, block);
   const words = tileWords(document, block);
   const about = `${words.name} (${words.series}${category ? `, ${category.name}` : ""}${ip ? ", IP" : ""}). Drag onto the Viewport, or right-click to add an Unplaced Device`;
   return `
-    <button type="button" class="tile" draggable="true" data-block-id="${escapeAttr(block.id)}" data-block-name="${escapeAttr(block.name)}" aria-pressed="${pending}" aria-label="${escapeAttr(words.name)}" title="${escapeAttr(about)}" data-search="${escapeAttr(blockHaystack(document, block, words.name))}" ${hidden ? "hidden" : ""}>
+    <button type="button" class="tile${extra ? " is-more" : ""}" draggable="true" data-block-id="${escapeAttr(block.id)}" data-block-name="${escapeAttr(block.name)}" aria-pressed="${pending}" aria-label="${escapeAttr(words.name)}" title="${escapeAttr(about)}" data-search="${escapeAttr(blockHaystack(document, block, words.name))}" ${hidden ? "hidden" : ""}>
       <span class="tile-fig">${figureSvg(block.figure)}</span>
       <span class="tile-name">${escapeAttr(words.name)}</span>
       <span class="tile-series">${escapeAttr(words.series)}</span>
@@ -266,6 +300,21 @@ export function bindStencil(input: {
     });
   });
 
+  stencil.querySelectorAll<HTMLButtonElement>("[data-cat-more]").forEach((button) => {
+    button.addEventListener("click", () => {
+      const id = button.dataset.catMore;
+      const cat = button.closest(".cat");
+      if (!id || !cat) return;
+      const open = !expandedCategories.has(id);
+      if (open) expandedCategories.add(id);
+      else expandedCategories.delete(id);
+      cat.classList.toggle("is-expanded", open);
+      button.setAttribute("aria-expanded", String(open));
+      const name = cat.querySelector(".cat-fold span")?.textContent ?? "";
+      button.textContent = moreWords(name, cat.querySelectorAll(".tile.is-more").length, open);
+    });
+  });
+
   input.root.querySelectorAll<HTMLButtonElement>("[data-unplaced-block]").forEach((button) => {
     button.addEventListener("click", (event) => {
       event.stopPropagation();
@@ -354,6 +403,12 @@ function filterStencil(stencil: Element): void {
     cat.hidden = inCat === 0;
     const id = cat.getAttribute("data-cat");
     cat.classList.toggle("is-folded", !query && id !== null && foldedCategories.has(id));
+    // A search shows every hit, the long group's extra tiles too.
+    if (cat.classList.contains("has-more")) {
+      cat.classList.toggle("is-expanded", !!query || (id !== null && expandedCategories.has(id)));
+      const more = cat.querySelector<HTMLElement>("[data-cat-more]");
+      if (more) more.hidden = !!query;
+    }
     shown += inCat;
   });
   let none = stencil.querySelector<HTMLElement>("[data-stencil-none]");
