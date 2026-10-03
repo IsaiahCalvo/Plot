@@ -53,6 +53,8 @@ const ALL = [
   "setNorthArrow", "addGeneralNotes",
   // First use: a closet's tag on the plan.
   "placeClosetSpot",
+  // Bughunt 8 left: Move to Sheet.
+  "moveDevicesToSheet",
 ] as const satisfies readonly PlotAction["type"][];
 
 // A new PlotAction type that ALL lacks makes this line a type error: add the type to ALL.

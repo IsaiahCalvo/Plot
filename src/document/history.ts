@@ -259,6 +259,7 @@ const LABELS: Record<string, string | null> = {
   setDeviceTag: "Move tag",
   setDeviceRotation: "Turn Device",
   moveDevices: "Move Devices",
+  moveDevicesToSheet: "Move to Sheet",
   resizeBlockOnSheet: "Resize Block on this Sheet",
 
   // Shapes.
@@ -519,6 +520,11 @@ export function nameTheStep(label: string, action: PlotAction, before: PlotDocum
     const closet = action.closetId ? (before.closets ?? []).find((item) => item.id === action.closetId)?.name : null;
     if (names.length !== 1 || (action.closetId && !closet)) return label;
     return closet ? `Send ${names[0]} to ${closet}` : `Send ${names[0]} back to its floor's closet`;
+  }
+  if (action.type === "moveDevicesToSheet") {
+    const names = before.devices.filter((item) => action.deviceIds.includes(item.id)).map((item) => item.name);
+    const to = drawingNumber(action.sheetId);
+    return names.length === 1 ? `Move ${names[0]} to ${to}` : `Move ${names.length} Devices to ${to}`;
   }
   if (action.type === "deleteSheet") {
     return allSheets(before).some((sheet) => sheet.id === action.sheetId) ? `${label} ${drawingNumber(action.sheetId)}` : label;

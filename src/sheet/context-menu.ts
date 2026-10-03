@@ -18,6 +18,7 @@ import { deleteOpening } from "./wall-gestures.ts";
 import { keyText } from "../shell/keymap.ts";
 import { canClearVertices, vertexSpec, type VertexOp } from "../document/vertex-edit.ts";
 import { pickVertex } from "./grip-state.ts";
+import { moveToSheetRows } from "./move-to-sheet-ui.ts";
 
 /**
  * Rayon's right-click menu on the canvas (live study section 7), in Plot's
@@ -200,6 +201,8 @@ function pickRows(at: Point | null, deviceId: string | null, pick: readonly Pick
     // Visio's Assign to Layer, Rayon's Layer select: every Layer, the current one ticked.
     { kind: "sub", id: "move-layer", label: "Move to Layer", rows: (d?.document.layers ?? []).map((layer) =>
       item(`to-layer:${layer.id}`, layer.name, () => moveToLayer(pick, layer.id), { icon: layers.length === 1 && layers[0] === layer.id ? "check" : undefined, off: layers.length === 1 && layers[0] === layer.id })) },
+    // Bughunt 8: another floor's plan, the same Devices (tag, IP, cable), not a Cut and Paste copy.
+    ...(pick.some((p) => p.kind === "device") ? [{ kind: "sub" as const, id: "move-sheet", label: "Move to Sheet", rows: moveToSheetRows(pick) }] : []),
     rule,
     // Text rows only, like the rest of the menu (critique 3): no row carries an icon.
     item("zoom-selection", "Zoom to selection", zoomToSelection, { key: keyText("zoom-selection") }),

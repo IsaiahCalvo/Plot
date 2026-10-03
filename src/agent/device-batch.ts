@@ -1,0 +1,94 @@
+import { readFileSync } from "node:fs";
+import { ArgsError, type Args } from "./args.ts";
+
+/**
+ * `plot device add` in one step for many Devices (bughunt 8, left item 5): each `plot` command starts Node
+ * and reads the whole PLT, so a 63-Device job took 80 commands. Two batch forms, each one undo step:
+ * - several `--at`: one Device of the Block at each spot, with the same flags;
+ * - `--from devices.json` (or .csv, or `-` for JSON on stdin): one row per Device, each row's keys the
+ *   flags `device add` takes (block, sheet, at, floor, typical, location ...). A row leaves out a key to
+ *   take the command's own flag, so `--block C --from spots.csv` with an "at" column works.
+ * Each row comes back as the Args one `device add` reads.
+ */
+export function deviceAddRows(args: Args): Args[] {
+  const from = args.flags.get("from")?.at(-1);
+  const spots = args.flags.get("at") ?? [];
+  if (from === undefined) {
+    if (spots.length <= 1) return [args];
+    return spots.map((at) => withFlags(args, { at }));
+  }
+  if (from === "true") throw new ArgsError("Give --from a file: devices.json, devices.csv, or - for JSON on stdin");
+  const rows = readRows(from);
+  if (rows.length === 0) throw new ArgsError(`${from} has no Devices in it`);
+  const base: Args = { positional: args.positional, flags: new Map([...args.flags].filter(([name]) => name !== "from")) };
+  return rows.map((row, i) => {
+    const flags: Record<string, string> = {};
+    for (const [key, value] of Object.entries(row)) {
+      if (value === undefined || value === null || value === "") continue;
+      flags[key] = Array.isArray(value) ? value.join(",") : String(value);
+    }
+    if (flags.x !== undefined && flags.y !== undefined && flags.at === undefined) flags.at = `${flags.x},${flags.y}`;
+    delete flags.x;
+    delete flags.y;
+    if (!flags.block && !base.flags.has("block")) throw new ArgsError(`Row ${i + 1} of ${from} names no block`);
+    return withFlags(base, flags);
+  });
+}
+
+function withFlags(args: Args, set: Record<string, string>): Args {
+  const flags = new Map(args.flags);
+  for (const [name, value] of Object.entries(set)) flags.set(name, [value]);
+  return { positional: args.positional, flags };
+}
+
+type Row = Record<string, unknown>;
+
+function readRows(from: string): Row[] {
+  let text: string;
+  try {
+    text = readFileSync(from === "-" ? 0 : from, "utf8");
+  } catch {
+    throw new ArgsError(`There is no file ${from}`);
+  }
+  if (/\.(csv|tsv)$/i.test(from)) return csvRows(text, /\.tsv$/i.test(from) ? "\t" : ",");
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(text);
+  } catch {
+    throw new ArgsError(`${from} is not JSON. Give a list of Devices, like [{"block":"C","sheet":"B01","at":"12,8"}], or a .csv file`);
+  }
+  const list = Array.isArray(parsed) ? parsed : typeof parsed === "object" && parsed && Array.isArray((parsed as { devices?: unknown }).devices) ? (parsed as { devices: unknown[] }).devices : null;
+  if (!list || list.some((row) => typeof row !== "object" || row === null || Array.isArray(row))) {
+    throw new ArgsError(`${from} must hold a list of Devices, like [{"block":"C","sheet":"B01","at":"12,8"}]`);
+  }
+  return list as Row[];
+}
+
+/** A plain CSV: a header row of flag names, quoted cells allowed ("12,8"). */
+function csvRows(text: string, sep: string): Row[] {
+  const lines: string[][] = [];
+  let cell = "";
+  let row: string[] = [];
+  let quoted = false;
+  for (let i = 0; i < text.length; i += 1) {
+    const ch = text[i]!;
+    if (quoted) {
+      if (ch === '"' && text[i + 1] === '"') { cell += '"'; i += 1; }
+      else if (ch === '"') quoted = false;
+      else cell += ch;
+    } else if (ch === '"') quoted = true;
+    else if (ch === sep) { row.push(cell); cell = ""; }
+    else if (ch === "\n" || ch === "\r") {
+      if (ch === "\r" && text[i + 1] === "\n") i += 1;
+      row.push(cell); cell = "";
+      if (row.some((c) => c.trim() !== "")) lines.push(row);
+      row = [];
+    } else cell += ch;
+  }
+  row.push(cell);
+  if (row.some((c) => c.trim() !== "")) lines.push(row);
+  const [head, ...body] = lines;
+  if (!head) return [];
+  const names = head.map((name) => name.trim().replace(/^--/, ""));
+  return body.map((cells) => Object.fromEntries(names.map((name, i) => [name, (cells[i] ?? "").trim()])));
+}

@@ -1,3 +1,4 @@
+import { spawnSync } from "node:child_process";
 import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
@@ -10,7 +11,7 @@ import { FILE, JOB, useJob } from "./agent-cli-kit.ts";
 
 /** The five items bughunt 8 left (docs/ui/build-v4/BUGHUNT-8.md, "Left"). */
 
-const { ok, root } = useJob(async (cli) => {
+const { ok, fails, root } = useJob(async (cli) => {
   await cli.ok("closet", "add", JOB, "--floor", "1", "--room", "108");
 });
 
@@ -91,4 +92,75 @@ describe("a row added in Excel takes the job's own Block for its prefix", () => 
     const rows = await parsePatchingXlsx(writeXlsxSheet({ sheetName: PATCHING_TITLE, rows: [...patchingTableOf(now), ["C-1-09"]] }));
     expect(applyPatchingExcelOn({ document: now, rows }).report.added).toEqual([{ tag: "C-1-09", block: "C" }]);
   });
+});
+
+describe("Move to Sheet keeps the Device", () => {
+  it("moves C-1-01 to B02 with its id, tag, IP and switch port, in one undo step", async () => {
+    await ok("device", "add", JOB, "--block", "Switch", "--sheet", "B01", "--at", "30,4", "--closet", "MDF");
+    await ok("device", "add", JOB, "--block", "C", "--sheet", "B01", "--at", "6,3", "--ip", "10.1.1.30");
+    const was = doc().devices.find((d) => d.name === "C-1-01")!;
+    expect(was.patch.switch).toBe("SW-1-01");
+    const moved = await ok("device", "move", JOB, "C-1-01", "--sheet", "B02");
+    expect(moved.label).toBe("Move C-1-01 to B02");
+    const now = doc().devices.find((d) => d.id === was.id)!;
+    expect(now.placement).toMatchObject({ kind: "placed", sheetId: "B2", xIn: 6, yIn: 3 });
+    expect([now.name, now.patch.ip, now.patch.switch, now.patch.switchPort, now.cable]).toEqual([was.name, "10.1.1.30", "SW-1-01", was.patch.switchPort, was.cable]);
+    expect(doc().devices).toHaveLength(2);
+    await ok("undo", JOB);
+    expect(doc().devices.find((d) => d.id === was.id)!.placement).toMatchObject({ sheetId: "B1" });
+  });
+
+  it("takes --to for one Device, and refuses a Device already there", async () => {
+    await ok("device", "add", JOB, "--block", "C", "--sheet", "B01", "--at", "6,3");
+    await ok("device", "move", JOB, "C-1-01", "--sheet", "B02", "--to", "12,8");
+    expect(doc().devices[0]!.placement).toMatchObject({ sheetId: "B2", xIn: 12, yIn: 8 });
+    expect((await fails("device", "move", JOB, "C-1-01", "--sheet", "B02")).error).toContain("already on");
+  });
+});
+
+describe("plot device add takes many Devices in one step", () => {
+  it("drops one Device at each --at, as one undo step", async () => {
+    const made = await ok("device", "add", JOB, "--block", "C", "--sheet", "B01", "--at", "6,3", "--at", "9,3", "--at", "12,3", "--location", "Hall");
+    expect(made.label).toBe("Place 3 Devices");
+    expect(doc().devices.map((d) => d.name)).toEqual(["C-1-01", "C-1-02", "C-1-03"]);
+    await ok("undo", JOB);
+    expect(doc().devices).toHaveLength(0);
+  });
+
+  it("reads a JSON list and a CSV file, each row with its own flags", async () => {
+    const json = path.join(root(), "devices.json");
+    writeFileSync(json, JSON.stringify([
+      { block: "C", sheet: "B01", at: "6,3", ip: "10.1.1.40" },
+      { block: "CD53", sheet: "B02", at: [8, 4], location: "Gym" },
+      { block: "WAP", sheet: "B01", x: 10, y: 5 },
+    ]));
+    await ok("device", "add", JOB, "--from", json);
+    expect(doc().devices.map((d) => d.name)).toEqual(["C-1-01", "C-2-01", "WAP-1-01"]);
+    expect(doc().devices[0]!.patch.ip).toBe("10.1.1.40");
+    const csv = path.join(root(), "spots.csv");
+    writeFileSync(csv, 'at,location\n"14,3",Lobby\n"16,3",\n');
+    const made = await ok("device", "add", JOB, "--block", "C", "--sheet", "B01", "--from", csv);
+    expect(made.label).toBe("Place 2 Devices");
+    expect(doc().devices.map((d) => d.name)).toEqual(["C-1-01", "C-2-01", "WAP-1-01", "C-1-02", "C-1-03"]);
+  });
+
+  it("writes nothing when one row is wrong", async () => {
+    const json = path.join(root(), "bad.json");
+    writeFileSync(json, JSON.stringify([{ block: "C", sheet: "B01", at: "6,3" }, { block: "Nope", sheet: "B01", at: "7,3" }]));
+    const reply = await fails("device", "add", JOB, "--from", json);
+    expect(reply.error).toMatch(/Nope/);
+    expect(doc().devices).toHaveLength(0);
+  });
+});
+
+describe("plot starts from its stripped-TypeScript cache", () => {
+  it("answers the same with and without the cache, and writes nothing to stderr", () => {
+    const run = (cache: string) =>
+      spawnSync(process.execPath, [path.join(import.meta.dirname, "..", "bin", "plot.mjs"), "--root", root(), "device", "list", JOB], { encoding: "utf8", env: { ...process.env, PLOT_TS_CACHE: cache } });
+    const cached = run("1");
+    const plain = run("0");
+    expect(cached.status).toBe(0);
+    expect(cached.stderr).toBe("");
+    expect(cached.stdout).toBe(plain.stdout);
+  }, 60000);
 });

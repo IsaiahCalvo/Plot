@@ -1,4 +1,5 @@
 import { applyLinkAction, isLinkAction, LinkError, linksStep, parseLinkLists, type CableRun, type Closet, type Equipment, type FloorRule, type LinkAction } from "./links/index.ts";
+import { moveDevicesToSheetOn } from "./move-to-sheet.ts";
 import { applyEditVerb, type EditVerb } from "./edit-verbs.ts";
 import { parseUnderlayDisplay, withUnderlayDisplay, type UnderlayDisplay } from "./underlay-display.ts";
 import { parseUnderlayTrace, withShapeFill, withUnderlayTrace, type UnderlayTracePatch } from "./trace.ts";
@@ -547,6 +548,8 @@ export type PlotAction =
   | { readonly type: "setDeviceTag"; readonly deviceIds: readonly string[]; readonly at: { readonly dxIn: number; readonly dyIn: number } | null }
   | { readonly type: "setDeviceRotation"; readonly deviceIds: readonly string[]; readonly rotationDeg: number }
   | { readonly type: "moveDevices"; readonly sheetId: string; readonly deviceIds: readonly string[]; readonly dxIn: number; readonly dyIn: number; readonly pathwayIds?: readonly string[] }
+  /** Move to Sheet: the same Devices (id, tag, IP, cable, landing) onto another plan Sheet, one undo step (move-to-sheet.ts). */
+  | { readonly type: "moveDevicesToSheet"; readonly sheetId: string; readonly deviceIds: readonly string[]; readonly at?: { readonly xIn: number; readonly yIn: number } }
   | { readonly type: "resizeBlockOnSheet"; readonly sheetId: string; readonly blockId: string; readonly widthIn: number; readonly heightIn: number }
   | { readonly type: "resizeSheetByRatio"; readonly sheetId: string; readonly ratio: number }
   | { readonly type: "renameLayer"; readonly layerId: string; readonly name: string }
@@ -1839,6 +1842,7 @@ function holdModeFor(action: PlotAction): { sheetId: string; mode: HoldMode } | 
       return HELD_VERBS.has(action.edit.verb) ? { sheetId: action.sheetId, mode: "together" } : null;
     case "dropDevice":
     case "placeUnplacedDevice":
+    case "moveDevicesToSheet":
     case "addMarker":
     case "placeSymbol":
     case "resizeBlockOnSheet":
@@ -2743,6 +2747,16 @@ function applyActionCore(input: {
     case "duplicateMarker":
     case "deleteRevisionRow":
       return withSheetSelection(document, action.sheetId, input.now, (sheet) => ({ sheet: applyManageSheetAction(sheet, action) }));
+    case "moveDevicesToSheet": {
+      const sheet = requireSheet(document, action.sheetId);
+      if (isPatchingSheet(sheet) || sheet.kind === "detail" || isSetScheduleSheet(sheet)) {
+        throw new PlotDocumentError("Move Devices to a plan Sheet, not a schedule or detail Sheet");
+      }
+      const devices = wrapDeviceError(() =>
+        moveDevicesToSheetOn({ stencil: document.stencil, devices: document.devices, sheet, deviceIds: action.deviceIds, at: action.at, symbolSizeIn: projectSymbolSizeIn(document) }),
+      );
+      return withDevices(document, devices, input.now);
+    }
     case "placeUnplacedDevice": {
       const sheet = requireSheet(document, action.sheetId);
       if (isPatchingSheet(sheet) || sheet.kind === "detail") {

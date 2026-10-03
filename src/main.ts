@@ -1,4 +1,6 @@
 import { onPlanTextRead, usePdfjs, type PdfjsLike } from "./document/plan-text-read.ts";
+import { openMenuAt } from "./sheet/context-menu-bind.ts";
+import { canMoveToSheet, moveToSheetRows } from "./sheet/move-to-sheet-ui.ts";
 import { newProjectDocument } from "./document/new-project.ts";
 import { bindScrollAreas } from "./shell/scroll-area.ts";
 import { bindModalTraps, modalShown } from "./shell/modal-trap.ts";
@@ -5081,6 +5083,18 @@ function provideSlots(): void {
       render();
     },
     enabled: () => Boolean(selectedSheet()),
+  });
+  registerCommand({
+    id: "move-to-sheet",
+    label: "Move to Sheet…",
+    icon: "move",
+    words: "floor plan another sheet send device keep tag ip",
+    run: () => {
+      // The same list as the right-click menu's, under the command bar.
+      const box = document.querySelector<HTMLElement>("[data-viewport], .desk-canvas")?.getBoundingClientRect();
+      openMenuAt(box ? box.left + box.width / 2 - 90 : 400, box ? box.top + 60 : 120, moveToSheetRows(), false);
+    },
+    enabled: () => canMoveToSheet(),
   });
   registerCommand({
     id: "rename",

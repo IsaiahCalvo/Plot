@@ -59,13 +59,21 @@ Names the first-wave commands take: a closet by its name (`MDF`, `"IDF 2"`, or `
 - If Isaiah has an edit waiting to save, his save stops and asks (keep his as a copy, or load the saved job). Nothing is written over.
 - `plot undo` refuses once the desk has saved over a command-line step; undo it in the desk instead.
 
+## Speed
+
+Each `plot` command starts Node and reads the whole PLT. `bin/plot.mjs` keeps Plot's TypeScript with its types stripped in the system temp folder (`plot-ts-cache-<node version>`), so a command takes about 0.7 s, not 1.8 s; the first run after an edit strips that file again (`PLOT_TS_CACHE=0` turns it off). Build a job in few commands: `device add` takes several `--at`, or `--from` a JSON list or CSV file, as one undo step, and `plot act` takes several actions in one step.
+
 ## Recipes
 
 ```sh
 plot job new "Maple School" --name "Maple Street School" --systems "Access Control and Video Surveillance" --job-number 24-118   # A01-A03 front Sheets and B01, as the desk's New Project; --systems and --job-number are optional, as in its dialog
 plot sheet add "Maple School" --section B --name "Second Floor" --floor 2
 plot device add "Maple School" --block C --sheet B01 --at 12,8 --location Lobby --model CD43   # gets N1 and A1 from its Block
+plot device add "Maple School" --block C --sheet B01 --at 6,3 --at 9,3 --at 12,3 --location Hall   # three cameras, one undo step
+plot device add "Maple School" --from devices.json        # many Devices, one step: [{"block":"C","sheet":"B01","at":"12,8","location":"Lobby"}, ...]
+plot device add "Maple School" --block C --sheet B01 --from spots.csv   # CSV: a header of flag names (at,location,ip ...); a column left out takes the command's flag
 plot device move "Maple School" C-1-01 --by 2,0
+plot device move "Maple School" C-1-05 --sheet B03         # Move to Sheet: same Device on another floor plan, keeps tag, IP, MAC, cable and landing
 plot device set "Maple School" C-1-01 --ip 10.0.0.21 --switch IDF1-SW1 --switchPort 14
 plot typical new "Maple School" --from-library A1
 plot device set "Maple School" CR-1-01 --typical A1 --cable L

@@ -11,6 +11,8 @@ import { libraryCopySteps } from "./library.ts";
 import { typicalCode } from "../document/typicals.ts";
 import { libraryCodeOf } from "../document/typical-numbers.ts";
 import { verkadaModelHint } from "../document/model-hint.ts";
+import { deviceAddRows } from "./device-batch.ts";
+import type { Step } from "./session.ts";
 
 /**
  * After --model: a camera whose Model names a Verkada camera of another Block
@@ -74,25 +76,36 @@ export function jobTypicalCode(document: Pick<PlotDocument, "typicals">, text: s
 
 const FIELD_HELP = `--description, --location, --model, --mountHeight, --door, --hardware, --panel ACP-1, --zone (a paging zone), --fireRelease, --surface, --ceilingType, --wallType, --exitSupply, --closet "IDF 1"|none, --tag, --typical A1 (prints that Typical on its detail Sheet, like L01, and adds that Sheet when needed; a library code the job lacks, like A7, comes in from the EDC library), --cable "2xA1", and the Patching fields --switch --switchPort --patchPanelPort --vlan --ip --subnetMask --gateway --mac`;
 
+/** One `device add` row as steps that read the job as it stands then, so a batch's rows see each other. */
+function addOneSteps(root: string, args: Args): Step[] {
+  let before = new Set<string>();
+  return [
+    (doc) => libraryCopySteps(root, doc, flag(args, "typical")),
+    (doc) => {
+      const block = findBlockRef(doc, need(args, "block", "the Block to drop, see plot block list"));
+      const sheet = flag(args, "sheet");
+      before = new Set(doc.devices.map((d) => d.id));
+      return [sheet
+        ? { type: "dropDevice", sheetId: findSheetRef(doc, sheet).id, blockId: block.id, ...xy(parsePairArg(args, "at", "the spot, like 10,8")) }
+        : { type: "createUnplacedDevice", blockId: block.id, buildingFloor: num(args, "floor") }];
+    },
+    (next) => {
+      const made = next.devices.find((d) => !before.has(d.id));
+      return made ? [...fieldActions(next, made.id, args), ...homeClosetActions(next, [made.id], args)] : [];
+    },
+  ];
+}
+
 export const DEVICE_COMMANDS: Command[] = [
   { name: "device list", usage: "plot device list <job> [--sheet B01]", summary: "Every Device: tag, Block, Sheet and spot, Typical, cable, Schedule and Patching facts.", run: (ctx, args) => read(ctx, args, (doc) => deviceList(doc, flag(args, "sheet") ? findSheetRef(doc, flag(args, "sheet")!).id : undefined)) },
   {
     name: "device add",
-    usage: `plot device add <job> --block <name> [--sheet B01 --at x,y] [--floor 2] [${FIELD_HELP}]`,
-    summary: "Drop a Device of a Block on a Sheet at a spot (Viewport inches), or onto the Schedule only (no --sheet).",
-    run: (ctx, args) =>
-      write(ctx, args, (doc) => {
-        const block = findBlockRef(doc, need(args, "block", "the Block to drop, see plot block list"));
-        const sheet = flag(args, "sheet");
-        const before = new Set(doc.devices.map((d) => d.id));
-        const first: PlotAction = sheet
-          ? { type: "dropDevice", sheetId: findSheetRef(doc, sheet).id, blockId: block.id, ...xy(parsePairArg(args, "at", "the spot, like 10,8")) }
-          : { type: "createUnplacedDevice", blockId: block.id, buildingFloor: num(args, "floor") };
-        return [...libraryCopySteps(ctx.root, doc, flag(args, "typical")), first, (next: PlotDocument) => {
-          const made = next.devices.find((d) => !before.has(d.id));
-          return made ? [...fieldActions(next, made.id, args), ...homeClosetActions(next, [made.id], args)] : [];
-        }];
-      }),
+    usage: `plot device add <job> --block <name> [--sheet B01 --at x,y [--at x,y ...]] [--floor 2] [${FIELD_HELP}]  |  plot device add <job> --from devices.json|devices.csv|-`,
+    summary: "Drop a Device of a Block on a Sheet at a spot (Viewport inches), or onto the Schedule only (no --sheet). Many at once, as one undo step: give --at more than once (one Device at each spot, same flags), or --from a JSON list or CSV file whose rows hold the same flags (block, sheet, at, location, typical ...).",
+    run: (ctx, args) => {
+      const rows = deviceAddRows(args);
+      return write(ctx, args, () => rows.flatMap((row) => addOneSteps(ctx.root, row)), rows.length > 1 ? `Place ${rows.length} Devices` : undefined);
+    },
   },
   {
     name: "device set",
@@ -110,12 +123,18 @@ export const DEVICE_COMMANDS: Command[] = [
   },
   {
     name: "device move",
-    usage: "plot device move <job> <device...> (--by dx,dy | --to x,y) [--sheet B01 to place an unplaced Device]",
-    summary: "Move Devices by an offset, or one Device to a spot. Viewport inches; y grows down.",
+    usage: "plot device move <job> <device...> (--by dx,dy | --to x,y | --sheet B03 [--to x,y])",
+    summary: "Move Devices by an offset, or one Device to a spot (Viewport inches; y grows down). --sheet moves placed Devices to another plan Sheet, as Move to Sheet does: each keeps its tag, IP, MAC, cable and landing, at the same spot unless --to; one undo step. --sheet with --to also places an unplaced Device.",
     run: (ctx, args) =>
       write(ctx, args, (doc) => {
         const devices = deviceRefs(args).map((ref) => findDeviceRef(doc, ref));
         const to = flag(args, "to");
+        const target = flag(args, "sheet");
+        if (target !== undefined && flag(args, "by") === undefined && devices.some((d) => d.placement.kind === "placed")) {
+          const sheet = findSheetRef(doc, target);
+          const at = to === undefined ? undefined : parsePairArg(args, "to", "the spot");
+          return [{ type: "moveDevicesToSheet", sheetId: sheet.id, deviceIds: devices.map((d) => d.id), ...(at ? { at: { xIn: at.x, yIn: at.y } } : {}) }];
+        }
         if (to !== undefined) {
           if (devices.length !== 1) throw new Error("--to moves one Device; use --by for several");
           const device = devices[0]!;
