@@ -87,6 +87,8 @@ export function insideWords(contents: readonly string[]): string {
     const note = (m[2] ?? "").trim();
     if (!note) return what;
     if (/^by others$/i.test(note)) return `${what} by others`;
+    const by = /^by\s+(.+)$/i.exec(note);
+    if (by) return `${what} by ${by[1]}`;
     return what === "Patch panel" ? `Patch panel on ${note} cable` : `${what}, ${note}`;
   });
   return words.length ? `The riser shows: ${words.join("; ")}.` : "";

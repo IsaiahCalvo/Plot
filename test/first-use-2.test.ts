@@ -47,13 +47,15 @@ describe("one setting says who furnishes a closet's switch", () => {
     expect(bomSwitch(doc)).toMatch(/\(by others\)/);
   });
 
-  it("choosing By EDC in the closet card rewrites the riser's words, and G02 and the parts list follow", () => {
+  it("choosing By EDC in the closet card rewrites the riser's words, and G02 and the parts list follow", async () => {
     let doc = job();
     doc = act(doc, landAllPlans(doc)[0]!.action as PlotAction);
     const id = mdf(doc).id;
     doc = act(doc, { type: "setClosetSetting", closetKey: id, network: "edc" } as PlotAction);
     expect(mdf(doc).contents).toEqual(["PP (C6)", "SW (By EDC)"]);
     expect(closetPlanOf(doc).closets[0]!.contents).toEqual(["PP (C6)", "SW (By EDC)"]);
+    const { insideWords } = await import("../src/sheet/closets-pane.ts");
+    expect(insideWords(mdf(doc).contents!)).toBe("The riser shows: Patch panel on C6 cable; Switch by EDC.");
     expect(g02Others(doc)).toBe(false);
     expect(bomSwitch(doc)).toMatch(/^Network Switch/);
     expect(bomSwitch(doc)).not.toMatch(/by others/);
