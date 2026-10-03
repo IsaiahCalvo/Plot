@@ -6,6 +6,7 @@ import { accessDoors } from "./access.ts";
 import { panelJob, type PanelHost } from "../panel-layout/index.ts";
 import type { Product } from "../panel-layout/catalog.ts";
 import { closetsOf, equipmentOf } from "../links/types.ts";
+import { closetSwitchByOthers, type NetworkHost } from "../closet-network.ts";
 import { blockOf, categoryNameOf, typicalOf, type SetGroup, type SetRow, type SetScheduleHost, type SetTable } from "./table.ts";
 
 /**
@@ -173,11 +174,14 @@ function headEndGroup(host: SetScheduleHost): SetGroup {
     for (const other of build.others) add("Part", other, tag, id);
   }
   const words: Record<string, string> = { switch: "Network Switch", patchPanel: "Patch Panel", power: "Power Supply", amplifier: "Amplifier", other: "Equipment" };
+  // A closet's switch follows the closet's one "by others" setting (closet-network.ts), as G02 and the riser do.
+  const othersOf = (record: { kind: string; closetId: string | null; byOthers?: boolean }): boolean =>
+    record.kind === "switch" && record.closetId ? closetSwitchByOthers(host as NetworkHost, record.closetId) : !!record.byOthers;
   for (const record of equipmentOf(host)) {
     if (record.deviceId || record.kind === "panel" || record.typed) continue;
     const ports = record.portCount ? `, ${record.portCount} ports` : "";
     const closet = closetsOf(host).find((item) => item.id === record.closetId)?.name;
-    add(record.name || (words[record.kind] ?? "Equipment"), { maker: record.maker ?? "", model: record.model ?? "", description: `${words[record.kind] ?? "Equipment"}${ports}${record.byOthers ? " (by others)" : ""}` }, closet ? `${record.name} in ${closet}` : record.name);
+    add(record.name || (words[record.kind] ?? "Equipment"), { maker: record.maker ?? "", model: record.model ?? "", description: `${words[record.kind] ?? "Equipment"}${ports}${othersOf(record) ? " (by others)" : ""}` }, closet ? `${record.name} in ${closet}` : record.name);
   }
   const rows = [...items.values()].map((entry): SetRow => ({
     deviceIds: [...entry.ids],

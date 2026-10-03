@@ -4,6 +4,7 @@ import type { CableType } from "../cable-types.ts";
 import type { Typical } from "../typicals.ts";
 import { closetsOf as modelClosetsOf, type Closet as ModelCloset, type Equipment as ModelEquipment, type FloorRule } from "../links/types.ts";
 import { deviceHome, type HomeHost } from "../closet-homes.ts";
+import { closetNetworkBy } from "../closet-network.ts";
 
 /**
  * Closets (riser decision 3): the rooms that hold head-end gear, found from
@@ -161,7 +162,8 @@ export function closetsOf(host: WallFieldHost): Closet[] {
   const zones = zoneRoomsOf(host);
   const settings = host.closetSettings ?? [];
   const fromModel = modelDrafts(host, zones);
-  if (fromModel) return fromModel.map((d) => ({ ...d, setting: settings.find((s) => s.key === d.key) ?? { key: d.key } }));
+  // Who furnishes the network gear is one setting with the riser's "SW (By Others)" (closet-network.ts).
+  if (fromModel) return fromModel.map((d) => ({ ...d, setting: { ...(settings.find((s) => s.key === d.key) ?? { key: d.key }), network: closetNetworkBy(host, d.key) } }));
   const drafts: Draft[] = [];
   for (const device of host.devices.filter((d) => isHeadEnd(host.stencil, d)).sort(byTag)) {
     const room = roomOf(device, zones);

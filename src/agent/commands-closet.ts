@@ -1,5 +1,6 @@
 import type { PlotAction, PlotDocument } from "../document/model.ts";
 import { closetPlanOf } from "../document/closets.ts";
+import { closetNetworkBy } from "../document/closet-network.ts";
 import { deviceHome, type HomeHost } from "../document/closet-homes.ts";
 import type { Closet } from "../document/links/types.ts";
 import type { NetworkBy, WallKind } from "../document/wall-fields/closets.ts";
@@ -36,7 +37,7 @@ export function closetList(document: PlotDocument) {
       main: plan.mainId === closet.id,
       devices: homed.get(closet.id) ?? 0,
       wall: settings.get(closet.id)?.wall ?? "new",
-      network: settings.get(closet.id)?.network ?? "edc",
+      network: closetNetworkBy(document, closet.id),
     })),
     floorRules: plan.floorRules.map((rule) => ({ floor: rule.buildingFloor, building: rule.building, closet: byId.get(rule.closetId) ? closetName(byId.get(rule.closetId)!) : rule.closetId })),
   };

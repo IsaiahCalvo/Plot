@@ -1,6 +1,7 @@
 import { deviceHome, type HomeHost } from "./closet-homes.ts";
 import { closetLabel, closetPlanOf, type ClosetSource } from "./closets.ts";
 import type { Device } from "./device.ts";
+import { switchByOfContents } from "./closet-network.ts";
 import type { Sheet } from "./sheet.ts";
 
 /**
@@ -17,7 +18,8 @@ export type PatchingGroupHost = ClosetSource & {
 
 export const NO_CLOSET_HEADING = "No closet";
 
-export type PatchingGroup<D> = { readonly heading: string; readonly devices: readonly D[] };
+/** heading prints across the table; closet is the closet's own name for the Closet column ("MDF (120)"). */
+export type PatchingGroup<D> = { readonly heading: string; readonly closet?: string; readonly devices: readonly D[] };
 
 /** Groups in print order, or null when the job has one closet or none (no headings then). */
 export function patchingClosetGroups<D extends Device>(host: PatchingGroupHost, devices: readonly D[]): PatchingGroup<D>[] | null {
@@ -34,7 +36,9 @@ export function patchingClosetGroups<D extends Device>(host: PatchingGroupHost, 
   }
   const groups: PatchingGroup<D>[] = order.flatMap((closet) => {
     const list = byCloset.get(closet.id) ?? [];
-    return list.length > 0 ? [{ heading: closetLabel(closet), devices: list }] : [];
+    // "MDF (120), switch by others": the closet's one "by others" setting (closet-network.ts) reaches the schedule.
+    const others = switchByOfContents(closet.contents) === "others";
+    return list.length > 0 ? [{ heading: others ? `${closetLabel(closet)}, switch by others` : closetLabel(closet), closet: closetLabel(closet), devices: list }] : [];
   });
   if (homeless.length > 0) groups.push({ heading: NO_CLOSET_HEADING, devices: homeless });
   return groups;

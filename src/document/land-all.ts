@@ -2,6 +2,7 @@ import { findBlock, type Device } from "./device.ts";
 import { closetsOf, equipmentOf, homeClosetOf, isDataCode, runsOf, type CableRun, type Closet, type Equipment, type LinkAction } from "./links/index.ts";
 import type { LandTarget } from "./links/actions.ts";
 import type { PlotDocument } from "./model.ts";
+import { closetSwitchByOthers } from "./closet-network.ts";
 
 /**
  * "Land all on SW-1-01" (first-use ruling 2026-10-03): every data cable homed
@@ -10,7 +11,7 @@ import type { PlotDocument } from "./model.ts";
  * free port by itself, when its closet already has a switch.
  */
 
-export type LandHost = Pick<PlotDocument, "devices" | "stencil" | "cableTypes" | "closets" | "equipment" | "cableRuns" | "riser" | "sections">;
+export type LandHost = Pick<PlotDocument, "devices" | "stencil" | "cableTypes" | "closets" | "equipment" | "cableRuns" | "riser" | "sections" | "closetSettings">;
 
 /** The switch a closet's cables land on: closet equipment first, else a Switch Device homed there. */
 export type ClosetSwitch =
@@ -36,9 +37,9 @@ export function newSwitchName(closet: Closet): string {
   return `SW-${closet.name.trim() || "1"}`;
 }
 
-/** The closet's words say the switch is by others: "SW (By Others)". */
-function switchByOthers(closet: Closet): boolean {
-  return (closet.contents ?? []).some((item) => /^\s*SW\b/i.test(item) && /by others/i.test(item));
+/** The closet's switch is by others: the closet card's choice, one setting with its "SW (By Others)" words. */
+function switchByOthers(host: LandHost, closet: Closet): boolean {
+  return closetSwitchByOthers(host, closet.id);
 }
 
 function isDataRun(host: LandHost, run: CableRun): boolean {
@@ -89,7 +90,7 @@ export function landAllPlan(host: LandHost, closet: Closet): LandAllPlan | null 
     ? { equipmentId: sw.equipment.id }
     : sw?.kind === "device"
       ? { deviceId: sw.device.id, closetId: closet.id }
-      : { newSwitch: { name: newSwitchName(closet), closetId: closet.id, ...(switchByOthers(closet) ? { byOthers: true } : {}) } };
+      : { newSwitch: { name: newSwitchName(closet), closetId: closet.id, ...(switchByOthers(host, closet) ? { byOthers: true } : {}) } };
   const lands = ports.map((port, index) => ({ runId: runs[index]!.id, port }));
   return { closet, switchName: sw?.name ?? newSwitchName(closet), isNew: !sw, count: lands.length, action: { type: "landRuns", on, lands } };
 }

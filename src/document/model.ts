@@ -252,6 +252,7 @@ import { withWallFieldSheets } from "./wall-fields/sheets.ts";
 import { applyClosetAction, ClosetError, isClosetAction, prepareClosetLinkAction, riserInStep, type ClosetAction } from "./closet-actions.ts";
 import type { RiserData } from "./closets.ts";
 import { parseRiserData } from "./closet-parse.ts";
+import { syncContentsToSetting, syncSettingToContents } from "./closet-network.ts";
 import { withRiserSheets } from "./riser/riser-sheets.ts";
 import { isSetScheduleKind, type SetScheduleKind } from "./set-schedules/index.ts";
 import { isSetScheduleSheet, setSchedulesOnSheets, withSetScheduleSheets } from "./set-schedules/sheets.ts";
@@ -1845,7 +1846,10 @@ function applyActionCore(input: {
   if (isLinkAction(action)) {
     try {
       const changed = applyLinkAction(document, prepareClosetLinkAction(document, action));
-      return Object.keys(changed).length === 0 ? document : { ...document, ...changed, project: { ...document.project, updatedAt: nowIso(input.now) } };
+      if (Object.keys(changed).length === 0) return document;
+      const merged = { ...document, ...changed, project: { ...document.project, updatedAt: nowIso(input.now) } };
+      // The Inside words and the closet card's "by others" are one setting (closet-network.ts).
+      return action.type === "editCloset" && action.patch.contents !== undefined ? syncSettingToContents(merged, action.closetId) : merged;
     } catch (error) {
       throw new PlotDocumentError(error instanceof LinkError || error instanceof ClosetError ? error.message : "That link edit could not be made");
     }
@@ -1860,7 +1864,8 @@ function applyActionCore(input: {
     }
   }
   if (isClosetSettingAction(action)) {
-    return { ...document, closetSettings: applyClosetSettingAction(document.closetSettings, action), project: { ...document.project, updatedAt: nowIso(input.now) } };
+    const next = { ...document, closetSettings: applyClosetSettingAction(document.closetSettings, action), project: { ...document.project, updatedAt: nowIso(input.now) } };
+    return action.network ? syncContentsToSetting(next, action.closetKey) : next;
   }
   if (isClosetAction(action)) {
     try {

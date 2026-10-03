@@ -297,7 +297,7 @@ export function ipDevicesOf(document: PatchingRowsHost): Device[] {
   return patchingDeviceGroups(document).flatMap((group) => group.devices);
 }
 
-function patchingDeviceGroups(document: PatchingRowsHost): { heading: string; devices: readonly Device[] }[] {
+function patchingDeviceGroups(document: PatchingRowsHost): { heading: string; closet?: string; devices: readonly Device[] }[] {
   const sorted = sortedIpDevices(document);
   return patchingClosetGroups(document, sorted) ?? [{ heading: "", devices: sorted }];
 }
@@ -324,14 +324,14 @@ function rowViewOf(device: Device, closet: string): PatchingRowView {
 }
 
 export function patchingRowsOf(document: PatchingRowsHost): PatchingRowView[] {
-  return patchingDeviceGroups(document).flatMap((group) => group.devices.map((device) => rowViewOf(device, group.heading)));
+  return patchingDeviceGroups(document).flatMap((group) => group.devices.map((device) => rowViewOf(device, group.closet ?? group.heading)));
 }
 
 /** Every printed line: each closet's heading then its rows, or just the rows with one closet or none. */
 export function patchingLinesOf(document: PatchingRowsHost): PatchingLine[] {
   return patchingDeviceGroups(document).flatMap((group) => [
     ...(group.heading ? [{ kind: "band" as const, heading: group.heading }] : []),
-    ...group.devices.map((device) => ({ kind: "row" as const, row: rowViewOf(device, group.heading) })),
+    ...group.devices.map((device) => ({ kind: "row" as const, row: rowViewOf(device, group.closet ?? group.heading) })),
   ]);
 }
 

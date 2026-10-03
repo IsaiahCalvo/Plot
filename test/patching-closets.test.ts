@@ -31,7 +31,7 @@ const patchingSheets = (doc: PlotDocument) => allSheets(doc).filter(isPatchingSh
 
 describe("the Patching Schedule on a job with two closets", () => {
   it("groups rows under each home closet, the main closet first", () => {
-    expect(shape(twoClosets())).toEqual(["# MDF (1-03)", "C-1-01", "C-1-02", "# IDF 2", "C-2-01", "C-2-02"]);
+    expect(shape(twoClosets())).toEqual(["# MDF (1-03), switch by others", "C-1-01", "C-1-02", "# IDF 2, switch by others", "C-2-01", "C-2-02"]);
     expect(patchingRowsOf(twoClosets()).map((row) => row.closet)).toEqual(["MDF (1-03)", "MDF (1-03)", "IDF 2", "IDF 2"]);
   });
 
@@ -39,7 +39,7 @@ describe("the Patching Schedule on a job with two closets", () => {
     let doc = twoClosets();
     const cam = doc.devices.find((device) => device.name === "C-2-01")!;
     doc = act(doc, { type: "setHomeCloset", deviceIds: [cam.id], closetId: "mdf" });
-    expect(shape(doc)).toEqual(["# MDF (1-03)", "C-1-01", "C-1-02", "C-2-01", "# IDF 2", "C-2-02"]);
+    expect(shape(doc)).toEqual(["# MDF (1-03), switch by others", "C-1-01", "C-1-02", "C-2-01", "# IDF 2, switch by others", "C-2-02"]);
   });
 
   it("is unchanged with one closet or none", () => {
@@ -54,7 +54,7 @@ describe("the Patching Schedule on a job with two closets", () => {
   it("writes each heading on its own row in Excel, and reads the file back without them", async () => {
     const doc = twoClosets();
     const lines = serializePatchingTsv(doc).trimEnd().split(/\r?\n/).map((line) => line.split("\t")[0]);
-    expect(lines).toEqual(["Tag", "MDF (1-03)", "C-1-01", "C-1-02", "IDF 2", "C-2-01", "C-2-02"]);
+    expect(lines).toEqual(["Tag", "MDF (1-03), switch by others", "C-1-01", "C-1-02", "IDF 2, switch by others", "C-2-01", "C-2-02"]);
     expect(parsePatchingTsv(serializePatchingTsv(doc)).map((row) => row.tag)).toEqual(["C-1-01", "C-1-02", "C-2-01", "C-2-02"]);
     const read = await parsePatchingXlsx(serializePatchingXlsx(doc));
     expect(read.map((row) => row.tag)).toEqual(["C-1-01", "C-1-02", "C-2-01", "C-2-02"]);
@@ -71,12 +71,12 @@ describe("the Patching Schedule on a job with two closets", () => {
     const sheet = patchingSheets(doc)[0]!;
     const svg = renderPatchingTableSvg({ document: doc, sheet });
     const bands = [...svg.matchAll(/class="patching-band"[^>]*>([^<]*)</g)].map((match) => match[1]);
-    expect(bands).toEqual(["MDF (1-03)", "IDF 2"]);
+    expect(bands).toEqual(["MDF (1-03), switch by others", "IDF 2, switch by others"]);
     expect(svg.indexOf("MDF (1-03)")).toBeLessThan(svg.indexOf("C-1-01"));
-    expect(svg.indexOf("C-1-02")).toBeLessThan(svg.indexOf(">IDF 2<"));
+    expect(svg.indexOf("C-1-02")).toBeLessThan(svg.indexOf(">IDF 2, switch by others<"));
     const raw = Buffer.from(await renderIssuePdf(doc)).toString("latin1");
-    expect(raw).toContain("(MDF \\(1-03\\)) Tj");
-    expect(raw).toContain("(IDF 2) Tj");
+    expect(raw).toContain("(MDF \\(1-03\\), switch by others) Tj");
+    expect(raw).toContain("(IDF 2, switch by others) Tj");
   });
 
   it("repeats a closet's heading on the next Sheet and counts headings as lines", () => {

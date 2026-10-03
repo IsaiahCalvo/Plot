@@ -1,4 +1,5 @@
 import type { CableItem } from "./device-links.ts";
+import { closetContentsOf } from "./closet-network.ts";
 import type { Device } from "./device.ts";
 import type { Closet as LinkCloset, FloorRule as LinkFloorRule } from "./links/types.ts";
 
@@ -91,6 +92,8 @@ export type ClosetSource = {
   readonly closetFloorRules?: readonly LinkFloorRule[];
   readonly riser?: RiserData;
   readonly devices?: readonly Pick<Device, "id" | "homeClosetId">[];
+  /** The closet card's "by EDC / by others" choice: the riser's SW words follow it (closet-network.ts). */
+  readonly closetSettings?: readonly import("./wall-fields/closets.ts").ClosetSetting[];
 };
 
 /** A model-linking Closet as the riser reads it: building blank and the default contents when unset. */
@@ -101,9 +104,9 @@ export function riserCloset(closet: LinkCloset): Closet {
 let last: { key: readonly unknown[]; plan: ClosetPlan } | null = null;
 
 export function closetPlanOf(host: ClosetSource): ClosetPlan {
-  const key = [host.closets, host.closetFloorRules, host.riser, host.devices];
+  const key = [host.closets, host.closetFloorRules, host.riser, host.devices, host.closetSettings];
   if (last && last.key.every((item, index) => item === key[index])) return last.plan;
-  const closets = (host.closets ?? []).map(riserCloset);
+  const closets = (host.closets ?? []).map((closet) => ({ ...riserCloset(closet), contents: closetContentsOf(host, closet, DEFAULT_CLOSET_CONTENTS) }));
   const ids = new Set(closets.map((closet) => closet.id));
   const riser = host.riser ?? {};
   const mainId = riser.mainClosetId && ids.has(riser.mainClosetId) ? riser.mainClosetId : closets[0]?.id ?? null;
