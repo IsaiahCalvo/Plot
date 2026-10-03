@@ -4,7 +4,7 @@ import { readPlot } from "../src/document/plot-store.ts";
 import { landingWords, panelJob, powerBudget } from "../src/document/panel-layout/index.ts";
 import { checkPanel } from "../src/document/panel-layout/check.ts";
 import { panelNotes } from "../src/document/panel-layout/notes.ts";
-import { patchingRowsOf } from "../src/document/patching.ts";
+import { applyPatchingExcelOn, editPatchingFieldOn, patchingRowsOf } from "../src/document/patching.ts";
 import { FILE, JOB, useJob } from "./agent-cli-kit.ts";
 
 /** Bughunt 7 (docs/ui/build-v4/BUGHUNT-7.md): each test holds one finding, built with `plot` alone. */
@@ -82,5 +82,52 @@ describe("the paging head end on the Patching Schedule", () => {
     const sheet = doc().sections.flatMap((s) => s.sheets).find((s) => s.id === id)!;
     const texts = sheet.shapes.flatMap((shape) => (shape.geom.kind === "text" ? [(shape.geom as unknown as { text: string }).text] : []));
     expect(texts.some((t) => t.startsWith("Zone 1: 1 speaker,"))).toBe(true);
+  });
+});
+
+describe("a patched amplifier in the Patching grid and Excel", () => {
+  it("takes an IP typed in the grid and from Excel", async () => {
+    await ok("device", "add", JOB, "--block", "PA", "--sheet", "B01", "--at", "20,5");
+    await ok("device", "add", JOB, "--block", "AMP", "--sheet", "B01", "--at", "21,5", "--zone", "1");
+    await ok("closet", "land-all", JOB);
+    const d = doc();
+    const amp = d.devices.find((x) => x.name === "AMP-1-01")!;
+    const typed = editPatchingFieldOn({ document: d, deviceId: amp.id, field: "ip", value: "10.0.5.20" });
+    expect(typed.find((x) => x.id === amp.id)!.patch.ip).toBe("10.0.5.20");
+    const row = { tag: "AMP-1-01", description: "", switch: "PA-1-01", switchPort: "7", patchPanelPort: "", vlan: "", ip: "10.0.5.21", subnetMask: "", gateway: "", mac: "" };
+    const made = applyPatchingExcelOn({ document: d, rows: [row] });
+    expect(made.report.skipped).toEqual([]);
+    expect(made.devices.find((x) => x.id === amp.id)!.patch.ip).toBe("10.0.5.21");
+  });
+});
+
+describe("the cable schedule's Terminations for a door on a panel", () => {
+  it("names the door's port and the board's own 12 V terminal, as H02 does", async () => {
+    await acp("AC42");
+    await door("101", "A6");
+    const cable = await ok("schedule", "show", JOB, "cable");
+    const rows = cable.groups.flatMap((group: { rows: { cells: Record<string, string> }[] }) => group.rows.map((row) => row.cells));
+    const words = rows.map((cells: Record<string, string>) => cells.Terminations ?? "").join(" | ");
+    expect(words).toContain("White: Door 1 REX1, Green: Door 1 GND (REX1), Red: 12V+ (AUX), Black: 12V− (AUX)");
+    expect(words).not.toContain("AC12");
+  });
+});
+
+describe("amplifiers and the paging head end", () => {
+  it("moves an amplifier Land all put on SW-MDF to the head end's switch once a head end is placed", async () => {
+    await ok("device", "add", JOB, "--block", "AMP", "--sheet", "B01", "--at", "21,5", "--zone", "1");
+    await ok("closet", "land-all", JOB);
+    expect(doc().devices.find((d) => d.name === "AMP-1-01")!.patch).toMatchObject({ switch: "SW-MDF" });
+    await ok("device", "add", JOB, "--block", "PA", "--sheet", "B01", "--at", "20,5");
+    await ok("closet", "land-all", JOB);
+    expect(doc().devices.find((d) => d.name === "AMP-1-01")!.patch).toMatchObject({ switch: "PA-1-01", switchPort: "7" });
+  });
+
+  it("names the zone an amplifier's channel feeds on the cable schedule", async () => {
+    await ok("device", "add", JOB, "--block", "AMP", "--sheet", "B01", "--at", "21,5", "--zone", "3");
+    const cable = await ok("schedule", "show", JOB, "cable");
+    const rows = cable.groups.flatMap((group: { rows: { cells: Record<string, string> }[] }) => group.rows.map((row) => row.cells));
+    const line = rows.find((cells: Record<string, string>) => cells.From === "AMP-1-01" && cells.Cable === "U1");
+    expect(line?.To).toBe("Zone 3 Speakers (Type V11)");
   });
 });

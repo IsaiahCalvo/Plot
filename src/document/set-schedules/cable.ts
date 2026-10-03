@@ -1,4 +1,4 @@
-import type { Device } from "../device.ts";
+import { deviceField, type Device } from "../device.ts";
 import type { CableSpec as WiringCable } from "../typical-gen/types.ts";
 import {
   blockOf,
@@ -139,6 +139,14 @@ function enclosureText(host: SetScheduleHost, device: Device, home: string | und
     const fed = zoneFeedOf(host, device);
     if (fed) return fed;
   }
+  // An amplifier's channel line: its Zone field lists the zone each channel feeds ("2", or "1, 2"), so
+  // channel 1 on an amplifier set to zone 2 reads "Zone 2 Speakers", as its ZN-02 tag does (bughunt 7).
+  const channel = /^Zone (\d+) Speakers\b/i.exec(words);
+  if (channel) {
+    const zones = deviceField(device, "zone").split(/[,;]/).map((z) => z.trim()).filter(Boolean);
+    const fed = zones[Number(channel[1]) - 1];
+    if (fed) return words.replace(/^Zone \d+/i, `Zone ${fed}`);
+  }
   // An amplifier home: the amplifier in the Device's closet, then the zone words.
   if (/amplifier/i.test(words)) {
     const amp = amplifierOf(host, device);
@@ -211,20 +219,23 @@ function linkedRows(host: SetScheduleHost, device: Device, base: Base, rule: str
  * board port and lock output Section H gives it (panel-layout/terminals.ts).
  */
 function terminationsText(host: SetScheduleHost, device: Device, code: string, cable: WiringCable | undefined): string {
-  const own = cable ? homeTerminalsText(cable) : "";
-  if (own) return own;
-  const lens = /^S1$/i.test(code) ? lensLanding(host, device) : null;
-  if (lens) return lens.output;
+  // A door on a panel prints Section H's words first, with its port and its board's own terminal
+  // ("Door 2 REX1", "12V+ (AUX)"), as H02 does; the Typical's bare words ("REX1", "12V+ (AUX; AC12:
+  // 12V Out +)") named no port and every Verkada board at once (bughunt 7).
   const landing = landingOfDevice(host, device);
   const spec = landing?.door.wiring;
   const wired = spec?.cables.find((item) => item.home && !item.plugTo && item.code.toUpperCase() === code.toUpperCase());
-  if (!landing || !spec || !wired) return "";
-  return wired.conductors
-    .flatMap((k) => {
+  const onPanel = landing?.board && spec && wired
+    ? wired.conductors.flatMap((k) => {
       const term = panelTerminal(spec, landing, wired, k);
       return term ? [`${k.color}: ${term}`] : [];
-    })
-    .join(", ");
+    }).join(", ")
+    : "";
+  if (onPanel) return onPanel;
+  const own = cable ? homeTerminalsText(cable) : "";
+  if (own) return own;
+  const lens = /^S1$/i.test(code) ? lensLanding(host, device) : null;
+  return lens ? lens.output : "";
 }
 
 /** The LENS cabinet and output a strobe lands on, as the wall layout hangs it; null for anything else. */

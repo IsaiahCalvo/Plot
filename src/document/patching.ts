@@ -277,11 +277,17 @@ export function locationOfDevice(device: Device): string {
   return device.placement.kind === "unplaced" ? "Unplaced" : drawingNumber(device.placement.sheetId);
 }
 
+/**
+ * A Device with a Patching row: an IP Device, or one on no IP Block whose cable lands on a switch port
+ * (the paging head end on SW-MDF, an amplifier on the head end's TL-SG1016PE), which is patched too (bughunt 7).
+ */
+export function hasPatchingRow(stencil: Stencil, device: Device): boolean {
+  return isIpDevice(stencil, device) || (device.patch?.switch ?? "").trim() !== "";
+}
+
 function sortedIpDevices(document: Pick<PatchingHost, "stencil" | "devices">): Device[] {
   return document.devices
-    // A Device on no IP Block whose cable lands on a switch port (the paging head end on SW-MDF, an amplifier
-    // on the head end's TL-SG1016PE) is patched too, so it gets a row (bughunt 7).
-    .filter((device) => isIpDevice(document.stencil, device) || (device.patch?.switch ?? "").trim() !== "")
+    .filter((device) => hasPatchingRow(document.stencil, device))
     .slice()
     .sort((left, right) => {
       if (left.buildingFloor !== right.buildingFloor) {
@@ -832,7 +838,7 @@ export function applyPatchingExcelOn(input: {
       byTag.set(device.name, device);
       continue;
     }
-    if (!isIpDevice(stencil, existing)) {
+    if (!hasPatchingRow(stencil, existing)) {
       skipped.push({ tag: row.tag, reason: "wrong-kind", why: `This tag is a ${categoryLabel(stencil, existing).toLowerCase()} Device, which has no network row.` });
       continue;
     }
@@ -895,7 +901,7 @@ export function editPatchingFieldOn(input: {
   if (!device) {
     throw new Error("That Device is not in this Project");
   }
-  if (!isIpDevice(input.document.stencil, device)) {
+  if (!hasPatchingRow(input.document.stencil, device)) {
     throw new Error(`${device.name} is not an IP Device`);
   }
   if (input.field === "description") {

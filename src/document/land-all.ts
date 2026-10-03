@@ -102,14 +102,31 @@ function pagingPorts(host: LandHost, head: Device, count: number): string[] {
   return out;
 }
 
+/**
+ * Amplifier cables landed on another switch (the closet's) though a paging head end is on the job: an
+ * amplifier placed and landed before the V17 went on SW-MDF. Land all moves them to the head end's
+ * TL-SG1016PE, as the ruling puts every amplifier there (bughunt 7).
+ */
+function ampsOffHead(host: LandHost, closet: Closet, headOf: (run: CableRun) => Device | null): CableRun[] {
+  const equipment = new Map(equipmentOf(host).map((item) => [item.id, item]));
+  return runsOf(host).filter((run) => {
+    if (run.cord || run.a.kind !== "device" || run.b.kind !== "port" || !isDataRun(host, run)) return false;
+    const head = headOf(run);
+    const on = equipment.get(run.b.equipmentId);
+    if (!head || !on || on.kind !== "switch" || on.deviceId === head.id) return false;
+    const device = host.devices.find((item) => item.id === (run.a as { deviceId: string }).deviceId);
+    return !!device && homeClosetOf(host, device)?.closet.id === closet.id;
+  });
+}
+
 export type LandAllPlan = { readonly closet: Closet; readonly switchName: string; readonly isNew: boolean; readonly count: number; readonly action: LinkAction };
 
 /** What "Land all" does in one closet, or null when nothing waits there. */
 export function landAllPlan(host: LandHost, closet: Closet): LandAllPlan | null {
-  const waiting = unlandedIn(host, closet);
-  if (waiting.length === 0) return null;
   const devices = new Map(host.devices.map((device) => [device.id, device]));
   const headOf = (run: CableRun): Device | null => (run.a.kind === "device" && devices.has(run.a.deviceId) ? pagingHeadFor(host, devices.get(run.a.deviceId)!) : null);
+  const waiting = [...unlandedIn(host, closet), ...ampsOffHead(host, closet, headOf)];
+  if (waiting.length === 0) return null;
   const amps = waiting.filter((run) => headOf(run));
   const runs = waiting.filter((run) => !amps.includes(run));
   const head = amps.length > 0 ? headOf(amps[0]!) : null;
