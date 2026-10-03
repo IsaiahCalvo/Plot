@@ -101,13 +101,35 @@ The same job rebuilt with `plot` (the round 2 recipe), issued, and compared page
 
 **Why legend subtype letters wait (item 2).** Plot's plan symbols print no subtype letter ("T1", "T2"), so a key such as "T: P-Panic; R-Door Release" would explain marks no plan shows. It needs subtype letters on the plan symbols first, then on the Legend, the schedules' device lists and the desk. That is not cheap, and it touches every plan Sheet, so it is skipped this round.
 
+## Round 4 (2026-10-03)
+
+The Maple Street job (built with `plot`, the round 2 recipe) and the Sample School, issued and compared page by page at 100 dpi: 29 and 24 pages. Crops (Plot before, Plot after, Schneider) are the `04x` files in `schneider-fidelity/`. Tests: `test/schneider-fidelity-4.test.ts`. The title block (waits for Isaiah) and legend subtype letters (deferred, round 3) were out of scope.
+
+| # | What changed | Where | Crop |
+|---|---|---|---|
+| 1 | Rack bars: a name that ran past its bar's edge or under the key bubble ("SW-1-01, PoE Switch, 48P (by others)") prints smaller to fit, down to three quarters of the body size, centered in the room right of the bubble. Only a name too long even then goes beside the rack on a leader. Schneider keeps each name inside its bar. | `typical-gen/net-rack.ts` (`barWords`) | `040-rack-words.png` |
+| 2 | Cable schedule: each column takes the width its longest words need and the room left goes by weight, as Schneider's Excel schedules are sized. Short columns (Cable, Typical, Sheet) stop taking room the Terminations column needed, so far fewer rows wrap. When the words need more than the page, short columns keep their need and the long ones share the rest. A 70 V speaker's To reads its zone's amplifier and channel ("AMP-1-01, Ch 1"), as the Zone Schedule's Fed By does. A typed location "IDF 210" or "IDF 2" prints as the closet, "IDF 2 (210)". | `set-schedules/layout.ts` (`columnWidths`), `set-schedules/cable.ts`, `set-schedules/table.ts` | `041-cable-schedule.png` |
+| 3 | Riser: a closet holding one switch Device (the rack switch G02 draws) shows it once, in the closet's stack as "SW-1-01 (by others)" under the A1 patch cords, as Schneider draws "SW (by others)". It no longer prints a second SW box beside the ACP. A closet with two switch Devices keeps both. | `riser/riser-model.ts` (`rackSwitch`) | `042-riser-switch.png` |
+
+**Rechecked against today's set, no change needed:**
+- Plan NOTES list, north arrow, scale bar: B01 and B02 carry the general notes upper right and the north arrow lower right (round 2). The plan PDF brings its own scale bar, so Plot draws none over it.
+- Head-end gear in the MDF: ACP, SW, LENS and EXP print "See G02" under the tag with a boxed abbreviation on the plan (round 2). PA and AMP keep split bubbles because they carry cable codes of their own (round 2 ruling).
+- Cable callout weight: bold on the riser (round 2).
+- IDF "AMP" box with no tag: gone. IDF 2's speakers now read "To AMP-1-01 (MDF)" (CLI-E2E-2 and the paging rulings).
+- G Sheets' words: about 7 pt on paper (measured with `pdftotext -bbox` on G02), within Schneider's 6 to 7 pt. Rack U numbers are about 5 pt, as Schneider's.
+- Cable schedule's empty columns: Pathway and Length already drop off a job with no drawn pathways or run lengths (round 2). Item 2 above sizes the columns left.
+- O02's two type faces: O02 now holds N6 alone, one face. On L01, A1 is SE-011's own picture (Calibri) and A5 and A9 print in Carlito, Calibri's twin, so they match. The words under A1's picture print in Helvetica, close to Arial. Left as is.
+
+**Not changed (item 4): N1 on O01.** N1 is SE-011's picture (582 x 1360 px), as wide as its third of the Sheet allows, so its words print at about Schneider's own size, smaller than the generated N4 and N5 beside it. A Sheet of its own would print it larger, but as a narrow strip with two thirds of the Sheet empty. The real fix is a generated N1, like N4 to N6.
+
 ## Left, ranked by how much they cost the set's look
 
 1. **Title block weight and labels** (`09-title-block.png`). Recommend: 1.5 to 2 pt outer frame, bold field labels and revision headers, an APP column (Schneider's approver), project lines centered. Waits for Isaiah's look, since he approved the current strip.
-2. **Legend subtype marks.** Needs subtype letters on the plan symbols first (above).
-3. **G01 and H01 are short tables on a whole Arch D sheet.** Left on purpose (above); they fill on a bigger job.
-4. **Long tags print smaller words in their bubble** (round 3, item 5). Schneider's tags are shorter, so its bubbles never need this. If a Sheet is mostly long tags, the median sets the size and the short tags there read a little under a quarter of the ring.
-5. **A side-by-side detail leaves the lower half of its Sheet empty** (round 3, item 6). The detail is at the scale cap that keeps its words the size every other detail prints at; Schneider would leave the same space.
+2. **Legend subtype marks.** Needs subtype letters on the plan symbols first (round 3).
+3. **N1 and A1 are pictures.** They print at SE-011's size, smaller than the generated details beside them (round 4, item 4). Generating them as N4 to N6 and A5 are would make every detail one size and one face.
+4. **G01 and H01 are short tables on a whole Arch D sheet.** Left on purpose (round 3); they fill on a bigger job.
+5. **Long tags print smaller words in their bubble** (round 3, item 5). Schneider's tags are shorter, so its bubbles never need this.
+6. **A side-by-side detail leaves the lower half of its Sheet empty** (round 3, item 6). Schneider would leave the same space.
 
 ## How to see it again
 
