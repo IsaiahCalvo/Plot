@@ -38,9 +38,14 @@ export function drawWiring(ink: Ink, landing: Landing, x: number, y: number, wid
     const spare = r.panel === "Spare" || r.panel === "Not landed";
     ink.text(lineX1 - 0.08, cy + 0.04, r.panel, PT.small, { anchor: "end", italic: spare });
     if (!spare) ink.prims.push({ t: "circle", cx: lineX1, cy, r: 0.035, sw: W.thin, fill: "#ffffff" });
-    ink.line(lineX1 + 0.035, cy, lineX2 - 0.035, cy, W.thin, spare ? [2, 2] : undefined);
+    // The conductor breaks for its words, as Schneider sets them; a line through them reads as struck out.
+    const label = `${r.cable} ${r.color}`;
+    const mid = (lineX1 + lineX2) / 2;
+    const gap = widthOf(label, PT.small) / 2 + 0.05;
+    ink.line(lineX1 + 0.035, cy, mid - gap, cy, W.thin, spare ? [2, 2] : undefined);
+    ink.line(mid + gap, cy, lineX2 - 0.035, cy, W.thin, spare ? [2, 2] : undefined);
     ink.prims.push({ t: "circle", cx: lineX2, cy, r: 0.035, sw: W.thin, fill: "#ffffff" });
-    ink.text((lineX1 + lineX2) / 2, cy + 0.035, `${r.cable} ${r.color}`, PT.small, { anchor: "middle", halo: true });
+    ink.text(mid, cy + 0.035, label, PT.small, { anchor: "middle" });
     ink.text(lineX2 + 0.1, cy + 0.04, r.field, PT.small);
     cy += ROW;
   }
