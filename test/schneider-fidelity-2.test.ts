@@ -5,6 +5,7 @@ import { northDegOf, planFurniture } from "../src/document/plan-furniture.ts";
 import { viewportBoxInches } from "../src/document/sheet.ts";
 import { buildRiserModel } from "../src/document/riser/riser-model.ts";
 import { codeLabel } from "../src/document/riser/riser-box.ts";
+import { detailColumnsOf, typicalsOnDetailSheet } from "../src/document/detail-sheets.ts";
 import { act as riserAct, schoolJob as riserJob, withClosets } from "./riser-helpers.ts";
 import { wallColumnsOnSheet, wallSheetItems } from "../src/document/wall-fields/sheets.ts";
 import { WALL_MAX_SCALE } from "../src/document/wall-fields/layout.ts";
@@ -123,6 +124,22 @@ describe("the riser", () => {
     expect(model.groups.some((g) => g.deviceIds.includes(doc.devices.at(-1)!.id))).toBe(false);
     const label = codeLabel({ x: (v: number) => v, pt: (v: number) => v } as never, 0, 0, "A1 (Typ.)", "left", { kind: "closet", id: "mdf" } as never);
     expect(label.some((item) => "bold" in item && item.bold === true)).toBe(true);
+  });
+});
+
+describe("detail sheets", () => {
+  it("give the last page of a kind its width: one detail is centered, not in the first of three columns", () => {
+    let doc = newProjectDocument({ name: "Doors" });
+    const sheetId = doc.sections.find((s) => s.letter === "B")!.sheets[0]!.id;
+    ["lib-door-a1", "lib-door-a5", "lib-door-a6", "lib-door-a9"].forEach((id, k) => {
+      doc = act(doc, { type: "copyLibraryTypical", typical: lib(id), cableTypes: library.cableTypes, id: `t-${k}` });
+      doc = act(doc, { type: "dropDevice", sheetId, blockId: "block-cr", xIn: 3 + k, yIn: 4 });
+      doc = act(doc, { type: "setDeviceTypical", deviceIds: [doc.devices.at(-1)!.id], value: { kind: "ref", typicalId: `t-${k}` } });
+    });
+    const sheets = doc.sections.find((s) => s.letter === "L")!.sheets.filter((s) => s.kind === "detail");
+    expect(sheets.map((s) => typicalsOnDetailSheet(doc as never, s).length)).toEqual([3, 1]);
+    expect(detailColumnsOf(doc as never, sheets[0]!)).toBe(3);
+    expect(detailColumnsOf(doc as never, sheets[1]!)).toBe(1);
   });
 });
 
