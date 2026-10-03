@@ -1,4 +1,4 @@
-import type { PanelBuild, PlacedSupply } from "../panel-layout/build.ts";
+import { portText, type PanelBuild, type PlacedSupply } from "../panel-layout/build.ts";
 import type { Board, Enclosure, Supply } from "../panel-layout/catalog.ts";
 import { verkadaBoxTag } from "../panel-layout/names.ts";
 import type { GearKind, Equipment } from "../wall-fields/catalog.ts";
@@ -66,13 +66,13 @@ export function accessBoxes(build: PanelBuild, virtual: boolean): AccessBox[] {
   const doorAt = (l: PanelBuild["landings"][number]) => ({ deviceId: l.door.lead.id, tag: l.door.name });
   if (build.enclosure === null) {
     build.boards.forEach((b) => {
-      const lands = build.landings.filter((l) => l.board === b).map((l) => ({ ...doorAt(l), at: `${b.product.portWord} ${l.port}` }));
+      const lands = build.landings.filter((l) => l.board === b).map((l) => ({ ...doorAt(l), at: portText(l) }));
       const own = verkadaBoxTag(build, b);
       out.push({ equipment: boardEquipment(b.product), tag: own, ...(deviceId ? { deviceId } : {}), lands, panelTag });
     });
   } else {
     const inside = build.supplies.filter((s) => !supplyOnWall(build, s));
-    const lands = build.landings.map((l) => ({ ...doorAt(l), at: l.board ? `${l.board.position} ${l.board.product.portWord} ${l.port}` : "No port" }));
+    const lands = build.landings.map((l) => ({ ...doorAt(l), at: l.board ? `${l.board.position} ${portText(l)}` : "No port" }));
     out.push({ equipment: enclosureEquipment(build.enclosure, inside, build.landings.length), tag, ...(deviceId ? { deviceId } : {}), lands, panelTag });
   }
   for (const s of build.supplies.filter((x) => supplyOnWall(build, x))) {

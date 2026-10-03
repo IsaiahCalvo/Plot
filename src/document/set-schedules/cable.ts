@@ -28,6 +28,7 @@ import { closetText, homeClosetOf, panelClosetOf, runClosetOf, runRoute, switchO
 import { lensLandings } from "../systems/lens-power.ts";
 import { isStrobe, lensDevices, lensRole } from "../systems/lens-roles.ts";
 import { pagingZones, type Zone } from "../systems/paging-zones.ts";
+import { numberedFor } from "../links/pim-number.ts";
 import { cableParts, cableTag as linkTag, deviceTypical, endText, runsOfDevice as linkRunsOf, wiringCablesOf, type ResolveHost } from "../links/resolve.ts";
 
 /**
@@ -196,7 +197,7 @@ function linkedRows(host: SetScheduleHost, device: Device, base: Base, rule: str
     const where = whereOf(host, device, run);
     return parts.map((code): CableRun => {
       const cable = wiring.find((item) => item.code.toUpperCase() === code.toUpperCase());
-      const partTag = parts.length > 1 && !run.label && cable && labelOf(cable, rule) ? cableTag(labelOf(cable, rule), device) : whole;
+      const partTag = parts.length > 1 && !run.label && cable && labelOf(cable, rule) ? cableTag(labelOf(cable, rule), numberedFor(host as unknown as ResolveHost, device, labelOf(cable, rule))) : whole;
       return {
         ...base,
         ...where,
@@ -274,7 +275,7 @@ function cabledRuns(host: SetScheduleHost, device: Device): CableRun[] {
     ...base,
     code: cable.code,
     composite,
-    tag: labelOf(cable, rule) ? cableTag(labelOf(cable, rule), device) : "",
+    tag: labelOf(cable, rule) ? cableTag(labelOf(cable, rule), numberedFor(host as unknown as ResolveHost, device, labelOf(cable, rule))) : "",
     to: enclosureText(host, device, cable.home),
     terminations: terminationsText(host, device, cable.code, cable),
     fromWiring: true,
@@ -292,7 +293,7 @@ function cabledRuns(host: SetScheduleHost, device: Device): CableRun[] {
     // second run of one code keeps the same tag, with no "-2": the Device's
     // bubble says "(2)A1", Schneider's way (Isaiah, 2026-10-02).
     const like = wiring.find((cable) => cable.code.toUpperCase() === item.code.toUpperCase());
-    const tag = like ? fromCable(like, item.composite).tag : item.code !== "TBD" && rule ? cableTag(rule, device) : device.name;
+    const tag = like ? fromCable(like, item.composite).tag : item.code !== "TBD" && rule ? cableTag(rule, numberedFor(host as unknown as ResolveHost, device, rule)) : device.name;
     runs.push(like ? { ...fromCable(like, item.composite), tag } : { ...base, code: item.code, composite: item.composite, tag, to: "", terminations: "", fromWiring: false });
   }
   // A bubble he set by hand says what runs; one that follows the Typical takes all its wiring.

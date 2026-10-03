@@ -1,6 +1,6 @@
 import { isLockCable } from "../typical-gen/lock-home.ts";
 import type { CableSpec, Conductor, TypicalSpec } from "../typical-gen/types.ts";
-import type { Landing } from "./build.ts";
+import { portText, type Landing } from "./build.ts";
 
 /**
  * The panel end of each home-run conductor, as the board or supply prints
@@ -84,7 +84,7 @@ const sign = (s: string): string => s.replace(/-(?=$| \()/, "−");
 export function panelTerminal(spec: TypicalSpec, landing: Landing, cable: CableSpec, k: Conductor): string | null {
   if (k.spare) return null;
   const board = landing.board;
-  const port = board ? `${board.product.portWord} ${landing.port}` : "";
+  const port = portText(landing);
   if (isLockCable(spec, cable) && landing.lockOutput) {
     const { supply, output } = landing.lockOutput;
     const plus = /red|white/i.test(k.color);

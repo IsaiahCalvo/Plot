@@ -9,7 +9,7 @@ Run 2026-10-03 on `claude/gallant-brahmagupta-12ilw6`, the same way as audits 3 
 | Rulings checked | 17 |
 | Built as ruled | 14 |
 | Fixed in this audit | 3 |
-| Left open, with a recommendation | 2 |
+| Left open, with a recommendation | 2 (both fixed 2026-10-03, see below) |
 
 ## What I fixed
 
@@ -45,8 +45,8 @@ Tests: `test/decisions-audit-5.test.ts`.
 
 ## Left open, with a recommendation
 
-1. **A C2 door and an M4 gateway on one floor share a cable tag.** CR-2-01 (C2) and GW-2-01 (M4) both run PIM-02-01, and Issue says "2 cables are tagged PIM-02-01. Give each its own label." Both use the rule PIM-xx-yy with yy the Device number, and each Block numbers from 01. Recommendation: number PIM runs across both (one PIM count per floor, as the panel counts PIMs), so the labels read PIM-02-01 and PIM-02-02. It changes labels on issued jobs, so I left it.
-2. **An M4 gateway takes a door port on an AC41.** On an AC41 with three C2 doors and one wired door, the M4 gets "No port: 1 door (GW-2-01) can't land on ACP-2-01". The AC41 ruling says the PIM lands on the AUX cassette and "the PIM door still counts one of the four door ports"; a gateway is no door. Recommendation: on an AC41, an M4 lands on AUX and takes no door port (its locks still count in the four-PIM limit). Needs the coordinator to confirm the reading.
+1. **Fixed 2026-10-03 (`test/audit-5-left.test.ts`): PIM runs now number across the floor, PIM-02-01 and PIM-02-02.** **A C2 door and an M4 gateway on one floor share a cable tag.** CR-2-01 (C2) and GW-2-01 (M4) both run PIM-02-01, and Issue says "2 cables are tagged PIM-02-01. Give each its own label." Both use the rule PIM-xx-yy with yy the Device number, and each Block numbers from 01. Recommendation: number PIM runs across both (one PIM count per floor, as the panel counts PIMs), so the labels read PIM-02-01 and PIM-02-02. It changes labels on issued jobs, so I left it.
+2. **Fixed 2026-10-03 (`test/audit-5-left.test.ts`): the M4 lands on the AC41's AUX cassette and takes no door port, as Verkada's AD Series setup page says.** **An M4 gateway takes a door port on an AC41.** On an AC41 with three C2 doors and one wired door, the M4 gets "No port: 1 door (GW-2-01) can't land on ACP-2-01". The AC41 ruling says the PIM lands on the AUX cassette and "the PIM door still counts one of the four door ports"; a gateway is no door. Recommendation: on an AC41, an M4 lands on AUX and takes no door port (its locks still count in the four-PIM limit). Needs the coordinator to confirm the reading.
 
 ## Tests
 

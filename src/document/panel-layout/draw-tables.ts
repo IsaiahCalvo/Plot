@@ -1,5 +1,5 @@
 import { mAText, powerBudget, type BudgetRow } from "./budget.ts";
-import type { Landing, PanelBuild } from "./build.ts";
+import { portText, type Landing, type PanelBuild } from "./build.ts";
 import type { Table } from "./draw-kit.ts";
 import { distributionName } from "./names.ts";
 import { hasPim } from "./wireless.ts";
@@ -44,7 +44,7 @@ export function terminationTable(build: PanelBuild, sheetOf: SheetOf): Table {
     l.board?.position ?? "",
     l.board?.product.model ?? "No port",
     l.door.name,
-    l.board ? `${l.board.product.portWord} ${l.port}` : "",
+    portText(l),
     typicalText(l, sheetOf),
     cablesText(l),
     lockText(l),

@@ -33,7 +33,7 @@ const AUX = /AUX/i;
 /** The door's typical with its home ends on this panel's real ports and ratings. */
 export function landedSpec(spec: TypicalSpec, landing: Landing, tag: string): TypicalSpec {
   const board = landing.board?.product;
-  const port = `${board?.portWord ?? "Door"} ${landing.port}`;
+  const port = landing.aux ? "AUX" : `${board?.portWord ?? "Door"} ${landing.port}`;
   const parts: PartSpec[] = spec.parts.map((p) => (LOCKS.has(p.kind) && p.drawMa === undefined && ESTIMATE_MA[p.kind] ? { ...p, drawMa: ESTIMATE_MA[p.kind] } : p));
   const cables = spec.cables.map((c): CableSpec => {
     if (!c.home || c.plugTo) return c;

@@ -1,4 +1,4 @@
-import type { Landing } from "./build.ts";
+import { portText, type Landing } from "./build.ts";
 import { Ink, PT, W, widthOf } from "./draw-kit.ts";
 import { terminationRows } from "./terminals.ts";
 
@@ -31,7 +31,7 @@ export function drawWiring(ink: Ink, landing: Landing, x: number, y: number, wid
   const rows = terminationRows(landing);
   if (rows.length === 0) return y;
   const t = landing.door.typical;
-  const title = `Typical Terminations: Door Type ${t ? `${t.family}${t.number}` : ""} (${landing.door.name}, ${landing.board?.product.model ?? ""} ${landing.board ? `${landing.board.product.portWord} ${landing.port}` : ""})`;
+  const title = `Typical Terminations: Door Type ${t ? `${t.family}${t.number}` : ""} (${landing.door.name}, ${landing.board?.product.model ?? ""} ${portText(landing)})`;
   ink.text(x, y + 0.2, title, PT.head, { bold: true });
   const leftW = Math.min(width * 0.32, Math.max(1.4, ...rows.map((r) => widthOf(r.panel, PT.small) + 0.15)));
   const lineX1 = x + leftW;

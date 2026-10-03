@@ -3,6 +3,7 @@ import { deviceField, type Device } from "../device.ts";
 import { labelUnderRule, typicalWiring } from "../typical-gen-input.ts";
 import type { Conductor, CableSpec as WiringCable } from "../typical-gen/types.ts";
 import { findTypical, type Typical } from "../typicals.ts";
+import { pimNumber } from "./pim-number.ts";
 import { portViewOfEnd, type PortView } from "./patch.ts";
 import { equipmentOf, runsOf, type CableRun, type Equipment, type LinkLists, type RunEnd } from "./types.ts";
 
@@ -156,9 +157,11 @@ export function cableTag(host: ResolveHost, run: CableRun): string {
     // is the Device number, the one before it the floor (N6's C-YY-ZZ printed C-12-ZZ).
     const order = [...new Set((tail.match(/\b([a-z])\1\b/gi) ?? []).map((ph) => ph.toLowerCase()))];
     const zone = deviceField(device, "zone").trim().split(/\s+/)[0] ?? "";
+    // A PIM run takes the floor's PIM number, shared by C2 doors and M4 gateways (pim-number.ts).
+    const seq = /^PIM$/i.test(head) ? pimNumber(host, device) : device.sequence;
     const byPlace = (ph: string): string => {
       const at = order.indexOf(ph.toLowerCase());
-      return at === order.length - 1 ? two(device.sequence) : at === order.length - 2 ? two(device.buildingFloor) : ph;
+      return at === order.length - 1 ? two(seq) : at === order.length - 2 ? two(device.buildingFloor) : ph;
     };
     // A placeholder whose meaning Plot cannot fill yet (the head end's own rack and port) goes by
     // its place too, so the schedule never prints "PA-yy-zz" (Schneider fidelity audit).
@@ -180,7 +183,7 @@ export function cableTag(host: ResolveHost, run: CableRun): string {
         const amp = zone ? host.devices.find((d) => /^AMP-/i.test(d.name) && deviceField(d, "zone").split(/[,;]/).some((z) => z.trim().split(/\s+/)[0] === zone)) : undefined;
         return amp ? two(amp.sequence) : ph;
       }
-      if (/device/.test(what)) return two(device.sequence);
+      if (/device|pim/.test(what)) return two(seq);
       if (/port/.test(what)) return far.patchPanelPort || far.switchPort || ph;
       // A rack or board number comes from the far end's name, never a switch's: "PA-SW-MDF-01" read as a rack (CLI-E2E-2).
       if (/rack|board|panel/.test(what)) return farEq && farKind !== "switch" ? farEq : ph;

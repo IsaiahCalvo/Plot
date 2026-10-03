@@ -49,6 +49,17 @@ export interface Landing {
    * every PIM on the board shares on Door 1 (Reader 1), daisy-chained. It takes no door port of its own.
    */
   readonly pimBus?: number;
+  /**
+   * An M4 gateway on a Verkada AC41: its PIM400-485 lands on the AUX cassette's RS-485 and takes no
+   * door port (Verkada: "For AC41 integrations, wire the PIM to the RS-485 inputs on the AUX cassette").
+   */
+  readonly aux?: boolean;
+}
+
+/** Where a landing sits on its board: "Door 2", or "AUX" for an M4 gateway on an AC41. */
+export function portText(landing: Pick<Landing, "board" | "port" | "aux">): string {
+  if (!landing.board) return "";
+  return landing.aux ? "AUX" : `${landing.board.product.portWord} ${landing.port}`;
 }
 
 /** A wireless lock on this panel: it lands by radio on its gateway, not on a door port. */
@@ -240,13 +251,17 @@ export function buildPanel(panel: JobPanel, given: readonly JobDoor[], wireless:
   const busBoards = family === "verkada" ? pimBusBoards(boards) : [];
   const onBus = pimBusOf(busBoards, busBoards.length > 0 ? doors.filter((door) => door.gateway || hasPim(door.wiring)) : []);
   const reservedOn = new Set([...onBus.values()].map((b) => b.board));
-  const portDoors = doors.filter((door) => !onBus.has(door));
+  // An M4 gateway on an AC41 lands on the AUX cassette and takes no door port (decisions audit 5, item 2).
+  const auxBoard = family === "verkada" ? boards.find((b) => b.product.model === "AC41") : undefined;
+  const onAux = (door: JobDoor): boolean => !!auxBoard && !!door.gateway && !onBus.has(door);
+  const portDoors = doors.filter((door) => !onBus.has(door) && !onAux(door));
   const landings: Landing[] = (access ? doors : []).map((door) => {
     const bus = onBus.get(door);
     if (bus) {
       const lockOutput = null;
       return { door, board: bus.board, port: 1, lockOutput, dryLock: false, pimBus: bus.place };
     }
+    if (onAux(door)) return { door, board: auxBoard!, port: 0, lockOutput: null, dryLock: false, aux: true };
     let at = portDoors.indexOf(door);
     const board = boards.find((b) => {
       const reserved = reservedOn.has(b) ? 1 : 0;
