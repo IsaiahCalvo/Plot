@@ -127,7 +127,17 @@ export function cableTag(host: ResolveHost, run: CableRun): string {
     // is the Device number, the one before it the floor (N6's C-YY-ZZ printed C-12-ZZ).
     const order = [...new Set((tail.match(/\b([a-z])\1\b/gi) ?? []).map((ph) => ph.toLowerCase()))];
     const zone = deviceField(device, "zone").trim().split(/\s+/)[0] ?? "";
+    const byPlace = (ph: string): string => {
+      const at = order.indexOf(ph.toLowerCase());
+      return at === order.length - 1 ? two(device.sequence) : at === order.length - 2 ? two(device.buildingFloor) : ph;
+    };
+    // A placeholder whose meaning Plot cannot fill yet (the head end's own rack and port) goes by
+    // its place too, so the schedule never prints "PA-yy-zz" (Schneider fidelity audit).
     const fill = (ph: string): string => {
+      const done = named(ph);
+      return done === ph ? byPlace(ph) : done;
+    };
+    const named = (ph: string): string => {
       const at = order.indexOf(ph.toLowerCase());
       const what = meaning.get(ph.toLowerCase()) ?? (at === order.length - 1 ? "device" : at === order.length - 2 ? "floor" : "");
       if (/floor/.test(what)) return two(device.buildingFloor);
