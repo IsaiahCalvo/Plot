@@ -174,7 +174,7 @@ export function bubbleDiameterIn(texts: readonly BubbleText[], sizePt: number): 
   // The size most of the Sheet's tags need: one long tag (LENS-1-01, ST-E-1-01)
   // no longer grows every bubble, so short tags keep Schneider's quarter.
   const needs = sized.map((text) => radiusFor(text, sizePt, least)).sort((a, b) => a - b);
-  let radius = needs.length > 0 ? needs[Math.floor((needs.length - 1) / 2)]! : least;
+  let radius = needs.length > 0 ? needs[Math.floor(needs.length / 2)]! : least;
   // A longer tag prints its words smaller (bubbleWordsIn); only a tag too long even at the floor grows the bubble.
   const floor = longTagFloorPt(sizePt);
   for (const text of sized) radius = radiusFor(text, floor, radius);

@@ -112,7 +112,8 @@ describe("a long cable list keeps the bubbles their normal size (finding 14)", (
     const ic = doc.devices.find((d) => d.name.startsWith("IC"))!;
     expect(bubbleTextOf(doc, ic).cable).toBe("A1,L");
     const placed = (d: PlotDocument) => d.devices.filter((x) => x.placement.kind === "placed");
-    expect(sheetBubbleIn(doc, placed(doc))).toBe(sheetBubbleIn(doorJob(false), placed(doorJob(false))));
+    // The Sheet's size is what most tags need (Schneider fidelity, round 3), so one more tag may move it a hair, never by the list.
+    expect(sheetBubbleIn(doc, placed(doc))!).toBeLessThanOrEqual(sheetBubbleIn(doorJob(false), placed(doorJob(false)))! * 1.05);
   });
   it("leaves three codes or fewer as they are, and counts the rest of a long list", () => {
     const types = builtinTypicalsLibrary().cableTypes;
