@@ -6,6 +6,7 @@ import { libraryView } from "../sheet/library-panel.ts";
 import { librarySymbol } from "../library/catalog.ts";
 import { icon } from "./icons.ts";
 import { keyText, matchesShortcut } from "./keymap.ts";
+import { slot } from "./paint-slots.ts";
 
 /**
  * Placing Blocks, the way Visio's stamp and Rayon's Loop work (workflow audit
@@ -79,7 +80,7 @@ export function renderPlacingStackHtml(): string {
       </div>
       <div class="command-bar" role="status" aria-live="polite">
         <span class="command-mark" aria-hidden="true">${icon("block")}</span>
-        <span class="command-prompt">${prompt}</span>
+        <span class="command-prompt">${slot("place-prompt", prompt)}</span>
         <button type="button" class="p-btn is-primary command-done" data-place-done data-tip="Stop placing" data-tip-key="${keyText("stop")}">Done</button>
       </div>
     </div>`;
