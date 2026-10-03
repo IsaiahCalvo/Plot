@@ -8,6 +8,7 @@ import { currentRows } from "./draw-tables.ts";
 import { closetAccess } from "../gear-model/closet-access.ts";
 import { pagingPlan } from "../gear-model/paging-feeds.ts";
 import { lensWall } from "../gear-model/lens-head.ts";
+import { deviceTypical, typicalCamera } from "../view-cone-resolve.ts";
 import { schoolHeads } from "../gear-model/school-heads.ts";
 
 /**
@@ -70,7 +71,9 @@ export function controllersFor(n: number): Equipment[] {
 
 function nonVerkadaCamera(host: WallFieldHost, device: Device): boolean {
   if (findBlock(host.stencil, device.blockId)?.categoryId !== "cameras") return false;
-  const words = [deviceField(device, "model"), ...(typicalOf(host, device)?.wiring?.parts.map((p) => p.productId) ?? [])].join(" ");
+  // The camera the Typical's key names (a Verkada CD52 typed over the Axis it started with), not every wiring part.
+  const typical = deviceTypical(host, device);
+  const words = [deviceField(device, "model"), (typical ? typicalCamera(typical)?.product : "") ?? ""].join(" ");
   return NOT_VERKADA_CAMERA.test(words) && !/verkada/i.test(deviceField(device, "model"));
 }
 

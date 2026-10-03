@@ -35,6 +35,8 @@ export function deviceTypical(document: Doc, device: Device): Typical | null {
 }
 
 const CAMERA_WORDS = /camera|dome|bullet|fisheye|sensor/i;
+/** A mount, box or cover for a camera is not the camera. */
+const MOUNT_WORDS = /mount|bracket|box|cap|cover|housing|kit|arm|adapter|plate/i;
 
 /** The camera in a Typical: its wiring's camera part, else a key row that names a known camera. */
 export function typicalCamera(typical: Typical): { product: string; heightM: number | null } | null {
@@ -48,16 +50,28 @@ export function typicalCamera(typical: Typical): { product: string; heightM: num
     } catch {
       heightM = null;
     }
-    return { product: part.productId, heightM };
+    // The key prints on the detail: when he types a different camera into it
+    // (Axis P3265-LV to Verkada CD52), the key's camera wins over the wiring's.
+    const keyed = keyCamera(typical);
+    const product = keyed && !typical.parts.some((row) => rowProduct(row) === part.productId.trim()) ? keyed : part.productId;
+    return { product, heightM };
   }
   // A door is never a camera, even when a key row names a REX motion "sensor" with a part number.
   if (spec?.context.kind === "door") return null;
-  for (const row of typical.parts) {
-    const product = `${row.maker} ${row.partNumber}`.trim();
-    if (row.partNumber && lensForProduct(product)) return { product, heightM: null };
-  }
-  const named = typical.parts.find((row) => row.partNumber && CAMERA_WORDS.test(row.description));
-  return named ? { product: `${named.maker} ${named.partNumber}`.trim(), heightM: null } : null;
+  const keyed = keyCamera(typical);
+  return keyed ? { product: keyed, heightM: null } : null;
+}
+
+function rowProduct(row: Typical["parts"][number]): string {
+  return `${row.maker} ${row.partNumber}`.trim();
+}
+
+/** The key row that names a camera: one Plot has a lens for, else one whose words say camera. */
+function keyCamera(typical: Typical): string | null {
+  const lensRow = typical.parts.find((row) => row.partNumber && lensForProduct(rowProduct(row)));
+  if (lensRow) return rowProduct(lensRow);
+  const named = typical.parts.find((row) => row.partNumber && CAMERA_WORDS.test(row.description) && !MOUNT_WORDS.test(row.description));
+  return named ? rowProduct(named) : null;
 }
 
 export function cameraOptics(document: Doc, device: Device): CameraOptics {
