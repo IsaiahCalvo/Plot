@@ -8,6 +8,8 @@ import { read, write, type Command } from "./command-types.ts";
 import { actionCatalog } from "./actions-catalog.ts";
 import { homeClosetActions } from "./commands-closet.ts";
 import { libraryCopySteps } from "./library.ts";
+import { typicalCode } from "../document/typicals.ts";
+import { libraryCodeOf } from "../document/typical-numbers.ts";
 
 /** Devices after the first positional (the job): one or more tags. */
 function deviceRefs(args: Args): string[] {
@@ -17,7 +19,7 @@ function deviceRefs(args: Args): string[] {
 }
 
 /** The facts `device add` and `device set` can write, by flag, as the Schedule and Patching grids write them. */
-function fieldActions(deviceId: string, args: Args): PlotAction[] {
+function fieldActions(document: PlotDocument, deviceId: string, args: Args): PlotAction[] {
   const out: PlotAction[] = [];
   for (const field of SCHEDULE_FIELDS) {
     const value = flag(args, field);
@@ -28,12 +30,24 @@ function fieldActions(deviceId: string, args: Args): PlotAction[] {
     if (value !== undefined && field !== "description") out.push({ type: "editPatchingField", deviceId, field: field as PatchingField, value });
   }
   const typical = flag(args, "typical");
-  if (typical !== undefined) out.push({ type: "setDeviceLinkText", deviceId, field: "typical", text: typical });
+  if (typical !== undefined) out.push({ type: "setDeviceLinkText", deviceId, field: "typical", text: jobTypicalCode(document, typical) });
   const cable = flag(args, "cable");
   if (cable !== undefined) out.push({ type: "setDeviceLinkText", deviceId, field: "cable", text: cable });
   const tag = flag(args, "tag");
   if (tag !== undefined) out.push({ type: "editScheduleField", deviceId, field: "tag", value: tag });
   return out;
+}
+
+/**
+ * The code the job knows a Typical by. After Renumber Typicals the job's N2 is
+ * still found by its library code, N14 (ruling 2026-10-03); the job's own
+ * code wins when it has one (bughunt 5).
+ */
+export function jobTypicalCode(document: Pick<PlotDocument, "typicals">, text: string): string {
+  const want = text.trim().toUpperCase();
+  if (!want || document.typicals.some((t) => typicalCode(t).toUpperCase() === want)) return text;
+  const hit = document.typicals.find((t) => libraryCodeOf(t).toUpperCase() === want);
+  return hit ? typicalCode(hit) : text;
 }
 
 const FIELD_HELP = `--description, --location, --model, --mountHeight, --door, --hardware, --panel ACP-1, --zone (a paging zone), --fireRelease, --surface, --ceilingType, --wallType, --exitSupply, --closet "IDF 1"|none, --tag, --typical A1 (prints that Typical on its detail Sheet, like L01, and adds that Sheet when needed; a library code the job lacks, like A7, comes in from the EDC library), --cable "2xA1", and the Patching fields --switch --switchPort --patchPanelPort --vlan --ip --subnetMask --gateway --mac`;
@@ -54,7 +68,7 @@ export const DEVICE_COMMANDS: Command[] = [
           : { type: "createUnplacedDevice", blockId: block.id, buildingFloor: num(args, "floor") };
         return [...libraryCopySteps(ctx.root, doc, flag(args, "typical")), first, (next: PlotDocument) => {
           const made = next.devices.find((d) => !before.has(d.id));
-          return made ? [...fieldActions(made.id, args), ...homeClosetActions(next, [made.id], args)] : [];
+          return made ? [...fieldActions(next, made.id, args), ...homeClosetActions(next, [made.id], args)] : [];
         }];
       }),
   },
@@ -65,7 +79,7 @@ export const DEVICE_COMMANDS: Command[] = [
     run: (ctx, args) =>
       write(ctx, args, (doc) => {
         const ids = deviceRefs(args).map((ref) => findDeviceRef(doc, ref).id);
-        const actions = [...ids.flatMap((id) => fieldActions(id, args)), ...homeClosetActions(doc, ids, args)];
+        const actions = [...ids.flatMap((id) => fieldActions(doc, id, args)), ...homeClosetActions(doc, ids, args)];
         if (actions.length === 0) throw new Error(`Say what to change: ${FIELD_HELP}`);
         return [...libraryCopySteps(ctx.root, doc, flag(args, "typical")), ...actions];
       }),

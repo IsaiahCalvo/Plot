@@ -1,6 +1,6 @@
 import { mkdirSync, readdirSync, statSync } from "node:fs";
 import path from "node:path";
-import { applyAction, PlotDocumentError, type PlotAction, type PlotDocument } from "../document/model.ts";
+import { applyAction, parsePlot, PlotDocumentError, serializePlot, type PlotAction, type PlotDocument } from "../document/model.ts";
 import { newProjectDocument } from "../document/new-project.ts";
 import { historyLabel, nameTheStep } from "../document/history.ts";
 import { assertSafeRelativeName, plotFileName, resolveUnderRoot } from "../document/jobs-root.ts";
@@ -105,9 +105,11 @@ export function applySteps(job: OpenJob, steps: readonly Step[], options: { labe
   if (!changed || options.dryRun) {
     return { job: job.relative, label, changed, revision: job.revision, changes, document: next, ...(options.dryRun ? { dryRun: true } : {}) };
   }
-  const saved = writePlot({ document: next, path: job.path, baseRevision: job.revision });
+  // Saved as the file reads back, so an undo that writes the step before gives the very bytes, and the revision, that step saved (bughunt 5).
+  const stored = parsePlot(serializePlot(next));
+  const saved = writePlot({ document: stored, path: job.path, baseRevision: job.revision });
   recordStep(job.path, { label, at: new Date().toISOString(), document: before, revision: saved.revision });
-  job.document = next;
+  job.document = stored;
   job.revision = saved.revision;
   return { job: job.relative, label, changed, revision: saved.revision, changes, document: next };
 }
