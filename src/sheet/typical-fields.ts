@@ -11,7 +11,10 @@ import { ppKit } from "../shell/selection-panel.ts";
  * set either by hand instead of taking the Block's or the Typical's default.
  */
 
-export const CABLE_HINT = "A1, L,D1, (2)E1, --, TBD";
+/** The cable box's example: one code, or several split by commas. "(2)E1" and "--" are in its tooltip. */
+export const CABLE_HINT = "Like A1, or L, D1";
+/** What the cable box takes, in full: the tooltip. */
+export const CABLE_HELP = "Type a cable code like A1. Split two or more with commas: L, D1. (2)E1 means two E1 cables. -- means no cable. TBD means not known yet.";
 
 /** The Project's cable codes plus the two words, for the Cable field's picker. */
 export function cableDatalistHtml(document: PlotDocument): string {
@@ -50,7 +53,7 @@ export function deviceLinksSection(document: PlotDocument, device: Device): stri
   const cableOverride = device.cable?.override === true;
   const selected = !typicalOverride ? "default" : device.typical!.kind === "ref" ? device.typical!.typicalId : device.typical!.kind;
   const picker = canEdit()
-    ? selectBox(`data-link-select="typical" ${who}`, typicalOptions(document, selected, `From Block: ${defaults.typical || "blank"}`), "Typical")
+    ? selectBox(`data-link-select="typical" ${who}`, typicalOptions(document, selected, `Same as the Block${defaults.typical ? `: ${defaults.typical}` : " (none)"}`), "Typical")
     : stat(typicalSlotText(device.typical, document.typicals) || "Blank");
   const cable = cableSpecText(device.cable, document.cableTypes);
   const reset = (field: "typical" | "cable", from: string): string =>
@@ -62,7 +65,7 @@ export function deviceLinksSection(document: PlotDocument, device: Device): stri
     ${typicalOverride ? row("", `${mark(true)}${reset("typical", `Block's Typical (${defaults.typical || "blank"})`)}`, "data-override-note") : ""}
     ${canEdit() && document.typicals.length === 0 ? row("", `<span class="pp-hint">No Typicals in this job yet. Add them in the Typicals panel.</span>`, "data-override-note") : ""}
     ${typicalRef ? row("Detail", stat(`${typicalSlotText(device.typical, document.typicals)} on ${typicalRef}`, "The detail Sheet this Typical prints on")) : ""}
-    ${row("Cable", input({ edit: "device-cable", value: cable, label: "Cable", placeholder: CABLE_HINT, data: `${who} list="pp-cable-codes"` }), cableOverride ? `data-override` : "")}
+    ${row("Cable", input({ edit: "device-cable", value: cable, label: "Cable", placeholder: CABLE_HINT, data: `${who} list="pp-cable-codes" title="${CABLE_HELP}"` }), cableOverride ? `data-override` : "")}
     ${cableOverride ? row("", `${mark(true)}${reset("cable", `Typical's cable (${defaults.cable || "blank"})`)}`, "data-override-note") : ""}
     ${cableDatalistHtml(document)}`;
   return section("links", "Typical and cable", rows);

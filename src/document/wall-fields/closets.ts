@@ -137,7 +137,8 @@ function homeOfDevice(host: WallFieldHost, device: Device) {
 function modelDrafts(host: WallFieldHost, zones: Readonly<Record<string, string>>): Draft[] | null {
   const model = modelClosetsOf(host);
   if (model.length === 0) return null;
-  const drafts: Draft[] = model.map((c) => ({ key: c.id, name: c.name, floor: c.buildingFloor, implicit: false, headEnds: [], field: [] }));
+  // "MDF (120)": the closet's name with its room, as H01 and the schedules name it (first-use ruling 2026-10-03).
+  const drafts: Draft[] = model.map((c) => ({ key: c.id, name: modelClosetText(c), floor: c.buildingFloor, implicit: false, headEnds: [], field: [] }));
   const byId = (id: string | undefined) => drafts.find((d) => d.key === id);
   for (const device of host.devices.filter((d) => isHeadEnd(host.stencil, d)).sort(byTag)) {
     const room = closetKeyOf(roomOf(device, zones));
@@ -177,4 +178,29 @@ export function closetsOf(host: WallFieldHost): Closet[] {
   return drafts
     .sort((a, b) => a.floor - b.floor || a.name.localeCompare(b.name, undefined, { numeric: true }))
     .map((d) => ({ ...d, setting: settings.find((s) => s.key === d.key) ?? { key: d.key } }));
+}
+
+/** "MDF (120)", or "MDF" while its room is blank. */
+export function modelClosetText(closet: Pick<ModelCloset, "name" | "room">): string {
+  const room = closet.room.trim();
+  return room && room !== closet.name ? `${closet.name} (${room})` : closet.name;
+}
+
+const gearCache = new WeakMap<readonly Device[], { host: WallFieldHost; names: ReadonlyMap<string, string> }>();
+
+/**
+ * The closet an ACP or switch sits in, as its location prints: "MDF (120)".
+ * The same closet G01 draws it in, so H01, G01 and the schedules never name
+ * one panel's room two ways. Null when the job has no closets of its own.
+ */
+export function gearClosetName(host: WallFieldHost, device: Device): string | null {
+  if (modelClosetsOf(host).length === 0 || !isHeadEnd(host.stencil, device)) return null;
+  let hit = gearCache.get(host.devices);
+  if (!hit || hit.host.closets !== host.closets || hit.host.sections !== host.sections || hit.host.closetFloorRules !== host.closetFloorRules || hit.host.riser !== host.riser) {
+    const names = new Map<string, string>();
+    for (const closet of closetsOf(host)) for (const gear of closet.headEnds) names.set(gear.id, closet.name);
+    hit = { host, names };
+    gearCache.set(host.devices, hit);
+  }
+  return hit.names.get(device.id) ?? null;
 }

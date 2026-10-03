@@ -1,3 +1,4 @@
+import { gearClosetName, type WallFieldHost } from "../wall-fields/closets.ts";
 import { deviceField, findBlock, type Device, type Stencil } from "../device.ts";
 import { doorHardware, doorOfHardware, doorRoleOf, isDoorScheduleRow } from "../door-schedule.ts";
 import type { Sheet } from "../sheet.ts";
@@ -72,7 +73,9 @@ export function jobPanels(host: PanelHost): JobPanel[] {
     .filter((device) => isPanelDevice(host.stencil, device))
     .map((device) => {
       const model = deviceField(device, "model").trim();
-      return { device, tag: device.name, model, family: familyOfModel(model), room: deviceField(device, "location").trim() || zones[device.id] || "" };
+      // A panel in one of the job's closets is where G01 draws it: "MDF (120)" (first-use ruling 2026-10-03).
+      const closet = gearClosetName(host as unknown as WallFieldHost, device);
+      return { device, tag: device.name, model, family: familyOfModel(model), room: closet ?? (deviceField(device, "location").trim() || zones[device.id] || "") };
     })
     .sort((a, b) => a.tag.localeCompare(b.tag, undefined, { numeric: true }));
 }

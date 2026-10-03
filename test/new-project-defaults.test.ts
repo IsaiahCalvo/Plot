@@ -41,7 +41,11 @@ describe("a new Project", () => {
     expect(document.typicals).toEqual([]);
     const defaults = Object.fromEntries(document.stencil.blocks.filter((b) => b.defaultTypicalId).map((b) => [b.name, b.defaultTypicalId]));
     expect(defaults).toEqual({
-      C: "lib-camera-n1", CR: "lib-door-a6", IC: "lib-door-a9", WAP: "lib-net-w1",
+      C: "lib-camera-n1", CR: "lib-door-a6",
+      // Verkada's cameras (first-use ruling 2026-10-03), each with its own detail.
+      "Verkada CD43": "lib-camera-vk-n1", "Verkada CD53": "lib-camera-vk-n14", "Verkada CD63": "lib-camera-vk-n15", "Verkada CM42": "lib-camera-vk-n7",
+      "Verkada CB53-E": "lib-camera-vk-q1", "Verkada CB63-E": "lib-camera-vk-q4", "Verkada CH53-E": "lib-camera-vk-r1", "Verkada CH63-E": "lib-camera-vk-r5",
+      "Verkada CY53-E": "lib-camera-vk-r2", "Verkada CY63-E": "lib-camera-vk-r6", "Verkada CP63-E": "lib-camera-vk-s2", "Verkada CF83-E": "lib-camera-vk-p1", IC: "lib-door-a9", WAP: "lib-net-w1",
       // School systems (2026-10-02): LENS IP field Devices, paging on a Nyquist head end.
       LDB: "lib-lens-x1", LDS: "lib-lens-x2", "BB (2 Buttons)": "lib-lens-x3", "BB (4 Buttons)": "lib-lens-x4", "ST-I": "lib-lens-x5", "ST-E": "lib-lens-x6",
       PA: "lib-av-v17", SPK: "lib-av-v11",

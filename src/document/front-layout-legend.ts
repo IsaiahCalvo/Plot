@@ -190,9 +190,16 @@ function cablesBlock(out: FrontItem[], cables: readonly CableType[], typicals: r
   } else {
     y = heading(out, x, y, w, "Cable Types", HEAD_PT);
     // Type and Description centered, the rest from the left, as SE-011 sets them.
-    const columns: Column[] = CABLE_COLUMNS.map(([label, share]) => ({ label, w: w * share, align: label === "Type" || label === "Description" ? "middle" : "start" }));
     // No part number: the gauge and conductors print instead ("18/4"), never a blank.
     const rows = cables.map((type) => [type.code, type.description, type.application, type.installation, type.maker, cablePartText(type)]);
+    // A part number never breaks mid-number ("241300910 / 00"): Part No. widens to its longest word, Applications gives the room.
+    const longest = Math.max(0, ...rows.flatMap((row) => (row[5] ?? "").split(/\s+/).map((word) => widthOf(word, size, false))));
+    const partExtra = Math.max(0, longest + 0.16 - w * 0.1);
+    const columns: Column[] = CABLE_COLUMNS.map(([label, share]) => ({
+      label,
+      w: w * share + (label === "Part No." ? partExtra : label === "Applications" ? -partExtra : 0),
+      align: label === "Type" || label === "Description" ? "middle" : "start",
+    }));
     const done = openTable(out, { x, y, columns, rows, sizePt: size, maxY: h - 0.6 });
     y = done.y;
     const more = rows.length - done.shown;

@@ -6,6 +6,7 @@ import type { TagStyle } from "./typical-actions.ts";
 import { typicalHasForm } from "./typical-drawing.ts";
 import { findTypical, type Typical } from "./typicals.ts";
 import { headEndSheetOf } from "./wall-fields/see-sheet.ts";
+import { isDoorPartHost, readerDoorOf } from "./door-parts.ts";
 
 /**
  * The split bubble (Schneider's "Device Labeling"): a circle cut across the
@@ -92,6 +93,9 @@ export function bubbleWordsOf(host: BubbleHost, device: Device): BubbleText {
   if (!text.cable && !text.typical) {
     const sheet = headEndSheetOf(host as Parameters<typeof headEndSheetOf>[0], device.id);
     if (sheet) return { name: text.name, cable: "", typical: "", see: `See ${sheet}` };
+    // A contact or REX on a reader door: the reader's tag carries its cables (door-parts.ts).
+    const reader = isDoorPartHost(host) ? readerDoorOf(host, device) : null;
+    if (reader) return { name: text.name, cable: "", typical: "", see: `See ${reader.name}` };
   }
   return { name: text.name, cable: text.cable || EMPTY_HALF_TEXT, typical: text.typical || EMPTY_HALF_TEXT };
 }

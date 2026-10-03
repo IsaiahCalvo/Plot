@@ -9,7 +9,7 @@ import { frontSheetOf } from "./front-sheets.ts";
 import { usedRevisions } from "./revisions.ts";
 import { authoredSheets, drawingNumber, type Sheet } from "./sheet.ts";
 import { bubblesOn } from "./tag-bubble.ts";
-import { typicalCode, type Typical } from "./typicals.ts";
+import { typicalCode, TYPICAL_KIND_INFO, type Typical } from "./typicals.ts";
 
 /**
  * What the front Sheets print, read from the job (front-of-set decisions 3,
@@ -167,11 +167,25 @@ export function cablesInSet(host: FrontHost): CableType[] {
 
 export type TypicalIndexRow = { readonly code: string; readonly title: string; readonly sheet: string };
 
+/**
+ * A Typical's line in the Legend: "Interior Fixed Mini-Dome", not "Detail,
+ * Interior Fixed Mini-Dome". The kind's stock title ("Detail", "Layout and
+ * Wiring") is the column's word, not part of what the Typical is; a title he
+ * typed still leads (first-use ruling 2026-10-03).
+ */
+export function typicalIndexTitle(typical: Pick<Typical, "kind" | "title" | "subtitle">): string {
+  const stock = TYPICAL_KIND_INFO[typical.kind]?.titleWord ?? "";
+  const title = typical.title.trim();
+  const subtitle = typical.subtitle.trim();
+  if (subtitle && title.toLowerCase() === stock.toLowerCase()) return subtitle;
+  return [title, subtitle].filter(Boolean).join(", ");
+}
+
 export function typicalIndex(host: FrontHost): TypicalIndexRow[] {
   const typicals = host.typicals ?? [];
   return typicalsInSet({ typicals, devices: host.devices }).map((typical) => ({
     code: typicalCode(typical),
-    title: [typical.title, typical.subtitle].filter(Boolean).join(", "),
+    title: typicalIndexTitle(typical),
     sheet: typicalSheetOf({ typicals, devices: host.devices, sections: host.sections }, typical.id) ?? "",
   }));
 }

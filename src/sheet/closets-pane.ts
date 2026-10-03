@@ -36,7 +36,7 @@ export function closetOptions(closets: readonly Closet[], selected: string | nul
 function statusHtml(document: PlotDocument): string {
   const plan = closetPlanOf(document);
   const risers = document.sections.flatMap((section) => section.sheets).filter(isRiserSheet).map((sheet) => drawingNumber(sheet.id));
-  if (plan.closets.length === 0) return `<p class="ty-hint">Add the main closet (MDF) first, then each IDF. With two or more closets, Plot draws the riser in Section C.</p>`;
+  if (plan.closets.length === 0) return `<p class="ty-hint">Add the main closet (MDF) first, then each IDF. With two or more closets, Plot draws the riser on the C Sheets.</p>`;
   if (risers.length === 0) return `<p class="ty-hint">One closet: no riser needed. Add a second closet and Plot draws one.</p>`;
   return `<p class="ty-hint">Plot draws the riser on ${esc(risers.join(", "))} from the Devices. It changes when they do.</p>`;
 }
@@ -78,6 +78,20 @@ function landAllRow(document: PlotDocument, closet: Closet, edit: boolean): stri
   return plan ? `<div class="clo-row">${landAllButton(plan)}</div>` : "";
 }
 
+/** "PP (C6), SW (By Others)" in plain words: "Patch panel on C6 cable. Switch by others." */
+export function insideWords(contents: readonly string[]): string {
+  const words = contents.map((item) => {
+    const m = /^\s*(PP|SW)\s*(?:\((.*)\))?\s*$/i.exec(item);
+    if (!m) return item;
+    const what = m[1]!.toUpperCase() === "PP" ? "Patch panel" : "Switch";
+    const note = (m[2] ?? "").trim();
+    if (!note) return what;
+    if (/^by others$/i.test(note)) return `${what} by others`;
+    return what === "Patch panel" ? `Patch panel on ${note} cable` : `${what}, ${note}`;
+  });
+  return words.length ? `The riser shows: ${words.join("; ")}.` : "";
+}
+
 function closetCard(document: PlotDocument, closet: Closet, edit: boolean, counts: Map<string, { all: number; hand: number }>, sheet: Sheet | null): string {
   const plan = closetPlanOf(document);
   const main = plan.mainId === closet.id;
@@ -96,7 +110,8 @@ function closetCard(document: PlotDocument, closet: Closet, edit: boolean, count
         ${input(`${closet.id}-floor`, String(closet.buildingFloor), "Floor", `${who} data-cl-field="floor"`, edit, "number")}
         ${input(`${closet.id}-building`, closet.building, "Building", `${who} data-cl-field="building" placeholder="Main"`, edit)}
       </div>
-      <div class="clo-row"><span class="clo-cap">Inside</span>${input(`${closet.id}-contents`, closet.contents.join(", "), "What is inside, separated by commas", `${who} data-cl-field="contents"`, edit)}</div>
+      <div class="clo-row"><span class="clo-cap">Inside</span>${input(`${closet.id}-contents`, closet.contents.join(", "), "What is inside, separated by commas", `${who} data-cl-field="contents" title="The words the riser prints in this closet's box. PP is the patch panel and C6 its cable. SW is the switch; By Others means someone else supplies it."`, edit)}</div>
+      <p class="ty-hint clo-inside-hint">${esc(insideWords(closet.contents))}</p>
       <p class="clo-facts">${esc(facts)} · ${esc(floorName(closet.buildingFloor, closet.building ? buildingName(closet.building) : ""))}</p>
       ${spotRow(document, closet, sheet, edit)}
       ${landAllRow(document, closet, edit)}

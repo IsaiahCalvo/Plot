@@ -48,7 +48,7 @@ function listHtml(document: PlotDocument): string {
     const rows = document.typicals.filter((typical) => typical.kind === kind).sort(compareTypicals);
     if (rows.length === 0) return "";
     const info = TYPICAL_KIND_INFO[kind];
-    return `<div class="ty-group" role="group" aria-label="${esc(info.label)}"><p class="p-group">${esc(info.label)} · Section ${esc(info.section)}</p>${rows.map((typical) => typicalRow(document, typical)).join("")}</div>`;
+    return `<div class="ty-group" role="group" aria-label="${esc(info.label)}"><p class="p-group">${esc(info.label)} · details on the ${esc(info.section)} Sheets</p>${rows.map((typical) => typicalRow(document, typical)).join("")}</div>`;
   }).join("");
 }
 

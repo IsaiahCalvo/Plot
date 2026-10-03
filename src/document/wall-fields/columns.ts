@@ -102,13 +102,6 @@ function existingColumn(gear: ClosetGear, keys: Map<string, number>): Prim[] {
   ]);
 }
 
-/** Key numbers in order of first use across the set. */
-function keyNumbers(gear: readonly ClosetGear[]): Map<string, number> {
-  const keys = new Map<string, number>();
-  for (const g of gear) for (const item of [...g.wall, ...(g.rack ? [g.rack.frame, ...g.rack.items] : [])]) if (!keys.has(item.id)) keys.set(item.id, keys.size + 1);
-  return keys;
-}
-
 let memo: { key: readonly unknown[]; set: WallFieldSet } | null = null;
 
 /** Every column of the set, drawn. The last one is kept: the desk paints a G Sheet many times between edits. */
@@ -146,10 +139,24 @@ export function wallFieldPlan(host: WallFieldHost): { gear: ClosetGear[]; entrie
   return { gear, entries };
 }
 
+/** Key numbers for one drawing, 1 up in the order its key lists them: each drawing's key starts at 1 and skips none (G02 read 1, 3, 4). */
+function drawingKeys(items: readonly GearItem[]): Map<string, number> {
+  const keys = new Map<string, number>();
+  for (const item of items) if (!keys.has(item.id)) keys.set(item.id, keys.size + 1);
+  return keys;
+}
+
+function columnKeys(e: WallEntry): Map<string, number> {
+  const g = e.gear;
+  if (e.kind === "wall") return drawingKeys(g.wall);
+  if (e.kind === "rack") return drawingKeys(g.rack ? [g.rack.frame, ...g.rack.items] : []);
+  return drawingKeys([...g.wall, ...(g.rack?.items ?? [])]);
+}
+
 function buildSet(host: WallFieldHost): WallFieldSet {
   const { gear, entries } = wallFieldPlan(host);
-  const keys = keyNumbers(gear);
   const columns = entries.map((e) => {
+    const keys = columnKeys(e);
     const prims = e.kind === "existing" ? existingColumn(e.gear, keys) : e.kind === "wall" ? wallColumn(e.gear, keys) : rackColumn(e.gear, keys) ?? [];
     return column(e.id, e.gear.closet, e.kind, e.title, prims);
   });

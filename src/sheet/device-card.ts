@@ -11,7 +11,7 @@ import type { PickItem } from "../document/select.ts";
 import { armTouchMove } from "./device-drag.ts";
 import { editHost } from "./edit-spec.ts";
 import { cableSpecText, defaultTypicalSlot, typicalSlotText } from "../document/device-links.ts";
-import { CABLE_HINT, cableDatalistHtml, linkSelectAction, typicalOptions } from "./typical-fields.ts";
+import { CABLE_HELP, CABLE_HINT, cableDatalistHtml, linkSelectAction, typicalOptions } from "./typical-fields.ts";
 
 /**
  * The phone's Device card (workflow audit 9). On site he checks and makes
@@ -85,7 +85,7 @@ function linkFieldsHtml(document: PlotDocument, device: Device): string {
   const selected = !override ? "default" : device.typical!.kind === "ref" ? device.typical!.typicalId : device.typical!.kind;
   const block = document.stencil.blocks.find((item) => item.id === device.blockId);
   const fromBlock = typicalSlotText(defaultTypicalSlot(block?.defaultTypicalId, document.typicals), document.typicals);
-  const options = typicalOptions(document, selected, `From Block: ${fromBlock || "blank"}`)
+  const options = typicalOptions(document, selected, `Same as the Block${fromBlock ? `: ${fromBlock}` : " (none)"}`)
     .map((option) => `<option value="${esc(option.value)}" ${option.on ? "selected" : ""}>${esc(option.label)}</option>`)
     .join("");
   const cable = cableSpecText(device.cable, document.cableTypes);
@@ -95,7 +95,7 @@ function linkFieldsHtml(document: PlotDocument, device: Device): string {
           <select class="p-input" data-dc-link="typical" data-device-id="${esc(device.id)}">${options}</select>
         </label>
         <label class="dc-field${device.cable?.override ? " is-override" : ""}"><span>Cable${device.cable?.override ? " (by hand)" : ""}</span>
-          <input class="p-input" data-dc-link="cable" type="text" enterkeyhint="done" list="pp-cable-codes" placeholder="${esc(CABLE_HINT)}" value="${esc(cable)}" />
+          <input class="p-input" data-dc-link="cable" type="text" enterkeyhint="done" list="pp-cable-codes" placeholder="${esc(CABLE_HINT)}" title="${esc(CABLE_HELP)}" value="${esc(cable)}" />
         </label>
       </div>
       ${cableDatalistHtml(document)}`;

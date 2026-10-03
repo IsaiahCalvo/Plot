@@ -59,6 +59,8 @@ describe("default Stencil", () => {
   it("ships C, CR, D, DC, MD, PB, ACP, IC, Switch, WAP, furniture, the paging SPK, AMP and PA, and LENS", () => {
     const created = createProject({ name: "Woodland Library" });
     expect(created.stencil.blocks.map((block) => block.name)).toEqual([
+      // EDC mostly installs Verkada: its cameras lead (first-use ruling 2026-10-03).
+      ...["CD43", "CD53", "CD63", "CM42", "CB53-E", "CB63-E", "CH53-E", "CH63-E", "CY53-E", "CY63-E", "CP63-E", "CF83-E"].map((model) => `Verkada ${model}`),
       "C",
       "CR",
       "D",

@@ -1,3 +1,4 @@
+import { gearClosetName, type WallFieldHost } from "../wall-fields/closets.ts";
 import { panelJob, type PanelHost } from "../panel-layout/index.ts";
 import type { LinkLists } from "../links/types.ts";
 import type { CableType } from "../cable-types.ts";
@@ -157,6 +158,9 @@ function closetWords(typed: string, host: object): string {
 }
 
 export function locationOf(device: Device, host?: Pick<SetScheduleHost, "devices" | "sections">): string {
+  // An ACP or switch in one of the job's closets prints the closet: "MDF (120)", as H01 and G01 do.
+  const gear = host && "stencil" in host ? gearClosetName(host as unknown as WallFieldHost, device) : null;
+  if (gear) return gear;
   const typed = deviceField(device, "location");
   if (typed && host) return closetWords(typed, host);
   if (typed || !host) return typed;

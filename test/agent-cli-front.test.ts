@@ -13,7 +13,7 @@ describe("plot front", () => {
     expect(step.changes.added).toEqual(["Sheet A01", "Sheet A02", "Sheet A03"]);
     const front = await ok("front", "show", JOB);
     expect(front.sheets.map((s: any) => [s.sheet, s.kind])).toEqual([["A01", "cover"], ["A02", "legend"], ["A03", "drawingList"]]);
-    expect(front.legend[0]).toMatchObject({ block: "Camera", code: "C", placed: 1, hidden: false });
+    expect(front.legend.find((row: any) => row.code === "C")).toMatchObject({ block: "Camera", code: "C", placed: 1, hidden: false });
     await ok("undo", JOB);
     expect((await ok("front", "show", JOB)).sheets).toEqual([]);
   });
@@ -57,7 +57,7 @@ describe("plot front", () => {
     const before = revision();
     expect((await fails("front", "revision", JOB, "--description", "Again", "--number", "A")).error).toMatch(/Revision A is already in the Drawing List/);
     expect((await fails("front", "set", JOB, "--status", "Final")).error).toBe('--status is one of Submitted, For Record, As Built, None, Custom, not "Final"');
-    expect((await fails("front", "legend", JOB, "Nope", "show")).error).toMatch(/There is no Block "Nope". This job has: C, CR/);
+    expect((await fails("front", "legend", JOB, "Nope", "show")).error).toMatch(/There is no Block "Nope". This job has: Verkada CD43, Verkada CD53/);
     expect(revision()).toBe(before);
   });
 });

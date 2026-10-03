@@ -3,7 +3,7 @@ import { cableSpecText } from "../document/device-links.ts";
 import { typicalCode, typicalHeading, TYPICAL_KIND_INFO, type Typical } from "../document/typicals.ts";
 import { icon } from "../shell/icons.ts";
 import { landingParts, wiringWarnings } from "../document/typical-wiring-check.ts";
-import { cableDatalistHtml, CABLE_HINT } from "./typical-fields.ts";
+import { cableDatalistHtml, CABLE_HELP, CABLE_HINT } from "./typical-fields.ts";
 import { tileWords } from "./stencil.ts";
 import { typicalMovesHtml } from "./mounting-heights-pane.ts";
 
@@ -47,7 +47,7 @@ function drawingHtml(typical: Typical, edit: boolean): string {
   }
   const picture = drawing.kind === "image"
     ? `<img class="ty-thumb" src="data:${drawing.mimeType};base64,${drawing.bytesBase64}" alt="${esc(`${typicalCode(typical)} drawing`)}" />
-       <p class="ty-hint">${esc(drawing.source ? `Interim picture from ${drawing.source}` : `${drawing.widthPx} by ${drawing.heightPx} px`)}</p>`
+       <p class="ty-hint">${esc(drawing.source ? `A picture copied from ${sourceWords(drawing.source)} until Plot draws this one.` : `${drawing.widthPx} by ${drawing.heightPx} px`)}</p>`
     : drawing.kind === "generated"
       ? `<p class="ty-hint">${typical.wiring ? "Drawn from its parts and wiring. Edit terminals below and the detail Sheet redraws." : "No wiring to draw from yet, so the detail Sheet prints Typical to be issued."}</p>`
       : `<p class="ty-hint">No drawing yet. Import a PNG, JPG or a PDF page and crop it.</p>`;
@@ -119,6 +119,12 @@ function operationHtml(typical: Typical, edit: boolean): string {
       ${row("Fire alarm", area("fireAlarm", op.fireAlarm, "Fire alarm condition", edit), "data-tall")}`;
 }
 
+
+/** "SE-011 Rev2 p.95" as plain words: "SE-011 Rev 2, page 95". */
+export function sourceWords(source: string): string {
+  return source.replace(/\bRev(\d)/, "Rev $1").replace(/\s+p\.\s*(\d+)$/, ", page $1");
+}
+
 export function typicalEditorHtml(document: PlotDocument, typical: Typical, edit: boolean): string {
   const info = TYPICAL_KIND_INFO[typical.kind];
   const code = `<div class="pp-pair">${field("family", typical.family, "Family letter", edit, 'maxlength="1"')}${field("number", String(typical.number), "Number", edit, 'inputmode="numeric"')}</div>`;
@@ -138,7 +144,7 @@ export function typicalEditorHtml(document: PlotDocument, typical: Typical, edit
       ${operationHtml(typical, edit)}
       ${row("Notes", area("notes", typical.notes.join("\n"), "Notes, one per line", edit, "One note per line"), "data-tall")}
       <p class="p-group">Cable</p>
-      ${row("Default", field("defaultCable", cable, "Default cable", edit, `list="pp-cable-codes" placeholder="${esc(CABLE_HINT)}"`))}
+      ${row("Default", field("defaultCable", cable, "Default cable", edit, `list="pp-cable-codes" placeholder="${esc(CABLE_HINT)}" title="${esc(CABLE_HELP)}"`))}
       ${row("Label rule", field("cableLabelRule", typical.cableLabelRule, "Cable label rule", edit, 'placeholder="CR-D-xx-yy"'))}
       ${cableDatalistHtml(document)}
       ${blocksHtml(document, typical, edit)}

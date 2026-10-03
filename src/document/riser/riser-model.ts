@@ -1,3 +1,4 @@
+import { readerDoorOf } from "../door-parts.ts";
 import type { CableType } from "../cable-types.ts";
 import { deviceBuilding, deviceHome, deviceSystem, isHeadEnd, systemHead, type HomeHost, type SystemHead } from "../closet-homes.ts";
 import { zoneFeeds } from "../systems/paging-zones.ts";
@@ -121,6 +122,8 @@ export function buildRiserModel(host: RiserHost): RiserModel {
     addFloor(building, device.buildingFloor);
     // A wireless Device (a wireless clock, a radio lock) runs no cable to the closet: the riser leaves it off, as Schneider's does.
     if (device.cable?.kind === "none") continue;
+    // A contact or REX on a reader door rides the door's composite cable: the reader's group counts it (door-parts.ts).
+    if (readerDoorOf(host, device)) continue;
     const cableKey = cableSpecText(device.cable, host.cableTypes);
     const key = [building.toLowerCase(), device.buildingFloor, system, home.closet.id, device.seriesId, cableKey].join("|");
     const bucket = buckets.get(key) ?? { building, floor: device.buildingFloor, system, closetId: home.closet.id, devices: [], overrides: 0 };

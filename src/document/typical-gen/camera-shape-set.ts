@@ -29,7 +29,6 @@ const HW = "Hanwha Vision";
 export const CAMERA_SHAPES: Record<string, SymbolAsset> = {
   // Verkada (EDC Diamond Partner).
   vkCD43: dome(`${VK}: CD43 dome, Ø 6.10 in, H 4.29 in with mount plate`, 6.1, 4.29),
-  vkCD63: dome(`Verkada CD63 datasheet (SHI listing), read 2026-10-03: CD63 dome, Ø 15.5 cm (6.10 in), H 11.4 cm (4.49 in)`, 6.1, 4.49),
   vkCD63E: dome(`${VK}: CD63-E dome, Ø 6.10 in, H 4.39 in with mount plate`, 6.1, 4.39),
   vkCM42: dome(`${VK}: CM42 mini dome, Ø 4.90 in, H 2.80 in (CM42 datasheet drawing)`, 4.9, 2.8),
   vkCF83E: sideArt(`${VK}: CF83-E fisheye, Ø 6.10 in, H 3.00 in with mount plate; Verkada's A&E side view (vector, 1:4)`, ...ae(CF83.views.side, 3.0, 6.1)),

@@ -10,6 +10,7 @@ import { runOverText, runsOverOn, type RunOver } from "./max-run.ts";
 import type { SetScheduleHost } from "./set-schedules/table.ts";
 import { SPEC_FACT_WORDS, specGaps, type SpecFact } from "./spec-facts.ts";
 import { coverageGapsOn, coverageGapText, type CoverageGap } from "./range-checks.ts";
+import { strandedDoorParts, type DoorPartHost } from "./door-parts.ts";
 
 /**
  * Gaps in the set that Issue lists before the PDF goes out, beside the title
@@ -31,6 +32,8 @@ export type SetWarning =
   | { readonly kind: "runTooLong"; readonly sheetId: string; readonly number: string; readonly over: RunOver }
   /** A fact Verkada's spec wants on each device's row that Plot has no source for (spec-facts.ts). */
   | { readonly kind: "specFact"; readonly fact: SpecFact; readonly tags: readonly string[] }
+  /** Contacts and REXes on no reader door, with no cable of their own: nothing reaches them (door-parts.ts). */
+  | { readonly kind: "doorPartAlone"; readonly tags: readonly string[] }
   /** A wireless lock past every gateway's reach, or two aimed radios that can't see each other. Scaled plans only. */
   | { readonly kind: "coverage"; readonly sheetId: string; readonly number: string; readonly gap: CoverageGap };
 
@@ -65,6 +68,10 @@ export function setWarnings(host: Host): SetWarning[] {
         out.push({ kind: "runTooLong", sheetId: sheet.id, number: drawingNumber(sheet.id), over });
       }
     }
+  }
+  if (host.stencil) {
+    const alone = strandedDoorParts(host as unknown as DoorPartHost);
+    if (alone.length > 0) out.push({ kind: "doorPartAlone", tags: alone });
   }
   for (const gap of specGaps(host)) out.push({ kind: "specFact", fact: gap.fact, tags: gap.tags });
   if (host.stencil) {
@@ -117,6 +124,10 @@ export function setWarningText(warning: SetWarning): string {
     }
     case "coverage":
       return `On ${warning.number}: ${coverageGapText(warning.gap)}`;
+    case "doorPartAlone": {
+      const one = warning.tags.length === 1;
+      return `${listed(warning.tags)} ${one ? "has" : "have"} no cable: ${one ? "it is" : "they are"} on no reader door. Move ${one ? "it" : "each"} by its door's reader, or give ${one ? "it" : "each"} a cable.`;
+    }
     case "sameSpot":
       return `${warning.tags.length === 2 ? warning.tags.join(" and ") : listed(warning.tags)} sit on one spot on ${warning.number}. The plan shows them side by side. Move one if you meant two spots.`;
   }

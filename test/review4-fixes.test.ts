@@ -12,7 +12,7 @@ function placed() {
     document: d,
     action: { type: "placeUnderlay", sheetId: "B1", fileName: "p.png", mimeType: "image/png", bytesBase64: encodeUnderlayBytes(png), sourceWidth: 16, sourceHeight: 16 },
   });
-  const blockId = d.stencil.blocks[0]!.id;
+  const blockId = "block-c";
   d = applyAction({ document: d, action: { type: "dropDevice", sheetId: "B1", blockId, xIn: 5, yIn: 4 } });
   d = applyAction({ document: d, action: { type: "drawLine", sheetId: "B1", a: { xIn: 1, yIn: 1 }, b: { xIn: 3, yIn: 1 } } });
   return d;

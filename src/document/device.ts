@@ -453,10 +453,7 @@ export function defaultStencil(): Stencil {
     ],
     blocks: [
       // EDC mostly installs Verkada (2026-10-03): its cameras lead the list, each with its own detail.
-      ...VERKADA_CAMERA_BLOCK_IDS.map(([id, model, typicalId]) => ({
-        ...defaultBlock({ id, name: `Verkada ${model}`, categoryId: "cameras", seriesId: "series-c", figure: "camera" }),
-        defaultTypicalId: typicalId,
-      })),
+      ...VERKADA_CAMERA_BLOCK_IDS.map(([id, model]) => defaultBlock({ id, name: `Verkada ${model}`, categoryId: "cameras", seriesId: "series-c", figure: "camera" })),
       defaultBlock({ id: "block-c", name: "C", categoryId: "cameras", seriesId: "series-c", figure: "camera" }),
       defaultBlock({ id: "block-cr", name: "CR", categoryId: "doors", seriesId: "series-cr", figure: "cardReader" }),
       defaultBlock({ id: "block-d", name: "D", categoryId: "doors", seriesId: "series-d", figure: "door" }),
@@ -1128,8 +1125,11 @@ function withBuiltinBlocks(stencil: Stencil): Stencil {
     if (blocks.some((existing) => existing.id === block.id)) return;
     const nextId = builtin.blocks.slice(index + 1).find((later) => blocks.some((existing) => existing.id === later.id))?.id;
     const at = nextId ? blocks.findIndex((existing) => existing.id === nextId) : -1;
-    if (at < 0) blocks.push(block);
-    else blocks.splice(at, 0, block);
+    // A job from before the Verkada camera Blocks gets them with EDC's default Typicals, as a new job does (block-defaults.ts).
+    const typicalId = VERKADA_CAMERA_BLOCK_IDS.find(([id]) => id === block.id)?.[2];
+    const added = typicalId ? { ...block, defaultTypicalId: typicalId } : block;
+    if (at < 0) blocks.push(added);
+    else blocks.splice(at, 0, added);
   });
   return { categories, series, blocks };
 }

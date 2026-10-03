@@ -114,7 +114,10 @@ function landOnSwitches(document: PlotDocument): PlotDocument {
     const closet = homeClosetOf(doc, device)?.closet;
     const sw = (doc.equipment ?? []).find((e) => e.kind === "switch" && e.closetId === closet?.id);
     if (!sw) continue;
-    const port = (next.get(sw.id) ?? 0) + 1;
+    // Cameras placed after the switch landed on it by themselves (land-all.ts): skip their ports.
+    const taken = new Set((doc.cableRuns ?? []).flatMap((one) => (one.b.kind === "port" && one.b.equipmentId === sw.id ? [one.b.port] : [])));
+    let port = (next.get(sw.id) ?? 0) + 1;
+    while (taken.has(String(port))) port += 1;
     next.set(sw.id, port);
     doc = act(doc, { type: "landRun", runId: run.id, on: { equipmentId: sw.id }, port: String(port) } as PlotAction);
   }

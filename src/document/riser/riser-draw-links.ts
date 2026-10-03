@@ -153,9 +153,40 @@ function feedItems(input: DrawInput, page: BuildingPage, trunk: Trunk, where: Pl
   const level = trunk.side === "right" && trunk.rows.some((row) => Math.abs(row.y - y) < 0.5);
   if (count && !level) {
     out.push({ kind: "tick", cx: u.x(tx), cy: u.x(y), rx: u.x(U.tickRx), ry: u.x(U.tickRy), widthPt: u.pt(U.lineW), trace });
-    out.push(...codeLabel(u, tx, y, count, trunk.side === "left" ? "left" : "right", trace));
+    out.push(...(trunk.side === "right" ? rightFeedLabel(u, tx, y, count, trunk, trace) : codeLabel(u, tx, y, count, "left", trace)));
   }
   return out;
+}
+
+/**
+ * The right feed's count, clear of its own trunk (bughunt 4, item 8: "(5) L,
+ * (1) A1, (1) L2 ..." sat across the vertical line). Over the feed when it
+ * fits before the trunk or the trunk runs only down; under it when the trunk
+ * runs only up; else broken at its commas into lines that fit, stacked up.
+ */
+export function rightFeedLabel(u: Units, tx: number, y: number, count: string, trunk: Pick<Trunk, "x" | "lo" | "hi">, trace: RiserTrace): RiserItem[] {
+  const room = trunk.x - (tx + U.codeGap) - 3;
+  const up = trunk.lo < y - 0.5;
+  const down = trunk.hi > y + 0.5;
+  if (widthU(count, true) <= room || !up) return codeLabel(u, tx, y, count, "right", trace);
+  if (!down) {
+    // Mirror the hook under the line: the trunk leaves upward, so below is clear.
+    const bottom = y + U.tickRy;
+    const hy = bottom + U.hookUp;
+    return [
+      roundedPath([[u.x(tx), u.x(bottom)], [u.x(tx + U.hookUp), u.x(hy)], [u.x(tx + U.hookUp + U.hookOver), u.x(hy)]], 0, u.pt(U.lineW), trace),
+      text(u.x(tx + U.codeGap), u.x(y + 8.4), count, { size: u.pt(U.textPt), anchor: "start", trace, bold: true }),
+    ];
+  }
+  const lines: string[] = [];
+  for (const part of count.split(", ")) {
+    const last = lines.at(-1);
+    if (last !== undefined && widthU(`${last}, ${part}`, true) <= room) lines[lines.length - 1] = `${last}, ${part}`;
+    else lines.push(part);
+  }
+  const [first, ...rest] = codeLabel(u, tx, y, lines[lines.length - 1]!, "right", trace);
+  const above = lines.slice(0, -1).map((value, k) => text(u.x(tx + U.codeGap), u.x(y - 5.1 - (lines.length - 1 - k) * U.linePitch), `${value},`, { size: u.pt(U.textPt), anchor: "start", trace, bold: true }));
+  return [first!, ...rest, ...above];
 }
 
 export function drawLinks(input: DrawInput, page: BuildingPage, where: Placed): RiserItem[] {

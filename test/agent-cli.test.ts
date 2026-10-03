@@ -71,7 +71,7 @@ describe("plot command layer: job, sheets and devices", () => {
   it("says what is there when a name is wrong, and writes nothing", async () => {
     const before = readPlot(path.join(root, FILE)).revision;
     const reply = await fails("device", "add", JOB, "--block", "Nope", "--sheet", "B01", "--at", "1,1");
-    expect(reply.error).toMatch(/There is no Block "Nope". This job has: C, CR/);
+    expect(reply.error).toMatch(/There is no Block "Nope". This job has: Verkada CD43, Verkada CD53/);
     expect((await fails("sheet", "title", JOB, "B09", "--field", "site", "--value", "x")).error).toMatch(/There is no Sheet "B09". This job has: A01, A02, A03, B01/);
     expect(readPlot(path.join(root, FILE)).revision).toBe(before);
   });
