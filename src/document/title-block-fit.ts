@@ -1,6 +1,7 @@
 import { META_WIDTH_IN, PROJECT_WIDTH_IN, SYSTEMS_HEIGHT_IN } from "../sheet/title-block-layout.ts";
 import { PX, TB_CSS, wrapLines, type TextStyle } from "./print-title-block-css.ts";
 import { drawingNumber, type Sheet } from "./sheet.ts";
+import { pdfUnprintable } from "./pdf-write.ts";
 
 /**
  * Shrink to fit (critique 4, finding 3). "Security and Access Control", the
@@ -123,6 +124,31 @@ export function titleBlockOverflows(sheets: readonly Sheet[]): TitleOverflow[] {
       if (titleFieldFit(field, values[field]).overflows) {
         out.push({ sheetId: sheet.id, sheetNumber: drawingNumber(sheet.id), field, label: FIT_LABELS[field] });
       }
+    }
+  }
+  return out;
+}
+
+export type TitleUnprintable = TitleOverflow & { readonly letters: readonly string[] };
+
+/**
+ * Title block fields with letters the PDF fonts lack (✓, 日本語): the screen
+ * shows them, the paper prints "?". The Issue dialog lists them (BUGHUNT-3).
+ */
+export function titleBlockUnprintable(sheets: readonly Sheet[]): TitleUnprintable[] {
+  const out: TitleUnprintable[] = [];
+  for (const sheet of sheets) {
+    const tb = sheet.titleBlock;
+    const values: Record<FitField, string> = {
+      systemsDescription: tb.systemsDescription,
+      drawingTitle: tb.drawingTitle || sheet.name,
+      projectName: tb.projectName,
+      site: tb.site,
+      address: tb.address,
+    };
+    for (const field of Object.keys(values) as FitField[]) {
+      const letters = pdfUnprintable(values[field]);
+      if (letters.length > 0) out.push({ sheetId: sheet.id, sheetNumber: drawingNumber(sheet.id), field, label: FIT_LABELS[field], letters });
     }
   }
   return out;

@@ -1,6 +1,6 @@
 import type { PlotDocument, PatchingTableStyle, PrintScope } from "../document/model.ts";
 import { issuedSheets, setPaper } from "../document/print.ts";
-import { titleBlockOverflows, type TitleOverflow } from "../document/title-block-fit.ts";
+import { titleBlockOverflows, titleBlockUnprintable, type TitleOverflow, type TitleUnprintable } from "../document/title-block-fit.ts";
 import { createSlot } from "../shell/store.ts";
 import { modelProblems } from "../document/links/document.ts";
 import type { ModelFinding } from "../document/links/index.ts";
@@ -75,6 +75,8 @@ export type PrintPrompt = Partial<RecordFields> & {
   readonly paper?: PrintPaper;
   /** Title block fields that will not fit their box even shrunk (critique 4, finding 3). */
   readonly overflows?: readonly TitleOverflow[];
+  /** Title block fields with letters the PDF fonts lack, which print as "?" (BUGHUNT-3). */
+  readonly unprintable?: readonly TitleUnprintable[];
   /** Network cells the Patching Sheets would print wrong (review 8). */
   readonly network?: readonly NetworkWarning[];
   /** Every Device whose Typical or Cable is still TBD (typicals decisions). */
@@ -107,6 +109,7 @@ export function printPromptFrom(document: PlotDocument): PrintPrompt {
     // Starts on the set's paper, the Project panel's Paper pick.
     paper: setPaper(document),
     overflows: titleBlockOverflows(issuedSheets(document)),
+    unprintable: titleBlockUnprintable(issuedSheets(document)),
     network: networkWarnings(document),
     tbd: tbdWarnings(document),
     tbdTypicals: tbdTypicals(document),
@@ -126,6 +129,25 @@ function overflowHtml(prompt: PrintPrompt): string {
     .map((item) => `<li><span>${escapeAttr(item.sheetNumber)} ${escapeAttr(item.label)} prints over the next box.</span> <button type="button" class="p-link" data-print-show="${escapeAttr(item.sheetId)}" data-print-field="${item.field}">Show me</button></li>`)
     .join("");
   return `<div class="print-warn" role="alert"><p class="p-group">Title block</p><ul>${rows}</ul></div>`;
+}
+
+/** One row per field and letters: the Project name on every Sheet is one row, not six. */
+export function unprintableHtml(prompt: Pick<PrintPrompt, "unprintable">): string {
+  const groups = new Map<string, TitleUnprintable[]>();
+  for (const item of prompt.unprintable ?? []) {
+    const key = `${item.field} ${item.letters.join("")}`;
+    groups.set(key, [...(groups.get(key) ?? []), item]);
+  }
+  if (groups.size === 0) return "";
+  const rows = [...groups.values()]
+    .map((items) => {
+      const first = items[0]!;
+      const where = items.length === 1 ? `${first.sheetNumber} ${first.label}` : `${first.label}, on ${items.length} Sheets`;
+      const verb = first.letters.length === 1 ? "prints" : "print";
+      return `<li><span>${escapeAttr(where)}: ${escapeAttr(first.letters.join(" "))} ${verb} as ?.</span> <button type="button" class="p-link" data-print-show="${escapeAttr(first.sheetId)}" data-print-field="${first.field}">Show me</button></li>`;
+    })
+    .join("");
+  return `<div class="print-warn" role="alert" data-print-unprintable><p class="p-group">Letters the PDF can't print</p><ul>${rows}</ul></div>`;
 }
 
 function networkHtml(prompt: PrintPrompt): string {
@@ -307,6 +329,7 @@ export function renderPrintDialogHtml(prompt: PrintPrompt, busy = false): string
           ${setHtml(prompt)}
           ${prompt.revNumber !== undefined ? recordHtml(prompt as RecordFields, disabled) : ""}
           ${overflowHtml(prompt)}
+          ${unprintableHtml(prompt)}
           ${networkHtml(prompt)}
           ${panelsHtml(prompt)}
           ${tbdHtml(prompt)}
