@@ -2,7 +2,8 @@ import { cableSpecText, typicalSlotText } from "../document/device-links.ts";
 import type { PlotDocument } from "../document/model.ts";
 import type { Device } from "../document/device.ts";
 import { deviceHome, type HomeHost, type HomeReason } from "../document/closet-homes.ts";
-import { allSheets, drawingNumber } from "../document/sheet.ts";
+import { allSheets, drawingNumber, type Sheet } from "../document/sheet.ts";
+import { drawingScaleForSheet, pageScaleOf } from "../document/scale.ts";
 import { frameOf } from "../document/frame-hold.ts";
 import { typicalHeading, typicalCode, type Typical } from "../document/typicals.ts";
 import { typicalWiring } from "../document/typical-gen-input.ts";
@@ -42,10 +43,32 @@ export function sheetList(document: PlotDocument) {
       devices: document.devices.filter((device) => device.placement.kind === "placed" && device.placement.sheetId === sheet.id).length,
       shapes: sheet.shapes.length,
       underlay: sheet.viewport.underlay ? true : false,
+      ...(sheet.viewport.underlay ? { plan: planView(sheet) } : {}),
       // Device and Shape points are Viewport inches; this is the clear area inside the frame.
       viewport: { x: round(frame.x), y: round(frame.y), w: round(frame.w), h: round(frame.h) },
     };
   });
+}
+
+/**
+ * Where a Sheet's floor plan sits, in Viewport inches, and its Drawing Scale.
+ * A spot on the plan's page (PDF points or image pixels from its top left) is
+ * at x + px * pointIn, y + py * pointIn on the Sheet.
+ */
+export function planView(sheet: Sheet) {
+  const underlay = sheet.viewport.underlay;
+  if (!underlay) return null;
+  const { placement, source } = underlay;
+  const scale = pageScaleOf(underlay);
+  return {
+    file: source.fileName,
+    page: source.page,
+    pages: source.pageCount,
+    box: { x: round(placement.xIn), y: round(placement.yIn), w: round(placement.widthIn), h: round(placement.heightIn) },
+    pointIn: Math.round((placement.widthIn / source.width) * 1e6) / 1e6,
+    drawingScale: drawingScaleForSheet(sheet),
+    ...(scale ? { feetPerInch: round(1 / scale.paperInPerWorldIn / 12) } : {}),
+  };
 }
 
 export function blockList(document: PlotDocument) {

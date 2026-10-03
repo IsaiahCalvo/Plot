@@ -60,6 +60,8 @@ describe("radio figures", () => {
     expect(partRole("Zigbee Gateway")).toBe("gateway");
     expect(partRole("Wireless Panel Interface Module")).toBe("gateway");
     expect(partRole("Wireless Lockset with Card Reader")).toBe("lock");
+    // M4's subtitle names the gateway, not a lock (CLI-E2E).
+    expect(partRole("Wireless Lock Gateway")).toBe("gateway");
     expect(partRole("Point-to-Point Radio")).toBe("radio");
     expect(partRole("Telecom Outlet")).toBeNull();
   });

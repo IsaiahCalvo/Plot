@@ -1,5 +1,7 @@
 import { existsSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import path from "node:path";
+import type { PlotAction, PlotDocument } from "../document/model.ts";
+import { typicalCode } from "../document/typicals.ts";
 import { builtinTypicalsLibrary } from "../document/typicals-builtin.ts";
 import { emptyTypicalsLibrary, mergeLibraries, parseTypicalsLibrary, TYPICALS_LIBRARY_FILE, type TypicalsLibrary } from "../document/typicals-library.ts";
 
@@ -24,4 +26,19 @@ export function writeSavedLibrary(root: string, library: TypicalsLibrary): void 
 
 export function shownLibrary(root: string): TypicalsLibrary {
   return mergeLibraries(builtinTypicalsLibrary(), readSavedLibrary(root));
+}
+
+/**
+ * The step that copies a library Typical into a job when a command names one
+ * the job does not have yet (`device set --typical A7`, `block add --typical
+ * M4`), as a Block's library default comes in with its first Device. None
+ * when the job has the code, or the library does not.
+ */
+export function libraryCopySteps(root: string, document: PlotDocument, code: string | undefined): PlotAction[] {
+  const want = code?.trim().toUpperCase();
+  if (!want || !/^[A-Z]+\d+$/.test(want)) return [];
+  if (document.typicals.some((t) => typicalCode(t).toUpperCase() === want)) return [];
+  const library = shownLibrary(root);
+  const source = library.typicals.find((t) => typicalCode(t).toUpperCase() === want);
+  return source ? [{ type: "copyLibraryTypical", typical: source, cableTypes: library.cableTypes }] : [];
 }

@@ -7,6 +7,7 @@ import { findBlockRef, findCableTypeRef, findDeviceRef, findSheetRef } from "./r
 import { read, write, type Command } from "./command-types.ts";
 import { actionCatalog } from "./actions-catalog.ts";
 import { homeClosetActions } from "./commands-closet.ts";
+import { libraryCopySteps } from "./library.ts";
 
 /** Devices after the first positional (the job): one or more tags. */
 function deviceRefs(args: Args): string[] {
@@ -35,7 +36,7 @@ function fieldActions(deviceId: string, args: Args): PlotAction[] {
   return out;
 }
 
-const FIELD_HELP = `--description, --location, --model, --mountHeight, --door, --hardware, --panel ACP-1, --closet "IDF 1"|none, --tag, --typical A1 (prints that Typical on its detail Sheet, like L01, and adds that Sheet when needed), --cable "2xA1", and the Patching fields --switch --switchPort --patchPanelPort --vlan --ip --subnetMask --gateway --mac`;
+const FIELD_HELP = `--description, --location, --model, --mountHeight, --door, --hardware, --panel ACP-1, --closet "IDF 1"|none, --tag, --typical A1 (prints that Typical on its detail Sheet, like L01, and adds that Sheet when needed; a library code the job lacks, like A7, comes in from the EDC library), --cable "2xA1", and the Patching fields --switch --switchPort --patchPanelPort --vlan --ip --subnetMask --gateway --mac`;
 
 export const DEVICE_COMMANDS: Command[] = [
   { name: "device list", usage: "plot device list <job> [--sheet B01]", summary: "Every Device: tag, Block, Sheet and spot, Typical, cable, Schedule and Patching facts.", run: (ctx, args) => read(ctx, args, (doc) => deviceList(doc, flag(args, "sheet") ? findSheetRef(doc, flag(args, "sheet")!).id : undefined)) },
@@ -51,7 +52,7 @@ export const DEVICE_COMMANDS: Command[] = [
         const first: PlotAction = sheet
           ? { type: "dropDevice", sheetId: findSheetRef(doc, sheet).id, blockId: block.id, ...xy(parsePairArg(args, "at", "the spot, like 10,8")) }
           : { type: "createUnplacedDevice", blockId: block.id, buildingFloor: num(args, "floor") };
-        return [first, (next: PlotDocument) => {
+        return [...libraryCopySteps(ctx.root, doc, flag(args, "typical")), first, (next: PlotDocument) => {
           const made = next.devices.find((d) => !before.has(d.id));
           return made ? [...fieldActions(made.id, args), ...homeClosetActions(next, [made.id], args)] : [];
         }];
@@ -66,7 +67,7 @@ export const DEVICE_COMMANDS: Command[] = [
         const ids = deviceRefs(args).map((ref) => findDeviceRef(doc, ref).id);
         const actions = [...ids.flatMap((id) => fieldActions(id, args)), ...homeClosetActions(doc, ids, args)];
         if (actions.length === 0) throw new Error(`Say what to change: ${FIELD_HELP}`);
-        return actions;
+        return [...libraryCopySteps(ctx.root, doc, flag(args, "typical")), ...actions];
       }),
   },
   {

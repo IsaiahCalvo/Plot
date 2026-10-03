@@ -19,6 +19,9 @@ import { findBlockRef, findSheetRef } from "./refs.ts";
 import { applySteps, newJob, openJob, redoStep, undoStep } from "./session.ts";
 import { journalTimeline } from "./journal.ts";
 import { read, write, type Command, type Ctx } from "./command-types.ts";
+import { libraryCopySteps } from "./library.ts";
+import { typicalByCode } from "./commands-block.ts";
+import type { PlotDocument } from "../document/model.ts";
 
 const jobArg = (args: Args) => arg(args, 0, "the job: a job folder or Folder/File.plt");
 
@@ -173,9 +176,9 @@ export const JOB_COMMANDS: Command[] = [
     run: (ctx, args) =>
       write(ctx, args, (doc) => {
         const want = need(args, "typical", "a Typical code, or none");
-        const typical = /^none$/i.test(want) ? null : doc.typicals.find((t) => `${t.family}${t.number}`.toUpperCase() === want.toUpperCase());
-        if (typical === undefined) throw new Error(`There is no Typical ${want}`);
-        return [{ type: "setBlockDefaultTypical", blockId: findBlockRef(doc, arg(args, 1, "the Block")).id, typicalId: typical ? typical.id : null }];
+        const blockId = findBlockRef(doc, arg(args, 1, "the Block")).id;
+        if (/^none$/i.test(want)) return [{ type: "setBlockDefaultTypical", blockId, typicalId: null }];
+        return [...libraryCopySteps(ctx.root, doc, want), (next: PlotDocument) => [{ type: "setBlockDefaultTypical", blockId, typicalId: typicalByCode(next, want).id }]];
       }),
   },
 ];

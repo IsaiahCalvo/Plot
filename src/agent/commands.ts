@@ -13,6 +13,8 @@ import { SCHEDULE_COMMANDS } from "./commands-schedule.ts";
 import { FRONT_COMMANDS } from "./commands-front.ts";
 import { PANEL_COMMANDS } from "./commands-panel.ts";
 import { BLOCK_COMMANDS } from "./commands-block.ts";
+import { PLAN_COMMANDS } from "./commands-plan.ts";
+import { RANGE_COMMANDS } from "./commands-range.ts";
 import type { Command } from "./command-types.ts";
 
 /**
@@ -23,6 +25,7 @@ import type { Command } from "./command-types.ts";
 
 export const COMMANDS: readonly Command[] = [
   ...JOB_COMMANDS,
+  ...PLAN_COMMANDS,
   ...DEVICE_COMMANDS,
   ...TYPICAL_COMMANDS,
   ...HEIGHTS_COMMANDS,
@@ -35,6 +38,7 @@ export const COMMANDS: readonly Command[] = [
   ...FRONT_COMMANDS,
   ...PANEL_COMMANDS,
   ...BLOCK_COMMANDS,
+  ...RANGE_COMMANDS,
 ];
 
 export type CommandReply = { ok: true; command: string; result: unknown } | { ok: false; command?: string; error: string; usage?: string; detail?: string };

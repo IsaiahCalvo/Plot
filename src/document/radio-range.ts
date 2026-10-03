@@ -58,7 +58,8 @@ export function reachForProduct(product: string | null | undefined): RadioReach 
 
 const GATEWAY_WORDS = /\b(gateway|panel interface module|PIM|communication hub|hub)\b/i;
 const RADIO_WORDS = /\b(point[- ]to[- ]point|PTP|bridge radio|wireless bridge|radio link|radio)\b/i;
-const LOCK_WORDS = /\bwireless lock/i;
+// "Wireless Lock Gateway" (M4) names the gateway, not a lock.
+const LOCK_WORDS = /\bwireless lock(?!s?\s+(?:gateway|hub|communication hub)\b)/i;
 
 /** What a key row is to coverage: a gateway, a radio, a wireless lock, or nothing. */
 export function partRole(description: string): RadioRole | "lock" | null {
