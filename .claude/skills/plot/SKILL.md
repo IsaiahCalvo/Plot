@@ -21,28 +21,32 @@ No app needs to be open: `plot` edits the job files headless. If the app has the
 ## The loop
 
 1. **Look before you write.** `plot job show <job>`, `plot sheet list <job>`, `plot device list <job> [--sheet B01]`, `plot typical show <job> <code>`. Name things the way the drawing does: Sheet `B01`, Device `C-1-01`, Typical `A1`, Block `CR`, cable `L4`.
-2. **Write one step at a time.** Each command is one undo step and replies with `label` and `changes`. Read them: if `changes` is not what you meant, `plot undo <job>`.
+2. **Write one step at a time.** Each command is one undo step and replies with `label` and `changes`. Read them: if `changes` is not what you meant, `plot undo <job>`. A flag a command does not take is refused with the list it does take; `plot <command> --help` prints the usage.
 3. **Try first when unsure:** add `--dry-run`.
 4. **Check typicals after any wiring change:** `plot check <job>`. Fix every open finding; read its `steps` to see the path. Crossings and moved heights are advice for the visual check, not failures.
 5. **Look at the result:** `plot typical render <job> <code> --out x.svg --png x.png`, then read the PNG.
 
 ## Which command
 
+- A whole job from nothing: follow "A whole job, start to finish" in `docs/agents/plot-for-agents.md`.
+- Floor plan: `plot sheet plan <job> B01 --file /full/path/plans.pdf --page 1` puts the page at the largest standard scale that fits (the PDF's printed scale, or `--printed "1/8\" = 1'-0\""`). Its reply's `plan.box` and `plan.pointIn` turn a spot on the PDF into Sheet inches. No printed scale: `--fit`, then `plot sheet scale <job> B01 --from x,y --to x,y --length "240'"`.
+- Notes and Layers: `plot sheet notes <job> B01 --list | --add "words" | --edit 3 --text "words" | --delete 3 | --marker 3 --at x,y`; `plot sheet layer <job> B01 Coverage --show`.
+- Wireless locks and radios: a gateway Block (`block add --name GW --figure gateway --typical M4`), locks with `--typical C1`, radios with M8 or M9. `plot device range <job> GW-1-01 --reach 200`, `device range <job> PTP-1-01 --aim PTP-1-02`; with no flags it shows the coverage and the locks out of reach. Coverage needs a scaled plan.
 - Place a Device: `plot device add <job> --block C --sheet B01 --at 12,8 [--location Lobby --typical A1 --cable A1]`. No `--sheet`: it goes on the Schedule only.
 - A new job (`plot job new`) has A01 Cover, A02 Legend, A03 Drawing List and B01, as the desk makes it. Its Blocks carry EDC defaults: a C gets N1 and A1, a CR (the door) A6 and L, an IC A9, a WAP W1. The library Typical comes into the job with its first Device.
 - Move: `plot device move <job> C-1-01 --by 2,0` or `--to 14,8`. Place an unplaced one: `--to x,y --sheet B01`.
-- Facts, Typical, cable, patching: `plot device set <job> C-1-01 [--description --location --model --mountHeight --door --hardware --panel --closet --tag --typical --cable --switch --switchPort --patchPanelPort --vlan --ip --subnetMask --gateway --mac]`.
+- Facts, Typical, cable, patching: `plot device set <job> C-1-01 [--description --location --model --mountHeight --door --hardware --panel --zone --fireRelease --surface --ceilingType --wallType --exitSupply --closet --tag --typical --cable --switch --switchPort --patchPanelPort --vlan --ip --subnetMask --gateway --mac]`. `--typical A7` with a library code the job lacks copies it in. A paging speaker needs `--zone`.
 - Typical from the EDC library: `plot typical new <job> --from-library A1`. From a wiring file: `--kind door --wiring file.json`.
 - Change wiring: `plot spec from <job> A1 --out a1.json` → edit → `plot spec check a1.json` → `plot typical wiring <job> A1 --wiring a1.json`. One landing or terminal: `plot typical terminal <job> A1 --edit '<json>'`.
 - Typical words: `plot typical edit <job> A1 --subtitle … --ingress … --egress … --fireAlarm … --note …`.
 - Closets: `plot closet add <job> --floor 2 [--room 2-14]` (MDF first, then IDF 1…; a new IDF gets an N1 backbone), `closet list|edit|delete`, `closet floor-rule <job> --floor 2 --closet "IDF 1"`, `closet wall <job> MDF --wall existing --network others`. One Device: `plot device set <job> C-2-01 --closet MDF` (or `none`).
 - Riser: `plot riser show <job>`, `riser main <job> "IDF 1"`, `riser backbone add|edit|remove <job> --from "IDF 1" --to MDF [--cables "N1, (2)A4"]`, `riser systems <job> --hide paging` / `--show all`. Campus: `plot sheet building <job> B03 --building Gym`.
 - Pathways: `plot pathway add <job> --sheet B01 --kind conduit|homeRun|jHooks|tray --points "5,5 8,5 8,2" [--size 1" --to IDF-1 --spacing 4 --devices C-1-01]`, `pathway list|edit|delete` (name one `B01/1`). Tag bubble: `plot device tag <job> C-1-01 --at 0.4,-0.3` or `--back`. Match line: `plot matchline add <job> --sheet B01 --from 15,1 --to 15,10 --target B02`.
-- Schedules: `plot schedule list <job>`, `plot schedule show <job> cable` (rows as JSON, plus the sync line), `plot schedule sheets <job> camera` to print one.
+- Schedules: `plot schedule list <job>`, `plot schedule show <job> cable` (rows as JSON, plus the sync line), `plot schedule sheets <job> camera` to print one (each of access, camera, cable, av, bom, lens, zones, amps, stations, clocks); the Door Schedule goes on a Sheet you name: `schedule sheets <job> door --sheet I02`.
 - Front of the set: `plot front add <job>`, `front show`, `front set <job> --jobNumber … --submittalNumber … --status "For Record"`, `front legend <job> C hide`, `front abbreviation <job> PTZ --meaning "Pan Tilt Zoom"`, `front combine <job> on`, `front revision <job> --description "Issued for Submittal" --by IC`.
 - Panels: `plot panel list|show <job> [ACP-1-01]`, `panel set <job> ACP-1-01 --model AC42`, `panel assign <job> D-1-02 --panel ACP-1-02` (or `device set D-1-02 --panel ACP-1-02`).
 - Anything the desk does that has no command: `plot actions <word>` to find it, then `plot act <job> --action '<json>'` (ids, not tags).
-- Print the set: `plot job issue <job>`. Every page prints on the set's paper (Arch D unless the Project picks 11x17); `--paper 11x17` or `--paper arch-d` changes that pick for the whole set, as one undo step, then prints.
+- Print the set: `plot job issue <job>`. Every page prints on the set's paper (Arch D unless the Project picks 11x17); `--paper 11x17` or `--paper arch-d` changes that pick for the whole set, as one undo step, then prints. Its `warnings` are the gaps the desk's Issue lists; clear the ones you can.
 
 ## Rules you must keep
 
