@@ -1,7 +1,7 @@
 import { buildPanel, type PanelBuild } from "./build.ts";
 import { checkPanel, type PanelFinding } from "./check.ts";
 import { assignDoors, jobDoors, jobPanels, type JobDoor, type PanelHost } from "./doors.ts";
-import { isWirelessDoor, jobGateways, pairLocks } from "./wireless.ts";
+import { isWirelessDoor, jobGateways, pairLocks, VERKADA_GATEWAYS } from "./wireless.ts";
 
 /**
  * Panel layouts (Schneider Section H), generated from the job: every ACP
@@ -125,7 +125,9 @@ export function landingWords(job: PanelJob, doorId: string): string | null {
     if (!landing) continue;
     if (!landing.board) return `${build.panel.tag}, no port left`;
     const lock = landing.lockOutput ? `, lock on ${landing.lockOutput.supply.tag} ${landing.lockOutput.supply.product.outputWord} ${landing.lockOutput.output}` : "";
-    return `${build.panel.tag}, ${landing.board.product.model} Position ${landing.board.position}, ${landing.board.product.portWord} ${landing.port}${lock}`;
+    // A PIM on the AC12's or AC42's Door 1 bus says where it sits on the chain, and when it is past Verkada's four (bughunt 7).
+    const bus = landing.pimBus === undefined ? "" : landing.pimBus > VERKADA_GATEWAYS ? ` (PIM ${landing.pimBus} on its chain; Verkada allows ${VERKADA_GATEWAYS})` : landing.pimBus > 1 ? ` (PIM ${landing.pimBus} on its chain)` : "";
+    return `${build.panel.tag}, ${landing.board.product.model} Position ${landing.board.position}, ${landing.board.product.portWord} ${landing.port}${bus}${lock}`;
   }
   return null;
 }

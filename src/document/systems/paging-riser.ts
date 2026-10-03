@@ -22,7 +22,7 @@ export function pagingRiser(host: SystemHost): SystemRiser {
     const volts = z.lineVs.map((v) => `${v} V`).join(" / ") || "70 V";
     const feed = z.amp ? `, ${z.amp.device.name} Ch ${z.amp.channel}` : "";
     const ip = z.speakers.every((s) => s.ip);
-    boxes.push({ id: `z-${z.key}`, col: 0, text: `Zone ${z.number}${z.name ? ` ${z.name}` : ""}: ${z.speakers.length} speakers${ip ? " (IP)" : `, ${fmt(z.watts)} W @ ${volts}${feed}`}` });
+    boxes.push({ id: `z-${z.key}`, col: 0, text: `Zone ${z.number}${z.name ? ` ${z.name}` : ""}: ${z.speakers.length} speaker${z.speakers.length === 1 ? "" : "s"}${ip ? " (IP)" : `, ${fmt(z.watts)} W @ ${volts}${feed}`}` });
     links.push({ from: `z-${z.key}`, to: ip ? "switch" : z.amp ? `amp-${z.amp.device.id}` : "head", label: ip ? "A1 (CAT6) each" : `${z.code}-Z${z.number} (${z.gauge}/2)` });
   }
   const floors = [...new Set(stations.map((d) => d.buildingFloor))].sort((a, b) => a - b);

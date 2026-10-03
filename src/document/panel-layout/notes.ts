@@ -9,7 +9,11 @@ export function panelNotes(build: PanelBuild): string[] {
     if (hinged.length > 0) notes.push(`Leave 2 in clear on the left of each ${hinged.length > 1 ? `${hinged.slice(0, -1).join(", ")} and ${hinged.at(-1)}` : hinged[0]} so its door opens.`);
     notes.push("Locks are wet: each door port's relay powers its lock at 12 VDC. Set the door's voltage switch to 12VDC.");
     if (build.supplies.length > 0) notes.push("Maglocks and other locks marked for a lock power supply land on the Altronix lock power supply beside the controller. Its fire alarm input releases them.");
-    if (build.boards.some((b) => b.product.model !== "AC41")) notes.push("Wire the fire alarm relay (by others) to the controller's FAI. On a fire alarm the controller cuts its wet lock power: fail-safe locks release, fail-secure strikes stay locked and the lever still lets people out. The AC12 has no FAI: put the relay's NC contact in series with the lock.");
+    // The AC12's line only where an AC12 is drawn (bughunt 7: an AC42 page told him about the AC12).
+    const ac12 = build.boards.some((b) => b.product.model === "AC12");
+    const faiBoards = build.boards.some((b) => b.product.model !== "AC41" && b.product.model !== "AC12");
+    if (faiBoards) notes.push(`Wire the fire alarm relay (by others) to the controller's FAI. On a fire alarm the controller cuts its wet lock power: fail-safe locks release, fail-secure strikes stay locked and the lever still lets people out.${ac12 ? " The AC12 has no FAI: put the relay's NC contact in series with the lock." : ""}`);
+    else if (ac12) notes.push("The AC12 has no FAI. Where a door ties into the fire alarm, put the fire alarm relay's NC contact (by others) in series with the lock.");
     // Verkada's "Fire Alarm Control Panel with AC41" page: no FACP input, so no wet locks where the fire alarm ties in.
     if (build.boards.some((b) => b.product.model === "AC41")) {
       notes.push("The AC41 has no FAI. Where a door ties into the fire alarm, set its voltage switch to None and power the lock from a lock power supply with a fire alarm input.");

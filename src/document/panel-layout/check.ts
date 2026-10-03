@@ -110,7 +110,8 @@ function wirelessFindings(build: PanelBuild): PanelFinding[] {
     const bus = build.landings.filter((l) => l.pimBus !== undefined);
     if (bus.length > VERKADA_GATEWAYS) {
       const b = bus[0]!.board!.product;
-      const extra = bus.filter((l) => l.pimBus! > VERKADA_GATEWAYS).map((l) => l.door.name).join(", ");
+      const over = bus.filter((l) => l.pimBus! > VERKADA_GATEWAYS).map((l) => l.door.name);
+      const extra = over.length > 1 ? `${over.slice(0, -1).join(", ")} and ${over.at(-1)}` : over[0]!;
       out.push({ panel: tag, kind: "port", text: `Too many PIMs: ${bus.length} PIM400-485s share ${b.portWord} 1 on ${tag}'s ${b.model}, and Verkada allows ${VERKADA_GATEWAYS}. Move ${extra} to another controller.` });
     } else if (bus.length === 0 && gateways.length > VERKADA_GATEWAYS * Math.max(1, build.boards.length)) out.push({ panel: tag, kind: "port", text: `Too many gateways: ${gateways.length} PIM400-485s land on ${tag}. A Verkada controller takes ${VERKADA_GATEWAYS} at most. Move some to another controller.` });
   }

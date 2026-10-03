@@ -279,7 +279,9 @@ export function locationOfDevice(device: Device): string {
 
 function sortedIpDevices(document: Pick<PatchingHost, "stencil" | "devices">): Device[] {
   return document.devices
-    .filter((device) => isIpDevice(document.stencil, device))
+    // A Device on no IP Block whose cable lands on a switch port (the paging head end on SW-MDF, an amplifier
+    // on the head end's TL-SG1016PE) is patched too, so it gets a row (bughunt 7).
+    .filter((device) => isIpDevice(document.stencil, device) || (device.patch?.switch ?? "").trim() !== "")
     .slice()
     .sort((left, right) => {
       if (left.buildingFloor !== right.buildingFloor) {

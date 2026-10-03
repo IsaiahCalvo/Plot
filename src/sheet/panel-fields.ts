@@ -31,7 +31,7 @@ export function panelSection(document: PlotDocument, device: Device): string {
     const rows = `
       ${row("Model", input({ edit: "device-model", value: deviceField(device, "model"), label: "Model", placeholder: `Blank: Plot picks. ${MODEL_HINT}`, data: who }))}
       ${hint ? row("", `<span class="pp-hint" data-panel-model-hint>${esc(hint)}</span>`, "data-override-note") : ""}
-      ${what ? row("Builds", stat(what, "What Plot puts in this panel")) : ""}
+      ${what ? row("Builds", stat(what, `What Plot puts in this panel: ${what}`)) : ""}
       ${row("Doors", stat(`${doors} door${doors === 1 ? "" : "s"} land here`))}
       ${type ? row("Layout", stat(`Panel Type ${type.letter}${sheet ? ` on ${sheet}` : ""}`, "The panel layout Sheet in Section H")) : ""}
       ${findings ? row("Checks", stat(`${findings} to fix. See Issue.`, "Panel-side circuit checks")) : ""}`;
@@ -41,7 +41,8 @@ export function panelSection(document: PlotDocument, device: Device): string {
   const door = job.doors.find((item) => item.members.some((member) => member.id === device.id));
   const lands = door ? landingWords(job, door.id) : null;
   const named = deviceField(device, "panel") || door?.panelText || "";
-  const short = lands ? lands.split(", ").filter((_, i, all) => i === 0 || i === all.length - 1 || all.length <= 2).join(", ") : named ? `No ACP is named ${named}` : "No ACP on this job yet";
+  // Short: the panel, the port and the lock output; the board's position stays in the tooltip (bughunt 7: the port was dropped).
+  const short = lands ? lands.split(", ").filter((_, i, all) => all.length < 3 || i !== 1).join(", ") : named ? `No ACP is named ${named}` : "No ACP on this job yet";
   const rows = `
     ${row("Panel", input({ edit: "device-panel", value: deviceField(device, "panel"), label: "Panel", placeholder: "Blank: the nearest ACP", data: who }))}
     ${row("Lands on", stat(short, lands ?? "The board and port Plot gave this door"))}`;
