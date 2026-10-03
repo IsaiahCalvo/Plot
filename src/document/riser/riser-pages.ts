@@ -35,10 +35,10 @@ export function buildingName(name: string): string {
   return name || "Main Building";
 }
 
-/** "Security System Riser", or "Video Riser" when the filter leaves one system. */
+/** "Security Systems Riser" (SE-011 C01), or "Video Riser" when the filter leaves one system. */
 export function riserKindTitle(model: Pick<RiserModel, "hidden">): string {
   const shown = RISER_SYSTEMS.filter((system) => !model.hidden.includes(system));
-  return shown.length === 1 ? `${RISER_SYSTEM_LABELS[shown[0]!]} Riser` : "Security System Riser";
+  return shown.length === 1 ? `${RISER_SYSTEM_LABELS[shown[0]!]} Riser` : "Security Systems Riser";
 }
 
 /**

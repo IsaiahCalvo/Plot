@@ -11,6 +11,15 @@ import { terminationRows } from "./terminals.ts";
 
 const ROW = 0.2;
 
+/**
+ * A terminal's minus as one sign: Mercury's "D0/DAT/TR-" printed a hyphen
+ * beside "Card Reader Power –" (Schneider fidelity audit). A hyphen that ends
+ * a terminal name, or a part of one ("TR-/"), is its minus, so it prints as "–".
+ */
+export function minusSign(name: string): string {
+  return name.replace(/([A-Za-z0-9)])-(?=$|\s|\/|,)/g, "$1–");
+}
+
 /** Height the diagram for this door takes. */
 export function wiringHeight(landing: Landing): number {
   const rows = terminationRows(landing);
@@ -36,7 +45,7 @@ export function drawWiring(ink: Ink, landing: Landing, x: number, y: number, wid
     if (last && r.cable !== last) cy += 0.08;
     last = r.cable;
     const spare = r.panel === "Spare" || r.panel === "Not landed";
-    ink.text(lineX1 - 0.08, cy + 0.04, r.panel, PT.small, { anchor: "end", italic: spare });
+    ink.text(lineX1 - 0.08, cy + 0.04, minusSign(r.panel), PT.small, { anchor: "end", italic: spare });
     if (!spare) ink.prims.push({ t: "circle", cx: lineX1, cy, r: 0.035, sw: W.thin, fill: "#ffffff" });
     // The conductor breaks for its words, as Schneider sets them; a line through them reads as struck out.
     const label = `${r.cable} ${r.color}`;
@@ -46,7 +55,7 @@ export function drawWiring(ink: Ink, landing: Landing, x: number, y: number, wid
     ink.line(mid + gap, cy, lineX2 - 0.035, cy, W.thin, spare ? [2, 2] : undefined);
     ink.prims.push({ t: "circle", cx: lineX2, cy, r: 0.035, sw: W.thin, fill: "#ffffff" });
     ink.text(mid, cy + 0.035, label, PT.small, { anchor: "middle" });
-    ink.text(lineX2 + 0.1, cy + 0.04, r.field, PT.small);
+    ink.text(lineX2 + 0.1, cy + 0.04, minusSign(r.field), PT.small);
     cy += ROW;
   }
   // The panel's side in one box, as the board's terminal strip.
