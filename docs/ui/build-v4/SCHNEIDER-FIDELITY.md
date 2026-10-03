@@ -85,14 +85,29 @@ The same job rebuilt with `plot` (recipe under How, plus `plot sheet notes` on B
 | 9 | Cable tags: a placeholder Plot cannot fill yet (the paging head end's rack and port) goes by its place, so "PA-yy-zz" prints PA-01-01 and "ZN-yy-01" ZN-01-01. A typed location that names a closet ("MDF 120") prints as Termination Location prints it, "MDF (120)". Pathway and Length fill from drawn pathways and run lengths as before, and drop off a job that has neither. | `links/resolve.ts`, `set-schedules/table.ts` (`locationOf`), `set-schedules/cable.ts` | `027-cable-schedule.png` |
 | 10 | Terminal names print one minus sign ("TR–", as "Power –"). The cover Sheet is "Cover Page" and the riser "Security Systems Riser", SE-011's titles. "Typ. of 1" stays (Schneider prints it). | `panel-layout/draw-wiring.ts` (`minusSign`), `front-sheets.ts`, `riser/riser-pages.ts` | |
 
+## Round 3 (2026-10-03)
+
+The same job rebuilt with `plot` (the round 2 recipe), issued, and compared page by page: still 29 pages. Crops (Plot before on the left, Plot after on the right) are the `03x` files in `schneider-fidelity/`. Tests: `test/schneider-fidelity-3.test.ts`.
+
+| # | What changed | Where | Crop |
+|---|---|---|---|
+| 4 | H views: supplies in their own boxes go in a row beside the enclosure, a column beside it, or a row under it, whichever draws largest (still capped at 1/2 scale). On H02 and H03 the two supply boxes now stand one above the other, so the enclosure grows from 0.44 to 0.50 scale and the band under it closes. A row under the enclosure wins only on a narrow, tall zone; on this job stacking under it drew smaller (0.37), so the column is the layout that fills the view. | `panel-layout/draw-enclosure.ts` (`supplyLayout`, `drawOutside`) | `030-panel-layout.png` |
+| 5 | Plan bubbles: a Sheet's bubble is the size most of its tags need (the median need), no longer the size the longest tag needs. A longer tag (LENS-1-01, ST-E-1-01, AMP-1-01) prints its three words smaller, down to three quarters of the type and never under the 6.75 pt floor; only a tag too long even then grows the Sheet's bubble. Every bubble on a Sheet stays one size, as Schneider's are. On B01 the bubbles went from 0.69 in to about 0.53 in, so a short tag's words are again about a quarter of the ring (C-1-06: 9 pt in a 38 pt ring). The desk draws the same words at the same size. | `tag-bubble.ts` (`bubbleDiameterIn`, `bubbleWordsIn`, `longTagFloorPt`), `print-devices.ts`, `sheet/device-layer.ts` | `031-bubbles.png` |
+| 6 | A generated detail alone on its Sheet that prints as a tall, narrow strip (under 40% of the Sheet's width) is cut at its widest clear band across and its two halves stand side by side, at no smaller a scale. O02's N6 now shows its pole mount and parts list beside its wiring; V03's V18 its cabinet beside its wiring. Both were already at the detail scale cap, so the words keep their size (about 11.5 pt). V11, which already fills its Sheet, keeps its stack. Details that share a Sheet never split. | `detail-bands.ts` (new), `detail-layout.ts` | `032-detail-sheet.png`, `033-detail-sheet-v18.png` |
+| 3 | No change. See below. | | |
+| 2 | Skipped. See below. | | |
+
+**Why G01 and H01 stay as they are (item 3).** Schneider pastes each schedule at the top left of its sheet under a bold table title (`img/racks/rch-h01-board-schedule.jpg`, SE-011 SEC-G01 and SEC-H01), at one type size, and starts a new sheet only when the rows run out of room. Plot does the same at 9 and 8.5 pt, already larger on paper than Schneider's 6 to 7 pt on 11 x 17. The page looks empty only because the job is small. Each fix I looked at breaks something Schneider keeps: larger type would print the schedules in a size no other sheet uses; centering the table moves it off the corner Schneider and drafting practice read first; putting G01 and H01 on one sheet changes the set's drawing numbers (SE-011 keeps the Enclosure Schedule on G01 and the board schedules on H01 and H02). So no improvement is clearly right, and they stay.
+
+**Why legend subtype letters wait (item 2).** Plot's plan symbols print no subtype letter ("T1", "T2"), so a key such as "T: P-Panic; R-Door Release" would explain marks no plan shows. It needs subtype letters on the plan symbols first, then on the Legend, the schedules' device lists and the desk. That is not cheap, and it touches every plan Sheet, so it is skipped this round.
+
 ## Left, ranked by how much they cost the set's look
 
-1. **Title block weight and labels** (`09-title-block.png`, was #3). Recommend: 1.5 to 2 pt outer frame, bold field labels and revision headers, an APP column (Schneider's approver), project lines centered. Waits for Isaiah's look, since he approved the current strip.
-2. **Legend subtype marks** (from #8). SE-011 marks a symbol "T1"/"T2" and keys the letters ("T: P-Panic; R-Door Release"). Plot's plan symbols print no subtype letters, so a key would explain marks that never print; Plot gives each variant its own Legend row instead (interior and exterior, the model in brackets). Doing it Schneider's way means subtype letters on the plan symbols first.
-3. **G01 and H01 are short tables on a whole Arch D sheet.** They print at 9 and 8.5 pt as Schneider's do; a small job leaves most of the page empty. Schneider's are full only because its jobs are bigger.
-4. **H views can still leave a band at the bottom** when the panel's supplies sit in boxes beside the enclosure: the drawing is width-bound. Stacking those boxes under the enclosure would let it grow.
-5. **Bubble size on a Sheet with long tags**: LENS-1-01 or ST-E-1-01 sets every bubble on the Sheet a little larger, so their words read a fifth of the ring there. Schneider's tags are shorter.
-6. **One camera typical alone on O02** is centered but tall and narrow; its mounting view and wiring stack down the page.
+1. **Title block weight and labels** (`09-title-block.png`). Recommend: 1.5 to 2 pt outer frame, bold field labels and revision headers, an APP column (Schneider's approver), project lines centered. Waits for Isaiah's look, since he approved the current strip.
+2. **Legend subtype marks.** Needs subtype letters on the plan symbols first (above).
+3. **G01 and H01 are short tables on a whole Arch D sheet.** Left on purpose (above); they fill on a bigger job.
+4. **Long tags print smaller words in their bubble** (round 3, item 5). Schneider's tags are shorter, so its bubbles never need this. If a Sheet is mostly long tags, the median sets the size and the short tags there read a little under a quarter of the ring.
+5. **A side-by-side detail leaves the lower half of its Sheet empty** (round 3, item 6). The detail is at the scale cap that keeps its words the size every other detail prints at; Schneider would leave the same space.
 
 ## How to see it again
 
