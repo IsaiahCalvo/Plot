@@ -47,6 +47,7 @@ export interface Landing {
   /**
    * A PIM400-485 on a Verkada AC12 or AC42: its place (1-based) on the one RS-485 bus that
    * every PIM on the board shares on Door 1 (Reader 1), daisy-chained. It takes no door port of its own.
+   * On an AC41 the bus is the AUX cassette's RS-485; a C2 door there still takes its door port.
    */
   readonly pimBus?: number;
   /**
@@ -255,13 +256,17 @@ export function buildPanel(panel: JobPanel, given: readonly JobDoor[], wireless:
   const auxBoard = family === "verkada" ? boards.find((b) => b.product.model === "AC41") : undefined;
   const onAux = (door: JobDoor): boolean => !!auxBoard && !!door.gateway && !onBus.has(door);
   const portDoors = doors.filter((door) => !onBus.has(door) && !onAux(door));
+  // Every PIM on an AC41, a C2 door's or a gateway's, rides the AUX cassette's one RS-485, chained in door
+  // order, four at most, as on the AC42's Door 1 (Verkada: "daisy chained to AUX/Door 1 RS-485 inputs").
+  const auxPlace = new Map((auxBoard ? doors.filter((door) => !onBus.has(door) && (door.gateway || hasPim(door.wiring))) : []).map((door, i) => [door, i + 1] as const));
   const landings: Landing[] = (access ? doors : []).map((door) => {
     const bus = onBus.get(door);
     if (bus) {
       const lockOutput = null;
       return { door, board: bus.board, port: 1, lockOutput, dryLock: false, pimBus: bus.place };
     }
-    if (onAux(door)) return { door, board: auxBoard!, port: 0, lockOutput: null, dryLock: false, aux: true };
+    const chain = auxPlace.get(door);
+    if (onAux(door)) return { door, board: auxBoard!, port: 0, lockOutput: null, dryLock: false, aux: true, pimBus: chain! };
     let at = portDoors.indexOf(door);
     const board = boards.find((b) => {
       const reserved = reservedOn.has(b) ? 1 : 0;
@@ -280,7 +285,7 @@ export function buildPanel(panel: JobPanel, given: readonly JobDoor[], wireless:
       if (supply) lockOutput = { supply, output: (dryIndex % per) + 1 };
       dryIndex += 1;
     }
-    return { door, board, port: board ? at + 1 : 0, lockOutput, dryLock };
+    return { door, board, port: board ? at + 1 : 0, lockOutput, dryLock, ...(chain && board?.product.model === "AC41" ? { pimBus: chain } : {}) };
   });
   return {
     panel, family, enclosure, boards, supplies: power, batteries: batteries(family, boards, power),

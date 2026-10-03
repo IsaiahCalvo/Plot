@@ -103,14 +103,16 @@ export function transformPicks(input: { sheet: Sheet; devices: readonly Device[]
 /**
  * What a copy keeps from its original, as Rayon's copy keeps every property:
  * the Typical, the cable, the Schedule facts, the camera view, the closet and
- * the network settings. The port, address and MAC are one Device's own, so
+ * the network settings. The switch, port, address and MAC are one Device's own, so
  * the copy starts with them blank.
  */
 function carriedFields(device: Device): Partial<Device> {
   return {
     typical: device.typical,
     cable: device.cable,
-    patch: { ...device.patch, switchPort: "", patchPanelPort: "", ip: "", mac: "" },
+    // The copy lands like a new drop, on its own closet's switch at the next free port (land-all.ts):
+    // keeping the switch name with no port left it on the first copy's switch with a blank port (bughunt 8).
+    patch: { ...device.patch, switch: "", switchPort: "", patchPanelPort: "", ip: "", mac: "" },
     ...(device.sizeOverride ? { sizeOverride: true as const } : {}),
     ...(device.fields ? { fields: structuredClone(device.fields) } : {}),
     ...(device.view ? { view: structuredClone(device.view) } : {}),
@@ -144,7 +146,10 @@ export function copyPicks(input: {
       devices = dropDeviceOn({ stencil: input.stencil, devices, sheet: input.sheet, blockId: device.blockId, xIn: at.xIn, yIn: at.yIn });
       const added = devices[before];
       if (added && added.placement.kind === "placed") {
-        devices[before] = { ...added, ...carriedFields(device), layerId: device.layerId, description: device.description, placement: { ...added.placement, widthIn: device.placement.widthIn, heightIn: device.placement.heightIn } };
+        // A closet set by hand stays with a copy on its own floor; on another floor the copy homes by that floor's rule.
+        const { homeClosetId, ...rest } = carriedFields(device);
+        const carried = added.buildingFloor === device.buildingFloor && homeClosetId ? { ...rest, homeClosetId } : rest;
+        devices[before] = { ...added, ...carried, layerId: device.layerId, description: device.description, placement: { ...added.placement, widthIn: device.placement.widthIn, heightIn: device.placement.heightIn } };
         madeDevices.push(added.id);
         copyOf.set(device.id, added.id);
       }

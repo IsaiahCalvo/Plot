@@ -87,7 +87,9 @@ export function deviceSystem(host: Pick<HomeHost, "stencil" | "typicals">, devic
   if (fromKind) return fromKind;
   const block = findBlock(host.stencil, device.blockId);
   const category = block?.categoryId ? findCategory(host.stencil, block.categoryId) : undefined;
-  return systemFromWords(`${category?.id ?? ""} ${category?.name ?? ""} ${block?.name ?? ""}`);
+  // A Block he made with no Category ("GW" on M4) reads by its Typical's title and subtitle too: "Wireless Lock Gateway" is
+  // access, so the riser lists the gateway (bughunt 8). The Category still wins when it names a system.
+  return systemFromWords(`${category?.id ?? ""} ${category?.name ?? ""} ${block?.name ?? ""}`) ?? (typical ? systemFromWords(`${typical.title} ${typical.subtitle ?? ""}`) : null);
 }
 
 /**

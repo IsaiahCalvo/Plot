@@ -69,9 +69,12 @@ export function onBoard(named: string, model: string | undefined): string {
  *   the 12V port for the unused reader to power the REX device").
  * - A PIM400-485's L6 lands on the AUX cassette: AUX +, −, A, B.
  */
-function onAc41(named: string, port: string, pim: boolean): string {
+function onAc41(named: string, port: string, pim: boolean, chained = false): string {
   const both = /^12V([+-]) \(AUX; AC12: 12V Out [+-]\)$/.exec(named);
   if (both) return `${port} Wiegand ${both[1]}`;
+  // A second PIM on the AUX bus chains its A and B and takes power from its own supply, as on the AC42's Door 1.
+  if (pim && chained && /^[AB]$/.test(named)) return `AUX ${named} (chained)`;
+  if (pim && chained && /^[+-]$/.test(named)) return `Separate 12 VDC supply ${named}`;
   if (pim && /^[AB+-]$/.test(named)) return `AUX ${named}`;
   return `${port} ${named.replace("REX1", "REX")}`;
 }
@@ -98,7 +101,7 @@ export function panelTerminal(spec: TypicalSpec, landing: Landing, cable: CableS
   const named = cable.homeTerminals?.[k.color];
   if (named && board?.product.model === "AC41") {
     const pim = k.to.some((t) => spec.parts.some((p) => p.id === t.part && PIM_PART.test(`${p.productId ?? ""} ${p.keyText ?? ""}`)));
-    return sign(onAc41(named, port, pim));
+    return sign(onAc41(named, port, pim, (landing.pimBus ?? 1) > 1));
   }
   // A second to fourth PIM on Door 1 chains its A and B onto the same RS-485 and takes its power from its
   // own supply: Verkada says "Each hub must be powered individually" (build.ts pimBusBoard).

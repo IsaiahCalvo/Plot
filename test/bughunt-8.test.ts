@@ -1,0 +1,66 @@
+import path from "node:path";
+import { describe, expect, it } from "vitest";
+import { readPlot } from "../src/document/plot-store.ts";
+import { applyAction } from "../src/document/model.ts";
+import { clipOf } from "../src/document/edit-arrange.ts";
+import { panelJob } from "../src/document/panel-layout/index.ts";
+import { checkPanel } from "../src/document/panel-layout/check.ts";
+import { FILE, JOB, useJob } from "./agent-cli-kit.ts";
+
+/** Bughunt 8 (docs/ui/build-v4/BUGHUNT-8.md): a real-size job on the desk and through `plot`. */
+
+const { ok, root } = useJob(async (cli) => {
+  await cli.ok("closet", "add", JOB, "--floor", "1", "--room", "108");
+  await cli.ok("closet", "add", JOB, "--floor", "2", "--name", "IDF 2", "--room", "210");
+  await cli.ok("block", "add", JOB, "--name", "GW", "--figure", "gateway", "--typical", "M4");
+});
+
+const doc = () => readPlot(path.join(root(), FILE)).document;
+const cableRows = async (): Promise<Record<string, string>[]> => {
+  const cable = await ok("schedule", "show", JOB, "cable");
+  return cable.groups.flatMap((group: { rows: { cells: Record<string, string> }[] }) => group.rows.map((row) => row.cells));
+};
+
+describe("a gateway Block he made with no Category", () => {
+  it("is on the riser as a gateway", async () => {
+    await ok("device", "add", JOB, "--block", "ACP", "--sheet", "B02", "--at", "20,5", "--model", "AC41");
+    await ok("device", "add", JOB, "--block", "GW", "--sheet", "B02", "--at", "12,8");
+    const riser = JSON.stringify(await ok("riser", "show", JOB));
+    expect(riser).toContain("To Schlage PIM400-485 Gateways (Typ. of 1): GW-2-01");
+  });
+});
+
+describe("PIMs on an AC41 share the AUX cassette's RS-485", () => {
+  it("chains the second PIM on AUX and powers it from its own supply", async () => {
+    await ok("device", "add", JOB, "--block", "ACP", "--sheet", "B02", "--at", "20,5", "--model", "AC41");
+    await ok("device", "add", JOB, "--block", "CR", "--sheet", "B02", "--at", "6,5", "--door", "201");
+    await ok("device", "add", JOB, "--block", "CR", "--sheet", "B02", "--at", "8,5", "--door", "203", "--typical", "C2");
+    await ok("device", "add", JOB, "--block", "GW", "--sheet", "B02", "--at", "12,8");
+    const build = panelJob(doc()).builds[0]!;
+    const at = (name: string) => build.landings.find((l) => l.door.name === name)!;
+    expect([at("203").port, at("203").pimBus]).toEqual([2, 1]);
+    expect([at("GW-2-01").aux, at("GW-2-01").pimBus]).toEqual([true, 2]);
+    expect(checkPanel(build).map((f) => f.text).join("\n")).not.toMatch(/No port|Too many/);
+    const rows = await cableRows();
+    const gw = rows.find((cells) => cells.From === "GW-2-01")!.Terminations;
+    expect(gw).toContain("AUX A (chained)");
+    expect(gw).toContain("Separate 12 VDC supply +");
+    expect(rows.find((cells) => cells.From === "CR-2-02")!.Terminations).toContain("White: AUX A,");
+  });
+});
+
+describe("a pasted camera", () => {
+  it("lands on its own closet's switch, at the next free port, on another floor", async () => {
+    await ok("device", "add", JOB, "--block", "Switch", "--sheet", "B01", "--at", "30,4", "--closet", "MDF");
+    await ok("device", "add", JOB, "--block", "Switch", "--sheet", "B02", "--at", "30,4", "--closet", "IDF 2");
+    await ok("device", "add", JOB, "--block", "C", "--sheet", "B01", "--at", "6,3");
+    await ok("device", "add", JOB, "--block", "C", "--sheet", "B02", "--at", "6,3");
+    let now = doc();
+    const cam = now.devices.find((d) => d.name === "C-1-01")!;
+    expect(cam.patch.switch).toBe("SW-1-01");
+    const clip = clipOf({ shapes: [], devices: [cam], pathways: [] });
+    now = applyAction({ document: now, action: { type: "editVerb", sheetId: "B2", edit: { verb: "paste", clip, dxIn: 2, dyIn: 2 } } });
+    const made = now.devices.at(-1)!;
+    expect([made.name, made.patch.switch, made.patch.switchPort]).toEqual(["C-2-02", "SW-2-01", "2"]);
+  });
+});
