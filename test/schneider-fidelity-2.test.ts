@@ -3,6 +3,9 @@ import { TEXT } from "../src/document/typical-gen/geometry.ts";
 import { BUBBLE_WORD_STROKE_PT, bubbleDiameterIn, bubbleWordsOf } from "../src/document/tag-bubble.ts";
 import { northDegOf, planFurniture } from "../src/document/plan-furniture.ts";
 import { viewportBoxInches } from "../src/document/sheet.ts";
+import { buildRiserModel } from "../src/document/riser/riser-model.ts";
+import { codeLabel } from "../src/document/riser/riser-box.ts";
+import { act as riserAct, schoolJob as riserJob, withClosets } from "./riser-helpers.ts";
 import { wallColumnsOnSheet, wallSheetItems } from "../src/document/wall-fields/sheets.ts";
 import { WALL_MAX_SCALE } from "../src/document/wall-fields/layout.ts";
 import { panelJob } from "../src/document/panel-layout/index.ts";
@@ -106,6 +109,20 @@ describe("plan sheet furniture", () => {
     expect(sheet.notes!.notes).toHaveLength(3);
     expect(sheet.notes!.yIn).toBeLessThan(view.y + 0.5);
     expect(sheet.notes!.xIn + sheet.notes!.widthIn).toBeGreaterThan(view.x + view.w - 0.5);
+  });
+});
+
+describe("the riser", () => {
+  it("leaves wireless clocks off, and sets every cable callout in bold", () => {
+    let doc = riserJob(1, { cameras: 2, doors: 0 });
+    doc = withClosets(doc, [{ id: "mdf", name: "MDF", floor: 1, room: "120" }]);
+    doc = riserAct(doc, { type: "dropDevice", sheetId: "B1", blockId: "block-cw", xIn: 9, yIn: 3 });
+    doc = riserAct(doc, { type: "setDeviceCable", deviceIds: [doc.devices.at(-1)!.id], value: { kind: "none" } });
+    const model = buildRiserModel(doc as never);
+    expect(model.groups.map((g) => g.codeText).join(" ")).not.toMatch(/No cable/);
+    expect(model.groups.some((g) => g.deviceIds.includes(doc.devices.at(-1)!.id))).toBe(false);
+    const label = codeLabel({ x: (v: number) => v, pt: (v: number) => v } as never, 0, 0, "A1 (Typ.)", "left", { kind: "closet", id: "mdf" } as never);
+    expect(label.some((item) => "bold" in item && item.bold === true)).toBe(true);
   });
 });
 
