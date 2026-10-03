@@ -63,3 +63,7 @@ Every command was run with `--help`, with no words, and with only the job. Each 
 - **Spec-fact warnings** (no back box, voltage, label, termination) on Devices whose Typical has no drawing yet (C1, M4, M9, AMP). Clearing them is Typical content, not a command gap.
 - **Wall layout equipment** beyond `closet wall` (moving a cabinet, adding a box) still goes through `act` with ids (`addEquipment`, `editEquipment`).
 - `job issue` with `--dry-run` is refused rather than giving a page count without printing.
+
+## Checks run
+
+`npx tsc --noEmit` clean. `npx vitest run --maxWorkers=1 --exclude "**/*walk*"`: 227 files, 2758 tests pass (3 skipped). `npm run test:walk`: 97 steps, 0 failures. `npm run site:build`: built.
