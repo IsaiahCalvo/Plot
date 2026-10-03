@@ -12,7 +12,7 @@ The walk, as a contractor starting a job:
 
 Screenshots: `bughunt-3/`. Tests: `test/bughunt-3.test.ts` (one per fix).
 
-**Count:** 9 findings. Medium 3, Low 6. Fixed 5. No console errors or page errors in any step.
+**Count:** 9 findings. Medium 3, Low 6. Fixed 9 (6 to 9 in a follow-up, below). No console errors or page errors in any step.
 
 ## Fixed
 
@@ -42,25 +42,29 @@ Screenshots: `bughunt-3/`. Tests: `test/bughunt-3.test.ts` (one per fix).
 - Steps: draw one cloud on B01, then Delete the Sheet.
 - Now: "Its 1 Shape goes with it." Shot (before): `05-delete-sheet-1-shape-go.png`.
 
-## Left, with a recommendation
+## Fixed in the follow-up (were left with a recommendation)
 
 ### 6. A very long Sheet title squeezes the revision strip (Low)
 - Steps: rename B02 to 140 letters. The title cell grows up the title block and the revision rows shrink to slivers on screen; the PDF prints the title over the next box (`09-b02-pdf-rev1.png`).
 - Plot already warns in the panel ("Too long for its box even on two lines") and in Issue.
 - Recommendation: keep the revision strip's height fixed and clip the title to its two lines with "…" on screen, so the warning is the only effect.
 - Shot: `03-long-sheet-name.png`.
+- Now: the title box stays 0.7 in. A title too long for it stops at its lines (two at the 70% size) and ends in "…", on screen and in the PDF (`clampedDrawingTitle`, `.proj-title.is-cut`). A title that fits is never clipped. The warnings stay.
 
 ### 7. A click outside the Viewport frame while placing does nothing, with no word (Low)
 - Steps: Loop placing at Sheet fit; click on the paper below the frame.
 - Recommendation: the command bar says "Click inside the plan frame" for a second, as the drop rules do elsewhere.
+- Now: a press on the paper or desk off the frame shows "Click inside the plan frame" in the command bar for 1.6 s, then the prompt again (`flashPlaceNote`, `src/shell/place-bar.ts`).
 
 ### 8. A drop on a 230-Device plan is still at the 100 ms line (Low)
 - After fix 1, most of the rest is the second paint after the save and the browser laying out 230 marks. The test site also copies the whole job to its backups on every save (`keepBackup`, 17 to 30 ms).
 - Recommendation: skip the paint after the save when nothing on screen changed, and move the test site's backup copy off the click (idle callback).
+- Now: a drop paints once, not twice, when the save changes nothing on screen; the test site writes backups when idle (`src/demo/demo-backups.ts`), and before anyone reads them. Measured with `scripts/perf/loop-drop-walk.mjs` (190 drops, last 40 at about 230 Devices, a slower container than the hunt's): main-thread work per drop 226 to 235 ms before, 172 to 174 ms after. The click's own frame barely moves (median 176 to 184 ms before, 160 to 176 after), because the work removed ran after it and slowed the next click. What is left on the click: the set schedules laid out again on each Device change (about 37 ms) and the one paint (about 45 ms).
 
 ### 9. "Access Point Schedule · 0 doors" beside the Wireless AP Block (Low)
 - The name is Schneider's (door access points) and the count is right, but next to WAPs a contractor reads it as wireless access points.
 - Recommendation: subtitle the card "door access points", and keep the printed title as Schneider wrote it.
+- Now: the card is "Access Control Point Schedule", as printed, with "Card readers · 0 doors" under it.
 
 ## Checked and fine
 - New Project refuses a slash, blanks, 81+ letters and a name already in the folder, in plain words.
