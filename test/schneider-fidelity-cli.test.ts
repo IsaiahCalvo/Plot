@@ -67,3 +67,18 @@ describe("cable tags in the schedules", () => {
     expect(speaker["Cable Tag"]).toBe("ZN-01-02");
   });
 });
+
+describe("the cable schedule, round 2", () => {
+  it("fills the paging head end's tags by place, names its closet one way, and drops empty Pathway and Length", async () => {
+    await ok("closet", "add", JOB, "--floor", "1", "--name", "MDF", "--room", "120");
+    await ok("typical", "new", JOB, "--from-library", "V17");
+    await ok("device", "add", JOB, "--block", "PA", "--sheet", "B01", "--at", "4,4", "--typical", "V17", "--location", "MDF 120");
+    const shown = await ok("schedule", "show", JOB, "cable");
+    const rows = cableRows(shown).filter((row) => row.From === "PA-1-01");
+    expect(rows.length).toBeGreaterThan(0);
+    expect(rows.map((row) => row["Cable Tag"]).join(" ")).not.toMatch(/yy|zz/i);
+    for (const row of rows) expect(row.Location).toBe(row["Termination Location"]);
+    expect(Object.keys(rows[0]!)).not.toContain("Pathway");
+    expect(Object.keys(rows[0]!)).not.toContain("Length");
+  });
+});

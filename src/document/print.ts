@@ -51,6 +51,8 @@ import { drawPathways } from "./print-pathways.ts";
 import { drawMatchLineLabels } from "./print-match-lines.ts";
 import type { Layer } from "./layers.ts";
 import { drawDetailSheet } from "./print-details.ts";
+import { planFurniture } from "./plan-furniture.ts";
+import { drawGeneratedColumn } from "./print-typical-gen.ts";
 import { drawRiserSheet } from "./riser/print-riser.ts";
 import { isRiserSheet } from "./riser/riser-sheets.ts";
 import type { ClosetSource } from "./closets.ts";
@@ -418,6 +420,9 @@ function renderSheetPage(document: PrintDocument, sheet: Sheet, pdfSource: PdfUn
     // Enlarged closet plans (G14): zoomed frames of the same plan, over it.
     drawEnlargedPlans(page, document, sheet, use ? pdfSource : null);
     drawNotesFrame(page, sheet);
+    // The north arrow and key plan, in the frame's lower right corner (plan-furniture.ts).
+    const furniture = planFurniture(document, sheet);
+    if (furniture) drawGeneratedColumn(page, { ...furniture, scale: 1 }, viewportBoxInches(sheet));
   }
   return { page: page.build(), use };
 }

@@ -286,5 +286,16 @@ export function cableSchedule(host: SetScheduleHost): SetTable {
       ...(run.part || !run.runId ? { locked: ["tag"] } : {}),
     })),
   );
-  return { title: "Cable Schedule", columns: COLUMNS, groups };
+  // Pathway and Length fill from drawn routes and run lengths. A job with
+  // neither prints no empty fifth of the sheet (Schneider fidelity audit).
+  const at = (key: string) => COLUMNS.findIndex((column) => column.key === key);
+  const routes = [at("pathway"), at("length")];
+  const known = groups.some((group) => group.rows.some((row) => routes.some((index) => (row.cells[index] ?? "") !== "")));
+  if (known) return { title: "Cable Schedule", columns: COLUMNS, groups };
+  const keep = (_: unknown, index: number) => !routes.includes(index);
+  return {
+    title: "Cable Schedule",
+    columns: COLUMNS.filter(keep),
+    groups: groups.map((group) => ({ ...group, rows: group.rows.map((row) => ({ ...row, cells: row.cells.filter(keep) })) })),
+  };
 }

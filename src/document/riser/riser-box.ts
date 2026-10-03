@@ -25,8 +25,8 @@ function tick(u: Units, cx: number, cy: number, vertical: boolean, trace: RiserT
   return { kind: "tick", cx: u.x(cx), cy: u.x(cy), rx: u.x(vertical ? U.tickRy : U.tickRx), ry: u.x(vertical ? U.tickRx : U.tickRy), widthPt: u.pt(U.lineW), trace };
 }
 
-/** A code label off a tick on a level run: up and to the left, Schneider's hook. */
-export function codeLabel(u: Units, tx: number, ty: number, value: string, side: "left" | "right", trace: RiserTrace, bold = false): RiserItem[] {
+/** A code label off a tick on a level run: up and to the left, Schneider's hook, in bold as C01 sets every callout. */
+export function codeLabel(u: Units, tx: number, ty: number, value: string, side: "left" | "right", trace: RiserTrace, bold = true): RiserItem[] {
   const s = side === "left" ? -1 : 1;
   const top = ty - U.tickRy;
   const hy = top - U.hookUp;
@@ -67,8 +67,8 @@ export function drawClosetBox(u: Units, box: ClosetBox, x: number, y: number, f:
     const isPatch = box.stack.some((item) => /^(pp|patch)/i.test(item.lines[0] ?? ""));
     if (isPatch) {
       out.push(roundedPath([[u.x(cx - U.tickRy), u.x(cy)], [u.x(cx - U.tickRy - 2.2), u.x(cy - 2.2)], [u.x(cx - 9), u.x(cy - 2.2)]], 0, lw, trace));
-      out.push(text(u.x(cx - 9 - LABEL_GAP), u.x(cy - 2.2), patch ? `${patch} Patch` : "Patch", { size: u.pt(U.textPt), anchor: "end", trace }));
-      out.push(text(u.x(cx - 9 - LABEL_GAP), u.x(cy + 3.8), "Cords", { size: u.pt(U.textPt), anchor: "end", trace }));
+      out.push(text(u.x(cx - 9 - LABEL_GAP), u.x(cy - 2.2), patch ? `${patch} Patch` : "Patch", { size: u.pt(U.textPt), anchor: "end", trace, bold: true }));
+      out.push(text(u.x(cx - 9 - LABEL_GAP), u.x(cy + 3.8), "Cords", { size: u.pt(U.textPt), anchor: "end", trace, bold: true }));
     }
   }
   const pp = centers[0] ?? { x: sx, y: y + U.stackTop, w: U.itemW, h: U.itemH };

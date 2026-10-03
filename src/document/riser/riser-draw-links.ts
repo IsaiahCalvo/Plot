@@ -123,7 +123,7 @@ function branchItems(input: DrawInput, page: BuildingPage, trunk: Trunk, row: Pl
   const out: RiserItem[] = [roundedPath(points, u.x(U.bend), u.pt(U.lineW), trace), slash(u, start, row.y, trace)];
   if (Math.abs(dy) > 2) out.push(line(u.x(start), u.x(row.y), u.x(start + (left ? -3 : 3)), u.x(row.y + dy + 1), u.pt(U.lineW), trace));
   out.push({ kind: "tick", cx: u.x(tickX), cy: u.x(row.y), rx: u.x(U.tickRx), ry: u.x(U.tickRy), widthPt: u.pt(U.lineW), trace });
-  out.push(...codeLabel(u, tickX, row.y, row.group.codeText, row.side, trace, row.group.missing));
+  out.push(...codeLabel(u, tickX, row.y, row.group.codeText, row.side, trace));
   return out;
 }
 

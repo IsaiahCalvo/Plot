@@ -116,6 +116,8 @@ export function buildRiserModel(host: RiserHost): RiserModel {
     }
     const building = deviceBuilding(host, device);
     addFloor(building, device.buildingFloor);
+    // A wireless Device (a wireless clock, a radio lock) runs no cable to the closet: the riser leaves it off, as Schneider's does.
+    if (device.cable?.kind === "none") continue;
     const cableKey = cableSpecText(device.cable, host.cableTypes);
     const key = [building.toLowerCase(), device.buildingFloor, system, home.closet.id, device.seriesId, cableKey].join("|");
     const bucket = buckets.get(key) ?? { building, floor: device.buildingFloor, system, closetId: home.closet.id, devices: [], overrides: 0 };

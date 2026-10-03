@@ -22,7 +22,7 @@ import { matchLineText } from "./match-lines.ts";
 import { pathwayScene } from "./pathway-scene.ts";
 import { drawnAt, fanShifts } from "./device-fan.ts";
 import { LEADER_FROM_IN, placeBubbles } from "./bubble-place.ts";
-import { BUBBLE_STROKE_IN, bubbleDiameterIn, bubbleLayout, bubblesOn, bubbleWordsIn, bubbleWordsOf, type BubbleHost } from "./tag-bubble.ts";
+import { BUBBLE_STROKE_IN, BUBBLE_WORD_STROKE_PT, bubbleDiameterIn, bubbleLayout, bubblesOn, bubbleWordsIn, bubbleWordsOf, type BubbleHost } from "./tag-bubble.ts";
 
 /**
  * Printed sizes that the screen holds in screen pixels are read at 100%, the
@@ -455,7 +455,7 @@ function drawBubble(page: PdfPageBuilder, document: TagDocument, tag: PrintedTag
   const layout = bubbleLayout(diameterIn, tag.sizePt);
   page.fillRgb(TAG_HALO).strokeRgb(TAG_COLOR).lineWidthIn(BUBBLE_STROKE_IN).circleIn(cx, centerY, r - BUBBLE_STROKE_IN / 2, "b");
   page.lineIn(cx - r + BUBBLE_STROKE_IN / 2, centerY, cx + r - BUBBLE_STROKE_IN / 2, centerY);
-  page.lineIn(cx, centerY, cx, centerY + r - BUBBLE_STROKE_IN / 2);
+  if (!text.see) page.lineIn(cx, centerY, cx, centerY + r - BUBBLE_STROKE_IN / 2);
   const word = (value: string, at: { dx: number; dy: number; sizePt: number }): void => {
     if (!value) return;
     page.textIn({
@@ -465,9 +465,11 @@ function drawBubble(page: PdfPageBuilder, document: TagDocument, tag: PrintedTag
       sizePt: at.sizePt,
       color: TAG_COLOR,
       font: BUBBLE_FONT,
+      strokePt: BUBBLE_WORD_STROKE_PT,
     });
   };
   word(text.name, layout.name);
   word(text.cable, layout.cable);
   word(text.typical, layout.typical);
+  if (text.see) word(text.see, { ...layout.cable, dx: 0 });
 }

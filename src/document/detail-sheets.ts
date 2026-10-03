@@ -196,7 +196,11 @@ export function detailColumnsOf(host: Pick<DetailHost, "sections" | "typicals" |
   const kind = TYPICAL_KINDS.find((item) => TYPICAL_KIND_INFO[item].section === section?.letter);
   const columns = kind ? TYPICAL_KIND_INFO[kind].columns : 3;
   const shown = typicalsOnDetailSheet(host, sheet);
-  return columns > 1 && shown.length === 1 && needsFullSheet(shown[0]!, columns) ? 1 : columns;
+  if (columns > 1 && shown.length === 1 && needsFullSheet(shown[0]!, columns)) return 1;
+  // The last page of a kind splits its width among what it holds: one camera
+  // detail no longer sits in the first of three columns (Schneider fidelity
+  // audit, O02). Each still stops at the scale door details print at (MAX_DETAIL_SCALE).
+  return shown.length > 0 ? Math.min(columns, shown.length) : columns;
 }
 
 /** "A1 (L01)": the Typical's code and the detail Sheet it prints on. */

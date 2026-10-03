@@ -12,7 +12,7 @@ import type { CableSpec as WiringCable } from "../typical-gen/types.ts";
 import { deviceTypical } from "../view-cone-resolve.ts";
 import type { RiserData } from "../closets.ts";
 import { zoneRoomsOf } from "../auto-location.ts";
-import { homeClosetOf, panelsInCloset } from "./where.ts";
+import { closetText, homeClosetOf, panelsInCloset } from "./where.ts";
 
 /**
  * The shared shape of the set's schedules (door hardware and access, camera,
@@ -139,8 +139,26 @@ const zoneCache = new WeakMap<readonly Device[], { sections: unknown; rooms: Rec
  * The Device's Location: what he typed, else the Zone it sits in. The issued
  * set also fills a blank one from the plan PDF's room labels (main.ts).
  */
+/**
+ * A typed location that names a closet ("MDF 120", "MDF-120", "mdf (120)")
+ * prints as the Termination Location column prints that closet, "MDF (120)",
+ * so one row never names one room two ways (Schneider fidelity audit).
+ */
+function closetWords(typed: string, host: object): string {
+  const closets = (host as Partial<LinkLists>).closets ?? [];
+  const squash = (value: string) => value.toLowerCase().replace(/[^a-z0-9]/g, "");
+  const want = squash(typed);
+  for (const closet of closets) {
+    const room = closet.room.trim();
+    if (!room || !want) continue;
+    if (want === squash(`${closet.name}${room}`)) return closetText(closet);
+  }
+  return typed;
+}
+
 export function locationOf(device: Device, host?: Pick<SetScheduleHost, "devices" | "sections">): string {
   const typed = deviceField(device, "location");
+  if (typed && host) return closetWords(typed, host);
   if (typed || !host) return typed;
   let hit = zoneCache.get(host.devices);
   if (!hit || hit.sections !== host.sections) {

@@ -147,6 +147,19 @@ export const JOB_COMMANDS: Command[] = [
     run: (ctx, args) => write(ctx, args, (doc) => [{ type: "setSheetOwnSite", sheetId: findSheetRef(doc, arg(args, 1, "the Sheet")).id, own: !bool(args, "off") }]),
   },
   {
+    name: "sheet north",
+    usage: "plot sheet north <job> <sheet> [--deg 30] [--off | --on]",
+    summary: "Turn a floor plan's north arrow to point where north is on the plan (degrees clockwise from straight up), or hide it (--off) or show it (--on).",
+    run: (ctx, args) =>
+      write(ctx, args, (doc) => [{ type: "setNorthArrow", sheetId: findSheetRef(doc, arg(args, 1, "the Sheet")).id, ...(num(args, "deg") !== undefined ? { deg: num(args, "deg")! } : {}), ...(bool(args, "off") ? { hidden: true } : bool(args, "on") ? { hidden: false } : {}) }]),
+  },
+  {
+    name: "sheet notes",
+    usage: "plot sheet notes <job> <sheet>",
+    summary: "Put general notes on a plan Sheet: a numbered list in the upper right of the drawing area, as Schneider sets them. Edit them like any Notes frame.",
+    run: (ctx, args) => write(ctx, args, (doc) => [{ type: "addGeneralNotes", sheetId: findSheetRef(doc, arg(args, 1, "the Sheet")).id }]),
+  },
+  {
     name: "sheet floor",
     usage: "plot sheet floor <job> <sheet> --floor 2",
     summary: "Set the building floor a Sheet shows; its Devices take the new floor in their names.",

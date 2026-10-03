@@ -92,14 +92,8 @@ function drawSchedule(ink: Ink, page: Extract<PanelPage, { kind: "schedule" }>, 
   });
 }
 
-function drawType(ink: Ink, type: PanelType, w: number, h: number, sheetOf: SheetOf): void {
-  const build = type.builds[0]!;
-  const others = type.builds.map((b) => (b.panel.room ? `${b.panel.tag} (${b.panel.room})` : b.panel.tag));
-  ink.para(MARGIN, 0.75, `${FAMILY_WORDS[build.family]}. Typical for: ${others.join(", ")}.`, w * 0.9, PT.body);
-  const leftW = w * 0.47;
-  const key = new Key();
-  const zone = { x: MARGIN, y: 1.15, w: leftW, h: h * 0.56 };
-  let y = build.family === "amag" ? drawAmag(ink, build, key, zone) : build.enclosure ? drawEnclosure(ink, build, key, zone) : drawVerkada(ink, build, key, zone);
+/** Components key and Notes under the panel views, from `y`; returns the y under them. */
+function drawKeyNotes(ink: Ink, key: Key, build: PanelBuild, y: number, leftW: number): number {
   ink.text(MARGIN, y + 0.1, "Components", PT.head, { bold: true });
   y += 0.15;
   for (const item of key.items) {
@@ -109,10 +103,36 @@ function drawType(ink: Ink, type: PanelType, w: number, h: number, sheetOf: Shee
   ink.text(MARGIN, y + 0.35, "Notes", PT.head, { bold: true });
   y += 0.4;
   panelNotes(build).forEach((note, i) => { y = ink.para(MARGIN, y, `${i + 1}. ${note}`, leftW, PT.body) + 0.03; });
+  return y;
+}
+
+/** The panel views in a zone; returns the y under them. */
+function drawViews(ink: Ink, build: PanelBuild, key: Key, zone: { x: number; y: number; w: number; h: number }): number {
+  return build.family === "amag" ? drawAmag(ink, build, key, zone) : build.enclosure ? drawEnclosure(ink, build, key, zone) : drawVerkada(ink, build, key, zone);
+}
+
+/** Width the right column needs: its tables, and room for Typical Terminations. */
+const WIRING_W = 7.5;
+
+function drawType(ink: Ink, type: PanelType, w: number, h: number, sheetOf: SheetOf): void {
+  const build = type.builds[0]!;
+  const others = type.builds.map((b) => (b.panel.room ? `${b.panel.tag} (${b.panel.room})` : b.panel.tag));
+  ink.para(MARGIN, 0.75, `${FAMILY_WORDS[build.family]}. Typical for: ${others.join(", ")}.`, w * 0.9, PT.body);
+  const tables = build.family === "lens" ? [] : [terminationTable(build, sheetOf), budgetTable(build)];
+  const rightW = Math.max(WIRING_W, ...tables.map((t) => columnWidths(t).reduce((sum, v) => sum + v, 0)));
+  // The views take the rest of the width and every inch of height the key and notes leave, as SEC-H03 fills its page.
+  const leftW = Math.max(w * 0.47, w - MARGIN * 2 - 0.6 - rightW);
+  const trial = new Ink();
+  const trialKey = new Key();
+  const top = 1.15;
+  const firstY = drawViews(trial, build, trialKey, { x: MARGIN, y: top, w: leftW, h: h * 0.56 });
+  const words = drawKeyNotes(trial, trialKey, build, firstY, leftW) - firstY;
+  const key = new Key();
+  const y = drawViews(ink, build, key, { x: MARGIN, y: top, w: leftW, h: Math.max(h * 0.4, h - top - words - 0.8) });
+  drawKeyNotes(ink, key, build, y, leftW);
   const rx = MARGIN + leftW + 0.6;
   const rw = w - rx - MARGIN;
-  let ry = 1.15;
-  const tables = build.family === "lens" ? [] : [terminationTable(build, sheetOf), budgetTable(build)];
+  let ry = top;
   for (const table of tables) {
     ry = drawTable(ink, rx, ry, table, columnWidths(table)) + 0.35;
   }

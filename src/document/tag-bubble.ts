@@ -5,6 +5,7 @@ import { bubbleWordWidthIn } from "./print-tag-font.ts";
 import type { TagStyle } from "./typical-actions.ts";
 import { typicalHasForm } from "./typical-drawing.ts";
 import { findTypical, type Typical } from "./typicals.ts";
+import { headEndSheetOf } from "./wall-fields/see-sheet.ts";
 
 /**
  * The split bubble (Schneider's "Device Labeling"): a circle cut across the
@@ -14,7 +15,13 @@ import { findTypical, type Typical } from "./typicals.ts";
  * the same numbers from here.
  */
 
-export type BubbleText = { readonly name: string; readonly cable: string; readonly typical: string };
+export type BubbleText = {
+  readonly name: string;
+  readonly cable: string;
+  readonly typical: string;
+  /** Head-end gear: the lower half, uncut, sends the reader to its wall layout ("See G02"). */
+  readonly see?: string;
+};
 
 export type BubbleHost = {
   readonly devices: readonly Device[];
@@ -29,13 +36,18 @@ export type BubbleHost = {
  * A bubble's leader prints at the same weight.
  */
 export const BUBBLE_STROKE_IN = 0.016;
-/** The smallest bubble as a multiple of its type: 9 pt words in a 41 pt circle (Schneider's 0.2 to 0.23). */
-export const BUBBLE_MIN_DIAMETER_RATIO = 4.6;
+/** The smallest bubble as a multiple of its type: 9 pt words in a 36 pt circle (Schneider's quarter, SE-011 B08). */
+export const BUBBLE_MIN_DIAMETER_RATIO = 4;
+/**
+ * Schneider's bubble words read heavier than plain Arial Narrow: each glyph
+ * is also stroked this many points wide in its own ink, a medium weight.
+ */
+export const BUBBLE_WORD_STROKE_PT = 0.3;
 /** Helvetica's cap height, the share of the size a word stands above its baseline. */
 const CAP = 0.72;
 /** The name's center above the cross line and the codes' below it, as a share of the radius. */
-const NAME_ROW = 0.42;
-const CODE_ROW = 0.36;
+const NAME_ROW = 0.37;
+const CODE_ROW = 0.4;
 
 export function bubbleTextOf(host: BubbleHost, device: Device): BubbleText {
   return {
@@ -75,6 +87,10 @@ export const EMPTY_HALF_TEXT = "--";
 /** The words a bubble draws: a half with nothing in it says "--", never blank. */
 export function bubbleWordsOf(host: BubbleHost, device: Device): BubbleText {
   const text = bubbleTextOf(host, device);
+  if (!text.cable && !text.typical) {
+    const sheet = headEndSheetOf(host as Parameters<typeof headEndSheetOf>[0], device.id);
+    if (sheet) return { name: text.name, cable: "", typical: "", see: `See ${sheet}` };
+  }
   return { name: text.name, cable: text.cable || EMPTY_HALF_TEXT, typical: text.typical || EMPTY_HALF_TEXT };
 }
 
@@ -99,9 +115,14 @@ export function bubblesOn(host: BubbleHost): boolean {
   });
 }
 
-/** The air a word keeps from the ring and the cut lines, in inches. */
+/** The air a word keeps from the ring and the cut lines, in inches: Schneider's words all but touch the ring. */
 function airIn(sizePt: number): number {
-  return (sizePt / 72) * 0.12;
+  return (sizePt / 72) * 0.04;
+}
+
+/** The clear paper a word keeps from the cut lines: the stroked words would touch them otherwise. */
+function lineAirIn(sizePt: number): number {
+  return (sizePt / 72) * 0.08;
 }
 
 /** How far right of the half line a code may run at radius `r`: the ring's chord at its row's bottom. */
@@ -117,12 +138,13 @@ export function bubbleWordsFit(text: BubbleText, r: number, sizePt: number): boo
   const inner = r - air;
   const half = ((sizePt / 72) * CAP) / 2;
   // The name above the cross line: clear of it, its top corners inside the ring.
-  if (r * NAME_ROW - half < air || r * CODE_ROW - half < air) return false;
+  if (r * NAME_ROW - half < lineAirIn(sizePt) || r * CODE_ROW - half < lineAirIn(sizePt)) return false;
   const top = r * NAME_ROW + half;
   const nameHalf = bubbleWordWidthIn(text.name, sizePt) / 2;
   if (top >= inner || nameHalf * nameHalf + top * top > inner * inner) return false;
   // Each code in its quarter: clear of the half line and inside the ring.
-  const room = codeReachIn(r, sizePt) - air;
+  const room = codeReachIn(r, sizePt) - lineAirIn(sizePt);
+  if (text.see) return bubbleWordWidthIn(text.see, sizePt) <= codeReachIn(r, sizePt) * 2;
   return bubbleWordWidthIn(text.cable, sizePt) <= room && bubbleWordWidthIn(text.typical, sizePt) <= room;
 }
 
@@ -154,7 +176,7 @@ function countedCodes(list: string): string {
  * that does not fit prints counted ("A1+2"); the schedules keep every code.
  */
 export function bubbleWordsIn(text: BubbleText, diameterIn: number, sizePt: number): BubbleText {
-  if (bubbleWordsFit(text, diameterIn / 2, sizePt)) return text;
+  if (text.see || bubbleWordsFit(text, diameterIn / 2, sizePt)) return text;
   return { ...text, cable: countedCodes(text.cable), typical: countedCodes(text.typical) };
 }
 
@@ -169,7 +191,7 @@ export type BubbleLayout = {
 /** All three words one size, as Schneider sets them; each code centered in its quarter's room. */
 export function bubbleLayout(diameterIn: number, sizePt: number): BubbleLayout {
   const r = diameterIn / 2;
-  const col = (airIn(sizePt) + codeReachIn(r, sizePt)) / 2;
+  const col = (lineAirIn(sizePt) + codeReachIn(r, sizePt)) / 2;
   return {
     diameterIn,
     name: { dx: 0, dy: -r * NAME_ROW, sizePt },
@@ -198,14 +220,16 @@ export function bubbleSvg(text: BubbleText, diameterIn: number, sizePt: number):
     const x = r2(c + at.dx * unit);
     const y = r2(c + at.dy * unit + size * 0.36);
     const length = r2(bubbleWordWidthIn(value, at.sizePt) * unit);
-    return `<text class="${cls}" x="${x}" y="${y}" font-size="${size}" text-anchor="middle" textLength="${length}" lengthAdjust="spacingAndGlyphs">${escapeXml(value)}</text>`;
+    const heavy = r2((BUBBLE_WORD_STROKE_PT / sizePt) * 10);
+    return `<text class="${cls}" x="${x}" y="${y}" font-size="${size}" text-anchor="middle" textLength="${length}" lengthAdjust="spacingAndGlyphs" stroke="currentColor" stroke-width="${heavy}" stroke-linejoin="round">${escapeXml(value)}</text>`;
   };
   const w = r2(BUBBLE_STROKE_IN * unit);
   const svg =
     `<svg class="tag-bubble" viewBox="0 0 ${px} ${px}" width="${px}" height="${px}" aria-hidden="true">` +
     `<circle cx="${c}" cy="${c}" r="${r2(r)}" stroke-width="${w}"/>` +
-    `<path d="M${c - r} ${c}H${c + r}M${c} ${c}V${c + r}" stroke-width="${w}"/>` +
+    `<path d="M${c - r} ${c}H${c + r}${text.see ? "" : `M${c} ${c}V${c + r}`}" stroke-width="${w}"/>` +
     word(text.name, layout.name, "tb-name") +
+    word(text.see ?? "", { ...layout.cable, dx: 0 }, "tb-see") +
     word(text.cable, layout.cable, "tb-cable") +
     word(text.typical, layout.typical, "tb-typical") +
     `</svg>`;

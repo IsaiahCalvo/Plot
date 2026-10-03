@@ -1,0 +1,89 @@
+import type { Prim } from "./typical-gen/geometry.ts";
+import { contentHash, inkBox, type GeneratedColumn } from "./typical-drawing.ts";
+import { allSheets, drawingNumber, viewportBoxInches, type PlotLike, type Sheet } from "./sheet.ts";
+
+/**
+ * A floor plan Sheet's furniture, drawn by Plot in the lower right corner of
+ * the drawing area, as a drafter sets it: a north arrow that turns with the
+ * plan (Sheet.north), and, when one floor takes more than one Sheet, a key
+ * plan of that floor's Sheets with this one hatched. Viewport inches, so the
+ * desk and the Issue draw the same column (print-typical-gen, typical-drawing-svg).
+ */
+
+export const NORTH_RADIUS_IN = 0.42;
+const EDGE_IN = 0.3;
+const KEY_BOX = { w: 1.1, h: 0.7, gap: 0.12 };
+
+/** A Section B plan, the only Sheets that carry a north arrow. */
+export function isFloorPlanSheet(sheet: Pick<Sheet, "id" | "kind">): boolean {
+  return sheet.kind === "plan" && /^B\d+$/.test(sheet.id);
+}
+
+/** Degrees clockwise from straight up that north points, or null when the arrow is off. */
+export function northDegOf(sheet: Sheet): number | null {
+  if (!isFloorPlanSheet(sheet) || sheet.north?.hidden) return null;
+  return sheet.north?.deg ?? 0;
+}
+
+/** The plan Sheets of this Sheet's floor (and building), in set order, when there are two or more. */
+export function keyPlanSheets(document: PlotLike, sheet: Sheet): Sheet[] {
+  if (!isFloorPlanSheet(sheet)) return [];
+  const same = allSheets(document).filter((one) => isFloorPlanSheet(one) && one.buildingFloor === sheet.buildingFloor && (one.building ?? "") === (sheet.building ?? ""));
+  return same.length > 1 ? same : [];
+}
+
+function northArrow(cx: number, cy: number, deg: number): Prim[] {
+  const r = NORTH_RADIUS_IN;
+  const rad = (deg * Math.PI) / 180;
+  const at = (along: number, across: number): [number, number] => [cx + along * Math.sin(rad) + across * Math.cos(rad), cy - along * Math.cos(rad) + across * Math.sin(rad)];
+  const tip = at(r * 0.92, 0);
+  const tail = at(-r * 0.7, 0);
+  const left = at(-r * 0.92, -r * 0.42);
+  const right = at(-r * 0.92, r * 0.42);
+  const letter = at(r + 0.16, 0);
+  return [
+    { t: "circle", cx, cy, r, sw: 0.75, tag: "northRing" },
+    // Schneider's half-filled dart: the east half solid, the west half outlined.
+    { t: "poly", pts: [tip, tail, right], w: 0.75, closed: true, fill: "#000000", tag: "northArrow" },
+    { t: "poly", pts: [tip, left, tail], w: 0.75, closed: true, tag: "northArrow" },
+    { t: "text", x: letter[0], y: letter[1] + 0.06, s: "N", size: 12, bold: true, anchor: "middle", font: "arial", tag: "northLetter" },
+  ];
+}
+
+function keyPlan(right: number, bottom: number, sheets: readonly Sheet[], here: string): Prim[] {
+  const out: Prim[] = [];
+  const width = sheets.length * KEY_BOX.w + (sheets.length - 1) * KEY_BOX.gap;
+  const x0 = right - width;
+  const y0 = bottom - 0.22 - KEY_BOX.h;
+  sheets.forEach((sheet, index) => {
+    const x = x0 + index * (KEY_BOX.w + KEY_BOX.gap);
+    if (sheet.id === here) {
+      for (let d = 0.1; d < KEY_BOX.w + KEY_BOX.h; d += 0.1) {
+        const ax = x + Math.max(0, d - KEY_BOX.h), ay = y0 + Math.min(KEY_BOX.h, d);
+        const bx = x + Math.min(KEY_BOX.w, d), by = y0 + Math.max(0, d - KEY_BOX.w);
+        out.push({ t: "line", x1: ax, y1: ay, x2: bx, y2: by, w: 0.35, tag: "keyHatch" });
+      }
+      out.push({ t: "rect", x: x + KEY_BOX.w / 2 - 0.26, y: y0 + KEY_BOX.h / 2 - 0.1, w: 0.52, h: 0.18, sw: 0, fill: "#ffffff", tag: "keyLabelBack" });
+    }
+    out.push({ t: "rect", x, y: y0, w: KEY_BOX.w, h: KEY_BOX.h, sw: sheet.id === here ? 1.2 : 0.6, tag: "keyBox" });
+    out.push({ t: "text", x: x + KEY_BOX.w / 2, y: y0 + KEY_BOX.h / 2 + 0.05, s: drawingNumber(sheet.id), size: 9, bold: sheet.id === here, anchor: "middle", font: "arial", tag: "keyNumber" });
+  });
+  out.push({ t: "text", x: x0, y: bottom, s: "KEY PLAN", size: 10, bold: true, font: "arial", tag: "keyTitle" });
+  return out;
+}
+
+/** The furniture's drawing, placed in the Sheet's Viewport, or null when the Sheet has none. */
+export function planFurniture(document: PlotLike, sheet: Sheet): { x: number; y: number; column: GeneratedColumn } | null {
+  const deg = northDegOf(sheet);
+  const keys = keyPlanSheets(document, sheet);
+  if (deg === null && keys.length === 0) return null;
+  const view = viewportBoxInches(sheet);
+  const prims: Prim[] = [];
+  const cx = view.w - EDGE_IN - NORTH_RADIUS_IN - 0.1;
+  const cy = view.h - EDGE_IN - NORTH_RADIUS_IN - 0.05;
+  if (deg !== null) prims.push(...northArrow(cx, cy, deg));
+  if (keys.length) prims.push(...keyPlan(deg !== null ? cx - NORTH_RADIUS_IN - 0.5 : view.w - EDGE_IN, view.h - EDGE_IN, keys, sheet.id));
+  const drawing = { width: view.w, height: view.h, prims, face: "arial" as const };
+  const box = inkBox(prims, "arial");
+  return { x: box.x, y: box.y, column: { drawing, box, hash: contentHash(JSON.stringify(prims)) } };
+}

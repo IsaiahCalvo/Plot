@@ -186,6 +186,7 @@ import { editSymbolOn, placeSymbolOn, type SymbolPatch } from "./symbol-actions.
 import { apertureInches } from "./snap.ts";
 import { parseTagCounters, raiseTagCounters } from "./tag-counters.ts";
 import { fitNotesFrame, wasAutoHeight } from "./notes-fit.ts";
+import { withGeneralNotes } from "./general-notes.ts";
 import { cloneSheetForDuplicate, devicesAfterDuplicate, relinkDuplicatedDevices } from "./duplicate.ts";
 import {
   applyScheduleExcelOn,
@@ -480,6 +481,8 @@ export type PlotAction =
   | { readonly type: "editTitleBlockField"; readonly sheetId: string; readonly edit: TitleBlockEdit }
   /** Own: the Sheet keeps its site and address to itself. Off: it takes the set's again. */
   | { readonly type: "setSheetOwnSite"; readonly sheetId: string; readonly own: boolean }
+  | { readonly type: "setNorthArrow"; readonly sheetId: string; readonly deg?: number; readonly hidden?: boolean }
+  | { readonly type: "addGeneralNotes"; readonly sheetId: string }
   | ({ readonly type: "placeUnderlay"; readonly sheetId: string } & PlaceUnderlayInput)
   | {
       readonly type: "nudgeUnderlay";
@@ -820,6 +823,17 @@ function setSheetOwnSiteOn(document: PlotDocument, sheetId: string, own: boolean
   const source = titleSourceSheet({ ...document, sections: document.sections.map((section) => ({ ...section, sheets: section.sheets.filter((sheet) => sheet.id !== sheetId) })) });
   const titleBlock = source ? { ...current.titleBlock, site: source.titleBlock.site, address: source.titleBlock.address } : current.titleBlock;
   return updateSheet(document, sheetId, { ...rest, titleBlock }, now);
+}
+
+/** Turn a plan's north arrow (degrees clockwise from up), or hide or show it. */
+function setNorthArrowOn(document: PlotDocument, sheetId: string, deg: number | undefined, hidden: boolean | undefined, now?: Date): PlotDocument {
+  const current = requireSheet(document, sheetId);
+  if (deg !== undefined && !Number.isFinite(deg)) throw new PlotDocumentError("Type the north arrow's angle in degrees.");
+  const turn = deg === undefined ? (current.north?.deg ?? 0) : Math.round((((deg % 360) + 360) % 360) * 100) / 100;
+  const hide = hidden ?? Boolean(current.north?.hidden);
+  const { north: _was, ...rest } = current;
+  const next: Sheet = turn === 0 && !hide ? rest : { ...rest, north: { deg: turn, ...(hide ? { hidden: true as const } : {}) } };
+  return updateSheet(document, sheetId, next, now);
 }
 
 function updateSheet(document: PlotDocument, sheetId: string, next: Sheet, now?: Date): PlotDocument {
@@ -1935,6 +1949,10 @@ function applyActionCore(input: {
         mode: action.mode,
         now: input.now,
       });
+    case "setNorthArrow":
+      return setNorthArrowOn(document, action.sheetId, action.deg, action.hidden, input.now);
+    case "addGeneralNotes":
+      return updateSheet(document, action.sheetId, withGeneralNotes(document, requireSheet(document, action.sheetId)), input.now);
     case "setSheetOwnSite":
       return setSheetOwnSiteOn(document, action.sheetId, action.own, input.now);
     case "editTitleBlockField":
@@ -2966,6 +2984,11 @@ function parseSelection(value: unknown): PlotSelection {
   throw new PlotDocumentError("The saved selection is damaged.");
 }
 
+function northField(value: unknown): { north?: Sheet["north"] } {
+  if (!isRecord(value) || typeof value.deg !== "number" || !Number.isFinite(value.deg)) return {};
+  return { north: { deg: value.deg, ...(value.hidden === true ? { hidden: true as const } : {}) } };
+}
+
 function parseSheet(value: unknown, projectName: string): Sheet {
   if (!isRecord(value) || typeof value.id !== "string" || typeof value.name !== "string") {
     throw new PlotDocumentError("A Sheet is damaged.");
@@ -2998,6 +3021,7 @@ function parseSheet(value: unknown, projectName: string): Sheet {
     buildingFloor,
     ...(typeof value.building === "string" && value.building.trim() ? { building: value.building.trim() } : {}),
     ...(value.ownSite === true ? { ownSite: true as const } : {}),
+    ...northField(value.north),
     notes: parseNotesFrame(value.notes),
     sheetTable: parseSheetTable(value.sheetTable),
     views: parseSheetViews(value.views),

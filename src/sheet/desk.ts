@@ -1,6 +1,8 @@
 import { selection as pickedNow } from "../shell/contracts.ts";
 import { endMovePlan } from "./move-plan.ts";
 import { noteProjectSheets } from "./match-line-svg.ts";
+import { planFurniture } from "../document/plan-furniture.ts";
+import { generatedColumnSvg } from "../document/typical-drawing-svg.ts";
 import { isTouchMoveArmed } from "./device-drag.ts";
 import { isTextEntryTarget } from "../document/history.ts";
 import { matchesShortcut } from "../shell/keymap.ts";
@@ -374,6 +376,7 @@ export function renderDeskRegionHtml(input: DeskRenderInput): string {
               </div>
             </div>
             ${viewportEdgeHtml(view, input.focus, framePickedOn(input.sheet.id))}
+            ${planFurnitureHtml(input.document, input.sheet)}
             ${
               input.sheet.notes
                 ? renderNotesFrameHtml({
@@ -2114,4 +2117,14 @@ export function paperPixelSize(sheet: Sheet): { width: number; height: number } 
     width: sheet.template.paper.widthIn * PX_PER_IN,
     height: sheet.template.paper.heightIn * PX_PER_IN,
   };
+}
+
+/** The north arrow and key plan over the plan, as the Issue prints them (plan-furniture.ts). */
+function planFurnitureHtml(document: PlotDocument, sheet: Sheet): string {
+  const furniture = planFurniture(document, sheet);
+  if (!furniture) return "";
+  const view = viewportBoxInches(sheet);
+  const k = PX_PER_IN;
+  const item = generatedColumnSvg({ ...furniture, scale: 1, typicalId: "plan-furniture" });
+  return `<svg class="plan-furniture" data-plan-furniture aria-hidden="true" style="position:absolute;left:${view.x * k}px;top:${view.y * k}px;pointer-events:none;overflow:visible" width="${view.w * k}" height="${view.h * k}" viewBox="0 0 ${view.w} ${view.h}">${item}</svg>`;
 }
