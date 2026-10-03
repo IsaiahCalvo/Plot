@@ -135,15 +135,27 @@ function lineAirIn(sizePt: number): number {
 }
 
 /** How far right of the half line a code may run at radius `r`: the ring's chord at its row's bottom. */
-function codeReachIn(r: number, sizePt: number): number {
+function codeReachIn(r: number, sizePt: number, extra = 0): number {
   const bottom = r * CODE_ROW + ((sizePt / 72) * CAP) / 2;
-  const inner = r - airIn(sizePt);
+  const inner = r - airIn(sizePt) - extra;
   return bottom < inner ? Math.sqrt(inner * inner - bottom * bottom) : 0;
 }
 
-/** Whether every word fits its part of a bubble of radius `r` inches, all at `sizePt`. */
-export function bubbleWordsFit(text: BubbleText, r: number, sizePt: number): boolean {
-  const air = airIn(sizePt);
+/**
+ * The extra clear paper a long tag's smaller words keep inside the ring: half
+ * the ring's line and half the words' own stroke, so no letter touches or
+ * crosses the ring (bughunt 5, finding 9). Tags at the Sheet's type keep
+ * Schneider's all-but-touching fit.
+ */
+const RING_CLEAR_IN = BUBBLE_STROKE_IN / 2 + BUBBLE_WORD_STROKE_PT / 144;
+
+/**
+ * Whether every word fits its part of a bubble of radius `r` inches, all at
+ * `sizePt`. `clear` keeps the words off the ring's line, for a long tag set smaller.
+ */
+export function bubbleWordsFit(text: BubbleText, r: number, sizePt: number, clear = false): boolean {
+  const extra = clear ? RING_CLEAR_IN : 0;
+  const air = airIn(sizePt) + extra;
   const inner = r - air;
   const half = ((sizePt / 72) * CAP) / 2;
   // The name above the cross line: clear of it, its top corners inside the ring.
@@ -152,8 +164,8 @@ export function bubbleWordsFit(text: BubbleText, r: number, sizePt: number): boo
   const nameHalf = bubbleWordWidthIn(text.name, sizePt) / 2;
   if (top >= inner || nameHalf * nameHalf + top * top > inner * inner) return false;
   // Each code in its quarter: clear of the half line and inside the ring.
-  const room = codeReachIn(r, sizePt) - lineAirIn(sizePt);
-  if (text.see) return bubbleWordWidthIn(text.see, sizePt) <= codeReachIn(r, sizePt) * 2;
+  const room = codeReachIn(r, sizePt, extra) - lineAirIn(sizePt);
+  if (text.see) return bubbleWordWidthIn(text.see, sizePt) <= codeReachIn(r, sizePt, extra) * 2;
   return bubbleWordWidthIn(text.cable, sizePt) <= room && bubbleWordWidthIn(text.typical, sizePt) <= room;
 }
 
@@ -166,9 +178,9 @@ export function bubbleDiameterIn(texts: readonly BubbleText[], sizePt: number): 
   const least = (sizePt / 72) * (BUBBLE_MIN_DIAMETER_RATIO / 2);
   // A list of three codes never sets the Sheet's size: it prints counted (bubbleWordsIn).
   const sized = texts.map((text) => ({ ...text, cable: countedCodes(text.cable), typical: countedCodes(text.typical) }));
-  const radiusFor = (text: BubbleText, pt: number, from: number): number => {
+  const radiusFor = (text: BubbleText, pt: number, from: number, clear = false): number => {
     let radius = from;
-    while (!bubbleWordsFit(text, radius, pt)) radius += 0.0025;
+    while (!bubbleWordsFit(text, radius, pt, clear)) radius += 0.0025;
     return radius;
   };
   // The size most of the Sheet's tags need: one long tag (LENS-1-01, ST-E-1-01)
@@ -176,8 +188,12 @@ export function bubbleDiameterIn(texts: readonly BubbleText[], sizePt: number): 
   const needs = sized.map((text) => radiusFor(text, sizePt, least)).sort((a, b) => a - b);
   let radius = needs.length > 0 ? needs[Math.floor(needs.length / 2)]! : least;
   // A longer tag prints its words smaller (bubbleWordsIn); only a tag too long even at the floor grows the bubble.
+  // Words set smaller keep off the ring's line (RING_CLEAR_IN); a tag already at the Sheet's type does not shrink.
   const floor = longTagFloorPt(sizePt);
-  for (const text of sized) radius = radiusFor(text, floor, radius);
+  for (const text of sized) {
+    if (bubbleWordsFit(text, radius, sizePt)) continue;
+    radius = radiusFor(text, floor, radius, floor < sizePt);
+  }
   return Math.round(radius * 2 * 1000) / 1000;
 }
 
@@ -206,7 +222,7 @@ export function bubbleWordsIn(text: BubbleText, diameterIn: number, sizePt: numb
   // A tag longer than most on the Sheet: its three words one size smaller, as large as fit.
   const floor = longTagFloorPt(sizePt);
   for (let pt = sizePt - 0.25; pt > floor; pt -= 0.25) {
-    if (bubbleWordsFit(counted, r, pt)) return { ...counted, sizePt: pt };
+    if (bubbleWordsFit(counted, r, pt, true)) return { ...counted, sizePt: pt };
   }
   return { ...counted, sizePt: floor };
 }

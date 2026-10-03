@@ -11,6 +11,7 @@ import type { SetScheduleHost } from "./set-schedules/table.ts";
 import { SPEC_FACT_WORDS, specGaps, type SpecFact } from "./spec-facts.ts";
 import { coverageGapsOn, coverageGapText, type CoverageGap } from "./range-checks.ts";
 import { strandedDoorParts, type DoorPartHost } from "./door-parts.ts";
+import { bubblesOn, type BubbleHost } from "./tag-bubble.ts";
 
 /**
  * Gaps in the set that Issue lists before the PDF goes out, beside the title
@@ -35,11 +36,15 @@ export type SetWarning =
   /** Contacts and REXes on no reader door, with no cable of their own: nothing reaches them (door-parts.ts). */
   | { readonly kind: "doorPartAlone"; readonly tags: readonly string[] }
   /** A wireless lock past every gateway's reach, or two aimed radios that can't see each other. Scaled plans only. */
-  | { readonly kind: "coverage"; readonly sheetId: string; readonly number: string; readonly gap: CoverageGap };
+  | { readonly kind: "coverage"; readonly sheetId: string; readonly number: string; readonly gap: CoverageGap }
+  /** Tags past LONG_TAG_LETTERS on one Sheet: they print small and grow every bubble there (bughunt 5, finding 9). */
+  | { readonly kind: "longTag"; readonly sheetId: string; readonly number: string; readonly tags: readonly string[]; readonly bubbles: boolean };
 
 type Host = PlotLike & { readonly devices: readonly Device[] } & Partial<Omit<FrontHost, keyof PlotLike | "devices">>;
 
 const LISTED = 5;
+/** Tags longer than this print small and grow the Sheet's bubbles; Schneider's run 6 to 9 ("C-1-01", "LENS-1-01"). */
+export const LONG_TAG_LETTERS = 16;
 
 export function setWarnings(host: Host): SetWarning[] {
   const out: SetWarning[] = [];
@@ -58,6 +63,13 @@ export function setWarnings(host: Host): SetWarning[] {
     for (const stack of stacksOn(host.devices, sheet.id)) {
       out.push({ kind: "sameSpot", sheetId: sheet.id, number: drawingNumber(sheet.id), tags: stack.map((device) => device.name) });
     }
+  }
+  const bubbles = bubblesOn(host as BubbleHost);
+  for (const sheet of sheets) {
+    const tags = host.devices
+      .filter((device) => device.placement.kind === "placed" && device.placement.sheetId === sheet.id && device.name.trim().length > LONG_TAG_LETTERS)
+      .map((device) => device.name.trim());
+    if (tags.length > 0) out.push({ kind: "longTag", sheetId: sheet.id, number: drawingNumber(sheet.id), tags, bubbles });
   }
   for (const sheet of sheets) {
     if (matchLineCrossesNotes(sheet)) out.push({ kind: "matchOverNotes", sheetId: sheet.id, number: drawingNumber(sheet.id) });
@@ -127,6 +139,14 @@ export function setWarningText(warning: SetWarning): string {
     case "doorPartAlone": {
       const one = warning.tags.length === 1;
       return `${listed(warning.tags)} ${one ? "has" : "have"} no cable: ${one ? "it is" : "they are"} on no reader door. Move ${one ? "it" : "each"} by its door's reader, or give ${one ? "it" : "each"} a cable.`;
+    }
+    case "longTag": {
+      const one = warning.tags.length === 1;
+      const what = one ? `${warning.tags[0]} is too long to print well` : `${warning.tags.length === 2 ? warning.tags.join(" and ") : listed(warning.tags)} are too long to print well`;
+      const why = warning.bubbles
+        ? `${one ? "It prints" : "They print"} in small type, and every bubble on ${warning.number} grows to hold ${one ? "it" : "them"}.`
+        : `${one ? "It crowds" : "They crowd"} the plan on ${warning.number}.`;
+      return `${what}: over ${LONG_TAG_LETTERS} letters. ${why} Use a short tag like C-1-01.`;
     }
     case "sameSpot":
       return `${warning.tags.length === 2 ? warning.tags.join(" and ") : listed(warning.tags)} sit on one spot on ${warning.number}. The plan shows them side by side. Move one if you meant two spots.`;

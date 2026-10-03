@@ -6,7 +6,7 @@ Walked: the Blocks panel's "More cameras" fold (open, fold, arm a hidden camera,
 
 Tests: `test/bughunt-5.test.ts` (8).
 
-**Count:** 10 findings. Fixed 8, left 2.
+**Count:** 10 findings. Fixed 10 (9 and 10 in a follow-up the same day).
 
 ## Fixed
 
@@ -52,16 +52,19 @@ Tests: `test/bughunt-5.test.ts` (8).
 - Read in the code: a map background is placed as "Map, Aerial photo (Esri).jpg", and a set that cannot draw an Underlay prints its file name in the box instead. That would print an Esri credit, against the firm ruling.
 - Now: "Map, Aerial photo.jpg" (`mapFileName`). Nothing else prints a map source's name; the "Outline from OpenStreetMap" line stays (ODbL).
 
-## Left
+## Left, now fixed (follow-up, 2026-10-03)
 
-### 9. A very long tag grows every bubble on its Sheet (Low)
+### 9. A very long tag grows every bubble on its Sheet (Low) - fixed
 - Steps: `plot device set ... --tag CAMERA-NORTH-STAIRWELL-LEVEL-ONE-ENTRY-VESTIBULE-EAST-WALL-0001`, Issue.
-- Seen: every bubble on B01 grew to about 2.6 in, and the long tag's words run to the circle's edge. This is round 3's rule (only a tag too long even at the small type grows the Sheet's bubble), so I left it.
-- Recommendation: Issue warns on a tag longer than about 16 letters ("C-1-01 style tags print best").
+- Was: every bubble on B01 grew to about 2.6 in, and the long tag's words ran into the ring's line: the fit kept a word off the ring's middle, not its inner edge, so at 6.75 pt the corners crossed the 1.15 pt line.
+- Now: a tag set smaller than the Sheet's type keeps clear of the ring's line and its own stroke (`RING_CLEAR_IN` in `src/document/tag-bubble.ts`); the desk and the PDF read the same layout. Round 3's rule stays: short tags keep the Sheet's size and type, a long tag shrinks to the 6.75 pt floor, and only a tag too long even there grows the Sheet's bubble.
+- Issue now warns, never stops, on a placed tag over 16 letters, one line a Sheet with a Show me: "CAMERA-NORTH-...-0001 is too long to print well: over 16 letters. It prints in small type, and every bubble on B01 grows to hold it. Use a short tag like C-1-01." (`longTag` in `src/document/issue-checks.ts`). With plain tags it says "It crowds the plan on B01." `plot check` lists it in its notes.
 
-### 10. W,H on a callout or shape clip in the right panel (Low)
-- Seen: a callout on a 1/8" plan reads "55'-1 1/…" and "21'-6 5/…": the pair fields are too narrow for feet and inches with a fraction. X,Y read in paper inches beside them, which is by design (sizes in real length on a scaled Sheet).
-- Recommendation: give the W,H pair the full row when either value is over 8 characters, or round to the inch on screen.
+### 10. W,H on a callout or shape clip in the right panel (Low) - fixed
+- Was: a callout on a 1/8" plan read "55'-1 1/..." and "21'-6 5/...".
+- Now: when either size reads longer than 8 characters, Width and Height each take the full row, the way a Wall's Length and an opening's Width already do; short sizes keep the W,H pair. The field shows the full feet, inches and eighths, as every other length in the panel does (`sizeRows` in `src/shell/selection-panel.ts`, also used for library symbols in `src/sheet/symbol-panel.ts`). At 1440x900 a 56'-10 7/8" by 26'-2 7/8" callout reads whole.
+
+Looked at on the built site at 1440x900 with `scripts/bughunt-5-left-look.mjs` (the long bubble drawn large, the callout's panel, the Issue box) and at 390 px (no sideways scroll). Tests: `test/bughunt-5-left.test.ts` (8).
 
 ## Checked and fine
 - Closet card By EDC / By others: rewrites the Inside words in one step; undo, redo (Ctrl Shift Z and Ctrl Y); typing "SW (by others)" sets the card to By others; blank Inside reads as EDC's, as ruled.

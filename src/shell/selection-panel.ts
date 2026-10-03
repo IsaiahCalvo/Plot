@@ -128,6 +128,19 @@ function pair(a: InputSpec, b: InputSpec): string {
   return `<div class="pp-pair">${input(a)}${input(b)}</div>`;
 }
 
+/** Longest size that reads whole in half a value column at 1440 px ("12'-6 1/2"" does not). */
+const PAIR_FIT_CHARS = 8;
+
+/**
+ * W,H as one paired row, or a full row each when either reads longer than
+ * half the column holds (bughunt 5, finding 10: "55'-1 1/..."), the way a
+ * Wall's Length and an opening's Width already take the full row.
+ */
+function sizeRows(width: string, height: string, values: readonly string[]): string {
+  if (values.every((value) => value.length <= PAIR_FIT_CHARS)) return row("W,H", `<div class="pp-pair">${width}${height}</div>`);
+  return `${row("Width", width)}${row("Height", height)}`;
+}
+
 function selectBox(attrs: string, options: readonly { value: string; label: string; on: boolean }[], label: string): string {
   const opts = options.map((o) => `<option value="${esc(o.value)}" ${o.on ? "selected" : ""}>${esc(o.label)}</option>`).join("");
   return `<span class="pp-select"><select ${attrs} aria-label="${esc(label)}">${opts}</select><svg class="pp-caret" viewBox="0 0 12 12" aria-hidden="true"><path d="m3 4.5 3 3 3-3"/></svg></span>`;
@@ -374,16 +387,15 @@ function lengthOf(shape: Shape): number | null {
  */
 function sizePair(box: { widthIn: number; heightIn: number }, who: string, scale: number | null): string {
   if (!scale) {
-    return pair(
+    return row("W,H", pair(
       { edit: "shape-w", value: num(box.widthIn), label: "Width", unit: "in", numeric: true, data: who },
       { edit: "shape-h", value: num(box.heightIn), label: "Height", unit: "in", numeric: true, data: who },
-    );
+    ));
   }
   const data = `${who} data-pp-scale="${scale}"`;
-  return pair(
-    { edit: "shape-w", value: formatSpan(box.widthIn, scale), label: "Width", data },
-    { edit: "shape-h", value: formatSpan(box.heightIn, scale), label: "Height", data },
-  );
+  const w = formatSpan(box.widthIn, scale);
+  const h = formatSpan(box.heightIn, scale);
+  return sizeRows(input({ edit: "shape-w", value: w, label: "Width", data }), input({ edit: "shape-h", value: h, label: "Height", data }), [w, h]);
 }
 
 /** A size field in paper inches: feet and inches on a scaled Sheet, a number otherwise. */
@@ -420,7 +432,7 @@ function shapeBody(document: PlotDocument, sheet: Sheet, shapeId: string): strin
       { edit: "shape-x", value: num(box.xIn), label: "X", unit: "in", numeric: true, data: who },
       { edit: "shape-y", value: num(box.yIn), label: "Y", unit: "in", numeric: true, data: who },
     ))}
-    ${row("W,H", sizePair(box, who, sheetScale(sheet)))}`;
+    ${sizePair(box, who, sheetScale(sheet))}`;
   const arrow = shape.geom.kind === "arrow" ? shape.geom : null;
   const styleRows = `${shapeStrokeRows([shape.id], shape.stroke)}${borderRow([shape])}${arrow ? headRows(shape.id, arrow.heads) : ""}${textBackgroundRowHtml([shape])}${fillRowHtml([shape])}`;
   const length = lengthOf(shape);
@@ -1079,4 +1091,4 @@ export function renderSelectionSectionHtml(input: { document: PlotDocument; shee
 }
 
 /** The grid's building blocks, for the Wall, Opening and Zone rows in src/sheet/wall-panel.ts. */
-export const ppKit = { esc, num, section, row, stat, input, selectBox, layerValue, deleteRow, weightOptions, canEdit };
+export const ppKit = { esc, num, section, row, sizeRows, stat, input, selectBox, layerValue, deleteRow, weightOptions, canEdit };

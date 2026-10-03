@@ -67,7 +67,7 @@ export function symbolPanelBody(document: PlotDocument, sheet: Sheet, items: rea
   const modify = `
     ${ppKit.row("Rotate", turnButtons(who))}
     ${ppKit.row("X,Y", `<div class="pp-pair">${field("x", ppKit.num(geom.at.xIn), "Middle X", "in", who)}${field("y", ppKit.num(geom.at.yIn), "Middle Y", "in", who)}</div>`)}
-    ${ppKit.row("W,H", `<div class="pp-pair">${field("w", formatSpan(size.widthIn, scale), "Width", "", who)}${field("h", formatSpan(size.heightIn, scale), "Height", "", who)}</div>`)}
+    ${ppKit.sizeRows(field("w", formatSpan(size.widthIn, scale), "Width", "", who), field("h", formatSpan(size.heightIn, scale), "Height", "", who), [formatSpan(size.widthIn, scale), formatSpan(size.heightIn, scale)])}
     ${ppKit.row("Angle", field("angle", String(symbolRotation(geom)), "Angle", "°", who))}`;
   const flipped = symbolFlipped(geom) ? ppKit.row("Mirrored", ppKit.stat("Yes")) : "";
   const kind = `<span class="pp-kind">${ppKit.esc(geom.category || "Library")}</span>`;
