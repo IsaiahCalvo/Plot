@@ -15,6 +15,7 @@ import type { PickItem } from "../document/model.ts";
 import { toggleMinimap } from "./minimap.ts";
 import { floatBeside } from "../shell/float.ts";
 import { matchesShortcut } from "../shell/keymap.ts";
+import { modalShown } from "../shell/modal-trap.ts";
 
 /**
  * Opens the canvas menu on a right-click over the Sheet, and owns the
@@ -251,7 +252,7 @@ function onKey(event: KeyboardEvent): void {
     close();
     return;
   }
-  if (isTextEntryTarget(event.target) || !editDesk() || event.altKey) return;
+  if (isTextEntryTarget(event.target) || !editDesk() || event.altKey || modalShown()) return;
   const act = (run: () => void): void => {
     event.preventDefault();
     event.stopImmediatePropagation();

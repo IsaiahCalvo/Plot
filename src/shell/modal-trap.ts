@@ -86,3 +86,11 @@ export function bindModalTraps(): void {
 export function trappedModalCount(): number {
   return traps.size;
 }
+
+/**
+ * True while a modal dialog is on screen. The desk's edit keys (undo, paste,
+ * delete...) wait until it closes, so nothing changes behind it.
+ */
+export function modalShown(): boolean {
+  return typeof document !== "undefined" && Array.from(document.querySelectorAll<HTMLElement>(MODAL)).some(isShown);
+}

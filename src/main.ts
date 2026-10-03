@@ -1,7 +1,7 @@
 import { onPlanTextRead, usePdfjs, type PdfjsLike } from "./document/plan-text-read.ts";
 import { newProjectDocument } from "./document/new-project.ts";
 import { bindScrollAreas } from "./shell/scroll-area.ts";
-import { bindModalTraps } from "./shell/modal-trap.ts";
+import { bindModalTraps, modalShown } from "./shell/modal-trap.ts";
 import { holdOpenMenus, placeFlyouts } from "./shell/flyouts.ts";
 import { keyText, matchesShortcut } from "./shell/keymap.ts";
 import { installReadOnlyFields } from "./shell/read-only.ts";
@@ -4257,6 +4257,13 @@ function typeAnywhere(event: KeyboardEvent): boolean {
   return true;
 }
 
+/** The keys that change the job: none of them reaches the desk under a dialog. */
+function isEditKey(event: KeyboardEvent): boolean {
+  if (isUndoKeyEvent(event) || isRedoKeyEvent(event)) return true;
+  const edits = ["copy", "cut", "paste", "paste-in-place", "duplicate", "delete", "select-all", "group", "ungroup"] as const;
+  return edits.some((id) => matchesShortcut(event, id));
+}
+
 /** Enter or F2 on one selected Text box or Callout types into it, as in draw.io. */
 function editSelectedText(): boolean {
   const items = state.document ? selectionItems(state.document.selection) : [];
@@ -4492,6 +4499,12 @@ function bindGlobalKeys(): void {
       void selectItems([]);
       return;
     }
+    // A dialog is up: the edit keys wait until it closes. Ctrl+Z on "Delete 5
+    // Devices?" used to undo a paste on another Sheet behind it (BUGHUNT-3).
+    if (modalShown() && !isTextEntryTarget(event.target) && isEditKey(event)) {
+      event.preventDefault();
+      return;
+    }
     // Inside a field, Ctrl+Z is the browser's text undo until he leaves it. §8.
     if (!isTextEntryTarget(event.target)) {
       if (isUndoKeyEvent(event)) {
@@ -4549,6 +4562,13 @@ function bindGlobalKeys(): void {
     const onControl = event.target instanceof Element && event.target.closest("button, a, [role=button], [role=menuitem], [role=option], summary") !== null;
     if (matchesShortcut(event, "edit-text") && !onControl && state.tool === "select" && !event.shiftKey && editSelectedText()) {
       event.preventDefault();
+      return;
+    }
+    // F2 with no text box picked renames the open Sheet, as the tab's menu says.
+    // A click on a tab hands focus to the desk, so F2 there did nothing (BUGHUNT-3).
+    if (matchesShortcut(event, "rename-sheet") && !onControl && state.tool === "select" && state.document) {
+      event.preventDefault();
+      renameSheetTab(state.selectedSheetId);
       return;
     }
     // AutoCAD and LibreCAD: Enter with nothing typed repeats the last command, as Space does.
