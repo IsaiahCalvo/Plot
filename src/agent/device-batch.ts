@@ -10,7 +10,7 @@ import { ArgsError, type Args } from "./args.ts";
  *   take the command's own flag, so `--block C --from spots.csv` with an "at" column works.
  * Each row comes back as the Args one `device add` reads.
  */
-export function deviceAddRows(args: Args): Args[] {
+export function deviceAddRows(args: Args, known?: ReadonlySet<string>): Args[] {
   const from = args.flags.get("from")?.at(-1);
   const spots = args.flags.get("at") ?? [];
   if (from === undefined) {
@@ -23,7 +23,13 @@ export function deviceAddRows(args: Args): Args[] {
   const base: Args = { positional: args.positional, flags: new Map([...args.flags].filter(([name]) => name !== "from")) };
   return rows.map((row, i) => {
     const flags: Record<string, string> = {};
-    for (const [key, value] of Object.entries(row)) {
+    for (const [raw, value] of Object.entries(row)) {
+      const key = flagName(raw, known);
+      if (key === null) {
+        // The command line refuses a flag it does not take; a row must too, or a typo drops a fact with no word.
+        const takes = [...(known ?? [])].filter((name) => name !== "from").join(", ");
+        throw new ArgsError(`Row ${i + 1} of ${from} has "${raw}", which plot device add does not take. It takes: ${takes}, x, y.`);
+      }
       if (value === undefined || value === null || value === "") continue;
       flags[key] = Array.isArray(value) ? value.join(",") : String(value);
     }
@@ -33,6 +39,17 @@ export function deviceAddRows(args: Args): Args[] {
     if (!flags.block && !base.flags.has("block")) throw new ArgsError(`Row ${i + 1} of ${from} names no block`);
     return withFlags(base, flags);
   });
+}
+
+/**
+ * A row's key as the flag it names. Spreadsheet headers are often capitalized ("Block", "Location"), so case
+ * does not matter; a leading "--" is dropped. Null when the command takes no such flag.
+ */
+function flagName(raw: string, known: ReadonlySet<string> | undefined): string | null {
+  const key = raw.trim().replace(/^--/, "");
+  if (!known || known.has(key)) return key;
+  if (/^[xy]$/i.test(key)) return key.toLowerCase();
+  return [...known].find((name) => name.toLowerCase() === key.toLowerCase()) ?? null;
 }
 
 function withFlags(args: Args, set: Record<string, string>): Args {
@@ -46,7 +63,8 @@ type Row = Record<string, unknown>;
 function readRows(from: string): Row[] {
   let text: string;
   try {
-    text = readFileSync(from === "-" ? 0 : from, "utf8");
+    // Excel's "CSV UTF-8" and Windows PowerShell start a file with a byte order mark; JSON.parse refuses it.
+    text = readFileSync(from === "-" ? 0 : from, "utf8").replace(/^﻿/, "");
   } catch {
     throw new ArgsError(`There is no file ${from}`);
   }

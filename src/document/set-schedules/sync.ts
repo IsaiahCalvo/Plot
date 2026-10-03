@@ -62,7 +62,7 @@ function placeIssues(host: SetScheduleHost, device: Device): SyncIssue[] {
   if (device.placement.kind === "unplaced") return [{ deviceId: device.id, tag: device.name, text: `${device.name} is on the schedule but not on any plan.` }];
   const sheet = sheetFloor(host, device);
   if (sheet && sheet.floor >= 1 && sheet.floor !== device.buildingFloor) {
-    return [{ deviceId: device.id, tag: device.name, text: `${device.name} sits on a floor ${sheet.floor} Sheet, but its tag says floor ${device.buildingFloor}.` }];
+    return [{ deviceId: device.id, tag: device.name, text: `${device.name} sits on a floor ${sheet.floor} Sheet, but its tag says floor ${device.buildingFloor}. Renumber it to give it a floor ${sheet.floor} tag.` }];
   }
   return [];
 }

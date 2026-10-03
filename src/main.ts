@@ -2635,6 +2635,9 @@ window.addEventListener("focus", () => {
   if (state.document?.scheduleView === "patching") void refreshJobExcelEdits();
 });
 
+/** The job's Excel being applied: its rows (the same list goes through the clash prompt) and its stamp. */
+let jobExcelApplying: { rows: readonly PatchingExcelRow[]; stamp: string; path: string } | null = null;
+
 async function applyJobPatchingExcel(): Promise<void> {
   if (!state.document || !state.openPath) {
     setStatus("Save the Project before you apply the job Excel", "error");
@@ -2642,12 +2645,14 @@ async function applyJobPatchingExcel(): Promise<void> {
     return;
   }
   try {
-    const payload = await api<{ path: string; bytesBase64: string }>(
+    const payload = await api<{ path: string; bytesBase64: string; stamp?: string }>(
       `/api/plots/patching-xlsx?path=${encodeURIComponent(state.openPath)}`,
     );
     const binary = atob(payload.bytesBase64);
     const bytes = Uint8Array.from(binary, (char) => char.charCodeAt(0));
-    await applyPatchingRows(await parsePatchingXlsx(bytes));
+    const rows = await parsePatchingXlsx(bytes);
+    jobExcelApplying = payload.stamp ? { rows, stamp: payload.stamp, path: state.openPath } : null;
+    await applyPatchingRows(rows);
   } catch (error) {
     if (!(error instanceof PatchingClashError)) {
       setStatus(error instanceof Error ? error.message : "Plot can't apply that job Excel", "error");
@@ -2729,6 +2734,13 @@ async function applyPatchingRows(
     });
     if (moved) {
       throw new Error("Excel must not place or move a Device on the plan");
+    }
+    // The job's Excel, applied (clashes settled too): it counts as seen, so this save writes it from the
+    // job and a row he did not take no longer holds it (bughunt 9). The old workbook goes to the backups.
+    const applying = jobExcelApplying;
+    if (applying && applying.rows === rows) {
+      jobExcelApplying = null;
+      await api(`/api/plots/patching-xlsx-applied`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ path: applying.path, stamp: applying.stamp }) }).catch(() => undefined);
     }
     await persistOpen("Saved Patching Schedule");
     reviewImport("patching", report, (picked) => void applyPatchingRows(rows.filter((row) => picked[row.tag.trim()]), undefined, picked).then(render, render));

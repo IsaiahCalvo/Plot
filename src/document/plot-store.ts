@@ -29,7 +29,7 @@ import {
 import path from "node:path";
 import { parsePlot, serializePlot, type PlotDocument } from "./model.ts";
 import { PATCHING_TITLE, patchingTableOf, patchingXlsxPathFor } from "./patching.ts";
-import { excelHoldsEdits } from "./patching-sidecar.ts";
+import { excelHoldsEdits, workbookRows } from "./patching-sidecar.ts";
 import { writeXlsxSheet } from "./xlsx.ts";
 import { withAutoLocations, zoneRoomsOf } from "./auto-location.ts";
 import { openFailure, openFailureTip, technicalDetail } from "./file-errors.ts";
@@ -288,6 +288,28 @@ function holdsEdits(filePath: string, table: readonly (readonly string[])[]): bo
     last = null;
   }
   return excelHoldsEdits(readFileSync(target), last, table);
+}
+
+/**
+ * After he applies the job's Excel, the workbook he applied counts as seen (bughunt 9). A row Plot could
+ * not import (a tag with no Block he chose not to add) or a cell he kept as Plot had it would otherwise
+ * hold the workbook forever: every save left it alone and said "Your job Excel has edits Plot lacks", and
+ * Plot's own edits never reached it. The applied workbook goes to the job's backups as
+ * "applied-<time> ...xlsx", so nothing in it is lost, and the next save writes it from the job. `stamp` is
+ * the revision of the bytes he applied: a workbook changed in Excel since then is left alone.
+ */
+export function acknowledgePatchingExcel(filePath: string, stamp: string, now?: Date): boolean {
+  const target = patchingXlsxPathFor(filePath);
+  if (!existsSync(target)) return false;
+  const bytes = readFileSync(target);
+  if (revisionOf(bytes) !== stamp) return false;
+  const rows = workbookRows(bytes);
+  if (!rows) return false;
+  const folder = backupFolderFor(filePath);
+  mkdirSync(folder, { recursive: true });
+  copyFileSync(target, path.join(folder, `applied-${stampFor(now ?? new Date())} ${path.basename(target)}`));
+  writeFileAtomic(patchingRecordFor(filePath), JSON.stringify({ rows }));
+  return true;
 }
 
 /** True when the job's Excel beside this PLT holds edits the job lacks: the desk shows Apply in the toolbar. */

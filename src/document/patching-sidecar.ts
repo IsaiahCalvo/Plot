@@ -22,6 +22,15 @@ function rowKeys(rows: readonly (readonly string[])[]): string[] {
   });
 }
 
+/** The workbook's rows, or null when Plot can't read it. */
+export function workbookRows(onDisk: Uint8Array): string[][] | null {
+  try {
+    return readXlsxSheetWith(sheetjs, onDisk);
+  } catch {
+    return null;
+  }
+}
+
 /** True when the Excel on disk holds edits the job does not have, so Plot must not write over it. */
 export function excelHoldsEdits(onDisk: Uint8Array, lastWritten: readonly (readonly string[])[] | null, next: readonly (readonly string[])[]): boolean {
   if (!lastWritten) return false;

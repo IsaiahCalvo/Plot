@@ -14,7 +14,7 @@ import { followMovedDevices, pathwaysField, prunePathwayLinks } from "./pathways
 import { withHomeRunCloset } from "./home-run-closet.ts";
 import { applyEnlargedPlanAction, type EnlargedPlanAction } from "./enlarged-plan-actions.ts";
 import { enlargedPlansField } from "./enlarged-plans.ts";
-import { renumberDevicesOn, type RenumberAction } from "./renumber.ts";
+import { renumberDevicesOn, sheetFloorsOf, type RenumberAction } from "./renumber.ts";
 import { applySheetAction, lowestFreeSheetId, nextFreeSheetId, type SheetAction } from "./sheet-actions.ts";
 import { applyManageSheetAction, placeUnplacedDeviceOn, type ManageAction } from "./manage-actions.ts";
 import { SYSTEM_DIAGRAM_SECTION, SYSTEM_DIAGRAM_TITLE, withSystemDiagram } from "./system-diagram.ts";
@@ -2736,7 +2736,7 @@ function applyActionCore(input: {
     case "renumberDevices":
       return withDevices(
         document,
-        wrapDeviceError(() => renumberDevicesOn({ stencil: document.stencil, devices: document.devices, deviceIds: action.deviceIds })),
+        wrapDeviceError(() => renumberDevicesOn({ stencil: document.stencil, devices: document.devices, deviceIds: action.deviceIds, sheetFloors: sheetFloorsOf(document.sections) })),
         input.now,
       );
     case "removeUnderlay":
@@ -2749,8 +2749,9 @@ function applyActionCore(input: {
       return withSheetSelection(document, action.sheetId, input.now, (sheet) => ({ sheet: applyManageSheetAction(sheet, action) }));
     case "moveDevicesToSheet": {
       const sheet = requireSheet(document, action.sheetId);
-      if (isPatchingSheet(sheet) || sheet.kind === "detail" || isSetScheduleSheet(sheet)) {
-        throw new PlotDocumentError("Move Devices to a plan Sheet, not a schedule or detail Sheet");
+      // Only a floor plan: the desk lists plan Sheets alone, and a Device moved to the cover or a riser was lost there.
+      if (sheet.kind !== "plan" || isPatchingSheet(sheet) || isSetScheduleSheet(sheet)) {
+        throw new PlotDocumentError(`Move Devices to a floor plan Sheet, like B01. ${drawingNumber(sheet.id)} is not one.`);
       }
       const devices = wrapDeviceError(() =>
         moveDevicesToSheetOn({ stencil: document.stencil, devices: document.devices, sheet, deviceIds: action.deviceIds, at: action.at, symbolSizeIn: projectSymbolSizeIn(document) }),

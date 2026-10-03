@@ -85,6 +85,9 @@ export function paintMinimap(): void {
     .map((place) => `<circle class="mm-thing" cx="${map(place.xIn, place.yIn).split(" ")[0]}" cy="${map(place.xIn, place.yIn).split(" ")[1]}" r="1.4" />`)
     .join("");
   const seen = visibleRect(d.desk, fit);
+  const frozen = sheetFrozen();
+  box.classList.toggle("is-frozen", frozen);
+  box.title = frozen ? "The Sheet stays still in Viewport mode. Press Done, then click here to move around it." : "";
   box.innerHTML = `<svg viewBox="0 0 ${W} ${H}" aria-hidden="true">
     <rect class="mm-paper" x="${n(fit.ox)}" y="${n(fit.oy)}" width="${n(paper.widthIn * fit.scale)}" height="${n(paper.heightIn * fit.scale)}" rx="1" />
     <path class="mm-lines" d="${shapes}" />${devices}
@@ -126,19 +129,31 @@ function moveTo(box: HTMLElement, event: PointerEvent): void {
   d.desk.scrollBy({ left: paper.left + xIn * perIn - (view.left + view.width / 2), top: paper.top + yIn * perIn - (view.top + view.height / 2) });
 }
 
+/** Viewport mode freezes the Sheet camera (only the plan inside the frame moves), so the minimap leaves it be. */
+function sheetFrozen(): boolean {
+  return Boolean(editDesk()?.desk.classList.contains("is-plan-camera"));
+}
+
 function bindDrag(box: HTMLElement): void {
   box.addEventListener("pointerdown", (event) => {
     event.preventDefault();
     event.stopPropagation();
+    if (sheetFrozen()) return;
     box.setPointerCapture(event.pointerId);
     moveTo(box, event);
-    const move = (next: PointerEvent): void => moveTo(box, next);
     const up = (): void => {
       box.removeEventListener("pointermove", move);
       box.removeEventListener("pointerup", up);
+      box.removeEventListener("pointercancel", up);
     };
+    // A move with no button down (a lost pointerup) ends the drag, so a hover never pans.
+    function move(next: PointerEvent): void {
+      if (next.buttons === 0) up();
+      else moveTo(box, next);
+    }
     box.addEventListener("pointermove", move);
     box.addEventListener("pointerup", up);
+    box.addEventListener("pointercancel", up);
   });
 }
 

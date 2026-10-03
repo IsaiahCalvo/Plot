@@ -24,6 +24,8 @@ import {
   readPlot,
   renamePlot,
   patchingExcelHoldsEdits,
+  acknowledgePatchingExcel,
+  revisionOf,
   restoreBackup,
   writePlot,
 } from "../document/plot-store.ts";
@@ -348,6 +350,17 @@ export function plotLocalApi(): Plugin {
             return;
           }
 
+          // The job's Excel he just applied counts as seen, so the next save writes it from the job (bughunt 9).
+          if (req.method === "POST" && url === "/api/plots/patching-xlsx-applied") {
+            const body = await readJson(req);
+            if (!isRecord(body) || typeof body.path !== "string" || typeof body.stamp !== "string") {
+              sendJson(res, 400, { error: "Plot needs a path and the workbook's stamp" });
+              return;
+            }
+            sendJson(res, 200, { seen: acknowledgePatchingExcel(resolveUnderRoot(root, body.path), body.stamp) });
+            return;
+          }
+
           const editsAsk = /^\/api\/plots\/patching-xlsx-edits\?path=(.+)$/.exec(url);
           if (req.method === "GET" && editsAsk) {
             const filePath = resolveUnderRoot(root, decodeURIComponent(editsAsk[1] ?? ""));
@@ -369,6 +382,7 @@ export function plotLocalApi(): Plugin {
             sendJson(res, 200, {
               path: path.relative(root, xlsxPath),
               bytesBase64: bytes.toString("base64"),
+              stamp: revisionOf(bytes),
             });
             return;
           }

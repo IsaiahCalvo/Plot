@@ -1,9 +1,9 @@
 // A cache of Plot's TypeScript with its types stripped, for `plot`. Node strips the types of every .ts file it
 // loads on each start, and `plot` loads about 700 of them: that was most of the 1.8 s each command took
-// (bughunt 8, left item 5). The stripped text is kept by file path, size and modified time in the system's
-// temp folder, so a second run reads it back; an edited file is stripped again. Off with PLOT_TS_CACHE=0.
+// (bughunt 8, left item 5). The stripped text is kept by a hash of the file's text in the system's temp
+// folder, so a second run reads it back; an edited file is stripped again. Off with PLOT_TS_CACHE=0.
 import { createHash } from "node:crypto";
-import { mkdirSync, readFileSync, renameSync, statSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import module from "node:module";
 import os from "node:os";
 import path from "node:path";
@@ -28,19 +28,21 @@ if (process.env.PLOT_TS_CACHE !== "0" && typeof module.registerHooks === "functi
     load(url, context, next) {
       if (!url.startsWith("file:") || !url.endsWith(".ts") || url.includes("/node_modules/")) return next(url, context);
       const file = fileURLToPath(url);
-      let key;
+      // Keyed by the file's own text, not its size and time: a copy, a sync or `touch -r` can keep both while
+      // the text changes, and a cache keyed on them ran the old code (bughunt 9). Hashing is cheap next to stripping.
+      let text;
       try {
-        const stat = statSync(file);
-        key = createHash("sha1").update(`${file}\0${stat.size}\0${stat.mtimeMs}`).digest("hex");
+        text = readFileSync(file, "utf8");
       } catch {
         return next(url, context);
       }
+      const key = createHash("sha1").update(text).digest("hex");
       const cached = path.join(dir, `${key}.js`);
       let source;
       try {
         source = readFileSync(cached, "utf8");
       } catch {
-        source = strip(readFileSync(file, "utf8"), { mode: "strip" });
+        source = strip(text, { mode: "strip" });
         try {
           const temp = `${cached}.${process.pid}.tmp`;
           writeFileSync(temp, source);

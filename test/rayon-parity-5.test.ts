@@ -50,7 +50,9 @@ describe("Rayon parity 5: the selection bar", () => {
     expect(bar).toContain("border-radius: var(--r-dock)");
     expect(bar).toContain("font-size: var(--text-xs)");
     expect(bar).toContain("box-shadow: var(--shadow-float)");
-    expect(bar).toContain("pointer-events: auto");
+    // Bughunt 9: only the buttons take clicks, so a Device under the words stays clickable.
+    expect(bar).toContain("pointer-events: none");
+    expect(rule(".selection-bar .sel-bar-btn")).toContain("pointer-events: auto");
     expect(rule(".sel-bar-lead")).toContain("opacity: 0.6");
     expect(rule(".is-phone .selection-bar")).toContain("display: none");
   });

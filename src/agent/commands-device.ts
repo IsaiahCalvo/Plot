@@ -96,15 +96,28 @@ function addOneSteps(root: string, args: Args): Step[] {
   ];
 }
 
+const ADD_USAGE = `plot device add <job> --block <name> [--sheet B01 --at x,y [--at x,y ...]] [--floor 2] [${FIELD_HELP}]  |  plot device add <job> --from devices.json|devices.csv|-`;
+
 export const DEVICE_COMMANDS: Command[] = [
   { name: "device list", usage: "plot device list <job> [--sheet B01]", summary: "Every Device: tag, Block, Sheet and spot, Typical, cable, Schedule and Patching facts.", run: (ctx, args) => read(ctx, args, (doc) => deviceList(doc, flag(args, "sheet") ? findSheetRef(doc, flag(args, "sheet")!).id : undefined)) },
   {
     name: "device add",
-    usage: `plot device add <job> --block <name> [--sheet B01 --at x,y [--at x,y ...]] [--floor 2] [${FIELD_HELP}]  |  plot device add <job> --from devices.json|devices.csv|-`,
+    usage: ADD_USAGE,
     summary: "Drop a Device of a Block on a Sheet at a spot (Viewport inches), or onto the Schedule only (no --sheet). Many at once, as one undo step: give --at more than once (one Device at each spot, same flags), or --from a JSON list or CSV file whose rows hold the same flags (block, sheet, at, location, typical ...).",
     run: (ctx, args) => {
-      const rows = deviceAddRows(args);
-      return write(ctx, args, () => rows.flatMap((row) => addOneSteps(ctx.root, row)), rows.length > 1 ? `Place ${rows.length} Devices` : undefined);
+      const known = new Set([...ADD_USAGE.matchAll(/--([A-Za-z][\w-]*)/g)].map((match) => match[1]!));
+      const rows = deviceAddRows(args, known);
+      const from = flag(args, "from");
+      // In a list, a refusal names its row: "Row 12 of devices.csv: There is no Block ...".
+      const named = (steps: Step[], i: number): Step[] => from === undefined ? steps : steps.map((step): Step => typeof step !== "function" ? step : (doc) => {
+        try {
+          return step(doc);
+        } catch (error) {
+          if (error instanceof Error && !error.message.startsWith("Row ")) error.message = `Row ${i + 1} of ${from}: ${error.message}`;
+          throw error;
+        }
+      });
+      return write(ctx, args, () => rows.flatMap((row, i) => named(addOneSteps(ctx.root, row), i)), rows.length > 1 ? `Place ${rows.length} Devices` : undefined);
     },
   },
   {
@@ -144,6 +157,9 @@ export const DEVICE_COMMANDS: Command[] = [
             return [{ type: "placeUnplacedDevice", sheetId: sheet.id, deviceId: device.id, xIn: at.x, yIn: at.y }];
           }
           return [{ type: "moveDevices", sheetId: device.placement.sheetId, deviceIds: [device.id], dxIn: at.x - device.placement.xIn, dyIn: at.y - device.placement.yIn }];
+        }
+        if (target !== undefined && flag(args, "by") === undefined) {
+          throw new Error(`${devices.map((d) => d.name).join(", ")} ${devices.length === 1 ? "is" : "are"} not on a Sheet yet. Place one with --sheet ${target} --to x,y.`);
         }
         const by = parsePairArg(args, "by", "the offset, like 2,0");
         const placed = devices.filter((d) => d.placement.kind === "placed");

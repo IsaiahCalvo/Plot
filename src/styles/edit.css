@@ -182,6 +182,10 @@
   touch-action: none;
 }
 
+.minimap.is-frozen {
+  cursor: default;
+}
+
 .minimap svg {
   display: block;
   width: 100%;
@@ -231,6 +235,11 @@
   letter-spacing: var(--tracking-ui);
   color: var(--ink-strong);
   white-space: nowrap;
+  /* Only its buttons take clicks: a Device or the paper under its words stays clickable. */
+  pointer-events: none;
+}
+
+.selection-bar .sel-bar-btn {
   pointer-events: auto;
 }
 
