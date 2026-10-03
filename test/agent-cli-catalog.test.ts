@@ -30,7 +30,7 @@ const ALL = [
   "drawView", "drawWall", "drawWalls", "drawZone", "drawZoneDivider", "dropDevice", "dropTestShape", "duplicateMarker", "duplicateSheet",
   "editBackbone", "editCableType", "editCloset", "editEquipment", "editFront", "editNote", "editPatchingField", "editPathway", "editScheduleField",
   "editShapeText", "editShapeVertex", "editSymbol", "editTitleBlockField", "editTypical", "editTypicalWiring", "editVerb", "editWalls", "eraseAt",
-  "exportSchedule", "filletLines", "groupSelection", "issueSet", "landRun", "mirrorShape", "moveDevices", "moveItemsToLayer", "moveLayer",
+  "exportSchedule", "filletLines", "groupSelection", "issueSet", "landRun", "landRuns", "mirrorShape", "moveDevices", "moveItemsToLayer", "moveLayer",
   "moveMarker", "moveNotes", "movePlan", "moveShapes", "moveSheet", "moveSheetTable", "moveSheetView", "nudgeUnderlay", "offsetLine", "openSchedule",
   "partialErase", "placeSheetTable", "placeSymbol", "placeUnderlay", "placeUnplacedDevice", "pullIntoViewport", "putScheduleOnSheets", "recordIssue",
   "removeNotes", "removeSheetTable", "removeUnderlay", "renameLayer", "renameProject", "renumberDevices", "renumberSheets", "renumberTypicals",
@@ -51,6 +51,8 @@ const ALL = [
   "setUnderlayTrace", "setShapeFill",
   // Schneider fidelity 2: plan furniture.
   "setNorthArrow", "addGeneralNotes",
+  // First use: a closet's tag on the plan.
+  "placeClosetSpot",
 ] as const satisfies readonly PlotAction["type"][];
 
 // A new PlotAction type that ALL lacks makes this line a type error: add the type to ALL.
@@ -64,7 +66,7 @@ export const FIRST_WAVE = {
   addCloset: "closet add", editCloset: "closet edit", deleteCloset: "closet delete", setFloorRule: "closet floor-rule", setHomeCloset: "device set",
   setClosetSetting: "closet wall", setSheetBuilding: "sheet building",
   setMainCloset: "riser main", addBackbone: "riser backbone add", editBackbone: "riser backbone edit", deleteBackbone: "riser backbone remove", setRiserSystems: "riser systems",
-  addEquipment: "act", editEquipment: "act", deleteEquipment: "act", addRun: "act", deleteRun: "act", setRunEnd: "act", landRun: "act", setRunPathway: "act", setRunLabel: "act",
+  addEquipment: "act", editEquipment: "act", deleteEquipment: "act", addRun: "act", deleteRun: "act", setRunEnd: "act", landRun: "act", landRuns: "act", setRunPathway: "act", setRunLabel: "act",
   createFrontSheets: "front add", setFrontCombine: "front combine", editFront: "front set", recordIssue: "front revision",
   drawPathway: "pathway add", editPathway: "pathway edit", setDeviceTag: "device tag", drawMatchLine: "matchline add", setMatchLineTarget: "matchline target",
   putScheduleOnSheets: "schedule sheets",

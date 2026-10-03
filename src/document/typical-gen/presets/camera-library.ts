@@ -116,5 +116,16 @@ export const EDC_R3 = onO2Pole(swapDevices(COL_O2, "R3", "i-PRO Multi-Sensor –
 ], { sceneSwap: ["CAM", "MK1", "MK2", "MK3"], sceneDrop: [...O2_DROP, 275] });
 export const EDC_R4 = swapDevices(RC_R1, "R4", "Hanwha Multi-Directional – Surface Ceiling", { CAM: "PNM-7000VD" });
 
+// The rest of EDC's Verkada line, one Typical per camera Block (2026-10-03): each is its sibling's detail with the camera swapped.
+export const EDC_N14 = swapDevices(CAMERA_N1, "N14", "Verkada CD53 Fixed Dome – Recessed or Surface Ceiling", { CAM: "CD53", MK: "ACC-MNT-REC-2" });
+export const EDC_N15 = swapDevices(CAMERA_N1, "N15", "Verkada CD63 Fixed Dome – Recessed or Surface Ceiling", { CAM: "CD63", MK: "ACC-MNT-REC-2" });
+export const EDC_Q4 = swapDevices(RC_Q2, "Q4", "Verkada CB63-E Bullet – Exterior Wall", { CAM: "CB63-E" });
+export const EDC_R5 = swapDevices(RC_N3, "R5", "Verkada CH63-E Multisensor – Pendant", { CAM: "CH63-E" });
+export const EDC_R6 = onP3Wall(swapDevices(RC_P3, "R6", "Verkada CY63-E Dual-Sensor – Wall Arm", { CAM: "CY63-E", MK1: "ACC-MNT-YPEND-1", MK2: "ACC-MNT-ARM-1" }, { MK1: "Verkada, Pendant Cap, ACC-MNT-YPEND-1" }), ["MK2", "MK1", "CAM"], [
+  { items: [57, 58], by: [0.257, -0.533] },
+  { items: [81, 82], by: [0.257, -0.213] },
+  { items: [83, 84], by: [0.127, -0.09] },
+]);
+
 /** The EDC library camera typicals. */
-export const EDC_CAMERAS: TypicalSpec[] = [EDC_N1, EDC_N2, EDC_N3, EDC_N4, EDC_N5, EDC_N6, EDC_N7, EDC_N8, EDC_N9, EDC_N10, EDC_N11, EDC_O1, EDC_P1, EDC_P2, EDC_Q1, EDC_Q2, EDC_R1, EDC_R2, EDC_R3, EDC_R4, ...EDC_POLE_PTZ_LPR];
+export const EDC_CAMERAS: TypicalSpec[] = [EDC_N1, EDC_N2, EDC_N3, EDC_N4, EDC_N5, EDC_N6, EDC_N7, EDC_N8, EDC_N9, EDC_N10, EDC_N11, EDC_O1, EDC_P1, EDC_P2, EDC_Q1, EDC_Q2, EDC_R1, EDC_R2, EDC_R3, EDC_R4, ...EDC_POLE_PTZ_LPR, EDC_N14, EDC_N15, EDC_Q4, EDC_R5, EDC_R6];

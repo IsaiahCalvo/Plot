@@ -3,6 +3,7 @@ import type { PlotDocument } from "../document/model.ts";
 import { modelFindings } from "../document/links/document.ts";
 import { equipmentOf, runsOf, type ModelFinding } from "../document/links/index.ts";
 import { findBlock } from "../document/device.ts";
+import { landAllPlans, type LandAllPlan } from "../document/land-all.ts";
 import { panelAction } from "../shell/selection-panel.ts";
 import { createSlot } from "../shell/store.ts";
 import { icon } from "../shell/icons.ts";
@@ -78,8 +79,33 @@ export function linksSummary(doc: PlotDocument): string {
   return `${parts.join(", ")}.`;
 }
 
+/** "Land all 5 on SW-1-01": one button per closet whose data cables wait for a far end. */
+export function landAllButton(plan: LandAllPlan): string {
+  const what = `${plural(plan.count, "cable")}`;
+  const words = plan.isNew ? `Add ${plan.switchName} in ${plan.closet.name} and land ${what} on it` : `Land all ${what} on ${plan.switchName}`;
+  return `<button type="button" class="p-btn lk-land-all" data-link-land-all="${esc(plan.closet.id)}">${icon("route", 14)}${esc(words)}</button>`;
+}
+
+function landAllHtml(doc: PlotDocument): string {
+  const plans = landAllPlans(doc);
+  if (plans.length === 0) return "";
+  return `<div class="lk-land-alls">${plans.map(landAllButton).join("")}</div>`;
+}
+
+/** Land every waiting data cable in one closet: one undo step. */
+export function runLandAll(doc: PlotDocument, closetId: string): void {
+  const plan = landAllPlans(doc).find((item) => item.closet.id === closetId);
+  if (!plan) return;
+  panelAction.peek()?.(plan.action, `${plural(plan.count, "cable")} landed on ${plan.switchName}`);
+}
+
 /** The job the pane last showed, so the port box can find its cable. */
 let lastDoc: PlotDocument | null = null;
+
+/** The Closets pane shows Land all too; it tells the pane which job its buttons act on. */
+export function rememberLinksDocument(doc: PlotDocument): void {
+  lastDoc = doc;
+}
 
 export function renderLinksListHtml(doc: PlotDocument): string {
   lastDoc = doc;
@@ -95,6 +121,7 @@ export function renderLinksListHtml(doc: PlotDocument): string {
     : "";
   return `<div class="lk" data-links>
     <p class="lk-summary">${esc(linksSummary(doc))}</p>
+    ${landAllHtml(doc)}
     <p class="lk-group">${head}</p>
     <ul class="lk-list" aria-live="polite">${problems.length > 0 ? problems.map(row).join("") : ok}</ul>
     ${noteList}
@@ -111,13 +138,19 @@ export function bindLinksPanel(): void {
     if (!button?.dataset.linkShow) return;
     showLinkedDevice.peek()?.(button.dataset.linkShow);
   });
+  document.addEventListener("click", (event) => {
+    const button = event.target instanceof Element ? event.target.closest<HTMLElement>("[data-link-land-all]") : null;
+    if (!button?.dataset.linkLandAll || !lastDoc) return;
+    runLandAll(lastDoc, button.dataset.linkLandAll);
+  });
   document.addEventListener("change", (event) => {
     const pick = event.target instanceof HTMLSelectElement ? event.target : null;
     const runId = pick?.dataset.linkLand;
     if (!pick || !runId || !pick.value) return;
     const colon = pick.value.indexOf(":");
     const [kind, id] = [pick.value.slice(0, colon), pick.value.slice(colon + 1)];
-    const on = kind === "dev" ? { deviceId: id } : { equipmentId: id };
+    const sw = kind === "dev" && findBlock(lastDoc?.stencil ?? { categories: [], series: [], blocks: [] }, lastDoc?.devices.find((device) => device.id === id)?.blockId ?? "")?.figure === "switch";
+    const on = kind === "dev" ? { deviceId: id, ...(sw ? { asKind: "switch" as const } : {}) } : { equipmentId: id };
     panelAction.peek()?.({ type: "landRun", runId, on }, "Cable landed");
   });
   document.addEventListener("keydown", (event) => {

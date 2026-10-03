@@ -11,6 +11,8 @@ import { selectedDeviceIds } from "../document/select.ts";
 import { drawingNumber } from "../document/sheet.ts";
 import { icon } from "../shell/icons.ts";
 import { esc } from "./typicals-pane.ts";
+import { landAllPlan } from "../document/land-all.ts";
+import { landAllButton, rememberLinksDocument } from "./links-panel.ts";
 import { floorsHtml, selectionHtml, sheetsHtml, systemsHtml } from "./closets-pane-parts.ts";
 
 /**
@@ -55,7 +57,28 @@ function backboneRows(document: PlotDocument, closet: Closet, edit: boolean): st
   return `<div class="clo-bb">${rows.join("")}${add}</div>`;
 }
 
-function closetCard(document: PlotDocument, closet: Closet, edit: boolean, counts: Map<string, { all: number; hand: number }>): string {
+/** "Show on plan": the closet's tag, "MDF (120)", on the plan open now, so home runs have a place to go. */
+function spotRow(document: PlotDocument, closet: Closet, sheet: Sheet | null, edit: boolean): string {
+  const onPlan = sheet && document.sections.some((section) => section.letter === "B" && section.sheets.some((item) => item.id === sheet.id));
+  const spot = (document.closets ?? []).find((item) => item.id === closet.id)?.spot;
+  const where = spot ? allSheetsOf(document).find((item) => item.id === spot.sheetId) : undefined;
+  const fact = where ? `<span class="clo-cap">On ${esc(drawingNumber(where.id))}</span>` : "";
+  if (!onPlan) return fact ? `<div class="clo-row">${fact}</div>` : "";
+  const words = spot ? "Show on this plan again" : "Show on plan";
+  return `<div class="clo-row">${fact}<button type="button" class="p-btn is-ghost" data-cl-spot="${esc(closet.id)}" ${edit ? "" : "disabled"} title="Puts a tag like ${esc(closet.name)} (120) in the middle of the plan. Drag it into the room.">${icon("plus", 14)}${words}</button></div>`;
+}
+
+function allSheetsOf(document: PlotDocument): Sheet[] {
+  return document.sections.flatMap((section) => section.sheets);
+}
+
+/** "Land all 5 cables on SW-1-01" when this closet's data cables wait for a far end. */
+function landAllRow(document: PlotDocument, closet: Closet, edit: boolean): string {
+  const plan = edit ? landAllPlan(document, closet) : null;
+  return plan ? `<div class="clo-row">${landAllButton(plan)}</div>` : "";
+}
+
+function closetCard(document: PlotDocument, closet: Closet, edit: boolean, counts: Map<string, { all: number; hand: number }>, sheet: Sheet | null): string {
   const plan = closetPlanOf(document);
   const main = plan.mainId === closet.id;
   const who = `data-cl-closet="${esc(closet.id)}"`;
@@ -69,17 +92,20 @@ function closetCard(document: PlotDocument, closet: Closet, edit: boolean, count
       </div>
       <div class="clo-row clo-grid">
         <span class="clo-cap">Room</span><span class="clo-cap">Floor</span><span class="clo-cap">Building</span>
-        ${input(`${closet.id}-room`, closet.room, "Room number", `${who} data-cl-field="room" placeholder="1-03"`, edit)}
+        ${input(`${closet.id}-room`, closet.room, "Room number off the plan, like 120", `${who} data-cl-field="room" placeholder="Room no., like 120"`, edit)}
         ${input(`${closet.id}-floor`, String(closet.buildingFloor), "Floor", `${who} data-cl-field="floor"`, edit, "number")}
         ${input(`${closet.id}-building`, closet.building, "Building", `${who} data-cl-field="building" placeholder="Main"`, edit)}
       </div>
       <div class="clo-row"><span class="clo-cap">Inside</span>${input(`${closet.id}-contents`, closet.contents.join(", "), "What is inside, separated by commas", `${who} data-cl-field="contents"`, edit)}</div>
       <p class="clo-facts">${esc(facts)} · ${esc(floorName(closet.buildingFloor, closet.building ? buildingName(closet.building) : ""))}</p>
+      ${spotRow(document, closet, sheet, edit)}
+      ${landAllRow(document, closet, edit)}
       ${backboneRows(document, closet, edit)}
     </div>`;
 }
 
 export function renderClosetsPaneHtml(document: PlotDocument, sheet: Sheet | null, edit: boolean): string {
+  rememberLinksDocument(document);
   const plan = closetPlanOf(document);
   const counts = new Map<string, { all: number; hand: number }>();
   for (const device of document.devices) {
@@ -91,7 +117,7 @@ export function renderClosetsPaneHtml(document: PlotDocument, sheet: Sheet | nul
   const model = plan.closets.length > 0 ? buildRiserModel(document) : null;
   return `<div class="clo-pane" data-closets-pane>
       ${statusHtml(document)}
-      <div class="clo-list">${plan.closets.map((closet) => closetCard(document, closet, edit, counts)).join("")}</div>
+      <div class="clo-list">${plan.closets.map((closet) => closetCard(document, closet, edit, counts, sheet)).join("")}</div>
       <div class="pp-actions"><button type="button" class="p-btn" data-cl-add ${edit ? "" : "disabled"}>${icon("plus", 14)}Add closet${sheet ? ` on ${esc(floorName(sheet.buildingFloor))}` : ""}</button></div>
       ${selectionHtml(document, edit, selectedDeviceIds(document.selection))}
       ${model ? floorsHtml(document, model, edit) : ""}

@@ -958,6 +958,8 @@ function appHtml(): string {
           jobError: state.jobError,
           nameError: state.nameError,
           busy: state.busy,
+          systemsDescription: createExtras.systemsDescription,
+          jobNumber: createExtras.jobNumber,
         })
       : "";
   const openDialog =
@@ -4642,6 +4644,8 @@ async function createAndSave(): Promise<void> {
   }
   state.jobFolder = readField("job-folder");
   state.projectName = readField("project-name");
+  createExtras.systemsDescription = readField("systems-description");
+  createExtras.jobNumber = readField("job-number");
   state.jobError = "";
   state.nameError = "";
   // An empty field says what to type, not that something "is required".
@@ -4685,7 +4689,7 @@ async function createAndSave(): Promise<void> {
     // not on an empty desk that needs one more click (workflow audit 14).
     // It also starts with the front of the set (A01 Cover, A02 Legend, A03
     // Drawing List) and EDC's default Typicals: new-project.ts, as `plot job new`.
-    const document = newProjectDocument({ name: state.projectName });
+    const document = newProjectDocument({ name: state.projectName, systemsDescription: createExtras.systemsDescription, jobNumber: createExtras.jobNumber });
     const saved = await api<PlotResponse>("/api/plots/save", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -4707,6 +4711,8 @@ async function createAndSave(): Promise<void> {
     writeSession();
     closeChromeMenus();
     createStash = null;
+    createExtras.systemsDescription = "";
+    createExtras.jobNumber = "";
     state.fileDialog = null;
     setStatus(state.selectedSheetId ? `Created ${saved.document.project.name} · place the floor plan on ${drawingNumber(state.selectedSheetId)}` : "Saved");
     // The job is made and on screen: it is his now. The job lists below are
@@ -4834,6 +4840,9 @@ async function refreshJobs(): Promise<void> {
   const jobs = await api<JobsResponse>("/api/jobs");
   if (ask === jobsAsked) state.jobFolders = jobs.jobFolders;
 }
+
+/** The Create dialog's Systems and Job number, kept across a repaint (an error under a field). */
+const createExtras = { systemsDescription: "", jobNumber: "" };
 
 /** True until he types a Project name of his own in the Create dialog. */
 let nameFollowsFolder = true;

@@ -1,0 +1,136 @@
+import { findBlock, type Device } from "./device.ts";
+import { closetsOf, equipmentOf, homeClosetOf, isDataCode, runsOf, type CableRun, type Closet, type Equipment, type LinkAction } from "./links/index.ts";
+import type { LandTarget } from "./links/actions.ts";
+import type { PlotDocument } from "./model.ts";
+
+/**
+ * "Land all on SW-1-01" (first-use ruling 2026-10-03): every data cable homed
+ * to a closet that has no far end lands on that closet's switch, one free port
+ * each, in tag order. A camera or access point placed later lands on the next
+ * free port by itself, when its closet already has a switch.
+ */
+
+export type LandHost = Pick<PlotDocument, "devices" | "stencil" | "cableTypes" | "closets" | "equipment" | "cableRuns" | "riser" | "sections">;
+
+/** The switch a closet's cables land on: closet equipment first, else a Switch Device homed there. */
+export type ClosetSwitch =
+  | { readonly kind: "equipment"; readonly equipment: Equipment; readonly name: string }
+  | { readonly kind: "device"; readonly device: Device; readonly name: string };
+
+const figureOf = (host: LandHost, device: Device): string => findBlock(host.stencil, device.blockId)?.figure ?? "";
+
+export function closetSwitch(host: LandHost, closet: Closet): ClosetSwitch | null {
+  const equipment = equipmentOf(host).find((item) => item.kind === "switch" && item.closetId === closet.id && !item.typed);
+  if (equipment) return { kind: "equipment", equipment, name: equipment.name || "the switch" };
+  const tiedSwitch = (device: Device): boolean => equipmentOf(host).some((item) => item.deviceId === device.id && item.kind === "switch" && item.closetId === closet.id);
+  const device = host.devices.find((item) => figureOf(host, item) === "switch" && (tiedSwitch(item) || homeClosetOf(host, item)?.closet.id === closet.id));
+  if (device) {
+    const tied = equipmentOf(host).find((item) => item.deviceId === device.id);
+    return tied ? { kind: "equipment", equipment: tied, name: device.name } : { kind: "device", device, name: device.name };
+  }
+  return null;
+}
+
+/** The name a new switch takes in a closet: "SW-MDF". */
+export function newSwitchName(closet: Closet): string {
+  return `SW-${closet.name.trim() || "1"}`;
+}
+
+/** The closet's words say the switch is by others: "SW (By Others)". */
+function switchByOthers(closet: Closet): boolean {
+  return (closet.contents ?? []).some((item) => /^\s*SW\b/i.test(item) && /by others/i.test(item));
+}
+
+function isDataRun(host: LandHost, run: CableRun): boolean {
+  const code = run.cableTypeId ? host.cableTypes.find((type) => type.id === run.cableTypeId)?.code : undefined;
+  return isDataCode(code);
+}
+
+/** A Device's data cables with no far end, homed to this closet, in tag order. Switches and panels are not field cables. */
+export function unlandedIn(host: LandHost, closet: Closet): CableRun[] {
+  const devices = new Map(host.devices.map((device) => [device.id, device]));
+  const runs = runsOf(host).filter((run) => {
+    if (run.cord || run.a.kind !== "device" || run.b.kind !== "open" || !isDataRun(host, run)) return false;
+    const device = devices.get(run.a.deviceId);
+    if (!device || ["switch", "acp"].includes(figureOf(host, device))) return false;
+    return homeClosetOf(host, device)?.closet.id === closet.id;
+  });
+  const name = (run: CableRun): string => (run.a.kind === "device" ? devices.get(run.a.deviceId)?.name ?? "" : "");
+  return runs.sort((a, b) => name(a).localeCompare(name(b), undefined, { numeric: true }));
+}
+
+/** The ports already used on a switch. */
+function takenPorts(host: LandHost, equipmentId: string): Set<string> {
+  const taken = new Set<string>();
+  for (const run of runsOf(host)) for (const end of [run.a, run.b]) if (end.kind === "port" && end.equipmentId === equipmentId && end.port) taken.add(end.port);
+  return taken;
+}
+
+/** The next `count` free ports, from 1; fewer when the switch's port count runs out. */
+export function freePorts(host: LandHost, equipment: Equipment | null, count: number): string[] {
+  const taken = equipment ? takenPorts(host, equipment.id) : new Set<string>();
+  const limit = equipment?.portCount ?? 48;
+  const out: string[] = [];
+  for (let port = 1; port <= limit && out.length < count; port += 1) if (!taken.has(String(port))) out.push(String(port));
+  return out;
+}
+
+export type LandAllPlan = { readonly closet: Closet; readonly switchName: string; readonly isNew: boolean; readonly count: number; readonly action: LinkAction };
+
+/** What "Land all" does in one closet, or null when nothing waits there. */
+export function landAllPlan(host: LandHost, closet: Closet): LandAllPlan | null {
+  const runs = unlandedIn(host, closet);
+  if (runs.length === 0) return null;
+  const sw = closetSwitch(host, closet);
+  const equipment = sw?.kind === "equipment" ? sw.equipment : null;
+  const ports = freePorts(host, equipment, runs.length);
+  if (ports.length === 0) return null;
+  const on: LandTarget = sw?.kind === "equipment"
+    ? { equipmentId: sw.equipment.id }
+    : sw?.kind === "device"
+      ? { deviceId: sw.device.id, closetId: closet.id }
+      : { newSwitch: { name: newSwitchName(closet), closetId: closet.id, ...(switchByOthers(closet) ? { byOthers: true } : {}) } };
+  const lands = ports.map((port, index) => ({ runId: runs[index]!.id, port }));
+  return { closet, switchName: sw?.name ?? newSwitchName(closet), isNew: !sw, count: lands.length, action: { type: "landRuns", on, lands } };
+}
+
+export function landAllPlans(host: LandHost): LandAllPlan[] {
+  return closetsOf(host).flatMap((closet) => landAllPlan(host, closet) ?? []);
+}
+
+/**
+ * After an edit: a camera or access point that just got its data cable lands
+ * on its closet's switch, on the next free port, when the closet has a switch.
+ * The same host back when nothing lands.
+ */
+export function autoLandNew<H extends LandHost>(before: LandHost, after: H): H {
+  if (closetsOf(after).length === 0) return after;
+  const had = new Set(runsOf(before).map((run) => run.id));
+  const fresh = runsOf(after).filter((run) => !had.has(run.id) && run.slot && run.a.kind === "device" && run.b.kind === "open" && isDataRun(after, run));
+  if (fresh.length === 0) return after;
+  const devices = new Map(after.devices.map((device) => [device.id, device]));
+  const byCloset = new Map<string, { closet: Closet; runs: CableRun[] }>();
+  for (const run of fresh) {
+    const device = run.a.kind === "device" ? devices.get(run.a.deviceId) : undefined;
+    if (!device || !["camera", "wap"].includes(figureOf(after, device))) continue;
+    const closet = homeClosetOf(after, device)?.closet;
+    if (!closet) continue;
+    const group = byCloset.get(closet.id) ?? { closet, runs: [] };
+    group.runs.push(run);
+    byCloset.set(closet.id, group);
+  }
+  let host: H = after;
+  for (const { closet, runs } of byCloset.values()) {
+    const sw = closetSwitch(host, closet);
+    if (!sw) continue;
+    const equipment = sw.kind === "equipment" ? sw.equipment : null;
+    const ports = freePorts(host, equipment, runs.length);
+    if (ports.length === 0) continue;
+    const target = equipment ?? { id: `eq:${sw.kind === "device" ? sw.device.id : closet.id}:switch`, kind: "switch" as const, name: sw.name, closetId: closet.id, ...(sw.kind === "device" ? { deviceId: sw.device.id } : {}) };
+    const list = equipment ? equipmentOf(host) : [...equipmentOf(host), target];
+    const ends = new Map(ports.map((port, index) => [runs[index]!.id, port]));
+    const cableRuns = runsOf(host).map((run) => (ends.has(run.id) ? { ...run, b: { kind: "port" as const, equipmentId: target.id, port: ends.get(run.id)! } } : run));
+    host = { ...host, equipment: list, cableRuns };
+  }
+  return host;
+}

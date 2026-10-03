@@ -58,6 +58,14 @@ export const CAMERAS: Record<string, Product> = {
   "CB53-E": cam("Verkada", "CB53-E", "Bullet Camera", "vkCB53E", 11.85, 3.94, "bullet", "802.3at", true),
   "CH53-E": cam("Verkada", "CH53-E", "Multisensor Camera", "vkCH53E", 10.32, 4.61, "multiSensor", "802.3bt Type 3", true),
   "CY53-E": cam("Verkada", "CY53-E", "Dual-Sensor Camera", "vkCY53E", 9.96, 4.53, "dualLens", "802.3at", true),
+  // The rest of EDC's Verkada line (Blocks panel, 2026-10-03). Sizes: Verkada datasheets via SHI listings, read 2026-10-03:
+  // CD53 15.5 x 10.9 cm (the CD43's housing), CD63 15.5 x 11.4 cm, CB63-E 30.1 x 10 cm (the CB53-E's), CH63-E 26.2 x 11.5 cm,
+  // CY63-E 25.3 x 11.5 cm (the CY53-E's). Each draws with its sibling's art. Power: PoE; the class is on the datasheet.
+  CD53: cam("Verkada", "CD53", "Fixed Dome Camera", "vkCD43", 6.1, 4.29, "dome", "PoE"),
+  CD63: cam("Verkada", "CD63", "Fixed Dome Camera", "vkCD63", 6.1, 4.49, "dome", "PoE"),
+  "CB63-E": cam("Verkada", "CB63-E", "Bullet Camera", "vkCB53E", 11.85, 3.94, "bullet", "PoE", true),
+  "CH63-E": cam("Verkada", "CH63-E", "Multisensor Camera", "vkCH53E", 10.32, 4.53, "multiSensor", "PoE", true),
+  "CY63-E": cam("Verkada", "CY63-E", "Dual-Sensor Camera", "vkCY53E", 9.96, 4.53, "dualLens", "PoE", true),
   // Pole, PTZ and LPR (docs/ui/build-v3/typical-gen/pole-ptz-lpr.md). Sizes and power: CP63-E datasheet p.2-3, CB63-TE datasheet p.2-3.
   "CP63-E": cam("Verkada", "CP63-E", "PTZ Camera", "vkCP63E", 10.08, 13.23, "ptz", "802.3bt Type 3 (51 W)", true),
   "CB63-TE": cam("Verkada", "CB63-TE", "Telephoto Bullet Camera (LPR)", "vkCB63TE", 11.85, 3.94, "bullet", "802.3at (23 W)", true),

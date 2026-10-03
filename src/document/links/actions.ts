@@ -11,6 +11,7 @@ import {
   type CableRun,
   type Closet,
   type Equipment,
+  type EquipmentKind,
   type LinkLists,
   type Pathway,
   type RunEnd,
@@ -32,7 +33,9 @@ export type LinkAction =
   | { readonly type: "deleteRun"; readonly runId: string }
   | { readonly type: "setRunEnd"; readonly runId: string; readonly end: "a" | "b"; readonly to: RunEnd }
   /** Land a cable's far end on equipment, or on a placed panel Device (its equipment is made the first time). */
-  | { readonly type: "landRun"; readonly runId: string; readonly on: { readonly equipmentId: string } | { readonly deviceId: string }; readonly port?: string }
+  | { readonly type: "landRun"; readonly runId: string; readonly on: { readonly equipmentId: string } | { readonly deviceId: string; readonly asKind?: EquipmentKind }; readonly port?: string }
+  /** Land many cables at once on one switch, each on its own port (land-all.ts); a new switch is made in the closet when `on` says so. */
+  | { readonly type: "landRuns"; readonly on: LandTarget; readonly lands: readonly { readonly runId: string; readonly port: string }[] }
   | { readonly type: "setRunPathway"; readonly runId: string; readonly pathway: Pathway | null }
   | { readonly type: "setRunLabel"; readonly runId: string; readonly label: string }
   | { readonly type: "setHomeCloset"; readonly deviceIds: readonly string[]; readonly closetId: string | null }
@@ -40,7 +43,7 @@ export type LinkAction =
 
 export const LINK_ACTION_TYPES = [
   "addCloset", "editCloset", "deleteCloset", "addEquipment", "editEquipment", "deleteEquipment",
-  "addRun", "deleteRun", "setRunEnd", "landRun", "setRunPathway", "setRunLabel", "setHomeCloset", "setFloorRule",
+  "addRun", "deleteRun", "setRunEnd", "landRun", "landRuns", "setRunPathway", "setRunLabel", "setHomeCloset", "setFloorRule",
 ] as const;
 
 export function isLinkAction(action: { readonly type: string }): action is LinkAction {
@@ -136,7 +139,7 @@ export function applyLinkAction(host: LinkHost, action: LinkAction): Partial<Lin
       if ("deviceId" in action.on) {
         const device = need(host.devices, action.on.deviceId, "Device");
         const mine = equipment.find((item) => item.deviceId === device.id);
-        target = mine ?? { id: newId("eq"), kind: "panel", name: device.name, closetId: null, deviceId: device.id };
+        target = mine ?? { id: newId("eq"), kind: action.on.asKind ?? "panel", name: device.name, closetId: null, deviceId: device.id };
         if (!mine) list = [...equipment, target];
       } else {
         target = need(equipment, action.on.equipmentId, "equipment");
@@ -146,6 +149,13 @@ export function applyLinkAction(host: LinkHost, action: LinkAction): Partial<Lin
       const ported = target.kind === "switch" || target.kind === "patchPanel";
       const to: RunEnd = ported || port ? { kind: "port", equipmentId: target.id, port: port ?? "" } : { kind: "equipment", equipmentId: target.id };
       return { equipment: list, cableRuns: runsOf(host).map((run) => (run.id === action.runId ? { ...run, b: to } : run)) };
+    }
+    case "landRuns": {
+      const made = landTarget(host, action.on);
+      const ends = new Map(action.lands.map((land) => [land.runId, land.port.trim()]));
+      for (const runId of ends.keys()) need(runsOf(host), runId, "cable");
+      const cableRuns = runsOf(host).map((run) => (ends.has(run.id) ? { ...run, b: { kind: "port", equipmentId: made.target.id, port: ends.get(run.id)! } as RunEnd } : run));
+      return { equipment: made.list, cableRuns };
     }
     case "setRunPathway":
       return editRun(host, action.runId, (run) => {
@@ -178,4 +188,25 @@ export function applyLinkAction(host: LinkHost, action: LinkAction): Partial<Lin
       return { closetFloorRules: action.closetId ? [...others, { buildingFloor: action.buildingFloor, closetId: action.closetId, ...(building ? { building } : {}) }] : others };
     }
   }
+}
+
+/** Where "Land all" sends the cables: a switch already in the job, a Switch Device on the plan, or a new switch in a closet. */
+export type LandTarget =
+  | { readonly equipmentId: string }
+  | { readonly deviceId: string; readonly closetId: string | null }
+  | { readonly newSwitch: { readonly id?: string; readonly name: string; readonly closetId: string; readonly byOthers?: boolean } };
+
+function landTarget(host: LinkHost, on: LandTarget): { target: Equipment; list: readonly Equipment[] } {
+  const equipment = equipmentOf(host);
+  if ("equipmentId" in on) return { target: need(equipment, on.equipmentId, "equipment"), list: equipment };
+  if ("deviceId" in on) {
+    const device = need(host.devices, on.deviceId, "Device");
+    const mine = equipment.find((item) => item.deviceId === device.id);
+    if (mine) return { target: mine, list: equipment };
+    const target: Equipment = { id: newId("eq"), kind: "switch", name: device.name, closetId: on.closetId, deviceId: device.id };
+    return { target, list: [...equipment, target] };
+  }
+  need(closetsOf(host), on.newSwitch.closetId, "closet");
+  const target: Equipment = { id: on.newSwitch.id ?? newId("eq"), kind: "switch", name: on.newSwitch.name.trim(), closetId: on.newSwitch.closetId, ...(on.newSwitch.byOthers ? { byOthers: true } : {}) };
+  return { target, list: [...equipment, target] };
 }

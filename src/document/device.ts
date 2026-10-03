@@ -374,6 +374,22 @@ function defaultBlock(input: {
   };
 }
 
+/** The Verkada camera Blocks: id, model, and the library Typical each takes (typicals-builtin-cameras.ts). */
+export const VERKADA_CAMERA_BLOCK_IDS: readonly (readonly [string, string, string])[] = [
+  ["block-vk-cd43", "CD43", "lib-camera-vk-n1"],
+  ["block-vk-cd53", "CD53", "lib-camera-vk-n14"],
+  ["block-vk-cd63", "CD63", "lib-camera-vk-n15"],
+  ["block-vk-cm42", "CM42", "lib-camera-vk-n7"],
+  ["block-vk-cb53", "CB53-E", "lib-camera-vk-q1"],
+  ["block-vk-cb63", "CB63-E", "lib-camera-vk-q4"],
+  ["block-vk-ch53", "CH53-E", "lib-camera-vk-r1"],
+  ["block-vk-ch63", "CH63-E", "lib-camera-vk-r5"],
+  ["block-vk-cy53", "CY53-E", "lib-camera-vk-r2"],
+  ["block-vk-cy63", "CY63-E", "lib-camera-vk-r6"],
+  ["block-vk-cp63", "CP63-E", "lib-camera-vk-s2"],
+  ["block-vk-cf83", "CF83-E", "lib-camera-vk-p1"],
+];
+
 export function defaultStencil(): Stencil {
   return {
     categories: [
@@ -436,6 +452,11 @@ export function defaultStencil(): Stencil {
       defaultSeries("series-mc", "MC"),
     ],
     blocks: [
+      // EDC mostly installs Verkada (2026-10-03): its cameras lead the list, each with its own detail.
+      ...VERKADA_CAMERA_BLOCK_IDS.map(([id, model, typicalId]) => ({
+        ...defaultBlock({ id, name: `Verkada ${model}`, categoryId: "cameras", seriesId: "series-c", figure: "camera" }),
+        defaultTypicalId: typicalId,
+      })),
       defaultBlock({ id: "block-c", name: "C", categoryId: "cameras", seriesId: "series-c", figure: "camera" }),
       defaultBlock({ id: "block-cr", name: "CR", categoryId: "doors", seriesId: "series-cr", figure: "cardReader" }),
       defaultBlock({ id: "block-d", name: "D", categoryId: "doors", seriesId: "series-d", figure: "door" }),
@@ -1102,11 +1123,14 @@ function withBuiltinBlocks(stencil: Stencil): Stencil {
       series.push(item);
     }
   }
-  for (const block of builtin.blocks) {
-    if (!blocks.some((existing) => existing.id === block.id)) {
-      blocks.push(block);
-    }
-  }
+  // A built-in Block a job lacks goes in where the built-in list has it (the Verkada cameras ahead of C).
+  builtin.blocks.forEach((block, index) => {
+    if (blocks.some((existing) => existing.id === block.id)) return;
+    const nextId = builtin.blocks.slice(index + 1).find((later) => blocks.some((existing) => existing.id === later.id))?.id;
+    const at = nextId ? blocks.findIndex((existing) => existing.id === nextId) : -1;
+    if (at < 0) blocks.push(block);
+    else blocks.splice(at, 0, block);
+  });
   return { categories, series, blocks };
 }
 

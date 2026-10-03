@@ -129,6 +129,9 @@ export function renderCreateProjectDialogHtml(input: {
   jobError: string;
   nameError: string;
   busy: boolean;
+  /** Asked once here so they are not hidden in Title block mode (first-use ruling 2026-10-03). */
+  systemsDescription?: string;
+  jobNumber?: string;
 }): string {
   const jobOptions = input.jobFolders.map((name) => `<option value="${escapeAttr(name)}"></option>`).join("");
   return `
@@ -144,6 +147,14 @@ export function renderCreateProjectDialogHtml(input: {
           <label>Project name
             <input id="project-name" value="${escapeAttr(input.projectName)}" placeholder="Same as the job folder" autocomplete="off" ${input.nameError ? `aria-invalid="true" aria-describedby="project-name-error"` : ""} />
             ${input.nameError ? `<span class="field-error" id="project-name-error" role="alert">${escapeAttr(input.nameError)}</span>` : ""}
+          </label>
+          <label>Systems
+            <input id="systems-description" value="${escapeAttr(input.systemsDescription ?? "")}" placeholder="Like Access Control and Video Surveillance" autocomplete="off" />
+            <span class="field-hint">Prints in every title block. You can change it later.</span>
+          </label>
+          <label>Job number (optional)
+            <input id="job-number" value="${escapeAttr(input.jobNumber ?? "")}" placeholder="Like 24-117" autocomplete="off" />
+            <span class="field-hint">Prints only when you type one.</span>
           </label>
           <div class="dialog-actions">
             <button type="submit" class="p-btn is-primary" id="create" ${input.busy ? "disabled" : ""}>Create</button>

@@ -231,6 +231,8 @@ import { aimRadioPair, withDeviceRange } from "./range-actions.ts";
 import { normalRotation, parseTagAt } from "./device.ts";
 import { parseTypicals } from "./typicals-parse.ts";
 import { readyBlockDefault } from "./block-defaults.ts";
+import { autoLandNew } from "./land-all.ts";
+import { closetSpotsInStep, drawClosetSpot, withoutShape } from "./closet-spot.ts";
 import {
   applyTypicalAction,
   isTypicalAction,
@@ -483,6 +485,8 @@ export type PlotAction =
   /** Own: the Sheet keeps its site and address to itself. Off: it takes the set's again. */
   | { readonly type: "setSheetOwnSite"; readonly sheetId: string; readonly own: boolean }
   | { readonly type: "setNorthArrow"; readonly sheetId: string; readonly deg?: number; readonly hidden?: boolean }
+  /** Put a closet's tag ("MDF (120)") on a plan Sheet, in the plan's middle unless `at` says where; an earlier tag goes. */
+  | { readonly type: "placeClosetSpot"; readonly closetId: string; readonly sheetId: string; readonly at?: DrawPoint }
   | { readonly type: "addGeneralNotes"; readonly sheetId: string }
   | ({ readonly type: "placeUnderlay"; readonly sheetId: string } & PlaceUnderlayInput)
   | {
@@ -830,6 +834,20 @@ function setSheetOwnSiteOn(document: PlotDocument, sheetId: string, own: boolean
 }
 
 /** Turn a plan's north arrow (degrees clockwise from up), or hide or show it. */
+function placeClosetSpotOn(document: PlotDocument, closetId: string, sheetId: string, at: DrawPoint | undefined, now?: Date): PlotDocument {
+  const closet = (document.closets ?? []).find((item) => item.id === closetId);
+  if (!closet) throw new PlotDocumentError("That closet is not in this job");
+  let doc = document;
+  if (closet.spot && allSheets(doc).some((sheet) => sheet.id === closet.spot!.sheetId)) {
+    const old = requireSheet(doc, closet.spot.sheetId);
+    doc = updateSheet(doc, old.id, withoutShape(old, closet.spot.shapeId), now);
+  }
+  const drawn = wrapDrawError(() => drawClosetSpot(requireSheet(doc, sheetId), closet, at));
+  doc = updateSheet(doc, sheetId, drawn.sheet, now);
+  const closets = (doc.closets ?? []).map((item) => (item.id === closetId ? { ...item, spot: { sheetId, shapeId: drawn.shapeId } } : item));
+  return { ...doc, closets, selection: { kind: "pick", sheetId, items: [{ kind: "shape", id: drawn.shapeId }] } };
+}
+
 function setNorthArrowOn(document: PlotDocument, sheetId: string, deg: number | undefined, hidden: boolean | undefined, now?: Date): PlotDocument {
   const current = requireSheet(document, sheetId);
   if (deg !== undefined && !Number.isFinite(deg)) throw new PlotDocumentError("Type the north arrow's angle in degrees.");
@@ -1638,7 +1656,13 @@ export function applyAction(input: { document: PlotDocument; action: PlotAction;
   const core = withTagCounters(input.document.tagCounters, () => applyActionCore(input));
   const mode = holdModeFor(input.action);
   const held = mode && core !== input.document ? holdTouched(input.document, core, mode.sheetId, mode.mode) : core;
-  return pathwaysInStep(input.document, risersInStep(input.document, wallsInStep(input.document, detailsInStep(input.document, setSchedulesInStep(input.document, runsInStep(input.document, linksInStep(input.document, countersInStep(input.document, patchingInStep(input.document, relinkDimensions(input.document, followWalls(input.document, held)))))))))));
+  return closetSpotsStep(input.document, pathwaysInStep(input.document, risersInStep(input.document, wallsInStep(input.document, detailsInStep(input.document, setSchedulesInStep(input.document, runsInStep(input.document, linksInStep(input.document, countersInStep(input.document, patchingInStep(input.document, relinkDimensions(input.document, followWalls(input.document, held))))))))))));
+}
+
+/** A closet's tag on the plan follows its name and room; a deleted tag lets go of the closet (closet-spot.ts). */
+function closetSpotsStep(before: PlotDocument, after: PlotDocument): PlotDocument {
+  if (after === before || (after.closets === before.closets && after.sections === before.sections)) return after;
+  return closetSpotsInStep(after, before);
 }
 
 /**
@@ -1650,7 +1674,10 @@ function runsInStep(before: PlotDocument, after: PlotDocument): PlotDocument {
   const same = after.devices === before.devices && after.cableTypes === before.cableTypes && after.cableRuns === before.cableRuns && after.equipment === before.equipment && after.closets === before.closets && after.closetFloorRules === before.closetFloorRules;
   if (same) return after;
   const changed = linksStep(after, before.devices);
-  return Object.keys(changed).length === 0 ? after : { ...after, ...changed };
+  const stepped = Object.keys(changed).length === 0 ? after : { ...after, ...changed };
+  // A new camera or access point lands on its closet's switch by itself (land-all.ts), then its patch text reads back.
+  const landed = autoLandNew(before, stepped);
+  return landed === stepped ? stepped : { ...landed, ...linksStep(landed, landed.devices) };
 }
 
 /** Section G lays itself out again when the closets' Devices, cables or settings may have changed (wall-fields/sheets.ts). */
@@ -1955,6 +1982,8 @@ function applyActionCore(input: {
       });
     case "setNorthArrow":
       return setNorthArrowOn(document, action.sheetId, action.deg, action.hidden, input.now);
+    case "placeClosetSpot":
+      return placeClosetSpotOn(document, action.closetId, action.sheetId, action.at, input.now);
     case "addGeneralNotes":
       return updateSheet(document, action.sheetId, withGeneralNotes(document, requireSheet(document, action.sheetId)), input.now);
     case "setSheetOwnSite":

@@ -238,6 +238,7 @@ const LABELS: Record<string, string | null> = {
   setSheetBuildingFloor: "Change building floor",
   setSheetOwnSite: "Change site and address",
   setNorthArrow: "Turn north arrow",
+  placeClosetSpot: "Show closet on plan",
   addGeneralNotes: "Add general notes",
   resizeSheetByRatio: "Resize everything by ratio",
   buildPatchingSchedule: "Build the Patching Schedule",

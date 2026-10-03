@@ -1623,6 +1623,12 @@ button.sc-sync:hover > span {
   font-size: var(--text-sm);
 }
 
+.dialog-backdrop .field-hint {
+  margin: 0;
+  color: var(--ink-faint, var(--ink-muted));
+  font-size: var(--text-xs, 11px);
+}
+
 /* Buttons in any dialog or card footer: 28 px, primary accent, secondary fill.
    Primary comes first in the markup and sits last on the right. */
 .dialog-actions {

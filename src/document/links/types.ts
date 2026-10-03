@@ -14,6 +14,8 @@ export type Closet = {
   readonly building?: string;
   /** Risers: what the riser prints inside the box, "PP (C6)". Absent: the riser's defaults. */
   readonly contents?: readonly string[];
+  /** Its tag on a plan Sheet, a Text box that shows where home runs go (closet-spot.ts). Absent: not on a plan. */
+  readonly spot?: { readonly sheetId: string; readonly shapeId: string };
 };
 
 /** An amplifier is closet equipment too (Isaiah, 2026-10-02): speaker lines land on its zones. */

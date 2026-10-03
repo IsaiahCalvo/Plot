@@ -46,7 +46,9 @@ function floor(value: unknown): number {
 export function parseCloset(raw: Record<string, unknown>): Closet {
   const building = text(raw.building).trim();
   const contents = Array.isArray(raw.contents) ? raw.contents.filter((item): item is string => typeof item === "string" && item.trim() !== "").map((item) => item.trim()) : undefined;
-  return { id: id(raw.id, "closet"), name: text(raw.name), buildingFloor: floor(raw.buildingFloor), room: text(raw.room), ...(building ? { building } : {}), ...(contents ? { contents } : {}) };
+  const spotRaw = raw.spot && typeof raw.spot === "object" ? (raw.spot as Record<string, unknown>) : null;
+  const spot = spotRaw && typeof spotRaw.sheetId === "string" && typeof spotRaw.shapeId === "string" ? { sheetId: spotRaw.sheetId, shapeId: spotRaw.shapeId } : null;
+  return { id: id(raw.id, "closet"), name: text(raw.name), buildingFloor: floor(raw.buildingFloor), room: text(raw.room), ...(building ? { building } : {}), ...(contents ? { contents } : {}), ...(spot ? { spot } : {}) };
 }
 
 function isEquipmentKind(value: unknown): value is EquipmentKind {
