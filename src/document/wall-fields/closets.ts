@@ -2,7 +2,7 @@ import { deviceField, findBlock, isIpDevice, type Device, type Stencil } from ".
 import { zoneRoomsOf } from "../auto-location.ts";
 import type { CableType } from "../cable-types.ts";
 import type { Typical } from "../typicals.ts";
-import { closetsOf as modelClosetsOf, type Closet as ModelCloset, type FloorRule } from "../links/types.ts";
+import { closetsOf as modelClosetsOf, type Closet as ModelCloset, type Equipment as ModelEquipment, type FloorRule } from "../links/types.ts";
 import { deviceHome, type HomeHost } from "../closet-homes.ts";
 
 /**
@@ -51,6 +51,8 @@ export type WallFieldHost = {
   readonly closetFloorRules?: readonly FloorRule[];
   readonly riser?: import("../closets.ts").RiserData;
   readonly closetSettings?: readonly ClosetSetting[];
+  /** The closets' switch equipment names the rack's switches (gear.ts). */
+  readonly equipment?: readonly ModelEquipment[];
 };
 
 export type Closet = {

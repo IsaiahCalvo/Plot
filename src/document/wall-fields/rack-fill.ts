@@ -26,6 +26,8 @@ export type RackInput = {
   readonly own: readonly Drop[];
   /** Switches placed on the plan in this closet. */
   readonly switches: readonly Device[];
+  /** The closet's own switch equipment by name ("SW-MDF", Land all's): the rack's switches take these names before SW-1 (first-use ruling 2026-10-03). */
+  readonly switchNames?: readonly string[];
   readonly nvr: boolean;
   readonly fiber: boolean;
   readonly byOthers: boolean;
@@ -65,7 +67,7 @@ export function rackFor(input: RackInput): RackOut | null {
   for (let s = 0; s < needed; s += 1) {
     const plan = input.switches[s];
     const lands = all.slice(s * PORTS_PER_SWITCH, (s + 1) * PORTS_PER_SWITCH).map((d, k) => landing(d, "", d.typedSwitch ?? `Port ${k + 1}`));
-    switches.push(make(switchFor(input.switchMaker, lands.length),`sw${s + 1}`, plan?.name ?? `SW-${s + 1}`, others, lands, plan?.id));
+    switches.push(make(switchFor(input.switchMaker, lands.length),`sw${s + 1}`, plan?.name ?? input.switchNames?.[s - input.switches.length] ?? `SW-${s + 1}`, others, lands, plan?.id));
   }
   // Top to bottom.
   const top: GearItem[] = [];

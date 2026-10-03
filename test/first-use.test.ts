@@ -19,17 +19,22 @@ const closet = (name: string, room: string): PlotAction => ({ type: "addCloset",
 const port = (doc: PlotDocument, name: string) => devicePortView(doc, doc.devices.find((device) => device.name === name)!.id);
 
 describe("first use: land every camera on the closet's switch at once", () => {
-  it("adds the closet's switch and lands each waiting data cable on its own port, in tag order", () => {
+  it("adds the closet's switch and lands each waiting data cable on its own port, in tag order", async () => {
     let doc = act(newProjectDocument({ name: "Riverside" }), drop("block-vk-cd43", 3), drop("block-vk-cd43", 4), drop("block-wap", 5), drop("block-cr", 8), closet("MDF", "120"));
     const plans = landAllPlans(doc);
     expect(plans.map((plan) => [plan.switchName, plan.isNew, plan.count])).toEqual([["SW-MDF", true, 3]]);
-    expect(renderLinksListHtml(doc)).toContain("Add SW-MDF in MDF and land 3 cables on it");
+    expect(renderLinksListHtml(doc)).toContain("Land 3 cables on a new SW-MDF");
     doc = act(doc, plans[0]!.action as PlotAction);
     expect(equipmentOf(doc).map((item) => [item.name, item.kind, item.byOthers])).toEqual([["SW-MDF", "switch", true]]);
     expect([port(doc, "C-1-01"), port(doc, "C-1-02"), port(doc, "WAP-1-01")].map((view) => `${view.switch} ${view.switchPort}`)).toEqual(["SW-MDF 1", "SW-MDF 2", "SW-MDF 3"]);
     // The reader's L cable lands on the ACP by rule, not on a switch.
     expect(port(doc, "CR-1-01").switch).toBe("");
     expect(landAllPlans(doc)).toEqual([]);
+    // G02's rack names the same switch the Patching Schedule does.
+    const { closetsOf } = await import("../src/document/wall-fields/closets.ts");
+    const { closetGear } = await import("../src/document/wall-fields/gear.ts");
+    const closets = closetsOf(doc);
+    expect(closetGear(doc, closets[0]!, closets.length, closets).rack?.items.find((item) => item.key === "sw1")?.tag).toBe("SW-MDF");
   });
 
   it("lands a camera or access point placed later on the next free port by itself", () => {

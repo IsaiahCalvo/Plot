@@ -82,7 +82,7 @@ export function linksSummary(doc: PlotDocument): string {
 /** "Land all 5 on SW-1-01": one button per closet whose data cables wait for a far end. */
 export function landAllButton(plan: LandAllPlan): string {
   const what = `${plural(plan.count, "cable")}`;
-  const words = plan.isNew ? `Add ${plan.switchName} in ${plan.closet.name} and land ${what} on it` : `Land all ${what} on ${plan.switchName}`;
+  const words = plan.isNew ? `Land ${what} on a new ${plan.switchName}` : `Land all ${what} on ${plan.switchName}`;
   return `<button type="button" class="p-btn lk-land-all" data-link-land-all="${esc(plan.closet.id)}">${icon("route", 14)}${esc(words)}</button>`;
 }
 

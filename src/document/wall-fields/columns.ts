@@ -106,7 +106,7 @@ let memo: { key: readonly unknown[]; set: WallFieldSet } | null = null;
 
 /** Every column of the set, drawn. The last one is kept: the desk paints a G Sheet many times between edits. */
 export function wallFieldSet(host: WallFieldHost): WallFieldSet {
-  const key = [host.devices, host.typicals, host.cableTypes, host.closets, host.closetFloorRules, host.closetSettings, host.riser, host.stencil, host.sections];
+  const key = [host.devices, host.typicals, host.cableTypes, host.closets, host.closetFloorRules, host.closetSettings, host.riser, host.stencil, host.sections, host.equipment];
   if (memo && memo.key.every((item, index) => item === key[index])) return memo.set;
   // Words are measured in the face they print in.
   const prev = setBodyFace("arial");

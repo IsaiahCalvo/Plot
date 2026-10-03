@@ -116,7 +116,8 @@ const WIRING_W = 7.5;
 
 function drawType(ink: Ink, type: PanelType, w: number, h: number, sheetOf: SheetOf): void {
   const build = type.builds[0]!;
-  const others = type.builds.map((b) => (b.panel.room ? `${b.panel.tag} (${b.panel.room})` : b.panel.tag));
+  // "ACP-1-01 in MDF (120)": the room may carry its own brackets (first-use ruling 2026-10-03).
+  const others = type.builds.map((b) => (b.panel.room ? `${b.panel.tag} in ${b.panel.room}` : b.panel.tag));
   ink.para(MARGIN, 0.75, `${FAMILY_WORDS[build.family]}. Typical for: ${others.join(", ")}.`, w * 0.9, PT.body);
   const tables = build.family === "lens" ? [] : [terminationTable(build, sheetOf), budgetTable(build)];
   const rightW = Math.max(WIRING_W, ...tables.map((t) => columnWidths(t).reduce((sum, v) => sum + v, 0)));
