@@ -44,7 +44,7 @@ describe("the front Sheets", () => {
   it("starts a new job with A01 Cover, A02 Legend and A03 Drawing List, scale None", () => {
     const doc = newJob();
     expect(sheetsOf(doc, "A").map((sheet) => [sheet.id, sheet.kind, sheet.titleBlock.drawingTitle])).toEqual([
-      ["A1", "cover", "Cover"],
+      ["A1", "cover", "Cover Page"],
       ["A2", "legend", "Legend"],
       ["A3", "drawingList", "Drawing List"],
     ]);
@@ -143,10 +143,10 @@ describe("the Drawing List and issues", () => {
   it("folds the Drawing List onto the Legend for a small job, and back", () => {
     let doc = camerasOnly();
     doc = act(doc, { type: "setFrontCombine", combine: true });
-    expect(sheetsOf(doc, "A").map((sheet) => sheet.titleBlock.drawingTitle)).toEqual(["Cover", "Drawing List and Legend"]);
+    expect(sheetsOf(doc, "A").map((sheet) => sheet.titleBlock.drawingTitle)).toEqual(["Cover Page", "Drawing List and Legend"]);
     expect(words(frontItems(doc, sheetOfKind(doc, "legend")))).toEqual(expect.arrayContaining(["Drawing List", "Symbols"]));
     doc = act(doc, { type: "setFrontCombine", combine: false });
-    expect(sheetsOf(doc, "A").map((sheet) => sheet.titleBlock.drawingTitle)).toEqual(["Cover", "Legend", "Drawing List"]);
+    expect(sheetsOf(doc, "A").map((sheet) => sheet.titleBlock.drawingTitle)).toEqual(["Cover Page", "Legend", "Drawing List"]);
   });
 
   it("prints the set's status word in every Sheet's strip, and none for None", () => {

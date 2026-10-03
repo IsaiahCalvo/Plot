@@ -1042,6 +1042,8 @@ async function walkViewport(browser, viewport) {
   const sheetIds = () =>
     page.locator("[data-open-sheet]").evaluateAll((nodes) => [...new Set(nodes.map((n) => n.getAttribute("data-open-sheet")))]);
   const sheetsBefore = (await sheetIds()).length;
+  const plans = async () => (await sheetIds()).filter((id) => /^B\d+$/.test(id ?? "")).length;
+  const plansBefore = await plans();
   const dupOpen = await duplicateSheet(page);
   await page.waitForTimeout(200);
   if ((await page.locator("[data-duplicate-dialog]").count()) > 0) {
@@ -1050,12 +1052,15 @@ async function walkViewport(browser, viewport) {
     await page.waitForTimeout(500);
   }
   const sheetsAfter = (await sheetIds()).length;
+  const plansAfter = await plans();
   record({
     viewport: viewport.name,
     step: "6 Duplicate Sheet",
     clicked: "Duplicate… · floor 2",
-    ok: dupOpen.ok && sheetsAfter === sheetsBefore + 1,
-    happened: `${sheetsBefore} → ${sheetsAfter} Sheets · ${(await toastText(page)) || dupOpen.note}`,
+    // One more floor plan. A Device the copy puts on floor 2 can open a closet there, and Section G
+    // gives each closet its own wall Sheet (Schneider fidelity round 2), so count the plans.
+    ok: dupOpen.ok && plansAfter === plansBefore + 1,
+    happened: `${sheetsBefore} → ${sheetsAfter} Sheets (${plansBefore} → ${plansAfter} plans) · ${(await toastText(page)) || dupOpen.note}`,
   });
 
   const openSched = async (kind, label) => {

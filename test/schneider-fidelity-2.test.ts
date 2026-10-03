@@ -7,6 +7,9 @@ import { buildRiserModel } from "../src/document/riser/riser-model.ts";
 import { codeLabel } from "../src/document/riser/riser-box.ts";
 import { detailColumnsOf, typicalsOnDetailSheet } from "../src/document/detail-sheets.ts";
 import { wrap } from "../src/document/front-layout-kit.ts";
+import { minusSign } from "../src/document/panel-layout/draw-wiring.ts";
+import { FRONT_TITLES } from "../src/document/front-sheets.ts";
+import { riserKindTitle } from "../src/document/riser/riser-pages.ts";
 import { edcArt } from "../src/sheet/figures-edc.ts";
 import { act as riserAct, schoolJob as riserJob, withClosets } from "./riser-helpers.ts";
 import { wallColumnsOnSheet, wallSheetItems } from "../src/document/wall-fields/sheets.ts";
@@ -156,6 +159,19 @@ describe("the Legend", () => {
   it("boxes the switch as SW, not IDF (a room, not the gear)", () => {
     expect(edcArt("switch", false, "")).toBe(edcArt("switch", false, "SW"));
     expect(edcArt("switch", false, "")).not.toBe(edcArt("switch", false, "IDF"));
+  });
+});
+
+describe("small words", () => {
+  it("print a terminal's minus as one sign, never a hyphen beside an en dash", () => {
+    expect(minusSign("Reader 1 D0/DAT/TR-")).toBe("Reader 1 D0/DAT/TR–");
+    expect(minusSign("Card Reader Power –")).toBe("Card Reader Power –");
+    expect(minusSign("LPS1-1-01 Output 1 NO")).toBe("LPS1-1-01 Output 1 NO");
+  });
+
+  it("title the cover and the riser as SE-011 does", () => {
+    expect(FRONT_TITLES.cover).toBe("Cover Page");
+    expect(riserKindTitle({ hidden: [] })).toBe("Security Systems Riser");
   });
 });
 

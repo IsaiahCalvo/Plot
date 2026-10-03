@@ -36,7 +36,7 @@ describe("a campus linked by fiber", () => {
   it("draws a campus Sheet first, then one riser per building", () => {
     const doc = campus();
     const titles = riserSheets(doc).map((sheet) => sheet.titleBlock.drawingTitle);
-    expect(titles).toEqual(["Campus Backbone Riser", "Security System Riser, Main Building", "Security System Riser, Gym"]);
+    expect(titles).toEqual(["Campus Backbone Riser", "Security Systems Riser, Main Building", "Security Systems Riser, Gym"]);
     const campusItems = riserItemsForSheet(doc, riserSheets(doc)[0]!);
     expect(campusItems.some((item) => item.kind === "text" && item.text === "Gym (See C03)")).toBe(true);
     expect(campusItems.some((item) => item.kind === "text" && item.text === "(1) N2")).toBe(true);

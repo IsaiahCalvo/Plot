@@ -13,7 +13,7 @@ export const FRONT_KINDS = ["cover", "legend", "drawingList"] as const;
 export type FrontKind = (typeof FRONT_KINDS)[number];
 
 export const FRONT_TITLES: { readonly [Kind in FrontKind]: string } = {
-  cover: "Cover",
+  cover: "Cover Page",
   legend: "Legend",
   drawingList: "Drawing List",
 };
