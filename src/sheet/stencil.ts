@@ -141,7 +141,7 @@ function categoryHtml(document: PlotDocument, category: Category, pendingBlockId
   const hasMore = top !== null;
   const expanded = stencilQuery.trim() !== "" || expandedCategories.has(category.id);
   const more = hasMore
-    ? `<button type="button" class="cat-more" data-cat-more="${escapeAttr(category.id)}" aria-expanded="${expanded}" ${stencilQuery.trim() ? "hidden" : ""}>${escapeAttr(moreWords(category.name, blocks.length - SHOWN_TILES, expanded))}</button>`
+    ? `<button type="button" class="cat-more" data-cat-more="${escapeAttr(category.id)}" aria-expanded="${expanded}" ${stencilQuery.trim() ? "hidden" : ""}>${escapeAttr(moreWords(category.name, blocks.length - (top?.size ?? 0), expanded))}</button>`
     : "";
   return `
     <div class="cat ${open ? "" : "is-folded"} ${hasMore ? "has-more" : ""} ${expanded ? "is-expanded" : ""}" data-cat="${escapeAttr(category.id)}" ${hits === 0 ? "hidden" : ""}>
@@ -308,10 +308,7 @@ export function bindStencil(input: {
       const open = !expandedCategories.has(id);
       if (open) expandedCategories.add(id);
       else expandedCategories.delete(id);
-      cat.classList.toggle("is-expanded", open);
-      button.setAttribute("aria-expanded", String(open));
-      const name = cat.querySelector(".cat-fold span")?.textContent ?? "";
-      button.textContent = moreWords(name, cat.querySelectorAll(".tile.is-more").length, open);
+      syncMore(cat, open);
     });
   });
 
@@ -387,6 +384,20 @@ export function bindStencil(input: {
   });
 }
 
+/**
+ * Open or fold a long group's extra tiles, and make its button say so. A
+ * search opens the group; clearing it must not leave "Fewer cameras" on a
+ * folded group (bughunt 5).
+ */
+function syncMore(cat: Element, expanded: boolean): void {
+  cat.classList.toggle("is-expanded", expanded);
+  const button = cat.querySelector<HTMLElement>("[data-cat-more]");
+  if (!button) return;
+  button.setAttribute("aria-expanded", String(expanded));
+  const name = cat.querySelector(".cat-fold span")?.textContent ?? "";
+  button.textContent = moreWords(name, cat.querySelectorAll(".tile.is-more").length, expanded);
+}
+
 /** Live search: hide tiles that do not match, then categories left empty. */
 function filterStencil(stencil: Element): void {
   const query = stencilQuery.trim().toLowerCase();
@@ -405,7 +416,7 @@ function filterStencil(stencil: Element): void {
     cat.classList.toggle("is-folded", !query && id !== null && foldedCategories.has(id));
     // A search shows every hit, the long group's extra tiles too.
     if (cat.classList.contains("has-more")) {
-      cat.classList.toggle("is-expanded", !!query || (id !== null && expandedCategories.has(id)));
+      syncMore(cat, !!query || (id !== null && expandedCategories.has(id)));
       const more = cat.querySelector<HTMLElement>("[data-cat-more]");
       if (more) more.hidden = !!query;
     }

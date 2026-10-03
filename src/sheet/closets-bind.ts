@@ -49,8 +49,15 @@ function showError(field: HTMLElement, why: string): void {
 function sendFrom(field: HTMLElement, action: ClosetAction, done: string): void {
   const value = field instanceof HTMLInputElement ? field.value : null;
   const key = field.dataset.clKey;
+  // The repaint removes the focused field, and the browser sends its own change
+  // from inside that repaint: mark the value sent first, so the second change
+  // is no second undo step (bughunt 5).
+  const was = field.dataset.was;
+  if (value !== null) field.dataset.was = value;
   const refused = send(action, done);
   if (!refused) return;
+  if (was === undefined) delete field.dataset.was;
+  else field.dataset.was = was;
   // The repaint rebuilt the pane: put his text back and say why there.
   const again = (key && document.querySelector<HTMLElement>(`[data-closets-pane] [data-cl-key="${CSS.escape(key)}"]`)) || field;
   if (again instanceof HTMLInputElement && value !== null) again.value = value;
