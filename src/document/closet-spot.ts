@@ -10,11 +10,21 @@ import { viewportBoxInches } from "./sheet.ts";
  * "MDF (120)", that shows where the home runs go. It is a plain Text box on
  * the Sheet, so he moves it like any other; the closet remembers which one,
  * and its words follow the closet's name and room.
+ *
+ * Its size (ruling 2026-10-03): a room's title on the plan, 3/16 in letters
+ * where the Device tags are 1/8 in. It follows the job's tag size (Project
+ * panel, Tags), half again as big: 13.5 pt bold beside 9 pt tags, centered
+ * in a box that just holds it, so it reads at 3/16" = 1'-0" and at 1/8".
  */
 
 export type ClosetSpot = { readonly sheetId: string; readonly shapeId: string };
 
-type SpotHost = { readonly closets?: readonly Closet[]; readonly sections: readonly { readonly sheets: readonly Sheet[] }[] };
+type SpotHost = { readonly closets?: readonly Closet[]; readonly sections: readonly { readonly sheets: readonly Sheet[] }[]; readonly tagSizePt?: number };
+
+/** The closet tag's type: half again the job's tag size (9 pt tags, 13.5 pt closet tag). */
+export function closetSpotPt(host: { readonly tagSizePt?: number }): number {
+  return Math.round(Math.max(6.75, host.tagSizePt ?? 9) * 1.5 * 100) / 100;
+}
 
 /** "MDF (120)", or "MDF" while the room is blank. */
 export function closetSpotText(closet: Pick<Closet, "name" | "room">): string {
@@ -22,19 +32,23 @@ export function closetSpotText(closet: Pick<Closet, "name" | "room">): string {
   return room ? `${closet.name} (${room})` : closet.name;
 }
 
-const HEIGHT_IN = 0.32;
+/** One line of the tag with its padding. */
+function heightFor(sizePt: number): number {
+  return Math.round(((sizePt / SHAPE_TEXT_PT) * (13 * 1.25)) / 96 * 10000) / 10000 + 0.1;
+}
 
-function widthFor(text: string): number {
-  return Math.max(0.6, boldWidthIn(text, SHAPE_TEXT_PT) * 1.15 + SHAPE_TEXT_PAD_X_IN * 2 + 0.12);
+function widthFor(text: string, sizePt: number = SHAPE_TEXT_PT): number {
+  return Math.max(0.6, boldWidthIn(text, sizePt) + SHAPE_TEXT_PAD_X_IN * 2 + 0.16);
 }
 
 /** The Sheet with the closet's tag drawn at `at` (the plan's middle when absent), and the new Text box's id. */
-export function drawClosetSpot(sheet: Sheet, closet: Closet, at?: Point): { sheet: Sheet; shapeId: string } {
+export function drawClosetSpot(sheet: Sheet, closet: Closet, at?: Point, sizePt: number = closetSpotPt({})): { sheet: Sheet; shapeId: string } {
   const text = closetSpotText(closet);
-  const widthIn = widthFor(text);
+  const widthIn = widthFor(text, sizePt);
+  const heightIn = heightFor(sizePt);
   const box = viewportBoxInches(sheet);
-  const origin = at ?? { xIn: box.w / 2 - widthIn / 2, yIn: box.h / 2 - HEIGHT_IN / 2 };
-  const drawn = drawTextOn(sheet, { origin, widthIn, heightIn: HEIGHT_IN, text, background: "border" });
+  const origin = at ?? { xIn: box.w / 2 - widthIn / 2, yIn: box.h / 2 - heightIn / 2 };
+  const drawn = drawTextOn(sheet, { origin, widthIn, heightIn, text, background: "border", sizePt });
   return { sheet: drawn, shapeId: drawn.shapes.at(-1)!.id };
 }
 
@@ -67,8 +81,10 @@ export function closetSpotsInStep<H extends SpotHost>(host: H, before?: SpotHost
       continue;
     }
     const text = closetSpotText(closet);
-    if (shape.geom.text === text) continue;
-    const geom = { ...shape.geom, text, widthIn: Math.max(shape.geom.widthIn, widthFor(text)) };
+    // A tag placed before tags had a size grows to the rule too; the job's tag size moves it.
+    const sizePt = closetSpotPt(host);
+    if (shape.geom.text === text && shape.geom.sizePt === sizePt) continue;
+    const geom = { ...shape.geom, text, sizePt, heightIn: Math.max(shape.geom.heightIn, heightFor(sizePt)), widthIn: Math.max(shape.geom.widthIn, widthFor(text, sizePt)) };
     const next: Sheet = { ...sheet, shapes: sheet.shapes.map((item) => (item.id === shape.id ? { ...item, geom } : item)) };
     sections = sections.map((section) => (section.sheets.includes(sheet) ? { ...section, sheets: section.sheets.map((item) => (item === sheet ? next : item)) } : section));
   }

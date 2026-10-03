@@ -113,6 +113,31 @@ describe("Typical numbers on a job", () => {
   });
 });
 
+describe("the closet's tag on the plan", () => {
+  it("prints half again the job's tag size, centered, and follows the Tags size", async () => {
+    const { allSheets } = await import("../src/document/sheet.ts");
+    let doc = job();
+    doc = act(doc, { type: "placeClosetSpot", closetId: mdf(doc).id, sheetId: "B1" } as PlotAction);
+    const tag = () => {
+      const spot = mdf(doc).spot!;
+      const shape = allSheets(doc).find((sheet) => sheet.id === spot.sheetId)!.shapes.find((item) => item.id === spot.shapeId)!;
+      return shape.geom.kind === "text" ? shape.geom : null;
+    };
+    expect(tag()).toMatchObject({ text: "MDF (120)", sizePt: 13.5 });
+    // 3/16 in letters need a box at least that tall; the words fit on one line.
+    expect(tag()!.heightIn).toBeGreaterThanOrEqual(13.5 / 72);
+    const { wrapShapeText } = await import("../src/document/print-text.ts");
+    expect(wrapShapeText(tag()!.text, tag()!.widthIn - 0.1, 13.5)).toHaveLength(1);
+    const { renderIssuePdf } = await import("../src/document/print.ts");
+    const raw = Buffer.from(await renderIssuePdf(doc)).toString("latin1");
+    const at = raw.indexOf("(MDF \\(120\\)) Tj");
+    expect(at).toBeGreaterThan(0);
+    expect([...raw.slice(0, at).matchAll(/([\d.]+) Tf/g)].at(-1)?.[1]).toBe("13.5");
+    doc = act(doc, { type: "setSymbolStyle", tagSizePt: 12 } as PlotAction);
+    expect(tag()!.sizePt).toBe(18);
+  });
+});
+
 describe("the Blocks panel's long Cameras group", () => {
   it("shows six cameras, the job's most used first, and folds the rest under More cameras", async () => {
     const { topBlockIds, moreWords, SHOWN_TILES } = await import("../src/sheet/stencil.ts");

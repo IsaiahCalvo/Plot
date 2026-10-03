@@ -146,6 +146,8 @@ export type TextGeom = {
   readonly heightIn: number;
   readonly text: string;
   readonly background?: TextBackground;
+  /** A tag's own type size, centered (a closet's tag, "MDF (120)"). Absent: 9.75 pt, left, as every Text box. */
+  readonly sizePt?: number;
 };
 
 export type CalloutGeom = {
@@ -1260,7 +1262,8 @@ function parseGeom(value: unknown): ShapeGeom {
         ...keep,
       });
     }
-    return fitTextGeom<TextGeom>({ kind: "text", origin, widthIn, heightIn, text, ...keep });
+    const sizePt = typeof value.sizePt === "number" && Number.isFinite(value.sizePt) && value.sizePt >= 6.75 && value.sizePt <= 36 ? { sizePt: value.sizePt } : {};
+    return fitTextGeom<TextGeom>({ kind: "text", origin, widthIn, heightIn, text, ...keep, ...sizePt });
   }
   if (value.kind === "dimension") {
     return parseDimensionGeom(value);

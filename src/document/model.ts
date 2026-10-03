@@ -232,7 +232,7 @@ import { normalRotation, parseTagAt } from "./device.ts";
 import { parseTypicals } from "./typicals-parse.ts";
 import { readyBlockDefault } from "./block-defaults.ts";
 import { autoLandNew } from "./land-all.ts";
-import { closetSpotsInStep, drawClosetSpot, withoutShape } from "./closet-spot.ts";
+import { closetSpotPt, closetSpotsInStep, drawClosetSpot, withoutShape } from "./closet-spot.ts";
 import {
   applyTypicalAction,
   isTypicalAction,
@@ -843,7 +843,7 @@ function placeClosetSpotOn(document: PlotDocument, closetId: string, sheetId: st
     const old = requireSheet(doc, closet.spot.sheetId);
     doc = updateSheet(doc, old.id, withoutShape(old, closet.spot.shapeId), now);
   }
-  const drawn = wrapDrawError(() => drawClosetSpot(requireSheet(doc, sheetId), closet, at));
+  const drawn = wrapDrawError(() => drawClosetSpot(requireSheet(doc, sheetId), closet, at, closetSpotPt(doc)));
   doc = updateSheet(doc, sheetId, drawn.sheet, now);
   const closets = (doc.closets ?? []).map((item) => (item.id === closetId ? { ...item, spot: { sheetId, shapeId: drawn.shapeId } } : item));
   return { ...doc, closets, selection: { kind: "pick", sheetId, items: [{ kind: "shape", id: drawn.shapeId }] } };
@@ -1662,7 +1662,7 @@ export function applyAction(input: { document: PlotDocument; action: PlotAction;
 
 /** A closet's tag on the plan follows its name and room; a deleted tag lets go of the closet (closet-spot.ts). */
 function closetSpotsStep(before: PlotDocument, after: PlotDocument): PlotDocument {
-  if (after === before || (after.closets === before.closets && after.sections === before.sections)) return after;
+  if (after === before || (after.closets === before.closets && after.sections === before.sections && after.tagSizePt === before.tagSizePt)) return after;
   return closetSpotsInStep(after, before);
 }
 

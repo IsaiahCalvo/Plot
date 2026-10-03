@@ -125,14 +125,19 @@ export function wrapRegularText(text: string, maxIn: number, sizePt: number): st
  * the same on the desk and in the PDF), so the box grows to fit its words
  * instead of cutting them. A box drawn taller than its words keeps its height.
  */
-export function shapeTextHeightIn(text: string, widthIn: number): number {
-  const lines = wrapShapeText(text, Math.max(0, widthIn - SHAPE_TEXT_PAD_X_IN * 2));
+export function shapeTextHeightIn(text: string, widthIn: number, sizePt = SHAPE_TEXT_PT): number {
+  const lines = wrapShapeText(text, Math.max(0, widthIn - SHAPE_TEXT_PAD_X_IN * 2), sizePt);
   const count = Math.max(1, lines.length);
-  return Math.round((SHAPE_TEXT_PAD_Y_IN * 2 + count * SHAPE_TEXT_LINE_IN) * 10000) / 10000;
+  return Math.round((SHAPE_TEXT_PAD_Y_IN * 2 + count * shapeLineIn(sizePt)) * 10000) / 10000;
+}
+
+/** One line's pitch at a type size: 1.25 of it, as the 9.75 pt Text box. */
+export function shapeLineIn(sizePt = SHAPE_TEXT_PT): number {
+  return (SHAPE_TEXT_LINE_IN * sizePt) / SHAPE_TEXT_PT;
 }
 
 /** A text geometry grown, never shrunk, to hold its words. */
-export function fitTextGeom<G extends { readonly text: string; readonly widthIn: number; readonly heightIn: number }>(geom: G): G {
-  const need = shapeTextHeightIn(geom.text, geom.widthIn);
+export function fitTextGeom<G extends { readonly text: string; readonly widthIn: number; readonly heightIn: number; readonly sizePt?: number }>(geom: G): G {
+  const need = shapeTextHeightIn(geom.text, geom.widthIn, geom.sizePt);
   return need > geom.heightIn + 1e-6 ? { ...geom, heightIn: need } : geom;
 }

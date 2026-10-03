@@ -10,6 +10,7 @@ import { arcSegments, shapePrintPaths, type PrintPath } from "./print-shape-geom
 import { drawDimensions } from "./print-dimensions.ts";
 import { paintOsmCredit, paintShapeFill } from "./print-fill.ts";
 import {
+  boldWidthIn,
   SHAPE_TEXT_COLOR,
   SHAPE_TEXT_FILL,
   SHAPE_TEXT_LINE_IN,
@@ -147,15 +148,21 @@ function paintTextBox(page: PdfPageBuilder, shape: Shape, o: Offset): void {
     ],
     "W n",
   );
-  const lines = wrapShapeText(geom.text, Math.max(0, geom.widthIn - SHAPE_TEXT_PAD_X_IN * 2));
-  const sizeIn = SHAPE_TEXT_PT / 72;
-  const baseline = (SHAPE_TEXT_LINE_IN - sizeIn) / 2 + sizeIn * 0.8;
+  // A tag (a closet's "MDF (120)") carries its own size and prints centered in its box.
+  const tag = geom.kind === "text" && geom.sizePt !== undefined;
+  const sizePt = geom.kind === "text" && geom.sizePt !== undefined ? geom.sizePt : SHAPE_TEXT_PT;
+  const lineIn = (SHAPE_TEXT_LINE_IN * sizePt) / SHAPE_TEXT_PT;
+  const lines = wrapShapeText(geom.text, Math.max(0, geom.widthIn - SHAPE_TEXT_PAD_X_IN * 2), sizePt);
+  const sizeIn = sizePt / 72;
+  const baseline = (lineIn - sizeIn) / 2 + sizeIn * 0.8;
+  const firstTop = tag ? y + Math.max(SHAPE_TEXT_PAD_Y_IN, (geom.heightIn - lines.length * lineIn) / 2) : y + SHAPE_TEXT_PAD_Y_IN;
   lines.forEach((line, index) => {
-    const top = y + SHAPE_TEXT_PAD_Y_IN + index * SHAPE_TEXT_LINE_IN;
+    const top = firstTop + index * lineIn;
     if (!line || top > y + geom.heightIn) {
       return;
     }
-    const words = { xIn: x + SHAPE_TEXT_PAD_X_IN, yIn: top + baseline, text: line, sizePt: SHAPE_TEXT_PT, font: "F2" as const, color: SHAPE_TEXT_COLOR };
+    const left = tag ? x + Math.max(SHAPE_TEXT_PAD_X_IN, (geom.widthIn - boldWidthIn(line, sizePt)) / 2) : x + SHAPE_TEXT_PAD_X_IN;
+    const words = { xIn: left, yIn: top + baseline, text: line, sizePt, font: "F2" as const, color: SHAPE_TEXT_COLOR };
     if (background === "none") {
       page.haloTextIn({ ...words, halo: HALO_COLOR });
     } else {

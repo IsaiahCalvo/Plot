@@ -356,7 +356,7 @@ function backgroundOf(value: unknown): { background?: TextBackground } {
 
 export function drawTextOn(
   sheet: Sheet,
-  input: { origin: Point; widthIn?: number; heightIn?: number; text: string; stroke?: DrawStrokeInput; background?: TextBackground },
+  input: { origin: Point; widthIn?: number; heightIn?: number; text: string; stroke?: DrawStrokeInput; background?: TextBackground; sizePt?: number },
 ): Sheet {
   refuseLocked(sheet, "draw");
   const origin = requireViewportDrop(sheet, input.origin.xIn, input.origin.yIn, "Text box");
@@ -365,7 +365,7 @@ export function drawTextOn(
     id: crypto.randomUUID(),
     layerId: LAYER_SHAPES,
     stroke: strokeOf(input.stroke),
-    geom: fitTextGeom({ kind: "text" as const, ...box, text: requireShapeText(input.text), ...backgroundOf(input.background) }),
+    geom: fitTextGeom({ kind: "text" as const, ...box, text: requireShapeText(input.text), ...backgroundOf(input.background), ...(input.sizePt ? { sizePt: input.sizePt } : {}) }),
   };
   return { ...sheet, shapes: [...sheet.shapes, shape] };
 }
