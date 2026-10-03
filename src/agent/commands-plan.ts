@@ -85,8 +85,8 @@ function scaleArg(args: Args, name: string): number | undefined {
   return value;
 }
 
-const PLAN_USAGE = "plot sheet plan <job> <sheet> --file plan.pdf [--page 2] [--printed '1/8\" = 1'-0\"'] [--scale '3/32\" = 1'-0\"' | --fit] | --remove";
-const SCALE_USAGE = "plot sheet scale <job> <sheet> --from x,y --to x,y --length \"240'\" [--snap '3/32\" = 1'-0\"'] [--pages this|all]";
+const PLAN_USAGE = 'plot sheet plan <job> <sheet> --file /full/path/plan.pdf [--page 2] [--printed "1/8\\" = 1\'-0\\""] [--scale "3/32\\" = 1\'-0\\"" | --fit] | --remove';
+const SCALE_USAGE = 'plot sheet scale <job> <sheet> --from x,y --to x,y --length "240\'" [--snap "3/32\\" = 1\'-0\\""] [--pages this|all]';
 
 export const PLAN_COMMANDS: Command[] = [
   {

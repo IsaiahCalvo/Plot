@@ -1,6 +1,6 @@
 import { isDetailSheet } from "../detail-sheets.ts";
 import { isWallFieldSheet } from "../wall-fields/sheets.ts";
-import { drawingNumber, emptyTitleBlock, emptyViewport, sheetTemplateOf, viewportBoxInches, type Sheet } from "../sheet.ts";
+import { drawingNumber, emptyTitleBlock, emptyViewport, sheetTemplateOf, titleSourceSheet, viewportBoxInches, withSetWideTitle, type Sheet, type TitleBlock } from "../sheet.ts";
 import { EDC_ARCH_D_TEMPLATE } from "../template.ts";
 import { SET_SCHEDULE_INFO, SET_SCHEDULE_KINDS, isSetScheduleKind, setScheduleOf, type SetScheduleKind } from "./index.ts";
 import { layoutSchedule, type ScheduleLayout } from "./layout.ts";
@@ -87,7 +87,7 @@ function titleOf(kind: SetScheduleKind, index: number, count: number): string {
   return count > 1 ? `${base} ${index + 1} of ${count}` : base;
 }
 
-function makeSheet(kind: SetScheduleKind, id: string, name: string, projectName: string, existing?: Sheet): Sheet {
+function makeSheet(kind: SetScheduleKind, id: string, name: string, projectName: string, existing?: Sheet, titleFrom?: TitleBlock): Sheet {
   const box = pageBox();
   const table = { kind, xIn: 0, yIn: 0, widthIn: box.w, heightIn: box.h };
   if (existing) {
@@ -100,7 +100,8 @@ function makeSheet(kind: SetScheduleKind, id: string, name: string, projectName:
     name,
     kind: "schedule",
     template: sheetTemplateOf(EDC_ARCH_D_TEMPLATE),
-    titleBlock: emptyTitleBlock({ projectName, drawingTitle: name, template: EDC_ARCH_D_TEMPLATE }),
+    // The set's site, address and Systems Description, as every new Sheet takes them (CLI-E2E).
+    titleBlock: withSetWideTitle(emptyTitleBlock({ projectName, drawingTitle: name, template: EDC_ARCH_D_TEMPLATE }), titleFrom),
     viewport: emptyViewport(),
     buildingFloor: 1,
     notes: null,
@@ -145,7 +146,7 @@ export function withSetScheduleSheets<S extends SectionLike>(host: ScheduleSheet
         taken.add(drawingNumber(id));
         const previous = byId.get(id);
         const keep = previous && setScheduleKindOfSheet(previous) === kind ? previous : undefined;
-        made.push(makeSheet(kind, id, titleOf(kind, index, count), host.project.name, keep));
+        made.push(makeSheet(kind, id, titleOf(kind, index, count), host.project.name, keep, titleSourceSheet(host)?.titleBlock));
       }
     }
     const same = made.length === old.length && made.every((sheet, index) => sameSheet(sheet, old[index]!));

@@ -9,7 +9,8 @@ How an AI agent works on Plot jobs: what a job holds, the `plot` command line, a
 - **Headless is the default.** No app needs to be open: without `PLOT_URL`, `plot` reads and writes the `.plt` files in the jobs root itself. If the app has that job open with nothing unsaved, it picks up each write within about two seconds and shows it as "Outside edit: …", one Ctrl+Z step (Isaiah, 2026-10-02).
 - **With the app running** (optional) (`npm run dev`), set `PLOT_URL=http://127.0.0.1:5173` and every command runs inside the app's own server (`POST /api/agent/run`). Same commands, same replies.
 - **Output is JSON.** A write replies with `label` (the step's name in History), `changes` (`added`, `removed`, `changed` by name) and the file `revision`. A mistake replies `{"ok": false, "error": "…", "usage": "…"}` and exit code 1, and writes nothing.
-- `--dry-run` on any write shows the change without saving. `--label "words"` names the step.
+- `--dry-run` on any write shows the change without saving (`undo` and `redo` too). Commands that write files outside one undo step (`job new`, `job rename`, `job issue`, `part save`, the renders) refuse it. `--label "words"` names the step.
+- **A flag a command does not take is refused**, never ignored: the error lists the flags it takes. `plot <command> --help` prints its usage; the usage names every flag.
 
 ## The model in one screen
 
@@ -28,11 +29,12 @@ Full glossary: `CONTEXT.md`. What an agent needs:
 
 | Job | Commands |
 |---|---|
-| Jobs | `jobs`, `job new`, `job show`, `job issue` |
+| Jobs | `jobs`, `job new`, `job show`, `job rename`, `job issue` (its reply lists the warnings the desk's Issue shows) |
 | Undo | `undo`, `redo`, `history` (command-line steps, kept in `.plot-history/` beside the PLT) |
-| Sheets | `sheet list`, `sheet add`, `sheet duplicate`, `sheet delete`, `sheet title`, `sheet floor` |
-| Blocks | `block list`, `block find`, `block add`, `block typical` |
-| Devices | `device list`, `device add`, `device set`, `device move`, `device delete`, `device renumber` |
+| Sheets | `sheet list`, `sheet add`, `sheet duplicate`, `sheet delete`, `sheet title` (site, address and Systems Description are set-wide), `sheet floor`, `sheet own-site`, `sheet north`, `sheet diagram` |
+| Floor plan | `sheet plan` (a PDF page, PNG or JPEG under a plan Sheet, at a standard scale), `sheet scale` (two points a known length apart), `sheet notes` (numbered notes and markers), `sheet layer` (show, hide or lock a Layer on a Sheet) |
+| Blocks | `block list`, `block find` (whole words: lock is not clock), `block add`, `block typical` (both take a library code the job lacks, like M4, and copy it in) |
+| Devices | `device list`, `device add`, `device set`, `device move`, `device delete`, `device renumber`, `device range` (gateway circles, radio beams, Aim at) |
 | Cable Types | `cable list`, `cable add`, `cable edit`, `cable delete` |
 | Typicals | `typical list`, `typical show`, `typical new`, `typical edit`, `typical wiring`, `typical terminal`, `typical code`, `typical delete`, `typical render`, `typical save-to-library` |
 | Mounting heights | `heights list` (each kind of part, its height, the Typicals that use it, and what Plot moved to keep ADA), `heights set <job> "card reader" 44 [--from floor\|frame\|ceiling]`, `heights reset <job> "card reader"` |
@@ -42,7 +44,7 @@ Full glossary: `CONTEXT.md`. What an agent needs:
 | Closets | `closet list`, `closet add`, `closet edit`, `closet delete`, `closet floor-rule`, `closet wall`, `sheet building`; a Device's own closet is `device set --closet "IDF 1"\|none` |
 | Riser (Section C) | `riser show`, `riser main`, `riser backbone add`, `riser backbone edit`, `riser backbone remove`, `riser systems` |
 | Plan extras | `pathway list`, `pathway add`, `pathway edit`, `pathway delete`, `device tag`, `matchline list`, `matchline add`, `matchline target` |
-| Schedules | `schedule list`, `schedule show <access\|camera\|cable\|av\|bom\|door\|camera-grid>`, `schedule sheets` |
+| Schedules | `schedule list`, `schedule show <access\|camera\|cable\|av\|bom\|lens\|zones\|amps\|stations\|clocks\|door\|camera-grid>`, `schedule sheets` (the Door Schedule and Camera grid take `--sheet`) |
 | Front of the set | `front show`, `front add`, `front set`, `front combine`, `front legend`, `front abbreviation`, `front revision` |
 | Panels (Section H) | `panel list`, `panel show`, `panel set`, `panel assign`; a door's Panel field is also `device set --panel ACP-1-01` |
 | Anything else | `actions` lists every desk action with its fields; `act <job> --action '<json>'` applies any of them (cable runs and equipment: `addEquipment`, `landRun`, `setRunLabel`, …) |
@@ -72,6 +74,51 @@ plot typical render "Maple School" A1 --out a1.svg --png a1.png
 ```
 
 Change a Typical's wiring: `plot spec from <job> A1 --out a1.json`, edit the JSON, `plot spec check a1.json`, then `plot typical wiring <job> A1 --wiring a1.json`. One landing: `plot typical terminal <job> A1 --edit '{"op":"land","cable":"L4","conductor":0,"to":{"part":"ML","terminal":"Lock +"}}'`.
+
+### A whole job, start to finish (no app open)
+
+Proven end to end in `docs/ui/build-v4/CLI-E2E.md`. Paths to files are full paths.
+
+```sh
+plot job new "Oak Ridge" --name "Oak Ridge Middle School"          # A01-A03 and B01, with general notes on B01
+plot sheet add "Oak Ridge" --section B --name "Second Floor" --floor 2
+plot sheet title "Oak Ridge" B01 --field drawingTitle --value "First Floor Plan"
+plot sheet title "Oak Ridge" B01 --field systemsDescription --value "Security, Network and Paging"   # set-wide
+plot sheet plan "Oak Ridge" B01 --file /full/path/plans.pdf --page 1   # placed at the largest standard scale that fits
+plot sheet plan "Oak Ridge" B02 --file /full/path/plans.pdf --page 2
+```
+
+`sheet plan` replies with `plan.box` (where the page sits, Viewport inches), `plan.pointIn` and `plan.drawingScale`. A spot on the PDF page (points from its top left, as PyMuPDF gives them) is at `box.x + px * pointIn`, `box.y + py * pointIn` on the Sheet; place Devices there. A page with no printed scale: `--printed "1/8\" = 1'-0\""`, or `--fit` and then `plot sheet scale <job> B01 --from x,y --to x,y --length "240'" --snap "3/32\" = 1'-0\""`.
+
+```sh
+plot closet add "Oak Ridge" --floor 1 --room 1-05                   # MDF
+plot closet add "Oak Ridge" --floor 2 --room 2-05                   # IDF 1, with its backbone
+plot device add "Oak Ridge" --block C --sheet B01 --at 9.27,10.6 --location Corridor   # N1, A1
+plot device add "Oak Ridge" --block CR --sheet B01 --at 5.25,10.6 --door 100A        # Verkada door A6, cable L
+plot device set "Oak Ridge" CR-1-02 --typical A7                     # a library code comes into the job
+plot device add "Oak Ridge" --block ACP --sheet B01 --at 5.6,15.6 --location MDF     # panel, H Sheets
+plot device add "Oak Ridge" --block WAP --sheet B01 --at 6.46,6.85
+plot device add "Oak Ridge" --block SPK --sheet B01 --at 7.5,6.0 --zone 1           # paging needs a zone
+plot device add "Oak Ridge" --block AMP --sheet B01 --at 6.0,15.6 --location MDF
+plot device add "Oak Ridge" --block CW --sheet B01 --at 8.0,5.5                     # clocks: CW, MC, CP...
+plot device add "Oak Ridge" --block LDB --sheet B01 --at 12.0,10.6                  # LENS: LDB, ST-I, "LENS IP"...
+```
+
+Wireless locks and radios need a Block of their own, and coverage needs a scaled plan:
+
+```sh
+plot block add "Oak Ridge" --name GW --figure gateway --category "Wireless Locks" --typical M4
+plot device add "Oak Ridge" --block GW --sheet B01 --at 20.5,10.3
+plot device add "Oak Ridge" --block CR --sheet B01 --at 23.3,8.9 --typical C1         # a wireless lock
+plot device range "Oak Ridge" GW-1-01 --reach 200     # the maker's reach; no flags shows coverage and gaps
+plot block add "Oak Ridge" --name PTP --figure equipment --category Network --typical M9
+plot device add "Oak Ridge" --block PTP --sheet B01 --at 27.3,5.3
+plot device add "Oak Ridge" --block PTP --sheet B01 --at 5.3,16.0
+plot device range "Oak Ridge" PTP-1-01 --aim PTP-1-02  # both radios on one Sheet
+plot sheet layer "Oak Ridge" B01 Coverage --show       # the Coverage Layer starts hidden
+```
+
+Then the rest of the set: `pathway add`, `matchline add`, `riser backbone add|edit`, `closet wall`, `closet floor-rule`, `panel set|assign`, `schedule sheets <kind>` for each schedule, `sheet notes --add|--marker`, `front set`, `front revision`, `check`, and `job issue` (read its `warnings`). Revise with `device move`, `device set --typical`, `typical code`, `sheet title`, `device delete`, `typical delete`, a second `front revision`, and `undo` (`--dry-run` first when unsure).
 
 ## Fidelity rules (`docs/spec/v2/typicals-decisions.md`)
 

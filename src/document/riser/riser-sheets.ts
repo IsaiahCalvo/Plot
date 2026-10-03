@@ -1,5 +1,5 @@
 import type { CableType } from "../cable-types.ts";
-import { drawingNumber, emptyTitleBlock, emptyViewport, sheetTemplateOf, viewportBoxInches, type Sheet } from "../sheet.ts";
+import { drawingNumber, emptyTitleBlock, emptyViewport, sheetTemplateOf, titleSourceSheet, viewportBoxInches, withSetWideTitle, type Sheet, type TitleBlock } from "../sheet.ts";
 import { EDC_ARCH_D_TEMPLATE } from "../template.ts";
 import { drawCampusPage } from "./riser-campus.ts";
 import { drawBuildingPage } from "./riser-draw.ts";
@@ -43,7 +43,7 @@ function riserIds(section: SectionLike | undefined, count: number): string[] {
   return ids;
 }
 
-function makeRiserSheet(id: string, title: string, projectName: string, existing?: Sheet): Sheet {
+function makeRiserSheet(id: string, title: string, projectName: string, existing?: Sheet, titleFrom?: TitleBlock): Sheet {
   if (existing) {
     // A title Plot wrote follows the riser; one he typed stays.
     const ours = /Riser( \d+ of \d+)?$/.test(existing.titleBlock.drawingTitle) || existing.titleBlock.drawingTitle === existing.name;
@@ -56,7 +56,8 @@ function makeRiserSheet(id: string, title: string, projectName: string, existing
     name: title,
     kind: "riser",
     template: sheetTemplateOf(EDC_ARCH_D_TEMPLATE),
-    titleBlock: emptyTitleBlock({ projectName, drawingTitle: title, template: EDC_ARCH_D_TEMPLATE }),
+    // The set's site, address and Systems Description, as every new Sheet takes them (CLI-E2E).
+    titleBlock: withSetWideTitle(emptyTitleBlock({ projectName, drawingTitle: title, template: EDC_ARCH_D_TEMPLATE }), titleFrom),
     viewport: emptyViewport(),
     buildingFloor: 1,
     notes: null,
@@ -77,7 +78,8 @@ export function withRiserSheets<S extends SectionLike>(host: Omit<RiserSheetHost
   if (pages.length === 0 && old.length === 0) return host.sections;
   const ids = riserIds(section, pages.length);
   const byId = new Map(old.map((sheet) => [sheet.id, sheet]));
-  const made = ids.map((id, index) => makeRiserSheet(id, pages[index]!.title, host.project.name, byId.get(id)));
+  const titleFrom = titleSourceSheet(host)?.titleBlock;
+  const made = ids.map((id, index) => makeRiserSheet(id, pages[index]!.title, host.project.name, byId.get(id), titleFrom));
   if (made.length === old.length && made.every((sheet, index) => sheet === old[index])) return host.sections;
   const plain = section.sheets.filter((sheet) => !isRiserSheet(sheet));
   return host.sections.map((item) => (item === section ? ({ ...item, sheets: [...made, ...plain] } as S) : item));

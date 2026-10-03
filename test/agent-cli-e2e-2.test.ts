@@ -34,6 +34,16 @@ describe("plot sheet title", () => {
     expect(step.changes.changed).toEqual(["Sheet B01", "Sheet B02"]);
     expect((await fails("sheet", "title", JOB, "B01", "--field", "bogus", "--value", "x")).error).toContain('no field "bogus"');
   });
+
+  it("gives a riser or schedule Sheet made later the set's Systems Description", async () => {
+    await ok("sheet", "title", JOB, "B01", "--field", "systemsDescription", "--value", "Security and Paging");
+    await ok("closet", "add", JOB, "--floor", "1");
+    await ok("closet", "add", JOB, "--floor", "2");
+    await ok("device", "add", JOB, "--block", "C", "--sheet", "B01", "--at", "5,5");
+    await ok("schedule", "sheets", JOB, "camera");
+    const issued = await ok("job", "issue", JOB);
+    expect((issued.warnings ?? []).join(" ")).not.toContain("Systems Description is blank");
+  });
 });
 
 describe("plot sheet notes", () => {
