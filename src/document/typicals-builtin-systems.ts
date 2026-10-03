@@ -38,15 +38,16 @@ const SUBTITLES: Readonly<Record<string, string>> = {
 };
 
 /** "Tomar, LED Strobe, Blue, with Bezel, LENSRECT37B" -> maker, description, part number. */
-function keyedPart(key: number, p: PartSpec): TypicalPart {
+function keyedPart(key: number, p: PartSpec, makers?: readonly string[]): TypicalPart {
   const words = (p.keyText ?? p.label).split(", ");
-  const maker = words.length >= 3 ? words[0]! : "";
+  // With a makers list, only those lead a row ("Pipe Mast, 1-1/4\", ..." names no maker).
+  const maker = words.length >= 3 && (!makers || makers.includes(words[0]!)) ? words[0]! : "";
   const partNumber = maker ? words[words.length - 1]! : "";
   const description = maker ? words.slice(1, -1).join(", ") : words.join(", ");
   return { key, description, maker, partNumber, byOthers: !!p.byOthers };
 }
 
-export function systemTypical(spec: TypicalSpec, kind: TypicalKind, subtitle: string): Typical {
+export function systemTypical(spec: TypicalSpec, kind: TypicalKind, subtitle: string, makers?: readonly string[]): Typical {
   const keys = keyNumbers(spec);
   const family = spec.code.replace(/\d+$/, "");
   const number = Number(spec.code.slice(family.length));
@@ -63,7 +64,7 @@ export function systemTypical(spec: TypicalSpec, kind: TypicalKind, subtitle: st
     title: "Detail",
     subtitle,
     drawing: { kind: "generated", generator: "typical-gen", spec: null },
-    parts: spec.parts.filter((p) => keys.has(p.id)).map((p) => keyedPart(keys.get(p.id)!, p)),
+    parts: spec.parts.filter((p) => keys.has(p.id)).map((p) => keyedPart(keys.get(p.id)!, p, makers)),
     operation: emptyOperation(),
     notes: spec.notes?.paragraphs ?? [],
     defaultCable: codes.length ? { kind: "list", items: codes.map((code) => ({ cableTypeId: cableTypeIdFor(code), count: 1 })) } : { kind: "none" },

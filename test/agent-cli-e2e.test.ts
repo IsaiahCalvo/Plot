@@ -88,9 +88,9 @@ describe("plot device range and sheet layer", () => {
     await ok("device", "add", JOB, "--block", "GW", "--sheet", "B01", "--at", "5,5");
     await ok("device", "add", JOB, "--block", "CR", "--sheet", "B01", "--at", "9,5", "--typical", "C1");
     const shown = await ok("device", "range", JOB, "GW-1-01");
-    expect(shown).toMatchObject({ wirelessLock: false, coverage: { role: "gateway", kind: "circle", reachFt: 30 }, coverageLayer: "hidden" });
-    const typed = await ok("device", "range", JOB, "GW-1-01", "--reach", "200");
-    expect(typed).toMatchObject({ label: "Change coverage", coverage: { reachFt: 200, typed: true } });
+    expect(shown).toMatchObject({ wirelessLock: false, coverage: { role: "gateway", kind: "circle", reachFt: 200 }, coverageLayer: "hidden" });
+    const typed = await ok("device", "range", JOB, "GW-1-01", "--reach", "70");
+    expect(typed).toMatchObject({ label: "Change coverage", coverage: { reachFt: 70, typed: true } });
     await ok("device", "add", JOB, "--block", "PTP", "--sheet", "B01", "--at", "2,2");
     await ok("device", "add", JOB, "--block", "PTP", "--sheet", "B01", "--at", "20,2");
     const aimed = await ok("device", "range", JOB, "PTP-1-01", "--aim", "PTP-1-02");

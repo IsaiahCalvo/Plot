@@ -29,9 +29,9 @@ const set = (doc: PlotDocument, tag: string, field: string, value: string): Plot
   applyAction({ document: doc, action: { type: "editScheduleField", deviceId: doc.devices.find((d) => d.name === tag)!.id, field: field as never, value } });
 const zoneAll = (doc: PlotDocument, prefix: string, zone: string) => doc.devices.filter((d) => d.name.startsWith(prefix)).reduce((acc, d) => set(acc, d.name, "zone", zone), doc);
 
-describe("paging typicals V11 to V17", () => {
+describe("paging typicals V11 to V18", () => {
   const added = AV_TYPICALS.filter((t) => Number(t.code.slice(1)) >= 11);
-  it("adds the seven school paging typicals", () => expect(added.map((t) => t.code)).toEqual(["V11", "V12", "V13", "V14", "V15", "V16", "V17"]));
+  it("adds the school paging typicals and the amplifier on its own", () => expect(added.map((t) => t.code)).toEqual(["V11", "V12", "V13", "V14", "V15", "V16", "V17", "V18"]));
   it.each(added.map((t) => [t.code, t] as const))("%s passes the circuit checker and draws every conductor", (_, spec) => {
     expect(checkCircuit(spec).problems.filter((p) => !p.excepted).map((p) => p.text)).toEqual([]);
     const t = generateTypical(spec);
@@ -65,9 +65,9 @@ describe("paging zones and checks", () => {
     return zoneAll(doc, "SPK", "1 Halls");
   };
 
-  it("new speakers take V11 and the PA takes the Nyquist head end V17", () => {
+  it("new speakers take V11, the PA the Nyquist head end V17 and the AMP V18", () => {
     const doc = school();
-    expect(doc.typicals.map((t) => `${t.family}${t.number}`).sort()).toEqual(["V11", "V17"]);
+    expect(doc.typicals.map((t) => `${t.family}${t.number}`).sort()).toEqual(["V11", "V17", "V18"]);
     const [z] = pagingZones(doc);
     expect(z).toMatchObject({ number: "1", name: "Halls", watts: 4, lineVs: [70], code: "U1", gauge: 18 });
     expect(z!.amp!.channel).toBe(1);

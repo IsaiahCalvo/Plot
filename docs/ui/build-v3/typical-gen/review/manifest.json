@@ -2068,6 +2068,71 @@
       "justified": [
         "No Schneider or Bogen connectivity page for this exact hookup; sources in docs/reference/paging-design.md and paging-demo-wall.md."
       ]
+    },
+    {
+      "region": "lib-c1-wireless-lock",
+      "title": "Door Type C1 (Schlage AD-400 wireless lock on its gateway, Type M4)",
+      "typical": "lib-c1",
+      "source": "none: no Schneider counterpart in the four jobs",
+      "schneider": null,
+      "plotSvg": "lib-c1-wireless-lock-plot.svg",
+      "plotPng": "lib-c1-wireless-lock-plot.png",
+      "changed": "Was a form with no drawing. Now the AD-400 at the door with its DPS option, as C2 draws it, with no PIM and no cable: the lock runs on four AA batteries (6 VDC) and talks to its gateway (M4) by 900 MHz radio. Notes give the 200 ft, same-floor rule.",
+      "justified": [
+        "No Schneider counterpart; makers' sources in docs/ui/build-v4/TYPICALS-GAPS.md."
+      ]
+    },
+    {
+      "region": "lib-m4-wireless-lock-gateway",
+      "title": "Miscellaneous Type M4 (Schlage PIM400-485 wireless lock gateway)",
+      "typical": "lib-m4",
+      "source": "none: no Schneider counterpart in the four jobs",
+      "schneider": null,
+      "plotSvg": "lib-m4-wireless-lock-gateway-plot.svg",
+      "plotPng": "lib-m4-wireless-lock-gateway-plot.png",
+      "changed": "Was a form with no drawing (\"Zigbee Gateway\"). Now the PIM400-485 on the wall at 7'-0\" to center, drawn to its 6.3 x 3.2 x 2.2 in, with C2's L6 to the panel's reader port (White A to TDA-, Green B to RDB+, Red + and Black - to POWER).",
+      "justified": [
+        "No Schneider counterpart; makers' sources in docs/ui/build-v4/TYPICALS-GAPS.md."
+      ]
+    },
+    {
+      "region": "lib-m8-ptp-radio",
+      "title": "Miscellaneous Type M8 (point-to-point radio, no product named)",
+      "typical": "lib-m8",
+      "source": "none: no Schneider counterpart in the four jobs",
+      "schneider": null,
+      "plotSvg": "lib-m8-ptp-radio-plot.svg",
+      "plotPng": "lib-m8-ptp-radio-plot.png",
+      "changed": "Was a form with no drawing. Now M7's building section: a generic panel radio on a roof mast, a grounded Ubiquiti ETH-SP-G2 surge protector, outdoor CAT6 (A7) to a PoE injector on the IDF backboard. The radio, its injector and its beam are left for the maker's.",
+      "justified": [
+        "No Schneider counterpart; makers' sources in docs/ui/build-v4/TYPICALS-GAPS.md."
+      ]
+    },
+    {
+      "region": "lib-m9-af60-lr",
+      "title": "Miscellaneous Type M9 (Ubiquiti airFiber 60 LR)",
+      "typical": "lib-m9",
+      "source": "none: no Schneider counterpart in the four jobs",
+      "schneider": null,
+      "plotSvg": "lib-m9-af60-lr-plot.svg",
+      "plotPng": "lib-m9-af60-lr-plot.png",
+      "changed": "Was a form with no drawing. Now the AF60-LR drawn to Ø16.3 x 14.2 in on a roof mast, an ETH-SP-G2 surge protector grounded to the telecom ground bar, outdoor CAT6 (A7) to the 48 VDC PoE adapter from its box on the IDF backboard (passive PoE, 18 W).",
+      "justified": [
+        "No Schneider counterpart; makers' sources in docs/ui/build-v4/TYPICALS-GAPS.md."
+      ]
+    },
+    {
+      "region": "lib-v18-nyquist-amplifier",
+      "title": "Paging Type V18 (Bogen NQ-A4060-G2 amplifier on its own, 10U wall cabinet)",
+      "typical": "lib-v18",
+      "source": "none: no Schneider counterpart in the four jobs",
+      "schneider": null,
+      "plotSvg": "lib-v18-nyquist-amplifier-plot.svg",
+      "plotPng": "lib-v18-nyquist-amplifier-plot.png",
+      "changed": "New, for the AMP Block, which had no Typical. V17's amplifier on its own in a 10U wall cabinet: CAT6 (A1) to the paging switch, CH 1 and CH 2 bridged on two existing 70 V zones (U1, Type V11), the line cord to a UPS.",
+      "justified": [
+        "No Schneider counterpart; makers' sources in docs/ui/build-v4/TYPICALS-GAPS.md."
+      ]
     }
   ]
 }

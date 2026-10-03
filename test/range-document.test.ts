@@ -41,10 +41,11 @@ describe("coverage in a job", () => {
     const document = withTypicals({ "WAP-1-01": "lib-misc-m4" });
     const sheet = sheetOf(document, "B1");
     const coverage = deviceCoverage(document, dev(document, "WAP-1-01"))!;
-    expect(coverage).toMatchObject({ role: "gateway", kind: "circle", reachFt: 30, angleDeg: 360 });
+    // M4 is a Schlage PIM400-485 (2026-10-03): 200 ft through normal walls.
+    expect(coverage).toMatchObject({ role: "gateway", kind: "circle", reachFt: 200, angleDeg: 360 });
     const shape = deviceCoverageShape(document, sheet, dev(document, "WAP-1-01"))!;
     const r = Math.hypot(shape.polygon[0]!.xIn - shape.apex.xIn, shape.polygon[0]!.yIn - shape.apex.yIn);
-    expect(r).toBeCloseTo(30 * paperInPerFt(sheet)!, 6);
+    expect(r).toBeCloseTo(200 * paperInPerFt(sheet)!, 6);
   });
 
   it("takes the typed reach over the Typical's, and 0 draws nothing", () => {
@@ -59,6 +60,8 @@ describe("coverage in a job", () => {
 
   it("flags a wireless lock past every gateway's reach, in Isaiah's words", () => {
     let document = withTypicals({ "WAP-1-01": "lib-misc-m4", "CR-1-01": "lib-door-c1", "CR-1-02": "lib-door-c1" });
+    // A gateway typed down to 30 ft (a site survey's figure) leaves the locks out.
+    document = act(document, { type: "setDeviceRange", deviceId: dev(document, "WAP-1-01").id, range: { reachFt: 30 } });
     const sheet = sheetOf(document, "B1");
     const gaps = coverageGapsOn(document, sheet);
     expect(gaps.length).toBeGreaterThan(0);
@@ -71,7 +74,8 @@ describe("coverage in a job", () => {
   });
 
   it("lists the gap in Issue with its Sheet", () => {
-    const document = withTypicals({ "WAP-1-01": "lib-misc-m4", "CR-1-01": "lib-door-c1" });
+    let document = withTypicals({ "WAP-1-01": "lib-misc-m4", "CR-1-01": "lib-door-c1" });
+    document = act(document, { type: "setDeviceRange", deviceId: dev(document, "WAP-1-01").id, range: { reachFt: 30 } });
     const warning = setWarnings(document).find((w) => w.kind === "coverage")!;
     expect(setWarningText(warning)).toMatch(/^On .+: Lock CR-1-01 is/);
   });

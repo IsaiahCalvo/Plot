@@ -4,6 +4,7 @@ import { AV_TYPICALS, V1, V10, V3, V4, V5, V9 } from "../src/document/typical-ge
 import { BR_TAPS, tapLands } from "../src/document/typical-gen/presets/av-parts.ts";
 import { AV_REVIEW } from "../scripts/typical-gen/review-av-regions.mjs";
 import { SYS_JOBS } from "../scripts/typical-gen/review-systems.mjs";
+import { GAP_JOBS } from "../scripts/typical-gen/review-gaps.mjs";
 
 /** AV / paging typicals (family V): collisions, heights, looped 70 V lines, junction boxes, vector only, review set. */
 
@@ -54,7 +55,7 @@ describe("AV typicals", () => {
       V1: ["Back Can"], V4: ["Equipment Rack", "Signal Box"], V7: ["Junction Box"], V9: ["Junction Box", "Back Can"], V10: ["Equipment Rack"],
       // School paging (2026-10-02): the Nyquist wall cabinet, the existing head end's backboard, LENS cabinets.
       V11: ["Wall Cabinet", "Back Can"], V12: ["Paging Head End"], V13: ["Paging Head End"], V14: ["Wall Cabinet", "Back Can", "Junction Box"],
-      V15: ["LENS IP Head End Cabinet", "Wall Cabinet"], V16: ["LENS-2 Controller Cabinet", "Paging Head End"], V17: ["Wall Cabinet"],
+      V15: ["LENS IP Head End Cabinet", "Wall Cabinet"], V16: ["LENS-2 Controller Cabinet", "Paging Head End"], V17: ["Wall Cabinet"], V18: ["Wall Cabinet"],
     };
     expect(new Set(texts(spec, "jbLabel"))).toEqual(new Set(want[spec.code] ?? ["Junction Box"]));
     for (const d of t.drawing.prims.filter((p) => p.t === "rect" && p.tag?.startsWith("device:"))) {
@@ -223,6 +224,8 @@ describe("AV review set", () => {
     }
     // V11–V17 (school paging, 2026-10-02) have no maker drawing to crop: each is reviewed whole (review-systems.mjs).
     const whole = Object.values(SYS_JOBS).filter(([list]) => list === "AV_TYPICALS").map(([, code]) => code);
+    // V18 (the amplifier on its own, 2026-10-03) is reviewed whole too (review-gaps.mjs).
+    whole.push(...Object.values(GAP_JOBS).filter((code) => /^V\d+$/.test(code)));
     expect(new Set([...AV_REVIEW.map((r) => r.job), ...whole])).toEqual(new Set(codes));
   });
 });

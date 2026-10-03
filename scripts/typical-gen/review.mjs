@@ -36,7 +36,8 @@ const REVIEW = [...SE011_REGIONS, ...HARDWARE_REVIEW, ...CAMERA_REVIEW, ...POLE_
 const { WV_JOBS, WV_PLOT_ONLY } = await import(pathToFileURL(join(root, "scripts/typical-gen/review-wireless-vape.mjs")).href);
 const { IC_JOBS, IC_PLOT_ONLY } = await import(pathToFileURL(join(root, "scripts/typical-gen/review-intrusion-cellular.mjs")).href);
 const { SYS_JOBS, SYS_PLOT_ONLY } = await import(pathToFileURL(join(root, "scripts/typical-gen/review-systems.mjs")).href);
-const PLOT_ONLY = [...HARDWARE_PLOT_ONLY, ...POLE_PLOT_ONLY, ...NET_PLOT_ONLY, ...WV_PLOT_ONLY, ...IC_PLOT_ONLY, ...SYS_PLOT_ONLY];
+const { GAP_JOBS, GAP_PLOT_ONLY } = await import(pathToFileURL(join(root, "scripts/typical-gen/review-gaps.mjs")).href);
+const PLOT_ONLY = [...HARDWARE_PLOT_ONLY, ...POLE_PLOT_ONLY, ...NET_PLOT_ONLY, ...WV_PLOT_ONLY, ...IC_PLOT_ONLY, ...SYS_PLOT_ONLY, ...GAP_PLOT_ONLY];
 const { AV_REVIEW } = await import(pathToFileURL(join(root, "scripts/typical-gen/review-av-regions.mjs")).href);
 const { AV_TYPICALS } = await import(pathToFileURL(join(root, "src/document/typical-gen/presets/av-index.ts")).href);
 const { chromium } = await import("playwright");
@@ -93,6 +94,8 @@ for (const [key, name] of Object.entries(WV_JOBS)) jobs[key] = gen[name];
 for (const [key, name] of Object.entries(IC_JOBS)) jobs[key] = gen[name];
 // LENS, paging V11–V17 and clocks (review-systems.mjs).
 for (const [key, [list, code]] of Object.entries(SYS_JOBS)) jobs[key] = gen[list].find((s) => s.code === code);
+// The typicals that had no drawing and the amplifier on its own (review-gaps.mjs).
+for (const [key, name] of Object.entries(GAP_JOBS)) jobs[key] = AV_TYPICALS.find((s) => s.code === name) ?? gen[name];
 
 const fontDir = join(root, "src/document/typical-gen/fonts");
 const face = (file, weight, style) =>

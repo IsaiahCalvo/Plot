@@ -60,7 +60,7 @@ Every command was run with `--help`, with no words, and with only the job. Each 
 
 - **Wireless locks take ACP door ports.** C1 doors land on the ACP like wired doors (`panel show` filled the AC42's four ports with them). Recommendation: a door whose Typical is a wireless lock lands on its gateway, not a panel port.
 - **Radios on two Sheets cannot be aimed** (the desk says "Put both radios on one Sheet"). Between buildings that means a site plan with both. Recommendation: keep it; say so in the guide (done).
-- **Spec-fact warnings** (no back box, voltage, label, termination) on Devices whose Typical has no drawing yet (C1, M4, M9, AMP). Clearing them is Typical content, not a command gap.
+- ~~**Spec-fact warnings** (no back box, voltage, label, termination) on Devices whose Typical has no drawing yet (C1, M4, M9, AMP).~~ Done 2026-10-03: C1, M4, M8, M9 are drawn and the AMP Block takes V18 (`TYPICALS-GAPS.md`).
 - **Wall layout equipment** beyond `closet wall` (moving a cabinet, adding a box) still goes through `act` with ids (`addEquipment`, `editEquipment`).
 - `job issue` with `--dry-run` is refused rather than giving a page count without printing.
 

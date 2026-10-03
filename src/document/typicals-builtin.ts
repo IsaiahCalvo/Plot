@@ -12,13 +12,16 @@ import { BUILTIN_NETWORK } from "./typicals-builtin-network.ts";
 import { BUILTIN_SENSORS } from "./typicals-builtin-sensors.ts";
 import { BUILTIN_ALARM_CELLULAR } from "./typicals-builtin-alarm.ts";
 import { BUILTIN_RADIOS } from "./typicals-builtin-radio.ts";
-import { BUILTIN_CLOCK, BUILTIN_LENS } from "./typicals-builtin-systems.ts";
+import { BUILTIN_CLOCK, BUILTIN_LENS, systemTypical } from "./typicals-builtin-systems.ts";
+import { DOOR_WIRELESS_C1 } from "./typical-gen/presets/door-wireless-c1.ts";
+import { GATEWAY_M4 } from "./typical-gen/presets/gateway-pim.ts";
 
 /**
  * The Typicals Plot ships, like the built-in Blocks: Schneider's Rock Center
  * (SE-011) door A1 and camera N1 with their interim pictures, and the two
- * wireless typicals that carry most of that job's bubbles (C1, M4), as forms
- * waiting for a drawing. Isaiah's saved library adds to and overrides these.
+ * wireless typicals that carry most of that job's bubbles: the wireless lock
+ * (C1) and its gateway (M4), drawn since 2026-10-03 (Schlage AD-400 and
+ * PIM400-485). Isaiah's saved library adds to and overrides these.
  */
 
 function cables(...codes: string[]): CableSpec {
@@ -75,39 +78,34 @@ export const BUILTIN_N1: Typical = {
   wiring: CAMERA_N1,
 };
 
+/** C1: the Schlage AD-400 wireless lock alone at the door, linked by radio to its gateway (M4). No cable. */
 const BUILTIN_C1: Typical = {
   id: "lib-door-c1",
   kind: "door",
   family: "C",
   number: 1,
   title: "Layout and Wiring",
-  subtitle: "Wireless Lockset with Card Reader",
-  drawing: { kind: "none" },
-  parts: [part(1, "Wireless Lockset with Card Reader", "Assa Abloy", "", true)],
-  operation: { ingress: "Valid card read unlocks the lockset.", egress: "Free egress at all times.", fireAlarm: "" },
-  notes: [],
+  subtitle: "Wireless Lock on its Gateway (Schlage AD-400, Type M4)",
+  drawing: { kind: "generated", generator: "typical-gen", spec: null },
+  parts: [
+    part(1, "Door Position Switch, lock option DPS"),
+    part(2, "Wireless Lock with Card Reader, REX and Door Position Switch, 4 AA Batteries (6 VDC)", "Schlage", "AD-400-CY-70-MT"),
+  ],
+  operation: {
+    ingress: "The lock reads the card and sends it by radio to its gateway (PIM400-485, Type M4), which passes it to the access control panel over RS-485. A valid card unlocks the outside lever.",
+    egress: "Free egress at all times by the inside lever. The lock's built-in REX switch and door position switch report by radio.",
+    fireAlarm: "Battery lock, no wire to cut. It stays as it is (Schlage's default, fail as-is); free egress is kept.",
+  },
+  notes: DOOR_WIRELESS_C1.notes?.paragraphs.slice(3) ?? [],
   defaultCable: { kind: "none" },
   cableLabelRule: "",
   pinned: false,
   library: { id: "lib-door-c1", version: 1 },
+  wiring: DOOR_WIRELESS_C1,
 };
 
-const BUILTIN_M4: Typical = {
-  id: "lib-misc-m4",
-  kind: "misc",
-  family: "M",
-  number: 4,
-  title: "Layout and Wiring",
-  subtitle: "Wireless Lock Gateway",
-  drawing: { kind: "none" },
-  parts: [part(1, "Zigbee Gateway", "Assa Abloy"), part(2, "Telecom Outlet")],
-  operation: emptyOperation(),
-  notes: ["Locate the Gateway near to the access panel."],
-  defaultCable: cables("A1"),
-  cableLabelRule: "WG-yy-zz",
-  pinned: false,
-  library: { id: "lib-misc-m4", version: 1 },
-};
+/** M4: the wireless lock gateway, a Schlage PIM400-485 on the wall near the panel, one L6 to the panel. */
+const BUILTIN_M4: Typical = systemTypical(GATEWAY_M4, "misc", "Wireless Lock Gateway (Schlage PIM400-485)", ["Schlage"]);
 
 export function builtinTypicalsLibrary(): TypicalsLibrary {
   return {

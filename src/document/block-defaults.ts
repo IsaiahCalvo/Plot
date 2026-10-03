@@ -32,6 +32,8 @@ export const EDC_BLOCK_DEFAULTS: Readonly<Record<string, string>> = {
   // Paging (2026-10-02): a Nyquist C4000 head end on the existing 70 V wire is EDC's default.
   "block-pa": "lib-av-v17",
   "block-spk": "lib-av-v11",
+  // An amplifier on its own (2026-10-03): the NQ-A4060-G2 in a wall cabinet.
+  "block-amp": "lib-av-v18",
   // Clocks (2026-10-02): Sapling wireless by default.
   "block-cw": "lib-clock-z2",
   "block-cwg": "lib-clock-z3",

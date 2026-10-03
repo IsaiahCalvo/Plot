@@ -162,3 +162,11 @@ Decisions audit 2 rulings (2026-10-02). The coordinator's answers to what `docs/
 - 2026-10-02: X7's 12 VDC barrel cord runs down onto the fuse block's V4+ terminal.
 - 2026-10-02: Plot is a desktop app, not a phone app (Isaiah). Each slice is checked in a desktop window 1440 px wide; phone width only must not break.
 - 2026-10-02: Words. Notes copied from a Schneider typical keep Schneider's wording (the fidelity rule). Every word the app shows (labels, hints, checker messages) follows `docs/ui/writing-rules.md`.
+
+Typicals that had no drawing (2026-10-03, `docs/ui/build-v4/TYPICALS-GAPS.md`). Tests: `test/typicals-gaps.test.ts`.
+
+- 2026-10-03: C1 is the Schlage AD-400 wireless lock alone at the door (reader, REX and door position switch in the lock, four AA batteries, 6 VDC), linked by radio to its gateway, M4. C2 stays the same lock with its PIM drawn in. The Schlage NDE is not used for C1: it talks to an ENGAGE gateway, not a PIM400-485.
+- 2026-10-03: M4 is the Schlage PIM400-485 on the wall near the panel, at 7'-0" to its center, one L6 to the panel's reader port (C2's run, label PIM-xx-yy). Its reach is Schlage's 200 ft through normal walls; a typed reach still wins.
+- 2026-10-03: A Device whose Typical draws no cable and takes none (a battery wireless lock) has no label and no panel termination to give, so Issue does not ask for them. A lock is in the door's prep and rack gear is in its cabinet: either counts as its back box, as does a part whose role is enclosure.
+- 2026-10-03: Point-to-point radios (M8, M9) are drawn as a building section: the radio on a roof mast (by others), an Ubiquiti ETH-SP-G2 where the cable enters the building, grounded on #10 AWG to the telecom ground bar with the mast bonded to it, outdoor CAT6 (A7) to the PoE adapter on the IDF backboard, label PTP-yy-zz. M9's AF60-LR runs only on the 48 VDC adapter in its box (passive PoE, 18 W). M8 names no radio or injector.
+- 2026-10-03: The AMP Block's default Typical is V18: V17's NQ-A4060-G2 on its own in a 10U wall cabinet, CAT6 (A1) to the paging switch (label AMP-yy-zz), CH 1 and CH 2 bridged on two existing 70 V zones (U1, Type V11), line cord to a UPS.

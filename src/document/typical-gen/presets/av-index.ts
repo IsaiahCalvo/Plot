@@ -6,6 +6,7 @@ import { ATTENUATOR_V9, HEAD_END_V10 } from "./av-head.ts";
 import { LENS_NYQUIST_V15, NQ_ZONE_V11, STATION_V14 } from "./av-nyquist.ts";
 import { ALGO_PCM_V12, ALGO_ZONES_V13, LENS2_PCM_V16 } from "./av-legacy.ts";
 import { NQ_HEAD_V17 } from "./av-nyquist-head.ts";
+import { NQ_AMP_V18 } from "./av-nyquist-amp.ts";
 
 /**
  * The AV / paging typicals, family V (voice and paging), in code order. No
@@ -47,6 +48,8 @@ export const AV_TYPICALS: readonly TypicalSpec[] = [
   LENS_NYQUIST_V15,
   LENS2_PCM_V16,
   NQ_HEAD_V17,
+  // A Nyquist amplifier as its own Device (the AMP Block), 2026-10-03.
+  NQ_AMP_V18,
 ].map(withLandings);
 
 const byCode = (code: string) => AV_TYPICALS.find((t) => t.code === code)!;
@@ -65,3 +68,4 @@ export const V14 = byCode("V14");
 export const V15 = byCode("V15");
 export const V16 = byCode("V16");
 export const V17 = byCode("V17");
+export const V18 = byCode("V18");

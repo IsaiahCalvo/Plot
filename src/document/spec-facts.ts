@@ -61,6 +61,23 @@ function hasCable(device: Device, typical: Typical | null): boolean {
   return !!spec && spec.kind !== "blank";
 }
 
+/**
+ * A lock or rack gear is in its own box: a lock sits in the door's prep, rack
+ * gear in its cabinet (ruling 2026-10-03). A part whose role is "enclosure"
+ * (a cabinet, a backboard, a weatherproof box) is the box the device is in.
+ */
+const HOUSED = new Set(["lock", "exitDevice", "rack"]);
+
+/**
+ * A Device whose Typical draws no cable at all and takes none (a battery
+ * wireless lock, C1): no cable to label and nothing landing on a panel, so
+ * the label and panel termination facts do not apply (ruling 2026-10-03).
+ */
+function noCable(device: Device, typical: Typical | null): boolean {
+  if (!typical?.wiring || typical.wiring.cables.length) return false;
+  return (device.cable ?? typical.defaultCable).kind === "none";
+}
+
 /** Which of the spec's facts one Device's row has no source for. */
 export function missingFacts(host: Host & { readonly stencil: Stencil }, device: Device): SpecFact[] {
   const typical = deviceTypical({ stencil: host.stencil, typicals: host.typicals ?? [] }, device);
@@ -68,13 +85,19 @@ export function missingFacts(host: Host & { readonly stencil: Stencil }, device:
   const words = partWords(typical);
   const has: Record<SpecFact, boolean> = {
     mountHeight: !!deviceField(device, "mountHeight").trim() || hasHeight(wiring),
-    backBox: !!wiring?.parts.some((part) => part.kind === "junctionBox" || part.mountRole === "box" || part.mountRole === "recessed") || BOX.test(words),
+    backBox:
+      !!wiring?.parts.some((part) => part.kind === "junctionBox" || part.mountRole === "box" || part.mountRole === "recessed" || HOUSED.has(part.kind) || part.role === "enclosure") ||
+      BOX.test(words),
     partNumber: !!deviceField(device, "model").trim() || !!typical?.parts.some((row) => row.partNumber.trim()) || !!wiring?.parts.some((part) => /\S+ \S+/.test(part.productId)),
     voltage: !!wiring?.parts.some((part) => part.poe || part.drawMa || part.kind === "powerSupply" || POWERED.has(part.productId)) || VOLTS.test(words),
     cable: hasCable(device, typical),
-    label: !!typical?.cableLabelRule.trim(),
+    label: !!typical?.cableLabelRule.trim() || noCable(device, typical),
     termination:
-      !!deviceField(device, "panel").trim() || !!(device.patch.switch && device.patch.switchPort) || !!device.homeClosetId || !!wiring?.cables.some((cable) => cable.home),
+      !!deviceField(device, "panel").trim() ||
+      !!(device.patch.switch && device.patch.switchPort) ||
+      !!device.homeClosetId ||
+      !!wiring?.cables.some((cable) => cable.home) ||
+      noCable(device, typical),
   };
   return SPEC_FACTS.filter((fact) => !has[fact]);
 }
