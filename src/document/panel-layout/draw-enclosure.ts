@@ -18,6 +18,8 @@ type Zone = { x: number; y: number; w: number; h: number };
 const TROUGH = 1.5;
 const SLOT = { w: 6, h: 8, gap: 0.75 };
 const BATTERY_IN = 4;
+/** Sheet inches above a supply box for its tag. */
+const SUPPLY_TAG = 0.25;
 
 function boardBox(ink: Ink, key: Key, b: PlacedBoard, name: string, x: number, y: number, s: number): void {
   const w = SLOT.w * s;
@@ -37,16 +39,76 @@ function slots(ink: Ink, key: Key, build: PanelBuild, boards: readonly PlacedBoa
   });
 }
 
+type Size = { w: number; h: number };
+type Supply = PanelBuild["supplies"][number];
+/** Where the supplies in their own boxes go, the scale, and the width they take beside the enclosure. */
+type SupplyLayout = { kind: "row" | "column" | "under"; s: number; sideW: number };
+
+/** The largest of three layouts for the supply boxes (row beside, column beside, row under), capped at 1/2 scale. */
+export function supplyLayout(enc: Size, views: number, gap: number, boxes: readonly Size[], zone: Zone): SupplyLayout {
+  const wide = zone.w - gap * (views - 1);
+  const high = zone.h - 0.6;
+  const encsW = enc.w * views;
+  const n = boxes.length;
+  const rowW = boxes.reduce((sum, b) => sum + b.w + 4, 0);
+  const tall = Math.max(0, ...boxes.map((b) => b.h));
+  const row: SupplyLayout = { kind: "row", sideW: rowW, s: Math.min(wide / (encsW + rowW), high / enc.h, 0.5) };
+  if (n === 0) return row;
+  const colW = 4 + Math.max(...boxes.map((b) => b.w));
+  const colH = boxes.reduce((sum, b) => sum + b.h, 0) + 4 * (n - 1);
+  const column: SupplyLayout = { kind: "column", sideW: colW, s: Math.min(wide / (encsW + colW), high / enc.h, (high - SUPPLY_TAG) / colH, 0.5) };
+  const under: SupplyLayout = { kind: "under", sideW: rowW - 4, s: Math.min(wide / encsW, zone.w / (rowW - 4), (high - SUPPLY_TAG) / (enc.h + 4 + tall), 0.5) };
+  // Keep the usual row unless another layout draws clearly larger.
+  return [column, under].reduce((best, one) => (one.s > best.s * 1.02 ? one : best), row);
+}
+
+/** The supplies in their own boxes, laid out as `lay` says; returns the y under the views. */
+function drawOutside(ink: Ink, key: Key, build: PanelBuild, outside: readonly Supply[], lay: SupplyLayout, box: { x: number; y: number; w: number; h: number }, zone: Zone): number {
+  const s = lay.s;
+  const bottom = box.y + box.h;
+  if (lay.kind === "under") {
+    // A row centered under the enclosure, tops level.
+    let ox = Math.max(zone.x, Math.min(box.x + (box.w - lay.sideW * s) / 2, zone.x + zone.w - lay.sideW * s));
+    const oy = bottom + 4 * s + SUPPLY_TAG;
+    for (const one of outside) {
+      supplyBox(ink, key, build, one, ox, oy, one.product.w * s, one.product.h * s);
+      ox += (one.product.w + 4) * s;
+    }
+    return oy + Math.max(...outside.map((one) => one.product.h)) * s + 0.4;
+  }
+  if (lay.kind === "column") {
+    // One above the other, 4 in apart, the last level with the enclosure's bottom.
+    const colH = outside.reduce((sum, one) => sum + one.product.h * s, 0) + 4 * s * (outside.length - 1);
+    let oy = Math.max(box.y + SUPPLY_TAG, bottom - colH);
+    const ox = box.x + box.w + 4 * s;
+    for (const one of outside) {
+      supplyBox(ink, key, build, one, ox, oy, one.product.w * s, one.product.h * s);
+      oy += (one.product.h + 4) * s;
+    }
+    return Math.max(bottom, oy - 4 * s) + 0.4;
+  }
+  let ox = box.x + box.w + 4 * s;
+  for (const one of outside) {
+    const w = one.product.w * s;
+    const h = one.product.h * s;
+    supplyBox(ink, key, build, one, ox, bottom - h, w, h);
+    ox += w + 4 * s;
+  }
+  return bottom + 0.4;
+}
+
 export function drawEnclosure(ink: Ink, build: PanelBuild, key: Key, zone: Zone): number {
   const enc = build.enclosure!;
   const door = build.boards.filter((b) => b.where === "door");
   const views = door.length > 0 ? 2 : 1;
   const gap = 1;
-  // Supplies in their own boxes hang to the right, 4 in apart.
+  // Supplies in their own boxes sit 4 in from the enclosure: in a row beside
+  // it, in a column beside it, or in a row under it. Plot keeps whichever
+  // draws largest, so a width-bound row no longer leaves a band at the bottom.
   const outside = build.supplies.filter((one) => one.outside);
-  const outW = outside.reduce((sum, one) => sum + one.product.w + 4, 0);
-  const s = Math.min((zone.w - gap * (views - 1)) / (enc.w * views + outW), (zone.h - 0.6) / enc.h, 0.5);
-  const total = enc.w * s * views + gap * (views - 1) + outW * s;
+  const lay = supplyLayout(enc, views, gap, outside.map((one) => one.product), zone);
+  const s = lay.s;
+  const total = enc.w * s * views + gap * (views - 1) + (lay.kind === "under" ? 0 : lay.sideW * s);
   let x = zone.x + (zone.w - total) / 2;
   const y = zone.y + 0.5;
   const encKey = key.of(enc);
@@ -119,12 +181,5 @@ export function drawEnclosure(ink: Ink, build: PanelBuild, key: Key, zone: Zone)
   ink.balloon(inX(0.5) + 0.18, inY(enc.h) - 0.18, encKey, PT.small);
   // Batteries in the enclosure only when a supply sits inside it; a supply in its own box keeps its own (drawn there).
   if (insideCount > 0 && build.batteries.length > 0) key.of(build.batteries[0]!, ` (${insideCount * 2})`);
-  let ox = x + enc.w * s + 4 * s;
-  for (const one of outside) {
-    const w = one.product.w * s;
-    const h = one.product.h * s;
-    supplyBox(ink, key, build, one, ox, y + enc.h * s - h, w, h);
-    ox += w + 4 * s;
-  }
-  return y + enc.h * s + 0.4;
+  return drawOutside(ink, key, build, outside, lay, { x, y, w: enc.w * s, h: enc.h * s }, zone);
 }
