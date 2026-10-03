@@ -1,7 +1,7 @@
 import { deviceField, type Device } from "../device.ts";
 import { fmt, runLengths } from "../systems/host.ts";
 import { lensDevices, LENS_ROLE_WORDS, strobeProduct, type LensRole } from "../systems/lens-roles.ts";
-import { lensPower } from "../systems/lens-power.ts";
+import { lensPlan } from "../systems/lens-power.ts";
 import { SYSTEM_PRODUCTS } from "../systems/products.ts";
 import { bubbleCableText, byFloorThenTag, locationOf, typicalText, type SetColumn, type SetScheduleHost, type SetTable } from "./table.ts";
 
@@ -44,7 +44,8 @@ export function lensScheduleDevices(host: SetScheduleHost): Device[] {
 
 export function lensSchedule(host: SetScheduleHost): SetTable {
   const list = lensDevices(host);
-  const power = lensPower(list);
+  // The same expansion count as the checker, riser and wall layout (lens-power.ts lensPlan).
+  const power = lensPlan(list);
   const runs = runLengths(host);
   const landsOn = new Map<string, string>();
   const supplyText = new Map<string, string>();
@@ -74,9 +75,21 @@ export function lensSchedule(host: SetScheduleHost): SetTable {
       ],
     };
   };
+  // An expansion Plot adds has a row of its own, with no Device behind it.
+  const auto = (device: Device) => {
+    const cells = row(device, "exp").cells.slice();
+    cells[1] = "";
+    cells[2] = String(power.floor);
+    cells[3] = "LENS Expansion (Plot adds it; see the wall layout)";
+    for (const i of [7, 9, 10, 11]) cells[i] = "";
+    return { deviceIds: [] as string[], cells };
+  };
   const groups = GROUPS.map((g) => ({
     heading: g.heading,
-    rows: list.filter((x) => g.roles.includes(x.role)).sort((a, b) => byFloorThenTag(a.device, b.device)).map((x) => row(x.device, x.role)),
+    rows: [
+      ...list.filter((x) => g.roles.includes(x.role)).sort((a, b) => byFloorThenTag(a.device, b.device)).map((x) => row(x.device, x.role)),
+      ...(g.roles.includes("exp") ? power.added.map(auto) : []),
+    ],
   })).filter((g) => g.rows.length > 0);
   return { title: "LENS Device Schedule", columns: COLUMNS, groups };
 }

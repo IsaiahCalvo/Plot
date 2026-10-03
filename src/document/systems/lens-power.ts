@@ -74,6 +74,8 @@ export type SupplyLoad = {
   readonly leds: Device[];
   /** Strobe amps per output, after Plot spreads the strobes. */
   readonly outputAmps: number[];
+  /** The output (1-based) each strobe lands on, by Device id. */
+  readonly outputOf: Map<string, number>;
   readonly baseA: number;
   readonly totalA: number;
 };
@@ -95,7 +97,7 @@ export function lensPower(list: readonly LensDevice[]): LensPower {
   const loads: SupplyLoad[] = supplies.map((supply) => {
     const model = supplyModel(supply.role as "headIp" | "head2" | "exp", evacuate);
     const baseA = model.base.reduce((s, b) => s + b.amps, 0);
-    return { supply, model, strobes: [], leds: [], outputAmps: Array(model.outputs).fill(0), baseA, totalA: baseA };
+    return { supply, model, strobes: [], leds: [], outputAmps: Array(model.outputs).fill(0), outputOf: new Map(), baseA, totalA: baseA };
   });
   const chained: Device[] = [];
   const unknown: Device[] = [];
@@ -108,6 +110,7 @@ export function lensPower(list: readonly LensDevice[]): LensPower {
       load.strobes.push(device);
       const i = load.outputAmps.indexOf(Math.min(...load.outputAmps));
       load.outputAmps[i] = (load.outputAmps[i] ?? 0) + amps;
+      load.outputOf.set(device.id, i + 1);
     }
     mutable.totalA = load.totalA + amps;
   };
@@ -153,4 +156,97 @@ export const OHMS_PER_KFT: Readonly<Record<number, number>> = { 14: 2.53, 16: 4.
 /** Volts lost on a two-wire run: I x 2 x L x R. */
 export function voltageDrop(amps: number, feet: number, gauge: number): number {
   return (amps * 2 * feet * (OHMS_PER_KFT[gauge] ?? OHMS_PER_KFT[18]!)) / 1000;
+}
+
+/**
+ * One expansion count for the whole job (ruling 2026-10-03, decisions audit 3
+ * C6): the checker, the LENS schedule, the riser and the wall layout all read
+ * this. When the strobes pass what the supplies on the plan hold at 80%, Plot
+ * adds LENS expansions (EXP-f-01 on the head end's floor, after any EXP on the
+ * plan) until they fit. A head end whose Model says "No EXP" gets none, and
+ * the overload stays a must-fix.
+ */
+export type LensPlan = LensPower & {
+  /** Expansions Plot adds, in order: stand-ins with ids starting "virtual:". */
+  readonly added: readonly Device[];
+  /** False when a head end's Model says "No EXP". */
+  readonly autoAllowed: boolean;
+  /** The floor the cabinets sit on (the EXP tags carry it). */
+  readonly floor: number;
+};
+
+const MAX_AUTO_EXP = 20;
+
+export const isVirtual = (device: Device): boolean => device.id.startsWith("virtual:");
+
+/** "No EXP" (or "no expansion") in a head end's Model: the user wants no expansion added. */
+export const forbidsExp = (device: Device): boolean => /\bno[\s-]*(exp|expansions?)\b/i.test(deviceField(device, "model"));
+
+/** The LENS cabinets' floor: the head end's, else the floor with the most LENS Devices (lowest on a tie). */
+export function lensFloor(list: readonly LensDevice[]): number {
+  const head = list.find((x) => x.role === "headIp" || x.role === "head2");
+  if (head) return head.device.buildingFloor;
+  const counts = new Map<number, number>();
+  for (const x of list) counts.set(x.device.buildingFloor, (counts.get(x.device.buildingFloor) ?? 0) + 1);
+  return [...counts].sort((a, b) => b[1] - a[1] || a[0] - b[0])[0]?.[0] ?? 1;
+}
+
+/** True when a supply or one of its outputs is past its limit, or a strobe has no supply. */
+export function lensOver(power: LensPower): boolean {
+  return power.loads.some((l) => l.totalA > l.model.ratingA * 0.8 + 1e-9 || l.outputAmps.some((a) => a > l.model.outputA + 1e-9)) || power.orphans.length > 0;
+}
+
+/** A stand-in Device: a copy of a LENS Device with a new tag and no fields. */
+export function virtualDevice(like: Device, tag: string): Device {
+  return { ...like, id: `virtual:${tag}`, name: tag, fields: {} } as Device;
+}
+
+export function lensPlan(list: readonly LensDevice[], floorOverride?: number): LensPlan {
+  const floor = floorOverride ?? lensFloor(list);
+  const heads = list.filter((x) => x.role === "headIp" || x.role === "head2");
+  const autoAllowed = !heads.some((h) => forbidsExp(h.device));
+  const work: LensDevice[] = [...list];
+  let power = lensPower(work);
+  const added: Device[] = [];
+  const taken = new Set(list.map((x) => x.device.name.toUpperCase()));
+  let n = 1;
+  const nextTag = () => {
+    let tag = `EXP-${floor}-${String(n).padStart(2, "0")}`;
+    while (taken.has(tag.toUpperCase())) tag = `EXP-${floor}-${String(++n).padStart(2, "0")}`;
+    n++;
+    return tag;
+  };
+  const canGrow = heads.length > 0 && autoAllowed && list.some((x) => isStrobe(x.role));
+  while (canGrow && lensOver(power) && added.length < MAX_AUTO_EXP) {
+    const exp = virtualDevice(heads[0]!.device, nextTag());
+    const next = lensPower([...work, { device: exp, role: "exp" }]);
+    // An expansion nothing lands on fixes nothing (strobes pinned by Panel): stop.
+    if (!next.loads.find((l) => l.supply.device.id === exp.id)?.strobes.length) break;
+    work.push({ device: exp, role: "exp" });
+    added.push(exp);
+    power = next;
+  }
+  return { ...power, added, autoAllowed, floor };
+}
+
+/** Where a strobe's home run lands: the cabinet and its output, as the wall layout hangs them. */
+export type LensLanding = { readonly supply: string; readonly output: string };
+
+const landingCache = new WeakMap<object, Map<string, LensLanding>>();
+
+/** Each strobe's landing, from the one LENS plan; cached on the host's Device list. */
+export function lensLandings(list: () => readonly LensDevice[], key: object): Map<string, LensLanding> {
+  const hit = landingCache.get(key);
+  if (hit) return hit;
+  const plan = lensPlan(list());
+  const out = new Map<string, LensLanding>();
+  for (const load of plan.loads) {
+    const exp = load.supply.role === "exp";
+    for (const s of load.strobes) {
+      const n = load.outputOf.get(s.id) ?? 1;
+      out.set(s.id, { supply: load.supply.device.name, output: exp ? `ACM8 output ${n}` : load.supply.role === "head2" ? `Strobe circuit ${n === 1 ? "A" : "B"}` : `Strobe output ${n} (IP-1522LR relay, D-1384 fuse)` });
+    }
+  }
+  landingCache.set(key, out);
+  return out;
 }

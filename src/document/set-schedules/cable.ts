@@ -24,6 +24,8 @@ import type { CableRun as LinkRun } from "../links/types.ts";
 import { panelJob, type Landing, type PanelHost } from "../panel-layout/index.ts";
 import { panelTerminal } from "../panel-layout/terminals.ts";
 import { closetText, homeClosetOf, panelClosetOf, runClosetOf, runRoute, switchOf, switchText, amplifierOf } from "./where.ts";
+import { lensLandings } from "../systems/lens-power.ts";
+import { isStrobe, lensDevices, lensRole } from "../systems/lens-roles.ts";
 import { cableParts, cableTag as linkTag, deviceTypical, endText, runsOfDevice as linkRunsOf, wiringCablesOf, type ResolveHost } from "../links/resolve.ts";
 
 /**
@@ -106,6 +108,9 @@ const POWER_HOME = /power supply|\blps\b|power distribution/i;
  * the Typical's words (PoE Switch (By Others)).
  */
 function enclosureText(host: SetScheduleHost, device: Device, home: string | undefined): string {
+  // A LENS strobe lands on its cabinet, the head end or an expansion (decisions audit 3).
+  const lens = lensLanding(host, device);
+  if (lens) return lens.supply;
   const words = homeText(home);
   // An amplifier home: the amplifier in the Device's closet, then the zone words.
   if (/amplifier/i.test(words)) {
@@ -181,6 +186,8 @@ function linkedRows(host: SetScheduleHost, device: Device, base: Base, rule: str
 function terminationsText(host: SetScheduleHost, device: Device, code: string, cable: WiringCable | undefined): string {
   const own = cable ? homeTerminalsText(cable) : "";
   if (own) return own;
+  const lens = /^S1$/i.test(code) ? lensLanding(host, device) : null;
+  if (lens) return lens.output;
   const landing = landingOfDevice(host, device);
   const spec = landing?.door.wiring;
   const wired = spec?.cables.find((item) => item.home && !item.plugTo && item.code.toUpperCase() === code.toUpperCase());
@@ -191,6 +198,12 @@ function terminationsText(host: SetScheduleHost, device: Device, code: string, c
       return term ? [`${k.color}: ${term}`] : [];
     })
     .join(", ");
+}
+
+/** The LENS cabinet and output a strobe lands on, as the wall layout hangs it; null for anything else. */
+function lensLanding(host: SetScheduleHost, device: Device) {
+  if (!isStrobe(lensRole(host, device))) return null;
+  return lensLandings(() => lensDevices(host), host.devices).get(device.id) ?? null;
 }
 
 /** Where Section H lands the door this Device is on: its board, port and lock output. */

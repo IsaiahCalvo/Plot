@@ -1,7 +1,7 @@
 import type { Device } from "../device.ts";
 import { tagList, type SystemHost } from "./host.ts";
 import { isHead, lensDevices, type LensRole } from "./lens-roles.ts";
-import { lensPower } from "./lens-power.ts";
+import { lensPlan } from "./lens-power.ts";
 import type { RiserBox, RiserLink, SystemRiser } from "./riser-seed.ts";
 
 /**
@@ -24,8 +24,9 @@ export function lensRiser(host: SystemHost): SystemRiser {
   const lens2 = list.some((x) => x.role === "head2") && !list.some((x) => x.role === "headIp");
   const heads = list.filter((x) => isHead(x.role));
   const head = heads[0]?.device.name ?? "LENS";
-  const power = lensPower(list);
-  const exps = list.filter((x) => x.role === "exp");
+  // The same expansion count as the checker, schedule and wall layout: Plot's own EXPs are drawn too.
+  const power = lensPlan(list);
+  const exps = [...list.filter((x) => x.role === "exp"), ...power.added.map((device) => ({ device, role: "exp" as const }))];
   const boxes: RiserBox[] = [];
   const links: RiserLink[] = [];
   const buttons = fieldBoxes(list, lens2 ? ["ldbWired", "ldbIp"] : ["ldbIp", "ldbWired"], "Lockdown buttons", "ldb");

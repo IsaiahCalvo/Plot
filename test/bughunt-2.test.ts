@@ -125,7 +125,10 @@ describe("LENS checks agree with the rest of Plot", () => {
     expect(text).toBe(`${ldb.name} runs 310 ft of CAT6; CAT6 stops at 295 ft. Add a closer switch.`);
   });
   it("an overloaded output says its limit once, in plain words", () => {
-    const text = systemChecks(lensSchool(9, 0)).map((f) => f.text).find((t) => /output 1/.test(t)) ?? "";
+    // "No EXP" on the head end: Plot adds no expansion, so the overload stays (ruling 2026-10-03, audit 3 C6).
+    const school = lensSchool(9, 0);
+    const noExp = act(school, { type: "editScheduleField", deviceId: school.devices.find((d) => d.name === "LENS-1-01")!.id, field: "model" as never, value: "No EXP" });
+    const text = systemChecks(noExp).map((f) => f.text).find((t) => /output 1/.test(t)) ?? "";
     expect(text).toMatch(/^LENS-1-01 output 1 carries [\d.]+ A of strobes, over its 3 A limit \(IP-1522LR relay and D-1384 fuse\)\. Spread the strobes or add an expansion\.$/);
   });
 });

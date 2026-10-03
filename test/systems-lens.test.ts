@@ -63,10 +63,14 @@ describe("LENS job checks", () => {
     expect(texts(job([["block-ldb", 2]])).join("\n")).toMatch(/fail: Add a LENS head end: LDB-1-01 and LDB-1-02 reach no police call/);
   });
 
-  it("six strobes on one LENS IP head end overload its 4 A supply; an expansion fixes it", () => {
+  it("six strobes on one LENS IP head end: Plot adds the expansion as a note; with No EXP the overload is a must-fix", () => {
+    // Ruling 2026-10-03 (decisions audit 3 C6): Plot adds the EXP the power rules need, and says so.
     const one = texts(job([["block-lens-ip", 1], ["block-ldb", 3], ["block-st-i", 6], ["block-bb", 1]]));
-    expect(one.join("\n")).toMatch(/fail: LENS-1-01 carries 5\.7 A on its 4 A Altronix AL400ULXB2 \(143%\)\. Add a LENS expansion/);
-    expect(one.join("\n")).not.toMatch(/estimate/);
+    expect(one.join("\n")).toMatch(/info: Plot adds EXP-1-01 beside LENS-1-01 for 4 strobes/);
+    expect(one.filter((t) => t.startsWith("fail"))).toEqual([]);
+    const forbid = texts(field(job([["block-lens-ip", 1], ["block-ldb", 3], ["block-st-i", 6], ["block-bb", 1]]), "LENS-1-01", "model", "LENS IP, No EXP"));
+    expect(forbid.join("\n")).toMatch(/fail: LENS-1-01 carries 5\.7 A on its 4 A Altronix AL400ULXB2 \(143%\)\. Move strobes off it, or take "No EXP" out of its Model/);
+    expect(forbid.join("\n")).not.toMatch(/estimate/);
     const two = lensChecks(job([["block-lens-ip", 1], ["block-exp", 1], ["block-ldb", 3], ["block-st-i", 6], ["block-bb", 1]]));
     expect(two.filter((f) => f.level === "fail").map((f) => f.text)).toEqual([]);
   });
@@ -82,7 +86,9 @@ describe("LENS job checks", () => {
     expect(loads(12).find((l) => l.supply.role === "exp")!.strobes).toHaveLength(10);
     const all = texts(job([["block-lens-ip", 1], ["block-exp", 1], ["block-ldb", 3], ["block-st-e", 6], ["block-bb", 1]])).join("\n");
     expect(all).not.toMatch(/battery/);
-    expect(texts(job([["block-lens-ip", 1], ["block-ldb", 1], ["block-st-e", 3], ["block-bb", 1]])).join("\n")).toMatch(/warn: LENS-1-01 carries 3\.3 A .*\(83%\)\. Keep it at 80% or less/);
+    const three = job([["block-lens-ip", 1], ["block-ldb", 1], ["block-st-e", 3], ["block-bb", 1]]);
+    expect(texts(three).join("\n")).toMatch(/info: Plot adds EXP-1-01 beside LENS-1-01 for 1 strobe/);
+    expect(texts(field(three, "LENS-1-01", "model", "No EXP")).join("\n")).toMatch(/warn: LENS-1-01 carries 3\.3 A .*\(83%\)\. Keep it at 80% or less/);
   });
 
   it("lands a strobe on the supply its Panel names, and calls a strobe-to-strobe Panel a daisy chain", () => {

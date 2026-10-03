@@ -1,7 +1,7 @@
 import { deviceField, type Device } from "../device.ts";
 import { cableCodesOf, finding, fmt, gaugeOf, runLengths, tagList, type SystemFinding, type SystemHost } from "./host.ts";
 import { isButton, isHead, isStrobe, lensDevices, strobeProduct, type LensDevice } from "./lens-roles.ts";
-import { batteryNeedAh, lensPower, voltageDrop, type SupplyLoad } from "./lens-power.ts";
+import { batteryNeedAh, isVirtual, lensPlan, voltageDrop, type LensPlan, type SupplyLoad } from "./lens-power.ts";
 import { lensWiringFindings } from "./lens-wiring-check.ts";
 import { ETHERNET_MAX_RUN_FT } from "../max-run.ts";
 
@@ -24,11 +24,12 @@ export function lensChecks(host: SystemHost): SystemFinding[] {
   const buttons = list.filter((x) => isButton(x.role)).map((x) => x.device);
   const strobes = list.filter((x) => isStrobe(x.role)).map((x) => x.device);
   policePath(out, heads, buttons);
-  const power = lensPower(list);
+  const power = lensPlan(list);
+  autoExpNote(out, power);
   if (power.orphans.length) out.push(finding(L, "fail", "no-supply", `Add a LENS head end: ${tagList(power.orphans)} ${power.orphans.length === 1 ? "has" : "have"} no supply to land on.`, power.orphans));
   if (power.chained.length) out.push(finding(L, "fail", "daisy", `Give ${tagList(power.chained)} ${power.chained.length === 1 ? "its own home run" : "their own home runs"}: EDC never daisy-chains strobes. Set Panel to a head end or expansion.`, power.chained));
   if (power.unknown.length) out.push(finding(L, "warn", "panel", `Check the Panel on ${tagList(power.unknown)}: it names no LENS head end or expansion, so Plot lands ${power.unknown.length === 1 ? "it" : "them"} where there is room.`, power.unknown));
-  for (const load of power.loads) supplyChecks(out, load, power.loads.some((l) => l.supply.role === "exp"));
+  for (const load of power.loads) supplyChecks(out, load, power);
   strobeRuns(out, host, strobes);
   for (const s of strobes) {
     const model = deviceField(s, "model");
@@ -60,23 +61,38 @@ function policePath(out: SystemFinding[], heads: readonly LensDevice[], buttons:
   }
 }
 
-function supplyChecks(out: SystemFinding[], load: SupplyLoad, hasExp: boolean): void {
+/** Expansions Plot adds are a note, not a must-fix (ruling 2026-10-03, decisions audit 3 C6). */
+function autoExpNote(out: SystemFinding[], power: LensPlan): void {
+  if (!power.added.length) return;
+  const head = power.loads.find((l) => l.supply.role !== "exp")?.supply.device;
+  const ids = new Set(power.added.map((d) => d.id));
+  const strobes = power.loads.filter((l) => ids.has(l.supply.device.id)).flatMap((l) => l.strobes);
+  const tags = tagList(power.added);
+  const one = power.added.length === 1;
+  out.push(finding(L, "info", "auto-exp", `Plot adds ${tags} beside ${head?.name ?? "the head end"} for ${strobes.length} ${strobes.length === 1 ? "strobe" : "strobes"}: the head end holds only so many at 80%. To place ${one ? "it" : "them"} yourself, put an EXP on the plan.`, [...(head ? [head] : []), ...strobes]));
+}
+
+function supplyChecks(out: SystemFinding[], load: SupplyLoad, power: LensPlan): void {
   const { model, supply } = load;
   const tag = supply.device.name;
+  const hasExp = power.loads.some((l) => l.supply.role === "exp");
+  const real = (list: readonly Device[]) => list.filter((d) => !isVirtual(d));
   const pct = (load.totalA / model.ratingA) * 100;
   const guess = [...model.base.filter((b) => b.estimate).map((b) => b.estimate!), ...(load.strobes.some((s) => strobeProduct(s).estimate) ? [strobeProduct(load.strobes.find((s) => strobeProduct(s).estimate)!).estimate!] : [])];
   const est = guess.length ? ` (${guess.join("; ")}.)` : "";
-  const fix = supply.role === "exp" || hasExp ? "Move strobes to another expansion" : "Add a LENS expansion (EXP) for the extra strobes";
+  const fix = !power.autoAllowed && !hasExp
+    ? "Move strobes off it, or take \"No EXP\" out of its Model so Plot adds an expansion"
+    : supply.role === "exp" || hasExp ? "Move strobes to another expansion" : "Add a LENS expansion (EXP) for the extra strobes";
   const words = `${tag} carries ${fmt(load.totalA)} A on its ${fmt(model.ratingA, 0)} A ${model.psu} (${fmt(pct, 0)}%).`;
-  if (pct > 100) out.push(finding(L, "fail", "psu", `${words} ${fix}.${est}`, [supply.device, ...load.strobes]));
-  else if (pct > 80) out.push(finding(L, "warn", "psu", `${words} Keep it at 80% or less: ${fix.toLowerCase()}.${est}`, [supply.device, ...load.strobes]));
+  if (pct > 100) out.push(finding(L, "fail", "psu", `${words} ${fix}.${est}`, real([supply.device, ...load.strobes])));
+  else if (pct > 80) out.push(finding(L, "warn", "psu", `${words} Keep it at 80% or less: ${fix[0]!.toLowerCase()}${fix.slice(1)}.${est}`, real([supply.device, ...load.strobes])));
   load.outputAmps.forEach((amps, i) => {
-    if (amps > model.outputA) out.push(finding(L, "fail", `output${i + 1}`, `${tag} output ${i + 1} carries ${fmt(amps)} A of strobes, over its ${fmt(model.outputA)} A limit (${model.outputWords}). Spread the strobes or add an expansion.`, [supply.device]));
+    if (amps > model.outputA) out.push(finding(L, "fail", `output${i + 1}`, `${tag} output ${i + 1} carries ${fmt(amps)} A of strobes, over its ${fmt(model.outputA)} A limit (${model.outputWords}). Spread the strobes or add an expansion.`, real([supply.device])));
   });
-  if (supply.role === "head2" && load.strobes.length > 14) out.push(finding(L, "warn", "positions", `${tag} has ${load.strobes.length} strobes; the punch block holds 7 per circuit (14). Put the rest on a LENS Exp-2.`, [supply.device]));
+  if (supply.role === "head2" && load.strobes.length > 14) out.push(finding(L, "warn", "positions", `${tag} has ${load.strobes.length} strobes; the punch block holds 7 per circuit (14). Put the rest on a LENS Exp-2.`, real([supply.device])));
   if (model.batteryAh > 0) {
     const need = batteryNeedAh(load.baseA, load.totalA);
-    if (need > model.batteryAh) out.push(finding(L, "warn", "battery", `${tag} needs a ${fmt(need)} Ah battery for 4 hours standby and 15 minutes of strobes; the cabinet holds ${model.batteryAh} Ah. Use a bigger battery or move strobes.${est}`, [supply.device]));
+    if (need > model.batteryAh) out.push(finding(L, "warn", "battery", `${tag} needs a ${fmt(need)} Ah battery for 4 hours standby and 15 minutes of strobes; the cabinet holds ${model.batteryAh} Ah. Use a bigger battery or move strobes.${est}`, real([supply.device])));
   }
 }
 
