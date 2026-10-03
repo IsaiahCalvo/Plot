@@ -112,11 +112,16 @@ export function typedVerkadaBoard(model: string): Board | null {
   return VERKADA_BOARDS.find((b) => new RegExp(`\\b${b.model.slice(0, 2)}[\\s-]?${b.model.slice(2)}\\b`).test(m)) ?? null;
 }
 
-function verkadaBoards(model: string, count: number, intercoms: number): { boards: Board[]; fixed: boolean } {
+/**
+ * Plot's Verkada pick when the Model is blank. A typed Model always wins. When the doors include a PIM (a C2
+ * door or an M4 gateway), the AC43 (no wireless locks) gives way to the AC42, which takes up to four PIMs on
+ * Door 1 and three wired doors (ruling 2026-10-03, made by Claude, Isaiah may overrule).
+ */
+function verkadaBoards(model: string, count: number, intercoms: number, pims = false): { boards: Board[]; fixed: boolean } {
   if (count === 0 && intercoms > 0) return { boards: [], fixed: false };
   const typed = typedVerkadaBoard(model);
   if (typed) return { boards: [typed], fixed: true };
-  const byModel = { AC12: VERKADA_AC12, AC42: VERKADA_AC42, AC43: VERKADA_AC43, AC62: VERKADA_AC62 };
+  const byModel = { AC12: VERKADA_AC12, AC42: VERKADA_AC42, AC43: pims ? VERKADA_AC42 : VERKADA_AC43, AC62: VERKADA_AC62 };
   return { boards: verkadaControllers(count).map((m) => byModel[m]), fixed: false };
 }
 
@@ -210,7 +215,7 @@ export function buildPanel(panel: JobPanel, given: readonly JobDoor[], wireless:
   const lsp = (family === "mercury" || family === "amag") && lifeSafetyPower(panel.model);
   const enclosure = family === "verkada" ? null : amag ? amag.cabinet : family === "ipro" || lsp ? LSP_E8M : family === "lens" ? LENS_CABINET : ALTRONIX_TROVE;
   const access = family !== "lens";
-  const chosen = family === "verkada" ? verkadaBoards(panel.model, doors.length, intercoms.length) : { boards: amag ? amag.boards : access ? mercuryBoards(family, doors.length) : [], fixed: false };
+  const chosen = family === "verkada" ? verkadaBoards(panel.model, doors.length, intercoms.length, doors.some((door) => door.gateway || hasPim(door.wiring))) : { boards: amag ? amag.boards : access ? mercuryBoards(family, doors.length) : [], fixed: false };
   const boards = place(chosen.boards, enclosure);
   const dry = access ? doors.filter((door) => hasDryLock(door, family)) : [];
   const power = supplies(family, panel.tag, dry.length, amag?.cabinet ?? null, lsp);

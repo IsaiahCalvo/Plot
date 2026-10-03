@@ -509,6 +509,20 @@ export function nameTheStep(label: string, action: PlotAction, before: PlotDocum
     if (edit.op === "zoneName") return edit.name.trim() ? `Rename Zone: ${edit.name.trim()}` : "Rename Zone";
     return "Change Wall";
   }
+  // Bughunt 7: `plot device delete` and `sheet delete` read "Delete Device" and "Delete Sheet" alike.
+  if (action.type === "deleteDevice") {
+    const device = before.devices.find((item) => item.id === action.deviceId);
+    return device ? `Delete ${device.name}` : label;
+  }
+  if (action.type === "setHomeCloset") {
+    const names = before.devices.filter((item) => action.deviceIds.includes(item.id)).map((item) => item.name);
+    const closet = action.closetId ? (before.closets ?? []).find((item) => item.id === action.closetId)?.name : null;
+    if (names.length !== 1 || (action.closetId && !closet)) return label;
+    return closet ? `Send ${names[0]} to ${closet}` : `Send ${names[0]} back to its floor's closet`;
+  }
+  if (action.type === "deleteSheet") {
+    return allSheets(before).some((sheet) => sheet.id === action.sheetId) ? `${label} ${drawingNumber(action.sheetId)}` : label;
+  }
   if (action.type === "createSheet") {
     const had = new Set(allSheets(before).map((sheet) => sheet.id));
     const made = allSheets(next).filter((sheet) => !had.has(sheet.id));

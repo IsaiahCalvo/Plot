@@ -231,7 +231,8 @@ import { aimRadioPair, withDeviceRange } from "./range-actions.ts";
 import { normalRotation, parseTagAt } from "./device.ts";
 import { parseTypicals } from "./typicals-parse.ts";
 import { readyBlockDefault } from "./block-defaults.ts";
-import { adoptSwitchDevices, autoLandNew } from "./land-all.ts";
+import { adoptSwitchDevices, autoLandNew, rehomeLanded } from "./land-all.ts";
+import { withAmpZoneLines } from "./systems/paging-zones.ts";
 import { closetSpotPt, closetSpotsInStep, drawClosetSpot, withoutShape } from "./closet-spot.ts";
 import {
   applyTypicalAction,
@@ -1683,7 +1684,7 @@ function runsInStep(before: PlotDocument, after: PlotDocument): PlotDocument {
   const changed = linksStep(after, before.devices);
   const stepped = Object.keys(changed).length === 0 ? after : { ...after, ...changed };
   // A new camera or access point lands on its closet's switch by itself (land-all.ts), then its patch text reads back.
-  const landed = adoptSwitchDevices(autoLandNew(before, stepped));
+  const landed = adoptSwitchDevices(autoLandNew(before, rehomeLanded(before, stepped)));
   return landed === stepped ? stepped : { ...landed, ...linksStep(landed, landed.devices) };
 }
 
@@ -1742,9 +1743,28 @@ function pathwaysInStep(before: PlotDocument, after: PlotDocument): PlotDocument
  * until he sets one by hand, in the same step as whatever changed them
  * (device-links.ts): a new Device, a new Block default, a Typical's new cable.
  */
+/**
+ * The Block and Typical sync, then an amplifier's 70 V lines follow its Zone field (paging-zones.ts). A Device
+ * whose links come back the same keeps its object, so a step that changes nothing changes no Device.
+ */
+function syncDeviceCables(host: PlotDocument): readonly Device[] {
+  const synced = syncAllDeviceLinks(host);
+  const zoned = withAmpZoneLines({ ...host, devices: synced });
+  if (zoned === host.devices) return host.devices;
+  const same = (a: Device, b: Device): boolean => a === b || (JSON.stringify(a.cable ?? null) === JSON.stringify(b.cable ?? null) && JSON.stringify(a.typical ?? null) === JSON.stringify(b.typical ?? null));
+  let changed = false;
+  const devices = zoned.map((device, index) => {
+    const was = host.devices[index]!;
+    if (same(device, was)) return was;
+    changed = true;
+    return device;
+  });
+  return changed ? devices : host.devices;
+}
+
 function linksInStep(before: PlotDocument, after: PlotDocument): PlotDocument {
   if (after === before || (after.devices === before.devices && after.typicals === before.typicals && after.stencil === before.stencil)) return after;
-  const devices = syncAllDeviceLinks(after);
+  const devices = syncDeviceCables(after);
   return devices === after.devices ? after : { ...after, devices };
 }
 
@@ -3198,7 +3218,7 @@ export function parsePlot(text: string): PlotDocument {
       }
     })(),
   };
-  const linked = syncAllDeviceLinks(parsed);
+  const linked = syncDeviceCables(parsed);
   if (linked !== parsed.devices) (parsed as { devices: readonly Device[] }).devices = linked;
   // Closets, equipment and cable runs: a PLT from before has none, so its patch text builds them.
   let links;

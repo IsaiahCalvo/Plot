@@ -1,5 +1,6 @@
 import { deviceField, type Device } from "../device.ts";
 import type { PartSpec } from "../typical-gen/types.ts";
+import { cableTypeByCode } from "../cable-types.ts";
 import { cableCodesOf, gaugeOf, runLengths, seriesPrefix, typicalOfDevice, type SystemHost } from "./host.ts";
 import { maxRunFt } from "./paging-products.ts";
 import { SYSTEM_PRODUCTS, type SystemProduct } from "./products.ts";
@@ -77,6 +78,36 @@ export function ampProduct(device: Device): SystemProduct | undefined {
   const model = deviceField(device, "model");
   const id = /4120/.test(model) ? "nq-a4120" : /4300/.test(model) ? "nq-a4300" : /TPU-?100/i.test(model) ? "tpu100b" : /TPU-?60/i.test(model) ? "tpu60b" : "nq-a4060";
   return SYSTEM_PRODUCTS.get(id);
+}
+
+/** The zones an amplifier's Zone field lists, in channel order: "1, 2" is ["1", "2"]. */
+export function ampZones(device: Device): string[] {
+  return deviceField(device, "zone").split(/[,;]/).map((z) => z.trim()).filter(Boolean);
+}
+
+/**
+ * An amplifier runs one 70 V line per zone its Zone field lists (bughunt 7): "1, 2" is two U1 runs, so the
+ * cable schedule, the labels and the parts list count both. Never more lines than its Typical has channels
+ * (V18: two), never fewer than one. A cable he set by hand stays his. It is part of the cable that follows
+ * the Typical, so it runs in the same step as that sync and when a saved job opens: an older job's two-zone
+ * amplifier gets its second line on open. Same array back when nothing changes.
+ */
+export function withAmpZoneLines(host: Pick<SystemHost, "stencil" | "typicals" | "cableTypes" | "devices">): readonly Device[] {
+  const line = cableTypeByCode(host.cableTypes, "U1");
+  if (!line) return host.devices;
+  let changed = false;
+  const devices = host.devices.map((device) => {
+    const cable = device.cable;
+    if (!cable || cable.override || cable.kind !== "list" || !isAmplifier(host, device)) return device;
+    const item = cable.items.find((one) => one.cableTypeId === line.id);
+    if (!item) return device;
+    const channels = typicalOfDevice(host, device)?.wiring?.cables.filter((c) => c.code.toUpperCase() === "U1").length ?? 0;
+    const want = Math.max(1, Math.min(ampZones(device).length, channels || Infinity));
+    if (item.count === want) return device;
+    changed = true;
+    return { ...device, cable: { ...cable, items: cable.items.map((one) => (one === item ? { ...one, count: want } : one)) } };
+  });
+  return changed ? devices : host.devices;
 }
 
 export function pagingZones(host: SystemHost): Zone[] {

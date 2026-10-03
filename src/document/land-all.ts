@@ -244,3 +244,57 @@ function untieGoneSwitches<H extends LandHost>(host: H): H {
   });
   return { ...host, equipment };
 }
+
+/** Land `runs` on a closet's switch from its next free ports, as Land all does; the same host when it has none. */
+function landOnCloset<H extends LandHost>(host: H, closet: Closet, runs: readonly CableRun[]): H {
+  const sw = closetSwitch(host, closet);
+  if (!sw) return host;
+  const known = sw.kind === "equipment" ? sw.equipment : null;
+  const ports = freePorts(host, known, runs.length);
+  if (ports.length === 0) return host;
+  const target = known ?? { id: `eq:${sw.kind === "device" ? sw.device.id : closet.id}:switch`, kind: "switch" as const, name: sw.name, closetId: closet.id, ...(sw.kind === "device" ? { deviceId: sw.device.id } : {}) };
+  const equipment = known ? equipmentOf(host) : [...equipmentOf(host), target];
+  const ends = new Map(ports.map((port, index) => [runs[index]!.id, port]));
+  const cableRuns = runsOf(host).map((run) => (ends.has(run.id) ? { ...run, b: { kind: "port" as const, equipmentId: target.id, port: ends.get(run.id)! } } : run));
+  return { ...host, equipment, cableRuns };
+}
+
+/**
+ * A Device sent to another closet takes its data cable with it (bughunt 7): the cable comes off the old
+ * closet's switch and lands on the new closet's switch, on the next free port, as Land all lands it, in the
+ * same step. When the new closet has no switch yet, the cable comes off the old switch and waits, so the new
+ * closet's card offers Land all. Amplifiers stay on the paging head end's switch, and switches and panels
+ * are not field cables. The same host back when nothing moves.
+ */
+type RehomeHost = LandHost & Partial<Pick<PlotDocument, "closetFloorRules">>;
+
+export function rehomeLanded<H extends RehomeHost>(before: RehomeHost, after: H): H {
+  if (closetsOf(after).length < 2 || (after.devices === before.devices && after.closets === before.closets && after.closetFloorRules === before.closetFloorRules)) return after;
+  const was = new Map(before.devices.map((device) => [device.id, device]));
+  const moved = new Map<string, { from: string; to: Closet }>();
+  for (const device of after.devices) {
+    const old = was.get(device.id);
+    if (!old || ["switch", "acp"].includes(figureOf(after, device)) || pagingHeadFor(after, device)) continue;
+    const from = homeClosetOf(before, old)?.closet.id;
+    const to = homeClosetOf(after, device)?.closet;
+    if (from && to && from !== to.id) moved.set(device.id, { from, to });
+  }
+  if (moved.size === 0) return after;
+  const equipment = new Map(equipmentOf(after).map((item) => [item.id, item]));
+  const byCloset = new Map<string, { closet: Closet; runs: CableRun[] }>();
+  for (const run of runsOf(after)) {
+    if (run.cord || run.a.kind !== "device" || run.b.kind !== "port" || !isDataRun(after, run)) continue;
+    const move = moved.get(run.a.deviceId);
+    const on = equipment.get(run.b.equipmentId);
+    if (!move || !on || on.kind !== "switch" || on.closetId !== move.from) continue;
+    const group = byCloset.get(move.to.id) ?? { closet: move.to, runs: [] };
+    group.runs.push(run);
+    byCloset.set(move.to.id, group);
+  }
+  if (byCloset.size === 0) return after;
+  // Off the old switch first, so the ports they free count as free.
+  const leaving = new Set([...byCloset.values()].flatMap((group) => group.runs.map((run) => run.id)));
+  let host: H = { ...after, cableRuns: runsOf(after).map((run) => (leaving.has(run.id) ? { ...run, b: { kind: "open" as const } } : run)) };
+  for (const { closet, runs } of byCloset.values()) host = landOnCloset(host, closet, runs);
+  return host;
+}

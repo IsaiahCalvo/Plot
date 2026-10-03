@@ -6,7 +6,7 @@ Walked: an AC42 with two wired doors, five C2 doors and an M4 gateway (H02, the 
 
 Scripts: `scripts/bughunt-7-panel.mjs` (Model field, Lands on), `scripts/bughunt-7-flow.mjs` (panel drag, blank job, undo after each step, phone). Pictures in `bughunt-7/`. Tests: `test/bughunt-7.test.ts` (10).
 
-**Count:** 14 findings: 9 fixed, 5 left with a recommendation.
+**Count:** 14 findings: 9 fixed in the hunt; the 5 left were fixed after it (below, tests in `test/bughunt-7-left.test.ts`).
 
 ## Fixed
 
@@ -50,13 +50,22 @@ Scripts: `scripts/bughunt-7-panel.mjs` (Model field, Lands on), `scripts/bughunt
 - Was: AMP-1-01 stayed on SW-MDF while AMP-1-02 went to PA-1-01 port 7: two amplifiers on two switches, against the ruling that every amplifier lands on the head end's TL-SG1016PE.
 - Now: Land all moves an amplifier on another switch to the head end's switch, Port 7 up, in the same step, and frees its old port (`ampsOffHead` in `land-all.ts`). Undo puts it back.
 
-## Left, with a recommendation
+## Left, with a recommendation (all five fixed 2026-10-03)
 
 1. **A two-zone amplifier gets one 70 V row.** AMP-1-01 on zones "1, 2" prints the zone 1 line only; its Device carries one U1 run. Recommend: an amplifier gets one U1 run per zone its Zone field lists (channel order), so the cable schedule, labels and parts list count both lines. It changes the runs the Device makes, so it needs care with saved jobs.
+   - **Fixed:** an amplifier's U1 count follows its Zone field (`withAmpZoneLines` in `systems/paging-zones.ts`, run with the Typical cable sync in `model.ts`), so "1, 2" gives lines to Zone 1 and Zone 2 Speakers. Undo takes it back with the Zone edit; a job saved with one line gets its second when it opens; a cable typed by hand stays.
 2. **A Device moved to another closet keeps its port on the old closet's switch.** Place a camera (it lands on SW-1-02 in the MDF), then set its closet to IDF 1: it stays on SW-1-02 and Issue says "Wrong closet: C-1-01 belongs to IDF 1, but its cable lands on SW-1-02 in MDF." The warning is clear. Recommend: setting a home closet takes a data cable off another closet's switch and lands it on the new closet's switch when it has one, in the same undo step.
+   - **Fixed:** `rehomeLanded` in `land-all.ts` moves the cable to the new closet's switch, next free port, in the same step; with no switch there it comes off the old one and waits for Land all. History names the step "Send C-1-01 to IDF 1".
 3. **Plot's own Verkada pick refuses a C2 door.** With a blank Model, one C2 door and one wired door, Plot picks an AC43 and then warns "No wireless locks on the AC43 ... Land the PIM on a Verkada AC12 (Reader 1) or AC42 (Door 1)". Recommend: when a Verkada panel's doors include a PIM, Plot picks an AC42 (up to four PIMs and three wired doors) instead of an AC43. Needs a ruling, since the AC43 is the stock pick.
+   - **Fixed:** with a blank Model and a PIM door, Plot picks the AC42 instead of the AC43 (`verkadaBoards` in `panel-layout/build.ts`); a typed Model is never changed. Ruling dated 2026-10-03 in `typicals-decisions.md`, made by Claude, Isaiah may overrule.
 4. **"Door 1 A, chained" reads badly in a comma list.** In the cable schedule's Terminations it reads "White: Door 1 A, chained, Green: Door 1 B, chained, ...". The words are the 2026-10-03 ruling's, so I left them. Recommend: "Door 1 A (chained)".
+   - **Fixed:** "Door 1 A (chained)" (`panel-layout/terminals.ts`) on the H Sheets, the cable schedule and the right panel; a dated amendment in `typicals-decisions.md`.
 5. **Undo names.** `plot device delete` and `sheet delete` save the step as "Delete Device" and "Delete Sheet" without the tag or number, so History reads alike for each. Recommend "Delete Device C-1-03", "Delete Sheet C01".
+   - **Fixed:** "Delete C-1-01" and "Delete Sheet B02" (`nameTheStep` in `document/history.ts`).
+
+## The five left, checked (2026-10-03)
+- `plot` on a throwaway jobs root: two closets with a Switch Device each, two cameras, a blank-Model ACP with two C2 doors and an A6 door, a head end, AMP on zones "1, 2", two speakers. The cable schedule reads ZN-01-01 "Zone 1 Speakers" and ZN-01-02 "Zone 2 Speakers" from AMP-1-01; C-1-02 sent to IDF 1 reads "SW-1-02 port 1"; PIM-01-02 reads "White: Door 1 A (chained), Green: Door 1 B (chained)". Issued (15 pages): H02 at `pdftoppm -r 100` draws one AC42 with both C2 doors on Door 1 and no wireless-lock warning; Issue gives no "Wrong closet".
+- The desk at 1440 x 900 (`scripts/bughunt-7-left.mjs`, that job as the site's seed): Send to IDF 1 in the Closets pane moves C-1-01 from SW-1-01 port 1 to SW-1-02 port 1, the undo button says "Undo Send C-1-01 to IDF 1", one Ctrl Z puts it back, redo moves it again; the ACP's Builds reads "Verkada, AC42"; CR-1-02 reads "Door 1 (PIM 2 on its chain)"; deleting SPK-1-02 gives "Undo Delete SPK-1-02". No console errors.
 
 ## Checked and fine
 - PIM chain: wired doors take Doors 2 and 3, five C2 doors and a gateway all print Door 1, the chained ones "chained" with their own supply; the fifth and sixth warn once; moving two to ACP-1-02 clears the warning and lands them on its Door 1; delete, undo, redo keep the chain in order.
