@@ -24,6 +24,7 @@ import {
   type PickItem,
 } from "../src/document/select.ts";
 import { makePng } from "./underlay-fixtures.ts";
+import { withoutDefaultNotes } from "./bare-sheet.ts";
 
 const temps: string[] = [];
 
@@ -270,7 +271,7 @@ describe("Resize", () => {
     document = drop(document, "block-c", 8, 4);
     document = drop(document, "block-d", 12, 4);
     document = placeUnderlay(document);
-    document = applyAction({ document, action: { type: "addNotes", sheetId: "B1" } });
+    document = applyAction({ document: withoutDefaultNotes(document), action: { type: "addNotes", sheetId: "B1" } });
     const before = findSheet(document, "B1")!;
     const underlay = before.viewport.underlay?.placement;
     document = applyAction({
@@ -292,7 +293,7 @@ describe("Resize", () => {
     let document = drop(withSheet(), "block-c", 4, 4);
     document = drop(document, "block-d", 8, 4);
     document = placeUnderlay(document);
-    document = applyAction({ document, action: { type: "addNotes", sheetId: "B1" } });
+    document = applyAction({ document: withoutDefaultNotes(document), action: { type: "addNotes", sheetId: "B1" } });
     const before = findSheet(document, "B1")!;
     const first = document.devices[0]!;
     const width = first.placement.kind === "placed" ? first.placement.widthIn : 0;
@@ -341,7 +342,7 @@ describe("Layers", () => {
 
   it("locks a Layer so those items cannot move or resize", () => {
     let document = drop(withSheet(), "block-c", 4, 4);
-    document = applyAction({ document, action: { type: "addNotes", sheetId: "B1" } });
+    document = applyAction({ document: withoutDefaultNotes(document), action: { type: "addNotes", sheetId: "B1" } });
     document = placeUnderlay(document);
     document = applyAction({
       document,

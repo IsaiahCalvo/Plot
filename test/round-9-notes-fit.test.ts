@@ -5,6 +5,7 @@ const notesContentHeightIn = (frame: Parameters<typeof contentAt>[0]) => content
 import { NOTES_FIT_MIN_IN } from "../src/document/notes-fit.ts";
 import { DEFAULT_NOTES_FRAME } from "../src/document/notes.ts";
 import { viewportBoxInches, type Sheet } from "../src/document/sheet.ts";
+import { DROP_DEFAULT_NOTES } from "./bare-sheet.ts";
 
 /**
  * Round 9, critique 8 leftover: the Notes frame stood 7.6 in tall for three
@@ -21,7 +22,7 @@ function apply(document: PlotDocument, ...actions: Action[]): PlotDocument {
 const sheetOf = (doc: PlotDocument): Sheet => doc.sections.flatMap((section) => section.sheets).find((sheet) => sheet.id === S)!;
 const frameOf = (doc: PlotDocument) => sheetOf(doc).notes!;
 const withNotes = (at?: { xIn: number; yIn: number; widthIn: number; heightIn: number }) =>
-  apply(createProject({ name: "Notes fit" }), { type: "createSheet", section: "B", buildingFloor: 1 }, { type: "addNotes", sheetId: S, ...(at ? { at } : {}) });
+  apply(createProject({ name: "Notes fit" }), { type: "createSheet", section: "B", buildingFloor: 1 }, DROP_DEFAULT_NOTES(S), { type: "addNotes", sheetId: S, ...(at ? { at } : {}) });
 const addNote = (text: string): Action => ({ type: "addNoteItem", sheetId: S, text });
 const insideArea = (doc: PlotDocument) => {
   const frame = frameOf(doc);

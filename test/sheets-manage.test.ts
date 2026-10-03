@@ -4,6 +4,7 @@ import { applyWithHistory, createHistory } from "../src/document/history.ts";
 import { drawingNumber, formatSheetInSet } from "../src/document/sheet.ts";
 import { sheetIdAfter } from "../src/document/sheet-actions.ts";
 import type { PlotAction, PlotDocument } from "../src/document/model.ts";
+import { DROP_DEFAULT_NOTES } from "./bare-sheet.ts";
 
 /**
  * Add, delete and reorder Sheets: one undo step each. The Drawing Number is
@@ -22,6 +23,7 @@ function threeFloors(): PlotDocument {
     { type: "createSheet", section: "B", name: "Level 3", buildingFloor: 3 },
     { type: "dropDevice", sheetId: "B2", blockId: "block-c", xIn: 5, yIn: 4 },
     { type: "dropDevice", sheetId: "B2", blockId: "block-c", xIn: 7, yIn: 4 },
+    DROP_DEFAULT_NOTES("B2"),
     { type: "addNotes", sheetId: "B2" },
     { type: "drawLine", sheetId: "B2", a: { xIn: 2, yIn: 2 }, b: { xIn: 6, yIn: 2 } },
   );

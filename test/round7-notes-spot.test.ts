@@ -3,6 +3,7 @@ import { applyAction, createProject } from "../src/document/index.ts";
 import { DEFAULT_NOTES_FRAME } from "../src/document/notes.ts";
 import { chooseNotesSpot, emptyOccupancy, markBusy, type Box } from "../src/document/notes-spot.ts";
 import { viewportBoxInches } from "../src/document/sheet.ts";
+import { withoutDefaultNotes } from "./bare-sheet.ts";
 
 /**
  * Critique 6: a new Notes frame landed on the building. It now goes in empty
@@ -87,7 +88,7 @@ describe("where a new Notes frame goes", () => {
 describe("addNotes with a found spot", () => {
   function sheetAfter(at?: Box) {
     let document = applyAction({ document: createProject({ name: "Spot" }), action: { type: "createSheet", section: "B", buildingFloor: 1 } });
-    document = applyAction({ document, action: { type: "addNotes", sheetId: "B1", ...(at ? { at } : {}) } });
+    document = applyAction({ document: withoutDefaultNotes(document), action: { type: "addNotes", sheetId: "B1", ...(at ? { at } : {}) } });
     return document.sections.flatMap((s) => s.sheets).find((s) => s.id === "B1")!;
   }
 
@@ -122,7 +123,7 @@ describe("addNotes with a found spot", () => {
     const grid = emptyOccupancy({ xIn: view.x + 0.25, yIn: view.y + 0.25, widthIn: view.w - 0.5, heightIn: view.h - 0.5 });
     const spot = chooseNotesSpot(grid);
     expect(spot.xIn + spot.widthIn).toBeLessThanOrEqual(view.x + view.w);
-    document = applyAction({ document, action: { type: "addNotes", sheetId: "B1", at: spot } });
+    document = applyAction({ document: withoutDefaultNotes(document), action: { type: "addNotes", sheetId: "B1", at: spot } });
     expect(document.sections.flatMap((s) => s.sheets)[0]!.notes!.xIn).toBeCloseTo(spot.xIn, 6);
   });
 });

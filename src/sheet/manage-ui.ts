@@ -207,6 +207,10 @@ function onClick(event: MouseEvent): void {
     send({ type: "editTitleBlockField", sheetId: sheet, edit: { field: "forRecord", value } }, value ? "For Record stamped" : "For Record taken off");
     return;
   }
+  if (sheet && event.target instanceof Element && event.target.closest("[data-nl-delete]")) {
+    deleteNotes(sheet);
+    return;
+  }
   const place = event.target instanceof Element ? event.target.closest<HTMLButtonElement>("[data-place-unplaced]") : null;
   if (place?.dataset.placeUnplaced && sheet) {
     placeUnplacedAtMiddle(sheet, place.dataset.placeUnplaced);

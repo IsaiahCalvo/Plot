@@ -72,6 +72,7 @@ export function renderNotesListHtml(input: {
         <button type="button" class="p-btn" data-nl-add>Add note</button>
         <button type="button" class="p-btn ${pending ? "is-on" : ""}" data-forward="[data-place-marker]" aria-pressed="${pending}">${pending ? `Marking note ${pendingNumber} · Esc stops` : pickedNumber ? `Place marker for note ${pickedNumber}` : "Place marker"}</button>
         <label class="p-check nl-puff"><input type="checkbox" data-pending-puff ${input.pendingMarkerPuff ? "checked" : ""} /><span>Puff</span></label>
+        <button type="button" class="p-btn" data-nl-delete title="Delete this Sheet's Notes frame and its Markers">Delete Notes frame</button>
       </div>
       ${retarget}
     </div>`;

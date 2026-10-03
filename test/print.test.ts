@@ -48,6 +48,7 @@ function ps1TypePt(document: ReturnType<typeof withIssuedSet>, rows: number): nu
   return patchingLayoutFor(sheet, rows, document.patchingTableStyle).typePt;
 }
 import { makePng } from "./underlay-fixtures.ts";
+import { withoutDefaultNotes } from "./bare-sheet.ts";
 
 const temps: string[] = [];
 
@@ -94,7 +95,7 @@ function withFloorSheet() {
     document,
     action: { type: "dropDevice", sheetId: "B1", blockId: "block-c", xIn: 6, yIn: 5 },
   });
-  document = applyAction({ document, action: { type: "addNotes", sheetId: "B1" } });
+  document = applyAction({ document: withoutDefaultNotes(document), action: { type: "addNotes", sheetId: "B1" } });
   document = applyAction({
     document,
     action: { type: "addNoteItem", sheetId: "B1", text: "Mount the camera on the lobby soffit" },

@@ -20,6 +20,7 @@ import {
   SYSTEMS_HEIGHT_IN,
   TITLE_STRIP_BOXES,
 } from "../src/sheet/title-block-layout.ts";
+import { withoutDefaultNotes } from "./bare-sheet.ts";
 
 const blank = { number: "", date: "", description: "", by: "" };
 const VALUES: TitleBlockPrintValues = {
@@ -179,7 +180,7 @@ describe("Device tags, Notes and Markers print like the screen", () => {
       document: createProject({ name: "Notes Print" }),
       action: { type: "createSheet", section: "B", name: "Level 1", buildingFloor: 1 },
     });
-    doc = applyAction({ document: doc, action: { type: "addNotes", sheetId: "B1" } });
+    doc = applyAction({ document: withoutDefaultNotes(doc), action: { type: "addNotes", sheetId: "B1" } });
     doc = applyAction({ document: doc, action: { type: "addNoteItem", sheetId: "B1", text: "Verify mounting height." } });
     const sheet = doc.sections.flatMap((s) => s.sheets).find((s) => s.id === "B1")!;
     const noteId = sheet.notes!.notes[0]!.id;

@@ -76,6 +76,8 @@ async function openSheetWithNotes(page: Page): Promise<void> {
   await page.click("#create");
   await page.waitForSelector("[data-desk='sheet']");
   await page.click('[aria-label="Notes"] >> visible=true');
+  // A new floor plan starts with the general notes: delete them, as he would, for a fresh list.
+  await page.click("[data-nl-delete]");
   await page.click('button:has-text("Place Notes frame")');
   await page.waitForSelector(".left-panel [data-nl-text]");
 }

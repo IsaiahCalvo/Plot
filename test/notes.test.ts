@@ -14,6 +14,7 @@ import {
   savePlot,
 } from "../src/document/index.ts";
 import { makePng } from "./underlay-fixtures.ts";
+import { withoutDefaultNotes } from "./bare-sheet.ts";
 
 const temps: string[] = [];
 
@@ -37,7 +38,7 @@ function withSheet() {
 }
 
 function addNotes(document: ReturnType<typeof createProject>) {
-  return applyAction({ document, action: { type: "addNotes", sheetId: "B1" } });
+  return applyAction({ document: withoutDefaultNotes(document), action: { type: "addNotes", sheetId: "B1" } });
 }
 
 function sheetOf(document: ReturnType<typeof createProject>) {

@@ -3,6 +3,7 @@ import { applyAction, createProject, encodeUnderlayBytes, type PlotAction, type 
 import { createHistory, historyLabel } from "../src/document/history.ts";
 import { boxInside, frameOf, markerBox } from "../src/document/frame-hold.ts";
 import { makePng } from "./underlay-fixtures.ts";
+import { DROP_DEFAULT_NOTES } from "./bare-sheet.ts";
 
 function run(document: PlotDocument, ...actions: PlotAction[]): PlotDocument {
   return actions.reduce((doc, action) => applyAction({ document: doc, action }), document);
@@ -51,7 +52,7 @@ describe("completeness: things come back off a Sheet in one undo step", () => {
   });
 
   it("deletes the Notes frame with its Markers, and undo brings both back", () => {
-    let doc = run(planSheet(), { type: "addNotes", sheetId: "B1" });
+    let doc = run(planSheet(), DROP_DEFAULT_NOTES(), { type: "addNotes", sheetId: "B1" });
     const noteId = sheet(doc).notes!.notes[0]!.id;
     doc = run(doc, { type: "addMarker", sheetId: "B1", noteId, xIn: 3, yIn: 3 }, { type: "addMarker", sheetId: "B1", noteId, xIn: 4, yIn: 3 });
     const { after, undone } = roundTrip(doc, { type: "removeNotes", sheetId: "B1" });
@@ -64,7 +65,7 @@ describe("completeness: things come back off a Sheet in one undo step", () => {
 
 describe("completeness: Markers move and duplicate", () => {
   it("moves one Marker by a delta, held whole inside the Viewport", () => {
-    let doc = run(planSheet(), { type: "addNotes", sheetId: "B1" });
+    let doc = run(planSheet(), DROP_DEFAULT_NOTES(), { type: "addNotes", sheetId: "B1" });
     const noteId = sheet(doc).notes!.notes[0]!.id;
     doc = run(doc, { type: "addMarker", sheetId: "B1", noteId, xIn: 3, yIn: 3, puff: true });
     const markerId = sheet(doc).markers[0]!.id;

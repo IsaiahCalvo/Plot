@@ -14,6 +14,7 @@ import {
   savePlot,
 } from "../src/document/index.ts";
 import { makePng } from "./underlay-fixtures.ts";
+import { withoutDefaultNotes } from "./bare-sheet.ts";
 
 const temps: string[] = [];
 
@@ -191,7 +192,7 @@ describe("Freehand curve", () => {
 describe("Cloud", () => {
   it("is a scalloped revision-cloud Shape, not a Marker or Note", () => {
     let document = applyAction({
-      document: withSheet(),
+      document: withoutDefaultNotes(withSheet()),
       action: { type: "addNotes", sheetId: "B1" },
     });
     const notesBefore = findSheet(document, "B1")!.notes!.notes.length;
@@ -218,7 +219,7 @@ describe("Cloud", () => {
 describe("Text box and Callout", () => {
   it("are Viewport Shapes and never become Notes", () => {
     let document = applyAction({
-      document: withSheet(),
+      document: withoutDefaultNotes(withSheet()),
       action: { type: "addNotes", sheetId: "B1" },
     });
     document = applyAction({
@@ -350,7 +351,7 @@ describe("Trim", () => {
 
   it("refuses a Device, a lone Shape, and does not touch title block, Notes, or Underlay", () => {
     let document = drop(placeUnderlay(withSheet()), "block-c", 10, 8);
-    document = applyAction({ document, action: { type: "addNotes", sheetId: "B1" } });
+    document = applyAction({ document: withoutDefaultNotes(document), action: { type: "addNotes", sheetId: "B1" } });
     document = applyAction({
       document,
       action: { type: "drawLine", sheetId: "B1", a: { xIn: 2, yIn: 4 }, b: { xIn: 8, yIn: 4 } },

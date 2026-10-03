@@ -109,6 +109,10 @@ describe("plan sheet furniture", () => {
 
   it("puts general notes in the upper right of the drawing area, as Schneider's plans carry them", () => {
     let doc = plans();
+    // A new floor plan starts with them; deleted, `plot sheet notes` puts them back.
+    expect(bSheets(doc)[0]!.notes!.notes).toHaveLength(3);
+    doc = act(doc, { type: "removeNotes", sheetId: bSheets(doc)[0]!.id });
+    expect(bSheets(doc)[0]!.notes).toBeNull();
     doc = act(doc, { type: "addGeneralNotes", sheetId: bSheets(doc)[0]!.id });
     const sheet = bSheets(doc)[0]!;
     const view = viewportBoxInches(sheet);

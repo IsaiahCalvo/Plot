@@ -187,6 +187,7 @@ import { apertureInches } from "./snap.ts";
 import { parseTagCounters, raiseTagCounters } from "./tag-counters.ts";
 import { fitNotesFrame, wasAutoHeight } from "./notes-fit.ts";
 import { withGeneralNotes } from "./general-notes.ts";
+import { isFloorPlanSheet } from "./plan-furniture.ts";
 import { cloneSheetForDuplicate, devicesAfterDuplicate, relinkDuplicatedDevices } from "./duplicate.ts";
 import {
   applyScheduleExcelOn,
@@ -760,11 +761,14 @@ function createSheetOn(input: {
     shapes: [],
     layerStates: [],
   };
+  // A new floor plan starts with Schneider's general notes in the upper right;
+  // he deletes them per Sheet like any Notes frame. Jobs already made keep theirs.
+  const placed = isFloorPlanSheet(sheet) ? withGeneralNotes(document, sheet) : sheet;
   return {
     ...document,
     project: { ...document.project, updatedAt: nowIso(input.now) },
     sections: document.sections.map((section) =>
-      section.letter === letter ? { ...section, sheets: [...section.sheets, sheet] } : section,
+      section.letter === letter ? { ...section, sheets: [...section.sheets, placed] } : section,
     ),
   };
 }

@@ -3,6 +3,7 @@ import { applyAction, createProject } from "../src/document/index.ts";
 import { renderPropsHeaderHtml } from "../src/shell/context-rail.ts";
 import { renderNotesListHtml } from "../src/sheet/notes.ts";
 import { renderScheduleClashDialogHtml } from "../src/sheet/schedule-ui.ts";
+import { withoutDefaultNotes } from "./bare-sheet.ts";
 
 /** Workflow audit 2, 14 and 15: the pieces that render without a browser. */
 
@@ -18,7 +19,7 @@ describe("Issue with no Sheets", () => {
 describe("Notes list rows", () => {
   it("renders each note as a field and names the picked note on Place marker", () => {
     let document = applyAction({ document: createProject({ name: "Maple" }), action: { type: "createSheet", section: "B" } });
-    document = applyAction({ document, action: { type: "addNotes", sheetId: "B1" } });
+    document = applyAction({ document: withoutDefaultNotes(document), action: { type: "addNotes", sheetId: "B1" } });
     document = applyAction({ document, action: { type: "addNoteItem", sheetId: "B1", text: "Door contacts in head" } });
     const sheet = document.sections.find((section) => section.letter === "B")!.sheets[0]!;
     const second = sheet.notes!.notes[1]!;

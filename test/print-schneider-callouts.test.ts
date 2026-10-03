@@ -8,6 +8,7 @@ import { drawMarkers } from "../src/document/print-markers.ts";
 import { drawMatchLineLabels, MATCH_LINE_PRINT_CLEAR_PT, printedMatchLabel } from "../src/document/print-match-lines.ts";
 import { drawNotesFrame, PRINT_NOTES } from "../src/document/print-notes.ts";
 import { drawPathways } from "../src/document/print-pathways.ts";
+import { DROP_DEFAULT_NOTES } from "./bare-sheet.ts";
 
 /**
  * Notes, Markers, match lines and pathways print as Schneider Electric's
@@ -25,7 +26,7 @@ const ops = (draw: (page: PdfPageBuilder) => void): string => {
 };
 
 function notesDoc(): PlotDocument {
-  let doc = apply(createProject({ name: "Notes" }), { type: "createSheet", section: "B", buildingFloor: 1 }, { type: "addNotes", sheetId: "B1" });
+  let doc = apply(createProject({ name: "Notes" }), { type: "createSheet", section: "B", buildingFloor: 1 }, DROP_DEFAULT_NOTES(), { type: "addNotes", sheetId: "B1" });
   doc = apply(doc, { type: "addNoteItem", sheetId: "B1", text: "Verify mounting height." }, { type: "addNoteItem", sheetId: "B1", text: "Run cable in conduit above the ceiling." });
   const noteId = findSheet(doc, "B1")!.notes!.notes[1]!.id;
   return apply(doc, { type: "addMarker", sheetId: "B1", noteId, xIn: 6, yIn: 5 });

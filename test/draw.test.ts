@@ -17,6 +17,7 @@ import {
   STRAIGHT_SNAP_PX,
 } from "../src/document/index.ts";
 import { makePng } from "./underlay-fixtures.ts";
+import { withoutDefaultNotes } from "./bare-sheet.ts";
 
 const temps: string[] = [];
 
@@ -444,7 +445,7 @@ describe("Pick and erase Shapes", () => {
 
   it("does not turn title block, Notes, or Underlay into Shapes", () => {
     let document = placeUnderlay(withSheet());
-    document = applyAction({ document, action: { type: "addNotes", sheetId: "B1" } });
+    document = applyAction({ document: withoutDefaultNotes(document), action: { type: "addNotes", sheetId: "B1" } });
     document = applyAction({
       document,
       action: { type: "drawRectangle", sheetId: "B1", a: { xIn: 2, yIn: 2 }, b: { xIn: 4, yIn: 3 } },

@@ -16,6 +16,7 @@ import {
 } from "../src/document/index.ts";
 import { makePng } from "./underlay-fixtures.ts";
 import { retitleForFloor } from "../src/document/duplicate.ts";
+import { withoutDefaultNotes } from "./bare-sheet.ts";
 
 const temps: string[] = [];
 
@@ -113,7 +114,7 @@ describe("Duplicate Sheet", () => {
     let document = withSheet(1);
     document = drop(document, "block-c");
     document = placeUnderlay(document);
-    document = applyAction({ document, action: { type: "addNotes", sheetId: "B1" } });
+    document = applyAction({ document: withoutDefaultNotes(document), action: { type: "addNotes", sheetId: "B1" } });
     document = applyAction({
       document,
       action: { type: "editTitleBlockField", sheetId: "B1", edit: { field: "drawingTitle", value: "Level 1" } },
@@ -131,7 +132,7 @@ describe("Duplicate Sheet", () => {
     let document = withSheet(1);
     document = drop(document, "block-c", 5, 4);
     document = placeUnderlay(document);
-    document = applyAction({ document, action: { type: "addNotes", sheetId: "B1" } });
+    document = applyAction({ document: withoutDefaultNotes(document), action: { type: "addNotes", sheetId: "B1" } });
     const noteId = findSheet(document, "B1")!.notes!.notes[0]!.id;
     document = applyAction({
       document,
@@ -198,7 +199,7 @@ describe("Duplicate Sheet", () => {
     document = drop(document, "block-c");
     document = drop(document, "block-d", 7, 4);
     document = placeUnderlay(document);
-    document = applyAction({ document, action: { type: "addNotes", sheetId: "B1" } });
+    document = applyAction({ document: withoutDefaultNotes(document), action: { type: "addNotes", sheetId: "B1" } });
     document = duplicate(document, 2, true);
 
     const opened = openPlot({
@@ -241,7 +242,7 @@ describe("Duplicate Sheet", () => {
 
   it("duplicates a Sheet with no Devices", () => {
     let document = withSheet(1);
-    document = applyAction({ document, action: { type: "addNotes", sheetId: "B1" } });
+    document = applyAction({ document: withoutDefaultNotes(document), action: { type: "addNotes", sheetId: "B1" } });
     document = duplicate(document, 2, true);
     expect(document.devices).toEqual([]);
     expect(findSheet(document, "B2")?.notes?.notes).toHaveLength(1);
