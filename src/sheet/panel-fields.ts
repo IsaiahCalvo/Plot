@@ -3,7 +3,7 @@ import { deviceField, type Device } from "../document/device.ts";
 import { doorRoleOf } from "../document/door-schedule.ts";
 import { typicalSheetOf } from "../document/detail-sheets.ts";
 import { isPanelDevice } from "../document/panel-layout/doors.ts";
-import { FAMILY_WORDS, landingWords, panelJob, panelTypeOf } from "../document/panel-layout/index.ts";
+import { FAMILY_WORDS, landingWords, panelJob, panelModelHint, panelTypeOf } from "../document/panel-layout/index.ts";
 import { panelTypeSheet } from "../document/panel-sheets.ts";
 import { ppKit } from "../shell/selection-panel.ts";
 
@@ -26,8 +26,11 @@ export function panelSection(document: PlotDocument, device: Device): string {
     const doors = build?.landings.length ?? 0;
     const findings = job.findings.filter((item) => item.panel === device.name).length;
     const what = build ? `${FAMILY_WORDS[build.family]}, ${build.boards.map((b) => b.product.model).join(" + ") || "no boards"}` : "";
+    // A Model naming no board Plot knows keeps the fallback, and says which board Plot draws (bughunt 6, item 9).
+    const hint = build ? panelModelHint(build) : null;
     const rows = `
       ${row("Model", input({ edit: "device-model", value: deviceField(device, "model"), label: "Model", placeholder: `Blank: Plot picks. ${MODEL_HINT}`, data: who }))}
+      ${hint ? row("", `<span class="pp-hint" data-panel-model-hint>${esc(hint)}</span>`, "data-override-note") : ""}
       ${what ? row("Builds", stat(what, "What Plot puts in this panel")) : ""}
       ${row("Doors", stat(`${doors} door${doors === 1 ? "" : "s"} land here`))}
       ${type ? row("Layout", stat(`Panel Type ${type.letter}${sheet ? ` on ${sheet}` : ""}`, "The panel layout Sheet in Section H")) : ""}

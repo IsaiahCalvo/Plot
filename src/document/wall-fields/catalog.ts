@@ -8,7 +8,7 @@
  */
 
 import { boardEquipment, supplyEquipment } from "../gear-model/access.ts";
-import { ALTRONIX_LOCK, VERKADA_AC12, VERKADA_AC42, VERKADA_AC43, VERKADA_AC62 } from "../panel-layout/catalog.ts";
+import { ALTRONIX_LOCK, VERKADA_AC12, VERKADA_AC41, VERKADA_AC42, VERKADA_AC43, VERKADA_AC62 } from "../panel-layout/catalog.ts";
 export { PORTS_PER_PANEL, PORTS_PER_SWITCH } from "../gear-model/rules.ts";
 
 export type GearKind =
@@ -47,6 +47,7 @@ const rackItem = (id: string, kind: GearKind, label: string, maker: string, desc
 export const GEAR: Readonly<Record<string, Equipment>> = {
   // Access gear is Section H's own products (panel-layout/catalog.ts): one record, two views.
   AC12: boardEquipment(VERKADA_AC12),
+  AC41: boardEquipment(VERKADA_AC41),
   AC42: boardEquipment(VERKADA_AC42),
   AC43: boardEquipment(VERKADA_AC43),
   AC62: boardEquipment(VERKADA_AC62),

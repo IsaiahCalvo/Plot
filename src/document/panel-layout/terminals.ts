@@ -61,6 +61,23 @@ export function onBoard(named: string, model: string | undefined): string {
   return `12V${pole} (${model === "AC62" ? "AUX1" : "AUX"})`;
 }
 
+/**
+ * The AC41 prints its own words (catalog VERKADA_AC41, install guide): one REX a door, no
+ * shared 12 V AUX output, and the PIM on the AUX cassette's RS-485, not on Door 1.
+ * - REX1 prints REX; its return GND (REX) (unconfirmed, as the AC42's GND).
+ * - A motion sensor's 12 V comes from the door's unused Wiegand reader + and − (Verkada: "utilize
+ *   the 12V port for the unused reader to power the REX device").
+ * - A PIM400-485's L6 lands on the AUX cassette: AUX +, −, A, B.
+ */
+function onAc41(named: string, port: string, pim: boolean): string {
+  const both = /^12V([+-]) \(AUX; AC12: 12V Out [+-]\)$/.exec(named);
+  if (both) return `${port} Wiegand ${both[1]}`;
+  if (pim && /^[AB+-]$/.test(named)) return `AUX ${named}`;
+  return `${port} ${named.replace("REX1", "REX")}`;
+}
+
+const PIM_PART = /PIM400/i;
+
 /** "−" for a printed minus, as the sheets write it. */
 const sign = (s: string): string => s.replace(/-(?=$| \()/, "−");
 
@@ -79,6 +96,10 @@ export function panelTerminal(spec: TypicalSpec, landing: Landing, cable: CableS
     return `${supply.tag} ${supply.product.outputWord} ${output} ${plus ? "+" : "−"}`;
   }
   const named = cable.homeTerminals?.[k.color];
+  if (named && board?.product.model === "AC41") {
+    const pim = k.to.some((t) => spec.parts.some((p) => p.id === t.part && PIM_PART.test(`${p.productId ?? ""} ${p.keyText ?? ""}`)));
+    return sign(onAc41(named, port, pim));
+  }
   if (named) return /AUX|FAI/.test(named) ? sign(onBoard(named, board?.product.model)) : `${port} ${sign(named)}`.trim();
   if (!board) return null;
   if (board.product.maker === "Verkada") {

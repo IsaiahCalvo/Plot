@@ -6,7 +6,7 @@ Walked: the left panel dragged from 264 to 528 px, arrow keys, Home and End, dou
 
 Scripts: `scripts/bughunt-6-look.mjs` (tiles at each width, phone), `bughunt-6-panel.mjs` (width, keys, reload, panes, narrow windows), `bughunt-6-tabs.mjs` (open tab while the panel widens), `bughunt-6-switch.mjs` (delete the closet's switch), `bughunt-6-flow.mjs` (blank job to switch, Model hint). Pictures in `bughunt-6/`.
 
-**Count:** 9 findings. Fixed 8, left 1.
+**Count:** 9 findings. Fixed 9 (item 9 in a follow-up the same day).
 
 ## Fixed
 
@@ -50,12 +50,10 @@ Scripts: `scripts/bughunt-6-look.mjs` (tiles at each width, phone), `bughunt-6-p
 - Was: no hint; only "CB53-E" exactly matched.
 - Now: "CB53", "Verkada CB53", "cb53-e" and "CB53-E" all give "Use the Verkada CB53-E Block to give this camera its own Typical, Q1." (`model-hint.ts`).
 
-## Left, with a recommendation
-
 ### 9. A Verkada AC41 is read as a Mercury panel (Medium)
 - Steps: `plot panel set ... --model AC41` (or type AC41 in the panel's Model).
-- Now: Plot has no AC41 board, so the panel falls back to a Mercury LP1502 and says "the Mercury LP1502 reader port has no A". The C2 notes and the PIM message both name the AC41 as a Verkada board that takes a PIM.
-- Recommendation: add the AC41 to the Verkada catalog from Verkada's data sheet (4 doors, its AUX cassette takes the PIM) beside the AC42; until then, say "Plot doesn't know the AC41 yet; it draws an AC42." rather than switch makers. It needs the maker's terminal list, so I left it.
+- Was: Plot had no AC41 board, so the panel fell back to a Mercury LP1502 and said "the Mercury LP1502 reader port has no A".
+- Now: the AC41 is in the Verkada catalog from Verkada's datasheet, install guide and help pages (`panel-layout/catalog.ts`). "AC41", "Verkada AC41", "ac41" pick it. Its doors land on Door 1 to 4, a C2 or M4 PIM lands on the AUX cassette's RS-485 on L6, and the H Sheets, schedules, wall field and parts list name it. A Model Plot doesn't know keeps the fallback and says "Plot doesn't know AC99, so it draws a Verkada AC43 instead." Guessed parts are listed in `typicals-decisions.md` (2026-10-03). Tests: `test/verkada-ac41.test.ts`.
 
 ## Checked and fine
 - Panel width: drag, arrows (16 px), Home, double-click, reload and every pane keep it; the canvas, the Sheet tabs and the Schedule card follow; no console errors.

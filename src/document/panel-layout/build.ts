@@ -1,7 +1,7 @@
 import { isLockCable } from "../typical-gen/lock-home.ts";
 import {
   ALTRONIX_BOARD, ALTRONIX_LOCK, ALTRONIX_TROVE, BATTERY_18AH, BATTERY_4AH, BATTERY_7AH, IPRO_LP1502, IPRO_MR52, LENS_CABINET, LENS_PARTS,
-  LSP_E8M, LSP_FPO150, LSP_FPO250, MERCURY_LP1502, MERCURY_MR52, VERKADA_AC12, VERKADA_AC42, VERKADA_AC43, VERKADA_AC62,
+  LSP_E8M, LSP_FPO150, LSP_FPO250, MERCURY_LP1502, MERCURY_MR52, VERKADA_AC12, VERKADA_AC41, VERKADA_AC42, VERKADA_AC43, VERKADA_AC62,
   type Battery, type Board, type Enclosure, type PanelFamily, type Product, type Supply,
 } from "./catalog.ts";
 import type { JobDoor, JobPanel } from "./doors.ts";
@@ -98,10 +98,18 @@ export function isIntercomDoor(door: JobDoor): boolean {
   return door.wiring?.parts.some((part) => part.kind === "intercom" && /verkada|\bTD[56]\d/i.test(`${part.productId} ${part.keyText ?? ""}`)) ?? false;
 }
 
+/** Every Verkada board Plot knows, by the model he types: "AC41", "Verkada AC41", "ac41", "AC-41". */
+export const VERKADA_BOARDS: readonly Board[] = [VERKADA_AC12, VERKADA_AC41, VERKADA_AC42, VERKADA_AC43, VERKADA_AC62];
+
+/** The Verkada board his Model words name, or null when they name none Plot knows. */
+export function typedVerkadaBoard(model: string): Board | null {
+  const m = model.toUpperCase();
+  return VERKADA_BOARDS.find((b) => new RegExp(`\\b${b.model.slice(0, 2)}[\\s-]?${b.model.slice(2)}\\b`).test(m)) ?? null;
+}
+
 function verkadaBoards(model: string, count: number, intercoms: number): { boards: Board[]; fixed: boolean } {
   if (count === 0 && intercoms > 0) return { boards: [], fixed: false };
-  const m = model.toUpperCase();
-  const typed = /AC\s?12/.test(m) ? VERKADA_AC12 : /AC\s?42/.test(m) ? VERKADA_AC42 : /AC\s?43/.test(m) ? VERKADA_AC43 : /AC\s?62/.test(m) ? VERKADA_AC62 : null;
+  const typed = typedVerkadaBoard(model);
   if (typed) return { boards: [typed], fixed: true };
   const byModel = { AC12: VERKADA_AC12, AC42: VERKADA_AC42, AC43: VERKADA_AC43, AC62: VERKADA_AC62 };
   return { boards: verkadaControllers(count).map((m) => byModel[m]), fixed: false };
@@ -163,7 +171,7 @@ function amagBuild(count: number): { boards: Board[]; cabinet: AmagCabinet } {
 
 function batteries(family: PanelFamily, boards: readonly PlacedBoard[], power: readonly PlacedSupply[]): Battery[] {
   if (family === "verkada") {
-    const own = boards.flatMap((b) => (b.product.model === "AC42" || b.product.model === "AC43" ? [BATTERY_4AH] : b.product.model === "AC62" ? [BATTERY_18AH] : []));
+    const own = boards.flatMap((b) => (b.product.model === "AC41" || b.product.model === "AC42" || b.product.model === "AC43" ? [BATTERY_4AH] : b.product.model === "AC62" ? [BATTERY_18AH] : []));
     return [...own, ...power.flatMap(() => [BATTERY_7AH, BATTERY_7AH])];
   }
   if (family === "lens") return [BATTERY_7AH, BATTERY_7AH];

@@ -56,7 +56,7 @@ export interface JobPanel {
 export function familyOfModel(model: string): PanelFamily | null {
   const m = model.toUpperCase();
   if (/LENS/.test(m)) return "lens";
-  if (/AC\s?(12|42|43|62)|VERKADA/.test(m)) return "verkada";
+  if (/\bAC[\s-]?(12|41|42|43|62)\b|VERKADA/.test(m)) return "verkada";
   if (/I-?PRO|MONITORCAST|\bMC-/.test(m)) return "ipro";
   if (/AMAG|M2150|SYMMETRY/.test(m)) return "amag";
   if (/LP\s?15|MR\s?5|MERCURY|ALTRONIX|LENEL|LIFE\s?SAFETY|\bFPO/.test(m)) return "mercury";

@@ -129,3 +129,4 @@ export function landingWords(job: PanelJob, doorId: string): string | null {
   }
   return null;
 }
+export { panelModelHint } from "./model-hint.ts";

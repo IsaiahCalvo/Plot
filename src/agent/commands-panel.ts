@@ -1,5 +1,5 @@
 import type { PlotAction, PlotDocument } from "../document/model.ts";
-import { panelJob, powerBudget, FAMILY_WORDS, type PanelBuild } from "../document/panel-layout/index.ts";
+import { panelJob, panelModelHint, powerBudget, FAMILY_WORDS, type PanelBuild } from "../document/panel-layout/index.ts";
 import { panelTypeSheet } from "../document/panel-sheets.ts";
 import { typicalSheetOf } from "../document/detail-sheets.ts";
 import { ArgsError, arg, flag, need, type Args } from "./args.ts";
@@ -28,6 +28,12 @@ export function findPanelRef(document: PlotDocument, ref: string): PanelBuild {
   throw new AgentRefError(`There is no ACP "${ref}". ${have.length ? `This job has: ${have.join(", ")}.` : "This job has no ACP yet; drop one with plot device add --block ACP."}`);
 }
 
+/** A Model that names no board Plot knows: one line saying which board Plot draws instead. */
+function modelHint(build: PanelBuild): { hint?: string } {
+  const hint = panelModelHint(build);
+  return hint ? { hint } : {};
+}
+
 export function panelList(document: PlotDocument) {
   const job = panelJob(document);
   return {
@@ -35,6 +41,7 @@ export function panelList(document: PlotDocument) {
       panel: build.panel.tag,
       model: build.panel.model,
       family: FAMILY_WORDS[build.family],
+      ...modelHint(build),
       ...typeOf(document, build),
       room: build.panel.room,
       doors: build.landings.map((landing) => landing.door.name),
@@ -51,6 +58,7 @@ export function panelShow(document: PlotDocument, build: PanelBuild) {
     model: build.panel.model,
     family: FAMILY_WORDS[build.family],
     fixed: build.fixed,
+    ...modelHint(build),
     ...typeOf(document, build),
     room: build.panel.room,
     enclosure: build.enclosure?.model ?? null,
@@ -96,9 +104,14 @@ export const PANEL_COMMANDS: Command[] = [
   },
   {
     name: "panel set",
-    usage: 'plot panel set <job> <ACP> [--model AC42|LP1502|MonitorCast|LENS|""] [--room 1-03]',
+    usage: 'plot panel set <job> <ACP> [--model AC42|AC41|LP1502|MonitorCast|LENS|""] [--room 1-03]',
     summary: "Set what an ACP is (its Model field) or its room. A blank model lets Plot pick from the doors' Typicals.",
-    run: (ctx, args) => write(ctx, args, (doc) => panelActions(doc, args)),
+    run: (ctx, args) => {
+      const result = write(ctx, args, (doc) => panelActions(doc, args));
+      if (flag(args, "model") === undefined) return result;
+      const hint = read(ctx, args, (doc) => panelModelHint(findPanelRef(doc, arg(args, 1, "the ACP"))));
+      return hint ? { ...result, hints: [hint] } : result;
+    },
   },
   {
     name: "panel assign",

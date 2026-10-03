@@ -129,6 +129,34 @@ export const VERKADA_AC42: Board = {
   doors: 4, portWord: "Door", port: VERKADA_PORT, shared: [...VERKADA_12V, ...VERKADA_AUX, ...AC42_FAI], readerMa: 250, auxMa: 250, wetLockMa: 700, builtInWatts: 60, sealed: true, fai: true,
 };
 /**
+ * AC41, the four-door controller the AC42 replaced (Verkada end of sale 2024-07-31, support to 2034-07-31), still
+ * on older EDC jobs. Sources, read 2026-10-03:
+ * - Datasheet, https://docs.verkada.com/docs/door-controller-ac41-datasheet.pdf: 4 doors; 160 W PSU capped at
+ *   100 W; relays wet 12 V 700 mA or 24 V 350 mA a door, 2 AUX relays; 415.6 x 319.6 x 111.74 mm with mount.
+ * - Install guide, https://docs.verkada.com/docs/access-control-ac41-installation-guide.pdf: five removable
+ *   cassettes, Door 1 to 4 and AUX. Each door cassette prints RS-485 + − A B, Wiegand + − D0 D1 RLED GLED,
+ *   NC COM NO, DPI and REX; a None / 12VDC / 24VDC switch. The AUX cassette prints RS-485 + − A B, AUX Input
+ *   IN1 GND IN2 GND and AUX Output 1 and 2 (NC COM NO). Plugs into 120 VAC. Battery: one or two 12 V 4.5 Ah.
+ * - https://help.verkada.com/access-control/configuration/configure-a-door-in-command/wire-a-door-to-an-ac41-cassette:
+ *   readers 12 V 250 mA on + (VIN) and − (GND); "utilize the 12V port for the unused reader to power the REX device".
+ * - https://help.verkada.com/access-control/installation/install-the-fire-alarm-interface/fire-alarm-control-panel-with-ac41:
+ *   "The Verkada AC41 does NOT have a dedicated FACP input", so no `fai`.
+ * - https://help.verkada.com/access-control/installation/wiring-best-practices-for-third-party-wireless-locks/ad-series-wireless-lock-setup:
+ *   the PIM400-485 lands on the AUX cassette's RS-485 (+ − A B).
+ * - https://help.verkada.com/access-control/installation/access-control-deployment-best-practices/battery-backup-for-the-ac41-door-controller: ACC-BAT-4AH.
+ * - Verkada's AC41 A&E enclosure drawings: top box 415.6 x 319.6 mm, as the AC42's 16.4 x 12.6 in.
+ * Unconfirmed (`check`): the input amps (160 W / 120 VAC, as wall-fields figures amps); the printed return
+ * beside DPI and REX (Plot names it GND, as on the AC42); there is no shared 12 V AUX output, so a motion
+ * sensor takes the door's unused Wiegand reader 12 V (250 mA a door, 1000 mA for four).
+ */
+const AC41_PORT = ["A", "B", "+", "-", "D0", "D1", "RLED", "GLED", "NC", "COM", "NO", "REX1", "GND (REX1)", "DPI", "GND (DPI)"];
+/** AUX cassette: RS-485 for a PIM, two inputs, two relays (the AC42's AUX words), and the reader 12 V a REX borrows. */
+const AC41_SHARED = [...VERKADA_12V, "+ (AUX)", "- (AUX)", "A (AUX)", "B (AUX)", ...VERKADA_AUX];
+export const VERKADA_AC41: Board = {
+  maker: "Verkada", description: "4-Door Access Controller", model: "AC41", h: 16.36, w: 12.58, d: 4.4, inputAmps: 1.33,
+  doors: 4, portWord: "Door", port: AC41_PORT, shared: AC41_SHARED, readerMa: 250, auxMa: 1000, wetLockMa: 700, builtInWatts: 100, sealed: true, check: true,
+};
+/**
  * AC43, the AC42's successor (AC42 end of sale 2026-07-16; EDC's calculator uses the AC43 from September 2026).
  * Size from the AC43 datasheet (stencil-library.md: 12.6 x 16.4 x 4.6 in). Ratings carried over from the AC42
  * until the AC43 sheet is in the repo, so it carries `check`.

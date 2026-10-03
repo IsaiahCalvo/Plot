@@ -62,7 +62,7 @@ export function supplyRows(builds: readonly PanelBuild[], detail: DetailOf): str
     const own = b.family === "verkada"
       ? b.boards.map((x) => {
         const fai = x.product.fai;
-        return [where(b), verkadaBoxTag(b, x), `${boardName(b, x)} (built in)`, `${x.product.maker} ${x.product.model}`, detail(b, b.landings.filter((l) => l.board === x)), "12", fai ? "Yes" : "No", "Door voltage switches: 12VDC", fai ? "" : "No FAI: put the fire alarm relay's NC in series with the lock"];
+        return [where(b), verkadaBoxTag(b, x), `${boardName(b, x)} (built in)`, `${x.product.maker} ${x.product.model}`, detail(b, b.landings.filter((l) => l.board === x)), "12", fai ? "Yes" : "No", "Door voltage switches: 12VDC", fai ? "" : x.product.model === "AC41" ? "No FAI: power fire alarm locks from a lock power supply" : "No FAI: put the fire alarm relay's NC in series with the lock"];
       })
       : [];
     const rows = b.supplies.map((s) => {
