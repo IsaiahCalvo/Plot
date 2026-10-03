@@ -103,3 +103,18 @@ describe("the job's Excel keeps his edits until he applies them", () => {
     expect(applyPatchingExcelOn({ document: doc(), rows }).report.updated).toEqual([]);
   });
 });
+
+describe("renaming a closet after Land all", () => {
+  it("renames the switch Land all named for it, in the same undo step", async () => {
+    await ok("device", "add", JOB, "--block", "C", "--sheet", "B02", "--at", "6,3");
+    await ok("closet", "land-all", JOB, "IDF 2");
+    const sw = () => doc().devices.find((d) => d.name === "C-2-01")!.patch.switch;
+    expect(sw()).toBe("SW-IDF 2");
+    await ok("closet", "edit", JOB, "IDF 2", "--name", "IDF 2 East");
+    expect(sw()).toBe("SW-IDF 2 East");
+    const to = (await cableRows()).map((cells) => cells.To);
+    expect(to).toContain("SW-IDF 2 East port 1");
+    await ok("undo", JOB);
+    expect(sw()).toBe("SW-IDF 2");
+  });
+});

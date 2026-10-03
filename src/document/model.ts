@@ -231,7 +231,8 @@ import { aimRadioPair, withDeviceRange } from "./range-actions.ts";
 import { normalRotation, parseTagAt } from "./device.ts";
 import { parseTypicals } from "./typicals-parse.ts";
 import { readyBlockDefault } from "./block-defaults.ts";
-import { adoptSwitchDevices, autoLandNew, rehomeLanded } from "./land-all.ts";
+import { adoptSwitchDevices, autoLandNew, newSwitchName, rehomeLanded } from "./land-all.ts";
+import { closetsOf, equipmentOf } from "./links/types.ts";
 import { withAmpZoneLines } from "./systems/paging-zones.ts";
 import { closetSpotPt, closetSpotsInStep, drawClosetSpot, withoutShape } from "./closet-spot.ts";
 import {
@@ -1667,6 +1668,20 @@ export function applyAction(input: { document: PlotDocument; action: PlotAction;
   return closetSpotsStep(input.document, pathwaysInStep(input.document, risersInStep(input.document, wallsInStep(input.document, detailsInStep(input.document, setSchedulesInStep(input.document, runsInStep(input.document, linksInStep(input.document, countersInStep(input.document, patchingInStep(input.document, relinkDimensions(input.document, followWalls(input.document, held))))))))))));
 }
 
+/**
+ * A switch Land all named for its closet ("SW-IDF 1") follows the closet's new name ("SW-IDF 1A") in the
+ * same step; it kept the old name on G02 and the Patching Schedule (bughunt 8). A name he typed stays.
+ */
+function renameClosetSwitch(before: PlotDocument, after: PlotDocument, closetId: string): PlotDocument {
+  const was = closetsOf(before).find((closet) => closet.id === closetId);
+  const now = closetsOf(after).find((closet) => closet.id === closetId);
+  if (!was || !now || was.name === now.name) return after;
+  const old = newSwitchName(was);
+  const equipment = equipmentOf(after);
+  if (!equipment.some((item) => item.kind === "switch" && item.closetId === closetId && item.name === old && !item.deviceId)) return after;
+  return { ...after, equipment: equipment.map((item) => (item.kind === "switch" && item.closetId === closetId && item.name === old && !item.deviceId ? { ...item, name: newSwitchName(now) } : item)) };
+}
+
 /** A closet's tag on the plan follows its name and room; a deleted tag lets go of the closet (closet-spot.ts). */
 function closetSpotsStep(before: PlotDocument, after: PlotDocument): PlotDocument {
   if (after === before || (after.closets === before.closets && after.sections === before.sections && after.tagSizePt === before.tagSizePt)) return after;
@@ -1875,7 +1890,8 @@ function applyActionCore(input: {
       if (Object.keys(changed).length === 0) return document;
       const merged = { ...document, ...changed, project: { ...document.project, updatedAt: nowIso(input.now) } };
       // The Inside words and the closet card's "by others" are one setting (closet-network.ts).
-      return action.type === "editCloset" && action.patch.contents !== undefined ? syncSettingToContents(merged, action.closetId) : merged;
+      const synced = action.type === "editCloset" && action.patch.contents !== undefined ? syncSettingToContents(merged, action.closetId) : merged;
+      return action.type === "editCloset" ? renameClosetSwitch(document, synced, action.closetId) : synced;
     } catch (error) {
       throw new PlotDocumentError(error instanceof LinkError || error instanceof ClosetError ? error.message : "That link edit could not be made");
     }
