@@ -22,7 +22,7 @@ export function serializeSetScheduleTsv(host: SetScheduleHost, kind: SetSchedule
 
 /** Excel's tab names are 31 characters at most: the long titles get a short one. */
 const TAB_NAMES: { readonly [Kind in SetScheduleKind]: string } = {
-  access: "Access Point Schedule",
+  access: "Access Control Point Schedule",
   camera: "Camera Schedule",
   cable: "Cable Schedule",
   av: "AV and Paging Schedule",
