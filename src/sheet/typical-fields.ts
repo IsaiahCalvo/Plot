@@ -4,6 +4,7 @@ import { cableSpecText, defaultCableFor, defaultTypicalSlot, typicalSlotText, ty
 import { typicalSheetOf } from "../document/detail-sheets.ts";
 import { compareTypicals, typicalCode, TYPICAL_KIND_INFO } from "../document/typicals.ts";
 import { ppKit } from "../shell/selection-panel.ts";
+import { verkadaModelHint } from "../document/model-hint.ts";
 
 /**
  * A Device's Typical and Cable in the right panel: a picker for the Typical,
@@ -60,10 +61,13 @@ export function deviceLinksSection(document: PlotDocument, device: Device): stri
     `<button type="button" class="pp-btn pp-btn-inline pp-link-reset" data-link-reset="${field}" ${who} title="Take the ${from} again">Use default</button>`;
   const mark = (on: boolean): string => (on ? `<span class="pp-override" title="Set by hand, not the default">Set by hand</span>` : "");
   const typicalRef = device.typical?.kind === "ref" ? typicalSheetOf(document, device.typical.typicalId) : null;
+  // A typed Verkada Model on another camera Block: say which Block has its Typical; never switch it (decisions audit 4).
+  const modelHint = verkadaModelHint(document, device);
   const rows = `
     ${row("Typical", picker, typicalOverride ? `data-override` : "")}
     ${typicalOverride ? row("", `${mark(true)}${reset("typical", `Block's Typical (${defaults.typical || "blank"})`)}`, "data-override-note") : ""}
     ${canEdit() && document.typicals.length === 0 ? row("", `<span class="pp-hint">No Typicals in this job yet. Add them in the Typicals panel.</span>`, "data-override-note") : ""}
+    ${modelHint ? row("", `<span class="pp-hint" data-model-hint>${esc(modelHint)}</span>`, "data-override-note") : ""}
     ${typicalRef ? row("Detail", stat(`${typicalSlotText(device.typical, document.typicals)} on ${typicalRef}`, "The detail Sheet this Typical prints on")) : ""}
     ${row("Cable", input({ edit: "device-cable", value: cable, label: "Cable", placeholder: CABLE_HINT, data: `${who} list="pp-cable-codes" title="${CABLE_HELP}"` }), cableOverride ? `data-override` : "")}
     ${cableOverride ? row("", `${mark(true)}${reset("cable", `Typical's cable (${defaults.cable || "blank"})`)}`, "data-override-note") : ""}

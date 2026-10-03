@@ -9,7 +9,7 @@ Run 2026-10-03 on `claude/gallant-brahmagupta-12ilw6` at d9df812, the same way a
 | Rulings checked | 21 |
 | Built as ruled | 15 |
 | Fixed in this audit | 6 |
-| Left open | 2 (below, with a recommendation) |
+| Left open | 2, both fixed on 2026-10-03 (below) |
 
 ## What I fixed
 
@@ -37,7 +37,14 @@ Each fix has a test in `test/decisions-audit-4.test.ts` (9 tests).
 - **Riser gateway words**: "To Schlage PIM400-485 Gateways (Typ. of 1):".
 - **One paper for the set** (Arch D on both PDFs).
 
-## Left open, with a recommendation
+## Left open, with a recommendation (both fixed 2026-10-03)
+
+Tests: `test/audit-4-left.test.ts` (7).
+
+- **Fixed: one name for a switch.** The sample's switches are now its Switch Devices: `make-site-jobs.ts` homes SW-1-01 to the MDF and SW-1-02 to IDF 1 (SW-1-03 to IDF 2 on the two-story job) and ties each closet's switch to its Device, so the riser, G02, the cable schedule, the Patching Schedule and the parts list all say SW-1-01 and SW-1-02. The issued Sample School PDF (24 pages) holds no "SW-MDF" or "SW-IDF". The app could make the same split on a real job: Land all makes "SW-MDF" in a closet with no switch, and a Switch Device placed there later printed as SW-1-01 on the riser while the patching kept SW-MDF. Now that switch ties to the Device and takes its tag, on the next edit and when an old job opens (`adoptSwitchDevices` in `land-all.ts`); a retag carries through. The parts list's switch row reads "Switches (by others)" when the closet's switch is by others, as G02 and the riser say.
+- **Fixed: a Verkada model typed on the stock camera.** The Typical stays the Block's (Plot does not switch it). The right panel shows one line under the Typical: "Use the Verkada CD53 Block to give this camera its own Typical, N14." `plot device set ... --model CD53` returns the same line under `hints`. Any Verkada camera model works the same way (`model-hint.ts`).
+
+What the audit said:
 
 - **Sample School names its switch two ways.** The sample places Switch Devices SW-1-01 and SW-1-02, and its patching lands on rack switches "SW-MDF" and "SW-IDF1". The riser draws SW-1-01 beside the "SW (by others)" box, the Patching Schedule says "SW-MDF port 9", and the parts list counts "SW-MDF ... 2". The 2026-10-03 ruling wants G02 and the Patching Schedule to name one switch the same way. Recommendation: in `scripts/demo/make-site-jobs.ts`, land the sample's cables on the Switch Devices (or drop the Devices), so every page names one switch. It is sample data, not app code, so I left it.
 - **A stock C camera given `--model CD53` keeps N1.** The ruling gives each Verkada Block its own Typical; the stock C keeps Schneider's N1. Typing a Verkada model on a stock C does not move it to N14. Recommendation: ask whether a typed Model should pick the matching Verkada Typical; my guess is a one-line hint ("Use the CD53 Block for its own Typical") is enough.

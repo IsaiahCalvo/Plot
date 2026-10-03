@@ -58,6 +58,12 @@ function floorsText(devices: readonly Device[]): string {
   return [...parts, ...(unplaced > 0 ? [`${unplaced} not on a plan`] : [])].join(", ");
 }
 
+/** A Switch Device that is its closet's switch follows the closet's one "by others" setting, as G02 and the riser do. */
+function switchDeviceByOthers(host: SetScheduleHost, device: Device): boolean {
+  const tied = equipmentOf(host).find((item) => item.deviceId === device.id && item.kind === "switch" && item.closetId);
+  return !!tied?.closetId && closetSwitchByOthers(host as NetworkHost, tied.closetId);
+}
+
 function deviceGroup(host: SetScheduleHost, devices: readonly Device[]): SetGroup {
   const buckets = new Map<string, { block: string; category: string; typical: Typical | null; devices: Device[] }>();
   for (const device of devices) {
@@ -73,7 +79,8 @@ function deviceGroup(host: SetScheduleHost, devices: readonly Device[]): SetGrou
     .map((bucket): SetRow => {
       const typical = bucket.typical;
       const first = typical?.parts.find((part) => part.key === 1);
-      const what = typical ? `${typicalCode(typical)} ${typical.subtitle || typical.title}`.trim() : `${bucket.category}, no Typical yet`;
+      const byOthers = !typical && bucket.devices.every((device) => switchDeviceByOthers(host, device));
+      const what = typical ? `${typicalCode(typical)} ${typical.subtitle || typical.title}`.trim() : byOthers ? `${bucket.category} (by others)` : `${bucket.category}, no Typical yet`;
       return {
         deviceIds: bucket.devices.map((device) => device.id),
         cells: [typical ? typicalCode(typical) : bucket.block, what, typical ? tbd(first?.maker ?? "", false) : "", typical ? tbd(first?.partNumber ?? "", false) : "", String(bucket.devices.length), floorsText(bucket.devices)],

@@ -10,6 +10,28 @@ import { homeClosetActions } from "./commands-closet.ts";
 import { libraryCopySteps } from "./library.ts";
 import { typicalCode } from "../document/typicals.ts";
 import { libraryCodeOf } from "../document/typical-numbers.ts";
+import { verkadaModelHint } from "../document/model-hint.ts";
+
+/**
+ * After --model: a camera whose Model names a Verkada camera of another Block
+ * gets a one-line hint naming the Block that has its Typical. Plot never
+ * switches the Typical on its own (decisions audit 4).
+ */
+function withModelHints(ctx: Parameters<Command["run"]>[0], args: Args, result: unknown, refs: () => string[]): unknown {
+  if (flag(args, "model") === undefined || typeof result !== "object" || result === null) return result;
+  const hints = read(ctx, args, (doc) =>
+    refs().flatMap((ref) => {
+      try {
+        const device = findDeviceRef(doc, ref);
+        const hint = verkadaModelHint(doc, device);
+        return hint ? [`${device.name}: ${hint}`] : [];
+      } catch {
+        return [];
+      }
+    }),
+  );
+  return hints.length > 0 ? { ...result, hints } : result;
+}
 
 /** Devices after the first positional (the job): one or more tags. */
 function deviceRefs(args: Args): string[] {
@@ -76,13 +98,15 @@ export const DEVICE_COMMANDS: Command[] = [
     name: "device set",
     usage: `plot device set <job> <device...> [${FIELD_HELP}]`,
     summary: "Change a Device's facts, Typical or cable: the same edits as the Schedule grid and the Device card. --typical also prints the Typical on its detail Sheet (like L01) and adds that Sheet when needed; the reply's changes list it.",
-    run: (ctx, args) =>
-      write(ctx, args, (doc) => {
+    run: (ctx, args) => {
+      const result = write(ctx, args, (doc) => {
         const ids = deviceRefs(args).map((ref) => findDeviceRef(doc, ref).id);
         const actions = [...ids.flatMap((id) => fieldActions(doc, id, args)), ...homeClosetActions(doc, ids, args)];
         if (actions.length === 0) throw new Error(`Say what to change: ${FIELD_HELP}`);
         return [...libraryCopySteps(ctx.root, doc, flag(args, "typical")), ...actions];
-      }),
+      });
+      return withModelHints(ctx, args, result, () => (flag(args, "tag") ? [flag(args, "tag")!] : deviceRefs(args)));
+    },
   },
   {
     name: "device move",

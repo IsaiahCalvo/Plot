@@ -135,3 +135,36 @@ export function autoLandNew<H extends LandHost>(before: LandHost, after: H): H {
   }
   return host;
 }
+
+/**
+ * One switch, one name (decisions audit 4): switch equipment in a closet that
+ * no Device stands for (Land all's "SW-MDF") and a Switch Device homed to that
+ * closet ("SW-1-01") are the same switch. The equipment ties to the Device and
+ * takes its tag, so the riser, G02, the Patching Schedule and the parts list
+ * all name SW-1-01. One equipment ties to one untied Device, in order. The
+ * same host back when nothing ties.
+ */
+export function adoptSwitchDevices<H extends LandHost>(host: H): H {
+  const list = equipmentOf(host);
+  const loose = list.filter((item) => item.kind === "switch" && item.closetId && !item.deviceId && !item.typed);
+  if (loose.length === 0) return host;
+  const tied = new Set(list.flatMap((item) => (item.deviceId ? [item.deviceId] : [])));
+  const free = host.devices
+    .filter((device) => figureOf(host, device) === "switch" && !tied.has(device.id))
+    .sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }));
+  if (free.length === 0) return host;
+  const deviceFor = new Map<string, Device>();
+  const used = new Set<string>();
+  for (const item of loose) {
+    const device = free.find((one) => !used.has(one.id) && homeClosetOf(host, one)?.closet.id === item.closetId);
+    if (!device) continue;
+    used.add(device.id);
+    deviceFor.set(item.id, device);
+  }
+  if (deviceFor.size === 0) return host;
+  const equipment = list.map((item) => {
+    const device = deviceFor.get(item.id);
+    return device ? { ...item, deviceId: device.id, name: device.name } : item;
+  });
+  return { ...host, equipment };
+}

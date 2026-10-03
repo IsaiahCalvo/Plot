@@ -73,7 +73,10 @@ const DOORS_2: Drop[] = [["block-cr", 2.5, 44], ["block-dc", 1.4, 39], ["block-c
 const CAMERAS_2: Drop[] = [["block-c", 10, 37], ["block-c", 45, 37], ["block-c", 80, 37], ["block-c", 115, 37], ["block-c", 145, 37]];
 const APS_2: Drop[] = [...[15, 45, 75, 105, 135].map((x): Drop => ["block-wap", x, 24]), ...[15, 45, 75, 105].map((x): Drop => ["block-wap", x, 50])];
 
-function closets(document: PlotDocument, floors: 1 | 2): PlotDocument {
+/** Each closet's Switch Device on the plan, by closet id: the closet's one switch. */
+type ClosetSwitches = Readonly<Record<string, string>>;
+
+function closets(document: PlotDocument, floors: 1 | 2, switches: ClosetSwitches): PlotDocument {
   let doc = act(
     document,
     { type: "addCloset", closet: { id: "closet-mdf", name: "MDF", room: "120", buildingFloor: 1 } } as PlotAction,
@@ -83,11 +86,16 @@ function closets(document: PlotDocument, floors: 1 | 2): PlotDocument {
   doc = act(doc, { type: "setMainCloset", closetId: "closet-mdf" } as PlotAction);
   // Each floor's ACP hangs in that floor's closet: the MDF on floor 1, IDF 2 upstairs.
   const acps = doc.devices.filter((d) => d.blockId === "block-acp");
+  // Each closet's switch is its Switch Device on the plan, so the riser, G02, the Patching Schedule and the parts list name it one way (SW-1-01).
+  const ports: Record<string, number> = { "closet-mdf": 48, "closet-idf1": 48, "closet-idf2": 24 };
+  const switchGear = Object.entries(switches).map(([closetId, deviceId]) => {
+    doc = act(doc, { type: "setHomeCloset", deviceIds: [deviceId], closetId } as PlotAction);
+    const name = doc.devices.find((d) => d.id === deviceId)!.name;
+    return { id: `eq-sw-${closetId.replace(/^closet-/, "")}`, kind: "switch", name, closetId, portCount: ports[closetId], deviceId };
+  });
   const equipment = [
     ...acps.map((acp, i) => ({ id: `eq-acp${i + 1}`, kind: "panel", name: acp.name, closetId: acp.buildingFloor === 2 ? "closet-idf2" : "closet-mdf", deviceId: acp.id })),
-    { id: "eq-sw-mdf", kind: "switch", name: "SW-MDF", closetId: "closet-mdf", portCount: 48 },
-    { id: "eq-sw-idf1", kind: "switch", name: "SW-IDF1", closetId: "closet-idf1", portCount: 48 },
-    ...(floors === 2 ? [{ id: "eq-sw-idf2", kind: "switch", name: "SW-IDF2", closetId: "closet-idf2", portCount: 24 }] : []),
+    ...switchGear,
   ];
   for (const item of equipment) doc = act(doc, { type: "addEquipment", equipment: item } as PlotAction);
   return doc;
@@ -145,26 +153,31 @@ function homeRuns(document: PlotDocument): PlotDocument {
   );
 }
 
-function groundFloor(doc0: PlotDocument, plan1: Buffer): { doc: PlotDocument; wing: string[] } {
+function groundFloor(doc0: PlotDocument, plan1: Buffer): { doc: PlotDocument; wing: string[]; switches: Record<string, string> } {
   let doc = placeSchoolPlan(doc0, "B1", plan1, "Sample School Floor 1.pdf");
   const all = [...DOORS_1, ...CAMERAS_1, ...APS_1, ...OTHER_1];
   const dropped = dropAll(doc, "B1", 1, all);
   doc = dropped.doc;
   const wing = dropped.ids.filter((_, i) => all[i]![1] < 150 && all[i]![1] > 0);
+  // The switch in the wing (IDF 110) is IDF 1's; the one by the office is the MDF's.
+  const switches: Record<string, string> = {};
+  all.forEach(([block, x], i) => {
+    if (block === "block-sw") switches[x < 150 ? "closet-idf1" : "closet-mdf"] = dropped.ids[i]!;
+  });
   // The main entry: reader, contact and the REX motion inside it are one door on A5, which draws all three.
   const motion = all.findIndex(([block]) => block === "block-md");
   for (const id of [dropped.ids[0]!, dropped.ids[1]!, dropped.ids[motion]!]) {
     doc = act(doc, { type: "editScheduleField", deviceId: id, field: "door", value: "Main Entry" });
   }
   doc = act(doc, { type: "setDeviceTypical", deviceIds: [dropped.ids[0]!], value: { kind: "ref", typicalId: MAIN_ENTRY } } as PlotAction);
-  return { doc, wing };
+  return { doc, wing, switches };
 }
 
 export function sampleSchool(plan1: Buffer, aerial: Buffer): PlotDocument {
   let doc = act(createProject({ name: "Sample School" }), { type: "createFrontSheets" } as PlotAction, { type: "createSheet", section: "B", name: "First Floor Plan", buildingFloor: 1 });
   doc = titleBlock(withTypicals(doc), "Sample School");
   const ground = groundFloor(doc, plan1);
-  doc = wingToIdf(closets(ground.doc, 1), ground.wing);
+  doc = wingToIdf(closets(ground.doc, 1, ground.switches), ground.wing);
   doc = homeRuns(doc);
   doc = landOnSwitches(addSitePlan(doc, aerial));
   for (const kind of SET_SCHEDULE_KINDS) doc = act(doc, { type: "putScheduleOnSheets", kind } as PlotAction);
@@ -177,8 +190,10 @@ export function sampleTwoStory(plan1: Buffer, plan2: Buffer): PlotDocument {
   doc = titleBlock(withTypicals(doc), "Sample Two-Story School");
   const ground = groundFloor(doc, plan1);
   doc = placeSchoolPlan(ground.doc, "B2", plan2, "Sample School Floor 2.pdf");
-  doc = dropAll(doc, "B2", 2, [...DOORS_2, ...CAMERAS_2, ...APS_2, ["block-sw", 126, 52], ["block-acp", 124, 56]]).doc;
-  doc = landOnSwitches(wingToIdf(closets(doc, 2), ground.wing));
+  const upstairs = dropAll(doc, "B2", 2, [...DOORS_2, ...CAMERAS_2, ...APS_2, ["block-sw", 126, 52], ["block-acp", 124, 56]]);
+  doc = upstairs.doc;
+  const switches = { ...ground.switches, "closet-idf2": upstairs.ids.at(-2)! };
+  doc = landOnSwitches(wingToIdf(closets(doc, 2, switches), ground.wing));
   doc = homeRuns(doc);
   return act(systemsEverywhere(doc), { type: "clearSelection" }, { type: "setLastOpenSheet", sheetId: "B1" });
 }

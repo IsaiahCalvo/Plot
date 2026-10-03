@@ -231,7 +231,7 @@ import { aimRadioPair, withDeviceRange } from "./range-actions.ts";
 import { normalRotation, parseTagAt } from "./device.ts";
 import { parseTypicals } from "./typicals-parse.ts";
 import { readyBlockDefault } from "./block-defaults.ts";
-import { autoLandNew } from "./land-all.ts";
+import { adoptSwitchDevices, autoLandNew } from "./land-all.ts";
 import { closetSpotPt, closetSpotsInStep, drawClosetSpot, withoutShape } from "./closet-spot.ts";
 import {
   applyTypicalAction,
@@ -1677,7 +1677,7 @@ function runsInStep(before: PlotDocument, after: PlotDocument): PlotDocument {
   const changed = linksStep(after, before.devices);
   const stepped = Object.keys(changed).length === 0 ? after : { ...after, ...changed };
   // A new camera or access point lands on its closet's switch by itself (land-all.ts), then its patch text reads back.
-  const landed = autoLandNew(before, stepped);
+  const landed = adoptSwitchDevices(autoLandNew(before, stepped));
   return landed === stepped ? stepped : { ...landed, ...linksStep(landed, landed.devices) };
 }
 
@@ -3205,6 +3205,9 @@ export function parsePlot(text: string): PlotDocument {
   const riser = parseRiserData(raw.riser, new Set((links.closets ?? []).map((closet) => closet.id)), new Set(parsed.cableTypes.map((type) => type.id)));
   if (riser) (parsed as { riser?: RiserData }).riser = riser;
   Object.assign(parsed, linksStep(parsed, links.cableRuns ? parsed.devices : null));
+  // One switch, one name: closet switch equipment ties to the Switch Device homed there (land-all.ts).
+  const adopted = adoptSwitchDevices(parsed);
+  if (adopted !== parsed) Object.assign(parsed, { equipment: adopted.equipment }, linksStep({ ...parsed, equipment: adopted.equipment }, parsed.devices));
   // A saved job lays its detail Sheets out by today's rules, so a wide Typical (V17) still gets its own Sheet.
   Object.assign(parsed, { sections: withDetailSheets(parsed) });
   const incoming = parseSelection(raw.selection);
