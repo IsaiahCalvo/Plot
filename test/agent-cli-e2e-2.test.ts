@@ -62,6 +62,26 @@ describe("plot job issue", () => {
   });
 });
 
+describe("schedules, presets and wiring errors", () => {
+  it("puts the Door Schedule on a Sheet you name, and refuses --sheet for a set schedule", async () => {
+    await ok("sheet", "add", JOB, "--section", "I", "--name", "Door Schedule");
+    expect((await ok("schedule", "sheets", JOB, "door", "--sheet", "I01")).label).toBe("Place Sheet Table");
+    expect((await fails("schedule", "sheets", JOB, "door")).error).toContain("Give --sheet");
+    expect((await fails("schedule", "sheets", JOB, "camera", "--sheet", "I01")).error).toContain("makes its own Sheets");
+  });
+
+  it("finds the maglock wirings by the word people use", async () => {
+    const names = (await ok("spec", "presets", "maglock")).map((w: { name: string }) => w.name);
+    expect(names).toContain("Door B4");
+  });
+
+  it("names the parts there are when a terminal edit names one that is not", async () => {
+    await ok("typical", "new", JOB, "--from-library", "A6");
+    const miss = await fails("typical", "terminal", JOB, "A6", "--edit", '{"op":"land","cable":"L4","conductor":0,"to":{"part":"NOPE","terminal":"X"}}');
+    expect(miss.error).toContain('There is no part "NOPE" in this Typical. Its parts: DC, CR');
+  });
+});
+
 describe("plot undo and redo", () => {
   it("name only what the step changed, not every record in the job", async () => {
     await ok("device", "add", JOB, "--block", "C", "--sheet", "B01", "--at", "5,5");

@@ -4,7 +4,8 @@ import { rowCount, SET_SCHEDULE_INFO, SET_SCHEDULE_KINDS, setScheduleOf, type Se
 import { setScheduleKindOfSheet } from "../document/set-schedules/sheets.ts";
 import { syncIssues, syncLine } from "../document/set-schedules/sync.ts";
 import { allSheets, drawingNumber } from "../document/sheet.ts";
-import { arg } from "./args.ts";
+import { arg, ArgsError, bool, flag, need } from "./args.ts";
+import { findSheetRef } from "./refs.ts";
 import { AgentRefError } from "./refs.ts";
 import { read, write, type Command } from "./command-types.ts";
 
@@ -79,12 +80,17 @@ export const SCHEDULE_COMMANDS: Command[] = [
   },
   {
     name: "schedule sheets",
-    usage: "plot schedule sheets <job> <access|camera|cable|av|bom>",
-    summary: "Put a set schedule on its own Sheets (I, N, K or G). They keep in step with every edit after that.",
+    usage: `plot schedule sheets <job> <${SET_SCHEDULE_KINDS.join("|")}> | <door|camera-grid> --sheet I02 [--remove]`,
+    summary: "Put a set schedule on its own Sheets (I, N, K or G). They keep in step with every edit after that. The Door Schedule and the Camera grid go on one Sheet you name as a table, as Place schedule does; --remove takes that table off.",
     run: (ctx, args) =>
-      write(ctx, args, () => {
+      write(ctx, args, (doc) => {
         const name = findScheduleRef(arg(args, 1, "the schedule"));
-        if (name === "door" || name === "camera-grid") throw new AgentRefError(`The ${titleOf(name)} goes on a Sheet as a table in the desk. Use one of: ${SET_SCHEDULE_KINDS.join(", ")}.`);
+        if (name === "door" || name === "camera-grid") {
+          const sheet = findSheetRef(doc, need(args, "sheet", `the Sheet the ${titleOf(name)} goes on, like I02 (plot sheet add <job> --section I makes one)`));
+          if (bool(args, "remove")) return [{ type: "removeSheetTable", sheetId: sheet.id }];
+          return [{ type: "placeSheetTable", sheetId: sheet.id, kind: GRIDS[name] }];
+        }
+        if (flag(args, "sheet") !== undefined) throw new ArgsError(`The ${titleOf(name)} makes its own Sheets. Leave out --sheet.`);
         return [{ type: "putScheduleOnSheets", kind: name }];
       }),
   },

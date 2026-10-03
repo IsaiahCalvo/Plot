@@ -38,19 +38,19 @@ export function terminalText(terminal: Terminal): string {
 
 export function findPart(spec: TypicalSpec, id: string): PartSpec {
   const part = spec.parts.find((p) => p.id === id);
-  if (!part) throw new WiringError("That part is not in this Typical");
+  if (!part) throw new WiringError(`There is no part "${id}" in this Typical. Its parts: ${spec.parts.map((p) => p.id).join(", ")}.`);
   return part;
 }
 
 function findTerminal(part: PartSpec, name: string): Terminal {
   const terminal = part.terminals.find((t) => t.name === name);
-  if (!terminal) throw new WiringError(`${part.label} has no terminal ${name}`);
+  if (!terminal) throw new WiringError(`${part.label} has no terminal ${name}. It has: ${part.terminals.map((t) => t.name).join(", ")}.`);
   return terminal;
 }
 
 function findCable(spec: TypicalSpec, id: string): CableSpec {
   const cable = spec.cables.find((c) => c.id === id);
-  if (!cable) throw new WiringError("That cable is not in this Typical");
+  if (!cable) throw new WiringError(`There is no cable "${id}" in this Typical. Its cables: ${spec.cables.map((c) => c.id).join(", ")}.`);
   return cable;
 }
 

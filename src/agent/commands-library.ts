@@ -69,6 +69,16 @@ function partFile(args: Args): PartSpec {
   return part;
 }
 
+const PRESET_SYNONYMS: { readonly [word: string]: readonly string[] } = {
+  maglock: ["magnetic lock"],
+  "mag lock": ["magnetic lock"],
+  rex: ["request-to-exit", "request to exit"],
+  ptz: ["pan tilt zoom", "pan-tilt-zoom"],
+  ap: ["access point"],
+  wap: ["access point"],
+  pim: ["panel interface module"],
+};
+
 export const LIBRARY_COMMANDS: Command[] = [
   {
     name: "spec presets",
@@ -78,7 +88,9 @@ export const LIBRARY_COMMANDS: Command[] = [
       const word = args.positional[0]?.toLowerCase();
       const all = presets().map((w) => ({ name: w.name, kind: TYPICAL_KIND_OF[w.spec.context.kind] ?? "misc", context: w.spec.context.kind, ...(w.use ? { use: w.use } : {}), parts: w.spec.parts.map((p) => p.label) }));
       const products = new Map(presets().map((w) => [w.name, w.spec.parts.map((p) => p.productId ?? "")]));
-      return word ? all.filter((w) => [w.name, w.context, w.use ?? "", ...w.parts, ...products.get(w.name)!].some((s) => s.toLowerCase().includes(word))) : all;
+      // The words people use for a part the wirings name in full (CLI-E2E: "maglock" found nothing).
+      const words = word ? [word, ...(PRESET_SYNONYMS[word] ?? [])] : [];
+      return word ? all.filter((w) => [w.name, w.context, w.use ?? "", ...w.parts, ...products.get(w.name)!].some((s) => words.some((x) => s.toLowerCase().includes(x)))) : all;
     },
   },
   {
