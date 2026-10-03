@@ -2454,7 +2454,7 @@ button.sc-sync:hover > span {
   padding: 2px 4px;
   border: 0;
   background: none;
-  color: var(--accent, #2563eb);
+  color: var(--accent);
   font: inherit;
   font-size: 12px;
   cursor: pointer;

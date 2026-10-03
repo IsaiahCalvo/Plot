@@ -633,6 +633,12 @@ async function walkViewport(browser, viewport) {
   async function dropBlock(blockId, label, offset) {
     await openStencil(page);
     const block = page.locator(`[data-block-id="${blockId}"] >> visible=true`);
+    // A long group shows six tiles; the rest wait under "More cameras" (ruling 2026-10-03).
+    if ((await block.count()) === 0) {
+      const more = page.locator(`.cat:has(.tile[data-block-id="${blockId}"]) [data-cat-more] >> visible=true`);
+      if ((await more.count()) > 0) await more.first().click();
+      await page.waitForTimeout(120);
+    }
     if ((await block.count()) === 0) {
       return { ok: false, note: `${label} missing` };
     }
