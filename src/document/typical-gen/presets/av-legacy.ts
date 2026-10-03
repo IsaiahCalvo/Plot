@@ -81,6 +81,8 @@ const DNA: PartSpec = {
   terminals: [
     { name: "8", text: "8 N.O.", role: "relayNO", contact: "Page" }, { name: "9", text: "9 COM", role: "relayC", contact: "Page" },
     { name: "2", text: "2 AUD OUT −", role: "audioOut", blockStart: true }, { name: "3", text: "3 AUD OUT +", role: "audioOut" },
+    // Its own 13.8 VAC adapter (paging-demo-wall.md 8): the voltage; not wired here, so not drawn.
+    { name: "PWR", text: "13.8 VAC Adapter", jack: "cord", role: "mains", blockStart: true },
   ],
 };
 

@@ -54,7 +54,7 @@ export const CARD_READER_OSDP: PartSpec = {
  */
 export const CARD_READER_WIEGAND: PartSpec = {
   ...READER_BASE,
-  productId: "Wiegand card reader, terminal strip (e.g. HID Signo 20/40)",
+  productId: "Wiegand card reader, terminal strip, +12 VDC (e.g. HID Signo 20/40)",
   showAllTerminals: true,
   terminals: [
     { name: "+VDC", pin: "1", role: "power+" },

@@ -1,6 +1,6 @@
 import type { PartSpec, TypicalSpec } from "../types.ts";
 import { AV_LEGEND, BACK_CAN, NEXT, SUPPORT_WIRES, TILE_BRIDGE, ceilingSpeaker, speakerLine, tapLands } from "./av-parts.ts";
-import { E7010, E7030, nqAmp } from "./av-nyquist-parts.ts";
+import { E7010, E7010_POE, E7030, nqAmp } from "./av-nyquist-parts.ts";
 import { LENS_CAB, io1522 } from "./lens-parts.ts";
 
 /**
@@ -92,7 +92,7 @@ export const LENS_NYQUIST_V15: TypicalSpec = {
   font: "arial",
   context: { kind: "av", ceilingIn: 108, plenumIn: 24, views: [{ mount: "backboard", caption: "Paging Wall Cabinet - Elevation", widthIn: 60, parts: ["RACK"] }] },
   deviceOrder: ["LIO", "IO"],
-  parts: [{ id: "RACK", kind: "mountKit", role: "enclosure", label: "Wall Cabinet", keyText: "Middle Atlantic, 10U Wall Cabinet, MA-EWR-10-17SD", productId: "Middle Atlantic MA-EWR-10-17SD", size: { w: 20, h: 18, d: 17 }, mount: { heightIn: 54, ref: "floor" }, slot: "backboard", face: "both", terminals: [] }, E7010, LENS_CAB, io1522("LIO", "Paging", ["1C", "1NO"])],
+  parts: [{ id: "RACK", kind: "mountKit", role: "enclosure", label: "Wall Cabinet", keyText: "Middle Atlantic, 10U Wall Cabinet, MA-EWR-10-17SD", productId: "Middle Atlantic MA-EWR-10-17SD", size: { w: 20, h: 18, d: 17 }, mount: { heightIn: 54, ref: "floor" }, slot: "backboard", face: "both", terminals: [] }, E7010_POE, LENS_CAB, io1522("LIO", "Paging", ["1C", "1NO"])],
   cables: [{ id: "U3", code: "U3", label: "PA-yy-zz", conductors: [{ color: "Red", to: [] }, { color: "Black", to: [] }] }],
   avLines: [{ cable: "U3", from: { part: "LIO", lands: ["1C", "1NO"] }, drops: [{ part: "IO", lands: ["IN1", "ING"] }] }],
   labelLegend: ["Cable Label:", "yy-Rack Number", "zz-Port Number"],

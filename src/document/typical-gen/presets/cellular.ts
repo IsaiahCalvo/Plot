@@ -25,7 +25,7 @@ const cables: CableSpec[] = [
   coax("IN4", "SPL", "DM2"),
   coax("IN5", "SPL", "DM3"),
   { id: "GND", code: "", tickText: "#10 AWG Cu", home: "To Telecom Ground Bar (By Others)", homeRoles: { Green: "ground" }, conductors: [{ color: "Green", to: [] }] },
-  { id: "PWR", code: "", home: "To UPS Receptacle (By Others)", plugTo: "AMP", conductors: [] },
+  { id: "PWR", code: "", home: "To 120 VAC UPS Receptacle (By Others)", plugTo: "AMP", conductors: [] },
   { id: "NET", code: "A1", label: "DAS-yy-zz", home: "To Network Switch (Optional, By Others)", plugTo: "AMP", conductors: [] },
 ];
 

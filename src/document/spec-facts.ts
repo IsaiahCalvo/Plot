@@ -34,7 +34,12 @@ export const SPEC_FACT_WORDS: Readonly<Record<SpecFact, string>> = {
 /** Kinds that are not devices: furniture never takes a row. */
 const NOT_DEVICES = new Set(["chair", "table", "sofa"]);
 const BOX = /back ?box|junction box|gang box|j-box|\bbox\b|recessed|mount/i;
-const VOLTS = /\d+ ?v(dc|ac)?\b|vdc|vac|poe|802\.3/i;
+/**
+ * Words that give a voltage: "12 VDC", "120 VAC Cord", "PoE", "802.3at", or
+ * "Battery" for a battery device (ruling 2026-10-03). Whole words only: the
+ * old /vac/ read "Evacuate" on X4's button box as a voltage.
+ */
+const VOLTS = /\d+(\.\d+)? ?v(dc|ac)?\b|\bv(dc|ac)\b|\bpoe\b|802\.3|\bbatter(y|ies)\b/i;
 
 type Host = PlotLike & { readonly devices: readonly Device[]; readonly stencil?: Stencil; readonly typicals?: readonly Typical[] };
 
@@ -43,7 +48,9 @@ function partWords(typical: Typical | null): string {
   const keys = typical.parts.map((row) => `${row.description} ${row.partNumber}`);
   // The product name and terminal words often carry the voltage: "OSDP, +24 VDC", "E0 (PoE)".
   const wired = (typical.wiring?.parts ?? []).map((part) => [part.label, part.keyText ?? "", part.productId, ...part.terminals.map((t) => t.text ?? "")].join(" "));
-  return [...keys, ...wired].join(" | ");
+  // Where a cable goes says how the device is fed: "To PoE Switch", "To 120 VAC Circuit", "12 VDC Barrel Cord".
+  const cables = (typical.wiring?.cables ?? []).map((cable) => `${cable.home ?? ""} ${cable.tickText ?? ""}`);
+  return [...keys, ...wired, ...cables].join(" | ");
 }
 
 /** Whether the wiring sets a height above the floor for any part (a ceiling camera's comes from the ceiling). */
@@ -68,14 +75,69 @@ function hasCable(device: Device, typical: Typical | null): boolean {
  */
 const HOUSED = new Set(["lock", "exitDevice", "rack"]);
 
+/** The cables that leave the device for the field: a code, and not a cord or a wire inside a cabinet. */
+function fieldCables(spec: TypicalSpec): TypicalSpec["cables"] {
+  return spec.cables.filter((cable) => cable.code.trim() && !cable.inRack);
+}
+
 /**
- * A Device whose Typical draws no cable at all and takes none (a battery
- * wireless lock, C1): no cable to label and nothing landing on a panel, so
- * the label and panel termination facts do not apply (ruling 2026-10-03).
+ * A Device that takes no field cable: a battery wireless lock (C1) or clock
+ * (Z2 to Z4), a repeater on its line cord (Z6), a head-end cabinet whose
+ * wires all stay inside it (X7, X9). No cable to label, nothing landing on a
+ * panel and no wires to box, so Issue does not ask for the label, the panel
+ * termination or the back box (rulings 2026-10-03).
  */
 function noCable(device: Device, typical: Typical | null): boolean {
-  if (!typical?.wiring || typical.wiring.cables.length) return false;
+  if (!typical?.wiring || fieldCables(typical.wiring).length) return false;
   return (device.cable ?? typical.defaultCable).kind === "none";
+}
+
+const BOXES = new Set(["junctionBox", "mountKit"]);
+
+/** The device's own parts: not its box, enclosure or strip, and not the head end drawn only in the wiring. */
+function deviceParts(spec: TypicalSpec): TypicalSpec["parts"] {
+  return spec.parts.filter((part) => (!part.role || part.role === "device" || part.role === "inEnclosure") && !BOXES.has(part.kind));
+}
+
+/** Every part a cable lands on or plugs into. */
+function cableParts(cable: TypicalSpec["cables"][number]): string[] {
+  return [...cable.conductors.flatMap((c) => c.to.map((to) => to.part)), cable.from ?? "", cable.plugTo ?? ""].filter(Boolean);
+}
+
+/**
+ * The field cable lands on the head end the detail draws (ruling 2026-10-03):
+ * a 70 V speaker on its amplifier's zone (V11), a LENS strobe on the cabinet's
+ * strip that runs on to the I/O relay and fuse block (X5), a clock on its
+ * converter (Z7), a bell tie-in on the PCMCPU (Z8). A head-end part is one
+ * drawn only in the wiring (role remote) that is not another of the device
+ * itself (V11's next speakers are not where the line ends).
+ */
+function landsOnHeadEnd(spec: TypicalSpec): boolean {
+  const own = new Set(deviceParts(spec).map((part) => part.kind));
+  const head = new Set(spec.parts.filter((part) => part.role === "remote" && !own.has(part.kind)).map((part) => part.id));
+  const strips = new Set(spec.parts.filter((part) => part.role === "passThrough").map((part) => part.id));
+  const reached = new Set(head);
+  for (const cable of spec.cables) {
+    const parts = cableParts(cable);
+    if (parts.some((id) => head.has(id))) for (const id of parts) if (strips.has(id)) reached.add(id);
+  }
+  return fieldCables(spec).some((cable) => cableParts(cable).some((id) => reached.has(id)));
+}
+
+const DRY_KINDS = new Set(["pushButton", "doorContact", "rex"]);
+const DRY_ROLES = new Set(["relayC", "relayNO", "relayNC", "signal"]);
+
+/**
+ * A device that takes no power of its own (ruling 2026-10-03): a data outlet
+ * (J1 to J3) or a dry-contact button (X3, X4, wetted by the panel). Its parts,
+ * leaving out boxes, enclosures, strips and the head end, are jacks or dry
+ * contacts; a part with no terminals (a faceplate) does not count either way.
+ */
+function unpowered(spec: TypicalSpec): boolean {
+  const parts = deviceParts(spec).filter((part) => part.terminals.length);
+  const passive = (part: TypicalSpec["parts"][number]) =>
+    part.kind === "telecomOutlet" || (DRY_KINDS.has(part.kind) && !part.drawMa && part.terminals.every((t) => !!t.role && DRY_ROLES.has(t.role)));
+  return parts.length > 0 && parts.every(passive);
 }
 
 /** Which of the spec's facts one Device's row has no source for. */
@@ -87,9 +149,11 @@ export function missingFacts(host: Host & { readonly stencil: Stencil }, device:
     mountHeight: !!deviceField(device, "mountHeight").trim() || hasHeight(wiring),
     backBox:
       !!wiring?.parts.some((part) => part.kind === "junctionBox" || part.mountRole === "box" || part.mountRole === "recessed" || HOUSED.has(part.kind) || part.role === "enclosure") ||
-      BOX.test(words),
+      BOX.test(words) ||
+      noCable(device, typical),
     partNumber: !!deviceField(device, "model").trim() || !!typical?.parts.some((row) => row.partNumber.trim()) || !!wiring?.parts.some((part) => /\S+ \S+/.test(part.productId)),
-    voltage: !!wiring?.parts.some((part) => part.poe || part.drawMa || part.kind === "powerSupply" || POWERED.has(part.productId)) || VOLTS.test(words),
+    voltage:
+      !!wiring?.parts.some((part) => part.poe || part.drawMa || part.kind === "powerSupply" || POWERED.has(part.productId)) || VOLTS.test(words) || (!!wiring && unpowered(wiring)),
     cable: hasCable(device, typical),
     label: !!typical?.cableLabelRule.trim() || noCable(device, typical),
     termination:
@@ -97,6 +161,7 @@ export function missingFacts(host: Host & { readonly stencil: Stencil }, device:
       !!(device.patch.switch && device.patch.switchPort) ||
       !!device.homeClosetId ||
       !!wiring?.cables.some((cable) => cable.home) ||
+      (!!wiring && landsOnHeadEnd(wiring)) ||
       noCable(device, typical),
   };
   return SPEC_FACTS.filter((fact) => !has[fact]);

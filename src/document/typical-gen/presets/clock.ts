@@ -122,7 +122,7 @@ export const CLOCK_Z8: TypicalSpec = landed({
   ...base("Z8"),
   context: { kind: "av", ...ROOM, views: [{ mount: "backboard", caption: "Master Clock - MDF Backboard", widthIn: 48, parts: ["MC"] }] },
   deviceOrder: ["MC", "CPU"],
-  parts: [masterWith(["R1C", "R1NO"]), PCMCPU],
+  parts: [masterWith(["R1C", "R1NO", "AC"]), PCMCPU],
   cables: [cable("U3", "U3", ["Red", "Black"], { label: "BELL-yy-zz" })],
   avLines: [{ cable: "U3", from: { part: "MC", lands: ["R1C", "R1NO"] }, drops: [{ part: "CPU", lands: ["EMSC", "GND"] }] }],
   labelLegend: ["Cable Label:", "yy-Rack Number", "zz-Zone Number"],

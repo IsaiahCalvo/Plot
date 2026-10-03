@@ -18,7 +18,7 @@ export const IC_PLOT_ONLY = [
     job: "lib-m7",
     name: "lib-m7-cellular",
     title: "Miscellaneous Type M7 (WilsonPro Enterprise 1300 cellular booster, common mode, three domes)",
-    changed: "EDC library typical: a building section at 1/4\" = 1'-0\" (donor on a roof mast, surge protector at the point of entry, amplifier on the IDF backboard, tap and splitter above the ceiling, three domes) and the RF wiring port to port on J2 (1/2\" 50 ohm), the surge protector's ground on #10 AWG to the telecom ground bar (Wilson guide GDE000151 p. 5).",
+    changed: "EDC library typical: a building section at 1/4\" = 1'-0\" (donor on a roof mast, surge protector at the point of entry, amplifier on the IDF backboard, tap and splitter above the ceiling, three domes) and the RF wiring port to port on J2 (1/2\" 50 ohm), the surge protector's ground on #10 AWG to the telecom ground bar (Wilson guide GDE000151 p. 5). 2026-10-03: the amplifier's AC adapter goes \"To 120 VAC UPS Receptacle\", its voltage on the legend row.",
     justified: ["No Schneider counterpart: no cellular booster in the four Schneider sets; Wilson sources in intrusion-cellular.md."],
   },
 ];

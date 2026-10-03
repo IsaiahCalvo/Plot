@@ -1713,7 +1713,7 @@
       "schneider": null,
       "plotSvg": "lib-m7-cellular-plot.svg",
       "plotPng": "lib-m7-cellular-plot.png",
-      "changed": "EDC library typical: a building section at 1/4\" = 1'-0\" (donor on a roof mast, surge protector at the point of entry, amplifier on the IDF backboard, tap and splitter above the ceiling, three domes) and the RF wiring port to port on J2 (1/2\" 50 ohm), the surge protector's ground on #10 AWG to the telecom ground bar (Wilson guide GDE000151 p. 5).",
+      "changed": "EDC library typical: a building section at 1/4\" = 1'-0\" (donor on a roof mast, surge protector at the point of entry, amplifier on the IDF backboard, tap and splitter above the ceiling, three domes) and the RF wiring port to port on J2 (1/2\" 50 ohm), the surge protector's ground on #10 AWG to the telecom ground bar (Wilson guide GDE000151 p. 5). 2026-10-03: the amplifier's AC adapter goes \"To 120 VAC UPS Receptacle\", its voltage on the legend row.",
       "justified": [
         "No Schneider counterpart: no cellular booster in the four Schneider sets; Wilson sources in intrusion-cellular.md."
       ]
@@ -1921,7 +1921,7 @@
       "schneider": null,
       "plotSvg": "lib-z4-clock-plot.svg",
       "plotPng": "lib-z4-clock-plot.png",
-      "changed": "EDC library typical built from clock-design.md 2 to 4: Sapling's sizes, Plot's heights (classroom 8'-0\", gym 10'-0\" with a guard, pole clock bottom 7'-0\"), the key list and notes; wiring where the clock has any.",
+      "changed": "Key list 2026-10-03: the two clocks in the SAH-1BD-12R-0 housing are named battery clocks (Sapling SAL), their voltage on the legend row. EDC library typical built from clock-design.md 2 to 4: Sapling's sizes, Plot's heights (classroom 8'-0\", gym 10'-0\" with a guard, pole clock bottom 7'-0\"), the key list and notes; wiring where the clock has any.",
       "justified": [
         "No Schneider counterpart: no clock system in the four Schneider sets. Sources in docs/reference/clock-design.md."
       ]

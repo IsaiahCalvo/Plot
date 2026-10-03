@@ -54,6 +54,13 @@ export const E7010: PartSpec = inRack({
   size: { w: 8.5, h: 1.75, d: 6 }, terminals: [{ name: "IN1", text: "1", strip: "INPUTS", role: "signal" }, { name: "ING", text: "G", role: "signal" }],
 }, 42);
 
+/**
+ * The NQ-E7010 with its RJ45 named: it runs on PoE from the paging switch
+ * (V17 patches it on port 3), which is its voltage on a detail that draws
+ * only its contact inputs (V15). The jack is not wired there, so not drawn.
+ */
+export const E7010_POE: PartSpec = { ...E7010, terminals: [...E7010.terminals, { name: "ETH", text: "RJ45 (PoE)", jack: "rj45", role: "data", blockStart: true }] };
+
 export const PCMTIM: PartSpec = {
   id: "TIM", kind: "pagingInterface", label: "Telephone Interface Module", nameLines: ["Telephone Interface Module", "(Bogen PCM2000 PCMTIM)"],
   keyText: "Bogen, PCM2000 Telephone Interface Module, PCMTIM", productId: "Bogen PCMTIM", role: "remote", keyed: false,

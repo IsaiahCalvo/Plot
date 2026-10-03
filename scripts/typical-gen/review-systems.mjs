@@ -84,5 +84,6 @@ const REDRAWN = {
   "lib-x9-lens": "Head-end view redrawn 2026-10-02: the LENS IP cabinet from the front with its boards, the AL400ULXB2 and the I/O module it supervises bold.",
   "lib-v17-paging": "Cabinet view redrawn 2026-10-02: the 10U wall cabinet from the front, door removed, rack space by rack space (switch, controller and preamp, I/O and ATA, vent, amplifier, room for a second), the UPS on its wall shelf under it.",
   "lib-z3-clock": "Gym wall section redrawn 2026-10-02: the SAG-1200 wire guard drawn over the clock from the side (22.4 x 19.4 x 4.8 in, Sapling), keyed 2.",
+  "lib-z4-clock": "Key list 2026-10-03: the two clocks in the SAH-1BD-12R-0 housing are named battery clocks (Sapling SAL), their voltage on the legend row.",
 };
 for (const r of SYS_PLOT_ONLY) if (REDRAWN[r.name]) r.changed = `${REDRAWN[r.name]} ${r.changed}`;

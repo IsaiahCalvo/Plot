@@ -40,7 +40,7 @@ export const GUARD: PartSpec = {
 /** Two 12 in clocks back to back in Sapling's double mount housing, on a wall arm: about 20 in tall. */
 export const DOUBLE: PartSpec = {
   id: "DBL", kind: "other", label: "Two-Sided Clock", nameLines: ["Two-Sided Clock, 2 x 12 in", "(Sapling SAL + SAH-1BD-12R-0)"],
-  keyText: "Sapling, Double Mount Housing with Two 12 in Wireless Clocks, SAH-1BD-12R-0", productId: "Sapling SAH-1BD-12R-0",
+  keyText: "Sapling, Double Mount Housing with Two 12 in Wireless Clocks, Battery, SAH-1BD-12R-0", productId: "Sapling SAH-1BD-12R-0",
   size: { w: 14, h: 20, d: 7 }, mount: { heightIn: 94, ref: "floor" }, slot: "wall", face: "both", dimension: true, terminals: [],
 };
 
