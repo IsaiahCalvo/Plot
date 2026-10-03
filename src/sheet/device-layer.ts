@@ -7,7 +7,7 @@ import { figureSvg } from "./figures.ts";
 import { drawnSymbol } from "../document/plan-symbols.ts";
 import { tileWords } from "./stencil.ts";
 import { sheetBubbleIn, tagSizePt } from "../document/print-devices.ts";
-import { bubbleSvg, bubbleWordsOf } from "../document/tag-bubble.ts";
+import { bubbleSvg, bubbleWordsIn, bubbleWordsOf } from "../document/tag-bubble.ts";
 import { drawnAt, fanShifts } from "../document/device-fan.ts";
 
 /**
@@ -63,7 +63,7 @@ export function deviceMarkName(device: Device, block: Block | undefined, blockWo
 
 function labelHtml(device: Placed, document: PlotDocument, bubble: BubbleOn): { html: string; key: string } {
   if (!bubble) return { html: `<span class="device-label" aria-hidden="true">${escapeAttr(device.name)}</span>`, key: "" };
-  const text = bubbleWordsOf(document, device);
+  const text = bubbleWordsIn(bubbleWordsOf(document, device), bubble.diameterIn, bubble.sizePt);
   const drawn = bubbleSvg(text, bubble.diameterIn, bubble.sizePt);
   const key = `${text.cable}|${text.typical}|${bubble.diameterIn}|${bubble.sizePt}`;
   return { html: `<span class="device-label is-bubble" aria-hidden="true" data-bubble-px="${drawn.px}" style="width:${drawn.px}px;height:${drawn.px}px">${drawn.svg}</span>`, key };
