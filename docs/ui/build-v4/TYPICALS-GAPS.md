@@ -22,3 +22,7 @@ Library rows: `typicals-builtin.ts` (C1, M4), `typicals-builtin-radio.ts` (M8, M
 ## Checks
 
 Circuit checker: all five pass with no exceptions; every terminal has a role. Generator: no conflicts, no crossings, nothing undrawn. A new job with a C1 door, an M4, an M8, an M9 and an AMP has no spec-fact warning (`test/typicals-gaps.test.ts`).
+
+Run 2026-10-03: `npx tsc --noEmit` clean; `npx vitest run --maxWorkers=1 --exclude "**/*walk*"` 228 files, 2784 tests pass (3 skipped); `npm run test:walk` 97 steps, 0 failures; `npm run site:build` built.
+
+Not done: the independent reviewer pass from the plot-new-system skill (no subagent tool in this session); the renders were checked by eye. Still flagged by spec facts elsewhere in the library (not in this slice): voltage on A2, M7, V4, V7, V8, J1-J3, X3, X12, Z2-Z4, Z8; termination on V11, V14-V16, X2-X6, X9-X11, Z7, Z8; label on X7, X9, Z6; back box on Z2, Z3, Z6.
