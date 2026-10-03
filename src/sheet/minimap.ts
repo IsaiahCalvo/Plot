@@ -87,7 +87,7 @@ export function paintMinimap(): void {
   const seen = visibleRect(d.desk, fit);
   box.innerHTML = `<svg viewBox="0 0 ${W} ${H}" aria-hidden="true">
     <rect class="mm-paper" x="${n(fit.ox)}" y="${n(fit.oy)}" width="${n(paper.widthIn * fit.scale)}" height="${n(paper.heightIn * fit.scale)}" rx="1" />
-    <path d="${shapes}" stroke="#bdbdbd" stroke-width="0.8" fill="none" />${devices}
+    <path class="mm-lines" d="${shapes}" />${devices}
     ${seen ? `<rect class="mm-view" x="${n(seen.x)}" y="${n(seen.y)}" width="${n(seen.w)}" height="${n(seen.h)}" />` : ""}
   </svg>`;
 }
