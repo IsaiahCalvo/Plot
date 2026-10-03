@@ -1,4 +1,4 @@
-import { ArgsError, parseArgs } from "./args.ts";
+import { ArgsError, parseArgs, type Args } from "./args.ts";
 import { AgentRefError } from "./refs.ts";
 import { AgentError } from "./session.ts";
 import { JOB_COMMANDS } from "./commands-job.ts";
@@ -15,6 +15,7 @@ import { PANEL_COMMANDS } from "./commands-panel.ts";
 import { BLOCK_COMMANDS } from "./commands-block.ts";
 import { PLAN_COMMANDS } from "./commands-plan.ts";
 import { RANGE_COMMANDS } from "./commands-range.ts";
+import { NOTES_COMMANDS } from "./commands-notes.ts";
 import type { Command } from "./command-types.ts";
 
 /**
@@ -26,6 +27,7 @@ import type { Command } from "./command-types.ts";
 export const COMMANDS: readonly Command[] = [
   ...JOB_COMMANDS,
   ...PLAN_COMMANDS,
+  ...NOTES_COMMANDS,
   ...DEVICE_COMMANDS,
   ...TYPICAL_COMMANDS,
   ...HEIGHTS_COMMANDS,
@@ -67,6 +69,21 @@ export function helpText(topic?: string): string {
   ].join("\n");
 }
 
+/** Flags every command takes: the step's name, a dry run, help, and the jobs root. */
+const EVERY_COMMAND = ["label", "dry-run", "help", "root"];
+/** Old spellings that still work but are not shown in the usage. */
+const ALIASES: { readonly [command: string]: readonly string[] } = { check: ["typical"] };
+
+/** The flags a command's usage names. A flag missing from it is refused, so a typo is never silently ignored. */
+export function usageFlags(command: Command): Set<string> {
+  return new Set([...command.usage.matchAll(/--([A-Za-z][\w-]*)/g)].map((match) => match[1]!));
+}
+
+export function unknownFlags(command: Command, args: Args): string[] {
+  const known = usageFlags(command);
+  return [...args.flags.keys()].filter((name) => !known.has(name) && !EVERY_COMMAND.includes(name) && !(ALIASES[command.name] ?? []).includes(name));
+}
+
 export async function runCommand(root: string, argv: readonly string[]): Promise<CommandReply> {
   const words = argv.filter((word) => word !== "--root");
   if (words.length === 0 || words[0] === "help" || words[0] === "--help") {
@@ -80,6 +97,10 @@ export async function runCommand(root: string, argv: readonly string[]): Promise
   const { command, rest } = found;
   const args = parseArgs(rest);
   if (args.flags.has("help")) return { ok: true, command: command.name, result: `${command.usage}\n${command.summary}` };
+  const unknown = unknownFlags(command, args);
+  if (unknown.length) {
+    return { ok: false, command: command.name, error: `plot ${command.name} takes no ${unknown.map((f) => `--${f}`).join(", ")}. It takes: ${[...usageFlags(command)].map((f) => `--${f}`).join(" ") || "no flags"}.`, usage: command.usage };
+  }
   try {
     const result = await command.run({ root }, args);
     return { ok: true, command: command.name, result };

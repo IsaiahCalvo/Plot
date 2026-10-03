@@ -6,10 +6,11 @@ import { applyAction } from "../document/model.ts";
 import { existsSync, rmSync } from "node:fs";
 import { journalPathFor } from "./journal.ts";
 import { issuePlot, inspectIssuePdf } from "../document/index.ts";
+import { setWarnings, setWarningText } from "../document/issue-checks.ts";
 import { plotFileName, resolveUnderRoot } from "../document/jobs-root.ts";
 import { readFileSync } from "node:fs";
 import type { SectionLetter } from "../document/model.ts";
-import type { TitleBlockTextField } from "../document/sheet.ts";
+import { SET_WIDE_TITLE_FIELDS, TITLE_BLOCK_TEXT_FIELDS, type TitleBlockTextField } from "../document/sheet.ts";
 import { systemDiagramSteps } from "../document/system-diagram-steps.ts";
 import { arg, ArgsError, bool, flag, need, num, type Args } from "./args.ts";
 import { printPaperLabel, readPrintPaper } from "../document/print-paper.ts";
@@ -89,7 +90,9 @@ export const JOB_COMMANDS: Command[] = [
       const paper = setPaper(job.document);
       const issued = await issuePlot({ document: job.document, path: file, scope });
       const pdf = inspectIssuePdf(readFileSync(issued));
-      return { pdf: path.relative(ctx.root, issued), pages: pdf.pageCount, paper: printPaperLabel(paper) };
+      // The gaps Issue lists in the desk before the PDF goes out: warnings, never a stop.
+      const warnings = setWarnings(job.document).map(setWarningText);
+      return { pdf: path.relative(ctx.root, issued), pages: pdf.pageCount, paper: printPaperLabel(paper), ...(warnings.length ? { warnings } : {}) };
     },
   },
   { name: "undo", usage: "plot undo <job>", summary: "Take back the last command-line step on this job.", run: (ctx, args) => undoStep(openJob(ctx.root, jobArg(args))) },
@@ -136,12 +139,16 @@ export const JOB_COMMANDS: Command[] = [
   },
   {
     name: "sheet title",
-    usage: "plot sheet title <job> <sheet> --field drawingTitle --value \"First Floor Plan\"",
-    summary: "Set a title block field: systemsDescription, projectName, site, address, drawingTitle.",
+    usage: `plot sheet title <job> <sheet> --field ${TITLE_BLOCK_TEXT_FIELDS.join("|")} --value "First Floor Plan"`,
+    summary: `Set a title block field. drawingTitle and projectName are this Sheet's own; ${SET_WIDE_TITLE_FIELDS.join(", ")} read the same on every Sheet, so one edit changes the whole set (unless a Sheet has its own site, see sheet own-site).`,
     run: (ctx, args) =>
-      write(ctx, args, (doc) => [
-        { type: "editTitleBlockField", sheetId: findSheetRef(doc, arg(args, 1, "the Sheet")).id, edit: { field: need(args, "field", "the title block field") as TitleBlockTextField, value: need(args, "value", "the words") } },
-      ]),
+      write(ctx, args, (doc) => {
+        const field = need(args, "field", "the title block field");
+        if (!(TITLE_BLOCK_TEXT_FIELDS as readonly string[]).includes(field)) throw new ArgsError(`The title block has no field "${field}". Use one of: ${TITLE_BLOCK_TEXT_FIELDS.join(", ")}.`);
+        const value = flag(args, "value");
+        if (value === undefined) throw new ArgsError('Give --value (the words; "" clears the field)');
+        return [{ type: "editTitleBlockField", sheetId: findSheetRef(doc, arg(args, 1, "the Sheet")).id, edit: { field: field as TitleBlockTextField, value } }];
+      }),
   },
   {
     name: "sheet own-site",
@@ -155,12 +162,6 @@ export const JOB_COMMANDS: Command[] = [
     summary: "Turn a floor plan's north arrow to point where north is on the plan (degrees clockwise from straight up), or hide it (--off) or show it (--on).",
     run: (ctx, args) =>
       write(ctx, args, (doc) => [{ type: "setNorthArrow", sheetId: findSheetRef(doc, arg(args, 1, "the Sheet")).id, ...(num(args, "deg") !== undefined ? { deg: num(args, "deg")! } : {}), ...(bool(args, "off") ? { hidden: true } : bool(args, "on") ? { hidden: false } : {}) }]),
-  },
-  {
-    name: "sheet notes",
-    usage: "plot sheet notes <job> <sheet>",
-    summary: "Put general notes on a plan Sheet: a numbered list in the upper right of the drawing area, as Schneider sets them. Edit them like any Notes frame.",
-    run: (ctx, args) => write(ctx, args, (doc) => [{ type: "addGeneralNotes", sheetId: findSheetRef(doc, arg(args, 1, "the Sheet")).id }]),
   },
   {
     name: "sheet floor",

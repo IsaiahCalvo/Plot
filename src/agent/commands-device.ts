@@ -36,7 +36,7 @@ function fieldActions(deviceId: string, args: Args): PlotAction[] {
   return out;
 }
 
-const FIELD_HELP = `--description, --location, --model, --mountHeight, --door, --hardware, --panel ACP-1, --closet "IDF 1"|none, --tag, --typical A1 (prints that Typical on its detail Sheet, like L01, and adds that Sheet when needed; a library code the job lacks, like A7, comes in from the EDC library), --cable "2xA1", and the Patching fields --switch --switchPort --patchPanelPort --vlan --ip --subnetMask --gateway --mac`;
+const FIELD_HELP = `--description, --location, --model, --mountHeight, --door, --hardware, --panel ACP-1, --zone (a paging zone), --fireRelease, --surface, --ceilingType, --wallType, --exitSupply, --closet "IDF 1"|none, --tag, --typical A1 (prints that Typical on its detail Sheet, like L01, and adds that Sheet when needed; a library code the job lacks, like A7, comes in from the EDC library), --cable "2xA1", and the Patching fields --switch --switchPort --patchPanelPort --vlan --ip --subnetMask --gateway --mac`;
 
 export const DEVICE_COMMANDS: Command[] = [
   { name: "device list", usage: "plot device list <job> [--sheet B01]", summary: "Every Device: tag, Block, Sheet and spot, Typical, cable, Schedule and Patching facts.", run: (ctx, args) => read(ctx, args, (doc) => deviceList(doc, flag(args, "sheet") ? findSheetRef(doc, flag(args, "sheet")!).id : undefined)) },

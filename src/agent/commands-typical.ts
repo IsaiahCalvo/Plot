@@ -101,7 +101,7 @@ export const TYPICAL_COMMANDS: Command[] = [
   { name: "typical show", usage: "plot typical show <job> <code>", summary: "One Typical: parts, operation, notes, Devices using it, and its wiring (terminals with roles, landings).", run: (ctx, args) => read(ctx, args, (doc) => typicalView(doc, findTypicalRef(doc, arg(args, 1, "the Typical code, like A1")))) },
   {
     name: "typical new",
-    usage: `plot typical new <job> --kind ${TYPICAL_KINDS.join("|")} [--family A] [--wiring spec.json | --from-library <code or id>] [--title --subtitle --ingress --egress --fireAlarm --note --cable-rule --default-cable]`,
+    usage: `plot typical new <job> --kind ${TYPICAL_KINDS.join("|")} [--family A] [--wiring spec.json | --from-library <code or id>] [--title --subtitle --ingress --egress --fireAlarm --note --cable-rule --default-cable] [--force: take wiring that fails its lint]`,
     summary: "Add a Typical: blank, drawn from a wiring spec, or copied from the EDC library. The next free number in the family. With no --family: the wiring code's letter, else the lock's family (a maglock door is B). plot spec presets gives each wiring's kind: a ceiling PoE sensor (context sensor) is --kind misc.",
     run: (ctx, args) => {
       const from = flag(args, "from-library");
@@ -142,7 +142,7 @@ export const TYPICAL_COMMANDS: Command[] = [
   },
   {
     name: "typical wiring",
-    usage: "plot typical wiring <job> <code> --wiring spec.json [--keep-parts]",
+    usage: "plot typical wiring <job> <code> --wiring spec.json [--keep-parts] [--force: take wiring that fails its lint]",
     summary: "Replace a Typical's whole wiring (parts, terminals, cables, landings). Its keyed parts list follows unless --keep-parts.",
     run: (ctx, args) => {
       const wiring = wiringArg(args);

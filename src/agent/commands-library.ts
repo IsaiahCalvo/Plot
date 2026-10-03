@@ -160,7 +160,7 @@ export const LIBRARY_COMMANDS: Command[] = [
   },
   {
     name: "part save",
-    usage: 'plot part save <part.json> --name "Altronix AL400ULACM"',
+    usage: 'plot part save <part.json> --name "Altronix AL400ULACM" [--force: save a part that fails part check]',
     summary: "Save a part to the EDC library (as Save part to library does) after it passes part check.",
     run: (ctx, args) => {
       const part = partFile(args);
