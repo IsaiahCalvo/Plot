@@ -6,6 +6,8 @@ import { viewportBoxInches } from "../src/document/sheet.ts";
 import { buildRiserModel } from "../src/document/riser/riser-model.ts";
 import { codeLabel } from "../src/document/riser/riser-box.ts";
 import { detailColumnsOf, typicalsOnDetailSheet } from "../src/document/detail-sheets.ts";
+import { wrap } from "../src/document/front-layout-kit.ts";
+import { edcArt } from "../src/sheet/figures-edc.ts";
 import { act as riserAct, schoolJob as riserJob, withClosets } from "./riser-helpers.ts";
 import { wallColumnsOnSheet, wallSheetItems } from "../src/document/wall-fields/sheets.ts";
 import { WALL_MAX_SCALE } from "../src/document/wall-fields/layout.ts";
@@ -140,6 +142,20 @@ describe("detail sheets", () => {
     expect(sheets.map((s) => typicalsOnDetailSheet(doc as never, s).length)).toEqual([3, 1]);
     expect(detailColumnsOf(doc as never, sheets[0]!)).toBe(3);
     expect(detailColumnsOf(doc as never, sheets[1]!)).toBe(1);
+  });
+});
+
+describe("the Legend", () => {
+  it("runs a long part number on to the next line whole, never 2413009...", () => {
+    const lines = wrap("24130091000", 0.5, 12);
+    expect(lines.length).toBeGreaterThan(1);
+    expect(lines.join("")).toBe("24130091000");
+    expect(lines.join(" ")).not.toMatch(/\.\.\./);
+  });
+
+  it("boxes the switch as SW, not IDF (a room, not the gear)", () => {
+    expect(edcArt("switch", false, "")).toBe(edcArt("switch", false, "SW"));
+    expect(edcArt("switch", false, "")).not.toBe(edcArt("switch", false, "IDF"));
   });
 });
 

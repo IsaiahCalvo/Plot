@@ -37,11 +37,31 @@ export function rule(x1: number, y1: number, x2: number, y2: number, weight = TH
   return { kind: "rule", x1, y1, x2, y2, weight };
 }
 
-/** Words wrapped at spaces to `maxIn`; a word wider than the line is cut. */
+/**
+ * A word wider than the line, broken where it must: a part number such as
+ * "24130091000" runs on to the next line whole, never cut to "2413009..."
+ * (Schneider fidelity audit, the Legend's A1).
+ */
+function breakWord(word: string, maxIn: number, sizePt: number, bold: boolean): string[] {
+  if (widthOf(word, sizePt, bold) <= maxIn) return [word];
+  const out: string[] = [];
+  let piece = "";
+  for (const ch of word) {
+    if (piece && widthOf(piece + ch, sizePt, bold) > maxIn) {
+      out.push(piece);
+      piece = "";
+    }
+    piece += ch;
+  }
+  if (piece) out.push(piece);
+  return out;
+}
+
+/** Words wrapped at spaces to `maxIn`; a word wider than the line breaks across lines. */
 export function wrap(value: string, maxIn: number, sizePt: number, bold = false): string[] {
   const lines: string[] = [];
   let line = "";
-  for (const word of value.split(/\s+/).filter(Boolean)) {
+  for (const word of value.split(/\s+/).filter(Boolean).flatMap((one) => breakWord(one, maxIn, sizePt, bold))) {
     const candidate = line ? `${line} ${word}` : word;
     if (line && widthOf(candidate, sizePt, bold) > maxIn) {
       lines.push(line);
