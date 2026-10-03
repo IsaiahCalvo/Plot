@@ -224,8 +224,12 @@ function deleteSheet<H extends SheetHost>(host: H, sheetId: string, fate: SheetD
 export function clampMoveIndex(host: Pick<SheetHost, "sections">, sheetId: string, letter: string, index: number): number {
   const target = host.sections.find((item) => item.letter === letter);
   if (!target) return 0;
-  const plain = target.sheets.filter((sheet) => sheet.id !== sheetId && !isGeneratedSheet(sheet)).length;
-  return Math.max(0, Math.min(Math.round(index), plain));
+  const kept = target.sheets.filter((sheet) => sheet.id !== sheetId);
+  const plain = kept.filter((sheet) => !isGeneratedSheet(sheet)).length;
+  // Riser Sheets lead Section C, so a plain Sheet goes after them: a clock riser Plot adds as C02 sits
+  // after the riser C01, not before it (ruling 2026-10-03, number order; decisions audit 5).
+  const risers = kept.filter((sheet) => isRiserSheet(sheet)).length;
+  return Math.max(risers, Math.min(Math.round(index), risers + plain));
 }
 
 function moveSheet<H extends SheetHost>(host: H, sheetId: string, letter: string, index: number): H {

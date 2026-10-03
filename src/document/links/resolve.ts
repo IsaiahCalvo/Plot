@@ -95,6 +95,19 @@ function two(value: number): string {
 }
 
 /**
+ * An amplifier's channel line (V17, V18: "ZN-yy-01", "ZN-yy-02") is tagged for the zone its Zone field
+ * gives that channel, so an amplifier on zones "3, 4" runs ZN-01-03 and ZN-01-04, the tags its zones'
+ * speakers carry (ruling 2026-10-03, one 70 V line per zone; decisions audit 5). No zone: the channel's.
+ */
+function zoneChannelLabel(device: Device, label: string | undefined): string | undefined {
+  const channel = label ? /^(ZN-yy-)0(\d)$/i.exec(label) : null;
+  if (!channel) return label;
+  const zones = deviceField(device, "zone").split(/[,;]/).map((z) => z.trim().split(/\s+/)[0] ?? "").filter(Boolean);
+  const zone = zones[Number(channel[2]) - 1] ?? "";
+  return /^\d+$/.test(zone) ? `${channel[1]}${two(Number(zone))}` : label;
+}
+
+/**
  * What each placeholder in a label rule stands for, from the Typical's label
  * legend ("yy-Floor Number", "zz-Port Number"). With no legend: xx is the
  * floor and yy the Device number, as on Schneider's door details.
@@ -127,7 +140,7 @@ export function cableTag(host: ResolveHost, run: CableRun): string {
   const device = host.devices.find((item) => item.id === deviceId);
   if (!device) return code;
   const typical = deviceTypical(host, device);
-  const own = wiringCablesOf(host, run, typical)?.find((cable) => cable.label)?.label?.trim();
+  const own = zoneChannelLabel(device, wiringCablesOf(host, run, typical)?.find((cable) => cable.label)?.label?.trim());
   // The label the detail prints for this cable (typical-gen-input.ts): the rule's tail, unless the label is different on purpose (A9's IC-xx-yy).
   const ruleText = typical?.cableLabelRule.trim() ?? "";
   const cables = typical ? typicalWiring(typical)?.cables ?? [] : [];

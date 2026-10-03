@@ -5,7 +5,7 @@ import {
   type Battery, type Board, type Enclosure, type PanelFamily, type Product, type Supply,
 } from "./catalog.ts";
 import type { JobDoor, JobPanel } from "./doors.ts";
-import { gatewayOnFamily, hasPim } from "./wireless.ts";
+import { gatewayOnFamily, hasPim, VERKADA_GATEWAYS } from "./wireless.ts";
 import { boardCount, lockSupplyCount, verkadaControllers } from "../gear-model/rules.ts";
 import { AMAG_4DBC, AMAG_4DC, AMAG_8DBC, AMAG_8DC, AMAG_AC84, AMAG_CAB3A, AMAG_CAB4A, AMAG_CAB5, type AmagCabinet } from "./catalog.ts";
 
@@ -198,8 +198,22 @@ function batteries(family: PanelFamily, boards: readonly PlacedBoard[], power: r
  * daisy chained to AUX/Door 1 RS-485 inputs in a linear bus topology." "Each hub must be powered individually."
  * The AC41 takes its PIMs on the AUX cassette (terminals.ts) and keeps its own count.
  */
-function pimBusBoard(boards: readonly PlacedBoard[]): PlacedBoard | null {
-  return boards.find((b) => b.product.model === "AC12" || b.product.model === "AC42") ?? null;
+function pimBusBoards(boards: readonly PlacedBoard[]): PlacedBoard[] {
+  return boards.filter((b) => b.product.model === "AC12" || b.product.model === "AC42");
+}
+
+/**
+ * Which bus board each PIM rides: four to a board ("up to 4 PIM Hubs per ACU"), in door order, so Plot's
+ * own pick of two AC42s puts the fifth PIM on the second AC42's Door 1 (decisions audit 5). PIMs past
+ * the last board's four stay on it, and the panel check warns.
+ */
+function pimBusOf(busBoards: readonly PlacedBoard[], pims: readonly JobDoor[]): Map<JobDoor, { board: PlacedBoard; place: number }> {
+  const out = new Map<JobDoor, { board: PlacedBoard; place: number }>();
+  pims.forEach((door, i) => {
+    const at = Math.min(Math.floor(i / VERKADA_GATEWAYS), busBoards.length - 1);
+    out.set(door, { board: busBoards[at]!, place: i - at * VERKADA_GATEWAYS + 1 });
+  });
+  return out;
 }
 
 export function buildPanel(panel: JobPanel, given: readonly JobDoor[], wireless: readonly WirelessLock[] = []): PanelBuild {
@@ -222,19 +236,20 @@ export function buildPanel(panel: JobPanel, given: readonly JobDoor[], wireless:
   const lockSupplies = power.filter((s) => s.role === "lock");
   let dryIndex = 0;
   // Verkada AC12 and AC42: every PIM rides Door 1's (Reader 1's) RS-485, daisy-chained, and takes no other
-  // door port; Door 1 then holds no wired door (ruling 2026-10-03, sources in pimBusBoard).
-  const busBoard = family === "verkada" ? pimBusBoard(boards) : null;
-  const onBus = busBoard ? doors.filter((door) => door.gateway || hasPim(door.wiring)) : [];
-  const portDoors = doors.filter((door) => !onBus.includes(door));
+  // door port; Door 1 then holds no wired door (ruling 2026-10-03, sources in pimBusBoards).
+  const busBoards = family === "verkada" ? pimBusBoards(boards) : [];
+  const onBus = pimBusOf(busBoards, busBoards.length > 0 ? doors.filter((door) => door.gateway || hasPim(door.wiring)) : []);
+  const reservedOn = new Set([...onBus.values()].map((b) => b.board));
+  const portDoors = doors.filter((door) => !onBus.has(door));
   const landings: Landing[] = (access ? doors : []).map((door) => {
-    const bus = onBus.indexOf(door);
-    if (bus >= 0 && busBoard) {
+    const bus = onBus.get(door);
+    if (bus) {
       const lockOutput = null;
-      return { door, board: busBoard, port: 1, lockOutput, dryLock: false, pimBus: bus + 1 };
+      return { door, board: bus.board, port: 1, lockOutput, dryLock: false, pimBus: bus.place };
     }
     let at = portDoors.indexOf(door);
     const board = boards.find((b) => {
-      const reserved = onBus.length > 0 && b === busBoard ? 1 : 0;
+      const reserved = reservedOn.has(b) ? 1 : 0;
       if (at < b.product.doors - reserved) {
         at += reserved;
         return true;

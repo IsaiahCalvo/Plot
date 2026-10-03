@@ -106,13 +106,15 @@ function wirelessFindings(build: PanelBuild): PanelFinding[] {
       const who = onWrong.length > 0 ? (list.length > 1 ? `${list.slice(0, -1).join(", ")} and ${list.at(-1)}` : list[0]!) : names(build.wireless.map((w) => w.gateway));
       out.push({ panel: tag, kind: "landing", text: `No wireless locks on the ${wrong[0]}: Verkada's ${wrong[0]} does not take a Schlage PIM400-485, so ${who} cannot land on ${tag}. Land the PIM on a Verkada AC12 (Reader 1) or AC42 (Door 1), or use a lock Verkada supports there.` });
     }
-    // AC12 and AC42: every PIM shares Door 1's RS-485, four at most (build.ts pimBusBoard); the fifth warns.
+    // AC12 and AC42: a board's PIMs share its Door 1 RS-485, four at most (build.ts pimBusOf); the fifth warns.
     const bus = build.landings.filter((l) => l.pimBus !== undefined);
-    if (bus.length > VERKADA_GATEWAYS) {
-      const b = bus[0]!.board!.product;
-      const over = bus.filter((l) => l.pimBus! > VERKADA_GATEWAYS).map((l) => l.door.name);
+    const overBoard = build.boards.find((b) => bus.filter((l) => l.board === b).length > VERKADA_GATEWAYS);
+    if (overBoard) {
+      const b = overBoard.product;
+      const mine = bus.filter((l) => l.board === overBoard);
+      const over = mine.filter((l) => l.pimBus! > VERKADA_GATEWAYS).map((l) => l.door.name);
       const extra = over.length > 1 ? `${over.slice(0, -1).join(", ")} and ${over.at(-1)}` : over[0]!;
-      out.push({ panel: tag, kind: "port", text: `Too many PIMs: ${bus.length} PIM400-485s share ${b.portWord} 1 on ${tag}'s ${b.model}, and Verkada allows ${VERKADA_GATEWAYS}. Move ${extra} to another controller.` });
+      out.push({ panel: tag, kind: "port", text: `Too many PIMs: ${mine.length} PIM400-485s share ${b.portWord} 1 on ${tag}'s ${b.model}, and Verkada allows ${VERKADA_GATEWAYS}. Move ${extra} to another controller.` });
     } else if (bus.length === 0 && gateways.length > VERKADA_GATEWAYS * Math.max(1, build.boards.length)) out.push({ panel: tag, kind: "port", text: `Too many gateways: ${gateways.length} PIM400-485s land on ${tag}. A Verkada controller takes ${VERKADA_GATEWAYS} at most. Move some to another controller.` });
   }
   const per = new Map<string, number>();
