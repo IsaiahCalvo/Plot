@@ -1,4 +1,5 @@
 import { TEXT, WEIGHT, pt, textWidth, type Prim } from "./geometry.ts";
+import { BUBBLE_R } from "./door-view.ts";
 import { keyAt, floorDim, dimWordsW, type ViewOut } from "./av-view-parts.ts";
 import { placeSymbol } from "./symbols/index.ts";
 import { vendorAsset } from "./symbols/network-art.ts";
@@ -33,6 +34,24 @@ function artIn(art: string | undefined, tag: string, x: number, y: number, w: nu
   const [vw, vh] = v.size;
   const k = Math.min(w / vw, h / vh);
   return placeSymbol(art!, x + (w - vw * k) / 2, y + (h - vh * k) / 2, { scale: k, tag });
+}
+
+/** Smallest size a bar's words print at to stay inside it: three quarters of the body size. */
+const BAR_WORDS_FLOOR = 0.75;
+
+/**
+ * Where a plain bar's words go: centered in the bar at the body size when they fit (the usual
+ * case), else smaller and centered in the room right of the key bubble, else "beside" the rack.
+ */
+export function barWords(label: string, inner: number, open: number, keyed: boolean): { x: number; size: number } | "beside" {
+  const center = inner + open / 2 + pt(3);
+  const from = inner + (keyed ? pt(5) + BUBBLE_R + pt(1.5) : pt(2));
+  const to = inner + open - pt(2);
+  const w = textWidth(label, TEXT.body);
+  if (center - w / 2 >= from && center + w / 2 <= to) return { x: center, size: TEXT.body };
+  const size = TEXT.body * Math.min(1, (to - from) / w);
+  if (size < TEXT.body * BAR_WORDS_FLOOR) return "beside";
+  return { x: (from + to) / 2, size };
 }
 
 const itemArt = (p: PartSpec, x: number, y: number, w: number, h: number): Prim[] | null => artIn(p.art, `rackArt:${p.id}`, x, y, w, h);
@@ -114,15 +133,18 @@ export function netRack(spec: TypicalSpec, view: NetView, parts: PartSpec[], key
     const art = itemArt(p, inner, y, open, h);
     const k = keys.get(p.keyAs ?? p.id);
     const bubbleX = inner + pt(5);
-    if (art) {
-      out.push(...art);
+    // Plain bar words that would run past the bar's edge or under the bubble print smaller to fit, as
+    // Schneider keeps each name inside its bar; too long even then, they go beside the rack on a leader.
+    const fit = art ? null : barWords(p.label, inner, open, k !== undefined);
+    if (art || fit === "beside") {
+      if (art) out.push(...art);
       const ly = Math.max(y + h / 2, lastLabelY + pt(6.5));
       out.push({ t: "poly", pts: [[inner + open - pt(2), y + h / 2], [labelX - pt(3), ly]], w: WEIGHT.thin, tag: "leader" });
       out.push({ t: "text", x: labelX, y: ly + pt(1.8), s: p.label, size: TEXT.body, tag: `itemLabel:${p.id}` });
       if (k) out.push(...keyAt(labelX + textWidth(p.label, TEXT.body) + pt(6), ly, k));
       lastLabelY = ly;
-    } else {
-      out.push({ t: "text", x: inner + open / 2 + pt(3), y: y + h / 2 + pt(1.8), s: p.label, size: TEXT.body, anchor: "middle", tag: `itemLabel:${p.id}` });
+    } else if (fit) {
+      out.push({ t: "text", x: fit.x, y: y + h / 2 + pt(1.8 * fit.size / TEXT.body), s: p.label, size: fit.size, anchor: "middle", tag: `itemLabel:${p.id}` });
       if (k) out.push(...keyAt(bubbleX, y + h / 2, k));
     }
   }
