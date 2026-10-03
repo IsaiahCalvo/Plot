@@ -107,7 +107,7 @@ describe("plot job new is the desk's New Project", () => {
     const desk = newProjectDocument({ name: "Maple" });
     expect(allSheets(saved).map((s) => s.kind)).toEqual(allSheets(desk).map((s) => s.kind));
     expect(saved.stencil.blocks.map((b) => b.defaultTypicalId ?? null)).toEqual(desk.stencil.blocks.map((b) => b.defaultTypicalId ?? null));
-    expect((await ok("sheet", "list", "Maple")).map((s: { sheet: string; title: string }) => `${s.sheet} ${s.title}`).slice(0, 3)).toEqual(["A01 Cover", "A02 Legend", "A03 Drawing List"]);
+    expect((await ok("sheet", "list", "Maple")).map((s: { sheet: string; title: string }) => `${s.sheet} ${s.title}`).slice(0, 3)).toEqual(["A01 Cover Page", "A02 Legend", "A03 Drawing List"]);
     expect((await ok("sheet", "list", "Maple"))[3].sheet).toBe("B01");
     await ok("typical", "new", "Maple", "--from-library", "N1");
     await ok("device", "add", "Maple", "--block", "C", "--sheet", "B01", "--at", "10,8");

@@ -69,18 +69,30 @@
 
 Tests: `test/schneider-fidelity-cli.test.ts` (the job built with `plot`: basis line, legend rows, subtitle, cable tags) and `test/schneider-fidelity-render.test.ts` (bubbles, scale word, schedule title, terminations, detail scale, the PDF's Ω). `test/scale-standard.test.ts` and `test/set-schedules.test.ts` now expect "None" and the new title.
 
+## Round 2 (2026-10-03)
+
+The same job rebuilt with `plot` (recipe under How, plus `plot sheet notes` on B01 and B02), issued, and compared page by page. 28 pages: Section G now takes a Sheet per closet. Crops (Plot before, Plot after, Schneider) are the `02x` files in `schneider-fidelity/`. Tests: `test/schneider-fidelity-2.test.ts` (render) and the new cable schedule case in `test/schneider-fidelity-cli.test.ts`.
+
+| # | What changed | Where | Crop |
+|---|---|---|---|
+| 1 | G: one closet a Sheet, its wall layout and rack elevation side by side, one scale as large as the height allows, body words capped at 9 pt (were about 5 pt); each column as wide as its drawing. The Enclosure Schedule prints at 9 pt. G Sheets sort by number, so a wall Sheet added after the schedules prints in order. H: the panel views take the width the tables leave and the height the key and notes leave (they sat in the top half). | `wall-fields/layout.ts`, `wall-fields/sheets.ts` (`wallPageGroups`), `gear-model/enclosure-schedule.ts`, `panel-layout/pages.ts`, `sheet/detail-sheet-view.ts` | `020-wall-layout.png`, `021-panel-layout.png` |
+| 2 | A Device on a closet wall or in its rack (ACP, SW, LENS, EXP, AMP) prints its tag over an uncut lower half reading "See G02", the closet's wall Sheet, instead of "-- --". A head end with codes of its own (PA, MC) keeps its split bubble. | `wall-fields/see-sheet.ts`, `tag-bubble.ts`, `print-devices.ts`, `sheet/device-layer.ts` | `022-head-end-bubbles.png` |
+| 4 | A floor plan prints a north arrow in its frame's lower right corner (`plot sheet north --deg 20` turns it with the plan, `--off` hides it), and a key plan of its floor's Sheets with this one hatched when a floor takes more than one Sheet. `plot sheet notes` puts three general notes in the upper right of the drawing area, where SE-011 and 550 Madison set them. Schneider's own plans carry no north arrow or key plan (checked with `pdftotext` on every reference set), so placement follows drafting practice: lower right, clear of the notes. | `plan-furniture.ts`, `general-notes.ts`, `model.ts` (`setNorthArrow`, `addGeneralNotes`), `print.ts`, `sheet/desk.ts`, `agent/commands-job.ts` | `023-plan-furniture.png` |
+| 5 | Bubble words sit closer to the ring and the cross line, so a short tag fills a quarter of the circle (C-6-01: 0.25, was 0.22; the longest tag on a Sheet still sets its size, LENS-1-01 gives 0.21), and print stroked 0.3 pt, a medium weight, on paper and desk. | `tag-bubble.ts`, `pdf-write.ts` (`strokePt`), `styles/draw.css` | `022-head-end-bubbles.png` |
+| 6 | Riser: a Device with no cable (the wireless clocks) is left off; every cable callout and "A1 Patch Cords" print bold. | `riser/riser-model.ts`, `riser/riser-box.ts`, `riser/riser-draw-links.ts` | `024-riser.png` |
+| 7 | The last detail page of a kind splits its width among what it holds: O02's N6 is centered on the page, still under the detail scale cap. | `detail-sheets.ts` (`detailColumnsOf`) | `025-detail-sheet.png` |
+| 8 | The switch box reads SW, not IDF. A word wider than its Legend column (A1's 24130091000) breaks across lines instead of "2413009...". | `sheet/figures-edc.ts`, `front-layout-kit.ts` (`wrap`) | `026-legend.png`, `028-legend-switch.png` |
+| 9 | Cable tags: a placeholder Plot cannot fill yet (the paging head end's rack and port) goes by its place, so "PA-yy-zz" prints PA-01-01 and "ZN-yy-01" ZN-01-01. A typed location that names a closet ("MDF 120") prints as Termination Location prints it, "MDF (120)". Pathway and Length fill from drawn pathways and run lengths as before, and drop off a job that has neither. | `links/resolve.ts`, `set-schedules/table.ts` (`locationOf`), `set-schedules/cable.ts` | `027-cable-schedule.png` |
+| 10 | Terminal names print one minus sign ("TR–", as "Power –"). The cover Sheet is "Cover Page" and the riser "Security Systems Riser", SE-011's titles. "Typ. of 1" stays (Schneider prints it). | `panel-layout/draw-wiring.ts` (`minusSign`), `front-sheets.ts`, `riser/riser-pages.ts` | |
+
 ## Left, ranked by how much they cost the set's look
 
-1. **Wall layouts and panel layouts print at about 5 pt in the top half of an Arch D sheet** (G02, H02, H03, G01, H01). The single biggest gap: Schneider's walls read at 6 to 7 pt on 11 x 17, and a set printed at 11 x 17 (Isaiah's set-wide option) halves Plot's to 2.5 pt. Recommend: two columns per G Sheet (one closet's wall and rack), drawings scaled to fill the height, and the H drawing scaled to fill its page; tables at the detail sheets' 9 pt.
-2. **Head-end gear on the plan gets "-- --" bubbles** (ACP, SW, LENS, EXP, AMP crowd the MDF on B01). Schneider draws a boxed code and leaves the closet to G and C. Recommend: no split bubble for a Device homed to a closet's wall layout; print its tag beside the box, or a "See G02" note on the closet.
-3. **Title block weight and labels** (`09-title-block.png`). Recommend: 1.5 to 2 pt outer frame, bold field labels and revision headers, an APP column (Schneider's approver), project lines centered. Needs Isaiah's look, since he approved the current strip.
-4. **Plan sheet furniture**: no NOTES list, north arrow or key plan by default. Recommend: a NOTES frame on every plan Sheet with three standard notes (cable home runs, mounting heights per typicals, "See C01 for riser"), and a north arrow Block.
-5. **Bubble type**: Schneider's words fill about a quarter of the ring, bolder. Plot's are a fifth, regular Arial Narrow. Recommend: 10 pt tags by default, or a medium weight; check against a printed 11 x 17 before changing.
-6. **Riser**: wireless clocks drawn as "No cable" runs; callouts not bold; IDF's generic "AMP" box. Recommend: leave cableless Devices off the riser, bold callouts.
-7. **Detail sheets with one typical in three columns** (O02). Recommend: let the last page of a kind split its width among what it holds when that stays under the scale cap.
-8. **Legend gaps**: subtype marks, boxed head-end symbols, the Switch symbol reading "IDF", the truncated A1 part number.
-9. **Cable schedule**: empty Pathway and Length columns take a fifth of the width (hide when the job has no pathways), "PA-yy-zz" on the paging head end, "MDF 120" beside "MDF (120)".
-10. **Small words**: terminal names mix "-" and "–", "Typ. of 1" (Schneider says it too), drawing titles a word off Schneider's.
+1. **Title block weight and labels** (`09-title-block.png`, was #3). Recommend: 1.5 to 2 pt outer frame, bold field labels and revision headers, an APP column (Schneider's approver), project lines centered. Waits for Isaiah's look, since he approved the current strip.
+2. **Legend subtype marks** (from #8). SE-011 marks a symbol "T1"/"T2" and keys the letters ("T: P-Panic; R-Door Release"). Plot's plan symbols print no subtype letters, so a key would explain marks that never print; Plot gives each variant its own Legend row instead (interior and exterior, the model in brackets). Doing it Schneider's way means subtype letters on the plan symbols first.
+3. **G01 and H01 are short tables on a whole Arch D sheet.** They print at 9 and 8.5 pt as Schneider's do; a small job leaves most of the page empty. Schneider's are full only because its jobs are bigger.
+4. **H views can still leave a band at the bottom** when the panel's supplies sit in boxes beside the enclosure: the drawing is width-bound. Stacking those boxes under the enclosure would let it grow.
+5. **Bubble size on a Sheet with long tags**: LENS-1-01 or ST-E-1-01 sets every bubble on the Sheet a little larger, so their words read a fifth of the ring there. Schneider's tags are shorter.
+6. **One camera typical alone on O02** is centered but tall and narrow; its mounting view and wiring stack down the page.
 
 ## How to see it again
 
