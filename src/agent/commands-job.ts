@@ -41,10 +41,10 @@ export const JOB_COMMANDS: Command[] = [
   { name: "jobs", usage: "plot jobs", summary: "List the job folders and their PLTs under the jobs root.", run: (ctx) => listJobs(ctx) },
   {
     name: "job new",
-    usage: 'plot job new <job folder> --name "Project name"',
-    summary: "Make a new PLT in a job folder (the folder is made if missing).",
+    usage: 'plot job new <job folder> --name "Project name" [--systems "Access Control and Video Surveillance"] [--job-number 24-118]',
+    summary: "Make a new PLT in a job folder (the folder is made if missing), as the desk's New Project: --systems sets the Systems Description on every Sheet, --job-number prints only when given.",
     run: (ctx, args) => {
-      const job = newJob(ctx.root, { folder: arg(args, 0, "the job folder name"), name: need(args, "name", "the project name") });
+      const job = newJob(ctx.root, { folder: arg(args, 0, "the job folder name"), name: need(args, "name", "the project name"), systemsDescription: flag(args, "systems"), jobNumber: flag(args, "job-number") });
       return { job: job.relative, revision: job.revision, ...jobSummary(job.document) };
     },
   },

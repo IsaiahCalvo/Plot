@@ -125,4 +125,16 @@ describe("plot job new is the desk's New Project", () => {
     ]);
     expect((await ok("job", "show", "Maple")).typicals).toEqual(["N1", "A6"]);
   }, 60_000);
+
+  it("takes --systems and --job-number as the New Project dialog does", async () => {
+    await ok("job", "new", "Oak", "--name", "Oak Ridge", "--systems", "Access Control and Video Surveillance", "--job-number", "24-118");
+    const saved = readPlot(path.join(root, "Oak/Oak Ridge.plt")).document;
+    const desk = newProjectDocument({ name: "Oak Ridge", systemsDescription: "Access Control and Video Surveillance", jobNumber: "24-118" });
+    expect(allSheets(saved).map((s) => s.titleBlock.systemsDescription)).toEqual(allSheets(desk).map((s) => s.titleBlock.systemsDescription));
+    expect(allSheets(saved).find((s) => s.id === "B1")?.titleBlock.systemsDescription).toBe("Access Control and Video Surveillance");
+    expect(saved.front?.jobNumber).toBe("24-118");
+    // Both stay optional: no job number prints when none is typed.
+    await ok("job", "new", "Elm", "--name", "Elm");
+    expect(readPlot(path.join(root, "Elm/Elm.plt")).document.front?.jobNumber ?? "").toBe("");
+  }, 60_000);
 });

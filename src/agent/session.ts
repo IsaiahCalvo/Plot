@@ -48,12 +48,12 @@ export function openJob(root: string, ref: string): OpenJob {
   return { root, path: file, relative: path.relative(root, file), document: opened.document, revision: opened.revision };
 }
 
-export function newJob(root: string, input: { folder: string; name: string; now?: Date }): OpenJob {
+export function newJob(root: string, input: { folder: string; name: string; now?: Date; systemsDescription?: string; jobNumber?: string }): OpenJob {
   const folder = assertSafeRelativeName(input.folder, "Job folder");
   let document: PlotDocument;
   try {
     // The desk's New Project, word for word: front Sheets, B01, default Typicals.
-    document = newProjectDocument({ name: input.name, now: input.now });
+    document = newProjectDocument({ name: input.name, now: input.now, systemsDescription: input.systemsDescription, jobNumber: input.jobNumber });
   } catch (error) {
     throw new AgentError(error instanceof Error ? error.message : "That project name will not work");
   }

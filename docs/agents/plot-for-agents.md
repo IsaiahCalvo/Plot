@@ -62,7 +62,7 @@ Names the first-wave commands take: a closet by its name (`MDF`, `"IDF 2"`, or `
 ## Recipes
 
 ```sh
-plot job new "Maple School" --name "Maple Street School"   # A01-A03 front Sheets and B01, as the desk's New Project
+plot job new "Maple School" --name "Maple Street School" --systems "Access Control and Video Surveillance" --job-number 24-118   # A01-A03 front Sheets and B01, as the desk's New Project; --systems and --job-number are optional, as in its dialog
 plot sheet add "Maple School" --section B --name "Second Floor" --floor 2
 plot device add "Maple School" --block C --sheet B01 --at 12,8 --location Lobby --model CD43   # gets N1 and A1 from its Block
 plot device move "Maple School" C-1-01 --by 2,0
