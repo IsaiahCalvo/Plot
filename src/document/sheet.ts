@@ -231,15 +231,14 @@ export function drawingScaleLabel(sheet: Sheet): string {
 
 /**
  * What the title block prints for Drawing Scale. Drafting says "NTS" (not to
- * scale) for a plan with no scale, never "None"; a Schedule Sheet has no plan,
- * so the box stays blank (critique 3, finding 5).
+ * scale) for a plan with no scale. Every Sheet that is not a plan prints
+ * "None", as every non-plan page of SE-011 does: front, riser, wall layouts,
+ * panels, schedules and details (Schneider fidelity audit; it used to print
+ * NTS on the riser and a blank on schedules, three words for one fact).
  */
 export function titleBlockScaleLabel(sheet: Sheet): string {
-  if (sheet.kind === "schedule") {
-    return "";
-  }
-  // Schneider's detail and front Sheets print "None": they have no scale (typicals and cover studies).
-  if (sheet.kind === "detail" || ((sheet.kind === "cover" || sheet.kind === "legend" || sheet.kind === "drawingList") && !sheet.viewport.underlay)) {
+  const front = sheet.kind === "cover" || sheet.kind === "legend" || sheet.kind === "drawingList";
+  if (sheet.kind === "detail" || sheet.kind === "schedule" || sheet.kind === "riser" || sheet.kind === "typical" || (front && !sheet.viewport.underlay)) {
     return "None";
   }
   const label = drawingScaleLabel(sheet);
