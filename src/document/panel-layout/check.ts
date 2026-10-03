@@ -8,7 +8,7 @@ import { isLockCable } from "../typical-gen/lock-home.ts";
 import type { CableSpec, PartSpec, TypicalSpec } from "../typical-gen/types.ts";
 import { ESTIMATE_MA, mAText, powerBudget } from "./budget.ts";
 import type { Landing, PanelBuild } from "./build.ts";
-import { LOCKS_PER_GATEWAY, MERCURY_ADDRESSES, VERKADA_GATEWAYS, VERKADA_WIRELESS } from "./wireless.ts";
+import { hasPim, LOCKS_PER_GATEWAY, MERCURY_ADDRESSES, VERKADA_GATEWAYS, VERKADA_NO_WIRELESS } from "./wireless.ts";
 
 /**
  * The circuit checker run over the panel side. A door typical checks its own
@@ -91,13 +91,19 @@ const fixCase = (text: string, tag: string): string => text.replaceAll(tag.toLow
 function wirelessFindings(build: PanelBuild): PanelFinding[] {
   const tag = build.panel.tag;
   const gateways = build.landings.filter((l) => l.door.gateway).map((l) => l.door);
-  if (gateways.length === 0 && build.wireless.length === 0) return [];
+  // A C2 door draws its PIM with the lock: it lands its PIM on a reader port too (decisions audit 4).
+  const pimLandings = build.landings.filter((l) => l.door.gateway || hasPim(l.door.wiring));
+  if (gateways.length === 0 && build.wireless.length === 0 && pimLandings.length === 0) return [];
   const out: PanelFinding[] = [];
   const names = (list: readonly { name: string }[]) => [...new Set(list.map((d) => d.name))].join(", ");
   if (build.family === "verkada") {
-    const wrong = build.boards.map((b) => b.product.model).filter((m) => !VERKADA_WIRELESS.test(m));
+    // Only the AC62 and AC43 take no PIM (ruling 2026-10-03); an AC12 or AC42 takes it with no message.
+    const onWrong = pimLandings.filter((l) => VERKADA_NO_WIRELESS.test(l.board?.product.model ?? ""));
+    const wrong = onWrong.length > 0 ? [onWrong[0]!.board!.product.model] : pimLandings.length === 0 ? build.boards.map((b) => b.product.model).filter((m) => VERKADA_NO_WIRELESS.test(m)) : [];
     if (wrong.length > 0) {
-      const who = gateways.length > 0 ? names(gateways) : names(build.wireless.map((w) => w.gateway));
+      const pimName = (d: { name: string; gateway?: boolean; lead: { name: string } }) => (d.gateway ? d.name : d.name === d.lead.name ? `${d.name}'s PIM` : `the PIM at door ${d.name}`);
+      const list = [...new Set(onWrong.map((l) => pimName(l.door)))];
+      const who = onWrong.length > 0 ? (list.length > 1 ? `${list.slice(0, -1).join(", ")} and ${list.at(-1)}` : list[0]!) : names(build.wireless.map((w) => w.gateway));
       out.push({ panel: tag, kind: "landing", text: `No wireless locks on the ${wrong[0]}: Verkada's ${wrong[0]} does not take a Schlage PIM400-485, so ${who} cannot land on ${tag}. Land the PIM on a Verkada AC12 (Reader 1) or AC42 (Door 1), or use a lock Verkada supports there.` });
     }
     if (gateways.length > VERKADA_GATEWAYS * Math.max(1, build.boards.length)) out.push({ panel: tag, kind: "port", text: `Too many gateways: ${gateways.length} PIM400-485s land on ${tag}. A Verkada controller takes ${VERKADA_GATEWAYS} at most. Move some to another controller.` });

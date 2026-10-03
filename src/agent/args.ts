@@ -59,6 +59,13 @@ export function need(args: Args, name: string, hint: string): string {
   return value;
 }
 
+/** An optional flag that takes words: absent is undefined, but a bare "--name" with no value is refused, never stored as "true". */
+export function words(args: Args, name: string, hint: string): string | undefined {
+  const value = flag(args, name);
+  if (value === "true") throw new ArgsError(`Give --${name} a value (${hint}), or leave it out`);
+  return value;
+}
+
 export function bool(args: Args, name: string): boolean {
   return flag(args, name) === "true";
 }

@@ -72,6 +72,7 @@ import {
   type PdfUnderlayUse,
 } from "./print-underlay-pdf.ts";
 import { onPaper, type PrintPaper } from "./print-paper.ts";
+import { printedUnderlayName } from "./map-sources.ts";
 
 export type PrintScope =
   | { readonly kind: "all" }
@@ -270,7 +271,7 @@ function drawUnderlay(page: PdfPageBuilder, sheet: Sheet, pdfSource: PdfUnderlay
   page.textIn({
     xIn: xIn + 0.12,
     yIn: yIn + 0.58,
-    text: clip(underlay.source.fileName, 48),
+    text: clip(printedUnderlayName(underlay.source.fileName), 48),
     sizePt: 11,
     color: "#16324f",
   });

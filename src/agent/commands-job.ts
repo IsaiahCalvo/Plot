@@ -12,7 +12,8 @@ import { readFileSync } from "node:fs";
 import type { SectionLetter } from "../document/model.ts";
 import { SET_WIDE_TITLE_FIELDS, TITLE_BLOCK_TEXT_FIELDS, type TitleBlockTextField } from "../document/sheet.ts";
 import { systemDiagramSteps } from "../document/system-diagram-steps.ts";
-import { arg, ArgsError, bool, flag, need, num, type Args } from "./args.ts";
+import { arg, ArgsError, bool, flag, need, num, words, type Args } from "./args.ts";
+import { typicalGapText, typicalGaps } from "../document/typical-numbers.ts";
 import { printPaperLabel, readPrintPaper } from "../document/print-paper.ts";
 import { setPaper } from "../document/print.ts";
 import { blockList, jobSummary, sheetList } from "./describe.ts";
@@ -44,7 +45,7 @@ export const JOB_COMMANDS: Command[] = [
     usage: 'plot job new <job folder> --name "Project name" [--systems "Access Control and Video Surveillance"] [--job-number 24-118]',
     summary: "Make a new PLT in a job folder (the folder is made if missing), as the desk's New Project: --systems sets the Systems Description on every Sheet, --job-number prints only when given.",
     run: (ctx, args) => {
-      const job = newJob(ctx.root, { folder: arg(args, 0, "the job folder name"), name: need(args, "name", "the project name"), systemsDescription: flag(args, "systems"), jobNumber: flag(args, "job-number") });
+      const job = newJob(ctx.root, { folder: arg(args, 0, "the job folder name"), name: need(args, "name", "the project name"), systemsDescription: words(args, "systems", "the Systems Description"), jobNumber: words(args, "job-number", "like 24-118") });
       return { job: job.relative, revision: job.revision, ...jobSummary(job.document) };
     },
   },
@@ -91,7 +92,9 @@ export const JOB_COMMANDS: Command[] = [
       const issued = await issuePlot({ document: job.document, path: file, scope });
       const pdf = inspectIssuePdf(readFileSync(issued));
       // The gaps Issue lists in the desk before the PDF goes out: warnings, never a stop.
-      const warnings = setWarnings(job.document).map(setWarningText);
+      // Typical numbers that skip (ruling 2026-10-03): the desk's Issue lists them beside Renumber Typicals.
+      const gaps = typicalGaps(job.document.typicals).map((gap) => `${typicalGapText(gap)} Run plot typical renumber to do it.`);
+      const warnings = [...setWarnings(job.document).map(setWarningText), ...gaps];
       return { pdf: path.relative(ctx.root, issued), pages: pdf.pageCount, paper: printPaperLabel(paper), ...(warnings.length ? { warnings } : {}) };
     },
   },

@@ -50,6 +50,15 @@ export function mapFileName(source: Pick<MapSource, "label">): string {
   return `Map, ${source.label.replace(/\s*\([^)]*\)\s*$/, "")}.jpg`;
 }
 
+/**
+ * An Underlay file name as the set prints it: a map placed before bughunt 5
+ * kept "Map, Aerial photo (Esri).jpg" in the job, so the maker's name comes
+ * out here too (decisions audit 4). Any other file name is unchanged.
+ */
+export function printedUnderlayName(fileName: string): string {
+  return fileName.replace(/\s*\((?:Esri|ArcGIS)\)(?=\.\w+$|$)/i, "");
+}
+
 export function mapSource(id: string): MapSource | null {
   return MAP_SOURCES.find((source) => source.id === id) ?? null;
 }

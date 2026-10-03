@@ -36,7 +36,7 @@ Full glossary: `CONTEXT.md`. What an agent needs:
 | Blocks | `block list`, `block find` (whole words: lock is not clock), `block add`, `block typical` (both take a library code the job lacks, like M4, and copy it in) |
 | Devices | `device list`, `device add`, `device set`, `device move`, `device delete`, `device renumber`, `device range` (gateway circles, radio beams, Aim at) |
 | Cable Types | `cable list`, `cable add`, `cable edit`, `cable delete` |
-| Typicals | `typical list`, `typical show`, `typical new`, `typical edit`, `typical wiring`, `typical terminal`, `typical code`, `typical delete`, `typical render`, `typical save-to-library` |
+| Typicals | `typical list`, `typical show`, `typical new`, `typical edit`, `typical wiring`, `typical terminal`, `typical code`, `typical renumber` (close up numbers that skip, as Issue's Renumber Typicals), `typical delete`, `typical render`, `typical save-to-library` |
 | Mounting heights | `heights list` (each kind of part, its height, the Typicals that use it, and what Plot moved to keep ADA), `heights set <job> "card reader" 44 [--from floor\|frame\|ceiling]`, `heights reset <job> "card reader"` |
 | Checks | `check` (every wired Typical in a job), `spec check` (a wiring file), `part check` |
 | Wiring files | `spec presets`, `spec preset`, `spec from`, `spec render` |

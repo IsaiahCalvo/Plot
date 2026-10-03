@@ -16,6 +16,7 @@ import { typicalList, typicalView } from "./describe.ts";
 import { lintSpec } from "./lint.ts";
 import { readSavedLibrary, shownLibrary, writeSavedLibrary } from "./library.ts";
 import { findTypicalRef } from "./refs.ts";
+import { renumberTypicalActions } from "../document/typical-numbers.ts";
 import { renderTypical } from "./render.ts";
 import { openJob } from "./session.ts";
 import { read, write, type Command } from "./command-types.ts";
@@ -182,6 +183,17 @@ export const TYPICAL_COMMANDS: Command[] = [
         }
         return [{ type: "setTypicalCode", typicalId, family: need(args, "family", "the family letter (or --to A10)"), number: Number(need(args, "number", "the number (or --to A10)")) }];
       }),
+  },
+  {
+    name: "typical renumber",
+    usage: "plot typical renumber <job>",
+    summary: "Close up every family whose numbers skip (N1, N14 become N1, N2), as Issue's Renumber Typicals, in one undo step. Devices and Blocks keep their Typicals, and --typical N14 still finds the library's N14.",
+    run: (ctx, args) =>
+      write(ctx, args, (doc) => {
+        const steps = renumberTypicalActions(doc.typicals);
+        if (steps.length === 0) throw new Error("No family skips numbers, so there is nothing to renumber.");
+        return steps;
+      }, "Renumber Typicals"),
   },
   { name: "typical delete", usage: "plot typical delete <job> <code>", summary: "Delete a Typical no Device is pinned to.", run: (ctx, args) => write(ctx, args, (doc) => [{ type: "deleteTypical", typicalId: findTypicalRef(doc, arg(args, 1, "the Typical code")).id }]) },
   {

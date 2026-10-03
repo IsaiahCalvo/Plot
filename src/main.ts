@@ -5092,7 +5092,7 @@ function provideSlots(): void {
     const actions = renumberTypicalActions(doc.typicals);
     if (actions.length === 0) return;
     // One undo step for every family (ruling 2026-10-03).
-    if (!runSheetEdit(actions as PlotAction[], "Renumber Typicals", "Typicals renumbered from 1 in each family")) return;
+    if (!runSheetEdit(actions as PlotAction[], "Renumber Typicals", "Each family now numbers from 1")) return;
     if (state.printPrompt && state.document) state.printPrompt = { ...state.printPrompt, typicalGaps: typicalGaps(state.document.typicals) };
     render();
   });

@@ -32,6 +32,22 @@ function amag(code: string, color: string): string | undefined {
 }
 
 /**
+ * A typical made for Mercury boards (A1, A2) on a Verkada door port: the
+ * port's own words (catalog VERKADA_PORT). Wiegand lands on D0 D1 RLED GLED
+ * (no buzzer terminal), OSDP on A and B, as the Verkada typicals land them
+ * (decisions audit 4: A2 printed "Not landed" on every conductor).
+ */
+function verkada(code: string, color: string): string | undefined {
+  const map: Record<string, Record<string, string>> = {
+    L1: { White: "A", Green: "B", Red: "+", Black: "-" },
+    L5: { Red: "+", Black: "-", Green: "D0", White: "D1", Orange: "GLED", Brown: "RLED" },
+    L3: { Red: "DPI", Black: "GND (DPI)", White: "DPI", Green: "GND (DPI)" },
+    L2: { White: "REX1", Green: "GND (REX1)" },
+  };
+  return map[code]?.[color];
+}
+
+/**
  * A Verkada typical names the REX supply for all three boards at once
  * ("12V+ (AUX; AC12: 12V Out +)"). Once the panel is known, print the one
  * terminal that board has (bughunt 2, finding 17): the AC12's 12V Out header,
@@ -64,7 +80,11 @@ export function panelTerminal(spec: TypicalSpec, landing: Landing, cable: CableS
   }
   const named = cable.homeTerminals?.[k.color];
   if (named) return /AUX|FAI/.test(named) ? sign(onBoard(named, board?.product.model)) : `${port} ${sign(named)}`.trim();
-  if (!board || board.product.maker === "Verkada") return null;
+  if (!board) return null;
+  if (board.product.maker === "Verkada") {
+    const on = verkada(cable.code, k.color);
+    return on ? `${port} ${sign(on)}` : null;
+  }
   const mapped = board.product.maker === "AMAG" ? amag(cable.code, k.color) : mercury(cable.code, k.color, landing.port);
   if (mapped) return `${port} ${mapped}`;
   // REX power on a Mercury panel comes from the board supply.

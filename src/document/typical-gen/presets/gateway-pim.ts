@@ -47,7 +47,7 @@ export const GATEWAY_M4: TypicalSpec = {
   notes: {
     heading: "Notes:",
     paragraphs: [
-      `1. ${controllerTerminations([PIM_L6]).replace("(AC12, AC42 or AC62)", "(AC12 Reader 1 or AC42 Door 1; the AC62 takes no wireless locks)")}`,
+      `1. ${controllerTerminations([PIM_L6]).replace("(AC12, AC42 or AC62)", "(AC12 Reader 1 or AC42 Door 1; the AC43 and AC62 take no wireless locks)")}`,
       "2. Mount the PIM upright with the antenna up, near the panel, with four #6 screws through its NEMA 4 enclosure. Keep it 1 in clear of metal on every side. Bring wires in through the bottom, never the top (PIM400-485 guide pp.5-7).",
       "3. Each lock it serves (Type C1) stays within 200 ft through normal walls and on the same floor. One PIM serves up to 16 locks.",
       "4. Install both 2|4 wire jumpers (2-wire RS-485). Leave the PIM's GND open. Land the data shield at the panel only.",

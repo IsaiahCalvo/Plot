@@ -30,7 +30,19 @@ export const VERKADA_GATEWAYS = 4;
 /** Verkada controllers that take a PIM400-485. */
 export const VERKADA_WIRELESS = /^AC(12|41|42)$/;
 
+/**
+ * Verkada controllers that take no PIM400-485, the only ones the check warns on
+ * (ruling 2026-10-03, audit 3 rulings): the AC62 and the AC43. Every other
+ * Verkada board (AC12, AC41, AC42) takes it with no message.
+ */
+export const VERKADA_NO_WIRELESS = /^AC(62|43)$/;
+
 const PIM = /PIM400/i;
+
+/** A wiring that draws a PIM400-485: an M4 gateway, or a C2 door with its PIM drawn in. */
+export function hasPim(spec: TypicalSpec | undefined): boolean {
+  return !!spec && spec.parts.some((p) => PIM.test(`${p.productId ?? ""} ${p.keyText ?? ""}`));
+}
 
 /** A door whose lock talks by radio and runs no cable to the panel (C1). */
 export function isWirelessDoor(door: Pick<JobDoor, "wiring">): boolean {
