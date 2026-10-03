@@ -27,6 +27,7 @@ import { pagingHeadFor, type LandHost } from "../land-all.ts";
 import { closetText, homeClosetOf, panelClosetOf, runClosetOf, runRoute, switchOf, switchText, amplifierOf } from "./where.ts";
 import { lensLandings } from "../systems/lens-power.ts";
 import { isStrobe, lensDevices, lensRole } from "../systems/lens-roles.ts";
+import { pagingZones, type Zone } from "../systems/paging-zones.ts";
 import { cableParts, cableTag as linkTag, deviceTypical, endText, runsOfDevice as linkRunsOf, wiringCablesOf, type ResolveHost } from "../links/resolve.ts";
 
 /**
@@ -114,11 +115,30 @@ function onPagingHead(host: SetScheduleHost, device: Device, text: string): stri
   return head && text.startsWith(`${head.name} port `) ? text.replace(`${head.name} port `, `${head.name} TL-SG1016PE port `) : text;
 }
 
+/** Each host's paging zones, read once per layout pass. */
+const zoneCache = new WeakMap<readonly Device[], { sections: unknown; zones: Zone[] }>();
+
+/** "AMP-1-01, Ch 1": the amplifier channel feeding a 70 V speaker's zone; null for anything else. */
+function zoneFeedOf(host: SetScheduleHost, device: Device): string | null {
+  let hit = zoneCache.get(host.devices);
+  if (!hit || hit.sections !== host.sections) {
+    hit = { sections: host.sections, zones: pagingZones(host as unknown as Parameters<typeof pagingZones>[0]) };
+    zoneCache.set(host.devices, hit);
+  }
+  const zone = hit.zones.find((z) => z.speakers.some((s) => s.device.id === device.id && !s.ip));
+  return zone?.amp ? `${zone.amp.device.name}, Ch ${zone.amp.channel}` : null;
+}
+
 function enclosureText(host: SetScheduleHost, device: Device, home: string | undefined): string {
   // A LENS strobe lands on its cabinet, the head end or an expansion (decisions audit 3).
   const lens = lensLanding(host, device);
   if (lens) return lens.supply;
   const words = homeText(home);
+  // A 70 V speaker's line goes back to its zone's amplifier channel, as the Zone Schedule's Fed By reads.
+  if (!words) {
+    const fed = zoneFeedOf(host, device);
+    if (fed) return fed;
+  }
   // An amplifier home: the amplifier in the Device's closet, then the zone words.
   if (/amplifier/i.test(words)) {
     const amp = amplifierOf(host, device);

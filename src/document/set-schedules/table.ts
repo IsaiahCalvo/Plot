@@ -152,7 +152,9 @@ function closetWords(typed: string, host: object): string {
   for (const closet of closets) {
     const room = closet.room.trim();
     if (!room || !want) continue;
-    if (want === squash(`${closet.name}${room}`)) return closetText(closet);
+    // "MDF 120", "IDF 210" for IDF 2 in 210, or the closet's bare name, "IDF 2".
+    const kind = closet.name.replace(/\s*\d+$/, "");
+    if ([`${closet.name}${room}`, `${kind}${room}`, closet.name].some((words) => want === squash(words))) return closetText(closet);
   }
   return typed;
 }

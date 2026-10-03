@@ -123,6 +123,49 @@ function linesOf(table: SetTable, widths: readonly number[], typePt: number, lin
   return out;
 }
 
+/**
+ * Column widths sized to their words, as Schneider's schedules are (set in Excel): each column takes
+ * what its longest cell needs (or its header's longest word), and the room left goes by the columns'
+ * weights. When the words need more than the page, a column that fits in its weighted share keeps
+ * its need and the long columns (Cable Type, Terminations) split the rest by weight and wrap.
+ * An empty table keeps the weighted widths.
+ */
+export function columnWidths(table: SetTable, inner: number, typePt: number): number[] {
+  const all = table.columns.map((_, index) => index);
+  const weights = table.columns.map((column) => column.weight);
+  const byWeight = (cols: readonly number[], room: number): Map<number, number> => {
+    const sum = cols.reduce((total, index) => total + weights[index]!, 0) || 1;
+    return new Map(cols.map((index) => [index, (weights[index]! / sum) * room]));
+  };
+  const rows = table.groups.flatMap((group) => group.rows);
+  if (rows.length === 0) return all.map((index) => byWeight(all, inner).get(index)!);
+  const pad = CELL_PAD_X * 2 + 0.02;
+  const need = table.columns.map((column, index) => {
+    const header = Math.max(0, ...column.header.split(" ").map((word) => widthIn(word, typePt, true)));
+    let cells = 0;
+    for (const row of rows) {
+      const cell = row.cells[index] ?? "";
+      for (const part of column.stack ? cell.split(" / ") : [cell]) cells = Math.max(cells, widthIn(part, typePt, false));
+    }
+    return Math.max(header, cells) + pad;
+  });
+  const total = need.reduce((sum, width) => sum + width, 0);
+  if (total <= inner) {
+    const extra = byWeight(all, inner - total);
+    return need.map((width, index) => width + extra.get(index)!);
+  }
+  // Water-fill: columns that fit their share keep their need; the rest share what is left.
+  const fixed = new Set<number>();
+  for (;;) {
+    const wide = all.filter((index) => !fixed.has(index));
+    const used = [...fixed].reduce((sum, index) => sum + need[index]!, 0);
+    const share = byWeight(wide, inner - used);
+    const fits = wide.filter((index) => need[index]! <= share.get(index)!);
+    if (fits.length === 0 || fits.length === wide.length) return need.map((width, index) => (fixed.has(index) ? width : share.get(index)!));
+    for (const index of fits) fixed.add(index);
+  }
+}
+
 /** The whole schedule cut into pages that fit a `w` by `h` Viewport. */
 export function layoutSchedule(table: SetTable, box: { readonly w: number; readonly h: number }, empty = "No rows yet."): ScheduleLayout {
   stackedNow = table.columns.map((column) => column.stack === true);
@@ -130,8 +173,7 @@ export function layoutSchedule(table: SetTable, box: { readonly w: number; reado
   const typePt = scheduleTypePt(table.columns.length);
   const lineIn = (typePt * 1.22) / 72;
   const inner = box.w - PAGE_PAD_IN * 2;
-  const weight = table.columns.reduce((sum, column) => sum + column.weight, 0) || 1;
-  const widths = table.columns.map((column) => (column.weight / weight) * inner);
+  const widths = columnWidths(table, inner, typePt);
   const header = lineOf("total", table.columns.map((column) => column.header), widths, typePt, lineIn);
   const top = PAGE_PAD_IN + (titlePt(typePt) / 72) * 1.5;
   const room = box.h - top - PAGE_PAD_IN - header.h;
