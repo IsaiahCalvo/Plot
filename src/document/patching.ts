@@ -659,13 +659,19 @@ export function parsePatchingTsv(text: string): PatchingExcelRow[] {
 /** Excel's columns: the printed ones plus the Sheet, so Location can be the room. */
 export const PATCHING_XLSX_HEADERS = ["Tag", "Description", "Sheet", "Location", ...PATCHING_HEADERS.slice(3)] as const;
 
-/** A closet heading in Excel: its own row, the label under Tag and every other cell blank. */
+/** A Device tag's shape: letters, then parts joined by dashes ("C-2-09", "SW-MDF"). */
+const TAG_SHAPE = /^[A-Za-z][A-Za-z0-9]*(-[A-Za-z0-9]+)+$/;
+
+/**
+ * A closet heading in Excel: its own row, the label under Tag and every other cell blank. A row he
+ * adds with only a tag ("C-2-09") is a new Device, not a heading: it was dropped with no word (bughunt 8).
+ */
 function isHeadingRow(cells: readonly string[], tagAt: number): boolean {
-  return cells.every((cell, index) => (index === tagAt ? cell.trim() !== "" : cell.trim() === ""));
+  return !TAG_SHAPE.test((cells[tagAt] ?? "").trim()) && cells.every((cell, index) => (index === tagAt ? cell.trim() !== "" : cell.trim() === ""));
 }
 
 /** Excel's rows: the header, then each closet's heading on a row of its own and its rows. */
-function tableOf(document: PatchingRowsHost): string[][] {
+export function patchingTableOf(document: PatchingRowsHost): string[][] {
   const blank = PATCHING_XLSX_HEADERS.slice(1).map(() => "");
   return [
     [...PATCHING_XLSX_HEADERS],
@@ -691,11 +697,11 @@ function xlsxCells(row: PatchingRowView): string[] {
 }
 
 export function serializePatchingTsv(document: PatchingRowsHost): string {
-  return toTsv(tableOf(document));
+  return toTsv(patchingTableOf(document));
 }
 
 export function serializePatchingXlsx(document: PatchingRowsHost): Uint8Array {
-  return writeXlsxSheet({ sheetName: PATCHING_TITLE, rows: tableOf(document) });
+  return writeXlsxSheet({ sheetName: PATCHING_TITLE, rows: patchingTableOf(document) });
 }
 
 export async function parsePatchingXlsx(bytes: Uint8Array): Promise<PatchingExcelRow[]> {
@@ -870,7 +876,10 @@ export function applyPatchingExcelOn(input: {
 
     let updated: Device = { ...existing, description: next.description, patch: patchFrom(next) };
     updated = withDeviceField(updated, "location", room);
-    if (JSON.stringify(updated) !== JSON.stringify(existing)) {
+    // By value: setting the location field again reorders the Device's keys, and every ACP and AMP read
+    // "Updated" with nothing changed (bughunt 8).
+    const samePatch = (Object.keys(updated.patch) as (keyof DevicePatch)[]).every((key) => updated.patch[key] === existing.patch[key]);
+    if (!samePatch || updated.description !== existing.description || deviceField(updated, "location") !== deviceField(existing, "location")) {
       updates.set(existing.id, updated);
     }
   }

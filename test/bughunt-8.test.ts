@@ -1,6 +1,9 @@
+import { readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
-import { readPlot } from "../src/document/plot-store.ts";
+import { readPlot, writePatchingSidecar } from "../src/document/plot-store.ts";
+import { applyPatchingExcelOn, parsePatchingXlsx, patchingTableOf, PATCHING_TITLE } from "../src/document/patching.ts";
+import { writeXlsxSheet } from "../src/document/xlsx.ts";
 import { applyAction } from "../src/document/model.ts";
 import { clipOf } from "../src/document/edit-arrange.ts";
 import { panelJob } from "../src/document/panel-layout/index.ts";
@@ -62,5 +65,41 @@ describe("a pasted camera", () => {
     now = applyAction({ document: now, action: { type: "editVerb", sheetId: "B2", edit: { verb: "paste", clip, dxIn: 2, dyIn: 2 } } });
     const made = now.devices.at(-1)!;
     expect([made.name, made.patch.switch, made.patch.switchPort]).toEqual(["C-2-02", "SW-2-01", "2"]);
+  });
+});
+
+describe("the job's Excel keeps his edits until he applies them", () => {
+  const xlsx = () => path.join(root(), "Maple School", "Maple Street School Patching Schedule.xlsx");
+  const typeIp = (ip: string) => {
+    const rows = patchingTableOf(doc()).map((cells) => [...cells]);
+    const at = rows[0]!.indexOf("IP");
+    const row = rows.find((cells) => cells[0] === "C-1-01")!;
+    row[at] = ip;
+    rows.push(["C-1-09", ...rows[0]!.slice(1).map(() => "")]);
+    writeFileSync(xlsx(), writeXlsxSheet({ sheetName: PATCHING_TITLE, rows }));
+  };
+  const ipInExcel = async () => (await parsePatchingXlsx(new Uint8Array(readFileSync(xlsx())))).find((row) => row.tag === "C-1-01")?.ip;
+
+  it("leaves the edited Excel alone on an unrelated save, says so, and writes it again after the apply", async () => {
+    await ok("device", "add", JOB, "--block", "C", "--sheet", "B01", "--at", "6,3");
+    typeIp("10.1.1.20");
+    const moved = await ok("device", "move", JOB, "C-1-01", "--by", "1,0");
+    expect(moved.excel).toContain("Your job Excel has edits Plot lacks");
+    expect(await ipInExcel()).toBe("10.1.1.20");
+    const rows = await parsePatchingXlsx(new Uint8Array(readFileSync(xlsx())));
+    const applied = applyPatchingExcelOn({ document: doc(), rows });
+    expect(applied.report.updated).toEqual(["C-1-01"]);
+    expect(applied.report.added.map((a) => a.tag)).toEqual(["C-1-09"]);
+    expect(writePatchingSidecar(path.join(root(), FILE), { ...doc(), devices: applied.devices })).toBe(false);
+    expect(await ipInExcel()).toBe("10.1.1.20");
+  });
+
+  it("writes over an Excel nobody edited, and an apply with nothing new updates nothing", async () => {
+    await ok("device", "add", JOB, "--block", "ACP", "--sheet", "B01", "--at", "20,5");
+    await ok("device", "add", JOB, "--block", "C", "--sheet", "B01", "--at", "6,3");
+    const moved = await ok("device", "move", JOB, "C-1-01", "--by", "1,0");
+    expect(moved.excel).toBeUndefined();
+    const rows = await parsePatchingXlsx(new Uint8Array(readFileSync(xlsx())));
+    expect(applyPatchingExcelOn({ document: doc(), rows }).report.updated).toEqual([]);
   });
 });

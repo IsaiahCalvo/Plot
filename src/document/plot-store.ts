@@ -29,7 +29,9 @@ import {
 } from "node:fs";
 import path from "node:path";
 import { parsePlot, serializePlot, type PlotDocument } from "./model.ts";
-import { patchingXlsxPathFor, serializePatchingXlsx } from "./patching.ts";
+import { PATCHING_TITLE, patchingTableOf, patchingXlsxPathFor } from "./patching.ts";
+import { excelHoldsEdits } from "./patching-sidecar.ts";
+import { writeXlsxSheet } from "./xlsx.ts";
 import { withAutoLocations, zoneRoomsOf } from "./auto-location.ts";
 import { openFailure, openFailureTip, technicalDetail } from "./file-errors.ts";
 
@@ -200,7 +202,7 @@ export function damageReason(fileName: string, error: unknown): string {
   return openFailure(fileName, error);
 }
 
-export type SavedPlot = { path: string; revision: string; modifiedAt: string; backup: string | null };
+export type SavedPlot = { path: string; revision: string; modifiedAt: string; backup: string | null; /** The job's Excel held edits the job lacks, so it was left as it was. */ patchingExcelKept?: true };
 
 /**
  * Write the job file and its Excel sidecar. `baseRevision` is the file this
@@ -252,8 +254,36 @@ export function writePlot(input: {
   const text = serializePlot(input.document);
   const backup = current ? backupBeforeWrite(filePath, input.policy, input.now) : null;
   writeFileAtomic(filePath, text);
-  writeFileAtomic(patchingXlsxPathFor(filePath), serializePatchingXlsx(withAutoLocations(input.document, zoneRoomsOf(input.document))));
-  return { path: filePath, revision: revisionOf(text), modifiedAt: statSync(filePath).mtime.toISOString(), backup };
+  const kept = writePatchingSidecar(filePath, input.document);
+  return { path: filePath, revision: revisionOf(text), modifiedAt: statSync(filePath).mtime.toISOString(), backup, ...(kept ? { patchingExcelKept: true as const } : {}) };
+}
+
+/** Where Plot notes the rows it last wrote to the job's Excel, beside the job's backups. */
+function patchingRecordFor(filePath: string): string {
+  return path.join(backupFolderFor(filePath), "patching-excel-written.json");
+}
+
+/**
+ * Write the job's Excel unless it holds edits the job lacks (patching-sidecar.ts). True when Plot kept
+ * his file: the save tells him to apply it.
+ */
+export function writePatchingSidecar(filePath: string, document: PlotDocument): boolean {
+  const target = patchingXlsxPathFor(filePath);
+  const table = patchingTableOf(withAutoLocations(document, zoneRoomsOf(document)));
+  const record = patchingRecordFor(filePath);
+  if (existsSync(target)) {
+    let last: string[][] | null = null;
+    try {
+      last = existsSync(record) ? (JSON.parse(readFileSync(record, "utf8")) as { rows: string[][] }).rows : null;
+    } catch {
+      last = null;
+    }
+    if (excelHoldsEdits(readFileSync(target), last, table)) return true;
+  }
+  writeFileAtomic(target, writeXlsxSheet({ sheetName: PATCHING_TITLE, rows: table }));
+  mkdirSync(path.dirname(record), { recursive: true });
+  writeFileAtomic(record, JSON.stringify({ rows: table }));
+  return false;
 }
 
 /** Open a job file, or say which file is damaged and which backup opens. */
@@ -323,7 +353,7 @@ export function restoreBackup(input: { path: string; backup: string; now?: Date 
     copyFileSync(filePath, path.join(backupFolderFor(filePath), `damaged-${stampFor(input.now ?? new Date())}.plt`));
   }
   writeFileAtomic(filePath, text);
-  writeFileAtomic(patchingXlsxPathFor(filePath), serializePatchingXlsx(withAutoLocations(document, zoneRoomsOf(document))));
+  writePatchingSidecar(filePath, document);
   return { document, revision: revisionOf(text), modifiedAt: statSync(filePath).mtime.toISOString() };
 }
 

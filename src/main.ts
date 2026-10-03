@@ -1777,7 +1777,7 @@ async function writeOpen(okPrefix: string): Promise<PlotResponse | null> {
   state.document = reply.document;
   state.openPath = saved.path;
   writeSession();
-  setStatus(okPrefix);
+  setStatus(saved.notice ?? okPrefix);
   return reply;
 }
 

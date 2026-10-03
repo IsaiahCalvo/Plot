@@ -20,7 +20,9 @@ import { hideBanner, pulseBanner, showBanner } from "./save-banner.ts";
 import { NO_BACKUP_ADVICE, UPDATE_ADVICE, newerVersionIn } from "../document/file-errors.ts";
 
 export type SaveInput = { jobFolder: string; fileName: string; document: PlotDocument };
-export type SaveReply = { path: string; revision: string; document?: PlotDocument };
+export type SaveReply = { path: string; revision: string; document?: PlotDocument; /** Words the desk shows instead of its own after this save. */ notice?: string };
+
+const EXCEL_KEPT_WORDS = "Your job Excel has edits Plot lacks. To take them, apply the job's Excel in the Patching Schedule.";
 type Deps = {
   /** Run the desk's save again (its queue, its okPrefix). */
   retry(): void;
@@ -39,6 +41,7 @@ type Deps = {
 type Mode = "editor" | "readonly" | "conflict";
 
 let deps: Deps | null = null;
+let excelKeptTold = false;
 let mode: Mode = "editor";
 let revision: string | null = null;
 let openPath: string | null = null;
@@ -245,7 +248,10 @@ export async function guardedSave(input: SaveInput): Promise<SaveReply | null> {
     return failed(`${String(reply.body.error ?? `The Plot server answered ${reply.status}.`).replace(/\.?$/, ".")}`, input.document);
   }
   saved(reply.body);
-  return { path: String(reply.body.path), revision: String(reply.body.revision) };
+  // His typed edits in the job's Excel stay until he applies them: the desk says so once a session (bughunt 8).
+  const notice = reply.body.patchingExcelKept === true && !excelKeptTold ? EXCEL_KEPT_WORDS : undefined;
+  if (notice) excelKeptTold = true;
+  return { path: String(reply.body.path), revision: String(reply.body.revision), ...(notice ? { notice } : {}) };
 }
 
 /** Rename the job file with the Project (critique 5, finding 9). Throws with a plain reason. */

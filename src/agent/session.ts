@@ -70,7 +70,11 @@ export type StepResult = {
   readonly revision: string;
   readonly changes: Changes;
   readonly dryRun?: boolean;
+  /** The job's Excel holds edits the job lacks, so the save left it as it was (plot-store writePatchingSidecar). */
+  readonly excel?: string;
 };
+
+export const EXCEL_KEPT = "Your job Excel has edits Plot lacks, so Plot left it as it is. To take them, apply the job's Excel in the Patching Schedule.";
 
 /** An action, or a function that reads the document so far (a Device the step before made) and gives the next actions. */
 export type Step = PlotAction | ((document: PlotDocument) => readonly PlotAction[]);
@@ -112,7 +116,7 @@ export function applySteps(job: OpenJob, steps: readonly Step[], options: { labe
   recordStep(job.path, { label, at: new Date().toISOString(), document: before, revision: saved.revision });
   job.document = stored;
   job.revision = saved.revision;
-  return { job: job.relative, label, changed, revision: saved.revision, changes, document: next };
+  return { job: job.relative, label, changed, revision: saved.revision, changes, document: next, ...(saved.patchingExcelKept ? { excel: EXCEL_KEPT } : {}) };
 }
 
 /** The file's contents with its last-edited time left out: what a step really changed. */

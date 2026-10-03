@@ -301,7 +301,7 @@ export function plotLocalApi(): Plugin {
               baseRevision: typeof body.baseRevision === "string" ? body.baseRevision : null,
             });
             // A lean save (the desk's autosave) keeps the document it sent.
-            const reply = { path: path.relative(root, filePath), revision: saved.revision, modifiedAt: saved.modifiedAt };
+            const reply = { path: path.relative(root, filePath), revision: saved.revision, modifiedAt: saved.modifiedAt, ...(saved.patchingExcelKept ? { patchingExcelKept: true } : {}) };
             sendJson(res, 200, body.lean === true ? reply : { ...reply, document });
             return;
           }

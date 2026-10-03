@@ -226,7 +226,14 @@ export async function readXlsxSheet(bytes: Uint8Array): Promise<string[][]> {
     return fromHeader(parseDelimited(strFromU8(bytes)));
   }
   // Loaded on the first import only: SheetJS is ~400 kB, and most sessions never read a workbook.
-  const sheetjs: SheetJs = await import("xlsx");
+  return readXlsxSheetWith(await import("xlsx"), bytes);
+}
+
+/** readXlsxSheet with SheetJS already loaded: the server reads the job's Excel before it writes over it. */
+export function readXlsxSheetWith(sheetjs: SheetJs, bytes: Uint8Array): string[][] {
+  if (!isWorkbookBytes(bytes)) {
+    return fromHeader(parseDelimited(strFromU8(bytes)));
+  }
   let book: WorkBook;
   try {
     book = sheetjs.read(bytes, { type: "array", cellNF: true, cellText: true, cellDates: false, dense: false });
