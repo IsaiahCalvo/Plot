@@ -84,6 +84,19 @@ export function pdfEscape(text: string): string {
     .replace(/[^\x20-\x7E]/g, "?");
 }
 
+/**
+ * The letters in `text` that `pdfEscape` turns into "?": anything past
+ * WinAnsi (✓, 日本語, emoji). Each once, in the order typed.
+ */
+export function pdfUnprintable(text: string): string[] {
+  const kept = /[\x20-\x7E\u00A0-\u00FF\u2026\u2018\u2019\u2013\u2014\u2212\u201C\u201D\u201E\t\n\v\f\r\u2028\u2029]/u;
+  const seen: string[] = [];
+  for (const ch of text) {
+    if (!kept.test(ch) && !seen.includes(ch)) seen.push(ch);
+  }
+  return seen;
+}
+
 export function pageToPdf(xIn: number, yIn: number): PdfPoint {
   return { x: xIn * PT_PER_IN, y: (ARCH_D_HEIGHT_IN - yIn) * PT_PER_IN };
 }

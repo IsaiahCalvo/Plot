@@ -13,7 +13,7 @@ import { esc, sectionOfSheet, sheetHost, sheetTitle } from "./sheet-manage.ts";
 
 const plural = (n: number, one: string, many = `${one}s`): string => `${n} ${n === 1 ? one : many}`;
 
-function holds(facts: ReturnType<typeof sheetDeleteFacts>): string {
+export function sheetHoldsText(facts: ReturnType<typeof sheetDeleteFacts>): string {
   const parts = [
     facts.shapes ? plural(facts.shapes, "Shape") : "",
     facts.notes ? plural(facts.notes, "note") : "",
@@ -22,7 +22,9 @@ function holds(facts: ReturnType<typeof sheetDeleteFacts>): string {
   ].filter(Boolean);
   if (parts.length === 0) return "Nothing drawn on it goes with it.";
   const list = parts.length > 1 ? `${parts.slice(0, -1).join(", ")} and ${parts.at(-1)}` : parts[0];
-  return `Its ${list} go with it.`;
+  // "Its 1 Shape goes", "Its 2 Shapes go" (BUGHUNT-3: it said "1 Shape go").
+  const single = parts.length === 1 && facts.shapes + facts.notes + facts.markers + facts.views === 1;
+  return `Its ${list} ${single ? "goes" : "go"} with it.`;
 }
 
 let closeOpen: (() => void) | null = null;
@@ -50,7 +52,7 @@ export function openDeleteSheet(sheetId: string): void {
   const title = patching ? "Take the Patching Schedule off the Sheets?" : `Delete ${number}, ${sheetTitle(sheet)}?`;
   const body = patching
     ? `<p class="dialog-sub">Its ${plural(facts.patching, "Sheet")} leave the issued set. The rows stay in the Patching Schedule, and Put on Sheets brings the pages back.</p>`
-    : `<p class="dialog-sub">${esc(holds(facts))}</p>`;
+    : `<p class="dialog-sub">${esc(sheetHoldsText(facts))}</p>`;
   const choice = !patching && facts.devices > 0
     ? `<p class="dialog-sub"><b>${plural(facts.devices, "Device")}</b> ${facts.devices === 1 ? "is" : "are"} on it.</p>
       <div class="p-seg" role="radiogroup" aria-label="Its Devices">
