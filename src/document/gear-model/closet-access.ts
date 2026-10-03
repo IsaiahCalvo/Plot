@@ -2,6 +2,7 @@ import type { Device } from "../device.ts";
 import { buildPanel, familyOfDoors } from "../panel-layout/build.ts";
 import { type JobDoor, type JobPanel, type PanelHost } from "../panel-layout/doors.ts";
 import { panelJob } from "../panel-layout/index.ts";
+import { isWirelessDoor } from "../panel-layout/wireless.ts";
 import type { Closet, WallFieldHost } from "../wall-fields/closets.ts";
 import { accessBoxes, type AccessBox } from "./access.ts";
 
@@ -28,7 +29,7 @@ export function closetAccess(host: WallFieldHost, closet: Closet, doorDevices: r
   const out: AccessBox[] = [];
   for (const build of mine) {
     out.push(...accessBoxes(build, false));
-    if (build.landings.length === 0 && build.ownController.length === 0 && build.family !== "lens") warnings.push(`${build.panel.tag} has no doors landing on it.`);
+    if (build.landings.length === 0 && build.ownController.length === 0 && build.wireless.length === 0 && build.family !== "lens") warnings.push(`${build.panel.tag} has no doors landing on it.`);
   }
   // Doors homed here: where do they land?
   const here = new Set(doorDevices.map((d) => d.id));
@@ -37,9 +38,15 @@ export function closetAccess(host: WallFieldHost, closet: Closet, doorDevices: r
   for (const build of job.builds) {
     for (const l of build.landings) landedOn.set(l.door.id, build.panel.device.id);
     for (const door of build.ownController) landedOn.set(door.id, build.panel.device.id);
+    // A wireless lock lands by radio on its gateway; the gateway takes the port (audit 3 C1).
+    for (const w of build.wireless) landedOn.set(w.door.id, build.panel.device.id);
   }
   const leftover: JobDoor[] = [];
-  for (const door of ofCloset) {
+  const gatewayIds = new Set(job.gateways.map((g) => g.id));
+  // A wireless lock with no gateway has no port to stand in for: the panel check says "No gateway".
+  const noGateway = (door: JobDoor) => !gatewayIds.has(door.id) && isWirelessDoor(door) && !landedOn.has(door.id);
+  for (const door of [...ofCloset, ...job.gateways.filter((g) => here.has(g.id) && !ofCloset.includes(g))]) {
+    if (noGateway(door)) continue;
     const at = landedOn.get(door.id);
     if (at === undefined) leftover.push(door);
     else if (!heads.has(at)) {

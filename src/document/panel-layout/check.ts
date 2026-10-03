@@ -8,6 +8,7 @@ import { isLockCable } from "../typical-gen/lock-home.ts";
 import type { CableSpec, PartSpec, TypicalSpec } from "../typical-gen/types.ts";
 import { ESTIMATE_MA, mAText, powerBudget } from "./budget.ts";
 import type { Landing, PanelBuild } from "./build.ts";
+import { LOCKS_PER_GATEWAY, MERCURY_ADDRESSES, VERKADA_GATEWAYS, VERKADA_WIRELESS } from "./wireless.ts";
 
 /**
  * The circuit checker run over the panel side. A door typical checks its own
@@ -82,10 +83,40 @@ function shortName(part: PartSpec): string {
 
 const fixCase = (text: string, tag: string): string => text.replaceAll(tag.toLowerCase(), tag);
 
+/**
+ * Wireless locks and their gateways (ruling 2026-10-03, audit 3 C1; sources in wireless.ts): a
+ * Verkada AC62 or AC43 takes no PIM400-485, a PIM serves 16 locks, a Verkada controller 4 PIMs,
+ * and a Mercury LP1502 counts wired doors and wireless locks together, 64 at most.
+ */
+function wirelessFindings(build: PanelBuild): PanelFinding[] {
+  const tag = build.panel.tag;
+  const gateways = build.landings.filter((l) => l.door.gateway).map((l) => l.door);
+  if (gateways.length === 0 && build.wireless.length === 0) return [];
+  const out: PanelFinding[] = [];
+  const names = (list: readonly { name: string }[]) => [...new Set(list.map((d) => d.name))].join(", ");
+  if (build.family === "verkada") {
+    const wrong = build.boards.map((b) => b.product.model).filter((m) => !VERKADA_WIRELESS.test(m));
+    if (wrong.length > 0) {
+      const who = gateways.length > 0 ? names(gateways) : names(build.wireless.map((w) => w.gateway));
+      out.push({ panel: tag, kind: "landing", text: `No wireless locks on the ${wrong[0]}: Verkada's ${wrong[0]} does not take a Schlage PIM400-485, so ${who} cannot land on ${tag}. Land the PIM on a Verkada AC12 (Reader 1) or AC42 (Door 1), or use a lock Verkada supports there.` });
+    }
+    if (gateways.length > VERKADA_GATEWAYS * Math.max(1, build.boards.length)) out.push({ panel: tag, kind: "port", text: `Too many gateways: ${gateways.length} PIM400-485s land on ${tag}. A Verkada controller takes ${VERKADA_GATEWAYS} at most. Move some to another controller.` });
+  }
+  const per = new Map<string, number>();
+  for (const w of build.wireless) per.set(w.gateway.name, (per.get(w.gateway.name) ?? 0) + 1);
+  for (const [gateway, n] of per) if (n > LOCKS_PER_GATEWAY) out.push({ panel: tag, kind: "port", text: `Too many locks: ${n} wireless locks talk to ${gateway}, and a PIM400-485 serves ${LOCKS_PER_GATEWAY}. Add another M4 gateway near some of them.` });
+  if (build.family === "mercury" || build.family === "ipro") {
+    const controllers = build.boards.filter((b) => /LP1502/.test(b.product.model)).length || 1;
+    const doors = build.landings.filter((l) => !l.door.gateway).length + build.wireless.length;
+    if (doors > MERCURY_ADDRESSES * controllers) out.push({ panel: tag, kind: "port", text: `Too many doors: ${tag} has ${doors} doors with its wireless locks, and its LP1502 manages ${MERCURY_ADDRESSES}. Split them over two panels.` });
+  }
+  return out;
+}
+
 /** Every finding for one panel. */
 export function checkPanel(build: PanelBuild): PanelFinding[] {
   const tag = build.panel.tag;
-  const out: PanelFinding[] = [];
+  const out: PanelFinding[] = [...wirelessFindings(build)];
   const lost = build.landings.filter((l) => !l.board);
   if (lost.length > 0) {
     const ports = build.boards.reduce((s, b) => s + b.product.doors, 0);

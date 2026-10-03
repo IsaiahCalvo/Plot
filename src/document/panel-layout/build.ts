@@ -5,6 +5,7 @@ import {
   type Battery, type Board, type Enclosure, type PanelFamily, type Product, type Supply,
 } from "./catalog.ts";
 import type { JobDoor, JobPanel } from "./doors.ts";
+import { gatewayOnFamily } from "./wireless.ts";
 import { boardCount, lockSupplyCount, verkadaControllers } from "../gear-model/rules.ts";
 import { AMAG_4DBC, AMAG_4DC, AMAG_8DBC, AMAG_8DC, AMAG_AC84, AMAG_CAB3A, AMAG_CAB4A, AMAG_CAB5, type AmagCabinet } from "./catalog.ts";
 
@@ -45,6 +46,12 @@ export interface Landing {
   readonly dryLock: boolean;
 }
 
+/** A wireless lock on this panel: it lands by radio on its gateway, not on a door port. */
+export interface WirelessLock {
+  readonly door: JobDoor;
+  readonly gateway: JobDoor;
+}
+
 export interface PanelBuild {
   readonly panel: JobPanel;
   readonly family: PanelFamily;
@@ -58,6 +65,8 @@ export interface PanelBuild {
   readonly landings: readonly Landing[];
   /** Verkada intercom doors (TD53): the intercom is the door's own controller, so they take no port here. */
   readonly ownController: readonly JobDoor[];
+  /** Wireless locks (C1) on this panel's gateways: each a door address, none a port. */
+  readonly wireless: readonly WirelessLock[];
   /** True when he typed the model, so Plot did not size it. */
   readonly fixed: boolean;
 }
@@ -162,13 +171,15 @@ function batteries(family: PanelFamily, boards: readonly PlacedBoard[], power: r
   return power.flatMap((p) => (p.product.maker === "AMAG" ? [BATTERY_7AH] : [BATTERY_7AH, BATTERY_7AH]));
 }
 
-export function buildPanel(panel: JobPanel, given: readonly JobDoor[]): PanelBuild {
+export function buildPanel(panel: JobPanel, given: readonly JobDoor[], wireless: readonly WirelessLock[] = []): PanelBuild {
   // A Verkada intercom door is its own controller: it takes no port on this panel, whatever
   // its boards are, so it never turns a Mercury panel into a Verkada one. Alone, it still says Verkada.
   const intercoms = given.filter(isIntercomDoor);
   const rest = given.filter((door) => !intercoms.includes(door));
-  const family = panel.family ?? familyOfDoors(rest.length > 0 ? rest : given);
-  const doors = intercoms.length > 0 ? given.filter((door) => !intercoms.includes(door)) : given;
+  const wired = rest.filter((door) => !door.gateway);
+  const family = panel.family ?? familyOfDoors(wired.length > 0 ? wired : rest.length > 0 ? rest : given);
+  // A gateway (M4) lands its RS-485 pair on this family's reader port words.
+  const doors = (intercoms.length > 0 ? given.filter((door) => !intercoms.includes(door)) : given).map((door) => (door.gateway ? gatewayOnFamily(door, family) : door));
   const amag = family === "amag" ? amagBuild(doors.length) : null;
   const lsp = (family === "mercury" || family === "amag") && lifeSafetyPower(panel.model);
   const enclosure = family === "verkada" ? null : amag ? amag.cabinet : family === "ipro" || lsp ? LSP_E8M : family === "lens" ? LENS_CABINET : ALTRONIX_TROVE;
@@ -198,6 +209,6 @@ export function buildPanel(panel: JobPanel, given: readonly JobDoor[]): PanelBui
   });
   return {
     panel, family, enclosure, boards, supplies: power, batteries: batteries(family, boards, power),
-    others: family === "lens" ? LENS_PARTS : amag ? [amag.cabinet.transformer] : [], landings, ownController: intercoms, fixed: chosen.fixed,
+    others: family === "lens" ? LENS_PARTS : amag ? [amag.cabinet.transformer] : [], landings, ownController: intercoms, wireless, fixed: chosen.fixed,
   };
 }

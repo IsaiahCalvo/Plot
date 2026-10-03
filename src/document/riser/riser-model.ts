@@ -5,6 +5,7 @@ import { closetPlanOf, sameBuilding, type Backbone, type Closet, type RiserSyste
 import { findCableType } from "../cable-types.ts";
 import { cableSpecText, type CableItem } from "../device-links.ts";
 import { findBlock, findCategory, findSeries, type Device } from "../device.ts";
+import { deviceCoverage } from "../range-resolve.ts";
 import { addCables, cableCountText, groupWord, missingCableText, specItems, tagRange } from "./riser-words.ts";
 
 /**
@@ -84,7 +85,9 @@ function groupHead(host: RiserHost, devices: readonly Device[]): string {
   const prefix = series?.pieces.find((piece) => piece.kind === "text")?.value ?? series?.name ?? "";
   const block = findBlock(host.stencil, first.blockId);
   const category = block?.categoryId ? findCategory(host.stencil, block.categoryId) : undefined;
-  const word = groupWord(prefix, category?.name ?? block?.name ?? "");
+  // A gateway is not the locks it serves: name the gateway (decisions audit 3), "To Schlage PIM400-485 Gateways".
+  const gear = deviceCoverage(host, first);
+  const word = gear?.role === "gateway" ? `${gear.product || "Wireless"} Gateways` : groupWord(prefix, category?.name ?? block?.name ?? "");
   return `To ${word} (Typ. of ${devices.length}):`;
 }
 

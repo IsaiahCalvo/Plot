@@ -35,8 +35,8 @@ export const DOOR_WIRELESS_C1: TypicalSpec = {
     paragraphs: [
       "Ingress: The lock reads the card and sends it by radio to its gateway (PIM400-485, Type M4), which passes it to the access control panel over RS-485. A valid card unlocks the outside lever.",
       "Egress: Free egress at all times by the inside lever. The lock's built-in REX switch and door position switch report by radio.",
-      "Fire Alarm Condition: Battery lock, no wire to cut. It stays as it is (Schlage's default, fail as-is); free egress is kept.",
-      "No Cable: The lock runs on four AA batteries (6 VDC, up to 2 years) and talks to its gateway by 900 MHz radio. Nothing is pulled to the door.",
+      "Fire Alarm Condition: Battery lock, no wire to cut. It stays as it is (Schlage's default, fail as-is); the inside lever always lets people out.",
+      "No Cable: The lock runs on four AA batteries (6 VDC, up to 2 years) and talks to its gateway by 900 MHz radio. Pull no cable to the door.",
       "Gateway: Keep the lock within 200 ft of its PIM400-485 (Type M4) through normal walls, on the same floor. Link it to that PIM at setup (AD-400 guide pp.8, 14).",
       "Batteries: The panel gets a low battery warning about a month before they run out (AD-400 guide p.12).",
     ],

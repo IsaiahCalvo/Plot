@@ -94,7 +94,7 @@ const BUILTIN_C1: Typical = {
   operation: {
     ingress: "The lock reads the card and sends it by radio to its gateway (PIM400-485, Type M4), which passes it to the access control panel over RS-485. A valid card unlocks the outside lever.",
     egress: "Free egress at all times by the inside lever. The lock's built-in REX switch and door position switch report by radio.",
-    fireAlarm: "Battery lock, no wire to cut. It stays as it is (Schlage's default, fail as-is); free egress is kept.",
+    fireAlarm: "Battery lock, no wire to cut. It stays as it is (Schlage's default, fail as-is); the inside lever always lets people out.",
   },
   notes: DOOR_WIRELESS_C1.notes?.paragraphs.slice(3) ?? [],
   defaultCable: { kind: "none" },

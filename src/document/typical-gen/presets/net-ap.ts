@@ -47,6 +47,9 @@ export function apCeiling(code: string, cat: Cat): TypicalSpec {
   };
 }
 
+/** The scene item (rc-k2a) that prints "For" under "4\" Junction Box". */
+const K2A_JB_FOR = 76;
+
 /** W2 / W4: SE-011 K2A with the AP on the wall in place of the intercom substation. */
 export function apWall(code: string, cat: Cat): TypicalSpec {
   const ap = arubaAp();
@@ -64,6 +67,8 @@ export function apWall(code: string, cat: Cat): TypicalSpec {
     font: "arial",
     scene: "rc-k2a",
     sceneSwap: ["AP"],
+    // K2A's callout reads "4" Junction Box / For" and the lift ends there: finish it on a third line (decisions audit 3).
+    sceneCopy: [{ items: [K2A_JB_FOR], by: [0, 0.0696], text: { [K2A_JB_FOR]: "Access Point" } }],
     context: { kind: "net", ceilingIn: 108, plenumIn: 24, views: [] },
     parts: [ap, outlet(), box("JB", "Junction Box")],
     cables: poeRun(cat, "W-yy-zz", "AP"),

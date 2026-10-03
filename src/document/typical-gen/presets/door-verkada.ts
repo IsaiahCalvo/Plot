@@ -57,7 +57,7 @@ export const DOOR_VERKADA_STRIKE: TypicalSpec = {
     paragraphs: [
       "Ingress: Valid card read on the Verkada reader energizes the controller's door relay and releases the electric strike.",
       "Egress: Free egress at all times by mechanical hardware. REX motion sensor provides request-to-exit signal to the controller's REX1 input.",
-      "Fire Alarm Condition: Fail-secure strike stays locked from the entry side; free egress is kept.",
+      "Fire Alarm Condition: Fail-secure strike stays locked from the entry side; people can always leave from the inside.",
       controllerTerminations(A6_CABLES),
       sensorPowerNote("With no power, the sensor reads as motion all the time, so REX1 stays on and the REX stops working."),
       SHIELD_NOTE,
@@ -95,7 +95,7 @@ export const DOOR_VERKADA_MORTISE: TypicalSpec = {
     paragraphs: [
       "Ingress: Valid card read on the Verkada reader energizes the controller's door relay and releases the electric lock.",
       "Egress: Free egress at all times. Request-to-exit switch in electric lock provides request-to-exit signal to the controller's REX1 input.",
-      "Fire Alarm Condition: Fail-secure lock stays locked from the entry side; free egress is kept. For a fail-safe lock, land L4 Red on NC, and wire the fire alarm relay (by others) to the controller's FAI (AC42, AC62) or in series with L4 Red (AC12).",
+      "Fire Alarm Condition: Fail-secure lock stays locked from the entry side; people can always leave from the inside. For a fail-safe lock, land L4 Red on NC, and wire the fire alarm relay (by others) to the controller's FAI (AC42, AC62) or in series with L4 Red (AC12).",
       controllerTerminations(A7_CABLES),
       SHIELD_NOTE,
     ],
@@ -121,7 +121,7 @@ export const DOOR_VERKADA_NO_REX: TypicalSpec = {
     paragraphs: [
       "Ingress: Valid card read on the Verkada reader energizes the controller's door relay and releases the electric strike.",
       "Egress: Free egress at all times by mechanical hardware. No request-to-exit device.",
-      "Fire Alarm Condition: Fail-secure strike stays locked from the entry side; free egress is kept.",
+      "Fire Alarm Condition: Fail-secure strike stays locked from the entry side; people can always leave from the inside.",
       controllerTerminations(A8_CABLES),
       SHIELD_NOTE,
       "No REX: Turn off door-forced-open alerts for this door in Command. Without a REX, every free exit opens the door contact with no REX first, and Verkada logs it as forced open.",

@@ -38,6 +38,8 @@ export interface JobDoor {
   readonly panelText: string;
   /** The ACP Device one of its cables lands on in the job's links, if any. */
   readonly landedOnId?: string;
+  /** A wireless lock gateway (M4), not a door: it takes a reader port for the locks it serves. */
+  readonly gateway?: true;
 }
 
 export interface JobPanel {

@@ -64,6 +64,8 @@ export function panelShow(document: PlotDocument, build: PanelBuild) {
       port: landing.port,
       lock: landing.lockOutput ? `${landing.lockOutput.supply.tag} output ${landing.lockOutput.output}` : landing.dryLock ? "To Lock Power Supply" : null,
     })),
+    // Wireless locks (C1) land by radio on a gateway, not on a port (decisions audit 3).
+    wireless: build.wireless.map((w) => ({ door: w.door.name, gateway: w.gateway.name })),
     budget: powerBudget(build).map((row) => ({ supply: row.supply, product: row.product, totalMa: row.totalMa, capacityMa: row.capacityMa })),
     findings: panelJob(document).findings.filter((finding) => finding.panel === build.panel.tag).map((finding) => finding.text),
   };

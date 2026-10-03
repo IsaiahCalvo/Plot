@@ -1363,7 +1363,7 @@
       "referencePng": "v10-rack-reference.png",
       "plotSvg": "v10-rack-plot.svg",
       "plotPng": "v10-rack-plot.png",
-      "changed": "One rack elevation, as Elyon's: shelf with the UTI1, TPU60B between the RPK82's two brackets, power strip, ground bar in its own space below it on the left rail; power strip cord to the receptacle, field cables to the ceiling, rack and receptacle heights. No patch panel: nothing in the rack has a network port. Bubbles for small equipment sit in a column beside the rack on leaders.",
+      "changed": "One rack elevation, as Elyon's: shelf with the UTI1, TPU60B between the RPK82's two brackets, power strip, ground bar in its own space below it on the left rail; power strip cord to the receptacle, field cables to the ceiling, rack and receptacle heights. No patch panel: nothing in the rack has a network port. Bubbles for small equipment sit in a column beside the rack on leaders. Words (2026-10-03): Plot's own notes say what happens in active voice (\"people can always leave from the inside\", \"the inside lever always lets people out\"), not \"free egress is kept\".",
       "justified": []
     },
     {
@@ -1374,7 +1374,7 @@
       "schneider": null,
       "plotSvg": "a6-verkada-whole-plot.svg",
       "plotPng": "a6-verkada-whole-plot.png",
-      "changed": "EDC library typical: Verkada AD34 on an AC12, AC42 or AC62. Lock wet on the door relay NO and COM, To Access Control Panel. REX motion sensor's relay 1 to REX1 and GND, its power from 12V+ and 12V− in the AUX block (AC42, AC62) or 12V Out on the AC12, which needs PoE+, PoE++ or DC (audit/edc-library-fixes-2.md). Bosch's DS160 strip order, the reader shield note. Every controller landing listed under Door Operation (Verkada's printed words).",
+      "changed": "EDC library typical: Verkada AD34 on an AC12, AC42 or AC62. Lock wet on the door relay NO and COM, To Access Control Panel. REX motion sensor's relay 1 to REX1 and GND, its power from 12V+ and 12V− in the AUX block (AC42, AC62) or 12V Out on the AC12, which needs PoE+, PoE++ or DC (audit/edc-library-fixes-2.md). Bosch's DS160 strip order, the reader shield note. Every controller landing listed under Door Operation (Verkada's printed words). Words (2026-10-03): Plot's own notes say what happens in active voice (\"people can always leave from the inside\", \"the inside lever always lets people out\"), not \"free egress is kept\".",
       "justified": [
         "No Schneider counterpart: Verkada doors are EDC's own (sources in verkada-doors.md)."
       ]
@@ -1387,7 +1387,7 @@
       "schneider": null,
       "plotSvg": "a7-verkada-whole-plot.svg",
       "plotPng": "a7-verkada-whole-plot.png",
-      "changed": "A1-OSDP with the Verkada AD34 and the controller's words. No REX device: L2 Green/White to the lock's REX switch through the hinge, Red/Black cut in the box. Lock on NO and COM, To Access Control Panel.",
+      "changed": "A1-OSDP with the Verkada AD34 and the controller's words. No REX device: L2 Green/White to the lock's REX switch through the hinge, Red/Black cut in the box. Lock on NO and COM, To Access Control Panel. Words (2026-10-03): Plot's own notes say what happens in active voice (\"people can always leave from the inside\", \"the inside lever always lets people out\"), not \"free egress is kept\".",
       "justified": []
     },
     {
@@ -1398,7 +1398,7 @@
       "schneider": null,
       "plotSvg": "a8-verkada-whole-plot.svg",
       "plotPng": "a8-verkada-whole-plot.png",
-      "changed": "A6 without the REX motion sensor and without L2: mechanical free egress, the K-12 add-on door EDC's jobs call 'no REX'.",
+      "changed": "A6 without the REX motion sensor and without L2: mechanical free egress, the K-12 add-on door EDC's jobs call 'no REX'. Words (2026-10-03): Plot's own notes say what happens in active voice (\"people can always leave from the inside\", \"the inside lever always lets people out\"), not \"free egress is kept\".",
       "justified": []
     },
     {
@@ -1619,7 +1619,7 @@
       "schneider": null,
       "plotSvg": "lib-c2-wireless-lock-pim-plot.svg",
       "plotPng": "lib-c2-wireless-lock-pim-plot.png",
-      "changed": "EDC library typical: the AD-400 carries its reader, REX switch and door position switch and runs on four AA batteries, so no wire goes to the door. The PIM400-485 is the only wired part, one L6 from the controller's reader block, a composite of a 22/2 shielded twisted pair and an 18/2 in one jacket (no part number): White A to TDA-, Green B to RDB+, Red + and Black - to POWER (Verkada's AD Series Wireless Lock Setup page). The PIM shows in the wiring only; its mounting, range and jumper rules are notes.",
+      "changed": "EDC library typical: the AD-400 carries its reader, REX switch and door position switch and runs on four AA batteries, so no wire goes to the door. The PIM400-485 is the only wired part, one L6 from the controller's reader block, a composite of a 22/2 shielded twisted pair and an 18/2 in one jacket (no part number): White A to TDA-, Green B to RDB+, Red + and Black - to POWER (Verkada's AD Series Wireless Lock Setup page). The PIM shows in the wiring only; its mounting, range and jumper rules are notes. Words (2026-10-03): Plot's own notes say what happens in active voice (\"people can always leave from the inside\", \"the inside lever always lets people out\"), not \"free egress is kept\".",
       "justified": [
         "No Schneider counterpart: SE-011's C1 is an ASSA lock with no drawing; Schlage and Verkada sources in wireless-lock-vape.md."
       ]
@@ -1700,7 +1700,7 @@
       "schneider": null,
       "plotSvg": "lib-m6-intrusion-plot.svg",
       "plotPng": "lib-m6-intrusion-plot.png",
-      "changed": "EDC library typical drawn from Honeywell's sheets: the room wall and the panel backboard at 1/2\" = 1'-0\" with each part's stencil at its published size; the wiring from the VISTA-21iP's numbered screws (quick install guide 800-25360V1A p. 2) to each device. Zones 2, 3 and 5 close through a 2000 ohm resistor at the device (guide 800-25358V1A p. 8); the bell output through 820 ohms across the siren (p. 6). Keypad on D3, detectors on D4, door contact on L3, transformer and siren on E2, IP on A1.",
+      "changed": "EDC library typical drawn from Honeywell's sheets: the room wall and the panel backboard at 1/2\" = 1'-0\" with each part's stencil at its published size; the wiring from the VISTA-21iP's numbered screws (quick install guide 800-25360V1A p. 2) to each device. Zones 2, 3 and 5 close through a 2000 ohm resistor at the device (guide 800-25358V1A p. 8); the bell output through 820 ohms across the siren (p. 6). Keypad on D3, detectors on D4, door contact on L3, transformer and siren on E2, IP on A1. Words (2026-10-03): Plot's own notes say what happens in active voice (\"people can always leave from the inside\", \"the inside lever always lets people out\"), not \"free egress is kept\".",
       "justified": [
         "No Schneider counterpart: none of the four Schneider sets has a hardwired alarm panel; the Honeywell and Interlogix sources are in intrusion-cellular.md."
       ]
@@ -1973,7 +1973,7 @@
       "schneider": null,
       "plotSvg": "lib-z8-clock-plot.svg",
       "plotPng": "lib-z8-clock-plot.png",
-      "changed": "EDC library typical built from clock-design.md 2 to 4: Sapling's sizes, Plot's heights (classroom 8'-0\", gym 10'-0\" with a guard, pole clock bottom 7'-0\"), the key list and notes; wiring where the clock has any.",
+      "changed": "EDC library typical built from clock-design.md 2 to 4: Sapling's sizes, Plot's heights (classroom 8'-0\", gym 10'-0\" with a guard, pole clock bottom 7'-0\"), the key list and notes; wiring where the clock has any. Words (2026-10-03): Plot's own notes say what happens in active voice (\"people can always leave from the inside\", \"the inside lever always lets people out\"), not \"free egress is kept\".",
       "justified": [
         "No Schneider counterpart: no clock system in the four Schneider sets. Sources in docs/reference/clock-design.md."
       ]
@@ -2077,7 +2077,7 @@
       "schneider": null,
       "plotSvg": "lib-c1-wireless-lock-plot.svg",
       "plotPng": "lib-c1-wireless-lock-plot.png",
-      "changed": "Was a form with no drawing. Now the AD-400 at the door with its DPS option, as C2 draws it, with no PIM and no cable: the lock runs on four AA batteries (6 VDC) and talks to its gateway (M4) by 900 MHz radio. Notes give the 200 ft, same-floor rule.",
+      "changed": "Was a form with no drawing. Now the AD-400 at the door with its DPS option, as C2 draws it, with no PIM and no cable: the lock runs on four AA batteries (6 VDC) and talks to its gateway (M4) by 900 MHz radio. Notes give the 200 ft, same-floor rule. Words (2026-10-03): Plot's own notes say what happens in active voice (\"people can always leave from the inside\", \"the inside lever always lets people out\"), not \"free egress is kept\".",
       "justified": [
         "No Schneider counterpart; makers' sources in docs/ui/build-v4/TYPICALS-GAPS.md."
       ]
@@ -2103,7 +2103,7 @@
       "schneider": null,
       "plotSvg": "lib-m8-ptp-radio-plot.svg",
       "plotPng": "lib-m8-ptp-radio-plot.png",
-      "changed": "Was a form with no drawing. Now M7's building section: a generic panel radio on a roof mast, a grounded Ubiquiti ETH-SP-G2 surge protector, outdoor CAT6 (A7) to a PoE injector on the IDF backboard. The radio, its injector and its beam are left for the maker's.",
+      "changed": "Was a form with no drawing. Now M7's building section: a generic panel radio on a roof mast, a grounded Ubiquiti ETH-SP-G2 surge protector, outdoor CAT6 (A7) to a PoE injector on the IDF backboard. The radio, its injector and its beam are left for the maker's. Words (2026-10-03): Plot's own notes say what happens in active voice (\"people can always leave from the inside\", \"the inside lever always lets people out\"), not \"free egress is kept\".",
       "justified": [
         "No Schneider counterpart; makers' sources in docs/ui/build-v4/TYPICALS-GAPS.md."
       ]

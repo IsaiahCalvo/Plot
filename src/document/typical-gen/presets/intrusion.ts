@@ -92,7 +92,7 @@ export const INTRUSION_M6: TypicalSpec = landed({
       "2. Door contact and motion detector: the resistor in series on the zone's return (Black or White). Glass break: the resistor between NC and EOL, the loop on C and EOL (FG-1625 guide p. 1).",
       "3. Keypad on D3, shielded 18/4: land the drain on terminal 25 (earth ground) at the panel only; cut it at the keypad. Total keypad runs 750 ft at most with shielded cable (guide p. 7).",
       "4. Aux power: 600 mA at most from terminal 5, bell output and aux together (guide p. 6). Siren draws 1.2 A on the bell output in alarm, from the battery.",
-      "5. Plug the 1361-GT into an unswitched receptacle after all wiring is done; then connect the battery leads. E2 (18/2) to 100 ft, 16/2 to 250 ft (guide p. 5).",
+      "5. Plug the 1361-GT into an unswitched receptacle after you finish the wiring; then connect the battery leads. E2 (18/2) to 100 ft, 16/2 to 250 ft (guide p. 5).",
       "6. Communicator: CAT6 (A1) to the board's RJ45. For cell, snap the LTE-21V onto the board and mount its two antennas on the cabinet top (guide pp. 17-18).",
       "7. Motion detector 6'-9\" to 8'-9\" above the floor (IS3035 data sheet). Glass break 6'-6\" or more above the floor, within 25 ft of the glass, on the wall facing it (FG-1625 guide p. 2). Cap the siren's Red (warble) lead.",
     ],

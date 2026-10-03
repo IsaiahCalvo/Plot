@@ -1,6 +1,7 @@
 import { buildPanel, type PanelBuild } from "./build.ts";
 import { checkPanel, type PanelFinding } from "./check.ts";
 import { assignDoors, jobDoors, jobPanels, type JobDoor, type PanelHost } from "./doors.ts";
+import { isWirelessDoor, jobGateways, pairLocks } from "./wireless.ts";
 
 /**
  * Panel layouts (Schneider Section H), generated from the job: every ACP
@@ -10,7 +11,7 @@ import { assignDoors, jobDoors, jobPanels, type JobDoor, type PanelHost } from "
  * list of every enclosure it covers.
  */
 
-export type { PanelBuild, Landing, PlacedBoard, PlacedSupply } from "./build.ts";
+export type { PanelBuild, Landing, PlacedBoard, PlacedSupply, WirelessLock } from "./build.ts";
 export type { PanelFinding } from "./check.ts";
 export type { JobDoor, JobPanel, PanelHost } from "./doors.ts";
 export { powerBudget, mAText, type BudgetRow, type Load } from "./budget.ts";
@@ -28,6 +29,8 @@ export interface PanelJob {
   readonly types: readonly PanelType[];
   readonly findings: readonly PanelFinding[];
   readonly doors: readonly JobDoor[];
+  /** Wireless lock gateways (M4): each lands on a panel's reader port. */
+  readonly gateways: readonly JobDoor[];
 }
 
 /** Same family, enclosure, boards, supplies and batteries: same Panel Type. */
@@ -54,8 +57,22 @@ export function panelJob(host: PanelHost): PanelJob {
   if (cache && cache.key.every((item, index) => item === key[index])) return cache.job;
   const panels = jobPanels(host);
   const doors = jobDoors(host);
-  const landed = assignDoors(doors, panels);
-  const builds = panels.map((panel) => buildPanel(panel, doors.filter((door) => landed.get(door.id) === panel)));
+  // A wireless lock (C1) lands by radio on its gateway; the gateway (M4) takes the reader port (audit 3 C1).
+  const locks = doors.filter(isWirelessDoor);
+  const gateways = jobGateways(host);
+  const ported = [...doors.filter((door) => !locks.includes(door)), ...gateways];
+  const landed = assignDoors(ported, panels);
+  const paired = pairLocks(locks, gateways);
+  const builds = panels.map((panel) =>
+    buildPanel(
+      panel,
+      ported.filter((door) => landed.get(door.id) === panel),
+      locks.flatMap((door) => {
+        const gateway = paired.get(door.id);
+        return gateway && landed.get(gateway.id) === panel ? [{ door, gateway }] : [];
+      }),
+    ),
+  );
   const groups = new Map<string, PanelBuild[]>();
   for (const build of builds) {
     const sig = partsSignature(build);
@@ -63,7 +80,7 @@ export function panelJob(host: PanelHost): PanelJob {
   }
   const types = [...groups.values()].map((list, index) => ({ letter: typeLetter(index), builds: list }));
   // A Panel field that names no ACP lands the door nowhere: say so, never drop it quietly.
-  const lost: PanelFinding[] = doors
+  const lost: PanelFinding[] = ported
     .filter((door) => door.panelText && !landed.has(door.id))
     .map((door) => ({ panel: door.panelText, door: door.name, kind: "port", text: `No panel: ${door.name}'s Panel field says ${door.panelText}, and no ACP has that tag. Fix the tag, or clear the field to use the nearest ACP.` }));
   // Integration: the landed cable (model-linking) wins; a Panel field that disagrees with it is a finding.
@@ -74,13 +91,18 @@ export function panelJob(host: PanelHost): PanelJob {
   });
   // The circuit checks are the slow part, and only Issue and the right panel read them:
   // run them on first read, so a plain edit that only re-titles the H Sheets stays fast.
+  // A wireless lock with no gateway reaches no panel: say so.
+  const alone: PanelFinding[] = locks
+    .filter((door) => !paired.has(door.id))
+    .map((door) => ({ panel: "", door: door.name, kind: "port", text: `No gateway: ${door.name} has a wireless lock, and no PIM400-485 (Type M4) is on its floor. Put an M4 within 200 ft of the door.` }));
   let findings: readonly PanelFinding[] | null = null;
   const job: PanelJob = {
     builds,
     types,
     doors,
+    gateways,
     get findings() {
-      findings ??= [...lost, ...torn, ...builds.flatMap(checkPanel)];
+      findings ??= [...lost, ...alone, ...torn, ...builds.flatMap(checkPanel)];
       return findings;
     },
   };
@@ -97,6 +119,8 @@ export function panelTypeOf(job: PanelJob, panelTag: string): PanelType | null {
 export function landingWords(job: PanelJob, doorId: string): string | null {
   for (const build of job.builds) {
     if (build.ownController.some((door) => door.id === doorId)) return `${build.panel.tag}, the intercom is its own controller`;
+    const radio = build.wireless.find((w) => w.door.id === doorId);
+    if (radio) return `${build.panel.tag}, by radio through gateway ${radio.gateway.name}`;
     const landing = build.landings.find((l) => l.door.id === doorId);
     if (!landing) continue;
     if (!landing.board) return `${build.panel.tag}, no port left`;

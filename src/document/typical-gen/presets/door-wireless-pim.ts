@@ -120,7 +120,7 @@ export const DOOR_WIRELESS_PIM: TypicalSpec = {
     paragraphs: [
       "Ingress: The lock reads the card and sends it by radio to the PIM400-485, which passes it to the Verkada controller over RS-485. A valid card unlocks the lever.",
       "Egress: Free egress at all times by the inside lever. The lock's built-in REX switch and door position switch report to the controller by radio.",
-      "Fire Alarm Condition: Battery lock, no wire to cut. It stays as it is (Schlage's default, fail as-is); free egress is kept.",
+      "Fire Alarm Condition: Battery lock, no wire to cut. It stays as it is (Schlage's default, fail as-is); the inside lever always lets people out.",
       controllerTerminations(CABLES).replace("(AC12, AC42 or AC62)", "(AC12 Reader 1 or AC42 Door 1; the AC62 takes no wireless locks)"),
       "PIM Mounting: On the wall near the controller, upright with the antenna up, within 200 ft of every lock it serves and on the same floor. Keep it 1 in clear of metal on every side, and bring wires in through the bottom, never the top (PIM400-485 guide pp.5-7).",
       "PIM Setup: Install both 2|4 wire jumpers (2-wire RS-485). Leave the PIM's GND open, as Verkada and Schlage wire it. Use shielded cable for the data pair and land the shield at the controller only. One PIM serves up to 16 locks; up to 4 PIMs share one controller's RS-485 bus, each with its own power.",

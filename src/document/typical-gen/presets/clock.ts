@@ -128,7 +128,7 @@ export const CLOCK_Z8: TypicalSpec = landed({
   labelLegend: ["Cable Label:", "yy-Rack Number", "zz-Zone Number"],
   operation: { heading: "Class Change Tone", paragraphs: ["On each bell event in the master's schedule, relay zone 1 closes the PCM2000's EM/SC input, which plays the class change tone to its zones."] },
   notes: { heading: "Notes:", paragraphs: [
-    "1. Only where an old PCM2000 stays. With Nyquist or Algo paging, the paging system runs the bells and no relay cable is drawn.",
+    "1. Only where an old PCM2000 stays. With Nyquist or Algo paging, the paging system runs the bells, so the detail draws no relay cable.",
     "2. One 18/2 (U3) in the head-end rack. Dry contact: the master's relays take 115 VAC 8 A at most.",
   ] },
 });

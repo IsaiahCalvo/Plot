@@ -1,3 +1,4 @@
+import { PAGING_CABINET } from "../src/document/gear-model/school-heads.ts";
 import { describe, expect, it } from "vitest";
 import { applyAction, type PlotAction, type PlotDocument } from "../src/document/model.ts";
 import { newProjectDocument } from "../src/document/new-project.ts";
@@ -69,7 +70,8 @@ describe("the riser draws LENS, paging and clock head ends in their closet (find
 });
 
 describe("speaker lines run to the AMP that feeds their zone (finding 13)", () => {
-  const amps = (doc: PlotDocument) => Object.fromEntries(wallFieldPlan(doc).gear.map((g) => [g.closet.name, g.wall.filter((i) => i.kind === "pagingHead").map((i) => i.tag)]));
+  // Amplifiers and telephone interfaces only: the PA paging cabinet hangs on the wall too since decisions audit 3, but it is no amplifier.
+  const amps = (doc: PlotDocument) => Object.fromEntries(wallFieldPlan(doc).gear.map((g) => [g.closet.name, g.wall.filter((i) => i.kind === "pagingHead" && i.id !== PAGING_CABINET.id).map((i) => i.tag)]));
   const u1 = (doc: PlotDocument) => Object.fromEntries(wallFieldPlan(doc).gear.map((g) => [g.closet.name, g.runs.find((r) => r.code === "U1")?.count ?? 0]));
 
   it("gives IDF 2 no amplifier when the MDF's AMP-1-01 feeds its speakers", () => {

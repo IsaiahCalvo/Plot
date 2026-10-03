@@ -112,6 +112,6 @@ export const RADIO_M8: TypicalSpec = ptp({
   adapter: { label: "PoE Injector", keyText: "PoE Injector, per the Radio's Maker", productId: "PoE injector" },
   notes: [
     ...COMMON.map((n, k) => `${k + 1}. ${n}`),
-    "4. No radio is named. Type the maker's radio, its mount and its PoE injector, and its beam and reach on the Device.",
+    "4. This detail names no radio. Type the maker's radio, its mount and its PoE injector, and its beam and reach on the Device.",
   ],
 });

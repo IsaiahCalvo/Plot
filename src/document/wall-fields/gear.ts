@@ -8,6 +8,7 @@ import { currentRows } from "./draw-tables.ts";
 import { closetAccess } from "../gear-model/closet-access.ts";
 import { pagingPlan } from "../gear-model/paging-feeds.ts";
 import { lensWall } from "../gear-model/lens-head.ts";
+import { schoolHeads } from "../gear-model/school-heads.ts";
 
 /**
  * What one closet needs, from the Devices homed to it: the access
@@ -114,6 +115,8 @@ export function closetGear(host: WallFieldHost, closet: Closet, closetCount: num
   for (const [list, sign] of [[speakerPlan.leaving, -1], [speakerPlan.arriving, 1]] as const) {
     for (const d of list) for (const run of homeRunsOf(host, d)) if (run.code === "U1") runs.set("U1", (runs.get("U1") ?? 0) + sign * run.count);
   }
+  // The paging head end (V17) and the master clock (Z1) homed here hang on the wall too (decisions audit 3).
+  for (const box of schoolHeads(host, closet)) wall.push(item(box.equipment, `head:${box.tag}`, box.tag, false, [], box.deviceId));
   // LENS: the head end cabinet and its expansions, in the one closet that holds them (ruling 2026-10-02).
   const lens = lensPanel ? null : lensWall(host, all);
   if (lens?.closetKey === closet.key) for (const box of lens.boxes) wall.push(item(box.equipment, `lens:${box.tag}`, box.tag, false, [...box.lands], box.deviceId));

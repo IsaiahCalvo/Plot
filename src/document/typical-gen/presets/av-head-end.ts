@@ -85,7 +85,7 @@ export const HEAD_END_V10: TypicalSpec = {
       "1. UTI1 PAGE ONLY T and R to the TPU60B TEL T and R: Blue on T, Black on R. Leave PAGE ONLY + and − (24 VDC for amplified speakers) unconnected.",
       "2. Set the UTI1 PAGE ONLY level and the TPU60B TEL VOLUME with the UTI1 setup tone (programming mode, dial 00).",
       "3. Total taps on the zone shall not exceed 48 W (80% of 60 W).",
-      "4. Leave the TPU60B's factory shorting clip between COM and GND in place: the 70 V line is grounded.",
+      "4. Leave the TPU60B's factory shorting clip between COM and GND in place: it grounds the 70 V line.",
       "5. UTI1: set the tone trigger to Tone Follow Contact (feature code 21). Enable the AUX contact for the tone trigger event only (override, page and night ring disabled), Event-Driven, No Delay.",
       "6. Plug the line cords into the rack power strip. Do not use extension cords.",
       "7. UTI1 interface: PBX loop start trunk port on the TRUNK/PAGE PORT jack. Slide switches: GS/LS to LS, TRUNK/STATION to TRUNK. Trunk disconnect is off by default (feature code 14, UTI1 manual addendum). This typical leaves it off, because it works only if the PBX gives disconnect supervision on that trunk port. If the port has it, enable it (feature code 15) so the UTI1 releases the trunk when a caller leaves the page line open. GND STRT is used only with a ground start trunk: leave it unconnected. The center two conductors of the TRUNK/PAGE PORT jack are Tip and Ring (24 VDC) and have a specific polarity: if the trunk port needs the opposite polarity, use a reversing modular cord or reverse Tip and Ring at a modular block (UTI1 manual p. 7).",

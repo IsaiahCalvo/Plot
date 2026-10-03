@@ -12,7 +12,7 @@ import { ALTRONIX_LOCK, VERKADA_AC12, VERKADA_AC42, VERKADA_AC43, VERKADA_AC62 }
 export { PORTS_PER_PANEL, PORTS_PER_SWITCH } from "../gear-model/rules.ts";
 
 export type GearKind =
-  | "controller" | "lockPower" | "unified" | "alarmPanel" | "pagingHead" | "lensHead"
+  | "controller" | "lockPower" | "unified" | "alarmPanel" | "pagingHead" | "lensHead" | "masterClock"
   | "rack" | "patchPanel" | "networkSwitch" | "cableManager" | "fiberEnclosure" | "pdu" | "ups" | "nvr";
 
 export type Equipment = {

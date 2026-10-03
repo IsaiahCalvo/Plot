@@ -1,0 +1,42 @@
+import type { Device } from "../device.ts";
+import { systemHead } from "../closet-homes.ts";
+import type { Equipment } from "../wall-fields/catalog.ts";
+import type { Closet, WallFieldHost } from "../wall-fields/closets.ts";
+import { NQ_RACK } from "../typical-gen/presets/av-nyquist-parts.ts";
+import { MASTER } from "../typical-gen/presets/clock-parts.ts";
+import type { HeadEndBox } from "./head-ends.ts";
+
+/**
+ * The paging head end and the master clock on the closet wall (decisions
+ * audit 3: G02 drew neither, though the riser listed both). The PA Block's
+ * default is V17, the Nyquist head end in a 10U wall cabinet (Middle
+ * Atlantic MA-EWR-10-17SD) with its UPS on a shelf under it; the MC Block's
+ * is Z1, the Sapling master clock on the backboard. The sizes are the ones
+ * the V17 and Z1 details draw, so the wall and the details agree.
+ */
+
+const size = (s: { w: number; h: number; d?: number }) => ({ h: s.h, w: s.w, d: s.d ?? 0 });
+
+export const PAGING_CABINET: Equipment = {
+  id: "NQ-HEAD-10U", kind: "pagingHead", label: "Paging Cabinet", maker: "Middle Atlantic",
+  description: "10U Wall Cabinet with the Bogen Nyquist Paging Head End (Type V17)", partNumber: "MA-EWR-10-17SD",
+  size: size(NQ_RACK.size), power: "On the UPS",
+};
+
+export const MASTER_CLOCK: Equipment = {
+  id: "SMA-3S0-1004-1", kind: "masterClock", label: "Master Clock", maker: "Sapling",
+  description: "Master Clock, 900 MHz Transmitter, 4 Relays (Type Z1)", partNumber: "SMA-3S0-1004-1",
+  size: size(MASTER.size), power: "Line cord",
+};
+
+/** The paging cabinets (PA) and master clocks (MC) homed to this closet, in tag order. */
+export function schoolHeads(host: WallFieldHost, closet: Closet): HeadEndBox[] {
+  const seen = new Set<string>();
+  const here: Device[] = [];
+  for (const d of [...closet.headEnds, ...closet.field]) if (!seen.has(d.id)) { seen.add(d.id); here.push(d); }
+  const of = (kind: "pa" | "mc") => here.filter((d) => systemHead(host, d) === kind).sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }));
+  return [
+    ...of("pa").map((d) => ({ equipment: PAGING_CABINET, tag: d.name, deviceId: d.id, lands: [] })),
+    ...of("mc").map((d) => ({ equipment: MASTER_CLOCK, tag: d.name, deviceId: d.id, lands: [] })),
+  ];
+}

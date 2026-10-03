@@ -102,7 +102,7 @@ export const DOOR_STRIKE: TypicalSpec = {
     paragraphs: [
       "Ingress: Valid card read releases electric strike and allows ingress.",
       "Egress: Free egress at all times by mechanical hardware. REX motion sensor shunts the door contact.",
-      "Fire Alarm Condition: Fail-secure strike stays locked from the entry side; free egress is kept.",
+      "Fire Alarm Condition: Fail-secure strike stays locked from the entry side; people can always leave from the inside.",
     ],
   },
 };

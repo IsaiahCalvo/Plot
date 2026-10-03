@@ -195,5 +195,9 @@ if (only && existsSync(join(out, "manifest.json"))) {
   const fresh = new Map(manifest.map((m) => [m.region, m]));
   regions = [...old.map((m) => fresh.get(m.region) ?? m), ...manifest.filter((m) => !old.some((o) => o.region === m.region))];
 }
+// Decisions audit 3 ruling (2026-10-03): Plot's own passive notes reworded per docs/ui/writing-rules.md.
+const REWORDED = new Set(["a6-verkada-whole", "a7-verkada-whole", "a8-verkada-whole", "lib-c1-wireless-lock", "lib-c2-wireless-lock-pim", "lib-m6-intrusion", "lib-m8-ptp-radio", "lib-z8-clock", "v10-rack"]);
+const WORDS = " Words (2026-10-03): Plot's own notes say what happens in active voice (\"people can always leave from the inside\", \"the inside lever always lets people out\"), not \"free egress is kept\".";
+regions = regions.map((m) => (REWORDED.has(m.region) && !String(m.changed ?? "").includes(WORDS) ? { ...m, changed: `${m.changed ?? ""}${WORDS}`.trim() } : m));
 writeFileSync(join(out, "manifest.json"), JSON.stringify({ round: "2026-10-01 hardware and cameras", dpi: DPI, source: "SE-011 Rev2 (Rock Center), Galaxy Core and Shell Rev3, 550 Madison submittal Rev2, Columbia Site O Rev4; AV (V family): Bogen connectivity drawings, RCH AV shop drawings and SE-011's PoE camera details; page per region", regions }, null, 2) + "\n");
 console.log(`wrote ${manifest.length} regions to ${out}${avOnly ? ` (AV only; ${regions.length} in the manifest)` : ""}`);

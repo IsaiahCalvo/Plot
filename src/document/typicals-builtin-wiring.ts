@@ -107,7 +107,7 @@ export const BUILTIN_A5: Typical = {
   operation: {
     ingress: "Valid card read releases electric strike and allows ingress.",
     egress: "Free egress at all times by mechanical hardware. REX motion sensor shunts the door contact.",
-    fireAlarm: "Fail-secure strike stays locked from the entry side; free egress is kept.",
+    fireAlarm: "Fail-secure strike stays locked from the entry side; people can always leave from the inside.",
   },
   notes: [],
   defaultCable: { kind: "list", items: [{ cableTypeId: cableTypeIdFor("L"), count: 1 }] },

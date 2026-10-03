@@ -8,6 +8,15 @@ import { lensRiser } from "../src/document/systems/lens-riser.ts";
 import { lensWall } from "../src/document/gear-model/lens-head.ts";
 import { closetsOf } from "../src/document/wall-fields/closets.ts";
 import { setScheduleOf } from "../src/document/set-schedules/index.ts";
+import { landingWords, panelJob } from "../src/document/panel-layout/index.ts";
+import { buildRiserModel } from "../src/document/riser/riser-model.ts";
+import { builtinTypicalsLibrary } from "../src/document/typicals-builtin.ts";
+import { typicalCode } from "../src/document/typicals.ts";
+import { withClosets } from "./riser-helpers.ts";
+import { wallFieldPlan } from "../src/document/wall-fields/columns.ts";
+import { NQ_RACK } from "../src/document/typical-gen/presets/av-nyquist-parts.ts";
+import { NET_W2 } from "../src/document/typical-gen/presets/net-ap.ts";
+import { generateTypical } from "../src/document/typical-gen/index.ts";
 
 /**
  * The coordinator's rulings on decisions audit 3 (2026-10-03,
@@ -89,5 +98,94 @@ describe("Cable schedule: strobe runs name their LENS cabinet and output", () =>
     expect(term[0]).toMatch(/^Strobe output 1/);
     expect(term[2]).toBe("ACM8 output 1");
     expect(term.every((t) => t !== "")).toBe(true);
+  });
+});
+
+/** A door job: wired doors (A5 by default on a card reader), one C1 wireless lock and its M4 gateway, one ACP of the given Model. */
+function lockJob(model: string): PlotDocument {
+  const lib = builtinTypicalsLibrary();
+  let doc = newProjectDocument({ name: "Doors" });
+  const sheet = doc.sections.find((s) => s.letter === "B")!.sheets[0]!.id;
+  const place = (blockId: string, x: number, typical?: string) => {
+    doc = applyAction({ document: doc, action: { type: "dropDevice", sheetId: sheet, blockId, xIn: x, yIn: 4 } });
+    if (!typical) return;
+    const source = lib.typicals.find((t) => typicalCode(t) === typical)!;
+    const id = `job-${typical}`;
+    if (!doc.typicals.some((t) => t.id === id)) doc = applyAction({ document: doc, action: { type: "copyLibraryTypical", typical: source, cableTypes: lib.cableTypes, id } });
+    doc = applyAction({ document: doc, action: { type: "setDeviceTypical", deviceIds: [doc.devices.at(-1)!.id], value: { kind: "ref", typicalId: id } } });
+  };
+  place("block-acp", 8);
+  place("block-cr", 2);
+  place("block-cr", 3, "C1");
+  // The gateway on a card reader Block: an access Device that is not a door (its Typical is M4).
+  place("block-cr", 5, "M4");
+  doc = field(doc, "ACP-1-01", "model", model);
+  return doc;
+}
+
+describe("C1: a wireless lock lands on its gateway, the gateway on the panel", () => {
+  it("on a Mercury LP1502 the gateway takes one reader port and the lock is a door address", () => {
+    const doc = lockJob("LP1502");
+    const job = panelJob(doc as never);
+    const build = job.builds[0]!;
+    const lock = doc.devices.find((d) => d.typical?.kind === "ref" && d.typical.typicalId === "job-C1")!;
+    const gateway = doc.devices.find((d) => d.typical?.kind === "ref" && d.typical.typicalId === "job-M4")!;
+    expect(build.landings.map((l) => l.door.lead.id)).not.toContain(lock.id);
+    const gw = build.landings.find((l) => l.door.lead.id === gateway.id)!;
+    expect(gw.board?.product.model).toBe("LP1502");
+    expect(gw.door.wiring!.cables[0]!.homeTerminals).toEqual({ White: "D0/DAT/TR-", Green: "D1/CLK/TR+", Red: "VO", Black: "GND" });
+    expect(build.wireless.map((w) => [w.door.lead.id, w.gateway.name])).toEqual([[lock.id, gateway.name]]);
+    expect(landingWords(job, build.wireless[0]!.door.id)).toBe(`ACP-1-01, by radio through gateway ${gateway.name}`);
+    // The other door (a card reader on its default Typical) may say its own words; nothing names the gateway or lock.
+    const said = job.findings.map((f) => f.text).join("\n");
+    expect(said).not.toContain(gateway.name);
+    expect(said).not.toMatch(/No gateway|PIM400/);
+  });
+
+  it("on a Verkada AC62 the gateway cannot land: a plain checker message names a controller that takes it", () => {
+    const text = panelJob(lockJob("AC62") as never).findings.map((f) => f.text).join("\n");
+    expect(text).toMatch(/No wireless locks on the AC62: Verkada's AC62 does not take a Schlage PIM400-485, so .* cannot land on ACP-1-01\. Land the PIM on a Verkada AC12 \(Reader 1\) or AC42 \(Door 1\)/);
+  });
+
+  it("on a Verkada AC42 the gateway lands on a door port, with no message", () => {
+    const text = panelJob(lockJob("AC42") as never).findings.map((f) => f.text).join("\n");
+    expect(text).not.toMatch(/wireless|PIM/i);
+  });
+
+  it("a wireless lock with no gateway says so", () => {
+    let doc = lockJob("LP1502");
+    doc = applyAction({ document: doc, action: { type: "deleteDevice", deviceId: doc.devices.find((d) => d.typical?.kind === "ref" && d.typical.typicalId === "job-M4")!.id } });
+    expect(panelJob(doc as never).findings.map((f) => f.text).join("\n")).toMatch(/No gateway: .* has a wireless lock/);
+  });
+
+  it("the riser names the gateway, not the locks", () => {
+    const words = buildRiserModel(withClosets(lockJob("LP1502"), [{ id: "mdf", name: "MDF", floor: 1 }]) as never).groups.map((g) => g.head);
+    expect(words.some((w) => /^To Schlage PIM400-485 Gateways \(Typ\. of 1\):/.test(w))).toBe(true);
+    expect(words.some((w) => /Wireless Locks/.test(w))).toBe(false);
+  });
+});
+
+describe("G02 hangs the paging head end and the master clock", () => {
+  it("draws PA-1-01 in V17's 10U cabinet and MC-1-01, the Sapling master clock, on the MDF wall", () => {
+    let doc = withClosets(job([["block-amp", 1], ["block-pa", 1], ["block-mc", 1]]), [{ id: "mdf", name: "MDF", floor: 1 }]);
+    doc = field(doc, "AMP-1-01", "zone", "1");
+    const wall = wallFieldPlan(doc).gear[0]!.wall;
+    const pa = wall.find((i) => i.tag === "PA-1-01")!;
+    expect(pa.partNumber).toBe("MA-EWR-10-17SD");
+    expect(pa.description).toContain("Type V17");
+    expect(pa.size).toEqual({ h: NQ_RACK.size.h, w: NQ_RACK.size.w, d: NQ_RACK.size.d ?? 0 });
+    const mc = wall.find((i) => i.tag === "MC-1-01")!;
+    expect(`${mc.maker} ${mc.partNumber}`).toBe("Sapling SMA-3S0-1004-1");
+    expect(wall.filter((i) => i.tag === "PA-1-01" || i.tag === "MC-1-01")).toHaveLength(2);
+  });
+});
+
+describe("W2's junction box callout ends in a word", () => {
+  it("reads 4\" Junction Box / For / Access Point", () => {
+    const words = generateTypical(NET_W2).drawing.prims.flatMap((p) => (p.t === "text" ? [p.s] : []));
+    const at = words.indexOf("4\" Junction Box");
+    expect(at).toBeGreaterThanOrEqual(0);
+    expect(words).toContain("For");
+    expect(words).toContain("Access Point");
   });
 });

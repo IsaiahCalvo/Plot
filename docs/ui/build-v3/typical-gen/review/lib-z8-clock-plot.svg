@@ -17,7 +17,7 @@
 <text x="0.4725" y="3.6745" font-family="Arial, &apos;Liberation Sans&apos;, Helvetica, sans-serif" font-size="0.07" text-anchor="start" stroke="none" font-weight="bold">Class Change Tone</text>
 <text x="0.4725" y="3.8412" font-family="Arial, &apos;Liberation Sans&apos;, Helvetica, sans-serif" font-size="0.07" text-anchor="start" stroke="none">On each bell event in the master's schedule, relay zone 1 closes the PCM2000's EM/SC input, which plays the class change tone to its zones.</text>
 <text x="0.4725" y="4.0912" font-family="Arial, &apos;Liberation Sans&apos;, Helvetica, sans-serif" font-size="0.07" text-anchor="start" stroke="none" font-weight="bold">Notes:</text>
-<text x="0.4725" y="4.2579" font-family="Arial, &apos;Liberation Sans&apos;, Helvetica, sans-serif" font-size="0.07" text-anchor="start" stroke="none">1. Only where an old PCM2000 stays. With Nyquist or Algo paging, the paging system runs the bells and no relay cable is drawn.</text>
+<text x="0.4725" y="4.2579" font-family="Arial, &apos;Liberation Sans&apos;, Helvetica, sans-serif" font-size="0.07" text-anchor="start" stroke="none">1. Only where an old PCM2000 stays. With Nyquist or Algo paging, the paging system runs the bells, so the detail draws no relay cable.</text>
 <text x="0.4725" y="4.4245" font-family="Arial, &apos;Liberation Sans&apos;, Helvetica, sans-serif" font-size="0.07" text-anchor="start" stroke="none">2. One 18/2 (U3) in the head-end rack. Dry contact: the master's relays take 115 VAC 8 A at most.</text>
 <line x1="2.7446" y1="6.7059" x2="2.7446" y2="5.317" stroke-width="0.0139"/>
 <line x1="2.7446" y1="5.317" x2="4.2656" y2="5.317" stroke-width="0.0139"/>
