@@ -256,6 +256,8 @@ function gridSlotHtml(input: { kind: OpenScheduleKind; empty: string; rows: numb
   const doors = input.kind === "door" ? " Plot makes one door from a Door Block, readers, contacts and REX that sit within 3 ft of each other or of a drawn door. A lone reader and contact within 6 ft also make one door (a pair of doors)." : "";
   const hint = input.kind === "enclosure" || input.kind === "board"
     ? `<p class="sc-grid-hint" data-schedule-hint>Plot fills this table from your closets, panels and doors. To change a cell, change those; hover a cell to see where it comes from. Pick a row to find its panel on the plan.</p>`
+    : input.kind === "cableTypes"
+    ? `<p class="sc-grid-hint" data-schedule-hint>Type in any white cell to change that Cable Type. The Legend, the Cable Schedule and the bubbles change with it. The Legend prints the ones your Devices and Typicals use. Ctrl+Z takes an edit back.</p>`
     : input.kind === "bom"
     ? `<p class="sc-grid-hint" data-schedule-hint>Plot counts this table from the plan, the Typicals and the cables. To change a count, change those. Pick a row to find its Devices on the plan.</p>`
     : isReadOnlyScheduleKind(input.kind)
@@ -316,6 +318,7 @@ function renderPatchingScheduleHtml(input: {
 
 /** The card's Sheets button: build the printed schedule, or go to it once it is in the set. */
 function putOnSheets(document: PlotDocument, kind: OpenScheduleKind): { attr: string; label: string; title: string } {
+  if (kind === "cableTypes") return { attr: "data-put-schedule-sheets", label: "Go to Legend", title: "Open the Legend, where the Cable Types the set uses print. It updates with every edit." };
   if (kind === "enclosure" || kind === "board") {
     const letter = tableSpec(kind).section;
     return { attr: "data-put-schedule-sheets", label: "Go to Sheets", title: `Open the ${letter} Sheets, where this schedule prints. It updates with every edit.` };

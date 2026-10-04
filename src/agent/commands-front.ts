@@ -1,6 +1,6 @@
 import { AgentError } from "./session.ts";
 import type { PlotAction, PlotDocument } from "../document/model.ts";
-import { abbreviationsFor, cablesInSet, coverFacts, drawingList, legendRows, typicalIndex } from "../document/front-data.ts";
+import { abbreviationsFor, cablesInSet, coverFacts, drawingList, legendRows, legendSymbols, typicalIndex } from "../document/front-data.ts";
 import { nextIssueNumber } from "../document/front-actions.ts";
 import { frontOf, ISSUE_STATUSES, isIssueStatus, type FrontEdit } from "../document/front-matter.ts";
 import { isFrontSheet } from "../document/front-sheets.ts";
@@ -23,7 +23,8 @@ export function frontView(document: PlotDocument) {
     sheets: allSheets(document).filter(isFrontSheet).map((sheet) => ({ sheet: drawingNumber(sheet.id), kind: sheet.kind, title: sheet.titleBlock.drawingTitle || sheet.name })),
     cover: coverFacts(document),
     fields: { jobNumber: front.jobNumber, submittalNumber: front.submittalNumber, basisLine: front.basisLine, status: front.status, customStatus: front.customStatus, combine: front.combineLegendAndList },
-    legend: legendRows(document).map((row) => ({ block: row.name, code: row.code, placed: row.placed, hidden: row.hidden })),
+    legend: legendRows(document).map((row) => ({ block: row.plotName, code: row.code, placed: row.placed, hidden: row.hidden, ...(row.reworded ? { words: row.name } : {}), ...(row.order !== undefined ? { moved: true } : {}) })),
+    legendPrints: legendSymbols(document).map((row) => row.name),
     abbreviations: abbreviationsFor(document),
     ownAbbreviations: front.abbreviations,
     hiddenAbbreviations: front.abbreviationsHidden,
@@ -111,14 +112,27 @@ export const FRONT_COMMANDS: Command[] = [
   },
   {
     name: "front legend",
-    usage: "plot front legend <job> <block> show|hide",
-    summary: "Show a Block's symbol row on the Legend (even before one is placed), or hide it.",
+    usage: 'plot front legend <job> <block> [show|hide] [--words "Fixed dome camera" | --words ""] [--order 1]',
+    summary: "Show a Block's symbol row on the Legend (even before one is placed), or hide it. --words prints your words on its row (blank puts Plot's back); --order moves a shown row to that place, 1 at the top. Each is a hand change: plot override list shows it, plot override clear resets it.",
     run: (ctx, args) =>
       write(ctx, args, (doc) => {
         const block = findBlockRef(doc, arg(args, 1, "the Block"));
-        const word = arg(args, 2, "show or hide").toLowerCase();
-        if (word !== "show" && word !== "hide") throw new ArgsError(`Say show or hide, not "${word}"`);
-        return [{ type: "editFront", edit: { field: "legendRow", blockId: block.id, shown: word === "show", by: "cli" } }];
+        const word = args.positional[2]?.toLowerCase();
+        const words = flag(args, "words");
+        const order = flag(args, "order");
+        const steps: PlotAction[] = [];
+        if (word !== undefined) {
+          if (word !== "show" && word !== "hide") throw new ArgsError(`Say show or hide, not "${word}"`);
+          steps.push({ type: "editFront", edit: { field: "legendRow", blockId: block.id, shown: word === "show", by: "cli" } });
+        }
+        if (words !== undefined) steps.push({ type: "editFront", edit: { field: "legendWords", blockId: block.id, words: words === "true" ? "" : words, by: "cli" } });
+        if (order !== undefined) {
+          const place = Number(order);
+          if (!Number.isInteger(place) || place < 1) throw new ArgsError(`--order is a place on the Legend, 1 or more, not "${order}"`);
+          steps.push({ type: "editFront", edit: { field: "legendOrder", blockId: block.id, to: place - 1, by: "cli" } });
+        }
+        if (steps.length === 0) throw new ArgsError('Say show or hide, or give --words "words" or --order 2');
+        return steps;
       }),
   },
   {

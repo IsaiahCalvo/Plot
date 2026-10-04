@@ -2556,6 +2556,74 @@ button.sc-sync:hover > span {
   white-space: nowrap;
 }
 
+/* Legend rows as they print (slice 15): his words in a field, Move up and
+   down beside it; a dot marks a row he reworded or moved. */
+.fp-words-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-1);
+  margin: 0 0 var(--sp-2);
+}
+
+.fp-words {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  min-width: 0;
+}
+
+.fp-words .ov-dot {
+  margin-right: var(--sp-1);
+}
+
+.fp-words .fp-words-input {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+#app .fp-words .fp-move {
+  width: var(--h-icon-button, 24px);
+  height: var(--h-icon-button, 24px);
+}
+
+#app .fp-words .fp-move:disabled {
+  opacity: 0.35;
+}
+
+/* The Cable Types the Legend prints: code, then its words. */
+.fp-cables {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  margin: 0 0 var(--sp-2);
+}
+
+.fp-cable {
+  display: flex;
+  gap: var(--sp-2);
+  align-items: baseline;
+  min-height: 22px;
+  color: var(--ink);
+}
+
+.fp-cable-code {
+  flex: 0 0 2.6em;
+  font-weight: var(--weight-medium, 500);
+}
+
+.fp-cable-words {
+  overflow: hidden;
+  color: var(--ink-muted);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+#app [data-front-cable-table] {
+  display: inline-flex;
+  gap: var(--sp-1);
+  align-items: center;
+}
+
 .print-record .p-check {
   display: flex;
   gap: var(--sp-2);

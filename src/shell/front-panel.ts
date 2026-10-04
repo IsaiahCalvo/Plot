@@ -1,7 +1,10 @@
 import type { PlotAction, PlotDocument } from "../document/model.ts";
 import type { Sheet } from "../document/sheet.ts";
 import { MASTER_ABBREVIATIONS } from "../document/abbreviations.ts";
-import { abbreviationsFor, legendRows } from "../document/front-data.ts";
+import { abbreviationsFor, legendRows, legendSymbols } from "../document/front-data.ts";
+import { legendOrderKey, legendWordsKey, LEGEND_WORDS_MAX } from "../document/legend-overrides.ts";
+import { icon } from "./icons.ts";
+import { cableTypesPanelHtml, cableTypesClickAction, cableTypesFieldAction } from "./front-cable-panel.ts";
 import { frontOf, ISSUE_STATUSES, isIssueStatus, type FrontEdit } from "../document/front-matter.ts";
 import { frontSheetOf, isFrontSheet } from "../document/front-sheets.ts";
 import { listOverflow } from "../document/front-layout.ts";
@@ -49,17 +52,37 @@ function legendRowsHtml(document: PlotDocument): string {
   const rows = legendRows(document).filter((item) => item.placed > 0 || !item.hidden || document.stencil.blocks.length <= 24);
   const off = canEdit() ? "" : "disabled";
   const changed: string[] = [];
+  const change = (key: string, words: string): string => `<li class="pc-change"><span class="ov-dot" aria-hidden="true"></span><span class="pc-change-words">${esc(words)}</span><button type="button" class="pp-btn pc-reset" data-pc-reset="${esc(key)}" ${off}>Use Plot's value</button></li>`;
   const list = rows.map((item) => {
-    const label = `${item.code && item.code !== item.name ? `${item.code} ` : ""}${item.name}`;
+    const label = `${item.code && item.code !== item.plotName ? `${item.code} ` : ""}${item.plotName}`;
     const count = item.placed > 0 ? `${item.placed} placed` : "None placed";
-    // A row he hid or added wears the override dot, with "Use Plot's value" under the list (overrides.ts).
-    const mine = legendRowHidden(document, item.blockId) !== undefined;
-    if (mine) changed.push(`<li class="pc-change"><span class="ov-dot" aria-hidden="true"></span><span class="pc-change-words">${esc(label)} ${item.hidden ? "hidden" : "added"}</span><button type="button" class="pp-btn pc-reset" data-pc-reset="${esc(legendRowKey(item.blockId))}" ${off}>Use Plot's value</button></li>`);
+    // A row he hid, added, reworded or moved wears the override dot, with "Use Plot's value" under the list (overrides.ts).
+    const shownByHand = legendRowHidden(document, item.blockId) !== undefined;
+    if (shownByHand) changed.push(change(legendRowKey(item.blockId), `${label} ${item.hidden ? "hidden" : "added"}`));
+    if (item.reworded) changed.push(change(legendWordsKey(item.blockId), `${label} reads "${item.name}"`));
+    if (item.order !== undefined) changed.push(change(legendOrderKey(item.blockId), `${label} moved`));
+    const mine = shownByHand || item.reworded || item.order !== undefined;
     const dot = mine ? `<span class="ov-dot" aria-label="You changed this row"></span>` : "";
     return `<button type="button" class="seg-item fp-row${mine ? " is-override" : ""}" data-front-legend="${esc(item.blockId)}" data-show="${item.hidden ? "on" : "off"}" aria-pressed="${!item.hidden}" title="${item.hidden ? "Show" : "Hide"} this row on the Legend" ${off}><span>${dot}${esc(label)}</span><span class="fp-count">${esc(count)}</span></button>`;
   }).join("");
   const mine = changed.length > 0 ? `<p class="pp-note">A dot marks a row you changed. Plot shows a row once its symbol is placed.</p><ul class="pc-changes fp-changes">${changed.join("")}</ul>` : "";
   return `<p class="pp-note">The Legend lists the kinds you place. Press a row to show or hide it.</p><div class="fp-list" role="group" aria-label="Legend symbols">${list}</div>${mine}`;
+}
+
+/** The rows as they print, in order: his words in each, and Move up or down. */
+function legendWordsHtml(document: PlotDocument): string {
+  const shown = legendSymbols(document);
+  if (shown.length === 0) return `<p class="pp-note">No rows print yet. Place a Device, or press a row above to show it.</p>`;
+  const off = canEdit() ? "" : "disabled";
+  const ro = canEdit() ? "" : `readonly tabindex="-1"`;
+  const lines = shown.map((item, at) => {
+    const dot = item.reworded || item.order !== undefined ? `<span class="ov-dot" aria-label="You changed this row"></span>` : "";
+    const field = `<label class="pp-input fp-words-input"><input type="text" ${ro} spellcheck="true" autocomplete="off" maxlength="${LEGEND_WORDS_MAX}" data-pp-edit="front-legend-words" data-block-id="${esc(item.blockId)}" value="${esc(item.name)}" data-pp-was="${esc(item.name)}" aria-label="Words for row ${at + 1}. Clear it for Plot's words" placeholder="${esc(item.plotName)}" title="Plot's words: ${esc(item.plotName)}" /></label>`;
+    const up = `<button type="button" class="icon-btn fp-move" data-front-legend-move="${esc(item.blockId)}" data-to="${at - 1}" aria-label="Move ${esc(item.name)} up" title="Move up" ${at === 0 ? "disabled" : off}>${icon("arrowUp", 14)}</button>`;
+    const down = `<button type="button" class="icon-btn fp-move" data-front-legend-move="${esc(item.blockId)}" data-to="${at + 1}" aria-label="Move ${esc(item.name)} down" title="Move down" ${at === shown.length - 1 ? "disabled" : off}>${icon("arrowDown", 14)}</button>`;
+    return `<div class="fp-words" data-front-legend-row="${esc(item.blockId)}">${dot}${field}${up}${down}</div>`;
+  }).join("");
+  return `<p class="pp-note">Type your words for a row and press Enter. Clear a row to get Plot's words back.</p><div class="fp-words-list">${lines}</div>`;
 }
 
 function abbreviationRows(document: PlotDocument): string {
@@ -95,7 +118,7 @@ export function frontPanelHtml(document: PlotDocument, sheet: Sheet): string {
   if (sheet.kind === "cover") return section("front-cover", "Cover", coverRows(document));
   if (sheet.kind === "drawingList") return section("front-list", "Drawing List", listRows(document));
   const combined = frontOf(document).combineLegendAndList ? section("front-list", "Drawing List", listRows(document)) : section("front-list", "Drawing List", row("List", seg("data-front-combine", false, ["Own Sheet", "On Legend"], "Where the Drawing List prints")));
-  return `${section("front-legend", "Legend symbols", legendRowsHtml(document))}${section("front-abbr", "Abbreviations", abbreviationRows(document))}${combined}`;
+  return `${section("front-legend", "Legend symbols", legendRowsHtml(document))}${section("front-legend-words", "Legend rows", legendWordsHtml(document))}${section("front-cables", "Cable Types", cableTypesPanelHtml(document))}${section("front-abbr", "Abbreviations", abbreviationRows(document))}${combined}`;
 }
 
 /** An "Add front Sheets" button for a Project from before them. */
@@ -108,9 +131,12 @@ const edit = (value: FrontEdit, done: string): Edit => ({ action: { type: "editF
 
 /** A click in the panel into one action, or null when it was not one of these. */
 export function frontClickAction(target: Element): Edit | null {
-  const el = target.closest<HTMLElement>("[data-front-create], [data-front-add-list], [data-front-combine], [data-front-legend], [data-front-abbr-show], [data-front-abbr-hide], [data-front-abbr-remove]");
+  const cable = cableTypesClickAction(target);
+  if (cable) return cable;
+  const el = target.closest<HTMLElement>("[data-front-create], [data-front-add-list], [data-front-combine], [data-front-legend], [data-front-legend-move], [data-front-abbr-show], [data-front-abbr-hide], [data-front-abbr-remove]");
   if (!el) return null;
   const data = el.dataset;
+  if (data.frontLegendMove) return edit({ field: "legendOrder", blockId: data.frontLegendMove, to: Number(data.to) }, "Row moved on the Legend");
   if (data.frontCreate !== undefined) return { action: { type: "createFrontSheets" }, done: "Added the Cover, Legend and Drawing List" };
   if (data.frontAddList !== undefined) return { action: { type: "addListSheet" }, done: "Added a Drawing List Sheet" };
   if (data.frontCombine) return { action: { type: "setFrontCombine", combine: data.frontCombine === "on" }, done: data.frontCombine === "on" ? "The Drawing List prints on the Legend Sheet" : "The Drawing List has its own Sheet" };
@@ -130,6 +156,14 @@ export function frontSelectAction(field: HTMLSelectElement): Edit | null {
 /** A typed field into one action; a string is why it was refused. */
 export function frontFieldAction(field: HTMLInputElement): Edit | string | null {
   const name = field.dataset.ppEdit ?? "";
+  if (name === "front-legend-words") {
+    const blockId = field.dataset.blockId ?? "";
+    const words = field.value.replace(/\s+/g, " ").trim();
+    if (words.length > LEGEND_WORDS_MAX) return `Keep a Legend row to ${LEGEND_WORDS_MAX} characters`;
+    return edit({ field: "legendWords", blockId, words }, words ? "Legend row reworded" : "Legend row uses Plot's words");
+  }
+  const cable = cableTypesFieldAction(field);
+  if (cable !== null) return cable;
   if (name === "front-abbr-code" || name === "front-abbr-meaning") {
     // Either field can go first: the pair is added once both are typed.
     const body = field.closest(".pp-body");

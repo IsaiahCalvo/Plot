@@ -11,6 +11,7 @@ import { authoredSheets, drawingNumber, type Sheet } from "./sheet.ts";
 import { bubblesOn } from "./tag-bubble.ts";
 import { typicalCode, TYPICAL_KIND_INFO, type Typical } from "./typicals.ts";
 import { legendRowHidden, type Overrides } from "./overrides.ts";
+import { legendRowOrder, legendRowWords, sortLegendRows } from "./legend-overrides.ts";
 
 /**
  * What the front Sheets print, read from the job (front-of-set decisions 3,
@@ -84,7 +85,21 @@ export function coverFacts(host: FrontHost): CoverFacts {
   };
 }
 
-export type LegendSymbol = { readonly blockId: string; readonly figure: SymbolKey; readonly code: string; readonly name: string; readonly hidden: boolean; readonly placed: number };
+export type LegendSymbol = {
+  readonly blockId: string;
+  readonly figure: SymbolKey;
+  readonly code: string;
+  /** What the row prints: his words when he typed some, else Plot's. */
+  readonly name: string;
+  /** Plot's own words for the row, for "Use Plot's value". */
+  readonly plotName: string;
+  /** True when the name is his (legend-overrides.ts). */
+  readonly reworded: boolean;
+  /** His sort key when he moved the row. */
+  readonly order?: number;
+  readonly hidden: boolean;
+  readonly placed: number;
+};
 
 /** Devices on Sheets of the set, per Block. */
 export function placedCounts(host: FrontHost): Map<string, number> {
@@ -106,14 +121,19 @@ const isCode = (name: string): boolean => /^[A-Z][A-Z0-9/-]{0,5}$/.test(name.tri
  */
 export function legendRows(host: FrontHost): LegendSymbol[] {
   const counts = placedCounts(host);
-  return host.stencil.blocks.map((block) => {
+  const index = new Map(host.stencil.blocks.map((block, at) => [block.id, at]));
+  const rows = host.stencil.blocks.map((block): LegendSymbol => {
     const placed = counts.get(block.id) ?? 0;
     const shown = !(legendRowHidden(host, block.id) ?? placed === 0);
     const code = isCode(block.name) ? block.name.trim() : "";
     const series = host.stencil.series.find((item) => item.id === block.seriesId)?.name ?? "";
     const name = (code && abbreviationMeaning(code)) || (code ? titleWords(blockWord(block, series)) : block.name);
-    return { blockId: block.id, figure: block.figure, code, name, hidden: !shown, placed };
+    const words = legendRowWords(host, block.id);
+    const order = legendRowOrder(host, block.id);
+    return { blockId: block.id, figure: block.figure, code, name: words ?? name, plotName: name, reworded: words !== undefined, ...(order !== undefined ? { order } : {}), hidden: !shown, placed };
   });
+  // His order first (a sort key per moved row), else the Stencil's.
+  return sortLegendRows(host, rows, (id) => index.get(id) ?? 0);
 }
 
 export function legendSymbols(host: FrontHost): LegendSymbol[] {
@@ -141,6 +161,8 @@ export function legendSymbolRows(host: FrontHost): { rows: LegendSymbol[]; style
     // One plain kind keeps the Block's own name, unless that is only a bare code ("ST"): then the symbol says what it is.
     const named = (key: SymbolKey): string => {
       const parts = parseSymbolKey(key);
+      // His words name the Block's own symbol; a second kind it draws (a PTZ beside a dome) keeps Plot's words.
+      if (row.reworded && (keys.size === 1 || (parts.id === block.figure && !parts.exterior))) return row.name;
       // "Exterior Strobe" already says it is outside: not "Strobe, exterior" beside "Interior Strobe".
       const plain = keys.size === 1 && parts.id === block.figure && (!parts.exterior || /exterior/i.test(row.name));
       if (!plain) return symbolWords(key);

@@ -121,6 +121,10 @@ export type FrontEdit =
   | { readonly field: "jobNumber" | "submittalNumber" | "basisLine" | "customStatus"; readonly value: string }
   | { readonly field: "status"; readonly value: IssueStatus }
   | { readonly field: "legendRow"; readonly blockId: string; readonly shown: boolean; readonly by?: "desk" | "cli" }
+  /** His words for a symbol row; blank, or Plot's own words, puts Plot's back. */
+  | { readonly field: "legendWords"; readonly blockId: string; readonly words: string; readonly by?: "desk" | "cli" }
+  /** Move a shown symbol row to a place in the printed list, 0 first. */
+  | { readonly field: "legendOrder"; readonly blockId: string; readonly to: number; readonly by?: "desk" | "cli" }
   | { readonly field: "abbreviation"; readonly code: string; readonly meaning: string }
   | { readonly field: "abbreviationShown"; readonly code: string; readonly shown: boolean };
 
@@ -138,7 +142,9 @@ export function applyFrontEdit(front: FrontMatter, edit: FrontEdit, _placedBlock
     case "status":
       return { ...front, status: edit.value };
     case "legendRow":
-      // A Legend row he shows or hides is a hand change: front-actions.ts keeps it in the overrides store.
+    case "legendWords":
+    case "legendOrder":
+      // A Legend row he shows, hides, rewords or moves is a hand change: front-actions.ts keeps it in the overrides store.
       return front;
     case "abbreviation": {
       const code = edit.code.trim();

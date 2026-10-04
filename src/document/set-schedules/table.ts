@@ -41,7 +41,9 @@ export type SetCellEdit =
   | { readonly kind: "field"; readonly field: "tag" | "location" | "description" | "door" | "panel" | "model" | "mountHeight" | "fireRelease" | "surface" | "ceilingType" | "wallType" | "zone" }
   | { readonly kind: "link"; readonly field: "cable" | "typical" }
   | { readonly kind: "patch"; readonly field: "ip" }
-  | { readonly kind: "runLabel" };
+  | { readonly kind: "runLabel" }
+  /** A Cable Type's own fact (the Legend's Cable Types table, slice 15). */
+  | { readonly kind: "cableType"; readonly field: "code" | "description" | "application" | "installation" | "maker" | "partNumber" };
 
 export type SetColumn = {
   readonly key: string;

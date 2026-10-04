@@ -4,6 +4,7 @@ import { serializeSetScheduleTsv, serializeSetScheduleXlsx } from "../set-schedu
 import { writeXlsxSheet } from "../xlsx.ts";
 import { boardSpec } from "./board.ts";
 import { cameraSpec } from "./camera.ts";
+import { cableTypesSpec } from "./cable-types.ts";
 import { doorSpec } from "./door.ts";
 import { enclosureSpec } from "./enclosure.ts";
 import { patchingSpec } from "./patching.ts";
@@ -25,6 +26,7 @@ export const TABLE_SPECS: readonly TableSpec[] = [
   ...MODEL_SET_KINDS.map(setTableSpec),
   enclosureSpec,
   boardSpec,
+  cableTypesSpec,
 ];
 
 const BY_ID = new Map<TableId, TableSpec>(TABLE_SPECS.map((spec) => [spec.id, spec]));
