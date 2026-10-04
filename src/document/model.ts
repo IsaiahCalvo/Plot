@@ -185,7 +185,7 @@ import { editShapeVertexOn, type VertexOp } from "./vertex-edit.ts";
 import { holdTouched, pullInsideFrame, type HoldMode } from "./frame-keep.ts";
 import { drawZoneDividerOn } from "./zone-divide.ts";
 import { drawMatchLineOn, setMatchLineTargetOn, withMatchLinePartner } from "./match-line-actions.ts";
-import { packRevisions } from "./revisions.ts";
+import { packRevisions, withRevisionsRead } from "./revisions.ts";
 import { currentRevision } from "./cloud-delta.ts";
 import { applyWallEdit, drawWallsOn, drawZoneOn, refitZones, stretchJoinedWalls, type WallEdit } from "./wall-actions.ts";
 import { editSymbolOn, placeSymbolOn, type SymbolPatch } from "./symbol-actions.ts";
@@ -2876,6 +2876,8 @@ function parseTitleBlock(value: unknown, fallback: { projectName: string; drawin
     legalLine: requireString(value.legalLine, "The title block's legal line"),
     forRecord: typeof value.forRecord === "boolean" ? value.forRecord : false,
     ...(typeof value.stamp === "string" && value.stamp.trim() ? { stamp: value.stamp.trim().slice(0, 40) } : {}),
+    // Slice 14: absent means a PLT from before, whose rows the open step matches to the set's issues.
+    ...(value.revisionsFrom === "set" || value.revisionsFrom === "hand" ? { revisionsFrom: value.revisionsFrom } : {}),
     revisions: Array.isArray(value.revisions) ? value.revisions.map(parseRevisionRow) : emptyTitleBlock(fallback).revisions,
   };
 }
@@ -3287,6 +3289,8 @@ export function parsePlot(text: string): PlotDocument {
       }
     })(),
   };
+  // Revisions in one place (slice 14): a PLT from before keeps a row copy per Sheet; read them from the set's issues.
+  (parsed as { sections: PlotDocument["sections"] }).sections = withRevisionsRead(parsed.sections, parsed.issues);
   const linked = syncDeviceCables(parsed);
   if (linked !== parsed.devices) (parsed as { devices: readonly Device[] }).devices = linked;
   // Closets, equipment and cable runs: a PLT from before has none, so its patch text builds them.

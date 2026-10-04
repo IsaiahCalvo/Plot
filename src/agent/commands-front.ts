@@ -4,6 +4,7 @@ import { abbreviationsFor, cablesInSet, coverFacts, drawingList, legendRows, typ
 import { nextIssueNumber } from "../document/front-actions.ts";
 import { frontOf, ISSUE_STATUSES, isIssueStatus, type FrontEdit } from "../document/front-matter.ts";
 import { isFrontSheet } from "../document/front-sheets.ts";
+import { revisionsByHand, sheetRevisions } from "../document/revisions.ts";
 import { allSheets, drawingNumber } from "../document/sheet.ts";
 import { ArgsError, arg, flag, flags, need, type Args } from "./args.ts";
 import { findBlockRef, findSheetRef } from "./refs.ts";
@@ -31,7 +32,38 @@ export function frontView(document: PlotDocument) {
     drawingList: { issues: list.issues.map((issue) => issue.number), rows: list.rows.map((row) => ({ sheet: row.number, title: row.title, issued: list.issues.filter((_, index) => row.marks[index]).map((issue) => issue.number) })) },
     issues: (document.issues ?? []).map((issue) => ({ revision: issue.number, date: issue.date, description: issue.description, basis: issue.basis, by: issue.by, sheets: issue.sheetIds.map(drawingNumber) })),
     nextRevision: nextIssueNumber(document),
+    // Title blocks read the issues (slice 14); these are the rows set by hand on one Sheet.
+    ownRows: allSheets(document).filter((sheet) => !revisionsByHand(sheet)).flatMap((sheet) => sheetRevisions(sheet, document.issues).filter((item) => item.source !== "issue").map((item) => ({ sheet: drawingNumber(sheet.id), revision: item.row.number, date: item.row.date, description: item.row.description, by: item.row.by }))),
+    sheetsByHand: allSheets(document).filter((sheet) => revisionsByHand(sheet)).map((sheet) => drawingNumber(sheet.id)),
   };
+}
+
+const REVISION_FIELDS = ["number", "date", "description", "by", "basis"] as const;
+
+/** `front revision --edit N ...`: one recorded revision changed in one place, read by every title block. */
+function revisionEdits(doc: PlotDocument, args: Args): PlotAction[] {
+  const number = flag(args, "edit");
+  const resets = flags(args, "use-set").map((ref) => findSheetRef(doc, ref).id);
+  if (number === undefined || number === "true") return resets.map((sheetId): PlotAction => ({ type: "useSetRevisions", sheetId }));
+  if (!(doc.issues ?? []).some((issue) => issue.number === number)) throw new AgentError(`There is no revision ${number} in the Drawing List. It has: ${(doc.issues ?? []).map((issue) => issue.number).join(", ") || "none yet"}.`);
+  const patch = Object.fromEntries(REVISION_FIELDS.flatMap((field) => (flag(args, field) === undefined ? [] : [[field, flag(args, field) === "true" ? "" : flag(args, field)!]])));
+  const actions: PlotAction[] = [
+    ...flags(args, "put-in").map((ref): PlotAction => ({ type: "setIssueSheet", number, sheetId: findSheetRef(doc, ref).id, on: true })),
+    ...flags(args, "leave-out").map((ref): PlotAction => ({ type: "setIssueSheet", number, sheetId: findSheetRef(doc, ref).id, on: false })),
+    ...resets.map((sheetId): PlotAction => ({ type: "useSetRevisions", sheetId, number })),
+  ];
+  const only = flag(args, "sheet");
+  if (only !== undefined && Object.keys(patch).length > 0) {
+    const sheet = findSheetRef(doc, only);
+    if (patch.basis !== undefined) throw new ArgsError("--basis belongs to the whole revision. Leave out --sheet to change it.");
+    const slot = sheetRevisions(sheet, doc.issues).findIndex((item) => item.row.number.trim() === number);
+    if (slot < 0) throw new AgentError(`${drawingNumber(sheet.id)}'s title block doesn't show revision ${number}. Put it in first: --put-in ${drawingNumber(sheet.id)}.`);
+    for (const [column, value] of Object.entries(patch)) actions.push({ type: "editSheetRevision", sheetId: sheet.id, slot, column: column as "number", value, thisSheetOnly: true });
+  } else if (Object.keys(patch).length > 0) {
+    actions.push({ type: "editIssue", number, patch });
+  }
+  if (actions.length === 0) throw new ArgsError("Say what to change: --description, --date, --by, --number, --basis, --leave-out, --put-in or --use-set");
+  return actions;
 }
 
 const TEXT_FIELDS = ["jobNumber", "submittalNumber", "basisLine", "customStatus"] as const;
@@ -105,10 +137,11 @@ export const FRONT_COMMANDS: Command[] = [
   },
   {
     name: "front revision",
-    usage: 'plot front revision <job> --description "Issued for Submittal" [--number 1] [--date 10/02/26] [--basis "Up to Bulletin 8"] [--by IC] [--sheets A01,B01]',
-    summary: "Record an issue of the set: a Drawing List column and a revision row on every title block. The number defaults to the next one.",
+    usage: 'plot front revision <job> --description "Issued for Submittal" [--number 1] [--date 10/02/26] [--basis "Up to Bulletin 8"] [--by IC] [--sheets A01,B01] | --edit 1 [--description "..."] [--date ..] [--by ..] [--number ..] [--basis ..] [--sheet B01] [--leave-out B02,B03] [--put-in B02] [--use-set B01]',
+    summary: "Record an issue of the set: a Drawing List column and a revision row on every title block it lists. The number defaults to the next one. --edit 1 changes recorded revision 1 everywhere at once (with --sheet B01, on that Sheet only); --leave-out and --put-in change its Sheets (the Drawing List X); --use-set B01 puts B01 back on the set's row (without --edit, on every row).",
     run: (ctx, args) =>
       write(ctx, args, (doc) => {
+        if (flag(args, "edit") !== undefined || flag(args, "use-set") !== undefined) return revisionEdits(doc, args);
         const sheets = flags(args, "sheets");
         const issue = {
           number: flag(args, "number") ?? nextIssueNumber(doc),

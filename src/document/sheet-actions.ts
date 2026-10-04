@@ -143,6 +143,8 @@ function remap<T>(value: T, ids: ReadonlyMap<string, string>): T {
   for (const [key, item] of Object.entries(value as Record<string, unknown>)) {
     let next = item;
     if (REF_KEYS.has(key) && typeof item === "string" && ids.has(item)) next = ids.get(item)!;
+    // An issue's Sheets follow a renumber, so its Drawing List X and title block row stay on the Sheet (slice 14).
+    else if (key === "sheetIds" && Array.isArray(item) && item.some((one) => typeof one === "string" && ids.has(one))) next = item.map((one) => (typeof one === "string" && ids.has(one) ? ids.get(one)! : one));
     else if (item && typeof item === "object") next = remap(item, ids);
     if (next !== item) changed = true;
     out[key] = next;
@@ -212,8 +214,11 @@ function deleteSheet<H extends SheetHost>(host: H, sheetId: string, fate: SheetD
   }
   const sections = host.sections.map((item) => ({ ...item, sheets: item.sheets.filter((one) => !gone.has(one.id)).map((one) => dropMatchTargets(one, gone)) }));
   const lastOpenSheetId = host.lastOpenSheetId && gone.has(host.lastOpenSheetId) ? null : host.lastOpenSheetId;
+  // A deleted Sheet leaves the issues that listed it, so a later Sheet given its number reads none of its revisions (slice 14).
+  const issues = (host as { readonly issues?: readonly { readonly sheetIds: readonly string[] }[] }).issues;
+  const kept = issues?.map((issue) => (issue.sheetIds.some((id) => gone.has(id)) ? { ...issue, sheetIds: issue.sheetIds.filter((id) => !gone.has(id)) } : issue));
   // The gap stays: B01, B03 is right after deleting B02 (spec story 27).
-  return { ...host, sections, devices, lastOpenSheetId };
+  return { ...host, sections, devices, lastOpenSheetId, ...(kept ? { issues: kept } : {}) };
 }
 
 /**
