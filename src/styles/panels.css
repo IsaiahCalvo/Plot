@@ -1304,6 +1304,11 @@ span.cat-fold {
   font-weight: var(--weight-regular);
   text-align: left !important;
   text-decoration: none;
+  /* A long header ends in an ellipsis before its sort arrow, not cut mid-letter (UI audit 3). */
+  padding-right: 24px;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
 }
 
 .sc-grid .jss_worksheet > thead > tr > td.selected {
@@ -1320,6 +1325,10 @@ span.cat-fold {
   border-bottom: 1px solid var(--hairline-mid);
   line-height: var(--lh-sm);
   text-align: left !important;
+  /* A word too long for its column ends in an ellipsis, not cut mid-letter (UI audit 3). */
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
 }
 
 .sc-grid .jss_worksheet > thead > tr > td:last-child,
@@ -1376,6 +1385,12 @@ span.cat-fold {
 
 .sc-grid .jss_worksheet > tbody > tr > td.highlight-selected[data-x="0"] {
   background-color: var(--chrome);
+}
+
+/* A pick cell's words stop short of its arrow and end in an ellipsis; they ran under it (UI audit 3). */
+.sc-grid .jss_worksheet > tbody > tr > td.jss_dropdown {
+  padding-right: 26px;
+  white-space: nowrap;
 }
 
 /* The Type pick opens as a fixed popup in Plot's menu dress. */
@@ -2402,7 +2417,8 @@ button.sc-sync:hover > span {
   font-weight: var(--weight-regular);
   white-space: nowrap;
   text-overflow: ellipsis;
-  text-align: right;
+  /* Left, after the number, as Rayon's rows: short and cut titles start at one x (UI audit 3). */
+  text-align: left;
 }
 
 /* The Title block panel's revision rows: the Sheets list's row, the

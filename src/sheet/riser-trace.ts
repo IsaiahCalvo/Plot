@@ -8,11 +8,12 @@ import { drawingNumber } from "../document/sheet.ts";
 import { openLeftPanel } from "../shell/chrome-state.ts";
 import { repaintApp } from "../shell/contracts.ts";
 import { panelAction } from "../shell/selection-panel.ts";
+import { pickDevices } from "../shell/show-on.ts";
 import { editHost } from "./edit-spec.ts";
 
 /**
  * Every riser line traces back to real cables. Hover lights the whole run;
- * a click says what it carries and where; a double-click on a group opens
+ * a click picks its Devices and says what it carries and where; a double-click on a group opens
  * its plan Sheet with those Devices selected, and on a Closet or backbone
  * opens the Closets panel.
  */
@@ -51,7 +52,7 @@ export function describeTrace(document: PlotDocument, attr: string, value: strin
     const devices = document.devices.filter((device) => group.deviceIds.includes(device.id));
     const closet = findCloset(plan, group.closetId);
     const sheets = [...new Set(devices.flatMap((device) => (device.placement.kind === "placed" ? [drawingNumber(device.placement.sheetId)] : [])))];
-    return `${tagRange(devices)}: ${group.missing ? "no cable set" : group.cableText} to ${closet ? closetLabel(closet) : "its closet"}${sheets.length ? `, on ${sheets.join(", ")}` : ""}. Double-click to select them. Drag the label to move it.`;
+    return `${tagRange(devices)}: ${group.missing ? "no cable set" : group.cableText} to ${closet ? closetLabel(closet) : "its closet"}${sheets.length ? `, on ${sheets.join(", ")}` : ""}. Double-click to see them on the plan. Drag the label to move it.`;
   }
   if (attr === "data-riser-backbone") {
     const backbone = plan.backbones.find((item) => item.id === value);
@@ -133,6 +134,9 @@ export function bindRiserTrace(): void {
     const hit = traced(event.target);
     if (!hit || !current) return;
     event.stopPropagation();
+    // One selection (slice 3): a click on a group picks its Devices, so the right panel shows their card and Show on.
+    const group = hit.attr === "data-riser-group" ? groupOf(hit.value) : undefined;
+    if (group) pickDevices(current, group.deviceIds, document.querySelector<HTMLElement>("[data-desk]")?.dataset.sheetId ?? "");
     const words = describeTrace(current, hit.attr, hit.value);
     if (words) editHost.peek()?.say(words);
   }, true);
