@@ -109,6 +109,8 @@ export async function checkRevisionsByKeys(ctx, page) {
   const after = await rows(page);
   await page.keyboard.press("Control+z");
   await page.waitForTimeout(300);
-  ctx.report("revisions-keyboard", /Keyboard row/.test(moved[count - 2] ?? "") && focus === String(count - 2) && after.length === count - 1 && (await rows(page)).length === count, { moved, focus, after });
+  // Rows read from the set's issues keep the set's order (revisions in one place, 2026-10-04): Alt+Up leaves
+  // "Keyboard row" last and focused; Delete takes it off this Sheet; undo brings it back.
+  ctx.report("revisions-keyboard", /Keyboard row/.test(moved[count - 1] ?? "") && focus === String(count - 1) && after.length === count - 1 && (await rows(page)).length === count, { moved, focus, after });
   await ctx.shot(page, "revisions-2-keyboard");
 }

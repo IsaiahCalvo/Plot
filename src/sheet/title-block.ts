@@ -13,6 +13,7 @@ import { ensureTitleBlockEditing } from "./title-block-fields.ts";
 import { jobNumberLine } from "../document/front-matter.ts";
 import { VIEWPORT_RADIUS_IN } from "../document/viewport-frame.ts";
 import { sheetRevisionRows } from "../document/revisions.ts";
+import { titleBlockLinesSvg } from "./title-block-lines.ts";
 
 const EDC_LOGO_SRC = new URL("../assets/edc-logo.svg", import.meta.url).href;
 
@@ -132,6 +133,7 @@ export function titleStripHtml(input: { sheet: Sheet; document: PlotDocument }):
         <div class="contact">EASTERN DATACOMM, LLC<br><span${field("companyAddress")}>${esc(tb.companyAddress)}</span><br><span${field("companyPhone")}>${esc(tb.companyPhone)}</span> · <span${field("companySite")}>${esc(tb.companySite)}</span></div>
         <div class="legal"${field("legalLine")}>${esc(tb.legalLine)}</div>
       </div>
+      ${titleBlockLinesSvg()}
     </div>`;
 }
 

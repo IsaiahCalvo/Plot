@@ -4,7 +4,7 @@
 // scripts stay the same size and the samples load only when they are needed.
 import "../styles/app.css";
 import "./demo.css";
-import { installDemoApi } from "./demo-api.ts";
+import { installDemoApi, storedSeedEdition } from "./demo-api.ts";
 import { loadArt } from "../document/typical-gen/art.ts";
 import { holdUntilArt } from "./art-gate.ts";
 
@@ -24,8 +24,16 @@ function firstVisit(): boolean {
   }
 }
 
+/**
+ * Which build of the samples this site carries. Bump the id when the samples
+ * change in a way he must see: a browser holding the old ones takes the new
+ * ones and keeps each old copy beside it (demo-api.ts). 11x17: the samples
+ * print on 11x17 at Schneider's sizes (2026-10-04).
+ */
+const SEED_EDITION = { id: "11x17-2026-10-04", keepOldAs: "before 11x17" } as const;
+
 async function loadSamples(): Promise<Record<string, unknown>> {
-  if (!firstVisit()) return {};
+  if (!firstVisit() && storedSeedEdition(PREFIX) === SEED_EDITION.id) return {};
   const seeds: Record<string, unknown> = {};
   await Promise.all(
     SAMPLES.map(async ([path, file]) => {
@@ -44,6 +52,7 @@ installDemoApi({
   seeds: await loadSamples(),
   open: { jobFolder: "Sample School", openPath: SAMPLES[0][0], selectedSheetId: "B1" },
   keyPrefix: PREFIX,
+  seedEdition: SEED_EDITION,
   jobsRoot: "Test site (saved in this browser only)",
 });
 await import("../main.ts");

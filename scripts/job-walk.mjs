@@ -1103,8 +1103,12 @@ async function walkViewport(browser, viewport) {
       // Import .xlsx is desk only (phone-bar.ts DESK_ONLY).
       if (desk && (await importer.count()) > 0) {
         await importer.setInputFiles(dest);
-        await page.waitForTimeout(400);
-        const said = await toastText(page);
+        // The import reads the workbook first (the Excel reader loads on demand): wait for its word, up to 6 s.
+        let said = "";
+        for (let waited = 0; waited < 6000 && !/Imported|clash|changed on both/i.test(said); waited += 200) {
+          await page.waitForTimeout(200);
+          said = await toastText(page);
+        }
         record({
           viewport: viewport.name,
           step: "6 Excel back",

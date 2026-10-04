@@ -131,7 +131,9 @@ function wirelessFindings(build: PanelBuild): PanelFinding[] {
 /** Every finding for one panel. */
 export function checkPanel(build: PanelBuild): PanelFinding[] {
   const tag = build.panel.tag;
-  const out: PanelFinding[] = [...wirelessFindings(build)];
+  // What his hand changes broke (slice 11): a port another door already has, a board gone, a supply Plot doesn't know.
+  const hand = (build.handNotes ?? []).map((note): PanelFinding => ({ panel: tag, ...(note.door ? { door: note.door } : {}), kind: "port", text: note.text }));
+  const out: PanelFinding[] = [...hand, ...wirelessFindings(build)];
   const lost = build.landings.filter((l) => !l.board);
   if (lost.length > 0) {
     const ports = build.boards.reduce((s, b) => s + b.product.doors, 0);

@@ -27,6 +27,8 @@ export type EnlargedPlanOp =
       readonly crop: PlanRect;
       /** A scale to use instead of the default 1/2" = 1'-0". */
       readonly paperInPerWorldIn?: number;
+      /** The frame's top left, paper inches: the clear spot the desk found. Missing: the model picks one (view-spot.ts). */
+      readonly at?: { readonly xIn: number; readonly yIn: number };
     }
   | { readonly op: "frame"; readonly id: string; readonly xIn: number; readonly yIn: number; readonly widthIn?: number; readonly heightIn?: number }
   | { readonly op: "scale"; readonly id: string; readonly paperInPerWorldIn: number }
@@ -64,16 +66,21 @@ export function fittingScale(sheet: Sheet, crop: PlanRect, wanted = ENLARGED_DEF
   return choices.find((choice) => fits(choice.paperInPerWorldIn))?.paperInPerWorldIn ?? choices.at(-1)?.paperInPerWorldIn ?? wanted;
 }
 
+/** A new view's scale and frame size for the box he dragged. */
+export function newViewSize(sheet: Sheet, crop: PlanRect, scale?: number): { paperInPerWorldIn: number; widthIn: number; heightIn: number } {
+  const paperInPerWorldIn = scale ?? fittingScale(sheet, crop);
+  const k = enlargeFactor(sheet, { paperInPerWorldIn });
+  return { paperInPerWorldIn, widthIn: Math.max(ENLARGED_MIN_IN, crop.widthIn * k), heightIn: Math.max(ENLARGED_MIN_IN, crop.heightIn * k) };
+}
+
 export function addEnlargedPlan(sheet: Sheet, input: Extract<EnlargedPlanOp, { op: "add" }>): Sheet {
   const crop = input.crop;
   if (!(crop.widthIn > 0.05 && crop.heightIn > 0.05)) throw new EnlargedPlanError("Drag a box around the closet first");
-  const paperInPerWorldIn = input.paperInPerWorldIn ?? fittingScale(sheet, crop);
-  const k = enlargeFactor(sheet, { paperInPerWorldIn });
+  const { paperInPerWorldIn, widthIn, heightIn } = newViewSize(sheet, crop, input.paperInPerWorldIn);
   const b = enlargedBounds(sheet);
-  const widthIn = Math.max(ENLARGED_MIN_IN, crop.widthIn * k);
-  const heightIn = Math.max(ENLARGED_MIN_IN, crop.heightIn * k);
-  // A new frame goes to the top right of the Viewport, away from the title block's edge.
-  const frame = clampFrame(sheet, { xIn: b.x + b.w - widthIn - 0.35, yIn: b.y + 0.35, widthIn, heightIn });
+  // The clear spot found for it (view-spot.ts); with none given, the top right of the Viewport.
+  const at = input.at && Number.isFinite(input.at.xIn) && Number.isFinite(input.at.yIn) ? input.at : { xIn: b.x + b.w - widthIn - 0.35, yIn: b.y + 0.35 };
+  const frame = clampFrame(sheet, { ...at, widthIn, heightIn });
   const plan: EnlargedPlan = {
     id: input.id ?? crypto.randomUUID(),
     title: input.title.trim(),

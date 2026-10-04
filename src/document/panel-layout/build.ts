@@ -8,6 +8,8 @@ import type { JobDoor, JobPanel } from "./doors.ts";
 import { gatewayOnFamily, hasPim, VERKADA_GATEWAYS } from "./wireless.ts";
 import { boardCount, lockSupplyCount, verkadaControllers } from "../gear-model/rules.ts";
 import { AMAG_4DBC, AMAG_4DC, AMAG_8DBC, AMAG_8DC, AMAG_AC84, AMAG_CAB3A, AMAG_CAB4A, AMAG_CAB5, type AmagCabinet } from "./catalog.ts";
+import { boardByModel, supplyByModel, supplyStem, type PanelHand } from "./hand.ts";
+import { assignPorts, doorWords, type HandNote } from "./hand-build.ts";
 
 /**
  * What goes in one panel, from its doors: the boards (each at a lettered
@@ -21,6 +23,8 @@ export interface PlacedBoard {
   readonly product: Board;
   /** On the main backplate or the door backplate. */
   readonly where: "main" | "door";
+  /** He added it by hand (slice 11). */
+  readonly added?: true;
 }
 
 export interface PlacedSupply {
@@ -32,6 +36,8 @@ export interface PlacedSupply {
   readonly outside?: boolean;
   /** The box's own name when it hangs outside: LPS-1-01 holds board LPS1-1-01 (SE-011 G01, Columbia J01 rule). */
   readonly enclosureTag?: string;
+  /** Plot's own pick, when he picked another model by hand (slice 11). */
+  readonly plot?: Supply;
 }
 
 export interface Landing {
@@ -55,6 +61,8 @@ export interface Landing {
    * door port (Verkada: "For AC41 integrations, wire the PIM to the RS-485 inputs on the AUX cassette").
    */
   readonly aux?: boolean;
+  /** He picked this board and port by hand (slice 11). */
+  readonly pinned?: true;
 }
 
 /** Where a landing sits on its board: "Door 2", or "AUX" for an M4 gateway on an AC41. */
@@ -86,9 +94,16 @@ export interface PanelBuild {
   readonly wireless: readonly WirelessLock[];
   /** True when he typed the model, so Plot did not size it. */
   readonly fixed: boolean;
+  /** Boards he hid (slice 11): drawn nowhere, listed so he can show them again. */
+  readonly hiddenBoards?: readonly PlacedBoard[];
+  /** What his hand changes broke, for the panel check: a port taken, a board gone. */
+  readonly handNotes?: readonly HandNote[];
+  /** His port picks, for the Panel Type: a panel with its own ports gets its own page. */
+  readonly pinSig?: string;
 }
 
 const LETTERS = "ABCDEFGHIJKLMNOPQRSTUVWXYZ";
+const FAMILY_NAME: Record<PanelFamily, string> = { verkada: "Verkada", mercury: "Mercury", amag: "AMAG", ipro: "i-PRO", lens: "LENS" };
 
 /** Verkada when any door's typical is wired for a Verkada controller, AMAG for an AMAG one, else Mercury. */
 export function familyOfDoors(doors: readonly JobDoor[]): PanelFamily {
@@ -228,7 +243,7 @@ function pimBusOf(busBoards: readonly PlacedBoard[], pims: readonly JobDoor[]): 
   return out;
 }
 
-export function buildPanel(panel: JobPanel, given: readonly JobDoor[], wireless: readonly WirelessLock[] = []): PanelBuild {
+export function buildPanel(panel: JobPanel, given: readonly JobDoor[], wireless: readonly WirelessLock[] = [], hand: PanelHand | null = null): PanelBuild {
   // A Verkada intercom door is its own controller: it takes no port on this panel, whatever
   // its boards are, so it never turns a Mercury panel into a Verkada one. Alone, it still says Verkada.
   const intercoms = given.filter(isIntercomDoor);
@@ -242,10 +257,25 @@ export function buildPanel(panel: JobPanel, given: readonly JobDoor[], wireless:
   const enclosure = family === "verkada" ? null : amag ? amag.cabinet : family === "ipro" || lsp ? LSP_E8M : family === "lens" ? LENS_CABINET : ALTRONIX_TROVE;
   const access = family !== "lens";
   const chosen = family === "verkada" ? verkadaBoards(panel.model, doors.length, intercoms.length, doors.some((door) => door.gateway || hasPim(door.wiring))) : { boards: amag ? amag.boards : access ? mercuryBoards(family, doors.length) : [], fixed: false };
-  const boards = place(chosen.boards, enclosure);
+  const notes: HandNote[] = [];
+  // His boards (slice 11): added ones after Plot's, then the ones he hid taken out. Letters stay Plot's.
+  const extra = (hand?.added ?? []).flatMap((model) => {
+    const board = boardByModel(family, model);
+    if (!board) notes.push({ text: `Board unknown: you added ${model} to ${panel.tag}, and a ${FAMILY_NAME[family]} panel takes no ${model}. Plot leaves it out.` });
+    return board ? [board] : [];
+  });
+  const all = place([...chosen.boards, ...extra], enclosure).map((b, i) => (i >= chosen.boards.length ? { ...b, added: true as const } : b));
+  const boards = all.filter((b) => !hand?.hidden.has(b.position));
   const dry = access ? doors.filter((door) => hasDryLock(door, family)) : [];
-  const power = supplies(family, panel.tag, dry.length, amag?.cabinet ?? null, lsp);
+  const sfx = tagSuffix(panel.tag);
+  const power = supplies(family, panel.tag, dry.length, amag?.cabinet ?? null, lsp).map((s): PlacedSupply => {
+    const model = hand?.supplies.get(supplyStem(s.tag, sfx));
+    const product = model ? supplyByModel(model) : null;
+    if (model && !product) notes.push({ text: `Supply unknown: you picked ${model} for ${s.tag}, and Plot doesn't know it. Plot draws ${s.product.model}.` });
+    return product && product !== s.product ? { ...s, product, plot: s.product } : s;
+  });
   const lockSupplies = power.filter((s) => s.role === "lock");
+  const lockSlots = lockSupplies.flatMap((supply) => Array.from({ length: supply.product.outputs }, (_, i) => ({ supply, output: i + 1 })));
   let dryIndex = 0;
   // Verkada AC12 and AC42: every PIM rides Door 1's (Reader 1's) RS-485, daisy-chained, and takes no other
   // door port; Door 1 then holds no wired door (ruling 2026-10-03, sources in pimBusBoards).
@@ -256,6 +286,9 @@ export function buildPanel(panel: JobPanel, given: readonly JobDoor[], wireless:
   const auxBoard = family === "verkada" ? boards.find((b) => b.product.model === "AC41") : undefined;
   const onAux = (door: JobDoor): boolean => !!auxBoard && !!door.gateway && !onBus.has(door);
   const portDoors = doors.filter((door) => !onBus.has(door) && !onAux(door));
+  const ports = assignPorts(boards, reservedOn, portDoors, hand?.ports ?? new Map(), panel.tag);
+  notes.push(...ports.notes);
+  for (const door of doors) if ((onBus.has(door) || onAux(door)) && hand?.ports.has(door.id)) notes.push({ door: door.name, text: `PIM chain: ${doorWords(door)} has a PIM400-485 on the RS-485 chain, which Plot places, so your port for it is not used.` });
   // Every PIM on an AC41, a C2 door's or a gateway's, rides the AUX cassette's one RS-485, chained in door
   // order, four at most, as on the AC42's Door 1 (Verkada: "daisy chained to AUX/Door 1 RS-485 inputs").
   const auxPlace = new Map((auxBoard ? doors.filter((door) => !onBus.has(door) && (door.gateway || hasPim(door.wiring))) : []).map((door, i) => [door, i + 1] as const));
@@ -267,28 +300,25 @@ export function buildPanel(panel: JobPanel, given: readonly JobDoor[], wireless:
     }
     const chain = auxPlace.get(door);
     if (onAux(door)) return { door, board: auxBoard!, port: 0, lockOutput: null, dryLock: false, aux: true, pimBus: chain! };
-    let at = portDoors.indexOf(door);
-    const board = boards.find((b) => {
-      const reserved = reservedOn.has(b) ? 1 : 0;
-      if (at < b.product.doors - reserved) {
-        at += reserved;
-        return true;
-      }
-      at -= b.product.doors - reserved;
-      return false;
-    }) ?? null;
+    const got = ports.at.get(door);
+    const board = got?.board ?? null;
     const dryLock = dry.includes(door);
     let lockOutput: Landing["lockOutput"] = null;
     if (dryLock && lockSupplies.length > 0) {
-      const per = lockSupplies[0]!.product.outputs;
-      const supply = lockSupplies[Math.floor(dryIndex / per)];
-      if (supply) lockOutput = { supply, output: (dryIndex % per) + 1 };
+      lockOutput = lockSlots[dryIndex] ?? null;
+      if (!lockOutput) notes.push({ door: door.name, text: `No lock output: ${doorWords(door)} needs a lock output, and ${lockSupplies.map((s) => `${s.tag} (${s.product.model})`).join(" and ")} ${lockSupplies.length > 1 ? "have" : "has"} ${lockSlots.length}, all taken. Pick a supply with more outputs.` });
       dryIndex += 1;
     }
-    return { door, board, port: board ? at + 1 : 0, lockOutput, dryLock, ...(chain && board?.product.model === "AC41" ? { pimBus: chain } : {}) };
+    return { door, board, port: got?.port ?? 0, lockOutput, dryLock, ...(got?.pinned ? { pinned: true as const } : {}), ...(chain && board?.product.model === "AC41" ? { pimBus: chain } : {}) };
   });
+  const pinSig = landings.filter((l) => l.pinned).map((l) => `${l.door.id}@${l.board?.position}${l.port}`).join(",");
+  // With his picks, list the doors by board and port, so the Termination Schedule reads in port order.
+  const rank = (l: Landing): number => (l.board ? boards.indexOf(l.board) * 100 + l.port : 1e6);
+  if (pinSig) landings.sort((a, b) => rank(a) - rank(b));
+  const hiddenBoards = all.filter((b) => hand?.hidden.has(b.position));
   return {
     panel, family, enclosure, boards, supplies: power, batteries: batteries(family, boards, power),
     others: family === "lens" ? LENS_PARTS : amag ? [amag.cabinet.transformer] : [], landings, ownController: intercoms, wireless, fixed: chosen.fixed,
+    ...(hiddenBoards.length > 0 ? { hiddenBoards } : {}), ...(notes.length > 0 ? { handNotes: notes } : {}), ...(pinSig ? { pinSig } : {}),
   };
 }

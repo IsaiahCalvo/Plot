@@ -6,6 +6,7 @@ import { isPanelDevice } from "../document/panel-layout/doors.ts";
 import { FAMILY_WORDS, landingWords, panelJob, panelModelHint, panelTypeOf } from "../document/panel-layout/index.ts";
 import { panelTypeSheet } from "../document/panel-sheets.ts";
 import { ppKit } from "../shell/selection-panel.ts";
+import { doorPortRows, panelHandRows } from "./panel-hand-fields.ts";
 
 /**
  * The panel a Device belongs to, in the right panel. An ACP takes a Model
@@ -34,17 +35,20 @@ export function panelSection(document: PlotDocument, device: Device): string {
       ${what ? row("Builds", stat(what, `What Plot puts in this panel: ${what}`)) : ""}
       ${row("Doors", stat(`${doors} door${doors === 1 ? "" : "s"} land here`))}
       ${type ? row("Layout", stat(`Panel Type ${type.letter}${sheet ? ` on ${sheet}` : ""}`, "The panel layout Sheet in Section H")) : ""}
-      ${findings ? row("Checks", stat(`${findings} to fix. See Issue.`, "Panel-side circuit checks")) : ""}`;
+      ${findings ? row("Checks", stat(`${findings} to fix. See Issue.`, "Panel-side circuit checks")) : ""}
+      ${build ? panelHandRows(document, build) : ""}`;
     return section("panel", "Panel", rows);
   }
   if (!doorRoleOf(document.stencil, device)) return "";
   const door = job.doors.find((item) => item.members.some((member) => member.id === device.id));
   const lands = door ? landingWords(job, door.id) : null;
+  const landed = door ? job.builds.flatMap((build) => build.landings.filter((landing) => landing.door.id === door.id).map((landing) => ({ build, landing })))[0] : undefined;
   const named = deviceField(device, "panel") || door?.panelText || "";
   // Short: the panel, the port and the lock output; the board's position stays in the tooltip (bughunt 7: the port was dropped).
   const short = lands ? lands.split(", ").filter((_, i, all) => all.length < 3 || i !== 1).join(", ") : named ? `No ACP is named ${named}` : "No ACP on this job yet";
   const rows = `
     ${row("Panel", input({ edit: "device-panel", value: deviceField(device, "panel"), label: "Panel", placeholder: "Blank: the nearest ACP", data: who }))}
-    ${row("Lands on", stat(short, lands ?? "The board and port Plot gave this door"))}`;
+    ${row("Lands on", stat(short, lands ?? "The board and port Plot gave this door"))}
+    ${landed ? doorPortRows(landed.build, landed.landing) : ""}`;
   return section("panel", "Panel", rows);
 }

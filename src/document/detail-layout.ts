@@ -1,4 +1,4 @@
-import { canvasPt, LINE as LINE_PT, sheetIn, titleBaselineIn, TYPE } from "./paper-tokens.ts";
+import { canvasPt, LINE as LINE_PT, PAGE_DRAWING_SCALE, sheetIn, titleBaselineIn, TYPE } from "./paper-tokens.ts";
 import type { JobHeights } from "./mounting-heights.ts";
 import type { CableType } from "./cable-types.ts";
 import { cableSpecText } from "./device-links.ts";
@@ -21,6 +21,14 @@ import { typicalHeading, TYPICAL_KIND_INFO, type Typical, type TypicalImage } fr
  * a small clock elevation used to fill its column at 21 pt (Schneider fidelity audit).
  */
 export const MAX_DETAIL_SCALE = 2.3;
+
+/**
+ * The scale at which a generated detail's body words print at Schneider's
+ * 5.04 pt on 11x17: its drawing sets them at 5.04 drawing points, so this is
+ * the canvas's 24/11. Below it the words print smaller (height-bound columns,
+ * PLOT-11x17.md "Detail body words").
+ */
+export const SCHNEIDER_BODY_SCALE = PAGE_DRAWING_SCALE;
 
 /** A stack narrower than this share of its Sheet reads as a tall, narrow strip. */
 const NARROW_SHARE = 0.4;
@@ -223,7 +231,9 @@ export function detailItems(input: {
       // Alone on its Sheet, a tall narrow stack: the mounting view beside the wiring, at no smaller a scale.
       const halves = input.typicals.length === 1 && input.columns === 1 ? splitColumn(generated.column) : null;
       const side = halves ? sideBySideScale(halves, inner, tall, MAX_DETAIL_SCALE) : 0;
-      if (halves && side >= scale * 0.999 && box.w * scale < inner * NARROW_SHARE) {
+      // Or a stack too tall for Schneider's 5.04 pt body words (T1's W1): side by side reaches them (2026-10-04).
+      const short = scale < SCHNEIDER_BODY_SCALE * 0.999 && side > scale * 1.02;
+      if (halves && side >= scale * 0.999 && (box.w * scale < inner * NARROW_SHARE || short)) {
         const [a, b] = halves;
         let x = left + (inner - (a.box.w + b.box.w) * side - SIDE_GAP_IN) / 2;
         for (const half of halves) {
