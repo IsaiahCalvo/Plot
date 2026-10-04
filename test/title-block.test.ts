@@ -25,7 +25,9 @@ describe("title strip", () => {
     expect(html).toContain('class="tb-project"');
     expect(html).toContain("EASTERN DATACOMM, LLC");
     expect(html).toContain("REVISION");
-    expect(html).not.toContain("<svg");
+    // The words are HTML; the one SVG is the lines layer at the printed weights (2026-10-04), with no text in it.
+    expect(html.replace(/<svg class="tb-lines"[\s\S]*?<\/svg>/, "")).not.toContain("<svg");
+    expect(html).not.toContain("<text");
     expect(html).not.toMatch(/labelText|Project<\/text>/);
     expect(html).not.toContain(">Project<");
     expect(html).not.toContain(">Address<");
