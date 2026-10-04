@@ -2,7 +2,7 @@ import type { Abbreviation } from "./front-matter.ts";
 import { cablePartText, type CableType } from "./cable-types.ts";
 import type { Labeling, LegendSymbol, TypicalIndexRow } from "./front-data.ts";
 import type { SymbolStyle } from "./plan-symbols.ts";
-import { clip, heading, lineIn, rule, text, widthOf, wrap, type Column, type FrontItem } from "./front-layout-kit.ts";
+import { fitName, heading, lineIn, rule, text, widthOf, wrap, type Column, type FrontItem } from "./front-layout-kit.ts";
 
 /**
  * The Legend, after SE-011's Legend Page (SEC-A02): three columns, each under a
@@ -44,7 +44,7 @@ function symbolsColumn(out: FrontItem[], rows: readonly LegendSymbol[], x: numbe
     const mid = y + rowH / 2;
     out.push({ kind: "figure", figure: row.figure, style, cx: x + 0.35, cy: mid, size });
     // The name only: the codes live in Abbreviations, as on every Schneider Legend.
-    out.push(text(x + 0.95, mid + (body / 72) * 0.35, clip(row.name, w - 1.05, body), body));
+    out.push(text(x + 0.95, mid + (body / 72) * 0.35, fitName(row.name, w - 1.05, body), body));
     y += rowH;
   }
 }
@@ -69,7 +69,7 @@ function abbreviationsBlock(out: FrontItem[], list: readonly Abbreviation[], x: 
     const left = x + col * colW;
     const base = y + row * rowH + BODY_PT / 72;
     out.push(text(left, base, item.code, BODY_PT));
-    out.push(text(left + codeW, base, clip(item.meaning, colW - codeW - 0.1, BODY_PT), BODY_PT));
+    out.push(text(left + codeW, base, fitName(item.meaning, colW - codeW - 0.1, BODY_PT), BODY_PT));
   });
   return y + perCol * rowH + 0.4;
 }
@@ -122,7 +122,7 @@ function labelingBlock(out: FrontItem[], labeling: Labeling, x: number, y0: numb
   types.forEach((type, index) => {
     const left = tx + Math.floor(index / per) * colW;
     const base = y + ((index % per) + 1) * lineIn(BODY_PT, 1.3);
-    out.push(text(left, base, type.code, BODY_PT), text(left + 0.85, base, clip(type.meaning, colW - 0.95, BODY_PT), BODY_PT));
+    out.push(text(left, base, type.code, BODY_PT), text(left + 0.85, base, fitName(type.meaning, colW - 0.95, BODY_PT), BODY_PT));
   });
   y += per * lineIn(BODY_PT, 1.3);
   if (labeling.floor) y = lead(out, tx, y + lineIn(BODY_PT, 1.4), tw, "YY", "refers to the floor number.");

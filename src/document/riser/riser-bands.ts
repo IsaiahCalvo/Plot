@@ -1,6 +1,6 @@
 import { sameBuilding } from "../closets.ts";
 import { U } from "./riser-geom.ts";
-import { textWidth, wrapLabel } from "./riser-items.ts";
+import { textWidth, wrapHead, wrapLabel } from "./riser-items.ts";
 import type { RiserClosetInfo, RiserGroup, RiserModel, DirectRun } from "./riser-model.ts";
 
 /**
@@ -115,7 +115,7 @@ function columnGeom(x: number, colW: number, span: number, f: number, boxW: numb
 
 function rows(groups: readonly RiserGroup[], widthUnits: number): GroupRow[] {
   return groups.map((group) => {
-    const lines = [...wrapLabel(group.head, widthUnits / 72, U.textPt), ...wrapLabel(group.tags, widthUnits / 72, U.textPt)];
+    const lines = [...wrapHead(group.head, widthUnits / 72, U.textPt), ...wrapLabel(group.tags, widthUnits / 72, U.textPt)];
     return { group, lines, h: lines.length * U.linePitch + U.rowGap };
   });
 }
