@@ -122,14 +122,31 @@ The Maple Street job (built with `plot`, the round 2 recipe) and the Sample Scho
 
 **Not changed (item 4): N1 on O01.** N1 is SE-011's picture (582 x 1360 px), as wide as its third of the Sheet allows, so its words print at about Schneider's own size, smaller than the generated N4 and N5 beside it. A Sheet of its own would print it larger, but as a narrow strip with two thirds of the Sheet empty. The real fix is a generated N1, like N4 to N6.
 
+## Round 5 (2026-10-04)
+
+A1 and N1 were the last two details printed as pictures copied from SE-011. A Maple Street job built with `plot` (A1, A5 and A9 doors; N1, N4, N5 and N6 cameras, N4 to N6 from the "Camera EDC library" wirings) and the Sample School, issued and read at 100 dpi page by page against SE-011 L01 and O01. Crops (Plot before, Plot after, Schneider) are the `05x` files in `schneider-fidelity/`. Tests: `test/schneider-fidelity-5.test.ts`. The title block (waits for Isaiah) and legend subtype letters (deferred) were out of scope.
+
+| # | What changed | Where | Crop |
+|---|---|---|---|
+| 1 | A1 and N1 are drawn by Plot from their wiring, like A5, A9 and N4 to N6. The generator already reproduced both (`presets/door-a1.ts`, `presets/camera-n1.ts` with the `rc-n1` scene), so the shipped Typicals now point at it and the two SE-011 pictures, their seed module and the crop script are gone. Every label, note and part on SE-011 L01 and O01 is on the drawn copies (checked word by word, and by test): N1's two mounting views with "Ceiling Slab", "Finished Ceiling", "CAT6 Patch Cord", "Telecom Outlet", "CAT6 Cable thru J-hooks or 3/4" conduit", "Junction Box", the two Axis keys, "Reference to SEC-N series drawings for mounting type.", the C-yy-zz label and its legend, "To PoE Switch (By Others)", the junction box, outlet, patch cord and IP Camera; A1's two door views, 42" height, five keyed parts, Door Operation in Schneider's words, the four home runs (CR-, DC-, LU-, REX-D-xx-yy), the junction box, the power transfer hinge strip, every conductor color, the 10-terminal reader, the door contact "When the door is open" and the lock with its REX switch. Words print in the set's faces at the set's sizes: A1 in Carlito (Calibri) with Arial for Door Operation, as A5 and A9; N1 in Arial, as N4 and N5. The circuit checker passes both (`plot check`: no findings). | `typicals-builtin.ts`, `typical-seed-images.ts` (deleted), `scripts/typicals/crop-schneider.py` (deleted), `scripts/demo/make-site-jobs.ts` | `050-n1-detail.png`, `052-a1-detail.png` |
+| 2 | A job or library copy that still carries one of the old pictures (source "SE-011 Rev2 p.81" or "p.95") and its wiring opens drawn. A picture he placed himself keeps; the picture path stays for that. | `typicals-parse.ts` (`upgradedDrawing`) | |
+| 3 | One scale a detail Sheet. Drawn, N1 still printed smaller than N4 and N5 beside it: its two mounting views side by side make it half again as wide, so in an equal third it took a scale of 1.4 where they took 2.1. When every column on a Sheet holds a drawn detail and their scales would differ by more than a tenth, each column now takes the width its drawing needs at one shared scale, and the spare paper is shared alike. On O01, N1's column widens and N1, N4 and N5 print at one scale (about 1.8): the outlet, junction box and camera boxes are the same size in all three, and N1's words grow by a quarter. The desk draws the same columns, and a double-click opens the column it lands in. L01 keeps equal columns: A9's long notes make it height-bound, so a wider column would not grow it. | `detail-layout.ts` (`detailColumns`), `sheet/detail-sheet-view.ts` | `051-o01-sheet.png` |
+
+**Compared with Schneider, still different (low):** Schneider sets "A1", "CAT6 Patch Cord" and the cable label legend bold on N1's wiring; Plot's are regular, as on N4 and N5. A1's entry and exit captions read "Entry (Unsecured Side)" where SE-011 prints "Entry (unsecured side)", the way A5 and A9 print them.
+
+**Why a lone side-by-side detail keeps its empty lower half (round 3, item 6).** O02 holds N6 alone, its pole mount beside its wiring, already at the detail scale cap (body words near 11.5 pt). Filling the page would mean printing its words larger than every other detail in the set, which breaks the one-type-size rule this round and round 1 set. Stacking the halves again prints smaller. Centering it down the page moves it off the top, where Schneider starts every detail. So it stays; on a real job the Sheet fills as more N details come.
+
 ## Left, ranked by how much they cost the set's look
 
 1. **Title block weight and labels** (`09-title-block.png`). Recommend: 1.5 to 2 pt outer frame, bold field labels and revision headers, an APP column (Schneider's approver), project lines centered. Waits for Isaiah's look, since he approved the current strip.
 2. **Legend subtype marks.** Needs subtype letters on the plan symbols first (round 3).
-3. **N1 and A1 are pictures.** They print at SE-011's size, smaller than the generated details beside them (round 4, item 4). Generating them as N4 to N6 and A5 are would make every detail one size and one face.
-4. **G01 and H01 are short tables on a whole Arch D sheet.** Left on purpose (round 3); they fill on a bigger job.
-5. **Long tags print smaller words in their bubble** (round 3, item 5). Schneider's tags are shorter, so its bubbles never need this.
-6. **A side-by-side detail leaves the lower half of its Sheet empty** (round 3, item 6). Schneider would leave the same space.
+3. **G01 and H01 are short tables on a whole Arch D sheet.** Left on purpose (round 3); they fill on a bigger job.
+4. **Long tags print smaller words in their bubble** (round 3, item 5). Schneider's tags are shorter, so its bubbles never need this.
+5. **A side-by-side detail leaves the lower half of its Sheet empty** (round 3, item 6). Left on purpose (round 5): filling it means larger words than the rest of the set.
+6. **Bold callouts on drawn camera wiring.** Schneider bolds "A1", "CAT6 Patch Cord" and the cable label legend on N1; Plot prints them regular on every camera detail (round 5). Low.
+7. **A height-bound detail prints smaller than its neighbors** (L01: A9's long notes). One scale a Sheet (round 5) cannot widen what is too tall; shorter notes or a Sheet of its own would.
+
+Done in round 5: N1 and A1 are drawn, not pictures.
 
 ## How to see it again
 

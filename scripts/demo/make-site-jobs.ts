@@ -29,8 +29,8 @@ const MAIN_ENTRY = "sample-door-a5";
 function withTypicals(document: PlotDocument): PlotDocument {
   let doc = document;
   for (const [libId, blockId] of TYPICALS) {
-    // Drawn by the typical generator from the wiring, never a picture cropped from a customer's set.
-    const typical = { ...library.typicals.find((t) => t.id === libId)!, drawing: { kind: "generated", generator: "typical-gen", spec: null } } as const;
+    // Every shipped Typical is drawn by the typical generator from its wiring, never a picture cropped from a customer's set.
+    const typical = library.typicals.find((t) => t.id === libId)!;
     const id = `sample-${libId.replace(/^lib-/, "")}`;
     doc = act(doc, { type: "copyLibraryTypical", typical, cableTypes: library.cableTypes, id });
     if (blockId) doc = act(doc, { type: "setBlockDefaultTypical", blockId, typicalId: id });

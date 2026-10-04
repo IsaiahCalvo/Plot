@@ -1,6 +1,5 @@
 import { cableTypeIdFor, defaultCableTypes } from "./cable-types.ts";
 import type { CableSpec } from "./device-links.ts";
-import { SE011_A1_IMAGE, SE011_N1_IMAGE } from "./typical-seed-images.ts";
 import { TYPICALS_LIBRARY_KIND, type TypicalsLibrary } from "./typicals-library.ts";
 import { emptyOperation, type Typical, type TypicalPart } from "./typicals.ts";
 import { BUILTIN_A2, BUILTIN_A3, BUILTIN_A5, builtinLibraryParts } from "./typicals-builtin-wiring.ts";
@@ -19,7 +18,8 @@ import { GATEWAY_M4 } from "./typical-gen/presets/gateway-pim.ts";
 
 /**
  * The Typicals Plot ships, like the built-in Blocks: Schneider's Rock Center
- * (SE-011) door A1 and camera N1 with their interim pictures, and the two
+ * (SE-011) door A1 and camera N1, drawn from their wiring like the rest
+ * since 2026-10-04 (their interim SE-011 pictures are gone), and the two
  * wireless typicals that carry most of that job's bubbles: the wireless lock
  * (C1) and its gateway (M4), drawn since 2026-10-03 (Schlage AD-400 and
  * PIM400-485). Isaiah's saved library adds to and overrides these.
@@ -40,7 +40,7 @@ export const BUILTIN_A1: Typical = {
   number: 1,
   title: "Layout and Wiring",
   subtitle: "Card Reader Door, Electrified Mortise Lock",
-  drawing: SE011_A1_IMAGE,
+  drawing: { kind: "generated", generator: "typical-gen", spec: null },
   parts: [
     part(1, "Door Contact"),
     part(2, "Card Reader"),
@@ -68,7 +68,7 @@ export const BUILTIN_N1: Typical = {
   number: 1,
   title: "Detail",
   subtitle: "Interior Fixed Mini-Dome",
-  drawing: SE011_N1_IMAGE,
+  drawing: { kind: "generated", generator: "typical-gen", spec: null },
   parts: [part(1, "Fixed Camera", "Axis", "P3265-LV"), part(2, "Recessed Mount Kit", "Axis", "TP3202")],
   operation: emptyOperation(),
   notes: ["Reference to SEC-N series drawings for mounting type."],

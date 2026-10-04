@@ -83,6 +83,70 @@ function fitImage(image: TypicalImage, box: { x: number; y: number; w: number; h
   return { x: box.x + (box.w - w) / 2, y: box.y, w, h };
 }
 
+function titleLinesOf(typical: Typical, inner: number): string[] {
+  const heading = typicalHeading(typical);
+  return boldWidthIn(heading, DETAIL_TITLE_PT) <= inner ? [heading] : wrapRegularText(heading, inner * 0.92, DETAIL_TITLE_PT);
+}
+
+/** Where each column's drawing starts under its title, in Sheet inches. */
+function drawingTop(typical: Typical, inner: number): number {
+  return PAD_IN + titleLinesOf(typical, inner).length * lineIn(DETAIL_TITLE_PT) + 0.25;
+}
+
+/** Equal-column scales this far apart (largest over smallest) make a Sheet read as two type sizes. */
+const SCALE_SPREAD = 1.1;
+
+export type DetailColumns = {
+  /** Each column's left and right edge, in Viewport inches. */
+  readonly edges: readonly (readonly [number, number])[];
+  /** One scale every generated drawing on the Sheet prints at; null when each fits its own column. */
+  readonly scale: number | null;
+};
+
+/**
+ * The columns of a detail Sheet. Equal by default. When every column holds a
+ * generated drawing and their scales would differ (N1's two mounting views
+ * side by side print smaller than N4's one view beside it), each column takes
+ * the width its drawing needs at one shared scale, so every detail on the
+ * Sheet prints its words at one size, as Schneider's do (fidelity round 5).
+ */
+export function detailColumns(input: {
+  readonly typicals: readonly Typical[];
+  readonly heights?: JobHeights;
+  readonly columns: number;
+  readonly w: number;
+  readonly h: number;
+}): DetailColumns {
+  const count = Math.max(1, input.columns);
+  const colW = input.w / count;
+  const equal: DetailColumns = { edges: Array.from({ length: count }, (_, k) => [k * colW, (k + 1) * colW] as const), scale: null };
+  if (count < 2 || input.typicals.length !== count) return equal;
+  const inner = colW - PAD_IN * 2;
+  const fits = input.typicals.map((typical) => {
+    const generated = generatedColumn(typical, input.heights);
+    if (!generated?.ok) return null;
+    const box = generated.column.box;
+    const tall = Math.max(0.5, input.h - PAD_IN - drawingTop(typical, inner));
+    return { box, tall, own: Math.min(inner / box.w, tall / box.h, MAX_DETAIL_SCALE) };
+  });
+  if (fits.some((fit) => fit === null)) return equal;
+  const sure = fits as { box: { w: number; h: number }; tall: number; own: number }[];
+  const owns = sure.map((fit) => fit.own);
+  if (Math.max(...owns) / Math.min(...owns) < SCALE_SPREAD) return equal;
+  const widths = sure.reduce((sum, fit) => sum + fit.box.w, 0);
+  const scale = Math.min((input.w - PAD_IN * 2 * count) / widths, ...sure.map((fit) => fit.tall / fit.box.h), MAX_DETAIL_SCALE);
+  if (scale <= Math.min(...owns) * 1.001) return equal;
+  // The paper left over goes to every column alike, so the drawings keep their gaps.
+  const spare = (input.w - sure.reduce((sum, fit) => sum + fit.box.w * scale + PAD_IN * 2, 0)) / count;
+  let x = 0;
+  const edges = sure.map((fit) => {
+    const left = x;
+    x += fit.box.w * scale + PAD_IN * 2 + spare;
+    return [left, x] as const;
+  });
+  return { edges, scale };
+}
+
 /** Every item of a detail Sheet, in a Viewport of `w` x `h` inches, `columns` wide. */
 export function detailItems(input: {
   readonly typicals: readonly Typical[];
@@ -94,17 +158,20 @@ export function detailItems(input: {
   readonly h: number;
 }): DetailItem[] {
   const items: DetailItem[] = [];
-  const colW = input.w / Math.max(1, input.columns);
-  for (let col = 1; col < input.columns; col += 1) {
-    items.push({ kind: "rule", x1: col * colW, y1: PAD_IN, x2: col * colW, y2: input.h - PAD_IN });
+  const layout = detailColumns(input);
+  for (const [x] of layout.edges.slice(1)) {
+    items.push({ kind: "rule", x1: x, y1: PAD_IN, x2: x, y2: input.h - PAD_IN });
   }
+  const shared = layout.scale ?? MAX_DETAIL_SCALE;
   input.typicals.forEach((typical, index) => {
-    const left = index * colW + PAD_IN;
-    const inner = colW - PAD_IN * 2;
+    const colW = input.w / Math.max(1, input.columns);
+    const [x0, x1] = layout.edges[index] ?? [index * colW, (index + 1) * colW];
+    const left = x0 + PAD_IN;
+    const inner = x1 - x0 - PAD_IN * 2;
     let y = PAD_IN;
     // The title, bold and centred, wrapped when a subtitle makes it long.
     const heading = typicalHeading(typical);
-    const titleLines = boldWidthIn(heading, DETAIL_TITLE_PT) <= inner ? [heading] : wrapRegularText(heading, inner * 0.92, DETAIL_TITLE_PT);
+    const titleLines = titleLinesOf(typical, inner);
     for (const line of titleLines) {
       y += lineIn(DETAIL_TITLE_PT);
       items.push({ kind: "text", x: left + inner / 2, y, text: line, sizePt: DETAIL_TITLE_PT, bold: true, anchor: "middle" });
@@ -115,7 +182,7 @@ export function detailItems(input: {
       // The generated column already carries its keyed list, operation and wiring.
       const box = generated.column.box;
       const tall = Math.max(0.5, input.h - PAD_IN - y);
-      const scale = Math.min(inner / box.w, tall / box.h, MAX_DETAIL_SCALE);
+      const scale = Math.min(inner / box.w, tall / box.h, shared);
       // Alone on its Sheet, a tall narrow stack: the mounting view beside the wiring, at no smaller a scale.
       const halves = input.typicals.length === 1 && input.columns === 1 ? splitColumn(generated.column) : null;
       const side = halves ? sideBySideScale(halves, inner, tall, MAX_DETAIL_SCALE) : 0;

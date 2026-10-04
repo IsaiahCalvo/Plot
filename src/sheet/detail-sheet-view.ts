@@ -1,7 +1,7 @@
 import type { PlotDocument, Sheet } from "../document/model.ts";
 import { detailColumnsOf, isDetailSheet, typicalSheetOf, typicalsOnDetailSheet } from "../document/detail-sheets.ts";
 import { panelSheetColumn } from "../document/panel-sheets.ts";
-import { detailItems, type DetailItem } from "../document/detail-layout.ts";
+import { detailColumns, detailItems, type DetailItem } from "../document/detail-layout.ts";
 import { viewportBoxInches } from "../document/sheet.ts";
 import { generatedColumnSvg } from "../document/typical-drawing-svg.ts";
 import { ensurePaperFontsOnScreen } from "./paper-fonts-screen.ts";
@@ -81,11 +81,11 @@ export function renderDetailSheetSvg(input: { document: PlotDocument; sheet: She
     return svg;
   }
   const typicals = typicalsOnDetailSheet(input.document, input.sheet);
-  const items = detailItems({ typicals, cableTypes: input.document.cableTypes, heights: input.document.mountingHeights, columns: detailColumnsOf(input.document, input.sheet), w: box.w, h: box.h });
-  const columns = detailColumnsOf(input.document, input.sheet);
-  const colW = box.w / columns;
+  const layoutInput = { typicals, cableTypes: input.document.cableTypes, heights: input.document.mountingHeights, columns: detailColumnsOf(input.document, input.sheet), w: box.w, h: box.h };
+  const items = detailItems(layoutInput);
+  const edges = detailColumns(layoutInput).edges;
   // A transparent hit per column, so a double-click opens that Typical.
-  const hits = typicals.map((typical, index) => `<rect class="ds-hit" data-open-typical="${esc(typical.id)}" x="${r(index * colW)}" y="0" width="${r(colW)}" height="${r(box.h)}"><title>${esc(`Open ${typical.family}${typical.number} in Typicals`)}</title></rect>`).join("");
+  const hits = typicals.map((typical, index) => ({ typical, edge: edges[index] })).filter((hit) => hit.edge).map(({ typical, edge }) => `<rect class="ds-hit" data-open-typical="${esc(typical.id)}" x="${r(edge![0])}" y="0" width="${r(edge![1] - edge![0])}" height="${r(box.h)}"><title>${esc(`Open ${typical.family}${typical.number} in Typicals`)}</title></rect>`).join("");
   const svg = `<svg class="detail-sheet" viewBox="0 0 ${r(box.w)} ${r(box.h)}" width="100%" height="100%" preserveAspectRatio="none" aria-label="${esc(input.sheet.titleBlock.drawingTitle || input.sheet.name)}">
       <rect class="ds-paper" x="0" y="0" width="${r(box.w)}" height="${r(box.h)}"/>
       ${items.map(itemSvg).join("")}

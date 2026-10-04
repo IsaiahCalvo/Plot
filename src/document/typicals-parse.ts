@@ -45,6 +45,21 @@ function parseOperation(value: unknown): TypicalOperation {
   return { ingress: text(value.ingress), egress: text(value.egress), fireAlarm: text(value.fireAlarm) };
 }
 
+/**
+ * The interim SE-011 pictures Plot once shipped for A1 (page 81) and N1
+ * (page 95). Plot draws both from their wiring now (Schneider fidelity
+ * round 5), so a job or library copy that still carries one of them, and its
+ * wiring, opens drawn. A picture he placed himself keeps.
+ */
+const SHIPPED_PICTURE = /^SE-011 Rev2 p\.(81|95)$/;
+
+function upgradedDrawing(drawing: TypicalDrawing, hasWiring: boolean): TypicalDrawing {
+  if (drawing.kind === "image" && hasWiring && SHIPPED_PICTURE.test(drawing.source ?? "")) {
+    return { kind: "generated", generator: "typical-gen", spec: null };
+  }
+  return drawing;
+}
+
 export function parseTypical(value: unknown): Typical {
   if (!isRecord(value)) throw new TypicalError("A Typical is damaged.");
   const id = text(value.id);
@@ -63,7 +78,7 @@ export function parseTypical(value: unknown): Typical {
     number,
     title: text(value.title),
     subtitle: text(value.subtitle),
-    drawing: parseTypicalDrawing(value.drawing),
+    drawing: upgradedDrawing(parseTypicalDrawing(value.drawing), wiring !== null),
     parts: Array.isArray(value.parts) ? value.parts.map(parsePart) : [],
     operation: parseOperation(value.operation),
     notes: Array.isArray(value.notes) ? value.notes.filter((note): note is string => typeof note === "string") : [],

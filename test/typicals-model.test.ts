@@ -5,6 +5,7 @@ import { cableSpecText, parseCableText, typicalSlotText } from "../src/document/
 import { typicalCode } from "../src/document/typicals.ts";
 import { BUILTIN_A1, builtinTypicalsLibrary } from "../src/document/typicals-builtin.ts";
 import { defaultCableTypes } from "../src/document/cable-types.ts";
+import { TEST_PICTURE } from "./test-picture.ts";
 
 const NOW = new Date("2026-09-30T12:00:00Z");
 
@@ -16,9 +17,9 @@ function planJob(): PlotDocument {
   return act(createProject({ name: "Rock Center", now: NOW }), { type: "createSheet", section: "B" });
 }
 
-function withA1(document: PlotDocument): PlotDocument {
+function withA1(document: PlotDocument, typical = BUILTIN_A1): PlotDocument {
   const lib = builtinTypicalsLibrary();
-  return act(document, { type: "copyLibraryTypical", typical: BUILTIN_A1, cableTypes: lib.cableTypes, id: "t-a1" });
+  return act(document, { type: "copyLibraryTypical", typical, cableTypes: lib.cableTypes, id: "t-a1" });
 }
 
 function drop(document: PlotDocument, blockId: string, xIn = 4): PlotDocument {
@@ -149,7 +150,7 @@ describe("undo and the file", () => {
   });
 
   it("round-trips Typicals, overrides and the picture through the PLT", () => {
-    let doc = withA1(planJob());
+    let doc = withA1(planJob(), { ...BUILTIN_A1, drawing: TEST_PICTURE });
     doc = act(doc, { type: "setBlockDefaultTypical", blockId: "block-d", typicalId: "t-a1" });
     doc = drop(doc, "block-d");
     doc = act(doc, { type: "setDeviceLinkText", deviceId: doc.devices[0]!.id, field: "cable", text: "(2)E1" });

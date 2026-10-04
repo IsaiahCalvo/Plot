@@ -7,6 +7,7 @@ import { renderIssuePdf } from "../src/document/print.ts";
 import { inspectIssuePdf } from "../src/document/pdf-write.ts";
 import { typicalCode } from "../src/document/typicals.ts";
 import { BUILTIN_A1, builtinTypicalsLibrary } from "../src/document/typicals-builtin.ts";
+import { TEST_PICTURE } from "./test-picture.ts";
 
 function act(document: PlotDocument, action: PlotAction): PlotDocument {
   return applyAction({ document, action });
@@ -68,7 +69,7 @@ describe("detail Sheets lay themselves out", () => {
   });
 
   it("lays each column out as title, picture, parts, operation, and prints them in the PDF", async () => {
-    let doc = act(createProject({ name: "Print" }), { type: "copyLibraryTypical", typical: { ...BUILTIN_A1, pinned: true }, cableTypes: builtinTypicalsLibrary().cableTypes, id: "a1" });
+    let doc = act(createProject({ name: "Print" }), { type: "copyLibraryTypical", typical: { ...BUILTIN_A1, drawing: TEST_PICTURE, pinned: true }, cableTypes: builtinTypicalsLibrary().cableTypes, id: "a1" });
     doc = act(doc, { type: "editTypical", typicalId: "a1", patch: { pinned: true } });
     const sheet = section(doc, "L").sheets[0]!;
     const box = viewportBoxInches(sheet);
