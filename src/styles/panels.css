@@ -2303,7 +2303,8 @@ button.sc-sync:hover > span {
   font-weight: var(--weight-regular);
   white-space: nowrap;
   text-overflow: ellipsis;
-  text-align: right;
+  /* Left, after the number, as Rayon's rows: short and cut titles start at one x (UI audit 3). */
+  text-align: left;
 }
 
 /* The Title block panel's revision rows: the Sheets list's row, the
