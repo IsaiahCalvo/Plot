@@ -105,6 +105,12 @@ function ownOrSet(from: Element): boolean {
     send({ type: "editSheetRevision", sheetId: at.sheetId, slot: index, column: "description", value: item.row.description, thisSheetOnly: true }, `Revision ${item.row.number} is set by hand on this Sheet`);
     return true;
   }
+  const putIn = from.closest<HTMLButtonElement>("[data-rev-put-in]");
+  if (putIn && !putIn.disabled) {
+    const number = putIn.dataset.revPutIn ?? "";
+    send({ type: "setIssueSheet", number, sheetId: at.sheetId, on: true }, `Put this Sheet in revision ${number}`);
+    return true;
+  }
   const useSet = from.closest<HTMLButtonElement>("[data-rev-use-set]");
   if (useSet && !useSet.disabled) {
     const number = useSet.dataset.revUseSet ?? "";

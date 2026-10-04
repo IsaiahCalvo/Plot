@@ -13,7 +13,7 @@ import { ppKit } from "./selection-panel.ts";
  * List, so typing in a row changes every Sheet that went out in it; the bin
  * takes this Sheet out of that issue (its X on the Drawing List); Add revision
  * adds the next revision to every Sheet. A row set by hand on this Sheet shows
- * "This Sheet only" and goes back to the set's row in one click. Each change
+ * "By hand" and goes back to the set's row in one click. Each change
  * is one undo step.
  */
 
@@ -96,7 +96,7 @@ function itemHtml(sheet: Sheet, item: SheetRevision, index: number, issues: read
   const isOpen = openRevisionIndex(sheet.id) === index && edit;
   const keys = (byHand ? [keyText("delete"), keyText("sheet-earlier"), keyText("sheet-later")] : [keyText("delete")]).join(", ");
   const summary = revisionSummary(item.row);
-  const own = !byHand && item.source !== "issue" ? `<span class="rev-own" title="Set by hand on this Sheet">This Sheet only</span>` : "";
+  const own = !byHand && item.source !== "issue" ? `<span class="rev-own" title="Set by hand on this Sheet only">By hand</span>` : "";
   // A row read from the set leaves this Sheet; a row of his own is deleted.
   const fromSet = !byHand && item.source !== "hand";
   const bin = fromSet ? `Take this Sheet out of revision ${item.row.number}` : `Delete ${summary}`;
@@ -126,6 +126,11 @@ export function revisionsSectionHtml(sheet: Sheet, issues: readonly SetIssue[] =
        <div class="pp-actions"><button type="button" class="pp-btn" data-rev-use-set="" data-sheet-id="${esc(sheet.id)}" ${edit ? "" : "disabled"}>Use the set's revisions</button></div>`
     : `<p class="pp-note" data-rev-set>Revisions belong to the set. A change here changes every Sheet in that revision.</p>`;
   const empty = rows.length === 0 ? `<p class="pp-note">No revisions yet. Each one prints in the title block's revision strip and the Drawing List.</p>` : "";
+  // The revisions this Sheet didn't go out in: one click puts it in (its X on the Drawing List).
+  const missing = byHand ? [] : issues.filter((issue) => !issue.sheetIds.includes(sheet.id)).slice(-3);
+  const putIn = missing.length === 0 ? "" : `<p class="pp-note" data-rev-missing>Not on this Sheet: ${missing.map((issue) => `revision ${esc(issue.number)}`).join(", ")}.</p>
+    <div class="pp-actions">${missing.map((issue) => `<button type="button" class="pp-btn" data-rev-put-in="${esc(issue.number)}" data-sheet-id="${esc(sheet.id)}" ${edit ? "" : "disabled"}
+      title="Put this Sheet in revision ${esc(issue.number)}, as an X on the Drawing List">Put in revision ${esc(issue.number)}</button>`).join("")}</div>`;
   const fullWhy = revisionsFullWhy();
   const newest = !byHand && rows.length >= REVISION_ROW_COUNT ? `<p class="pp-note" data-rev-newest>${esc(revisionsNewestWhy())}${older > 0 ? ` ${plural(older, "older revision")} ${older === 1 ? "isn't" : "aren't"} shown here.` : ""}</p>` : "";
   // Full on a hand copy: the button stays hoverable (aria-disabled, not disabled) so its tip
@@ -135,7 +140,7 @@ export function revisionsSectionHtml(sheet: Sheet, issues: readonly SetIssue[] =
   const add = `<div class="pp-actions"><button type="button" class="pp-btn" data-rev-add data-sheet-id="${esc(sheet.id)}" ${state}
     title="${esc(tip)}">${icon("plus", 14)}Add revision</button></div>${full && edit ? `<p class="pp-note" id="rev-full-why" data-rev-full>${esc(fullWhy)}</p>` : ""}`;
   const list = `<div class="sl rev-list" role="list" aria-label="Revisions" data-rev-list data-sheet-id="${esc(sheet.id)}">${items}</div>`;
-  return `<div data-rev-section>${ppKit.section("revisions", "Revisions", `${lead}${list}${empty}${newest}${add}`, `<span class="pp-kind num">${rows.length} of ${REVISION_ROW_COUNT}</span>`)}</div>`;
+  return `<div data-rev-section>${ppKit.section("revisions", "Revisions", `${lead}${list}${empty}${newest}${add}${putIn}`, `<span class="pp-kind num">${rows.length} of ${REVISION_ROW_COUNT}</span>`)}</div>`;
 }
 
 /** The panel's edit for one revision field, or null when the input is not one. */

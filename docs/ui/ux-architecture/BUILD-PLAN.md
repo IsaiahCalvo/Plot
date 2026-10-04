@@ -19,7 +19,7 @@ Ranked by value to Isaiah. Each slice fits one helper session. Every session: cl
 | 11 | Panel port and supply overrides | M | 8 | 5 |
 | 12 | Schedules automatic, one placement, print columns | M | 5, 6, 7 | 5 |
 | 13 | Lock, Update, Compare, Detach | L | 7, 8, 9 | 6 |
-| 14 | Revisions in one place | S | 1 | 2 |
+| 14 | Revisions in one place (done) | S | 1 | 2 |
 | 15 | Legend rewording, Cable Types table, live note references, notes library | M | 5, 8 | 5 |
 | 16 | Selection bar on picks from any page | S | 3 | 4 |
 | 17 | Custom tables | S | 5 | 4 |
@@ -108,6 +108,7 @@ Ranked by value to Isaiah. Each slice fits one helper session. Every session: cl
 - **What:** title blocks read revision rows from the set's issues; editing a row edits the issue; leaving a Sheet out of an issue edits its X; migration keeps any row he typed that differs as a per-Sheet override.
 - **Files:** `src/document/front-actions.ts`, `src/document/revisions.ts`, `src/document/print-title-block*.ts`, `src/shell/revisions-panel.ts`, `src/shell/title-block-panel.ts`, `src/agent/commands-front.ts`, `src/document/model.ts` (parse step only), `test/revisions-one-place.test.ts`.
 - **Done when:** a revision described on B01's title block shows the same on A03 and every Sheet; the Sample School issues identically before and after.
+- **Done (2026-10-04):** title blocks read their rows from `document.issues` at draw time (`sheetRevisions` in `revisions.ts`); `titleBlock.revisions` now holds only rows set by hand, with `revisionsFrom: "set" | "hand"`. Edits, Add revision, the row's X (leave the Sheet out), Put in, "Change on this Sheet only" and "Use the set's row" are front actions in `revision-actions.ts`; `plot front revision --edit N` with `--sheet`, `--leave-out`, `--put-in`, `--use-set`. Old PLTs migrate on open (matching rows dropped, differing rows kept as the Sheet's own, unreadable orders kept as a whole hand copy). Deleting a Sheet drops it from issues; Renumber carries issue Sheets. The Sample School's `plot job issue` PDF matched page by page (pdftotext and a pixel diff) for the old PLT, the regenerated job and a CLI-recorded Revision 1. Look: `scripts/revisions-one-place-look.mjs` at 1440x900. Rulings dated 2026-10-04 in `docs/spec/v2/typicals-decisions.md`.
 
 ### 15 to 20, in short
 - **15. Legend and notes:** reword and reorder Legend rows (overrides), Cable Types as an editable table on A02's panel, live references in notes (`{sheet:riser}`), an EDC notes library in the jobs root. Files: `front-data.ts`, `src/shell/front-panel.ts`, `notes.ts`, `general-notes.ts`, `print-notes.ts`. Done when general note 3 follows the riser's number after a renumber.
