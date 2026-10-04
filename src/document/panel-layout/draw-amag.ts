@@ -1,5 +1,5 @@
 import type { PanelBuild } from "./build.ts";
-import { Ink, PT, W } from "./draw-kit.ts";
+import { boardShows, Ink, PT, W } from "./draw-kit.ts";
 import type { Key } from "./draw-key.ts";
 import { supplyBox } from "./draw-verkada.ts";
 import { boardName } from "./names.ts";
@@ -34,7 +34,7 @@ export function drawAmag(ink: Ink, build: PanelBuild, key: Key, zone: Zone): num
     const left = x + bx * s;
     const top = y + by * s;
     ink.rect(left, top, b.product.w * s, b.product.h * s, W.box);
-    ink.hit(left, top, b.product.w * s, b.product.h * s, `device:${build.panel.device.id}`, `Board ${b.position} on ${build.panel.tag}`);
+    ink.hit(left, top, b.product.w * s, b.product.h * s, `device:${build.panel.device.id}`, `Board ${b.position} on ${build.panel.tag}`, boardShows(build, b));
     ink.text(left + 0.08, top + 0.28, b.position, 13);
     ink.boxWords(left, top, b.product.w * s, 0.35, [boardName(build, b)], PT.part);
     ink.balloon(left + (b.product.w * s) / 2, top + b.product.h * s * 0.75, key.of(b.product));

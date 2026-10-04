@@ -184,9 +184,9 @@ describe("detail titles on one Sheet", () => {
 describe("the desk", () => {
   const css = (file: string) => readFileSync(file, "utf8");
 
-  it("cuts every Typical's name at one edge: the facts are one shared column", () => {
+  it("cuts every Typical's name at one edge (round 3: the facts moved under the name)", () => {
     const typicals = css("src/styles/typicals.css");
-    expect(typicals).toMatch(/\.ty-list \{[^}]*grid-template-columns: auto minmax\(0, 1fr\) auto/);
+    expect(typicals).toMatch(/\.ty-list \{[^}]*grid-template-columns: auto minmax\(0, 1fr\);/);
     expect(typicals).toMatch(/\.ty-list \.ty-row \{[^}]*grid-template-columns: subgrid/);
   });
 

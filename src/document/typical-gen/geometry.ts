@@ -76,6 +76,8 @@ export interface DrawingHit {
   ref: string;
   /** What the hint says: "Board A on ACP-1-01". */
   label: string;
+  /** Every Device this spot shows (a board: its panel and the doors landing on it), for Show on's outline. */
+  shows?: readonly string[];
 }
 
 export interface Drawing {
