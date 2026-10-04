@@ -45,7 +45,9 @@ const set = (closetKey: string, slot: string, prop: GearProp, value: unknown, by
 function why(item: GearItem, gear: ClosetGear): string {
   if (fixedBox(item)) {
     if (item.kind === "rack") return `Pick the rack size in ${gear.closet.name}'s card (plot closet wall --rack).`;
-    return `${boxName(item)} comes from ${item.panelTag ?? "a Device"} on the plan. Change it there.`;
+    const name = boxName(item);
+    if (item.panelTag && item.panelTag !== name) return `${name} is part of ${item.panelTag}, a panel on the plan. Change ${item.panelTag} there.`;
+    return `${name} is a Device on the plan. Change it there.`;
   }
   return "";
 }
@@ -82,7 +84,7 @@ export function byActions(gear: ClosetGear, row: BoxRow, value: boolean | null, 
 export function hideActions(host: OverrideHost, gear: ClosetGear, row: BoxRow, hide: boolean, by: OverrideBy = "desk"): OverrideAction[] {
   const { item } = row;
   if (item.added || item.key.startsWith(ADD_SLOT)) return hide ? resetActions(host, gear.closet.key, item.key) : [];
-  if (hide && fixedBox(item)) throw new GearError(why(item, gear).replace("Change it there.", "Delete or move it there."));
+  if (hide && fixedBox(item)) throw new GearError(why(item, gear).replace(/Change (.+) there\.$/, "Delete or move $1 there."));
   if (!hide) return row.hidden ? [set(gear.closet.key, item.key, "hidden", undefined, by)] : [];
   return row.hidden ? [] : [set(gear.closet.key, item.key, "hidden", true, by)];
 }

@@ -10,7 +10,7 @@ import { enclosureScheduleRows } from "../src/document/wall-fields/sheets.ts";
 import { currentRows } from "../src/document/wall-fields/draw-tables.ts";
 import { packWall } from "../src/document/wall-fields/draw-wall.ts";
 import type { ClosetGear } from "../src/document/wall-fields/gear.ts";
-import { addActions, byActions, findBox, GearError, hideActions, modelActions, offsetActions, resetActions } from "../src/document/wall-fields/gear-actions.ts";
+import { addActions, byActions, findBox, hideActions, modelActions, offsetActions, resetActions } from "../src/document/wall-fields/gear-actions.ts";
 import { gearKey } from "../src/document/wall-fields/gear-overrides.ts";
 import { overridesOnSheet, overrideRows } from "../src/document/overrides-list.ts";
 import { runCommand } from "../src/agent/commands.ts";
@@ -126,8 +126,8 @@ describe("wall layout gear overrides", () => {
   it("says plainly what it can't change", () => {
     const doc = sample();
     const gear = mdf(doc);
-    expect(() => modelActions(gear, findBox(gear, "ACP-1-01"), "AC62")).toThrow(/comes from ACP-1-01 on the plan/);
-    expect(() => hideActions(doc, gear, findBox(gear, "LPS-1-01"), true)).toThrow(GearError);
+    expect(() => modelActions(gear, findBox(gear, "ACP-1-01"), "AC62")).toThrow("ACP-1-01 is a Device on the plan. Change it there.");
+    expect(() => hideActions(doc, gear, findBox(gear, "LPS-1-01"), true)).toThrow("LPS-1-01 is part of ACP-1-01, a panel on the plan. Delete or move ACP-1-01 there.");
     expect(() => modelActions(gear, findBox(gear, "RACK-1-01"), "RACK12")).toThrow(/plot closet wall --rack/);
     expect(() => modelActions(gear, findBox(gear, "UPS-1"), "PDU8S")).toThrow(/is a PDU, not a UPS/);
     expect(() => offsetActions(gear, findBox(gear, "UPS-1"), { dxIn: 2, dyIn: 0 })).toThrow(/sits in the rack/);
