@@ -10,6 +10,7 @@ import { SET_SCHEDULE_INFO, rowCount, setScheduleOf } from "../document/set-sche
 import { printedKindOf, printedOnSheets, syncViewOf } from "./schedule-sync.ts";
 import { isPatchingField, isPatchingSheet, patchingRowsOf, PATCHING_FIELD_LABEL } from "../document/patching.ts";
 import { plainLoadWords } from "../shell/load-failure.ts";
+import { bindScheduleDock, syncScheduleDock } from "./schedule-dock.ts";
 
 function patchingOnSheets(document: PlotDocument): boolean {
   return document.sections.some((section) => section.sheets.some((sheet) => isPatchingSheet(sheet)));
@@ -136,8 +137,8 @@ function syncLineHtml(sync: SyncView): string {
 
 /**
  * The Schedules panel: one card per schedule, like Rayon's Tables panel
- * (244 x 56, soft fill, radius 9). A card opens its schedule as the floating
- * table card over the canvas. W1's frame mounts this in the left panel.
+ * (244 x 56, soft fill, radius 9). A card opens its schedule in the
+ * schedule dock under the canvas (schedule-dock.ts). W1's frame mounts this in the left panel.
  */
 export function renderSchedulesListHtml(input: { document: PlotDocument; open: OpenScheduleKind | null }): string {
   const subs = cardSubs(input.document);
@@ -599,6 +600,7 @@ export function bindScheduleView(input: {
   scheduleEscape.close = input.onClose;
   installScheduleKeys();
   bindWide(input.root);
+  bindScheduleDock(input.root);
   if (file instanceof HTMLInputElement) {
     file.addEventListener("change", () => {
       const chosen = file.files?.[0];
@@ -637,12 +639,13 @@ function bindWide(root: ParentNode): void {
   const apply = (on: boolean): void => {
     card.classList.toggle("is-wide", on);
     button.setAttribute("aria-pressed", String(on));
-    button.title = on ? "Back to the narrow card" : "Full width";
+    button.title = on ? "Back under the plan" : "Full width";
   };
   apply(readWide(card.dataset.schedule));
   button.addEventListener("click", () => {
     const on = !card.classList.contains("is-wide");
     apply(on);
+    syncScheduleDock();
     try {
       localStorage.setItem(WIDE_KEY, on ? "1" : "0");
     } catch {

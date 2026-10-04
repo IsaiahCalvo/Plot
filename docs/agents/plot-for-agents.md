@@ -48,11 +48,22 @@ Full glossary: `CONTEXT.md`. What an agent needs:
 | The job's Excel | `patching apply <job> [--keep mine\|excel] [--block TAG=Block ...]` applies the Patching Schedule workbook beside the PLT, as the desk's Apply does (see below) |
 | Front of the set | `front show`, `front add`, `front set`, `front combine`, `front legend`, `front abbreviation`, `front revision` |
 | Panels (Section H) | `panel list`, `panel show`, `panel set`, `panel assign`; a door's Panel field is also `device set --panel ACP-1-01` |
+| Pages (see them) | `page list` (every page: kind, recipe and key, generated, hand work, printed), `page show <job> C01` (its items with Refs and sources), `page render <job> C01 [--png f.png] [--pdf f.pdf] [--dpi 100] [--crop x,y,w,h]` (the page as Issue prints it) |
 | Anything else | `actions` lists every desk action with its fields; `act <job> --action '<json>'` applies any of them (cable runs and equipment: `addEquipment`, `landRun`, `setRunLabel`, …) |
 
 Every write goes through the desk's own action door (`applyAction`), so a command can do nothing the desk cannot, and each command is **one undo step**. Inside `act` JSON use ids (`plot device list` shows them); everywhere else use the names on the drawing.
 
 Names the first-wave commands take: a closet by its name (`MDF`, `"IDF 2"`, or `"IDF 1, Gym"` on a campus); a backbone by `--from`/`--to` closets (`--number 2` for a second one between the same two); a pathway or match line by its Sheet and number (`B01/2`); a panel by its ACP tag. `plot device list` shows each Device's `closet` and why (`override`, `floor`, `nearest`). `plot actions` follows the `PlotAction` union itself, so a new action appears there the day it is added; `test/agent-cli-catalog.test.ts` fails if one is missing.
+
+## See a page
+
+Plot draws most of the set itself (riser, wall and panel layouts, schedules, detail Sheets, the front). Three commands let you see it without printing the whole set:
+
+- `plot page list <job>`: every page with `kind` (`riser`, `wallLayout`, `panelType`, `boardSchedule`, `enclosureSchedule`, `schedule`, `patching`, `detail`, `cover`, `legend`, `drawingList`, `floorPlan`, `drawing`), the `recipe` and `key` Plot draws it from (`riser:1`, `wall:<closet id>`, `panelType:A`, `schedule:access:1`, `detail:door:1`; null on a page you draw), `generated`, `handWork` (`"2 Shapes"`, `"3 Notes"`, `"1 Marker"`, `"typed title"`) and `printed` (Issue prints it).
+- `plot page show <job> C01`: the page's items, each with its Ref (`device:<id>`, `closet:<id>`, `backbone:<id>`, `typical:<id>`, `riser/group/<key>`, `wall/<closet>/<box>`) and `source`, the command that changes it. A riser lists each group with its Devices, closets and backbones; a wall layout each box and the Devices that land on it; a panel page `panel show` for each panel of the type; a detail Sheet its Typicals and the Devices on each; a schedule page its header and rows, each with its Devices; a plan its Devices, pathways and notes.
+- `plot page render <job> C01`: draws that one page with Issue's own code, so it matches the issued PDF's page (same title block, "Sheet in Set 6 of 19" and all). It writes `C01.png` in the current folder unless you name a file with `--png`; `--pdf file.pdf` writes the one-page PDF too (or alone). `--dpi` is 36 to 300 (100 by default: an Arch D page is 3600 x 2400 px); `--crop 2,3,10,8` draws only that box, inches from the paper's top left corner, to read small words. The PNG is pdf.js in Chromium, as a PDF reader shows it. Then read the PNG.
+
+Check a generated page: `page render`, read the picture, and `page show` to find the Device or closet behind what looks wrong; fix it on the model (`device set`, `closet edit`, `riser backbone edit`), never by drawing over the page.
 
 ## The desk and the command line together
 

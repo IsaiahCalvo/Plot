@@ -17,6 +17,7 @@ import { PLAN_COMMANDS } from "./commands-plan.ts";
 import { RANGE_COMMANDS } from "./commands-range.ts";
 import { NOTES_COMMANDS } from "./commands-notes.ts";
 import { PATCHING_COMMANDS } from "./commands-patching.ts";
+import { PAGE_COMMANDS } from "./commands-page.ts";
 import type { Command } from "./command-types.ts";
 
 /**
@@ -43,6 +44,8 @@ export const COMMANDS: readonly Command[] = [
   ...PANEL_COMMANDS,
   ...BLOCK_COMMANDS,
   ...RANGE_COMMANDS,
+  // Pages for agents: list, show and render one page as Issue prints it.
+  ...PAGE_COMMANDS,
 ];
 
 export type CommandReply = { ok: true; command: string; result: unknown } | { ok: false; command?: string; error: string; usage?: string; detail?: string };
@@ -72,7 +75,7 @@ export function helpText(topic?: string): string {
 }
 
 /** Flags every command takes: the step's name, a dry run, help, and the jobs root. */
-const NO_DRY_RUN = ["job new", "job rename", "job issue", "part save", "typical render", "spec render"];
+const NO_DRY_RUN = ["job new", "job rename", "job issue", "part save", "typical render", "spec render", "page render"];
 const EVERY_COMMAND = ["label", "dry-run", "help", "root"];
 /** Old spellings that still work but are not shown in the usage. */
 const ALIASES: { readonly [command: string]: readonly string[] } = { check: ["typical"] };
