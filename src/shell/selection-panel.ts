@@ -37,6 +37,7 @@ import { toolSetsSectionHtml } from "./tool-sets-panel.ts";
 import { isPaintTool } from "../document/tool-settings.ts";
 import { deviceCableSection, pathwayClickAction, pathwayFieldAction, pathwayPanelBody, pathwaySelectAction } from "../sheet/pathway-panel.ts";
 import { installPageCard, pageCardHtml } from "./page-card.ts";
+import { showOnSectionHtml, syncShowOn } from "./show-on.ts";
 import { isGeneratedPage } from "../document/page-sources.ts";
 
 /**
@@ -293,6 +294,7 @@ function deviceBody(document: PlotDocument, deviceId: string): string {
     ${exitSupplyRow(document, device)}`;
   return `
     ${section("selection", "Selection", selectionRows, `<span class="pp-kind">Device</span>`)}
+    ${showOnSectionHtml(document, [device.id])}
     ${section("modify", "Modify", modifyRows)}
     ${section("properties", "Properties", propertyRows)}
     ${deviceLinksSection(document, device)}
@@ -1060,6 +1062,7 @@ export function renderSelectionSectionHtml(input: { document: PlotDocument; shee
   rememberDimensionSheet(input.sheet);
   panelScale = input.sheet ? sheetScale(input.sheet) : null;
   const current = selection.get() ?? input.document.selection;
+  syncShowOn(input.document, current);
   const items = current ? selectionItems(current) : [];
   const sheet = input.sheet;
   let body: string;
@@ -1081,6 +1084,8 @@ export function renderSelectionSectionHtml(input: { document: PlotDocument; shee
       shapeBody(input.document, sheet, items[0]!.id);
   } else if (items.length > 1) {
     body = wallPanelBody(input.document, sheet, items) ?? multiBody(input.document, sheet, items);
+    // Several Devices (a riser group's pick): where they show, one link per page (slice 3).
+    if (items.every((item) => item.kind === "device")) body += showOnSectionHtml(input.document, items.map((item) => item.id));
   } else if (input.tool === "dimension") {
     body = nextDimensionHtml();
   } else if (input.tool === "matchline") {

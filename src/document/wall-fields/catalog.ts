@@ -75,7 +75,34 @@ export const GEAR: Readonly<Record<string, Equipment>> = {
   PDU: rackItem("PDU", "pdu", "PDU", "APC", "Basic Rack PDU 1U, 120V 15A, (10) 5-15R", "AP9562", 1),
   UPS: rackItem("UPS", "ups", "UPS", "APC", "Smart-UPS X 2000VA Rack/Tower LCD 120V", "SMX2000LVUS", 2, { amps: 16 }),
   NVR: rackItem("NVR", "nvr", "NVR", "", "Network Video Recorder for the non-Verkada cameras (model per the camera schedule)", "", 2, { drops: 1, power: "Per model" }),
+  // Swaps he can pick on a box (gear overrides, BUILD-PLAN slice 10). Plot never picks these itself. Sizes are
+  // the makers' rack units; amps are left out where the rack's load, not the nameplate, is what prints (the UPS
+  // row of the current table) or where the maker states none at 120 VAC.
+  UPS1500: rackItem("UPS1500", "ups", "UPS", "APC", "Smart-UPS 1500VA LCD RM 2U 120V", "SMT1500RM2U", 2),
+  UPS3000: rackItem("UPS3000", "ups", "UPS", "APC", "Smart-UPS 3000VA LCD RM 2U 120V", "SMT3000RM2U", 2),
+  PDU8S: rackItem("PDU8S", "pdu", "PDU", "APC", "Switched Rack PDU 1U, 120V 15A, (8) 5-15R", "AP7900B", 1),
+  FE2U: rackItem("FE2U", "fiberEnclosure", "Fiber Enclosure", "Belden", "FiberExpress ECX 2RU Fiber Enclosure", "ECX-02U", 2),
 };
+
+/** Kinds Plot fills from the job: he can add another of these from the catalog (gear overrides). Panels and controllers come from ACPs on the plan. */
+const ADDABLE_KINDS: ReadonlySet<GearKind> = new Set<GearKind>(["fiberEnclosure", "patchPanel", "networkSwitch", "cableManager", "pdu", "ups", "nvr", "alarmPanel", "lockPower"]);
+
+/** The boxes he can add to a closet, in catalog order. */
+export function addableGear(): Equipment[] {
+  return Object.values(GEAR).filter((eq) => ADDABLE_KINDS.has(eq.kind));
+}
+
+/** The catalog boxes a box of this kind can swap to, Plot's own picks first. */
+export function swapsFor(kind: GearKind): Equipment[] {
+  return kind === "rack" ? [] : Object.values(GEAR).filter((eq) => eq.kind === kind);
+}
+
+/** A catalog box by its id ("UPS3000") or part number ("SMT3000RM2U"), any case. */
+export function findGear(text: string): Equipment | undefined {
+  const want = text.trim().toLowerCase();
+  if (!want) return undefined;
+  return Object.values(GEAR).find((eq) => eq.id.toLowerCase() === want) ?? Object.values(GEAR).find((eq) => eq.partNumber.toLowerCase() === want);
+}
 
 /** Wall racks by size, then the floor rack. */
 export const RACKS = [GEAR.RACK12!, GEAR.RACK18!, GEAR.RACK40!, GEAR.RACK45!];

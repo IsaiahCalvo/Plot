@@ -1,3 +1,5 @@
+import { showOnStyleSheet } from "../shell/show-on.ts";
+
 /**
  * The app's style sheets, adopted into each split view pane's shadow root, so
  * a pane's paper looks exactly like the desk's. Built once from the page's
@@ -42,5 +44,7 @@ export function paneSheetStyles(): CSSStyleSheet[] {
   } catch {
     cached = { count, sheets: [] };
   }
-  return cached.sheets;
+  // Show on's outline (slice 3) is an adopted sheet the page's list never holds: the same live object, so a pane follows every pick.
+  const outline = showOnStyleSheet();
+  return outline ? [...cached.sheets, outline] : cached.sheets;
 }

@@ -44,7 +44,8 @@ export function enclosureRows(gear: readonly ClosetGear[], typeOf: TypeOf): Encl
     const existing = g.closet.setting.wall === "existing";
     for (const item of g.wall.filter((x) => ACCESS.has(x.kind))) {
       const type = item.panelTag ? typeOf(item.panelTag) : null;
-      const notes = [item.panelTag === null ? "No ACP on the plan yet" : "", existing ? "Existing closet, field verify" : ""].filter(Boolean).join(". ");
+      // His changes on the wall layout (gear-overrides.ts) read the same here: a box by others, a box he added.
+      const notes = [item.panelTag === null ? "No ACP on the plan yet" : "", item.added ? "Added by hand" : "", item.byOthers ? "By others" : "", existing ? "Existing closet, field verify" : ""].filter(Boolean).join(". ");
       rows.push({
         floor: String(g.closet.floor), location: g.closet.name, name: item.tag, description: describe(item), partNumber: item.partNumber,
         panelType: type?.letter ?? "", drawing: type?.sheet ?? "", notes,

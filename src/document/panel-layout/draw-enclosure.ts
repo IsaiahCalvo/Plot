@@ -1,5 +1,5 @@
 import type { PanelBuild, PlacedBoard } from "./build.ts";
-import { Ink, PT, W } from "./draw-kit.ts";
+import { boardShows, Ink, PT, W } from "./draw-kit.ts";
 import type { Key } from "./draw-key.ts";
 import { supplyBox } from "./draw-verkada.ts";
 import { boardName } from "./names.ts";
@@ -38,7 +38,7 @@ function slots(ink: Ink, key: Key, build: PanelBuild, boards: readonly PlacedBoa
     const bx = x + col * (SLOT.w + SLOT.gap) * s;
     const by = y + row * (SLOT.h + SLOT.gap) * s;
     boardBox(ink, key, b, boardName(build, b), bx, by, s);
-    ink.hit(bx, by, SLOT.w * s, SLOT.h * s, `device:${build.panel.device.id}`, `Board ${b.position} on ${build.panel.tag}`);
+    ink.hit(bx, by, SLOT.w * s, SLOT.h * s, `device:${build.panel.device.id}`, `Board ${b.position} on ${build.panel.tag}`, boardShows(build, b));
   });
 }
 

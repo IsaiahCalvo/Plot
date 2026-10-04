@@ -2,7 +2,9 @@ import type { Device } from "../device.ts";
 import { GEAR, PORTS_PER_PANEL, PORTS_PER_SWITCH, RACK_BY_CHOICE, RACKS, switchFor, type Equipment, type RackChoice, type SwitchMaker } from "./catalog.ts";
 import type { Closet } from "./closets.ts";
 import { rackSpare, switchCount } from "../gear-model/rules.ts";
-import type { GearItem, Landing } from "./gear.ts";
+import { applyEdits, type GearItem, type Landing } from "./gear.ts";
+import type { SlotEdit } from "./gear-overrides.ts";
+import { addedItems, editBox, insertInRack } from "./gear-edit.ts";
 
 /**
  * The closet's rack, filled the Rock Center way (decision 6; SE-T-G01 note 2):
@@ -35,6 +37,12 @@ export type RackInput = {
   readonly choice?: RackChoice;
   /** His switch maker for the closet; missing is HPE Aruba. */
   readonly switchMaker?: SwitchMaker;
+  /** His changes to single boxes (gear-overrides.ts): applied before the rack is sized, so a box he adds or hides changes the rack. */
+  readonly edits?: ReadonlyMap<string, SlotEdit>;
+  /** Where the boxes he hid go. */
+  readonly hidden?: GearItem[];
+  /** Tags already used in the closet, so an added box takes the next free one. */
+  readonly taken?: Set<string>;
 };
 
 export type RackOut = { readonly frame: GearItem; readonly items: readonly GearItem[]; readonly onWall: boolean; readonly warning?: string };
@@ -82,7 +90,18 @@ export function rackFor(input: RackInput): RackOut | null {
   if (left.length) top.push(make(GEAR.HCM!, "hcmx", "", false), ...left);
   left = [];
   if (input.nvr) top.push(make(GEAR.NVR!, "nvr", "NVR-1", others));
-  const bottom = switches.length ? [make(GEAR.PDU!, "pdu", "PDU-1", others), make(GEAR.UPS!, "ups", "UPS-1", others)] : [];
+  let bottom = switches.length ? [make(GEAR.PDU!, "pdu", "PDU-1", others), make(GEAR.UPS!, "ups", "UPS-1", others)] : [];
+  const edits = input.edits;
+  if (edits && edits.size > 0) {
+    const hidden = input.hidden ?? [];
+    const kept = applyEdits(top, edits, hidden, false);
+    bottom = applyEdits(bottom, edits, hidden, false);
+    const taken = input.taken ?? new Set<string>();
+    for (const g of [...kept, ...bottom]) if (g.tag) taken.add(g.tag);
+    insertInRack(kept, bottom, addedItems(edits, taken, true));
+    top.length = 0;
+    top.push(...kept);
+  }
   const used = [...top, ...bottom].reduce((sum, i) => sum + (i.units ?? 0), 0);
   const spare = rackSpare(used);
   const choice = input.choice ?? "auto";
@@ -97,6 +116,8 @@ export function rackFor(input: RackInput): RackOut | null {
   for (const g of top) { at -= g.units!; placed.push({ ...g, rackU: { at: at + 1, units: g.units! } }); }
   let low = 1;
   for (const g of bottom.slice().reverse()) { placed.push({ ...g, rackU: { at: low, units: g.units! } }); low += g.units!; }
-  const frame = make(frameEq, "rack", `RACK-${input.closet.floor}-01`, others || choice === "existing");
-  return { frame, items: placed.sort((a, b) => b.rackU!.at - a.rackU!.at), onWall: frameEq.id !== "RACK45", ...(warning ? { warning } : {}) };
+  const plotFrame = make(frameEq, "rack", `RACK-${input.closet.floor}-01`, others || choice === "existing");
+  const onWall = frameEq.id !== "RACK45";
+  const frame = editBox(plotFrame, edits?.get("rack"), onWall).item ?? plotFrame;
+  return { frame, items: placed.sort((a, b) => b.rackU!.at - a.rackU!.at), onWall, ...(warning ? { warning } : {}) };
 }
