@@ -55,7 +55,8 @@ export function printedScaleOn(paperInPerWorldIn: number, paper: "half" | "arch-
 
 /** The Drawing Scale's words for the paper the set prints on: true on that paper. */
 export function scaleLabelOnPaper(paperInPerWorldIn: number, paper: "half" | "arch-d" = "half"): string {
-  return formatPrintedScale(printedScaleOn(paperInPerWorldIn, paper));
+  // On Arch D the page is 24/11 larger, so a standard name must match closely: 1" = 9'-9" never reads 1" = 10'-0".
+  return formatPrintedScale(printedScaleOn(paperInPerWorldIn, paper), paper === "half" ? SCALE_MATCH : 0.002);
 }
 
 const PRINTED_ARCH_SCALES: { readonly label: string; readonly printed: number }[] = [
@@ -245,14 +246,14 @@ export function formatDrawingScale(paperInPerWorldIn: number): string {
 }
 
 /** Words for a printed scale (printed inches per real inch): a standard one by name, else 1" = 17'-5". */
-function formatPrintedScale(ratio: number): string {
+function formatPrintedScale(ratio: number, match = SCALE_MATCH): string {
   for (const scale of PRINTED_ARCH_SCALES) {
-    if (relativeClose(ratio, scale.printed)) {
+    if (relativeClose(ratio, scale.printed, match)) {
       return scale.label;
     }
   }
   for (const feet of ENGINEERING_FEET) {
-    if (relativeClose(ratio, 1 / (feet * 12))) {
+    if (relativeClose(ratio, 1 / (feet * 12), match)) {
       return `1" = ${feet}'-0"`;
     }
   }
@@ -281,8 +282,8 @@ function formatInchCount(inches: number): string {
   return whole === 0 ? fraction : `${whole} ${fraction}`;
 }
 
-function relativeClose(actual: number, expected: number): boolean {
-  return Math.abs(actual - expected) / expected <= SCALE_MATCH;
+function relativeClose(actual: number, expected: number, match = SCALE_MATCH): boolean {
+  return Math.abs(actual - expected) / expected <= match;
 }
 
 export function resolveScalePages(input: {

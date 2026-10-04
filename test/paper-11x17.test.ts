@@ -72,6 +72,9 @@ describe("11x17 is the layout size (Isaiah, 2026-10-04)", () => {
     expect(printedScaleOn(sixteenth.paperInPerWorldIn, "arch-d")).toBeCloseTo((1 / 16 / 12) * (24 / 11), 12);
     expect(scaleLabelOnPaper(sixteenth.paperInPerWorldIn, "arch-d")).toBe(`1" = 7'-4"`);
     expect(scaleOfLabel(`1/16" = 1'-0"`)).toBeCloseTo(sixteenth.paperInPerWorldIn, 12);
+    // Close to a standard name is not enough on Arch D: 3/64" on 11x17 is 1" = 9'-9 3/8" there, not 1" = 10'-0".
+    const sixtyFourth = standardScales().find((s) => s.label === `3/64" = 1'-0"`)!;
+    expect(scaleLabelOnPaper(sixtyFourth.paperInPerWorldIn, "arch-d")).toBe(`1" = 9'-9 3/8"`);
     // A plan an old job drew at 1/8" on Arch D says so on Arch D, and its true scale on 11x17.
     expect(scaleLabelOnPaper(1 / 8 / 12, "arch-d")).toBe(`1/8" = 1'-0"`);
     expect(scaleLabelOnPaper(1 / 8 / 12, "half")).toBe(`1" = 17'-5 1/2"`);
