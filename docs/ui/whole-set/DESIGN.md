@@ -1,0 +1,82 @@
+# Whole set view
+
+**For Isaiah, in short:**
+
+- One more way to look at the job: every Sheet laid out on one canvas, stacked like the pages of a PDF. Scroll down through the set, or zoom out and see it all at once.
+- Each page is the real Sheet, drawn live: title block, plan, every view, tags. An edit on one page shows on every page that shows it, in the same step.
+- You work right on the page. Click a Device and it is picked; drag it and it moves. Double-click a plan to work inside it (only the plan moves, the pages hold still), and double-click a riser box or a detail to open it, as on a single Sheet.
+- The page in the middle of the screen is the current page. The Sheet tabs, the title block and the right panel follow it as you scroll. Click a Sheet in the tabs or the Sheets pane and the canvas goes to that page.
+- Two layouts: **One column** (a PDF in continuous scroll) and **Grid** (one row per Section, like pages on a canvas in Figma or Rayon).
+- Turn it on from the view button in the bottom strip (beside the zoom), or the command "Whole set". "One view" goes back. Plot keeps your choice per job in this browser.
+- Plot is a desktop app. Under 768 px wide the whole set falls back to one view.
+
+## The job
+
+Show every Sheet of the job as a page on one canvas with one camera, and let him do everything he does on a single Sheet right there, without a separate "editing" step. It is a view mode, not a new document: nothing about it is saved in the PLT.
+
+## How others do it
+
+| App | What it does | What Plot takes |
+|---|---|---|
+| **Bluebeam Revu** | Page Display: Single Page, **Continuous** (pages stacked, one scroll), Continuous Facing (two across). The page in view is the current page; the page box and thumbnails follow the scroll. Page Up and Page Down go a page at a time. Markups work on any page in continuous mode. | Continuous scroll, the current page following the view, Page Up / Page Down, editing on any page. |
+| **Adobe Acrobat** | Single Page Continuous is the default. Zoom keeps the point under the cursor. The page number box follows the page that fills most of the window. | "Most of the window" picks the current page. |
+| **Figma** | Frames sit on one infinite canvas; the frame name is drawn above each frame; the selected frame's name turns blue. Sections group frames. Double-click goes into a frame's content. | The name above each page, blue on the current page; grid rows per Section. |
+| **Rayon** (the chrome contract) | Pages are frames placed on the model canvas; the Page panel lists them, and clicking one goes there. | The Sheets pane and the tabs are the page list; 28 px controls, 12 px type, Lucide icons. |
+
+## One canvas, one camera, Plot's camera
+
+There is no new zoom. The board's camera is the desk's camera: the same zoom range (4% to 800%, `camera.ts`), the same wheel rule (`wheel.ts`, from Survey: a wheel or two fingers pan, a pinch or Ctrl+wheel zooms about the cursor), the same zoom readout and stepper in the bottom strip. A middle-button drag or Space+drag pans. Page Up and Page Down go to the next or previous page, Home and End to the first and last.
+
+The board is in paper pixels (96 per inch at 100%). Every page keeps its own paper size; a 36 x 24 in canvas prints on 11x17 (`paper-tokens.ts`), so pages line up.
+
+- **One column**: pages centered in one column, 1 in apart, in set order.
+- **Grid**: one row per Section (A, B, C, ...), up to four pages a row, then the next row. Sections are 2 in apart, pages 1 in.
+
+Each page has its name above it (Figma's frame label): `B01 · First Floor Plan`, 12 px, gray; blue on the current page. Clicking the name makes that page current.
+
+## One desk, many live pages
+
+The split view already answers how to show many Sheets with one working desk (`../split-view/DESIGN.md`): the desk is one instance with module state and fifty global lookups, so there is still exactly one desk.
+
+- **The current page is the real desk.** The desk region is shrunk with four insets to the part of the current page that is on screen, and its camera is pinned so its paper lands exactly where the page is on the board (same zoom, same top left). Every tool, mode, double-click and key works there unchanged: picking, dragging, drawing, Viewport mode's two cameras, Title block mode, slice 2's double-click on a page Plot draws.
+- **Every other page is a live view.** It draws the same paper the desk draws (`renderPaperHtml`) inside its own shadow root, so no desk lookup lands on it, with the plan from the same raster cache. It repaints after the app paints when its paper changed (the split's `samePaper` test), at most once every 90 ms, and waits for a drag on the desk to end.
+- **Click another page to work on it.** A press on a live page makes it the current page: the desk moves onto it and the Device under the press is picked in the same click. Nothing on screen moves. Then drag as on any Sheet.
+- **The canvas moves, the desk waits.** While the board pans or zooms, the desk is hidden and the current page shows as a live view; 140 ms after the camera rests, the desk is pinned onto it again. The two draw the same paper, so the swap does not show.
+- **The current page follows the view.** When the camera rests and another page fills more of the window than the current one (Acrobat's rule), that page becomes current: the tabs, the title block and the right panel follow. Not while a mode, a drag or a tool is in progress.
+- **The page list.** The Sheet tabs and the Sheets pane are the page list. Picking a Sheet there brings its page to the top of the window at the zoom you have.
+
+## Viewport mode, Title block mode, generated pages
+
+- Double-click a plan on the current page: Viewport mode as on a single Sheet. The board is frozen with the sheet camera (AGENTS.md: two cameras); the wheel moves only that view's plan. Esc goes back.
+- Title block mode works the same way; the board pans for it.
+- On a page Plot draws (riser, wall layout, panel layout, detail, schedule), one double-click opens what is under the pointer (slice 2's rule), because the desk is on that page.
+
+## What moves the desk's camera
+
+Anything that used to move the desk's camera (a zoom step, Zoom to selection, a reveal after a pick from a table, Ctrl+1) still runs on the desk; the board then follows, so the page stays under the desk. Fit sheet (Ctrl+0) in the whole set fits the current page in the window and moves the board to it.
+
+## Turning it on and off
+
+- The view button in the bottom strip (Lucide `columns-2`, the split button) opens: One view, Split left and right, Split top and bottom, Split in four, **Whole set: one column**, **Whole set: grid**. The whole set and a split never show at once: picking one ends the other. The button turns blue while either is on.
+- Commands: **Whole set**, **Whole set: one column**, **Whole set: grid**, **One view**, **Next page**, **Previous page**.
+- Entering keeps the current page exactly where the desk showed it, then you zoom out. Leaving fits the current page on the single desk.
+- Per job, per browser: `localStorage["plot.wholeSet.v1:<job path>"]` holds `{ on, arrange }`. Every read and write is in `try/catch`; blocked storage starts in one view.
+
+## Performance
+
+The Sample School has 21 Sheets. Target: 60 frames a second while panning and zooming at 1440 x 900.
+
+- The board moves by one CSS transform on one element. Pages are not drawn again during a pan or a zoom.
+- A page more than one window away from the view is a blank sheet of paper with its name (no plan, no Devices): cheap to keep, quick to fill. A page comes alive when it nears the view, and goes back to blank when it is two windows away.
+- After a zoom rests, the live pages near the view draw again at the new zoom (tags and line floors keep their screen size), as a split pane does.
+- An edit repaints only the pages whose paper changed. A drag on B01 repaints nothing else until release.
+- `scripts/whole-set-look.mjs` measures frame times while it scrolls the set and zooms out on the built site.
+
+## Files
+
+- `src/shell/whole-set-layout.ts`: pure. Page rectangles for each arrangement, which pages are near the view, which page is current, the camera to show a page, storage. Tested in `test/whole-set.test.ts`.
+- `src/sheet/set-page.ts`: one live page in a shadow root.
+- `src/shell/whole-set.ts`: the board, its camera and gestures, pinning the desk, the commands.
+- `src/sheet/desk.ts`: a pin hook, so the board can place the desk's paper (`setDeskPin`). No other change.
+- `src/shell/split-view.ts`: the whole set rows in the view menu; a split ends the whole set.
+- `src/styles/whole-set.css`.
