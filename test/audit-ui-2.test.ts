@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { legendItems } from "../src/document/front-layout-legend.ts";
-import { detailItems } from "../src/document/detail-layout.ts";
+import { DETAIL_TITLE_PT, detailItems } from "../src/document/detail-layout.ts";
 import { defaultCableTypes } from "../src/document/cable-types.ts";
 import { titleBlockScaleLabel } from "../src/document/sheet.ts";
 import { layoutSchedule, schedulePageItems } from "../src/document/set-schedules/layout.ts";
@@ -176,7 +176,7 @@ describe("detail titles on one Sheet", () => {
   it("all break after the colon once one does", () => {
     const byCode = (code: string) => library.typicals.find((t) => `${t.family}${t.number}` === code)!;
     const items = detailItems({ typicals: [byCode("A1"), byCode("A5"), byCode("A9")], cableTypes: [], columns: 3, w: 32.5, h: 22.9 });
-    const titles = items.flatMap((item) => (item.kind === "text" && item.sizePt === 18 ? [item.text] : []));
+    const titles = items.flatMap((item) => (item.kind === "text" && item.sizePt === DETAIL_TITLE_PT ? [item.text] : []));
     expect(titles.filter((title) => /^Door Type A\d+ Layout and Wiring:$/.test(title))).toHaveLength(3);
   });
 });
