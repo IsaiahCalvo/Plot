@@ -66,6 +66,18 @@ export type Prim =
     }
   | { t: "path"; segs: PathSeg[]; w: number; fill?: string; dash?: number[]; tag?: string; /** Even-odd fill (lifted scene paths). */ evenOdd?: boolean; /** Stroke colour when not black. */ stroke?: string };
 
+/** A spot on a drawing that stands for a model item, for the desk's double-click. Never printed. */
+export interface DrawingHit {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+  /** "device:<id>". */
+  ref: string;
+  /** What the hint says: "Board A on ACP-1-01". */
+  label: string;
+}
+
 export interface Drawing {
   width: number;
   height: number;
@@ -74,6 +86,8 @@ export interface Drawing {
   face?: Face;
   /** The first `lifted` prims are Schneider's scene (scene-typical.ts): the collision checker compares only later prims with them. */
   lifted?: number;
+  /** Desk-only double-click spots (panel boards, door rows). */
+  hits?: DrawingHit[];
 }
 
 export interface Box {

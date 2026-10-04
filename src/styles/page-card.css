@@ -1,0 +1,79 @@
+/* The right panel's "Made by Plot" card (src/shell/page-card.ts, class made-card): what a
+   generated Sheet is made from, each source a link to where it is changed,
+   and the page's own settings. Tokens only; 12px type, 28px rows. */
+
+.made-card .pc-words {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* A source that opens where it is changed: the read-only value's box, in the accent. */
+.made-card .pc-link {
+  width: 100%;
+  gap: var(--sp-1);
+  border: 0;
+  background: none;
+  color: var(--accent);
+  font: inherit;
+  font-size: var(--text-sm);
+  text-align: left;
+  cursor: pointer;
+}
+
+.made-card .pc-link svg {
+  flex: none;
+  margin-left: auto;
+  transform: rotate(-90deg);
+  color: var(--ink-faint);
+}
+
+.made-card .pc-link:hover {
+  background: var(--fill);
+  color: var(--accent-hover);
+}
+
+.made-card .pc-link:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+
+.made-card .pc-checks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 var(--sp-3);
+}
+
+.made-card .pc-check {
+  display: inline-flex;
+  font-size: var(--text-sm);
+  white-space: nowrap;
+}
+
+.made-card .pc-check input:disabled {
+  cursor: default;
+  opacity: 0.4;
+}
+
+/* A field or Legend row a double-click on the page took him to: one short wash. */
+.pp-body .is-found {
+  animation: pc-found 1.4s ease-out;
+}
+
+@keyframes pc-found {
+  0%,
+  40% {
+    box-shadow: 0 0 0 2px var(--accent-soft);
+  }
+  100% {
+    box-shadow: 0 0 0 2px transparent;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pp-body .is-found {
+    animation: none;
+    box-shadow: 0 0 0 2px var(--accent-soft);
+  }
+}
