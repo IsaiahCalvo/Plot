@@ -114,6 +114,23 @@ function candidates(grid: Occupancy, sat: Float64Array, size: { widthIn: number;
 }
 
 /**
+ * A clear spot for a box of one fixed size (an added view and its caption):
+ * the clear spot nearest the title block, else the least drawn on, nearest
+ * the title block among equals. Clamped to the grid when it is bigger.
+ */
+export function chooseClearSpot(grid: Occupancy, size: { widthIn: number; heightIn: number }): Box {
+  const fit = { widthIn: Math.min(size.widthIn, grid.area.widthIn), heightIn: Math.min(size.heightIn, grid.area.heightIn) };
+  const all = candidates(grid, summed(grid), fit);
+  if (all.length === 0) return { xIn: grid.area.xIn, yIn: grid.area.yIn, ...fit };
+  const clear = all.filter((item) => item.ink <= CLEAR);
+  const pool = clear.length > 0 ? clear : (() => {
+    const least = Math.min(...all.map((item) => item.ink));
+    return all.filter((item) => item.ink <= least + 0.02);
+  })();
+  return pool.reduce((best, item) => (item.reach < best.reach ? item : best)).box;
+}
+
+/**
  * The spot for a new Notes frame. The first size with a clear spot wins, at
  * its clear spot nearest the title block. With no clear spot at any size (a
  * plan that fills the Viewport), the standard frame goes where the least is

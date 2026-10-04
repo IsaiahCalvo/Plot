@@ -5,6 +5,7 @@ import { frontSheetOf } from "./front-sheets.ts";
 import { isRiserSheet, riserItemsForSheet, riserLayout } from "./riser/riser-sheets.ts";
 import type { RiserHost } from "./riser/riser-model.ts";
 import { overrideParts, overridesOf, type OverrideBy } from "./overrides.ts";
+import { panelHandFacts } from "./panel-layout/hand-list.ts";
 import { gearFacts } from "./wall-fields/gear-words.ts";
 
 /**
@@ -37,6 +38,7 @@ export function overrideRows(doc: PlotDocument): OverrideRow[] {
   if (entries.length === 0) return [];
   const riser = entries.some(([key]) => key.startsWith("riser/")) ? riserFacts(doc) : null;
   const legend = entries.some(([key]) => key.startsWith("legend/")) ? legendFacts(doc) : null;
+  const panel = entries.some(([key]) => key.startsWith("panel/")) ? panelHandFacts(doc) : null;
   const wall = entries.some(([key]) => key.startsWith("wall/")) ? gearFacts(doc) : null;
   const rows = entries
     .map(([key, item]): OverrideRow => {
@@ -44,6 +46,8 @@ export function overrideRows(doc: PlotDocument): OverrideRow[] {
       const base = { key, recipe: parts?.recipe ?? key.split("/")[0] ?? "", by: item.by, at: item.at };
       if (parts?.recipe === "riser" && riser) return { ...base, ...riser(parts.item) };
       if (parts?.recipe === "legend" && legend) return { ...base, ...legend(parts.item, item.value === true) };
+      const hand = parts?.recipe === "panel" && panel ? panel(key, item.value) : null;
+      if (hand) return { ...base, ...hand };
       if (parts?.recipe === "wall" && wall) return { ...base, ...wall(key, item.value) };
       return { ...base, words: `Hand change: ${key}`, used: false, sheetIds: [] };
     })

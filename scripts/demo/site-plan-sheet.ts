@@ -3,6 +3,7 @@
 // cameras, a conduit run, a text box and a callout.
 import type { PlotDocument } from "../../src/document/index.ts";
 import { act, sheetOf } from "./site-job-kit.ts";
+import { scaleOfLabel } from "../../src/document/scale.ts";
 
 export function addSitePlan(document: PlotDocument, aerial: Buffer): PlotDocument {
   let doc = act(document, { type: "createSheet", section: "B", name: "Site Plan", buildingFloor: 1 });
@@ -14,8 +15,8 @@ export function addSitePlan(document: PlotDocument, aerial: Buffer): PlotDocumen
   const place = () => sheetOf(doc, sheetId).viewport.underlay!.placement;
   let sp = place();
   const px = (x: number, y: number) => ({ xIn: sp.xIn + x * (sp.widthIn / 1200), yIn: sp.yIn + y * (sp.widthIn / 1200) });
-  // Calibrated off a 100 ft run and snapped to 1" = 10'-0".
-  doc = act(doc, { type: "calibrateDrawingScale", sheetId, a: px(140, 140), b: px(540, 140), length: "100'", apply: { kind: "thisPage" }, snapTo: 1 / 120 });
+  // Calibrated off a 100 ft run and snapped to 3/64" = 1'-0", a standard scale that reads true on 11x17 (the layout size, 2026-10-04).
+  doc = act(doc, { type: "calibrateDrawingScale", sheetId, a: px(140, 140), b: px(540, 140), length: "100'", apply: { kind: "thisPage" }, snapTo: scaleOfLabel(`3/64" = 1'-0"`)! });
   sp = place();
   const drops: Array<[string, number, number]> = [
     ["block-c", 150, 150], ["block-c", 530, 150], ["block-c", 150, 590], ["block-c", 350, 590],

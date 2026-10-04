@@ -7,6 +7,7 @@ import { findTypical, type Typical } from "../typicals.ts";
 import type { PanelFamily } from "./catalog.ts";
 import { zoneRoomsOf } from "../auto-location.ts";
 import { endEquipmentId, equipmentOf, runsOf, type LinkLists } from "../links/types.ts";
+import type { OverrideHost } from "../overrides.ts";
 
 /**
  * The job's doors and access control panels, and which panel each door lands
@@ -24,7 +25,7 @@ export type PanelHost = {
   readonly devices: readonly Device[];
   readonly typicals: readonly Typical[];
   readonly sections: readonly { readonly sheets: readonly Sheet[] }[];
-} & LinkLists;
+} & LinkLists & OverrideHost;
 
 export interface JobDoor {
   /** The row's lead Device. */

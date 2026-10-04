@@ -38,7 +38,7 @@ const cache = new WeakMap<Sheet, { key: unknown[]; column: GeneratedColumn | nul
 export function panelSheetColumn(host: PanelSheetHost, sheet: Sheet, sheetOf: (typicalId: string) => string | null): GeneratedColumn | null {
   const section = host.sections.find((item) => item.sheets.some((one) => one.id === sheet.id));
   if (section?.letter !== PANEL_SECTION || sheet.kind !== "detail") return null;
-  const key = [host.devices, host.typicals, host.sections, host.stencil];
+  const key = [host.devices, host.typicals, host.sections, host.stencil, host.overrides];
   const hit = cache.get(sheet);
   if (hit && hit.key.every((item, index) => item === key[index])) return hit.column;
   const index = section.sheets.filter((one) => one.kind === "detail").findIndex((one) => one.id === sheet.id);

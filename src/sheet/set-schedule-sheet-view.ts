@@ -41,7 +41,7 @@ const cache = new WeakMap<Sheet, { key: unknown[]; svg: string }>();
 export function renderSetScheduleSheetSvg(input: { document: PlotDocument; sheet: Sheet }): string {
   const kind = setScheduleKindOfSheet(input.sheet);
   if (!kind) return "";
-  const key = [input.document.devices, input.document.typicals, input.document.cableTypes, input.document.stencil, input.document.sections, input.document.cableRuns, input.document.equipment];
+  const key = [input.document.devices, input.document.typicals, input.document.cableTypes, input.document.stencil, input.document.sections, input.document.cableRuns, input.document.equipment, input.document.overrides];
   const hit = cache.get(input.sheet);
   if (hit && hit.key.every((item, index) => item === key[index])) return hit.svg;
   const box = viewportBoxInches(input.sheet);

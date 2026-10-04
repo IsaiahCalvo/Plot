@@ -1,6 +1,6 @@
 // The frame-hold checks of the viewport-owns walk: a Device dragged, nudged,
 // pasted or reloaded mid-drag never ends up cut by the Viewport's frame.
-import { boxInside, deviceBox, deviceNamed, devicesOutside, dragBy, frameOf, markAt, readJob, sheetOf, toastText, viewportMapper, waitForJob } from "./viewport-owns-kit.mjs";
+import { boxInside, deviceBox, deviceNamed, devicesOutside, dragBy, enterViewport, frameOf, markAt, readJob, sheetOf, toastText, viewportMapper, waitForJob } from "./viewport-owns-kit.mjs";
 
 const moved = (name, before) => (job) => {
   const p = deviceNamed(job, name)?.placement;
@@ -10,6 +10,8 @@ const moved = (name, before) => (job) => {
 /** The owner's case: WAP-1-03 dragged onto the title block stops whole inside, tag and all. */
 export async function checkTitleBlockDrag(ctx, page, file) {
   const before = deviceNamed(readJob(file), "WAP-1-03").placement;
+  // A press in Sheet mode picks the frame (2026-10-02); the drag happens inside the Viewport.
+  await enterViewport(page, "WAP-1-03");
   const from = await markAt(page, "WAP-1-03");
   const vp = await viewportMapper(page);
   const width = page.viewportSize().width;
@@ -51,6 +53,7 @@ export async function checkEdgesAndCorners(ctx, page, file) {
   const misses = [];
   for (const [name, [x, y]] of Object.entries(targets)) {
     const before = deviceNamed(readJob(file), "C-1-04").placement;
+    await enterViewport(page, "C-1-04");
     const from = await markAt(page, "C-1-04");
     if (!from) {
       misses.push(`${name}: mark not found`);
@@ -59,6 +62,8 @@ export async function checkEdgesAndCorners(ctx, page, file) {
     await dragBy(page, from, { x: clampX(x), y: clampY(y) }, 12);
     const job = await waitForJob(file, moved("C-1-04", before));
     const c = deviceNamed(job, "C-1-04");
+    // A drag that never moved it would pass the frame check by standing still.
+    if (!moved("C-1-04", before)(job)) misses.push(`${name}: did not move`);
     if (!boxInside(deviceBox(c), frameOf(sheetOf(job)))) misses.push(`${name}: ${c.placement.xIn.toFixed(3)},${c.placement.yIn.toFixed(3)}`);
     if (name === "top-left" || name === "bottom-right") await ctx.shot(page, `corner-${name}`);
   }
