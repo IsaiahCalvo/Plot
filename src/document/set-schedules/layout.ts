@@ -15,7 +15,8 @@ export type ScheduleItem =
 
 /** Arial Narrow is Helvetica at 82 % width, as pdf-write.ts sets it. */
 const NARROW = 0.82;
-export const PAGE_PAD_IN = 0.45;
+/** The drawing area's inset, 0.4 in as every other Sheet sets it (front, G01, H), so tables on every page start on one left edge. */
+export const PAGE_PAD_IN = 0.4;
 /** The table's title strip, a point over the header type, as SE-011 sets it just above the table. */
 const titlePt = (typePt: number): number => typePt + 1;
 const CELL_PAD_X = 0.05;

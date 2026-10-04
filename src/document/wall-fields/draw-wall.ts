@@ -133,7 +133,9 @@ export function wallPrims(gear: ClosetGear, keyOf: (g: GearItem) => number | und
   const plyW = sheets * PLY_W * R;
   const floorY = y0 + (PLY_H + PLY_AFF) * R;
   for (let s = 0; s < sheets; s += 1) out.push(rect(x0 + s * PLY_W * R, y0, PLY_W * R, PLY_H * R, "plywood", WEIGHT.box, "#eeeeee"));
-  out.push({ t: "text", x: x0 + plyW / 2, y: y0 + PLY_H * R - pt(4), s: `Fire-Rated Plywood, ${sheets} Sheet${sheets > 1 ? "s" : ""}, 8'x4' (HxW) (by others)`, size: TEXT.body, anchor: "middle", italic: true, tag: "plywoodLabel" });
+  // Each sheet names itself in its lower left corner, as SE-011 SEC-G02 labels its plywood,
+  // so no words sit across the seam between two sheets.
+  for (let s = 0; s < sheets; s += 1) out.push({ t: "text", x: x0 + s * PLY_W * R + pt(4), y: y0 + PLY_H * R - pt(4), s: "Fire-Rated Plywood, 8'x4' (HxW) (by others)", size: TEXT.body, italic: true, tag: "plywoodLabel" });
   // The trough and the incoming home runs.
   const ty = y0 + MARGIN * R;
   out.push(rect(x0 + MARGIN * R, ty, plyW - 2 * MARGIN * R, TROUGH * R, "trough", WEIGHT.box, "#ffffff"));
