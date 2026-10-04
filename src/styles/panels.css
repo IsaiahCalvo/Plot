@@ -879,44 +879,114 @@ span.cat-fold {
   }
 }
 
-/* --- Schedules: a floating table card over the canvas (Rayon 792 px) ---- */
+/* --- Schedules: a dock under the canvas (tables.md rule 13) -------------- */
 
-/* It opens under the Sheet tabs, never over them: he switches Sheets while
-   the Schedule is up. */
+/* The open schedule is a band under the canvas, the full width of it, so the
+   plan stays in view above (Bluebeam's Markups list, Rayon's bottom panels).
+   `schedule-dock.ts` lines it up with the canvas and sets `--sc-dock-h`; the
+   canvas regions take that as their bottom margin, so nothing is covered.
+   Full width runs it under the side panels too. The phone keeps its sheet. */
 .schedule-dock {
   position: fixed;
-  top: calc(var(--sp-2) + var(--h-sheet-tabs) + var(--sp-2));
-  left: calc(var(--w-rail-strip) + var(--sp-3));
-  right: calc(var(--w-right-rail) + var(--sp-3));
-  bottom: auto;
+  top: auto;
+  left: calc(var(--w-rail-strip) + var(--w-left-rail));
+  right: var(--w-right-rail);
+  bottom: 0;
   z-index: var(--z-drawer);
   display: flex;
-  justify-content: center;
-  height: auto;
+  flex-direction: column;
+  height: var(--sc-dock-h, min(420px, 55dvh));
   padding: 0;
   overflow: visible;
   border: 0;
-  background: none;
-  pointer-events: none;
+  border-top: 1px solid var(--hairline-strong);
+  background: var(--chrome);
+  pointer-events: auto;
 }
 
-:where(.app.stencil-open, .app.left-open, .app.has-left-panel) .schedule-dock {
-  left: calc(var(--w-rail-strip) + var(--w-left-rail) + var(--sp-3));
+/* The top edge: a 7px strip to grab, drawn as the hairline it sits on. */
+.sc-dock-edge {
+  position: absolute;
+  top: -4px;
+  left: 0;
+  right: 0;
+  z-index: 2;
+  height: 7px;
+  cursor: ns-resize;
+  touch-action: none;
+}
+
+.sc-dock-edge::after {
+  content: "";
+  position: absolute;
+  top: 3px;
+  left: 50%;
+  width: 32px;
+  height: 3px;
+  margin-left: -16px;
+  border-radius: 2px;
+  background: var(--hairline-strong);
+  opacity: 0;
+  transition: opacity var(--dur-fade) var(--ease);
+}
+
+.sc-dock-edge:hover::after,
+.sc-dock-edge:focus-visible::after,
+.schedule-dock.is-resizing .sc-dock-edge::after {
+  opacity: 1;
+  background: var(--accent);
+}
+
+.sc-dock-edge:focus-visible {
+  outline: none;
+  box-shadow: inset 0 2px 0 var(--accent);
+}
+
+.schedule-dock.is-resizing {
+  user-select: none;
+}
+
+@media (min-width: 768px) {
+  .app.has-schedule .region-desk,
+  .app.has-schedule .region-canvas-top {
+    margin-bottom: var(--sc-dock-h, min(420px, 55dvh));
+  }
+
+  .app.has-schedule .region-tool-bar {
+    margin-bottom: calc(var(--dock-gap) + var(--sc-dock-h, min(420px, 55dvh)));
+  }
+
+  /* Full width: the side panels end above the band, as the canvas does. */
+  .app.has-schedule:has(.schedule-card.is-wide) .left-panel,
+  .app.has-schedule:has(.schedule-card.is-wide) .region-right-rail {
+    margin-bottom: var(--sc-dock-h, min(420px, 55dvh));
+  }
+
+  #app .schedule-dock .schedule-card,
+  #app .schedule-dock .schedule-card.is-wide {
+    width: 100%;
+    max-height: none;
+    flex: 1 1 auto;
+    min-height: 0;
+    border-radius: 0;
+    box-shadow: none;
+    animation: none;
+  }
+
+  #app .schedule-dock .sc-wrap {
+    flex: 1 1 auto;
+  }
 }
 
 .schedule-card {
   display: flex;
   flex-direction: column;
-  width: min(792px, 100%);
-  max-height: calc(100vh - var(--h-dock) - var(--dock-gap) - var(--sp-6));
+  width: 100%;
   margin: 0;
   padding: 0 var(--sp-25) var(--sp-25);
   border: 0;
-  border-radius: var(--r-side);
   background: var(--chrome);
-  box-shadow: var(--shadow-float);
   pointer-events: auto;
-  animation: plot-pop-down var(--dur-fade) var(--ease);
 }
 
 .sc-head {
@@ -1443,12 +1513,24 @@ button.sc-sync:hover > span {
     left: var(--sp-2);
     right: var(--sp-2);
     bottom: calc(var(--h-phone-bottom-bar) + var(--sp-2));
+    align-items: stretch;
+    height: auto;
+    border-top: 0;
+    background: none;
+    pointer-events: none;
+  }
+
+  /* The phone keeps its full-screen sheet: no edge to drag. */
+  .sc-dock-edge {
+    display: none;
   }
 
   .schedule-card {
     width: 100%;
     max-height: 100%;
     padding: 0 var(--sp-2) var(--sp-2);
+    border-radius: var(--r-side);
+    box-shadow: var(--shadow-float);
   }
 
   .sc-head {
@@ -2344,19 +2426,6 @@ button.sc-sync:hover > span {
   cursor: pointer;
 }
 
-.schedule-dock {
-  align-items: flex-start;
-}
-
-.schedule-card {
-  max-height: 100%;
-}
-
-@media (min-width: 768px) {
-  .schedule-dock {
-    bottom: calc(var(--h-dock) + var(--dock-gap) + var(--sp-25));
-  }
-}
 
 .dialog-foot {
   flex-wrap: wrap;

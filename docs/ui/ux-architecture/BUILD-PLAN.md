@@ -57,6 +57,7 @@ Ranked by value to Isaiah. Each slice fits one helper session. Every session: cl
 - **What:** the schedule opens in a resizable dock under the canvas instead of a card over it; Full width stays; the plan stays in view and the pick sync keeps working. Phone keeps today's full-screen sheet.
 - **Files:** `src/sheet/schedule-ui.ts` (host), `src/shell/layout.ts`, `src/styles/panels.css`, `src/main.ts` (mount only), `test/schedule-dock.test.ts`.
 - **Done when:** with the Camera Schedule open at 1440 x 900, B01's plan shows above it, a row pick outlines the camera on the visible plan, the dock height survives reload (per browser, try/catch).
+- **Done (2026-10-04):** every schedule opens in a band under the canvas (`src/sheet/schedule-dock.ts`), the canvas shrinks by its height and the Sheet fits again, so B01 stays in view and a row pick outlines its camera above the band. Drag the top edge (or focus it and use the arrow keys; double-click resets): 168 px at least, 200 px of plan always left. The height is kept per browser (`plot.scheduleDockHeight`, try/catch). Full width runs it under the side panels. It stays up across Sheets; X and Esc close it. The phone keeps its full-screen sheet. Walk: `scripts/schedule-dock-look.mjs`; tests: `test/schedule-dock.test.ts`.
 
 ### 5. One TableSpec for every table
 - **What:** `TableSpec` and `ColumnSpec` (`tables.md`); Camera, Door, Patching, every set schedule, Enclosure and Board become specs; the grid, paper and Schedules pane take a spec. Enclosure and Board open in the grid. Read-only cells say why on hover.
