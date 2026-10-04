@@ -84,7 +84,10 @@ describe("bughunt 5: small fixes", () => {
     const { sampleSchool } = await import("../scripts/demo/make-site-jobs.ts");
     const doc = sampleSchool(readFileSync("scripts/demo/demo-floor-plan.pdf"), readFileSync("scripts/demo/demo-aerial.png"));
     const byId = new Map(doc.stencil.blocks.map((block) => [block.id, block.defaultTypicalId]));
-    expect(byId.get("block-vk-cd53")).toBe("lib-camera-vk-n14");
+    // The sample places CD53s now (bughunt 11), so the Block points at the job's copy of N14, which keeps its library link.
+    const cd53 = byId.get("block-vk-cd53");
+    const copy = doc.typicals.find((typical) => typical.id === cd53);
+    expect(copy ? copy.library?.id : cd53).toBe("lib-camera-vk-n14");
     expect(byId.get("block-spk")).toBe("lib-av-v11");
     expect(byId.get("block-c")).toBe("sample-camera-n1");
   });
