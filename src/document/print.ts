@@ -419,7 +419,13 @@ function renderSheetPage(document: PrintDocument, sheet: Sheet, pdfSource: PdfUn
     page.restore();
     drawViewportEdge(page, sheet);
     // Enlarged closet plans (G14): zoomed frames of the same plan, over it.
-    drawEnlargedPlans(page, document, sheet, use ? pdfSource : null);
+    // Each added view draws the plan with the same code, through its own transform (docs/ui/viewports/DESIGN.md).
+    drawEnlargedPlans(page, document, sheet, (inner, seen) => {
+      drawUnderlay(inner, seen, use ? pdfSource : null);
+      drawShapes(inner, seen, "strokes", planText, document.devices);
+      drawShapes(inner, seen, "text");
+      drawPathways(inner, document, seen);
+    });
     drawNotesFrame(page, sheet, notesNeedBacking(sheet, viewportBoxInches(sheet), underlayPrints(sheet)));
     // The north arrow and key plan, in the frame's lower right corner (plan-furniture.ts).
     const furniture = planFurniture(document, sheet);

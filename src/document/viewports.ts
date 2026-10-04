@@ -1,0 +1,235 @@
+import { formatDrawingScale, standardScales } from "./scale.ts";
+import { enlargeFactor, planScaleOf, ENLARGED_CAPTION_IN, type EnlargedPlan } from "./enlarged-plans.ts";
+import { drawingNumber, viewportBoxInches, type Sheet } from "./sheet.ts";
+
+/**
+ * Several viewports on one Sheet (docs/ui/viewports/DESIGN.md). Each is a
+ * window on the one plan, never a copy: a frame on the paper, the plan point
+ * at its middle, a zoom (paper inches per Viewport inch), a turn, a lock and
+ * the layers it hides. viewports[0] is the main view the template has always
+ * drawn; the rest are stored in `Sheet.enlargedPlans` (the G14 field, kept by
+ * name so every saved job opens unchanged).
+ */
+
+export type PaperRect = { readonly xIn: number; readonly yIn: number; readonly widthIn: number; readonly heightIn: number };
+export type PlanPoint = { readonly xIn: number; readonly yIn: number };
+
+export type PlotViewport = {
+  readonly id: string;
+  /** 1 is the main view; "B01/2" is the first view added. */
+  readonly number: number;
+  readonly kind: "main" | "enlarged";
+  /** "" for the main view: its title is the title block's. */
+  readonly title: string;
+  readonly frame: PaperRect;
+  readonly center: PlanPoint;
+  /** Paper inches per Viewport inch: 1 for the main view. */
+  readonly k: number;
+  /** Its real scale, paper inches per real inch; null when the plan has none. */
+  readonly paperInPerWorldIn: number | null;
+  readonly rotationDeg: number;
+  readonly locked: boolean;
+  readonly hiddenLayerIds: readonly string[];
+  readonly clip: { readonly kind: "rect" };
+};
+
+export const MAIN_VIEWPORT_ID = "main";
+
+export function mainViewport(sheet: Sheet): PlotViewport {
+  const box = viewportBoxInches(sheet);
+  return {
+    id: MAIN_VIEWPORT_ID,
+    number: 1,
+    kind: "main",
+    title: "",
+    frame: { xIn: box.x, yIn: box.y, widthIn: box.w, heightIn: box.h },
+    center: { xIn: box.w / 2, yIn: box.h / 2 },
+    k: 1,
+    paperInPerWorldIn: planScaleOf(sheet),
+    rotationDeg: 0,
+    locked: false,
+    hiddenLayerIds: [],
+    clip: { kind: "rect" },
+  };
+}
+
+export function viewportOfPlan(sheet: Sheet, plan: EnlargedPlan, number: number): PlotViewport {
+  return {
+    id: plan.id,
+    number,
+    kind: "enlarged",
+    title: plan.title,
+    frame: { xIn: plan.xIn, yIn: plan.yIn, widthIn: plan.widthIn, heightIn: plan.heightIn },
+    center: { xIn: plan.centerXIn, yIn: plan.centerYIn },
+    k: enlargeFactor(sheet, plan),
+    paperInPerWorldIn: planScaleOf(sheet) ? plan.paperInPerWorldIn : null,
+    rotationDeg: plan.rotationDeg ?? 0,
+    locked: plan.locked === true,
+    hiddenLayerIds: plan.hiddenLayerIds ?? [],
+    clip: { kind: "rect" },
+  };
+}
+
+/** Every view on the Sheet: the main one first, then the added ones in the order he added them. */
+export function sheetViewports(sheet: Sheet): PlotViewport[] {
+  return [mainViewport(sheet), ...(sheet.enlargedPlans ?? []).map((plan, index) => viewportOfPlan(sheet, plan, index + 2))];
+}
+
+export function findViewport(sheet: Sheet, id: string): PlotViewport | undefined {
+  return sheetViewports(sheet).find((vp) => vp.id === id);
+}
+
+/** "B01/2". */
+export function viewportRef(sheet: Pick<Sheet, "id">, vp: Pick<PlotViewport, "number">): string {
+  return `${drawingNumber(sheet.id)}/${vp.number}`;
+}
+
+const rad = (deg: number): number => (deg * Math.PI) / 180;
+
+function frameMid(vp: Pick<PlotViewport, "frame">): PlanPoint {
+  return { xIn: vp.frame.xIn + vp.frame.widthIn / 2, yIn: vp.frame.yIn + vp.frame.heightIn / 2 };
+}
+
+/** A plan point (Viewport inches) to where the view draws it on the paper. */
+export function planToPaper(vp: PlotViewport, p: PlanPoint): PlanPoint {
+  const mid = frameMid(vp);
+  const a = rad(vp.rotationDeg);
+  const dx = (p.xIn - vp.center.xIn) * vp.k;
+  const dy = (p.yIn - vp.center.yIn) * vp.k;
+  return { xIn: mid.xIn + dx * Math.cos(a) - dy * Math.sin(a), yIn: mid.yIn + dx * Math.sin(a) + dy * Math.cos(a) };
+}
+
+/** A paper point inside the view's frame to the plan point it shows. */
+export function paperToPlan(vp: PlotViewport, q: PlanPoint): PlanPoint {
+  const mid = frameMid(vp);
+  const a = rad(-vp.rotationDeg);
+  const dx = q.xIn - mid.xIn;
+  const dy = q.yIn - mid.yIn;
+  return { xIn: vp.center.xIn + (dx * Math.cos(a) - dy * Math.sin(a)) / vp.k, yIn: vp.center.yIn + (dx * Math.sin(a) + dy * Math.cos(a)) / vp.k };
+}
+
+export function insidePaper(frame: PaperRect, q: PlanPoint, padIn = 0): boolean {
+  return q.xIn >= frame.xIn - padIn && q.xIn <= frame.xIn + frame.widthIn + padIn && q.yIn >= frame.yIn - padIn && q.yIn <= frame.yIn + frame.heightIn + padIn;
+}
+
+/** True when the view shows this plan point (its clip, a rectangle for now). */
+export function viewShows(vp: PlotViewport, p: PlanPoint, padIn = 0): boolean {
+  return insidePaper(vp.frame, planToPaper(vp, p), padIn * vp.k);
+}
+
+/**
+ * The part of the plan the view shows, unturned: the frame's size over the
+ * zoom, the turn swapping width and height at 90 and 270.
+ */
+export function viewportCrop(vp: PlotViewport): PaperRect {
+  const turned = Math.round(vp.rotationDeg / 90) % 2 === 1;
+  const w = (turned ? vp.frame.heightIn : vp.frame.widthIn) / vp.k;
+  const h = (turned ? vp.frame.widthIn : vp.frame.heightIn) / vp.k;
+  return { xIn: vp.center.xIn - w / 2, yIn: vp.center.yIn - h / 2, widthIn: w, heightIn: h };
+}
+
+/**
+ * The Viewport camera (viewport-camera.ts) that shows this view, unturned,
+ * inside its own frame: local = cam + plan * zoom.
+ */
+export function viewportCamOf(vp: PlotViewport): { zoom: number; xIn: number; yIn: number } {
+  const crop = viewportCrop({ ...vp, rotationDeg: 0 });
+  return { zoom: vp.k, xIn: -crop.xIn * vp.k, yIn: -crop.yIn * vp.k };
+}
+
+/** The view under a paper point: the topmost added view first, then the main view, else none. */
+export function viewportAt(sheet: Sheet, q: PlanPoint): PlotViewport | null {
+  const all = sheetViewports(sheet);
+  for (const vp of all.slice(1).reverse()) if (insidePaper(vp.frame, q)) return vp;
+  return insidePaper(all[0]!.frame, q) ? all[0]! : null;
+}
+
+/** The views that show this plan point, the main one included. */
+export function viewportsShowing(sheet: Sheet, p: PlanPoint): PlotViewport[] {
+  return sheetViewports(sheet).filter((vp) => viewShows(vp, p));
+}
+
+/**
+ * The view's title as Schneider titles a drawing inside the frame: Title
+ * Case, a dash before the place ("Floor Plan - Floor 3", floor-plan.md).
+ * A view bigger than the plan is an Enlarged Plan, a smaller one a Key Plan.
+ */
+export function viewportTitle(vp: PlotViewport): string {
+  if (vp.kind === "main") return "";
+  const name = vp.title.trim();
+  if (/^(enlarged|key|partial)?\s*plan\b/i.test(name)) return name;
+  const lead = vp.k < 0.999 ? "Key Plan" : vp.k > 1.001 ? "Enlarged Plan" : "Partial Plan";
+  return name ? `${lead} - ${name}` : lead;
+}
+
+/** The line under the title: `1/4" = 1'-0"`, or "Not to scale" on a plan with no scale. */
+export function viewportScaleLabel(vp: PlotViewport): string {
+  return vp.paperInPerWorldIn ? formatDrawingScale(vp.paperInPerWorldIn) : "Not to scale";
+}
+
+/** Title 10 pt bold and scale 8 pt under it, Schneider's drawing title sizes (README type table). */
+export const VIEW_TITLE_PT = 10;
+export const VIEW_SCALE_PT = 8;
+/** The title's baseline under the frame, and the scale line's under that, paper inches. */
+export const VIEW_TITLE_GAP_IN = 0.2;
+export const VIEW_SCALE_GAP_IN = 0.35;
+
+/** Every standard architectural scale a view can take, smaller than the plan's too (a key view). */
+export function viewportScaleChoices(): { label: string; paperInPerWorldIn: number }[] {
+  return standardScales("architectural").map((scale) => ({ ...scale }));
+}
+
+/** "1/4"", "1/4" = 1'-0"", "3/16" or "1:48" to paper inches per real inch, or null. */
+export function parseViewScale(text: string): number | null {
+  const t = text.trim().replace(/[“”]/g, '"').replace(/[‘’]/g, "'");
+  const ratio = /^1\s*:\s*(\d+(?:\.\d+)?)$/.exec(t);
+  if (ratio) return Number(ratio[1]) > 0 ? 1 / Number(ratio[1]) : null;
+  const paper = /^(\d+(?:\.\d+)?|\d+\/\d+|\d+\s+\d+\/\d+)\s*"?(?:\s*=\s*1\s*'\s*-?\s*0?\s*"?)?$/.exec(t);
+  if (!paper) return null;
+  const inches = paper[1]!.split(/\s+/).reduce((sum, part) => {
+    const [a, b] = part.split("/").map(Number);
+    return sum + (b ? a! / b : a!);
+  }, 0);
+  return inches > 0 && inches <= 12 ? inches / 12 : null;
+}
+
+/** How near an edge must come to snap, paper inches. */
+export const VIEW_SNAP_IN = 0.12;
+export const VIEW_GRID_IN = 0.125;
+
+/**
+ * Snap a frame being dragged: each of its edges and its middle line up with
+ * the other views' and the main view's edges and middles within VIEW_SNAP_IN,
+ * else it falls on the 1/8 in grid. Returns the frame and the lines it met,
+ * so the desk can draw them.
+ */
+export function snapFrame(frame: PaperRect, others: readonly PaperRect[], mode: "move" | "resize" = "move"): { frame: PaperRect; guides: { axis: "x" | "y"; at: number }[] } {
+  const lines = (axis: "x" | "y") =>
+    others.flatMap((o) => (axis === "x" ? [o.xIn, o.xIn + o.widthIn / 2, o.xIn + o.widthIn] : [o.yIn, o.yIn + o.heightIn / 2, o.yIn + o.heightIn]));
+  const guides: { axis: "x" | "y"; at: number }[] = [];
+  const snapAxis = (axis: "x" | "y", start: number, size: number): number => {
+    const targets = lines(axis);
+    // Resizing moves only the far edge; moving tries the near edge, the middle and the far edge.
+    const probes = mode === "resize" ? [size] : [0, size / 2, size];
+    let best: { shift: number; at: number } | null = null;
+    for (const offset of probes) {
+      for (const at of targets) {
+        const shift = at - (start + offset);
+        if (Math.abs(shift) <= VIEW_SNAP_IN && (!best || Math.abs(shift) < Math.abs(best.shift))) best = { shift, at };
+      }
+    }
+    if (best) {
+      guides.push({ axis, at: best.at });
+      return best.shift;
+    }
+    const edge = mode === "resize" ? start + size : start;
+    return Math.round(edge / VIEW_GRID_IN) * VIEW_GRID_IN - edge;
+  };
+  const dx = snapAxis("x", frame.xIn, frame.widthIn);
+  const dy = snapAxis("y", frame.yIn, frame.heightIn);
+  const next = mode === "resize" ? { ...frame, widthIn: frame.widthIn + dx, heightIn: frame.heightIn + dy } : { ...frame, xIn: frame.xIn + dx, yIn: frame.yIn + dy };
+  return { frame: next, guides };
+}
+
+/** Room a view's title and scale take under its frame, paper inches. */
+export const VIEW_LABEL_IN = ENLARGED_CAPTION_IN;

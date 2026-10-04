@@ -5082,7 +5082,7 @@ function provideSlots(): void {
       render();
       void persistOpen(done);
     } catch (error) {
-      setStatus(error instanceof Error ? error.message : "Plot can't change that enlarged plan", "error");
+      setStatus(error instanceof Error ? error.message : "Plot can't change that view", "error");
       render();
     }
   });
