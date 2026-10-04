@@ -5,6 +5,7 @@ import { isFrontSheet } from "../document/front-sheets.ts";
 import { EDC_LOGO_SVG } from "../document/print-logo-svg.ts";
 import { viewportBoxInches } from "../document/sheet.ts";
 import { figureSvg } from "./figures.ts";
+import { coverFieldOf, legendBlockOf } from "../document/page-sources.ts";
 import { ensurePaperFontsOnScreen } from "./paper-fonts-screen.ts";
 
 /**
@@ -43,6 +44,35 @@ function itemSvg(item: FrontItem): string {
   }
 }
 
+/**
+ * A hit over each cover line that comes from a field, and over each Legend
+ * symbol row: a double-click opens that field or row (desk.ts). The width is
+ * an estimate from the letters; the hit only has to cover the words.
+ */
+function frontHits(doc: PlotDocument, sheet: Sheet, items: readonly FrontItem[]): string {
+  if (sheet.kind !== "cover" && sheet.kind !== "legend") return "";
+  const taken = new Set<string>();
+  return items
+    .map((item) => {
+      if (item.kind !== "text") return "";
+      const size = item.sizePt / 72;
+      const w = item.text.length * size * 0.56 + 0.1;
+      const left = item.anchor === "middle" ? item.x - w / 2 : item.anchor === "end" ? item.x - w : item.x;
+      const box = (x: number, width: number, attr: string, tip: string): string =>
+        `<rect class="ds-hit" stroke-width="0" ${attr} x="${r(x)}" y="${r(item.y - size * 1.05)}" width="${r(width)}" height="${r(size * 1.45)}" fill="transparent" pointer-events="all"><title>${esc(tip)}</title></rect>`;
+      if (sheet.kind === "cover") {
+        const field = coverFieldOf(doc, sheet, item.text);
+        return field ? box(left - 0.05, w, `data-open-field="${esc(field)}"`, `${item.text}: double-click to change it`) : "";
+      }
+      const blockId = legendBlockOf(doc, item.text, taken);
+      if (!blockId) return "";
+      taken.add(blockId);
+      // The row's symbol sits to the left of its name.
+      return box(left - 1.05, w + 1.05, `data-open-legend="${esc(blockId)}"`, `${item.text}: double-click to find it in the Legend list`);
+    })
+    .join("");
+}
+
 /** Cached per Sheet object and what it shows; the Legend reads every Device. */
 const cache = new WeakMap<Sheet, { key: unknown[]; svg: string }>();
 
@@ -58,6 +88,7 @@ export function renderFrontSheetSvg(input: { document: PlotDocument; sheet: Shee
   const svg = `<svg class="front-sheet" data-front-sheet="${esc(input.sheet.kind)}" viewBox="0 0 ${r(box.w)} ${r(box.h)}" width="100%" height="100%" preserveAspectRatio="none" aria-label="${esc(input.sheet.titleBlock.drawingTitle || input.sheet.name)}">
       <rect class="fs-paper" x="0" y="0" width="${r(box.w)}" height="${r(box.h)}"/>
       ${items.map(itemSvg).join("")}
+      ${frontHits(doc, input.sheet, items)}
     </svg>`;
   cache.set(input.sheet, { key, svg });
   return svg;

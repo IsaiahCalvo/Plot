@@ -1,83 +1,125 @@
 import type { Device } from "./device.ts";
-import { enlargedCaption, enlargedCrop, enlargeFactor, insideCrop, planToFrame, type EnlargedPlan } from "./enlarged-plans.ts";
-import { underlayPrints } from "./trace.ts";
-import { imageFromBytes, type PdfPageBuilder } from "./pdf-write.ts";
+import type { EnlargedPlan } from "./enlarged-plans.ts";
+import { isLayerHidden, setLayerStateOn } from "./layers.ts";
+import { ARCH_D_HEIGHT_PT, n, PT_PER_IN, type PdfPageBuilder } from "./pdf-write.ts";
 import { drawDevices } from "./print-devices.ts";
 import { roundedBoxPath } from "./print-shapes.ts";
-import { drawPdfUnderlay, type PdfUnderlaySource } from "./print-underlay-pdf.ts";
 import { viewportBoxInches, type Sheet } from "./sheet.ts";
-import { decodeUnderlayBytes } from "./underlay.ts";
-import { underlayDisplayOf, underlayWashAlpha } from "./underlay-display.ts";
+import {
+  planToPaper,
+  sheetViewports,
+  viewportOfPlan,
+  viewportScaleLabel,
+  viewportTitle,
+  viewShows,
+  VIEW_SCALE_GAP_IN,
+  VIEW_SCALE_PT,
+  VIEW_TITLE_GAP_IN,
+  VIEW_TITLE_PT,
+  type PlotViewport,
+} from "./viewports.ts";
 
 /** The frame's corner, smaller than the Viewport's 0.42 in: a detail box, not a sheet border. */
 export const ENLARGED_RADIUS_IN = 0.12;
 const EDGE_IN = 0.014;
-const CAPTION_PT = 11;
-const CAPTION_GAP_IN = 0.28;
-/** print.ts's UNDERLAY_GRAY_DECODE, repeated so this file does not import print.ts back. */
-const FADED_DECODE: readonly number[] = [0x7b, 0x82, 0x90].flatMap((value) => [1 - 0.55 * (1 - value / 255), 1]);
 
 type DeviceDocument = Parameters<typeof drawDevices>[1];
-type Box = { x: number; y: number; w: number; h: number };
 
-/** The Devices inside the crop, moved to where they print in the frame, at their own paper size. */
-export function devicesInEnlargedPlan(devices: readonly Device[], sheet: Sheet, plan: EnlargedPlan): Device[] {
-  const crop = enlargedCrop(sheet, plan);
-  const view = viewportBoxInches(sheet);
-  return devices.flatMap((device) => {
-    const p = device.placement;
-    if (p.kind !== "placed" || p.sheetId !== sheet.id || !insideCrop(crop, p)) return [];
-    const at = planToFrame(sheet, plan, p);
-    // drawDevices adds the Viewport's corner back; take it off here.
-    return [{ ...device, placement: { ...p, xIn: at.xIn - view.x, yIn: at.yIn - view.y } }];
-  });
-}
+/**
+ * The plan under a view, drawn by print.ts's own plan code (the Underlay,
+ * walls, Shapes and Pathways) for the Sheet it is given. print.ts passes it in
+ * so this file does not import print.ts back.
+ */
+export type DrawPlanContent = (page: PdfPageBuilder, sheet: Sheet) => void;
 
-function underlayInFrame(page: PdfPageBuilder, sheet: Sheet, plan: EnlargedPlan, frame: Box, pdfSource: PdfUnderlaySource | null): void {
-  const underlay = sheet.viewport.underlay;
-  if (!underlay || !underlayPrints(sheet)) return;
-  const k = enlargeFactor(sheet, plan);
-  const corner = planToFrame(sheet, plan, underlay.placement);
-  const place = { x: corner.xIn, y: corner.yIn, w: underlay.placement.widthIn * k, h: underlay.placement.heightIn * k };
-  const display = underlayDisplayOf(underlay);
-  if (underlay.source.kind === "pdf") {
-    if (pdfSource) drawPdfUnderlay(page, pdfSource, frame, place, display);
-  } else {
-    try {
-      const image = imageFromBytes({ mimeType: underlay.source.mimeType, bytes: decodeUnderlayBytes(underlay.source.bytesBase64) });
-      if (image) {
-        page.imageIn({
-          xIn: place.x, yIn: place.y, wIn: place.w, hIn: place.h, widthPx: image.width, heightPx: image.height, bytes: image.bytes, filter: image.filter,
-          ...(display.tone === "faded" ? { decode: FADED_DECODE } : {}),
-        });
-      }
-    } catch {
-      // A broken image prints an empty frame; the floor plan already shows the same fault.
-    }
-  }
-  const alpha = underlayWashAlpha(display);
-  if (alpha > 0) page.save().fillAlpha(alpha).fillRgb("#ffffff").rectIn(frame.x, frame.y, frame.w, frame.h, "f").restore();
+/** The Sheet as one view sees it: its hidden layers off (AutoCAD's VP Freeze). */
+export function sheetSeenBy(sheet: Sheet, vp: Pick<PlotViewport, "hiddenLayerIds">): Sheet {
+  if (vp.hiddenLayerIds.length === 0) return sheet;
+  const layerStates = vp.hiddenLayerIds.reduce((states, id) => setLayerStateOn(states, id, { hidden: true }), sheet.layerStates);
+  return { ...sheet, layerStates };
 }
 
 /**
- * Every enlarged plan on the Sheet: a white frame over the floor plan, the
- * cropped plan and its Devices inside it, the border, and the caption under it.
+ * The Devices a view shows, moved to where they print in its frame, at their
+ * own paper size, turned with the view. One Device is still one Device: this
+ * is a picture for this page only, never written back.
  */
-export function drawEnlargedPlans(page: PdfPageBuilder, document: DeviceDocument, sheet: Sheet, pdfSource: PdfUnderlaySource | null): void {
-  for (const plan of sheet.enlargedPlans ?? []) {
-    const frame = { x: plan.xIn, y: plan.yIn, w: plan.widthIn, h: plan.heightIn };
+export function devicesInView(devices: readonly Device[], sheet: Sheet, vp: PlotViewport): Device[] {
+  const view = viewportBoxInches(sheet);
+  const seen = sheetSeenBy(sheet, vp);
+  return devices.flatMap((device) => {
+    const p = device.placement;
+    if (p.kind !== "placed" || p.sheetId !== sheet.id || isLayerHidden(seen.layerStates, device.layerId) || !viewShows(vp, p)) return [];
+    const at = planToPaper(vp, p);
+    const turn = ((device.rotationDeg ?? 0) + vp.rotationDeg) % 360;
+    // drawDevices adds the Viewport's corner back; take it off here.
+    return [{ ...device, ...(turn ? { rotationDeg: turn } : {}), placement: { ...p, xIn: at.xIn - view.x, yIn: at.yIn - view.y } }];
+  });
+}
+
+/** The G14 name, kept for its callers: the Devices one enlarged plan shows. */
+export function devicesInEnlargedPlan(devices: readonly Device[], sheet: Sheet, plan: EnlargedPlan): Device[] {
+  const index = (sheet.enlargedPlans ?? []).findIndex((item) => item.id === plan.id);
+  return devicesInView(devices, sheet, viewportOfPlan(sheet, plan, index + 2));
+}
+
+/**
+ * The page transform that draws the main plan (Viewport inches from the main
+ * box's corner) into a view: paper' = mid + k R (paper - box - center). In PDF
+ * points, y up, that is `S M S` with S the y flip (DESIGN.md, one renderer).
+ */
+export function viewportCm(sheet: Sheet, vp: PlotViewport): string {
+  const box = viewportBoxInches(sheet);
+  const a = (vp.rotationDeg * Math.PI) / 180;
+  const c = Math.cos(a) * vp.k;
+  const s = Math.sin(a) * vp.k;
+  const mid = { x: vp.frame.xIn + vp.frame.widthIn / 2, y: vp.frame.yIn + vp.frame.heightIn / 2 };
+  // t: paper' = M p + t, with p in main paper inches.
+  const px = box.x + vp.center.xIn;
+  const py = box.y + vp.center.yIn;
+  const tx = mid.x - (c * px - s * py);
+  const ty = mid.y - (s * px + c * py);
+  const H = ARCH_D_HEIGHT_PT;
+  // A = S M S = [[c, s], [-s, c]]; b = -A (0, H) + 72 S t + (0, H).
+  const e = -s * H + PT_PER_IN * tx;
+  const f = -c * H - PT_PER_IN * ty + H;
+  return `${n(c)} ${n(-s)} ${n(s)} ${n(c)} ${n(e)} ${n(f)} cm`;
+}
+
+function drawTitle(page: PdfPageBuilder, vp: PlotViewport): void {
+  const x = vp.frame.xIn;
+  const y = vp.frame.yIn + vp.frame.heightIn;
+  page.textIn({ xIn: x, yIn: y + VIEW_TITLE_GAP_IN, text: viewportTitle(vp), sizePt: VIEW_TITLE_PT, font: "F2", color: "#111111" });
+  page.textIn({ xIn: x, yIn: y + VIEW_SCALE_GAP_IN, text: viewportScaleLabel(vp), sizePt: VIEW_SCALE_PT, font: "F1", color: "#111111" });
+}
+
+/**
+ * Every added view on the Sheet, over the main plan: a white frame, the plan
+ * inside it at the view's scale and turn (the same plan code the main view
+ * prints with), its Devices at paper size, the border, then its title and
+ * scale under it, Schneider style.
+ */
+export function drawEnlargedPlans(page: PdfPageBuilder, document: DeviceDocument, sheet: Sheet, drawPlan: DrawPlanContent | null): void {
+  for (const vp of sheetViewports(sheet).slice(1)) {
+    const frame = { x: vp.frame.xIn, y: vp.frame.yIn, w: vp.frame.widthIn, h: vp.frame.heightIn };
+    const seen = sheetSeenBy(sheet, vp);
     page.save();
     roundedBoxPath(page, frame, ENLARGED_RADIUS_IN, "W n");
     page.fillRgb("#ffffff").rectIn(frame.x, frame.y, frame.w, frame.h, "f");
-    underlayInFrame(page, sheet, plan, frame, pdfSource);
-    const devices = devicesInEnlargedPlan(document.devices, sheet, plan);
+    if (drawPlan) {
+      page.save();
+      page.raw(viewportCm(sheet, vp));
+      drawPlan(page, seen);
+      page.restore();
+    }
+    const devices = devicesInView(document.devices, sheet, vp);
     // No Shapes: the frame's tags step off nothing but each other.
-    if (devices.length > 0) drawDevices(page, { ...document, devices }, { ...sheet, shapes: [], pathways: [] });
+    if (devices.length > 0) drawDevices(page, { ...document, devices }, { ...seen, shapes: [], pathways: [] });
     page.restore();
     page.save();
     page.strokeRgb("#111111").lineWidthIn(EDGE_IN).dashIn([]);
     roundedBoxPath(page, frame, ENLARGED_RADIUS_IN, "s");
     page.restore();
-    page.textIn({ xIn: frame.x, yIn: frame.y + frame.h + CAPTION_GAP_IN, text: enlargedCaption(sheet, plan), sizePt: CAPTION_PT, font: "F2", color: "#111111" });
+    drawTitle(page, vp);
   }
 }

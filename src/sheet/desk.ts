@@ -49,6 +49,7 @@ import { clampViewportInches } from "./drop-hit.ts";
 import {
   IDENTITY_VIEWPORT_CAM,
   clampViewportZoom,
+  setViewportZoomBase,
   clientToViewportWorldInches,
   panViewport,
   viewportWorldTransform,
@@ -76,7 +77,10 @@ import {
 import { bindNotesFrame, notesHint, renderMarkerLayerHtml, renderNotesFrameHtml } from "./notes.ts";
 import { bindSheetTable, renderSheetTableHtml } from "./sheet-table-view.ts";
 import { bindSheetViews, paintSheetViewCrops, renderSheetViewsHtml } from "./sheet-view-ui.ts";
-import { renderEnlargedPlansHtml } from "./enlarged-plan-ui.ts";
+import { passivePlanHtml, renderEnlargedPlansHtml } from "./enlarged-plan-ui.ts";
+import { liveCamFor, liveExtraViewport, liveViewportId, noteLiveCam, setLiveViewport } from "./live-viewport.ts";
+import { viewportAt, viewportCamOf, type PlotViewport } from "../document/viewports.ts";
+import { paperInchesFromClient } from "./notes.ts";
 import { bindEnlargedPlans } from "./enlarged-plan-bind.ts";
 import { paintEnlargedPlans } from "./enlarged-plan-paint.ts";
 import { pickHint, renderPickOverlayHtml, renderResizeHandlesHtml, renderShapeLayerHtml } from "./select-ui.ts";
@@ -91,7 +95,8 @@ import { isDetailSheet } from "../document/detail-sheets.ts";
 import { isFrontSheet } from "../document/front-sheets.ts";
 import { renderFrontSheetSvg } from "./front-sheet-view.ts";
 import { renderDetailSheetSvg } from "./detail-sheet-view.ts";
-import { openClosetCard } from "./closet-card.ts";
+import { PAGE_HIT_SELECTOR, goOfHit, runPageGo } from "./page-go.ts";
+import type { PageGo } from "../document/page-sources.ts";
 import { isRiserSheet } from "../document/riser/riser-sheets.ts";
 import { renderRiserSheetSvg } from "./riser-sheet-view.ts";
 import { isSetScheduleSheet } from "../document/set-schedules/sheets.ts";
@@ -104,6 +109,22 @@ import { renderSetScheduleSheetSvg } from "./set-schedule-sheet-view.ts";
 function isPatchingSheet(sheet: Parameters<typeof isPatchingOnly>[0]): boolean {
   // Generated pages: the Viewport holds Plot's table or drawing, not a plan to work.
   return isPatchingOnly(sheet) || isDetailSheet(sheet) || isFrontSheet(sheet) || isRiserSheet(sheet) || isSetScheduleSheet(sheet);
+}
+
+/**
+ * The item a double-click on a generated page opens: the topmost hit the
+ * page's view drew under the pointer, inside this desk's Viewport. Hand
+ * Shapes and Notes on top still win, so his own Text box opens for typing.
+ */
+function generatedHitAt(desk: HTMLElement, x: number, y: number): PageGo | null {
+  if (typeof document.elementsFromPoint !== "function") return null;
+  for (const node of document.elementsFromPoint(x, y)) {
+    if (!desk.contains(node)) continue;
+    if (node.closest("[data-shape-id], [data-text-shape], [data-notes-frame], [data-marker-id]")) return null;
+    const hit = node.closest(PAGE_HIT_SELECTOR);
+    if (hit) return goOfHit(hit);
+  }
+  return null;
 }
 import { paperSvg, titleBlockEditFields, titleStripHtml, viewportBoxInches, type DeskFocus } from "./title-block.ts";
 import { STRIP_HEIGHT_IN, STRIP_INSET_Y_IN, STRIP_RIGHT_IN, STRIP_WIDTH_IN } from "./title-block-layout.ts";
@@ -237,6 +258,28 @@ function underlayToneDefsHtml(): string {
   return `<svg class="underlay-tone-defs" width="0" height="0" aria-hidden="true" focusable="false"><filter id="underlay-tone" color-interpolation-filters="sRGB"><feColorMatrix type="matrix" values="${UNDERLAY_TONE_MATRIX}" /></filter></svg>`;
 }
 
+/**
+ * The Sheet's Shape, Pathway and Text layers as a still picture for the added
+ * views (docs/ui/viewports/DESIGN.md): the same markup the live plan draws,
+ * nothing picked, every hook off.
+ */
+function viewPlanHtml(document: PlotDocument, sheet: Sheet): string {
+  const still = { ...document, selection: { kind: "none" } } as PlotDocument;
+  const none = still.selection;
+  return passivePlanHtml(
+    renderShapeLayerHtml({ sheet, selection: none, devices: document.devices, pxPerIn: PX_PER_IN }) +
+      renderPathwayLayerHtml({ document: still, sheet, pxPerIn: PX_PER_IN }) +
+      renderTextLayerHtml({ sheet, selection: none, pxPerIn: PX_PER_IN }),
+  );
+}
+
+/** The blue edge round the added view he works in. */
+function liveViewEdgeHtml(vp: PlotViewport): string {
+  const w = vp.frame.widthIn * PX_PER_IN;
+  const h = vp.frame.heightIn * PX_PER_IN;
+  return `<svg class="viewport-edge viewport-edge-view is-live" aria-hidden="true" style="left:${vp.frame.xIn * PX_PER_IN}px;top:${vp.frame.yIn * PX_PER_IN}px" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}"><rect x="0" y="0" width="${w}" height="${h}" rx="11.5" /></svg>`;
+}
+
 export type DeskRenderInput = {
   document: PlotDocument;
   sheet: Sheet | null;
@@ -296,12 +339,26 @@ export function renderDeskRegionHtml(input: DeskRenderInput): string {
     // Move plan change what prints.
     viewportCams.delete(input.sheet.id);
     endMovePlan(false);
+    setLiveViewport(null);
+    noteLiveCam(null);
   }
+  // Viewport mode in an added view (docs/ui/viewports/DESIGN.md): the one live
+  // plan moves onto that view's frame and its camera shows what the view shows.
+  const liveVp = input.focus === "viewport" ? liveExtraViewport(input.sheet) : null;
+  if (liveVp && liveCamFor() !== liveVp.id) {
+    viewportCams.set(input.sheet.id, viewportCamOf(liveVp));
+    noteLiveCam(liveVp.id);
+  }
+  setViewportZoomBase(liveVp?.k ?? 1);
   const paper = input.sheet.template.paper;
   const paperW = paper.widthIn * PX_PER_IN;
   const paperH = paper.heightIn * PX_PER_IN;
   const editing = input.focus === "titleBlock";
   const view = viewportBoxInches(input.sheet);
+  const hitBox = liveVp ? { x: liveVp.frame.xIn, y: liveVp.frame.yIn, w: liveVp.frame.widthIn, h: liveVp.frame.heightIn } : view;
+  // The plan's layers once more as a still picture for the added views, built
+  // before the live layers so their pick state is the live plan's.
+  const planPicture = (input.sheet.enlargedPlans?.length ?? 0) > 0 ? viewPlanHtml(input.document, input.sheet) : "";
   const pendingMarker = Boolean(input.pendingMarkerNoteId);
   const tool = input.tool ?? "select";
   // A match line's label names its target only while that Sheet is in the Project.
@@ -313,9 +370,9 @@ export function renderDeskRegionHtml(input: DeskRenderInput): string {
         <div class="paper-slot" style="width:${paperW}px;height:${paperH}px">
           <div class="paper" data-paper="true" style="width:${paperW}px;height:${paperH}px">
             ${paperSvg({ sheet: input.sheet, document: input.document, focus: input.focus })}
-            <div class="viewport-hit ${input.focus === "viewport" ? "is-live" : ""} ${isCalibrating(input.sheet.id) ? "is-calibrating" : ""} ${isPatchingSheet(input.sheet) ? "is-patching" : ""} ${isRiserSheet(input.sheet) ? "is-riser" : ""}" data-viewport="true" style="left:${view.x * PX_PER_IN}px;top:${view.y * PX_PER_IN}px;width:${view.w * PX_PER_IN}px;height:${view.h * PX_PER_IN}px">
+            <div class="viewport-hit ${input.focus === "viewport" ? "is-live" : ""} ${isCalibrating(input.sheet.id) ? "is-calibrating" : ""} ${isPatchingSheet(input.sheet) ? "is-patching" : ""} ${isRiserSheet(input.sheet) ? "is-riser" : ""}" data-viewport="true"${liveVp ? ` data-live-viewport="${escapeAttr(liveVp.id)}"` : ""} style="left:${hitBox.x * PX_PER_IN}px;top:${hitBox.y * PX_PER_IN}px;width:${hitBox.w * PX_PER_IN}px;height:${hitBox.h * PX_PER_IN}px${liveVp ? `;--vp-k:${liveVp.k}` : ""}">
               ${viewportEmptyHtml(input)}
-              <div class="viewport-world" data-viewport-world style="transform:${viewportWorldTransform(viewportCamFor(input.sheet.id))};--plan-zoom:${viewportCamFor(input.sheet.id).zoom}">
+              <div class="viewport-world" data-viewport-world style="transform:${viewportWorldTransform(viewportCamFor(input.sheet.id))};--plan-zoom:${viewportCamFor(input.sheet.id).zoom}${liveVp ? `;right:auto;bottom:auto;width:${view.w * PX_PER_IN}px;height:${view.h * PX_PER_IN}px` : ""}">
               ${isPatchingOnly(input.sheet) ? renderPatchingTableSvg({ document: input.document, sheet: input.sheet }) : ""}
               ${isDetailSheet(input.sheet) ? renderDetailSheetSvg({ document: input.document, sheet: input.sheet }) : ""}
               ${isFrontSheet(input.sheet) ? renderFrontSheetSvg({ document: input.document, sheet: input.sheet }) : ""}
@@ -375,7 +432,8 @@ export function renderDeskRegionHtml(input: DeskRenderInput): string {
               ${scaleOverlayHtml(input.sheet)}
               </div>
             </div>
-            ${viewportEdgeHtml(view, input.focus, framePickedOn(input.sheet.id))}
+            ${viewportEdgeHtml(view, liveVp ? undefined : input.focus, framePickedOn(input.sheet.id))}
+            ${liveVp ? liveViewEdgeHtml(liveVp) : ""}
             ${planFurnitureHtml(input.document, input.sheet)}
             ${
               input.sheet.notes
@@ -399,7 +457,7 @@ export function renderDeskRegionHtml(input: DeskRenderInput): string {
                 : ""
             }
             ${renderSheetViewsHtml({ sheet: input.sheet, pxPerIn: PX_PER_IN, liveViewId: input.liveViewId })}
-            ${renderEnlargedPlansHtml({ host: input.document, sheet: input.sheet, pxPerIn: PX_PER_IN })}
+            ${renderEnlargedPlansHtml({ host: input.document, sheet: input.sheet, pxPerIn: PX_PER_IN, liveId: liveVp?.id ?? null, planHtml: planPicture })}
             ${editing ? titleBlockDimHtml(paper.widthIn, paper.heightIn) : ""}
             <div class="title-strip ${input.focus === "titleBlock" ? "is-editing" : ""}" data-title-block="true">
               ${titleStripHtml({ sheet: input.sheet, document: input.document })}
@@ -638,6 +696,12 @@ export function bindDesk(input: {
   // natively under a finger, and every pan moves the plan instead.
   desk.classList.toggle("is-plan-camera", input.focus === "viewport");
   let vpCam = viewportCamFor(sheet.id);
+  /** The added view under a client point, or null for the main view (viewports.ts). */
+  const viewUnder = (clientX: number, clientY: number): string | null => {
+    if (!paper) return null;
+    const hit = viewportAt(sheet, paperInchesFromClient(paper, sheet, clientX, clientY));
+    return hit && hit.kind !== "main" ? hit.id : null;
+  };
   const railMount = input.root.querySelector<HTMLElement>("[data-scroll-rails]");
   const deskSpace = desk.querySelector<HTMLElement>(".desk-space");
   const viewportEl = desk.querySelector<HTMLElement>("[data-viewport]");
@@ -1100,7 +1164,9 @@ export function bindDesk(input: {
     apply(choice: ZoomChoice) {
       if (choice === "fit-sheet") {
         if (input.focus === "viewport") {
-          vpCam = IDENTITY_VIEWPORT_CAM;
+          // An added view's Fit is its own printed framing.
+          const home = liveExtraViewport(sheet);
+          vpCam = home ? viewportCamOf(home) : IDENTITY_VIEWPORT_CAM;
           applyViewportWorld();
           publish();
           return;
@@ -1237,6 +1303,7 @@ export function bindDesk(input: {
     if (from === focus) return true;
     const plain = (mode: DeskFocus): boolean => mode === "sheet" || mode === "viewport";
     if (!plain(from) || !plain(focus) || input.pendingBlockId || input.pendingMarkerNoteId) return false;
+    if (liveViewportId() !== null || liveExtraViewport(sheet) !== null) return false;
     // Leaving with the plan zoomed or panned inside the frame puts it back in its
     // printed framing, and the screen-size layers follow the zoom: a full paint.
     if (from === "viewport" && (vpCam.zoom !== 1 || vpCam.xIn !== 0 || vpCam.yIn !== 0)) return false;
@@ -1550,33 +1617,28 @@ export function bindDesk(input: {
       }
       const inViewport =
         Boolean(target.closest("[data-viewport]")) || clickHitsViewport(desk, event.clientX, event.clientY);
-      // A G Sheet's column opens its closet's settings.
-      // Found by the pointer, not the target: the plan's layers sit over the sheet's drawing.
-      const closet = isDetailSheet(sheet)
-        ? [...desk.querySelectorAll<SVGElement>("[data-open-closet]")].find((hit) => {
-            const box = hit.getBoundingClientRect();
-            return event.clientX >= box.left && event.clientX <= box.right && event.clientY >= box.top && event.clientY <= box.bottom;
-          }) ?? null
-        : null;
-      if (closet) {
+      // One rule on every page Plot draws: a double-click opens the editor of
+      // what is under the pointer (a closet box or column, a Typical's
+      // detail, a panel board or door row, a schedule row, a cover line, a
+      // Legend row). Found by the pointer, not the target: the plan's layers
+      // sit over the sheet's drawing.
+      const hit = live.document && isPatchingSheet(sheet) ? generatedHitAt(desk, event.clientX, event.clientY) : null;
+      if (hit && live.document) {
         event.preventDefault();
-        openClosetCard(closet.dataset.openCloset ?? "", { x: event.clientX, y: event.clientY });
-        return;
-      }
-      // A detail Sheet's column opens its Typical in the Typicals panel.
-      const column = isDetailSheet(sheet) && target instanceof Element ? target.closest<SVGElement>("[data-open-typical]") : null;
-      if (column) {
-        event.preventDefault();
-        window.dispatchEvent(new CustomEvent("plot:open-typical", { detail: column.dataset.openTypical }));
+        event.stopPropagation();
+        runPageGo(hit, { x: event.clientX, y: event.clientY }, { document: live.document, sheet });
         return;
       }
       // A Patching Sheet's Viewport holds a table, not a plan: no Viewport mode.
       if (inViewport && !isPatchingSheet(sheet)) {
-        if (input.focus !== "viewport") {
+        const hit = viewUnder(event.clientX, event.clientY);
+        if (input.focus !== "viewport" || (hit ?? null) !== liveViewportId()) {
           event.preventDefault();
           event.stopPropagation();
           // A double-click on a Device enters Viewport mode with that Device picked.
           const device = devicesAt(event.clientX, event.clientY)[0];
+          // The view under the pointer is the one he works in (docs/ui/viewports/DESIGN.md).
+          setLiveViewport(hit);
           input.onFocus("viewport");
           if (device) input.onSelectItems?.([{ kind: "device", id: device }]);
         }
@@ -1639,6 +1701,7 @@ export function bindDesk(input: {
       const pair = modeTaps.register({ key, x: event.clientX, y: event.clientY, t: event.timeStamp, pointerType: "touch" });
       if (pair.isDoubleTap && (pair.key === "viewport" || pair.key === "titleBlock") && input.focus !== pair.key) {
         const device = pair.key === "viewport" ? devicesAt(event.clientX, event.clientY)[0] : undefined;
+        if (pair.key === "viewport") setLiveViewport(viewUnder(event.clientX, event.clientY));
         input.onFocus(pair.key);
         if (device) input.onSelectItems?.([{ kind: "device", id: device }]);
       }

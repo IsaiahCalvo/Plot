@@ -35,7 +35,10 @@ function slots(ink: Ink, key: Key, build: PanelBuild, boards: readonly PlacedBoa
   boards.forEach((b, i) => {
     const col = i % 2;
     const row = Math.floor(i / 2);
-    boardBox(ink, key, b, boardName(build, b), x + col * (SLOT.w + SLOT.gap) * s, y + row * (SLOT.h + SLOT.gap) * s, s);
+    const bx = x + col * (SLOT.w + SLOT.gap) * s;
+    const by = y + row * (SLOT.h + SLOT.gap) * s;
+    boardBox(ink, key, b, boardName(build, b), bx, by, s);
+    ink.hit(bx, by, SLOT.w * s, SLOT.h * s, `device:${build.panel.device.id}`, `Board ${b.position} on ${build.panel.tag}`);
   });
 }
 

@@ -7,7 +7,7 @@ Ranked by value to Isaiah. Each slice fits one helper session. Every session: cl
 | # | Slice | Size | Needs | Wave |
 |---|---|---|---|---|
 | 1 | Never drop his notes with a page (done) | S | none | 1 |
-| 2 | "Made by Plot" card and one double-click rule | M | none | 1 |
+| 2 | "Made by Plot" card and one double-click rule (done) | M | none | 1 |
 | 3 | Show on… links and one selection | M | 2 | 2 |
 | 4 | Docked table under the canvas | S | none | 1 |
 | 5 | One TableSpec for every table | M | 4 | 2 |
@@ -48,6 +48,7 @@ Ranked by value to Isaiah. Each slice fits one helper session. Every session: cl
 - **What:** on every generated Sheet the right panel shows "Made by Plot from…" (links to the sources), the page's own settings (riser: main closet, systems shown, reset labels; G: the closet's choices), and no "Duplicate sheet". Double-click opens the editor of what is under the pointer: cover field, legend row, riser closet box (closet card), G column (closet card, as today), H board or door row (that Device), detail column (its Typical, one double-click), schedule Sheet row (the grid at that row).
 - **Files:** `src/document/page-sources.ts` (new: sources and settings per kind), `src/shell/page-card.ts` (new), `src/shell/selection-panel.ts` (one hook; drop the Duplicate button on generated kinds), `src/shell/title-bar.ts` (menu item), `src/sheet/desk.ts` (double-click dispatch on generated Sheets), `src/sheet/riser-sheet-view.ts`, `src/sheet/detail-sheet-view.ts`, `src/sheet/set-schedule-sheet-view.ts`, `src/sheet/front-sheet-view.ts` (hit attributes), `test/page-card.test.ts`.
 - **Done when:** on the Sample School every Sheet from A01 to T01 shows the card; a double-click on C01's MDF box, H02's board A, L01's A5 column and I01's second row each opens the right editor in one double-click; no generated Sheet shows Duplicate.
+- **Done (2026-10-04):** `page-sources.ts` answers each Sheet's recipe, sources and hint; `page-card.ts` draws the card (riser settings inline) and `src/sheet/page-go.ts` opens a link or a hit. Each view draws hits (`data-open-closet|typical|device|row|field|legend`, stroke 0 so neighbours never overlap); panel boards and Termination rows come from `Ink.hit` and `Table.rowRefs`, never printed. Checked on the built site at 1440 x 900 and 390 x 844: all 20 Sheets show the card, the four double-clicks open the MDF closet card, ACP-1-01 on B01, the second door Typical (A5, now numbered A2 in the sample), and the Access grid at Exterior door 1; no generated Sheet shows Duplicate. Rulings in `typicals-decisions.md` (2026-10-04).
 
 ### 3. Show on… links and one selection
 - **What:** a Device's card lists every page and table that shows it ("Camera Schedule row 5", "Riser C01: MDF cameras", "Wall layout G02", "Panel H02, board B, Reader 2", "Detail O01") from one `whereShown(doc, ref)`. Each link opens the page with the item outlined. A pick on the riser, a G box or an H port picks the same Device and shows the same card.

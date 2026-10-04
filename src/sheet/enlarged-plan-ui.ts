@@ -1,20 +1,24 @@
 import "../styles/enlarged-plans.css";
 import { findBlock, type Device, type Stencil } from "../document/device.ts";
-import { enlargedCaption, enlargedCrop, enlargedScaleChoices, insideCrop, planToFrame, type EnlargedPlan } from "../document/enlarged-plans.ts";
 import { isLayerHidden } from "../document/layers.ts";
 import type { Sheet } from "../document/sheet.ts";
-import { closetLabel, riserCloset } from "../document/closets.ts";
 import type { Closet } from "../document/links/types.ts";
 import { underlayDisplayOf } from "../document/underlay-display.ts";
+import { sheetSeenBy } from "../document/print-enlarged.ts";
+import { planToPaper, sheetViewports, viewportCrop, viewportScaleLabel, viewportTitle, viewShows, type PlotViewport } from "../document/viewports.ts";
 import { figureSvg } from "./figures.ts";
 import { drawnSymbol, type SymbolHost } from "../document/plan-symbols.ts";
+import { viewportCardHtml } from "./viewport-card.ts";
 
 /**
- * Enlarged closet plans on the desk (ledger G14). Each one is a frame on the
- * paper that shows a crop of the floor plan at its own scale, the Devices in
- * that crop at their own paper size, and the caption under it, as the PDF
- * prints it (print-enlarged.ts). The frame drags to move; the corner grip
- * resizes it; a click picks it and opens its card (name, closet, scale).
+ * The added views on the desk (docs/ui/viewports/DESIGN.md; ledger G14's
+ * enlarged plans). Each one is a frame on the paper: the plan inside it at
+ * its own scale and turn (the Underlay crop, then the Sheet's own Shape and
+ * Pathway layers with their hooks taken off), the Devices it shows at their
+ * paper size, and its title and scale under it, as print-enlarged.ts prints
+ * it. The frame drags to move; the corner grip resizes it; a click picks it
+ * and opens its card. The live view (Viewport mode in it) is drawn by the
+ * desk's one live plan instead, so it is skipped here.
  */
 
 let pickedId: string | null = null;
@@ -31,59 +35,104 @@ function esc(value: string): string {
   return value.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll('"', "&quot;");
 }
 
-type Host = SymbolHost & { readonly devices: readonly Device[]; readonly stencil: Stencil; readonly closets?: readonly Closet[] };
+export type ViewHost = SymbolHost & {
+  readonly devices: readonly Device[];
+  readonly stencil: Stencil;
+  readonly closets?: readonly Closet[];
+  readonly layers?: readonly { readonly id: string; readonly name: string }[];
+};
 
-function symbolOf(host: Host, device: Device): string {
-  const drawn = drawnSymbol(host, device);
-  return drawn ? figureSvg(drawn.key, drawn.turnDeg ? `style="transform:rotate(${drawn.turnDeg}deg)"` : "", drawn.style) : "";
+/** The Sheet's live layer markup as a still picture: every `data-` hook off, so no desk lookup lands on it. */
+export function passivePlanHtml(html: string): string {
+  return html.replace(/\sdata-[a-z0-9-]+(="[^"]*")?/g, "").replace(/\stabindex="[^"]*"/g, "");
 }
 
-function devicesHtml(host: Host, sheet: Sheet, plan: EnlargedPlan, px: number): string {
-  const crop = enlargedCrop(sheet, plan);
+function symbolOf(host: ViewHost, device: Device, turn: number): string {
+  const drawn = drawnSymbol(host, device);
+  if (!drawn) return "";
+  const deg = (drawn.turnDeg + turn) % 360;
+  return figureSvg(drawn.key, deg ? `style="transform:rotate(${deg}deg)"` : "", drawn.style);
+}
+
+function devicesHtml(host: ViewHost, sheet: Sheet, vp: PlotViewport, px: number): string {
+  const seen = sheetSeenBy(sheet, vp);
   return host.devices
     .flatMap((device) => {
       const p = device.placement;
-      if (p.kind !== "placed" || p.sheetId !== sheet.id || isLayerHidden(sheet.layerStates, device.layerId) || !insideCrop(crop, p)) return [];
-      const block = findBlock(host.stencil, device.blockId);
-      if (!block) return [];
-      const at = planToFrame(sheet, plan, p);
-      const left = (at.xIn - plan.xIn - p.widthIn / 2) * px;
-      const top = (at.yIn - plan.yIn - p.heightIn / 2) * px;
+      if (p.kind !== "placed" || p.sheetId !== sheet.id || isLayerHidden(seen.layerStates, device.layerId) || !viewShows(vp, p)) return [];
+      if (!findBlock(host.stencil, device.blockId)) return [];
+      const at = planToPaper(vp, p);
+      const left = (at.xIn - vp.frame.xIn - p.widthIn / 2) * px;
+      const top = (at.yIn - vp.frame.yIn - p.heightIn / 2) * px;
       return [
-        `<span class="enlarged-plan-device" style="left:${left}px;top:${top}px;width:${p.widthIn * px}px;height:${p.heightIn * px}px">${symbolOf(host, device)}<span class="enlarged-plan-tag">${esc(device.name)}</span></span>`,
+        `<span class="enlarged-plan-device" style="left:${left}px;top:${top}px;width:${p.widthIn * px}px;height:${p.heightIn * px}px">${symbolOf(host, device, vp.rotationDeg)}<span class="enlarged-plan-tag">${esc(device.name)}</span></span>`,
       ];
     })
     .join("");
 }
 
-function cardHtml(host: Host, sheet: Sheet, plan: EnlargedPlan): string {
-  const closets = host.closets ?? [];
-  const closetOptions = [`<option value="">None</option>`, ...closets.map((closet) => `<option value="${esc(closet.id)}"${closet.id === plan.closetId ? " selected" : ""}>${esc(closetLabel(riserCloset(closet)))}</option>`)].join("");
-  const choices = enlargedScaleChoices(sheet);
-  const scaleOptions = choices.length
-    ? choices.map((choice) => `<option value="${choice.paperInPerWorldIn}"${Math.abs(choice.paperInPerWorldIn - plan.paperInPerWorldIn) < 1e-9 ? " selected" : ""}>${esc(choice.label)}</option>`).join("")
-    : `<option value="">Set the plan's scale first</option>`;
-  return `<div class="enlarged-plan-card" data-enlarged-card>
-    <label>Name<input data-enlarged-name type="text" value="${esc(plan.title)}" placeholder="Closet 2A" maxlength="60"></label>
-    ${closets.length ? `<label>Closet<select data-enlarged-closet>${closetOptions}</select></label>` : ""}
-    <label>Scale<select data-enlarged-scale${choices.length ? "" : " disabled"}>${scaleOptions}</select></label>
-    <button type="button" class="enlarged-plan-delete" data-enlarged-delete>Delete</button>
-  </div>`;
+/**
+ * The turned box that holds the plan: the unturned crop at the view's zoom,
+ * centered on the frame and turned about its middle. The Underlay paints into
+ * its crop (enlarged-plan-paint.ts); the plan's layers sit in a world the size
+ * of the main view, scaled and slid so the crop fills the box.
+ */
+function viewBoxHtml(sheet: Sheet, vp: PlotViewport, px: number, planHtml: string, mainSize: { w: number; h: number }): string {
+  const crop = viewportCrop(vp);
+  const w = crop.widthIn * vp.k * px;
+  const h = crop.heightIn * vp.k * px;
+  const left = (vp.frame.widthIn * px - w) / 2;
+  const top = (vp.frame.heightIn * px - h) / 2;
+  const turn = vp.rotationDeg ? `;transform:rotate(${vp.rotationDeg}deg)` : "";
+  const world = `width:${mainSize.w * px}px;height:${mainSize.h * px}px;transform:scale(${vp.k}) translate(${-crop.xIn * px}px, ${-crop.yIn * px}px)`;
+  const tone = underlayDisplayOf(sheet.viewport.underlay).tone;
+  return `<div class="enlarged-plan-view" data-tone="${tone}" style="left:${left}px;top:${top}px;width:${w}px;height:${h}px${turn}">
+      <div class="enlarged-plan-crop" data-enlarged-crop></div>
+      <div class="enlarged-plan-world" style="${world}">${planHtml}</div>
+    </div>`;
 }
 
-export function renderEnlargedPlansHtml(input: { host: Host; sheet: Sheet; pxPerIn: number }): string {
+/** The title and scale under the frame, Schneider style: bold title, the scale on the line under it. */
+function titleHtml(vp: PlotViewport): string {
+  return `<p class="enlarged-plan-caption"><span class="enlarged-plan-title">${esc(viewportTitle(vp))}</span><span class="enlarged-plan-scale">${esc(viewportScaleLabel(vp))}</span></p>`;
+}
+
+export function renderEnlargedPlansHtml(input: {
+  host: ViewHost;
+  sheet: Sheet;
+  pxPerIn: number;
+  /** The view Viewport mode works in: drawn by the live plan, not here. */
+  liveId?: string | null;
+  /** The plan's layers as a still picture (passivePlanHtml), the same for every view. */
+  planHtml?: string;
+}): string {
   const px = input.pxPerIn;
-  return (input.sheet.enlargedPlans ?? [])
-    .map((plan) => {
-      const picked = plan.id === pickedId;
-      const tone = underlayDisplayOf(input.sheet.viewport.underlay).tone;
-      return `<div class="enlarged-plan${picked ? " is-picked" : ""}" data-enlarged-plan="${esc(plan.id)}" data-tone="${tone}" style="left:${plan.xIn * px}px;top:${plan.yIn * px}px;width:${plan.widthIn * px}px;height:${plan.heightIn * px}px">
-        <div class="enlarged-plan-crop" data-enlarged-crop></div>
-        <div class="enlarged-plan-devices">${devicesHtml(input.host, input.sheet, plan, px)}</div>
-        <p class="enlarged-plan-caption">${esc(enlargedCaption(input.sheet, plan))}</p>
+  const views = sheetViewports(input.sheet);
+  const main = views[0]!;
+  const size = { w: main.frame.widthIn, h: main.frame.heightIn };
+  const planHtml = input.planHtml ?? "";
+  // With an added view live, the main view is the picture, so the edit shows there at once.
+  const mainPicture = input.liveId
+    ? `<div class="viewport-picture" data-viewport-picture="main" aria-hidden="true" style="left:${main.frame.xIn * px}px;top:${main.frame.yIn * px}px;width:${main.frame.widthIn * px}px;height:${main.frame.heightIn * px}px">${viewBoxHtml(input.sheet, main, px, planHtml, size)}<div class="enlarged-plan-devices">${devicesHtml(input.host, input.sheet, main, px)}</div></div>`
+    : "";
+  const added = views
+    .slice(1)
+    .filter((vp) => vp.id !== input.liveId)
+    .map((vp) => {
+      const picked = vp.id === pickedId;
+      return `<div class="enlarged-plan${picked ? " is-picked" : ""}${vp.locked ? " is-locked" : ""}" data-enlarged-plan="${esc(vp.id)}" style="left:${vp.frame.xIn * px}px;top:${vp.frame.yIn * px}px;width:${vp.frame.widthIn * px}px;height:${vp.frame.heightIn * px}px">
+        <div class="enlarged-plan-clip">${viewBoxHtml(input.sheet, vp, px, planHtml, size)}</div>
+        <div class="enlarged-plan-devices">${devicesHtml(input.host, input.sheet, vp, px)}</div>
+        ${titleHtml(vp)}
         <span class="enlarged-plan-grip" data-enlarged-resize title="Drag to resize"></span>
-        ${picked ? cardHtml(input.host, input.sheet, plan) : ""}
+        ${picked ? viewportCardHtml(input.host, input.sheet, vp) : ""}
       </div>`;
     })
     .join("");
+  const liveTitle = input.liveId ? views.find((vp) => vp.id === input.liveId) : undefined;
+  // The live view keeps its title on the paper while he works in it.
+  const live = liveTitle
+    ? `<div class="enlarged-plan-live-title" style="left:${liveTitle.frame.xIn * px}px;top:${liveTitle.frame.yIn * px}px;width:${liveTitle.frame.widthIn * px}px;height:${liveTitle.frame.heightIn * px}px">${titleHtml(liveTitle)}</div>`
+    : "";
+  return mainPicture + added + live;
 }
