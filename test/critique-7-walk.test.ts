@@ -149,7 +149,10 @@ describe("the seventh review's fixes, in the browser", () => {
     const phone = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
     const page = await phone.newPage();
     await openApp(page, `${server.baseUrl}/?plot=${encodeURIComponent("Phone Job/Phone Job.plt")}`);
-    await page.locator('[data-device-id][aria-label^="C-1-01,"]').first().tap({ force: true });
+    // A tap in Sheet mode picks the frame (2026-10-02); a double-tap goes in with the Device picked.
+    const c1 = page.locator('[data-device-id][aria-label^="C-1-01,"]').first();
+    await c1.tap({ force: true });
+    await c1.tap({ force: true });
     await expect.poll(() => page.locator("[data-device-card]").count(), { timeout: 5000 }).toBe(1);
     await page.waitForTimeout(500);
     await page.locator('.phone-bottom [data-phone-stop="tools"]').first().tap({ force: true });

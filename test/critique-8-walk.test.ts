@@ -105,7 +105,11 @@ describe("the eighth review's fixes, in the browser", () => {
     await expect.poll(() => mark(page, "C-1-03").count()).toBeGreaterThan(0);
     await page.keyboard.press("Escape");
     // Shift and a click adds C-1-03 to C-1-01.
-    await mark(page, "C-1-03").click({ force: true });
+    // A click in Sheet mode picks the frame (2026-10-02): a double-click goes in with C-1-03 picked.
+    const focus = await page.evaluate(() => document.querySelector<HTMLElement>("[data-desk]")?.dataset.focus);
+    if (focus === "viewport") await mark(page, "C-1-03").click({ force: true });
+    else await mark(page, "C-1-03").dblclick({ force: true });
+    await page.waitForTimeout(300);
     await mark(page, "C-1-02").click({ force: true, modifiers: ["Shift"] });
     await expect.poll(() => page.evaluate(() => document.querySelector(".props-panel")?.textContent ?? "")).toMatch(/Selection\s*2\s*Devices/);
     await page.keyboard.press("Escape");
