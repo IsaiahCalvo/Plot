@@ -7,10 +7,15 @@ import { readXlsxSheet, writeXlsxSheet } from "./xlsx.ts";
 import { parseDelimited, toTsv } from "./delimited.ts";
 import { autoLocationOf, excelLocation, type AutoRooms } from "./auto-location.ts";
 import { patchingClosetGroups, type PatchingGroupHost } from "./patching-groups.ts";
+import { refreshPage, type PageWant } from "./recipes/generated.ts";
+import { reconcilePages } from "./recipes/reconcile.ts";
 
 export const PATCHING_SECTION = "D";
 export const PATCHING_SECTION_TITLE = "Schedules";
+/** The number old jobs gave Patching Sheets (PS1, PS2); they open as D Sheets (slice 12). */
 export const PATCHING_SHEET_PREFIX = "PS";
+/** A Patching page's key: "schedule:patching:1". */
+export const PATCHING_KEY_PREFIX = "schedule:patching:";
 export const PATCHING_DEFAULT_ROWS = 21;
 export const PATCHING_LEFTOVER_MAX = 4;
 export const PATCHING_MAX_ROWS = 26;
@@ -267,8 +272,21 @@ export function isPatchingField(value: unknown): value is PatchingField {
   return typeof value === "string" && (PATCHING_FIELDS as readonly string[]).includes(value);
 }
 
-export function isPatchingSheet(sheet: Sheet): boolean {
-  return sheet.kind === "schedule" && patchingSheetIndex(sheet.id) !== null;
+/** A Patching Schedule page: known by its key, or by its old PS number in a job from before slice 12. */
+export function isPatchingSheet(sheet: Pick<Sheet, "kind" | "id" | "generated">): boolean {
+  if (sheet.kind !== "schedule") return false;
+  if (sheet.generated) return sheet.generated.key.startsWith(PATCHING_KEY_PREFIX);
+  return patchingSheetIndex(sheet.id) !== null;
+}
+
+/** Which page of the Patching Schedule this Sheet prints, from 0. */
+export function patchingPageIndex(sheet: Pick<Sheet, "id" | "generated">): number {
+  const key = sheet.generated?.key;
+  if (key?.startsWith(PATCHING_KEY_PREFIX)) {
+    const n = Number(key.slice(PATCHING_KEY_PREFIX.length));
+    return Number.isInteger(n) && n >= 1 ? n - 1 : 0;
+  }
+  return patchingSheetIndex(sheet.id) ?? 0;
 }
 
 export function patchingSheetId(index: number): string {
@@ -488,8 +506,8 @@ export function rowsOnPatchingSheet(document: PatchingRowsHost, sheetIndex: numb
   return linesOnPatchingSheet(document, sheetIndex).flatMap((line) => (line.kind === "row" ? [line.row] : []));
 }
 
-function makePatchingSheet(input: { id: string; name: string; projectName: string; existing?: Sheet; titleFrom?: TitleBlock }): Sheet {
-  const generated: Sheet = {
+function makePatchingSheet(input: { id: string; name: string; projectName: string; titleFrom?: TitleBlock }): Sheet {
+  return {
     id: input.id,
     name: input.name,
     kind: "schedule",
@@ -507,74 +525,56 @@ function makePatchingSheet(input: { id: string; name: string; projectName: strin
     shapes: [],
     layerStates: [],
   };
-  if (!input.existing) {
-    return generated;
-  }
-  // Review 8: a set that grew from two Patching Sheets to three still printed
-  // "Patching Schedule 1 of 2". A title Plot wrote follows the count; one he
-  // typed stays.
-  const was = input.existing.titleBlock.drawingTitle;
-  const ours = new RegExp(`^${PATCHING_TITLE}( \\d+ of \\d+)?$`).test(was);
-  return {
-    ...generated,
-    titleBlock: ours && was !== input.name ? { ...input.existing.titleBlock, drawingTitle: input.name } : input.existing.titleBlock,
-    viewport: input.existing.viewport,
-    buildingFloor: input.existing.buildingFloor,
-    notes: input.existing.notes,
-    sheetTable: input.existing.sheetTable,
-    views: input.existing.views,
-    markers: input.existing.markers,
-    shapes: input.existing.shapes,
-    layerStates: input.existing.layerStates,
-  };
 }
 
-function existingPatchingSheets(sections: readonly PatchingSection[]): Map<string, Sheet> {
-  const found = new Map<string, Sheet>();
-  for (const section of sections) {
-    for (const sheet of section.sheets) {
-      if (isPatchingSheet(sheet)) {
-        found.set(sheet.id, sheet);
-      }
-    }
-  }
-  return found;
+/** The Patching Schedule's pages by what they show: "schedule:patching:2" is its second page (slice 12). */
+export function patchingWants(input: PatchingRowsHost): PageWant[] {
+  const sizes = patchingSheetSizes(patchingLinesOf(input).length);
+  return sizes.map((_size, index) => ({
+    recipe: "schedule",
+    key: `${PATCHING_KEY_PREFIX}${index + 1}`,
+    title: sizes.length === 1 ? PATCHING_TITLE : `${PATCHING_TITLE} ${index + 1} of ${sizes.length}`,
+  }));
 }
 
+/** True when the job prints a Patching Schedule: it has a row, or its Sheets are already in the set, and he has not taken it off. */
+export function patchingInSet(input: PatchingRowsHost & { readonly sections: readonly PatchingSection[]; readonly schedulesOff?: readonly string[] }): boolean {
+  if ((input.schedulesOff ?? []).includes("patching")) return false;
+  return input.sections.some((section) => section.sheets.some(isPatchingSheet)) || patchingLinesOf(input).length > 0;
+}
+
+/**
+ * The Patching Schedule as a recipe (slice 12): its pages in Section D,
+ * known by key, numbered by the Section's one rule (D01, D02 after his own
+ * Sheets), each keeping his notes and typed title through a reflow. `on`
+ * false takes the pages off (a page with his work stays as a plain Sheet).
+ */
 export function buildPatchingScheduleOn(input: Omit<PatchingGroupHost, "sections"> & {
   sections: readonly PatchingSection[];
   devices: readonly Device[];
   stencil: Stencil;
   projectName: string;
-}): PatchingSection[] {
-  const sizes = patchingSheetSizes(patchingLinesOf(input).length);
-  const existing = existingPatchingSheets(input.sections);
+}, on = true): PatchingSection[] {
+  const wants = on ? patchingWants(input) : [];
   const titleFrom = titleSourceSheet(input)?.titleBlock;
-  const generated = sizes.map((_size, index) => {
-    const id = patchingSheetId(index);
-    const name =
-      sizes.length === 1 ? PATCHING_TITLE : `${PATCHING_TITLE} ${index + 1} of ${sizes.length}`;
-    return makePatchingSheet({
-      id,
-      name,
-      projectName: input.projectName,
-      existing: existing.get(id),
-      titleFrom,
-    });
-  });
+  // An old page with its PS number keeps its place among the pages: match it by key first.
+  const legacy = (sheet: Sheet): Sheet => (sheet.generated || !isPatchingSheet(sheet) ? sheet : { ...sheet, generated: { recipe: "schedule", key: `${PATCHING_KEY_PREFIX}${(patchingSheetIndex(sheet.id) ?? 0) + 1}`, title: sheet.titleBlock.drawingTitle } });
   return input.sections.map((section) => {
     if (section.letter !== PATCHING_SECTION) {
-      return {
-        ...section,
-        sheets: section.sheets.filter((sheet) => !isPatchingSheet(sheet)),
-      };
+      return section.sheets.some(isPatchingSheet) ? { ...section, sheets: section.sheets.filter((sheet) => !isPatchingSheet(sheet)) } : section;
     }
-    const kept = section.sheets.filter((sheet) => !isPatchingSheet(sheet));
-    return {
-      ...section,
-      title: PATCHING_SECTION_TITLE,
-      sheets: [...kept, ...generated],
-    };
+    if (wants.length === 0 && !section.sheets.some(isPatchingSheet)) return section;
+    const sheets = reconcilePages({ letter: section.letter, sheets: section.sheets.map(legacy) }, {
+      wants,
+      owns: isPatchingSheet,
+      make: (want, id, existing) => {
+        if (!existing) return { ...makePatchingSheet({ id, name: want.title, projectName: input.projectName, ...(titleFrom ? { titleFrom } : {}) }), generated: want };
+        // Review 8: a title Plot wrote follows the count ("1 of 3"); one he typed stays.
+        return refreshPage(existing, id, want, (title) => new RegExp(`^${PATCHING_TITLE}( \\d+ of \\d+)?$`).test(title));
+      },
+    });
+    if (!sheets) return section;
+    return { ...section, title: section.title || PATCHING_SECTION_TITLE, sheets };
   });
 }
 

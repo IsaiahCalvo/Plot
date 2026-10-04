@@ -1,0 +1,127 @@
+import type { PlotDocument } from "./model.ts";
+import { buildPatchingScheduleOn, isPatchingSheet, patchingInSet, patchingLinesOf, PATCHING_KEY_PREFIX, PATCHING_SECTION, PATCHING_TITLE, patchingSheetIndex } from "./patching.ts";
+import { numberSections } from "./recipes/reconcile.ts";
+import { parseSchedulesOff, parseTableViews, withScheduleOff, withTableView, type TableView } from "./schedule-placement.ts";
+import { SET_SCHEDULE_INFO, SET_SCHEDULE_KINDS, isSetScheduleKind } from "./set-schedules/index.ts";
+import { setScheduleRowCount, setSchedulesInSet, setSchedulesOnSheets, withSetScheduleSheets } from "./set-schedules/sheets.ts";
+import { applyRenumber } from "./sheet-actions.ts";
+import type { Sheet } from "./sheet.ts";
+
+/**
+ * The steps that place a schedule (slice 12): put it in the set or take it
+ * off, and save what it prints. Every printed schedule ("camera", "access",
+ * "cable", ..., "patching") goes through these, from the desk's Print control
+ * and from `plot schedule sheets|columns`.
+ */
+
+export class ScheduleActionError extends Error {
+  readonly name = "ScheduleActionError";
+}
+
+/** The printed schedules: the nine set schedules, the Camera Schedule and the Patching Schedule. */
+export const PRINTED_SCHEDULES: readonly string[] = [...SET_SCHEDULE_KINDS, "patching"];
+
+export function printedTitle(kind: string): string {
+  if (kind === "patching") return PATCHING_TITLE;
+  return isSetScheduleKind(kind) ? SET_SCHEDULE_INFO[kind].title : kind;
+}
+
+function patchingSections(document: PlotDocument, on: boolean): PlotDocument["sections"] {
+  return buildPatchingScheduleOn({
+    sections: document.sections,
+    devices: document.devices,
+    stencil: document.stencil,
+    projectName: document.project.name,
+    closets: document.closets,
+    closetFloorRules: document.closetFloorRules,
+    riser: document.riser,
+  }, on) as PlotDocument["sections"];
+}
+
+/**
+ * Put a schedule in the set (its Sheets appear now, even with no row yet) or
+ * take it off (its Sheets go; one with his notes stays as a plain Sheet).
+ */
+export function scheduleInSetOn(document: PlotDocument, kind: string, on: boolean): PlotDocument {
+  if (kind !== "patching" && !isSetScheduleKind(kind)) throw new ScheduleActionError(`Plot has no printed schedule called "${kind}".`);
+  const next: PlotDocument = { ...document, schedulesOff: withScheduleOff(document.schedulesOff, kind, !on) };
+  if (kind === "patching") return { ...next, sections: patchingSections(next, on) };
+  const kinds = setSchedulesInSet(next);
+  if (on) kinds.add(kind);
+  else kinds.delete(kind);
+  return { ...next, sections: withSetScheduleSheets(next, kinds) as PlotDocument["sections"] };
+}
+
+/** Save what a schedule prints (columns, order, sort); null puts Plot's back. Its Sheets lay out again. */
+export function tableViewOn(document: PlotDocument, kind: string, view: TableView | null): PlotDocument {
+  if (kind === "patching") throw new ScheduleActionError("The Patching Schedule prints Schneider's columns, in Plot's order.");
+  if (!isSetScheduleKind(kind)) throw new ScheduleActionError(`Plot has no printed schedule called "${kind}".`);
+  const tableViews = withTableView(document.tableViews, kind, view);
+  const { tableViews: _old, ...rest } = document;
+  const next: PlotDocument = { ...rest, ...(tableViews ? { tableViews } : {}) };
+  const sections = withSetScheduleSheets(next);
+  return sections === next.sections ? next : { ...next, sections: sections as PlotDocument["sections"] };
+}
+
+/** Plot's words on an old Patching page: its name or a stock title. A title he typed is his. */
+function patchingTitleOurs(sheet: Sheet): boolean {
+  const title = sheet.titleBlock.drawingTitle;
+  return title === sheet.name || new RegExp(`^${PATCHING_TITLE}( \\d+ of \\d+)?$`).test(title);
+}
+
+/**
+ * Old Patching Sheets (PS1, PS2) open as the Patching Schedule's pages in
+ * Section D with normal numbers (D01, D02 after his own Sheets), with the
+ * same rows, notes and title block. The issues follow the new numbers, as
+ * Renumber carries them, so each page keeps its Drawing List marks.
+ */
+function renumberOldPatching(document: PlotDocument): PlotDocument {
+  const section = document.sections.find((item) => item.letter === PATCHING_SECTION);
+  if (!section || !section.sheets.some((sheet) => isPatchingSheet(sheet) && !sheet.generated)) return document;
+  const old = section.sheets.filter((sheet) => isPatchingSheet(sheet) && !sheet.generated);
+  const count = old.length;
+  const marked = section.sheets.map((sheet) => {
+    if (!old.includes(sheet)) return sheet;
+    const index = patchingSheetIndex(sheet.id) ?? 0;
+    const title = patchingTitleOurs(sheet) ? sheet.titleBlock.drawingTitle : count === 1 ? PATCHING_TITLE : `${PATCHING_TITLE} ${index + 1} of ${count}`;
+    return { ...sheet, generated: { recipe: "schedule", key: `${PATCHING_KEY_PREFIX}${index + 1}`, title } };
+  });
+  const numbered = numberSections([{ ...section, sheets: marked }])[0]!;
+  const ids = new Map<string, string>();
+  for (const sheet of numbered.sheets) {
+    const was = marked.find((item) => item.generated?.key === sheet.generated?.key && old.some((one) => one.id === item.id));
+    if (was && sheet.generated?.key.startsWith(PATCHING_KEY_PREFIX) && was.id !== sheet.id) ids.set(was.id, sheet.id);
+  }
+  const sections = document.sections.map((item) => (item === section ? { ...section, sheets: marked } : item));
+  const renamed = applyRenumber({ ...document, sections }, ids);
+  const byNumber = (sheet: Sheet): number => Number(/\d+$/.exec(sheet.id)?.[0] ?? 0);
+  return { ...renamed, sections: renamed.sections.map((item) => (item.letter === PATCHING_SECTION ? { ...item, sheets: [...item.sheets].sort((a, b) => byNumber(a) - byNumber(b)) } : item)) };
+}
+
+/**
+ * A PLT from before slice 12 opens unchanged: a schedule it had not put on
+ * Sheets though it has rows is marked off the set, so opening adds no page;
+ * a schedule with no row yet stays automatic and appears with its first row.
+ */
+function legacyOff(document: PlotDocument): string[] {
+  const onSheets = setSchedulesOnSheets(document.sections);
+  const off = SET_SCHEDULE_KINDS.filter((kind) => !onSheets.has(kind) && setScheduleRowCount(document, kind) > 0) as string[];
+  const patchingOn = document.sections.some((section) => section.sheets.some(isPatchingSheet));
+  if (!patchingOn && patchingLinesOf(document).length > 0) off.push("patching");
+  return off.sort();
+}
+
+/** The slice 12 parts of a PLT as it opens: views, schedules off, and old Patching Sheets renumbered. */
+export function openSchedules(document: PlotDocument, raw: Record<string, unknown>): PlotDocument {
+  const tableViews = parseTableViews(raw.tableViews);
+  const saved = parseSchedulesOff(raw.schedulesOff);
+  const withViews: PlotDocument = { ...document, ...(tableViews ? { tableViews } : {}) };
+  const schedulesOff = saved ?? legacyOff(withViews);
+  return renumberOldPatching({ ...withViews, schedulesOff });
+}
+
+/** True when this printed schedule is in the set now. */
+export function scheduleInSet(document: PlotDocument, kind: string): boolean {
+  if (kind === "patching") return patchingInSet(document);
+  return isSetScheduleKind(kind) && setSchedulesInSet(document).has(kind);
+}

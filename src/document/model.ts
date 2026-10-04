@@ -221,6 +221,7 @@ import {
   editPatchingFieldOn,
   isPatchingSheet,
   parsePatchingTableStyle,
+  patchingInSet,
   PatchingClashError,
   snapshotPatching,
   type PatchingClashResolution,
@@ -266,6 +267,8 @@ import { keepHandWork } from "./generated-keep.ts";
 import { parseGenerated } from "./recipes/generated.ts";
 import { numberSections } from "./recipes/reconcile.ts";
 import { stampPageKeys } from "./recipes/stamp.ts";
+import { openSchedules, scheduleInSetOn, tableViewOn } from "./schedule-actions.ts";
+import type { TableView, TableViews } from "./schedule-placement.ts";
 import { followAnchors } from "./recipes/anchors.ts";
 import { isSetScheduleKind, type SetScheduleKind } from "./set-schedules/index.ts";
 import { markTableCopiedOn } from "./tables/excel.ts";
@@ -461,6 +464,10 @@ export type PlotDocument = {
   readonly riser?: RiserData;
   /** The job's own mounting heights by part kind (mounting-heights.ts). Absent: every part on its default. */
   readonly mountingHeights?: JobHeights;
+  /** Printed schedules he took off the set ("camera", "cable", "patching"); every other one the job needs prints (slice 12). */
+  readonly schedulesOff?: readonly string[];
+  /** What each printed schedule prints: columns, order and sort, per job (schedule-placement.ts). */
+  readonly tableViews?: TableViews;
 };
 
 /** The Project's Device symbol size in paper inches. */
@@ -644,6 +651,10 @@ export type PlotAction =
   | { readonly type: "buildPatchingSchedule" }
   /** Put a set schedule (access, camera, cable, AV, BOM) on its own Sheets; they keep in step after that. */
   | { readonly type: "putScheduleOnSheets"; readonly kind: SetScheduleKind }
+  /** Put a printed schedule ("camera", "cable", "patching") in the set, or take it off (slice 12). */
+  | { readonly type: "setScheduleInSet"; readonly kind: string; readonly on: boolean }
+  /** Save what a printed schedule prints (columns, order, sort); null puts Plot's back. */
+  | { readonly type: "setTableView"; readonly kind: string; readonly view: TableView | null }
   | {
       readonly type: "applyPatchingExcel";
       readonly rows: readonly PatchingExcelRow[];
@@ -723,6 +734,7 @@ export function createProject(input: { name: string; now?: Date }): PlotDocument
     typicals: [],
     tagStyle: "auto",
     printPaper: "ansiB",
+    schedulesOff: [],
   };
 }
 
@@ -1079,7 +1091,9 @@ function hasPatchingSheets(document: PlotDocument): boolean {
  * `buildPatchingSchedule` (Put on Sheets) does.
  */
 function withPatchingSheets(document: PlotDocument): PlotDocument {
-  if (!hasPatchingSheets(document)) {
+  // Slice 12: the Patching Schedule is automatic, in Section D once it has a row, until he takes it off the set.
+  const on = patchingInSet(document);
+  if (!on && !hasPatchingSheets(document)) {
     return document;
   }
   return {
@@ -1092,7 +1106,7 @@ function withPatchingSheets(document: PlotDocument): PlotDocument {
       closets: document.closets,
       closetFloorRules: document.closetFloorRules,
       riser: document.riser,
-    }) as PlotDocument["sections"],
+    }, on) as PlotDocument["sections"],
   };
 }
 
@@ -1853,7 +1867,7 @@ function patchingInStep(before: PlotDocument, after: PlotDocument): PlotDocument
     after.closetFloorRules !== before.closetFloorRules ||
     after.riser !== before.riser ||
     ((after.closets?.length ?? 0) > 1 && after.sections !== before.sections);
-  if (after === before || (after.devices === before.devices && !regrouped) || !hasPatchingSheets(after)) return after;
+  if (after === before || (after.devices === before.devices && !regrouped) || (!hasPatchingSheets(after) && !patchingInSet(after))) return after;
   const synced = withPatchingSheets(after);
   const shape = (doc: PlotDocument): string => JSON.stringify(doc.sections.map((section) => section.sheets.filter(isPatchingSheet).map((sheet) => [sheet.id, sheet.name, sheet.titleBlock.drawingTitle])));
   return shape(synced) === shape(after) ? after : synced;
@@ -2639,20 +2653,19 @@ function applyActionCore(input: {
       };
     case "buildPatchingSchedule":
       return {
-        ...buildPatchingOn(document, input.now),
+        ...buildPatchingOn({ ...document, schedulesOff: (document.schedulesOff ?? []).filter((kind) => kind !== "patching") }, input.now),
         scheduleView: "patching",
       };
+    case "setScheduleInSet":
+    case "setTableView": {
+      const next = wrapDeviceError(() => (action.type === "setScheduleInSet" ? scheduleInSetOn(document, action.kind, action.on) : tableViewOn(document, action.kind, action.view)));
+      return pruneDocument({ ...next, project: { ...document.project, updatedAt: nowIso(input.now) } });
+    }
     case "putScheduleOnSheets": {
       if (!isSetScheduleKind(action.kind)) {
         throw new PlotDocumentError("Put the access, camera, cable, AV or materials schedule on Sheets");
       }
-      const on = setSchedulesOnSheets(document.sections);
-      on.add(action.kind);
-      return {
-        ...document,
-        project: { ...document.project, updatedAt: nowIso(input.now) },
-        sections: withSetScheduleSheets(document, on) as PlotDocument["sections"],
-      };
+      return { ...scheduleInSetOn(document, action.kind, true), project: { ...document.project, updatedAt: nowIso(input.now) } };
     }
     case "applyPatchingExcel": {
       try {
@@ -3325,6 +3338,8 @@ export function parsePlot(text: string): PlotDocument {
   if (adopted !== parsed) Object.assign(parsed, { equipment: adopted.equipment }, linksStep({ ...parsed, equipment: adopted.equipment }, parsed.devices));
   // A PLT from before pages carried their key: each page is marked with what its place shows (recipes/stamp.ts).
   Object.assign(parsed, { sections: stampPageKeys(parsed) });
+  // Slice 12: print views, schedules off the set (an old job opens unchanged), old PS Sheets as D pages.
+  Object.assign(parsed, openSchedules(parsed, raw));
   // A saved job lays its detail Sheets out by today's rules, so a wide Typical (V17) still gets its own Sheet.
   Object.assign(parsed, { sections: withDetailSheets(parsed) });
   const incoming = parseSelection(raw.selection);

@@ -59,6 +59,8 @@ const ALL = [
   "setCloudRevision",
   // Revisions in one place (slice 14): title blocks read the set's issues.
   "editSheetRevision", "deleteSheetRevision", "addSheetRevision", "editIssue", "setIssueSheet", "useSetRevisions",
+  // Schedules automatic, one placement, print columns (slice 12).
+  "setScheduleInSet", "setTableView",
 ] as const satisfies readonly PlotAction["type"][];
 
 // A new PlotAction type that ALL lacks makes this line a type error: add the type to ALL.
