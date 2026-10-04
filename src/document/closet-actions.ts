@@ -33,7 +33,7 @@ export type ClosetAction =
   | { readonly type: "setRiserSystems"; readonly hidden: readonly RiserSystem[] }
   | { readonly type: "setSheetBuilding"; readonly sheetId: string; readonly building: string }
   /** Move a group's label on the riser, in inches off where Plot puts it; 0, 0 puts it back. */
-  | { readonly type: "moveRiserLabel"; readonly key: string; readonly dxIn: number; readonly dyIn: number }
+  | { readonly type: "moveRiserLabel"; readonly key: string; readonly dxIn: number; readonly dyIn: number; readonly by?: "desk" | "cli" }
   /** Put every dragged riser label back where Plot puts it. */
   | { readonly type: "resetRiserLabels" };
 

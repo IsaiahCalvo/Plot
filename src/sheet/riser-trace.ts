@@ -1,3 +1,4 @@
+import { riserLabelOffsets } from "../document/overrides.ts";
 import { findCloset, closetLabel, closetPlanOf } from "../document/closets.ts";
 import type { PlotDocument } from "../document/model.ts";
 import { backboneText } from "../document/riser/riser-draw-backbones.ts";
@@ -107,7 +108,7 @@ function onLabelUp(event: PointerEvent): void {
   event.stopPropagation();
   justDragged = true;
   setTimeout(() => (justDragged = false), 0);
-  const was = current.riser?.labelOffsets?.[done.key] ?? { dxIn: 0, dyIn: 0 };
+  const was = riserLabelOffsets(current)[done.key] ?? { dxIn: 0, dyIn: 0 };
   const said = panelAction.peek()?.({ type: "moveRiserLabel", key: done.key, dxIn: was.dxIn + done.dx, dyIn: was.dyIn + done.dy }, "Label moved");
   if (typeof said === "string" && said) {
     for (const el of labelsOf(done.key)) el.removeAttribute("transform");

@@ -59,6 +59,8 @@ const ALL = [
   "setCloudRevision",
   // Revisions in one place (slice 14): title blocks read the set's issues.
   "editSheetRevision", "deleteSheetRevision", "addSheetRevision", "editIssue", "setIssueSheet", "useSetRevisions",
+  // One overrides store (slice 8): Reset on the page card, plot override clear.
+  "resetOverride", "resetOverrides",
 ] as const satisfies readonly PlotAction["type"][];
 
 // A new PlotAction type that ALL lacks makes this line a type error: add the type to ALL.

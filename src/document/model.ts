@@ -258,6 +258,7 @@ import { applyMountingHeightAction, isMountingHeightAction, parseMountingHeights
 import { MountingHeightError, type JobHeights } from "./mounting-heights.ts";
 import { withWallFieldSheets } from "./wall-fields/sheets.ts";
 import { applyClosetAction, ClosetError, isClosetAction, prepareClosetLinkAction, riserInStep, type ClosetAction } from "./closet-actions.ts";
+import { applyOverrideAction, isOverrideAction, OverrideError, parseOverrides, type OverrideAction, type Overrides } from "./overrides.ts";
 import type { RiserData } from "./closets.ts";
 import { parseRiserData } from "./closet-parse.ts";
 import { syncContentsToSetting, syncSettingToContents } from "./closet-network.ts";
@@ -460,6 +461,8 @@ export type PlotDocument = {
   readonly riser?: RiserData;
   /** The job's own mounting heights by part kind (mounting-heights.ts). Absent: every part on its default. */
   readonly mountingHeights?: JobHeights;
+  /** His hand changes to the pages Plot draws, keyed `<recipe>/<item>/<prop>` (overrides.ts). Absent: none. */
+  readonly overrides?: Overrides;
 };
 
 /** The Project's Device symbol size in paper inches. */
@@ -664,7 +667,8 @@ export type PlotAction =
   | RenumberAction
   | SheetAction
   | ManageAction
-  | ClosetAction;
+  | ClosetAction
+  | OverrideAction;
 
 export class PlotDocumentError extends Error {
   readonly name = "PlotDocumentError";
@@ -1953,10 +1957,17 @@ function applyActionCore(input: {
   }
   if (isClosetAction(action)) {
     try {
-      const changed = applyClosetAction(document, action);
+      const changed = applyClosetAction(document, action, input.now);
       return { ...changed, project: { ...document.project, updatedAt: nowIso(input.now) } };
     } catch (error) {
       throw new PlotDocumentError(error instanceof ClosetError ? error.message : "That closet edit could not be made");
+    }
+  }
+  if (isOverrideAction(action)) {
+    try {
+      return { ...applyOverrideAction(document, action), project: { ...document.project, updatedAt: nowIso(input.now) } };
+    } catch (error) {
+      throw new PlotDocumentError(error instanceof OverrideError ? error.message : "Plot can't reset that change");
     }
   }
   if (isTypicalAction(action)) {
@@ -3317,6 +3328,9 @@ export function parsePlot(text: string): PlotDocument {
   Object.assign(parsed, links);
   const riser = parseRiserData(raw.riser, new Set((links.closets ?? []).map((closet) => closet.id)), new Set(parsed.cableTypes.map((type) => type.id)));
   if (riser) (parsed as { riser?: RiserData }).riser = riser;
+  // One store for his hand changes (overrides.ts); a PLT from before kept riser label offsets and Legend lists apart.
+  const overrides = parseOverrides(raw);
+  if (overrides) (parsed as { overrides?: Overrides }).overrides = overrides;
   Object.assign(parsed, linksStep(parsed, links.cableRuns ? parsed.devices : null));
   // One switch, one name: closet switch equipment ties to the Switch Device homed there (land-all.ts).
   const adopted = adoptSwitchDevices(parsed);

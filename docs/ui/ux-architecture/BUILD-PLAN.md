@@ -13,7 +13,7 @@ Ranked by value to Isaiah. Each slice fits one helper session. Every session: cl
 | 5 | One TableSpec for every table | M | 4 | 2 |
 | 6 | Excel round trip and CLI on every table | M | 5 | 3 |
 | 7 | Pages known by what they show; one numbering rule; anchored notes (done) | L | 1 | 3 |
-| 8 | One overrides store with marks and Reset | M | 2, 7 | 4 |
+| 8 | One overrides store with marks and Reset (done) | M | 2, 7 | 4 |
 | 9 | `plot page list|show|render` for agents | S | none | 1 |
 | 10 | Wall layout gear overrides | M | 8 | 5 |
 | 11 | Panel port and supply overrides | M | 8 | 5 |
@@ -82,6 +82,7 @@ Ranked by value to Isaiah. Each slice fits one helper session. Every session: cl
 - **What:** `PlotDocument.overrides`; migrate `riser.labelOffsets` and the Legend's hidden and added lists; the page card lists "Your changes on this page" with Reset; overridden fields show a dot and "Use Plot's value"; Links lists unused overrides; `plot override list|clear`.
 - **Files:** `src/document/overrides.ts` (new), `src/document/closets.ts`, `src/document/riser/riser-model.ts`, `src/document/front-matter.ts`, `src/document/front-data.ts`, `src/shell/page-card.ts`, `src/document/links/check.ts`, `src/agent/commands-override.ts` (new), `test/overrides.test.ts`.
 - **Done when:** a dragged riser label and a hidden Legend row show in the card, reset one at a time, survive reload and a closet added; an old PLT's offsets read the same.
+- **Done (2026-10-04):** `PlotDocument.overrides` (`src/document/overrides.ts`) holds every hand change as `{ value, by, at }` under `<recipe>/<item>/<prop>`: a dragged riser label is `riser/group/<group key>/offset`, a Legend row `legend/symbol/<block id>/hidden` (true hidden, false shown with none placed; Plot shows a row once placed). `riser.labelOffsets` and the front record's `legendHidden` and `legendAdded` are gone; an old PLT moves them in on open and draws the same. `overrides-list.ts` says each change in words with its pages; the page card lists "Your changes on this page" with Reset and "Reset all" (`resetOverride`, `resetOverrides`, one undo step); a Legend row he changed wears a dot in the panel with "Use Plot's value"; Links lists unused changes with Clear; `plot override list|clear`. Walk: `scripts/overrides-look.mjs` on the built site at 1440 x 900 (drag on C01, hide on A02, reload, Add closet, Reset each, undo); tests: `test/overrides.test.ts`. Also fixed: a wall layout's page card drew every column to find its closets, which threw `No symbol "keyBubble"` on the site before the drawing art loaded (`wallClosetKeysOnSheet`, `test/art-late-page-card.test.ts`). Left: `check.ts` is untouched (the Links pane reads the store itself); closet settings, typed Device values and `typical.pinned` keep their own homes until slices 10, 11 and 15 move them; the riser has no on-page dot for a moved label (its card row is the mark).
 
 ### 9. `plot page list|show|render` for agents
 - **What:** list every page with recipe, state and hand work; show a page's items with Refs and sources; render one page (PNG or PDF) through Issue's own drawing.
