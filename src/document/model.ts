@@ -261,7 +261,8 @@ import { applyClosetAction, ClosetError, isClosetAction, prepareClosetLinkAction
 import type { RiserData } from "./closets.ts";
 import { parseRiserData } from "./closet-parse.ts";
 import { syncContentsToSetting, syncSettingToContents } from "./closet-network.ts";
-import { withRiserSheets } from "./riser/riser-sheets.ts";
+import { isRiserSheet, withRiserSheets } from "./riser/riser-sheets.ts";
+import { keepHandWork } from "./generated-keep.ts";
 import { isSetScheduleKind, type SetScheduleKind } from "./set-schedules/index.ts";
 import { isSetScheduleSheet, setSchedulesOnSheets, withSetScheduleSheets } from "./set-schedules/sheets.ts";
 
@@ -1452,6 +1453,10 @@ function duplicateSheetOn(input: {
   if (isPatchingSheet(source) || source.kind === "detail" || isSetScheduleSheet(source)) {
     throw new PlotDocumentError("You can duplicate a plan Sheet, not a schedule or detail Sheet");
   }
+  // Plot draws the riser from the closets, so a copy would vanish at the next step; it used to reply ok and do nothing.
+  if (isRiserSheet(source)) {
+    throw new PlotDocumentError("You can duplicate a plan Sheet, not a riser. Plot draws the riser from your closets and Devices.");
+  }
   const buildingFloor = wrapDeviceError(() => requireBuildingFloor(input.buildingFloor));
   const letter = sectionLetterOf(input.document, input.sheetId);
   const id = nextSheetId(input.document, letter);
@@ -1486,8 +1491,10 @@ function setLastOpenSheetOn(input: {
   sheetId: string | null;
   now?: Date;
 }): PlotDocument {
-  if (input.sheetId !== null) {
-    requireSheet(input.document, input.sheetId);
+  // A save stamps the Sheet on the desk. One the step just took away (C01 when the last IDF goes) stamps
+  // none, so the save still lands; it threw "Sheet C1 is not in this Project" and the edit was lost on reload.
+  if (input.sheetId !== null && !findSheet(input.document, input.sheetId)) {
+    return setLastOpenSheetOn({ ...input, sheetId: null });
   }
   if (input.document.lastOpenSheetId === input.sheetId) {
     return input.document;
@@ -1673,7 +1680,20 @@ export function applyAction(input: { document: PlotDocument; action: PlotAction;
   const core = withTagCounters(input.document.tagCounters, () => applyActionCore(input));
   const mode = holdModeFor(input.action);
   const held = mode && core !== input.document ? holdTouched(input.document, core, mode.sheetId, mode.mode) : core;
-  return closetSpotsStep(input.document, pathwaysInStep(input.document, risersInStep(input.document, wallsInStep(input.document, detailsInStep(input.document, setSchedulesInStep(input.document, runsInStep(input.document, linksInStep(input.document, countersInStep(input.document, patchingInStep(input.document, relinkDimensions(input.document, followWalls(input.document, held))))))))))));
+  const synced = closetSpotsStep(input.document, pathwaysInStep(input.document, risersInStep(input.document, wallsInStep(input.document, detailsInStep(input.document, setSchedulesInStep(input.document, runsInStep(input.document, linksInStep(input.document, countersInStep(input.document, patchingInStep(input.document, relinkDimensions(input.document, followWalls(input.document, held))))))))))));
+  return keptInStep(input.document, synced, input.action);
+}
+
+/**
+ * A generated Sheet that the step dropped (by the wall, riser, schedule,
+ * detail or Patching syncs above, or by the edit itself) and that holds his
+ * Shapes, Notes, Markers or typed title stays as a plain Sheet (generated-keep.ts).
+ * A Sheet he deleted himself goes; Move and Renumber Sheets only change ids.
+ */
+function keptInStep(before: PlotDocument, after: PlotDocument, action: PlotAction): PlotDocument {
+  if (after === before || after.sections === before.sections) return after;
+  if (action.type === "moveSheet" || action.type === "renumberSheets") return after;
+  return keepHandWork(before, after, new Set(action.type === "deleteSheet" ? [action.sheetId] : []));
 }
 
 /**

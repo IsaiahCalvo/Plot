@@ -64,6 +64,16 @@
   transform: none;
 }
 
+/* Every Section's + stands in one column: it never shrinks under a long title,
+   and a Section with no menu (no Sheets yet) keeps the menu's room after it. */
+.sl-head .sl-add {
+  flex: 0 0 auto;
+}
+
+.sl-head .sl-add:last-child {
+  margin-right: calc(var(--h-icon-button) + var(--sp-15));
+}
+
 .sl-head:hover .sl-more.is-section,
 .sl-head:focus-within .sl-more.is-section {
   opacity: 1;

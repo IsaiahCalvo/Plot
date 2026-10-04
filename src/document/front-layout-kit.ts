@@ -82,6 +82,17 @@ export function clip(value: string, maxIn: number, sizePt: number, bold = false)
   return `${cut.trimEnd()}...`;
 }
 
+/**
+ * A name fitted to `maxIn`: when it runs long, a closing "(...)" goes first
+ * ("Door Contact (Door Position Switch)" reads "Door Contact", the word
+ * Schneider's legends use), and only then is it cut with "...".
+ */
+export function fitName(value: string, maxIn: number, sizePt: number, bold = false): string {
+  if (widthOf(value, sizePt, bold) <= maxIn) return value;
+  const short = value.replace(/\s*\([^()]*\)$/, "");
+  return clip(short || value, maxIn, sizePt, bold);
+}
+
 /** A bold section heading with a heavy rule under it, Schneider's Legend style. Returns the y below it. */
 export function heading(out: FrontItem[], x: number, y: number, w: number, value: string, sizePt: number): number {
   out.push(text(x, y + sizePt / 72, value, sizePt, true));
@@ -101,7 +112,7 @@ export function table(out: FrontItem[], input: { x: number; y: number; columns: 
   const headH = input.headH ?? rowH;
   const pad = 0.08;
   let y = input.y;
-  const cells = (values: readonly string[], minH: number, bold: boolean): void => {
+  const cells = (values: readonly string[], minH: number, bold: boolean, header = false): void => {
     // A long cell wraps onto more lines and the whole row grows with it, as Excel's wrap does.
     const lines = columns.map((column, index) => wrap(values[index] ?? "", column.w - pad * 2, sizePt, bold));
     const most = Math.max(1, ...lines.map((cell) => cell.length));
@@ -114,13 +125,14 @@ export function table(out: FrontItem[], input: { x: number; y: number; columns: 
       const top = y + h / 2 - ((cell.length - 1) * step) / 2 + (sizePt / 72) * 0.35;
       cell.forEach((value, line) => {
         const base = top + line * step;
-        out.push(column.align === "middle" ? text(left + column.w / 2, base, value, sizePt, bold, "middle") : text(left + pad, base, value, sizePt, bold));
+        // Header words sit centered over every column, as SE-011's Revision Log and Drawing List set them.
+        out.push(column.align === "middle" || header ? text(left + column.w / 2, base, value, sizePt, bold, "middle") : text(left + pad, base, value, sizePt, bold));
       });
       left += column.w;
     });
     y += h;
   };
-  if (headH > 0) cells(columns.map((column) => column.label), headH, true);
+  if (headH > 0) cells(columns.map((column) => column.label), headH, true, true);
   input.rows.forEach((row) => cells(row, rowH, false));
   return y;
 }
