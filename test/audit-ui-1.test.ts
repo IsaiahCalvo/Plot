@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { layoutSchedule, PAGE_PAD_IN, schedulePageItems } from "../src/document/set-schedules/layout.ts";
 import { fitName, table, widthOf, type FrontItem } from "../src/document/front-layout-kit.ts";
@@ -85,5 +86,46 @@ describe("the wall layout's plywood", () => {
         expect(label.x).toBeLessThan(sheet.x + sheet.w / 4);
       });
     }
+  });
+});
+
+/** One rule's body in a stylesheet, by its exact selector line. */
+function ruleOf(file: string, selector: string): string {
+  const css = readFileSync(file, "utf8");
+  const at = css.indexOf(`${selector} {`);
+  expect(at, `${selector} in ${file}`).toBeGreaterThanOrEqual(0);
+  return css.slice(at, css.indexOf("}", at));
+}
+
+describe("the desk's panels", () => {
+  it("keeps every Section's + in one column in the Sheets panel", () => {
+    expect(ruleOf("src/styles/sheets-history.css", ".sl-head .sl-add")).toContain("flex: 0 0 auto");
+    expect(ruleOf("src/styles/sheets-history.css", ".sl-head .sl-add:last-child")).toContain("margin-right: calc(var(--h-icon-button) + var(--sp-15))");
+  });
+
+  it("stretches a flowed Block tile to its row, so tile bottoms line up", () => {
+    expect(ruleOf("src/styles/panels.css", "[data-stencil] .cat-flow .cat")).toContain("flex-direction: column");
+    expect(ruleOf("src/styles/panels.css", "[data-stencil] .cat-flow .tile")).toContain("flex: 1 1 auto");
+  });
+
+  it("keeps a panel select's words clear of its caret", () => {
+    expect(ruleOf("src/styles/chrome.css", "#app .left-panel .pp-select select")).toContain("padding-right: 22px");
+    expect(ruleOf("src/styles/closets.css", ".clo-floor-row")).toContain("minmax(0, 1.4fr)");
+  });
+
+  it("sets checkbox words at 12 px, not a label's 0.8rem", () => {
+    expect(ruleOf("src/styles/panels.css", ".p-check")).toContain("font-size: var(--text-sm)");
+  });
+
+  it("mounts the Layers list flush, at the inset every other list uses", () => {
+    expect(readFileSync("src/shell/left-panel.ts", "utf8")).toMatch(/head\("Layers"[^\n]*<div class="pane-body is-flush">/);
+  });
+
+  it("spaces the Issue dialog's record fields 6 px apart, as its Advanced rows", () => {
+    expect(ruleOf("src/styles/panels.css", ".print-record-fields")).toContain("gap: var(--sp-15)");
+  });
+
+  it("sets a panel note flush with the labels and the fields", () => {
+    expect(ruleOf("src/styles/annotate.css", ".pp .pp-note")).toContain("padding: 0 0 var(--sp-2)");
   });
 });

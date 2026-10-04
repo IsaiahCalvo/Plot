@@ -130,7 +130,7 @@ export function renderLeftSideHtml(input: LeftPanelInput): string {
     },
     {
       name: "layers",
-      html: `${head("Layers", input.sheet ? layersAddButtonHtml() : "")}<div class="pane-body">${slot("layers-list", input.sheet ? renderLayersPanelHtml({ document: input.document, sheet: input.sheet }) : noSheet)}</div>`,
+      html: `${head("Layers", input.sheet ? layersAddButtonHtml() : "")}<div class="pane-body is-flush">${slot("layers-list", input.sheet ? renderLayersPanelHtml({ document: input.document, sheet: input.sheet }) : noSheet)}</div>`,
     },
     { name: "stencil", html: input.stencilHtml },
     {

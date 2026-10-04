@@ -614,7 +614,11 @@ span.cat-fold {
   padding: var(--sp-15) 0 var(--sp-2);
 }
 
+/* A flowed category is a column, so its one tile stretches to the tallest tile in
+   the row: "Motion" (one line) ends level with "Push button" (two lines) beside it. */
 [data-stencil] .cat-flow .cat {
+  display: flex;
+  flex-direction: column;
   min-width: 0;
   padding: 0 0 var(--sp-15);
 }
@@ -646,8 +650,14 @@ span.cat-fold {
 }
 
 [data-stencil] .cat-flow .tiles {
-  display: block;
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
   padding: 0;
+}
+
+[data-stencil] .cat-flow .tile {
+  flex: 1 1 auto;
 }
 
 [data-stencil] .cat.is-folded .tiles {
@@ -1712,6 +1722,8 @@ button.sc-sync:hover > span {
   min-height: var(--h-control);
   margin: 0;
   color: var(--ink);
+  /* base.css gives every <label> 0.8rem; a checkbox row reads 12px like the rest of the chrome. */
+  font-size: var(--text-sm);
   cursor: pointer;
 }
 
@@ -2446,6 +2458,14 @@ button.sc-sync:hover > span {
   display: flex;
   gap: var(--sp-2);
   align-items: center;
+}
+
+/* The record fields keep the panel's 34 px row pitch (28 px rows, 6 px apart), as
+   the Advanced rows under them do, instead of five fills touching. */
+.print-record-fields {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-15);
 }
 
 .print-record .p-note {

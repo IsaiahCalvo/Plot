@@ -94,7 +94,8 @@
 
 .clo-floor-row {
   display: grid;
-  grid-template-columns: 1fr 1.2fr;
+  /* The choice takes the room: "Nearest (MDF (120))" fits whole beside "1st Floor". */
+  grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.4fr);
   align-items: center;
   gap: 6px;
 }
