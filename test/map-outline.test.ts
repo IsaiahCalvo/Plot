@@ -92,7 +92,8 @@ describe("the OpenStreetMap outline", () => {
   });
 
   it("picks a standard site scale that fits, and checks the width", () => {
-    expect(mapScaleFor(30, 600 / 3.28084)!.label).toBe(`1" = 30'-0"`);
+    // 30 canvas inches print 13.75 in on 11x17 (2026-10-04): 600 ft fits at 1" = 50'-0", not 1" = 40'-0" (15 in).
+    expect(mapScaleFor(30, 600 / 3.28084)!.label).toBe(`1" = 50'-0"`);
     expect(mapScaleFor(30, 50000)).toBeNull();
     expect(requireMapWidthFt("600 ft")).toBe(600);
     expect(() => requireMapWidthFt("10")).toThrow("from 100 to 5000 feet");

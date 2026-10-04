@@ -2,15 +2,21 @@ import { decodePDFRawStream, PDFArray, PDFDocument, PDFName, PDFRawStream, PDFRe
 import { ARCH_D_HEIGHT_PT, ARCH_D_WIDTH_PT, n, PT_PER_IN } from "./pdf-write.ts";
 
 /**
- * One paper size per set (riser decision 11). Arch D (24x36) is the full
- * size every Sheet is drawn on. Half size is 11x17 (ANSI B): the whole Arch D
- * page shrunk uniformly to fit and centered. 36x24 and 17x11 are not the same
- * shape, so the scale is not exactly one half and drawing scales no longer
- * read true on the half-size print.
+ * One paper size per set (riser decision 11). Isaiah, 2026-10-04: 11x17
+ * (ANSI B) is the layout size. Every Sheet is laid out at Schneider's sizes on
+ * 11x17 (`paper-tokens.ts`); Arch D prints the same page scaled up by 24/11.
+ *
+ * Inside, a Sheet is a 36 x 24 in drawing canvas. On 11x17 it prints at 11/24,
+ * centered (`halfSizeTransform`); on Arch D it prints 1:1, which is the 11x17
+ * page scaled up with the empty quarter-inch strips at its sides trimmed.
+ * A plan's Drawing Scale is stated for the paper it prints on
+ * (`printedScaleLabel` in scale.ts): the scale he picks reads true on 11x17,
+ * and on Arch D the title block says the true scale of the bigger print.
  */
 export type PrintPaper = "arch-d" | "half";
 
-export const DEFAULT_PRINT_PAPER: PrintPaper = "arch-d";
+/** A new Project prints on 11x17. */
+export const DEFAULT_PRINT_PAPER: PrintPaper = "half";
 
 export const HALF_WIDTH_IN = 17;
 export const HALF_HEIGHT_IN = 11;
@@ -31,13 +37,18 @@ export function readPrintPaper(value: string): PrintPaper | null {
   return HALF_NAMES.has(key) ? "half" : ARCH_D_NAMES.has(key) ? "arch-d" : null;
 }
 
-/** "4 Arch D Sheets", "1 Sheet at 11x17 half size": how the dialog and the status line count a set. */
+/** "4 Sheets on 11x17", "1 Sheet on Arch D": how the dialog and the status line count a set. */
 export function sheetCountOnPaper(count: number, paper: PrintPaper | undefined): string {
   const sheets = `Sheet${count === 1 ? "" : "s"}`;
-  return paper === "half" ? `${count} ${sheets} at 11x17 half size` : `${count} Arch D ${sheets}`;
+  return paper === "half" ? `${count} ${sheets} on 11x17` : `${count} ${sheets} on Arch D`;
 }
 
-/** Reads a paper size from the dialog or the local API; anything else is Arch D. */
+/** How much bigger the page prints on this paper than on 11x17: 1, or 24/11 on Arch D. */
+export function paperScaleFrom11x17(paper: PrintPaper | undefined): number {
+  return paper === "half" ? 1 : ARCH_D_HEIGHT_PT / HALF_HEIGHT_PT;
+}
+
+/** Reads a paper size from the dialog or the local API; anything else is 11x17. */
 export function parsePrintPaper(value: unknown): PrintPaper {
   return (typeof value === "string" ? readPrintPaper(value) : null) ?? DEFAULT_PRINT_PAPER;
 }

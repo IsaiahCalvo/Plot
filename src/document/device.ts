@@ -266,7 +266,8 @@ export const MAX_SYMBOL_SIZE_IN = 2;
  * Tag type on paper. The US National CAD Standard's floor for plotted text is
  * 3/32 inch (6.75 pt); 1/8 inch (9 pt) is the usual tag on a low-voltage set.
  */
-export const DEFAULT_TAG_PT = 9;
+/** 13.5 canvas pt: tags print 6.2 pt tall on 11x17 in a 27 pt bubble, Schneider's (2026-10-04, 11x17 sizes). A job keeps the size it was saved with. */
+export const DEFAULT_TAG_PT = 13.5;
 export const MIN_TAG_PT = 6.75;
 export const MAX_TAG_PT = 24;
 

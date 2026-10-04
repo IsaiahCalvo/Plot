@@ -3,6 +3,17 @@ import { ARCH_D_WIDTH_IN, PT_PER_IN, n, rgb, type PdfPageBuilder } from "./pdf-w
 import { logoOperators } from "./print-logo.ts";
 import { PX, TB_CSS } from "./print-title-block-css.ts";
 import { titleBlockPrintLayout, type TitleBlockPrintValues, type TbRect } from "./print-title-block-layout.ts";
+import { LINE, sheetIn } from "./paper-tokens.ts";
+
+/** Schneider's weights on 11x17: the two boxes 1.2 pt, every rule inside them 0.72 pt (title-block.md). */
+const RING_IN = sheetIn(LINE.frameVisio);
+const RULE_IN = sheetIn(LINE.revisionGrid);
+
+/** A 1 px rule from the layout, thickened about its middle to the printed rule weight. */
+function printedRule(rule: TbRect): TbRect {
+  if (rule.w <= rule.h) return { x: rule.x + rule.w / 2 - RULE_IN / 2, y: rule.y, w: RULE_IN, h: rule.h };
+  return { x: rule.x, y: rule.y + rule.h / 2 - RULE_IN / 2, w: rule.w, h: RULE_IN };
+}
 
 /**
  * The strip's frame: strip x runs up the page from the bottom inset, strip y
@@ -58,10 +69,10 @@ export function drawTitleBlockStrip(page: PdfPageBuilder, values: TitleBlockPrin
   }
   ops.push(color(TB_CSS.ink));
   for (const ring of layout.rings) {
-    const inner = { x: ring.x + PX, y: ring.y + PX, w: ring.w - 2 * PX, h: ring.h - 2 * PX };
-    ops.push(`${roundRectPath(ring, ring.r)} ${roundRectPath(inner, ring.r - PX)} f*`);
+    const inner = { x: ring.x + RING_IN, y: ring.y + RING_IN, w: ring.w - 2 * RING_IN, h: ring.h - 2 * RING_IN };
+    ops.push(`${roundRectPath(ring, ring.r)} ${roundRectPath(inner, ring.r - RING_IN)} f*`);
   }
-  for (const rule of layout.rules) {
+  for (const rule of layout.rules.map(printedRule)) {
     ops.push(
       `${n(rule.x * PT_PER_IN)} ${n(rule.y * PT_PER_IN)} ${n(rule.w * PT_PER_IN)} ${n(rule.h * PT_PER_IN)} re f`,
     );

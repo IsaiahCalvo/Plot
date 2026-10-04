@@ -74,7 +74,7 @@ export const JOB_COMMANDS: Command[] = [
   {
     name: "job issue",
     usage: "plot job issue <job> [--out name.pdf] [--from 1 --to 4] [--paper 11x17]",
-    summary: "Print the set (or a page range) to one PDF in the job folder, as Issue does. Every page prints on the set's paper (Arch D unless the Project picks 11x17). --paper 11x17 or --paper arch-d changes the Project's pick (one undo step), then prints.",
+    summary: "Print the set (or a page range) to one PDF in the job folder, as Issue does. Every page prints on the set's paper: 11x17, the layout size, or Arch D, the same page scaled up (a new Project prints on 11x17). --paper 11x17 or --paper arch-d changes the Project's pick (one undo step), then prints.",
     run: async (ctx, args) => {
       const job = openJob(ctx.root, jobArg(args));
       const name = flag(args, "out") ?? plotFileName(job.document.project.name).replace(/\.plt$/i, ".pdf");
@@ -84,7 +84,7 @@ export const JOB_COMMANDS: Command[] = [
       const named = flag(args, "paper");
       if (named !== undefined) {
         const pick = readPrintPaper(named);
-        if (pick === null) throw new ArgsError(`Plot prints on Arch D or 11x17, not "${named}". Use --paper 11x17 for half size.`);
+        if (pick === null) throw new ArgsError(`Plot prints on Arch D or 11x17, not "${named}". Use --paper 11x17 or --paper arch-d.`);
         applySteps(job, [{ type: "setPrintPaper", paper: pick === "half" ? "ansiB" : "archD" }]);
       }
       const paper = setPaper(job.document);

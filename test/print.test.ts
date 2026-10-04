@@ -116,7 +116,7 @@ function withIssuedSet(ipCount = 21) {
 }
 
 describe("Issue one Arch D PDF", () => {
-  it("writes one PDF of Arch D pages and keeps Patching Sheets in Sheet in Set", async () => {
+  it("writes one PDF of 11x17 pages (a new Project's paper) and keeps Patching Sheets in Sheet in Set", async () => {
     const folder = tempDir();
     const document = withIssuedSet(21);
     expect(issuedSheets(document).map((sheet) => sheet.id)).toEqual(["B1", "PS1"]);
@@ -136,13 +136,13 @@ describe("Issue one Arch D PDF", () => {
     const inspection = inspectIssuePdf(readFileSync(filePath));
     expect(inspection.pageCount).toBe(2);
     expect(inspection.mediaBoxes).toEqual([
-      { widthIn: ARCH_D_WIDTH_IN, heightIn: ARCH_D_HEIGHT_IN },
-      { widthIn: ARCH_D_WIDTH_IN, heightIn: ARCH_D_HEIGHT_IN },
+      { widthIn: 17, heightIn: 11 },
+      { widthIn: 17, heightIn: 11 },
     ]);
-    expect(inspection.mediaBoxes.every((box) => box.widthIn === 36 && box.heightIn === 24)).toBe(true);
+    expect(inspection.mediaBoxes.every((box) => box.widthIn === 17 && box.heightIn === 11)).toBe(true);
     expect(inspection.text[0]).toContain("Level 1 Security Plan");
     expect(inspection.text[0]).toContain("1 of 2");
-    expect(inspection.text[0]).toContain("Arch D");
+    expect(inspection.text[0]).toContain("11x17");
     expect(inspection.text[0]).toContain("C-1-01");
     expect(inspection.hasImage[0]).toBe(true);
     // The Underlay prints in Underlay Gray: black lands on #7B8290 at 55%.
@@ -170,7 +170,7 @@ describe("Issue one Arch D PDF", () => {
     const inspection = inspectIssuePdf(bytes);
     expect(sheetsForIssue(document, { kind: "range", from: 2, to: 2 }).map((sheet) => sheet.id)).toEqual(["PS1"]);
     expect(inspection.pageCount).toBe(1);
-    expect(inspection.mediaBoxes[0]).toEqual({ widthIn: 36, heightIn: 24 });
+    expect(inspection.mediaBoxes[0]).toEqual({ widthIn: 17, heightIn: 11 });
     expect(inspection.text[0]).toContain("Patching Schedule");
     expect(inspection.text[0]).toContain("2 of 2");
     expect(inspection.text[0]).not.toContain("Level 1 Security Plan");
@@ -202,7 +202,7 @@ describe("Issue one Arch D PDF", () => {
     expect((layout.rowHeightIn * 15) / viewportBoxInches(sheet).h).toBeGreaterThan(0.45);
   });
 
-  it("tightens leftover rows onto the previous Arch D Sheet instead of a lonely last page", async () => {
+  it("tightens leftover rows onto the previous Sheet instead of a lonely last page", async () => {
     const twentyFive = withIssuedSet(25);
     expect(issuedSheets(twentyFive).filter((sheet) => sheet.id.startsWith("PS"))).toHaveLength(1);
     const packed = inspectIssuePdf(await renderIssuePdf(twentyFive, { kind: "all" }));
@@ -222,7 +222,7 @@ describe("Issue one Arch D PDF", () => {
     ]);
     const split = inspectIssuePdf(await renderIssuePdf(twentySix, { kind: "all" }));
     expect(split.pageCount).toBe(3);
-    expect(split.mediaBoxes.every((box) => box.widthIn === 36 && box.heightIn === 24)).toBe(true);
+    expect(split.mediaBoxes.every((box) => box.widthIn === 17 && box.heightIn === 11)).toBe(true);
   });
 
   it("adjusts type, row height, padding, margins, header, and footer and persists them", async () => {
@@ -265,11 +265,11 @@ describe("Issue one Arch D PDF", () => {
     expect(inspection.pageCount).toBe(2);
   });
 
-  it("Issues a one-Sheet Project as one Arch D page", async () => {
+  it("Issues a one-Sheet Project as one 11x17 page", async () => {
     const document = withFloorSheet();
     const inspection = inspectIssuePdf(await renderIssuePdf(document, { kind: "all" }));
     expect(inspection.pageCount).toBe(1);
-    expect(inspection.mediaBoxes[0]).toEqual({ widthIn: 36, heightIn: 24 });
+    expect(inspection.mediaBoxes[0]).toEqual({ widthIn: 17, heightIn: 11 });
     expect(inspection.text[0]).toContain("1 of 1");
     expect(inspection.hasImage[0]).toBe(true);
   });

@@ -18,8 +18,8 @@ body.project.name = "Viewport Owns";
 if (mode === "stray") {
   const wap = body.devices.find((device: { name: string }) => device.name === "WAP-1-03");
   const sheet = body.sections.flatMap((section: { sheets: { id: string }[] }) => section.sheets).find((s: { id: string }) => s.id === wap.placement.sheetId);
-  // The Viewport's width: the paper less the 3 in title strip and 0.4 in (sheet.ts viewportBoxInches).
-  wap.placement.xIn = sheet.template.paper.widthIn - 3 - 0.4 - 0.05;
+  // The Viewport's width at the 11x17 sizes (sheet.ts viewportBoxInches).
+  wap.placement.xIn = sheet.template.paper.widthIn - (0.05 + 2.32 + 8.8 / 33) - 36 / 33 - 0.05;
 }
 const file = path.join(root, "Viewport Owns", "Viewport Owns.plt");
 mkdirSync(path.dirname(file), { recursive: true });
