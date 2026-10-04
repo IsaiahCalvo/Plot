@@ -4,9 +4,10 @@ import { deleteToast, keepDeleteChoice } from "../src/document/delete-choice.ts"
 import { MIN_FIT_SCALE, titleBlockOverflows, titleFieldFit } from "../src/document/title-block-fit.ts";
 import { titleBlockPrintLayout } from "../src/document/print-title-block-layout.ts";
 import { makePng } from "./underlay-fixtures.ts";
+import { noAutoSchedules } from "./no-auto-schedules.ts";
 
 function placed() {
-  let d = applyAction({ document: createProject({ name: "Review 4" }), action: { type: "createSheet", section: "B", buildingFloor: 1 } });
+  let d = applyAction({ document: noAutoSchedules(createProject({ name: "Review 4" })), action: { type: "createSheet", section: "B", buildingFloor: 1 } });
   const png = makePng({ width: 16, height: 16, r: 0, g: 0, b: 0 });
   d = applyAction({
     document: d,
@@ -88,7 +89,7 @@ describe("Title block shrink to fit (critique 4, finding 3)", () => {
 
 describe("Door Schedule sees the architect's doors (critique 4, finding 7)", () => {
   function hardware() {
-    let d = applyAction({ document: createProject({ name: "Doors" }), action: { type: "createSheet", section: "B", buildingFloor: 1 } });
+    let d = applyAction({ document: noAutoSchedules(createProject({ name: "Doors" })), action: { type: "createSheet", section: "B", buildingFloor: 1 } });
     for (const [blockId, xIn, yIn] of [["block-cr", 5, 5], ["block-dc", 5.2, 5], ["block-cr", 15, 9], ["block-dc", 25, 12]] as const) {
       d = applyAction({ document: d, action: { type: "dropDevice", sheetId: "B1", blockId, xIn, yIn } });
     }

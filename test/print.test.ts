@@ -21,7 +21,7 @@ import {
   savePlot,
   sheetsForIssue,
 } from "../src/document/index.ts";
-import { patchingLayoutFor } from "../src/document/patching.ts";
+import { isPatchingSheet, patchingLayoutFor } from "../src/document/patching.ts";
 import { viewportBoxInches } from "../src/document/sheet.ts";
 
 /** Each image's `/Decode` array on one page, read by parsing the file (pdf-lib), not by matching its bytes. */
@@ -41,7 +41,7 @@ async function imageDecodes(bytes: Uint8Array, pageIndex: number): Promise<numbe
 
 /** The type size the table on Patching Sheet PS1 prints at. */
 function ps1TypePt(document: ReturnType<typeof withIssuedSet>, rows: number): number {
-  const sheet = issuedSheets(document).find((item) => item.id === "PS1");
+  const sheet = issuedSheets(document).find((item) => item.id === "D1");
   if (!sheet) {
     throw new Error("Need PS1");
   }
@@ -49,6 +49,7 @@ function ps1TypePt(document: ReturnType<typeof withIssuedSet>, rows: number): nu
 }
 import { makePng } from "./underlay-fixtures.ts";
 import { withoutDefaultNotes } from "./bare-sheet.ts";
+import { noAutoSchedules } from "./no-auto-schedules.ts";
 
 const temps: string[] = [];
 
@@ -66,7 +67,7 @@ afterEach(() => {
 
 function withFloorSheet() {
   let document = applyAction({
-    document: createProject({ name: "Adelphi Site" }),
+    document: noAutoSchedules(createProject({ name: "Adelphi Site" })),
     action: { type: "createSheet", section: "B", name: "Level 1 Security Plan", buildingFloor: 1 },
   });
   document = applyAction({
@@ -119,9 +120,9 @@ describe("Issue one Arch D PDF", () => {
   it("writes one PDF of 11x17 pages (a new Project's paper) and keeps Patching Sheets in Sheet in Set", async () => {
     const folder = tempDir();
     const document = withIssuedSet(21);
-    expect(issuedSheets(document).map((sheet) => sheet.id)).toEqual(["B1", "PS1"]);
+    expect(issuedSheets(document).map((sheet) => sheet.id)).toEqual(["B1", "D1"]);
     expect(formatSheetInSet(document, "B1")).toBe("1 of 2");
-    expect(formatSheetInSet(document, "PS1")).toBe("2 of 2");
+    expect(formatSheetInSet(document, "D1")).toBe("2 of 2");
 
     applyAction({ document, action: { type: "issueSet", scope: { kind: "all" } } });
     const filePath = await issuePlot({
@@ -168,7 +169,7 @@ describe("Issue one Arch D PDF", () => {
     });
     const bytes = await renderIssuePdf(range, { kind: "range", from: 2, to: 2 });
     const inspection = inspectIssuePdf(bytes);
-    expect(sheetsForIssue(document, { kind: "range", from: 2, to: 2 }).map((sheet) => sheet.id)).toEqual(["PS1"]);
+    expect(sheetsForIssue(document, { kind: "range", from: 2, to: 2 }).map((sheet) => sheet.id)).toEqual(["D1"]);
     expect(inspection.pageCount).toBe(1);
     expect(inspection.mediaBoxes[0]).toEqual({ widthIn: 17, heightIn: 11 });
     expect(inspection.text[0]).toContain("Patching Schedule");
@@ -180,7 +181,7 @@ describe("Issue one Arch D PDF", () => {
     const document = withIssuedSet(21);
     expect(document.patchingTableStyle.typePt).toBe(DEFAULT_PATCHING_TABLE_STYLE.typePt);
     expect(document.patchingTableStyle.typePt).toBe(10);
-    const patching = issuedSheets(document).filter((sheet) => sheet.id.startsWith("PS"));
+    const patching = issuedSheets(document).filter((sheet) => isPatchingSheet(sheet));
     expect(patching).toHaveLength(1);
     const inspection = inspectIssuePdf(await renderIssuePdf(document, { kind: "all" }));
     expect(inspection.pageCount).toBe(2);
@@ -189,14 +190,14 @@ describe("Issue one Arch D PDF", () => {
     // uses the sheet (critique 3, finding 9), up to 14 pt.
     expect(ps1TypePt(document, 21)).toBeGreaterThanOrEqual(10);
     expect(ps1TypePt(document, 21)).toBeLessThanOrEqual(14);
-    const sheet = issuedSheets(document).find((item) => item.id === "PS1")!;
+    const sheet = issuedSheets(document).find((item) => item.id === "D1")!;
     const layout = patchingLayoutFor(sheet, 21, document.patchingTableStyle);
     expect(layout.rowHeightIn * 22).toBeGreaterThan(viewportBoxInches(sheet).h / 2);
   });
 
   it("grows a short Patching Sheet to use about half the page, not one corner", () => {
     const document = withIssuedSet(14);
-    const sheet = issuedSheets(document).find((item) => item.id === "PS1")!;
+    const sheet = issuedSheets(document).find((item) => item.id === "D1")!;
     const layout = patchingLayoutFor(sheet, 14, document.patchingTableStyle);
     expect(layout.typePt).toBe(14);
     expect((layout.rowHeightIn * 15) / viewportBoxInches(sheet).h).toBeGreaterThan(0.45);
@@ -204,11 +205,11 @@ describe("Issue one Arch D PDF", () => {
 
   it("tightens leftover rows onto the previous Sheet instead of a lonely last page", async () => {
     const twentyFive = withIssuedSet(25);
-    expect(issuedSheets(twentyFive).filter((sheet) => sheet.id.startsWith("PS"))).toHaveLength(1);
+    expect(issuedSheets(twentyFive).filter((sheet) => isPatchingSheet(sheet))).toHaveLength(1);
     const packed = inspectIssuePdf(await renderIssuePdf(twentyFive, { kind: "all" }));
     expect(packed.pageCount).toBe(2);
     expect(packed.text[1]).toContain("C-1-25");
-    const ps1 = issuedSheets(twentyFive).find((item) => item.id === "PS1")!;
+    const ps1 = issuedSheets(twentyFive).find((item) => item.id === "D1")!;
     const packedLayout = patchingLayoutFor(ps1, 25, twentyFive.patchingTableStyle);
     expect(packedLayout.rowHeightIn * 26 + packedLayout.headerIn + packedLayout.marginIn * 2).toBeLessThanOrEqual(viewportBoxInches(ps1).h);
     expect(ps1TypePt(twentyFive, 25)).toBeGreaterThanOrEqual(
@@ -216,9 +217,9 @@ describe("Issue one Arch D PDF", () => {
     );
 
     const twentySix = withIssuedSet(26);
-    expect(issuedSheets(twentySix).filter((sheet) => sheet.id.startsWith("PS")).map((sheet) => sheet.id)).toEqual([
-      "PS1",
-      "PS2",
+    expect(issuedSheets(twentySix).filter((sheet) => isPatchingSheet(sheet)).map((sheet) => sheet.id)).toEqual([
+      "D1",
+      "D2",
     ]);
     const split = inspectIssuePdf(await renderIssuePdf(twentySix, { kind: "all" }));
     expect(split.pageCount).toBe(3);
@@ -277,7 +278,7 @@ describe("Issue one Arch D PDF", () => {
 
 describe("Issue edge cases", () => {
   it("rejects an empty Project", async () => {
-    const empty = createProject({ name: "Empty Job" });
+    const empty = noAutoSchedules(createProject({ name: "Empty Job" }));
     expect(() =>
       applyAction({ document: empty, action: { type: "issueSet", scope: { kind: "all" } } }),
     ).toThrow(PlotDocumentError);

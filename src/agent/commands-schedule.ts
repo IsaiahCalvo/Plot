@@ -196,7 +196,7 @@ export const SCHEDULE_COMMANDS: Command[] = [
   },
   {
     name: "schedule sheets",
-    usage: `plot schedule sheets <job> <${SET_SCHEDULE_KINDS.join("|")}|patching|door|camera-grid> [--off]`,
+    usage: `plot schedule sheets <job> <${SET_SCHEDULE_KINDS.join("|")}|patching|door|camera-grid> [--off]  |  plot schedule sheets <job> door --remove --sheet I02 (takes an old table off a Sheet)`,
     summary: "Put a printed schedule in the set, or take it off with --off. Every schedule the job needs is in the set by itself once it has a row (camera on N01, Patching on D01); --off keeps it out until you put it back. The Door Schedule prints as the Access Control Point Schedule (I) and the Camera grid as the Camera Schedule (N). --remove --sheet I02 takes an old table off a Sheet.",
     run: (ctx, args) =>
       write(ctx, args, (doc) => {

@@ -86,7 +86,7 @@ describe("the Schedules pane and the grid", () => {
       const card = renderScheduleHtml({ document: doc, kind, selectedDeviceId: null });
       expect(card).toContain(`data-schedule="${kind}"`);
       expect(card).toContain(tableSpec(kind).title);
-      expect(card).toContain("Go to Sheets");
+      expect(card).toContain("Go to its Sheet");
       expect(card).not.toContain("data-import-pick");
       expect(card).toContain("data-schedule-grid-slot");
     }

@@ -5,18 +5,13 @@ import {
   type ScheduleKind,
 } from "../document/model.ts";
 import { isOpenScheduleKind, isReadOnlyScheduleKind, scheduleRowsOf, scheduleTitle, type ReadOnlyScheduleKind } from "../document/schedule.ts";
-import { SET_SCHEDULE_INFO } from "../document/set-schedules/index.ts";
 import { TABLE_SPECS, tableData, tableSpec } from "../document/tables/index.ts";
 import { tableTakesImport } from "../document/tables/excel.ts";
-import { printedKindOf, printedOnSheets, syncViewOf } from "./schedule-sync.ts";
-import { isPatchingField, isPatchingSheet, patchingRowsOf, PATCHING_FIELD_LABEL } from "../document/patching.ts";
+import { syncViewOf } from "./schedule-sync.ts";
+import { isPatchingField, patchingRowsOf, PATCHING_FIELD_LABEL } from "../document/patching.ts";
 import { plainLoadWords } from "../shell/load-failure.ts";
 import { bindScheduleDock, syncScheduleDock } from "./schedule-dock.ts";
 import { bindSchedulePrint, forgetPrintOpen, schedulePrintHtml, type PrintHandlers } from "./schedule-print.ts";
-
-function patchingOnSheets(document: PlotDocument): boolean {
-  return document.sections.some((section) => section.sheets.some((sheet) => isPatchingSheet(sheet)));
-}
 
 function escapeAttr(value: string): string {
   return value.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll('"', "&quot;");

@@ -73,10 +73,10 @@ describe("plot job issue", () => {
 });
 
 describe("schedules, presets and wiring errors", () => {
-  it("puts the Door Schedule on a Sheet you name, and refuses --sheet for a set schedule", async () => {
+  it("prints the Door Schedule through the access schedule's Sheets, and refuses --sheet (slice 12)", async () => {
     await ok("sheet", "add", JOB, "--section", "I", "--name", "Door Schedule");
-    expect((await ok("schedule", "sheets", JOB, "door", "--sheet", "I01")).label).toBe("Place Sheet Table");
-    expect((await fails("schedule", "sheets", JOB, "door")).error).toContain("Give --sheet");
+    expect((await ok("schedule", "sheets", JOB, "door")).label).toBe("Put Access Control Point Schedule in the set");
+    expect((await fails("schedule", "sheets", JOB, "door", "--sheet", "I01")).error).toContain("Leave out --sheet");
     expect((await fails("schedule", "sheets", JOB, "camera", "--sheet", "I01")).error).toContain("makes its own Sheets");
   });
 
@@ -104,7 +104,7 @@ describe("plot undo and redo", () => {
   it("keep --dry-run a dry run, and refuse it where the command would still write", async () => {
     await ok("device", "add", JOB, "--block", "C", "--sheet", "B01", "--at", "5,5");
     const tried = await ok("undo", JOB, "--dry-run");
-    expect(tried).toMatchObject({ label: "Undo Place Device C-1-01", dryRun: true, changes: { removed: ["Device C-1-01", "Sheet O01", "Typical N1"] } });
+    expect(tried).toMatchObject({ label: "Undo Place Device C-1-01", dryRun: true, changes: { removed: ["Device C-1-01", "Sheet D01", "Sheet G01", "Sheet G02", "Sheet N01", "Sheet O01", "Typical N1"] } });
     expect((await ok("device", "list", JOB)).map((d: { device: string }) => d.device)).toEqual(["C-1-01"]);
     expect((await fails("job", "issue", JOB, "--dry-run")).error).toContain("has no --dry-run");
   });
