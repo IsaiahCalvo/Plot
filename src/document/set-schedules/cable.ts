@@ -317,13 +317,14 @@ export function cableRunsOf(host: SetScheduleHost): CableRun[] {
 }
 
 const COLUMNS: readonly SetColumn[] = [
-  { key: "tag", header: "Cable Tag", weight: 1.4, edit: { kind: "runLabel" } },
+  // Names, codes and numbers centered; types, terminations and the pathway left (guide schedule-enclosure.md, alignment; UI audit 3).
+  { key: "tag", header: "Cable Tag", weight: 1.4, edit: { kind: "runLabel" }, align: "center" },
   { key: "code", header: "Cable", weight: 0.7, align: "center" },
   { key: "type", header: "Cable Type", weight: 2.2 },
-  { key: "from", header: "From", weight: 0.9 },
+  { key: "from", header: "From", weight: 0.9, align: "center" },
   { key: "location", header: "Location", weight: 1.2, align: "center" },
   { key: "closet", header: "Termination Location", weight: 1.2, align: "center" },
-  { key: "to", header: "To", weight: 1.5 },
+  { key: "to", header: "To", weight: 1.5, align: "center" },
   { key: "terminations", header: "Terminations", weight: 2 },
   { key: "pathway", header: "Pathway", weight: 1.3 },
   { key: "length", header: "Length", weight: 0.6, align: "center" },
