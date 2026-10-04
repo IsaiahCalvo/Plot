@@ -7,6 +7,7 @@ import { findViewport, paperToPlan, sheetViewports, snapFrame, type PaperRect } 
 import { repaintApp } from "../shell/contracts.ts";
 import { createSlot, type Slot } from "../shell/store.ts";
 import { PX_PER_IN } from "./camera.ts";
+import { DOUBLE_TAP_MAX_DELAY_MS } from "./double-tap.ts";
 import { paperInchesFromClient } from "./notes.ts";
 import { pickEnlargedPlan, pickedEnlargedPlan } from "./enlarged-plan-ui.ts";
 
@@ -94,7 +95,9 @@ function bindFrame(input: { frame: HTMLElement; paper: HTMLElement; sheet: Sheet
     if (frame.hasPointerCapture(event.pointerId)) frame.releasePointerCapture(event.pointerId);
     if (!was.moved) {
       pickEnlargedPlan(id);
-      repaint();
+      // A finger's first tap may be half a double-tap into the view: paint the pick after the pair's window.
+      if (event.pointerType === "touch") window.setTimeout(repaint, DOUBLE_TAP_MAX_DELAY_MS + 20);
+      else repaint();
       return;
     }
     pickEnlargedPlan(id);

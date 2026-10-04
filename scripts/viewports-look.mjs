@@ -116,6 +116,7 @@ try {
   say("after reload: views", (await views()).length, "SW-1-01", await deviceAt("SW-1-01"));
   await shot("7-reloaded");
   writeFileSync(path.join(outDir, "job.json"), JSON.stringify(await school()));
+  say("page scroll:", JSON.stringify(await page.evaluate(() => ({ scrollWidth: document.documentElement.scrollWidth, innerWidth: window.innerWidth }))));
   say("errors:", errors.length ? errors.join(" | ") : "none");
 } catch (error) {
   say("FAILED:", error.message);
