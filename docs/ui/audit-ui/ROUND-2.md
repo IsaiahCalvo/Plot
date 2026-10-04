@@ -5,7 +5,7 @@
 ## How
 
 - **Printed set.** The Sample School (the test site's seed, `dist-site/seed/sample-school.json`) and a Maple Street Elementary job built only with `plot` (two floors, MDF and IDF 2, A1, A5 and A9 doors, an ACP, N1 cameras, W1 access points, four schedules), both in a throwaway jobs root under the worktree and issued with `plot job issue` on Arch D. Every page read with PyMuPDF 1.28 (`get_text("dict")`: font, size and baseline of every word, in inches from the page's top left) and rendered at 25 to 100 dpi to look. Compared with the measured guide in `docs/design/schneider-guide/` (`README.md`, the page files, `tokens.json`).
-- **Desk.** The built test site in Chromium at 1440 x 900: every left pane, the File menu, the Issue dialog, and the right panel on a riser and a plan. A probe lists every visible text run's size and family, every word cut off without an ellipsis, and the glyph size in every 28 px icon button. Slice 2's page card and slice 4's docked schedule had not landed on the branch when this round ran (`git fetch` at the start and before each push), so neither was checked.
+- **Desk.** The built test site in Chromium at 1440 x 900: every left pane, the File menu, the Issue dialog, and the right panel on a riser and a plan. A probe lists every visible text run's size and family, every word cut off without an ellipsis, and the glyph size in every 28 px icon button. Slice 2's page card landed near the end and was checked (fix 11); slice 4's docked schedule had not landed (`git fetch` before each push).
 - **Pictures** (`round-2/`): `p*` files are print crops, before on top, after under it, split by a red bar; `d*` files are desk crops, before on the left, after on the right.
 
 ## Fixed: round 1's Left list
@@ -29,7 +29,8 @@ Not done, by the coordinator's change of plan: **wall-layout line weights** (ply
 
 | # | What was wrong | Now | Where | Picture |
 |---|---|---|---|---|
-| 11 | L01 (Maple Street): A1's title fit on one line while A5's and A9's broke after their colons, so the row read as one long title beside two stacked ones. | Once one title on a detail Sheet breaks after its colon, every title on that Sheet does: "Door Type A1 Layout and Wiring:" over "Card Reader Door, Electrified Mortise Lock". | `detail-layout.ts` (`titleLinesOf`) | `p08-detail-titles.png` |
+| 11 | Slice 2 landed late in the round. The right panel on C01, H01 and every page Plot draws still showed an editable Floor field (a riser or schedule has no floor of its own), and the Calibrate button drew a 14 px glyph beside the 16 px ones. | No Floor field on a page Plot draws; Calibrate draws 16 px. The page card itself checked at 1440 x 900 on C01, H01 and L01: its rows share the panel's label and value columns, links cut with an ellipsis, no word cut off. | `shell/selection-panel.ts` | |
+| 12 | L01 (Maple Street): A1's title fit on one line while A5's and A9's broke after their colons, so the row read as one long title beside two stacked ones. | Once one title on a detail Sheet breaks after its colon, every title on that Sheet does: "Door Type A1 Layout and Wiring:" over "Card Reader Door, Electrified Mortise Lock". | `detail-layout.ts` (`titleLinesOf`) | `p08-detail-titles.png` |
 
 ## Checked, no change needed
 
@@ -44,14 +45,14 @@ Not done, by the coordinator's change of plan: **wall-layout line weights** (ply
 2. **Typicals panel names are now short.** They cut at one edge, but at x 176 a name shows about 75 px ("Card Read…"). The pane is 243 px wide and the facts take 95. Recommend: name over facts in a two-line row (as the Sheets panel could), or drop "Devices" to the count alone ("5 · L01") with the full words in the tooltip.
 3. **Sheets panel titles are right-aligned,** so short titles ("Legend") and cut ones ("Wall Layouts and Rack El…") start at different x and read as a ragged column. Rayon left-aligns a row's name after its number. Recommend: left-align titles beside the number.
 4. **A one-floor riser band is 252 u tall** (3.5 in on Arch D): the content sits at the top of the band and the floor line 8 in down the page, with blank between. Schneider's floors are 126 u. Recommend: `BAND_MAX_U` of 126 u when the page has room to spare, or start the band's content at its foot as C01 does. Waits for the 11x17 pass so the band height is set once.
-5. **For slice 2 (page card), on its files:** the right panel on C01 shows "Duplicate sheet" and an editable Floor field, neither meaningful on a riser; the Calibrate button (`pp-join` in `selection-panel.ts`) still draws a 14 px glyph where the other 28 px panel icon buttons now draw 16.
+5. **The Scale row's hint says "A plan with no scale prints NTS" on every Sheet,** including risers and schedules, which print "None". Recommend: give the hint only on Section B plans.
 6. **For the 11x17 sizing helper:** wall-layout weights (plywood 0.25, enclosures and trough 0.72, conduit 0.5 pt, `wall-fields/draw-wall.ts` lines that draw `plywood`, `trough`, `gear:` and `nipple`); the schedule title size, now the one constant `SCHEDULE_TITLE_PT` in `src/document/schedule-title.ts` (Schneider: body size, bold); the rest of round 1's size items.
 7. **Detail scales still differ on L01** (round 1, item 12; fidelity round 5, item 7).
 8. **A long Drawing List fits fewer tables across.** Five revision columns add 1.8 in to each table. With titles up to about 39 characters (the Sample School's longest) Arch D still holds three tables across; a set whose longest title fills the 7.4 in Description column holds two, so a set of 120 Sheets with long titles needs a second Drawing List Sheet sooner.
 9. **Revision Log columns differ from SE-011's** (`Rev`, `Date`, `Description`, `Reflects Changes Up To` against `Revision Number`, `Revision Date`, `Project Number`, `Project Description`, `Revision Description`; guide `drawing-list.md`, item 5) and there is no Pending RFI Log.
 10. **Cable schedule alignment mixes left and centered columns** (round 1, item 13).
-11. **Slice 4's docked schedule and slice 2's page card** were not on the branch during this round; the next round checks them.
+11. **Slice 4's docked schedule** was not on the branch during this round; the next round checks it.
 
 ## Tests
 
-`test/audit-ui-2.test.ts`, one test per fix: the notes backing, the key plan without the site plan, schedule title size and baseline (set schedules and G01), H01 and H02 titles, the riser's top start and single floor line, the riser's right-side room, the five revision columns, the legend's part phrase, "None" on a diagram, detail titles breaking together, and the two desk rules (Typicals grid, 16 px glyphs).
+`test/audit-ui-2.test.ts`, one test per fix: the notes backing, the key plan without the site plan, schedule title size and baseline (set schedules and G01), H01 and H02 titles, the riser's top start and single floor line, the riser's right-side room, the five revision columns, the legend's part phrase, "None" on a diagram, detail titles breaking together, and the desk rules (Typicals grid, 16 px glyphs, no Floor field on a page Plot draws).

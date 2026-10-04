@@ -188,8 +188,12 @@ describe("the desk", () => {
     expect(typicals).toMatch(/\.ty-list \.ty-row \{[^}]*grid-template-columns: subgrid/);
   });
 
+  it("shows no Floor field on a page Plot draws, where a floor means nothing", () => {
+    expect(css("src/shell/selection-panel.ts")).toContain('${isGeneratedPage(document, sheet) ? "" : row("Floor", input(floor))}');
+  });
+
   it("draws 16 px glyphs in the panels' 28 px icon buttons, not 14", () => {
-    for (const file of ["src/sheet/sheets-panel.ts", "src/sheet/closets-pane.ts", "src/sheet/typical-editor.ts", "src/sheet/terminal-editor-left.ts"]) {
+    for (const file of ["src/sheet/sheets-panel.ts", "src/sheet/closets-pane.ts", "src/sheet/typical-editor.ts", "src/sheet/terminal-editor-left.ts", "src/shell/selection-panel.ts"]) {
       const lines = css(file).split("\n").filter((line) => /is-icon/.test(line));
       expect(lines.some((line) => /icon\("[a-z-]+", 14\)/.test(line)), file).toBe(false);
     }
