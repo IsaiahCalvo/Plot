@@ -226,7 +226,7 @@ async function handle(url: string, init?: RequestInit): Promise<Response> {
     const fileName = named ? String(b.fileName).trim() : fileNameFor(document.project.name);
     const path = `${jobFolder}/${fileName}`;
     const revs = readRevs();
-    if ((!named || b.create === true) && store[path]) return json(409, { error: `A PLT named ${fileName} already exists in this job folder`, code: "exists" });
+    if ((!named || b.create === true) && store[path]) return json(409, { error: `${fileName} already exists in this job folder. Pick another name.`, code: "exists" });
     if (named && b.create !== true && typeof b.baseRevision === "string") {
       if (!store[path]) return json(409, { error: `${fileName} is no longer in the job folder. Someone moved, renamed or deleted it outside Plot.`, code: "missing" });
       if ((revs[path] ?? "seed") !== b.baseRevision) return json(409, { error: `${fileName} changed in another window since this one last saved.`, code: "stale" });
@@ -251,7 +251,7 @@ async function handle(url: string, init?: RequestInit): Promise<Response> {
     const revs = readRevs();
     if (!store[from]) return json(409, { error: `${from.split("/")[1]} is no longer in this demo.`, code: "missing" });
     if (typeof b.baseRevision === "string" && (revs[from] ?? "seed") !== b.baseRevision) return json(409, { error: "This job changed in another window since this one last saved.", code: "stale" });
-    if (to !== from && store[to]) return json(409, { error: `A PLT named ${to.split("/")[1]} already exists in this job folder. Pick another name.`, code: "exists" });
+    if (to !== from && store[to]) return json(409, { error: `${to.split("/")[1]} already exists in this job folder. Pick another name.`, code: "exists" });
     const next = { ...store, [to]: document };
     if (to !== from) delete next[from];
     const revision = nextRev();

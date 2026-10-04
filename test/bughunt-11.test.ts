@@ -84,6 +84,11 @@ describe("bughunt 11: the test site says what is going on", () => {
     const api = readFileSync("src/demo/demo-api.ts", "utf8");
     expect(api).not.toContain("That PLT is not in this demo");
     expect(api).toContain("paths.includes(options.open.openPath) ? options.open.openPath : paths[0]");
+    for (const file of ["src/demo/demo-api.ts", "src/document/plot-store.ts"]) {
+      const text = readFileSync(file, "utf8");
+      expect(text).not.toContain("A PLT named");
+      expect(text).toContain("already exists in this job folder. Pick another name.");
+    }
   });
 });
 
