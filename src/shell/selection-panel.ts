@@ -5,7 +5,7 @@ import { alignButtonsHtml } from "../sheet/edit-bar.ts";
 import { layerSelectHtml } from "../sheet/layer-move.ts";
 import { projectSymbolSizeIn, projectTagPt, type PlotAction, type PlotDocument } from "../document/model.ts";
 import type { Sheet } from "../document/sheet.ts";
-import { allSheets, drawingSizeLabel, titleBlockScaleLabel } from "../document/sheet.ts";
+import { allSheets, drawingSizeLabel, scaleHint, titleBlockScaleLabel } from "../document/sheet.ts";
 import { selectionItems } from "../document/select.ts";
 import { deviceField, isIpDevice, type Device } from "../document/device.ts";
 import { defaultStroke, geomBox, type Arrowheads, type Shape, type StrokeStyle } from "../document/shapes.ts";
@@ -1016,7 +1016,9 @@ function sheetSettingsBody(document: PlotDocument, sheet: Sheet | null): string 
   const calibrate = underlay
     ? `<button type="button" class="pp-join" data-forward="[data-calibrate-start]" title="Calibrate the Drawing Scale off two points" aria-label="Calibrate Drawing Scale" ${canEdit() ? "" : "disabled"}>${icon("ruler", 16)}</button>`
     : "";
-  const scale = `<div class="pp-joined">${stat(titleBlockScaleLabel(sheet, document.printPaper === "ansiB" ? "half" : "arch-d") || "—", underlay ? "Calibrate sets this from two points on the Underlay. A plan with no scale prints NTS." : "Place an Underlay first. A plan with no scale prints NTS.")}${calibrate}</div>`;
+  // With nothing to calibrate, Scale reads as plain words like Paper and Underlay, not a half-box field (UI audit 3).
+  const scaleWords = stat(titleBlockScaleLabel(sheet, document.printPaper === "ansiB" ? "half" : "arch-d") || "—", scaleHint(sheet));
+  const scale = calibrate ? `<div class="pp-joined">${scaleWords}${calibrate}</div>` : scaleWords;
   const floor = { edit: "sheet-floor", value: String(sheet.buildingFloor), label: "Building floor", numeric: true, data: `data-sheet-id="${esc(sheet.id)}"` };
   const sheetRows = `
     ${row("Name", input({ edit: "sheet-name", value: sheet.titleBlock.drawingTitle || sheet.name, label: "Sheet name", data: `data-sheet-id="${esc(sheet.id)}"` }))}

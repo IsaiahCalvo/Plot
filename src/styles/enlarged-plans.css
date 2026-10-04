@@ -190,6 +190,8 @@
 
 .enlarged-plan-card input,
 .enlarged-plan-card select {
+  /* Border inside the 28 px, so the Name box stands as tall as the picks and the labels share a line (UI audit 3). */
+  box-sizing: border-box;
   font: inherit;
   color: var(--ink);
   height: 28px;

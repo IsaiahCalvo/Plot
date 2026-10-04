@@ -46,13 +46,15 @@
 }
 
 /*
- * The job's Typicals share three columns across every group: code, name and
- * facts ("20 Devices · O01"). The facts column is as wide as its widest
- * entry, so every name cuts at one edge (UI audit 2; they ended at three).
+ * The job's Typicals share two columns across every group: the code, then the
+ * name over its facts ("20 Devices · O01") in a two-line row. A name gets the
+ * whole width to the pane's edge instead of the 75 px the facts column left
+ * it (UI audit 3, item 2; round 2 had one line, three columns). Made by
+ * Claude 2026-10-04, Isaiah may overrule.
  */
 .ty-list {
   display: grid;
-  grid-template-columns: auto minmax(0, 1fr) auto;
+  grid-template-columns: auto minmax(0, 1fr);
   column-gap: var(--sp-25);
 }
 
@@ -65,13 +67,35 @@
   column-gap: var(--sp-25);
 }
 
+.ty-list .ty-row {
+  grid-template-rows: auto auto;
+  row-gap: 0;
+  height: auto;
+  padding-top: var(--sp-1);
+  padding-bottom: var(--sp-1);
+}
+
 .ty-list > .ty-group > .p-group {
   grid-column: 1 / -1;
 }
 
+.ty-list .ty-row .ty-code {
+  grid-row: 1;
+}
+
+.ty-list .ty-row .ty-name {
+  grid-column: 2;
+  grid-row: 1;
+}
+
 .ty-list .ty-row .ty-facts {
-  text-align: right;
+  grid-column: 2;
+  grid-row: 2;
+  min-width: 0;
+  margin-left: 0;
+  overflow: hidden;
   white-space: nowrap;
+  text-overflow: ellipsis;
 }
 
 .ty-facts {
