@@ -1,4 +1,4 @@
-import { allSheets, drawingNumber } from "../document/sheet.ts";
+import { allSheets, drawingNumber, holdsDevices } from "../document/sheet.ts";
 import type { PickItem } from "../document/model.ts";
 import { currentItems, editDesk, send } from "./edit-command.ts";
 import type { Row } from "./context-menu.ts";
@@ -20,7 +20,7 @@ export function moveToSheetRows(pick: readonly PickItem[] = currentItems()): Row
   const ids = pickedDeviceIds(pick);
   if (!d || ids.length === 0) return [];
   return allSheets(d.document)
-    .filter((sheet) => sheet.kind === "plan")
+    .filter(holdsDevices)
     .map((sheet) => {
       const number = drawingNumber(sheet.id);
       const title = sheet.name && sheet.name !== number ? ` · ${sheet.name}` : "";

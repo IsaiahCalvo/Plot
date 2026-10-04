@@ -49,7 +49,7 @@ describe("plot device add --from checks each row the way the command line checks
 describe("plot device move --sheet", () => {
   it("refuses a Sheet that is not a floor plan", async () => {
     await ok("device", "add", JOB, "--block", "C", "--sheet", "B01", "--at", "6,3");
-    expect((await fails("device", "move", JOB, "C-1-01", "--sheet", "G01")).error).toContain("Move Devices to a floor plan Sheet, like B01. G01 is not one.");
+    expect((await fails("device", "move", JOB, "C-1-01", "--sheet", "G01")).error).toMatch(/^G01 is not a floor plan\. Move Devices to B01/);
     expect(doc().devices[0]!.placement).toMatchObject({ sheetId: "B1" });
   });
 

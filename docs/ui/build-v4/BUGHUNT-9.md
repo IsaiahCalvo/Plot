@@ -4,7 +4,7 @@
 
 Scripts: `scripts/bughunt-9-bar.mjs` (opens a job on B01 in Viewport mode and runs a steps file), `scripts/bughunt-9-bar-steps.mjs` (the bar on one and many Devices, a Shape, a mixed pick, Duplicate, Delete, undo, redo, the left panel open). Tests: `test/bughunt-9.test.ts` (11).
 
-**Count:** 11 findings, 10 fixed, 1 left with a recommendation.
+**Count:** 11 findings, 10 fixed, 1 left with a recommendation (fixed 2026-10-04, see below).
 
 ## Fixed
 
@@ -55,7 +55,7 @@ Scripts: `scripts/bughunt-9-bar.mjs` (opens a job on B01 in Viewport mode and ru
 
 ## Left, with a recommendation
 
-1. **`plot device add` still drops a Device on the cover (Low, for agents).** `plot device add --sheet A01` still drops a Device on the cover (the desk does not offer it). Recommend refusing `dropDevice` on any Sheet that is not a floor plan, as Move to Sheet now does; it needs a look at whether any job puts Devices on a key plan or riser on purpose.
+1. **Fixed 2026-10-04 (`test/bughunt-9-left.test.ts`): Devices go only on a floor plan, a Section B plan Sheet.** No sample job, test or doc put Devices on a key plan or riser on purpose (the key plan is drawn on the B Sheets; risers and system diagrams draw their own boxes). `plot device add` (one, many `--at`, `--from`), `plot device move --sheet`, and the desk's drop, paste and place now refuse any other Sheet, naming the floor plans: "A01 is not a floor plan. Place Devices on B01 or B02." A `--from` row says its row number first. The paging, LENS and clock diagrams Plot adds in Section C are plan-kind Sheets, so Move to Sheet used to list and take them; it now lists the B Sheets only (`holdsDevices` in `sheet.ts`). **`plot device add` still drops a Device on the cover (Low, for agents).** `plot device add --sheet A01` still drops a Device on the cover (the desk does not offer it). Recommend refusing `dropDevice` on any Sheet that is not a floor plan, as Move to Sheet now does; it needs a look at whether any job puts Devices on a key plan or riser on purpose.
 
 ## Checked and fine
 

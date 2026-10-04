@@ -13,6 +13,14 @@ import { libraryCodeOf } from "../document/typical-numbers.ts";
 import { verkadaModelHint } from "../document/model-hint.ts";
 import { deviceAddRows, sourceName } from "./device-batch.ts";
 import type { Step } from "./session.ts";
+import { holdsDevices, notAFloorPlanMessage } from "../document/sheet.ts";
+
+/** The floor plan a Device goes on; any other Sheet is refused in plain words before any change (bughunt 9). */
+function floorPlanRef(doc: PlotDocument, ref: string, verb: "Place" | "Move") {
+  const sheet = findSheetRef(doc, ref);
+  if (!holdsDevices(sheet)) throw new Error(notAFloorPlanMessage(doc, sheet, verb));
+  return sheet;
+}
 
 /**
  * After --model: a camera whose Model names a Verkada camera of another Block
@@ -86,7 +94,7 @@ function addOneSteps(root: string, args: Args): Step[] {
       const sheet = flag(args, "sheet");
       before = new Set(doc.devices.map((d) => d.id));
       return [sheet
-        ? { type: "dropDevice", sheetId: findSheetRef(doc, sheet).id, blockId: block.id, ...xy(parsePairArg(args, "at", "the spot, like 10,8")) }
+        ? { type: "dropDevice", sheetId: floorPlanRef(doc, sheet, "Place").id, blockId: block.id, ...xy(parsePairArg(args, "at", "the spot, like 10,8")) }
         : { type: "createUnplacedDevice", blockId: block.id, buildingFloor: num(args, "floor") }];
     },
     (next) => {
@@ -144,7 +152,7 @@ export const DEVICE_COMMANDS: Command[] = [
         const to = flag(args, "to");
         const target = flag(args, "sheet");
         if (target !== undefined && flag(args, "by") === undefined && devices.some((d) => d.placement.kind === "placed")) {
-          const sheet = findSheetRef(doc, target);
+          const sheet = floorPlanRef(doc, target, "Move");
           const at = to === undefined ? undefined : parsePairArg(args, "to", "the spot");
           return [{ type: "moveDevicesToSheet", sheetId: sheet.id, deviceIds: devices.map((d) => d.id), ...(at ? { at: { xIn: at.x, yIn: at.y } } : {}) }];
         }
@@ -153,7 +161,7 @@ export const DEVICE_COMMANDS: Command[] = [
           const device = devices[0]!;
           const at = parsePairArg(args, "to", "the spot");
           if (device.placement.kind === "unplaced") {
-            const sheet = findSheetRef(doc, need(args, "sheet", "the Sheet to place it on"));
+            const sheet = floorPlanRef(doc, need(args, "sheet", "the Sheet to place it on"), "Place");
             return [{ type: "placeUnplacedDevice", sheetId: sheet.id, deviceId: device.id, xIn: at.x, yIn: at.y }];
           }
           return [{ type: "moveDevices", sheetId: device.placement.sheetId, deviceIds: [device.id], dxIn: at.x - device.placement.xIn, dyIn: at.y - device.placement.yIn }];

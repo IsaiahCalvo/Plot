@@ -43,6 +43,8 @@ import {
   type Viewport,
   type RevisionRow,
   drawingNumber,
+  holdsDevices,
+  notAFloorPlanMessage,
 } from "./sheet.ts";
 import { ARCH_D_PAPER, EDC_ARCH_D_TEMPLATE, EDC_ARCH_D_TEMPLATE_ID } from "./template.ts";
 import {
@@ -1524,9 +1526,8 @@ function dropDeviceActionOn(input: {
   now?: Date;
 }): PlotDocument {
   const sheet = requireSheet(input.document, input.sheetId);
-  if (isPatchingSheet(sheet) || sheet.kind === "detail") {
-    throw new PlotDocumentError("Drop a Device on a plan Sheet, not a Patching Schedule or detail Sheet");
-  }
+  // Only a floor plan (bughunt 9, left item 1): a Device dropped on the cover, the legend or a riser is on no plan.
+  if (!holdsDevices(sheet)) throw new PlotDocumentError(notAFloorPlanMessage(input.document, sheet, "Place"));
   const devices = wrapDeviceError(() =>
     dropDeviceOn({
       stencil: input.document.stencil,
@@ -2532,6 +2533,10 @@ function applyActionCore(input: {
       }));
     case "editVerb": {
       const sheet = requireSheet(document, action.sheetId);
+      // Shapes paste anywhere; Devices only on a floor plan, as a drop does.
+      if (action.edit.verb === "paste" && action.edit.clip.devices.length > 0 && !holdsDevices(sheet)) {
+        throw new PlotDocumentError(notAFloorPlanMessage(document, sheet, "Paste"));
+      }
       const done = wrapDrawError(() =>
         applyEditVerb({ sheet, devices: document.devices, stencil: document.stencil, layers: document.layers }, action.edit),
       );
@@ -2750,9 +2755,7 @@ function applyActionCore(input: {
     case "moveDevicesToSheet": {
       const sheet = requireSheet(document, action.sheetId);
       // Only a floor plan: the desk lists plan Sheets alone, and a Device moved to the cover or a riser was lost there.
-      if (sheet.kind !== "plan" || isPatchingSheet(sheet) || isSetScheduleSheet(sheet)) {
-        throw new PlotDocumentError(`Move Devices to a floor plan Sheet, like B01. ${drawingNumber(sheet.id)} is not one.`);
-      }
+      if (!holdsDevices(sheet)) throw new PlotDocumentError(notAFloorPlanMessage(document, sheet, "Move"));
       const devices = wrapDeviceError(() =>
         moveDevicesToSheetOn({ stencil: document.stencil, devices: document.devices, sheet, deviceIds: action.deviceIds, at: action.at, symbolSizeIn: projectSymbolSizeIn(document) }),
       );
@@ -2760,9 +2763,7 @@ function applyActionCore(input: {
     }
     case "placeUnplacedDevice": {
       const sheet = requireSheet(document, action.sheetId);
-      if (isPatchingSheet(sheet) || sheet.kind === "detail") {
-        throw new PlotDocumentError("Place a Device on a plan Sheet, not a Patching Schedule or detail Sheet");
-      }
+      if (!holdsDevices(sheet)) throw new PlotDocumentError(notAFloorPlanMessage(document, sheet, "Place"));
       const devices = wrapDeviceError(() =>
         placeUnplacedDeviceOn({ stencil: document.stencil, devices: document.devices, sheet, deviceId: action.deviceId, xIn: action.xIn, yIn: action.yIn, symbolSizeIn: projectSymbolSizeIn(document) }),
       );

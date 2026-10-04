@@ -461,7 +461,7 @@ describe("Patching edge cases", () => {
         document,
         action: { type: "dropDevice", sheetId: "PS1", blockId: "block-c", xIn: 4, yIn: 3 },
       }),
-    ).toThrow(/not a Patching Schedule/);
+    ).toThrow(/PS01 is not a floor plan/);
   });
 
   it("reads an empty worksheet as no rows", async () => {

@@ -72,6 +72,7 @@ plot device add "Maple School" --block C --sheet B01 --at 12,8 --location Lobby 
 plot device add "Maple School" --block C --sheet B01 --at 6,3 --at 9,3 --at 12,3 --location Hall   # three cameras, one undo step
 plot device add "Maple School" --from devices.json        # many Devices, one step: [{"block":"C","sheet":"B01","at":"12,8","location":"Lobby"}, ...]
 plot device add "Maple School" --block C --sheet B01 --from spots.csv   # CSV: a header of flag names (at,location,ip ...); a column left out takes the command's flag
+plot device add "Maple School" --block C --sheet A01 --at 6,3   # refused: "A01 is not a floor plan. Place Devices on B01 or B02." Devices go only on Section B plans
 plot device move "Maple School" C-1-01 --by 2,0
 plot device move "Maple School" C-1-05 --sheet B03         # Move to Sheet: same Device on another floor plan, keeps tag, IP, MAC, cable and landing
 plot device set "Maple School" C-1-01 --ip 10.0.0.21 --switch IDF1-SW1 --switchPort 14

@@ -295,6 +295,33 @@ export function drawingNumber(sheetId: string): string {
   return match ? `${match[1]}0${match[2]}` : sheetId;
 }
 
+/**
+ * A Sheet that holds Devices: a floor plan, a Section B plan Sheet. The cover, the legend, a riser or system
+ * diagram (Section C, also kind "plan"), a schedule and a detail Sheet hold none; a Device placed there
+ * vanished from every plan (bughunt 9). The same test as isFloorPlanSheet in plan-furniture.ts.
+ */
+export function holdsDevices(sheet: Pick<Sheet, "id" | "kind">): boolean {
+  return sheet.kind === "plan" && /^B\d+$/.test(sheet.id);
+}
+
+/** "B01", "B01 or B02", "B01, B02 or B03"; past eight, "B01, ..., B08 and 3 more". */
+function orList(numbers: readonly string[]): string {
+  if (numbers.length > 8) return `${numbers.slice(0, 8).join(", ")} and ${numbers.length - 8} more`;
+  if (numbers.length <= 1) return numbers.join("");
+  return `${numbers.slice(0, -1).join(", ")} or ${numbers[numbers.length - 1]}`;
+}
+
+/**
+ * The refusal when Devices go to a Sheet that is not a floor plan, naming the job's floor plans:
+ * "A01 is not a floor plan. Place Devices on B01 or B02."
+ */
+export function notAFloorPlanMessage(document: PlotLike, sheet: Pick<Sheet, "id">, verb: "Place" | "Move" | "Paste"): string {
+  const plans = allSheets(document).filter(holdsDevices).map((one) => drawingNumber(one.id));
+  const head = `${drawingNumber(sheet.id)} is not a floor plan.`;
+  if (plans.length === 0) return `${head} This job has no floor plan yet, so add one first.`;
+  return `${head} ${verb} Devices ${verb === "Move" ? "to" : "on"} ${orList(plans)}.`;
+}
+
 export function findSheet(document: PlotLike, sheetId: string): Sheet | undefined {
   return allSheets(document).find((sheet) => sheet.id === sheetId);
 }
