@@ -6,6 +6,7 @@ import { viewportBoxInches } from "../document/sheet.ts";
 import { generatedColumnSvg } from "../document/typical-drawing-svg.ts";
 import { ensurePaperFontsOnScreen } from "./paper-fonts-screen.ts";
 import { vendorArtGeneration, vendorArtStatus } from "../document/typical-gen/symbols/products/vendor.ts";
+import { artReady } from "../document/typical-gen/art.ts";
 import { typicalWiring } from "../document/typical-gen-input.ts";
 import type { Typical } from "../document/typicals.ts";
 import { isEnclosureScheduleSheet, isWallFieldSheet, wallColumnsOnSheet, wallSheetItems } from "../document/wall-fields/sheets.ts";
@@ -56,11 +57,22 @@ function vendorArtNote(typicals: readonly Typical[], w: number, h: number): stri
     </g>`;
 }
 
+/** A detail Sheet while the drawing art loads: one line in the middle, never cached. */
+function artLoadingSvg(sheet: Sheet): string {
+  const box = viewportBoxInches(sheet);
+  return `<svg class="detail-sheet" viewBox="0 0 ${r(box.w)} ${r(box.h)}" width="100%" height="100%" preserveAspectRatio="none" data-art-loading="">
+      <rect class="ds-paper" x="0" y="0" width="${r(box.w)}" height="${r(box.h)}"/>
+      <text x="${r(box.w / 2)}" y="${r(box.h / 2)}" text-anchor="middle" font-size="0.3" font-family="Arial, sans-serif" fill="#4a5566">Loading the drawings…</text>
+    </svg>`;
+}
+
 /** Cached per Sheet object and Typicals list: a picture is a large string to rebuild on every paint. */
 const cache = new WeakMap<Sheet, { key: unknown[]; svg: string }>();
 
 export function renderDetailSheetSvg(input: { document: PlotDocument; sheet: Sheet }): string {
   if (!isDetailSheet(input.sheet)) return "";
+  // The test site loads the drawing art after its first screen (typical-gen/art.ts); the app paints again when it lands.
+  if (!artReady()) return artLoadingSvg(input.sheet);
   const key = [input.document.typicals, input.document.devices, input.document.cableTypes, input.document.sections, vendorArtGeneration(), input.document.closets, input.document.closetFloorRules, input.document.closetSettings, input.document.riser, input.document.stencil, input.document.equipment];
   const hit = cache.get(input.sheet);
   if (hit && hit.key.every((item, index) => item === key[index])) return hit.svg;

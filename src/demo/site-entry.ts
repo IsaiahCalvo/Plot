@@ -5,6 +5,8 @@
 import "../styles/app.css";
 import "./demo.css";
 import { installDemoApi } from "./demo-api.ts";
+import { loadArt } from "../document/typical-gen/art.ts";
+import { holdUntilArt } from "./art-gate.ts";
 
 const PREFIX = "plot.site";
 const SAMPLES = [
@@ -45,3 +47,11 @@ installDemoApi({
   jobsRoot: "Test site (saved in this browser only)",
 });
 await import("../main.ts");
+
+// The drawing art comes after the app's own scripts, so the job shows first (typical-gen/art.ts).
+const art = loadArt();
+holdUntilArt(art);
+// A failed load reaches the page's guard (site.html), which shows its Reload banner.
+art.catch((error: unknown) => {
+  throw error;
+});

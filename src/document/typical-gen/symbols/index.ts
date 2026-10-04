@@ -1,11 +1,6 @@
 import type { PathSeg, Prim } from "../geometry.ts";
-import { SCHNEIDER_SYMBOLS } from "./schneider-symbols.ts";
-import { AXIS_SYMBOLS } from "./axis-symbols.ts";
-import { BOGEN_SYMBOLS } from "./bogen-symbols.ts";
-import { CAMERA_ART } from "./camera-art.ts";
-import { CAMERA_ART_GX } from "./camera-art-gx.ts";
-import { CAMERA_SHAPES } from "../camera-shape-set.ts";
 import type { SymbolAsset } from "./types.ts";
+import { onArt } from "../art.ts";
 import { networkSymbol } from "./network-art.ts";
 
 /**
@@ -14,10 +9,12 @@ import { networkSymbol } from "./network-art.ts";
  * lifted from Axis's vector dimension drawings (extract-axis.py), and Bogen's
  * speaker, transformer and attenuator art from its connectivity drawings
  * (extract-bogen.py). The
- * generator places them instead of drawing its own guesses.
+ * generator places them instead of drawing its own guesses. They are part
+ * of the drawing art (../art-bundle.ts): this record fills when it is here.
  */
 
-const ALL: Record<string, SymbolAsset> = { ...SCHNEIDER_SYMBOLS, ...AXIS_SYMBOLS, ...CAMERA_ART, ...CAMERA_ART_GX, ...CAMERA_SHAPES, ...BOGEN_SYMBOLS };
+const ALL: Record<string, SymbolAsset> = {};
+onArt((art) => Object.assign(ALL, art.symbols));
 
 export interface Placement {
   /** Mirror left-right about the origin. */

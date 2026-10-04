@@ -4,7 +4,12 @@ import type { Key } from "./draw-key.ts";
 import { boardName, distributionName, verkadaBoxTag } from "./names.ts";
 import { boardPrims, boardTerminal } from "./board-art.ts";
 import { terminationRows } from "./terminals.ts";
-import { VERKADA_BOARD_ART } from "./verkada-board-art.ts";
+import type { VERKADA_BOARD_ART as Boards } from "./verkada-board-art.ts";
+import { onArt } from "../typical-gen/art.ts";
+
+/** Verkada's board fronts, part of the drawing art (typical-gen/art.ts): here once the art is. */
+let VERKADA_BOARD_ART: Partial<typeof Boards> = {};
+onArt((art) => (VERKADA_BOARD_ART = art.boards));
 
 /**
  * A Verkada panel: each controller is a sealed box with its board, power
