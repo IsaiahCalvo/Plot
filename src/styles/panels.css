@@ -2326,6 +2326,23 @@ button.sc-sync:hover > span {
   padding: var(--sp-1) 0 var(--sp-2);
 }
 
+/* A row set by hand on this Sheet (slice 14): a small "This Sheet only" mark. */
+.rev-own {
+  flex: none;
+  margin-left: var(--sp-1);
+  padding: 0 var(--sp-1);
+  border-radius: var(--r-control);
+  background: var(--fill);
+  color: var(--ink-muted);
+  font-size: 11px;
+  white-space: nowrap;
+}
+
+/* Rows read from the set keep the set's order: the grip's place stays, empty. */
+.rev-no-grip {
+  visibility: hidden;
+}
+
 .sl-empty,
 .nl-empty {
   margin: 0;

@@ -102,7 +102,8 @@ function removeRows(target: Element, sheet: string): MenuRow[] | null {
   const cell = target.closest<HTMLElement>("[data-field^='revision-'], [data-tb-rev-row]");
   const row = cell ? Number(cell.dataset.tbRevRow ?? /^revision-(\d+)-/.exec(cell.dataset.field ?? "")?.[1]) : NaN;
   if (cell && Number.isInteger(row)) {
-    return [{ label: `Delete revision row ${row + 1}`, run: () => send({ type: "deleteRevisionRow", sheetId: sheet, row }, "Deleted the revision row; the rows below moved up") }];
+    // The rows are read from the set's issues (slice 14): a row from the set takes this Sheet out of that revision.
+    return [{ label: `Take revision row ${row + 1} off this Sheet`, run: () => send({ type: "deleteSheetRevision", sheetId: sheet, slot: row }, "Took the revision off this Sheet; the rows below moved up") }];
   }
   return null;
 }

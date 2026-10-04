@@ -73,7 +73,7 @@ function abbreviationRows(document: PlotDocument): string {
 function listRows(document: PlotDocument): string {
   const issues = document.issues ?? [];
   const front = frontOf(document);
-  const list = issues.length === 0 ? `<p class="pp-note">No issue yet. Issue the set and the Drawing List gets a column for it.</p>` : issues.map((issue) => row(`Rev ${issue.number}`, stat(`${issue.date} ${issue.description}`.trim()))).join("");
+  const list = issues.length === 0 ? `<p class="pp-note">No issue yet. Issue the set and the Drawing List marks its revision column.</p>` : issues.map((issue) => row(`Rev ${issue.number}`, stat(`${issue.date} ${issue.description}`.trim()))).join("");
   const over = listOverflow(document);
   const short = over.sheets > 0 || !over.log;
   const left = over.sheets > 0 ? `${over.sheets} Sheet${over.sheets === 1 ? "" : "s"} do not fit on the list.` : "The Revision Log does not fit.";

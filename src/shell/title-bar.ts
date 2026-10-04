@@ -5,6 +5,7 @@ import { SAVE_WORD, saveDotClass, saveState, type SaveState } from "./contracts.
 import { chromeState } from "./chrome-state.ts";
 import { icon } from "./icons.ts";
 import { keyText } from "./keymap.ts";
+import { isGeneratedPage } from "../document/page-sources.ts";
 
 /**
  * Version 3 has no title bar. What it carried moved: the save state and Issue
@@ -93,11 +94,14 @@ export function renderSheetTabMenuHtml(input: { document: PlotDocument; sheetId:
     return "";
   }
   const open = chromeState().tabMenuSheetId === sheet.id;
+  // A generated Sheet keeps the item in the DOM (main.ts binds it), hidden: a copy of it means nothing.
+  const generated = isGeneratedPage(input.document, sheet);
   return `
     <div class="popover tab-menu" data-tab-menu="${escapeAttr(sheet.id)}" role="menu" aria-label="Sheet ${escapeAttr(drawingNumber(sheet.id))}" ${open ? "" : "hidden"}>
       <p class="menu-group">Sheet ${escapeAttr(drawingNumber(sheet.id))}</p>
       <button type="button" class="menu-item" data-rename-sheet role="menuitem">${icon("text")}<span>Rename</span></button>
-      <button type="button" class="menu-item" data-duplicate-sheet role="menuitem">${icon("copy")}<span>Duplicate…</span></button>
+      <button type="button" class="menu-item" data-duplicate-sheet role="menuitem" ${generated ? "hidden" : ""}>${icon("copy")}<span>Duplicate…</span></button>
+      ${generated ? `<p class="menu-group">Plot draws this Sheet, so it has no copy.</p>` : ""}
       <label class="menu-field"><span>Floor in the building</span>
         <input data-building-floor type="number" min="1" step="1" inputmode="numeric" value="${sheet.buildingFloor}" />
       </label>

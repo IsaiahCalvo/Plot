@@ -28,6 +28,7 @@ import {
   type PatchingTableStyle,
 } from "./patching.ts";
 import { drawTitleBlockStrip } from "./print-title-block.ts";
+import { sheetRevisionRows } from "./revisions.ts";
 import { drawMarkers } from "./print-markers.ts";
 import { drawNotesFrame, notesNeedBacking } from "./print-notes.ts";
 import {
@@ -188,7 +189,7 @@ function drawTitleBlock(page: PdfPageBuilder, document: PrintDocument, sheet: Sh
     drawingTitle: tb.drawingTitle || sheet.name,
     forRecord: tb.forRecord,
     stamp: tb.stamp,
-    revisions: tb.revisions,
+    revisions: sheetRevisionRows(sheet, document.issues),
     companyAddress: tb.companyAddress,
     companyPhone: tb.companyPhone,
     companySite: tb.companySite,

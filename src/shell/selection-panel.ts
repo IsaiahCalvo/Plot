@@ -36,6 +36,8 @@ import { installToolPaintListeners, nextPaintRowsHtml } from "./tool-paint-panel
 import { toolSetsSectionHtml } from "./tool-sets-panel.ts";
 import { isPaintTool } from "../document/tool-settings.ts";
 import { deviceCableSection, pathwayClickAction, pathwayFieldAction, pathwayPanelBody, pathwaySelectAction } from "../sheet/pathway-panel.ts";
+import { installPageCard, pageCardHtml } from "./page-card.ts";
+import { isGeneratedPage } from "../document/page-sources.ts";
 
 /**
  * The right panel's property grid, on Rayon's measured layout: 28 px rows on a
@@ -491,6 +493,7 @@ function installPanelListeners(): void {
     return;
   }
   marks.__plotPanelGrid = true;
+  installPageCard();
   document.addEventListener("click", onFoldClick);
   document.addEventListener("keydown", onFieldKey, true);
   document.addEventListener("change", onFieldChange);
@@ -1020,9 +1023,10 @@ function sheetSettingsBody(document: PlotDocument, sheet: Sheet | null): string 
     ${row("Scale", scale)}
     ${row("For Record", forRecordSeg(sheet))}
     ${underlay ? "" : row("Underlay", stat("None", "Place floor plan puts a PDF or a picture here"))}`;
-  const duplicate = `<div class="pp-actions"><button type="button" class="pp-btn" data-forward="[data-duplicate-sheet]" title="Copy this Sheet onto a new floor" ${canEdit() ? "" : "disabled"}>${icon("copy", 14)}Duplicate sheet</button></div>`;
-  const titleBlock = deskFocus.get() === "titleBlock" ? titleBlockPanelHtml(sheet) : "";
-  return `${titleBlock}${frontPanelHtml(document, sheet)}${project}${section("sheet", "Sheet", sheetRows)}${underlaySectionHtml(sheet)}${duplicate}`;
+  // Plot draws a generated Sheet again from the job, so a copy of it means nothing (slice 2).
+  const duplicate = isGeneratedPage(document, sheet) ? "" : `<div class="pp-actions"><button type="button" class="pp-btn" data-forward="[data-duplicate-sheet]" title="Copy this Sheet onto a new floor" ${canEdit() ? "" : "disabled"}>${icon("copy", 14)}Duplicate sheet</button></div>`;
+  const titleBlock = deskFocus.get() === "titleBlock" ? titleBlockPanelHtml(sheet, document.issues ?? []) : "";
+  return `${titleBlock}${pageCardHtml(document, sheet)}${frontPanelHtml(document, sheet)}${project}${section("sheet", "Sheet", sheetRows)}${underlaySectionHtml(sheet)}${duplicate}`;
 }
 
 /**
