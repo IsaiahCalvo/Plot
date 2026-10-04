@@ -4,6 +4,7 @@ import { typicalGenInput } from "./typical-gen-input.ts";
 import type { Typical } from "./typicals.ts";
 import type { JobHeights } from "./mounting-heights.ts";
 import { vendorArtGeneration } from "./typical-gen/symbols/products/vendor.ts";
+import { artReady } from "./typical-gen/art.ts";
 
 /**
  * A generated Typical's drawing for its detail column: the generator's
@@ -96,6 +97,8 @@ function build(spec: TypicalSpec, hash: string): GeneratedResult {
  */
 export function typicalHasForm(typical: Typical): boolean {
   if (typical.drawing.kind === "image" || typical.drawing.kind === "reference") return true;
+  // The test site's art is still loading (typical-gen/art.ts): the bubble keeps its code, not a TBD that flips back in a second.
+  if (!artReady()) return true;
   return generatedColumn(typical)?.ok === true;
 }
 
@@ -106,6 +109,8 @@ export function typicalHasForm(typical: Typical): boolean {
  */
 export function generatedColumn(typical: Typical, heights?: JobHeights): GeneratedResult | null {
   if (typical.drawing.kind !== "generated") return null;
+  // Nothing draws or caches until the drawing art is here (the test site loads it after its first screen).
+  if (!artReady()) return { ok: false, reason: "Plot is still loading its drawings." };
   const gen = vendorArtGeneration();
   const seen = byTypical.get(typical);
   if (seen !== undefined && seen.gen === gen && seen.heights === heights) return seen.result;

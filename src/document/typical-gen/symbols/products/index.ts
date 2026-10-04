@@ -1,19 +1,7 @@
 import type { PathSeg, SymbolPrim } from "../types.ts";
 import type { ProductStencil, StencilModel, StencilView } from "./types.ts";
-import { STENCILS as VERKADA } from "./verkada/index.ts";
-import { STENCILS as AXIS } from "./axis/index.ts";
-import { STENCILS as SCHLAGE } from "./schlage/index.ts";
-import { STENCILS as ALLEGION } from "./allegion/index.ts";
-import { STENCILS as ASSA_ABLOY } from "./assa-abloy/index.ts";
-import { STENCILS as MISC } from "./misc/index.ts";
-import { STENCILS as BOGEN } from "./bogen/index.ts";
-import { STENCILS as LENS } from "./lens/index.ts";
-import { STENCILS as ALGO } from "./algo/index.ts";
-import { STENCILS as HONEYWELL } from "./honeywell/index.ts";
-import { STENCILS as WILSON } from "./wilson/index.ts";
-import { STENCILS as UBIQUITI } from "./ubiquiti/index.ts";
-import { STENCILS as HAND } from "./hand/index.ts";
 import { vendorModelStencil, vendorStencil } from "./vendor.ts";
+import { onArt } from "../../art.ts";
 
 export type { ProductStencil, StencilModel, StencilView, PublishedSize } from "./types.ts";
 export { fetchVendorArt, markPrints, parseVendorArt, registerVendorArt, unregisterVendorArt, vendorArtGeneration, vendorArtStatus, vendorBundles, VENDOR_ART_FORMAT } from "./vendor.ts";
@@ -28,9 +16,9 @@ export type { VendorArtBundle, VendorArtStatus } from "./vendor.ts";
  * scripts/typical-gen/extract-products.py. Catalog:
  * docs/reference/products/stencil-library.md.
  */
-export const PRODUCT_STENCILS: ProductStencil[] = [...VERKADA, ...AXIS, ...SCHLAGE, ...ALLEGION, ...ASSA_ABLOY, ...MISC, ...BOGEN, ...LENS, ...ALGO, ...HONEYWELL, ...WILSON, ...UBIQUITI, ...HAND];
+export const PRODUCT_STENCILS: ProductStencil[] = [];
 
-const BY_ID = new Map(PRODUCT_STENCILS.map((s) => [s.id, s]));
+const BY_ID = new Map<string, ProductStencil>();
 
 /**
  * Looks that were merged into another look. An old job or typical that still
@@ -64,9 +52,14 @@ export interface ProductModel {
 }
 
 /** Every model the library covers, model id -> its shared stencil and scale. */
-export const PRODUCT_MODELS: Map<string, { stencil: ProductStencil; model: StencilModel }> = new Map(
-  PRODUCT_STENCILS.flatMap((s) => s.models.map((m) => [`${s.id.split("/")[0]}/${m.model}`, { stencil: s, model: m }] as const)),
-);
+export const PRODUCT_MODELS: Map<string, { stencil: ProductStencil; model: StencilModel }> = new Map();
+
+// The stencils are part of the drawing art (../../art-bundle.ts): the lists fill when it is here.
+onArt((art) => {
+  PRODUCT_STENCILS.push(...art.stencils);
+  for (const s of art.stencils) BY_ID.set(s.id, s);
+  for (const s of art.stencils) for (const m of s.models) PRODUCT_MODELS.set(`${s.id.split("/")[0]}/${m.model}`, { stencil: s, model: m });
+});
 
 /** Scale a view about its top-left corner (a model sized from its look's stencil). */
 export function scaleStencilView(view: StencilView, sx: number, sy: number): StencilView {

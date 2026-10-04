@@ -1,10 +1,35 @@
-import { defineConfig } from "vite";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+import { defineConfig, type Plugin } from "vite";
+
+const ROOT = path.dirname(fileURLToPath(import.meta.url));
+const ART_NOW = path.join(ROOT, "src/document/typical-gen/art-now.ts");
+const ART_NOW_SITE = path.join(ROOT, "src/document/typical-gen/art-now-site.ts");
+
+/**
+ * The drawing art (src/document/typical-gen/art.ts) is most of the app's
+ * script. The site leaves it out of the first scripts: art-now.ts becomes
+ * art-now-site.ts, and art.ts fetches the art from its own file once the
+ * first screen is up. The desk, `plot` and the tests keep it bundled.
+ */
+function artAfterFirstScreen(): Plugin {
+  return {
+    name: "plot-art-after-first-screen",
+    enforce: "pre",
+    async resolveId(source, importer, options) {
+      if (!importer || !source.endsWith("art-now.ts")) return null;
+      const resolved = await this.resolve(source, importer, { ...options, skipSelf: true });
+      return resolved && path.normalize(resolved.id) === ART_NOW ? ART_NOW_SITE : resolved;
+    },
+  };
+}
 
 // The live test site: the whole app as static files with relative paths, no
 // local server. src/demo/demo-api.ts answers the app's `/api/*` calls in the
 // browser; scripts/demo/build-site.mjs runs this and finishes dist-site/.
 export default defineConfig({
   base: "./",
+  plugins: [artAfterFirstScreen()],
   build: {
     outDir: "dist-site",
     emptyOutDir: true,
