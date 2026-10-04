@@ -87,7 +87,7 @@ function cablesHtml(document: PlotDocument, edit: boolean): string {
       `<label class="pp-input${wide ? " ty-wide" : ""}"><input type="text" ${ro} ${who} data-ty-key="cable-${esc(type.id)}-${key}" data-ty-cable-field="${key}" value="${esc(value)}" data-was="${esc(value)}" aria-label="${esc(`${type.code} ${label}`)}" spellcheck="false" autocomplete="off" /></label>`;
     return `<div class="ty-cable-row">
         ${cell("code", type.code, "code")}${cell("description", type.description, "conductors", true)}
-        <button type="button" class="p-btn is-icon" data-ty-cable-delete="${esc(type.id)}" aria-label="${esc(`Delete cable ${type.code}`)}" ${edit ? "" : "disabled"}>${icon("trash", 14)}</button>
+        <button type="button" class="p-btn is-icon" data-ty-cable-delete="${esc(type.id)}" aria-label="${esc(`Delete cable ${type.code}`)}" ${edit ? "" : "disabled"}>${icon("trash", 16)}</button>
         ${cell("application", type.application, "application", true)}${cell("maker", type.maker, "maker")}${cell("partNumber", type.partNumber, "part number")}${maxRunCell(type, ro)}
       </div>`;
   });

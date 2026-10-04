@@ -41,7 +41,7 @@ export function renderSheetsListHtml(input: { document: PlotDocument; selectedSh
           </div>`;
         })
         .join("");
-      const add = section.title.length === 0 ? "" : `<button type="button" class="p-btn is-icon sl-add" data-add-sheet="${esc(section.letter)}" ${input.busy ? "disabled" : ""} aria-label="Add a Sheet to Section ${esc(section.letter)}" title="Add a Sheet to Section ${esc(section.letter)}">${icon("plus", 14)}</button>`;
+      const add = section.title.length === 0 ? "" : `<button type="button" class="p-btn is-icon sl-add" data-add-sheet="${esc(section.letter)}" ${input.busy ? "disabled" : ""} aria-label="Add a Sheet to Section ${esc(section.letter)}" title="Add a Sheet to Section ${esc(section.letter)}">${icon("plus", 16)}</button>`;
       const more = section.sheets.some((sheet) => !isPatchingSheet(sheet)) ? `<button type="button" class="sl-more is-section" data-section-more="${esc(section.letter)}" aria-label="More for Section ${esc(section.letter)}" title="Renumber Sheets in this Section">${icon("more", 14)}</button>` : "";
       const empty = section.sheets.length === 0 ? `<p class="sl-drop-hint">No Sheets. Drag one here.</p>` : "";
       return `
