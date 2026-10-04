@@ -108,3 +108,16 @@ Some words print **twice in the same spot** (Visio export): title block labels, 
 ### Color [M]
 
 Black on white everywhere, with five exceptions: plywood backboards on wall layouts are filled light grey (#F2F2F2); the status word in the title block is pure red (#FF0000); the Schneider logo is green; the architect's plan under the devices is grey (#BABABA, 0.24 pt); the system diagram and a few panel layouts carry product pictures and red "INPUT / OUTPUT" words. Revision triangles and clouds are black. No other fills, no zebra rows, no shaded headers on SE-011 (550 Madison and the RCH intercom sheets use a grey header row). [I] Plot should keep color off the printed page except the status word.
+
+## tokens.json
+
+One file, eight groups: `meta`, `sheet`, `type`, `line`, `spacing`, `color`, `titleBlock`, `pages`. Every leaf is `{"value": …, "src": "p41", "how": "measured"}` or `{"value": …, "why": …, "how": "inferred"}`; `src` page numbers are SE-011 PDF pages. Each page group carries a `plot11x17` entry with what Plot printed for the Sample School on 11 x 17, so an audit can diff the two. Sizes are points on the 11 x 17 sheet; for Plot's Arch D print divide Plot's values by 0.4583.
+
+## Biggest gaps in Plot (from the page files)
+
+1. **Schedules print at half Schneider's size on 11 x 17.** Plot's body type is 3.7 to 4.2 pt with 5.3 to 8.2 pt rows and 0.26 to 0.34 pt rules; Schneider's is 6.7 to 9 pt with 11.25 to 15 pt rows and 0.75 pt rules. Worst: the panel termination schedule (3.9 pt against 10.8 pt). The cause is one design for Arch D scaled by 0.4583. See the schedule files and [panel-layout.md](panel-layout.md).
+2. **Title block and frame are a third of Schneider's weight** (0.3 to 0.4 pt against 1.2 and 0.72 pt), with no APP column, a left-aligned project block, and half the binding margin (27 against 54 pt). See [title-block.md](title-block.md).
+3. **Plan bubbles are two thirds of Schneider's size on 11 x 17** (18.1 against 27.1 pt, words 3.7 against 6.3 pt), filled white, in Helvetica not Arial Narrow; device symbols are colored. See [floor-plan.md](floor-plan.md).
+4. **Wall layouts draw 28 % smaller** with 4.1 pt words and one line weight for everything. See [wall-layout.md](wall-layout.md).
+5. **Missing kinds of page:** no ACS Terminations Legend (A03), no J sheets with board pictures, no door view on panel layouts, no pictures or line-type legend on the system diagram, no Pending RFI Log.
+6. **Close already:** cover (stack centered within 0.5 pt), drawing list (rows, rules and type match), riser marks and weights, detail drawings.
