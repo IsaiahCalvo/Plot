@@ -1,0 +1,82 @@
+import type { JobDoor } from "./doors.ts";
+import type { PortPin } from "./hand.ts";
+
+/**
+ * Door ports with his picks (slice 11). Every board's ports, in board order,
+ * are the slots; Door 1 of a board that carries the PIM chain is not one. His
+ * picks take their ports first (the oldest pick wins a port), then Plot fills
+ * the free ports in door order, as it always has. With no picks this gives
+ * the very ports Plot gave before.
+ */
+
+export interface HandNote {
+  readonly door?: string;
+  readonly text: string;
+}
+
+type BoardLike = { readonly position: string; readonly product: { readonly doors: number; readonly portWord: string; readonly model: string } };
+
+export type PortAt<B extends BoardLike> = { readonly board: B; readonly port: number; readonly pinned: boolean };
+
+/** "CR-1-02 (Exterior door 1)": a door by its lead tag, and its door name when it has one. */
+export function doorWords(door: Pick<JobDoor, "name" | "lead">): string {
+  return door.name && door.name !== door.lead.name ? `${door.lead.name} (${door.name})` : door.lead.name;
+}
+
+/** "Reader 2 on board A". */
+export function portOnBoard(board: BoardLike, port: number): string {
+  return `${board.product.portWord} ${port} on board ${board.position}`;
+}
+
+/** The ports a board offers a wired door, in words: "Reader 1 and Reader 2", "Door 2 to 4". */
+export function portsOf(board: BoardLike, reserved: boolean): string {
+  const first = reserved ? 2 : 1;
+  const word = board.product.portWord;
+  const n = board.product.doors;
+  if (n < first) return `no ${word.toLowerCase()} ports`;
+  if (n === first) return `${word} ${n} only`;
+  return n - first === 1 ? `${word} ${first} and ${word} ${n}` : `${word} ${first} to ${n}`;
+}
+
+export function assignPorts<B extends BoardLike>(
+  boards: readonly B[],
+  reservedOn: ReadonlySet<B>,
+  doors: readonly JobDoor[],
+  pins: ReadonlyMap<string, PortPin>,
+  tag: string,
+): { at: Map<JobDoor, PortAt<B>>; notes: HandNote[] } {
+  const slots = boards.flatMap((board) => Array.from({ length: board.product.doors }, (_, i) => i + 1).filter((port) => !(port === 1 && reservedOn.has(board))).map((port) => ({ board, port })));
+  const taken = new Map<string, JobDoor>();
+  const slotKey = (board: B, port: number): string => `${board.position}|${port}`;
+  const at = new Map<JobDoor, PortAt<B>>();
+  const lost: { door: JobDoor; why: (where: string) => string }[] = [];
+  const byId = new Map(doors.map((door) => [door.id, door] as const));
+  for (const [doorId, pin] of pins) {
+    const door = byId.get(doorId);
+    if (!door) continue;
+    const who = doorWords(door);
+    const board = boards.find((one) => one.position === pin.board);
+    const slot = board ? slots.find((one) => one.board === board && one.port === pin.port) : undefined;
+    const holder = slot ? taken.get(slotKey(slot.board, slot.port)) : undefined;
+    if (slot && !holder) {
+      taken.set(slotKey(slot.board, slot.port), door);
+      at.set(door, { board: slot.board, port: slot.port, pinned: true });
+      continue;
+    }
+    if (!board) lost.push({ door, why: (where) => `Board gone: you put ${who} on board ${pin.board}, and ${tag} has no board ${pin.board} now. It goes to ${where}.` });
+    else if (holder) lost.push({ door, why: (where) => `Port taken: ${portOnBoard(board, pin.port)} already has ${doorWords(holder)}, so ${who} goes to ${where}. Pick a free port for ${door.lead.name}.` });
+    else if (pin.port === 1 && reservedOn.has(board)) lost.push({ door, why: (where) => `PIM chain: ${board.product.portWord} 1 on board ${board.position} carries the PIM400-485 chain, so ${who} goes to ${where}.` });
+    else lost.push({ door, why: (where) => `No such port: board ${board.position} is ${/^[AEFHILMNORSX]/.test(board.product.model) ? "an" : "a"} ${board.product.model} with ${portsOf(board, reservedOn.has(board))}, so ${who} goes to ${where}.` });
+  }
+  const free = slots.filter((slot) => !taken.has(slotKey(slot.board, slot.port)));
+  for (const door of doors) {
+    if (at.has(door)) continue;
+    const slot = free.shift();
+    if (slot) at.set(door, { board: slot.board, port: slot.port, pinned: false });
+  }
+  const notes = lost.map(({ door, why }) => {
+    const got = at.get(door);
+    return { door: door.name, text: why(got ? portOnBoard(got.board, got.port) : "no port, since every port is taken") };
+  });
+  return { at, notes };
+}

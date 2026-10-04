@@ -12,6 +12,7 @@ import { PATHWAY_COMMANDS } from "./commands-pathway.ts";
 import { SCHEDULE_COMMANDS } from "./commands-schedule.ts";
 import { FRONT_COMMANDS } from "./commands-front.ts";
 import { PANEL_COMMANDS } from "./commands-panel.ts";
+import { PANEL_HAND_COMMANDS } from "./commands-panel-hand.ts";
 import { BLOCK_COMMANDS } from "./commands-block.ts";
 import { PLAN_COMMANDS } from "./commands-plan.ts";
 import { RANGE_COMMANDS } from "./commands-range.ts";
@@ -46,6 +47,7 @@ export const COMMANDS: readonly Command[] = [
   ...PATCHING_COMMANDS,
   ...FRONT_COMMANDS,
   ...PANEL_COMMANDS,
+  ...PANEL_HAND_COMMANDS,
   ...BLOCK_COMMANDS,
   ...RANGE_COMMANDS,
   // Pages for agents: list, show and render one page as Issue prints it.

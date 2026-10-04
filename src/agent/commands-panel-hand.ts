@@ -1,0 +1,97 @@
+import type { PlotAction, PlotDocument } from "../document/model.ts";
+import { landingWords, panelJob, type PanelBuild } from "../document/panel-layout/index.ts";
+import { doorWords, portOnBoard } from "../document/panel-layout/hand-build.ts";
+import { doorLanding } from "../document/panel-layout/hand-actions.ts";
+import { ArgsError, arg, bool, flag, need, type Args } from "./args.ts";
+import { findDeviceRef } from "./refs.ts";
+import { applySteps, openJob } from "./session.ts";
+import type { Command, Ctx } from "./command-types.ts";
+import { findPanelRef } from "./commands-panel.ts";
+
+/**
+ * His hand changes to a panel from the command line (slice 11): a door's
+ * board and port, a supply's model, a board hidden, shown or added. Each is
+ * one undo step into the overrides store; the reply says where the door
+ * lands now, which doors Plot moved to make room, and the panel's findings.
+ */
+
+/** Each door's port in short words: "Reader 2 on board A". */
+const where = (doc: PlotDocument): Map<string, string> =>
+  new Map(panelJob(doc).builds.flatMap((build) => build.landings.map((landing) => [landing.door.id, landing.board ? `${build.panel.tag}, ${portOnBoard(landing.board, landing.port)}` : `${build.panel.tag}, no port`] as const)));
+
+function writePanel(ctx: Ctx, args: Args, steps: (doc: PlotDocument) => PlotAction[], tag: (doc: PlotDocument) => string, doorId?: (doc: PlotDocument) => string) {
+  const job = openJob(ctx.root, arg(args, 0, "the job: a job folder or Folder/File.plt"));
+  const before = job.document;
+  const panel = tag(before);
+  const door = doorId?.(before);
+  const { document: after, ...result } = applySteps(job, steps(before), { label: flag(args, "label"), dryRun: bool(args, "dry-run") });
+  const was = where(before);
+  const now = where(after);
+  const doors = new Map(panelJob(after).builds.flatMap((build) => build.landings.map((landing) => [landing.door.id, landing.door] as const)));
+  const moved = [...now].filter(([id, words]) => id !== door && was.has(id) && was.get(id) !== words).map(([id, words]) => `${doorWords(doors.get(id)!)} moves to ${words}`);
+  const findings = panelJob(after).findings.filter((one) => one.panel === panel).map((one) => one.text);
+  return { ...result, ...(door ? { landsOn: landingWords(panelJob(after), door) } : {}), ...(moved.length ? { moved } : {}), findings };
+}
+
+/** "Reader 3", "Door 2", "R1", "3": the port number. */
+function portNumber(text: string): number {
+  const m = /(\d+)\s*$/.exec(text.trim());
+  if (!m) throw new ArgsError('Say which port: --port "Reader 2" or --port 2');
+  return Number(m[1]);
+}
+
+const panelOfDoor = (doc: PlotDocument, ref: string): PanelBuild => doorLanding(doc, findDeviceRef(doc, ref).id).build;
+
+export const PANEL_HAND_COMMANDS: Command[] = [
+  {
+    name: "panel port",
+    usage: 'plot panel port <job> <door device> --board B --port "Reader 2" | --plot',
+    summary: "Land a door on a board and port you pick (it sticks when Plot draws again), or --plot to give it back to Plot. A port another door already has is kept and the panel check says so.",
+    run: (ctx, args) => {
+      const ref = arg(args, 1, "the door Device, like CR-1-02");
+      const plot = bool(args, "plot") || bool(args, "reset");
+      return writePanel(
+        ctx,
+        args,
+        (doc) => {
+          const doorId = findDeviceRef(doc, ref).id;
+          if (plot) return [{ type: "setPanelPort", doorId, board: null, port: null, by: "cli" }];
+          return [{ type: "setPanelPort", doorId, board: need(args, "board", "the board letter, like B"), port: portNumber(need(args, "port", 'the port, like "Reader 2"')), by: "cli" }];
+        },
+        (doc) => panelOfDoor(doc, ref).panel.tag,
+        (doc) => doorLanding(doc, findDeviceRef(doc, ref).id).landing.door.id,
+      );
+    },
+  },
+  {
+    name: "panel supply",
+    usage: "plot panel supply <job> <ACP> <LPS1|DPS1> --model AL600ULACM | --plot",
+    summary: "Pick a power supply's model on a panel (AL600ULACM, AL400ULPD8, FPO250-M8, FPO150-D8P), or --plot for Plot's pick. The power budget and checks follow.",
+    run: (ctx, args) => {
+      const supply = arg(args, 2, "the supply, like LPS1");
+      const model = bool(args, "plot") || bool(args, "reset") ? null : need(args, "model", "the model, like AL600ULACM, or --plot");
+      return writePanel(ctx, args, (doc) => [{ type: "setPanelSupply", panelId: findPanelRef(doc, arg(args, 1, "the ACP")).panel.device.id, supply, model, by: "cli" }], (doc) => findPanelRef(doc, arg(args, 1, "the ACP")).panel.tag);
+    },
+  },
+  {
+    name: "panel board",
+    usage: "plot panel board <job> <ACP> --hide B | --show B | --add MR52",
+    summary: "Hide one of Plot's boards, show it again, or add a board of the panel's family. Doors on a hidden board move to free ports.",
+    run: (ctx, args) => {
+      const hide = flag(args, "hide");
+      const show = flag(args, "show");
+      const add = flag(args, "add");
+      if ([hide, show, add].filter((one) => one !== undefined).length !== 1) throw new ArgsError("Say one thing: --hide B, --show B or --add MR52");
+      return writePanel(
+        ctx,
+        args,
+        (doc) => {
+          const panelId = findPanelRef(doc, arg(args, 1, "the ACP")).panel.device.id;
+          if (add !== undefined) return [{ type: "addPanelBoard", panelId, model: add, by: "cli" }];
+          return [{ type: "setPanelBoard", panelId, position: (hide ?? show)!, hidden: hide !== undefined, by: "cli" }];
+        },
+        (doc) => findPanelRef(doc, arg(args, 1, "the ACP")).panel.tag,
+      );
+    },
+  },
+];

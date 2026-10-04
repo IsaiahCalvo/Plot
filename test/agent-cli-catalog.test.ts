@@ -63,6 +63,8 @@ const ALL = [
   "setScheduleInSet", "setTableView",
   // One overrides store (slice 8): Reset on the page card, plot override clear.
   "resetOverride", "resetOverrides",
+  // Panel port and supply overrides (slice 11): plot panel port|supply|board, the door and ACP panels.
+  "setPanelPort", "setPanelSupply", "setPanelBoard", "addPanelBoard",
   // Wall layout gear overrides (slice 10): plot gear set|add|hide.
   "setOverride",
 ] as const satisfies readonly PlotAction["type"][];

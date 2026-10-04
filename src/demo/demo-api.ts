@@ -23,7 +23,22 @@ export type DemoOptions = {
   /** Storage key prefix, so two builds on one origin keep their own jobs. */
   readonly keyPrefix?: string;
   readonly jobsRoot?: string;
+  /**
+   * Which build of the samples these seeds are. When a browser kept samples
+   * from another build, the new ones take their place and the old copies stay
+   * beside them, named "(… keepOldAs)", so nothing he changed is lost.
+   */
+  readonly seedEdition?: { readonly id: string; readonly keepOldAs: string };
 };
+
+/** The seed edition this browser last took (`DemoOptions.seedEdition`), or null. */
+export function storedSeedEdition(prefix: string): string | null {
+  try {
+    return localStorage.getItem(`${prefix}.seed-edition`);
+  } catch {
+    return null;
+  }
+}
 
 let options: DemoOptions = { seeds: {}, open: { jobFolder: "", openPath: "", selectedSheetId: "B1" } };
 const key = (name: string): string => `${options.keyPrefix ?? "plot.demo"}.${name}`;
@@ -130,8 +145,37 @@ function load(): Store {
   // The samples go in on the first visit only, so a renamed or changed sample stays as he left it.
   if (fresh) {
     for (const [path, seed] of Object.entries(options.seeds)) memory[path] ??= parsePlot(JSON.stringify(seed));
+  } else {
+    takeNewSeeds(memory);
   }
+  markSeedEdition();
   return memory;
+}
+
+/** Samples from another build give way to this build's; each old copy stays, renamed (2026-10-04, 11x17 samples). */
+function takeNewSeeds(store: Store): void {
+  const edition = options.seedEdition;
+  if (!edition || Object.keys(options.seeds).length === 0 || storedSeedEdition(options.keyPrefix ?? "plot.demo") === edition.id) return;
+  for (const [path, seed] of Object.entries(options.seeds)) {
+    const old = store[path];
+    if (old) {
+      const folder = path.split("/")[0]!;
+      let name = `${folder} (${edition.keepOldAs})`;
+      for (let n = 2; Object.keys(store).some((p) => p.split("/")[0] === name); n += 1) name = `${folder} (${edition.keepOldAs} ${n})`;
+      store[`${name}/${name}.plt`] = { ...old, project: { ...old.project, name } };
+    }
+    store[path] = parsePlot(JSON.stringify(seed));
+  }
+  persist(store);
+}
+
+function markSeedEdition(): void {
+  if (!options.seedEdition || Object.keys(options.seeds).length === 0) return;
+  try {
+    localStorage.setItem(key("seed-edition"), options.seedEdition.id);
+  } catch {
+    // Storage blocked: the samples come in again next visit, which is fine.
+  }
 }
 
 function persist(store: Store): void {

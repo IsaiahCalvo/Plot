@@ -73,7 +73,7 @@ function modelKey(host: SetScheduleHost): readonly unknown[] {
   const sheets = host.sections.map((section) => section.sheets.map((sheet) => `${sheet.id}:${sheet.kind}:${sheet.buildingFloor}`).join(",")).join("|");
   // Closets and drawn Pathways move a row's closet, length and route.
   const pathways = host.sections.flatMap((section) => section.sheets.map((sheet) => sheet.pathways));
-  return [host.devices, host.typicals, host.cableTypes, host.stencil, sheets, host.cableRuns, host.equipment, host.closets, host.closetFloorRules, host.riser, ...pathways];
+  return [host.devices, host.typicals, host.cableTypes, host.stencil, sheets, host.cableRuns, host.equipment, host.closets, host.closetFloorRules, host.riser, (host as { overrides?: unknown }).overrides, ...pathways];
 }
 
 const sameKey = (a: readonly unknown[], b: readonly unknown[]): boolean => a.length === b.length && a.every((part, index) => part === b[index]);
