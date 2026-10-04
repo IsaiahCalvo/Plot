@@ -1,7 +1,7 @@
 import type { PlotDocument } from "./model.ts";
-import { buildPatchingScheduleOn, isPatchingSheet, patchingInSet, patchingLinesOf, PATCHING_KEY_PREFIX, PATCHING_SECTION, PATCHING_TITLE, patchingSheetIndex } from "./patching.ts";
+import { buildPatchingScheduleOn, isPatchingSheet, patchingLinesOf, PATCHING_KEY_PREFIX, PATCHING_SECTION, PATCHING_TITLE, patchingSheetIndex } from "./patching.ts";
 import { numberSections } from "./recipes/reconcile.ts";
-import { parseSchedulesOff, parseTableViews, withScheduleOff, withTableView, type TableView } from "./schedule-placement.ts";
+import { isScheduleOff, parseSchedulesOff, parseTableViews, withScheduleOff, withTableView, type TableView } from "./schedule-placement.ts";
 import { SET_SCHEDULE_INFO, SET_SCHEDULE_KINDS, isSetScheduleKind } from "./set-schedules/index.ts";
 import { setScheduleRowCount, setSchedulesInSet, setSchedulesOnSheets, withSetScheduleSheets } from "./set-schedules/sheets.ts";
 import { applyRenumber } from "./sheet-actions.ts";
@@ -120,8 +120,7 @@ export function openSchedules(document: PlotDocument, raw: Record<string, unknow
   return renumberOldPatching({ ...withViews, schedulesOff });
 }
 
-/** True when this printed schedule is in the set now. */
+/** True when this printed schedule is in the set: not taken off. It prints once it has a row. */
 export function scheduleInSet(document: PlotDocument, kind: string): boolean {
-  if (kind === "patching") return patchingInSet(document);
-  return isSetScheduleKind(kind) && setSchedulesInSet(document).has(kind);
+  return (kind === "patching" || isSetScheduleKind(kind)) && !isScheduleOff(document, kind);
 }

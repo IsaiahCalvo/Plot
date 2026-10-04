@@ -1001,9 +1001,12 @@ span.cat-fold {
   color: var(--ink);
 }
 
+/* The dock sits at the bottom of the canvas, so the panel opens upward, over the plan. */
 .sc-menu.sc-print-menu {
+  top: auto;
+  bottom: calc(100% + 5px);
   width: 264px;
-  max-height: min(420px, 60vh);
+  max-height: min(440px, 62vh);
   overflow: auto;
 }
 
@@ -1045,8 +1048,19 @@ span.cat-fold {
   flex: 1;
   gap: var(--sp-1);
   align-items: center;
+  justify-content: flex-start;
   min-width: 0;
+  margin: 0;
+  text-align: left;
   cursor: pointer;
+}
+
+.sc-print-col input[type="checkbox"],
+.sc-print-row input[type="checkbox"] {
+  flex: none;
+  width: auto;
+  height: auto;
+  margin: 0;
 }
 
 .sc-print-up {
