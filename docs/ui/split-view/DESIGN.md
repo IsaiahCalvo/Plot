@@ -104,7 +104,7 @@ Per job, per browser: `localStorage["plot.split.v1:<job path>"]` holds the layou
 
 ## The schedule strip
 
-The strip (`schedule-dock.ts`, slice 4) stays as it is: a band under the canvas you open from the Schedules pane. The split lives above it, in what is left of the work area, so the two never overlap. The strip's ... menu gets "Open in a pane", which moves its table into a bottom pane (top and bottom split, or the bottom right quad) and closes the strip.
+The strip (`schedule-dock.ts`, slice 4) stays as it is: a band under the canvas you open from the Schedules pane. The split lives above it, in what is left of the work area, so the two never overlap. The strip's ... menu gets "Open in a pane", which moves its table into a pane of its own and closes the strip: one view splits top and bottom with the table below, two panes put it in the pane the desk is not in, four put it bottom right.
 
 ## Phone
 

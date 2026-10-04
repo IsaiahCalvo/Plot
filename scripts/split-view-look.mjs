@@ -153,6 +153,18 @@ const w1 = await world(2);
 report("ctrl+wheel and a drag move only that pane", w0 !== w1 && (await deskCam()) === d0 && (await facts()).panes[2].active === false, `${w0} -> ${w1}`);
 await shot(page, "04-quad-cover-zoomed");
 
+// 5a. Undo with the focus on a Sheet view pane.
+const cell2 = '[data-split-pane="1"] .jss_worksheet tbody tr:nth-child(4) td[data-x="3"]';
+const was2 = (await page.textContent(cell2))?.trim() ?? "";
+await page.click(cell2);
+await page.keyboard.type("Undo me");
+await page.keyboard.press("Enter");
+await page.waitForTimeout(700);
+await page.evaluate(() => document.querySelector('[data-split-pane="2"]')?.focus());
+await page.keyboard.press("Control+z");
+await page.waitForTimeout(800);
+report("Ctrl+Z with the cover pane focused undoes the cell", ((await page.textContent(cell2))?.trim() ?? "") === was2, `${was2} / ${(await page.textContent(cell2))?.trim()}`);
+
 // 5b. Work in the riser pane; a row pick then outlines the camera in the B01 view and leaves the desk on C01.
 f = await facts();
 const riser = f.panes[3].box;
@@ -169,17 +181,26 @@ await page.mouse.click(f.panes[0].box.x + 30, f.panes[0].box.y + f.panes[0].box.
 await page.waitForTimeout(900);
 
 // 6. Speed: a pick on the desk with four live panes.
-const pickMs = await page.evaluate(async () => {
-  const mark = document.querySelector("[data-desk] .device-mark[data-device-id]");
+const pickOnce = () => page.evaluate(async () => {
+  const marks = [...document.querySelectorAll("[data-desk] .device-mark[data-device-id]")];
+  const mark = marks[Math.floor(Math.random() * marks.length)];
   if (!mark) return -1;
+  const r = mark.getBoundingClientRect();
+  const o = { bubbles: true, clientX: r.x + r.width / 2, clientY: r.y + r.height / 2, button: 0, pointerId: 1, isPrimary: true };
   const t0 = performance.now();
-  mark.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, clientX: mark.getBoundingClientRect().x + 4, clientY: mark.getBoundingClientRect().y + 4, button: 0, pointerId: 1, isPrimary: true }));
-  mark.dispatchEvent(new PointerEvent("pointerup", { bubbles: true, clientX: mark.getBoundingClientRect().x + 4, clientY: mark.getBoundingClientRect().y + 4, button: 0, pointerId: 1, isPrimary: true }));
-  mark.dispatchEvent(new MouseEvent("click", { bubbles: true }));
+  mark.dispatchEvent(new PointerEvent("pointerdown", o));
+  mark.dispatchEvent(new PointerEvent("pointerup", o));
+  mark.dispatchEvent(new MouseEvent("click", o));
   await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
   return Math.round(performance.now() - t0);
 });
-report("a pick with four live panes paints in under 250 ms", pickMs >= 0 && pickMs < 250, `${pickMs} ms`);
+const picks = [];
+for (let i = 0; i < 7; i += 1) {
+  picks.push(await pickOnce());
+  await page.waitForTimeout(250);
+}
+const pickMs = [...picks].sort((a, b) => a - b)[3];
+report("a pick with four live panes paints in under 100 ms (median of 7)", pickMs >= 0 && pickMs < 100, picks.join(" ") + " ms")
 
 // 7. F6 walks the panes.
 await page.keyboard.press("F6");

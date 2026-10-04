@@ -26,6 +26,8 @@ import {
 } from "../src/shell/split-layout.ts";
 import { CHROME_SURFACES } from "../src/shell/layout.ts";
 import { splitButtonHtml } from "../src/shell/split-button.ts";
+import { samePaper } from "../src/sheet/split-pane-paper.ts";
+import type { PlotDocument } from "../src/document/model.ts";
 
 const ids = ["A1", "B1", "B2", "C1", "D1"];
 const ctx = (open: string | null = "B1"): SplitContext => ({ sheetIds: ids, openSheetId: open });
@@ -215,6 +217,22 @@ describe("split layout: saved per job, per browser", () => {
     expect(readLayout("job.plt", blocked)).toBeNull();
     expect(() => writeLayout("job.plt", four, blocked)).not.toThrow();
     expect(readLayout("job.plt", null)).toBeNull();
+  });
+});
+
+describe("split view: a view pane repaints only when its paper changed", () => {
+  const devices = [{ id: "d1", placement: { kind: "placed", sheetId: "B1" } }, { id: "d2", placement: { kind: "placed", sheetId: "B2" } }];
+  const base = { devices, sections: [], project: {}, selection: { kind: "none" }, scheduleView: null } as unknown as PlotDocument;
+  const pick = (sheetId: string, id: string) => ({ ...base, selection: { kind: "pick", sheetId, items: [{ kind: "device", id }] } }) as unknown as PlotDocument;
+
+  it("skips a pick on another Sheet and an open schedule", () => {
+    expect(samePaper(base, null, pick("B1", "d1"), "d1", "C1")).toBe(true);
+    expect(samePaper(base, null, { ...base, scheduleView: "camera" } as unknown as PlotDocument, null, "B1")).toBe(true);
+  });
+
+  it("repaints for a pick on its Sheet and for any edit", () => {
+    expect(samePaper(base, null, pick("B1", "d1"), "d1", "B1")).toBe(false);
+    expect(samePaper(base, null, { ...base, devices: [...devices] } as unknown as PlotDocument, null, "C1")).toBe(false);
   });
 });
 

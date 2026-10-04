@@ -11,6 +11,7 @@ import { planTextNow } from "../document/plan-text-read.ts";
 import { refreshUnderlayDetail } from "./underlay-detail.ts";
 import { isLayerHidden } from "../document/layers.ts";
 import { paneSheetStyles } from "./split-pane-styles.ts";
+import { samePaper } from "./split-pane-paper.ts";
 
 /**
  * A Sheet in a split view pane (docs/ui/split-view/DESIGN.md): the same paper
@@ -80,7 +81,7 @@ export class SheetPane {
     if (!this.cam) this.fit(sheet);
     const zoom = this.cam!.zoom;
     const was = this.painted;
-    if (!force && was && was.document === document && was.selected === selected && was.zoom === zoom) return;
+    if (!force && was && was.zoom === zoom && samePaper(was.document, was.selected, document, selected, sheetId)) return;
     this.paint(document, sheet, selected, zoom);
   }
 
