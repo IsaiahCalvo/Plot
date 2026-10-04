@@ -1,0 +1,217 @@
+import { PX_PER_IN, clampZoom } from "../sheet/camera.ts";
+
+/**
+ * The whole set view's pure model (docs/ui/whole-set/DESIGN.md): where each
+ * page sits on the board, which pages are near the view, which page is the
+ * current one, and the camera that shows a page. Board units are paper pixels
+ * (96 a paper inch at 100%); the camera is the desk's: screen px per board px
+ * plus where the board's origin sits in the window.
+ */
+
+export type Arrange = "column" | "grid";
+
+export type SetPageInput = { sheetId: string; section: string; widthIn: number; heightIn: number };
+
+/** A page on the board; `room` is the free board px above it, where its name goes. */
+export type PageRect = { sheetId: string; x: number; y: number; w: number; h: number; room: number };
+
+export type BoardCam = { zoom: number; x: number; y: number };
+
+export type View = { width: number; height: number };
+
+/** One inch between pages. */
+export const PAGE_GAP = PX_PER_IN;
+/** Room above a page for its name. */
+export const LABEL_ROOM = 0.6 * PX_PER_IN;
+/** The grid is looked at zoomed far out: more room between rows, so a name still fits at 6%. */
+export const GRID_LABEL_ROOM = 2.4 * PX_PER_IN;
+
+export function layoutPages(pages: readonly SetPageInput[], arrange: Arrange): PageRect[] {
+  const rects: PageRect[] = [];
+  if (arrange === "column") {
+    const widest = Math.max(0, ...pages.map((page) => page.widthIn * PX_PER_IN));
+    let y = LABEL_ROOM;
+    for (const page of pages) {
+      const w = page.widthIn * PX_PER_IN;
+      const h = page.heightIn * PX_PER_IN;
+      rects.push({ sheetId: page.sheetId, x: (widest - w) / 2, y, w, h, room: rects.length === 0 ? LABEL_ROOM : LABEL_ROOM + PAGE_GAP });
+      y += h + PAGE_GAP + LABEL_ROOM;
+    }
+    return rects;
+  }
+  const across = gridAcross(pages.length);
+  let y = LABEL_ROOM;
+  for (let row = 0; row * across < pages.length; row += 1) {
+    const inRow = pages.slice(row * across, row * across + across);
+    let x = 0;
+    for (const page of inRow) {
+      const w = page.widthIn * PX_PER_IN;
+      const h = page.heightIn * PX_PER_IN;
+      rects.push({ sheetId: page.sheetId, x, y, w, h, room: row === 0 ? LABEL_ROOM : GRID_LABEL_ROOM + PAGE_GAP });
+      x += w + PAGE_GAP;
+    }
+    y += Math.max(...inRow.map((page) => page.heightIn * PX_PER_IN)) + PAGE_GAP + GRID_LABEL_ROOM;
+  }
+  return rects;
+}
+
+/** Pages across in the grid: a square-ish overview, five across for the Sample School's 21 Sheets. */
+export function gridAcross(count: number): number {
+  return Math.max(2, Math.ceil(Math.sqrt(count)));
+}
+
+/** The whole board, for the fit that shows every page. */
+export function boardBounds(rects: readonly PageRect[]): { x: number; y: number; w: number; h: number } {
+  if (rects.length === 0) return { x: 0, y: 0, w: 0, h: 0 };
+  const x0 = Math.min(...rects.map((r) => r.x));
+  const y0 = Math.min(...rects.map((r) => r.y - LABEL_ROOM));
+  const x1 = Math.max(...rects.map((r) => r.x + r.w));
+  const y1 = Math.max(...rects.map((r) => r.y + r.h));
+  return { x: x0, y: y0, w: x1 - x0, h: y1 - y0 };
+}
+
+/** A page's box on screen, in px from the board view's top left. */
+export function screenRect(rect: PageRect, cam: BoardCam): { left: number; top: number; width: number; height: number } {
+  return { left: cam.x + rect.x * cam.zoom, top: cam.y + rect.y * cam.zoom, width: rect.w * cam.zoom, height: rect.h * cam.zoom };
+}
+
+/** How much of the window a page covers, in square screen px. */
+export function shownArea(rect: PageRect, cam: BoardCam, view: View): number {
+  const s = screenRect(rect, cam);
+  const w = Math.min(view.width, s.left + s.width) - Math.max(0, s.left);
+  const h = Math.min(view.height, s.top + s.height) - Math.max(0, s.top);
+  return w > 0 && h > 0 ? w * h : 0;
+}
+
+/**
+ * Pages within `margin` windows of the view: 1 brings a page alive, 2 lets it
+ * go back to blank (the gap between the two stops a page flickering).
+ */
+export function pagesNear(rects: readonly PageRect[], cam: BoardCam, view: View, margin: number): Set<string> {
+  const padX = view.width * margin;
+  const padY = view.height * margin;
+  const near = new Set<string>();
+  for (const rect of rects) {
+    const s = screenRect(rect, cam);
+    if (s.left + s.width >= -padX && s.left <= view.width + padX && s.top + s.height >= -padY && s.top <= view.height + padY) near.add(rect.sheetId);
+  }
+  return near;
+}
+
+/**
+ * Acrobat's rule: the current page is the one that fills most of the window.
+ * The page already current stays unless another fills clearly more (a quarter
+ * more), so a page on the edge does not flip back and forth.
+ */
+export function currentPage(rects: readonly PageRect[], cam: BoardCam, view: View, current: string | null): string | null {
+  let best: string | null = null;
+  let bestArea = 0;
+  let currentArea = 0;
+  for (const rect of rects) {
+    const area = shownArea(rect, cam, view);
+    if (rect.sheetId === current) currentArea = area;
+    if (area > bestArea) {
+      best = rect.sheetId;
+      bestArea = area;
+    }
+  }
+  if (!best) return current;
+  if (current && currentArea > 0 && bestArea <= currentArea * 1.25) return current;
+  return best;
+}
+
+/** Keep the point under the cursor still while the zoom changes. */
+export function zoomAbout(cam: BoardCam, nextZoom: number, px: number, py: number): BoardCam {
+  const zoom = clampZoom(nextZoom);
+  const f = zoom / cam.zoom;
+  return { zoom, x: px - (px - cam.x) * f, y: py - (py - cam.y) * f };
+}
+
+/** The camera that puts a page's top left at a screen point, at a zoom. */
+export function camForPagePlace(rect: PageRect, zoom: number, left: number, top: number): BoardCam {
+  return { zoom, x: left - rect.x * zoom, y: top - rect.y * zoom };
+}
+
+/** Fit one page in the window, centered, with a margin. */
+export function camToFitPage(rect: PageRect, view: View, pad = 48): BoardCam {
+  const zoom = clampZoom(Math.min((view.width - pad * 2) / rect.w, (view.height - pad * 2) / rect.h));
+  return camForPagePlace(rect, zoom, (view.width - rect.w * zoom) / 2, (view.height - rect.h * zoom) / 2);
+}
+
+/** Fit the whole board in the window. */
+export function camToFitAll(rects: readonly PageRect[], view: View, pad = 48): BoardCam {
+  const b = boardBounds(rects);
+  if (b.w <= 0 || b.h <= 0) return { zoom: 1, x: 0, y: 0 };
+  const zoom = clampZoom(Math.min((view.width - pad * 2) / b.w, (view.height - pad * 2) / b.h));
+  // A set too big to fit even at the smallest zoom starts at its first page.
+  const top = b.h * zoom > view.height - pad * 2 ? pad : (view.height - b.h * zoom) / 2;
+  const left = b.w * zoom > view.width - pad * 2 ? pad : (view.width - b.w * zoom) / 2;
+  return { zoom, x: left - b.x * zoom, y: top - b.y * zoom };
+}
+
+/**
+ * Go to a page from the page list, at the zoom he has: its top (and name) a
+ * little below the window's top, centered across. A page that would be smaller
+ * than a third of the window is fitted instead.
+ */
+export function camToShowPage(rect: PageRect, cam: BoardCam, view: View, pad = 24): BoardCam {
+  if (rect.h * cam.zoom < view.height / 3 && rect.w * cam.zoom < view.width / 3) return camToFitPage(rect, view);
+  const left = rect.w * cam.zoom <= view.width ? (view.width - rect.w * cam.zoom) / 2 : pad;
+  return camForPagePlace(rect, cam.zoom, left, pad + LABEL_ROOM * cam.zoom);
+}
+
+/** The page after or before one, in set order; null past the ends. */
+export function stepPage(rects: readonly PageRect[], from: string | null, direction: 1 | -1): string | null {
+  const at = rects.findIndex((rect) => rect.sheetId === from);
+  const to = at < 0 ? 0 : at + direction;
+  return rects[to]?.sheetId ?? null;
+}
+
+// --- kept per job, per browser ---------------------------------------------
+
+export type WholeSetState = { on: boolean; arrange: Arrange };
+
+export const WHOLE_SET_OFF: WholeSetState = { on: false, arrange: "column" };
+
+type Store = Pick<Storage, "getItem" | "setItem" | "removeItem">;
+
+function browserStore(): Store | null {
+  try {
+    return typeof localStorage === "undefined" ? null : localStorage;
+  } catch {
+    return null;
+  }
+}
+
+export function wholeSetKey(jobPath: string): string {
+  return `plot.wholeSet.v1:${jobPath}`;
+}
+
+export function parseWholeSet(raw: string | null | undefined): WholeSetState | null {
+  if (!raw) return null;
+  try {
+    const value = JSON.parse(raw) as { on?: unknown; arrange?: unknown };
+    if (typeof value !== "object" || value === null || typeof value.on !== "boolean") return null;
+    return { on: value.on, arrange: value.arrange === "grid" ? "grid" : "column" };
+  } catch {
+    return null;
+  }
+}
+
+/** What he left this job in, in this browser. Never throws. */
+export function readWholeSet(jobPath: string, storage: Store | null = browserStore()): WholeSetState {
+  try {
+    return parseWholeSet(storage?.getItem(wholeSetKey(jobPath))) ?? WHOLE_SET_OFF;
+  } catch {
+    return WHOLE_SET_OFF;
+  }
+}
+
+export function writeWholeSet(jobPath: string, state: WholeSetState, storage: Store | null = browserStore()): void {
+  try {
+    if (!state.on && state.arrange === "column") storage?.removeItem(wholeSetKey(jobPath));
+    else storage?.setItem(wholeSetKey(jobPath), JSON.stringify(state));
+  } catch {
+    // Storage blocked: the view still works now; next time starts at one view.
+  }
+}

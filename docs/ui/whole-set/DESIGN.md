@@ -6,7 +6,7 @@
 - Each page is the real Sheet, drawn live: title block, plan, every view, tags. An edit on one page shows on every page that shows it, in the same step.
 - You work right on the page. Click a Device and it is picked; drag it and it moves. Double-click a plan to work inside it (only the plan moves, the pages hold still), and double-click a riser box or a detail to open it, as on a single Sheet.
 - The page in the middle of the screen is the current page. The Sheet tabs, the title block and the right panel follow it as you scroll. Click a Sheet in the tabs or the Sheets pane and the canvas goes to that page.
-- Two layouts: **One column** (a PDF in continuous scroll) and **Grid** (one row per Section, like pages on a canvas in Figma or Rayon).
+- Two layouts: **One column** (a PDF in continuous scroll) and **Grid** (every page at once in rows, like pages on a canvas in Figma or Rayon). The grid opens with the whole set in view.
 - Turn it on from the view button in the bottom strip (beside the zoom), or the command "Whole set". "One view" goes back. Plot keeps your choice per job in this browser.
 - Plot is a desktop app. Under 768 px wide the whole set falls back to one view.
 
@@ -20,7 +20,7 @@ Show every Sheet of the job as a page on one canvas with one camera, and let him
 |---|---|---|
 | **Bluebeam Revu** | Page Display: Single Page, **Continuous** (pages stacked, one scroll), Continuous Facing (two across). The page in view is the current page; the page box and thumbnails follow the scroll. Page Up and Page Down go a page at a time. Markups work on any page in continuous mode. | Continuous scroll, the current page following the view, Page Up / Page Down, editing on any page. |
 | **Adobe Acrobat** | Single Page Continuous is the default. Zoom keeps the point under the cursor. The page number box follows the page that fills most of the window. | "Most of the window" picks the current page. |
-| **Figma** | Frames sit on one infinite canvas; the frame name is drawn above each frame; the selected frame's name turns blue. Sections group frames. Double-click goes into a frame's content. | The name above each page, blue on the current page; grid rows per Section. |
+| **Figma** | Frames sit on one infinite canvas; the frame name is drawn above each frame; the selected frame's name turns blue. Shift+1 zooms to fit everything. | The name above each page, blue on the current page; the grid as an overview that opens fitted. |
 | **Rayon** (the chrome contract) | Pages are frames placed on the model canvas; the Page panel lists them, and clicking one goes there. | The Sheets pane and the tabs are the page list; 28 px controls, 12 px type, Lucide icons. |
 
 ## One canvas, one camera, Plot's camera
@@ -30,9 +30,9 @@ There is no new zoom. The board's camera is the desk's camera: the same zoom ran
 The board is in paper pixels (96 per inch at 100%). Every page keeps its own paper size; a 36 x 24 in canvas prints on 11x17 (`paper-tokens.ts`), so pages line up.
 
 - **One column**: pages centered in one column, 1 in apart, in set order.
-- **Grid**: one row per Section (A, B, C, ...), up to four pages a row, then the next row. Sections are 2 in apart, pages 1 in.
+- **Grid**: pages in rows, in set order, as many across as makes a square-ish block (five across for 21 Sheets), 1 in apart. It opens with every page in view; a set too big to fit even at 4% starts at its first page.
 
-Each page has its name above it (Figma's frame label): `B01 · First Floor Plan`, 12 px, gray; blue on the current page. Clicking the name makes that page current.
+Each page has its name above it (Figma's frame label): `B01 · First Floor Plan`, 12 px, gray; blue on the current page. Clicking the name makes that page current. The names live in a layer of their own over the board, so moving them never makes the browser draw the pages again.
 
 ## One desk, many live pages
 

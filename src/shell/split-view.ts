@@ -13,6 +13,7 @@ import { camera, cameraApi, showStatus } from "./contracts.ts";
 import { registerCommand } from "./command-registry.ts";
 import { focusDeskForKeys } from "./tab-start.ts";
 import { keyText, matchesShortcut } from "./keymap.ts";
+import { WHOLE_SET_CHOICES, endWholeSet, setWholeSet, wholeSetOnFor, wholeSetState } from "./whole-set.ts";
 import {
   RATIO_STEP,
   SINGLE,
@@ -127,6 +128,14 @@ export function setSplitMode(mode: SplitMode): void {
   if (!ctx) return;
   if (mode !== "single" && isPhone()) {
     showStatus.peek()?.("Split view needs a wider window.");
+    return;
+  }
+  // The whole set and a split never show at once: picking one ends the other.
+  const path = host?.jobPath();
+  if (path && wholeSetOnFor(path)) {
+    endWholeSet();
+    setLayout(mode === layout.mode ? layout : withMode(layout, mode, ctx));
+    syncSplitView();
     return;
   }
   if (mode === layout.mode) {
@@ -454,7 +463,7 @@ function doSync(force: boolean): void {
     layout = next;
     if (layout.mode !== "single") save();
   }
-  if (layout.mode === "single" || isPhone() || !window.document.querySelector(".region-desk")) {
+  if (layout.mode === "single" || isPhone() || wholeSetOnFor(path) || !window.document.querySelector(".region-desk")) {
     hide();
     return;
   }
@@ -578,7 +587,18 @@ const MODE_FACTS: readonly { mode: SplitMode; label: string; icon: IconName; wor
 ];
 
 function modeRows(): Row[] {
-  return MODE_FACTS.map((fact) => ({ kind: "item", id: `split-${fact.mode}`, label: layout.mode === fact.mode && fact.mode !== "single" ? `${fact.label} (on)` : fact.label, icon: fact.icon, run: () => setSplitMode(fact.mode) }));
+  const whole = wholeSetState();
+  const path = host?.jobPath();
+  const wholeOn = Boolean(path && wholeSetOnFor(path));
+  const splits: Row[] = MODE_FACTS.map((fact) => ({ kind: "item", id: `split-${fact.mode}`, label: !wholeOn && layout.mode === fact.mode && fact.mode !== "single" ? `${fact.label} (on)` : fact.label, icon: fact.icon, run: () => setSplitMode(fact.mode) }));
+  const wholes: Row[] = WHOLE_SET_CHOICES.map((choice) => ({
+    kind: "item",
+    id: `whole-set-${choice.arrange}`,
+    label: wholeOn && whole.arrange === choice.arrange ? `${choice.label} (on)` : choice.label,
+    icon: choice.arrange === "grid" ? "layoutGrid" : "wholeSet",
+    run: () => setWholeSet(true, choice.arrange),
+  }));
+  return [...splits, { kind: "rule" }, ...wholes];
 }
 
 
