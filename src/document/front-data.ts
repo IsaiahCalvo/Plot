@@ -245,7 +245,7 @@ export function abbreviationsFor(host: FrontHost): Abbreviation[] {
 }
 
 export type ListRow = { readonly number: string; readonly title: string; readonly marks: readonly boolean[] };
-export type DrawingList = { readonly issues: readonly SetIssue[]; readonly rows: readonly ListRow[]; readonly jobNumber?: string };
+export type DrawingList = { readonly issues: readonly SetIssue[]; readonly rows: readonly ListRow[]; readonly jobNumber?: string; readonly descIn?: number };
 
 /** One row per Sheet of the set in order, one X column per issue (decision 6). */
 export function drawingList(host: FrontHost): DrawingList {

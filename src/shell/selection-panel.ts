@@ -1014,7 +1014,9 @@ function sheetSettingsBody(document: PlotDocument, sheet: Sheet | null): string 
   const calibrate = underlay
     ? `<button type="button" class="pp-join" data-forward="[data-calibrate-start]" title="Calibrate the Drawing Scale off two points" aria-label="Calibrate Drawing Scale" ${canEdit() ? "" : "disabled"}>${icon("ruler", 16)}</button>`
     : "";
-  const scale = `<div class="pp-joined">${stat(titleBlockScaleLabel(sheet) || "—", scaleHint(sheet))}${calibrate}</div>`;
+  // With nothing to calibrate, Scale reads as plain words like Paper and Underlay, not a half-box field (UI audit 3).
+  const scaleWords = stat(titleBlockScaleLabel(sheet) || "—", scaleHint(sheet));
+  const scale = calibrate ? `<div class="pp-joined">${scaleWords}${calibrate}</div>` : scaleWords;
   const floor = { edit: "sheet-floor", value: String(sheet.buildingFloor), label: "Building floor", numeric: true, data: `data-sheet-id="${esc(sheet.id)}"` };
   const sheetRows = `
     ${row("Name", input({ edit: "sheet-name", value: sheet.titleBlock.drawingTitle || sheet.name, label: "Sheet name", data: `data-sheet-id="${esc(sheet.id)}"` }))}

@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 import { writeArchDPdf } from "../src/document/pdf-write.ts";
 import { scaleHint } from "../src/document/sheet.ts";
 import { newProjectDocument } from "../src/document/new-project.ts";
-import { drawingListItems, RFI_ROWS } from "../src/document/front-layout-list.ts";
+import { drawingListItems, planList, RFI_ROWS } from "../src/document/front-layout-list.ts";
 import { cableSchedule } from "../src/document/set-schedules/cable.ts";
 import { act } from "./wall-fields-job.ts";
 import type { Sheet } from "../src/document/sheet.ts";
@@ -98,5 +98,19 @@ describe("the Cable Schedule", () => {
     const align = Object.fromEntries(table.columns.map((column) => [column.header, column.align ?? "left"]));
     expect([align["Cable Tag"], align["Cable"], align["From"], align["To"], align["Typical"], align["Sheet"]]).toEqual(["center", "center", "center", "center", "center", "center"]);
     expect([align["Cable Type"], align["Terminations"]]).toEqual(["left", "left"]);
+  });
+});
+
+describe("a long Drawing List", () => {
+  it("wraps long titles to fit a third table across when two cannot hold the list", () => {
+    // Longer than the widest Description column, so it wraps to two lines either way.
+    const title = "Wall Layouts and Rack Elevations, Main Distribution Frame East and the Gymnasium Wing";
+    const list = { issues: [], rows: Array.from({ length: 150 }, (_, i) => ({ number: `B${String(i + 1).padStart(2, "0")}`, title, marks: [] })) };
+    const plan = planList(list as never, 32.5, 21, 1);
+    expect(plan.pages[0]!.tables.length).toBe(3);
+    expect(plan.descIn).toBeGreaterThanOrEqual(5);
+    // A short list keeps its natural width.
+    const short = planList({ ...list, rows: list.rows.slice(0, 10) } as never, 32.5, 21, 1);
+    expect(short.descIn).toBeUndefined();
   });
 });

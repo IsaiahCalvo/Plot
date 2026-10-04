@@ -24,7 +24,10 @@ const SIZES: readonly { pt: number; rowH: number }[] = [{ pt: 18, rowH: 0.34 }];
 type Size = (typeof SIZES)[number];
 export type ListTable = { readonly x: number; readonly from: number; readonly to: number };
 export type ListPage = { readonly tables: readonly ListTable[]; readonly log: { readonly x: number; readonly y: number } | null };
-export type ListPlan = { readonly size: Size; readonly pages: readonly ListPage[]; readonly unplaced: number; readonly logPlaced: boolean };
+export type ListPlan = { readonly size: Size; readonly pages: readonly ListPage[]; readonly unplaced: number; readonly logPlaced: boolean; readonly descIn?: number };
+
+/** The narrowest Description column a long list wraps into to fit one more table across. */
+const NARROW_DESC_MIN = 5;
 
 /**
  * Revision columns: always five, 0 to 4, as SE-011 A04 prints them to match the title block's five revision
@@ -44,6 +47,7 @@ export function revisionHeader(list: DrawingList, i: number): string {
 }
 /** The Description column fits its longest title, as SE-011's does, between 5.4 and 7.4 inches. */
 function descW(list: DrawingList): number {
+  if (list.descIn !== undefined) return list.descIn;
   const longest = Math.max(0, ...list.rows.map((row) => widthOf(row.title, SIZES[0]!.pt, false)));
   return Math.min(7.4, Math.max(5.4, longest + PAD * 2 + 0.05));
 }
@@ -98,6 +102,23 @@ function planAt(list: DrawingList, size: Size, w: number, h: number, pages: numb
 
 /** The largest type that fits on the Sheets there are; else the smallest, counting what is left over. */
 export function planList(list: DrawingList, w: number, h: number, pages: number): ListPlan {
+  const plan = planSized(list, w, h, pages);
+  const tight = plan.unplaced > 0 || !plan.logPlaced || plan.pages.length > 1;
+  if (!tight) return plan;
+  // A long list whose titles widen its tables wraps them instead, when that fits one more table
+  // across and so more of the list on these Sheets (UI audit 3, made by Claude 2026-10-04).
+  const across = Math.max(1, Math.floor((w + GAP) / (listTableWidth(list) + GAP)));
+  const desc = (w + GAP) / (across + 1) - GAP - NUMBER_W - issueCols(list) * ISSUE_W;
+  if (desc < NARROW_DESC_MIN || desc >= descW(list)) return plan;
+  const narrow = planSized({ ...list, descIn: desc }, w, h, pages);
+  const better =
+    narrow.unplaced < plan.unplaced ||
+    (narrow.unplaced === plan.unplaced && narrow.logPlaced && !plan.logPlaced) ||
+    (narrow.unplaced === plan.unplaced && narrow.logPlaced === plan.logPlaced && narrow.pages.length < plan.pages.length);
+  return better ? { ...narrow, descIn: desc } : plan;
+}
+
+function planSized(list: DrawingList, w: number, h: number, pages: number): ListPlan {
   let plan = planAt(list, SIZES[0]!, w, h, pages);
   for (const size of SIZES.slice(1)) {
     if (plan.unplaced === 0 && plan.logPlaced) return plan;
@@ -186,8 +207,9 @@ function logItems(out: FrontItem[], list: DrawingList, at: { x: number; y: numbe
 }
 
 /** One page of the list inside a box `w` by `h` at `x0`; `page` counts the Drawing List Sheets from 0. */
-export function drawingListItems(list: DrawingList, x0: number, w: number, h: number, page = 0, pages = 1, combined = false): FrontItem[] {
-  const plan = planList(list, w, h, pages);
+export function drawingListItems(given: DrawingList, x0: number, w: number, h: number, page = 0, pages = 1, combined = false): FrontItem[] {
+  const plan = planList(given, w, h, pages);
+  const list = plan.descIn === undefined ? given : { ...given, descIn: plan.descIn };
   const out: FrontItem[] = [];
   const mine = plan.pages[page];
   if (!mine) {

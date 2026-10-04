@@ -1279,6 +1279,12 @@ span.cat-fold {
   background-color: var(--chrome);
 }
 
+/* A pick cell's words stop short of its arrow and end in an ellipsis; they ran under it (UI audit 3). */
+.sc-grid .jss_worksheet > tbody > tr > td.jss_dropdown {
+  padding-right: 26px;
+  white-space: nowrap;
+}
+
 /* The Type pick opens as a fixed popup in Plot's menu dress. */
 .jss_worksheet .jdropdown-container {
   border: 0;
