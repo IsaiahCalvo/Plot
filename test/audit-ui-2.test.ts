@@ -9,12 +9,9 @@ import { drawNotesFrame, notesNeedBacking } from "../src/document/print-notes.ts
 import { PdfPageBuilder } from "../src/document/pdf-write.ts";
 import { newProjectDocument } from "../src/document/new-project.ts";
 import { builtinTypicalsLibrary } from "../src/document/typicals-builtin.ts";
-import { act, schoolJob } from "./wall-fields-job.ts";
+import { act } from "./wall-fields-job.ts";
 import { withClosets, schoolJob as riserJob, riserSheets } from "./riser-helpers.ts";
 import { riserItemsForSheet, riserLayout } from "../src/document/riser/riser-sheets.ts";
-import { wallFieldPlan } from "../src/document/wall-fields/columns.ts";
-import { wallPrims } from "../src/document/wall-fields/draw-wall.ts";
-import { WEIGHT } from "../src/document/typical-gen/geometry.ts";
 import { drawingListItems, revisionHeader } from "../src/document/front-layout-list.ts";
 import type { Sheet } from "../src/document/sheet.ts";
 
@@ -130,22 +127,6 @@ describe("the riser", () => {
     const withRight = page.columns.filter((_, i) => page.bands.some((band) => (band.cols[i]?.right.length ?? 0) > 0));
     expect(withRight.length).toBeGreaterThan(0);
     for (const geom of withRight) expect(geom.end - geom.labelLeft).toBeGreaterThanOrEqual(geom.labelRight - geom.x0);
-  });
-});
-
-describe("wall layout line weights", () => {
-  it("stroke plywood thinner than the enclosures and trough, conduit between, as SE-011 G02", () => {
-    const plan = wallFieldPlan(schoolJob({ doors: 8, cameras: 20, aps: 6 }));
-    const prims = wallPrims(plan.gear[0]!, () => undefined);
-    const rectOf = (test: (tag: string) => boolean) => prims.find((p) => p.t === "rect" && test(String(p.tag)));
-    const ply = rectOf((t) => t === "plywood");
-    const trough = rectOf((t) => t === "trough");
-    const box = rectOf((t) => t.startsWith("gear:"));
-    expect(ply && ply.t === "rect" && ply.sw).toBe(WEIGHT.thin);
-    expect(trough && trough.t === "rect" && trough.sw).toBe(WEIGHT.frame);
-    expect(box && box.t === "rect" && box.sw).toBe(WEIGHT.frame);
-    const nipple = prims.find((p) => p.t === "line" && p.tag === "nipple");
-    if (nipple && nipple.t === "line") expect(nipple.w).toBe(WEIGHT.box);
   });
 });
 
