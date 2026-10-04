@@ -7,7 +7,7 @@ import { isRiserSheet, riserLayout, riserPageIndex } from "../document/riser/ris
 import { isPatchingSheet, patchingSheetIndex, PATCHING_TITLE } from "../document/patching.ts";
 import { isSetScheduleSheet, setScheduleKindOfSheet, setSchedulePageOf } from "../document/set-schedules/sheets.ts";
 import { isDetailSheet } from "../document/detail-sheets.ts";
-import { ENCLOSURE_TITLE, isEnclosureScheduleSheet, isWallFieldSheet, wallColumnsOnSheet, WALL_FIELD_TITLE } from "../document/wall-fields/sheets.ts";
+import { ENCLOSURE_TITLE, isEnclosureScheduleSheet, isWallFieldSheet, wallClosetKeysOnSheet, WALL_FIELD_TITLE } from "../document/wall-fields/sheets.ts";
 import { SET_SCHEDULE_INFO, type SetScheduleKind } from "../document/set-schedules/index.ts";
 import { panelLayoutPages, PANEL_SECTION } from "../document/panel-sheets.ts";
 import { typicalSheetOf } from "../document/detail-sheets.ts";
@@ -56,7 +56,7 @@ export function pageKind(document: PlotDocument, sheet: Sheet): PageKind {
   if (sheet.kind === "schedule") return made("table", `table:${sheet.sheetTable?.kind ?? "none"}`);
   if (isWallFieldSheet(sheet)) {
     if (isEnclosureScheduleSheet(document, sheet)) return made("enclosureSchedule", "enclosure");
-    const closet = wallColumnsOnSheet(document, sheet)[0]?.closetKey;
+    const closet = wallClosetKeysOnSheet(document, sheet)[0];
     return made("wallLayout", `wall:${closet ?? "none"}`);
   }
   if (isDetailSheet(sheet) && letter === PANEL_SECTION) {

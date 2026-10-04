@@ -136,6 +136,13 @@ export class PdfPageBuilder {
   private readonly images: PdfImage[] = [];
   private imageIndex = 0;
   private readonly alphas = new Map<string, number>();
+  /**
+   * How much the current `cm` magnifies the page (an added view at 2x draws
+   * the plan under a 2x transform). Line weights and dashes are divided by it,
+   * so a wall or pathway prints at its token weight in every view, whatever
+   * the view's scale (11x17 sizes, 2026-10-04).
+   */
+  strokeScale = 1;
   private readonly paperFonts = new Set<PaperFont>();
 
   /** Name an embedded face on this page; the file carries it once. */
@@ -165,7 +172,7 @@ export class PdfPageBuilder {
   }
 
   lineWidthIn(widthIn: number): this {
-    this.chunks.push(`${n(widthIn * PT_PER_IN)} w`);
+    this.chunks.push(`${n((widthIn * PT_PER_IN) / this.strokeScale)} w`);
     return this;
   }
 
@@ -195,7 +202,7 @@ export class PdfPageBuilder {
 
   /** A dash pattern in inches; an empty list is a solid line. */
   dashIn(dash: readonly number[]): this {
-    this.chunks.push(`[${dash.map((item) => n(item * PT_PER_IN)).join(" ")}] 0 d`);
+    this.chunks.push(`[${dash.map((item) => n((item * PT_PER_IN) / this.strokeScale)).join(" ")}] 0 d`);
     return this;
   }
 

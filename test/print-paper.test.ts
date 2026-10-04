@@ -8,12 +8,13 @@ import { applyAction, createProject, inspectIssuePdf, renderIssuePdf } from "../
 import { halfSizeTransform, parsePrintPaper, readPrintPaper } from "../src/document/print-paper.ts";
 import { printPromptFrom, renderPrintDialogHtml } from "../src/sheet/print-ui.ts";
 
-/** Riser decision 11: Arch D full size, 11x17 half size, one paper per set. */
+/** Riser decision 11: one paper per set. 2026-10-04: 11x17 is the layout size; Arch D prints the same page scaled up. */
 
+/** A two-Sheet job on Arch D: a new Project prints on 11x17, so these tests pick Arch D to compare the two. */
 function twoSheetJob() {
   let document = applyAction({ document: createProject({ name: "Half Size" }), action: { type: "createSheet", section: "B", buildingFloor: 1 } });
   document = applyAction({ document, action: { type: "createSheet", section: "B", buildingFloor: 2 } });
-  return document;
+  return applyAction({ document, action: { type: "setPrintPaper", paper: "archD" } });
 }
 
 /** The same job with the Project's Paper pick on 11x17. */
@@ -63,11 +64,12 @@ describe("half-size print (11x17)", () => {
     expect(half.length).toBeLessThan(full.length * 1.1);
   });
 
-  it("keeps Arch D as the default", async () => {
-    const bytes = await renderIssuePdf(twoSheetJob(), { kind: "all" });
-    expect(inspectIssuePdf(bytes).mediaBoxes[0]).toEqual({ widthIn: 36, heightIn: 24 });
-    expect(parsePrintPaper(undefined)).toBe("arch-d");
-    expect(parsePrintPaper("nonsense")).toBe("arch-d");
+  it("makes 11x17 the default for a new Project (2026-10-04)", async () => {
+    const fresh = applyAction({ document: createProject({ name: "New" }), action: { type: "createSheet", section: "B", buildingFloor: 1 } });
+    const bytes = await renderIssuePdf(fresh, { kind: "all" });
+    expect(inspectIssuePdf(bytes).mediaBoxes[0]).toEqual({ widthIn: 17, heightIn: 11 });
+    expect(parsePrintPaper(undefined)).toBe("half");
+    expect(parsePrintPaper("nonsense")).toBe("half");
     expect(parsePrintPaper("11x17")).toBe("half");
     expect(readPrintPaper("Letter")).toBeNull();
   });
@@ -78,15 +80,15 @@ describe("Issue dialog paper", () => {
     const prompt = printPromptFrom(twoSheetJob());
     const archD = renderPrintDialogHtml(prompt);
     expect(archD).toContain('data-print-paper="arch-d"');
-    expect(archD).toContain("Arch D, from the Project panel");
+    expect(archD).toContain("Arch D, 11x17 scaled up, from the Project panel");
     expect(archD).not.toContain('name="print-paper"');
-    expect(archD).not.toContain("data-print-paper-note");
-    expect(archD).toContain("2 Arch D Sheets in one PDF.");
+    expect(archD).toContain("Arch D prints each 11x17 Sheet larger. The title block gives each plan's true scale on Arch D.");
+    expect(archD).toContain("2 Sheets on Arch D in one PDF.");
     const half = renderPrintDialogHtml(printPromptFrom(onHalf(twoSheetJob())));
-    expect(half).toContain("11x17 half size, from the Project panel");
+    expect(half).toContain("11x17, from the Project panel");
     expect(half).not.toContain('type="radio" name="print-paper"');
-    expect(half).toContain("Half size scales each Sheet to fit 11x17. Scales on the drawings no longer read true.");
-    expect(half).toContain("2 Sheets at 11x17 half size in one PDF.");
+    expect(half).not.toContain("data-print-paper-note");
+    expect(half).toContain("2 Sheets on 11x17 in one PDF.");
   });
 });
 

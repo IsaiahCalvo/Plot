@@ -143,7 +143,7 @@ describe("H02's drawing title", () => {
     const page = panelPages(panels, () => "L01", 21.4).find((p) => p.kind === "type")!;
     const title = panelPageDrawing(panels, page, 32.6, 21.4, () => "L01").prims.find((p) => p.t === "text" && p.s.startsWith("Panel Type"));
     expect(title && title.t === "text" && title.y).toBe(PANEL_TITLE_BASELINE_IN);
-    expect(PANEL_TITLE_BASELINE_IN).toBeCloseTo(0.68, 2);
+    expect(PANEL_TITLE_BASELINE_IN).toBeCloseTo(0.34, 2);
   });
 });
 

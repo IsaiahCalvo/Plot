@@ -1,3 +1,5 @@
+import { canvasPt, PAGE_DRAWING_SCALE, SHEET, sheetIn, TYPE } from "./paper-tokens.ts";
+
 /**
  * One title for every schedule table in the set (UI audit 2). Schneider sets
  * every schedule's title the same way, bold over the table's left edge (guide
@@ -11,6 +13,12 @@
  * - SCHEDULE_TITLE_BASELINE_IN: the title's baseline under the drawing area's
  *   top, in Viewport inches; the table starts SCHEDULE_TABLE_TOP_IN down.
  */
-export const SCHEDULE_TITLE_PT = 11;
-export const SCHEDULE_TITLE_BASELINE_IN = 0.57;
-export const SCHEDULE_TABLE_TOP_IN = 0.63;
+/** 2026-10-04, 11x17 sizes: Schneider's schedule title, bold at the body size, 8.24 pt on 11x17, 6 pt under the frame's top; the table 18 pt under it. Canvas points and sheet inches (`paper-tokens.ts`). */
+export const SCHEDULE_TITLE_PT = canvasPt(TYPE.tableGH);
+export const SCHEDULE_TITLE_BASELINE_IN = sheetIn(SHEET.contentInset.top + TYPE.tableGH);
+export const SCHEDULE_TABLE_TOP_IN = sheetIn(18);
+
+/** The same title for a drawing laid out in 11x17 inches and points (`PAGE_DRAWING_SCALE`): the panel tables, the Enclosure Schedule. */
+export const SCHEDULE_TITLE_PT11 = TYPE.tableGH;
+export const SCHEDULE_TITLE_BASELINE_IN11 = SCHEDULE_TITLE_BASELINE_IN / PAGE_DRAWING_SCALE;
+export const SCHEDULE_TABLE_TOP_IN11 = SCHEDULE_TABLE_TOP_IN / PAGE_DRAWING_SCALE;

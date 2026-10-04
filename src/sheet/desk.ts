@@ -353,13 +353,6 @@ export function renderDeskRegionHtml(input: DeskRenderInput): string {
   const paper = input.sheet.template.paper;
   const paperW = paper.widthIn * PX_PER_IN;
   const paperH = paper.heightIn * PX_PER_IN;
-  const editing = input.focus === "titleBlock";
-  const view = viewportBoxInches(input.sheet);
-  const hitBox = liveVp ? { x: liveVp.frame.xIn, y: liveVp.frame.yIn, w: liveVp.frame.widthIn, h: liveVp.frame.heightIn } : view;
-  // The plan's layers once more as a still picture for the added views, built
-  // before the live layers so their pick state is the live plan's.
-  const planPicture = (input.sheet.enlargedPlans?.length ?? 0) > 0 ? viewPlanHtml(input.document, input.sheet) : "";
-  const pendingMarker = Boolean(input.pendingMarkerNoteId);
   const tool = input.tool ?? "select";
   // A match line's label names its target only while that Sheet is in the Project.
   noteProjectSheets(input.document);
@@ -368,102 +361,7 @@ export function renderDeskRegionHtml(input: DeskRenderInput): string {
     <div class="desk" data-desk="sheet" data-sheet-id="${escapeAttr(input.sheet.id)}" data-focus="${input.focus}" data-tool="${tool}" tabindex="0">
       <div class="desk-space">
         <div class="paper-slot" style="width:${paperW}px;height:${paperH}px">
-          <div class="paper" data-paper="true" style="width:${paperW}px;height:${paperH}px">
-            ${paperSvg({ sheet: input.sheet, document: input.document, focus: input.focus })}
-            <div class="viewport-hit ${input.focus === "viewport" ? "is-live" : ""} ${isCalibrating(input.sheet.id) ? "is-calibrating" : ""} ${isPatchingSheet(input.sheet) ? "is-patching" : ""} ${isRiserSheet(input.sheet) ? "is-riser" : ""}" data-viewport="true"${liveVp ? ` data-live-viewport="${escapeAttr(liveVp.id)}"` : ""} style="left:${hitBox.x * PX_PER_IN}px;top:${hitBox.y * PX_PER_IN}px;width:${hitBox.w * PX_PER_IN}px;height:${hitBox.h * PX_PER_IN}px${liveVp ? `;--vp-k:${liveVp.k}` : ""}">
-              ${viewportEmptyHtml(input)}
-              <div class="viewport-world" data-viewport-world style="transform:${viewportWorldTransform(viewportCamFor(input.sheet.id))};--plan-zoom:${viewportCamFor(input.sheet.id).zoom}${liveVp ? `;right:auto;bottom:auto;width:${view.w * PX_PER_IN}px;height:${view.h * PX_PER_IN}px` : ""}">
-              ${isPatchingOnly(input.sheet) ? renderPatchingTableSvg({ document: input.document, sheet: input.sheet }) : ""}
-              ${isDetailSheet(input.sheet) ? renderDetailSheetSvg({ document: input.document, sheet: input.sheet }) : ""}
-              ${isFrontSheet(input.sheet) ? renderFrontSheetSvg({ document: input.document, sheet: input.sheet }) : ""}
-              ${isRiserSheet(input.sheet) ? renderRiserSheetSvg({ document: input.document, sheet: input.sheet }) : ""}
-              ${isSetScheduleSheet(input.sheet) ? renderSetScheduleSheetSvg({ document: input.document, sheet: input.sheet }) : ""}
-              <div class="underlay-host" data-underlay-host="true"></div>
-              ${slot("cones", renderViewConeLayerHtml({
-                document: input.document,
-                sheet: input.sheet,
-                pxPerIn: PX_PER_IN,
-                zoom: layerZoomFor(input.sheet.id),
-              }))}
-              ${slot("coverage", renderRangeLayerHtml({
-                document: input.document,
-                sheet: input.sheet,
-                pxPerIn: PX_PER_IN,
-                zoom: layerZoomFor(input.sheet.id),
-              }))}
-              ${slot("pathways", renderPathwayLayerHtml({
-                document: input.document,
-                sheet: input.sheet,
-                pxPerIn: PX_PER_IN,
-                zoom: layerZoomFor(input.sheet.id),
-              }))}
-              ${slot("devices", renderDeviceLayerHtml({
-                document: input.document,
-                sheetId: input.sheet.id,
-                selectedDeviceId: input.selectedDeviceId ?? null,
-                pxPerIn: PX_PER_IN,
-                zoom: layerZoomFor(input.sheet.id),
-              }))}
-              ${slot("shapes", renderShapeLayerHtml({
-                sheet: input.sheet,
-                selection: input.document.selection,
-                devices: input.document.devices,
-                pxPerIn: PX_PER_IN,
-                zoom: layerZoomFor(input.sheet.id),
-              }))}
-              ${slot("text", renderTextLayerHtml({
-                sheet: input.sheet,
-                selection: input.document.selection,
-                pxPerIn: PX_PER_IN,
-              }))}
-              ${slot("markers", renderMarkerLayerHtml({
-                sheet: input.sheet,
-                selection: input.document.selection,
-                pxPerIn: PX_PER_IN,
-              }))}
-              ${slot("resize", renderResizeHandlesHtml({
-                document: input.document,
-                sheet: input.sheet,
-                pxPerIn: PX_PER_IN,
-                zoom: layerZoomFor(input.sheet.id),
-              }))}
-              ${renderPickOverlayHtml()}
-              ${renderDrawOverlayHtml()}
-              ${scaleOverlayHtml(input.sheet)}
-              </div>
-            </div>
-            ${viewportEdgeHtml(view, liveVp ? undefined : input.focus, framePickedOn(input.sheet.id))}
-            ${liveVp ? liveViewEdgeHtml(liveVp) : ""}
-            ${planFurnitureHtml(input.document, input.sheet)}
-            ${
-              input.sheet.notes
-                ? renderNotesFrameHtml({
-                    frame: input.sheet.notes,
-                    markers: input.sheet.markers,
-                    selection: input.document.selection,
-                    pxPerIn: PX_PER_IN,
-                    pendingMarker,
-                    hidden: isLayerHidden(input.sheet.layerStates, input.sheet.notes.layerId),
-                  })
-                : ""
-            }
-            ${
-              input.sheet.sheetTable && !isSetScheduleSheet(input.sheet)
-                ? renderSheetTableHtml({
-                    document: input.document,
-                    table: input.sheet.sheetTable,
-                    pxPerIn: PX_PER_IN,
-                  })
-                : ""
-            }
-            ${renderSheetViewsHtml({ sheet: input.sheet, pxPerIn: PX_PER_IN, liveViewId: input.liveViewId })}
-            ${renderEnlargedPlansHtml({ host: input.document, sheet: input.sheet, pxPerIn: PX_PER_IN, liveId: liveVp?.id ?? null, planHtml: planPicture })}
-            ${editing ? titleBlockDimHtml(paper.widthIn, paper.heightIn) : ""}
-            <div class="title-strip ${input.focus === "titleBlock" ? "is-editing" : ""}" data-title-block="true">
-              ${titleStripHtml({ sheet: input.sheet, document: input.document })}
-              ${editing ? `<div class="title-edit">${titleBlockEditFields({ sheet: input.sheet, document: input.document })}</div>` : ""}
-            </div>
-          </div>
+          ${renderPaperHtml(input, input.sheet, { liveVp })}
         </div>
       </div>
     </div>
@@ -473,6 +371,127 @@ export function renderDeskRegionHtml(input: DeskRenderInput): string {
     ${underlayToneDefsHtml()}
     ${calibrateCardHtml(input.sheet)}
     </div>`;
+}
+
+/**
+ * The paper and everything on it, with no side effects on the desk: the desk
+ * paints it into its paper slot, and a split view pane (split-pane.ts) paints
+ * the same markup at its own camera (docs/ui/split-view/DESIGN.md). `opts.cam`
+ * and `opts.zoom` override the plan camera and the zoom the screen-size layers
+ * are drawn for; the desk leaves them out.
+ */
+export function renderPaperHtml(input: DeskRenderInput, sheet: Sheet, opts: { liveVp?: ReturnType<typeof liveExtraViewport>; cam?: ViewportCam; zoom?: number } = {}): string {
+  const liveVp = opts.liveVp ?? null;
+  const cam = opts.cam ?? viewportCamFor(sheet.id);
+  const zoom = opts.zoom ?? layerZoomFor(sheet.id);
+  const paper = sheet.template.paper;
+  const paperW = paper.widthIn * PX_PER_IN;
+  const paperH = paper.heightIn * PX_PER_IN;
+  const editing = input.focus === "titleBlock";
+  const view = viewportBoxInches(sheet);
+  const hitBox = liveVp ? { x: liveVp.frame.xIn, y: liveVp.frame.yIn, w: liveVp.frame.widthIn, h: liveVp.frame.heightIn } : view;
+  // The plan's layers once more as a still picture for the added views, built
+  // before the live layers so their pick state is the live plan's.
+  const planPicture = (sheet.enlargedPlans?.length ?? 0) > 0 ? viewPlanHtml(input.document, sheet) : "";
+  const pendingMarker = Boolean(input.pendingMarkerNoteId);
+  return `
+          <div class="paper" data-paper="true" style="width:${paperW}px;height:${paperH}px">
+            ${paperSvg({ sheet: sheet, document: input.document, focus: input.focus })}
+            <div class="viewport-hit ${input.focus === "viewport" ? "is-live" : ""} ${isCalibrating(sheet.id) ? "is-calibrating" : ""} ${isPatchingSheet(sheet) ? "is-patching" : ""} ${isRiserSheet(sheet) ? "is-riser" : ""}" data-viewport="true"${liveVp ? ` data-live-viewport="${escapeAttr(liveVp.id)}"` : ""} style="left:${hitBox.x * PX_PER_IN}px;top:${hitBox.y * PX_PER_IN}px;width:${hitBox.w * PX_PER_IN}px;height:${hitBox.h * PX_PER_IN}px${liveVp ? `;--vp-k:${liveVp.k}` : ""}">
+              ${viewportEmptyHtml(input)}
+              <div class="viewport-world" data-viewport-world style="transform:${viewportWorldTransform(cam)};--plan-zoom:${cam.zoom}${liveVp ? `;right:auto;bottom:auto;width:${view.w * PX_PER_IN}px;height:${view.h * PX_PER_IN}px` : ""}">
+              ${isPatchingOnly(sheet) ? renderPatchingTableSvg({ document: input.document, sheet: sheet }) : ""}
+              ${isDetailSheet(sheet) ? renderDetailSheetSvg({ document: input.document, sheet: sheet }) : ""}
+              ${isFrontSheet(sheet) ? renderFrontSheetSvg({ document: input.document, sheet: sheet }) : ""}
+              ${isRiserSheet(sheet) ? renderRiserSheetSvg({ document: input.document, sheet: sheet }) : ""}
+              ${isSetScheduleSheet(sheet) ? renderSetScheduleSheetSvg({ document: input.document, sheet: sheet }) : ""}
+              <div class="underlay-host" data-underlay-host="true"></div>
+              ${slot("cones", renderViewConeLayerHtml({
+                document: input.document,
+                sheet: sheet,
+                pxPerIn: PX_PER_IN,
+                zoom,
+              }))}
+              ${slot("coverage", renderRangeLayerHtml({
+                document: input.document,
+                sheet: sheet,
+                pxPerIn: PX_PER_IN,
+                zoom,
+              }))}
+              ${slot("pathways", renderPathwayLayerHtml({
+                document: input.document,
+                sheet: sheet,
+                pxPerIn: PX_PER_IN,
+                zoom,
+              }))}
+              ${slot("devices", renderDeviceLayerHtml({
+                document: input.document,
+                sheetId: sheet.id,
+                selectedDeviceId: input.selectedDeviceId ?? null,
+                pxPerIn: PX_PER_IN,
+                zoom,
+              }))}
+              ${slot("shapes", renderShapeLayerHtml({
+                sheet: sheet,
+                selection: input.document.selection,
+                devices: input.document.devices,
+                pxPerIn: PX_PER_IN,
+                zoom,
+              }))}
+              ${slot("text", renderTextLayerHtml({
+                sheet: sheet,
+                selection: input.document.selection,
+                pxPerIn: PX_PER_IN,
+              }))}
+              ${slot("markers", renderMarkerLayerHtml({
+                sheet: sheet,
+                selection: input.document.selection,
+                pxPerIn: PX_PER_IN,
+              }))}
+              ${slot("resize", renderResizeHandlesHtml({
+                document: input.document,
+                sheet: sheet,
+                pxPerIn: PX_PER_IN,
+                zoom,
+              }))}
+              ${renderPickOverlayHtml()}
+              ${renderDrawOverlayHtml()}
+              ${scaleOverlayHtml(sheet)}
+              </div>
+            </div>
+            ${viewportEdgeHtml(view, liveVp ? undefined : input.focus, framePickedOn(sheet.id))}
+            ${liveVp ? liveViewEdgeHtml(liveVp) : ""}
+            ${planFurnitureHtml(input.document, sheet)}
+            ${
+              sheet.notes
+                ? renderNotesFrameHtml({
+                    frame: sheet.notes,
+                    markers: sheet.markers,
+                    selection: input.document.selection,
+                    pxPerIn: PX_PER_IN,
+                    pendingMarker,
+                    hidden: isLayerHidden(sheet.layerStates, sheet.notes.layerId),
+                  })
+                : ""
+            }
+            ${
+              sheet.sheetTable && !isSetScheduleSheet(sheet)
+                ? renderSheetTableHtml({
+                    document: input.document,
+                    table: sheet.sheetTable,
+                    pxPerIn: PX_PER_IN,
+                  })
+                : ""
+            }
+            ${renderSheetViewsHtml({ sheet: sheet, pxPerIn: PX_PER_IN, liveViewId: input.liveViewId })}
+            ${renderEnlargedPlansHtml({ host: input.document, sheet: sheet, pxPerIn: PX_PER_IN, liveId: liveVp?.id ?? null, planHtml: planPicture })}
+            ${editing ? titleBlockDimHtml(paper.widthIn, paper.heightIn) : ""}
+            <div class="title-strip ${input.focus === "titleBlock" ? "is-editing" : ""}" data-title-block="true">
+              ${titleStripHtml({ sheet: sheet, document: input.document })}
+              ${editing ? `<div class="title-edit">${titleBlockEditFields({ sheet: sheet, document: input.document })}</div>` : ""}
+            </div>
+          </div>
+`;
 }
 
 /**
@@ -1447,7 +1466,7 @@ export function bindDesk(input: {
 
   // The scale button names the Sheet's Drawing Scale. No cursor readout:
   // Isaiah does not want the pointer's position shown (2026-10-02).
-  statusFacts.set({ ...statusFacts.get(), scaleLabel: drawingScaleForSheet(sheet) ?? "None" });
+  statusFacts.set({ ...statusFacts.get(), scaleLabel: drawingScaleForSheet(sheet, input.document?.printPaper === "ansiB" ? "half" : "arch-d") ?? "None" });
 
   /** A finger that has already lifted cannot be captured; the pan still runs. */
   const capturePan = (pointerId: number): void => {

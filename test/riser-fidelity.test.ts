@@ -29,7 +29,7 @@ describe("the riser at Schneider's scale", () => {
 
   it("prints 5 pt Arial at Arch D's scale, in two-line labels", () => {
     const words = texts(items);
-    expect(new Set(words.map((item) => Math.round(item.sizePt * 10) / 10))).toEqual(new Set([11.1]));
+    expect(new Set(words.map((item) => Math.round(item.sizePt * 10) / 10))).toEqual(new Set([11])); // 5.04 pt on 11x17, Schneider's riser words (2026-10-04)
     expect(words.some((item) => item.text === "To Cameras (Typ. of 4):")).toBe(true);
     expect(words.some((item) => item.text === "C-2-01 thru C-2-04")).toBe(true);
     expect(words.filter((item) => item.text === "A1 (Typ.)").length).toBeGreaterThan(0);

@@ -1,11 +1,11 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { legendItems } from "../src/document/front-layout-legend.ts";
-import { detailItems } from "../src/document/detail-layout.ts";
+import { DETAIL_TITLE_PT, detailItems } from "../src/document/detail-layout.ts";
 import { defaultCableTypes } from "../src/document/cable-types.ts";
 import { titleBlockScaleLabel } from "../src/document/sheet.ts";
 import { layoutSchedule, schedulePageItems } from "../src/document/set-schedules/layout.ts";
-import { SCHEDULE_TABLE_TOP_IN, SCHEDULE_TITLE_BASELINE_IN, SCHEDULE_TITLE_PT } from "../src/document/schedule-title.ts";
+import { SCHEDULE_TABLE_TOP_IN, SCHEDULE_TITLE_BASELINE_IN, SCHEDULE_TITLE_BASELINE_IN11, SCHEDULE_TITLE_PT, SCHEDULE_TITLE_PT11 } from "../src/document/schedule-title.ts";
 import { enclosureScheduleDrawing } from "../src/document/gear-model/enclosure-schedule.ts";
 import { panelJob } from "../src/document/panel-layout/index.ts";
 import { panelPageDrawing, panelPages } from "../src/document/panel-layout/pages.ts";
@@ -78,7 +78,8 @@ describe("schedule titles", () => {
     expect(title && title.kind === "text" && [title.sizePt, title.y]).toEqual([SCHEDULE_TITLE_PT, SCHEDULE_TITLE_BASELINE_IN]);
     expect(layout.top).toBe(SCHEDULE_TABLE_TOP_IN);
     const g01 = enclosureScheduleDrawing([], 33, 21).prims.find((p) => p.t === "text" && p.s === "Enclosure Schedule");
-    expect(g01 && g01.t === "text" && [g01.size, g01.y]).toEqual([SCHEDULE_TITLE_PT, SCHEDULE_TITLE_BASELINE_IN]);
+    // G01 is laid out in 11x17 inches and points and placed scaled up (2026-10-04).
+    expect(g01 && g01.t === "text" && [g01.size, g01.y]).toEqual([SCHEDULE_TITLE_PT11, SCHEDULE_TITLE_BASELINE_IN11]);
   });
 });
 
@@ -95,16 +96,17 @@ describe("Section H titles", () => {
     const panels = job();
     const page = panelPages(panels, () => "L01", 21.4).find((p) => p.kind === "schedule")!;
     const words = panelPageDrawing(panels, page, 32.6, 21.4, () => "L01").prims.flatMap((p) => (p.t === "text" ? [p] : []));
-    expect(words.some((p) => p.anchor === "middle" && p.size === 18)).toBe(false);
+    expect(words.some((p) => p.anchor === "middle" && p.size === 9.96)).toBe(false);
     const first = words.find((p) => p.s === "Access Control System Board Schedule")!;
-    expect([first.size, first.x, first.y]).toEqual([SCHEDULE_TITLE_PT, 0.4, SCHEDULE_TITLE_BASELINE_IN]);
+    expect([first.size, first.x, first.y]).toEqual([SCHEDULE_TITLE_PT11, 0.25, SCHEDULE_TITLE_BASELINE_IN11]);
   });
 
   it("H02 centers its drawing title over the panel views, not the whole Sheet", () => {
     const panels = job();
     const page = panelPages(panels, () => "L01", 21.4).find((p) => p.kind === "type")!;
-    const title = panelPageDrawing(panels, page, 32.6, 21.4, () => "L01").prims.find((p) => p.t === "text" && p.size === 18 && p.s.startsWith("Panel Type"));
-    expect(title && title.t === "text" && title.x).toBeLessThan(32.6 / 2 - 1);
+    // A panel page is laid out in 11x17 inches: 14.8 x 10.4 in of drawing area.
+    const title = panelPageDrawing(panels, page, 14.8, 10.4, () => "L01").prims.find((p) => p.t === "text" && p.size === 9.96 && p.s.startsWith("Panel Type"));
+    expect(title && title.t === "text" && title.x).toBeLessThan(14.8 / 2 - 0.5);
   });
 });
 
@@ -174,7 +176,7 @@ describe("detail titles on one Sheet", () => {
   it("all break after the colon once one does", () => {
     const byCode = (code: string) => library.typicals.find((t) => `${t.family}${t.number}` === code)!;
     const items = detailItems({ typicals: [byCode("A1"), byCode("A5"), byCode("A9")], cableTypes: [], columns: 3, w: 32.5, h: 22.9 });
-    const titles = items.flatMap((item) => (item.kind === "text" && item.sizePt === 18 ? [item.text] : []));
+    const titles = items.flatMap((item) => (item.kind === "text" && item.sizePt === DETAIL_TITLE_PT ? [item.text] : []));
     expect(titles.filter((title) => /^Door Type A\d+ Layout and Wiring:$/.test(title))).toHaveLength(3);
   });
 });

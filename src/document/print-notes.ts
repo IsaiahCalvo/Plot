@@ -1,3 +1,4 @@
+import { canvasPt, PLAN } from "./paper-tokens.ts";
 import { isLayerHidden } from "./layers.ts";
 import type { NotesFrame } from "./notes.ts";
 import { NOTES_HEADING, printedNoteNumbers } from "./notes.ts";
@@ -95,7 +96,8 @@ export function notesContentHeightIn(frame: Pick<NotesFrame, "widthIn" | "notes"
  * frame he placed stays put. The desk sizes the frame for larger type, so
  * every note fits.
  */
-export const PRINT_NOTES = { textPt: 12, pitch: 1.2, color: "#000000" } as const;
+/** Schneider's plan notes, 6.29 pt on 11x17 (2026-10-04, 11x17 sizes; canvas points). */
+export const PRINT_NOTES = { textPt: canvasPt(PLAN.noteSize), pitch: 1.2, color: "#000000" } as const;
 /** Paper inches between a number's full stop and its note's words. */
 const NUMBER_GAP_IN = 0.08;
 /** Helvetica's cap height per em, to set the heading's baseline under the frame's top. */

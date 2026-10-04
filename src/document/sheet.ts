@@ -7,6 +7,9 @@ import type { EnlargedPlan } from "./enlarged-plans.ts";
 import type { Shape } from "./shapes.ts";
 import type { GeneratedMark } from "./recipes/generated.ts";
 import { EDC_ARCH_D_TEMPLATE, type PaperSize, type Template } from "./template.ts";
+import { SHEET, sheetIn, sheetXIn, sheetYIn } from "./paper-tokens.ts";
+import { scaleLabelOnPaper, scaleOfLabel } from "./scale.ts";
+import { STRIP_HEIGHT_IN, STRIP_RIGHT_IN } from "../sheet/title-block-layout.ts";
 import type { Underlay } from "./underlay.ts";
 
 export const AUTHORED_SHEET_KINDS = [
@@ -217,15 +220,23 @@ export function emptyViewport(): Viewport {
   return { drawingScale: null, underlay: null };
 }
 
-export const VIEWPORT_MARGIN_IN = 0.28;
-export const TITLE_STRIP_DEPTH_IN = 3;
+/**
+ * The frame's margins at Schneider's sizes on 11x17 (2026-10-04, 11x17 is the
+ * layout size): 54 pt at the left (the binding edge), 18 pt top and bottom,
+ * the title block 8.8 pt right of the frame. In sheet inches, where 1 in is
+ * 33 pt on 11x17 (`paper-tokens.ts`).
+ */
+export const VIEWPORT_MARGIN_IN = sheetYIn(SHEET.margin.top);
+export const VIEWPORT_LEFT_IN = sheetXIn(SHEET.margin.left);
+/** From the frame's right edge to the paper's right edge: the gap and the title block strip. */
+export const TITLE_STRIP_DEPTH_IN = STRIP_RIGHT_IN + STRIP_HEIGHT_IN + sheetIn(SHEET.titleStrip.gapFromDrawing);
 
 export function viewportBoxInches(sheet: Sheet): { x: number; y: number; w: number; h: number } {
   const paper = sheet.template.paper;
   return {
-    x: VIEWPORT_MARGIN_IN,
+    x: VIEWPORT_LEFT_IN,
     y: VIEWPORT_MARGIN_IN,
-    w: paper.widthIn - TITLE_STRIP_DEPTH_IN - 0.4,
+    w: paper.widthIn - TITLE_STRIP_DEPTH_IN - VIEWPORT_LEFT_IN,
     h: paper.heightIn - VIEWPORT_MARGIN_IN * 2,
   };
 }
@@ -238,16 +249,26 @@ export function sheetTemplateOf(template: Template = EDC_ARCH_D_TEMPLATE): Sheet
  * The plan's scale: the Underlay page's calibrated scale first, else the
  * Sheet's own Drawing Scale. A plan he drew with walls and no Underlay still
  * has a scale, and the title block prints it, not NTS.
+ *
+ * The words are true on the paper the set prints on (2026-10-04): the scale
+ * is worked out again from the plan's size on the page, so a plan that reads
+ * 1/16" = 1'-0" on 11x17 says 1" = 7'-4" on Arch D, the same page 24/11 larger.
  */
-export function drawingScaleLabel(sheet: Sheet): string {
+export function drawingScaleLabel(sheet: Sheet, paper: "half" | "arch-d" = "half"): string {
   const underlay = sheet.viewport.underlay;
   const page = underlay?.source.page;
-  const stored = underlay?.pageScales.find((scale) => scale.page === page)?.label.trim();
+  const pageScale = underlay?.pageScales.find((scale) => scale.page === page);
+  if (pageScale && pageScale.paperInPerWorldIn > 0 && Number.isFinite(pageScale.paperInPerWorldIn)) {
+    return scaleLabelOnPaper(pageScale.paperInPerWorldIn, paper);
+  }
+  const stored = pageScale?.label.trim();
   if (stored) {
     return stored;
   }
   const scale = sheet.viewport.drawingScale?.trim();
-  return scale && scale.length > 0 ? scale : "None";
+  if (!scale) return "None";
+  const ratio = scaleOfLabel(scale);
+  return ratio === null ? scale : scaleLabelOnPaper(ratio, paper);
 }
 
 /**
@@ -257,12 +278,12 @@ export function drawingScaleLabel(sheet: Sheet): string {
  * panels, schedules and details (Schneider fidelity audit; it used to print
  * NTS on the riser and a blank on schedules, three words for one fact).
  */
-export function titleBlockScaleLabel(sheet: Sheet): string {
+export function titleBlockScaleLabel(sheet: Sheet, paper: "half" | "arch-d" = "half"): string {
   const front = sheet.kind === "cover" || sheet.kind === "legend" || sheet.kind === "drawingList";
   if (sheet.kind === "detail" || sheet.kind === "schedule" || sheet.kind === "riser" || sheet.kind === "typical" || (front && !sheet.viewport.underlay)) {
     return "None";
   }
-  const label = drawingScaleLabel(sheet);
+  const label = drawingScaleLabel(sheet, paper);
   // NTS is a floor plan's word (Section B); a system diagram or a plain Sheet elsewhere with no scale prints "None", as SE-011 D01 does (UI audit 2).
   if (label !== "None") return label;
   return /^B\d+$/.test(sheet.id) ? "NTS" : "None";

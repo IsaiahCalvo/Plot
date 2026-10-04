@@ -86,11 +86,11 @@ export function viewportCm(sheet: Sheet, vp: PlotViewport): string {
   return `${n(c)} ${n(-s)} ${n(s)} ${n(c)} ${n(e)} ${n(f)} cm`;
 }
 
-function drawTitle(page: PdfPageBuilder, vp: PlotViewport): void {
+function drawTitle(page: PdfPageBuilder, vp: PlotViewport, paper: "half" | "arch-d"): void {
   const x = vp.frame.xIn;
   const y = vp.frame.yIn + vp.frame.heightIn;
   page.textIn({ xIn: x, yIn: y + VIEW_TITLE_GAP_IN, text: viewportTitle(vp), sizePt: VIEW_TITLE_PT, font: "F2", color: "#111111" });
-  page.textIn({ xIn: x, yIn: y + VIEW_SCALE_GAP_IN, text: viewportScaleLabel(vp), sizePt: VIEW_SCALE_PT, font: "F1", color: "#111111" });
+  page.textIn({ xIn: x, yIn: y + VIEW_SCALE_GAP_IN, text: viewportScaleLabel(vp, paper), sizePt: VIEW_SCALE_PT, font: "F1", color: "#111111" });
 }
 
 /**
@@ -109,7 +109,14 @@ export function drawEnlargedPlans(page: PdfPageBuilder, document: DeviceDocument
     if (drawPlan) {
       page.save();
       page.raw(viewportCm(sheet, vp));
-      drawPlan(page, seen);
+      // One rule for the main plan and every view: lines keep their token weight at any zoom.
+      const was = page.strokeScale;
+      page.strokeScale = was * vp.k;
+      try {
+        drawPlan(page, seen);
+      } finally {
+        page.strokeScale = was;
+      }
       page.restore();
     }
     const devices = devicesInView(document.devices, sheet, vp);
@@ -120,6 +127,6 @@ export function drawEnlargedPlans(page: PdfPageBuilder, document: DeviceDocument
     page.strokeRgb("#111111").lineWidthIn(EDGE_IN).dashIn([]);
     roundedBoxPath(page, frame, ENLARGED_RADIUS_IN, "s");
     page.restore();
-    drawTitle(page, vp);
+    drawTitle(page, vp, (document as { readonly printPaper?: string }).printPaper === "ansiB" ? "half" : "arch-d");
   }
 }
