@@ -17,13 +17,71 @@
   outline-offset: calc(3px / var(--desk-zoom, 1));
 }
 
-.enlarged-plan-crop,
+.enlarged-plan-clip,
 .enlarged-plan-devices {
   position: absolute;
   inset: 0;
   overflow: hidden;
   border-radius: 10px;
   pointer-events: none;
+}
+
+/* The turned box that holds the plan (enlarged-plan-ui.ts viewBoxHtml). */
+.enlarged-plan-view {
+  position: absolute;
+  overflow: hidden;
+  transform-origin: 50% 50%;
+  pointer-events: none;
+}
+
+.enlarged-plan-crop {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+/* The Sheet's own Shape and Pathway layers as a still picture, at the view's zoom. */
+.enlarged-plan-world {
+  position: absolute;
+  left: 0;
+  top: 0;
+  transform-origin: 0 0;
+}
+
+.enlarged-plan-world,
+.enlarged-plan-world * {
+  pointer-events: none !important;
+}
+
+/* The main view as a picture while he works in an added view: the edit shows here at once. */
+.viewport-picture {
+  position: absolute;
+  z-index: 3;
+  overflow: hidden;
+  border-radius: 0.42in;
+  pointer-events: none;
+}
+
+.viewport-picture .enlarged-plan-devices {
+  border-radius: 0.42in;
+}
+
+.enlarged-plan-live-title {
+  position: absolute;
+  z-index: 6;
+  pointer-events: none;
+}
+
+/* The live view's plan: Devices at their paper size, as they print, at any zoom of the view. */
+.viewport-hit[data-live-viewport] {
+  z-index: 7;
+  border-radius: 11px;
+  clip-path: inset(0 round 11px);
+  background: var(--paper);
+}
+
+.viewport-hit[data-live-viewport] .device-mark {
+  scale: calc(1 / var(--vp-k, 1));
 }
 
 .enlarged-plan-crop .underlay-graphic {
@@ -33,7 +91,7 @@
   cursor: inherit;
 }
 
-.enlarged-plan[data-tone="color"] .underlay-graphic {
+.enlarged-plan-view[data-tone="color"] .underlay-graphic {
   filter: none;
 }
 
@@ -59,15 +117,26 @@
   text-shadow: 0 0 2px var(--paper), 0 0 2px var(--paper);
 }
 
+/* Schneider's drawing title (print-enlarged.ts): 10 pt bold, the scale 8 pt under it. 1 pt is 96/72 px of paper. */
 .enlarged-plan-caption {
   position: absolute;
   left: 0;
-  top: calc(100% + 10px);
+  top: calc(100% + 6px);
   margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
   white-space: nowrap;
-  font: 700 14px var(--font-paper-text);
   color: var(--paper-ink);
   pointer-events: none;
+}
+
+.enlarged-plan-title {
+  font: 700 13.3px var(--font-paper-text);
+}
+
+.enlarged-plan-scale {
+  font: 400 10.7px var(--font-paper-text);
 }
 
 .enlarged-plan-grip {
@@ -123,7 +192,7 @@
 .enlarged-plan-card select {
   font: inherit;
   color: var(--ink);
-  height: 26px;
+  height: 28px;
   border: 1px solid var(--hairline-strong);
   border-radius: 6px;
   padding: 0 6px;
@@ -135,7 +204,7 @@
 }
 
 .enlarged-plan-delete {
-  height: 26px;
+  height: 28px;
   padding: 0 10px;
   border: 1px solid var(--hairline-strong);
   border-radius: 6px;
@@ -170,4 +239,126 @@
   border: 1px dashed var(--marquee-line);
   background: var(--marquee-fill);
   pointer-events: none;
+}
+
+/* Several viewports (docs/ui/viewports/DESIGN.md): pan, lock, snap guides, the card's buttons. */
+.enlarged-plan.is-panning {
+  cursor: move;
+}
+
+.enlarged-plan.is-locked .enlarged-plan-grip {
+  border-color: var(--ink-muted);
+}
+
+.viewport-edge-view {
+  z-index: 8;
+}
+
+.viewport-guide {
+  position: absolute;
+  z-index: 9;
+  pointer-events: none;
+  background: var(--select);
+}
+
+.viewport-guide.is-x {
+  top: 0;
+  bottom: 0;
+  width: calc(1px / var(--desk-zoom, 1));
+}
+
+.viewport-guide.is-y {
+  left: 0;
+  right: 0;
+  height: calc(1px / var(--desk-zoom, 1));
+}
+
+.viewport-card-buttons {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.viewport-card-button,
+.enlarged-plan-delete {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 28px;
+  padding: 0 8px;
+  border: 1px solid var(--hairline-strong);
+  border-radius: 6px;
+  background: var(--paper);
+  color: var(--ink);
+  font: inherit;
+  cursor: pointer;
+  list-style: none;
+}
+
+.viewport-card-button::-webkit-details-marker {
+  display: none;
+}
+
+.viewport-card-button.is-on {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+.viewport-card-button:disabled {
+  color: var(--ink-muted);
+  cursor: default;
+}
+
+.enlarged-plan.is-panning [data-viewport-pan] {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+.enlarged-plan-delete {
+  color: var(--error);
+}
+
+.viewport-card-layers {
+  position: relative;
+}
+
+.viewport-card-layer-list {
+  position: absolute;
+  left: 0;
+  top: calc(100% + 4px);
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  max-height: 240px;
+  overflow: auto;
+  padding: 6px 8px;
+  border: 1px solid var(--hairline-strong);
+  border-radius: 8px;
+  background: var(--panel);
+  box-shadow: var(--shadow-popover);
+}
+
+.viewport-card-layer {
+  display: flex;
+  flex-direction: row !important;
+  align-items: center;
+  gap: 6px !important;
+  color: var(--ink) !important;
+}
+
+.enlarged-plan-card input[type="checkbox"] {
+  width: auto;
+  height: auto;
+}
+
+.enlarged-plan-card {
+  flex-wrap: wrap;
+  max-width: min(470px, calc(100vw - 32px));
+}
+
+.enlarged-plan-card.is-right {
+  left: auto;
+  right: 0;
+  transform-origin: 100% 0;
 }

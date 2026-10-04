@@ -72,10 +72,10 @@ Nothing to migrate. A PLT with no `enlargedPlans` has one view, the main one, ex
 
 ## Adding, moving, sizing, snapping
 
-- **Add**: the command "Add a view" (and the existing "Add an enlarged plan") asks for a box drawn on the main plan. The new view lands in free paper at the top right of the main box, at 1/4" = 1'-0" (or the largest standard scale bigger than the plan's that fits), titled for the closet on this floor when there is one ("Enlarged Plan - MDF (120)"), and picked so its card opens.
+- **Add**: the command "Add a view" (and the existing "Add an enlarged plan") asks for a box drawn on the main plan. The new view lands at the top right of the main box at 1/2" = 1'-0" (or the largest standard scale bigger than the plan's whose frame fits; G14's rule), and the card's Scale list offers every architectural scale, smaller than the plan's too (a key view), titled for the closet on this floor when there is one ("Enlarged Plan - MDF (120)"), and picked so its card opens.
 - **Move and resize**: drag the frame; drag the corner grip. The frame stays inside the main box with room for its title.
 - **Snap and align**: while dragging, each edge and middle of the frame snaps to the edges and middles of the other views and of the main box within 0.12 in, and to the nearest 1/8 in otherwise (`snapFrame`, pure, tested).
-- **Card**: Name, Closet, Scale, Turn (0, 90, 180, 270), Lock scale, Layers (one checkbox per layer the view shows), Pan the plan (drag inside the frame to slide what it shows), Delete. A locked view refuses scale and pan with words that say how to unlock it.
+- **Card**: Name, Closet, Scale, Turn (0, 90, 180, 270), Lock, Pan (drag inside the frame to slide what it shows), Layers (one checkbox per layer), Delete. Changing the scale keeps the frame's size, so the view shows more or less of the plan, as AutoCAD does. Alt while dragging turns snapping off. A locked view refuses scale and pan with words that say how to unlock it.
 
 ## Titles and scale labels
 

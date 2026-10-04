@@ -1,5 +1,8 @@
 import type { Device, Stencil } from "./device.ts";
-import { PANEL_SECTION, PANEL_SECTION_TITLE, panelSheetTitles, type PanelSheetHost } from "./panel-sheets.ts";
+import { PANEL_SECTION, PANEL_SECTION_TITLE, panelLayoutPages, type PanelSheetHost } from "./panel-sheets.ts";
+import { panelPageTitle } from "./panel-layout/pages.ts";
+import { refreshPage, type PageWant } from "./recipes/generated.ts";
+import { reconcilePages } from "./recipes/reconcile.ts";
 import { drawingNumber, emptyTitleBlock, emptyViewport, sheetTemplateOf, titleSourceSheet, viewportBoxInches, withSetWideTitle, type Sheet, type TitleBlock } from "./sheet.ts";
 import { generatedColumn } from "./typical-drawing.ts";
 import { MAX_DETAIL_SCALE } from "./detail-layout.ts";
@@ -99,27 +102,13 @@ export function detailLayout(host: Pick<DetailHost, "typicals" | "devices">): De
   });
 }
 
-/** The ids a Section's plain Sheets hold, so Plot's detail Sheets never take one. */
-export function takenNumbers(section: SectionLike | undefined): Set<string> {
-  return new Set((section?.sheets ?? []).filter((sheet) => !isDetailSheet(sheet)).map((sheet) => drawingNumber(sheet.id)));
-}
-
-export function detailIds(letter: string, count: number, taken: ReadonlySet<string>): string[] {
-  const ids: string[] = [];
-  for (let n = 1; ids.length < count; n += 1) {
-    const id = `${letter}${n}`;
-    if (!taken.has(drawingNumber(id))) ids.push(id);
-  }
-  return ids;
-}
-
 function detailTitle(kind: TypicalKind, index: number, count: number): string {
   const base = TYPICAL_KIND_INFO[kind].sheetTitle;
   return count > 1 ? `${base} ${index + 1} of ${count}` : base;
 }
 
-export function makeDetailSheet(id: string, name: string, projectName: string, existing?: Sheet, titleFrom?: TitleBlock): Sheet {
-  const fresh: Sheet = {
+export function makeDetailSheet(id: string, name: string, projectName: string, titleFrom?: TitleBlock): Sheet {
+  return {
     id,
     name,
     kind: "detail",
@@ -134,11 +123,6 @@ export function makeDetailSheet(id: string, name: string, projectName: string, e
     shapes: [],
     layerStates: [],
   };
-  if (!existing) return fresh;
-  // A title Plot wrote follows the count; one he typed stays.
-  const ours = /^.+ (Details|Schedule)( \d+ of \d+)?$/.test(existing.titleBlock.drawingTitle) || existing.titleBlock.drawingTitle === existing.name;
-  const titleBlock = ours ? { ...existing.titleBlock, drawingTitle: name } : existing.titleBlock;
-  return { ...existing, name: ours ? name : existing.name, titleBlock };
 }
 
 /**
@@ -146,48 +130,52 @@ export function makeDetailSheet(id: string, name: string, projectName: string, e
  * lose theirs. The same array comes back when nothing changed, so an edit that
  * does not touch Typicals costs no new Sheets.
  */
-export function withDetailSheets<S extends SectionLike>(host: Omit<DetailHost, "sections"> & { readonly sections: readonly S[] }): readonly S[] {
-  const wanted = new Map<string, { titles: string[]; title: string }>();
+/**
+ * The detail pages each Section wants, by what they show: "detail:door:2" is
+ * the second Door Details page; in H, "boardSchedule:1" and one
+ * "panelType:<ACP id>" per Panel Type, keyed by the panel it draws, so a page
+ * keeps its notes when the type letters close up.
+ */
+export function detailWants(host: Omit<DetailHost, "sections"> & { readonly sections: readonly SectionLike[] }): Map<string, { wants: PageWant[]; title: string }> {
+  const wanted = new Map<string, { wants: PageWant[]; title: string }>();
   for (const item of detailLayout(host)) {
-    wanted.set(item.letter, { titles: item.pages.map((_, index) => detailTitle(item.kind, index, item.pages.length)), title: TYPICAL_KIND_INFO[item.kind].sheetTitle });
+    const wants = item.pages.map((_, index): PageWant => ({ recipe: "detail", key: `detail:${item.kind}:${index + 1}`, title: detailTitle(item.kind, index, item.pages.length) }));
+    wanted.set(item.letter, { wants, title: TYPICAL_KIND_INFO[item.kind].sheetTitle });
   }
   if (host.stencil) {
-    const panelHost = host as unknown as PanelSheetHost;
-    const titles = panelSheetTitles(panelHost, (id) => typicalSheetOf(host, id));
-    if (titles.length > 0) wanted.set(PANEL_SECTION, { titles, title: PANEL_SECTION_TITLE });
+    const pages = panelLayoutPages(host as unknown as PanelSheetHost, (id) => typicalSheetOf(host, id));
+    const wants = pages.map((page): PageWant =>
+      page.kind === "type"
+        ? { recipe: "panelType", key: `panelType:${page.type.builds[0]?.panel.device.id ?? page.type.letter}`, title: panelPageTitle(page) }
+        : { recipe: "boardSchedule", key: `boardSchedule:${page.index + 1}`, title: panelPageTitle(page) },
+    );
+    if (wants.length > 0) wanted.set(PANEL_SECTION, { wants, title: PANEL_SECTION_TITLE });
   }
+  return wanted;
+}
+
+/** A title Plot wrote on a detail Sheet before pages carried their mark. */
+const legacyTitle = (title: string): boolean => /^.+ (Details|Schedule)( \d+ of \d+)?$/.test(title);
+
+export function withDetailSheets<S extends SectionLike>(host: Omit<DetailHost, "sections"> & { readonly sections: readonly S[] }): readonly S[] {
+  const wanted = detailWants(host);
   const titleFrom = titleSourceSheet(host)?.titleBlock;
   let changed = false;
   const sections = host.sections.map((section): S => {
     // Section G's detail Sheets are the wall fields (wall-fields/sheets.ts).
     if (section.letter === "G") return section;
     const want = wanted.get(section.letter);
-    const old = section.sheets.filter(isDetailSheet);
-    if (!want && old.length === 0) return section;
-    const plain = section.sheets.filter((sheet) => !isDetailSheet(sheet));
-    const titles = want?.titles ?? [];
-    const ids = detailIds(section.letter, titles.length, takenNumbers(section));
-    const byId = new Map(old.map((sheet) => [sheet.id, sheet]));
-    const made = ids.map((id, index) => makeDetailSheet(id, titles[index]!, host.project.name, byId.get(id), titleFrom));
-    const same = made.length === old.length && made.every((sheet, index) => sameSheet(sheet, old[index]!));
-    if (same) return section;
+    if (!want && !section.sheets.some(isDetailSheet)) return section;
+    const sheets = reconcilePages(section, {
+      wants: want?.wants ?? [],
+      owns: isDetailSheet,
+      make: (page, id, existing) => (existing ? refreshPage(existing, id, page, legacyTitle) : { ...makeDetailSheet(id, page.title, host.project.name, titleFrom), generated: page }),
+    });
+    if (!sheets) return section;
     changed = true;
-    return { ...section, title: section.title || (want?.title ?? section.title), sheets: byNumber([...plain, ...made.map((sheet, index) => (old[index] && sameSheet(sheet, old[index]!) ? old[index]! : sheet))]) } as unknown as S;
+    return { ...section, title: section.title || (want?.title ?? section.title), sheets } as unknown as S;
   });
   return changed ? sections : host.sections;
-}
-
-/**
- * A Section's Sheets in drawing-number order, as Section G keeps them: a plain Sheet among the detail
- * Sheets (one Plot kept with his notes, generated-keep.ts) prints at its number, not ahead of them.
- */
-function byNumber(sheets: readonly Sheet[]): Sheet[] {
-  const n = (sheet: Sheet) => Number(/\d+$/.exec(sheet.id)?.[0] ?? 0);
-  return [...sheets].sort((a, b) => n(a) - n(b));
-}
-
-export function sameSheet(a: Sheet, b: Sheet): boolean {
-  return a.id === b.id && a.name === b.name && a.titleBlock.drawingTitle === b.titleBlock.drawingTitle && a.kind === b.kind;
 }
 
 /** Which Typicals print on this detail Sheet, left to right. */

@@ -1,0 +1,52 @@
+import { patchingRowsOf } from "../patching.ts";
+import { CABLE, LOCATION, SHEET, TAG, TYPICAL, linkCells, shown, typed } from "./device-columns.ts";
+import { plural, type ColumnSpec, type TableSpec } from "./spec.ts";
+
+/**
+ * The Patching Schedule: one row per IP Device, grouped by home closet on a
+ * job with two or more. Switch and port cells move the cable run (model
+ * linking). 1258px in all: full width shows every column at 1440.
+ */
+
+export const PATCHING_COLUMNS: readonly ColumnSpec[] = [
+  { ...TAG, width: 80 },
+  typed("description", "Description", 128),
+  { ...SHEET, width: 64 },
+  { ...LOCATION, width: 108 },
+  typed("switch", "Switch", 96),
+  typed("switchPort", "Switch port", 100),
+  typed("patchPanelPort", "Patch-panel port", 128),
+  typed("vlan", "VLAN", 64),
+  typed("ip", "IP", 100),
+  typed("subnetMask", "Subnet mask", 108),
+  typed("gateway", "Gateway", 100),
+  typed("mac", "MAC", 132),
+  CABLE,
+  TYPICAL,
+];
+
+/** Two or more closets: a Closet column leads, as Floor leads the Cable Schedule. */
+export const PATCHING_CLOSET_COLUMN: ColumnSpec = shown("closet", "Closet", 100, "Plot groups the rows by the closet each Device's cable runs to. Send the Device to another closet to move it.");
+
+export const patchingSpec: TableSpec = {
+  id: "patching",
+  title: "Patching Schedule",
+  unit: "IP Device",
+  section: "D",
+  source: "devices",
+  matchBy: "Tag",
+  sheetName: "Patching Schedule",
+  count: (document) => plural(patchingRowsOf(document).length, "IP Device"),
+  empty: "No IP Devices yet. Cameras, intercoms, switches, WAPs and the ACP get a row here.",
+  data: (document) => {
+    const rows = patchingRowsOf(document);
+    const columns = rows.some((row) => row.closet) ? [PATCHING_CLOSET_COLUMN, ...PATCHING_COLUMNS] : PATCHING_COLUMNS;
+    const link = linkCells(document);
+    const cell = (row: (typeof rows)[number], key: string): string =>
+      link(row.deviceId, key) ?? (key === "location" ? row.room : key === "sheet" ? row.sheet : String(row[key as keyof typeof row] ?? ""));
+    return {
+      columns,
+      rows: rows.map((row) => ({ key: row.deviceId, refs: [row.deviceId], ...(row.closet ? { group: row.closet } : {}), cells: columns.map((column) => cell(row, column.key)) })),
+    };
+  },
+};

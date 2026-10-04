@@ -31,7 +31,14 @@ export type EnlargedPlanOp =
   | { readonly op: "frame"; readonly id: string; readonly xIn: number; readonly yIn: number; readonly widthIn?: number; readonly heightIn?: number }
   | { readonly op: "scale"; readonly id: string; readonly paperInPerWorldIn: number }
   | { readonly op: "rename"; readonly id: string; readonly title: string; readonly closetId?: string | null }
-  | { readonly op: "delete"; readonly id: string };
+  | { readonly op: "delete"; readonly id: string }
+  /** Slide what the view shows: the plan point at its middle, Viewport inches. */
+  | { readonly op: "center"; readonly id: string; readonly centerXIn: number; readonly centerYIn: number }
+  /** Turn the content inside the frame, degrees clockwise. */
+  | { readonly op: "rotate"; readonly id: string; readonly rotationDeg: number }
+  | { readonly op: "lock"; readonly id: string; readonly locked: boolean }
+  /** The layers this view hides (VP Freeze). */
+  | { readonly op: "layers"; readonly id: string; readonly hiddenLayerIds: readonly string[] };
 
 export type EnlargedPlanAction = { readonly type: "enlargedPlan"; readonly sheetId: string } & EnlargedPlanOp;
 
@@ -93,6 +100,12 @@ function withPlan(sheet: Sheet, id: string, change: (plan: EnlargedPlan) => Enla
   return rest;
 }
 
+/** A locked view keeps its scale and what it shows; say how to change that. */
+function unlocked(plan: EnlargedPlan, what: "scale" | "view"): EnlargedPlan {
+  if (plan.locked) throw new EnlargedPlanError(`${plan.title.trim() || "This view"} is locked. Unlock it to change its ${what === "scale" ? "scale" : "view"}.`);
+  return plan;
+}
+
 export function applyEnlargedPlanAction(sheet: Sheet, action: EnlargedPlanOp): Sheet {
   switch (action.op) {
     case "add":
@@ -105,7 +118,33 @@ export function applyEnlargedPlanAction(sheet: Sheet, action: EnlargedPlanOp): S
     case "scale": {
       const scale = action.paperInPerWorldIn;
       if (!(typeof scale === "number" && Number.isFinite(scale) && scale > 0)) throw new EnlargedPlanError("Pick a scale from the list");
-      return withPlan(sheet, action.id, (plan) => ({ ...plan, paperInPerWorldIn: scale }));
+      return withPlan(sheet, action.id, (plan) => ({ ...unlocked(plan, "scale"), paperInPerWorldIn: scale }));
+    }
+    case "center": {
+      const x = action.centerXIn;
+      const y = action.centerYIn;
+      if (!Number.isFinite(x) || !Number.isFinite(y)) throw new EnlargedPlanError("The middle of the view needs two numbers");
+      return withPlan(sheet, action.id, (plan) => ({ ...unlocked(plan, "view"), centerXIn: x, centerYIn: y }));
+    }
+    case "rotate": {
+      if (!Number.isFinite(action.rotationDeg)) throw new EnlargedPlanError("The turn needs a number of degrees");
+      const deg = ((action.rotationDeg % 360) + 360) % 360;
+      return withPlan(sheet, action.id, (plan) => {
+        const { rotationDeg: _old, ...rest } = unlocked(plan, "view");
+        return deg === 0 ? rest : { ...rest, rotationDeg: deg };
+      });
+    }
+    case "lock":
+      return withPlan(sheet, action.id, (plan) => {
+        const { locked: _old, ...rest } = plan;
+        return action.locked ? { ...rest, locked: true } : rest;
+      });
+    case "layers": {
+      const ids = [...new Set(action.hiddenLayerIds.filter((id) => typeof id === "string" && id.length > 0))];
+      return withPlan(sheet, action.id, (plan) => {
+        const { hiddenLayerIds: _old, ...rest } = plan;
+        return ids.length ? { ...rest, hiddenLayerIds: ids } : rest;
+      });
     }
     case "rename":
       return withPlan(sheet, action.id, (plan) => {
