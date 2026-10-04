@@ -1025,7 +1025,7 @@ function sheetSettingsBody(document: PlotDocument, sheet: Sheet | null): string 
     ${underlay ? "" : row("Underlay", stat("None", "Place floor plan puts a PDF or a picture here"))}`;
   // Plot draws a generated Sheet again from the job, so a copy of it means nothing (slice 2).
   const duplicate = isGeneratedPage(document, sheet) ? "" : `<div class="pp-actions"><button type="button" class="pp-btn" data-forward="[data-duplicate-sheet]" title="Copy this Sheet onto a new floor" ${canEdit() ? "" : "disabled"}>${icon("copy", 14)}Duplicate sheet</button></div>`;
-  const titleBlock = deskFocus.get() === "titleBlock" ? titleBlockPanelHtml(sheet) : "";
+  const titleBlock = deskFocus.get() === "titleBlock" ? titleBlockPanelHtml(sheet, document.issues ?? []) : "";
   return `${titleBlock}${pageCardHtml(document, sheet)}${frontPanelHtml(document, sheet)}${project}${section("sheet", "Sheet", sheetRows)}${underlaySectionHtml(sheet)}${duplicate}`;
 }
 

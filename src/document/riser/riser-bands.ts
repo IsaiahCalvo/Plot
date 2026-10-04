@@ -137,7 +137,9 @@ export function buildingLayout(model: RiserModel, building: string, widthUnits: 
   const columns = spans.map((span, col) => {
     const colW = (span / total) * widthUnits;
     // A column with no access side takes C01's narrower second closet (127 u), and always stops 40 u short of its edge.
-    const least = spans[col] === SPAN_NO_RIGHT ? 127 : U.col.boxW;
+    // The least width shrinks with the column, as every other part of it does, so two closets abreast leave the
+    // right-side words the room the left side gets (UI audit 2); a box still grows to hold its contents.
+    const least = (spans[col] === SPAN_NO_RIGHT ? 127 : U.col.boxW) * Math.min(f, 1);
     const room = colW - (columnGeom(x, colW, spans[col]!, f, 0).boxX - x) - 40;
     const boxW = Math.min(Math.max(least, ...inCol(col).map((info) => closetBoxSize(info, f).w)), Math.max(room, least));
     const geom = columnGeom(x, colW, span, f, boxW);
