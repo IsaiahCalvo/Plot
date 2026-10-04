@@ -19,7 +19,7 @@
 | 6 | "in" and "pt" in the right panel's number fields end 2 px apart. | Checked, no change. Both units are right-aligned and end at x 1426; their left edges differ (1416, 1414) only because "pt" is wider than "in". | | |
 | 8 | Remaining sizes. | Legend headings 9.96 and body 8.04, Drawing List 8.25 (token 8.24): at the tokens. Wall layout titles now read `WALL.title` (8.04) from `paper-tokens.ts`, not a bare number. One-floor riser band: no change (see Checked). Detail body: the helper's. | `paper-tokens.ts`, `wall-fields/layout.ts` | |
 
-Round 3's items 2 (a new view over the Notes frame) and 7 (Pending RFI Log has no data) stay open; 2 belongs to the 11x17 helper.
+Round 3's item 7 (Pending RFI Log has no data) stays open; item 2 (a new view over the Notes frame) was the 11x17 helper's and merged as this round closed.
 
 ## Fixed: the fresh audit
 
@@ -42,7 +42,7 @@ Round 3's items 2 (a new view over the Notes frame) and 7 (Pending RFI Log has n
 ## Left, ranked by how much they cost the look
 
 1. **Split view: the desk pane's draw dock overflows a half or quarter pane.** At 563 px the dock (668 px) runs past the pane with a scrollbar under it, its right tools cut; the page tabs cut mid-tab ("CO") before +. Recommend: under about 700 px, fold the dock's groups into their flyouts (one icon per group), as Rayon does in a narrow window, and fade the tab strip's edges.
-2. **A new view lands over B01's Notes frame** (round 3 item 2). For the 11x17 helper (new-view placement).
+2. **A new view landed over B01's Notes frame** (round 3 item 2). The 11x17 helper's fix (a new view lands in clear paper, off the plan notes) merged as this round closed; this round's walk ran before it. Look again next round.
 3. **Detail and wall drawings start where they did,** so the gap from the title to the drawing grew by 9 pt (details) and 8 pt (walls) now the titles sit on the band. Recommend: start the drawing under the band (`drawingTopOf` from `titleBaselineIn`), which also grows the detail scale toward Schneider's 5.04 pt body. Belongs with the helper's detail body words.
 4. **Panel layout pages (H02 on)** start their intro line, Components and Notes at 72 pt (`MARGIN`, 18 pt in), not the 67.2 left edge. Recommend `SCHEDULE_LEFT_IN11` for the left column's words, once the helper is done moving panel pages.
 5. **Clash dialog words:** the rows say Plot and Excel, the buttons "Keep mine" and "Take Excel". Recommend "Keep Plot's" and "Take Excel's" (and `--keep plot|excel` beside `mine`), so the buttons name what the rows name.
