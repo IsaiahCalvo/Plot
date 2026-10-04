@@ -1,5 +1,6 @@
 import { boldWidthIn, regularWidthIn } from "../print-text.ts";
 import type { SetTable } from "./table.ts";
+import { SCHEDULE_TABLE_TOP_IN, SCHEDULE_TITLE_BASELINE_IN, SCHEDULE_TITLE_PT } from "../schedule-title.ts";
 
 /**
  * One schedule cut into printed pages, as items in Viewport inches: fills,
@@ -17,8 +18,6 @@ export type ScheduleItem =
 const NARROW = 0.82;
 /** The drawing area's inset, 0.4 in as every other Sheet sets it (front, G01, H), so tables on every page start on one left edge. */
 export const PAGE_PAD_IN = 0.4;
-/** The table's title strip, a point over the header type, as SE-011 sets it just above the table. */
-const titlePt = (typePt: number): number => typePt + 1;
 const CELL_PAD_X = 0.05;
 const CELL_PAD_Y = 0.04;
 export const HEADER_FILL = "#e9e9e9";
@@ -176,7 +175,7 @@ export function layoutSchedule(table: SetTable, box: { readonly w: number; reado
   const inner = box.w - PAGE_PAD_IN * 2;
   const widths = columnWidths(table, inner, typePt);
   const header = lineOf("total", table.columns.map((column) => column.header), widths, typePt, lineIn);
-  const top = PAGE_PAD_IN + (titlePt(typePt) / 72) * 1.5;
+  const top = SCHEDULE_TABLE_TOP_IN;
   const room = box.h - top - PAGE_PAD_IN - header.h;
   const lines = linesOf(table, widths, typePt, lineIn);
   const all = lines.length > 0 ? lines : [lineOf("row", [empty, ...widths.slice(1).map(() => "")], widths, typePt, lineIn)];
@@ -206,8 +205,9 @@ export function schedulePageItems(layout: ScheduleLayout, pageIndex: number, tit
   const x0 = PAGE_PAD_IN;
   const right = x0 + layout.widths.reduce((sum, width) => sum + width, 0);
   const lefts = layout.widths.map((_, index) => x0 + layout.widths.slice(0, index).reduce((sum, width) => sum + width, 0));
-  const size = titlePt(layout.typePt);
-  items.push({ kind: "text", x: x0, y: layout.top - (size / 72) * 0.4, text: title, sizePt: size, bold: true });
+  // Every schedule title shares one size and baseline, as SE-011's do (schedule-title.ts, UI audit 2).
+  const size = SCHEDULE_TITLE_PT;
+  items.push({ kind: "text", x: x0, y: SCHEDULE_TITLE_BASELINE_IN, text: title, sizePt: size, bold: true });
   // Every cell sits in the middle of its row, as SE-011's do; headers and
   // short codes are centered across the cell too.
   const words = (line: Line, top: number): void => {
