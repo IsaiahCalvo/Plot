@@ -30,6 +30,7 @@
 | 11 | Layers panel: rows at x 64, 223 wide; Sheets, Schedules, History and Closets rows at x 54, 243 wide. Layers was the one list mounted with the pane's padding on top of its own. | Layers mounts flush like the others: rows at x 54, 243 wide. | `shell/left-panel.ts` | `d05-layers-inset.png` |
 | 12 | Issue dialog: Revision, Date, Description, Reflects and By rows sat 28 px apart, five fills touching, while the Advanced rows under them keep Rayon's 34 px pitch. | 34 px pitch (28 px rows, 6 px apart) throughout the dialog. | `panels.css` (`.print-record-fields`) | `d06-issue-dialog-rows.png` |
 | 13 | Right panel notes ("EDC color reads best on an aerial...") started at x 1209, 12 px right of the labels (1197), and stopped 12 px short of the fields' right edge (1432). | Notes run from the labels' edge to the fields' edge. | `annotate.css` (`.pp .pp-note`) | `d07-panel-notes.png` |
+| 14 | Issue dialog: with the record rows spaced out, a dialog full of warnings scrolled its footer out of view, so on a phone "Type the page range from low to high" landed below the fold (`npm run test:walk`, phone step 6). | The footer (the page count or the error, Cancel, Issue PDF) stays at the foot of the dialog while the rest scrolls. | `panels.css` (`.print-dialog .print-footer`) | |
 
 ## Checked, no change needed
 

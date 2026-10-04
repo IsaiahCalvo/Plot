@@ -2504,3 +2504,15 @@ button.sc-sync:hover > span {
 [data-stencil] .cat-more.is-short {
   display: none;
 }
+
+/* The Issue dialog's footer (the page count or the error, Cancel, Issue PDF)
+   stays in view at the foot of the dialog when its warnings make it scroll,
+   so a "Type the page range from low to high" never lands out of sight. */
+.print-dialog .print-footer {
+  position: sticky;
+  bottom: calc(-1 * var(--sp-3));
+  z-index: 1;
+  margin-bottom: calc(-1 * var(--sp-3));
+  padding: var(--sp-2) 0 var(--sp-3);
+  background: var(--chrome);
+}

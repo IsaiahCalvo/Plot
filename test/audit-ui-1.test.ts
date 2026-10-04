@@ -128,4 +128,10 @@ describe("the desk's panels", () => {
   it("sets a panel note flush with the labels and the fields", () => {
     expect(ruleOf("src/styles/annotate.css", ".pp .pp-note")).toContain("padding: 0 0 var(--sp-2)");
   });
+
+  it("keeps the Issue dialog's footer in view when its warnings make it scroll", () => {
+    const rule = ruleOf("src/styles/panels.css", ".print-dialog .print-footer");
+    expect(rule).toContain("position: sticky");
+    expect(rule).toContain("background: var(--chrome)");
+  });
 });
