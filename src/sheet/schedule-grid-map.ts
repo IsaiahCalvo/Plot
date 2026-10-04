@@ -11,7 +11,7 @@ import type { SetCellEdit } from "../document/set-schedules/index.ts";
 import { isDeviceFieldKey, type DeviceFieldKey } from "../document/device.ts";
 import { parseDelimited } from "../document/delimited.ts";
 import { compareTypicals, typicalCode } from "../document/typicals.ts";
-import { tableData, widthOf, type ColumnSpec, type TableData } from "../document/tables/index.ts";
+import { tableData, tableSpec, widthOf, type ColumnSpec, type TableData } from "../document/tables/index.ts";
 import { CAMERA_COLUMNS } from "../document/tables/camera.ts";
 import { DOOR_COLUMNS } from "../document/tables/door.ts";
 import { PATCHING_COLUMNS } from "../document/tables/patching.ts";
@@ -290,6 +290,10 @@ export type GridPastePlan = {
   readonly patchingRows: readonly PatchingExcelRow[];
   /** Pasted rows past the last row with no Tag to match them by. */
   readonly skipped: number;
+  /** Pasted cells that fell on Plot's own (gray) cells and stayed as they were. */
+  readonly kept?: number;
+  /** A table read off the model: a block with its key header, for Import by key. */
+  readonly tableRows?: readonly (readonly string[])[];
 };
 
 /**
@@ -349,8 +353,14 @@ export function planGridPaste(input: {
   // A schedule read off the model takes a pasted block cell for cell over its
   // own rows, in the columns that take typing; it never makes a row.
   if (isReadOnlyScheduleKind(view.kind)) {
+    // A block with the table's key in its header is a table from Excel: it goes through Import, by key.
+    const key = tableSpec(view.kind).matchBy.toLowerCase();
+    if ((block[0] ?? []).some((cell) => cell.trim().toLowerCase() === key)) {
+      return { header: true, renames: [], edits: [], scheduleRows: [], patchingRows: [], skipped: 0, tableRows: block };
+    }
     const edits: GridEdit[] = [];
     let skipped = 0;
+    let kept = 0;
     block.forEach((pasted, offset) => {
       const rowId = view.ids[input.anchor.row + offset];
       if (!rowId || !view.targets?.has(rowId)) {
@@ -359,10 +369,13 @@ export function planGridPaste(input: {
       }
       pasted.forEach((value, index) => {
         const column = view.columns[input.anchor.col + index];
-        if (column && !column.readOnly) edits.push({ deviceId: rowId, key: column.key, value });
+        if (!column) return;
+        // Plot's own cells take no paste: they stay, and the status line counts them.
+        if (column.readOnly || view.locked?.has(`${rowId}:${column.key}`)) kept += 1;
+        else edits.push({ deviceId: rowId, key: column.key, value });
       });
     });
-    return { header: false, renames: [], edits, scheduleRows: [], patchingRows: [], skipped };
+    return { header: false, renames: [], edits, scheduleRows: [], patchingRows: [], skipped, kept };
   }
   const patching = view.kind === "patching";
   if (hasHeaderRow(block)) {
@@ -380,6 +393,7 @@ export function planGridPaste(input: {
   const edits: GridEdit[] = [];
   const rows: (ScheduleExcelRow | PatchingExcelRow)[] = [];
   let skipped = 0;
+  let kept = 0;
   block.forEach((pasted, offset) => {
     const at = input.anchor.row + offset;
     const deviceId = view.ids[at];
@@ -390,6 +404,8 @@ export function planGridPaste(input: {
       const column = view.columns[col];
       if (column && !column.readOnly) {
         cells[col] = value;
+      } else if (column && deviceId) {
+        kept += 1;
       }
     });
     const tag = (cells[tagCol] ?? "").trim();
@@ -419,5 +435,6 @@ export function planGridPaste(input: {
     scheduleRows: patching ? [] : (rows as ScheduleExcelRow[]),
     patchingRows: patching ? (rows as PatchingExcelRow[]) : [],
     skipped,
+    kept,
   };
 }

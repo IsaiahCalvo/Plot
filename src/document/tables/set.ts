@@ -121,6 +121,9 @@ function countOf(document: PlotDocument, kind: ModelSetKind): string {
   return plural(rowCount(setScheduleOf(document, kind)), info.unit);
 }
 
+/** The column a row is known by in Excel: the table's own header for it. */
+const MATCH_BY: { readonly [Kind in ModelSetKind]?: string } = { cable: "Cable Tag", bom: "Item", access: "Point Name", zones: "Zone", amps: "Amp Tag", clocks: "Tag" };
+
 export function setTableSpec(kind: ModelSetKind): TableSpec {
   const info = SET_SCHEDULE_INFO[kind];
   return {
@@ -130,7 +133,7 @@ export function setTableSpec(kind: ModelSetKind): TableSpec {
     unit: info.unit,
     section: info.section,
     source: "model",
-    matchBy: kind === "cable" ? "Cable Tag" : kind === "bom" ? "Item" : kind === "access" ? "Point Name" : "Device Name",
+    matchBy: MATCH_BY[kind] ?? "Device Name",
     sheetName: SHEET_NAME[kind],
     data: (document) => setData(document, kind),
     count: (document) => countOf(document, kind),
