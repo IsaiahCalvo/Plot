@@ -10,6 +10,9 @@ import { PdfPageBuilder } from "../src/document/pdf-write.ts";
 import { newProjectDocument } from "../src/document/new-project.ts";
 import { builtinTypicalsLibrary } from "../src/document/typicals-builtin.ts";
 import { act } from "./wall-fields-job.ts";
+import { withClosets, schoolJob as riserJob, riserSheets } from "./riser-helpers.ts";
+import { riserItemsForSheet, riserLayout } from "../src/document/riser/riser-sheets.ts";
+import { drawingListItems, revisionHeader } from "../src/document/front-layout-list.ts";
 import type { Sheet } from "../src/document/sheet.ts";
 
 /** UI and print audit, round 2 (docs/ui/audit-ui/ROUND-2.md): one test per fix. */
@@ -97,5 +100,48 @@ describe("Section H titles", () => {
     const page = panelPages(panels, () => "L01", 21.4).find((p) => p.kind === "type")!;
     const title = panelPageDrawing(panels, page, 32.6, 21.4, () => "L01").prims.find((p) => p.t === "text" && p.size === 18 && p.s.startsWith("Panel Type"));
     expect(title && title.t === "text" && title.x).toBeLessThan(32.6 / 2 - 1);
+  });
+});
+
+describe("the riser", () => {
+  const job = () =>
+    withClosets(riserJob(1, { cameras: 6, doors: 5 }), [
+      { id: "mdf", name: "MDF", floor: 1, room: "120" },
+      { id: "idf", name: "IDF 1", floor: 1, room: "110" },
+    ]);
+
+  it("stacks floors from the top and runs one floor line the full width, with one name", () => {
+    const doc = job();
+    const items = riserItemsForSheet(doc as never, riserSheets(doc)[0]!);
+    const floorLines = items.flatMap((item) => (item.kind === "line" && Math.abs(item.y1 - item.y2) < 1e-9 && item.x2 - item.x1 > 20 ? [item] : []));
+    expect(floorLines).toHaveLength(1);
+    expect(floorLines[0]!.x1).toBeLessThan(1);
+    expect(items.filter((item) => item.kind === "text" && item.text === "1st Floor")).toHaveLength(1);
+    // The band starts at the frame's top: the floor line sits in the upper half of the Sheet.
+    expect(floorLines[0]!.y1).toBeLessThan(12);
+  });
+
+  it("gives the right-side words at least the room the left side gets", () => {
+    const page = riserLayout(job() as never).pages.find((p) => p.kind === "building")!;
+    if (page.kind !== "building") throw new Error("no building page");
+    const withRight = page.columns.filter((_, i) => page.bands.some((band) => (band.cols[i]?.right.length ?? 0) > 0));
+    expect(withRight.length).toBeGreaterThan(0);
+    for (const geom of withRight) expect(geom.end - geom.labelLeft).toBeGreaterThanOrEqual(geom.labelRight - geom.x0);
+  });
+});
+
+describe("the Drawing List's revision columns", () => {
+  const list = (numbers: string[]) => ({
+    issues: numbers.map((number) => ({ number, date: "10/01/26", description: "Submittal", basis: "", by: "EDC" })),
+    rows: [{ number: "A01", title: "Cover Page", marks: numbers.map(() => true) }],
+  });
+  const headers = (numbers: string[]) =>
+    drawingListItems(list(numbers) as never, 0, 32, 22).flatMap((item) => (item.kind === "text" && item.bold && /^\d+$/.test(item.text) ? [item.text] : []));
+
+  it("print 0 to 4 always, the ones not issued blank, as SE-011 A04", () => {
+    expect(headers([])).toEqual(["0", "1", "2", "3", "4"]);
+    expect(headers(["0"])).toEqual(["0", "1", "2", "3", "4"]);
+    expect(headers(["0", "1", "2", "3", "4", "5"])).toEqual(["0", "1", "2", "3", "4", "5"]);
+    expect(revisionHeader(list(["A"]) as never, 1)).toBe("");
   });
 });

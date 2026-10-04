@@ -6,7 +6,7 @@ import { U, type Units } from "./riser-geom.ts";
 import { line, text, type RiserItem } from "./riser-items.ts";
 import type { RiserClosetInfo, RiserGroup, RiserModel } from "./riser-model.ts";
 import { patched } from "./riser-model.ts";
-import { BELOW_NOTE_U, FOOT_U, type RiserPage } from "./riser-pages.ts";
+import type { RiserPage } from "./riser-pages.ts";
 import { floorName } from "./riser-words.ts";
 
 /** One building riser Sheet as items: floor bands, closet boxes, group labels, then the cables that tie them. */
@@ -152,21 +152,14 @@ export function drawBuildingPage(input: DrawInput): RiserItem[] {
   const H = u.h / u.k;
   const out: RiserItem[] = [];
   const placed: Placed = { boxes: new Map(), rows: [], floors: page.bands.map((band) => band.floor), bands: new Map(), W, H };
-  const used = page.bands.reduce((sum, band) => sum + band.h, 0);
-  // Bands that do not fill the Sheet sit a little below its middle, the room above and below left blank (550 Madison's way).
-  let top = Math.max(0, (H - FOOT_U - (page.index > 0 ? BELOW_NOTE_U : 0) - used) * 0.55);
+  // Floors stack from the top of the drawing area, highest first, as SE-011 C01 does; a Sheet of few floors leaves its foot blank (UI audit 2).
+  let top = 0;
   for (const band of page.bands) {
     const bottom = top + band.h;
     placed.bands.set(band.floor, { top, bottom });
-    // Galaxy's way when every column holds its own closet: each closet's floor gets its own line and name.
-    const split = band.cols.length > 1 && band.cols.every((col) => col.box && input.model.groups.every((group) => group.closetId !== col.box!.info.closet.id || group.floor === band.floor));
-    const spans = split
-      ? page.columns.map((geom, index) => [index === 0 ? 0 : page.columns[index - 1]!.end, geom.end] as const)
-      : [[0, W] as const];
-    for (const [from, to] of spans) {
-      out.push(line(u.x(from + U.floorInset), u.x(bottom), u.x(to - U.floorInset), u.x(bottom), u.pt(U.boxW)));
-      out.push(floorText(u, to - U.floorInset - 2, bottom - U.floorText, band.floor));
-    }
+    // One floor line the full width and one name, however many closets share the floor (guide riser.md, item 2).
+    out.push(line(u.x(U.floorInset), u.x(bottom), u.x(W - U.floorInset), u.x(bottom), u.pt(U.boxW)));
+    out.push(floorText(u, W - U.floorInset - 2, bottom - U.floorText, band.floor));
     const up = lift(band.cols, band.h);
     band.cols.forEach((col, index) => out.push(...columnItems(input, page, col, index, top, bottom - up, placed, up > 0)));
     top = bottom;

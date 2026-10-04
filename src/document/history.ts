@@ -4,6 +4,7 @@ import { PATHWAY_ACTION_LABELS } from "./pathway-actions.ts";
 import { ENLARGED_PLAN_ACTION_LABELS } from "./enlarged-plan-actions.ts";
 import { allSheets, drawingNumber } from "./sheet.ts";
 import { usedRevisions } from "./revisions.ts";
+import { revisionStepName } from "./revision-actions.ts";
 import { wiringStepName } from "./typical-wiring.ts";
 import { matchesShortcut } from "../shell/keymap.ts";
 
@@ -247,6 +248,12 @@ const LABELS: Record<string, string | null> = {
   addListSheet: "Add a Drawing List Sheet",
   editFront: "Change the front Sheets",
   recordIssue: "Record issue",
+  editSheetRevision: "Edit revision",
+  deleteSheetRevision: "Take a revision off this Sheet",
+  addSheetRevision: "Add revision",
+  editIssue: "Edit revision",
+  setIssueSheet: "Change a revision's Sheets",
+  useSetRevisions: "Use the set's revisions",
 
   // Devices and the Stencil.
   dropDevice: "Place Device",
@@ -454,6 +461,8 @@ const PATCH_FIELD_WORD: Readonly<Record<string, string>> = {
 };
 
 export function nameTheStep(label: string, action: PlotAction, before: PlotDocument, next: PlotDocument): string {
+  const revision = revisionStepName(action, before, next);
+  if (revision) return revision;
   if (action.type === "editTitleBlockField" && (action.edit.field === "revisions" || action.edit.field === "revision")) {
     return revisionStep(action.sheetId, action.edit, before, next) ?? label;
   }
