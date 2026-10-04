@@ -1,6 +1,6 @@
 # Panel layouts and terminations (Section H)
 
-**In short:** each access control panel (an ACP Device) gets its panel drawn: enclosure, lettered boards, supplies, terminal blocks, the Termination Schedule, the Power Budget and Typical Terminations, plus the Board and Power Supply Schedules on H01. Doors land on a panel by the door's Panel field or the nearest ACP. The drawing is fixed: he cannot pick which reader port a door takes, swap a supply, or move a board. Double-clicking the page does nothing, and deleting a panel takes its H Sheet and any notes on it.
+**In short:** each access control panel (an ACP Device) gets its panel drawn: enclosure, lettered boards, supplies, terminal blocks, the Termination Schedule, the Power Budget and Typical Terminations, plus the Board and Power Supply Schedules on H01. Doors land on a panel by the door's Panel field or the nearest ACP. Since slice 11 (2026-10-04) he can pick a door's board and port, a supply's model, and hide or add a board; each pick sticks in the overrides store (`panel/…`) and the checker runs on the result. Double-clicking the page does nothing, and deleting a panel takes its H Sheet and any notes on it.
 
 ## 1. What drives it today
 
@@ -8,8 +8,8 @@
 |---|---|---|
 | Which panels | ACP Devices (`panel-layout/build.ts`) | Place or delete an ACP on the plan |
 | Family and boards | The ACP's Model field (AC42, AC41, LP1502, MonitorCast, LENS); blank lets Plot pick from the doors' typicals (`model-hint.ts`, `catalog.ts`) | Right panel on the ACP; `plot panel set --model` |
-| Doors on each panel and their ports | Door's Panel field, else the nearest ACP (`panel-layout/doors.ts`, `terminals.ts`) | Door's right panel "Panel"; `plot panel assign`, `device set --panel` |
-| Supplies, power budget | Rules over door hardware draws (`budget.ts`) | Not editable |
+| Doors on each panel and their ports | Door's Panel field, else the nearest ACP (`panel-layout/doors.ts`, `terminals.ts`) | Door's right panel "Panel" and "Port"; `plot panel assign`, `plot panel port`, `device set --panel` |
+| Supplies, power budget | Rules over door hardware draws (`budget.ts`) | Supply model in the ACP's right panel, `plot panel supply`; boards hidden or added, `plot panel board` (slice 11) |
 | Panel Type grouping (A, B…) and pages | Panels with the same build share a type (`names.ts`, `pages.ts`, `panel-sheets.ts`) | Not editable |
 | Tables (Board, Power Supply, Termination, Power Budget, Typical Terminations) | `panel-layout/schedules.ts`, `draw-tables.ts`, `draw-wiring.ts` | Not editable |
 | Panel findings (AUX overloaded, no port left, wrong board) | `panel-layout/check.ts` | Shown in Issue; `plot panel list`, `job issue` |
