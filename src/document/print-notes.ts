@@ -101,7 +101,29 @@ const NUMBER_GAP_IN = 0.08;
 /** Helvetica's cap height per em, to set the heading's baseline under the frame's top. */
 const SANS_CAP = 0.718;
 
-export function drawNotesFrame(page: PdfPageBuilder, sheet: Sheet): void {
+/**
+ * Does the Notes frame sit over a photo that prints? A floor plan PDF has white
+ * paper around its drawing; an aerial or a scanned plan does not, so black
+ * notes over it cannot be read (UI audit 2, made by Claude, Isaiah may overrule).
+ */
+export function notesNeedBacking(sheet: Sheet, view: { x: number; y: number }, printsUnderlay: boolean): boolean {
+  const frame = sheet.notes;
+  const underlay = sheet.viewport.underlay;
+  if (!frame || !underlay || !printsUnderlay || underlay.source.kind !== "image") return false;
+  const p = underlay.placement;
+  const ux = view.x + p.xIn;
+  const uy = view.y + p.yIn;
+  return frame.xIn < ux + p.widthIn && ux < frame.xIn + frame.widthIn && frame.yIn < uy + p.heightIn && uy < frame.yIn + frame.heightIn;
+}
+
+/** Inches of white kept round the notes' words when they print on a white backing. */
+export const NOTES_BACKING_PAD_IN = 0.08;
+
+/**
+ * Prints the notes. With `backing`, a white box just big enough for the words
+ * goes under them first (`notesNeedBacking`), so they read on an aerial photo.
+ */
+export function drawNotesFrame(page: PdfPageBuilder, sheet: Sheet, backing = false): void {
   const frame: NotesFrame | null | undefined = sheet.notes;
   if (!frame || isLayerHidden(sheet.layerStates, frame.layerId)) {
     return;
@@ -121,8 +143,10 @@ export function drawNotesFrame(page: PdfPageBuilder, sheet: Sheet): void {
   const left = x + BORDER + PAD_X;
   const right = x + w - BORDER - PAD_X;
   // Schneider's "Note:" is the list's own regular face and size, not a bold title.
+  // Lay every line out first, so a backing can go under all of them.
+  const runs: { xIn: number; yIn: number; text: string }[] = [];
   let baseline = y + BORDER + 0.08 + (SANS_CAP * textPt) / 72;
-  page.textIn({ xIn: left, yIn: baseline, text: NOTES_HEADING, sizePt: textPt, font: "F1", color });
+  runs.push({ xIn: left, yIn: baseline, text: NOTES_HEADING });
   const lineIn = (textPt * pitch) / 72;
   baseline += (textPt * pitch) / 72;
   // The hanging indent: every note's words line up past the widest number.
@@ -133,15 +157,23 @@ export function drawNotesFrame(page: PdfPageBuilder, sheet: Sheet): void {
   const textX = left + widest + NUMBER_GAP_IN;
   for (const note of written) {
     const label = `${numbers.get(note.id)}.`;
-    page.textIn({ xIn: textX - NUMBER_GAP_IN - regularWidthIn(label, textPt), yIn: baseline, text: label, sizePt: textPt, font: "F1", color });
+    runs.push({ xIn: textX - NUMBER_GAP_IN - regularWidthIn(label, textPt), yIn: baseline, text: label });
     // A line break he typed stays a line break.
     const lines = note.text.trim() ? note.text.split("\n").flatMap((part) => (part.trim() ? wrapRegularText(part, right - textX, textPt) : [""])) : [];
     lines.forEach((line, index) => {
-      if (!line) return;
-      page.textIn({ xIn: textX, yIn: baseline + index * lineIn, text: line, sizePt: textPt, font: "F1", color });
+      if (line) runs.push({ xIn: textX, yIn: baseline + index * lineIn, text: line });
     });
     baseline += Math.max(1, lines.length) * lineIn;
   }
+  if (backing) {
+    const pad = NOTES_BACKING_PAD_IN;
+    const widestRun = Math.max(...runs.map((run) => run.xIn + regularWidthIn(run.text, textPt)));
+    const bottom = baseline - lineIn + (0.25 * textPt) / 72;
+    const bx = left - pad;
+    const by = y + BORDER + 0.08 - pad;
+    page.fillRgb("#ffffff").rectIn(bx, by, Math.min(widestRun, right) + pad - bx, bottom + pad - by, "f");
+  }
+  for (const run of runs) page.textIn({ ...run, sizePt: textPt, font: "F1", color });
   page.restore();
 }
 
