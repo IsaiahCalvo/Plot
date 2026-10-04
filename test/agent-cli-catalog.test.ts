@@ -61,6 +61,8 @@ const ALL = [
   "editSheetRevision", "deleteSheetRevision", "addSheetRevision", "editIssue", "setIssueSheet", "useSetRevisions",
   // One overrides store (slice 8): Reset on the page card, plot override clear.
   "resetOverride", "resetOverrides",
+  // Panel port and supply overrides (slice 11): plot panel port|supply|board, the door and ACP panels.
+  "setPanelPort", "setPanelSupply", "setPanelBoard", "addPanelBoard",
 ] as const satisfies readonly PlotAction["type"][];
 
 // A new PlotAction type that ALL lacks makes this line a type error: add the type to ALL.

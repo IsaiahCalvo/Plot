@@ -1,0 +1,127 @@
+import { overridesOf, type OverrideHost } from "../overrides.ts";
+import {
+  ALTRONIX_BOARD, ALTRONIX_LOCK, AMAG_4DBC, AMAG_4DC, AMAG_8DBC, AMAG_8DC, AMAG_AC84, AMAG_CAB3A, AMAG_CAB5, IPRO_LP1502, IPRO_MR52,
+  LSP_FPO150, LSP_FPO250, MERCURY_LP1502, MERCURY_MR52, VERKADA_AC12, VERKADA_AC41, VERKADA_AC42, VERKADA_AC43, VERKADA_AC62,
+  type Board, type PanelFamily, type Supply,
+} from "./catalog.ts";
+
+/**
+ * His hand changes to a panel (ux-architecture slice 11), kept in the one
+ * overrides store (overrides.ts) under `panel/…`:
+ * - a door's board and port: `panel/door/<ACP id>/<door id>/port` = { board: "B", port: 1 }
+ * - a supply's model: `panel/supply/<ACP id>/<LPS1>/model` = "FPO250-M8"
+ * - a board hidden: `panel/board/<ACP id>/<position>/hidden` = true
+ * - boards added: `panel/board/<ACP id>/added` = ["MR52"]
+ * The build (build.ts) reads them, so the H Sheet, its tables, the Access
+ * schedule and the door's "Lands on" all follow, and the checker runs on the result.
+ */
+
+export type PortPin = { readonly board: string; readonly port: number };
+
+export type PanelHand = {
+  /** Door id to the port he picked, oldest first (the first pin on a port keeps it). */
+  readonly ports: ReadonlyMap<string, PortPin>;
+  /** Supply stem ("LPS1", "DPS1") to the model he picked. */
+  readonly supplies: ReadonlyMap<string, string>;
+  /** Board positions he hid, by Plot's letters. */
+  readonly hidden: ReadonlySet<string>;
+  /** Boards he added, by model, after Plot's. */
+  readonly added: readonly string[];
+};
+
+const PREFIX = "panel/";
+export const panelPortKey = (acpId: string, doorId: string): string => `panel/door/${acpId}/${doorId}/port`;
+export const panelSupplyKey = (acpId: string, stem: string): string => `panel/supply/${acpId}/${stem}/model`;
+export const panelBoardKey = (acpId: string, position: string): string => `panel/board/${acpId}/${position}/hidden`;
+export const panelAddedKey = (acpId: string): string => `panel/board/${acpId}/added`;
+
+export type PanelKey =
+  | { readonly kind: "port"; readonly acpId: string; readonly doorId: string }
+  | { readonly kind: "supply"; readonly acpId: string; readonly stem: string }
+  | { readonly kind: "hidden"; readonly acpId: string; readonly position: string }
+  | { readonly kind: "added"; readonly acpId: string };
+
+/** What a `panel/…` key changes, or null when it is not one. */
+export function panelKeyOf(key: string): PanelKey | null {
+  if (!key.startsWith(PREFIX)) return null;
+  const parts = key.slice(PREFIX.length).split("/");
+  const [kind, acpId] = parts;
+  if (!acpId) return null;
+  if (kind === "door" && parts.length === 4 && parts[3] === "port" && parts[2]) return { kind: "port", acpId, doorId: parts[2] };
+  if (kind === "supply" && parts.length === 4 && parts[3] === "model" && parts[2]) return { kind: "supply", acpId, stem: parts[2] };
+  if (kind === "board" && parts.length === 4 && parts[3] === "hidden" && parts[2]) return { kind: "hidden", acpId, position: parts[2] };
+  if (kind === "board" && parts.length === 3 && parts[2] === "added") return { kind: "added", acpId };
+  return null;
+}
+
+export function isPortPin(value: unknown): value is PortPin {
+  if (typeof value !== "object" || value === null) return false;
+  const { board, port } = value as Record<string, unknown>;
+  return typeof board === "string" && /^[A-Z]{1,2}$/.test(board) && typeof port === "number" && Number.isInteger(port) && port >= 1 && port <= 64;
+}
+
+const EMPTY: PanelHand = { ports: new Map(), supplies: new Map(), hidden: new Set(), added: [] };
+const cache = new WeakMap<object, Map<string, PanelHand>>();
+
+/** Every panel's hand changes, by ACP Device id. */
+export function panelHands(host: OverrideHost): Map<string, PanelHand> {
+  const all = overridesOf(host);
+  const hit = cache.get(all);
+  if (hit) return hit;
+  type Open = { ports: [string, PortPin, string][]; supplies: Map<string, string>; hidden: Set<string>; added: string[] };
+  const open = new Map<string, Open>();
+  const of = (acpId: string): Open => {
+    let one = open.get(acpId);
+    if (!one) open.set(acpId, (one = { ports: [], supplies: new Map(), hidden: new Set(), added: [] }));
+    return one;
+  };
+  for (const [key, item] of Object.entries(all)) {
+    const at = panelKeyOf(key);
+    if (!at) continue;
+    if (at.kind === "port" && isPortPin(item.value)) of(at.acpId).ports.push([at.doorId, { board: item.value.board, port: item.value.port }, item.at]);
+    else if (at.kind === "supply" && typeof item.value === "string" && item.value.trim()) of(at.acpId).supplies.set(at.stem, item.value.trim());
+    else if (at.kind === "hidden" && item.value === true) of(at.acpId).hidden.add(at.position);
+    else if (at.kind === "added" && Array.isArray(item.value)) of(at.acpId).added.push(...item.value.filter((m): m is string => typeof m === "string" && m.trim() !== ""));
+  }
+  const out = new Map<string, PanelHand>();
+  for (const [acpId, one] of open) {
+    const ports = new Map(one.ports.sort((a, b) => a[2].localeCompare(b[2])).map(([door, pin]) => [door, pin] as const));
+    out.set(acpId, { ports, supplies: one.supplies, hidden: one.hidden, added: one.added });
+  }
+  cache.set(all, out);
+  return out;
+}
+
+export function panelHandOf(host: OverrideHost, acpId: string): PanelHand {
+  return panelHands(host).get(acpId) ?? EMPTY;
+}
+
+/** "AL-600 ULACM", "Altronix AL600ULACM" and "al600ulacm" are one model. */
+const plain = (model: string): string => model.toUpperCase().replace(/^(ALTRONIX|LIFESAFETY POWER|LIFE SAFETY POWER|LSP|AMAG|MERCURY|VERKADA|I-PRO)\s+/, "").replace(/[\s_-]/g, "");
+
+/** Every supply a panel can take by hand. */
+export const SUPPLY_CHOICES: readonly Supply[] = [ALTRONIX_LOCK, ALTRONIX_BOARD, LSP_FPO250, LSP_FPO150, AMAG_CAB3A.psu, AMAG_CAB5.psu];
+
+export function supplyByModel(model: string): Supply | null {
+  const want = plain(model);
+  return want ? SUPPLY_CHOICES.find((supply) => plain(supply.model) === want) ?? null : null;
+}
+
+/** The boards a panel of this family can take. */
+export function boardChoices(family: PanelFamily): readonly Board[] {
+  if (family === "verkada") return [VERKADA_AC12, VERKADA_AC41, VERKADA_AC42, VERKADA_AC43, VERKADA_AC62];
+  if (family === "mercury") return [MERCURY_LP1502, MERCURY_MR52];
+  if (family === "ipro") return [IPRO_LP1502, IPRO_MR52];
+  if (family === "amag") return [AMAG_4DBC, AMAG_8DBC, AMAG_4DC, AMAG_8DC, AMAG_AC84];
+  return [];
+}
+
+export function boardByModel(family: PanelFamily, model: string): Board | null {
+  const want = plain(model);
+  return want ? boardChoices(family).find((board) => plain(board.model) === want || plain(board.model).replace(/^(MC|M2150)/, "") === want) ?? null : null;
+}
+
+/** "LPS1" from "LPS1-1-01" on ACP-1-01: the part of a supply's tag that names it on its panel. */
+export function supplyStem(tag: string, suffix: string): string {
+  return tag.endsWith(`-${suffix}`) ? tag.slice(0, -suffix.length - 1) : tag;
+}

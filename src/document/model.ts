@@ -259,6 +259,7 @@ import { MountingHeightError, type JobHeights } from "./mounting-heights.ts";
 import { withWallFieldSheets } from "./wall-fields/sheets.ts";
 import { applyClosetAction, ClosetError, isClosetAction, prepareClosetLinkAction, riserInStep, type ClosetAction } from "./closet-actions.ts";
 import { applyOverrideAction, isOverrideAction, OverrideError, parseOverrides, type OverrideAction, type Overrides } from "./overrides.ts";
+import { applyPanelHandAction, isPanelHandAction, PanelHandError, type PanelHandAction } from "./panel-layout/hand-actions.ts";
 import type { RiserData } from "./closets.ts";
 import { parseRiserData } from "./closet-parse.ts";
 import { syncContentsToSetting, syncSettingToContents } from "./closet-network.ts";
@@ -669,7 +670,8 @@ export type PlotAction =
   | SheetAction
   | ManageAction
   | ClosetAction
-  | OverrideAction;
+  | OverrideAction
+  | PanelHandAction;
 
 export class PlotDocumentError extends Error {
   readonly name = "PlotDocumentError";
@@ -1752,7 +1754,7 @@ function runsInStep(before: PlotDocument, after: PlotDocument): PlotDocument {
 
 /** Section G lays itself out again when the closets' Devices, cables or settings may have changed (wall-fields/sheets.ts). */
 function wallsInStep(before: PlotDocument, after: PlotDocument): PlotDocument {
-  if (after === before || (after.devices === before.devices && after.typicals === before.typicals && after.sections === before.sections && after.closets === before.closets && after.closetFloorRules === before.closetFloorRules && after.closetSettings === before.closetSettings && after.riser === before.riser && after.cableTypes === before.cableTypes && after.equipment === before.equipment)) return after;
+  if (after === before || (after.devices === before.devices && after.typicals === before.typicals && after.sections === before.sections && after.closets === before.closets && after.closetFloorRules === before.closetFloorRules && after.closetSettings === before.closetSettings && after.riser === before.riser && after.cableTypes === before.cableTypes && after.equipment === before.equipment && after.overrides === before.overrides)) return after;
   const sections = withWallFieldSheets(after);
   return sections === after.sections ? after : { ...after, sections: sections as PlotDocument["sections"] };
 }
@@ -1776,7 +1778,7 @@ function risersInStep(before: PlotDocument, input: PlotDocument): PlotDocument {
  * (set-schedules/sheets.ts).
  */
 function setSchedulesInStep(before: PlotDocument, after: PlotDocument): PlotDocument {
-  if (after === before || (after.devices === before.devices && after.typicals === before.typicals && after.cableTypes === before.cableTypes && after.stencil === before.stencil && after.sections === before.sections && after.cableRuns === before.cableRuns && after.equipment === before.equipment)) return after;
+  if (after === before || (after.devices === before.devices && after.typicals === before.typicals && after.cableTypes === before.cableTypes && after.stencil === before.stencil && after.sections === before.sections && after.cableRuns === before.cableRuns && after.equipment === before.equipment && after.overrides === before.overrides)) return after;
   const sections = withSetScheduleSheets(after);
   return sections === after.sections ? after : { ...after, sections: sections as PlotDocument["sections"] };
 }
@@ -1832,7 +1834,7 @@ function linksInStep(before: PlotDocument, after: PlotDocument): PlotDocument {
 
 /** The detail Sheets lay themselves out again whenever what they show may have changed (detail-sheets.ts). */
 function detailsInStep(before: PlotDocument, after: PlotDocument): PlotDocument {
-  if (after === before || (after.devices === before.devices && after.typicals === before.typicals && after.sections === before.sections)) return after;
+  if (after === before || (after.devices === before.devices && after.typicals === before.typicals && after.sections === before.sections && after.overrides === before.overrides)) return after;
   const sections = withDetailSheets(after);
   return sections === after.sections ? after : { ...after, sections: sections as PlotDocument["sections"] };
 }
@@ -1970,6 +1972,14 @@ function applyActionCore(input: {
       return { ...applyOverrideAction(document, action), project: { ...document.project, updatedAt: nowIso(input.now) } };
     } catch (error) {
       throw new PlotDocumentError(error instanceof OverrideError ? error.message : "Plot can't reset that change");
+    }
+  }
+  if (isPanelHandAction(action)) {
+    try {
+      const changed = applyPanelHandAction(document, action);
+      return changed === document ? document : { ...changed, project: { ...document.project, updatedAt: nowIso(input.now) } };
+    } catch (error) {
+      throw new PlotDocumentError(error instanceof PanelHandError ? error.message : "Plot can't make that panel change");
     }
   }
   if (isTypicalAction(action)) {

@@ -3,6 +3,7 @@ import { isTraceMode, TRACE_STROKE } from "../sheet/draw-ui.ts";
 import { derivedRooms } from "../sheet/derived-rooms.ts";
 import { alignButtonsHtml } from "../sheet/edit-bar.ts";
 import { layerSelectHtml } from "../sheet/layer-move.ts";
+import { panelHandSelectAction } from "../sheet/panel-hand-fields.ts";
 import { projectSymbolSizeIn, projectTagPt, type PlotAction, type PlotDocument } from "../document/model.ts";
 import type { Sheet } from "../document/sheet.ts";
 import { allSheets, drawingSizeLabel, scaleHint, titleBlockScaleLabel } from "../document/sheet.ts";
@@ -824,6 +825,9 @@ function onSelectChange(field: HTMLSelectElement, send: (action: PlotAction, don
   } else if (field.dataset.ppPaper !== undefined) {
     const small = field.value === "ansiB";
     send({ type: "setPrintPaper", paper: small ? "ansiB" : "archD" }, small ? "The set prints on 11x17" : "The set prints on Arch D");
+  } else if (field.dataset.panelHand !== undefined) {
+    const edit = panelHandSelectAction(field);
+    if (edit) send(edit.action, edit.done);
   } else if (field.dataset.tbpOwnSite !== undefined) {
     const edit = ownSiteSelectAction(field);
     if (edit) send(edit.action, edit.done);
