@@ -11,6 +11,9 @@ import { lensWall } from "../gear-model/lens-head.ts";
 import { deviceTypical, typicalCamera } from "../view-cone-resolve.ts";
 import { schoolHeads } from "../gear-model/school-heads.ts";
 import { pagingHeadFor, type LandHost } from "../land-all.ts";
+import type { OverrideHost } from "../overrides.ts";
+import { closetEdits, type GearProp, type SlotEdit, type WallOffset } from "./gear-overrides.ts";
+import { addedItems, editBox, type PlotPick } from "./gear-edit.ts";
 
 /**
  * What one closet needs, from the Devices homed to it: the access
@@ -34,6 +37,13 @@ export type GearItem = Equipment & {
   /** The Section H panel it belongs to; null for a stand-in with no ACP yet. Absent: not access gear. */
   readonly panelTag?: string | null;
   readonly lands: readonly Landing[];
+  /** His changes on this box (gear-overrides.ts), and what Plot picked before them. */
+  readonly hand?: readonly GearProp[];
+  readonly plot?: PlotPick;
+  /** Inches he moved it on the plywood: right and down. */
+  readonly offset?: WallOffset;
+  /** A box he added from the catalog. */
+  readonly added?: true;
 };
 
 export type ClosetGear = {
@@ -47,6 +57,8 @@ export type ClosetGear = {
   readonly warnings: readonly string[];
   /** Speakers homed here on no amplifier channel (a zone past the AMP's channels): the Terminations table says so. */
   readonly noChannel?: readonly { readonly deviceId: string; readonly tag: string }[];
+  /** Plot's boxes he hid: drawn nowhere, listed so he can show them again. */
+  readonly hidden?: readonly GearItem[];
 };
 
 const DOOR = /^L(W|\d)?$/;
@@ -130,19 +142,27 @@ export function closetGear(host: WallFieldHost, closet: Closet, closetCount: num
   const lens = lensPanel ? null : lensWall(host, all);
   if (lens?.closetKey === closet.key) for (const box of lens.boxes) wall.push(item(box.equipment, `lens:${box.tag}`, box.tag, false, [...box.lands], box.deviceId));
   if (alarm.length > 0) wall.push(item(GEAR.BP52!, "alarm", `AP-${closet.floor}-01`, false, unique(alarm).map((d, n) => ({ deviceId: d.id, tag: d.name, code: "D3", at: `Zone ${n + 1}` }))));
+  // His changes to single boxes (gear-overrides.ts), before the drops are counted: a box he hid needs none.
+  const edits = closetEdits(host as OverrideHost, closet.key);
+  const hidden: GearItem[] = [];
+  if (edits.size > 0) {
+    const kept = applyEdits(wall, edits, hidden, true);
+    wall.length = 0;
+    wall.push(...kept, ...addedItems(edits, new Set(kept.map((g) => g.tag)), false));
+  }
   // Network: the drops, and the gear's own.
   const own = wall.filter((g) => g.drops).map((g) => ({ tag: g.tag, ...(g.deviceId ? { deviceId: g.deviceId } : {}) }));
   if (nvr) own.push({ tag: "NVR-1" });
   // Switch equipment in this closet that is no Switch Device (Land all's "SW-MDF") names the rack's switch, so G02 and the Patching Schedule agree.
   const switchNames = (host.equipment ?? []).filter((e) => e.kind === "switch" && e.closetId === closet.key && !e.deviceId && !e.typed && e.name.trim()).map((e) => e.name.trim());
-  const net = rackFor({ closet, cat6, cat6a, own, switches, switchNames, nvr, fiber: fiber || closetCount > 1, byOthers: closet.setting.network === "others", choice: closet.setting.rack ?? "auto", switchMaker: closet.setting.switchMaker ?? "aruba" });
+  const net = rackFor({ closet, cat6, cat6a, own, switches, switchNames, nvr, fiber: fiber || closetCount > 1, byOthers: closet.setting.network === "others", choice: closet.setting.rack ?? "auto", switchMaker: closet.setting.switchMaker ?? "aruba", edits, hidden, taken: new Set(wall.map((g) => g.tag)) });
   if (net?.warning) warnings.push(net.warning);
-  if (net) wall.unshift(...(net.onWall ? [net.frame] : []));
+  if (net?.onWall) wall.unshift(net.frame);
   if (closet.implicit) warnings.unshift("No ACP or switch is on the plan, so Plot made one closet for the whole job. Put one in the closet's room to name it.");
   if (net && switches.length > 0 && switches.length < net.items.filter((i) => i.kind === "networkSwitch").length) warnings.push(`The drops need more switches than the ${switches.length} on the plan.`);
   if (lens) lensRuns(host, closet, lens, runs);
   const noChannel = speakerPlan.noChannel.map((d) => ({ deviceId: d.id, tag: d.name }));
-  const out = { closet, wall, rack: net, ...(noChannel.length ? { noChannel } : {}), runs: [...runs].map(([code, count]) => ({ code, count })).filter((r) => r.count > 0).sort((a, b) => a.code.localeCompare(b.code)), warnings };
+  const out = { closet, wall, rack: net, ...(noChannel.length ? { noChannel } : {}), ...(hidden.length ? { hidden } : {}), runs: [...runs].map(([code, count]) => ({ code, count })).filter((r) => r.count > 0).sort((a, b) => a.code.localeCompare(b.code)), warnings };
   const { total } = currentRows(out);
   // NEC 210.19/210.20: a continuous load on a 20 A circuit stays at 80%, 16 A.
   if (total > 16) warnings.push(`${closet.name} draws ${total.toFixed(2)} A at 120 VAC. Ask the electrician for ${Math.ceil(total / 16)} dedicated 20 A circuits, 16 A each at most.`);
@@ -166,6 +186,17 @@ function lensRuns(host: WallFieldHost, closet: Closet, lens: NonNullable<ReturnT
     if (!landed.has(device.id)) continue;
     for (const run of homeRunsOf(host, device)) if (lensCode(run.code)) runs.set(run.code, (runs.get(run.code) ?? 0) + run.count);
   }
+}
+
+/** Plot's boxes with his changes; the ones he hid go to `hidden`. */
+export function applyEdits(items: readonly GearItem[], edits: ReadonlyMap<string, SlotEdit>, hidden: GearItem[], onWall: boolean): GearItem[] {
+  const out: GearItem[] = [];
+  for (const g of items) {
+    const done = editBox(g, edits.get(g.key), onWall);
+    if (done.item) out.push(done.item);
+    if (done.hidden) hidden.push(done.hidden);
+  }
+  return out;
 }
 
 function unique(list: readonly Device[]): Device[] {
