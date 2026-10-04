@@ -59,6 +59,20 @@ export function pasteGridActions(view: GridView, plan: GridPastePlan): GridEditA
 }
 
 /**
+ * The status line after a paste that fell partly on Plot's own cells
+ * (tables.md rule 4): "Pasted 10 cells. 2 were Plot's own values and stayed."
+ * Null when every pasted cell took the paste.
+ */
+export function pastedWords(plan: GridPastePlan): string | null {
+  const kept = plan.kept ?? 0;
+  if (kept === 0) return null;
+  const cells = plan.edits.length + plan.renames.length;
+  const stayed = `${kept === 1 ? "was Plot's own value" : "were Plot's own values"} and stayed.`;
+  if (cells === 0) return `Nothing pasted. ${kept} cell${kept === 1 ? "" : "s"} ${stayed}`;
+  return `Pasted ${cells} cell${cells === 1 ? "" : "s"}. ${kept} ${stayed}`;
+}
+
+/**
  * Undo and redo restore the Devices, not the view: an open Schedule stays
  * open, because opening one is not a step in the history.
  */

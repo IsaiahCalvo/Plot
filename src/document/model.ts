@@ -269,6 +269,7 @@ import { numberSections } from "./recipes/reconcile.ts";
 import { stampPageKeys } from "./recipes/stamp.ts";
 import { followAnchors } from "./recipes/anchors.ts";
 import { isSetScheduleKind, type SetScheduleKind } from "./set-schedules/index.ts";
+import { markTableCopiedOn } from "./tables/excel.ts";
 import { isSetScheduleSheet, setSchedulesOnSheets, withSetScheduleSheets } from "./set-schedules/sheets.ts";
 
 export const PLOT_KIND = "plot.plt" as const;
@@ -2628,9 +2629,9 @@ function applyActionCore(input: {
       if (!isOpenScheduleKind(action.kind)) {
         throw new PlotDocumentError("Export a Camera Schedule, Door Schedule, or Patching Schedule");
       }
-      // A schedule read off the model keeps no Excel copy: Excel cannot change it.
+      // A table read off the model keeps the white cells it wrote, the base for its import (tables/excel.ts).
       if (isReadOnlyScheduleKind(action.kind)) {
-        return document;
+        return { ...document, scheduleCopies: markTableCopiedOn(document, action.kind, autoRoomsFor(document, action.rooms)) };
       }
       if (action.kind === "patching") {
         return {

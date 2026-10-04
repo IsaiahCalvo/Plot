@@ -569,8 +569,12 @@ export function linkScheduleRow(deviceId: string | null): void {
   }
 }
 
+/** Grids in split view panes (mountPaneGrid), beside the strip's `live`. */
+const paneGrids = new Set<Live>();
+
 function focusSink(): void {
-  const state = live;
+  // The grid the engine has picked takes the keys: the strip's or a pane's.
+  const state = live && jspreadsheet.current === live.sheet ? live : ([...paneGrids].find((grid) => jspreadsheet.current === grid.sheet) ?? live);
   if (!state || !state.host.isConnected || state.sink === window.document.activeElement) {
     return;
   }
@@ -711,6 +715,7 @@ export function mountPaneGrid(input: { slot: HTMLElement; document: PlotDocument
   bindGridKeysClass();
   const view = gridViewOf(input.document, input.kind);
   const state = create({ document: input.document, kind: input.kind, view, handlers: input.handlers });
+  paneGrids.add(state);
   input.slot.replaceChildren(state.host);
   sync(state, view);
   link(state, selectedDeviceIds(input.document.selection)[0] ?? null);
@@ -734,6 +739,7 @@ export function mountPaneGrid(input: { slot: HTMLElement; document: PlotDocument
       link(state, selectedDeviceIds(document.selection)[0] ?? null);
     },
     destroy() {
+      paneGrids.delete(state);
       if (jspreadsheet.current === state.sheet) jspreadsheet.current = null;
       jspreadsheet.destroy(state.host as unknown as jspreadsheet.JspreadsheetInstanceElement, false);
       state.host.remove();
