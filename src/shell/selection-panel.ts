@@ -17,7 +17,7 @@ import { revisionFieldEdit } from "./revisions-panel.ts";
 import { readFieldLength } from "../document/field-math.ts";
 import { sheetScale } from "../document/wall-scene.ts";
 import { icon } from "./icons.ts";
-import { tileWords } from "../sheet/stencil.ts";
+import { blockLabel, tileWords } from "../sheet/stencil.ts";
 import { createSlot, type Slot } from "./store.ts";
 import { dimensionBodyHtml, installDimensionPanel, nextDimensionHtml, rememberDimensionSheet } from "./dimension-panel.ts";
 import { wallPanelBody, wallToolBody } from "../sheet/wall-panel.ts";
@@ -259,10 +259,10 @@ function deviceBody(document: PlotDocument, deviceId: string): string {
   const blockValue = typed
     ? selectBox(
         `data-pp-block data-device-id="${esc(device.id)}"`,
-        siblings.map((item) => ({ value: item.name, label: `${tileWords(document, item).name} (${item.name})`, on: item.id === block?.id })),
+        siblings.map((item) => ({ value: item.name, label: blockLabel(document, item), on: item.id === block?.id })),
         "Block",
       )
-    : stat(block ? `${tileWords(document, block).name} (${block.name})` : "None", "The Block this Device came from");
+    : stat(block ? blockLabel(document, block) : "None", "The Block this Device came from");
   const who = `data-device-id="${esc(device.id)}"`;
   const selectionRows = `
     ${row("Tag", `<span class="pp-static pp-strong num" title="The tag is the Device's identity. Plot numbers it.">${esc(device.name)}</span>`)}

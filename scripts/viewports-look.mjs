@@ -44,7 +44,9 @@ try {
   await openSheetTab(page, "B1");
   await wait(800);
   await shot("1-b01");
-  // Add a view: the command line, then a box around the MDF (ACP-1-01 and SW-1-01 by 30, 17.6).
+  // Add a view: the command line, then a box around SW-1-01 wherever the sample puts it. A fixed box
+  // (28.6, 16.6 to 32.2, 19.0) missed it after the 11x17 change, so the drag found only the main view's
+  // mark, off screen, and moved nothing (UI audit 4).
   await page.keyboard.press("Control+k");
   await wait(200);
   await page.keyboard.type("viewport");
@@ -52,8 +54,11 @@ try {
   await page.keyboard.press("Enter");
   await wait(400);
   const at = await mainMapper();
-  const a = at(28.6, 16.6);
-  const b = at(32.2, 19.0);
+  // The seed the site opens with: nothing is saved before the first edit.
+  const seed = await page.evaluate(async () => (await fetch("seed/sample-school.json")).json());
+  const sw0 = seed.devices.find((x) => x.name === "SW-1-01").placement;
+  const a = at(sw0.xIn - 1.2, sw0.yIn - 0.8);
+  const b = at(sw0.xIn + 1.6, sw0.yIn + 1.2);
   await page.mouse.move(a.x, a.y);
   await page.mouse.down();
   await page.mouse.move(b.x, b.y, { steps: 8 });
@@ -82,7 +87,8 @@ try {
   await shot("4-inside-view");
   // Drag SW-1-01 inside the view.
   const before = await deviceAt("SW-1-01");
-  const sw = page.locator('[data-viewport] [data-device-id]').filter({ hasText: "SW-1-01" }).first();
+  // The mark that shows inside the view: the one on screen.
+  const sw = page.locator("[data-viewport] [data-device-id]").filter({ hasText: "SW-1-01" }).last();
   const swBox = (await sw.count()) ? await sw.boundingBox() : null;
   say("SW-1-01 before:", before, "mark box:", JSON.stringify(swBox));
   if (swBox) {

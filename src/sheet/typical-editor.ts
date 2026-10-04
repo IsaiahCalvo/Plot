@@ -4,7 +4,7 @@ import { typicalCode, typicalHeading, TYPICAL_KIND_INFO, type Typical } from "..
 import { icon } from "../shell/icons.ts";
 import { landingParts, wiringWarnings } from "../document/typical-wiring-check.ts";
 import { cableDatalistHtml, CABLE_HELP, CABLE_HINT } from "./typical-fields.ts";
-import { tileWords } from "./stencil.ts";
+import { blockLabel, tileWords } from "./stencil.ts";
 import { typicalMovesHtml } from "./mounting-heights-pane.ts";
 
 /**
@@ -95,10 +95,10 @@ function wiringHtml(typical: Typical, edit: boolean): string {
 function blocksHtml(document: PlotDocument, typical: Typical, edit: boolean): string {
   const giving = document.stencil.blocks.filter((block) => block.defaultTypicalId === typical.id);
   const chips = giving.map((block) =>
-    `<span class="ty-chip">${esc(`${tileWords(document, block).name} (${block.name})`)}<button type="button" class="p-btn is-icon is-small" data-ty-block-clear="${esc(block.id)}" aria-label="${esc(`Stop giving ${typicalCode(typical)} to new ${block.name} Devices`)}" ${edit ? "" : "disabled"}>${icon("x", 12)}</button></span>`,
+    `<span class="ty-chip">${esc(blockLabel(document, block))}<button type="button" class="p-btn is-icon is-small" data-ty-block-clear="${esc(block.id)}" aria-label="${esc(`Stop giving ${typicalCode(typical)} to new ${block.name} Devices`)}" ${edit ? "" : "disabled"}>${icon("x", 12)}</button></span>`,
   ).join("");
   const others = document.stencil.blocks.filter((block) => block.defaultTypicalId !== typical.id && block.categoryId !== "furniture");
-  const options = [`<option value="">Give to a Block…</option>`, ...others.map((block) => `<option value="${esc(block.id)}">${esc(`${tileWords(document, block).name} (${block.name})`)}</option>`)].join("");
+  const options = [`<option value="">Give to a Block…</option>`, ...others.map((block) => `<option value="${esc(block.id)}">${esc(blockLabel(document, block))}</option>`)].join("");
   const picker = `<span class="pp-select"><select data-ty-block-give aria-label="Make this the default Typical of a Block" ${edit ? "" : "disabled"}>${options}</select><svg class="pp-caret" viewBox="0 0 12 12" aria-hidden="true"><path d="m3 4.5 3 3 3-3"/></svg></span>`;
   return row("Blocks", `<div class="ty-chips">${chips}${picker}</div>`, "data-tall");
 }
