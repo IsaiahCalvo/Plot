@@ -3,6 +3,7 @@ import { isPatchingSheet } from "./patching.ts";
 import { isRiserSheet } from "./riser/riser-sheets.ts";
 import { isSetScheduleSheet } from "./set-schedules/sheets.ts";
 import { drawingNumber, type Sheet } from "./sheet.ts";
+import { handWorkOf, plainPage, type HandWork } from "./recipes/generated.ts";
 
 /**
  * Never drop his notes with a page (BUILD-PLAN slice 1). A Sheet Plot draws
@@ -18,20 +19,12 @@ export function isGeneratedSheet(sheet: Sheet): boolean {
   return sheet.kind === "detail" || isRiserSheet(sheet) || isSetScheduleSheet(sheet) || isPatchingSheet(sheet);
 }
 
-export type HandWork = "notes" | "title";
+// What he put on a Sheet: a typed title is one that differs from the title Plot wrote (recipes/generated.ts).
+export { handWorkOf, type HandWork } from "./recipes/generated.ts";
 
-/** What he put on a Sheet himself: drawn or written work, else a title he typed; null when nothing. */
-export function handWorkOf(sheet: Sheet): HandWork | null {
-  if (sheet.shapes.length > 0 || sheet.markers.length > 0 || sheet.notes !== null) return "notes";
-  if ((sheet.pathways?.length ?? 0) > 0 || sheet.views.length > 0 || (sheet.enlargedPlans?.length ?? 0) > 0) return "notes";
-  // Plot writes the Sheet's name into its title; a title that differs is one he typed (detail-sheets.ts makeDetailSheet).
-  if (sheet.titleBlock.drawingTitle.trim() !== sheet.name.trim()) return "title";
-  return null;
-}
-
-/** The plain Sheet his work stays on: what Add Sheet makes, with his Shapes, Notes, Markers and title block. */
-function plainSheet(sheet: Sheet, id: string): Sheet {
-  return { ...sheet, id, kind: "plan", sheetTable: null };
+/** "G|wall:<closet id>": a page's mark, so a page that moved to a new number is not taken for a dropped one. */
+function markOf(letter: string, sheet: Sheet): string | null {
+  return sheet.generated ? `${letter}|${sheet.generated.recipe}|${sheet.generated.key}` : null;
 }
 
 function numberOf(id: string): number {
@@ -47,13 +40,16 @@ function numberOf(id: string): number {
 export function keepHandWork(before: PlotDocument, after: PlotDocument, spare: ReadonlySet<string> = new Set()): PlotDocument {
   if (before === after || before.sections === after.sections) return after;
   const left = new Set(after.sections.flatMap((section) => section.sheets.map((sheet) => sheet.id)));
+  const marks = new Set(after.sections.flatMap((section) => section.sheets.map((sheet) => markOf(section.letter, sheet)).filter(Boolean)));
   let sections = after.sections;
   for (const section of before.sections) {
     for (const sheet of section.sheets) {
       if (left.has(sheet.id) || spare.has(sheet.id) || !isGeneratedSheet(sheet) || !handWorkOf(sheet)) continue;
+      // A page that only moved to a new number (its key still drawn) is not dropped.
+      if (marks.has(markOf(section.letter, sheet))) continue;
       // Its id is free: a Sheet is dropped only when no Sheet in `after` has its id.
       const id = sheet.id;
-      const kept = plainSheet(sheet, id);
+      const kept = plainPage(sheet, id);
       left.add(id);
       const has = sections.some((one) => one.letter === section.letter);
       sections = has

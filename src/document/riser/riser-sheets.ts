@@ -7,6 +7,8 @@ import { unitsFor } from "./riser-geom.ts";
 import type { RiserItem } from "./riser-items.ts";
 import { buildRiserModel, wantsRiser, type RiserHost, type RiserModel } from "./riser-model.ts";
 import { riserPages, type RiserPage } from "./riser-pages.ts";
+import { refreshPage, type PageWant } from "../recipes/generated.ts";
+import { reconcilePages } from "../recipes/reconcile.ts";
 
 /**
  * Section C's riser Sheets lay themselves out from the job (riser decisions
@@ -33,24 +35,15 @@ export function riserLayout(host: RiserHost): { model: RiserModel; pages: RiserP
   return { model, pages: wantsRiser(host) ? riserPages(model, unitsFor(VIEW.w, VIEW.h)) : [] };
 }
 
-function riserIds(section: SectionLike | undefined, count: number): string[] {
-  const taken = new Set((section?.sheets ?? []).filter((sheet) => !isRiserSheet(sheet)).map((sheet) => drawingNumber(sheet.id)));
-  const ids: string[] = [];
-  for (let n = 1; ids.length < count; n += 1) {
-    const id = `${RISER_SECTION}${n}`;
-    if (!taken.has(drawingNumber(id))) ids.push(id);
-  }
-  return ids;
+/** The riser's pages by what they show: "riser:1" is its first page. */
+export function riserWants(host: RiserHost): PageWant[] {
+  return riserLayout(host).pages.map((page, index) => ({ recipe: "riser", key: `riser:${index + 1}`, title: page.title }));
 }
 
-function makeRiserSheet(id: string, title: string, projectName: string, existing?: Sheet, titleFrom?: TitleBlock): Sheet {
-  if (existing) {
-    // A title Plot wrote follows the riser; one he typed stays.
-    const ours = /Riser( \d+ of \d+)?$/.test(existing.titleBlock.drawingTitle) || existing.titleBlock.drawingTitle === existing.name;
-    return ours && (existing.name !== title || existing.titleBlock.drawingTitle !== title)
-      ? { ...existing, name: title, titleBlock: { ...existing.titleBlock, drawingTitle: title } }
-      : existing;
-  }
+/** A title Plot wrote on a riser Sheet before pages carried their mark. */
+const legacyTitle = (title: string): boolean => /Riser( \d+ of \d+)?$/.test(title);
+
+function makeRiserSheet(id: string, title: string, projectName: string, titleFrom?: TitleBlock): Sheet {
   return {
     id,
     name: title,
@@ -71,18 +64,18 @@ function makeRiserSheet(id: string, title: string, projectName: string, existing
 
 /** The Sections with Section C's riser Sheets rebuilt; the same array when nothing changed. */
 export function withRiserSheets<S extends SectionLike>(host: Omit<RiserSheetHost, "sections"> & { readonly sections: readonly S[] }): readonly S[] {
-  const { pages } = riserLayout(host as unknown as RiserHost);
+  const wants = riserWants(host as unknown as RiserHost);
   const section = host.sections.find((item) => item.letter === RISER_SECTION);
   if (!section) return host.sections;
-  const old = section.sheets.filter(isRiserSheet);
-  if (pages.length === 0 && old.length === 0) return host.sections;
-  const ids = riserIds(section, pages.length);
-  const byId = new Map(old.map((sheet) => [sheet.id, sheet]));
+  if (wants.length === 0 && !section.sheets.some(isRiserSheet)) return host.sections;
   const titleFrom = titleSourceSheet(host)?.titleBlock;
-  const made = ids.map((id, index) => makeRiserSheet(id, pages[index]!.title, host.project.name, byId.get(id), titleFrom));
-  if (made.length === old.length && made.every((sheet, index) => sheet === old[index])) return host.sections;
-  const plain = section.sheets.filter((sheet) => !isRiserSheet(sheet));
-  return host.sections.map((item) => (item === section ? ({ ...item, sheets: [...made, ...plain] } as S) : item));
+  const sheets = reconcilePages(section, {
+    wants,
+    owns: isRiserSheet,
+    make: (want, id, existing) => (existing ? refreshPage(existing, id, want, legacyTitle) : { ...makeRiserSheet(id, want.title, host.project.name, titleFrom), generated: want }),
+  });
+  if (!sheets) return host.sections;
+  return host.sections.map((item) => (item === section ? ({ ...item, sheets } as S) : item));
 }
 
 /** Which page a riser Sheet shows, by its place among Section C's riser Sheets. */

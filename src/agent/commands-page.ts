@@ -19,6 +19,7 @@ import { findSheetRef } from "./refs.ts";
 import { read, type Command, type Ctx } from "./command-types.ts";
 import { pdfPageToPng } from "./render.ts";
 import { pageItems } from "./page-items.ts";
+import { typedTitle } from "../document/recipes/generated.ts";
 
 /**
  * Pages for agents (BUILD-PLAN slice 9): every page with what makes it and
@@ -33,7 +34,7 @@ export type PageKind = {
   readonly kind: string;
   /** The recipe Plot draws it with; null for a page he draws himself. */
   readonly recipe: string | null;
-  /** What the page shows, for a generated page: "riser:1", "wall:<closet id>", "panelType:A". */
+  /** What the page shows, for a generated page: "riser:1", "wall:<closet id>", "panelType:<ACP device id>". */
   readonly key: string | null;
 };
 
@@ -47,6 +48,8 @@ export function pageKind(document: PlotDocument, sheet: Sheet): PageKind {
   const letter = sectionOf(document, sheet);
   if (isFrontSheet(sheet)) return made(sheet.kind, sheet.kind);
   if (sheet.kind === "cover" || sheet.kind === "legend" || sheet.kind === "drawingList") return { kind: sheet.kind, recipe: null, key: null };
+  // A page Plot draws carries its recipe and key (slice 7); the rest works them out from its place.
+  if (sheet.generated) return made(sheet.generated.recipe, sheet.generated.key);
   if (isRiserSheet(sheet)) return made("riser", `riser:${riserPageIndex(document, sheet) + 1}`);
   if (isPatchingSheet(sheet)) return made("patching", `patching:${(patchingSheetIndex(sheet.id) ?? 0) + 1}`);
   if (isSetScheduleSheet(sheet)) return made("schedule", `schedule:${setScheduleKindOfSheet(sheet)}:${setSchedulePageOf(document.sections, sheet) + 1}`);
@@ -59,7 +62,7 @@ export function pageKind(document: PlotDocument, sheet: Sheet): PageKind {
   if (isDetailSheet(sheet) && letter === PANEL_SECTION) {
     const index = (document.sections.find((section) => section.letter === letter)?.sheets ?? []).filter(isDetailSheet).findIndex((one) => one.id === sheet.id);
     const page = panelLayoutPages(document, (id) => typicalSheetOf(document, id))[index];
-    if (page?.kind === "type") return made("panelType", `panelType:${page.type.letter}`);
+    if (page?.kind === "type") return made("panelType", `panelType:${page.type.builds[0]?.panel.device.id ?? page.type.letter}`);
     return made("boardSchedule", `boardSchedule:${page ? page.index + 1 : index + 1}`);
   }
   if (isDetailSheet(sheet)) {
@@ -107,7 +110,8 @@ export function handWork(document: PlotDocument, sheet: Sheet, kind: PageKind): 
   out.push(...count(sheet.shapes.length, "Shape"), ...count(sheet.notes?.notes.length ?? 0, "Note"), ...count(sheet.markers.length, "Marker"));
   const ours = plotTitles(document, sheet, kind).filter(Boolean);
   const title = sheet.titleBlock.drawingTitle || sheet.name;
-  if (ours.length && !ours.some((base) => title.startsWith(base))) out.push("typed title");
+  const typed = sheet.generated ? typedTitle(sheet) : ours.length > 0 && !ours.some((base) => title.startsWith(base));
+  if (typed) out.push("typed title");
   return out;
 }
 

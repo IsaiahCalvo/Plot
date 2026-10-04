@@ -1,4 +1,6 @@
-import { detailIds, makeDetailSheet, sameSheet, takenNumbers } from "../detail-sheets.ts";
+import { makeDetailSheet } from "../detail-sheets.ts";
+import { refreshPage, type PageWant } from "../recipes/generated.ts";
+import { reconcilePages } from "../recipes/reconcile.ts";
 import { titleSourceSheet, type Sheet } from "../sheet.ts";
 import { wallFieldPlan, wallFieldSet, type WallColumn } from "./columns.ts";
 import type { WallFieldHost } from "./closets.ts";
@@ -72,29 +74,39 @@ function hasSchedule(host: WallFieldHost): boolean {
   return wallFieldPlan(host).gear.some((g) => g.wall.some((i) => i.panelTag !== undefined || i.kind === "alarmPanel" || i.kind === "lensHead"));
 }
 
-/** G Sheets in drawing-number order, so a wall Sheet added after the schedules still prints by its number. */
-function byNumber(sheets: readonly Sheet[]): Sheet[] {
-  const n = (sheet: Sheet) => Number(/\d+/.exec(sheet.id)?.[0] ?? 0);
-  return [...sheets].sort((a, b) => n(a) - n(b));
+/** A title Plot wrote on a G Sheet before pages carried their mark. */
+const legacyTitle = (title: string): boolean => title === ENCLOSURE_TITLE || title.startsWith(WALL_FIELD_TITLE);
+
+/** Section G's pages by what they show: the Enclosure Schedule, then one page per closet ("wall:<closet id>"). */
+export function wallFieldWants(host: Omit<WallFieldHost, "sections"> & { readonly sections: readonly SectionLike[] }): PageWant[] {
+  const groups = wallPageGroups(wallFieldPlan(host).entries);
+  const withSchedule = hasSchedule(host) && groups.length > 0;
+  const count = groups.length + (withSchedule ? 1 : 0);
+  const seen = new Map<string, number>();
+  const walls = groups.map((group, index): PageWant => {
+    const closet = group[0]!.id.slice(0, group[0]!.id.lastIndexOf(":"));
+    const n = (seen.get(closet) ?? 0) + 1;
+    seen.set(closet, n);
+    return { recipe: "wallLayout", key: `wall:${closet}${n > 1 ? `#${n}` : ""}`, title: title(index + (withSchedule ? 1 : 0), count, withSchedule) };
+  });
+  return withSchedule ? [{ recipe: "enclosureSchedule", key: "enclosure", title: ENCLOSURE_TITLE }, ...walls] : walls;
 }
 
 export function withWallFieldSheets<S extends SectionLike>(host: Omit<WallFieldHost, "sections"> & { readonly sections: readonly S[]; readonly project: { readonly name: string } }): readonly S[] {
-  const schedule = hasSchedule(host);
-  const walls = wallPageGroups(wallFieldPlan(host).entries).length;
-  const count = walls + (schedule && walls > 0 ? 1 : 0);
+  const wants = wallFieldWants(host);
   let changed = false;
   const sections = host.sections.map((section): S => {
     if (section.letter !== WALL_FIELD_SECTION) return section;
-    const old = section.sheets.filter(isWallFieldSheet);
-    if (count === 0 && old.length === 0) return section;
-    const plain = section.sheets.filter((sheet) => !isWallFieldSheet(sheet));
-    const ids = detailIds(section.letter, count, takenNumbers(section));
-    const byId = new Map(old.map((sheet) => [sheet.id, sheet]));
+    if (wants.length === 0 && !section.sheets.some(isWallFieldSheet)) return section;
     const titleFrom = titleSourceSheet(host as unknown as Parameters<typeof titleSourceSheet>[0])?.titleBlock;
-    const made = ids.map((id, index) => makeDetailSheet(id, title(index, count, schedule && walls > 0), host.project.name, byId.get(id), titleFrom));
-    if (made.length === old.length && made.every((sheet, index) => sameSheet(sheet, old[index]!))) return section;
+    const sheets = reconcilePages(section, {
+      wants,
+      owns: isWallFieldSheet,
+      make: (want, id, existing) => (existing ? refreshPage(existing, id, want, legacyTitle) : { ...makeDetailSheet(id, want.title, host.project.name, titleFrom), generated: want }),
+    });
+    if (!sheets) return section;
     changed = true;
-    return { ...section, title: count ? section.title || WALL_FIELD_TITLE : section.title === WALL_FIELD_TITLE ? "" : section.title, sheets: byNumber([...plain, ...made.map((sheet, index) => (old[index] && sameSheet(sheet, old[index]!) ? old[index]! : sheet))]) } as unknown as S;
+    return { ...section, title: wants.length ? section.title || WALL_FIELD_TITLE : section.title === WALL_FIELD_TITLE ? "" : section.title, sheets } as unknown as S;
   });
   return changed ? sections : host.sections;
 }
