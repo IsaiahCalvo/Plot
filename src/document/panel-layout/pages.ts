@@ -161,5 +161,5 @@ export function panelPageDrawing(job: PanelJob, page: PanelPage, w: number, h: n
   const ink = new Ink();
   if (page.kind === "schedule") drawSchedule(ink, page, w);
   else drawType(ink, page.type, w, h, sheetOf);
-  return { width: w, height: h, prims: ink.prims, face: FACE };
+  return { width: w, height: h, prims: ink.prims, face: FACE, hits: ink.hits };
 }

@@ -1,4 +1,4 @@
-import { enlargeFactor, enlargedCrop, type EnlargedPlan } from "../document/enlarged-plans.ts";
+import { findViewport, viewportCrop, type PlotViewport } from "../document/viewports.ts";
 import { isLayerHidden } from "../document/layers.ts";
 import type { Sheet } from "../document/sheet.ts";
 import { decodeUnderlayBytes, type Underlay } from "../document/underlay.ts";
@@ -7,8 +7,14 @@ import { PX_PER_IN } from "./camera.ts";
 import { pdfjs } from "./pdfjs.ts";
 import { pdfRenderOptions, imageUnderlaySrc } from "./underlay-raster.ts";
 
+/** The view's crop and its pixel box: the unturned crop at the view's zoom (enlarged-plan-ui.ts viewBoxHtml). */
+function boxOf(vp: PlotViewport): { crop: { xIn: number; yIn: number; widthIn: number; heightIn: number }; widthIn: number; heightIn: number } {
+  const crop = viewportCrop(vp);
+  return { crop, widthIn: crop.widthIn * vp.k, heightIn: crop.heightIn * vp.k };
+}
+
 /**
- * Paints the floor plan into each enlarged plan's frame. A PDF plan is
+ * Paints the floor plan into each view's frame. A PDF plan is
  * rendered for the crop alone, at the frame's own pixel size, so a closet at
  * four times the plan reads sharp instead of a blurred blow-up. Renders are
  * kept by what they show, so a desk repaint does not run pdf.js again.
@@ -17,20 +23,20 @@ import { pdfRenderOptions, imageUnderlaySrc } from "./underlay-raster.ts";
 const RESOLUTION = 2;
 const cache = new Map<string, Promise<HTMLCanvasElement | null>>();
 
-function keyOf(underlay: Underlay, sheet: Sheet, plan: EnlargedPlan): string {
-  const crop = enlargedCrop(sheet, plan);
+function keyOf(underlay: Underlay, vp: PlotViewport): string {
+  const { crop, widthIn, heightIn } = boxOf(vp);
   const p = underlay.placement;
   const bytes = underlay.source.bytesBase64;
-  return [bytes.length, bytes.slice(0, 64), bytes.slice(-64), underlay.source.page, p.xIn, p.yIn, p.widthIn, p.heightIn, crop.xIn, crop.yIn, plan.widthIn, plan.heightIn, enlargeFactor(sheet, plan)].join("|");
+  return [bytes.length, bytes.slice(0, 64), bytes.slice(-64), underlay.source.page, p.xIn, p.yIn, p.widthIn, p.heightIn, crop.xIn, crop.yIn, widthIn, heightIn, vp.k].join("|");
 }
 
-async function renderCrop(underlay: Underlay, sheet: Sheet, plan: EnlargedPlan): Promise<HTMLCanvasElement | null> {
-  const k = enlargeFactor(sheet, plan);
-  const crop = enlargedCrop(sheet, plan);
+async function renderCrop(underlay: Underlay, vp: PlotViewport): Promise<HTMLCanvasElement | null> {
+  const k = vp.k;
+  const { crop, widthIn, heightIn } = boxOf(vp);
   const scalePx = PX_PER_IN * RESOLUTION;
   const canvas = document.createElement("canvas");
-  canvas.width = Math.max(1, Math.round(plan.widthIn * scalePx));
-  canvas.height = Math.max(1, Math.round(plan.heightIn * scalePx));
+  canvas.width = Math.max(1, Math.round(widthIn * scalePx));
+  canvas.height = Math.max(1, Math.round(heightIn * scalePx));
   const context = canvas.getContext("2d", { alpha: false });
   if (!context) return null;
   context.fillStyle = "#fff";
@@ -55,17 +61,17 @@ async function renderCrop(underlay: Underlay, sheet: Sheet, plan: EnlargedPlan):
 
 export async function paintEnlargedPlans(root: ParentNode, sheet: Sheet): Promise<void> {
   const underlay = sheet.viewport.underlay;
-  const shown = underlay && !isLayerHidden(sheet.layerStates, underlay.layerId) ? underlay : null;
-  for (const frame of root.querySelectorAll<HTMLElement>("[data-enlarged-plan]")) {
+  for (const frame of root.querySelectorAll<HTMLElement>("[data-enlarged-plan], [data-viewport-picture]")) {
     const crop = frame.querySelector<HTMLElement>("[data-enlarged-crop]");
-    const plan = sheet.enlargedPlans?.find((item) => item.id === frame.dataset.enlargedPlan);
+    const plan = findViewport(sheet, frame.dataset.enlargedPlan ?? frame.dataset.viewportPicture ?? "");
     if (!crop || !plan) continue;
     crop.replaceChildren();
+    const shown = underlay && !isLayerHidden(sheet.layerStates, underlay.layerId) && !plan.hiddenLayerIds.includes(underlay.layerId) ? underlay : null;
     if (!shown) continue;
     const display = underlayDisplayOf(shown);
     if (shown.source.kind === "image") {
-      const k = enlargeFactor(sheet, plan);
-      const box = enlargedCrop(sheet, plan);
+      const k = plan.k;
+      const box = viewportCrop(plan);
       const img = document.createElement("img");
       img.className = "underlay-graphic";
       img.dataset.tone = display.tone;
@@ -76,8 +82,8 @@ export async function paintEnlargedPlans(root: ParentNode, sheet: Sheet): Promis
       crop.append(img);
       continue;
     }
-    const key = keyOf(shown, sheet, plan);
-    if (!cache.has(key)) cache.set(key, renderCrop(shown, sheet, plan).catch(() => null));
+    const key = keyOf(shown, plan);
+    if (!cache.has(key)) cache.set(key, renderCrop(shown, plan).catch(() => null));
     const source = await cache.get(key)!;
     if (!source || !crop.isConnected) continue;
     const canvas = document.createElement("canvas");
@@ -86,7 +92,8 @@ export async function paintEnlargedPlans(root: ParentNode, sheet: Sheet): Promis
     canvas.width = source.width;
     canvas.height = source.height;
     canvas.getContext("2d")?.drawImage(source, 0, 0);
-    canvas.style.cssText = `left:0;top:0;width:${plan.widthIn * PX_PER_IN}px;height:${plan.heightIn * PX_PER_IN}px;opacity:${display.opacity}`;
+    const size = boxOf(plan);
+    canvas.style.cssText = `left:0;top:0;width:${size.widthIn * PX_PER_IN}px;height:${size.heightIn * PX_PER_IN}px;opacity:${display.opacity}`;
     crop.append(canvas);
   }
 }

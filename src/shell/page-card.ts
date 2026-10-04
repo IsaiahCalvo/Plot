@@ -1,0 +1,111 @@
+import type { PlotDocument } from "../document/model.ts";
+import type { Sheet } from "../document/sheet.ts";
+import { closetLabel, closetPlanOf, RISER_SYSTEM_LABELS, RISER_SYSTEMS, type RiserSystem } from "../document/closets.ts";
+import { pageSources, type PageGo, type PageLink } from "../document/page-sources.ts";
+import { panelAction, ppKit } from "./selection-panel.ts";
+import { icon } from "./icons.ts";
+import { createSlot, type Slot } from "./store.ts";
+
+/**
+ * The right panel's "Made by Plot" card (ux-architecture, slice 2): on every
+ * Sheet Plot draws, what it is made from (each a link to where you change
+ * it), the page's own settings, and what a double-click on it does. A Sheet
+ * he draws himself gets a short "Your Sheet" card instead. Its links and the
+ * desk's double-click both open through src/sheet/page-go.ts.
+ */
+
+// Read at call time: selection-panel.ts imports this file, so its kit is not ready at load.
+const esc = (value: string): string => ppKit.esc(value);
+const canEdit = (): boolean => ppKit.canEdit();
+
+/** A Go as a data attribute: plain JSON, escaped for the attribute. */
+export function goAttr(go: PageGo): string {
+  return `data-page-go="${esc(JSON.stringify(go))}"`;
+}
+
+function linkRow(link: PageLink): string {
+  const value = link.go
+    ? `<button type="button" class="pp-static pc-link" ${goAttr(link.go)} title="${esc(link.words)}"><span class="pc-words">${esc(link.words)}</span>${icon("chev", 12)}</button>`
+    : ppKit.stat(link.words, link.words);
+  return ppKit.row(link.label, value);
+}
+
+/** The riser's own choices: the main closet, the systems it shows, its dragged labels. */
+function riserSettings(document: PlotDocument): string {
+  const plan = closetPlanOf(document);
+  const off = canEdit() ? "" : "disabled";
+  const main = plan.closets.length > 1
+    ? ppKit.row("Main closet", ppKit.selectBox(`data-pc-main ${off}`, plan.closets.map((closet) => ({ value: closet.id, label: closetLabel(closet), on: closet.id === plan.mainId })), "Main closet. Backbone cables run here."))
+    : "";
+  const hidden = new Set<RiserSystem>(plan.hiddenSystems);
+  const boxes = RISER_SYSTEMS.map((system) => `<label class="p-check pc-check"><input type="checkbox" data-pc-system="${system}" ${hidden.has(system) ? "" : "checked"} ${off} /><span>${esc(RISER_SYSTEM_LABELS[system])}</span></label>`).join("");
+  const moved = Object.keys(document.riser?.labelOffsets ?? {}).length;
+  const labels = moved > 0
+    ? `<div class="pp-actions"><button type="button" class="pp-btn" data-pc-labels-reset ${off}>${icon("undo", 14)}Put ${moved === 1 ? "the moved label" : `all ${moved} moved labels`} back</button></div>`
+    : `<p class="pp-note">Drag a label on the riser to move it. Plot keeps it there.</p>`;
+  return `${main}<p class="pp-note">The riser shows these systems:</p><div class="pc-checks" role="group" aria-label="Systems the riser shows">${boxes}</div>${labels}`;
+}
+
+/** The card for one Sheet, as the panel's first section. */
+export function pageCardHtml(document: PlotDocument, sheet: Sheet): string {
+  shown = { document, sheet };
+  const page = pageSources(document, sheet);
+  const lead = `<p class="pp-note pc-lead">${esc(page.lead)}</p>`;
+  const from = page.from.map(linkRow).join("");
+  const settings = page.recipe === "riser" ? riserSettings(document) : "";
+  const hint = page.hint ? `<p class="pp-note pc-hint">${esc(page.hint)}</p>` : "";
+  // The panel's own section, marked so the card's clicks find it (no wrapper: the panel lays out sections).
+  const body = ppKit.section("page-card", page.heading, `${lead}${from}${settings}${hint}`);
+  return body.replace(`<div class="pp-sect `, `<div data-page-card="${esc(page.recipe)}" data-generated="${page.generated}" class="made-card pp-sect `);
+}
+
+/** The job and Sheet the card last drew, for its links. */
+let shown: { document: PlotDocument; sheet: Sheet } | null = null;
+
+/** Opens what a link names; src/sheet/page-go.ts provides it (the desk loads that file). */
+export const pageGo: Slot<(go: PageGo, at: { x: number; y: number }, context: { document: PlotDocument; sheet: Sheet }) => void> = createSlot("pageGo");
+
+function parseGo(text: string | undefined): PageGo | null {
+  try {
+    const go = text ? (JSON.parse(text) as PageGo) : null;
+    return go && typeof go.kind === "string" ? go : null;
+  } catch {
+    return null;
+  }
+}
+
+function riserSystemsNow(): RiserSystem[] {
+  const boxes = [...window.document.querySelectorAll<HTMLInputElement>("[data-page-card] [data-pc-system]")];
+  return RISER_SYSTEMS.filter((system) => boxes.some((box) => box.dataset.pcSystem === system && !box.checked));
+}
+
+/** Once: the card's links and the riser's settings, delegated so a repaint never drops them. */
+export function installPageCard(): void {
+  const marks = globalThis as unknown as Record<string, boolean>;
+  if (typeof window === "undefined" || marks.__plotPageCard) return;
+  marks.__plotPageCard = true;
+  window.document.addEventListener("click", (event) => {
+    const target = event.target instanceof Element ? event.target : null;
+    const link = target?.closest<HTMLElement>("[data-page-card] [data-page-go]");
+    if (link) {
+      const go = parseGo(link.dataset.pageGo);
+      if (!go) return;
+      event.preventDefault();
+      const box = link.getBoundingClientRect();
+      if (shown) pageGo.peek()?.(go, { x: box.left, y: box.bottom }, shown);
+      return;
+    }
+    const reset = target?.closest<HTMLButtonElement>("[data-page-card] [data-pc-labels-reset]");
+    if (reset && !reset.disabled) panelAction.peek()?.({ type: "resetRiserLabels" }, "Riser labels put back");
+  });
+  window.document.addEventListener("change", (event) => {
+    const field = event.target;
+    if (!(field instanceof HTMLElement) || !field.closest("[data-page-card]")) return;
+    if (field instanceof HTMLSelectElement && field.hasAttribute("data-pc-main")) {
+      panelAction.peek()?.({ type: "setMainCloset", closetId: field.value }, "Main closet set");
+    } else if (field instanceof HTMLInputElement && field.dataset.pcSystem) {
+      panelAction.peek()?.({ type: "setRiserSystems", hidden: riserSystemsNow() }, "Riser systems changed");
+    }
+  });
+}
+
