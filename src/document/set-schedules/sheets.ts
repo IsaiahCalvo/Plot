@@ -5,7 +5,7 @@ import { EDC_ARCH_D_TEMPLATE } from "../template.ts";
 import { SET_SCHEDULE_INFO, SET_SCHEDULE_KINDS, isSetScheduleKind, rowCount, setScheduleOf, type SetScheduleKind } from "./index.ts";
 import { applyTableView, isScheduleOff, type TableViews } from "../schedule-placement.ts";
 import { layoutSchedule, type ScheduleLayout } from "./layout.ts";
-import type { SetScheduleHost } from "./table.ts";
+import type { SetScheduleHost, SetTable } from "./table.ts";
 
 /**
  * The set's schedule Sheets (Schneider's I point schedules, N camera
@@ -61,39 +61,46 @@ function pageBox(): { w: number; h: number } {
  * Laid out once per model state: an edit that leaves the Devices, Typicals,
  * cables and Sheets alone (a pan, a Shape drawn) reuses the last layout.
  */
-const layoutCache = new Map<SetScheduleKind, { key: readonly unknown[]; rows: number; layout: ScheduleLayout }>();
+const layoutCache = new Map<SetScheduleKind, { key: readonly unknown[]; layout: ScheduleLayout }>();
+/** The table itself, per model state: asking whether a schedule has a row needs no layout. */
+const tableCache = new Map<SetScheduleKind, { key: readonly unknown[]; table: SetTable }>();
 
 function viewOf(host: SetScheduleHost, kind: SetScheduleKind) {
   return (host as { readonly tableViews?: TableViews }).tableViews?.[kind];
 }
 
-function cacheKey(host: SetScheduleHost, kind: SetScheduleKind): readonly unknown[] {
+function modelKey(host: SetScheduleHost): readonly unknown[] {
   const sheets = host.sections.map((section) => section.sheets.map((sheet) => `${sheet.id}:${sheet.kind}:${sheet.buildingFloor}`).join(",")).join("|");
   // Closets and drawn Pathways move a row's closet, length and route.
   const pathways = host.sections.flatMap((section) => section.sheets.map((sheet) => sheet.pathways));
-  return [host.devices, host.typicals, host.cableTypes, host.stencil, sheets, host.cableRuns, host.equipment, host.closets, host.closetFloorRules, host.riser, JSON.stringify(viewOf(host, kind) ?? null), ...pathways];
+  return [host.devices, host.typicals, host.cableTypes, host.stencil, sheets, host.cableRuns, host.equipment, host.closets, host.closetFloorRules, host.riser, ...pathways];
 }
 
-function laidOut(host: SetScheduleHost, kind: SetScheduleKind): { rows: number; layout: ScheduleLayout } {
-  const key = cacheKey(host, kind);
-  const hit = layoutCache.get(kind);
-  if (hit && hit.key.length === key.length && hit.key.every((part, index) => part === key[index])) return hit;
-  const info = SET_SCHEDULE_INFO[kind];
+const sameKey = (a: readonly unknown[], b: readonly unknown[]): boolean => a.length === b.length && a.every((part, index) => part === b[index]);
+
+function tableOf(host: SetScheduleHost, kind: SetScheduleKind, key = modelKey(host)): SetTable {
+  const hit = tableCache.get(kind);
+  if (hit && sameKey(hit.key, key)) return hit.table;
   const table = setScheduleOf(host, kind);
-  // The job's print columns, order and sort (schedule-placement.ts): paper only; the grid and Excel keep every column.
-  const layout = layoutSchedule(applyTableView(table, viewOf(host, kind)), pageBox(), `No ${info.unit}s yet.`);
-  const entry = { key, rows: rowCount(table), layout };
-  layoutCache.set(kind, entry);
-  return entry;
+  tableCache.set(kind, { key, table });
+  return table;
 }
 
 export function setScheduleLayout(host: SetScheduleHost, kind: SetScheduleKind): ScheduleLayout {
-  return laidOut(host, kind).layout;
+  const model = modelKey(host);
+  const key = [...model, JSON.stringify(viewOf(host, kind) ?? null)];
+  const hit = layoutCache.get(kind);
+  if (hit && sameKey(hit.key, key)) return hit.layout;
+  const info = SET_SCHEDULE_INFO[kind];
+  // The job's print columns, order and sort (schedule-placement.ts): paper only; the grid and Excel keep every column.
+  const layout = layoutSchedule(applyTableView(tableOf(host, kind, model), viewOf(host, kind)), pageBox(), `No ${info.unit}s yet.`);
+  layoutCache.set(kind, { key, layout });
+  return layout;
 }
 
 /** How many rows a schedule has now: its first row is what puts it in the set. */
 export function setScheduleRowCount(host: SetScheduleHost, kind: SetScheduleKind): number {
-  return laidOut(host, kind).rows;
+  return rowCount(tableOf(host, kind));
 }
 
 /**
@@ -104,9 +111,16 @@ export function setScheduleRowCount(host: SetScheduleHost, kind: SetScheduleKind
 export function setSchedulesInSet(host: ScheduleSheetHost & { readonly sections: readonly SectionLike[] }): Set<SetScheduleKind> {
   const onSheets = setSchedulesOnSheets(host.sections);
   const on = new Set<SetScheduleKind>();
+  const table = host as unknown as SetScheduleHost;
+  // No Device, no row: a new job's every edit before its first Device asks nothing more.
+  if (host.devices.length === 0) {
+    for (const kind of onSheets) if (!isScheduleOff(host, kind)) on.add(kind);
+    return on;
+  }
+  const key = modelKey(table);
   for (const kind of SET_SCHEDULE_KINDS) {
     if (isScheduleOff(host, kind)) continue;
-    if (onSheets.has(kind) || setScheduleRowCount(host as unknown as SetScheduleHost, kind) > 0) on.add(kind);
+    if (onSheets.has(kind) || rowCount(tableOf(table, kind, key)) > 0) on.add(kind);
   }
   return on;
 }
