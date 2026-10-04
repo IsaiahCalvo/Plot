@@ -172,9 +172,18 @@ export function withDetailSheets<S extends SectionLike>(host: Omit<DetailHost, "
     const same = made.length === old.length && made.every((sheet, index) => sameSheet(sheet, old[index]!));
     if (same) return section;
     changed = true;
-    return { ...section, title: section.title || (want?.title ?? section.title), sheets: [...plain, ...made.map((sheet, index) => (old[index] && sameSheet(sheet, old[index]!) ? old[index]! : sheet))] } as unknown as S;
+    return { ...section, title: section.title || (want?.title ?? section.title), sheets: byNumber([...plain, ...made.map((sheet, index) => (old[index] && sameSheet(sheet, old[index]!) ? old[index]! : sheet))]) } as unknown as S;
   });
   return changed ? sections : host.sections;
+}
+
+/**
+ * A Section's Sheets in drawing-number order, as Section G keeps them: a plain Sheet among the detail
+ * Sheets (one Plot kept with his notes, generated-keep.ts) prints at its number, not ahead of them.
+ */
+function byNumber(sheets: readonly Sheet[]): Sheet[] {
+  const n = (sheet: Sheet) => Number(/\d+$/.exec(sheet.id)?.[0] ?? 0);
+  return [...sheets].sort((a, b) => n(a) - n(b));
 }
 
 export function sameSheet(a: Sheet, b: Sheet): boolean {

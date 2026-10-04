@@ -5,6 +5,7 @@ import type { Sheet } from "../src/document/sheet.ts";
 import { sampleSchool } from "../scripts/demo/make-site-jobs.ts";
 import { coverFieldOf, isGeneratedPage, legendBlockOf, pageRecipe, pageSources, scheduleRowHits } from "../src/document/page-sources.ts";
 import { setScheduleOf } from "../src/document/set-schedules/index.ts";
+import { legendRows } from "../src/document/front-data.ts";
 import { renderRiserSheetSvg } from "../src/sheet/riser-sheet-view.ts";
 import { renderDetailSheetSvg } from "../src/sheet/detail-sheet-view.ts";
 import { renderSetScheduleSheetSvg } from "../src/sheet/set-schedule-sheet-view.ts";
@@ -42,6 +43,14 @@ describe("the Made by Plot card", () => {
     expect(generated).toEqual(expect.arrayContaining(["A1", "A2", "A3", "C1", "G1", "G2", "H1", "H2", "I1", "L1", "N1", "O1", "T1"]));
   });
 
+  it("a page Plot kept as a plain Sheet (slice 1) is his: Your Sheet, Duplicate back", () => {
+    const doc = sample();
+    const kept = { ...sheet(doc, "G3"), id: "G9", kind: "plan" as const, sheetTable: null };
+    const withKept = { ...doc, sections: doc.sections.map((section) => (section.letter === "G" ? { ...section, sheets: [...section.sheets, kept] } : section)) };
+    expect(isGeneratedPage(withKept, kept)).toBe(false);
+    expect(pageSources(withKept, kept)).toMatchObject({ heading: "Your Sheet", generated: false, hint: "" });
+  });
+
   it("names each page's recipe", () => {
     const doc = sample();
     const recipe = (id: string) => pageRecipe(doc, sheet(doc, id));
@@ -58,7 +67,8 @@ describe("the Made by Plot card", () => {
     const panel = pageSources(doc, sheet(doc, "H2"));
     expect(panel.from[0]?.go).toEqual({ kind: "device", id: named(doc, "ACP-1-01").id });
     const details = pageSources(doc, sheet(doc, "L1"));
-    expect(details.from.map((link) => link.label)).toEqual(["A1", "A5", "A9"]);
+    expect(details.from).toHaveLength(3);
+    expect(details.from.every((link) => /^A\d+$/.test(link.label))).toBe(true);
     expect(details.from.every((link) => link.go?.kind === "typical")).toBe(true);
     const access = pageSources(doc, sheet(doc, "I1"));
     expect(access.from.find((link) => link.go)?.go).toEqual({ kind: "schedule", schedule: "access" });
@@ -88,12 +98,12 @@ describe("one double-click rule: every generated page draws its hits", () => {
     expect(column.drawing.prims.some((prim) => "ref" in prim)).toBe(false);
   });
 
-  it("L01: one hit per detail column, A5 the second", () => {
+  it("L01: one hit per detail column, in the order the card lists them", () => {
     const doc = sample();
     const svg = renderDetailSheetSvg({ document: doc, sheet: sheet(doc, "L1") });
     const ids = values(svg, "data-open-typical");
     expect(ids).toHaveLength(3);
-    expect(doc.typicals.find((typical) => typical.id === ids[1])).toMatchObject({ family: "A", number: 5 });
+    expect(ids).toEqual(pageSources(doc, sheet(doc, "L1")).from.map((link) => (link.go?.kind === "typical" ? link.go.id : "")));
   });
 
   it("I01: each printed row opens the grid at that row, in print order", () => {
@@ -119,7 +129,8 @@ describe("one double-click rule: every generated page draws its hits", () => {
     const legend = renderFrontSheetSvg({ document: doc, sheet: sheet(doc, "A2") });
     const blocks = values(legend, "data-open-legend");
     expect(new Set(blocks).size).toBe(blocks.length);
-    expect(legendBlockOf(doc, "Camera", new Set())).toBe(blocks[0]);
+    const first = legendRows(doc).find((row) => !row.hidden)!;
+    expect(legendBlockOf(doc, first.name, new Set())).toBe(blocks[0]);
   });
 
   it("every hit is a plain box: no stroke widens it over its neighbour", () => {

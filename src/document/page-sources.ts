@@ -1,5 +1,5 @@
 import type { PlotDocument } from "./model.ts";
-import { drawingNumber, type Sheet } from "./sheet.ts";
+import { drawingNumber, holdsDevices, type Sheet } from "./sheet.ts";
 import { closetLabel, closetPlanOf } from "./closets.ts";
 import { isFrontSheet } from "./front-sheets.ts";
 import { legendRows } from "./front-data.ts";
@@ -202,8 +202,8 @@ function scheduleSources(doc: PlotDocument, sheet: Sheet, recipe: "schedule" | "
 }
 
 function sheetSources(doc: PlotDocument, sheet: Sheet): PageSources {
-  if (sheet.kind !== "plan") {
-    return { recipe: "sheet", generated: false, heading: "Your Sheet", lead: "You draw this Sheet. Plot keeps what you put on it.", from: [], hint: "" };
+  if (!holdsDevices(sheet)) {
+    return { recipe: sheet.kind === "plan" ? "plan" : "sheet", generated: false, heading: "Your Sheet", lead: "You draw this Sheet. Plot keeps what you put on it.", from: [], hint: "" };
   }
   const here = doc.devices.filter((device) => device.placement.kind === "placed" && device.placement.sheetId === sheet.id).length;
   return {

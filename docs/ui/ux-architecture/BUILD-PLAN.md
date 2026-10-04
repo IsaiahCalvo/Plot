@@ -6,7 +6,7 @@ Ranked by value to Isaiah. Each slice fits one helper session. Every session: cl
 
 | # | Slice | Size | Needs | Wave |
 |---|---|---|---|---|
-| 1 | Never drop his notes with a page | S | none | 1 |
+| 1 | Never drop his notes with a page (done) | S | none | 1 |
 | 2 | "Made by Plot" card and one double-click rule (done) | M | none | 1 |
 | 3 | Show on… links and one selection | M | 2 | 2 |
 | 4 | Docked table under the canvas | S | none | 1 |
@@ -42,6 +42,7 @@ Ranked by value to Isaiah. Each slice fits one helper session. Every session: cl
 - **What:** when a step would remove a generated Sheet that has Shapes, Notes, Markers or a typed title, keep it as a plain Sheet and say so in the step's reply and a toast: "IDF 3 is gone. G06 had your notes, so Plot kept it as a plain Sheet." Refuse `duplicateSheet` on a riser with words, as G and H already refuse.
 - **Files:** `src/document/generated-keep.ts` (new: `keepHandWork(before, after)`), `src/document/model.ts` (call it after `wallsInStep`, `risersInStep`, `setSchedulesInStep`, `detailsInStep`, `patchingInStep`; the riser case in `duplicateSheet`), `src/agent/changes.ts` (the "kept" line), `test/generated-keep.test.ts`.
 - **Done when:** the CLI walk in `wall-layouts.md` gap 1 and `panel-layouts.md` gap 1 keeps G06 and H03 with their Text boxes; `plot sheet duplicate <job> C01` replies with a plain refusal; undo still restores the closet and removes the kept Sheet in one step.
+- **Done (2026-10-04):** `keepHandWork` runs once after the whole sync chain in `applyAction` (it sees every Sheet any sync dropped); `keptWords` gives the CLI's `changes.kept` line and the desk toast (`src/shell/kept-toast.ts`, watching the one history; hooked from `bindHistoryPanel`, so `main.ts` is untouched). Walked on the CLI and on the built site at 1440 x 900 and 390 x 844: a note on G03 then IDF 1 deleted, a note on H02 then ACP-1-01 deleted, undo, redo, reload, riser duplicate refused. Also fixed: plain Sheets in detail Sections print at their number; a save on a Sheet that just went no longer fails. Rulings at the end of `typicals-decisions.md`. Left: a title typed on a G or riser Sheet is still reset by the reconcile (typing sets the Sheet's name too, so it reads as Plot's); slice 7's keys will fix pages whose content shifts when a middle closet goes.
 
 ### 2. "Made by Plot" card and one double-click rule
 - **What:** on every generated Sheet the right panel shows "Made by Plot from…" (links to the sources), the page's own settings (riser: main closet, systems shown, reset labels; G: the closet's choices), and no "Duplicate sheet". Double-click opens the editor of what is under the pointer: cover field, legend row, riser closet box (closet card), G column (closet card, as today), H board or door row (that Device), detail column (its Typical, one double-click), schedule Sheet row (the grid at that row).

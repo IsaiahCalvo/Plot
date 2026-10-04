@@ -71,6 +71,7 @@ import {
 import { inspectIssuePdf, issuedPdfName, renderIssuePdf, sheetsForIssue as issuedSheetsInScope } from "./document/print.ts";
 import { sheetCountOnPaper } from "./document/print-paper.ts";
 import { loadVendorArt, vendorArtReady } from "./shell/vendor-art-boot.ts";
+import { artReady, loadArt } from "./document/typical-gen/art.ts";
 import { issueRecordOf, type RecordFields } from "./sheet/print-issue-record.ts";
 import { isReadOnlyScheduleKind, isScheduleKind, parseScheduleTsv, parseScheduleXlsx, serializeScheduleTsv, serializeScheduleXlsx } from "./document/schedule.ts";
 import { SET_SCHEDULE_INFO } from "./document/set-schedules/index.ts";
@@ -1845,7 +1846,7 @@ async function confirmPrint(): Promise<void> {
     // The paper says what the Schedule shows: a blank Location prints the room
     // the plan names, not the Sheet number (round 7 review).
     const printed = withRoomsFilled(state.document, await roomsForBlankLocations(state.document).catch(() => []));
-    await vendorArtReady();
+    await Promise.all([vendorArtReady(), loadArt()]);
     const bytes = await renderIssuePdf(printed, scope);
     const inspection = inspectIssuePdf(bytes);
     const revision = prompt.record ? (prompt.revNumber ?? "").trim() || null : null;
@@ -5007,6 +5008,8 @@ async function boot(): Promise<void> {
 
 async function bootSteps(): Promise<void> {
   void loadVendorArt(() => render());
+  // The test site fetches the drawing art after its first screen (typical-gen/art.ts): paint again when it lands.
+  if (!artReady()) void loadArt().then(() => render(), () => undefined);
   const saved = readSession();
   if (saved.jobFolder) {
     state.jobFolder = saved.jobFolder;

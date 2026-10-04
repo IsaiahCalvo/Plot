@@ -4,6 +4,7 @@ import { icon } from "../shell/icons.ts";
 import { tipAttrs } from "../shell/tooltip.ts";
 import { createSlot } from "../shell/store.ts";
 import { keyText } from "../shell/keymap.ts";
+import { watchKeptSheets } from "../shell/kept-toast.ts";
 
 /**
  * The History panel, Photoshop's History and Bluebeam's undo list: every
@@ -62,6 +63,8 @@ let bound = false;
 export function bindHistoryPanel(): void {
   if (bound) return;
   bound = true;
+  // A step that keeps a page Plot no longer draws says so in a toast (generated-keep.ts).
+  watchKeptSheets();
   document.addEventListener("click", (event) => {
     const row = event.target instanceof Element ? event.target.closest<HTMLElement>("[data-history-step]") : null;
     if (!row) return;

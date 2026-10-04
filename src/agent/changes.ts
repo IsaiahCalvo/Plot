@@ -1,6 +1,7 @@
 import type { PlotDocument } from "../document/model.ts";
 import { allSheets, drawingNumber } from "../document/sheet.ts";
 import { typicalCode } from "../document/typicals.ts";
+import { keptWords } from "../document/generated-keep.ts";
 
 /**
  * What one step changed, by name: so an agent reads "added C-1-03, changed
@@ -11,6 +12,8 @@ export type Changes = {
   readonly added: readonly string[];
   readonly removed: readonly string[];
   readonly changed: readonly string[];
+  /** A page Plot no longer draws that held his notes, kept as a plain Sheet: "IDF 3 is gone. G06 had your notes, so Plot kept it as a plain Sheet." */
+  readonly kept?: string;
 };
 
 /**
@@ -66,5 +69,6 @@ export function changesBetween(before: PlotDocument, after: PlotDocument): Chang
   if (differs(before.closetFloorRules, after.closetFloorRules)) out.changed.push("Closet floor rules");
   if (differs(before.closetSettings, after.closetSettings)) out.changed.push("Closet settings");
   if (before.project.name !== after.project.name) out.changed.push(`Project name (now ${after.project.name})`);
-  return out;
+  const kept = keptWords(before, after);
+  return kept ? { ...out, kept } : out;
 }

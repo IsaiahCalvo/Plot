@@ -60,6 +60,17 @@ export function wrapLabel(text: string, widthIn: number, sizePt: number): string
   return lines.flatMap((one) => (regularWidthIn(one, sizePt) > widthIn ? wrapRegularText(one, widthIn, sizePt) : [one]));
 }
 
+/**
+ * A group's first line, "To Card Readers (Typ. of 5):", wrapped before its
+ * "(Typ. of 5):" so the count never splits as "(Typ." over "of 5):".
+ */
+export function wrapHead(text: string, widthIn: number, sizePt: number): string[] {
+  if (regularWidthIn(text, sizePt) <= widthIn) return [text];
+  const open = text.lastIndexOf(" (");
+  if (open <= 0) return wrapLabel(text, widthIn, sizePt);
+  return [...wrapLabel(text.slice(0, open), widthIn, sizePt), ...wrapLabel(text.slice(open + 1), widthIn, sizePt)];
+}
+
 export type TextOptions = { size: number; bold?: boolean; italic?: boolean; anchor?: "start" | "middle" | "end"; trace?: RiserTrace; sup?: readonly [number, number]; label?: string };
 
 export function text(x: number, y: number, value: string, options: TextOptions): RiserItem {
