@@ -34,28 +34,38 @@ function pageStyles(): CSSStyleSheet[] {
   }
 }
 
+/** A page's name is this tall on screen. */
+const LABEL_PX = 18;
+
+/** Below this zoom a page shows a small copy of its plan's bitmap. */
+const THUMB_BELOW = 0.25;
+
 export class SetPage {
   readonly el: HTMLElement;
+  /** The page's name: the board keeps it in a layer of its own, above the page, unscaled. */
+  readonly label: HTMLButtonElement;
   private readonly root: ShadowRoot;
   private readonly view: HTMLElement;
   private readonly world: HTMLElement;
   private painted: { document: PlotDocument; selected: string | null; zoom: number } | null = null;
   readonly sheetId: string;
+  private box = { x: 0, y: 0, w: 0, h: 0, room: 0 };
+  private labelAt = "";
 
   constructor(sheetId: string, label: string) {
     this.sheetId = sheetId;
     this.el = document.createElement("div");
     this.el.className = "ws-page";
     this.el.dataset.wsPage = sheetId;
-    const name = document.createElement("button");
-    name.type = "button";
-    name.className = "ws-label";
-    name.dataset.wsLabel = sheetId;
-    name.textContent = label;
-    name.tabIndex = -1;
+    this.label = document.createElement("button");
+    this.label.type = "button";
+    this.label.className = "ws-label";
+    this.label.dataset.wsLabel = sheetId;
+    this.label.textContent = label;
+    this.label.tabIndex = -1;
     const paper = document.createElement("div");
     paper.className = "ws-paper";
-    this.el.append(name, paper);
+    this.el.append(paper);
     this.root = paper.attachShadow({ mode: "open" });
     this.root.adoptedStyleSheets = pageStyles();
     this.root.innerHTML = `<div id="app"><div class="app is-desk has-project has-sheet sp-app"><div class="desk sp-desk" data-desk="sheet" data-focus="sheet" data-tool="select"><div class="sp-world"></div></div></div></div>`;
@@ -67,12 +77,45 @@ export class SetPage {
     return this.painted !== null;
   }
 
-  setLabel(label: string): void {
-    const name = this.el.querySelector<HTMLElement>(".ws-label");
-    if (name && name.textContent !== label) name.textContent = label;
+  /** The zoom its screen-size layers were drawn for; 0 while blank. */
+  get paintedZoom(): number {
+    return this.painted?.zoom ?? 0;
   }
 
-  place(x: number, y: number, w: number, h: number): void {
+  /** True when a paint now would draw the same paper (job, pick and zoom unchanged). */
+  isFresh(document: PlotDocument, selected: string | null, zoom: number): boolean {
+    const was = this.painted;
+    return Boolean(was && Math.abs(was.zoom - zoom) < 1e-6 && samePaper(was.document, was.selected, document, selected, this.sheetId));
+  }
+
+  /**
+   * The name sits just above the page in screen px, 12 px at any zoom, and only
+   * near the view. Moving it never touches the scaled board, so a zoom does not
+   * draw the pages again (Chrome redraws a layer whose content changed).
+   */
+  placeLabel(cam: { zoom: number; x: number; y: number }, shown: boolean): void {
+    // Zoomed so far out that the gap above is shorter than the name: the name sits on the page's corner instead.
+    const inside = this.box.room * cam.zoom < LABEL_PX;
+    const at = shown ? `${Math.round(cam.x + this.box.x * cam.zoom)},${Math.round(cam.y + this.box.y * cam.zoom)},${Math.round(this.box.w * cam.zoom)},${inside ? 1 : 0}` : "off";
+    if (at === this.labelAt) return;
+    this.labelAt = at;
+    if (!shown) {
+      this.label.hidden = true;
+      return;
+    }
+    const [x, y, w] = at.split(",").map(Number) as [number, number, number];
+    this.label.hidden = false;
+    this.label.classList.toggle("is-inside", inside);
+    this.label.style.transform = inside ? `translate(${x + 2}px, ${y + 2}px)` : `translate(${x}px, ${y}px) translateY(-100%)`;
+    this.label.style.maxWidth = `${Math.max(0, w - (inside ? 4 : 0))}px`;
+  }
+
+  setLabel(label: string): void {
+    if (this.label.textContent !== label) this.label.textContent = label;
+  }
+
+  place(x: number, y: number, w: number, h: number, room: number): void {
+    this.box = { x, y, w, h, room };
     const s = this.el.style;
     const next = [`${x}px`, `${y}px`, `${w}px`, `${h}px`];
     if (s.left !== next[0]) s.left = next[0]!;
@@ -92,8 +135,7 @@ export class SetPage {
   show(document: PlotDocument, selected: string | null, zoom: number, force = false): boolean {
     const sheet = findSheet(document, this.sheetId);
     if (!sheet) return false;
-    const was = this.painted;
-    if (!force && was && Math.abs(was.zoom - zoom) < 1e-6 && samePaper(was.document, was.selected, document, selected, this.sheetId)) return false;
+    if (!force && this.isFresh(document, selected, zoom)) return false;
     this.paint(document, sheet, selected, zoom);
     return true;
   }
@@ -111,10 +153,49 @@ export class SetPage {
     const underlay = sheet.viewport.underlay;
     if (host && underlay && !isLayerHidden(sheet.layerStates, underlay.layerId)) {
       if (keep && keep.dataset.underlayKey) host.append(keep);
-      void paintUnderlay(host, underlay);
+      void paintUnderlay(host, underlay).then(() => this.thumbUnderlay(zoom));
     }
     layoutDeviceTags(this.view, paperTagsFor(document, sheet, planTextNow(sheet)));
     this.painted = { document, selected, zoom };
+  }
+
+  /**
+   * Zoomed out, a plan's full-size bitmap (a PDF raster or an aerial photo,
+   * millions of pixels) is shrunk again on every frame of a pan or a zoom, for
+   * every page. Below a quarter size the page shows a small copy instead, made
+   * once at twice the size it shows; the full bitmap stays, hidden, for the
+   * next zoom in.
+   */
+  private async thumbUnderlay(zoom: number): Promise<void> {
+    const full = this.world.querySelector<HTMLCanvasElement | HTMLImageElement>("[data-underlay]");
+    this.world.querySelectorAll(".ws-thumb").forEach((node) => node.remove());
+    if (!full || !this.painted || this.painted.zoom !== zoom) return;
+    full.style.display = "";
+    if (zoom >= THUMB_BELOW) return;
+    if (full instanceof HTMLImageElement) {
+      try {
+        await full.decode();
+      } catch {
+        return;
+      }
+    } else if (!full.dataset.baked || full.width === 0) {
+      return;
+    }
+    if (!full.isConnected || !this.painted || this.painted.zoom !== zoom) return;
+    const cssW = full instanceof HTMLImageElement ? full.offsetWidth : Number.parseFloat(full.style.width) || full.offsetWidth;
+    const cssH = full instanceof HTMLImageElement ? full.offsetHeight : Number.parseFloat(full.style.height) || full.offsetHeight;
+    if (!(cssW > 0 && cssH > 0)) return;
+    const scale = Math.min(1, zoom * 2 * (window.devicePixelRatio || 1));
+    const thumb = document.createElement("canvas");
+    thumb.className = `${full.className} ws-thumb`;
+    thumb.width = Math.max(1, Math.round(cssW * scale));
+    thumb.height = Math.max(1, Math.round(cssH * scale));
+    thumb.getContext("2d")?.drawImage(full, 0, 0, thumb.width, thumb.height);
+    thumb.style.cssText = full.style.cssText;
+    thumb.style.width = `${cssW}px`;
+    thumb.style.height = `${cssH}px`;
+    full.after(thumb);
+    full.style.display = "none";
   }
 
   /** The plan drawn sharp for the zoom on screen; only for a page in view. */
@@ -134,5 +215,6 @@ export class SetPage {
 
   destroy(): void {
     this.el.remove();
+    this.label.remove();
   }
 }

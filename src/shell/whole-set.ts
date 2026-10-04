@@ -48,6 +48,12 @@ export type WholeSetHost = {
 const PHONE_MAX = 767;
 /** The board rests this long after the last wheel tick or drag before the desk comes back. */
 const REST_MS = 140;
+/** The current page changes only once the board has been still this long: a new Sheet is a full paint of the app. */
+const FOLLOW_MS = 450;
+let followTimer = 0;
+/** Pages near the view draw again once the board has been still this long. */
+const WAKE_MS = 300;
+let wakeTimer = 0;
 const REPAINT_MS = 90;
 const CLICK_SLOP = 4;
 /** Pages this many windows from the view come alive; twice as far they go blank again. */
@@ -60,6 +66,7 @@ let loadedFor: string | null = null;
 let shown = false;
 let root: HTMLElement | null = null;
 let world: HTMLElement | null = null;
+let labels: HTMLElement | null = null;
 const pages = new Map<string, SetPage>();
 let rects: PageRect[] = [];
 let rectsKey = "";
@@ -74,7 +81,6 @@ let frame = 0;
 let moveFrame = 0;
 let lastPaint = 0;
 let trailing = 0;
-let paintedZoom = 0;
 let deskHeld = false;
 let insets = { top: -1, right: -1, bottom: -1, left: -1 };
 
@@ -143,8 +149,11 @@ function applyInsets(next: typeof insets): void {
   html.setProperty("--ws-l", `${next.left}px`);
 }
 
+/** The board's box on screen, kept from the last sync: reading it mid-gesture would force a layout. */
+let boardBox = { left: 0, top: 0, width: 1, height: 1 };
+
 function view(): { width: number; height: number } {
-  return { width: root?.clientWidth || 1, height: root?.clientHeight || 1 };
+  return { width: boardBox.width, height: boardBox.height };
 }
 
 function sheetWords(document: PlotDocument, sheetId: string): string {
@@ -161,14 +170,19 @@ function sheetWords(document: PlotDocument, sheetId: string): string {
 // --- the board and its pages -------------------------------------------------
 
 function ensureRoot(): void {
-  if (root?.isConnected && world) return;
+  if (root?.isConnected && world && labels?.isConnected) return;
   root = document.createElement("div");
   root.className = "ws-host";
   root.dataset.wholeSet = "";
   root.setAttribute("aria-label", "Whole set");
   world = document.createElement("div");
   world.className = "ws-world";
+  // The names float over the desk too: a name on the current page's corner stays readable.
+  labels = document.createElement("div");
+  labels.className = "ws-labels";
   root.append(world);
+  document.body.append(labels);
+  bindBoard(labels);
   document.body.append(root);
   bindBoard(root);
 }
@@ -196,11 +210,13 @@ function syncPages(document: PlotDocument): void {
       page = new SetPage(rect.sheetId, sheetWords(document, rect.sheetId));
       pages.set(rect.sheetId, page);
       world!.append(page.el);
+      labels!.append(page.label);
     } else {
       page.setLabel(sheetWords(document, rect.sheetId));
     }
-    page.place(rect.x, rect.y, rect.w, rect.h);
+    page.place(rect.x, rect.y, rect.w, rect.h, rect.room);
     page.el.classList.toggle("is-current", rect.sheetId === knownSheet);
+    page.label.classList.toggle("is-current", rect.sheetId === knownSheet);
   }
 }
 
@@ -208,26 +224,40 @@ function rectOf(sheetId: string | null): PageRect | undefined {
   return sheetId ? rects.find((rect) => rect.sheetId === sheetId) : undefined;
 }
 
+
 function placeWorld(): void {
   if (!world || !cam) return;
   world.style.transform = `translate(${cam.x}px, ${cam.y}px) scale(${cam.zoom})`;
-  root?.style.setProperty("--ws-zoom", String(cam.zoom));
+  const near = pagesNear(rects, cam, view(), 0.25);
+  for (const page of pages.values()) page.placeLabel(cam, near.has(page.sheetId));
+}
+
+/** A page keeps the zoom it was drawn for until the board's zoom is this far off. */
+const ZOOM_BAND = 1.6;
+let queue: string[] = [];
+let queueFrame = 0;
+
+function zoomFor(page: SetPage): number {
+  const now = cam?.zoom ?? 1;
+  const was = page.paintedZoom;
+  return was > 0 && now / was < ZOOM_BAND && was / now < ZOOM_BAND ? was : now;
 }
 
 /**
- * Bring the pages near the view alive and let the far ones go blank. During a
- * move only one page wakes a frame, so a fling never stalls on a paint.
+ * Bring the pages near the view alive and let the far ones go blank. Nothing
+ * is drawn while the board moves: a page that comes into view mid-fling shows
+ * as blank paper with its name, as a PDF viewer does, and fills in at rest.
+ * At rest the pages are drawn a few at a time, the ones on screen first, so a
+ * click or the next wheel tick never waits for the whole set.
  */
-function wakePages(document: PlotDocument, force: boolean, budget = Infinity): void {
+function wakePages(doc: PlotDocument): void {
   if (!cam) return;
-  const near = pagesNear(rects, cam, view(), WAKE_MARGIN);
-  const keep = pagesNear(rects, cam, view(), SLEEP_MARGIN);
-  const selected = host?.selectedDeviceId() ?? null;
-  const zoom = paintedZoom || cam.zoom;
-  let left = budget;
-  // The current page first: it shows whenever the desk is hidden.
-  const order = [...rects].sort((a, b) => Number(b.sheetId === knownSheet) - Number(a.sheetId === knownSheet));
-  for (const rect of order) {
+  const v = view();
+  const near = pagesNear(rects, cam, v, WAKE_MARGIN);
+  const keep = pagesNear(rects, cam, v, SLEEP_MARGIN);
+  const onScreen: string[] = [];
+  const nearby: string[] = [];
+  for (const rect of rects) {
     const page = pages.get(rect.sheetId);
     if (!page) continue;
     if (!keep.has(rect.sheetId)) {
@@ -235,9 +265,28 @@ function wakePages(document: PlotDocument, force: boolean, budget = Infinity): v
       continue;
     }
     if (!near.has(rect.sheetId) && !page.isLive) continue;
-    if (left <= 0 && !page.isLive) continue;
-    if (page.show(document, selected, zoom, force)) left -= 1;
+    // The current page sits under the desk: drawn last, ready for the next move.
+    if (rect.sheetId === knownSheet) continue;
+    (shownOnScreen(rect) ? onScreen : nearby).push(rect.sheetId);
   }
+  queue = [...onScreen, ...nearby];
+  if (knownSheet && pages.has(knownSheet)) queue.push(knownSheet);
+  pump(doc);
+}
+
+function pump(doc: PlotDocument): void {
+  if (queueFrame || queue.length === 0) return;
+  queueFrame = requestAnimationFrame(() => {
+    queueFrame = 0;
+    if (moving || !shown) return;
+    const selected = host?.selectedDeviceId() ?? null;
+    const started = performance.now();
+    while (queue.length > 0 && performance.now() - started < 12) {
+      const page = pages.get(queue.shift()!);
+      if (page) page.show(host?.document() ?? doc, selected, zoomFor(page));
+    }
+    pump(doc);
+  });
 }
 
 /** The desk onto the current page's part of the window, or out of sight when none of it shows. */
@@ -291,7 +340,7 @@ function startMove(): void {
   document.documentElement.classList.add("ws-moving");
   const doc = host?.document();
   const page = pages.get(knownSheet ?? "");
-  if (doc && page) page.show(doc, host?.selectedDeviceId() ?? null, paintedZoom || cam?.zoom || 1);
+  if (doc && page) page.show(doc, host?.selectedDeviceId() ?? null, zoomFor(page));
 }
 
 /** The camera changed under a gesture: draw on the next frame, rest a little later. */
@@ -301,8 +350,6 @@ function moved(): void {
     moveFrame = requestAnimationFrame(() => {
       moveFrame = 0;
       placeWorld();
-      const doc = host?.document();
-      if (doc) wakePages(doc, false, 1);
     });
   }
   window.clearTimeout(restTimer);
@@ -326,12 +373,19 @@ function rest(): void {
     return;
   }
   placeWorld();
-  paintedZoom = cam.zoom;
-  wakePages(doc, false);
-  follow();
+  window.clearTimeout(followTimer);
+  followTimer = window.setTimeout(() => {
+    if (!moving && shown) follow();
+  }, FOLLOW_MS);
   moving = false;
   placeDesk();
   document.documentElement.classList.remove("ws-moving");
+  // Pages draw again a little later: a mouse wheel turned notch by notch rests between notches.
+  window.clearTimeout(wakeTimer);
+  wakeTimer = window.setTimeout(() => {
+    const now = host?.document();
+    if (!moving && shown && now) wakePages(now);
+  }, WAKE_MS);
   for (const rect of rects) {
     if (shownOnScreen(rect)) pages.get(rect.sheetId)?.sharpen(doc);
   }
@@ -353,7 +407,10 @@ function follow(): void {
 }
 
 function markCurrent(): void {
-  for (const [id, page] of pages) page.el.classList.toggle("is-current", id === knownSheet);
+  for (const [id, page] of pages) {
+    page.el.classList.toggle("is-current", id === knownSheet);
+    page.label.classList.toggle("is-current", id === knownSheet);
+  }
 }
 
 /** Make a page the current one: the app opens its Sheet and the desk lands on it. */
@@ -362,6 +419,8 @@ function openPage(sheetId: string): void {
   knownSheet = sheetId;
   askedSheet = sheetId;
   markCurrent();
+  // The desk region moves onto the page first, so the new Sheet lands pinned in the right box.
+  placeDesk();
   if (host.openSheetId() !== sheetId) host.openSheet(sheetId);
 }
 
@@ -395,9 +454,12 @@ function teardown(): void {
   knownSheet = null;
   askedSheet = null;
   moving = false;
-  paintedZoom = 0;
+  queue = [];
   window.clearTimeout(restTimer);
+  window.clearTimeout(followTimer);
+  window.clearTimeout(wakeTimer);
   if (root) root.hidden = true;
+  if (labels) labels.hidden = true;
   const html = document.documentElement;
   html.classList.remove("has-whole-set", "ws-moving", "ws-off-page");
   applyInsets({ top: 0, right: 0, bottom: 0, left: 0 });
@@ -425,7 +487,7 @@ function paintPages(doc: PlotDocument, force: boolean): void {
     return;
   }
   lastPaint = now;
-  wakePages(doc, false, moving ? 1 : Infinity);
+  if (!moving) wakePages(doc);
 }
 
 /** Draw the whole set on the next frame: after every paint of the app, and on resize. */
@@ -462,11 +524,14 @@ function doSync(force: boolean): void {
   }
   const area = workArea();
   if (!area) return;
-  root!.hidden = false;
-  root!.style.left = `${area.left}px`;
-  root!.style.top = `${area.top}px`;
-  root!.style.width = `${area.width}px`;
-  root!.style.height = `${area.height}px`;
+  for (const el of [root!, labels!]) {
+    el.hidden = false;
+    el.style.left = `${area.left}px`;
+    el.style.top = `${area.top}px`;
+    el.style.width = `${area.width}px`;
+    el.style.height = `${area.height}px`;
+  }
+  boardBox = { left: area.left, top: area.top, width: Math.max(1, area.width), height: Math.max(1, area.height) };
   const open = host.openSheetId();
   let jumped = false;
   if (open !== knownSheet) {
@@ -483,10 +548,7 @@ function doSync(force: boolean): void {
   } else {
     syncPages(doc);
   }
-  if (!cam) {
-    cam = entryCam();
-    paintedZoom = cam?.zoom ?? 0;
-  }
+  if (!cam) cam = state.arrange === "grid" && rects.length > 0 ? camToFitAll(rects, view()) : entryCam();
   document.documentElement.classList.add("has-whole-set");
   placeWorld();
   paintPages(doc, force || entering);
@@ -502,7 +564,7 @@ function onWheel(event: WheelEvent): void {
   if (!cam || !root) return;
   event.preventDefault();
   event.stopPropagation();
-  const r = root.getBoundingClientRect();
+  const r = boardBox;
   const intent = wheelIntent(event, r.height, regime(event, r.height));
   if (intent.kind === "zoom") cam = zoomAbout(cam, cam.zoom * intent.factor, event.clientX - r.left, event.clientY - r.top);
   else cam = { ...cam, x: cam.x - intent.dxPx, y: cam.y - intent.dyPx };
@@ -562,12 +624,17 @@ function bindBoard(el: HTMLElement): void {
     const target = event.target instanceof Element ? event.target : null;
     const label = target?.closest<HTMLElement>("[data-ws-label]");
     const pageEl = target?.closest<HTMLElement>("[data-ws-page]");
-    if (event.button === 1 || !pageEl) {
+    if (event.button === 1 || (!pageEl && !label)) {
       trackPress(event, event.button === 1 ? null : () => {});
       return;
     }
-    const id = pageEl.dataset.wsPage!;
-    trackPress(event, (e) => activate(id, label ? null : pages.get(id)?.deviceAt(e.clientX, e.clientY) ?? null));
+    if (label) {
+      const id = label.dataset.wsLabel!;
+      trackPress(event, () => activate(id, null));
+      return;
+    }
+    const id = pageEl!.dataset.wsPage!;
+    trackPress(event, (e) => activate(id, pages.get(id)?.deviceAt(e.clientX, e.clientY) ?? null));
   });
 }
 
@@ -610,7 +677,7 @@ export function installWholeSet(input: WholeSetHost): void {
   }, { capture: true, passive: false });
   window.addEventListener("pointerdown", (event) => {
     const target = event.target instanceof Element ? event.target : null;
-    deskHeld = Boolean(shown && target && !root?.contains(target));
+    deskHeld = Boolean(shown && target && !root?.contains(target) && !labels?.contains(target));
     if (!shown || deskFocus() === "viewport" || !target?.closest(".region-desk")) return;
     const desk = document.querySelector<HTMLElement>("[data-desk]");
     if (event.button !== 1 && !desk?.classList.contains("space-pan")) return;

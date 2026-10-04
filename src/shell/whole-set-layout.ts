@@ -12,18 +12,19 @@ export type Arrange = "column" | "grid";
 
 export type SetPageInput = { sheetId: string; section: string; widthIn: number; heightIn: number };
 
-export type PageRect = { sheetId: string; x: number; y: number; w: number; h: number };
+/** A page on the board; `room` is the free board px above it, where its name goes. */
+export type PageRect = { sheetId: string; x: number; y: number; w: number; h: number; room: number };
 
 export type BoardCam = { zoom: number; x: number; y: number };
 
 export type View = { width: number; height: number };
 
-/** One inch between pages, two between Sections in the grid. */
+/** One inch between pages. */
 export const PAGE_GAP = PX_PER_IN;
-export const SECTION_GAP = 2 * PX_PER_IN;
 /** Room above a page for its name. */
 export const LABEL_ROOM = 0.6 * PX_PER_IN;
-export const GRID_MAX_ACROSS = 4;
+/** The grid is looked at zoomed far out: more room between rows, so a name still fits at 6%. */
+export const GRID_LABEL_ROOM = 2.4 * PX_PER_IN;
 
 export function layoutPages(pages: readonly SetPageInput[], arrange: Arrange): PageRect[] {
   const rects: PageRect[] = [];
@@ -33,37 +34,30 @@ export function layoutPages(pages: readonly SetPageInput[], arrange: Arrange): P
     for (const page of pages) {
       const w = page.widthIn * PX_PER_IN;
       const h = page.heightIn * PX_PER_IN;
-      rects.push({ sheetId: page.sheetId, x: (widest - w) / 2, y, w, h });
+      rects.push({ sheetId: page.sheetId, x: (widest - w) / 2, y, w, h, room: rects.length === 0 ? LABEL_ROOM : LABEL_ROOM + PAGE_GAP });
       y += h + PAGE_GAP + LABEL_ROOM;
     }
     return rects;
   }
+  const across = gridAcross(pages.length);
   let y = LABEL_ROOM;
-  let at = 0;
-  while (at < pages.length) {
-    const section = pages[at]!.section;
+  for (let row = 0; row * across < pages.length; row += 1) {
+    const inRow = pages.slice(row * across, row * across + across);
     let x = 0;
-    let across = 0;
-    let rowH = 0;
-    while (at < pages.length && pages[at]!.section === section) {
-      if (across === GRID_MAX_ACROSS) {
-        y += rowH + PAGE_GAP + LABEL_ROOM;
-        x = 0;
-        across = 0;
-        rowH = 0;
-      }
-      const page = pages[at]!;
+    for (const page of inRow) {
       const w = page.widthIn * PX_PER_IN;
       const h = page.heightIn * PX_PER_IN;
-      rects.push({ sheetId: page.sheetId, x, y, w, h });
+      rects.push({ sheetId: page.sheetId, x, y, w, h, room: row === 0 ? LABEL_ROOM : GRID_LABEL_ROOM + PAGE_GAP });
       x += w + PAGE_GAP;
-      rowH = Math.max(rowH, h);
-      across += 1;
-      at += 1;
     }
-    y += rowH + SECTION_GAP + LABEL_ROOM;
+    y += Math.max(...inRow.map((page) => page.heightIn * PX_PER_IN)) + PAGE_GAP + GRID_LABEL_ROOM;
   }
   return rects;
+}
+
+/** Pages across in the grid: a square-ish overview, five across for the Sample School's 21 Sheets. */
+export function gridAcross(count: number): number {
+  return Math.max(2, Math.ceil(Math.sqrt(count)));
 }
 
 /** The whole board, for the fit that shows every page. */
@@ -149,7 +143,10 @@ export function camToFitAll(rects: readonly PageRect[], view: View, pad = 48): B
   const b = boardBounds(rects);
   if (b.w <= 0 || b.h <= 0) return { zoom: 1, x: 0, y: 0 };
   const zoom = clampZoom(Math.min((view.width - pad * 2) / b.w, (view.height - pad * 2) / b.h));
-  return { zoom, x: (view.width - b.w * zoom) / 2 - b.x * zoom, y: (view.height - b.h * zoom) / 2 - b.y * zoom };
+  // A set too big to fit even at the smallest zoom starts at its first page.
+  const top = b.h * zoom > view.height - pad * 2 ? pad : (view.height - b.h * zoom) / 2;
+  const left = b.w * zoom > view.width - pad * 2 ? pad : (view.width - b.w * zoom) / 2;
+  return { zoom, x: left - b.x * zoom, y: top - b.y * zoom };
 }
 
 /**

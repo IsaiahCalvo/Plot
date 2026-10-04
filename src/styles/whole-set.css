@@ -19,8 +19,7 @@
     visibility: hidden;
   }
 
-  /* The desk only ever shows paper here: no scroll bars, no map of the Sheet. */
-  html.has-whole-set .region-desk .scroll-rails,
+  /* The desk only ever shows paper here: no map of the Sheet (its bars are hidden in scroll.css). */
   html.has-whole-set .minimap {
     display: none;
   }
@@ -71,12 +70,27 @@
   overflow: hidden;
 }
 
+/* Figma's frame names: a layer of their own over the board, unscaled. */
+.ws-labels {
+  position: fixed;
+  z-index: 3;
+  overflow: hidden;
+  pointer-events: none;
+  contain: strict;
+  font: var(--weight-regular) var(--text-md) / var(--lh-md) var(--font-ui);
+  letter-spacing: var(--tracking-ui);
+}
+
+.ws-labels[hidden] {
+  display: none;
+}
+
 /* Figma's frame name: above the page, the same 12 px at every zoom. */
 .ws-label {
   position: absolute;
   left: 0;
-  bottom: 100%;
-  max-width: calc(100% * var(--ws-zoom, 1));
+  top: 0;
+  pointer-events: auto;
   padding: 0 0 4px;
   border: 0;
   background: none;
@@ -85,16 +99,23 @@
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
-  transform-origin: 0 100%;
-  transform: scale(calc(1 / var(--ws-zoom, 1)));
   cursor: pointer;
+}
+
+/* Too little room above: a chip on the page's corner. */
+.ws-label.is-inside {
+  padding: 1px var(--sp-1);
+  border-radius: var(--r-small);
+  background: var(--chrome);
+  box-shadow: var(--shadow-float);
+  color: var(--ink-body);
 }
 
 .ws-label:hover {
   color: var(--ink);
 }
 
-.ws-page.is-current .ws-label {
+.ws-label.is-current {
   color: var(--accent);
 }
 
