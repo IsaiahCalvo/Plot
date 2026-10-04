@@ -126,6 +126,10 @@ describe("a panel deleted with notes on its panel layout", () => {
     expect(step.changes.kept).toBe("ACP-1-02 is gone. H03 had your notes, so Plot kept it as a plain Sheet.");
     expect(sheet(doc(), "H3")?.kind).toBe("plan");
     expect(sheet(doc(), "H3")?.shapes).toHaveLength(1);
+    // A panel added again draws on H04, and H03 still prints at its number.
+    const again = await ok("device", "add", JOB, "--block", "ACP", "--sheet", "B01", "--at", "20,14", "--closet", "IDF 1", "--model", "LP1502");
+    expect(again.changes.added).toContain("Sheet H04");
+    expect(doc().sections.find((section) => section.letter === "H")!.sheets.map((one) => one.id)).toEqual(["H1", "H2", "H3", "H4"]);
   });
 
   it("keeps both pages of one step and names them together", async () => {
@@ -154,6 +158,11 @@ describe("what still goes, and the riser", () => {
     const reply = await fails("sheet", "duplicate", JOB, "C01");
     expect(reply.error).toContain("You can duplicate a plan Sheet, not a riser. Plot draws the riser from your closets and Devices.");
     expect(doc().project.updatedAt).toBe(revision);
+  });
+
+  it("a save on a Sheet the step took away still lands (the riser gone with the last IDF)", () => {
+    const after = applyAction({ document: doc(), action: { type: "setLastOpenSheet", sheetId: "C9" } });
+    expect(after.lastOpenSheetId ?? null).toBeNull();
   });
 
   it("the desk toast speaks on a step forward only", () => {

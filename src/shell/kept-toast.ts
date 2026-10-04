@@ -31,7 +31,22 @@ export function watchKeptSheets(): void {
     const previous = at > 0 ? timeline[at - 1]!.document : null;
     const words = keptStepWords(seen, previous, current);
     seen = current;
-    if (!words) return;
-    window.setTimeout(() => showStatus.peek()?.(words), 0);
+    if (words && current) sayAfterTheStep(words, current);
   });
+}
+
+/**
+ * Some edits set their own toast after an await (a Device delete says
+ * "Deleted ACP-1-02" once it saves), so the words go up after the step and
+ * again while the toast says something else, for a moment.
+ */
+function sayAfterTheStep(words: string, step: PlotDocument): void {
+  for (const ms of [0, 300, 900, 1800]) {
+    window.setTimeout(() => {
+      // Not once he has moved on (another step, or Undo).
+      if (seen !== step) return;
+      const shown = document.querySelector(".toast")?.textContent ?? "";
+      if (!shown.includes(words)) showStatus.peek()?.(words);
+    }, ms);
+  }
 }

@@ -1491,8 +1491,10 @@ function setLastOpenSheetOn(input: {
   sheetId: string | null;
   now?: Date;
 }): PlotDocument {
-  if (input.sheetId !== null) {
-    requireSheet(input.document, input.sheetId);
+  // A save stamps the Sheet on the desk. One the step just took away (C01 when the last IDF goes) stamps
+  // none, so the save still lands; it threw "Sheet C1 is not in this Project" and the edit was lost on reload.
+  if (input.sheetId !== null && !findSheet(input.document, input.sheetId)) {
+    return setLastOpenSheetOn({ ...input, sheetId: null });
   }
   if (input.document.lastOpenSheetId === input.sheetId) {
     return input.document;
