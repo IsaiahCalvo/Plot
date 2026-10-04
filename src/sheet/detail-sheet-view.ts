@@ -1,3 +1,4 @@
+import { PAGE_DRAWING_SCALE } from "../document/paper-tokens.ts";
 import type { PlotDocument, Sheet } from "../document/model.ts";
 import { detailColumnsOf, isDetailSheet, typicalSheetOf, typicalsOnDetailSheet } from "../document/detail-sheets.ts";
 import { panelSheetColumn } from "../document/panel-sheets.ts";
@@ -59,13 +60,14 @@ function vendorArtNote(typicals: readonly Typical[], w: number, h: number): stri
 }
 
 /** A panel page's boards and door rows: a double-click on one opens that Device (desk.ts). */
-function panelHits(hits: readonly DrawingHit[]): string {
+/** Hits are in the panel drawing's 11x17 inches; `k` places them on the canvas (PAGE_DRAWING_SCALE). */
+function panelHits(hits: readonly DrawingHit[], k = 1): string {
   return hits
     .map((hit) => {
       const id = hit.ref.startsWith("device:") ? hit.ref.slice("device:".length) : "";
       if (!id) return "";
       const kind = hit.label.startsWith("Board ") ? "board" : "door";
-      return `<rect class="ds-hit" stroke-width="0" data-open-device="${esc(id)}" data-hit-kind="${kind}" x="${r(hit.x)}" y="${r(hit.y)}" width="${r(hit.w)}" height="${r(hit.h)}"><title>${esc(`${hit.label}: double-click to open it`)}</title></rect>`;
+      return `<rect class="ds-hit" stroke-width="0" data-open-device="${esc(id)}" data-hit-kind="${kind}" x="${r(hit.x * k)}" y="${r(hit.y * k)}" width="${r(hit.w * k)}" height="${r(hit.h * k)}"><title>${esc(`${hit.label}: double-click to open it`)}</title></rect>`;
     })
     .join("");
 }
@@ -100,8 +102,8 @@ export function renderDetailSheetSvg(input: { document: PlotDocument; sheet: She
     ensurePaperFontsOnScreen();
     const svg = `<svg class="detail-sheet is-panel" viewBox="0 0 ${r(box.w)} ${r(box.h)}" width="100%" height="100%" preserveAspectRatio="none" aria-label="${esc(input.sheet.titleBlock.drawingTitle || input.sheet.name)}">
       <rect class="ds-paper" x="0" y="0" width="${r(box.w)}" height="${r(box.h)}"/>
-      ${generatedColumnSvg({ x: 0, y: 0, scale: 1, column: panel, typicalId: "" })}
-      ${panelHits(panel.drawing.hits ?? [])}
+      ${generatedColumnSvg({ x: 0, y: 0, scale: PAGE_DRAWING_SCALE, column: panel, typicalId: "" })}
+      ${panelHits(panel.drawing.hits ?? [], PAGE_DRAWING_SCALE)}
     </svg>`;
     cache.set(input.sheet, { key, svg });
     return svg;

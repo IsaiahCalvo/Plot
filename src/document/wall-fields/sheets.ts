@@ -1,3 +1,4 @@
+import { PAGE_DRAWING_SCALE } from "../paper-tokens.ts";
 import { makeDetailSheet } from "../detail-sheets.ts";
 import { refreshPage, type PageWant } from "../recipes/generated.ts";
 import { reconcilePages } from "../recipes/reconcile.ts";
@@ -121,6 +122,21 @@ export function wallColumnsOnSheet(host: Omit<WallFieldHost, "sections"> & { rea
   return wallPageGroups(wallFieldSet(host).columns)[index] ?? [];
 }
 
+/**
+ * The closets one G Sheet shows, without drawing it: the page card and `plot
+ * page` ask this, and on the test site they can ask before the drawing art
+ * has landed (typical-gen/art.ts), when drawing a column would throw.
+ */
+export function wallClosetKeysOnSheet(host: Omit<WallFieldHost, "sections"> & { readonly sections: readonly SectionLike[] }, sheet: Sheet): string[] {
+  if (!isWallFieldSheet(sheet)) return [];
+  const section = host.sections.find((item) => item.letter === WALL_FIELD_SECTION);
+  let index = section?.sheets.filter(isWallFieldSheet).findIndex((one) => one.id === sheet.id) ?? -1;
+  if (hasSchedule(host)) index -= 1;
+  if (index < 0) return [];
+  const entries = wallPageGroups(wallFieldPlan(host).entries)[index] ?? [];
+  return [...new Set(entries.map((entry) => entry.gear.closet.key))];
+}
+
 /** Is this G Sheet the Enclosure Schedule? */
 export function isEnclosureScheduleSheet(host: Omit<WallFieldHost, "sections"> & { readonly sections: readonly SectionLike[] }, sheet: Sheet): boolean {
   if (!isWallFieldSheet(sheet) || !hasSchedule(host)) return false;
@@ -131,8 +147,10 @@ export function isEnclosureScheduleSheet(host: Omit<WallFieldHost, "sections"> &
 /** What a G Sheet paints, in Viewport inches: the Enclosure Schedule, or its closets' columns. */
 export function wallSheetItems(host: Omit<WallFieldHost, "sections"> & { readonly sections: readonly SectionLike[] }, sheet: Sheet, w: number, h: number): DetailItem[] {
   if (isEnclosureScheduleSheet(host, sheet)) {
-    const drawing = enclosureScheduleDrawing(enclosureScheduleRows(host), w, h);
-    return [{ kind: "generated", x: 0, y: 0, scale: 1, typicalId: "", column: { drawing, box: { x: 0, y: 0, w, h }, hash: contentHash(JSON.stringify(drawing.prims)) } }];
+    // Laid out at 11x17 size and placed scaled up, so its sizes are Schneider's as written (2026-10-04).
+    const k = PAGE_DRAWING_SCALE;
+    const drawing = enclosureScheduleDrawing(enclosureScheduleRows(host), w / k, h / k);
+    return [{ kind: "generated", x: 0, y: 0, scale: k, typicalId: "", column: { drawing, box: { x: 0, y: 0, w: w / k, h: h / k }, hash: contentHash(JSON.stringify(drawing.prims)) } }];
   }
   return wallFieldItems(wallColumnsOnSheet(host, sheet), w, h);
 }

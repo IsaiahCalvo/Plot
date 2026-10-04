@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { layoutSchedule, PAGE_PAD_IN, schedulePageItems } from "../src/document/set-schedules/layout.ts";
 import { fitName, table, widthOf, type FrontItem } from "../src/document/front-layout-kit.ts";
-import { detailItems } from "../src/document/detail-layout.ts";
+import { DETAIL_TITLE_PT, detailItems } from "../src/document/detail-layout.ts";
 import { builtinTypicalsLibrary } from "../src/document/typicals-builtin.ts";
 import { wrapHead } from "../src/document/riser/riser-items.ts";
 import { wallFieldPlan } from "../src/document/wall-fields/columns.ts";
@@ -50,7 +50,7 @@ describe("detail Sheet titles", () => {
   const items = detailItems({ typicals: [byCode("A1"), byCode("A5"), byCode("A9")], cableTypes: [], columns: 3, w: 32.5, h: 22.9 });
 
   it("break after the colon, never leaving one word on the second line", () => {
-    const titles = items.flatMap((item) => (item.kind === "text" && item.sizePt === 18 ? [item.text] : []));
+    const titles = items.flatMap((item) => (item.kind === "text" && item.sizePt === DETAIL_TITLE_PT ? [item.text] : []));
     const wrapped = titles.filter((title) => title.endsWith(":"));
     expect(wrapped.length).toBeGreaterThan(0);
     for (const title of titles) expect(title.split(" ").length, title).toBeGreaterThan(1);

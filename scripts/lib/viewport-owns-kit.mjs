@@ -24,12 +24,12 @@ export function sheetOf(job, id = "B1") {
   return job.sections.flatMap((section) => section.sheets).find((sheet) => sheet.id === id);
 }
 
-/** The frame's clear box in Viewport inches (viewport-frame.ts: the 0.012 in edge, halved). */
+/** The frame's clear box in Viewport inches (sheet.ts viewportBoxInches and viewport-frame.ts at the 11x17 sizes: the 0.72 pt edge, halved). */
 export function frameOf(sheet) {
-  const w = sheet.template.paper.widthIn - 3 - 0.4;
-  const h = sheet.template.paper.heightIn - 0.28 * 2;
-  const inset = 0.006;
-  return { x: inset, y: inset, w: w - inset * 2, h: h - inset * 2, r: 0.42 - inset };
+  const w = sheet.template.paper.widthIn - (0.05 + 2.32 + 8.8 / 33) - 36 / 33;
+  const h = sheet.template.paper.heightIn - (18 / 33) * 2;
+  const inset = 0.72 / 33 / 2;
+  return { x: inset, y: inset, w: w - inset * 2, h: h - inset * 2, r: 9 / 33 - inset };
 }
 
 /** Is the whole box inside the rounded clear box, with a hair of tolerance? */

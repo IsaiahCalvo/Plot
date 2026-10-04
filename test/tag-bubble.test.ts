@@ -101,9 +101,9 @@ describe("the split bubble", () => {
     expect(text).toContain("(D-1-01) Tj");
     expect(text).toContain("(A1) Tj");
     expect(text).toContain("(TBD) Tj");
-    // Regular Arial Narrow (Helvetica at 82%), one size for name and codes, no bold.
-    expect(text).toMatch(/\/ArialNarrow 9 Tf\n82 Tz\n[^\n]+ Td\n\(D-1-01\) Tj/);
-    expect(text).toMatch(/\/ArialNarrow 9 Tf\n82 Tz\n[^\n]+ Td\n\(A1\) Tj/);
+    // Regular Arial Narrow (Helvetica at 82%), one size for name and codes, no bold: a new job's 13.5 pt tags (11x17 sizes).
+    expect(text).toMatch(/\/ArialNarrow 13.5 Tf\n82 Tz\n[^\n]+ Td\n\(D-1-01\) Tj/);
+    expect(text).toMatch(/\/ArialNarrow 13.5 Tf\n82 Tz\n[^\n]+ Td\n\(A1\) Tj/);
     expect(text).not.toMatch(/\/F2 [\d.]+ Tf\n100 Tz\n[^\n]+\n[^\n]+ Td\n\(A1\) Tj/);
   });
 });

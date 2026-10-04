@@ -81,8 +81,8 @@ describe("the same spot on the desk and on the issued page", () => {
   it("reads the PDF's words in Viewport inches", async () => {
     const boxes = await loadPlanText(sheetOf(roomOverLabel("Staff Area")));
     const open = boxes.find((box) => box.text === "OPEN OFFICE")!;
-    expect(open.x0).toBeCloseTo(15.65, 1);
-    expect(open.y0).toBeCloseTo(9.25, 1);
+    expect(open.x0).toBeCloseTo(15.49, 1);
+    expect(open.y0).toBeCloseTo(9.02, 1);
   });
 
   it("moves the tag off OPEN OFFICE on screen and prints it where the screen drew it", async () => {
@@ -104,7 +104,8 @@ describe("the same spot on the desk and on the issued page", () => {
     const items = (await (await pdf.getPage(1)).getTextContent()).items.filter((item) => "str" in item && item.str === "Staff Area") as { transform: number[]; width: number }[];
     expect(items).toHaveLength(1);
     const view = viewportBoxInches(sheet);
-    const centerIn = (items[0]!.transform[4]! + items[0]!.width / 2) / 72 - view.x;
+    // A new job prints on 11x17: the canvas sits 18 pt in, at 33 pt a canvas inch (2026-10-04).
+    const centerIn = (items[0]!.transform[4]! + items[0]!.width / 2 - 18) / 33 - view.x;
     expect(centerIn).toBeCloseTo(zone.at.xIn, 1);
     await pdf.destroy();
   });

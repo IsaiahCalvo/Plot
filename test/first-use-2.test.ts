@@ -125,16 +125,16 @@ describe("the closet's tag on the plan", () => {
       const shape = allSheets(doc).find((sheet) => sheet.id === spot.sheetId)!.shapes.find((item) => item.id === spot.shapeId)!;
       return shape.geom.kind === "text" ? shape.geom : null;
     };
-    expect(tag()).toMatchObject({ text: "MDF (120)", sizePt: 13.5 });
-    // 3/16 in letters need a box at least that tall; the words fit on one line.
-    expect(tag()!.heightIn).toBeGreaterThanOrEqual(13.5 / 72);
+    expect(tag()).toMatchObject({ text: "MDF (120)", sizePt: 20.25 });
+    // A new job's tags are 13.5 pt (11x17 sizes, 2026-10-04), so the room title is 20.25 pt; its box is at least that tall.
+    expect(tag()!.heightIn).toBeGreaterThanOrEqual(20.25 / 72);
     const { wrapShapeText } = await import("../src/document/print-text.ts");
-    expect(wrapShapeText(tag()!.text, tag()!.widthIn - 0.1, 13.5)).toHaveLength(1);
+    expect(wrapShapeText(tag()!.text, tag()!.widthIn - 0.1, 20.25)).toHaveLength(1);
     const { renderIssuePdf } = await import("../src/document/print.ts");
     const raw = Buffer.from(await renderIssuePdf(doc)).toString("latin1");
     const at = raw.indexOf("(MDF \\(120\\)) Tj");
     expect(at).toBeGreaterThan(0);
-    expect([...raw.slice(0, at).matchAll(/([\d.]+) Tf/g)].at(-1)?.[1]).toBe("13.5");
+    expect([...raw.slice(0, at).matchAll(/([\d.]+) Tf/g)].at(-1)?.[1]).toBe("20.25");
     doc = act(doc, { type: "setSymbolStyle", tagSizePt: 12 } as PlotAction);
     expect(tag()!.sizePt).toBe(18);
   });

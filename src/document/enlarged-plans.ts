@@ -1,4 +1,4 @@
-import { pageScaleOf, formatDrawingScale, standardScales } from "./scale.ts";
+import { pageScaleOf, scaleLabelOnPaper, standardScales } from "./scale.ts";
 import { printedScalesIn } from "./printed-scale.ts";
 import { viewportBoxInches, type Sheet } from "./sheet.ts";
 
@@ -39,8 +39,8 @@ export type EnlargedPlan = {
 
 export type PlanRect = { readonly xIn: number; readonly yIn: number; readonly widthIn: number; readonly heightIn: number };
 
-/** 1/2" = 1'-0". */
-export const ENLARGED_DEFAULT_SCALE = 1 / 2 / 12;
+/** 1/2" = 1'-0" on 11x17, in canvas inches (2026-10-04: a Drawing Scale reads true on 11x17). */
+export const ENLARGED_DEFAULT_SCALE = (1 / 2 / 12) * (24 / 11);
 /** How much bigger an enlarged plan draws when the floor plan has no scale. */
 export const ENLARGED_FALLBACK_FACTOR = 4;
 /** Room under the frame for the caption, paper inches. */
@@ -88,9 +88,10 @@ export function insideCrop(crop: PlanRect, point: { xIn: number; yIn: number }, 
 }
 
 /** The caption: "Enlarged plan: IDF 2, 1/2" = 1'-0"", or "not to scale" with no plan scale. */
-export function enlargedCaption(sheet: Sheet, plan: EnlargedPlan): string {
+/** The scale reads true on the paper the set prints on (2026-10-04): 11x17 by default, Arch D 24/11 larger. */
+export function enlargedCaption(sheet: Sheet, plan: EnlargedPlan, paper: "half" | "arch-d" = "half"): string {
   const name = plan.title.trim() || "Closet";
-  const scale = planScaleOf(sheet) ? formatDrawingScale(plan.paperInPerWorldIn) : "not to scale";
+  const scale = planScaleOf(sheet) ? scaleLabelOnPaper(plan.paperInPerWorldIn, paper) : "not to scale";
   return `Enlarged plan: ${name}, ${scale}`;
 }
 

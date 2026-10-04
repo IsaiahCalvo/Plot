@@ -1,7 +1,7 @@
 import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { largestFittingScale, printedScalesIn } from "../document/printed-scale.ts";
-import { formatDrawingScale, scaleOfLabel, standardScales } from "../document/scale.ts";
+import { formatDrawingScale, formatPhysicalScale, physicalScaleOfLabel, scaleOfLabel, standardScales } from "../document/scale.ts";
 import { classifyUnderlay, encodeUnderlayBytes, type PlaceUnderlayInput } from "../document/underlay.ts";
 import { viewportBoxInches } from "../document/sheet.ts";
 import { arg, ArgsError, bool, flag, need, num, parsePairArg, type Args } from "./args.ts";
@@ -86,7 +86,16 @@ function scaleArg(args: Args, name: string): number | undefined {
   return value;
 }
 
-const PLAN_USAGE = 'plot sheet plan <job> <sheet> --file /full/path/plan.pdf [--page 2] [--printed "1/8\\" = 1\'-0\\""] [--scale "3/32\\" = 1\'-0\\"" | --fit] | --remove';
+/** --printed: the scale on the architect's page, physical inches, not a Plot Drawing Scale. */
+function physicalScaleArg(args: Args, name: string): number | undefined {
+  const label = flag(args, name);
+  if (label === undefined) return undefined;
+  const value = physicalScaleOfLabel(label.replace(/[”″]/g, '"').replace(/[’′]/g, "'"));
+  if (value === null) throw new ArgsError(`--${name} takes a scale like 1/8" = 1'-0" or 1" = 20'-0", not "${label}".`);
+  return value;
+}
+
+const PLAN_USAGE ='plot sheet plan <job> <sheet> --file /full/path/plan.pdf [--page 2] [--printed "1/8\\" = 1\'-0\\""] [--scale "3/32\\" = 1\'-0\\"" | --fit] | --remove';
 const SCALE_USAGE = 'plot sheet scale <job> <sheet> --from x,y --to x,y --length "240\'" [--snap "3/32\\" = 1\'-0\\""] [--pages this|all]';
 
 export const PLAN_COMMANDS: Command[] = [
@@ -101,7 +110,7 @@ export const PLAN_COMMANDS: Command[] = [
       const page = num(args, "page") ?? 1;
       if (!Number.isInteger(page) || page < 1) throw new ArgsError("--page takes a page number, 1 or more.");
       const seen = await inspectFile(file, page);
-      const native = scaleArg(args, "printed") ?? seen.printed;
+      const native = physicalScaleArg(args, "printed") ?? seen.printed;
       const wanted = scaleArg(args, "scale");
       const steps = (doc: PlotDocument): PlotAction[] => {
         const sheet = findSheetRef(doc, arg(args, 1, "the Sheet, like B01"));
@@ -125,7 +134,7 @@ export const PLAN_COMMANDS: Command[] = [
       // The desk asks about the scale when the new page is another size; here the reply says it is gone (bughunt 10).
       const lost = before?.drawingScale && job && !job.drawingScale;
       const note = lost ? `The new plan is another size, so ${drawingNumberOf(arg(args, 1, ""))} has no Drawing Scale now. Set one with plot sheet scale.` : undefined;
-      return { ...result, printed: native === null ? null : formatDrawingScale(native), plan: job, ...(note ? { note } : {}) };
+      return { ...result, printed: native === null ? null : formatPhysicalScale(native), plan: job, ...(note ? { note } : {}) };
     },
   },
   {

@@ -114,7 +114,11 @@ describe("Openings", () => {
     const doc = withDoor();
     const north = walls(doc)[0]!;
     const turned = apply(doc, { type: "rotateShape", sheetId: S, shapeId: north.id, deg: 90 });
-    expect(walls(turned)[0]!.geom.openings[0]).toMatchObject({ id: "d1", offsetIn: 4, widthIn: 1 });
+    const door = walls(turned)[0]!.geom.openings[0]!;
+    // Close, not exact: the 11x17 scale (24/11) leaves float noise in the world-inch round trip.
+    expect(door.id).toBe("d1");
+    expect(door.offsetIn).toBeCloseTo(4, 9);
+    expect(door.widthIn).toBeCloseTo(1, 9);
     const mirrored = apply(doc, { type: "mirrorShape", sheetId: S, shapeId: north.id, a: P(0, 5), b: P(20, 5) });
     expect(walls(mirrored)[0]!.geom.a.yIn).toBeCloseTo(8, 6);
     expect(walls(mirrored)[0]!.geom.openings).toHaveLength(1);

@@ -1002,10 +1002,10 @@ function sheetSettingsBody(document: PlotDocument, sheet: Sheet | null): string 
     ], "Symbol ink on the PDF"))}
     <p class="pp-note">EDC color reads best on an aerial. For a black-and-white plan, pick Line, and Black ink for the PDF.</p>
     ${row("Paper", selectBox(`data-pp-paper ${canEdit() ? "" : "disabled"}`, [
-      { value: "archD", label: "Arch D (36 x 24)", on: document.printPaper !== "ansiB" },
       { value: "ansiB", label: "11x17", on: document.printPaper === "ansiB" },
+      { value: "archD", label: "Arch D (11x17 scaled up)", on: document.printPaper !== "ansiB" },
     ], "Paper size for the whole set"))}
-    <p class="pp-note">One size for the whole set. On 11x17 each Sheet shrinks to fit, so a printed scale no longer measures true.</p>`;
+    <p class="pp-note">One size for the whole set. Sheets are laid out on 11x17. Arch D prints them larger, and the title block gives each plan's true scale on Arch D.</p>`;
   const project = section("project", "Project", projectRows + addFrontHtml(document));
   if (!sheet) {
     return `${project}<p class="pp-empty">Open a Sheet to see its settings.</p>`;
@@ -1014,7 +1014,7 @@ function sheetSettingsBody(document: PlotDocument, sheet: Sheet | null): string 
   const calibrate = underlay
     ? `<button type="button" class="pp-join" data-forward="[data-calibrate-start]" title="Calibrate the Drawing Scale off two points" aria-label="Calibrate Drawing Scale" ${canEdit() ? "" : "disabled"}>${icon("ruler", 16)}</button>`
     : "";
-  const scale = `<div class="pp-joined">${stat(titleBlockScaleLabel(sheet) || "—", underlay ? "Calibrate sets this from two points on the Underlay. A plan with no scale prints NTS." : "Place an Underlay first. A plan with no scale prints NTS.")}${calibrate}</div>`;
+  const scale = `<div class="pp-joined">${stat(titleBlockScaleLabel(sheet, document.printPaper === "ansiB" ? "half" : "arch-d") || "—", underlay ? "Calibrate sets this from two points on the Underlay. A plan with no scale prints NTS." : "Place an Underlay first. A plan with no scale prints NTS.")}${calibrate}</div>`;
   const floor = { edit: "sheet-floor", value: String(sheet.buildingFloor), label: "Building floor", numeric: true, data: `data-sheet-id="${esc(sheet.id)}"` };
   const sheetRows = `
     ${row("Name", input({ edit: "sheet-name", value: sheet.titleBlock.drawingTitle || sheet.name, label: "Sheet name", data: `data-sheet-id="${esc(sheet.id)}"` }))}

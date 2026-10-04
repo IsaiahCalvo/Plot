@@ -138,14 +138,14 @@
    centered on the Viewport box, and everything inside the Viewport is cut at
    the stroke's inner edge, so the Underlay, Shapes and Devices never paint on
    the border at any zoom or while dragging. The border sits above them.
-   Sheet: the printed 0.012 in hairline in ink. Viewport mode: the border
+   Sheet: the printed 0.72 pt (11x17) frame in ink. Viewport mode: the border
    alone turns blue and holds 2 screen px. */
 .paper {
-  --vp-edge: 0.012in;
+  --vp-edge: 0.0218in;
 }
 
 .desk[data-focus="viewport"] .paper {
-  --vp-edge: max(0.012in, calc(2px / var(--desk-zoom, 1)));
+  --vp-edge: max(0.0218in, calc(2px / var(--desk-zoom, 1)));
 }
 
 .viewport-edge {
@@ -170,7 +170,7 @@
    (frame-pick.ts). Its border shows the pick color, 2 screen px. */
 .viewport-edge.is-picked rect {
   stroke: var(--select);
-  stroke-width: max(0.012in, calc(2px / var(--desk-zoom, 1)));
+  stroke-width: max(0.0218in, calc(2px / var(--desk-zoom, 1)));
 }
 
 .desk-pad,
@@ -206,6 +206,26 @@
   position: relative;
 }
 
+/* 2026-10-04, 11x17 is the layout size: the paper on the desk is the whole
+   17 x 11 sheet. The drawing canvas is 16.5 in of it; the sheet runs a
+   quarter inch (on 11x17) past each side, 0.5455 / 36 of the canvas. The
+   shadow sits on that sheet, not on the canvas. */
+.paper-slot::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: -1.515%;
+  right: -1.515%;
+  background: var(--paper);
+  box-shadow: var(--shadow-paper);
+  pointer-events: none;
+}
+
+.paper-slot > .paper {
+  box-shadow: none;
+}
+
 /* §2.6, §9.1 — white paper with a real cast shadow. No border, no radius:
    paper does not have rounded corners. */
 .paper {
@@ -227,8 +247,8 @@
   position: absolute;
   z-index: 2;
   overflow: hidden;
-  border-radius: 0.42in;
-  clip-path: inset(calc(var(--vp-edge) / 2) round calc(0.42in - var(--vp-edge) / 2));
+  border-radius: 0.2727in;
+  clip-path: inset(calc(var(--vp-edge) / 2) round calc(0.2727in - var(--vp-edge) / 2));
 }
 
 .viewport-hit.is-patching {

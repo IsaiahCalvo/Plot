@@ -1,3 +1,4 @@
+import { n } from "../src/document/pdf-write.ts";
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
@@ -169,7 +170,7 @@ describe("the issued PDF matches the desk", () => {
     const clip = text.indexOf(" W n");
     const image = text.indexOf("/Im1 Do");
     const view = viewportBoxInches(sheetOf(withImage()));
-    const edgeStart = `${(view.x + VIEWPORT_RADIUS_IN) * 72} ${(24 - view.y) * 72} m`;
+    const edgeStart = `${n((view.x + VIEWPORT_RADIUS_IN) * 72)} ${n((24 - view.y) * 72)} m`;
     const edge = text.indexOf(edgeStart, image);
     expect(clip).toBeGreaterThan(-1);
     expect(clip).toBeLessThan(image);

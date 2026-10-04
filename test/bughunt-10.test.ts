@@ -39,7 +39,8 @@ afterEach(() => rmSync(root, { recursive: true, force: true }));
 
 describe("a scale that is not a standard one reads as a tape says it", () => {
   it("writes 26'-0 3/8\", and reads its own words back", () => {
-    const ratio = 1 / (26.03 * 12);
+    // A canvas scale that prints 1" = 26.03 ft on 11x17 (canvas inches are 24/11 of printed ones, 2026-10-04).
+    const ratio = (1 / (26.03 * 12)) * (24 / 11);
     const label = formatDrawingScale(ratio);
     expect(label).toBe(`1" = 26'-0 3/8"`);
     expect(scaleOfLabel(label)! / ratio).toBeCloseTo(1, 3);

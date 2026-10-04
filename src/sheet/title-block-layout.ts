@@ -1,6 +1,7 @@
 export const STRIP_WIDTH_IN = 22.9;
 export const STRIP_HEIGHT_IN = 2.32;
-export const STRIP_RIGHT_IN = 0.48;
+/** The strip ends 19.6 pt from the paper's right edge on 11x17, as Schneider's does (x 1128.4 to 1204.4 pt). */
+export const STRIP_RIGHT_IN = 0.05;
 export const STRIP_INSET_Y_IN = 0.55;
 export const STRIP_GAP_IN = 0.14;
 export const BRAND_WIDTH_IN = 4.05;
