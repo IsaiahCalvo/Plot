@@ -1,20 +1,20 @@
 import type { PlotAction } from "../document/model.ts";
+import type { SetIssue } from "../document/front-matter.ts";
 import { REVISION_ROW_COUNT, type RevisionColumn, type Sheet } from "../document/sheet.ts";
-import { revisionSummary, usedRevisions } from "../document/revisions.ts";
+import { allSheetRevisions, issueRow, revisionsByHand, revisionSummary, sheetRevisions, type SheetRevision } from "../document/revisions.ts";
 import { GRIP } from "../sheet/sheets-panel.ts";
 import { icon } from "./icons.ts";
 import { keyText } from "./keymap.ts";
 import { ppKit } from "./selection-panel.ts";
 
 /**
- * The revision rows in the Title block panel (critique 7). On the paper they
- * are a rotated strip 7 px tall at Fit, and one row was three History steps.
- * Here they are the Sheets panel's list rows: one per revision, its number and
- * description (the date and initials in its tip); a click opens its four fields under it; the
- * grip drags it (Alt ↑ and Alt ↓ move it); the bin deletes it; Add revision
- * writes the next number, today's date and the last initials, as the strip
- * does on its first keystroke. Each is one undo step. The strip prints them
- * as before, top to bottom.
+ * The revision rows in the Title block panel (critique 7). Revisions belong to
+ * the set (BUILD-PLAN slice 14): each row is read from an issue in the Drawing
+ * List, so typing in a row changes every Sheet that went out in it; the bin
+ * takes this Sheet out of that issue (its X on the Drawing List); Add revision
+ * adds the next revision to every Sheet. A row set by hand on this Sheet shows
+ * "This Sheet only" and goes back to the set's row in one click. Each change
+ * is one undo step.
  */
 
 const COLUMNS: readonly { column: RevisionColumn; label: string }[] = [
@@ -26,7 +26,7 @@ const COLUMNS: readonly { column: RevisionColumn; label: string }[] = [
 
 /** The row whose fields are open, by its place in the list, per Sheet. */
 let open: { sheetId: string; index: number } | null = null;
-let shown: Sheet | null = null;
+let shown: { sheet: Sheet; issues: readonly SetIssue[] } | null = null;
 
 export function openRevision(sheetId: string, index: number | null): void {
   open = index === null ? null : { sheetId, index };
@@ -38,57 +38,104 @@ export function openRevisionIndex(sheetId: string): number | null {
 
 /** The Sheet the list last showed, for a repaint of the list alone. */
 export function revisionsSheet(): Sheet | null {
-  return shown;
+  return shown?.sheet ?? null;
 }
 
-function fields(sheet: Sheet, slot: number, number: string): string {
+/** The set's issues the list last read. */
+export function revisionsIssues(): readonly SetIssue[] {
+  return shown?.issues ?? [];
+}
+
+const plural = (count: number, word: string): string => `${count} ${word}${count === 1 ? "" : "s"}`;
+
+/** What the open row is and what typing in it changes. */
+function rowNote(item: SheetRevision, issues: readonly SetIssue[], sheet: Sheet): string {
   const esc = ppKit.esc;
-  const row = sheet.titleBlock.revisions[slot]!;
-  return `<div class="rev-fields" data-rev-fields="${slot}">${COLUMNS.map(({ column, label }) =>
+  const issue = issues.find((one) => one.id === item.issueId);
+  const edit = ppKit.canEdit() ? "" : "disabled";
+  const number = esc(item.row.number);
+  if (revisionsByHand(sheet)) return "";
+  if (item.source === "issue" && issue) {
+    return `<p class="pp-note">You change revision ${number} on all ${plural(issue.sheetIds.length, "Sheet")} that went out in it.</p>
+      <div class="pp-actions"><button type="button" class="pp-btn" data-rev-own data-sheet-id="${esc(sheet.id)}" ${edit}
+        title="Keep a different row for revision ${number} on this Sheet; the other Sheets keep the set's row">Change on this Sheet only</button></div>`;
+  }
+  if (item.source === "override" && issue) {
+    return `<p class="pp-note rev-own-note">Set by hand on this Sheet. The other Sheets say: ${esc(revisionSummary(issueRow(issue)))}.</p>
+      <div class="pp-actions"><button type="button" class="pp-btn" data-rev-use-set="${number}" data-sheet-id="${esc(sheet.id)}" ${edit}>Use the set's row</button></div>`;
+  }
+  return `<p class="pp-note rev-own-note">Only this Sheet has this row. The Drawing List doesn't list it.</p>`;
+}
+
+function fields(sheet: Sheet, item: SheetRevision, index: number, issues: readonly SetIssue[]): string {
+  const esc = ppKit.esc;
+  const number = item.row.number;
+  const inputs = COLUMNS.map(({ column, label }) =>
     ppKit.row(label, ppKit.input({
       edit: "tb-rev",
-      value: row[column],
-      label: `Revision ${number || slot + 1} ${label === "#" ? "number" : label}`,
-      data: `data-rev-slot="${slot}" data-rev-col="${column}" data-sheet-id="${esc(sheet.id)}"`,
-    }))).join("")}</div>`;
+      value: item.row[column],
+      label: `Revision ${number || index + 1} ${label === "#" ? "number" : label}`,
+      data: `data-rev-slot="${index}" data-rev-col="${column}" data-sheet-id="${esc(sheet.id)}"`,
+    }))).join("");
+  return `<div class="rev-fields" data-rev-fields="${index}">${inputs}${rowNote(item, issues, sheet)}</div>`;
 }
 
-/** Why Add revision is off at a full strip, in the panel's words. */
+/** Why Add revision is off on a Sheet set by hand with a full strip, in the panel's words. */
 export function revisionsFullWhy(): string {
   return `The title block holds ${REVISION_ROW_COUNT} revisions. Delete one to add another. When you issue the set and record it, Plot keeps the newest ${REVISION_ROW_COUNT}.`;
 }
 
-export function revisionsSectionHtml(sheet: Sheet): string {
-  shown = sheet;
+/** At five rows on a Sheet that reads the set: the strip shows the newest five, the Drawing List keeps them all. */
+export function revisionsNewestWhy(): string {
+  return `The title block shows the newest ${REVISION_ROW_COUNT}. The Drawing List keeps every revision.`;
+}
+
+function itemHtml(sheet: Sheet, item: SheetRevision, index: number, issues: readonly SetIssue[], byHand: boolean): string {
   const esc = ppKit.esc;
-  const used = usedRevisions(sheet.titleBlock.revisions);
-  const openAt = openRevisionIndex(sheet.id);
   const edit = ppKit.canEdit();
-  const keys = [keyText("delete"), keyText("sheet-earlier"), keyText("sheet-later")].join(", ");
-  const items = used.map(({ slot, row }, index) => {
-    const isOpen = openAt === index && edit;
-    return `
-      <div class="sl-item rev-item" data-rev-item="${index}" role="listitem">
-        <span class="sl-grip" aria-hidden="true" title="Drag to reorder">${GRIP}</span>
+  const isOpen = openRevisionIndex(sheet.id) === index && edit;
+  const keys = (byHand ? [keyText("delete"), keyText("sheet-earlier"), keyText("sheet-later")] : [keyText("delete")]).join(", ");
+  const summary = revisionSummary(item.row);
+  const own = !byHand && item.source !== "issue" ? `<span class="rev-own" title="Set by hand on this Sheet">This Sheet only</span>` : "";
+  // A row read from the set leaves this Sheet; a row of his own is deleted.
+  const fromSet = !byHand && item.source !== "hand";
+  const bin = fromSet ? `Take this Sheet out of revision ${item.row.number}` : `Delete ${summary}`;
+  return `
+      <div class="sl-item rev-item${own ? " is-own" : ""}" data-rev-item="${index}" role="listitem">
+        ${byHand ? `<span class="sl-grip" aria-hidden="true" title="Drag to reorder">${GRIP}</span>` : `<span class="sl-grip rev-no-grip" aria-hidden="true"></span>`}
         <button type="button" class="sl-row" data-rev-open="${index}" aria-current="${isOpen}" aria-expanded="${isOpen}"
-          aria-label="${esc(revisionSummary(row))}" title="${esc(`${revisionSummary(row)}. ${keys}`)}" ${edit ? "" : "disabled"}>
-          <span class="sl-id num">${esc(row.number || "–")}</span>
-          <span class="sl-title">${esc(row.description || "No description")}</span>
+          aria-label="${esc(summary)}${own ? ", this Sheet only" : ""}" title="${esc(`${summary}. ${keys}`)}" ${edit ? "" : "disabled"}>
+          <span class="sl-id num">${esc(item.row.number || "–")}</span>
+          <span class="sl-title">${esc(item.row.description || "No description")}</span>${own}
         </button>
-        <button type="button" class="sl-more" data-rev-delete="${index}" aria-label="Delete ${esc(revisionSummary(row))}" title="Delete" ${edit ? "" : "disabled"}>${icon("trash", 14)}</button>
-      </div>${isOpen ? fields(sheet, slot, row.number) : ""}`;
-  }).join("");
-  const full = used.length >= REVISION_ROW_COUNT;
-  const empty = used.length === 0 ? `<p class="pp-note">No revisions yet. Each one prints in the title block's revision strip.</p>` : "";
-  // Full: the button stays hoverable (aria-disabled, not disabled) so its tip
-  // shows, and the same words sit under it, since a greyed button with no
-  // reason reads as broken (bughunt 10, left item 2).
+        <button type="button" class="sl-more" data-rev-delete="${index}" aria-label="${esc(bin)}" title="${esc(bin)}" ${edit ? "" : "disabled"}>${icon(fromSet ? "x" : "trash", 14)}</button>
+      </div>${isOpen ? fields(sheet, item, index, issues) : ""}`;
+}
+
+export function revisionsSectionHtml(sheet: Sheet, issues: readonly SetIssue[] = []): string {
+  shown = { sheet, issues };
+  const esc = ppKit.esc;
+  const edit = ppKit.canEdit();
+  const byHand = revisionsByHand(sheet);
+  const rows = sheetRevisions(sheet, issues);
+  const items = rows.map((item, index) => itemHtml(sheet, item, index, issues, byHand)).join("");
+  const older = allSheetRevisions(sheet, issues).length - rows.length;
+  const full = byHand && rows.length >= REVISION_ROW_COUNT;
+  const lead = byHand
+    ? `<p class="pp-note rev-own-note" data-rev-by-hand>This Sheet's revisions are set by hand, so a change to the set doesn't reach it.</p>
+       <div class="pp-actions"><button type="button" class="pp-btn" data-rev-use-set="" data-sheet-id="${esc(sheet.id)}" ${edit ? "" : "disabled"}>Use the set's revisions</button></div>`
+    : `<p class="pp-note" data-rev-set>Revisions belong to the set. A change here changes every Sheet in that revision.</p>`;
+  const empty = rows.length === 0 ? `<p class="pp-note">No revisions yet. Each one prints in the title block's revision strip and the Drawing List.</p>` : "";
   const fullWhy = revisionsFullWhy();
+  const newest = !byHand && rows.length >= REVISION_ROW_COUNT ? `<p class="pp-note" data-rev-newest>${esc(revisionsNewestWhy())}${older > 0 ? ` ${plural(older, "older revision")} ${older === 1 ? "isn't" : "aren't"} shown here.` : ""}</p>` : "";
+  // Full on a hand copy: the button stays hoverable (aria-disabled, not disabled) so its tip
+  // shows, and the same words sit under it (bughunt 10, left item 2).
   const state = !edit ? "disabled" : full ? `aria-disabled="true" aria-describedby="rev-full-why"` : "";
+  const tip = full ? fullWhy : byHand ? "Add the next number, today's date and the last initials" : "Add the next revision to every Sheet, with today's date";
   const add = `<div class="pp-actions"><button type="button" class="pp-btn" data-rev-add data-sheet-id="${esc(sheet.id)}" ${state}
-    title="${full ? esc(fullWhy) : "Add the next number, today's date and the last initials"}">${icon("plus", 14)}Add revision</button></div>${full && edit ? `<p class="pp-note" id="rev-full-why" data-rev-full>${esc(fullWhy)}</p>` : ""}`;
+    title="${esc(tip)}">${icon("plus", 14)}Add revision</button></div>${full && edit ? `<p class="pp-note" id="rev-full-why" data-rev-full>${esc(fullWhy)}</p>` : ""}`;
   const list = `<div class="sl rev-list" role="list" aria-label="Revisions" data-rev-list data-sheet-id="${esc(sheet.id)}">${items}</div>`;
-  return `<div data-rev-section>${ppKit.section("revisions", "Revisions", `${list}${empty}${add}`, `<span class="pp-kind num">${used.length} of ${REVISION_ROW_COUNT}</span>`)}</div>`;
+  return `<div data-rev-section>${ppKit.section("revisions", "Revisions", `${lead}${list}${empty}${newest}${add}`, `<span class="pp-kind num">${rows.length} of ${REVISION_ROW_COUNT}</span>`)}</div>`;
 }
 
 /** The panel's edit for one revision field, or null when the input is not one. */
@@ -97,5 +144,11 @@ export function revisionFieldEdit(field: HTMLInputElement): { action: PlotAction
   const column = field.dataset.revCol as RevisionColumn | undefined;
   const sheetId = field.dataset.sheetId ?? "";
   if (!Number.isInteger(slot) || !column || !sheetId) return null;
-  return { action: { type: "editTitleBlockField", sheetId, edit: { field: "revision", row: slot, column, value: field.value.trim() } }, done: "Revision changed" };
+  const sheet = revisionsSheet();
+  const item = sheet && sheet.id === sheetId ? sheetRevisions(sheet, revisionsIssues())[slot] : undefined;
+  const everywhere = sheet !== null && !revisionsByHand(sheet) && item?.source === "issue";
+  return {
+    action: { type: "editSheetRevision", sheetId, slot, column, value: field.value.trim() },
+    done: everywhere ? `Revision ${item!.row.number} changed on every Sheet in it` : "Revision changed",
+  };
 }

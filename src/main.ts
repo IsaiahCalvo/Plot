@@ -1929,11 +1929,13 @@ async function editRevision(row: number, column: string, value: string): Promise
   if (column !== "number" && column !== "date" && column !== "description" && column !== "by") {
     return;
   }
-  typeIntoField(`revision:${row}:${column}`, {
-    type: "editTitleBlockField",
-    sheetId: state.selectedSheetId,
-    edit: { field: "revision", row, column, value },
-  });
+  // The row is read from the set's issues (slice 14): typing in it edits the issue on every Sheet.
+  try {
+    typeIntoField(`revision:${row}:${column}`, { type: "editSheetRevision", sheetId: state.selectedSheetId, slot: row, column, value });
+  } catch (error) {
+    setStatus(error instanceof Error ? error.message : "That revision change could not be made", "error");
+    return;
+  }
   window.clearTimeout(fieldSaveTimer);
   fieldSaveTimer = window.setTimeout(() => {
     fieldSaveTimer = undefined;

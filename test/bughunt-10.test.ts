@@ -7,6 +7,7 @@ import { helpText, runCommand } from "../src/agent/commands.ts";
 import { readPlot } from "../src/document/plot-store.ts";
 import { formatDrawingScale, parseWorldInches, scaleOfLabel } from "../src/document/scale.ts";
 import type { PlotDocument } from "../src/document/model.ts";
+import { sheetRevisionRows } from "../src/document/revisions.ts";
 
 /**
  * Bughunt 10 (docs/ui/build-v4/BUGHUNT-10.md): the Typicals editor, title block revisions, the floor plan
@@ -86,7 +87,7 @@ describe("revisions", () => {
     await ok("front", "revision", JOB, "--description", "  ");
     expect((doc().issues ?? []).map((i) => i.description)).toEqual(["Submittal", "Revision 1"]);
     const b01 = doc().sections.flatMap((s) => s.sheets).find((s) => s.id === "B1")!;
-    expect(b01.titleBlock.revisions[1]!.description).toBe("Revision 1");
+    expect(sheetRevisionRows(b01, doc().issues)[1]!.description).toBe("Revision 1");
   });
 
   it("ends the number clash with a full stop", async () => {
