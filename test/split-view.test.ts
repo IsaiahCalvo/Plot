@@ -244,7 +244,7 @@ describe("split view: wiring", () => {
   it("puts a labelled split button in the bottom strip", () => {
     const html = splitButtonHtml();
     expect(html).toContain("data-split-menu");
-    expect(html).toContain('aria-label="Split view"');
+    expect(html).toContain('aria-label="Views"');
   });
 
   it("paints the view panes after every paint of the app", () => {
