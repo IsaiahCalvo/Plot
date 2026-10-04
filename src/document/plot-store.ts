@@ -456,6 +456,12 @@ export function renamePlot(input: {
   if (existsSync(oldBackups) && (caseOnly || !existsSync(newBackups))) {
     renameSync(oldBackups, `${oldBackups}.moving`);
     renameSync(`${oldBackups}.moving`, newBackups);
+  } else if (!caseOnly && existsSync(patchingRecordFor(from))) {
+    // The new name already has a backups folder (an older job of that name), so the old one stays put. The note of
+    // what Plot last wrote to the job's Excel still goes along: without it the save below took his workbook as
+    // Plot's own and wrote over edits he had not applied (decisions audit 6).
+    mkdirSync(newBackups, { recursive: true });
+    copyFileSync(patchingRecordFor(from), patchingRecordFor(to));
   }
   if (caseOnly && current) {
     renameSync(from, `${from}.renaming`);

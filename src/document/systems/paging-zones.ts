@@ -21,6 +21,8 @@ export type Zone = {
   readonly watts: number;
   readonly lineVs: readonly (70 | 25)[];
   readonly amp?: { readonly device: Device; readonly channel: number; readonly product: SystemProduct | undefined };
+  /** The amplifier that lists this zone past its channels (decisions audit 6): no line, so no amp, and its own warning. */
+  readonly pastChannels?: Device;
   readonly gauge: number;
   readonly code: string;
   readonly longestFt: number | null;
@@ -132,9 +134,14 @@ export function pagingZones(host: SystemHost): Zone[] {
     byKey.set(key, entry);
   }
   const amps = new Map<string, { device: Device; channel: number }>();
+  const past = new Map<string, Device>();
   for (const device of host.devices.filter((d) => isAmplifier(host, d))) {
-    deviceField(device, "zone").split(/[,;]/).map((s) => s.trim()).filter(Boolean).forEach((z, i) => amps.set(zoneKey(z), { device, channel: i + 1 }));
+    // A zone past the Typical's channels (V18: two) runs no line, so it is on no channel: "Ch 3" named a channel the
+    // amplifier lacks (decisions audit 6). paging-check says so once.
+    const channels = ampChannels(host, device) || Infinity;
+    ampZones(device).forEach((z, i) => (i < channels ? amps.set(zoneKey(z), { device, channel: i + 1 }) : past.set(zoneKey(z), device)));
   }
+  for (const key of amps.keys()) past.delete(key);
   return [...byKey.entries()].sort((a, b) => a[1].number.localeCompare(b[1].number, undefined, { numeric: true })).map(([key, z]) => {
     const watts = z.speakers.reduce((s, x) => s + x.watts, 0);
     const lineVs = [...new Set(z.speakers.map((s) => s.lineV).filter((v): v is 70 | 25 => v !== null))];
@@ -144,7 +151,7 @@ export function pagingZones(host: SystemHost): Zone[] {
     const amp = amps.get(key);
     return {
       key, number: z.number, name: z.name, speakers: z.speakers, watts, lineVs,
-      ...(amp ? { amp: { ...amp, product: ampProduct(amp.device) } } : {}),
+      ...(amp ? { amp: { ...amp, product: ampProduct(amp.device) } } : past.has(key) ? { pastChannels: past.get(key)! } : {}),
       gauge, code,
       longestFt: feet.length ? Math.max(...feet) : null,
       maxFt: maxRunFt(watts, gauge, lineVs.length === 1 && lineVs[0] === 25 ? 25 : 70),

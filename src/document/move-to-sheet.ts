@@ -1,5 +1,5 @@
 import { dropSizeInches, requireBlock, type Device, type Stencil } from "./device.ts";
-import { viewportBoxInches, type Sheet } from "./sheet.ts";
+import { drawingNumber, viewportBoxInches, type Sheet } from "./sheet.ts";
 
 /**
  * Move to Sheet (bughunt 8, left item 1). Cut and Paste to another floor made new Devices with no IP, MAC
@@ -20,11 +20,11 @@ export function moveDevicesToSheetOn(input: {
   const moving = input.devices.filter((device) => ids.has(device.id));
   if (moving.length === 0) throw new Error("Pick the Devices to move first");
   if (moving.length !== ids.size) throw new Error("A Device you picked is gone");
-  if (input.at && moving.length !== 1) throw new Error("A spot moves one Device; move several without one");
+  if (input.at && moving.length !== 1) throw new Error("A spot is for one Device. To move several, leave the spot out.");
   const unplaced = moving.find((device) => device.placement.kind !== "placed");
   if (unplaced) throw new Error(`${unplaced.name} is not on a Sheet yet. Place it first.`);
   if (moving.every((device) => device.placement.kind === "placed" && device.placement.sheetId === input.sheet.id)) {
-    throw new Error(`Those Devices are already on ${input.sheet.name || "that Sheet"}`);
+    throw new Error(`${moving.length === 1 ? `${moving[0]!.name} is` : "Those Devices are"} already on ${drawingNumber(input.sheet.id)}.`);
   }
   const box = viewportBoxInches(input.sheet);
   const clamp = (value: number, max: number) => Math.min(Math.max(value, 0), max);

@@ -24,7 +24,8 @@ export function pagingChecks(host: SystemHost): SystemFinding[] {
     const channels = ampChannels(host, amp);
     const extra = ampZones(amp).slice(channels);
     if (channels < 1 || extra.length === 0) continue;
-    const list = extra.map((z) => `Zone ${z}`).join(extra.length === 2 ? " and " : ", ");
+    const names = extra.map((z) => `Zone ${z}`);
+    const list = names.length > 1 ? `${names.slice(0, -1).join(", ")} and ${names.at(-1)}` : names[0]!;
     const code = typicalCodeOf(host, amp);
     out.push(finding(P, "warn", "channels", `${amp.name} lists ${channels + extra.length} zones, but its ${code || "amplifier"} has ${channels} channel${channels === 1 ? "" : "s"}, so ${list} get${extra.length === 1 ? "s" : ""} no 70 V line. Feed ${extra.length === 1 ? "it" : "them"} from another amplifier.`, [amp]));
   }
@@ -48,7 +49,7 @@ function zoneChecks(out: SystemFinding[], z: Zone): void {
     const fix = z.gauge > 16 ? "Use 16/2 (U1H) or split the zone" : "Split the zone";
     out.push(finding(P, "fail", "loss", `${zoneWords(z)} has ${fmt(z.watts)} W on ${z.longestFt} ft of ${z.gauge}/2; Bogen's chart allows ${z.maxFt} ft. ${fix}.`, devices));
   }
-  if (!z.amp && z.speakers.some((s) => !s.ip)) out.push(finding(P, "warn", "noamp", `Feed ${zoneWords(z)} from an amplifier: type its zone number in an AMP's Zone field, one zone per channel.`, devices));
+  if (!z.amp && !z.pastChannels && z.speakers.some((s) => !s.ip)) out.push(finding(P, "warn", "noamp", `Feed ${zoneWords(z)} from an amplifier: type its zone number in an AMP's Zone field, one zone per channel.`, devices));
 }
 
 function ampChecks(out: SystemFinding[], zones: readonly Zone[]): void {
