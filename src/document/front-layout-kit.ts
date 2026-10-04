@@ -1,5 +1,9 @@
 import type { SymbolKey, SymbolStyle } from "./plan-symbols.ts";
 import { boldWidthIn, regularWidthIn } from "./print-text.ts";
+import { CONTENT_LEFT_PT, sheetIn } from "./paper-tokens.ts";
+
+/** Front Sheets draw inside this inset from the frame (front-layout.ts): the one left edge schedule pages share (UI audit 4). */
+export const FRONT_PAD_IN = sheetIn(CONTENT_LEFT_PT);
 
 /**
  * A front Sheet's drawing as plain items in Viewport inches, like the detail

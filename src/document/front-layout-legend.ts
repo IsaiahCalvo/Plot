@@ -1,9 +1,9 @@
-import { canvasPt, TYPE } from "./paper-tokens.ts";
+import { canvasPt, titleBaselineIn, TYPE } from "./paper-tokens.ts";
 import type { Abbreviation } from "./front-matter.ts";
 import { cablePartText, type CableType } from "./cable-types.ts";
 import type { Labeling, LegendSymbol, TypicalIndexRow } from "./front-data.ts";
 import type { SymbolStyle } from "./plan-symbols.ts";
-import { fitName, heading, lineIn, rule, text, widthOf, wrap, type Column, type FrontItem } from "./front-layout-kit.ts";
+import { fitName, FRONT_PAD_IN, heading, lineIn, rule, text, widthOf, wrap, type Column, type FrontItem } from "./front-layout-kit.ts";
 
 /**
  * The Legend, after SE-011's Legend Page (SEC-A02): three columns, each under a
@@ -25,6 +25,8 @@ export type LegendInput = {
 
 /** Schneider's legend on 11x17: column heads 9.96 pt bold, body 8.04 pt (tokens.json; canvas points). */
 const HEAD_PT = canvasPt(TYPE.legendHeading);
+/** Where each column's heading starts: its words on the one title band every page shares (UI audit 4; they sat 0.42 in lower). */
+const TOP = titleBaselineIn(TYPE.legendHeading) - FRONT_PAD_IN - HEAD_PT / 72;
 /** The Device Labeling box's own small bold headings. */
 const SUB_PT = 16;
 const BODY_PT = canvasPt(8.04);
@@ -32,7 +34,7 @@ const BODY_PT = canvasPt(8.04);
 const LEAD = 0.022;
 
 function symbolsColumn(out: FrontItem[], rows: readonly LegendSymbol[], x: number, w: number, h: number, style: SymbolStyle = "edc"): void {
-  let y = heading(out, x, 0.2, w, "Symbols", HEAD_PT);
+  let y = heading(out, x, TOP, w, "Symbols", HEAD_PT);
   if (rows.length === 0) {
     out.push({ kind: "hint", x, y: y + 0.3, text: "Place Devices on a plan. Each kind you place gets a row here.", sizePt: 18 });
     return;
@@ -185,7 +187,7 @@ function openTable(out: FrontItem[], at: { x: number; y: number; columns: readon
 function cablesBlock(out: FrontItem[], cables: readonly CableType[], typicals: readonly TypicalIndexRow[], x: number, w: number, h: number): void {
   // Schneider's legend tables at the body size, 8.04 pt on 11x17; a narrow column never under 6.74 pt.
   const size = w > 11 ? BODY_PT : canvasPt(TYPE.tableI);
-  let y = 0.2;
+  let y = TOP;
   if (cables.length === 0) {
     // No heading on paper over an empty table; the hint shows on screen only.
     out.push({ kind: "hint", x, y: y + 0.4, text: "Give a Device a cable or a Typical. Its cable codes list here.", sizePt: 18 });
@@ -233,8 +235,8 @@ export function legendItems(input: LegendInput, x0: number, w: number, h: number
   const c3 = w - c1 - c2 - gap * 2;
   symbolsColumn(out, input.symbols, x0, c1, h, input.symbolStyle);
   const x2 = x0 + c1 + gap;
-  const below = abbreviationsBlock(out, input.abbreviations, x2, 0.2, c2, input.labeling ? h * 0.6 : h - 0.2);
-  if (input.labeling) labelingBlock(out, input.labeling, x2, Math.max(below, 0.2), c2);
+  const below = abbreviationsBlock(out, input.abbreviations, x2, TOP, c2, input.labeling ? h * 0.6 : h - 0.2);
+  if (input.labeling) labelingBlock(out, input.labeling, x2, Math.max(below, TOP), c2);
   cablesBlock(out, input.cables, input.typicals, x2 + c2 + gap, c3, h);
   return out;
 }

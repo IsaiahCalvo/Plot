@@ -5,7 +5,7 @@ import { DETAIL_TITLE_PT, detailItems } from "../src/document/detail-layout.ts";
 import { defaultCableTypes } from "../src/document/cable-types.ts";
 import { titleBlockScaleLabel } from "../src/document/sheet.ts";
 import { layoutSchedule, schedulePageItems } from "../src/document/set-schedules/layout.ts";
-import { SCHEDULE_TABLE_TOP_IN, SCHEDULE_TITLE_BASELINE_IN, SCHEDULE_TITLE_BASELINE_IN11, SCHEDULE_TITLE_PT, SCHEDULE_TITLE_PT11 } from "../src/document/schedule-title.ts";
+import { SCHEDULE_LEFT_IN11, SCHEDULE_TABLE_TOP_IN, SCHEDULE_TITLE_BASELINE_IN, SCHEDULE_TITLE_BASELINE_IN11, SCHEDULE_TITLE_PT, SCHEDULE_TITLE_PT11 } from "../src/document/schedule-title.ts";
 import { enclosureScheduleDrawing } from "../src/document/gear-model/enclosure-schedule.ts";
 import { panelJob } from "../src/document/panel-layout/index.ts";
 import { panelPageDrawing, panelPages } from "../src/document/panel-layout/pages.ts";
@@ -98,7 +98,8 @@ describe("Section H titles", () => {
     const words = panelPageDrawing(panels, page, 32.6, 21.4, () => "L01").prims.flatMap((p) => (p.t === "text" ? [p] : []));
     expect(words.some((p) => p.anchor === "middle" && p.size === 9.96)).toBe(false);
     const first = words.find((p) => p.s === "Access Control System Board Schedule")!;
-    expect([first.size, first.x, first.y]).toEqual([SCHEDULE_TITLE_PT11, 0.25, SCHEDULE_TITLE_BASELINE_IN11]);
+    // The one left edge every schedule page shares (UI audit 4): 13.2 pt in, not 18.
+    expect([first.size, first.x, first.y]).toEqual([SCHEDULE_TITLE_PT11, SCHEDULE_LEFT_IN11, SCHEDULE_TITLE_BASELINE_IN11]);
   });
 
   it("H02 centers its drawing title over the panel views, not the whole Sheet", () => {

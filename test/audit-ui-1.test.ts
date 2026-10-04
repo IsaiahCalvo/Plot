@@ -13,12 +13,12 @@ import { schoolJob } from "./wall-fields-job.ts";
 
 describe("schedule tables start on the set's left edge", () => {
   it("insets every set schedule 0.4 in, as the front Sheets, G01 and the H Sheets", () => {
-    expect(PAGE_PAD_IN).toBe(0.4);
+    expect(PAGE_PAD_IN).toBeCloseTo(0.4, 9);
     const table = { title: "Cable Schedule", columns: [{ header: "Cable Tag", weight: 1 }, { header: "From", weight: 1 }], groups: [{ heading: "", rows: [{ deviceIds: [], cells: ["C-01-01", "C-1-01"] }] }] };
     const layout = layoutSchedule(table as never, { w: 33, h: 21 });
     const items = schedulePageItems(layout, 0);
     const title = items.find((item) => item.kind === "text" && item.text === "Cable Schedule");
-    expect(title && title.kind === "text" && title.x).toBe(0.4);
+    expect(title && title.kind === "text" && title.x).toBeCloseTo(0.4, 9);
     const lefts = items.flatMap((item) => (item.kind === "rule" ? [Math.min(item.x1, item.x2)] : []));
     expect(Math.min(...lefts)).toBeCloseTo(0.4, 6);
   });
