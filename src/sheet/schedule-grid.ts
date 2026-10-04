@@ -109,6 +109,12 @@ function sync(state: Live, view: GridView): void {
   markRows(state);
 }
 
+/** The Device a drawn row finds on the plan: its own id, or the panel an enclosure or board row names. */
+function deviceOfRow(state: Live, y: number): string | null {
+  const id = state.ids[y];
+  return id ? (state.view.picks?.get(id) ?? id) : null;
+}
+
 /**
  * The row of the Device picked on the plan wears the accent wash, and an IP
  * or switch port used twice is marked (workflow audit 3 and 5). Classes only:
@@ -119,7 +125,7 @@ function markRows(state: Live): void {
   if (!body) return;
   const rows = [...body.children] as HTMLElement[];
   rows.forEach((row, y) => {
-    row.classList.toggle("is-linked", state.ids[y] === state.linked && state.linked !== null);
+    row.classList.toggle("is-linked", state.linked !== null && deviceOfRow(state, y) === state.linked);
     // A row keeps its number through a sort, as Excel's filter keeps row
     // numbers: the number is the Device's place in the Schedule, not the line.
     const index = row.firstElementChild;
@@ -188,7 +194,7 @@ function link(state: Live, deviceId: string | null): void {
     return;
   }
   state.picked = null;
-  const y = state.ids.indexOf(deviceId);
+  const y = state.ids.findIndex((_, at) => deviceOfRow(state, at) === deviceId);
   const row = state.host.querySelector("tbody")?.children[y];
   if (row instanceof HTMLElement) {
     row.scrollIntoView({ block: "nearest", inline: "nearest" });
@@ -276,8 +282,13 @@ function create(input: { document: PlotDocument; kind: OpenScheduleKind; view: G
         }));
       }
       if (!state || (role !== "cell" && role !== "row")) return false as unknown as null;
-      const deviceId = state.ids[Number(y)] ?? null;
-      return openPlotMenu(scheduleContextItems({ deviceId, target: keyTarget(state), onShow: (id) => state?.handlers.onShowOnPlan?.(id), onDelete: (id) => state?.handlers.onDeleteDevice?.(id) }));
+      const rowId = state.ids[Number(y)] ?? null;
+      const pick = rowId ? state.view.picks?.get(rowId) : undefined;
+      const deviceId = pick ?? rowId;
+      // An enclosure or board row only finds its panel: deleting it must never delete the ACP.
+      const isDevice = !pick || Boolean(rowId && state.view.targets?.has(rowId));
+      const onDelete = isDevice ? (id: string) => state?.handlers.onDeleteDevice?.(id) : undefined;
+      return openPlotMenu(scheduleContextItems({ deviceId, target: keyTarget(state), onShow: (id) => state?.handlers.onShowOnPlan?.(id), ...(onDelete ? { onDelete } : {}) }));
     },
     worksheets: [
       {
@@ -327,8 +338,10 @@ function create(input: { document: PlotDocument; kind: OpenScheduleKind; view: G
       focusSink();
       if (!state || state.syncing || !origin || y1 !== y2) return;
       const target = state;
-      // A schedule with several rows per Device ("id#2") finds the Device itself.
-      const deviceId = deviceOfGridRow(target.ids[y1]);
+      // A schedule with several rows per Device ("id#2") finds the Device
+      // itself; an enclosure or board row finds its panel.
+      const rowId = target.ids[y1];
+      const deviceId = (rowId && target.view.picks?.get(rowId)) || deviceOfGridRow(rowId);
       if (!deviceId || deviceId === target.linked) return;
       window.clearTimeout(pickTimer);
       // Arrowing down the rows walks the plan with them, after the key settles.
@@ -359,9 +372,31 @@ function create(input: { document: PlotDocument; kind: OpenScheduleKind; view: G
   const hidden = hiddenColumns(input.kind).map((key) => input.view.columns.findIndex((column) => column.key === key)).filter((index) => index >= 0);
   if (hidden.length > 0) sheet.hideColumn(hidden);
   installSortClick(host, sheet);
+  installWhyHover(state);
   installGridKeys(keyTarget(state));
   installTabWrap();
   return state;
+}
+
+/**
+ * A gray cell says why it takes no typing, on hover, in the table spec's
+ * words ("Plot measures this along the Pathways on the plan."). Set when the
+ * pointer arrives, so a 500-row table pays nothing until he looks. A cell
+ * that already says something (a duplicate, a hand-set Cable) keeps it.
+ */
+function whyOfCell(state: Live, cell: HTMLElement): string | null {
+  const column = state.view.columns[Number(cell.dataset.x)];
+  if (!column || !column.readOnly || !column.why) return null;
+  return column.why;
+}
+
+function installWhyHover(state: Live): void {
+  state.host.addEventListener("mouseover", (event) => {
+    const cell = event.target instanceof Element ? event.target.closest<HTMLElement>("td[data-x]") : null;
+    if (!cell || cell.title || !live || live.host !== state.host) return;
+    const why = whyOfCell(live, cell);
+    if (why) cell.title = why;
+  });
 }
 
 /**

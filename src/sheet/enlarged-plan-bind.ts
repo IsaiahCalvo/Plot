@@ -3,6 +3,7 @@ import { clampFrame, ENLARGED_MIN_IN } from "../document/enlarged-plans.ts";
 import type { Sheet } from "../document/sheet.ts";
 import { closetLabel, riserCloset } from "../document/closets.ts";
 import type { Closet } from "../document/links/types.ts";
+import { findViewport, paperToPlan, sheetViewports, snapFrame, type PaperRect } from "../document/viewports.ts";
 import { repaintApp } from "../shell/contracts.ts";
 import { createSlot, type Slot } from "../shell/store.ts";
 import { PX_PER_IN } from "./camera.ts";
@@ -20,21 +21,44 @@ function repaint(): void {
   repaintApp.peek()?.();
 }
 
-type Drag = { kind: "move" | "resize"; downX: number; downY: number; grab: { xIn: number; yIn: number }; moved: boolean };
+/** The view whose card said Pan: a drag inside it slides the plan, not the frame. */
+let panningId: string | null = null;
+
+type Drag = { kind: "move" | "resize" | "pan"; downX: number; downY: number; grab: { xIn: number; yIn: number }; at: { xIn: number; yIn: number }; moved: boolean };
+
+/** Thin lines where a dragged frame met another view's edge or middle (viewports.ts snapFrame). */
+function showGuides(paper: HTMLElement, guides: readonly { axis: "x" | "y"; at: number }[]): void {
+  for (const old of paper.querySelectorAll(".viewport-guide")) old.remove();
+  for (const guide of guides) {
+    const line = document.createElement("div");
+    line.className = `viewport-guide is-${guide.axis}`;
+    line.style[guide.axis === "x" ? "left" : "top"] = `${guide.at * PX_PER_IN}px`;
+    paper.append(line);
+  }
+}
+
+function placeFrame(frame: HTMLElement, box: PaperRect): void {
+  frame.style.left = `${box.xIn * PX_PER_IN}px`;
+  frame.style.top = `${box.yIn * PX_PER_IN}px`;
+  frame.style.width = `${box.widthIn * PX_PER_IN}px`;
+  frame.style.height = `${box.heightIn * PX_PER_IN}px`;
+}
 
 function bindFrame(input: { frame: HTMLElement; paper: HTMLElement; sheet: Sheet; closets: readonly Closet[] }): void {
   const { frame, paper, sheet } = input;
   const id = frame.dataset.enlargedPlan ?? "";
-  const plan = sheet.enlargedPlans?.find((item) => item.id === id);
-  if (!plan) return;
+  const vp = findViewport(sheet, id);
+  if (!vp || vp.kind === "main") return;
+  const others = sheetViewports(sheet).filter((item) => item.id !== id).map((item) => item.frame);
   let drag: Drag | null = null;
-  let box = { xIn: plan.xIn, yIn: plan.yIn, widthIn: plan.widthIn, heightIn: plan.heightIn };
+  let box: PaperRect = { ...vp.frame };
+  if (panningId === id) frame.classList.add("is-panning");
   frame.addEventListener("pointerdown", (event) => {
     const target = event.target as HTMLElement | null;
     if (event.button !== 0 || target?.closest("[data-enlarged-card]")) return;
     const at = paperInchesFromClient(paper, sheet, event.clientX, event.clientY);
-    const kind = target?.closest("[data-enlarged-resize]") ? "resize" : "move";
-    drag = { kind, downX: event.clientX, downY: event.clientY, grab: { xIn: at.xIn - box.xIn, yIn: at.yIn - box.yIn }, moved: false };
+    const kind = target?.closest("[data-enlarged-resize]") ? "resize" : panningId === id ? "pan" : "move";
+    drag = { kind, downX: event.clientX, downY: event.clientY, grab: { xIn: at.xIn - box.xIn, yIn: at.yIn - box.yIn }, at, moved: false };
     frame.setPointerCapture(event.pointerId);
     event.preventDefault();
     event.stopPropagation();
@@ -44,30 +68,46 @@ function bindFrame(input: { frame: HTMLElement; paper: HTMLElement; sheet: Sheet
     if (!drag.moved && Math.hypot(event.clientX - drag.downX, event.clientY - drag.downY) < 4) return;
     drag.moved = true;
     const at = paperInchesFromClient(paper, sheet, event.clientX, event.clientY);
-    const next =
+    if (drag.kind === "pan") {
+      const dx = (at.xIn - drag.at.xIn) * PX_PER_IN;
+      const dy = (at.yIn - drag.at.yIn) * PX_PER_IN;
+      for (const layer of frame.querySelectorAll<HTMLElement>(".enlarged-plan-clip, .enlarged-plan-devices")) layer.style.translate = `${dx}px ${dy}px`;
+      frame.dataset.live = JSON.stringify(at);
+      return;
+    }
+    const raw =
       drag.kind === "move"
         ? { ...box, xIn: at.xIn - drag.grab.xIn, yIn: at.yIn - drag.grab.yIn }
         : { ...box, widthIn: Math.max(ENLARGED_MIN_IN, at.xIn - box.xIn), heightIn: Math.max(ENLARGED_MIN_IN, at.yIn - box.yIn) };
-    const clamped = clampFrame(sheet, next);
-    frame.style.left = `${clamped.xIn * PX_PER_IN}px`;
-    frame.style.top = `${clamped.yIn * PX_PER_IN}px`;
-    frame.style.width = `${clamped.widthIn * PX_PER_IN}px`;
-    frame.style.height = `${clamped.heightIn * PX_PER_IN}px`;
+    // Alt drags free, the way Rayon and Figma drop snapping while Alt is down.
+    const snapped = event.altKey ? { frame: raw, guides: [] } : snapFrame(clampFrame(sheet, raw), others, drag.kind === "resize" ? "resize" : "move");
+    const clamped = clampFrame(sheet, snapped.frame);
+    showGuides(paper, snapped.guides);
+    placeFrame(frame, clamped);
     frame.dataset.live = JSON.stringify(clamped);
   });
   const finish = (event: PointerEvent): void => {
     const was = drag;
     drag = null;
     if (!was) return;
+    showGuides(paper, []);
     if (frame.hasPointerCapture(event.pointerId)) frame.releasePointerCapture(event.pointerId);
     if (!was.moved) {
       pickEnlargedPlan(id);
       repaint();
       return;
     }
-    box = JSON.parse(frame.dataset.live ?? JSON.stringify(box));
     pickEnlargedPlan(id);
-    apply({ op: "frame", id, ...box }, was.kind === "move" ? "Moved the enlarged plan" : "Resized the enlarged plan");
+    if (was.kind === "pan") {
+      // The plan point under the press is now under the release: slide the view's middle by that much.
+      const end = JSON.parse(frame.dataset.live ?? JSON.stringify(was.at)) as { xIn: number; yIn: number };
+      const from = paperToPlan(vp, was.at);
+      const to = paperToPlan(vp, end);
+      apply({ op: "center", id, centerXIn: vp.center.xIn - (to.xIn - from.xIn), centerYIn: vp.center.yIn - (to.yIn - from.yIn) }, "Panned the view");
+      return;
+    }
+    box = JSON.parse(frame.dataset.live ?? JSON.stringify(box));
+    apply({ op: "frame", id, ...box }, was.kind === "move" ? "Moved the view" : "Resized the view");
   };
   frame.addEventListener("pointerup", finish);
   frame.addEventListener("pointercancel", finish);
@@ -79,8 +119,9 @@ function bindCard(frame: HTMLElement, id: string, closets: readonly Closet[]): v
   if (!card) return;
   card.addEventListener("pointerdown", (event) => event.stopPropagation());
   card.addEventListener("keydown", (event) => event.stopPropagation());
+  card.addEventListener("dblclick", (event) => event.stopPropagation(), true);
   const name = card.querySelector<HTMLInputElement>("[data-enlarged-name]");
-  name?.addEventListener("change", () => apply({ op: "rename", id, title: name.value }, "Renamed the enlarged plan"));
+  name?.addEventListener("change", () => apply({ op: "rename", id, title: name.value }, "Renamed the view"));
   name?.addEventListener("keydown", (event) => {
     if (event.key === "Enter") name.blur();
   });
@@ -91,14 +132,34 @@ function bindCard(frame: HTMLElement, id: string, closets: readonly Closet[]): v
   });
   const scale = card.querySelector<HTMLSelectElement>("[data-enlarged-scale]");
   scale?.addEventListener("change", () => apply({ op: "scale", id, paperInPerWorldIn: Number(scale.value) }, "Changed the scale"));
+  const turn = card.querySelector<HTMLSelectElement>("[data-viewport-turn]");
+  turn?.addEventListener("change", () => apply({ op: "rotate", id, rotationDeg: Number(turn.value) }, "Turned the view"));
+  const lock = card.querySelector<HTMLButtonElement>("[data-viewport-lock]");
+  lock?.addEventListener("click", () => {
+    const locked = lock.getAttribute("aria-pressed") !== "true";
+    if (locked && panningId === id) panningId = null;
+    apply({ op: "lock", id, locked }, locked ? "Locked the view" : "Unlocked the view");
+  });
+  card.querySelector("[data-viewport-pan]")?.addEventListener("click", () => {
+    panningId = panningId === id ? null : id;
+    repaint();
+  });
+  for (const box of card.querySelectorAll<HTMLInputElement>("[data-viewport-layer]")) {
+    box.addEventListener("change", () => {
+      const hidden = [...card.querySelectorAll<HTMLInputElement>("[data-viewport-layer]")].filter((item) => !item.checked).map((item) => item.dataset.viewportLayer ?? "");
+      apply({ op: "layers", id, hiddenLayerIds: hidden }, box.checked ? "Showed a layer in the view" : "Hid a layer in the view");
+    });
+  }
   card.querySelector("[data-enlarged-delete]")?.addEventListener("click", () => {
     pickEnlargedPlan(null);
-    apply({ op: "delete", id }, "Deleted the enlarged plan");
+    if (panningId === id) panningId = null;
+    apply({ op: "delete", id }, "Deleted the view");
   });
 }
 
-/** Wires every enlarged plan on the desk; a press anywhere else on the paper lets go of the picked one. */
+/** Wires every added view on the desk; a press anywhere else on the paper lets go of the picked one. */
 export function bindEnlargedPlans(input: { root: ParentNode; paper: HTMLElement; sheet: Sheet; closets: readonly Closet[] }): void {
+  if (panningId && !findViewport(input.sheet, panningId)) panningId = null;
   for (const frame of input.root.querySelectorAll<HTMLElement>("[data-enlarged-plan]")) {
     bindFrame({ frame, paper: input.paper, sheet: input.sheet, closets: input.closets });
   }
@@ -107,9 +168,10 @@ export function bindEnlargedPlans(input: { root: ParentNode; paper: HTMLElement;
     if ((event.target as HTMLElement | null)?.closest?.("[data-enlarged-plan]")) return;
     input.paper.removeEventListener("pointerdown", letGo, true);
     pickEnlargedPlan(null);
+    panningId = null;
     // No repaint mid-press: that would drop whatever the press starts. Close the card in place.
     for (const frame of input.root.querySelectorAll<HTMLElement>("[data-enlarged-plan].is-picked")) {
-      frame.classList.remove("is-picked");
+      frame.classList.remove("is-picked", "is-panning");
       frame.querySelector("[data-enlarged-card]")?.remove();
     }
   };
