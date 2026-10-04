@@ -35,6 +35,7 @@ Round 3's items 2 (a new view over the Notes frame) and 7 (Pending RFI Log has n
 - **Overrides** (slice 8): the C01 and A02 page cards list "Moved label: …" and "Hid Legend row: …" with Reset, one row each, the words ending in an ellipsis before Reset; the Legend panel's dot and "Use Plot's value" line up with the rows. Reset and Undo behave.
 - **Excel import and the clash dialog** (slice 6): Import shows on the tables with white cells and not on BOM, Enclosure or Board; the dialog's rows read Plot and Excel on one label column, buttons one height. See Left item 5 for its words.
 - **Split view**: panes, gutters and pickers work; a pick paints in every pane under 100 ms; reload keeps four panes. See Left items 1 and 6.
+- **Whole set view** (merged at the end of this round, `whole-set-look.mjs`, all steps pass): pages in one column and in the grid, names above each page in 12 px muted words, the current page's in blue, a name that has no room above (the grid's top row against the window) as a chip on the page's corner, by design. In the grid shot O02 and T01 were still white at 6 %: they paint as they come into view. Worth a second look once Isaiah tries it (Left item 10).
 - **Titles and left edges** on Oak Ridge (21 pages): every first title on the band (32.0 to 34.0 pt baselines), every schedule at x 67.2.
 - **One-floor riser band**: 251 pt (floor line at y 269 on 11x17). Schneider's C01 bands are 126 pt on a six-floor Sheet; 550 Madison's tallest is 252 pt, which `BAND_MAX_U` follows. A one-floor riser keeps the taller band. **Made by Claude.**
 
@@ -49,6 +50,7 @@ Round 3's items 2 (a new view over the Notes frame) and 7 (Pending RFI Log has n
 7. **Show on's Table row** ("Door Schedule") has no link or table button, where Cable and Access rows have the table button. Recommend the same button.
 8. **Pending RFI Log has no data** (round 3 item 7). A small RFI list in the Title block panel could fill it.
 9. **For the 11x17 helper:** detail body (3.95 pt on L01 against 5.04); `PT` in `panel-layout/draw-kit.ts` and `BODY_PT` in `gear-model/enclosure-schedule.ts` are bare numbers (9.96, 8.24, 6.96, 8.04, 8.26) that should read `TYPE`; the Tags field; old-job frames; desk title block line weights.
+10. **Whole set grid: pages that come into view at a small zoom stay white for a moment** (O02 and T01 in the 6 % grid shot). Recommend painting a cheap thumbnail first, as Figma does, so the grid never shows a blank page.
 
 ## Rulings
 
