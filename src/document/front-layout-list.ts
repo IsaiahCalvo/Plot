@@ -26,7 +26,22 @@ export type ListTable = { readonly x: number; readonly from: number; readonly to
 export type ListPage = { readonly tables: readonly ListTable[]; readonly log: { readonly x: number; readonly y: number } | null };
 export type ListPlan = { readonly size: Size; readonly pages: readonly ListPage[]; readonly unplaced: number; readonly logPlaced: boolean };
 
-const issueCols = (list: DrawingList): number => Math.max(1, list.issues.length);
+/**
+ * Revision columns: always five, 0 to 4, as SE-011 A04 prints them to match the title block's five revision
+ * rows, the ones not issued yet left blank; more once a job passes its fifth issue (UI audit 2).
+ */
+export const LIST_REVISION_COLUMNS = 5;
+const issueCols = (list: DrawingList): number => Math.max(LIST_REVISION_COLUMNS, list.issues.length);
+
+/** Column `i`'s header: the issue's own number, else the count carried on from the last numbered issue (0 to 4 on a new job). */
+export function revisionHeader(list: DrawingList, i: number): string {
+  const issue = list.issues[i];
+  if (issue) return issue.number;
+  const last = list.issues.at(-1);
+  if (!last) return String(i);
+  const n = Number(last.number);
+  return /^\d+$/.test(last.number.trim()) ? String(n + i - (list.issues.length - 1)) : "";
+}
 /** The Description column fits its longest title, as SE-011's does, between 5.4 and 7.4 inches. */
 function descW(list: DrawingList): number {
   const longest = Math.max(0, ...list.rows.map((row) => widthOf(row.title, SIZES[0]!.pt, false)));
@@ -98,8 +113,8 @@ function header(out: FrontItem[], list: DrawingList, x: number, size: Size): voi
   for (let i = 0; i < issueCols(list); i += 1) {
     const left = x + NUMBER_W + descW(list) + i * ISSUE_W;
     out.push({ kind: "box", x: left, y, w: ISSUE_W, h: HEAD_H });
-    const issue = list.issues[i];
-    if (issue) out.push(text(left + ISSUE_W / 2, y + HEAD_H / 2 + (pt / 72) * 0.35, clip(issue.number, ISSUE_W - 0.08, pt, true), pt, true, "middle"));
+    const label = revisionHeader(list, i);
+    if (label) out.push(text(left + ISSUE_W / 2, y + HEAD_H / 2 + (pt / 72) * 0.35, clip(label, ISSUE_W - 0.08, pt, true), pt, true, "middle"));
   }
 }
 
@@ -117,18 +132,19 @@ function tableItems(out: FrontItem[], list: DrawingList, part: ListTable, size: 
   const tw = listTableWidth(list);
   // The caption sits just over the table, as SE-011's does.
   out.push(text(part.x, TOP - 0.16, "Drawing List", size.pt, true));
-  if (list.issues.length > 0) out.push(text(part.x + tw, TOP - 0.16, "Revision Number", size.pt, true, "end"));
+  out.push(text(part.x + tw, TOP - 0.16, "Revision Number", size.pt, true, "end"));
   header(out, list, part.x, size);
-  const rows = list.rows.slice(part.from, part.to).map((row) => [row.number, row.title, ...(list.issues.length === 0 ? [""] : row.marks.map((mark) => (mark ? "X" : "")))]);
+  const marks = (row: DrawingList["rows"][number]) => Array.from({ length: issueCols(list) }, (_, i) => (row.marks[i] ? "X" : ""));
+  const rows = list.rows.slice(part.from, part.to).map((row) => [row.number, row.title, ...marks(row)]);
   const columns = [{ label: "", w: NUMBER_W, align: "middle" as const }, { label: "", w: descW(list) }, ...Array.from({ length: issueCols(list) }, () => ({ label: "", w: ISSUE_W, align: "middle" as const }))];
   const bottom = table(out, { x: part.x, y: TOP + HEAD_H, columns, rows, sizePt: size.pt, rowH: size.rowH, headH: 0 });
   sectionRules(out, list, part, size, part.x, tw);
   if (list.issues.length > 0) {
-    // The cloud hugs the newest column; its delta sits off the bottom right corner.
+    // The cloud hugs the newest column; its delta sits off the table's bottom right corner, clear of the blank columns.
     const left = part.x + NUMBER_W + descW(list) + (list.issues.length - 1) * ISSUE_W;
     // Small scallops so the cloud stays clear of the next column's X marks.
     out.push(cloud(left - 0.02, TOP - 0.02, ISSUE_W + 0.04, bottom - TOP + 0.04, undefined, 0.1));
-    delta(out, left + ISSUE_W + 0.4, bottom + 0.1, 0.4, list.issues.at(-1)!.number);
+    delta(out, part.x + tw + 0.4, bottom + 0.1, 0.4, list.issues.at(-1)!.number);
   }
   return bottom;
 }
@@ -154,7 +170,7 @@ export function drawingListItems(list: DrawingList, x0: number, w: number, h: nu
   let bottom = TOP;
   for (const item of mine.tables) bottom = Math.max(bottom, tableItems(out, list, { ...item, x: x0 + item.x }, plan.size));
   if (list.issues.length === 0 && page === 0) {
-    out.push({ kind: "hint", x: x0, y: bottom + 0.45, text: "No issue yet. Issue the set and it gets a revision column with an X for each Sheet.", sizePt: 18 });
+    out.push({ kind: "hint", x: x0, y: bottom + 0.45, text: "No issue yet. Issue the set and revision 0 gets an X for each Sheet.", sizePt: 18 });
   }
   // The log reads wider than a narrow list, up to the frame's edge.
   if (mine.log) logItems(out, list, { x: x0 + mine.log.x, y: mine.log.y }, Math.min(Math.max(listTableWidth(list), 10), w - mine.log.x));

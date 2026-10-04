@@ -90,13 +90,13 @@ export function hardWired(g: GearItem): boolean {
 function enclosure(p: Placed, x0: number, y0: number, key: number | undefined): Prim[] {
   const g = p.item;
   const x = x0 + p.x * R, y = y0 + p.y * R, w = g.size.w * R, h = g.size.h * R;
-  const out: Prim[] = [rect(x, y, w, h, `gear:${g.key}`, WEIGHT.box, "#ffffff")];
+  const out: Prim[] = [rect(x, y, w, h, `gear:${g.key}`, WEIGHT.frame, "#ffffff")];
   // EMT nipple pair up to the trough.
   const cx = x + w / 2;
   const first = p.y <= TOP;
   const nx = first ? cx : x0 + p.lane * R; // a lower box runs up the gap right of its column
-  for (const dx of [-R, R]) out.push({ t: "line", x1: nx + dx, y1: first ? y : y + pt(4), x2: nx + dx, y2: y0 + (MARGIN + TROUGH) * R, w: WEIGHT.thin, tag: "nipple" });
-  if (!first) for (const dy of [pt(3), pt(5)]) out.push({ t: "line", x1: x + w, y1: y + dy, x2: nx + (dy === pt(3) ? R : -R), y2: y + dy, w: WEIGHT.thin, tag: "nipple" });
+  for (const dx of [-R, R]) out.push({ t: "line", x1: nx + dx, y1: first ? y : y + pt(4), x2: nx + dx, y2: y0 + (MARGIN + TROUGH) * R, w: WEIGHT.box, tag: "nipple" });
+  if (!first) for (const dy of [pt(3), pt(5)]) out.push({ t: "line", x1: x + w, y1: y + dy, x2: nx + (dy === pt(3) ? R : -R), y2: y + dy, w: WEIGHT.box, tag: "nipple" });
   const words = wordsOf(g);
   const inside = wordsInside(g);
   if (inside) {
@@ -132,13 +132,13 @@ export function wallPrims(gear: ClosetGear, keyOf: (g: GearItem) => number | und
   const y0 = pt(28);
   const plyW = sheets * PLY_W * R;
   const floorY = y0 + (PLY_H + PLY_AFF) * R;
-  for (let s = 0; s < sheets; s += 1) out.push(rect(x0 + s * PLY_W * R, y0, PLY_W * R, PLY_H * R, "plywood", WEIGHT.box, "#eeeeee"));
+  for (let s = 0; s < sheets; s += 1) out.push(rect(x0 + s * PLY_W * R, y0, PLY_W * R, PLY_H * R, "plywood", WEIGHT.thin, "#eeeeee"));
   // Each sheet names itself in its lower left corner, as SE-011 SEC-G02 labels its plywood,
   // so no words sit across the seam between two sheets.
   for (let s = 0; s < sheets; s += 1) out.push({ t: "text", x: x0 + s * PLY_W * R + pt(4), y: y0 + PLY_H * R - pt(4), s: "Fire-Rated Plywood, 8'x4' (HxW) (by others)", size: TEXT.body, italic: true, tag: "plywoodLabel" });
   // The trough and the incoming home runs.
   const ty = y0 + MARGIN * R;
-  out.push(rect(x0 + MARGIN * R, ty, plyW - 2 * MARGIN * R, TROUGH * R, "trough", WEIGHT.box, "#ffffff"));
+  out.push(rect(x0 + MARGIN * R, ty, plyW - 2 * MARGIN * R, TROUGH * R, "trough", WEIGHT.frame, "#ffffff"));
   out.push({ t: "text", x: x0 + plyW / 2, y: ty + TROUGH * R / 2 + pt(1.8), s: "4\"x4\" Wiring Trough", size: TEXT.body * 0.8, anchor: "middle", tag: "troughLabel" });
   const runs = gear.runs.map((r) => `(${r.count}) ${r.code}`).join(", ");
   if (runs) {
