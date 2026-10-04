@@ -19,7 +19,7 @@ export function deviceAddRows(args: Args, known?: ReadonlySet<string>): Args[] {
   }
   if (from === "true") throw new ArgsError("Give --from a file: devices.json, devices.csv, or - for JSON on stdin");
   const rows = readRows(from);
-  if (rows.length === 0) throw new ArgsError(`${from} has no Devices in it`);
+  if (rows.length === 0) throw new ArgsError(`${sourceName(from)} has no Devices in it`);
   const base: Args = { positional: args.positional, flags: new Map([...args.flags].filter(([name]) => name !== "from")) };
   return rows.map((row, i) => {
     const flags: Record<string, string> = {};
@@ -28,7 +28,7 @@ export function deviceAddRows(args: Args, known?: ReadonlySet<string>): Args[] {
       if (key === null) {
         // The command line refuses a flag it does not take; a row must too, or a typo drops a fact with no word.
         const takes = [...(known ?? [])].filter((name) => name !== "from").join(", ");
-        throw new ArgsError(`Row ${i + 1} of ${from} has "${raw}", which plot device add does not take. It takes: ${takes}, x, y.`);
+        throw new ArgsError(`Row ${i + 1} of ${sourceName(from)} has "${raw}", which plot device add does not take. It takes: ${takes}, x, y.`);
       }
       if (value === undefined || value === null || value === "") continue;
       flags[key] = Array.isArray(value) ? value.join(",") : String(value);
@@ -36,7 +36,7 @@ export function deviceAddRows(args: Args, known?: ReadonlySet<string>): Args[] {
     if (flags.x !== undefined && flags.y !== undefined && flags.at === undefined) flags.at = `${flags.x},${flags.y}`;
     delete flags.x;
     delete flags.y;
-    if (!flags.block && !base.flags.has("block")) throw new ArgsError(`Row ${i + 1} of ${from} names no block`);
+    if (!flags.block && !base.flags.has("block")) throw new ArgsError(`Row ${i + 1} of ${sourceName(from)} names no block`);
     return withFlags(base, flags);
   });
 }
@@ -50,6 +50,11 @@ function flagName(raw: string, known: ReadonlySet<string> | undefined): string |
   if (!known || known.has(key)) return key;
   if (/^[xy]$/i.test(key)) return key.toLowerCase();
   return [...known].find((name) => name.toLowerCase() === key.toLowerCase()) ?? null;
+}
+
+/** How a reply names the list: its file, or "the list on stdin" for `-`. */
+export function sourceName(from: string): string {
+  return from === "-" ? "the list on stdin" : from;
 }
 
 function withFlags(args: Args, set: Record<string, string>): Args {
@@ -73,11 +78,11 @@ function readRows(from: string): Row[] {
   try {
     parsed = JSON.parse(text);
   } catch {
-    throw new ArgsError(`${from} is not JSON. Give a list of Devices, like [{"block":"C","sheet":"B01","at":"12,8"}], or a .csv file`);
+    throw new ArgsError(`${sourceName(from)} is not JSON. Give a list of Devices, like [{"block":"C","sheet":"B01","at":"12,8"}], or a .csv file`);
   }
   const list = Array.isArray(parsed) ? parsed : typeof parsed === "object" && parsed && Array.isArray((parsed as { devices?: unknown }).devices) ? (parsed as { devices: unknown[] }).devices : null;
   if (!list || list.some((row) => typeof row !== "object" || row === null || Array.isArray(row))) {
-    throw new ArgsError(`${from} must hold a list of Devices, like [{"block":"C","sheet":"B01","at":"12,8"}]`);
+    throw new ArgsError(`${sourceName(from)} must hold a list of Devices, like [{"block":"C","sheet":"B01","at":"12,8"}]`);
   }
   return list as Row[];
 }

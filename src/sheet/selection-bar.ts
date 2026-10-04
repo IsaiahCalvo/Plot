@@ -136,7 +136,7 @@ function closetRows(d: EditDesk, ids: readonly string[]): Row[] {
     id: `to-closet:${closet.id}`,
     label: closetLabel(closet),
     ...(same === closet.id ? { icon: "check" as const } : {}),
-    run: () => run({ type: "setHomeCloset", deviceIds: ids, closetId: closet.id }, "Sent to that closet"),
+    run: () => run({ type: "setHomeCloset", deviceIds: ids, closetId: closet.id }, `Sent ${picked.length === 1 ? picked[0]!.name : `${picked.length} Devices`} to ${closetLabel(closet)}`),
   }));
   const byHand = picked.some((x) => x.homeClosetId);
   const back: Row = { kind: "item", id: "closet-floor-rule", label: "Use floor rule", off: !byHand, run: () => run({ type: "setHomeCloset", deviceIds: ids, closetId: null }, "Back to the floor rule") };

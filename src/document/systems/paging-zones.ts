@@ -85,6 +85,11 @@ export function ampZones(device: Device): string[] {
   return deviceField(device, "zone").split(/[,;]/).map((z) => z.trim()).filter(Boolean);
 }
 
+/** How many 70 V channels an amplifier's Typical draws (V18: two); 0 when its Typical draws none. */
+export function ampChannels(host: Pick<SystemHost, "stencil" | "typicals">, device: Device): number {
+  return typicalOfDevice(host, device)?.wiring?.cables.filter((c) => c.code.toUpperCase() === "U1").length ?? 0;
+}
+
 /**
  * An amplifier runs one 70 V line per zone its Zone field lists (bughunt 7): "1, 2" is two U1 runs, so the
  * cable schedule, the labels and the parts list count both. Never more lines than its Typical has channels
@@ -101,7 +106,7 @@ export function withAmpZoneLines(host: Pick<SystemHost, "stencil" | "typicals" |
     if (!cable || cable.override || cable.kind !== "list" || !isAmplifier(host, device)) return device;
     const item = cable.items.find((one) => one.cableTypeId === line.id);
     if (!item) return device;
-    const channels = typicalOfDevice(host, device)?.wiring?.cables.filter((c) => c.code.toUpperCase() === "U1").length ?? 0;
+    const channels = ampChannels(host, device);
     const want = Math.max(1, Math.min(ampZones(device).length, channels || Infinity));
     if (item.count === want) return device;
     changed = true;

@@ -6,6 +6,8 @@ import { describe, expect, it } from "vitest";
 import { acknowledgePatchingExcel, patchingExcelHoldsEdits, readPlot, revisionOf } from "../src/document/plot-store.ts";
 import { parsePatchingXlsx, patchingTableOf, patchingXlsxPathFor, PATCHING_TITLE } from "../src/document/patching.ts";
 import { writeXlsxSheet } from "../src/document/xlsx.ts";
+import { pagingChecks } from "../src/document/systems/paging-check.ts";
+import type { SystemHost } from "../src/document/systems/host.ts";
 import { FILE, JOB, useJob } from "./agent-cli-kit.ts";
 
 /** Bughunt 9 (docs/ui/build-v4/BUGHUNT-9.md): what the hunt fixed, one test each. */
@@ -112,5 +114,31 @@ describe("an applied job Excel no longer holds the file forever", () => {
     expect(rows.map((row) => [row.tag, row.ip])).toEqual([["C-1-01", "10.1.1.9"]]);
     const backups = readdirSync(path.join(path.dirname(plt), ".plot-backups"), { recursive: true }).map(String);
     expect(backups.some((name) => /applied-.* Maple Street School Patching Schedule\.xlsx$/.test(name))).toBe(true);
+  });
+});
+
+describe("an amplifier with more zones than channels", () => {
+  it("says which zone gets no 70 V line", async () => {
+    await ok("device", "add", JOB, "--block", "AMP", "--sheet", "B01", "--at", "8,14", "--zone", "1, 2, 3");
+    await ok("device", "add", JOB, "--block", "SPK", "--sheet", "B01", "--at", "10,14", "--zone", "3");
+    const texts = pagingChecks(doc() as unknown as SystemHost).map((f) => f.text);
+    expect(texts).toContain("AMP-1-01 lists 3 zones, but its V18 has 2 channels, so Zone 3 gets no 70 V line. Feed it from another amplifier.");
+    await ok("device", "set", JOB, "AMP-1-01", "--zone", "1, 2");
+    expect(pagingChecks(doc() as unknown as SystemHost).some((f) => f.text.includes("channels"))).toBe(false);
+  });
+});
+
+describe("small words and guards", () => {
+  it("names a list on stdin as that, not as -", async () => {
+    const reply = spawnSync(process.execPath, [path.join(import.meta.dirname, "..", "bin", "plot.mjs"), "--root", root(), "device", "add", JOB, "--from", "-"], { input: '[{"block":"Nope","sheet":"B01","at":"6,3"}]', encoding: "utf8" });
+    expect(JSON.parse(reply.stdout).error).toMatch(/^Row 1 of the list on stdin: There is no Block "Nope"/);
+  }, 30000);
+
+  it("the selection bar names the closet it sent to, and the minimap leaves a frozen Sheet alone", () => {
+    expect(readFileSync("src/sheet/selection-bar.ts", "utf8")).toContain("`Sent ${picked.length === 1 ? picked[0]!.name : `${picked.length} Devices`} to ${closetLabel(closet)}`");
+    const minimap = readFileSync("src/sheet/minimap.ts", "utf8");
+    expect(minimap).toMatch(/is-plan-camera/);
+    expect(minimap).toMatch(/if \(sheetFrozen\(\)\) return;/);
+    expect(minimap).toMatch(/addEventListener\("pointercancel", up\)/);
   });
 });

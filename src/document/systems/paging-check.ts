@@ -1,7 +1,7 @@
 import { deviceField, type Device } from "../device.ts";
 import { cableCodesOf, finding, fmt, tagList, typicalCodeOf, type SystemFinding, type SystemHost } from "./host.ts";
 import { isHead, lensDevices } from "./lens-roles.ts";
-import { isAmplifier, isPagingSpeaker, pagingZones, speakerTap, type Zone } from "./paging-zones.ts";
+import { ampChannels, ampZones, isAmplifier, isPagingSpeaker, pagingZones, speakerTap, type Zone } from "./paging-zones.ts";
 
 /**
  * The paging checks (docs/reference/paging-design.md 5f): amplifier load,
@@ -19,6 +19,15 @@ export function pagingChecks(host: SystemHost): SystemFinding[] {
   const zones = pagingZones(host);
   for (const z of zones) zoneChecks(out, z);
   ampChecks(out, zones);
+  // A zone past the amplifier's channels runs no line (the line count stops at the channels), so say so.
+  for (const amp of amps) {
+    const channels = ampChannels(host, amp);
+    const extra = ampZones(amp).slice(channels);
+    if (channels < 1 || extra.length === 0) continue;
+    const list = extra.map((z) => `Zone ${z}`).join(extra.length === 2 ? " and " : ", ");
+    const code = typicalCodeOf(host, amp);
+    out.push(finding(P, "warn", "channels", `${amp.name} lists ${channels + extra.length} zones, but its ${code || "amplifier"} has ${channels} channel${channels === 1 ? "" : "s"}, so ${list} get${extra.length === 1 ? "s" : ""} no 70 V line. Feed ${extra.length === 1 ? "it" : "them"} from another amplifier.`, [amp]));
+  }
   const loose = speakers.filter((d) => !deviceField(d, "zone").trim() && !isStation(host, d));
   if (loose.length) out.push(finding(P, "warn", "zone", `Give ${tagList(loose)} a Zone: a speaker in no zone hears no page and no All Call.`, loose));
   stations(out, host, speakers.filter((d) => isStation(host, d)));

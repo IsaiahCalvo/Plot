@@ -11,7 +11,7 @@ import { libraryCopySteps } from "./library.ts";
 import { typicalCode } from "../document/typicals.ts";
 import { libraryCodeOf } from "../document/typical-numbers.ts";
 import { verkadaModelHint } from "../document/model-hint.ts";
-import { deviceAddRows } from "./device-batch.ts";
+import { deviceAddRows, sourceName } from "./device-batch.ts";
 import type { Step } from "./session.ts";
 
 /**
@@ -113,7 +113,7 @@ export const DEVICE_COMMANDS: Command[] = [
         try {
           return step(doc);
         } catch (error) {
-          if (error instanceof Error && !error.message.startsWith("Row ")) error.message = `Row ${i + 1} of ${from}: ${error.message}`;
+          if (error instanceof Error && !error.message.startsWith("Row ")) error.message = `Row ${i + 1} of ${sourceName(from)}: ${error.message}`;
           throw error;
         }
       });
