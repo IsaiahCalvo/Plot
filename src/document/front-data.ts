@@ -6,7 +6,7 @@ import type { Device, Series, Stencil } from "./device.ts";
 import { deviceSymbol, parseSymbolKey, styleKey, SYMBOL_WORDS, symbolStyleOf, symbolWords, type SymbolKey, type SymbolStyle } from "./plan-symbols.ts";
 import { frontOf, statusWord, type Abbreviation, type FrontMatter, type SetIssue } from "./front-matter.ts";
 import { frontSheetOf } from "./front-sheets.ts";
-import { usedRevisions } from "./revisions.ts";
+import { sheetRevisions } from "./revisions.ts";
 import { authoredSheets, drawingNumber, type Sheet } from "./sheet.ts";
 import { bubblesOn } from "./tag-bubble.ts";
 import { typicalCode, TYPICAL_KIND_INFO, type Typical } from "./typicals.ts";
@@ -61,7 +61,7 @@ export function coverFacts(host: FrontHost): CoverFacts {
   const issue = newestIssue(host);
   // Before the first recorded issue, the newest title block row stands in.
   const cover = frontSheetOf(host.sections, "cover");
-  const row = cover ? usedRevisions(cover.titleBlock.revisions).at(-1)?.row : undefined;
+  const row = cover ? sheetRevisions(cover, host.issues).at(-1)?.row : undefined;
   return {
     projectName: shared(host, (sheet) => sheet.titleBlock.projectName) || host.project.name,
     site: shared(host, (sheet) => sheet.titleBlock.site),

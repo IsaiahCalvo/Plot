@@ -49,6 +49,14 @@ export type TitleBlock = {
   readonly forRecord: boolean;
   /** The word the stamp prints while `forRecord` is on: the set's status ("Submitted", "As Built"). Absent prints "For Record". */
   readonly stamp?: string;
+  /**
+   * Where the revision rows come from (BUILD-PLAN slice 14). "set": the set's
+   * issues that list this Sheet, read at draw time; `revisions` then holds only
+   * rows set by hand on this Sheet (a row that says something else, or one with
+   * no issue). "hand", or absent: `revisions` is this Sheet's own copy, printed
+   * as it is (a PLT from before whose rows could not be matched to its issues).
+   */
+  readonly revisionsFrom?: "set" | "hand";
   readonly revisions: readonly RevisionRow[];
 };
 
@@ -153,6 +161,7 @@ export function emptyTitleBlock(input: {
     companySite: company.site,
     legalLine: company.legalLine,
     forRecord: false,
+    revisionsFrom: "set",
     revisions: Array.from({ length: REVISION_ROW_COUNT }, emptyRevisionRow),
   };
 }

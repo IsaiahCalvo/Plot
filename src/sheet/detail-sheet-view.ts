@@ -10,6 +10,7 @@ import { vendorArtGeneration, vendorArtStatus } from "../document/typical-gen/sy
 import { artReady } from "../document/typical-gen/art.ts";
 import { typicalWiring } from "../document/typical-gen-input.ts";
 import type { Typical } from "../document/typicals.ts";
+import type { DrawingHit } from "../document/typical-gen/geometry.ts";
 import { isEnclosureScheduleSheet, isWallFieldSheet, wallColumnsOnSheet, wallSheetItems } from "../document/wall-fields/sheets.ts";
 import { wallFieldSlots } from "../document/wall-fields/layout.ts";
 
@@ -58,6 +59,19 @@ function vendorArtNote(typicals: readonly Typical[], w: number, h: number): stri
     </g>`;
 }
 
+/** A panel page's boards and door rows: a double-click on one opens that Device (desk.ts). */
+/** Hits are in the panel drawing's 11x17 inches; `k` places them on the canvas (PAGE_DRAWING_SCALE). */
+function panelHits(hits: readonly DrawingHit[], k = 1): string {
+  return hits
+    .map((hit) => {
+      const id = hit.ref.startsWith("device:") ? hit.ref.slice("device:".length) : "";
+      if (!id) return "";
+      const kind = hit.label.startsWith("Board ") ? "board" : "door";
+      return `<rect class="ds-hit" stroke-width="0" data-open-device="${esc(id)}" data-hit-kind="${kind}" x="${r(hit.x * k)}" y="${r(hit.y * k)}" width="${r(hit.w * k)}" height="${r(hit.h * k)}"><title>${esc(`${hit.label}: double-click to open it`)}</title></rect>`;
+    })
+    .join("");
+}
+
 /** A detail Sheet while the drawing art loads: one line in the middle, never cached. */
 function artLoadingSvg(sheet: Sheet): string {
   const box = viewportBoxInches(sheet);
@@ -89,6 +103,7 @@ export function renderDetailSheetSvg(input: { document: PlotDocument; sheet: She
     const svg = `<svg class="detail-sheet is-panel" viewBox="0 0 ${r(box.w)} ${r(box.h)}" width="100%" height="100%" preserveAspectRatio="none" aria-label="${esc(input.sheet.titleBlock.drawingTitle || input.sheet.name)}">
       <rect class="ds-paper" x="0" y="0" width="${r(box.w)}" height="${r(box.h)}"/>
       ${generatedColumnSvg({ x: 0, y: 0, scale: PAGE_DRAWING_SCALE, column: panel, typicalId: "" })}
+      ${panelHits(panel.drawing.hits ?? [], PAGE_DRAWING_SCALE)}
     </svg>`;
     cache.set(input.sheet, { key, svg });
     return svg;
@@ -98,7 +113,7 @@ export function renderDetailSheetSvg(input: { document: PlotDocument; sheet: She
   const items = detailItems(layoutInput);
   const edges = detailColumns(layoutInput).edges;
   // A transparent hit per column, so a double-click opens that Typical.
-  const hits = typicals.map((typical, index) => ({ typical, edge: edges[index] })).filter((hit) => hit.edge).map(({ typical, edge }) => `<rect class="ds-hit" data-open-typical="${esc(typical.id)}" x="${r(edge![0])}" y="0" width="${r(edge![1] - edge![0])}" height="${r(box.h)}"><title>${esc(`Open ${typical.family}${typical.number} in Typicals`)}</title></rect>`).join("");
+  const hits = typicals.map((typical, index) => ({ typical, edge: edges[index] })).filter((hit) => hit.edge).map(({ typical, edge }) => `<rect class="ds-hit" stroke-width="0" data-open-typical="${esc(typical.id)}" x="${r(edge![0])}" y="0" width="${r(edge![1] - edge![0])}" height="${r(box.h)}"><title>${esc(`Open ${typical.family}${typical.number} in Typicals`)}</title></rect>`).join("");
   const svg = `<svg class="detail-sheet" viewBox="0 0 ${r(box.w)} ${r(box.h)}" width="100%" height="100%" preserveAspectRatio="none" aria-label="${esc(input.sheet.titleBlock.drawingTitle || input.sheet.name)}">
       <rect class="ds-paper" x="0" y="0" width="${r(box.w)}" height="${r(box.h)}"/>
       ${items.map(itemSvg).join("")}
@@ -114,7 +129,7 @@ function wallSheetSvg(document: PlotDocument, sheet: Sheet, box: { w: number; h:
   const columns = isEnclosureScheduleSheet(document, sheet) ? [] : wallColumnsOnSheet(document, sheet);
   const items = wallSheetItems(document, sheet, box.w, box.h);
   const { slots } = wallFieldSlots(columns, box.w, box.h);
-  const hits = columns.map((c, index) => `<rect class="ds-hit" data-open-closet="${esc(c.closetKey)}" x="${r(slots[index]!.x)}" y="0" width="${r(slots[index]!.w)}" height="${r(box.h)}"><title>${esc(`${c.title}: double-click for closet settings`)}</title></rect>`).join("");
+  const hits = columns.map((c, index) => `<rect class="ds-hit" stroke-width="0" data-open-closet="${esc(c.closetKey)}" x="${r(slots[index]!.x)}" y="0" width="${r(slots[index]!.w)}" height="${r(box.h)}"><title>${esc(`${c.title}: double-click for closet settings`)}</title></rect>`).join("");
   return `<svg class="detail-sheet wall-field-sheet" viewBox="0 0 ${r(box.w)} ${r(box.h)}" width="100%" height="100%" preserveAspectRatio="none" aria-label="${esc(sheet.titleBlock.drawingTitle || sheet.name)}">
       <rect class="ds-paper" x="0" y="0" width="${r(box.w)}" height="${r(box.h)}"/>
       ${items.map(itemSvg).join("")}

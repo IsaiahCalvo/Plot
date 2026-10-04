@@ -91,7 +91,8 @@ import { isDetailSheet } from "../document/detail-sheets.ts";
 import { isFrontSheet } from "../document/front-sheets.ts";
 import { renderFrontSheetSvg } from "./front-sheet-view.ts";
 import { renderDetailSheetSvg } from "./detail-sheet-view.ts";
-import { openClosetCard } from "./closet-card.ts";
+import { PAGE_HIT_SELECTOR, goOfHit, runPageGo } from "./page-go.ts";
+import type { PageGo } from "../document/page-sources.ts";
 import { isRiserSheet } from "../document/riser/riser-sheets.ts";
 import { renderRiserSheetSvg } from "./riser-sheet-view.ts";
 import { isSetScheduleSheet } from "../document/set-schedules/sheets.ts";
@@ -104,6 +105,22 @@ import { renderSetScheduleSheetSvg } from "./set-schedule-sheet-view.ts";
 function isPatchingSheet(sheet: Parameters<typeof isPatchingOnly>[0]): boolean {
   // Generated pages: the Viewport holds Plot's table or drawing, not a plan to work.
   return isPatchingOnly(sheet) || isDetailSheet(sheet) || isFrontSheet(sheet) || isRiserSheet(sheet) || isSetScheduleSheet(sheet);
+}
+
+/**
+ * The item a double-click on a generated page opens: the topmost hit the
+ * page's view drew under the pointer, inside this desk's Viewport. Hand
+ * Shapes and Notes on top still win, so his own Text box opens for typing.
+ */
+function generatedHitAt(desk: HTMLElement, x: number, y: number): PageGo | null {
+  if (typeof document.elementsFromPoint !== "function") return null;
+  for (const node of document.elementsFromPoint(x, y)) {
+    if (!desk.contains(node)) continue;
+    if (node.closest("[data-shape-id], [data-text-shape], [data-notes-frame], [data-marker-id]")) return null;
+    const hit = node.closest(PAGE_HIT_SELECTOR);
+    if (hit) return goOfHit(hit);
+  }
+  return null;
 }
 import { paperSvg, titleBlockEditFields, titleStripHtml, viewportBoxInches, type DeskFocus } from "./title-block.ts";
 import { STRIP_HEIGHT_IN, STRIP_INSET_Y_IN, STRIP_RIGHT_IN, STRIP_WIDTH_IN } from "./title-block-layout.ts";
@@ -1550,24 +1567,16 @@ export function bindDesk(input: {
       }
       const inViewport =
         Boolean(target.closest("[data-viewport]")) || clickHitsViewport(desk, event.clientX, event.clientY);
-      // A G Sheet's column opens its closet's settings.
-      // Found by the pointer, not the target: the plan's layers sit over the sheet's drawing.
-      const closet = isDetailSheet(sheet)
-        ? [...desk.querySelectorAll<SVGElement>("[data-open-closet]")].find((hit) => {
-            const box = hit.getBoundingClientRect();
-            return event.clientX >= box.left && event.clientX <= box.right && event.clientY >= box.top && event.clientY <= box.bottom;
-          }) ?? null
-        : null;
-      if (closet) {
+      // One rule on every page Plot draws: a double-click opens the editor of
+      // what is under the pointer (a closet box or column, a Typical's
+      // detail, a panel board or door row, a schedule row, a cover line, a
+      // Legend row). Found by the pointer, not the target: the plan's layers
+      // sit over the sheet's drawing.
+      const hit = live.document && isPatchingSheet(sheet) ? generatedHitAt(desk, event.clientX, event.clientY) : null;
+      if (hit && live.document) {
         event.preventDefault();
-        openClosetCard(closet.dataset.openCloset ?? "", { x: event.clientX, y: event.clientY });
-        return;
-      }
-      // A detail Sheet's column opens its Typical in the Typicals panel.
-      const column = isDetailSheet(sheet) && target instanceof Element ? target.closest<SVGElement>("[data-open-typical]") : null;
-      if (column) {
-        event.preventDefault();
-        window.dispatchEvent(new CustomEvent("plot:open-typical", { detail: column.dataset.openTypical }));
+        event.stopPropagation();
+        runPageGo(hit, { x: event.clientX, y: event.clientY }, { document: live.document, sheet });
         return;
       }
       // A Patching Sheet's Viewport holds a table, not a plan: no Viewport mode.

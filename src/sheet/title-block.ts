@@ -12,6 +12,7 @@ import { REVISION_COLUMNS, STRIP_HEIGHT_IN, STRIP_WIDTH_IN, revisionFieldName } 
 import { ensureTitleBlockEditing } from "./title-block-fields.ts";
 import { jobNumberLine } from "../document/front-matter.ts";
 import { VIEWPORT_RADIUS_IN } from "../document/viewport-frame.ts";
+import { sheetRevisionRows } from "../document/revisions.ts";
 
 const EDC_LOGO_SRC = new URL("../assets/edc-logo.svg", import.meta.url).href;
 
@@ -52,12 +53,9 @@ function titleFit(text: string): string {
   return ` style="${css}"`;
 }
 
-function revisionRows(sheet: Sheet): string {
-  const rows = sheet.titleBlock.revisions.slice(0, 5);
-  while (rows.length < 5) {
-    rows.push({ number: "", date: "", description: "", by: "" });
-  }
-  return rows
+/** The strip's rows: read from the set's issues (slice 14), as the PDF prints them. */
+function revisionRows(sheet: Sheet, document: PlotDocument): string {
+  return sheetRevisionRows(sheet, document.issues)
     .map((row, index) => {
       const cells = REVISION_COLUMNS.map(
         (column) => `<td${field(revisionFieldName(index, column.key))}>${esc(row[column.key])}</td>`,
@@ -125,7 +123,7 @@ export function titleStripHtml(input: { sheet: Sheet; document: PlotDocument }):
             <thead>
               <tr><th>#</th><th>DATE</th><th>DESCRIPTION</th><th>BY</th></tr>
             </thead>
-            <tbody>${revisionRows(sheet)}</tbody>
+            <tbody>${revisionRows(sheet, document)}</tbody>
           </table>
         </div>
       </div>
@@ -179,8 +177,7 @@ export function titleBlockEditFields(input: { sheet: Sheet; document: PlotDocume
     (key) =>
       `<input class="tb-commit" data-tb-field="${key}" value="${esc(tb[key])}" tabindex="-1" aria-hidden="true" autocomplete="off" />`,
   ).join("");
-  const revisions = tb.revisions
-    .slice(0, 5)
+  const revisions = sheetRevisionRows(input.sheet, input.document.issues)
     .flatMap((row, rowIndex) =>
       REVISION_COLUMNS.map(
         (column) =>

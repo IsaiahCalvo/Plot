@@ -1,4 +1,4 @@
-import { textWidth, wrap, type Prim } from "../typical-gen/geometry.ts";
+import { textWidth, wrap, type DrawingHit, type Prim } from "../typical-gen/geometry.ts";
 import { SCHEDULE_TABLE_TOP_IN11, SCHEDULE_TITLE_BASELINE_IN11, SCHEDULE_TITLE_PT11 } from "../schedule-title.ts";
 
 /**
@@ -18,6 +18,12 @@ export const GRID = { inner: 0.75, outer: 0.75 } as const;
 
 export class Ink {
   readonly prims: Prim[] = [];
+  /** Where a double-click on the desk opens a Device: a board, a door's row. Never printed. */
+  readonly hits: DrawingHit[] = [];
+
+  hit(x: number, y: number, w: number, h: number, ref: string, label: string): void {
+    this.hits.push({ x, y, w, h, ref, label });
+  }
 
   line(x1: number, y1: number, x2: number, y2: number, w: number = W.thin, dash?: number[]): void {
     this.prims.push({ t: "line", x1, y1, x2, y2, w, ...(dash ? { dash } : {}) });
@@ -76,6 +82,8 @@ export interface Table {
   readonly rows: readonly (readonly string[])[];
   /** A line under the table, Schneider's footnote. */
   readonly foot?: string;
+  /** Per row, the Device a double-click on it opens ("device:<id>") and the words its hint says. */
+  readonly rowRefs?: readonly ({ readonly ref: string; readonly label: string } | null)[];
 }
 
 /** Schneider's schedule rows measure 11.25 pt; Plot's 8.5 pt words need 11.5 pt. */
@@ -122,6 +130,10 @@ export function drawTable(ink: Ink, x: number, y: number, table: Table, widths: 
   });
   ink.rect(x, top, total, headH, GRID.inner);
   top += headH;
+  table.rows.forEach((_, index) => {
+    const hit = table.rowRefs?.[index];
+    if (hit) ink.hit(x, top + index * ROW_IN, total, ROW_IN, hit.ref, hit.label);
+  });
   for (const cells of table.rows) {
     cx = x;
     cells.forEach((cell, i) => {

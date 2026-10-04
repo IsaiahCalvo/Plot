@@ -5,6 +5,7 @@ import { frontItems } from "../src/document/front-layout.ts";
 import type { FrontItem } from "../src/document/front-layout-kit.ts";
 import { coverLines } from "../src/document/front-layout-cover.ts";
 import { renderIssuePdf } from "../src/document/print.ts";
+import { sheetRevisionRows } from "../src/document/revisions.ts";
 import { inspectIssuePdf } from "../src/document/pdf-write.ts";
 import { allSheets, stampWord as stampOf, titleBlockScaleLabel, type Sheet } from "../src/document/sheet.ts";
 
@@ -134,7 +135,7 @@ describe("the Drawing List and issues", () => {
       ["B01", [true, true]],
       ["B02", [false, true]],
     ]);
-    const rows = sheetOfKind(doc, "cover").titleBlock.revisions.filter((row) => row.number);
+    const rows = sheetRevisionRows(sheetOfKind(doc, "cover"), doc.issues).filter((row) => row.number);
     expect(rows.map((row) => row.number)).toEqual(["0", "1"]);
     expect(coverFacts(doc)).toMatchObject({ revision: "1", date: "10/09/26", basis: "Up to Bulletin 2" });
     expect(() => act(doc, { type: "recordIssue", issue: { number: "1", date: "", description: "", basis: "", by: "" } })).toThrow(/already in the Drawing List. Use 2/);

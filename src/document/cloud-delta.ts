@@ -1,6 +1,7 @@
 import { cloudFrame, drawsCloud } from "./cloud-border.ts";
 import type { Point } from "./geom.ts";
 import type { Shape } from "./shapes.ts";
+import { sheetRevisionRows } from "./revisions.ts";
 
 /**
  * The revision delta on a cloud (bughunt 10, left item 1): the triangle with
@@ -57,10 +58,11 @@ export function cloudDelta(shape: Shape): CloudDelta | null {
  * with no revision yet has nothing for a delta to point at).
  */
 export function currentRevision(
-  sheet: { readonly titleBlock: { readonly revisions: readonly { readonly number: string }[] } },
-  issues?: readonly { readonly number: string }[],
+  sheet: Parameters<typeof sheetRevisionRows>[0],
+  issues?: Parameters<typeof sheetRevisionRows>[1],
 ): string {
-  const rows = sheet.titleBlock.revisions.map((row) => row.number.trim()).filter(Boolean);
+  // The rows the strip prints: read from the set's issues (slice 14).
+  const rows = sheetRevisionRows(sheet, issues).map((row) => row.number.trim()).filter(Boolean);
   const fromSheet = rows.at(-1);
   if (fromSheet) return cleanRevision(fromSheet);
   return cleanRevision(issues?.map((issue) => issue.number.trim()).filter(Boolean).at(-1) ?? "");
