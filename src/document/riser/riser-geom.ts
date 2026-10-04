@@ -67,8 +67,8 @@ export const U = {
   headBend: 111.6,
   headTick: 127.4,
   feedTick: 29.5,
-  /** A band never gets shorter than this, so a Sheet holds six floors at most, as C01 does. */
-  bandMin: 110,
+  /** A band never gets shorter than this, close to Schneider's 126 pt (tokens.json pages.riser.floorBand) with room for the head: a Sheet holds six floors, as C01 does. */
+  bandMin: 118,
   /** Continuation notes over a trunk's end: three lines, from 2.6 u under the frame. */
   noteTop: 2.6,
 } as const;

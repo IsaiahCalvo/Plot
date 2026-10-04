@@ -3,7 +3,7 @@ import { budgetTable, terminationTable, type SheetOf } from "./draw-tables.ts";
 import { h01Tables, type DetailOf } from "./schedules.ts";
 import type { PanelBuild } from "./build.ts";
 import { columnWidths, drawTable, FACE, Ink, PT, ROW_IN, TABLE_TITLE_BASELINE_IN, type Table } from "./draw-kit.ts";
-import { SCHEDULE_TITLE_BASELINE_IN } from "../schedule-title.ts";
+import { SCHEDULE_TITLE_BASELINE_IN11 } from "../schedule-title.ts";
 import { Key } from "./draw-key.ts";
 import { drawEnclosure } from "./draw-enclosure.ts";
 import { drawVerkada } from "./draw-verkada.ts";
@@ -22,7 +22,8 @@ export type PanelPage =
   | { readonly kind: "schedule"; readonly index: number; readonly count: number; readonly chunks: readonly Table[][] }
   | { readonly kind: "type"; readonly type: PanelType };
 
-const MARGIN = 0.4;
+/** 18 pt on 11x17, where Schneider's H tables start inside the frame. */
+const MARGIN = 0.25;
 
 export function panelPageTitle(page: PanelPage): string {
   if (page.kind === "schedule") return `Access Control Board Schedule${page.count > 1 ? ` ${page.index + 1} of ${page.count}` : ""}`;
@@ -72,12 +73,16 @@ export function h01Detail(job: PanelJob, sheetOf: SheetOf): DetailOf {
   };
 }
 
-export function panelPages(job: PanelJob, sheetOf: SheetOf, h: number): PanelPage[] {
+/** `w`: the page width; the Board Schedule takes two columns only when every table fits half of it (11x17, 2026-10-04). */
+export function panelPages(job: PanelJob, sheetOf: SheetOf, h: number, w = Infinity): PanelPage[] {
   if (job.builds.length === 0) return [];
   // Typical Wiring Detail: the Panel Type page whose Typical Terminations the board follows.
   const detail = h01Detail(job, sheetOf);
   const rows = Math.floor((h - 1.4) / ROW_IN);
-  const pages = flow(h01Tables(job.builds, detail), rows, 2);
+  const tables = h01Tables(job.builds, detail);
+  const half = (w - MARGIN * 3) / 2;
+  const two = tables.every((t) => columnWidths(t).reduce((s, v) => s + v, 0) <= half);
+  const pages = flow(tables, rows, two ? 2 : 1);
   return [
     ...pages.map((chunks, index) => ({ kind: "schedule" as const, index, count: pages.length, chunks })),
     ...job.types.map((type) => ({ kind: "type" as const, type })),
@@ -90,10 +95,11 @@ function fit(widths: number[], max: number): number[] {
 }
 
 function drawSchedule(ink: Ink, page: Extract<PanelPage, { kind: "schedule" }>, w: number): void {
-  const colW = (w - MARGIN * 3) / 2;
+  const two = page.chunks.length > 1;
+  const colW = two ? (w - MARGIN * 3) / 2 : w - MARGIN * 2;
   page.chunks.forEach((column, i) => {
     // No page title over the tables: each carries its own, at the top left as every schedule Sheet sets it (UI audit 2).
-    let y = SCHEDULE_TITLE_BASELINE_IN - TABLE_TITLE_BASELINE_IN;
+    let y = SCHEDULE_TITLE_BASELINE_IN11 - TABLE_TITLE_BASELINE_IN;
     // Natural widths, as Schneider sizes each column to its words; never wider than the page column.
     for (const table of column) y = drawTable(ink, MARGIN + i * (colW + MARGIN), y, table, fit(columnWidths(table), colW)) + 0.35;
   });
@@ -119,22 +125,22 @@ function drawViews(ink: Ink, build: PanelBuild, key: Key, zone: { x: number; y: 
 }
 
 /** Width the right column needs: its tables, and room for Typical Terminations. */
-const WIRING_W = 7.5;
+const WIRING_W = 3.6;
 
 function drawType(ink: Ink, type: PanelType, w: number, h: number, sheetOf: SheetOf): void {
   const build = type.builds[0]!;
   // "ACP-1-01 in MDF (120)": the room may carry its own brackets (first-use ruling 2026-10-03).
   const others = type.builds.map((b) => (b.panel.room ? `${b.panel.tag} in ${b.panel.room}` : b.panel.tag));
-  ink.para(MARGIN, 0.75, `${FAMILY_WORDS[build.family]}. Typical for: ${others.join(", ")}.`, w * 0.9, PT.body);
+  ink.para(MARGIN, 0.42, `${FAMILY_WORDS[build.family]}. Typical for: ${others.join(", ")}.`, w * 0.9, PT.body);
   const tables = build.family === "lens" ? [] : [terminationTable(build, sheetOf), budgetTable(build)];
   const rightW = Math.max(WIRING_W, ...tables.map((t) => columnWidths(t).reduce((sum, v) => sum + v, 0)));
   // The views take the rest of the width and every inch of height the key and notes leave, as SEC-H03 fills its page.
   const leftW = Math.max(w * 0.47, w - MARGIN * 2 - 0.6 - rightW);
   // The drawing title centers over the panel views, as SEC-H03 centers its own and the detail Sheets center theirs (UI audit 2).
-  ink.text(MARGIN + leftW / 2, 0.5, `Panel Type ${type.letter} – Layout Details (${build.panel.tag})`, PT.title, { anchor: "middle", bold: true });
+  ink.text(MARGIN + leftW / 2, 0.22, `Panel Type ${type.letter} – Layout Details (${build.panel.tag})`, PT.title, { anchor: "middle", bold: true });
   const trial = new Ink();
   const trialKey = new Key();
-  const top = 1.15;
+  const top = 0.6;
   const firstY = drawViews(trial, build, trialKey, { x: MARGIN, y: top, w: leftW, h: h * 0.56 });
   const words = drawKeyNotes(trial, trialKey, build, firstY, leftW) - firstY;
   const key = new Key();

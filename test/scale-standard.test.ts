@@ -5,6 +5,8 @@ import { viewportBoxInches } from "../src/document/sheet.ts";
 
 /** Critique 3, finding 5: a standard scale, printed as one, and NTS for none. */
 
+/** Canvas inches per printed 11x17 inch (2026-10-04). */
+const K = 24 / 11;
 const B = (document: ReturnType<typeof createProject>) => findSheet(document, "B1")!;
 
 function withSheet() {
@@ -22,11 +24,11 @@ describe("the scale an architect printed", () => {
 
   it("offers the largest standard scale that fits the Viewport", () => {
     const view = viewportBoxInches(B(withSheet()));
-    // A 42 x 30 in sheet drawn at 1/4" is 168 x 120 ft: 3/16" fits a 36 in Arch D Viewport, 1/4" does not.
+    // A 42 x 30 in sheet drawn at 1/4" is 168 x 120 ft. The frame prints 14.8 in wide on 11x17 (2026-10-04): 1/16" fits, 3/32" does not.
     const fit = largestFittingScale({ pageWidthIn: 42, pageHeightIn: 30, native: 1 / 48, view });
-    expect(fit?.label).toBe(`3/16" = 1'-0"`);
+    expect(fit?.label).toBe(`1/16" = 1'-0"`);
     const site = largestFittingScale({ pageWidthIn: 42, pageHeightIn: 30, native: 1 / 240, view });
-    expect(site?.label).toBe(`1" = 30'-0"`);
+    expect(site?.label).toBe(`1" = 60'-0"`);
   });
 });
 
@@ -37,15 +39,15 @@ describe("placing a PDF at a standard scale", () => {
       document: withSheet(),
       action: {
         type: "placeUnderlay", sheetId: "B1", fileName: "plan.pdf", mimeType: "application/pdf", bytesBase64: pdf,
-        sourceWidth: 3024, sourceHeight: 2160, placeAt: { native: 1 / 48, target: 3 / 16 / 12, label: `3/16" = 1'-0"` },
+        sourceWidth: 3024, sourceHeight: 2160, placeAt: { native: 1 / 48, target: (1 / 16 / 12) * K, label: `1/16" = 1'-0"` },
       },
     });
     const sheet = B(document);
     const place = sheet.viewport.underlay!.placement;
-    expect(place.widthIn).toBeCloseTo(31.5, 9);
-    expect(place.heightIn).toBeCloseTo(22.5, 9);
-    expect(titleBlockScaleLabel(sheet)).toBe(`3/16" = 1'-0"`);
-    expect(sheet.viewport.underlay!.pageScales[0]!.paperInPerWorldIn).toBeCloseTo(3 / 16 / 12, 12);
+    expect(place.widthIn).toBeCloseTo(10.5 * K, 9);
+    expect(place.heightIn).toBeCloseTo(7.5 * K, 9);
+    expect(titleBlockScaleLabel(sheet)).toBe(`1/16" = 1'-0"`);
+    expect(sheet.viewport.underlay!.pageScales[0]!.paperInPerWorldIn).toBeCloseTo((1 / 16 / 12) * K, 12);
   });
 
   it("prints NTS for a plan with no scale, and None on a Schedule Sheet, as Schneider's schedules do", () => {

@@ -86,12 +86,13 @@ describe("typed length and Drawing Scale labels", () => {
   });
 
   it("uses one architectural / feet-and-inches convention", () => {
-    expect(formatDrawingScale(1 / 8 / 12)).toBe(`1/8" = 1'-0"`);
-    expect(formatDrawingScale(1 / 4 / 12)).toBe(`1/4" = 1'-0"`);
-    expect(formatDrawingScale(1 / 120)).toBe(`1" = 10'-0"`);
-    expect(formatDrawingScale(1 / 96)).toBe(`1/8" = 1'-0"`);
-    expect(formatDrawingScale(1 / (47 * 12))).toBe(`1" = 47'-0"`);
-    expect(formatDrawingScale(1 / 14.75)).toBe(`1" = 1'-2 3/4"`);
+    // 2026-10-04: a Drawing Scale reads true on 11x17, and the canvas is 24/11 of the printed sheet.
+    expect(formatDrawingScale((1 / 8 / 12) * (24 / 11))).toBe(`1/8" = 1'-0"`);
+    expect(formatDrawingScale((1 / 4 / 12) * (24 / 11))).toBe(`1/4" = 1'-0"`);
+    expect(formatDrawingScale((1 / 120) * (24 / 11))).toBe(`1" = 10'-0"`);
+    expect(formatDrawingScale((1 / 96) * (24 / 11))).toBe(`1/8" = 1'-0"`);
+    expect(formatDrawingScale((1 / (47 * 12)) * (24 / 11))).toBe(`1" = 47'-0"`);
+    expect(formatDrawingScale((1 / 14.75) * (24 / 11))).toBe(`1" = 1'-2 3/4"`);
   });
 });
 
@@ -111,8 +112,9 @@ describe("calibrate Drawing Scale", () => {
       },
     });
     const sheet = calibrated.sections[1]?.sheets[0];
-    expect(drawingScaleLabel(sheet!)).toBe(`1/8" = 1'-0"`);
-    expect(sheet?.viewport.drawingScale).toBe(`1/8" = 1'-0"`);
+    expect(drawingScaleLabel(sheet!, "arch-d")).toBe(`1/8" = 1'-0"`);
+    // 2026-10-04: the stored words are the 11x17 scale; one canvas inch prints 11/24 in on 11x17.
+    expect(sheet?.viewport.drawingScale).toBe(`1" = 17'-5 1/2"`);
     expect(sheet?.viewport.underlay?.pageScales).toHaveLength(1);
     expect(sheet?.viewport.underlay?.pageScales[0]?.page).toBe(1);
     expect(sheet?.titleBlock).toEqual(before?.titleBlock);
@@ -186,7 +188,7 @@ describe("calibrate Drawing Scale", () => {
     });
     const reloaded = openPlot({ path: filePath });
     const sheet = reloaded.sections[1]?.sheets[0];
-    expect(drawingScaleLabel(sheet!)).toBe(`1" = 10'-0"`);
+    expect(drawingScaleLabel(sheet!, "arch-d")).toBe(`1" = 10'-0"`);
     expect(sheet?.viewport.underlay?.pageScales.map((scale) => scale.page)).toEqual([1, 2]);
     expect(sheet?.template.paper).toEqual({ name: "Arch D", widthIn: 36, heightIn: 24 });
     expect(sheet?.titleBlock).toEqual(before?.titleBlock);
@@ -301,7 +303,7 @@ describe("calibrate Drawing Scale", () => {
         apply: { kind: "thisPage" },
       },
     });
-    expect(drawingScaleLabel(first.sections[1]!.sheets[0]!)).toBe(`1" = 10000'-0"`);
+    expect(drawingScaleLabel(first.sections[1]!.sheets[0]!, "arch-d")).toBe(`1" = 10000'-0"`);
     const tiny = applyAction({
       document: first,
       action: {
@@ -313,7 +315,7 @@ describe("calibrate Drawing Scale", () => {
         apply: { kind: "thisPage" },
       },
     });
-    expect(drawingScaleLabel(tiny.sections[1]!.sheets[0]!)).toBe(`1" = 1"`);
+    expect(drawingScaleLabel(tiny.sections[1]!.sheets[0]!, "arch-d")).toBe(`1" = 1"`);
     expect(drawingScaleLabel(tiny.sections[1]!.sheets[0]!)).not.toMatch(/0'-0"/);
     expect(tiny.sections[1]?.sheets[0]?.template.paper).toEqual({ name: "Arch D", widthIn: 36, heightIn: 24 });
   });

@@ -19,7 +19,7 @@ Machine-readable values: [`tokens.json`](tokens.json). Code and audits compare a
 - Lines: PyMuPDF `get_drawings()` gives each stroke's width; Excel tables pasted into the set draw their rules as thin filled bars, measured by the bar's thickness. Spot-checked with `pdftoppm -r 600 -gray` and a pixel scan (scratch script `px.py`): the frame measured 10 px = 1.20 pt and the plan frame 6 px = 0.72 pt, the same as the vector widths.
 - Positions: points (1/72 in) from the top-left of the sheet as it is read (landscape). Floor plan pages are stored portrait with a 270° turn; all positions here are after the turn.
 - Crops: rendered at 110 to 300 dpi, red boxes mark what each file measures, saved as 8-bit PNG under [`img/`](img/).
-- Plot: the Sample School (`scripts/demo/make-site-jobs.ts`) issued with `plot job issue` on a throwaway jobs root, once on Arch D (the default) and once with `--paper 11x17`. Plot's 11 x 17 print is its Arch D page scaled by 0.4583 (11/24), so every Plot size below is given as "11 x 17 (Arch D)".
+- Plot: the Sample School (`scripts/demo/make-site-jobs.ts`) issued with `plot job issue` on a throwaway jobs root, once on Arch D (the default) and once with `--paper 11x17`. Plot's 11 x 17 print is its Arch D page scaled by 0.4583 (11/24), so every Plot size below is given as "11 x 17 (Arch D)". **Since 2026-10-04 Plot lays every page out for 11 x 17 at these sizes** (Arch D prints the same page scaled up); the "Plot today" lists below describe the old print, and [PLOT-11x17.md](PLOT-11x17.md) gives before, after and Schneider side by side.
 
 ## Page types
 

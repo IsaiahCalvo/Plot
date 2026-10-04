@@ -1,4 +1,7 @@
-import { formatDrawingScale, standardScales } from "./scale.ts";
+import { scaleLabelOnPaper, standardScales } from "./scale.ts";
+import { CANVAS_TO_11X17, canvasPt, sheetIn, TYPE } from "./paper-tokens.ts";
+
+const CANVAS_PER_11X17 = 1 / CANVAS_TO_11X17;
 import { enlargeFactor, planScaleOf, ENLARGED_CAPTION_IN, type EnlargedPlan } from "./enlarged-plans.ts";
 import { drawingNumber, viewportBoxInches, type Sheet } from "./sheet.ts";
 
@@ -163,34 +166,35 @@ export function viewportTitle(vp: PlotViewport): string {
 }
 
 /** The line under the title: `1/4" = 1'-0"`, or "Not to scale" on a plan with no scale. */
-export function viewportScaleLabel(vp: PlotViewport): string {
-  return vp.paperInPerWorldIn ? formatDrawingScale(vp.paperInPerWorldIn) : "Not to scale";
+/** True on the paper the set prints on (2026-10-04): 11x17 by default, Arch D 24/11 larger. */
+export function viewportScaleLabel(vp: PlotViewport, paper: "half" | "arch-d" = "half"): string {
+  return vp.paperInPerWorldIn ? scaleLabelOnPaper(vp.paperInPerWorldIn, paper) : "Not to scale";
 }
 
-/** Title 10 pt bold and scale 8 pt under it, Schneider's drawing title sizes (README type table). */
-export const VIEW_TITLE_PT = 10;
-export const VIEW_SCALE_PT = 8;
+/** Title 9.96 pt bold and scale 8.04 pt under it on 11x17, Schneider's drawing title sizes (README type table); canvas points. */
+export const VIEW_TITLE_PT = canvasPt(TYPE.drawingTitle);
+export const VIEW_SCALE_PT = canvasPt(TYPE.tbValue);
 /** The title's baseline under the frame, and the scale line's under that, paper inches. */
-export const VIEW_TITLE_GAP_IN = 0.2;
-export const VIEW_SCALE_GAP_IN = 0.35;
+export const VIEW_TITLE_GAP_IN = sheetIn(14);
+export const VIEW_SCALE_GAP_IN = sheetIn(25);
 
 /** Every standard architectural scale a view can take, smaller than the plan's too (a key view). */
 export function viewportScaleChoices(): { label: string; paperInPerWorldIn: number }[] {
   return standardScales("architectural").map((scale) => ({ ...scale }));
 }
 
-/** "1/4"", "1/4" = 1'-0"", "3/16" or "1:48" to paper inches per real inch, or null. */
+/** "1/4"", "1/4" = 1'-0"", "3/16" or "1:48" to paper inches per real inch, or null: read as printed on 11x17, so 24/11 that in canvas inches (2026-10-04). */
 export function parseViewScale(text: string): number | null {
   const t = text.trim().replace(/[“”]/g, '"').replace(/[‘’]/g, "'");
   const ratio = /^1\s*:\s*(\d+(?:\.\d+)?)$/.exec(t);
-  if (ratio) return Number(ratio[1]) > 0 ? 1 / Number(ratio[1]) : null;
+  if (ratio) return Number(ratio[1]) > 0 ? CANVAS_PER_11X17 / Number(ratio[1]) : null;
   const paper = /^(\d+(?:\.\d+)?|\d+\/\d+|\d+\s+\d+\/\d+)\s*"?(?:\s*=\s*1\s*'\s*-?\s*0?\s*"?)?$/.exec(t);
   if (!paper) return null;
   const inches = paper[1]!.split(/\s+/).reduce((sum, part) => {
     const [a, b] = part.split("/").map(Number);
     return sum + (b ? a! / b : a!);
   }, 0);
-  return inches > 0 && inches <= 12 ? inches / 12 : null;
+  return inches > 0 && inches <= 12 ? (inches / 12) * CANVAS_PER_11X17 : null;
 }
 
 /** How near an edge must come to snap, paper inches. */

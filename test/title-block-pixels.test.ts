@@ -436,7 +436,8 @@ describe.each(VIEWPORTS)("title block editing at $name", ({ width, height }) => 
     // strip. The rule underneath the number is what this asserts: the whole diff
     // is one underline on the field he is typing in, thickness and antialiasing
     // included, and nothing else in the strip moved.
-    const underline = 4 * Math.ceil(Math.max(active?.width ?? 0, active?.height ?? 0));
+    // Plus the antialiased pixels at its two ends when the strip lands on a fractional px (it sits 0.05 in from the paper's edge since the 11x17 sizes, 2026-10-04).
+    const underline = 4 * Math.ceil(Math.max(active?.width ?? 0, active?.height ?? 0)) + 4;
     expect(entering.differing, `${entering.differing} pixels changed, an underline is ${underline}`).toBeLessThanOrEqual(
       underline,
     );

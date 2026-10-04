@@ -83,9 +83,9 @@ describe("the architecture prints gray", () => {
 });
 
 describe("a plan with its own scale and no Underlay", () => {
-  it("reads the label as paper inches per real inch", () => {
-    expect(scaleOfLabel(`1/8" = 1'-0"`)).toBeCloseTo(1 / 96, 8);
-    expect(scaleOfLabel(`1" = 20'-0"`)).toBeCloseTo(1 / 240, 8);
+  it("reads the label as paper inches per real inch: printed on 11x17, 24/11 that on the canvas", () => {
+    expect(scaleOfLabel(`1/8" = 1'-0"`)).toBeCloseTo((1 / 96) * (24 / 11), 8);
+    expect(scaleOfLabel(`1" = 20'-0"`)).toBeCloseTo((1 / 240) * (24 / 11), 8);
     expect(scaleOfLabel("NTS")).toBeNull();
     expect(scaleOfLabel(null)).toBeNull();
   });
@@ -94,7 +94,7 @@ describe("a plan with its own scale and no Underlay", () => {
     const sheet = scaled(findSheet(room(), S)!);
     expect(drawingScaleLabel(sheet)).toBe(`1/8" = 1'-0"`);
     expect(titleBlockScaleLabel(sheet)).toBe(`1/8" = 1'-0"`);
-    expect(sheetScale(sheet)).toBeCloseTo(1 / 96, 8);
+    expect(sheetScale(sheet)).toBeCloseTo((1 / 96) * (24 / 11), 8);
     expect(titleBlockScaleLabel(findSheet(room(), S)!)).toBe("NTS");
   });
 });

@@ -1,6 +1,7 @@
+import { PAGE_DRAWING_SCALE } from "./paper-tokens.ts";
 import type { JobHeights } from "./mounting-heights.ts";
 import type { CableType } from "./cable-types.ts";
-import { detailItems } from "./detail-layout.ts";
+import { DETAIL_RULE_IN, detailItems } from "./detail-layout.ts";
 import { detailColumnsOf, isDetailSheet, typicalSheetOf, typicalsOnDetailSheet, type DetailHost } from "./detail-sheets.ts";
 import { panelSheetColumn, type PanelSheetHost } from "./panel-sheets.ts";
 import type { Device } from "./device.ts";
@@ -35,7 +36,7 @@ export function drawDetailSheet(page: PdfPageBuilder, document: DetailPrintHost,
   const view = viewportBoxInches(sheet);
   const panel = host.stencil ? panelSheetColumn(host as unknown as PanelSheetHost, sheet, (id) => typicalSheetOf(host, id)) : null;
   if (panel) {
-    drawGeneratedColumn(page, { x: 0, y: 0, scale: 1, column: panel }, view);
+    drawGeneratedColumn(page, { x: 0, y: 0, scale: PAGE_DRAWING_SCALE, column: panel }, view);
     return;
   }
   const items = isWallFieldSheet(sheet)
@@ -50,7 +51,7 @@ export function drawDetailSheet(page: PdfPageBuilder, document: DetailPrintHost,
   });
   for (const item of items) {
     if (item.kind === "rule") {
-      page.strokeRgb(INK).lineWidthIn(0.01).lineIn(view.x + item.x1, view.y + item.y1, view.x + item.x2, view.y + item.y2);
+      page.strokeRgb(INK).lineWidthIn(DETAIL_RULE_IN).lineIn(view.x + item.x1, view.y + item.y1, view.x + item.x2, view.y + item.y2);
     } else if (item.kind === "box") {
       page.save();
       if (item.dashed) page.dashIn([0.08, 0.06]);

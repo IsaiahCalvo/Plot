@@ -101,7 +101,7 @@ describe("plot page render", () => {
   it("writes the page as the issued set prints it", async () => {
     const out = path.join(root, "c01.pdf");
     const done = await ok("page", "render", JOB, "C01", "--pdf", out);
-    expect(done).toMatchObject({ sheet: "C01", page: expect.stringMatching(/^\d+ of \d+$/), paper: { widthIn: 36, heightIn: 24 }, pdf: out });
+    expect(done).toMatchObject({ sheet: "C01", page: expect.stringMatching(/^\d+ of \d+$/), paper: { widthIn: 17, heightIn: 11 }, pdf: out }); // a new job prints on 11x17 (2026-10-04)
     expect(done.png).toBeUndefined();
     const set = await ok("job", "issue", JOB, "--out", "set.pdf");
     const issued = inspectIssuePdf(readFileSync(path.join(root, set.pdf)));
@@ -112,7 +112,7 @@ describe("plot page render", () => {
 
   it("refuses a bad dpi, crop or Sheet in plain words", async () => {
     expect(await fails("page", "render", JOB, "C01", "--dpi", "1000")).toBe("--dpi takes 36 to 300, not 1000.");
-    expect(await fails("page", "render", JOB, "C01", "--pdf", path.join(root, "x.pdf"), "--crop", "30,20,10,10")).toMatch(/runs off the paper. The page is 36 x 24 in/);
+    expect(await fails("page", "render", JOB, "C01", "--pdf", path.join(root, "x.pdf"), "--crop", "30,20,10,10")).toMatch(/runs off the paper. The page is 17 x 11 in/);
     expect(await fails("page", "render", JOB, "C01", "--crop", "a,b")).toMatch(/--crop takes four numbers/);
     expect(await fails("page", "render", JOB, "C01", "--dry-run")).toMatch(/has no --dry-run/);
   }, 60000);
@@ -121,7 +121,7 @@ describe("plot page render", () => {
   it.skipIf(!browser)("draws a PNG at the dpi asked, and a crop of it", async () => {
     const png = path.join(root, "c01.png");
     const done = await ok("page", "render", JOB, "C01", "--png", png, "--dpi", "36");
-    expect(done).toMatchObject({ widthPx: 1296, heightPx: 864, dpi: 36 });
+    expect(done).toMatchObject({ widthPx: 612, heightPx: 396, dpi: 36 });
     expect(readFileSync(png).subarray(1, 4).toString()).toBe("PNG");
     const crop = await ok("page", "render", JOB, "C01", "--png", png, "--dpi", "50", "--crop", "1,2,10,4");
     expect(crop).toMatchObject({ widthPx: 500, heightPx: 200, crop: { x: 1, y: 2, w: 10, h: 4 } });

@@ -1,4 +1,4 @@
-import { formatDrawingScale, standardScales, type StandardScale } from "./scale.ts";
+import { formatPhysicalScale, standardScales, type StandardScale } from "./scale.ts";
 
 /**
  * The scale an architect printed on the sheet ("SCALE: 1/4" = 1'-0"") read off
@@ -50,9 +50,9 @@ export function printedScalesIn(text: string): number[] {
   return [...counts.values()].sort((a, b) => b.n - a.n || a.first - b.first).map((item) => item.value);
 }
 
-/** The printed scale's label, as the title block would print it. */
+/** The scale printed on the architect's page, in its own words (physical inches, not the canvas). */
 export function printedScaleLabel(paperInPerWorldIn: number): string {
-  return formatDrawingScale(paperInPerWorldIn);
+  return formatPhysicalScale(paperInPerWorldIn);
 }
 
 /**
