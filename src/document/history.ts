@@ -295,6 +295,7 @@ const LABELS: Record<string, string | null> = {
   dropTestShape: "Add Shape",
   editShapeText: "Edit text",
   setShapeStroke: "Change Stroke",
+  setCloudRevision: "Change cloud revision",
   bendShape: "Bend Shape",
   moveShapes: "Move Shape",
   resizeShape: "Resize Shape",

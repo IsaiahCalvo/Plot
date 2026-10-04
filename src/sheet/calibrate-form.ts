@@ -52,8 +52,8 @@ export function calibrateFormHtml(sheet: Sheet, session: CalibrateSession): stri
       ${lengthStep}
       ${session.error ? `<p class="calibrate-error field-error" data-calibrate-error>${escapeAttr(session.error)}</p>` : ""}
       <div class="calibrate-actions dialog-actions">
-        ${session.step === "length" ? `<button type="submit" data-calibrate-apply-btn>Set scale</button>` : ""}
         <button type="button" class="secondary" data-calibrate-cancel>Cancel</button>
+        ${session.step === "length" ? `<button type="submit" data-calibrate-apply-btn>Set scale</button>` : ""}
       </div>
     </form>`;
 }

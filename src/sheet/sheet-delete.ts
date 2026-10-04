@@ -71,8 +71,8 @@ export function openDeleteSheet(sheetId: string): void {
       ${body}${choice}${shiftLine}
       <p class="dialog-sub sd-undo">Ctrl Z brings it all back.</p>
       <div class="dialog-actions">
-        <button type="submit" data-sheet-delete-go>${go}</button>
         <button type="button" class="secondary" data-sheet-delete-cancel>Cancel</button>
+        <button type="submit" data-sheet-delete-go>${go}</button>
       </div>
     </form>`;
   document.body.append(wrap);
@@ -113,5 +113,5 @@ export function openDeleteSheet(sheetId: string): void {
       : facts.devices === 0 ? `Deleted ${number}` : fate === "delete" ? `Deleted ${number} and ${plural(facts.devices, "Device")}` : `Deleted ${number} · ${plural(facts.devices, "Device")} now Unplaced`;
     host.run([{ type: "deleteSheet", sheetId, devices: fate }], patching ? "Take the Patching Schedule off the Sheets" : `Delete Sheet ${number}`, said);
   });
-  goButton.focus();
+  // The trap (modal-trap.ts) opens on the first field, else on Delete Sheet.
 }

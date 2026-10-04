@@ -2,6 +2,7 @@ import type { PlotDocument, PatchingTableStyle, PrintScope } from "../document/m
 import { issuedSheets, setPaper } from "../document/print.ts";
 import { titleBlockOverflows, titleBlockUnprintable, type TitleOverflow, type TitleUnprintable } from "../document/title-block-fit.ts";
 import { createSlot } from "../shell/store.ts";
+import { initialFocusOf } from "../shell/modal-trap.ts";
 import { modelProblems } from "../document/links/document.ts";
 import type { ModelFinding } from "../document/links/index.ts";
 import { findingHtml } from "./links-panel.ts";
@@ -331,8 +332,8 @@ export function renderPrintDialogHtml(prompt: PrintPrompt, busy = false): string
           <div class="print-footer dialog-foot">
             ${footer}
             <div class="dialog-actions">
-              <button type="submit" data-print-confirm ${disabled}>${busy ? "Issuing…" : "Issue PDF"}</button>
               <button type="button" class="secondary" data-print-cancel ${disabled}>Cancel</button>
+              <button type="submit" data-print-confirm ${disabled}>${busy ? "Issuing…" : "Issue PDF"}</button>
             </div>
           </div>
         </form>
@@ -412,7 +413,10 @@ export function bindPrintDialog(input: {
   bindRecordToggle(dialog);
   const box = dialog.querySelector<HTMLElement>(".dialog");
   if (box && !box.contains(document.activeElement)) {
-    box.focus({ preventScroll: true });
+    // Opening (focus still on what opened it): the first field takes the caret,
+    // as in every dialog. A repaint (focus lost to the page) keeps the box.
+    const opening = document.activeElement instanceof HTMLElement && document.activeElement !== document.body && document.activeElement.isConnected;
+    (opening ? initialFocusOf(box) ?? box : box).focus({ preventScroll: true });
   }
   dialog.addEventListener("keydown", (event) => {
     if ((event as KeyboardEvent).key === "Escape") {

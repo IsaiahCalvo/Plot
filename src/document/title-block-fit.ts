@@ -1,6 +1,6 @@
 import { META_WIDTH_IN, PROJECT_TITLE_HEIGHT_IN, PROJECT_WIDTH_IN, SYSTEMS_HEIGHT_IN } from "../sheet/title-block-layout.ts";
 import { PX, TB_CSS, lineIn, widthIn, wrapLines, type TextStyle } from "./print-title-block-css.ts";
-import { drawingNumber, type Sheet } from "./sheet.ts";
+import { drawingNumber, titleBlockScaleLabel, type Sheet } from "./sheet.ts";
 import { pdfUnprintable } from "./pdf-write.ts";
 
 /**
@@ -14,7 +14,7 @@ import { pdfUnprintable } from "./pdf-write.ts";
 export const MIN_FIT_SCALE = 0.7;
 const STEP = 0.02;
 
-export type FitField = "systemsDescription" | "projectName" | "site" | "address" | "drawingTitle";
+export type FitField = "systemsDescription" | "projectName" | "site" | "address" | "drawingTitle" | "drawingScale";
 
 type FitSpec = {
   readonly style: TextStyle;
@@ -46,6 +46,8 @@ export const FIT_SPECS: Readonly<Record<FitField, FitSpec>> = {
   projectName: { style: TB_CSS.projName, widthIn: PROJECT_INNER_IN - 2 * TB_CSS.projPad.x, fixed: false },
   site: { style: TB_CSS.projSite, widthIn: PROJECT_INNER_IN - 2 * TB_CSS.projPad.x, fixed: false },
   address: { style: TB_CSS.projAddr, widthIn: PROJECT_INNER_IN - 2 * TB_CSS.projPad.x, fixed: false },
+  // An odd scale reads as a tape says it, `1" = 26'-0 3/8"` (bughunt 10), wider than its cell at full size.
+  drawingScale: { style: TB_CSS.val, widthIn: (META_WIDTH_IN - PX) / 2 - 2 * TB_CSS.cellPad.x, fixed: true },
 };
 
 export type Fit = { readonly scale: number; readonly overflows: boolean; readonly lines?: 2 };
@@ -104,6 +106,7 @@ export const FIT_LABELS: Readonly<Record<FitField, string>> = {
   projectName: "Project",
   site: "Site",
   address: "Address",
+  drawingScale: "Drawing Scale",
 };
 
 export type TitleOverflow = { readonly sheetId: string; readonly sheetNumber: string; readonly field: FitField; readonly label: string };
@@ -119,6 +122,7 @@ export function titleBlockOverflows(sheets: readonly Sheet[]): TitleOverflow[] {
       projectName: tb.projectName,
       site: tb.site,
       address: tb.address,
+      drawingScale: titleBlockScaleLabel(sheet),
     };
     for (const field of Object.keys(values) as FitField[]) {
       if (titleFieldFit(field, values[field]).overflows) {
@@ -145,6 +149,7 @@ export function titleBlockUnprintable(sheets: readonly Sheet[]): TitleUnprintabl
       projectName: tb.projectName,
       site: tb.site,
       address: tb.address,
+      drawingScale: titleBlockScaleLabel(sheet),
     };
     for (const field of Object.keys(values) as FitField[]) {
       const letters = pdfUnprintable(values[field]);

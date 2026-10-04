@@ -101,7 +101,7 @@ export function titleStripHtml(input: { sheet: Sheet; document: PlotDocument }):
               </div>
               <div class="meta-cell">
                 <div class="lab">Drawing Scale</div>
-                <div class="val"${field("drawingScale", { readOnly: true })}>${esc(titleBlockScaleLabel(sheet))}</div>
+                <div class="val"${field("drawingScale", { readOnly: true })}${fit("drawingScale", titleBlockScaleLabel(sheet))}>${esc(titleBlockScaleLabel(sheet))}</div>
               </div>
             </div>
           </div>

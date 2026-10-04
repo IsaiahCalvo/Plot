@@ -193,5 +193,5 @@ export function openDeleteLayer(layerId: string): void {
       drop ? `Deleted ${layer.name} and ${things}` : `Deleted ${layer.name} · ${things} moved to ${target?.name ?? "another Layer"}`,
     );
   });
-  host.querySelector<HTMLButtonElement>("[data-layer-delete-go]")?.focus();
+  // The trap (modal-trap.ts) opens on the first field: the checked choice.
 }

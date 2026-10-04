@@ -83,7 +83,7 @@ export function openAbout(): void {
     }
   });
   window.addEventListener("keydown", onKey, true);
-  root?.querySelector<HTMLButtonElement>("[data-about-close]")?.focus();
+  root?.querySelector<HTMLButtonElement>(".dialog-actions [data-about-close]")?.focus();
 }
 
 /** Any `[data-open-about]` opens it: the menu row and the phone File row. */

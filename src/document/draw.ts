@@ -1,6 +1,7 @@
 import { parseTextBackground, type TextBackground } from "./text-background.ts";
 import { requireCloudSize } from "./cloud.ts";
-import { canCloud } from "./cloud-border.ts";
+import { canCloud, drawsCloud } from "./cloud-border.ts";
+import { cleanRevision } from "./cloud-delta.ts";
 import { fitTextGeom } from "./print-text.ts";
 import { carvePolyline, ERASE_RADIUS_IN, fitCubics, requireInkPoints } from "./ink.ts";
 import { isLayerLocked, LAYER_SHAPES } from "./layers.ts";
@@ -334,18 +335,35 @@ export function drawFreehandOn(sheet: Sheet, input: { points: readonly Point[]; 
   return { ...sheet, shapes: [...sheet.shapes, shape] };
 }
 
-export function drawCloudOn(sheet: Sheet, input: { a: Point; b: Point; stroke?: DrawStrokeInput }): Sheet {
+export function drawCloudOn(sheet: Sheet, input: { a: Point; b: Point; stroke?: DrawStrokeInput; revision?: string }): Sheet {
   refuseLocked(sheet, "draw");
   const a = requireViewportPoint(sheet, input.a, "Cloud");
   const b = requireViewportPoint(sheet, input.b, "Cloud");
   requireCloudSize(a, b);
+  const revision = cleanRevision(input.revision);
   const shape: Shape = {
     id: crypto.randomUUID(),
     layerId: LAYER_SHAPES,
     stroke: strokeOf(input.stroke),
     geom: { kind: "cloud", a, b },
+    ...(revision ? { revision } : {}),
   };
   return { ...sheet, shapes: [...sheet.shapes, shape] };
+}
+
+/** The number in a cloud's delta triangle. Blank takes the triangle off. */
+export function setCloudRevisionOn(sheet: Sheet, input: { shapeId: string; revision: string }): Sheet {
+  refuseLocked(sheet, "restyle");
+  const current = sheet.shapes.find((shape) => shape.id === input.shapeId);
+  if (!current) throw new Error("That Shape is not on this Sheet");
+  if (!drawsCloud(current)) throw new Error("Only a cloud shows a revision number.");
+  if (typeof input.revision === "string" && input.revision.trim().length > 4) {
+    throw new Error("Type a revision number of 4 characters or fewer, like 2.");
+  }
+  const revision = cleanRevision(input.revision);
+  const { revision: _old, ...rest } = current;
+  const next: Shape = { ...rest, ...(revision ? { revision } : {}) };
+  return { ...sheet, shapes: sheet.shapes.map((shape) => (shape.id === current.id ? next : shape)) };
 }
 
 /** A new box keeps the default (White with border) unless a known other background is asked for. */

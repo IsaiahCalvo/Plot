@@ -13,6 +13,7 @@ import { calloutAnchor, calloutKnee, DEFAULT_ARROW_IN, DEFAULT_WEIGHT_IN, defaul
 import { arcFromConstruction, circleFromConstruction, type ArcConstruction, type CircleConstruction, type Shape, type StrokeStyle } from "../document/shapes.ts";
 import { cloudOutline } from "../document/cloud.ts";
 import { cloudBorderD, drawsCloud } from "../document/cloud-border.ts";
+import { cloudDeltaSvg } from "../document/cloud-delta.ts";
 import { PLAN_CASING_IN, planNeedsCasing } from "../document/underlay-display.ts";
 import { axisFromEdge, lockToAxis, sheetAxisDeg } from "../document/trace.ts";
 import { edgeSnap, warmEdgeField } from "./trace-edge-cache.ts";
@@ -684,7 +685,7 @@ export function svgForShape(shape: Shape, px: number, selected: boolean, zoom = 
   if (drawsCloud(shape)) {
     // The cloud border replaces the plain outline; the old outline still takes clicks.
     // A traced outline keeps its fill and its map credit under the cloud.
-    visible = `${shapeFillSvg(shape, px)}<path ${attrs} d="${cloudBorderD(shape, px)}" />${osmCreditSvg(shape, px)}`;
+    visible = `${shapeFillSvg(shape, px)}<path ${attrs} d="${cloudBorderD(shape, px)}" />${osmCreditSvg(shape, px)}${cloudDeltaSvg(shape, px)}`;
   }
   if (geom.kind === "wall" || geom.kind === "zone") {
     ({ visible, extras } = wallShapeParts(shape, px, hitStrokeUnits(zoom, shape.stroke.weightIn)));

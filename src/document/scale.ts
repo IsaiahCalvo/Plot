@@ -198,6 +198,16 @@ function formatFeetInches(totalInches: number): string {
   return `${shownFeet}'-${whole} ${fraction}"`;
 }
 
+/**
+ * A Drawing Scale label saved before the fraction fix (bughunt 10): `1" =
+ * 26'-3/8"` reads as 26 feet less 3/8 in, so it becomes `1" = 26'-0 3/8"`, as
+ * a tape says it and `formatFeetInches` writes it now. Any other label is
+ * kept word for word. Run on every label a PLT brings in.
+ */
+export function modernScaleLabel(label: string): string {
+  return label.replace(/(\d)'-(\d+\/\d+)"/g, `$1'-0 $2"`);
+}
+
 export function formatDrawingScale(paperInPerWorldIn: number): string {
   const ratio = requireFiniteNumber(paperInPerWorldIn, "Drawing Scale");
   if (ratio <= 0) {

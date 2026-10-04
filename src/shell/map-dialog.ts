@@ -54,8 +54,8 @@ function dialogHtml(hasUnderlay: boolean): string {
           <p class="pp-note" data-map-status role="status" aria-live="polite"></p>
           <p class="field-error" data-map-error hidden></p>
           <div class="dialog-actions">
-            <button type="submit" data-map-go>Get map</button>
             <button type="button" class="secondary" data-map-cancel>Cancel</button>
+            <button type="submit" data-map-go>Get map</button>
           </div>
         </form>
       </div>

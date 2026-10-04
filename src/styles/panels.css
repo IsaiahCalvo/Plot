@@ -1644,12 +1644,13 @@ button.sc-sync:hover > span {
 }
 
 /* Buttons in any dialog or card footer: 28 px, primary accent, secondary fill.
-   Primary comes first in the markup and sits last on the right. */
+   Primary comes last in the markup and sits last on the right, so Tab walks
+   them left to right as they show (bughunt 10; row-reverse ran it backward). */
 .dialog-actions {
   display: flex;
-  flex-direction: row-reverse;
+  flex-direction: row;
   flex-wrap: wrap;
-  justify-content: flex-start;
+  justify-content: flex-end;
   gap: var(--sp-15);
   margin: 0;
 }

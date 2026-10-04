@@ -53,6 +53,11 @@ function fields(sheet: Sheet, slot: number, number: string): string {
     }))).join("")}</div>`;
 }
 
+/** Why Add revision is off at a full strip, in the panel's words. */
+export function revisionsFullWhy(): string {
+  return `The title block holds ${REVISION_ROW_COUNT} revisions. Delete one to add another. When you issue the set and record it, Plot keeps the newest ${REVISION_ROW_COUNT}.`;
+}
+
 export function revisionsSectionHtml(sheet: Sheet): string {
   shown = sheet;
   const esc = ppKit.esc;
@@ -75,8 +80,13 @@ export function revisionsSectionHtml(sheet: Sheet): string {
   }).join("");
   const full = used.length >= REVISION_ROW_COUNT;
   const empty = used.length === 0 ? `<p class="pp-note">No revisions yet. Each one prints in the title block's revision strip.</p>` : "";
-  const add = `<div class="pp-actions"><button type="button" class="pp-btn" data-rev-add data-sheet-id="${esc(sheet.id)}" ${edit && !full ? "" : "disabled"}
-    title="${full ? `The strip holds ${REVISION_ROW_COUNT}. Delete one first.` : "The next number, today's date and the last initials"}">${icon("plus", 14)}Add revision</button></div>`;
+  // Full: the button stays hoverable (aria-disabled, not disabled) so its tip
+  // shows, and the same words sit under it, since a greyed button with no
+  // reason reads as broken (bughunt 10, left item 2).
+  const fullWhy = revisionsFullWhy();
+  const state = !edit ? "disabled" : full ? `aria-disabled="true" aria-describedby="rev-full-why"` : "";
+  const add = `<div class="pp-actions"><button type="button" class="pp-btn" data-rev-add data-sheet-id="${esc(sheet.id)}" ${state}
+    title="${full ? esc(fullWhy) : "Add the next number, today's date and the last initials"}">${icon("plus", 14)}Add revision</button></div>${full && edit ? `<p class="pp-note" id="rev-full-why" data-rev-full>${esc(fullWhy)}</p>` : ""}`;
   const list = `<div class="sl rev-list" role="list" aria-label="Revisions" data-rev-list data-sheet-id="${esc(sheet.id)}">${items}</div>`;
   return `<div data-rev-section>${ppKit.section("revisions", "Revisions", `${list}${empty}${add}`, `<span class="pp-kind num">${used.length} of ${REVISION_ROW_COUNT}</span>`)}</div>`;
 }

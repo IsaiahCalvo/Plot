@@ -78,7 +78,7 @@ function onClick(event: MouseEvent): void {
   const from = event.target instanceof Element ? event.target : null;
   if (!from || dragJustEnded) return;
   const add = from.closest<HTMLButtonElement>("[data-rev-add]");
-  if (add && !add.disabled) return addRevisionRow();
+  if (add && !add.disabled && add.getAttribute("aria-disabled") !== "true") return addRevisionRow();
   const del = from.closest<HTMLButtonElement>("[data-rev-delete]");
   if (del && !del.disabled) return deleteRevisionRow(Number(del.dataset.revDelete));
   const row = from.closest<HTMLButtonElement>("[data-rev-open]");

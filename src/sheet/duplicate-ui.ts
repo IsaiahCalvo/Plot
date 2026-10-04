@@ -75,8 +75,8 @@ export function renderDuplicateDialogHtml(prompt: DuplicatePrompt, busy = false)
           </fieldset>
           ${error}
           <div class="dialog-actions">
-            <button type="submit" data-duplicate-confirm ${busy ? "disabled" : ""}>Duplicate</button>
             <button type="button" class="secondary" data-duplicate-cancel ${busy ? "disabled" : ""}>Cancel</button>
+            <button type="submit" data-duplicate-confirm ${busy ? "disabled" : ""}>Duplicate</button>
           </div>
         </form>
       </div>

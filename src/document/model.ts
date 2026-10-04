@@ -49,6 +49,7 @@ import {
 import { ARCH_D_PAPER, EDC_ARCH_D_TEMPLATE, EDC_ARCH_D_TEMPLATE_ID } from "./template.ts";
 import {
   applyCalibrationToUnderlay,
+  modernScaleLabel,
   sameUnderlaySource,
   type CalibrateDrawingScaleInput,
 } from "./scale.ts";
@@ -174,6 +175,7 @@ import {
   editShapeTextOn,
   partialEraseOn,
   setShapeStrokeOn,
+  setCloudRevisionOn,
   trimShapeOn,
 } from "./draw.ts";
 import type { ArcConstruction, Arrowheads, Box, CircleConstruction, ShapeEnd, StrokeStyle } from "./shapes.ts";
@@ -184,6 +186,7 @@ import { holdTouched, pullInsideFrame, type HoldMode } from "./frame-keep.ts";
 import { drawZoneDividerOn } from "./zone-divide.ts";
 import { drawMatchLineOn, setMatchLineTargetOn, withMatchLinePartner } from "./match-line-actions.ts";
 import { packRevisions } from "./revisions.ts";
+import { currentRevision } from "./cloud-delta.ts";
 import { applyWallEdit, drawWallsOn, drawZoneOn, refitZones, stretchJoinedWalls, type WallEdit } from "./wall-actions.ts";
 import { editSymbolOn, placeSymbolOn, type SymbolPatch } from "./symbol-actions.ts";
 import { apertureInches } from "./snap.ts";
@@ -605,7 +608,8 @@ export type PlotAction =
   | { readonly type: "setShapeStroke"; readonly sheetId: string; readonly shapeId: string; readonly stroke?: Partial<StrokeStyle>; readonly heads?: Partial<Arrowheads>; readonly border?: "cloud" | "line" }
   | { readonly type: "drawPen"; readonly sheetId: string; readonly points: readonly DrawPoint[]; readonly stroke?: Partial<StrokeStyle> }
   | { readonly type: "drawFreehand"; readonly sheetId: string; readonly points: readonly DrawPoint[]; readonly stroke?: Partial<StrokeStyle> }
-  | { readonly type: "drawCloud"; readonly sheetId: string; readonly a: DrawPoint; readonly b: DrawPoint; readonly stroke?: Partial<StrokeStyle> }
+  | { readonly type: "drawCloud"; readonly sheetId: string; readonly a: DrawPoint; readonly b: DrawPoint; readonly stroke?: Partial<StrokeStyle>; readonly revision?: string }
+  | { readonly type: "setCloudRevision"; readonly sheetId: string; readonly shapeId: string; readonly revision: string }
   | { readonly type: "drawText"; readonly sheetId: string; readonly origin: DrawPoint; readonly widthIn?: number; readonly heightIn?: number; readonly text: string; readonly stroke?: Partial<StrokeStyle>; readonly background?: TextBackground }
   | { readonly type: "drawCallout"; readonly sheetId: string; readonly tip: DrawPoint; readonly origin: DrawPoint; readonly widthIn?: number; readonly heightIn?: number; readonly text: string; readonly stroke?: Partial<StrokeStyle>; readonly background?: TextBackground }
   | { readonly type: "editShapeText"; readonly sheetId: string; readonly shapeId: string; readonly text: string }
@@ -2491,7 +2495,15 @@ function applyActionCore(input: {
       }));
     case "setShapeStroke":
       return withSheetSelection(document, action.sheetId, input.now, (sheet) => ({
-        sheet: wrapDrawError(() => setShapeStrokeOn(sheet, action)),
+        sheet: wrapDrawError(() => {
+          const next = setShapeStrokeOn(sheet, action);
+          // Turning a border to cloud tags it with the current revision, as a new cloud is.
+          const shape = next.shapes.find((s) => s.id === action.shapeId);
+          const revision = currentRevision(sheet, document.issues);
+          return action.border === "cloud" && shape && !shape.revision && revision
+            ? setCloudRevisionOn(next, { shapeId: action.shapeId, revision })
+            : next;
+        }),
       }));
     case "drawPen":
       return withSheetSelection(document, action.sheetId, input.now, (sheet) => ({
@@ -2502,8 +2514,13 @@ function applyActionCore(input: {
         sheet: wrapDrawError(() => drawFreehandOn(sheet, action)),
       }));
     case "drawCloud":
+      // A new cloud marks the Sheet's current revision unless the action names one.
       return withSheetSelection(document, action.sheetId, input.now, (sheet) => ({
-        sheet: wrapDrawError(() => drawCloudOn(sheet, action)),
+        sheet: wrapDrawError(() => drawCloudOn(sheet, { ...action, revision: action.revision ?? currentRevision(sheet, document.issues) })),
+      }));
+    case "setCloudRevision":
+      return withSheetSelection(document, action.sheetId, input.now, (sheet) => ({
+        sheet: wrapDrawError(() => setCloudRevisionOn(sheet, action)),
       }));
     case "drawText":
       return withSheetSelection(document, action.sheetId, input.now, (sheet) => ({
@@ -2937,7 +2954,7 @@ function parsePageScale(value: unknown): UnderlayPageScale {
   }
   return {
     page,
-    label: requireString(value.label, "A Drawing Scale's name"),
+    label: modernScaleLabel(requireString(value.label, "A Drawing Scale's name")),
     paperInPerWorldIn,
     worldInches,
     a: parseScaleUv(value.a, "A Drawing Scale's first point"),
@@ -2974,7 +2991,7 @@ function parseViewport(value: unknown): Viewport {
     if (typeof value.drawingScale !== "string") {
       throw new PlotDocumentError("The Drawing Scale on one Sheet is damaged.");
     }
-    drawingScale = value.drawingScale;
+    drawingScale = modernScaleLabel(value.drawingScale);
   }
   return { drawingScale, underlay: parseUnderlay(value.underlay) };
 }

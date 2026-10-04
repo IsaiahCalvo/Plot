@@ -260,8 +260,8 @@ export function renderResizeDialogHtml(input: {
             <input data-resize-ratio value="2" inputmode="decimal" />
           </label>
           <div class="dialog-actions">
-            <button type="button" data-resize-apply="ratio">Apply</button>
             <button type="button" class="secondary" data-resize-cancel>Cancel</button>
+            <button type="button" data-resize-apply="ratio">Apply</button>
           </div>
         </div>
       </div>`;
@@ -280,8 +280,8 @@ export function renderResizeDialogHtml(input: {
           </label>
         </div>
         <div class="dialog-actions">
-          <button type="button" data-resize-apply="block">Apply</button>
           <button type="button" class="secondary" data-resize-cancel>Cancel</button>
+          <button type="button" data-resize-apply="block">Apply</button>
         </div>
       </div>
     </div>`;

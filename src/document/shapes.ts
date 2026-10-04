@@ -191,6 +191,11 @@ export type Shape = {
    * Survey's way. Absent is the plain line.
    */
   readonly border?: "cloud";
+  /**
+   * The revision a cloud marks, printed in its delta triangle (cloud-delta.ts).
+   * A new cloud takes the Sheet's current revision; blank prints no triangle.
+   */
+  readonly revision?: string;
 };
 
 export type Box = {
@@ -1282,6 +1287,7 @@ export function parseShape(value: unknown): Shape {
       stroke: parseStroke(value.stroke),
       geom: parseGeom(value.geom),
       ...(value.border === "cloud" ? { border: "cloud" as const } : {}),
+      ...(typeof value.revision === "string" && value.revision.trim() ? { revision: value.revision.trim().slice(0, 4) } : {}),
     };
   }
   const xIn = value.xIn;

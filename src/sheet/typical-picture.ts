@@ -105,9 +105,9 @@ function askCrop(canvas: HTMLCanvasElement, label: string): Promise<Crop | null>
       <p class="dialog-sub">${esc(label)}. Drag a box round the detail, or use the whole page.</p>
       <div class="ty-crop-stage" data-ty-crop-stage><img alt="${esc(label)}" draggable="false" /><span class="ty-crop-box" hidden></span></div>
       <div class="dialog-actions">
-        <button type="button" data-ty-crop-use disabled>Use crop</button>
-        <button type="button" class="secondary" data-ty-crop-whole>Whole page</button>
         <button type="button" class="secondary" data-ty-crop-cancel>Cancel</button>
+        <button type="button" class="secondary" data-ty-crop-whole>Whole page</button>
+        <button type="button" data-ty-crop-use disabled>Use crop</button>
       </div>
     </div>`;
   const img = host.querySelector("img")!;

@@ -30,6 +30,39 @@ function isShown(modal: HTMLElement): boolean {
   return modal.isConnected && modal.getClientRects().length > 0;
 }
 
+function usable(el: Element | null): el is HTMLElement {
+  if (!(el instanceof HTMLElement) || el.getClientRects().length === 0) return false;
+  if (el.closest("[hidden], [inert]") || el.getAttribute("tabindex") === "-1") return false;
+  if ((el as HTMLInputElement).disabled || el.getAttribute("aria-disabled") === "true") return false;
+  return !(el instanceof HTMLInputElement || el instanceof HTMLTextAreaElement) || !el.readOnly;
+}
+
+/**
+ * Where a dialog opens its caret (bughunt 10, left item 3): its first field,
+ * else its remembered choice or primary button, else its first button that is
+ * not Close. Opening on the X made Enter close the dialog and read as nothing
+ * to do. Null leaves it to focus-trap.
+ */
+export function initialFocusOf(modal: HTMLElement): HTMLElement | null {
+  const fields = modal.querySelectorAll("input:not([type=hidden]):not([type=button]):not([type=submit]):not([type=file]), select, textarea, [contenteditable=true]");
+  const field = Array.from(fields).find(usable);
+  if (field instanceof HTMLInputElement && field.type === "radio" && !field.checked) {
+    // A choice opens on the one picked, as arrow keys walk a radio group.
+    const picked = Array.from(modal.querySelectorAll<HTMLInputElement>("input[type=radio]")).find((r) => r.name === field.name && r.checked && usable(r));
+    if (picked) return picked;
+  }
+  if (field) return field;
+  const picks = [
+    ...modal.querySelectorAll(".dialog-actions [aria-pressed='true']"),
+    ...modal.querySelectorAll(".dialog-actions .is-primary, .dialog-actions button:not(.secondary):not(.p-btn)"),
+    ...modal.querySelectorAll(".is-primary, [data-primary]"),
+  ];
+  const primary = picks.find(usable);
+  if (primary) return primary;
+  const buttons = modal.querySelectorAll("button, [href], [tabindex]:not([tabindex='-1'])");
+  return Array.from(buttons).find((el): el is HTMLElement => usable(el) && !el.matches(".dialog-x, [aria-label='Close']")) ?? null;
+}
+
 function trap(modal: HTMLElement): void {
   if (traps.has(modal) || !isShown(modal)) return;
   if (!modal.hasAttribute("tabindex")) {
@@ -38,7 +71,7 @@ function trap(modal: HTMLElement): void {
   }
   const focusTrap = createFocusTrap(modal, {
     // The dialog decides its first field; take focus only when nothing inside has it.
-    initialFocus: () => (modal.contains(document.activeElement) ? false : undefined),
+    initialFocus: () => (modal.contains(document.activeElement) ? false : (initialFocusOf(modal) ?? undefined)),
     fallbackFocus: modal,
     escapeDeactivates: false,
     clickOutsideDeactivates: false,

@@ -157,8 +157,8 @@ export function renderCreateProjectDialogHtml(input: {
             <span class="field-hint">Prints only when you type one.</span>
           </label>
           <div class="dialog-actions">
-            <button type="submit" class="p-btn is-primary" id="create" ${input.busy ? "disabled" : ""}>Create</button>
             <button type="button" class="p-btn" data-create-cancel ${input.busy ? "disabled" : ""}>Cancel</button>
+            <button type="submit" class="p-btn is-primary" id="create" ${input.busy ? "disabled" : ""}>Create</button>
           </div>
         </form>
       </div>

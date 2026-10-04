@@ -452,8 +452,8 @@ export function renderScheduleClashDialogHtml(prompt: ScheduleClashPrompt): stri
         <div class="clash-list">${cards}</div>
         ${also}
         <div class="dialog-actions">
-          <button type="button" data-clash-apply ${ready ? "" : "disabled"}>Apply</button>
           <button type="button" class="secondary" data-clash-cancel>Cancel</button>
+          <button type="button" data-clash-apply ${ready ? "" : "disabled"}>Apply</button>
         </div>
       </div>
     </div>`;
@@ -471,8 +471,8 @@ export function renderSchedulePasteDialogHtml(error = ""): string {
         <textarea class="p-input p-textarea" data-schedule-paste-text placeholder="Tag	Description	Location	Switch" aria-label="Rows from Excel"></textarea>
         ${error ? `<p class="field-error">${escapeAttr(error)}</p>` : ""}
         <div class="dialog-actions">
-          <button type="button" data-schedule-paste-apply>Apply paste</button>
           <button type="button" class="secondary" data-schedule-paste-cancel>Cancel</button>
+          <button type="button" data-schedule-paste-apply>Apply paste</button>
         </div>
       </div>
     </div>`;

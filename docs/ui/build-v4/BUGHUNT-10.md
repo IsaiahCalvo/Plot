@@ -49,12 +49,14 @@ Tests: `test/bughunt-10.test.ts` (12).
 - A home run's last point is its closet end. Drawn from the closet outward, every length ran to the wrong end (568 ft where the camera was 20 ft from the closet).
 - Now: the command's help and the plot skill say so.
 
-## Left, with a recommendation
+## Left, with a recommendation (all four fixed after)
 
-1. **A cloud carries no revision number on the plan (Low).** The Drawing List draws its cloud and delta for the newest issue; a cloud drawn on B01 (G) is a plain shape with no delta, so the installer cannot tell which revision it marks. Recommend: a Cloud's panel gets "Revision" (blank, or a recorded issue's number) and prints the delta triangle at a corner.
-2. **The title block holds five revision rows, and Add revision stops at five (Low).** Recording a sixth issue keeps the last five, as designed, but the panel's Add revision is greyed out at "5 of 5" with no word why. Recommend: a tooltip, "The title block shows the last 5. Record an issue to add the next."
-3. **Dialogs open with the caret on Close (Low, keyboard).** Delete C-1-03 opens with the X focused, and Tab then goes Renumber, Leave a gap, Cancel, right to left on screen. Enter cancels, so nothing is lost. Recommend: open on the remembered choice, and order the buttons in the page as they show.
-4. **Old Drawing Scale labels keep "26'-3/8"" (Low).** Shown until the plan is scaled again (fix 3). Recommend: show the label from the stored ratio, not the stored words.
+Tests: `test/bughunt-10-left.test.ts`. Looked at on the desk at 1440 x 900 with `scripts/bughunt-10-left-look.mjs` (dev server on a throwaway jobs root, stopped after) and on an issued B01 with `pdftoppm -r 100`.
+
+1. **A cloud carries no revision number on the plan (Low). Fixed.** A cloud now prints the delta triangle with its revision number at its lower right corner, white inside, in the cloud's color, on the desk and in the PDF (`src/document/cloud-delta.ts`, one shape for both). A new cloud, or a border turned to cloud, takes the Sheet's current revision: the last number in its title block, else the set's newest issue, else none (no triangle). The cloud's panel has a Revision field to change it (up to 4 characters, like 2 or 3A); blank takes the triangle off. `plot act` takes `revision` on `drawCloud` and the new `setCloudRevision`.
+2. **Add revision stops at five with no word why (Low). Fixed.** At 5 of 5 the button stays hoverable (`aria-disabled`, not `disabled`), its tip and a line under it say "The title block holds 5 revisions. Delete one to add another. When you issue the set and record it, Plot keeps the newest 5." The title block itself is unchanged.
+3. **Dialogs open with the caret on Close, and Tab runs right to left (Low, keyboard). Fixed.** Every dialog opens on its first field, else its remembered choice, else its main button, never the X (`initialFocusOf` in `src/shell/modal-trap.ts`; the Issue PDF dialog uses it too). Dialog buttons sit in the page in the order they show, Cancel then the main button, and `.dialog-actions` no longer reverses them, so Tab walks left to right, top to bottom. Delete C-1-03 opens on Renumber (the remembered choice); Tab goes to the X, Cancel, Leave a gap, Renumber. Esc still closes each. Checked: Delete Device, Issue PDF, Keyboard shortcuts, Delete Sheet; the rest by their markup.
+4. **Old Drawing Scale labels keep "26'-3/8"" (Low). Fixed.** A label saved before fix 3 is rewritten when the PLT opens, `1" = 26'-3/8"` to `1" = 26'-0 3/8"` (`modernScaleLabel` in `src/document/scale.ts`), on the Sheet and on each plan page's scale, so it reads back. The longer words ran onto a second line in the title block's Drawing Scale cell and set off "Drawing Scale is 1 line over its box", so that cell now shrinks to fit like the other one-line fields (down to 70%); standard scales print as before.
 
 ## Checked and fine
 
@@ -73,3 +75,5 @@ Tests: `test/bughunt-10.test.ts` (12).
 - `npx vitest run --maxWorkers=1 --exclude "**/*walk*"` after the last code change: 258 files passed, 3 skipped (env-gated); 3080 tests passed, 3 skipped, 0 failed.
 - `npm run test:walk` (throwaway jobs root): 97 steps, 0 failures.
 - `npm run site:build`: built.
+
+After the four left items: `npx tsc --noEmit` clean; full vitest 259 files passed, 3 skipped; 3092 tests passed, 3 skipped, 0 failed; `npm run test:walk` 97 steps, 0 failures; `npm run site:build` built.

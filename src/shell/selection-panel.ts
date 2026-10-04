@@ -9,7 +9,7 @@ import { allSheets, drawingSizeLabel, titleBlockScaleLabel } from "../document/s
 import { selectionItems } from "../document/select.ts";
 import { deviceField, isIpDevice, type Device } from "../document/device.ts";
 import { defaultStroke, geomBox, type Arrowheads, type Shape, type StrokeStyle } from "../document/shapes.ts";
-import { canCloud } from "../document/cloud-border.ts";
+import { canCloud, drawsCloud } from "../document/cloud-border.ts";
 import { deskFocus, saveState, selection } from "./contracts.ts";
 import { ownSiteSelectAction, titleBlockPanelEdit, titleBlockPanelHtml } from "./title-block-panel.ts";
 import { addFrontHtml, frontClickAction, frontFieldAction, frontPanelHtml, frontSelectAction } from "./front-panel.ts";
@@ -434,7 +434,11 @@ function shapeBody(document: PlotDocument, sheet: Sheet, shapeId: string): strin
     ))}
     ${sizePair(box, who, sheetScale(sheet))}`;
   const arrow = shape.geom.kind === "arrow" ? shape.geom : null;
-  const styleRows = `${shapeStrokeRows([shape.id], shape.stroke)}${borderRow([shape])}${arrow ? headRows(shape.id, arrow.heads) : ""}${textBackgroundRowHtml([shape])}${fillRowHtml([shape])}`;
+  // A cloud's revision number, printed in its delta triangle (cloud-delta.ts). Blank shows none.
+  const revisionRow = drawsCloud(shape)
+    ? row("Revision", input({ edit: "shape-revision", value: shape.revision ?? "", label: "Revision number in the cloud's triangle", placeholder: "None", data: who }))
+    : "";
+  const styleRows = `${shapeStrokeRows([shape.id], shape.stroke)}${borderRow([shape])}${revisionRow}${arrow ? headRows(shape.id, arrow.heads) : ""}${textBackgroundRowHtml([shape])}${fillRowHtml([shape])}`;
   const length = lengthOf(shape);
   const props = length === null ? "" : section("properties", "Properties", row("Length", stat(formatRunLength(length, sheetScale(sheet)))));
   return `
@@ -939,6 +943,11 @@ function actionFor(field: PanelField): Edit | string | null {
       const dxIn = edit === "device-x" ? delta : 0;
       const dyIn = edit === "device-y" ? delta : 0;
       return { action: { type: "moveDevices", sheetId, deviceIds: [deviceId], dxIn, dyIn }, done: "Device moved" };
+    }
+    case "shape-revision": {
+      const revision = field.value.trim();
+      if (revision.length > 4) return "Type a revision number of 4 characters or fewer, like 2";
+      return { action: { type: "setCloudRevision", sheetId, shapeId, revision }, done: revision ? `The cloud marks revision ${revision}` : "The cloud shows no revision triangle" };
     }
     case "shape-x":
     case "shape-y": {

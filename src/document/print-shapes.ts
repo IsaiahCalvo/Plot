@@ -20,6 +20,7 @@ import {
   wrapShapeText,
 } from "./print-text.ts";
 import type { Shape } from "./shapes.ts";
+import { CLOUD_DELTA_FILL, CLOUD_DELTA_STROKE_IN, cloudDelta } from "./cloud-delta.ts";
 import { drawWallScene } from "./print-walls.ts";
 import { wallScene, wordsAndGlyphs } from "./wall-scene.ts";
 import { casingSymbol, drawSymbol } from "./print-symbols.ts";
@@ -85,6 +86,18 @@ function paintPath(page: PdfPageBuilder, path: PrintPath, shape: Shape, o: Offse
   }
   page.dashIn(path.undashed ? [] : shape.stroke.dash);
   page.pathIn(start, segments, path.closed ? "s" : "S");
+}
+
+/** A cloud's revision delta (cloud-delta.ts): white inside, outlined, the number centered in bold. */
+function paintCloudDelta(page: PdfPageBuilder, shape: Shape, o: Offset): void {
+  const delta = cloudDelta(shape);
+  if (!delta) return;
+  const [apex, right, left] = delta.points.map((p) => shift(p, o)) as [PathPointIn, PathPointIn, PathPointIn];
+  page.save().dashIn([]).fillRgb(CLOUD_DELTA_FILL).strokeRgb(shape.stroke.color).lineWidthIn(CLOUD_DELTA_STROKE_IN);
+  page.pathIn(apex, [{ kind: "L", to: right }, { kind: "L", to: left }], "b");
+  const at = shift(delta.textAt, o);
+  page.textIn({ xIn: at.xIn - boldWidthIn(delta.label, delta.sizePt) / 2, yIn: at.yIn, text: delta.label, sizePt: delta.sizePt, font: "F2", color: shape.stroke.color });
+  page.restore();
 }
 
 /**
@@ -211,6 +224,7 @@ export function drawShapes(page: PdfPageBuilder, sheet: Sheet, part: "all" | "st
       for (const path of inkPaths(shape)) {
         paintPath(page, path, shape, o);
       }
+      paintCloudDelta(page, shape, o);
     }
     page.dashIn([]);
     drawDimensions(page, sheet);

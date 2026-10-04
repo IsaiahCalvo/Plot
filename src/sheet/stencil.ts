@@ -240,9 +240,9 @@ export function renderDeleteDialogHtml(input: {
         </div>
         <p class="dialog-sub">Renumber the tags after it, or leave a gap in the numbers. Plot remembers your choice.</p>
         <div class="dialog-actions">
-          <button type="button" class="${input.mode === "resequence" ? "" : "secondary"}" data-delete-mode="resequence" aria-pressed="${input.mode === "resequence" ? "true" : "false"}">Renumber</button>
-          <button type="button" class="${input.mode === "gap" ? "" : "secondary"}" data-delete-mode="gap" aria-pressed="${input.mode === "gap" ? "true" : "false"}">Leave a gap</button>
           <button type="button" class="secondary" data-delete-cancel>Cancel</button>
+          <button type="button" class="${input.mode === "gap" ? "" : "secondary"}" data-delete-mode="gap" aria-pressed="${input.mode === "gap" ? "true" : "false"}">Leave a gap</button>
+          <button type="button" class="${input.mode === "resequence" ? "" : "secondary"}" data-delete-mode="resequence" aria-pressed="${input.mode === "resequence" ? "true" : "false"}">Renumber</button>
         </div>
       </div>
     </div>`;

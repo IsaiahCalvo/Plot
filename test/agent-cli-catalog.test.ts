@@ -55,6 +55,8 @@ const ALL = [
   "placeClosetSpot",
   // Bughunt 8 left: Move to Sheet.
   "moveDevicesToSheet",
+  // Bughunt 10 left: the revision number in a cloud's delta.
+  "setCloudRevision",
 ] as const satisfies readonly PlotAction["type"][];
 
 // A new PlotAction type that ALL lacks makes this line a type error: add the type to ALL.

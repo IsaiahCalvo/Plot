@@ -81,7 +81,8 @@ function layoutMeta(values: TitleBlockPrintValues, rules: TbRect[], texts: TbTex
     const top = lowerTop + cell.row * cellH + (cell.row === 1 ? PX : 0) + cp.top;
     const box = { x: x + cp.x, w: w - 2 * cp.x };
     const labH = block(texts, cell.label, TB_CSS.lab, box, top, "center");
-    block(texts, cell.value, TB_CSS.val, box, top + labH + TB_CSS.valGap, "center");
+    const style = cell.label === "Drawing Scale" ? fittedStyle("drawingScale", cell.value) : TB_CSS.val;
+    block(texts, cell.value, style, box, top + labH + TB_CSS.valGap, "center");
   }
 }
 
