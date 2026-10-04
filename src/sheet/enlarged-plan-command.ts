@@ -7,11 +7,13 @@ import { enlargedPlanApply } from "./enlarged-plan-bind.ts";
 import { pickEnlargedPlan } from "./enlarged-plan-ui.ts";
 import { paperInchesFromClient } from "./notes.ts";
 import { viewportCamFor } from "./desk.ts";
+import { findViewSpot } from "./notes-spot.ts";
+import { newViewSize } from "../document/enlarged-plan-actions.ts";
 
 /**
  * The way in: "Add an enlarged plan" on the command line. He drags a box
- * around the closet on the floor plan; the enlarged plan lands at the top
- * right of the Viewport at 1/2" = 1'-0", named for the closet on this floor,
+ * around the closet on the floor plan; the enlarged plan lands in clear paper
+ * inside the Viewport (view-spot.ts) at 1/2" = 1'-0", named for the closet on this floor,
  * and picked, so its card shows to change the closet, name or scale.
  */
 
@@ -103,7 +105,10 @@ export function startEnlargedPlanBox(): void {
     const closet = closetForSheet(closets, sheet);
     const id = crypto.randomUUID();
     pickEnlargedPlan(id);
-    enlargedPlanApply.peek()?.({ op: "add", id, title: closet ? closetLabel(riserCloset(closet)) : "Closet", ...(closet ? { closetId: closet.id } : {}), crop }, "Added a view");
+    // Clear paper for the new view, read off the plan as it shows (2026-10-04); it used to land over the plan notes.
+    const doc = currentDocument.peek()?.();
+    const at = doc && crop.widthIn > 0.05 && crop.heightIn > 0.05 ? findViewSpot(sheet, doc.devices, doc, newViewSize(sheet, crop)) : undefined;
+    enlargedPlanApply.peek()?.({ op: "add", id, title: closet ? closetLabel(riserCloset(closet)) : "Closet", ...(closet ? { closetId: closet.id } : {}), crop, ...(at ? { at } : {}) }, "Added a view");
   });
 }
 

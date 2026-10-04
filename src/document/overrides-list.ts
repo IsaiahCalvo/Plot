@@ -6,6 +6,7 @@ import { isRiserSheet, riserItemsForSheet, riserLayout } from "./riser/riser-she
 import type { RiserHost } from "./riser/riser-model.ts";
 import { overrideParts, overridesOf, type OverrideBy } from "./overrides.ts";
 import { panelHandFacts } from "./panel-layout/hand-list.ts";
+import { gearFacts } from "./wall-fields/gear-words.ts";
 
 /**
  * The overrides store in words (slice 8): each hand change with the page it
@@ -15,7 +16,7 @@ import { panelHandFacts } from "./panel-layout/hand-list.ts";
 
 export type OverrideRow = {
   readonly key: string;
-  /** "riser" or "legend": the recipe whose drawing it changes. */
+  /** "riser", "legend" or "wall": the recipe whose drawing it changes. */
   readonly recipe: string;
   /** What he changed, in plain words: "Moved label: MDF, To Cameras (Typ. of 4)". */
   readonly words: string;
@@ -38,6 +39,7 @@ export function overrideRows(doc: PlotDocument): OverrideRow[] {
   const riser = entries.some(([key]) => key.startsWith("riser/")) ? riserFacts(doc) : null;
   const legend = entries.some(([key]) => key.startsWith("legend/")) ? legendFacts(doc) : null;
   const panel = entries.some(([key]) => key.startsWith("panel/")) ? panelHandFacts(doc) : null;
+  const wall = entries.some(([key]) => key.startsWith("wall/")) ? gearFacts(doc) : null;
   const rows = entries
     .map(([key, item]): OverrideRow => {
       const parts = overrideParts(key);
@@ -46,6 +48,7 @@ export function overrideRows(doc: PlotDocument): OverrideRow[] {
       if (parts?.recipe === "legend" && legend) return { ...base, ...legend(parts.item, item.value === true) };
       const hand = parts?.recipe === "panel" && panel ? panel(key, item.value) : null;
       if (hand) return { ...base, ...hand };
+      if (parts?.recipe === "wall" && wall) return { ...base, ...wall(key, item.value) };
       return { ...base, words: `Hand change: ${key}`, used: false, sheetIds: [] };
     })
     .sort((a, b) => a.at.localeCompare(b.at));

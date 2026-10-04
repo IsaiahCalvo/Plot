@@ -185,6 +185,24 @@ function layoutMoved(sheetId: string): boolean {
   return was !== undefined && was !== layoutNow();
 }
 let calibrateSession: CalibrateSession | null = null;
+
+/**
+ * The whole set view (docs/ui/whole-set/DESIGN.md) pins the desk's paper onto
+ * the current page of its board: same zoom, same top left on screen. While a
+ * pin is set, a refit or a fresh desk puts the paper there instead of fitting
+ * or recentring, and Fit sheet asks the board to fit the page.
+ */
+export type DeskPin = {
+  /** The paper's top left in client px, and the zoom; null to leave the camera alone. */
+  place(): { zoom: number; left: number; top: number } | null;
+  /** Fit sheet while pinned: the board fits the page. */
+  fit(): void;
+};
+let deskPin: DeskPin | null = null;
+
+export function setDeskPin(pin: DeskPin | null): void {
+  deskPin = pin;
+}
 /** Touch double-tap into a mode. Kept across paints: the first tap may select and repaint. */
 const modeTaps = createDoubleTapTracker();
 let tapDown: { id: number; x: number; y: number } | null = null;
@@ -1168,6 +1186,23 @@ export function bindDesk(input: {
     flash();
   };
 
+  /** Put the paper where the whole set's board has the page. False when no pin is set. */
+  const pinned = (): boolean => {
+    const at = deskPin?.place();
+    if (!at) return false;
+    sizePaper(at.zoom);
+    const rect = desk.getBoundingClientRect();
+    const placed = origin();
+    camera = {
+      zoom: at.zoom,
+      scrollLeft: placed.x - (at.left - rect.left - desk.clientLeft),
+      scrollTop: placed.y - (at.top - rect.top - desk.clientTop),
+      fitted: false,
+    };
+    applyCamera();
+    return true;
+  };
+
   const api: CameraApi = {
     setZoom(zoom, about) {
       zoomAbout(zoom, about);
@@ -1190,6 +1225,10 @@ export function bindDesk(input: {
           publish();
           return;
         }
+        if (deskPin) {
+          deskPin.fit();
+          return;
+        }
         fitSheet();
         return;
       }
@@ -1207,6 +1246,9 @@ export function bindDesk(input: {
       // that would store 100% for a Sheet nobody has looked at yet, and the
       // first fit would then be skipped as though he had chosen that zoom.
       if (!started) {
+        return;
+      }
+      if (pinned()) {
         return;
       }
       // At Fit, a panel opening or closing fits again to the canvas that is
@@ -1256,7 +1298,9 @@ export function bindDesk(input: {
     }
     // A Sheet opens at Fit sheet exactly once. After that the camera is his, and
     // nothing — no focus change, no re-render — refits it. AUDIT TB-2, TB-3, SC-8.
-    if (!cameras.has(sheet.id)) {
+    if (pinned()) {
+      // The whole set's board decides where this paper goes.
+    } else if (!cameras.has(sheet.id)) {
       if (!fitPlanForPhone()) {
         fitSheet();
       }

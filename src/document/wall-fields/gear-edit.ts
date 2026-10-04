@@ -1,0 +1,98 @@
+import { GEAR, type Equipment, type GearKind } from "./catalog.ts";
+import { addedBoxes, type GearProp, type ModelPick, type SlotEdit } from "./gear-overrides.ts";
+import type { GearItem } from "./gear.ts";
+
+/**
+ * Plot's boxes with his changes on them (gear-overrides.ts): the model
+ * swapped, the by-others mark, the offset on the wall, hidden boxes set
+ * aside, and his added boxes made into GearItems. Each changed box carries
+ * `hand` (which props are his) and `plot` (what Plot picked), so the closet
+ * card can mark it and offer Plot's value.
+ */
+
+/** What Plot picked for a box, before his change. */
+export type PlotPick = { readonly id: string; readonly maker: string; readonly partNumber: string; readonly description: string; readonly byOthers: boolean };
+
+/** Can he swap this box's model or hide it? Not a box that is a Device on the plan or part of a panel: change those on the plan. */
+export function fixedBox(item: Pick<GearItem, "deviceId" | "panelTag" | "kind">): boolean {
+  return item.kind === "rack" || item.deviceId !== undefined || item.panelTag !== undefined;
+}
+
+const EQ_FIELDS = ["id", "kind", "label", "maker", "description", "partNumber", "size", "amps", "power", "units", "doors", "art", "drops"] as const;
+
+/** The box with another catalog box's facts, keeping where it is, its tag and what lands on it. */
+function withEquipment(item: GearItem, eq: Equipment): GearItem {
+  const base = { ...item } as Record<string, unknown>;
+  for (const field of EQ_FIELDS) delete base[field];
+  return { ...(base as unknown as GearItem), ...eq };
+}
+
+/** The box a model pick makes of Plot's box: a catalog box of the same kind, or a typed part number on Plot's size. */
+export function swapped(item: GearItem, pick: ModelPick): GearItem | null {
+  if ("id" in pick) {
+    const eq = GEAR[pick.id];
+    return eq && eq.kind === item.kind ? withEquipment(item, eq) : null;
+  }
+  const part = pick.partNumber.trim();
+  const { art: _art, ...rest } = item;
+  return { ...rest, id: `typed:${part}`, maker: "", description: item.label, partNumber: part };
+}
+
+/** One of Plot's boxes with its changes; null when he hid it. */
+export function editBox(item: GearItem, edit: SlotEdit | undefined, onWall: boolean): { item: GearItem | null; hidden: GearItem | null } {
+  if (!edit) return { item, hidden: null };
+  const hand: GearProp[] = [];
+  const plot: PlotPick = { id: item.id, maker: item.maker, partNumber: item.partNumber, description: item.description, byOthers: item.byOthers };
+  let out = item;
+  if (edit.model && !fixedBox(item)) {
+    const next = swapped(out, edit.model);
+    if (next) { out = next; hand.push("model"); }
+  }
+  if (edit.byOthers !== undefined) { out = { ...out, byOthers: edit.byOthers }; hand.push("byOthers"); }
+  if (edit.offset && onWall) { out = { ...out, offset: edit.offset }; hand.push("offset"); }
+  if (edit.box) hand.push("box");
+  const marked = hand.length > 0 || (edit.hidden && !fixedBox(item)) ? { ...out, hand, plot } : out;
+  if (edit.hidden && !fixedBox(item)) return { item: null, hidden: { ...marked, hand: [...hand, "hidden"] } };
+  return { item: marked, hidden: null };
+}
+
+const TAG_PREFIX: Partial<Record<GearKind, string>> = {
+  fiberEnclosure: "FE", patchPanel: "PP", networkSwitch: "SW", pdu: "PDU", ups: "UPS", nvr: "NVR", alarmPanel: "AP", lockPower: "LPS",
+};
+
+/** The next tag of a prefix free among the closet's boxes: FE-2 beside FE-1. */
+function nextTag(prefix: string, taken: ReadonlySet<string>): string {
+  for (let n = 1; ; n += 1) if (!taken.has(`${prefix}-${n}`)) return `${prefix}-${n}`;
+}
+
+/** His added boxes as GearItems, tagged; `rack` true for the ones that go in the rack (they have rack units). */
+export function addedItems(edits: ReadonlyMap<string, SlotEdit>, taken: Set<string>, rack: boolean): GearItem[] {
+  const out: GearItem[] = [];
+  for (const { slot, box, eq } of addedBoxes(edits)) {
+    if ((eq.units !== undefined) !== rack) continue;
+    const prefix = TAG_PREFIX[eq.kind];
+    const tag = box.tag?.trim() || (prefix ? nextTag(prefix, taken) : "");
+    if (tag) taken.add(tag);
+    const item: GearItem = { ...eq, key: slot, tag, byOthers: false, lands: [], added: true };
+    // Hiding a box he added takes it out (gear actions), so only its other changes apply here.
+    const edited = editBox(item, edits.get(slot), !rack).item;
+    if (edited) out.push(edited);
+  }
+  return out;
+}
+
+/** Where an added rack box goes, top to bottom: a fiber enclosure under Plot's, the recorder after the panels, the rest above the recorder. */
+export function insertInRack(top: GearItem[], bottom: GearItem[], added: readonly GearItem[]): void {
+  for (const item of added) {
+    if (item.kind === "pdu" || item.kind === "ups") { bottom.unshift(item); continue; }
+    if (item.kind === "fiberEnclosure") {
+      const last = top.map((g) => g.kind).lastIndexOf("fiberEnclosure");
+      top.splice(last + 1, 0, item);
+      continue;
+    }
+    if (item.kind === "nvr") { top.push(item); continue; }
+    const nvr = top.findIndex((g) => g.kind === "nvr");
+    if (nvr < 0) top.push(item);
+    else top.splice(nvr, 0, item);
+  }
+}

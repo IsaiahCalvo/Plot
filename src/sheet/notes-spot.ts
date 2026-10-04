@@ -1,5 +1,7 @@
 import { chooseNotesSpot, emptyOccupancy, markBusy, type Box, type Occupancy } from "../document/notes-spot.ts";
-import { viewportBoxInches, type Sheet } from "../document/sheet.ts";
+import { viewportBoxInches, type PlotLike, type Sheet } from "../document/sheet.ts";
+import type { Device } from "../document/device.ts";
+import { chooseViewSpot, viewObstacles, viewSpotGrid } from "../document/view-spot.ts";
 
 /**
  * The desk's half of placing a Notes frame (critique 6: it landed on the
@@ -91,18 +93,27 @@ function readUnderlayInk(grid: Occupancy, frame: Frame, viewport: DOMRect): void
  * `undefined` when the desk is not showing it (the model's standard spot).
  */
 export function findNotesSpot(sheet: Sheet): Box | undefined {
-  if (typeof document === "undefined") return undefined;
-  const desk = document.querySelector<HTMLElement>("[data-desk='sheet']");
-  const paper = desk?.querySelector<HTMLElement>("[data-paper]");
-  const viewportEl = desk?.querySelector<HTMLElement>("[data-viewport]");
-  if (!desk || desk.dataset.sheetId !== sheet.id || !paper || !viewportEl) return undefined;
-  const rect = paper.getBoundingClientRect();
-  if (rect.width < 1) return undefined;
-  const frame = { left: rect.left, top: rect.top, perIn: rect.width / sheet.template.paper.widthIn };
   const view = viewportBoxInches(sheet);
   // A quarter inch inside the Viewport's edge, so the frame never sits on its border.
   const inset = 0.25;
   const grid = emptyOccupancy({ xIn: view.x + inset, yIn: view.y + inset, widthIn: view.w - inset * 2, heightIn: view.h - inset * 2 });
+  return measureDrawn(sheet, grid, DRAWN) ? chooseNotesSpot(grid) : undefined;
+}
+
+/**
+ * Mark what the desk shows on the Sheet into `grid`: the Underlay's ink and
+ * the boxes of everything `selectors` match. False when the desk is not
+ * showing this Sheet.
+ */
+export function measureDrawn(sheet: Sheet, grid: Occupancy, selectors: string): boolean {
+  if (typeof document === "undefined") return false;
+  const desk = document.querySelector<HTMLElement>("[data-desk='sheet']");
+  const paper = desk?.querySelector<HTMLElement>("[data-paper]");
+  const viewportEl = desk?.querySelector<HTMLElement>("[data-viewport]");
+  if (!desk || desk.dataset.sheetId !== sheet.id || !paper || !viewportEl) return false;
+  const rect = paper.getBoundingClientRect();
+  if (rect.width < 1) return false;
+  const frame = { left: rect.left, top: rect.top, perIn: rect.width / sheet.template.paper.widthIn };
   // Read the plan where it prints, not where the Viewport's zoom shows it:
   // zoomed in, the architect's stamp was out of sight and the frame landed on
   // it (round 7 review). The world is put back at the printed camera for the
@@ -115,7 +126,7 @@ export function findNotesSpot(sheet: Sheet): Box | undefined {
   }
   try {
     readUnderlayInk(grid, frame, viewportEl.getBoundingClientRect());
-    desk.querySelectorAll(DRAWN).forEach((node) => {
+    desk.querySelectorAll(selectors).forEach((node) => {
       const box = node.getBoundingClientRect();
       if (box.width > 0 || box.height > 0) markBusy(grid, toPaper(box, frame));
     });
@@ -125,5 +136,21 @@ export function findNotesSpot(sheet: Sheet): Box | undefined {
       world.style.setProperty("--plan-zoom", saved.zoom);
     }
   }
-  return chooseNotesSpot(grid);
+  return true;
+}
+
+/**
+ * The clear spot for a new added view on the Sheet on the desk (2026-10-04):
+ * the frame's top left in paper inches, or `undefined` when the desk is not
+ * showing the Sheet (the model then picks, view-spot.ts). Reads the plan's own
+ * ink, so a view lands on bare paper beside the building, off the plan notes.
+ */
+export function findViewSpot(sheet: Sheet, devices: readonly Device[], furniture: PlotLike, size: { widthIn: number; heightIn: number }): { xIn: number; yIn: number } | undefined {
+  const grid = viewSpotGrid(sheet);
+  if (!measureDrawn(sheet, grid, `${DRAWN}, [data-notes-frame], [data-enlarged-plan]`)) return undefined;
+  // A thin wall line inks a sliver of its cell; for a view, any cell the plan draws in is plan.
+  for (let i = 0; i < grid.busy.length; i += 1) if (grid.busy[i]! >= 0.03) grid.busy[i] = 1;
+  // The model's boxes too (notes, views, north arrow and key plan), all but the page it cannot see.
+  for (const { box, amount } of viewObstacles({ ...furniture, devices }, sheet)) if (amount >= 1) markBusy(grid, box, amount);
+  return chooseViewSpot(grid, size);
 }

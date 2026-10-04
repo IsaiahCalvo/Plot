@@ -5,6 +5,8 @@ import { alignButtonsHtml } from "../sheet/edit-bar.ts";
 import { layerSelectHtml } from "../sheet/layer-move.ts";
 import { panelHandSelectAction } from "../sheet/panel-hand-fields.ts";
 import { projectSymbolSizeIn, projectTagPt, type PlotAction, type PlotDocument } from "../document/model.ts";
+import { canvasTagPt, printedTagPt, printedTagRange, tagPaperName } from "../document/tag-print.ts";
+import { MAX_TAG_PT, MIN_TAG_PT } from "../document/device.ts";
 import type { Sheet } from "../document/sheet.ts";
 import { allSheets, drawingSizeLabel, scaleHint, titleBlockScaleLabel } from "../document/sheet.ts";
 import { selectionItems } from "../document/select.ts";
@@ -912,11 +914,14 @@ function actionFor(field: PanelField): Edit | string | null {
         : "Type a symbol size from 0.08 to 2 in";
     }
     case "project-tag": {
+      // The field shows the size tags print at on the set's paper; Plot keeps canvas points (tag-print.ts).
       const size = positive(field);
       if (typeof size === "string") return size;
-      return size >= 6.75 && size <= 24
-        ? { action: { type: "setSymbolStyle", tagSizePt: size }, done: `Tags print at ${num(size)} pt` }
-        : "Type a tag size from 6.75 pt (3/32 in, the drafting minimum) to 24 pt";
+      const paper = { ...(field.dataset.ppTagPaper === "ansiB" ? { printPaper: "ansiB" as const } : {}) };
+      const range = printedTagRange(paper);
+      return size >= range.min && size <= range.max
+        ? { action: { type: "setSymbolStyle", tagSizePt: Math.min(MAX_TAG_PT, Math.max(MIN_TAG_PT, canvasTagPt(paper, size))) }, done: `Tags print at ${num(size)} pt on ${tagPaperName(paper)}` }
+        : `Type a tag size from ${num(range.min)} to ${num(range.max)} pt. That is how tall tags print on ${tagPaperName(paper)}`;
     }
     case "sheet-floor": {
       const floor = Number(field.value.trim());
@@ -997,7 +1002,7 @@ function sheetSettingsBody(document: PlotDocument, sheet: Sheet | null): string 
     ${row("Name", input({ edit: "project-name", value: document.project.name, label: "Project name" }))}
     ${row("Sheets", stat(String(sheets)))}
     ${row("Symbols", input({ edit: "project-symbol", value: num(projectSymbolSizeIn(document)), label: "Device symbol size on paper, every Sheet", unit: "in", numeric: true }))}
-    ${row("Tags", input({ edit: "project-tag", value: num(projectTagPt(document)), label: "Device tag size on paper, 6.75 pt or more", unit: "pt", numeric: true }))}
+    ${row("Tags", input({ edit: "project-tag", value: num(printedTagPt(document, projectTagPt(document))), label: `How tall Device tags print on ${tagPaperName(document)}, in points`, unit: "pt", numeric: true, data: `data-pp-tag-paper="${document.printPaper === "ansiB" ? "ansiB" : "archD"}" title="How tall Device tags print on ${tagPaperName(document)}"` }))}
     ${row("Symbol set", selectBox(`data-pp-symbol-set ${canEdit() ? "" : "disabled"}`, [
       { value: "edc", label: "EDC color", on: !document.lineSymbols },
       { value: "line", label: "Line", on: Boolean(document.lineSymbols) },

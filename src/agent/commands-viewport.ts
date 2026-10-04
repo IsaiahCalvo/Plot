@@ -126,7 +126,7 @@ export const VIEWPORT_COMMANDS: Command[] = [
   {
     name: "viewport add",
     usage: `plot viewport add <job> --sheet B01 --crop x,y,w,h [--scale 1/4"] [--title "MDF (120)"] [--at x,y] [--size w,h] [--rotate 90]`,
-    summary: "Add a view of part of the plan: --crop is the part to show, in Viewport inches. It lands at the top right of the plan at 1/2\" = 1'-0\" (or the largest scale that fits) unless --scale, --at or --size say otherwise.",
+    summary: "Add a view of part of the plan: --crop is the part to show, in Viewport inches. It lands in clear paper inside the frame, off the plan notes, other views and key plan, nearest the title block, at 1/2\" = 1'-0\" (or the largest scale that fits) unless --scale, --at or --size say otherwise.",
     run: (ctx, args) =>
       write(ctx, args, (doc) => {
         const sheet = findSheetRef(doc, need(args, "sheet", "the plan Sheet, like B01"));

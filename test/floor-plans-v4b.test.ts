@@ -199,7 +199,7 @@ describe("a copy keeps its original's properties", () => {
     document = applyAction({ document, action: { type: "setDeviceView", deviceId: c3, view: { headingDeg: 45 } } as never });
     const original = document.devices.find((device) => device.id === c3)!;
     const after = applyAction({ document, action: { type: "editVerb", sheetId: "B1", edit: { verb: "copy", items: [{ kind: "device", id: c3 }], dxIn: 0, dyIn: 0.5 } } as never });
-    const copy = after.devices.find((device) => device.id !== c3 && device.blockId === original.blockId && device.placement.kind === "placed" && Math.abs(device.placement.yIn - 14.47) < 1e-6)!;
+    const copy = after.devices.find((device) => device.id !== c3 && device.blockId === original.blockId && device.placement.kind === "placed" && original.placement.kind === "placed" && Math.abs(device.placement.yIn - (original.placement.yIn + 0.5)) < 1e-6)!;
     expect(copy.typical).toEqual(original.typical);
     expect(copy.cable).toEqual(original.cable);
     expect(copy.view).toEqual(original.view);

@@ -12,7 +12,9 @@ import { applyLayerAction, type LayerAction } from "./layer-actions.ts";
 import { applyPathwayAction, carryPathwaysOn, deletePathwayOn, type PathwayAction } from "./pathway-actions.ts";
 import { followMovedDevices, pathwaysField, prunePathwayLinks } from "./pathways.ts";
 import { withHomeRunCloset } from "./home-run-closet.ts";
-import { applyEnlargedPlanAction, type EnlargedPlanAction } from "./enlarged-plan-actions.ts";
+import { applyEnlargedPlanAction, newViewSize, type EnlargedPlanAction } from "./enlarged-plan-actions.ts";
+import { modelViewSpot } from "./view-spot.ts";
+import { fitIntoFrame, scaleWordsFor11x17, slideSheet } from "./old-frame.ts";
 import { enlargedPlansField } from "./enlarged-plans.ts";
 import { renumberDevicesOn, sheetFloorsOf, type RenumberAction } from "./renumber.ts";
 import { applySheetAction, lowestFreeSheetId, nextFreeSheetId, type SheetAction } from "./sheet-actions.ts";
@@ -440,6 +442,12 @@ export type PlotDocument = {
   readonly lineSymbols?: true;
   /** The set's one paper size (Isaiah, 2026-10-02): 11x17 for the whole set. Missing: Arch D, the 11x17 page scaled up (2026-10-04). A new Project carries 11x17. */
   readonly printPaper?: "ansiB";
+  /**
+   * "11x17": saved on the 11x17 layout (2026-10-04). Missing: saved before it,
+   * so the job is brought onto it once when it opens (old-frame.ts): its plans
+   * slide whole inside the new frame and its typed scales keep their meaning.
+   */
+  readonly layout?: "11x17";
   /** Highest tag number ever given per Series and floor (tag-counters.ts). Missing is seeded from the Devices. */
   readonly tagCounters?: TagCounters;
   /** The Project's cable codes (A1, L, E2), seeded from the EDC list; the Legend prints them. */
@@ -729,6 +737,7 @@ export function createProject(input: { name: string; now?: Date }): PlotDocument
     typicals: [],
     tagStyle: "auto",
     printPaper: "ansiB",
+    layout: "11x17",
   };
 }
 
@@ -2784,7 +2793,15 @@ function applyActionCore(input: {
       }));
     case "enlargedPlan":
       return withSheetSelection(document, action.sheetId, input.now, (sheet) => ({
-        sheet: wrapDrawError(() => applyEnlargedPlanAction(sheet, action)),
+        // A new view with no spot given lands in clear paper (view-spot.ts), not over the plan notes.
+        sheet: wrapDrawError(() =>
+          applyEnlargedPlanAction(
+            sheet,
+            action.op === "add" && !action.at && action.crop.widthIn > 0.05 && action.crop.heightIn > 0.05
+              ? { ...action, at: modelViewSpot(document, sheet, newViewSize(sheet, action.crop, action.paperInPerWorldIn)) }
+              : action,
+          ),
+        ),
       }));
     case "addLayer":
     case "deleteLayer":
@@ -3202,6 +3219,7 @@ function parseSheet(value: unknown, projectName: string): Sheet {
     ...pathwaysField(value.pathways),
     ...enlargedPlansField(value.enlargedPlans),
     ...parseGenerated(value.generated),
+    ...(value.oldFrame === true ? { oldFrame: true as const } : {}),
   });
 }
 
@@ -3355,7 +3373,34 @@ export function parsePlot(text: string): PlotDocument {
   const selectedSheet = incoming.kind === "none" ? undefined : findSheet(parsed, incoming.sheetId);
   const lastOpenSheetId =
     parsed.lastOpenSheetId && findSheet(parsed, parsed.lastOpenSheetId) ? parsed.lastOpenSheetId : null;
-  return pruneDocument({ ...parsed, lastOpenSheetId, selection: pruneSelection(incoming, selectedSheet) });
+  // A job saved before the 11x17 layout comes onto it once (old-frame.ts). A job made on it the day it
+  // landed, before this mark, already carries 11x17 paper and 13.5 pt tags and is left alone.
+  const onLayout = raw.layout === "11x17" || (raw.printPaper === "ansiB" && raw.tagSizePt === DEFAULT_TAG_PT);
+  const laidOut = onLayout ? { ...parsed, layout: "11x17" as const } : onto11x17Layout(parsed);
+  return pruneDocument({ ...laidOut, lastOpenSheetId, selection: pruneSelection(incoming, selectedSheet) });
+}
+
+/** An old job onto the 11x17 layout: each plan whole inside its frame, each typed scale as it was meant (old-frame.ts). */
+function onto11x17Layout(document: PlotDocument): PlotDocument {
+  let devices = document.devices;
+  const sections = document.sections.map((section) => ({
+    ...section,
+    sheets: section.sheets.map((sheet) => {
+      const words = scaleWordsFor11x17(sheet.viewport.drawingScale);
+      let next: Sheet = words === sheet.viewport.drawingScale ? sheet : { ...sheet, viewport: { ...sheet.viewport, drawingScale: words } };
+      const box = viewportBoxInches(next);
+      const fit = fitIntoFrame(next, devices, box);
+      // Only a plan keeps the old frame; a page Plot draws is laid out for the new one.
+      if (fit === "keep") return next.kind === "plan" ? { ...next, oldFrame: true as const } : next;
+      if (fit.dxIn !== 0 || fit.dyIn !== 0) {
+        const slid = slideSheet(next, devices, fit.dxIn, fit.dyIn);
+        next = slid.sheet;
+        devices = slid.devices;
+      }
+      return next;
+    }),
+  }));
+  return { ...document, sections, devices, layout: "11x17" };
 }
 
 /**

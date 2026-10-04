@@ -154,3 +154,9 @@
 .scroll-rails .scroll-thumb {
   cursor: default;
 }
+
+/* The whole set view (docs/ui/whole-set/DESIGN.md): the desk shows only the
+   current page, and the board is the one camera, so the desk has no bars. */
+html.has-whole-set .region-desk .scroll-rails {
+  display: none;
+}

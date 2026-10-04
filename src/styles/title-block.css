@@ -76,6 +76,28 @@
   color: var(--paper-ink);
 }
 
+/* The lines at the printed weights, 1.2 pt boxes and 0.72 pt rules on 11x17, in
+   paper inches so they follow the zoom as the print does (title-block-lines.ts).
+   The cell borders below keep their 1 px in the layout, so no word moves, and
+   paint nothing: the SVG paints every line where the PDF does. */
+.tb-lines {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  pointer-events: none;
+  color: var(--paper-ink);
+  z-index: 1;
+}
+
+.tb-inner:has(> .tb-lines) .tb-main,
+.tb-inner:has(> .tb-lines) .tb-main *,
+.tb-inner:has(> .tb-lines) .tb-brand {
+  border-color: transparent;
+}
+
 /* The commit bridge. It paints nothing and it catches nothing; see
    `titleBlockEditFields` in `src/sheet/title-block.ts`. */
 .title-edit {

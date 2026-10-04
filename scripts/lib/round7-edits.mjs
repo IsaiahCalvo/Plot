@@ -6,8 +6,11 @@ const DESC = 'textarea[data-pp-edit="device-description"]';
 export async function pickDevice(page, index = 0) {
   const marks = await page.$$("button.device-mark[data-device-id]");
   const box = await marks[index].boundingBox();
-  await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
-  await page.waitForTimeout(300);
+  // A click in Sheet mode picks the Viewport frame (2026-10-02); a double-click goes in with the Device picked.
+  const inside = (await page.locator("[data-desk]").first().getAttribute("data-focus").catch(() => "sheet")) === "viewport";
+  if (inside) await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+  else await page.mouse.dblclick(box.x + box.width / 2, box.y + box.height / 2);
+  await page.waitForTimeout(inside ? 300 : 600);
 }
 
 const description = (page) => page.$eval(DESC, (n) => n.value).catch(() => null);

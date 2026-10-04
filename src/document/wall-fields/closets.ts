@@ -54,6 +54,8 @@ export type WallFieldHost = {
   readonly closetSettings?: readonly ClosetSetting[];
   /** The closets' switch equipment names the rack's switches (gear.ts). */
   readonly equipment?: readonly ModelEquipment[];
+  /** His hand changes, the wall boxes' among them (gear-overrides.ts). */
+  readonly overrides?: import("../overrides.ts").Overrides;
 };
 
 export type Closet = {
