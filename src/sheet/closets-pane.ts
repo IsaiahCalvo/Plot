@@ -50,7 +50,7 @@ function backboneRows(document: PlotDocument, closet: Closet, edit: boolean): st
         <span class="clo-bb-to">To</span>
         <span class="pp-select"><select data-cl-bb="${esc(backbone.id)}" data-cl-bb-field="to" data-cl-key="bb-${esc(backbone.id)}-to" aria-label="${esc(`${closet.name} backbone runs to`)}" ${edit ? "" : "disabled"}>${closetOptions(others, backbone.toClosetId)}</select>${CARET}</span>
         ${input(`bb-${backbone.id}-cables`, text, `${closet.name} backbone cables, like N1 or (2)N1, A4`, `data-cl-bb="${esc(backbone.id)}" data-cl-bb-field="cables" placeholder="N1"`, edit)}
-        <button type="button" class="p-btn is-icon" data-cl-bb-delete="${esc(backbone.id)}" aria-label="${esc(`Delete ${closet.name} backbone`)}" ${edit ? "" : "disabled"}>${icon("trash", 14)}</button>
+        <button type="button" class="p-btn is-icon" data-cl-bb-delete="${esc(backbone.id)}" aria-label="${esc(`Delete ${closet.name} backbone`)}" ${edit ? "" : "disabled"}>${icon("trash", 16)}</button>
       </div>`;
   });
   const add = others.length > 0 ? `<button type="button" class="p-btn is-ghost clo-bb-add" data-cl-bb-add="${esc(closet.id)}" ${edit ? "" : "disabled"}>${icon("plus", 14)}Add backbone</button>` : "";
@@ -104,7 +104,7 @@ function closetCard(document: PlotDocument, closet: Closet, edit: boolean, count
       <div class="clo-row clo-head">
         ${input(`${closet.id}-name`, closet.name, "Closet name", `${who} data-cl-field="name"`, edit)}
         <button type="button" class="p-btn ${main ? "" : "is-ghost"} clo-main" data-cl-main="${esc(closet.id)}" aria-pressed="${main}" ${edit ? "" : "disabled"} title="${main ? "The main closet. Backbone cables run here." : "Make this the main closet"}">${main ? "Main" : "Make main"}</button>
-        <button type="button" class="p-btn is-icon" data-cl-delete="${esc(closet.id)}" aria-label="${esc(`Delete ${closet.name}`)}" ${edit ? "" : "disabled"}>${icon("trash", 14)}</button>
+        <button type="button" class="p-btn is-icon" data-cl-delete="${esc(closet.id)}" aria-label="${esc(`Delete ${closet.name}`)}" ${edit ? "" : "disabled"}>${icon("trash", 16)}</button>
       </div>
       <div class="clo-row clo-grid">
         <span class="clo-cap">Room</span><span class="clo-cap">Floor</span><span class="clo-cap">Building</span>

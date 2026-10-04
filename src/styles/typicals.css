@@ -45,6 +45,35 @@
   text-overflow: ellipsis;
 }
 
+/*
+ * The job's Typicals share three columns across every group: code, name and
+ * facts ("20 Devices · O01"). The facts column is as wide as its widest
+ * entry, so every name cuts at one edge (UI audit 2; they ended at three).
+ */
+.ty-list {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  column-gap: var(--sp-25);
+}
+
+.ty-list > .ty-group,
+.ty-list .ty-row {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: subgrid;
+  align-items: center;
+  column-gap: var(--sp-25);
+}
+
+.ty-list > .ty-group > .p-group {
+  grid-column: 1 / -1;
+}
+
+.ty-list .ty-row .ty-facts {
+  text-align: right;
+  white-space: nowrap;
+}
+
 .ty-facts {
   flex: none;
   margin-left: var(--sp-1);
