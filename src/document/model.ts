@@ -3330,7 +3330,8 @@ function parseSymbolStyle(
   const size = raw.symbolSizeIn;
   const tag = raw.tagSizePt;
   let symbolSizeIn = DEFAULT_SYMBOL_SIZE_IN;
-  let tagSizePt = DEFAULT_TAG_PT;
+  // A PLT from before the Tags size had 9 pt tags; only a new Project starts at DEFAULT_TAG_PT (11x17 sizes, 2026-10-04).
+  let tagSizePt = 9;
   try {
     if (size !== undefined) symbolSizeIn = requireSymbolSize(size as number);
     if (tag !== undefined) tagSizePt = requireTagSize(tag as number);

@@ -97,7 +97,16 @@ function titleLinesOf(typical: Typical, inner: number): string[] {
   if (boldWidthIn(heading, DETAIL_TITLE_PT) <= inner) return [heading];
   const colon = heading.indexOf(": ");
   const parts = colon > 0 ? [heading.slice(0, colon + 1), heading.slice(colon + 2)] : [heading];
-  return parts.flatMap((part) => (boldWidthIn(part, DETAIL_TITLE_PT) <= inner ? [part] : wrapRegularText(part, inner * 0.92, DETAIL_TITLE_PT)));
+  return parts.flatMap((part) => (boldWidthIn(part, DETAIL_TITLE_PT) <= inner ? [part] : noOrphan(wrapRegularText(part, inner * 0.92, DETAIL_TITLE_PT))));
+}
+
+/** A wrapped title never leaves one word alone on its last line: the word before it comes down too. */
+function noOrphan(lines: string[]): string[] {
+  if (lines.length < 2 || lines.at(-1)!.trim().includes(" ")) return lines;
+  const before = lines.at(-2)!.trim().split(" ");
+  if (before.length < 2) return lines;
+  const moved = before.pop()!;
+  return [...lines.slice(0, -2), before.join(" "), `${moved} ${lines.at(-1)!.trim()}`];
 }
 
 /**

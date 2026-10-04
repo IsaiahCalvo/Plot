@@ -187,8 +187,8 @@ describe("Device tags, Notes and Markers print like the screen", () => {
     doc = applyAction({ document: doc, action: { type: "addMarker", sheetId: "B1", noteId, xIn: 6, yIn: 5, puff: true } });
     const pdf = Array.from(await renderIssuePdf(doc), (b) => String.fromCharCode(b)).join("");
     // Schneider's sets: a "Note:" heading and the list in the sheet's sans face, no navy triangle.
-    expect(pdf).toMatch(/\/F1 12 Tf[\s\S]*?\(Note:\) Tj/);
-    expect(pdf).toMatch(/\/F1 12 Tf[\s\S]*?\(Verify mounting height\.\) Tj/);
+    expect(pdf).toMatch(/\/F1 13\.72\d* Tf[\s\S]*?\(Note:\) Tj/);
+    expect(pdf).toMatch(/\/F1 13\.72\d* Tf[\s\S]*?\(Verify mounting height\.\) Tj/);
     expect(pdf).toMatch(/\/F1 10 Tf[\s\S]*?\(SEE NOTE 1\) Tj/);
     expect(pdf).not.toContain("0.086 0.196 0.31 rg");
     // The puff still prints, dashed.

@@ -1,5 +1,5 @@
 import type { Sheet } from "./sheet.ts";
-import { viewportBoxInches, VIEWPORT_MARGIN_IN } from "./sheet.ts";
+import { TITLE_STRIP_DEPTH_IN, viewportBoxInches, VIEWPORT_LEFT_IN, VIEWPORT_MARGIN_IN } from "./sheet.ts";
 import { PAGE_DRAWING_SCALE } from "./paper-tokens.ts";
 import { panelJob, type PanelHost } from "./panel-layout/index.ts";
 import { panelPageDrawing, panelPages, panelPageTitle, type PanelPage } from "./panel-layout/pages.ts";
@@ -20,11 +20,12 @@ export const PANEL_SECTION_TITLE = "Panel Layouts";
 
 /** The drawing area's height, in inches on the 11x17 sheet: a panel page is laid out at 11x17 size (`PAGE_DRAWING_SCALE`). */
 const PAGE_H = (EDC_ARCH_D_TEMPLATE.paper.heightIn - VIEWPORT_MARGIN_IN * 2) / PAGE_DRAWING_SCALE;
+const PAGE_W = (EDC_ARCH_D_TEMPLATE.paper.widthIn - TITLE_STRIP_DEPTH_IN - VIEWPORT_LEFT_IN) / PAGE_DRAWING_SCALE;
 
 export type PanelSheetHost = Omit<PanelHost, "sections"> & { readonly sections: readonly { readonly letter: string; readonly sheets: readonly Sheet[] }[] };
 
 export function panelLayoutPages(host: PanelSheetHost, sheetOf: (typicalId: string) => string | null): PanelPage[] {
-  return panelPages(panelJob(host), sheetOf, PAGE_H);
+  return panelPages(panelJob(host), sheetOf, PAGE_H, PAGE_W);
 }
 
 export function panelSheetTitles(host: PanelSheetHost, sheetOf: (typicalId: string) => string | null): string[] {

@@ -63,7 +63,8 @@ function flow(tables: readonly Table[], rows: number, columns: number): Table[][
   return pages;
 }
 
-export function panelPages(job: PanelJob, sheetOf: SheetOf, h: number): PanelPage[] {
+/** `w`: the page width; the Board Schedule takes two columns only when every table fits half of it (11x17, 2026-10-04). */
+export function panelPages(job: PanelJob, sheetOf: SheetOf, h: number, w = Infinity): PanelPage[] {
   if (job.builds.length === 0) return [];
   const typeOf = (tag: string): string => panelTypeOf(job, tag)?.letter ?? "";
   // Typical Wiring Detail: the Panel Type page whose Typical Terminations the board follows.
@@ -73,7 +74,10 @@ export function panelPages(job: PanelJob, sheetOf: SheetOf, h: number): PanelPag
     return codes.map((t) => `${t.family}${t.number}${sheetOf(t.id) ? ` (${sheetOf(t.id)})` : ""}`).join(", ");
   };
   const rows = Math.floor((h - 1.4) / ROW_IN);
-  const pages = flow(h01Tables(job.builds, detail), rows, 2);
+  const tables = h01Tables(job.builds, detail);
+  const half = (w - MARGIN * 3) / 2;
+  const two = tables.every((t) => columnWidths(t).reduce((s, v) => s + v, 0) <= half);
+  const pages = flow(tables, rows, two ? 2 : 1);
   return [
     ...pages.map((chunks, index) => ({ kind: "schedule" as const, index, count: pages.length, chunks })),
     ...job.types.map((type) => ({ kind: "type" as const, type })),
@@ -86,7 +90,8 @@ function fit(widths: number[], max: number): number[] {
 }
 
 function drawSchedule(ink: Ink, page: Extract<PanelPage, { kind: "schedule" }>, w: number): void {
-  const colW = (w - MARGIN * 3) / 2;
+  const two = page.chunks.length > 1;
+  const colW = two ? (w - MARGIN * 3) / 2 : w - MARGIN * 2;
   page.chunks.forEach((column, i) => {
     // No page title over the tables: each carries its own, at the top left as every schedule Sheet sets it (UI audit 2).
     let y = SCHEDULE_TITLE_BASELINE_IN11 - TABLE_TITLE_BASELINE_IN;
