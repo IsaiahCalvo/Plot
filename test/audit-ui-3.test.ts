@@ -7,6 +7,8 @@ import { newProjectDocument } from "../src/document/new-project.ts";
 import { drawingListItems, planList, RFI_ROWS } from "../src/document/front-layout-list.ts";
 import { cableSchedule } from "../src/document/set-schedules/cable.ts";
 import { act } from "./wall-fields-job.ts";
+import { panelJob } from "../src/document/panel-layout/index.ts";
+import { PANEL_TITLE_BASELINE_IN, panelPageDrawing, panelPages } from "../src/document/panel-layout/pages.ts";
 import { detailColumns, detailItems } from "../src/document/detail-layout.ts";
 import { builtinTypicalsLibrary } from "../src/document/typicals-builtin.ts";
 import type { Sheet } from "../src/document/sheet.ts";
@@ -126,5 +128,39 @@ describe("a long Drawing List", () => {
     // A short list keeps its natural width.
     const short = planList({ ...list, rows: list.rows.slice(0, 10) } as never, 32.5, 21, 1);
     expect(short.descIn).toBeUndefined();
+  });
+});
+
+describe("H02's drawing title", () => {
+  it("sits on the detail and wall layout titles' baseline", () => {
+    const library = builtinTypicalsLibrary();
+    const a1 = library.typicals.find((t) => t.id === "lib-door-a1")!;
+    let doc = act(newProjectDocument({ name: "Doors" }), { type: "copyLibraryTypical", typical: a1, cableTypes: library.cableTypes, id: "t-a1" });
+    const sheetId = doc.sections.find((s) => s.letter === "B")!.sheets[0]!.id;
+    for (const [blockId, x] of [["block-cr", 4], ["block-acp", 8]] as const) doc = act(doc, { type: "dropDevice", sheetId, blockId, xIn: x, yIn: 4 });
+    doc = act(doc, { type: "setDeviceTypical", deviceIds: doc.devices.filter((d) => d.blockId === "block-cr").map((d) => d.id), value: { kind: "ref", typicalId: "t-a1" } });
+    const panels = panelJob(doc as never);
+    const page = panelPages(panels, () => "L01", 21.4).find((p) => p.kind === "type")!;
+    const title = panelPageDrawing(panels, page, 32.6, 21.4, () => "L01").prims.find((p) => p.t === "text" && p.s.startsWith("Panel Type"));
+    expect(title && title.t === "text" && title.y).toBe(PANEL_TITLE_BASELINE_IN);
+    expect(PANEL_TITLE_BASELINE_IN).toBeCloseTo(0.68, 2);
+  });
+});
+
+describe("the docked grid and the view card", () => {
+  const panels = css("src/styles/panels.css");
+
+  it("ends a long cell or header in an ellipsis, and a pick cell's words before its arrow", () => {
+    expect(panels).toMatch(/\.sc-grid \.jss_worksheet > tbody > tr > td \{[^}]*text-overflow: ellipsis;/);
+    expect(panels).toMatch(/\.sc-grid \.jss_worksheet > thead > tr > td \{[^}]*padding-right: 24px;[^}]*text-overflow: ellipsis;/);
+    expect(panels).toMatch(/td\.jss_dropdown \{[^}]*padding-right: 26px;/);
+  });
+
+  it("stands the view card's Name box as tall as its picks", () => {
+    expect(css("src/styles/enlarged-plans.css")).toMatch(/\.enlarged-plan-card select \{[^}]*box-sizing: border-box;[^}]*height: 28px;/);
+  });
+
+  it("shows Scale as plain words when there is nothing to calibrate", () => {
+    expect(css("src/shell/selection-panel.ts")).toContain("const scale = calibrate ? `<div class=\"pp-joined\">${scaleWords}${calibrate}</div>` : scaleWords;");
   });
 });

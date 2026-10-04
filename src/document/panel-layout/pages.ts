@@ -23,6 +23,8 @@ export type PanelPage =
   | { readonly kind: "type"; readonly type: PanelType };
 
 const MARGIN = 0.4;
+/** The drawing title's baseline in the page's drawing area, level with L01's and G02's titles (UI audit 3). */
+export const PANEL_TITLE_BASELINE_IN = 0.68;
 
 export function panelPageTitle(page: PanelPage): string {
   if (page.kind === "schedule") return `Access Control Board Schedule${page.count > 1 ? ` ${page.index + 1} of ${page.count}` : ""}`;
@@ -131,7 +133,8 @@ function drawType(ink: Ink, type: PanelType, w: number, h: number, sheetOf: Shee
   // The views take the rest of the width and every inch of height the key and notes leave, as SEC-H03 fills its page.
   const leftW = Math.max(w * 0.47, w - MARGIN * 2 - 0.6 - rightW);
   // The drawing title centers over the panel views, as SEC-H03 centers its own and the detail Sheets center theirs (UI audit 2).
-  ink.text(MARGIN + leftW / 2, 0.5, `Panel Type ${type.letter} – Layout Details (${build.panel.tag})`, PT.title, { anchor: "middle", bold: true });
+  // Its baseline matches the detail and wall layout titles (0.96 in down the page); it sat 0.18 in higher (UI audit 3).
+  ink.text(MARGIN + leftW / 2, PANEL_TITLE_BASELINE_IN, `Panel Type ${type.letter} – Layout Details (${build.panel.tag})`, PT.title, { anchor: "middle", bold: true });
   const trial = new Ink();
   const trialKey = new Key();
   const top = 1.15;
