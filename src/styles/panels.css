@@ -1205,6 +1205,11 @@ span.cat-fold {
   font-weight: var(--weight-regular);
   text-align: left !important;
   text-decoration: none;
+  /* A long header ends in an ellipsis before its sort arrow, not cut mid-letter (UI audit 3). */
+  padding-right: 24px;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
 }
 
 .sc-grid .jss_worksheet > thead > tr > td.selected {
@@ -1221,6 +1226,10 @@ span.cat-fold {
   border-bottom: 1px solid var(--hairline-mid);
   line-height: var(--lh-sm);
   text-align: left !important;
+  /* A word too long for its column ends in an ellipsis, not cut mid-letter (UI audit 3). */
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
 }
 
 .sc-grid .jss_worksheet > thead > tr > td:last-child,
