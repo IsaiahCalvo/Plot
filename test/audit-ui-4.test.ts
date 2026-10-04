@@ -104,8 +104,10 @@ describe("picks name a Block once and end in an ellipsis", () => {
     const name = css.slice(css.indexOf(".fp-row > span:first-child {"), css.indexOf("}", css.indexOf(".fp-row > span:first-child {")));
     expect(name).toContain("text-overflow: ellipsis");
     expect(name).toContain("min-width: 0");
-    const count = css.slice(css.indexOf(".fp-row .fp-count {"), css.indexOf("}", css.indexOf(".fp-row .fp-count {")));
+    const count = css.slice(css.indexOf(".fp-row[data-front-legend] .fp-count {"), css.indexOf("}", css.indexOf(".fp-row[data-front-legend] .fp-count {")));
     expect(count).toContain("flex: none");
-    expect(count).not.toContain("text-overflow");
+    // An abbreviation's meaning, in the same slot, still ends in an ellipsis.
+    const meaning = css.slice(css.indexOf(".fp-row .fp-count {"), css.indexOf("}", css.indexOf(".fp-row .fp-count {")));
+    expect(meaning).toContain("text-overflow: ellipsis");
   });
 });

@@ -51,9 +51,9 @@ async function cableRows(): Promise<Record<string, string>[]> {
 }
 
 describe("plot schedule list", () => {
-  it("lists all 14 tables, the Enclosure and Board schedules too", async () => {
+  it("lists all 15 tables, the Enclosure and Board schedules and Cable Types too", async () => {
     const list = await ok("schedule", "list", JOB);
-    expect(list.map((s: any) => s.schedule)).toEqual(["camera-grid", "door", "patching", "access", "cable", "av", "bom", "lens", "zones", "amps", "stations", "clocks", "enclosure", "board"]);
+    expect(list.map((s: any) => s.schedule)).toEqual(["camera-grid", "door", "patching", "access", "cable", "av", "bom", "lens", "zones", "amps", "stations", "clocks", "enclosure", "board", "cableTypes"]);
     expect(list.find((s: any) => s.schedule === "cable")).toMatchObject({ key: "Cable Tag", white: ["Cable Tag", "Location"], import: true });
     expect(list.find((s: any) => s.schedule === "board")).toMatchObject({ title: "Board and Power Supply Schedule", import: false, white: [] });
   });

@@ -12,8 +12,8 @@ const { ok, fails, revision } = useJob(async (cli) => {
 describe("plot schedule", () => {
   it("lists every schedule with its rows and sync line", async () => {
     const list = await ok("schedule", "list", JOB);
-    // Slice 6: the 14 tables of the Schedules pane; `camera` (the printed N Sheets) still shows and goes on Sheets.
-    expect(list.map((s: any) => s.schedule)).toEqual(["camera-grid", "door", "patching", "access", "cable", "av", "bom", "lens", "zones", "amps", "stations", "clocks", "enclosure", "board"]);
+    // Slice 6: the 15 tables of the Schedules pane (Cable Types, slice 15); `camera` (the printed N Sheets) still shows and goes on Sheets.
+    expect(list.map((s: any) => s.schedule)).toEqual(["camera-grid", "door", "patching", "access", "cable", "av", "bom", "lens", "zones", "amps", "stations", "clocks", "enclosure", "board", "cableTypes"]);
     expect(list.find((s: any) => s.schedule === "cable")).toMatchObject({ title: "Cable Schedule", section: "G", rows: 2, sheets: [], sync: "Matches the plan." });
     expect((await ok("schedule", "show", JOB, "camera")).rows).toBe(2);
   });
@@ -43,7 +43,7 @@ describe("plot schedule", () => {
 
   it("says which schedules exist when a name is wrong, and writes nothing", async () => {
     const before = revision();
-    expect((await fails("schedule", "show", JOB, "fire")).error).toBe('There is no schedule "fire". Plot has: camera-grid, door, patching, access, cable, av, bom, lens, zones, amps, stations, clocks, enclosure, board, camera.');
+    expect((await fails("schedule", "show", JOB, "fire")).error).toBe('There is no schedule "fire". Plot has: camera-grid, door, patching, access, cable, av, bom, lens, zones, amps, stations, clocks, enclosure, board, cableTypes, camera.');
     expect((await fails("schedule", "sheets", JOB, "door")).error).toContain("Give --sheet (the Sheet the Door Schedule goes on");
     expect(revision()).toBe(before);
   });

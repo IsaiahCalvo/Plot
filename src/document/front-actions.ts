@@ -1,4 +1,5 @@
-import { placedCounts, type FrontHost } from "./front-data.ts";
+import { legendRows, legendSymbols, placedCounts, type FrontHost } from "./front-data.ts";
+import { cleanLegendWords, legendOrderKey, legendWordsKey, legendOrderWrites } from "./legend-overrides.ts";
 import { applyFrontEdit, frontOf, statusWord, type FrontEdit, type FrontMatter, type SetIssue } from "./front-matter.ts";
 import { withCombinedFront, withFrontSheets, withListSheet } from "./front-sheets.ts";
 import { applyRevisionAction, recordIssueChange, REVISION_ACTION_TYPES, type IssueRecord, type RevisionAction } from "./revision-actions.ts";
@@ -66,6 +67,10 @@ export function applyFrontAction<S extends Section>(document: Host & { readonly 
         const after = withOverride(document, legendRowKey(action.edit.blockId), hidden, action.edit.by ?? "desk", now);
         return after.overrides === document.overrides ? {} : { overrides: after.overrides };
       }
+      if (action.edit.field === "legendWords" || action.edit.field === "legendOrder") {
+        const after = legendRowChange(document, action.edit, now);
+        return after === document.overrides ? {} : { overrides: after };
+      }
       let next: FrontMatter;
       try {
         next = applyFrontEdit(front, action.edit, new Set(placedCounts(document).keys()));
@@ -103,6 +108,33 @@ export function applyFrontAction<S extends Section>(document: Host & { readonly 
         throw new FrontActionError(error instanceof Error ? error.message : "That revision change could not be made");
       }
   }
+}
+
+type RowEdit = Extract<FrontEdit, { field: "legendWords" | "legendOrder" }>;
+
+/** His words or his place for one Legend row, as the overrides store after (legend-overrides.ts). */
+function legendRowChange(document: Host, edit: RowEdit, now: Date): Overrides | undefined {
+  const row = legendRows(document).find((item) => item.blockId === edit.blockId);
+  if (!row) throw new FrontActionError("That symbol is not in the Stencil");
+  const by = edit.by ?? "desk";
+  if (edit.field === "legendWords") {
+    let words: string | undefined;
+    try {
+      words = cleanLegendWords(edit.words);
+    } catch (error) {
+      throw new FrontActionError(error instanceof Error ? error.message : "Plot can't keep those words");
+    }
+    // Plot's own words are no change: the row goes back to following the Block.
+    const value = words === undefined || words === row.plotName ? undefined : words;
+    return withOverride(document, legendWordsKey(edit.blockId), value, by, now).overrides;
+  }
+  if (row.hidden) throw new FrontActionError(`${row.name} is hidden on the Legend. Show it first, then move it`);
+  if (!Number.isFinite(edit.to)) throw new FrontActionError("Say where the row goes, like 1 for the top");
+  const index = new Map(document.stencil.blocks.map((block, at) => [block.id, at]));
+  const shown = legendSymbols(document).map((item) => ({ blockId: item.blockId, key: item.order ?? index.get(item.blockId) ?? 0 }));
+  let host: Host = document;
+  for (const [id, key] of legendOrderWrites(shown, edit.blockId, edit.to)) host = withOverride(host, legendOrderKey(id), key, by, now);
+  return host.overrides;
 }
 
 /** True when the revision rows hold nothing at all, as on a new Sheet. */
