@@ -7,6 +7,7 @@ import {
 import { isOpenScheduleKind, isReadOnlyScheduleKind, scheduleRowsOf, scheduleTitle, type ReadOnlyScheduleKind } from "../document/schedule.ts";
 import { SET_SCHEDULE_INFO } from "../document/set-schedules/index.ts";
 import { TABLE_SPECS, tableData, tableSpec } from "../document/tables/index.ts";
+import { tableTakesImport } from "../document/tables/excel.ts";
 import { printedKindOf, printedOnSheets, syncViewOf } from "./schedule-sync.ts";
 import { isPatchingField, isPatchingSheet, patchingRowsOf, PATCHING_FIELD_LABEL } from "../document/patching.ts";
 import { plainLoadWords } from "../shell/load-failure.ts";
@@ -66,8 +67,10 @@ function scheduleHeadHtml(input: {
   extra: readonly { attr: string; label: string }[];
   /** The Patching Schedule builds its own Sheets instead of a table on this one. */
   place?: { attr: string; label: string; title: string };
-  /** Read off the model: no Import, no paste, no typed rooms. */
+  /** Read off the model: no paste box, no typed rooms; Import only with `importBy`. */
   readOnly?: boolean;
+  /** A table read off the model with white cells: Import matches its rows by this column. */
+  importBy?: string;
   /** The sync check's one line, under the title. */
   sync?: SyncView;
   unit?: string;
@@ -95,7 +98,7 @@ function scheduleHeadHtml(input: {
     { forward: ".schedule-card [data-open-find]", label: "Find…" },
     { forward: ".schedule-card [data-schedule-wide]", label: "Full width" },
     { forward: `.schedule-card .sc-place`, label: place.label },
-    ...(input.readOnly ? [] : [{ forward: ".schedule-card [data-import-pick]", label: "Import .xlsx…" }]),
+    ...(input.readOnly && !input.importBy ? [] : [{ forward: ".schedule-card [data-import-pick]", label: "Import .xlsx…" }]),
   ]
     .map((item) => `<button type="button" class="sc-menu-item sc-menu-narrow" role="menuitem" data-forward="${escapeAttr(item.forward)}">${escapeAttr(item.label)}</button>`)
     .join("");
@@ -107,7 +110,7 @@ function scheduleHeadHtml(input: {
           <button type="button" class="p-btn is-icon sc-wide-btn" data-schedule-wide aria-pressed="false" aria-label="Full width" title="Full width">${WIDE_SVG}</button>
           <button type="button" class="p-btn sc-place" ${place.attr} title="${escapeAttr(place.title)}">${escapeAttr(place.label)}</button>
           ${input.lead ? `<button type="button" class="p-btn is-primary sc-lead" ${input.lead.attr} title="${escapeAttr(input.lead.title)}">${escapeAttr(input.lead.label)}</button>` : ""}
-          ${input.readOnly ? "" : `<button type="button" class="p-btn" data-import-pick title="Update rows from an Excel file, matched by Tag">${UP_SVG}Import .xlsx</button>
+          ${input.readOnly && !input.importBy ? "" : `<button type="button" class="p-btn" data-import-pick title="Update rows from an Excel file, matched by ${escapeAttr(input.importBy ?? "Tag")}">${UP_SVG}Import .xlsx</button>
           <input type="file" hidden tabindex="-1" accept=".xlsx,.xls,.ods,.csv,.tsv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel,text/csv" data-import-schedule-xlsx />`}
           <button type="button" class="p-btn is-primary" data-export-schedule-xlsx title="Save this schedule as an Excel file">${DOWN_SVG}Export .xlsx</button>
           <details class="sc-more">
@@ -326,17 +329,19 @@ function putOnSheets(document: PlotDocument, kind: OpenScheduleKind): { attr: st
 
 /**
  * A schedule read off the model (access points, cables, AV and paging, the
- * bill of materials): the same card, no Import. The cells that name a Device
- * fact (its tag, room, cable, Typical, IP, a run's tag) take typing and write
- * it back through the model; the rest follow the plan.
+ * bill of materials): the same card. The cells that name a Device fact (its
+ * tag, room, cable, Typical, IP, a run's tag) take typing and write it back
+ * through the model; the rest follow the plan. A table with such cells takes
+ * Import, matched by its key with Survey's rules (tables/excel.ts).
  */
 function renderReadOnlyScheduleHtml(input: { document: PlotDocument; kind: ReadOnlyScheduleKind }): string {
   const spec = tableSpec(input.kind);
   const count = tableData(input.document, input.kind).rows.length;
+  const importBy = tableTakesImport(input.document, input.kind) ? spec.matchBy : undefined;
   const empty = `<p class="empty-note" data-schedule-empty>${escapeAttr(spec.empty)}</p>`;
   return `
     <section class="schedule schedule-card is-read-only" data-schedule="${input.kind}" aria-labelledby="schedule-card-title">
-      ${scheduleHeadHtml({ title: spec.title, count, unit: spec.unit, extra: [], readOnly: true, place: putOnSheets(input.document, input.kind), sync: syncViewOf(input.document, input.kind) })}
+      ${scheduleHeadHtml({ title: spec.title, count, unit: spec.unit, extra: [], readOnly: true, ...(importBy ? { importBy } : {}), place: putOnSheets(input.document, input.kind), sync: syncViewOf(input.document, input.kind) })}
       ${gridSlotHtml({ kind: input.kind, empty, rows: count })}
     </section>`;
 }

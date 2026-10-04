@@ -154,7 +154,9 @@ import { importSummary, type ImportReport } from "./document/excel-import.ts";
 import { applyScheduleExcelOn } from "./document/schedule.ts";
 import { applyPatchingExcelOn } from "./document/patching.ts";
 import { actionsForEdits, gridViewOf, type GridEdit, type GridPastePlan } from "./sheet/schedule-grid-map.ts";
-import { commitGridEdits, keepScheduleOpen, pasteGridActions } from "./sheet/schedule-grid-commit.ts";
+import { commitGridEdits, keepScheduleOpen, pasteGridActions, pastedWords } from "./sheet/schedule-grid-commit.ts";
+import { importTableRows, tableFileRows } from "./sheet/table-import.ts";
+import type { TableClashResolution } from "./document/tables/excel.ts";
 import { prepareUnderlay } from "./sheet/page-picker.ts";
 import { placeMode, setPlacing } from "./shell/place-bar.ts";
 import { editHost } from "./sheet/edit-spec.ts";
@@ -908,7 +910,7 @@ function patchPaint(app: HTMLElement, paint: SplitPaint): boolean {
   // answering) used to pull him off a Sheet tab or the rail mid Tab walk.
   const active = document.activeElement;
   const heldByKeys = active instanceof HTMLElement && active !== document.body && active.matches(":focus-visible");
-  if (!active || active === document.body || !(heldByKeys || isTextEntryTarget(active) || active.closest(".dialog, .popover, .schedule-dock, .command-line, [data-desk], [data-rev-section]"))) {
+  if (!active || active === document.body || !(heldByKeys || isTextEntryTarget(active) || active.closest(".dialog, .popover, .schedule-dock, .split-host, .command-line, [data-desk], [data-rev-section]"))) {
     focusDeskForKeys(app.querySelector<HTMLElement>("[data-desk]"));
   }
   return true;
@@ -2509,8 +2511,13 @@ async function exportScheduleXlsx(): Promise<void> {
     const rooms = await planRoomsOf(state.document);
     const shown = withAutoLocations(state.document, autoRoomsFor(state.document, rooms));
     if (isReadOnlyScheduleKind(kind)) {
-      // Read off the model: the file goes out, nothing to remember for an import.
+      // Read off the model: the file goes out, and its white cells stay as the base the next import compares against.
       downloadBytes(serializeModelTableXlsx(shown, kind), tableFileName(state.document.project.name, kind), "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
+      const copied = applyTracked({ document: state.document, action: { type: "exportSchedule", kind, rooms } });
+      if (copied.scheduleCopies !== state.document.scheduleCopies) {
+        state.document = copied;
+        await persistOpen("Saved Schedule copy");
+      }
       setStatus(`Exported ${scheduleStatusName(kind)}`);
       render();
       return;
@@ -2619,7 +2626,9 @@ async function applyPastedSchedule(text: string): Promise<void> {
 async function importScheduleXlsx(file: File): Promise<void> {
   try {
     const bytes = new Uint8Array(await file.arrayBuffer());
-    if (state.document?.scheduleView === "patching") {
+    if (isReadOnlyScheduleKind(state.document?.scheduleView)) {
+      await applyTableRows(await tableFileRows(file.name, bytes));
+    } else if (state.document?.scheduleView === "patching") {
       await applyPatchingRows(await parsePatchingXlsx(bytes));
     } else {
       await applyScheduleRows(await parseScheduleXlsx(bytes));
@@ -2630,6 +2639,28 @@ async function importScheduleXlsx(file: File): Promise<void> {
     }
   }
   render();
+}
+
+/** A table read off the model's rows from Excel, waiting on the clash dialog. */
+let pendingTableRows: readonly (readonly string[])[] | null = null;
+
+/** Import into the Cable, Access or another table read off the model: by key, Survey's rules, one undo step. */
+async function applyTableRows(rows: readonly (readonly string[])[], resolutions?: readonly TableClashResolution[]): Promise<void> {
+  const kind = currentScheduleKind();
+  if (!state.document || !isReadOnlyScheduleKind(kind) || blocksEdits()) return;
+  const planRooms = await planRoomsOf(state.document);
+  const outcome = importTableRows({ document: state.document, id: kind, rows, planRooms, history, ...(resolutions ? { resolutions } : {}) });
+  if (outcome.kind === "clash") {
+    pendingTableRows = rows;
+    state.clashPrompt = { kind, clashes: outcome.clashes, choices: {}, others: outcome.others };
+    setStatus(`Plot and Excel disagree on ${outcome.clashes.length} cell${outcome.clashes.length === 1 ? "" : "s"}. Pick which to keep.`);
+    return;
+  }
+  pendingTableRows = null;
+  state.clashPrompt = null;
+  state.document = outcome.document;
+  await persistOpen("Saved Schedule");
+  setStatus(outcome.message, outcome.missed ? "error" : "ok");
 }
 
 /**
@@ -2858,6 +2889,7 @@ function closeClashPrompt(): void {
   state.clashPrompt = null;
   state.pendingScheduleRows = null;
   state.pendingPatchingRows = null;
+  pendingTableRows = null;
   render();
 }
 
@@ -2875,7 +2907,9 @@ async function applyClashChoices(): Promise<void> {
     return;
   }
   try {
-    if (state.clashPrompt.kind === "patching" && state.pendingPatchingRows) {
+    if (isReadOnlyScheduleKind(state.clashPrompt.kind) && pendingTableRows) {
+      await applyTableRows(pendingTableRows, resolutions);
+    } else if (state.clashPrompt.kind === "patching" && state.pendingPatchingRows) {
       await applyPatchingRows(
         state.pendingPatchingRows,
         resolutions.map((item) => ({
@@ -2989,11 +3023,16 @@ async function applyGridPaste(kind: OpenScheduleKind, plan: GridPastePlan): Prom
       state.document = commitGridEdits({ document: state.document, actions, history });
       void persistOpen(kind === "patching" ? "Saved Patching Schedule" : "Saved Schedule");
     }
-    if (kind === "patching" && plan.patchingRows.length > 0) {
+    if (plan.tableRows) {
+      await applyTableRows(plan.tableRows);
+    } else if (kind === "patching" && plan.patchingRows.length > 0) {
       await applyPatchingRows(plan.patchingRows);
     } else if (kind !== "patching" && plan.scheduleRows.length > 0) {
       await applyScheduleRows(plan.scheduleRows);
     }
+    const words = pastedWords(plan);
+    // Like the left-out rows below, a toast: a paste that did not all land is worth a look.
+    if (words) setStatus(words, "error");
     if (plan.skipped > 0) {
       const rows = `${plan.skipped} row${plan.skipped === 1 ? "" : "s"}`;
       setStatus(`Pasted. Plot left out ${rows} past the last Device because they had no Tag.`, "error");

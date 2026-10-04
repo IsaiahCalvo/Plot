@@ -44,7 +44,8 @@ Full glossary: `CONTEXT.md`. What an agent needs:
 | Closets | `closet list`, `closet add`, `closet edit`, `closet delete`, `closet floor-rule`, `closet wall`, `closet spot` (its "MDF (108)" tag on a plan), `closet land-all` (Land all: data cables onto the closet switch), `sheet building`; a Device's own closet is `device set --closet "IDF 1"\|none` |
 | Riser (Section C) | `riser show`, `riser main`, `riser backbone add`, `riser backbone edit`, `riser backbone remove`, `riser systems` |
 | Plan extras | `pathway list`, `pathway add`, `pathway edit`, `pathway delete`, `device tag`, `matchline list`, `matchline add`, `matchline target` |
-| Schedules | `schedule list`, `schedule show <access\|camera\|cable\|av\|bom\|lens\|zones\|amps\|stations\|clocks\|door\|camera-grid>`, `schedule sheets` (the Door Schedule and Camera grid take `--sheet`; `schedule sheets <job> patching` builds the Patching Schedule) |
+| Schedules | `schedule list` (all 14 tables: `camera-grid`, `door`, `patching`, `access`, `cable`, `av`, `bom`, `lens`, `zones`, `amps`, `stations`, `clocks`, `enclosure`, `board`, each with its `key` column, its `white` columns and whether it takes `import`), `schedule show <job> <table>` (`camera` is the printed Camera Schedule, N Sheets), `schedule sheets` (the Door Schedule and Camera grid take `--sheet`; `schedule sheets <job> patching` builds the Patching Schedule) |
+| Schedule cells and Excel | `schedule set <job> cable --row C-1-01 --col Location --value "Corridor 104"` (or `--reset`) types one white cell as the grid does; `schedule export <job> cable [--out cable.xlsx]` writes the desk's Export and keeps the copy the next import compares against; `schedule import <job> cable --file cable.xlsx [--keep mine\|excel] [--dry-run]` brings it back (see below) |
 | The job's Excel | `patching apply <job> [--keep mine\|excel] [--block TAG=Block ...]` applies the Patching Schedule workbook beside the PLT, as the desk's Apply does (see below) |
 | Front of the set | `front show`, `front add`, `front set`, `front combine`, `front legend`, `front abbreviation`, `front revision` |
 | Panels (Section H) | `panel list`, `panel show`, `panel set`, `panel assign`; a door's Panel field is also `device set --panel ACP-1-01` |
@@ -62,6 +63,7 @@ Plot draws most of the set itself (riser, wall and panel layouts, schedules, det
 - `plot page list <job>`: every page with `kind` (`riser`, `wallLayout`, `panelType`, `boardSchedule`, `enclosureSchedule`, `schedule`, `patching`, `detail`, `cover`, `legend`, `drawingList`, `floorPlan`, `drawing`), the `recipe` and `key` Plot draws it from (`riser:1`, `wall:<closet id>`, `panelType:<ACP device id>`, `schedule:access:1`, `detail:door:1`; null on a page you draw; a page keeps its key when its number changes, so his notes and typed title go with what it shows), `generated`, `handWork` (`"2 Shapes"`, `"3 Notes"`, `"1 Marker"`, `"typed title"`) and `printed` (Issue prints it).
 - `plot page show <job> C01`: the page's items, each with its Ref (`device:<id>`, `closet:<id>`, `backbone:<id>`, `typical:<id>`, `riser/group/<key>`, `wall/<closet>/<box>`) and `source`, the command that changes it. A riser lists each group with its Devices, closets and backbones; a wall layout each box and the Devices that land on it; a panel page `panel show` for each panel of the type; a detail Sheet its Typicals and the Devices on each; a schedule page its header and rows, each with its Devices; a plan its Devices, pathways and notes.
 - `plot page render <job> C01`: draws that one page with Issue's own code, so it matches the issued PDF's page (same title block, "Sheet in Set 6 of 19" and all). It writes `C01.png` in the current folder unless you name a file with `--png`; `--pdf file.pdf` writes the one-page PDF too (or alone). `--dpi` is 36 to 300 (100 by default: an Arch D page is 3600 x 2400 px); `--crop 2,3,10,8` draws only that box, inches from the paper's top left corner, to read small words. The PNG is pdf.js in Chromium, as a PDF reader shows it. Then read the PNG.
+- `plot override list <job> [--page C01] [--unused]`: his hand changes to pages Plot draws, from one store keyed `<recipe>/<item>/<prop>`: a dragged riser label (`riser/group/<group key>/offset`), a Legend row hidden or added (`legend/symbol/<block id>/hidden`, true hidden, false shown with none placed). Each row has `words`, `pages`, `used` (false when its item is gone), `value`, `by` and `at`. `plot override clear <job> <key>...` (or `--page C01`, `--unused`, `--all`) puts Plot's value back in one undo step.
 
 Check a generated page: `page render`, read the picture, and `page show` to find the Device or closet behind what looks wrong; fix it on the model (`device set`, `closet edit`, `riser backbone edit`), never by drawing over the page.
 
@@ -136,6 +138,20 @@ The job's Excel (`<job> Patching Schedule.xlsx`, beside the PLT) is written on e
 - It matches rows by Tag with Survey's rules and replies "Imported from Excel. Updated 2 Devices, added 1 Unplaced." A new tag whose prefix names an IP Block comes in as an Unplaced Device; a row Plot can't place is listed under `review`, and `--block C-1-09=CD53` adds it on a second run.
 - A cell changed in Plot and in Excel since the last copy stops it with nothing written: "Plot and Excel disagree on 1 cell ... run it again with --keep mine or --keep excel", with each cell's two values.
 - The workbook it applied goes to the job's backups folder as `applied-<time> <job> Patching Schedule.xlsx`, and the job's Excel is written again from the job. It is one undo step; `--dry-run` shows the changes and writes nothing.
+
+Any table with white cells goes through Excel the same way, by file (`schedule list` says which: `import: true`):
+
+```sh
+plot schedule export "Oak Ridge" cable --out cable.xlsx          # keeps the white cells as the base copy
+# ...someone edits two Locations in Excel...
+plot schedule import "Oak Ridge" cable --file cable.xlsx         # "Imported from Excel. Changed 2 cells on 2 cables."
+plot schedule import "Oak Ridge" cable --file cable.xlsx --keep excel   # after "Plot and Excel disagree on 1 cell"
+plot schedule set "Oak Ridge" cable --row C-1-01 --col Location --value "Corridor 104"
+```
+
+- Rows match by the table's `key` column (Cable Tag, Tag, Device Name, Point Name, Amp Tag); a key on two rows (a composite cable's parts) matches in order. Each white cell takes Survey's rule against the last export or import: one side changed it, that side wins; both changed it, it stops with nothing written until `--keep mine` or `--keep excel`. With no export yet, Excel's cell wins.
+- Gray cells (Plot's own values: Cable Type, Length, Termination Location) never come in; the reply counts them ("1 cell was Plot's own value and stayed."). A row with a key Plot lacks is listed under `notImported`. On the Camera, Door and Patching Schedules a new Tag comes in as an Unplaced Device of the job's Block, as the desk's Import does.
+- The whole import is one undo step named "Import 2 cells into Cable Schedule". BOM, Zones, Enclosure and Board have no white cells: they export only.
 
 Panels: a Verkada AC42 (or AC12) takes up to four PIM400-485s (C2 doors, M4 gateways), all chained on Door 1's RS-485 (Reader 1 on the AC12). Wired doors then take Doors 2 to 4; a fifth PIM warns. The AC41 takes its PIMs on the AUX cassette. An AC62 or AC43 takes no PIM; `panel list` and `job issue` say so.
 

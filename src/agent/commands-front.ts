@@ -118,7 +118,7 @@ export const FRONT_COMMANDS: Command[] = [
         const block = findBlockRef(doc, arg(args, 1, "the Block"));
         const word = arg(args, 2, "show or hide").toLowerCase();
         if (word !== "show" && word !== "hide") throw new ArgsError(`Say show or hide, not "${word}"`);
-        return [{ type: "editFront", edit: { field: "legendRow", blockId: block.id, shown: word === "show" } }];
+        return [{ type: "editFront", edit: { field: "legendRow", blockId: block.id, shown: word === "show", by: "cli" } }];
       }),
   },
   {
