@@ -236,11 +236,11 @@ export function writePlot(input: {
   const name = path.basename(filePath);
   const current = readRevision(filePath);
   if (input.create && current) {
-    throw new PlotSaveRefused("exists", `A PLT named ${name} already exists in this job folder`, current);
+    throw new PlotSaveRefused("exists", `${name} already exists in this job folder. Pick another name.`, current);
   }
   const twin = input.create ? caseTwinOf(filePath) : null;
   if (twin) {
-    throw new PlotSaveRefused("exists", `A PLT named ${twin} already exists in this job folder. Names that differ only by capitals are the same file on Windows.`);
+    throw new PlotSaveRefused("exists", `${twin} already exists in this job folder. Windows counts names that differ only by capitals as the same file, so pick another name.`);
   }
   if (!input.create && typeof input.baseRevision === "string") {
     if (!current) {
@@ -442,11 +442,11 @@ export function renamePlot(input: {
     }
   }
   if (!caseOnly && existsSync(to)) {
-    throw new PlotSaveRefused("exists", `A PLT named ${path.basename(to)} already exists in this job folder. Pick another name.`, readRevision(to));
+    throw new PlotSaveRefused("exists", `${path.basename(to)} already exists in this job folder. Pick another name.`, readRevision(to));
   }
   const twin = caseOnly ? null : caseTwinOf(to);
   if (twin && path.resolve(path.dirname(to), twin).toLowerCase() !== path.resolve(from).toLowerCase()) {
-    throw new PlotSaveRefused("exists", `A PLT named ${twin} already exists in this job folder. Pick another name.`);
+    throw new PlotSaveRefused("exists", `${twin} already exists in this job folder. Pick another name.`);
   }
   if (current) {
     backupBeforeWrite(from, { ...(input.policy ?? DEFAULT_BACKUP_POLICY), minIntervalMs: 0 }, input.now);
