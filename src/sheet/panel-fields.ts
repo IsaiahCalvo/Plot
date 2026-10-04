@@ -7,6 +7,7 @@ import { FAMILY_WORDS, landingWords, panelJob, panelModelHint, panelTypeOf } fro
 import { panelTypeSheet } from "../document/panel-sheets.ts";
 import { ppKit } from "../shell/selection-panel.ts";
 import { doorPortRows, panelHandRows } from "./panel-hand-fields.ts";
+import { panelHandOf } from "../document/panel-layout/hand.ts";
 
 /**
  * The panel a Device belongs to, in the right panel. An ACP takes a Model
@@ -49,6 +50,6 @@ export function panelSection(document: PlotDocument, device: Device): string {
   const rows = `
     ${row("Panel", input({ edit: "device-panel", value: deviceField(device, "panel"), label: "Panel", placeholder: "Blank: the nearest ACP", data: who }))}
     ${row("Lands on", stat(short, lands ?? "The board and port Plot gave this door"))}
-    ${landed ? doorPortRows(landed.build, landed.landing) : ""}`;
+    ${landed ? doorPortRows(landed.build, landed.landing, panelHandOf(document, landed.build.panel.device.id).ports.get(landed.landing.door.id)) : ""}`;
   return section("panel", "Panel", rows);
 }
