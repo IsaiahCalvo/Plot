@@ -8,7 +8,7 @@ import {
 import { isOpenScheduleKind, isReadOnlyScheduleKind, scheduleRowsOf, scheduleTitle, type ReadOnlyScheduleKind } from "../document/schedule.ts";
 import { SET_SCHEDULE_INFO, rowCount, setScheduleOf } from "../document/set-schedules/index.ts";
 import { printedKindOf, printedOnSheets, syncViewOf } from "./schedule-sync.ts";
-import { isPatchingField, isPatchingSheet, patchingRowsOf, type PatchingField } from "../document/patching.ts";
+import { isPatchingField, isPatchingSheet, patchingRowsOf, PATCHING_FIELD_LABEL } from "../document/patching.ts";
 
 function patchingOnSheets(document: PlotDocument): boolean {
   return document.sections.some((section) => section.sheets.some((sheet) => isPatchingSheet(sheet)));
@@ -30,17 +30,7 @@ export function clashKey(tag: string, field: string): string {
   return `${tag}::${field}`;
 }
 
-const PATCH_FIELD_LABEL: { readonly [Field in PatchingField]: string } = {
-  description: "Description",
-  switch: "Switch",
-  switchPort: "Switch port",
-  patchPanelPort: "Patch-panel port",
-  vlan: "VLAN",
-  ip: "IP",
-  subnetMask: "Subnet mask",
-  gateway: "Gateway",
-  mac: "MAC",
-};
+const PATCH_FIELD_LABEL = PATCHING_FIELD_LABEL;
 
 function clashLabel(field: string): string {
   if (field === "type") {

@@ -45,6 +45,7 @@ Full glossary: `CONTEXT.md`. What an agent needs:
 | Riser (Section C) | `riser show`, `riser main`, `riser backbone add`, `riser backbone edit`, `riser backbone remove`, `riser systems` |
 | Plan extras | `pathway list`, `pathway add`, `pathway edit`, `pathway delete`, `device tag`, `matchline list`, `matchline add`, `matchline target` |
 | Schedules | `schedule list`, `schedule show <access\|camera\|cable\|av\|bom\|lens\|zones\|amps\|stations\|clocks\|door\|camera-grid>`, `schedule sheets` (the Door Schedule and Camera grid take `--sheet`; `schedule sheets <job> patching` builds the Patching Schedule) |
+| The job's Excel | `patching apply <job> [--keep mine\|excel] [--block TAG=Block ...]` applies the Patching Schedule workbook beside the PLT, as the desk's Apply does (see below) |
 | Front of the set | `front show`, `front add`, `front set`, `front combine`, `front legend`, `front abbreviation`, `front revision` |
 | Panels (Section H) | `panel list`, `panel show`, `panel set`, `panel assign`; a door's Panel field is also `device set --panel ACP-1-01` |
 | Anything else | `actions` lists every desk action with its fields; `act <job> --action '<json>'` applies any of them (cable runs and equipment: `addEquipment`, `landRun`, `setRunLabel`, …) |
@@ -116,7 +117,14 @@ plot device add "Oak Ridge" --block CD53 --sheet B01 --at 14,10.6               
 plot device set "Oak Ridge" LENS-1-01 --typical X7                                  # The LENS IP head end Block has no default Typical (X7 to X9); ATS takes X8 by itself
 plot closet land-all "Oak Ridge"                                                    # every waiting data cable onto its closet's switch, "SW-MDF"; run it again after new data Devices
 plot schedule sheets "Oak Ridge" patching                                           # the Patching Schedule Sheets
+plot patching apply "Oak Ridge"                                                     # take his edits from the job's Excel
 ```
+
+The job's Excel (`<job> Patching Schedule.xlsx`, beside the PLT) is written on every save, unless it holds edits the job lacks; then a write's reply says "Your job Excel has edits Plot lacks ... run plot patching apply <job>". `plot patching apply <job>` does what the desk's Apply does:
+
+- It matches rows by Tag with Survey's rules and replies "Imported from Excel. Updated 2 Devices, added 1 Unplaced." A new tag whose prefix names an IP Block comes in as an Unplaced Device; a row Plot can't place is listed under `review`, and `--block C-1-09=CD53` adds it on a second run.
+- A cell changed in Plot and in Excel since the last copy stops it with nothing written: "Plot and Excel disagree on 1 cell ... run it again with --keep mine or --keep excel", with each cell's two values.
+- The workbook it applied goes to the job's backups folder as `applied-<time> <job> Patching Schedule.xlsx`, and the job's Excel is written again from the job. It is one undo step; `--dry-run` shows the changes and writes nothing.
 
 Panels: a Verkada AC42 (or AC12) takes up to four PIM400-485s (C2 doors, M4 gateways), all chained on Door 1's RS-485 (Reader 1 on the AC12). Wired doors then take Doors 2 to 4; a fifth PIM warns. The AC41 takes its PIMs on the AUX cassette. An AC62 or AC43 takes no PIM; `panel list` and `job issue` say so.
 

@@ -74,7 +74,7 @@ export type StepResult = {
   readonly excel?: string;
 };
 
-export const EXCEL_KEPT = "Your job Excel has edits Plot lacks, so Plot left it as it is. To take them, apply the job's Excel in the Patching Schedule.";
+export const EXCEL_KEPT = "Your job Excel has edits Plot lacks, so Plot left it as it is. To take them, apply the job's Excel in the Patching Schedule, or run plot patching apply <job>.";
 
 /** An action, or a function that reads the document so far (a Device the step before made) and gives the next actions. */
 export type Step = PlotAction | ((document: PlotDocument) => readonly PlotAction[]);

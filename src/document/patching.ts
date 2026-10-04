@@ -130,6 +130,19 @@ export const PATCHING_FIELDS = [
 
 export type PatchingField = (typeof PATCHING_FIELDS)[number];
 
+/** Each field as the clash prompt and `plot patching apply` name it. */
+export const PATCHING_FIELD_LABEL: { readonly [Field in PatchingField]: string } = {
+  description: "Description",
+  switch: "Switch",
+  switchPort: "Switch port",
+  patchPanelPort: "Patch-panel port",
+  vlan: "VLAN",
+  ip: "IP",
+  subnetMask: "Subnet mask",
+  gateway: "Gateway",
+  mac: "MAC",
+};
+
 export type PatchingCopyRow = {
   readonly tag: string;
   readonly description: string;

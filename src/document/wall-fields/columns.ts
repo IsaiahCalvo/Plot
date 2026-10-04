@@ -4,7 +4,7 @@ import { closetsOf, type Closet, type WallFieldHost } from "./closets.ts";
 import { closetGear, type ClosetGear, type GearItem } from "./gear.ts";
 import { wallPrims, sizeText } from "./draw-wall.ts";
 import { rackPrims } from "./draw-rack.ts";
-import { amps, currentRows, keyLine, keyList, table, terminationRows, type Block } from "./draw-tables.ts";
+import { amps, currentRows, keyLine, keyList, table, tagRanges, terminationRows, type Block } from "./draw-tables.ts";
 
 /**
  * Each closet as the columns a G sheet prints (decision 8, one per room):
@@ -54,8 +54,12 @@ const keyBlock = (items: readonly GearItem[], keys: Map<string, number>) => (y: 
   return seen.size ? keyList([...seen].sort((a, b) => a[0] - b[0]).map(([key, text]) => ({ key, text })), 0, y, w) : null;
 };
 
-const termBlock = (items: readonly GearItem[]) => (y: number, w: number) => {
-  const rows = terminationRows(items);
+/** A speaker on no amplifier channel lands on no box: one plain row says so, as a door with no port says "No port". */
+const noChannelRows = (gear: ClosetGear): [string, string][] =>
+  gear.noChannel?.length ? [[`No amplifier channel: ${tagRanges(gear.noChannel.map((s) => s.tag))}`, String(gear.noChannel.length)]] : [];
+
+const termBlock = (items: readonly GearItem[], extra: [string, string][] = []) => (y: number, w: number) => {
+  const rows = [...terminationRows(items), ...extra];
   return rows.length ? table("Terminations", ["Box: Devices that land on it", "Runs"], rows, null, 0, y, w) : null;
 };
 
@@ -65,7 +69,7 @@ function wallColumn(gear: ClosetGear, keys: Map<string, number>): Prim[] {
   return stack(wallPrims(gear, keyOf), [
     keyBlock(gear.wall, keys),
     (y, w) => (rows.length ? table("Current (120 VAC)", ["Equipment", "Max. Amps"], rows, [rows.some((r) => !/ A$/.test(r[1])) ? "Total of published currents" : "Total", amps(total)], 0, y, w) : null),
-    termBlock(gear.wall),
+    termBlock(gear.wall, noChannelRows(gear)),
   ]);
 }
 
@@ -98,7 +102,7 @@ function existingColumn(gear: ClosetGear, keys: Map<string, number>): Prim[] {
     (y) => (fit.length ? table("EDC equipment to fit", ["Equipment and size", "Max. Amps"], fit, null, 0, y, w) : null),
     (y) => (rows.length ? table("Current (120 VAC)", ["Equipment", "Max. Amps"], rows, [rows.some((r) => !/ A$/.test(r[1])) ? "Total of published currents" : "Total", amps(total)], 0, y, w) : null),
     keyBlock([...gear.wall, ...rackItems], keys),
-    termBlock([...gear.wall, ...rackItems]),
+    termBlock([...gear.wall, ...rackItems], noChannelRows(gear)),
   ]);
 }
 

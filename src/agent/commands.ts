@@ -16,6 +16,7 @@ import { BLOCK_COMMANDS } from "./commands-block.ts";
 import { PLAN_COMMANDS } from "./commands-plan.ts";
 import { RANGE_COMMANDS } from "./commands-range.ts";
 import { NOTES_COMMANDS } from "./commands-notes.ts";
+import { PATCHING_COMMANDS } from "./commands-patching.ts";
 import type { Command } from "./command-types.ts";
 
 /**
@@ -37,6 +38,7 @@ export const COMMANDS: readonly Command[] = [
   ...RISER_COMMANDS,
   ...PATHWAY_COMMANDS,
   ...SCHEDULE_COMMANDS,
+  ...PATCHING_COMMANDS,
   ...FRONT_COMMANDS,
   ...PANEL_COMMANDS,
   ...BLOCK_COMMANDS,

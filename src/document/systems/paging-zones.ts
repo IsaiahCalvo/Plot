@@ -56,24 +56,47 @@ export function isAmplifier(host: Pick<SystemHost, "stencil">, device: Device): 
 
 const zoneKey = (text: string) => text.trim().split(/\s+/)[0]!.toLowerCase();
 
+type FeedHost = Pick<SystemHost, "stencil" | "devices"> & { readonly typicals?: SystemHost["typicals"] };
+
 /**
  * The amplifier on the plan that feeds each zoned Device: its Zone ("1 Halls")
  * named in an AMP's Zone list ("1, 2"). A Device with no zone, or a zone no
- * AMP lists, is left out. The wall layouts and the riser home speaker lines here.
+ * AMP lists, is left out. So is a zone listed past the amplifier's channels
+ * (V18: two), which runs no line (decisions audit 6): `pastChannelFeeds` has
+ * those. The wall layouts and the riser home speaker lines here.
  */
-export function zoneFeeds(host: Pick<SystemHost, "stencil" | "devices">): Map<string, Device> {
+export function zoneFeeds(host: FeedHost): Map<string, Device> {
+  return feedsOf(host).fed;
+}
+
+/** Zoned Devices whose zone an amplifier lists only past its channels: on no channel, so on no amplifier. */
+export function pastChannelFeeds(host: FeedHost): Map<string, Device> {
+  return feedsOf(host).past;
+}
+
+function feedsOf(host: FeedHost): { fed: Map<string, Device>; past: Map<string, Device> } {
   const amps = new Map<string, Device>();
+  const pastAmps = new Map<string, Device>();
   for (const device of host.devices.filter((d) => isAmplifier(host, d))) {
-    for (const z of deviceField(device, "zone").split(/[,;]/).map((s) => s.trim()).filter(Boolean)) if (!amps.has(zoneKey(z))) amps.set(zoneKey(z), device);
+    const channels = (host.typicals ? ampChannels(host as Pick<SystemHost, "stencil" | "typicals">, device) : 0) || Infinity;
+    ampZones(device).forEach((z, i) => {
+      const key = zoneKey(z);
+      if (i < channels) { if (!amps.has(key)) amps.set(key, device); }
+      else if (!pastAmps.has(key)) pastAmps.set(key, device);
+    });
   }
-  const out = new Map<string, Device>();
-  if (amps.size === 0) return out;
+  const fed = new Map<string, Device>();
+  const past = new Map<string, Device>();
+  if (amps.size === 0 && pastAmps.size === 0) return { fed, past };
   for (const device of host.devices) {
     const zone = deviceField(device, "zone").trim();
-    const amp = zone && !isAmplifier(host, device) ? amps.get(zoneKey(zone)) : undefined;
-    if (amp) out.set(device.id, amp);
+    if (!zone || isAmplifier(host, device)) continue;
+    const key = zoneKey(zone);
+    const amp = amps.get(key);
+    if (amp) fed.set(device.id, amp);
+    else if (pastAmps.has(key)) past.set(device.id, pastAmps.get(key)!);
   }
-  return out;
+  return { fed, past };
 }
 
 export function ampProduct(device: Device): SystemProduct | undefined {

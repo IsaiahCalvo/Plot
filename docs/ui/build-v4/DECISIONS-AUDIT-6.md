@@ -11,7 +11,7 @@ Run 2026-10-04 on `claude/gallant-brahmagupta-12ilw6`, the same way as audits 3 
 | Rulings and coordinator answers checked | 14 |
 | Built as ruled | 11 |
 | Fixed in this audit | 3 |
-| Left open, with a recommendation | 2 |
+| Left open, with a recommendation | 2 (both fixed after, 2026-10-04) |
 
 ## What I fixed
 
@@ -45,8 +45,8 @@ Tests: `test/decisions-audit-6.test.ts` (6).
 
 ## Left open, with a recommendation
 
-1. **The riser and wall layout still home a zone past the channels to its amplifier.** The paging riser's Terminations box reads "AMP-1-01 (NQ-A4060-G2): SPK-1-01 thru SPK-1-03" while the cable schedule (fix 1) gives SPK-1-03 no channel. Dropping it there makes the wall layout add its stand-in closet amplifier for unfed speakers, also tagged AMP-1-01, which is worse. Recommend: leave the riser as is while the Issue warning stands, or give the stand-in amplifier its own tag first, then drop the zone.
-2. **No command-line way to apply the job's Excel.** `plot` says "apply the job's Excel in the Patching Schedule" when it keeps his workbook; an agent cannot do that step. Recommend `plot patching apply <job>` with the same review words.
+1. **Fixed (2026-10-04, `test/audit-6-left.test.ts`).** The wall layout's stand-in amplifier now takes the next free AMP tag (AMP-1-02 beside a real AMP-1-01), and a zone past the channels drops off its amplifier: the wall layout's Terminations box reads "AMP-1-01 (NQ-A4060-G2): SPK-1-01 thru SPK-1-02" and a plain row "No amplifier channel: SPK-1-03" (as a door with no port says "No port"), no stand-in feeds it, and the paging riser's zone box ends "no amplifier channel" with no line to the amplifier. Was: **The riser and wall layout still home a zone past the channels to its amplifier.** The paging riser's Terminations box reads "AMP-1-01 (NQ-A4060-G2): SPK-1-01 thru SPK-1-03" while the cable schedule (fix 1) gives SPK-1-03 no channel. Dropping it there makes the wall layout add its stand-in closet amplifier for unfed speakers, also tagged AMP-1-01, which is worse. Recommend: leave the riser as is while the Issue warning stands, or give the stand-in amplifier its own tag first, then drop the zone.
+2. **Fixed (2026-10-04, `test/audit-6-left.test.ts`).** `plot patching apply <job> [--keep mine|excel] [--block TAG=Block ...]` applies the job's Excel as the desk's Apply does, with its words ("Imported from Excel. Updated 1 Device.", "Plot and Excel disagree on 1 cell ..."), the applied workbook in the backups as `applied-<time> ...xlsx`, and the job's Excel written again from the job. In `docs/agents/plot-for-agents.md` and the plot skill. Was: **No command-line way to apply the job's Excel.** `plot` says "apply the job's Excel in the Patching Schedule" when it keeps his workbook; an agent cannot do that step. Recommend `plot patching apply <job>` with the same review words.
 
 ## Tests
 

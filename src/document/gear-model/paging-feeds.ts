@@ -1,7 +1,7 @@
 import type { Device } from "../device.ts";
 import type { Typical } from "../typicals.ts";
 import { deviceHome, systemHead, type HomeHost } from "../closet-homes.ts";
-import { zoneFeeds, ampProduct } from "../systems/paging-zones.ts";
+import { zoneFeeds, pastChannelFeeds, ampProduct } from "../systems/paging-zones.ts";
 import { homeRunsOf, type Closet, type WallFieldHost } from "../wall-fields/closets.ts";
 import { DEFAULT_TAP_W, PAGING_AMP, PAGING_INTERFACE, headEnds, tapOf, type HeadEndBox } from "./head-ends.ts";
 import type { Equipment } from "../wall-fields/catalog.ts";
@@ -22,6 +22,8 @@ export type PagingPlan = {
   readonly arriving: readonly Device[];
   /** The gear on this closet's wall. */
   readonly boxes: readonly HeadEndBox[];
+  /** Speakers homed here whose zone an AMP lists past its channels: on no amplifier, and no stand-in feeds them. */
+  readonly noChannel: readonly Device[];
 };
 
 const isU1 = (code: string) => code === "U1";
@@ -76,9 +78,13 @@ export function pagingPlan(
   // The paging adapter (PA) brings a U1 too, but it feeds the line; it is no speaker.
   local = local.filter((d) => !systemHead(host, d));
   const leaving = local.filter((d) => feeds.has(d.id) && !fedHere(d));
-  const own = local.filter((d) => !feeds.has(d.id));
+  // A zone past an AMP's channels is on no channel (decisions audit 6): no box lists its speakers; Issue warns.
+  const past = pastChannelFeeds(host);
+  const noChannel = local.filter((d) => past.has(d.id));
+  const own = local.filter((d) => !feeds.has(d.id) && !past.has(d.id));
   const speakers = (list: readonly Device[]) => list.map((device) => ({ device, typical: typicalOf(device) }));
-  const boxes = headEnds({ floor: closet.floor, speakers: speakers(own) }, warnings);
+  const taken = new Set(host.devices.map((d) => d.name));
+  const boxes = headEnds({ floor: closet.floor, speakers: speakers(own), taken }, warnings);
   const homed = new Set(closets.flatMap((c) => c.field.map((d) => d.id)));
   const fed = host.devices.filter((d) => fedHere(d) && homeRunsOf(host, d).some((r) => isU1(r.code)) && homed.has(d.id));
   const arriving = fed.filter((d) => !local.some((l) => l.id === d.id));
@@ -88,5 +94,5 @@ export function pagingPlan(
     const lands = fed.filter((d) => feeds.get(d.id) === amp).map((d) => ({ deviceId: d.id, tag: d.name, at: `70 V (${tapOf(typicalOf(d)) ?? DEFAULT_TAP_W} W)` }));
     boxes.push({ equipment: ampEquipment(amp), tag: amp.name, deviceId: amp.id, lands });
   }
-  return { leaving, arriving, boxes };
+  return { leaving, arriving, boxes, noChannel };
 }

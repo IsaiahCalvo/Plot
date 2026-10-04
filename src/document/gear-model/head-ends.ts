@@ -38,6 +38,8 @@ export type HeadEndInput = {
   readonly floor: number;
   /** Devices on a 25 V or 70 V speaker line (U1). */
   readonly speakers: readonly { readonly device: Device; readonly typical: Typical | undefined }[];
+  /** Tags already on the plan (a real AMP-1-01): a stand-in amplifier takes the next free number, never one of these. */
+  readonly taken?: ReadonlySet<string>;
 };
 
 export type HeadEndBox = { readonly equipment: Equipment; readonly tag: string; readonly deviceId?: string; readonly lands: readonly { deviceId: string; tag: string; at: string }[] };
@@ -60,7 +62,16 @@ export function headEnds(input: HeadEndInput, warnings: string[]): HeadEndBox[] 
       used += w;
       lands[amp]!.push({ deviceId: t.s.device.id, tag: t.s.device.name, at: `70 V (${w} W)` });
     }
-    lands.forEach((l, k) => out.push({ equipment: PAGING_AMP, tag: `AMP-${floor}-${String(k + 1).padStart(2, "0")}`, lands: l }));
+    // A stand-in amplifier never shares a real AMP's tag (decisions audit 6): AMP-1-01 on the plan makes this AMP-1-02.
+    const taken = new Set([...(input.taken ?? [])].map((t) => t.toUpperCase()));
+    let n = 0;
+    const nextTag = () => {
+      let tag: string;
+      do { n += 1; tag = `AMP-${floor}-${String(n).padStart(2, "0")}`; } while (taken.has(tag));
+      taken.add(tag);
+      return tag;
+    };
+    lands.forEach((l) => out.push({ equipment: PAGING_AMP, tag: nextTag(), lands: l }));
     if (guessed > 0) warnings.push(`${guessed === 1 ? "1 speaker has" : `${guessed} speakers have`} no tap in its Typical. Plot sized the paging amplifiers for ${DEFAULT_TAP_W} W each.`);
   }
   return out;
