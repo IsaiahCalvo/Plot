@@ -5,6 +5,7 @@ import { abbreviationsFor, legendRows } from "../document/front-data.ts";
 import { frontOf, ISSUE_STATUSES, isIssueStatus, type FrontEdit } from "../document/front-matter.ts";
 import { frontSheetOf, isFrontSheet } from "../document/front-sheets.ts";
 import { listOverflow } from "../document/front-layout.ts";
+import { legendRowHidden, legendRowKey } from "../document/overrides.ts";
 import { ppKit } from "./selection-panel.ts";
 
 /**
@@ -47,12 +48,18 @@ function coverRows(document: PlotDocument): string {
 function legendRowsHtml(document: PlotDocument): string {
   const rows = legendRows(document).filter((item) => item.placed > 0 || !item.hidden || document.stencil.blocks.length <= 24);
   const off = canEdit() ? "" : "disabled";
+  const changed: string[] = [];
   const list = rows.map((item) => {
     const label = `${item.code && item.code !== item.name ? `${item.code} ` : ""}${item.name}`;
     const count = item.placed > 0 ? `${item.placed} placed` : "None placed";
-    return `<button type="button" class="seg-item fp-row" data-front-legend="${esc(item.blockId)}" data-show="${item.hidden ? "on" : "off"}" aria-pressed="${!item.hidden}" title="${item.hidden ? "Show" : "Hide"} this row on the Legend" ${off}><span>${esc(label)}</span><span class="fp-count">${esc(count)}</span></button>`;
+    // A row he hid or added wears the override dot, with "Use Plot's value" under the list (overrides.ts).
+    const mine = legendRowHidden(document, item.blockId) !== undefined;
+    if (mine) changed.push(`<li class="pc-change"><span class="ov-dot" aria-hidden="true"></span><span class="pc-change-words">${esc(label)} ${item.hidden ? "hidden" : "added"}</span><button type="button" class="pp-btn pc-reset" data-pc-reset="${esc(legendRowKey(item.blockId))}" ${off}>Use Plot's value</button></li>`);
+    const dot = mine ? `<span class="ov-dot" aria-label="You changed this row"></span>` : "";
+    return `<button type="button" class="seg-item fp-row${mine ? " is-override" : ""}" data-front-legend="${esc(item.blockId)}" data-show="${item.hidden ? "on" : "off"}" aria-pressed="${!item.hidden}" title="${item.hidden ? "Show" : "Hide"} this row on the Legend" ${off}><span>${dot}${esc(label)}</span><span class="fp-count">${esc(count)}</span></button>`;
   }).join("");
-  return `<p class="pp-note">The Legend lists the kinds you place. Press a row to show or hide it.</p><div class="fp-list" role="group" aria-label="Legend symbols">${list}</div>`;
+  const mine = changed.length > 0 ? `<p class="pp-note">A dot marks a row you changed. Plot shows a row once its symbol is placed.</p><ul class="pc-changes fp-changes">${changed.join("")}</ul>` : "";
+  return `<p class="pp-note">The Legend lists the kinds you place. Press a row to show or hide it.</p><div class="fp-list" role="group" aria-label="Legend symbols">${list}</div>${mine}`;
 }
 
 function abbreviationRows(document: PlotDocument): string {

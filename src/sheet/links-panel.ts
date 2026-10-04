@@ -1,6 +1,7 @@
 import "../styles/links.css";
 import type { PlotDocument } from "../document/model.ts";
 import { modelFindings } from "../document/links/document.ts";
+import { unusedOverrides } from "../document/overrides-list.ts";
 import { equipmentOf, runsOf, type ModelFinding } from "../document/links/index.ts";
 import { findBlock } from "../document/device.ts";
 import { landAllPlans, type LandAllPlan } from "../document/land-all.ts";
@@ -127,7 +128,16 @@ export function renderLinksListHtml(doc: PlotDocument): string {
     <p class="lk-group">${head}</p>
     <ul class="lk-list" aria-live="polite">${problems.length > 0 ? problems.map(row).join("") : ok}</ul>
     ${noteList}
+    ${unusedHtml(doc)}
   </div>`;
+}
+
+/** Hand changes whose item is gone (slice 8): the store keeps them, so they come back if it does; Clear drops them. */
+function unusedHtml(doc: PlotDocument): string {
+  const rows = unusedOverrides(doc);
+  if (rows.length === 0) return "";
+  const item = (row: (typeof rows)[number]): string => `<li class="lk-row lk-unused"><span class="ov-dot" aria-hidden="true"></span><div class="lk-body"><span>${esc(row.words)}</span></div><button type="button" class="pp-btn" data-pc-reset="${esc(row.key)}">Clear</button></li>`;
+  return `<p class="lk-group">${plural(rows.length, "unused change")}</p><p class="pp-note">You changed these on a page, but what they change is gone. Plot keeps them in case it comes back.</p><ul class="lk-list">${rows.map(item).join("")}</ul>`;
 }
 
 let bound = false;
