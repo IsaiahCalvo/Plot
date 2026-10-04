@@ -89,13 +89,14 @@ This is the same rule as slice 3 of `../ux-architecture/BUILD-PLAN.md` ("one sel
 
 ## The pane header
 
-Each view pane has a 28 px header (Rayon's control height, 12 px type, tokens only): a picker button with the content's name and a chevron (opens a menu of Sheets and tables, typed search like the command line), then "Work here" (Lucide `pencil`) for a Sheet, then close (Lucide `x`). Closing a pane in four goes to two; closing in two goes to one view. The active pane has no header; it has a 2 px accent frame, and the Sheet tabs above it are its picker.
+Each view pane has a 28 px header (Rayon's control height, 12 px type, tokens only): a picker button with the content's name and a chevron (opens the canvas menu: a Tables submenu, then every Sheet by Section), then "Work here" (Lucide `pencil`) for a Sheet, then close (Lucide `x`). Closing a pane in four goes to two; closing in two goes to one view. The active pane has no header; it has a 2 px accent frame, and the Sheet tabs above it are its picker.
 
 ## Commands and keys
 
 - Command bar: **Split left and right**, **Split top and bottom**, **Split in four**, **One view**, **Next pane**, **Previous pane**.
 - **F6** and **Shift+F6** move the focus to the next or previous pane (the Windows key for "next pane"). On a view pane, Enter makes it the active pane.
-- A small split button sits in the canvas readout next to the zoom control and opens the same four choices.
+- A split button (Lucide `columns-2`) sits in the bottom strip after the zoom control and opens the same four choices; it turns blue while the view is split.
+- On a view pane: + and - zoom, 0 fits the Sheet, Enter works there. A drag pans, Ctrl+wheel or a pinch zooms.
 
 ## Saving the layout
 
@@ -103,7 +104,7 @@ Per job, per browser: `localStorage["plot.split.v1:<job path>"]` holds the layou
 
 ## The schedule strip
 
-The strip (`schedule-dock.ts`, slice 4) stays as it is: a band under the canvas you open from the Schedules pane. The split lives above it, in what is left of the work area, so the two never overlap. The strip's header gets "Open in a pane", which moves its table into a bottom pane (top and bottom split, or the bottom right quad) and closes the strip.
+The strip (`schedule-dock.ts`, slice 4) stays as it is: a band under the canvas you open from the Schedules pane. The split lives above it, in what is left of the work area, so the two never overlap. The strip's ... menu gets "Open in a pane", which moves its table into a pane of its own and closes the strip: one view splits top and bottom with the table below, two panes put it in the pane the desk is not in, four put it bottom right.
 
 ## Phone
 
@@ -111,7 +112,7 @@ Under 768 px there is no split: the layout is kept but drawn as one view, the ac
 
 ## Performance
 
-A view pane repaints only when the document or the selection changed since its last paint (identity check), at most once a frame. The PDF plan comes from the same raster cache as the desk and is never rasterised twice for one Sheet at one size. During a drag on the desk the view panes wait for the release (`gestureLive`), so four live panes on the Sample School cost one desk drag plus three repaints on release.
+A view pane repaints only when the document or the selection changed since its last paint (identity check), at most once a frame. The PDF plan comes from the same raster cache as the desk and is never rasterised twice for one Sheet at one size. During a press-and-drag that starts outside the panes the view panes wait for the release, so four live panes on the Sample School cost one desk drag plus three repaints on release.
 
 ## Later: several viewports on one infinite canvas
 

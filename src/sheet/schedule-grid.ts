@@ -3,7 +3,7 @@ import "jsuites/dist/jsuites.css";
 import "jspreadsheet-ce/dist/jspreadsheet.css";
 import type { OpenScheduleKind, PlotDocument } from "../document/model.ts";
 import { deviceOfGridRow, gridViewOf, planGridPaste, type GridEdit, type GridPastePlan, type GridView } from "./schedule-grid-map.ts";
-import { installGridKeys, type GridKeyTarget } from "./schedule-grid-keys.ts";
+import { claimGridKeys, installGridKeys, type GridKeyTarget } from "./schedule-grid-keys.ts";
 import { tileWords } from "./stencil.ts";
 import { selectedDeviceIds } from "../document/select.ts";
 import { duplicateCells, invalidCells, orderedRows, scheduleContextItems } from "./schedule-link.ts";
@@ -692,4 +692,51 @@ export function mountScheduleGrid(input: {
     live.sink.focus({ preventScroll: true });
   }
   syncGridKeys();
+}
+
+/** A table in a split view pane: its own grid, beside the strip's. */
+export type PaneGrid = {
+  readonly kind: OpenScheduleKind;
+  readonly host: HTMLElement;
+  refresh(document: PlotDocument): void;
+  destroy(): void;
+};
+
+/**
+ * A second Jspreadsheet grid for a split view pane (docs/ui/split-view/DESIGN.md).
+ * Same columns, keys, sort, paste and Plot actions as the strip's grid; it
+ * lives as long as its pane, so the strip's single grid is never disturbed.
+ */
+export function mountPaneGrid(input: { slot: HTMLElement; document: PlotDocument; kind: OpenScheduleKind; handlers: GridHandlers }): PaneGrid {
+  bindGridKeysClass();
+  const view = gridViewOf(input.document, input.kind);
+  const state = create({ document: input.document, kind: input.kind, view, handlers: input.handlers });
+  input.slot.replaceChildren(state.host);
+  sync(state, view);
+  link(state, selectedDeviceIds(input.document.selection)[0] ?? null);
+  // The strip's grid takes the keys through `focusSink`; a pane's grid takes them here.
+  const takeKeys = (): void => {
+    claimGridKeys(keyTarget(state));
+    window.setTimeout(() => {
+      const editing = (state.sheet as unknown as { edition?: unknown }).edition;
+      if (!editing && jspreadsheet.current === state.sheet && state.host.isConnected && !window.matchMedia?.("(pointer: coarse)").matches) {
+        state.sink.focus({ preventScroll: true });
+      }
+    }, 0);
+  };
+  state.host.addEventListener("mouseup", takeKeys);
+  return {
+    kind: input.kind,
+    host: state.host,
+    refresh(document) {
+      if (!state.host.isConnected) return;
+      sync(state, gridViewOf(document, state.kind));
+      link(state, selectedDeviceIds(document.selection)[0] ?? null);
+    },
+    destroy() {
+      if (jspreadsheet.current === state.sheet) jspreadsheet.current = null;
+      jspreadsheet.destroy(state.host as unknown as jspreadsheet.JspreadsheetInstanceElement, false);
+      state.host.remove();
+    },
+  };
 }

@@ -76,6 +76,7 @@ function scheduleHeadHtml(input: {
 }): string {
   const place = input.place ?? { attr: "data-place-sheet-table", label: "Put on sheet", title: "Place this table on a Sheet" };
   const more = [
+    { attr: "data-schedule-to-pane", label: "Open in a pane" },
     { attr: "data-copy-schedule", label: "Copy as text" },
     ...(input.readOnly
       ? []
@@ -166,7 +167,7 @@ export function renderSchedulesListHtml(input: { document: PlotDocument; open: O
 let subsCache: { key: readonly unknown[]; subs: CardSubs } | null = null;
 
 /** One card per table spec, in the specs' order (tables/index.ts): 14 on a full job. */
-const CARD_KINDS: readonly OpenScheduleKind[] = TABLE_SPECS.map((spec) => spec.id);
+export const CARD_KINDS: readonly OpenScheduleKind[] = TABLE_SPECS.map((spec) => spec.id);
 
 type CardSubs = { readonly [Kind in OpenScheduleKind]: string };
 

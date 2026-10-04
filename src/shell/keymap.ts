@@ -49,6 +49,8 @@ export const KEYMAP = {
   find: { label: "Find a Device", keys: ["$mod+f"] },
   "next-sheet": { label: "Next Sheet", keys: ["Control+PageDown"] },
   "prev-sheet": { label: "Previous Sheet", keys: ["Control+PageUp"] },
+  "next-pane": { label: "Next pane", keys: ["F6"] },
+  "prev-pane": { label: "Previous pane", keys: ["Shift+F6"] },
   snap: { label: "Snap on or off", keys: ["F3"] },
   "left-panel": { label: "Show or hide the panel", keys: ["F7"] },
   "panel-layers": { label: "Layers", keys: ["F9"] },

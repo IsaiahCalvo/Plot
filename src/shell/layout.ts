@@ -21,7 +21,7 @@ export type RegionHtml = Partial<Record<RegionName, string>>;
  * no `click` at all. `main.ts` and `desk.ts` both bail on this list.
  */
 export const CHROME_SURFACES =
-  ".icon-rail, .left-panel, .props-panel, .dock-slot, .sheet-tabs, .canvas-readout, .toast-stack, .rail, .phone-bottom, .phone-drawer, .phone-chip, .popover, .flyout, .dialog, .toast, .tooltip";
+  ".icon-rail, .left-panel, .props-panel, .dock-slot, .sheet-tabs, .canvas-readout, .toast-stack, .rail, .phone-bottom, .phone-drawer, .phone-chip, .popover, .flyout, .dialog, .toast, .tooltip, .split-host";
 
 /** §2.8. `phone` is below 768; the desk never goes under 320px wide. */
 export const BREAKPOINTS = [

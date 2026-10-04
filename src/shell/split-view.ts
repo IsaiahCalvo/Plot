@@ -1,0 +1,703 @@
+import "../styles/split-view.css";
+import Split, { type SplitInstance } from "../../vendor/split-grid/split-grid.js";
+import type { OpenScheduleKind, PickItem, PlotDocument } from "../document/model.ts";
+import { drawingNumber, findSheet } from "../document/sheet.ts";
+import { SheetPane, type PaperBox } from "../sheet/split-pane.ts";
+import { mountPaneGrid, type GridHandlers, type PaneGrid } from "../sheet/schedule-grid.ts";
+import { CARD_KINDS } from "../sheet/schedule-ui.ts";
+import { tableSpec } from "../document/tables/index.ts";
+import { openMenuAt } from "../sheet/context-menu-bind.ts";
+import type { Row } from "../sheet/context-menu.ts";
+import { icon, type IconName } from "./icons.ts";
+import { camera, cameraApi, showStatus } from "./contracts.ts";
+import { registerCommand } from "./command-registry.ts";
+import { focusDeskForKeys } from "./tab-start.ts";
+import { keyText, matchesShortcut } from "./keymap.ts";
+import {
+  RATIO_STEP,
+  SINGLE,
+  clampRatio,
+  paneCount,
+  reconcile,
+  readLayout,
+  sameContent,
+  sheetIdsOf,
+  stepPane,
+  withActive,
+  withMode,
+  withoutPane,
+  withPaneContent,
+  withTable,
+  writeLayout,
+  type PaneContent,
+  type SplitContext,
+  type SplitLayout,
+  type SplitMode,
+} from "./split-layout.ts";
+
+/**
+ * The split view (docs/ui/split-view/DESIGN.md). One working desk and up to
+ * three live views of the same job. The desk keeps its place in the frame and
+ * is shrunk with four insets to the active pane's box; this module draws the
+ * other panes in a fixed host over the rest of the work area, with split-grid
+ * gutters between them. Clicking a view pane moves the desk there.
+ */
+
+export type SplitHost = {
+  document(): PlotDocument | null;
+  /** The open job's path: the layout is kept per job. */
+  jobPath(): string | null;
+  openSheetId(): string | null;
+  selectedDeviceId(): string | null;
+  openSheet(sheetId: string): void;
+  /** Pick a Device and show it on the desk (opens its Sheet when needed). */
+  showDevice(deviceId: string): void;
+  /** Pick Devices on a Sheet the desk may not have open; the desk stays where it is. */
+  pickOnSheet(sheetId: string, items: readonly PickItem[]): void;
+  /** Grid handlers for a table pane: no "is this the strip's table" check. */
+  gridHandlers: GridHandlers;
+  /** Close the strip after its table moved into a pane. */
+  closeStrip(): void;
+};
+
+/** Below this the phone layout takes over and the split is drawn as one view. */
+const PHONE_MAX = 767;
+/** View panes repaint at most this often while the job keeps changing (a drag). */
+const REPAINT_MS = 90;
+const MIN_PANE_PX = 160;
+
+type PaneView = {
+  el: HTMLElement;
+  content: PaneContent;
+  active: boolean;
+  sheet: SheetPane | null;
+  table: PaneGrid | null;
+  /** The view a pane should open at once its paper is drawn (the desk's, handed back). */
+  pendingBox: PaperBox | null;
+};
+
+let host: SplitHost | null = null;
+let layout: SplitLayout = SINGLE;
+let loadedFor: string | null = null;
+let root: HTMLElement | null = null;
+let gridEl: HTMLElement | null = null;
+let splitter: SplitInstance | null = null;
+let builtMode: SplitMode | null = null;
+let views: PaneView[] = [];
+let insets = { top: 0, right: 0, bottom: 0, left: 0 };
+let frame = 0;
+let lastPaint = 0;
+let trailing = 0;
+let observedRegion: Element | null = null;
+let regionObserver: ResizeObserver | null = null;
+let dragging = false;
+/** A press that began outside the panes (a drag on the desk) is still down. */
+let deskHeld = false;
+
+export function currentLayout(): SplitLayout {
+  return layout;
+}
+
+function isPhone(): boolean {
+  return typeof window !== "undefined" && window.innerWidth <= PHONE_MAX;
+}
+
+function context(): SplitContext | null {
+  const document = host?.document();
+  if (!host || !document) return null;
+  return { sheetIds: sheetIdsOf(document), openSheetId: host.openSheetId() };
+}
+
+function save(): void {
+  const path = host?.jobPath();
+  if (path) writeLayout(path, layout);
+}
+
+/** Change the layout, keep it, and draw it on the next frame. */
+function setLayout(next: SplitLayout): void {
+  if (next === layout) return;
+  layout = next;
+  save();
+  syncSplitView();
+}
+
+/** Another split: one view, left and right, top and bottom, or four. */
+export function setSplitMode(mode: SplitMode): void {
+  const ctx = context();
+  if (!ctx) return;
+  if (mode !== "single" && isPhone()) {
+    showStatus.peek()?.("Split view needs a wider window.");
+    return;
+  }
+  if (mode === layout.mode) {
+    if (mode !== "single") setLayout(withMode(layout, "single", ctx));
+    return;
+  }
+  setLayout(withMode(layout, mode, ctx));
+}
+
+/** A table into a pane of its own, from the strip's "Open in a pane". */
+export function openTableInPane(table: OpenScheduleKind): void {
+  const ctx = context();
+  if (!ctx || isPhone()) return;
+  setLayout(withTable(layout, table, ctx));
+  host?.closeStrip();
+}
+
+// --- the host, the grid and its gutters ------------------------------------
+
+/** Grid lines for each pane: columns 1 and 3 around the gutter in column 2. */
+const CELLS: Record<Exclude<SplitMode, "single">, readonly (readonly [number, number])[]> = {
+  columns: [[1, 1], [3, 1]],
+  rows: [[1, 1], [1, 3]],
+  quad: [[1, 1], [3, 1], [1, 3], [3, 3]],
+};
+
+function ensureRoot(): void {
+  if (root?.isConnected && gridEl) return;
+  root = document.createElement("div");
+  root.className = "split-host";
+  root.dataset.splitHost = "";
+  gridEl = document.createElement("div");
+  gridEl.className = "split-grid";
+  root.append(gridEl);
+  document.body.append(root);
+  bindRoot(root);
+  builtMode = null;
+}
+
+function destroyView(view: PaneView): void {
+  view.sheet?.destroy();
+  view.table?.destroy();
+  view.sheet = null;
+  view.table = null;
+}
+
+function gutterHtmlEl(axis: "col" | "row"): HTMLElement {
+  const el = document.createElement("div");
+  el.className = `split-gutter is-${axis}`;
+  el.dataset.splitGutter = axis;
+  el.setAttribute("role", "separator");
+  el.setAttribute("aria-orientation", axis === "col" ? "vertical" : "horizontal");
+  el.setAttribute("aria-label", axis === "col" ? "Pane width" : "Pane height");
+  el.setAttribute("aria-valuemin", "20");
+  el.setAttribute("aria-valuemax", "80");
+  el.title = axis === "col" ? "Drag to make the panes wider or narrower. Double-click to make them even." : "Drag to make the panes taller or shorter. Double-click to make them even.";
+  el.tabIndex = 0;
+  el.style.gridColumn = axis === "col" ? "2" : "1 / -1";
+  el.style.gridRow = axis === "col" ? "1 / -1" : "2";
+  return el;
+}
+
+function buildGrid(mode: Exclude<SplitMode, "single">): void {
+  if (!gridEl) return;
+  views.forEach(destroyView);
+  views = [];
+  splitter?.destroy(true);
+  splitter = null;
+  gridEl.replaceChildren();
+  gridEl.dataset.mode = mode;
+  for (const [index, [col, row]] of CELLS[mode].entries()) {
+    const el = document.createElement("section");
+    el.className = "split-pane";
+    el.dataset.splitPane = String(index);
+    el.tabIndex = -1;
+    el.style.gridColumn = String(col);
+    el.style.gridRow = String(row);
+    gridEl.append(el);
+    views.push({ el, content: { kind: "empty" }, active: false, sheet: null, table: null, pendingBox: null });
+  }
+  const columnGutters = mode === "rows" ? [] : [{ track: 1, element: gutterHtmlEl("col") }];
+  const rowGutters = mode === "columns" ? [] : [{ track: 1, element: gutterHtmlEl("row") }];
+  for (const gutter of [...columnGutters, ...rowGutters]) gridEl.append(gutter.element);
+  splitter = Split({
+    columnGutters,
+    rowGutters,
+    minSize: MIN_PANE_PX,
+    snapOffset: 0,
+    onDragStart: () => {
+      dragging = true;
+      root?.classList.add("is-resizing");
+    },
+    onDrag: () => {
+      if (!frame) frame = requestAnimationFrame(() => {
+        frame = 0;
+        placeDesk();
+      });
+    },
+    onDragEnd: () => {
+      dragging = false;
+      root?.classList.remove("is-resizing");
+      readRatios();
+      save();
+      syncSplitView();
+    },
+  });
+  builtMode = mode;
+}
+
+function trackPx(template: string): number[] {
+  return template.split(" ").map((part) => Number.parseFloat(part)).filter((value) => Number.isFinite(value));
+}
+
+/** After a drag: the gutter's place, as the ratio the layout keeps. */
+function readRatios(): void {
+  if (!gridEl) return;
+  const style = getComputedStyle(gridEl);
+  const cols = trackPx(style.gridTemplateColumns);
+  const rows = trackPx(style.gridTemplateRows);
+  const next = { ...layout };
+  if (cols.length === 3 && cols[0]! + cols[2]! > 0) next.ratioX = clampRatio(cols[0]! / (cols[0]! + cols[2]!));
+  if (rows.length === 3 && rows[0]! + rows[2]! > 0) next.ratioY = clampRatio(rows[0]! / (rows[0]! + rows[2]!));
+  layout = next;
+}
+
+function writeTemplate(): void {
+  if (!gridEl || dragging) return;
+  const x = clampRatio(layout.ratioX);
+  const y = clampRatio(layout.ratioY);
+  const split = (share: number): string => `${share.toFixed(4)}fr 5px ${(1 - share).toFixed(4)}fr`;
+  gridEl.style.gridTemplateColumns = layout.mode === "rows" ? "1fr" : split(x);
+  gridEl.style.gridTemplateRows = layout.mode === "columns" ? "1fr" : split(y);
+  gridEl.querySelectorAll<HTMLElement>("[data-split-gutter]").forEach((gutter) => {
+    gutter.setAttribute("aria-valuenow", String(Math.round((gutter.dataset.splitGutter === "col" ? x : y) * 100)));
+  });
+}
+
+/** The area the desk and the panes share: the desk region with the split's insets put back. */
+function workArea(): DOMRect | null {
+  const region = document.querySelector<HTMLElement>(".region-desk");
+  if (!region) return null;
+  const r = region.getBoundingClientRect();
+  return new DOMRect(r.left - insets.left, r.top - insets.top, r.width + insets.left + insets.right, r.height + insets.top + insets.bottom);
+}
+
+function applyInsets(next: typeof insets): void {
+  const on = next.top + next.right + next.bottom + next.left > 0;
+  const html = document.documentElement;
+  html.classList.toggle("has-split", on);
+  if (next.top === insets.top && next.right === insets.right && next.bottom === insets.bottom && next.left === insets.left) return;
+  insets = next;
+  html.style.setProperty("--split-t", `${next.top}px`);
+  html.style.setProperty("--split-r", `${next.right}px`);
+  html.style.setProperty("--split-b", `${next.bottom}px`);
+  html.style.setProperty("--split-l", `${next.left}px`);
+}
+
+/** Line the host up with the work area and shrink the desk to the active pane. */
+function place(): void {
+  const area = workArea();
+  if (!root || !area) return;
+  root.style.left = `${area.left}px`;
+  root.style.top = `${area.top}px`;
+  root.style.width = `${area.width}px`;
+  root.style.height = `${area.height}px`;
+  writeTemplate();
+  placeDesk(area);
+}
+
+function placeDesk(area: DOMRect | null = workArea()): void {
+  const cell = views[layout.active]?.el;
+  if (!area || !cell) return;
+  const r = cell.getBoundingClientRect();
+  applyInsets({
+    top: Math.max(0, Math.round(r.top - area.top)),
+    left: Math.max(0, Math.round(r.left - area.left)),
+    right: Math.max(0, Math.round(area.right - r.right)),
+    bottom: Math.max(0, Math.round(area.bottom - r.bottom)),
+  });
+}
+
+function hide(): void {
+  if (root) root.hidden = true;
+  views.forEach(destroyView);
+  views = [];
+  splitter?.destroy(true);
+  splitter = null;
+  builtMode = null;
+  gridEl?.replaceChildren();
+  applyInsets({ top: 0, right: 0, bottom: 0, left: 0 });
+}
+
+// --- what each pane shows ---------------------------------------------------
+
+function escapeHtml(value: string): string {
+  return value.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+}
+
+function sheetWords(document: PlotDocument, sheetId: string): string {
+  const sheet = findSheet(document, sheetId);
+  const title = sheet ? sheet.titleBlock.drawingTitle || sheet.name : "";
+  return title ? `${drawingNumber(sheetId)} · ${title}` : drawingNumber(sheetId);
+}
+
+export function contentWords(document: PlotDocument, content: PaneContent): string {
+  if (content.kind === "sheet") return sheetWords(document, content.sheetId);
+  if (content.kind === "table") return tableSpec(content.table).title;
+  return "Pick a Sheet or a table";
+}
+
+function contentIcon(content: PaneContent): IconName {
+  return content.kind === "table" ? "table" : "sheet";
+}
+
+function headHtml(document: PlotDocument, content: PaneContent): string {
+  const words = contentWords(document, content);
+  return `
+    <header class="split-head">
+      <button type="button" class="split-pick" data-split-pick aria-haspopup="menu" title="Show another Sheet or table in this pane">${icon(contentIcon(content))}<span class="split-pick-words">${escapeHtml(words)}</span>${icon("chev", 12)}</button>
+      <span class="split-head-fill"></span>
+      ${content.kind === "sheet" ? `<button type="button" class="icon-btn" data-split-work aria-label="Work in this pane" title="Work in this pane (or click the Sheet)">${icon("pencil")}</button>` : ""}
+      <button type="button" class="icon-btn" data-split-close aria-label="Close this pane" title="Close this pane">${icon("x")}</button>
+    </header>
+    <div class="split-body" data-split-body></div>`;
+}
+
+/** Build a view pane's header and content again: its content changed. */
+function buildView(view: PaneView, index: number, document: PlotDocument, content: PaneContent): void {
+  destroyView(view);
+  view.content = content;
+  view.el.innerHTML = headHtml(document, content);
+  view.el.setAttribute("aria-label", contentWords(document, content));
+  const body = view.el.querySelector<HTMLElement>("[data-split-body]")!;
+  if (content.kind === "sheet") {
+    const paper = window.document.createElement("div");
+    paper.className = "split-paper";
+    body.append(paper);
+    view.sheet = new SheetPane(paper);
+    view.sheet.onClick = (hit) => activate(index, hit.deviceId);
+  } else if (content.kind === "table" && host) {
+    body.classList.add("is-table");
+    view.table = mountPaneGrid({ slot: body, document, kind: content.table, handlers: host.gridHandlers });
+  } else {
+    body.innerHTML = `<div class="split-empty"><p>This pane is empty.</p><button type="button" class="btn" data-split-pick>Pick a Sheet or a table</button></div>`;
+  }
+}
+
+function paintPanes(document: PlotDocument, force: boolean): void {
+  const now = performance.now();
+  // A drag on the desk paints the views once, on release (DESIGN.md, Performance).
+  if (!force && deskHeld) return;
+  if (!force && now - lastPaint < REPAINT_MS) {
+    window.clearTimeout(trailing);
+    trailing = window.setTimeout(() => syncSplitView(), REPAINT_MS);
+    return;
+  }
+  lastPaint = now;
+  const selected = host?.selectedDeviceId() ?? null;
+  views.forEach((view, index) => {
+    const content = layout.panes[index] ?? { kind: "empty" };
+    const active = index === layout.active;
+    view.el.classList.toggle("is-active", active);
+    if (active) {
+      if (!view.active || view.el.childElementCount > 0) {
+        destroyView(view);
+        view.el.replaceChildren();
+        view.el.removeAttribute("aria-label");
+      }
+      view.active = true;
+      view.content = content;
+      return;
+    }
+    if (view.active || !sameContent(view.content, content) || view.el.childElementCount === 0) buildView(view, index, document, content);
+    view.active = false;
+    const words = view.el.querySelector<HTMLElement>(".split-pick-words");
+    if (words) {
+      const next = contentWords(document, content);
+      if (words.textContent !== next) words.textContent = next;
+    }
+    if (view.sheet && content.kind === "sheet") {
+      view.sheet.show(document, content.sheetId, selected);
+      if (view.pendingBox) {
+        view.sheet.showBox(view.pendingBox);
+        view.pendingBox = null;
+      }
+    }
+    view.table?.refresh(document);
+  });
+}
+
+function watchRegion(): void {
+  const region = document.querySelector(".region-desk");
+  if (!region || region === observedRegion || typeof ResizeObserver !== "function") return;
+  regionObserver?.disconnect();
+  regionObserver = new ResizeObserver(() => {
+    if (!dragging) syncSplitView();
+  });
+  regionObserver.observe(region);
+  observedRegion = region;
+}
+
+/** Draw the split on the next frame: after every paint of the app, and on resize. */
+export function syncSplitView(): void {
+  if (typeof window === "undefined" || frame) return;
+  frame = requestAnimationFrame(() => {
+    frame = 0;
+    doSync(false);
+  });
+}
+
+function doSync(force: boolean): void {
+  const document = host?.document();
+  const path = host?.jobPath() ?? null;
+  if (!host || !document || !path) {
+    hide();
+    return;
+  }
+  if (loadedFor !== path) {
+    loadedFor = path;
+    layout = readLayout(path) ?? SINGLE;
+  }
+  const ctx = context()!;
+  const next = reconcile(layout, ctx);
+  if (next !== layout) {
+    layout = next;
+    if (layout.mode !== "single") save();
+  }
+  if (layout.mode === "single" || isPhone() || !window.document.querySelector(".region-desk")) {
+    hide();
+    return;
+  }
+  ensureRoot();
+  root!.hidden = false;
+  const rebuilt = builtMode !== layout.mode;
+  if (rebuilt) buildGrid(layout.mode);
+  watchRegion();
+  place();
+  paintPanes(document, force || rebuilt);
+}
+
+// --- moving the desk between panes ------------------------------------------
+
+/** The part of the paper the desk shows, in inches, to hand to the pane it leaves. */
+function deskVisibleBox(): PaperBox | null {
+  const document = host?.document();
+  const sheetId = host?.openSheetId();
+  const sheet = document && sheetId ? findSheet(document, sheetId) : undefined;
+  const desk = window.document.querySelector<HTMLElement>("[data-desk]");
+  const paper = desk?.querySelector<HTMLElement>(".paper");
+  if (!sheet || !desk || !paper) return null;
+  const d = desk.getBoundingClientRect();
+  const p = paper.getBoundingClientRect();
+  const per = p.width / sheet.template.paper.widthIn;
+  if (!(per > 0)) return null;
+  const left = Math.max(d.left, p.left);
+  const top = Math.max(d.top, p.top);
+  const right = Math.min(d.right, p.right);
+  const bottom = Math.min(d.bottom, p.bottom);
+  if (right <= left || bottom <= top) return null;
+  return { xIn: (left - p.left) / per, yIn: (top - p.top) / per, wIn: (right - left) / per, hIn: (bottom - top) / per };
+}
+
+/** Put the desk's camera on a part of the paper a pane was showing. */
+function deskShowBox(box: PaperBox | null): void {
+  const api = cameraApi.peek();
+  if (!api) return;
+  if (!box) {
+    api.apply("fit-sheet");
+    return;
+  }
+  const document = host?.document();
+  const sheetId = host?.openSheetId();
+  const sheet = document && sheetId ? findSheet(document, sheetId) : undefined;
+  const paper = window.document.querySelector<HTMLElement>("[data-desk] .paper");
+  if (!sheet || !paper) return;
+  const p = paper.getBoundingClientRect();
+  const per = p.width / sheet.template.paper.widthIn;
+  api.zoomToClientBox({ left: p.left + box.xIn * per, top: p.top + box.yIn * per, right: p.left + (box.xIn + box.wIn) * per, bottom: p.top + (box.yIn + box.hIn) * per });
+}
+
+/**
+ * Work in another pane (Revit's active view): the desk moves to its box and
+ * opens its Sheet at the pane's own view; the pane it leaves shows the desk's
+ * Sheet at the view the desk had. A Device under the click is picked too.
+ */
+export function activate(index: number, deviceId: string | null = null): void {
+  const view = views[index];
+  const content = layout.panes[index];
+  if (!host || !view || !content || content.kind !== "sheet" || index === layout.active) return;
+  const box = view.sheet && !view.sheet.isFitted ? view.sheet.visibleBox() : null;
+  const left = views[layout.active];
+  if (left) left.pendingBox = camera.get().fitted ? null : deskVisibleBox();
+  layout = withActive(layout, index);
+  save();
+  if (content.sheetId !== host.openSheetId()) host.openSheet(content.sheetId);
+  doSync(true);
+  requestAnimationFrame(() => requestAnimationFrame(() => {
+    deskShowBox(box);
+    if (deviceId) host?.showDevice(deviceId);
+    focusDeskForKeys(window.document.querySelector<HTMLElement>("[data-desk]"));
+  }));
+}
+
+/**
+ * A row picked in a table: when a view pane shows its Device's Sheet and the
+ * desk does not, pick it there and leave the desk alone. False sends the
+ * caller to the usual path (the desk opens the Sheet).
+ */
+export function routeDevicePick(deviceId: string): boolean {
+  const document = host?.document();
+  if (!host || !document || layout.mode === "single" || isPhone()) return false;
+  const device = document.devices.find((item) => item.id === deviceId);
+  if (!device || device.placement.kind !== "placed") return false;
+  const sheetId = device.placement.sheetId;
+  if (sheetId === host.openSheetId()) return false;
+  const shown = views.findIndex((view, index) => index !== layout.active && view.content.kind === "sheet" && view.content.sheetId === sheetId);
+  if (shown < 0) return false;
+  host.pickOnSheet(sheetId, [{ kind: "device", id: deviceId }]);
+  window.setTimeout(() => {
+    doSync(true);
+    views[shown]?.sheet?.revealDevice(deviceId);
+  }, 0);
+  return true;
+}
+
+// --- menus, keys, commands --------------------------------------------------
+
+function pickerRows(index: number): Row[] {
+  const document = host?.document();
+  if (!document) return [];
+  const put = (content: PaneContent) => () => setLayout(withPaneContent(layout, index, content));
+  const tables: Row[] = CARD_KINDS.map((kind) => ({ kind: "item", id: `split-table-${kind}`, label: tableSpec(kind).title, icon: "table", run: put({ kind: "table", table: kind }) }));
+  const rows: Row[] = [{ kind: "sub", id: "split-tables", label: "Tables", rows: tables }, { kind: "rule" }];
+  document.sections.forEach((section, at) => {
+    if (at > 0 && section.sheets.length > 0) rows.push({ kind: "rule" });
+    for (const sheet of section.sheets) rows.push({ kind: "item", id: `split-sheet-${sheet.id}`, label: sheetWords(document, sheet.id), icon: "sheet", run: put({ kind: "sheet", sheetId: sheet.id }) });
+  });
+  return rows;
+}
+
+const MODE_FACTS: readonly { mode: SplitMode; label: string; icon: IconName; words: string }[] = [
+  { mode: "single", label: "One view", icon: "square", words: "split close unsplit single" },
+  { mode: "columns", label: "Split left and right", icon: "splitColumns", words: "split view side by side compare vertical columns" },
+  { mode: "rows", label: "Split top and bottom", icon: "splitRows", words: "split view horizontal rows stack compare" },
+  { mode: "quad", label: "Split in four", icon: "splitQuad", words: "split view quad four tile grid" },
+];
+
+function modeRows(): Row[] {
+  return MODE_FACTS.map((fact) => ({ kind: "item", id: `split-${fact.mode}`, label: layout.mode === fact.mode && fact.mode !== "single" ? `${fact.label} (on)` : fact.label, icon: fact.icon, run: () => setSplitMode(fact.mode) }));
+}
+
+
+function paneIndexOf(node: EventTarget | null): number {
+  const el = node instanceof Element ? node.closest<HTMLElement>("[data-split-pane]") : null;
+  return el ? Number(el.dataset.splitPane) : -1;
+}
+
+function nudgeGutter(axis: "col" | "row", value: number): void {
+  layout = axis === "col" ? { ...layout, ratioX: clampRatio(value) } : { ...layout, ratioY: clampRatio(value) };
+  save();
+  doSync(true);
+}
+
+function bindRoot(el: HTMLElement): void {
+  el.addEventListener("click", (event) => {
+    const target = event.target instanceof Element ? event.target : null;
+    const index = paneIndexOf(target);
+    if (!target || index < 0) return;
+    const pick = target.closest<HTMLElement>("[data-split-pick]");
+    if (pick) {
+      const r = pick.getBoundingClientRect();
+      openMenuAt(r.left, r.bottom + 4, pickerRows(index), event.detail > 0);
+    } else if (target.closest("[data-split-work]")) {
+      activate(index);
+    } else if (target.closest("[data-split-close]")) {
+      const ctx = context();
+      if (ctx) setLayout(withoutPane(layout, index, ctx));
+    }
+  });
+  el.addEventListener("dblclick", (event) => {
+    const gutter = event.target instanceof Element ? event.target.closest<HTMLElement>("[data-split-gutter]") : null;
+    if (gutter) nudgeGutter(gutter.dataset.splitGutter === "col" ? "col" : "row", 0.5);
+  });
+  el.addEventListener("keydown", (event) => {
+    const target = event.target instanceof HTMLElement ? event.target : null;
+    const gutter = target?.closest<HTMLElement>("[data-split-gutter]");
+    if (gutter) {
+      const axis = gutter.dataset.splitGutter === "col" ? "col" : "row";
+      const now = axis === "col" ? layout.ratioX : layout.ratioY;
+      const step = event.shiftKey ? RATIO_STEP * 4 : RATIO_STEP;
+      const less = axis === "col" ? "ArrowLeft" : "ArrowUp";
+      const more = axis === "col" ? "ArrowRight" : "ArrowDown";
+      const next = event.key === less ? now - step : event.key === more ? now + step : event.key === "Home" ? 0 : event.key === "End" ? 1 : event.key === "Enter" ? 0.5 : null;
+      if (next !== null) {
+        event.preventDefault();
+        event.stopPropagation();
+        nudgeGutter(axis, next);
+      }
+      return;
+    }
+    const index = paneIndexOf(target);
+    const view = views[index];
+    if (!view?.sheet || target !== view.el) return;
+    const keys: Record<string, () => void> = {
+      Enter: () => activate(index),
+      "+": () => view.sheet?.step(1),
+      "=": () => view.sheet?.step(1),
+      "-": () => view.sheet?.step(-1),
+      "0": () => view.sheet?.fitSheet(),
+    };
+    const run = keys[event.key];
+    if (run && !event.ctrlKey && !event.metaKey && !event.altKey) {
+      event.preventDefault();
+      event.stopPropagation();
+      run();
+    }
+  });
+}
+
+/** F6 and Shift+F6: the focus to the next or previous pane. */
+export function focusPane(direction: 1 | -1): void {
+  if (layout.mode === "single" || isPhone() || views.length === 0) return;
+  const at = paneIndexOf(document.activeElement);
+  const from = at >= 0 ? at : layout.active;
+  const to = stepPane(paneCount(layout.mode), from, direction);
+  if (to === layout.active) focusDeskForKeys(document.querySelector<HTMLElement>("[data-desk]"));
+  else views[to]?.el.focus({ preventScroll: true });
+}
+
+let installed = false;
+
+/** `main.ts` hands over what the split needs from the app, once. */
+export function installSplitView(input: SplitHost): void {
+  host = input;
+  if (installed || typeof window === "undefined") return;
+  installed = true;
+  window.addEventListener("resize", () => syncSplitView());
+  window.addEventListener("pointerdown", (event) => {
+    deskHeld = !(event.target instanceof Node && root?.contains(event.target));
+  }, true);
+  const release = (): void => {
+    if (!deskHeld) return;
+    deskHeld = false;
+    syncSplitView();
+  };
+  window.addEventListener("pointerup", release, true);
+  window.addEventListener("pointercancel", release, true);
+  window.addEventListener("keydown", (event) => {
+    const back = matchesShortcut(event, "prev-pane");
+    if ((!back && !matchesShortcut(event, "next-pane")) || layout.mode === "single") return;
+    event.preventDefault();
+    event.stopPropagation();
+    focusPane(back ? -1 : 1);
+  }, true);
+  document.addEventListener("click", (event) => {
+    const target = event.target instanceof Element ? event.target : null;
+    const toPane = target?.closest<HTMLElement>("[data-schedule-to-pane]");
+    const kind = toPane?.closest<HTMLElement>("[data-schedule]")?.dataset.schedule;
+    if (toPane && kind && (CARD_KINDS as readonly string[]).includes(kind)) {
+      if (isPhone()) showStatus.peek()?.("Split view needs a wider window.");
+      else openTableInPane(kind as OpenScheduleKind);
+      return;
+    }
+    const button = target?.closest<HTMLElement>("[data-split-menu]");
+    if (!button) return;
+    const r = button.getBoundingClientRect();
+    openMenuAt(r.left, r.top - 4, modeRows(), event.detail > 0);
+  });
+  for (const fact of MODE_FACTS) {
+    registerCommand({ id: `split:${fact.mode}`, label: fact.label, icon: fact.icon, words: fact.words, run: () => setSplitMode(fact.mode), enabled: () => Boolean(host?.document()) });
+  }
+  registerCommand({ id: "split:next", label: "Next pane", icon: "splitQuad", key: keyText("next-pane"), words: "split pane focus move", run: () => focusPane(1), enabled: () => layout.mode !== "single" });
+  registerCommand({ id: "split:previous", label: "Previous pane", icon: "splitQuad", key: keyText("prev-pane"), words: "split pane focus move back", run: () => focusPane(-1), enabled: () => layout.mode !== "single" });
+}
