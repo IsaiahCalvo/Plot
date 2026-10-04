@@ -1,5 +1,6 @@
 import type { Drawing } from "../typical-gen/geometry.ts";
 import { FACE, GRID, Ink, widthOf } from "../panel-layout/draw-kit.ts";
+import { SCHEDULE_TABLE_TOP_IN, SCHEDULE_TITLE_BASELINE_IN, SCHEDULE_TITLE_PT } from "../schedule-title.ts";
 import type { ClosetGear, GearItem } from "../wall-fields/gear.ts";
 
 /**
@@ -56,9 +57,8 @@ export function enclosureRows(gear: readonly ClosetGear[], typeOf: TypeOf): Encl
 const ROW = 0.2;
 const HEAD = 0.36;
 const PAD = 0.12;
-/** Words at 9 pt, the detail Sheets' tables; the title at 12. */
+/** Words at 9 pt, the detail Sheets' tables; the title at every schedule's size (schedule-title.ts). */
 const BODY_PT = 9;
-const HEAD_PT = 12;
 
 /** The schedule as a drawing at the top left of a `w` x `h` Sheet, as SEC-G01. */
 export function enclosureScheduleDrawing(rows: readonly EnclosureRow[], w: number, h: number): Drawing {
@@ -66,9 +66,8 @@ export function enclosureScheduleDrawing(rows: readonly EnclosureRow[], w: numbe
   const cells = (r: EnclosureRow) => [r.floor, r.location, r.name, r.description, r.partNumber, r.panelType, r.drawing, r.notes];
   const widths = ENCLOSURE_HEAD.map((head, i) => Math.max(...head.map((s) => widthOf(s, BODY_PT, true)), ...rows.map((r) => widthOf(cells(r)[i]!, BODY_PT)), 0.4) + PAD);
   const x0 = 0.4;
-  let y = 0.4;
-  ink.text(x0, y + 0.18, "Enclosure Schedule", HEAD_PT, { bold: true });
-  y += 0.28;
+  ink.text(x0, SCHEDULE_TITLE_BASELINE_IN, "Enclosure Schedule", SCHEDULE_TITLE_PT, { bold: true });
+  let y = SCHEDULE_TABLE_TOP_IN;
   const total = widths.reduce((s, v) => s + v, 0);
   const xs = widths.reduce<number[]>((acc, v) => [...acc, acc.at(-1)! + v], [x0]);
   ENCLOSURE_HEAD.forEach((head, i) => head.forEach((s, k) => ink.text(xs[i]! + widths[i]! / 2, y + HEAD / 2 + (k - (head.length - 1) / 2) * 0.13 + 0.04, s, BODY_PT, { anchor: "middle", bold: true })));

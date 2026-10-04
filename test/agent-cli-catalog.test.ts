@@ -57,6 +57,8 @@ const ALL = [
   "moveDevicesToSheet",
   // Bughunt 10 left: the revision number in a cloud's delta.
   "setCloudRevision",
+  // Revisions in one place (slice 14): title blocks read the set's issues.
+  "editSheetRevision", "deleteSheetRevision", "addSheetRevision", "editIssue", "setIssueSheet", "useSetRevisions",
 ] as const satisfies readonly PlotAction["type"][];
 
 // A new PlotAction type that ALL lacks makes this line a type error: add the type to ALL.
@@ -75,6 +77,8 @@ export const FIRST_WAVE = {
   drawPathway: "pathway add", editPathway: "pathway edit", setDeviceTag: "device tag", drawMatchLine: "matchline add", setMatchLineTarget: "matchline target",
   putScheduleOnSheets: "schedule sheets",
   addListSheet: "act", moveRiserLabel: "act", resetRiserLabels: "act",
+  editIssue: "front revision", setIssueSheet: "front revision", useSetRevisions: "front revision",
+  editSheetRevision: "act", deleteSheetRevision: "act", addSheetRevision: "act",
 } as const satisfies Record<FirstWave, string>;
 
 describe("plot actions: every desk action is in the catalog", () => {

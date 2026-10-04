@@ -25,10 +25,23 @@ export function northDegOf(sheet: Sheet): number | null {
   return sheet.north?.deg ?? 0;
 }
 
-/** The plan Sheets of this Sheet's floor (and building), in set order, when there are two or more. */
+/**
+ * A site plan: a Section B Sheet named or titled for the site ("Site Plan",
+ * "Overall Site"). It shows the grounds, not part of a floor, so it takes no
+ * part in a floor's key plan (UI audit 2), even though its Devices carry a
+ * floor number for their tags.
+ */
+export function isSitePlanSheet(sheet: Pick<Sheet, "name" | "titleBlock">): boolean {
+  const site = /\bsite\b/i;
+  return site.test(sheet.name) || site.test(sheet.titleBlock?.drawingTitle ?? "");
+}
+
+/** The plan Sheets of this Sheet's floor (and building), in set order, when there are two or more. A site plan is on no floor's key plan. */
 export function keyPlanSheets(document: PlotLike, sheet: Sheet): Sheet[] {
-  if (!isFloorPlanSheet(sheet)) return [];
-  const same = allSheets(document).filter((one) => isFloorPlanSheet(one) && one.buildingFloor === sheet.buildingFloor && (one.building ?? "") === (sheet.building ?? ""));
+  if (!isFloorPlanSheet(sheet) || isSitePlanSheet(sheet)) return [];
+  const same = allSheets(document).filter(
+    (one) => isFloorPlanSheet(one) && !isSitePlanSheet(one) && one.buildingFloor === sheet.buildingFloor && (one.building ?? "") === (sheet.building ?? ""),
+  );
   return same.length > 1 ? same : [];
 }
 

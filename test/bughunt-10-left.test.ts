@@ -83,7 +83,11 @@ describe("1. a cloud carries its revision number in a delta", () => {
 describe("2. Add revision says why it stops at five", () => {
   it("stays hoverable with the reason in its tip and under it", () => {
     const stop = panelAction.provide(() => undefined);
-    const html = revisionsSectionHtml(sheetOf(withRevisions(floorDoc(), 5)));
+    // Slice 14: the stop at five stays on a Sheet set by hand; a Sheet that reads the set's issues shows the newest five.
+    const full = sheetOf(withRevisions(floorDoc(), 5));
+    const html = revisionsSectionHtml({ ...full, titleBlock: { ...full.titleBlock, revisionsFrom: "hand" } });
+    expect(revisionsSectionHtml(full)).not.toContain('aria-disabled="true"');
+    expect(revisionsSectionHtml(full)).toContain("The title block shows the newest 5. The Drawing List keeps every revision.");
     const why = revisionsFullWhy();
     expect(why).toBe("The title block holds 5 revisions. Delete one to add another. When you issue the set and record it, Plot keeps the newest 5.");
     expect(html).toContain('aria-disabled="true"');

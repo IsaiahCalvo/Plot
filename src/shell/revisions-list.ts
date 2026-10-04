@@ -1,24 +1,29 @@
-import { addRevision, deleteRevision, moveRevision, usedRevisions } from "../document/revisions.ts";
+import { addRevision, moveRevision, revisionsByHand, sheetRevisions, usedRevisions } from "../document/revisions.ts";
+import type { PlotAction } from "../document/model.ts";
 import { panelAction } from "./selection-panel.ts";
 import { matchesShortcut } from "./keymap.ts";
-import { openRevision, openRevisionIndex, revisionsSectionHtml, revisionsSheet } from "./revisions-panel.ts";
+import { openRevision, openRevisionIndex, revisionsIssues, revisionsSectionHtml, revisionsSheet } from "./revisions-panel.ts";
 
 /**
  * What the revision list does (`revisions-panel.ts` draws it): open a row's
- * fields, add, delete, and move by drag or Alt ↑ / Alt ↓. Every change is one
- * `editTitleBlockField` step, so Ctrl Z takes back exactly one.
+ * fields, add, take off, and (on a Sheet set by hand) move by drag or
+ * Alt ↑ / Alt ↓. Every change is one step, so Ctrl Z takes back exactly one.
+ * Rows are read from the set's issues (slice 14): Add revision adds one to
+ * every Sheet, and the X takes this Sheet out of that revision.
  */
 
-function sheetRows(): { sheetId: string; rows: ReturnType<typeof usedRevisions>; all: NonNullable<ReturnType<typeof revisionsSheet>>["titleBlock"]["revisions"] } | null {
+function sheetRows() {
   const sheet = revisionsSheet();
-  return sheet ? { sheetId: sheet.id, rows: usedRevisions(sheet.titleBlock.revisions), all: sheet.titleBlock.revisions } : null;
+  if (!sheet) return null;
+  const issues = revisionsIssues();
+  return { sheet, sheetId: sheet.id, byHand: revisionsByHand(sheet), items: sheetRevisions(sheet, issues), all: sheet.titleBlock.revisions, used: usedRevisions(sheet.titleBlock.revisions) };
 }
 
 /** Paint the list alone, for a row opened or closed without an edit. */
 function repaintList(): void {
   const sheet = revisionsSheet();
   const host = document.querySelector("[data-rev-section]");
-  if (sheet && host) host.outerHTML = revisionsSectionHtml(sheet);
+  if (sheet && host) host.outerHTML = revisionsSectionHtml(sheet, revisionsIssues());
 }
 
 function afterPaint(run: () => void): void {
@@ -33,25 +38,35 @@ function focusRow(index: number): void {
   });
 }
 
-function write(next: ReturnType<typeof addRevision>, done: string): boolean {
-  const at = sheetRows();
-  const send = panelAction.peek();
-  if (!at || !send) return false;
-  send({ type: "editTitleBlockField", sheetId: at.sheetId, edit: { field: "revisions", value: next } }, done);
+function send(action: PlotAction, done: string): boolean {
+  const run = panelAction.peek();
+  if (!run) return false;
+  run(action, done);
   return true;
+}
+
+/** A Sheet set by hand writes its own copy, as before slice 14. */
+function writeCopy(sheetId: string, next: ReturnType<typeof addRevision>, done: string): boolean {
+  return send({ type: "editTitleBlockField", sheetId, edit: { field: "revisions", value: next } }, done);
 }
 
 export function addRevisionRow(): void {
   const at = sheetRows();
   if (!at) return;
-  let next;
-  try {
-    next = addRevision(at.all, new Date());
-  } catch {
-    return;
+  if (at.byHand) {
+    let next;
+    try {
+      next = addRevision(at.all, new Date());
+    } catch {
+      return;
+    }
+    openRevision(at.sheetId, at.used.length);
+    if (!writeCopy(at.sheetId, next, "Revision added")) return;
+  } else {
+    // The new revision is the newest: the last row of the strip.
+    openRevision(at.sheetId, Math.min(at.items.length, 4));
+    if (!send({ type: "addSheetRevision", sheetId: at.sheetId }, "Revision added to every Sheet")) return;
   }
-  openRevision(at.sheetId, at.rows.length);
-  if (!write(next, "Revision added")) return;
   afterPaint(() => {
     const field = document.querySelector<HTMLInputElement>('[data-rev-fields] input[data-rev-col="description"]');
     field?.focus({ preventScroll: true });
@@ -61,22 +76,55 @@ export function addRevisionRow(): void {
 
 export function deleteRevisionRow(index: number): void {
   const at = sheetRows();
-  if (!at || !at.rows[index]) return;
+  const item = at?.items[index];
+  if (!at || !item) return;
   openRevision(at.sheetId, null);
-  if (write(deleteRevision(at.all, index), "Revision deleted")) focusRow(index);
+  const fromSet = !at.byHand && item.source !== "hand";
+  const done = fromSet ? `Took this Sheet out of revision ${item.row.number}` : "Revision deleted";
+  if (send({ type: "deleteSheetRevision", sheetId: at.sheetId, slot: index }, done)) focusRow(index);
 }
 
 export function moveRevisionRow(from: number, to: number): void {
   const at = sheetRows();
-  if (!at || !at.rows[from] || to < 0 || to >= at.rows.length || to === from) return;
+  // Rows read from the set keep the set's order; only a hand copy reorders.
+  if (!at || !at.byHand || !at.used[from] || to < 0 || to >= at.used.length || to === from) return;
   const wasOpen = openRevisionIndex(at.sheetId) === from;
   openRevision(at.sheetId, wasOpen ? to : null);
-  if (write(moveRevision(at.all, from, to), "Revision moved")) focusRow(to);
+  if (writeCopy(at.sheetId, moveRevision(at.all, from, to), "Revision moved")) focusRow(to);
+}
+
+/** "Change on this Sheet only" and "Use the set's row" (or revisions). */
+function ownOrSet(from: Element): boolean {
+  const at = sheetRows();
+  if (!at) return false;
+  const own = from.closest<HTMLButtonElement>("[data-rev-own]");
+  if (own && !own.disabled) {
+    const index = openRevisionIndex(at.sheetId);
+    const item = index === null ? undefined : at.items[index];
+    if (index === null || !item) return true;
+    send({ type: "editSheetRevision", sheetId: at.sheetId, slot: index, column: "description", value: item.row.description, thisSheetOnly: true }, `Revision ${item.row.number} is set by hand on this Sheet`);
+    return true;
+  }
+  const putIn = from.closest<HTMLButtonElement>("[data-rev-put-in]");
+  if (putIn && !putIn.disabled) {
+    const number = putIn.dataset.revPutIn ?? "";
+    send({ type: "setIssueSheet", number, sheetId: at.sheetId, on: true }, `Put this Sheet in revision ${number}`);
+    return true;
+  }
+  const useSet = from.closest<HTMLButtonElement>("[data-rev-use-set]");
+  if (useSet && !useSet.disabled) {
+    const number = useSet.dataset.revUseSet ?? "";
+    openRevision(at.sheetId, null);
+    send({ type: "useSetRevisions", sheetId: at.sheetId, ...(number ? { number } : {}) }, number ? `Revision ${number} reads the set's row again` : "This Sheet reads the set's revisions");
+    return true;
+  }
+  return false;
 }
 
 function onClick(event: MouseEvent): void {
   const from = event.target instanceof Element ? event.target : null;
   if (!from || dragJustEnded) return;
+  if (ownOrSet(from)) return;
   const add = from.closest<HTMLButtonElement>("[data-rev-add]");
   if (add && !add.disabled && add.getAttribute("aria-disabled") !== "true") return addRevisionRow();
   const del = from.closest<HTMLButtonElement>("[data-rev-delete]");
@@ -121,6 +169,8 @@ function onDown(event: PointerEvent): void {
   if (!item || event.button !== 0 || from?.closest("[data-rev-delete]")) return;
   if (event.pointerType === "touch" && !from?.closest(".sl-grip")) return;
   if (item.querySelector<HTMLButtonElement>("[data-rev-open]")?.disabled) return;
+  // Rows read from the set keep the set's order: nothing to drag.
+  if (item.querySelector(".rev-no-grip")) return;
   const index = Number(item.dataset.revItem);
   drag = { from: index, pointerId: event.pointerId, startY: event.clientY, source: item, live: false, to: index, line: null };
 }

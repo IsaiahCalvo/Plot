@@ -2,7 +2,8 @@ import type { Drawing } from "../typical-gen/geometry.ts";
 import { budgetTable, terminationTable, type SheetOf } from "./draw-tables.ts";
 import { h01Tables, type DetailOf } from "./schedules.ts";
 import type { PanelBuild } from "./build.ts";
-import { columnWidths, drawTable, FACE, Ink, PT, ROW_IN, type Table } from "./draw-kit.ts";
+import { columnWidths, drawTable, FACE, Ink, PT, ROW_IN, TABLE_TITLE_BASELINE_IN, type Table } from "./draw-kit.ts";
+import { SCHEDULE_TITLE_BASELINE_IN } from "../schedule-title.ts";
 import { Key } from "./draw-key.ts";
 import { drawEnclosure } from "./draw-enclosure.ts";
 import { drawVerkada } from "./draw-verkada.ts";
@@ -91,7 +92,8 @@ function fit(widths: number[], max: number): number[] {
 function drawSchedule(ink: Ink, page: Extract<PanelPage, { kind: "schedule" }>, w: number): void {
   const colW = (w - MARGIN * 3) / 2;
   page.chunks.forEach((column, i) => {
-    let y = 0.9;
+    // No page title over the tables: each carries its own, at the top left as every schedule Sheet sets it (UI audit 2).
+    let y = SCHEDULE_TITLE_BASELINE_IN - TABLE_TITLE_BASELINE_IN;
     // Natural widths, as Schneider sizes each column to its words; never wider than the page column.
     for (const table of column) y = drawTable(ink, MARGIN + i * (colW + MARGIN), y, table, fit(columnWidths(table), colW)) + 0.35;
   });
@@ -128,6 +130,8 @@ function drawType(ink: Ink, type: PanelType, w: number, h: number, sheetOf: Shee
   const rightW = Math.max(WIRING_W, ...tables.map((t) => columnWidths(t).reduce((sum, v) => sum + v, 0)));
   // The views take the rest of the width and every inch of height the key and notes leave, as SEC-H03 fills its page.
   const leftW = Math.max(w * 0.47, w - MARGIN * 2 - 0.6 - rightW);
+  // The drawing title centers over the panel views, as SEC-H03 centers its own and the detail Sheets center theirs (UI audit 2).
+  ink.text(MARGIN + leftW / 2, 0.5, `Panel Type ${type.letter} – Layout Details (${build.panel.tag})`, PT.title, { anchor: "middle", bold: true });
   const trial = new Ink();
   const trialKey = new Key();
   const top = 1.15;
@@ -155,8 +159,6 @@ function drawType(ink: Ink, type: PanelType, w: number, h: number, sheetOf: Shee
 /** One page as a drawing, `w` x `h` sheet inches. */
 export function panelPageDrawing(job: PanelJob, page: PanelPage, w: number, h: number, sheetOf: SheetOf): Drawing {
   const ink = new Ink();
-  const title = page.kind === "type" ? `Panel Type ${page.type.letter} – Layout Details (${page.type.builds[0]!.panel.tag})` : panelPageTitle(page);
-  ink.text(w / 2, 0.5, title, PT.title, { anchor: "middle", bold: true });
   if (page.kind === "schedule") drawSchedule(ink, page, w);
   else drawType(ink, page.type, w, h, sheetOf);
   return { width: w, height: h, prims: ink.prims, face: FACE };

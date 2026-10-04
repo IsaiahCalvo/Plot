@@ -1,4 +1,5 @@
 import type { PlotAction } from "../document/model.ts";
+import type { SetIssue } from "../document/front-matter.ts";
 import type { Sheet, TitleBlockTextField } from "../document/sheet.ts";
 import { titleFieldFit, type FitField } from "../document/title-block-fit.ts";
 import { ppKit } from "./selection-panel.ts";
@@ -60,7 +61,7 @@ export function ownSiteSelectAction(field: HTMLSelectElement): { action: PlotAct
   };
 }
 
-export function titleBlockPanelHtml(sheet: Sheet): string {
+export function titleBlockPanelHtml(sheet: Sheet, issues: readonly SetIssue[] = []): string {
   const rows = FIELDS.map(({ field, label }) => {
     const value = valueOf(sheet, field);
     const fit = FITTED.has(field) ? titleFieldFit(field as FitField, value) : null;
@@ -72,7 +73,7 @@ export function titleBlockPanelHtml(sheet: Sheet): string {
     const input = ppKit.row(label, ppKit.input({ edit: "tb-field", value, label, data: `data-tbp-field="${field}" data-sheet-id="${ppKit.esc(sheet.id)}"` })) + note;
     return field === "address" ? input + ownSiteHtml(sheet) : input;
   }).join("");
-  return ppKit.section("title-block", "Title block", rows) + revisionsSectionHtml(sheet);
+  return ppKit.section("title-block", "Title block", rows) + revisionsSectionHtml(sheet, issues);
 }
 
 /** The panel's edit for one of these fields, or null when the input is not one. */
