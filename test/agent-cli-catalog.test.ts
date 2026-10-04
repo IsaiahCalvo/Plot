@@ -63,6 +63,8 @@ const ALL = [
   "setScheduleInSet", "setTableView",
   // One overrides store (slice 8): Reset on the page card, plot override clear.
   "resetOverride", "resetOverrides",
+  // Wall layout gear overrides (slice 10): plot gear set|add|hide.
+  "setOverride",
 ] as const satisfies readonly PlotAction["type"][];
 
 // A new PlotAction type that ALL lacks makes this line a type error: add the type to ALL.

@@ -1,0 +1,164 @@
+import type { PlotAction, PlotDocument } from "../document/model.ts";
+import { addableGear, GEAR, swapsFor, type Equipment } from "../document/wall-fields/catalog.ts";
+import { closetKeyOf } from "../document/wall-fields/closets.ts";
+import { wallFieldPlan } from "../document/wall-fields/columns.ts";
+import type { ClosetGear, GearItem } from "../document/wall-fields/gear.ts";
+import { addActions, byActions, closetBoxes, findBox, GearError, hideActions, modelActions, offsetActions, resetActions, type BoxRow } from "../document/wall-fields/gear-actions.ts";
+import { sizeText } from "../document/wall-fields/draw-wall.ts";
+import { ArgsError, arg, bool, flag, type Args } from "./args.ts";
+import { findClosetRef, parsePair } from "./refs.ts";
+import { AgentError } from "./session.ts";
+import { read, write, type Command } from "./command-types.ts";
+
+/**
+ * The boxes Plot hangs on each closet's wall and in its rack (Section G), and
+ * his changes to single boxes (BUILD-PLAN slice 10): a model swapped, a box by
+ * others, hidden, moved on the plywood, or added from the catalog. Every
+ * change goes to the one overrides store, so `plot override list` and the
+ * page card show it, and it survives every redraw.
+ */
+
+/** The closet's gear, by name ("MDF", "IDF 1"), id, or room words when the job has no closets of its own. */
+export function gearOfCloset(document: PlotDocument, ref: string): ClosetGear {
+  const all = wallFieldPlan(document).gear;
+  const key = (document.closets ?? []).length ? findClosetRef(document, ref).id : closetKeyOf(ref);
+  const hit = all.find((one) => one.closet.key === key);
+  if (hit) return hit;
+  throw new AgentError(`${ref} has no wall layout yet. Plot draws one once an ACP, a switch or a Device homes there.`);
+}
+
+const catalogLine = (eq: Equipment) => ({ id: eq.id, kind: eq.kind, maker: eq.maker, model: eq.partNumber, description: eq.description, size: `${eq.size.h}x${eq.size.w}x${eq.size.d} in (HxWxD)`, ...(eq.units !== undefined ? { units: eq.units } : {}), ...(eq.amps !== undefined ? { amps: eq.amps } : {}) });
+
+/** Why Plot put the box there, in a few words. */
+function whyChosen(item: GearItem, gear: ClosetGear): string {
+  if (item.added) return "You added it";
+  const lands = item.lands.length;
+  switch (item.kind) {
+    case "rack": return `Holds ${gear.rack?.items.reduce((s, g) => s + (g.units ?? 0), 0) ?? 0}U of gear`;
+    case "patchPanel": return `Lands ${lands} drops`;
+    case "networkSwitch": return `Switches ${lands} drops`;
+    case "fiberEnclosure": return "Ends the backbone fiber to the other closets";
+    case "cableManager": return "Dresses the cords between panels and switches";
+    case "ups": return "Backs up the rack";
+    case "pdu": return "Feeds the rack";
+    case "nvr": return "Records the cameras that are not Verkada";
+    default: return lands ? `${lands} Devices land on it` : item.panelTag ? `Part of ${item.panelTag}` : "Plot's pick for the closet";
+  }
+}
+
+function boxView(row: BoxRow, gear: ClosetGear) {
+  const g = row.item;
+  return {
+    slot: g.key, tag: g.tag, where: row.where, ...(row.hidden ? { hidden: true } : {}), kind: g.kind, maker: g.maker, model: g.partNumber, description: g.description,
+    size: sizeText(g), ...(g.rackU ? { rackU: `${g.rackU.at}${g.rackU.units > 1 ? `-${g.rackU.at + g.rackU.units - 1}` : ""}` } : {}),
+    amps: g.amps ?? g.power ?? null, by: g.byOthers ? "others" : "edc", why: whyChosen(g, gear),
+    ...(g.offset ? { offset: g.offset } : {}), ...(g.hand?.length ? { yourChanges: g.hand, plotPick: g.plot ? [g.plot.maker, g.plot.partNumber].filter(Boolean).join(" ") || g.plot.description : null } : {}),
+    swaps: swapsFor(g.kind).map((eq) => eq.id),
+  };
+}
+
+function listView(document: PlotDocument, ref: string | undefined) {
+  const all = ref === undefined ? wallFieldPlan(document).gear : [gearOfCloset(document, ref)];
+  return { closets: all.map((gear) => ({ closet: gear.closet.name, key: gear.closet.key, boxes: closetBoxes(gear).map((row) => boxView(row, gear)), warnings: gear.warnings })) };
+}
+
+/** The box a command names, in the named closet. */
+function boxArgs(document: PlotDocument, args: Args): { gear: ClosetGear; row: BoxRow } {
+  const gear = gearOfCloset(document, arg(args, 1, 'the closet, like MDF or "IDF 1"'));
+  try {
+    return { gear, row: findBox(gear, arg(args, 2, "the box: its tag like UPS-1, or its slot from plot gear list")) };
+  } catch (error) {
+    throw error instanceof GearError ? new AgentError(error.message) : error;
+  }
+}
+
+/** GearError in the agent's words. */
+function guard<T>(work: () => T): T {
+  try {
+    return work();
+  } catch (error) {
+    throw error instanceof GearError ? new AgentError(error.message) : error;
+  }
+}
+
+function byFlag(args: Args): boolean | null | undefined {
+  const by = flag(args, "by")?.toLowerCase();
+  if (by === undefined) return undefined;
+  if (by === "others") return true;
+  if (by === "edc") return false;
+  if (by === "plot") return null;
+  throw new ArgsError(`--by is others, edc or plot, not "${by}"`);
+}
+
+export const GEAR_COMMANDS: Command[] = [
+  {
+    name: "gear list",
+    usage: "plot gear list <job> [<closet>]",
+    summary: "Each box on a closet's wall and in its rack: slot, tag, maker, model, size, rack units, amps, by whom, why Plot chose it, your changes and the models it can swap to.",
+    run: (ctx, args) => read(ctx, args, (document) => listView(document, args.positional[1])),
+  },
+  {
+    name: "gear catalog",
+    usage: "plot gear catalog <job>",
+    summary: "The boxes you can add to a closet (plot gear add) and every model a box can swap to (plot gear set --model).",
+    run: (ctx, args) => read(ctx, args, () => ({ add: addableGear().map(catalogLine), all: Object.values(GEAR).filter((eq) => eq.kind !== "rack").map(catalogLine) })),
+  },
+  {
+    name: "gear set",
+    usage: 'plot gear set <job> <closet> <box> [--model UPS3000|SMT3000RM2U|"typed part"|plot] [--by others|edc|plot] [--offset 6,-2|plot]',
+    summary: "Change one box: swap its model (a catalog id or part number, or a part number Plot does not know, drawn at the size of Plot's pick), who furnishes it, or move it on the plywood (inches right, down). plot puts Plot's value back.",
+    run: (ctx, args) =>
+      write(ctx, args, (document) => {
+        const { gear, row } = boxArgs(document, args);
+        const model = flag(args, "model");
+        const by = byFlag(args);
+        const offset = flag(args, "offset");
+        if (model === undefined && by === undefined && offset === undefined) throw new ArgsError("Say what to change: --model, --by or --offset");
+        const actions = guard(() => [
+          ...(model !== undefined ? modelActions(gear, row, /^plot$/i.test(model) ? null : model, "cli") : []),
+          ...(by !== undefined ? byActions(gear, row, by, "cli") : []),
+          ...(offset !== undefined ? offsetActions(gear, row, /^plot$/i.test(offset) ? null : (({ x, y }) => ({ dxIn: x, dyIn: y }))(parsePair(offset, "--offset")), "cli") : []),
+        ]);
+        if (actions.length === 0) throw new AgentError(`${row.item.tag || row.item.key} already reads that way. Nothing changed.`);
+        return actions as PlotAction[];
+      }, "Change a box"),
+  },
+  {
+    name: "gear add",
+    usage: "plot gear add <job> <closet> <catalog id or part number> [--tag FE-2]",
+    summary: "Add a box from the catalog (plot gear catalog): rack gear goes in the closet's rack, the rest on the wall. It takes the next free tag unless you give one.",
+    run: (ctx, args) =>
+      write(ctx, args, (document) => {
+        const gear = gearOfCloset(document, arg(args, 1, 'the closet, like MDF or "IDF 1"'));
+        const what = arg(args, 2, "the box to add: a catalog id like FE, or a part number");
+        return guard(() => addActions(document, gear, what, flag(args, "tag"), "cli")) as PlotAction[];
+      }, "Add a box"),
+  },
+  {
+    name: "gear hide",
+    usage: "plot gear hide <job> <closet> <box> [--show]",
+    summary: "Take one of Plot's boxes off the wall layout, its key, tables and rack (--show puts it back). A box you added is taken out.",
+    run: (ctx, args) =>
+      write(ctx, args, (document) => {
+        const { gear, row } = boxArgs(document, args);
+        const show = bool(args, "show");
+        const actions = guard(() => hideActions(document, gear, row, !show, "cli"));
+        if (actions.length === 0) throw new AgentError(`${row.item.tag || row.item.key} is already ${show ? "shown" : "hidden"}.`);
+        return actions as PlotAction[];
+      }, "Hide a box"),
+  },
+  {
+    name: "gear reset",
+    usage: "plot gear reset <job> <closet> [<box>]",
+    summary: "Put Plot's choices back for one box, or every box in the closet, in one undo step. A box you added goes.",
+    run: (ctx, args) =>
+      write(ctx, args, (document) => {
+        const gear = gearOfCloset(document, arg(args, 1, 'the closet, like MDF or "IDF 1"'));
+        const ref = args.positional[2];
+        const slot = ref === undefined ? undefined : guard(() => findBox(gear, ref)).item.key;
+        const actions = resetActions(document, gear.closet.key, slot);
+        if (actions.length === 0) throw new AgentError(`${ref ?? gear.closet.name} has no changes of yours.`);
+        return actions as PlotAction[];
+      }, "Use Plot's value"),
+  },
+];

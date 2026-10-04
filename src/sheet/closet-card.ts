@@ -3,13 +3,15 @@ import { closetsOf } from "../document/wall-fields/closets.ts";
 import { closetGear } from "../document/wall-fields/gear.ts";
 import { esc, sheetHost } from "./sheet-manage.ts";
 import { floatBeside } from "../shell/float.ts";
+import { bindEquipment, equipmentHtml } from "./closet-equipment.ts";
 
 /**
  * Double-click a closet's column on a G Sheet: a small card with the two
  * things only he knows (decisions 1 and 5). Is the wall new plywood Plot can
  * lay out, or an existing wall nobody has measured? Who furnishes the rack,
- * switches, UPS and PDU? It also lists what Plot wants him to check. Each
- * change is one undo step and the Sheet redraws at once.
+ * switches, UPS and PDU? It also lists what Plot wants him to check, and
+ * the Equipment table for single boxes (closet-equipment.ts). Each change is
+ * one undo step and the Sheet redraws at once.
  */
 
 let closeOpen: (() => void) | null = null;
@@ -44,6 +46,8 @@ function cardHtml(key: string): string | null {
     <label class="menu-field"><span>Switches</span><span class="pp-select"><select data-closet-switches aria-label="Switches">${opt("aruba", maker, "HPE Aruba CX 6100")}${opt("meraki", maker, "Cisco Meraki MS130")}</select><svg class="pp-caret" viewBox="0 0 12 12" aria-hidden="true"><path d="m3 4.5 3 3 3-3"/></svg></span></label>
     <label class="menu-field"><span>Rack, switches, UPS and PDU</span><span class="pp-select"><select data-closet-network aria-label="Who furnishes the network gear">${opt("edc", net, "By EDC")}${opt("others", net, "By others")}</select><svg class="pp-caret" viewBox="0 0 12 12" aria-hidden="true"><path d="m3 4.5 3 3 3-3"/></svg></span></label>
     ${checks}
+    ${equipmentHtml(gear)}
+    <p class="closet-card-sub ce-say" role="status" data-ce-say></p>
     <div class="sheet-add-actions"><button type="button" class="p-btn is-primary" data-closet-done>Done</button></div>`;
 }
 
@@ -57,13 +61,16 @@ export function openClosetCard(key: string, at: { x: number; y: number }): void 
   card.dataset.closetCard = key;
   card.setAttribute("aria-label", "Closet settings");
   card.innerHTML = html;
-  document.body.append(card);
+  // In a holder of its own, not straight on body: a full repaint sweeps `body > .popover` (chrome-ui.ts), and a change
+  // made here (the network gear, a box) can repaint the whole desk; the card stays open across it.
+  const holder = document.createElement("div");
+  holder.className = "closet-card-holder";
+  holder.append(card);
+  document.body.append(holder);
   floatBeside(card, at, { placement: "bottom-start", gap: 6 });
   const send = (patch: { wall?: "new" | "existing"; network?: "edc" | "others"; rack?: RackChoice; switchMaker?: SwitchMaker }, words: string): void => {
     host.run([{ type: "setClosetSetting", closetKey: key, ...patch }], "Closet setting", words);
-    const next = cardHtml(key);
-    if (next) card.innerHTML = next;
-    bind();
+    redraw();
   };
   const bind = (): void => {
     card.querySelector<HTMLSelectElement>("[data-closet-wall]")?.addEventListener("change", (event) => {
@@ -83,13 +90,34 @@ export function openClosetCard(key: string, at: { x: number; y: number }): void 
       send({ network: value }, value === "others" ? "The network gear is by others" : "The network gear is by EDC");
     });
     card.querySelector("[data-closet-done]")?.addEventListener("click", close);
+    bindEquipment(card, () => sheetHost.peek()?.document() ?? null, () => {
+      const doc = sheetHost.peek()?.document();
+      if (!doc) return null;
+      const closets = closetsOf(doc);
+      const closet = closets.find((c) => c.key === key);
+      return closet ? closetGear(doc, closet, closets.length, closets) : null;
+    }, (actions, label, words) => {
+      host.run(actions, label, words);
+      redraw();
+    }, (words) => {
+      const say = card.querySelector<HTMLElement>("[data-ce-say]");
+      if (say) say.textContent = words;
+    });
+  };
+  const redraw = (): void => {
+    const scroll = card.querySelector<HTMLElement>(".ce-wrap")?.scrollTop ?? 0;
+    const next = cardHtml(key);
+    if (next) card.innerHTML = next;
+    const wrap = card.querySelector<HTMLElement>(".ce-wrap");
+    if (wrap) wrap.scrollTop = scroll;
+    bind();
   };
   const away = (event: Event): void => {
     if (event.target instanceof Node && card.contains(event.target)) return;
     close();
   };
   const close = (): void => {
-    card.remove();
+    holder.remove();
     closeOpen = null;
     window.removeEventListener("pointerdown", away, true);
   };
