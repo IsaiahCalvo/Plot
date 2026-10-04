@@ -1,3 +1,4 @@
+import { PAGE_DRAWING_SCALE } from "../document/paper-tokens.ts";
 import type { PlotDocument, Sheet } from "../document/model.ts";
 import { detailColumnsOf, isDetailSheet, typicalSheetOf, typicalsOnDetailSheet } from "../document/detail-sheets.ts";
 import { panelSheetColumn } from "../document/panel-sheets.ts";
@@ -87,7 +88,7 @@ export function renderDetailSheetSvg(input: { document: PlotDocument; sheet: She
     ensurePaperFontsOnScreen();
     const svg = `<svg class="detail-sheet is-panel" viewBox="0 0 ${r(box.w)} ${r(box.h)}" width="100%" height="100%" preserveAspectRatio="none" aria-label="${esc(input.sheet.titleBlock.drawingTitle || input.sheet.name)}">
       <rect class="ds-paper" x="0" y="0" width="${r(box.w)}" height="${r(box.h)}"/>
-      ${generatedColumnSvg({ x: 0, y: 0, scale: 1, column: panel, typicalId: "" })}
+      ${generatedColumnSvg({ x: 0, y: 0, scale: PAGE_DRAWING_SCALE, column: panel, typicalId: "" })}
     </svg>`;
     cache.set(input.sheet, { key, svg });
     return svg;

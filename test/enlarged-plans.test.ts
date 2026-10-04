@@ -9,11 +9,13 @@ import { makePng } from "./underlay-fixtures.ts";
 
 type Action = Parameters<typeof applyAction>[0]["action"];
 const S = "B1";
+/** Canvas inches per printed 11x17 inch. */
+const K = 24 / 11;
 const apply = (document: PlotDocument, ...actions: Action[]): PlotDocument =>
   actions.reduce((doc, action) => applyAction({ document: doc, action }), document);
 const sheetOf = (document: PlotDocument) => findSheet(document, S)!;
 
-/** A floor plan at exactly 1/8" = 1'-0", with a camera in the closet at (10, 5) and one far away. */
+/** A floor plan at exactly 1/8" = 1'-0" on 11x17 (24/11 that in canvas inches, 2026-10-04), with a camera in the closet at (10, 5) and one far away. */
 function job(): PlotDocument {
   return apply(
     createProject({ name: "Enlarged" }),
@@ -22,7 +24,7 @@ function job(): PlotDocument {
       type: "placeUnderlay", sheetId: S, fileName: "plan.png", mimeType: "image/png",
       bytesBase64: encodeUnderlayBytes(makePng({ width: 48, height: 32, r: 20, g: 90, b: 180 })), sourceWidth: 48, sourceHeight: 32,
     },
-    { type: "calibrateDrawingScale", sheetId: S, a: { xIn: 1, yIn: 1 }, b: { xIn: 2, yIn: 1 }, length: "8'", apply: { kind: "thisPage" }, snapTo: 1 / 96 },
+    { type: "calibrateDrawingScale", sheetId: S, a: { xIn: 1, yIn: 1 }, b: { xIn: 2, yIn: 1 }, length: "8'", apply: { kind: "thisPage" }, snapTo: K / 96 },
     { type: "dropDevice", sheetId: S, blockId: "block-c", xIn: 10, yIn: 5 },
     { type: "dropDevice", sheetId: S, blockId: "block-c", xIn: 20, yIn: 15 },
   );
@@ -35,9 +37,9 @@ const withPlan = (document = job()): PlotDocument =>
 describe("enlarged plan scale math", () => {
   it("draws a 1/8 in plan four times bigger at 1/2 in, centered on the box he dragged", () => {
     const sheet = sheetOf(withPlan());
-    expect(planScaleOf(sheet)).toBeCloseTo(1 / 96, 9);
+    expect(planScaleOf(sheet)).toBeCloseTo(K / 96, 9);
     const plan = sheet.enlargedPlans![0]!;
-    expect(plan.paperInPerWorldIn).toBeCloseTo(1 / 24, 9);
+    expect(plan.paperInPerWorldIn).toBeCloseTo(K / 24, 9);
     expect(enlargeFactor(sheet, plan)).toBeCloseTo(4, 9);
     expect(plan.widthIn).toBeCloseTo(8, 9);
     expect(plan.heightIn).toBeCloseTo(6, 9);
@@ -63,7 +65,7 @@ describe("enlarged plan scale math", () => {
     expect(enlargeFactor(sheetOf(doc), plan)).toBeCloseTo(4, 9);
     doc = apply(doc, { type: "enlargedPlan", sheetId: S, op: "frame", id: "ep1", xIn: 100, yIn: -5 });
     plan = sheetOf(doc).enlargedPlans![0]!;
-    expect(plan.xIn + plan.widthIn).toBeLessThanOrEqual(33);
+    expect(plan.xIn + plan.widthIn).toBeLessThanOrEqual(33.4); // the frame's right edge, 33.36 in on the 11x17 layout
     expect(plan.yIn).toBeGreaterThan(0);
   });
 

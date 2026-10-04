@@ -246,9 +246,9 @@ export function previewIssueCount(prompt: PrintPrompt): number {
 /** The set's paper, read only: every page prints on the Project panel's Paper pick. */
 function paperHtml(prompt: PrintPrompt): string {
   const paper = prompt.paper ?? "arch-d";
-  const note = paper === "half" ? `<p class="print-paper-note" data-print-paper-note>Half size scales each Sheet to fit 11x17. Scales on the drawings no longer read true.</p>` : "";
+  const note = paper === "half" ? "" : `<p class="print-paper-note" data-print-paper-note>Arch D prints each 11x17 Sheet larger. The title block gives each plan's true scale on Arch D.</p>`;
   return `<div class="p-row"><span class="p-label">Paper</span>
-              <span class="pp-static" data-print-paper="${paper}" title="Change it in the Project panel">${paper === "half" ? "11x17 half size" : "Arch D"}, from the Project panel</span>
+              <span class="pp-static" data-print-paper="${paper}" title="Change it in the Project panel">${paper === "half" ? "11x17" : "Arch D, 11x17 scaled up"}, from the Project panel</span>
             </div>${note}`;
 }
 

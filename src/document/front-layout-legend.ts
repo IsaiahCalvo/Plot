@@ -1,3 +1,4 @@
+import { canvasPt, TYPE } from "./paper-tokens.ts";
 import type { Abbreviation } from "./front-matter.ts";
 import { cablePartText, type CableType } from "./cable-types.ts";
 import type { Labeling, LegendSymbol, TypicalIndexRow } from "./front-data.ts";
@@ -22,10 +23,11 @@ export type LegendInput = {
   readonly typicals: readonly TypicalIndexRow[];
 };
 
-const HEAD_PT = 21;
+/** Schneider's legend on 11x17: column heads 9.96 pt bold, body 8.04 pt (tokens.json; canvas points). */
+const HEAD_PT = canvasPt(TYPE.legendHeading);
 /** The Device Labeling box's own small bold headings. */
 const SUB_PT = 16;
-const BODY_PT = 16;
+const BODY_PT = canvasPt(8.04);
 /** The bubble's and leaders' weight: SE-011's 0.75 pt, scaled. */
 const LEAD = 0.022;
 

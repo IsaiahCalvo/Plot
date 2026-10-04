@@ -181,7 +181,7 @@ function drawTitleBlock(page: PdfPageBuilder, document: PrintDocument, sheet: Sh
     sheetInSet: formatSheetInSet(document, sheet.id),
     drawingSize: drawingSizeLabel(sheet, document.printPaper),
     drawingNumber: drawingNumber(sheet.id),
-    drawingScale: titleBlockScaleLabel(sheet),
+    drawingScale: titleBlockScaleLabel(sheet, setPaper(document)),
     projectName: tb.projectName,
     site: tb.site,
     address: tb.address,

@@ -1,5 +1,6 @@
 import type { Sheet } from "./sheet.ts";
-import { viewportBoxInches } from "./sheet.ts";
+import { viewportBoxInches, VIEWPORT_MARGIN_IN } from "./sheet.ts";
+import { PAGE_DRAWING_SCALE } from "./paper-tokens.ts";
 import { panelJob, type PanelHost } from "./panel-layout/index.ts";
 import { panelPageDrawing, panelPages, panelPageTitle, type PanelPage } from "./panel-layout/pages.ts";
 import { contentHash, type GeneratedColumn } from "./typical-drawing.ts";
@@ -17,8 +18,8 @@ import { EDC_ARCH_D_TEMPLATE } from "./template.ts";
 export const PANEL_SECTION = "H";
 export const PANEL_SECTION_TITLE = "Panel Layouts";
 
-/** Viewport height of an Arch D Sheet, inches. */
-const PAGE_H = EDC_ARCH_D_TEMPLATE.paper.heightIn - 0.56;
+/** The drawing area's height, in inches on the 11x17 sheet: a panel page is laid out at 11x17 size (`PAGE_DRAWING_SCALE`). */
+const PAGE_H = (EDC_ARCH_D_TEMPLATE.paper.heightIn - VIEWPORT_MARGIN_IN * 2) / PAGE_DRAWING_SCALE;
 
 export type PanelSheetHost = Omit<PanelHost, "sections"> & { readonly sections: readonly { readonly letter: string; readonly sheets: readonly Sheet[] }[] };
 
@@ -32,7 +33,7 @@ export function panelSheetTitles(host: PanelSheetHost, sheetOf: (typicalId: stri
 
 const cache = new WeakMap<Sheet, { key: unknown[]; column: GeneratedColumn | null }>();
 
-/** The generated drawing for one panel Sheet, or null when this Sheet is not one. */
+/** The generated drawing for one panel Sheet, laid out in 11x17 inches (place it at `PAGE_DRAWING_SCALE`), or null when this Sheet is not one. */
 export function panelSheetColumn(host: PanelSheetHost, sheet: Sheet, sheetOf: (typicalId: string) => string | null): GeneratedColumn | null {
   const section = host.sections.find((item) => item.sheets.some((one) => one.id === sheet.id));
   if (section?.letter !== PANEL_SECTION || sheet.kind !== "detail") return null;
@@ -42,7 +43,7 @@ export function panelSheetColumn(host: PanelSheetHost, sheet: Sheet, sheetOf: (t
   const index = section.sheets.filter((one) => one.kind === "detail").findIndex((one) => one.id === sheet.id);
   const page = panelLayoutPages(host, sheetOf)[index];
   const box = viewportBoxInches(sheet);
-  const column = page ? makeColumn(host, page, box.w, box.h, sheetOf) : null;
+  const column = page ? makeColumn(host, page, box.w / PAGE_DRAWING_SCALE, box.h / PAGE_DRAWING_SCALE, sheetOf) : null;
   cache.set(sheet, { key, column });
   return column;
 }

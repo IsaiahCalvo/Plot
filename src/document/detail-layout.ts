@@ -1,3 +1,4 @@
+import { canvasPt, LINE as LINE_PT, sheetIn, TYPE } from "./paper-tokens.ts";
 import type { JobHeights } from "./mounting-heights.ts";
 import type { CableType } from "./cable-types.ts";
 import { cableSpecText } from "./device-links.ts";
@@ -35,7 +36,10 @@ export type DetailItem =
 /** The words a column prints when its Typical has no drawing yet, so the set still issues. */
 export const TO_BE_ISSUED = "Typical to be issued";
 
-export const DETAIL_TITLE_PT = 18;
+/** Schneider's detail titles, 9.96 pt bold on 11x17 (canvas points). */
+export const DETAIL_TITLE_PT = canvasPt(TYPE.drawingTitle);
+/** The rule between detail columns: Schneider's 0.5 pt on his L Sheets (11x17). */
+export const DETAIL_RULE_IN = sheetIn(LINE_PT.deviceBody);
 export const DETAIL_HEAD_PT = 11;
 export const DETAIL_BODY_PT = 10;
 const PAD_IN = 0.35;

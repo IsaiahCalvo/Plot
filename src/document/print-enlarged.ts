@@ -78,6 +78,6 @@ export function drawEnlargedPlans(page: PdfPageBuilder, document: DeviceDocument
     page.strokeRgb("#111111").lineWidthIn(EDGE_IN).dashIn([]);
     roundedBoxPath(page, frame, ENLARGED_RADIUS_IN, "s");
     page.restore();
-    page.textIn({ xIn: frame.x, yIn: frame.y + frame.h + CAPTION_GAP_IN, text: enlargedCaption(sheet, plan), sizePt: CAPTION_PT, font: "F2", color: "#111111" });
+    page.textIn({ xIn: frame.x, yIn: frame.y + frame.h + CAPTION_GAP_IN, text: enlargedCaption(sheet, plan, (document as { readonly printPaper?: string }).printPaper === "ansiB" ? "half" : "arch-d"), sizePt: CAPTION_PT, font: "F2", color: "#111111" });
   }
 }

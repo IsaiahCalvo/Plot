@@ -11,6 +11,7 @@ import { drawingNumber, stampWord, TITLE_BLOCK_TEXT_FIELDS } from "../document/s
 import { REVISION_COLUMNS, STRIP_HEIGHT_IN, STRIP_WIDTH_IN, revisionFieldName } from "./title-block-layout.ts";
 import { ensureTitleBlockEditing } from "./title-block-fields.ts";
 import { jobNumberLine } from "../document/front-matter.ts";
+import { VIEWPORT_RADIUS_IN } from "../document/viewport-frame.ts";
 
 const EDC_LOGO_SRC = new URL("../assets/edc-logo.svg", import.meta.url).href;
 
@@ -101,7 +102,7 @@ export function titleStripHtml(input: { sheet: Sheet; document: PlotDocument }):
               </div>
               <div class="meta-cell">
                 <div class="lab">Drawing Scale</div>
-                <div class="val"${field("drawingScale", { readOnly: true })}${fit("drawingScale", titleBlockScaleLabel(sheet))}>${esc(titleBlockScaleLabel(sheet))}</div>
+                <div class="val"${field("drawingScale", { readOnly: true })}${fit("drawingScale", titleBlockScaleLabel(sheet, document.printPaper === "ansiB" ? "half" : "arch-d"))}>${esc(titleBlockScaleLabel(sheet, document.printPaper === "ansiB" ? "half" : "arch-d"))}</div>
               </div>
             </div>
           </div>
@@ -148,7 +149,7 @@ export function paperSvg(input: { sheet: Sheet; document: PlotDocument; focus: D
   return `
     <svg class="paper-svg" viewBox="0 0 ${paper.widthIn} ${paper.heightIn}" width="100%" height="100%" xmlns="http://www.w3.org/2000/svg" aria-label="Sheet ${esc(input.sheet.id)}">
       <rect x="0" y="0" width="${paper.widthIn}" height="${paper.heightIn}" fill="#fff"/>
-      <rect class="viewport-frame" x="${viewport.x}" y="${viewport.y}" width="${viewport.w}" height="${viewport.h}" rx="0.42" ry="0.42" fill="#fff" stroke="none"/>
+      <rect class="viewport-frame" x="${viewport.x}" y="${viewport.y}" width="${viewport.w}" height="${viewport.h}" rx="${VIEWPORT_RADIUS_IN}" ry="${VIEWPORT_RADIUS_IN}" fill="#fff" stroke="none"/>
       ${emptyLabel}
     </svg>`;
 }

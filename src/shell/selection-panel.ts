@@ -999,10 +999,10 @@ function sheetSettingsBody(document: PlotDocument, sheet: Sheet | null): string 
     ], "Symbol ink on the PDF"))}
     <p class="pp-note">EDC color reads best on an aerial. For a black-and-white plan, pick Line, and Black ink for the PDF.</p>
     ${row("Paper", selectBox(`data-pp-paper ${canEdit() ? "" : "disabled"}`, [
-      { value: "archD", label: "Arch D (36 x 24)", on: document.printPaper !== "ansiB" },
       { value: "ansiB", label: "11x17", on: document.printPaper === "ansiB" },
+      { value: "archD", label: "Arch D (11x17 scaled up)", on: document.printPaper !== "ansiB" },
     ], "Paper size for the whole set"))}
-    <p class="pp-note">One size for the whole set. On 11x17 each Sheet shrinks to fit, so a printed scale no longer measures true.</p>`;
+    <p class="pp-note">One size for the whole set. Sheets are laid out on 11x17. Arch D prints them larger, and the title block gives each plan's true scale on Arch D.</p>`;
   const project = section("project", "Project", projectRows + addFrontHtml(document));
   if (!sheet) {
     return `${project}<p class="pp-empty">Open a Sheet to see its settings.</p>`;

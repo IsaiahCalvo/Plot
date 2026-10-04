@@ -48,7 +48,7 @@ describe("the front Sheets", () => {
       ["A2", "legend", "Legend"],
       ["A3", "drawingList", "Drawing List"],
     ]);
-    expect(sheetsOf(doc, "A").map(titleBlockScaleLabel)).toEqual(["None", "None", "None"]);
+    expect(sheetsOf(doc, "A").map((sheet) => titleBlockScaleLabel(sheet))).toEqual(["None", "None", "None"]);
     // Asking again adds nothing.
     expect(sheetsOf(act(doc, { type: "createFrontSheets" }), "A")).toHaveLength(3);
   });

@@ -431,7 +431,7 @@ export type PlotDocument = {
    * aerials (Isaiah, 2026-10-02; plan-symbols.ts). The PDF follows it.
    */
   readonly lineSymbols?: true;
-  /** The set's one paper size (Isaiah, 2026-10-02): 11x17 for the whole set. Missing: Arch D. */
+  /** The set's one paper size (Isaiah, 2026-10-02): 11x17 for the whole set. Missing: Arch D, the 11x17 page scaled up (2026-10-04). A new Project carries 11x17. */
   readonly printPaper?: "ansiB";
   /** Highest tag number ever given per Series and floor (tag-counters.ts). Missing is seeded from the Devices. */
   readonly tagCounters?: TagCounters;
@@ -717,6 +717,7 @@ export function createProject(input: { name: string; now?: Date }): PlotDocument
     cableTypes: defaultCableTypes(),
     typicals: [],
     tagStyle: "auto",
+    printPaper: "ansiB",
   };
 }
 
