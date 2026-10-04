@@ -7,6 +7,8 @@ import { newProjectDocument } from "../src/document/new-project.ts";
 import { drawingListItems, planList, RFI_ROWS } from "../src/document/front-layout-list.ts";
 import { cableSchedule } from "../src/document/set-schedules/cable.ts";
 import { act } from "./wall-fields-job.ts";
+import { detailColumns, detailItems } from "../src/document/detail-layout.ts";
+import { builtinTypicalsLibrary } from "../src/document/typicals-builtin.ts";
 import type { Sheet } from "../src/document/sheet.ts";
 
 /** UI and print audit, round 3 (docs/ui/audit-ui/ROUND-3.md): one test per fix. */
@@ -98,6 +100,18 @@ describe("the Cable Schedule", () => {
     const align = Object.fromEntries(table.columns.map((column) => [column.header, column.align ?? "left"]));
     expect([align["Cable Tag"], align["Cable"], align["From"], align["To"], align["Typical"], align["Sheet"]]).toEqual(["center", "center", "center", "center", "center", "center"]);
     expect([align["Cable Type"], align["Terminations"]]).toEqual(["left", "left"]);
+  });
+});
+
+describe("L01 with A1, A5 and A9", () => {
+  it("prints every detail at one scale, even when a tall one sets it", () => {
+    const library = builtinTypicalsLibrary();
+    const byCode = (code: string) => library.typicals.find((t) => `${t.family}${t.number}` === code)!;
+    const typicals = ["A1", "A5", "A9"].map(byCode);
+    expect(detailColumns({ typicals, columns: 3, w: 32.5, h: 22.9 }).scale).not.toBeNull();
+    const items = detailItems({ typicals, cableTypes: [], columns: 3, w: 32.5, h: 22.9 });
+    const scales = new Set(items.flatMap((item) => (item.kind === "generated" ? [item.scale.toFixed(4)] : [])));
+    expect(scales.size).toBe(1);
   });
 });
 

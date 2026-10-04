@@ -148,7 +148,9 @@ export function detailColumns(input: {
   if (Math.max(...owns) / Math.min(...owns) < SCALE_SPREAD) return equal;
   const widths = sure.reduce((sum, fit) => sum + fit.box.w, 0);
   const scale = Math.min((input.w - PAD_IN * 2 * count) / widths, ...sure.map((fit) => fit.tall / fit.box.h), MAX_DETAIL_SCALE);
-  if (scale <= Math.min(...owns) * 1.001) return equal;
+  // The shared scale is the smallest column's own (a tall detail sets it): equal columns hold every
+  // drawing at it, so the Sheet still prints one scale. L01 printed 11.3, 10.6 and 9.1 pt words (UI audit 3).
+  if (scale <= Math.min(...owns) * 1.001) return { edges: equal.edges, scale: Math.min(...owns) };
   // The paper left over goes to every column alike, so the drawings keep their gaps.
   const spare = (input.w - sure.reduce((sum, fit) => sum + fit.box.w * scale + PAD_IN * 2, 0)) / count;
   let x = 0;
