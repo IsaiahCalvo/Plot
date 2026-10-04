@@ -1,4 +1,5 @@
 import { textWidth, wrap, type Prim } from "../typical-gen/geometry.ts";
+import { SCHEDULE_TABLE_TOP_IN, SCHEDULE_TITLE_BASELINE_IN, SCHEDULE_TITLE_PT } from "../schedule-title.ts";
 
 /**
  * Small drawing helpers for the panel sheets, in sheet inches (y down). Line
@@ -93,13 +94,17 @@ export function columnWidths(table: Table, width?: number): number[] {
 
 /** Height a table takes: title, a three-line header and rows. */
 export function tableHeight(rows: number, foot = false): number {
-  return 0.22 + HEAD_LINE_IN * 3 + 0.06 + ROW_IN * rows + (foot ? 0.3 : 0);
+  return TABLE_TITLE_STRIP_IN + HEAD_LINE_IN * 3 + 0.06 + ROW_IN * rows + (foot ? 0.3 : 0);
 }
 
-/** A ruled table with a bold title over it, uniform 0.75 pt rules as Schneider's; returns the y under it. */
+/** A table's title baseline under its `y`, and the strip the title takes before the header row. */
+export const TABLE_TITLE_BASELINE_IN = 0.14;
+const TABLE_TITLE_STRIP_IN = TABLE_TITLE_BASELINE_IN + (SCHEDULE_TABLE_TOP_IN - SCHEDULE_TITLE_BASELINE_IN);
+
+/** A ruled table with a bold title over it at every schedule's title size (schedule-title.ts), uniform 0.75 pt rules as Schneider's; returns the y under it. */
 export function drawTable(ink: Ink, x: number, y: number, table: Table, widths: readonly number[]): number {
-  ink.text(x, y + 0.14, table.title, PT.body, { bold: true });
-  const start = y + 0.22;
+  ink.text(x, y + TABLE_TITLE_BASELINE_IN, table.title, SCHEDULE_TITLE_PT, { bold: true });
+  const start = y + TABLE_TITLE_STRIP_IN;
   let top = start;
   const total = widths.reduce((s, w) => s + w, 0);
   const heads = table.head.map((h, i) => headLines(h, widths[i] ?? 1));
