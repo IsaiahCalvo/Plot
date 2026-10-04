@@ -1,4 +1,3 @@
-import { doorRoleOf } from "../document/door-schedule.ts";
 import {
   type OpenScheduleKind,
   type PlotDocument,
@@ -6,7 +5,8 @@ import {
   type ScheduleKind,
 } from "../document/model.ts";
 import { isOpenScheduleKind, isReadOnlyScheduleKind, scheduleRowsOf, scheduleTitle, type ReadOnlyScheduleKind } from "../document/schedule.ts";
-import { SET_SCHEDULE_INFO, rowCount, setScheduleOf } from "../document/set-schedules/index.ts";
+import { SET_SCHEDULE_INFO } from "../document/set-schedules/index.ts";
+import { TABLE_SPECS, tableData, tableSpec } from "../document/tables/index.ts";
 import { printedKindOf, printedOnSheets, syncViewOf } from "./schedule-sync.ts";
 import { isPatchingField, isPatchingSheet, patchingRowsOf, PATCHING_FIELD_LABEL } from "../document/patching.ts";
 import { plainLoadWords } from "../shell/load-failure.ts";
@@ -143,7 +143,7 @@ function syncLineHtml(sync: SyncView): string {
  */
 export function renderSchedulesListHtml(input: { document: PlotDocument; open: OpenScheduleKind | null }): string {
   const subs = cardSubs(input.document);
-  const cards: readonly { kind: OpenScheduleKind; title: string; sub: string }[] = CARD_KINDS.map((kind) => ({ kind, title: CARD_TITLES[kind], sub: subs[kind] }));
+  const cards: readonly { kind: OpenScheduleKind; title: string; sub: string }[] = TABLE_SPECS.map((spec) => ({ kind: spec.id, title: spec.short ?? spec.title, sub: subs[spec.id] }));
   return `
     <div class="sc-list" data-schedule-list>
       ${cards
@@ -166,22 +166,8 @@ export function renderSchedulesListHtml(input: { document: PlotDocument; open: O
  */
 let subsCache: { key: readonly unknown[]; subs: CardSubs } | null = null;
 
-export const CARD_KINDS = ["camera", "door", "patching", "access", "cable", "av", "bom", "lens", "zones", "amps", "stations", "clocks"] as const satisfies readonly OpenScheduleKind[];
-
-export const CARD_TITLES: { readonly [Kind in OpenScheduleKind]: string } = {
-  camera: "Camera Schedule",
-  door: "Door Schedule",
-  patching: "Patching Schedule",
-  access: "Access Control Point Schedule",
-  cable: "Cable Schedule",
-  av: "AV and Paging Schedule",
-  bom: "Device Count and BOM",
-  clocks: "Clock Schedule",
-  stations: "Station Schedule",
-  amps: "Amplifier Schedule",
-  zones: "Paging Zone Schedule",
-  lens: "LENS Device Schedule",
-};
+/** One card per table spec, in the specs' order (tables/index.ts): 14 on a full job. */
+export const CARD_KINDS: readonly OpenScheduleKind[] = TABLE_SPECS.map((spec) => spec.id);
 
 type CardSubs = { readonly [Kind in OpenScheduleKind]: string };
 
@@ -200,21 +186,7 @@ function subsKey(document: PlotDocument): readonly unknown[] {
 }
 
 function countSubs(document: PlotDocument): CardSubs {
-  const subs: CardSubs = {
-    camera: plural(scheduleRowsOf(document, "camera").length, "camera"),
-    door: doorCount(document),
-    patching: plural(patchingRowsOf(document).length, "IP Device"),
-    // "Card readers" under the title, so beside the Wireless AP Block no one reads it as Wi-Fi.
-    access: `Card readers · ${plural(rowCount(setScheduleOf(document, "access")), "door")}`,
-    cable: plural(rowCount(setScheduleOf(document, "cable")), "cable"),
-    av: plural(rowCount(setScheduleOf(document, "av")), "device"),
-    bom: plural(document.devices.length, "Device"),
-    clocks: plural(setScheduleOf(document, "clocks").groups[0]?.rows.length ?? 0, "clock"),
-    stations: plural(rowCount(setScheduleOf(document, "stations")), "station"),
-    amps: plural(rowCount(setScheduleOf(document, "amps")), "channel"),
-    zones: plural(rowCount(setScheduleOf(document, "zones")), "zone"),
-    lens: plural(rowCount(setScheduleOf(document, "lens")), "device"),
-  };
+  const subs = Object.fromEntries(TABLE_SPECS.map((spec) => [spec.id, spec.count(document)])) as CardSubs;
   cardSync = Object.fromEntries(CARD_KINDS.map((kind) => [kind, syncViewOf(document, kind)]));
   subsCache = { key: subsKey(document), subs };
   return subs;
@@ -263,21 +235,6 @@ function cardSubs(document: PlotDocument): CardSubs {
   return subsCache.subs;
 }
 
-/** "2 doors", and the reader or contact on no door after it, so the card never counts hardware as doors. */
-function doorCount(document: PlotDocument): string {
-  const rows = scheduleRowsOf(document, "door");
-  // A row that names hardware is a door too: a Door Block's, or one Plot made
-  // from hardware that sits together or by an Opening (critique 4, finding 7).
-  const doors = rows.filter((row) => row.reader || row.contact || row.rex || doorRoleOf(document.stencil, document.devices.find((device) => device.id === row.deviceId)!) === "door").length;
-  const loose = rows.length - doors;
-  if (loose === 0) return plural(doors, "door");
-  return doors === 0 ? `${loose} not on a door` : `${plural(doors, "door")} · ${loose} not on a door`;
-}
-
-function plural(count: number, word: string): string {
-  return `${count} ${word}${count === 1 ? "" : "s"}`;
-}
-
 export function renderScheduleNavHtml(input: { scheduleView: OpenScheduleKind | null }): string {
   return `
     <div class="schedule-nav" data-schedule-nav>
@@ -294,7 +251,9 @@ export function renderScheduleNavHtml(input: { scheduleView: OpenScheduleKind | 
  */
 function gridSlotHtml(input: { kind: OpenScheduleKind; empty: string; rows: number }): string {
   const doors = input.kind === "door" ? " Plot makes one door from a Door Block, readers, contacts and REX that sit within 3 ft of each other or of a drawn door. A lone reader and contact within 6 ft also make one door (a pair of doors)." : "";
-  const hint = input.kind === "bom"
+  const hint = input.kind === "enclosure" || input.kind === "board"
+    ? `<p class="sc-grid-hint" data-schedule-hint>Plot fills this table from your closets, panels and doors. To change a cell, change those; hover a cell to see where it comes from. Pick a row to find its panel on the plan.</p>`
+    : input.kind === "bom"
     ? `<p class="sc-grid-hint" data-schedule-hint>Plot counts this table from the plan, the Typicals and the cables. To change a count, change those. Pick a row to find its Devices on the plan.</p>`
     : isReadOnlyScheduleKind(input.kind)
     ? `<p class="sc-grid-hint" data-schedule-hint>Plot fills this table from the plan, the Typicals and the cables. Type in a white cell to change that Device; gray cells follow the plan. Ctrl+Z takes an edit back. Pick a row to find its Device on the plan.</p>`
@@ -354,6 +313,10 @@ function renderPatchingScheduleHtml(input: {
 
 /** The card's Sheets button: build the printed schedule, or go to it once it is in the set. */
 function putOnSheets(document: PlotDocument, kind: OpenScheduleKind): { attr: string; label: string; title: string } {
+  if (kind === "enclosure" || kind === "board") {
+    const letter = tableSpec(kind).section;
+    return { attr: "data-put-schedule-sheets", label: "Go to Sheets", title: `Open the ${letter} Sheets, where this schedule prints. It updates with every edit.` };
+  }
   const printed = printedKindOf(kind);
   const letter = printed ? SET_SCHEDULE_INFO[printed].section : "";
   return printedOnSheets(document, kind)
@@ -368,27 +331,15 @@ function putOnSheets(document: PlotDocument, kind: OpenScheduleKind): { attr: st
  * it back through the model; the rest follow the plan.
  */
 function renderReadOnlyScheduleHtml(input: { document: PlotDocument; kind: ReadOnlyScheduleKind }): string {
-  const info = SET_SCHEDULE_INFO[input.kind];
-  const count = rowCount(setScheduleOf(input.document, input.kind));
-  const empty = `<p class="empty-note" data-schedule-empty>${READ_ONLY_EMPTY[input.kind]}</p>`;
+  const spec = tableSpec(input.kind);
+  const count = tableData(input.document, input.kind).rows.length;
+  const empty = `<p class="empty-note" data-schedule-empty>${escapeAttr(spec.empty)}</p>`;
   return `
     <section class="schedule schedule-card is-read-only" data-schedule="${input.kind}" aria-labelledby="schedule-card-title">
-      ${scheduleHeadHtml({ title: info.title, count, unit: info.unit, extra: [], readOnly: true, place: putOnSheets(input.document, input.kind), sync: syncViewOf(input.document, input.kind) })}
+      ${scheduleHeadHtml({ title: spec.title, count, unit: spec.unit, extra: [], readOnly: true, place: putOnSheets(input.document, input.kind), sync: syncViewOf(input.document, input.kind) })}
       ${gridSlotHtml({ kind: input.kind, empty, rows: count })}
     </section>`;
 }
-
-const READ_ONLY_EMPTY: { readonly [Kind in ReadOnlyScheduleKind]: string } = {
-  access: "No doors yet. Drop a door, reader or contact on the plan.",
-  cable: "No cables yet. Give a Device a Typical or a cable in its bubble.",
-  av: "No AV, paging or intercom Devices yet. Give a Device a paging or intercom Typical.",
-  bom: "No Devices yet. Drag a Block onto the Sheet.",
-  clocks: "No clocks yet. Drag a clock Block onto the Sheet.",
-  stations: "No classroom stations yet. Give a speaker Type V14.",
-  amps: "No amplifiers yet. Drag an AMP Block onto the Sheet.",
-  zones: "No paging zones yet. Type a Zone on a speaker.",
-  lens: "No LENS Devices yet. Drag a LENS Block onto the Sheet.",
-};
 
 export function renderScheduleHtml(input: {
   document: PlotDocument;

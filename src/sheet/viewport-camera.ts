@@ -13,11 +13,22 @@ export const VP_ZOOM_STEP = 1.09;
 
 export const IDENTITY_VIEWPORT_CAM: ViewportCam = { zoom: 1, xIn: 0, yIn: 0 };
 
+/**
+ * The zoom the live view starts at: 1 for the main view, its own zoom for an
+ * added view (docs/ui/viewports/DESIGN.md), so a view at four times the plan
+ * zooms in and out by the same steps as the main one.
+ */
+let zoomBase = 1;
+
+export function setViewportZoomBase(base: number): void {
+  zoomBase = Number.isFinite(base) && base > 0 ? base : 1;
+}
+
 export function clampViewportZoom(zoom: number): number {
   if (!Number.isFinite(zoom)) {
-    return 1;
+    return zoomBase;
   }
-  return Math.min(VP_MAX_ZOOM, Math.max(VP_MIN_ZOOM, zoom));
+  return Math.min(VP_MAX_ZOOM * zoomBase, Math.max(VP_MIN_ZOOM * zoomBase, zoom));
 }
 
 export function viewportWorldTransform(cam: ViewportCam): string {

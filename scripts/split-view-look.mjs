@@ -7,6 +7,7 @@
 import { mkdirSync } from "node:fs";
 import path from "node:path";
 import { chromium } from "playwright";
+import { openSchedule } from "./lib/schedules-walk-kit.mjs";
 
 const [base, outDir] = process.argv.slice(2);
 if (!base || !outDir) throw new Error("Usage: node scripts/split-view-look.mjs <base url> <shots dir>");
@@ -212,6 +213,23 @@ await page.waitForTimeout(900);
 f = await facts();
 report("back at 1440 the split returns", f.split && f.panes.length === 2);
 await shot(page, "08-desktop-again");
+
+// 11. The schedule strip runs under the whole split, and moves into a pane.
+await openSchedule(page, "door");
+await page.waitForTimeout(700);
+const strip = await page.evaluate(() => {
+  const d = document.querySelector(".schedule-dock")?.getBoundingClientRect();
+  const h = document.querySelector("[data-split-host]")?.getBoundingClientRect();
+  return d && h ? { dock: [Math.round(d.left), Math.round(d.right), Math.round(d.top)], host: [Math.round(h.left), Math.round(h.right), Math.round(h.bottom)] } : null;
+});
+report("the strip spans every pane, under them", strip && Math.abs(strip.dock[0] - strip.host[0]) <= 2 && Math.abs(strip.dock[1] - strip.host[1]) <= 2 && strip.dock[2] >= strip.host[2] - 2, JSON.stringify(strip));
+await shot(page, "09-strip-under-split");
+await page.evaluate(() => document.querySelector("[data-schedule-to-pane]")?.click());
+await page.waitForTimeout(900);
+f = await facts();
+const stripGone = await page.evaluate(() => !document.querySelector(".schedule-dock"));
+report("Open in a pane moves the Door Schedule into a pane and closes the strip", stripGone && f.panes.some((p) => /Door Schedule/.test(p.words) && p.rows > 0), JSON.stringify(f.panes.map((p) => p.words)));
+await shot(page, "10-door-in-pane");
 
 const finish = async () => {
   report("no page errors", errors.length === 0, errors.slice(0, 3).join(" | "));

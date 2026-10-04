@@ -1,0 +1,172 @@
+import type { PlotAction, PlotDocument } from "../document/model.ts";
+import { applyEnlargedPlanAction, type EnlargedPlanOp } from "../document/enlarged-plan-actions.ts";
+import { allSheets, drawingNumber, type Sheet } from "../document/sheet.ts";
+import { isLayerHidden } from "../document/layers.ts";
+import { parseViewScale, sheetViewports, viewportRef, viewportScaleLabel, viewportTitle, viewShows, type PlotViewport } from "../document/viewports.ts";
+import { ArgsError, arg, bool, flag, flags, need, parsePairArg, type Args } from "./args.ts";
+import { findSheetRef } from "./refs.ts";
+import { read, write, type Command } from "./command-types.ts";
+
+/**
+ * Several viewports on one Sheet (docs/ui/viewports/DESIGN.md), named by the
+ * Sheet and their number: "B01/1" is the main view, "B01/2" the first view
+ * added. --crop and --center are Viewport inches, like Device spots; --at and
+ * --size are paper inches.
+ */
+
+const round = (n: number) => Math.round(n * 1000) / 1000;
+
+function describe(document: PlotDocument, sheet: Sheet, vp: PlotViewport) {
+  return {
+    viewport: viewportRef(sheet, vp),
+    id: vp.id,
+    sheet: drawingNumber(sheet.id),
+    kind: vp.kind,
+    title: viewportTitle(vp),
+    name: vp.title,
+    scale: viewportScaleLabel(vp),
+    zoom: round(vp.k),
+    at: [round(vp.frame.xIn), round(vp.frame.yIn)],
+    size: [round(vp.frame.widthIn), round(vp.frame.heightIn)],
+    center: [round(vp.center.xIn), round(vp.center.yIn)],
+    rotationDeg: vp.rotationDeg,
+    locked: vp.locked,
+    hiddenLayers: vp.hiddenLayerIds,
+    // The Devices it shows. Each is still one Device: schedules and counts read the job, not the views.
+    devices: document.devices
+      .filter((d) => d.placement.kind === "placed" && d.placement.sheetId === sheet.id && !isLayerHidden(sheet.layerStates, d.layerId) && !vp.hiddenLayerIds.includes(d.layerId) && viewShows(vp, d.placement))
+      .map((d) => d.name),
+  };
+}
+
+export function viewportList(document: PlotDocument, sheetId?: string) {
+  return allSheets(document)
+    .filter((sheet) => (sheetId ? sheet.id === sheetId : sheet.kind === "plan"))
+    .flatMap((sheet) => sheetViewports(sheet).map((vp) => describe(document, sheet, vp)));
+}
+
+/** "B01/2" (or a view's id) to its Sheet and view. */
+export function findViewportRef(document: PlotDocument, ref: string): { sheet: Sheet; vp: PlotViewport } {
+  const [sheetPart, numberPart] = ref.split("/");
+  for (const sheet of allSheets(document)) {
+    for (const vp of sheetViewports(sheet)) {
+      if (vp.id !== "main" && vp.id === ref) return { sheet, vp };
+    }
+  }
+  if (sheetPart && numberPart) {
+    const sheet = findSheetRef(document, sheetPart);
+    const vp = sheetViewports(sheet).find((item) => String(item.number) === numberPart.trim());
+    if (vp) return { sheet, vp };
+    throw new ArgsError(`${drawingNumber(sheet.id)} has no view ${numberPart}. It has: ${sheetViewports(sheet).map((item) => viewportRef(sheet, item)).join(", ")}.`);
+  }
+  throw new ArgsError(`Name a view like B01/2 (the Sheet, then its number), not "${ref}"`);
+}
+
+function quad(args: Args, name: string, hint: string): { x: number; y: number; w: number; h: number } {
+  const parts = need(args, name, hint).split(/[,\s]+/).filter(Boolean).map(Number);
+  if (parts.length !== 4 || parts.some((n) => !Number.isFinite(n))) throw new ArgsError(`--${name} takes four numbers, x,y,width,height, like 28,16,4,3`);
+  return { x: parts[0]!, y: parts[1]!, w: parts[2]!, h: parts[3]! };
+}
+
+function scaleArg(args: Args): number | undefined {
+  const text = flag(args, "scale");
+  if (text === undefined) return undefined;
+  const scale = parseViewScale(text);
+  if (!scale) throw new ArgsError(`--scale takes a scale like 1/4" or 1/4" = 1'-0", not "${text}"`);
+  return scale;
+}
+
+function action(sheet: Sheet, op: EnlargedPlanOp): PlotAction {
+  return { type: "enlargedPlan", sheetId: sheet.id, ...op } as PlotAction;
+}
+
+/** The ops `viewport set` asks for, in the order they apply: unlock first, lock last, so a locked view can be changed and locked again in one call. */
+function setOps(document: PlotDocument, args: Args, vp: PlotViewport): EnlargedPlanOp[] {
+  const id = vp.id;
+  const ops: EnlargedPlanOp[] = [];
+  if (bool(args, "unlock")) ops.push({ op: "lock", id, locked: false });
+  if (flag(args, "title") !== undefined) ops.push({ op: "rename", id, title: flag(args, "title")! });
+  const scale = scaleArg(args);
+  if (scale !== undefined) ops.push({ op: "scale", id, paperInPerWorldIn: scale });
+  if (flag(args, "at") !== undefined || flag(args, "size") !== undefined) {
+    const at = flag(args, "at") !== undefined ? parsePairArg(args, "at", "the frame's top left, paper inches") : { x: vp.frame.xIn, y: vp.frame.yIn };
+    const size = flag(args, "size") !== undefined ? parsePairArg(args, "size", "the frame's width and height, paper inches") : { x: vp.frame.widthIn, y: vp.frame.heightIn };
+    ops.push({ op: "frame", id, xIn: at.x, yIn: at.y, widthIn: size.x, heightIn: size.y });
+  }
+  if (flag(args, "center") !== undefined) {
+    const c = parsePairArg(args, "center", "the plan point at the view's middle, Viewport inches");
+    ops.push({ op: "center", id, centerXIn: c.x, centerYIn: c.y });
+  }
+  if (flag(args, "rotate") !== undefined) {
+    const deg = Number(flag(args, "rotate"));
+    if (!Number.isFinite(deg)) throw new ArgsError(`--rotate takes degrees, like 90, not "${flag(args, "rotate")}"`);
+    ops.push({ op: "rotate", id, rotationDeg: deg });
+  }
+  const hide = flags(args, "hide-layer");
+  const show = flags(args, "show-layer");
+  if (hide.length || show.length) {
+    const known = new Set((document.layers ?? []).map((layer) => layer.id));
+    for (const layer of [...hide, ...show]) if (!known.has(layer)) throw new ArgsError(`There is no layer "${layer}". This job has: ${[...known].join(", ")}.`);
+    const hidden = new Set(vp.hiddenLayerIds);
+    for (const layer of hide) hidden.add(layer);
+    for (const layer of show) hidden.delete(layer);
+    ops.push({ op: "layers", id, hiddenLayerIds: [...hidden] });
+  }
+  if (bool(args, "lock")) ops.push({ op: "lock", id, locked: true });
+  return ops;
+}
+
+export const VIEWPORT_COMMANDS: Command[] = [
+  {
+    name: "viewport list",
+    usage: "plot viewport list <job> [--sheet B01]",
+    summary: "Every view on the plan Sheets: B01/1 is the main view, B01/2 on are added views. Its title, scale, frame, middle, turn, lock, hidden layers and the Devices it shows.",
+    run: (ctx, args) => read(ctx, args, (doc) => viewportList(doc, flag(args, "sheet") ? findSheetRef(doc, flag(args, "sheet")!).id : undefined)),
+  },
+  {
+    name: "viewport add",
+    usage: `plot viewport add <job> --sheet B01 --crop x,y,w,h [--scale 1/4"] [--title "MDF (120)"] [--at x,y] [--size w,h] [--rotate 90]`,
+    summary: "Add a view of part of the plan: --crop is the part to show, in Viewport inches. It lands at the top right of the plan at 1/2\" = 1'-0\" (or the largest scale that fits) unless --scale, --at or --size say otherwise.",
+    run: (ctx, args) =>
+      write(ctx, args, (doc) => {
+        const sheet = findSheetRef(doc, need(args, "sheet", "the plan Sheet, like B01"));
+        if (sheet.kind !== "plan") throw new ArgsError(`${drawingNumber(sheet.id)} is not a plan Sheet. Views go on plan Sheets.`);
+        const crop = quad(args, "crop", "the part of the plan to show, x,y,width,height in Viewport inches");
+        const id = crypto.randomUUID();
+        const addOp: EnlargedPlanOp = { op: "add", id, title: flag(args, "title") ?? "", crop: { xIn: crop.x, yIn: crop.y, widthIn: crop.w, heightIn: crop.h }, ...(scaleArg(args) ? { paperInPerWorldIn: scaleArg(args)! } : {}) };
+        // The new view as the add makes it, so --at alone keeps the size the crop and scale give.
+        const made = applyEnlargedPlanAction(sheet, addOp);
+        const added = sheetViewports(made).find((item) => item.id === id)!;
+        const steps: PlotAction[] = [action(sheet, addOp)];
+        const more = setOps(doc, args, added).filter((op) => op.op === "frame" || op.op === "rotate");
+        return [...steps, ...more.map((op) => action(sheet, op))];
+      }, "Add a view"),
+  },
+  {
+    name: "viewport set",
+    usage: `plot viewport set <job> <B01/2> [--title ..] [--scale 1/4"] [--at x,y] [--size w,h] [--center x,y] [--rotate 90] [--lock|--unlock] [--hide-layer L,..] [--show-layer L,..]`,
+    summary: "Change an added view: its name, scale, frame on the paper, the plan point at its middle, its turn, its lock and the layers it hides. The main view (B01/1) keeps the template's frame and the plan's own scale.",
+    run: (ctx, args) =>
+      write(ctx, args, (doc) => {
+        const { sheet, vp } = findViewportRef(doc, arg(args, 1, "the view, like B01/2"));
+        if (vp.kind === "main") throw new ArgsError(`${viewportRef(sheet, vp)} is the main view. Its frame is the template's and its scale is the plan's own; change the plan's scale with calibrate, or add a view.`);
+        const ops = setOps(doc, args, vp);
+        if (ops.length === 0) throw new ArgsError("Say what to change: --title, --scale, --at, --size, --center, --rotate, --lock, --unlock, --hide-layer or --show-layer");
+        return ops.map((op) => action(sheet, op));
+      }, "Change a view"),
+  },
+  {
+    name: "viewport remove",
+    usage: "plot viewport remove <job> <B01/2...>",
+    summary: "Delete added views. Their Devices stay on the plan: a view only shows them.",
+    run: (ctx, args) =>
+      write(ctx, args, (doc) => {
+        const refs = args.positional.slice(1);
+        if (!refs.length) throw new ArgsError("Name at least one view, like B01/2");
+        const found = refs.map((ref) => findViewportRef(doc, ref));
+        const main = found.find((item) => item.vp.kind === "main");
+        if (main) throw new ArgsError(`${viewportRef(main.sheet, main.vp)} is the main view. You can remove an added view, not the main one.`);
+        return found.map(({ sheet, vp }) => action(sheet, { op: "delete", id: vp.id }));
+      }, "Delete a view"),
+  },
+];

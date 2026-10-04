@@ -4,7 +4,8 @@ import type { OpenScheduleKind, PickItem, PlotDocument } from "../document/model
 import { drawingNumber, findSheet } from "../document/sheet.ts";
 import { SheetPane, type PaperBox } from "../sheet/split-pane.ts";
 import { mountPaneGrid, type GridHandlers, type PaneGrid } from "../sheet/schedule-grid.ts";
-import { CARD_KINDS, CARD_TITLES } from "../sheet/schedule-ui.ts";
+import { CARD_KINDS } from "../sheet/schedule-ui.ts";
+import { tableSpec } from "../document/tables/index.ts";
 import { openMenuAt } from "../sheet/context-menu-bind.ts";
 import type { Row } from "../sheet/context-menu.ts";
 import { icon, type IconName } from "./icons.ts";
@@ -332,7 +333,7 @@ function sheetWords(document: PlotDocument, sheetId: string): string {
 
 export function contentWords(document: PlotDocument, content: PaneContent): string {
   if (content.kind === "sheet") return sheetWords(document, content.sheetId);
-  if (content.kind === "table") return CARD_TITLES[content.table];
+  if (content.kind === "table") return tableSpec(content.table).title;
   return "Pick a Sheet or a table";
 }
 
@@ -557,7 +558,7 @@ function pickerRows(index: number): Row[] {
   const document = host?.document();
   if (!document) return [];
   const put = (content: PaneContent) => () => setLayout(withPaneContent(layout, index, content));
-  const tables: Row[] = CARD_KINDS.map((kind) => ({ kind: "item", id: `split-table-${kind}`, label: CARD_TITLES[kind], icon: "table", run: put({ kind: "table", table: kind }) }));
+  const tables: Row[] = CARD_KINDS.map((kind) => ({ kind: "item", id: `split-table-${kind}`, label: tableSpec(kind).title, icon: "table", run: put({ kind: "table", table: kind }) }));
   const rows: Row[] = [{ kind: "sub", id: "split-tables", label: "Tables", rows: tables }, { kind: "rule" }];
   document.sections.forEach((section, at) => {
     if (at > 0 && section.sheets.length > 0) rows.push({ kind: "rule" });
