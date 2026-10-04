@@ -110,7 +110,11 @@ export const TYPICAL_COMMANDS: Command[] = [
         const library = shownLibrary(ctx.root);
         const source = library.typicals.find((t) => t.id === from || t.library?.id === from || typicalCode(t).toUpperCase() === from.toUpperCase());
         if (!source) throw new Error(`The library has no Typical "${from}". It has: ${library.typicals.map(typicalCode).join(", ")}`);
-        return write(ctx, args, [{ type: "copyLibraryTypical", typical: source, cableTypes: library.cableTypes }]);
+        return write(ctx, args, (doc) => {
+          const have = doc.typicals.find((t) => libraryIdOf(t) === libraryIdOf(source));
+          if (have) throw new Error(`This job has library Typical ${typicalCode(source)} already, as ${typicalCode(have)}. Edit ${typicalCode(have)} instead.`);
+          return [{ type: "copyLibraryTypical", typical: source, cableTypes: library.cableTypes }];
+        });
       }
       const kind = need(args, "kind", `one of ${TYPICAL_KINDS.join(", ")}`);
       if (!isTypicalKind(kind)) throw new Error(`A Typical kind is one of ${TYPICAL_KINDS.join(", ")}`);

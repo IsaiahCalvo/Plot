@@ -6,7 +6,8 @@ import { classifyUnderlay, encodeUnderlayBytes, type PlaceUnderlayInput } from "
 import { viewportBoxInches } from "../document/sheet.ts";
 import { arg, ArgsError, bool, flag, need, num, parsePairArg, type Args } from "./args.ts";
 import { findSheetRef } from "./refs.ts";
-import { write, type Command } from "./command-types.ts";
+import { write, type Command, type Ctx } from "./command-types.ts";
+import { applyAction, type PlotAction, type PlotDocument } from "../document/model.ts";
 import { planView } from "./describe.ts";
 import { openJob } from "./session.ts";
 
@@ -102,7 +103,7 @@ export const PLAN_COMMANDS: Command[] = [
       const seen = await inspectFile(file, page);
       const native = scaleArg(args, "printed") ?? seen.printed;
       const wanted = scaleArg(args, "scale");
-      const result = write(ctx, args, (doc) => {
+      const steps = (doc: PlotDocument): PlotAction[] => {
         const sheet = findSheetRef(doc, arg(args, 1, "the Sheet, like B01"));
         if (sheet.kind !== "plan") throw new ArgsError(`${arg(args, 1, "")} is not a plan Sheet. A floor plan goes on a Section B Sheet.`);
         let input = seen.input;
@@ -117,9 +118,14 @@ export const PLAN_COMMANDS: Command[] = [
           }
         }
         return [{ type: "placeUnderlay", sheetId: sheet.id, ...input }];
-      }, `Place floor plan ${seen.input.fileName}`);
-      const job = findSheetRefAfter(ctx.root, args);
-      return { ...result, printed: native === null ? null : formatDrawingScale(native), plan: job };
+      };
+      const before = planView(findSheetRef(openJob(ctx.root, arg(args, 0, "the job")).document, arg(args, 1, "the Sheet, like B01")));
+      const result = write(ctx, args, steps, `Place floor plan ${seen.input.fileName}`);
+      const job = planAfter(ctx, args, steps);
+      // The desk asks about the scale when the new page is another size; here the reply says it is gone (bughunt 10).
+      const lost = before?.drawingScale && job && !job.drawingScale;
+      const note = lost ? `The new plan is another size, so ${drawingNumberOf(arg(args, 1, ""))} has no Drawing Scale now. Set one with plot sheet scale.` : undefined;
+      return { ...result, printed: native === null ? null : formatDrawingScale(native), plan: job, ...(note ? { note } : {}) };
     },
   },
   {
@@ -137,15 +143,29 @@ export const PLAN_COMMANDS: Command[] = [
       }
       const pages = flag(args, "pages") ?? "this";
       if (pages !== "this" && pages !== "all") throw new ArgsError("--pages takes this or all.");
-      const result = write(ctx, args, (doc) => {
+      const steps = (doc: PlotDocument): PlotAction[] => {
         const sheet = findSheetRef(doc, arg(args, 1, "the Sheet, like B01"));
         if (!sheet.viewport.underlay) throw new ArgsError(`${arg(args, 1, "")} has no floor plan. Place one first: plot sheet plan.`);
         return [{ type: "calibrateDrawingScale", sheetId: sheet.id, a: { xIn: a.x, yIn: a.y }, b: { xIn: b.x, yIn: b.y }, length, apply: { kind: pages === "all" ? "allPages" : "thisPage" }, ...(snap !== undefined ? { snapTo: snap } : {}) }];
-      }, "Set Drawing Scale");
-      return { ...result, plan: findSheetRefAfter(ctx.root, args) };
+      };
+      const result = write(ctx, args, steps, "Set Drawing Scale");
+      return { ...result, plan: planAfter(ctx, args, steps) };
     },
   },
 ];
+
+/** "B01" as typed, upper case, for the reply's words. */
+function drawingNumberOf(ref: string): string {
+  return ref.trim().toUpperCase();
+}
+
+/** The plan after the step: read back from disk, or on a dry run (which writes nothing) worked out from the steps. */
+function planAfter(ctx: Ctx, args: Args, steps: (doc: PlotDocument) => PlotAction[]) {
+  if (!bool(args, "dry-run")) return findSheetRefAfter(ctx.root, args);
+  const job = openJob(ctx.root, arg(args, 0, "the job"));
+  const next = steps(job.document).reduce((document, action) => applyAction({ document, action }), job.document);
+  return planView(findSheetRef(next, arg(args, 1, "the Sheet")));
+}
 
 /** The Sheet's plan box read back after the write (planOf in describe.ts). */
 function findSheetRefAfter(root: string, args: Args) {

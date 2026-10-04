@@ -81,7 +81,7 @@ export const PATHWAY_COMMANDS: Command[] = [
   {
     name: "pathway add",
     usage: `plot pathway add <job> --sheet B01 --kind ${KINDS} --points "1,1 5,1 5,4" [--size 3/4"] [--to IDF-1] [--spacing 4] [--devices C-1-01,C-1-02]`,
-    summary: "Draw a pathway on a plan Sheet. Devices the route passes join it; --devices adds others.",
+    summary: "Draw a pathway on a plan Sheet. A home run's last point is its closet end: cable lengths run from each Device to it, so list the points from the far end to the closet. Devices the route passes join it; --devices adds others.",
     run: (ctx, args) =>
       write(ctx, args, (doc) => {
         const sheet = findSheetRef(doc, need(args, "sheet", "the plan Sheet, like B01"));

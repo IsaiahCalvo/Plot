@@ -1,4 +1,5 @@
 import type { Sheet } from "./sheet.ts";
+import { decimalFractions } from "./dimension-format.ts";
 import type { ScaleUv, Underlay, UnderlayKind, UnderlayPageScale, UnderlayPlacement, UnderlaySource } from "./underlay.ts";
 
 export type { ScaleUv, UnderlayPageScale } from "./underlay.ts";
@@ -127,7 +128,8 @@ export function paperDistanceFromUv(a: ScaleUv, b: ScaleUv, placement: UnderlayP
 }
 
 export function parseWorldInches(raw: string): number {
-  const text = raw.trim().toLowerCase();
+  // A tape's fractions (10'-6 1/2", 26'-3/8") read as decimals first (bughunt 10): Set Scale refused them.
+  const text = decimalFractions(raw.trim()).toLowerCase();
   if (text.length === 0) {
     throw new Error("Type a real-world length");
   }
@@ -192,8 +194,8 @@ function formatFeetInches(totalInches: number): string {
   const gcd = (left: number, right: number): number => (right === 0 ? left : gcd(right, left % right));
   const divisor = gcd(frac, 8);
   const fraction = `${frac / divisor}/${8 / divisor}`;
-  const mixed = whole === 0 ? fraction : `${whole} ${fraction}`;
-  return `${shownFeet}'-${mixed}"`;
+  // 26'-0 3/8", as a tape and formatFeetInchesFraction say it: "26'-3/8"" read as 26 feet less 3/8 in (bughunt 10).
+  return `${shownFeet}'-${whole} ${fraction}"`;
 }
 
 export function formatDrawingScale(paperInPerWorldIn: number): string {

@@ -101,11 +101,11 @@ export function applyFrontAction<S extends Section>(document: Host & { readonly 
       const record = action.issue;
       const number = record.number.trim();
       if (!number) throw new FrontActionError("Type a revision number for this issue");
-      if ((document.issues ?? []).some((issue) => issue.number === number)) throw new FrontActionError(`Revision ${number} is already in the Drawing List. Use ${nextIssueNumber(document)}`);
+      if ((document.issues ?? []).some((issue) => issue.number === number)) throw new FrontActionError(`Revision ${number} is already in the Drawing List. Use ${nextIssueNumber(document)}.`);
       const set = authoredSheets(document).map((sheet) => sheet.id);
       const sheetIds = record.sheetIds ? set.filter((id) => record.sheetIds!.includes(id)) : set;
       if (sheetIds.length === 0) throw new FrontActionError("Pick at least one Sheet for this issue");
-      const issue: SetIssue = { id: action.id ?? `issue-${number}-${now.getTime()}`, number, date: record.date.trim() || revisionDate(now), description: record.description.trim(), basis: record.basis.trim(), by: record.by.trim(), sheetIds };
+      const issue: SetIssue = { id: action.id ?? `issue-${number}-${now.getTime()}`, number, date: record.date.trim() || revisionDate(now), description: record.description.trim() || blankIssueWords(document, number), basis: record.basis.trim(), by: record.by.trim(), sheetIds };
       // Revisions belong to the whole set (decision 4): every Sheet's title block gets the row.
       const row: RevisionRow = { number, date: issue.date, description: issue.description, by: issue.by };
       const ids = new Set(set);
@@ -113,6 +113,11 @@ export function applyFrontAction<S extends Section>(document: Host & { readonly 
       return { issues: [...(document.issues ?? []), issue], front: { ...front, basisLine: issue.basis }, sections };
     }
   }
+}
+
+/** A blank description takes the words the desk's Issue box starts with (bughunt 10): never an empty row on every Sheet. */
+function blankIssueWords(document: Pick<FrontHost, "issues">, number: string): string {
+  return (document.issues ?? []).length === 0 ? "Submittal" : `Revision ${number}`;
 }
 
 /** True when the revision rows hold nothing at all, as on a new Sheet. */
