@@ -19,7 +19,7 @@ export type IconName =
   | EditIconName
   | "opening" | "zone" | "divider" | "matchline" | "flip" | "renumber" | "history" | "list" | "typical" | "route" | "network"
   | "bookmarkPlus" | "pencil" | "arrowUp" | "arrowDown" | "map"
-  | "splitColumns" | "splitRows" | "splitQuad";
+  | "splitColumns" | "splitRows" | "splitQuad" | "wholeSet" | "layoutGrid";
 
 const SYMBOLS: Readonly<Record<IconName, string>> = {
   plot: `<rect x="3" y="3" width="18" height="18" rx="1"/><path d="M3 15h9V3"/>`,
@@ -117,6 +117,9 @@ const SYMBOLS: Readonly<Record<IconName, string>> = {
   arrowUp: `<path d="m5 12 7-7 7 7"/><path d="M12 19V5"/>`,
   arrowDown: `<path d="M12 5v14"/><path d="m19 12-7 7-7-7"/>`,
   // Lucide columns-2, rows-2 and grid-2x2: the split view (docs/ui/split-view/DESIGN.md).
+  // Lucide gallery-vertical-end and layout-grid, for the whole set view.
+  wholeSet: `<path d="M7 2h10"/><path d="M5 6h14"/><rect width="18" height="12" x="3" y="10" rx="2"/>`,
+  layoutGrid: `<rect width="7" height="7" x="3" y="3" rx="1"/><rect width="7" height="7" x="14" y="3" rx="1"/><rect width="7" height="7" x="14" y="14" rx="1"/><rect width="7" height="7" x="3" y="14" rx="1"/>`,
   splitColumns: `<rect width="18" height="18" x="3" y="3" rx="2"/><path d="M12 3v18"/>`,
   splitRows: `<rect width="18" height="18" x="3" y="3" rx="2"/><path d="M3 12h18"/>`,
   splitQuad: `<rect width="18" height="18" x="3" y="3" rx="2"/><path d="M3 12h18"/><path d="M12 3v18"/>`,
