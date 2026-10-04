@@ -2173,7 +2173,8 @@ export function bindDesk(input: {
   // The Layers list is a paint slot; a patch that swaps it binds its rows again.
   onSlotPatched("layers-list", (root) => bindLayersPanel({ ...layersInput, root }), { desk: true });
 
-  focusDeskForKeys(desk);
+  // A cell or control in a split view pane keeps the keys (docs/ui/split-view/DESIGN.md).
+  if (!document.activeElement?.closest(".split-host")) focusDeskForKeys(desk);
 }
 
 type PinchPoints = ReadonlyMap<number, { x: number; y: number }>;

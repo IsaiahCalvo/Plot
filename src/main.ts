@@ -908,7 +908,7 @@ function patchPaint(app: HTMLElement, paint: SplitPaint): boolean {
   // answering) used to pull him off a Sheet tab or the rail mid Tab walk.
   const active = document.activeElement;
   const heldByKeys = active instanceof HTMLElement && active !== document.body && active.matches(":focus-visible");
-  if (!active || active === document.body || !(heldByKeys || isTextEntryTarget(active) || active.closest(".dialog, .popover, .schedule-dock, .command-line, [data-desk], [data-rev-section]"))) {
+  if (!active || active === document.body || !(heldByKeys || isTextEntryTarget(active) || active.closest(".dialog, .popover, .schedule-dock, .split-host, .command-line, [data-desk], [data-rev-section]"))) {
     focusDeskForKeys(app.querySelector<HTMLElement>("[data-desk]"));
   }
   return true;
