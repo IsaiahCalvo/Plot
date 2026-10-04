@@ -135,6 +135,7 @@ import {
   type ScheduleClashPrompt,
 } from "./sheet/schedule-ui.ts";
 import { mountScheduleGrid, refreshScheduleGrid, stashScheduleGrid, type GridHandlers } from "./sheet/schedule-grid.ts";
+import { scheduleDockEdgeHtml } from "./sheet/schedule-dock.ts";
 import { openImportReview, reviewBlockOptions } from "./sheet/import-review.ts";
 import { installFind } from "./sheet/find-ui.ts";
 import type { FindHit } from "./sheet/find-search.ts";
@@ -996,7 +997,7 @@ function appHtml(): string {
   const printDialog = state.printPrompt ? renderPrintDialogHtml(state.printPrompt, state.busy) : "";
   const scheduleDock =
     state.document?.scheduleView
-      ? `<aside class="schedule-dock">${renderScheduleHtml({
+      ? `<aside class="schedule-dock">${scheduleDockEdgeHtml()}${renderScheduleHtml({
           document: state.document,
           kind: state.document.scheduleView,
           selectedDeviceId: state.selectedDeviceId,
