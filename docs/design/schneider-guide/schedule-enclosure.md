@@ -1,0 +1,49 @@
+# Enclosure schedule (SEC-G01), and the rules every schedule shares
+
+One row per enclosure: where it is, its name and part number, its panel type and the H sheet that draws it. SE-011 p36. The first section below holds the rules all Schneider schedules share; the other schedule files point here.
+
+![Schneider SEC-G01 above Plot G01 at 11 x 17](img/schedule-enclosure.png)
+
+Measured on SE-011 p36 with `table.py` (rules from Excel's filled bars, spans for text and alignment), and cross-checked on p4, p41, p42, p56, p66, p68, p76, p90.
+
+## Rules every Schneider schedule shares [M, nine schedule pages]
+
+- **An Excel range pasted at the top left of the drawing area.** Table title in bold above the table's left edge (y 19 to 27), table from y 29 to 36. Left edge x 58.9 to 81.3. The table is as wide as its columns need, not stretched to the sheet.
+- **One type size per table**, regular body, bold headers and title. Sizes by sheet family: 8.24 pt Arial on G and H, 6.74 pt Arial on the I point and lock schedules, 9.0 pt Calibri on N (camera) and K (intercom). Never below 6.7 pt on 11 x 17.
+- **Row height is Excel's default 15 px = 11.25 pt** on G, H, I and the drawing list (measured pitches 11.2 and 11.3). Camera rows 12 pt, intercom rows 15 pt. A wrapped cell makes a 22.5 pt (or 33.75 pt) row.
+- **Header row** is two or three text lines (22.5 or 33.75 pt), words stacked by hand (`Enclosure` / `Name`), bold, centered, on white.
+- **Every cell is boxed** with 0.75 pt rules (Excel "thin"), the outer edge 0.77 pt. No heavier header rule, no zebra rows, no shading on SE-011.
+- **Alignment:** names, codes, numbers and part numbers centered; descriptions, device lists, terminations and notes left with 1.8 to 1.9 pt padding.
+- **Merged cells** span the rows of a group in the first one to three columns (Location, Enclosure, Powered By), text centered vertically in the merge.
+- **Grouping:** by where things terminate (closet, then enclosure, then board), sorted in floor order inside a group. No group heading rows, no totals row.
+- **Splitting:** a long table continues in a second copy of the table to its right on the same sheet (title and header repeated), then onto the next sheet with a letter (`SEC-I05`, `I05A`, `I05B`).
+- **Revisions:** a cloud around changed rows and a delta triangle (18 to 20 pt, 0.72 pt) beside the table.
+- Notes go in the last column (`Refer to RFI 567`, `Bulletin 3 Enclosure`), never as footnotes; the one footnote in SE-011 is `* Doors are pending RFI response.` (I11).
+
+## SEC-G01 table [M p36]
+
+Title `Enclosure Schedule` at (82, 25), Arial Bold 8.26 pt. Table x 80.1 to 686.1 (606 pt), y 35.1 to 271.3.
+
+| Column | Width (pt) | Header | Alignment | Example |
+|---|---|---|---|---|
+| Floor C(M) | 56.2 | `Floor C(M)` | centered | C, 27(28) |
+| Location | 55.5 | `Location` | centered, merged per room | IT Room C-10, MDF 4-03 |
+| Enclosure Name | 46.6 | `Enclosure Name` | centered | ACP-C-01 |
+| Description | 165.7 | `Description` | left | Unified Access Control Enclosure |
+| Enclosure Part Number | 106.5 | `Enclosure Part Number` | centered | FPO150/250-2C82D8PE8M3 |
+| Panel Type | 27.7 | `Panel Type` | centered | A, G1 |
+| Panel Layout Drawing | 69.0 | `Panel Layout Drawing` | centered | SEC-H03 |
+| Notes | 78.8 | `Notes` | left | Refer to RFI 567 |
+
+Header 22.5 pt, rows 11.25 pt, Arial 8.26 pt, rules 0.75 pt. 20 rows fill a third of the sheet; the rest stays empty (fidelity round 3: Schneider never stretches a short table).
+
+## Plot today vs Schneider
+
+Sample School G01, 11 x 17 (Arch D in brackets).
+
+1. **Type is half Schneider's size:** body 4.1 pt (9), title 5.5 pt (12); Schneider 8.26 pt for both.
+2. **Rows are 6.6 pt** against 11.25, header 11.9 pt against 22.5, rules 0.34 pt against 0.75.
+3. **The table is 230 pt wide** (x 40.4 to 270.1) against 606 pt, so on 11 x 17 it reads as a small block in the corner. Set at Schneider's 8.26 pt it would be about the same width as his.
+4. **Columns match one to one** (Floor, Location, Enclosure Name, Description, Enclosure Part Number, Panel Type, Panel Layout Drawing, Notes) and alignment matches (centered codes, left descriptions).
+5. **Header `Floor`** where Schneider prints `Floor C(M)` (his contract and marketing floor); fine for jobs with one floor name.
+6. **Panel Layout Drawing prints `H02`;** Schneider prints `SEC-H03` with the set prefix (see [drawing-list.md](drawing-list.md)).
