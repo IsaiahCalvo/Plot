@@ -99,4 +99,13 @@ describe("picks name a Block once and end in an ellipsis", () => {
     expect(rule).toContain("text-overflow: ellipsis");
     expect(rule).toContain("white-space: nowrap");
   });
+  it("cuts a long Legend row's name, never its count", () => {
+    const css = readFileSync("src/styles/panels.css", "utf8");
+    const name = css.slice(css.indexOf(".fp-row > span:first-child {"), css.indexOf("}", css.indexOf(".fp-row > span:first-child {")));
+    expect(name).toContain("text-overflow: ellipsis");
+    expect(name).toContain("min-width: 0");
+    const count = css.slice(css.indexOf(".fp-row .fp-count {"), css.indexOf("}", css.indexOf(".fp-row .fp-count {")));
+    expect(count).toContain("flex: none");
+    expect(count).not.toContain("text-overflow");
+  });
 });
