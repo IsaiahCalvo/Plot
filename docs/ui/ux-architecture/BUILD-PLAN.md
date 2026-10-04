@@ -11,7 +11,7 @@ Ranked by value to Isaiah. Each slice fits one helper session. Every session: cl
 | 3 | Show on… links and one selection | M | 2 | 2 |
 | 4 | Docked table under the canvas | S | none | 1 |
 | 5 | One TableSpec for every table | M | 4 | 2 |
-| 6 | Excel round trip and CLI on every table | M | 5 | 3 |
+| 6 | Excel round trip and CLI on every table (done) | M | 5 | 3 |
 | 7 | Pages known by what they show; one numbering rule; anchored notes | L | 1 | 3 |
 | 8 | One overrides store with marks and Reset | M | 2, 7 | 4 |
 | 9 | `plot page list|show|render` for agents | S | none | 1 |
@@ -71,6 +71,7 @@ Ranked by value to Isaiah. Each slice fits one helper session. Every session: cl
 - **What:** Import on every table with white cells, by key, with Survey's rules and the clash dialog; paste counts skipped cells; `plot schedule set|import|export`.
 - **Files:** `src/document/excel-import.ts`, `src/document/set-schedules/excel.ts`, `src/document/tables/*` (base copies), `src/agent/commands-schedule.ts`, `src/sheet/schedule-ui.ts` (buttons), `test/table-excel.test.ts`, `docs/agents/plot-for-agents.md`.
 - **Done when:** a Cable Schedule exported, edited in Excel (two Locations) and imported changes those two runs in one undo step; a cell changed on both sides stops with the dialog; the same through `plot schedule import --keep excel`.
+- **Done (2026-10-04):** `src/document/tables/excel.ts` imports any table read off the model that has white cells (Access, Cable, AV, LENS, Amplifier, Station, Clock): rows match by the spec's key (`matchBy`: Cable Tag, Point Name, Amp Tag, Tag, Device Name; a key on two rows matches in order), each white cell by Survey's three-way rule against the base copy the last export or import left in `scheduleCopies.tables` (no copy yet: Excel wins). Gray cells never come in and are counted; unmatched keys are listed. The Cable Schedule's Location is now a white cell (locked on gear in a closet). The desk's Import button shows on those tables, the clash dialog is the Camera/Door one, and the import is one undo step ("Import 2 cells into Cable Schedule"); a pasted block with the key header goes through Import; a paste over gray cells says "Pasted 1 cell. 1 was Plot's own value and stayed." CLI: `schedule list` lists all 14 (Enclosure and Board too) with key, white columns and import; `schedule set|import|export` work over the specs (Camera, Door, Patching keep their Tag import with Unplaced Devices; `--keep mine|excel`). Camera, Door and Patching rulings untouched; paper untouched. Walk: `scripts/table-excel-look.mjs` (export, edit two Locations with the xlsx package, import, one Ctrl+Z, redo, clash, Take Excel, paste over a gray cell) at 1440 x 900; tests: `test/table-excel.test.ts`. Left: `schedule columns` (print columns, slice 12); custom tables (slice 17); on a keep-mine clash the next import of the same file takes Excel's value (the base moves to the import, as Camera and Door already do).
 
 ### 7. Pages known by what they show; one numbering rule; anchored notes
 - **What:** `sheet.generated = { recipe, key }`; reconcile matches by key; one numbering rule per Section (his Sheets, then recipes in a fixed order); Shapes and Notes drawn on a generated Sheet take an `anchor` to the item under them and follow it.

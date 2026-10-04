@@ -44,7 +44,8 @@ Full glossary: `CONTEXT.md`. What an agent needs:
 | Closets | `closet list`, `closet add`, `closet edit`, `closet delete`, `closet floor-rule`, `closet wall`, `closet spot` (its "MDF (108)" tag on a plan), `closet land-all` (Land all: data cables onto the closet switch), `sheet building`; a Device's own closet is `device set --closet "IDF 1"\|none` |
 | Riser (Section C) | `riser show`, `riser main`, `riser backbone add`, `riser backbone edit`, `riser backbone remove`, `riser systems` |
 | Plan extras | `pathway list`, `pathway add`, `pathway edit`, `pathway delete`, `device tag`, `matchline list`, `matchline add`, `matchline target` |
-| Schedules | `schedule list`, `schedule show <access\|camera\|cable\|av\|bom\|lens\|zones\|amps\|stations\|clocks\|door\|camera-grid>`, `schedule sheets` (the Door Schedule and Camera grid take `--sheet`; `schedule sheets <job> patching` builds the Patching Schedule) |
+| Schedules | `schedule list` (all 14 tables: `camera-grid`, `door`, `patching`, `access`, `cable`, `av`, `bom`, `lens`, `zones`, `amps`, `stations`, `clocks`, `enclosure`, `board`, each with its `key` column, its `white` columns and whether it takes `import`), `schedule show <job> <table>` (`camera` is the printed Camera Schedule, N Sheets), `schedule sheets` (the Door Schedule and Camera grid take `--sheet`; `schedule sheets <job> patching` builds the Patching Schedule) |
+| Schedule cells and Excel | `schedule set <job> cable --row C-1-01 --col Location --value "Corridor 104"` (or `--reset`) types one white cell as the grid does; `schedule export <job> cable [--out cable.xlsx]` writes the desk's Export and keeps the copy the next import compares against; `schedule import <job> cable --file cable.xlsx [--keep mine\|excel] [--dry-run]` brings it back (see below) |
 | The job's Excel | `patching apply <job> [--keep mine\|excel] [--block TAG=Block ...]` applies the Patching Schedule workbook beside the PLT, as the desk's Apply does (see below) |
 | Front of the set | `front show`, `front add`, `front set`, `front combine`, `front legend`, `front abbreviation`, `front revision` |
 | Panels (Section H) | `panel list`, `panel show`, `panel set`, `panel assign`; a door's Panel field is also `device set --panel ACP-1-01` |
@@ -136,6 +137,20 @@ The job's Excel (`<job> Patching Schedule.xlsx`, beside the PLT) is written on e
 - It matches rows by Tag with Survey's rules and replies "Imported from Excel. Updated 2 Devices, added 1 Unplaced." A new tag whose prefix names an IP Block comes in as an Unplaced Device; a row Plot can't place is listed under `review`, and `--block C-1-09=CD53` adds it on a second run.
 - A cell changed in Plot and in Excel since the last copy stops it with nothing written: "Plot and Excel disagree on 1 cell ... run it again with --keep mine or --keep excel", with each cell's two values.
 - The workbook it applied goes to the job's backups folder as `applied-<time> <job> Patching Schedule.xlsx`, and the job's Excel is written again from the job. It is one undo step; `--dry-run` shows the changes and writes nothing.
+
+Any table with white cells goes through Excel the same way, by file (`schedule list` says which: `import: true`):
+
+```sh
+plot schedule export "Oak Ridge" cable --out cable.xlsx          # keeps the white cells as the base copy
+# ...someone edits two Locations in Excel...
+plot schedule import "Oak Ridge" cable --file cable.xlsx         # "Imported from Excel. Changed 2 cells on 2 cables."
+plot schedule import "Oak Ridge" cable --file cable.xlsx --keep excel   # after "Plot and Excel disagree on 1 cell"
+plot schedule set "Oak Ridge" cable --row C-1-01 --col Location --value "Corridor 104"
+```
+
+- Rows match by the table's `key` column (Cable Tag, Tag, Device Name, Point Name, Amp Tag); a key on two rows (a composite cable's parts) matches in order. Each white cell takes Survey's rule against the last export or import: one side changed it, that side wins; both changed it, it stops with nothing written until `--keep mine` or `--keep excel`. With no export yet, Excel's cell wins.
+- Gray cells (Plot's own values: Cable Type, Length, Termination Location) never come in; the reply counts them ("1 cell was Plot's own value and stayed."). A row with a key Plot lacks is listed under `notImported`. On the Camera, Door and Patching Schedules a new Tag comes in as an Unplaced Device of the job's Block, as the desk's Import does.
+- The whole import is one undo step named "Import 2 cells into Cable Schedule". BOM, Zones, Enclosure and Board have no white cells: they export only.
 
 Panels: a Verkada AC42 (or AC12) takes up to four PIM400-485s (C2 doors, M4 gateways), all chained on Door 1's RS-485 (Reader 1 on the AC12). Wired doors then take Doors 2 to 4; a fifth PIM warns. The AC41 takes its PIMs on the AUX cassette. An AC62 or AC43 takes no PIM; `panel list` and `job issue` say so.
 
