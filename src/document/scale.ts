@@ -245,6 +245,15 @@ export function formatDrawingScale(paperInPerWorldIn: number): string {
   return formatPrintedScale(printedScaleOn(ratio, "half"));
 }
 
+/**
+ * The Drawing Scale's words on 11x17 for a canvas scale, named only when a
+ * standard scale matches within 0.2 %, so the words read back as the same
+ * scale (old jobs' typed scales, old-frame.ts).
+ */
+export function formatScaleExact(paperInPerWorldIn: number): string {
+  return formatPrintedScale(printedScaleOn(requireFiniteNumber(paperInPerWorldIn, "Drawing Scale"), "half"), 0.002);
+}
+
 /** Words for a printed scale (printed inches per real inch): a standard one by name, else 1" = 17'-5". */
 function formatPrintedScale(ratio: number, match = SCALE_MATCH): string {
   for (const scale of PRINTED_ARCH_SCALES) {

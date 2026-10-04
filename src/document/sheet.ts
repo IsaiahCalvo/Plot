@@ -108,6 +108,12 @@ export type Sheet = {
    * (recipes/generated.ts). Absent on his own Sheets and in PLTs from before, which read unchanged.
    */
   readonly generated?: GeneratedMark;
+  /**
+   * The frame from before the 11x17 sizes (0.28 in margins), kept on an old
+   * job's Sheet whose plan is bigger than the new frame, so nothing is cut or
+   * shrunk (old-frame.ts, 2026-10-04). Absent: Schneider's frame.
+   */
+  readonly oldFrame?: true;
 };
 
 export const TITLE_BLOCK_TEXT_FIELDS = [
@@ -233,6 +239,8 @@ export const TITLE_STRIP_DEPTH_IN = STRIP_RIGHT_IN + STRIP_HEIGHT_IN + sheetIn(S
 
 export function viewportBoxInches(sheet: Sheet): { x: number; y: number; w: number; h: number } {
   const paper = sheet.template.paper;
+  // An old job's Sheet whose plan fills the old frame keeps that frame (old-frame.ts).
+  if (sheet.oldFrame) return { x: 0.28, y: 0.28, w: paper.widthIn - 3.4, h: paper.heightIn - 0.56 };
   return {
     x: VIEWPORT_LEFT_IN,
     y: VIEWPORT_MARGIN_IN,
