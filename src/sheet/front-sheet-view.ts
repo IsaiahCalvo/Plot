@@ -79,7 +79,7 @@ const cache = new WeakMap<Sheet, { key: unknown[]; svg: string }>();
 export function renderFrontSheetSvg(input: { document: PlotDocument; sheet: Sheet }): string {
   if (!isFrontSheet(input.sheet)) return "";
   const doc = input.document;
-  const key = [doc.sections, doc.devices, doc.stencil, doc.typicals, doc.cableTypes, doc.front, doc.issues, doc.project.name, doc.tagStyle];
+  const key = [doc.sections, doc.devices, doc.stencil, doc.typicals, doc.cableTypes, doc.front, doc.issues, doc.project.name, doc.tagStyle, doc.overrides];
   const hit = cache.get(input.sheet);
   if (hit && hit.key.every((item, index) => item === key[index])) return hit.svg;
   ensurePaperFontsOnScreen();

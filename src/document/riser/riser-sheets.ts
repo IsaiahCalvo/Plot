@@ -9,6 +9,7 @@ import { buildRiserModel, wantsRiser, type RiserHost, type RiserModel } from "./
 import { riserPages, type RiserPage } from "./riser-pages.ts";
 import { refreshPage, type PageWant } from "../recipes/generated.ts";
 import { reconcilePages } from "../recipes/reconcile.ts";
+import { riserLabelOffsets } from "../overrides.ts";
 
 /**
  * Section C's riser Sheets lay themselves out from the job (riser decisions
@@ -89,7 +90,7 @@ const cache = new WeakMap<Sheet, { key: readonly unknown[]; items: RiserItem[] }
 /** The items a riser Sheet draws, for the desk and the Issue alike. */
 export function riserItemsForSheet(host: RiserHost & { readonly cableTypes: readonly CableType[] }, sheet: Sheet): RiserItem[] {
   if (!isRiserSheet(sheet)) return [];
-  const key = [host.devices, host.closets, host.closetFloorRules, host.riser, host.sections, host.cableTypes, host.typicals, host.stencil];
+  const key = [host.devices, host.closets, host.closetFloorRules, host.riser, host.sections, host.cableTypes, host.typicals, host.stencil, host.overrides];
   const hit = cache.get(sheet);
   if (hit && hit.key.every((item, index) => item === key[index])) return hit.items;
   const { model, pages } = riserLayout(host);
@@ -97,7 +98,7 @@ export function riserItemsForSheet(host: RiserHost & { readonly cableTypes: read
   const section = (host.sections as readonly SectionLike[]).find((item) => item.letter === RISER_SECTION);
   const numbers = (section?.sheets.filter(isRiserSheet) ?? []).map((one) => drawingNumber(one.id));
   const box = viewportBoxInches(sheet);
-  const input = { model, pages, pageIndex, numbers, cableTypes: host.cableTypes, u: unitsFor(box.w, box.h), offsets: host.riser?.labelOffsets ?? {} };
+  const input = { model, pages, pageIndex, numbers, cableTypes: host.cableTypes, u: unitsFor(box.w, box.h), offsets: riserLabelOffsets(host) };
   const page = pages[pageIndex];
   const items = !page ? [] : page.kind === "campus" ? drawCampusPage(input) : drawBuildingPage(input);
   cache.set(sheet, { key, items });

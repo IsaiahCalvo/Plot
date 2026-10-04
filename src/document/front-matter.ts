@@ -20,10 +20,6 @@ export type FrontMatter = {
   readonly status: IssueStatus;
   /** The words a Custom status prints. */
   readonly customStatus: string;
-  /** Block ids he hid from the Legend's Symbols. */
-  readonly legendHidden: readonly string[];
-  /** Block ids he added to the Legend though none is placed yet. */
-  readonly legendAdded: readonly string[];
   /** One-off codes for this job, printed beside the master list's. */
   readonly abbreviations: readonly Abbreviation[];
   /** Master codes he hid on this job. */
@@ -51,8 +47,6 @@ export function defaultFrontMatter(): FrontMatter {
     basisLine: "",
     status: "None",
     customStatus: "",
-    legendHidden: [],
-    legendAdded: [],
     abbreviations: [],
     abbreviationsHidden: [],
     combineLegendAndList: false,
@@ -106,8 +100,6 @@ export function parseFrontMatter(value: unknown): FrontMatter | undefined {
     basisLine: text(raw.basisLine, 200),
     status: isIssueStatus(raw.status) ? raw.status : base.status,
     customStatus: text(raw.customStatus, 60),
-    legendHidden: strings(raw.legendHidden),
-    legendAdded: strings(raw.legendAdded),
     abbreviations: Array.isArray(raw.abbreviations) ? raw.abbreviations.map(parseAbbreviation).filter((item): item is Abbreviation => item !== null) : [],
     abbreviationsHidden: strings(raw.abbreviationsHidden),
     combineLegendAndList: raw.combineLegendAndList === true,
@@ -128,7 +120,7 @@ export function parseSetIssues(value: unknown): SetIssue[] | undefined {
 export type FrontEdit =
   | { readonly field: "jobNumber" | "submittalNumber" | "basisLine" | "customStatus"; readonly value: string }
   | { readonly field: "status"; readonly value: IssueStatus }
-  | { readonly field: "legendRow"; readonly blockId: string; readonly shown: boolean }
+  | { readonly field: "legendRow"; readonly blockId: string; readonly shown: boolean; readonly by?: "desk" | "cli" }
   | { readonly field: "abbreviation"; readonly code: string; readonly meaning: string }
   | { readonly field: "abbreviationShown"; readonly code: string; readonly shown: boolean };
 
@@ -141,19 +133,13 @@ function toggled(list: readonly string[], id: string, on: boolean): string[] {
  * One edit to the front record. Typed fields are trimmed; a blank one-off
  * abbreviation meaning removes that code.
  */
-export function applyFrontEdit(front: FrontMatter, edit: FrontEdit, placedBlockIds: ReadonlySet<string>): FrontMatter {
+export function applyFrontEdit(front: FrontMatter, edit: FrontEdit, _placedBlockIds?: ReadonlySet<string>): FrontMatter {
   switch (edit.field) {
     case "status":
       return { ...front, status: edit.value };
-    case "legendRow": {
-      // Showing a placed Block clears its hide; showing an unplaced one adds it.
-      const placed = placedBlockIds.has(edit.blockId);
-      return {
-        ...front,
-        legendHidden: toggled(front.legendHidden, edit.blockId, !edit.shown && placed),
-        legendAdded: toggled(front.legendAdded, edit.blockId, edit.shown && !placed),
-      };
-    }
+    case "legendRow":
+      // A Legend row he shows or hides is a hand change: front-actions.ts keeps it in the overrides store.
+      return front;
     case "abbreviation": {
       const code = edit.code.trim();
       if (!code) throw new Error("Type a code for the abbreviation");

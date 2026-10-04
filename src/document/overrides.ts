@@ -1,0 +1,141 @@
+/**
+ * One store for every hand change to a page Plot draws (ux-architecture
+ * slice 8, generated-pages.md): `PlotDocument.overrides`, keyed
+ * `<recipe>/<item key>/<prop>`. Plot draws its value; a change he makes is
+ * kept here, survives every redraw, and resets to Plot's value in one click.
+ *
+ * Today it holds the riser labels he dragged (`riser/group/<group key>/offset`)
+ * and the Legend rows he hid or added (`legend/symbol/<block id>/hidden`).
+ * A PLT from before kept these in `riser.labelOffsets` and the front record's
+ * `legendHidden` and `legendAdded`; they move here when it opens.
+ */
+
+export type OverrideBy = "desk" | "cli";
+export type Override = { readonly value: unknown; readonly by: OverrideBy; readonly at: string };
+export type Overrides = Readonly<Record<string, Override>>;
+export type OverrideHost = { readonly overrides?: Overrides };
+export type LabelOffset = { readonly dxIn: number; readonly dyIn: number };
+
+const RISER_LABEL = "riser/group/";
+const LEGEND_ROW = "legend/symbol/";
+
+export const riserLabelKey = (groupKey: string): string => `${RISER_LABEL}${groupKey}/offset`;
+export const legendRowKey = (blockId: string): string => `${LEGEND_ROW}${blockId}/hidden`;
+
+/** A key's three parts. The item key sits between the first and last slash, so it may hold slashes itself. */
+export function overrideParts(key: string): { recipe: string; kind: string; item: string; prop: string } | null {
+  const first = key.indexOf("/");
+  const last = key.lastIndexOf("/");
+  if (first <= 0 || last <= first + 1 || last === key.length - 1) return null;
+  const rest = key.slice(first + 1, last);
+  const slash = rest.indexOf("/");
+  if (slash <= 0) return null;
+  return { recipe: key.slice(0, first), kind: rest.slice(0, slash), item: rest.slice(slash + 1), prop: key.slice(last + 1) };
+}
+
+export function overridesOf(host: OverrideHost): Overrides {
+  return host.overrides ?? {};
+}
+
+/** The host with one hand value set, or dropped (`value` undefined): Plot's value again. */
+export function withOverride<H extends OverrideHost>(host: H, key: string, value: unknown, by: OverrideBy = "desk", now: Date = new Date()): H {
+  const all = overridesOf(host);
+  if (value === undefined && !(key in all)) return host;
+  const { [key]: _was, ...rest } = all;
+  const next: Record<string, Override> = value === undefined ? rest : { ...rest, [key]: { value, by, at: now.toISOString() } };
+  const { overrides: _old, ...base } = host;
+  return (Object.keys(next).length > 0 ? { ...base, overrides: next } : base) as H;
+}
+
+const isOffset = (value: unknown): value is LabelOffset => {
+  if (typeof value !== "object" || value === null) return false;
+  const { dxIn, dyIn } = value as Record<string, unknown>;
+  return typeof dxIn === "number" && typeof dyIn === "number" && Number.isFinite(dxIn) && Number.isFinite(dyIn) && Math.abs(dxIn) <= 12 && Math.abs(dyIn) <= 12;
+};
+
+/** The riser labels he dragged, by group key: inches off where Plot puts them. */
+export function riserLabelOffsets(host: OverrideHost): Readonly<Record<string, LabelOffset>> {
+  const out: Record<string, LabelOffset> = {};
+  for (const [key, item] of Object.entries(overridesOf(host))) {
+    if (!key.startsWith(RISER_LABEL) || !key.endsWith("/offset") || !isOffset(item.value)) continue;
+    out[key.slice(RISER_LABEL.length, -"/offset".length)] = { dxIn: item.value.dxIn, dyIn: item.value.dyIn };
+  }
+  return out;
+}
+
+/** His hand choice for one Legend row: true hidden, false shown, undefined Plot's (shown once placed). */
+export function legendRowHidden(host: OverrideHost, blockId: string): boolean | undefined {
+  const value = overridesOf(host)[legendRowKey(blockId)]?.value;
+  return typeof value === "boolean" ? value : undefined;
+}
+
+/** Every Legend row he changed, by block id. */
+export function legendRowChanges(host: OverrideHost): { blockId: string; hidden: boolean }[] {
+  return Object.entries(overridesOf(host)).flatMap(([key, item]) =>
+    key.startsWith(LEGEND_ROW) && key.endsWith("/hidden") && typeof item.value === "boolean" ? [{ blockId: key.slice(LEGEND_ROW.length, -"/hidden".length), hidden: item.value }] : [],
+  );
+}
+
+/** Reset one hand change, or several in one step ("Reset all", `plot override clear`). */
+export type OverrideAction =
+  | { readonly type: "resetOverride"; readonly key: string }
+  | { readonly type: "resetOverrides"; readonly keys: readonly string[] };
+
+export const OVERRIDE_ACTION_LABELS: Record<OverrideAction["type"], string> = {
+  resetOverride: "Use Plot's value",
+  resetOverrides: "Use Plot's values",
+};
+
+export class OverrideError extends Error {
+  readonly name = "OverrideError";
+}
+
+export function isOverrideAction(action: { readonly type: string }): action is OverrideAction {
+  return action.type === "resetOverride" || action.type === "resetOverrides";
+}
+
+export function applyOverrideAction<H extends OverrideHost>(host: H, action: OverrideAction): H {
+  const all = overridesOf(host);
+  const keys = action.type === "resetOverride" ? [action.key] : [...new Set(action.keys)];
+  if (keys.length === 0) throw new OverrideError("Pick a change to reset");
+  const gone = keys.filter((key) => !(key in all));
+  if (gone.length > 0) throw new OverrideError(`Plot has no change ${gone[0]}. It may be reset already.`);
+  return keys.reduce((next, key) => withOverride(next, key, undefined), host);
+}
+
+const record = (value: unknown): Record<string, unknown> | null => (typeof value === "object" && value !== null && !Array.isArray(value) ? (value as Record<string, unknown>) : null);
+const strings = (value: unknown): string[] => (Array.isArray(value) ? value.filter((item): item is string => typeof item === "string" && item !== "") : []);
+
+/** A saved value Plot can use for its key; anything else is dropped. */
+function usable(key: string, value: unknown): boolean {
+  if (key.startsWith(RISER_LABEL)) return key.endsWith("/offset") && isOffset(value);
+  if (key.startsWith(LEGEND_ROW)) return key.endsWith("/hidden") && typeof value === "boolean";
+  return overrideParts(key) !== null && value !== undefined;
+}
+
+/**
+ * The store as saved, with what a PLT from before kept elsewhere moved in:
+ * `riser.labelOffsets`, and the front record's `legendHidden` (rows hidden)
+ * and `legendAdded` (rows shown with none placed). A saved store wins.
+ */
+export function parseOverrides(raw: Record<string, unknown>): Overrides | undefined {
+  const stamp = record(raw.project)?.updatedAt;
+  const at = typeof stamp === "string" ? stamp.slice(0, 40) : new Date(0).toISOString();
+  const out: Record<string, Override> = {};
+  const old = (key: string, value: unknown): void => {
+    if (usable(key, value)) out[key] = { value, by: "desk", at };
+  };
+  for (const [group, offset] of Object.entries(record(record(raw.riser)?.labelOffsets) ?? {})) {
+    const item = record(offset);
+    if (item) old(riserLabelKey(group), { dxIn: item.dxIn, dyIn: item.dyIn });
+  }
+  const front = record(raw.front);
+  for (const id of strings(front?.legendHidden)) old(legendRowKey(id), true);
+  for (const id of strings(front?.legendAdded)) old(legendRowKey(id), false);
+  for (const [key, item] of Object.entries(record(raw.overrides) ?? {})) {
+    const saved = record(item);
+    if (!saved || !usable(key, saved.value)) continue;
+    out[key] = { value: saved.value, by: saved.by === "cli" ? "cli" : "desk", at: typeof saved.at === "string" ? saved.at.slice(0, 40) : at };
+  }
+  return Object.keys(out).length > 0 ? out : undefined;
+}

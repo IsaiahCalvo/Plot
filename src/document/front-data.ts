@@ -10,6 +10,7 @@ import { sheetRevisions } from "./revisions.ts";
 import { authoredSheets, drawingNumber, type Sheet } from "./sheet.ts";
 import { bubblesOn } from "./tag-bubble.ts";
 import { typicalCode, TYPICAL_KIND_INFO, type Typical } from "./typicals.ts";
+import { legendRowHidden, type Overrides } from "./overrides.ts";
 
 /**
  * What the front Sheets print, read from the job (front-of-set decisions 3,
@@ -27,6 +28,8 @@ export type FrontHost = {
   readonly typicals?: readonly Typical[];
   readonly tagStyle?: "auto" | "name" | "bubble";
   readonly front?: FrontMatter;
+  /** His hand changes; the Legend reads the rows he hid or added (overrides.ts). */
+  readonly overrides?: Overrides;
   readonly issues?: readonly SetIssue[];
   readonly lineSymbols?: true;
 };
@@ -102,11 +105,10 @@ const isCode = (name: string): boolean => /^[A-Z][A-Z0-9/-]{0,5}$/.test(name.tri
  * hand. The panel lists all of them so he can add or hide a row.
  */
 export function legendRows(host: FrontHost): LegendSymbol[] {
-  const front = frontOf(host);
   const counts = placedCounts(host);
   return host.stencil.blocks.map((block) => {
     const placed = counts.get(block.id) ?? 0;
-    const shown = (placed > 0 && !front.legendHidden.includes(block.id)) || front.legendAdded.includes(block.id);
+    const shown = !(legendRowHidden(host, block.id) ?? placed === 0);
     const code = isCode(block.name) ? block.name.trim() : "";
     const series = host.stencil.series.find((item) => item.id === block.seriesId)?.name ?? "";
     const name = (code && abbreviationMeaning(code)) || (code ? titleWords(blockWord(block, series)) : block.name);

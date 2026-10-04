@@ -19,6 +19,7 @@ import { NOTES_COMMANDS } from "./commands-notes.ts";
 import { PATCHING_COMMANDS } from "./commands-patching.ts";
 import { PAGE_COMMANDS } from "./commands-page.ts";
 import { VIEWPORT_COMMANDS } from "./commands-viewport.ts";
+import { OVERRIDE_COMMANDS } from "./commands-override.ts";
 import type { Command } from "./command-types.ts";
 
 /**
@@ -49,6 +50,8 @@ export const COMMANDS: readonly Command[] = [
   ...PAGE_COMMANDS,
   // Several viewports on one Sheet (docs/ui/viewports/DESIGN.md).
   ...VIEWPORT_COMMANDS,
+  // His hand changes to the pages Plot draws (slice 8).
+  ...OVERRIDE_COMMANDS,
 ];
 
 export type CommandReply = { ok: true; command: string; result: unknown } | { ok: false; command?: string; error: string; usage?: string; detail?: string };
