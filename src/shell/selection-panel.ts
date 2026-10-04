@@ -1014,7 +1014,7 @@ function sheetSettingsBody(document: PlotDocument, sheet: Sheet | null): string 
   const calibrate = underlay
     ? `<button type="button" class="pp-join" data-forward="[data-calibrate-start]" title="Calibrate the Drawing Scale off two points" aria-label="Calibrate Drawing Scale" ${canEdit() ? "" : "disabled"}>${icon("ruler", 14)}</button>`
     : "";
-  const scale = `<div class="pp-joined">${stat(titleBlockScaleLabel(sheet) || "—", underlay ? "Calibrate sets this from two points on the Underlay. A plan with no scale prints NTS." : "Place an Underlay first. A plan with no scale prints NTS.")}${calibrate}</div>`;
+  const scale = `<div class="pp-joined">${stat(titleBlockScaleLabel(sheet, document.printPaper === "ansiB" ? "half" : "arch-d") || "—", underlay ? "Calibrate sets this from two points on the Underlay. A plan with no scale prints NTS." : "Place an Underlay first. A plan with no scale prints NTS.")}${calibrate}</div>`;
   const floor = { edit: "sheet-floor", value: String(sheet.buildingFloor), label: "Building floor", numeric: true, data: `data-sheet-id="${esc(sheet.id)}"` };
   const sheetRows = `
     ${row("Name", input({ edit: "sheet-name", value: sheet.titleBlock.drawingTitle || sheet.name, label: "Sheet name", data: `data-sheet-id="${esc(sheet.id)}"` }))}

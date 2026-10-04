@@ -52,7 +52,7 @@ export function startEnlargedPlanBox(): void {
   const { sheet, paper, viewport } = open;
   const layer = document.createElement("div");
   layer.className = "enlarged-plan-picker";
-  layer.innerHTML = `<p class="enlarged-plan-hint">Drag a box around the closet. Esc cancels.</p><div class="enlarged-plan-band" hidden></div>`;
+  layer.innerHTML = `<p class="enlarged-plan-hint">Drag a box around the part of the plan to show. Esc cancels.</p><div class="enlarged-plan-band" hidden></div>`;
   // On the page, not in the desk: a desk repaint (a save, the command line
   // closing) must not drop the box he is dragging. It covers the Viewport.
   const rect = viewport.getBoundingClientRect();
@@ -103,7 +103,7 @@ export function startEnlargedPlanBox(): void {
     const closet = closetForSheet(closets, sheet);
     const id = crypto.randomUUID();
     pickEnlargedPlan(id);
-    enlargedPlanApply.peek()?.({ op: "add", id, title: closet ? closetLabel(riserCloset(closet)) : "Closet", ...(closet ? { closetId: closet.id } : {}), crop }, "Added an enlarged plan");
+    enlargedPlanApply.peek()?.({ op: "add", id, title: closet ? closetLabel(riserCloset(closet)) : "Closet", ...(closet ? { closetId: closet.id } : {}), crop }, "Added a view");
   });
 }
 
@@ -114,6 +114,15 @@ export function installEnlargedPlanCommand(): void {
     icon: "view",
     words: "enlarged closet plan idf mdf zoom blow up detail 1/2 half inch second viewport",
     // After the command line has closed and the desk has painted.
+    run: () => window.setTimeout(() => startEnlargedPlanBox(), 60),
+    enabled: () => openSheet() !== null,
+  });
+  // The general name for the same thing: a second window on the plan (docs/ui/viewports/DESIGN.md).
+  registerCommand({
+    id: "add-view",
+    label: "Add a view",
+    icon: "view",
+    words: "viewport view mview window second plan scale key plan enlarged layout paper space",
     run: () => window.setTimeout(() => startEnlargedPlanBox(), 60),
     enabled: () => openSheet() !== null,
   });

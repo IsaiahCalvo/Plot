@@ -29,6 +29,12 @@ export type EnlargedPlan = {
   readonly heightIn: number;
   /** The enlarged plan's scale, paper inches per real inch (1/24 is 1/2" = 1'-0"). */
   readonly paperInPerWorldIn: number;
+  /** Degrees clockwise the content turns inside the frame (viewports.ts). Absent: 0. */
+  readonly rotationDeg?: number;
+  /** True: the view's scale and the part of the plan it shows cannot change. */
+  readonly locked?: true;
+  /** Layers this view neither shows nor prints (AutoCAD's VP Freeze). Absent: none. */
+  readonly hiddenLayerIds?: readonly string[];
 };
 
 export type PlanRect = { readonly xIn: number; readonly yIn: number; readonly widthIn: number; readonly heightIn: number };
@@ -58,7 +64,8 @@ export function planScaleOf(sheet: Sheet): number | null {
 export function enlargeFactor(sheet: Sheet, plan: Pick<EnlargedPlan, "paperInPerWorldIn">): number {
   const base = planScaleOf(sheet);
   if (!base) return ENLARGED_FALLBACK_FACTOR;
-  return Math.max(1, plan.paperInPerWorldIn / base);
+  // Under 1 is a view smaller than the plan, a key view (viewports.ts).
+  return Math.max(0.05, plan.paperInPerWorldIn / base);
 }
 
 /** The part of the floor plan the frame shows, Viewport inches. */
@@ -133,6 +140,11 @@ function parseOne(value: unknown): EnlargedPlan | null {
     widthIn: num("widthIn"),
     heightIn: num("heightIn"),
     paperInPerWorldIn: num("paperInPerWorldIn"),
+    ...(typeof raw.rotationDeg === "number" && Number.isFinite(raw.rotationDeg) && raw.rotationDeg % 360 !== 0 ? { rotationDeg: ((raw.rotationDeg % 360) + 360) % 360 } : {}),
+    ...(raw.locked === true ? { locked: true as const } : {}),
+    ...(Array.isArray(raw.hiddenLayerIds) && raw.hiddenLayerIds.some((id) => typeof id === "string")
+      ? { hiddenLayerIds: raw.hiddenLayerIds.filter((id): id is string => typeof id === "string" && id.length > 0) }
+      : {}),
   };
 }
 

@@ -263,6 +263,10 @@ import { parseRiserData } from "./closet-parse.ts";
 import { syncContentsToSetting, syncSettingToContents } from "./closet-network.ts";
 import { isRiserSheet, withRiserSheets } from "./riser/riser-sheets.ts";
 import { keepHandWork } from "./generated-keep.ts";
+import { parseGenerated } from "./recipes/generated.ts";
+import { numberSections } from "./recipes/reconcile.ts";
+import { stampPageKeys } from "./recipes/stamp.ts";
+import { followAnchors } from "./recipes/anchors.ts";
 import { isSetScheduleKind, type SetScheduleKind } from "./set-schedules/index.ts";
 import { isSetScheduleSheet, setSchedulesOnSheets, withSetScheduleSheets } from "./set-schedules/sheets.ts";
 
@@ -1682,7 +1686,16 @@ export function applyAction(input: { document: PlotDocument; action: PlotAction;
   const mode = holdModeFor(input.action);
   const held = mode && core !== input.document ? holdTouched(input.document, core, mode.sheetId, mode.mode) : core;
   const synced = closetSpotsStep(input.document, pathwaysInStep(input.document, risersInStep(input.document, wallsInStep(input.document, detailsInStep(input.document, setSchedulesInStep(input.document, runsInStep(input.document, linksInStep(input.document, countersInStep(input.document, patchingInStep(input.document, relinkDimensions(input.document, followWalls(input.document, held))))))))))));
-  return keptInStep(input.document, synced, input.action);
+  const kept = keptInStep(input.document, numberedInStep(input.document, synced), input.action);
+  // Shapes on a riser or detail page follow the closet or Typical they were drawn over (recipes/anchors.ts).
+  return input.action.type === "moveSheet" || input.action.type === "renumberSheets" ? kept : followAnchors(input.document, kept);
+}
+
+/** Every Section's generated pages follow one numbering rule once all the syncs have run (recipes/reconcile.ts). */
+function numberedInStep(before: PlotDocument, after: PlotDocument): PlotDocument {
+  if (after === before || after.sections === before.sections) return after;
+  const sections = numberSections(after.sections);
+  return sections === after.sections ? after : { ...after, sections };
 }
 
 /**
@@ -3166,6 +3179,7 @@ function parseSheet(value: unknown, projectName: string): Sheet {
     layerStates: parseSheetLayerStates(value.layerStates),
     ...pathwaysField(value.pathways),
     ...enlargedPlansField(value.enlargedPlans),
+    ...parseGenerated(value.generated),
   });
 }
 
@@ -3308,6 +3322,8 @@ export function parsePlot(text: string): PlotDocument {
   // One switch, one name: closet switch equipment ties to the Switch Device homed there (land-all.ts).
   const adopted = adoptSwitchDevices(parsed);
   if (adopted !== parsed) Object.assign(parsed, { equipment: adopted.equipment }, linksStep({ ...parsed, equipment: adopted.equipment }, parsed.devices));
+  // A PLT from before pages carried their key: each page is marked with what its place shows (recipes/stamp.ts).
+  Object.assign(parsed, { sections: stampPageKeys(parsed) });
   // A saved job lays its detail Sheets out by today's rules, so a wide Typical (V17) still gets its own Sheet.
   Object.assign(parsed, { sections: withDetailSheets(parsed) });
   const incoming = parseSelection(raw.selection);

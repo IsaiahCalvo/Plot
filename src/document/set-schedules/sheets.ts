@@ -1,6 +1,6 @@
-import { isDetailSheet } from "../detail-sheets.ts";
-import { isWallFieldSheet } from "../wall-fields/sheets.ts";
-import { drawingNumber, emptyTitleBlock, emptyViewport, sheetTemplateOf, titleSourceSheet, viewportBoxInches, withSetWideTitle, type Sheet, type TitleBlock } from "../sheet.ts";
+import { refreshPage, type PageWant } from "../recipes/generated.ts";
+import { reconcilePages } from "../recipes/reconcile.ts";
+import { emptyTitleBlock, emptyViewport, sheetTemplateOf, titleSourceSheet, viewportBoxInches, withSetWideTitle, type Sheet, type TitleBlock } from "../sheet.ts";
 import { EDC_ARCH_D_TEMPLATE } from "../template.ts";
 import { SET_SCHEDULE_INFO, SET_SCHEDULE_KINDS, isSetScheduleKind, setScheduleOf, type SetScheduleKind } from "./index.ts";
 import { layoutSchedule, type ScheduleLayout } from "./layout.ts";
@@ -87,14 +87,9 @@ function titleOf(kind: SetScheduleKind, index: number, count: number): string {
   return count > 1 ? `${base} ${index + 1} of ${count}` : base;
 }
 
-function makeSheet(kind: SetScheduleKind, id: string, name: string, projectName: string, existing?: Sheet, titleFrom?: TitleBlock): Sheet {
+function makeSheet(kind: SetScheduleKind, id: string, name: string, projectName: string, titleFrom?: TitleBlock): Sheet {
   const box = pageBox();
   const table = { kind, xIn: 0, yIn: 0, widthIn: box.w, heightIn: box.h };
-  if (existing) {
-    // A title Plot wrote follows the count; one he typed stays.
-    const ours = existing.titleBlock.drawingTitle.startsWith(SET_SCHEDULE_INFO[kind].title);
-    return { ...existing, name: ours ? name : existing.name, sheetTable: table, titleBlock: ours ? { ...existing.titleBlock, drawingTitle: name } : existing.titleBlock };
-  }
   return {
     id,
     name,
@@ -113,8 +108,12 @@ function makeSheet(kind: SetScheduleKind, id: string, name: string, projectName:
   };
 }
 
-function sameSheet(a: Sheet, b: Sheet): boolean {
-  return a.id === b.id && a.name === b.name && a.titleBlock.drawingTitle === b.titleBlock.drawingTitle && a.sheetTable?.kind === b.sheetTable?.kind;
+/** The schedule pages these kinds want, by what they show: "schedule:cable:2" is the Cable Schedule's second page. */
+export function setScheduleWants(host: SetScheduleHost, kinds: readonly SetScheduleKind[]): PageWant[] {
+  return kinds.flatMap((kind) => {
+    const count = Math.max(1, setScheduleLayout(host, kind).pages.length);
+    return Array.from({ length: count }, (_, index): PageWant => ({ recipe: "schedule", key: `schedule:${kind}:${index + 1}`, title: titleOf(kind, index, count) }));
+  });
 }
 
 /**
@@ -128,32 +127,25 @@ export function withSetScheduleSheets<S extends SectionLike>(host: ScheduleSheet
   let changed = false;
   const sections = host.sections.map((section): S => {
     const kinds = SET_SCHEDULE_KINDS.filter((kind) => on.has(kind) && SET_SCHEDULE_INFO[kind].section === section.letter);
-    const old = section.sheets.filter(isSetScheduleSheet);
-    if (kinds.length === 0 && old.length === 0) return section;
-    // Integration: Section G's wall fields (wall-fields/sheets.ts) keep their numbers, G01 first;
-    // the cable schedule and BOM take the numbers after them, so adding a schedule never renumbers a wall field.
-    const plain = section.sheets.filter((sheet) => !isSetScheduleSheet(sheet) && (!isDetailSheet(sheet) || isWallFieldSheet(sheet)));
-    const details = section.sheets.filter((sheet) => isDetailSheet(sheet) && !isWallFieldSheet(sheet));
-    const taken = new Set(plain.map((sheet) => drawingNumber(sheet.id)));
-    const byId = new Map(old.map((sheet) => [sheet.id, sheet]));
-    const made: Sheet[] = [];
-    let n = 1;
-    for (const kind of kinds) {
-      const count = Math.max(1, setScheduleLayout(host, kind).pages.length);
-      for (let index = 0; index < count; index += 1) {
-        while (taken.has(drawingNumber(`${section.letter}${n}`))) n += 1;
-        const id = `${section.letter}${n}`;
-        taken.add(drawingNumber(id));
-        const previous = byId.get(id);
-        const keep = previous && setScheduleKindOfSheet(previous) === kind ? previous : undefined;
-        made.push(makeSheet(kind, id, titleOf(kind, index, count), host.project.name, keep, titleSourceSheet(host)?.titleBlock));
-      }
-    }
-    const same = made.length === old.length && made.every((sheet, index) => sameSheet(sheet, old[index]!));
-    if (same) return section;
+    if (kinds.length === 0 && !section.sheets.some(isSetScheduleSheet)) return section;
+    // One numbering rule (recipes/reconcile.ts): in G the schedules come after the Enclosure Schedule and every
+    // wall layout, so a closet added later still takes a wall number before the Cable Schedule; in I, K and N they
+    // come before the detail Sheets, as SE-011's K01 does.
+    const wants = setScheduleWants(host, kinds);
+    const titleFrom = titleSourceSheet(host)?.titleBlock;
+    const sheets = reconcilePages(section, {
+      wants,
+      owns: isSetScheduleSheet,
+      make: (want, id, existing) => {
+        const kind = want.key.split(":")[1] as SetScheduleKind;
+        if (!existing || setScheduleKindOfSheet(existing) !== kind) return { ...makeSheet(kind, id, want.title, host.project.name, titleFrom), generated: want };
+        return refreshPage(existing, id, want, (title) => title.startsWith(SET_SCHEDULE_INFO[kind].title));
+      },
+    });
+    if (!sheets) return section;
     changed = true;
     const title = section.title || (kinds[0] ? SECTION_TITLES[kinds[0]] : "");
-    return { ...section, title, sheets: [...plain, ...made, ...details] } as unknown as S;
+    return { ...section, title, sheets } as unknown as S;
   });
   return changed ? sections : host.sections;
 }

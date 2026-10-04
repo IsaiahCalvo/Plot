@@ -54,11 +54,12 @@ export const SCHEDULE_KINDS = ["camera", "door"] as const;
 export type ScheduleKind = (typeof SCHEDULE_KINDS)[number];
 
 /**
- * Every schedule the Schedules panel opens. Camera, Door and Patching are
- * edited in the grid and round-trip through Excel; Access, Cable, AV and BOM
- * are read off the model (set-schedules/) and only export.
+ * Every table the Schedules panel opens (tables/index.ts has each one's
+ * spec). Camera, Door and Patching are edited in the grid and round-trip
+ * through Excel; the set schedules (set-schedules/) and the Enclosure and
+ * Board schedules (G01, H01) are read off the model and only export.
  */
-export const OPEN_SCHEDULE_KINDS = ["camera", "door", "patching", "access", "cable", "av", "bom", "lens", "zones", "amps", "stations", "clocks"] as const;
+export const OPEN_SCHEDULE_KINDS = ["camera", "door", "patching", "access", "cable", "av", "bom", "lens", "zones", "amps", "stations", "clocks", "enclosure", "board"] as const;
 export type OpenScheduleKind = (typeof OPEN_SCHEDULE_KINDS)[number];
 
 export const SCHEDULE_FIELDS = ["type", "description", ...DEVICE_FIELD_KEYS] as const;
@@ -187,8 +188,8 @@ export function isOpenScheduleKind(value: unknown): value is OpenScheduleKind {
   return typeof value === "string" && (OPEN_SCHEDULE_KINDS as readonly string[]).includes(value);
 }
 
-/** The schedules Plot builds from the model alone: no typing, no Excel import. */
-export const READ_ONLY_SCHEDULE_KINDS = ["access", "cable", "av", "bom", "lens", "zones", "amps", "stations", "clocks"] as const;
+/** The tables Plot builds from the model alone: only white cells take typing, no Excel import. */
+export const READ_ONLY_SCHEDULE_KINDS = ["access", "cable", "av", "bom", "lens", "zones", "amps", "stations", "clocks", "enclosure", "board"] as const;
 export type ReadOnlyScheduleKind = (typeof READ_ONLY_SCHEDULE_KINDS)[number];
 
 export function isReadOnlyScheduleKind(value: unknown): value is ReadOnlyScheduleKind {

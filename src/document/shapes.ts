@@ -196,7 +196,22 @@ export type Shape = {
    * A new cloud takes the Sheet's current revision; blank prints no triangle.
    */
   readonly revision?: string;
+  /**
+   * On a page Plot draws: the item it was drawn over and its offset from that item's corner,
+   * so it follows the item when the page reflows (recipes/anchors.ts). Absent elsewhere.
+   */
+  readonly anchor?: ShapeAnchor;
 };
+
+/** "detail/typical:<id>" (a detail column) or "riser/closet:<id>" (a closet box), and the offset in inches. */
+export type ShapeAnchor = { readonly key: string; readonly dxIn: number; readonly dyIn: number };
+
+function parseAnchor(value: unknown): { anchor?: ShapeAnchor } {
+  if (!isRecord(value) || typeof value.key !== "string" || !value.key) return {};
+  const { dxIn, dyIn } = value;
+  if (typeof dxIn !== "number" || typeof dyIn !== "number" || !Number.isFinite(dxIn) || !Number.isFinite(dyIn)) return {};
+  return { anchor: { key: value.key, dxIn, dyIn } };
+}
 
 export type Box = {
   readonly xIn: number;
@@ -1288,6 +1303,7 @@ export function parseShape(value: unknown): Shape {
       geom: parseGeom(value.geom),
       ...(value.border === "cloud" ? { border: "cloud" as const } : {}),
       ...(typeof value.revision === "string" && value.revision.trim() ? { revision: value.revision.trim().slice(0, 4) } : {}),
+      ...parseAnchor(value.anchor),
     };
   }
   const xIn = value.xIn;

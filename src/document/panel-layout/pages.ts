@@ -1,6 +1,6 @@
 import type { Drawing } from "../typical-gen/geometry.ts";
 import { budgetTable, terminationTable, type SheetOf } from "./draw-tables.ts";
-import { h01Tables } from "./schedules.ts";
+import { h01Tables, type DetailOf } from "./schedules.ts";
 import type { PanelBuild } from "./build.ts";
 import { columnWidths, drawTable, FACE, Ink, PT, ROW_IN, TABLE_TITLE_BASELINE_IN, type Table } from "./draw-kit.ts";
 import { SCHEDULE_TITLE_BASELINE_IN11 } from "../schedule-title.ts";
@@ -63,16 +63,21 @@ function flow(tables: readonly Table[], rows: number, columns: number): Table[][
   return pages;
 }
 
-/** `w`: the page width; the Board Schedule takes two columns only when every table fits half of it (11x17, 2026-10-04). */
-export function panelPages(job: PanelJob, sheetOf: SheetOf, h: number, w = Infinity): PanelPage[] {
-  if (job.builds.length === 0) return [];
+/** H01's Typical Wiring Detail: the Typicals the board's doors follow, else its Panel Type page. */
+export function h01Detail(job: PanelJob, sheetOf: SheetOf): DetailOf {
   const typeOf = (tag: string): string => panelTypeOf(job, tag)?.letter ?? "";
-  // Typical Wiring Detail: the Panel Type page whose Typical Terminations the board follows.
-  const detail = (b: PanelBuild, landings: readonly PanelBuild["landings"][number][]): string => {
+  return (b, landings) => {
     const codes = [...new Map(landings.flatMap((l) => (l.door.typical ? [[l.door.typical.id, l.door.typical] as const] : []))).values()];
     if (codes.length === 0) return `Panel Type ${typeOf(b.panel.tag)}`;
     return codes.map((t) => `${t.family}${t.number}${sheetOf(t.id) ? ` (${sheetOf(t.id)})` : ""}`).join(", ");
   };
+}
+
+/** `w`: the page width; the Board Schedule takes two columns only when every table fits half of it (11x17, 2026-10-04). */
+export function panelPages(job: PanelJob, sheetOf: SheetOf, h: number, w = Infinity): PanelPage[] {
+  if (job.builds.length === 0) return [];
+  // Typical Wiring Detail: the Panel Type page whose Typical Terminations the board follows.
+  const detail = h01Detail(job, sheetOf);
   const rows = Math.floor((h - 1.4) / ROW_IN);
   const tables = h01Tables(job.builds, detail);
   const half = (w - MARGIN * 3) / 2;

@@ -451,12 +451,15 @@ export function scaleOfLabel(label: string | null | undefined): number | null {
   }
 }
 
-export function drawingScaleForSheet(sheet: Sheet): string | null {
+/** The plan's Drawing Scale in words, true on `paper` (11x17 by default, 2026-10-04); null with no floor plan. */
+export function drawingScaleForSheet(sheet: Sheet, paper: "half" | "arch-d" = "half"): string | null {
   const underlay = sheet.viewport.underlay;
   if (!underlay) {
     return null;
   }
-  return pageScaleOf(underlay)?.label ?? sheet.viewport.drawingScale;
+  const scale = pageScaleOf(underlay);
+  if (scale && scale.paperInPerWorldIn > 0) return scaleLabelOnPaper(scale.paperInPerWorldIn, paper);
+  return scale?.label ?? sheet.viewport.drawingScale;
 }
 
 /**

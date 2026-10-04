@@ -126,8 +126,10 @@ describe("printing an enlarged plan", () => {
     const plain = pageStreams(Buffer.from(await renderIssuePdf(job()))).join("\n");
     const doc = withPlan();
     const printed = pageStreams(Buffer.from(await renderIssuePdf(doc))).join("\n");
-    expect(printed).toContain(`(Enlarged plan: IDF 2 \\(2-14\\), 1/2" = 1'-0") Tj`);
-    expect(plain).not.toContain("Enlarged plan");
+    // Schneider's drawing title: bold Title Case, the scale on the line under it (docs/ui/viewports/DESIGN.md).
+    expect(printed).toContain(`(Enlarged Plan - IDF 2 \\(2-14\\)) Tj`);
+    expect(printed).toContain(`(1/2" = 1'-0") Tj`);
+    expect(plain).not.toContain("Enlarged Plan");
     const name = doc.devices.find((d) => d.placement.kind === "placed" && d.placement.xIn === 10)!.name;
     const count = (text: string) => text.split(`(${name}) Tj`).length - 1;
     expect(count(printed)).toBeGreaterThan(count(plain));

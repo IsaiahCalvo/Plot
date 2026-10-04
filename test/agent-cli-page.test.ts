@@ -43,7 +43,9 @@ describe("plot page list", () => {
     const by = (sheet: string) => pages.find((page: { sheet: string }) => page.sheet === sheet);
     expect(by("C01")).toMatchObject({ kind: "riser", recipe: "riser", key: "riser:1", generated: true, handWork: [], printed: true });
     expect(by("G02")).toMatchObject({ kind: "wallLayout", key: "wall:closet-mdf", generated: true });
-    expect(by("H02")).toMatchObject({ kind: "panelType", key: "panelType:A" });
+    // Slice 7: a Panel Type page is known by the panel it draws (its ACP's id), so it keeps its notes when letters close up.
+    expect(by("H02")).toMatchObject({ kind: "panelType" });
+    expect(by("H02").key).toMatch(/^panelType:[0-9a-f-]{36}$/);
     expect(by("I01")).toMatchObject({ kind: "schedule", key: "schedule:access:1" });
     expect(by("L01")).toMatchObject({ kind: "detail", key: "detail:door:1" });
     expect(by("B01")).toMatchObject({ kind: "floorPlan", recipe: null, generated: false });
