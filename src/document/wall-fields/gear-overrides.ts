@@ -1,0 +1,120 @@
+import { overridesOf, type OverrideHost } from "../overrides.ts";
+import { GEAR, type Equipment, type GearKind } from "./catalog.ts";
+import type { GearItem } from "./gear.ts";
+
+/**
+ * His changes to single boxes on a wall layout (BUILD-PLAN slice 10,
+ * wall-layouts.md "Modify"): a box's model, who furnishes it, hiding it,
+ * moving it on the plywood, and a box added from the catalog. Each lives in
+ * the one overrides store (overrides.ts) under
+ * `wall/<closet key>/<slot>/<prop>`, the slot being the box's key in its
+ * closet (`ups`, `pdu`, `pp1`, `acp:ACP-1-01`) or `add#<n>` for a box he
+ * added. Plot applies them as it lays the closet out (gear.ts, rack-fill.ts),
+ * so the drawing, the key, the current table, the rack and the Enclosure
+ * Schedule all read the same result, and they survive every redraw.
+ */
+
+export type GearProp = "model" | "byOthers" | "hidden" | "offset" | "box";
+export const GEAR_PROPS: readonly GearProp[] = ["model", "byOthers", "hidden", "offset", "box"];
+
+/** A catalog box, or a part number he typed that Plot does not know (it keeps the size and amps of Plot's pick). */
+export type ModelPick = { readonly id: string } | { readonly partNumber: string };
+/** A box he added: its catalog id, and the tag he gave it (else Plot numbers it). */
+export type AddedBox = { readonly id: string; readonly tag?: string };
+export type WallOffset = { readonly dxIn: number; readonly dyIn: number };
+
+export type SlotEdit = {
+  readonly model?: ModelPick;
+  readonly byOthers?: boolean;
+  readonly hidden?: boolean;
+  readonly offset?: WallOffset;
+  readonly box?: AddedBox;
+};
+
+const PREFIX = "wall/";
+export const ADD_SLOT = "add#";
+
+export const gearKey = (closetKey: string, slot: string, prop: GearProp): string => `${PREFIX}${closetKey}/${slot}/${prop}`;
+
+/** Most a box moves on the plywood, inches: six 4 x 8 sheets wide. */
+const MAX_OFFSET = 288;
+
+export function isModelPick(value: unknown): value is ModelPick {
+  if (typeof value !== "object" || value === null) return false;
+  const v = value as Record<string, unknown>;
+  if (typeof v.id === "string") return v.id in GEAR;
+  return typeof v.partNumber === "string" && v.partNumber.trim() !== "" && v.partNumber.length <= 80;
+}
+
+export function isWallOffset(value: unknown): value is WallOffset {
+  if (typeof value !== "object" || value === null) return false;
+  const { dxIn, dyIn } = value as Record<string, unknown>;
+  return typeof dxIn === "number" && typeof dyIn === "number" && Number.isFinite(dxIn) && Number.isFinite(dyIn) && Math.abs(dxIn) <= MAX_OFFSET && Math.abs(dyIn) <= MAX_OFFSET;
+}
+
+export function isAddedBox(value: unknown): value is AddedBox {
+  if (typeof value !== "object" || value === null) return false;
+  const v = value as Record<string, unknown>;
+  return typeof v.id === "string" && v.id in GEAR && GEAR[v.id]!.kind !== "rack" && (v.tag === undefined || (typeof v.tag === "string" && v.tag.length <= 40));
+}
+
+/** Is this a value Plot can use for this prop? Anything else is left in the store and ignored. */
+export function gearValueOk(prop: string, value: unknown): boolean {
+  if (prop === "model") return isModelPick(value);
+  if (prop === "byOthers") return typeof value === "boolean";
+  if (prop === "hidden") return value === true;
+  if (prop === "offset") return isWallOffset(value);
+  if (prop === "box") return isAddedBox(value);
+  return false;
+}
+
+/** A store key's closet, slot and prop, when it is a wall box change. The closet key may hold a slash; the slot and prop never do. */
+export function gearKeyParts(key: string): { closetKey: string; slot: string; prop: GearProp } | null {
+  if (!key.startsWith(PREFIX)) return null;
+  const rest = key.slice(PREFIX.length);
+  const last = rest.lastIndexOf("/");
+  const mid = rest.lastIndexOf("/", last - 1);
+  if (mid <= 0 || last <= mid + 1) return null;
+  const prop = rest.slice(last + 1) as GearProp;
+  if (!GEAR_PROPS.includes(prop)) return null;
+  return { closetKey: rest.slice(0, mid), slot: rest.slice(mid + 1, last), prop };
+}
+
+const cache = new WeakMap<object, Map<string, Map<string, SlotEdit>>>();
+
+/** Every usable change for one closet, by slot. */
+export function closetEdits(host: OverrideHost, closetKey: string): ReadonlyMap<string, SlotEdit> {
+  const store = host.overrides;
+  if (!store) return new Map();
+  let byCloset = cache.get(store);
+  if (!byCloset) {
+    byCloset = new Map();
+    for (const [key, item] of Object.entries(overridesOf(host))) {
+      const parts = gearKeyParts(key);
+      if (!parts || !gearValueOk(parts.prop, item.value)) continue;
+      const slots = byCloset.get(parts.closetKey) ?? new Map<string, SlotEdit>();
+      slots.set(parts.slot, { ...slots.get(parts.slot), [parts.prop]: item.value });
+      byCloset.set(parts.closetKey, slots);
+    }
+    cache.set(store, byCloset);
+  }
+  return byCloset.get(closetKey) ?? new Map();
+}
+
+/** The added boxes of a closet, in the order he added them. */
+export function addedBoxes(edits: ReadonlyMap<string, SlotEdit>): { slot: string; box: AddedBox; eq: Equipment }[] {
+  return [...edits]
+    .flatMap(([slot, edit]) => (slot.startsWith(ADD_SLOT) && edit.box ? [{ slot, box: edit.box, eq: GEAR[edit.box.id]!, n: Number(slot.slice(ADD_SLOT.length)) || 0 }] : []))
+    .sort((a, b) => a.n - b.n)
+    .map(({ slot, box, eq }) => ({ slot, box, eq }));
+}
+
+/** The next free added slot of a closet, past any change left for an old one. */
+export function nextAddSlot(host: OverrideHost, closetKey: string): string {
+  let top = 0;
+  for (const key of Object.keys(overridesOf(host))) {
+    const parts = gearKeyParts(key);
+    if (parts?.closetKey === closetKey && parts.slot.startsWith(ADD_SLOT)) top = Math.max(top, Number(parts.slot.slice(ADD_SLOT.length)) || 0);
+  }
+  return `${ADD_SLOT}${top + 1}`;
+}
