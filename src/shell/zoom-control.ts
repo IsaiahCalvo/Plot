@@ -1,3 +1,4 @@
+import { splitButtonHtml } from "./split-button.ts";
 import { snapGlyphSvg } from "../sheet/canvas-feedback.ts";
 import { isPolarLock } from "../sheet/draw-ui.ts";
 import { slot } from "./paint-slots.ts";
@@ -135,6 +136,7 @@ export function renderBottomStripHtml(input: { scaleLabel?: string; hasUnderlay?
       <span class="strip-sep" aria-hidden="true"></span>
       ${snapHtml()}
       ${renderZoomControlHtml(input)}
+      ${splitButtonHtml()}
     </div>`;
 }
 
