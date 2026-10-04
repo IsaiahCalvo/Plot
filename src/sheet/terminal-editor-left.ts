@@ -49,8 +49,8 @@ function conductorsHtml(v: EditorView): string {
   const rows = cables.flatMap((c) => c.conductors.map((k, i) => {
     const who = `${k.color} of ${c.code}`;
     return `<tr><td class="num te-cable">${esc(c.code)}</td><td class="te-color"><span class="te-wire">${swatch(k.color)}<span>${esc(k.color)}</span></span></td><td class="te-land">${landingSelect(v, c.id, i, who)}</td>
-      <td class="te-trace-cell"><button type="button" class="p-btn is-icon is-ghost te-trace-btn" data-te-trace="${esc(conductorNode(c.id, i))}" data-te-key="trace:${esc(`${c.id}#${i}`)}" aria-label="${esc(`Trace ${who} end to end`)}" data-tip="Trace its circuit">${icon("route", 14)}</button></td>
-      <td class="te-del-cell"><button type="button" class="p-btn is-icon te-del" data-te-drop-conductor="${esc(`${c.id}#${i}`)}" data-te-key="dropc:${esc(`${c.id}#${i}`)}" aria-label="${esc(`Delete conductor ${who}`)}" ${v.edit ? "" : "disabled"}>${icon("trash", 14)}</button></td></tr>`;
+      <td class="te-trace-cell"><button type="button" class="p-btn is-icon is-ghost te-trace-btn" data-te-trace="${esc(conductorNode(c.id, i))}" data-te-key="trace:${esc(`${c.id}#${i}`)}" aria-label="${esc(`Trace ${who} end to end`)}" data-tip="Trace its circuit">${icon("route", 16)}</button></td>
+      <td class="te-del-cell"><button type="button" class="p-btn is-icon te-del" data-te-drop-conductor="${esc(`${c.id}#${i}`)}" data-te-key="dropc:${esc(`${c.id}#${i}`)}" aria-label="${esc(`Delete conductor ${who}`)}" ${v.edit ? "" : "disabled"}>${icon("trash", 16)}</button></td></tr>`;
   }));
   const cableOptions = cables.map((c) => `<option value="${esc(c.id)}">${esc(c.code)}</option>`).join("");
   const add = v.edit

@@ -1,0 +1,214 @@
+/* The split view (docs/ui/split-view/DESIGN.md). The desk region shrinks to
+   the active pane with four insets that `split-view.ts` writes on the root;
+   the other panes sit in a fixed host over the rest of the work area. Rayon's
+   grammar: 28 px controls, 12 px type, hairlines, tokens only. */
+
+@media (min-width: 768px) {
+  html.has-split .region-desk,
+  html.has-split .region-canvas-top {
+    margin: var(--split-t, 0px) var(--split-r, 0px) var(--split-b, 0px) var(--split-l, 0px);
+  }
+
+  html.has-split .region-tool-bar {
+    margin-left: var(--split-l, 0px);
+    margin-right: var(--split-r, 0px);
+    margin-bottom: calc(var(--dock-gap) + var(--split-b, 0px));
+  }
+
+  /* The schedule strip stays under the whole split area. */
+  html.has-split .app.has-schedule .region-desk,
+  html.has-split .app.has-schedule .region-canvas-top {
+    margin-bottom: calc(var(--split-b, 0px) + var(--sc-dock-h, min(420px, 55dvh)));
+  }
+
+  html.has-split .app.has-schedule .region-tool-bar {
+    margin-bottom: calc(var(--dock-gap) + var(--split-b, 0px) + var(--sc-dock-h, min(420px, 55dvh)));
+  }
+}
+
+.split-host {
+  position: fixed;
+  z-index: var(--z-sheet);
+  pointer-events: none;
+  font: var(--weight-regular) var(--text-md) / var(--lh-md) var(--font-ui);
+  letter-spacing: var(--tracking-ui);
+  color: var(--ink);
+}
+
+.split-host[hidden] {
+  display: none;
+}
+
+.split-grid {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  grid-template-columns: 1fr 5px 1fr;
+  grid-template-rows: 1fr;
+}
+
+.split-pane {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+  background: var(--desk);
+  pointer-events: auto;
+  outline: none;
+}
+
+/* The desk shows through the active pane; its edge says where the keys go. */
+.split-pane.is-active {
+  background: transparent;
+  pointer-events: none;
+  box-shadow: inset 0 0 0 2px var(--accent);
+}
+
+.split-pane:not(.is-active):focus-visible {
+  box-shadow: inset 0 0 0 2px var(--accent-soft);
+}
+
+.split-head {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: var(--sp-1);
+  height: calc(var(--h-control) + var(--sp-2));
+  padding: 0 var(--sp-1);
+  border-bottom: var(--bd-hairline);
+  background: var(--chrome);
+}
+
+.split-head button {
+  font: inherit;
+  letter-spacing: inherit;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--ink);
+  border-radius: var(--r-control);
+  margin: 0;
+  cursor: pointer;
+}
+
+.split-head button:hover {
+  background: var(--fill);
+}
+
+.split-pick {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-1);
+  min-width: 0;
+  max-width: 100%;
+  height: var(--h-control);
+  padding: 0 var(--sp-2);
+}
+
+.split-pick .ic {
+  flex: 0 0 auto;
+  color: var(--ink-muted);
+}
+
+.split-pick-words {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.split-head-fill {
+  flex: 1 1 auto;
+}
+
+.split-head .icon-btn {
+  display: inline-grid;
+  place-items: center;
+  width: var(--h-control);
+  height: var(--h-control);
+  padding: 0;
+  color: var(--ink-muted);
+}
+
+.split-body {
+  position: relative;
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.split-body.is-table {
+  overflow: auto;
+  background: var(--chrome);
+}
+
+.split-paper {
+  position: absolute;
+  inset: 0;
+}
+
+.split-empty {
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: var(--sp-2);
+  height: 100%;
+  color: var(--ink-muted);
+}
+
+.split-empty p {
+  margin: 0;
+}
+
+.split-empty .btn {
+  height: var(--h-control);
+  padding: 0 var(--sp-3);
+  border: var(--bd-frame);
+  border-radius: var(--r-control);
+  background: var(--chrome);
+  color: var(--ink);
+  font: inherit;
+  cursor: pointer;
+}
+
+/* A gutter: a 5 px strip to grab, drawn as one hairline. */
+.split-gutter {
+  position: relative;
+  z-index: 1;
+  background: var(--chrome);
+  pointer-events: auto;
+  touch-action: none;
+  outline: none;
+}
+
+.split-gutter.is-col {
+  cursor: col-resize;
+  border-left: 1px solid var(--hairline-strong);
+  border-right: 1px solid var(--hairline-strong);
+}
+
+.split-gutter.is-row {
+  cursor: row-resize;
+  border-top: 1px solid var(--hairline-strong);
+  border-bottom: 1px solid var(--hairline-strong);
+}
+
+.split-gutter:hover,
+.split-gutter:focus-visible,
+.split-host.is-resizing .split-gutter {
+  background: var(--accent);
+  border-color: var(--accent);
+}
+
+.split-host.is-resizing {
+  user-select: none;
+}
+
+/* The split button in the bottom strip. */
+.strip-split.icon-btn {
+  color: var(--ink-muted);
+}
+
+html.has-split .strip-split.icon-btn {
+  color: var(--accent);
+}
