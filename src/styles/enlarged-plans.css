@@ -354,7 +354,7 @@
 
 .enlarged-plan-card {
   flex-wrap: wrap;
-  max-width: 470px;
+  max-width: min(470px, calc(100vw - 32px));
 }
 
 .enlarged-plan-card.is-right {
