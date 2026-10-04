@@ -30,7 +30,7 @@ import {
 import { drawTitleBlockStrip } from "./print-title-block.ts";
 import { sheetRevisionRows } from "./revisions.ts";
 import { drawMarkers } from "./print-markers.ts";
-import { drawNotesFrame } from "./print-notes.ts";
+import { drawNotesFrame, notesNeedBacking } from "./print-notes.ts";
 import {
   ARCH_D_HEIGHT_IN,
   ARCH_D_WIDTH_IN,
@@ -421,7 +421,7 @@ function renderSheetPage(document: PrintDocument, sheet: Sheet, pdfSource: PdfUn
     drawViewportEdge(page, sheet);
     // Enlarged closet plans (G14): zoomed frames of the same plan, over it.
     drawEnlargedPlans(page, document, sheet, use ? pdfSource : null);
-    drawNotesFrame(page, sheet);
+    drawNotesFrame(page, sheet, notesNeedBacking(sheet, viewportBoxInches(sheet), underlayPrints(sheet)));
     // The north arrow and key plan, in the frame's lower right corner (plan-furniture.ts).
     const furniture = planFurniture(document, sheet);
     if (furniture) drawGeneratedColumn(page, { ...furniture, scale: 1 }, viewportBoxInches(sheet));
