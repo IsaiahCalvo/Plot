@@ -1,5 +1,5 @@
 import { type DetailItem } from "../detail-layout.ts";
-import { canvasPt, TYPE } from "../paper-tokens.ts";
+import { canvasPt, PAGE_DRAWING_SCALE, TYPE } from "../paper-tokens.ts";
 import { boldWidthIn, wrapRegularText } from "../print-text.ts";
 import { TEXT } from "../typical-gen/geometry.ts";
 import type { WallColumn } from "./columns.ts";
@@ -46,6 +46,24 @@ export function wallFieldSlots(columns: readonly WallColumn[], w: number, h: num
   return { scale, slots };
 }
 
+/**
+ * The column with its line weights set so they print at the weights the drawing names, in
+ * points on 11x17, whatever scale the Sheet gives it: plywood stays 0.25 pt and an
+ * enclosure 0.72 pt when the wall grows to fill a light closet's Sheet (11x17 sizes, 2026-10-04).
+ */
+export function printedWeights(column: WallColumn["column"], scale: number): WallColumn["column"] {
+  const k = PAGE_DRAWING_SCALE / scale;
+  if (!(k > 0) || Math.abs(k - 1) < 1e-9) return column;
+  const prims = column.drawing.prims.map((p) => {
+    if (p.t === "text") return p;
+    const q = { ...p } as Record<string, unknown>;
+    for (const key of ["w", "sw"] as const) if (typeof q[key] === "number" && key in p && (key === "sw" || p.t !== "rect")) q[key] = (q[key] as number) * k;
+    if (Array.isArray(q.dash)) q.dash = (q.dash as number[]).map((d) => d * k);
+    return q as typeof p;
+  });
+  return { ...column, drawing: { ...column.drawing, prims }, hash: `${column.hash}:w${k.toFixed(4)}` };
+}
+
 export function wallFieldItems(columns: readonly WallColumn[], w: number, h: number): DetailItem[] {
   const items: DetailItem[] = [];
   const { scale, slots } = wallFieldSlots(columns, w, h);
@@ -61,7 +79,7 @@ export function wallFieldItems(columns: readonly WallColumn[], w: number, h: num
     }
     y += 0.25;
     const box = c.column.box;
-    items.push({ kind: "generated", x: left + (inner - box.w * scale) / 2, y, scale, column: c.column, typicalId: c.id });
+    items.push({ kind: "generated", x: left + (inner - box.w * scale) / 2, y, scale, column: printedWeights(c.column, scale), typicalId: c.id });
   });
   return items;
 }
