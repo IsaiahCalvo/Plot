@@ -88,6 +88,7 @@ import {
 import { defaultStroke, type ArcConstruction, type CircleConstruction, type StrokeStyle } from "./document/shapes.ts";
 import { startSheetRename } from "./shell/sheet-rename.ts";
 import { installManage } from "./sheet/manage-ui.ts";
+import { installSplitView, routeDevicePick, syncSplitView } from "./shell/split-view.ts";
 import { allSheets, drawingNumber, findSheet, TITLE_BLOCK_TEXT_FIELDS, viewportBoxInches, type TitleBlockTextField } from "./document/sheet.ts";
 import { validateJobFolderName, validatePlotName } from "./document/names.ts";
 import { plotPathForBoot } from "./document/boot-plot.ts";
@@ -152,7 +153,7 @@ import { installKeyPlace, provideKeyPlace, syncKeyPlace } from "./sheet/key-plac
 import { importSummary, type ImportReport } from "./document/excel-import.ts";
 import { applyScheduleExcelOn } from "./document/schedule.ts";
 import { applyPatchingExcelOn } from "./document/patching.ts";
-import { actionsForEdits, gridViewOf, type GridPastePlan } from "./sheet/schedule-grid-map.ts";
+import { actionsForEdits, gridViewOf, type GridEdit, type GridPastePlan } from "./sheet/schedule-grid-map.ts";
 import { commitGridEdits, keepScheduleOpen, pasteGridActions } from "./sheet/schedule-grid-commit.ts";
 import { prepareUnderlay } from "./sheet/page-picker.ts";
 import { placeMode, setPlacing } from "./shell/place-bar.ts";
@@ -731,6 +732,8 @@ function renderSoon(): void {
 
 function render(): void {
   paintSerial += 1;
+  // The split view's other panes follow this paint on the next frame (split-view.ts).
+  syncSplitView();
   const app = document.querySelector("#app");
   if (!(app instanceof HTMLElement)) {
     return;
@@ -2891,9 +2894,9 @@ async function applyClashChoices(): Promise<void> {
  * one gesture and one undo step; a paste goes through the Excel apply, so it
  * matches by Tag, asks about clashes and never places a Device on the plan.
  */
-const scheduleGridHandlers: GridHandlers = {
-  onEdits: (kind, edits) => {
-    if (!state.document || state.document.scheduleView !== kind) {
+/** Cell edits from a grid, one undo step: the strip's grid or a split view pane's. */
+function commitGridCells(kind: OpenScheduleKind, edits: readonly GridEdit[]): void {
+    if (!state.document) {
       return;
     }
     try {
@@ -2909,6 +2912,11 @@ const scheduleGridHandlers: GridHandlers = {
       setStatus(error instanceof Error ? error.message : "Plot can't edit that Schedule cell", "error");
     }
     render();
+}
+
+const scheduleGridHandlers: GridHandlers = {
+  onEdits: (kind, edits) => {
+    if (state.document?.scheduleView === kind) commitGridCells(kind, edits);
   },
   onPaste: (kind, plan) => {
     void applyGridPaste(kind, plan);
@@ -2923,13 +2931,41 @@ const scheduleGridHandlers: GridHandlers = {
   onRedo: () => {
     void redoStep();
   },
-  onRowPick: (_kind, deviceId) => showDevice(deviceId),
+  onRowPick: (_kind, deviceId) => {
+    if (!routeDevicePick(deviceId)) showDevice(deviceId);
+  },
   onShowOnPlan: (deviceId) => showDevice(deviceId, true),
   // A row is a Device: deleting it asks the same renumber-or-gap question the plan does.
   onDeleteDevice: (deviceId) => {
     state.selectedDeviceId = deviceId;
     state.deletePromptId = deviceId;
     state.deletePromptIds = [deviceId];
+    render();
+  },
+};
+
+/** A split view table pane's grid: any table, whether or not the strip shows it. */
+const paneGridHandlers: GridHandlers = {
+  ...scheduleGridHandlers,
+  onEdits: (kind, edits) => commitGridCells(kind, edits),
+  onPaste: (kind, plan) => {
+    if (state.document?.scheduleView === kind) {
+      void applyGridPaste(kind, plan);
+      return;
+    }
+    if (!state.document) return;
+    try {
+      const actions = pasteGridActions(gridViewOf(state.document, kind), plan);
+      if (actions.length > 0) {
+        state.document = commitGridEdits({ document: state.document, actions, history });
+        void persistOpen(kind === "patching" ? "Saved Patching Schedule" : "Saved Schedule");
+      }
+      if (plan.patchingRows.length > 0 || plan.scheduleRows.length > 0) {
+        setStatus("Plot pasted the cells. To add new rows, paste them in the schedule strip.", "error");
+      }
+    } catch (error) {
+      setStatus(error instanceof Error ? error.message : "Plot can't paste those cells", "error");
+    }
     render();
   },
 };
@@ -5068,6 +5104,26 @@ function provideSlots(): void {
     render();
   });
   currentDocument.provide(() => state.document);
+  installSplitView({
+    document: () => state.document,
+    jobPath: () => state.openPath,
+    openSheetId: () => state.selectedSheetId,
+    selectedDeviceId: () => state.selectedDeviceId,
+    openSheet: (sheetId) => openSheet(sheetId),
+    showDevice: (deviceId) => showDevice(deviceId),
+    pickOnSheet: (sheetId, items) => {
+      if (!state.document) return;
+      try {
+        state.document = applyTracked({ document: state.document, action: { type: "selectItems", sheetId, items } });
+        syncSelectedDevice();
+      } catch (error) {
+        setStatus(error instanceof Error ? error.message : "Plot can't select", "error");
+      }
+      render();
+    },
+    gridHandlers: paneGridHandlers,
+    closeStrip: () => void closeSchedule(),
+  });
   showStatus.provide((message, kind = "ok") => {
     setStatus(message, kind);
     render();

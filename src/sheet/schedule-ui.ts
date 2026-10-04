@@ -76,6 +76,7 @@ function scheduleHeadHtml(input: {
 }): string {
   const place = input.place ?? { attr: "data-place-sheet-table", label: "Put on sheet", title: "Place this table on a Sheet" };
   const more = [
+    { attr: "data-schedule-to-pane", label: "Open in a pane" },
     { attr: "data-copy-schedule", label: "Copy as text" },
     ...(input.readOnly
       ? []
@@ -165,9 +166,9 @@ export function renderSchedulesListHtml(input: { document: PlotDocument; open: O
  */
 let subsCache: { key: readonly unknown[]; subs: CardSubs } | null = null;
 
-const CARD_KINDS = ["camera", "door", "patching", "access", "cable", "av", "bom", "lens", "zones", "amps", "stations", "clocks"] as const satisfies readonly OpenScheduleKind[];
+export const CARD_KINDS = ["camera", "door", "patching", "access", "cable", "av", "bom", "lens", "zones", "amps", "stations", "clocks"] as const satisfies readonly OpenScheduleKind[];
 
-const CARD_TITLES: { readonly [Kind in OpenScheduleKind]: string } = {
+export const CARD_TITLES: { readonly [Kind in OpenScheduleKind]: string } = {
   camera: "Camera Schedule",
   door: "Door Schedule",
   patching: "Patching Schedule",

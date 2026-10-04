@@ -95,6 +95,17 @@ function areaHeight(): number {
   return frame?.clientHeight || window.innerHeight;
 }
 
+/** The canvas, with a split view's insets put back: the strip runs under every pane. */
+function workAreaRect(): { left: number; right: number } | undefined {
+  const rect = document.querySelector<HTMLElement>(".region-desk")?.getBoundingClientRect();
+  if (!rect) return undefined;
+  const root = document.documentElement;
+  const split = root.classList.contains("has-split");
+  const left = split ? Number.parseFloat(root.style.getPropertyValue("--split-l")) || 0 : 0;
+  const right = split ? Number.parseFloat(root.style.getPropertyValue("--split-r")) || 0 : 0;
+  return { left: rect.left - left, right: rect.right + right };
+}
+
 /** Line the dock up with the canvas and size it; also used on every resize. */
 export function syncScheduleDock(): void {
   if (typeof document === "undefined") return;
@@ -110,7 +121,7 @@ export function syncScheduleDock(): void {
   const area = areaHeight();
   const height = clampDockHeight(liveHeight ?? readDockHeight() ?? defaultDockHeight(area), area);
   document.documentElement.style.setProperty("--sc-dock-h", `${height}px`);
-  const canvas = document.querySelector<HTMLElement>(".region-desk")?.getBoundingClientRect();
+  const canvas = workAreaRect();
   const rail = document.querySelector<HTMLElement>(".icon-rail")?.getBoundingClientRect();
   const span = dockSpan({
     canvasLeft: canvas?.left ?? 0,
