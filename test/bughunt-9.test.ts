@@ -63,12 +63,12 @@ describe("plot device move --sheet", () => {
     await ok("device", "add", JOB, "--block", "C", "--sheet", "B02", "--at", "6,3");
     await ok("device", "move", JOB, "C-1-02", "--sheet", "B02");
     const list = (await ok("schedule", "list", JOB)) as { schedule: string; sync: string }[];
-    expect(list.find((row) => row.schedule === "camera")!.sync).toContain("C-1-02 sits on a floor 2 Sheet, but its tag says floor 1. Renumber it to give it a floor 2 tag.");
+    expect(list.find((row) => row.schedule === "camera-grid")!.sync).toContain("C-1-02 sits on a floor 2 Sheet, but its tag says floor 1. Renumber it to give it a floor 2 tag.");
     const renamed = await ok("device", "renumber", JOB, "C-1-02");
     expect(JSON.stringify(renamed.changes)).toContain("now Device C-2-02");
     expect(doc().devices.map((d) => [d.name, d.buildingFloor])).toEqual([["C-1-01", 1], ["C-2-02", 2], ["C-2-01", 2]]);
     const after = (await ok("schedule", "list", JOB)) as { schedule: string; sync: string }[];
-    expect(after.find((row) => row.schedule === "camera")!.sync).toBe("Matches the plan.");
+    expect(after.find((row) => row.schedule === "camera-grid")!.sync).toBe("Matches the plan.");
     // A new camera on floor 1 never takes the number the moved one gave up and still shows.
     await ok("device", "add", JOB, "--block", "C", "--sheet", "B01", "--at", "10,3");
     expect(doc().devices.at(-1)!.name).toBe("C-1-03");

@@ -6,9 +6,10 @@ import { tableRows, type SetScheduleHost, type SetTable } from "./table.ts";
 /**
  * Excel for the schedules Plot reads off the model. The file is what the
  * Sheet prints, with a Floor or group row where the Sheet has a band, and a
- * bold, frozen header, as the Patching Schedule's export writes it. Nothing
- * comes back from these files: a change belongs on the plan, in a Typical or
- * in the Camera, Door or Patching Schedule, which do read Excel back.
+ * bold, frozen header, as the Patching Schedule's export writes it. The white
+ * cells come back by Import, matched by the table's key with Survey's rules
+ * (tables/excel.ts); a gray cell belongs on the plan or in a Typical, and an
+ * import leaves it as Plot has it.
  */
 
 /** Rows for Excel: the header, each group heading on a row of its own, the rows, then any total. */

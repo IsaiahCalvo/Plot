@@ -20,6 +20,7 @@ import {
   type SetTable,
 } from "./table.ts";
 import { findCableType } from "../cable-types.ts";
+import { gearClosetName, type WallFieldHost } from "../wall-fields/closets.ts";
 import type { CableRun as LinkRun } from "../links/types.ts";
 import { panelJob, type Landing, type PanelHost } from "../panel-layout/index.ts";
 import { panelTerminal } from "../panel-layout/terminals.ts";
@@ -321,7 +322,7 @@ const COLUMNS: readonly SetColumn[] = [
   { key: "code", header: "Cable", weight: 0.7, align: "center" },
   { key: "type", header: "Cable Type", weight: 2.2 },
   { key: "from", header: "From", weight: 0.9 },
-  { key: "location", header: "Location", weight: 1.2, align: "center" },
+  { key: "location", header: "Location", weight: 1.2, edit: { kind: "field", field: "location" }, align: "center" },
   { key: "closet", header: "Termination Location", weight: 1.2, align: "center" },
   { key: "to", header: "To", weight: 1.5 },
   { key: "terminations", header: "Terminations", weight: 2 },
@@ -336,6 +337,11 @@ export function cableTypeText(host: SetScheduleHost, code: string): string {
   return type ? `${type.application}, ${type.description}` : code === "TBD" ? "Not chosen yet" : "Not in this job's Cable Types";
 }
 
+function lockedOf(tag: boolean, location: boolean): { locked?: string[] } {
+  const locked = [...(tag ? ["tag"] : []), ...(location ? ["location"] : [])];
+  return locked.length ? { locked } : {};
+}
+
 export function cableSchedule(host: SetScheduleHost): SetTable {
   const byDevice = new Map<string, CableRun[]>();
   for (const run of cableRunsOf(host)) byDevice.set(run.deviceId, [...(byDevice.get(run.deviceId) ?? []), run]);
@@ -346,7 +352,8 @@ export function cableSchedule(host: SetScheduleHost): SetTable {
       cells: [run.tag, run.composite ? `${run.code} (${run.composite})` : run.code, cableTypeText(host, run.code), device.name, locationOf(device, host), run.closet, run.to, run.terminations, run.pathway, run.length, run.typical, sheetOf(device)],
       ...(run.runId ? { runId: run.runId } : {}),
       // A composite's parts share one run and one typed tag: type it on a plain cable only.
-      ...(run.part || !run.runId ? { locked: ["tag"] } : {}),
+      // Gear in a closet prints its closet, so its Location takes no typing either.
+      ...lockedOf(Boolean(run.part || !run.runId), Boolean(gearClosetName(host as unknown as WallFieldHost, device))),
     })),
   );
   // Pathway and Length fill from drawn routes and run lengths. A job with

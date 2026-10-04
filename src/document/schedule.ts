@@ -122,7 +122,16 @@ export type ScheduleCopies = {
   readonly camera: readonly ScheduleCopyRow[];
   readonly door: readonly ScheduleCopyRow[];
   readonly patching: readonly PatchingCopyRow[];
+  /**
+   * The tables read off the model (Cable, Access and the rest), as the last
+   * export or import wrote them: table id, then the row's key (its Cable Tag,
+   * Device Name or Point Name), then each white column's header and value.
+   * The base for Survey's three-way rule (tables/excel.ts).
+   */
+  readonly tables?: TableCopies;
 };
+
+export type TableCopies = Readonly<Record<string, Readonly<Record<string, Readonly<Record<string, string>>>>>>;
 
 /** A field left out means that column is not in the file: it changes nothing. */
 export type ScheduleExcelRow = {
@@ -775,7 +784,24 @@ export function parseScheduleCopies(value: unknown): ScheduleCopies {
     camera: Array.isArray(value.camera) ? value.camera.map(parseCopyRow) : [],
     door: Array.isArray(value.door) ? value.door.map(parseCopyRow) : [],
     patching: parsePatchingCopies(value.patching),
+    ...parseTableCopies(value.tables),
   };
+}
+
+/** Only string cells survive; a damaged table copy reads as no copy (Excel's cells then win). */
+function parseTableCopies(value: unknown): { tables?: TableCopies } {
+  if (!isRecord(value)) return {};
+  const tables: Record<string, Record<string, Record<string, string>>> = {};
+  for (const [id, rows] of Object.entries(value)) {
+    if (!isRecord(rows)) continue;
+    const out: Record<string, Record<string, string>> = {};
+    for (const [key, cells] of Object.entries(rows)) {
+      if (!isRecord(cells)) continue;
+      out[key] = Object.fromEntries(Object.entries(cells).filter((entry): entry is [string, string] => typeof entry[1] === "string"));
+    }
+    tables[id] = out;
+  }
+  return Object.keys(tables).length ? { tables } : {};
 }
 
 export function parseScheduleView(value: unknown): OpenScheduleKind | null {
