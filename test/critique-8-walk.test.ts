@@ -92,6 +92,8 @@ describe("the eighth review's fixes, in the browser", () => {
     const page = await browser.newPage({ viewport: { width: 1024, height: 768 } });
     await createJob(page, server.baseUrl, "Walk Eight");
     const box = (await page.locator("[data-viewport]").boundingBox())!;
+    // A long group shows six tiles first (ruling 2026-10-03): open "More cameras" when the Axis dome is folded away.
+    await page.locator(".cat:has(.tile[data-block-id=\"block-c\"]) [data-cat-more][aria-expanded=\"false\"] >> visible=true").first().click({ timeout: 2000 }).catch(() => {});
     await page.locator('.tile[data-block-id="block-c"] >> visible=true').first().click();
     const a = { x: box.x + box.width * 0.2, y: box.y + box.height * 0.25 };
     await page.mouse.click(a.x, a.y);

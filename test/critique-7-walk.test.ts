@@ -114,6 +114,8 @@ describe("the seventh review's fixes, in the browser", () => {
     const zoomed = await planZoom(page);
     expect(zoomed).not.toMatch(/scale\(1\)$/);
     // Placing: Esc stops placing (or lets the pick go) and keeps the Viewport.
+    // A long group shows six tiles first (ruling 2026-10-03): open "More cameras" when the Axis dome is folded away.
+    await page.locator(".cat:has(.tile[data-block-id=\"block-c\"]) [data-cat-more][aria-expanded=\"false\"] >> visible=true").first().click({ timeout: 2000 }).catch(() => {});
     await page.locator('.tile[data-block-id="block-c"] >> visible=true').first().click();
     await page.mouse.click(at.x + 40, at.y + 20);
     await expect.poll(() => page.locator('[data-device-id][aria-label^="C-1-01,"]').count()).toBeGreaterThan(0);
@@ -137,6 +139,8 @@ describe("the seventh review's fixes, in the browser", () => {
     const desk = await browser.newPage({ viewport: { width: 1440, height: 900 } });
     await createJob(desk, server.baseUrl, "Phone Job", "Phone Job");
     const box = (await desk.locator("[data-viewport]").boundingBox())!;
+    // A long group shows six tiles first (ruling 2026-10-03): open "More cameras" when the Axis dome is folded away.
+    await desk.locator(".cat:has(.tile[data-block-id=\"block-c\"]) [data-cat-more][aria-expanded=\"false\"] >> visible=true").first().click({ timeout: 2000 }).catch(() => {});
     await desk.locator('.tile[data-block-id="block-c"] >> visible=true').first().click();
     await desk.mouse.click(box.x + box.width * 0.2, box.y + box.height * 0.25);
     await expect.poll(() => desk.locator('[data-device-id][aria-label^="C-1-01,"]').count()).toBeGreaterThan(0);

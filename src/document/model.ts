@@ -3380,7 +3380,8 @@ function onto11x17Layout(document: PlotDocument): PlotDocument {
       let next: Sheet = words === sheet.viewport.drawingScale ? sheet : { ...sheet, viewport: { ...sheet.viewport, drawingScale: words } };
       const box = viewportBoxInches(next);
       const fit = fitIntoFrame(next, devices, box);
-      if (fit === "keep") return { ...next, oldFrame: true as const };
+      // Only a plan keeps the old frame; a page Plot draws is laid out for the new one.
+      if (fit === "keep") return next.kind === "plan" ? { ...next, oldFrame: true as const } : next;
       if (fit.dxIn !== 0 || fit.dyIn !== 0) {
         const slid = slideSheet(next, devices, fit.dxIn, fit.dyIn);
         next = slid.sheet;
