@@ -7,7 +7,7 @@
 - The fix is one pattern for every page Plot draws: Plot draws it, you can change any piece and the change sticks, you can lock a page after it goes out, and you can turn it into a plain page you draw yourself.
 - One table works the same everywhere: type in white cells, paste from Excel, send it to Excel and back, pick a row to find the device.
 - An agent can do all of it from the command line, and can look at any page it changed.
-- `BUILD-PLAN.md` lists the work in order. The first three pieces are small and stop lost work, show where each page is edited, and link every page to every other.
+- `BUILD-PLAN.md` lists the work in order. The first three pieces stop lost work, show on every page where it is edited, and link every page to every other. Four helpers can start at once.
 
 ---
 
