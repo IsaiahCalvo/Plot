@@ -5,7 +5,8 @@
  * kept here, survives every redraw, and resets to Plot's value in one click.
  *
  * Today it holds the riser labels he dragged (`riser/group/<group key>/offset`)
- * and the Legend rows he hid or added (`legend/symbol/<block id>/hidden`).
+ * and the Legend rows he hid or added (`legend/symbol/<block id>/hidden`),
+ * reworded (`/words`) or moved (`/order`, legend-overrides.ts).
  * A PLT from before kept these in `riser.labelOffsets` and the front record's
  * `legendHidden` and `legendAdded`; they move here when it opens.
  */
@@ -119,7 +120,13 @@ const strings = (value: unknown): string[] => (Array.isArray(value) ? value.filt
 /** A saved value Plot can use for its key; anything else is dropped. */
 function usable(key: string, value: unknown): boolean {
   if (key.startsWith(RISER_LABEL)) return key.endsWith("/offset") && isOffset(value);
-  if (key.startsWith(LEGEND_ROW)) return key.endsWith("/hidden") && typeof value === "boolean";
+  if (key.startsWith(LEGEND_ROW)) {
+    if (key.endsWith("/hidden")) return typeof value === "boolean";
+    // His words for a row (slice 15), and its place: a sort key among the rows (legend-overrides.ts).
+    if (key.endsWith("/words")) return typeof value === "string" && value.trim() !== "" && value.length <= 120;
+    if (key.endsWith("/order")) return typeof value === "number" && Number.isFinite(value);
+    return false;
+  }
   return overrideParts(key) !== null && value !== undefined;
 }
 

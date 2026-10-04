@@ -47,6 +47,8 @@ export type TableRow = {
   readonly cells: readonly string[];
   /** The cable run a Cable Schedule row stands for, so its tag can be typed. */
   readonly runId?: string;
+  /** What the row's white cells write when it is not a Device: a Cable Type id. */
+  readonly target?: string;
   /** Column keys this row takes no typing in, though the column does. */
   readonly locked?: readonly string[];
 };
