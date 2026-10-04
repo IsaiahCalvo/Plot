@@ -1,11 +1,11 @@
 // The live test site's sample jobs, written as JSON the site loads at start:
 //   node scripts/demo/make-site-jobs.ts <out dir>
 // - "Sample School": a made-up one-story K-12 school (make-school-plan.mjs) with
-//   front Sheets, an MDF and an IDF, card reader doors on Typical A1, cameras on
-//   N1, access points on W1, an ACP, home runs, the set schedules on Sheets, an
+//   front Sheets, an MDF and an IDF, card reader doors on Typical A1, Axis N1 and
+//   Verkada cameras, access points on W1, an ACP, home runs, the set schedules on Sheets, an
 //   issue recorded, and a site plan on a made-up aerial (make-aerial.mjs).
-// - "Sample Two-Story School": the same ground floor plus a second floor, an
-//   IDF on each floor, so the riser shows two floors.
+// - "Sample Two-Story School": the same front Sheets and ground floor plus a
+//   second floor, an IDF on each floor, so the riser shows two floors.
 // No customer names or customer drawings: every plan and name here is made up.
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
@@ -17,6 +17,7 @@ import { act, dropAll, planToSheet, placeSchoolPlan, type Drop } from "./site-jo
 import { addSitePlan } from "./site-plan-sheet.ts";
 import { homeClosetOf } from "../../src/document/links/closets.ts";
 import { findCableType } from "../../src/document/cable-types.ts";
+import { renumberTypicalActions } from "../../src/document/typical-numbers.ts";
 
 
 const library = builtinTypicalsLibrary();
@@ -57,9 +58,12 @@ const DOORS_1: Drop[] = [
   ["block-cr", 174, 112.5], ["block-dc", 176, 108.8], // kitchen service door
   ["block-cr", 120.5, 40.3], ["block-dc", 123.5, 43.6], // IDF 110
 ];
+// A real job's mix (Schneider fidelity round 5 wants O01 to show more than one camera): Verkada CD53 domes
+// beside Axis N1 domes in the corridors, CH53 multisensors over the big rooms, CB53 bullets outside.
 const CAMERAS_1: Drop[] = [
-  ["block-c", 10, 37], ["block-c", 45, 37], ["block-c", 80, 37], ["block-c", 115, 37], ["block-c", 150, 37], ["block-c", 185, 37], ["block-c", 232, 37],
-  ["block-c", 205, 27], ["block-c", 156, 76], ["block-c", 190, 47], ["block-c", 199, 105], ["block-c", 236, 47], ["block-c", 190, 105],
+  ["block-c", 10, 37], ["block-vk-cd53", 45, 37], ["block-c", 80, 37], ["block-vk-cd53", 115, 37], ["block-vk-cd53", 150, 37], ["block-c", 185, 37], ["block-vk-cd53", 232, 37],
+  ["block-c", 205, 27], ["block-vk-ch53", 156, 76], ["block-vk-cd53", 190, 47], ["block-vk-ch53", 199, 105], ["block-vk-ch53", 236, 47], ["block-c", 190, 105],
+  ["block-vk-cb53", -2, -2], ["block-vk-cb53", 242, -2], ["block-vk-cb53", 242, 112],
 ];
 const APS_1: Drop[] = [
   ...[15, 45, 75, 105, 135].map((x): Drop => ["block-wap", x, 24]),
@@ -69,7 +73,7 @@ const APS_1: Drop[] = [
 const OTHER_1: Drop[] = [["block-acp", 236, 3], ["block-sw", 229, 3], ["block-sw", 126, 52], ["block-md", 199.5, 3.5], ["block-ic", 211, -2.5]];
 
 const DOORS_2: Drop[] = [["block-cr", 2.5, 44], ["block-dc", 1.4, 39], ["block-cr", 120.5, 40.3], ["block-dc", 123.5, 43.6]];
-const CAMERAS_2: Drop[] = [["block-c", 10, 37], ["block-c", 45, 37], ["block-c", 80, 37], ["block-c", 115, 37], ["block-c", 145, 37]];
+const CAMERAS_2: Drop[] = [["block-c", 10, 37], ["block-vk-cd53", 45, 37], ["block-c", 80, 37], ["block-vk-cd53", 115, 37], ["block-vk-cd53", 145, 37], ["block-vk-cb53", -2, 76]];
 const APS_2: Drop[] = [...[15, 45, 75, 105, 135].map((x): Drop => ["block-wap", x, 24]), ...[15, 45, 75, 105].map((x): Drop => ["block-wap", x, 50])];
 
 /** Each closet's Switch Device on the plan, by closet id: the closet's one switch. */
@@ -144,6 +148,14 @@ function systemsEverywhere(document: PlotDocument): PlotDocument {
   return doc;
 }
 
+/**
+ * Close up each Typical family the way Issue's Renumber Typicals does (A1, A5, A9 become A1, A2, A3), so his
+ * first Issue shows no skip box. Each copy keeps its library link, so a lookup by library code still finds it.
+ */
+function renumbered(document: PlotDocument): PlotDocument {
+  return act(document, ...(renumberTypicalActions(document.typicals) as PlotAction[]));
+}
+
 function homeRuns(document: PlotDocument): PlotDocument {
   const at = planToSheet(document, "B1");
   return act(
@@ -183,11 +195,11 @@ export function sampleSchool(plan1: Buffer, aerial: Buffer): PlotDocument {
   // Only the schedules this school fills: an empty LENS, paging or clock schedule printed "No devices yet." on five pages (bughunt 11).
   for (const kind of SET_SCHEDULE_KINDS) if (rowCount(setScheduleOf(doc, kind)) > 0) doc = act(doc, { type: "putScheduleOnSheets", kind } as PlotAction);
   doc = act(doc, { type: "recordIssue", issue: { number: "0", date: "10/01/26", description: "Submittal", basis: "Sample drawings", by: "EDC" } } as PlotAction);
-  return act(systemsEverywhere(doc), { type: "clearSelection" }, { type: "setLastOpenSheet", sheetId: "B1" });
+  return act(renumbered(systemsEverywhere(doc)), { type: "clearSelection" }, { type: "setLastOpenSheet", sheetId: "B1" });
 }
 
 export function sampleTwoStory(plan1: Buffer, plan2: Buffer): PlotDocument {
-  let doc = act(createProject({ name: "Sample Two-Story School" }), { type: "createSheet", section: "B", name: "First Floor Plan", buildingFloor: 1 }, { type: "createSheet", section: "B", name: "Second Floor Plan", buildingFloor: 2 });
+  let doc = act(createProject({ name: "Sample Two-Story School" }), { type: "createFrontSheets" } as PlotAction, { type: "createSheet", section: "B", name: "First Floor Plan", buildingFloor: 1 }, { type: "createSheet", section: "B", name: "Second Floor Plan", buildingFloor: 2 });
   doc = titleBlock(withTypicals(doc), "Sample Two-Story School");
   const ground = groundFloor(doc, plan1);
   doc = placeSchoolPlan(ground.doc, "B2", plan2, "Sample School Floor 2.pdf");
@@ -196,7 +208,7 @@ export function sampleTwoStory(plan1: Buffer, plan2: Buffer): PlotDocument {
   const switches = { ...ground.switches, "closet-idf2": upstairs.ids.at(-2)! };
   doc = landOnSwitches(wingToIdf(closets(doc, 2, switches), ground.wing));
   doc = homeRuns(doc);
-  return act(systemsEverywhere(doc), { type: "clearSelection" }, { type: "setLastOpenSheet", sheetId: "B1" });
+  return act(renumbered(systemsEverywhere(doc)), { type: "clearSelection" }, { type: "setLastOpenSheet", sheetId: "B1" });
 }
 
 const isMain = process.argv[1]?.endsWith("make-site-jobs.ts");
