@@ -11,7 +11,7 @@ export const ARCH_D_HEIGHT_IN = 24;
 export const ARCH_D_WIDTH_PT = ARCH_D_WIDTH_IN * PT_PER_IN;
 export const ARCH_D_HEIGHT_PT = ARCH_D_HEIGHT_IN * PT_PER_IN;
 
-/** F1 Helvetica, F2 Helvetica-Bold, F3 Times-Roman, F4 Times-Bold, F5 Helvetica-Oblique, and the narrow Helvetica. */
+/** F1 Liberation Sans, F2 its bold, F3 Times-Roman, F4 Times-Bold, F5 Liberation Sans italic, and the narrow face (Liberation Sans at 82 %). */
 export type PdfFont = "F1" | "F2" | "F3" | "F4" | "F5" | "ArialNarrow";
 
 export type PdfPoint = { readonly x: number; readonly y: number };
@@ -600,27 +600,30 @@ export function imageFromBytes(input: { mimeType: string; bytes: Uint8Array }): 
   };
 }
 
-/** The fonts every page names, as the standard-14 faces with WinAnsi (no embedding). */
-const PAGE_FONTS: readonly (readonly [PdfFont, string, boolean])[] = [
-  ["F1", "Helvetica", false],
-  ["F2", "Helvetica-Bold", false],
-  ["ArialNarrow", "Helvetica", true],
-  ["F3", "Times-Roman", false],
-  ["F4", "Times-Bold", false],
-  ["F5", "Helvetica-Oblique", false],
+/**
+ * The fonts every page names. F1, F2, F5, the narrow face and the halo faces
+ * print in embedded Liberation Sans, Arial's metric twin: the guide sets
+ * drawings in Arial, one family per sheet (schneider-guide README, type
+ * scale), and its advance widths are Helvetica's, so every word keeps the
+ * width it was laid out with (UI audit 3, item 1). Made by Claude 2026-10-04,
+ * Isaiah may overrule. Times stays a standard face (WinAnsi, no embedding).
+ */
+const PAGE_FONTS: readonly (readonly [PdfFont | "H1" | "H2", PaperFont])[] = [
+  ["F1", "liberation"],
+  ["F2", "liberation-bold"],
+  ["ArialNarrow", "liberation"],
+  ["F5", "liberation-italic"],
+  ["H1", "liberation"],
+  ["H2", "liberation-bold"],
 ];
 
-/**
- * The halo faces: the same Helvetica, with a ToUnicode map that reads every
- * code as U+200B, a zero-width format mark. The white halo is a second text
- * run under the ink; without this, Find in a PDF viewer met every tag and Zone
- * name twice (critique 8). pdf.js drops format marks from its text; Acrobat
- * also skips the run, which is marked an Artifact (`haloTextIn`).
- */
-const HALO_FONTS: readonly (readonly [string, string])[] = [
-  ["H1", "Helvetica"],
-  ["H2", "Helvetica-Bold"],
+const STANDARD_FONTS: readonly (readonly [PdfFont, string])[] = [
+  ["F3", "Times-Roman"],
+  ["F4", "Times-Bold"],
 ];
+
+/** The faces F1 to F5 print in, always embedded. */
+const PAGE_PAPER_FONTS: readonly PaperFont[] = ["liberation", "liberation-bold", "liberation-italic"];
 
 /** The halo face for an ink face. */
 export function haloFontOf(font: "F1" | "F2"): "H1" | "H2" {
@@ -664,16 +667,19 @@ export async function writeArchDPdf(pages: readonly PdfPageContent[]): Promise<U
   const doc = await PDFDocument.create({ updateMetadata: false });
   const context = doc.context;
   const fonts = context.obj({});
-  for (const [name, face, narrow] of PAGE_FONTS) {
-    const font = context.obj({ Type: "Font", Subtype: "Type1", BaseFont: face, Encoding: "WinAnsiEncoding", ...(narrow ? { Name: name } : {}) });
-    fonts.set(PDFName.of(name), context.register(font));
+  for (const [name, face] of STANDARD_FONTS) {
+    fonts.set(PDFName.of(name), context.register(context.obj({ Type: "Font", Subtype: "Type1", BaseFont: face, Encoding: "WinAnsiEncoding" })));
   }
+  // The halo faces read every code as U+200B, a zero-width format mark. The white halo is a second
+  // text run under the ink; without this, Find in a PDF viewer met every tag and Zone name twice
+  // (critique 8). pdf.js drops format marks from its text; Acrobat also skips the run, which is
+  // marked an Artifact (`haloTextIn`).
   const silent = context.register(context.stream(ascii(silentToUnicode()), {}));
-  for (const [name, face] of HALO_FONTS) {
-    const font = context.obj({ Type: "Font", Subtype: "Type1", BaseFont: face, Encoding: "WinAnsiEncoding", ToUnicode: silent });
-    fonts.set(PDFName.of(name), context.register(font));
+  const embedded = await embedPaperFonts(context, fonts, pages, silent, PAGE_PAPER_FONTS);
+  for (const [name, face] of PAGE_FONTS) {
+    const refs = embedded.get(face)!;
+    fonts.set(PDFName.of(name), name === "H1" || name === "H2" ? refs.halo : refs.ink);
   }
-  await embedPaperFonts(context, fonts, pages, silent);
   for (const content of pages) {
     const page = doc.addPage([ARCH_D_WIDTH_PT, ARCH_D_HEIGHT_PT]);
     const resources = context.obj({ Font: fonts });
