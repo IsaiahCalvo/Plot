@@ -284,6 +284,14 @@ UI audit 2 (2026-10-04). `docs/ui/audit-ui/ROUND-2.md`. Tests: `test/audit-ui-2.
 - 2026-10-04 (coordinator's call): The Drawing List always prints five revision columns, 0 to 4, the ones not issued blank, as SE-011 A04; more once a job passes its fifth issue.
 - 2026-10-04 (coordinator's call): A riser's floors stack from the top of the drawing area, each with one floor line the full width and one name, however many closets share the floor (guide `riser.md`).
 
+UI audit 3 (2026-10-04). `docs/ui/audit-ui/ROUND-3.md`. Tests: `test/audit-ui-3.test.ts`.
+
+- 2026-10-04 (made by Claude, Isaiah may overrule): Every word Plot draws on the PDF prints in embedded Liberation Sans (Arial's metric twin), not the standard Helvetica each reader swaps for its own face. Carlito stays where a Schneider drawing uses Calibri. Widths are the same, so nothing moves.
+- 2026-10-04 (made by Claude, Isaiah may overrule): The Typicals panel shows each Typical's name over its facts, in a two-line row.
+- 2026-10-04 (made by Claude, Isaiah may overrule): The Revision Log takes SE-011's headers (Revision Number, Revision Date, Project Number, Revision Description) and keeps Reflects Changes Up To; Project Number prints the job number. A Pending RFI Log with SE-011's three columns and three blank rows prints under it.
+- 2026-10-04 (made by Claude, Isaiah may overrule): A long Drawing List that does not fit narrows its Description column (5 in at least) to fit one more table across, when that places more of the list.
+- 2026-10-04 (made by Claude, Isaiah may overrule): When a tall detail sets the smallest scale on a detail Sheet, every detail there prints at that one scale (the 2026-10-04 one-scale ruling, which the layout had skipped in that case).
+
 UX architecture slice 2, "Made by Plot" card and one double-click rule (2026-10-04). `docs/ui/ux-architecture/BUILD-PLAN.md`, slice 2. Tests: `test/page-card.test.ts`.
 
 - 2026-10-04 (made by Claude, Isaiah may overrule): Every Sheet shows a card at the top of the right panel. A page Plot draws (cover, Legend, Drawing List, riser, wall layouts, the Enclosure and Board Schedules, panel layouts, detail Sheets, schedule Sheets) reads "Made by Plot", says what it is made from, and links each source to where you change it. A floor plan you draw reads "Your Sheet" and counts its Devices. The riser card also holds the riser's own settings: main closet, the systems it shows, and putting moved labels back.
