@@ -183,7 +183,8 @@ function openTable(out: FrontItem[], at: { x: number; y: number; columns: readon
 }
 
 function cablesBlock(out: FrontItem[], cables: readonly CableType[], typicals: readonly TypicalIndexRow[], x: number, w: number, h: number): void {
-  const size = w > 11 ? 16 : 12;
+  // Schneider's legend tables at the body size, 8.04 pt on 11x17; a narrow column never under 6.74 pt.
+  const size = w > 11 ? BODY_PT : canvasPt(TYPE.tableI);
   let y = 0.2;
   if (cables.length === 0) {
     // No heading on paper over an empty table; the hint shows on screen only.
