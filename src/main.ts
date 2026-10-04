@@ -81,6 +81,7 @@ import { printedTitle } from "./document/schedule-actions.ts";
 import type { TableView } from "./document/schedule-placement.ts";
 import { printedKindOf } from "./sheet/schedule-sync.ts";
 import { serializeModelTableTsv, serializeModelTableXlsx, tableFileName, tableSpec } from "./document/tables/index.ts";
+import { frontSheetOf } from "./document/front-sheets.ts";
 import {
   isPatchingSheet,
   parsePatchingTsv,
@@ -2492,6 +2493,14 @@ async function putScheduleOnSheets(): Promise<void> {
     return;
   }
   const printed = kind ? printedKindOf(kind) : null;
+  if (state.document && kind === "cableTypes") {
+    // The Legend prints the Cable Types the set uses: the button only goes there.
+    const legend = frontSheetOf(state.document.sections, "legend");
+    if (legend) openSheet(legend.id);
+    setStatus(legend ? `Cable Types: Sheet ${drawingNumber(legend.id)}` : "Add the front Sheets first. The Legend prints the Cable Types.", legend ? "ok" : "error", legend?.id ?? null);
+    render();
+    return;
+  }
   if (state.document && (kind === "enclosure" || kind === "board")) {
     // G01 and H01 print these by themselves: the button only goes there.
     const spec = tableSpec(kind);

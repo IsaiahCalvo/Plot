@@ -45,7 +45,7 @@ export function overrideRows(doc: PlotDocument): OverrideRow[] {
       const parts = overrideParts(key);
       const base = { key, recipe: parts?.recipe ?? key.split("/")[0] ?? "", by: item.by, at: item.at };
       if (parts?.recipe === "riser" && riser) return { ...base, ...riser(parts.item) };
-      if (parts?.recipe === "legend" && legend) return { ...base, ...legend(parts.item, item.value === true) };
+      if (parts?.recipe === "legend" && legend) return { ...base, ...legend(parts.item, parts.prop, item.value) };
       const hand = parts?.recipe === "panel" && panel ? panel(key, item.value) : null;
       if (hand) return { ...base, ...hand };
       if (parts?.recipe === "wall" && wall) return { ...base, ...wall(key, item.value) };
@@ -86,13 +86,20 @@ function riserFacts(doc: PlotDocument): (item: string) => Pick<OverrideRow, "wor
   };
 }
 
-function legendFacts(doc: PlotDocument): (blockId: string, hidden: boolean) => Pick<OverrideRow, "words" | "used" | "sheetIds"> {
+function legendFacts(doc: PlotDocument): (blockId: string, prop: string, value: unknown) => Pick<OverrideRow, "words" | "used" | "sheetIds"> {
   const rows = new Map(legendRows(doc).map((row) => [row.blockId, row]));
   const sheet = frontSheetOf(doc.sections, "legend");
-  return (blockId, hidden) => {
+  return (blockId, prop, value) => {
     const row = rows.get(blockId);
-    if (!row) return { words: `${hidden ? "Hid" : "Added"} a Legend row for a symbol no longer in the Stencil`, used: false, sheetIds: [] };
-    const name = `${row.code && row.code !== row.name ? `${row.code} ` : ""}${row.name}`;
-    return { words: hidden ? `Hid Legend row: ${name}` : `Added Legend row: ${name}${row.placed > 0 ? "" : " (none placed)"}`, used: true, sheetIds: sheet ? [sheet.id] : [] };
+    const hidden = value === true;
+    if (!row) {
+      const what = prop === "words" ? "Reworded" : prop === "order" ? "Moved" : hidden ? "Hid" : "Added";
+      return { words: `${what} a Legend row for a symbol no longer in the Stencil`, used: false, sheetIds: [] };
+    }
+    const name = `${row.code && row.code !== row.plotName ? `${row.code} ` : ""}${row.plotName}`;
+    const sheetIds = sheet ? [sheet.id] : [];
+    if (prop === "words") return { words: `Reworded Legend row: ${name} reads "${String(value)}"`, used: true, sheetIds };
+    if (prop === "order") return { words: `Moved Legend row: ${name}`, used: true, sheetIds };
+    return { words: hidden ? `Hid Legend row: ${name}` : `Added Legend row: ${name}${row.placed > 0 ? "" : " (none placed)"}`, used: true, sheetIds };
   };
 }

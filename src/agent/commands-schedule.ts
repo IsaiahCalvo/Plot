@@ -126,6 +126,7 @@ export function printedKindOfName(ref: string): string {
   if (name === "door") return "access";
   if (name === "camera-grid") return "camera";
   const kind = setKindOf(name);
+  if (name === "cableTypes") throw new ArgsError("Plot always prints the Cable Types the set uses on the Legend.");
   if (!kind) throw new ArgsError(`Plot always prints the ${titleOf(name)} on ${name === "board" ? "H01" : "G01"}, from your ${name === "board" ? "panels" : "closets"}.`);
   return kind;
 }
