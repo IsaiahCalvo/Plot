@@ -77,7 +77,7 @@ export function traceBarHtml(spec: TypicalSpec, target: TraceTarget): string {
   const steps = on.steps?.length ? `<ol class="te-trace-steps">${on.steps.map((s) => `<li>${esc(s)}</li>`).join("")}</ol>` : "";
   const words = on.problem ? `${headlineHtml(on.words)}${steps}` : esc(on.words);
   return `<div class="te-trace-bar is-on${on.problem ? " is-problem" : ""}" role="status">${icon(on.problem ? "warn" : "route", 14)}<span>${words}</span>
-    <button type="button" class="p-btn is-icon is-ghost" data-te-trace-clear data-te-key="trace-clear" aria-label="Clear the trace" data-tip="Clear">${icon("x", 14)}</button></div>`;
+    <button type="button" class="p-btn is-icon is-ghost" data-te-trace-clear data-te-key="trace-clear" aria-label="Clear the trace" data-tip="Clear">${icon("x", 16)}</button></div>`;
 }
 
 function problemHtml(p: CircuitProblem, shown: boolean): string {

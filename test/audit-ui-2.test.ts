@@ -1,4 +1,9 @@
+import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
+import { legendItems } from "../src/document/front-layout-legend.ts";
+import { detailItems } from "../src/document/detail-layout.ts";
+import { defaultCableTypes } from "../src/document/cable-types.ts";
+import { titleBlockScaleLabel } from "../src/document/sheet.ts";
 import { layoutSchedule, schedulePageItems } from "../src/document/set-schedules/layout.ts";
 import { SCHEDULE_TABLE_TOP_IN, SCHEDULE_TITLE_BASELINE_IN, SCHEDULE_TITLE_BASELINE_IN11, SCHEDULE_TITLE_PT, SCHEDULE_TITLE_PT11 } from "../src/document/schedule-title.ts";
 import { enclosureScheduleDrawing } from "../src/document/gear-model/enclosure-schedule.ts";
@@ -145,5 +150,54 @@ describe("the Drawing List's revision columns", () => {
     expect(headers(["0"])).toEqual(["0", "1", "2", "3", "4"]);
     expect(headers(["0", "1", "2", "3", "4", "5"])).toEqual(["0", "1", "2", "3", "4", "5"]);
     expect(revisionHeader(list(["A"]) as never, 1)).toBe("");
+  });
+});
+
+describe("the Legend's Part No. column", () => {
+  it("prints a part with its plenum note in two lines, not word by word", () => {
+    const cable = defaultCableTypes().find((type) => type.code === "L")!;
+    const items = legendItems({ cables: [cable], typicals: [], symbols: [], abbreviations: [], labeling: null } as never, 0, 32, 22);
+    const words = items.flatMap((item) => (item.kind === "text" ? [item.text] : []));
+    expect(words).toContain("CAROL 4ERS1S");
+    expect(words).toContain("(plenum: 4EPL1S)");
+  });
+});
+
+describe("Drawing Scale on a system diagram", () => {
+  it("prints None off Section B, and NTS only on an unscaled floor plan", () => {
+    const doc = act(newProjectDocument({ name: "Diagram" }), { type: "createSheet", section: "C", name: "System Diagram" });
+    const sheets = doc.sections.flatMap((s) => s.sheets);
+    expect(titleBlockScaleLabel(sheets.find((s) => s.name === "System Diagram")!)).toBe("None");
+    expect(titleBlockScaleLabel(sheets.find((s) => /^B\d+$/.test(s.id))!)).toBe("NTS");
+  });
+});
+
+describe("detail titles on one Sheet", () => {
+  it("all break after the colon once one does", () => {
+    const byCode = (code: string) => library.typicals.find((t) => `${t.family}${t.number}` === code)!;
+    const items = detailItems({ typicals: [byCode("A1"), byCode("A5"), byCode("A9")], cableTypes: [], columns: 3, w: 32.5, h: 22.9 });
+    const titles = items.flatMap((item) => (item.kind === "text" && item.sizePt === 18 ? [item.text] : []));
+    expect(titles.filter((title) => /^Door Type A\d+ Layout and Wiring:$/.test(title))).toHaveLength(3);
+  });
+});
+
+describe("the desk", () => {
+  const css = (file: string) => readFileSync(file, "utf8");
+
+  it("cuts every Typical's name at one edge: the facts are one shared column", () => {
+    const typicals = css("src/styles/typicals.css");
+    expect(typicals).toMatch(/\.ty-list \{[^}]*grid-template-columns: auto minmax\(0, 1fr\) auto/);
+    expect(typicals).toMatch(/\.ty-list \.ty-row \{[^}]*grid-template-columns: subgrid/);
+  });
+
+  it("shows no Floor field on a page Plot draws, where a floor means nothing", () => {
+    expect(css("src/shell/selection-panel.ts")).toContain('${isGeneratedPage(document, sheet) ? "" : row("Floor", input(floor))}');
+  });
+
+  it("draws 16 px glyphs in the panels' 28 px icon buttons, not 14", () => {
+    for (const file of ["src/sheet/sheets-panel.ts", "src/sheet/closets-pane.ts", "src/sheet/typical-editor.ts", "src/sheet/terminal-editor-left.ts", "src/shell/selection-panel.ts"]) {
+      const lines = css(file).split("\n").filter((line) => /is-icon/.test(line));
+      expect(lines.some((line) => /icon\("[a-z-]+", 14\)/.test(line)), file).toBe(false);
+    }
   });
 });

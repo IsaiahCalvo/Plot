@@ -1012,13 +1012,13 @@ function sheetSettingsBody(document: PlotDocument, sheet: Sheet | null): string 
   }
   const underlay = sheet.viewport.underlay;
   const calibrate = underlay
-    ? `<button type="button" class="pp-join" data-forward="[data-calibrate-start]" title="Calibrate the Drawing Scale off two points" aria-label="Calibrate Drawing Scale" ${canEdit() ? "" : "disabled"}>${icon("ruler", 14)}</button>`
+    ? `<button type="button" class="pp-join" data-forward="[data-calibrate-start]" title="Calibrate the Drawing Scale off two points" aria-label="Calibrate Drawing Scale" ${canEdit() ? "" : "disabled"}>${icon("ruler", 16)}</button>`
     : "";
   const scale = `<div class="pp-joined">${stat(titleBlockScaleLabel(sheet, document.printPaper === "ansiB" ? "half" : "arch-d") || "—", underlay ? "Calibrate sets this from two points on the Underlay. A plan with no scale prints NTS." : "Place an Underlay first. A plan with no scale prints NTS.")}${calibrate}</div>`;
   const floor = { edit: "sheet-floor", value: String(sheet.buildingFloor), label: "Building floor", numeric: true, data: `data-sheet-id="${esc(sheet.id)}"` };
   const sheetRows = `
     ${row("Name", input({ edit: "sheet-name", value: sheet.titleBlock.drawingTitle || sheet.name, label: "Sheet name", data: `data-sheet-id="${esc(sheet.id)}"` }))}
-    ${row("Floor", input(floor))}
+    ${isGeneratedPage(document, sheet) ? "" : row("Floor", input(floor))}
     ${row("Paper", stat(drawingSizeLabel(sheet, document.printPaper), "Change it for the whole set with the Project's Paper pick"))}
     ${row("Scale", scale)}
     ${row("For Record", forRecordSeg(sheet))}

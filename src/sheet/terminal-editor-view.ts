@@ -80,7 +80,7 @@ function terminalRow(v: EditorView, index: number): string {
       <td class="te-wire-cell">${wireCell}</td>
       <td class="te-kind">${select(`kind:${t.name}`, `${name} kind`, options, v.edit ? "" : "disabled")}</td>
       <td class="te-lead">${input(`lead:${t.name}`, t.lead ?? "", `${name} lead color, for a pigtail`, ro, 'placeholder="–"')}</td>
-      <td class="te-del-cell"><button type="button" class="p-btn is-icon te-del" data-te-delete="${esc(t.name)}" data-te-key="delete:${esc(t.name)}" aria-label="${esc(`Delete terminal ${name}`)}" ${v.edit ? "" : "disabled"}>${icon("trash", 14)}</button></td>
+      <td class="te-del-cell"><button type="button" class="p-btn is-icon te-del" data-te-delete="${esc(t.name)}" data-te-key="delete:${esc(t.name)}" aria-label="${esc(`Delete terminal ${name}`)}" ${v.edit ? "" : "disabled"}>${icon("trash", 16)}</button></td>
     </tr>`;
   if (v.confirmDelete !== t.name) return row;
   const words = wires.map((w) => `${w.conductor.color} of ${w.cable.code}`).join(" and ");

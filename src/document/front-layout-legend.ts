@@ -194,9 +194,14 @@ function cablesBlock(out: FrontItem[], cables: readonly CableType[], typicals: r
     // Type and Description centered, the rest from the left, as SE-011 sets them.
     // No part number: the gauge and conductors print instead ("18/4"), never a blank.
     const rows = cables.map((type) => [type.code, type.description, type.application, type.installation, type.maker, cablePartText(type)]);
-    // A part number never breaks mid-number ("241300910 / 00"): Part No. widens to its longest word, Applications gives the room.
-    const longest = Math.max(0, ...rows.flatMap((row) => (row[5] ?? "").split(/\s+/).map((word) => widthOf(word, size, false))));
-    const partExtra = Math.max(0, longest + 0.16 - w * 0.1);
+    // A part number never breaks mid-number ("241300910 / 00"), and a part with its plenum note reads in two lines,
+    // "CAROL 4ERS1S" over "(plenum: 4EPL1S)", not word by word (UI audit 2): Part No. widens to its longest phrase,
+    // Applications gives the room, keeping at least 60 % of its own.
+    const parts = rows.map((row) => row[5] ?? "");
+    const longestWord = Math.max(0, ...parts.flatMap((part) => part.split(/\s+/).map((word) => widthOf(word, size, false))));
+    const longestPhrase = Math.max(0, ...parts.flatMap((part) => part.split(/\s+(?=\()/).map((phrase) => widthOf(phrase, size, false))));
+    const extra = (width: number) => Math.max(0, width + 0.16 - w * 0.1);
+    const partExtra = Math.max(extra(longestWord), Math.min(extra(longestPhrase), w * 0.313 * 0.4));
     const columns: Column[] = CABLE_COLUMNS.map(([label, share]) => ({
       label,
       w: w * share + (label === "Part No." ? partExtra : label === "Applications" ? -partExtra : 0),

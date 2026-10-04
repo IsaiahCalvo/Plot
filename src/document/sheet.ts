@@ -284,7 +284,9 @@ export function titleBlockScaleLabel(sheet: Sheet, paper: "half" | "arch-d" = "h
     return "None";
   }
   const label = drawingScaleLabel(sheet, paper);
-  return label === "None" ? "NTS" : label;
+  // NTS is a floor plan's word (Section B); a system diagram or a plain Sheet elsewhere with no scale prints "None", as SE-011 D01 does (UI audit 2).
+  if (label !== "None") return label;
+  return /^B\d+$/.test(sheet.id) ? "NTS" : "None";
 }
 
 /** The Drawing Size the title block prints: the set's paper (11x17 when the set prints on it), else the template's, Arch D. */
