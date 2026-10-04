@@ -4,6 +4,7 @@ import type { RiserItem } from "../src/document/riser/riser-items.ts";
 import { buildRiserModel } from "../src/document/riser/riser-model.ts";
 import { riserItemsForSheet } from "../src/document/riser/riser-sheets.ts";
 import { act, riserSheets, schoolJob, withClosets } from "./riser-helpers.ts";
+import { riserLabelOffsets } from "../src/document/overrides.ts";
 
 /** The riser drawn Schneider's way (SE-011 C01), and the riser's own edits. */
 
@@ -99,7 +100,7 @@ describe("dragging a riser label", () => {
     expect(after.x).toBeCloseTo(before.x - 0.5);
     expect(after.y).toBeCloseTo(before.y + 0.25);
     const reopened = parsePlot(serializePlot(moved));
-    expect(reopened.riser?.labelOffsets?.[key]).toEqual({ dxIn: -0.5, dyIn: 0.25 });
+    expect(riserLabelOffsets(reopened)[key]).toEqual({ dxIn: -0.5, dyIn: 0.25 });
     expect(labelAt(act(moved, { type: "resetRiserLabels" })).x).toBeCloseTo(before.x);
   });
 

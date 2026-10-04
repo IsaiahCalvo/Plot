@@ -2,6 +2,7 @@ import { applyAction, type PlotAction, type PlotDocument } from "./model.ts";
 import { MANAGE_ACTION_LABELS } from "./manage-actions.ts";
 import { PATHWAY_ACTION_LABELS } from "./pathway-actions.ts";
 import { ENLARGED_PLAN_ACTION_LABELS } from "./enlarged-plan-actions.ts";
+import { OVERRIDE_ACTION_LABELS } from "./overrides.ts";
 import { allSheets, drawingNumber } from "./sheet.ts";
 import { usedRevisions } from "./revisions.ts";
 import { revisionStepName } from "./revision-actions.ts";
@@ -210,6 +211,7 @@ const LABELS: Record<string, string | null> = {
   ...MANAGE_ACTION_LABELS,
   ...PATHWAY_ACTION_LABELS,
   ...ENLARGED_PLAN_ACTION_LABELS,
+  ...OVERRIDE_ACTION_LABELS,
   // Not steps: selection, view state, and IO.
   clearSelection: null,
   selectItems: null,

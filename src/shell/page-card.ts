@@ -2,6 +2,7 @@ import type { PlotDocument } from "../document/model.ts";
 import type { Sheet } from "../document/sheet.ts";
 import { closetLabel, closetPlanOf, RISER_SYSTEM_LABELS, RISER_SYSTEMS, type RiserSystem } from "../document/closets.ts";
 import { pageSources, type PageGo, type PageLink } from "../document/page-sources.ts";
+import { overridesOnSheet } from "../document/overrides-list.ts";
 import { panelAction, ppKit } from "./selection-panel.ts";
 import { icon } from "./icons.ts";
 import { createSlot, type Slot } from "./store.ts";
@@ -39,11 +40,18 @@ function riserSettings(document: PlotDocument): string {
     : "";
   const hidden = new Set<RiserSystem>(plan.hiddenSystems);
   const boxes = RISER_SYSTEMS.map((system) => `<label class="p-check pc-check"><input type="checkbox" data-pc-system="${system}" ${hidden.has(system) ? "" : "checked"} ${off} /><span>${esc(RISER_SYSTEM_LABELS[system])}</span></label>`).join("");
-  const moved = Object.keys(document.riser?.labelOffsets ?? {}).length;
-  const labels = moved > 0
-    ? `<div class="pp-actions"><button type="button" class="pp-btn" data-pc-labels-reset ${off}>${icon("undo", 14)}Put ${moved === 1 ? "the moved label" : `all ${moved} moved labels`} back</button></div>`
-    : `<p class="pp-note">Drag a label on the riser to move it. Plot keeps it there.</p>`;
+  const labels = `<p class="pp-note">Drag a label on the riser to move it. Plot keeps it there.</p>`;
   return `${main}<p class="pp-note">The riser shows these systems:</p><div class="pc-checks" role="group" aria-label="Systems the riser shows">${boxes}</div>${labels}`;
+}
+
+/** "Your changes on this page": each hand change in words, with Reset, and Reset all (overrides-list.ts). */
+function changesHtml(document: PlotDocument, sheet: Sheet): string {
+  const rows = overridesOnSheet(document, sheet);
+  if (rows.length === 0) return "";
+  const off = canEdit() ? "" : "disabled";
+  const list = rows.map((row) => `<li class="pc-change"><span class="pc-dot" aria-hidden="true"></span><span class="pc-change-words" title="${esc(row.words)}">${esc(row.words)}</span><button type="button" class="pp-btn pc-reset" data-pc-reset="${esc(row.key)}" title="Use Plot's value" ${off}>Reset</button></li>`).join("");
+  const all = rows.length > 1 ? `<div class="pp-actions"><button type="button" class="pp-btn" data-pc-reset-all="${esc(JSON.stringify(rows.map((row) => row.key)))}" ${off}>${icon("undo", 14)}Reset all ${rows.length}</button></div>` : "";
+  return `<p class="pp-note pc-changes-head">Your changes on this page</p><ul class="pc-changes" aria-label="Your changes on this page">${list}</ul>${all}`;
 }
 
 /** The card for one Sheet, as the panel's first section. */
@@ -55,7 +63,7 @@ export function pageCardHtml(document: PlotDocument, sheet: Sheet): string {
   const settings = page.recipe === "riser" ? riserSettings(document) : "";
   const hint = page.hint ? `<p class="pp-note pc-hint">${esc(page.hint)}</p>` : "";
   // The panel's own section, marked so the card's clicks find it (no wrapper: the panel lays out sections).
-  const body = ppKit.section("page-card", page.heading, `${lead}${from}${settings}${hint}`);
+  const body = ppKit.section("page-card", page.heading, `${lead}${from}${changesHtml(document, sheet)}${settings}${hint}`);
   return body.replace(`<div class="pp-sect `, `<div data-page-card="${esc(page.recipe)}" data-generated="${page.generated}" class="made-card pp-sect `);
 }
 
@@ -95,8 +103,20 @@ export function installPageCard(): void {
       if (shown) pageGo.peek()?.(go, { x: box.left, y: box.bottom }, shown);
       return;
     }
-    const reset = target?.closest<HTMLButtonElement>("[data-page-card] [data-pc-labels-reset]");
-    if (reset && !reset.disabled) panelAction.peek()?.({ type: "resetRiserLabels" }, "Riser labels put back");
+    const reset = target?.closest<HTMLButtonElement>("[data-pc-reset], [data-pc-reset-all]");
+    if (!reset || reset.disabled) return;
+    if (reset.dataset.pcReset) {
+      panelAction.peek()?.({ type: "resetOverride", key: reset.dataset.pcReset }, "Plot's value is back");
+      return;
+    }
+    let keys: string[] = [];
+    try {
+      const parsed: unknown = JSON.parse(reset.dataset.pcResetAll ?? "[]");
+      keys = Array.isArray(parsed) ? parsed.filter((key): key is string => typeof key === "string") : [];
+    } catch {
+      keys = [];
+    }
+    if (keys.length > 0) panelAction.peek()?.({ type: "resetOverrides", keys }, "Plot's values are back");
   });
   window.document.addEventListener("change", (event) => {
     const field = event.target;

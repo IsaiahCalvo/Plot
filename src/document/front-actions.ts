@@ -3,6 +3,7 @@ import { applyFrontEdit, frontOf, statusWord, type FrontEdit, type FrontMatter, 
 import { withCombinedFront, withFrontSheets, withListSheet } from "./front-sheets.ts";
 import { applyRevisionAction, recordIssueChange, REVISION_ACTION_TYPES, type IssueRecord, type RevisionAction } from "./revision-actions.ts";
 import { isBlankRevision } from "./revisions.ts";
+import { legendRowKey, withOverride, type Overrides } from "./overrides.ts";
 import type { RevisionRow, Sheet } from "./sheet.ts";
 
 /**
@@ -38,7 +39,7 @@ type Section = { readonly letter: string; readonly title: string; readonly sheet
 type Host = FrontHost & { readonly sections: readonly Section[] };
 
 /** What a front action changes; the caller spreads it over the document. */
-export type FrontChange<S extends Section> = { sections?: S[]; front?: FrontMatter; issues?: SetIssue[] };
+export type FrontChange<S extends Section> = { sections?: S[]; front?: FrontMatter; issues?: SetIssue[]; overrides?: Overrides };
 
 function mapSheets<S extends Section>(sections: readonly S[], change: (sheet: Sheet) => Sheet): S[] {
   return sections.map((section) => ({ ...section, sheets: section.sheets.map(change) }));
@@ -58,6 +59,13 @@ export function applyFrontAction<S extends Section>(document: Host & { readonly 
       return { front: next, sections: withCombinedFront(document.sections, document.project.name, action.combine) };
     }
     case "editFront": {
+      if (action.edit.field === "legendRow") {
+        // Plot shows a row once its symbol is placed; a different choice is his, kept in the overrides store.
+        const placed = (placedCounts(document).get(action.edit.blockId) ?? 0) > 0;
+        const hidden = action.edit.shown === placed ? undefined : !action.edit.shown;
+        const after = withOverride(document, legendRowKey(action.edit.blockId), hidden, action.edit.by ?? "desk", now);
+        return after.overrides === document.overrides ? {} : { overrides: after.overrides };
+      }
       let next: FrontMatter;
       try {
         next = applyFrontEdit(front, action.edit, new Set(placedCounts(document).keys()));

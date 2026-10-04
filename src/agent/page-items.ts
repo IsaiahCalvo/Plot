@@ -1,3 +1,4 @@
+import { legendRowChanges } from "../document/overrides.ts";
 import type { PlotDocument } from "../document/model.ts";
 import type { Device } from "../document/device.ts";
 import { drawingNumber, type Sheet } from "../document/sheet.ts";
@@ -207,7 +208,7 @@ function legendItems(document: PlotDocument) {
     symbols: legendRows(document)
       .filter((row) => !row.hidden)
       .map((row) => ({ ref: `block:${row.blockId}`, code: row.code, name: row.name, placed: row.placed, source: "plot front legend <job> <block> hide|show" })),
-    hidden: front.legendHidden.length,
+    hidden: legendRowChanges(document).filter((row) => row.hidden).length,
   };
 }
 
