@@ -124,6 +124,8 @@ export function gridOfTable(table: TableData): SetGrid {
     if (first) picks.set(row.key, first);
     // Only a row keyed by its Device writes back; an enclosure or board row only finds its panel.
     if (first && (row.key === first || row.key.startsWith(`${first}#`))) targets.set(row.key, { deviceId: first, deviceIds: row.refs, ...(row.runId ? { runId: row.runId } : {}) });
+    // A row that is not a Device (a Cable Type) writes its own item.
+    else if (row.target) targets.set(row.key, { deviceId: row.target, deviceIds: [] });
     for (const key of row.locked ?? []) {
       const at = table.columns.findIndex((column) => column.key === key);
       if (at >= 0) locked.add(`${row.key}:${columns[at + (grouped ? 1 : 0)]!.key}`);
@@ -185,7 +187,8 @@ export type GridEditAction =
   | { readonly type: "editScheduleField"; readonly deviceId: string; readonly field: ScheduleField | "tag"; readonly value: string }
   | { readonly type: "editPatchingField"; readonly deviceId: string; readonly field: PatchingField; readonly value: string }
   | { readonly type: "setDeviceLinkText"; readonly deviceId: string; readonly field: "cable" | "typical"; readonly text: string }
-  | { readonly type: "setRunLabel"; readonly runId: string; readonly label: string };
+  | { readonly type: "setRunLabel"; readonly runId: string; readonly label: string }
+  | { readonly type: "editCableType"; readonly cableTypeId: string; readonly patch: Partial<Record<"code" | "description" | "application" | "installation" | "maker" | "partNumber", string>> };
 
 /**
  * A typed cell in a schedule read off the model, as the Plot action it
@@ -219,6 +222,8 @@ function setActionForEdit(view: GridView, edit: GridEdit): GridEditAction | null
       return { type: "editPatchingField", deviceId: target.deviceId, field: how.field, value };
     case "runLabel":
       return target.runId ? { type: "setRunLabel", runId: target.runId, label: value } : null;
+    case "cableType":
+      return { type: "editCableType", cableTypeId: target.deviceId, patch: { [how.field]: value } };
   }
 }
 
@@ -247,6 +252,7 @@ export function actionForEdit(kind: OpenScheduleKind, edit: GridEdit): GridEditA
 }
 
 function actionValue(action: GridEditAction): string {
+  if (action.type === "editCableType") return Object.values(action.patch)[0] ?? "";
   return action.type === "setDeviceLinkText" ? action.text : action.type === "setRunLabel" ? action.label : action.value;
 }
 
