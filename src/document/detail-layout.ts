@@ -83,14 +83,26 @@ function fitImage(image: TypicalImage, box: { x: number; y: number; w: number; h
   return { x: box.x + (box.w - w) / 2, y: box.y, w, h };
 }
 
+/**
+ * A title too long for its column breaks after its colon first, so the
+ * Schneider part ("Door Type A5 Layout and Wiring:") stands on its own line
+ * and the subtitle under it, never one stray word ("Sensor") on line two.
+ */
 function titleLinesOf(typical: Typical, inner: number): string[] {
   const heading = typicalHeading(typical);
-  return boldWidthIn(heading, DETAIL_TITLE_PT) <= inner ? [heading] : wrapRegularText(heading, inner * 0.92, DETAIL_TITLE_PT);
+  if (boldWidthIn(heading, DETAIL_TITLE_PT) <= inner) return [heading];
+  const colon = heading.indexOf(": ");
+  const parts = colon > 0 ? [heading.slice(0, colon + 1), heading.slice(colon + 2)] : [heading];
+  return parts.flatMap((part) => (boldWidthIn(part, DETAIL_TITLE_PT) <= inner ? [part] : wrapRegularText(part, inner * 0.92, DETAIL_TITLE_PT)));
 }
 
-/** Where each column's drawing starts under its title, in Sheet inches. */
-function drawingTop(typical: Typical, inner: number): number {
-  return PAD_IN + titleLinesOf(typical, inner).length * lineIn(DETAIL_TITLE_PT) + 0.25;
+/**
+ * Where every column's drawing starts, in Sheet inches: under the tallest
+ * title on the Sheet, so drawings side by side start on one line (SE-011 L01)
+ * even when one title takes two lines.
+ */
+function drawingTopOf(titleRows: number): number {
+  return PAD_IN + titleRows * lineIn(DETAIL_TITLE_PT) + 0.25;
 }
 
 /** Equal-column scales this far apart (largest over smallest) make a Sheet read as two type sizes. */
@@ -122,11 +134,12 @@ export function detailColumns(input: {
   const equal: DetailColumns = { edges: Array.from({ length: count }, (_, k) => [k * colW, (k + 1) * colW] as const), scale: null };
   if (count < 2 || input.typicals.length !== count) return equal;
   const inner = colW - PAD_IN * 2;
+  const top = drawingTopOf(Math.max(...input.typicals.map((typical) => titleLinesOf(typical, inner).length)));
   const fits = input.typicals.map((typical) => {
     const generated = generatedColumn(typical, input.heights);
     if (!generated?.ok) return null;
     const box = generated.column.box;
-    const tall = Math.max(0.5, input.h - PAD_IN - drawingTop(typical, inner));
+    const tall = Math.max(0.5, input.h - PAD_IN - top);
     return { box, tall, own: Math.min(inner / box.w, tall / box.h, MAX_DETAIL_SCALE) };
   });
   if (fits.some((fit) => fit === null)) return equal;
@@ -163,20 +176,22 @@ export function detailItems(input: {
     items.push({ kind: "rule", x1: x, y1: PAD_IN, x2: x, y2: input.h - PAD_IN });
   }
   const shared = layout.scale ?? MAX_DETAIL_SCALE;
+  const colW = input.w / Math.max(1, input.columns);
+  const edgeOf = (index: number): readonly [number, number] => layout.edges[index] ?? [index * colW, (index + 1) * colW];
+  const titlesOf = (typical: Typical, index: number): string[] => titleLinesOf(typical, edgeOf(index)[1] - edgeOf(index)[0] - PAD_IN * 2);
+  const top = drawingTopOf(Math.max(1, ...input.typicals.map((typical, index) => titlesOf(typical, index).length)));
   input.typicals.forEach((typical, index) => {
-    const colW = input.w / Math.max(1, input.columns);
-    const [x0, x1] = layout.edges[index] ?? [index * colW, (index + 1) * colW];
+    const [x0, x1] = edgeOf(index);
     const left = x0 + PAD_IN;
     const inner = x1 - x0 - PAD_IN * 2;
     let y = PAD_IN;
     // The title, bold and centred, wrapped when a subtitle makes it long.
     const heading = typicalHeading(typical);
-    const titleLines = titleLinesOf(typical, inner);
-    for (const line of titleLines) {
+    for (const line of titlesOf(typical, index)) {
       y += lineIn(DETAIL_TITLE_PT);
       items.push({ kind: "text", x: left + inner / 2, y, text: line, sizePt: DETAIL_TITLE_PT, bold: true, anchor: "middle" });
     }
-    y += 0.25;
+    y = top;
     const generated = generatedColumn(typical, input.heights);
     if (generated?.ok) {
       // The generated column already carries its keyed list, operation and wiring.

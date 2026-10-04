@@ -92,7 +92,8 @@
 
 .pp .pp-note {
   margin: 0;
-  padding: 0 var(--sp-3) var(--sp-2);
+  /* Flush with the labels on the left and the fields on the right, so a note reads as part of the rows above it. */
+  padding: 0 0 var(--sp-2);
   color: var(--ink-muted);
   font-size: var(--text-sm);
   line-height: 1.35;

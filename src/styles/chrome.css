@@ -396,6 +396,13 @@ button:disabled,
   outline: none;
 }
 
+/* A select with its caret keeps the caret's room, so a long choice ("Nearest
+   (MDF (120))") ends before the caret instead of running under it. */
+#app .props-panel .pp-select select,
+#app .left-panel .pp-select select {
+  padding-right: 22px;
+}
+
 .menu-field input:hover {
   border-color: var(--hairline-strong);
 }
