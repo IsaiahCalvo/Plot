@@ -5,9 +5,97 @@
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 16 16%27%3E%3Crect width=%2716%27 height=%2716%27 rx=%273%27 fill=%27%230066ff%27/%3E%3Cpath d=%27M5 12V4h3.5a2.5 2.5 0 0 1 0 5H5%27 fill=%27none%27 stroke=%27white%27 stroke-width=%271.8%27/%3E%3C/svg%3E" />
     <title>Plot Test Site</title>
+    <!-- Bughunt 11: the page says what is going on while Plot loads, and when a
+         file fails to load, instead of staying blank. Inline, so it works with
+         every other file missing. The app's first paint replaces #app. -->
+    <style>
+      .boot-note { max-width: 440px; margin: 22vh auto 0; padding: 0 16px; text-align: center; font: 15px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; color: #1c2430; }
+      .boot-note h1 { font-size: 20px; margin: 0 0 6px; font-weight: 600; }
+      .boot-note p { margin: 0 0 10px; color: #4a5566; }
+      .boot-note .boot-slow { opacity: 0; animation: boot-show 0s linear 12s forwards; }
+      .boot-note .boot-file { font: 12px/1.4 ui-monospace, monospace; color: #7a8494; word-break: break-all; }
+      .boot-note button, .load-banner button { font: inherit; font-weight: 600; padding: 7px 16px; border-radius: 6px; border: 0; background: #0066ff; color: #fff; cursor: pointer; }
+      .load-banner { position: fixed; z-index: 2147483647; top: 12px; left: 50%; transform: translateX(-50%); max-width: calc(100vw - 32px); box-sizing: border-box; display: flex; gap: 12px; align-items: center; padding: 10px 14px; border-radius: 8px; background: #fff; border: 1px solid #e3b4b4; box-shadow: 0 6px 24px rgba(0, 0, 0, 0.18); font: 14px/1.4 system-ui, sans-serif; color: #1c2430; }
+      @keyframes boot-show { to { opacity: 1; } }
+    </style>
+    <script>
+      (function () {
+        var shown = false;
+        var LOAD = /dynamically imported module|Importing a module script failed|Failed to load module script|Unable to preload|Setting up fake worker failed|Loading chunk|ChunkLoadError/i;
+        function started() { return Boolean(document.querySelector("#app .app")); }
+        function reloadButton() {
+          var button = document.createElement("button");
+          button.type = "button";
+          button.textContent = "Reload";
+          button.onclick = function () { location.reload(); };
+          return button;
+        }
+        function line(tag, className, text) {
+          var node = document.createElement(tag);
+          if (className) node.className = className;
+          node.textContent = text;
+          return node;
+        }
+        function show(kind, detail) {
+          if (shown) return;
+          var app = document.getElementById("app");
+          if (!app) return;
+          shown = true;
+          if (started()) {
+            var banner = line("div", "load-banner", "");
+            banner.setAttribute("role", "alert");
+            banner.setAttribute("data-load-failure", "banner");
+            banner.append(line("span", "", "Part of Plot didn't load, so that step stopped. Reload the page to try again. Your jobs stay saved in this browser."), reloadButton());
+            document.body.append(banner);
+            return;
+          }
+          var note = line("div", "boot-note", "");
+          note.setAttribute("role", "alert");
+          note.setAttribute("data-load-failure", kind);
+          if (kind === "error") {
+            note.append(line("h1", "", "Plot stopped while it was starting"), line("p", "", "Reload the page to try again. Your jobs stay saved in this browser."));
+          } else {
+            note.append(line("h1", "", "Plot didn't load"), line("p", "", "A file it needs is missing, or the connection dropped. Reload the page to try again. If you see this again, the site is missing a file."));
+          }
+          if (detail) note.append(line("p", "boot-file", detail));
+          note.append(reloadButton());
+          app.replaceChildren(note);
+        }
+        function fileOf(url) {
+          var at = String(url || "").split("?")[0].split("/");
+          return at.slice(-2).join("/");
+        }
+        window.addEventListener("error", function (event) {
+          var target = event.target;
+          if (target && target !== window && (target.tagName === "SCRIPT" || (target.tagName === "LINK" && /stylesheet|modulepreload/.test(target.rel)))) {
+            // Once the app runs, a step that catches the failure says so itself.
+            if (!started()) show("load", "Missing: " + fileOf(target.src || target.href));
+          } else if ((event.error || event.message) && !/ResizeObserver/.test(String(event.message))) {
+            var message = String((event.error && event.error.message) || event.message || "");
+            if (LOAD.test(message)) show("load", message);
+            else if (!started()) show("error", message);
+          }
+        }, true);
+        window.addEventListener("unhandledrejection", function (event) {
+          var message = String((event.reason && event.reason.message) || event.reason || "");
+          if (LOAD.test(message)) show("load", message);
+          else if (!started()) show("error", message);
+        });
+        window.addEventListener("vite:preloadError", function (event) {
+          if (!started()) show("load", String((event.payload && event.payload.message) || ""));
+        });
+        window.__plotLoadFailure = show;
+      })();
+    </script>
   </head>
   <body>
-    <div id="app"></div>
+    <div id="app">
+      <div class="boot-note" data-boot-note>
+        <h1>Loading Plot…</h1>
+        <p>This takes a few seconds the first time.</p>
+        <p class="boot-slow">Still loading. The first visit downloads about 13 MB, so a slow connection can take a minute.</p>
+      </div>
+    </div>
     <script type="module" src="/src/demo/site-entry.ts"></script>
   </body>
 </html>

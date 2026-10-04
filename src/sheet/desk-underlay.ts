@@ -9,6 +9,7 @@ import { underlayPaintKey } from "./underlay-paint-key.ts";
 import { isLayerHidden } from "../document/layers.ts";
 import { underlayDisplayOf } from "../document/underlay-display.ts";
 import { paintTone } from "./underlay-tone.ts";
+import { plainLoadWords } from "../shell/load-failure.ts";
 
 /**
  * Placing an Underlay and walking the Drawing Scale form. Moved out of
@@ -340,7 +341,7 @@ export async function paintUnderlay(host: HTMLElement, underlay: Underlay | null
   } catch (error) {
     canvas.replaceWith(Object.assign(document.createElement("p"), {
       className: "underlay-error",
-      textContent: error instanceof Error ? error.message : "Plot can't draw that PDF",
+      textContent: error instanceof Error ? plainLoadWords(error.message) : "Plot can't draw that PDF",
     }));
   }
 }

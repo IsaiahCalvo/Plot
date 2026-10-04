@@ -12,11 +12,10 @@ import path from "node:path";
 import { createProject, preparePlotForSave, type PlotAction, type PlotDocument } from "../../src/document/index.ts";
 import { builtinTypicalsLibrary } from "../../src/document/typicals-builtin.ts";
 import { withEdcBlockDefaults } from "../../src/document/block-defaults.ts";
-import { SET_SCHEDULE_KINDS } from "../../src/document/set-schedules/index.ts";
+import { SET_SCHEDULE_KINDS, rowCount, setScheduleOf } from "../../src/document/set-schedules/index.ts";
 import { act, dropAll, planToSheet, placeSchoolPlan, type Drop } from "./site-job-kit.ts";
 import { addSitePlan } from "./site-plan-sheet.ts";
 import { homeClosetOf } from "../../src/document/links/closets.ts";
-import { panelLanded } from "../../src/document/links/document.ts";
 import { findCableType } from "../../src/document/cable-types.ts";
 
 
@@ -112,12 +111,13 @@ function wingToIdf(document: PlotDocument, wingIds: string[]): PlotDocument {
  * hardware is left to the panel layout, which lands it on the ACP (H02).
  */
 function landOnSwitches(document: PlotDocument): PlotDocument {
-  const doors = panelLanded(document);
   const next = new Map<string, number>();
   let doc = document;
   for (const run of document.cableRuns ?? []) {
-    if (run.a.kind !== "device" || run.b.kind !== "open" || doors.has(run.a.deviceId)) continue;
-    // Only data cables (the A family) land on a switch port; lock and REX cables never do.
+    if (run.a.kind !== "device" || run.b.kind !== "open") continue;
+    // Only data cables (the A family) land on a switch port; lock and REX cables never do. The
+    // main entry's intercom is a door, but its A1 runs to the switch; left open, the sample's
+    // closet card offered "Land 1 cable on SW-1-01" on the first look (bughunt 11).
     if (!/^A\d/.test(findCableType(doc.cableTypes, run.cableTypeId ?? "")?.code ?? "")) continue;
     const deviceId = run.a.deviceId;
     const device = doc.devices.find((d) => d.id === deviceId)!;
@@ -180,7 +180,8 @@ export function sampleSchool(plan1: Buffer, aerial: Buffer): PlotDocument {
   doc = wingToIdf(closets(ground.doc, 1, ground.switches), ground.wing);
   doc = homeRuns(doc);
   doc = landOnSwitches(addSitePlan(doc, aerial));
-  for (const kind of SET_SCHEDULE_KINDS) doc = act(doc, { type: "putScheduleOnSheets", kind } as PlotAction);
+  // Only the schedules this school fills: an empty LENS, paging or clock schedule printed "No devices yet." on five pages (bughunt 11).
+  for (const kind of SET_SCHEDULE_KINDS) if (rowCount(setScheduleOf(doc, kind)) > 0) doc = act(doc, { type: "putScheduleOnSheets", kind } as PlotAction);
   doc = act(doc, { type: "recordIssue", issue: { number: "0", date: "10/01/26", description: "Submittal", basis: "Sample drawings", by: "EDC" } } as PlotAction);
   return act(systemsEverywhere(doc), { type: "clearSelection" }, { type: "setLastOpenSheet", sheetId: "B1" });
 }

@@ -143,11 +143,19 @@ function persist(store: Store): void {
   }
 }
 
-/** Start at the demo job, unless this tab already had a Project open. */
+/**
+ * Start at the demo job, unless this tab already had a Project open. A sample
+ * that did not load, or one he renamed, gives way to the first job this
+ * browser keeps; with none, the Projects page shows (bughunt 11).
+ */
 function seedSession(): void {
   try {
     if (!sessionStorage.getItem(SESSION_KEY)) {
-      sessionStorage.setItem(SESSION_KEY, JSON.stringify(options.open));
+      const paths = Object.keys(load());
+      const openPath = paths.includes(options.open.openPath) ? options.open.openPath : paths[0];
+      if (!openPath) return;
+      const open = openPath === options.open.openPath ? options.open : { jobFolder: openPath.split("/")[0], openPath };
+      sessionStorage.setItem(SESSION_KEY, JSON.stringify(open));
     }
   } catch {
     // A blocked sessionStorage just means the landing page shows first.
@@ -233,7 +241,7 @@ async function handle(url: string, init?: RequestInit): Promise<Response> {
     const b = await body(init);
     const document = store[String(b.path)];
     const revision = readRevs()[String(b.path)] ?? "seed";
-    return document ? json(200, { document, path: b.path, revision }) : json(404, { error: "That PLT is not in this demo" });
+    return document ? json(200, { document, path: b.path, revision }) : json(404, { error: "That job is not saved in this browser. Open another, or make a New Project." });
   }
   if (method === "POST" && url === "/api/plots/rename") {
     const b = await body(init);

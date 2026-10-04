@@ -9,6 +9,7 @@ import { isOpenScheduleKind, isReadOnlyScheduleKind, scheduleRowsOf, scheduleTit
 import { SET_SCHEDULE_INFO, rowCount, setScheduleOf } from "../document/set-schedules/index.ts";
 import { printedKindOf, printedOnSheets, syncViewOf } from "./schedule-sync.ts";
 import { isPatchingField, isPatchingSheet, patchingRowsOf, PATCHING_FIELD_LABEL } from "../document/patching.ts";
+import { plainLoadWords } from "../shell/load-failure.ts";
 
 function patchingOnSheets(document: PlotDocument): boolean {
   return document.sections.some((section) => section.sheets.some((sheet) => isPatchingSheet(sheet)));
@@ -469,7 +470,7 @@ export function renderSchedulePasteDialogHtml(error = ""): string {
         </div>
         <p class="dialog-sub">Copy the rows in Excel, with the Tag column, and paste them here. Rows update by Tag.</p>
         <textarea class="p-input p-textarea" data-schedule-paste-text placeholder="Tag	Description	Location	Switch" aria-label="Rows from Excel"></textarea>
-        ${error ? `<p class="field-error">${escapeAttr(error)}</p>` : ""}
+        ${error ? `<p class="field-error">${escapeAttr(plainLoadWords(error))}</p>` : ""}
         <div class="dialog-actions">
           <button type="button" class="secondary" data-schedule-paste-cancel>Cancel</button>
           <button type="button" data-schedule-paste-apply>Apply paste</button>

@@ -1,0 +1,102 @@
+// Bughunt 11: the test site's first visit (docs/ui/build-v4/BUGHUNT-11.md).
+import { readFileSync } from "node:fs";
+import { describe, expect, it } from "vitest";
+import { LOAD_FAILED, isLoadFailure, plainLoadWords } from "../src/shell/load-failure.ts";
+import { SET_SCHEDULE_KINDS, rowCount, setScheduleOf } from "../src/document/set-schedules/index.ts";
+import { landAllPlans } from "../src/document/land-all.ts";
+
+const SITE = readFileSync("site.html", "utf8");
+const GUARD = /<script>([\s\S]*?)<\/script>/.exec(SITE)![1]!;
+
+type Node = { tagName: string; className: string; textContent: string; children: Node[]; attrs: Record<string, string>; onclick?: () => void };
+/** Just enough of a page for the inline guard: #app, body, and the listeners it adds. */
+function fakePage(started: boolean) {
+  const make = (tagName: string): Node & Record<string, unknown> => {
+    const node: Node & Record<string, unknown> = { tagName: tagName.toUpperCase(), className: "", textContent: "", children: [], attrs: {} };
+    node.append = (...kids: Node[]) => node.children.push(...kids);
+    node.replaceChildren = (...kids: Node[]) => node.children.splice(0, node.children.length, ...kids);
+    node.setAttribute = (name: string, value: string) => (node.attrs[name] = value);
+    return node;
+  };
+  const app = make("div");
+  const body = make("body");
+  const listeners: Record<string, ((event: unknown) => void)[]> = {};
+  const document = { getElementById: () => app, querySelector: () => (started ? {} : null), createElement: make, body };
+  const window: Record<string, unknown> = { addEventListener: (type: string, fn: (event: unknown) => void) => (listeners[type] ??= []).push(fn) };
+  new Function("window", "document", "location", "addEventListener", GUARD)(window, document, { reload() {} }, window.addEventListener);
+  const fire = (type: string, event: unknown) => listeners[type]?.forEach((fn) => fn(event));
+  const words = (node: Node): string => [node.textContent, ...node.children.map(words)].join(" ").replace(/\s+/g, " ").trim();
+  return { app, body, fire, window, words };
+}
+
+describe("bughunt 11: the test site says what is going on", () => {
+  it("shows a loading note in the page itself, and a slower note after a while", () => {
+    expect(SITE).toMatch(/<div id="app">\s*<div class="boot-note" data-boot-note>\s*<h1>Loading Plot…<\/h1>/);
+    expect(SITE).toContain("Still loading.");
+    // The guard runs before the app's module, and needs no other file.
+    expect(SITE.indexOf("<script>")).toBeLessThan(SITE.indexOf('<script type="module"'));
+  });
+
+  it("replaces the page with a plain message when a file fails before the app starts", () => {
+    const page = fakePage(false);
+    page.fire("error", { target: { tagName: "SCRIPT", src: "https://host/x/assets/tool-settings-AB12.js" } });
+    const text = page.words(page.app);
+    expect(text).toContain("Plot didn't load");
+    expect(text).toContain("Reload the page to try again.");
+    expect(text).toContain("Missing: assets/tool-settings-AB12.js");
+    expect(page.app.children[0]!.attrs["data-load-failure"]).toBe("load");
+  });
+
+  it("says Plot stopped when it throws while starting", () => {
+    const page = fakePage(false);
+    page.fire("unhandledrejection", { reason: new Error("x is undefined") });
+    expect(page.words(page.app)).toContain("Plot stopped while it was starting");
+  });
+
+  it("shows a banner, not a blank page, when a lazy part fails after the app runs", () => {
+    const page = fakePage(true);
+    page.fire("error", { target: { tagName: "LINK", rel: "modulepreload", href: "assets/carlito.js" } });
+    expect(page.body.children).toHaveLength(0);
+    page.fire("unhandledrejection", { reason: new Error("Failed to fetch dynamically imported module: https://host/assets/xlsx-1.js") });
+    expect(page.app.children).toHaveLength(0);
+    expect(page.words(page.body)).toContain("Part of Plot didn't load, so that step stopped.");
+    // A plain bug after start is the app's to report.
+    const other = fakePage(true);
+    other.fire("unhandledrejection", { reason: new Error("x is undefined") });
+    expect(other.body.children).toHaveLength(0);
+  });
+
+  it("turns the browser's load errors into plain words in toasts and dialogs", () => {
+    for (const raw of [
+      "Failed to fetch dynamically imported module: http://127.0.0.1/assets/carlito-C.js",
+      "Unable to preload CSS for http://x/assets/main.css",
+      'Setting up fake worker failed: "Failed to fetch dynamically imported module".',
+      "Importing a module script failed.",
+    ]) {
+      expect(isLoadFailure(raw)).toBe(true);
+      expect(plainLoadWords(raw)).toBe(LOAD_FAILED);
+    }
+    expect(plainLoadWords("Type a length such as 20'")).toBe("Type a length such as 20'");
+    for (const file of ["src/main.ts", "src/sheet/desk-underlay.ts", "src/sheet/schedule-ui.ts"]) expect(readFileSync(file, "utf8")).toContain("plainLoadWords(");
+  });
+
+  it("the site opens the first job it keeps when the sample is gone, and never says PLT or demo", () => {
+    const api = readFileSync("src/demo/demo-api.ts", "utf8");
+    expect(api).not.toContain("That PLT is not in this demo");
+    expect(api).toContain("paths.includes(options.open.openPath) ? options.open.openPath : paths[0]");
+  });
+});
+
+describe("bughunt 11: the sample school's first look", () => {
+  it("prints no empty schedule pages and leaves no cable to land", async () => {
+    const { sampleSchool } = await import("../scripts/demo/make-site-jobs.ts");
+    const doc = sampleSchool(readFileSync("scripts/demo/demo-floor-plan.pdf"), readFileSync("scripts/demo/demo-aerial.png"));
+    const sheets = doc.sections.flatMap((section) => section.sheets);
+    for (const kind of SET_SCHEDULE_KINDS) {
+      const onSheets = sheets.some((sheet) => (sheet as { schedule?: { kind?: string } }).schedule?.kind === kind || JSON.stringify(sheet).includes(`"setSchedule":"${kind}"`));
+      if (rowCount(setScheduleOf(doc, kind)) === 0) expect(onSheets, kind).toBe(false);
+    }
+    expect(sheets.filter((sheet) => sheet.id.startsWith("K")).map((sheet) => sheet.id)).toEqual(["K1"]);
+    expect(landAllPlans(doc)).toEqual([]);
+  }, 60000);
+});

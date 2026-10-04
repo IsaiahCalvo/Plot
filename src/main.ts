@@ -200,6 +200,7 @@ import {
 import { isPaintTool, paintForTool, withToolPaint } from "./document/tool-settings.ts";
 import type { TextBackground } from "./document/text-background.ts";
 import { loadToolSettings, onToolSettingsChange, setToolSettings, toolSettings } from "./sheet/tool-settings-client.ts";
+import { plainLoadWords } from "./shell/load-failure.ts";
 
 type JobsRootResponse = { jobsRoot: string };
 type JobsResponse = { jobFolders: string[] };
@@ -590,6 +591,9 @@ function closeChromeMenus(): void {
 function statusCopy(message: string, kind: "ok" | "error"): string {
   if (kind === "ok" && message === "Back to Sheets") {
     return "";
+  }
+  if (kind === "error") {
+    return plainLoadWords(message);
   }
   // A file path is noise in a toast, but 3/16" = 1'-0" and 09/28/26 are the message.
   const pathToken = /\s+(?:\S*\\\S*|\/\S*|\S*[A-Za-z]\/\S*)/g;
@@ -1880,7 +1884,7 @@ async function confirmPrint(): Promise<void> {
     }
     state.printPrompt = null;
   } catch (error) {
-    const message = error instanceof Error ? error.message : "Plot can't Issue that PDF";
+    const message = error instanceof Error ? plainLoadWords(error.message) : "Plot can't Issue that PDF";
     if (state.printPrompt) {
       state.printPrompt = { ...state.printPrompt, error: message };
     }
