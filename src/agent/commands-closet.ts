@@ -4,7 +4,7 @@ import { closetNetworkBy } from "../document/closet-network.ts";
 import { deviceHome, type HomeHost } from "../document/closet-homes.ts";
 import type { Closet } from "../document/links/types.ts";
 import type { NetworkBy, WallKind } from "../document/wall-fields/closets.ts";
-import { SWITCH_MAKERS, type SwitchMaker } from "../document/wall-fields/catalog.ts";
+import { SWITCH_MAKERS, type RackChoice, type SwitchMaker } from "../document/wall-fields/catalog.ts";
 import { ArgsError, arg, bool, flag, flags, need, num, type Args } from "./args.ts";
 import { closetName, findClosetRef, findSheetRef } from "./refs.ts";
 import { read, write, type Command } from "./command-types.ts";
@@ -40,6 +40,7 @@ export function closetList(document: PlotDocument) {
       main: plan.mainId === closet.id,
       devices: homed.get(closet.id) ?? 0,
       wall: settings.get(closet.id)?.wall ?? "new",
+      rack: settings.get(closet.id)?.rack ?? "auto",
       network: closetNetworkBy(document, closet.id),
     })),
     floorRules: plan.floorRules.map((rule) => ({ floor: rule.buildingFloor, building: rule.building, closet: byId.get(rule.closetId) ? closetName(byId.get(rule.closetId)!) : rule.closetId })),
@@ -69,6 +70,7 @@ function closetPatch(args: Args): Partial<Omit<Closet, "id">> {
 
 const WALLS: readonly WallKind[] = ["new", "existing"];
 const NETWORKS: readonly NetworkBy[] = ["edc", "others"];
+const RACKS: readonly RackChoice[] = ["auto", "6", "12", "18", "existing"];
 
 export const CLOSET_COMMANDS: Command[] = [
   { name: "closet list", usage: "plot closet list <job>", summary: "Every closet (MDF, IDF 2): room, floor, building, contents, main, how many Devices run there, and the floor rules.", run: (ctx, args) => read(ctx, args, closetList) },
@@ -113,8 +115,8 @@ export const CLOSET_COMMANDS: Command[] = [
   },
   {
     name: "closet wall",
-    usage: "plot closet wall <job> <closet> [--wall new|existing] [--network edc|others] [--switches aruba|meraki]",
-    summary: "For the wall field (Section G): a new plywood wall or an existing one, who furnishes the network gear, and who makes the switches (HPE Aruba or Cisco Meraki).",
+    usage: "plot closet wall <job> <closet> [--wall new|existing] [--network edc|others] [--switches aruba|meraki] [--rack auto|6|12|18|existing]",
+    summary: "For the wall field (Section G): a new plywood wall or an existing one, who furnishes the network gear, who makes the switches (HPE Aruba or Cisco Meraki), and the rack (auto: Plot sizes it; 6, 12 or 18U; or the existing rack, by others). One box: plot gear set.",
     run: (ctx, args) =>
       write(ctx, args, (doc) => {
         const ref = arg(args, 1, "the closet");
@@ -123,11 +125,13 @@ export const CLOSET_COMMANDS: Command[] = [
         const wall = flag(args, "wall");
         const network = flag(args, "network");
         const switches = flag(args, "switches")?.toLowerCase();
-        if (wall === undefined && network === undefined && switches === undefined) throw new ArgsError("Say what to change: --wall new|existing, --network edc|others or --switches aruba|meraki");
+        const rack = flag(args, "rack")?.toLowerCase().replace(/u$/, "");
+        if (wall === undefined && network === undefined && switches === undefined && rack === undefined) throw new ArgsError("Say what to change: --wall new|existing, --network edc|others, --switches aruba|meraki or --rack auto|6|12|18|existing");
+        if (rack !== undefined && !RACKS.includes(rack as RackChoice)) throw new ArgsError(`--rack is auto, 6, 12, 18 or existing, not "${flag(args, "rack")}"`);
         if (switches !== undefined && !SWITCH_MAKERS.includes(switches as SwitchMaker)) throw new ArgsError(`--switches is aruba or meraki, not "${switches}"`);
         if (wall !== undefined && !WALLS.includes(wall as WallKind)) throw new ArgsError(`--wall is new or existing, not "${wall}"`);
         if (network !== undefined && !NETWORKS.includes(network as NetworkBy)) throw new ArgsError(`--network is edc or others, not "${network}"`);
-        return [{ type: "setClosetSetting", closetKey, ...(wall ? { wall: wall as WallKind } : {}), ...(network ? { network: network as NetworkBy } : {}), ...(switches ? { switchMaker: switches as SwitchMaker } : {}) }];
+        return [{ type: "setClosetSetting", closetKey, ...(wall ? { wall: wall as WallKind } : {}), ...(network ? { network: network as NetworkBy } : {}), ...(switches ? { switchMaker: switches as SwitchMaker } : {}), ...(rack ? { rack: rack as RackChoice } : {}) }];
       }),
   },
   {

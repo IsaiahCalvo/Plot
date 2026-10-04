@@ -268,8 +268,8 @@ export function legendBlockOf(doc: PlotDocument, text: string, taken: ReadonlySe
   return row?.blockId ?? null;
 }
 
-/** One printed schedule row, Viewport inches, and the Device it reads first. */
-export type ScheduleRowHit = { readonly x: number; readonly y: number; readonly w: number; readonly h: number; readonly deviceId: string; readonly label: string };
+/** One printed schedule row, Viewport inches, the Device it reads first, every Device behind it, and its number in the table (1 up). */
+export type ScheduleRowHit = { readonly x: number; readonly y: number; readonly w: number; readonly h: number; readonly deviceId: string; readonly deviceIds: readonly string[]; readonly row: number; readonly label: string };
 
 /** The rows a schedule Sheet prints, where they sit, and the Device behind each. */
 export function scheduleRowHits(doc: PlotDocument, sheet: Sheet): ScheduleRowHit[] {
@@ -284,6 +284,7 @@ export function scheduleRowHits(doc: PlotDocument, sheet: Sheet): ScheduleRowHit
     flat.push(...group.rows);
   }
   if (flat.length === 0) return [];
+  const numbers = new Map(flat.filter((row) => row !== null).map((row, index) => [row, index + 1] as const));
   const page = Math.max(0, setSchedulePageOf(doc.sections, sheet));
   const offset = layout.pages.slice(0, page).reduce((sum, one) => sum + one.lines.length, 0);
   const x = PAGE_PAD_IN;
@@ -293,7 +294,7 @@ export function scheduleRowHits(doc: PlotDocument, sheet: Sheet): ScheduleRowHit
   (layout.pages[page]?.lines ?? []).forEach((line, index) => {
     const row = flat[offset + index];
     const deviceId = row?.deviceIds[0];
-    if (line.kind === "row" && row && deviceId) out.push({ x, y, w, h: line.h, deviceId, label: row.cells.find((cell) => cell.trim()) ?? "" });
+    if (line.kind === "row" && row && deviceId) out.push({ x, y, w, h: line.h, deviceId, deviceIds: row.deviceIds, row: numbers.get(row) ?? 0, label: row.cells.find((cell) => cell.trim()) ?? "" });
     y += line.h;
   });
   return out;

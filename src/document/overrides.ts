@@ -76,14 +76,20 @@ export function legendRowChanges(host: OverrideHost): { blockId: string; hidden:
   );
 }
 
-/** Reset one hand change, or several in one step ("Reset all", `plot override clear`). */
+/**
+ * Reset one hand change, or several in one step ("Reset all", `plot override
+ * clear`); or set one (a wall layout box, gear-overrides.ts, which checks the
+ * value before it builds the action; `value` undefined drops it).
+ */
 export type OverrideAction =
   | { readonly type: "resetOverride"; readonly key: string }
-  | { readonly type: "resetOverrides"; readonly keys: readonly string[] };
+  | { readonly type: "resetOverrides"; readonly keys: readonly string[] }
+  | { readonly type: "setOverride"; readonly key: string; readonly value?: unknown; readonly by?: OverrideBy };
 
 export const OVERRIDE_ACTION_LABELS: Record<OverrideAction["type"], string> = {
   resetOverride: "Use Plot's value",
   resetOverrides: "Use Plot's values",
+  setOverride: "Hand change",
 };
 
 export class OverrideError extends Error {
@@ -91,10 +97,14 @@ export class OverrideError extends Error {
 }
 
 export function isOverrideAction(action: { readonly type: string }): action is OverrideAction {
-  return action.type === "resetOverride" || action.type === "resetOverrides";
+  return action.type === "resetOverride" || action.type === "resetOverrides" || action.type === "setOverride";
 }
 
 export function applyOverrideAction<H extends OverrideHost>(host: H, action: OverrideAction): H {
+  if (action.type === "setOverride") {
+    if (overrideParts(action.key) === null) throw new OverrideError(`Plot can't keep a change under ${action.key}`);
+    return withOverride(host, action.key, action.value, action.by ?? "desk");
+  }
   const all = overridesOf(host);
   const keys = action.type === "resetOverride" ? [action.key] : [...new Set(action.keys)];
   if (keys.length === 0) throw new OverrideError("Pick a change to reset");

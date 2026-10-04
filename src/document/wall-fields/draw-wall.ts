@@ -56,9 +56,20 @@ export function packWall(items: readonly GearItem[]): { sheets: number; placed: 
     }
     closeColumn();
     last = placed;
-    if (ok) return { sheets, placed };
+    if (ok) return { sheets, placed: moved(placed, sheets) };
   }
-  return { sheets: 6, placed: last };
+  return { sheets: 6, placed: moved(last, 6) };
+}
+
+/** Boxes he moved (gear-overrides.ts) by his offset from where Plot packed them, kept on the plywood. */
+function moved(placed: Placed[], sheets: number): Placed[] {
+  return placed.map((p) => {
+    const off = p.item.offset;
+    if (!off) return p;
+    const x = Math.min(Math.max(0, p.x + off.dxIn), Math.max(0, sheets * PLY_W - p.item.size.w));
+    const y = Math.min(Math.max(0, p.y + off.dyIn), Math.max(0, PLY_H - p.item.size.h));
+    return { ...p, x, y, lane: p.lane + (x - p.x) };
+  });
 }
 
 const inch = (n: number) => `${Math.round(n * 10) / 10}"`;

@@ -24,6 +24,8 @@ export type PanelPage =
 
 /** 18 pt on 11x17, where Schneider's H tables start inside the frame. */
 const MARGIN = 0.25;
+/** The drawing title's baseline, level with the detail Sheets' titles at the same size (UI audit 3; it sat 0.12 in higher). */
+export const PANEL_TITLE_BASELINE_IN = 0.34;
 
 export function panelPageTitle(page: PanelPage): string {
   if (page.kind === "schedule") return `Access Control Board Schedule${page.count > 1 ? ` ${page.index + 1} of ${page.count}` : ""}`;
@@ -137,7 +139,7 @@ function drawType(ink: Ink, type: PanelType, w: number, h: number, sheetOf: Shee
   // The views take the rest of the width and every inch of height the key and notes leave, as SEC-H03 fills its page.
   const leftW = Math.max(w * 0.47, w - MARGIN * 2 - 0.6 - rightW);
   // The drawing title centers over the panel views, as SEC-H03 centers its own and the detail Sheets center theirs (UI audit 2).
-  ink.text(MARGIN + leftW / 2, 0.22, `Panel Type ${type.letter} – Layout Details (${build.panel.tag})`, PT.title, { anchor: "middle", bold: true });
+  ink.text(MARGIN + leftW / 2, PANEL_TITLE_BASELINE_IN, `Panel Type ${type.letter} – Layout Details (${build.panel.tag})`, PT.title, { anchor: "middle", bold: true });
   const trial = new Ink();
   const trialKey = new Key();
   const top = 0.6;

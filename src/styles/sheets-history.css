@@ -504,7 +504,134 @@ body.is-row-drag .sl-drop-hint {
 /* --- The closet card (Section G) ----------------------------------------- */
 
 .closet-card {
-  width: 300px;
+  width: min(680px, calc(100vw - 16px));
+  max-height: calc(100vh - 32px);
+  overflow-y: auto;
+}
+
+/* The Equipment table: one row a box, his changes marked with the override dot (slice 10). */
+.ce-head {
+  margin-top: var(--sp-2);
+  color: var(--ink);
+  font-weight: 600;
+}
+
+.ce-wrap {
+  max-height: 300px;
+  overflow: auto;
+  margin: 0 var(--sp-2);
+  border: 1px solid var(--hairline);
+  border-radius: 4px;
+}
+
+.ce-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--text-sm);
+}
+
+.ce-table th,
+.ce-table td {
+  padding: 2px 4px;
+  border-bottom: 1px solid var(--hairline);
+  text-align: left;
+  vertical-align: middle;
+  white-space: nowrap;
+}
+
+.ce-table thead {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: var(--chrome);
+}
+
+.ce-table thead th {
+  background: var(--chrome);
+  color: var(--ink-muted);
+  font-weight: 500;
+}
+
+.ce-table tbody th {
+  font-weight: 500;
+}
+
+.ce-table tbody th .ov-dot {
+  margin-right: 4px;
+}
+
+.ce-table .ce-c {
+  text-align: center;
+}
+
+.ce-table select,
+.ce-move {
+  height: 22px;
+  padding: 0 2px;
+  border: 1px solid var(--hairline-strong);
+  border-radius: 3px;
+  background: var(--chrome);
+  color: var(--ink);
+  font: inherit;
+}
+
+.ce-table select {
+  max-width: 180px;
+}
+
+.ce-table input[type="checkbox"] {
+  width: 14px;
+  height: 14px;
+  margin: 0;
+}
+
+.ce-table tr {
+  height: 26px;
+}
+
+.ce-table tr.is-hidden th span,
+.ce-table tr.is-hidden .ce-fixed {
+  color: var(--ink-muted);
+  text-decoration: line-through;
+}
+
+.ce-fixed {
+  color: var(--ink-muted);
+}
+
+.ce-move {
+  width: 40px;
+}
+
+.ce-move + .ce-move {
+  margin-left: 2px;
+}
+
+.ce-act {
+  display: flex;
+  gap: 4px;
+}
+
+.ce-btn {
+  min-height: 22px;
+  height: 22px;
+  padding: 0 6px;
+}
+
+.ce-add {
+  display: flex;
+  gap: var(--sp-1);
+  align-items: center;
+  margin: var(--sp-1) var(--sp-2) 0;
+}
+
+.ce-add .pp-select {
+  flex: 1;
+  min-width: 0;
+}
+
+.ce-say:empty {
+  display: none;
 }
 
 .closet-card-sub {
