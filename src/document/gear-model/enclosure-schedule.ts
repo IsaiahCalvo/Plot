@@ -1,6 +1,6 @@
 import type { Drawing } from "../typical-gen/geometry.ts";
 import { FACE, GRID, Ink, widthOf } from "../panel-layout/draw-kit.ts";
-import { SCHEDULE_TABLE_TOP_IN, SCHEDULE_TITLE_BASELINE_IN, SCHEDULE_TITLE_PT } from "../schedule-title.ts";
+import { SCHEDULE_TABLE_TOP_IN11, SCHEDULE_TITLE_BASELINE_IN11, SCHEDULE_TITLE_PT11 } from "../schedule-title.ts";
 import type { ClosetGear, GearItem } from "../wall-fields/gear.ts";
 
 /**
@@ -54,23 +54,24 @@ export function enclosureRows(gear: readonly ClosetGear[], typeOf: TypeOf): Encl
   return rows;
 }
 
-const ROW = 0.2;
-const HEAD = 0.36;
-const PAD = 0.12;
-/** Words at 9 pt, the detail Sheets' tables; the title at every schedule's size (schedule-title.ts). */
-const BODY_PT = 9;
+/** Laid out in 11x17 inches and points (placed at `PAGE_DRAWING_SCALE`): Schneider's G01 rows of 11.25 pt, a two-line header of 22.5 pt, 8.26 pt words. */
+const ROW = 11.25 / 72;
+const HEAD = 22.5 / 72;
+const PAD = 0.1;
+
+const BODY_PT = 8.26;
 
 /** The schedule as a drawing at the top left of a `w` x `h` Sheet, as SEC-G01. */
 export function enclosureScheduleDrawing(rows: readonly EnclosureRow[], w: number, h: number): Drawing {
   const ink = new Ink();
   const cells = (r: EnclosureRow) => [r.floor, r.location, r.name, r.description, r.partNumber, r.panelType, r.drawing, r.notes];
   const widths = ENCLOSURE_HEAD.map((head, i) => Math.max(...head.map((s) => widthOf(s, BODY_PT, true)), ...rows.map((r) => widthOf(cells(r)[i]!, BODY_PT)), 0.4) + PAD);
-  const x0 = 0.4;
-  ink.text(x0, SCHEDULE_TITLE_BASELINE_IN, "Enclosure Schedule", SCHEDULE_TITLE_PT, { bold: true });
-  let y = SCHEDULE_TABLE_TOP_IN;
+  const x0 = 0.25;
+  ink.text(x0, SCHEDULE_TITLE_BASELINE_IN11, "Enclosure Schedule", SCHEDULE_TITLE_PT11, { bold: true });
+  let y = SCHEDULE_TABLE_TOP_IN11;
   const total = widths.reduce((s, v) => s + v, 0);
   const xs = widths.reduce<number[]>((acc, v) => [...acc, acc.at(-1)! + v], [x0]);
-  ENCLOSURE_HEAD.forEach((head, i) => head.forEach((s, k) => ink.text(xs[i]! + widths[i]! / 2, y + HEAD / 2 + (k - (head.length - 1) / 2) * 0.13 + 0.04, s, BODY_PT, { anchor: "middle", bold: true })));
+  ENCLOSURE_HEAD.forEach((head, i) => head.forEach((s, k) => ink.text(xs[i]! + widths[i]! / 2, y + HEAD / 2 + (k - (head.length - 1) / 2) * 0.12 + 0.04, s, BODY_PT, { anchor: "middle", bold: true })));
   ink.rect(x0, y, total, HEAD, GRID.inner);
   const top = y;
   y += HEAD;

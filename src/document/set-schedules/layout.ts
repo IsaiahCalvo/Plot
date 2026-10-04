@@ -1,6 +1,7 @@
 import { boldWidthIn, regularWidthIn } from "../print-text.ts";
 import type { SetTable } from "./table.ts";
 import { SCHEDULE_TABLE_TOP_IN, SCHEDULE_TITLE_BASELINE_IN, SCHEDULE_TITLE_PT } from "../schedule-title.ts";
+import { canvasPt, LINE, sheetIn, SPACING, TYPE } from "../paper-tokens.ts";
 
 /**
  * One schedule cut into printed pages, as items in Viewport inches: fills,
@@ -18,14 +19,19 @@ export type ScheduleItem =
 const NARROW = 0.82;
 /** The drawing area's inset, 0.4 in as every other Sheet sets it (front, G01, H), so tables on every page start on one left edge. */
 export const PAGE_PAD_IN = 0.4;
-const CELL_PAD_X = 0.05;
-const CELL_PAD_Y = 0.04;
+/** Schneider's 1.9 pt left padding and a 0.9 pt pad above and below the words, on 11x17 (`paper-tokens.ts`). */
+const CELL_PAD_X = sheetIn(SPACING.cellPaddingLeft);
+const CELL_PAD_Y = sheetIn(0.9);
+/** Line pitch: 1.15 times the type, so a one-line row is Schneider's 11.25 pt at 8.24 pt words. */
+const LINE_PITCH = 1.15;
+/** Every table rule is Schneider's Excel "thin", 0.75 pt on 11x17, header and edges included. */
+export const TABLE_RULE_IN = sheetIn(LINE.tableRule);
 export const HEADER_FILL = "#e9e9e9";
 export const BAND_FILL = "#f4f4f4";
 
-/** Fewer columns read larger: 10 pt to 13 columns, then 9 pt (Schneider sets theirs at about this size on ANSI B). */
+/** Fewer columns read larger: Schneider's 8.24 pt (G, H schedules) to 13 columns, then 6.74 pt (his I schedules, the floor), on 11x17. In canvas points. */
 export function scheduleTypePt(columns: number): number {
-  return columns <= 13 ? 10 : 9;
+  return canvasPt(columns <= 13 ? TYPE.tableGH : TYPE.tableI);
 }
 
 function widthIn(text: string, sizePt: number, bold: boolean): number {
@@ -171,7 +177,7 @@ export function layoutSchedule(table: SetTable, box: { readonly w: number; reado
   stackedNow = table.columns.map((column) => column.stack === true);
   const centered = table.columns.map((column) => column.align === "center");
   const typePt = scheduleTypePt(table.columns.length);
-  const lineIn = (typePt * 1.22) / 72;
+  const lineIn = (typePt * LINE_PITCH) / 72;
   const inner = box.w - PAGE_PAD_IN * 2;
   const widths = columnWidths(table, inner, typePt);
   const header = lineOf("total", table.columns.map((column) => column.header), widths, typePt, lineIn);

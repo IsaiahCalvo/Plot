@@ -1,8 +1,8 @@
 /**
  * The Viewport's border and the clip everything inside it obeys.
  *
- * The border is a stroke centered on the Viewport box, rounded at 0.42 in as
- * `prototype/sheet-sketch.html` draws it. Nothing inside the Viewport may paint
+ * The border is a stroke centered on the Viewport box, rounded at 9 pt on 11x17 as
+ * Schneider's frame is. Nothing inside the Viewport may paint
  * on that stroke: the Underlay, Shapes, Devices and Markers are all cut at the
  * stroke's inner edge, and the border is painted after them, on top. The desk
  * (desk.css `.viewport-hit`, `.viewport-edge`) and the issued PDF (print.ts)
@@ -11,11 +11,11 @@
 
 export type ViewBox = { readonly x: number; readonly y: number; readonly w: number; readonly h: number };
 
-/** The corner radius of the Viewport, paper inches. */
-export const VIEWPORT_RADIUS_IN = 0.42;
+/** The corner radius of the Viewport, paper inches: Schneider's 9 pt on 11x17 (`paper-tokens.ts`, 33 pt a sheet inch). */
+export const VIEWPORT_RADIUS_IN = 9 / 33;
 
-/** The printed border weight, paper inches: the title block's hairline. */
-export const VIEWPORT_EDGE_IN = 0.012;
+/** The printed border weight, paper inches: Schneider's 0.72 pt plan frame on 11x17. */
+export const VIEWPORT_EDGE_IN = 0.72 / 33;
 
 /** The clear round box inside the border: the only place Viewport content paints. */
 export function viewportContentClip(view: ViewBox, edgeIn = VIEWPORT_EDGE_IN): ViewBox & { readonly r: number } {

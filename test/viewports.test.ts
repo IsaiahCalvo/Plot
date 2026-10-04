@@ -25,6 +25,8 @@ import { JOB, useJob } from "./agent-cli-kit.ts";
 
 type Action = Parameters<typeof applyAction>[0]["action"];
 const S = "B1";
+/** Canvas inches per printed 11x17 inch: a Drawing Scale reads true on 11x17 (2026-10-04). */
+const K = 24 / 11;
 const apply = (document: PlotDocument, ...actions: Action[]): PlotDocument =>
   actions.reduce((doc, action) => applyAction({ document: doc, action }), document);
 const sheetOf = (document: PlotDocument) => findSheet(document, S)!;
@@ -38,7 +40,7 @@ function viewportJob(): PlotDocument {
       type: "placeUnderlay", sheetId: S, fileName: "plan.png", mimeType: "image/png",
       bytesBase64: encodeUnderlayBytes(makePng({ width: 48, height: 32, r: 20, g: 90, b: 180 })), sourceWidth: 48, sourceHeight: 32,
     },
-    { type: "calibrateDrawingScale", sheetId: S, a: { xIn: 1, yIn: 1 }, b: { xIn: 2, yIn: 1 }, length: "8'", apply: { kind: "thisPage" }, snapTo: 1 / 96 },
+    { type: "calibrateDrawingScale", sheetId: S, a: { xIn: 1, yIn: 1 }, b: { xIn: 2, yIn: 1 }, length: "8'", apply: { kind: "thisPage" }, snapTo: K / 96 },
     { type: "dropDevice", sheetId: S, blockId: "block-c", xIn: 10, yIn: 5 },
     { type: "dropDevice", sheetId: S, blockId: "block-c", xIn: 20, yIn: 15 },
   );
@@ -46,7 +48,7 @@ function viewportJob(): PlotDocument {
 
 const mdf = { xIn: 8, yIn: 4, widthIn: 4, heightIn: 2 };
 const withMdf = (document = viewportJob()): PlotDocument =>
-  apply(document, { type: "enlargedPlan", sheetId: S, op: "add", id: "v2", title: "MDF (120)", crop: mdf, paperInPerWorldIn: 1 / 48 });
+  apply(document, { type: "enlargedPlan", sheetId: S, op: "add", id: "v2", title: "MDF (120)", crop: mdf, paperInPerWorldIn: K / 48 });
 
 describe("the viewports list", () => {
   it("is the main view alone on an old job, built from what the Sheet already stores", () => {
@@ -56,7 +58,7 @@ describe("the viewports list", () => {
     const box = viewportBoxInches(sheet);
     expect(views[0]).toMatchObject({ id: "main", number: 1, kind: "main", k: 1, rotationDeg: 0, locked: false });
     expect(views[0]!.frame).toEqual({ xIn: box.x, yIn: box.y, widthIn: box.w, heightIn: box.h });
-    expect(views[0]!.paperInPerWorldIn).toBeCloseTo(1 / 96, 9);
+    expect(views[0]!.paperInPerWorldIn).toBeCloseTo(K / 96, 9);
     expect(viewportTitle(views[0]!)).toBe("");
   });
 
@@ -126,7 +128,7 @@ describe("stored views and their changes", () => {
 
   it("refuses a new scale or a pan on a locked view, and says how to unlock it", () => {
     const doc = apply(withMdf(), { type: "enlargedPlan", sheetId: S, op: "lock", id: "v2", locked: true });
-    expect(() => apply(doc, { type: "enlargedPlan", sheetId: S, op: "scale", id: "v2", paperInPerWorldIn: 1 / 24 })).toThrow(/MDF \(120\) is locked\. Unlock it to change its scale\./);
+    expect(() => apply(doc, { type: "enlargedPlan", sheetId: S, op: "scale", id: "v2", paperInPerWorldIn: K / 24 })).toThrow(/MDF \(120\) is locked\. Unlock it to change its scale\./);
     expect(() => apply(doc, { type: "enlargedPlan", sheetId: S, op: "center", id: "v2", centerXIn: 3, centerYIn: 3 })).toThrow(/locked/);
     // The frame still moves: that does not change what it shows.
     const moved = apply(doc, { type: "enlargedPlan", sheetId: S, op: "frame", id: "v2", xIn: 3, yIn: 3 });
@@ -200,11 +202,11 @@ describe("snapping and scales", () => {
   });
 
   it("reads the scales he types", () => {
-    expect(parseViewScale(`1/4"`)).toBeCloseTo(1 / 48, 12);
-    expect(parseViewScale(`1/4" = 1'-0"`)).toBeCloseTo(1 / 48, 12);
-    expect(parseViewScale("3/16")).toBeCloseTo(3 / 192, 12);
-    expect(parseViewScale("1 1/2")).toBeCloseTo(1.5 / 12, 12);
-    expect(parseViewScale("1:96")).toBeCloseTo(1 / 96, 12);
+    expect(parseViewScale(`1/4"`)).toBeCloseTo((1 / 48) * K, 12);
+    expect(parseViewScale(`1/4" = 1'-0"`)).toBeCloseTo((1 / 48) * K, 12);
+    expect(parseViewScale("3/16")).toBeCloseTo((3 / 192) * K, 12);
+    expect(parseViewScale("1 1/2")).toBeCloseTo((1.5 / 12) * K, 12);
+    expect(parseViewScale("1:96")).toBeCloseTo((1 / 96) * K, 12);
     expect(parseViewScale("big")).toBeNull();
   });
 });

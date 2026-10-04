@@ -60,7 +60,8 @@ describe("the notes list prints like Schneider's", () => {
     const doc = notesDoc();
     const stream = ops((page) => drawNotesFrame(page, findSheet(doc, "B1")!));
     const all = runs(stream);
-    expect(all[0]).toMatchObject({ font: "F1", size: PRINT_NOTES.textPt, text: "Note:" });
+    expect(all[0]).toMatchObject({ font: "F1", text: "Note:" });
+    expect(all[0]!.size).toBeCloseTo(PRINT_NOTES.textPt, 2);
     const body = all.slice(1);
     expect(new Set(body.map((run) => run.font))).toEqual(new Set(["F1"]));
     // The blank note Plot seeds prints nothing; the written ones count 1, 2 on paper, with no gap.

@@ -1466,7 +1466,7 @@ export function bindDesk(input: {
 
   // The scale button names the Sheet's Drawing Scale. No cursor readout:
   // Isaiah does not want the pointer's position shown (2026-10-02).
-  statusFacts.set({ ...statusFacts.get(), scaleLabel: drawingScaleForSheet(sheet) ?? "None" });
+  statusFacts.set({ ...statusFacts.get(), scaleLabel: drawingScaleForSheet(sheet, input.document?.printPaper === "ansiB" ? "half" : "arch-d") ?? "None" });
 
   /** A finger that has already lifted cannot be captured; the pan still runs. */
   const capturePan = (pointerId: number): void => {

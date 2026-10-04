@@ -1,3 +1,4 @@
+import { PAGE_DRAWING_SCALE } from "../paper-tokens.ts";
 import { makeDetailSheet } from "../detail-sheets.ts";
 import { refreshPage, type PageWant } from "../recipes/generated.ts";
 import { reconcilePages } from "../recipes/reconcile.ts";
@@ -146,8 +147,10 @@ export function isEnclosureScheduleSheet(host: Omit<WallFieldHost, "sections"> &
 /** What a G Sheet paints, in Viewport inches: the Enclosure Schedule, or its closets' columns. */
 export function wallSheetItems(host: Omit<WallFieldHost, "sections"> & { readonly sections: readonly SectionLike[] }, sheet: Sheet, w: number, h: number): DetailItem[] {
   if (isEnclosureScheduleSheet(host, sheet)) {
-    const drawing = enclosureScheduleDrawing(enclosureScheduleRows(host), w, h);
-    return [{ kind: "generated", x: 0, y: 0, scale: 1, typicalId: "", column: { drawing, box: { x: 0, y: 0, w, h }, hash: contentHash(JSON.stringify(drawing.prims)) } }];
+    // Laid out at 11x17 size and placed scaled up, so its sizes are Schneider's as written (2026-10-04).
+    const k = PAGE_DRAWING_SCALE;
+    const drawing = enclosureScheduleDrawing(enclosureScheduleRows(host), w / k, h / k);
+    return [{ kind: "generated", x: 0, y: 0, scale: k, typicalId: "", column: { drawing, box: { x: 0, y: 0, w: w / k, h: h / k }, hash: contentHash(JSON.stringify(drawing.prims)) } }];
   }
   return wallFieldItems(wallColumnsOnSheet(host, sheet), w, h);
 }

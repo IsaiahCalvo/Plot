@@ -39,19 +39,47 @@ export type CalibratedScale = {
 const MIN_PAPER_DISTANCE_IN = 1e-4;
 const SCALE_MATCH = 0.025;
 
-const ARCH_SCALES: { readonly label: string; readonly paperInPerWorldIn: number }[] = [
-  { label: `1/16" = 1'-0"`, paperInPerWorldIn: 1 / 16 / 12 },
-  { label: `3/32" = 1'-0"`, paperInPerWorldIn: 3 / 32 / 12 },
-  { label: `1/8" = 1'-0"`, paperInPerWorldIn: 1 / 8 / 12 },
-  { label: `3/16" = 1'-0"`, paperInPerWorldIn: 3 / 16 / 12 },
-  { label: `1/4" = 1'-0"`, paperInPerWorldIn: 1 / 4 / 12 },
-  { label: `3/8" = 1'-0"`, paperInPerWorldIn: 3 / 8 / 12 },
-  { label: `1/2" = 1'-0"`, paperInPerWorldIn: 1 / 2 / 12 },
-  { label: `3/4" = 1'-0"`, paperInPerWorldIn: 3 / 4 / 12 },
-  { label: `1" = 1'-0"`, paperInPerWorldIn: 1 / 12 },
-  { label: `1 1/2" = 1'-0"`, paperInPerWorldIn: 1.5 / 12 },
-  { label: `3" = 1'-0"`, paperInPerWorldIn: 3 / 12 },
+/**
+ * A Drawing Scale is stated for the printed 11x17 sheet (Isaiah, 2026-10-04:
+ * 11x17 is the layout size). Plot keeps paper inches on the 36 x 24 canvas,
+ * which prints at 11/24 on 11x17, so a scale that reads 1/16" = 1'-0" on 11x17
+ * is 24/11 times that in canvas inches. `paperInPerWorldIn` everywhere in Plot
+ * is canvas inches; these tables hold the printed values and convert.
+ */
+const CANVAS_PER_PRINTED_11X17 = 24 / 11;
+
+/** The printed scale on a paper (paper inches per real inch) for a canvas scale. */
+export function printedScaleOn(paperInPerWorldIn: number, paper: "half" | "arch-d" = "half"): number {
+  return paper === "half" ? paperInPerWorldIn / CANVAS_PER_PRINTED_11X17 : paperInPerWorldIn;
+}
+
+/** The Drawing Scale's words for the paper the set prints on: true on that paper. */
+export function scaleLabelOnPaper(paperInPerWorldIn: number, paper: "half" | "arch-d" = "half"): string {
+  // On Arch D the page is 24/11 larger, so a standard name must match closely: 1" = 9'-9" never reads 1" = 10'-0".
+  return formatPrintedScale(printedScaleOn(paperInPerWorldIn, paper), paper === "half" ? SCALE_MATCH : 0.002);
+}
+
+const PRINTED_ARCH_SCALES: { readonly label: string; readonly printed: number }[] = [
+  { label: `1/32" = 1'-0"`, printed: 1 / 32 / 12 },
+  { label: `3/64" = 1'-0"`, printed: 3 / 64 / 12 },
+  { label: `1/16" = 1'-0"`, printed: 1 / 16 / 12 },
+  { label: `3/32" = 1'-0"`, printed: 3 / 32 / 12 },
+  { label: `1/8" = 1'-0"`, printed: 1 / 8 / 12 },
+  { label: `3/16" = 1'-0"`, printed: 3 / 16 / 12 },
+  { label: `1/4" = 1'-0"`, printed: 1 / 4 / 12 },
+  { label: `3/8" = 1'-0"`, printed: 3 / 8 / 12 },
+  { label: `1/2" = 1'-0"`, printed: 1 / 2 / 12 },
+  { label: `3/4" = 1'-0"`, printed: 3 / 4 / 12 },
+  { label: `1" = 1'-0"`, printed: 1 / 12 },
+  { label: `1 1/2" = 1'-0"`, printed: 1.5 / 12 },
+  { label: `3" = 1'-0"`, printed: 3 / 12 },
 ];
+
+/** The architectural scales in canvas inches: each reads true on 11x17. */
+const ARCH_SCALES: { readonly label: string; readonly paperInPerWorldIn: number }[] = PRINTED_ARCH_SCALES.map((scale) => ({
+  label: scale.label,
+  paperInPerWorldIn: scale.printed * CANVAS_PER_PRINTED_11X17,
+}));
 
 const ENGINEERING_FEET = [10, 20, 30, 40, 50, 60, 100] as const;
 
@@ -64,7 +92,7 @@ export type StandardScale = { readonly label: string; readonly paperInPerWorldIn
 export function standardScales(kind: "architectural" | "engineering" = "architectural"): readonly StandardScale[] {
   return kind === "architectural"
     ? ARCH_SCALES
-    : ENGINEERING_FEET.map((feet) => ({ label: `1" = ${feet}'-0"`, paperInPerWorldIn: 1 / (feet * 12) }));
+    : ENGINEERING_FEET.map((feet) => ({ label: `1" = ${feet}'-0"`, paperInPerWorldIn: CANVAS_PER_PRINTED_11X17 / (feet * 12) }));
 }
 
 /**
@@ -208,20 +236,24 @@ export function modernScaleLabel(label: string): string {
   return label.replace(/(\d)'-(\d+\/\d+)"/g, `$1'-0 $2"`);
 }
 
+/** The Drawing Scale's words on 11x17, the layout paper, for a canvas scale (paper inches per real inch). */
 export function formatDrawingScale(paperInPerWorldIn: number): string {
   const ratio = requireFiniteNumber(paperInPerWorldIn, "Drawing Scale");
   if (ratio <= 0) {
     throw new Error("The Drawing Scale needs a number above 0.");
   }
+  return formatPrintedScale(printedScaleOn(ratio, "half"));
+}
 
-  for (const scale of ARCH_SCALES) {
-    if (relativeClose(ratio, scale.paperInPerWorldIn)) {
+/** Words for a printed scale (printed inches per real inch): a standard one by name, else 1" = 17'-5". */
+function formatPrintedScale(ratio: number, match = SCALE_MATCH): string {
+  for (const scale of PRINTED_ARCH_SCALES) {
+    if (relativeClose(ratio, scale.printed, match)) {
       return scale.label;
     }
   }
   for (const feet of ENGINEERING_FEET) {
-    const paperInPerWorldIn = 1 / (feet * 12);
-    if (relativeClose(ratio, paperInPerWorldIn)) {
+    if (relativeClose(ratio, 1 / (feet * 12), match)) {
       return `1" = ${feet}'-0"`;
     }
   }
@@ -250,8 +282,8 @@ function formatInchCount(inches: number): string {
   return whole === 0 ? fraction : `${whole} ${fraction}`;
 }
 
-function relativeClose(actual: number, expected: number): boolean {
-  return Math.abs(actual - expected) / expected <= SCALE_MATCH;
+function relativeClose(actual: number, expected: number, match = SCALE_MATCH): boolean {
+  return Math.abs(actual - expected) / expected <= match;
 }
 
 export function resolveScalePages(input: {
@@ -413,16 +445,35 @@ export function scaleOfLabel(label: string | null | undefined): number | null {
   }, 0);
   try {
     const world = parseWorldInches(match[2]!);
-    return paper > 0 && Number.isFinite(paper) ? paper / world : null;
+    // The label is read as printed on 11x17; Plot keeps canvas inches.
+    return paper > 0 && Number.isFinite(paper) ? (paper / world) * CANVAS_PER_PRINTED_11X17 : null;
   } catch {
     return null;
   }
 }
 
-export function drawingScaleForSheet(sheet: Sheet): string | null {
+/** The plan's Drawing Scale in words, true on `paper` (11x17 by default, 2026-10-04); null with no floor plan. */
+export function drawingScaleForSheet(sheet: Sheet, paper: "half" | "arch-d" = "half"): string | null {
   const underlay = sheet.viewport.underlay;
   if (!underlay) {
     return null;
   }
-  return pageScaleOf(underlay)?.label ?? sheet.viewport.drawingScale;
+  const scale = pageScaleOf(underlay);
+  if (scale && scale.paperInPerWorldIn > 0) return scaleLabelOnPaper(scale.paperInPerWorldIn, paper);
+  return scale?.label ?? sheet.viewport.drawingScale;
+}
+
+/**
+ * The scale printed on someone else's drawing (an architect's PDF page),
+ * physical inches per real inch, read from its words. Not a Plot Drawing
+ * Scale: nothing converts it to the canvas.
+ */
+export function physicalScaleOfLabel(label: string | null | undefined): number | null {
+  const canvas = scaleOfLabel(label);
+  return canvas === null ? null : canvas / CANVAS_PER_PRINTED_11X17;
+}
+
+/** Words for a physical scale (an architect's page): 1/8" = 1'-0". */
+export function formatPhysicalScale(inchesPerWorldIn: number): string {
+  return formatPrintedScale(inchesPerWorldIn);
 }

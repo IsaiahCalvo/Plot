@@ -1,13 +1,17 @@
 import { textWidth, wrap, type DrawingHit, type Prim } from "../typical-gen/geometry.ts";
-import { SCHEDULE_TABLE_TOP_IN, SCHEDULE_TITLE_BASELINE_IN, SCHEDULE_TITLE_PT } from "../schedule-title.ts";
+import { SCHEDULE_TABLE_TOP_IN11, SCHEDULE_TITLE_BASELINE_IN11, SCHEDULE_TITLE_PT11 } from "../schedule-title.ts";
 
 /**
- * Small drawing helpers for the panel sheets, in sheet inches (y down). Line
- * weights are points; text sizes are points. Arial, as Schneider's Section H.
+ * Small drawing helpers for the panel sheets, in inches on the 11x17 sheet
+ * (y down): a panel page is laid out at 11x17 size and placed on the canvas at
+ * `PAGE_DRAWING_SCALE` (2026-10-04, 11x17 is the layout size). Line weights
+ * and text sizes are points on 11x17, Schneider's numbers as measured. Arial,
+ * as Schneider's Section H.
  */
 
 export const FACE = "arial" as const;
-export const PT = { title: 18, head: 11, body: 8.5, small: 7.5, part: 9 } as const;
+/** Schneider's H sheets on 11x17: title and headings 9.96 pt, tables 8.24, key notes 6.96, part words 8.04 (tokens.json). */
+export const PT = { title: 9.96, head: 9.96, body: 8.24, small: 6.96, part: 8.04 } as const;
 export const W = { thin: 0.35, box: 0.75, frame: 1.2 } as const;
 /** Schedule grid weights as Schneider's schedules measure: uniform 0.75 pt rules. */
 export const GRID = { inner: 0.75, outer: 0.75 } as const;
@@ -107,11 +111,11 @@ export function tableHeight(rows: number, foot = false): number {
 
 /** A table's title baseline under its `y`, and the strip the title takes before the header row. */
 export const TABLE_TITLE_BASELINE_IN = 0.14;
-const TABLE_TITLE_STRIP_IN = TABLE_TITLE_BASELINE_IN + (SCHEDULE_TABLE_TOP_IN - SCHEDULE_TITLE_BASELINE_IN);
+const TABLE_TITLE_STRIP_IN = TABLE_TITLE_BASELINE_IN + (SCHEDULE_TABLE_TOP_IN11 - SCHEDULE_TITLE_BASELINE_IN11);
 
 /** A ruled table with a bold title over it at every schedule's title size (schedule-title.ts), uniform 0.75 pt rules as Schneider's; returns the y under it. */
 export function drawTable(ink: Ink, x: number, y: number, table: Table, widths: readonly number[]): number {
-  ink.text(x, y + TABLE_TITLE_BASELINE_IN, table.title, SCHEDULE_TITLE_PT, { bold: true });
+  ink.text(x, y + TABLE_TITLE_BASELINE_IN, table.title, SCHEDULE_TITLE_PT11, { bold: true });
   const start = y + TABLE_TITLE_STRIP_IN;
   let top = start;
   const total = widths.reduce((s, w) => s + w, 0);

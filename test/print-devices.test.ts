@@ -94,12 +94,12 @@ describe("a Device prints its Block figure", () => {
 
 describe("paper-defined print sizes", () => {
   it("prints tags at the Project tag size, never under 3/32 in, whatever the glyph", async () => {
-    expect(tagSizePt()).toBe(9);
+    expect(tagSizePt()).toBe(13.5); // a new job's Tags size on the 11x17 layout (2026-10-04)
     expect(tagSizePt(6)).toBe(6.75);
     expect(tagSizePt(12)).toBe(12);
     const doc = applyAction({ document: sheetDoc(), action: { type: "dropDevice", sheetId: "B1", blockId: "block-c", xIn: 5, yIn: 4 } });
     expect(doc.devices[0]!.placement).toMatchObject({ widthIn: 0.25, heightIn: 0.25 });
-    expect(await content(doc)).toContain(`/F2 ${n(9)} Tf`);
+    expect(await content(doc)).toContain(`/F2 ${n(13.5)} Tf`);
     const big = applyAction({ document: doc, action: { type: "setSymbolStyle", tagSizePt: 12 } });
     expect(await content(big)).toContain(`/F2 ${n(12)} Tf`);
   });
