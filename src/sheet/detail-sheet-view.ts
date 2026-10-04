@@ -12,6 +12,8 @@ import type { Typical } from "../document/typicals.ts";
 import type { DrawingHit } from "../document/typical-gen/geometry.ts";
 import { isEnclosureScheduleSheet, isWallFieldSheet, wallColumnsOnSheet, wallSheetItems } from "../document/wall-fields/sheets.ts";
 import { wallFieldSlots } from "../document/wall-fields/layout.ts";
+import type { WallColumn } from "../document/wall-fields/columns.ts";
+import { gearBoxes } from "../document/where-shown.ts";
 
 /**
  * A detail Sheet on the desk: the same items the Issue prints
@@ -58,6 +60,11 @@ function vendorArtNote(typicals: readonly Typical[], w: number, h: number): stri
     </g>`;
 }
 
+/** The Devices a spot shows, as one word list: each page outlines the picked Device with `[data-shows~="<id>"]` (Show on, slice 3). */
+export function showsAttr(ids: readonly string[]): string {
+  return ids.length > 0 ? ` data-shows="${esc(ids.join(" "))}"` : "";
+}
+
 /** A panel page's boards and door rows: a double-click on one opens that Device (desk.ts). */
 function panelHits(hits: readonly DrawingHit[]): string {
   return hits
@@ -65,7 +72,7 @@ function panelHits(hits: readonly DrawingHit[]): string {
       const id = hit.ref.startsWith("device:") ? hit.ref.slice("device:".length) : "";
       if (!id) return "";
       const kind = hit.label.startsWith("Board ") ? "board" : "door";
-      return `<rect class="ds-hit" stroke-width="0" data-open-device="${esc(id)}" data-hit-kind="${kind}" x="${r(hit.x)}" y="${r(hit.y)}" width="${r(hit.w)}" height="${r(hit.h)}"><title>${esc(`${hit.label}: double-click to open it`)}</title></rect>`;
+      return `<rect class="ds-hit" stroke-width="0" data-open-device="${esc(id)}" data-hit-kind="${kind}"${showsAttr(hit.shows ?? [id])} x="${r(hit.x)}" y="${r(hit.y)}" width="${r(hit.w)}" height="${r(hit.h)}"><title>${esc(`${hit.label}: double-click to open it`)}</title></rect>`;
     })
     .join("");
 }
@@ -122,6 +129,32 @@ export function renderDetailSheetSvg(input: { document: PlotDocument; sheet: She
   return svg;
 }
 
+/**
+ * A spot over each box a wall layout or rack draws, with the Devices it
+ * shows: a click picks the box's own Device, and a picked Device outlines
+ * every box it lands on. Over the column's hit, which a double-click still
+ * reaches (the box carries no `data-open-*`).
+ */
+function wallBoxHits(document: PlotDocument, columns: readonly WallColumn[], items: readonly DetailItem[]): string {
+  const boxes = gearBoxes(document);
+  return columns.map((column) => {
+    const item = items.find((one) => one.kind === "generated" && one.typicalId === column.id);
+    if (!item || item.kind !== "generated") return "";
+    const byKey = new Map((boxes.get(column.closetKey) ?? []).map((box) => [box.item.key, box]));
+    const { box, drawing } = column.column;
+    return drawing.prims.map((prim) => {
+      const key = prim.t === "rect" && prim.tag ? /^(?:gear|item):(.+)$/.exec(prim.tag)?.[1] : undefined;
+      const gear = key ? byKey.get(key) : undefined;
+      if (!gear || prim.t !== "rect") return "";
+      const x = item.x + (prim.x - box.x) * item.scale;
+      const y = item.y + (prim.y - box.y) * item.scale;
+      const own = gear.item.deviceId ? ` data-pick-device="${esc(gear.item.deviceId)}"` : "";
+      const name = gear.item.tag ? `${gear.item.tag}, ${gear.item.label}` : gear.item.label;
+      return `<rect class="ds-hit ds-box-hit" stroke-width="0" data-wall-box="${esc(`${column.closetKey}/${gear.item.key}`)}"${own}${showsAttr(gear.shows)} x="${r(x)}" y="${r(y)}" width="${r(prim.w * item.scale)}" height="${r(prim.h * item.scale)}"><title>${esc(name)}</title></rect>`;
+    }).join("");
+  }).join("");
+}
+
 /** A G Sheet: its closets' columns, and a hit per column so a click opens that closet's settings. */
 function wallSheetSvg(document: PlotDocument, sheet: Sheet, box: { w: number; h: number }): string {
   const columns = isEnclosureScheduleSheet(document, sheet) ? [] : wallColumnsOnSheet(document, sheet);
@@ -132,5 +165,6 @@ function wallSheetSvg(document: PlotDocument, sheet: Sheet, box: { w: number; h:
       <rect class="ds-paper" x="0" y="0" width="${r(box.w)}" height="${r(box.h)}"/>
       ${items.map(itemSvg).join("")}
       ${hits}
+      ${wallBoxHits(document, columns, items)}
     </svg>`;
 }

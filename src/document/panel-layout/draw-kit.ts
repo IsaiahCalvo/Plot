@@ -7,6 +7,11 @@ import { SCHEDULE_TABLE_TOP_IN, SCHEDULE_TITLE_BASELINE_IN, SCHEDULE_TITLE_PT } 
  */
 
 export const FACE = "arial" as const;
+
+/** What a board's spot shows (Show on, ux-architecture slice 3): its panel, and every Device of each door landing on it. */
+export function boardShows(build: { readonly panel: { readonly device: { readonly id: string } }; readonly landings: readonly { readonly board: unknown; readonly door: { readonly members: readonly { readonly id: string }[] } }[] }, board: unknown): string[] {
+  return [build.panel.device.id, ...build.landings.filter((landing) => landing.board === board).flatMap((landing) => landing.door.members.map((member) => member.id))];
+}
 export const PT = { title: 18, head: 11, body: 8.5, small: 7.5, part: 9 } as const;
 export const W = { thin: 0.35, box: 0.75, frame: 1.2 } as const;
 /** Schedule grid weights as Schneider's schedules measure: uniform 0.75 pt rules. */
@@ -17,8 +22,8 @@ export class Ink {
   /** Where a double-click on the desk opens a Device: a board, a door's row. Never printed. */
   readonly hits: DrawingHit[] = [];
 
-  hit(x: number, y: number, w: number, h: number, ref: string, label: string): void {
-    this.hits.push({ x, y, w, h, ref, label });
+  hit(x: number, y: number, w: number, h: number, ref: string, label: string, shows?: readonly string[]): void {
+    this.hits.push({ x, y, w, h, ref, label, ...(shows ? { shows } : {}) });
   }
 
   line(x1: number, y1: number, x2: number, y2: number, w: number = W.thin, dash?: number[]): void {
@@ -79,7 +84,7 @@ export interface Table {
   /** A line under the table, Schneider's footnote. */
   readonly foot?: string;
   /** Per row, the Device a double-click on it opens ("device:<id>") and the words its hint says. */
-  readonly rowRefs?: readonly ({ readonly ref: string; readonly label: string } | null)[];
+  readonly rowRefs?: readonly ({ readonly ref: string; readonly label: string; readonly shows?: readonly string[] } | null)[];
 }
 
 /** Schneider's schedule rows measure 11.25 pt; Plot's 8.5 pt words need 11.5 pt. */
@@ -128,7 +133,7 @@ export function drawTable(ink: Ink, x: number, y: number, table: Table, widths: 
   top += headH;
   table.rows.forEach((_, index) => {
     const hit = table.rowRefs?.[index];
-    if (hit) ink.hit(x, top + index * ROW_IN, total, ROW_IN, hit.ref, hit.label);
+    if (hit) ink.hit(x, top + index * ROW_IN, total, ROW_IN, hit.ref, hit.label, hit.shows);
   });
   for (const cells of table.rows) {
     cx = x;

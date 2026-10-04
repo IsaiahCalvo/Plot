@@ -8,7 +8,7 @@ Ranked by value to Isaiah. Each slice fits one helper session. Every session: cl
 |---|---|---|---|---|
 | 1 | Never drop his notes with a page (done) | S | none | 1 |
 | 2 | "Made by Plot" card and one double-click rule (done) | M | none | 1 |
-| 3 | Show on… links and one selection | M | 2 | 2 |
+| 3 | Show on… links and one selection (done) | M | 2 | 2 |
 | 4 | Docked table under the canvas | S | none | 1 |
 | 5 | One TableSpec for every table | M | 4 | 2 |
 | 6 | Excel round trip and CLI on every table | M | 5 | 3 |
@@ -54,6 +54,7 @@ Ranked by value to Isaiah. Each slice fits one helper session. Every session: cl
 - **What:** a Device's card lists every page and table that shows it ("Camera Schedule row 5", "Riser C01: MDF cameras", "Wall layout G02", "Panel H02, board B, Reader 2", "Detail O01") from one `whereShown(doc, ref)`. Each link opens the page with the item outlined. A pick on the riser, a G box or an H port picks the same Device and shows the same card.
 - **Files:** `src/document/where-shown.ts` (new), `src/shell/show-on.ts` (new), `src/shell/selection-panel.ts` (one hook, after slice 2), `src/sheet/riser-trace.ts`, `src/sheet/detail-sheet-view.ts` (outline), `src/sheet/schedule-link.ts` (`revealDevice` takes a Ref), `test/where-shown.test.ts`.
 - **Done when:** from CR-1-01 on B01 you reach its Access row, its riser group, its G02 box, its H02 port and L01, and from each back to B01, without the Sheets pane.
+- **Done (2026-10-04):** `whereShown(doc, ref)` (`src/document/where-shown.ts`) lists every page and table that shows a Device in the set's order: plan, riser group, wall boxes, schedule rows (not the BOM), panel port, detail, then tables with no Sheet (the Door grid). The card's Show on section (`src/shell/show-on.ts`) links each; a link opens the page, keeps the pick and scrolls the spot into view (`revealShown`; `revealDevice` takes a Ref); a schedule's table button opens the grid at its row. The outline follows the one selection (`document.selection`, no second store): one constructable style sheet from `outlineSelectors`, which a split pane adopts with `showOnStyleSheet()`. Every spot carries `data-shows` (wall boxes, new; panel boards and Termination rows through `DrawingHit.shows`, never printed; schedule rows); riser groups match by key, detail columns by Typical. A click on a riser group, a G box, an H board or row, or a schedule row picks its Devices on their plan Sheet, so the card is the plan's card. Walked on the built site at 1440 x 900 (`scripts/where-shown-look.mjs`): CR-1-01 on B01 to C01, G02, H02, I01 and L01, a pick on each page, back to B01 each time, the Access grid from the table button. Tests: `test/where-shown.test.ts`. Left: the outline scrolls, never zooms, so at Fit a riser label is small; Patching Sheets have no row spots yet, so they open without an outline; the split pane still has to adopt the sheet.
 
 ### 4. Docked table under the canvas
 - **What:** the schedule opens in a resizable dock under the canvas instead of a card over it; Full width stays; the plan stays in view and the pick sync keeps working. Phone keeps today's full-screen sheet.

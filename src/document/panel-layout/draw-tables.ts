@@ -54,7 +54,7 @@ export function terminationTable(build: PanelBuild, sheetOf: SheetOf): Table {
     head: ["Position", "Board", "Door", "Port", "Typical", "Cables", "Lock Power"],
     rows: rows.length > 0 ? rows : [["", "", "No doors land on this panel yet", "", "", "", ""]],
     foot: "Land each conductor as Typical Terminations shows. For the device end, see the door's typical.",
-    rowRefs: build.landings.map((l) => ({ ref: `device:${l.door.id}`, label: l.door.name })),
+    rowRefs: build.landings.map((l) => ({ ref: `device:${l.door.id}`, label: l.door.name, shows: l.door.members.map((member) => member.id) })),
   };
 }
 
