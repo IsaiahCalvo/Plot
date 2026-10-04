@@ -66,7 +66,7 @@ function partsHtml(typical: Typical, edit: boolean): string {
     return `<div class="ty-part">
         <span class="ty-key num" aria-hidden="true">${part.key}</span>
         ${input("description", part.description, "description")}
-        <button type="button" class="p-btn is-icon" data-ty-part-delete="${index}" aria-label="${esc(`Delete part ${part.key}`)}" ${edit ? "" : "disabled"}>${icon("trash", 14)}</button>
+        <button type="button" class="p-btn is-icon" data-ty-part-delete="${index}" aria-label="${esc(`Delete part ${part.key}`)}" ${edit ? "" : "disabled"}>${icon("trash", 16)}</button>
         <span></span>
         <div class="ty-part-more">${input("maker", part.maker, "maker")}${input("partNumber", part.partNumber, "part number")}</div>
         <label class="p-check ty-by-others"><input type="checkbox" ${at} data-ty-key="part-${index}-byOthers" data-ty-part-field="byOthers" ${part.byOthers ? "checked" : ""} ${edit ? "" : "disabled"} /><span>By others</span></label>
@@ -131,7 +131,7 @@ export function typicalEditorHtml(document: PlotDocument, typical: Typical, edit
   const cable = cableSpecText(typical.defaultCable, document.cableTypes);
   return `<section class="ty-editor" data-ty-editor="${esc(typical.id)}" aria-label="${esc(`Edit ${typicalCode(typical)}`)}">
       <div class="ty-editor-head"><h3 class="num">${esc(typicalHeading(typical))}</h3>
-        <button type="button" class="p-btn is-icon" data-ty-close aria-label="Close ${esc(typicalCode(typical))}">${icon("x", 14)}</button></div>
+        <button type="button" class="p-btn is-icon" data-ty-close aria-label="Close ${esc(typicalCode(typical))}">${icon("x", 16)}</button></div>
       ${row("Code", code)}
       ${row("", `<button type="button" class="pp-btn pp-btn-inline" data-ty-renumber="${esc(typical.family)}" ${edit ? "" : "disabled"} title="Number ${esc(typical.family)} Typicals 1, 2, 3 with no gaps">Close gaps in ${esc(typical.family)}</button>`)}
       ${row("Title", field("title", typical.title, "Title", edit, `placeholder="${esc(info.titleWord)}"`))}
