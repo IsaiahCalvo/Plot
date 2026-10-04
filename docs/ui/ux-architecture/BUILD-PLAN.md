@@ -12,7 +12,7 @@ Ranked by value to Isaiah. Each slice fits one helper session. Every session: cl
 | 4 | Docked table under the canvas | S | none | 1 |
 | 5 | One TableSpec for every table | M | 4 | 2 |
 | 6 | Excel round trip and CLI on every table | M | 5 | 3 |
-| 7 | Pages known by what they show; one numbering rule; anchored notes | L | 1 | 3 |
+| 7 | Pages known by what they show; one numbering rule; anchored notes (done) | L | 1 | 3 |
 | 8 | One overrides store with marks and Reset | M | 2, 7 | 4 |
 | 9 | `plot page list|show|render` for agents | S | none | 1 |
 | 10 | Wall layout gear overrides | M | 8 | 5 |

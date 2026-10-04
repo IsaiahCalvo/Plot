@@ -22,10 +22,11 @@ const school = async () => (await jobs(page))[SCHOOL];
 /** "G1 Enclosure Schedule | G2 Wall ... 1 of 2 [note] | ..." */
 const section = async (letter) => {
   const job = await school();
+  if (!job) return "(not saved yet)";
   const sheets = job.sections.find((s) => s.letter === letter)?.sheets ?? [];
   return sheets.map((s) => `${s.id} ${s.titleBlock.drawingTitle}${s.shapes.length ? " [note]" : ""}${s.generated ? "" : ` (${s.kind})`}`).join(" | ");
 };
-const title = async (id) => (await school()).sections.flatMap((s) => s.sheets).find((s) => s.id === id)?.titleBlock.drawingTitle;
+const title = async (id) => (await school())?.sections.flatMap((s) => s.sheets).find((s) => s.id === id)?.titleBlock.drawingTitle;
 
 async function rename(sheetId, text) {
   await openSheetTab(page, sheetId);
