@@ -77,3 +77,55 @@
     box-shadow: 0 0 0 2px var(--accent-soft);
   }
 }
+
+/* "Your changes on this page" (slice 8): each hand change with its dot and a Reset.
+   The dot is the override mark the panel's fields wear too (.ov-dot). */
+.made-card .pc-changes,
+.fp-changes {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-1);
+  margin: 0 0 var(--sp-2);
+  padding: 0;
+  list-style: none;
+}
+
+.made-card .pc-change,
+.fp-changes .pc-change {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  min-height: 28px;
+  font-size: var(--text-sm);
+}
+
+.made-card .pc-change-words,
+.fp-changes .pc-change-words {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.made-card .pc-reset,
+.fp-changes .pc-reset {
+  flex: none;
+  min-height: 24px;
+  padding: 0 var(--sp-2);
+}
+
+.pc-dot,
+.ov-dot {
+  display: inline-block;
+  flex: none;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--accent);
+}
+
+/* A Legend row he changed: the dot beside its name, and "Use Plot's value" under the list. */
+.fp-row .ov-dot {
+  margin-right: var(--sp-1);
+}
