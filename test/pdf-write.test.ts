@@ -52,7 +52,7 @@ describe("the Issue PDF's file, written by pdf-lib", () => {
       // The drawing is the builder's operators, uncompressed, exactly.
       expect(page.content).toBe(PAGES[index]!.operators);
       expect(page.filter).toBeNull();
-      expect(page.faces).toEqual({ F1: "/Helvetica", F2: "/Helvetica-Bold", ArialNarrow: "/Helvetica", F3: "/Times-Roman", F4: "/Times-Bold", F5: "/Helvetica-Oblique", H1: "/Helvetica", H2: "/Helvetica-Bold" });
+      expect(page.faces).toMatchObject({ F1: "/LiberationSans", F2: "/LiberationSans-Bold", ArialNarrow: "/LiberationSans", F3: "/Times-Roman", F4: "/Times-Bold", F5: "/LiberationSans-Italic", H1: "/LiberationSans", H2: "/LiberationSans-Bold" });
     }
     const image = PAGES[0]!.images[0]!;
     expect(pages[0]!.images).toEqual([{ name: "Im1", width: 2, height: 1, filter: "/FlateDecode", decode: image.decode, bytes: [...image.bytes] }]);

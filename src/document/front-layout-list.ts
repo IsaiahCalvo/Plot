@@ -24,7 +24,10 @@ const SIZES: readonly { pt: number; rowH: number }[] = [{ pt: 18, rowH: 0.34 }];
 type Size = (typeof SIZES)[number];
 export type ListTable = { readonly x: number; readonly from: number; readonly to: number };
 export type ListPage = { readonly tables: readonly ListTable[]; readonly log: { readonly x: number; readonly y: number } | null };
-export type ListPlan = { readonly size: Size; readonly pages: readonly ListPage[]; readonly unplaced: number; readonly logPlaced: boolean };
+export type ListPlan = { readonly size: Size; readonly pages: readonly ListPage[]; readonly unplaced: number; readonly logPlaced: boolean; readonly descIn?: number };
+
+/** The narrowest Description column a long list wraps into to fit one more table across. */
+const NARROW_DESC_MIN = 5;
 
 /**
  * Revision columns: always five, 0 to 4, as SE-011 A04 prints them to match the title block's five revision
@@ -44,6 +47,7 @@ export function revisionHeader(list: DrawingList, i: number): string {
 }
 /** The Description column fits its longest title, as SE-011's does, between 5.4 and 7.4 inches. */
 function descW(list: DrawingList): number {
+  if (list.descIn !== undefined) return list.descIn;
   const longest = Math.max(0, ...list.rows.map((row) => widthOf(row.title, SIZES[0]!.pt, false)));
   return Math.min(7.4, Math.max(5.4, longest + PAD * 2 + 0.05));
 }
@@ -54,8 +58,13 @@ function rowHeights(list: DrawingList, size: Size): number[] {
   return list.rows.map((row) => size.rowH + (wrap(row.title, descW(list) - PAD * 2, size.pt).length - 1) * step);
 }
 
+/** Blank rows the Pending RFI Log keeps for writing in, as SE-011 A04 keeps two under its one filled row. */
+export const RFI_ROWS = 3;
+/** The Pending RFI Log under the Revision Log: gap, title, a two-line header and the blank rows. */
+const RFI_H = 0.45 + 0.5 + 0.7 + RFI_ROWS * 0.34;
+
 function logHeight(list: DrawingList): number {
-  return list.issues.length === 0 ? 0 : 0.75 + (list.issues.length + 1) * 0.64;
+  return list.issues.length === 0 ? 0 : 0.75 + (list.issues.length + 1) * 0.64 + RFI_H;
 }
 
 /** Rows into tables, tables into pages; then where the Revision Log goes. */
@@ -93,6 +102,23 @@ function planAt(list: DrawingList, size: Size, w: number, h: number, pages: numb
 
 /** The largest type that fits on the Sheets there are; else the smallest, counting what is left over. */
 export function planList(list: DrawingList, w: number, h: number, pages: number): ListPlan {
+  const plan = planSized(list, w, h, pages);
+  const tight = plan.unplaced > 0 || !plan.logPlaced || plan.pages.length > 1;
+  if (!tight) return plan;
+  // A long list whose titles widen its tables wraps them instead, when that fits one more table
+  // across and so more of the list on these Sheets (UI audit 3, made by Claude 2026-10-04).
+  const across = Math.max(1, Math.floor((w + GAP) / (listTableWidth(list) + GAP)));
+  const desc = (w + GAP) / (across + 1) - GAP - NUMBER_W - issueCols(list) * ISSUE_W;
+  if (desc < NARROW_DESC_MIN || desc >= descW(list)) return plan;
+  const narrow = planSized({ ...list, descIn: desc }, w, h, pages);
+  const better =
+    narrow.unplaced < plan.unplaced ||
+    (narrow.unplaced === plan.unplaced && narrow.logPlaced && !plan.logPlaced) ||
+    (narrow.unplaced === plan.unplaced && narrow.logPlaced === plan.logPlaced && narrow.pages.length < plan.pages.length);
+  return better ? { ...narrow, descIn: desc } : plan;
+}
+
+function planSized(list: DrawingList, w: number, h: number, pages: number): ListPlan {
   let plan = planAt(list, SIZES[0]!, w, h, pages);
   for (const size of SIZES.slice(1)) {
     if (plan.unplaced === 0 && plan.logPlaced) return plan;
@@ -149,18 +175,41 @@ function tableItems(out: FrontItem[], list: DrawingList, part: ListTable, size: 
   return bottom;
 }
 
+/**
+ * SE-011's Revision Log and Pending RFI Log (guide drawing-list.md): a plain bold title at the list's
+ * own size, no rule. The log takes SE-011's headers (Revision Number, Revision Date, Project Number,
+ * Revision Description) and keeps Plot's Reflects Changes Up To (ruling 2026-10-02). The RFI log has
+ * SE-011's three columns and blank rows to write in; Plot keeps no RFIs (UI audit 3, made by Claude
+ * 2026-10-04, Isaiah may overrule).
+ */
 function logItems(out: FrontItem[], list: DrawingList, at: { x: number; y: number }, w: number): void {
-  // SE-011's log: a plain bold title at the list's own size, no rule.
-  out.push(text(at.x, at.y + 0.3, "Revision Log", SIZES[0]!.pt, true));
-  let y = at.y + 0.5;
-  const columns = [{ label: "Rev", w: w * 0.08, align: "middle" as const }, { label: "Date", w: w * 0.14, align: "middle" as const }, { label: "Description", w: w * 0.38 }, { label: "Reflects Changes Up To", w: w * 0.4 }];
-  y = table(out, { x: at.x, y, columns, rows: list.issues.map((issue) => [issue.number, issue.date, issue.description, issue.basis]), sizePt: SIZES[0]!.pt, rowH: SIZES[0]!.rowH });
-  void y;
+  const pt = SIZES[0]!.pt;
+  const rowH = SIZES[0]!.rowH;
+  out.push(text(at.x, at.y + 0.3, "Revision Log", pt, true));
+  const columns = [
+    { label: "Revision Number", w: w * 0.14, align: "middle" as const },
+    { label: "Revision Date", w: w * 0.13, align: "middle" as const },
+    { label: "Project Number", w: w * 0.14, align: "middle" as const },
+    { label: "Revision Description", w: w * 0.31 },
+    { label: "Reflects Changes Up To", w: w * 0.28 },
+  ];
+  const job = list.jobNumber ?? "";
+  const rows = list.issues.map((issue) => [issue.number, issue.date, job, issue.description, issue.basis]);
+  const bottom = table(out, { x: at.x, y: at.y + 0.5, columns, rows, sizePt: pt, rowH, headH: rowH * 2 });
+  const rfiY = bottom + 0.45;
+  out.push(text(at.x, rfiY + 0.3, "Pending RFI Log", pt, true));
+  const rfi = [
+    { label: "GC RFI Number", w: w * 0.18, align: "middle" as const },
+    { label: "SE RFI Number", w: w * 0.18, align: "middle" as const },
+    { label: "RFI Description", w: w * 0.64 },
+  ];
+  table(out, { x: at.x, y: rfiY + 0.5, columns: rfi, rows: Array.from({ length: RFI_ROWS }, () => ["", "", ""]), sizePt: pt, rowH, headH: rowH * 2 });
 }
 
 /** One page of the list inside a box `w` by `h` at `x0`; `page` counts the Drawing List Sheets from 0. */
-export function drawingListItems(list: DrawingList, x0: number, w: number, h: number, page = 0, pages = 1, combined = false): FrontItem[] {
-  const plan = planList(list, w, h, pages);
+export function drawingListItems(given: DrawingList, x0: number, w: number, h: number, page = 0, pages = 1, combined = false): FrontItem[] {
+  const plan = planList(given, w, h, pages);
+  const list = plan.descIn === undefined ? given : { ...given, descIn: plan.descIn };
   const out: FrontItem[] = [];
   const mine = plan.pages[page];
   if (!mine) {

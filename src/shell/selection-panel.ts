@@ -7,7 +7,7 @@ import { projectSymbolSizeIn, projectTagPt, type PlotAction, type PlotDocument }
 import { canvasTagPt, printedTagPt, printedTagRange, tagPaperName } from "../document/tag-print.ts";
 import { MAX_TAG_PT, MIN_TAG_PT } from "../document/device.ts";
 import type { Sheet } from "../document/sheet.ts";
-import { allSheets, drawingSizeLabel, titleBlockScaleLabel } from "../document/sheet.ts";
+import { allSheets, drawingSizeLabel, scaleHint, titleBlockScaleLabel } from "../document/sheet.ts";
 import { selectionItems } from "../document/select.ts";
 import { deviceField, isIpDevice, type Device } from "../document/device.ts";
 import { defaultStroke, geomBox, type Arrowheads, type Shape, type StrokeStyle } from "../document/shapes.ts";
@@ -39,6 +39,7 @@ import { toolSetsSectionHtml } from "./tool-sets-panel.ts";
 import { isPaintTool } from "../document/tool-settings.ts";
 import { deviceCableSection, pathwayClickAction, pathwayFieldAction, pathwayPanelBody, pathwaySelectAction } from "../sheet/pathway-panel.ts";
 import { installPageCard, pageCardHtml } from "./page-card.ts";
+import { showOnSectionHtml, syncShowOn } from "./show-on.ts";
 import { isGeneratedPage } from "../document/page-sources.ts";
 
 /**
@@ -295,6 +296,7 @@ function deviceBody(document: PlotDocument, deviceId: string): string {
     ${exitSupplyRow(document, device)}`;
   return `
     ${section("selection", "Selection", selectionRows, `<span class="pp-kind">Device</span>`)}
+    ${showOnSectionHtml(document, [device.id])}
     ${section("modify", "Modify", modifyRows)}
     ${section("properties", "Properties", propertyRows)}
     ${deviceLinksSection(document, device)}
@@ -1019,7 +1021,9 @@ function sheetSettingsBody(document: PlotDocument, sheet: Sheet | null): string 
   const calibrate = underlay
     ? `<button type="button" class="pp-join" data-forward="[data-calibrate-start]" title="Calibrate the Drawing Scale off two points" aria-label="Calibrate Drawing Scale" ${canEdit() ? "" : "disabled"}>${icon("ruler", 16)}</button>`
     : "";
-  const scale = `<div class="pp-joined">${stat(titleBlockScaleLabel(sheet, document.printPaper === "ansiB" ? "half" : "arch-d") || "—", underlay ? "Calibrate sets this from two points on the Underlay. A plan with no scale prints NTS." : "Place an Underlay first. A plan with no scale prints NTS.")}${calibrate}</div>`;
+  // With nothing to calibrate, Scale reads as plain words like Paper and Underlay, not a half-box field (UI audit 3).
+  const scaleWords = stat(titleBlockScaleLabel(sheet, document.printPaper === "ansiB" ? "half" : "arch-d") || "—", scaleHint(sheet));
+  const scale = calibrate ? `<div class="pp-joined">${scaleWords}${calibrate}</div>` : scaleWords;
   const floor = { edit: "sheet-floor", value: String(sheet.buildingFloor), label: "Building floor", numeric: true, data: `data-sheet-id="${esc(sheet.id)}"` };
   const sheetRows = `
     ${row("Name", input({ edit: "sheet-name", value: sheet.titleBlock.drawingTitle || sheet.name, label: "Sheet name", data: `data-sheet-id="${esc(sheet.id)}"` }))}
@@ -1063,6 +1067,7 @@ export function renderSelectionSectionHtml(input: { document: PlotDocument; shee
   rememberDimensionSheet(input.sheet);
   panelScale = input.sheet ? sheetScale(input.sheet) : null;
   const current = selection.get() ?? input.document.selection;
+  syncShowOn(input.document, current);
   const items = current ? selectionItems(current) : [];
   const sheet = input.sheet;
   let body: string;
@@ -1084,6 +1089,8 @@ export function renderSelectionSectionHtml(input: { document: PlotDocument; shee
       shapeBody(input.document, sheet, items[0]!.id);
   } else if (items.length > 1) {
     body = wallPanelBody(input.document, sheet, items) ?? multiBody(input.document, sheet, items);
+    // Several Devices (a riser group's pick): where they show, one link per page (slice 3).
+    if (items.every((item) => item.kind === "device")) body += showOnSectionHtml(input.document, items.map((item) => item.id));
   } else if (input.tool === "dimension") {
     body = nextDimensionHtml();
   } else if (input.tool === "matchline") {

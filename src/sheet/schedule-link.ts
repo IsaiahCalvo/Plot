@@ -125,10 +125,21 @@ function freeBox(desk: HTMLElement): { left: number; top: number; right: number;
  * Bring a Device into view by scrolling the desk, never zooming: it lands in
  * the middle of what he can see, below the Schedule card, and pulses once so
  * the eye finds it. A Device already in the clear stays put and still pulses.
+ * Takes the Device's id or its Ref (`device:<id>`, slice 3).
  */
-export function revealDevice(deviceId: string): boolean {
+export function revealDevice(deviceOrRef: string): boolean {
+  const deviceId = deviceOrRef.startsWith("device:") ? deviceOrRef.slice("device:".length) : deviceOrRef;
+  return revealShown(`.device-mark[data-device-id="${CSS.escape(deviceId)}"]`);
+}
+
+/**
+ * The same for anything a page draws: the first element on the desk that
+ * matches (a riser group, a wall box, a panel row Show on outlined), brought
+ * into the clear and pulsed once.
+ */
+export function revealShown(selector: string): boolean {
   const desk = document.querySelector<HTMLElement>("[data-desk]");
-  const mark = desk?.querySelector<SVGGraphicsElement | HTMLElement>(`.device-mark[data-device-id="${CSS.escape(deviceId)}"]`);
+  const mark = selector ? desk?.querySelector<SVGGraphicsElement | HTMLElement>(selector) : null;
   if (!desk || !mark) {
     return false;
   }

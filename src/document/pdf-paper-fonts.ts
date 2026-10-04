@@ -6,13 +6,25 @@ import { loadPaperFont, OHM_CODE, paperFontResource, paperHaloResource, PAPER_FO
  * The embedded faces of an Issue: every Carlito or Liberation Sans face a page
  * names, written once as a TrueType font (FontFile2) with WinAnsi codes and
  * the ohm sign at 0x81, so printed words take the widths the generator laid
- * them out with. A set with no generated typical embeds nothing.
+ * them out with. Liberation Sans regular, bold and italic are always embedded:
+ * they are the faces of F1, F2 and F5 (pdf-write.ts), so every word Plot draws
+ * itself prints in Arial's metric twin, one family per page (UI audit 3).
  */
 
 type PageFonts = { readonly paperFonts?: ReadonlySet<PaperFont> };
 
-export async function embedPaperFonts(context: PDFContext, fonts: PDFDict, pages: readonly PageFonts[], silent: PDFRef): Promise<void> {
-  const used = new Set<PaperFont>();
+/** Each embedded face's ink and halo font objects. */
+export type EmbeddedFace = { readonly ink: PDFRef; readonly halo: PDFRef };
+
+export async function embedPaperFonts(
+  context: PDFContext,
+  fonts: PDFDict,
+  pages: readonly PageFonts[],
+  silent: PDFRef,
+  always: readonly PaperFont[] = [],
+): Promise<Map<PaperFont, EmbeddedFace>> {
+  const used = new Set<PaperFont>(always);
+  const embedded = new Map<PaperFont, EmbeddedFace>();
   for (const page of pages) for (const font of page.paperFonts ?? []) used.add(font);
   for (const font of PAPER_FONTS.filter((item) => used.has(item))) {
     const data = await loadPaperFont(font);
@@ -47,8 +59,12 @@ export async function embedPaperFonts(context: PDFContext, fonts: PDFDict, pages
       FontDescriptor: descriptor,
       Encoding: context.register(encoding),
     };
-    fonts.set(PDFName.of(paperFontResource(font)), context.register(context.obj(base)));
+    const ink = context.register(context.obj(base));
     // The halo run's twin: the same face whose words read as nothing, so Find meets each word once.
-    fonts.set(PDFName.of(paperHaloResource(font)), context.register(context.obj({ ...base, ToUnicode: silent })));
+    const halo = context.register(context.obj({ ...base, ToUnicode: silent }));
+    fonts.set(PDFName.of(paperFontResource(font)), ink);
+    fonts.set(PDFName.of(paperHaloResource(font)), halo);
+    embedded.set(font, { ink, halo });
   }
+  return embedded;
 }

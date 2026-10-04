@@ -297,6 +297,19 @@ export function titleBlockScaleLabel(sheet: Sheet, paper: "half" | "arch-d" = "h
   return /^B\d+$/.test(sheet.id) ? "NTS" : "None";
 }
 
+/**
+ * The right panel's Scale hint. It names the word this Sheet prints with no
+ * scale: NTS on a Section B floor plan, None everywhere else, as
+ * `titleBlockScaleLabel` prints it (UI audit 3, item 5).
+ */
+export function scaleHint(sheet: Sheet): string {
+  const fixed = sheet.kind === "detail" || sheet.kind === "schedule" || sheet.kind === "riser" || sheet.kind === "typical";
+  if (fixed) return "This page has no scale, so it prints None.";
+  const unscaled = /^B\d+$/.test(sheet.id) ? "NTS" : "None";
+  if (sheet.viewport.underlay) return `Calibrate sets this from two points on the Underlay. With no scale it prints ${unscaled}.`;
+  return `Place an Underlay first. With no scale it prints ${unscaled}.`;
+}
+
 /** The Drawing Size the title block prints: the set's paper (11x17 when the set prints on it), else the template's, Arch D. */
 export function drawingSizeLabel(sheet: Sheet, printPaper?: "archD" | "ansiB"): string {
   return printPaper === "ansiB" ? "11x17" : sheet.template.paper.name;
