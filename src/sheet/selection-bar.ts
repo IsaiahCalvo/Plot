@@ -26,7 +26,9 @@ import { typicalOptions } from "./typical-fields.ts";
 const GAP = 8;
 let pressing = false;
 
-function shapeWord(kind: string): string {
+/** The bar names a Shape as the right panel does (bughunt 10): a closed polyline is a Polygon, a curve is Freehand. */
+function shapeWord(geom: { readonly kind: string; readonly closed?: boolean } | undefined): string {
+  const kind = !geom ? "shape" : geom.kind === "polyline" && geom.closed ? "polygon" : geom.kind === "curve" ? "freehand" : geom.kind;
   const facts = (TOOL_FACTS as Record<string, { label: string } | undefined>)[kind as DeskTool];
   return facts?.label ?? `${kind.slice(0, 1).toUpperCase()}${kind.slice(1)}`;
 }
@@ -36,7 +38,7 @@ function factsOf(d: EditDesk, pick: readonly PickItem[]): SelectionBarFacts {
   const one = pick.length === 1 ? pick[0]! : null;
   const oneName = one?.kind === "device"
     ? d.document.devices.find((x) => x.id === one.id)?.name
-    : one ? shapeWord(d.sheet.shapes.find((s) => s.id === one.id)?.geom.kind ?? "shape") : undefined;
+    : one ? shapeWord(d.sheet.shapes.find((s) => s.id === one.id)?.geom as { kind: string; closed?: boolean } | undefined) : undefined;
   return {
     count: pick.length,
     devices: devices.length,

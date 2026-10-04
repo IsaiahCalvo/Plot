@@ -1,4 +1,4 @@
-import { mkdtempSync, rmSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -102,6 +102,24 @@ describe("Typicals from the library", () => {
     const error = await fails("typical", "new", JOB, "--from-library", "N14");
     expect(error).toContain("This job has library Typical N14 already, as N1. Edit N1 instead.");
     expect(doc().typicals.filter((t) => t.family === "N")).toHaveLength(1);
+  });
+});
+
+describe("desk fixes, read in the source (the look script drives them: scripts/bughunt-10-scenes.mjs)", () => {
+  const src = (file: string) => readFileSync(path.join(path.dirname(fileURLToPath(import.meta.url)), "..", file), "utf8");
+
+  it("lets the title block strip take the caret only on the way into the mode", () => {
+    const text = src("src/sheet/title-block-fields.ts");
+    expect(text).toContain("if (!caretTaken && !root.contains(document.activeElement) && !typingElsewhere(root))");
+    expect(text).toContain('if (focus !== "titleBlock") caretTaken = false;');
+  });
+
+  it("names a closed polyline a Polygon on the selection bar, as the panel does", () => {
+    expect(src("src/sheet/selection-bar.ts")).toContain('geom.kind === "polyline" && geom.closed ? "polygon"');
+  });
+
+  it("fits a turned page whole in the page picker's card", () => {
+    expect(src("src/styles/workflow.css")).toMatch(/\.page-thumb canvas \{[^}]*object-fit: contain;/);
   });
 });
 

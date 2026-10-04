@@ -22,6 +22,8 @@ let installed = false;
 let syncing = false;
 /** The field and character the double-click that entered the mode landed on. */
 let entryField: { name: string; caret: number | null } | null = null;
+/** The strip takes the caret once per visit to the mode, on the way in; later repaints leave the caret where it is. */
+let caretTaken = false;
 
 /** `over` is how far the ink falls past the box; §6.5 counts it in whole lines. */
 export function overflowLineCount(input: { over: number; lineHeight: number }): number {
@@ -52,6 +54,9 @@ function install(): void {
     return;
   }
   installed = true;
+  deskFocus.onChange((focus) => {
+    if (focus !== "titleBlock") caretTaken = false;
+  });
   document.addEventListener("dblclick", onDblclick, true);
   document.addEventListener("pointerdown", onPointerDown, true);
   document.addEventListener("pointerup", onPointerUp, true);
@@ -139,9 +144,12 @@ function activate(): void {
   // Taking the caret then threw Tab out of the panel and onto the paper, where
   // the next words replaced another field. The strip only takes the caret when
   // he is not already typing somewhere else.
-  if (!root.contains(document.activeElement) && !typingElsewhere(root)) {
+  // Bughunt 10: Enter in the panel's Title blurs it, the save repaints, and the strip took the caret again:
+  // the next letters he typed went into Systems Description. Only the way in takes it now.
+  if (!caretTaken && !root.contains(document.activeElement) && !typingElsewhere(root)) {
     focusEntryField(root);
   }
+  caretTaken = true;
   reportOverflow(root);
 }
 
