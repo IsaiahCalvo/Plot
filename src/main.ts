@@ -77,7 +77,7 @@ import { isReadOnlyScheduleKind, isScheduleKind, parseScheduleTsv, parseSchedule
 import { SET_SCHEDULE_INFO } from "./document/set-schedules/index.ts";
 import { setScheduleKindOfSheet } from "./document/set-schedules/sheets.ts";
 import { printedKindOf } from "./sheet/schedule-sync.ts";
-import { serializeSetScheduleTsv, serializeSetScheduleXlsx, setScheduleFileName } from "./document/set-schedules/excel.ts";
+import { serializeModelTableTsv, serializeModelTableXlsx, tableFileName, tableSpec } from "./document/tables/index.ts";
 import {
   isPatchingSheet,
   parsePatchingTsv,
@@ -2293,10 +2293,7 @@ function scheduleStatusName(kind: OpenScheduleKind): string {
   if (kind === "door") {
     return "Door Schedule";
   }
-  if (isReadOnlyScheduleKind(kind)) {
-    return SET_SCHEDULE_INFO[kind].title;
-  }
-  return "Patching Schedule";
+  return tableSpec(kind).title;
 }
 
 async function openSchedule(kind: OpenScheduleKind): Promise<void> {
@@ -2428,6 +2425,15 @@ async function showPatchingSheet(): Promise<void> {
 async function putScheduleOnSheets(): Promise<void> {
   const kind = currentScheduleKind();
   const printed = kind ? printedKindOf(kind) : null;
+  if (state.document && (kind === "enclosure" || kind === "board")) {
+    // G01 and H01 print these by themselves: the button only goes there.
+    const spec = tableSpec(kind);
+    const sheet = state.document.sections.find((section) => section.letter === spec.section)?.sheets.find((one) => one.kind === "detail");
+    if (sheet) openSheet(sheet.id);
+    setStatus(sheet ? `${spec.title}: Sheet ${drawingNumber(sheet.id)}` : `Plot prints the ${spec.title} once a closet has an ACP.`, sheet ? "ok" : "error", sheet?.id ?? null);
+    render();
+    return;
+  }
   if (!state.document || !kind || !printed) {
     return;
   }
@@ -2499,7 +2505,7 @@ async function exportScheduleXlsx(): Promise<void> {
     const shown = withAutoLocations(state.document, autoRoomsFor(state.document, rooms));
     if (isReadOnlyScheduleKind(kind)) {
       // Read off the model: the file goes out, nothing to remember for an import.
-      downloadBytes(serializeSetScheduleXlsx(shown, kind), setScheduleFileName(state.document.project.name, kind), "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
+      downloadBytes(serializeModelTableXlsx(shown, kind), tableFileName(state.document.project.name, kind), "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
       setStatus(`Exported ${scheduleStatusName(kind)}`);
       render();
       return;
@@ -2532,7 +2538,7 @@ async function copySchedule(): Promise<void> {
     const rooms = await planRoomsOf(state.document);
     const shown = withAutoLocations(state.document, autoRoomsFor(state.document, rooms));
     if (isReadOnlyScheduleKind(kind)) {
-      if (navigator.clipboard?.writeText) await navigator.clipboard.writeText(serializeSetScheduleTsv(shown, kind));
+      if (navigator.clipboard?.writeText) await navigator.clipboard.writeText(serializeModelTableTsv(shown, kind));
       setStatus("Copied Schedule");
       render();
       return;

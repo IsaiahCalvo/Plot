@@ -1,6 +1,6 @@
 import type { Drawing } from "../typical-gen/geometry.ts";
 import { budgetTable, terminationTable, type SheetOf } from "./draw-tables.ts";
-import { h01Tables } from "./schedules.ts";
+import { h01Tables, type DetailOf } from "./schedules.ts";
 import type { PanelBuild } from "./build.ts";
 import { columnWidths, drawTable, FACE, Ink, PT, ROW_IN, type Table } from "./draw-kit.ts";
 import { Key } from "./draw-key.ts";
@@ -61,15 +61,20 @@ function flow(tables: readonly Table[], rows: number, columns: number): Table[][
   return pages;
 }
 
-export function panelPages(job: PanelJob, sheetOf: SheetOf, h: number): PanelPage[] {
-  if (job.builds.length === 0) return [];
+/** H01's Typical Wiring Detail: the Typicals the board's doors follow, else its Panel Type page. */
+export function h01Detail(job: PanelJob, sheetOf: SheetOf): DetailOf {
   const typeOf = (tag: string): string => panelTypeOf(job, tag)?.letter ?? "";
-  // Typical Wiring Detail: the Panel Type page whose Typical Terminations the board follows.
-  const detail = (b: PanelBuild, landings: readonly PanelBuild["landings"][number][]): string => {
+  return (b, landings) => {
     const codes = [...new Map(landings.flatMap((l) => (l.door.typical ? [[l.door.typical.id, l.door.typical] as const] : []))).values()];
     if (codes.length === 0) return `Panel Type ${typeOf(b.panel.tag)}`;
     return codes.map((t) => `${t.family}${t.number}${sheetOf(t.id) ? ` (${sheetOf(t.id)})` : ""}`).join(", ");
   };
+}
+
+export function panelPages(job: PanelJob, sheetOf: SheetOf, h: number): PanelPage[] {
+  if (job.builds.length === 0) return [];
+  // Typical Wiring Detail: the Panel Type page whose Typical Terminations the board follows.
+  const detail = h01Detail(job, sheetOf);
   const rows = Math.floor((h - 1.4) / ROW_IN);
   const pages = flow(h01Tables(job.builds, detail), rows, 2);
   return [
