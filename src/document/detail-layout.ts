@@ -88,9 +88,9 @@ function fitImage(image: TypicalImage, box: { x: number; y: number; w: number; h
  * Schneider part ("Door Type A5 Layout and Wiring:") stands on its own line
  * and the subtitle under it, never one stray word ("Sensor") on line two.
  */
-function titleLinesOf(typical: Typical, inner: number): string[] {
+function titleLinesOf(typical: Typical, inner: number, split = false): string[] {
   const heading = typicalHeading(typical);
-  if (boldWidthIn(heading, DETAIL_TITLE_PT) <= inner) return [heading];
+  if (!split && boldWidthIn(heading, DETAIL_TITLE_PT) <= inner) return [heading];
   const colon = heading.indexOf(": ");
   const parts = colon > 0 ? [heading.slice(0, colon + 1), heading.slice(colon + 2)] : [heading];
   return parts.flatMap((part) => (boldWidthIn(part, DETAIL_TITLE_PT) <= inner ? [part] : wrapRegularText(part, inner * 0.92, DETAIL_TITLE_PT)));
@@ -178,7 +178,11 @@ export function detailItems(input: {
   const shared = layout.scale ?? MAX_DETAIL_SCALE;
   const colW = input.w / Math.max(1, input.columns);
   const edgeOf = (index: number): readonly [number, number] => layout.edges[index] ?? [index * colW, (index + 1) * colW];
-  const titlesOf = (typical: Typical, index: number): string[] => titleLinesOf(typical, edgeOf(index)[1] - edgeOf(index)[0] - PAD_IN * 2);
+  const innerOf = (index: number): number => edgeOf(index)[1] - edgeOf(index)[0] - PAD_IN * 2;
+  // Once one title on the Sheet breaks after its colon, every title does, so the row reads as one set of
+  // two-line titles, not one long line beside two short ones (UI audit 2).
+  const split = input.typicals.some((typical, index) => titleLinesOf(typical, innerOf(index)).length > 1);
+  const titlesOf = (typical: Typical, index: number): string[] => titleLinesOf(typical, innerOf(index), split);
   const top = drawingTopOf(Math.max(1, ...input.typicals.map((typical, index) => titlesOf(typical, index).length)));
   input.typicals.forEach((typical, index) => {
     const [x0, x1] = edgeOf(index);

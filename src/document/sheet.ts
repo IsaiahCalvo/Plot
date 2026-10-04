@@ -5,6 +5,7 @@ import type { SheetView } from "./sheet-view.ts";
 import type { Pathway } from "./pathways.ts";
 import type { EnlargedPlan } from "./enlarged-plans.ts";
 import type { Shape } from "./shapes.ts";
+import type { GeneratedMark } from "./recipes/generated.ts";
 import { EDC_ARCH_D_TEMPLATE, type PaperSize, type Template } from "./template.ts";
 import type { Underlay } from "./underlay.ts";
 
@@ -99,6 +100,11 @@ export type Sheet = {
   readonly pathways?: readonly Pathway[];
   /** Enlarged closet plans: zoomed frames on the same floor plan (enlarged-plans.ts). Absent when none. */
   readonly enlargedPlans?: readonly EnlargedPlan[];
+  /**
+   * On a page Plot draws: the recipe and the key of what it shows, and the title Plot wrote
+   * (recipes/generated.ts). Absent on his own Sheets and in PLTs from before, which read unchanged.
+   */
+  readonly generated?: GeneratedMark;
 };
 
 export const TITLE_BLOCK_TEXT_FIELDS = [
@@ -257,7 +263,9 @@ export function titleBlockScaleLabel(sheet: Sheet): string {
     return "None";
   }
   const label = drawingScaleLabel(sheet);
-  return label === "None" ? "NTS" : label;
+  // NTS is a floor plan's word (Section B); a system diagram or a plain Sheet elsewhere with no scale prints "None", as SE-011 D01 does (UI audit 2).
+  if (label !== "None") return label;
+  return /^B\d+$/.test(sheet.id) ? "NTS" : "None";
 }
 
 /** The Drawing Size the title block prints: the set's paper (11x17 when the set prints on it), else the template's, Arch D. */

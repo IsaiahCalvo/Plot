@@ -127,3 +127,8 @@ export function installGridKeys(target: GridKeyTarget): void {
     window.document.addEventListener("pointerdown", onOutsidePointer, true);
   }
 }
+
+/** A second grid (a split view pane) takes the keys: a press outside it releases it. */
+export function claimGridKeys(target: GridKeyTarget): void {
+  current = target;
+}

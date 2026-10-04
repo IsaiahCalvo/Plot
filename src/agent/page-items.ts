@@ -124,11 +124,12 @@ function wallItems(document: PlotDocument, sheet: Sheet) {
 
 /** A Panel Type page: the panel it draws and the others it is typical for. */
 function panelItems(document: PlotDocument, kind: PageKind) {
-  const letter = kind.key?.split(":")[1] ?? "";
-  const type = panelJob(document).types.find((item) => item.letter === letter);
+  // "panelType:<ACP device id>": the page is known by the panel it draws, so it keeps its notes when letters close up.
+  const shows = kind.key?.split(":")[1] ?? "";
+  const type = panelJob(document).types.find((item) => item.builds[0]?.panel.device.id === shows || item.letter === shows);
   if (!type) return { panels: [] };
   return {
-    type: letter,
+    type: type.letter,
     typicalFor: type.builds.map((build) => build.panel.tag),
     panels: type.builds.map((build) => ({ ref: `device:${build.panel.device.id}`, ...panelShow(document, build), source: "plot panel set, plot panel assign" })),
   };

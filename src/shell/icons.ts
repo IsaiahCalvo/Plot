@@ -18,7 +18,8 @@ export type IconName =
   | "save" | "warn" | "trash" | "folder" | "menu" | "x" | "check" | "enter" | "caret" | "keyboard" | "info" | "grip"
   | EditIconName
   | "opening" | "zone" | "divider" | "matchline" | "flip" | "renumber" | "history" | "list" | "typical" | "route" | "network"
-  | "bookmarkPlus" | "pencil" | "arrowUp" | "arrowDown" | "map";
+  | "bookmarkPlus" | "pencil" | "arrowUp" | "arrowDown" | "map"
+  | "splitColumns" | "splitRows" | "splitQuad";
 
 const SYMBOLS: Readonly<Record<IconName, string>> = {
   plot: `<rect x="3" y="3" width="18" height="18" rx="1"/><path d="M3 15h9V3"/>`,
@@ -115,6 +116,10 @@ const SYMBOLS: Readonly<Record<IconName, string>> = {
   pencil: `<path d="M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z"/><path d="m15 5 4 4"/>`,
   arrowUp: `<path d="m5 12 7-7 7 7"/><path d="M12 19V5"/>`,
   arrowDown: `<path d="M12 5v14"/><path d="m19 12-7 7-7-7"/>`,
+  // Lucide columns-2, rows-2 and grid-2x2: the split view (docs/ui/split-view/DESIGN.md).
+  splitColumns: `<rect width="18" height="18" x="3" y="3" rx="2"/><path d="M12 3v18"/>`,
+  splitRows: `<rect width="18" height="18" x="3" y="3" rx="2"/><path d="M3 12h18"/>`,
+  splitQuad: `<rect width="18" height="18" x="3" y="3" rx="2"/><path d="M3 12h18"/><path d="M12 3v18"/>`,
   ...EDIT_SYMBOLS,
 };
 
