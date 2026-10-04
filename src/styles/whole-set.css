@@ -1,0 +1,104 @@
+/* The whole set view (docs/ui/whole-set/DESIGN.md). The board sits under the
+   desk region over the whole work area; the desk region shrinks to the part of
+   the current page on screen with four insets that `whole-set.ts` writes on
+   the root. Tokens only, 12 px type, Rayon's grammar. */
+
+@media (min-width: 768px) {
+  html.has-whole-set .region-desk {
+    margin: var(--ws-t, 0px) var(--ws-r, 0px) var(--ws-b, 0px) var(--ws-l, 0px);
+    z-index: 2;
+  }
+
+  html.has-whole-set .app.has-schedule .region-desk {
+    margin-bottom: calc(var(--ws-b, 0px) + var(--sc-dock-h, min(420px, 55dvh)));
+  }
+
+  /* While the board moves, or when the current page is off screen, its live view shows instead. */
+  html.has-whole-set.ws-moving .region-desk,
+  html.has-whole-set.ws-off-page .region-desk {
+    visibility: hidden;
+  }
+
+  /* The desk only ever shows paper here: no scroll bars, no map of the Sheet. */
+  html.has-whole-set .region-desk .scroll-rails,
+  html.has-whole-set .minimap {
+    display: none;
+  }
+
+  html.has-whole-set .region-desk .desk {
+    overflow: hidden;
+    background: var(--paper);
+  }
+}
+
+.ws-host {
+  position: fixed;
+  z-index: 1;
+  overflow: hidden;
+  background: var(--desk);
+  touch-action: none;
+  contain: strict;
+  cursor: default;
+  font: var(--weight-regular) var(--text-md) / var(--lh-md) var(--font-ui);
+  letter-spacing: var(--tracking-ui);
+}
+
+.ws-host[hidden] {
+  display: none;
+}
+
+.ws-host.is-panning {
+  cursor: grabbing;
+}
+
+.ws-world {
+  position: absolute;
+  left: 0;
+  top: 0;
+  transform-origin: 0 0;
+  will-change: transform;
+}
+
+.ws-page {
+  position: absolute;
+  background: var(--paper);
+  box-shadow: var(--shadow-paper);
+}
+
+.ws-paper {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+}
+
+/* Figma's frame name: above the page, the same 12 px at every zoom. */
+.ws-label {
+  position: absolute;
+  left: 0;
+  bottom: 100%;
+  max-width: calc(100% * var(--ws-zoom, 1));
+  padding: 0 0 4px;
+  border: 0;
+  background: none;
+  color: var(--ink-muted);
+  font: inherit;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  transform-origin: 0 100%;
+  transform: scale(calc(1 / var(--ws-zoom, 1)));
+  cursor: pointer;
+}
+
+.ws-label:hover {
+  color: var(--ink);
+}
+
+.ws-page.is-current .ws-label {
+  color: var(--accent);
+}
+
+/* The view button turns blue while the whole set is on, as for a split. */
+html.has-whole-set .strip-split.icon-btn {
+  color: var(--accent);
+}
