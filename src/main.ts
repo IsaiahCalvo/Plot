@@ -92,6 +92,7 @@ import { defaultStroke, type ArcConstruction, type CircleConstruction, type Stro
 import { startSheetRename } from "./shell/sheet-rename.ts";
 import { installManage } from "./sheet/manage-ui.ts";
 import { installSplitView, routeDevicePick, syncSplitView } from "./shell/split-view.ts";
+import { installWholeSet, syncWholeSet } from "./shell/whole-set.ts";
 import { allSheets, drawingNumber, findSheet, TITLE_BLOCK_TEXT_FIELDS, viewportBoxInches, type TitleBlockTextField } from "./document/sheet.ts";
 import { validateJobFolderName, validatePlotName } from "./document/names.ts";
 import { plotPathForBoot } from "./document/boot-plot.ts";
@@ -739,6 +740,8 @@ function render(): void {
   paintSerial += 1;
   // The split view's other panes follow this paint on the next frame (split-view.ts).
   syncSplitView();
+  // So does the whole set view's board (whole-set.ts).
+  syncWholeSet();
   const app = document.querySelector("#app");
   if (!(app instanceof HTMLElement)) {
     return;
@@ -5208,6 +5211,14 @@ function provideSlots(): void {
     render();
   });
   currentDocument.provide(() => state.document);
+  installWholeSet({
+    document: () => state.document,
+    jobPath: () => state.openPath,
+    openSheetId: () => state.selectedSheetId,
+    selectedDeviceId: () => state.selectedDeviceId,
+    openSheet: (sheetId) => openSheet(sheetId),
+    showDevice: (deviceId) => showDevice(deviceId),
+  });
   installSplitView({
     document: () => state.document,
     jobPath: () => state.openPath,
