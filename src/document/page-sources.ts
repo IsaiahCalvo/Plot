@@ -1,0 +1,301 @@
+import type { PlotDocument } from "./model.ts";
+import { drawingNumber, type Sheet } from "./sheet.ts";
+import { closetLabel, closetPlanOf } from "./closets.ts";
+import { isFrontSheet } from "./front-sheets.ts";
+import { legendRows } from "./front-data.ts";
+import { isRiserSheet } from "./riser/riser-sheets.ts";
+import { buildRiserModel } from "./riser/riser-model.ts";
+import { isDetailSheet, typicalSheetOf, typicalsOnDetailSheet } from "./detail-sheets.ts";
+import { isEnclosureScheduleSheet, isWallFieldSheet, wallColumnsOnSheet } from "./wall-fields/sheets.ts";
+import { closetsOf } from "./wall-fields/closets.ts";
+import { PANEL_SECTION, panelLayoutPages } from "./panel-sheets.ts";
+import { SET_SCHEDULE_INFO, setScheduleOf } from "./set-schedules/index.ts";
+import { setScheduleKindOfSheet, setScheduleLayout, setSchedulePageOf } from "./set-schedules/sheets.ts";
+import { PAGE_PAD_IN } from "./set-schedules/layout.ts";
+import { isPatchingSheet } from "./patching.ts";
+import { jobPanels } from "./panel-layout/doors.ts";
+import { deviceTypical } from "./view-cone-resolve.ts";
+import { frontOf } from "./front-matter.ts";
+import type { OpenScheduleKind } from "./schedule.ts";
+
+/**
+ * What each generated page is made from, for the right panel's "Made by
+ * Plot" card and the desk's double-click: one answer per page type, read off
+ * the same model the page draws from (ux-architecture/generated-pages.md).
+ * A Sheet he draws himself (a floor plan) gets a short "Your Sheet" card.
+ */
+
+/** Where a link or a double-click takes him. */
+export type PageGo =
+  | { readonly kind: "pane"; readonly pane: "closets" | "typicals" | "sheets" | "stencil" }
+  | { readonly kind: "sheet"; readonly sheetId: string }
+  | { readonly kind: "closet"; readonly key: string }
+  | { readonly kind: "typical"; readonly id: string }
+  | { readonly kind: "device"; readonly id: string }
+  | { readonly kind: "schedule"; readonly schedule: OpenScheduleKind; readonly deviceId?: string }
+  /** A field in the right panel ("front-submittalNumber") or on the title block ("tb:site"). */
+  | { readonly kind: "field"; readonly field: string }
+  | { readonly kind: "legend"; readonly blockId: string };
+
+export type PageLink = { readonly label: string; readonly words: string; readonly go?: PageGo };
+
+export type PageRecipe =
+  | "cover"
+  | "legend"
+  | "drawingList"
+  | "riser"
+  | "wallLayout"
+  | "enclosureSchedule"
+  | "boardSchedule"
+  | "panelType"
+  | "details"
+  | "schedule"
+  | "patching"
+  | "plan"
+  | "sheet";
+
+export type PageSources = {
+  readonly recipe: PageRecipe;
+  /** Plot draws it; false for a Sheet he draws. */
+  readonly generated: boolean;
+  readonly heading: string;
+  readonly lead: string;
+  readonly from: readonly PageLink[];
+  /** What a double-click on the page does, in one sentence. Blank when nothing. */
+  readonly hint: string;
+};
+
+type SectionLike = PlotDocument["sections"][number];
+
+function sectionOf(doc: PlotDocument, sheet: Sheet): SectionLike | undefined {
+  return doc.sections.find((section) => section.sheets.some((one) => one.id === sheet.id));
+}
+
+const plural = (count: number, one: string, many = `${one}s`): string => `${count} ${count === 1 ? one : many}`;
+
+function placedCount(doc: PlotDocument, only?: ReadonlySet<string>): { count: number; sheets: string[] } {
+  const placed = doc.devices.filter((device) => device.placement.kind === "placed" && (!only || only.has(device.id)));
+  const sheets = [...new Set(placed.flatMap((device) => (device.placement.kind === "placed" ? [drawingNumber(device.placement.sheetId)] : [])))].sort();
+  return { count: placed.length, sheets };
+}
+
+const typicalCode = (typical: { family: string; number: number }): string => `${typical.family}${typical.number}`;
+/** "Card Reader Door, Electric Strike": the subtitle says what it is; the title is often "Layout and Wiring". */
+const typicalWords = (typical: { title: string; subtitle: string }): string => typical.subtitle.trim() || typical.title;
+
+/** The panel page a Section H Sheet prints, or null. */
+export function panelPageOf(doc: PlotDocument, sheet: Sheet): ReturnType<typeof panelLayoutPages>[number] | null {
+  const section = sectionOf(doc, sheet);
+  if (section?.letter !== PANEL_SECTION || sheet.kind !== "detail") return null;
+  const index = section.sheets.filter((one) => one.kind === "detail").findIndex((one) => one.id === sheet.id);
+  return panelLayoutPages(doc, (id) => typicalSheetOf(doc, id))[index] ?? null;
+}
+
+/** Which recipe drew this Sheet. */
+export function pageRecipe(doc: PlotDocument, sheet: Sheet): PageRecipe {
+  if (isFrontSheet(sheet)) return sheet.kind as "cover" | "legend" | "drawingList";
+  if (isRiserSheet(sheet)) return "riser";
+  if (isPatchingSheet(sheet)) return "patching";
+  if (setScheduleKindOfSheet(sheet)) return "schedule";
+  if (isDetailSheet(sheet)) {
+    if (isWallFieldSheet(sheet)) return isEnclosureScheduleSheet(doc, sheet) ? "enclosureSchedule" : "wallLayout";
+    const panel = panelPageOf(doc, sheet);
+    if (panel) return panel.kind === "schedule" ? "boardSchedule" : "panelType";
+    if (typicalsOnDetailSheet(doc, sheet).length > 0) return "details";
+  }
+  return sheet.kind === "plan" ? "plan" : "sheet";
+}
+
+/** True when Plot draws this Sheet from the job: no Duplicate, a "Made by Plot" card. */
+export function isGeneratedPage(doc: PlotDocument, sheet: Sheet): boolean {
+  const recipe = pageRecipe(doc, sheet);
+  return recipe !== "plan" && recipe !== "sheet";
+}
+
+const MADE = "Made by Plot";
+
+function made(recipe: PageRecipe, lead: string, from: PageLink[], hint: string): PageSources {
+  return { recipe, generated: true, heading: MADE, lead, from, hint };
+}
+
+function frontSources(doc: PlotDocument, recipe: "cover" | "legend" | "drawingList"): PageSources {
+  if (recipe === "cover") {
+    return made(recipe, "Plot fills the cover from the job.", [
+      { label: "Project", words: doc.project.name || "No name yet", go: { kind: "field", field: "tb:projectName" } },
+      { label: "Site", words: "Title block, on every Sheet", go: { kind: "field", field: "tb:site" } },
+      { label: "Submittal", words: "Cover settings below", go: { kind: "field", field: "front-submittalNumber" } },
+      { label: "Date", words: (doc.issues ?? []).length > 0 ? "The newest issue" : "Today, until you issue the set" },
+    ], "Double-click a line on the page to change it.");
+  }
+  if (recipe === "legend") {
+    const shown = legendRows(doc).filter((row) => !row.hidden).length;
+    return made(recipe, "Plot lists what the set uses.", [
+      { label: "Symbols", words: plural(shown, "kind"), go: { kind: "field", field: "front-legend" } },
+      { label: "Cables", words: plural(doc.cableTypes.length, "cable type"), go: { kind: "pane", pane: "typicals" } },
+      { label: "Typicals", words: plural(doc.typicals.length, "Typical"), go: { kind: "pane", pane: "typicals" } },
+    ], "Double-click a symbol to find its row below.");
+  }
+  const sheets = doc.sections.reduce((sum, section) => sum + section.sheets.length, 0);
+  return made(recipe, "Plot lists every Sheet in the set.", [
+    { label: "Sheets", words: plural(sheets, "Sheet"), go: { kind: "pane", pane: "sheets" } },
+    { label: "Revisions", words: (doc.issues ?? []).length > 0 ? plural((doc.issues ?? []).length, "issue") : "None yet" },
+  ], "");
+}
+
+function riserSources(doc: PlotDocument): PageSources {
+  const plan = closetPlanOf(doc);
+  const devices = placedCount(doc, new Set(buildRiserModel(doc).groups.flatMap((group) => group.deviceIds)));
+  return made("riser", "Plot draws the riser from your closets and Devices.", [
+    { label: "Closets", words: plan.closets.length ? plan.closets.map(closetLabel).join(", ") : "None yet", go: { kind: "pane", pane: "closets" } },
+    { label: "Backbones", words: plan.backbones.length ? plural(plan.backbones.length, "backbone") : "None yet", go: { kind: "pane", pane: "closets" } },
+    { label: "Devices", words: `${devices.count}${devices.sheets.length ? ` on ${devices.sheets.join(", ")}` : ""}` },
+  ], "Double-click a closet to change it, or a cable run to select its Devices.");
+}
+
+function wallSources(doc: PlotDocument, sheet: Sheet, recipe: "wallLayout" | "enclosureSchedule"): PageSources {
+  if (recipe === "enclosureSchedule") {
+    const section = sectionOf(doc, sheet);
+    const walls = (section?.sheets ?? []).filter((one) => isWallFieldSheet(one) && one.id !== sheet.id);
+    return made(recipe, "Plot lists every box from the wall layouts.", walls.map((one) => ({ label: drawingNumber(one.id), words: one.titleBlock.drawingTitle || one.name, go: { kind: "sheet", sheetId: one.id } })), "");
+  }
+  const keys = [...new Set(wallColumnsOnSheet(doc, sheet).map((column) => column.closetKey))];
+  const closets = closetsOf(doc);
+  const from: PageLink[] = keys.map((key) => {
+    const closet = closets.find((one) => one.key === key);
+    return { label: closet?.name ?? "Closet", words: closet ? `${plural(closet.field.length, "Device")} home here` : "", go: { kind: "closet", key } };
+  });
+  return made(recipe, "Plot lays out each closet from the Devices that home there.", from, "Double-click a closet to change its wall, rack and gear.");
+}
+
+function panelSources(doc: PlotDocument, sheet: Sheet): PageSources {
+  const page = panelPageOf(doc, sheet);
+  if (!page) return sheetSources(doc, sheet);
+  if (page.kind === "schedule") {
+    const panels = jobPanels(doc);
+    return made("boardSchedule", "Plot lists every board and supply on every panel.", panels.map((panel) => ({ label: "Panel", words: panel.tag, go: { kind: "device", id: panel.device.id } })), "");
+  }
+  const builds = page.type.builds;
+  const from: PageLink[] = builds.map((build) => ({ label: "Panel", words: `${build.panel.tag}, ${plural(build.landings.length, "door")}`, go: { kind: "device", id: build.panel.device.id } }));
+  const typicals = [...new Map(builds.flatMap((build) => build.landings.flatMap((landing) => (landing.door.typical ? [[landing.door.typical.id, landing.door.typical] as const] : [])))).values()];
+  for (const typical of typicals) from.push({ label: "Typical", words: `${typicalCode(typical)} ${typicalWords(typical)}`.trim(), go: { kind: "typical", id: typical.id } });
+  return made("panelType", "Plot builds the panel from the doors that land on it.", from, "Double-click a board or a door's row to open that Device.");
+}
+
+function detailSources(doc: PlotDocument, sheet: Sheet): PageSources {
+  const from: PageLink[] = typicalsOnDetailSheet(doc, sheet).map((typical) => {
+    const used = doc.devices.filter((device) => device.placement.kind === "placed" && deviceTypical(doc, device)?.id === typical.id).length;
+    return { label: typicalCode(typical), words: `${typicalWords(typical)}${used ? `, ${plural(used, "Device")}` : ""}`, go: { kind: "typical", id: typical.id } };
+  });
+  return made("details", "Plot draws each Typical your Devices use.", from, "Double-click a detail to open its Typical.");
+}
+
+function scheduleSources(doc: PlotDocument, sheet: Sheet, recipe: "schedule" | "patching"): PageSources {
+  const kind = recipe === "patching" ? null : setScheduleKindOfSheet(sheet);
+  const schedule: OpenScheduleKind = kind ?? "patching";
+  const title = kind ? SET_SCHEDULE_INFO[kind].title : "Patching Schedule";
+  const rows = kind ? setScheduleOf(doc, kind).groups.reduce((sum, group) => sum + group.rows.length, 0) : 0;
+  const words = kind ? plural(rows, SET_SCHEDULE_INFO[kind].unit) : "Every network Device and its port";
+  return made(recipe, "Plot fills the table from your Devices.", [
+    { label: "Rows", words },
+    { label: "Table", words: `Open the ${title}`, go: { kind: "schedule", schedule } },
+  ], "Double-click a row to open it in the table.");
+}
+
+function sheetSources(doc: PlotDocument, sheet: Sheet): PageSources {
+  if (sheet.kind !== "plan") {
+    return { recipe: "sheet", generated: false, heading: "Your Sheet", lead: "You draw this Sheet. Plot keeps what you put on it.", from: [], hint: "" };
+  }
+  const here = doc.devices.filter((device) => device.placement.kind === "placed" && device.placement.sheetId === sheet.id).length;
+  return {
+    recipe: "plan",
+    generated: false,
+    heading: "Your Sheet",
+    lead: "You draw this plan. Plot reads its Devices into the riser, schedules and details.",
+    from: [{ label: "Devices", words: here ? `${here} on this Sheet` : "None yet" }],
+    hint: "Double-click the plan to work in it.",
+  };
+}
+
+/** The "Made by Plot" card's facts for any Sheet. */
+export function pageSources(doc: PlotDocument, sheet: Sheet): PageSources {
+  const recipe = pageRecipe(doc, sheet);
+  switch (recipe) {
+    case "cover":
+    case "legend":
+    case "drawingList":
+      return frontSources(doc, recipe);
+    case "riser":
+      return riserSources(doc);
+    case "wallLayout":
+    case "enclosureSchedule":
+      return wallSources(doc, sheet, recipe);
+    case "boardSchedule":
+    case "panelType":
+      return panelSources(doc, sheet);
+    case "details":
+      return detailSources(doc, sheet);
+    case "schedule":
+    case "patching":
+      return scheduleSources(doc, sheet, recipe);
+    default:
+      return sheetSources(doc, sheet);
+  }
+}
+
+/**
+ * The field a printed cover line comes from, so a double-click there opens
+ * it: "tb:site" for a title block field, "front-…" for a Cover setting.
+ */
+export function coverFieldOf(doc: PlotDocument, sheet: Sheet, text: string): string | null {
+  const words = text.trim();
+  if (!words) return null;
+  const block = sheet.titleBlock;
+  for (const field of ["projectName", "site", "address", "systemsDescription"] as const) {
+    if (block[field] && block[field].trim() === words) return `tb:${field}`;
+  }
+  const front = frontOf(doc);
+  if (/^Submittal Number\b/i.test(words)) return "front-submittalNumber";
+  if (/^Project Number\b/i.test(words)) return "front-jobNumber";
+  if (front.basisLine && words.includes(front.basisLine)) return "front-basisLine";
+  if (words === front.status || (front.customStatus && words === front.customStatus)) return "front-status";
+  return null;
+}
+
+/** The Legend symbol row a printed name stands for (the first match only: Abbreviations repeat the words). */
+export function legendBlockOf(doc: PlotDocument, text: string, taken: ReadonlySet<string>): string | null {
+  const words = text.trim();
+  const row = legendRows(doc).find((item) => !item.hidden && !taken.has(item.blockId) && (item.name === words || `${item.code} ${item.name}` === words));
+  return row?.blockId ?? null;
+}
+
+/** One printed schedule row, Viewport inches, and the Device it reads first. */
+export type ScheduleRowHit = { readonly x: number; readonly y: number; readonly w: number; readonly h: number; readonly deviceId: string; readonly label: string };
+
+/** The rows a schedule Sheet prints, where they sit, and the Device behind each. */
+export function scheduleRowHits(doc: PlotDocument, sheet: Sheet): ScheduleRowHit[] {
+  const kind = setScheduleKindOfSheet(sheet);
+  if (!kind) return [];
+  const table = setScheduleOf(doc, kind);
+  const layout = setScheduleLayout(doc, kind);
+  // The table's lines in print order: a band per heading (when more than one group), the rows, the total.
+  const flat: ({ deviceIds: readonly string[]; cells: readonly string[] } | null)[] = [];
+  for (const group of table.groups) {
+    if (group.heading && table.groups.length > 1) flat.push(null);
+    flat.push(...group.rows);
+  }
+  if (flat.length === 0) return [];
+  const page = Math.max(0, setSchedulePageOf(doc.sections, sheet));
+  const offset = layout.pages.slice(0, page).reduce((sum, one) => sum + one.lines.length, 0);
+  const x = PAGE_PAD_IN;
+  const w = layout.widths.reduce((sum, one) => sum + one, 0);
+  let y = layout.top + layout.header.h;
+  const out: ScheduleRowHit[] = [];
+  (layout.pages[page]?.lines ?? []).forEach((line, index) => {
+    const row = flat[offset + index];
+    const deviceId = row?.deviceIds[0];
+    if (line.kind === "row" && row && deviceId) out.push({ x, y, w, h: line.h, deviceId, label: row.cells.find((cell) => cell.trim()) ?? "" });
+    y += line.h;
+  });
+  return out;
+}
+

@@ -57,6 +57,18 @@ function itemSvg(item: RiserItem): string {
   }
 }
 
+/**
+ * A hit under each closet box: a double-click there opens the closet's card
+ * (desk.ts). Under the items, so a cable run's label on top still wins.
+ */
+function closetHits(items: readonly RiserItem[]): string {
+  return items
+    .map((item) => (item.kind === "box" && item.trace?.kind === "closet"
+      ? `<rect class="rs-hit" stroke-width="0" data-open-closet="${esc(item.trace.id)}" x="${r(item.x)}" y="${r(item.y)}" width="${r(item.w)}" height="${r(item.h)}" fill="transparent" pointer-events="all" style="cursor:pointer"><title>Double-click to change this closet</title></rect>`
+      : ""))
+    .join("");
+}
+
 export function renderRiserSheetSvg(input: { document: PlotDocument; sheet: Sheet }): string {
   if (!isRiserSheet(input.sheet)) return "";
   rememberRiserDocument(input.document);
@@ -67,6 +79,7 @@ export function renderRiserSheetSvg(input: { document: PlotDocument; sheet: Shee
     : "";
   return `<svg class="riser-sheet" viewBox="0 0 ${r(box.w)} ${r(box.h)}" width="100%" height="100%" preserveAspectRatio="none" aria-label="${esc(input.sheet.titleBlock.drawingTitle || input.sheet.name)}">
       <rect class="ds-paper" x="0" y="0" width="${r(box.w)}" height="${r(box.h)}"/>
+      ${closetHits(items)}
       ${items.map(itemSvg).join("")}${empty}
     </svg>`;
 }

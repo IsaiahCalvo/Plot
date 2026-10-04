@@ -154,5 +154,5 @@ export function panelPageDrawing(job: PanelJob, page: PanelPage, w: number, h: n
   ink.text(w / 2, 0.5, title, PT.title, { anchor: "middle", bold: true });
   if (page.kind === "schedule") drawSchedule(ink, page, w);
   else drawType(ink, page.type, w, h, sheetOf);
-  return { width: w, height: h, prims: ink.prims, face: FACE };
+  return { width: w, height: h, prims: ink.prims, face: FACE, hits: ink.hits };
 }

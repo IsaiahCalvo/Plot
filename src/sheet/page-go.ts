@@ -1,0 +1,129 @@
+import type { PlotDocument } from "../document/model.ts";
+import { drawingNumber, findSheet, type Sheet } from "../document/sheet.ts";
+import type { PageGo } from "../document/page-sources.ts";
+import { isOpenScheduleKind } from "../document/schedule.ts";
+import { openLeftPanel } from "../shell/chrome-state.ts";
+import { repaintApp } from "../shell/contracts.ts";
+import { panelAction } from "../shell/selection-panel.ts";
+import { pageGo } from "../shell/page-card.ts";
+import { openClosetCard } from "./closet-card.ts";
+import { linkScheduleRow } from "./schedule-grid.ts";
+import { showTitleField } from "./print-ui.ts";
+
+/**
+ * One double-click rule (ux-architecture, slice 2): where a "Made by Plot"
+ * card link, or a double-click on a page Plot draws, takes him. A closet
+ * opens its card, a detail its Typical, a board or door row its Device, a
+ * schedule row the grid at that row, a cover line its field, a Legend name
+ * its row in the panel. The desk finds the hit; this file opens it.
+ */
+
+type Context = { readonly document: PlotDocument; readonly sheet: Sheet };
+
+/** Everything on a generated page a double-click opens (the views draw these hits). */
+export const PAGE_HIT_SELECTOR = "[data-open-closet], [data-open-typical], [data-open-device], [data-open-row], [data-open-field], [data-open-legend]";
+
+/** The Go a hit on a generated page stands for. */
+export function goOfHit(el: Element): PageGo | null {
+  const data = (el as HTMLElement | SVGElement).dataset;
+  if (data.openCloset) return { kind: "closet", key: data.openCloset };
+  if (data.openTypical) return { kind: "typical", id: data.openTypical };
+  if (data.openDevice) return { kind: "device", id: data.openDevice };
+  if (data.openRow && data.rowSchedule && isOpenScheduleKind(data.rowSchedule)) return { kind: "schedule", schedule: data.rowSchedule, deviceId: data.openRow };
+  if (data.openField) return { kind: "field", field: data.openField };
+  if (data.openLegend) return { kind: "legend", blockId: data.openLegend };
+  return null;
+}
+
+/** Open a Sheet by its tab, as a click on it does. */
+function openSheetTab(sheetId: string): void {
+  document.querySelector<HTMLElement>(`[data-sheet-tabs] [data-open-sheet="${CSS.escape(sheetId)}"]`)?.click();
+}
+
+/** After a repaint: the right panel's field, focused and selected, or flashed when it is a row. */
+function focusPanel(selector: string): void {
+  let tries = 0;
+  const go = (): void => {
+    const el = document.querySelector<HTMLElement>(`.pp-body ${selector}`);
+    if (!el) {
+      if ((tries += 1) < 20) window.setTimeout(go, 50);
+      return;
+    }
+    el.scrollIntoView({ block: "nearest" });
+    el.focus({ preventScroll: true });
+    if (el instanceof HTMLInputElement) el.select();
+    el.classList.remove("is-found");
+    void el.offsetWidth;
+    el.classList.add("is-found");
+    window.setTimeout(() => el.classList.remove("is-found"), 1400);
+  };
+  window.requestAnimationFrame(go);
+}
+
+/** The schedule grid at one row: open the table, then mark the row once it has drawn. */
+function openScheduleAt(kind: string, deviceId: string | undefined): void {
+  if (!isOpenScheduleKind(kind)) return;
+  panelAction.peek()?.({ type: "openSchedule", kind }, "");
+  if (!deviceId) return;
+  let tries = 0;
+  const mark = (): void => {
+    if (document.querySelector(".sc-grid tbody tr")) {
+      linkScheduleRow(deviceId);
+      return;
+    }
+    if ((tries += 1) < 30) window.setTimeout(mark, 50);
+  };
+  window.requestAnimationFrame(mark);
+}
+
+/** Pick a Device where he placed it: its plan Sheet opens with it picked, and the panel shows its card. */
+function openDevice(id: string, context: Context): void {
+  const doc = context.document;
+  const device = doc.devices.find((one) => one.id === id);
+  if (!device) return;
+  if (device.placement.kind !== "placed" || !findSheet(doc, device.placement.sheetId)) {
+    panelAction.peek()?.({ type: "selectItems", sheetId: context.sheet.id, items: [] }, `${device.name} is not on a Sheet yet`);
+    return;
+  }
+  const sheetId = device.placement.sheetId;
+  openSheetTab(sheetId);
+  panelAction.peek()?.({ type: "selectItems", sheetId, items: [{ kind: "device", id }] }, `${device.name} on ${drawingNumber(sheetId)}`);
+}
+
+/** Where a card link or a double-click on a generated page takes him. */
+export function runPageGo(go: PageGo, at: { x: number; y: number }, context: Context): void {
+  switch (go.kind) {
+    case "pane":
+      openLeftPanel(go.pane);
+      repaintApp.peek()?.();
+      return;
+    case "sheet":
+      openSheetTab(go.sheetId);
+      return;
+    case "closet":
+      openClosetCard(go.key, at);
+      return;
+    case "typical":
+      window.dispatchEvent(new CustomEvent("plot:open-typical", { detail: go.id }));
+      return;
+    case "device":
+      openDevice(go.id, context);
+      return;
+    case "schedule":
+      openScheduleAt(go.schedule, go.deviceId);
+      return;
+    case "legend":
+      focusPanel(`[data-front-legend="${CSS.escape(go.blockId)}"]`);
+      return;
+    case "field":
+      if (go.field.startsWith("tb:")) {
+        showTitleField.peek()?.(context.sheet.id, go.field.slice(3));
+        return;
+      }
+      focusPanel(go.field === "front-status" ? "[data-front-status]" : go.field === "front-legend" ? ".fp-list [data-front-legend]" : `[data-pp-edit="${CSS.escape(go.field)}"]`);
+      return;
+  }
+}
+
+// The card's links reach here through its slot: the desk loads this file, the panel does not need to.
+pageGo.provide(runPageGo);

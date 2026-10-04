@@ -1,0 +1,135 @@
+import { readFileSync } from "node:fs";
+import { describe, expect, it } from "vitest";
+import type { PlotDocument } from "../src/document/model.ts";
+import type { Sheet } from "../src/document/sheet.ts";
+import { sampleSchool } from "../scripts/demo/make-site-jobs.ts";
+import { coverFieldOf, isGeneratedPage, legendBlockOf, pageRecipe, pageSources, scheduleRowHits } from "../src/document/page-sources.ts";
+import { setScheduleOf } from "../src/document/set-schedules/index.ts";
+import { renderRiserSheetSvg } from "../src/sheet/riser-sheet-view.ts";
+import { renderDetailSheetSvg } from "../src/sheet/detail-sheet-view.ts";
+import { renderSetScheduleSheetSvg } from "../src/sheet/set-schedule-sheet-view.ts";
+import { renderFrontSheetSvg } from "../src/sheet/front-sheet-view.ts";
+import { panelSheetColumn } from "../src/document/panel-sheets.ts";
+import { typicalSheetOf } from "../src/document/detail-sheets.ts";
+
+/** Slice 2 of docs/ui/ux-architecture/BUILD-PLAN.md: the "Made by Plot" card and one double-click rule. */
+
+let school: PlotDocument | null = null;
+const sample = (): PlotDocument => (school ??= sampleSchool(readFileSync("scripts/demo/demo-floor-plan.pdf"), readFileSync("scripts/demo/demo-aerial.png")));
+const sheets = (doc: PlotDocument): Sheet[] => doc.sections.flatMap((section) => section.sheets);
+const sheet = (doc: PlotDocument, id: string): Sheet => sheets(doc).find((one) => one.id === id)!;
+const named = (doc: PlotDocument, name: string) => doc.devices.find((device) => device.name === name)!;
+/** Every `attr="value"` in an SVG string. */
+const values = (svg: string, attr: string): string[] => [...svg.matchAll(new RegExp(`${attr}="([^"]*)"`, "g"))].map((match) => match[1]!);
+
+describe("the Made by Plot card", () => {
+  it("shows on every Sheet of the Sample School, A01 to the last", () => {
+    const doc = sample();
+    const all = sheets(doc);
+    expect(all.length).toBeGreaterThan(15);
+    for (const one of all) {
+      const page = pageSources(doc, one);
+      expect(page.heading, one.id).toBe(one.kind === "plan" ? "Your Sheet" : "Made by Plot");
+      expect(page.lead.length, one.id).toBeGreaterThan(10);
+    }
+  });
+
+  it("knows which Sheets Plot draws: every one but the floor plans", () => {
+    const doc = sample();
+    const generated = sheets(doc).filter((one) => isGeneratedPage(doc, one)).map((one) => one.id);
+    const his = sheets(doc).filter((one) => !isGeneratedPage(doc, one)).map((one) => one.id);
+    expect(his).toEqual(["B1", "B2"]);
+    expect(generated).toEqual(expect.arrayContaining(["A1", "A2", "A3", "C1", "G1", "G2", "H1", "H2", "I1", "L1", "N1", "O1", "T1"]));
+  });
+
+  it("names each page's recipe", () => {
+    const doc = sample();
+    const recipe = (id: string) => pageRecipe(doc, sheet(doc, id));
+    expect([recipe("A1"), recipe("A2"), recipe("A3"), recipe("C1")]).toEqual(["cover", "legend", "drawingList", "riser"]);
+    expect([recipe("G1"), recipe("G2"), recipe("G4"), recipe("H1"), recipe("H2"), recipe("L1"), recipe("B1")]).toEqual(["enclosureSchedule", "wallLayout", "schedule", "boardSchedule", "panelType", "details", "plan"]);
+  });
+
+  it("links each source to where it is changed", () => {
+    const doc = sample();
+    const riser = pageSources(doc, sheet(doc, "C1"));
+    expect(riser.from.find((link) => link.label === "Closets")?.go).toEqual({ kind: "pane", pane: "closets" });
+    const wall = pageSources(doc, sheet(doc, "G2"));
+    expect(wall.from[0]?.go).toEqual({ kind: "closet", key: "closet-mdf" });
+    const panel = pageSources(doc, sheet(doc, "H2"));
+    expect(panel.from[0]?.go).toEqual({ kind: "device", id: named(doc, "ACP-1-01").id });
+    const details = pageSources(doc, sheet(doc, "L1"));
+    expect(details.from.map((link) => link.label)).toEqual(["A1", "A5", "A9"]);
+    expect(details.from.every((link) => link.go?.kind === "typical")).toBe(true);
+    const access = pageSources(doc, sheet(doc, "I1"));
+    expect(access.from.find((link) => link.go)?.go).toEqual({ kind: "schedule", schedule: "access" });
+  });
+});
+
+describe("one double-click rule: every generated page draws its hits", () => {
+  it("C01: each closet box opens its closet card", () => {
+    const doc = sample();
+    const svg = renderRiserSheetSvg({ document: doc, sheet: sheet(doc, "C1") });
+    expect(values(svg, "data-open-closet")).toEqual(expect.arrayContaining(["closet-mdf", "closet-idf1"]));
+  });
+
+  it("H02: board A opens the panel's Device and each door row opens that door", () => {
+    const doc = sample();
+    const svg = renderDetailSheetSvg({ document: doc, sheet: sheet(doc, "H2") });
+    const acp = named(doc, "ACP-1-01").id;
+    expect(svg).toMatch(new RegExp(`data-open-device="${acp}" data-hit-kind="board"[^>]*><title>Board A on ACP-1-01`));
+    const doors = values(svg.replaceAll(/data-hit-kind="board"/g, ""), "data-open-device").filter((id) => id !== acp);
+    expect(doors).toContain(named(doc, "CR-1-02").id);
+  });
+
+  it("H02: the hits sit beside the drawing, never in what prints", () => {
+    const doc = sample();
+    const column = panelSheetColumn(doc, sheet(doc, "H2"), (id) => typicalSheetOf(doc, id))!;
+    expect(column.drawing.hits?.length).toBeGreaterThan(1);
+    expect(column.drawing.prims.some((prim) => "ref" in prim)).toBe(false);
+  });
+
+  it("L01: one hit per detail column, A5 the second", () => {
+    const doc = sample();
+    const svg = renderDetailSheetSvg({ document: doc, sheet: sheet(doc, "L1") });
+    const ids = values(svg, "data-open-typical");
+    expect(ids).toHaveLength(3);
+    expect(doc.typicals.find((typical) => typical.id === ids[1])).toMatchObject({ family: "A", number: 5 });
+  });
+
+  it("I01: each printed row opens the grid at that row, in print order", () => {
+    const doc = sample();
+    const page = sheet(doc, "I1");
+    const hits = scheduleRowHits(doc, page);
+    const rows = setScheduleOf(doc, "access").groups.flatMap((group) => group.rows);
+    expect(hits.map((hit) => hit.deviceId)).toEqual(rows.map((row) => row.deviceIds[0]));
+    expect(hits[1]!.y).toBeGreaterThan(hits[0]!.y);
+    expect(hits[1]!.y).toBeCloseTo(hits[0]!.y + hits[0]!.h, 6);
+    const svg = renderSetScheduleSheetSvg({ document: doc, sheet: page });
+    expect(values(svg, "data-open-row")[1]).toBe(named(doc, "CR-1-02").id);
+    expect(values(svg, "data-row-schedule")[0]).toBe("access");
+  });
+
+  it("A01 and A02: cover lines open their fields, Legend names their rows", () => {
+    const doc = sample();
+    const cover = sheet(doc, "A1");
+    expect(coverFieldOf(doc, cover, "Submittal Number: SUB-001")).toBe("front-submittalNumber");
+    expect(coverFieldOf(doc, cover, cover.titleBlock.site)).toBe("tb:site");
+    expect(coverFieldOf(doc, cover, "44 Commerce Way")).toBeNull();
+    expect(values(renderFrontSheetSvg({ document: doc, sheet: cover }), "data-open-field")).toEqual(expect.arrayContaining(["tb:projectName", "front-submittalNumber", "front-jobNumber"]));
+    const legend = renderFrontSheetSvg({ document: doc, sheet: sheet(doc, "A2") });
+    const blocks = values(legend, "data-open-legend");
+    expect(new Set(blocks).size).toBe(blocks.length);
+    expect(legendBlockOf(doc, "Camera", new Set())).toBe(blocks[0]);
+  });
+
+  it("every hit is a plain box: no stroke widens it over its neighbour", () => {
+    const doc = sample();
+    for (const id of ["C1", "G2", "H2", "I1", "L1", "A1"]) {
+      const one = sheet(doc, id);
+      const svg = [renderRiserSheetSvg, renderDetailSheetSvg, renderSetScheduleSheetSvg, renderFrontSheetSvg].map((render) => render({ document: doc, sheet: one })).join("");
+      const hits = svg.match(/<rect class="(ds|rs)-hit"[^>]*>/g) ?? [];
+      expect(hits.length, id).toBeGreaterThan(0);
+      for (const hit of hits) expect(hit, id).toContain('stroke-width="0"');
+    }
+  });
+});

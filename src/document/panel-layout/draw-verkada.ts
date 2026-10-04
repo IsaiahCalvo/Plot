@@ -66,6 +66,7 @@ function drawBoard(ink: Ink, build: PanelBuild, key: Key, board: PanelBuild["boa
   // the AC43 draws the AC42's front, its four-door successor with the same ports (to be confirmed).
   const art = VERKADA_BOARD_ART[(p.model === "AC43" ? "AC42" : p.model) as keyof typeof VERKADA_BOARD_ART];
   ink.rect(x, y, w, h, W.frame);
+  ink.hit(x, y, w, h, `device:${build.panel.device.id}`, `Board ${board.position} on ${build.panel.tag}`);
   const words = [verkadaBoxTag(build, board), `${boardName(build, board)}: ${p.model}`];
   if (art) {
     const ax = x + (w - art.size[0] * s) / 2;
