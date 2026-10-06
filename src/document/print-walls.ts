@@ -10,7 +10,7 @@ import { WALL_FILL, WALL_HATCH_SPACING_IN, WALL_SOLID, wallLineWeightIn, wallSce
 import { drawDoorTag } from "./print-door-tags.ts";
 import { hatchLines } from "./print-fill.ts";
 import type { WallFill } from "./walls.ts";
-import { ARCH_AREA_PT, ARCH_LIGHT_LINE_IN, ARCH_LINE_IN, ARCH_LINE_INK, ARCH_ROOM_PT, ARCH_TEXT_INK } from "./print-arch-ink.ts";
+import { ARCH_AREA_PT, ARCH_LIGHT_LINE_IN, ARCH_LINE_IN, ARCH_LINE_INK, ARCH_ROOM_PT, ARCH_SOLID_EDGE_INK, ARCH_TEXT_INK } from "./print-arch-ink.ts";
 
 /**
  * Walls, Openings and Zones on the issued PDF, from the same scene the screen
@@ -126,6 +126,13 @@ export function drawWallScene(page: PdfPageBuilder, sheet: Sheet, scene: WallSce
   }
   for (const body of scene.bodies) {
     page.lineWidthIn(wallLineWeightIn(body.weightIn)).ringsIn(body.rings.map((ring) => ring.map((p) => shift(p, o))), "s");
+  }
+  // A Solid wall's poche is the line gray itself, so its faces print a step darker, as the desk draws them.
+  const solid = (scene.fills ?? []).filter((area) => area.fill === "solid");
+  if (solid.length > 0) {
+    page.save().strokeRgb(ARCH_SOLID_EDGE_INK).lineWidthIn(wallLineWeightIn(scene.stroke.weightIn));
+    for (const area of solid) page.ringsIn(area.rings.map((ring) => ring.map((p) => shift(p, o))), "s");
+    page.restore();
   }
   page.lineWidthIn(ARCH_LINE_IN);
   page.fillRgb(WALL_FILL);

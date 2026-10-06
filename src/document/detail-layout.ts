@@ -107,7 +107,22 @@ function titleLinesOf(typical: Typical, inner: number, split = false): string[] 
   if (!split && boldWidthIn(heading, DETAIL_TITLE_PT) <= inner) return [heading];
   const colon = heading.indexOf(": ");
   const parts = colon > 0 ? [heading.slice(0, colon + 1), heading.slice(colon + 2)] : [heading];
-  return parts.flatMap((part) => (boldWidthIn(part, DETAIL_TITLE_PT) <= inner ? [part] : noOrphan(wrapRegularText(part, inner * 0.92, DETAIL_TITLE_PT))));
+  return parts.flatMap((part) => (boldWidthIn(part, DETAIL_TITLE_PT) <= inner ? [part] : atComma(part, inner) ?? noOrphan(wrapRegularText(part, inner * 0.92, DETAIL_TITLE_PT))));
+}
+
+/**
+ * A subtitle too long for one line breaks after the comma nearest its middle when both
+ * halves fit ("Verkada Main-Entrance Intercom Door," over "Electric Strike, REX Motion
+ * Sensor"), so a list of parts never splits inside a part ("REX" over "Motion Sensor").
+ */
+function atComma(part: string, inner: number): string[] | null {
+  const cuts = [...part.matchAll(/, /g)].map((match) => match.index ?? -1).filter((at) => at > 0);
+  const fits = cuts
+    .map((at) => [part.slice(0, at + 1), part.slice(at + 2)] as const)
+    .filter((pair) => pair.every((line) => boldWidthIn(line, DETAIL_TITLE_PT) <= inner * 0.92));
+  if (fits.length === 0) return null;
+  const best = fits.reduce((a, b) => (Math.abs(a[0].length - a[1].length) <= Math.abs(b[0].length - b[1].length) ? a : b));
+  return [...best];
 }
 
 /** A wrapped title never leaves one word alone on its last line: the word before it comes down too. */

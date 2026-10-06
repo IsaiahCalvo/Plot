@@ -106,3 +106,41 @@ export function anchorBox(nodes: readonly Element[], view: Box): Box | null {
   const top = (small.length > 0 ? small : rects).reduce((a, b) => (b.top < a.top ? b : a));
   return { left: top.left, top: top.top, right: top.right, bottom: top.bottom };
 }
+
+
+const overlaps = (a: Box, b: Box): boolean => a.right > b.left && a.left < b.right && a.bottom > b.top && a.top < b.bottom;
+
+/** How far from the pick, in screen pixels, the bar may move to find clear paper. */
+const BAR_REACH_PX = 160;
+
+/**
+ * Where the bar sits on a page Plot draws (UI audit 7): centred above the pick
+ * when that covers no page words; else the nearest clear spot above or under
+ * the pick (next to some word's edge, within reach), centred or lined up with
+ * the pick's left or right edge; else the spot that covers the fewest words.
+ * `words` are the page's words on screen outside the pick; `blocks` (the page
+ * tabs, the dock) are never covered.
+ */
+export function clearBarSpot(input: { readonly box: Box; readonly view: Box; readonly left: number; readonly w: number; readonly h: number; readonly gap: number; readonly words: readonly Box[]; readonly blocks?: readonly Box[] }): { left: number; top: number } {
+  const { box, view, w, h, gap, words } = input;
+  const blocks = input.blocks ?? [];
+  const at = (left: number, top: number): Box => ({ left, right: left + w, top, bottom: top + h });
+  const above = box.top - gap - h;
+  const below = box.bottom + gap;
+  const first = { left: input.left, top: above >= view.top + gap ? above : Math.min(below, view.bottom - h - gap) };
+  const clamp = (left: number): number => Math.min(Math.max(left, view.left + gap), view.right - w - gap);
+  const lefts = [...new Set([input.left, clamp(box.left), clamp(box.right - w)])];
+  const tops = [above, below, ...words.flatMap((word) => [word.top - gap - h, word.bottom + gap]), ...blocks.map((block) => block.bottom + gap)]
+    .filter((top) => top + h <= box.top - gap + 0.5 || top >= box.bottom + gap - 0.5)
+    .filter((top) => top >= view.top + gap && top + h <= view.bottom - gap)
+    .filter((top) => Math.min(Math.abs(box.top - (top + h)), Math.abs(top - box.bottom)) <= BAR_REACH_PX);
+  const away = (top: number): number => (top < box.top ? box.top - (top + h) : top - box.bottom);
+  const scored = lefts
+    .flatMap((left) => tops.map((top) => ({ left, top })))
+    .filter((spot) => !blocks.some((block) => overlaps(at(spot.left, spot.top), block)))
+    .map((spot) => ({ ...spot, hits: words.filter((word) => overlaps(at(spot.left, spot.top), word)).length, cost: away(spot.top) + Math.abs(spot.left - input.left) / 4 }));
+  if (scored.length === 0) return first;
+  const best = scored.reduce((a, b) => (b.hits < a.hits || (b.hits === a.hits && b.cost < a.cost) ? b : a));
+  return { left: best.left, top: best.top };
+}
+

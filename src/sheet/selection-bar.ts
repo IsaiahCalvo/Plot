@@ -13,7 +13,7 @@ import { currentItems, editDesk, say, type EditDesk } from "./edit-command.ts";
 import { editSession } from "./edit-state.ts";
 import { moveToSheetRows } from "./move-to-sheet-ui.ts";
 import { selectionBarHtml, type SelectionBarAction, type SelectionBarFacts } from "./selection-bar-html.ts";
-import { anchorBox, gridRows, notePickFromGrid, pagePickIds, pageSpots, pickGrid, riserLeftOut, type BarMode, type Box } from "./selection-bar-pick.ts";
+import { anchorBox, clearBarSpot, gridRows, notePickFromGrid, pagePickIds, pageSpots, pickGrid, riserLeftOut, type BarMode, type Box } from "./selection-bar-pick.ts";
 import { selectedDeviceIds } from "../document/select.ts";
 import { typicalOptions } from "./typical-fields.ts";
 
@@ -75,7 +75,21 @@ function boxOf(node: Element): Box {
   return { left: r.left, top: r.top, right: r.right, bottom: r.bottom };
 }
 
-type Where = { host: HTMLElement; floating: boolean; view: Box; box: Box | null };
+type Where = { host: HTMLElement; floating: boolean; view: Box; box: Box | null; words?: () => Box[] };
+
+/** The desk's own chrome the bar never covers: the page tabs and the draw dock. */
+function chromeBlocks(): Box[] {
+  return [...document.querySelectorAll("[data-sheet-tab-rail], [data-dock]")].map(boxOf).filter((r) => r.right > r.left && r.bottom > r.top);
+}
+
+/** A page's words on screen, outside the pick, for the bar to keep off (UI audit 7). */
+function pageWords(desk: HTMLElement, marks: readonly Element[], view: Box): Box[] {
+  const picked = (node: Element): boolean => marks.some((mark) => mark.contains(node));
+  return [...desk.querySelectorAll(".detail-sheet text")]
+    .filter((node) => !picked(node))
+    .map(boxOf)
+    .filter((r) => r.right > r.left && r.bottom > view.top && r.top < view.bottom && r.right > view.left && r.left < view.right);
+}
 
 /** Where the bar goes: its holder, the area it stays inside, and the box it sits by (null: nothing in view). */
 function whereOf(want: Want): Where | null {
@@ -90,7 +104,8 @@ function whereOf(want: Want): Where | null {
   const marks = want.mode === "plan"
     ? [...want.d.desk.querySelectorAll(".device-mark.is-selected, .shape-mark.is-selected")]
     : pageSpots(want.d.desk, want.d.document, deviceIdsOf(want.pick));
-  return { host, floating: false, view, box: anchorBox(marks, view) };
+  const words = want.mode === "page" ? () => pageWords(want.d.desk, marks, view) : undefined;
+  return { host, floating: false, view, box: anchorBox(marks, view), ...(words ? { words } : {}) };
 }
 
 function remove(): void {
@@ -148,9 +163,11 @@ function placeBar(bar: HTMLElement, where: Where): void {
   const mid = (box.left + box.right) / 2;
   const x = Math.min(Math.max(mid - w / 2, view.left + GAP), view.right - w - GAP);
   const above = box.top - GAP - h;
-  const y = above >= view.top + GAP ? above : Math.min(box.bottom + GAP, view.bottom - h - GAP);
-  bar.style.left = `${Math.round(x - room.left)}px`;
-  bar.style.top = `${Math.round(y - room.top)}px`;
+  const first = above >= view.top + GAP ? above : Math.min(box.bottom + GAP, view.bottom - h - GAP);
+  // On a page Plot draws, the bar keeps off the page's words (H02's title over its Termination rows).
+  const spot = where.words ? clearBarSpot({ box, view, left: x, w, h, gap: GAP, words: where.words(), blocks: chromeBlocks() }) : { left: x, top: first };
+  bar.style.left = `${Math.round(spot.left - room.left)}px`;
+  bar.style.top = `${Math.round(spot.top - room.top)}px`;
 }
 
 /** Sends one action through the panels' sender; a refusal shows on the canvas. */
