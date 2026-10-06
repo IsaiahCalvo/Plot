@@ -16,7 +16,7 @@ import { gearKeyParts, isModelPick, type TypedModel } from "./wall-fields/gear-o
 export type { HandKind } from "./hand-parts.ts";
 
 /** Inches to the foot on 11 x 17, the paper Plot's scale words are true on: 1" = 1'-0". */
-export { HAND_SCALES, scaleOf, type HandScale } from "./hand-scale.ts";
+export { HAND_SCALES, handScaleWords, scaleOf, type HandScale } from "./hand-scale.ts";
 export const DEFAULT_SCALE: Record<HandKind, HandScale> = { wall: "1", panel: "1-1/2" };
 
 export type HandBox = {

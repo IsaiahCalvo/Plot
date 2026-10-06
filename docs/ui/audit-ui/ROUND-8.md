@@ -25,13 +25,14 @@
 | Slice 13: Lock, Out of date, Compare, Detach | **Good.** The C01 tab wears the amber lock, the card says "Out of date. The job changed since you locked C01.", Compare clouds the two changed closets in red, Issue warns once per stale page with Show me and offers "Lock the 16 pages Plot draws that go out". One fix: the card's Lock, Update, Compare and Detach buttons sat 20 px right of the words above them; they now start at the same edge, like every button row in a card section. | `d06-c01-compare.png`, `d07-issue-locks.png` |
 | Slice 17: custom tables | **Good** on the desk: paste, columns, Print, runs on to G08–G11, a split pane. On paper each page repeats the header with "(continued)". One mismatch is left (below): the title block names. | `d09-custom-table-split.png`, `p01-a03-custom-pages.png` |
 | Viewport leftovers: shaped views, callouts, key plan as a view | **Good.** A notched view, a shape drawn point by point, a crossing shape refused ("The shape's edges cross. Draw it so no edge crosses another."), the callout box follows a pan and goes with undo. | `d08-callout.png` |
-| Slice 18: hand wall layouts | **Not on the branch yet.** Look next round. | |
+| Slice 18: hand wall and panel layouts | **Good.** Landed while this round ran; `hand-layout-look.mjs` passes on the merged branch. Plywood, a 12U rack with four boxes, an owner's typed part, the key and the current tables summing (7.50 A), drag with snap, a refused repeat tag, Delete and Ctrl+Z, reload, Move to G08, a panel layout on H03. One fix: the scale menu and its message wrote 1-1/2" = 1'-0" while the Sheet panel, title block and every other scale in Plot write 1 1/2" = 1'-0"; they now match. | `d10-hand-wall-layout.png`, `d11-hand-panel-scale.png` |
 
 ## Fixed: the fresh look
 
 | What was wrong | Now | Where |
 |---|---|---|
 | The page card's state buttons (Lock, Update, Compare, Detach) started 20 px right of the words above. | They start where the words start. | `styles/page-card.css` |
+| A hand layout's scale menu read 1-1/2" = 1'-0"; the Sheet panel beside it read 1 1/2" = 1'-0". | Both read 1 1/2" = 1'-0". The stored value is unchanged. | `document/hand-scale.ts` (`handScaleWords`), `sheet/hand-gear-stencil.ts`, `hand-gear-stencil-bind.ts` |
 
 ## Dead controls
 
@@ -42,7 +43,8 @@ None found. The split pane's pencil and cross were checked after the header move
 1. **Custom table page names don't match the set.** The Drawing List reads "G07 Owner Equipment", then "G08 Owner Equipment (2 of 5)". Every other run in the set reads "Cable Schedule 1 of 2", "2 of 2", with no brackets, and the first page says "1 of". Slice 17's ruling chose the brackets today, so this is left for that helper: name every page "Owner Equipment 1 of 5" … "5 of 5" unless he typed a title.
 2. **The whole set's first row wears its names as chips on the pages** (A01 · Cover Page sits on the page's corner), while every later row has its name above the page. The first row only has 1.2 in of room above it. Give the first row the same room as the others.
 3. **The view's number bubble and title touch the view's bottom handles** on B01 when the view is picked (`d08-callout.png`). Leave a few pixels between the frame and its title.
-4. **G05 holds five Cable Schedule rows** after G04 fills. A note, as Schneider does the same.
+4. **The Equipment Stencil draws 1U rack gear as a bare line** (patch panels, switches, cable managers), so those tiles read like dividers. A small front-view box, as the racks have, would read as a part.
+5. **G05 holds five Cable Schedule rows** after G04 fills. A note, as Schneider does the same.
 
 ## Tests and checks
 

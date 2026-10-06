@@ -1,5 +1,5 @@
 import type { PlotDocument } from "../document/model.ts";
-import { HAND_SCALES, typedPartsOf, type HandLayout } from "../document/hand-gear.ts";
+import { HAND_SCALES, handScaleWords, typedPartsOf, type HandLayout } from "../document/hand-gear.ts";
 import { stencilParts, STENCIL_GROUPS, typedPart, type HandPart, type PartRef } from "../document/hand-parts.ts";
 import { icon } from "../shell/icons.ts";
 
@@ -66,7 +66,7 @@ export function renderEquipmentStencilHtml(document: PlotDocument, layout: HandL
   }).join("");
   const typed = typedPartsOf(document);
   const yours = `<section class="cat gear-cat" data-gear-group><h3 class="cat-head"><span class="cat-fold">Your parts</span><span class="cat-count num">${typed.length}</span></h3><div class="gear-tiles">${typed.map((t) => tile(typedPart(t), t)).join("")}</div>${typedForm()}</section>`;
-  const scales = HAND_SCALES.map((s) => `<option value="${s}" ${s === layout.scale ? "selected" : ""}>${s}" = 1'-0"</option>`).join("");
+  const scales = HAND_SCALES.map((s) => `<option value="${s}" ${s === layout.scale ? "selected" : ""}>${handScaleWords(s)}</option>`).join("");
   return `
     <aside class="rail rail-left gear-stencil" data-stencil data-gear-stencil="${layout.kind}" aria-label="Equipment Stencil">
       <div class="panel-head stencil-head"><h2 class="gear-stencil-title">Equipment Stencil</h2></div>

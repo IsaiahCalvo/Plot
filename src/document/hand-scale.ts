@@ -11,3 +11,6 @@ const PER_FOOT: Record<HandScale, number> = { "1/2": 0.5, "3/4": 0.75, "1": 1, "
 
 /** Canvas inches per real inch. */
 export const scaleOf = (scale: HandScale): number => PER_FOOT[scale] / 12 / CANVAS_TO_11X17;
+
+/** The scale as the rest of Plot writes it: 1 1/2" = 1'-0", not 1-1/2" (UI audit 8). */
+export const handScaleWords = (scale: HandScale): string => `${scale.replace("-", " ")}" = 1'-0"`;

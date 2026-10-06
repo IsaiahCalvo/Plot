@@ -457,6 +457,7 @@ UX architecture slice 13 (2026-10-06). Design: `docs/ui/ux-architecture/page-sta
 - 2026-10-06 (made by Claude, Isaiah may overrule): The whole set grid keeps the bound order, and each Section still starts at its own letter, but short Sections share a row. A Section breaks across rows only when it is longer than a row. One row per Section put the Sample School's 12 Sections in 12 rows, too tall to fit even at 4 %, so L to T sat below the fold. Now it opens at 5 % with all 23 pages between the page tabs and the dock.
 - 2026-10-06 (made by Claude, Isaiah may overrule): Every split pane wears the same header: the desk's floating page card in the top left, not a full-width bar. A view pane fits its paper as the desk does (48 px across, the Editing bar's height above and below, the dock's strip kept), so side-by-side papers line up.
 - 2026-10-06 (made by Claude, Isaiah may overrule): The closet card stays under the page tabs and scrolls when the typed-part form makes it tall. Its Equipment table has fixed columns: the Model menu takes the width that is left and a long fixed model ends in "…", with its full name on hover.
+- 2026-10-06 (made by Claude, Isaiah may overrule): A hand layout's scale reads 1 1/2" = 1'-0" in its menu and messages, as every other scale in Plot does; the stored value stays "1-1/2".
 
 ### Hand wall and panel layouts (BUILD-PLAN slice 18)
 
