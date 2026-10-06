@@ -1,4 +1,4 @@
-import { canFill, cleanFillStyle, defaultHatchScale, fillOf, requireHex, type FillStyle, type FillStyleInput } from "./fill-style.ts";
+import { canFill, cleanFillStyle, fillDefaults, fillOf, requireHex, type FillStyle, type FillStyleInput } from "./fill-style.ts";
 import { isLayerLocked } from "./layers.ts";
 import { defaultStroke, type Shape, type StrokeStyle } from "./shapes.ts";
 import type { Sheet } from "./sheet.ts";
@@ -43,7 +43,7 @@ export function withShapeStyle(sheet: Sheet, shapeIds: readonly string[], edit: 
   const changed = new Map<string, Shape>();
   for (const shape of targets) {
     let next = shape;
-    if (edit.fill && canFill(shape)) next = withFill(next, cleanFillStyle(edit.fill, fillOf(shape), { scale: defaultHatchScale(shape) }));
+    if (edit.fill && canFill(shape)) next = withFill(next, cleanFillStyle(edit.fill, fillOf(shape), fillDefaults(shape)));
     if (edit.stroke) next = { ...next, stroke: withStroke(next.stroke, edit.stroke) };
     changed.set(shape.id, next);
   }

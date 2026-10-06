@@ -1,4 +1,4 @@
-import { HATCH_PATTERNS, hatchSegments } from "../document/hatch.ts";
+import { HATCH_PATTERNS, hatchSegments, paperFactor } from "../document/hatch.ts";
 import { floatBeside } from "./float.ts";
 
 /**
@@ -10,13 +10,13 @@ import { floatBeside } from "./float.ts";
 const PREVIEW = { w: 30, h: 18, inches: 1.2 };
 const previews = new Map<string, string>();
 
-/** A 30×18 px picture of a pattern at scale 1. Cached: the lines never change. */
+/** A 30×18 px picture of a pattern at its paper size. Cached: the lines never change. */
 export function hatchPreviewSvg(pattern: string): string {
   const hit = previews.get(pattern);
   if (hit) return hit;
   const px = PREVIEW.w / PREVIEW.inches;
   const box = { x0: 0, y0: 0, x1: PREVIEW.inches, y1: (PREVIEW.h / PREVIEW.w) * PREVIEW.inches };
-  const d = hatchSegments(pattern, box, 1)
+  const d = hatchSegments(pattern, box, paperFactor(pattern))
     .map(([a, b]) => `M${(a.xIn * px).toFixed(1)} ${(a.yIn * px).toFixed(1)}L${(b.xIn * px).toFixed(1)} ${(b.yIn * px).toFixed(1)}`)
     .join("");
   const svg = `<svg class="fs-preview" viewBox="0 0 ${PREVIEW.w} ${PREVIEW.h}" width="${PREVIEW.w}" height="${PREVIEW.h}" aria-hidden="true"><path d="${d}" /></svg>`;
