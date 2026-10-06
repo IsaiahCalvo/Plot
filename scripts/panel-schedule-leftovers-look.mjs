@@ -59,27 +59,27 @@ try {
   await openSchedule(page, "termination");
   const rows = await gridRows(page);
   report("the Termination Schedule lists the six doors on ACP-1-01", rows.filter((r) => r.Door).length === 6 && rows.every((r) => !r.Door || r.Panel === "ACP-1-01"), rows.map((r) => `${r.Door}:${r.Position}${r.Port}`).join(", "));
-  report("Exterior door 1 starts on A, Reader 2", (await portOf("Exterior door 1")) === "A Reader 2");
+  report("D-1-02 starts on A, Reader 2", (await portOf("D-1-02")) === "A Reader 2");
   await shot("termination-open");
 
   // 2. Type a Port: the door moves, Plot moves CR-1-03 off it, the cell wears the hand-set tint.
-  await typeInto(page, "Port", "Door", "Exterior door 1", "Reader 1");
+  await typeInto(page, "Port", "Door", "D-1-02", "Reader 1");
   await wait(600);
-  report("typing Reader 1 moves the door", (await portOf("Exterior door 1")) === "A Reader 1", await portOf("Exterior door 1"));
-  report("Plot moves the door it displaced to the freed port", (await portOf("Corridor door")) === "A Reader 2", await portOf("Corridor door"));
-  report("the Port and Position cells show they are set by hand", /is-override/.test(await cellClass("Exterior door 1", "Port")) && /is-override/.test(await cellClass("Exterior door 1", "Position")));
+  report("typing Reader 1 moves the door", (await portOf("D-1-02")) === "A Reader 1", await portOf("D-1-02"));
+  report("Plot moves the door it displaced to the freed port", (await portOf("D-1-06")) === "A Reader 2", await portOf("D-1-06"));
+  report("the Port and Position cells show they are set by hand", /is-override/.test(await cellClass("D-1-02", "Port")) && /is-override/.test(await cellClass("D-1-02", "Position")));
   report("one port pick is stored", (await pins()).length === 1, (await pins()).join(", "));
   await shot("port-typed");
 
   // 3. Try to break it: a port the board lacks, a board the panel lacks, a word with no number.
-  await typeInto(page, "Port", "Door", "Exterior door 1", "Reader 3");
+  await typeInto(page, "Port", "Door", "D-1-02", "Reader 3");
   report("Reader 3 is refused in the panel's words", /Board A is an LP1502\. It has Reader 1 and Reader 2\./.test(await status()), await status());
-  report("the refused cell goes back", (await portOf("Exterior door 1")) === "A Reader 1", await portOf("Exterior door 1"));
-  await typeInto(page, "Position", "Door", "Exterior door 1", "Z");
+  report("the refused cell goes back", (await portOf("D-1-02")) === "A Reader 1", await portOf("D-1-02"));
+  await typeInto(page, "Position", "Door", "D-1-02", "Z");
   report("board Z is refused", /ACP-1-01 has boards A, B and C/.test(await status()), await status());
   await shot("refused");
-  await typeInto(page, "Position", "Door", "Exterior door 2", "c");
-  report("a lowercase Position moves the door to board C", (await portOf("Exterior door 2")).startsWith("C "), await portOf("Exterior door 2"));
+  await typeInto(page, "Position", "Door", "D-1-03", "c");
+  report("a lowercase Position moves the door to board C", (await portOf("D-1-03")).startsWith("C "), await portOf("D-1-03"));
 
   // 4. Right-click: Use Plot's port; Ctrl+Z brings the pick back.
   const port = (await (await page.evaluateHandle(() => {
@@ -87,7 +87,7 @@ try {
     const heads = [...grid.querySelectorAll("thead td")];
     const x = heads.find((td) => td.textContent.trim() === "Port").dataset.x;
     const dx = heads.find((td) => td.textContent.trim() === "Door").dataset.x;
-    return [...grid.querySelectorAll("tbody tr")].find((tr) => tr.querySelector(`td[data-x="${dx}"]`)?.textContent.trim() === "Exterior door 1").querySelector(`td[data-x="${x}"]`);
+    return [...grid.querySelectorAll("tbody tr")].find((tr) => tr.querySelector(`td[data-x="${dx}"]`)?.textContent.trim() === "D-1-02").querySelector(`td[data-x="${x}"]`);
   })).asElement());
   // The selection bar floats over the picked row, so the right-click goes to the cell itself.
   const box = await port.boundingBox();
@@ -96,18 +96,18 @@ try {
   await shot("use-plots-port-menu");
   await page.locator("text=Use Plot's port").first().click();
   await wait(800);
-  report("Use Plot's port puts Exterior door 1 back on Reader 2", (await portOf("Exterior door 1")) === "A Reader 2", await portOf("Exterior door 1"));
+  report("Use Plot's port puts D-1-02 back on Reader 2", (await portOf("D-1-02")) === "A Reader 2", await portOf("D-1-02"));
   await page.locator("[data-viewport]").first().click({ position: { x: 5, y: 5 } }).catch(() => {});
   await page.keyboard.press("Control+z");
   await wait(900);
-  report("Ctrl+Z brings the pick back", (await portOf("Exterior door 1")) === "A Reader 1", await portOf("Exterior door 1"));
+  report("Ctrl+Z brings the pick back", (await portOf("D-1-02")) === "A Reader 1", await portOf("D-1-02"));
 
   // 5. Reload keeps both picks.
   await page.reload();
   await page.waitForSelector(".app.has-project", { timeout: 30000 });
   await wait(1500);
   await openSchedule(page, "termination");
-  report("after reload the picks hold", (await portOf("Exterior door 1")) === "A Reader 1" && (await portOf("Exterior door 2")).startsWith("C "), `${await portOf("Exterior door 1")}, ${await portOf("Exterior door 2")}`);
+  report("after reload the picks hold", (await portOf("D-1-02")) === "A Reader 1" && (await portOf("D-1-03")).startsWith("C "), `${await portOf("D-1-02")}, ${await portOf("D-1-03")}`);
 
   // 6. Excel out and back in: Position and Port changed on one row make one move.
   const file = await exportTable("termination.xlsx");

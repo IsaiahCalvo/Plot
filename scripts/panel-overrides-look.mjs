@@ -72,12 +72,12 @@ try {
   await page.keyboard.press("Escape");
   await wait(500);
   const card = await page.locator("[data-page-card] .pc-change-words").allTextContents();
-  check(card.some((t) => t.includes("Moved door: CR-1-02 (Exterior door 1) to Reader 1 on board B")), `H02's card lists the move (${card})`);
+  check(card.some((t) => t.includes("Moved door: CR-1-02 (D-1-02) to Reader 1 on board B")), `H02's card lists the move (${card})`);
   await shot("h02");
   await openSheetTab(page, "I1");
   const i01 = await page.locator("[data-desk]").innerText().catch(() => "");
   const svg = await page.locator("[data-desk]").innerHTML();
-  check(svg.includes("Reader 1 IN1") || i01.includes("Reader 1 IN1"), "I01 lands Exterior door 1 on Reader 1, inputs 1 and 2");
+  check(svg.includes("Reader 1 IN1") || i01.includes("Reader 1 IN1"), "I01 lands D-1-02 on Reader 1, inputs 1 and 2");
   await shot("i01");
 
   // A clash: CR-1-03 picked onto Reader 1 on board B first, then CR-1-02 again.
