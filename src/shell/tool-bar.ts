@@ -7,7 +7,6 @@ import { tipAttrs } from "./tooltip.ts";
 import { renderCommandStackHtml } from "./command-bar.ts";
 import { renderPlacingStackHtml } from "./place-bar.ts";
 import { renderCommandLineHtml } from "./command-line.ts";
-import { editBarHtml } from "../sheet/edit-mode.ts";
 import type { DeskFocus } from "../sheet/title-block.ts";
 import { keyText } from "./keymap.ts";
 
@@ -138,7 +137,7 @@ export function renderToolBarHtml(input: {
   scaled?: boolean;
   circle?: CircleConstruction;
   arc?: ArcConstruction;
-  /** Title block or Viewport mode joins a blue bar to the dock's left end. */
+  /** Title block mode dims the dock (edit-mode.css); the mode strip is up top. */
   focus?: DeskFocus;
 }): string {
   const line = chromeState().commandLine;
@@ -150,7 +149,6 @@ export function renderToolBarHtml(input: {
     : command || placing || renderDockHtml(input);
   return `
     <div class="dock-slot" data-dock-slot data-slot-shows="${line.open ? "command-line" : command || placing ? "command" : "dock"}" data-edit-mode="${input.focus ?? "sheet"}">
-      ${editBarHtml(input.focus)}
       ${body}
     </div>
     ${proxyActionsHtml(input.hasUnderlay)}`;

@@ -81,7 +81,14 @@ export function openClosetCard(key: string, at: { x: number; y: number }): void 
   holder.className = "closet-card-holder";
   holder.append(card);
   document.body.append(holder);
-  floatBeside(card, at, { placement: "bottom-start", gap: 6 });
+  // Under the page tabs, never on them: the typed-part form makes the card tall (UI audit 8), as the Issue dialog keeps clear.
+  const room = (): { x: number; y: number; width: number; height: number } => {
+    const tabs = document.querySelector<HTMLElement>("[data-sheet-tabs-host]")?.getBoundingClientRect();
+    const y = tabs && tabs.height > 0 ? Math.round(tabs.bottom) : 0;
+    return { x: 0, y, width: window.innerWidth, height: window.innerHeight - y };
+  };
+  card.style.maxHeight = `${room().height - 16}px`;
+  floatBeside(card, at, { placement: "bottom-start", gap: 6, room });
   const send = (patch: { wall?: "new" | "existing"; network?: "edc" | "others"; rack?: RackChoice; switchMaker?: SwitchMaker }, words: string): void => {
     host.run([{ type: "setClosetSetting", closetKey: key, ...patch }], "Closet setting", words);
     redraw();

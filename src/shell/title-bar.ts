@@ -132,7 +132,8 @@ export function renderSheetTabMenuHtml(input: { document: PlotDocument; sheetId:
  * no answer for. A small floating card of 24px tabs grouped by Section letter,
  * a `+`, and the right-click menu for the open Sheet.
  */
-export function renderSheetTabsHtml(input: { document: PlotDocument; selectedSheetId: string | null; busy: boolean }): string {
+export function renderSheetTabsHtml(input: { document: PlotDocument; selectedSheetId: string | null; busy: boolean; modeStripHtml?: string }): string {
   const tabMenu = input.selectedSheetId ? renderSheetTabMenuHtml({ document: input.document, sheetId: input.selectedSheetId }) : "";
-  return `<div class="sheet-tabs" data-sheet-tabs-host>${renderSheetTabStripHtml(input)}${tabMenu}</div>`;
+  // Viewport, Title block and Move plan drop a strip down out of the card (edit-mode.ts).
+  return `<div class="sheet-tabs" data-sheet-tabs-host>${renderSheetTabStripHtml(input)}${input.modeStripHtml ?? ""}${tabMenu}</div>`;
 }

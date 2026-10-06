@@ -113,7 +113,7 @@ describe("the eighth review's fixes, in the browser", () => {
     await mark(page, "C-1-02").click({ force: true, modifiers: ["Shift"] });
     await expect.poll(() => page.evaluate(() => document.querySelector(".props-panel")?.textContent ?? "")).toMatch(/Selection\s*2\s*Devices/);
     await page.keyboard.press("Escape");
-    // Every dock menu opens above the Viewport bar.
+    // Every dock menu opens clear of the Viewport strip (it hangs under the tab card).
     await page.mouse.dblclick(box.x + box.width * 0.1, box.y + box.height * 0.9);
     await expect.poll(() => page.evaluate(() => document.querySelector<HTMLElement>("[data-desk]")?.dataset.focus)).toBe("viewport");
     for (const group of ["g-elements", "g-lines", "g-edit"]) {
@@ -122,7 +122,7 @@ describe("the eighth review's fixes, in the browser", () => {
       const clear = await page.evaluate(() => {
         const bar = [...document.querySelectorAll("[data-edit-crumbs]")].find((n) => n.getClientRects().length)!.getBoundingClientRect();
         const menu = [...document.querySelectorAll(".dock-menu")].find((n) => n.getClientRects().length)!.getBoundingClientRect();
-        return menu.bottom <= bar.top;
+        return menu.top >= bar.bottom || menu.bottom <= bar.top;
       });
       expect(clear, group).toBe(true);
       await page.keyboard.press("Escape");

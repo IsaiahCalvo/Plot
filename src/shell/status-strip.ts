@@ -1,5 +1,5 @@
 import { drawingNumber } from "../document/sheet.ts";
-import { deskFocus, MODE_WORD, statusFacts } from "./contracts.ts";
+import { statusFacts } from "./contracts.ts";
 import { icon } from "./icons.ts";
 
 /**
@@ -52,13 +52,14 @@ export function renderToastHtml(note: { text: string; kind: string; goSheet?: st
   return toast || warn ? `<div class="toast-stack">${warn}${toast}</div>` : "";
 }
 
-/** Bottom-left of the canvas: the mode when it is not Sheet, and a stack pick's note. */
+/**
+ * Over the canvas: a stack pick's note. The mode's name left (Isaiah,
+ * 2026-10-06): the blue strip under the tab card already says it.
+ */
 export function renderCanvasReadoutHtml(): string {
   const facts = statusFacts.get();
-  const mode = deskFocus.get();
   return `
     <div class="canvas-readout" data-canvas-readout>
-      <span class="readout-mode" data-status-mode ${mode === "sheet" ? "hidden" : ""}>${escapeHtml(MODE_WORD[mode])}</span>
       <span class="readout-pick" data-status-pick ${facts.pickNote ? "" : "hidden"}>${escapeHtml(facts.pickNote ?? "")}</span>
     </div>`;
 }
@@ -121,14 +122,8 @@ function setHidden(node: HTMLElement, hidden: boolean): void {
  */
 export function refreshStatusStrip(root: ParentNode = document): void {
   const facts = statusFacts.get();
-  const mode = deskFocus.get();
-  const modeNode = root.querySelector<HTMLElement>("[data-status-mode]");
   // Written only when they change: an unchanged write is still a DOM mutation
   // every observer on the page wakes for.
-  if (modeNode) {
-    setText(modeNode, MODE_WORD[mode]);
-    setHidden(modeNode, mode === "sheet");
-  }
   const pick = root.querySelector<HTMLElement>("[data-status-pick]");
   if (pick) {
     setText(pick, facts.pickNote ?? "");

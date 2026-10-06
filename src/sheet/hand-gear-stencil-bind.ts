@@ -1,5 +1,5 @@
 import { viewportBoxInches } from "../document/sheet.ts";
-import { nextTag, scaleOf, type HandScale } from "../document/hand-gear.ts";
+import { handScaleWords, nextTag, scaleOf, type HandScale } from "../document/hand-gear.ts";
 import { freeSpot, type Landing } from "../document/hand-gear-snap.ts";
 import { cleanTyped, partOf, typedProblem, type HandPart, type HandTyped, type PartRef } from "../document/hand-parts.ts";
 import { sheetHost } from "./sheet-manage.ts";
@@ -140,6 +140,6 @@ export function bindEquipmentStencil(root: HTMLElement): void {
   rail.querySelector<HTMLSelectElement>("[data-gear-scale]")?.addEventListener("change", (event) => {
     const sheet = onDesk();
     const scale = (event.target as HTMLSelectElement).value as HandScale;
-    if (sheet) runHand([{ type: "setHandScale", sheetId: sheet.id, scale }], "Change the layout's scale", `The layout is at ${scale}" = 1'-0" on 11x17`);
+    if (sheet) runHand([{ type: "setHandScale", sheetId: sheet.id, scale }], "Change the layout's scale", `The layout is at ${handScaleWords(scale)} on 11x17`);
   });
 }

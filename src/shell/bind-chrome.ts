@@ -16,7 +16,8 @@ import { placeFlyouts } from "./flyouts.ts";
 import { matchesShortcut, type ShortcutId } from "./keymap.ts";
 import { bindTooltips, hideTooltip } from "./tooltip.ts";
 import { bindLeftPanelResize } from "./panel-resize.ts";
-import { bindCommandLine, focusCommandLine, setCommandLineRepaint } from "./command-line.ts";
+import { animateCommandLine, bindCommandLine, focusCommandLine, setCommandLineRepaint } from "./command-line.ts";
+import { animateModeStrip } from "./mode-strip-motion.ts";
 import { setToolSettings, toolSettings } from "../sheet/tool-settings-client.ts";
 
 /**
@@ -468,6 +469,8 @@ export function applyChromeState(root: ParentNode = document): void {
   publishDeskInset(frame, breakpoint, leftShown, propsIdle(breakpoint));
   refreshZoomReadout(frame);
   refreshStatusStrip(frame);
+  animateCommandLine(frame);
+  animateModeStrip(frame);
   if (state.commandLine.open) {
     focusCommandLine(frame);
   }

@@ -138,7 +138,7 @@ try {
   await page.keyboard.press("Control+z");
   await wait(600);
 
-  // 5. The edit-mode tab on the dock: double-click B01's plan.
+  // 5. The mode strip under the tab card: double-click B01's plan.
   await openSheetTab(page, "B1");
   await wait(800);
   const frame = await page.locator("[data-desk] .viewport-edge").first().boundingBox().catch(() => null);
@@ -146,11 +146,11 @@ try {
     await page.mouse.dblclick(frame.x + frame.width * 0.15, frame.y + frame.height * 0.85);
     await wait(900);
     const bar = await page.evaluate(() => {
-      const el = document.querySelector(".edit-crumbs");
-      const dock = document.querySelector("[data-dock]");
+      const el = document.querySelector(".mode-strip");
+      const dock = document.querySelector("[data-sheet-tab-rail]");
       const b = el?.getBoundingClientRect();
       const d = dock?.getBoundingClientRect();
-      return b && d ? { text: el.textContent?.replace(/\s+/g, " ").trim(), h: Math.round(b.height), sitsOnDock: Math.abs(b.bottom - d.top) <= 2 } : null;
+      return b && d ? { text: el.textContent?.replace(/\s+/g, " ").trim(), h: Math.round(b.height), hangsUnderTabs: Math.abs(b.top - d.bottom) <= 2 } : null;
     });
     console.log("edit bar:", JSON.stringify(bar));
     check(Boolean(bar?.sitsOnDock), "the edit-mode tab sits on the dock's top edge");
