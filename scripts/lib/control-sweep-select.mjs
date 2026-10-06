@@ -10,6 +10,9 @@ async function door(page, kind) {
   await armTool(page, "opening");
   if (kind !== "door") await page.selectOption('select[data-wall-select="next-kind"]', kind).catch(() => {});
   await page.mouse.click(corners[0].x + 150, corners[0].y);
+  // Then the side it swings to, inside the room.
+  await page.waitForTimeout(150);
+  await page.mouse.click(corners[0].x + 150, corners[0].y + 40);
   await page.waitForTimeout(300);
   await selectTool(page);
   await clickCenterOf(page, "[data-opening-id] .opening-hit");
@@ -112,7 +115,7 @@ export const SELECTION_SURFACES = [
     await page.waitForTimeout(500);
   }),
   pick("table", async (page) => {
-    await page.click('[data-open-sheet="G4"]');
+    await page.locator('[data-open-sheet="G4"]:visible').first().click();
     await page.waitForTimeout(800);
     await clickCenterOf(page, "[data-sheet-table]");
   }),

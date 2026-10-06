@@ -3,7 +3,7 @@
 import { clickCenterOf, drawRoom, enterPlan } from "./control-sweep-draw.mjs";
 
 const click = (selector) => async (page) => {
-  await page.locator(selector).first().click();
+  await page.locator(`${selector}:visible`).first().click();
 };
 
 const opened = (name, open, extra = {}) => ({ name, where: "menu or dialog", root: "body", open, ...extra });
