@@ -86,6 +86,8 @@ import { printedKindOf } from "./sheet/schedule-sync.ts";
 import { serializeModelTableTsv, serializeModelTableXlsx, tableFileName, tableSpec, tableSpecsOf, TABLE_SPECS } from "./document/tables/index.ts";
 import { frontSheetOf } from "./document/front-sheets.ts";
 import { installNotesLibraryPane } from "./sheet/notes-library-pane.ts";
+import { clearNotesLiveReport, installNotesLivePane, makeLiveOnOpen } from "./sheet/notes-live-pane.ts";
+import { installNoteRefPicker } from "./sheet/note-ref-picker.ts";
 import {
   isPatchingSheet,
   parsePatchingTsv,
@@ -5069,7 +5071,28 @@ async function renameAndSave(name?: string): Promise<void> {
   }
 }
 
+/** The job just opened has never had its typed page numbers looked at. */
+let liveDue = false;
+
 async function openExisting(relativePath: string): Promise<void> {
+  try {
+    await openJob(relativePath);
+  } finally {
+    if (liveDue && state.document && !state.busy) {
+      liveDue = false;
+      makeLiveOnOpen(state.document, {
+        save: () => void persistOpen(""),
+        say: (message) => {
+          setStatus(message);
+          render();
+        },
+      });
+    }
+    liveDue = false;
+  }
+}
+
+async function openJob(relativePath: string): Promise<void> {
   if (state.busy) {
     return;
   }
@@ -5087,6 +5110,11 @@ async function openExisting(relativePath: string): Promise<void> {
     });
     // A job opens with nothing picked, so the right panel starts on the Sheet.
     state.document = withoutPhoneSchedule(applyAction({ document: opened.document, action: { type: "clearSelection" } }));
+    // Once per job: typed page numbers in notes are looked at after it is on screen (notes-live-pane.ts).
+    // The mark goes in before the history starts, so Undo of that step never brings the look back.
+    clearNotesLiveReport();
+    liveDue = !state.document.notesLive;
+    if (liveDue) state.document = { ...state.document, notesLive: true };
     history.reset(state.document);
     state.openPath = opened.path;
     guardOpened(opened.path, opened.revision ?? null);
@@ -5708,6 +5736,8 @@ onPlanTextRead(() => {
 bindModalTraps();
 bindTypicalsPanel();
 installNotesLibraryPane();
+installNotesLivePane();
+installNoteRefPicker();
 bindClosetsPanel();
 bindRiserTrace();
 installReadOnlyFields();

@@ -75,6 +75,8 @@ const ALL = [
   "addHandLayout", "addHandBox", "moveHandBox", "editHandBox", "deleteHandBox", "setHandScale",
   // Lock, Update, Detach (slice 13): the page card and plot page lock|update|detach.
   "lockPages", "updatePages", "detachPage",
+  // Live page numbers in notes (slice 15 leftover): the Notes pane and plot sheet notes --make-live.
+  "makeNotesLive",
 ] as const satisfies readonly PlotAction["type"][];
 
 // A new PlotAction type that ALL lacks makes this line a type error: add the type to ALL.

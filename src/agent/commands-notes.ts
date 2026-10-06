@@ -5,6 +5,7 @@ import { findSheetRef } from "./refs.ts";
 import { read, write, type Command } from "./command-types.ts";
 import { hasNoteRefs, resolveNoteText } from "../document/note-refs.ts";
 import { libraryNoteText } from "./commands-notes-library.ts";
+import { liveAskWords, liveMadeWords, makeLivePlan, type LiveFind } from "../document/note-refs-live.ts";
 
 /**
  * A plan Sheet's numbered Notes and their markers (CLI-E2E). Before this an
@@ -13,7 +14,7 @@ import { libraryNoteText } from "./commands-notes-library.ts";
  */
 
 const r = (n: number): number => Math.round(n * 1000) / 1000;
-const USAGE = 'plot sheet notes <job> <sheet> [--list | --add "words" | --from-library "Field verify" | --edit 3 [--text "words"] [--number 2] | --delete 3 | --marker 3 --at x,y]';
+const USAGE = 'plot sheet notes <job> --make-live [--dry-run] | plot sheet notes <job> <sheet> [--list | --add "words" | --from-library "Field verify" | --edit 3 [--text "words"] [--number 2] | --delete 3 | --marker 3 --at x,y]';
 
 function noteByNumber(sheet: Sheet, n: number | undefined, what: string) {
   if (n === undefined) throw new ArgsError(`Give ${what} the note's number, like 3`);
@@ -43,13 +44,44 @@ function listNotes(document: PlotDocument, args: Args) {
   };
 }
 
+/** A find as the CLI says it: where, what he typed, and the token or the choices. */
+function liveRow(find: LiveFind) {
+  return {
+    sheet: drawingNumber(find.sheetId),
+    note: find.number,
+    typed: find.typed,
+    ...(find.certain ? { token: find.certain.token, words: liveMadeWords(find) } : { words: liveAskWords(find), choices: find.choices.map((item) => ({ token: item.token, page: item.label })) }),
+  };
+}
+
+/**
+ * --make-live: every hand-typed page number in the job's notes that surely
+ * names a page becomes its live reference, in one step; the unsure ones are
+ * listed with their choices, for --edit with the token he picks.
+ */
+function makeLive(ctx: Parameters<Command["run"]>[0], args: Args) {
+  if (bool(args, "dry-run")) {
+    return read(ctx, args, (doc) => {
+      const plan = makeLivePlan(doc);
+      return { dryRun: true, made: plan.made.map(liveRow), ask: plan.ask.map(liveRow) };
+    });
+  }
+  let plan: ReturnType<typeof makeLivePlan> = { edits: [], made: [], ask: [] };
+  const result = write(ctx, args, (doc) => {
+    plan = makeLivePlan(doc);
+    return [{ type: "makeNotesLive", edits: plan.edits }];
+  }, "Make page numbers live");
+  return { ...result, made: plan.made.map(liveRow), ask: plan.ask.map(liveRow) };
+}
+
 export const NOTES_COMMANDS: Command[] = [
   {
     name: "sheet notes",
     usage: USAGE,
     summary:
-      "A plan Sheet's numbered Notes. With no flag, puts the general notes on a Sheet that has none (a new plan Sheet already has them). --list reads them (with what a live reference like {sheet:riser} prints now); --add, --edit and --delete change one by its number; --from-library adds a note from the EDC notes library by name; --marker drops that note's numbered marker on the plan. Words may hold {sheet:riser}, {sheet:legend}, {sheet:typical:A1}, {sheet:wall:MDF} or {sheets:L}: they print the page's number as it is when the set prints.",
+      "A plan Sheet's numbered Notes. With no flag, puts the general notes on a Sheet that has none (a new plan Sheet already has them). --list reads them (with what a live reference like {sheet:riser} prints now); --add, --edit and --delete change one by its number; --from-library adds a note from the EDC notes library by name; --marker drops that note's numbered marker on the plan. Words may hold {sheet:riser}, {sheet:legend}, {sheet:typical:A1}, {sheet:wall:MDF} or {sheets:L}: they print the page's number as it is when the set prints. --make-live (no Sheet) turns typed page numbers in every note into those references when Plot is sure which page they mean (\"See C01\" where C01 is the riser), and lists the unsure ones with their choices; --dry-run shows it without saving.",
     run: (ctx, args) => {
+      if (bool(args, "make-live")) return makeLive(ctx, args);
       if (bool(args, "list")) return read(ctx, args, (doc) => listNotes(doc, args));
       return write(ctx, args, (doc) => {
         const sheet = findSheetRef(doc, arg(args, 1, "the Sheet, like B01"));

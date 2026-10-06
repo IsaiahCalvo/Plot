@@ -474,6 +474,18 @@ UX architecture slice 13 (2026-10-06). Design: `docs/ui/ux-architecture/page-sta
 - 2026-10-06 (made by Claude, Isaiah may overrule): Deleting a rack leaves its gear on the wall where it hung. Moving a rack, on its Sheet or to another layout, takes its gear with it.
 - 2026-10-06 (made by Claude, Isaiah may overrule): A part number you type takes rack units (rack gear, 19 in wide) or a width and height (a wall box; a foot square when blank), and amps if you know them. It shows under "Your parts" on every hand layout of the job, with the part numbers typed on Plot's own wall boxes.
 
+### Note references: the page picker and live page numbers (BUILD-PLAN slice 15 leftovers)
+
+`docs/ui/ux-architecture/BUILD-PLAN.md`, slice 15. Tests: `test/note-refs-live.test.ts`; look: `scripts/note-refs-look.mjs` on the built site at 1440 x 900 (and 390 x 844).
+
+- 2026-10-06 (made by Claude, Isaiah may overrule): Typing { in a note (in the Notes pane or on the paper) opens a list of the set's pages, and so does the Notes pane's Insert page button. The list names each page by what it is, in this order: Cover, Legend, Drawing List, Riser, each Typical, each closet's wall layout, every other page Plot draws (by its title), then each Section ("L Sheets"). Each row shows the number it prints now. Typing after the { filters it; the arrows move, Enter or Tab or a click inserts, Esc closes. Esc after Insert page also takes its { back out; Esc after a typed { leaves what you typed.
+- 2026-10-06 (made by Claude, Isaiah may overrule): A page out of the set shows in the list, greyed, with "Draft". You can still pick it; the toast and the Notes pane say it prints plain words until the page is back in the set.
+- 2026-10-06 (made by Claude, Isaiah may overrule): A typed page number becomes live only when it is written as Plot prints it (C01, not C1 or C-01) and a page of the set prints that number today. It is sure when one page Plot can name prints it, or when several do and the note names just one of them in its words ("riser", "MDF", "A1", "Cable Schedule"). "L01 through L05" becomes {sheets:L} when it is the whole Section. A number on a draft, or on a page Plot cannot name (your own plan Sheet), is left as typed.
+- 2026-10-06 (made by Claude, Isaiah may overrule): When a job saved before this opens on the desk, Plot makes the sure ones live once, as one undo step, says so in a toast, and lists each change in the Notes pane with Undo. The unsure ones are listed there with a choice of pages, Make live and Leave it. The job is marked when it opens, before that step, so neither Undo nor a reload brings the look back; the "Make page numbers live" button runs it again any time. A new job starts marked.
+- 2026-10-06 (made by Claude, Isaiah may overrule): The Notes pane's Undo puts back only the notes still as Plot left them; a note you typed in since keeps your words.
+- 2026-10-06 (made by Claude, Isaiah may overrule): `plot sheet notes <job> --make-live` does the same for agents, with `--dry-run` to look first; the unsure ones come back with their choices, for `--edit` with the token you pick. The command line never runs it on its own.
+- 2026-10-06 (made by Claude): Fixed while here: {sheet:typical:A1} printed "the A1 detail" and warned wherever a note used it, because the detail page was looked up by its printed number instead of its id. It prints L01 now.
+
 ### UI audit 9
 
 `docs/ui/audit-ui/ROUND-9.md`. Tests: `test/custom-tables.test.ts`, `test/custom-tables-cli.test.ts`, `test/whole-set.test.ts`; look: `scripts/audit-ui-9-look.mjs` on the built site.
