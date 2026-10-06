@@ -33,8 +33,8 @@ export type PageMark = (
   | ({ readonly k: "poly"; readonly pts: readonly Pt[]; readonly closed: boolean } & Paint)
   | ({ readonly k: "curve"; readonly cubics: readonly Cubic[]; readonly closed: boolean } & Paint)
   | ({ readonly k: "ellipse"; readonly cx: number; readonly cy: number; readonly rx: number; readonly ry: number } & Paint)
-  /** Words: `x` is their left edge, `y` their baseline. */
-  | { readonly k: "text"; readonly x: number; readonly y: number; readonly text: string; readonly sizePt: number; readonly face: TextFace }
+  /** Words: `x` is their left edge, `y` their baseline; `rot` turns them clockwise about that point, degrees. */
+  | { readonly k: "text"; readonly x: number; readonly y: number; readonly text: string; readonly sizePt: number; readonly face: TextFace; readonly rot?: number }
 ) & { readonly color: string; readonly item: string };
 
 const INK = "#111111";
@@ -173,7 +173,10 @@ function primMarks(p: Prim, X: (x: number) => number, Y: (y: number) => number, 
       const text = p.tail ? `${p.s}${p.tail.s}` : p.s;
       const width = textWidth(p.s, p.size, { font, bold: p.bold, italic: p.italic }) + (p.tail ? textWidth(p.tail.s, p.size, { font: p.tail.font, bold: p.bold }) : 0);
       const start = p.anchor === "middle" ? -width / 2 : p.anchor === "end" ? -width : 0;
-      return [{ ...base, k: "text", x: X(p.x + start), y: Y(p.y), text, sizePt: p.size * s, face: p.bold ? "bold" : "regular" }];
+      const rad = ((p.rot ?? 0) * Math.PI) / 180;
+      // A turned label (up a wire) starts along its own line, as print-typical-gen.ts sets it.
+      const rot = p.rot ? { rot: p.rot } : {};
+      return [{ ...base, k: "text", x: X(p.x + start * Math.cos(rad)), y: Y(p.y + start * Math.sin(rad)), text, sizePt: p.size * s, face: p.bold ? "bold" : "regular", ...rot }];
     }
   }
 }

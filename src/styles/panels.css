@@ -2449,6 +2449,18 @@ button.sc-sync:hover > span {
   line-height: 16px;
 }
 
+/* The page card's "This is the wall for:" pick on a layout he draws himself (hand-gear-feed.ts). */
+.pc-hand-closet {
+  display: grid;
+  gap: var(--sp-1);
+  margin-top: var(--sp-2);
+}
+
+.pc-hand-closet-ask {
+  color: var(--ink-body);
+  font-size: 12px;
+}
+
 /* The page card's In the set line: a draft's note in plain body ink. */
 .pc-in-set-note.is-draft {
   color: var(--ink-body);

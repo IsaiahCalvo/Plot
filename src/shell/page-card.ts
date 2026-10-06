@@ -77,15 +77,15 @@ export function inSetHtml(sheet: Sheet): string {
  * its gear shows in that closet's box on the riser.
  */
 export function handClosetHtml(document: PlotDocument, sheet: Sheet): string {
-  const layout = sheet.handLayout;
-  if (!layout) return "";
+  const layout = sheet.handLayout;  if (!layout) return "";
   const plan = closetPlanOf(document);
   const label = layout.kind === "wall" ? "This is the wall for" : "This panel is in";
   if (plan.closets.length === 0) return `<p class="pp-note pc-hand-closet-note">Add a closet in the Closets pane, then pick it here. G01 and the riser then list this gear under it.</p>`;
   const tied = plan.closets.find((closet) => closet.id === layout.closet);
   const off = canEdit() ? "" : "disabled";
   const options = [{ value: "", label: "No closet", on: !tied }, ...plan.closets.map((closet) => ({ value: closet.id, label: closetLabel(closet), on: closet.id === tied?.id }))];
-  const pick = ppKit.row(label, ppKit.selectBox(`data-pc-hand-closet="${esc(sheet.id)}" ${off}`, options, label));
+  // The question on its own line, so it reads whole: "This is the wall for:" then the closet.
+  const pick = `<div class="pc-hand-closet"><span class="pc-hand-closet-ask">${label}:</span>${ppKit.selectBox(`data-pc-hand-closet="${esc(sheet.id)}" ${off}`, options, label)}</div>`;
   const note = tied
     ? `G01 lists its enclosures under ${tied.name}, and the riser shows its gear in ${tied.name}'s box.`
     : "G01 lists its enclosures under this page. Pick a closet to show its gear on the riser too.";

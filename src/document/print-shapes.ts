@@ -5,7 +5,7 @@ import { textBackgroundOf } from "./text-background.ts";
 import { HALO_COLOR } from "./halo.ts";
 import { PLAN_CASING_IN, planNeedsCasing } from "./underlay-display.ts";
 import { viewportBoxInches, type Sheet } from "./sheet.ts";
-import type { PathPointIn, PathSegmentIn, PdfPageBuilder } from "./pdf-write.ts";
+import { n, pageToPdf, pdfEscape, type PathPointIn, type PathSegmentIn, type PdfPageBuilder } from "./pdf-write.ts";
 import { arcSegments, shapePrintPaths, type PrintPath } from "./print-shape-geometry.ts";
 import { drawDimensions } from "./print-dimensions.ts";
 import { paintOsmCredit, paintShapeFill } from "./print-fill.ts";
@@ -149,7 +149,17 @@ function paintLiftedText(page: PdfPageBuilder, shape: Shape, geom: Extract<Shape
   const lineIn = (SHAPE_TEXT_LINE_IN * sizePt) / SHAPE_TEXT_PT;
   const sizeIn = sizePt / 72;
   const font = geom.face === "bold" ? ("F2" as const) : geom.face === "narrow" ? ("ArialNarrow" as const) : ("F1" as const);
-  page.textIn({ xIn: x + SHAPE_TEXT_PAD_X_IN, yIn: y + SHAPE_TEXT_PAD_Y_IN + (lineIn - sizeIn) / 2 + sizeIn * 0.8, text: geom.text, sizePt, font, color: shape.stroke.color });
+  const at = { xIn: x + SHAPE_TEXT_PAD_X_IN, yIn: y + SHAPE_TEXT_PAD_Y_IN + (lineIn - sizeIn) / 2 + sizeIn * 0.8 };
+  if (!geom.rotDeg) {
+    page.textIn({ ...at, text: geom.text, sizePt, font, color: shape.stroke.color });
+    return;
+  }
+  // Turned about its first letter's baseline: clockwise on the page is clockwise on paper, so the PDF (y up) turns the other way.
+  const r = (geom.rotDeg * Math.PI) / 180;
+  const p = pageToPdf(at.xIn, at.yIn);
+  page.save().fillRgb(shape.stroke.color);
+  page.raw([`${n(Math.cos(r))} ${n(-Math.sin(r))} ${n(Math.sin(r))} ${n(Math.cos(r))} ${n(p.x)} ${n(p.y)} cm`, "BT", `/${font} ${n(sizePt)} Tf`, `${font === "ArialNarrow" ? 82 : 100} Tz`, "0 0 Td", `(${pdfEscape(geom.text)}) Tj`, "ET"].join("\n"));
+  page.restore();
 }
 
 /** The HTML text box on top of the stroke: its paper fill, then the wrapped words, cut at the box. */

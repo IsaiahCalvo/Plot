@@ -34,6 +34,12 @@ export function markBounds(mark: PageMark): Bounds {
       const h = mark.sizePt / 72;
       // Helvetica's average advance is about half the size; close enough to place words inside a box.
       const w = mark.text.length * h * (mark.face === "narrow" ? 0.41 : 0.5);
+      if (mark.rot) {
+        const r = (mark.rot * Math.PI) / 180;
+        const ex = mark.x + w * Math.cos(r);
+        const ey = mark.y + w * Math.sin(r);
+        return { x0: Math.min(mark.x, ex) - h * 0.5, y0: Math.min(mark.y, ey) - h * 0.5, x1: Math.max(mark.x, ex) + h * 0.5, y1: Math.max(mark.y, ey) + h * 0.5 };
+      }
       return { x0: mark.x, y0: mark.y - h * 0.8, x1: mark.x + w, y1: mark.y + h * 0.2 };
     }
   }

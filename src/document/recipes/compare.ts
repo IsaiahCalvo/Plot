@@ -102,13 +102,34 @@ export function riserChanges(document: PlotDocument, sheet: Sheet): PageChange[]
 /**
  * Compare on any page with a mark form (page-marks.ts): the marks Plot
  * prints now and does not in the locked drawing (new), and the marks the
- * locked drawing prints that Plot no longer does (gone). Marks compare by what
- * they print, not by the item they group under.
+ * locked drawing prints that Plot no longer does (gone): words and boxes, as
+ * the desk clouds and strikes them. Marks compare by what they print, not by
+ * the item they group under.
  */
 export type MarkDiff = { readonly added: readonly PageMark[]; readonly gone: readonly PageMark[] };
 
 const r3 = (_key: string, value: unknown) => (typeof value === "number" ? Math.round(value * 1000) / 1000 : value);
-const printed = (mark: PageMark) => JSON.stringify({ ...mark, item: undefined }, r3);
+/**
+ * What a mark prints, as a key. Words key by what they say and the line they
+ * sit on, not how far along it: a table column that widens slides the words
+ * after it, and that is not a change he needs clouded.
+ */
+const printed = (mark: PageMark) => JSON.stringify(mark.k === "text" ? { ...mark, x: undefined, item: undefined, y: Math.round(mark.y * 50) } : { ...mark, item: undefined }, r3);
+
+/**
+ * Changes worth a cloud or a strike: words, and closed boxes (a panel, a rack
+ * row). A table's frame or rule that grew with its column is not one: it holds
+ * no item of its own (page-mark-groups.ts files it under the column's lines).
+ */
+const telling = (mark: PageMark) =>
+  mark.k === "text" ? mark.text.trim() !== "" : !mark.item.endsWith(":lines") && (mark.k === "rect" || mark.k === "ellipse" || ((mark.k === "poly" || mark.k === "curve") && mark.closed));
+
+/** A box at the same corner in both drawings only changed size (a header row that widened): not a change to cloud. */
+function resized(a: readonly PageMark[], b: readonly PageMark[]): (mark: PageMark) => boolean {
+  const corner = (m: PageMark) => (m.k === "rect" ? `${Math.round(m.x * 100)}|${Math.round(m.y * 100)}` : "");
+  const other = new Set(b.map(corner).filter(Boolean));
+  return (mark) => mark.k !== "rect" || !other.has(corner(mark));
+}
 
 function markMissing(a: readonly PageMark[], b: readonly PageMark[]): PageMark[] {
   const left = new Map<string, number>();
@@ -127,7 +148,9 @@ export function markDiff(document: PlotDocument, sheet: Sheet): MarkDiff {
   if (!isLocked(sheet) || !hasMarks(sheet)) return { added: [], gone: [] };
   const locked = pageMarks(document, sheet);
   const live = pageMarks(document, livePage(sheet));
-  return { added: markMissing(live, locked), gone: markMissing(locked, live) };
+  const added = markMissing(live, locked).filter(telling);
+  const gone = markMissing(locked, live).filter(telling);
+  return { added: added.filter(resized(added, gone)), gone: gone.filter(resized(gone, added)) };
 }
 
 function clouds(kind: PageChange["kind"], marks: readonly PageMark[]): PageChange[] {

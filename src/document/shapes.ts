@@ -155,6 +155,8 @@ export type TextGeom = {
    * halo. Absent: bold, centered when it has a size, as every Text box.
    */
   readonly face?: TextFace;
+  /** With `face`: the words turned this many degrees clockwise about their first letter's baseline (a label up a wire). */
+  readonly rotDeg?: number;
 };
 
 export type TextFace = "regular" | "bold" | "narrow";
@@ -1300,7 +1302,8 @@ function parseGeom(value: unknown): ShapeGeom {
     // Words lifted off a page (Detach) keep the page's own small sizes, down to 3 pt.
     const sizePt = typeof value.sizePt === "number" && Number.isFinite(value.sizePt) && value.sizePt >= 3 && value.sizePt <= 36 ? { sizePt: value.sizePt } : {};
     const face = TEXT_FACES.includes(value.face as TextFace) ? { face: value.face as TextFace } : {};
-    return fitTextGeom<TextGeom>({ kind: "text", origin, widthIn, heightIn, text, ...keep, ...sizePt, ...face });
+    const rot = face.face && typeof value.rotDeg === "number" && Number.isFinite(value.rotDeg) && value.rotDeg !== 0 ? { rotDeg: value.rotDeg } : {};
+    return fitTextGeom<TextGeom>({ kind: "text", origin, widthIn, heightIn, text, ...keep, ...sizePt, ...face, ...rot });
   }
   if (value.kind === "dimension") {
     return parseDimensionGeom(value);
