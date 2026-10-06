@@ -1,0 +1,100 @@
+import type { PlotAction } from "../document/model.ts";
+import { hasNoteRefs, resolveNoteText, type NoteRefHost } from "../document/note-refs.ts";
+import type { Sheet } from "../document/sheet.ts";
+import { currentDocument, repaintApp, showStatus } from "../shell/contracts.ts";
+import { panelAction } from "../shell/selection-panel.ts";
+import { libraryNotes, loadNotesLibrary, onNotesLibraryChange, removeNoteFromLibrary, saveNoteToLibrary } from "./notes-library-client.ts";
+
+/**
+ * The Notes pane's two slice 15 pieces: under a note with a live reference,
+ * what it prints (or why it can't find its page); and the EDC notes library,
+ * to drop a standard note on this Sheet by name or save one for every job.
+ */
+
+const esc = (value: string): string => value.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll('"', "&quot;");
+
+/** "Prints: See C01 for ..." under a note with a reference; a warning when one finds nothing. */
+export function notePrintsHtml(host: NoteRefHost | undefined, text: string): string {
+  if (!host || !hasNoteRefs(text)) return "";
+  const { text: shown, bad } = resolveNoteText(host, text);
+  const warn = bad.length > 0 ? `<p class="nl-prints is-warn" role="status">${esc(bad.join(", "))} finds no Sheet in this set. It prints plain words.</p>` : "";
+  return `<p class="nl-prints"><span class="nl-prints-label">Prints:</span> ${esc(shown)}</p>${warn}`;
+}
+
+/** The library block under the list: pick a note and Add, or save the picked note by name. */
+export function notesLibraryHtml(sheet: Sheet, pickedNoteId: string | null): string {
+  const frame = sheet.notes;
+  if (!frame) return "";
+  const notes = libraryNotes();
+  const options = notes.map((note) => `<option value="${esc(note.name)}" title="${esc(note.text)}">${esc(note.name)}${note.mine ? " (yours)" : ""}</option>`).join("");
+  const picked = frame.notes.find((note) => note.id === pickedNoteId);
+  const save = picked?.text.trim()
+    ? `<div class="nl-lib-row"><label class="pp-input nl-lib-name"><input type="text" data-nl-lib-name spellcheck="false" autocomplete="off" maxlength="60" placeholder="Name, like Field verify" aria-label="Name for note ${picked.number} in the library" /></label><button type="button" class="p-btn" data-nl-lib-save="${esc(picked.id)}">Save note ${picked.number}</button></div>`
+    : `<p class="nl-hint">Pick a note to save it to the library.</p>`;
+  return `
+    <div class="nl-lib" data-notes-library data-sheet-id="${esc(sheet.id)}">
+      <p class="nl-lib-head">EDC notes library</p>
+      <div class="nl-lib-row"><span class="pp-select nl-lib-pick"><select data-nl-lib-pick aria-label="A note from the EDC library">${options}</select><svg class="pp-caret" viewBox="0 0 12 12" aria-hidden="true"><path d="m3 4.5 3 3 3-3"/></svg></span><button type="button" class="p-btn" data-nl-lib-add>Add</button><button type="button" class="p-btn" data-nl-lib-remove title="Remove the picked note from your library">Remove</button></div>
+      ${save}
+      <p class="nl-hint">Type {sheet:riser} in a note and it prints the riser's Sheet number, even after the Sheets renumber. {sheet:legend}, {sheet:typical:A1}, {sheet:wall:MDF} and {sheets:L} work too.</p>
+    </div>`;
+}
+
+/** The steps that put a library note on a Sheet: into its lone empty note, else after the last. */
+export function libraryNoteSteps(sheet: Sheet, text: string): PlotAction[] {
+  const frame = sheet.notes;
+  if (!frame) return [{ type: "addNotes", sheetId: sheet.id }, { type: "addNoteItem", sheetId: sheet.id, text }];
+  const lone = frame.notes.length === 1 && !frame.notes[0]!.text.trim() ? frame.notes[0]! : null;
+  return lone ? [{ type: "editNote", sheetId: sheet.id, noteId: lone.id, text }] : [{ type: "addNoteItem", sheetId: sheet.id, text }];
+}
+
+async function onClick(event: MouseEvent): Promise<void> {
+  const target = event.target instanceof Element ? event.target : null;
+  const box = target?.closest<HTMLElement>("[data-notes-library]");
+  if (!box || !target) return;
+  const say = (message: string, kind: "ok" | "error" = "ok"): void => showStatus.peek()?.(message, kind);
+  const pick = box.querySelector<HTMLSelectElement>("[data-nl-lib-pick]")?.value ?? "";
+  if (target.closest("[data-nl-lib-add]")) {
+    const doc = currentDocument.peek()?.();
+    const sheet = doc?.sections.flatMap((section) => section.sheets).find((item) => item.id === box.dataset.sheetId);
+    const note = libraryNotes().find((item) => item.name === pick);
+    if (!sheet || !note) return say("Pick a note from the library first", "error");
+    const [step] = libraryNoteSteps(sheet, note.text);
+    if (step) panelAction.peek()?.(step, `Added ${note.name}`);
+    return;
+  }
+  const saveButton = target.closest<HTMLElement>("[data-nl-lib-save]");
+  if (saveButton) {
+    const doc = currentDocument.peek()?.();
+    const sheet = doc?.sections.flatMap((section) => section.sheets).find((item) => item.id === box.dataset.sheetId);
+    const note = sheet?.notes?.notes.find((item) => item.id === saveButton.dataset.nlLibSave);
+    const name = box.querySelector<HTMLInputElement>("[data-nl-lib-name]")?.value ?? "";
+    if (!note) return;
+    try {
+      await saveNoteToLibrary(name, note.text);
+      say(`Saved "${name.trim()}" to the EDC notes library`);
+    } catch (error) {
+      say(error instanceof Error ? error.message : "Plot can't save the notes library", "error");
+    }
+    return;
+  }
+  if (target.closest("[data-nl-lib-remove]")) {
+    try {
+      await removeNoteFromLibrary(pick);
+      say(`Removed "${pick}" from your library`);
+    } catch (error) {
+      say(error instanceof Error ? error.message : "Plot can't save the notes library", "error");
+    }
+  }
+}
+
+let installed = false;
+
+/** Once, from main.ts: load the library and listen for the pane's buttons. */
+export function installNotesLibraryPane(): void {
+  if (installed || typeof document === "undefined") return;
+  installed = true;
+  void loadNotesLibrary();
+  onNotesLibraryChange(() => repaintApp.peek()?.());
+  document.addEventListener("click", (event) => void onClick(event));
+}

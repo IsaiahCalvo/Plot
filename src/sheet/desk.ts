@@ -76,6 +76,7 @@ import {
   type DeskTool,
 } from "./draw-ui.ts";
 import { bindNotesFrame, notesHint, renderMarkerLayerHtml, renderNotesFrameHtml } from "./notes.ts";
+import { noteText } from "../document/note-refs.ts";
 import { bindSheetTable, renderSheetTableHtml } from "./sheet-table-view.ts";
 import { bindSheetViews, paintSheetViewCrops, renderSheetViewsHtml } from "./sheet-view-ui.ts";
 import { passivePlanHtml, renderEnlargedPlansHtml, stillDeviceLayerHtml } from "./enlarged-plan-ui.ts";
@@ -510,6 +511,7 @@ export function renderPaperHtml(input: DeskRenderInput, sheet: Sheet, opts: { li
                     pxPerIn: PX_PER_IN,
                     pendingMarker,
                     hidden: isLayerHidden(sheet.layerStates, sheet.notes.layerId),
+                    words: (text) => noteText(input.document, text),
                   })
                 : ""
             }

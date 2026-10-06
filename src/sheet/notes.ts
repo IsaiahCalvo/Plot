@@ -14,6 +14,8 @@ import {
 import { MIN_NOTES_HEIGHT_IN, MIN_NOTES_WIDTH_IN } from "../document/notes.ts";
 import { viewportBoxInches } from "../document/sheet.ts";
 import { PX_PER_IN } from "./camera.ts";
+import type { NoteRefHost } from "../document/note-refs.ts";
+import { notePrintsHtml, notesLibraryHtml } from "./notes-library-pane.ts";
 
 function escapeAttr(value: string): string {
   return value.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll('"', "&quot;");
@@ -30,6 +32,8 @@ export function renderNotesListHtml(input: {
   pendingMarkerNoteId: string | null;
   pendingMarkerPuff: boolean;
   selectedNoteId?: string | null;
+  /** The job, to show what a note's live references print (note-refs.ts). */
+  refs?: NoteRefHost;
 }): string {
   const frame = input.sheet.notes;
   if (!frame) {
@@ -52,7 +56,7 @@ export function renderNotesListHtml(input: {
           <span class="nl-num num">${note.number}</span>
           <textarea class="nl-text" data-nl-text="${escapeAttr(note.id)}" rows="1" spellcheck="true" placeholder="Type note ${note.number}" aria-label="Note ${note.number}">${escapeAttr(note.text)}</textarea>
           <span class="nl-count num" title="${markers} marker${markers === 1 ? "" : "s"} point here">${markers}</span>
-        </div>`;
+        </div>${notePrintsHtml(input.refs, note.text)}`;
     })
     .join("");
   const pending = input.pendingMarkerNoteId !== null;
@@ -75,6 +79,7 @@ export function renderNotesListHtml(input: {
         <button type="button" class="p-btn" data-nl-delete title="Delete this Sheet's Notes frame and its Markers">Delete Notes frame</button>
       </div>
       ${retarget}
+      ${notesLibraryHtml(input.sheet, pickedId)}
     </div>`;
 }
 
@@ -148,6 +153,8 @@ export function renderNotesFrameHtml(input: {
   pxPerIn: number;
   pendingMarker?: boolean;
   hidden?: boolean;
+  /** A note's words as they print: its live references read now (note-refs.ts). */
+  words?: (text: string) => string;
 }): string {
   if (input.hidden) {
     return "";
@@ -156,13 +163,16 @@ export function renderNotesFrameHtml(input: {
   const items = input.frame.notes
     .map((note) => {
       const selected = note.id === selectedId;
+      // The paper shows what prints ("See C01"); a click in the note shows what he typed ("{sheet:riser}").
+      const shown = input.words ? input.words(note.text) : note.text;
+      const raw = shown === note.text ? "" : ` data-note-raw="${escapeAttr(note.text)}" data-note-shown="${escapeAttr(shown)}" title="Prints: ${escapeAttr(shown)}"`;
       return `
         <li class="notes-item ${selected ? "is-selected" : ""}" data-note-id="${escapeAttr(note.id)}">
           <span class="notes-index">
             <input class="notes-number" data-note-number type="text" inputmode="numeric" value="${note.number}" aria-label="Note number" />
             <span aria-hidden="true">.</span>
           </span>
-          <textarea class="notes-text" data-note-text rows="2" aria-label="Note ${note.number}">${escapeAttr(note.text)}</textarea>
+          <textarea class="notes-text" data-note-text rows="2" aria-label="Note ${note.number}"${raw}>${escapeAttr(shown)}</textarea>
         </li>`;
     })
     .join("");
@@ -272,7 +282,14 @@ export function bindNotesFrame(input: {
       input.onEditNote(noteId, { text: textField.value });
     });
     textField?.addEventListener("focus", () => {
+      // A live reference: edit the words he typed, not the number it prints.
+      const raw = textField.dataset.noteRaw;
+      if (raw !== undefined && textField.value === textField.dataset.noteShown) textField.value = raw;
       input.onSelectNote(noteId);
+    });
+    textField?.addEventListener("blur", () => {
+      const raw = textField.dataset.noteRaw;
+      if (raw !== undefined && textField.value === raw && textField.dataset.noteShown !== undefined) textField.value = textField.dataset.noteShown;
     });
     numberField?.addEventListener("focus", () => {
       input.onSelectNote(noteId);

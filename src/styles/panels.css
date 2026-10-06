@@ -2558,6 +2558,61 @@ button.sc-sync:hover > span {
   gap: var(--sp-15);
 }
 
+/* Under a note with a live reference: what it prints (slice 15). */
+.nl-prints {
+  margin: 0 0 var(--sp-1) 28px;
+  color: var(--ink-muted);
+  font: var(--weight-regular) var(--text-sm) / var(--lh-sm) var(--font-ui);
+  overflow-wrap: anywhere;
+}
+
+.nl-prints-label {
+  color: var(--ink-faint);
+}
+
+.nl-prints.is-warn {
+  color: var(--warn);
+}
+
+/* The EDC notes library: pick and Add, or save the picked note by name. */
+.nl-lib {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-15);
+  margin-top: var(--sp-3);
+  padding-top: var(--sp-2);
+  border-top: 1px solid var(--hairline-mid);
+}
+
+.nl-lib-head {
+  margin: 0;
+  color: var(--ink);
+  font: var(--weight-medium) var(--text-sm) / var(--lh-sm) var(--font-ui);
+}
+
+.nl-lib-row {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-15);
+  min-width: 0;
+}
+
+.nl-lib-row .nl-lib-pick,
+.nl-lib-row .nl-lib-name {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.nl-lib-row .nl-lib-pick select {
+  width: 100%;
+}
+
+.nl-hint {
+  margin: 0;
+  color: var(--ink-faint);
+  font: var(--weight-regular) var(--text-sm) / var(--lh-sm) var(--font-ui);
+}
+
 /* Panel lists carry Rayon's 10 px panel inset themselves, so a host pane can
    mount them with no padding of its own. */
 .layer-list,
