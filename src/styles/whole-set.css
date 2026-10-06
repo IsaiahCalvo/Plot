@@ -91,7 +91,7 @@
   left: 0;
   top: 0;
   pointer-events: auto;
-  padding: 0 0 4px;
+  padding: 0 0 3px;
   border: 0;
   background: none;
   color: var(--ink-muted);
@@ -100,6 +100,19 @@
   overflow: hidden;
   text-overflow: ellipsis;
   cursor: pointer;
+}
+
+/* The grid's Section name, beside the first page of its row: small, gray, never in the way. */
+.ws-section {
+  position: absolute;
+  left: 0;
+  top: 0;
+  pointer-events: none;
+  color: var(--ink-muted);
+  font-weight: var(--weight-medium);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 /* Too little room above: a chip on the page's corner. */

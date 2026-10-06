@@ -528,7 +528,9 @@ button:disabled,
   gap: var(--sp-05);
   flex: 0 0 auto;
   height: 40px;
-  padding: var(--sp-15) var(--sp-2);
+  /* 4 px at the ends, not 8 (UI audit 6): the panel's 263 px strip then shows
+     a whole "3/64" = 1'-0"" beside undo, redo, snap and the zoom. */
+  padding: var(--sp-15) var(--sp-1);
   border-top: var(--bd-hairline);
 }
 
@@ -601,7 +603,7 @@ button:disabled,
 }
 
 #app .scale-btn {
-  padding: 0 var(--sp-05) 0 var(--sp-1);
+  padding: 0 var(--sp-05);
   font-weight: var(--weight-medium);
 }
 
@@ -1336,6 +1338,22 @@ label.dock-btn {
   color: var(--ink);
 }
 
+/* The Views button closes the card, after a hairline (UI audit 6). */
+.tab-views-sep {
+  flex: none;
+  width: 1px;
+  height: 16px;
+  margin: 0 var(--sp-05);
+  background: var(--hairline);
+}
+
+#app .tab-views.icon-btn {
+  flex: none;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+}
+
 /* The list shows once the tabs do not all fit. */
 #app .sheet-tab-rail.is-overflow .tab-all {
   display: inline-flex;
@@ -1397,6 +1415,19 @@ label.dock-btn {
   text-decoration: underline dashed;
   text-decoration-color: var(--ink-faint);
   text-underline-offset: 3px;
+}
+
+/* A locked page (slice 13): a small lock after its number; amber when the
+   job has changed since, so "Out of date" reads from the tab strip. */
+#app .sheet-tab .tab-lock {
+  display: inline-flex;
+  margin-left: 2px;
+  color: var(--ink-faint);
+  vertical-align: -1px;
+}
+
+#app .sheet-tab .tab-lock.is-stale {
+  color: var(--warn, #b45309);
 }
 
 #app .tab-add {

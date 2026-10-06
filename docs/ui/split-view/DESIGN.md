@@ -72,6 +72,13 @@ So the split keeps **one working desk and draws the other panes as live views of
 - **One press does it.** A drag that starts on a Device in a view pane makes the pane the desk and drags the Device in the same press: the desk lands at exactly the pane's view, enters Viewport mode on the plan under the press (as a double-click does), and the press goes on there. With a tool armed (a draw tool, a Device being placed), a press in a view pane moves the desk there and starts drawing at that point. A press on empty paper with Select still pans the pane, and a click still just moves the desk. `src/shell/press-handoff.ts`, shared with the whole set.
 - **Tables are live and editable in place.** A table pane mounts its own Jspreadsheet CE grid (`mountPaneGrid` in `schedule-grid.ts`): same columns, keys, sort, paste and Plot actions as the schedule strip, one undo step per edit, Ctrl+Z from the grid walks Plot's one timeline. It never needs to become the active pane.
 
+- **The dock fits the active pane.** The tool dock is as wide as the active pane at most. When the pane is narrower than the dock, each group folds to its lead tool and its caret menu (Rayon's fold, `dock-fit.ts`); narrower still, the folded groups wrap onto a second row. It is never cut off and never scrolls sideways.
+- **Pasting new rows works in a pane.** A block pasted into a table pane with rows past the last Device (with a Tag header) adds them as the schedule strip does: new Devices go to Unplaced, a clash opens the same Keep mine or Take Excel dialog, one undo step. The paste leaves the strip as it was.
+
+## Zoom plans together
+
+Bluebeam's Sync, as a choice in the view menu (and the command "Zoom plans together"): when it is on, zooming or panning one plan pane moves every other plan pane of the same scale and paper size to the same spot at the same zoom, the desk included. Plans of another scale, and Sheets that are not plans (risers, schedules, the cover), keep their own zoom. The paper point at the middle of each pane is what lines up, so panes of different sizes still match. It is kept in this browser (`plot.split.sync.v1`), off until you turn it on. While the desk is in Viewport mode its sheet camera is frozen (two cameras), so it neither leads nor follows.
+
 ## Shared selection
 
 The selection stays the model's one `PlotSelection` (`document.selection`), so there is nothing to keep in step:

@@ -69,6 +69,7 @@ import {
   type PrintScope,
 } from "./document/model.ts";
 import { inspectIssuePdf, issuedPdfName, renderIssuePdf, sheetsForIssue as issuedSheetsInScope } from "./document/print.ts";
+import { canLock, isLocked, withLockedCopies } from "./document/recipes/page-state.ts";
 import { sheetCountOnPaper } from "./document/print-paper.ts";
 import { loadVendorArt, vendorArtReady } from "./shell/vendor-art-boot.ts";
 import { artReady, loadArt } from "./document/typical-gen/art.ts";
@@ -1865,16 +1866,23 @@ async function confirmPrint(): Promise<void> {
     }
     // The paper says what the Schedule shows: a blank Location prints the room
     // the plan names, not the Sheet number (round 7 review).
-    const printed = withRoomsFilled(state.document, await roomsForBlankLocations(state.document).catch(() => []));
+    const rooms = await roomsForBlankLocations(state.document).catch(() => []);
+    // A locked page's copy of the job fills its blank Locations the same way (slice 13).
+    const printed = withLockedCopies(withRoomsFilled(state.document, rooms), (copy) => withRoomsFilled(copy, rooms));
     await Promise.all([vendorArtReady(), loadArt()]);
     const bytes = await renderIssuePdf(printed, scope);
     const inspection = inspectIssuePdf(bytes);
     const revision = prompt.record ? (prompt.revNumber ?? "").trim() || null : null;
     const fileName = issuedPdfName(state.openPath ? fileNameFromRelativePath(state.openPath) : state.document.project.name, revision);
     downloadBytes(bytes, fileName, "application/pdf");
+    // "Lock the pages that went out" (slice 13): each keeps the drawing that just printed.
+    if (prompt.lockOut) {
+      const out = issuedSheetsInScope(state.document, scope).filter((sheet) => canLock(sheet) && !isLocked(sheet)).map((sheet) => sheet.id);
+      if (out.length > 0) state.document = applyTracked({ document: state.document, action: { type: "lockPages", sheetIds: out, ...(revision ? { revision } : {}) } });
+    }
     // The recorded issue is part of the job: save it with the PLT now, so a
     // refresh or a reopen still shows its Drawing List column.
-    if (state.openPath && prompt.record) {
+    if (state.openPath && (prompt.record || prompt.lockOut)) {
       await persistOpen("Saved the issue");
     }
     if (state.openPath) {
@@ -2711,12 +2719,22 @@ async function importScheduleXlsx(file: File): Promise<void> {
   render();
 }
 
+/**
+ * Rows pasted in a table pane apply as the strip's do, but the Excel apply opens
+ * its table in the strip: a pane's paste leaves the strip as it was.
+ */
+function keepStripAsItWas(table: OpenScheduleKind | undefined, wasView: OpenScheduleKind | null): void {
+  if (!table || !state.document || wasView === table || state.document.scheduleView === wasView) return;
+  state.document = { ...state.document, scheduleView: wasView };
+}
+
 /** A table read off the model's rows from Excel, waiting on the clash dialog. */
 let pendingTableRows: readonly (readonly string[])[] | null = null;
 
 /** Import into the Cable, Access or another table read off the model: by key, Survey's rules, one undo step. */
-async function applyTableRows(rows: readonly (readonly string[])[], resolutions?: readonly TableClashResolution[]): Promise<void> {
-  const kind = currentScheduleKind();
+async function applyTableRows(rows: readonly (readonly string[])[], resolutions?: readonly TableClashResolution[], table?: OpenScheduleKind): Promise<void> {
+  // A table pane names its own table; the strip and a file import use the open one.
+  const kind = table ?? currentScheduleKind();
   if (!state.document || !isReadOnlyScheduleKind(kind) || blocksEdits()) return;
   const planRooms = await planRoomsOf(state.document);
   const outcome = importTableRows({ document: state.document, id: kind, rows, planRooms, history, ...(resolutions ? { resolutions } : {}) });
@@ -2728,7 +2746,9 @@ async function applyTableRows(rows: readonly (readonly string[])[], resolutions?
   }
   pendingTableRows = null;
   state.clashPrompt = null;
+  const wasView = state.document.scheduleView;
   state.document = outcome.document;
+  keepStripAsItWas(table, wasView);
   await persistOpen("Saved Schedule");
   setStatus(outcome.message, outcome.missed ? "error" : "ok");
 }
@@ -2783,11 +2803,14 @@ async function applyScheduleRows(
   rows: readonly ScheduleExcelRow[],
   resolutions?: readonly ScheduleClashResolution[],
   blocks?: Readonly<Record<string, string>>,
+  table?: OpenScheduleKind,
 ): Promise<void> {
-  const kind = currentScheduleKind();
+  // A table pane names its own table; the strip and a file import use the open one.
+  const kind = table ?? currentScheduleKind();
   if (!state.document || !kind || !isScheduleKind(kind)) {
     return;
   }
+  const wasView = state.document.scheduleView;
   const before = state.document.devices.map((device) => ({
     id: device.id,
     placement: device.placement,
@@ -2799,6 +2822,7 @@ async function applyScheduleRows(
       document: state.document,
       action: { type: "applyScheduleExcel", kind, rows, resolutions, blocks, rooms },
     });
+    keepStripAsItWas(table, wasView);
     state.clashPrompt = null;
     state.pendingScheduleRows = null;
     state.pendingPatchingRows = null;
@@ -2810,7 +2834,7 @@ async function applyScheduleRows(
       throw new Error("Excel must not place or move a Device on the plan");
     }
     await persistOpen("Saved Schedule");
-    reviewImport(kind, report, (picked) => void applyScheduleRows(rows.filter((row) => picked[row.tag.trim()]), undefined, picked).then(render, render));
+    reviewImport(kind, report, (picked) => void applyScheduleRows(rows.filter((row) => picked[row.tag.trim()]), undefined, picked, kind).then(render, render));
   } catch (error) {
     if (error instanceof ScheduleClashError) {
       state.pendingScheduleRows = rows;
@@ -3004,9 +3028,11 @@ async function applyClashChoices(): Promise<void> {
     render();
     return;
   }
+  // The table the clash came from, which may sit in a pane rather than the strip.
+  const table = state.clashPrompt.kind;
   try {
     if (isReadOnlyScheduleKind(state.clashPrompt.kind) && pendingTableRows) {
-      await applyTableRows(pendingTableRows, resolutions);
+      await applyTableRows(pendingTableRows, resolutions, table);
     } else if (state.clashPrompt.kind === "patching" && state.pendingPatchingRows) {
       await applyPatchingRows(
         state.pendingPatchingRows,
@@ -3020,6 +3046,8 @@ async function applyClashChoices(): Promise<void> {
       await applyScheduleRows(
         state.pendingScheduleRows,
         resolutions as ScheduleClashResolution[],
+        undefined,
+        table,
       );
     }
   } catch {
@@ -3089,30 +3117,12 @@ const scheduleGridHandlers: GridHandlers = {
 const paneGridHandlers: GridHandlers = {
   ...scheduleGridHandlers,
   onEdits: (kind, edits) => commitGridCells(kind, edits),
-  onPaste: (kind, plan) => {
-    if (state.document?.scheduleView === kind) {
-      void applyGridPaste(kind, plan);
-      return;
-    }
-    if (!state.document) return;
-    try {
-      const actions = pasteGridActions(gridViewOf(state.document, kind), plan);
-      if (actions.length > 0) {
-        state.document = commitGridEdits({ document: state.document, actions, history });
-        void persistOpen(kind === "patching" ? "Saved Patching Schedule" : "Saved Schedule");
-      }
-      if (plan.patchingRows.length > 0 || plan.scheduleRows.length > 0) {
-        setStatus("Plot pasted the cells. To add new rows, paste them in the schedule strip.", "error");
-      }
-    } catch (error) {
-      setStatus(error instanceof Error ? error.message : "Plot can't paste those cells", "error");
-    }
-    render();
-  },
+  // A table pane pastes as the strip does: new rows past the last Device included (views polish).
+  onPaste: (kind, plan) => void applyGridPaste(kind, plan),
 };
 
 async function applyGridPaste(kind: OpenScheduleKind, plan: GridPastePlan): Promise<void> {
-  if (!state.document || state.document.scheduleView !== kind) {
+  if (!state.document) {
     return;
   }
   try {
@@ -3123,12 +3133,14 @@ async function applyGridPaste(kind: OpenScheduleKind, plan: GridPastePlan): Prom
       void persistOpen(kind === "patching" ? "Saved Patching Schedule" : "Saved Schedule");
     }
     if (plan.tableRows) {
-      await applyTableRows(plan.tableRows);
+      await applyTableRows(plan.tableRows, undefined, kind);
     } else if (kind === "patching" && plan.patchingRows.length > 0) {
       await applyPatchingRows(plan.patchingRows);
     } else if (kind !== "patching" && plan.scheduleRows.length > 0) {
-      await applyScheduleRows(plan.scheduleRows);
+      await applyScheduleRows(plan.scheduleRows, undefined, undefined, kind);
     }
+    // A custom table says what the paste did: "Pasted 300 rows. The first row named the 5 columns."
+    if (plan.said) setStatus(plan.said, plan.actions?.length ? "ok" : "error");
     const words = pastedWords(plan);
     // Like the left-out rows below, a toast: a paste that did not all land is worth a look.
     if (words) setStatus(words, "error");

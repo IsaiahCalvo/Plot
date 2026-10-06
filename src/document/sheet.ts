@@ -11,6 +11,7 @@ import { SHEET, sheetIn, sheetXIn, sheetYIn } from "./paper-tokens.ts";
 import { scaleLabelOnPaper, scaleOfLabel } from "./scale.ts";
 import { STRIP_HEIGHT_IN, STRIP_RIGHT_IN } from "../sheet/title-block-layout.ts";
 import type { Underlay } from "./underlay.ts";
+import type { CustomPage, CustomTable } from "./tables/custom.ts";
 
 export const AUTHORED_SHEET_KINDS = [
   "cover",
@@ -109,6 +110,11 @@ export type Sheet = {
    */
   readonly generated?: GeneratedMark;
   /**
+   * A plain Sheet that was a page Plot drew, detached (slice 13): what it showed.
+   * The recipe leaves that page to it and does not draw it again beside it.
+   */
+  readonly detachedFrom?: GeneratedMark;
+  /**
    * The frame from before the 11x17 sizes (0.28 in margins), kept on an old
    * job's Sheet whose plan is bigger than the new frame, so nothing is cut or
    * shrunk (old-frame.ts, 2026-10-04). Absent: Schneider's frame.
@@ -121,6 +127,13 @@ export type Sheet = {
    * so every PLT from before opens with every Sheet in.
    */
   readonly inSet?: false;
+  /**
+   * A table he makes himself, printed in the schedule style (BUILD-PLAN slice
+   * 17, tables/custom.ts). Absent on every other Sheet, so old PLTs read unchanged.
+   */
+  readonly customTable?: CustomTable;
+  /** The second page and on of a long custom table: which table, which page. */
+  readonly customPage?: CustomPage;
 };
 
 export const TITLE_BLOCK_TEXT_FIELDS = [

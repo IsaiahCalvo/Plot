@@ -256,8 +256,8 @@ import {
 import { withDetailSheets } from "./detail-sheets.ts";
 import { applyFrontAction, FrontActionError, isFrontAction, type FrontAction } from "./front-actions.ts";
 import { parseFrontMatter, parseSetIssues, type FrontMatter, type SetIssue } from "./front-matter.ts";
-import { applyClosetSettingAction, isClosetSettingAction, parseClosetSettings, type ClosetSettingAction } from "./wall-fields/actions.ts";
-import type { ClosetSetting } from "./wall-fields/closets.ts";
+import { applyClosetSettingAction, isClosetSettingAction, type ClosetSettingAction } from "./wall-fields/actions.ts";
+import { closetChoicesFromOld } from "./wall-fields/closet-choices.ts";
 import { applyMountingHeightAction, isMountingHeightAction, parseMountingHeights, type MountingHeightAction } from "./mounting-heights-actions.ts";
 import { MountingHeightError, type JobHeights } from "./mounting-heights.ts";
 import { withWallFieldSheets } from "./wall-fields/sheets.ts";
@@ -266,10 +266,12 @@ import { applyOverrideAction, isOverrideAction, OverrideError, parseOverrides, t
 import { applyPanelHandAction, isPanelHandAction, PanelHandError, type PanelHandAction } from "./panel-layout/hand-actions.ts";
 import type { RiserData } from "./closets.ts";
 import { parseRiserData } from "./closet-parse.ts";
-import { syncContentsToSetting, syncSettingToContents } from "./closet-network.ts";
+import { syncContentsAfterReset, syncContentsToSetting, syncSettingToContents } from "./closet-network.ts";
 import { isRiserSheet, withRiserSheets } from "./riser/riser-sheets.ts";
 import { keepHandWork } from "./generated-keep.ts";
-import { parseGenerated } from "./recipes/generated.ts";
+import { parseDetachedFrom, parseGenerated } from "./recipes/generated.ts";
+import { applyDetach, isDetachAction, type DetachAction } from "./recipes/detach.ts";
+import { applyPageStateAction, isPageStateAction, PageStateError, pruneSources, type LockedSources, type PageStateAction } from "./recipes/page-state.ts";
 import { numberSections } from "./recipes/reconcile.ts";
 import { stampPageKeys } from "./recipes/stamp.ts";
 import { openSchedules, scheduleInSetOn, tableViewOn } from "./schedule-actions.ts";
@@ -278,6 +280,9 @@ import { followAnchors } from "./recipes/anchors.ts";
 import { isSetScheduleKind, type SetScheduleKind } from "./set-schedules/index.ts";
 import { markTableCopiedOn } from "./tables/excel.ts";
 import { isSetScheduleSheet, setSchedulesOnSheets, withSetScheduleSheets } from "./set-schedules/sheets.ts";
+import { customSheetFields, customTableOf, isCustomKind, customIdOf } from "./tables/custom.ts";
+import { applyCustomTableAction, CustomTableError, isCustomTableAction, type CustomTableAction } from "./tables/custom-actions.ts";
+import { withCustomPages } from "./tables/custom-pages.ts";
 
 export const PLOT_KIND = "plot.plt" as const;
 export const PLOT_VERSION = 1 as const;
@@ -469,8 +474,6 @@ export type PlotDocument = {
   readonly front?: FrontMatter;
   /** The set's issues, oldest first: the Drawing List's X columns. Missing reads as none. */
   readonly issues?: readonly SetIssue[];
-  /** The wall fields' per-closet settings (wall-fields/closets.ts), keyed by closet id or room key. Absent: every closet on the defaults. */
-  readonly closetSettings?: readonly ClosetSetting[];
   /** The riser's own data: the main Closet, backbones, hidden systems (closets.ts). The Closets themselves are model-linking's. */
   readonly riser?: RiserData;
   /** The job's own mounting heights by part kind (mounting-heights.ts). Absent: every part on its default. */
@@ -481,6 +484,8 @@ export type PlotDocument = {
   readonly tableViews?: TableViews;
   /** His hand changes to the pages Plot draws, keyed `<recipe>/<item>/<prop>` (overrides.ts). Absent: none. */
   readonly overrides?: Overrides;
+  /** Slice 13: the job as it stood when pages were locked, by lock id (recipes/page-state.ts). Absent: no page is locked. */
+  readonly lockedSources?: LockedSources;
 };
 
 /** The Project's Device symbol size in paper inches. */
@@ -495,6 +500,8 @@ export function projectTagPt(document: Pick<PlotDocument, "tagSizePt">): number 
 
 export type PlotAction =
   | LinkAction
+  /** His own tables (tables/custom-actions.ts, slice 17). */
+  | CustomTableAction
   | { readonly type: "renameProject"; readonly name: string }
   | { readonly type: "setSymbolStyle"; readonly symbolSizeIn?: number; readonly tagSizePt?: number; readonly blackSymbols?: boolean; readonly lineSymbols?: boolean }
   | { readonly type: "setPrintPaper"; readonly paper: "archD" | "ansiB" }
@@ -693,6 +700,8 @@ export type PlotAction =
   | ManageAction
   | ClosetAction
   | OverrideAction
+  | PageStateAction
+  | DetachAction
   | PanelHandAction;
 
 export class PlotDocumentError extends Error {
@@ -1727,10 +1736,22 @@ export function applyAction(input: { document: PlotDocument; action: PlotAction;
   const core = withTagCounters(input.document.tagCounters, () => applyActionCore(input));
   const mode = holdModeFor(input.action);
   const held = mode && core !== input.document ? holdTouched(input.document, core, mode.sheetId, mode.mode) : core;
-  const synced = closetSpotsStep(input.document, pathwaysInStep(input.document, risersInStep(input.document, wallsInStep(input.document, detailsInStep(input.document, setSchedulesInStep(input.document, runsInStep(input.document, linksInStep(input.document, countersInStep(input.document, patchingInStep(input.document, relinkDimensions(input.document, followWalls(input.document, held))))))))))));
+  const synced = customPagesInStep(input.document, closetSpotsStep(input.document, pathwaysInStep(input.document, risersInStep(input.document, wallsInStep(input.document, detailsInStep(input.document, setSchedulesInStep(input.document, runsInStep(input.document, linksInStep(input.document, countersInStep(input.document, patchingInStep(input.document, relinkDimensions(input.document, followWalls(input.document, held)))))))))))));
   const kept = keptInStep(input.document, numberedInStep(input.document, synced), input.action);
   // Shapes on a riser or detail page follow the closet or Typical they were drawn over (recipes/anchors.ts).
   return input.action.type === "moveSheet" || input.action.type === "renumberSheets" ? kept : followAnchors(input.document, kept);
+}
+
+/**
+ * A custom table's later pages follow its rows, its print columns and its
+ * Sheet (tables/custom-pages.ts); an open table that is gone closes.
+ */
+function customPagesInStep(before: PlotDocument, after: PlotDocument): PlotDocument {
+  if (after === before || (after.sections === before.sections && after.tableViews === before.tableViews)) return after;
+  const sections = withCustomPages(after);
+  const next = sections === after.sections ? after : { ...after, sections: sections as PlotDocument["sections"] };
+  const open = next.scheduleView;
+  return isCustomKind(open) && !customTableOf(next, customIdOf(open)) ? { ...next, scheduleView: null } : next;
 }
 
 /** Every Section's generated pages follow one numbering rule once all the syncs have run (recipes/reconcile.ts). */
@@ -1789,7 +1810,7 @@ function runsInStep(before: PlotDocument, after: PlotDocument): PlotDocument {
 
 /** Section G lays itself out again when the closets' Devices, cables or settings may have changed (wall-fields/sheets.ts). */
 function wallsInStep(before: PlotDocument, after: PlotDocument): PlotDocument {
-  if (after === before || (after.devices === before.devices && after.typicals === before.typicals && after.sections === before.sections && after.closets === before.closets && after.closetFloorRules === before.closetFloorRules && after.closetSettings === before.closetSettings && after.riser === before.riser && after.cableTypes === before.cableTypes && after.equipment === before.equipment && after.overrides === before.overrides)) return after;
+  if (after === before || (after.devices === before.devices && after.typicals === before.typicals && after.sections === before.sections && after.closets === before.closets && after.closetFloorRules === before.closetFloorRules && after.riser === before.riser && after.cableTypes === before.cableTypes && after.equipment === before.equipment && after.overrides === before.overrides)) return after;
   const sections = withWallFieldSheets(after);
   return sections === after.sections ? after : { ...after, sections: sections as PlotDocument["sections"] };
 }
@@ -1991,8 +2012,10 @@ function applyActionCore(input: {
     }
   }
   if (isClosetSettingAction(action)) {
-    const next = { ...document, closetSettings: applyClosetSettingAction(document.closetSettings, action), project: { ...document.project, updatedAt: nowIso(input.now) } };
-    return action.network ? syncContentsToSetting(next, action.closetKey) : next;
+    // His four closet choices live in the one store (wall-fields/closet-choices.ts).
+    const changed = applyClosetSettingAction(document, action);
+    const synced = action.network ? syncContentsToSetting(changed, action.closetKey, action.network) : changed;
+    return synced === document ? document : { ...synced, project: { ...document.project, updatedAt: nowIso(input.now) } };
   }
   if (isClosetAction(action)) {
     try {
@@ -2002,9 +2025,20 @@ function applyActionCore(input: {
       throw new PlotDocumentError(error instanceof ClosetError ? error.message : "That closet edit could not be made");
     }
   }
+  if (isPageStateAction(action) || isDetachAction(action)) {
+    try {
+      const changed = isDetachAction(action) ? pruneSources(applyDetach(document, action)) : applyPageStateAction(document, action, input.now);
+      return changed === document ? document : { ...changed, project: { ...document.project, updatedAt: nowIso(input.now) } };
+    } catch (error) {
+      throw new PlotDocumentError(error instanceof PageStateError ? error.message : "Plot can't lock that page");
+    }
+  }
   if (isOverrideAction(action)) {
     try {
-      return { ...applyOverrideAction(document, action), project: { ...document.project, updatedAt: nowIso(input.now) } };
+      const changed = applyOverrideAction(document, action);
+      // "Use Plot's choice" on a closet's network gear puts the riser's SW words back too (closet-network.ts).
+      const keys = action.type === "resetOverride" ? [action.key] : action.type === "resetOverrides" ? action.keys : action.value === undefined ? [action.key] : [];
+      return { ...syncContentsAfterReset(changed, keys), project: { ...document.project, updatedAt: nowIso(input.now) } };
     } catch (error) {
       throw new PlotDocumentError(error instanceof OverrideError ? error.message : "Plot can't reset that change");
     }
@@ -2015,6 +2049,14 @@ function applyActionCore(input: {
       return changed === document ? document : { ...changed, project: { ...document.project, updatedAt: nowIso(input.now) } };
     } catch (error) {
       throw new PlotDocumentError(error instanceof PanelHandError ? error.message : "Plot can't make that panel change");
+    }
+  }
+  if (isCustomTableAction(action)) {
+    try {
+      const changed = applyCustomTableAction(document, action);
+      return changed === document ? document : { ...changed, project: { ...document.project, updatedAt: nowIso(input.now) } };
+    } catch (error) {
+      throw new PlotDocumentError(error instanceof CustomTableError ? error.message : "Plot can't change that table");
     }
   }
   if (isTypicalAction(action)) {
@@ -3246,8 +3288,10 @@ function parseSheet(value: unknown, projectName: string): Sheet {
     ...pathwaysField(value.pathways),
     ...enlargedPlansField(value.enlargedPlans),
     ...parseGenerated(value.generated),
+    ...parseDetachedFrom(value.detachedFrom),
     ...(value.oldFrame === true ? { oldFrame: true as const } : {}),
     ...(value.inSet === false ? { inSet: false as const } : {}),
+    ...customSheetFields(value),
   });
 }
 
@@ -3271,6 +3315,17 @@ function withEmptySlots(sections: readonly Section[]): Section[] {
     throw new PlotDocumentError("The Sections are damaged: two share one letter.");
   }
   return emptySections().map((slot) => byLetter.get(slot.letter) ?? slot);
+}
+
+/** The store with an old PLT's closet choices moved in; a saved entry wins. */
+function withOldClosetChoices(store: Overrides | undefined, raw: Record<string, unknown>, closetIds: readonly string[]): Overrides | undefined {
+  const old = closetChoicesFromOld(raw.closetSettings, closetIds);
+  if (old.length === 0) return store;
+  const stamp = (raw.project as { updatedAt?: unknown } | undefined)?.updatedAt;
+  const at = typeof stamp === "string" ? stamp.slice(0, 40) : new Date(0).toISOString();
+  const out: Record<string, Overrides[string]> = {};
+  for (const { key, value } of old) out[key] = { value, by: "desk", at };
+  return { ...out, ...store };
 }
 
 export function parsePlot(text: string): PlotDocument {
@@ -3360,10 +3415,6 @@ export function parsePlot(text: string): PlotDocument {
     // A PLT from before the front Sheets: default cover facts, no issues recorded.
     ...frontParts(raw),
     ...(() => {
-      const closetSettings = parseClosetSettings(raw.closetSettings);
-      return closetSettings ? { closetSettings } : {};
-    })(),
-    ...(() => {
       try {
         const mountingHeights = parseMountingHeights(raw.mountingHeights);
         return mountingHeights ? { mountingHeights } : {};
@@ -3387,7 +3438,8 @@ export function parsePlot(text: string): PlotDocument {
   const riser = parseRiserData(raw.riser, new Set((links.closets ?? []).map((closet) => closet.id)), new Set(parsed.cableTypes.map((type) => type.id)));
   if (riser) (parsed as { riser?: RiserData }).riser = riser;
   // One store for his hand changes (overrides.ts); a PLT from before kept riser label offsets and Legend lists apart.
-  const overrides = parseOverrides(raw);
+  // A PLT from before kept the closet's four choices in closetSettings; they move into the store too.
+  const overrides = withOldClosetChoices(parseOverrides(raw), raw, (links.closets ?? []).map((closet) => closet.id));
   if (overrides) (parsed as { overrides?: Overrides }).overrides = overrides;
   Object.assign(parsed, linksStep(parsed, links.cableRuns ? parsed.devices : null));
   // One switch, one name: closet switch equipment ties to the Switch Device homed there (land-all.ts).
@@ -3406,8 +3458,27 @@ export function parsePlot(text: string): PlotDocument {
   // A job saved before the 11x17 layout comes onto it once (old-frame.ts). A job made on it the day it
   // landed, before this mark, already carries 11x17 paper and 13.5 pt tags and is left alone.
   const onLayout = raw.layout === "11x17" || (raw.printPaper === "ansiB" && raw.tagSizePt === DEFAULT_TAG_PT);
-  const laidOut = onLayout ? { ...parsed, layout: "11x17" as const } : onto11x17Layout(parsed);
+  const laidOut = withLockedSources(onLayout ? { ...parsed, layout: "11x17" as const } : onto11x17Layout(parsed), raw.lockedSources);
   return pruneDocument({ ...laidOut, lastOpenSheetId, selection: pruneSelection(incoming, selectedSheet) });
+}
+
+/**
+ * Slice 13: each lock's copy of the job reads through parsePlot too. A damaged
+ * copy is dropped, and its pages read as live (page-state.ts drawSource).
+ */
+function withLockedSources(document: PlotDocument, raw: unknown): PlotDocument {
+  if (!isRecord(raw)) return document;
+  const out: Record<string, PlotDocument> = {};
+  for (const [id, value] of Object.entries(raw)) {
+    if (!isRecord(value)) continue;
+    try {
+      const { lockedSources: _inner, ...copy } = parsePlot(JSON.stringify({ ...value, lockedSources: undefined }));
+      out[id] = copy as PlotDocument;
+    } catch {
+      // A copy that can't be read is left out; its pages draw live.
+    }
+  }
+  return pruneSources(Object.keys(out).length > 0 ? { ...document, lockedSources: out } : document);
 }
 
 /** An old job onto the 11x17 layout: each plan whole inside its frame, each typed scale as it was meant (old-frame.ts). */

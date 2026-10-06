@@ -1,4 +1,7 @@
-import { readFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
+import path from "node:path";
+import { runCommand } from "../src/agent/commands.ts";
+import { saveNewPlot } from "../src/document/files.ts";
 import { beforeAll, describe, expect, it } from "vitest";
 import { applyAction, parsePlot, serializePlot, type PlotAction, type PlotDocument } from "../src/document/model.ts";
 import { inspectIssuePdf, renderIssuePdf } from "../src/document/index.ts";
@@ -86,5 +89,45 @@ describe("In the set", () => {
     const { doc, id } = withDraftDiagram(school);
     const issued = run(doc, { type: "recordIssue", issue: { number: "9", date: "", description: "", basis: "", by: "" } });
     expect(issued.issues!.at(-1)!.sheetIds).not.toContain(id);
+  });
+
+  it("keeps a draft a draft through a renumber", () => {
+    const { doc, id } = withDraftDiagram(school);
+    const moved = run(doc, { type: "moveSheet", sheetId: id, section: "C", index: 0 }, { type: "renumberSheets", section: "C" });
+    const first = moved.sections.find((section) => section.letter === "C")!.sheets[0]!;
+    expect(first.id).toBe("C1");
+    expect(first.inSet).toBe(false);
+    expect(drawingList(moved).rows.map((row) => row.number)).not.toContain("C01");
+  });
+
+  it("says every Sheet is a draft when none is left to issue", async () => {
+    const doc = authoredSheets(school).reduce((next, sheet) => run(next, { type: "setSheetInSet", sheetId: sheet.id, inSet: false }), school);
+    expect(drawingList(doc).rows).toHaveLength(0);
+    await expect(renderIssuePdf(doc)).rejects.toThrow(/Every Sheet is a draft/);
+  });
+});
+
+describe("plot sheet set", () => {
+  it("takes a Sheet out of the set and puts it back from the CLI", { timeout: 120_000 }, async () => {
+    const root = mkdtempSync(path.join(process.cwd(), ".plot-jobs-in-set-"));
+    try {
+      mkdirSync(path.join(root, "School"));
+      saveNewPlot({ document: school, path: path.join(root, "School", "School.plt") });
+      const cli = async (...argv: string[]) => {
+        const reply = await runCommand(root, argv);
+        if (!reply.ok) throw new Error(reply.error);
+        return reply.result as { sheet: string; inSet: boolean }[];
+      };
+      await cli("sheet", "set", "School", "C01", "--in-set", "off");
+      const list = await cli("sheet", "list", "School");
+      expect(list.find((row) => row.sheet === "C01")!.inSet).toBe(false);
+      expect(list.filter((row) => row.inSet).length).toBe(setSheets(school).length - 1);
+      await expect(cli("sheet", "set", "School", "C01", "--in-set", "maybe")).rejects.toThrow(/on or off/);
+      await expect(cli("page", "render", "School", "C01")).rejects.toThrow(/draft, out of the set/);
+      await cli("sheet", "set", "School", "C01", "--in-set", "on");
+      expect((await cli("sheet", "list", "School")).find((row) => row.sheet === "C01")!.inSet).toBe(true);
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
   });
 });

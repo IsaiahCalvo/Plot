@@ -12,7 +12,7 @@ import { deviceTypical, typicalCamera } from "../view-cone-resolve.ts";
 import { schoolHeads } from "../gear-model/school-heads.ts";
 import { pagingHeadFor, type LandHost } from "../land-all.ts";
 import type { OverrideHost } from "../overrides.ts";
-import { closetEdits, type GearProp, type SlotEdit, type WallOffset } from "./gear-overrides.ts";
+import { closetEdits, type GearProp, type SlotEdit, type TypedModel, type WallOffset } from "./gear-overrides.ts";
 import { addedItems, editBox, type PlotPick } from "./gear-edit.ts";
 
 /**
@@ -42,6 +42,8 @@ export type GearItem = Equipment & {
   readonly plot?: PlotPick;
   /** Inches he moved it on the plywood: right and down. */
   readonly offset?: WallOffset;
+  /** The part number he typed, when his model is not in the catalog (gear-overrides.ts). */
+  readonly typed?: TypedModel;
   /** A box he added from the catalog. */
   readonly added?: true;
 };

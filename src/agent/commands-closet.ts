@@ -5,6 +5,7 @@ import { deviceHome, type HomeHost } from "../document/closet-homes.ts";
 import type { Closet } from "../document/links/types.ts";
 import type { NetworkBy, WallKind } from "../document/wall-fields/closets.ts";
 import { SWITCH_MAKERS, type RackChoice, type SwitchMaker } from "../document/wall-fields/catalog.ts";
+import { CHOICE_PROPS, choiceResetActions, closetChoiceOf, type ChoiceProp } from "../document/wall-fields/closet-choices.ts";
 import { ArgsError, arg, bool, flag, flags, need, num, type Args } from "./args.ts";
 import { closetName, findClosetRef, findSheetRef } from "./refs.ts";
 import { read, write, type Command } from "./command-types.ts";
@@ -27,7 +28,6 @@ export function closetList(document: PlotDocument) {
     if (home) homed.set(home.closet.id, (homed.get(home.closet.id) ?? 0) + 1);
   }
   const byId = new Map((document.closets ?? []).map((closet) => [closet.id, closet]));
-  const settings = new Map((document.closetSettings ?? []).map((setting) => [setting.key, setting]));
   return {
     closets: (document.closets ?? []).map((closet) => ({
       closet: closetName(closet),
@@ -39,9 +39,12 @@ export function closetList(document: PlotDocument) {
       contents: plan.closets.find((item) => item.id === closet.id)?.contents ?? [],
       main: plan.mainId === closet.id,
       devices: homed.get(closet.id) ?? 0,
-      wall: settings.get(closet.id)?.wall ?? "new",
-      rack: settings.get(closet.id)?.rack ?? "auto",
+      wall: closetChoiceOf(document, closet.id)?.wall ?? "new",
+      rack: closetChoiceOf(document, closet.id)?.rack ?? "auto",
       network: closetNetworkBy(document, closet.id),
+      switches: closetChoiceOf(document, closet.id)?.switchMaker ?? "aruba",
+      // Which of the four he set by hand; the rest are Plot's (plot override list shows them too).
+      yourChoices: CHOICE_PROPS.filter((prop) => closetChoiceOf(document, closet.id)?.[prop === "switches" ? "switchMaker" : prop] !== undefined),
     })),
     floorRules: plan.floorRules.map((rule) => ({ floor: rule.buildingFloor, building: rule.building, closet: byId.get(rule.closetId) ? closetName(byId.get(rule.closetId)!) : rule.closetId })),
   };
@@ -115,8 +118,8 @@ export const CLOSET_COMMANDS: Command[] = [
   },
   {
     name: "closet wall",
-    usage: "plot closet wall <job> <closet> [--wall new|existing] [--network edc|others] [--switches aruba|meraki] [--rack auto|6|12|18|existing]",
-    summary: "For the wall field (Section G): a new plywood wall or an existing one, who furnishes the network gear, who makes the switches (HPE Aruba or Cisco Meraki), and the rack (auto: Plot sizes it; 6, 12 or 18U; or the existing rack, by others). One box: plot gear set.",
+    usage: "plot closet wall <job> <closet> [--wall new|existing] [--network edc|others] [--switches aruba|meraki] [--rack auto|6|12|18|existing] [--plot wall,network,rack,switches|all]",
+    summary: "For the wall field (Section G): a new plywood wall or an existing one, who furnishes the network gear, who makes the switches (HPE Aruba or Cisco Meraki), and the rack (auto: Plot sizes it; 6, 12 or 18U; or the existing rack, by others). --plot puts Plot's choice back for the ones named. Each choice is a hand change: plot override list shows it. One box: plot gear set.",
     run: (ctx, args) =>
       write(ctx, args, (doc) => {
         const ref = arg(args, 1, "the closet");
@@ -126,12 +129,19 @@ export const CLOSET_COMMANDS: Command[] = [
         const network = flag(args, "network");
         const switches = flag(args, "switches")?.toLowerCase();
         const rack = flag(args, "rack")?.toLowerCase().replace(/u$/, "");
-        if (wall === undefined && network === undefined && switches === undefined && rack === undefined) throw new ArgsError("Say what to change: --wall new|existing, --network edc|others, --switches aruba|meraki or --rack auto|6|12|18|existing");
+        const plot = flag(args, "plot")?.toLowerCase();
+        if (wall === undefined && network === undefined && switches === undefined && rack === undefined && plot === undefined) throw new ArgsError("Say what to change: --wall new|existing, --network edc|others, --switches aruba|meraki, --rack auto|6|12|18|existing, or --plot wall,network,rack,switches|all");
+        const back = plot === undefined ? [] : plot === "all" || plot === "true" ? [...CHOICE_PROPS] : plot.split(",").map((one) => one.trim());
+        const bad = back.find((one) => !(CHOICE_PROPS as readonly string[]).includes(one));
+        if (bad !== undefined) throw new ArgsError(`--plot takes wall, network, rack, switches or all, not "${bad}"`);
         if (rack !== undefined && !RACKS.includes(rack as RackChoice)) throw new ArgsError(`--rack is auto, 6, 12, 18 or existing, not "${flag(args, "rack")}"`);
         if (switches !== undefined && !SWITCH_MAKERS.includes(switches as SwitchMaker)) throw new ArgsError(`--switches is aruba or meraki, not "${switches}"`);
         if (wall !== undefined && !WALLS.includes(wall as WallKind)) throw new ArgsError(`--wall is new or existing, not "${wall}"`);
         if (network !== undefined && !NETWORKS.includes(network as NetworkBy)) throw new ArgsError(`--network is edc or others, not "${network}"`);
-        return [{ type: "setClosetSetting", closetKey, ...(wall ? { wall: wall as WallKind } : {}), ...(network ? { network: network as NetworkBy } : {}), ...(switches ? { switchMaker: switches as SwitchMaker } : {}), ...(rack ? { rack: rack as RackChoice } : {}) }];
+        const set: PlotAction[] = wall === undefined && network === undefined && switches === undefined && rack === undefined ? [] : [{ type: "setClosetSetting", closetKey, by: "cli", ...(wall ? { wall: wall as WallKind } : {}), ...(network ? { network: network as NetworkBy } : {}), ...(switches ? { switchMaker: switches as SwitchMaker } : {}), ...(rack ? { rack: rack as RackChoice } : {}) }];
+        const reset = back.flatMap((prop) => choiceResetActions(doc, closetKey, prop as ChoiceProp)) as PlotAction[];
+        if (back.length > 0 && reset.length === 0 && set.length === 0) throw new ArgsError(`${ref} already uses Plot's choice for ${back.join(", ")}. Nothing changed.`);
+        return [...set, ...reset];
       }),
   },
   {

@@ -65,7 +65,7 @@ async function dragDevice(kit, hostSelector, words) {
 /** Arm the Rectangle tool and draw one on a page that is not the desk, in one press. */
 async function drawRectangle(kit, at, words) {
   const { page, check } = kit;
-  await page.locator('[data-desk-tool="rectangle"]').first().click();
+  await page.locator(`[data-desk-tool="rectangle"]:visible`).first().click();
   await kit.wait(300);
   const tool = await page.evaluate(() => document.querySelector("[data-desk]")?.dataset.tool);
   const before = new Set((await deskFacts(page)).shapes);

@@ -236,3 +236,64 @@
 .pp-hand .pc-reset {
   justify-self: start;
 }
+
+/* Page state (slice 13, page-states.md): Live, Locked, Out of date. */
+.pc-state {
+  display: grid;
+  gap: 6px;
+  margin: 2px 0 6px;
+}
+
+.pc-state .pp-actions {
+  flex-wrap: wrap;
+}
+
+.pc-locked {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.pc-stale {
+  color: var(--warn);
+  font-weight: var(--weight-medium);
+}
+
+/* Compare: Plot's drawing now, with what is new in red and each riser change clouded. */
+.cmp-view {
+  position: absolute;
+  inset: 0;
+}
+
+.cmp-view > svg {
+  position: absolute;
+  inset: 0;
+}
+
+.cmp-view svg [data-cmp-new] {
+  stroke: var(--error);
+}
+
+.cmp-view svg text[data-cmp-new] {
+  fill: var(--error);
+  stroke: none;
+}
+
+.cmp-clouds {
+  pointer-events: none;
+}
+
+.cmp-cloud {
+  fill: none;
+  vector-effect: non-scaling-stroke;
+  stroke-width: 1.5px;
+}
+
+.cmp-cloud.is-new {
+  stroke: var(--error);
+}
+
+.cmp-cloud.is-gone {
+  stroke: var(--ink-muted);
+  stroke-dasharray: 4 3;
+}

@@ -10,6 +10,7 @@ import { findingHtml } from "./links-panel.ts";
 import { ipDevicesOf, isPatchingSheet } from "../document/patching.ts";
 import { networkWarnings, type NetworkWarning } from "../document/issue-network.ts";
 import { setWarnings, setWarningText, type SetWarning } from "../document/issue-checks.ts";
+import { canLock, isLocked } from "../document/recipes/page-state.ts";
 import { bindRecordToggle, readRecordFields, recordDefaults, recordHtml, type RecordFields } from "./print-issue-record.ts";
 import { panelJob, type PanelFinding } from "../document/panel-layout/index.ts";
 import { sheetCountOnPaper, type PrintPaper } from "../document/print-paper.ts";
@@ -69,6 +70,10 @@ export type PrintPrompt = Partial<RecordFields> & {
   readonly panels?: readonly PanelFinding[];
   /** Typical families whose numbers skip (N1, N14): Renumber Typicals closes them up (ruling 2026-10-03). */
   readonly typicalGaps?: readonly TypicalGap[];
+  /** Slice 13: lock the pages Plot draws that go out, so a late change can't slip into them. Off by default. */
+  readonly lockOut?: boolean;
+  /** How many pages Plot draws are in the set and not locked yet: the Lock box shows only when there are some. */
+  readonly lockable?: number;
   /** Drafts he took out of the set (Sheet.inSet false): Issue leaves them out, and says so. */
   readonly drafts?: readonly { readonly sheetId: string; readonly number: string; readonly title: string }[];
 };
@@ -100,6 +105,8 @@ export function printPromptFrom(document: PlotDocument): PrintPrompt {
     ...recordDefaults(document),
     panels: panelJob(document).findings,
     typicalGaps: typicalGaps(document.typicals),
+    lockOut: false,
+    lockable: issuedSheets(document).filter((sheet) => canLock(sheet) && !isLocked(sheet)).length,
     drafts: authoredSheets(document)
       .filter((sheet) => !isInSet(sheet))
       .map((sheet) => ({ sheetId: sheet.id, number: drawingNumber(sheet.id), title: sheet.titleBlock.drawingTitle || sheet.name })),
@@ -211,7 +218,7 @@ function setHtml(prompt: PrintPrompt): string {
   const list = prompt.sets ?? [];
   if (list.length === 0) return "";
   const show = (item: SetWarning): string =>
-    item.kind === "noScale" || item.kind === "sameSpot" || item.kind === "matchOverNotes" || item.kind === "runTooLong" || item.kind === "coverage" || item.kind === "longTag"
+    item.kind === "noScale" || item.kind === "outOfDate" || item.kind === "sameSpot" || item.kind === "matchOverNotes" || item.kind === "runTooLong" || item.kind === "coverage" || item.kind === "longTag"
       ? ` <button type="button" class="p-link" data-print-sheet="${escapeAttr(item.sheetId)}">Show me</button>`
       : item.kind === "noSystems"
         ? ` <button type="button" class="p-link" data-print-show="${escapeAttr(item.sheetId)}" data-print-field="systemsDescription">Show me</button>`
@@ -285,6 +292,7 @@ const STYLE_FIELDS: readonly { attr: string; key: keyof PrintPrompt; label: stri
 function previewLine(prompt: PrintPrompt): string {
   const count = previewIssueCount(prompt);
   if (prompt.pageCount === 0) {
+    if ((prompt.drafts ?? []).length > 0) return "Every Sheet is a draft. Put one in the set to issue.";
     return "This Project has no Sheets to Issue.";
   }
   if (count === 0) {
@@ -337,6 +345,7 @@ export function renderPrintDialogHtml(prompt: PrintPrompt, busy = false): string
           ${draftsHtml(prompt)}
           ${setHtml(prompt)}
           ${prompt.revNumber !== undefined ? recordHtml(prompt as RecordFields, disabled) : ""}
+          ${lockOutHtml(prompt, disabled)}
           ${overflowHtml(prompt)}
           ${unprintableHtml(prompt)}
           ${networkHtml(prompt)}
@@ -360,6 +369,17 @@ export function renderPrintDialogHtml(prompt: PrintPrompt, busy = false): string
     </div>`;
 }
 
+/** "Lock the pages that went out" (slice 13, page-states.md): off by default, ruling 2026-10-06. */
+export function lockOutHtml(prompt: Pick<PrintPrompt, "lockOut" | "lockable">, disabled = ""): string {
+  const n = prompt.lockable ?? 0;
+  if (n === 0) return "";
+  return `
+    <div class="print-lock-out">
+      <label class="p-row p-check"><input type="checkbox" data-print-lock-out ${prompt.lockOut ? "checked" : ""} ${disabled} /><span>Lock the ${n === 1 ? "page" : `${n} pages`} Plot draws that go out</span></label>
+      <p class="p-note">A locked page keeps this drawing while the job changes. Its card says when it is out of date.</p>
+    </div>`;
+}
+
 function readFields(root: ParentNode): Partial<PrintPrompt> {
   const read = (selector: string): string | undefined => {
     const field = root.querySelector(selector);
@@ -374,7 +394,9 @@ function readFields(root: ParentNode): Partial<PrintPrompt> {
     const value = read(`[${field.attr}]`);
     if (value !== undefined) patch[field.key] = value;
   }
-  return { ...patch, ...readRecordFields(root) } as Partial<PrintPrompt>;
+  const lock = root.querySelector("[data-print-lock-out]");
+  const lockOut = lock instanceof HTMLInputElement ? { lockOut: lock.checked } : {};
+  return { ...patch, ...readRecordFields(root), ...lockOut } as Partial<PrintPrompt>;
 }
 
 /**

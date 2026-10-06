@@ -95,7 +95,7 @@ export function renderDetailSheetSvg(input: { document: PlotDocument; sheet: She
   if (!isDetailSheet(input.sheet)) return "";
   // The test site loads the drawing art after its first screen (typical-gen/art.ts); the app paints again when it lands.
   if (!artReady()) return artLoadingSvg(input.sheet);
-  const key = [input.document.typicals, input.document.devices, input.document.cableTypes, input.document.sections, vendorArtGeneration(), input.document.closets, input.document.closetFloorRules, input.document.closetSettings, input.document.riser, input.document.stencil, input.document.equipment, input.document.overrides];
+  const key = [input.document.typicals, input.document.devices, input.document.cableTypes, input.document.sections, vendorArtGeneration(), input.document.closets, input.document.closetFloorRules, input.document.riser, input.document.stencil, input.document.equipment, input.document.overrides];
   const hit = cache.get(input.sheet);
   if (hit && hit.key.every((item, index) => item === key[index])) return hit.svg;
   const box = viewportBoxInches(input.sheet);

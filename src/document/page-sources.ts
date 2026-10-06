@@ -135,9 +135,11 @@ function frontSources(doc: PlotDocument, recipe: "cover" | "legend" | "drawingLi
       { label: "Typicals", words: plural(doc.typicals.length, "Typical"), go: { kind: "pane", pane: "typicals" } },
     ], "Double-click a symbol to find its row below.");
   }
-  const sheets = doc.sections.reduce((sum, section) => sum + section.sheets.length, 0);
+  // Drafts (Sheet.inSet false, slice 19) have no row, so the count is the set's.
+  const sheets = doc.sections.reduce((sum, section) => sum + section.sheets.filter((sheet) => sheet.inSet !== false).length, 0);
+  const drafts = doc.sections.reduce((sum, section) => sum + section.sheets.filter((sheet) => sheet.inSet === false).length, 0);
   return made(recipe, "Plot lists every Sheet in the set.", [
-    { label: "Sheets", words: plural(sheets, "Sheet"), go: { kind: "pane", pane: "sheets" } },
+    { label: "Sheets", words: drafts ? `${plural(sheets, "Sheet")}, ${plural(drafts, "draft")} left out` : plural(sheets, "Sheet"), go: { kind: "pane", pane: "sheets" } },
     { label: "Revisions", words: (doc.issues ?? []).length > 0 ? plural((doc.issues ?? []).length, "issue") : "None yet" },
   ], "");
 }

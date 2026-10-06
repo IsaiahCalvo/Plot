@@ -1,3 +1,4 @@
+import { drawSource } from "../recipes/page-state.ts";
 import type { CableType } from "../cable-types.ts";
 import { drawingNumber, emptyTitleBlock, emptyViewport, sheetTemplateOf, titleSourceSheet, viewportBoxInches, withSetWideTitle, type Sheet, type TitleBlock } from "../sheet.ts";
 import { EDC_ARCH_D_TEMPLATE } from "../template.ts";
@@ -81,6 +82,9 @@ export function withRiserSheets<S extends SectionLike>(host: Omit<RiserSheetHost
 
 /** Which page a riser Sheet shows, by its place among Section C's riser Sheets. */
 export function riserPageIndex(host: { readonly sections: readonly SectionLike[] }, sheet: Sheet): number {
+  // A marked page shows its key's page, so a page detached before it (slice 13) does not shift it.
+  const keyed = sheet.generated?.recipe === "riser" ? /^riser:(\d+)$/.exec(sheet.generated.key) : null;
+  if (keyed) return Number(keyed[1]) - 1;
   const section = host.sections.find((item) => item.letter === RISER_SECTION);
   return section?.sheets.filter(isRiserSheet).findIndex((one) => one.id === sheet.id) ?? -1;
 }
@@ -90,6 +94,9 @@ const cache = new WeakMap<Sheet, { key: readonly unknown[]; items: RiserItem[] }
 /** The items a riser Sheet draws, for the desk and the Issue alike. */
 export function riserItemsForSheet(host: RiserHost & { readonly cableTypes: readonly CableType[] }, sheet: Sheet): RiserItem[] {
   if (!isRiserSheet(sheet)) return [];
+  // A locked page draws the job as it stood when he locked it (slice 13).
+  const drawn = drawSource(host, sheet);
+  if (drawn.locked) return riserItemsForSheet(drawn.host, drawn.sheet);
   const key = [host.devices, host.closets, host.closetFloorRules, host.riser, host.sections, host.cableTypes, host.typicals, host.stencil, host.overrides];
   const hit = cache.get(sheet);
   if (hit && hit.key.every((item, index) => item === key[index])) return hit.items;

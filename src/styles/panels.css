@@ -2902,9 +2902,14 @@ button.sc-sync:hover > span {
   margin-top: 4px;
   padding-top: 4px;
 }
+/* What it asks takes the panel's full width and grows (UI audit 6). */
+.pp-row.fp-rfi-wide {
+  grid-template-columns: minmax(0, 1fr);
+  margin-top: 2px;
+}
 .fp-rfi-words {
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   gap: 2px;
   min-width: 0;
 }

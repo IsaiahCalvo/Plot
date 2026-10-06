@@ -16,6 +16,7 @@ import { canCloud, drawsCloud } from "../document/cloud-border.ts";
 import { deskFocus, saveState, selection } from "./contracts.ts";
 import { ownSiteSelectAction, titleBlockPanelEdit, titleBlockPanelHtml } from "./title-block-panel.ts";
 import { addFrontHtml, frontClickAction, frontFieldAction, frontPanelHtml, frontSelectAction } from "./front-panel.ts";
+import { rfiFieldAction } from "./front-rfi-panel.ts";
 import { revisionFieldEdit } from "./revisions-panel.ts";
 import { readFieldLength } from "../document/field-math.ts";
 import { sheetScale } from "../document/wall-scene.ts";
@@ -849,7 +850,8 @@ function areaAction(field: HTMLTextAreaElement): Edit | null {
   if (field.dataset.ppEdit === "device-description") {
     return { action: { type: "editScheduleField", deviceId, field: "description", value }, done: "Description saved" };
   }
-  return null;
+  // A Pending RFI's words grow as you type (UI audit 6); the row reads all three fields.
+  return rfiFieldAction(field) ?? null;
 }
 
 /** Reads one field into one action, or returns why it was refused. `null` means nothing changed. */
@@ -998,9 +1000,12 @@ function actionFor(field: PanelField): Edit | string | null {
 /** Nothing selected: the Project and the open Sheet, like Rayon's Model and Canvas. */
 function sheetSettingsBody(document: PlotDocument, sheet: Sheet | null): string {
   const sheets = allSheets(document).length;
+  // Drafts (slice 19) stay in the job but out of the set: say how many.
+  const drafts = allSheets(document).filter((one) => one.inSet === false).length;
+  const sheetCount = drafts ? `${sheets}, ${drafts} draft${drafts === 1 ? "" : "s"}` : String(sheets);
   const projectRows = `
     ${row("Name", input({ edit: "project-name", value: document.project.name, label: "Project name" }))}
-    ${row("Sheets", stat(String(sheets)))}
+    ${row("Sheets", stat(sheetCount, drafts ? `${sheets - drafts} in the set. Issue leaves out ${drafts === 1 ? "the draft" : "the drafts"}.` : ""))}
     ${row("Symbols", input({ edit: "project-symbol", value: num(projectSymbolSizeIn(document)), label: "Device symbol size on paper, every Sheet", unit: "in", numeric: true }))}
     ${row("Tags", input({ edit: "project-tag", value: num(printedTagPt(document, projectTagPt(document))), label: `How tall Device tags print on ${tagPaperName(document)}, in points`, unit: "pt", numeric: true, data: `data-pp-tag-paper="${document.printPaper === "ansiB" ? "ansiB" : "archD"}" title="How tall Device tags print on ${tagPaperName(document)}"` }))}
     ${row("Symbol set", selectBox(`data-pp-symbol-set ${canEdit() ? "" : "disabled"}`, [
@@ -1120,4 +1125,4 @@ export function renderSelectionSectionHtml(input: { document: PlotDocument; shee
 }
 
 /** The grid's building blocks, for the Wall, Opening and Zone rows in src/sheet/wall-panel.ts. */
-export const ppKit = { esc, num, section, row, sizeRows, stat, input, selectBox, layerValue, deleteRow, weightOptions, canEdit };
+export const ppKit = { esc, num, section, row, sizeRows, stat, input, area, selectBox, layerValue, deleteRow, weightOptions, canEdit };

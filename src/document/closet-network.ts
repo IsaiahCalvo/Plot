@@ -1,5 +1,7 @@
 import type { Closet as LinkCloset } from "./links/types.ts";
 import type { ClosetSetting, NetworkBy } from "./wall-fields/closets.ts";
+import { choiceKey, choiceKeyParts, closetChoiceOf } from "./wall-fields/closet-choices.ts";
+import { overridesOf, withOverride, type Overrides } from "./overrides.ts";
 
 /**
  * Who furnishes a closet's switch, rack, UPS and PDU: one setting (ruling
@@ -8,7 +10,8 @@ import type { ClosetSetting, NetworkBy } from "./wall-fields/closets.ts";
  * Setting one rewrites the other, and G02, the riser, the Patching Schedule,
  * the parts list and Land all read `closetNetworkBy`.
  *
- * Read order: the choice made in the closet card (Project.closetSettings),
+ * Read order: the choice made in the closet card (the overrides store,
+ * `wall/<closet>/choice/network`),
  * else the riser's SW words, else Schneider's default "SW (By Others)".
  * Inside words with no SW entry at all mean EDC's, as G02 always drew.
  * A closet Plot finds from the plan (no closets of its own) has no riser
@@ -41,17 +44,13 @@ export function withSwitchBy(contents: readonly string[], by: NetworkBy): readon
 
 export type NetworkHost = {
   readonly closets?: readonly Pick<LinkCloset, "id" | "contents">[];
-  readonly closetSettings?: readonly ClosetSetting[];
+  /** His choices sit in the one store (wall-fields/closet-choices.ts). */
+  readonly overrides?: Overrides;
 };
 
-/** The setting key of a closet id: the wall fields key settings lowercased (closetKeyOf). */
-function keyOf(id: string): string {
-  return id.trim().replace(/\s+/g, " ").toLowerCase();
-}
-
+/** His choices for a closet, from the store; undefined when every one is Plot's. */
 export function closetSettingOf(host: NetworkHost, closetId: string): ClosetSetting | undefined {
-  const key = keyOf(closetId);
-  return (host.closetSettings ?? []).find((setting) => setting.key === key || setting.key === closetId);
+  return closetChoiceOf(host, closetId);
 }
 
 /** Who furnishes this closet's network gear. */
@@ -74,29 +73,45 @@ export function closetContentsOf(host: NetworkHost, closet: Pick<LinkCloset, "id
   return chosen ? withSwitchBy(contents, chosen) : contents;
 }
 
-type SyncHost = { readonly closets?: readonly LinkCloset[]; readonly closetSettings?: readonly ClosetSetting[] };
+/** A closet id any case and spacing, as the wall fields key closets (closetKeyOf). */
+function keyOf(id: string): string {
+  return id.trim().replace(/\s+/g, " ").toLowerCase();
+}
 
-/** After the closet card's choice: the closet's Inside words say the same, in the same undo step. */
-export function syncContentsToSetting<H extends SyncHost>(host: H, closetKey: string): H {
-  const setting = closetSettingOf(host, closetKey);
+type SyncHost = { readonly closets?: readonly LinkCloset[]; readonly overrides?: Overrides };
+
+/** The closet's Inside words with the switch entry saying `by`. */
+function withContents<H extends SyncHost>(host: H, closetKey: string, by: NetworkBy): H {
   const closets = host.closets ?? [];
   const at = closets.findIndex((closet) => closet.id === closetKey || keyOf(closet.id) === keyOf(closetKey));
-  if (!setting?.network || at < 0) return host;
+  if (at < 0) return host;
   const closet = closets[at]!;
-  const contents = withSwitchBy(closet.contents ?? [DEFAULT_SWITCH_ENTRY], setting.network);
+  const contents = withSwitchBy(closet.contents ?? [DEFAULT_SWITCH_ENTRY], by);
   if (contents === closet.contents) return host;
   return { ...host, closets: closets.map((item, index) => (index === at ? { ...item, contents } : item)) };
 }
 
-/** After he types the Inside words: the closet card's choice follows their SW entry, or goes when there is none. */
+/** After the closet card's choice: the closet's Inside words say the same, in the same undo step. */
+export function syncContentsToSetting<H extends SyncHost>(host: H, closetKey: string, by: NetworkBy): H {
+  return withContents(host, closetKey, by);
+}
+
+/** After "Use Plot's choice" on the network gear: the Inside words go back to Plot's "SW (By Others)". */
+export function syncContentsAfterReset<H extends SyncHost>(host: H, keys: readonly string[]): H {
+  return keys.reduce((next, key) => {
+    const parts = choiceKeyParts(key);
+    return parts?.prop === "network" ? withContents(next, parts.closetKey, "others") : next;
+  }, host);
+}
+
+/** After he types the Inside words: the closet card's choice follows their SW entry (none or "by others" is Plot's). */
 export function syncSettingToContents<H extends SyncHost>(host: H, closetId: string): H {
   const closet = (host.closets ?? []).find((item) => item.id === closetId);
   if (!closet?.contents) return host;
   const by = switchByOfContents(closet.contents);
-  const old = closetSettingOf(host, closetId);
-  if ((old?.network ?? null) === by) return host;
-  const key = old?.key ?? keyOf(closetId);
-  const { network: _drop, ...rest } = old ?? { key };
-  const next: ClosetSetting = by ? { ...rest, key, network: by } : { ...rest, key };
-  return { ...host, closetSettings: [...(host.closetSettings ?? []).filter((setting) => setting !== old), next] };
+  const key = choiceKey(closet.id, "network");
+  const value = by === "edc" ? "edc" : undefined;
+  const now = overridesOf(host)[key]?.value;
+  if (now === value) return host;
+  return withOverride(host, key, value);
 }

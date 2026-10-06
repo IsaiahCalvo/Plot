@@ -38,7 +38,7 @@ The Drawing List is a printed table with fixed columns (Schneider's). It is not 
 1. **Generated numbering interleaves.** On the CLI walk job, adding two more closets after the Cable Schedule was on Sheets gave G02, G03 wall layouts, G04 Cable Schedule, then G05 and G06 wall layouts. The code comment in `set-schedules/sheets.ts` says wall fields keep their numbers "so adding a schedule never renumbers a wall field", but the reverse case (a new wall layout after a schedule) pushes wall pages past the schedule. The Sample School shows the intended order.
 2. **Sheets pane lists an empty Section D "Schedules"** on the Sample School. D holds the Patching Sheets only when "Put on Sheets" is used; otherwise it is an empty heading.
 3. **No "made by Plot" mark** in the Sheets pane or tabs. He cannot tell C01 (regenerates) from B01 (his).
-4. **No per-Sheet "In the set" switch.** A draft or a working Sheet (a system diagram he is still arranging) always prints and always counts in "Sheet in Set".
+4. **No per-Sheet "In the set" switch.** A draft or a working Sheet (a system diagram he is still arranging) always prints and always counts in "Sheet in Set". Fixed by slice 19 (2026-10-06): `Sheet.inSet`, the page card and Sheet menu switch, `plot sheet set --in-set off`.
 
 ## Target for this page
 
