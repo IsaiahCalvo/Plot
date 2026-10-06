@@ -68,11 +68,13 @@ let cardKey: readonly unknown[] = [];
 let unfloat: (() => void) | null = null;
 
 function closeCard(): void {
-  unfloat?.();
-  unfloat = null;
-  card?.remove();
+  const old = card;
   card = null;
   cardKey = [];
+  unfloat?.();
+  unfloat = null;
+  // Removing it blurs the tag field, whose change can paint and close it again: take it out once.
+  if (old?.isConnected) old.remove();
 }
 
 /** Run one step on the open job; a refusal shows on the card. */
@@ -83,8 +85,11 @@ export function runHand(actions: Parameters<NonNullable<ReturnType<typeof sheetH
 
 function bindCard(el: HTMLElement, sheet: HandSheet, box: HandBox): void {
   const tag = el.querySelector<HTMLInputElement>("[data-hand-tag]")!;
+  let tried = box.tag;
   const commitTag = (): void => {
-    if (tag.value.trim() === box.tag) return;
+    // Enter then the blur's change: one try for one typed tag.
+    if (!el.isConnected || tag.value.trim() === box.tag || tag.value.trim() === tried) return;
+    tried = tag.value.trim();
     runHand([{ type: "editHandBox", sheetId: sheet.id, box: box.id, tag: tag.value }], "Change a box's tag", tag.value.trim() ? `Tagged it ${tag.value.trim()}` : "Took its tag off");
   };
   tag.addEventListener("keydown", (event) => {
@@ -136,7 +141,7 @@ export function syncHandCard(): void {
     const focusedTag = card?.contains(document.activeElement) ?? false;
     closeCard();
     card = document.createElement("div");
-    card.className = "popover hand-card";
+    card.className = "popover sheet-add hand-card";
     card.dataset.handCard = "";
     card.setAttribute("role", "dialog");
     card.setAttribute("aria-label", `Box ${box.tag || ""}`.trim());

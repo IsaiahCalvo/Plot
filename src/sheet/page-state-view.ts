@@ -17,6 +17,7 @@ import { renderRiserSheetSvg } from "./riser-sheet-view.ts";
 import { renderSetScheduleSheetSvg } from "./set-schedule-sheet-view.ts";
 import { renderCustomTableSheetSvg } from "./custom-table-sheet-view.ts";
 import { isCustomTableSheet } from "../document/tables/custom.ts";
+import { renderHandLayoutSheetSvg } from "./hand-gear-view.ts";
 
 /**
  * A page Plot draws, on the desk (slice 13, page-states.md): drawn from the
@@ -44,6 +45,8 @@ function drawnSvg(document: PlotDocument, sheet: Sheet): string {
   if (isSetScheduleSheet(sheet)) return renderSetScheduleSheetSvg({ document, sheet });
   // His own tables (slice 17) are drawn the same way, though never locked.
   if (isCustomTableSheet(sheet)) return renderCustomTableSheetSvg({ document, sheet });
+  // A layout he draws himself (slice 18): his boxes, never locked.
+  if (sheet.handLayout) return renderHandLayoutSheetSvg({ document, sheet });
   return "";
 }
 

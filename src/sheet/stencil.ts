@@ -13,6 +13,10 @@ import { bindLibrary } from "./library-bind.ts";
 import { blockHaystack, hayMatches, queryWords, searchHost } from "./block-search.ts";
 import { chromeState } from "../shell/chrome-state.ts";
 import { armTopHit, paintLibraryHits } from "./stencil-search.ts";
+import { renderEquipmentStencilHtml } from "./hand-gear-stencil.ts";
+import { bindEquipmentStencil } from "./hand-gear-stencil-bind.ts";
+import { handSheetOf } from "./hand-gear-pick.ts";
+import { sheetHost } from "./sheet-manage.ts";
 
 function escapeAttr(value: string): string {
   return value.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll('"', "&quot;");
@@ -34,6 +38,9 @@ export function renderStencilHtml(input: {
   pendingBlockId: string | null;
   selectedDeviceId: string | null;
 }): string {
+  // A layout he draws himself takes the Equipment Stencil, not Blocks (slice 18).
+  const hand = handSheetOf(input.document, sheetHost.peek()?.current());
+  if (hand) return renderEquipmentStencilHtml(input.document, hand.handLayout);
   const shown = chromeState().leftPanel === "stencil" || chromeState().phoneStop === "stencil";
   if (!shown && stencilQuery) {
     stencilQuery = "";
@@ -284,6 +291,10 @@ export function bindStencil(input: {
 }): void {
   const stencil = input.root.querySelector("[data-stencil]");
   if (!stencil) {
+    return;
+  }
+  if (stencil.matches("[data-gear-stencil]")) {
+    bindEquipmentStencil(input.root);
     return;
   }
   bindLibrary({ root: input.root, document: input.document, getZoom: input.getZoom, onRejected: input.onDropRejected, onArmed: input.onStatus ?? (() => {}) });

@@ -1,9 +1,11 @@
+import "../styles/hand-gear.css";
 import type { PlotDocument, Sheet } from "../document/model.ts";
 import { viewportBoxInches } from "../document/sheet.ts";
 import { generatedColumnSvg } from "../document/typical-drawing-svg.ts";
 import { boxPart, boxRects, handArea, HAND_TITLE, type HandLayout } from "../document/hand-gear.ts";
 import { handSheetItem } from "../document/hand-gear-draw.ts";
 import { ensurePaperFontsOnScreen } from "./paper-fonts-screen.ts";
+import { artReady } from "../document/typical-gen/art.ts";
 import { handPick, scheduleHandSync } from "./hand-gear-pick.ts";
 
 /**
@@ -42,18 +44,19 @@ export function renderHandLayoutSheetSvg(input: { document: PlotDocument; sheet:
   const sheet = input.sheet;
   if (!sheet.handLayout) return "";
   const view = viewportBoxInches(sheet);
-  const item = handSheetItem(sheet, view);
+  // The test site loads the drawing art after its first screen (typical-gen/art.ts); the app paints again when it lands.
+  const item = artReady() ? handSheetItem(sheet, view) : null;
   const layout = sheet.handLayout;
   const area = handArea(layout, view);
   ensurePaperFontsOnScreen();
   const empty = layout.boxes.length === 0
-    ? `<text class="hand-empty" x="${r(area.x + 0.4)}" y="${r(area.y + 0.6)}" font-size="0.22">Drag ${layout.kind === "wall" ? "plywood, a rack and boxes" : "an enclosure, boards and supplies"} from the Equipment Stencil on the left. Each lands at its real size.</text>`
+    ? `<text class="hand-empty" x="${r(area.x + 0.4)}" y="${r(area.y + 0.6)}" font-size="0.3">Drag ${layout.kind === "wall" ? "plywood, a rack and boxes" : "an enclosure, boards and supplies"} from the Equipment Stencil on the left. Each lands at its real size.</text>`
     : "";
   scheduleHandSync();
   return `<svg class="detail-sheet hand-sheet" data-hand-sheet="${esc(sheet.id)}" data-hand-kind="${layout.kind}" viewBox="0 0 ${r(view.w)} ${r(view.h)}" width="100%" height="100%" preserveAspectRatio="none" aria-label="${esc(sheet.titleBlock.drawingTitle || HAND_TITLE[layout.kind])}">
       <rect class="ds-paper" x="0" y="0" width="${r(view.w)}" height="${r(view.h)}"/>
       <rect class="hand-area" data-hand-area x="${r(area.x)}" y="${r(area.y)}" width="${r(area.w * area.s)}" height="${r(area.h * area.s)}"/>
-      ${item ? generatedColumnSvg(item) : ""}
+      ${item ? generatedColumnSvg(item) : `<text x="${r(view.w / 2)}" y="${r(view.h / 2)}" text-anchor="middle" font-size="0.3" fill="currentColor" class="hand-empty">Loading the drawings…</text>`}
       ${empty}
       <g class="hand-hits">${hitsSvg(sheet as Sheet & { handLayout: HandLayout })}</g>
     </svg>`;
