@@ -576,16 +576,19 @@ function pressInPane(index: number, event: PointerEvent, deviceId: string | null
  * desk does not, pick it there and leave the desk alone. False sends the
  * caller to the usual path (the desk opens the Sheet).
  */
-export function routeDevicePick(deviceId: string): boolean {
+export function routeDevicePick(picked: string | readonly string[]): boolean {
   const document = host?.document();
   if (!host || !document || layout.mode === "single" || isPhone()) return false;
+  // Several rows (slice 16) all sit on the first one's Sheet: it decides.
+  const ids = typeof picked === "string" ? [picked] : picked;
+  const deviceId = ids[0] ?? "";
   const device = document.devices.find((item) => item.id === deviceId);
   if (!device || device.placement.kind !== "placed") return false;
   const sheetId = device.placement.sheetId;
   if (sheetId === host.openSheetId()) return false;
   const shown = views.findIndex((view, index) => index !== layout.active && view.content.kind === "sheet" && view.content.sheetId === sheetId);
   if (shown < 0) return false;
-  host.pickOnSheet(sheetId, [{ kind: "device", id: deviceId }]);
+  host.pickOnSheet(sheetId, ids.map((id) => ({ kind: "device" as const, id })));
   window.setTimeout(() => {
     doSync(true);
     views[shown]?.sheet?.revealDevice(deviceId);

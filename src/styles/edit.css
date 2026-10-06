@@ -258,6 +258,21 @@
   opacity: 0.6;
 }
 
+/* Why a verb is missing (slice 16): a small muted mark whose tip says it. */
+.sel-bar-why {
+  display: inline-flex;
+  align-items: center;
+  margin-left: calc(-1 * var(--sp-05));
+  opacity: 0.5;
+  pointer-events: auto;
+  cursor: help;
+}
+
+/* Over a table's rows the bar floats on the window, not the canvas (slice 16). */
+.selection-bar.is-floating {
+  position: fixed;
+}
+
 .sel-bar-what {
   max-width: 160px;
   overflow: hidden;

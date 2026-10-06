@@ -1591,7 +1591,8 @@ export function bindShapeEditing(input: {
         // A press on bare paper clears the selection, but only if there was one.
         // Reporting an empty selection as a change repaints the desk on every
         // stray press, and a press that straddles a repaint fires no `click`.
-        if (selected().length > 0) {
+        // Shift, Ctrl or Cmd keeps it: that press adds a riser group or a schedule row to the pick (slice 16).
+        if (selected().length > 0 && !(event.shiftKey || event.ctrlKey || event.metaKey)) {
           input.onSelectItems?.([]);
         }
         return;
