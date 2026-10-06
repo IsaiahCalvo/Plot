@@ -494,3 +494,15 @@ UX architecture slice 13 (2026-10-06). Design: `docs/ui/ux-architecture/page-sta
 - 2026-10-06 (made by Claude, Isaiah may overrule): In the whole set, the first row names its pages above them, as every later row does. It has nothing above it, so it gets the same room.
 - 2026-10-06 (made by Claude, Isaiah may overrule): While a view is picked, its title, number bubble and card drop just enough to keep 12 screen px clear of the blue outline and handles. Unpicked, and on paper, they keep Schneider's spacing.
 - 2026-10-06 (made by Claude, Isaiah may overrule): The Equipment Stencil draws rack gear as a front panel with its two mounting ears and a row of ports, at least 9 of the tile's 30 units tall and a little taller for each U. To scale a 1U part was a line.
+
+### UI audit 10
+
+`docs/ui/audit-ui/ROUND-10.md`. Tests: `test/ui-audit-10.test.ts`; look: `scripts/audit-ui-10-look.mjs`.
+
+- 2026-10-06 (made by Claude, Isaiah may overrule): In the search strip, Space runs an action only when what you typed is exactly its short name: its key ("L") or its AutoCAD name ("RO", "DIM"). Any other Space is a space, so "move plan" and "cable schedule" can be typed. Enter still runs the highlighted row.
+- 2026-10-06 (made by Claude, Isaiah may overrule): Search matches several words one by one: "cable sched" finds Cable Schedule, "zoom to sel" finds Zoom to selection.
+- 2026-10-06 (made by Claude, Isaiah may overrule): Every row of the canvas right-click menu is in search too (Move plan, Lock plan, Copy to clipboard, Paste, Arrange, Hide and Lock of a Layer, Move to Layer, Zoom to selection, Resize, Put tag back and the rest). Search runs the menu's own row, so a row the menu greys out is greyed out in search. The point rows (Delete point, Add point, Straighten) stay in the menu only, since they need the spot you right-clicked.
+- 2026-10-06 (made by Claude, Isaiah may overrule): Every table in the job opens from search (Cable Schedule, Enclosure Schedule and the rest), with the Schedules panel closed. The old Camera, Door and Patching entries only worked while that panel was open.
+- 2026-10-06 (made by Claude, Isaiah may overrule): The Fill list's previews draw dots on a heavier pen, and a pattern drawn at a building's size (Concrete, Sand, Gravel) is drawn smaller in its tile until it has enough ink to read. The sheet and the PDF are unchanged.
+- 2026-10-06 (made by Claude, Isaiah may overrule): The fill toast names the fill you now have: "Fill: Brick hatch", "Fill: Solid blue", "Fill: None", "Outline: red".
+- 2026-10-06 (made by Claude, Isaiah may overrule): The page card's "In the set" line reads "It is in the page count and the Drawing List, and Issue prints it." It used to say "Sheet N of M", which read like a blank.
