@@ -91,6 +91,15 @@ describe("In the set", () => {
     expect(issued.issues!.at(-1)!.sheetIds).not.toContain(id);
   });
 
+  it("keeps a draft a draft through a renumber", () => {
+    const { doc, id } = withDraftDiagram(school);
+    const moved = run(doc, { type: "moveSheet", sheetId: id, section: "C", index: 0 }, { type: "renumberSheets", section: "C" });
+    const first = moved.sections.find((section) => section.letter === "C")!.sheets[0]!;
+    expect(first.id).toBe("C1");
+    expect(first.inSet).toBe(false);
+    expect(drawingList(moved).rows.map((row) => row.number)).not.toContain("C01");
+  });
+
   it("says every Sheet is a draft when none is left to issue", async () => {
     const doc = authoredSheets(school).reduce((next, sheet) => run(next, { type: "setSheetInSet", sheetId: sheet.id, inSet: false }), school);
     expect(drawingList(doc).rows).toHaveLength(0);
