@@ -65,7 +65,8 @@ function patchArgs(document: PlotDocument, args: Args): PathwayPatch {
   const spacing = num(args, "spacing");
   if (spacing !== undefined) patch.spacingFt = spacing;
   if (flag(args, "points") !== undefined) patch.points = pointsArg(flag(args, "points")!);
-  if (flag(args, "devices") !== undefined) patch.deviceIds = flags(args, "devices").map((tag) => findDeviceRef(document, tag).id);
+  // --devices none: the route carries no Device's cable (the Cable Schedule names no pathway for them).
+  if (flag(args, "devices") !== undefined) patch.deviceIds = flag(args, "devices")!.trim().toLowerCase() === "none" ? [] : flags(args, "devices").map((tag) => findDeviceRef(document, tag).id);
   return patch;
 }
 
@@ -95,7 +96,7 @@ export const PATHWAY_COMMANDS: Command[] = [
   },
   {
     name: "pathway edit",
-    usage: `plot pathway edit <job> <B01/1> [--kind ${KINDS}] [--size 1"] [--to IDF-2] [--spacing 5] [--points "..."] [--devices C-1-01,...]`,
+    usage: `plot pathway edit <job> <B01/1> [--kind ${KINDS}] [--size 1"] [--to IDF-2] [--spacing 5] [--points "..."] [--devices C-1-01,...|none]`,
     summary: "Change a pathway: its kind, size, closet end, J-hook spacing, route or Devices.",
     run: (ctx, args) =>
       write(ctx, args, (doc) => {
