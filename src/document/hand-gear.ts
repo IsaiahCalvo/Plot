@@ -1,3 +1,4 @@
+import { HAND_SCALES, scaleOf, type HandScale } from "./hand-scale.ts";
 import { cleanTyped, HAND_KINDS, isTyped, partOf, typedProblem, type HandKind, type HandPart, type PartRef } from "./hand-parts.ts";
 
 /**
@@ -12,11 +13,9 @@ import { cleanTyped, HAND_KINDS, isTyped, partOf, typedProblem, type HandKind, t
 
 export type { HandKind } from "./hand-parts.ts";
 
-/** Inches on paper to the foot, as a scale is said: 1" = 1'-0". */
-export const HAND_SCALES = ["1/2", "3/4", "1", "1-1/2", "3"] as const;
-export type HandScale = (typeof HAND_SCALES)[number];
-const PER_FOOT: Record<HandScale, number> = { "1/2": 0.5, "3/4": 0.75, "1": 1, "1-1/2": 1.5, "3": 3 };
-export const DEFAULT_SCALE: Record<HandKind, HandScale> = { wall: "1", panel: "3" };
+/** Inches to the foot on 11 x 17, the paper Plot's scale words are true on: 1" = 1'-0". */
+export { HAND_SCALES, scaleOf, type HandScale } from "./hand-scale.ts";
+export const DEFAULT_SCALE: Record<HandKind, HandScale> = { wall: "1", panel: "1-1/2" };
 
 export type HandBox = {
   /** Unique on its Sheet: "b1". */
@@ -34,8 +33,6 @@ export type HandBox = {
 
 export type HandLayout = { readonly kind: HandKind; readonly scale: HandScale; readonly boxes: readonly HandBox[] };
 
-/** Paper inches per real inch. */
-export const scaleOf = (scale: HandScale): number => PER_FOOT[scale] / 12;
 export const scaleWords = (scale: HandScale): string => `${scale}" = 1'-0"`;
 export const HAND_TITLE: Record<HandKind, string> = { wall: "Wall Layout", panel: "Panel Layout" };
 

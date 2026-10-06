@@ -24,6 +24,7 @@ import { PAGE_COMMANDS } from "./commands-page.ts";
 import { VIEWPORT_COMMANDS } from "./commands-viewport.ts";
 import { OVERRIDE_COMMANDS } from "./commands-override.ts";
 import { GEAR_COMMANDS } from "./commands-gear.ts";
+import { HAND_GEAR_COMMANDS } from "./commands-hand-gear.ts";
 import type { Command } from "./command-types.ts";
 
 /**
@@ -44,6 +45,8 @@ export const COMMANDS: readonly Command[] = [
   // The first v4 wave: closets, riser, pathways and the plan, schedules, front of the set, panels.
   ...CLOSET_COMMANDS,
   ...GEAR_COMMANDS,
+  // Wall and panel layouts drawn by hand from the Equipment Stencil (slice 18).
+  ...HAND_GEAR_COMMANDS,
   ...RISER_COMMANDS,
   ...PATHWAY_COMMANDS,
   ...SCHEDULE_COMMANDS,

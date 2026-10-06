@@ -6,7 +6,7 @@ import { WALL_WEIGHT } from "./wall-fields/draw-wall.ts";
 import { WALL_MAX_SCALE } from "./wall-fields/layout.ts";
 import { amps, keyList, table } from "./wall-fields/draw-tables.ts";
 import { WALL } from "./paper-tokens.ts";
-import { boxPart, boxRects, handArea, HAND_PAD_IN, HAND_TABLES_IN, HAND_TITLE, railsOf, scaleWords, U_IN, type HandBox, type HandLayout, type Rect } from "./hand-gear.ts";
+import { boxPart, boxRects, handArea, HAND_PAD_IN, HAND_TABLES_IN, HAND_TITLE, railsOf, U_IN, type HandBox, type HandLayout, type Rect } from "./hand-gear.ts";
 import { handTables, type AmpTable } from "./hand-gear-tables.ts";
 import type { HandPart } from "./hand-parts.ts";
 
@@ -66,12 +66,34 @@ function rackBox(b: HandBox, p: HandPart, r: Rect, key: number | undefined, R: n
   return out;
 }
 
-function rackGear(b: HandBox, p: HandPart, r: Rect, key: number | undefined): Prim[] {
+/** Words that fit a bar: smaller down to 2.5 pt, then cut with an ellipsis. */
+function fitWords(text: string, w: number, most: number): { s: string; size: number } {
+  let size = most;
+  while (size > 2.5 && textWidth(text, size) > w) size -= 0.25;
+  let s = text;
+  while (s.length > 1 && textWidth(s, size) > w) s = s.slice(0, -2) + "…";
+  return { s, size };
+}
+
+function rackGear(b: HandBox, p: HandPart, r: Rect): Prim[] {
   const out: Prim[] = [rect(r.x, r.y, r.w, r.h, `hand:${b.id}`, WEIGHT.thin, "#ffffff")];
-  const size = Math.min(TEXT.body, r.h * 72 * 0.6);
-  const s = [b.tag ? `${b.tag}, ${p.label}` : p.label, b.byOthers ? "(by others)" : ""].filter(Boolean).join(" ");
-  out.push({ t: "text", x: r.x + pt(2), y: r.y + r.h / 2 + pt(size * 0.35), s, size, tag: "gearWords" });
-  if (key !== undefined) out.push(...keyAt(r.x + r.w - pt(6), r.y + r.h / 2, key));
+  const words = [b.tag ? `${b.tag}, ${p.label}` : p.label, b.byOthers ? "(by others)" : ""].filter(Boolean).join(" ");
+  const fit = fitWords(words, r.w - pt(4), Math.min(TEXT.body, r.h * 72 * 0.62));
+  out.push({ t: "text", x: r.x + pt(2), y: r.y + r.h / 2 + pt(fit.size * 0.35), s: fit.s, size: fit.size, tag: "gearWords" });
+  return out;
+}
+
+/** Key bubbles for a rack's gear, in a column right of the rack, each led to its bar and kept clear of the next. */
+function rackKeys(items: { y: number; key: number }[], right: number): Prim[] {
+  const out: Prim[] = [];
+  const gap = pt(8);
+  let last = -Infinity;
+  for (const one of [...items].sort((a, b) => a.y - b.y)) {
+    const y = Math.max(one.y, last + gap);
+    last = y;
+    out.push({ t: "line", x1: right - pt(4), y1: one.y, x2: right + pt(5), y2: y, w: WEIGHT.thin, tag: "keyLeader" });
+    out.push(...keyAt(right + pt(8.5), y, one.key));
+  }
   return out;
 }
 
@@ -103,6 +125,7 @@ export function handColumn(layout: HandLayout, view: View, title: string): Gener
     const rects = boxRects(layout);
     const tables = handTables(layout);
     const prims: Prim[] = [];
+    const rackBubbles = new Map<number, { y: number; key: number }[]>();
     // Plywood and trough first, then racks, then what hangs on them.
     const order = (b: HandBox) => ({ plywood: 0, trough: 1, box: 2, rack: 2, rackGear: 3 })[boxPart(b)?.role ?? "box"] + (b.rack ? 1 : 0);
     for (const b of [...layout.boxes].sort((a, c) => order(a) - order(c))) {
@@ -113,16 +136,24 @@ export function handColumn(layout: HandLayout, view: View, title: string): Gener
       const key = tables.keyOf.get(b.id);
       if (p.role === "plywood" || p.role === "trough") prims.push(...wallSide(b, p, r));
       else if (p.role === "rack") prims.push(...rackBox(b, p, r, key, R));
-      else if (b.rack) prims.push(...rackGear(b, p, r, key));
+      else if (b.rack) {
+        prims.push(...rackGear(b, p, r));
+        if (key !== undefined) {
+          const frame = rects.get(b.rack.box);
+          const right = frame ? ax + (frame.x + frame.w) * R : r.x + r.w;
+          const list = rackBubbles.get(right) ?? [];
+          list.push({ y: r.y + r.h / 2, key });
+          rackBubbles.set(right, list);
+        }
+      }
       else prims.push(...plainBox(b, p, r, key));
     }
+    for (const [right, items] of rackBubbles) prims.push(...rackKeys(items, right));
     const tx = (view.w - HAND_PAD_IN - HAND_TABLES_IN) / k;
     const tw = HAND_TABLES_IN / k;
     let y = ay + pt(WALL.title);
     prims.push({ t: "text", x: tx, y, s: title || HAND_TITLE[layout.kind], size: WALL.title, bold: true, tag: "handTitle" });
-    y += pt(10);
-    prims.push({ t: "text", x: tx, y, s: `Scale: ${scaleWords(layout.scale)}`, size: TEXT.body, tag: "handScale" });
-    y += pt(12);
+    y += pt(14);
     const blocks = [
       tables.key.length ? keyList(tables.key.map((e) => ({ key: e.key, text: e.text })), tx, y, tw) : null,
     ];
