@@ -113,7 +113,16 @@ export function wallSceneBelowSvg(scene: WallScene, px: number, casing = ""): st
   const w = scene.stroke.weightIn * px;
   const fills = (scene.fills ?? []).map((area) => wallFillSvg(area, px, scene.stroke.color, w)).join("");
   const bodies = scene.bodies
-    .map((body) => `<path class="wall-body" d="${ringsPath(body.rings, px)}" fill="none" fill-rule="evenodd" stroke="${esc(scene.stroke.color)}" stroke-width="${n(wallLineWeightIn(body.weightIn ?? scene.stroke.weightIn) * px)}" />`)
+    .map((body) => {
+      const ink = `fill="none" stroke="${esc(scene.stroke.color)}"`;
+      if (!body.edges) {
+        return `<path class="wall-body" d="${ringsPath(body.rings, px)}" ${ink} fill-rule="evenodd" stroke-width="${n(wallLineWeightIn(body.weightIn ?? scene.stroke.weightIn) * px)}" />`;
+      }
+      // Walls of different weights joined in one run: each face at its own wall's weight.
+      const byWeight = new Map<number, string>();
+      for (const e of body.edges) byWeight.set(e.weightIn, `${byWeight.get(e.weightIn) ?? ""}M${n(e.a.xIn * px)} ${n(e.a.yIn * px)} L${n(e.b.xIn * px)} ${n(e.b.yIn * px)} `);
+      return [...byWeight].map(([w, d]) => `<path class="wall-body" d="${d.trim()}" ${ink} stroke-linecap="round" stroke-width="${n(wallLineWeightIn(w) * px)}" />`).join("");
+    })
     .join("");
   return `<g class="wall-scene" aria-hidden="true">${zones}${casing}${fills}${bodies}</g>`;
 }

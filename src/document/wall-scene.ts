@@ -3,8 +3,9 @@ import { doorTag, openingMarks, type DoorTag, type SymbolMark } from "./openings
 import { pageScaleOf, scaleOfLabel } from "./scale.ts";
 import type { Shape, StrokeStyle } from "./shapes.ts";
 import type { Sheet } from "./sheet.ts";
-import type { Point } from "./geom.ts";
-import { pointInRing, solidSample, wallOutline, type WallBody, type WallFillArea } from "./wall-geometry.ts";
+import { distanceToSegment, type Point } from "./geom.ts";
+import type { WallGeom } from "./walls.ts";
+import { pointInRing, solidSample, wallOutline, type WallBody, type WallEdge, type WallFillArea } from "./wall-geometry.ts";
 import { isWall, WALL_STROKE_IN } from "./wall-actions.ts";
 import { ARCH_LINE_IN } from "./print-arch-ink.ts";
 import { zoneAreaLabel, zoneLabelPoint, type ZoneGeom } from "./zones.ts";
@@ -202,6 +203,26 @@ export function wordsAndGlyphs(sheet: Pick<Sheet, "id">, planText: readonly Plan
   return out;
 }
 
+/** Each outline edge with the weight of the nearest wall: the one whose face it is. */
+function edgeWeights(body: WallBody, walls: readonly (Shape & { readonly geom: WallGeom })[]): WallEdge[] {
+  return body.rings.flatMap((ring) =>
+    ring.map((a, index) => {
+      const b = ring[(index + 1) % ring.length]!;
+      const mid = { xIn: (a.xIn + b.xIn) / 2, yIn: (a.yIn + b.yIn) / 2 };
+      let best = walls[0]!;
+      let gap = Infinity;
+      for (const wall of walls) {
+        const d = Math.abs(distanceToSegment(mid, wall.geom.a, wall.geom.b) - wall.geom.thicknessIn / 2);
+        if (d < gap) {
+          gap = d;
+          best = wall;
+        }
+      }
+      return { a, b, weightIn: best.stroke.weightIn };
+    }),
+  );
+}
+
 export function wallScene(sheet: Sheet, planText?: readonly PlanTextBox[]): WallScene {
   const walls = sheet.shapes.filter((shape) => isWall(shape) && !isLayerHidden(sheet.layerStates, shape.layerId)).filter(isWall);
   const outline = wallOutline(walls.map((shape) => ({ id: shape.id, geom: shape.geom })));
@@ -216,11 +237,15 @@ export function wallScene(sheet: Sheet, planText?: readonly PlanTextBox[]): Wall
     .filter((shape) => !isLayerHidden(sheet.layerStates, shape.layerId))
     .map((shape) => zoneOf(shape, scale, planText));
   const stroke = walls[0]?.stroke ?? { weightIn: WALL_STROKE_IN, dash: [], color: "#131313" };
-  // Each body strokes at the heaviest weight among its own walls, so the Stroke pick on any wall shows.
-  const bodies = outline.bodies.map((body) => {
+  // A body strokes at its walls' weight. When the walls joined into it differ,
+  // each edge takes the weight of the wall it bounds, so a Stroke pick on any one wall shows.
+  const bodies = outline.bodies.map((body): WallBody => {
     const outer = body.rings[0] ?? [];
     const own = walls.filter((wall) => pointInRing(solidSample(wall.geom), outer) && !body.rings.slice(1).some((hole) => pointInRing(solidSample(wall.geom), hole)));
-    return own.length > 0 ? { ...body, weightIn: Math.max(...own.map((wall) => wall.stroke.weightIn)) } : body;
+    if (own.length === 0) return body;
+    const weights = new Set(own.map((wall) => wall.stroke.weightIn));
+    if (weights.size === 1) return { ...body, weightIn: own[0]!.stroke.weightIn };
+    return { ...body, weightIn: Math.max(...weights), edges: edgeWeights(body, own) };
   });
   return { bodies, fills: outline.fills, stroke, openings, zones };
 }

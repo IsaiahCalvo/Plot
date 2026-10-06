@@ -20,12 +20,17 @@ import type { WallFill, WallGeom } from "./walls.ts";
 
 export type WallInput = { readonly id: string; readonly geom: WallGeom };
 
+/** One edge of a merged outline and the Stroke weight of the wall it is a face of. */
+export type WallEdge = { readonly a: Point; readonly b: Point; readonly weightIn: number };
+
 /** One merged piece of wall: the outer ring first, then any holes (the rooms). */
 export type WallBody = {
   readonly rings: readonly (readonly Point[])[];
   readonly filled: boolean;
   /** The heaviest Stroke weight of the walls merged into this body, paper inches (wall-scene.ts). */
   readonly weightIn?: number;
+  /** Set only when the joined walls differ in weight: each outline edge with its own wall's weight. */
+  readonly edges?: readonly WallEdge[];
 };
 
 /**

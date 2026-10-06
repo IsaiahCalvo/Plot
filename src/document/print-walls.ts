@@ -125,7 +125,16 @@ export function drawWallScene(page: PdfPageBuilder, sheet: Sheet, scene: WallSce
     paintWallFill(page, area.fill, area.rings.map((ring) => ring.map((p) => shift(p, o))));
   }
   for (const body of scene.bodies) {
-    page.lineWidthIn(wallLineWeightIn(body.weightIn)).ringsIn(body.rings.map((ring) => ring.map((p) => shift(p, o))), "s");
+    if (!body.edges) {
+      page.lineWidthIn(wallLineWeightIn(body.weightIn)).ringsIn(body.rings.map((ring) => ring.map((p) => shift(p, o))), "s");
+      continue;
+    }
+    // Walls of different weights joined in one run: each face at its own wall's weight.
+    page.save().raw("1 J");
+    for (const e of body.edges) {
+      page.lineWidthIn(wallLineWeightIn(e.weightIn)).pathIn(shift(e.a, o), [{ kind: "L", to: shift(e.b, o) }], "S");
+    }
+    page.restore();
   }
   page.lineWidthIn(ARCH_LINE_IN);
   page.fillRgb(WALL_FILL);

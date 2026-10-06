@@ -98,6 +98,12 @@ describe("a wall's Fill", () => {
     const heavy = apply(doc, { type: "setShapeStroke", sheetId: S, shapeId: ids[2]!, stroke: { weightIn: 0.05 } });
     expect(deskSvg(heavy)).not.toBe(deskSvg(doc));
     expect(pdfOps(heavy)).not.toBe(pdfOps(doc));
+    // A thinner pick on one wall of a joined room shows too, on that wall's faces only.
+    const thin = apply(doc, { type: "setShapeStroke", sheetId: S, shapeId: ids[0]!, stroke: { weightIn: 0.008 } });
+    expect(deskSvg(thin)).not.toBe(deskSvg(doc));
+    expect(pdfOps(thin)).not.toBe(pdfOps(doc));
+    const body = wallScene(findSheet(thin, S)!).bodies[0]!;
+    expect(new Set(body.edges?.map((e) => e.weightIn))).toEqual(new Set([0.008, 0.02]));
   });
 
   it("survives a save and reload", () => {
