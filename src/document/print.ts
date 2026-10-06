@@ -10,6 +10,7 @@ import {
   formatSheetInSet,
   viewportBoxInches,
   setSheets,
+  allSheets,
   type Sheet,
 } from "./sheet.ts";
 import { isLayerHidden } from "./layers.ts";
@@ -141,6 +142,8 @@ export function parsePrintScope(input: PrintScope | undefined, total: number): P
 
 export function sheetsForIssue(document: PrintDocument, scope?: PrintScope): Sheet[] {
   const sheets = issuedSheets(document);
+  // Every Sheet a draft (slice 19): say why there is nothing to print.
+  if (sheets.length === 0 && allSheets(document).some((sheet) => sheet.inSet === false)) throw new IssueError("Every Sheet is a draft. Put one in the set to issue");
   const parsed = parsePrintScope(scope, sheets.length);
   if (sheets.length === 0) {
     throw new IssueError("This Project has no Sheets to Issue");

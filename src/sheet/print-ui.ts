@@ -285,6 +285,7 @@ const STYLE_FIELDS: readonly { attr: string; key: keyof PrintPrompt; label: stri
 function previewLine(prompt: PrintPrompt): string {
   const count = previewIssueCount(prompt);
   if (prompt.pageCount === 0) {
+    if ((prompt.drafts ?? []).length > 0) return "Every Sheet is a draft. Put one in the set to issue.";
     return "This Project has no Sheets to Issue.";
   }
   if (count === 0) {

@@ -243,6 +243,24 @@
   pointer-events: none;
 }
 
+/* A draft, out of the set (slice 19): a tag on the paper's top edge, in
+   paper pixels so it scales with the page. Never printed: Issue skips drafts. */
+.paper-draft {
+  position: absolute;
+  z-index: 4;
+  top: 6px;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 6px 28px;
+  border: 4px dashed var(--ink-muted);
+  border-radius: 14px;
+  background: var(--paper);
+  color: var(--ink-body);
+  font: var(--weight-medium) 52px / 1.2 var(--font-ui);
+  white-space: nowrap;
+  pointer-events: none;
+}
+
 .viewport-hit {
   position: absolute;
   z-index: 2;
