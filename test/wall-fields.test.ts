@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { noAutoSchedules } from "./no-auto-schedules.ts";
 import { createProject, parsePlot, serializePlot, type PlotDocument } from "../src/document/model.ts";
 import { closetsOf } from "../src/document/wall-fields/closets.ts";
+import { closetChoicesOf } from "../src/document/wall-fields/closet-choices.ts";
 import { closetGear, controllersFor } from "../src/document/wall-fields/gear.ts";
 import { wallFieldSet } from "../src/document/wall-fields/columns.ts";
 import { enclosureScheduleRows, wallColumnsOnSheet } from "../src/document/wall-fields/sheets.ts";
@@ -41,7 +42,7 @@ describe("closets and their gear come from the job", () => {
     doc = act(doc, { type: "setClosetSetting", closetKey: key, rack: "6" });
     expect(frame(doc).units).toBe(6);
     expect(closetGear(doc, closetsOf(doc)[0]!, 1).warnings.some((w) => /Pick a bigger rack/.test(w))).toBe(true);
-    expect(parsePlot(serializePlot(doc)).closetSettings).toEqual([{ key, rack: "6" }]);
+    expect(closetChoicesOf(parsePlot(serializePlot(doc)))).toEqual([{ key, rack: "6" }]);
   });
 
   it("draws HPE Aruba switches by default, and Cisco Meraki MS130s when he picks Meraki for the closet", () => {
@@ -51,7 +52,7 @@ describe("closets and their gear come from the job", () => {
     expect(sw(doc).map((i) => [i.maker, i.partNumber, i.art])).toEqual([["HPE Aruba", "JL675A", "vendor:hpe-aruba/JL675A:front"]]);
     doc = act(doc, { type: "setClosetSetting", closetKey: key, switchMaker: "meraki" });
     expect(sw(doc).map((i) => [i.maker, i.partNumber, i.art])).toEqual([["Cisco Meraki", "MS130-48P", "vendor:meraki/MS120-48FP:front"]]);
-    expect(parsePlot(serializePlot(doc)).closetSettings).toEqual([{ key, switchMaker: "meraki" }]);
+    expect(closetChoicesOf(parsePlot(serializePlot(doc)))).toEqual([{ key, switchMaker: "meraki" }]);
     // A small closet (18 drops or fewer on the switch) takes the 24-port MS130-24P.
     let small = schoolJob({ doors: 1, cameras: 4, aps: 0 });
     small = act(small, { type: "setClosetSetting", closetKey: closetsOf(small)[0]!.key, switchMaker: "meraki" });
@@ -136,7 +137,7 @@ describe("Section G lays itself out and follows the plan", () => {
     expect(titles).toEqual(["Wall Layout IDF 1-05", "Rack Elevation IDF 1-05", "Wall Layout IDF 2-05, Existing Conditions"]);
     expect(texts(doc)).toContain("Existing conditions, field verify");
     const back = parsePlot(serializePlot(doc));
-    expect(back.closetSettings).toEqual([{ key: "idf 2-05", wall: "existing" }]);
+    expect(closetChoicesOf(back)).toEqual([{ key: "idf 2-05", wall: "existing" }]);
     expect(wallFieldSet(back).columns.map((c) => c.title)).toEqual(titles);
   });
 

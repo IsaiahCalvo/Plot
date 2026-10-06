@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { applyAction, type PlotAction, type PlotDocument } from "../src/document/model.ts";
+import { applyAction, parsePlot, serializePlot, type PlotAction, type PlotDocument } from "../src/document/model.ts";
 import { newProjectDocument } from "../src/document/new-project.ts";
 import { closetPlanOf } from "../src/document/closets.ts";
 import { closetNetworkBy, withSwitchBy, switchByOfContents } from "../src/document/closet-network.ts";
@@ -74,7 +74,7 @@ describe("one setting says who furnishes a closet's switch", () => {
   it("an old job whose card said By EDC prints SW (By EDC) on its riser", () => {
     let doc = job();
     const id = mdf(doc).id;
-    doc = { ...doc, closetSettings: [{ key: id, network: "edc" }] };
+    doc = parsePlot(JSON.stringify({ ...JSON.parse(serializePlot(doc)), closetSettings: [{ key: id, network: "edc" }] }));
     expect(closetPlanOf(doc).closets[0]!.contents).toEqual(["PP (C6)", "SW (By EDC)"]);
     expect(g02Others(doc)).toBe(false);
   });

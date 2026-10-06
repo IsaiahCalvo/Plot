@@ -2,7 +2,8 @@ import type { PlotAction, PlotDocument } from "../document/model.ts";
 import { addableGear, swapsFor, type Equipment } from "../document/wall-fields/catalog.ts";
 import type { ClosetGear } from "../document/wall-fields/gear.ts";
 import { fixedBox } from "../document/wall-fields/gear-edit.ts";
-import { addActions, boxName, byActions, closetBoxes, findBox, GearError, hideActions, modelActions, offsetActions, resetActions, type BoxRow } from "../document/wall-fields/gear-actions.ts";
+import { addActions, boxName, byActions, closetBoxes, findBox, GearError, hideActions, inRackUnits, modelActions, offsetActions, resetActions, type BoxRow } from "../document/wall-fields/gear-actions.ts";
+import { TYPED_LIMITS, type TypedModel } from "../document/wall-fields/gear-overrides.ts";
 import { esc } from "./sheet-manage.ts";
 
 /**
@@ -10,8 +11,12 @@ import { esc } from "./sheet-manage.ts";
  * closet's wall and in its rack, with its model, who furnishes it, how far he
  * moved it on the plywood, Hide, and Plot's value back. A box he changed wears
  * the override dot. Every change goes to the one overrides store
- * (gear-actions.ts), so the page card lists it with Reset too.
+ * (gear-actions.ts), so the page card lists it with Reset too. The model
+ * picker also takes a part number Plot does not know ("Type a part number"):
+ * maker, part, a few words and its size, drawn as a plain labeled box.
  */
+
+const TYPED = "__typed";
 
 const eqName = (eq: Pick<Equipment, "maker" | "partNumber" | "description">): string => [eq.maker, eq.partNumber || eq.description].filter(Boolean).join(" ");
 
@@ -25,7 +30,30 @@ function modelCell(row: BoxRow): string {
   const options = swapsFor(g.kind).map((eq) => ({ value: eq.id, label: eqName(eq), on: eq.id === g.id }));
   if (!options.some((o) => o.on)) options.unshift({ value: "", label: now, on: true });
   const plotId = g.plot?.id ?? g.id;
-  return `<select data-ce-model="${esc(g.key)}" aria-label="Model of ${esc(boxName(g))}">${options.map((o) => `<option value="${esc(o.value)}" ${o.on ? "selected" : ""}>${esc(o.label)}${o.value === plotId && !g.added ? " (Plot's)" : ""}</option>`).join("")}</select>`;
+  const typed = `<option value="${TYPED}">${g.typed ? "Change the part you typed" : "Type a part number"}</option>`;
+  return `<select data-ce-model="${esc(g.key)}" aria-label="Model of ${esc(boxName(g))}">${options.map((o) => `<option value="${esc(o.value)}" ${o.on ? "selected" : ""}>${esc(o.label)}${o.value === plotId && !g.added ? " (Plot's)" : ""}</option>`).join("")}${typed}</select>`;
+}
+
+/** The small form under a box's row for a part number Plot does not know; filled with what he typed before, else Plot's size. */
+function typedFormHtml(row: BoxRow): string {
+  const g = row.item;
+  const t = g.typed;
+  const size = g.plot?.size ?? g.size;
+  const field = (name: string, label: string, value: string, more = "") => `<label class="ce-tf"><span>${esc(label)}</span><input type="text" data-ce-tf="${name}" value="${esc(value)}" ${more}></label>`;
+  const number = (name: string, label: string, value: number, min: number, max: number, step: string) => `<label class="ce-tf ce-tf-n"><span>${esc(label)}</span><input type="number" data-ce-tf="${name}" value="${value}" min="${min}" max="${max}" step="${step}"></label>`;
+  const units = inRackUnits(g);
+  const sizeFields = units
+    ? number("units", "Rack units", t?.units ?? g.plot?.units ?? g.units ?? 1, 1, TYPED_LIMITS.maxUnits, "1")
+    : `${number("widthIn", "Width (in)", t?.widthIn ?? size.w, TYPED_LIMITS.minIn, TYPED_LIMITS.maxIn, "0.5")}${number("heightIn", "Height (in)", t?.heightIn ?? size.h, TYPED_LIMITS.minIn, TYPED_LIMITS.maxIn, "0.5")}`;
+  return `<tr class="ce-typed" data-ce-typed="${esc(g.key)}"><td colspan="5">
+    <div class="ce-tf-grid">
+      ${field("maker", "Maker", t?.maker ?? "", `maxlength="${TYPED_LIMITS.maker}" placeholder="Eaton"`)}
+      ${field("partNumber", "Part number", t?.partNumber ?? "", `maxlength="${TYPED_LIMITS.part}" placeholder="5PX1500RT2U" required`)}
+      ${field("description", "What it is", t?.description ?? "", `maxlength="${TYPED_LIMITS.description}" placeholder="${esc(g.label)}"`)}
+      ${sizeFields}
+    </div>
+    <div class="ce-tf-actions"><button type="button" class="pp-btn is-primary" data-ce-tf-save>Use this part</button><button type="button" class="pp-btn" data-ce-tf-cancel>Cancel</button></div>
+  </td></tr>`;
 }
 
 function moveCell(row: BoxRow): string {
@@ -78,8 +106,39 @@ export function bindEquipment(card: HTMLElement, doc: () => PlotDocument | null,
     }
   };
   const row = (gear: ClosetGear, key: string): BoxRow => findBox(gear, key);
+  const openTyped = (key: string, select: HTMLSelectElement): void => {
+    const gear = gearOf();
+    const tr = select.closest("tr");
+    if (!gear || !tr) return;
+    const was = [...select.options].findIndex((one) => one.defaultSelected);
+    card.querySelectorAll(".ce-typed").forEach((one) => one.remove());
+    tr.insertAdjacentHTML("afterend", typedFormHtml(row(gear, key)));
+    const form = tr.nextElementSibling as HTMLElement;
+    const back = (): void => {
+      form.remove();
+      select.selectedIndex = Math.max(0, was);
+    };
+    const value = (name: string): string => form.querySelector<HTMLInputElement>(`[data-ce-tf="${name}"]`)?.value ?? "";
+    const n = (name: string): number | undefined => (form.querySelector(`[data-ce-tf="${name}"]`) ? Number(value(name).trim() === "" ? NaN : value(name)) : undefined);
+    const save = (): void => {
+      const typed: TypedModel = { partNumber: value("partNumber"), maker: value("maker"), description: value("description"), ...(n("units") !== undefined ? { units: n("units") } : {}), ...(n("widthIn") !== undefined ? { widthIn: n("widthIn"), heightIn: n("heightIn") } : {}) };
+      const name = select.getAttribute("aria-label")?.replace(/^Model of /, "") ?? "the box";
+      act((g) => modelActions(g, row(g, key), typed) as PlotAction[], "Change a box", `${name} is now ${[typed.maker?.trim(), typed.partNumber.trim()].filter(Boolean).join(" ")}`);
+    };
+    form.querySelector("[data-ce-tf-save]")?.addEventListener("click", save);
+    form.querySelector("[data-ce-tf-cancel]")?.addEventListener("click", back);
+    form.addEventListener("keydown", (event) => {
+      if (event.key === "Enter") { event.preventDefault(); save(); }
+      if (event.key === "Escape") { event.preventDefault(); event.stopPropagation(); back(); select.focus(); }
+    });
+    form.querySelector<HTMLInputElement>('[data-ce-tf="partNumber"]')?.focus();
+  };
   card.querySelectorAll<HTMLSelectElement>("[data-ce-model]").forEach((select) => select.addEventListener("change", () => {
     const key = select.dataset.ceModel!;
+    if (select.value === TYPED) {
+      openTyped(key, select);
+      return;
+    }
     if (!select.value) return;
     const name = select.getAttribute("aria-label")?.replace(/^Model of /, "") ?? "the box";
     act((gear) => modelActions(gear, row(gear, key), select.value) as PlotAction[], "Change a box", `Changed the model of ${name}`);

@@ -12,6 +12,7 @@ import { packWall } from "../src/document/wall-fields/draw-wall.ts";
 import type { ClosetGear } from "../src/document/wall-fields/gear.ts";
 import { addActions, byActions, findBox, hideActions, modelActions, offsetActions, resetActions } from "../src/document/wall-fields/gear-actions.ts";
 import { gearKey } from "../src/document/wall-fields/gear-overrides.ts";
+import { choiceKey } from "../src/document/wall-fields/closet-choices.ts";
 import { overridesOnSheet, overrideRows } from "../src/document/overrides-list.ts";
 import { runCommand } from "../src/agent/commands.ts";
 import { saveNewPlot } from "../src/document/files.ts";
@@ -62,7 +63,7 @@ describe("wall layout gear overrides", () => {
     expectAllThree(doc);
     // Plot draws the rest as before; the rack grows a unit for FE-2 and keeps its spare.
     expect(mdf(doc).rack!.items.length).toBe(mdf(base).rack!.items.length + 1);
-    expect(Object.keys(doc.overrides ?? {}).sort()).toEqual([gearKey("closet-mdf", "add#1", "box"), gearKey("closet-mdf", "pdu", "byOthers"), gearKey("closet-mdf", "ups", "model")]);
+    expect(Object.keys(doc.overrides ?? {}).sort()).toEqual([gearKey("closet-mdf", "add#1", "box"), choiceKey("closet-mdf", "network"), gearKey("closet-mdf", "pdu", "byOthers"), gearKey("closet-mdf", "ups", "model")]);
     // G01 lists the wall's enclosures; none of the three changes is one, so it reads as before.
     expect(enclosureScheduleRows(doc)).toEqual(enclosureScheduleRows(base));
   });
@@ -91,13 +92,16 @@ describe("wall layout gear overrides", () => {
       "Added FE-2 in MDF (120): Leviton 5R1UD-S12",
       "By others: PDU-1 in MDF (120)",
       "Changed UPS-1 in MDF (120) to APC SMT3000RM2U",
+      "Rack, switches, UPS and PDU in MDF (120): by EDC",
     ]);
     expect(overridesOnSheet(doc, sheet(doc, "G3"))).toEqual([]);
     expect(overrideRows(doc).every((row) => row.used)).toBe(true);
     let next = doc;
     for (const row of rows) next = run(next, [{ type: "resetOverride", key: row.key }]);
     expect(next.overrides).toBeUndefined();
-    const plain = run(sample(), [{ type: "setClosetSetting", closetKey: "closet-mdf", network: "edc" }]);
+    // Plot's choice for the network gear is back too, and the riser's words with it.
+    const plain = sample();
+    expect(next.closets).toEqual(plain.closets);
     expect(mdf(next).rack!.items.map((g) => `${g.tag}:${g.partNumber}:${g.byOthers}`)).toEqual(mdf(plain).rack!.items.map((g) => `${g.tag}:${g.partNumber}:${g.byOthers}`));
   });
 
@@ -170,7 +174,7 @@ describe("plot gear", () => {
       expect(list.find((b) => b.tag === "FE-2")).toMatchObject({ slot: "add#1", why: "You added it" });
       expect(list.find((b) => b.tag === "NVR-1")!.hidden).toBe(true);
       const overrides = (await plot("override", "list", "School", "--page", "G02")).overrides as { words: string }[];
-      expect(overrides.length).toBe(4);
+      expect(overrides.length).toBe(5);
       await expect(plot("gear", "set", "School", "MDF", "PDU-1", "--by", "others")).rejects.toThrow(/already reads that way/);
       await expect(plot("gear", "set", "School", "MDF", "ACP-1-01", "--model", "AC62")).rejects.toThrow(/on the plan/);
       await plot("gear", "hide", "School", "MDF", "FE-2");

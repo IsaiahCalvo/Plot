@@ -4,6 +4,7 @@ import type { WallFieldHost } from "./closets.ts";
 import { wallFieldPlan } from "./columns.ts";
 import { closetBoxes, boxName } from "./gear-actions.ts";
 import { gearKeyParts, isAddedBox, isModelPick, isWallOffset } from "./gear-overrides.ts";
+import { choiceKeyParts, type ChoiceProp } from "./closet-choices.ts";
 import type { GearItem } from "./gear.ts";
 import { isEnclosureScheduleSheet, isWallFieldSheet, wallPageGroups, WALL_FIELD_SECTION } from "./sheets.ts";
 
@@ -11,8 +12,17 @@ import { isEnclosureScheduleSheet, isWallFieldSheet, wallPageGroups, WALL_FIELD_
  * Wall box changes in words for the page card, the Links pane and `plot
  * override list` (overrides-list.ts): "Changed UPS-1 in MDF (120) to APC
  * SMT3000RM2U", with the G Sheet that shows the closet, and G01 too for a
- * box the Enclosure Schedule lists.
+ * box the Enclosure Schedule lists. The closet's four choices read "Rack in
+ * MDF (120): 18U wall rack" (closet-choices.ts).
  */
+
+/** A closet choice in the closet card's own words. */
+export const CHOICE_WORDS: Record<ChoiceProp, { readonly name: string; readonly values: Readonly<Record<string, string>> }> = {
+  wall: { name: "Wall", values: { new: "new plywood, Plot lays it out", existing: "existing wall, field verify" } },
+  rack: { name: "Rack", values: { auto: "Plot picks: 12U, or 18U if it's full", "6": "6U wall rack", "12": "12U wall rack", "18": "18U wall rack", existing: "existing rack, by others" } },
+  switches: { name: "Switches", values: { aruba: "HPE Aruba CX 6100", meraki: "Cisco Meraki MS130" } },
+  network: { name: "Rack, switches, UPS and PDU", values: { edc: "by EDC", others: "by others" } },
+};
 
 type Host = Omit<WallFieldHost, "sections"> & { readonly sections: readonly { readonly letter: string; readonly title: string; readonly sheets: readonly Sheet[] }[] };
 export type GearFacts = { readonly words: string; readonly used: boolean; readonly sheetIds: readonly string[] };
@@ -28,7 +38,7 @@ function moveWords(dxIn: number, dyIn: number): string {
 
 function modelWords(value: unknown): string {
   if (!isModelPick(value)) return "another model";
-  if ("partNumber" in value) return value.partNumber;
+  if ("partNumber" in value) return [value.maker?.trim(), value.partNumber.trim()].filter(Boolean).join(" ");
   const eq = GEAR[value.id]!;
   return [eq.maker, eq.partNumber || eq.description].filter(Boolean).join(" ");
 }
@@ -54,6 +64,14 @@ export function gearFacts(host: Host): (key: string, value: unknown) => GearFact
   const closets = new Map(plan.gear.map((one) => [one.closet.key, one]));
   const { byCloset, g01 } = closetSheets(host, plan);
   return (key, value) => {
+    const choice = choiceKeyParts(key);
+    if (choice) {
+      const gear = closets.get(choice.closetKey);
+      const { name, values } = CHOICE_WORDS[choice.prop];
+      const said = values[String(value)] ?? String(value);
+      if (!gear) return { words: `${name} in a closet no longer in the job: ${said}`, used: false, sheetIds: [] };
+      return { words: `${name} in ${gear.closet.name}: ${said}`, used: true, sheetIds: byCloset.get(gear.closet.key) ?? [] };
+    }
     const parts = gearKeyParts(key);
     const gear = parts ? closets.get(parts.closetKey) : undefined;
     if (!parts || !gear) return { words: `Changed a box in a closet no longer in the job`, used: false, sheetIds: [] };

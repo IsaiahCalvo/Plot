@@ -67,7 +67,6 @@ export function changesBetween(before: PlotDocument, after: PlotDocument): Chang
   if (differs(before.front, after.front)) out.changed.push("Front of the set");
   if (before.riser?.mainClosetId !== after.riser?.mainClosetId || differs(before.riser?.hiddenSystems, after.riser?.hiddenSystems)) out.changed.push("Riser");
   if (differs(before.closetFloorRules, after.closetFloorRules)) out.changed.push("Closet floor rules");
-  if (differs(before.closetSettings, after.closetSettings)) out.changed.push("Closet settings");
   if (differs(before.overrides, after.overrides)) out.changed.push("Your changes to pages Plot draws");
   if (before.project.name !== after.project.name) out.changed.push(`Project name (now ${after.project.name})`);
   const kept = keptWords(before, after);

@@ -11,7 +11,7 @@ import type { GearItem } from "./gear.ts";
  */
 
 /** What Plot picked for a box, before his change. */
-export type PlotPick = { readonly id: string; readonly maker: string; readonly partNumber: string; readonly description: string; readonly byOthers: boolean };
+export type PlotPick = { readonly id: string; readonly maker: string; readonly partNumber: string; readonly description: string; readonly byOthers: boolean; readonly size?: Equipment["size"]; readonly units?: number };
 
 /** Can he swap this box's model or hide it? Not a box that is a Device on the plan or part of a panel: change those on the plan. */
 export function fixedBox(item: Pick<GearItem, "deviceId" | "panelTag" | "kind">): boolean {
@@ -27,7 +27,7 @@ function withEquipment(item: GearItem, eq: Equipment): GearItem {
   return { ...(base as unknown as GearItem), ...eq };
 }
 
-/** The box a model pick makes of Plot's box: a catalog box of the same kind, or a typed part number on Plot's size. */
+/** The box a model pick makes of Plot's box: a catalog box of the same kind, or a typed part number, a plain box at his size or Plot's. */
 export function swapped(item: GearItem, pick: ModelPick): GearItem | null {
   if ("id" in pick) {
     const eq = GEAR[pick.id];
@@ -35,18 +35,20 @@ export function swapped(item: GearItem, pick: ModelPick): GearItem | null {
   }
   const part = pick.partNumber.trim();
   const { art: _art, ...rest } = item;
-  return { ...rest, id: `typed:${part}`, maker: "", description: item.label, partNumber: part };
+  const units = item.units !== undefined ? pick.units ?? item.units : undefined;
+  const size = units !== undefined ? { ...item.size, h: units * 1.75 } : { ...item.size, w: pick.widthIn ?? item.size.w, h: pick.heightIn ?? item.size.h };
+  return { ...rest, id: `typed:${part}`, maker: pick.maker?.trim() ?? "", description: pick.description?.trim() || item.label, partNumber: part, size, ...(units !== undefined ? { units } : {}) };
 }
 
 /** One of Plot's boxes with its changes; null when he hid it. */
 export function editBox(item: GearItem, edit: SlotEdit | undefined, onWall: boolean): { item: GearItem | null; hidden: GearItem | null } {
   if (!edit) return { item, hidden: null };
   const hand: GearProp[] = [];
-  const plot: PlotPick = { id: item.id, maker: item.maker, partNumber: item.partNumber, description: item.description, byOthers: item.byOthers };
+  const plot: PlotPick = { id: item.id, maker: item.maker, partNumber: item.partNumber, description: item.description, byOthers: item.byOthers, size: item.size, ...(item.units !== undefined ? { units: item.units } : {}) };
   let out = item;
   if (edit.model && !fixedBox(item)) {
     const next = swapped(out, edit.model);
-    if (next) { out = next; hand.push("model"); }
+    if (next) { out = "partNumber" in edit.model ? { ...next, typed: edit.model } : next; hand.push("model"); }
   }
   if (edit.byOthers !== undefined) { out = { ...out, byOthers: edit.byOthers }; hand.push("byOthers"); }
   if (edit.offset && onWall) { out = { ...out, offset: edit.offset }; hand.push("offset"); }
