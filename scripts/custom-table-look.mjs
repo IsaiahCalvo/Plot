@@ -48,13 +48,25 @@ const pages = async () => (await jobs(page))[SCHOOL]?.sections.flatMap((s) => s.
 const cell = (x, y) => page.locator(`${card} [data-schedule-grid] tbody td[data-x="${x}"][data-y="${y}"]`);
 const OWNER = ["Tag\tDescription\tLocation\tQty\tFurnished by", ...Array.from({ length: 300 }, (_, i) => `OE-${i + 1}\tOwner TV ${i + 1}\tRoom ${100 + (i % 40)}\t${(i % 4) + 1}\tOwner`)].join("\n");
 
+/** Phone width must not break (AGENTS.md): make the table at desk width, then narrow, reload and look. */
 async function phoneLook() {
+  await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto(`${base}/index.html?reset`);
   await page.waitForSelector(".app.has-project", { timeout: 30000 });
   await wait(1500);
-  await page.locator('[data-phone-drawer], [data-left-panel="sheets"]').first().click().catch(() => {});
-  await wait(500);
-  await shot("phone-start");
+  await addTable("Owner Equipment");
+  await cell(0, 0).click();
+  await page.evaluate((text) => navigator.clipboard.writeText(text), OWNER);
+  await page.keyboard.press("Control+v");
+  await wait(1500);
+  await page.setViewportSize({ width: Number(w), height: Number(h) });
+  await page.reload();
+  await page.waitForSelector(".app.has-project", { timeout: 30000 });
+  await wait(1500);
+  const shown = await page.evaluate(() => document.querySelector("[data-desk]")?.dataset.sheetId ?? "");
+  check(shown.startsWith("G"), `the phone opens on the table's Sheet (${shown})`);
+  check((await page.locator("[data-custom-table-sheet]").count()) === 1, "the table draws on the phone's paper");
+  await shot("phone");
   const wide = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
   check(wide <= 0, `no sideways scroll at ${w} (${wide}px over)`);
 }

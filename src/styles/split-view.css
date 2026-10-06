@@ -222,3 +222,57 @@
 html.has-split .strip-split.icon-btn {
   color: var(--accent);
 }
+
+/* A narrow pane folds the Sheet tabs into one page picker (sheet-strip.ts foldIntoPicker):
+   the open Sheet's number and name, which opens the list of every Sheet, then + and Views. */
+#app .tab-picker {
+  display: none;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  height: 24px;
+  padding: 0 6px 0 8px;
+  border: 0;
+  border-radius: var(--r-thumb-seg);
+  background: var(--fill);
+  color: var(--ink);
+  font: 500 12px var(--font-ui, system-ui);
+  cursor: pointer;
+}
+
+#app .tab-picker:hover,
+#app .tab-picker[aria-expanded="true"] {
+  background: var(--fill-strong, var(--fill));
+}
+
+#app .tab-picker-number {
+  flex: none;
+  font-weight: 600;
+}
+
+#app .tab-picker-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--ink-muted);
+}
+
+#app .tab-picker .ic {
+  flex: none;
+  color: var(--ink-muted);
+}
+
+#app .sheet-tab-rail.is-picker .tab-picker {
+  display: inline-flex;
+}
+
+#app .sheet-tab-rail.is-picker .sheet-tab-strip,
+#app .sheet-tab-rail.is-picker .tab-fade,
+#app .sheet-tab-rail.is-picker .tab-all {
+  display: none;
+}
+
+#app .sheet-tabs.is-picker {
+  max-width: calc(100% - var(--sp-4));
+}

@@ -105,8 +105,8 @@ describe("print columns, order and sort, saved per job", () => {
     expect(picked.mergedColumns).toBe(1);
   });
 
-  it("refuses columns on the Patching Schedule, which prints Schneider's", () => {
+  it("refuses columns on the Patching Schedule, which prints every column", () => {
     const doc = drop(job(), "block-c", 4);
-    expect(() => step(doc, { type: "setTableView", kind: "patching", view: { printColumns: ["tag"] } })).toThrow(/Schneider/);
+    expect(() => step(doc, { type: "setTableView", kind: "patching", view: { printColumns: ["tag"] } })).toThrow(/prints every column/);
   });
 });

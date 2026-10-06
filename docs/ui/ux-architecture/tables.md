@@ -57,7 +57,7 @@ Today's `SetTable`, the Camera/Door `GridView` (`schedule-grid-map.ts`) and the 
 
 ## Custom tables
 
-A `custom:<sheetId>` table stores its own columns and rows on the Sheet: `sheet.customTable = { columns: {key, header, weight}[], rows: string[][] }`. Same grid, paste, Excel round trip (matched by row number when there is no key column), same paper style. For the lists Plot does not model: owner-furnished equipment, a door hardware set copied from the architect, a training schedule. Labelled "Your table" in the Schedules pane so nobody mistakes it for a live view.
+A `custom:<tableId>` table stores its own columns and rows on the Sheet: `sheet.customTable = { id, title, columns: {key, header, weight}[], rows: string[][] }`. The id ("t1") is the table's own, not the Sheet's, so a renumber never breaks its print view or its Excel copy (built 2026-10-06, `src/document/tables/custom*.ts`). Its later pages are Sheets marked `sheet.customPage = { table, page }`. Same grid, paste, Excel round trip (matched by row number when there is no key column), same paper style. For the lists Plot does not model: owner-furnished equipment, a door hardware set copied from the architect, a training schedule. Labelled "Your table" in the Schedules pane so nobody mistakes it for a live view.
 
 ## Command line
 
