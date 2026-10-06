@@ -45,7 +45,9 @@ export type SetCellEdit =
   /** A Cable Type's own fact (the Legend's Cable Types table, slice 15). */
   | { readonly kind: "cableType"; readonly field: "code" | "description" | "application" | "installation" | "maker" | "partNumber" }
   /** A custom table's own cell (tables/custom.ts): typing writes the table itself. */
-  | { readonly kind: "custom" };
+  | { readonly kind: "custom" }
+  /** A door's board letter or port on its panel (the Termination Schedule): a panel hand change (slice 11). */
+  | { readonly kind: "panelPort"; readonly field: "board" | "port" };
 
 export type SetColumn = {
   readonly key: string;

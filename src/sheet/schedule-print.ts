@@ -21,7 +21,7 @@ function esc(value: string): string {
 
 /** The printed schedule a card prints as: Door as Access, the Camera grid as the Camera Schedule. Null: always printed (G01, H01). */
 export function printTargetOf(kind: OpenScheduleKind): string | null {
-  if (kind === "enclosure" || kind === "board" || kind === "cableTypes") return null;
+  if (kind === "enclosure" || kind === "board" || kind === "termination" || kind === "cableTypes") return null;
   if (kind === "door") return "access";
   return kind;
 }
@@ -87,6 +87,9 @@ export function schedulePrintHtml(document: PlotDocument, kind: OpenScheduleKind
   } else if (kind === "cableTypes") {
     body = `<p class="sc-print-where">Plot always prints the Cable Types the set uses on the Legend.</p>
       <button type="button" class="sc-menu-item" data-put-schedule-sheets>Go to the Legend</button>`;
+  } else if (kind === "termination") {
+    body = `<p class="sc-print-where">Plot always prints each panel's part of this table on its own H Sheet, beside its drawing.</p>
+      <button type="button" class="sc-menu-item" data-put-schedule-sheets>Go to its Sheet</button>`;
   } else if (!target) {
     const letter = tableSpec(kind).section;
     body = `<p class="sc-print-where">Plot always prints this on the ${letter} Sheets, from your ${kind === "board" ? "panels" : "closets"}.</p>

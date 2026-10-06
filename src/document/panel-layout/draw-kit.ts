@@ -11,6 +11,8 @@ import { PANEL, TYPE } from "../paper-tokens.ts";
  */
 
 export const FACE = "arial" as const;
+/** Arial's cap height as a share of its size: a capital's top sits this far above its baseline. */
+export const CAP = 0.72;
 
 /** What a board's spot shows (Show on, ux-architecture slice 3): its panel, and every Device of each door landing on it. */
 export function boardShows(build: { readonly panel: { readonly device: { readonly id: string } }; readonly landings: readonly { readonly board: unknown; readonly door: { readonly members: readonly { readonly id: string }[] } }[] }, board: unknown): string[] {
@@ -71,7 +73,19 @@ export class Ink {
     return y;
   }
 
-  /** A word centred in a box, wrapped to its width; returns nothing. */
+  /**
+   * Words centered across `w`, wrapped to it, the caps of the first line at
+   * `y` and no higher, so they never reach up into what sits above them;
+   * returns the y under the last line.
+   */
+  wordsUnder(x: number, y: number, w: number, lines: readonly string[], size: number = PT.part): number {
+    const lead = (size / 72) * 1.2;
+    const out = lines.flatMap((s) => wrap(s, size, Math.max(0.3, w - 0.1), { font: FACE }));
+    const first = y + (size / 72) * CAP;
+    out.forEach((s, i) => this.text(x + w / 2, first + i * lead, s, size, { anchor: "middle" }));
+    return first + (out.length - 1) * lead + (size / 72) * 0.25;
+  }
+
   /** Words centered in a box, wrapped to its width; returns the y under the last line. */
   boxWords(x: number, y: number, w: number, h: number, lines: readonly string[], size: number = PT.part): number {
     const lead = (size / 72) * 1.2;

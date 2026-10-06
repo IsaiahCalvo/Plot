@@ -172,14 +172,16 @@ function markRows(state: Live): void {
     });
   }
   // A Cable or Typical he set by hand, not the default, wears the "on" tint (typicals decision 4).
-  for (const key of ["cable", "typical"] as const) {
-    const x = keys.indexOf(key);
+  // A door's port he picked on the Termination Schedule wears it too (slice 11 leftover).
+  const handKeys = new Set([...(state.view.overridden ?? [])].map((item) => item.slice(item.lastIndexOf(":") + 1)).filter((key) => key.startsWith("set-")));
+  for (const key of ["cable", "typical", ...handKeys]) {
+    const x = keys.indexOf(key as (typeof keys)[number]);
     if (x < 0 || !state.view.overridden) continue;
     rows.forEach((row, y) => {
       const cell = row.querySelector(`td[data-x="${x}"]`);
       const on = state.view.overridden?.has(`${state.ids[y] ?? ""}:${key}`) ?? false;
       cell?.classList.toggle("is-override", on);
-      if (on) cell?.setAttribute("title", "Set by hand, not the default");
+      if (on) cell?.setAttribute("title", handKeys.has(key) ? "You set this. Right-click it and pick Use Plot's port to go back." : "Set by hand, not the default");
     });
   }
   const data = state.sheet.getData().map((row) => row.map((value) => String(value ?? "")));
@@ -345,7 +347,13 @@ function create(input: { document: PlotDocument; kind: OpenScheduleKind; view: G
       // An enclosure or board row only finds its panel: deleting it must never delete the ACP.
       const isDevice = !pick || Boolean(rowId && state.view.targets?.has(rowId));
       const onDelete = isDevice ? (id: string) => state?.handlers.onDeleteDevice?.(id) : undefined;
-      return openPlotMenu(scheduleContextItems({ deviceId, target: keyTarget(state), onShow: (id) => state?.handlers.onShowOnPlan?.(id), ...(onDelete ? { onDelete } : {}) }));
+      // A cell he set by hand (a door's port) offers Plot's value back, as the door's Port field does.
+      const column = state.view.columns[Number(x)];
+      const live = state;
+      const reset: MenuLike[] = rowId && column && state.view.overridden?.has(`${rowId}:${column.key}`)
+        ? [{ title: "Use Plot's port", onclick: () => live.handlers.onEdits(live.kind, [{ deviceId: rowId, key: column.key, value: "" }]) }, { type: "line", title: "" }]
+        : [];
+      return openPlotMenu([...reset, ...scheduleContextItems({ deviceId, target: keyTarget(state), onShow: (id) => state?.handlers.onShowOnPlan?.(id), ...(onDelete ? { onDelete } : {}) })]);
     },
     worksheets: [
       {

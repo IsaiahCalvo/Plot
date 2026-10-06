@@ -18,6 +18,7 @@ import { PATCHING_COLUMNS } from "../document/tables/patching.ts";
 import { customIdOf, customRowIndex, customRowKey, customTableOf, isCustomKind, type CustomTable } from "../document/tables/custom.ts";
 import { planCustomPaste } from "../document/tables/custom-excel.ts";
 import type { CustomTableAction } from "../document/tables/custom-actions.ts";
+import type { PanelHandAction } from "../document/panel-layout/hand-actions.ts";
 
 /**
  * The pure half of the Schedule grid: which columns a Schedule has, what the
@@ -105,7 +106,7 @@ export function gridColumns(kind: OpenScheduleKind, document?: PlotDocument): re
  * keyed by its spec row ("id", "id#2" for a Device's second cable). A column
  * takes typing only when its spec says how; a row with no Device takes none.
  */
-type SetGrid = Required<Pick<GridView, "setEdits" | "targets" | "locked" | "picks">> & { columns: GridColumn[]; ids: string[]; cells: string[][] };
+type SetGrid = Required<Pick<GridView, "setEdits" | "targets" | "locked" | "picks">> & { columns: GridColumn[]; ids: string[]; cells: string[][]; overridden?: ReadonlySet<string> };
 
 function setGridOf(document: PlotDocument, kind: ReadOnlyScheduleKind): SetGrid {
   return gridOfTable(tableData(document, kind));
@@ -122,6 +123,7 @@ export function gridOfTable(table: TableData): SetGrid {
   const targets = new Map<string, { deviceId: string; deviceIds: readonly string[]; runId?: string }>();
   const picks = new Map<string, string>();
   const locked = new Set<string>();
+  const overridden = new Set<string>();
   const ids: string[] = [];
   const cells: string[][] = [];
   for (const row of table.rows) {
@@ -137,6 +139,10 @@ export function gridOfTable(table: TableData): SetGrid {
       const at = table.columns.findIndex((column) => column.key === key);
       if (at >= 0) locked.add(`${row.key}:${columns[at + (grouped ? 1 : 0)]!.key}`);
     }
+    for (const key of row.overridden ?? []) {
+      const at = table.columns.findIndex((column) => column.key === key);
+      if (at >= 0) overridden.add(`${row.key}:${columns[at + (grouped ? 1 : 0)]!.key}`);
+    }
   }
   if (table.total) {
     ids.push("#total");
@@ -144,7 +150,7 @@ export function gridOfTable(table: TableData): SetGrid {
   }
   // A row with no Device (a total) takes no typing anywhere.
   for (const id of ids) if (!targets.has(id)) columns.forEach((column) => !column.readOnly && locked.add(`${id}:${column.key}`));
-  return { columns, ids, cells, setEdits, targets, locked, picks };
+  return { columns, ids, cells, setEdits, targets, locked, picks, ...(overridden.size > 0 ? { overridden } : {}) };
 }
 
 /** The Device a grid row stands for: the id before any "#". */
@@ -219,25 +225,52 @@ export type GridEditAction =
   | { readonly type: "setDeviceLinkText"; readonly deviceId: string; readonly field: "cable" | "typical"; readonly text: string }
   | { readonly type: "setRunLabel"; readonly runId: string; readonly label: string }
   | { readonly type: "editCableType"; readonly cableTypeId: string; readonly patch: Partial<Record<"code" | "description" | "application" | "installation" | "maker" | "partNumber", string>> }
-  | Extract<CustomTableAction, { type: "editCustomTable" }>;
+  | Extract<CustomTableAction, { type: "editCustomTable" }>
+  | Extract<PanelHandAction, { type: "setPanelPort" }>;
+
+/** "Reader 2", "Door 2", "R2", "2": the port number; 0 when the words name none, so the panel says which it has. */
+function portNumberOf(text: string): number {
+  const m = /(\d+)\s*$/.exec(text.trim());
+  return m ? Number(m[1]) : 0;
+}
+
+/**
+ * A typed Position or Port on the Termination Schedule as the panel's hand
+ * change (slice 11): the other half comes from the row as it reads now. A
+ * blank cell puts the door back on Plot's port; the same port is no change.
+ */
+function panelPortAction(view: GridView, edit: GridEdit, field: "board" | "port", deviceId: string, edits: readonly GridEdit[]): GridEditAction | null {
+  const row = view.cells[view.ids.indexOf(edit.deviceId)] ?? [];
+  const columnOf = (want: "board" | "port"): number => view.setEdits?.findIndex((how) => how?.kind === "panelPort" && how.field === want) ?? -1;
+  const cellOf = (want: "board" | "port"): string => (columnOf(want) >= 0 ? (row[columnOf(want)] ?? "").trim() : "");
+  // A Position and a Port typed on one row in one go (a paste, an import) make one move.
+  const typed = (want: "board" | "port"): string | undefined => edits.find((one) => one.deviceId === edit.deviceId && one.key === view.columns[columnOf(want)]?.key)?.value.trim();
+  const value = edit.value.trim();
+  if (!value) return view.overridden?.has(`${edit.deviceId}:${edit.key}`) ? { type: "setPanelPort", doorId: deviceId, board: null, port: null } : null;
+  // The other half typed blank in the same go: the value typed here still moves the door.
+  const board = field === "board" ? value.toUpperCase() : (typed("board") || cellOf("board")).toUpperCase();
+  const port = portNumberOf(field === "port" ? value : typed("port") || cellOf("port"));
+  if (board === cellOf("board").toUpperCase() && port === portNumberOf(cellOf("port")) && port > 0) return null;
+  return { type: "setPanelPort", doorId: deviceId, board, port };
+}
 
 /**
  * A typed cell in a schedule read off the model, as the Plot action it
  * becomes: the row's Device takes the field, cable or Typical, or its cable
  * run takes the tag. A cell with no way back into the model is refused.
  */
-function setActionsForEdit(view: GridView, edit: GridEdit): GridEditAction[] {
+function setActionsForEdit(view: GridView, edit: GridEdit, edits: readonly GridEdit[] = [edit]): GridEditAction[] {
   const at = view.columns.findIndex((column) => column.key === edit.key);
   const how = view.setEdits?.[at];
   const target = view.targets?.get(edit.deviceId);
-  const action = setActionForEdit(view, edit);
+  const action = setActionForEdit(view, edit, edits);
   if (!action || action.type !== "editScheduleField" || !target || how?.kind !== "field") return action ? [action] : [];
   // A door's name and panel belong to every Device on the door, so the door stays one door.
   if (how.field !== "door" && how.field !== "panel" && how.field !== "fireRelease") return [action];
   return target.deviceIds.map((deviceId) => ({ ...action, deviceId }));
 }
 
-function setActionForEdit(view: GridView, edit: GridEdit): GridEditAction | null {
+function setActionForEdit(view: GridView, edit: GridEdit, edits: readonly GridEdit[] = [edit]): GridEditAction | null {
   const at = view.columns.findIndex((column) => column.key === edit.key);
   const how = view.setEdits?.[at];
   const target = view.targets?.get(edit.deviceId);
@@ -255,6 +288,8 @@ function setActionForEdit(view: GridView, edit: GridEdit): GridEditAction | null
       return target.runId ? { type: "setRunLabel", runId: target.runId, label: value } : null;
     case "cableType":
       return { type: "editCableType", cableTypeId: target.deviceId, patch: { [how.field]: value } };
+    case "panelPort":
+      return panelPortAction(view, edit, how.field, target.deviceId, edits);
     case "custom": {
       const row = customRowIndex(edit.deviceId);
       const col = view.customKeys?.[at];
@@ -291,6 +326,8 @@ export function actionForEdit(kind: OpenScheduleKind, edit: GridEdit): GridEditA
 function actionValue(action: GridEditAction): string {
   if (action.type === "editCableType") return Object.values(action.patch)[0] ?? "";
   if (action.type === "editCustomTable") return action.cells?.[0]?.value ?? "";
+  // A port move is already no change when it would be: always sent.
+  if (action.type === "setPanelPort") return "\u0000";
   return action.type === "setDeviceLinkText" ? action.text : action.type === "setRunLabel" ? action.label : action.value;
 }
 
@@ -304,14 +341,26 @@ export function actionsForEdits(view: GridView, edits: readonly GridEdit[]): Gri
     const row = view.ids.indexOf(edit.deviceId);
     const col = view.columns.findIndex((item) => item.key === edit.key);
     const current = row >= 0 && col >= 0 ? (view.cells[row]?.[col] ?? "") : null;
-    const list = isReadOnlyScheduleKind(view.kind) ? setActionsForEdit(view, edit) : [actionForEdit(view.kind, edit)].filter((item): item is GridEditAction => item !== null);
+    const list = isReadOnlyScheduleKind(view.kind) ? setActionsForEdit(view, edit, edits) : [actionForEdit(view.kind, edit)].filter((item): item is GridEditAction => item !== null);
     const action = list[0] ?? null;
     const shown = action?.type === "setDeviceLinkText" && action.field === "typical" ? current?.replace(/\s*\([^)]*\)\s*$/, "") : current;
     if (action && shown !== actionValue(action) && shown?.trim() !== actionValue(action)) {
       actions.push(...list);
     }
   }
-  return mergeCustomCells(actions);
+  return mergeCustomCells(onePortMove(actions));
+}
+
+/** A row's Position and Port typed together give the same move twice: keep it once. */
+function onePortMove(actions: readonly GridEditAction[]): GridEditAction[] {
+  const seen = new Set<string>();
+  return actions.filter((action) => {
+    if (action.type !== "setPanelPort") return true;
+    const key = `${action.doorId}|${action.board}|${action.port}`;
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
 }
 
 /** A custom table's typed cells as one action, so a fill of 40 cells is one quick step. */

@@ -8,6 +8,7 @@ import { cableTypesSpec } from "./cable-types.ts";
 import { doorSpec } from "./door.ts";
 import { enclosureSpec } from "./enclosure.ts";
 import { patchingSpec } from "./patching.ts";
+import { terminationSpec } from "./termination.ts";
 import { MODEL_SET_KINDS, setTableSpec, type ModelSetKind } from "./set.ts";
 import { tableLines, type TableData, type TableId, type TableSpec } from "./spec.ts";
 import { customSpec, customTablesOf, isCustomKind, customKind } from "./custom.ts";
@@ -27,6 +28,7 @@ export const TABLE_SPECS: readonly TableSpec[] = [
   ...MODEL_SET_KINDS.map(setTableSpec),
   enclosureSpec,
   boardSpec,
+  terminationSpec,
   cableTypesSpec,
 ];
 
