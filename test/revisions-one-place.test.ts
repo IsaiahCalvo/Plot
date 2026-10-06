@@ -10,6 +10,7 @@ import { currentRevision } from "../src/document/cloud-delta.ts";
 import { renderIssuePdf } from "../src/document/print.ts";
 import { revisionsByHand, sheetRevisionRows, sheetRevisions } from "../src/document/revisions.ts";
 import { allSheets, drawingNumber, type Sheet } from "../src/document/sheet.ts";
+import { noAutoSchedules } from "./no-auto-schedules.ts";
 
 const act = (document: PlotDocument, ...actions: PlotAction[]): PlotDocument => actions.reduce((doc, action) => applyAction({ document: doc, action, now: new Date(2026, 9, 4) }), document);
 const sheet = (doc: PlotDocument, id: string): Sheet => allSheets(doc).find((item) => item.id === id)!;
@@ -19,7 +20,7 @@ const marks = (doc: PlotDocument) => drawingList(doc).rows.map((row) => [row.num
 
 /** The app's new job: the front Sheets, B01 and B02, revision 0 recorded on every Sheet. */
 function issuedJob(): PlotDocument {
-  let doc = act(createProject({ name: "Lincoln Elementary" }), { type: "createFrontSheets" }, { type: "createSheet", section: "B", buildingFloor: 1 }, { type: "createSheet", section: "B", buildingFloor: 2 });
+  let doc = act(noAutoSchedules(createProject({ name: "Lincoln Elementary" })), { type: "createFrontSheets" }, { type: "createSheet", section: "B", buildingFloor: 1 }, { type: "createSheet", section: "B", buildingFloor: 2 });
   doc = act(doc, { type: "dropDevice", sheetId: "B1", blockId: "block-c", xIn: 4, yIn: 4 });
   return act(doc, { type: "recordIssue", issue: { number: "0", date: "10/01/26", description: "Submittal", basis: "Bid set", by: "IC" } });
 }
@@ -190,7 +191,7 @@ describe("an old job opens unchanged", () => {
   });
 
   it("reads a job with rows typed by hand and no issue the same as before", () => {
-    let doc = act(createProject({ name: "Maple" }), { type: "createSheet", section: "B", buildingFloor: 1 });
+    let doc = act(noAutoSchedules(createProject({ name: "Maple" })), { type: "createSheet", section: "B", buildingFloor: 1 });
     const rows = [{ number: "0", date: "09/01/26", description: "Bid", by: "IC" }, { number: "1", date: "09/15/26", description: "Addendum 1", by: "IC" }, ...Array.from({ length: 3 }, () => ({ number: "", date: "", description: "", by: "" }))];
     doc = act(doc, { type: "editTitleBlockField", sheetId: "B1", edit: { field: "revisions", value: rows } });
     const opened = parsePlot(asOldFile(doc));

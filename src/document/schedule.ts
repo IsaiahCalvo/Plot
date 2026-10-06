@@ -180,7 +180,7 @@ export class ScheduleClashError extends Error {
   readonly clashes: readonly ScheduleClash[];
 
   constructor(clashes: readonly ScheduleClash[]) {
-    super("Plot and Excel both changed this cell. Keep mine or take Excel.");
+    super("Plot and Excel both changed this cell. Pick which one to keep.");
     this.clashes = clashes;
   }
 }

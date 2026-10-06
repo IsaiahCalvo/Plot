@@ -45,9 +45,9 @@ Full glossary: `CONTEXT.md`. What an agent needs:
 | Wall layout boxes (Section G) | `gear list [<closet>]` (each box: slot, tag, maker, model, size, rack units, amps, by whom, why Plot chose it, your changes, the models it swaps to), `gear catalog`, `gear set <closet> <box> --model\|--by\|--offset`, `gear add <closet> <catalog id> [--tag]`, `gear hide <closet> <box> [--show]`, `gear reset <closet> [<box>]` |
 | Riser (Section C) | `riser show`, `riser main`, `riser backbone add`, `riser backbone edit`, `riser backbone remove`, `riser systems` |
 | Plan extras | `pathway list`, `pathway add`, `pathway edit`, `pathway delete`, `device tag`, `matchline list`, `matchline add`, `matchline target` |
-| Schedules | `schedule list` (all 14 tables: `camera-grid`, `door`, `patching`, `access`, `cable`, `av`, `bom`, `lens`, `zones`, `amps`, `stations`, `clocks`, `enclosure`, `board`, each with its `key` column, its `white` columns and whether it takes `import`), `schedule show <job> <table>` (`camera` is the printed Camera Schedule, N Sheets), `schedule sheets` (the Door Schedule and Camera grid take `--sheet`; `schedule sheets <job> patching` builds the Patching Schedule) |
-| Schedule cells and Excel | `schedule set <job> cable --row C-1-01 --col Location --value "Corridor 104"` (or `--reset`) types one white cell as the grid does; `schedule export <job> cable [--out cable.xlsx]` writes the desk's Export and keeps the copy the next import compares against; `schedule import <job> cable --file cable.xlsx [--keep mine\|excel] [--dry-run]` brings it back (see below) |
-| The job's Excel | `patching apply <job> [--keep mine\|excel] [--block TAG=Block ...]` applies the Patching Schedule workbook beside the PLT, as the desk's Apply does (see below) |
+| Schedules | `schedule list` (all 14 tables: `camera-grid`, `door`, `patching`, `access`, `cable`, `av`, `bom`, `lens`, `zones`, `amps`, `stations`, `clocks`, `enclosure`, `board`, each with its `key` column, its `white` columns and whether it takes `import`), `schedule show <job> <table>` (`camera` is the printed Camera Schedule, N Sheets), `schedule sheets <job> <schedule> [--off]` (every schedule the job needs prints by itself once it has a row, camera on N01 and Patching on D01; `--off` takes one off the set until you put it back; the Door Schedule prints as the Access Control Point Schedule and the Camera grid as the Camera Schedule), `schedule columns <job> cable --print "Cable Tag,From,To,Length" [--order ...] [--sort From] [--desc] [--reset]` (what it prints, saved in the job) |
+| Schedule cells and Excel | `schedule set <job> cable --row C-1-01 --col Location --value "Corridor 104"` (or `--reset`) types one white cell as the grid does; `schedule export <job> cable [--out cable.xlsx]` writes the desk's Export and keeps the copy the next import compares against; `schedule import <job> cable --file cable.xlsx [--keep plot\|excel] [--dry-run]` brings it back (see below) |
+| The job's Excel | `patching apply <job> [--keep plot\|excel] [--block TAG=Block ...]` applies the Patching Schedule workbook beside the PLT, as the desk's Apply does (see below) |
 | Front of the set | `front show`, `front add`, `front set`, `front combine`, `front legend`, `front abbreviation`, `front revision` |
 | Panels (Section H) | `panel list`, `panel show`, `panel set`, `panel assign`; a door's Panel field is also `device set --panel ACP-1-01`. Hand changes that stick: `panel port <job> CR-1-02 --board B --port "Reader 1"` (or `--plot`), `panel supply <job> ACP-1-01 LPS1 --model FPO250-M8` (or `--plot`), `panel board <job> ACP-1-01 --hide C`, `--show C` or `--add MR52`. Each reply has `landsOn`, `moved` (doors Plot moved out of the way) and the panel's `findings` |
 | Pages (see them) | `page list` (every page: kind, recipe and key, generated, hand work, printed), `page show <job> C01` (its items with Refs and sources), `page render <job> C01 [--png f.png] [--pdf f.pdf] [--dpi 100] [--crop x,y,w,h]` (the page as Issue prints it) |
@@ -131,14 +131,14 @@ plot device add "Oak Ridge" --block LDB --sheet B01 --at 12.0,10.6              
 plot device add "Oak Ridge" --block CD53 --sheet B01 --at 14,10.6                   # a Verkada camera Block by its model (Block "Verkada CD53"; CB53 finds "Verkada CB53-E")
 plot device set "Oak Ridge" LENS-1-01 --typical X7                                  # The LENS IP head end Block has no default Typical (X7 to X9); ATS takes X8 by itself
 plot closet land-all "Oak Ridge"                                                    # every waiting data cable onto its closet's switch, "SW-MDF"; run it again after new data Devices
-plot schedule sheets "Oak Ridge" patching                                           # the Patching Schedule Sheets
+plot schedule columns "Oak Ridge" cable --print "Cable Tag,From,To,Length"         # what the Cable Schedule prints
 plot patching apply "Oak Ridge"                                                     # take his edits from the job's Excel
 ```
 
 The job's Excel (`<job> Patching Schedule.xlsx`, beside the PLT) is written on every save, unless it holds edits the job lacks; then a write's reply says "Your job Excel has edits Plot lacks ... run plot patching apply <job>". `plot patching apply <job>` does what the desk's Apply does:
 
 - It matches rows by Tag with Survey's rules and replies "Imported from Excel. Updated 2 Devices, added 1 Unplaced." A new tag whose prefix names an IP Block comes in as an Unplaced Device; a row Plot can't place is listed under `review`, and `--block C-1-09=CD53` adds it on a second run.
-- A cell changed in Plot and in Excel since the last copy stops it with nothing written: "Plot and Excel disagree on 1 cell ... run it again with --keep mine or --keep excel", with each cell's two values.
+- A cell changed in Plot and in Excel since the last copy stops it with nothing written: "Plot and Excel disagree on 1 cell ... run it again with --keep plot or --keep excel", with each cell's two values.
 - The workbook it applied goes to the job's backups folder as `applied-<time> <job> Patching Schedule.xlsx`, and the job's Excel is written again from the job. It is one undo step; `--dry-run` shows the changes and writes nothing.
 
 Any table with white cells goes through Excel the same way, by file (`schedule list` says which: `import: true`):
@@ -151,7 +151,7 @@ plot schedule import "Oak Ridge" cable --file cable.xlsx --keep excel   # after 
 plot schedule set "Oak Ridge" cable --row C-1-01 --col Location --value "Corridor 104"
 ```
 
-- Rows match by the table's `key` column (Cable Tag, Tag, Device Name, Point Name, Amp Tag); a key on two rows (a composite cable's parts) matches in order. Each white cell takes Survey's rule against the last export or import: one side changed it, that side wins; both changed it, it stops with nothing written until `--keep mine` or `--keep excel`. With no export yet, Excel's cell wins.
+- Rows match by the table's `key` column (Cable Tag, Tag, Device Name, Point Name, Amp Tag); a key on two rows (a composite cable's parts) matches in order. Each white cell takes Survey's rule against the last export or import: one side changed it, that side wins; both changed it, it stops with nothing written until `--keep plot` or `--keep excel`. With no export yet, Excel's cell wins.
 - Gray cells (Plot's own values: Cable Type, Length, Termination Location) never come in; the reply counts them ("1 cell was Plot's own value and stayed."). A row with a key Plot lacks is listed under `notImported`. On the Camera, Door and Patching Schedules a new Tag comes in as an Unplaced Device of the job's Block, as the desk's Import does.
 - The whole import is one undo step named "Import 2 cells into Cable Schedule". BOM, Zones, Enclosure and Board have no white cells: they export only.
 
@@ -171,7 +171,7 @@ plot device range "Oak Ridge" PTP-1-01 --aim PTP-1-02  # both radios on one Shee
 plot sheet layer "Oak Ridge" B01 Coverage --show       # the Coverage Layer starts hidden
 ```
 
-Then the rest of the set: `pathway add`, `matchline add`, `riser backbone add|edit`, `closet wall`, `closet floor-rule`, `panel set|assign`, `schedule sheets <kind>` for each schedule, `sheet notes --add|--marker`, `front set`, `front revision`, `check`, and `job issue` (read its `warnings`). Revise with `device move`, `device set --typical`, `typical code`, `sheet title`, `device delete`, `typical delete`, a second `front revision`, and `undo` (`--dry-run` first when unsure).
+Then the rest of the set: `pathway add`, `matchline add`, `riser backbone add|edit`, `closet wall`, `closet floor-rule`, `panel set|assign`, `schedule sheets <kind> --off` for a schedule the set should not print, `schedule columns` for what one prints, `sheet notes --add|--marker`, `front set`, `front revision`, `check`, and `job issue` (read its `warnings`). Revise with `device move`, `device set --typical`, `typical code`, `sheet title`, `device delete`, `typical delete`, a second `front revision`, and `undo` (`--dry-run` first when unsure).
 
 ## Fidelity rules (`docs/spec/v2/typicals-decisions.md`)
 

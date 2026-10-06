@@ -4,7 +4,7 @@ import type { PlotDocument } from "../document/model.ts";
 import { allSheets, drawingNumber, type Sheet } from "../document/sheet.ts";
 import { COMBINED_TITLE, FRONT_TITLES, isFrontSheet } from "../document/front-sheets.ts";
 import { isRiserSheet, riserLayout, riserPageIndex } from "../document/riser/riser-sheets.ts";
-import { isPatchingSheet, patchingSheetIndex, PATCHING_TITLE } from "../document/patching.ts";
+import { isPatchingSheet, patchingPageIndex, PATCHING_TITLE } from "../document/patching.ts";
 import { isSetScheduleSheet, setScheduleKindOfSheet, setSchedulePageOf } from "../document/set-schedules/sheets.ts";
 import { isDetailSheet } from "../document/detail-sheets.ts";
 import { ENCLOSURE_TITLE, isEnclosureScheduleSheet, isWallFieldSheet, wallClosetKeysOnSheet, WALL_FIELD_TITLE } from "../document/wall-fields/sheets.ts";
@@ -51,7 +51,7 @@ export function pageKind(document: PlotDocument, sheet: Sheet): PageKind {
   // A page Plot draws carries its recipe and key (slice 7); the rest works them out from its place.
   if (sheet.generated) return made(sheet.generated.recipe, sheet.generated.key);
   if (isRiserSheet(sheet)) return made("riser", `riser:${riserPageIndex(document, sheet) + 1}`);
-  if (isPatchingSheet(sheet)) return made("patching", `patching:${(patchingSheetIndex(sheet.id) ?? 0) + 1}`);
+  if (isPatchingSheet(sheet)) return made("patching", `patching:${patchingPageIndex(sheet) + 1}`);
   if (isSetScheduleSheet(sheet)) return made("schedule", `schedule:${setScheduleKindOfSheet(sheet)}:${setSchedulePageOf(document.sections, sheet) + 1}`);
   if (sheet.kind === "schedule") return made("table", `table:${sheet.sheetTable?.kind ?? "none"}`);
   if (isWallFieldSheet(sheet)) {

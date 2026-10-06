@@ -23,6 +23,7 @@ import {
 } from "../src/document/index.ts";
 import { writeXlsxSheet } from "../src/document/xlsx.ts";
 import { applyPatchingExcelOn } from "../src/document/patching.ts";
+import { noAutoSchedules } from "./no-auto-schedules.ts";
 
 const temps: string[] = [];
 
@@ -40,7 +41,7 @@ afterEach(() => {
 
 function withSheet(floor = 2) {
   return applyAction({
-    document: createProject({ name: "Adelphi Site" }),
+    document: noAutoSchedules(createProject({ name: "Adelphi Site" })),
     action: { type: "createSheet", section: "B", buildingFloor: floor },
   });
 }
@@ -338,23 +339,23 @@ describe("Patching Sheets and leftover pages", () => {
     document = applyAction({ document, action: { type: "buildPatchingSchedule" } });
     document = applyAction({
       document,
-      action: { type: "editTitleBlockField", sheetId: "PS1", edit: { field: "drawingTitle", value: "Job Patching" } },
+      action: { type: "editTitleBlockField", sheetId: "D1", edit: { field: "drawingTitle", value: "Job Patching" } },
     });
-    document = applyAction({ document, action: { type: "addNotes", sheetId: "PS1" } });
+    document = applyAction({ document, action: { type: "addNotes", sheetId: "D1" } });
     document = applyAction({
       document,
-      action: { type: "drawRectangle", sheetId: "PS1", a: { xIn: 2, yIn: 2 }, b: { xIn: 4, yIn: 3 } },
+      action: { type: "drawRectangle", sheetId: "D1", a: { xIn: 2, yIn: 2 }, b: { xIn: 4, yIn: 3 } },
     });
     document = applyAction({
       document,
-      action: { type: "setSheetBuildingFloor", sheetId: "PS1", buildingFloor: 3 },
+      action: { type: "setSheetBuildingFloor", sheetId: "D1", buildingFloor: 3 },
     });
-    const before = findSheet(document, "PS1");
+    const before = findSheet(document, "D1");
     document = applyAction({
       document,
       action: { type: "editPatchingField", deviceId: document.devices[0]!.id, field: "ip", value: "10.0.0.1" },
     });
-    const after = findSheet(document, "PS1");
+    const after = findSheet(document, "D1");
     expect(after?.titleBlock.drawingTitle).toBe("Job Patching");
     expect(after?.notes).toEqual(before?.notes);
     expect(after?.shapes).toEqual(before?.shapes);
@@ -459,9 +460,9 @@ describe("Patching edge cases", () => {
     expect(() =>
       applyAction({
         document,
-        action: { type: "dropDevice", sheetId: "PS1", blockId: "block-c", xIn: 4, yIn: 3 },
+        action: { type: "dropDevice", sheetId: "D1", blockId: "block-c", xIn: 4, yIn: 3 },
       }),
-    ).toThrow(/PS01 is not a floor plan/);
+    ).toThrow(/D01 is not a floor plan/);
   });
 
   it("reads an empty worksheet as no rows", async () => {

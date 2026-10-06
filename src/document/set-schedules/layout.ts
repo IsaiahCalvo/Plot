@@ -1,7 +1,7 @@
 import { boldWidthIn, regularWidthIn } from "../print-text.ts";
 import type { SetTable } from "./table.ts";
 import { SCHEDULE_TABLE_TOP_IN, SCHEDULE_TITLE_BASELINE_IN, SCHEDULE_TITLE_PT } from "../schedule-title.ts";
-import { canvasPt, LINE, sheetIn, SPACING, TYPE } from "../paper-tokens.ts";
+import { canvasPt, CONTENT_LEFT_PT, LINE, sheetIn, SPACING, TYPE } from "../paper-tokens.ts";
 
 /**
  * One schedule cut into printed pages, as items in Viewport inches: fills,
@@ -17,8 +17,8 @@ export type ScheduleItem =
 
 /** Arial Narrow is Helvetica at 82 % width, as pdf-write.ts sets it. */
 const NARROW = 0.82;
-/** The drawing area's inset, 0.4 in as every other Sheet sets it (front, G01, H), so tables on every page start on one left edge. */
-export const PAGE_PAD_IN = 0.4;
+/** The drawing area's inset, 0.4 in, the one left edge every schedule page shares (`CONTENT_LEFT_PT`: front, G01, H01, UI audit 4). */
+export const PAGE_PAD_IN = sheetIn(CONTENT_LEFT_PT);
 /** Schneider's 1.9 pt left padding and a 0.9 pt pad above and below the words, on 11x17 (`paper-tokens.ts`). */
 const CELL_PAD_X = sheetIn(SPACING.cellPaddingLeft);
 const CELL_PAD_Y = sheetIn(0.9);

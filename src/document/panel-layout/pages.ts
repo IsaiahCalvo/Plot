@@ -3,7 +3,8 @@ import { budgetTable, terminationTable, type SheetOf } from "./draw-tables.ts";
 import { h01Tables, type DetailOf } from "./schedules.ts";
 import type { PanelBuild } from "./build.ts";
 import { columnWidths, drawTable, FACE, Ink, PT, ROW_IN, TABLE_TITLE_BASELINE_IN, type Table } from "./draw-kit.ts";
-import { SCHEDULE_TITLE_BASELINE_IN11 } from "../schedule-title.ts";
+import { SCHEDULE_LEFT_IN11, SCHEDULE_TITLE_BASELINE_IN11 } from "../schedule-title.ts";
+import { PAGE_DRAWING_SCALE, titleBaselineIn, TYPE } from "../paper-tokens.ts";
 import { Key } from "./draw-key.ts";
 import { drawEnclosure } from "./draw-enclosure.ts";
 import { drawVerkada } from "./draw-verkada.ts";
@@ -24,8 +25,10 @@ export type PanelPage =
 
 /** 18 pt on 11x17, where Schneider's H tables start inside the frame. */
 const MARGIN = 0.25;
-/** The drawing title's baseline, level with the detail Sheets' titles at the same size (UI audit 3; it sat 0.12 in higher). */
-export const PANEL_TITLE_BASELINE_IN = 0.34;
+/** The left column's words and views start on the one left edge every page shares (`CONTENT_LEFT_PT`, UI audit 5). */
+const LEFT = SCHEDULE_LEFT_IN11;
+/** The drawing title's baseline, on the one title band every page shares (`titleBaselineIn`, UI audit 4), in this drawing's 11x17 inches. */
+export const PANEL_TITLE_BASELINE_IN = titleBaselineIn(TYPE.drawingTitle) / PAGE_DRAWING_SCALE;
 
 export function panelPageTitle(page: PanelPage): string {
   if (page.kind === "schedule") return `Access Control Board Schedule${page.count > 1 ? ` ${page.index + 1} of ${page.count}` : ""}`;
@@ -82,7 +85,7 @@ export function panelPages(job: PanelJob, sheetOf: SheetOf, h: number, w = Infin
   const detail = h01Detail(job, sheetOf);
   const rows = Math.floor((h - 1.4) / ROW_IN);
   const tables = h01Tables(job.builds, detail);
-  const half = (w - MARGIN * 3) / 2;
+  const half = (w - SCHEDULE_LEFT_IN11 - MARGIN * 2) / 2;
   const two = tables.every((t) => columnWidths(t).reduce((s, v) => s + v, 0) <= half);
   const pages = flow(tables, rows, two ? 2 : 1);
   return [
@@ -98,26 +101,27 @@ function fit(widths: number[], max: number): number[] {
 
 function drawSchedule(ink: Ink, page: Extract<PanelPage, { kind: "schedule" }>, w: number): void {
   const two = page.chunks.length > 1;
-  const colW = two ? (w - MARGIN * 3) / 2 : w - MARGIN * 2;
+  // The tables start on the one left edge every schedule page shares (UI audit 4).
+  const colW = two ? (w - SCHEDULE_LEFT_IN11 - MARGIN * 2) / 2 : w - SCHEDULE_LEFT_IN11 - MARGIN;
   page.chunks.forEach((column, i) => {
     // No page title over the tables: each carries its own, at the top left as every schedule Sheet sets it (UI audit 2).
     let y = SCHEDULE_TITLE_BASELINE_IN11 - TABLE_TITLE_BASELINE_IN;
     // Natural widths, as Schneider sizes each column to its words; never wider than the page column.
-    for (const table of column) y = drawTable(ink, MARGIN + i * (colW + MARGIN), y, table, fit(columnWidths(table), colW)) + 0.35;
+    for (const table of column) y = drawTable(ink, SCHEDULE_LEFT_IN11 + i * (colW + MARGIN), y, table, fit(columnWidths(table), colW)) + 0.35;
   });
 }
 
 /** Components key and Notes under the panel views, from `y`; returns the y under them. */
 function drawKeyNotes(ink: Ink, key: Key, build: PanelBuild, y: number, leftW: number): number {
-  ink.text(MARGIN, y + 0.1, "Components", PT.head, { bold: true });
+  ink.text(LEFT, y + 0.1, "Components", PT.head, { bold: true });
   y += 0.15;
   for (const item of key.items) {
-    ink.balloon(MARGIN + 0.15, y + 0.17, item.n);
-    y = ink.para(MARGIN + 0.38, y + 0.03, item.text, leftW - 0.5, PT.body) + 0.08;
+    ink.balloon(LEFT + 0.15, y + 0.17, item.n);
+    y = ink.para(LEFT + 0.38, y + 0.03, item.text, leftW - 0.5, PT.body) + 0.08;
   }
-  ink.text(MARGIN, y + 0.35, "Notes", PT.head, { bold: true });
+  ink.text(LEFT, y + 0.35, "Notes", PT.head, { bold: true });
   y += 0.4;
-  panelNotes(build).forEach((note, i) => { y = ink.para(MARGIN, y, `${i + 1}. ${note}`, leftW, PT.body) + 0.03; });
+  panelNotes(build).forEach((note, i) => { y = ink.para(LEFT, y, `${i + 1}. ${note}`, leftW, PT.body) + 0.03; });
   return y;
 }
 
@@ -133,22 +137,22 @@ function drawType(ink: Ink, type: PanelType, w: number, h: number, sheetOf: Shee
   const build = type.builds[0]!;
   // "ACP-1-01 in MDF (120)": the room may carry its own brackets (first-use ruling 2026-10-03).
   const others = type.builds.map((b) => (b.panel.room ? `${b.panel.tag} in ${b.panel.room}` : b.panel.tag));
-  ink.para(MARGIN, 0.42, `${FAMILY_WORDS[build.family]}. Typical for: ${others.join(", ")}.`, w * 0.9, PT.body);
+  ink.para(LEFT, 0.42, `${FAMILY_WORDS[build.family]}. Typical for: ${others.join(", ")}.`, w * 0.9, PT.body);
   const tables = build.family === "lens" ? [] : [terminationTable(build, sheetOf), budgetTable(build)];
   const rightW = Math.max(WIRING_W, ...tables.map((t) => columnWidths(t).reduce((sum, v) => sum + v, 0)));
   // The views take the rest of the width and every inch of height the key and notes leave, as SEC-H03 fills its page.
-  const leftW = Math.max(w * 0.47, w - MARGIN * 2 - 0.6 - rightW);
+  const leftW = Math.max(w * 0.47, w - LEFT - MARGIN - 0.6 - rightW);
   // The drawing title centers over the panel views, as SEC-H03 centers its own and the detail Sheets center theirs (UI audit 2).
-  ink.text(MARGIN + leftW / 2, PANEL_TITLE_BASELINE_IN, `Panel Type ${type.letter} – Layout Details (${build.panel.tag})`, PT.title, { anchor: "middle", bold: true });
+  ink.text(LEFT + leftW / 2, PANEL_TITLE_BASELINE_IN, `Panel Type ${type.letter} – Layout Details (${build.panel.tag})`, PT.title, { anchor: "middle", bold: true });
   const trial = new Ink();
   const trialKey = new Key();
   const top = 0.6;
-  const firstY = drawViews(trial, build, trialKey, { x: MARGIN, y: top, w: leftW, h: h * 0.56 });
+  const firstY = drawViews(trial, build, trialKey, { x: LEFT, y: top, w: leftW, h: h * 0.56 });
   const words = drawKeyNotes(trial, trialKey, build, firstY, leftW) - firstY;
   const key = new Key();
-  const y = drawViews(ink, build, key, { x: MARGIN, y: top, w: leftW, h: Math.max(h * 0.4, h - top - words - 0.8) });
+  const y = drawViews(ink, build, key, { x: LEFT, y: top, w: leftW, h: Math.max(h * 0.4, h - top - words - 0.8) });
   drawKeyNotes(ink, key, build, y, leftW);
-  const rx = MARGIN + leftW + 0.6;
+  const rx = LEFT + leftW + 0.6;
   const rw = w - rx - MARGIN;
   let ry = top;
   for (const table of tables) {

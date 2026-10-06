@@ -23,7 +23,7 @@ import {
   patchingLayoutFor,
   patchingBaselineIn,
   patchingRowHeights,
-  patchingSheetIndex,
+  patchingPageIndex,
   linesOnPatchingSheet,
   type PatchingTableStyle,
 } from "./patching.ts";
@@ -280,7 +280,7 @@ function drawUnderlay(page: PdfPageBuilder, sheet: Sheet, pdfSource: PdfUnderlay
 }
 
 function drawPatchingTable(page: PdfPageBuilder, document: PrintDocument, sheet: Sheet, style: PatchingTableStyle): void {
-  const index = patchingSheetIndex(sheet.id) ?? 0;
+  const index = patchingPageIndex(sheet);
   const lines = linesOnPatchingSheet(document, index);
   const box = viewportBoxInches(sheet);
   const layout = patchingLayoutFor(sheet, lines.length, style);

@@ -291,6 +291,11 @@
   appearance: none;
   padding: var(--sp-05) 22px var(--sp-05) var(--sp-2);
   cursor: pointer;
+  /* A long pick ends in an ellipsis before its arrow, as the text fields do,
+     not cut mid-letter ("Verkada CD53 (Verka", UI audit 4). */
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
 }
 
 .pp-select select:disabled {
@@ -983,7 +988,106 @@ span.cat-fold {
     animation: none;
   }
 
-  #app .schedule-dock .sc-wrap {
+  #app .schedule-dock /* The one Print control (slice 12): where the schedule prints, in or off the set, its columns. */
+.sc-print {
+  position: relative;
+}
+
+.sc-print > summary {
+  list-style: none;
+}
+
+.sc-print > summary::-webkit-details-marker {
+  display: none;
+}
+
+.sc-print[open] > summary {
+  background: var(--fill);
+  color: var(--ink);
+}
+
+/* The dock sits at the bottom of the canvas, so the panel opens upward, over the plan. */
+.sc-menu.sc-print-menu {
+  top: auto;
+  bottom: calc(100% + 5px);
+  width: 264px;
+  max-height: min(440px, 62vh);
+  overflow: auto;
+}
+
+.sc-print-where,
+.sc-print-note,
+.sc-print-label {
+  margin: 0;
+  padding: var(--sp-1) var(--sp-2);
+  color: var(--ink-2, var(--ink));
+  font: var(--weight-regular) var(--text-sm) / var(--lh-sm) var(--font-ui);
+}
+
+.sc-print-label {
+  padding-bottom: 0;
+  font-weight: var(--weight-medium, 500);
+}
+
+.sc-print-cols {
+  display: flex;
+  flex-direction: column;
+}
+
+.sc-print-col {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 26px;
+  padding: 0 var(--sp-1) 0 var(--sp-2);
+  border-radius: var(--r-control);
+  font: var(--weight-regular) var(--text-sm) / var(--lh-sm) var(--font-ui);
+}
+
+.sc-print-col:hover {
+  background: var(--fill);
+}
+
+.sc-print-col label {
+  display: flex;
+  flex: 1;
+  gap: var(--sp-1);
+  align-items: center;
+  justify-content: flex-start;
+  min-width: 0;
+  margin: 0;
+  text-align: left;
+  cursor: pointer;
+}
+
+.sc-print-col input[type="checkbox"],
+.sc-print-row input[type="checkbox"] {
+  flex: none;
+  width: auto;
+  height: auto;
+  margin: 0;
+}
+
+.sc-print-up {
+  width: 22px;
+  min-width: 22px;
+  height: 22px;
+}
+
+.sc-print-row {
+  display: flex;
+  gap: var(--sp-1);
+  align-items: center;
+  padding: var(--sp-1) var(--sp-2);
+  font: var(--weight-regular) var(--text-sm) / var(--lh-sm) var(--font-ui);
+}
+
+.sc-print-row select {
+  flex: 1;
+  min-width: 0;
+}
+
+.sc-wrap {
     flex: 1 1 auto;
   }
 }
@@ -2549,11 +2653,33 @@ button.sc-sync:hover > span {
   background: var(--accent-wash);
 }
 
+/* A long name ends in an ellipsis and the count keeps its words: "DC Door
+   Contact (Door Position Switch)" ran past the panel's edge and "14 placed"
+   read "14 pla..." (UI audit 4). */
+#app .seg-item.fp-row {
+  min-width: 0;
+  overflow: hidden;
+}
+
+.fp-row > span:first-child {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .fp-row .fp-count {
+  min-width: 0;
   overflow: hidden;
   color: var(--ink-faint);
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+/* A Legend row's count ("14 placed") never shrinks; an abbreviation's
+   meaning still ends in an ellipsis. */
+.fp-row[data-front-legend] .fp-count {
+  flex: none;
 }
 
 /* Legend rows as they print (slice 15): his words in a field, Move up and
