@@ -2,7 +2,7 @@ import { AgentError } from "./session.ts";
 import type { PlotAction, PlotDocument } from "../document/model.ts";
 import { abbreviationsFor, cablesInSet, coverFacts, drawingList, legendRows, legendSymbols, typicalIndex } from "../document/front-data.ts";
 import { nextIssueNumber } from "../document/front-actions.ts";
-import { frontOf, ISSUE_STATUSES, isIssueStatus, type FrontEdit } from "../document/front-matter.ts";
+import { frontOf, ISSUE_STATUSES, isIssueStatus, rfisOf, type FrontEdit } from "../document/front-matter.ts";
 import { isFrontSheet } from "../document/front-sheets.ts";
 import { revisionsByHand, sheetRevisions } from "../document/revisions.ts";
 import { allSheets, drawingNumber } from "../document/sheet.ts";
@@ -28,6 +28,7 @@ export function frontView(document: PlotDocument) {
     abbreviations: abbreviationsFor(document),
     ownAbbreviations: front.abbreviations,
     hiddenAbbreviations: front.abbreviationsHidden,
+    pendingRfis: rfisOf(front).map((rfi, index) => ({ row: index + 1, ...rfi })),
     cableTypes: cablesInSet(document).map((type) => type.code),
     typicals: typicalIndex(document),
     drawingList: { issues: list.issues.map((issue) => issue.number), rows: list.rows.map((row) => ({ sheet: row.number, title: row.title, issued: list.issues.filter((_, index) => row.marks[index]).map((issue) => issue.number) })) },
@@ -147,6 +148,26 @@ export const FRONT_COMMANDS: Command[] = [
         const meaning = flag(args, "meaning");
         if (meaning === undefined) throw new ArgsError('Give --meaning "words", or say show or hide');
         return [{ type: "editFront", edit: { field: "abbreviation", code, meaning: meaning === "true" ? "" : meaning } }];
+      }),
+  },
+  {
+    name: "front rfi",
+    usage: 'plot front rfi <job> [--gc 112] [--se 7] [--description "Ceiling height at the Gym doors"] [--edit 1] [--delete 1]',
+    summary: "A row on the Drawing List's Pending RFI Log: the GC's RFI number, yours, and what it asks. With no --edit it adds a row; --edit 1 changes row 1 (a flag you leave out keeps its words); --delete 1 takes row 1 off.",
+    run: (ctx, args) =>
+      write(ctx, args, (doc) => {
+        const list = rfisOf(frontOf(doc));
+        const rowOf = (name: string): number => {
+          const n = Number(flag(args, name));
+          if (!Number.isInteger(n) || n < 1 || n > list.length) throw new ArgsError(`--${name} takes a row from 1 to ${list.length} (the log has ${list.length} row${list.length === 1 ? "" : "s"})`);
+          return n - 1;
+        };
+        if (flag(args, "delete") !== undefined) return [{ type: "editFront", edit: { field: "rfi", index: rowOf("delete"), rfi: null } }];
+        const index = flag(args, "edit") !== undefined ? rowOf("edit") : list.length;
+        const was = list[index] ?? { gc: "", se: "", description: "" };
+        const rfi = { gc: flag(args, "gc") ?? was.gc, se: flag(args, "se") ?? was.se, description: flag(args, "description") ?? was.description };
+        if (!rfi.gc.trim() && !rfi.se.trim() && !rfi.description.trim()) throw new ArgsError('Give --gc, --se or --description, or --delete a row');
+        return [{ type: "editFront", edit: { field: "rfi", index, rfi } }];
       }),
   },
   {

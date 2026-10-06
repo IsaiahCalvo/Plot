@@ -10,6 +10,9 @@ export type IssueStatus = (typeof ISSUE_STATUSES)[number];
 
 export type Abbreviation = { readonly code: string; readonly meaning: string };
 
+/** One row of the Drawing List's Pending RFI Log (SE-011 A04): the GC's number, Schneider's (EDC's) number, what it asks. */
+export type PendingRfi = { readonly gc: string; readonly se: string; readonly description: string };
+
 export type FrontMatter = {
   /** EDC's own job number. Prints on the cover and every title block only when he types one (decision 7). */
   readonly jobNumber: string;
@@ -26,6 +29,8 @@ export type FrontMatter = {
   readonly abbreviationsHidden: readonly string[];
   /** A small job's Legend and Drawing List on one Sheet (decision 2). */
   readonly combineLegendAndList: boolean;
+  /** The Pending RFI Log's rows (UI audit 5). Missing on older jobs: none. */
+  readonly rfis?: readonly PendingRfi[];
 };
 
 /** One issue of the whole set (decisions 4 to 6): the Drawing List's X column. */
@@ -89,6 +94,18 @@ function parseAbbreviation(value: unknown): Abbreviation | null {
   return code ? { code, meaning: text(raw.meaning, 200).trim() } : null;
 }
 
+function parseRfi(value: unknown): PendingRfi | null {
+  if (typeof value !== "object" || value === null) return null;
+  const raw = value as Record<string, unknown>;
+  const rfi = { gc: text(raw.gc, 20).trim(), se: text(raw.se, 20).trim(), description: text(raw.description, 200).trim() };
+  return rfi.gc || rfi.se || rfi.description ? rfi : null;
+}
+
+/** The Pending RFI Log's rows, none on a job from before it. */
+export function rfisOf(front: FrontMatter): readonly PendingRfi[] {
+  return front.rfis ?? [];
+}
+
 /** Reads a saved front record; anything missing or wrong falls back to the default, never a refusal. */
 export function parseFrontMatter(value: unknown): FrontMatter | undefined {
   if (typeof value !== "object" || value === null) return undefined;
@@ -103,6 +120,7 @@ export function parseFrontMatter(value: unknown): FrontMatter | undefined {
     abbreviations: Array.isArray(raw.abbreviations) ? raw.abbreviations.map(parseAbbreviation).filter((item): item is Abbreviation => item !== null) : [],
     abbreviationsHidden: strings(raw.abbreviationsHidden),
     combineLegendAndList: raw.combineLegendAndList === true,
+    ...(Array.isArray(raw.rfis) ? { rfis: raw.rfis.flatMap((item) => parseRfi(item) ?? []) } : {}),
   };
 }
 
@@ -126,7 +144,9 @@ export type FrontEdit =
   /** Move a shown symbol row to a place in the printed list, 0 first. */
   | { readonly field: "legendOrder"; readonly blockId: string; readonly to: number; readonly by?: "desk" | "cli" }
   | { readonly field: "abbreviation"; readonly code: string; readonly meaning: string }
-  | { readonly field: "abbreviationShown"; readonly code: string; readonly shown: boolean };
+  | { readonly field: "abbreviationShown"; readonly code: string; readonly shown: boolean }
+  /** One Pending RFI Log row: `index` past the end adds it; null, or all three blank, takes it out. */
+  | { readonly field: "rfi"; readonly index: number; readonly rfi: PendingRfi | null };
 
 function toggled(list: readonly string[], id: string, on: boolean): string[] {
   const rest = list.filter((item) => item !== id);
@@ -152,6 +172,18 @@ export function applyFrontEdit(front: FrontMatter, edit: FrontEdit, _placedBlock
       const rest = front.abbreviations.filter((item) => item.code.toUpperCase() !== code.toUpperCase());
       const meaning = edit.meaning.trim();
       return { ...front, abbreviations: meaning ? [...rest, { code, meaning }] : rest };
+    }
+    case "rfi": {
+      const list = [...rfisOf(front)];
+      const typed = edit.rfi && { gc: edit.rfi.gc.trim(), se: edit.rfi.se.trim(), description: edit.rfi.description.trim() };
+      const keep = typed && (typed.gc || typed.se || typed.description) ? typed : null;
+      if (!Number.isInteger(edit.index) || edit.index < 0) throw new Error("That RFI row is not on the log");
+      if (edit.index >= list.length) {
+        if (!keep) return front;
+        list.push(keep);
+      } else if (keep) list[edit.index] = keep;
+      else list.splice(edit.index, 1);
+      return { ...front, rfis: list };
     }
     case "abbreviationShown":
       return { ...front, abbreviationsHidden: toggled(front.abbreviationsHidden, edit.code, !edit.shown) };
