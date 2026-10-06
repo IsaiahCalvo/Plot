@@ -11,7 +11,7 @@
 | Doors on each panel and their ports | Door's Panel field, else the nearest ACP (`panel-layout/doors.ts`, `terminals.ts`) | Door's right panel "Panel" and "Port"; `plot panel assign`, `plot panel port`, `device set --panel` |
 | Supplies, power budget | Rules over door hardware draws (`budget.ts`) | Supply model in the ACP's right panel, `plot panel supply`; boards hidden or added, `plot panel board` (slice 11) |
 | Panel Type grouping (A, B…) and pages | Panels with the same build share a type (`names.ts`, `pages.ts`, `panel-sheets.ts`) | Not editable |
-| Tables (Board, Power Supply, Termination, Power Budget, Typical Terminations) | `panel-layout/schedules.ts`, `draw-tables.ts`, `draw-wiring.ts` | Not editable |
+| Tables (Board, Power Supply, Termination, Power Budget, Typical Terminations) | `panel-layout/schedules.ts`, `draw-tables.ts`, `draw-wiring.ts` | Termination Schedule editable in the docked grid (slice 11 leftover); the rest not editable |
 | Panel findings (AUX overloaded, no port left, wrong board) | `panel-layout/check.ts` | Shown in Issue; `plot panel list`, `job issue` |
 
 Generated. The ACP's Model is the one strong input.
@@ -34,7 +34,7 @@ Generated. The ACP's Model is the one strong input.
 
 ## 4. Tables
 
-Five tables, all printed paper and read-only. The Termination Schedule is the one he would most want to edit (which door on which port). Under the target, the right panel on an H Sheet shows the Termination Schedule in the shared table component: Door, Board, Port editable (as overrides), the rest read-only with the reason ("Plot sums this from the door hardware").
+Five tables, all printed paper. The Termination Schedule is the one he would most want to edit (which door on which port). Since 2026-10-06 it opens in the docked grid from the Schedules pane (`tables/termination.ts`), every panel's doors under its tag: Position and Port take typing as the panel's port overrides (same checks and words as the door's Port field), Door renames the door, the rest is gray with the reason on hover; Excel export and import match rows by Door. The other four stay read-only.
 
 ## 5. Gaps found while walking it
 
