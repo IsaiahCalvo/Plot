@@ -20,6 +20,7 @@ import { closetText, homeClosetOf, panelClosetOf } from "./where.ts";
 import { panelJob, type Landing, type PanelHost } from "../panel-layout/index.ts";
 import { panelTerminal } from "../panel-layout/terminals.ts";
 import { isLockCable } from "../typical-gen/lock-home.ts";
+import { fireAlarmWords, lockFail, releasesOnFire } from "../typical-gen/lock-fail.ts";
 
 /**
  * The Access Control Point Schedule (the door hardware and access schedule), Schneider's "Access Control System
@@ -202,14 +203,17 @@ function lockPowerText(cables: readonly WiringCable[], landing: Landing | null):
   return [...homes, ...power.map(landing_)].join(" / ");
 }
 
-function lockTypeText(parts: readonly PartSpec[]): string {
-  const words = parts.map((part) => `${part.label} ${part.productId} ${part.keyText ?? ""}`).join(" ");
-  if (/fail[- ]?secure|\bfse\b/i.test(words)) return "Fail Secure";
-  if (/fail[- ]?safe|\bfsa?\b/i.test(words) || parts.some((part) => part.kind === "maglock")) return "Fail Safe";
-  // A lock, strike or exit device the Typical does not call fail safe lands fail secure: H02 wires it on
-  // the ACM8's NO and COM (panel-layout/terminals.ts), so I01 says the same (UI audit 11, Left 6).
-  if (parts.some((part) => part.kind === "lock" || part.kind === "strike" || part.kind === "exitDevice")) return "Fail Secure";
-  return "";
+/** The Typical's Fire Alarm Condition words: its operation, else its wiring's notes. */
+function typicalFireWords(host: SetScheduleHost, door: AccessDoor): string {
+  return firstOf(door, (device) => {
+    const typical = typicalOf(host, device);
+    return typical?.operation.fireAlarm || fireAlarmWords(typical?.wiring);
+  }) || "";
+}
+
+/** Fail Safe or Fail Secure, one rule with H02's wiring and the checker (typical-gen/lock-fail.ts). */
+function lockTypeText(host: SetScheduleHost, door: AccessDoor, cables: readonly WiringCable[], parts: readonly PartSpec[]): string {
+  return lockFail(parts, cables, typicalFireWords(host, door));
 }
 
 /** SE-011's "Unlock on FA": the lock cable's power is cut on a fire alarm, by the cable, a maglock or the Typical's own operation. */
@@ -217,9 +221,7 @@ function fireText(host: SetScheduleHost, door: AccessDoor, cables: readonly Wiri
   // Set per door (Isaiah, 2026-10-02): what he typed wins; blank follows the Typical.
   const typed = firstOf(door, (device) => deviceField(device, "fireRelease").trim());
   if (typed) return /^y/i.test(typed) ? "Yes" : /^n/i.test(typed) ? "No" : typed;
-  if (cables.some((cable) => cable.fireRelease) || parts.some((part) => part.kind === "maglock")) return "Yes";
-  const words = firstOf(door, (device) => typicalOf(host, device)?.operation.fireAlarm);
-  if (/free ingress|unlock|release/i.test(words)) return "Yes";
+  if (releasesOnFire(parts, cables, typicalFireWords(host, door))) return "Yes";
   return parts.length > 0 ? "No" : "";
 }
 
@@ -311,7 +313,7 @@ function doorRow(host: SetScheduleHost, door: AccessDoor): SetRow {
       lockPowerText(cables, landingOf(host, door)),
       devicePowerText(landingOf(host, door)),
       firstOf(door, (device) => (typicalOf(host, device) ? typicalDetailText(host, device) : "")),
-      lockTypeText(parts),
+      lockTypeText(host, door, cables, parts),
       fireText(host, door, cables, parts),
       door.lead.description,
     ],

@@ -49,7 +49,8 @@ describe("UI audit 11", { timeout: 60000 }, () => {
     const at = table[0]!.indexOf("Point Name");
     const lock = table[0]!.findIndex((cell) => cell.startsWith("Lock Type"));
     const corridor = table.find((row) => row[at] === "D-1-06")!;
-    expect(corridor[lock]).toBe("Fail Secure");
+    // UI audit 12: A1 unlocks on a fire alarm, so its lock is fail safe (typical-gen/lock-fail.ts).
+    expect(corridor[lock]).toBe("Fail Safe");
   });
 
   it("says what else a typed cell moved", () => {
