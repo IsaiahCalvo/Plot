@@ -468,3 +468,12 @@ UX architecture slice 13 (2026-10-06). Design: `docs/ui/ux-architecture/page-sta
 - 2026-10-06 (made by Claude, Isaiah may overrule): Boxes number themselves by kind on their Sheet (RACK-1, UPS-1, SW-1, ACP-1, LPS-1; a typed part EQ-1). Two boxes on one Sheet cannot share a tag. A box moved to another layout keeps its tag unless that Sheet already uses it.
 - 2026-10-06 (made by Claude, Isaiah may overrule): Deleting a rack leaves its gear on the wall where it hung. Moving a rack, on its Sheet or to another layout, takes its gear with it.
 - 2026-10-06 (made by Claude, Isaiah may overrule): A part number you type takes rack units (rack gear, 19 in wide) or a width and height (a wall box; a foot square when blank), and amps if you know them. It shows under "Your parts" on every hand layout of the job, with the part numbers typed on Plot's own wall boxes.
+
+### Agent playbook for an existing set (BUILD-PLAN slice 20)
+
+- 2026-10-06 (made by Claude, Isaiah may overrule): An agent rebuilds an old set from its PDF and the architect's backgrounds, never from a picture of the plan alone. The architect's plan goes under the Sheet with `sheet plan`; the old set says where each Device, home run and note goes.
+- 2026-10-06 (made by Claude, Isaiah may overrule): `plot plan text` lines an old page up with a Sheet by the room names both carry (three or more that agree to 0.02 in). With fewer, it takes a page the shape of the Sheet's paper as a Plot page of that Sheet. With neither it stops and says to place the same floor plan first.
+- 2026-10-06 (made by Claude, Isaiah may overrule): A Device goes where its symbol is on the old page, not where its tag is. Tags move to clear their neighbors, so two spots can print the same tag; the symbol cannot lie.
+- 2026-10-06 (made by Claude, Isaiah may overrule): The old Cable Schedule's lengths win. A run the old set prints on a whole foot can come back a foot long from a hair of drawing error read off the PDF; the agent moves that Device 0.003 in (under a pixel) toward its route rather than print a different length.
+- 2026-10-06 (made by Claude, Isaiah may overrule): A .csv file is read as commas even when a cell holds a tab, and a .tsv as tabs. It comes in with the same rules as an Excel file: rows by the table's key, each cell by Survey's three-way rule, a clash stops it until `--keep plot` or `--keep excel`.
+- 2026-10-06 (made by Claude, Isaiah may overrule): `pathway edit --devices none` empties a route, for a home run the old Cable Schedule names no cable on.
