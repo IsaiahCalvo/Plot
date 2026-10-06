@@ -115,6 +115,11 @@
   stroke-linecap: round;
 }
 
+/* Dots on a heavier pen, so Sand and Concrete read at tile size. */
+.fs-preview .fs-preview-dots {
+  stroke-width: 1.15;
+}
+
 /* The popovers float on the page, outside #app's panels (float.ts). */
 .fs-pop {
   z-index: calc(var(--z-popover) + 20);

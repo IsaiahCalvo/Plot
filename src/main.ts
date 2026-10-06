@@ -1,5 +1,7 @@
 import { onPlanTextRead, usePdfjs, type PdfjsLike } from "./document/plan-text-read.ts";
 import { openMenuAt } from "./sheet/context-menu-bind.ts";
+import { rowsFor } from "./sheet/context-menu.ts";
+import { currentItems } from "./sheet/edit-command.ts";
 import { canMoveToSheet, moveToSheetRows } from "./sheet/move-to-sheet-ui.ts";
 import { newProjectDocument } from "./document/new-project.ts";
 import { bindScrollAreas } from "./shell/scroll-area.ts";
@@ -81,9 +83,11 @@ import { printedSheetIds } from "./sheet/schedule-print.ts";
 import { printedTitle } from "./document/schedule-actions.ts";
 import type { TableView } from "./document/schedule-placement.ts";
 import { printedKindOf } from "./sheet/schedule-sync.ts";
-import { serializeModelTableTsv, serializeModelTableXlsx, tableFileName, tableSpec } from "./document/tables/index.ts";
+import { serializeModelTableTsv, serializeModelTableXlsx, tableFileName, tableSpec, tableSpecsOf, TABLE_SPECS } from "./document/tables/index.ts";
 import { frontSheetOf } from "./document/front-sheets.ts";
 import { installNotesLibraryPane } from "./sheet/notes-library-pane.ts";
+import { clearNotesLiveReport, installNotesLivePane, makeLiveOnOpen } from "./sheet/notes-live-pane.ts";
+import { installNoteRefPicker } from "./sheet/note-ref-picker.ts";
 import {
   isPatchingSheet,
   parsePatchingTsv,
@@ -124,6 +128,7 @@ import { openCommandLine } from "./shell/command-line.ts";
 import { commandById, registerCommand, runCommand } from "./shell/command-registry.ts";
 import { enlargedPlanApply } from "./sheet/enlarged-plan-bind.ts";
 import { installEnlargedPlanCommand } from "./sheet/enlarged-plan-command.ts";
+import { installMenuCommands } from "./sheet/menu-commands.ts";
 import { CHROME_SURFACES } from "./shell/layout.ts";
 import { commandPrompt, finishDraw, isDrawTool, isTraceMode, resetDrawSession, setPolarLock, setSnapping, type DrawCommit, type DeskTool } from "./sheet/draw-ui.ts";
 import { nextMatchTarget } from "./sheet/match-line-panel.ts";
@@ -5068,7 +5073,28 @@ async function renameAndSave(name?: string): Promise<void> {
   }
 }
 
+/** The job just opened has never had its typed page numbers looked at. */
+let liveDue = false;
+
 async function openExisting(relativePath: string): Promise<void> {
+  try {
+    await openJob(relativePath);
+  } finally {
+    if (liveDue && state.document && !state.busy) {
+      liveDue = false;
+      makeLiveOnOpen(state.document, {
+        save: () => void persistOpen(""),
+        say: (message) => {
+          setStatus(message);
+          render();
+        },
+      });
+    }
+    liveDue = false;
+  }
+}
+
+async function openJob(relativePath: string): Promise<void> {
   if (state.busy) {
     return;
   }
@@ -5086,6 +5112,11 @@ async function openExisting(relativePath: string): Promise<void> {
     });
     // A job opens with nothing picked, so the right panel starts on the Sheet.
     state.document = withoutPhoneSchedule(applyAction({ document: opened.document, action: { type: "clearSelection" } }));
+    // Once per job: typed page numbers in notes are looked at after it is on screen (notes-live-pane.ts).
+    // The mark goes in before the history starts, so Undo of that step never brings the look back.
+    clearNotesLiveReport();
+    liveDue = !state.document.notesLive;
+    if (liveDue) state.document = { ...state.document, notesLive: true };
     history.reset(state.document);
     state.openPath = opened.path;
     guardOpened(opened.path, opened.revision ?? null);
@@ -5335,6 +5366,14 @@ function provideSlots(): void {
   historyStep.provide((direction) => void (direction === "undo" ? undoStep() : redoStep()));
   // Enlarged closet plans (G14): the command, and each change as one undo step.
   installEnlargedPlanCommand();
+  installMenuCommands({
+    picked: () => currentItems(),
+    rowsFor: (deviceId, pick) => rowsFor(null, deviceId, pick, null),
+    openMenu: (rows) => {
+      const box = document.querySelector<HTMLElement>("[data-viewport], .desk-canvas")?.getBoundingClientRect();
+      openMenuAt(box ? box.left + box.width / 2 - 90 : 400, box ? box.top + 60 : 120, rows, false);
+    },
+  });
   enlargedPlanApply.provide((op, done) => {
     if (!state.document || !state.selectedSheetId) return;
     try {
@@ -5377,6 +5416,21 @@ function provideSlots(): void {
     },
     enabled: () => canMoveToSheet(),
   });
+  // Every table opens from search, not only the three the Schedules panel shows
+  // first; it used to click a card that exists only while that panel is open.
+  for (const spec of TABLE_SPECS) {
+    registerCommand({
+      id: `schedule:${spec.id}`,
+      label: spec.title,
+      icon: "table",
+      words: `schedule table excel xlsx ${spec.short ?? ""}`,
+      run: () => {
+        void openSchedule(spec.id);
+        if (spec.id === "patching") void refreshJobExcelEdits();
+      },
+      enabled: () => Boolean(state.document && tableSpecsOf(state.document).some((item) => item.id === spec.id)),
+    });
+  }
   registerCommand({
     id: "rename",
     label: "Rename this Project",
@@ -5684,6 +5738,8 @@ onPlanTextRead(() => {
 bindModalTraps();
 bindTypicalsPanel();
 installNotesLibraryPane();
+installNotesLivePane();
+installNoteRefPicker();
 bindClosetsPanel();
 bindRiserTrace();
 installReadOnlyFields();
