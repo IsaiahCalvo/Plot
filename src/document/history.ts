@@ -328,6 +328,7 @@ const LABELS: Record<string, string | null> = {
   addNoteItem: "Add note",
   editNote: "Edit note",
   deleteNote: "Delete note",
+  makeNotesLive: "Make page numbers live",
   moveNotes: "Move Notes frame",
   resizeNotes: "Resize Notes frame",
   addMarker: "Place Marker",
