@@ -7,6 +7,7 @@ import { mountPaneGrid, type GridHandlers, type PaneGrid } from "../sheet/schedu
 import { CARD_KINDS } from "../sheet/schedule-ui.ts";
 import { tableSpec, tableSpecsOf } from "../document/tables/index.ts";
 import { isCustomTableKind } from "../document/schedule.ts";
+import { customIdOf, customTableOf } from "../document/tables/custom.ts";
 import { openMenuAt } from "../sheet/context-menu-bind.ts";
 import type { Row } from "../sheet/context-menu.ts";
 import { icon, type IconName } from "./icons.ts";
@@ -369,6 +370,11 @@ function headHtml(document: PlotDocument, content: PaneContent): string {
     <div class="split-body" data-split-body></div>`;
 }
 
+/** A custom table (slice 17) whose Sheet was deleted or undone: the pane says so instead of an empty grid. */
+function tableGone(document: PlotDocument, content: PaneContent): boolean {
+  return content.kind === "table" && isCustomTableKind(content.table) && !customTableOf(document, customIdOf(content.table));
+}
+
 /** Build a view pane's header and content again: its content changed. */
 function buildView(view: PaneView, index: number, document: PlotDocument, content: PaneContent): void {
   destroyView(view);
@@ -384,6 +390,8 @@ function buildView(view: PaneView, index: number, document: PlotDocument, conten
     view.sheet.onClick = (hit) => activate(index, hit.deviceId);
     view.sheet.onPress = (event, deviceId) => pressInPane(index, event, deviceId);
     view.sheet.onCamera = (cam) => followPane(index, cam);
+  } else if (tableGone(document, content)) {
+    body.innerHTML = `<div class="split-empty"><p>That table is gone. It went with its Sheet.</p><button type="button" class="btn" data-split-pick>Pick a Sheet or a table</button></div>`;
   } else if (content.kind === "table" && host) {
     body.classList.add("is-table");
     view.table = mountPaneGrid({ slot: body, document, kind: content.table, handlers: host.gridHandlers });
@@ -417,7 +425,7 @@ function paintPanes(document: PlotDocument, force: boolean): void {
       view.content = content;
       return;
     }
-    if (view.active || !sameContent(view.content, content) || view.el.childElementCount === 0) buildView(view, index, document, content);
+    if (view.active || !sameContent(view.content, content) || view.el.childElementCount === 0 || (view.table && tableGone(document, content))) buildView(view, index, document, content);
     view.active = false;
     const words = view.el.querySelector<HTMLElement>(".split-pick-words");
     if (words) {
