@@ -1,6 +1,7 @@
 import type { Point } from "../document/geom.ts";
 import type { SnapHit } from "../document/snap.ts";
 import { formatFeetInches, PX_PER_IN } from "./camera.ts";
+import { liveViewportTurn, planDeltaToScreen } from "./viewport-camera.ts";
 
 /**
  * Rayon's on-canvas feedback, measured in docs/research/rayon-live-study.md
@@ -123,12 +124,15 @@ export function parseTypedLength(text: string, paperInPerWorldIn: number | null)
  * down) but never upside down. White 10.5 px text, 16 px tall.
  */
 export function pillSvg(center: { x: number; y: number }, text: string, turnDeg: number, zoom: number): string {
-  let turn = turnDeg;
+  // Upright on the screen: a turned view turns the plan under the pill.
+  const view = liveViewportTurn();
+  let turn = ((((turnDeg + view) % 360) + 540) % 360) - 180;
   if (turn > 90) {
     turn -= 180;
   } else if (turn < -90) {
     turn += 180;
   }
+  turn -= view;
   const h = px(16, zoom);
   const w = px(Math.max(28, text.length * 6.2 + 14), zoom);
   const font = px(10.5, zoom);
@@ -152,7 +156,8 @@ export function segmentPillsSvg(a: Point, b: Point, zoom: number, scale: number 
   // The normal that points up the screen, so the length reads above the line.
   let nx = uy;
   let ny = -ux;
-  if (ny > 0 || (ny === 0 && nx < 0)) {
+  const up = planDeltaToScreen(nx, ny);
+  if (up.dy > 1e-9 || (Math.abs(up.dy) <= 1e-9 && up.dx < 0)) {
     nx = -nx;
     ny = -ny;
   }

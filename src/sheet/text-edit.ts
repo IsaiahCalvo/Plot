@@ -1,4 +1,5 @@
 import { PX_PER_IN } from "./camera.ts";
+import { paintedScale } from "./viewport-camera.ts";
 
 /**
  * Text boxes and Callouts are typed in place, on the canvas, the way Survey's
@@ -72,7 +73,8 @@ const EDIT_PX = 12;
 function magnify(node: HTMLElement, field: HTMLTextAreaElement): void {
   node.style.transform = "";
   node.classList.remove("is-magnified");
-  const zoom = node.offsetWidth > 0 ? node.getBoundingClientRect().width / node.offsetWidth : 1;
+  // Read through the view's turn: a turned box paints a wider client rect.
+  const zoom = node.offsetWidth > 0 ? paintedScale(node) || 1 : 1;
   const screenPx = Number.parseFloat(getComputedStyle(field).fontSize) * zoom;
   if (!(screenPx > 0) || screenPx >= READABLE_PX) return;
   node.style.transformOrigin = "0 0";

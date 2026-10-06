@@ -5,7 +5,8 @@ import { isLayerHidden } from "../document/layers.ts";
 import type { Block, Category, Device, DeviceDeleteMode, PlotDocument } from "../document/model.ts";
 import { allSheets, viewportBoxInches } from "../document/sheet.ts";
 import { selectedDeviceIds } from "../document/select.ts";
-import { clientRectOf, placeInchesFromClient, stencilDropTarget } from "./drop-hit.ts";
+import { clientRectOf, stencilDropTarget } from "./drop-hit.ts";
+import { viewportInchesFromClient } from "./desk.ts";
 import { figureSvg } from "./figures.ts";
 import { icon } from "../shell/icons.ts";
 import { applyLibraryFilter, libraryView, renderLibraryPaneHtml, stencilTabsHtml } from "./library-panel.ts";
@@ -636,13 +637,8 @@ function startBlockDrag(input: {
       input.onDropRejected("Drop the Device in the Viewport");
       return;
     }
-    const point = placeInchesFromClient({
-      viewport: clientRectOf(viewport) ?? viewport.getBoundingClientRect(),
-      zoom: input.getZoom(),
-      clientX: event.clientX,
-      clientY: event.clientY,
-      box: viewportBoxInches(sheet),
-    });
+    // The one screen-to-plan mapping, both cameras and a turned view's turn.
+    const point = viewportInchesFromClient(viewport, input.getZoom(), event.clientX, event.clientY, viewportBoxInches(sheet));
     input.onDropDevice(input.blockId, point.xIn, point.yIn);
   };
 

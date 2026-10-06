@@ -8,7 +8,9 @@ import { placeMode } from "../shell/place-bar.ts";
 import { selectItems } from "../shell/contracts.ts";
 import { panelAction } from "../shell/selection-panel.ts";
 import { PX_PER_IN } from "./camera.ts";
-import { clientRectOf, placeInchesFromClient, stencilDropTarget } from "./drop-hit.ts";
+import { clientRectOf, stencilDropTarget } from "./drop-hit.ts";
+import { viewportCamFor, viewportInchesFromClient } from "./desk.ts";
+import { liveViewportTurn } from "./viewport-camera.ts";
 import { applyLibraryFilter, libraryView } from "./library-panel.ts";
 import { symbolPreviewSvg } from "./symbol-svg.ts";
 import { isWallSymbol, openingFactFor, wallDropFor } from "./library-opening.ts";
@@ -52,15 +54,24 @@ function makeGhost(symbol: LibrarySymbol, x: number, y: number): HTMLElement {
   node.innerHTML = symbolPreviewSvg(symbol, "lib-ghost-svg", 0);
   const sheet = ctx ? sheetOnDesk(ctx.document) : undefined;
   const size = sheet ? paperSizeOf(symbol, sheet) : { widthIn: symbol.worldW / 72, heightIn: symbol.worldH / 72 };
-  const k = PX_PER_IN * (ctx?.getZoom() ?? 1);
+  // Both cameras: a view zoomed inside its frame shows the drop bigger.
+  const k = PX_PER_IN * (ctx?.getZoom() ?? 1) * (sheet ? viewportCamFor(sheet.id).zoom : 1);
   // The drawing's own box fills the ghost, so the ghost is the drop at true size.
   node.style.width = `${Math.max(12, size.widthIn * k)}px`;
   node.style.height = `${Math.max(12, size.heightIn * k)}px`;
-  node.style.setProperty("--turn", `${turn}deg`);
+  node.style.setProperty("--turn", ghostTurn());
   document.body.append(node);
   ghost = node;
   moveGhost(x, y);
   return node;
+}
+
+/**
+ * The ghost's turn on screen: its own quarter turns plus a turned view's turn,
+ * so it shows the drop as it will sit (it keeps to the plan's axes).
+ */
+function ghostTurn(): string {
+  return `${(turn + liveViewportTurn()) % 360}deg`;
 }
 
 function moveGhost(x: number, y: number): void {
@@ -81,7 +92,7 @@ function ghostOnWall(clientX: number, clientY: number): boolean {
   if (!c || !symbol || !viewport || !sheet || !isWallSymbol(symbol) || !openingFactFor(symbol)) {
     return false;
   }
-  const at = placeInchesFromClient({ viewport: clientRectOf(viewport) ?? viewport.getBoundingClientRect(), zoom: c.getZoom(), clientX, clientY, box: viewportBoxInches(sheet) });
+  const at = viewportInchesFromClient(viewport, c.getZoom(), clientX, clientY, viewportBoxInches(sheet));
   return wallDropFor({ symbol, sheet, at, zoom: c.getZoom() })?.type === "opening";
 }
 
@@ -120,13 +131,8 @@ function place(symbolId: string, clientX: number, clientY: number): boolean {
     c?.onRejected("Open a Sheet to place a symbol");
     return false;
   }
-  const at = placeInchesFromClient({
-    viewport: clientRectOf(viewport) ?? viewport.getBoundingClientRect(),
-    zoom: c.getZoom(),
-    clientX,
-    clientY,
-    box: viewportBoxInches(sheet),
-  });
+  // The one screen-to-plan mapping, both cameras and a turned view's turn.
+  const at = viewportInchesFromClient(viewport, c.getZoom(), clientX, clientY, viewportBoxInches(sheet));
   // A door or window on a Wall becomes that Wall's Opening (library-opening.ts).
   const wall = wallDropFor({ symbol, sheet, at, zoom: c.getZoom() });
   if (wall?.type === "opening") {
@@ -255,7 +261,7 @@ function onArmedKey(event: KeyboardEvent): void {
     event.preventDefault();
     event.stopPropagation();
     turn = (turn + (event.shiftKey ? 270 : 90)) % 360;
-    ghost?.style.setProperty("--turn", `${turn}deg`);
+    ghost?.style.setProperty("--turn", ghostTurn());
   }
 }
 

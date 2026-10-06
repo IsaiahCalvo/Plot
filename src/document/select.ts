@@ -254,7 +254,18 @@ export function pickByMarquee(input: {
   y0: number;
   x1: number;
   y1: number;
+  /**
+   * The live view's turn, degrees clockwise. The marquee is a box on the
+   * screen, so in a turned view it is a turned box on the plan: it picks
+   * what looks inside it, and its drag direction is read on the screen.
+   */
+  turnDeg?: number;
 }): { mode: MarqueeMode; items: PickItem[] } {
+  if (input.turnDeg && input.turnDeg % 360 !== 0) {
+    const turned = turnedMarquee(input.turnDeg, { xIn: input.x0, yIn: input.y0 }, { xIn: input.x1, yIn: input.y1 });
+    const hits = pickByTurnedBox(input, turned.quad, turned.mode);
+    return { mode: turned.mode, items: combinePicks({ existing: input.existing ?? [], hits, modifiers: input.modifiers ?? {} }) };
+  }
   const mode = marqueeMode(input.x0, input.x1);
   const hits = mode === "window" ? pickByWindow(input) : pickByCrossing(input);
   return {
@@ -505,3 +516,51 @@ export function parsePickItems(value: unknown): PickItem[] {
 }
 
 export type { Shape };
+
+function turnPoint(p: Point, deg: number): Point {
+  const a = (deg * Math.PI) / 180;
+  const c = Math.cos(a);
+  const n = Math.sin(a);
+  return { xIn: p.xIn * c - p.yIn * n, yIn: p.xIn * n + p.yIn * c };
+}
+
+/**
+ * A marquee dragged on the screen of a view turned `deg`, from plan point
+ * `start` to `end`: the four plan corners of the screen box, and Window or
+ * Crossing read from the drag's direction on the screen.
+ */
+export function turnedMarquee(deg: number, start: Point, end: Point): { mode: MarqueeMode; quad: Point[] } {
+  const a = turnPoint(start, deg);
+  const b = turnPoint(end, deg);
+  const x0 = Math.min(a.xIn, b.xIn);
+  const x1 = Math.max(a.xIn, b.xIn);
+  const y0 = Math.min(a.yIn, b.yIn);
+  const y1 = Math.max(a.yIn, b.yIn);
+  const quad = [
+    { xIn: x0, yIn: y0 },
+    { xIn: x1, yIn: y0 },
+    { xIn: x1, yIn: y1 },
+    { xIn: x0, yIn: y1 },
+  ].map((corner) => turnPoint(corner, -deg));
+  return { mode: marqueeMode(a.xIn, b.xIn), quad };
+}
+
+/** What a turned marquee picks: Window wants it all inside, Crossing any touch. */
+function pickByTurnedBox(input: { sheet: Sheet; devices: readonly Device[]; groups: readonly Group[] }, quad: readonly Point[], mode: MarqueeMode): PickItem[] {
+  const inside = (p: Point): boolean => pointInPolygon(p, quad);
+  const cornersOf = (box: Box): Point[] => [
+    { xIn: box.xIn, yIn: box.yIn },
+    { xIn: box.xIn + box.widthIn, yIn: box.yIn },
+    { xIn: box.xIn + box.widthIn, yIn: box.yIn + box.heightIn },
+    { xIn: box.xIn, yIn: box.yIn + box.heightIn },
+  ];
+  const lineTouches = (points: readonly Point[]): boolean =>
+    points.some(inside) || points.some((p, i) => i > 0 && quad.some((q, j) => segmentsIntersect(points[i - 1]!, p, q, quad[(j + 1) % quad.length]!)));
+  const hits = pickablesOnSheet(input)
+    .filter((entry) => {
+      if (mode === "window") return (entry.points ?? cornersOf(entry.box)).every(inside);
+      return entry.points ? lineTouches(entry.points) : lassoTouches(entry.box, quad);
+    })
+    .map((entry) => entry.item);
+  return expandGroups(groupsOfSheet(input.groups, input.sheet.id), uniquePicks(hits));
+}
