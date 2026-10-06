@@ -9,13 +9,16 @@ import { keyText } from "../shell/keymap.ts";
 /**
  * Rayon's edit mode, measured in docs/research/rayon-live-study.md: while he
  * edits inside a view, a blue bar reading "Editing View" with a white Done sits
- * above the dock. Isaiah found a floating blue bar loud and bulky (2026-10-06),
- * so Plot's is a slim tab that grows off the dock's top edge: the mode name in
- * a small blue pill, then Done. Rayon also frames the whole canvas in 3 px blue; Isaiah turned
- * that down ("only the viewport border turned blue"), so Plot marks the thing
- * being edited and nothing else.
+ * above the dock. Isaiah found a floating bar loud, then a tab on the dock's
+ * top edge busy (both 2026-10-06). What he asked for: a bright blue bar joined
+ * to the dock's left end, as tall as the dock, the mode name written up it.
+ * Under the cursor the blue slides aside, as in swipe-to-delete, and shows a
+ * red Exit beneath; a click there leaves, the same as Esc. Rayon also frames
+ * the whole canvas in 3 px blue; Isaiah turned that down ("only the viewport
+ * border turned blue"), so Plot marks the thing being edited and nothing else.
  *
- * Plot has two such modes, Title block and Viewport. Both get the bar. Viewport
+ * Plot has three such modes, Title block, Viewport and Move plan (Viewport
+ * mode with the plan in hand). Each gets the bar with its own word. Viewport
  * turns its own border blue. Title block dims the paper round the strip and
  * draws a blue border round it, because the strip is a thin band at the edge of
  * the Sheet and is otherwise easy to lose.
@@ -32,7 +35,38 @@ const WORD: Readonly<Record<Exclude<DeskFocus, "sheet">, string>> = {
 
 const VIEWPORT_TIP = "Zoom here only looks. Done shows what prints.";
 
-/** The slim strip on the dock's top edge, or "" on the Sheet. */
+export interface SideBar {
+  /** Which mode the bar belongs to. */
+  readonly focus: Exclude<DeskFocus, "sheet">;
+  /** The word written up the blue bar. */
+  readonly word: string;
+  /** The blue bar's tooltip, if any. */
+  readonly tip?: string;
+  /** The red Exit's hook, when the mode leaves by its own door (Move plan). */
+  readonly exitAttr?: string;
+  /** An extra class on the bar. */
+  readonly kind?: string;
+  /** Controls that stay put between the bar and the dock (Move plan's lock). */
+  readonly tools?: string;
+}
+
+/**
+ * The bar on the dock's left end. The red Exit sits under the blue name; on
+ * hover or keyboard focus the blue slides aside and the red shows
+ * (edit-mode.css). The blue takes focus on a tap, so a touch screen can open it.
+ */
+export function sideBarHtml(bar: SideBar): string {
+  const tip = bar.tip ? ` data-tip="${bar.tip}" aria-description="${bar.tip}"` : "";
+  const leave = `Leave ${bar.word}`;
+  return `<div class="edit-crumbs${bar.kind ? ` ${bar.kind}` : ""}" data-edit-crumbs="${bar.focus}" role="status">
+      <div class="edit-slide">
+        <button type="button" class="edit-exit" ${bar.exitAttr ?? "data-edit-done"} aria-label="${leave}" data-tip="${leave}" data-tip-key="${keyText("stop")}"><span class="edit-word">Exit</span></button>
+        <span class="edit-crumbs-name" tabindex="-1"${tip}><span class="edit-word">${bar.word}</span></span>
+      </div>${bar.tools ?? ""}
+    </div>`;
+}
+
+/** The blue bar on the dock's left end, or "" on the Sheet. */
 export function editBarHtml(focus: DeskFocus | undefined): string {
   if (!focus || focus === "sheet") {
     return "";
@@ -41,14 +75,8 @@ export function editBarHtml(focus: DeskFocus | undefined): string {
     return movePlanBarHtml();
   }
   // Critique 4, finding 2: what shows after Done is what prints. Zoom and
-  // scroll in here are a look-around that Done, Esc or a click outside undoes.
-  // Isaiah (2026-10-06) wanted fewer words on the strip, so the rule is the
-  // mode name's tooltip.
-  const tip = focus === "viewport" ? ` data-tip="${VIEWPORT_TIP}" aria-description="${VIEWPORT_TIP}"` : "";
-  return `<div class="edit-crumbs" data-edit-crumbs="${focus}" role="status">
-      <span class="edit-crumbs-name"${tip}>${WORD[focus]}</span>
-      <button type="button" class="edit-crumbs-done" data-edit-done data-tip="Done" data-tip-key="${keyText("stop")}">Done</button>
-    </div>`;
+  // scroll in here are a look-around that Exit, Esc or a click outside undoes.
+  return sideBarHtml({ focus, word: WORD[focus], tip: focus === "viewport" ? VIEWPORT_TIP : undefined });
 }
 
 /**
