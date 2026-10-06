@@ -1,4 +1,5 @@
 import type { PlotDocument } from "./model.ts";
+import { customKind, customPageOf } from "./tables/custom.ts";
 import { drawingNumber, holdsDevices, type Sheet } from "./sheet.ts";
 import { closetLabel, closetPlanOf } from "./closets.ts";
 import { isFrontSheet } from "./front-sheets.ts";
@@ -139,7 +140,7 @@ function frontSources(doc: PlotDocument, recipe: "cover" | "legend" | "drawingLi
   const sheets = doc.sections.reduce((sum, section) => sum + section.sheets.filter((sheet) => sheet.inSet !== false).length, 0);
   const drafts = doc.sections.reduce((sum, section) => sum + section.sheets.filter((sheet) => sheet.inSet === false).length, 0);
   return made(recipe, "Plot lists every Sheet in the set.", [
-    { label: "Sheets", words: drafts ? `${plural(sheets, "Sheet")}, ${plural(drafts, "draft")} left out` : plural(sheets, "Sheet"), go: { kind: "pane", pane: "sheets" } },
+    { label: "Sheets", words: drafts ? `${plural(sheets, "Sheet")}, ${plural(drafts, "draft")}` : plural(sheets, "Sheet"), go: { kind: "pane", pane: "sheets" } },
     { label: "Revisions", words: (doc.issues ?? []).length > 0 ? plural((doc.issues ?? []).length, "issue") : "None yet" },
   ], "");
 }
@@ -204,6 +205,22 @@ function scheduleSources(doc: PlotDocument, sheet: Sheet, recipe: "schedule" | "
 }
 
 function sheetSources(doc: PlotDocument, sheet: Sheet): PageSources {
+  // A table he makes himself (slice 17): his words, in the schedule style.
+  const custom = customPageOf(doc, sheet);
+  if (custom) {
+    const page = sheet.customPage ? `Page ${sheet.customPage.page} of ${custom.layout.pages.length}. ` : "";
+    return {
+      recipe: "sheet",
+      generated: false,
+      heading: "Your table",
+      lead: `${page}You type or paste its rows. Plot prints them in the schedule style and adds a Sheet when they run long.`,
+      from: [
+        { label: "Rows", words: plural(custom.table.rows.length, "row") },
+        { label: "Table", words: `Open ${custom.table.title}`, go: { kind: "schedule", schedule: customKind(custom.table.id) } },
+      ],
+      hint: "Double-click the table to open it in the grid.",
+    };
+  }
   if (!holdsDevices(sheet)) {
     return { recipe: sheet.kind === "plan" ? "plan" : "sheet", generated: false, heading: "Your Sheet", lead: "You draw this Sheet. Plot keeps what you put on it.", from: [], hint: "" };
   }

@@ -36,11 +36,34 @@ function paintEdges(rail: HTMLElement): void {
   rail.style.setProperty("--tab-fade-end", `${Math.max(3, Math.round(end))}px`);
 }
 
+/** Below this many pixels of tabs the strip shows about one tab, cut and faded: fold it into the page picker. */
+const PICKER_BELOW_PX = 140;
+
+/**
+ * A narrow split pane (docs/ui/split-view/DESIGN.md) left the strip a sliver
+ * and the card a bare "+". When the tabs would show less than about three,
+ * the card becomes one page picker: the open Sheet's number and name, which
+ * opens the list of every Sheet, then + and Views. Measured with the strip
+ * shown, so the choice does not flip back and forth.
+ */
+function foldIntoPicker(rail: HTMLElement, scroller: HTMLElement): void {
+  const host = rail.closest<HTMLElement>("[data-sheet-tabs-host]");
+  rail.classList.remove("is-picker");
+  host?.classList.remove("is-picker");
+  const shown = scroller.clientWidth;
+  const fold = scroller.scrollWidth - shown > 1 && shown < PICKER_BELOW_PX;
+  rail.classList.toggle("is-picker", fold);
+  host?.classList.toggle("is-picker", fold);
+}
+
 /** After a paint: the strip keeps its scroll, and a newly opened Sheet's tab comes into view. */
 export function syncSheetStrip(): void {
   const rail = document.querySelector<HTMLElement>("[data-sheet-tab-rail]");
   const scroller = rail?.querySelector<HTMLElement>("[data-sheet-tabs]");
   if (!rail || !scroller) return;
+  foldIntoPicker(rail, scroller);
+  watchStripWidth(rail);
+  if (rail.classList.contains("is-picker")) return;
   // A fresh paint has no is-overflow yet, so the list button is hidden and the
   // strip is wider than it will be. Settle that first, or the last tab scrolls
   // to an end that the list button then covers (Rayon parity 4).
@@ -75,14 +98,19 @@ function watchStripWidth(rail: HTMLElement): void {
   watched?.observer.disconnect();
   const observer = new ResizeObserver(() => {
     if (!watched || watched.rail !== rail) return;
-    const width = Math.round(rail.getBoundingClientRect().width);
+    const pane = rail.closest<HTMLElement>("[data-sheet-tabs-host]")?.parentElement;
+    const width = Math.round(rail.getBoundingClientRect().width) * 100000 + Math.round(pane?.getBoundingClientRect().width ?? 0);
     if (width === watched.width) return;
     watched.width = width;
     strip = { ...strip, open: null };
     syncSheetStrip();
   });
-  watched = { rail, width: Math.round(rail.getBoundingClientRect().width), observer };
+  const paneNow = rail.closest<HTMLElement>("[data-sheet-tabs-host]")?.parentElement;
+  watched = { rail, width: Math.round(rail.getBoundingClientRect().width) * 100000 + Math.round(paneNow?.getBoundingClientRect().width ?? 0), observer };
   observer.observe(rail);
+  // Folded into the picker, the card keeps its width while the pane grows: watch the pane too.
+  const pane = rail.closest<HTMLElement>("[data-sheet-tabs-host]")?.parentElement;
+  if (pane) observer.observe(pane);
 }
 
 function onWheel(event: WheelEvent): void {

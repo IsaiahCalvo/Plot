@@ -415,3 +415,32 @@ UX architecture slice 10 leftovers, closet choices and typed parts (2026-10-06).
 - 2026-10-06 (made by Claude, Isaiah may overrule): A Pending RFI's "what it asks" is a full-width text box that grows as you type. Enter still adds it. A line break you type prints as a space, so the log keeps one line per RFI.
 - 2026-10-06 (made by Claude, Isaiah may overrule): On a panel page, a supply box's balloon sits under its words and the box grows to hold it, short of the battery space.
 - 2026-10-06 (made by Claude, Isaiah may overrule): The one-floor riser stays in the top band of C01 with white under it. Schneider stacks floors from the top at 126 pt each and leaves the rest of the sheet empty, so this matches the guide.
+
+### Lock, Update, Compare, Detach (slice 13)
+
+UX architecture slice 13 (2026-10-06). Design: `docs/ui/ux-architecture/page-states.md`. Tests: `test/page-states.test.ts`; look: `scripts/page-states-look.mjs` on the built site at 1440 x 900 (and 390 x 844, which only must not break).
+
+- 2026-10-06 (made by Claude, Isaiah may overrule): Issue's "Lock the pages Plot draws that go out" starts off. A locked page prints as it was locked, so a page you forgot would go out old; Issue warns about each locked page the job has changed since, but off is the safer start.
+- 2026-10-06 (made by Claude, Isaiah may overrule): A lock keeps a copy of the job (without plan images) in the PLT, shared by every page locked in one step: about 150 KB on the Sample School. Update drops the copy once no page uses it.
+- 2026-10-06 (made by Claude, Isaiah may overrule): Detach turns only riser pages into Shapes for now. Their words become Text boxes at the riser's sizes, which the desk and the PDF set in bold. Wall, panel, schedule and detail pages draw straight to SVG with no Shape form, so they offer Lock but not Detach.
+- 2026-10-06 (made by Claude, Isaiah may overrule): A locked page whose source is gone (its closet deleted) stays as a plain Sheet only when it holds your work, as any page Plot draws does. A dragged riser label on a locked page still saves, and shows once you update.
+
+### UI audit 7
+
+`docs/ui/audit-ui/ROUND-7.md`. Tests: `test/audit-ui-7.test.ts`; look: `scripts/audit-ui-7-look.mjs` on the built site.
+
+- 2026-10-06 (made by Claude, Isaiah may overrule): On a page Plot draws, the selection bar sits at the nearest spot above or under the pick that covers no page words, page tabs or dock, lined up with the pick's middle, left or right edge. With no clear spot it covers the fewest words. On the plan and in the grids it keeps its old place.
+- 2026-10-06 (made by Claude, Isaiah may overrule): A Solid wall's faces print #8C8C8C, a step darker than its #BABABA fill, at the wall weight, so it keeps an edge as on the desk. Hatch and None keep #BABABA edges, and Devices stay the darkest ink.
+- 2026-10-06 (made by Claude, Isaiah may overrule): A detail subtitle too long for one line breaks after the comma nearest its middle when both halves fit, so a part's name never splits ("REX" over "Motion Sensor").
+- 2026-10-06 (made by Claude, Isaiah may overrule): The Patching Schedule's Print panel says "The Patching Schedule prints every column, for the installer to fill in." Its columns are EDC's (spec story 100), not Schneider's.
+- 2026-10-06 (made by Claude, Isaiah may overrule): The Drawing List card's Sheets line reads "23 Sheets, 1 draft", without "left out", so it fits.
+
+### Custom tables (UX architecture slice 17)
+
+`docs/ui/ux-architecture/BUILD-PLAN.md`, slice 17. Tests: `test/custom-tables.test.ts`, `test/custom-tables-cli.test.ts`; look: `scripts/custom-table-look.mjs` on the built site at 1440 x 900 (and 390 x 844, which only must not break).
+
+- 2026-10-06 (made by Claude, Isaiah may overrule): A table you make yourself starts from Add Sheet ("A table you make yourself"), on a Sheet of its own in the Section you pick. It starts with four columns, Item, Description, Location and Notes, which a paste with headers replaces. It is listed last in the Schedules pane as "Your table".
+- 2026-10-06 (made by Claude, Isaiah may overrule): A pasted block whose first row is all words, none repeated and none a bare number, names the columns when the table has no rows yet and you paste in its first cell. The toast says so and Ctrl+Z takes it back. On a table with rows, a block whose first row matches its column names adds its rows at the foot by name. Any other paste lands cell for cell, adding rows and columns ("Column 6") past the end.
+- 2026-10-06 (made by Claude, Isaiah may overrule): Column names must differ and cannot be blank: "There is already a column called Tag. Pick another name." Removing a column removes its cells (Ctrl+Z brings them back). A table keeps one column at least.
+- 2026-10-06 (made by Claude, Isaiah may overrule): Excel matches a custom table's rows by their number, since it has no key column. Rows past the end come in as new rows, a new column comes in as a new column, and rows the file lacks stay. A cell changed in Plot and in Excel since the last copy asks, as on every table. An empty table takes the file's columns and rows as they are.
+- 2026-10-06 (made by Claude, Isaiah may overrule): On paper a custom table prints like a schedule: its name in the title band, the header row on every page, the rows in Arial Narrow at the schedule size. Spare width goes to the columns with the most words. A long table runs on to the next Sheets in its Section, right after its own, with "(continued)" in the band and "Owner Equipment (2 of 5)" in the title block; they come and go with the rows. "Take off the set" makes all its Sheets drafts.

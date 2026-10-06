@@ -10,6 +10,7 @@ import { PX_PER_IN } from "./camera.ts";
 import { DOUBLE_TAP_MAX_DELAY_MS } from "./double-tap.ts";
 import { paperInchesFromClient } from "./notes.ts";
 import { pickEnlargedPlan, pickedEnlargedPlan } from "./enlarged-plan-ui.ts";
+import { bindShapeHandles, bindShapePick } from "./view-shape-bind.ts";
 
 /** main.ts fills this: one undo step on the open Sheet, then save. */
 export const enlargedPlanApply: Slot<(op: EnlargedPlanOp, done: string) => void> = createSlot("enlargedPlanApply");
@@ -115,6 +116,9 @@ function bindFrame(input: { frame: HTMLElement; paper: HTMLElement; sheet: Sheet
   frame.addEventListener("pointerup", finish);
   frame.addEventListener("pointercancel", finish);
   bindCard(frame, id, input.closets);
+  bindShapeHandles(frame, paper, sheet, vp);
+  const card = frame.querySelector<HTMLElement>("[data-enlarged-card]");
+  if (card) bindShapePick(card, sheet, id);
 }
 
 function bindCard(frame: HTMLElement, id: string, closets: readonly Closet[]): void {
@@ -135,6 +139,11 @@ function bindCard(frame: HTMLElement, id: string, closets: readonly Closet[]): v
   });
   const scale = card.querySelector<HTMLSelectElement>("[data-enlarged-scale]");
   scale?.addEventListener("change", () => apply({ op: "scale", id, paperInPerWorldIn: Number(scale.value) }, "Changed the scale"));
+  const callout = card.querySelector<HTMLSelectElement>("[data-view-callout]");
+  callout?.addEventListener("change", () => {
+    const style = callout.value === "box" || callout.value === "cloud" ? callout.value : null;
+    apply({ op: "callout", id, callout: style }, style ? "Added a callout on the plan" : "Took the callout off the plan");
+  });
   const turn = card.querySelector<HTMLSelectElement>("[data-viewport-turn]");
   turn?.addEventListener("change", () => apply({ op: "rotate", id, rotationDeg: Number(turn.value) }, "Turned the view"));
   const lock = card.querySelector<HTMLButtonElement>("[data-viewport-lock]");

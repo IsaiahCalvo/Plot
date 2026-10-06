@@ -105,7 +105,7 @@ export function schedulePrintHtml(document: PlotDocument, kind: OpenScheduleKind
     body = `<p class="sc-print-where" data-print-where>${esc(where)}</p>
       ${ids.length > 0 ? `<button type="button" class="sc-menu-item" data-put-schedule-sheets>Go to ${esc(drawingNumber(ids[0]!))}</button>` : ""}
       <button type="button" class="sc-menu-item" data-print-set="${on ? "off" : "on"}">${on ? "Take off the set" : "Put in the set"}</button>
-      ${target === "patching" ? `<p class="sc-print-note">The Patching Schedule prints Schneider's columns.</p>` : on ? columnsHtml(document, target as SetScheduleKind) : ""}`;
+      ${target === "patching" ? `<p class="sc-print-note">The Patching Schedule prints every column, for the installer to fill in.</p>` : on ? columnsHtml(document, target as SetScheduleKind) : ""}`;
   }
   const open = openFor === kind ? " open" : "";
   return `<details class="sc-print" data-sc-print="${esc(kind)}"${open}>

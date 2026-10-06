@@ -74,7 +74,7 @@ import { sheetCountOnPaper } from "./document/print-paper.ts";
 import { loadVendorArt, vendorArtReady } from "./shell/vendor-art-boot.ts";
 import { artReady, loadArt } from "./document/typical-gen/art.ts";
 import { issueRecordOf, type RecordFields } from "./sheet/print-issue-record.ts";
-import { isReadOnlyScheduleKind, isScheduleKind, parseScheduleTsv, parseScheduleXlsx, serializeScheduleTsv, serializeScheduleXlsx } from "./document/schedule.ts";
+import { isCustomTableKind, isReadOnlyScheduleKind, isScheduleKind, parseScheduleTsv, parseScheduleXlsx, serializeScheduleTsv, serializeScheduleXlsx } from "./document/schedule.ts";
 import { SET_SCHEDULE_INFO } from "./document/set-schedules/index.ts";
 import { setScheduleKindOfSheet } from "./document/set-schedules/sheets.ts";
 import { printedSheetIds } from "./sheet/schedule-print.ts";
@@ -160,7 +160,7 @@ import { installKeyPlace, provideKeyPlace, syncKeyPlace } from "./sheet/key-plac
 import { importSummary, type ImportReport } from "./document/excel-import.ts";
 import { applyScheduleExcelOn } from "./document/schedule.ts";
 import { applyPatchingExcelOn } from "./document/patching.ts";
-import { actionsForEdits, gridViewOf, type GridEdit, type GridPastePlan } from "./sheet/schedule-grid-map.ts";
+import { actionsForEdits, gridViewOf, type GridEdit, type GridEditAction, type GridPastePlan } from "./sheet/schedule-grid-map.ts";
 import { commitGridEdits, keepScheduleOpen, pasteGridActions, pastedWords } from "./sheet/schedule-grid-commit.ts";
 import { importTableRows, tableFileRows } from "./sheet/table-import.ts";
 import type { TableClashResolution } from "./document/tables/excel.ts";
@@ -1606,6 +1606,8 @@ function bind(): void {
       onSyncPick: (deviceId: string) => {
         showDevice(deviceId);
       },
+      customDocument: () => state.document,
+      onCustomEdit: (action: GridEditAction) => void commitTableActions([action]),
     };
     bindScheduleView(scheduleViewInput);
     // The Schedules list is a paint slot; a patch that swaps it binds its cards again.
@@ -2494,6 +2496,13 @@ async function setTableView(target: string, view: TableView | null): Promise<voi
 
 async function putScheduleOnSheets(): Promise<void> {
   const kind = currentScheduleKind();
+  if (state.document && isCustomTableKind(kind)) {
+    // A custom table lives on its own Sheet: Go to opens it.
+    const first = printedSheetIds(state.document, kind)[0];
+    if (first) openSheet(first);
+    render();
+    return;
+  }
   if (state.document && kind === "patching") {
     // Go to the Patching Schedule's first page (the Print control's Go to D01).
     const first = printedSheetIds(state.document, "patching")[0];
@@ -3082,7 +3091,23 @@ function commitGridCells(kind: OpenScheduleKind, edits: readonly GridEdit[]): vo
     render();
 }
 
+/** A custom table's own step (Columns control, row menu): one undo step, said in the status line (slice 17). */
+async function commitTableActions(actions: readonly GridEditAction[]): Promise<void> {
+  if (!state.document || actions.length === 0) return;
+  try {
+    state.document = commitGridEdits({ document: state.document, actions, history });
+    render();
+    await persistOpen("Saved table");
+    const what = actions[0]?.type === "editCustomTable" ? actions[0].what : undefined;
+    if (what) setStatus(`${what}. Ctrl+Z takes it back.`, "ok");
+  } catch (error) {
+    setStatus(error instanceof Error ? error.message : "Plot can't change that table", "error");
+  }
+  render();
+}
+
 const scheduleGridHandlers: GridHandlers = {
+  onTableActions: (_kind, actions) => void commitTableActions(actions),
   onEdits: (kind, edits) => {
     if (state.document?.scheduleView === kind) commitGridCells(kind, edits);
   },
@@ -3130,7 +3155,9 @@ async function applyGridPaste(kind: OpenScheduleKind, plan: GridPastePlan): Prom
     const actions = pasteGridActions(gridViewOf(state.document, kind), plan);
     if (actions.length > 0) {
       state.document = commitGridEdits({ document: state.document, actions, history });
-      void persistOpen(kind === "patching" ? "Saved Patching Schedule" : "Saved Schedule");
+      // A custom table's paste says what it did once saved, so the save's own word does not cover it.
+      const saving = persistOpen(kind === "patching" ? "Saved Patching Schedule" : "Saved Schedule");
+      if (plan.said) await saving;
     }
     if (plan.tableRows) {
       await applyTableRows(plan.tableRows, undefined, kind);

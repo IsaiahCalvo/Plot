@@ -79,7 +79,7 @@ import { bindNotesFrame, notesHint, renderMarkerLayerHtml, renderNotesFrameHtml 
 import { noteText } from "../document/note-refs.ts";
 import { bindSheetTable, renderSheetTableHtml } from "./sheet-table-view.ts";
 import { bindSheetViews, paintSheetViewCrops, renderSheetViewsHtml } from "./sheet-view-ui.ts";
-import { passivePlanHtml, renderEnlargedPlansHtml, stillDeviceLayerHtml } from "./enlarged-plan-ui.ts";
+import { calloutsSvgHtml, keyPictureHtml, passivePlanHtml, renderEnlargedPlansHtml, shapeClipCss, stillDeviceLayerHtml } from "./enlarged-plan-ui.ts";
 import { liveCamFor, liveExtraViewport, liveViewportId, noteLiveCam, setLiveViewport } from "./live-viewport.ts";
 import { viewportAt, viewportCamOf, viewportScaleLabel, type PlotViewport } from "../document/viewports.ts";
 import { sheetSeenBy } from "../document/print-enlarged.ts";
@@ -305,7 +305,12 @@ function documentWithSheet(document: PlotDocument, sheet: Sheet): PlotDocument {
 function liveViewEdgeHtml(vp: PlotViewport): string {
   const w = vp.frame.widthIn * PX_PER_IN;
   const h = vp.frame.heightIn * PX_PER_IN;
-  return `<svg class="viewport-edge viewport-edge-view is-live" aria-hidden="true" style="left:${vp.frame.xIn * PX_PER_IN}px;top:${vp.frame.yIn * PX_PER_IN}px" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}"><rect x="0" y="0" width="${w}" height="${h}" rx="11.5" /></svg>`;
+  // A shaped view's edge is its own outline (view-shape.ts).
+  const edge =
+    vp.clip.kind === "polygon"
+      ? `<polygon points="${vp.clip.points.map((p) => `${(p.xIn - vp.frame.xIn) * PX_PER_IN},${(p.yIn - vp.frame.yIn) * PX_PER_IN}`).join(" ")}" />`
+      : `<rect x="0" y="0" width="${w}" height="${h}" rx="11.5" />`;
+  return `<svg class="viewport-edge viewport-edge-view is-live" aria-hidden="true" style="left:${vp.frame.xIn * PX_PER_IN}px;top:${vp.frame.yIn * PX_PER_IN}px" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}">${edge}</svg>`;
 }
 
 export type DeskRenderInput = {
@@ -435,7 +440,7 @@ export function renderPaperHtml(input: DeskRenderInput, sheet: Sheet, opts: { li
           <div class="paper" data-paper="true" style="width:${paperW}px;height:${paperH}px">
             ${paperSvg({ sheet: sheet, document: input.document, focus: input.focus })}
             ${sheet.inSet === false ? `<div class="paper-draft" data-paper-draft role="note">Draft — not in the set</div>` : ""}
-            <div class="viewport-hit ${input.focus === "viewport" ? "is-live" : ""} ${isCalibrating(sheet.id) ? "is-calibrating" : ""} ${isPatchingSheet(sheet) ? "is-patching" : ""} ${isRiserSheet(sheet) ? "is-riser" : ""}${underlayOff ? " is-underlay-off" : ""}" data-viewport="true"${liveVp ? ` data-live-viewport="${escapeAttr(liveVp.id)}"` : ""} style="left:${hitBox.x * PX_PER_IN}px;top:${hitBox.y * PX_PER_IN}px;width:${hitBox.w * PX_PER_IN}px;height:${hitBox.h * PX_PER_IN}px${liveVp ? `;--vp-k:${liveVp.k}` : ""}">
+            <div class="viewport-hit ${input.focus === "viewport" ? "is-live" : ""} ${isCalibrating(sheet.id) ? "is-calibrating" : ""} ${isPatchingSheet(sheet) ? "is-patching" : ""} ${isRiserSheet(sheet) ? "is-riser" : ""}${underlayOff ? " is-underlay-off" : ""}" data-viewport="true"${liveVp ? ` data-live-viewport="${escapeAttr(liveVp.id)}"` : ""} style="left:${hitBox.x * PX_PER_IN}px;top:${hitBox.y * PX_PER_IN}px;width:${hitBox.w * PX_PER_IN}px;height:${hitBox.h * PX_PER_IN}px${liveVp ? `;--vp-k:${liveVp.k}` : ""}${liveVp?.clip.kind === "polygon" ? `;clip-path:${shapeClipCss(liveVp)}` : ""}">
               ${viewportEmptyHtml(input)}
               <div class="viewport-world" data-viewport-world style="transform:${viewportWorldTransform(cam)};--plan-zoom:${cam.zoom}${liveVp ? `;right:auto;bottom:auto;width:${view.w * PX_PER_IN}px;height:${view.h * PX_PER_IN}px` : ""}">
               ${madeSheetSvg(input.document, sheet)}
@@ -488,6 +493,7 @@ export function renderPaperHtml(input: DeskRenderInput, sheet: Sheet, opts: { li
                 pxPerIn: PX_PER_IN,
                 zoom,
               }))}
+              ${liveVp ? "" : calloutsSvgHtml(sheet, PX_PER_IN)}
               ${renderPickOverlayHtml()}
               ${renderDrawOverlayHtml()}
               ${scaleOverlayHtml(sheet)}
@@ -2073,7 +2079,8 @@ export function bindDesk(input: {
   void paintSheetViewCrops(input.root, sheet);
   // Enlarged closet plans (G14): zoomed frames of the same plan.
   bindEnlargedPlans({ root: input.root, paper, sheet, closets: input.document?.closets ?? [] });
-  void paintEnlargedPlans(input.root, sheet);
+  const keyView = input.document ? planFurniture(input.document, sheet)?.keyView : undefined;
+  void paintEnlargedPlans(input.root, sheet, keyView ? [keyView.vp] : []);
 
   bindNotesFrame({
     root: input.root,
@@ -2291,5 +2298,6 @@ function planFurnitureHtml(document: PlotDocument, sheet: Sheet): string {
   const view = viewportBoxInches(sheet);
   const k = PX_PER_IN;
   const item = generatedColumnSvg({ ...furniture, scale: 1, typicalId: "plan-furniture" });
-  return `<svg class="plan-furniture" data-plan-furniture aria-hidden="true" style="position:absolute;left:${view.x * k}px;top:${view.y * k}px;pointer-events:none;overflow:visible" width="${view.w * k}" height="${view.h * k}" viewBox="0 0 ${view.w} ${view.h}">${item}</svg>`;
+  // The key plan's view of the floor sits under its lines (key-plan-view.ts).
+  return `${furniture.keyView ? keyPictureHtml(sheet, furniture.keyView.vp, k) : ""}<svg class="plan-furniture" data-plan-furniture aria-hidden="true" style="position:absolute;left:${view.x * k}px;top:${view.y * k}px;pointer-events:none;overflow:visible" width="${view.w * k}" height="${view.h * k}" viewBox="0 0 ${view.w} ${view.h}">${item}</svg>`;
 }

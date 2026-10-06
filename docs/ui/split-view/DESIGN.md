@@ -144,3 +144,10 @@ Nothing in the split stores grid cells in the model, so this path changes no sav
 - `src/main.ts` (install, one sync call per paint, pane grid handlers)
 - `src/styles/split-view.css`
 - `test/split-view.test.ts`
+
+## A narrow pane's Sheet tabs (2026-10-06)
+
+**For Isaiah, in short:** when you drag the active pane narrow, its Sheet tabs no longer shrink to a sliver and a bare "+". Once fewer than about three tabs would show, they fold into one page picker: the open Sheet's number and name ("B01 First Floor Plan") with a chevron. Click it for the list of every Sheet, grouped as on the strip, and pick one. "+" and Views stay beside it. Drag the pane wider and the tabs come back.
+
+- `sheet-strip.ts` `foldIntoPicker` measures the strip with the tabs shown (so it never flips back and forth), and folds when they overflow into less than 140 px. It runs after every paint and when the card or its pane changes width (the same ResizeObserver, now on the pane too).
+- The picker is `[data-tab-picker]` in `title-bar.ts`, a `data-sheets-menu` button, so it opens the list the strip's list button already opens (Excel's sheet list, Chrome's tab search). Rayon's narrow page bar does the same: one page name with a chevron.

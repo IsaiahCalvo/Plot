@@ -91,5 +91,8 @@ export function riserChanges(document: PlotDocument, sheet: Sheet): PageChange[]
   if (!isRiserSheet(sheet) || !isLocked(sheet)) return [];
   const locked = riserItemsForSheet(document, sheet);
   const live = riserItemsForSheet(document, livePage(sheet));
-  return [...grouped("new", missing(live, locked), live), ...grouped("gone", missing(locked, live), locked)];
+  const added = grouped("new", missing(live, locked), live);
+  // A group whose words changed has both: the new cloud says it, so the old one only shows where nothing new is.
+  const changed = new Set(added.map((change) => change.item));
+  return [...added, ...grouped("gone", missing(locked, live), locked).filter((change) => !changed.has(change.item))];
 }
