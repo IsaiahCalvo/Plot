@@ -278,6 +278,9 @@ import { followAnchors } from "./recipes/anchors.ts";
 import { isSetScheduleKind, type SetScheduleKind } from "./set-schedules/index.ts";
 import { markTableCopiedOn } from "./tables/excel.ts";
 import { isSetScheduleSheet, setSchedulesOnSheets, withSetScheduleSheets } from "./set-schedules/sheets.ts";
+import { customSheetFields, customTableOf, isCustomKind, customIdOf } from "./tables/custom.ts";
+import { applyCustomTableAction, CustomTableError, isCustomTableAction, type CustomTableAction } from "./tables/custom-actions.ts";
+import { withCustomPages } from "./tables/custom-pages.ts";
 
 export const PLOT_KIND = "plot.plt" as const;
 export const PLOT_VERSION = 1 as const;
@@ -493,6 +496,8 @@ export function projectTagPt(document: Pick<PlotDocument, "tagSizePt">): number 
 
 export type PlotAction =
   | LinkAction
+  /** His own tables (tables/custom-actions.ts, slice 17). */
+  | CustomTableAction
   | { readonly type: "renameProject"; readonly name: string }
   | { readonly type: "setSymbolStyle"; readonly symbolSizeIn?: number; readonly tagSizePt?: number; readonly blackSymbols?: boolean; readonly lineSymbols?: boolean }
   | { readonly type: "setPrintPaper"; readonly paper: "archD" | "ansiB" }
@@ -1725,10 +1730,22 @@ export function applyAction(input: { document: PlotDocument; action: PlotAction;
   const core = withTagCounters(input.document.tagCounters, () => applyActionCore(input));
   const mode = holdModeFor(input.action);
   const held = mode && core !== input.document ? holdTouched(input.document, core, mode.sheetId, mode.mode) : core;
-  const synced = closetSpotsStep(input.document, pathwaysInStep(input.document, risersInStep(input.document, wallsInStep(input.document, detailsInStep(input.document, setSchedulesInStep(input.document, runsInStep(input.document, linksInStep(input.document, countersInStep(input.document, patchingInStep(input.document, relinkDimensions(input.document, followWalls(input.document, held))))))))))));
+  const synced = customPagesInStep(input.document, closetSpotsStep(input.document, pathwaysInStep(input.document, risersInStep(input.document, wallsInStep(input.document, detailsInStep(input.document, setSchedulesInStep(input.document, runsInStep(input.document, linksInStep(input.document, countersInStep(input.document, patchingInStep(input.document, relinkDimensions(input.document, followWalls(input.document, held)))))))))))));
   const kept = keptInStep(input.document, numberedInStep(input.document, synced), input.action);
   // Shapes on a riser or detail page follow the closet or Typical they were drawn over (recipes/anchors.ts).
   return input.action.type === "moveSheet" || input.action.type === "renumberSheets" ? kept : followAnchors(input.document, kept);
+}
+
+/**
+ * A custom table's later pages follow its rows, its print columns and its
+ * Sheet (tables/custom-pages.ts); an open table that is gone closes.
+ */
+function customPagesInStep(before: PlotDocument, after: PlotDocument): PlotDocument {
+  if (after === before || (after.sections === before.sections && after.tableViews === before.tableViews)) return after;
+  const sections = withCustomPages(after);
+  const next = sections === after.sections ? after : { ...after, sections: sections as PlotDocument["sections"] };
+  const open = next.scheduleView;
+  return isCustomKind(open) && !customTableOf(next, customIdOf(open)) ? { ...next, scheduleView: null } : next;
 }
 
 /** Every Section's generated pages follow one numbering rule once all the syncs have run (recipes/reconcile.ts). */
@@ -2018,6 +2035,14 @@ function applyActionCore(input: {
       return changed === document ? document : { ...changed, project: { ...document.project, updatedAt: nowIso(input.now) } };
     } catch (error) {
       throw new PlotDocumentError(error instanceof PanelHandError ? error.message : "Plot can't make that panel change");
+    }
+  }
+  if (isCustomTableAction(action)) {
+    try {
+      const changed = applyCustomTableAction(document, action);
+      return changed === document ? document : { ...changed, project: { ...document.project, updatedAt: nowIso(input.now) } };
+    } catch (error) {
+      throw new PlotDocumentError(error instanceof CustomTableError ? error.message : "Plot can't change that table");
     }
   }
   if (isTypicalAction(action)) {
@@ -3251,6 +3276,7 @@ function parseSheet(value: unknown, projectName: string): Sheet {
     ...parseGenerated(value.generated),
     ...(value.oldFrame === true ? { oldFrame: true as const } : {}),
     ...(value.inSet === false ? { inSet: false as const } : {}),
+    ...customSheetFields(value),
   });
 }
 

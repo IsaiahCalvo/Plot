@@ -4,6 +4,7 @@ import type { PlotDocument } from "../model.ts";
 import type { ScheduleClashChoice, ScheduleCopies, TableCopies } from "../schedule.ts";
 import { tableData, tableSpec } from "./index.ts";
 import type { TableData, TableId, TableSpec } from "./spec.ts";
+import { customCopyKey, isCustomKind } from "./custom.ts";
 
 /**
  * Excel back into a table read off the model (the Cable, Access, AV, LENS,
@@ -84,7 +85,8 @@ export function snapshotTable(shown: PlotDocument, id: TableId): Copy {
   const data = tableData(shown, id);
   const white = whiteColumns(data);
   const key = keyIndex(tableSpec(id), data);
-  const keys = occurrenceKeys(data.rows.map((row) => row.cells[key] ?? ""));
+  // A custom table has no key column: its rows are known by number (slice 17).
+  const keys = isCustomKind(id) ? data.rows.map((_, index) => customCopyKey(index)) : occurrenceKeys(data.rows.map((row) => row.cells[key] ?? ""));
   const out: Record<string, Record<string, string>> = {};
   data.rows.forEach((row, index) => {
     if (keys[index]) out[keys[index]!] = Object.fromEntries(white.map((at) => [data.columns[at]!.header, (row.cells[at] ?? "").trim()]));

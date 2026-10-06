@@ -5,7 +5,9 @@ import {
   type ScheduleKind,
 } from "../document/model.ts";
 import { isOpenScheduleKind, isReadOnlyScheduleKind, scheduleRowsOf, scheduleTitle, type ReadOnlyScheduleKind } from "../document/schedule.ts";
-import { TABLE_SPECS, tableData, tableSpec } from "../document/tables/index.ts";
+import { TABLE_SPECS, tableData, tableSpec, tableSpecsOf } from "../document/tables/index.ts";
+import { isCustomTableKind } from "../document/schedule.ts";
+import { bindCustomColumns, customColumnsHtml, type CustomEdit } from "./custom-table-ui.ts";
 import { tableTakesImport } from "../document/tables/excel.ts";
 import { syncViewOf } from "./schedule-sync.ts";
 import { isPatchingField, patchingRowsOf, PATCHING_FIELD_LABEL } from "../document/patching.ts";
@@ -72,6 +74,8 @@ function scheduleHeadHtml(input: {
   unit?: string;
   /** A button in the toolbar itself, before Import (the job Excel's Apply when it holds edits). */
   lead?: { attr: string; label: string; title: string };
+  /** A control of the table's own before Print (a custom table's Columns). */
+  tools?: string;
 }): string {
   const more = [
     { attr: "data-schedule-to-pane", label: "Open in a pane" },
@@ -102,6 +106,7 @@ function scheduleHeadHtml(input: {
         <div class="sc-actions">
           <button type="button" class="p-btn is-icon" data-open-find aria-label="Find a tag, room or IP" title="Find (Ctrl+F)">${FIND_SVG}</button>
           <button type="button" class="p-btn is-icon sc-wide-btn" data-schedule-wide aria-pressed="false" aria-label="Full width" title="Full width">${WIDE_SVG}</button>
+          ${input.tools ?? ""}
           ${input.print}
           ${input.lead ? `<button type="button" class="p-btn is-primary sc-lead" ${input.lead.attr} title="${escapeAttr(input.lead.title)}">${escapeAttr(input.lead.label)}</button>` : ""}
           ${input.readOnly && !input.importBy ? "" : `<button type="button" class="p-btn" data-import-pick title="Update rows from an Excel file, matched by ${escapeAttr(input.importBy ?? "Tag")}">${UP_SVG}Import .xlsx</button>
@@ -140,7 +145,12 @@ function syncLineHtml(sync: SyncView): string {
  */
 export function renderSchedulesListHtml(input: { document: PlotDocument; open: OpenScheduleKind | null }): string {
   const subs = cardSubs(input.document);
-  const cards: readonly { kind: OpenScheduleKind; title: string; sub: string }[] = TABLE_SPECS.map((spec) => ({ kind: spec.id, title: spec.short ?? spec.title, sub: subs[spec.id] }));
+  // His own tables come last, marked "Your table" so nobody takes one for a live view (tables.md).
+  const cards: readonly { kind: OpenScheduleKind; title: string; sub: string }[] = tableSpecsOf(input.document).map((spec) => ({
+    kind: spec.id,
+    title: escapeAttr(spec.short ?? spec.title),
+    sub: isCustomTableKind(spec.id) ? `Your table · ${spec.count(input.document)}` : subs[spec.id] ?? spec.count(input.document),
+  }));
   return `
     <div class="sc-list" data-schedule-list>
       ${cards
@@ -166,7 +176,7 @@ let subsCache: { key: readonly unknown[]; subs: CardSubs } | null = null;
 /** One card per table spec, in the specs' order (tables/index.ts): 14 on a full job. */
 export const CARD_KINDS: readonly OpenScheduleKind[] = TABLE_SPECS.map((spec) => spec.id);
 
-type CardSubs = { readonly [Kind in OpenScheduleKind]: string };
+type CardSubs = Readonly<Record<string, string>>;
 
 /** The last sync check per card, worked out with the counts (off the edit's own frame). */
 let cardSync: Partial<Record<OpenScheduleKind, SyncView>> = {};
@@ -207,7 +217,8 @@ function countSoon(document: PlotDocument): void {
     const subs = countSubs(next);
     for (const kind of CARD_KINDS) {
       const node = globalThis.document.querySelector(`[data-open-schedule="${kind}"] .sc-card-sub`);
-      if (node && node.textContent !== subs[kind]) node.textContent = subs[kind];
+      if (subs[kind] === undefined) continue;
+      if (node && node.textContent !== subs[kind]) node.textContent = subs[kind]!;
       const mark = globalThis.document.querySelector<HTMLElement>(`[data-open-schedule="${kind}"] [data-card-sync]`);
       const sync = cardSync[kind];
       if (mark && sync) {
@@ -247,6 +258,11 @@ export function renderScheduleNavHtml(input: { scheduleView: OpenScheduleKind | 
  * still reads right before the grid mounts and in the node tests.
  */
 function gridSlotHtml(input: { kind: OpenScheduleKind; empty: string; rows: number }): string {
+  if (isCustomTableKind(input.kind)) {
+    return `
+      <div class="schedule-table-wrap sc-wrap" data-schedule-grid-wrap><div class="sc-grid-slot" data-schedule-grid-slot="${input.kind}"></div></div>
+      <p class="sc-grid-hint" data-schedule-hint>${input.rows === 0 ? "Type in the first row, or paste rows from Excel. Pasted with their headers, they name the columns." : "Type in the blank last row to add one. Paste rows from Excel. Right-click a row to put one in or take it out. Ctrl+Z takes an edit back."}</p>`;
+  }
   const doors = input.kind === "door" ? " Plot makes one door from a Door Block, readers, contacts and REX that sit within 3 ft of each other or of a drawn door. A lone reader and contact within 6 ft also make one door (a pair of doors)." : "";
   const hint = input.kind === "enclosure" || input.kind === "board"
     ? `<p class="sc-grid-hint" data-schedule-hint>Plot fills this table from your closets, panels and doors. To change a cell, change those; hover a cell to see where it comes from. Pick a row to find its panel on the plan.</p>`
@@ -327,6 +343,17 @@ function renderReadOnlyScheduleHtml(input: { document: PlotDocument; kind: ReadO
     </section>`;
 }
 
+/** A table he makes himself (slice 17): every cell white, his own columns, the same Print, Import and Export. */
+function renderCustomTableHtml(input: { document: PlotDocument; kind: OpenScheduleKind }): string {
+  const spec = tableSpec(input.kind);
+  const count = tableData(input.document, input.kind).rows.length;
+  return `
+    <section class="schedule schedule-card is-read-only is-custom" data-schedule="${escapeAttr(input.kind)}" aria-labelledby="schedule-card-title">
+      ${scheduleHeadHtml({ title: spec.title, count, unit: "row", extra: [], readOnly: true, importBy: "row number", tools: customColumnsHtml(input.document, input.kind), print: schedulePrintHtml(input.document, input.kind) })}
+      ${gridSlotHtml({ kind: input.kind, empty: "", rows: count })}
+    </section>`;
+}
+
 export function renderScheduleHtml(input: {
   document: PlotDocument;
   kind: OpenScheduleKind;
@@ -337,6 +364,7 @@ export function renderScheduleHtml(input: {
   if (input.kind === "patching") {
     return renderPatchingScheduleHtml(input);
   }
+  if (isCustomTableKind(input.kind)) return renderCustomTableHtml(input);
   if (isReadOnlyScheduleKind(input.kind)) {
     return renderReadOnlyScheduleHtml({ document: input.document, kind: input.kind });
   }
@@ -485,7 +513,11 @@ export function bindScheduleView(input: PrintHandlers & {
   onPutOnSheets?: () => void;
   /** The sync line names a Device: find it on the plan. */
   onSyncPick?: (deviceId: string) => void;
+  /** A custom table's Columns control: the job now, and the one step to run. */
+  customDocument?: () => PlotDocument | null;
+  onCustomEdit?: (action: CustomEdit) => void;
 }): void {
+  bindCustomColumns(input.root, input.customDocument?.() ?? null, input.onCustomEdit);
   input.root.querySelector("[data-fill-rooms]")?.addEventListener("click", () => {
     input.onFillRooms?.();
   });

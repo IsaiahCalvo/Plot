@@ -104,6 +104,8 @@ import { isRiserSheet } from "../document/riser/riser-sheets.ts";
 import { renderRiserSheetSvg } from "./riser-sheet-view.ts";
 import { isSetScheduleSheet } from "../document/set-schedules/sheets.ts";
 import { renderSetScheduleSheetSvg } from "./set-schedule-sheet-view.ts";
+import { renderCustomTableSheetSvg } from "./custom-table-sheet-view.ts";
+import { isCustomTableSheet } from "../document/tables/custom.ts";
 
 /**
  * Sheets whose Viewport Plot fills itself (the Patching Schedule's table, the
@@ -111,7 +113,7 @@ import { renderSetScheduleSheetSvg } from "./set-schedule-sheet-view.ts";
  */
 function isPatchingSheet(sheet: Sheet): boolean {
   // Generated pages: the Viewport holds Plot's table or drawing, not a plan to work.
-  return isPatchingOnly(sheet) || isDetailSheet(sheet) || isFrontSheet(sheet) || isRiserSheet(sheet) || isSetScheduleSheet(sheet);
+  return isPatchingOnly(sheet) || isDetailSheet(sheet) || isFrontSheet(sheet) || isRiserSheet(sheet) || isSetScheduleSheet(sheet) || isCustomTableSheet(sheet);
 }
 
 /**
@@ -446,6 +448,7 @@ export function renderPaperHtml(input: DeskRenderInput, sheet: Sheet, opts: { li
               ${isFrontSheet(sheet) ? renderFrontSheetSvg({ document: input.document, sheet: sheet }) : ""}
               ${isRiserSheet(sheet) ? renderRiserSheetSvg({ document: input.document, sheet: sheet }) : ""}
               ${isSetScheduleSheet(sheet) ? renderSetScheduleSheetSvg({ document: input.document, sheet: sheet }) : ""}
+              ${isCustomTableSheet(sheet) ? renderCustomTableSheetSvg({ document: input.document, sheet: sheet }) : ""}
               <div class="underlay-host" data-underlay-host="true"></div>
               ${slot("cones", renderViewConeLayerHtml({
                 document: layerDoc,

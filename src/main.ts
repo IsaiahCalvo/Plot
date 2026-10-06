@@ -3131,6 +3131,8 @@ async function applyGridPaste(kind: OpenScheduleKind, plan: GridPastePlan): Prom
     } else if (kind !== "patching" && plan.scheduleRows.length > 0) {
       await applyScheduleRows(plan.scheduleRows, undefined, undefined, kind);
     }
+    // A custom table says what the paste did: "Pasted 300 rows. The first row named the 5 columns."
+    if (plan.said) setStatus(plan.said, plan.actions?.length ? "ok" : "error");
     const words = pastedWords(plan);
     // Like the left-out rows below, a toast: a paste that did not all land is worth a look.
     if (words) setStatus(words, "error");

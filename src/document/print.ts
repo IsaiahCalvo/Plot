@@ -1,4 +1,5 @@
-import { drawSetScheduleSheet } from "./print-set-schedule.ts";
+import { drawCustomTableSheet, drawSetScheduleSheet } from "./print-set-schedule.ts";
+import { isCustomTableSheet, type CustomHost } from "./tables/custom.ts";
 import { BAND_FILL } from "./set-schedules/layout.ts";
 import { isSetScheduleSheet } from "./set-schedules/sheets.ts";
 import type { SetScheduleHost } from "./set-schedules/table.ts";
@@ -409,6 +410,10 @@ function renderSheetPage(document: PrintDocument, sheet: Sheet, pdfSource: PdfUn
     drawSetScheduleSheet(page, { ...document, typicals: document.typicals ?? [], cableTypes: document.cableTypes ?? [] } as unknown as SetScheduleHost, sheet);
     drawShapes(page, sheet);
     drawViewportEdge(page, sheet);
+  } else if (isCustomTableSheet(sheet)) {
+    drawCustomTableSheet(page, document as unknown as CustomHost, sheet);
+    drawShapes(page, sheet);
+    drawViewportEdge(page, sheet);
   } else {
     // Everything in the Viewport is cut at the border's inner edge, as the
     // desk cuts it, and the border prints on top.
@@ -451,7 +456,7 @@ async function loadPdfUnderlays(sheets: readonly Sheet[]): Promise<Map<string, P
   const out = new Map<string, PdfUnderlaySource | null>();
   for (const sheet of sheets) {
     const underlay = sheet.viewport.underlay;
-    if (!underlay || underlay.source.kind !== "pdf" || isPatchingSheet(sheet) || isDetailSheet(sheet) || isRiserSheet(sheet) || isSetScheduleSheet(sheet) || isLayerHidden(sheet.layerStates, underlay.layerId)) {
+    if (!underlay || underlay.source.kind !== "pdf" || isPatchingSheet(sheet) || isDetailSheet(sheet) || isRiserSheet(sheet) || isSetScheduleSheet(sheet) || isCustomTableSheet(sheet) || isLayerHidden(sheet.layerStates, underlay.layerId)) {
       continue;
     }
     const key = `${underlay.source.page}:${underlay.source.bytesBase64}`;
