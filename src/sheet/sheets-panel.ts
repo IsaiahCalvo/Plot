@@ -1,4 +1,4 @@
-import { drawingNumber } from "../document/sheet.ts";
+import { drawingNumber, isInSet } from "../document/sheet.ts";
 import type { PlotDocument } from "../document/model.ts";
 import { isPatchingSheet } from "../document/patching.ts";
 import { icon } from "../shell/icons.ts";
@@ -30,12 +30,15 @@ export function renderSheetsListHtml(input: { document: PlotDocument; selectedSh
           const title = sheet.titleBlock.drawingTitle || sheet.name;
           const patching = isPatchingSheet(sheet);
           const grip = patching ? `<span class="sl-grip is-fixed" aria-hidden="true"></span>` : `<span class="sl-grip" aria-hidden="true" title="Drag to reorder">${GRIP}</span>`;
+          // A draft (slice 19) says so on its row; the row's ... menu puts it back in the set.
+          const draft = !isInSet(sheet);
+          const tip = draft ? `${drawingNumber(sheet.id)}, ${title}. Draft, not in the set: Issue leaves it out.` : `${drawingNumber(sheet.id)}, ${title}`;
           return `
-          <div class="sl-item" data-sheet-row="${esc(sheet.id)}" data-patching="${patching}">
+          <div class="sl-item${draft ? " is-draft" : ""}" data-sheet-row="${esc(sheet.id)}" data-patching="${patching}"${draft ? " data-draft" : ""}>
             ${grip}
-            <button type="button" class="sl-row" data-open-sheet="${esc(sheet.id)}" aria-current="${current}" title="${esc(`${drawingNumber(sheet.id)}, ${title}`)}" aria-keyshortcuts="Delete F2 Alt+ArrowUp Alt+ArrowDown">
+            <button type="button" class="sl-row" data-open-sheet="${esc(sheet.id)}" aria-current="${current}" title="${esc(tip)}" aria-keyshortcuts="Delete F2 Alt+ArrowUp Alt+ArrowDown">
               <span class="sl-id num">${esc(drawingNumber(sheet.id))}</span>
-              <span class="sl-title">${esc(title)}</span>
+              <span class="sl-title">${esc(title)}</span>${draft ? `<span class="sl-draft">Draft</span>` : ""}
             </button>
             <button type="button" class="sl-more" data-sheet-more aria-label="More for ${esc(drawingNumber(sheet.id))}" title="Rename, move, duplicate, delete">${icon("more", 14)}</button>
           </div>`;

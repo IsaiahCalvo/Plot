@@ -164,7 +164,9 @@ function sheetWords(document: PlotDocument, sheetId: string): string {
     const sheet = section.sheets.find((item) => item.id === sheetId);
     if (sheet) {
       const title = sheet.titleBlock.drawingTitle || sheet.name;
-      return title ? `${drawingNumber(sheetId)} · ${title}` : drawingNumber(sheetId);
+      // A draft (slice 19) says so in its frame name, before the title so a cut name keeps it.
+      const number = sheet.inSet === false ? `${drawingNumber(sheetId)} · Draft` : drawingNumber(sheetId);
+      return title ? `${number} · ${title}` : number;
     }
   }
   return drawingNumber(sheetId);
@@ -220,6 +222,9 @@ function syncPages(document: PlotDocument): void {
     page.place(rect.x, rect.y, rect.w, rect.h, rect.room);
     page.el.classList.toggle("is-current", rect.sheetId === knownSheet);
     page.label.classList.toggle("is-current", rect.sheetId === knownSheet);
+    const draft = document.sections.some((section) => section.sheets.some((sheet) => sheet.id === rect.sheetId && sheet.inSet === false));
+    page.el.classList.toggle("is-draft", draft);
+    page.label.classList.toggle("is-draft", draft);
   }
 }
 

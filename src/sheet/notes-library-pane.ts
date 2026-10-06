@@ -1,5 +1,5 @@
 import type { PlotAction } from "../document/model.ts";
-import { hasNoteRefs, resolveNoteText, type NoteRefHost } from "../document/note-refs.ts";
+import { draftRefWords, hasNoteRefs, resolveNoteText, type NoteRefHost } from "../document/note-refs.ts";
 import type { Sheet } from "../document/sheet.ts";
 import { currentDocument, repaintApp, showStatus } from "../shell/contracts.ts";
 import { panelAction } from "../shell/selection-panel.ts";
@@ -16,9 +16,10 @@ const esc = (value: string): string => value.replaceAll("&", "&amp;").replaceAll
 /** "Prints: See C01 for ..." under a note with a reference; a warning when one finds nothing. */
 export function notePrintsHtml(host: NoteRefHost | undefined, text: string): string {
   if (!host || !hasNoteRefs(text)) return "";
-  const { text: shown, bad } = resolveNoteText(host, text);
+  const { text: shown, bad, drafts } = resolveNoteText(host, text);
   const warn = bad.length > 0 ? `<p class="nl-prints is-warn" role="status">${esc(bad.join(", "))} finds no Sheet in this set. It prints plain words.</p>` : "";
-  return `<p class="nl-prints"><span class="nl-prints-label">Prints:</span> ${esc(shown)}</p>${warn}`;
+  const draft = drafts.map((item) => `<p class="nl-prints is-warn" role="status" data-nl-draft-ref>${esc(draftRefWords(item.token, item.sheet))}</p>`).join("");
+  return `<p class="nl-prints"><span class="nl-prints-label">Prints:</span> ${esc(shown)}</p>${warn}${draft}`;
 }
 
 /** The library block under the list: pick a note and Add, or save the picked note by name. */

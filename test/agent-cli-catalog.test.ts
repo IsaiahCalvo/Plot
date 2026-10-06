@@ -67,6 +67,8 @@ const ALL = [
   "setPanelPort", "setPanelSupply", "setPanelBoard", "addPanelBoard",
   // Wall layout gear overrides (slice 10): plot gear set|add|hide.
   "setOverride",
+  // In the set (slice 19): a draft stays in the job, out of the issued set.
+  "setSheetInSet",
 ] as const satisfies readonly PlotAction["type"][];
 
 // A new PlotAction type that ALL lacks makes this line a type error: add the type to ALL.

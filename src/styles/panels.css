@@ -2029,6 +2029,13 @@ button.sc-sync:hover > span {
   color: var(--warn);
 }
 
+/* Drafts Issue leaves out (slice 19): a fact, not a problem, so plain ink. */
+.print-warn.is-info,
+.print-warn.is-info .p-group {
+  background: var(--fill);
+  color: var(--ink-body);
+}
+
 /* The one line that says why the Device rows list matters, above its items. */
 .print-warn .print-warn-lead {
   margin: 0;
@@ -2424,6 +2431,27 @@ button.sc-sync:hover > span {
   text-overflow: ellipsis;
   /* Left, after the number, as Rayon's rows: short and cut titles start at one x (UI audit 3). */
   text-align: left;
+}
+
+/* A draft's row (slice 19): its number in italics and a small Draft word
+   at the right, so he sees which Sheets Issue leaves out. */
+.sl-item.is-draft .sl-id {
+  font-style: italic;
+}
+
+.sl-draft {
+  flex: none;
+  padding: 0 var(--sp-1);
+  border: 1px dashed var(--hairline-strong);
+  border-radius: var(--r-small);
+  color: var(--ink-muted);
+  font-size: 11px;
+  line-height: 16px;
+}
+
+/* The page card's In the set line: a draft's note in plain body ink. */
+.pc-in-set-note.is-draft {
+  color: var(--ink-body);
 }
 
 /* The Title block panel's revision rows: the Sheets list's row, the

@@ -45,6 +45,7 @@ import {
   type Viewport,
   type RevisionRow,
   drawingNumber,
+  isAuthoredSheetKind,
   holdsDevices,
   notAFloorPlanMessage,
 } from "./sheet.ts";
@@ -518,6 +519,8 @@ export type PlotAction =
   | { readonly type: "editTitleBlockField"; readonly sheetId: string; readonly edit: TitleBlockEdit }
   /** Own: the Sheet keeps its site and address to itself. Off: it takes the set's again. */
   | { readonly type: "setSheetOwnSite"; readonly sheetId: string; readonly own: boolean }
+  /** In: the Sheet counts in the issued set. Off: a draft, kept in the job and skipped by the Drawing List, "Sheet N of M" and Issue (slice 19). */
+  | { readonly type: "setSheetInSet"; readonly sheetId: string; readonly inSet: boolean }
   | { readonly type: "setNorthArrow"; readonly sheetId: string; readonly deg?: number; readonly hidden?: boolean }
   /** Put a closet's tag ("MDF (120)") on a plan Sheet, in the plan's middle unless `at` says where; an earlier tag goes. */
   | { readonly type: "placeClosetSpot"; readonly closetId: string; readonly sheetId: string; readonly at?: DrawPoint }
@@ -883,6 +886,15 @@ function setSheetOwnSiteOn(document: PlotDocument, sheetId: string, own: boolean
   const source = titleSourceSheet({ ...document, sections: document.sections.map((section) => ({ ...section, sheets: section.sheets.filter((sheet) => sheet.id !== sheetId) })) });
   const titleBlock = source ? { ...current.titleBlock, site: source.titleBlock.site, address: source.titleBlock.address } : current.titleBlock;
   return updateSheet(document, sheetId, { ...rest, titleBlock }, now);
+}
+
+/** Put a Sheet in the issued set or take it out (a draft); see `Sheet.inSet`. */
+function setSheetInSetOn(document: PlotDocument, sheetId: string, inSet: boolean, now?: Date): PlotDocument {
+  const current = requireSheet(document, sheetId);
+  if (!isAuthoredSheetKind(current.kind)) throw new PlotDocumentError(`${drawingNumber(current.id)} is an outside document, so it is never in the set`);
+  if ((current.inSet !== false) === inSet) return document;
+  const { inSet: _was, ...rest } = current;
+  return updateSheet(document, sheetId, inSet ? rest : { ...rest, inSet: false }, now);
 }
 
 /** Turn a plan's north arrow (degrees clockwise from up), or hide or show it. */
@@ -2123,6 +2135,8 @@ function applyActionCore(input: {
       return updateSheet(document, action.sheetId, withGeneralNotes(document, requireSheet(document, action.sheetId)), input.now);
     case "setSheetOwnSite":
       return setSheetOwnSiteOn(document, action.sheetId, action.own, input.now);
+    case "setSheetInSet":
+      return setSheetInSetOn(document, action.sheetId, action.inSet, input.now);
     case "editTitleBlockField":
       return editTitleBlockOn({
         document,
@@ -3233,6 +3247,7 @@ function parseSheet(value: unknown, projectName: string): Sheet {
     ...enlargedPlansField(value.enlargedPlans),
     ...parseGenerated(value.generated),
     ...(value.oldFrame === true ? { oldFrame: true as const } : {}),
+    ...(value.inSet === false ? { inSet: false as const } : {}),
   });
 }
 

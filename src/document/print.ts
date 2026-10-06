@@ -9,7 +9,8 @@ import {
   drawingSizeLabel,
   formatSheetInSet,
   viewportBoxInches,
-  authoredSheets,
+  setSheets,
+  allSheets,
   type Sheet,
 } from "./sheet.ts";
 import { isLayerHidden } from "./layers.ts";
@@ -111,7 +112,8 @@ export class IssueError extends Error {
 const COL_WEIGHTS = [1.15, 1.7, 0.95, 1.05, 0.9, 1.15, 0.7, 1.15, 1.15, 1.15, 1.25];
 
 export function issuedSheets(document: PrintDocument): Sheet[] {
-  return authoredSheets(document);
+  // A draft (Sheet.inSet false) stays in the job but never goes out.
+  return setSheets(document);
 }
 
 export function parsePrintScope(input: PrintScope | undefined, total: number): PrintScope {
@@ -140,6 +142,8 @@ export function parsePrintScope(input: PrintScope | undefined, total: number): P
 
 export function sheetsForIssue(document: PrintDocument, scope?: PrintScope): Sheet[] {
   const sheets = issuedSheets(document);
+  // Every Sheet a draft (slice 19): say why there is nothing to print.
+  if (sheets.length === 0 && allSheets(document).some((sheet) => sheet.inSet === false)) throw new IssueError("Every Sheet is a draft. Put one in the set to issue");
   const parsed = parsePrintScope(scope, sheets.length);
   if (sheets.length === 0) {
     throw new IssueError("This Project has no Sheets to Issue");

@@ -7,6 +7,7 @@ import { PX_PER_IN } from "./camera.ts";
 import { editDesk } from "./edit-command.ts";
 import { editHost } from "./edit-spec.ts";
 import type { DeskFocus } from "./title-block.ts";
+import { keyText } from "../shell/keymap.ts";
 
 /**
  * Move plan (critique 4, finding 1; owner's demo comment). A drag on the plan

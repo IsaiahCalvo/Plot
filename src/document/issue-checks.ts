@@ -4,7 +4,7 @@ import { listOverflow } from "./front-layout.ts";
 import { stacksOn } from "./device-fan.ts";
 import { drawingScaleForSheet } from "./scale.ts";
 import { polylineToBox } from "./pathways.ts";
-import { authoredSheets, drawingNumber, viewportBoxInches, type PlotLike, type Sheet } from "./sheet.ts";
+import { setSheets, drawingNumber, viewportBoxInches, type PlotLike, type Sheet } from "./sheet.ts";
 import { systemChecks, systemFindingText, type SystemFinding, type SystemHost } from "./systems/index.ts";
 import { runOverText, runsOverOn, type RunOver } from "./max-run.ts";
 import type { SetScheduleHost } from "./set-schedules/table.ts";
@@ -56,7 +56,7 @@ export function setWarnings(host: Host): SetWarning[] {
     .map((device) => device.name)
     .sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
   if (unplaced.length > 0) out.push({ kind: "unplaced", tags: unplaced });
-  const sheets = authoredSheets(host);
+  const sheets = setSheets(host);
   for (const sheet of sheets) {
     if (sheet.viewport.underlay && !drawingScaleForSheet(sheet)) {
       out.push({ kind: "noScale", sheetId: sheet.id, number: drawingNumber(sheet.id) });

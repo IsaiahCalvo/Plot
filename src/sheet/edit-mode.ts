@@ -5,6 +5,7 @@ import { VIEWPORT_RADIUS_IN } from "../document/viewport-frame.ts";
 import { STRIP_HEIGHT_IN, STRIP_INSET_Y_IN, STRIP_RIGHT_IN } from "./title-block-layout.ts";
 import { leaveTitleBlockMode } from "./title-block-fields.ts";
 import { isMovingPlan, movePlanBarHtml } from "./move-plan.ts";
+import { keyText } from "../shell/keymap.ts";
 
 /**
  * Rayon's edit mode, measured in docs/research/rayon-live-study.md: while he

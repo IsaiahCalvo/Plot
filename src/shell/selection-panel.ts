@@ -998,9 +998,12 @@ function actionFor(field: PanelField): Edit | string | null {
 /** Nothing selected: the Project and the open Sheet, like Rayon's Model and Canvas. */
 function sheetSettingsBody(document: PlotDocument, sheet: Sheet | null): string {
   const sheets = allSheets(document).length;
+  // Drafts (slice 19) stay in the job but out of the set: say how many.
+  const drafts = allSheets(document).filter((one) => one.inSet === false).length;
+  const sheetCount = drafts ? `${sheets}, ${drafts} draft${drafts === 1 ? "" : "s"}` : String(sheets);
   const projectRows = `
     ${row("Name", input({ edit: "project-name", value: document.project.name, label: "Project name" }))}
-    ${row("Sheets", stat(String(sheets)))}
+    ${row("Sheets", stat(sheetCount, drafts ? `${sheets - drafts} in the set. Issue leaves out ${drafts === 1 ? "the draft" : "the drafts"}.` : ""))}
     ${row("Symbols", input({ edit: "project-symbol", value: num(projectSymbolSizeIn(document)), label: "Device symbol size on paper, every Sheet", unit: "in", numeric: true }))}
     ${row("Tags", input({ edit: "project-tag", value: num(printedTagPt(document, projectTagPt(document))), label: `How tall Device tags print on ${tagPaperName(document)}, in points`, unit: "pt", numeric: true, data: `data-pp-tag-paper="${document.printPaper === "ansiB" ? "ansiB" : "archD"}" title="How tall Device tags print on ${tagPaperName(document)}"` }))}
     ${row("Symbol set", selectBox(`data-pp-symbol-set ${canEdit() ? "" : "disabled"}`, [
