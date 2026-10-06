@@ -415,3 +415,12 @@ UX architecture slice 10 leftovers, closet choices and typed parts (2026-10-06).
 - 2026-10-06 (made by Claude, Isaiah may overrule): A Pending RFI's "what it asks" is a full-width text box that grows as you type. Enter still adds it. A line break you type prints as a space, so the log keeps one line per RFI.
 - 2026-10-06 (made by Claude, Isaiah may overrule): On a panel page, a supply box's balloon sits under its words and the box grows to hold it, short of the battery space.
 - 2026-10-06 (made by Claude, Isaiah may overrule): The one-floor riser stays in the top band of C01 with white under it. Schneider stacks floors from the top at 126 pt each and leaves the rest of the sheet empty, so this matches the guide.
+
+### Lock, Update, Compare, Detach (slice 13)
+
+UX architecture slice 13 (2026-10-06). Design: `docs/ui/ux-architecture/page-states.md`. Tests: `test/page-states.test.ts`; look: `scripts/page-states-look.mjs` on the built site at 1440 x 900 (and 390 x 844, which only must not break).
+
+- 2026-10-06 (made by Claude, Isaiah may overrule): Issue's "Lock the pages Plot draws that go out" starts off. A locked page prints as it was locked, so a page you forgot would go out old; Issue warns about each locked page the job has changed since, but off is the safer start.
+- 2026-10-06 (made by Claude, Isaiah may overrule): A lock keeps a copy of the job (without plan images) in the PLT, shared by every page locked in one step: about 150 KB on the Sample School. Update drops the copy once no page uses it.
+- 2026-10-06 (made by Claude, Isaiah may overrule): Detach turns only riser pages into Shapes for now. Their words become Text boxes at the riser's sizes, which the desk and the PDF set in bold. Wall, panel, schedule and detail pages draw straight to SVG with no Shape form, so they offer Lock but not Detach.
+- 2026-10-06 (made by Claude, Isaiah may overrule): A locked page whose source is gone (its closet deleted) stays as a plain Sheet only when it holds your work, as any page Plot draws does. A dragged riser label on a locked page still saves, and shows once you update.
