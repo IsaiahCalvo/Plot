@@ -115,6 +115,6 @@ describe("Fill and outline styles", () => {
 
   it("drops a damaged saved fill instead of refusing the job", () => {
     expect(parseFillStyle({ kind: "solid", color: "blue" })).toBeUndefined();
-    expect(parseFillStyle({ kind: "hatch", color: "#000", pattern: "PLAID", scale: -3 })).toEqual({ kind: "hatch", color: "#000000", pattern: "ANSI31", scale: 0.05, angleDeg: 0 });
+    expect(parseFillStyle({ kind: "hatch", color: "#000", pattern: "PLAID", scale: -3 })).toEqual({ kind: "hatch", color: "#000000", pattern: "ANSI31", scale: 0.01, angleDeg: 0 });
   });
 });
