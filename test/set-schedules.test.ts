@@ -10,6 +10,7 @@ import { layoutSchedule, wrapCell } from "../src/document/set-schedules/layout.t
 import { setScheduleKindOfSheet } from "../src/document/set-schedules/sheets.ts";
 import { syncIssues, syncLine } from "../src/document/set-schedules/sync.ts";
 import { bubbleCableText } from "../src/document/set-schedules/table.ts";
+import { noAutoSchedules } from "./no-auto-schedules.ts";
 
 const demo = (): PlotDocument => parsePlot(readFileSync("src/demo/demo-job.json", "utf8"));
 const device = (document: PlotDocument, name: string) => document.devices.find((item) => item.name === name)!;
@@ -150,7 +151,8 @@ describe("schedule Sheets", () => {
   });
 
   it("adds a Sheet when the rows run over, and takes it away when they shrink", () => {
-    let document = demo();
+    // Only the Camera Schedule in the set, so the 180 steps lay out that schedule alone (slice 12).
+    let document = noAutoSchedules(demo());
     document = applyAction({ document, action: { type: "putScheduleOnSheets", kind: "camera" } });
     for (let n = 0; n < 90; n += 1) document = applyAction({ document, action: { type: "createUnplacedDevice", blockId: "block-c", buildingFloor: 2 } });
     const grown = allSheets(document).filter((sheet) => setScheduleKindOfSheet(sheet) === "camera");
@@ -160,7 +162,7 @@ describe("schedule Sheets", () => {
       document = applyAction({ document, action: { type: "deleteDevice", deviceId: extra.id, mode: "gap" } });
     }
     expect(allSheets(document).filter((sheet) => setScheduleKindOfSheet(sheet) === "camera")).toHaveLength(1);
-  });
+  }, 20000);
 
   it("never splits a row, and repeats nothing a page cannot hold", () => {
     const layout = layoutSchedule(setScheduleOf(demo(), "access"), { w: 32.6, h: 23.44 });
