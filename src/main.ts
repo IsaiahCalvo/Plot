@@ -5161,6 +5161,7 @@ function provideSlots(): void {
     selectedDeviceId: () => state.selectedDeviceId,
     openSheet: (sheetId) => openSheet(sheetId),
     showDevice: (deviceId) => showDevice(deviceId),
+    armed: () => state.tool !== "select" || Boolean(state.pendingBlockId) || Boolean(state.pendingMarkerNoteId),
   });
   installSplitView({
     document: () => state.document,
@@ -5169,6 +5170,7 @@ function provideSlots(): void {
     selectedDeviceId: () => state.selectedDeviceId,
     openSheet: (sheetId) => openSheet(sheetId),
     showDevice: (deviceId) => showDevice(deviceId),
+    armed: () => state.tool !== "select" || Boolean(state.pendingBlockId) || Boolean(state.pendingMarkerNoteId),
     pickOnSheet: (sheetId, items) => {
       if (!state.document) return;
       try {

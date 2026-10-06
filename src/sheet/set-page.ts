@@ -205,6 +205,13 @@ export class SetPage {
   }
 
   /** The Device under a client point, if any. */
+  /** The middle of a Device's mark on this page, in client px. */
+  markCenter(deviceId: string): { x: number; y: number } | null {
+    const mark = this.root.querySelector<HTMLElement>(`.device-mark[data-device-id="${CSS.escape(deviceId)}"]`);
+    const r = mark?.getBoundingClientRect();
+    return r && r.width > 0 ? { x: r.left + r.width / 2, y: r.top + r.height / 2 } : null;
+  }
+
   deviceAt(clientX: number, clientY: number): string | null {
     for (const el of this.root.elementsFromPoint(clientX, clientY)) {
       const mark = el.closest<HTMLElement>("[data-device-id]");

@@ -1190,6 +1190,12 @@ export function bindDesk(input: {
   const pinned = (): boolean => {
     const at = deskPin?.place();
     if (!at) return false;
+    placePaper(at);
+    return true;
+  };
+
+  /** The paper's top left at a client point, at a zoom: one exact camera, nothing fitted. */
+  const placePaper = (at: { zoom: number; left: number; top: number }): void => {
     sizePaper(at.zoom);
     const rect = desk.getBoundingClientRect();
     const placed = origin();
@@ -1200,10 +1206,11 @@ export function bindDesk(input: {
       fitted: false,
     };
     applyCamera();
-    return true;
   };
 
   const api: CameraApi = {
+    ready: () => started,
+    placePaper,
     setZoom(zoom, about) {
       zoomAbout(zoom, about);
     },

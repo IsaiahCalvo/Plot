@@ -12,6 +12,7 @@ import { icon, type IconName } from "./icons.ts";
 import { camera, cameraApi, showStatus } from "./contracts.ts";
 import { registerCommand } from "./command-registry.ts";
 import { focusDeskForKeys } from "./tab-start.ts";
+import { handOffPress, pressRoute } from "./press-handoff.ts";
 import { keyText, matchesShortcut } from "./keymap.ts";
 import { WHOLE_SET_CHOICES, endWholeSet, setWholeSet, wholeSetOnFor, wholeSetState } from "./whole-set.ts";
 import {
@@ -53,6 +54,8 @@ export type SplitHost = {
   openSheet(sheetId: string): void;
   /** Pick a Device and show it on the desk (opens its Sheet when needed). */
   showDevice(deviceId: string): void;
+  /** A draw tool is armed or a Device is being placed: a press in a pane draws there. */
+  armed?(): boolean;
   /** Pick Devices on a Sheet the desk may not have open; the desk stays where it is. */
   pickOnSheet(sheetId: string, items: readonly PickItem[]): void;
   /** Grid handlers for a table pane: no "is this the strip's table" check. */
@@ -375,6 +378,7 @@ function buildView(view: PaneView, index: number, document: PlotDocument, conten
     body.append(paper);
     view.sheet = new SheetPane(paper);
     view.sheet.onClick = (hit) => activate(index, hit.deviceId);
+    view.sheet.onPress = (event, deviceId) => pressInPane(index, event, deviceId);
   } else if (content.kind === "table" && host) {
     body.classList.add("is-table");
     view.table = mountPaneGrid({ slot: body, document, kind: content.table, handlers: host.gridHandlers });
@@ -521,7 +525,7 @@ function deskShowBox(box: PaperBox | null): void {
  * opens its Sheet at the pane's own view; the pane it leaves shows the desk's
  * Sheet at the view the desk had. A Device under the click is picked too.
  */
-export function activate(index: number, deviceId: string | null = null): void {
+export function activate(index: number, deviceId: string | null = null, options: { exact?: boolean } = {}): void {
   const view = views[index];
   const content = layout.panes[index];
   if (!host || !view || !content || content.kind !== "sheet" || index === layout.active) return;
@@ -533,10 +537,38 @@ export function activate(index: number, deviceId: string | null = null): void {
   if (content.sheetId !== host.openSheetId()) host.openSheet(content.sheetId);
   doSync(true);
   requestAnimationFrame(() => requestAnimationFrame(() => {
-    deskShowBox(box);
+    // A press handed over places the desk itself, exactly where the pane drew the paper.
+    if (!options.exact) deskShowBox(box);
     if (deviceId) host?.showDevice(deviceId);
     focusDeskForKeys(window.document.querySelector<HTMLElement>("[data-desk]"));
   }));
+}
+
+/**
+ * One press in a view pane that drags a Device or draws: the pane becomes the
+ * desk at exactly the view it showed, and the press goes on there.
+ */
+function pressInPane(index: number, event: PointerEvent, deviceId: string | null): boolean {
+  const view = views[index];
+  const armed = host?.armed?.() ?? false;
+  if (!view?.sheet || pressRoute({ button: event.button, current: index === layout.active, armed, deviceId }) === "own") return false;
+  const pane = view.sheet;
+  let place: { zoom: number; left: number; top: number } | null = null;
+  handOffPress({
+    press: event,
+    deviceId,
+    deviceCenter: deviceId ? pane.markCenter(deviceId) : null,
+    armed,
+    activate: () => {
+      place = pane.paperPlace();
+      activate(index, null, { exact: true });
+    },
+    place: () => {
+      if (place) cameraApi.peek()?.placePaper?.(place);
+    },
+    click: (up) => activate(index, pane.deviceAt(up.clientX, up.clientY) ?? deviceId),
+  });
+  return true;
 }
 
 /**
