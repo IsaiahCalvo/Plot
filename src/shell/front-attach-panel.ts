@@ -33,7 +33,7 @@ function rowHtml(item: Attachment, index: number): string {
     ? `<p class="pp-note fp-attach-pdf" title="${ppKit.esc(file.name)}">${ppKit.esc(file.name)} · ${pages}. It prints at the end of the Issue.</p>`
     : `<p class="pp-note fp-attach-pdf">No PDF. The Drawing List lists it, and nothing prints for it.</p>`;
   const drop = file ? `<button type="button" class="pp-btn" data-front-attach-drop="${index}" ${off}>Remove PDF</button>` : "";
-  return `<div class="fp-attach" data-front-attach="${index}"><div class="fp-rfi-words">${name}${remove}</div>${what}<div class="pp-actions">${fileButton(index, false, Boolean(file))}${drop}</div><p class="pp-note is-warn fp-attach-why" data-attach-why hidden></p></div>`;
+  return `<div class="fp-attach" data-front-attach="${index}"><div class="pp-row fp-rfi-wide"><div class="pp-val"><div class="fp-rfi-words">${name}${remove}</div></div></div>${what}<div class="pp-actions">${fileButton(index, false, Boolean(file))}${drop}</div><p class="pp-note is-warn fp-attach-why" data-attach-why hidden></p></div>`;
 }
 
 /** The section's rows: each attachment, then an empty row that adds the next. */
