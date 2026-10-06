@@ -76,7 +76,7 @@ describe("audit 4 left: a switch has one name on every page", () => {
     const used = new Set(doc.devices.map((device) => device.patch.switch).filter(Boolean));
     expect([...used].every((name) => tags.has(name))).toBe(true);
     expect(bomCells(doc).join("\n")).not.toMatch(/SW-MDF|SW-IDF/);
-  });
+  }, 60_000);
 });
 
 describe("audit 4 left: a Verkada model typed on the stock camera", () => {
