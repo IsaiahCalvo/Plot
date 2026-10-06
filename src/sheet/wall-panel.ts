@@ -8,7 +8,8 @@ import { DOOR_NUMBER_MAX, isDoorKind, OPENING_KINDS, OPENING_WORD, wallLength, t
 import { ZONE_NUMBER_MAX, zoneAreaLabel, type ZoneGeom } from "../document/zones.ts";
 import { icon } from "../shell/icons.ts";
 import { ppKit } from "../shell/selection-panel.ts";
-import { styleRowsHtml } from "../shell/fill-style-panel.ts";
+import { fillRowsFor, styleRowsHtml } from "../shell/fill-style-panel.ts";
+import { WALL_SOLID_GRAY } from "../document/fill-style.ts";
 import { draftOpeningWidthIn, draftThicknessIn, focusedOpening, openSheetScale, wallDraft } from "./wall-focus.ts";
 import { installWallPanelListeners } from "./wall-panel-bind.ts";
 import { formatSpan, formatThickness } from "./wall-units.ts";
@@ -127,7 +128,9 @@ export function wallToolBody(tool: string): string | null {
   installWallPanelListeners();
   const scale = openSheetScale();
   if (tool === "wall") {
-    const rows = ppKit.row("Thickness", field("next-thickness", formatThickness(draftThicknessIn(scale), scale), "Next wall thickness", ""));
+    // The next wall's Fill, as the Fill row on a picked wall (fill-style-bind.ts writes it to wallDraft).
+    const fill = fillRowsFor([wallDraft.fill ?? { kind: "solid", color: WALL_SOLID_GRAY }], `data-fs-tool="wall"`, "");
+    const rows = ppKit.row("Thickness", field("next-thickness", formatThickness(draftThicknessIn(scale), scale), "Next wall thickness", "")) + fill;
     return ppKit.section("next", "Next wall", rows);
   }
   if (tool === "opening") {

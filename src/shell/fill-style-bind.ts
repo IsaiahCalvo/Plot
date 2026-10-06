@@ -1,4 +1,6 @@
-import { cleanFillStyle, FILL_GRAY, HATCH_COLOR, type FillStyleInput } from "../document/fill-style.ts";
+import { cleanFillStyle, FILL_GRAY, HATCH_COLOR, WALL_SOLID_GRAY, type FillStyleInput } from "../document/fill-style.ts";
+import { wallDraft } from "../sheet/wall-focus.ts";
+import { repaintApp } from "./contracts.ts";
 import type { ShapeStyleEdit } from "../document/fill-style-actions.ts";
 import { isPaintTool, paintForTool, withToolPaint, type PaintTool } from "../document/tool-settings.ts";
 import { defaultStroke } from "../document/shapes.ts";
@@ -33,6 +35,7 @@ function describe(edit: ShapeStyleEdit): string {
 /** Sends the edit to the target. A string back means Plot refused it, and says why. */
 export function applyStyleEdit(from: HTMLElement, edit: ShapeStyleEdit, inline = false): string | void {
   const tool = from.dataset.fsTool;
+  if (tool === "wall") return editNextWall(edit);
   if (tool && isPaintTool(tool)) return editTool(tool, edit);
   const ids = (from.dataset.fsIds ?? "").split(",").filter(Boolean);
   if (ids.length === 0) return;
@@ -40,6 +43,18 @@ export function applyStyleEdit(from: HTMLElement, edit: ShapeStyleEdit, inline =
   if (!send) return "This job is open read-only.";
   const refused = send({ type: "setShapeStyle", sheetId: sheetId(), shapeIds: ids, style: edit }, describe(edit), inline);
   return typeof refused === "string" ? refused : undefined;
+}
+
+/** The Wall tool's Next wall Fill: kept for this session, as its Thickness is. */
+function editNextWall(edit: ShapeStyleEdit): string | void {
+  if (!edit.fill) return;
+  try {
+    const now = wallDraft.fill ?? { kind: "solid" as const, color: WALL_SOLID_GRAY };
+    wallDraft.fill = cleanFillStyle(edit.fill, now, { scale: 0.35, solid: WALL_SOLID_GRAY, hatch: "#131313" });
+    repaintApp.peek()?.();
+  } catch (error) {
+    return error instanceof Error ? error.message : String(error);
+  }
 }
 
 function editTool(tool: PaintTool, edit: ShapeStyleEdit): string | void {
