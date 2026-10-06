@@ -23,7 +23,7 @@ describe("UI audit 6", () => {
   });
 
   it("leaves a name room clear of the page above in both whole-set layouts", () => {
-    const pages = Array.from({ length: 12 }, (_, i) => ({ sheetId: `G${i + 1}`, widthIn: 17, heightIn: 11 }));
+    const pages = Array.from({ length: 12 }, (_, i) => ({ sheetId: `G${i + 1}`, section: "G", widthIn: 17, heightIn: 11 }));
     for (const arrange of ["column", "grid"] as const) {
       const rects = layoutPages(pages, arrange);
       const rows = [...new Set(rects.map((r) => r.y))].sort((a, b) => a - b);
@@ -41,5 +41,11 @@ describe("UI audit 6", () => {
     expect(panel).toContain('.value.replace(/\\s+/g, " ").trim()');
     const kit = readFileSync(new URL("../src/shell/selection-panel.ts", import.meta.url), "utf8");
     expect(kit).toContain("return rfiFieldAction(field) ?? null;");
+  });
+
+  it("puts a supply's balloon under its words, never on them", () => {
+    const art = readFileSync(new URL("../src/document/panel-layout/draw-verkada.ts", import.meta.url), "utf8");
+    expect(art).toContain("const under = ink.boxWords(");
+    expect(art).toContain("Math.max(y + h * 0.4, under + r + 0.03)");
   });
 });
