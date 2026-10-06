@@ -72,6 +72,9 @@ export type ReconcileInput = {
  */
 export function reconcilePages(section: SectionLike, input: ReconcileInput): Sheet[] | null {
   const letter = section.letter;
+  // A page he detached (slice 13) keeps what it showed: the recipe does not draw it again.
+  const detached = new Set(section.sheets.flatMap((sheet) => (sheet.detachedFrom ? [`${sheet.detachedFrom.recipe}|${sheet.detachedFrom.key}`] : [])));
+  if (detached.size > 0) input = { ...input, wants: input.wants.filter((want) => !detached.has(`${want.recipe}|${want.key}`)) };
   const old = section.sheets.filter(input.owns);
   const byKey = new Map(old.filter((sheet) => sheet.generated).map((sheet) => [`${sheet.generated!.recipe}|${sheet.generated!.key}`, sheet] as const));
   // An old page with no mark (a job from before slice 7, not opened through parsePlot) matches by its place.

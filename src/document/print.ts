@@ -58,6 +58,7 @@ import { planFurniture } from "./plan-furniture.ts";
 import { drawGeneratedColumn } from "./print-typical-gen.ts";
 import { drawRiserSheet } from "./riser/print-riser.ts";
 import { isRiserSheet } from "./riser/riser-sheets.ts";
+import { drawSource } from "./recipes/page-state.ts";
 import type { ClosetSource } from "./closets.ts";
 import { isDetailSheet } from "./detail-sheets.ts";
 import { drawFrontSheet } from "./print-front.ts";
@@ -383,16 +384,41 @@ function notesWords(document: PrintDocument): (text: string) => string {
   return (text) => noteText(document as unknown as NoteRefHost, text);
 }
 
+/**
+ * What a page Plot draws puts inside its frame, from the job or, for a locked
+ * page, from the copy it was locked to (recipes/page-state.ts). True when it
+ * drew; false for a plan, the cover, Legend or Drawing List.
+ */
+function drawMadeContent(page: PdfPageBuilder, document: PrintDocument, sheet: Sheet): boolean {
+  const { host, sheet: drawn } = drawSource(document, sheet);
+  if (isPatchingSheet(drawn)) drawPatchingTable(page, host, drawn, document.patchingTableStyle);
+  else if (isDetailSheet(drawn)) drawDetailSheet(page, host, drawn);
+  else if (isRiserSheet(drawn)) drawRiserSheet(page, { ...host, typicals: host.typicals ?? [], cableTypes: host.cableTypes ?? [] }, drawn);
+  else if (isSetScheduleSheet(drawn)) drawSetScheduleSheet(page, { ...host, typicals: host.typicals ?? [], cableTypes: host.cableTypes ?? [] } as unknown as SetScheduleHost, drawn);
+  else return false;
+  return true;
+}
+
+/**
+ * A generated page's drawing as PDF operators, without its title block or his
+ * Shapes: two drawings of one page compare by it (recipes/out-of-date.ts).
+ * Null for a page Plot does not draw this way.
+ */
+export function madeContentOps(document: PrintDocument, sheet: Sheet): string | null {
+  const page = new PdfPageBuilder();
+  return drawMadeContent(page, document, sheet) ? page.build().operators : null;
+}
+
 function renderSheetPage(document: PrintDocument, sheet: Sheet, pdfSource: PdfUnderlaySource | null, planText: readonly PlanTextBox[]): BuiltSheetPage {
   const page = new PdfPageBuilder();
   let use: PdfUnderlayUse | null = null;
   drawTitleBlock(page, document, sheet);
   if (isPatchingSheet(sheet)) {
-    drawPatchingTable(page, document, sheet, document.patchingTableStyle);
+    drawMadeContent(page, document, sheet);
     drawShapes(page, sheet);
     drawViewportEdge(page, sheet);
   } else if (isDetailSheet(sheet)) {
-    drawDetailSheet(page, document, sheet);
+    drawMadeContent(page, document, sheet);
     drawViewportEdge(page, sheet);
   } else if (isFrontSheet(sheet)) {
     // The cover, Legend and Drawing List draw themselves from the job; the
@@ -402,11 +428,11 @@ function renderSheetPage(document: PrintDocument, sheet: Sheet, pdfSource: PdfUn
     drawViewportEdge(page, sheet);
     drawNotesFrame(page, sheet, false, notesWords(document));
   } else if (isRiserSheet(sheet)) {
-    drawRiserSheet(page, { ...document, typicals: document.typicals ?? [], cableTypes: document.cableTypes ?? [] }, sheet);
+    drawMadeContent(page, document, sheet);
     drawShapes(page, sheet);
     drawViewportEdge(page, sheet);
   } else if (isSetScheduleSheet(sheet)) {
-    drawSetScheduleSheet(page, { ...document, typicals: document.typicals ?? [], cableTypes: document.cableTypes ?? [] } as unknown as SetScheduleHost, sheet);
+    drawMadeContent(page, document, sheet);
     drawShapes(page, sheet);
     drawViewportEdge(page, sheet);
   } else {
