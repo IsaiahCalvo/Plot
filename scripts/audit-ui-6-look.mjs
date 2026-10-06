@@ -76,7 +76,7 @@ try {
   await pickView("Split left and right");
   const split = await page.evaluate(() => {
     const pane = document.querySelector('[data-split-pane="0"]')?.getBoundingClientRect();
-    const dock = document.querySelector(".dock, [data-dock]")?.getBoundingClientRect();
+    const dock = document.querySelector("[data-dock]")?.getBoundingClientRect();
     const rail = document.querySelector("[data-sheet-tab-rail]")?.getBoundingClientRect();
     const papers = [...document.querySelectorAll("[data-split-pane]")].map((el) => Math.round(el.getBoundingClientRect().top));
     return { pane: pane && Math.round(pane.right), dock: dock && [Math.round(dock.left), Math.round(dock.right)], rail: rail && Math.round(rail.right), papers };
@@ -109,6 +109,54 @@ try {
     check(near.every((g) => g.toAbove > g.toOwn), `${arrange}: every name sits nearer its own page`);
   }
   await pickView("One view");
+  await wait(800);
+
+  // 4. The Pending RFIs: a long RFI grows its field, Enter adds it, and A03 prints it on one line.
+  await openSheetTab(page, "A3");
+  await page.keyboard.press("Escape");
+  await wait(600);
+  const long = "Confirm the ceiling height over the Gym doors before we hang the card readers and the door contacts";
+  await page.locator('[data-pp-edit="front-rfi-gc"][data-rfi-new]').fill("112");
+  await page.locator('[data-pp-edit="front-rfi-se"][data-rfi-new]').fill("7");
+  const words = page.locator('[data-pp-edit="front-rfi-description"][data-rfi-new]');
+  const before = (await words.boundingBox())?.height ?? 0;
+  await words.click();
+  await page.keyboard.type(long);
+  await wait(200);
+  const grown = await words.boundingBox();
+  check(Boolean(grown && grown.height > before + 8 && grown.width > 200), `the words field grows as you type (${Math.round(before)} -> ${Math.round(grown?.height ?? 0)} px tall, ${Math.round(grown?.width ?? 0)} px wide)`);
+  const rfiBox = page.locator("[data-pp-sect='front-rfi']");
+  await rfiBox.scrollIntoViewIfNeeded();
+  await shot("d06-rfi-growing", { clip: await rfiBox.boundingBox() });
+  await page.keyboard.press("Enter");
+  await wait(1000);
+  const saved = await page.locator('[data-pp-edit="front-rfi-description"]:not([data-rfi-new])').count();
+  check(saved === 1, "Enter adds the RFI");
+  const printed = await page.evaluate((w) => [...document.querySelectorAll("[data-desk] text")].some((t) => t.textContent?.includes(w.slice(0, 30))), long);
+  check(printed, "A03's Pending RFI Log prints it");
+  await page.keyboard.press("Control+z");
+  await wait(600);
+
+  // 5. The edit-mode tab on the dock: double-click B01's plan.
+  await openSheetTab(page, "B1");
+  await wait(800);
+  const frame = await page.locator("[data-desk] .viewport-edge").first().boundingBox().catch(() => null);
+  if (frame) {
+    await page.mouse.dblclick(frame.x + frame.width * 0.15, frame.y + frame.height * 0.85);
+    await wait(900);
+    const bar = await page.evaluate(() => {
+      const el = document.querySelector(".edit-crumbs");
+      const dock = document.querySelector("[data-dock]");
+      const b = el?.getBoundingClientRect();
+      const d = dock?.getBoundingClientRect();
+      return b && d ? { text: el.textContent?.replace(/\s+/g, " ").trim(), h: Math.round(b.height), sitsOnDock: Math.abs(b.bottom - d.top) <= 2 } : null;
+    });
+    console.log("edit bar:", JSON.stringify(bar));
+    check(Boolean(bar?.sitsOnDock), "the edit-mode tab sits on the dock's top edge");
+    await shot("d07-edit-mode-tab", { clip: { x: 200, y: 700, width: 900, height: 200 } });
+    await page.keyboard.press("Escape");
+    await wait(500);
+  } else check(false, "found B01's viewport frame");
 } catch (error) {
   if (String(error?.message) !== "phone") {
     console.log("FAIL", error?.message ?? error);
