@@ -6,6 +6,7 @@ import { SET_SCHEDULE_INFO, SET_SCHEDULE_KINDS, isSetScheduleKind } from "./set-
 import { setScheduleRowCount, setSchedulesInSet, setSchedulesOnSheets, withSetScheduleSheets } from "./set-schedules/sheets.ts";
 import { applyRenumber } from "./sheet-actions.ts";
 import type { Sheet } from "./sheet.ts";
+import { customIdOf, customSpec, customTableOf, isCustomKind } from "./tables/custom.ts";
 
 /**
  * The steps that place a schedule (slice 12): put it in the set or take it
@@ -23,6 +24,7 @@ export const PRINTED_SCHEDULES: readonly string[] = [...SET_SCHEDULE_KINDS, "pat
 
 export function printedTitle(kind: string): string {
   if (kind === "patching") return PATCHING_TITLE;
+  if (isCustomKind(kind)) return customSpec(kind).title;
   return isSetScheduleKind(kind) ? SET_SCHEDULE_INFO[kind].title : kind;
 }
 
@@ -43,6 +45,7 @@ function patchingSections(document: PlotDocument, on: boolean): PlotDocument["se
  * take it off (its Sheets go; one with his notes stays as a plain Sheet).
  */
 export function scheduleInSetOn(document: PlotDocument, kind: string, on: boolean): PlotDocument {
+  if (isCustomKind(kind)) return customInSetOn(document, kind, on);
   if (kind !== "patching" && !isSetScheduleKind(kind)) throw new ScheduleActionError(`Plot has no printed schedule called "${kind}".`);
   const next: PlotDocument = { ...document, schedulesOff: withScheduleOff(document.schedulesOff, kind, !on) };
   if (kind === "patching") return { ...next, sections: patchingSections(next, on) };
@@ -54,7 +57,14 @@ export function scheduleInSetOn(document: PlotDocument, kind: string, on: boolea
 
 /** Save what a schedule prints (columns, order, sort); null puts Plot's back. Its Sheets lay out again. */
 export function tableViewOn(document: PlotDocument, kind: string, view: TableView | null): PlotDocument {
-  if (kind === "patching") throw new ScheduleActionError("The Patching Schedule prints Schneider's columns, in Plot's order.");
+  if (kind === "patching") throw new ScheduleActionError("The Patching Schedule prints every column, in Plot's order, for the installer to fill in.");
+  if (isCustomKind(kind)) {
+    if (!customTableOf(document, customIdOf(kind))) throw new ScheduleActionError("That table is gone. It may have been deleted with its Sheet.");
+    const tableViews = withTableView(document.tableViews, kind, view);
+    const { tableViews: _old, ...rest } = document;
+    // Its later pages follow in the same step (tables/custom-pages.ts).
+    return { ...rest, ...(tableViews ? { tableViews } : {}) };
+  }
   if (!isSetScheduleKind(kind)) throw new ScheduleActionError(`Plot has no printed schedule called "${kind}".`);
   const tableViews = withTableView(document.tableViews, kind, view);
   const { tableViews: _old, ...rest } = document;
@@ -120,7 +130,21 @@ export function openSchedules(document: PlotDocument, raw: Record<string, unknow
   return renumberOldPatching({ ...withViews, schedulesOff });
 }
 
+/**
+ * A custom table goes off the set as its Sheet does (slice 19's draft): its
+ * Sheets stay in the job, out of the Drawing List and Issue; its later pages follow.
+ */
+function customInSetOn(document: PlotDocument, kind: string, on: boolean): PlotDocument {
+  const owner = customTableOf(document, customIdOf(kind));
+  if (!owner) throw new ScheduleActionError("That table is gone. It may have been deleted with its Sheet.");
+  if ((owner.sheet.inSet !== false) === on) return document;
+  const { inSet: _was, ...rest } = owner.sheet;
+  const sheet: Sheet = on ? rest : { ...rest, inSet: false };
+  return { ...document, sections: document.sections.map((section) => (section.sheets.includes(owner.sheet) ? { ...section, sheets: section.sheets.map((item) => (item === owner.sheet ? sheet : item)) } : section)) };
+}
+
 /** True when this printed schedule is in the set: not taken off. It prints once it has a row. */
 export function scheduleInSet(document: PlotDocument, kind: string): boolean {
+  if (isCustomKind(kind)) return customTableOf(document, customIdOf(kind))?.sheet.inSet !== false;
   return (kind === "patching" || isSetScheduleKind(kind)) && !isScheduleOff(document, kind);
 }

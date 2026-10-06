@@ -69,6 +69,8 @@ const ALL = [
   "setOverride",
   // In the set (slice 19): a draft stays in the job, out of the issued set.
   "setSheetInSet",
+  // Custom tables (slice 17): plot table add|columns|rows|import.
+  "addCustomTable", "editCustomTable",
   // Lock, Update, Detach (slice 13): the page card and plot page lock|update|detach.
   "lockPages", "updatePages", "detachPage",
 ] as const satisfies readonly PlotAction["type"][];

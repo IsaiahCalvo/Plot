@@ -424,3 +424,13 @@ UX architecture slice 13 (2026-10-06). Design: `docs/ui/ux-architecture/page-sta
 - 2026-10-06 (made by Claude, Isaiah may overrule): A lock keeps a copy of the job (without plan images) in the PLT, shared by every page locked in one step: about 150 KB on the Sample School. Update drops the copy once no page uses it.
 - 2026-10-06 (made by Claude, Isaiah may overrule): Detach turns only riser pages into Shapes for now. Their words become Text boxes at the riser's sizes, which the desk and the PDF set in bold. Wall, panel, schedule and detail pages draw straight to SVG with no Shape form, so they offer Lock but not Detach.
 - 2026-10-06 (made by Claude, Isaiah may overrule): A locked page whose source is gone (its closet deleted) stays as a plain Sheet only when it holds your work, as any page Plot draws does. A dragged riser label on a locked page still saves, and shows once you update.
+
+### UI audit 7
+
+`docs/ui/audit-ui/ROUND-7.md`. Tests: `test/audit-ui-7.test.ts`; look: `scripts/audit-ui-7-look.mjs` on the built site.
+
+- 2026-10-06 (made by Claude, Isaiah may overrule): On a page Plot draws, the selection bar sits at the nearest spot above or under the pick that covers no page words, page tabs or dock, lined up with the pick's middle, left or right edge. With no clear spot it covers the fewest words. On the plan and in the grids it keeps its old place.
+- 2026-10-06 (made by Claude, Isaiah may overrule): A Solid wall's faces print #8C8C8C, a step darker than its #BABABA fill, at the wall weight, so it keeps an edge as on the desk. Hatch and None keep #BABABA edges, and Devices stay the darkest ink.
+- 2026-10-06 (made by Claude, Isaiah may overrule): A detail subtitle too long for one line breaks after the comma nearest its middle when both halves fit, so a part's name never splits ("REX" over "Motion Sensor").
+- 2026-10-06 (made by Claude, Isaiah may overrule): The Patching Schedule's Print panel says "The Patching Schedule prints every column, for the installer to fill in." Its columns are EDC's (spec story 100), not Schneider's.
+- 2026-10-06 (made by Claude, Isaiah may overrule): The Drawing List card's Sheets line reads "23 Sheets, 1 draft", without "left out", so it fits.

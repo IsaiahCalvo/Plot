@@ -19,7 +19,7 @@ function esc(value: string): string {
 
 const r = (value: number): string => String(Math.round(value * 1000) / 1000);
 
-function itemSvg(item: ScheduleItem): string {
+export function itemSvg(item: ScheduleItem): string {
   switch (item.kind) {
     case "fill":
       return `<rect class="ss-fill" x="${r(item.x)}" y="${r(item.y)}" width="${r(item.w)}" height="${r(item.h)}" fill="${item.color}"/>`;

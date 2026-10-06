@@ -6,6 +6,8 @@ import { isReadOnlyScheduleKind, type ReadOnlyScheduleKind } from "../document/s
 import { tableData, tableSpec, type TableId } from "../document/tables/index.ts";
 import { planTableImport, TableClashError, tableImportLabel, tableImportSummary, type TableCellEdit, type TableClash, type TableClashResolution } from "../document/tables/excel.ts";
 import { readXlsxSheet } from "../document/xlsx.ts";
+import { customIdOf, customTableOf, isCustomKind } from "../document/tables/custom.ts";
+import { planCustomImport } from "../document/tables/custom-excel.ts";
 import { actionsForEdits, gridViewOf, type GridColumnKey, type GridEdit } from "./schedule-grid-map.ts";
 
 /**
@@ -52,6 +54,7 @@ export function importTableRows(input: {
   resolutions?: readonly TableClashResolution[];
   history: PlotHistory;
 }): TableImportOutcome {
+  if (isCustomKind(input.id)) return importCustomRows(input);
   const shown = withAutoLocations(input.document, autoRoomsFor(input.document, input.planRooms));
   const copy = input.document.scheduleCopies.tables?.[input.id];
   let plan;
@@ -78,4 +81,27 @@ export function importTableRows(input: {
 export function tableImportSteps(document: PlotDocument, id: TableId, edits: readonly TableCellEdit[], rooms?: Readonly<Record<string, string>>): PlotAction[] {
   const actions = tableEditActions(document, id, edits);
   return [...actions, { type: "exportSchedule", kind: id, ...(rooms ? { rooms } : {}) } as PlotAction];
+}
+
+/**
+ * Import into a custom table (slice 17): rows by number, new rows and columns
+ * come in, a cell changed on both sides asks. One undo step, and the file
+ * becomes the base the next import compares against.
+ */
+function importCustomRows(input: Parameters<typeof importTableRows>[0]): TableImportOutcome {
+  const found = customTableOf(input.document, customIdOf(input.id));
+  if (!found) throw new Error("That table is gone. It may have been deleted with its Sheet.");
+  const copy = input.document.scheduleCopies.tables?.[input.id];
+  let plan;
+  try {
+    plan = planCustomImport({ table: found.table, rows: input.rows, ...(copy ? { copy } : {}), ...(input.resolutions ? { resolutions: input.resolutions } : {}) });
+  } catch (error) {
+    if (!(error instanceof TableClashError)) throw error;
+    const kept = error.clashes.map((clash) => ({ tag: clash.tag, field: clash.field, choice: "keep-mine" as const }));
+    const others = planCustomImport({ table: found.table, rows: input.rows, ...(copy ? { copy } : {}), resolutions: kept }).report.changed.length;
+    return { kind: "clash", clashes: error.clashes, others };
+  }
+  const actions: PlotAction[] = [...(plan.action ? [plan.action] : []), { type: "exportSchedule", kind: input.id } as PlotAction];
+  const document = applyBatchWithHistory({ history: input.history, document: input.document, actions, label: plan.action?.what ?? `Import into ${found.table.title}`, policy: plan.action ? "normal" : "skip" });
+  return { kind: "done", document, message: `Imported from Excel. ${tableImportSummary(plan.report, "row")}`, missed: false };
 }

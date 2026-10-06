@@ -10,6 +10,7 @@ import { CLOSET_COMMANDS } from "./commands-closet.ts";
 import { RISER_COMMANDS } from "./commands-riser.ts";
 import { PATHWAY_COMMANDS } from "./commands-pathway.ts";
 import { SCHEDULE_COMMANDS } from "./commands-schedule.ts";
+import { TABLE_COMMANDS } from "./commands-table.ts";
 import { FRONT_COMMANDS } from "./commands-front.ts";
 import { PANEL_COMMANDS } from "./commands-panel.ts";
 import { PANEL_HAND_COMMANDS } from "./commands-panel-hand.ts";
@@ -46,6 +47,7 @@ export const COMMANDS: readonly Command[] = [
   ...RISER_COMMANDS,
   ...PATHWAY_COMMANDS,
   ...SCHEDULE_COMMANDS,
+  ...TABLE_COMMANDS,
   ...PATCHING_COMMANDS,
   ...FRONT_COMMANDS,
   ...PANEL_COMMANDS,

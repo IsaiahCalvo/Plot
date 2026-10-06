@@ -6,6 +6,7 @@ import { SET_SCHEDULE_INFO, setScheduleOf, type SetScheduleKind } from "../docum
 import { setScheduleKindOfSheet } from "../document/set-schedules/sheets.ts";
 import { tableSpec, TABLE_SPECS } from "../document/tables/index.ts";
 import { allSheets, drawingNumber } from "../document/sheet.ts";
+import { customIdOf, customTableOf, isCustomKind } from "../document/tables/custom.ts";
 
 /**
  * The schedule card's one Print control (slice 12): where the schedule
@@ -27,6 +28,10 @@ export function printTargetOf(kind: OpenScheduleKind): string | null {
 
 /** The Sheets a printed schedule is on now, by drawing number. */
 export function printedSheetIds(document: PlotDocument, target: string): string[] {
+  if (isCustomKind(target)) {
+    const id = customIdOf(target);
+    return allSheets(document).filter((sheet) => sheet.customTable?.id === id || sheet.customPage?.table === id).map((sheet) => sheet.id);
+  }
   return allSheets(document)
     .filter((sheet) => (target === "patching" ? isPatchingSheet(sheet) : setScheduleKindOfSheet(sheet) === target))
     .map((sheet) => sheet.id);
@@ -41,12 +46,15 @@ function listWords(ids: readonly string[]): string {
 /** Remembered across repaints, so ticking a column keeps the panel open. */
 let openFor: string | null = null;
 
-function columnsHtml(document: PlotDocument, target: SetScheduleKind): string {
-  const columns = setScheduleOf(document, target).columns;
+function columnsHtml(document: PlotDocument, target: string): string {
+  // A custom table has no key column: any column may stay off paper, so long as one prints.
+  const custom = isCustomKind(target) ? customTableOf(document, customIdOf(target))?.table : undefined;
+  const columns: readonly { key: string; header: string }[] = custom ? custom.columns : setScheduleOf(document, target as SetScheduleKind).columns;
+  if (columns.length === 0) return "";
   const view = document.tableViews?.[target];
   const id = target === "camera" ? "camera" : target;
   const matchBy = (TABLE_SPECS.find((spec) => spec.id === id)?.matchBy ?? "").toLowerCase();
-  const keyCol = (columns.find((column) => column.header.toLowerCase() === matchBy) ?? columns[0])!.key;
+  const keyCol = custom ? "" : (columns.find((column) => column.header.toLowerCase() === matchBy) ?? columns[0])!.key;
   const header = (key: string): string => columns.find((column) => column.key === key)?.header ?? key;
   const rows = printColumnsOf(columns.map((column) => column.key), view)
     .map((item, index) => {
@@ -68,7 +76,15 @@ function columnsHtml(document: PlotDocument, target: SetScheduleKind): string {
 export function schedulePrintHtml(document: PlotDocument, kind: OpenScheduleKind): string {
   const target = printTargetOf(kind);
   let body: string;
-  if (kind === "cableTypes") {
+  if (isCustomKind(kind)) {
+    const ids = printedSheetIds(document, kind);
+    const on = scheduleInSet(document, kind);
+    const where = ids.length === 0 ? "Its Sheet is gone." : on ? `Prints on ${listWords(ids)}. A long table runs on to the next Sheet.` : `Off the set: ${listWords(ids)} stay as drafts. Put it in to print it.`;
+    body = `<p class="sc-print-where" data-print-where>${esc(where)}</p>
+      ${ids.length > 0 ? `<button type="button" class="sc-menu-item" data-put-schedule-sheets>Go to ${esc(drawingNumber(ids[0]!))}</button>` : ""}
+      <button type="button" class="sc-menu-item" data-print-set="${on ? "off" : "on"}">${on ? "Take off the set" : "Put in the set"}</button>
+      ${columnsHtml(document, kind)}`;
+  } else if (kind === "cableTypes") {
     body = `<p class="sc-print-where">Plot always prints the Cable Types the set uses on the Legend.</p>
       <button type="button" class="sc-menu-item" data-put-schedule-sheets>Go to the Legend</button>`;
   } else if (!target) {
@@ -89,7 +105,7 @@ export function schedulePrintHtml(document: PlotDocument, kind: OpenScheduleKind
     body = `<p class="sc-print-where" data-print-where>${esc(where)}</p>
       ${ids.length > 0 ? `<button type="button" class="sc-menu-item" data-put-schedule-sheets>Go to ${esc(drawingNumber(ids[0]!))}</button>` : ""}
       <button type="button" class="sc-menu-item" data-print-set="${on ? "off" : "on"}">${on ? "Take off the set" : "Put in the set"}</button>
-      ${target === "patching" ? `<p class="sc-print-note">The Patching Schedule prints Schneider's columns.</p>` : on ? columnsHtml(document, target as SetScheduleKind) : ""}`;
+      ${target === "patching" ? `<p class="sc-print-note">The Patching Schedule prints every column, for the installer to fill in.</p>` : on ? columnsHtml(document, target as SetScheduleKind) : ""}`;
   }
   const open = openFor === kind ? " open" : "";
   return `<details class="sc-print" data-sc-print="${esc(kind)}"${open}>

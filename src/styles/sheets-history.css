@@ -239,6 +239,18 @@ body.is-sheet-dragging * {
   padding-bottom: var(--sp-2);
 }
 
+/* "A table you make yourself": one line on what happens next (slice 17). */
+.sheet-add-hint {
+  margin: 0;
+  padding: 0 var(--sp-2);
+  color: var(--ink-2, var(--ink));
+  font: var(--weight-regular) var(--text-sm) / var(--lh-sm) var(--font-ui);
+}
+
+.sheet-add-hint[hidden] {
+  display: none;
+}
+
 .sheet-add-error {
   margin: 0;
   padding: 0 var(--sp-2);
@@ -540,6 +552,8 @@ body.is-row-drag .sl-drop-hint {
 .ce-wrap {
   max-height: 300px;
   overflow: auto;
+  /* Room under the last row for the sideways scroll bar, so it never sits on UPS-1's buttons (UI audit 7). */
+  padding-bottom: var(--scroll-rail);
   margin: 0 var(--sp-2);
   border: 1px solid var(--hairline);
   border-radius: 4px;

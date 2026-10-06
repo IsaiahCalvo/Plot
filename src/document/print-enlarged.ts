@@ -3,7 +3,9 @@ import type { EnlargedPlan } from "./enlarged-plans.ts";
 import { isLayerHidden, setLayerStateOn } from "./layers.ts";
 import { ARCH_D_HEIGHT_PT, n, PT_PER_IN, type PdfPageBuilder } from "./pdf-write.ts";
 import { drawDevices } from "./print-devices.ts";
-import { roundedBoxPath } from "./print-shapes.ts";
+import { clipToViewport, roundedBoxPath } from "./print-shapes.ts";
+import { drawGeneratedColumn } from "./print-typical-gen.ts";
+import { primsColumn, sheetCalloutPrims, titleBubblePrims, titleBubbleSpot } from "./view-callout.ts";
 import { viewportBoxInches, type Sheet } from "./sheet.ts";
 import {
   planToPaper,
@@ -86,8 +88,21 @@ export function viewportCm(sheet: Sheet, vp: PlotViewport): string {
   return `${n(c)} ${n(-s)} ${n(s)} ${n(c)} ${n(e)} ${n(f)} cm`;
 }
 
-function drawTitle(page: PdfPageBuilder, vp: PlotViewport, paper: "half" | "arch-d"): void {
-  const x = vp.frame.xIn;
+/** The frame's edge as a path: the rounded box, or the view's own shape with square corners. */
+function framePath(page: PdfPageBuilder, vp: PlotViewport, mode: "W n" | "s" | "f"): void {
+  if (vp.clip.kind === "polygon") {
+    const [first, ...rest] = vp.clip.points;
+    page.pathIn(first!, [...rest.map((to) => ({ kind: "L" as const, to })), { kind: "L" as const, to: first! }], mode === "W n" ? "W n" : mode);
+    return;
+  }
+  roundedBoxPath(page, { x: vp.frame.xIn, y: vp.frame.yIn, w: vp.frame.widthIn, h: vp.frame.heightIn }, ENLARGED_RADIUS_IN, mode);
+}
+
+function drawTitle(page: PdfPageBuilder, sheet: Sheet, vp: PlotViewport, paper: "half" | "arch-d"): void {
+  // A called-out view wears the callout's bubble left of its title (view-callout.ts).
+  const bubble = titleBubblePrims(sheet, vp);
+  if (bubble.length) drawGeneratedColumn(page, primsColumn(bubble, sheet.template.paper.widthIn, sheet.template.paper.heightIn), { x: 0, y: 0 });
+  const x = vp.frame.xIn + (bubble.length ? titleBubbleSpot(vp).shiftIn : 0);
   const y = vp.frame.yIn + vp.frame.heightIn;
   page.textIn({ xIn: x, yIn: y + VIEW_TITLE_GAP_IN, text: viewportTitle(vp), sizePt: VIEW_TITLE_PT, font: "F2", color: "#111111" });
   page.textIn({ xIn: x, yIn: y + VIEW_SCALE_GAP_IN, text: viewportScaleLabel(vp, paper), sizePt: VIEW_SCALE_PT, font: "F1", color: "#111111" });
@@ -100,11 +115,20 @@ function drawTitle(page: PdfPageBuilder, vp: PlotViewport, paper: "half" | "arch
  * scale under it, Schneider style.
  */
 export function drawEnlargedPlans(page: PdfPageBuilder, document: DeviceDocument, sheet: Sheet, drawPlan: DrawPlanContent | null): void {
+  // The callouts belong to the main plan: inside its clip, under the views.
+  const callouts = sheetCalloutPrims(sheet);
+  if (callouts.length) {
+    const box = viewportBoxInches(sheet);
+    page.save();
+    clipToViewport(page, sheet);
+    drawGeneratedColumn(page, primsColumn(callouts, box.w, box.h), box);
+    page.restore();
+  }
   for (const vp of sheetViewports(sheet).slice(1)) {
     const frame = { x: vp.frame.xIn, y: vp.frame.yIn, w: vp.frame.widthIn, h: vp.frame.heightIn };
     const seen = sheetSeenBy(sheet, vp);
     page.save();
-    roundedBoxPath(page, frame, ENLARGED_RADIUS_IN, "W n");
+    framePath(page, vp, "W n");
     page.fillRgb("#ffffff").rectIn(frame.x, frame.y, frame.w, frame.h, "f");
     if (drawPlan) {
       page.save();
@@ -125,8 +149,8 @@ export function drawEnlargedPlans(page: PdfPageBuilder, document: DeviceDocument
     page.restore();
     page.save();
     page.strokeRgb("#111111").lineWidthIn(EDGE_IN).dashIn([]);
-    roundedBoxPath(page, frame, ENLARGED_RADIUS_IN, "s");
+    framePath(page, vp, "s");
     page.restore();
-    drawTitle(page, vp, (document as { readonly printPaper?: string }).printPaper === "ansiB" ? "half" : "arch-d");
+    drawTitle(page, sheet, vp, (document as { readonly printPaper?: string }).printPaper === "ansiB" ? "half" : "arch-d");
   }
 }

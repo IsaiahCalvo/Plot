@@ -15,6 +15,9 @@ import { tableData, tableSpec, widthOf, type ColumnSpec, type TableData } from "
 import { CAMERA_COLUMNS } from "../document/tables/camera.ts";
 import { DOOR_COLUMNS } from "../document/tables/door.ts";
 import { PATCHING_COLUMNS } from "../document/tables/patching.ts";
+import { customIdOf, customRowIndex, customRowKey, customTableOf, isCustomKind, type CustomTable } from "../document/tables/custom.ts";
+import { planCustomPaste } from "../document/tables/custom-excel.ts";
+import type { CustomTableAction } from "../document/tables/custom-actions.ts";
 
 /**
  * The pure half of the Schedule grid: which columns a Schedule has, what the
@@ -76,6 +79,10 @@ export type GridView = {
   readonly locked?: ReadonlySet<string>;
   /** The Device a row finds on the plan, when the row's id is not one (an enclosure, a board). */
   readonly picks?: ReadonlyMap<string, string>;
+  /** A custom table: each grid column's own key in the table ("c2"), by grid column. */
+  readonly customKeys?: readonly string[];
+  /** And the table itself, for a paste that adds rows or names the columns. */
+  readonly customTable?: CustomTable;
 };
 
 /** A table spec's column as the grid draws it. */
@@ -150,6 +157,7 @@ export function deviceOfGridRow(id: string | null | undefined): string | null {
 export function gridViewOf(shown: PlotDocument, kind: OpenScheduleKind): GridView {
   // Blank Locations show the plan's room, read on the fly (derived-rooms.ts).
   const document = withDerivedLocations(shown);
+  if (isCustomKind(kind)) return customGridOf(document, kind);
   if (isReadOnlyScheduleKind(kind)) {
     return { kind, ...setGridOf(document, kind) };
   }
@@ -175,6 +183,28 @@ export function gridViewOf(shown: PlotDocument, kind: OpenScheduleKind): GridVie
   };
 }
 
+/**
+ * A custom table in the grid (slice 17): every cell white, and one blank row
+ * at the foot, so typing there adds a row, as Excel's next empty row does.
+ */
+function customGridOf(document: PlotDocument, kind: OpenScheduleKind): GridView {
+  const data = tableData(document, kind);
+  const grid = gridOfTable(data);
+  const blank = customRowKey(data.rows.length);
+  const found = customTableOf(document, customIdOf(kind));
+  const targets = new Map(grid.targets);
+  targets.set(blank, { deviceId: blank, deviceIds: [] });
+  return {
+    kind,
+    ...grid,
+    ids: [...grid.ids, blank],
+    cells: [...grid.cells, grid.columns.map(() => "")],
+    targets,
+    customKeys: data.columns.map((column) => column.key),
+    ...(found ? { customTable: found.table } : {}),
+  };
+}
+
 /** One typed cell, fill or clear, named by Device and column. */
 export type GridEdit = {
   readonly deviceId: string;
@@ -188,7 +218,8 @@ export type GridEditAction =
   | { readonly type: "editPatchingField"; readonly deviceId: string; readonly field: PatchingField; readonly value: string }
   | { readonly type: "setDeviceLinkText"; readonly deviceId: string; readonly field: "cable" | "typical"; readonly text: string }
   | { readonly type: "setRunLabel"; readonly runId: string; readonly label: string }
-  | { readonly type: "editCableType"; readonly cableTypeId: string; readonly patch: Partial<Record<"code" | "description" | "application" | "installation" | "maker" | "partNumber", string>> };
+  | { readonly type: "editCableType"; readonly cableTypeId: string; readonly patch: Partial<Record<"code" | "description" | "application" | "installation" | "maker" | "partNumber", string>> }
+  | Extract<CustomTableAction, { type: "editCustomTable" }>;
 
 /**
  * A typed cell in a schedule read off the model, as the Plot action it
@@ -224,7 +255,13 @@ function setActionForEdit(view: GridView, edit: GridEdit): GridEditAction | null
       return target.runId ? { type: "setRunLabel", runId: target.runId, label: value } : null;
     case "cableType":
       return { type: "editCableType", cableTypeId: target.deviceId, patch: { [how.field]: value } };
+    case "custom": {
+      const row = customRowIndex(edit.deviceId);
+      const col = view.customKeys?.[at];
+      return row === null || !col ? null : { type: "editCustomTable", table: customIdOf(view.kind), cells: [{ row, col, value: edit.value.trim() }], what: `Edit a cell in ${view.customTable?.title ?? "your table"}` };
+    }
   }
+  return null;
 }
 
 export function actionForEdit(kind: OpenScheduleKind, edit: GridEdit): GridEditAction | null {
@@ -253,6 +290,7 @@ export function actionForEdit(kind: OpenScheduleKind, edit: GridEdit): GridEditA
 
 function actionValue(action: GridEditAction): string {
   if (action.type === "editCableType") return Object.values(action.patch)[0] ?? "";
+  if (action.type === "editCustomTable") return action.cells?.[0]?.value ?? "";
   return action.type === "setDeviceLinkText" ? action.text : action.type === "setRunLabel" ? action.label : action.value;
 }
 
@@ -273,7 +311,17 @@ export function actionsForEdits(view: GridView, edits: readonly GridEdit[]): Gri
       actions.push(...list);
     }
   }
-  return actions;
+  return mergeCustomCells(actions);
+}
+
+/** A custom table's typed cells as one action, so a fill of 40 cells is one quick step. */
+export function mergeCustomCells(actions: readonly GridEditAction[]): GridEditAction[] {
+  const custom = actions.filter((action): action is Extract<GridEditAction, { type: "editCustomTable" }> => action.type === "editCustomTable");
+  if (custom.length < 2) return [...actions];
+  const first = custom[0]!;
+  const cells = custom.flatMap((action) => action.cells ?? []);
+  const merged = { ...first, cells, ...(first.what ? { what: first.what.replace(/^Edit a cell/, `Edit ${cells.length} cells`) } : {}) };
+  return [...actions.filter((action) => action.type !== "editCustomTable" || action === first).map((action) => (action === first ? merged : action))];
 }
 
 /**
@@ -300,6 +348,9 @@ export type GridPastePlan = {
   readonly kept?: number;
   /** A table read off the model: a block with its key header, for Import by key. */
   readonly tableRows?: readonly (readonly string[])[];
+  /** A custom table: the paste as one step of its own, and what to say after it. */
+  readonly actions?: readonly GridEditAction[];
+  readonly said?: string;
 };
 
 /**
@@ -355,6 +406,10 @@ export function planGridPaste(input: {
   anchor: { readonly row: number; readonly col: number };
 }): GridPastePlan {
   const { view } = input;
+  if (isCustomKind(view.kind)) {
+    const pasted = view.customTable ? planCustomPaste(view.customTable, input.text, input.anchor) : { action: null, said: "That table is gone." };
+    return { header: false, renames: [], edits: [], scheduleRows: [], patchingRows: [], skipped: 0, actions: pasted.action ? [pasted.action] : [], said: pasted.said };
+  }
   const block = splitClipboardBlock(input.text);
   // A schedule read off the model takes a pasted block cell for cell over its
   // own rows, in the columns that take typing; it never makes a row.
