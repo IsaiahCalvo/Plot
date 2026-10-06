@@ -15,7 +15,7 @@ function pickedDeviceIds(pick: readonly PickItem[] = currentItems()): string[] {
 }
 
 /** One row per floor plan Sheet; the open one is off. Empty when nothing movable is picked. */
-export function moveToSheetRows(pick: readonly PickItem[] = currentItems()): Row[] {
+export function moveToSheetRows(pick: readonly PickItem[] = currentItems(), fromSheetId?: string): Row[] {
   const d = editDesk();
   const ids = pickedDeviceIds(pick);
   if (!d || ids.length === 0) return [];
@@ -24,7 +24,7 @@ export function moveToSheetRows(pick: readonly PickItem[] = currentItems()): Row
     .map((sheet) => {
       const number = drawingNumber(sheet.id);
       const title = sheet.name && sheet.name !== number ? ` · ${sheet.name}` : "";
-      const here = sheet.id === d.sheet.id;
+      const here = sheet.id === (fromSheetId ?? d.sheet.id);
       return {
         kind: "item" as const,
         id: `to-sheet:${sheet.id}`,

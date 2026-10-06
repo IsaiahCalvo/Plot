@@ -23,6 +23,17 @@ export type SelectionBarFacts = {
   readonly hasClosets: boolean;
   /** Read-only job: the bar names the pick but offers no changes. */
   readonly readOnly?: boolean;
+  /**
+   * The pick is on the open plan Sheet. False for a pick from a page Plot
+   * draws or from a table (slice 16): Duplicate stays on the plan, where the
+   * copies land in view.
+   */
+  readonly onPlan?: boolean;
+  /**
+   * A riser group runs over two plan Sheets but a pick is on one: how many of
+   * its Devices are left out, and on which Sheets ("B02").
+   */
+  readonly elsewhere?: { readonly count: number; readonly sheets: string };
 };
 
 export type SelectionBarAction = "move-sheet" | "duplicate" | "closet" | "typical" | "delete";
@@ -42,11 +53,23 @@ export function selectionBarButtons(facts: SelectionBarFacts): Button[] {
   if (facts.readOnly || facts.count === 0) return [];
   const out: Button[] = [];
   if (facts.devices > 0 && facts.canMoveSheet) out.push({ id: "move-sheet", label: "Move to Sheet", icon: "sheet", menu: true });
-  out.push({ id: "duplicate", label: "Duplicate", icon: "copy", key: keyText("duplicate") });
+  if (facts.onPlan !== false) out.push({ id: "duplicate", label: "Duplicate", icon: "copy", key: keyText("duplicate") });
   if (facts.devices > 0 && facts.hasClosets) out.push({ id: "closet", label: "Send to closet", icon: "network", menu: true });
   if (facts.devices > 0) out.push({ id: "typical", label: "Typical", icon: "typical", menu: true });
   out.push({ id: "delete", label: "Delete", icon: "trash", key: keyText("delete") });
   return out;
+}
+
+/** Why a Device verb is not on the bar, and what the pick left out, a sentence each; empty when nothing is missing. */
+export function missingVerbs(facts: SelectionBarFacts): string {
+  if (facts.readOnly || facts.devices === 0) return "";
+  const them = facts.devices === 1 ? "it" : "them";
+  const out: string[] = [];
+  if (!facts.canMoveSheet) out.push("Move to Sheet shows once the job has a second plan Sheet.");
+  if (facts.onPlan === false) out.push(`To duplicate, pick ${them} on the plan.`);
+  if (!facts.hasClosets) out.push("Send to closet shows once the job has a closet.");
+  if (facts.elsewhere && facts.elsewhere.count > 0) out.push(`${facts.elsewhere.count} more ${facts.elsewhere.count === 1 ? "is" : "are"} on ${facts.elsewhere.sheets}. Pick ${facts.elsewhere.count === 1 ? "it" : "them"} there.`);
+  return out.join(" ");
 }
 
 function esc(value: string): string {
@@ -58,6 +81,9 @@ export function selectionBarHtml(facts: SelectionBarFacts): string {
   const buttons = selectionBarButtons(facts)
     .map((b) => `<button type="button" class="dock-btn sel-bar-btn" data-sel-bar="${b.id}" ${b.menu ? `aria-haspopup="menu"` : ""} ${tipAttrs(b.menu ? `${b.label}…` : b.label, b.key ?? null)}>${icon(b.icon)}</button>`)
     .join("");
-  const words = `<span class="sel-bar-words"><span class="sel-bar-lead">Selecting</span> <span class="sel-bar-what" data-sel-bar-what>${esc(selectionWord(facts))}</span></span>`;
+  const why = missingVerbs(facts);
+  // A verb that is not on the bar says why on hover of the small info mark (writing rules: answer first).
+  const note = why ? `<span class="sel-bar-why" data-sel-bar-why data-tip="${esc(why)}" aria-label="${esc(why)}" role="note">${icon("info", 14)}</span>` : "";
+  const words = `<span class="sel-bar-words"><span class="sel-bar-lead">Selecting</span> <span class="sel-bar-what" data-sel-bar-what>${esc(selectionWord(facts))}</span></span>${note}`;
   return `${words}${buttons ? `<span class="sel-bar-rule" aria-hidden="true"></span>${buttons}` : ""}`;
 }

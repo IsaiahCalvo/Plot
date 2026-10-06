@@ -12,6 +12,7 @@ import { SPEC_FACT_WORDS, specGaps, type SpecFact } from "./spec-facts.ts";
 import { coverageGapsOn, coverageGapText, type CoverageGap } from "./range-checks.ts";
 import { strandedDoorParts, type DoorPartHost } from "./door-parts.ts";
 import { bubblesOn, type BubbleHost } from "./tag-bubble.ts";
+import { noteRefProblems, noteRefProblemWords, type NoteRefHost, type NoteRefProblem } from "./note-refs.ts";
 
 /**
  * Gaps in the set that Issue lists before the PDF goes out, beside the title
@@ -38,7 +39,9 @@ export type SetWarning =
   /** A wireless lock past every gateway's reach, or two aimed radios that can't see each other. Scaled plans only. */
   | { readonly kind: "coverage"; readonly sheetId: string; readonly number: string; readonly gap: CoverageGap }
   /** Tags past LONG_TAG_LETTERS on one Sheet: they print small and grow every bubble there (bughunt 5, finding 9). */
-  | { readonly kind: "longTag"; readonly sheetId: string; readonly number: string; readonly tags: readonly string[]; readonly bubbles: boolean };
+  | { readonly kind: "longTag"; readonly sheetId: string; readonly number: string; readonly tags: readonly string[]; readonly bubbles: boolean }
+  /** A note's live reference ({sheet:riser}) that finds no page: it prints plain words (note-refs.ts). */
+  | { readonly kind: "noteRef"; readonly problem: NoteRefProblem };
 
 type Host = PlotLike & { readonly devices: readonly Device[] } & Partial<Omit<FrontHost, keyof PlotLike | "devices">>;
 
@@ -103,6 +106,7 @@ export function setWarnings(host: Host): SetWarning[] {
   if (host.stencil && host.typicals && host.cableTypes) {
     for (const finding of systemChecks(host as unknown as SystemHost)) out.push({ kind: "system", finding });
   }
+  for (const problem of noteRefProblems(host as unknown as NoteRefHost)) out.push({ kind: "noteRef", problem });
   return out;
 }
 
@@ -148,6 +152,8 @@ export function setWarningText(warning: SetWarning): string {
         : `${one ? "It crowds" : "They crowd"} the plan on ${warning.number}.`;
       return `${what}: over ${LONG_TAG_LETTERS} letters. ${why} Use a short tag like C-1-01.`;
     }
+    case "noteRef":
+      return noteRefProblemWords(warning.problem);
     case "sameSpot":
       return `${warning.tags.length === 2 ? warning.tags.join(" and ") : listed(warning.tags)} sit on one spot on ${warning.number}. The plan shows them side by side. Move one if you meant two spots.`;
   }

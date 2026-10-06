@@ -8,6 +8,7 @@ import { createWheelRegimeLock, wheelIntent } from "../sheet/wheel.ts";
 import { camera, cameraApi, showStatus } from "./contracts.ts";
 import { registerCommand } from "./command-registry.ts";
 import { focusDeskForKeys } from "./tab-start.ts";
+import { handOffPress, pressRoute } from "./press-handoff.ts";
 import {
   WHOLE_SET_OFF,
   camForPagePlace,
@@ -43,6 +44,8 @@ export type WholeSetHost = {
   selectedDeviceId(): string | null;
   openSheet(sheetId: string): void;
   showDevice(deviceId: string): void;
+  /** A draw tool is armed or a Device is being placed: a press on a page draws there. */
+  armed?(): boolean;
 };
 
 const PHONE_MAX = 767;
@@ -634,6 +637,21 @@ function bindBoard(el: HTMLElement): void {
       return;
     }
     const id = pageEl!.dataset.wsPage!;
+    const page = pages.get(id);
+    const deviceId = event.button === 0 ? page?.deviceAt(event.clientX, event.clientY) ?? null : null;
+    const armed = event.button === 0 && (host?.armed?.() ?? false);
+    if (pressRoute({ button: event.button, current: id === knownSheet, armed, deviceId }) !== "own") {
+      // One press: the page becomes the desk and the press goes on there (a drag, a draw).
+      handOffPress({
+        press: event,
+        deviceId,
+        deviceCenter: deviceId ? page?.markCenter(deviceId) ?? null : null,
+        armed,
+        activate: () => activate(id, null),
+        click: (up) => activate(id, page?.deviceAt(up.clientX, up.clientY) ?? deviceId),
+      });
+      return;
+    }
     trackPress(event, (e) => activate(id, pages.get(id)?.deviceAt(e.clientX, e.clientY) ?? null));
   });
 }

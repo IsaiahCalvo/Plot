@@ -5,6 +5,8 @@
  * on first visit (or after `?reset`), and Issue also shows the PDF on screen
  * because the host may block downloads.
  */
+import { notesLibraryRoute, type NotesLibraryStore } from "../document/notes-library-api.ts";
+import { emptyNotesLibrary, NotesLibraryError, parseNotesLibrary } from "../document/notes-library.ts";
 import { parsePlot, type PlotDocument } from "../document/model.ts";
 import { renderIssuePdf, type PrintScope } from "../document/print.ts";
 import { inspectIssuePdf } from "../document/pdf-write.ts";
@@ -53,6 +55,27 @@ function readLibrary(): TypicalsLibrary {
     return emptyTypicalsLibrary();
   }
 }
+
+let NOTES_KEY = "plot.demo.notes-library.v1";
+
+/** The demo's notes library lives in this browser, as its Typicals library does. */
+const notesStore: NotesLibraryStore = {
+  read() {
+    try {
+      const raw = localStorage.getItem(NOTES_KEY);
+      return raw ? parseNotesLibrary(raw) : emptyNotesLibrary();
+    } catch {
+      return emptyNotesLibrary();
+    }
+  },
+  write(library) {
+    try {
+      localStorage.setItem(NOTES_KEY, JSON.stringify(library));
+    } catch {
+      throw new NotesLibraryError("This browser keeps no storage, so Plot can't save the notes library");
+    }
+  },
+};
 
 let TOOLS_KEY = "plot.demo.tool-settings.v1";
 
@@ -239,6 +262,8 @@ async function handle(url: string, init?: RequestInit): Promise<Response> {
     }
     return json(200, { settings });
   }
+  const notes = await notesLibraryRoute(method, url, () => body(init), notesStore);
+  if (notes) return json(notes.status, notes.body);
   if (method === "GET" && url === "/api/typicals-library") return json(200, { library: readLibrary() });
   if (method === "POST" && (url === "/api/typicals-library/save" || url === "/api/typicals-library/save-part")) {
     const b = await body(init);
@@ -370,7 +395,7 @@ function resetIfAsked(): void {
   if (!params.has("reset")) return;
   backups.clear();
   try {
-    for (const name of [STORE_KEY, REVS_KEY, BACKUPS_KEY, LIBRARY_KEY, TOOLS_KEY]) localStorage.removeItem(name);
+    for (const name of [STORE_KEY, REVS_KEY, BACKUPS_KEY, LIBRARY_KEY, NOTES_KEY, TOOLS_KEY]) localStorage.removeItem(name);
     sessionStorage.removeItem(SESSION_KEY);
   } catch {
     // Nothing kept, nothing to clear.
@@ -387,6 +412,7 @@ export function installDemoApi(next: DemoOptions): void {
     REVS_KEY = key("revisions.v1");
     BACKUPS_KEY = key("backups.v1");
     LIBRARY_KEY = key("typicals-library.v1");
+    NOTES_KEY = key("notes-library.v1");
     TOOLS_KEY = key("tool-settings.v1");
   }
   resetIfAsked();

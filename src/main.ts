@@ -82,6 +82,7 @@ import type { TableView } from "./document/schedule-placement.ts";
 import { printedKindOf } from "./sheet/schedule-sync.ts";
 import { serializeModelTableTsv, serializeModelTableXlsx, tableFileName, tableSpec } from "./document/tables/index.ts";
 import { frontSheetOf } from "./document/front-sheets.ts";
+import { installNotesLibraryPane } from "./sheet/notes-library-pane.ts";
 import {
   isPatchingSheet,
   parsePatchingTsv,
@@ -2931,6 +2932,34 @@ function showDevice(deviceId: string, zoom = false): void {
   }, moved ? 260 : 0);
 }
 
+/**
+ * Several table rows picked at once (slice 16): their Devices are picked on
+ * the plan Sheet of the first placed one, as one row's pick is, so the
+ * selection bar's verbs act on them all. A split view pane that shows that
+ * Sheet takes the pick and the desk stays put.
+ */
+function pickTableRows(deviceIds: readonly string[]): void {
+  if (!state.document) return;
+  const placed = deviceIds.flatMap((id) => {
+    const device = state.document?.devices.find((item) => item.id === id);
+    return device && device.placement.kind === "placed" ? [{ id, sheetId: device.placement.sheetId }] : [];
+  });
+  const first = placed[0];
+  if (!first) {
+    setStatus("Those rows are Unplaced. Drag them from the Unplaced well onto a Sheet.");
+    render();
+    return;
+  }
+  const on = placed.filter((item) => item.sheetId === first.sheetId).map((item) => item.id);
+  const left = deviceIds.length - on.length;
+  if (left > 0) setStatus(`Picked ${on.length} on ${drawingNumber(first.sheetId)}. The other ${left} are on another Sheet or Unplaced.`);
+  if (routeDevicePick(on)) return;
+  if (first.sheetId !== state.selectedSheetId) openSheet(first.sheetId);
+  state.document = applyTracked({ document: state.document, action: { type: "selectItems", sheetId: first.sheetId, items: on.map((id) => ({ kind: "device" as const, id })) } });
+  syncSelectedDevice();
+  render();
+}
+
 function goToFindHit(hit: FindHit): void {
   if (hit.kind === "device") {
     showDevice(hit.deviceId);
@@ -3045,6 +3074,7 @@ const scheduleGridHandlers: GridHandlers = {
   onRowPick: (_kind, deviceId) => {
     if (!routeDevicePick(deviceId)) showDevice(deviceId);
   },
+  onRowsPick: (_kind, deviceIds) => pickTableRows(deviceIds),
   onShowOnPlan: (deviceId) => showDevice(deviceId, true),
   // A row is a Device: deleting it asks the same renumber-or-gap question the plan does.
   onDeleteDevice: (deviceId) => {
@@ -5227,6 +5257,7 @@ function provideSlots(): void {
     selectedDeviceId: () => state.selectedDeviceId,
     openSheet: (sheetId) => openSheet(sheetId),
     showDevice: (deviceId) => showDevice(deviceId),
+    armed: () => state.tool !== "select" || Boolean(state.pendingBlockId) || Boolean(state.pendingMarkerNoteId),
   });
   installSplitView({
     document: () => state.document,
@@ -5235,6 +5266,7 @@ function provideSlots(): void {
     selectedDeviceId: () => state.selectedDeviceId,
     openSheet: (sheetId) => openSheet(sheetId),
     showDevice: (deviceId) => showDevice(deviceId),
+    armed: () => state.tool !== "select" || Boolean(state.pendingBlockId) || Boolean(state.pendingMarkerNoteId),
     pickOnSheet: (sheetId, items) => {
       if (!state.document) return;
       try {
@@ -5603,6 +5635,7 @@ onPlanTextRead(() => {
 });
 bindModalTraps();
 bindTypicalsPanel();
+installNotesLibraryPane();
 bindClosetsPanel();
 bindRiserTrace();
 installReadOnlyFields();

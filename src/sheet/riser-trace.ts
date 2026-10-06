@@ -8,7 +8,8 @@ import { drawingNumber } from "../document/sheet.ts";
 import { openLeftPanel } from "../shell/chrome-state.ts";
 import { repaintApp } from "../shell/contracts.ts";
 import { panelAction } from "../shell/selection-panel.ts";
-import { pickDevices } from "../shell/show-on.ts";
+import { pickDevices, withPicked } from "../shell/show-on.ts";
+import { selection } from "../shell/contracts.ts";
 import { editHost } from "./edit-spec.ts";
 
 /**
@@ -136,7 +137,10 @@ export function bindRiserTrace(): void {
     event.stopPropagation();
     // One selection (slice 3): a click on a group picks its Devices, so the right panel shows their card and Show on.
     const group = hit.attr === "data-riser-group" ? groupOf(hit.value) : undefined;
-    if (group) pickDevices(current, group.deviceIds, document.querySelector<HTMLElement>("[data-desk]")?.dataset.sheetId ?? "");
+    // Shift, Ctrl or Cmd adds the group to the pick (slice 16), so two groups share one selection bar.
+    const ids = group ? withPicked(current, selection.get() ?? current.selection, group.deviceIds, event.shiftKey || event.ctrlKey || event.metaKey) : [];
+    if (ids.length > 0) pickDevices(current, ids, document.querySelector<HTMLElement>("[data-desk]")?.dataset.sheetId ?? "");
+    else if (group) panelAction.peek()?.({ type: "clearSelection" }, "");
     const words = describeTrace(current, hit.attr, hit.value);
     if (words) editHost.peek()?.say(words);
   }, true);

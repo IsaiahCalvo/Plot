@@ -263,15 +263,13 @@ if (typeof window !== "undefined") {
   }
 }
 
-/** The blue bar while Move plan is on (src/sheet/edit-mode.ts). */
+/** The edit strip while Move plan is on (src/sheet/edit-mode.ts); the lock rule is the name's tooltip. */
 export function movePlanBarHtml(): string {
   const locked = isPlanLocked();
   const note = locked ? "Plan locked: only your work moves" : "Everything unlocked moves together";
   return `<div class="edit-crumbs is-move-plan" data-edit-crumbs="viewport" role="status">
-      <span class="edit-crumbs-name">Moving plan</span>
-      <span class="edit-crumbs-note" data-move-plan-note>${note}</span>
-      <span class="grow"></span>
+      <span class="edit-crumbs-name" data-tip="${note}" aria-description="${note}">Moving plan</span>
       <button type="button" class="edit-crumbs-toggle" data-plan-lock aria-pressed="${locked}">${locked ? "Unlock plan" : "Lock plan"}</button>
-      <button type="button" class="edit-crumbs-done" data-move-plan-done>Done</button>
+      <button type="button" class="edit-crumbs-done" data-move-plan-done data-tip="Done" data-tip-key="Esc">Done</button>
     </div>`;
 }

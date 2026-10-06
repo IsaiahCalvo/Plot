@@ -96,6 +96,10 @@ export type CameraApi = {
   refit(): void;
   /** Bring a sheet-space box into view by the minimum scroll. §6.2, §2.9. */
   reveal(box: { xIn: number; yIn: number; wIn: number; hIn: number }): void;
+  /** True once the desk has a size and its first camera: a camera written before then is lost. */
+  ready?(): boolean;
+  /** Put the paper's top left at a client point at a zoom (a split pane handing its view to the desk). */
+  placePaper?(at: { zoom: number; left: number; top: number }): void;
 };
 
 export const cameraApi: Slot<CameraApi> = createSlot("cameraApi");

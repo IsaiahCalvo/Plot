@@ -36,13 +36,13 @@ describe("clash dialog", () => {
   const clash = (tag: string) => ({ tag, field: "ip", mine: "10.0.0.1", excel: "10.0.0.2" });
   it("offers one choice for the whole list and says what else goes in", () => {
     const html = renderScheduleClashDialogHtml({ kind: "patching", clashes: [clash("C-1-01"), clash("C-1-02")], choices: {}, others: 3 });
-    expect(html).toContain("Keep all mine");
-    expect(html).toContain("Take all Excel");
+    expect(html).toContain("Keep Plot for all");
+    expect(html).toContain("Keep Excel for all");
     expect(html).toContain("Also applying 3 other changes from Excel.");
   });
   it("keeps a single clash plain", () => {
     const html = renderScheduleClashDialogHtml({ kind: "patching", clashes: [clash("C-1-01")], choices: {} });
-    expect(html).not.toContain("Keep all mine");
+    expect(html).not.toContain("Keep Plot for all");
     expect(html).not.toContain("Also applying");
   });
 });
