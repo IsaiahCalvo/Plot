@@ -2,6 +2,7 @@ import { renderDeskRegionHtml, type DeskRenderInput } from "../sheet/desk.ts";
 import { breakpointFor, renderFrameHtml } from "./layout.ts";
 import { renderIconSpriteHtml } from "./icons.ts";
 import { renderSheetTabsHtml } from "./title-bar.ts";
+import { modeStripSlotHtml } from "../sheet/edit-mode.ts";
 import { renderToolBarHtml } from "./tool-bar.ts";
 import { renderContextRailHtml } from "./context-rail.ts";
 import { renderLeftSideHtml } from "./left-panel.ts";
@@ -61,7 +62,7 @@ export function renderAppFrameHtml(input: DeskRenderInput & { stencilHtml?: stri
       pendingMarkerNoteId: input.pendingMarkerNoteId ?? null,
       pendingMarkerPuff: input.pendingMarkerPuff ?? false,
     })}`,
-    "canvas-top": `${renderSheetTabsHtml({ document: input.document, selectedSheetId: sheet?.id ?? null, busy })}
+    "canvas-top": `${renderSheetTabsHtml({ document: input.document, selectedSheetId: sheet?.id ?? null, busy, modeStripHtml: modeStripSlotHtml(input.focus) })}
       ${renderPhoneChipHtml(sheet)}
       ${slot("toast", renderToastHtml(noteFromToastHtml(input.toast)))}
       ${slot("readout", renderCanvasReadoutHtml())}`,

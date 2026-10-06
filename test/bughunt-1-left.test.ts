@@ -56,14 +56,16 @@ describe("Viewport mode is a switch on the desk, not a repaint (finding 11)", ()
   const sheet = [
     '<div class="desk" data-desk="sheet" data-sheet-id="B1" data-focus="sheet" data-tool="select" tabindex="0">',
     '<div class="viewport-hit    " data-viewport="true"></div><svg class="viewport-edge" data-viewport-edge></svg></div>',
-    '<div class="dock-slot" data-dock-slot data-slot-shows="dock" data-edit-mode="sheet">\n      \n      <div class="dock"></div></div>',
+    '<div class="sheet-tabs" data-sheet-tabs-host><div class="sheet-tab-rail" data-sheet-tab-rail></div><!--mode-strip--><!--/mode-strip--></div>',
+    '<div class="dock-slot" data-dock-slot data-slot-shows="dock" data-edit-mode="sheet">\n      <div class="dock"></div></div>',
   ].join("");
-  const bar = '<div class="edit-crumbs">Editing Viewport</div>';
+  const bar = '<div class="mode-strip" data-edit-crumbs="viewport">Viewport</div>';
   const viewport = sheet
     .replace('data-focus="sheet"', 'data-focus="viewport"')
     .replace('class="viewport-hit    "', 'class="viewport-hit is-live   "')
     .replace('class="viewport-edge"', 'class="viewport-edge is-live"')
-    .replace('data-edit-mode="sheet">\n      ', `data-edit-mode="viewport">\n      ${bar}`);
+    .replace("<!--mode-strip--><!--/mode-strip-->", `<!--mode-strip-->${bar}<!--/mode-strip-->`)
+    .replace('data-edit-mode="sheet">', 'data-edit-mode="viewport">');
 
   it("rewrites the four marks of the mode both ways", () => {
     expect(skeletonInMode(sheet, "sheet", "viewport", { from: "", to: bar })).toBe(viewport);

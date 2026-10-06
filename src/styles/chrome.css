@@ -1054,11 +1054,6 @@ button:disabled,
   }
 }
 
-.dock-slot > .edit-crumbs ~ .dock-search-host > .dock {
-  border-top-left-radius: 0;
-  border-bottom-left-radius: 0;
-}
-
 .cl-tabs {
   display: flex;
   flex: 0 0 auto;
@@ -1670,12 +1665,6 @@ label.dock-btn {
 
 .canvas-readout > span[hidden] {
   display: none;
-}
-
-.canvas-readout .readout-mode {
-  background: var(--accent-wash);
-  color: var(--accent);
-  font-weight: var(--weight-medium);
 }
 
 /* --- landing: no Project open. Rayon's home in Plot's words -------------- */

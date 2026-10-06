@@ -1,5 +1,5 @@
-// The dock search strip and the side mode bar (Isaiah, 2026-10-06): search open
-// with a query, Viewport mode at rest and on hover, at 1440 x 900 and 390 wide.
+// The dock search strip and the mode strip (Isaiah, 2026-10-06): search open
+// with a query, and the mode strip under the tab card, at 1440 x 900 and 390 wide.
 // Point it at a dev server whose PLOT_JOBS_ROOT is a throwaway folder:
 //   node scripts/dock-search-strip-look.mjs http://127.0.0.1:5897 docs/ui/dock-search-strip after
 import { chromium } from "playwright";
@@ -45,18 +45,14 @@ for (const [w, h] of [[1440, 900], [390, 844]]) {
   await page.mouse.move(w / 2, 200);
   await page.waitForTimeout(300);
   const bar = await rect(page, "[data-edit-crumbs]");
-  console.log(JSON.stringify({ w, viewport: inVp, bar, dock: await rect(page, "[data-dock]"), overflowX: await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth) }));
+  console.log(JSON.stringify({ w, viewport: inVp, bar, tabs: await rect(page, "[data-sheet-tab-rail]"), overflowX: await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth) }));
   await page.screenshot({ path: `${outDir}/${tag}-viewport-${w}.png` });
-  if (bar) {
-    await page.mouse.move(bar.x + bar.w / 2, bar.y + bar.h / 2);
-    await page.waitForTimeout(500);
-    await page.screenshot({ path: `${outDir}/${tag}-viewport-hover-${w}.png` });
-    const exit = await rect(page, "[data-edit-done]");
-    if (exit) {
-      await page.mouse.click(exit.x + exit.w / 2, exit.y + exit.h / 2);
-      await page.waitForTimeout(300);
-      console.log(JSON.stringify({ w, exitLeaves: (await focus(page)) === "sheet" }));
-    }
+  // The mode strip under the tab card: Done leaves in one click.
+  const done = await rect(page, "[data-edit-crumbs] [data-edit-done]");
+  if (done) {
+    await page.mouse.click(done.x + done.w / 2, done.y + done.h / 2);
+    await page.waitForTimeout(300);
+    console.log(JSON.stringify({ w, doneLeaves: (await focus(page)) === "sheet" }));
   }
   await enterViewport(page, "WAP-1-03");
   await page.keyboard.press("Escape");
