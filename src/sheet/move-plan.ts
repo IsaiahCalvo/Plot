@@ -6,7 +6,8 @@ import { PX_PER_IN } from "./camera.ts";
 import { editDesk } from "./edit-command.ts";
 import { editHost } from "./edit-spec.ts";
 import type { DeskFocus } from "./title-block.ts";
-import { keyText } from "../shell/keymap.ts";
+import { icon } from "../shell/icons.ts";
+import { sideBarHtml } from "./edit-mode.ts";
 
 /**
  * Move plan (critique 4, finding 1; owner's demo comment). A drag on the plan
@@ -264,13 +265,15 @@ if (typeof window !== "undefined") {
   }
 }
 
-/** The edit strip while Move plan is on (src/sheet/edit-mode.ts); the lock rule is the name's tooltip. */
+/**
+ * The side bar while Move plan is on (src/sheet/edit-mode.ts); the lock rule is
+ * the word's tooltip. Lock plan stays put between the bar and the dock, so it
+ * never slides away with the blue.
+ */
 export function movePlanBarHtml(): string {
   const locked = isPlanLocked();
   const note = locked ? "Plan locked: only your work moves" : "Everything unlocked moves together";
-  return `<div class="edit-crumbs is-move-plan" data-edit-crumbs="viewport" role="status">
-      <span class="edit-crumbs-name" data-tip="${note}" aria-description="${note}">Moving plan</span>
-      <button type="button" class="edit-crumbs-toggle" data-plan-lock aria-pressed="${locked}">${locked ? "Unlock plan" : "Lock plan"}</button>
-      <button type="button" class="edit-crumbs-done" data-move-plan-done data-tip="Done" data-tip-key="${keyText("stop")}">Done</button>
-    </div>`;
+  const lock = locked ? "Unlock plan" : "Lock plan";
+  const tools = `<div class="edit-tools"><button type="button" class="edit-crumbs-toggle" data-plan-lock aria-pressed="${locked}" aria-label="${lock}" data-tip="${lock}">${icon(locked ? "lock" : "unlock")}</button></div>`;
+  return sideBarHtml({ focus: "viewport", word: "Move plan", tip: note, exitAttr: "data-move-plan-done", kind: "is-move-plan", tools });
 }

@@ -6,10 +6,11 @@ import { searchAll, searchHost, type SearchHit } from "../sheet/block-search.ts"
 import { armSymbol } from "../sheet/library-place.ts";
 
 /**
- * Rayon's command line, measured: it sits in the dock slot (no modal), 578
- * wide, radius 12, padding 5. Tabs Actions / Blocks on top, at most five
- * matches, then the input row. Up and Down move the highlight; Enter or Space
- * runs it; Esc puts the dock back.
+ * Rayon's command line swaps the dock for a 578-wide card. Isaiah asked for
+ * less (2026-10-06): the dock stays, and search is one row as wide as the dock,
+ * joined to its top edge. Actions / Blocks on the left, the field after it, at
+ * most five matches floating above. Up and Down move the highlight; Enter or
+ * Space runs it; Esc closes the row.
  *
  * It re-renders its own rows as he types, never the whole app, so the caret
  * and the focus stay where they are.
@@ -73,19 +74,17 @@ function rowsHtml(query: string, active: number): string {
 
 export function renderCommandLineHtml(): string {
   const line = chromeState().commandLine;
-  return `
-    <div class="command-line" data-command-line role="dialog" aria-label="Command line">
+  const hint = tab === "blocks" ? "Search Blocks and Libraries" : "Type an action";
+  // One row on the dock's top edge (Isaiah, 2026-10-06): the switch, then the
+  // field. The matches float above it and grow upward.
+  return `<div class="command-line" data-command-line role="dialog" aria-label="Command line">
+      <div class="cl-list" role="listbox" data-cl-list>${rowsHtml(line.query, line.active)}</div>
       <div class="cl-tabs" role="tablist">
         <button type="button" class="cl-tab" role="tab" data-cl-tab="actions" aria-selected="${tab === "actions"}">Actions</button>
         <button type="button" class="cl-tab" role="tab" data-cl-tab="blocks" aria-selected="${tab === "blocks"}">Blocks</button>
       </div>
-      <div class="cl-list" role="listbox" data-cl-list>${rowsHtml(line.query, line.active)}</div>
-      <div class="cl-rule"></div>
-      <div class="cl-input-row">
-        <span class="cl-search" aria-hidden="true">${icon("search")}</span>
-        <input class="cl-input" data-command-input value="${escapeHtml(line.query)}" autocomplete="off" spellcheck="false" aria-label="${tab === "blocks" ? "Search Blocks and Libraries" : "Type an action"}" placeholder="${tab === "blocks" ? "Search Blocks and Libraries" : "Type an action"}" />
-        <button type="button" class="cl-clear" data-command-clear aria-label="Close the command line">${icon("x", 14)}</button>
-      </div>
+      <input class="cl-input" data-command-input value="${escapeHtml(line.query)}" autocomplete="off" spellcheck="false" aria-label="${hint}" placeholder="${hint}" />
+      <button type="button" class="cl-clear" data-command-clear aria-label="Close search" data-tip="Close search">${icon("x", 14)}</button>
     </div>`;
 }
 
@@ -209,7 +208,9 @@ function onClick(event: MouseEvent): void {
     return;
   }
   if (from.closest("[data-open-command-line]")) {
-    openCommandLine();
+    // The search button opens the strip and, pressed again, closes it.
+    if (chromeState().commandLine.open) closeCommandLine();
+    else openCommandLine();
     return;
   }
   // A press anywhere else puts the dock back, as Rayon does.
