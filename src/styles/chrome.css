@@ -974,8 +974,7 @@ button:disabled,
   border-top-right-radius: 0;
 }
 
-.dock-slot > .edit-crumbs ~ .dock-search-host > .dock,
-.dock-slot > .edit-crumbs ~ .dock-search-host > .command-line {
+.dock-slot > .edit-crumbs ~ .dock-search-host > .dock {
   border-top-left-radius: 0;
   border-bottom-left-radius: 0;
 }
