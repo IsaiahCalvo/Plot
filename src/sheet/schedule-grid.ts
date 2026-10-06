@@ -133,6 +133,9 @@ function markRows(state: Live): void {
   const body = state.host.querySelector("tbody");
   if (!body) return;
   const rows = [...body.children] as HTMLElement[];
+  // The selection bar sits by the linked rows: after an edit moves a row (a door
+  // to another port reorders the Termination Schedule) it follows the row.
+  queueMicrotask(() => state.host.dispatchEvent(new CustomEvent("plot:grid-rows", { bubbles: true })));
   rows.forEach((row, y) => {
     row.classList.toggle("is-linked", state.linkedAll.has(deviceOfRow(state, y) ?? ""));
     // A row keeps its number through a sort, as Excel's filter keeps row
