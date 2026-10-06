@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { followMark, pressRoute } from "../src/shell/press-handoff.ts";
 import { stillDeviceLayerHtml } from "../src/sheet/enlarged-plan-ui.ts";
-import { SECTION_GUTTER, boardBounds, layoutGrid, sectionAcross, sectionRows, type SetPageInput } from "../src/shell/whole-set-layout.ts";
+import { LABEL_ROOM, SECTION_GUTTER, boardBounds, camToFitAll, layoutGrid, sectionAcross, sectionRows, type SetPageInput } from "../src/shell/whole-set-layout.ts";
 import { SYNC_KEY, planSyncKey, readSync, writeSync } from "../src/shell/split-layout.ts";
 import type { Sheet } from "../src/document/model.ts";
 
@@ -49,9 +49,27 @@ const page = (sheetId: string, section: string): SetPageInput => ({ sheetId, sec
 const SCHOOL = ["A1", "A2", "A3", "B1", "B2", "C1", "D1", "D2", "G1", "G2", "G3", "G4", "G5", "G6", "H1", "H2", "I1", "K1", "N1", "O1", "O2"].map((id) => page(id, id[0]!));
 
 describe("the whole set grid by Section", () => {
-  it("starts a new row at each Section and wraps a long one", () => {
+  it("lets short Sections share a row, keeps a Section whole and wraps a long one (UI audit 8)", () => {
     const rows = sectionRows(SCHOOL, 4);
-    expect(rows.map((row) => row.map((p) => p.sheetId).join(" "))).toEqual(["A1 A2 A3", "B1 B2", "C1", "D1 D2", "G1 G2 G3 G4", "G5 G6", "H1 H2", "I1", "K1", "N1", "O1 O2"]);
+    expect(rows.map((row) => row.map((run) => run.map((p) => p.sheetId).join(" ")).join(" | "))).toEqual([
+      "A1 A2 A3",
+      "B1 B2 | C1",
+      "D1 D2",
+      "G1 G2 G3 G4",
+      "G5 G6 | H1 H2",
+      "I1 | K1 | N1",
+      "O1 O2",
+    ]);
+  });
+
+  it("fits the Sample School's 23 Sheets in a 1440 x 900 window at more than 4 %", () => {
+    const school = [...SCHOOL, page("L1", "L"), page("T1", "T")].map((p) => ({ ...p, widthIn: 17, heightIn: 11 }));
+    const { rects } = layoutGrid(school, 1036 / 750);
+    const cam = camToFitAll(rects, { width: 1132, height: 900 }, 48, { top: 40, bottom: 60 });
+    expect(cam.zoom).toBeGreaterThan(0.06);
+    const lowest = Math.max(...rects.map((r) => cam.y + (r.y + r.h) * cam.zoom));
+    expect(lowest).toBeLessThanOrEqual(900 - 60);
+    expect(Math.min(...rects.map((r) => cam.y + (r.y - LABEL_ROOM) * cam.zoom))).toBeGreaterThanOrEqual(40);
   });
 
   it("picks how many across so the board fills a wide window", () => {

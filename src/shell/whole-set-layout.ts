@@ -35,69 +35,91 @@ export const SECTION_GUTTER = 4 * PX_PER_IN;
 /** The grid is laid out to fill a window about this wide for its height. */
 const GRID_ASPECT = 1.6;
 
-/** Where a Section's name goes in the grid: the top left of its first row, board px. */
+/** Where a Section's name goes in the grid: in the margin left of its first page, board px. */
 export type SectionSpot = { section: string; x: number; y: number; w: number };
 
-/**
- * The grid's rows: each Section (A, B, C...) starts a new row, as a printed
- * set is bound by Section, and a long Section wraps at `across`.
- */
-export function sectionRows(pages: readonly SetPageInput[], across: number): SetPageInput[][] {
-  const rows: SetPageInput[][] = [];
-  let row: SetPageInput[] = [];
+/** A Section's pages, cut into runs no longer than `across` (a long Section wraps). */
+function sectionRuns(pages: readonly SetPageInput[], across: number): SetPageInput[][] {
+  const runs: SetPageInput[][] = [];
   for (const page of pages) {
-    if (row.length > 0 && (page.section !== row[0]!.section || row.length >= across)) {
+    const run = runs.at(-1);
+    if (run && run[0]!.section === page.section && run.length < across) run.push(page);
+    else runs.push([page]);
+  }
+  return runs;
+}
+
+/**
+ * The grid's rows, each a list of runs of one Section. The set keeps its bound
+ * order, A, B, C..., and each Section starts at its own name; short Sections
+ * share a row, so a set of many one-page Sections still fits the window (UI
+ * audit 8: one row each put L to T below the fold). A Section breaks across
+ * rows only when it is longer than a row.
+ */
+export function sectionRows(pages: readonly SetPageInput[], across: number): SetPageInput[][][] {
+  const rows: SetPageInput[][][] = [];
+  let row: SetPageInput[][] = [];
+  let used = 0;
+  for (const run of sectionRuns(pages, across)) {
+    if (row.length > 0 && used + run.length > across) {
       rows.push(row);
       row = [];
+      used = 0;
     }
-    row.push(page);
+    row.push(run);
+    used += run.length;
   }
   if (row.length > 0) rows.push(row);
   return rows;
 }
 
-/** Pages across for the Section grid: the count whose board best fills a wide window. */
-export function sectionAcross(pages: readonly SetPageInput[]): number {
+function gridSize(rows: readonly SetPageInput[][][], w: number, h: number): { width: number; height: number } {
+  const width = Math.max(...rows.map((row) => row.reduce((sum, run) => sum + SECTION_GUTTER + run.length * (w + PAGE_GAP), 0)));
+  return { width, height: rows.length * (h + PAGE_GAP + GRID_LABEL_ROOM) };
+}
+
+/**
+ * Pages across for the Section grid: the row length that shows the pages
+ * largest in a window `aspect` times as wide as tall; fewer across on a tie.
+ */
+export function sectionAcross(pages: readonly SetPageInput[], aspect = GRID_ASPECT): number {
   if (pages.length === 0) return 2;
-  let run = 0;
-  let longest = 0;
-  pages.forEach((page, at) => {
-    run = at > 0 && pages[at - 1]!.section === page.section ? run + 1 : 1;
-    longest = Math.max(longest, run);
-  });
-  const w = Math.max(...pages.map((page) => page.widthIn));
-  const h = Math.max(...pages.map((page) => page.heightIn));
+  const w = Math.max(...pages.map((page) => page.widthIn)) * PX_PER_IN;
+  const h = Math.max(...pages.map((page) => page.heightIn)) * PX_PER_IN;
   let best = 2;
-  let bestMiss = Number.POSITIVE_INFINITY;
-  for (let across = 2; across <= Math.max(2, longest); across += 1) {
-    const rows = sectionRows(pages, across);
-    const width = Math.max(...rows.map((row) => row.length)) * (w + 1) + SECTION_GUTTER / PX_PER_IN;
-    const height = rows.length * (h + 1 + GRID_LABEL_ROOM / PX_PER_IN);
-    const miss = Math.abs(Math.log(width / height / GRID_ASPECT));
-    if (miss < bestMiss - 1e-9) {
+  let bestZoom = 0;
+  for (let across = 2; across <= Math.max(2, pages.length); across += 1) {
+    const size = gridSize(sectionRows(pages, across), w, h);
+    const zoom = Math.min(aspect / size.width, 1 / size.height);
+    if (zoom > bestZoom * (1 + 1e-9)) {
       best = across;
-      bestMiss = miss;
+      bestZoom = zoom;
     }
   }
   return best;
 }
 
-/** The grid: pages in rows by Section, and where each Section's name goes. */
-export function layoutGrid(pages: readonly SetPageInput[]): { rects: PageRect[]; sections: SectionSpot[] } {
+/** The grid: pages in rows of Sections, and where each Section's name goes. */
+export function layoutGrid(pages: readonly SetPageInput[], aspect = GRID_ASPECT): { rects: PageRect[]; sections: SectionSpot[] } {
   const rects: PageRect[] = [];
   const sections: SectionSpot[] = [];
   let y = LABEL_ROOM;
-  sectionRows(pages, sectionAcross(pages)).forEach((inRow, row) => {
-    const first = inRow[0]!;
-    if (row === 0 || sections.at(-1)?.section !== first.section) sections.push({ section: first.section, x: 0, y, w: SECTION_GUTTER });
-    let x = SECTION_GUTTER;
-    for (const page of inRow) {
-      const w = page.widthIn * PX_PER_IN;
-      const h = page.heightIn * PX_PER_IN;
-      rects.push({ sheetId: page.sheetId, x, y, w, h, room: row === 0 ? LABEL_ROOM : GRID_LABEL_ROOM + PAGE_GAP });
-      x += w + PAGE_GAP;
+  sectionRows(pages, sectionAcross(pages, aspect)).forEach((runs, row) => {
+    let x = 0;
+    let tallest = 0;
+    for (const run of runs) {
+      // A wrapped Section's next row goes on under its one name.
+      if (sections.at(-1)?.section !== run[0]!.section) sections.push({ section: run[0]!.section, x, y, w: SECTION_GUTTER });
+      x += SECTION_GUTTER;
+      for (const page of run) {
+        const w = page.widthIn * PX_PER_IN;
+        const h = page.heightIn * PX_PER_IN;
+        rects.push({ sheetId: page.sheetId, x, y, w, h, room: row === 0 ? LABEL_ROOM : GRID_LABEL_ROOM + PAGE_GAP });
+        x += w + PAGE_GAP;
+        tallest = Math.max(tallest, h);
+      }
     }
-    y += Math.max(...inRow.map((page) => page.heightIn * PX_PER_IN)) + PAGE_GAP + GRID_LABEL_ROOM;
+    y += tallest + PAGE_GAP + GRID_LABEL_ROOM;
   });
   return { rects, sections };
 }
@@ -202,13 +224,18 @@ export function camToFitPage(rect: PageRect, view: View, pad = 48): BoardCam {
   return camForPagePlace(rect, zoom, (view.width - rect.w * zoom) / 2, (view.height - rect.h * zoom) / 2);
 }
 
-/** Fit the whole board in the window. */
-export function camToFitAll(rects: readonly PageRect[], view: View, pad = 48): BoardCam {
+/** Window px covered by the floating page tabs (top) and the dock (bottom). */
+export type Cover = { top: number; bottom: number };
+
+/** Fit the whole board in the window, clear of what floats over its top and bottom. */
+export function camToFitAll(rects: readonly PageRect[], view: View, pad = 48, cover: Cover = { top: 0, bottom: 0 }): BoardCam {
   const b = boardBounds(rects);
   if (b.w <= 0 || b.h <= 0) return { zoom: 1, x: 0, y: 0 };
-  const zoom = clampZoom(Math.min((view.width - pad * 2) / b.w, (view.height - pad * 2) / b.h));
+  const top0 = Math.max(pad, cover.top + pad / 2);
+  const tall = view.height - top0 - Math.max(pad, cover.bottom + pad / 2);
+  const zoom = clampZoom(Math.min((view.width - pad * 2) / b.w, tall / b.h));
   // A set too big to fit even at the smallest zoom starts at its first page.
-  const top = b.h * zoom > view.height - pad * 2 ? pad : (view.height - b.h * zoom) / 2;
+  const top = b.h * zoom > tall ? top0 : top0 + (tall - b.h * zoom) / 2;
   const left = b.w * zoom > view.width - pad * 2 ? pad : (view.width - b.w * zoom) / 2;
   return { zoom, x: left - b.x * zoom, y: top - b.y * zoom };
 }
