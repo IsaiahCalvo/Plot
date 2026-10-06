@@ -15,9 +15,10 @@
 
 /* The strip lives inside the tab card (chrome.css .sheet-tab-card), which
    clips it to the card's round corners. It takes the card's width and never
-   widens it: `contain: inline-size` keeps its own width out of the card's
-   sizing, so a long line is cut with "…" (Isaiah, 2026-10-06: the card ran
-   past the right panel when it grew to the strip). */
+   widens it by itself: `contain: inline-size` keeps its own width out of the
+   card's sizing (Isaiah, 2026-10-06: the card ran past the right panel when
+   it grew to the strip). The card's min-width below makes the room for it,
+   and only where there is no room is the line cut with "…". */
 .mode-strip {
   display: flex;
   flex: none;
@@ -99,6 +100,41 @@
 
 #app .mode-done:focus-visible {
   outline-color: var(--accent);
+}
+
+/* A short job's card is narrower than the strip's line. While a strip is
+   open the card is at least as wide as its whole line and Done (--strip-need,
+   measured by mode-strip-motion.ts), never past the room the tabs have
+   (chrome.css --tabs-room); a big job's tabs still scroll inside the card.
+   The width moves with the strip's height: out from the resting card's width
+   (--tabs-rest) on the way in, back to it on the way out, so the last frame
+   is the resting card. */
+.sheet-tabs:has(> .sheet-tab-card > .mode-strip:not(.is-ghost)) {
+  min-width: min(var(--strip-need, 0px), var(--tabs-room));
+  transition: min-width var(--dur-grow) var(--ease-grow);
+}
+
+.sheet-tabs:has(> .sheet-tab-card > .mode-strip.is-opening) {
+  animation: tabs-widen var(--dur-grow) var(--ease-grow);
+}
+
+.sheet-tabs:has(> .sheet-tab-card > .mode-strip.is-ghost) {
+  animation: tabs-narrow var(--dur-grow) var(--ease-grow) forwards;
+}
+
+@keyframes tabs-widen {
+  from {
+    min-width: var(--tabs-rest, 0px);
+  }
+}
+
+@keyframes tabs-narrow {
+  from {
+    min-width: min(var(--strip-need, 0px), var(--tabs-room));
+  }
+  to {
+    min-width: var(--tabs-rest, 0px);
+  }
 }
 
 /* It drops down out of the tab card and folds back up into it, as search
