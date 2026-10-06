@@ -90,9 +90,7 @@ export type ClosetSource = {
   readonly closetFloorRules?: readonly LinkFloorRule[];
   readonly riser?: RiserData;
   readonly devices?: readonly Pick<Device, "id" | "homeClosetId">[];
-  /** The closet card's "by EDC / by others" choice: the riser's SW words follow it (closet-network.ts). */
-  readonly closetSettings?: readonly import("./wall-fields/closets.ts").ClosetSetting[];
-  /** His hand changes; the riser reads the labels he dragged from it (overrides.ts). */
+  /** His hand changes: the riser reads the labels he dragged, and the closet card's "by EDC / by others" choice (its SW words follow it, closet-network.ts). */
   readonly overrides?: import("./overrides.ts").Overrides;
 };
 
@@ -104,7 +102,7 @@ export function riserCloset(closet: LinkCloset): Closet {
 let last: { key: readonly unknown[]; plan: ClosetPlan } | null = null;
 
 export function closetPlanOf(host: ClosetSource): ClosetPlan {
-  const key = [host.closets, host.closetFloorRules, host.riser, host.devices, host.closetSettings];
+  const key = [host.closets, host.closetFloorRules, host.riser, host.devices, host.overrides];
   if (last && last.key.every((item, index) => item === key[index])) return last.plan;
   const closets = (host.closets ?? []).map((closet) => ({ ...riserCloset(closet), contents: closetContentsOf(host, closet, DEFAULT_CLOSET_CONTENTS) }));
   const ids = new Set(closets.map((closet) => closet.id));

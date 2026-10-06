@@ -4,6 +4,9 @@ import { closetGear } from "../document/wall-fields/gear.ts";
 import { esc, sheetHost } from "./sheet-manage.ts";
 import { floatBeside } from "../shell/float.ts";
 import { bindEquipment, equipmentHtml } from "./closet-equipment.ts";
+import { choiceResetActions, closetChoiceOf, plotChoice, type ChoiceProp } from "../document/wall-fields/closet-choices.ts";
+import { CHOICE_WORDS } from "../document/wall-fields/gear-words.ts";
+import type { PlotAction } from "../document/model.ts";
 
 /**
  * Double-click a closet's column on a G Sheet: a small card with the two
@@ -34,6 +37,17 @@ function cardHtml(key: string): string | null {
   const rack = closet.setting.rack ?? "auto";
   const maker = closet.setting.switchMaker ?? "aruba";
   const opt = (value: string, on: string, words: string) => `<option value="${value}" ${value === on ? "selected" : ""}>${esc(words)}</option>`;
+  // A choice he made wears the override dot and offers Plot's back; Plot's own choice is never stored (closet-choices.ts).
+  const mine = closetChoiceOf(doc, key);
+  const own = (doc.closets ?? []).some((c) => c.id === key);
+  const field = (prop: ChoiceProp, label: string, select: string): string => {
+    const set = mine?.[prop === "switches" ? "switchMaker" : prop] !== undefined;
+    const plot = CHOICE_WORDS[prop].values[plotChoice(prop, own)] ?? "";
+    const dot = set ? `<span class="ov-dot" aria-label="Set by you" title="Set by you"></span>` : "";
+    const back = set ? `<button type="button" class="pp-btn cc-plot" data-closet-plot="${prop}" title="${esc(`Plot's choice: ${plot}`)}">Use Plot's choice</button>` : "";
+    return `<div class="menu-field cc-field${set ? " is-mine" : ""}"><span class="cc-label">${dot}<label for="cc-${prop}">${esc(label)}</label>${back}</span>${select}</div>`;
+  };
+  const sel = (prop: ChoiceProp, attr: string, aria: string, options: string): string => `<span class="pp-select"><select id="cc-${prop}" ${attr} aria-label="${esc(aria)}">${options}</select><svg class="pp-caret" viewBox="0 0 12 12" aria-hidden="true"><path d="m3 4.5 3 3 3-3"/></svg></span>`;
   const count = closet.field.length;
   const checks = gear.warnings.length
     ? `<p class="closet-card-sub">Check these:</p><ul class="closet-card-checks">${gear.warnings.map((w) => `<li>${esc(w)}</li>`).join("")}</ul>`
@@ -41,10 +55,10 @@ function cardHtml(key: string): string | null {
   return `
     <p class="popover-head">${esc(closet.name)}</p>
     <p class="closet-card-sub">Floor ${closet.floor}. ${count === 1 ? "1 Device homes" : `${count} Devices home`} here.</p>
-    <label class="menu-field"><span>Wall</span><span class="pp-select"><select data-closet-wall aria-label="Wall">${opt("new", wall, "New plywood, Plot lays it out")}${opt("existing", wall, "Existing wall, field verify")}</select><svg class="pp-caret" viewBox="0 0 12 12" aria-hidden="true"><path d="m3 4.5 3 3 3-3"/></svg></span></label>
-    <label class="menu-field"><span>Rack</span><span class="pp-select"><select data-closet-rack aria-label="Rack">${opt("auto", rack, "Plot picks: 12U, or 18U if it's full")}${opt("6", rack, "6U wall rack")}${opt("12", rack, "12U wall rack")}${opt("18", rack, "18U wall rack")}${opt("existing", rack, "Existing rack, by others")}</select><svg class="pp-caret" viewBox="0 0 12 12" aria-hidden="true"><path d="m3 4.5 3 3 3-3"/></svg></span></label>
-    <label class="menu-field"><span>Switches</span><span class="pp-select"><select data-closet-switches aria-label="Switches">${opt("aruba", maker, "HPE Aruba CX 6100")}${opt("meraki", maker, "Cisco Meraki MS130")}</select><svg class="pp-caret" viewBox="0 0 12 12" aria-hidden="true"><path d="m3 4.5 3 3 3-3"/></svg></span></label>
-    <label class="menu-field"><span>Rack, switches, UPS and PDU</span><span class="pp-select"><select data-closet-network aria-label="Who furnishes the network gear">${opt("edc", net, "By EDC")}${opt("others", net, "By others")}</select><svg class="pp-caret" viewBox="0 0 12 12" aria-hidden="true"><path d="m3 4.5 3 3 3-3"/></svg></span></label>
+    ${field("wall", "Wall", sel("wall", "data-closet-wall", "Wall", `${opt("new", wall, "New plywood, Plot lays it out")}${opt("existing", wall, "Existing wall, field verify")}`))}
+    ${field("rack", "Rack", sel("rack", "data-closet-rack", "Rack", `${opt("auto", rack, "Plot picks: 12U, or 18U if it's full")}${opt("6", rack, "6U wall rack")}${opt("12", rack, "12U wall rack")}${opt("18", rack, "18U wall rack")}${opt("existing", rack, "Existing rack, by others")}`))}
+    ${field("switches", "Switches", sel("switches", "data-closet-switches", "Switches", `${opt("aruba", maker, "HPE Aruba CX 6100")}${opt("meraki", maker, "Cisco Meraki MS130")}`))}
+    ${field("network", "Rack, switches, UPS and PDU", sel("network", "data-closet-network", "Who furnishes the network gear", `${opt("edc", net, "By EDC")}${opt("others", net, "By others")}`))}
     ${checks}
     ${equipmentHtml(gear)}
     <p class="closet-card-sub ce-say" role="status" data-ce-say></p>
@@ -89,6 +103,15 @@ export function openClosetCard(key: string, at: { x: number; y: number }): void 
       const value = (event.target as HTMLSelectElement).value === "others" ? "others" : "edc";
       send({ network: value }, value === "others" ? "The network gear is by others" : "The network gear is by EDC");
     });
+    card.querySelectorAll<HTMLButtonElement>("[data-closet-plot]").forEach((button) => button.addEventListener("click", () => {
+      const doc = sheetHost.peek()?.document();
+      const prop = button.dataset.closetPlot as ChoiceProp;
+      if (!doc) return;
+      const actions = choiceResetActions(doc, key, prop) as PlotAction[];
+      if (actions.length === 0) return;
+      host.run(actions, "Use Plot's choice", `${CHOICE_WORDS[prop].name}: Plot's choice is back`);
+      redraw();
+    }));
     card.querySelector("[data-closet-done]")?.addEventListener("click", close);
     bindEquipment(card, () => sheetHost.peek()?.document() ?? null, () => {
       const doc = sheetHost.peek()?.document();

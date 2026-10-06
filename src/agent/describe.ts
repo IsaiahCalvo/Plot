@@ -2,7 +2,7 @@ import { cableSpecText, typicalSlotText } from "../document/device-links.ts";
 import type { PlotDocument } from "../document/model.ts";
 import type { Device } from "../document/device.ts";
 import { deviceHome, type HomeHost, type HomeReason } from "../document/closet-homes.ts";
-import { allSheets, drawingNumber, type Sheet } from "../document/sheet.ts";
+import { allSheets, drawingNumber, isAuthoredSheetKind, type Sheet } from "../document/sheet.ts";
 import { drawingScaleForSheet, pageScaleOf } from "../document/scale.ts";
 import { frameOf } from "../document/frame-hold.ts";
 import { typicalHeading, typicalCode, type Typical } from "../document/typicals.ts";
@@ -39,6 +39,8 @@ export function sheetList(document: PlotDocument) {
       id: sheet.id,
       title: sheet.titleBlock.drawingTitle || sheet.name,
       kind: sheet.kind,
+      // False: a draft, kept out of the Drawing List, Sheet N of M and Issue (plot sheet set --in-set).
+      inSet: isAuthoredSheetKind(sheet.kind) && sheet.inSet !== false,
       buildingFloor: sheet.buildingFloor,
       devices: document.devices.filter((device) => device.placement.kind === "placed" && device.placement.sheetId === sheet.id).length,
       shapes: sheet.shapes.length,

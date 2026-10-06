@@ -7,7 +7,7 @@ import { deviceSymbol, parseSymbolKey, styleKey, SYMBOL_WORDS, symbolStyleOf, sy
 import { frontOf, rfisOf, statusWord, type Abbreviation, type FrontMatter, type PendingRfi, type SetIssue } from "./front-matter.ts";
 import { frontSheetOf } from "./front-sheets.ts";
 import { sheetRevisions } from "./revisions.ts";
-import { authoredSheets, drawingNumber, type Sheet } from "./sheet.ts";
+import { authoredSheets, drawingNumber, setSheets, type Sheet } from "./sheet.ts";
 import { bubblesOn } from "./tag-bubble.ts";
 import { typicalCode, TYPICAL_KIND_INFO, type Typical } from "./typicals.ts";
 import { legendRowHidden, type Overrides } from "./overrides.ts";
@@ -274,7 +274,7 @@ export type DrawingList = { readonly issues: readonly SetIssue[]; readonly rows:
 /** One row per Sheet of the set in order, one X column per issue (decision 6). */
 export function drawingList(host: FrontHost): DrawingList {
   const issues = host.issues ?? [];
-  const rows = authoredSheets(host).map((sheet) => ({
+  const rows = setSheets(host).map((sheet) => ({
     number: drawingNumber(sheet.id),
     title: sheet.titleBlock.drawingTitle || sheet.name,
     marks: issues.map((issue) => issue.sheetIds.includes(sheet.id)),

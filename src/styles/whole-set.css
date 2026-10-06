@@ -132,6 +132,21 @@
   color: var(--accent);
 }
 
+/* A draft, out of the set (slice 19): a dashed edge and a faded page, so the
+   whole set shows at a glance which pages Issue leaves out. */
+.ws-page.is-draft {
+  outline: 1.5px dashed var(--ink-faint);
+  outline-offset: 3px;
+}
+
+.ws-page.is-draft .ws-paper {
+  opacity: 0.6;
+}
+
+.ws-label.is-draft {
+  font-style: italic;
+}
+
 /* The view button turns blue while the whole set is on, as for a split. */
 html.has-whole-set .strip-split.icon-btn {
   color: var(--accent);

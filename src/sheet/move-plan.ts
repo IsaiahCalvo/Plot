@@ -6,6 +6,7 @@ import { PX_PER_IN } from "./camera.ts";
 import { editDesk } from "./edit-command.ts";
 import { editHost } from "./edit-spec.ts";
 import type { DeskFocus } from "./title-block.ts";
+import { keyText } from "../shell/keymap.ts";
 
 /**
  * Move plan (critique 4, finding 1; owner's demo comment). A drag on the plan
@@ -270,6 +271,6 @@ export function movePlanBarHtml(): string {
   return `<div class="edit-crumbs is-move-plan" data-edit-crumbs="viewport" role="status">
       <span class="edit-crumbs-name" data-tip="${note}" aria-description="${note}">Moving plan</span>
       <button type="button" class="edit-crumbs-toggle" data-plan-lock aria-pressed="${locked}">${locked ? "Unlock plan" : "Lock plan"}</button>
-      <button type="button" class="edit-crumbs-done" data-move-plan-done data-tip="Done" data-tip-key="Esc">Done</button>
+      <button type="button" class="edit-crumbs-done" data-move-plan-done data-tip="Done" data-tip-key="${keyText("stop")}">Done</button>
     </div>`;
 }

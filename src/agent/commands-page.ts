@@ -168,6 +168,7 @@ export async function pageRender(ctx: Ctx, args: Args) {
   const number = drawingNumber(sheet.id);
   const issued = issuedSheets(document);
   const index = issued.findIndex((one) => one.id === sheet.id);
+  if (index < 0 && sheet.inSet === false) throw new AgentError(`${number} is a draft, out of the set, so Issue does not print it. Put it back with plot sheet set <job> ${number} --in-set on.`);
   if (index < 0) throw new AgentError(`${number} is a ${sheet.kind} Sheet, and Issue does not print those. Pick a page from plot page list where printed is true.`);
   const dpi = num(args, "dpi") ?? DPI.standard;
   if (dpi < DPI.min || dpi > DPI.max) throw new ArgsError(`--dpi takes ${DPI.min} to ${DPI.max}, not ${dpi}.`);

@@ -114,6 +114,13 @@ export type Sheet = {
    * shrunk (old-frame.ts, 2026-10-04). Absent: Schneider's frame.
    */
   readonly oldFrame?: true;
+  /**
+   * False: a draft he keeps in the job and on the desk, out of the issued set
+   * (BUILD-PLAN slice 19, Revit's "Appears in Sheet List"). It has no Drawing
+   * List row, no "Sheet N of M" place, and Issue skips it. Absent: in the set,
+   * so every PLT from before opens with every Sheet in.
+   */
+  readonly inSet?: false;
 };
 
 export const TITLE_BLOCK_TEXT_FIELDS = [
@@ -329,8 +336,24 @@ export function authoredSheets(document: PlotLike): Sheet[] {
   return allSheets(document).filter((sheet) => isAuthoredSheetKind(sheet.kind));
 }
 
+/** True unless he took the Sheet out of the set (a draft). */
+export function isInSet(sheet: Pick<Sheet, "inSet">): boolean {
+  return sheet.inSet !== false;
+}
+
+/**
+ * The Sheets of the issued set, in order: every authored Sheet he has not
+ * taken out. The Drawing List, "Sheet N of M" and Issue read this one list.
+ */
+export function setSheets(document: PlotLike): Sheet[] {
+  return authoredSheets(document).filter(isInSet);
+}
+
+/** What a draft's title block shows where "Sheet N of M" goes. */
+export const DRAFT_SHEET_IN_SET = "Draft";
+
 export function sheetInSet(document: PlotLike, sheetId: string): { index: number; total: number } | null {
-  const authored = authoredSheets(document);
+  const authored = setSheets(document);
   const index = authored.findIndex((sheet) => sheet.id === sheetId);
   if (index < 0) {
     return null;
@@ -340,7 +363,9 @@ export function sheetInSet(document: PlotLike, sheetId: string): { index: number
 
 export function formatSheetInSet(document: PlotLike, sheetId: string): string {
   const info = sheetInSet(document, sheetId);
-  return info ? `${info.index} of ${info.total}` : "";
+  if (info) return `${info.index} of ${info.total}`;
+  const sheet = authoredSheets(document).find((item) => item.id === sheetId);
+  return sheet && !isInSet(sheet) ? DRAFT_SHEET_IN_SET : "";
 }
 
 /**

@@ -181,19 +181,21 @@ describe("Zones", () => {
 });
 
 describe("Issue prints walls as on screen", () => {
-  it("fills the wall body white with the room left open, cuts the door, and draws its swing", async () => {
+  it("fills the wall body gray (Solid) with the room left open, cuts the door, and draws its swing", async () => {
     const doc = apply(room(), { type: "drawZone", sheetId: S, at: P(5, 5), name: "Lobby" });
     const north = walls(doc)[0]!;
     const withDoor = apply(doc, { type: "editWalls", sheetId: S, edit: { op: "addOpening", shapeId: north.id, kind: "door", offsetIn: 4, widthIn: 1 } });
     const text = Array.from(await renderIssuePdf(withDoor), (b) => String.fromCharCode(b)).join("");
-    expect(text).toMatch(/ h b\*/);
+    // Solid walls fill gray (wall-fill.test.ts), even-odd so the room stays open, then the outline.
+    expect(text).toMatch(/0.729 0.729 0.729 rg\n[^\n]* h f\*/);
+    expect(text).toMatch(/ h s/);
     expect(text).toMatch(/1 1 1 rg/);
     // The door leaf and its quarter arc (a Bezier) are drawn.
     expect(text).toMatch(/ c S/);
     expect(text).toContain("(Lobby) Tj");
     const hidden = apply(withDoor, { type: "setSheetLayerHidden", sheetId: S, layerId: "layer-walls", hidden: true }, { type: "setSheetLayerHidden", sheetId: S, layerId: "layer-zones", hidden: true });
     const plain = Array.from(await renderIssuePdf(hidden), (b) => String.fromCharCode(b)).join("");
-    expect(plain).not.toMatch(/ h b\*/);
+    expect(plain).not.toMatch(/0.729 0.729 0.729 rg\n[^\n]* h f\*/);
     expect(plain).not.toContain("(Lobby) Tj");
   });
 });

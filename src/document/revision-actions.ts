@@ -1,6 +1,6 @@
 import type { SetIssue } from "./front-matter.ts";
 import { isBlankRevision, issueRow, revisionDate, revisionsByHand, sheetRevisions, usedRevisions, type SheetRevision } from "./revisions.ts";
-import { authoredSheets, drawingNumber, emptyRevisionRow, REVISION_ROW_COUNT, type RevisionColumn, type RevisionRow, type Sheet } from "./sheet.ts";
+import { authoredSheets, setSheets, drawingNumber, emptyRevisionRow, REVISION_ROW_COUNT, type RevisionColumn, type RevisionRow, type Sheet } from "./sheet.ts";
 
 /**
  * Revisions in one place (BUILD-PLAN slice 14). A title block reads its rows
@@ -110,7 +110,7 @@ export function recordIssueChange<S extends Section>(host: RevisionHost<S>, reco
   const number = record.number.trim();
   if (!number) throw new RevisionError("Type a revision number for this issue");
   if ((host.issues ?? []).some((issue) => issue.number === number)) throw new RevisionError(`Revision ${number} is already in the Drawing List. Use ${nextIssueNumber(host)}.`);
-  const set = authoredSheets(host).map((sheet) => sheet.id);
+  const set = setSheets(host).map((sheet) => sheet.id);
   const sheetIds = record.sheetIds ? set.filter((sheetId) => record.sheetIds!.includes(sheetId)) : set;
   if (sheetIds.length === 0) throw new RevisionError("Pick at least one Sheet for this issue");
   const issue: SetIssue = { id: id ?? `issue-${number}-${now.getTime()}`, number, date: record.date.trim() || revisionDate(now), description: record.description.trim() || blankIssueWords(host, number), basis: record.basis.trim(), by: record.by.trim(), sheetIds };

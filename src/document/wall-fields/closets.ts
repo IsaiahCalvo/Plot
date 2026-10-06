@@ -5,6 +5,7 @@ import type { Typical } from "../typicals.ts";
 import { closetsOf as modelClosetsOf, type Closet as ModelCloset, type Equipment as ModelEquipment, type FloorRule } from "../links/types.ts";
 import { deviceHome, type HomeHost } from "../closet-homes.ts";
 import { closetNetworkBy } from "../closet-network.ts";
+import { closetChoicesOf } from "./closet-choices.ts";
 
 /**
  * Closets (riser decision 3): the rooms that hold head-end gear, found from
@@ -21,7 +22,7 @@ import { closetNetworkBy } from "../closet-network.ts";
 export type WallKind = "new" | "existing";
 export type NetworkBy = "edc" | "others";
 
-/** What he set for one closet. Kept on the Project by closet key. */
+/** What he set for one closet, read from the overrides store (closet-choices.ts). Unset: Plot's choice. */
 export type ClosetSetting = {
   readonly key: string;
   /** New plywood EDC lays out, or an existing wall nobody has measured yet (decision 1). */
@@ -38,8 +39,9 @@ export type ClosetSetting = {
  * Integration note: the closets themselves, Device overrides and floor rules
  * are model-linking's (links/types.ts: Project.closets, Device.homeClosetId,
  * Project.closetFloorRules). The wall fields keep only their own settings,
- * on Project.closetSettings, keyed by the model closet's id, or by the room
- * key when the job has no model closets and Plot finds them from the plan.
+ * in the one overrides store (closet-choices.ts), keyed by the model closet's
+ * id, or by the room key when the job has no model closets and Plot finds
+ * them from the plan.
  */
 
 export type WallFieldHost = {
@@ -51,10 +53,9 @@ export type WallFieldHost = {
   readonly closets?: readonly ModelCloset[];
   readonly closetFloorRules?: readonly FloorRule[];
   readonly riser?: import("../closets.ts").RiserData;
-  readonly closetSettings?: readonly ClosetSetting[];
   /** The closets' switch equipment names the rack's switches (gear.ts). */
   readonly equipment?: readonly ModelEquipment[];
-  /** His hand changes, the wall boxes' among them (gear-overrides.ts). */
+  /** His hand changes: the closet's four choices (closet-choices.ts) and the wall boxes' (gear-overrides.ts). */
   readonly overrides?: import("../overrides.ts").Overrides;
 };
 
@@ -162,7 +163,7 @@ function modelDrafts(host: WallFieldHost, zones: Readonly<Record<string, string>
 
 export function closetsOf(host: WallFieldHost): Closet[] {
   const zones = zoneRoomsOf(host);
-  const settings = host.closetSettings ?? [];
+  const settings = closetChoicesOf(host);
   const fromModel = modelDrafts(host, zones);
   // Who furnishes the network gear is one setting with the riser's "SW (By Others)" (closet-network.ts).
   if (fromModel) return fromModel.map((d) => ({ ...d, setting: { ...(settings.find((s) => s.key === d.key) ?? { key: d.key }), network: closetNetworkBy(host, d.key) } }));
