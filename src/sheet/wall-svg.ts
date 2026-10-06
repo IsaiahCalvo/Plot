@@ -6,8 +6,9 @@ import { DOOR_TAG_PT, openingPickRing, type DoorTag } from "../document/openings
 import { DOOR_TAG_EDGE_IN, doorTagBaselineIn, doorTagPath } from "../document/print-door-tags.ts";
 import type { Shape } from "../document/shapes.ts";
 import type { Sheet } from "../document/sheet.ts";
-import { wallOutline } from "../document/wall-geometry.ts";
-import { sheetScale, WALL_FILL, wallScene, ZONE_TINT_ALPHA, zoneTagLines, type WallScene } from "../document/wall-scene.ts";
+import { wallOutline, type WallFillArea } from "../document/wall-geometry.ts";
+import { hatchLines } from "../document/print-fill.ts";
+import { sheetScale, WALL_FILL, WALL_HATCH_SPACING_IN, WALL_SOLID, wallLineWeightIn, wallScene, ZONE_TINT_ALPHA, zoneTagLines, type WallScene } from "../document/wall-scene.ts";
 import type { WallGeom } from "../document/walls.ts";
 import { focusedOpening, noteSheet } from "./wall-focus.ts";
 
@@ -85,16 +86,36 @@ export function wallSceneCasingSvg(scene: WallScene, sheet: Sheet, px: number, w
   return `<g class="plan-casing-plain" fill="none" stroke="#fff" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true">${zones}${bodies}${openings}</g>`;
 }
 
+let hatchSeq = 0;
+
+/**
+ * Where walls paint their Fill: Solid lays the poche gray; Hatch lays thin 45°
+ * lines over white, clipped to the area; a None wall paints nothing, so the
+ * Underlay shows through. print-walls.ts paints the same.
+ */
+export function wallFillSvg(area: WallFillArea, px: number, ink: string, strokePx: number): string {
+  const d = ringsPath(area.rings, px);
+  if (area.fill === "solid") {
+    return `<path class="wall-fill" data-wall-fill="solid" d="${d}" fill="${WALL_SOLID}" fill-rule="evenodd" stroke="none" />`;
+  }
+  const id = `wall-hatch-${++hatchSeq}`;
+  const lines = hatchLines(area.rings[0] ?? [], WALL_HATCH_SPACING_IN)
+    .map(([a, b]) => `M${n(a.xIn * px)} ${n(a.yIn * px)}L${n(b.xIn * px)} ${n(b.yIn * px)}`)
+    .join("");
+  return `<clipPath id="${id}"><path d="${d}" clip-rule="evenodd" /></clipPath><g class="wall-fill" data-wall-fill="hatch"><path d="${d}" fill="${WALL_FILL}" fill-rule="evenodd" stroke="none" /><path class="wall-hatch" d="${lines}" clip-path="url(#${id})" fill="none" stroke="${esc(ink)}" stroke-width="${n(Math.max(strokePx * 0.5, 0.75))}" /></g>`;
+}
+
 /** Zones and wall bodies: painted under every other Shape. `casing` goes between them. */
 export function wallSceneBelowSvg(scene: WallScene, px: number, casing = ""): string {
   const zones = scene.zones
     .map((zone) => `<path class="zone-fill" d="${ringsPath([zone.points], px)}" fill="${esc(zone.color)}" fill-opacity="${ZONE_TINT_ALPHA}" />`)
     .join("");
   const w = scene.stroke.weightIn * px;
+  const fills = (scene.fills ?? []).map((area) => wallFillSvg(area, px, scene.stroke.color, w)).join("");
   const bodies = scene.bodies
-    .map((body) => `<path class="wall-body" d="${ringsPath(body.rings, px)}" fill="${body.filled ? WALL_FILL : "none"}" fill-rule="evenodd" stroke="${esc(scene.stroke.color)}" stroke-width="${n(w)}" />`)
+    .map((body) => `<path class="wall-body" d="${ringsPath(body.rings, px)}" fill="none" fill-rule="evenodd" stroke="${esc(scene.stroke.color)}" stroke-width="${n(wallLineWeightIn(body.weightIn ?? scene.stroke.weightIn) * px)}" />`)
     .join("");
-  return `<g class="wall-scene" aria-hidden="true">${zones}${casing}${bodies}</g>`;
+  return `<g class="wall-scene" aria-hidden="true">${zones}${casing}${fills}${bodies}</g>`;
 }
 
 /**

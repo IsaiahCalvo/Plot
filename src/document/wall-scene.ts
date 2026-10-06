@@ -4,8 +4,9 @@ import { pageScaleOf, scaleOfLabel } from "./scale.ts";
 import type { Shape, StrokeStyle } from "./shapes.ts";
 import type { Sheet } from "./sheet.ts";
 import type { Point } from "./geom.ts";
-import { wallOutline, type WallBody } from "./wall-geometry.ts";
+import { pointInRing, solidSample, wallOutline, type WallBody, type WallFillArea } from "./wall-geometry.ts";
 import { isWall, WALL_STROKE_IN } from "./wall-actions.ts";
+import { ARCH_LINE_IN } from "./print-arch-ink.ts";
 import { zoneAreaLabel, zoneLabelPoint, type ZoneGeom } from "./zones.ts";
 import { placeZoneTag, type PlanTextBox } from "./plan-text.ts";
 
@@ -15,7 +16,21 @@ import { placeZoneTag, type PlanTextBox } from "./plan-text.ts";
  * PDF (print-walls.ts) both draw exactly this, so print matches the screen.
  */
 
+/** The paper under a door leaf or a window's panes. */
 export const WALL_FILL = "#ffffff";
+/** A Solid wall's poche: Schneider's architecture gray, so a filled wall reads on white paper and the Devices stay the darkest ink. */
+export const WALL_SOLID = "#bababa";
+/** A Hatch wall: thin 45° lines this far apart on paper, over white. */
+export const WALL_HATCH_SPACING_IN = 0.06;
+
+/**
+ * A wall's outline weight on paper, the same on the desk and the PDF: the
+ * default 0.020 in Stroke is Schneider's 0.5 pt, and a heavier pick prints in
+ * step. Thin enough that a wall's Fill still shows between its two faces.
+ */
+export function wallLineWeightIn(weightIn: number | undefined): number {
+  return weightIn && weightIn > 0 ? ARCH_LINE_IN * (weightIn / WALL_STROKE_IN) : ARCH_LINE_IN;
+}
 /** Zone type on paper: the name in bold over the area, as Rayon's room tag. */
 export const ZONE_NAME_PT = 10;
 export const ZONE_AREA_PT = 8;
@@ -48,6 +63,8 @@ export type SceneZone = {
 
 export type WallScene = {
   readonly bodies: readonly WallBody[];
+  /** Where each wall's Solid or Hatch paints, under the bodies' outline. Empty when every wall is None. */
+  readonly fills?: readonly WallFillArea[];
   readonly stroke: StrokeStyle;
   readonly openings: readonly SceneOpening[];
   readonly zones: readonly SceneZone[];
@@ -199,5 +216,11 @@ export function wallScene(sheet: Sheet, planText?: readonly PlanTextBox[]): Wall
     .filter((shape) => !isLayerHidden(sheet.layerStates, shape.layerId))
     .map((shape) => zoneOf(shape, scale, planText));
   const stroke = walls[0]?.stroke ?? { weightIn: WALL_STROKE_IN, dash: [], color: "#131313" };
-  return { bodies: outline.bodies, stroke, openings, zones };
+  // Each body strokes at the heaviest weight among its own walls, so the Stroke pick on any wall shows.
+  const bodies = outline.bodies.map((body) => {
+    const outer = body.rings[0] ?? [];
+    const own = walls.filter((wall) => pointInRing(solidSample(wall.geom), outer) && !body.rings.slice(1).some((hole) => pointInRing(solidSample(wall.geom), hole)));
+    return own.length > 0 ? { ...body, weightIn: Math.max(...own.map((wall) => wall.stroke.weightIn)) } : body;
+  });
+  return { bodies, fills: outline.fills, stroke, openings, zones };
 }

@@ -107,7 +107,7 @@ function onSelect(field: HTMLSelectElement): void {
     repaintApp.peek()?.();
   } else if (kind === "kind" && isOpeningKind(field.value)) {
     send({ op: "setOpening", shapeId: field.dataset.wallId ?? "", openingId: field.dataset.openingId ?? "", patch: { kind: field.value } }, "Opening changed");
-  } else if (kind === "fill" && (field.value === "solid" || field.value === "none")) {
+  } else if (kind === "fill" && (field.value === "solid" || field.value === "hatch" || field.value === "none")) {
     const ids = (field.dataset.wallIds ?? "").split(",").filter(Boolean);
     send({ op: "fill", shapeIds: ids, fill: field.value }, "Wall fill changed");
   }
