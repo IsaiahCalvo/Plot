@@ -1,4 +1,3 @@
-import { keyText } from "../shell/keymap.ts";
 import { isTextEntryTarget } from "../document/history.ts";
 import { isLayerLocked } from "../document/layers.ts";
 import { planCanMove } from "../document/move-plan.ts";

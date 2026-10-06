@@ -1,4 +1,3 @@
-import { keyText } from "../shell/keymap.ts";
 import type { DeskFocus } from "./title-block.ts";
 import { PX_PER_IN } from "./camera.ts";
 import { VIEWPORT_RADIUS_IN } from "../document/viewport-frame.ts";
