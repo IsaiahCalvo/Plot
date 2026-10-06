@@ -71,6 +71,8 @@ const ALL = [
   "setSheetInSet",
   // Custom tables (slice 17): plot table add|columns|rows|import.
   "addCustomTable", "editCustomTable",
+  // Layouts you draw yourself (slice 18): plot hand-gear new|add|move|edit|delete|scale.
+  "addHandLayout", "addHandBox", "moveHandBox", "editHandBox", "deleteHandBox", "setHandScale",
   // Lock, Update, Detach (slice 13): the page card and plot page lock|update|detach.
   "lockPages", "updatePages", "detachPage",
 ] as const satisfies readonly PlotAction["type"][];

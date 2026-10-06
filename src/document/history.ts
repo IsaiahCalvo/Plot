@@ -396,6 +396,13 @@ export function historyLabel(action: PlotAction): string | null {
   // Slice 17: a custom table's step says what it did ("Paste 300 rows into Owner Equipment").
   if (action.type === "editCustomTable") return action.what ?? "Edit a table";
   if (action.type === "addCustomTable") return `Add ${action.title?.trim() || "a table"}`;
+  // Slice 18: a layout he draws himself.
+  if (action.type === "addHandLayout") return `Add ${action.title?.trim() || (action.kind === "wall" ? "a wall layout" : "a panel layout")}`;
+  if (action.type === "addHandBox") return "Add a box";
+  if (action.type === "moveHandBox") return action.toSheet ? `Move a box to ${action.toSheet}` : "Move a box";
+  if (action.type === "editHandBox") return action.tag !== undefined ? "Change a box's tag" : "Change who furnishes a box";
+  if (action.type === "deleteHandBox") return "Delete a box";
+  if (action.type === "setHandScale") return "Change the layout's scale";
   // Slice 12: the Print control's steps name their schedule.
   if (action.type === "setScheduleInSet") return `${action.on ? "Put" : "Take"} ${printedTitle(action.kind)} ${action.on ? "in" : "off"} the set`;
   if (action.type === "setTableView") return `Change what the ${printedTitle(action.kind)} prints`;
