@@ -57,7 +57,18 @@ export function hatchPattern(name: string): HatchPattern | undefined {
 
 /** The pattern a plain "Hatch" means: ANSI31, the 45° lines walls and traced buildings always used. */
 export const DEFAULT_HATCH = "ANSI31";
-export const MIN_HATCH_SCALE = 0.05;
+export const MIN_HATCH_SCALE = 0.01;
+
+/**
+ * AutoCAD draws the AR- patterns and Gravel at a building's size (AR-CONC
+ * repeats every few real inches), the rest at paper size. A new hatch of
+ * these starts this much smaller, so it reads like the others on paper.
+ */
+const PAPER_FACTOR: Readonly<Record<string, number>> = { "AR-CONC": 0.05, "AR-SAND": 0.06, GRAVEL: 0.15 };
+
+export function paperFactor(name: string): number {
+  return PAPER_FACTOR[name.trim().toUpperCase()] ?? 1;
+}
 export const MAX_HATCH_SCALE = 20;
 /** Past this many strokes the lines are spaced out evenly, the same on the desk and the PDF. */
 export const MAX_HATCH_SEGMENTS = 20000;

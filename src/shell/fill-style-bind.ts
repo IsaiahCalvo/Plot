@@ -1,4 +1,6 @@
-import { cleanFillStyle, type FillStyleInput } from "../document/fill-style.ts";
+import { cleanFillStyle, FILL_GRAY, HATCH_COLOR, WALL_SOLID_GRAY, type FillStyleInput } from "../document/fill-style.ts";
+import { wallDraft } from "../sheet/wall-focus.ts";
+import { repaintApp } from "./contracts.ts";
 import type { ShapeStyleEdit } from "../document/fill-style-actions.ts";
 import { isPaintTool, paintForTool, withToolPaint, type PaintTool } from "../document/tool-settings.ts";
 import { defaultStroke } from "../document/shapes.ts";
@@ -31,22 +33,35 @@ function describe(edit: ShapeStyleEdit): string {
 }
 
 /** Sends the edit to the target. A string back means Plot refused it, and says why. */
-export function applyStyleEdit(from: HTMLElement, edit: ShapeStyleEdit): string | void {
+export function applyStyleEdit(from: HTMLElement, edit: ShapeStyleEdit, inline = false): string | void {
   const tool = from.dataset.fsTool;
+  if (tool === "wall") return editNextWall(edit);
   if (tool && isPaintTool(tool)) return editTool(tool, edit);
   const ids = (from.dataset.fsIds ?? "").split(",").filter(Boolean);
   if (ids.length === 0) return;
   const send = panelAction.peek();
   if (!send) return "This job is open read-only.";
-  const refused = send({ type: "setShapeStyle", sheetId: sheetId(), shapeIds: ids, style: edit }, describe(edit));
+  const refused = send({ type: "setShapeStyle", sheetId: sheetId(), shapeIds: ids, style: edit }, describe(edit), inline);
   return typeof refused === "string" ? refused : undefined;
+}
+
+/** The Wall tool's Next wall Fill: kept for this session, as its Thickness is. */
+function editNextWall(edit: ShapeStyleEdit): string | void {
+  if (!edit.fill) return;
+  try {
+    const now = wallDraft.fill ?? { kind: "solid" as const, color: WALL_SOLID_GRAY };
+    wallDraft.fill = cleanFillStyle(edit.fill, now, { scale: 0.35, solid: WALL_SOLID_GRAY, hatch: "#131313" });
+    repaintApp.peek()?.();
+  } catch (error) {
+    return error instanceof Error ? error.message : String(error);
+  }
 }
 
 function editTool(tool: PaintTool, edit: ShapeStyleEdit): string | void {
   const settings = toolSettings();
   const paint = paintForTool(settings, tool);
   try {
-    const fill = edit.fill ? cleanFillStyle(edit.fill, paint.fill ?? { kind: "none" }, { scale: 0.5 }) : paint.fill;
+    const fill = edit.fill ? cleanFillStyle(edit.fill, paint.fill ?? { kind: "none" }, { scale: 0.5, solid: FILL_GRAY, hatch: HATCH_COLOR }) : paint.fill;
     const stroke = edit.stroke ? defaultStroke({ ...paint.stroke, ...edit.stroke, ...(edit.stroke.dash ? { dash: [...edit.stroke.dash] } : {}) }) : paint.stroke;
     const { fill: _old, ...rest } = paint;
     setToolSettings(withToolPaint(settings, tool, { ...rest, stroke, ...(fill && fill.kind !== "none" ? { fill } : {}) }));
@@ -75,7 +90,7 @@ function onClick(event: MouseEvent): void {
       anchor: swatch,
       label: which === "line" ? "Outline color" : "Fill color",
       value: swatch.dataset.fsColor || null,
-      onPick: (hex) => applyStyleEdit(swatch, which === "line" ? { stroke: { color: hex } } : { fill: { color: hex } }),
+      onPick: (hex) => applyStyleEdit(swatch, which === "line" ? { stroke: { color: hex } } : { fill: { color: hex } }, true),
     });
     return;
   }
@@ -101,7 +116,7 @@ function onChange(event: Event): void {
     if (text === "" || text === field.dataset.ppWas) return;
     const value = Number(text);
     const edit: FillStyleInput = field.matches("[data-fs-scale]") ? { scale: Number.isFinite(value) ? value : Number.NaN } : { angleDeg: Number.isFinite(value) ? value : Number.NaN };
-    showRefusal(field, applyStyleEdit(field, { fill: edit }));
+    showRefusal(field, applyStyleEdit(field, { fill: edit }, true));
   }
 }
 

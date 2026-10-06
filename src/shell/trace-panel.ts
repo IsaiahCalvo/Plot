@@ -1,6 +1,5 @@
 import type { PlotAction } from "../document/model.ts";
 import type { Sheet } from "../document/sheet.ts";
-import { POLYLINE_FILLS, type PolylineFill, type Shape } from "../document/shapes.ts";
 import { axisWords, sheetAxisDeg, traceOf } from "../document/trace.ts";
 import { armTraceOnNextTool, setMatchMode, setTraceMode } from "../sheet/draw-ui.ts";
 import type { PickItem } from "../document/select.ts";
@@ -16,7 +15,6 @@ import { icon } from "./icons.ts";
  * the Fill row on picked Polygons. Words follow docs/ui/writing-rules.md.
  */
 
-const FILL_WORD: Readonly<Record<PolylineFill | "none", string>> = { none: "None", gray: "Gray", hatch: "Hatch", white: "White" };
 
 export function traceSectionHtml(sheet: Sheet): string {
   const underlay = sheet.viewport.underlay;
@@ -48,23 +46,6 @@ export function traceSectionHtml(sheet: Sheet): string {
     ${ppKit.row("PDF", print)}`;
   installTracePanelListeners();
   return ppKit.section("trace", "Trace", rows);
-}
-
-/** Fill on picked Polygons, or "" when none is picked. */
-export function fillRowHtml(shapes: readonly Shape[]): string {
-  const rings = shapes.filter((shape) => shape.geom.kind === "polyline" && shape.geom.closed);
-  if (rings.length === 0) {
-    return "";
-  }
-  const values = new Set(rings.map((shape) => (shape.geom.kind === "polyline" ? (shape.geom.fill ?? "none") : "none")));
-  const mixed = values.size > 1;
-  const now = [...values][0];
-  const blank = mixed ? [{ value: "", label: "Mixed", on: true }] : [];
-  const options = [...blank, ...(["none", ...POLYLINE_FILLS] as const).map((value) => ({ value, label: FILL_WORD[value], on: !mixed && value === now }))];
-  const ids = ppKit.esc(rings.map((shape) => shape.id).join(","));
-  const off = ppKit.canEdit() ? "" : "disabled";
-  installTracePanelListeners();
-  return ppKit.row("Fill", ppKit.selectBox(`data-shape-fill="${ids}" ${off}`, options, "Fill"));
 }
 
 /**
@@ -152,19 +133,6 @@ function onClick(event: MouseEvent): void {
   }
 }
 
-function onChange(event: Event): void {
-  const field = event.target;
-  if (!(field instanceof HTMLSelectElement) || field.dataset.shapeFill === undefined) {
-    return;
-  }
-  const value = field.value;
-  if (value !== "none" && value !== "gray" && value !== "hatch" && value !== "white") {
-    return;
-  }
-  const shapeIds = field.dataset.shapeFill.split(",").filter(Boolean);
-  send({ type: "setShapeFill", sheetId: sheetId(), shapeIds, fill: value }, value === "none" ? "Fill removed" : `Fill set to ${FILL_WORD[value].toLowerCase()}`);
-}
-
 function installTracePanelListeners(): void {
   const marks = globalThis as unknown as Record<string, boolean>;
   if (typeof document === "undefined" || marks.__plotTracePanel) {
@@ -172,5 +140,4 @@ function installTracePanelListeners(): void {
   }
   marks.__plotTracePanel = true;
   document.addEventListener("click", onClick);
-  document.addEventListener("change", onChange);
 }

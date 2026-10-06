@@ -15,7 +15,7 @@ export async function enterPlan(page) {
 
 /** Arm a tool from its dock face, or from its group's menu. */
 export async function armTool(page, tool) {
-  const face = page.locator(`.dock-btn[data-desk-tool="${tool}"]`);
+  const face = page.locator(`.dock-btn[data-desk-tool="${tool}"]:visible`);
   if (await face.count()) {
     await face.first().click();
   } else {
@@ -41,9 +41,15 @@ export async function clickAll(page, points, gap = 120) {
 }
 
 export async function selectTool(page) {
-  await page.keyboard.press("Escape");
-  await page.waitForTimeout(150);
-  await page.locator('.dock-btn[data-desk-tool="select"]').first().click();
+  // Esc puts a tool down; a command bar that keeps a Done button gets Done.
+  const dockSelect = page.locator('.dock-btn[data-desk-tool="select"]:visible');
+  for (let i = 0; i < 3 && !(await dockSelect.count()); i += 1) {
+    await page.keyboard.press("Escape");
+    await page.waitForTimeout(150);
+    const done = page.locator("button:visible", { hasText: /^Done$/ });
+    if (i > 0 && (await done.count())) await done.last().click().catch(() => {});
+  }
+  await dockSelect.first().click();
   await page.waitForTimeout(150);
 }
 

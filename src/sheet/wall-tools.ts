@@ -84,7 +84,7 @@ export function swingFor(geom: WallGeom, opening: Opening, point: Point): Openin
 /** A finished Wall run as the action main.ts applies. Null thickness takes the Sheet's default. */
 export function wallDrawAction(commit: DrawCommit & { readonly type: "drawWalls" }, sheetId: string, sheet: Sheet | null | undefined): PlotAction {
   const thicknessIn = commit.thicknessIn ?? draftThicknessIn(sheet ? sheetScale(sheet) : null);
-  return { type: "drawWalls", sheetId, points: commit.points, closed: commit.closed, thicknessIn };
+  return { type: "drawWalls", sheetId, points: commit.points, closed: commit.closed, thicknessIn, ...(wallDraft.fill ? { fill: wallDraft.fill } : {}) };
 }
 
 export function wallDrawStatus(commit: DrawCommit & { readonly type: "drawWalls" }): string {

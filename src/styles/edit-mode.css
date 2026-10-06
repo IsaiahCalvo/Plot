@@ -14,6 +14,10 @@
 /* The tab card and the strip share one width: the wider of the two. */
 .sheet-tabs {
   display: grid;
+  /* One column that may shrink to the card's max-width, so a long strip of
+     tabs scrolls inside the card instead of pushing +, the Sheet list and
+     Views under the right panel (control sweep, 2026-10-06). */
+  grid-template-columns: minmax(0, 1fr);
 }
 
 .sheet-tabs:has(> .mode-strip:not(.is-ghost)) > .sheet-tab-rail {

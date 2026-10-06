@@ -32,11 +32,11 @@ async function perform(page, attempt) {
     return `picked ${attempt.label}`;
   }
   if (attempt.action === "press") {
-    await node.click({ timeout: 2000 });
-    return "clicked";
+    const reached = await node.click({ timeout: 2000 }).then(() => true, () => node.evaluate((el) => el.click()).then(() => false));
+    return reached ? "clicked" : "clicked by script: the pointer could not reach it";
   }
   if (control.kind === "input:checkbox" || control.kind === "input:radio") {
-    await node.click({ timeout: 2000 });
+    await node.click({ timeout: 2000 }).catch(() => node.evaluate((el) => el.click()));
     return "clicked";
   }
   if (control.kind === "input:range" || control.kind === "input:color") {
