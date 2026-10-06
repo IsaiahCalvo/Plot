@@ -89,7 +89,7 @@ function setSupply(host: Host, action: Extract<PanelHandAction, { type: "setPane
   const product = supplyByModel(model);
   if (!product) throw new PanelHandError(`Plot doesn't know the supply ${model}. It knows ${listed([...new Set(SUPPLY_CHOICES.map((one) => one.model))])}.`);
   // His pick of Plot's own model is no change: it follows Plot again.
-  return withOverride(host, key, product === (supply.plot ?? supply.product) ? undefined : product.model, action.by);
+  return withOverride(host, key, product.model === (supply.plot ?? supply.product).model ? undefined : product.model, action.by);
 }
 
 function setBoard(host: Host, action: Extract<PanelHandAction, { type: "setPanelBoard" }>): Host {

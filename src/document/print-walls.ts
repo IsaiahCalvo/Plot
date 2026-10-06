@@ -6,14 +6,16 @@ import { arcSegments } from "./print-shape-geometry.ts";
 import { regularWidthIn } from "./print-text.ts";
 import { viewportBoxInches, type Sheet } from "./sheet.ts";
 import type { SymbolMark } from "./openings.ts";
-import { WALL_FILL, wallScene, type SceneZone, type WallScene } from "./wall-scene.ts";
+import { WALL_FILL, WALL_HATCH_SPACING_IN, WALL_SOLID, wallLineWeightIn, wallScene, type SceneZone, type WallScene } from "./wall-scene.ts";
 import { drawDoorTag } from "./print-door-tags.ts";
+import { hatchLines } from "./print-fill.ts";
+import type { WallFill } from "./walls.ts";
 import { ARCH_AREA_PT, ARCH_LIGHT_LINE_IN, ARCH_LINE_IN, ARCH_LINE_INK, ARCH_ROOM_PT, ARCH_TEXT_INK } from "./print-arch-ink.ts";
 
 /**
  * Walls, Openings and Zones on the issued PDF, from the same scene the screen
  * paints (wall-scene.ts), in the architecture's gray (print-arch-ink.ts): the
- * Zones' outlines, then the merged wall bodies (white fill, rooms left open by
+ * Zones' outlines, then the merged wall bodies (gray poche, hatch or hollow, rooms left open by
  * the even-odd rule, one outline with no overlaps), then each door and window
  * symbol, then the room tags on top. Zones print no fill: Schneider's rooms
  * are plain paper. The caller has already clipped to the Viewport.
@@ -85,6 +87,23 @@ export function printRoomTagLines(zone: Pick<SceneZone, "name" | "number" | "are
   return lines.map((line, index) => ({ ...line, dyIn: first + index * ROOM_LINE_IN }));
 }
 
+/** Where walls paint their Fill, as the desk does (wall-svg.ts `wallFillSvg`): gray poche, or hatch over white. */
+function paintWallFill(page: PdfPageBuilder, fill: WallFill, rings: readonly (readonly Point[])[]): void {
+  if (fill === "solid") {
+    page.fillRgb(WALL_SOLID).ringsIn(rings, "f*");
+    return;
+  }
+  if (fill === "hatch") {
+    page.fillRgb(WALL_FILL).ringsIn(rings, "f*");
+    page.save().ringsIn(rings, "W* n").lineWidthIn(ARCH_LIGHT_LINE_IN);
+    for (const [a, b] of hatchLines(rings[0] ?? [], WALL_HATCH_SPACING_IN)) {
+      page.pathIn(a, [{ kind: "L", to: b }], "S");
+    }
+    page.restore();
+  }
+}
+
+
 export function drawWallScene(page: PdfPageBuilder, sheet: Sheet, scene: WallScene = wallScene(sheet)): void {
   if (scene.bodies.length === 0 && scene.zones.length === 0) {
     return;
@@ -102,14 +121,13 @@ export function drawWallScene(page: PdfPageBuilder, sheet: Sheet, scene: WallSce
     page.ringsIn([zone.points.map((p) => shift(p, o))], "s");
   }
   page.raw("0 j");
-  for (const body of scene.bodies) {
-    const rings = body.rings.map((ring) => ring.map((p) => shift(p, o)));
-    if (body.filled) {
-      page.fillRgb(WALL_FILL).ringsIn(rings, "b*");
-    } else {
-      page.ringsIn(rings, "s");
-    }
+  for (const area of scene.fills ?? []) {
+    paintWallFill(page, area.fill, area.rings.map((ring) => ring.map((p) => shift(p, o))));
   }
+  for (const body of scene.bodies) {
+    page.lineWidthIn(wallLineWeightIn(body.weightIn)).ringsIn(body.rings.map((ring) => ring.map((p) => shift(p, o))), "s");
+  }
+  page.lineWidthIn(ARCH_LINE_IN);
   page.fillRgb(WALL_FILL);
   for (const opening of scene.openings) {
     for (const mark of opening.marks) {

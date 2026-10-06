@@ -35,8 +35,6 @@ async function pick(tag) {
   const box = await page.locator(`.device-mark[data-device-id="${id}"]`).first().boundingBox();
   await page.mouse.dblclick(box.x + box.width / 2, box.y + box.height / 2);
   await wait(700);
-  await page.keyboard.press("Escape");
-  await wait(300);
 }
 
 async function choose(selector, value) {
@@ -69,6 +67,10 @@ try {
   await shot("cr102-moved");
   await page.locator("[data-pp-sect='show-on'] [data-show-kind='panel'] .so-link").first().click();
   await wait(1200);
+  await shot("h02-picked");
+  // The page card shows with nothing picked.
+  await page.keyboard.press("Escape");
+  await wait(500);
   const card = await page.locator("[data-page-card] .pc-change-words").allTextContents();
   check(card.some((t) => t.includes("Moved door: CR-1-02 (Exterior door 1) to Reader 1 on board B")), `H02's card lists the move (${card})`);
   await shot("h02");

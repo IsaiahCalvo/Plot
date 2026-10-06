@@ -52,7 +52,8 @@ async function cables() {
   const add = page.locator('[data-pp-edit="front-cable-add"]');
   for (const code of ["!!", "a1", "m9"]) {
     await typeInto(add, code);
-    say(`add cable "${code}":`, await toastText(page));
+    const why = await page.locator(".pp-error").allTextContents();
+    say(`add cable "${code}":`, why.length ? why.join(" ") : await toastText(page));
   }
   await page.locator("[data-front-cable-table]").click();
   await wait(1200);
@@ -79,6 +80,7 @@ async function notes() {
   const pane = page.locator("[data-nl-text]").last();
   await pane.click();
   await pane.press("End");
+  await page.keyboard.press("Control+End");
   await page.keyboard.type(" Also see {sheet:typical:ZZ9}.");
   await wait(900);
   say("warning:", await page.locator(".nl-prints.is-warn").allTextContents());
@@ -88,10 +90,44 @@ async function notes() {
   say("save with no name:", await toastText(page));
 }
 
+/** Phone width: the sheet tabs fold away, so open by the same control in the DOM; the panels are drawers. */
+async function phone() {
+  const open = (id) => page.evaluate((sheet) => document.querySelector(`[data-open-sheet="${sheet}"]`)?.click(), id);
+  // The bottom bar's Layers drawer holds the panes as tabs: Properties, Layers, Notes ...
+  const drawer = async (pane) => {
+    if (!(await page.locator(`[data-phone-pane="${pane}"]`).first().isVisible().catch(() => false))) await page.locator('button:has-text("Layers")').last().click().catch(() => say("no Layers drawer"));
+    await wait(400);
+    await page.locator(`[data-phone-pane="${pane}"]`).first().click().catch(() => say(`no ${pane} tab`));
+  };
+  const sideways = () => page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
+  await open("A2");
+  await wait(900);
+  await drawer("props");
+  await wait(700);
+  say("phone: Legend rows:", await words().count(), "| visible:", await words().first().isVisible().catch(() => false), "| sideways px:", await sideways());
+  if (await words().first().isVisible().catch(() => false)) await typeInto(words().first(), "Proximity card reader");
+  say("phone: stored:", await overrides());
+  await shot("p1-a02-panel");
+  await page.locator(".fp-words").first().scrollIntoViewIfNeeded().catch(() => {});
+  await page.locator("[data-front-cable-table]").scrollIntoViewIfNeeded().catch(() => {});
+  await shot("p2-a02-cables");
+  await open("B1");
+  await wait(900);
+  await drawer("notes");
+  await wait(700);
+  say("phone: library visible:", await page.locator("[data-notes-library]").isVisible().catch(() => false), "| prints lines:", await page.locator(".nl-prints").count(), "| sideways px:", await sideways());
+  await page.locator("[data-notes-library]").scrollIntoViewIfNeeded().catch(() => {});
+  await shot("p3-b01-notes");
+}
+
 try {
   await page.goto(`${base}/index.html?reset`);
   await page.waitForSelector(".app.has-project", { timeout: 30000 });
   await wait(1500);
+  if (Number(w) < 600) {
+    await phone();
+    throw new Error("phone pass done");
+  }
   await legend();
   await cables();
   await notes();

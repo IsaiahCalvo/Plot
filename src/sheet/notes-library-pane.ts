@@ -97,4 +97,18 @@ export function installNotesLibraryPane(): void {
   void loadNotesLibrary();
   onNotesLibraryChange(() => repaintApp.peek()?.());
   document.addEventListener("click", (event) => void onClick(event));
+  // What a note prints follows his typing: the list keeps its caret, so it does not repaint per key.
+  document.addEventListener("input", (event) => {
+    const field = event.target instanceof HTMLTextAreaElement && event.target.dataset.nlText !== undefined ? event.target : null;
+    const doc = field ? currentDocument.peek()?.() : null;
+    const row = field?.closest<HTMLElement>("[data-note-row]");
+    if (!field || !doc || !row) return;
+    let next = row.nextElementSibling;
+    while (next?.classList.contains("nl-prints")) {
+      const gone = next;
+      next = next.nextElementSibling;
+      gone.remove();
+    }
+    row.insertAdjacentHTML("afterend", notePrintsHtml(doc, field.value));
+  });
 }

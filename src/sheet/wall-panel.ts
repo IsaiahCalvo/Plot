@@ -71,6 +71,7 @@ function wallsBody(document: PlotDocument, walls: readonly (Shape & { readonly g
   const mixed = walls.some((w) => Math.abs(w.geom.thicknessIn - thick) > 1e-6);
   const fills = [
     { value: "solid", label: "Solid", on: walls.every((w) => w.geom.fill === "solid") },
+    { value: "hatch", label: "Hatch", on: walls.every((w) => w.geom.fill === "hatch") },
     { value: "none", label: "None", on: walls.every((w) => w.geom.fill === "none") },
   ];
   const selection = `

@@ -194,14 +194,17 @@ function logItems(out: FrontItem[], list: DrawingList, at: { x: number; y: numbe
   const pt = SIZES[0]!.pt;
   const rowH = SIZES[0]!.rowH;
   out.push(text(at.x, at.y + 0.3, "Revision Log", pt, true));
+  const job = list.jobNumber ?? "";
+  // The job number stays on one line ("SAMPLE-0" over "1" read as two numbers, UI audit 5): its column
+  // takes the room it needs from the description's.
+  const projectW = Math.min(w * 0.3, Math.max(w * 0.14, widthOf(job, pt, false) + 0.2));
   const columns = [
     { label: "Revision Number", w: w * 0.14, align: "middle" as const },
     { label: "Revision Date", w: w * 0.13, align: "middle" as const },
-    { label: "Project Number", w: w * 0.14, align: "middle" as const },
-    { label: "Revision Description", w: w * 0.31 },
+    { label: "Project Number", w: projectW, align: "middle" as const },
+    { label: "Revision Description", w: w * 0.45 - projectW },
     { label: "Reflects Changes Up To", w: w * 0.28 },
   ];
-  const job = list.jobNumber ?? "";
   const rows = list.issues.map((issue) => [issue.number, issue.date, job, issue.description, issue.basis]);
   const bottom = table(out, { x: at.x, y: at.y + 0.5, columns, rows, sizePt: pt, rowH, headH: rowH * 2 });
   const rfiY = bottom + 0.45;

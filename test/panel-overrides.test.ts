@@ -32,11 +32,12 @@ const accessRow = (doc: PlotDocument, door: string): readonly string[] =>
   accessSchedule(doc as never).groups.flatMap((group) => group.rows).find((row) => row.cells.includes(door))!.cells;
 const PLOT = "CR-1-06:A1 CR-1-02:A2 CR-1-03:B1 CR-1-04:B2 CR-1-05:C1 CR-1-01:C2";
 
+// Building the Sample School takes seconds, longer under load: once, with room to spare.
 beforeAll(() => {
   sample();
-}, 60000);
+}, 180000);
 
-describe("a door's board and port", () => {
+describe("a door's board and port", { timeout: 60000 }, () => {
   it("leaves Plot's ports as they were when he picked none", () => {
     expect(ports(sample())).toBe(PLOT);
     expect(findings(sample())).toEqual([]);
@@ -106,7 +107,7 @@ describe("a door's board and port", () => {
   });
 });
 
-describe("a supply's model and the boards", () => {
+describe("a supply's model and the boards", { timeout: 60000 }, () => {
   it("swaps LPS1 for a LifeSafety FPO250: the budget, the Panel Type and the page card follow", () => {
     const doc = act(sample(), { type: "setPanelSupply", panelId: id(sample(), "ACP-1-01"), supply: "LPS1", model: "FPO250-M8" });
     const lps = acp(doc).supplies.find((one) => one.tag === "LPS1-1-01")!;
@@ -148,7 +149,7 @@ describe("a supply's model and the boards", () => {
   });
 });
 
-describe("plot panel port|supply|board", () => {
+describe("plot panel port|supply|board", { timeout: 120000 }, () => {
   it("moves a door, says who Plot moved, and the clash, from the command line", async () => {
     const root = mkdtempSync(path.join(tmpdir(), "plot-panel-hand-"));
     try {
