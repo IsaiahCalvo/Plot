@@ -13,6 +13,7 @@ import { isRiserSheet, riserItemsForSheet } from "../riser/riser-sheets.ts";
 import { viewportBoxInches, type Sheet } from "../sheet.ts";
 import type { PlotDocument } from "../model.ts";
 import { drawSource } from "./page-state.ts";
+import { isPatchingSheet } from "../patching.ts";
 import { groupMarks } from "./page-mark-groups.ts";
 
 /**
@@ -42,6 +43,8 @@ const BLACK = "#000000";
 
 /** True for a page Detach and Compare can read this way. */
 export function hasMarks(sheet: Sheet): boolean {
+  // The Patching Schedule draws its own table (print-patching.ts): no mark form yet.
+  if (isPatchingSheet(sheet)) return false;
   return isRiserSheet(sheet) || isDetailSheet(sheet) || isSetScheduleSheet(sheet);
 }
 
