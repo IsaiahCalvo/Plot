@@ -124,8 +124,9 @@ export const NOTES_BACKING_PAD_IN = 0.08;
 /**
  * Prints the notes. With `backing`, a white box just big enough for the words
  * goes under them first (`notesNeedBacking`), so they read on an aerial photo.
+ * `words` reads each note's live references (note-refs.ts).
  */
-export function drawNotesFrame(page: PdfPageBuilder, sheet: Sheet, backing = false): void {
+export function drawNotesFrame(page: PdfPageBuilder, sheet: Sheet, backing = false, words: (text: string) => string = (text) => text): void {
   const frame: NotesFrame | null | undefined = sheet.notes;
   if (!frame || isLayerHidden(sheet.layerStates, frame.layerId)) {
     return;
@@ -161,7 +162,9 @@ export function drawNotesFrame(page: PdfPageBuilder, sheet: Sheet, backing = fal
     const label = `${numbers.get(note.id)}.`;
     runs.push({ xIn: textX - NUMBER_GAP_IN - regularWidthIn(label, textPt), yIn: baseline, text: label });
     // A line break he typed stays a line break.
-    const lines = note.text.trim() ? note.text.split("\n").flatMap((part) => (part.trim() ? wrapRegularText(part, right - textX, textPt) : [""])) : [];
+    // A live reference ({sheet:riser}) prints the page's number as it is now.
+    const text = words(note.text);
+    const lines = text.trim() ? text.split("\n").flatMap((part) => (part.trim() ? wrapRegularText(part, right - textX, textPt) : [""])) : [];
     lines.forEach((line, index) => {
       if (line) runs.push({ xIn: textX, yIn: baseline + index * lineIn, text: line });
     });
