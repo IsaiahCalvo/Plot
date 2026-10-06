@@ -36,6 +36,8 @@ function pageStyles(): CSSStyleSheet[] {
 
 /** A page's name is this tall on screen. */
 const LABEL_PX = 18;
+/** The least gap between a name and the page above it; less, and the name sits on its own page's corner. */
+const LABEL_CLEAR_PX = 10;
 
 /** Below this zoom a page shows a small copy of its plan's bitmap. */
 const THUMB_BELOW = 0.25;
@@ -95,7 +97,8 @@ export class SetPage {
    */
   placeLabel(cam: { zoom: number; x: number; y: number }, shown: boolean): void {
     // Zoomed so far out that the gap above is shorter than the name: the name sits on the page's corner instead.
-    const inside = this.box.room * cam.zoom < LABEL_PX;
+    // A name needs its own height and a clear gap over it, or it reads as the caption of the page above (UI audit 6).
+    const inside = this.box.room * cam.zoom < LABEL_PX + LABEL_CLEAR_PX;
     const at = shown ? `${Math.round(cam.x + this.box.x * cam.zoom)},${Math.round(cam.y + this.box.y * cam.zoom)},${Math.round(this.box.w * cam.zoom)},${inside ? 1 : 0}` : "off";
     if (at === this.labelAt) return;
     this.labelAt = at;

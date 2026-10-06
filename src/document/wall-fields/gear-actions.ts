@@ -3,7 +3,7 @@ import { overridesOf } from "../overrides.ts";
 import { addableGear, findGear, swapsFor } from "./catalog.ts";
 import type { ClosetGear, GearItem } from "./gear.ts";
 import { fixedBox } from "./gear-edit.ts";
-import { ADD_SLOT, gearKey, gearKeyParts, nextAddSlot, type GearProp, type ModelPick, type WallOffset } from "./gear-overrides.ts";
+import { ADD_SLOT, gearKey, gearKeyParts, nextAddSlot, TYPED_LIMITS, type GearProp, type ModelPick, type TypedModel, type WallOffset } from "./gear-overrides.ts";
 
 /**
  * The checks and actions behind every change to a wall layout box, shared by
@@ -52,13 +52,54 @@ function why(item: GearItem, gear: ClosetGear): string {
   return "";
 }
 
-/** Swap a box's model to a catalog box (id or part number) or a typed part number; null puts Plot's back. */
-export function modelActions(gear: ClosetGear, row: BoxRow, text: string | null, by: OverrideBy = "desk"): OverrideAction[] {
+/** Does the box sit in the rack by rack unit (its size is units), or on the plywood (inches)? */
+export const inRackUnits = (item: GearItem): boolean => item.units !== undefined;
+
+/** A typed model checked and tidied, or a GearError in plain words. */
+export function checkTyped(item: GearItem, typed: TypedModel): TypedModel {
+  const part = typed.partNumber.trim();
+  if (!part) throw new GearError("Type the part number. It can't be blank.");
+  if (part.length > TYPED_LIMITS.part) throw new GearError(`Keep the part number to ${TYPED_LIMITS.part} characters or fewer.`);
+  const maker = typed.maker?.trim() ?? "";
+  if (maker.length > TYPED_LIMITS.maker) throw new GearError(`Keep the maker to ${TYPED_LIMITS.maker} characters or fewer.`);
+  const description = typed.description?.trim() ?? "";
+  if (description.length > TYPED_LIMITS.description) throw new GearError(`Keep the description to ${TYPED_LIMITS.description} characters or fewer.`);
+  const out: { -readonly [K in keyof TypedModel]: TypedModel[K] } = { partNumber: part, ...(maker ? { maker } : {}), ...(description ? { description } : {}) };
+  if (inRackUnits(item)) {
+    if (typed.widthIn !== undefined || typed.heightIn !== undefined) throw new GearError(`${boxName(item)} sits in the rack, so give its size in rack units, not inches.`);
+    if (typed.units !== undefined) {
+      if (!Number.isInteger(typed.units) || typed.units < 1 || typed.units > TYPED_LIMITS.maxUnits) throw new GearError(`A box in the rack takes 1 to ${TYPED_LIMITS.maxUnits} rack units, in whole units.`);
+      if (typed.units !== item.units) out.units = typed.units;
+    }
+    return out;
+  }
+  if (typed.units !== undefined) throw new GearError(`${boxName(item)} hangs on the plywood, so give its width and height in inches, not rack units.`);
+  for (const [name, value] of [["width", typed.widthIn], ["height", typed.heightIn]] as const) {
+    if (value === undefined) continue;
+    if (!Number.isFinite(value) || value < TYPED_LIMITS.minIn || value > TYPED_LIMITS.maxIn) throw new GearError(`Give a ${name} from ${TYPED_LIMITS.minIn} to ${TYPED_LIMITS.maxIn} in.`);
+  }
+  if (typed.widthIn !== undefined && typed.widthIn !== item.size.w) out.widthIn = typed.widthIn;
+  if (typed.heightIn !== undefined && typed.heightIn !== item.size.h) out.heightIn = typed.heightIn;
+  return out;
+}
+
+/** Swap a box's model to a catalog box (id or part number) or a typed part number (with maker, words and size); null puts Plot's back. */
+export function modelActions(gear: ClosetGear, row: BoxRow, text: string | TypedModel | null, by: OverrideBy = "desk"): OverrideAction[] {
   const { item } = row;
   const refuse = why(item, gear);
   if (refuse) throw new GearError(refuse);
   const reset = (): OverrideAction[] => (item.hand?.includes("model") ? [set(gear.closet.key, item.key, "model", undefined, by)] : []);
   if (text === null) return reset();
+  if (typeof text !== "string") {
+    // Size it from Plot's box, not the box as swapped now.
+    const base = { ...item, size: item.plot?.size ?? item.size, ...(item.plot?.units !== undefined ? { units: item.plot.units } : {}) };
+    const pick = checkTyped(base, text);
+    const known = findGear(pick.partNumber);
+    if (known && known.kind === item.kind && !pick.maker && !pick.description && pick.units === undefined && pick.widthIn === undefined && pick.heightIn === undefined) return modelActions(gear, row, pick.partNumber, by);
+    const now = item.hand?.includes("model") ? item.typed : undefined;
+    if (now && JSON.stringify(now) === JSON.stringify(pick)) return [];
+    return [set(gear.closet.key, item.key, "model", pick, by)];
+  }
   const typed = text.trim();
   if (!typed) throw new GearError("Give the model: a catalog id like UPS3000, or a part number.");
   const eq = findGear(typed);

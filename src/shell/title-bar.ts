@@ -1,3 +1,4 @@
+import { isPatchingSheet } from "../document/patching.ts";
 import { drawingNumber } from "../document/sheet.ts";
 import type { PlotDocument } from "../document/model.ts";
 import { slot } from "./paint-slots.ts";
@@ -5,6 +6,7 @@ import { SAVE_WORD, saveDotClass, saveState, type SaveState } from "./contracts.
 import { chromeState } from "./chrome-state.ts";
 import { icon } from "./icons.ts";
 import { keyText } from "./keymap.ts";
+import { splitButtonHtml } from "./split-button.ts";
 import { isGeneratedPage } from "../document/page-sources.ts";
 
 /**
@@ -54,7 +56,7 @@ export function renderSheetTabStripHtml(input: {
           // A draft (slice 19): marked on the tab, and the tip says it is out of the set.
           const draft = sheet.inSet === false;
           const title = draft ? `${named} (draft, not in the set)` : named;
-          return `<button type="button" class="sheet-tab${draft ? " is-draft" : ""}" role="tab" data-open-sheet="${escapeAttr(sheet.id)}" data-sheet-tab="${escapeAttr(sheet.id)}" data-patching="${sheet.kind === "schedule" && sheet.id.startsWith("PS")}"${draft ? " data-draft" : ""} aria-selected="${current}" aria-current="${current}" data-tip="${escapeAttr(title)}" data-tip-key="${escapeAttr(drawingNumber(sheet.id))}" data-tip-side="bottom">${escapeAttr(drawingNumber(sheet.id))}</button>`;
+          return `<button type="button" class="sheet-tab${draft ? " is-draft" : ""}" role="tab" data-open-sheet="${escapeAttr(sheet.id)}" data-sheet-tab="${escapeAttr(sheet.id)}" data-patching="${isPatchingSheet(sheet)}"${draft ? " data-draft" : ""} aria-selected="${current}" aria-current="${current}" data-tip="${escapeAttr(title)}" data-tip-key="${escapeAttr(drawingNumber(sheet.id))}" data-tip-side="bottom">${escapeAttr(drawingNumber(sheet.id))}</button>`;
         })
         .join("");
       return `<span class="tab-section" data-section="${escapeAttr(section.letter)}"><span class="tab-section-letter">${escapeAttr(section.letter)}</span>${tabs}</span>`;
@@ -80,6 +82,7 @@ export function renderSheetTabStripHtml(input: {
       <span class="tab-fade is-end" aria-hidden="true"></span>
       ${add}
       <button type="button" class="tab-all" data-sheets-menu aria-haspopup="menu" aria-label="${allWord}" data-tip="${allWord}" data-tip-key="${keyText("prev-sheet")}, ${keyText("next-sheet")}" data-tip-side="bottom">${icon("caret", 14)}</button>
+      ${splitButtonHtml()}
     </div>`;
 }
 

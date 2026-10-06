@@ -68,7 +68,9 @@ export function missingVerbs(facts: SelectionBarFacts): string {
   if (!facts.canMoveSheet) out.push("Move to Sheet shows once the job has a second plan Sheet.");
   if (facts.onPlan === false) out.push(`To duplicate, pick ${them} on the plan.`);
   if (!facts.hasClosets) out.push("Send to closet shows once the job has a closet.");
-  if (facts.elsewhere && facts.elsewhere.count > 0) out.push(`${facts.elsewhere.count} more ${facts.elsewhere.count === 1 ? "is" : "are"} on ${facts.elsewhere.sheets}. Pick ${facts.elsewhere.count === 1 ? "it" : "them"} there.`);
+  // After "To duplicate, pick them on the plan." a second "Pick them there" said it twice (UI audit 6).
+  const there = facts.onPlan === false ? "" : ` Pick ${facts.elsewhere?.count === 1 ? "it" : "them"} there.`;
+  if (facts.elsewhere && facts.elsewhere.count > 0) out.push(`${facts.elsewhere.count} more ${facts.elsewhere.count === 1 ? "is" : "are"} on ${facts.elsewhere.sheets}.${there}`);
   return out.join(" ");
 }
 

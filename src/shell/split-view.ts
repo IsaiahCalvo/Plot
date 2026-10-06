@@ -839,7 +839,8 @@ export function installSplitView(input: SplitHost): void {
     const button = target?.closest<HTMLElement>("[data-split-menu]");
     if (!button) return;
     const r = button.getBoundingClientRect();
-    openMenuAt(r.left, r.top - 4, modeRows(), event.detail > 0);
+    // The button sits by the page tabs now (UI audit 6): the menu drops below it.
+    openMenuAt(r.left, r.top > innerHeight / 2 ? r.top - 4 : r.bottom + 4, modeRows(), event.detail > 0);
   });
   for (const fact of MODE_FACTS) {
     registerCommand({ id: `split:${fact.mode}`, label: fact.label, icon: fact.icon, words: fact.words, run: () => setSplitMode(fact.mode), enabled: () => Boolean(host?.document()) });
