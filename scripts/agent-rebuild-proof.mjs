@@ -69,5 +69,5 @@ for (const r of compared.results) {
   console.log(`  ${r.match ? "match " : "DIFFER"} ${r.sheet}: ${how}`);
 }
 if (compared.extra.length) console.log(`Extra pages in the rebuild: ${compared.extra.join(" ")}`);
-console.log(`plot commands run: ${report.commands.length}. Report: ${path.relative(REPO, path.join(DIR, "report.json"))}`);
+console.log(`plot commands run: ${report.commands.length}.${argv.includes("--keep") ? ` Report and both jobs: ${path.relative(REPO, DIR)}` : " Both jobs deleted (--keep keeps them)."}`);
 if (!argv.includes("--keep") && existsSync(DIR)) rmSync(DIR, { recursive: true, force: true });

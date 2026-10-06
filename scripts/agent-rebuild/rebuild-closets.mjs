@@ -71,12 +71,12 @@ export function homeRuns({ plot, job, pages, facts, scratch }) {
       if (head) points[points.length - 1] = head.at.reduce((tip, p) => (Math.hypot(p.x - before.x, p.y - before.y) > Math.hypot(tip.x - before.x, tip.y - before.y) ? p : tip));
       const label = [...drawn.lines].sort((a, b) => near(a.at) - near(b.at))[0];
       const to = label ? label.text.replace(/^TO /, "") : "";
-      const added = plot("pathway", "add", job, "--sheet", sheet.number, "--kind", "homeRun", "--points", points.map((p) => `${p.x},${p.y}`).join(" "), ...(to ? ["--to", to] : []));
+      plot("pathway", "add", job, "--sheet", sheet.number, "--kind", "homeRun", "--points", points.map((p) => `${p.x},${p.y}`).join(" "), ...(to ? ["--to", to] : []));
       const name = plot("pathway", "list", job, "--sheet", sheet.number).at(-1);
       const want = [...new Set(facts.cables.filter((c) => c.Pathway === `Home run to ${to}`).map((c) => c.From))];
       const have = name.devices.filter((d) => !/^(DC|MD|REX)-/.test(d));
       if (want.length !== have.length || want.some((d) => !have.includes(d))) plot("pathway", "edit", job, name.pathway, "--devices", want.length ? want.join(",") : "none");
-      out.push(`Home run ${name.pathway} to ${to}${added ? "" : ""}, ${want.length} cables' Devices in it.`);
+      out.push(`Home run ${name.pathway} to ${to}: ${want.length ? want.join(", ") : "no Device's cable"} in it, as the old Cable Schedule says.`);
     }
   }
   return out;

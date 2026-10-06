@@ -68,15 +68,6 @@ export function readTable(lines, headers, { key = /./, within = [0, 1110] } = {}
   return out;
 }
 
-/** The lines just under a label in the title block, like "Sample School" under the strip's top. */
-export function textNear(lines, label, { dx = [-5, 400], dy = [-2, 40] } = {}) {
-  const at = lines.find((line) => line.text === label);
-  if (!at) return [];
-  return lines
-    .filter((line) => line !== at && line.x - at.x >= dx[0] && line.x - at.x <= dx[1] && line.y - at.y >= dy[0] && line.y - at.y <= dy[1])
-    .sort((a, b) => a.y - b.y || a.x - b.x);
-}
-
 /** Groups of rows under a closet heading ("MDF (120), switch by others"), as the Patching Schedule prints them. */
 export function closetHeadings(lines) {
   return lines.filter((line) => /^(MDF|IDF \d+) \(\w+\)(, .*)?$/.test(line.text)).map((line) => ({ y: line.y, closet: line.text.split(" (")[0], room: line.text.match(/\((\w+)\)/)[1] }));
