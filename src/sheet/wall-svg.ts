@@ -7,8 +7,10 @@ import { DOOR_TAG_EDGE_IN, doorTagBaselineIn, doorTagPath } from "../document/pr
 import type { Shape } from "../document/shapes.ts";
 import type { Sheet } from "../document/sheet.ts";
 import { wallOutline, type WallFillArea } from "../document/wall-geometry.ts";
-import { hatchLines } from "../document/print-fill.ts";
-import { sheetScale, WALL_FILL, WALL_HATCH_SPACING_IN, WALL_SOLID, wallLineWeightIn, wallScene, ZONE_TINT_ALPHA, zoneTagLines, type WallScene } from "../document/wall-scene.ts";
+import { fillSvg } from "../document/fill-paint.ts";
+import { WALL_HATCH_SCALE } from "../document/fill-style.ts";
+import { ARCH_LIGHT_LINE_IN } from "../document/print-arch-ink.ts";
+import { sheetScale, WALL_FILL, WALL_SOLID, wallLineWeightIn, wallScene, ZONE_TINT_ALPHA, zoneTagLines, type WallScene } from "../document/wall-scene.ts";
 import type { WallGeom } from "../document/walls.ts";
 import { focusedOpening, noteSheet } from "./wall-focus.ts";
 
@@ -86,7 +88,6 @@ export function wallSceneCasingSvg(scene: WallScene, sheet: Sheet, px: number, w
   return `<g class="plan-casing-plain" fill="none" stroke="#fff" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true">${zones}${bodies}${openings}</g>`;
 }
 
-let hatchSeq = 0;
 
 /**
  * Where walls paint their Fill: Solid lays the poche gray; Hatch lays thin 45°
@@ -94,15 +95,11 @@ let hatchSeq = 0;
  * Underlay shows through. print-walls.ts paints the same.
  */
 export function wallFillSvg(area: WallFillArea, px: number, ink: string, strokePx: number): string {
-  const d = ringsPath(area.rings, px);
-  if (area.fill === "solid") {
-    return `<path class="wall-fill" data-wall-fill="solid" d="${d}" fill="${WALL_SOLID}" fill-rule="evenodd" stroke="none" />`;
-  }
-  const id = `wall-hatch-${++hatchSeq}`;
-  const lines = hatchLines(area.rings[0] ?? [], WALL_HATCH_SPACING_IN)
-    .map(([a, b]) => `M${n(a.xIn * px)} ${n(a.yIn * px)}L${n(b.xIn * px)} ${n(b.yIn * px)}`)
-    .join("");
-  return `<clipPath id="${id}"><path d="${d}" clip-rule="evenodd" /></clipPath><g class="wall-fill" data-wall-fill="hatch"><path d="${d}" fill="${WALL_FILL}" fill-rule="evenodd" stroke="none" /><path class="wall-hatch" d="${lines}" clip-path="url(#${id})" fill="none" stroke="${esc(ink)}" stroke-width="${n(Math.max(strokePx * 0.5, 0.75))}" /></g>`;
+  void strokePx;
+  const paint = area.paint ?? (area.fill === "solid" ? { kind: "solid" as const, color: WALL_SOLID } : { kind: "hatch" as const, pattern: "ANSI31", color: ink, scale: WALL_HATCH_SCALE, angleDeg: 0 });
+  // The same Fill painter shapes use (fill-paint.ts); a hatched wall keeps white under its lines.
+  const svg = fillSvg(paint, area.rings, px, "wall-fill", { under: WALL_FILL, lineIn: ARCH_LIGHT_LINE_IN });
+  return svg.replace(`class="wall-fill"`, `class="wall-fill" data-wall-fill="${area.fill}"`).replace(`class="hatch-lines"`, `class="hatch-lines wall-hatch"`);
 }
 
 /** Zones and wall bodies: painted under every other Shape. `casing` goes between them. */

@@ -5,7 +5,8 @@ import type { Shape, StrokeStyle } from "./shapes.ts";
 import type { Sheet } from "./sheet.ts";
 import { distanceToSegment, type Point } from "./geom.ts";
 import type { WallGeom } from "./walls.ts";
-import { pointInRing, solidSample, wallOutline, type WallBody, type WallEdge, type WallFillArea } from "./wall-geometry.ts";
+import { pointInRing, solidSample, wallOutline, type WallBody, type WallEdge, type WallFillArea, type WallInput } from "./wall-geometry.ts";
+import { fillOf, WALL_SOLID_GRAY } from "./fill-style.ts";
 import { isWall, WALL_STROKE_IN } from "./wall-actions.ts";
 import { ARCH_LINE_IN } from "./print-arch-ink.ts";
 import { zoneAreaLabel, zoneLabelPoint, type ZoneGeom } from "./zones.ts";
@@ -20,7 +21,7 @@ import { placeZoneTag, type PlanTextBox } from "./plan-text.ts";
 /** The paper under a door leaf or a window's panes. */
 export const WALL_FILL = "#ffffff";
 /** A Solid wall's poche: Schneider's architecture gray, so a filled wall reads on white paper and the Devices stay the darkest ink. */
-export const WALL_SOLID = "#bababa";
+export const WALL_SOLID = WALL_SOLID_GRAY;
 /** A Hatch wall: thin 45° lines this far apart on paper, over white. */
 export const WALL_HATCH_SPACING_IN = 0.06;
 
@@ -225,7 +226,7 @@ function edgeWeights(body: WallBody, walls: readonly (Shape & { readonly geom: W
 
 export function wallScene(sheet: Sheet, planText?: readonly PlanTextBox[]): WallScene {
   const walls = sheet.shapes.filter((shape) => isWall(shape) && !isLayerHidden(sheet.layerStates, shape.layerId)).filter(isWall);
-  const outline = wallOutline(walls.map((shape) => ({ id: shape.id, geom: shape.geom })));
+  const outline = wallOutline(walls.map((shape) => ({ id: shape.id, geom: shape.geom, paint: fillOf(shape) as WallInput["paint"] })));
   const openings = walls.flatMap((shape) =>
     shape.geom.openings
       .filter((opening) => !isLayerHidden(sheet.layerStates, opening.layerId))

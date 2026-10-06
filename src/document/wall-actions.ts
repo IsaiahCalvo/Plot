@@ -88,6 +88,12 @@ export function drawWallsOn(
   return { ...sheet, shapes: [...sheet.shapes, ...added] };
 }
 
+function dropUndefinedFill(shape: Shape): Shape {
+  if (!("fill" in shape) || shape.fill !== undefined) return shape;
+  const { fill: _gone, ...rest } = shape;
+  return rest;
+}
+
 function changeWall(sheet: Sheet, shapeId: string, change: (geom: WallGeom) => WallGeom): Sheet {
   const found = sheet.shapes.find((shape) => shape.id === shapeId);
   if (!isWall(found)) {
@@ -206,7 +212,10 @@ export function applyWallEdit(sheet: Sheet, edit: WallEdit): Sheet {
   }
   if (edit.op === "fill") {
     const fill: WallFill = parseWallFill(edit.fill);
-    return edit.shapeIds.reduce((next, id) => changeWall(next, id, (geom) => ({ ...geom, fill })), sheet);
+    // The plain word takes the wall back to its stock look: a Fill style (fill-style.ts) set earlier goes.
+    const ids = new Set(edit.shapeIds);
+    const plain: Sheet = { ...sheet, shapes: sheet.shapes.map((shape): Shape => (ids.has(shape.id) && isWall(shape) ? { ...shape, fill: undefined } : shape)).map(dropUndefinedFill) };
+    return edit.shapeIds.reduce((next, id) => changeWall(next, id, (geom) => ({ ...geom, fill })), plain);
   }
   if (!Number.isFinite(edit.lengthIn) || edit.lengthIn < 0.01) {
     throw new Error("Type a wall length above 0");
