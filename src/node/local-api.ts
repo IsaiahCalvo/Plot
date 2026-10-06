@@ -43,6 +43,8 @@ import { parseWiring } from "../document/typical-wiring-parse.ts";
 import { parseCableTypes } from "../document/cable-types.ts";
 import { readVendorArt, vendorArtDir } from "./vendor-art.ts";
 import { handleMapApi } from "./map-api.ts";
+import { notesLibraryRoute } from "../document/notes-library-api.ts";
+import { emptyNotesLibrary, NOTES_LIBRARY_FILE, parseNotesLibrary, type NotesLibrary } from "../document/notes-library.ts";
 import { COMMANDS, runCommand } from "../agent/commands.ts";
 import { lastStepFor } from "../agent/journal.ts";
 import { readRevision } from "../document/plot-store.ts";
@@ -75,6 +77,23 @@ function readTypicalsLibrary(root: string): TypicalsLibrary {
 
 function writeTypicalsLibrary(root: string, library: TypicalsLibrary): void {
   const file = path.join(root, TYPICALS_LIBRARY_FILE);
+  const temp = `${file}.${process.pid}.tmp`;
+  writeFileSync(temp, `${JSON.stringify(library, null, 2)}\n`);
+  renameSync(temp, file);
+}
+
+/** The EDC notes library: a file in the jobs root beside the Typicals library (notes-library.ts). */
+function readNotesLibrary(root: string): NotesLibrary {
+  const file = path.join(root, NOTES_LIBRARY_FILE);
+  try {
+    return existsSync(file) ? parseNotesLibrary(readFileSync(file, "utf8")) : emptyNotesLibrary();
+  } catch {
+    return emptyNotesLibrary();
+  }
+}
+
+function writeNotesLibrary(root: string, library: NotesLibrary): void {
+  const file = path.join(root, NOTES_LIBRARY_FILE);
   const temp = `${file}.${process.pid}.tmp`;
   writeFileSync(temp, `${JSON.stringify(library, null, 2)}\n`);
   renameSync(temp, file);
@@ -213,6 +232,12 @@ export function plotLocalApi(): Plugin {
             const settings = parseToolSettings(isRecord(body) ? body.settings : null);
             writeToolSettings(root, settings);
             sendJson(res, 200, { settings });
+            return;
+          }
+
+          const notes = await notesLibraryRoute(req.method ?? "GET", url, () => readJson(req), { read: () => readNotesLibrary(root), write: (library) => writeNotesLibrary(root, library) });
+          if (notes) {
+            sendJson(res, notes.status, notes.body);
             return;
           }
 

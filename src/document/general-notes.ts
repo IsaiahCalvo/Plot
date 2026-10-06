@@ -1,6 +1,6 @@
 import { addNoteItemOn, addNotesOn, NotesError } from "./notes.ts";
 import { fitNotesFrame } from "./notes-fit.ts";
-import { allSheets, drawingNumber, viewportBoxInches, type PlotLike, type Sheet } from "./sheet.ts";
+import { viewportBoxInches, type PlotLike, type Sheet } from "./sheet.ts";
 
 /**
  * General notes for a floor plan, set where Schneider sets them: a numbered
@@ -11,12 +11,18 @@ import { allSheets, drawingNumber, viewportBoxInches, type PlotLike, type Sheet 
 
 export const GENERAL_NOTES_WIDTH_IN = 6.4;
 
-export function generalNoteTexts(document: PlotLike): string[] {
-  const riser = allSheets(document).find((sheet) => sheet.kind === "riser" || /^C\d+$/.test(sheet.id));
+/**
+ * Note 3 keeps a live reference (note-refs.ts): it prints the riser's number
+ * as it is now, and follows the riser when its Sheets renumber. Before there
+ * is a riser it prints "See the riser for ...".
+ */
+export const RISER_NOTE = "See {sheet:riser} for closets, backbones and head-end equipment.";
+
+export function generalNoteTexts(_document?: PlotLike): string[] {
   return [
     "Home run each cable to the closet the Cable Schedule names for it. Label both ends with the cable tag.",
     "Mount each device at the height its typical detail shows, unless noted otherwise.",
-    riser ? `See ${drawingNumber(riser.id)} for the riser: closets, backbones and head-end equipment.` : "See the riser for closets, backbones and head-end equipment.",
+    RISER_NOTE,
   ];
 }
 

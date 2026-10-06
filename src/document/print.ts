@@ -31,6 +31,7 @@ import { drawTitleBlockStrip } from "./print-title-block.ts";
 import { sheetRevisionRows } from "./revisions.ts";
 import { drawMarkers } from "./print-markers.ts";
 import { drawNotesFrame, notesNeedBacking } from "./print-notes.ts";
+import { noteText, type NoteRefHost } from "./note-refs.ts";
 import {
   ARCH_D_HEIGHT_IN,
   ARCH_D_WIDTH_IN,
@@ -373,6 +374,11 @@ function drawPatchingTable(page: PdfPageBuilder, document: PrintDocument, sheet:
 
 type BuiltSheetPage = { readonly page: ReturnType<PdfPageBuilder["build"]>; readonly use: PdfUnderlayUse | null };
 
+/** A note's words as they print: its live references read now (note-refs.ts). */
+function notesWords(document: PrintDocument): (text: string) => string {
+  return (text) => noteText(document as unknown as NoteRefHost, text);
+}
+
 function renderSheetPage(document: PrintDocument, sheet: Sheet, pdfSource: PdfUnderlaySource | null, planText: readonly PlanTextBox[]): BuiltSheetPage {
   const page = new PdfPageBuilder();
   let use: PdfUnderlayUse | null = null;
@@ -390,7 +396,7 @@ function renderSheetPage(document: PrintDocument, sheet: Sheet, pdfSource: PdfUn
     drawFrontSheet(page, document as unknown as FrontHost, sheet);
     drawShapes(page, sheet);
     drawViewportEdge(page, sheet);
-    drawNotesFrame(page, sheet);
+    drawNotesFrame(page, sheet, false, notesWords(document));
   } else if (isRiserSheet(sheet)) {
     drawRiserSheet(page, { ...document, typicals: document.typicals ?? [], cableTypes: document.cableTypes ?? [] }, sheet);
     drawShapes(page, sheet);
@@ -427,7 +433,7 @@ function renderSheetPage(document: PrintDocument, sheet: Sheet, pdfSource: PdfUn
       drawShapes(inner, seen, "text");
       drawPathways(inner, document, seen);
     });
-    drawNotesFrame(page, sheet, notesNeedBacking(sheet, viewportBoxInches(sheet), underlayPrints(sheet)));
+    drawNotesFrame(page, sheet, notesNeedBacking(sheet, viewportBoxInches(sheet), underlayPrints(sheet)), notesWords(document));
     // The north arrow and key plan, in the frame's lower right corner (plan-furniture.ts).
     const furniture = planFurniture(document, sheet);
     if (furniture) drawGeneratedColumn(page, { ...furniture, scale: 1 }, viewportBoxInches(sheet));
