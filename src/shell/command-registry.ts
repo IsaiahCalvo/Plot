@@ -96,9 +96,6 @@ export function allCommands(): Command[] {
     forward("open-plt", "Open another PLT", "folder", "[data-open-another]", { words: "open job file" }),
     forward("add-sheet", "Add a Sheet", "plus", "[data-add-sheet]", { words: "new page" }),
     forward("duplicate-sheet", "Duplicate this Sheet", "sheet", "[data-duplicate-sheet]", { words: "copy floor" }),
-    forward("camera-schedule", "Camera Schedule", "table", `[data-open-schedule="camera"]`, { words: "excel xlsx" }),
-    forward("door-schedule", "Door Schedule", "table", `[data-open-schedule="door"]`, { words: "excel xlsx" }),
-    forward("patching-schedule", "Patching Schedule", "table", `[data-open-schedule="patching"]`, { words: "excel xlsx" }),
     {
       id: "shortcuts",
       label: "Keyboard shortcuts",
@@ -147,6 +144,7 @@ export function searchCommands(query: string, limit = 5): Command[] {
   if (!q) {
     return [];
   }
+  const terms = q.split(/\s+/);
   const scored = allCommands()
     .map((command) => {
       const label = command.label.toLowerCase();
@@ -156,6 +154,8 @@ export function searchCommands(query: string, limit = 5): Command[] {
       if (key === q || (command.alias ?? "").toLowerCase() === q) score = 100;
       else if (label.startsWith(q)) score = 80 - label.length / 100;
       else if (words.some((word) => word.startsWith(q))) score = 60 - label.length / 100;
+      // Two words ("move plan", "cable sched"): each one starts a word of the name or its extra words.
+      else if (terms.length > 1 && terms.every((term) => words.some((word) => word.startsWith(term)))) score = 55 - label.length / 100;
       else if (label.includes(q)) score = 40;
       if (score > 0 && command.enabled && !command.enabled()) score -= 30;
       return { command, score };
@@ -163,6 +163,18 @@ export function searchCommands(query: string, limit = 5): Command[] {
     .filter((item) => item.score > 0)
     .sort((a, b) => b.score - a.score);
   return scored.slice(0, limit).map((item) => item.command);
+}
+
+/**
+ * The one action whose short name is exactly what he typed: its key ("L") or
+ * its AutoCAD name ("RO", "DIM"). Space runs only this, as in AutoCAD; any
+ * other Space is a space, so "move plan" can be typed (UI audit 9, Left 1).
+ */
+export function exactShortName(query: string): Command | undefined {
+  const q = query.trim().toLowerCase();
+  if (!q) return undefined;
+  const hits = allCommands().filter((command) => (command.key ?? "").toLowerCase() === q || (command.alias ?? "").toLowerCase() === q);
+  return hits.find((command) => !command.enabled || command.enabled()) ?? hits[0];
 }
 
 export function commandById(id: string): Command | undefined {

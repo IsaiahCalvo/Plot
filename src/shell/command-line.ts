@@ -1,6 +1,6 @@
 import { chromeState, setChromeState, openLeftPanel } from "./chrome-state.ts";
 import { icon } from "./icons.ts";
-import { commandById, runCommand, searchCommands, type Command } from "./command-registry.ts";
+import { commandById, exactShortName, runCommand, searchCommands, type Command } from "./command-registry.ts";
 import { activeTool } from "./contracts.ts";
 import { searchAll, searchHost, type SearchHit } from "../sheet/block-search.ts";
 import { armSymbol } from "../sheet/library-place.ts";
@@ -9,8 +9,10 @@ import { armSymbol } from "../sheet/library-place.ts";
  * Rayon's command line swaps the dock for a 578-wide card. Isaiah asked for
  * less (2026-10-06): the dock stays, and search is one row as wide as the dock,
  * joined to its top edge. Actions / Blocks on the left, the field after it, at
- * most five matches floating above. Up and Down move the highlight; Enter or
- * Space runs it; Esc closes the row.
+ * most five matches floating above. Up and Down move the highlight; Enter
+ * runs it; Esc closes the row. Space runs only an exact short name ("L",
+ * "RO", "DIM"), as in AutoCAD; otherwise it types a space, so two-word
+ * actions ("move plan", "cable schedule") can be typed.
  *
  * It re-renders its own rows as he types, never the whole app, so the caret
  * and the focus stay where they are.
@@ -248,10 +250,16 @@ function onKey(event: KeyboardEvent): void {
     const active = count === 0 ? 0 : (line.active + step + count) % count;
     setChromeState({ commandLine: { ...line, active } });
     refreshRows();
-  } else if (event.key === "Enter" || (event.key === " " && line.query.trim() !== "")) {
+  } else if (event.key === "Enter") {
     event.preventDefault();
     event.stopPropagation();
     runActive();
+  } else if (event.key === " " && tab === "actions" && line.active === 0 && field.selectionStart === field.value.length && exactShortName(line.query)) {
+    // Space after a short name runs it ("L" then Space is Line); any other Space types.
+    event.preventDefault();
+    event.stopPropagation();
+    const command = exactShortName(line.query);
+    if (command) runPicked(command);
   } else if (event.key === "Tab") {
     event.preventDefault();
     tab = tab === "actions" ? "blocks" : "actions";
