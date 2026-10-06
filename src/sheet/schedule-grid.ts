@@ -1,10 +1,11 @@
 import jspreadsheet from "jspreadsheet-ce";
+import { fitColumnWidth } from "./grid-fit.ts";
 import "jsuites/dist/jsuites.css";
 import "jspreadsheet-ce/dist/jspreadsheet.css";
 import type { OpenScheduleKind, PlotDocument } from "../document/model.ts";
 import { deviceOfGridRow, gridViewOf, planGridPaste, type GridEdit, type GridPastePlan, type GridView } from "./schedule-grid-map.ts";
 import { claimGridKeys, installGridKeys, type GridKeyTarget } from "./schedule-grid-keys.ts";
-import { tileWords } from "./stencil.ts";
+import { blockLabel, tileWords } from "./stencil.ts";
 import { selectedDeviceIds } from "../document/select.ts";
 import { duplicateCells, invalidCells, orderedRows, scheduleContextItems } from "./schedule-link.ts";
 import { openMenuAt } from "./context-menu-bind.ts";
@@ -79,7 +80,7 @@ function typeSource(document: PlotDocument, kind: OpenScheduleKind): jspreadshee
   const category = kind === "camera" ? "cameras" : "doors";
   return document.stencil.blocks
     .filter((block) => block.categoryId === category)
-    .map((block) => ({ id: block.name, name: `${tileWords(document, block).name} (${block.name})` }));
+    .map((block) => ({ id: block.name, name: blockLabel(document, block) }));
 }
 
 /** The Typical column picks from the Project's current codes, so a new Typical is offered at once. */
@@ -250,20 +251,34 @@ function showPickedType(td: HTMLTableCellElement, source: readonly jspreadsheet.
   }, 0);
 }
 
-let ruler: CanvasRenderingContext2D | null = null;
+let ruler: HTMLSpanElement | null = null;
 
 /**
- * Type and Door take the width of their longest value, up to 190 px, so
- * "Card reader (CR)" and "Reception door" read whole while Description has
- * room to give (critique 5, finding 8). The rest keep their set widths.
+ * A word's width as the grid sets it: a hidden span inside a `.sc-grid`, so it
+ * takes the grid's face, tracking and tabular figures ("IDF 1 (110)" came out
+ * 4 px short off a canvas). 1 px spare: a column's width rounds down.
  */
-function fitWidth(view: GridView, column: GridView["columns"][number], index: number): number {
-  if (column.key !== "type" && column.key !== "door") return column.width;
-  ruler ??= window.document.createElement("canvas").getContext("2d");
-  if (!ruler) return column.width;
-  ruler.font = `400 12px ${getComputedStyle(window.document.body).fontFamily || "sans-serif"}`;
-  const longest = Math.max(ruler.measureText(column.title).width + 28, ...view.cells.map((row) => ruler!.measureText(row[index] ?? "").width + 20));
-  return Math.round(Math.min(190, Math.max(column.width, longest)));
+function gridTextWidth(text: string, medium = false): number {
+  if (!ruler) {
+    const box = window.document.createElement("div");
+    box.className = "sc-grid";
+    box.setAttribute("aria-hidden", "true");
+    box.style.cssText = "position:absolute;left:-9999px;top:0;visibility:hidden;pointer-events:none";
+    ruler = window.document.createElement("span");
+    ruler.style.whiteSpace = "pre";
+    box.append(ruler);
+    window.document.body.append(box);
+  }
+  ruler.style.fontWeight = medium ? "var(--weight-medium)" : "";
+  ruler.textContent = text;
+  return ruler.getBoundingClientRect().width + 1;
+}
+
+/** `names` turns a pick cell's id into the words it shows ("CR" reads "Card reader (CR)"). */
+function fitWidth(view: GridView, column: GridView["columns"][number], index: number, pick: boolean, names?: ReadonlyMap<string, string>): number {
+  const shown = view.cells.map((row) => row[index] ?? "").map((value) => names?.get(value) ?? value);
+  // The first column (Tag, or the group) prints medium, as panels.css sets td[data-x="0"]; its header stays regular.
+  return fitColumnWidth(gridTextWidth, column.title, shown, pick, (text) => gridTextWidth(text, index === 0));
 }
 
 function create(input: { document: PlotDocument; kind: OpenScheduleKind; view: GridView; handlers: GridHandlers }): Live {
@@ -271,9 +286,11 @@ function create(input: { document: PlotDocument; kind: OpenScheduleKind; view: G
   host.className = "sc-grid";
   host.dataset.scheduleGrid = input.kind;
   const source = typeSource(input.document, input.kind);
+  const typeNames = new Map(source.flatMap((item) => (typeof item === "object" ? [[String(item.id), String(item.name)] as const] : [])));
+  const isPick = (column: GridView["columns"][number]): boolean => (column.key === "type" && source.length > 0) || column.key === "typical";
   const columns: jspreadsheet.Column[] = input.view.columns.map((column, index) => ({
     title: column.title,
-    width: fitWidth(input.view, column, index),
+    width: fitWidth(input.view, column, index, isPick(column), column.key === "type" ? typeNames : undefined),
     readOnly: column.readOnly,
     align: "left",
     type: (column.key === "type" && source.length > 0) || column.key === "typical" ? "dropdown" : "text",

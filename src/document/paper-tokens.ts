@@ -59,6 +59,28 @@ export const SHEET = {
   contentInset: { left: 5, top: 6 },
 } as const;
 
+/**
+ * Where every page's tables and their titles start, in 11x17 points right of
+ * the frame's left edge (UI audit 4, 2026-10-04): one inset for the Legend,
+ * the Drawing List, the set schedules, the Enclosure Schedule (G01) and the
+ * board schedule (H01). Schneider's Legend columns start 13.4 pt in (x 67.4)
+ * and his tables 5 to 27 pt in (tokens.json `sheet.contentInset.tableLeftX`).
+ * 13.2 pt is 0.4 sheet inch, where the Legend and set schedules already sat.
+ */
+export const CONTENT_LEFT_PT = 13.2;
+
+/**
+ * One title band (UI audit 4, 2026-10-04): every page's first titles (a
+ * schedule's, a Legend heading, the Drawing List's, a wall layout's, a
+ * detail's, a panel layout's) have their tops 6 pt under the frame's top,
+ * Schneider's title y of 24 (tokens.json `sheet.contentInset.titleY`), so a
+ * title's baseline sits its own size lower. Returns sheet inches under the
+ * frame's top.
+ */
+export function titleBaselineIn(sizePt11: number): number {
+  return sheetIn(SHEET.contentInset.top + sizePt11);
+}
+
 /** Type sizes in 11x17 points (tokens.json `type`). */
 export const TYPE = {
   coverTitle: 36,
@@ -121,6 +143,12 @@ export const SPACING = {
   terminationScheduleRow: 14.4,
   cellPaddingLeft: 1.9,
   planNotePitch: 15,
+} as const;
+
+/** Wall layout words in 11x17 points (tokens.json `pages.wallLayout`). */
+export const WALL = {
+  /** Calibri Bold 8.04 pt over each wall layout and rack elevation. */
+  title: 8.04,
 } as const;
 
 /** Floor plan marks in 11x17 points (tokens.json `pages.floorPlan`). */

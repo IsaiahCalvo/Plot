@@ -114,6 +114,16 @@ export function tileWords(document: PlotDocument, block: Block): { name: string;
   return { name: blockWord(block, series), series: series || block.name };
 }
 
+/**
+ * A Block named in a pick or a card: "Card reader (CR)", its words then its
+ * code. When the words are the code ("Verkada CD53"), once, not "Verkada CD53
+ * (Verkada CD53)" (UI audit 4).
+ */
+export function blockLabel(document: PlotDocument, block: Block): string {
+  const name = tileWords(document, block).name;
+  return name === block.name ? name : `${name} (${block.name})`;
+}
+
 function matches(document: PlotDocument, block: Block, category: Category | null): boolean {
   void category;
   const words = queryWords(stencilQuery);

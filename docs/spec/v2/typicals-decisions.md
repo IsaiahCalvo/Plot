@@ -347,6 +347,14 @@ UX architecture slice 16, the selection bar on picks from any page (2026-10-04).
 - 2026-10-04 (made by Claude, Isaiah may overrule): A riser group on two floors still picks its Devices on one plan Sheet (one selection lives on one Sheet). The bar's note says how many are left out and where: "7 more are on B02. Pick them there."
 - 2026-10-04: Send to closet, Typical and Move to Sheet act on every picked Device in one step, so one Ctrl+Z undoes all of them.
 
+UI audit 4 (2026-10-04). `docs/ui/audit-ui/ROUND-4.md`. Tests: `test/audit-ui-4.test.ts`.
+
+- 2026-10-04 (made by Claude, Isaiah may overrule): One title band. Every page's first titles (a schedule's, a Legend heading, the Drawing List's, a wall layout's, a detail's, a panel layout's) have their tops 6 pt under the frame on 11x17, Schneider's title y of 24, so each baseline sits its own size lower (`titleBaselineIn` in `paper-tokens.ts`). The Legend and Drawing List move up with their headings; detail and wall drawings stay where they were.
+- 2026-10-04 (made by Claude, Isaiah may overrule): One left edge for every schedule page: the Legend, the Drawing List, the set schedules, the Enclosure Schedule (G01) and the board schedule (H01) start 13.2 pt in from the frame on 11x17 (`CONTENT_LEFT_PT`), where Schneider's Legend columns start. G01 and H01 started 18 pt in.
+- 2026-10-04 (made by Claude, Isaiah may overrule): A table's grid sizes each column to its header or longest value when it opens, as Excel's AutoFit does, between 56 and 260 px. A longer value ends in an ellipsis.
+- 2026-10-04 (made by Claude, Isaiah may overrule): A Block whose words are its code is named once in picks and cards ("Verkada CD53", not "Verkada CD53 (Verkada CD53)"); "Card reader (CR)" keeps its code.
+- 2026-10-04 (made by Claude, Isaiah may overrule): A one-floor riser keeps its 251 pt band (550 Madison's tallest is 252 pt); Schneider's 126 pt bands come from a six-floor Sheet.
+
 UX architecture slice 11, panel port and supply overrides (2026-10-04). `docs/ui/ux-architecture/BUILD-PLAN.md`, slice 11. Tests: `test/panel-overrides.test.ts`; look: `scripts/panel-overrides-look.mjs` on the built site at 1440 x 900.
 
 - 2026-10-04 (made by Claude, Isaiah may overrule): A door can take the board and port you pick: the Port field in the door's right panel lists every port on its panel, Plot's pick first, or `plot panel port <job> CR-1-02 --board B --port "Reader 1"`. Your pick sticks when Plot draws the panel again, wears the dot, and "Use Plot's port" (or `--plot`) gives the door back to Plot. H02's drawing and Termination Schedule, the Access schedule (I01), the door's "Lands on" and its Show on link all read it.
