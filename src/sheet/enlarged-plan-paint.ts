@@ -59,11 +59,13 @@ async function renderCrop(underlay: Underlay, vp: PlotViewport): Promise<HTMLCan
   return canvas;
 }
 
-export async function paintEnlargedPlans(root: ParentNode, sheet: Sheet): Promise<void> {
+export async function paintEnlargedPlans(root: ParentNode, sheet: Sheet, extra: readonly PlotViewport[] = []): Promise<void> {
   const underlay = sheet.viewport.underlay;
   for (const frame of root.querySelectorAll<HTMLElement>("[data-enlarged-plan], [data-viewport-picture]")) {
     const crop = frame.querySelector<HTMLElement>("[data-enlarged-crop]");
-    const plan = findViewport(sheet, frame.dataset.enlargedPlan ?? frame.dataset.viewportPicture ?? "");
+    const id = frame.dataset.enlargedPlan ?? frame.dataset.viewportPicture ?? "";
+    // The key plan's view is worked out, not stored: the desk hands it in.
+    const plan = findViewport(sheet, id) ?? extra.find((vp) => vp.id === id);
     if (!crop || !plan) continue;
     crop.replaceChildren();
     const shown = underlay && !isLayerHidden(sheet.layerStates, underlay.layerId) && !plan.hiddenLayerIds.includes(underlay.layerId) ? underlay : null;

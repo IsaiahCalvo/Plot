@@ -79,7 +79,7 @@ import { bindNotesFrame, notesHint, renderMarkerLayerHtml, renderNotesFrameHtml 
 import { noteText } from "../document/note-refs.ts";
 import { bindSheetTable, renderSheetTableHtml } from "./sheet-table-view.ts";
 import { bindSheetViews, paintSheetViewCrops, renderSheetViewsHtml } from "./sheet-view-ui.ts";
-import { calloutsSvgHtml, passivePlanHtml, renderEnlargedPlansHtml, shapeClipCss, stillDeviceLayerHtml } from "./enlarged-plan-ui.ts";
+import { calloutsSvgHtml, keyPictureHtml, passivePlanHtml, renderEnlargedPlansHtml, shapeClipCss, stillDeviceLayerHtml } from "./enlarged-plan-ui.ts";
 import { liveCamFor, liveExtraViewport, liveViewportId, noteLiveCam, setLiveViewport } from "./live-viewport.ts";
 import { viewportAt, viewportCamOf, viewportScaleLabel, type PlotViewport } from "../document/viewports.ts";
 import { sheetSeenBy } from "../document/print-enlarged.ts";
@@ -2079,7 +2079,8 @@ export function bindDesk(input: {
   void paintSheetViewCrops(input.root, sheet);
   // Enlarged closet plans (G14): zoomed frames of the same plan.
   bindEnlargedPlans({ root: input.root, paper, sheet, closets: input.document?.closets ?? [] });
-  void paintEnlargedPlans(input.root, sheet);
+  const keyView = input.document ? planFurniture(input.document, sheet)?.keyView : undefined;
+  void paintEnlargedPlans(input.root, sheet, keyView ? [keyView.vp] : []);
 
   bindNotesFrame({
     root: input.root,
@@ -2297,5 +2298,6 @@ function planFurnitureHtml(document: PlotDocument, sheet: Sheet): string {
   const view = viewportBoxInches(sheet);
   const k = PX_PER_IN;
   const item = generatedColumnSvg({ ...furniture, scale: 1, typicalId: "plan-furniture" });
-  return `<svg class="plan-furniture" data-plan-furniture aria-hidden="true" style="position:absolute;left:${view.x * k}px;top:${view.y * k}px;pointer-events:none;overflow:visible" width="${view.w * k}" height="${view.h * k}" viewBox="0 0 ${view.w} ${view.h}">${item}</svg>`;
+  // The key plan's view of the floor sits under its lines (key-plan-view.ts).
+  return `${furniture.keyView ? keyPictureHtml(sheet, furniture.keyView.vp, k) : ""}<svg class="plan-furniture" data-plan-furniture aria-hidden="true" style="position:absolute;left:${view.x * k}px;top:${view.y * k}px;pointer-events:none;overflow:visible" width="${view.w * k}" height="${view.h * k}" viewBox="0 0 ${view.w} ${view.h}">${item}</svg>`;
 }

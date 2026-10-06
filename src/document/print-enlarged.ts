@@ -108,6 +108,35 @@ function drawTitle(page: PdfPageBuilder, sheet: Sheet, vp: PlotViewport, paper: 
   page.textIn({ xIn: x, yIn: y + VIEW_SCALE_GAP_IN, text: viewportScaleLabel(vp, paper), sizePt: VIEW_SCALE_PT, font: "F1", color: "#111111" });
 }
 
+/** The plan inside a view's frame, through its transform, line weights kept. */
+function drawThrough(page: PdfPageBuilder, sheet: Sheet, vp: PlotViewport, seen: Sheet, drawPlan: DrawPlanContent): void {
+  page.save();
+  page.raw(viewportCm(sheet, vp));
+  const was = page.strokeScale;
+  page.strokeScale = was * vp.k;
+  try {
+    drawPlan(page, seen);
+  } finally {
+    page.strokeScale = was;
+    page.restore();
+  }
+}
+
+/**
+ * The key plan's view of the whole floor (key-plan-view.ts): white, then the
+ * floor plan alone at the key's tiny scale, cut to the frame. Its frame,
+ * outlines, hatch and numbers print over it as plan furniture.
+ */
+export function drawKeyView(page: PdfPageBuilder, sheet: Sheet, vp: PlotViewport, drawPlan: DrawPlanContent): void {
+  const f = vp.frame;
+  page.save();
+  const corner = (xIn: number, yIn: number) => ({ kind: "L" as const, to: { xIn, yIn } });
+  page.pathIn({ xIn: f.xIn, yIn: f.yIn }, [corner(f.xIn + f.widthIn, f.yIn), corner(f.xIn + f.widthIn, f.yIn + f.heightIn), corner(f.xIn, f.yIn + f.heightIn), corner(f.xIn, f.yIn)], "W n");
+  page.fillRgb("#ffffff").rectIn(f.xIn, f.yIn, f.widthIn, f.heightIn, "f");
+  drawThrough(page, sheet, vp, { ...sheet, shapes: [], pathways: [] }, drawPlan);
+  page.restore();
+}
+
 /**
  * Every added view on the Sheet, over the main plan: a white frame, the plan
  * inside it at the view's scale and turn (the same plan code the main view

@@ -107,6 +107,12 @@ function viewBoxHtml(sheet: Sheet, vp: PlotViewport, px: number, planHtml: strin
     </div>`;
 }
 
+/** The key plan's view of the whole floor (key-plan-view.ts): the floor plan alone, painted into its crop like any view. */
+export function keyPictureHtml(sheet: Sheet, vp: PlotViewport, px: number): string {
+  const main = viewportBoxInches(sheet);
+  return `<div class="viewport-picture key-plan-picture" data-viewport-picture="key" aria-hidden="true" style="left:${vp.frame.xIn * px}px;top:${vp.frame.yIn * px}px;width:${vp.frame.widthIn * px}px;height:${vp.frame.heightIn * px}px">${viewBoxHtml(sheet, vp, px, "", { w: main.w, h: main.h })}</div>`;
+}
+
 /** The shape as CSS clip-path: polygon() in the frame's own box. */
 export function shapeClipCss(vp: PlotViewport): string {
   if (vp.clip.kind !== "polygon") return "";

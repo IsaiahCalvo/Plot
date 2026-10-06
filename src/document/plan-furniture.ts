@@ -1,6 +1,7 @@
 import type { Prim } from "./typical-gen/geometry.ts";
 import { contentHash, inkBox, type GeneratedColumn } from "./typical-drawing.ts";
 import { allSheets, drawingNumber, viewportBoxInches, type PlotLike, type Sheet } from "./sheet.ts";
+import { keyAreaOnPaper, keyPlanView, type KeyPlanView } from "./key-plan-view.ts";
 
 /**
  * A floor plan Sheet's furniture, drawn by Plot in the lower right corner of
@@ -85,8 +86,48 @@ function keyPlan(right: number, bottom: number, sheets: readonly Sheet[], here: 
   return out;
 }
 
-/** The furniture's drawing, placed in the Sheet's Viewport, or null when the Sheet has none. */
-export function planFurniture(document: PlotLike, sheet: Sheet): { x: number; y: number; column: GeneratedColumn } | null {
+function hatch(x: number, y: number, w: number, h: number, step: number, tag: string): Prim[] {
+  const out: Prim[] = [];
+  for (let d = step; d < w + h; d += step) {
+    const ax = x + Math.max(0, d - h), ay = y + Math.min(h, d);
+    const bx = x + Math.min(w, d), by = y + Math.max(0, d - w);
+    out.push({ t: "line", x1: ax, y1: ay, x2: bx, y2: by, w: 0.35, tag });
+  }
+  return out;
+}
+
+/**
+ * The key plan drawn over its view of the floor (key-plan-view.ts): the
+ * frame, each Sheet's part outlined and numbered, this one hatched and
+ * heavier, and KEY PLAN under it. The floor plan itself is painted under
+ * these lines by the desk and the PDF. Main view inches.
+ */
+function keyViewPrims(sheet: Sheet, view: KeyPlanView): Prim[] {
+  const box = viewportBoxInches(sheet);
+  const f = view.vp.frame;
+  const fx = f.xIn - box.x;
+  const fy = f.yIn - box.y;
+  const out: Prim[] = [];
+  for (const area of view.areas) {
+    const pts = keyAreaOnPaper(view, area).map((p) => [p.xIn - box.x, p.yIn - box.y] as [number, number]);
+    const xs = pts.map((p) => p[0]);
+    const ys = pts.map((p) => p[1]);
+    // Kept inside the frame, so a part that runs past the floor's edge still reads.
+    const x = Math.max(fx, Math.min(...xs));
+    const y = Math.max(fy, Math.min(...ys));
+    const r = { x, y, w: Math.min(fx + f.widthIn, Math.max(...xs)) - x, h: Math.min(fy + f.heightIn, Math.max(...ys)) - y };
+    if (area.here) out.push(...hatch(r.x, r.y, r.w, r.h, 0.08, "keyHatch"));
+    out.push({ t: "rect", x: r.x, y: r.y, w: r.w, h: r.h, sw: area.here ? 1.2 : 0.6, tag: "keyBox" });
+    if (area.here) out.push({ t: "rect", x: r.x + r.w / 2 - 0.22, y: r.y + r.h / 2 - 0.09, w: 0.44, h: 0.16, sw: 0, fill: "#ffffff", tag: "keyLabelBack" });
+    out.push({ t: "text", x: r.x + r.w / 2, y: r.y + r.h / 2 + 0.045, s: area.number, size: 8, bold: area.here, anchor: "middle", font: "arial", tag: "keyNumber" });
+  }
+  out.push({ t: "rect", x: fx, y: fy, w: f.widthIn, h: f.heightIn, sw: 0.6, tag: "keyFrame" });
+  out.push({ t: "text", x: fx, y: fy + f.heightIn + 0.22, s: "KEY PLAN", size: 10, bold: true, font: "arial", tag: "keyTitle" });
+  return out;
+}
+
+/** The furniture's drawing, placed in the Sheet's Viewport, or null when the Sheet has none. `keyView` is the key plan's view of the floor, when it has one, for the desk and the PDF to paint the plan under it. */
+export function planFurniture(document: PlotLike, sheet: Sheet): { x: number; y: number; column: GeneratedColumn; keyView?: KeyPlanView } | null {
   const deg = northDegOf(sheet);
   const keys = keyPlanSheets(document, sheet);
   if (deg === null && keys.length === 0) return null;
@@ -95,8 +136,11 @@ export function planFurniture(document: PlotLike, sheet: Sheet): { x: number; y:
   const cx = view.w - EDGE_IN - NORTH_RADIUS_IN - 0.1;
   const cy = view.h - EDGE_IN - NORTH_RADIUS_IN - 0.05;
   if (deg !== null) prims.push(...northArrow(cx, cy, deg));
-  if (keys.length) prims.push(...keyPlan(deg !== null ? cx - NORTH_RADIUS_IN - 0.5 : view.w - EDGE_IN, view.h - EDGE_IN, keys, sheet.id));
+  const right = deg !== null ? cx - NORTH_RADIUS_IN - 0.5 : view.w - EDGE_IN;
+  const keyView = keys.length ? keyPlanView(sheet, keys, { right, bottom: view.h - EDGE_IN - 0.22 }) : null;
+  if (keyView) prims.push(...keyViewPrims(sheet, keyView));
+  else if (keys.length) prims.push(...keyPlan(right, view.h - EDGE_IN, keys, sheet.id));
   const drawing = { width: view.w, height: view.h, prims, face: "arial" as const };
   const box = inkBox(prims, "arial");
-  return { x: box.x, y: box.y, column: { drawing, box, hash: contentHash(JSON.stringify(prims)) } };
+  return { x: box.x, y: box.y, column: { drawing, box, hash: contentHash(JSON.stringify(prims)) }, ...(keyView ? { keyView } : {}) };
 }
