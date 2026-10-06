@@ -4,6 +4,7 @@ import { allSheets, drawingNumber, type Sheet } from "../document/sheet.ts";
 import { isLayerHidden } from "../document/layers.ts";
 import { parseViewScale, sheetViewports, viewportRef, viewportScaleLabel, viewportTitle, viewShows, type PlotViewport } from "../document/viewports.ts";
 import { cornerOf, notchShape } from "../document/view-shape.ts";
+import { calloutTag } from "../document/view-callout.ts";
 import { ArgsError, arg, bool, flag, flags, need, parsePairArg, type Args } from "./args.ts";
 import { findSheetRef } from "./refs.ts";
 import { read, write, type Command } from "./command-types.ts";
@@ -34,6 +35,9 @@ function describe(document: PlotDocument, sheet: Sheet, vp: PlotViewport) {
     locked: vp.locked,
     hiddenLayers: vp.hiddenLayerIds,
     // The frame's outline: "rectangle", or its points in paper inches.
+    // Its callout on the main plan, and the tag the callout and the view's title both carry.
+    callout: vp.callout ?? "none",
+    ...(vp.kind === "main" ? {} : { tag: calloutTag(sheet, vp) }),
     shape: vp.clip.kind === "polygon" ? vp.clip.points.map((p) => [round(p.xIn), round(p.yIn)]) : "rectangle",
     // The Devices it shows. Each is still one Device: schedules and counts read the job, not the views.
     devices: document.devices
@@ -150,6 +154,12 @@ function setOps(document: PlotDocument, args: Args, vp: PlotViewport): EnlargedP
   // A notch cuts the frame as this call leaves it.
   const shape = shapeOp(args, { ...vp, frame });
   if (shape) ops.push(shape);
+  const callout = flag(args, "callout");
+  if (callout !== undefined) {
+    const style = callout.trim().toLowerCase();
+    if (style !== "box" && style !== "cloud" && style !== "none" && style !== "off") throw new ArgsError(`--callout takes box, cloud or none, not "${callout}"`);
+    ops.push({ op: "callout", id, callout: style === "box" || style === "cloud" ? style : null });
+  }
   if (bool(args, "lock")) ops.push({ op: "lock", id, locked: true });
   return ops;
 }
@@ -163,7 +173,7 @@ export const VIEWPORT_COMMANDS: Command[] = [
   },
   {
     name: "viewport add",
-    usage: `plot viewport add <job> --sheet B01 --crop x,y,w,h [--scale 1/4"] [--title "MDF (120)"] [--at x,y] [--size w,h] [--rotate 90] [--shape "x,y x,y x,y .." | --notch tr[,w,h]]`,
+    usage: `plot viewport add <job> --sheet B01 --crop x,y,w,h [--scale 1/4"] [--title "MDF (120)"] [--at x,y] [--size w,h] [--rotate 90] [--shape "x,y x,y x,y .." | --notch tr[,w,h]] [--callout box|cloud]`,
     summary: "Add a view of part of the plan: --crop is the part to show, in Viewport inches. It lands in clear paper inside the frame, off the plan notes, other views and key plan, nearest the title block, at 1/2\" = 1'-0\" (or the largest scale that fits) unless --scale, --at or --size say otherwise.",
     run: (ctx, args) =>
       write(ctx, args, (doc) => {
@@ -176,20 +186,20 @@ export const VIEWPORT_COMMANDS: Command[] = [
         const made = applyEnlargedPlanAction(sheet, addOp);
         const added = sheetViewports(made).find((item) => item.id === id)!;
         const steps: PlotAction[] = [action(sheet, addOp)];
-        const more = setOps(doc, args, added).filter((op) => op.op === "frame" || op.op === "rotate" || op.op === "shape");
+        const more = setOps(doc, args, added).filter((op) => op.op === "frame" || op.op === "rotate" || op.op === "shape" || op.op === "callout");
         return [...steps, ...more.map((op) => action(sheet, op))];
       }, "Add a view"),
   },
   {
     name: "viewport set",
-    usage: `plot viewport set <job> <B01/2> [--title ..] [--scale 1/4"] [--at x,y] [--size w,h] [--center x,y] [--rotate 90] [--lock|--unlock] [--hide-layer L,..] [--show-layer L,..] [--shape "x,y x,y x,y .." | --notch tr[,w,h] | --rect]`,
-    summary: "Change an added view: its name, scale, frame on the paper, the plan point at its middle, its turn, its lock, the layers it hides, and its outline (--shape points in paper inches, --notch a corner, --rect back to a rectangle; the plan holds still on the paper). The main view (B01/1) keeps the template's frame and the plan's own scale.",
+    usage: `plot viewport set <job> <B01/2> [--title ..] [--scale 1/4"] [--at x,y] [--size w,h] [--center x,y] [--rotate 90] [--lock|--unlock] [--hide-layer L,..] [--show-layer L,..] [--shape "x,y x,y x,y .." | --notch tr[,w,h] | --rect] [--callout box|cloud|none]`,
+    summary: "Change an added view: its name, scale, frame on the paper, the plan point at its middle, its turn, its lock, the layers it hides, its outline (--shape points in paper inches, --notch a corner, --rect back to a rectangle; the plan holds still on the paper), and its callout on the main plan (--callout box or cloud: drawn around what the view shows, tagged like 1/B01, the same tag its title carries; none takes it off). The main view (B01/1) keeps the template's frame and the plan's own scale.",
     run: (ctx, args) =>
       write(ctx, args, (doc) => {
         const { sheet, vp } = findViewportRef(doc, arg(args, 1, "the view, like B01/2"));
         if (vp.kind === "main") throw new ArgsError(`${viewportRef(sheet, vp)} is the main view. Its frame is the template's and its scale is the plan's own; change the plan's scale with calibrate, or add a view.`);
         const ops = setOps(doc, args, vp);
-        if (ops.length === 0) throw new ArgsError("Say what to change: --title, --scale, --at, --size, --center, --rotate, --lock, --unlock, --hide-layer, --show-layer, --shape, --notch or --rect");
+        if (ops.length === 0) throw new ArgsError("Say what to change: --title, --scale, --at, --size, --center, --rotate, --lock, --unlock, --hide-layer, --show-layer, --shape, --notch, --rect or --callout");
         return ops.map((op) => action(sheet, op));
       }, "Change a view"),
   },

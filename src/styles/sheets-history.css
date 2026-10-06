@@ -552,6 +552,8 @@ body.is-row-drag .sl-drop-hint {
 .ce-wrap {
   max-height: 300px;
   overflow: auto;
+  /* Room under the last row for the sideways scroll bar, so it never sits on UPS-1's buttons (UI audit 7). */
+  padding-bottom: var(--scroll-rail);
   margin: 0 var(--sp-2);
   border: 1px solid var(--hairline);
   border-radius: 4px;

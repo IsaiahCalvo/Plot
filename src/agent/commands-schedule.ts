@@ -138,7 +138,7 @@ export function printedKindOfName(ref: string): string {
 }
 
 function setColumns(document: PlotDocument, kind: string) {
-  if (kind === "patching") throw new ArgsError("The Patching Schedule prints Schneider's columns, in Plot's order.");
+  if (kind === "patching") throw new ArgsError("The Patching Schedule prints every column, in Plot's order, for the installer to fill in.");
   if (isCustomTableKind(kind)) {
     const found = customTableOf(document, customIdOf(kind));
     if (!found) throw new ArgsError(`There is no table "${kind}". plot table list gives each one's id.`);
@@ -166,7 +166,7 @@ function columnKeys(columns: readonly { key: string; header: string }[], list: s
 
 export function printColumnsReport(document: PlotDocument, kind: string) {
   const title = printedTitle(kind);
-  if (kind === "patching") return { schedule: kind, title, inSet: scheduleInSet(document, kind), columns: "Schneider's columns, in Plot's order" };
+  if (kind === "patching") return { schedule: kind, title, inSet: scheduleInSet(document, kind), columns: "every column, in Plot's order" };
   const columns = setColumns(document, kind);
   const view = document.tableViews?.[kind];
   const keyCol = keyColumn(kind, columns);

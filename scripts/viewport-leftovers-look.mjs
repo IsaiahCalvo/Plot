@@ -166,6 +166,61 @@ export async function polygonWalk() {
   await shot("p7-reloaded");
 }
 
+export async function calloutWalk() {
+  if ((await views()).length === 0) await addView();
+  await pickView();
+  await page.locator("[data-view-callout]").first().selectOption("box");
+  await wait(800);
+  say("callout:", (await views())[0]?.callout, "svg on the plan:", await page.locator("[data-view-callouts]").count(), "title bubble:", await page.locator(".view-title-bubble").count());
+  await shot("c1-callout-box");
+  await pickView();
+  await page.locator("[data-view-callout]").first().selectOption("cloud");
+  await wait(800);
+  await shot("c2-callout-cloud");
+  // Pan the view: the callout follows what it shows.
+  const before = await page.locator("[data-view-callouts] polyline, [data-view-callouts] polygon, [data-view-callouts] path").first().boundingBox();
+  await pickView();
+  await page.locator("[data-viewport-pan]").first().click();
+  await wait(400);
+  const frame = await page.locator("[data-enlarged-plan]").first().boundingBox();
+  const sx = frame.x + frame.width * 0.15;
+  const sy = frame.y + frame.height * 0.85;
+  await page.mouse.move(sx, sy);
+  await page.mouse.down();
+  await page.mouse.move(sx + 60, sy - 20, { steps: 8 });
+  await page.mouse.up();
+  await wait(800);
+  const after = await page.locator("[data-view-callouts] polyline, [data-view-callouts] polygon, [data-view-callouts] path").first().boundingBox();
+  say("callout moved with the pan:", JSON.stringify(before && { x: Math.round(before.x) }), "->", JSON.stringify(after && { x: Math.round(after.x) }));
+  await shot("c3-panned");
+  // Work in the main view: the callout zooms with the plan.
+  const paperBox = await page.locator("[data-paper]").boundingBox();
+  await page.mouse.click(paperBox.x + 10, paperBox.y + 10);
+  await wait(300);
+  await page.mouse.dblclick(paperBox.x + paperBox.width * 0.5, paperBox.y + paperBox.height * 0.8);
+  await wait(900);
+  await page.mouse.move(after.x + after.width / 2, after.y + after.height / 2);
+  await page.mouse.wheel(0, -400);
+  await wait(900);
+  await shot("c4-main-zoomed");
+  await page.keyboard.press("Escape");
+  await wait(300);
+  await page.keyboard.press("Escape");
+  await wait(600);
+  await page.keyboard.press("Control+z");
+  await wait(700);
+  say("after undo the pan: callout", (await views())[0]?.callout);
+  // Delete the view: its callout goes with it.
+  await pickView();
+  await page.locator("[data-enlarged-delete]").first().click();
+  await wait(800);
+  say("after delete: views", (await views()).length, "callout svg", await page.locator("[data-view-callouts]").count());
+  await shot("c5-deleted");
+  await page.keyboard.press("Control+z");
+  await wait(800);
+  say("after undo delete: views", (await views()).length, "callout svg", await page.locator("[data-view-callouts]").count());
+}
+
 try {
   await page.goto(`${base}/index.html?reset`);
   await page.waitForSelector(".app.has-project", { timeout: 30000 });
@@ -174,6 +229,7 @@ try {
   await wait(800);
   const only = process.env.LOOK_ONLY ?? "all";
   if (only === "all" || only === "polygon") await polygonWalk();
+  if (only === "all" || only === "callout") await calloutWalk();
   writeFileSync(path.join(outDir, "job.json"), JSON.stringify(await school()));
   say("page scroll:", JSON.stringify(await page.evaluate(() => ({ scrollWidth: document.documentElement.scrollWidth, innerWidth: window.innerWidth }))));
   say("errors:", errors.length ? errors.join(" | ") : "none");
