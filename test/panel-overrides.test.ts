@@ -51,16 +51,16 @@ describe("a door's board and port", { timeout: 60000 }, () => {
     expect(acp(doc).landings.find((l) => l.door.lead.name === "CR-1-02")!.pinned).toBe(true);
     expect(findings(doc)).toEqual([]);
     // H02's Termination Schedule and its drawing.
-    const row = terminationTable(acp(doc), () => null).rows.find((one) => one[2] === "Exterior door 1")!;
-    expect(row.slice(0, 4)).toEqual(["B", "MR52", "Exterior door 1", "Reader 1"]);
+    const row = terminationTable(acp(doc), () => null).rows.find((one) => one[2] === "D-1-02")!;
+    expect(row.slice(0, 4)).toEqual(["B", "MR52", "D-1-02", "Reader 1"]);
     const h2 = (one: PlotDocument) => panelSheetColumn(one, sheet(one, "H2"), () => null)!.hash;
     expect(h2(doc)).not.toBe(h2(before));
     expect(whereShown(doc, refOfDevice(id(doc, "CR-1-02"))).find((place) => place.number === "H02")?.words).toBe("Board B, Reader 1");
     // I01: the Access schedule's board and its terminations (Reader 1 takes inputs 1 and 2).
-    const access = accessRow(doc, "Exterior door 1");
+    const access = accessRow(doc, "D-1-02");
     expect(access).toContain("B (MR52)");
     expect(access.join(" ")).toContain("CR(L1)-Reader 1 / DC(L3)-Reader 1 IN1 / REX(L2)-Reader 1 IN2");
-    expect(accessRow(doc, "Exterior door 2")).toContain("A (LP1502)");
+    expect(accessRow(doc, "D-1-03")).toContain("A (LP1502)");
     // The door's "Lands on", and its Port field with the dot and "Use Plot's port".
     expect(landingWords(panelJob(doc), id(doc, "CR-1-02"))).toBe("ACP-1-01, MR52 Position B, Reader 1, lock on LPS1-1-01 Output 2");
     const card = panelSection(doc, doc.devices.find((device) => device.name === "CR-1-02")!);
@@ -77,7 +77,7 @@ describe("a door's board and port", { timeout: 60000 }, () => {
     // The first pick keeps the port; the second goes to Plot's next free port, and the check says so.
     expect(ports(doc)).toBe(PLOT);
     expect(findings(doc)).toEqual([
-      "Port taken: Reader 1 on board B already has CR-1-03 (Exterior door 2), so CR-1-02 (Exterior door 1) goes to Reader 2 on board A. Pick a free port for CR-1-02.",
+      "Port taken: Reader 1 on board B already has CR-1-03 (D-1-03), so CR-1-02 (D-1-02) goes to Reader 2 on board A. Pick a free port for CR-1-02.",
     ]);
     expect(findings(doc)[0]).toContain("Reader 1 on board B already has CR-1-03");
   });
@@ -141,9 +141,9 @@ describe("a supply's model and the boards", { timeout: 60000 }, () => {
 
   it("lists his panel changes on H02's page card and in the ACP's panel", () => {
     const doc = move(sample(), "CR-1-02", "B", 1);
-    expect(overridesOnSheet(doc, sheet(doc, "H2")).map((row) => row.words)).toEqual(["Moved door: CR-1-02 (Exterior door 1) to Reader 1 on board B"]);
+    expect(overridesOnSheet(doc, sheet(doc, "H2")).map((row) => row.words)).toEqual(["Moved door: CR-1-02 (D-1-02) to Reader 1 on board B"]);
     const acpCard = panelSection(doc, doc.devices.find((device) => device.name === "ACP-1-01")!);
-    expect(acpCard).toContain("Moved door: CR-1-02 (Exterior door 1) to Reader 1 on board B");
+    expect(acpCard).toContain("Moved door: CR-1-02 (D-1-02) to Reader 1 on board B");
     expect(acpCard).toContain('data-panel-hand="supply"');
     expect(acpCard).toContain('data-panel-hand="add"');
   });
@@ -162,7 +162,7 @@ describe("plot panel port|supply|board", { timeout: 120000 }, () => {
       };
       const moved = await run("port", "School", "CR-1-02", "--board", "B", "--port", "Reader 1");
       expect(moved.landsOn).toBe("ACP-1-01, MR52 Position B, Reader 1, lock on LPS1-1-01 Output 2");
-      expect(moved.moved).toEqual(["CR-1-03 (Exterior door 2) moves to ACP-1-01, Reader 2 on board A"]);
+      expect(moved.moved).toEqual(["CR-1-03 (D-1-03) moves to ACP-1-01, Reader 2 on board A"]);
       expect(moved.findings).toEqual([]);
       await expect(run("port", "School", "CR-1-02", "--board", "B", "--port", "Reader 3")).rejects.toThrow("Board B is an MR52. It has Reader 1 and Reader 2.");
       await run("port", "School", "CR-1-02", "--plot");

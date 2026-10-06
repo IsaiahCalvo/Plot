@@ -11,6 +11,7 @@ import { contentHash } from "../typical-drawing.ts";
 import { enclosureRows, enclosureScheduleDrawing, type EnclosureRow, type TypeOf } from "../gear-model/enclosure-schedule.ts";
 import { panelJob, panelTypeOf, type PanelHost } from "../panel-layout/index.ts";
 import { panelTypeSheet, type PanelSheetHost } from "../panel-sheets.ts";
+import { handEnclosureRows, withHandRows } from "../hand-gear-feed.ts";
 
 /**
  * Section G lays itself out from the job, the way the detail Sections do
@@ -67,12 +68,13 @@ function typeOfHost(host: unknown): TypeOf {
 
 /** The Enclosure Schedule's rows (SEC-G01). */
 export function enclosureScheduleRows(host: Omit<WallFieldHost, "sections"> & { readonly sections: readonly SectionLike[] }): EnclosureRow[] {
-  return enclosureRows(wallFieldPlan(host).gear, typeOfHost(host));
+  // His hand layouts' enclosures list too (hand-gear-feed.ts), each after its closet's rows.
+  return withHandRows(enclosureRows(wallFieldPlan(host).gear, typeOfHost(host)), handEnclosureRows(host));
 }
 
 /** Does Section G open with the Enclosure Schedule? Once any closet has an enclosure. */
 function hasSchedule(host: WallFieldHost): boolean {
-  return wallFieldPlan(host).gear.some((g) => g.wall.some((i) => i.panelTag !== undefined || i.kind === "alarmPanel" || i.kind === "lensHead"));
+  return wallFieldPlan(host).gear.some((g) => g.wall.some((i) => i.panelTag !== undefined || i.kind === "alarmPanel" || i.kind === "lensHead")) || handEnclosureRows(host as Parameters<typeof handEnclosureRows>[0]).length > 0;
 }
 
 /** A title Plot wrote on a G Sheet before pages carried their mark. */
@@ -112,12 +114,26 @@ export function withWallFieldSheets<S extends SectionLike>(host: Omit<WallFieldH
   return changed ? sections : host.sections;
 }
 
+/**
+ * Which closet page a G Sheet is, counting from 0 after the Enclosure
+ * Schedule: by its key ("wall:<closet id>"), so a page he detached (slice 13)
+ * does not shift the pages after it; an old page with no mark by its place.
+ * -1 for the Enclosure Schedule or a page Plot no longer wants.
+ */
+function wallPageIndex(host: Omit<WallFieldHost, "sections"> & { readonly sections: readonly SectionLike[] }, sheet: Sheet): number {
+  if (!isWallFieldSheet(sheet)) return -1;
+  if (sheet.generated) {
+    if (sheet.generated.recipe !== "wallLayout") return -1;
+    return wallFieldWants(host).filter((want) => want.recipe === "wallLayout").findIndex((want) => want.key === sheet.generated!.key);
+  }
+  const section = host.sections.find((item) => item.letter === WALL_FIELD_SECTION);
+  const index = section?.sheets.filter(isWallFieldSheet).findIndex((one) => one.id === sheet.id) ?? -1;
+  return hasSchedule(host) ? index - 1 : index;
+}
+
 /** The columns one G Sheet prints, left to right. */
 export function wallColumnsOnSheet(host: Omit<WallFieldHost, "sections"> & { readonly sections: readonly SectionLike[] }, sheet: Sheet): readonly WallColumn[] {
-  if (!isWallFieldSheet(sheet)) return [];
-  const section = host.sections.find((item) => item.letter === WALL_FIELD_SECTION);
-  let index = section?.sheets.filter(isWallFieldSheet).findIndex((one) => one.id === sheet.id) ?? -1;
-  if (hasSchedule(host)) index -= 1;
+  const index = wallPageIndex(host, sheet);
   if (index < 0) return [];
   return wallPageGroups(wallFieldSet(host).columns)[index] ?? [];
 }
@@ -128,10 +144,7 @@ export function wallColumnsOnSheet(host: Omit<WallFieldHost, "sections"> & { rea
  * has landed (typical-gen/art.ts), when drawing a column would throw.
  */
 export function wallClosetKeysOnSheet(host: Omit<WallFieldHost, "sections"> & { readonly sections: readonly SectionLike[] }, sheet: Sheet): string[] {
-  if (!isWallFieldSheet(sheet)) return [];
-  const section = host.sections.find((item) => item.letter === WALL_FIELD_SECTION);
-  let index = section?.sheets.filter(isWallFieldSheet).findIndex((one) => one.id === sheet.id) ?? -1;
-  if (hasSchedule(host)) index -= 1;
+  const index = wallPageIndex(host, sheet);
   if (index < 0) return [];
   const entries = wallPageGroups(wallFieldPlan(host).entries)[index] ?? [];
   return [...new Set(entries.map((entry) => entry.gear.closet.key))];
@@ -140,6 +153,7 @@ export function wallClosetKeysOnSheet(host: Omit<WallFieldHost, "sections"> & { 
 /** Is this G Sheet the Enclosure Schedule? */
 export function isEnclosureScheduleSheet(host: Omit<WallFieldHost, "sections"> & { readonly sections: readonly SectionLike[] }, sheet: Sheet): boolean {
   if (!isWallFieldSheet(sheet) || !hasSchedule(host)) return false;
+  if (sheet.generated) return sheet.generated.recipe === "enclosureSchedule";
   const section = host.sections.find((item) => item.letter === WALL_FIELD_SECTION);
   return section?.sheets.filter(isWallFieldSheet)[0]?.id === sheet.id;
 }

@@ -115,7 +115,7 @@ describe("one double-click rule: every generated page draws its hits", () => {
     expect(hits[1]!.y).toBeGreaterThan(hits[0]!.y);
     expect(hits[1]!.y).toBeCloseTo(hits[0]!.y + hits[0]!.h, 6);
     const svg = renderSetScheduleSheetSvg({ document: doc, sheet: page });
-    expect(values(svg, "data-open-row")[1]).toBe(named(doc, "CR-1-02").id);
+    expect(values(svg, "data-open-row")[1]).toBe(named(doc, "CR-1-03").id);
     expect(values(svg, "data-row-schedule")[0]).toBe("access");
   });
 

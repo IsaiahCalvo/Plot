@@ -113,3 +113,16 @@ export function doorHardware(stencil: Stencil, devices: readonly Device[], sheet
 export function isDoorScheduleRow(stencil: Stencil, device: Device, attached: ReadonlyMap<string, Device>): boolean {
   return doorRoleOf(stencil, device) === "door" || !attached.has(device.id);
 }
+
+/**
+ * A door's one name on every page (UI audit 11, Left 6): the name you gave it (its Door field, or a
+ * drawn door's number), else SE-011's point name D-<floor>-<number> off the lead Device, the number its
+ * cable tags carry (CR-D-01-01 is D-1-01). A name Plot makes up from the room ("Corridor door",
+ * "Exterior door 2") is not a name you gave, so I01, the H Sheets and the Termination Schedule all print
+ * D-1-06 for it. Made by Claude 2026-10-06; Isaiah may overrule.
+ */
+export function doorPointName(members: readonly Device[], groupName: string, lead: Device): string {
+  if (members.some((device) => deviceField(device, "door").trim())) return groupName;
+  if (groupName && !/ door( \d+)?$/.test(groupName)) return groupName;
+  return `D-${lead.buildingFloor}-${String(lead.sequence).padStart(2, "0")}`;
+}

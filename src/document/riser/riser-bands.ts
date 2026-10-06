@@ -28,7 +28,7 @@ export type ColumnGeom = {
 
 export type GroupRow = { readonly group: RiserGroup; readonly lines: readonly string[]; readonly h: number };
 /** `direct`: gear a non-data run lands on (the LENS cabinet, the amplifier), fed straight off the closet's feed, not from the patch panel. */
-export type StackItem = { readonly lines: readonly string[]; readonly side: string; readonly w: number; readonly h: number; readonly direct?: DirectRun };
+export type StackItem = { readonly lines: readonly string[]; readonly side: string; readonly w: number; readonly h: number; readonly direct?: DirectRun; /** Gear from his own layout: a box with words, no runs. */ readonly hand?: true };
 export type ClosetBox = { readonly info: RiserClosetInfo; readonly stack: readonly StackItem[]; readonly w: number; readonly h: number };
 export type BandColumn = { readonly left: readonly GroupRow[]; readonly right: readonly GroupRow[]; readonly box: ClosetBox | null };
 export type Band = { readonly building: string; readonly floor: number; readonly cols: readonly BandColumn[]; readonly h: number };
@@ -56,6 +56,12 @@ function directItem(run: DirectRun): StackItem {
   return { lines: run.lines, side: "", w, h: Math.max(U.itemH, run.lines.length * U.linePitch + 6), direct: run };
 }
 
+/** A rack or box from his own layout: its words in a box, fed by no run. */
+function handItem(lines: readonly string[]): StackItem {
+  const w = Math.max(U.itemW, ...lines.map((one) => widthU(one) + 2));
+  return { lines, side: "", w, h: Math.max(U.itemH, lines.length * U.linePitch + 6), hand: true };
+}
+
 function stackWidth(stack: readonly StackItem[]): number {
   return Math.max(U.itemW, ...stack.map((item) => item.w + (item.side ? widthU(item.side) + 2 : 0)));
 }
@@ -66,7 +72,7 @@ export function headOffset(stack: readonly StackItem[], f: number): number {
 }
 
 export function closetBoxSize(info: RiserClosetInfo, f: number): { w: number; h: number; stack: StackItem[] } {
-  const stack = [...info.closet.contents.map(stackItem), ...(info.direct ?? []).map(directItem)];
+  const stack = [...info.closet.contents.map(stackItem), ...(info.direct ?? []).map(directItem), ...(info.hand ?? []).map(handItem)];
   const heads = info.headEnd.length;
   const top = heads > 0 ? U.stackTopHead : U.stackTop;
   const stackH = stack.reduce((sum, item, index) => sum + item.h + (index > 0 ? U.stackGap : 0), 0);

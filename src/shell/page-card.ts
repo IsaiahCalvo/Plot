@@ -75,6 +75,27 @@ export function inSetHtml(sheet: Sheet): string {
   return `${box}${note}`;
 }
 
+/**
+ * A layout he draws himself, tied to a closet (hand-gear-feed.ts): "This is
+ * the wall for: MDF". Tied, its enclosures list under that closet on G01 and
+ * its gear shows in that closet's box on the riser.
+ */
+export function handClosetHtml(document: PlotDocument, sheet: Sheet): string {
+  const layout = sheet.handLayout;  if (!layout) return "";
+  const plan = closetPlanOf(document);
+  const label = layout.kind === "wall" ? "This is the wall for" : "This panel is in";
+  if (plan.closets.length === 0) return `<p class="pp-note pc-hand-closet-note">Add a closet in the Closets pane, then pick it here. G01 and the riser then list this gear under it.</p>`;
+  const tied = plan.closets.find((closet) => closet.id === layout.closet);
+  const off = canEdit() ? "" : "disabled";
+  const options = [{ value: "", label: "No closet", on: !tied }, ...plan.closets.map((closet) => ({ value: closet.id, label: closetLabel(closet), on: closet.id === tied?.id }))];
+  // The question on its own line, so it reads whole: "This is the wall for:" then the closet.
+  const pick = `<div class="pc-hand-closet"><span class="pc-hand-closet-ask">${label}:</span>${ppKit.selectBox(`data-pc-hand-closet="${esc(sheet.id)}" ${off}`, options, label)}</div>`;
+  const note = tied
+    ? `G01 lists its enclosures under ${tied.name}, and the riser shows its gear in ${tied.name}'s box.`
+    : "G01 lists its enclosures under this page. Pick a closet to show its gear on the riser too.";
+  return `${pick}<p class="pp-note pc-hand-closet-note" data-pc-hand-closet-note>${esc(note)}</p>`;
+}
+
 /** The card for one Sheet, as the panel's first section. */
 export function pageCardHtml(document: PlotDocument, sheet: Sheet): string {
   shown = { document, sheet };
@@ -84,7 +105,7 @@ export function pageCardHtml(document: PlotDocument, sheet: Sheet): string {
   const settings = page.recipe === "riser" ? riserSettings(document) : "";
   const hint = page.hint ? `<p class="pp-note pc-hint">${esc(page.hint)}</p>` : "";
   // The panel's own section, marked so the card's clicks find it (no wrapper: the panel lays out sections).
-  const body = ppKit.section("page-card", page.heading, `${lead}${lockCardHtml(document, sheet)}${inSetHtml(sheet)}${from}${changesHtml(document, sheet)}${settings}${hint}`);
+  const body = ppKit.section("page-card", page.heading, `${lead}${lockCardHtml(document, sheet)}${inSetHtml(sheet)}${handClosetHtml(document, sheet)}${from}${changesHtml(document, sheet)}${settings}${hint}`);
   return body.replace(`<div class="pp-sect `, `<div data-page-card="${esc(page.recipe)}" data-generated="${page.generated}" class="made-card pp-sect `);
 }
 
@@ -150,6 +171,10 @@ export function installPageCard(): void {
     if (!(field instanceof HTMLElement) || !field.closest("[data-page-card]")) return;
     if (field instanceof HTMLSelectElement && field.hasAttribute("data-pc-main")) {
       panelAction.peek()?.({ type: "setMainCloset", closetId: field.value }, "Main closet set");
+    } else if (field instanceof HTMLSelectElement && field.dataset.pcHandCloset) {
+      const closetId = field.value || null;
+      const name = closetId ? field.selectedOptions[0]?.textContent ?? "" : "";
+      panelAction.peek()?.({ type: "setHandCloset", sheetId: field.dataset.pcHandCloset, closetId }, closetId ? `G01 and the riser list this gear under ${name}` : "This layout is not tied to a closet now");
     } else if (field instanceof HTMLInputElement && field.dataset.pcInSet) {
       const on = field.checked;
       panelAction.peek()?.({ type: "setSheetInSet", sheetId: field.dataset.pcInSet, inSet: on }, on ? "This Sheet is in the set again" : "This Sheet is a draft now. Issue leaves it out.");

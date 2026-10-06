@@ -48,17 +48,25 @@ marks it. It shows:
 **Update** puts the page back to Live (Plot's drawing now, his overrides kept)
 and forgets the copy once no page uses it. **Compare** is a switch on the card:
 the desk draws the live drawing and clouds what differs from the locked one,
-new in red, gone in grey dashed. Riser pages diff their items (each group,
-closet and backbone). Other pages diff their SVG drawing by element. Compare is
-a desk view only; it never prints.
+new in red, gone clouded in grey dashed with its marks drawn in red, words
+struck through. Riser pages cloud per group, closet and backbone. Other pages
+diff their marks (`markDiff` in `recipes/compare.ts`) and cloud each changed box
+or table row; words compare by what they say and the line they sit on, and a
+table rule that only grew is not clouded. Compare is a desk view only; it never
+prints.
 
 ## Detach
 
-One way. A riser page becomes a plain Sheet in Section C whose drawing is
-Shapes (lines, boxes, curves, ticks as circles, text), on its own Layer, that he
-can move and change; the copy it was locked to is used if it is locked. Undo
-brings it back. Other recipes draw to SVG with no Shape form yet, so Detach is
-offered on riser pages only for now.
+One way. A page Plot draws becomes a plain Sheet in its place whose drawing is
+Shapes on its own Layer, that he can move and change; the copy it was locked to
+is used if it is locked. Undo brings it back. Every page with a mark form
+detaches (`recipes/page-marks.ts`): risers, wall layouts, the Enclosure
+Schedule, panel and board pages, detail pages and the schedule pages. Lines stay
+lines, boxes rectangles, curves curves, fills fills, and words Text boxes in the
+page's own face, size, ink and turn (`TextGeom.face`, `rotDeg`). The Shapes of
+one item come as one Group: a riser group, closet or backbone; elsewhere a box
+with what sits in it, or a table row (`recipes/page-mark-groups.ts`). The
+cover, Legend, Drawing List and Patching Schedule have no Shape form yet.
 
 ## Issue
 

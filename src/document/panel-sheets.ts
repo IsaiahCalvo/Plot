@@ -28,6 +28,22 @@ export function panelLayoutPages(host: PanelSheetHost, sheetOf: (typicalId: stri
   return panelPages(panelJob(host), sheetOf, PAGE_H, PAGE_W);
 }
 
+/** What a panel page shows, as its key: "panelType:<ACP id>" or "boardSchedule:1" (detail-sheets.ts wants these). */
+export function panelPageKey(page: PanelPage): string {
+  return page.kind === "type" ? `panelType:${page.type.builds[0]?.panel.device.id ?? page.type.letter}` : `boardSchedule:${page.index + 1}`;
+}
+
+/**
+ * Which of the recipe's pages a Sheet is: by its key, so a page he detached
+ * (slice 13) does not shift the pages after it; by its place among the
+ * Section's detail Sheets for an old page with no mark.
+ */
+function pageIndexOf(pages: readonly PanelPage[], sheets: readonly Sheet[], sheet: Sheet): number {
+  const key = sheet.generated?.key;
+  const byKey = key ? pages.findIndex((page) => panelPageKey(page) === key) : -1;
+  return byKey >= 0 ? byKey : sheets.filter((one) => one.kind === "detail").findIndex((one) => one.id === sheet.id);
+}
+
 export function panelSheetTitles(host: PanelSheetHost, sheetOf: (typicalId: string) => string | null): string[] {
   return panelLayoutPages(host, sheetOf).map(panelPageTitle);
 }
@@ -41,8 +57,8 @@ export function panelSheetColumn(host: PanelSheetHost, sheet: Sheet, sheetOf: (t
   const key = [host.devices, host.typicals, host.sections, host.stencil, host.overrides];
   const hit = cache.get(sheet);
   if (hit && hit.key.every((item, index) => item === key[index])) return hit.column;
-  const index = section.sheets.filter((one) => one.kind === "detail").findIndex((one) => one.id === sheet.id);
-  const page = panelLayoutPages(host, sheetOf)[index];
+  const pages = panelLayoutPages(host, sheetOf);
+  const page = pages[pageIndexOf(pages, section.sheets, sheet)];
   const box = viewportBoxInches(sheet);
   const column = page ? makeColumn(host, page, box.w / PAGE_DRAWING_SCALE, box.h / PAGE_DRAWING_SCALE, sheetOf) : null;
   cache.set(sheet, { key, column });
@@ -59,6 +75,7 @@ export function panelTypeSheet(host: PanelSheetHost, letter: string, sheetOf: (t
   const pages = panelLayoutPages(host, sheetOf);
   const index = pages.findIndex((page) => page.kind === "type" && page.type.letter === letter);
   const section = host.sections.find((item) => item.letter === PANEL_SECTION);
-  const sheet = section?.sheets.filter((one) => one.kind === "detail")[index];
+  const page = pages[index];
+  const sheet = (page && section?.sheets.find((one) => one.kind === "detail" && one.generated?.key === panelPageKey(page))) ?? section?.sheets.filter((one) => one.kind === "detail")[index];
   return sheet ? drawingNumber(sheet.id) : null;
 }

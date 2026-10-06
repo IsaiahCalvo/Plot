@@ -21,6 +21,7 @@ import { edgeSnap, warmEdgeField } from "./trace-edge-cache.ts";
 
 import { textBackgroundOf } from "../document/text-background.ts";
 import { osmCreditSvg, shapeFillSvg } from "../document/print-fill.ts";
+import { SHAPE_TEXT_LINE_IN, SHAPE_TEXT_PAD_X_IN, SHAPE_TEXT_PAD_Y_IN, SHAPE_TEXT_PT } from "../document/print-text.ts";
 import {
   bodyInsetIn,
   dragOutPassesGate,
@@ -163,6 +164,17 @@ type DrawSession = {
 };
 
 let session: DrawSession | null = null;
+
+
+/** A lifted label turned up a wire (Detach): turned about its first letter's baseline, as it prints (print-shapes.ts). */
+function liftedTurn(geom: { readonly rotDeg?: number; readonly sizePt?: number }, pxPerIn: number): string {
+  if (!geom.rotDeg) return "";
+  const sizePt = geom.sizePt ?? SHAPE_TEXT_PT;
+  const lineIn = (SHAPE_TEXT_LINE_IN * sizePt) / SHAPE_TEXT_PT;
+  const sizeIn = sizePt / 72;
+  const baseline = SHAPE_TEXT_PAD_Y_IN + (lineIn - sizeIn) / 2 + sizeIn * 0.8;
+  return `;transform:rotate(${geom.rotDeg}deg);transform-origin:${SHAPE_TEXT_PAD_X_IN * pxPerIn}px ${baseline * pxPerIn}px`;
+}
 
 export function currentDrawSession(): DrawSession | null {
   return session;
@@ -875,7 +887,11 @@ export function renderTextLayerHtml(input: {
         return "";
       }
       const geom = shape.geom;
-      return `<div class="shape-text ${selected.has(shape.id) ? "is-selected" : ""}" data-bg="${textBackgroundOf(geom)}" data-text-shape="${escapeAttr(shape.id)}" style="left:${geom.origin.xIn * input.pxPerIn}px;top:${geom.origin.yIn * input.pxPerIn}px;width:${geom.widthIn * input.pxPerIn}px;height:${geom.heightIn * input.pxPerIn}px${geom.kind === "text" && geom.sizePt ? `;font-size:${(geom.sizePt / 9.75) * 13}px;text-align:center;display:flex;align-items:center;justify-content:center` : ""}"><div class="shape-text-body">${escapeHtml(geom.text)}</div></div>`;
+      // Words lifted off a page Plot drew (Detach) set as the page set them: its face and ink, from the left, no halo.
+      const face = geom.kind === "text" && geom.face ? ` data-face="${geom.face}"` : "";
+      const lifted = geom.kind === "text" && geom.face ? `;font-size:${((geom.sizePt ?? 9.75) / 9.75) * 13}px;color:${escapeAttr(shape.stroke.color)};display:flex;align-items:center${liftedTurn(geom, input.pxPerIn)}` : "";
+      const tag = !lifted && geom.kind === "text" && geom.sizePt ? `;font-size:${(geom.sizePt / 9.75) * 13}px;text-align:center;display:flex;align-items:center;justify-content:center` : "";
+      return `<div class="shape-text ${selected.has(shape.id) ? "is-selected" : ""}" data-bg="${textBackgroundOf(geom)}"${face} data-text-shape="${escapeAttr(shape.id)}" style="left:${geom.origin.xIn * input.pxPerIn}px;top:${geom.origin.yIn * input.pxPerIn}px;width:${geom.widthIn * input.pxPerIn}px;height:${geom.heightIn * input.pxPerIn}px${lifted}${tag}"><div class="shape-text-body">${escapeHtml(geom.text)}</div></div>`;
     })
     .join("");
   return `<div class="text-layer" data-text-layer>${boxes}</div>`;

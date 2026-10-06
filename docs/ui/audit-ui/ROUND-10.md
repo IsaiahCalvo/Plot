@@ -30,9 +30,19 @@
 | What | Verdict | Picture |
 |---|---|---|
 | Notes page picker and live page numbers (slice 15 leftovers) | **Good.** "{" opens "Insert a page" in groups (Front, Riser, Typicals …) with each page's number; typing filters; Enter puts `{sheet:riser}` in; a toast says "Note 4 now points at the riser. It prints C01."; the paper shows "See C01". The picker stays inside the window. One thing is left (below): the note field shows the raw token. | `d06-notes-pane.png`, `d07-notes-picker.png`, `d08-notes-picked.png` |
-| Termination Schedule table, panel letters, Patching print columns, Excel print order | **Not on origin yet** when this round ran. What prints today is in the print notes below. | `p01`, `p02`, `p03` |
-| Slice 20 agent playbook docs | **Not on origin yet.** | |
-| Tab card fit, fully blue mode strip, animation corner fix | **Not on origin yet;** another helper is building them. Today's look is in `d09` and `d10`; two things for that helper are in Left. | `d09-page-tabs.png`, `d10-mode-strip-viewport.png` |
+| Termination Schedule table, panel letters, Patching print columns, Excel print order | **Good.** `plot schedule show <job> termination` lists each door with its board letter, board, port, Typical, cables and lock output. `schedule set … --col Port --value "Reader 1"` moves Exterior door 1 onto Reader 1 and swaps the Corridor door to Reader 2; a port the board lacks is refused in plain words ("Board C is an MR52. It has Reader 1 and Reader 2."). Patching takes `schedule columns … --print`, and `--sort "Switch port"` prints in port order (`p04`). Two things are left (Left 2, 7). | `p02-h02-terminations.png`, `p04-d01-patching-columns.png`, `p05-h02-after-swap.png` |
+| Slice 20 agent playbook docs | **Not on origin** when this round closed. The agent doc lines that did land (Termination, Patching columns) were tried as written and work. | |
+| Tab card fit, all-blue mode strip, seam-free strips | **Good, after three fixes made here** (below): the card grows to the right panel, a short job's card makes room for the strip's whole line, and the search row's divider fades out with its height instead of popping. | `../tab-card-fit/w-*.png`, `../tab-card-fit/smooth-*.png` |
+
+## Fixed: the tab card and the strips
+
+Asked for during the round (Isaiah and the coordinator, 2026-10-06). Rulings in `typicals-decisions.md`, "The tab card's width and the strips' motion".
+
+| What was wrong | Now | Where | Check |
+|---|---|---|---|
+| The tab card stopped 200 px short (x 968 on the Sample School, panel at 1176), so tabs scrolled beside empty room. | It stays anchored left and grows to 12 px short of the right panel, the folded panel's header (under 1280) or the pane's edge in split view; then the tabs scroll. A short job keeps a short card (Demo Office: 471). | `styles/chrome.css` (`--tabs-room`) | `scripts/tab-card-width-look.mjs`: Sample School, Two-Story and Demo Office at 1440 x 900, Layers open, split view, the panel folded at 1200 |
+| On a short job the strip's line was cut ("Zoom here o…"). | While a strip is open the card is at least the strip's whole line and Done wide, never past that room. Viewport, Move plan and Title block read whole on all three jobs. | `shell/mode-strip-motion.ts` (`--strip-need`, `--tabs-rest`), `styles/edit-mode.css` | same look |
+| The width jumped when the strip came and went, and the search row's divider rode the shape's top edge, then popped away. | The width moves with the strip's height on the same curve; the divider fades with the row. The tab card and the dock stay one shape each with a fixed radius; the last close frame equals the resting card and dock exactly (0 changed px, both jobs), and so does the first open frame of the card. | `styles/chrome.css` (`divider-fade`), `styles/edit-mode.css` (`tabs-widen`, `tabs-narrow`) | `scripts/tab-card-smooth-look.mjs`: 11 frames each way at 4x |
 
 ## Print against Schneider
 
@@ -47,13 +57,14 @@ One set, fixed: the three schedule entries in search (above). Checked and workin
 ## Left, ranked by how much they cost
 
 1. **H02's Typical Terminations print one input name for both wires of the door contact and the REX:** "Reader 1 IN1" on L3 Red and on L3 Black, "Reader 1 IN2" on L2 White and L2 Green. An installer reads that as both wires on one screw. Name the two sides (IN1 + and IN1 −, or IN1 and GND) as the board prints them. (Panel layout drawing, `document/panel-layout/`.)
-2. **Patching Schedule rows are in tag order, not port order** on each switch, and its headers are regular and left-aligned where Schneider's are bold and centered. (Patching print helper's file.)
-3. **The note field shows the raw token** `{sheet:riser}`. Show it as a chip that reads "Riser · C01" (as Notion and Bluebeam show a link), so he never edits code by hand.
-4. **Move plan says the same thing twice:** the strip reads "Drag to move the plan and your unlocked work." and a toast under it reads "Drag the plan, or use the arrow keys. Done when it lines up." Put the arrow keys in the strip and drop the toast. (Mode strip helper.)
-5. **With the Notes pane open the page tabs are cut** after G02 (`d07`); + and the list still work. (Tab card fit helper.)
+2. **The Patching Schedule prints in tag order by default,** so on SW-1-01 port 20 comes before port 1; the guide wants each switch in port order. With `--sort "Switch port"` it is, but the rows with no port (ACP-1-01, SW-1-01) sort first. Its headers are regular and left-aligned where Schneider's are bold and centered.
+3. **The note field shows the raw token** `{sheet:riser}`. Show it as a chip that reads "Riser · C01", as Notion and Bluebeam show a link, so he never edits code by hand.
+4. **Move plan says the same thing twice:** the strip reads "Drag to move the plan and your unlocked work." and a toast under it reads "Drag the plan, or use the arrow keys. Done when it lines up." Put the arrow keys in the strip and drop the toast.
+5. **A widened card leaves its + , Sheet list and split buttons at the end of the tabs,** not at the card's right end, so a short job in a mode shows white space after them (`w-demo-move-plan.png`). Small; Rayon's card never widens.
 6. **I01 leaves Lock Type blank for the A1 doors** and names the door D-1-06 where H02 says "Corridor door".
-7. **G05 holds five Cable Schedule rows.** A note, as Schneider does the same.
+7. **`schedule set … termination` does not say what else moved.** Its reply names "Your changes to pages Plot draws", not "Corridor door moved to Reader 2", so an agent must run `schedule show` again to learn of the swap.
+8. **G05 holds five Cable Schedule rows.** A note, as Schneider does the same.
 
 ## Tests and checks
 
-`test/ui-audit-10.test.ts`: short names for Space, word-by-word search, every menu row in search and greyed when the menu greys it, the fill toast words, the dots pen on Sand and Concrete. Gates: tsc, full vitest, `npm run test:walk`, `npm run site:build`; the look at 1440 x 900 and 390 wide.
+`test/ui-audit-10.test.ts`: short names for Space, word-by-word search, every menu row in search and greyed when the menu greys it, the fill toast words, the dots pen on Sand and Concrete. Looks: `audit-ui-10-look.mjs` (22 checks, 1440 and 390), `tab-card-width-look.mjs` (all pass on three jobs), `tab-card-smooth-look.mjs` (end frames 0 px), and the tab-card helper's `tab-card-fit-look.mjs` (all ok). Gates: tsc, full vitest, `npm run test:walk`, `npm run site:build`.

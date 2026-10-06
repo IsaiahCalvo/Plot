@@ -460,6 +460,27 @@
   paint-order: stroke fill;
 }
 
+/* Words lifted off a page Plot drew (Detach): the page's face, one line, no halo. */
+.shape-text[data-face] {
+  padding: 0 5px;
+}
+
+.shape-text[data-face] .shape-text-body {
+  -webkit-text-stroke: 0;
+  white-space: pre;
+}
+
+.shape-text[data-face="regular"],
+.shape-text[data-face="narrow"] {
+  font-weight: 400;
+}
+
+.shape-text[data-face="narrow"] .shape-text-body {
+  display: inline-block;
+  transform: scaleX(0.82);
+  transform-origin: left center;
+}
+
 .shape-text-body {
   overflow-wrap: anywhere;
   word-break: break-word;

@@ -1,6 +1,6 @@
 import { gearClosetName, type WallFieldHost } from "../wall-fields/closets.ts";
 import { deviceField, findBlock, type Device, type Stencil } from "../device.ts";
-import { doorHardware, doorOfHardware, doorRoleOf, isDoorScheduleRow } from "../door-schedule.ts";
+import { doorHardware, doorOfHardware, doorPointName, doorRoleOf, isDoorScheduleRow } from "../door-schedule.ts";
 import type { Sheet } from "../sheet.ts";
 import type { TypicalSpec } from "../typical-gen/types.ts";
 import { findTypical, type Typical } from "../typicals.ts";
@@ -126,11 +126,15 @@ export function jobDoors(host: PanelHost): JobDoor[] {
       const members = [lead, ...host.devices.filter((device) => attached.get(device.id)?.id === lead.id && device.id !== lead.id)];
       const typical = doorTypical(host, members);
       const panelText = members.map((device) => deviceField(device, "panel").trim()).find(Boolean) ?? "";
-      const name = deviceField(lead, "door").trim() || hardware.get(lead.id)?.name?.trim() || lead.name;
+      const given = deviceField(lead, "door").trim() || hardware.get(lead.id)?.name?.trim() || "";
+      // One name on every page: I01 prints the same (door-schedule.ts doorPointName).
+      const name = doorPointName(members, given, lead);
       const landedOnId = members.map((device) => landings.get(device.id)).find(Boolean);
-      return { id: lead.id, name, floor: lead.buildingFloor, lead, members, typical, wiring: typical?.wiring, panelText, ...(landedOnId ? { landedOnId } : {}) };
+      // Doors take ports in the order they always did (by the room name), so no issued job's doors move.
+      return { door: { id: lead.id, name, floor: lead.buildingFloor, lead, members, typical, wiring: typical?.wiring, panelText, ...(landedOnId ? { landedOnId } : {}) }, order: given || lead.name };
     })
-    .sort((a, b) => a.floor - b.floor || a.name.localeCompare(b.name, undefined, { numeric: true }));
+    .sort((a, b) => a.door.floor - b.door.floor || a.order.localeCompare(b.order, undefined, { numeric: true }))
+    .map((item) => item.door);
 }
 
 function distance(a: Device, b: Device): number {
