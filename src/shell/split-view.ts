@@ -20,8 +20,11 @@ import {
   SINGLE,
   clampRatio,
   paneCount,
+  planSyncKey,
   reconcile,
   readLayout,
+  readSync,
+  writeSync,
   sameContent,
   sheetIdsOf,
   stepPane,
@@ -379,6 +382,7 @@ function buildView(view: PaneView, index: number, document: PlotDocument, conten
     view.sheet = new SheetPane(paper);
     view.sheet.onClick = (hit) => activate(index, hit.deviceId);
     view.sheet.onPress = (event, deviceId) => pressInPane(index, event, deviceId);
+    view.sheet.onCamera = (cam) => followPane(index, cam);
   } else if (content.kind === "table" && host) {
     body.classList.add("is-table");
     view.table = mountPaneGrid({ slot: body, document, kind: content.table, handlers: host.gridHandlers });
@@ -596,6 +600,91 @@ export function routeDevicePick(picked: string | readonly string[]): boolean {
   return true;
 }
 
+// --- zoom plans together (Bluebeam's Sync) -----------------------------------
+
+let syncOn: boolean | null = null;
+/** True while this module moves cameras itself, so no move echoes back. */
+let syncing = false;
+let deskFrame = 0;
+
+function syncPlans(): boolean {
+  if (syncOn === null) syncOn = readSync();
+  return syncOn;
+}
+
+/** Turn zoom plans together on or off; on, the panes line up with the desk at once. */
+export function setSyncZoom(on: boolean): void {
+  syncOn = on;
+  writeSync(on);
+  showStatus.peek()?.(on ? "Plans at the same scale now zoom and pan together." : "Each pane zooms and pans on its own.");
+  if (on) followDesk();
+}
+
+function sheetKey(sheetId: string | null | undefined): string | null {
+  const document = host?.document();
+  const sheet = document && sheetId ? findSheet(document, sheetId) : undefined;
+  return sheet ? planSyncKey(sheet) : null;
+}
+
+/** Every other plan pane with this key takes the same paper point at its middle, at the same zoom. */
+function followTo(key: string, zoom: number, cx: number, cy: number, skip: number): void {
+  views.forEach((view, index) => {
+    if (index === skip || index === layout.active || !view.sheet || view.content.kind !== "sheet" || sheetKey(view.content.sheetId) !== key) return;
+    const r = view.sheet.host.getBoundingClientRect();
+    view.sheet.followCam({ zoom, x: r.width / 2 - cx * zoom, y: r.height / 2 - cy * zoom });
+  });
+}
+
+/** A view pane moved: the other plan panes of its scale follow, and the desk when it shows one. */
+function followPane(index: number, cam: { zoom: number; x: number; y: number }): void {
+  const view = views[index];
+  if (!syncPlans() || syncing || !view?.sheet || view.content.kind !== "sheet") return;
+  const key = sheetKey(view.content.sheetId);
+  if (!key) return;
+  const r = view.sheet.host.getBoundingClientRect();
+  const cx = (r.width / 2 - cam.x) / cam.zoom;
+  const cy = (r.height / 2 - cam.y) / cam.zoom;
+  syncing = true;
+  try {
+    followTo(key, cam.zoom, cx, cy, index);
+    const desk = window.document.querySelector<HTMLElement>("[data-desk]");
+    if (desk && desk.dataset.focus === "sheet" && sheetKey(host?.openSheetId()) === key) {
+      const d = desk.getBoundingClientRect();
+      cameraApi.peek()?.placePaper?.({ zoom: cam.zoom, left: d.left + d.width / 2 - cx * cam.zoom, top: d.top + d.height / 2 - cy * cam.zoom });
+    }
+  } finally {
+    syncing = false;
+  }
+}
+
+/** The desk moved (a wheel, a zoom step, a fit): the plan panes of its scale follow. */
+function followDesk(): void {
+  if (!syncPlans() || syncing || layout.mode === "single") return;
+  const key = sheetKey(host?.openSheetId());
+  const desk = window.document.querySelector<HTMLElement>("[data-desk]");
+  const slot = desk?.querySelector<HTMLElement>(".paper-slot");
+  const sheet = host?.document() && host?.openSheetId() ? findSheet(host.document()!, host.openSheetId()!) : undefined;
+  if (!key || !desk || !slot || !sheet || desk.dataset.focus !== "sheet") return;
+  const s = slot.getBoundingClientRect();
+  const zoom = s.width / (sheet.template.paper.widthIn * 96);
+  if (!(zoom > 0)) return;
+  const d = desk.getBoundingClientRect();
+  syncing = true;
+  try {
+    followTo(key, zoom, (d.left + d.width / 2 - s.left) / zoom, (d.top + d.height / 2 - s.top) / zoom, -1);
+  } finally {
+    syncing = false;
+  }
+}
+
+function deskMoved(): void {
+  if (syncing || deskFrame || !syncPlans() || layout.mode === "single") return;
+  deskFrame = requestAnimationFrame(() => {
+    deskFrame = 0;
+    followDesk();
+  });
+}
+
 // --- menus, keys, commands --------------------------------------------------
 
 function pickerRows(index: number): Row[] {
@@ -630,7 +719,8 @@ function modeRows(): Row[] {
     icon: choice.arrange === "grid" ? "layoutGrid" : "wholeSet",
     run: () => setWholeSet(true, choice.arrange),
   }));
-  return [...splits, { kind: "rule" }, ...wholes];
+  const sync: Row = { kind: "item", id: "split-sync", label: syncPlans() ? "Zoom plans together (on)" : "Zoom plans together", icon: syncPlans() ? "check" : "search", run: () => setSyncZoom(!syncPlans()) };
+  return [...splits, sync, { kind: "rule" }, ...wholes];
 }
 
 
@@ -719,6 +809,7 @@ export function installSplitView(input: SplitHost): void {
   if (installed || typeof window === "undefined") return;
   installed = true;
   window.addEventListener("resize", () => syncSplitView());
+  camera.onChange(deskMoved);
   window.addEventListener("pointerdown", (event) => {
     deskHeld = !(event.target instanceof Node && root?.contains(event.target));
   }, true);
@@ -754,6 +845,7 @@ export function installSplitView(input: SplitHost): void {
   for (const fact of MODE_FACTS) {
     registerCommand({ id: `split:${fact.mode}`, label: fact.label, icon: fact.icon, words: fact.words, run: () => setSplitMode(fact.mode), enabled: () => Boolean(host?.document()) });
   }
+  registerCommand({ id: "split:sync", label: "Zoom plans together", icon: "search", words: "split sync zoom pan plans together bluebeam compare follow", run: () => setSyncZoom(!syncPlans()), enabled: () => Boolean(host?.document()) });
   registerCommand({ id: "split:next", label: "Next pane", icon: "splitQuad", key: keyText("next-pane"), words: "split pane focus move", run: () => focusPane(1), enabled: () => layout.mode !== "single" });
   registerCommand({ id: "split:previous", label: "Previous pane", icon: "splitQuad", key: keyText("prev-pane"), words: "split pane focus move back", run: () => focusPane(-1), enabled: () => layout.mode !== "single" });
 }

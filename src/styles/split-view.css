@@ -9,7 +9,9 @@
     margin: var(--split-t, 0px) var(--split-r, 0px) var(--split-b, 0px) var(--split-l, 0px);
   }
 
+  /* The dock fits the active pane, not the whole work area: dock-fit.ts then folds it, as Rayon's does. */
   html.has-split .region-tool-bar {
+    max-width: calc(100% - var(--sp-4) - var(--split-l, 0px) - var(--split-r, 0px));
     margin-left: var(--split-l, 0px);
     margin-right: var(--split-r, 0px);
     margin-bottom: calc(var(--dock-gap) + var(--split-b, 0px));
@@ -24,6 +26,14 @@
   html.has-split .app.has-schedule .region-tool-bar {
     margin-bottom: calc(var(--dock-gap) + var(--split-b, 0px) + var(--sc-dock-h, min(420px, 55dvh)));
   }
+}
+
+/* A dock too wide even folded (a narrow split pane) wraps to a second row (dock-fit.ts). */
+.dock.is-fold.is-wrap {
+  flex-wrap: wrap;
+  justify-content: center;
+  height: auto;
+  row-gap: var(--sp-05);
 }
 
 .split-host {

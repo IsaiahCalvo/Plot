@@ -13,7 +13,21 @@ export type GeneratedMark = {
   readonly key: string;
   /** The title Plot wrote. */
   readonly title: string;
+  /** Slice 13: "locked" keeps the drawing as it stood (page-state.ts). Absent: live. */
+  readonly state?: "locked";
+  /** For a locked page: the job copy it draws from, when it was locked, and the revision it went out in. */
+  readonly lock?: PageLock;
 };
+
+export type PageLock = { readonly source: string; readonly at: string; readonly revision?: string };
+
+function parseLock(value: unknown): { state?: "locked"; lock?: PageLock } {
+  if (typeof value !== "object" || value === null) return {};
+  const record = value as Record<string, unknown>;
+  if (typeof record.source !== "string" || !record.source || typeof record.at !== "string") return {};
+  const revision = typeof record.revision === "string" && record.revision ? { revision: record.revision.slice(0, 40) } : {};
+  return { state: "locked", lock: { source: record.source, at: record.at.slice(0, 40), ...revision } };
+}
 
 /** One page a recipe wants, in the recipe's own order. */
 export type PageWant = { readonly recipe: string; readonly key: string; readonly title: string };
@@ -23,7 +37,14 @@ export function parseGenerated(value: unknown): { generated?: GeneratedMark } {
   if (typeof value !== "object" || value === null) return {};
   const record = value as Record<string, unknown>;
   if (typeof record.recipe !== "string" || typeof record.key !== "string" || !record.recipe || !record.key) return {};
-  return { generated: { recipe: record.recipe, key: record.key, title: typeof record.title === "string" ? record.title : "" } };
+  const locked = record.state === "locked" ? parseLock(record.lock) : {};
+  return { generated: { recipe: record.recipe, key: record.key, title: typeof record.title === "string" ? record.title : "", ...locked } };
+}
+
+/** A detached page's memory of what it showed (slice 13); the lock never comes with it. */
+export function parseDetachedFrom(value: unknown): { detachedFrom?: GeneratedMark } {
+  const { generated } = parseGenerated(value);
+  return generated ? { detachedFrom: { recipe: generated.recipe, key: generated.key, title: generated.title } } : {};
 }
 
 /**
@@ -64,12 +85,13 @@ export function refreshPage(existing: Sheet, id: string, want: PageWant, legacy?
     id,
     name,
     titleBlock: drawingTitle === existing.titleBlock.drawingTitle ? existing.titleBlock : { ...existing.titleBlock, drawingTitle },
-    generated: { recipe: want.recipe, key: want.key, title: want.title },
+    // A lock stays with the page while the job changes around it (slice 13).
+    generated: { recipe: want.recipe, key: want.key, title: want.title, ...(mark?.state === "locked" && mark.lock ? { state: mark.state, lock: mark.lock } : {}) },
   };
 }
 
 /** The page as a plain Sheet: what Add Sheet makes, with his work and title block, and no mark. */
 export function plainPage(sheet: Sheet, id = sheet.id): Sheet {
-  const { generated: _mark, ...rest } = sheet;
+  const { generated: _mark, detachedFrom: _from, ...rest } = sheet;
   return { ...rest, id, kind: "plan", sheetTable: null };
 }
