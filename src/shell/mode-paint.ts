@@ -48,7 +48,7 @@ export function stripSlot(stripHtml: string): string {
 /** The chrome's half of the switch: the dock's mode and the strip under the tab card. */
 export function setDockMode(root: ParentNode, to: PlainMode, barHtml: string): boolean {
   const dock = root.querySelector<HTMLElement>("[data-dock-slot]");
-  const rail = root.querySelector<HTMLElement>("[data-sheet-tabs-host] > [data-sheet-tab-rail]");
+  const rail = root.querySelector<HTMLElement>("[data-sheet-tab-card] > [data-sheet-tab-rail]");
   if (!dock || !rail) return false;
   dock.dataset.editMode = to;
   for (const strip of rail.parentElement!.querySelectorAll(":scope > [data-edit-crumbs]")) strip.remove();
