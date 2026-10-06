@@ -48,7 +48,7 @@ const ALL = [
   // Tools 2: coverage circles and radio beams.
   "setDeviceRange", "aimRadios",
   // Trace: the building axis, the photo kept off the print, and fill on a traced outline.
-  "setUnderlayTrace", "setShapeFill",
+  "setUnderlayTrace", "setShapeFill", "setShapeStyle",
   // Schneider fidelity 2: plan furniture.
   "setNorthArrow", "addGeneralNotes",
   // First use: a closet's tag on the plan.

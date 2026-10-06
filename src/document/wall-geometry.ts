@@ -1,6 +1,7 @@
 import polygonClipping, { type MultiPolygon, type Polygon, type Ring } from "polygon-clipping";
 import { distance, MIN_SEGMENT_IN, type Point } from "./geom.ts";
 import type { WallFill, WallGeom } from "./walls.ts";
+import { fillKey, WALL_SOLID_GRAY, type PaintFill } from "./fill-style.ts";
 
 /**
  * Joined wall outlines. Two open-source pieces, no invented kernel:
@@ -18,7 +19,8 @@ import type { WallFill, WallGeom } from "./walls.ts";
  * The screen and the issued PDF both paint what this returns.
  */
 
-export type WallInput = { readonly id: string; readonly geom: WallGeom };
+/** `paint`: the wall's own Fill style (fill-style.ts `fillOf`). Absent paints its `geom.fill` the old way. */
+export type WallInput = { readonly id: string; readonly geom: WallGeom; readonly paint?: PaintFill | { readonly kind: "none" } };
 
 /** One edge of a merged outline and the Stroke weight of the wall it is a face of. */
 export type WallEdge = { readonly a: Point; readonly b: Point; readonly weightIn: number };
@@ -37,7 +39,7 @@ export type WallBody = {
  * The part of the merged walls one fill covers: each wall paints its own Fill,
  * so one hollow wall in a closed room stays hollow. Outer ring first, holes after.
  */
-export type WallFillArea = { readonly fill: Exclude<WallFill, "none">; readonly rings: readonly (readonly Point[])[] };
+export type WallFillArea = { readonly fill: Exclude<WallFill, "none">; readonly rings: readonly (readonly Point[])[]; readonly paint?: PaintFill };
 
 export type WallOutline = {
   readonly bodies: readonly WallBody[];
@@ -299,11 +301,26 @@ function signedArea(ring: readonly Point[]): number {
 }
 
 /** Each fill's area: its walls' own pieces, plus the hubs they meet at, less the door and window holes. Solid wins a shared hub. */
+function paintOf(wall: WallInput): PaintFill | null {
+  if (wall.paint) return wall.paint.kind === "none" ? null : wall.paint;
+  if (wall.geom.fill === "solid") return { kind: "solid", color: WALL_SOLID_GRAY };
+  return wall.geom.fill === "hatch" ? { kind: "hatch", pattern: "ANSI31", color: "#131313", scale: 0.06 / Math.SQRT2 / 0.125, angleDeg: 0 } : null;
+}
+
 function fillAreas(walls: readonly WallInput[], pieces: Map<string, Point[]>, hubs: readonly Point[][], cuts: readonly Polygon[]): WallFillArea[] {
-  const kinds = ["solid", "hatch"] as const;
+  // One area per look. Solids first, so a shared hub goes to a solid wall.
+  const looks = new Map<string, PaintFill>();
+  for (const wall of walls) {
+    const paint = paintOf(wall);
+    if (paint) looks.set(fillKey(paint), paint);
+  }
+  const order = [...looks.entries()].sort((l, r) => (l[1].kind === r[1].kind ? 0 : l[1].kind === "solid" ? -1 : 1));
   const taken = new Set<number>();
-  return kinds.flatMap((fill) => {
-    const mine = walls.filter((wall) => wall.geom.fill === fill);
+  return order.flatMap(([key, paint]) => {
+    const mine = walls.filter((wall) => {
+      const own = paintOf(wall);
+      return own !== null && fillKey(own) === key;
+    });
     const polys: Polygon[] = mine.flatMap((wall) => {
       const piece = pieces.get(wall.id);
       return piece && piece.length >= 3 ? [[toRing(piece)]] : [];
@@ -323,7 +340,7 @@ function fillAreas(walls: readonly WallInput[], pieces: Map<string, Point[]>, hu
         // Keep the uncut area: a fill over a door beats no fill.
       }
     }
-    return area.map((poly) => ({ fill, rings: poly.map(fromRing) }));
+    return area.map((poly) => ({ fill: paint.kind, rings: poly.map(fromRing), paint }));
   });
 }
 

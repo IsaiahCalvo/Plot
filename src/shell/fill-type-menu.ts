@@ -1,0 +1,87 @@
+import { HATCH_PATTERNS, hatchSegments } from "../document/hatch.ts";
+import { floatBeside } from "./float.ts";
+
+/**
+ * The Fill type list: None, Solid, then every hatch with a tiny preview drawn
+ * by the same engine that draws it on the sheet (hatch.ts). Arrow keys move,
+ * Enter or a click picks, Esc closes.
+ */
+
+const PREVIEW = { w: 30, h: 18, inches: 1.2 };
+const previews = new Map<string, string>();
+
+/** A 30×18 px picture of a pattern at scale 1. Cached: the lines never change. */
+export function hatchPreviewSvg(pattern: string): string {
+  const hit = previews.get(pattern);
+  if (hit) return hit;
+  const px = PREVIEW.w / PREVIEW.inches;
+  const box = { x0: 0, y0: 0, x1: PREVIEW.inches, y1: (PREVIEW.h / PREVIEW.w) * PREVIEW.inches };
+  const d = hatchSegments(pattern, box, 1)
+    .map(([a, b]) => `M${(a.xIn * px).toFixed(1)} ${(a.yIn * px).toFixed(1)}L${(b.xIn * px).toFixed(1)} ${(b.yIn * px).toFixed(1)}`)
+    .join("");
+  const svg = `<svg class="fs-preview" viewBox="0 0 ${PREVIEW.w} ${PREVIEW.h}" width="${PREVIEW.w}" height="${PREVIEW.h}" aria-hidden="true"><path d="${d}" /></svg>`;
+  previews.set(pattern, svg);
+  return svg;
+}
+
+let open: { root: HTMLElement; close: () => void } | null = null;
+
+export function closeFillTypeMenu(): void {
+  open?.close();
+}
+
+export function openFillTypeMenu(anchor: HTMLElement, now: string, onPick: (value: string) => void): void {
+  closeFillTypeMenu();
+  const root = document.createElement("div");
+  root.className = "fs-pop fs-type-menu";
+  root.setAttribute("role", "listbox");
+  root.setAttribute("aria-label", "Fill type");
+  const option = (value: string, label: string, art: string) =>
+    `<button type="button" role="option" class="fs-opt" data-value="${value}" aria-selected="${value === now}">${art}<span>${label}</span></button>`;
+  root.innerHTML = [
+    option("none", "None", `<span class="fs-type-dot fs-none"></span>`),
+    option("solid", "Solid", `<span class="fs-type-dot fs-solid"></span>`),
+    `<div class="fs-pop-sub">Hatch</div>`,
+    ...HATCH_PATTERNS.map((pattern) => option(pattern.name, pattern.label, hatchPreviewSvg(pattern.name))),
+  ].join("");
+  document.body.append(root);
+  const options = [...root.querySelectorAll<HTMLButtonElement>(".fs-opt")];
+  const pick = (value: string | undefined): void => {
+    if (!value) return;
+    close();
+    anchor.focus();
+    onPick(value);
+  };
+  root.addEventListener("click", (event) => pick((event.target as Element).closest<HTMLElement>(".fs-opt")?.dataset.value));
+  root.addEventListener("keydown", (event) => {
+    const at = options.indexOf(document.activeElement as HTMLButtonElement);
+    if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+      event.preventDefault();
+      const next = options[(at + (event.key === "ArrowDown" ? 1 : -1) + options.length) % options.length];
+      next?.focus();
+    }
+  });
+  const onKey = (event: KeyboardEvent): void => {
+    if (event.key === "Escape") {
+      event.stopPropagation();
+      close();
+      anchor.focus();
+    }
+  };
+  const onDown = (event: PointerEvent): void => {
+    if (!root.contains(event.target as Node) && !anchor.contains(event.target as Node)) close();
+  };
+  document.addEventListener("keydown", onKey, true);
+  document.addEventListener("pointerdown", onDown, true);
+  const stop = floatBeside(root, anchor, { placement: "bottom-start", gap: 4, fitHeight: true, minHeight: 160 });
+  function close(): void {
+    if (!open || open.root !== root) return;
+    stop();
+    document.removeEventListener("keydown", onKey, true);
+    document.removeEventListener("pointerdown", onDown, true);
+    root.remove();
+    open = null;
+  }
+  open = { root, close };
+  (options.find((o) => o.getAttribute("aria-selected") === "true") ?? options[0])?.focus();
+}

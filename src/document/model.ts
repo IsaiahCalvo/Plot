@@ -4,6 +4,8 @@ import { applyEditVerb, type EditVerb } from "./edit-verbs.ts";
 import { parseUnderlayDisplay, withUnderlayDisplay, type UnderlayDisplay } from "./underlay-display.ts";
 import { parseUnderlayTrace, withShapeFill, withUnderlayTrace, type UnderlayTracePatch } from "./trace.ts";
 import type { PolylineFill } from "./shapes.ts";
+import type { FillStyle } from "./fill-style.ts";
+import { withNewShapesFill, withShapeStyle, type ShapeStyleEdit } from "./fill-style-actions.ts";
 
 import { withTextBackground, type TextBackground } from "./text-background.ts";
 import { validatePlotName } from "./names.ts";
@@ -621,6 +623,8 @@ export type PlotAction =
       readonly points: readonly DrawPoint[];
       readonly stroke?: Partial<StrokeStyle>;
       readonly fill?: PolylineFill;
+      /** The Polygon tool's last Fill (fill-style.ts); wins over `fill`. */
+      readonly fillStyle?: FillStyle;
       /** "osm": a starter outline from OpenStreetMap; it prints a credit beside it. */
       readonly source?: "osm";
       /** A traced
@@ -629,8 +633,10 @@ export type PlotAction =
     }
   /** Fill on closed Polylines (trace.ts): gray, hatch, white, or none. */
   | { readonly type: "setShapeFill"; readonly sheetId: string; readonly shapeIds: readonly string[]; readonly fill: PolylineFill | "none" }
-  | { readonly type: "drawRectangle"; readonly sheetId: string; readonly a: DrawPoint; readonly b: DrawPoint; readonly stroke?: Partial<StrokeStyle> }
-  | { readonly type: "drawCircle"; readonly sheetId: string; readonly construction: CircleConstruction; readonly points: readonly DrawPoint[]; readonly stroke?: Partial<StrokeStyle> }
+  /** Fill (None, Solid or a Hatch, each with its color) and the outline's color, weight and dash on many Shapes, one step (fill-style-actions.ts). */
+  | { readonly type: "setShapeStyle"; readonly sheetId: string; readonly shapeIds: readonly string[]; readonly style: ShapeStyleEdit }
+  | { readonly type: "drawRectangle"; readonly sheetId: string; readonly a: DrawPoint; readonly b: DrawPoint; readonly stroke?: Partial<StrokeStyle>; readonly fillStyle?: FillStyle }
+  | { readonly type: "drawCircle"; readonly sheetId: string; readonly construction: CircleConstruction; readonly points: readonly DrawPoint[]; readonly stroke?: Partial<StrokeStyle>; readonly fillStyle?: FillStyle }
   | { readonly type: "drawArc"; readonly sheetId: string; readonly construction: ArcConstruction; readonly points: readonly DrawPoint[]; readonly stroke?: Partial<StrokeStyle> }
   | { readonly type: "bendShape"; readonly sheetId: string; readonly shapeId: string; readonly mid: DrawPoint | null; readonly zoom?: number }
   | { readonly type: "moveShapes"; readonly sheetId: string; readonly shapeIds: readonly string[]; readonly dxIn: number; readonly dyIn: number; readonly pathwayIds?: readonly string[] }
@@ -647,7 +653,7 @@ export type PlotAction =
   | { readonly type: "setShapeStroke"; readonly sheetId: string; readonly shapeId: string; readonly stroke?: Partial<StrokeStyle>; readonly heads?: Partial<Arrowheads>; readonly border?: "cloud" | "line" }
   | { readonly type: "drawPen"; readonly sheetId: string; readonly points: readonly DrawPoint[]; readonly stroke?: Partial<StrokeStyle> }
   | { readonly type: "drawFreehand"; readonly sheetId: string; readonly points: readonly DrawPoint[]; readonly stroke?: Partial<StrokeStyle> }
-  | { readonly type: "drawCloud"; readonly sheetId: string; readonly a: DrawPoint; readonly b: DrawPoint; readonly stroke?: Partial<StrokeStyle>; readonly revision?: string }
+  | { readonly type: "drawCloud"; readonly sheetId: string; readonly a: DrawPoint; readonly b: DrawPoint; readonly stroke?: Partial<StrokeStyle>; readonly revision?: string; readonly fillStyle?: FillStyle }
   | { readonly type: "setCloudRevision"; readonly sheetId: string; readonly shapeId: string; readonly revision: string }
   | { readonly type: "drawText"; readonly sheetId: string; readonly origin: DrawPoint; readonly widthIn?: number; readonly heightIn?: number; readonly text: string; readonly stroke?: Partial<StrokeStyle>; readonly background?: TextBackground }
   | { readonly type: "drawCallout"; readonly sheetId: string; readonly tip: DrawPoint; readonly origin: DrawPoint; readonly widthIn?: number; readonly heightIn?: number; readonly text: string; readonly stroke?: Partial<StrokeStyle>; readonly background?: TextBackground }
@@ -2215,6 +2221,10 @@ function applyActionCore(input: {
       const underlay = withUnderlayDisplay(current.viewport.underlay, action.display);
       return updateSheet(document, action.sheetId, { ...current, viewport: { ...current.viewport, underlay } }, input.now);
     }
+    case "setShapeStyle": {
+      const current = requireSheet(document, action.sheetId);
+      return updateSheet(document, action.sheetId, withShapeStyle(current, action.shapeIds, action.style), input.now);
+    }
     case "setShapeFill": {
       const current = requireSheet(document, action.sheetId);
       return updateSheet(document, action.sheetId, withShapeFill(current, action.shapeIds, action.fill), input.now);
@@ -2584,15 +2594,15 @@ function applyActionCore(input: {
       }));
     case "drawPolygon":
       return withSheetSelection(document, action.sheetId, input.now, (sheet) => ({
-        sheet: wrapDrawError(() => drawPolygonOn(sheet, action)),
+        sheet: wrapDrawError(() => withNewShapesFill(sheet, drawPolygonOn(sheet, action), action.fillStyle)),
       }));
     case "drawRectangle":
       return withSheetSelection(document, action.sheetId, input.now, (sheet) => ({
-        sheet: wrapDrawError(() => drawRectangleOn(sheet, action)),
+        sheet: wrapDrawError(() => withNewShapesFill(sheet, drawRectangleOn(sheet, action), action.fillStyle)),
       }));
     case "drawCircle":
       return withSheetSelection(document, action.sheetId, input.now, (sheet) => ({
-        sheet: wrapDrawError(() => drawCircleOn(sheet, action)),
+        sheet: wrapDrawError(() => withNewShapesFill(sheet, drawCircleOn(sheet, action), action.fillStyle)),
       }));
     case "drawArc":
       return withSheetSelection(document, action.sheetId, input.now, (sheet) => ({
@@ -2663,7 +2673,7 @@ function applyActionCore(input: {
     case "drawCloud":
       // A new cloud marks the Sheet's current revision unless the action names one.
       return withSheetSelection(document, action.sheetId, input.now, (sheet) => ({
-        sheet: wrapDrawError(() => drawCloudOn(sheet, { ...action, revision: action.revision ?? currentRevision(sheet, document.issues) })),
+        sheet: wrapDrawError(() => withNewShapesFill(sheet, drawCloudOn(sheet, { ...action, revision: action.revision ?? currentRevision(sheet, document.issues) }), action.fillStyle)),
       }));
     case "setCloudRevision":
       return withSheetSelection(document, action.sheetId, input.now, (sheet) => ({

@@ -25,7 +25,7 @@ function modelCell(row: BoxRow): string {
   const now = eqName(g) || g.label;
   if (fixedBox(g) || row.hidden) {
     const why = g.kind === "rack" ? "Pick the rack above." : row.hidden ? "Show it to change it." : `Change ${g.panelTag ?? "it"} on the plan.`;
-    return `<span class="ce-fixed" title="${esc(why)}">${esc(now)}</span>`;
+    return `<span class="ce-fixed" title="${esc(`${now}. ${why}`)}">${esc(now)}</span>`;
   }
   const options = swapsFor(g.kind).map((eq) => ({ value: eq.id, label: eqName(eq), on: eq.id === g.id }));
   if (!options.some((o) => o.on)) options.unshift({ value: "", label: now, on: true });

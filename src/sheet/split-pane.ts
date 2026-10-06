@@ -26,7 +26,13 @@ export type PaneCam = { zoom: number; x: number; y: number; fitted: boolean };
 /** A part of the paper, in inches: what a pane shows, handed to and from the desk. */
 export type PaperBox = { xIn: number; yIn: number; wIn: number; hIn: number };
 
-const FIT_PAD = 16;
+/**
+ * Fit sheet as the desk does it (desk.ts `fitBox`): 48 px of margin across, and the
+ * blue Editing bar's height (46 px) free above and below. The pane's header floats
+ * like the desk's page card, so side-by-side papers fit the same box and line up (UI audit 8).
+ */
+const FIT_PAD_X = 48;
+const FIT_PAD_Y = 2 * 46;
 /** Layers that keep a screen size (glyph floors, tags) are drawn again once the zoom rests. */
 const SETTLE_MS = 140;
 /** A press that moves less than this is a click, not a pan. */
@@ -124,9 +130,12 @@ export class SheetPane {
     const w = sheet ? sheet.template.paper.widthIn * PX_PER_IN : this.paperSize()?.w ?? 0;
     const h = sheet ? sheet.template.paper.heightIn * PX_PER_IN : this.paperSize()?.h ?? 0;
     const vw = this.view.clientWidth || 1;
-    const vh = this.view.clientHeight || 1;
+    // The desk fits above the dock's strip (bind-chrome.ts publishes it): a view pane keeps the same strip, so papers line up.
+    const frame = document.querySelector<HTMLElement>("[data-app-frame]");
+    const dock = Number.parseFloat(frame?.style.getPropertyValue("--desk-inset-bottom") ?? "") || 0;
+    const vh = Math.max(1, (this.view.clientHeight || 1) - dock);
     if (!w || !h) return;
-    const zoom = clampZoom(Math.min((vw - FIT_PAD * 2) / w, (vh - FIT_PAD * 2) / h));
+    const zoom = clampZoom(Math.min(Math.max(80, vw - FIT_PAD_X) / w, Math.max(80, vh - FIT_PAD_Y) / h));
     this.cam = { zoom, x: (vw - w * zoom) / 2, y: (vh - h * zoom) / 2, fitted: true };
     this.place();
   }

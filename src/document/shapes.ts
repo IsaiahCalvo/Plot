@@ -1,4 +1,5 @@
 import { parseTextBackground, type TextBackground } from "./text-background.ts";
+import { parseFillStyle, type FillStyle } from "./fill-style.ts";
 import { cloudOutline } from "./cloud.ts";
 import { fitTextGeom } from "./print-text.ts";
 import { dimensionOutline, dimensionSegments, mapDimension, parseDimensionGeom, type DimensionGeom } from "./dimension.ts";
@@ -191,6 +192,11 @@ export type Shape = {
    * Survey's way. Absent is the plain line.
    */
   readonly border?: "cloud";
+  /**
+   * A closed Shape's Fill: None, Solid or a Hatch, each in its own color (fill-style.ts).
+   * Absent reads the old look: a Polyline's geom.fill, a Wall's geom.fill, or none.
+   */
+  readonly fill?: FillStyle;
   /**
    * The revision a cloud marks, printed in its delta triangle (cloud-delta.ts).
    * A new cloud takes the Sheet's current revision; blank prints no triangle.
@@ -1302,6 +1308,7 @@ export function parseShape(value: unknown): Shape {
       stroke: parseStroke(value.stroke),
       geom: parseGeom(value.geom),
       ...(value.border === "cloud" ? { border: "cloud" as const } : {}),
+      ...(parseFillStyle(value.fill) ? { fill: parseFillStyle(value.fill)! } : {}),
       ...(typeof value.revision === "string" && value.revision.trim() ? { revision: value.revision.trim().slice(0, 4) } : {}),
       ...parseAnchor(value.anchor),
     };

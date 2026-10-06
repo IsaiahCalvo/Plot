@@ -636,10 +636,10 @@ export function svgForShape(shape: Shape, px: number, selected: boolean, zoom = 
     const y = Math.min(geom.a.yIn, geom.b.yIn) * px;
     const w = Math.abs(geom.b.xIn - geom.a.xIn) * px;
     const h = Math.abs(geom.b.yIn - geom.a.yIn) * px;
-    visible = `<rect ${attrs} x="${x}" y="${y}" width="${w}" height="${h}" />`;
+    visible = `${shapeFillSvg(shape, px)}<rect ${attrs} x="${x}" y="${y}" width="${w}" height="${h}" />`;
     extras = `<rect ${hit} x="${x}" y="${y}" width="${w}" height="${h}" />`;
   } else if (geom.kind === "circle") {
-    visible = `<circle ${attrs} cx="${geom.cx * px}" cy="${geom.cy * px}" r="${geom.r * px}" />`;
+    visible = `${shapeFillSvg(shape, px)}<circle ${attrs} cx="${geom.cx * px}" cy="${geom.cy * px}" r="${geom.r * px}" />`;
     extras = `<circle ${hit} cx="${geom.cx * px}" cy="${geom.cy * px}" r="${geom.r * px}" />`;
   } else if (geom.kind === "arc") {
     const start = { xIn: geom.cx + Math.cos(geom.startRad) * geom.r, yIn: geom.cy + Math.sin(geom.startRad) * geom.r };
@@ -662,7 +662,7 @@ export function svgForShape(shape: Shape, px: number, selected: boolean, zoom = 
     extras = `<path ${hit} d="${d}" />`;
   } else if (geom.kind === "cloud") {
     const d = pathFromPoints(cloudOutline(geom.a, geom.b, geom.points), px, true);
-    visible = `<path ${attrs} d="${d}" />`;
+    visible = `${shapeFillSvg(shape, px)}<path ${attrs} d="${d}" />`;
     extras = `<path ${hit} d="${d}" />`;
   } else if (geom.kind === "text" || geom.kind === "callout") {
     const x = geom.origin.xIn * px;

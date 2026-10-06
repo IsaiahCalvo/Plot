@@ -244,8 +244,10 @@
   margin: 2px 0 6px;
 }
 
+/* Lock, Update, Compare and Detach start where the words above start (UI audit 8), as a button row in a section body does. */
 .pc-state .pp-actions {
   flex-wrap: wrap;
+  padding: var(--sp-05) 0;
 }
 
 .pc-locked {
