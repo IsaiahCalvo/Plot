@@ -1,4 +1,7 @@
 import type { Device } from "./device.ts";
+import type { PlotDocument } from "./model.ts";
+import { isLocked } from "./recipes/page-state.ts";
+import { pageOutOfDate } from "./recipes/out-of-date.ts";
 import type { FrontHost } from "./front-data.ts";
 import { listOverflow } from "./front-layout.ts";
 import { stacksOn } from "./device-fan.ts";
@@ -41,7 +44,9 @@ export type SetWarning =
   /** Tags past LONG_TAG_LETTERS on one Sheet: they print small and grow every bubble there (bughunt 5, finding 9). */
   | { readonly kind: "longTag"; readonly sheetId: string; readonly number: string; readonly tags: readonly string[]; readonly bubbles: boolean }
   /** A note's live reference ({sheet:riser}) that finds no page: it prints plain words (note-refs.ts). */
-  | { readonly kind: "noteRef"; readonly problem: NoteRefProblem };
+  | { readonly kind: "noteRef"; readonly problem: NoteRefProblem }
+  /** A locked page the job has changed since (slice 13): it prints as he locked it (recipes/out-of-date.ts). */
+  | { readonly kind: "outOfDate"; readonly sheetId: string; readonly number: string };
 
 type Host = PlotLike & { readonly devices: readonly Device[] } & Partial<Omit<FrontHost, keyof PlotLike | "devices">>;
 
@@ -107,6 +112,7 @@ export function setWarnings(host: Host): SetWarning[] {
     for (const finding of systemChecks(host as unknown as SystemHost)) out.push({ kind: "system", finding });
   }
   for (const problem of noteRefProblems(host as unknown as NoteRefHost)) out.push({ kind: "noteRef", problem });
+  for (const sheet of sheets) if (isLocked(sheet) && pageOutOfDate(host as unknown as PlotDocument, sheet)) out.push({ kind: "outOfDate", sheetId: sheet.id, number: drawingNumber(sheet.id) });
   return out;
 }
 
@@ -154,6 +160,8 @@ export function setWarningText(warning: SetWarning): string {
     }
     case "noteRef":
       return noteRefProblemWords(warning.problem);
+    case "outOfDate":
+      return `${warning.number} is locked, and the job changed since. It prints as you locked it. Update it on its card to print Plot's drawing now.`;
     case "sameSpot":
       return `${warning.tags.length === 2 ? warning.tags.join(" and ") : listed(warning.tags)} sit on one spot on ${warning.number}. The plan shows them side by side. Move one if you meant two spots.`;
   }

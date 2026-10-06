@@ -8,6 +8,8 @@ import { icon } from "./icons.ts";
 import { keyText } from "./keymap.ts";
 import { splitButtonHtml } from "./split-button.ts";
 import { isGeneratedPage } from "../document/page-sources.ts";
+import { isLocked } from "../document/recipes/page-state.ts";
+import { pageOutOfDate } from "../document/recipes/out-of-date.ts";
 
 /**
  * Version 3 has no title bar. What it carried moved: the save state and Issue
@@ -55,8 +57,13 @@ export function renderSheetTabStripHtml(input: {
           const named = sheet.titleBlock.drawingTitle || sheet.name || sheet.id;
           // A draft (slice 19): marked on the tab, and the tip says it is out of the set.
           const draft = sheet.inSet === false;
-          const title = draft ? `${named} (draft, not in the set)` : named;
-          return `<button type="button" class="sheet-tab${draft ? " is-draft" : ""}" role="tab" data-open-sheet="${escapeAttr(sheet.id)}" data-sheet-tab="${escapeAttr(sheet.id)}" data-patching="${isPatchingSheet(sheet)}"${draft ? " data-draft" : ""} aria-selected="${current}" aria-current="${current}" data-tip="${escapeAttr(title)}" data-tip-key="${escapeAttr(drawingNumber(sheet.id))}" data-tip-side="bottom">${escapeAttr(drawingNumber(sheet.id))}</button>`;
+          // A locked page (slice 13): a lock on the tab, amber once the job has moved on.
+          const locked = isLocked(sheet);
+          const stale = locked && pageOutOfDate(input.document, sheet);
+          const state = stale ? " (locked, out of date)" : locked ? " (locked)" : "";
+          const title = `${draft ? `${named} (draft, not in the set)` : named}${state}`;
+          const mark = locked ? `<span class="tab-lock${stale ? " is-stale" : ""}" aria-hidden="true">${icon("lock", 10)}</span>` : "";
+          return `<button type="button" class="sheet-tab${draft ? " is-draft" : ""}${locked ? " is-locked" : ""}${stale ? " is-stale" : ""}"${locked ? ` data-locked="${stale ? "stale" : "current"}"` : ""} role="tab" data-open-sheet="${escapeAttr(sheet.id)}" data-sheet-tab="${escapeAttr(sheet.id)}" data-patching="${isPatchingSheet(sheet)}"${draft ? " data-draft" : ""} aria-selected="${current}" aria-current="${current}" data-tip="${escapeAttr(title)}" data-tip-key="${escapeAttr(drawingNumber(sheet.id))}" data-tip-side="bottom">${escapeAttr(drawingNumber(sheet.id))}${mark}</button>`;
         })
         .join("");
       return `<span class="tab-section" data-section="${escapeAttr(section.letter)}"><span class="tab-section-letter">${escapeAttr(section.letter)}</span>${tabs}</span>`;

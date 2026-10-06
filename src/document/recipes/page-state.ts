@@ -85,6 +85,13 @@ function mapSheets(document: PlotDocument, change: (sheet: Sheet) => Sheet): Plo
   return touched ? { ...document, sections } : document;
 }
 
+/** Every lock's copy through one change (Issue fills blank Locations in them as in the job). */
+export function withLockedCopies(document: PlotDocument, change: (copy: PlotDocument) => PlotDocument): PlotDocument {
+  const all = document.lockedSources;
+  if (!all) return document;
+  return { ...document, lockedSources: Object.fromEntries(Object.entries(all).map(([id, copy]) => [id, change(copy)])) };
+}
+
 /** Copies no page uses any more go, so Update leaves no weight in the PLT. */
 export function pruneSources(document: PlotDocument): PlotDocument {
   const all = document.lockedSources;

@@ -8,6 +8,11 @@ import { isLocked } from "../src/document/recipes/page-state.ts";
 import { outOfDatePages, pageOutOfDate } from "../src/document/recipes/out-of-date.ts";
 import { riserChanges } from "../src/document/recipes/compare.ts";
 import { madeContentOps, type PrintDocument } from "../src/document/print.ts";
+import { mkdirSync, mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import path from "node:path";
+import { runCommand } from "../src/agent/commands.ts";
+import { saveNewPlot } from "../src/document/files.ts";
 
 /** Slice 13 of docs/ui/ux-architecture/BUILD-PLAN.md: Lock, Update, Compare, Detach (page-states.md). */
 
@@ -107,4 +112,32 @@ describe("Detach", () => {
     expect(sheet(again, "C1").detachedFrom?.key).toBe("riser:1");
     expect(again.sections.find((s) => s.letter === "C")!.sheets.filter((one) => one.generated?.key === "riser:1")).toEqual([]);
   }, 60_000);
+});
+
+describe("plot page lock|update|compare|detach", () => {
+  it("locks, lists, compares, updates and detaches from the CLI", async () => {
+    const root = mkdtempSync(path.join(tmpdir(), "plot-page-state-"));
+    try {
+      mkdirSync(path.join(root, "School"));
+      saveNewPlot({ document: school, path: path.join(root, "School", "School.plt") });
+      const run = async (...argv: string[]) => {
+        const reply = await runCommand(root, ["page", ...argv]);
+        if (!reply.ok) throw new Error(reply.error);
+        return reply.result as Record<string, unknown>;
+      };
+      await run("lock", "School", "C01", "--revision", "1");
+      const listed = (await run("list", "School")).pages as { sheet: string; state?: string; outOfDate?: boolean; lockedFor?: string }[];
+      expect(listed.find((page) => page.sheet === "C01")).toMatchObject({ state: "locked", outOfDate: false, lockedFor: "1" });
+      expect(listed.find((page) => page.sheet === "B01")?.state).toBeUndefined();
+      expect((await run("compare", "School", "C01")).changes).toEqual([]);
+      await expect(run("lock", "School", "B01")).rejects.toThrow(/page you draw/);
+      await expect(run("compare", "School", "G02")).rejects.toThrow(/not locked/);
+      await run("update", "School", "C01");
+      expect(((await run("show", "School", "C01")) as { state: string }).state).toBe("live");
+      await run("detach", "School", "C01");
+      expect(((await run("show", "School", "C01")) as { state: string }).state).toBe("detached");
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  }, 120_000);
 });

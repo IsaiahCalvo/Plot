@@ -1417,6 +1417,19 @@ label.dock-btn {
   text-underline-offset: 3px;
 }
 
+/* A locked page (slice 13): a small lock after its number; amber when the
+   job has changed since, so "Out of date" reads from the tab strip. */
+#app .sheet-tab .tab-lock {
+  display: inline-flex;
+  margin-left: 2px;
+  color: var(--ink-faint);
+  vertical-align: -1px;
+}
+
+#app .sheet-tab .tab-lock.is-stale {
+  color: var(--warn, #b45309);
+}
+
 #app .tab-add {
   width: 24px;
   padding: 0;

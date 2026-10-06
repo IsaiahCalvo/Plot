@@ -69,6 +69,8 @@ const ALL = [
   "setOverride",
   // In the set (slice 19): a draft stays in the job, out of the issued set.
   "setSheetInSet",
+  // Lock, Update, Detach (slice 13): the page card and plot page lock|update|detach.
+  "lockPages", "updatePages", "detachPage",
 ] as const satisfies readonly PlotAction["type"][];
 
 // A new PlotAction type that ALL lacks makes this line a type error: add the type to ALL.

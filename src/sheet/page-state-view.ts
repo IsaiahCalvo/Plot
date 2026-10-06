@@ -1,0 +1,84 @@
+import type { PlotDocument } from "../document/model.ts";
+import { viewportBoxInches, type Sheet } from "../document/sheet.ts";
+import { isPatchingSheet } from "../document/patching.ts";
+import { isDetailSheet } from "../document/detail-sheets.ts";
+import { isFrontSheet } from "../document/front-sheets.ts";
+import { isRiserSheet } from "../document/riser/riser-sheets.ts";
+import { isSetScheduleSheet } from "../document/set-schedules/sheets.ts";
+import { drawSource } from "../document/recipes/page-state.ts";
+import { livePage } from "../document/recipes/out-of-date.ts";
+import { riserChanges, type PageChange } from "../document/recipes/compare.ts";
+import { cloudBorderD } from "../document/cloud-border.ts";
+import { LAYER_SHAPES } from "../document/layers.ts";
+import { renderPatchingTableSvg } from "./patching-table.ts";
+import { renderDetailSheetSvg } from "./detail-sheet-view.ts";
+import { renderFrontSheetSvg } from "./front-sheet-view.ts";
+import { renderRiserSheetSvg } from "./riser-sheet-view.ts";
+import { renderSetScheduleSheetSvg } from "./set-schedule-sheet-view.ts";
+
+/**
+ * A page Plot draws, on the desk (slice 13, page-states.md): drawn from the
+ * job, or from the copy it was locked to. With Compare on, the desk draws
+ * Plot's drawing now and marks what differs from the locked one: new marks in
+ * red, a cloud around each changed riser group, gone ones dashed grey.
+ */
+
+const comparing = new Set<string>();
+
+export function isComparing(sheetId: string): boolean {
+  return comparing.has(sheetId);
+}
+
+export function setComparing(sheetId: string, on: boolean): void {
+  if (on) comparing.add(sheetId);
+  else comparing.delete(sheetId);
+}
+
+function drawnSvg(document: PlotDocument, sheet: Sheet): string {
+  if (isPatchingSheet(sheet)) return renderPatchingTableSvg({ document, sheet });
+  if (isDetailSheet(sheet)) return renderDetailSheetSvg({ document, sheet });
+  if (isFrontSheet(sheet)) return renderFrontSheetSvg({ document, sheet });
+  if (isRiserSheet(sheet)) return renderRiserSheetSvg({ document, sheet });
+  if (isSetScheduleSheet(sheet)) return renderSetScheduleSheetSvg({ document, sheet });
+  return "";
+}
+
+const LEAF = /<(line|rect|path|polyline|polygon|circle|ellipse|text|image|use)\b[^>]*?(?:\/>|>[\s\S]*?<\/\1>)/g;
+
+/** Plot's drawing now, with each mark the locked drawing lacks flagged; and how many marks are gone. */
+export function markNew(live: string, locked: string): { svg: string; added: number; gone: number } {
+  const left = new Map<string, number>();
+  for (const match of locked.matchAll(LEAF)) left.set(match[0], (left.get(match[0]) ?? 0) + 1);
+  let added = 0;
+  const svg = live.replace(LEAF, (leaf, tag: string) => {
+    const n = left.get(leaf) ?? 0;
+    if (n > 0) {
+      left.set(leaf, n - 1);
+      return leaf;
+    }
+    added += 1;
+    return leaf.replace(`<${tag}`, `<${tag} data-cmp-new`);
+  });
+  const gone = [...left.values()].reduce((sum, n) => sum + n, 0);
+  return { svg, added, gone };
+}
+
+function cloudsSvg(sheet: Sheet, changes: readonly PageChange[]): string {
+  if (changes.length === 0) return "";
+  const box = viewportBoxInches(sheet);
+  const paths = changes.map((change) => {
+    const shape = { id: "cmp", layerId: LAYER_SHAPES, stroke: { weightIn: 0.02, dash: [], color: "" }, geom: { kind: "rectangle" as const, a: { xIn: change.x, yIn: change.y }, b: { xIn: change.x + change.w, yIn: change.y + change.h } }, border: "cloud" as const };
+    return `<path class="cmp-cloud is-${change.kind}" d="${cloudBorderD(shape, 1)}" data-cmp-cloud="${change.kind}"><title>${change.kind === "new" ? "New since you locked it" : "Gone since you locked it"}</title></path>`;
+  });
+  return `<svg class="cmp-clouds" viewBox="0 0 ${box.w.toFixed(3)} ${box.h.toFixed(3)}" width="100%" height="100%" preserveAspectRatio="none" aria-hidden="true">${paths.join("")}</svg>`;
+}
+
+/** The page's drawing inside its frame: live, locked, or (Compare on) live with the changes marked. */
+export function madeSheetSvg(document: PlotDocument, sheet: Sheet): string {
+  const drawn = drawSource(document, sheet);
+  if (!drawn.locked || !isComparing(sheet.id)) return drawnSvg(drawn.host, drawn.sheet);
+  const live = livePage(sheet);
+  const marked = markNew(drawnSvg(document, live), drawnSvg(drawn.host, drawn.sheet));
+  const clouds = isRiserSheet(sheet) ? cloudsSvg(sheet, riserChanges(document, sheet)) : "";
+  return `<div class="cmp-view" data-compare="${sheet.id}" data-cmp-added="${marked.added}" data-cmp-gone="${marked.gone}">${marked.svg}${clouds}</div>`;
+}
