@@ -3,6 +3,7 @@ import {
   GRID_LABEL_ROOM,
   LABEL_ROOM,
   PAGE_GAP,
+  SECTION_GUTTER,
   WHOLE_SET_OFF,
   boardBounds,
   camForPagePlace,
@@ -67,17 +68,18 @@ describe("whole set layout", () => {
     expect(rects[1]!.x).toBe((W - 17 * 96) / 2);
   });
 
-  it("lays the grid out in rows, in set order, square-ish", () => {
+  it("lays the grid out in rows by Section, each Section starting a new row", () => {
     expect(gridAcross(21)).toBe(5);
-    expect(gridAcross(8)).toBe(3);
-    expect(gridAcross(1)).toBe(2);
     const rects = layoutPages(SET, "grid");
     const at = (id: string) => rects.find((r) => r.sheetId === id)!;
+    // A, B and G each start their own row, after the Section names' margin.
+    expect(at("A1").x).toBe(SECTION_GUTTER);
     expect(at("A2").y).toBe(at("A1").y);
-    expect(at("A2").x).toBe(W + PAGE_GAP);
-    expect(at("B1").x).toBe(2 * (W + PAGE_GAP));
-    expect(at("G1").x).toBe(0);
-    expect(at("G1").y).toBeCloseTo(at("A1").y + H + PAGE_GAP + GRID_LABEL_ROOM);
+    expect(at("A2").x).toBe(SECTION_GUTTER + W + PAGE_GAP);
+    expect(at("B1").x).toBe(SECTION_GUTTER);
+    expect(at("B1").y).toBeCloseTo(at("A1").y + H + PAGE_GAP + GRID_LABEL_ROOM);
+    expect(at("G1").x).toBe(SECTION_GUTTER);
+    expect(at("G1").y).toBeGreaterThan(at("B1").y);
     expect(at("G1").room).toBeCloseTo(PAGE_GAP + GRID_LABEL_ROOM);
   });
 

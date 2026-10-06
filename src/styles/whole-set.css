@@ -102,6 +102,19 @@
   cursor: pointer;
 }
 
+/* The grid's Section name, beside the first page of its row: small, gray, never in the way. */
+.ws-section {
+  position: absolute;
+  left: 0;
+  top: 0;
+  pointer-events: none;
+  color: var(--ink-muted);
+  font-weight: var(--weight-medium);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
 /* Too little room above: a chip on the page's corner. */
 .ws-label.is-inside {
   padding: 1px var(--sp-1);
