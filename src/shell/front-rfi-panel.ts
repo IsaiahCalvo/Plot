@@ -27,7 +27,7 @@ export function rfiPanelHtml(document: PlotDocument): string {
   const list = rfisOf(frontOf(document));
   const note = list.length === 0
     ? `<p class="pp-note">No RFIs yet. Type one below and it prints on the Pending RFI Log.</p>`
-    : `<p class="pp-note">${list.length} RFI${list.length === 1 ? "" : "s"} print on the Pending RFI Log. Clear all three fields to take one off.</p>`;
+    : `<p class="pp-note">${list.length} ${list.length === 1 ? "RFI prints" : "RFIs print"} on the Pending RFI Log.</p>`;
   return `${note}${list.map((rfi, index) => rfiFields(index, rfi, false)).join("")}${fieldsNew(list.length)}`;
 }
 
