@@ -86,6 +86,20 @@ export function printColumnsOf(keys: readonly string[], view: TableView | undefi
   return order.map((key) => ({ key, printed: printed(key) }));
 }
 
+/**
+ * The view Excel takes from a print view (ruling 2026-10-06): every column,
+ * the printed ones first in print order, then the ones that do not print in
+ * Plot's order; the rows in the print sort. Excel keeps every column so an
+ * import still finds each one by its header. Undefined when Plot's own.
+ */
+export function excelViewOf(keys: readonly string[], view: TableView | undefined, always: readonly string[] = []): TableView | undefined {
+  if (!view) return undefined;
+  const items = printColumnsOf(keys, view);
+  const prints = (item: { key: string; printed: boolean }): boolean => item.printed || always.includes(item.key);
+  const order = [...items.filter(prints), ...items.filter((item) => !prints(item))].map((item) => item.key);
+  return { order, ...(view.sort ? { sort: view.sort } : {}) };
+}
+
 const collator = new Intl.Collator("en", { numeric: true, sensitivity: "base" });
 
 /**

@@ -19,7 +19,6 @@ import { underlayPrints } from "./trace.ts";
 import type { Device, Stencil } from "./device.ts";
 import {
   DEFAULT_PATCHING_TABLE_STYLE,
-  PATCHING_HEADERS,
   PATCHING_TITLE,
   isPatchingSheet,
   patchingLayoutFor,
@@ -29,6 +28,7 @@ import {
   linesOnPatchingSheet,
   type PatchingTableStyle,
 } from "./patching.ts";
+import { patchingPrintCell, patchingPrintedColumns } from "./patching-print.ts";
 import { drawTitleBlockStrip } from "./print-title-block.ts";
 import { sheetRevisionRows } from "./revisions.ts";
 import { drawMarkers } from "./print-markers.ts";
@@ -114,7 +114,6 @@ export class IssueError extends Error {
   readonly name = "IssueError";
 }
 
-const COL_WEIGHTS = [1.15, 1.7, 0.95, 1.05, 0.9, 1.15, 0.7, 1.15, 1.15, 1.15, 1.25];
 
 export function issuedSheets(document: PrintDocument): Sheet[] {
   // A draft (Sheet.inSet false) stays in the job but never goes out.
@@ -303,8 +302,10 @@ function drawPatchingTable(page: PdfPageBuilder, document: PrintDocument, sheet:
   const x = box.x + pad;
   const y = box.y + pad + titleH;
   const width = box.w - pad * 2;
-  const weightSum = COL_WEIGHTS.reduce((sum, weight) => sum + weight, 0);
-  const widths = COL_WEIGHTS.map((weight) => (weight / weightSum) * width);
+  // The columns the job prints, in its order (the Print control); every column when it chose none.
+  const printed = patchingPrintedColumns(document);
+  const weightSum = printed.reduce((sum, column) => sum + column.weight, 0);
+  const widths = printed.map((column) => (column.weight / weightSum) * width);
   const { headerH, dataH } = patchingRowHeights(layout, lines.length, box.h);
 
   page.fillRgb("#fff").rectIn(box.x, box.y, box.w, box.h, "f");
@@ -318,7 +319,7 @@ function drawPatchingTable(page: PdfPageBuilder, document: PrintDocument, sheet:
     color: "#111111",
   });
 
-  PATCHING_HEADERS.forEach((header, col) => {
+  printed.map((column) => column.header).forEach((header, col) => {
     const left = x + widths.slice(0, col).reduce((sum, item) => sum + item, 0);
     page.fillRgb("#e8eef4").strokeRgb("#111").lineWidthIn(0.012).rectIn(left, y, widths[col] ?? 0, headerH, "b");
     page.textIn({
@@ -354,19 +355,7 @@ function drawPatchingTable(page: PdfPageBuilder, document: PrintDocument, sheet:
       const row = line.row;
       rowIndex += 1;
       const fill = rowIndex % 2 === 0 ? "#ffffff" : "#f7f9fb";
-      const values = [
-        row.tag,
-        row.description,
-        row.location,
-        row.switch,
-        row.switchPort,
-        row.patchPanelPort,
-        row.vlan,
-        row.ip,
-        row.subnetMask,
-        row.gateway,
-        row.mac,
-      ];
+      const values = printed.map((column) => patchingPrintCell(row, column.key));
       values.forEach((value, col) => {
         const left = x + widths.slice(0, col).reduce((sum, item) => sum + item, 0);
         page.fillRgb(fill).strokeRgb("#111").lineWidthIn(0.01).rectIn(left, top, widths[col] ?? 0, dataH, "b");

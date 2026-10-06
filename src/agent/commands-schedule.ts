@@ -15,6 +15,7 @@ import { customIdOf, customKind, customTableOf, customTablesOf } from "../docume
 import { AgentRefError } from "./refs.ts";
 import { read, write, type Command } from "./command-types.ts";
 import { SCHEDULE_EXCEL_COMMANDS } from "./commands-schedule-excel.ts";
+import { PATCHING_PRINT_COLUMNS } from "../document/patching-print.ts";
 
 /**
  * Every table in the job, as the Schedules pane lists them (tables.md): the
@@ -138,7 +139,7 @@ export function printedKindOfName(ref: string): string {
 }
 
 function setColumns(document: PlotDocument, kind: string) {
-  if (kind === "patching") throw new ArgsError("The Patching Schedule prints every column, in Plot's order, for the installer to fill in.");
+  if (kind === "patching") return PATCHING_PRINT_COLUMNS;
   if (isCustomTableKind(kind)) {
     const found = customTableOf(document, customIdOf(kind));
     if (!found) throw new ArgsError(`There is no table "${kind}". plot table list gives each one's id.`);
@@ -166,7 +167,6 @@ function columnKeys(columns: readonly { key: string; header: string }[], list: s
 
 export function printColumnsReport(document: PlotDocument, kind: string) {
   const title = printedTitle(kind);
-  if (kind === "patching") return { schedule: kind, title, inSet: scheduleInSet(document, kind), columns: "every column, in Plot's order" };
   const columns = setColumns(document, kind);
   const view = document.tableViews?.[kind];
   const keyCol = keyColumn(kind, columns);

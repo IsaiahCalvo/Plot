@@ -45,7 +45,8 @@ describe("UI audit 6", () => {
 
   it("puts a supply's balloon under its words, never on them", () => {
     const art = readFileSync(new URL("../src/document/panel-layout/draw-verkada.ts", import.meta.url), "utf8");
-    expect(art).toContain("const under = ink.boxWords(");
+    // Four lines start inside the board (slice 11 leftover); the balloon still goes under the words.
+    expect(art).toContain("const under = fits ? ink.boxWords(");
     expect(art).toContain("Math.max(y + h * 0.4, under + r + 0.03)");
   });
 });

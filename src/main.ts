@@ -2573,10 +2573,12 @@ async function putScheduleOnSheets(): Promise<void> {
     render();
     return;
   }
-  if (state.document && (kind === "enclosure" || kind === "board")) {
-    // G01 and H01 print these by themselves: the button only goes there.
+  if (state.document && (kind === "enclosure" || kind === "board" || kind === "termination")) {
+    // G01, H01 and each panel's H Sheet print these by themselves: the button only goes there.
     const spec = tableSpec(kind);
-    const sheet = state.document.sections.find((section) => section.letter === spec.section)?.sheets.find((one) => one.kind === "detail");
+    const details = state.document.sections.find((section) => section.letter === spec.section)?.sheets.filter((one) => one.kind === "detail") ?? [];
+    // H01 carries the Board Schedule; the first panel's Termination Schedule is on H02.
+    const sheet = kind === "termination" ? (details[1] ?? details[0]) : details[0];
     if (sheet) openSheet(sheet.id);
     setStatus(sheet ? `${spec.title}: Sheet ${drawingNumber(sheet.id)}` : `Plot prints the ${spec.title} once a closet has an ACP.`, sheet ? "ok" : "error", sheet?.id ?? null);
     render();

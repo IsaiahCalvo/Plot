@@ -135,5 +135,7 @@ export function renderSheetTabMenuHtml(input: { document: PlotDocument; sheetId:
 export function renderSheetTabsHtml(input: { document: PlotDocument; selectedSheetId: string | null; busy: boolean; modeStripHtml?: string }): string {
   const tabMenu = input.selectedSheetId ? renderSheetTabMenuHtml({ document: input.document, sheetId: input.selectedSheetId }) : "";
   // Viewport, Title block and Move plan drop a strip down out of the card (edit-mode.ts).
-  return `<div class="sheet-tabs" data-sheet-tabs-host>${renderSheetTabStripHtml(input)}${input.modeStripHtml ?? ""}${tabMenu}</div>`;
+  // One card holds both and clips them to its round corners, so the strip opens
+  // and closes inside one shape with no seam (Isaiah, 2026-10-06).
+  return `<div class="sheet-tabs" data-sheet-tabs-host><div class="sheet-tab-card" data-sheet-tab-card>${renderSheetTabStripHtml(input)}${input.modeStripHtml ?? ""}</div>${tabMenu}</div>`;
 }

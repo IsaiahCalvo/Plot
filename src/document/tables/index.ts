@@ -8,8 +8,10 @@ import { cableTypesSpec } from "./cable-types.ts";
 import { doorSpec } from "./door.ts";
 import { enclosureSpec } from "./enclosure.ts";
 import { patchingSpec } from "./patching.ts";
+import { terminationSpec } from "./termination.ts";
 import { MODEL_SET_KINDS, setTableSpec, type ModelSetKind } from "./set.ts";
 import { tableLines, type TableData, type TableId, type TableSpec } from "./spec.ts";
+import { excelViewOf } from "../schedule-placement.ts";
 import { customSpec, customTablesOf, isCustomKind, customKind } from "./custom.ts";
 
 export * from "./spec.ts";
@@ -27,6 +29,7 @@ export const TABLE_SPECS: readonly TableSpec[] = [
   ...MODEL_SET_KINDS.map(setTableSpec),
   enclosureSpec,
   boardSpec,
+  terminationSpec,
   cableTypesSpec,
 ];
 
@@ -74,12 +77,35 @@ export function tableTextRows(document: PlotDocument, id: TableId): string[][] {
  */
 export function serializeModelTableXlsx(document: PlotDocument, id: TableId): Uint8Array {
   if (isModelSetKind(id)) return serializeSetScheduleXlsx(document, id);
-  return writeXlsxSheet({ sheetName: tableSpec(id).sheetName, rows: tableTextRows(document, id) });
+  return writeXlsxSheet({ sheetName: tableSpec(id).sheetName, rows: excelLines(document, id) });
 }
 
 export function serializeModelTableTsv(document: PlotDocument, id: TableId): string {
   if (isModelSetKind(id)) return serializeSetScheduleTsv(document, id);
-  return toTsv(tableTextRows(document, id));
+  return toTsv(excelLines(document, id));
+}
+
+const collator = new Intl.Collator("en", { numeric: true, sensitivity: "base" });
+
+/**
+ * The table as Excel takes it: a table the job prints its own way (a custom
+ * table) keeps every column, the printed ones first in print order, and its
+ * rows in the print sort, inside each group (excelViewOf).
+ */
+function excelLines(document: PlotDocument, id: TableId): string[][] {
+  const data = tableData(document, id);
+  const keys = data.columns.map((column) => column.key);
+  const view = excelViewOf(keys, document.tableViews?.[id]);
+  if (!view) return tableLines(data);
+  const idx = (view.order ?? keys).map((key) => keys.indexOf(key));
+  const pick = (cells: readonly string[]): string[] => idx.map((at) => cells[at] ?? "");
+  // A custom table's rows come back by number, so its file keeps their order (ruling 2026-10-06).
+  const sortAt = view.sort && !isCustomKind(id) ? keys.indexOf(view.sort.col) : -1;
+  const sign = view.sort?.dir === "desc" ? -1 : 1;
+  // Each group keeps its place; its rows sort inside it.
+  const groups = [...new Set(data.rows.map((row) => row.group ?? ""))];
+  const rows = sortAt < 0 ? data.rows : groups.flatMap((group) => data.rows.filter((row) => (row.group ?? "") === group).sort((a, b) => sign * collator.compare(a.cells[sortAt] ?? "", b.cells[sortAt] ?? "")));
+  return tableLines({ ...data, columns: idx.map((at) => data.columns[at]!), rows: rows.map((row) => ({ ...row, cells: pick(row.cells) })), ...(data.total ? { total: pick(data.total) } : {}) });
 }
 
 /** "Sample School Enclosure Schedule.xlsx". */

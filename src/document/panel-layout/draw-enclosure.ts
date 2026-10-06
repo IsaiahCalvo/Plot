@@ -1,5 +1,5 @@
 import type { PanelBuild, PlacedBoard } from "./build.ts";
-import { boardShows, Ink, PT, W } from "./draw-kit.ts";
+import { boardShows, CAP, Ink, PT, W } from "./draw-kit.ts";
 import type { Key } from "./draw-key.ts";
 import { supplyBox } from "./draw-verkada.ts";
 import { boardName } from "./names.ts";
@@ -25,10 +25,20 @@ function boardBox(ink: Ink, key: Key, b: PlacedBoard, name: string, x: number, y
   const w = SLOT.w * s;
   const h = SLOT.h * s;
   ink.rect(x, y, w, h, W.box);
-  ink.text(x + 0.08, y + 0.28, b.position, 13);
-  ink.boxWords(x, y + h * 0.18, w, h * 0.35, [name, b.product.model], PT.part);
-  ink.balloon(x + w / 2, y + h * 0.66, key.of(b.product));
+  // The position letter in the top corner, the tag and model under its
+  // baseline, then the balloon. On a door backplate the boards draw small,
+  // and the tag used to run into the letter (slice 11 leftover).
+  const base = y + LETTER_TOP + (LETTER_PT / 72) * CAP;
+  ink.text(x + 0.08, base, b.position, LETTER_PT);
+  const under = ink.wordsUnder(x, base + LETTER_GAP, w, [name, b.product.model], PT.part);
+  const r = (PT.body / 72) * 0.85;
+  ink.balloon(x + w / 2, Math.min(Math.max(y + h * 0.66, under + r + 0.05), y + h - r - 0.04), key.of(b.product));
 }
+
+/** The position letter's size, its caps' gap from the board's top edge, and the clear space under its baseline. */
+export const LETTER_PT = 13;
+const LETTER_TOP = 0.06;
+export const LETTER_GAP = 0.08;
 
 /** Two columns of board slots from (x, y); returns nothing. */
 function slots(ink: Ink, key: Key, build: PanelBuild, boards: readonly PlacedBoard[], x: number, y: number, s: number): void {

@@ -9,6 +9,7 @@ import { autoLocationOf, excelLocation, type AutoRooms } from "./auto-location.t
 import { patchingClosetGroups, type PatchingGroupHost } from "./patching-groups.ts";
 import { refreshPage, type PageWant } from "./recipes/generated.ts";
 import { reconcilePages } from "./recipes/reconcile.ts";
+import { patchingExcelKeys, sortPatchingLines, type PatchingPrintKey } from "./patching-print.ts";
 
 export const PATCHING_SECTION = "D";
 export const PATCHING_SECTION_TITLE = "Schedules";
@@ -482,7 +483,8 @@ export function patchingLayoutFor(
  * closet repeats that closet's heading first.
  */
 export function patchingPagesOf(document: PatchingRowsHost): PatchingLine[][] {
-  const lines = patchingLinesOf(document);
+  // "Print in this order" sorts the rows inside each closet (patching-print.ts).
+  const lines = sortPatchingLines(patchingLinesOf(document), document);
   const sizes = patchingSheetSizes(lines.length);
   const pages: PatchingLine[][] = [];
   let start = 0;
@@ -683,30 +685,30 @@ function isHeadingRow(cells: readonly string[], tagAt: number): boolean {
   return !TAG_SHAPE.test((cells[tagAt] ?? "").trim()) && cells.every((cell, index) => (index === tagAt ? cell.trim() !== "" : cell.trim() === ""));
 }
 
-/** Excel's rows: the header, then each closet's heading on a row of its own and its rows. */
+/**
+ * Excel's rows: the header, then each closet's heading on a row of its own
+ * (under Tag) and its rows. The columns follow the job's print order, the
+ * ones that do not print after them, and Sheet just before Location; the
+ * rows follow "Print in this order" (patching-print.ts).
+ */
 export function patchingTableOf(document: PatchingRowsHost): string[][] {
-  const blank = PATCHING_XLSX_HEADERS.slice(1).map(() => "");
+  const keys: (PatchingPrintKey | "sheet")[] = patchingExcelKeys(document).flatMap((key) => (key === "location" ? ["sheet" as const, key] : [key]));
+  const headers = keys.map((key) => PATCHING_XLSX_HEADERS[XLSX_KEYS.indexOf(key)]!);
+  const tagAt = keys.indexOf("tag");
   return [
-    [...PATCHING_XLSX_HEADERS],
-    ...patchingLinesOf(document).map((line) => (line.kind === "band" ? [line.heading, ...blank] : xlsxCells(line.row))),
+    headers,
+    ...sortPatchingLines(patchingLinesOf(document), document).map((line) =>
+      line.kind === "band" ? keys.map((_key, at) => (at === tagAt ? line.heading : "")) : keys.map((key) => xlsxCell(line.row, key)),
+    ),
   ];
 }
 
-function xlsxCells(row: PatchingRowView): string[] {
-  return [
-    row.tag,
-    row.description,
-    row.sheet,
-    row.room,
-    row.switch,
-    row.switchPort,
-    row.patchPanelPort,
-    row.vlan,
-    row.ip,
-    row.subnetMask,
-    row.gateway,
-    row.mac,
-  ];
+/** PATCHING_XLSX_HEADERS' keys, in its order. */
+const XLSX_KEYS = ["tag", "description", "sheet", "location", "switch", "switchPort", "patchPanelPort", "vlan", "ip", "subnetMask", "gateway", "mac"] as const;
+
+/** Excel's Location is the room only (blank when none), so a blank never comes back as a Sheet number. */
+function xlsxCell(row: PatchingRowView, key: PatchingPrintKey | "sheet"): string {
+  return key === "location" ? row.room : row[key];
 }
 
 export function serializePatchingTsv(document: PatchingRowsHost): string {
