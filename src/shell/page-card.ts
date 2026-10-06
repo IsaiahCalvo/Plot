@@ -1,5 +1,5 @@
 import type { PlotDocument } from "../document/model.ts";
-import type { Sheet } from "../document/sheet.ts";
+import { isAuthoredSheetKind, isInSet, type Sheet } from "../document/sheet.ts";
 import { closetLabel, closetPlanOf, RISER_SYSTEM_LABELS, RISER_SYSTEMS, type RiserSystem } from "../document/closets.ts";
 import { pageSources, type PageGo, type PageLink } from "../document/page-sources.ts";
 import { overridesOnSheet } from "../document/overrides-list.ts";
@@ -54,6 +54,22 @@ function changesHtml(document: PlotDocument, sheet: Sheet): string {
   return `<p class="pp-note pc-changes-head">Your changes on this page</p><ul class="pc-changes" aria-label="Your changes on this page">${list}</ul>${all}`;
 }
 
+/**
+ * The "In the set" switch (slice 19): on, the Sheet counts in Sheet N of M,
+ * has a Drawing List row and goes out with Issue; off, it is a draft that
+ * stays in the job and on the desk.
+ */
+export function inSetHtml(sheet: Sheet): string {
+  if (!isAuthoredSheetKind(sheet.kind)) return "";
+  const on = isInSet(sheet);
+  const off = canEdit() ? "" : "disabled";
+  const box = `<label class="p-check pc-check pc-in-set"><input type="checkbox" data-pc-in-set="${esc(sheet.id)}" ${on ? "checked" : ""} ${off} /><span>In the set</span></label>`;
+  const note = on
+    ? `<p class="pp-note pc-in-set-note">It counts in Sheet N of M, has a Drawing List row and goes out with Issue.</p>`
+    : `<p class="pp-note pc-in-set-note is-draft" data-pc-draft>Draft — not in the set. It stays here, but Issue leaves it out and the Drawing List skips it.</p>`;
+  return `${box}${note}`;
+}
+
 /** The card for one Sheet, as the panel's first section. */
 export function pageCardHtml(document: PlotDocument, sheet: Sheet): string {
   shown = { document, sheet };
@@ -63,7 +79,7 @@ export function pageCardHtml(document: PlotDocument, sheet: Sheet): string {
   const settings = page.recipe === "riser" ? riserSettings(document) : "";
   const hint = page.hint ? `<p class="pp-note pc-hint">${esc(page.hint)}</p>` : "";
   // The panel's own section, marked so the card's clicks find it (no wrapper: the panel lays out sections).
-  const body = ppKit.section("page-card", page.heading, `${lead}${from}${changesHtml(document, sheet)}${settings}${hint}`);
+  const body = ppKit.section("page-card", page.heading, `${lead}${inSetHtml(sheet)}${from}${changesHtml(document, sheet)}${settings}${hint}`);
   return body.replace(`<div class="pp-sect `, `<div data-page-card="${esc(page.recipe)}" data-generated="${page.generated}" class="made-card pp-sect `);
 }
 
@@ -123,6 +139,9 @@ export function installPageCard(): void {
     if (!(field instanceof HTMLElement) || !field.closest("[data-page-card]")) return;
     if (field instanceof HTMLSelectElement && field.hasAttribute("data-pc-main")) {
       panelAction.peek()?.({ type: "setMainCloset", closetId: field.value }, "Main closet set");
+    } else if (field instanceof HTMLInputElement && field.dataset.pcInSet) {
+      const on = field.checked;
+      panelAction.peek()?.({ type: "setSheetInSet", sheetId: field.dataset.pcInSet, inSet: on }, on ? "This Sheet is in the set again" : "This Sheet is a draft now. Issue leaves it out.");
     } else if (field instanceof HTMLInputElement && field.dataset.pcSystem) {
       panelAction.peek()?.({ type: "setRiserSystems", hidden: riserSystemsNow() }, "Riser systems changed");
     }
