@@ -9,6 +9,8 @@
 
 /** Line gray: Schneider's #BABABA. */
 export const ARCH_LINE_INK = "#bababa";
+/** A Solid wall's faces: a step darker than its #BABABA poche, so the wall keeps an edge as the desk draws it. */
+export const ARCH_SOLID_EDGE_INK = "#8c8c8c";
 /** Paper inches: 0.5 pt on Arch D (Schneider's 0.24 pt on 11x17, times 2.12). */
 export const ARCH_LINE_IN = 0.5 / 72;
 /** A door's swing, a window's panes: a little lighter than the wall's face. */

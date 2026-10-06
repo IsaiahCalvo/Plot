@@ -10,6 +10,7 @@ import { PX_PER_IN } from "./camera.ts";
 import { DOUBLE_TAP_MAX_DELAY_MS } from "./double-tap.ts";
 import { paperInchesFromClient } from "./notes.ts";
 import { pickEnlargedPlan, pickedEnlargedPlan } from "./enlarged-plan-ui.ts";
+import { bindShapeHandles, bindShapePick } from "./view-shape-bind.ts";
 
 /** main.ts fills this: one undo step on the open Sheet, then save. */
 export const enlargedPlanApply: Slot<(op: EnlargedPlanOp, done: string) => void> = createSlot("enlargedPlanApply");
@@ -115,6 +116,9 @@ function bindFrame(input: { frame: HTMLElement; paper: HTMLElement; sheet: Sheet
   frame.addEventListener("pointerup", finish);
   frame.addEventListener("pointercancel", finish);
   bindCard(frame, id, input.closets);
+  bindShapeHandles(frame, paper, sheet, vp);
+  const card = frame.querySelector<HTMLElement>("[data-enlarged-card]");
+  if (card) bindShapePick(card, sheet, id);
 }
 
 function bindCard(frame: HTMLElement, id: string, closets: readonly Closet[]): void {
