@@ -241,7 +241,7 @@ describe("split view: wiring", () => {
     expect(CHROME_SURFACES).toContain(".split-host");
   });
 
-  it("puts a labelled split button in the bottom strip", () => {
+  it("puts a labelled Views button by the page tabs", () => {
     const html = splitButtonHtml();
     expect(html).toContain("data-split-menu");
     expect(html).toContain('aria-label="Views"');
