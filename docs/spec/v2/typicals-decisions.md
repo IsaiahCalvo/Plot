@@ -555,3 +555,15 @@ Look: `scripts/tab-card-width-look.mjs` (Sample School, Two-Story, Demo Office a
 - 2026-10-06 (made by Claude, Isaiah may overrule): Detach works on risers, wall layouts, the Enclosure Schedule, panel and board pages, detail pages and the schedule pages. Words keep the page's face (regular, bold or narrow), size, ink and turn, print with no halo, and come grouped with the box they sit in or the table row they sit on. The cover, Legend, Drawing List and Patching Schedule have no Shape form yet. A picture on a detail page is left out.
 - 2026-10-06 (made by Claude, Isaiah may overrule): Compare clouds what changed in words and boxes. Words compare by what they say and the line they sit on, so a column that widens does not cloud the whole table; a table rule or frame that grew is not clouded. What is gone shows in red, words struck through.
 - 2026-10-06 (made by Claude): Fixed while here: a detached page no longer shifts the pages after it. Detail, panel, wall and schedule pages now find what they show by their key, as the riser already did.
+
+### Working inside a turned view (viewports, the last leftover)
+
+`docs/ui/viewports/DESIGN.md`, "Working inside a turned view". Tests: `test/turned-view.test.ts`; look: `scripts/turned-view-look.mjs` on the built site at 1440 x 900, a view turned 30° and 90°.
+
+- 2026-10-06 (made by Claude, Isaiah may overrule): A turned view stays turned while you work inside it, as AutoCAD keeps a turned viewport turned in model space. It used to open straight and turn back when you left.
+- 2026-10-06 (made by Claude, Isaiah may overrule): Every drag follows the cursor on screen (a Device, its tag, Move plan, a resize handle, an Underlay nudge, a library drop and its ghost). Snapping, Shift's 15° steps, Shift's one-axis hold and a camera cone's heading are the plan's, not the screen's: a wall drawn along the plan's grid stays on it.
+- 2026-10-06 (made by Claude, Isaiah may overrule): An arrow key moves the pick along the plan axis nearest the arrow on screen. At 90°, 180° and 270° that is exactly the way the arrow points; at 30° it is a whole step along a plan axis, never a slanted part step.
+- 2026-10-06 (made by Claude, Isaiah may overrule): The marquee is a box on the screen. In a turned view it picks what looks inside that box, and left to right is still Window, right to left Crossing.
+- 2026-10-06 (made by Claude, Isaiah may overrule): Words follow the PDF. Device tags stand upright, since the PDF sets them on the paper. Text boxes, room names and dimension words turn with the plan, since the PDF turns them too. The blue length pills while you draw always read upright.
+- 2026-10-06 (made by Claude, Isaiah may overrule): A library block dropped in a turned view keeps to the plan's axes, so a door lines up with its wall. The ghost shows it turned with the view, the way it will sit.
+- 2026-10-06 (made by Claude, Isaiah may overrule): The view's card still offers quarter turns (0, 90, 180, 270). Any other turn comes from `plot viewport set --rotate`, and works the same inside.
