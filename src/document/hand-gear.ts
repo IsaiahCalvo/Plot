@@ -33,7 +33,17 @@ export type HandBox = {
   readonly byOthers?: true;
 };
 
-export type HandLayout = { readonly kind: HandKind; readonly scale: HandScale; readonly boxes: readonly HandBox[] };
+export type HandLayout = {
+  readonly kind: HandKind;
+  readonly scale: HandScale;
+  readonly boxes: readonly HandBox[];
+  /**
+   * The closet this layout is the wall or panel of (hand-gear-feed.ts): its gear
+   * counts as that closet's, on G01 and in the riser's closet box. Absent: tied
+   * to no closet, so G01 lists it under its own page and the riser leaves it out.
+   */
+  readonly closet?: string;
+};
 
 export const scaleWords = (scale: HandScale): string => `${scale}" = 1'-0"`;
 export const HAND_TITLE: Record<HandKind, string> = { wall: "Wall Layout", panel: "Panel Layout" };
@@ -139,7 +149,8 @@ export function handLayoutField(value: Record<string, unknown>): { handLayout?: 
   const boxes = Array.isArray(v.boxes) ? v.boxes.map(parseBox).filter((b): b is HandBox => b !== null) : [];
   const ids = new Set(boxes.map((b) => b.id));
   // A box whose rack is gone keeps its own spot.
-  return { handLayout: { kind, scale, boxes: boxes.map((b) => (b.rack && !ids.has(b.rack.box) ? withoutRack(b) : b)) } };
+  const closet = typeof v.closet === "string" && v.closet ? { closet: v.closet.slice(0, 80) } : {};
+  return { handLayout: { kind, scale, boxes: boxes.map((b) => (b.rack && !ids.has(b.rack.box) ? withoutRack(b) : b)), ...closet } };
 }
 
 export function withoutRack(box: HandBox): HandBox {

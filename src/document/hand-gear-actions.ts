@@ -29,9 +29,11 @@ export type HandGearAction =
   | { readonly type: "moveHandBox"; readonly sheetId: string; readonly box: string; readonly xIn?: number; readonly yIn?: number; readonly rack?: string; readonly u?: number; readonly toSheet?: string }
   | { readonly type: "editHandBox"; readonly sheetId: string; readonly box: string; readonly tag?: string; readonly byOthers?: boolean }
   | { readonly type: "deleteHandBox"; readonly sheetId: string; readonly box: string }
-  | { readonly type: "setHandScale"; readonly sheetId: string; readonly scale: HandScale };
+  | { readonly type: "setHandScale"; readonly sheetId: string; readonly scale: HandScale }
+  /** Tie the layout to a closet (its gear counts as that closet's on G01 and the riser), or to none with null. */
+  | { readonly type: "setHandCloset"; readonly sheetId: string; readonly closetId: string | null };
 
-export const HAND_ACTION_TYPES = ["addHandLayout", "addHandBox", "moveHandBox", "editHandBox", "deleteHandBox", "setHandScale"] as const;
+export const HAND_ACTION_TYPES = ["addHandLayout", "addHandBox", "moveHandBox", "editHandBox", "deleteHandBox", "setHandScale", "setHandCloset"] as const;
 
 export function isHandGearAction(action: { readonly type: string }): action is HandGearAction {
   return (HAND_ACTION_TYPES as readonly string[]).includes(action.type);
@@ -173,6 +175,19 @@ function setScale(host: Host, a: Extract<HandGearAction, { type: "setHandScale" 
   return sheet.handLayout.scale === a.scale ? host : withLayout(host, sheet.id, { ...sheet.handLayout, scale: a.scale });
 }
 
+function setCloset(host: Host, a: Extract<HandGearAction, { type: "setHandCloset" }>): Host {
+  const sheet = sheetOf(host, a.sheetId);
+  const layout = sheet.handLayout;
+  if (a.closetId === null) {
+    if (!layout.closet) return host;
+    const { closet: _was, ...rest } = layout;
+    return withLayout(host, sheet.id, rest);
+  }
+  const closets = (host as { readonly closets?: readonly { readonly id: string }[] }).closets ?? [];
+  if (!closets.some((c) => c.id === a.closetId)) throw new HandGearError("There is no such closet. Add it in the Closets pane first.");
+  return layout.closet === a.closetId ? host : withLayout(host, sheet.id, { ...layout, closet: a.closetId });
+}
+
 export function applyHandGearAction<D extends Host>(document: D, action: HandGearAction): D {
   switch (action.type) {
     case "addHandLayout": return newSheet(document, action) as D;
@@ -181,5 +196,6 @@ export function applyHandGearAction<D extends Host>(document: D, action: HandGea
     case "editHandBox": return editBox(document, action) as D;
     case "deleteHandBox": return deleteBox(document, action) as D;
     case "setHandScale": return setScale(document, action) as D;
+    case "setHandCloset": return setCloset(document, action) as D;
   }
 }

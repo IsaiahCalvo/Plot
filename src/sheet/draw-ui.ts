@@ -875,7 +875,11 @@ export function renderTextLayerHtml(input: {
         return "";
       }
       const geom = shape.geom;
-      return `<div class="shape-text ${selected.has(shape.id) ? "is-selected" : ""}" data-bg="${textBackgroundOf(geom)}" data-text-shape="${escapeAttr(shape.id)}" style="left:${geom.origin.xIn * input.pxPerIn}px;top:${geom.origin.yIn * input.pxPerIn}px;width:${geom.widthIn * input.pxPerIn}px;height:${geom.heightIn * input.pxPerIn}px${geom.kind === "text" && geom.sizePt ? `;font-size:${(geom.sizePt / 9.75) * 13}px;text-align:center;display:flex;align-items:center;justify-content:center` : ""}"><div class="shape-text-body">${escapeHtml(geom.text)}</div></div>`;
+      // Words lifted off a page Plot drew (Detach) set as the page set them: its face and ink, from the left, no halo.
+      const face = geom.kind === "text" && geom.face ? ` data-face="${geom.face}"` : "";
+      const lifted = geom.kind === "text" && geom.face ? `;font-size:${((geom.sizePt ?? 9.75) / 9.75) * 13}px;color:${escapeAttr(shape.stroke.color)};display:flex;align-items:center` : "";
+      const tag = !lifted && geom.kind === "text" && geom.sizePt ? `;font-size:${(geom.sizePt / 9.75) * 13}px;text-align:center;display:flex;align-items:center;justify-content:center` : "";
+      return `<div class="shape-text ${selected.has(shape.id) ? "is-selected" : ""}" data-bg="${textBackgroundOf(geom)}"${face} data-text-shape="${escapeAttr(shape.id)}" style="left:${geom.origin.xIn * input.pxPerIn}px;top:${geom.origin.yIn * input.pxPerIn}px;width:${geom.widthIn * input.pxPerIn}px;height:${geom.heightIn * input.pxPerIn}px${lifted}${tag}"><div class="shape-text-body">${escapeHtml(geom.text)}</div></div>`;
     })
     .join("");
   return `<div class="text-layer" data-text-layer>${boxes}</div>`;

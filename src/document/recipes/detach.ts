@@ -1,20 +1,24 @@
 import type { PlotDocument } from "../model.ts";
 import type { Sheet } from "../sheet.ts";
-import type { Shape, StrokeStyle } from "../shapes.ts";
+import { MAX_WEIGHT_IN, MIN_WEIGHT_IN, type Shape, type StrokeStyle } from "../shapes.ts";
+import type { Group } from "../select.ts";
 import { LAYER_SHAPES } from "../layers.ts";
 import { boldWidthIn, SHAPE_TEXT_LINE_IN, SHAPE_TEXT_PAD_X_IN, SHAPE_TEXT_PAD_Y_IN, SHAPE_TEXT_PT } from "../print-text.ts";
-import type { RiserItem } from "../riser/riser-items.ts";
-import { isRiserSheet, riserItemsForSheet } from "../riser/riser-sheets.ts";
 import { plainPage, type GeneratedMark } from "./generated.ts";
 import { PageStateError } from "./page-state.ts";
+import { hasMarks, pageMarks, type PageMark } from "./page-marks.ts";
+import type { Cubic } from "../ink.ts";
 
 /**
  * Detach (slice 13, page-states.md): one way from a page Plot draws to a
- * plain Sheet whose drawing is Shapes he can move. A riser's items map one to
- * one: lines and runs, boxes, ticks as small closed outlines, and words as
- * Text boxes at their own size. A locked page detaches what it was locked to.
- * The plain Sheet remembers what it came from, so the recipe does not draw that
- * page again beside it.
+ * plain Sheet whose drawing is Shapes he can move. Every page with a mark
+ * form detaches (page-marks.ts): risers, wall layouts and the Enclosure
+ * Schedule, panel and board pages, detail pages and the schedule pages. Lines
+ * stay lines, boxes rectangles, curves curves, words Text boxes in the page's
+ * own face and size; the Shapes of one item (a riser group, a box with its
+ * words, a table row) come grouped. A locked page detaches what it was locked
+ * to. The plain Sheet remembers what it came from, so the recipe does not draw
+ * that page again beside it.
  */
 
 export type DetachAction = { readonly type: "detachPage"; readonly sheetId: string };
@@ -23,74 +27,83 @@ export function isDetachAction(action: { readonly type: string }): action is Det
   return action.type === "detachPage";
 }
 
-/** Pages Detach can turn into Shapes today: risers. Wall, panel and detail pages draw to SVG with no Shape form yet. */
+/** Pages Detach can turn into Shapes: every page Plot draws with a mark form. The cover, Legend and Drawing List carry no recipe. */
 export function canDetach(sheet: Sheet): boolean {
-  return Boolean(sheet.generated) && isRiserSheet(sheet);
+  return Boolean(sheet.generated) && hasMarks(sheet);
 }
 
-const INK = "#111111";
-
-function stroke(widthPt: number, dash?: readonly number[]): StrokeStyle {
-  return { weightIn: widthPt / 72, dash: dash ? [...dash] : [], color: INK };
+function stroke(widthPt: number, color: string, dash?: readonly number[]): StrokeStyle {
+  return { weightIn: Math.min(MAX_WEIGHT_IN, Math.max(MIN_WEIGHT_IN, widthPt / 72)), dash: dash ? [...dash] : [], color };
 }
 
-function ellipse(cx: number, cy: number, rx: number, ry: number) {
+function sampled(cubics: readonly Cubic[]) {
+  const at = (c: Cubic, t: number) => {
+    const u = 1 - t;
+    const k = [u * u * u, 3 * u * u * t, 3 * u * t * t, t * t * t] as const;
+    return { xIn: k[0] * c.p0.xIn + k[1] * c.c1.xIn + k[2] * c.c2.xIn + k[3] * c.p1.xIn, yIn: k[0] * c.p0.yIn + k[1] * c.c1.yIn + k[2] * c.c2.yIn + k[3] * c.p1.yIn };
+  };
+  return cubics.flatMap((c) => Array.from({ length: 6 }, (_, n) => at(c, n / 6)));
+}
+
+function ellipsePoints(cx: number, cy: number, rx: number, ry: number) {
   return Array.from({ length: 16 }, (_, index) => {
     const t = (index / 16) * Math.PI * 2;
     return { xIn: cx + rx * Math.cos(t), yIn: cy + ry * Math.sin(t) };
   });
 }
 
-/** One riser item as one Shape, in the same Viewport inches. */
-export function shapeOfRiserItem(item: RiserItem, id: string): Shape {
+/** One mark as one Shape, in the same Viewport inches. A filled mark keeps its fill; a fill with no line outlines in its own color. */
+export function shapeOfMark(mark: PageMark, id: string): Shape {
   const base = { id, layerId: LAYER_SHAPES };
-  switch (item.kind) {
+  if (mark.k === "text") {
+    // One line, set from the box's left padding at the page's own size (print-shapes.ts paintLiftedText).
+    const width = boldWidthIn(mark.text, mark.sizePt);
+    const sizeIn = mark.sizePt / 72;
+    const lineIn = (SHAPE_TEXT_LINE_IN * mark.sizePt) / SHAPE_TEXT_PT;
+    const top = mark.y - ((lineIn - sizeIn) / 2 + sizeIn * 0.8) - SHAPE_TEXT_PAD_Y_IN;
+    const geom = { kind: "text" as const, origin: { xIn: mark.x - SHAPE_TEXT_PAD_X_IN, yIn: top }, widthIn: width + SHAPE_TEXT_PAD_X_IN * 2 + 0.01, heightIn: lineIn + SHAPE_TEXT_PAD_Y_IN * 2, text: mark.text, sizePt: mark.sizePt, background: "none" as const, face: mark.face };
+    return { ...base, stroke: stroke(0.5, mark.color), geom };
+  }
+  const line = mark.wPt > 0 ? stroke(mark.wPt, mark.color, mark.dash) : stroke(0, mark.fill ?? mark.color);
+  const fill = mark.fill ? { fill: { kind: "solid" as const, color: mark.fill } } : {};
+  switch (mark.k) {
     case "line":
-      return { ...base, stroke: stroke(item.widthPt), geom: { kind: "line", a: { xIn: item.x1, yIn: item.y1 }, b: { xIn: item.x2, yIn: item.y2 }, mid: null } };
-    case "path": {
-      let at = { xIn: item.x, yIn: item.y };
-      const cubics = item.segments.map((seg) => {
-        const to = { xIn: seg.x, yIn: seg.y };
-        const c1 = seg.kind === "C" ? { xIn: seg.x1, yIn: seg.y1 } : at;
-        const c2 = seg.kind === "C" ? { xIn: seg.x2, yIn: seg.y2 } : to;
-        const cubic = { p0: at, c1, c2, p1: to };
-        at = to;
-        return cubic;
-      });
-      return { ...base, stroke: stroke(item.widthPt), geom: { kind: "curve", cubics } };
-    }
-    case "box":
-      return { ...base, stroke: stroke(item.widthPt, item.dash), geom: { kind: "rectangle", a: { xIn: item.x, yIn: item.y }, b: { xIn: item.x + item.w, yIn: item.y + item.h } } };
-    case "tick":
-      return { ...base, stroke: stroke(item.widthPt), geom: { kind: "polyline", points: ellipse(item.cx, item.cy, item.rx, item.ry), closed: true } };
-    case "text": {
-      // A Text box with its own size prints centered in its box, one line, bold (print-shapes.ts).
-      const width = boldWidthIn(item.text, item.sizePt);
-      const left = item.anchor === "middle" ? item.x - width / 2 : item.anchor === "end" ? item.x - width : item.x;
-      const sizeIn = item.sizePt / 72;
-      const lineIn = (SHAPE_TEXT_LINE_IN * item.sizePt) / SHAPE_TEXT_PT;
-      const top = item.y - ((lineIn - sizeIn) / 2 + sizeIn * 0.8) - SHAPE_TEXT_PAD_Y_IN;
-      const geom = { kind: "text" as const, origin: { xIn: left - SHAPE_TEXT_PAD_X_IN, yIn: top }, widthIn: width + SHAPE_TEXT_PAD_X_IN * 2 + 0.01, heightIn: lineIn + SHAPE_TEXT_PAD_Y_IN * 2, text: item.text, sizePt: item.sizePt, background: "none" as const };
-      return { ...base, stroke: stroke(0.5), geom };
-    }
+      return { ...base, stroke: line, geom: { kind: "line", a: { xIn: mark.x1, yIn: mark.y1 }, b: { xIn: mark.x2, yIn: mark.y2 }, mid: null } };
+    case "rect":
+      return { ...base, stroke: line, ...fill, geom: { kind: "rectangle", a: { xIn: mark.x, yIn: mark.y }, b: { xIn: mark.x + mark.w, yIn: mark.y + mark.h } } };
+    case "poly":
+      return { ...base, stroke: line, ...(mark.closed && mark.pts.length >= 3 ? fill : {}), geom: { kind: "polyline", points: mark.pts, closed: mark.closed } };
+    case "curve":
+      // A filled curve (an arrowhead, a solid symbol) becomes a closed outline so it keeps its fill.
+      if (mark.fill && mark.closed) return { ...base, stroke: line, ...fill, geom: { kind: "polyline", points: sampled(mark.cubics), closed: true } };
+      return { ...base, stroke: line, geom: { kind: "curve", cubics: mark.cubics } };
+    case "ellipse":
+      if (Math.abs(mark.rx - mark.ry) < 1e-6) return { ...base, stroke: line, ...fill, geom: { kind: "circle", cx: mark.cx, cy: mark.cy, r: mark.rx, construction: "radius" } };
+      return { ...base, stroke: line, ...fill, geom: { kind: "polyline", points: ellipsePoints(mark.cx, mark.cy, mark.rx, mark.ry), closed: true } };
   }
 }
 
-/** The page as a plain Sheet with its drawing as Shapes, his own Shapes on top. */
-export function detachPage(document: PlotDocument, sheet: Sheet, newId: () => string = () => crypto.randomUUID()): Sheet {
+export type Detached = { readonly sheet: Sheet; readonly groups: readonly Group[] };
+
+/** The page as a plain Sheet with its drawing as Shapes, his own Shapes on top, and one Group per item of two or more Shapes. */
+export function detachPage(document: PlotDocument, sheet: Sheet, newId: () => string = () => crypto.randomUUID()): Detached {
   if (!sheet.generated) throw new PageStateError(`${sheet.id} is already your own Sheet.`);
-  if (!canDetach(sheet)) throw new PageStateError("Only a riser page turns into Shapes for now. Lock this page to keep it as it is.");
-  const items = riserItemsForSheet(document, sheet);
-  const drawn = items.map((item) => shapeOfRiserItem(item, newId()));
+  if (!canDetach(sheet)) throw new PageStateError("This page has no Shape form yet. Lock it to keep it as it is.");
+  const marks = pageMarks(document, sheet);
+  const drawn = marks.map((mark) => shapeOfMark(mark, newId()));
+  const items = new Map<string, string[]>();
+  marks.forEach((mark, index) => items.set(mark.item, [...(items.get(mark.item) ?? []), drawn[index]!.id]));
+  const groups: Group[] = [...items.values()].filter((ids) => ids.length > 1).map((ids) => ({ id: newId(), sheetId: sheet.id, members: ids.map((id) => ({ kind: "shape" as const, id })) }));
   const from: GeneratedMark = { recipe: sheet.generated.recipe, key: sheet.generated.key, title: sheet.generated.title };
   const plain = plainPage(sheet);
-  return { ...plain, shapes: [...drawn, ...sheet.shapes.map(({ anchor: _anchor, ...shape }) => shape)], detachedFrom: from };
+  return { sheet: { ...plain, shapes: [...drawn, ...sheet.shapes.map(({ anchor: _anchor, ...shape }) => shape)], detachedFrom: from }, groups };
 }
 
-/** The step: the page in its place, now plain; the copy it was locked to goes once nothing else uses it. */
+/** The step: the page in its place, now plain, its items grouped; the copy it was locked to goes once nothing else uses it. */
 export function applyDetach(document: PlotDocument, action: DetachAction): PlotDocument {
   const sheet = document.sections.flatMap((section) => section.sheets).find((one) => one.id === action.sheetId);
   if (!sheet) throw new PageStateError(`There is no Sheet ${action.sheetId}.`);
-  const plain = detachPage(document, sheet);
-  return { ...document, sections: document.sections.map((section) => (section.sheets.includes(sheet) ? { ...section, sheets: section.sheets.map((one) => (one === sheet ? plain : one)) } : section)) };
+  const { sheet: plain, groups } = detachPage(document, sheet);
+  const sections = document.sections.map((section) => (section.sheets.includes(sheet) ? { ...section, sheets: section.sheets.map((one) => (one === sheet ? plain : one)) } : section));
+  return { ...document, sections, groups: [...document.groups.filter((group) => group.sheetId !== sheet.id), ...groups] };
 }

@@ -139,6 +139,19 @@ function paintCasings(page: PdfPageBuilder, shapes: readonly Shape[], o: Offset)
   page.restore();
 }
 
+/**
+ * Words lifted off a page Plot drew (Detach): one line at the page's own size,
+ * face and ink, from the box's left padding, with no halo or fill, so a
+ * detached page prints as it did.
+ */
+function paintLiftedText(page: PdfPageBuilder, shape: Shape, geom: Extract<Shape["geom"], { kind: "text" }>, x: number, y: number): void {
+  const sizePt = geom.sizePt ?? SHAPE_TEXT_PT;
+  const lineIn = (SHAPE_TEXT_LINE_IN * sizePt) / SHAPE_TEXT_PT;
+  const sizeIn = sizePt / 72;
+  const font = geom.face === "bold" ? ("F2" as const) : geom.face === "narrow" ? ("ArialNarrow" as const) : ("F1" as const);
+  page.textIn({ xIn: x + SHAPE_TEXT_PAD_X_IN, yIn: y + SHAPE_TEXT_PAD_Y_IN + (lineIn - sizeIn) / 2 + sizeIn * 0.8, text: geom.text, sizePt, font, color: shape.stroke.color });
+}
+
 /** The HTML text box on top of the stroke: its paper fill, then the wrapped words, cut at the box. */
 function paintTextBox(page: PdfPageBuilder, shape: Shape, o: Offset): void {
   const geom = shape.geom;
@@ -147,6 +160,10 @@ function paintTextBox(page: PdfPageBuilder, shape: Shape, o: Offset): void {
   }
   const x = geom.origin.xIn + o.dx;
   const y = geom.origin.yIn + o.dy;
+  if (geom.kind === "text" && geom.face) {
+    paintLiftedText(page, shape, geom, x, y);
+    return;
+  }
   const background = textBackgroundOf(geom);
   page.save();
   if (background !== "none") {

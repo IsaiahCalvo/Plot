@@ -6,7 +6,7 @@ import { handTables, type AmpTable } from "../document/hand-gear-tables.ts";
 import { findPart, partOf, HAND_KINDS, stencilParts, STENCIL_GROUPS, type HandKind, type HandTyped, type PartRef } from "../document/hand-parts.ts";
 import { arg, ArgsError, bool, flag, num, words, type Args } from "./args.ts";
 import { AgentError, applySteps, openJob } from "./session.ts";
-import { findSheetRef } from "./refs.ts";
+import { findClosetRef, findSheetRef } from "./refs.ts";
 import type { Command, Ctx } from "./command-types.ts";
 
 /**
@@ -29,8 +29,9 @@ function handSheet(document: PlotDocument, ref: string): Sheet & { handLayout: H
 const ampsOut = (t: AmpTable | null) => (t ? { title: t.title, rows: t.rows.map((r) => ({ equipment: r.name, amps: r.amps ?? r.words })), total: r1(t.total), totalLabel: t.totalLabel } : null);
 
 /** One Sheet as an agent reads it: each box and where it sits, the key, and the tables with their totals. */
-export function handSheetReport(sheet: Sheet & { handLayout: HandLayout }) {
+export function handSheetReport(sheet: Sheet & { handLayout: HandLayout }, document?: Pick<PlotDocument, "closets">) {
   const layout = sheet.handLayout;
+  const closet = layout.closet ? document?.closets?.find((c) => c.id === layout.closet) : undefined;
   const rects = boxRects(layout);
   const tables = handTables(layout);
   return {
@@ -38,6 +39,8 @@ export function handSheetReport(sheet: Sheet & { handLayout: HandLayout }) {
     title: sheet.titleBlock.drawingTitle || sheet.name,
     kind: layout.kind,
     scale: scaleWords(layout.scale),
+    // The closet whose gear this is: G01 and the riser list it there. Null: G01 lists it under this page.
+    closet: closet?.name ?? null,
     boxes: layout.boxes.map((b) => {
       const p = boxPart(b);
       const at = rects.get(b.id);
@@ -87,7 +90,7 @@ function step(ctx: Ctx, args: Args, sheetAt: number, make: (document: PlotDocume
   const { document, ...result } = applySteps(job, [action], { label: flag(args, "label"), dryRun: bool(args, "dry-run") });
   const target = action.type === "moveHandBox" && action.toSheet ? action.toSheet : sheet.id;
   const after = allSheets(document).find((one) => one.id === target);
-  return { ...result, layout: after?.handLayout ? handSheetReport(after as Sheet & { handLayout: HandLayout }) : null };
+  return { ...result, layout: after?.handLayout ? handSheetReport(after as Sheet & { handLayout: HandLayout }, document) : null };
 }
 
 function boxRef(sheet: Sheet & { handLayout: HandLayout }, ref: string): string {
@@ -105,7 +108,7 @@ function newLayout(ctx: Ctx, args: Args) {
   const before = new Set(allSheets(job.document).map((s) => s.id));
   const { document, ...result } = applySteps(job, [{ type: "addHandLayout", section, kind, ...(title ? { title } : {}), ...(scale ? { scale } : {}) }], { label: flag(args, "label"), dryRun: bool(args, "dry-run") });
   const made = allSheets(document).find((s) => !before.has(s.id) && s.handLayout);
-  return { ...result, sheet: made ? drawingNumber(made.id) : null, layout: made ? handSheetReport(made as Sheet & { handLayout: HandLayout }) : null };
+  return { ...result, sheet: made ? drawingNumber(made.id) : null, layout: made ? handSheetReport(made as Sheet & { handLayout: HandLayout }, document) : null };
 }
 
 function freeSpotFor(sheet: Sheet & { handLayout: HandLayout }, ref: PartRef) {
@@ -125,7 +128,7 @@ function list(ctx: Ctx, args: Args) {
   const document = openJob(ctx.root, arg(args, 0, "the job: a job folder or Folder/File.plt")).document;
   const ref = args.positional[1];
   const sheets = ref ? [handSheet(document, ref)] : (allSheets(document).filter((s) => s.handLayout) as (Sheet & { handLayout: HandLayout })[]);
-  return sheets.map(handSheetReport);
+  return sheets.map((one) => handSheetReport(one, document));
 }
 
 const at = (args: Args) => ({ x: num(args, "x"), y: num(args, "y") });
@@ -173,5 +176,15 @@ export const HAND_GEAR_COMMANDS: Command[] = [
     }),
   },
   { name: "hand-gear delete", usage: `plot hand-gear delete ${JOB} <sheet> <box>`, summary: "Delete a box; a rack leaves its gear on the wall where it hung.", run: (ctx, args) => step(ctx, args, 1, (_d, sheet) => ({ type: "deleteHandBox", sheetId: sheet.id, box: boxRef(sheet, arg(args, 2, "the box")) })) },
+  {
+    name: "hand-gear closet",
+    usage: `plot hand-gear closet ${JOB} <sheet> --closet MDF|none`,
+    summary: "Tie a hand layout to a closet: its enclosures list under that closet on G01, and its racks, boxes and panels show in that closet's box on the riser. --closet none unties it.",
+    run: (ctx, args) => step(ctx, args, 1, (document, sheet) => {
+      const ref = words(args, "closet", "the closet, like MDF, or none");
+      if (ref === undefined) throw new ArgsError("Give --closet MDF, or --closet none to untie it");
+      return { type: "setHandCloset", sheetId: sheet.id, closetId: /^none$/i.test(ref.trim()) ? null : findClosetRef(document, ref).id };
+    }),
+  },
   { name: "hand-gear scale", usage: `plot hand-gear scale ${JOB} <sheet> <${HAND_SCALES.join("|")}>`, summary: "Set a hand layout's scale, inches to the foot; boxes keep their real size and spot.", run: (ctx, args) => step(ctx, args, 1, (_d, sheet) => ({ type: "setHandScale", sheetId: sheet.id, scale: scaleOf(arg(args, 2, "the scale, like 1 or 3/4"))! })) },
 ];

@@ -149,7 +149,16 @@ export type TextGeom = {
   readonly background?: TextBackground;
   /** A tag's own type size, centered (a closet's tag, "MDF (120)"). Absent: 9.75 pt, left, as every Text box. */
   readonly sizePt?: number;
+  /**
+   * Words lifted off a page Plot drew (Detach, recipes/detach.ts): set as the page
+   * set them, in this face and the stroke's color, from the box's left, with no
+   * halo. Absent: bold, centered when it has a size, as every Text box.
+   */
+  readonly face?: TextFace;
 };
+
+export type TextFace = "regular" | "bold" | "narrow";
+const TEXT_FACES: readonly TextFace[] = ["regular", "bold", "narrow"];
 
 export type CalloutGeom = {
   readonly kind: "callout";
@@ -1288,8 +1297,10 @@ function parseGeom(value: unknown): ShapeGeom {
         ...keep,
       });
     }
-    const sizePt = typeof value.sizePt === "number" && Number.isFinite(value.sizePt) && value.sizePt >= 6.75 && value.sizePt <= 36 ? { sizePt: value.sizePt } : {};
-    return fitTextGeom<TextGeom>({ kind: "text", origin, widthIn, heightIn, text, ...keep, ...sizePt });
+    // Words lifted off a page (Detach) keep the page's own small sizes, down to 3 pt.
+    const sizePt = typeof value.sizePt === "number" && Number.isFinite(value.sizePt) && value.sizePt >= 3 && value.sizePt <= 36 ? { sizePt: value.sizePt } : {};
+    const face = TEXT_FACES.includes(value.face as TextFace) ? { face: value.face as TextFace } : {};
+    return fitTextGeom<TextGeom>({ kind: "text", origin, widthIn, heightIn, text, ...keep, ...sizePt, ...face });
   }
   if (value.kind === "dimension") {
     return parseDimensionGeom(value);

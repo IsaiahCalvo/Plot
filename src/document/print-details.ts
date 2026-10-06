@@ -1,7 +1,7 @@
 import { PAGE_DRAWING_SCALE } from "./paper-tokens.ts";
 import type { JobHeights } from "./mounting-heights.ts";
 import type { CableType } from "./cable-types.ts";
-import { DETAIL_RULE_IN, detailItems } from "./detail-layout.ts";
+import { DETAIL_RULE_IN, detailItems, type DetailItem } from "./detail-layout.ts";
 import { detailColumnsOf, isDetailSheet, typicalSheetOf, typicalsOnDetailSheet, type DetailHost } from "./detail-sheets.ts";
 import { panelSheetColumn, type PanelSheetHost } from "./panel-sheets.ts";
 import type { Device } from "./device.ts";
@@ -19,7 +19,7 @@ import type { WallFieldHost } from "./wall-fields/closets.ts";
  * (detail-layout.ts), in the same inches, so screen and paper agree.
  */
 
-type DetailPrintHost = {
+export type DetailPrintHost = {
   readonly sections: readonly { readonly sheets: readonly Sheet[] }[];
   readonly devices: readonly Device[];
   readonly typicals?: readonly Typical[];
@@ -30,25 +30,29 @@ type DetailPrintHost = {
 
 const INK = "#111111";
 
-export function drawDetailSheet(page: PdfPageBuilder, document: DetailPrintHost, sheet: Sheet): void {
-  if (!isDetailSheet(sheet)) return;
+/** What a detail Sheet paints, in Viewport inches: a panel page's one drawing, a G page's, or the Typicals' columns. */
+export function detailSheetPlacements(document: DetailPrintHost, sheet: Sheet): DetailItem[] {
+  if (!isDetailSheet(sheet)) return [];
   const host = { ...document, typicals: document.typicals ?? [] } as unknown as DetailHost;
   const view = viewportBoxInches(sheet);
   const panel = host.stencil ? panelSheetColumn(host as unknown as PanelSheetHost, sheet, (id) => typicalSheetOf(host, id)) : null;
-  if (panel) {
-    drawGeneratedColumn(page, { x: 0, y: 0, scale: PAGE_DRAWING_SCALE, column: panel }, view);
-    return;
-  }
-  const items = isWallFieldSheet(sheet)
+  if (panel) return [{ kind: "generated", x: 0, y: 0, scale: PAGE_DRAWING_SCALE, column: panel, typicalId: "" }];
+  return isWallFieldSheet(sheet)
     ? wallSheetItems(document as unknown as WallFieldHost & { sections: DetailHost["sections"] }, sheet, view.w, view.h)
     : detailItems({
-    typicals: typicalsOnDetailSheet(host, sheet),
-    cableTypes: document.cableTypes ?? [],
-    heights: document.mountingHeights,
-    columns: detailColumnsOf(host, sheet),
-    w: view.w,
-    h: view.h,
-  });
+        typicals: typicalsOnDetailSheet(host, sheet),
+        cableTypes: document.cableTypes ?? [],
+        heights: document.mountingHeights,
+        columns: detailColumnsOf(host, sheet),
+        w: view.w,
+        h: view.h,
+      });
+}
+
+export function drawDetailSheet(page: PdfPageBuilder, document: DetailPrintHost, sheet: Sheet): void {
+  if (!isDetailSheet(sheet)) return;
+  const view = viewportBoxInches(sheet);
+  const items = detailSheetPlacements(document, sheet);
   for (const item of items) {
     if (item.kind === "rule") {
       page.strokeRgb(INK).lineWidthIn(DETAIL_RULE_IN).lineIn(view.x + item.x1, view.y + item.y1, view.x + item.x2, view.y + item.y2);

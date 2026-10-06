@@ -1,5 +1,5 @@
 import type { Device, Stencil } from "./device.ts";
-import { PANEL_SECTION, PANEL_SECTION_TITLE, panelLayoutPages, type PanelSheetHost } from "./panel-sheets.ts";
+import { PANEL_SECTION, PANEL_SECTION_TITLE, panelLayoutPages, panelPageKey, type PanelSheetHost } from "./panel-sheets.ts";
 import { panelPageTitle } from "./panel-layout/pages.ts";
 import { refreshPage, type PageWant } from "./recipes/generated.ts";
 import { reconcilePages } from "./recipes/reconcile.ts";
@@ -144,11 +144,7 @@ export function detailWants(host: Omit<DetailHost, "sections"> & { readonly sect
   }
   if (host.stencil) {
     const pages = panelLayoutPages(host as unknown as PanelSheetHost, (id) => typicalSheetOf(host, id));
-    const wants = pages.map((page): PageWant =>
-      page.kind === "type"
-        ? { recipe: "panelType", key: `panelType:${page.type.builds[0]?.panel.device.id ?? page.type.letter}`, title: panelPageTitle(page) }
-        : { recipe: "boardSchedule", key: `boardSchedule:${page.index + 1}`, title: panelPageTitle(page) },
-    );
+    const wants = pages.map((page): PageWant => ({ recipe: page.kind === "type" ? "panelType" : "boardSchedule", key: panelPageKey(page), title: panelPageTitle(page) }));
     if (wants.length > 0) wanted.set(PANEL_SECTION, { wants, title: PANEL_SECTION_TITLE });
   }
   return wanted;
@@ -183,7 +179,9 @@ export function typicalsOnDetailSheet(host: Pick<DetailHost, "typicals" | "devic
   if (!isDetailSheet(sheet)) return [];
   const section = host.sections.find((item) => item.sheets.some((one) => one.id === sheet.id));
   const entry = detailLayout(host).find((item) => item.letter === section?.letter);
-  const index = section?.sheets.filter(isDetailSheet).findIndex((one) => one.id === sheet.id) ?? -1;
+  // By its key ("detail:door:2"), so a page he detached does not shift the pages after it; an old page by its place.
+  const keyed = sheet.generated && entry ? new RegExp(`^detail:${entry.kind}:(\\d+)$`).exec(sheet.generated.key) : null;
+  const index = keyed ? Number(keyed[1]) - 1 : section?.sheets.filter(isDetailSheet).findIndex((one) => one.id === sheet.id) ?? -1;
   return entry && index >= 0 ? entry.pages[index] ?? [] : [];
 }
 

@@ -207,6 +207,9 @@ export function withSetScheduleSheets<S extends SectionLike>(host: ScheduleSheet
 export function setSchedulePageOf(sections: readonly SectionLike[], sheet: Sheet): number {
   const kind = setScheduleKindOfSheet(sheet);
   if (!kind) return -1;
+  // By its key ("schedule:cable:2"), so a page he detached does not shift the pages after it.
+  const keyed = sheet.generated ? /^schedule:[^:]+:(\d+)$/.exec(sheet.generated.key) : null;
+  if (keyed) return Number(keyed[1]) - 1;
   const same = sections.flatMap((section) => section.sheets).filter((item) => setScheduleKindOfSheet(item) === kind);
   return same.findIndex((item) => item.id === sheet.id);
 }

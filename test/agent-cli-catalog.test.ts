@@ -72,7 +72,7 @@ const ALL = [
   // Custom tables (slice 17): plot table add|columns|rows|import.
   "addCustomTable", "editCustomTable",
   // Layouts you draw yourself (slice 18): plot hand-gear new|add|move|edit|delete|scale.
-  "addHandLayout", "addHandBox", "moveHandBox", "editHandBox", "deleteHandBox", "setHandScale",
+  "addHandLayout", "addHandBox", "moveHandBox", "editHandBox", "deleteHandBox", "setHandScale", "setHandCloset",
   // Lock, Update, Detach (slice 13): the page card and plot page lock|update|detach.
   "lockPages", "updatePages", "detachPage",
   // Live page numbers in notes (slice 15 leftover): the Notes pane and plot sheet notes --make-live.
