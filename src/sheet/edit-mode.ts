@@ -4,6 +4,7 @@ import { VIEWPORT_RADIUS_IN } from "../document/viewport-frame.ts";
 import { STRIP_HEIGHT_IN, STRIP_INSET_Y_IN, STRIP_RIGHT_IN } from "./title-block-layout.ts";
 import { leaveTitleBlockMode } from "./title-block-fields.ts";
 import { isMovingPlan, movePlanBarHtml } from "./move-plan.ts";
+import { keyText } from "../shell/keymap.ts";
 
 /**
  * Rayon's edit mode, measured in docs/research/rayon-live-study.md: while he
@@ -46,7 +47,7 @@ export function editBarHtml(focus: DeskFocus | undefined): string {
   const tip = focus === "viewport" ? ` data-tip="${VIEWPORT_TIP}" aria-description="${VIEWPORT_TIP}"` : "";
   return `<div class="edit-crumbs" data-edit-crumbs="${focus}" role="status">
       <span class="edit-crumbs-name"${tip}>${WORD[focus]}</span>
-      <button type="button" class="edit-crumbs-done" data-edit-done data-tip="Done" data-tip-key="Esc">Done</button>
+      <button type="button" class="edit-crumbs-done" data-edit-done data-tip="Done" data-tip-key="${keyText("stop")}">Done</button>
     </div>`;
 }
 
