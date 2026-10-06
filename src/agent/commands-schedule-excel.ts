@@ -67,7 +67,8 @@ export function scheduleSet(ctx: Ctx, args: Args) {
 async function fileRows(file: string): Promise<string[][]> {
   const bytes = new Uint8Array(readFileSync(file));
   if (/\.(xlsx|xls|ods)$/i.test(file)) return readXlsxSheet(bytes);
-  return parseDelimited(new TextDecoder().decode(bytes));
+  // A .csv is commas even when a cell holds a tab; a .tsv is tabs; any other text file is told from its text.
+  return parseDelimited(new TextDecoder().decode(bytes), /\.csv$/i.test(file) ? "," : /\.tsv$/i.test(file) ? "\t" : "auto");
 }
 
 function keepOf(args: Args): "mine" | "excel" | undefined {
@@ -145,8 +146,8 @@ export const SCHEDULE_EXCEL_COMMANDS: Command[] = [
   },
   {
     name: "schedule import",
-    usage: "plot schedule import <job> <schedule> --file cable.xlsx [--keep plot|excel] [--dry-run]",
-    summary: "Bring an Excel file (.xlsx, .csv or .tsv) back in, as the desk's Import does: rows match by the table's key, each white cell by Survey's rules against the last export or import. A cell changed in Plot and in Excel stops it, nothing written, until --keep plot or --keep excel. Gray cells stay Plot's and are counted. One undo step.",
+    usage: "plot schedule import <job> <schedule> --file cable.xlsx|rows.csv [--keep plot|excel] [--dry-run]",
+    summary: "Bring an Excel file (.xlsx, .csv or .tsv) in, as the desk's Import does: a header row naming the columns (the key column, like Tag or Cable Tag, and the ones you change), then rows. Rows match by the table's key, each white cell by Survey's rules against the last export or import. A cell changed in Plot and in Excel stops it, nothing written, until --keep plot or --keep excel. Gray cells stay Plot's and are counted. One undo step.",
     run: (ctx, args) => scheduleImport(ctx, args),
   },
   {

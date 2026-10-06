@@ -1,6 +1,7 @@
 import type { PlotDocument, PatchingTableStyle, PrintScope } from "../document/model.ts";
 import { issuedSheets, setPaper } from "../document/print.ts";
 import { authoredSheets, drawingNumber, isInSet } from "../document/sheet.ts";
+import { attachmentsOf, frontOf } from "../document/front-matter.ts";
 import { titleBlockOverflows, titleBlockUnprintable, type TitleOverflow, type TitleUnprintable } from "../document/title-block-fit.ts";
 import { createSlot } from "../shell/store.ts";
 import { initialFocusOf } from "../shell/modal-trap.ts";
@@ -76,6 +77,8 @@ export type PrintPrompt = Partial<RecordFields> & {
   readonly lockable?: number;
   /** Drafts he took out of the set (Sheet.inSet false): Issue leaves them out, and says so. */
   readonly drafts?: readonly { readonly sheetId: string; readonly number: string; readonly title: string }[];
+  /** The Drawing List's Attached PDFs: a whole-set Issue prints their pages after the last Sheet. */
+  readonly attached?: readonly { readonly title: string; readonly pages: number }[];
 };
 
 export function printPromptFrom(document: PlotDocument): PrintPrompt {
@@ -110,6 +113,7 @@ export function printPromptFrom(document: PlotDocument): PrintPrompt {
     drafts: authoredSheets(document)
       .filter((sheet) => !isInSet(sheet))
       .map((sheet) => ({ sheetId: sheet.id, number: drawingNumber(sheet.id), title: sheet.titleBlock.drawingTitle || sheet.name })),
+    attached: attachmentsOf(frontOf(document)).flatMap((item) => (item.file ? [{ title: item.title, pages: item.file.pages }] : [])),
   };
 }
 
@@ -122,7 +126,7 @@ export function draftsHtml(prompt: Pick<PrintPrompt, "drafts">): string {
     .join("");
   const head = list.length === 1 ? "1 draft stays out of the PDF" : `${list.length} drafts stay out of the PDF`;
   return `<div class="print-warn is-info" data-print-drafts><p class="p-group">${head}</p><ul>${rows}</ul>
-    <p class="print-warn-lead">To print one, turn on In the set on its page card.</p></div>`;
+    <p class="print-warn-lead">To print one on its own, marked as a draft, use Print this draft on its page card. To put it in the set, turn on In the set.</p></div>`;
 }
 
 function overflowHtml(prompt: PrintPrompt): string {
@@ -298,7 +302,16 @@ function previewLine(prompt: PrintPrompt): string {
   if (count === 0) {
     return "That range has no Sheets in it.";
   }
-  return `${sheetCountOnPaper(count, prompt.paper)} in one PDF.`;
+  return `${sheetCountOnPaper(count, prompt.paper)} in one PDF.${attachedLine(prompt)}`;
+}
+
+/** " Then 2 attached PDFs, 7 pages.": the whole set carries the Drawing List's Attached PDFs at its end; a page range does not. */
+export function attachedLine(prompt: Pick<PrintPrompt, "attached" | "kind">): string {
+  const list = prompt.attached ?? [];
+  if (list.length === 0) return "";
+  const pages = list.reduce((sum, item) => sum + item.pages, 0);
+  const what = `${list.length === 1 ? "1 attached PDF" : `${list.length} attached PDFs`}, ${pages} page${pages === 1 ? "" : "s"}`;
+  return prompt.kind === "all" ? ` Then ${what}.` : ` A page range leaves out the ${what}.`;
 }
 
 /**

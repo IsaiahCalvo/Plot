@@ -70,7 +70,9 @@ import {
   type TitleBlockEdit,
   type PrintScope,
 } from "./document/model.ts";
-import { inspectIssuePdf, issuedPdfName, renderIssuePdf, sheetsForIssue as issuedSheetsInScope } from "./document/print.ts";
+import { draftPdfName, inspectIssuePdf, issuedPdfName, renderDraftPdf, renderIssuePdf, sheetsForIssue as issuedSheetsInScope } from "./document/print.ts";
+import { attachedPageCount } from "./document/print-attachments.ts";
+import { printDraftNow } from "./shell/print-draft-slot.ts";
 import { canLock, isLocked, withLockedCopies } from "./document/recipes/page-state.ts";
 import { sheetCountOnPaper } from "./document/print-paper.ts";
 import { loadVendorArt, vendorArtReady } from "./shell/vendor-art-boot.ts";
@@ -1880,6 +1882,9 @@ async function confirmPrint(): Promise<void> {
     await Promise.all([vendorArtReady(), loadArt()]);
     const bytes = await renderIssuePdf(printed, scope);
     const inspection = inspectIssuePdf(bytes);
+    // The count names Sheets; the Drawing List's Attached PDFs ride at the end of a whole set (slice 19).
+    const extra = scope.kind === "all" ? attachedPageCount(state.document.front?.attachments) : 0;
+    const issuedWords = (pages: number): string => `${sheetCountOnPaper(pages - extra, prompt.paper)}${extra > 0 ? ` and ${extra} attached page${extra === 1 ? "" : "s"}` : ""}`;
     const revision = prompt.record ? (prompt.revNumber ?? "").trim() || null : null;
     const fileName = issuedPdfName(state.openPath ? fileNameFromRelativePath(state.openPath) : state.document.project.name, revision);
     downloadBytes(bytes, fileName, "application/pdf");
@@ -1908,16 +1913,16 @@ async function confirmPrint(): Promise<void> {
         // The copy in the job folder is the one that counts: Open PDF shows that
         // file, and the toast stays long enough to press it (critique 6, finding 9).
         setStatus(
-          `Issued ${sheetCountOnPaper(issued.pageCount, prompt.paper)} · ${issued.path.split(/[\\/]/).pop() ?? issued.path}`,
+          `Issued ${issuedWords(issued.pageCount)} · ${issued.path.split(/[\\/]/).pop() ?? issued.path}`,
           "ok",
           null,
           { label: "Open PDF", run: () => window.open(`/api/plots/pdf?path=${encodeURIComponent(issued.path)}`, "_blank", "noopener") },
         );
       } catch {
-        setStatus(`Issued ${sheetCountOnPaper(inspection.pageCount, prompt.paper)} (download)`);
+        setStatus(`Issued ${issuedWords(inspection.pageCount)} (download)`);
       }
     } else {
-      setStatus(`Issued ${sheetCountOnPaper(inspection.pageCount, prompt.paper)} from the unsaved Project`);
+      setStatus(`Issued ${issuedWords(inspection.pageCount)} from the unsaved Project`);
     }
     state.printPrompt = null;
   } catch (error) {
@@ -1926,6 +1931,49 @@ async function confirmPrint(): Promise<void> {
       state.printPrompt = { ...state.printPrompt, error: message };
     }
     setStatus(message, "error");
+  } finally {
+    state.busy = false;
+    render();
+  }
+}
+
+/**
+ * "Print this draft" (slice 19): one Sheet to its own PDF, marked "DRAFT —
+ * NOT FOR CONSTRUCTION" in its title block. Nothing is recorded and no count
+ * changes; the job folder keeps a copy, as Issue's does.
+ */
+async function printDraft(sheetId: string): Promise<void> {
+  const doc = state.document;
+  const sheet = doc ? findSheet(doc, sheetId) : undefined;
+  if (!doc || !sheet || state.busy) return;
+  const number = drawingNumber(sheetId);
+  try {
+    state.busy = true;
+    setStatus(`Printing ${number} as a draft`);
+    render();
+    const rooms = await roomsForBlankLocations(doc).catch(() => []);
+    const printed = withLockedCopies(withRoomsFilled(doc, rooms), (copy) => withRoomsFilled(copy, rooms));
+    await Promise.all([vendorArtReady(), loadArt()]);
+    const bytes = await renderDraftPdf(printed, sheetId);
+    const fileName = draftPdfName(state.openPath ? fileNameFromRelativePath(state.openPath) : doc.project.name, sheetId);
+    downloadBytes(bytes, fileName, "application/pdf");
+    if (!state.openPath) {
+      setStatus(`Printed ${number} as a draft from the unsaved Project`);
+      return;
+    }
+    try {
+      const saved = await api<{ path: string }>("/api/plots/issue", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ jobFolder: state.jobFolder, fileName, document: printed, draftSheetId: sheetId }),
+      });
+      const name = saved.path.split(/[\/]/).pop() ?? saved.path;
+      setStatus(`Printed ${number} as a draft · ${name}`, "ok", null, { label: "Open PDF", run: () => window.open(`/api/plots/pdf?path=${encodeURIComponent(saved.path)}`, "_blank", "noopener") });
+    } catch {
+      setStatus(`Printed ${number} as a draft (download)`);
+    }
+  } catch (error) {
+    setStatus(error instanceof Error ? plainLoadWords(error.message) : "Plot can't print that draft", "error");
   } finally {
     state.busy = false;
     render();
@@ -5488,6 +5536,9 @@ function provideSlots(): void {
   });
   showIssueSheet.provide((sheetId) => {
     openSheet(sheetId);
+  });
+  printDraftNow.provide((sheetId) => {
+    void printDraft(sheetId);
   });
   showTitleField.provide((sheetId, field) => {
     openSheet(sheetId);

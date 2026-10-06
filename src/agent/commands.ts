@@ -95,7 +95,7 @@ export function helpText(topic?: string): string {
 }
 
 /** Flags every command takes: the step's name, a dry run, help, and the jobs root. */
-const NO_DRY_RUN = ["job new", "job rename", "job issue", "part save", "typical render", "spec render", "page render"];
+const NO_DRY_RUN = ["job new", "job rename", "job issue", "sheet print", "part save", "typical render", "spec render", "page render"];
 const EVERY_COMMAND = ["label", "dry-run", "help", "root"];
 /** Old spellings that still work but are not shown in the usage. */
 const ALIASES: { readonly [command: string]: readonly string[] } = { check: ["typical"] };

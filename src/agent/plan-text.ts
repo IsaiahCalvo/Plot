@@ -1,0 +1,300 @@
+import { viewportBoxInches, type Sheet } from "../document/sheet.ts";
+import { decodeUnderlayBytes } from "../document/underlay.ts";
+
+/**
+ * `plot plan text`: the words on a PDF page and where they sit, so an agent
+ * pointed at an old set can find device tags, room names and schedule rows
+ * (BUILD-PLAN slice 20). pdf.js's legacy build reads the page, the same
+ * engine `sheet plan` uses; nothing new. Points are measured from the page's
+ * top left corner, y down, as PyMuPDF and `sheet plan`'s reply give them.
+ */
+
+type TextItem = { str?: string; transform?: number[]; width?: number };
+type PdfPage = {
+  getViewport(o: { scale: number }): { width: number; height: number; transform: number[] };
+  getTextContent(): Promise<{ items: readonly TextItem[] }>;
+};
+type PdfFile = { numPages: number; getPage(n: number): Promise<PdfPage>; destroy(): Promise<void> };
+type Pdfjs = { getDocument(o: Record<string, unknown>): { promise: Promise<PdfFile> } };
+const NODE_PDFJS = "pdfjs-dist/legacy/build/pdf.mjs";
+
+/** One run of words on one baseline. x, y: its left end and baseline; cx, cy: its middle. */
+export type PlanLine = { text: string; x: number; y: number; w: number; size: number; cx: number; cy: number; angle?: number };
+export type PageText = { page: number; pageCount: number; widthPt: number; heightPt: number; lines: PlanLine[] };
+
+const round = (value: number, places = 2) => Math.round(value * 10 ** places) / 10 ** places;
+
+async function openPdf(bytes: Uint8Array): Promise<PdfFile> {
+  const pdfjs = (await import(/* @vite-ignore */ NODE_PDFJS)) as Pdfjs;
+  return pdfjs.getDocument({ data: bytes.slice(), disableAutoFetch: true, disableStream: true, disableFontFace: true, isEvalSupported: false, verbosity: 0 }).promise;
+}
+
+/** Every page's size and words; `pages` limits which (1-based). Throws when the bytes are not a PDF. */
+export async function readPdfText(bytes: Uint8Array, pages?: readonly number[]): Promise<PageText[]> {
+  const pdf = await openPdf(bytes);
+  try {
+    const wanted = pages ?? Array.from({ length: pdf.numPages }, (_, i) => i + 1);
+    const out: PageText[] = [];
+    for (const n of wanted) {
+      if (n < 1 || n > pdf.numPages) throw new RangeError(`page ${n} of ${pdf.numPages}`);
+      const page = await pdf.getPage(n);
+      const view = page.getViewport({ scale: 1 });
+      const items = (await page.getTextContent()).items;
+      out.push({ page: n, pageCount: pdf.numPages, widthPt: round(view.width), heightPt: round(view.height), lines: joinRuns(runsOf(items, view.transform)) });
+    }
+    return out;
+  } finally {
+    await pdf.destroy();
+  }
+}
+
+type Run = { text: string; x: number; y: number; w: number; size: number; angle: number };
+
+/** pdf.js text items in page points from the top left (the viewport's transform flips y). */
+function runsOf(items: readonly TextItem[], vt: number[]): Run[] {
+  const runs: Run[] = [];
+  for (const item of items) {
+    const text = item.str ?? "";
+    const m = item.transform;
+    if (!m || !text.trim()) continue;
+    // The run's matrix in viewport space: viewport transform times the item's.
+    const a = vt[0]! * m[0]! + vt[2]! * m[1]!;
+    const b = vt[1]! * m[0]! + vt[3]! * m[1]!;
+    const c = vt[0]! * m[2]! + vt[2]! * m[3]!;
+    const d = vt[1]! * m[2]! + vt[3]! * m[3]!;
+    const x = vt[0]! * m[4]! + vt[2]! * m[5]! + vt[4]!;
+    const y = vt[1]! * m[4]! + vt[3]! * m[5]! + vt[5]!;
+    const size = Math.hypot(c, d);
+    const angle = Math.round((Math.atan2(b, a) * 180) / Math.PI);
+    runs.push({ text, x, y, w: item.width ?? 0, size, angle });
+  }
+  return runs;
+}
+
+/** Runs on one baseline with a gap under half their size are one line ("CLASSROOM" "106"). */
+function joinRuns(runs: Run[]): PlanLine[] {
+  const flat = runs.filter((run) => run.angle === 0).sort((p, q) => p.y - q.y || p.x - q.x);
+  const lines: Run[] = [];
+  for (const run of flat) {
+    const last = lines.find((line) => Math.abs(line.y - run.y) < run.size * 0.2 && Math.abs(line.size - run.size) < run.size * 0.25 && run.x - (line.x + line.w) < run.size * 0.34 && run.x - (line.x + line.w) > -run.size * 0.3);
+    if (!last) {
+      lines.push({ ...run, text: run.text.trim() === run.text ? run.text : run.text.trim() });
+      continue;
+    }
+    const gap = run.x - (last.x + last.w);
+    const spaced = gap > run.size * 0.12 && !last.text.endsWith(" ") && !run.text.startsWith(" ");
+    last.text = `${last.text}${spaced ? " " : ""}${run.text}`.replace(/\s+/g, " ").trim();
+    last.w = run.x + run.w - last.x;
+  }
+  const turned = runs.filter((run) => run.angle !== 0).map((run) => ({ ...run, text: run.text.trim() }));
+  return [...lines, ...turned].map((line) => {
+    const rad = (line.angle * Math.PI) / 180;
+    // The middle of capitals: half the run along its direction, a third of its size up from the baseline.
+    const cx = line.x + (Math.cos(rad) * line.w) / 2 + Math.sin(rad) * line.size * 0.35;
+    const cy = line.y + (Math.sin(rad) * line.w) / 2 - Math.cos(rad) * line.size * 0.35;
+    return { text: line.text, x: round(line.x), y: round(line.y), w: round(line.w), size: round(line.size), cx: round(cx), cy: round(cy), ...(line.angle ? { angle: line.angle } : {}) };
+  });
+}
+
+/**
+ * One stroked line run: its color (hex, no #), width and dash (pt; no dash is
+ * solid), and its corners (pt from the top left). `inPlaced`: drawn inside a
+ * placed drawing (a PDF form, as a floor plan placed under a Sheet prints),
+ * so it is the background, not what was drawn over it.
+ */
+export type PlanStroke = { color: string; width: number; dash?: number[]; inPlaced?: true; points: [number, number][] };
+
+type OpList = { fnArray: number[]; argsArray: unknown[][] };
+type OpPage = PdfPage & { getOperatorList(): Promise<OpList> };
+type Mat = [number, number, number, number, number, number];
+const times = (m: Mat, n: Mat): Mat => [m[0] * n[0] + m[2] * n[1], m[1] * n[0] + m[3] * n[1], m[0] * n[2] + m[2] * n[3], m[1] * n[2] + m[3] * n[3], m[0] * n[4] + m[2] * n[5] + m[4], m[1] * n[4] + m[3] * n[5] + m[5]];
+// pdf.js's operator numbers (OPS) and its path codes (DrawOPS), version 5.
+const OP = { save: 10, restore: 11, transform: 12, dash: 6, width: 2, rgb: 58, fillRgb: 59, formBegin: 74, formEnd: 75, path: 91, image: 85, inlineImage: 86 };
+
+/** A picture fills the unit square under the matrix: its box on the page. */
+function boxOf(m: Mat): PlanImage {
+  const xs = [m[4], m[0] + m[4], m[2] + m[4], m[0] + m[2] + m[4]];
+  const ys = [m[5], m[1] + m[5], m[3] + m[5], m[1] + m[3] + m[5]];
+  const x = Math.min(...xs);
+  const y = Math.min(...ys);
+  return { x: round(x, 3), y: round(y, 3), w: round(Math.max(...xs) - x, 3), h: round(Math.max(...ys) - y, 3) };
+}
+const STROKES = new Set([20, 21, 24, 25, 26, 27]);
+const FILLS = new Set([22, 23, 24, 25, 26, 27]);
+
+/** A filled shape (an arrowhead, a solid symbol): its fill color and corners. */
+export type PlanFill = { color: string; inPlaced?: true; points: [number, number][] };
+
+/** A picture on the page (a photo, a scanned plan): its box in points from the top left. */
+export type PlanImage = { x: number; y: number; w: number; h: number };
+
+/**
+ * Every stroked line on a page, curves cut to their ends (walls, conduits,
+ * home runs, match lines), and the box of every picture on it.
+ */
+export async function readPdfDrawing(bytes: Uint8Array, pageNumber: number): Promise<{ strokes: PlanStroke[]; fills: PlanFill[]; images: PlanImage[] }> {
+  const pdf = await openPdf(bytes);
+  try {
+    if (pageNumber < 1 || pageNumber > pdf.numPages) throw new RangeError(`page ${pageNumber} of ${pdf.numPages}`);
+    const page = (await pdf.getPage(pageNumber)) as OpPage;
+    const view = page.getViewport({ scale: 1 }).transform as Mat;
+    const ops = await page.getOperatorList();
+    type State = { m: Mat; color: string; fill: string; width: number; dash: number[]; placed: boolean };
+    let state: State = { m: view, color: "000000", fill: "000000", width: 1, dash: [], placed: false };
+    const fills: PlanFill[] = [];
+    const stack: State[] = [];
+    const out: PlanStroke[] = [];
+    const images: PlanImage[] = [];
+    ops.fnArray.forEach((fn, i) => {
+      const args = ops.argsArray[i] as unknown[];
+      if (fn === OP.save) stack.push({ ...state });
+      else if (fn === OP.restore) state = stack.pop() ?? state;
+      else if (fn === OP.transform) state = { ...state, m: times(state.m, args as Mat) };
+      else if (fn === OP.formBegin) {
+        stack.push({ ...state });
+        const matrix = args[0] as Record<string, number> | null;
+        state = { ...state, placed: true };
+        if (matrix) state = { ...state, m: times(state.m, [0, 1, 2, 3, 4, 5].map((k) => matrix[k]!) as Mat) };
+      } else if (fn === OP.formEnd) state = stack.pop() ?? state;
+      else if (fn === OP.rgb) state = { ...state, color: String(args[0]).replace("#", "").toLowerCase() };
+      else if (fn === OP.width) state = { ...state, width: Number(args[0]) };
+      else if (fn === OP.dash) state = { ...state, dash: Array.isArray(args[0]) ? (args[0] as number[]).map(Number) : [] };
+      else if (fn === OP.fillRgb) state = { ...state, fill: String(args[0]).replace("#", "").toLowerCase() };
+      else if (fn === OP.path) {
+        const data = (args[1] as Record<string, number>[])[0]!;
+        if (STROKES.has(Number(args[0]))) out.push(...strokesOf(state, data));
+        if (FILLS.has(Number(args[0]))) fills.push(...strokesOf(state, data).map(({ points, inPlaced }) => ({ color: state.fill, ...(inPlaced ? { inPlaced } : {}), points })));
+      }
+      else if (fn === OP.image || fn === OP.inlineImage) images.push(boxOf(state.m));
+    });
+    return { strokes: out, fills, images };
+  } finally {
+    await pdf.destroy();
+  }
+}
+
+function strokesOf(state: { m: Mat; color: string; width: number; dash: number[]; placed: boolean }, data: Record<string, number>): PlanStroke[] {
+  const m = state.m;
+  const at = (x: number, y: number): [number, number] => [round(m[0] * x + m[2] * y + m[4], 3), round(m[1] * x + m[3] * y + m[5], 3)];
+  const k = Math.sqrt(Math.abs(m[0] * m[3] - m[1] * m[2]));
+  const width = round(state.width * k, 3);
+  const dash = state.dash.length ? { dash: state.dash.map((d) => round(d * k, 3)) } : {};
+  const runs: [number, number][][] = [];
+  let run: [number, number][] = [];
+  const size = Object.keys(data).length;
+  for (let k = 0; k < size; ) {
+    const code = data[k]!;
+    // The buffer can run past the path's end: stop at the first code with no numbers after it.
+    if (code < 4 && !Number.isFinite(data[k + 1])) break;
+    if (code === 0) {
+      if (run.length > 1) runs.push(run);
+      run = [at(data[k + 1]!, data[k + 2]!)];
+      k += 3;
+    } else if (code === 1) (run.push(at(data[k + 1]!, data[k + 2]!)), (k += 3));
+    else if (code === 2) (run.push(at(data[k + 5]!, data[k + 6]!)), (k += 7));
+    else if (code === 3) (run.push(at(data[k + 3]!, data[k + 4]!)), (k += 5));
+    else {
+      if (run.length) run.push(run[0]!);
+      k += 1;
+    }
+  }
+  if (run.length > 1) runs.push(run);
+  return runs.map((points) => ({ color: state.color, width, ...dash, ...(state.placed ? { inPlaced: true as const } : {}), points }));
+}
+
+/** How a page's points turn into a Sheet's Viewport inches: at = scale * point + offset. */
+export type Registration = { by: "plan words" | "paper"; scale: number; dx: number; dy: number; words: number; worstIn: number };
+
+const key = (text: string) => text.trim().toUpperCase();
+
+/** Lines whose words appear once only, by their words. */
+function onceEach(lines: readonly { text: string; cx: number; cy: number }[]): Map<string, { cx: number; cy: number }> {
+  const counts = new Map<string, number>();
+  for (const line of lines) counts.set(key(line.text), (counts.get(key(line.text)) ?? 0) + 1);
+  const out = new Map<string, { cx: number; cy: number }>();
+  for (const line of lines) {
+    const k = key(line.text);
+    if (counts.get(k) === 1 && k.length >= 3 && /[A-Z]/.test(k)) out.set(k, line);
+  }
+  return out;
+}
+
+type Pair = { p: { x: number; y: number }; q: { x: number; y: number } };
+
+/** Least squares for one scale and an offset (no turn): the old page and the plan share their words' spots. */
+function fit(pairs: readonly Pair[]): { scale: number; dx: number; dy: number } {
+  const n = pairs.length;
+  const mp = { x: pairs.reduce((s, r) => s + r.p.x, 0) / n, y: pairs.reduce((s, r) => s + r.p.y, 0) / n };
+  const mq = { x: pairs.reduce((s, r) => s + r.q.x, 0) / n, y: pairs.reduce((s, r) => s + r.q.y, 0) / n };
+  let num = 0;
+  let den = 0;
+  for (const { p, q } of pairs) {
+    num += (p.x - mp.x) * (q.x - mq.x) + (p.y - mp.y) * (q.y - mq.y);
+    den += (p.x - mp.x) ** 2 + (p.y - mp.y) ** 2;
+  }
+  const scale = den > 0 ? num / den : 1 / 72;
+  return { scale, dx: mq.x - scale * mp.x, dy: mq.y - scale * mp.y };
+}
+
+/**
+ * The words that agree on one placement. A word can sit elsewhere on the plan
+ * than on the page (a title, a word that is also a room's): every two words
+ * propose a scale and an offset, the proposal most words agree with (within
+ * 0.02 in) wins, and only those words are fit.
+ */
+function agreeing(pairs: readonly Pair[]): Pair[] {
+  let best: Pair[] = [];
+  for (let i = 0; i < pairs.length; i += 1) {
+    for (let j = i + 1; j < pairs.length; j += 1) {
+      const r = fit([pairs[i]!, pairs[j]!]);
+      if (!(r.scale > 0)) continue;
+      const near = pairs.filter((pair) => miss(r, pair) < 0.02);
+      if (near.length > best.length) best = near;
+    }
+  }
+  return best;
+}
+
+const miss = (r: { scale: number; dx: number; dy: number }, { p, q }: Pair) => Math.hypot(r.scale * p.x + r.dx - q.x, r.scale * p.y + r.dy - q.y);
+
+/**
+ * Lines a page up with the floor plan under a Sheet by the words both carry
+ * (room names, door numbers): each word's spot on the Sheet comes from where
+ * the plan sits. With fewer than three shared words, a page the shape of the
+ * Sheet's paper is taken as a Plot page of that Sheet, printed whole (paper
+ * inches are Viewport inches). Null when neither works.
+ */
+export async function registerOnSheet(page: PageText, sheet: Sheet): Promise<Registration | null> {
+  const underlay = sheet.viewport.underlay;
+  if (underlay && underlay.source.kind === "pdf") {
+    const [plan] = await readPdfText(decodeUnderlayBytes(underlay.source.bytesBase64), [underlay.source.page]);
+    const place = underlay.placement;
+    const k = place.widthIn / underlay.source.width;
+    const theirs = onceEach(plan!.lines);
+    const ours = onceEach(page.lines);
+    const pairs: Pair[] = [...ours].flatMap(([word, p]) => {
+      const q = theirs.get(word);
+      return q ? [{ p: { x: p.cx, y: p.cy }, q: { x: place.xIn + q.cx * k, y: place.yIn + q.cy * k } }] : [];
+    });
+    const kept = agreeing(pairs);
+    if (kept.length >= 3) {
+      const r = fit(kept);
+      return { by: "plan words", ...r, words: kept.length, worstIn: round(Math.max(...kept.map((pair) => miss(r, pair))), 4) };
+    }
+  }
+  // A Plot page: the Sheet's paper printed whole, fit and centered (an Arch D Sheet on 11x17 prints at about half size).
+  const paper = sheet.template.paper;
+  const fits = page.widthPt / page.heightPt;
+  if (Math.abs(fits - paper.widthIn / paper.heightIn) > 0.1) return null;
+  const ptPerIn = Math.min(page.widthPt / paper.widthIn, page.heightPt / paper.heightIn);
+  const left = (page.widthPt - paper.widthIn * ptPerIn) / 2;
+  const top = (page.heightPt - paper.heightIn * ptPerIn) / 2;
+  // Viewport inches start at the Viewport's top left corner on the paper.
+  const frame = viewportBoxInches(sheet);
+  return { by: "paper", scale: 1 / ptPerIn, dx: -left / ptPerIn - frame.x, dy: -top / ptPerIn - frame.y, words: 0, worstIn: 0 };
+}
+
+/** A page point as Viewport inches on the registered Sheet. */
+export function onSheet(r: Registration, x: number, y: number): { x: number; y: number } {
+  return { x: round(r.scale * x + r.dx, 4), y: round(r.scale * y + r.dy, 4) };
+}
