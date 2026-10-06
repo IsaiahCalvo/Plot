@@ -30,7 +30,7 @@ There is no new zoom. The board's camera is the desk's camera: the same zoom ran
 The board is in paper pixels (96 per inch at 100%). Every page keeps its own paper size; a 36 x 24 in canvas prints on 11x17 (`paper-tokens.ts`), so pages line up.
 
 - **One column**: pages centered in one column, 1 in apart, in set order.
-- **Grid**: pages in rows by Section, the way a set is bound: A, B, C and on each start a new row, and a long Section wraps. A small gray Section name ("G · Enclosure and Wall Layouts", just "G" when zoomed far out) sits in a 4 in margin left of its first row. How many go across is picked so the board best fills a wide window (`sectionAcross`). It opens with every page in view; a set too big to fit even at 4% starts at its first page.
+- **Grid**: pages in rows by Section, in the order a set is bound: A, B, C and on each start at their own name, short Sections share a row, and a Section breaks across rows only when it is longer than a row (UI audit 8: one row each put L to T below the fold). A small gray Section name ("G · Enclosure and Wall Layouts", just "G" when zoomed far out) sits in a 4 in margin left of its first page. How many go across is picked so the pages show largest in the window left between the page tabs and the dock (`sectionAcross`). It opens with every page in view, clear of the tabs and the dock; a set too big to fit even at 4% starts at its first page.
 
 Each page has its name above it (Figma's frame label): `B01 · First Floor Plan`, 12 px, gray; blue on the current page. Clicking the name makes that page current. The names live in a layer of their own over the board, so moving them never makes the browser draw the pages again.
 
