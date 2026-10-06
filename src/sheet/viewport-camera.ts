@@ -24,6 +24,11 @@ export function setViewportZoomBase(base: number): void {
   zoomBase = Number.isFinite(base) && base > 0 ? base : 1;
 }
 
+/** The live view's own zoom (its k): the zoom readout reads 100% at its printed framing. */
+export function viewportZoomBase(): number {
+  return zoomBase;
+}
+
 export function clampViewportZoom(zoom: number): number {
   if (!Number.isFinite(zoom)) {
     return zoomBase;

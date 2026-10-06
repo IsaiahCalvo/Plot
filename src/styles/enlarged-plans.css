@@ -80,6 +80,11 @@
   background: var(--paper);
 }
 
+/* A view that hides the floor plan's layer hides it while he works in it too. */
+.viewport-hit.is-underlay-off .underlay-host {
+  display: none;
+}
+
 .viewport-hit[data-live-viewport] .device-mark {
   scale: calc(1 / var(--vp-k, 1));
 }

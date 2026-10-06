@@ -22,9 +22,11 @@ function fitDock(): void {
   if (!dock) {
     return;
   }
-  dock.classList.remove("is-fold");
+  dock.classList.remove("is-fold", "is-wrap");
   if (dock.scrollWidth > dock.clientWidth + 1) {
     dock.classList.add("is-fold");
+    // Narrower still (a split pane): the folded groups go onto a second row, never cut off.
+    if (dock.scrollWidth > dock.clientWidth + 1) dock.classList.add("is-wrap");
   }
   // Folding moves the carets, so an open group menu is placed again after it.
   placeFlyouts(dock);

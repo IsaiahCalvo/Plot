@@ -70,6 +70,13 @@ Nothing to migrate. A PLT with no `enlargedPlans` has one view, the main one, ex
 - Wheel and pinch inside a live view zoom only that view's plan about the cursor; the Sheet camera is frozen (two cameras). The zoom limits are taken relative to the view's own `k`, so a 4x enlarged view can still zoom in and out by the same steps as the main view.
 - A view whose `rotationDeg` is not 0 opens Viewport mode turned straight on its frame: the work happens in plan orientation, and the view turns back when you leave. (Turning the live camera would need every tool's drag math to turn too; that is a later step.)
 
+## Polish (2026-10-06)
+
+- **The main view keeps its full tags.** While you work inside an added view, the main view is a picture, and it now draws each Device exactly as the plan does: the symbol and its full tag bubble, laid out by the same tag code (`stillDeviceLayerHtml`: the live device layer with every desk hook taken off). It used to show a symbol and a small name.
+- **Hidden layers stay hidden.** A layer a view hides (its Layers list, AutoCAD's VP Freeze) is hidden while you work inside that view too, the floor plan included. The live plan draws from the Sheet as that view sees it (`sheetSeenBy`).
+- **The readout reads the view.** Inside an added view the bottom strip shows that view's scale (`1/4" = 1'-0"`) and 100% at its printed framing; it used to show the plan's scale and 200% or 400%. Zoom to 100% goes back to the printed framing.
+- **A turned view still opens straight.** Turning the live plan with the view would need every drag's math to turn too: Device drags, Shape moves and handles, pathway bends, camera cones, the marquee, dimensions and the draw tools each turn a screen move into plan inches on their own (about 30 places). Until those share one turned mapping, a view turned 90°, 180° or 270° opens in plan orientation, you work in it straight, and it turns back when you leave. The paper and the PDF always show it turned.
+
 ## Adding, moving, sizing, snapping
 
 - **Add**: the command "Add a view" (and the existing "Add an enlarged plan") asks for a box drawn on the main plan. The new view lands at the top right of the main box at 1/2" = 1'-0" (or the largest standard scale bigger than the plan's whose frame fits; G14's rule), and the card's Scale list offers every architectural scale, smaller than the plan's too (a key view), titled for the closet on this floor when there is one ("Enlarged Plan - MDF (120)"), and picked so its card opens.

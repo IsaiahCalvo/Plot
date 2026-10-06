@@ -1,5 +1,7 @@
 import { OPEN_SCHEDULE_KINDS, type OpenScheduleKind } from "../document/schedule.ts";
-import type { PlotDocument } from "../document/model.ts";
+import type { PlotDocument, Sheet } from "../document/model.ts";
+import { holdsDevices } from "../document/sheet.ts";
+import { planScaleOf } from "../document/enlarged-plans.ts";
 
 /**
  * The split view's model (docs/ui/split-view/DESIGN.md), stolen from
@@ -273,6 +275,39 @@ export function writeLayout(jobPath: string, layout: SplitLayout, storage: Store
     else storage?.setItem(splitKey(jobPath), serializeLayout(layout));
   } catch {
     // Storage blocked: the split still works now; next time starts at one view.
+  }
+}
+
+/**
+ * Zoom plans together (Bluebeam's Sync): plan panes whose key matches move as
+ * one. The key is the paper size and the plan's scale, so the same paper
+ * point is the same spot on each floor. Null for anything that is not a plan
+ * with a scale: it keeps its own zoom.
+ */
+export function planSyncKey(sheet: Sheet): string | null {
+  if (!holdsDevices(sheet)) return null;
+  const scale = planScaleOf(sheet);
+  if (!scale) return null;
+  return `${sheet.template.paper.widthIn}x${sheet.template.paper.heightIn}@${scale.toPrecision(6)}`;
+}
+
+export const SYNC_KEY = "plot.split.sync.v1";
+
+/** Whether plan panes zoom together, in this browser. Off unless he turned it on. Never throws. */
+export function readSync(storage: Store | null = browserStore()): boolean {
+  try {
+    return storage?.getItem(SYNC_KEY) === "1";
+  } catch {
+    return false;
+  }
+}
+
+export function writeSync(on: boolean, storage: Store | null = browserStore()): void {
+  try {
+    if (on) storage?.setItem(SYNC_KEY, "1");
+    else storage?.removeItem(SYNC_KEY);
+  } catch {
+    // Storage blocked: the choice holds until the page reloads.
   }
 }
 

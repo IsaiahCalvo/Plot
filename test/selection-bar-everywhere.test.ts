@@ -139,7 +139,7 @@ describe("a riser group on two floors", () => {
     const rest = group.deviceIds.length - onB1.length;
     expect(riserLeftOut(doc, onB1)).toEqual({ count: rest, sheets: "B02" });
     expect(riserLeftOut(doc, group.deviceIds)).toBeNull();
-    expect(missingVerbs({ ...five, elsewhere: { count: 7, sheets: "B02" } })).toBe("To duplicate, pick them on the plan. 7 more are on B02. Pick them there.");
+    expect(missingVerbs({ ...five, elsewhere: { count: 7, sheets: "B02" } })).toBe("To duplicate, pick them on the plan. 7 more are on B02.");
     expect(missingVerbs({ ...five, onPlan: true, elsewhere: { count: 1, sheets: "B02" } })).toBe("1 more is on B02. Pick it there.");
   });
 });

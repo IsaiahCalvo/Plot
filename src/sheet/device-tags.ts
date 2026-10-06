@@ -313,7 +313,8 @@ function layoutLayer(layer: HTMLElement, tags: ReadonlyMap<string, PaperTag>): v
   /** Where a mark's tag sits, in layout px from the mark's middle, stepped out by `grow`. */
   const spotOf = (mark: HTMLElement, grow: (gw: number, gh: number) => number): TagSpot | null => {
     const label = labelOf(mark);
-    const tag = tags.get(mark.dataset.deviceId ?? "");
+    // A still picture of the plan (the main view while an added view is live) names its Device as data-tag-for.
+    const tag = tags.get(mark.dataset.deviceId ?? mark.dataset.tagFor ?? "");
     const widthIn = Number(mark.dataset.widthIn);
     const heightIn = Number(mark.dataset.heightIn) || widthIn;
     const words = label?.textContent ?? "";
