@@ -1,7 +1,7 @@
 // Control sweep: does every control in Plot do something?
 //
 //   npm run site:build            (once, or after a change)
-//   node scripts/control-sweep.mjs [--only <words>,<words>] [--out <dir>]
+//   node scripts/control-sweep.mjs [--only <words>,<words>] [--round 2] [--out <dir>]
 //
 // Serves dist-site/ (the whole app with the Sample School, kept in the
 // browser), and for every surface (top bar, page tabs, dock, left panels,
@@ -10,6 +10,9 @@
 // the DOM, the screen, the desk's pixels, the saved job, or a download. A
 // control that moved nothing is a dead control. A style pick that changed the
 // saved job but not the desk is a control you cannot see work.
+// Sweep 2 added: controls behind a file chooser get a small file; surfaces
+// marked `pdf` issue the set before and after each change and compare the
+// pages' words and drawing; `--round 2` runs only the surfaces sweep 2 added.
 // Writes last-run.json and last-run.md under docs/ui/control-sweep/.
 import { mkdirSync, writeFileSync } from "node:fs";
 import path from "node:path";
@@ -20,6 +23,7 @@ const t0 = Date.now();
 const secs = () => `${Math.round((Date.now() - t0) / 1000)}s`;
 import { runTry, triesFor } from "./lib/control-sweep-act.mjs";
 import { serveStatic } from "./lib/control-sweep-serve.mjs";
+import { installPdfCatch, issuePdf, readPdf } from "./lib/control-sweep-pdf.mjs";
 import { SURFACES } from "./lib/control-sweep-surfaces.mjs";
 import { reportMarkdown, verdict } from "./lib/control-sweep-report.mjs";
 
@@ -28,6 +32,7 @@ const arg = (name) => {
   const at = process.argv.indexOf(name);
   return at >= 0 ? process.argv[at + 1] : undefined;
 };
+const round = arg("--round");
 const only = arg("--only")?.toLowerCase().split(",").map((s) => s.trim()).filter(Boolean);
 const outDir = path.resolve(arg("--out") ?? path.join(ROOT, "docs", "ui", "control-sweep"));
 mkdirSync(outDir, { recursive: true });
@@ -38,6 +43,7 @@ const rows = [];
 try {
   const context = await browser.newContext({ viewport: { width: 1440, height: 900 }, acceptDownloads: true });
   await installHelpers(context);
+  await installPdfCatch(context);
   const page = await context.newPage();
   page.on("dialog", (dialog) => dialog.dismiss().catch(() => {}));
   const fresh = async (surface) => {
@@ -61,30 +67,39 @@ try {
   };
   // A menu or dialog's own controls: what is there once it opens, less what was there before.
   const ownControls = async (surface) => {
-    const all = await listControls(page, surface.root);
+    const all = await listControls(page, surface.root, surface.extra);
     if (!surface.open) return all;
     await page.goto(`${server.url}/index.html?reset`);
     await page.waitForSelector(".app.has-project", { timeout: 60000 });
     await page.waitForTimeout(1200);
     await surface.setup?.(page);
     await page.waitForTimeout(300);
-    const base = new Set((await listControls(page, surface.root)).map((c) => c.key));
+    const base = new Set((await listControls(page, surface.root, surface.extra)).map((c) => c.key));
     await fresh(surface);
     return all.filter((c) => !base.has(c.key));
   };
   for (const surface of SURFACES) {
     if (only && !only.some((word) => `${surface.name} ${surface.where}`.toLowerCase().includes(word))) continue;
+    if (round && !(surface.rounds ?? [String(surface.round ?? 1)]).includes(round)) continue;
     console.log(`== ${surface.name} (${secs()})`);
     try {
-      await fresh(surface);
+      // A setup that draws on the desk can miss once (a click lands mid-render): it gets a second go.
+      await fresh(surface).catch(() => fresh(surface));
     } catch (error) {
       rows.push({ surface: surface.name, where: surface.where, control: "(setup)", signals: [], note: `setup failed: ${String(error.message).split("\n")[0]}` });
       console.log(`  setup failed: ${String(error.message).split("\n")[0]}`);
       continue;
     }
+    // A surface that prints: the PDF as it issues before any control is touched.
+    let paper = null;
+    if (surface.pdf) {
+      paper = await issuePdf(page).then((b) => (b ? readPdf(b) : null)).catch(() => null);
+      await fresh(surface);
+    }
     const controls = (await ownControls(surface)).filter((c) => !(surface.skip ?? []).some((s) => c.key.includes(s)));
     const hooks = {
       reset: () => fresh(surface),
+      paperBefore: async () => paper,
       restore: async (before) => {
         // A changed job always starts over; a changed screen first gets Esc.
         const now = await fingerprint(page, { shots: false });

@@ -15,11 +15,12 @@ export function installHelpers(context) {
       const r = el.getBoundingClientRect();
       return r.width > 0 && r.height > 0 && getComputedStyle(el).visibility !== "hidden" && !el.closest("[hidden]");
     };
-    const walk = (root) => {
+    // `extra` adds a surface's own clickable things that are not buttons (the whole set's page cards).
+    const walk = (root, extra) => {
       const host = document.querySelector(root);
       if (!host) return [];
       const seen = new Map();
-      return [...host.querySelectorAll(selector)]
+      return [...host.querySelectorAll(extra ? `${selector}, ${extra}` : selector)]
         .filter((el) => shown(el) || (el.tagName === "INPUT" && el.type === "file") || (Boolean(el.closest("details:not([open])")) && !el.closest("[hidden]")))
         .map((el) => {
           const field = el.tagName === "SELECT" || el.tagName === "INPUT" || el.tagName === "TEXTAREA";
@@ -32,19 +33,20 @@ export function installHelpers(context) {
         });
     };
     window.__sweep = {
-      list(root) {
-        return walk(root).map(({ el, key }) => ({
+      list(root, extra) {
+        return walk(root, extra).map(({ el, key }) => ({
           key,
-          kind: el.tagName === "SELECT" ? "select" : el.tagName === "INPUT" ? `input:${el.type}` : el.tagName === "TEXTAREA" ? "textarea" : "press",
+          kind: el.tagName === "TD" ? "cell" : el.tagName === "SELECT" ? "select" : el.tagName === "INPUT" ? `input:${el.type}` : el.tagName === "TEXTAREA" ? "textarea" : "press",
           text: words(el) || el.value || el.getAttribute("placeholder") || "",
           value: el.value ?? "",
+          accept: el.getAttribute("accept") ?? "",
           disabled: Boolean(el.disabled) || el.readOnly === true || el.getAttribute("aria-disabled") === "true",
           options: el.tagName === "SELECT" ? [...el.options].map((o) => ({ value: o.value, label: o.text.trim(), on: o.selected, disabled: o.disabled })) : [],
         }));
       },
-      mark(root, key) {
+      mark(root, key, extra) {
         document.querySelectorAll("[data-sweep-target]").forEach((el) => el.removeAttribute("data-sweep-target"));
-        const hit = walk(root).find((item) => item.key === key);
+        const hit = walk(root, extra).find((item) => item.key === key);
         // A control in a closed fold: open the fold first, as a person would.
         for (let d = hit?.el.closest("details:not([open])"); d; d = d.parentElement?.closest("details:not([open])")) d.open = true;
         hit?.el.scrollIntoView({ block: "center" });
@@ -55,8 +57,8 @@ export function installHelpers(context) {
   }, CONTROLS);
 }
 
-export const listControls = (page, root) => page.evaluate((root) => window.__sweep?.list(root) ?? [], root);
-export const markControl = (page, root, key) => page.evaluate(({ root, key }) => window.__sweep?.mark(root, key) ?? false, { root, key });
+export const listControls = (page, root, extra) => page.evaluate(({ root, extra }) => window.__sweep?.list(root, extra) ?? [], { root, extra });
+export const markControl = (page, root, key, extra) => page.evaluate(({ root, key, extra }) => window.__sweep?.mark(root, key, extra) ?? false, { root, key, extra });
 
 const hash = (value) => createHash("sha1").update(value).digest("hex").slice(0, 12);
 

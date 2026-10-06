@@ -3,6 +3,8 @@
 // means a pick there must change the desk, not just the saved job.
 import { SELECTION_SURFACES, TOOL_SURFACES } from "./control-sweep-select.mjs";
 import { MENU_SURFACES } from "./control-sweep-menus.mjs";
+import { SCHEDULE_SURFACES, SHEET_SURFACES } from "./control-sweep-sheets.mjs";
+import { MORE_SURFACES, RERUN } from "./control-sweep-more.mjs";
 
 const LEFT_PANELS = ["sheets", "layers", "stencil", "schedules", "typicals", "closets", "links", "notes", "markups", "history"];
 
@@ -11,7 +13,7 @@ export const openLeft = async (page, panel) => {
   await page.waitForTimeout(400);
 };
 
-export const SURFACES = [
+const FIRST = [
   { name: "Page tabs", where: "top of the desk", root: ".region-canvas-top" },
   { name: "Left rail", where: "left edge", root: ".region-left-rail" },
   { name: "Right panel, nothing selected", where: "right panel", root: ".region-right-rail", deskShows: false },
@@ -25,4 +27,12 @@ export const SURFACES = [
   ...SELECTION_SURFACES,
   ...TOOL_SURFACES,
   ...MENU_SURFACES,
+];
+
+// Sweep 1's surfaces (round 1), then sweep 2's; a round-1 surface named in RERUN runs in round 2 too.
+export const SURFACES = [
+  ...FIRST.map((surface) => (RERUN.includes(surface.name) ? { ...surface, rounds: ["1", "2"] } : surface)),
+  ...SHEET_SURFACES,
+  ...SCHEDULE_SURFACES,
+  ...MORE_SURFACES,
 ];
