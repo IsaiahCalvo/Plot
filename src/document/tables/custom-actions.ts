@@ -2,6 +2,7 @@ import { emptyTitleBlock, emptyViewport, sheetTemplateOf, titleSourceSheet, with
 import { nextFreeSheetId } from "../sheet-actions.ts";
 import { EDC_ARCH_D_TEMPLATE } from "../template.ts";
 import { customTablesOf, STARTER_COLUMNS, type CustomColumn, type CustomTable } from "./custom.ts";
+import { isPlotRunTitle } from "./custom-pages.ts";
 
 /**
  * The steps that make and change a custom table (BUILD-PLAN slice 17). Each
@@ -171,7 +172,7 @@ function editCustomTableOn(host: Host, action: Extract<CustomTableAction, { type
     const sheet = section.sheets[at]!;
     const table = editTable(sheet.customTable!, action);
     if (JSON.stringify(table) === JSON.stringify(sheet.customTable)) return section;
-    const renamed = table.title !== sheet.customTable!.title && sheet.titleBlock.drawingTitle === sheet.customTable!.title;
+    const renamed = table.title !== sheet.customTable!.title && isPlotRunTitle(sheet.titleBlock.drawingTitle, sheet.customTable!.title);
     const next: Sheet = { ...sheet, customTable: table, ...(renamed ? { name: table.title, titleBlock: { ...sheet.titleBlock, drawingTitle: table.title } } : {}) };
     return { ...section, sheets: section.sheets.map((item, index) => (index === at ? next : item)) };
   });

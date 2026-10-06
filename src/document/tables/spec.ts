@@ -51,6 +51,8 @@ export type TableRow = {
   readonly target?: string;
   /** Column keys this row takes no typing in, though the column does. */
   readonly locked?: readonly string[];
+  /** Column keys whose cell he set by hand (a door's port): the cell wears the dot and offers "Use Plot's value". */
+  readonly overridden?: readonly string[];
 };
 
 export type TableData = {

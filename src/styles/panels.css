@@ -2930,3 +2930,101 @@ button.sc-sync:hover > span {
   height: 24px;
   font: var(--weight-regular) var(--text-sm) / var(--lh-sm) var(--font-ui);
 }
+
+/* "Make page numbers live" (slice 15 leftover): what Plot changed, with Undo, and what it asks. */
+.nl-live {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-15);
+  margin-top: var(--sp-3);
+  padding-top: var(--sp-2);
+  border-top: 1px solid var(--hairline-mid);
+}
+
+.nl-live-say {
+  margin: 0;
+  color: var(--ink);
+  font: var(--weight-regular) var(--text-sm) / var(--lh-sm) var(--font-ui);
+}
+
+.nl-live-list {
+  margin: var(--sp-1) 0;
+  padding-left: var(--sp-3);
+  color: var(--ink-muted);
+  font: var(--weight-regular) var(--text-sm) / var(--lh-sm) var(--font-ui);
+  overflow-wrap: anywhere;
+}
+
+.nl-live-ask {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-1);
+  margin-top: var(--sp-15);
+}
+
+/* The reference picker under a note: the set's pages by what they are. */
+.popover.nr-picker {
+  z-index: var(--z-popover);
+  overflow: hidden;
+  animation: none;
+}
+
+.nr-picker .nr-rows {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-05);
+  min-height: 0;
+  overflow-y: auto;
+}
+
+.nr-picker .menu-group {
+  padding-bottom: 0;
+}
+
+.nr-picker .nr-item {
+  gap: var(--sp-1);
+}
+
+.popover.nr-picker .nr-item.is-active {
+  background: var(--accent-wash);
+}
+
+.nr-name {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.nr-detail,
+.nr-prints {
+  color: var(--ink-muted);
+}
+
+.nr-item > .nr-prints,
+.nr-item > .nr-draft {
+  flex: 0 0 auto;
+}
+
+.nr-item > .nr-name {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.nr-item.is-draft .nr-name,
+.nr-item.is-draft .nr-prints {
+  color: var(--ink-faint);
+}
+
+.nr-draft {
+  flex: 0 0 auto;
+  padding: 0 var(--sp-1);
+  border: 1px dashed var(--hairline-mid);
+  border-radius: var(--r-control);
+  color: var(--ink-faint);
+  font-size: var(--text-xs);
+}
+
+.nr-keys {
+  border-top: 1px solid var(--hairline);
+  color: var(--ink-faint);
+}

@@ -1,80 +1,45 @@
 /* Edit mode (src/sheet/edit-mode.ts). Rayon floats a blue "Editing" bar over
    its dock (docs/research/rayon-live-study.md). Isaiah asked (2026-10-06) for a
-   strip that drops down out of the Sheet tab card instead, joined to it the
-   way search joins the dock: the mode's name in a blue pill, a short line on
-   what it means, and a blue Done. No frame round the whole desk: only the
+   strip that drops down out of the Sheet tab card instead: all blue, edge to
+   edge, like the first blue mode pill, with the mode's name, a short line on
+   what it means, and a white Done. No frame round the whole desk: only the
    thing being edited turns blue, the Viewport's own border (desk.css
    .viewport-edge) or a border round the title strip. */
 
 :root {
   /* Nothing sits above the dock now, so cards over it need no extra lift (panels.css). */
   --h-edit-crumbs: 0px;
+  /* One row: 24px controls and 3px round them, as the tab row. */
+  --h-mode-strip: 30px;
 }
 
-/* The tab card and the strip share one width: the wider of the two. */
-.sheet-tabs {
-  display: grid;
-  /* One column that may shrink to the card's max-width, so a long strip of
-     tabs scrolls inside the card instead of pushing +, the Sheet list and
-     Views under the right panel (control sweep, 2026-10-06). */
-  grid-template-columns: minmax(0, 1fr);
-}
-
-.sheet-tabs:has(> .mode-strip:not(.is-ghost)) > .sheet-tab-rail {
-  width: auto;
-  border-bottom-left-radius: 0;
-  border-bottom-right-radius: 0;
-}
-
+/* The strip lives inside the tab card (chrome.css .sheet-tab-card), which
+   clips it to the card's round corners. It takes the card's width and never
+   widens it: `contain: inline-size` keeps its own width out of the card's
+   sizing, so a long line is cut with "…" (Isaiah, 2026-10-06: the card ran
+   past the right panel when it grew to the strip). */
 .mode-strip {
-  position: relative;
-  isolation: isolate;
   display: flex;
+  flex: none;
   align-items: center;
   gap: var(--sp-2);
-  min-width: 0;
-  /* One px up over the card's foot hides its outline at the seam. */
-  margin-top: -1px;
-  padding: 3px 3px 3px 3px;
-  border-radius: 0 0 var(--r-card) var(--r-card);
-  color: var(--ink-body);
+  contain: inline-size;
+  height: var(--h-mode-strip);
+  padding: 3px;
+  overflow: hidden;
+  background: var(--accent);
+  color: var(--ink-inverse);
   font: var(--weight-regular) var(--text-sm) / var(--lh-sm) var(--font-ui);
   white-space: nowrap;
 }
 
-/* The card's white, with its outline and shadow cut off at the seam. */
-.mode-strip::before {
-  content: "";
-  position: absolute;
-  inset: 0;
-  z-index: -1;
-  border-radius: inherit;
-  background: var(--chrome);
-  box-shadow: var(--shadow-float);
-  clip-path: inset(1px -12px -12px -12px);
-}
-
-/* The line between the tabs and the strip, inside the joined shape. */
-.mode-strip::after {
-  content: "";
-  position: absolute;
-  top: 0;
-  left: 3px;
-  right: 3px;
-  height: 1px;
-  background: var(--hairline-strong);
-  pointer-events: none;
-}
-
+/* The mode's name, bold on the blue. */
 .mode-pill {
   display: inline-flex;
   flex: 0 0 auto;
   align-items: center;
   height: 24px;
-  padding: 0 var(--sp-2);
-  border-radius: var(--r-control);
-  background: var(--accent);
-  color: var(--ink-inverse);
+  padding: 0 0 0 var(--sp-2);
   font-weight: var(--weight-strong);
 }
 
@@ -100,41 +65,48 @@
   cursor: pointer;
 }
 
+/* Done reads on the blue: white, with blue words. */
 #app .mode-done {
   padding: 0 var(--sp-3);
-  background: var(--accent);
-  color: var(--ink-inverse);
+  background: var(--ink-inverse);
+  color: var(--accent);
   font-weight: var(--weight-strong);
 }
 
 #app .mode-done:hover {
-  background: var(--accent-hover);
+  background: var(--accent-wash);
 }
 
 #app .mode-tool {
   background: transparent;
-  color: var(--ink-body);
+  color: var(--ink-inverse);
 }
 
 #app .mode-tool:hover {
-  background: var(--fill);
+  background: var(--on-accent-hover);
 }
 
 #app .mode-tool[aria-pressed="true"] {
-  background: var(--accent-wash);
-  color: var(--accent);
+  background: var(--on-accent-pressed);
+  color: var(--ink-inverse);
 }
 
 #app .mode-done:focus-visible,
 #app .mode-tool:focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: 1px;
+  outline: 2px solid var(--ink-inverse);
+  outline-offset: -3px;
+}
+
+#app .mode-done:focus-visible {
+  outline-color: var(--accent);
 }
 
 /* It drops down out of the tab card and folds back up into it, as search
-   grows up out of the dock (chrome.css). The card does not move; only its
-   bottom corners square off as the strip comes. mode-strip-motion.ts sets
-   the classes, and only when the mode starts or ends. */
+   grows up out of the dock (chrome.css). The strip's height runs from 0 to a
+   row inside the card, so the card's own round corners ride its foot down
+   and back up at every frame: no corner squares off, none shows a notch.
+   mode-strip-motion.ts sets the classes, and only when the mode starts or
+   ends. On the way out it is a copy (is-ghost) that folds to nothing. */
 .mode-strip.is-opening {
   animation: strip-grow-down var(--dur-grow) var(--ease-grow);
 }
@@ -153,28 +125,18 @@
   animation-fill-mode: forwards;
 }
 
-.sheet-tabs:has(> .mode-strip.is-opening) > .sheet-tab-rail {
-  animation: rail-foot-square var(--dur-grow) var(--ease-grow);
-}
-
-.sheet-tabs:has(> .mode-strip.is-closing) > .sheet-tab-rail {
-  animation: rail-foot-square var(--dur-grow) var(--ease-grow) reverse forwards;
-}
-
-/* The copy left behind on the way out takes no room, so the card is free. */
 .mode-strip.is-ghost {
-  position: absolute;
-  top: 100%;
-  left: 0;
   pointer-events: none;
 }
 
 @keyframes strip-grow-down {
   from {
-    clip-path: inset(0 -24px 100% -24px);
+    height: 0;
+    padding-block: 0;
   }
   to {
-    clip-path: inset(0 -24px 0 -24px);
+    height: var(--h-mode-strip);
+    padding-block: 3px;
   }
 }
 
@@ -189,17 +151,6 @@
   }
 }
 
-@keyframes rail-foot-square {
-  from {
-    border-bottom-left-radius: var(--r-card);
-    border-bottom-right-radius: var(--r-card);
-  }
-  to {
-    border-bottom-left-radius: 0;
-    border-bottom-right-radius: 0;
-  }
-}
-
 /* A toast drops below the strip, not onto it: tab card 30, strip 30. */
 .region-canvas-top:has(.mode-strip) .toast-stack {
   top: calc(var(--sp-2) + 60px + var(--sp-15));
@@ -210,29 +161,22 @@
 }
 
 /* Phone: the tab card is the chip at the top left, so the strip stands alone
-   under it, the screen's width, and its line may wrap. */
-.is-phone .sheet-tabs:has(> .mode-strip) {
+   under it in the card, the screen's width, and its line may wrap. */
+.is-phone .sheet-tabs:has(.mode-strip) {
   display: grid;
   top: calc(var(--sp-2) + 40px + var(--sp-2));
   right: var(--sp-2);
   max-width: none;
 }
 
-.is-phone .sheet-tabs > .sheet-tab-rail {
+.is-phone .sheet-tab-card > .sheet-tab-rail {
   display: none;
 }
 
 .is-phone .mode-strip {
-  margin-top: 0;
-  border-radius: var(--r-card);
-}
-
-.is-phone .mode-strip::before {
-  clip-path: none;
-}
-
-.is-phone .mode-strip::after {
-  display: none;
+  height: auto;
+  min-height: var(--h-mode-strip);
+  animation: none;
 }
 
 .is-phone .mode-line {
