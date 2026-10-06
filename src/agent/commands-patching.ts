@@ -23,7 +23,7 @@ function clashText(clashes: readonly PatchingClash[]): string {
   const count = clashes.length;
   const lines = clashes.map((c) => `- ${c.tag} ${label(c.field)}: Plot ${shown(c.mine)}, Excel ${shown(c.excel)}`);
   return [
-    `Plot and Excel disagree on ${count} cell${count === 1 ? "" : "s"}. ${count === 1 ? "This cell was" : `These ${count} cells were`} changed in Plot and in Excel since the last copy. Pick which one to keep: run it again with --keep mine or --keep excel.`,
+    `Plot and Excel disagree on ${count} cell${count === 1 ? "" : "s"}. ${count === 1 ? "This cell was" : `These ${count} cells were`} changed in Plot and in Excel since the last copy. Pick which one to keep: run it again with --keep plot or --keep excel.`,
     ...lines,
   ].join("\n");
 }
@@ -44,7 +44,7 @@ export async function patchingApply(ctx: Ctx, args: Args) {
   const xlsx = patchingXlsxPathFor(job.path);
   if (!existsSync(xlsx)) throw new AgentError(`${path.basename(xlsx)} is not in the job folder. Plot writes it when the job saves; open the Patching Schedule or save once, then edit it in Excel.`);
   const keep = flag(args, "keep");
-  if (keep !== undefined && keep !== "mine" && keep !== "excel") throw new ArgsError(`--keep takes mine or excel (got "${keep}")`);
+  if (keep !== undefined && keep !== "plot" && keep !== "mine" && keep !== "excel") throw new ArgsError(`--keep takes plot or excel (got "${keep}")`);
   const bytes = readFileSync(xlsx);
   const stamp = revisionOf(bytes);
   const rows = await parsePatchingXlsx(bytes);
@@ -57,7 +57,7 @@ export async function patchingApply(ctx: Ctx, args: Args) {
   } catch (error) {
     if (!(error instanceof PatchingClashError)) throw error;
     if (!keep) throw new AgentError(clashText(error.clashes));
-    resolutions = error.clashes.map((c) => ({ tag: c.tag, field: c.field, choice: keep === "mine" ? ("keep-mine" as const) : ("take-excel" as const) }));
+    resolutions = error.clashes.map((c) => ({ tag: c.tag, field: c.field, choice: keep !== "excel" ? ("keep-mine" as const) : ("take-excel" as const) }));
     report = applyPatchingExcelOn({ document: job.document, rows, blocks, resolutions }).report;
   }
   const dryRun = bool(args, "dry-run");
@@ -82,8 +82,8 @@ export async function patchingApply(ctx: Ctx, args: Args) {
 export const PATCHING_COMMANDS: Command[] = [
   {
     name: "patching apply",
-    usage: "plot patching apply <job> [--keep mine|excel] [--block TAG=Block ...]",
-    summary: "Apply the job's Excel (the Patching Schedule workbook beside the PLT), as the desk's Apply does: matching rows by Tag, a new tag as an Unplaced Device. A cell changed in Plot and in Excel stops it until --keep mine or --keep excel. --block picks the Block for a new tag Plot can't tell. The workbook you applied goes to the job's backups.",
+    usage: "plot patching apply <job> [--keep plot|excel] [--block TAG=Block ...]",
+    summary: "Apply the job's Excel (the Patching Schedule workbook beside the PLT), as the desk's Apply does: matching rows by Tag, a new tag as an Unplaced Device. A cell changed in Plot and in Excel stops it until --keep plot or --keep excel. --block picks the Block for a new tag Plot can't tell. The workbook you applied goes to the job's backups.",
     run: (ctx, args) => patchingApply(ctx, args),
   },
 ];

@@ -2914,7 +2914,7 @@ async function applyClashChoices(): Promise<void> {
     return choice ? [{ tag: clash.tag, field: clash.field, choice }] : [];
   });
   if (resolutions.length !== state.clashPrompt.clashes.length) {
-    setStatus("Pick Keep mine or Take Excel for each cell", "error");
+    setStatus("Pick Plot or Excel for each cell", "error");
     render();
     return;
   }

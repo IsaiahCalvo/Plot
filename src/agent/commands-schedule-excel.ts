@@ -20,7 +20,7 @@ import { findScheduleRef, tableIdOf, titleOf } from "./commands-schedule.ts";
  * command line, the same way the grid and the desk's Import do it (tables.md).
  * A cell set here is the grid's typing; an import matches rows by the table's
  * key with Survey's rules and stops on a cell changed on both sides until
- * --keep mine or --keep excel; an export writes what the desk's Export
+ * --keep plot or --keep excel; an export writes what the desk's Export
  * writes and keeps the copy the next import compares against.
  */
 
@@ -72,14 +72,15 @@ async function fileRows(file: string): Promise<string[][]> {
 
 function keepOf(args: Args): "mine" | "excel" | undefined {
   const keep = flag(args, "keep");
-  if (keep !== undefined && keep !== "mine" && keep !== "excel") throw new ArgsError(`--keep takes mine or excel (got "${keep}")`);
-  return keep;
+  if (keep !== undefined && keep !== "plot" && keep !== "mine" && keep !== "excel") throw new ArgsError(`--keep takes plot or excel (got "${keep}")`);
+  // "mine" is the old word for "plot" (UI audit 5), still taken.
+  return keep === undefined ? undefined : keep === "excel" ? "excel" : "mine";
 }
 
 export function clashText(clashes: readonly { tag: string; field: string; mine: string; excel: string }[]): string {
   const count = clashes.length;
   return [
-    `Plot and Excel disagree on ${count} cell${count === 1 ? "" : "s"}. ${count === 1 ? "This cell was" : `These ${count} cells were`} changed in Plot and in Excel since the last copy. Pick which one to keep: run it again with --keep mine or --keep excel.`,
+    `Plot and Excel disagree on ${count} cell${count === 1 ? "" : "s"}. ${count === 1 ? "This cell was" : `These ${count} cells were`} changed in Plot and in Excel since the last copy. Pick which one to keep: run it again with --keep plot or --keep excel.`,
     ...clashes.map((c) => `- ${c.tag} ${c.field}: Plot ${shown(c.mine)}, Excel ${shown(c.excel)}`),
   ].join("\n");
 }
@@ -102,7 +103,7 @@ export async function scheduleImport(ctx: Ctx, args: Args) {
   } catch (error) {
     if (!(error instanceof TableClashError)) throw new AgentError(error instanceof Error ? error.message : String(error));
     if (!keep) throw new AgentError(clashText(error.clashes));
-    resolutions = error.clashes.map((c) => ({ tag: c.tag, field: c.field, choice: keep === "mine" ? ("keep-mine" as const) : ("take-excel" as const) }));
+    resolutions = error.clashes.map((c) => ({ tag: c.tag, field: c.field, choice: keep !== "excel" ? ("keep-mine" as const) : ("take-excel" as const) }));
     plan = planTableImport({ shown: shownDoc, id, rows, copy, resolutions });
   }
   const message = `Imported from Excel. ${tableImportSummary(plan.report, spec.unit)}`;
@@ -144,8 +145,8 @@ export const SCHEDULE_EXCEL_COMMANDS: Command[] = [
   },
   {
     name: "schedule import",
-    usage: "plot schedule import <job> <schedule> --file cable.xlsx [--keep mine|excel] [--dry-run]",
-    summary: "Bring an Excel file (.xlsx, .csv or .tsv) back in, as the desk's Import does: rows match by the table's key, each white cell by Survey's rules against the last export or import. A cell changed in Plot and in Excel stops it, nothing written, until --keep mine or --keep excel. Gray cells stay Plot's and are counted. One undo step.",
+    usage: "plot schedule import <job> <schedule> --file cable.xlsx [--keep plot|excel] [--dry-run]",
+    summary: "Bring an Excel file (.xlsx, .csv or .tsv) back in, as the desk's Import does: rows match by the table's key, each white cell by Survey's rules against the last export or import. A cell changed in Plot and in Excel stops it, nothing written, until --keep plot or --keep excel. Gray cells stay Plot's and are counted. One undo step.",
     run: (ctx, args) => scheduleImport(ctx, args),
   },
   {

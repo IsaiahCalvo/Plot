@@ -151,6 +151,17 @@ export const WALL = {
   title: 8.04,
 } as const;
 
+/** Panel layout words in 11x17 points (tokens.json `pages.panelLayout`). */
+export const PANEL = {
+  /** Arial Bold 9.96 pt over a Panel Type's views (`title`). */
+  title: 9.96,
+  /** The parts key's words on Schneider's H03 (`partsKey`). */
+  partsKey: 8.04,
+} as const;
+
+/** The Enclosure Schedule's words (tokens.json `pages.schedules.enclosure`), 8.26 pt on SEC-G01. */
+export const ENCLOSURE_SCHEDULE_PT = 8.26;
+
 /** Floor plan marks in 11x17 points (tokens.json `pages.floorPlan`). */
 export const PLAN = {
   bubbleDiameter: 27.1,

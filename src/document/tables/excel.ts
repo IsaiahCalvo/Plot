@@ -25,7 +25,7 @@ export class TableClashError extends Error {
   readonly clashes: readonly TableClash[];
 
   constructor(clashes: readonly TableClash[]) {
-    super("Plot and Excel both changed this cell. Keep mine or take Excel.");
+    super("Plot and Excel both changed this cell. Pick which one to keep.");
     this.clashes = clashes;
   }
 }

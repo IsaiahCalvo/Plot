@@ -383,8 +383,8 @@ export function renderScheduleClashDialogHtml(prompt: ScheduleClashPrompt): stri
             <dt>Excel</dt><dd>${escapeAttr(clash.excel || "(blank)")}</dd>
           </dl>
           <div class="p-seg clash-choice">
-            <button type="button" class="p-seg-btn" data-clash-choice="keep-mine" data-clash-tag="${escapeAttr(clash.tag)}" data-clash-field="${clash.field}" aria-pressed="${choice === "keep-mine" ? "true" : "false"}">Keep mine</button>
-            <button type="button" class="p-seg-btn" data-clash-choice="take-excel" data-clash-tag="${escapeAttr(clash.tag)}" data-clash-field="${clash.field}" aria-pressed="${choice === "take-excel" ? "true" : "false"}">Take Excel</button>
+            <button type="button" class="p-seg-btn" data-clash-choice="keep-mine" data-clash-tag="${escapeAttr(clash.tag)}" data-clash-field="${clash.field}" aria-pressed="${choice === "keep-mine" ? "true" : "false"}">Keep Plot</button>
+            <button type="button" class="p-seg-btn" data-clash-choice="take-excel" data-clash-tag="${escapeAttr(clash.tag)}" data-clash-field="${clash.field}" aria-pressed="${choice === "take-excel" ? "true" : "false"}">Keep Excel</button>
           </div>
         </article>`;
     })
@@ -397,8 +397,8 @@ export function renderScheduleClashDialogHtml(prompt: ScheduleClashPrompt): stri
   const bulk =
     count > 1
       ? `<div class="p-seg clash-all" role="group" aria-label="For every cell">
-          <button type="button" class="p-seg-btn" data-clash-all="keep-mine" aria-pressed="${all("keep-mine")}">Keep all mine</button>
-          <button type="button" class="p-seg-btn" data-clash-all="take-excel" aria-pressed="${all("take-excel")}">Take all Excel</button>
+          <button type="button" class="p-seg-btn" data-clash-all="keep-mine" aria-pressed="${all("keep-mine")}">Keep Plot for all</button>
+          <button type="button" class="p-seg-btn" data-clash-all="take-excel" aria-pressed="${all("take-excel")}">Keep Excel for all</button>
         </div>`
       : "";
   const also = others > 0 ? `<p class="clash-also">Also applying ${others} other change${others === 1 ? "" : "s"} from Excel.</p>` : "";
