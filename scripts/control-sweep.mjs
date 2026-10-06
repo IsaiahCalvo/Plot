@@ -1,0 +1,131 @@
+// Control sweep: does every control in Plot do something?
+//
+//   npm run site:build            (once, or after a change)
+//   node scripts/control-sweep.mjs [--only <words>,<words>] [--out <dir>]
+//
+// Serves dist-site/ (the whole app with the Sample School, kept in the
+// browser), and for every surface (top bar, page tabs, dock, left panels,
+// right panel for each kind of thing you can select, menus, dialogs) presses
+// or changes each control on a fresh copy of the job. It records what moved:
+// the DOM, the screen, the desk's pixels, the saved job, or a download. A
+// control that moved nothing is a dead control. A style pick that changed the
+// saved job but not the desk is a control you cannot see work.
+// Writes last-run.json and last-run.md under docs/ui/control-sweep/.
+import { mkdirSync, writeFileSync } from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+import { chromium } from "playwright";
+import { fingerprint, installHelpers, listControls } from "./lib/control-sweep-kit.mjs";
+const t0 = Date.now();
+const secs = () => `${Math.round((Date.now() - t0) / 1000)}s`;
+import { runTry, triesFor } from "./lib/control-sweep-act.mjs";
+import { serveStatic } from "./lib/control-sweep-serve.mjs";
+import { SURFACES } from "./lib/control-sweep-surfaces.mjs";
+import { reportMarkdown, verdict } from "./lib/control-sweep-report.mjs";
+
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
+const arg = (name) => {
+  const at = process.argv.indexOf(name);
+  return at >= 0 ? process.argv[at + 1] : undefined;
+};
+const only = arg("--only")?.toLowerCase().split(",").map((s) => s.trim()).filter(Boolean);
+const outDir = path.resolve(arg("--out") ?? path.join(ROOT, "docs", "ui", "control-sweep"));
+mkdirSync(outDir, { recursive: true });
+
+const server = await serveStatic(path.join(ROOT, "dist-site"));
+const browser = await chromium.launch({ ignoreDefaultArgs: ["--disable-dev-shm-usage"] });
+const rows = [];
+try {
+  const context = await browser.newContext({ viewport: { width: 1440, height: 900 }, acceptDownloads: true });
+  await installHelpers(context);
+  const page = await context.newPage();
+  page.on("dialog", (dialog) => dialog.dismiss().catch(() => {}));
+  const fresh = async (surface) => {
+    for (let i = 0; ; i += 1) {
+      try {
+        await page.goto(`${server.url}/index.html?reset`);
+        break;
+      } catch (error) {
+        if (i >= 2) throw error;
+        await page.waitForTimeout(1000);
+      }
+    }
+    await page.waitForSelector(".app.has-project", { timeout: 60000 });
+    await page.waitForTimeout(1200);
+    await surface.setup?.(page);
+    await page.waitForTimeout(300);
+    if (surface.open) {
+      await surface.open(page);
+      await page.waitForTimeout(350);
+    }
+  };
+  // A menu or dialog's own controls: what is there once it opens, less what was there before.
+  const ownControls = async (surface) => {
+    const all = await listControls(page, surface.root);
+    if (!surface.open) return all;
+    await page.goto(`${server.url}/index.html?reset`);
+    await page.waitForSelector(".app.has-project", { timeout: 60000 });
+    await page.waitForTimeout(1200);
+    await surface.setup?.(page);
+    await page.waitForTimeout(300);
+    const base = new Set((await listControls(page, surface.root)).map((c) => c.key));
+    await fresh(surface);
+    return all.filter((c) => !base.has(c.key));
+  };
+  for (const surface of SURFACES) {
+    if (only && !only.some((word) => `${surface.name} ${surface.where}`.toLowerCase().includes(word))) continue;
+    console.log(`== ${surface.name} (${secs()})`);
+    try {
+      await fresh(surface);
+    } catch (error) {
+      rows.push({ surface: surface.name, where: surface.where, control: "(setup)", signals: [], note: `setup failed: ${String(error.message).split("\n")[0]}` });
+      console.log(`  setup failed: ${String(error.message).split("\n")[0]}`);
+      continue;
+    }
+    const controls = (await ownControls(surface)).filter((c) => !(surface.skip ?? []).some((s) => c.key.includes(s)));
+    const hooks = {
+      reset: () => fresh(surface),
+      restore: async (before) => {
+        // A changed job always starts over; a changed screen first gets Esc.
+        const now = await fingerprint(page, { shots: false });
+        if (now.doc === before.doc && now.dom === before.dom) return;
+        if (now.doc === before.doc) {
+          await page.keyboard.press("Escape").catch(() => {});
+          await page.keyboard.press("Escape").catch(() => {});
+          const back = await fingerprint(page, { shots: false });
+          if (back.dom === before.dom && back.doc === before.doc) return;
+        }
+        await fresh(surface);
+      },
+    };
+    // A long list (one Add per Typical, one row per Sheet) is one control many
+    // times over: try the first three of each family and count the rest.
+    const families = new Map();
+    for (const control of controls) {
+      const family = control.key.split("|").map((part) => part.split("=")[0]).join("|").replace(/#\d+$/, "");
+      const seen = families.get(family) ?? 0;
+      families.set(family, seen + 1);
+      if (seen >= 3) continue;
+      for (const attempt of triesFor(control)) {
+        let row;
+        try {
+          row = await runTry(page, surface, attempt, hooks);
+        } catch (error) {
+          row = { surface: surface.name, where: surface.where, control: attempt.control.text || attempt.control.key, key: attempt.control.key, kind: attempt.control.kind, action: attempt.action, signals: [], note: `could not finish: ${String(error.message).split("\n")[0].slice(0, 120)}` };
+          await hooks.reset().catch(() => {});
+        }
+        row.verdict = verdict(surface, row);
+        rows.push(row);
+        console.log(`  ${row.verdict.padEnd(6)} ${row.control} · ${row.action} · ${row.signals.join(",") || "-"} ${row.note} ${row.domPeek ?? ""}`);
+      }
+    }
+    writeFileSync(path.join(outDir, "last-run.json"), JSON.stringify(rows, null, 1));
+  }
+} finally {
+  await browser.close();
+  await server.close();
+}
+writeFileSync(path.join(outDir, "last-run.json"), JSON.stringify(rows, null, 1));
+writeFileSync(path.join(outDir, "last-run.md"), reportMarkdown(rows));
+const dead = rows.filter((r) => r.verdict !== "ok" && r.verdict !== "skip");
+console.log(`${rows.length} tries, ${dead.length} to look at. Report: ${path.join(outDir, "last-run.md")}`);
