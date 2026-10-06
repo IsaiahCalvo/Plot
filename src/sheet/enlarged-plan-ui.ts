@@ -47,6 +47,18 @@ export function passivePlanHtml(html: string): string {
   return html.replace(/\sdata-[a-z0-9-]+(="[^"]*")?/g, "").replace(/\stabindex="[^"]*"/g, "");
 }
 
+/**
+ * The live device layer as a still picture (the main view while an added view
+ * is live): the same marks and full tag bubbles as the plan, with every hook a
+ * desk lookup reads taken off. `data-tag-for` keeps the tag layout working.
+ */
+export function stillDeviceLayerHtml(html: string): string {
+  return html
+    .replace(/\sdata-device-layer\b/g, "")
+    .replace(/\sdata-block-id="[^"]*"/g, "")
+    .replace(/\sdata-device-id="/g, ' data-tag-for="');
+}
+
 function symbolOf(host: ViewHost, device: Device, turn: number): string {
   const drawn = drawnSymbol(host, device);
   if (!drawn) return "";
@@ -105,6 +117,8 @@ export function renderEnlargedPlansHtml(input: {
   liveId?: string | null;
   /** The plan's layers as a still picture (passivePlanHtml), the same for every view. */
   planHtml?: string;
+  /** The main view's Devices as the plan draws them (stillDeviceLayerHtml), while an added view is live. */
+  mainDevicesHtml?: string;
 }): string {
   const px = input.pxPerIn;
   const views = sheetViewports(input.sheet);
@@ -113,7 +127,11 @@ export function renderEnlargedPlansHtml(input: {
   const planHtml = input.planHtml ?? "";
   // With an added view live, the main view is the picture, so the edit shows there at once.
   const mainPicture = input.liveId
-    ? `<div class="viewport-picture" data-viewport-picture="main" aria-hidden="true" style="left:${main.frame.xIn * px}px;top:${main.frame.yIn * px}px;width:${main.frame.widthIn * px}px;height:${main.frame.heightIn * px}px">${viewBoxHtml(input.sheet, main, px, planHtml, size)}<div class="enlarged-plan-devices">${devicesHtml(input.host, input.sheet, main, px)}</div></div>`
+    ? `<div class="viewport-picture" data-viewport-picture="main" aria-hidden="true" style="left:${main.frame.xIn * px}px;top:${main.frame.yIn * px}px;width:${main.frame.widthIn * px}px;height:${main.frame.heightIn * px}px">${
+        input.mainDevicesHtml !== undefined
+          ? viewBoxHtml(input.sheet, main, px, planHtml + input.mainDevicesHtml, size)
+          : `${viewBoxHtml(input.sheet, main, px, planHtml, size)}<div class="enlarged-plan-devices">${devicesHtml(input.host, input.sheet, main, px)}</div>`
+      }</div>`
     : "";
   const added = views
     .slice(1)

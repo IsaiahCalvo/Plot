@@ -50,6 +50,7 @@ import {
   IDENTITY_VIEWPORT_CAM,
   clampViewportZoom,
   setViewportZoomBase,
+  viewportZoomBase,
   clientToViewportWorldInches,
   panViewport,
   viewportWorldTransform,
@@ -77,9 +78,10 @@ import {
 import { bindNotesFrame, notesHint, renderMarkerLayerHtml, renderNotesFrameHtml } from "./notes.ts";
 import { bindSheetTable, renderSheetTableHtml } from "./sheet-table-view.ts";
 import { bindSheetViews, paintSheetViewCrops, renderSheetViewsHtml } from "./sheet-view-ui.ts";
-import { passivePlanHtml, renderEnlargedPlansHtml } from "./enlarged-plan-ui.ts";
+import { passivePlanHtml, renderEnlargedPlansHtml, stillDeviceLayerHtml } from "./enlarged-plan-ui.ts";
 import { liveCamFor, liveExtraViewport, liveViewportId, noteLiveCam, setLiveViewport } from "./live-viewport.ts";
-import { viewportAt, viewportCamOf, type PlotViewport } from "../document/viewports.ts";
+import { viewportAt, viewportCamOf, viewportScaleLabel, type PlotViewport } from "../document/viewports.ts";
+import { sheetSeenBy } from "../document/print-enlarged.ts";
 import { paperInchesFromClient } from "./notes.ts";
 import { bindEnlargedPlans } from "./enlarged-plan-bind.ts";
 import { paintEnlargedPlans } from "./enlarged-plan-paint.ts";
@@ -291,6 +293,16 @@ function viewPlanHtml(document: PlotDocument, sheet: Sheet): string {
   );
 }
 
+/** The job with one Sheet swapped for another copy of it (a view's own layer states). */
+function documentWithSheet(document: PlotDocument, sheet: Sheet): PlotDocument {
+  return {
+    ...document,
+    sections: document.sections.map((section) =>
+      section.sheets.some((item) => item.id === sheet.id) ? { ...section, sheets: section.sheets.map((item) => (item.id === sheet.id ? sheet : item)) } : section,
+    ),
+  };
+}
+
 /** The blue edge round the added view he works in. */
 function liveViewEdgeHtml(vp: PlotViewport): string {
   const w = vp.frame.widthIn * PX_PER_IN;
@@ -411,11 +423,20 @@ export function renderPaperHtml(input: DeskRenderInput, sheet: Sheet, opts: { li
   // The plan's layers once more as a still picture for the added views, built
   // before the live layers so their pick state is the live plan's.
   const planPicture = (sheet.enlargedPlans?.length ?? 0) > 0 ? viewPlanHtml(input.document, sheet) : "";
+  // While an added view is live the main view is a still picture: its Devices drawn
+  // as the plan draws them, full tag bubbles, built before the live layer (its cache).
+  const mainDevices = liveVp
+    ? stillDeviceLayerHtml(renderDeviceLayerHtml({ document: input.document, sheetId: sheet.id, selectedDeviceId: input.selectedDeviceId ?? null, pxPerIn: PX_PER_IN, zoom }))
+    : undefined;
+  // The layers a view hides (AutoCAD's VP Freeze) stay hidden while he works in it.
+  const seen = liveVp ? sheetSeenBy(sheet, liveVp) : sheet;
+  const layerDoc = seen === sheet ? input.document : documentWithSheet(input.document, seen);
+  const underlayOff = seen !== sheet && Boolean(sheet.viewport.underlay) && isLayerHidden(seen.layerStates, sheet.viewport.underlay!.layerId);
   const pendingMarker = Boolean(input.pendingMarkerNoteId);
   return `
           <div class="paper" data-paper="true" style="width:${paperW}px;height:${paperH}px">
             ${paperSvg({ sheet: sheet, document: input.document, focus: input.focus })}
-            <div class="viewport-hit ${input.focus === "viewport" ? "is-live" : ""} ${isCalibrating(sheet.id) ? "is-calibrating" : ""} ${isPatchingSheet(sheet) ? "is-patching" : ""} ${isRiserSheet(sheet) ? "is-riser" : ""}" data-viewport="true"${liveVp ? ` data-live-viewport="${escapeAttr(liveVp.id)}"` : ""} style="left:${hitBox.x * PX_PER_IN}px;top:${hitBox.y * PX_PER_IN}px;width:${hitBox.w * PX_PER_IN}px;height:${hitBox.h * PX_PER_IN}px${liveVp ? `;--vp-k:${liveVp.k}` : ""}">
+            <div class="viewport-hit ${input.focus === "viewport" ? "is-live" : ""} ${isCalibrating(sheet.id) ? "is-calibrating" : ""} ${isPatchingSheet(sheet) ? "is-patching" : ""} ${isRiserSheet(sheet) ? "is-riser" : ""}${underlayOff ? " is-underlay-off" : ""}" data-viewport="true"${liveVp ? ` data-live-viewport="${escapeAttr(liveVp.id)}"` : ""} style="left:${hitBox.x * PX_PER_IN}px;top:${hitBox.y * PX_PER_IN}px;width:${hitBox.w * PX_PER_IN}px;height:${hitBox.h * PX_PER_IN}px${liveVp ? `;--vp-k:${liveVp.k}` : ""}">
               ${viewportEmptyHtml(input)}
               <div class="viewport-world" data-viewport-world style="transform:${viewportWorldTransform(cam)};--plan-zoom:${cam.zoom}${liveVp ? `;right:auto;bottom:auto;width:${view.w * PX_PER_IN}px;height:${view.h * PX_PER_IN}px` : ""}">
               ${isPatchingOnly(sheet) ? renderPatchingTableSvg({ document: input.document, sheet: sheet }) : ""}
@@ -425,50 +446,50 @@ export function renderPaperHtml(input: DeskRenderInput, sheet: Sheet, opts: { li
               ${isSetScheduleSheet(sheet) ? renderSetScheduleSheetSvg({ document: input.document, sheet: sheet }) : ""}
               <div class="underlay-host" data-underlay-host="true"></div>
               ${slot("cones", renderViewConeLayerHtml({
-                document: input.document,
-                sheet: sheet,
+                document: layerDoc,
+                sheet: seen,
                 pxPerIn: PX_PER_IN,
                 zoom,
               }))}
               ${slot("coverage", renderRangeLayerHtml({
-                document: input.document,
-                sheet: sheet,
+                document: layerDoc,
+                sheet: seen,
                 pxPerIn: PX_PER_IN,
                 zoom,
               }))}
               ${slot("pathways", renderPathwayLayerHtml({
-                document: input.document,
-                sheet: sheet,
+                document: layerDoc,
+                sheet: seen,
                 pxPerIn: PX_PER_IN,
                 zoom,
               }))}
               ${slot("devices", renderDeviceLayerHtml({
-                document: input.document,
-                sheetId: sheet.id,
+                document: layerDoc,
+                sheetId: seen.id,
                 selectedDeviceId: input.selectedDeviceId ?? null,
                 pxPerIn: PX_PER_IN,
                 zoom,
               }))}
               ${slot("shapes", renderShapeLayerHtml({
-                sheet: sheet,
+                sheet: seen,
                 selection: input.document.selection,
                 devices: input.document.devices,
                 pxPerIn: PX_PER_IN,
                 zoom,
               }))}
               ${slot("text", renderTextLayerHtml({
-                sheet: sheet,
+                sheet: seen,
                 selection: input.document.selection,
                 pxPerIn: PX_PER_IN,
               }))}
               ${slot("markers", renderMarkerLayerHtml({
-                sheet: sheet,
+                sheet: seen,
                 selection: input.document.selection,
                 pxPerIn: PX_PER_IN,
               }))}
               ${slot("resize", renderResizeHandlesHtml({
-                document: input.document,
-                sheet: sheet,
+                document: layerDoc,
+                sheet: seen,
                 pxPerIn: PX_PER_IN,
                 zoom,
               }))}
@@ -502,7 +523,7 @@ export function renderPaperHtml(input: DeskRenderInput, sheet: Sheet, opts: { li
                 : ""
             }
             ${renderSheetViewsHtml({ sheet: sheet, pxPerIn: PX_PER_IN, liveViewId: input.liveViewId })}
-            ${renderEnlargedPlansHtml({ host: input.document, sheet: sheet, pxPerIn: PX_PER_IN, liveId: liveVp?.id ?? null, planHtml: planPicture })}
+            ${renderEnlargedPlansHtml({ host: input.document, sheet: sheet, pxPerIn: PX_PER_IN, liveId: liveVp?.id ?? null, planHtml: planPicture, mainDevicesHtml: mainDevices })}
             ${editing ? titleBlockDimHtml(paper.widthIn, paper.heightIn) : ""}
             <div class="title-strip ${input.focus === "titleBlock" ? "is-editing" : ""}" data-title-block="true">
               ${titleStripHtml({ sheet: sheet, document: input.document })}
@@ -913,7 +934,8 @@ export function bindDesk(input: {
   const publish = (): void => {
     noteCenter();
     cameraStore.set({
-      zoom: input.focus === "viewport" ? vpCam.zoom : camera.zoom,
+      // An added view reads 100% at its printed framing, not its k (docs/ui/viewports/DESIGN.md, Polish).
+      zoom: input.focus === "viewport" ? vpCam.zoom / viewportZoomBase() : camera.zoom,
       scrollLeft: desk.scrollLeft,
       scrollTop: desk.scrollTop,
       fitted: camera.fitted === true,
@@ -1212,6 +1234,10 @@ export function bindDesk(input: {
     ready: () => started,
     placePaper,
     setZoom(zoom, about) {
+      if (input.focus === "viewport") {
+        zoomPlanAbout(zoom * viewportZoomBase(), about);
+        return;
+      }
       zoomAbout(zoom, about);
     },
     zoomToClientBox,
@@ -1245,7 +1271,13 @@ export function bindDesk(input: {
       }
       // Ctrl+1 zooms about the pointer when it is over the plan, as Ctrl+wheel
       // does, so what he points at stays put (critique 3, finding 11).
-      zoomAbout(choice === "actual" ? 1 : choice, pointerOnDesk ?? undefined);
+      const chosen = choice === "actual" ? 1 : choice;
+      if (input.focus === "viewport") {
+        // 100% in an added view is its printed framing.
+        zoomPlanAbout(chosen * viewportZoomBase(), pointerOnDesk ?? undefined);
+        return;
+      }
+      zoomAbout(chosen, pointerOnDesk ?? undefined);
     },
     refit() {
       // The desk is measured and fitted on the first frame it has a size. A
@@ -1517,7 +1549,10 @@ export function bindDesk(input: {
 
   // The scale button names the Sheet's Drawing Scale. No cursor readout:
   // Isaiah does not want the pointer's position shown (2026-10-02).
-  statusFacts.set({ ...statusFacts.get(), scaleLabel: drawingScaleForSheet(sheet, input.document?.printPaper === "ansiB" ? "half" : "arch-d") ?? "None" });
+  // Inside an added view it names that view's scale.
+  const scaleView = input.focus === "viewport" ? liveExtraViewport(sheet) : null;
+  const scalePaper = input.document?.printPaper === "ansiB" ? "half" : "arch-d";
+  statusFacts.set({ ...statusFacts.get(), scaleLabel: scaleView ? viewportScaleLabel(scaleView, scalePaper) : drawingScaleForSheet(sheet, scalePaper) ?? "None" });
 
   /** A finger that has already lifted cannot be captured; the pan still runs. */
   const capturePan = (pointerId: number): void => {
