@@ -1,7 +1,7 @@
 import { abbreviationsFor, cablesInSet, coverFacts, drawingList, labeling, legendSymbolRows, typicalIndex, type DrawingList, type FrontHost } from "./front-data.ts";
 import { FRONT_PAD_IN, type FrontItem } from "./front-layout-kit.ts";
 import { coverItems } from "./front-layout-cover.ts";
-import { drawingListItems, listTableWidth, planList } from "./front-layout-list.ts";
+import { drawingListItems, leftOverWords, listTableWidth, planList } from "./front-layout-list.ts";
 import { legendItems, type LegendInput } from "./front-layout-legend.ts";
 import { frontOf } from "./front-matter.ts";
 import { frontSheetOf, isFrontSheet, listSheetsOf } from "./front-sheets.ts";
@@ -76,14 +76,17 @@ function moved(item: FrontItem, d: number): FrontItem {
  * its Revision Log fits. The panel offers another Drawing List Sheet and the
  * Issue warns while anything is left over.
  */
-export function listOverflow(host: FrontHost): { readonly sheets: number; readonly log: boolean } {
+export function listOverflow(host: FrontHost): { readonly sheets: number; readonly attached: number; readonly log: boolean; readonly words: string } {
   const combined = frontOf(host).combineLegendAndList;
   const pages = combined ? [] : listSheetsOf(host.sections);
   const first = combined ? frontSheetOf(host.sections, "legend") : pages[0];
-  if (!first) return { sheets: 0, log: true };
+  if (!first) return { sheets: 0, attached: 0, log: true, words: "" };
   const box = viewportBoxInches(first);
   const list = drawingList(host);
   const w = box.w - 0.8;
   const plan = planList(list, combined ? combinedListWidth(list, w) : w, box.h - 0.8, Math.max(1, pages.length));
-  return { sheets: plan.unplaced, log: plan.logPlaced };
+  // Attached rows run last; they are not Sheets, so they are counted apart.
+  const left = list.rows.slice(list.rows.length - plan.unplaced);
+  const attached = left.filter((row) => row.attached).length;
+  return { sheets: left.length - attached, attached, log: plan.logPlaced, words: leftOverWords(left, " and ") };
 }

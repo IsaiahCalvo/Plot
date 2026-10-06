@@ -226,6 +226,17 @@ function rfiRows(list: DrawingList): string[][] {
   return [...typed, ...Array.from({ length: rfiRowCount(list) - typed.length }, () => ["", "", ""])];
 }
 
+/** The rows left off, Sheets and Attached documents counted apart: an Attached row is not a Sheet. */
+export function leftOverWords(rows: DrawingList["rows"], joiner = ", "): string {
+  const attached = rows.filter((row) => row.attached).length;
+  const sheets = rows.length - attached;
+  const parts = [
+    ...(sheets > 0 ? [`${sheets} more Sheet${sheets === 1 ? "" : "s"}`] : []),
+    ...(attached > 0 ? [`${attached} attached document${attached === 1 ? "" : "s"}`] : []),
+  ];
+  return parts.join(joiner);
+}
+
 /** One page of the list inside a box `w` by `h` at `x0`; `page` counts the Drawing List Sheets from 0. */
 export function drawingListItems(given: DrawingList, x0: number, w: number, h: number, page = 0, pages = 1, combined = false): FrontItem[] {
   const plan = planList(given, w, h, pages);
@@ -245,7 +256,7 @@ export function drawingListItems(given: DrawingList, x0: number, w: number, h: n
   if (mine.log) logItems(out, list, { x: x0 + mine.log.x, y: mine.log.y }, Math.min(Math.max(listTableWidth(list), 10), w - mine.log.x));
   const last = page === pages - 1;
   if (last && (plan.unplaced > 0 || !plan.logPlaced)) {
-    const what = plan.unplaced > 0 ? `${plan.unplaced} more Sheet${plan.unplaced === 1 ? "" : "s"} and the Revision Log do not fit.` : "The Revision Log does not fit.";
+    const what = plan.unplaced > 0 ? `${leftOverWords(list.rows.slice(list.rows.length - plan.unplaced))} and the Revision Log do not fit.` : "The Revision Log does not fit.";
     const fix = combined ? "Give the Drawing List its own Sheet." : "Add a Drawing List Sheet for the rest.";
     out.push({ kind: "hint", x: x0, y: h - 0.15, text: `${what} ${fix}`, sizePt: 18 });
   }

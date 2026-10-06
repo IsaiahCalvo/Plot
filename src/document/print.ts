@@ -384,7 +384,7 @@ function notesWords(document: PrintDocument): (text: string) => string {
 /**
  * What a page Plot draws puts inside its frame, from the job or, for a locked
  * page, from the copy it was locked to (recipes/page-state.ts). True when it
- * drew; false for a plan, the cover, Legend or Drawing List.
+ * drew; false for a plan or his own Sheet.
  */
 function drawMadeContent(page: PdfPageBuilder, document: PrintDocument, sheet: Sheet): boolean {
   const { host, sheet: drawn } = drawSource(document, sheet);
@@ -392,6 +392,8 @@ function drawMadeContent(page: PdfPageBuilder, document: PrintDocument, sheet: S
   else if (isDetailSheet(drawn)) drawDetailSheet(page, host, drawn);
   else if (isRiserSheet(drawn)) drawRiserSheet(page, { ...host, typicals: host.typicals ?? [], cableTypes: host.cableTypes ?? [] }, drawn);
   else if (isSetScheduleSheet(drawn)) drawSetScheduleSheet(page, { ...host, typicals: host.typicals ?? [], cableTypes: host.cableTypes ?? [] } as unknown as SetScheduleHost, drawn);
+  // The cover, Legend and Drawing List lock too (slice 13 leftovers): a locked one draws from its copy.
+  else if (isFrontSheet(drawn)) drawFrontSheet(page, host as unknown as FrontHost, drawn);
   else return false;
   return true;
 }
@@ -420,7 +422,7 @@ function renderSheetPage(document: PrintDocument, sheet: Sheet, pdfSource: PdfUn
   } else if (isFrontSheet(sheet)) {
     // The cover, Legend and Drawing List draw themselves from the job; the
     // cover's numbered Notes print over the empty bottom of its frame.
-    drawFrontSheet(page, document as unknown as FrontHost, sheet);
+    drawMadeContent(page, document, sheet);
     drawShapes(page, sheet);
     drawViewportEdge(page, sheet);
     drawNotesFrame(page, sheet, false, notesWords(document));

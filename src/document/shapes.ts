@@ -1,7 +1,7 @@
 import { parseTextBackground, type TextBackground } from "./text-background.ts";
 import { parseFillStyle, type FillStyle } from "./fill-style.ts";
 import { cloudOutline } from "./cloud.ts";
-import { fitTextGeom } from "./print-text.ts";
+import { fitTextGeom, SHAPE_TEXT_LINE_IN, SHAPE_TEXT_PAD_X_IN, SHAPE_TEXT_PAD_Y_IN, SHAPE_TEXT_PT } from "./print-text.ts";
 import { dimensionOutline, dimensionSegments, mapDimension, parseDimensionGeom, type DimensionGeom } from "./dimension.ts";
 import { distanceToPolyline, flattenCubics, parseCubics, type Cubic } from "./ink.ts";
 import { LAYER_SHAPES } from "./layers.ts";
@@ -157,10 +157,17 @@ export type TextGeom = {
   readonly face?: TextFace;
   /** With `face`: the words turned this many degrees clockwise about their first letter's baseline (a label up a wire). */
   readonly rotDeg?: number;
+  /** With `face`: the page's own typeface (a detail page's Calibri). Absent: the app's print face (Arial's twin). */
+  readonly family?: TextFamily;
+  /** With `face`: the words lean, as the page set them. */
+  readonly italic?: true;
 };
 
 export type TextFace = "regular" | "bold" | "narrow";
 const TEXT_FACES: readonly TextFace[] = ["regular", "bold", "narrow"];
+/** The typefaces a page Plot draws sets words in (paper-fonts: Carlito, Liberation Sans, DejaVu Sans). */
+export type TextFamily = "calibri" | "arial" | "verdana";
+const TEXT_FAMILIES: readonly TextFamily[] = ["calibri", "arial", "verdana"];
 
 export type CalloutGeom = {
   readonly kind: "callout";
@@ -191,7 +198,22 @@ export type ShapeGeom =
   | ZoneGeom
   | DividerGeom
   | MatchLineGeom
-  | SymbolGeom;
+  | SymbolGeom
+  | ImageGeom;
+
+/**
+ * A picture lifted off a page Plot drew (Detach): a detail page's photo of a
+ * typical, kept with its own bytes so it moves and prints as one box.
+ */
+export type ImageGeom = {
+  readonly kind: "image";
+  readonly a: Point;
+  readonly b: Point;
+  readonly mimeType: "image/jpeg" | "image/png";
+  readonly bytesBase64: string;
+  readonly widthPx: number;
+  readonly heightPx: number;
+};
 
 export type Shape = {
   readonly id: string;
@@ -309,6 +331,7 @@ export function geomPoints(geom: ShapeGeom): Point[] {
     case "polyline":
       return [...geom.points];
     case "rectangle":
+    case "image":
       return rectCorners(geom.a, geom.b);
     case "circle":
       return [
@@ -328,7 +351,7 @@ export function geomPoints(geom: ShapeGeom): Point[] {
     case "cloud":
       return cloudOutline(geom.a, geom.b, geom.points);
     case "text":
-      return rectCorners(geom.origin, { xIn: geom.origin.xIn + geom.widthIn, yIn: geom.origin.yIn + geom.heightIn });
+      return textCorners(geom);
     case "dimension":
       return dimensionOutline(geom);
     case "wall":
@@ -381,7 +404,7 @@ export function geomSegments(geom: ShapeGeom): [Point, Point][] {
     }
     return segs;
   }
-  if (geom.kind === "rectangle") {
+  if (geom.kind === "rectangle" || geom.kind === "image") {
     const corners = rectCorners(geom.a, geom.b);
     return [
       [corners[0]!, corners[1]!],
@@ -406,7 +429,7 @@ export function geomSegments(geom: ShapeGeom): [Point, Point][] {
     return segs;
   }
   if (geom.kind === "text" || geom.kind === "callout") {
-    const corners = rectCorners(geom.origin, { xIn: geom.origin.xIn + geom.widthIn, yIn: geom.origin.yIn + geom.heightIn });
+    const corners = geom.kind === "text" ? textCorners(geom) : rectCorners(geom.origin, { xIn: geom.origin.xIn + geom.widthIn, yIn: geom.origin.yIn + geom.heightIn });
     const segs: [Point, Point][] = [
       [corners[0]!, corners[1]!],
       [corners[1]!, corners[2]!],
@@ -445,6 +468,29 @@ export function calloutKnee(geom: CalloutGeom): Point | null {
   const inside = knee.xIn > geom.origin.xIn - KNEE_CLEAR_IN && knee.xIn < geom.origin.xIn + geom.widthIn + KNEE_CLEAR_IN && knee.yIn > geom.origin.yIn - KNEE_CLEAR_IN && knee.yIn < geom.origin.yIn + geom.heightIn + KNEE_CLEAR_IN;
   if (inside || Math.hypot(knee.xIn - geom.tip.xIn, knee.yIn - geom.tip.yIn) < KNEE_CLEAR_IN) return null;
   return knee;
+}
+
+/**
+ * A Text box's four corners as it shows: words lifted off a page and turned up
+ * a wire (Detach) turn about their first letter's baseline, clockwise, as the
+ * desk and the PDF set them (draw-ui.ts liftedTurn, print-shapes.ts).
+ */
+export function textCorners(geom: TextGeom): [Point, Point, Point, Point] {
+  const corners = rectCorners(geom.origin, { xIn: geom.origin.xIn + geom.widthIn, yIn: geom.origin.yIn + geom.heightIn });
+  if (!geom.face || !geom.rotDeg) return corners;
+  const sizePt = geom.sizePt ?? SHAPE_TEXT_PT;
+  const lineIn = (SHAPE_TEXT_LINE_IN * sizePt) / SHAPE_TEXT_PT;
+  const sizeIn = sizePt / 72;
+  const pivot = { xIn: geom.origin.xIn + SHAPE_TEXT_PAD_X_IN, yIn: geom.origin.yIn + SHAPE_TEXT_PAD_Y_IN + (lineIn - sizeIn) / 2 + sizeIn * 0.8 };
+  const r = (geom.rotDeg * Math.PI) / 180;
+  const cos = Math.cos(r);
+  const sin = Math.sin(r);
+  const turn = (p: Point): Point => {
+    const dx = p.xIn - pivot.xIn;
+    const dy = p.yIn - pivot.yIn;
+    return { xIn: pivot.xIn + dx * cos - dy * sin, yIn: pivot.yIn + dx * sin + dy * cos };
+  };
+  return [turn(corners[0]), turn(corners[1]), turn(corners[2]), turn(corners[3])];
 }
 
 export function rectCorners(a: Point, b: Point): [Point, Point, Point, Point] {
@@ -488,7 +534,7 @@ export function isClosedGeom(geom: ShapeGeom): boolean {
   if (geom.kind === "polyline") {
     return geom.closed;
   }
-  return geom.kind === "rectangle" || geom.kind === "circle" || geom.kind === "cloud" || geom.kind === "text" || geom.kind === "callout" || geom.kind === "zone" || geom.kind === "symbol";
+  return geom.kind === "rectangle" || geom.kind === "image" || geom.kind === "circle" || geom.kind === "cloud" || geom.kind === "text" || geom.kind === "callout" || geom.kind === "zone" || geom.kind === "symbol";
 }
 
 /**
@@ -507,6 +553,9 @@ export function geomContainsPoint(geom: ShapeGeom, point: Point): boolean {
   }
   if (geom.kind === "symbol") {
     return symbolContainsPoint(geom, point);
+  }
+  if (geom.kind === "text" && geom.face && geom.rotDeg) {
+    return pointInsidePolygon(point, textCorners(geom));
   }
   if (!isClosedGeom(geom)) {
     return false;
@@ -620,7 +669,10 @@ export function distanceToShape(point: Point, shape: Shape): number {
   if (geom.kind === "curve") {
     return distanceToPolyline(point, flattenCubics(geom.cubics));
   }
-  if (geom.kind === "text" || geom.kind === "callout") {
+  if (geom.kind === "text" && geom.face && geom.rotDeg) {
+    // A label turned up a wire picks by its turned box, as it shows.
+    if (pointInsidePolygon(point, textCorners(geom))) return 0;
+  } else if (geom.kind === "text" || geom.kind === "callout") {
     const box = {
       xIn: geom.origin.xIn,
       yIn: geom.origin.yIn,
@@ -676,7 +728,7 @@ export function scaleShape(shape: Shape, ratio: number): Shape {
   if (geom.kind === "polyline") {
     return { ...shape, geom: { ...geom, points: geom.points.map((point) => scalePoint(point, origin)) } };
   }
-  if (geom.kind === "rectangle") {
+  if (geom.kind === "rectangle" || geom.kind === "image") {
     return { ...shape, geom: { ...geom, a: scalePoint(geom.a, origin), b: scalePoint(geom.b, origin) } };
   }
   if (geom.kind === "circle") {
@@ -785,7 +837,7 @@ function mapGeom(geom: ShapeGeom, map: (point: Point) => Point, scaleLength: (le
   if (geom.kind === "cloud" && geom.points && geom.points.length >= 3) {
     return cloudFromRing(geom.points.map(map));
   }
-  if (geom.kind === "rectangle" || geom.kind === "cloud") {
+  if (geom.kind === "rectangle" || geom.kind === "cloud" || geom.kind === "image") {
     return { ...geom, a: map(geom.a), b: map(geom.b) };
   }
   if (geom.kind === "circle" || geom.kind === "arc") {
@@ -953,7 +1005,7 @@ export function rotateShapeAbout(shape: Shape, deg: number, center?: Point): Sha
     xIn: about.xIn + (point.xIn - about.xIn) * cos - (point.yIn - about.yIn) * sin,
     yIn: about.yIn + (point.xIn - about.xIn) * sin + (point.yIn - about.yIn) * cos,
   });
-  if (shape.geom.kind === "text" || shape.geom.kind === "callout") {
+  if (shape.geom.kind === "text" || shape.geom.kind === "callout" || shape.geom.kind === "image") {
     return shape;
   }
   if (shape.geom.kind === "rectangle") {
@@ -1219,6 +1271,13 @@ function parseGeom(value: unknown): ShapeGeom {
   if (value.kind === "rectangle") {
     return { kind: "rectangle", a: requirePoint(value.a, "Rectangle corner"), b: requirePoint(value.b, "Rectangle corner") };
   }
+  if (value.kind === "image") {
+    const mimeType = value.mimeType === "image/png" ? ("image/png" as const) : value.mimeType === "image/jpeg" ? ("image/jpeg" as const) : null;
+    const widthPx = Number(value.widthPx);
+    const heightPx = Number(value.heightPx);
+    if (!mimeType || typeof value.bytesBase64 !== "string" || !value.bytesBase64 || !(widthPx > 0) || !(heightPx > 0)) throw new Error("A picture is damaged.");
+    return { kind: "image", a: requirePoint(value.a, "Picture corner"), b: requirePoint(value.b, "Picture corner"), mimeType, bytesBase64: value.bytesBase64, widthPx, heightPx };
+  }
   if (value.kind === "circle") {
     const construction = value.construction;
     if (construction !== "radius" && construction !== "diameter" && construction !== "2point" && construction !== "3point") {
@@ -1303,7 +1362,9 @@ function parseGeom(value: unknown): ShapeGeom {
     const sizePt = typeof value.sizePt === "number" && Number.isFinite(value.sizePt) && value.sizePt >= 3 && value.sizePt <= 36 ? { sizePt: value.sizePt } : {};
     const face = TEXT_FACES.includes(value.face as TextFace) ? { face: value.face as TextFace } : {};
     const rot = face.face && typeof value.rotDeg === "number" && Number.isFinite(value.rotDeg) && value.rotDeg !== 0 ? { rotDeg: value.rotDeg } : {};
-    return fitTextGeom<TextGeom>({ kind: "text", origin, widthIn, heightIn, text, ...keep, ...sizePt, ...face, ...rot });
+    const family = face.face && TEXT_FAMILIES.includes(value.family as TextFamily) ? { family: value.family as TextFamily } : {};
+    const italic = face.face && value.italic === true ? { italic: true as const } : {};
+    return fitTextGeom<TextGeom>({ kind: "text", origin, widthIn, heightIn, text, ...keep, ...sizePt, ...face, ...rot, ...family, ...italic });
   }
   if (value.kind === "dimension") {
     return parseDimensionGeom(value);

@@ -475,6 +475,23 @@
   font-weight: 400;
 }
 
+/* The page's own typeface and lean, as it prints (print-lifted-text.ts). */
+.shape-text[data-family="calibri"] {
+  font-family: Calibri, Carlito, sans-serif;
+}
+
+.shape-text[data-family="arial"] {
+  font-family: Arial, "Liberation Sans", sans-serif;
+}
+
+.shape-text[data-family="verdana"] {
+  font-family: Verdana, "DejaVu Sans", sans-serif;
+}
+
+.shape-text[data-italic] {
+  font-style: italic;
+}
+
 .shape-text[data-face="narrow"] .shape-text-body {
   display: inline-block;
   transform: scaleX(0.82);

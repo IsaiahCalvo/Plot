@@ -16,6 +16,7 @@ export function markBounds(mark: PageMark): Bounds {
     case "line":
       return { x0: Math.min(mark.x1, mark.x2), y0: Math.min(mark.y1, mark.y2), x1: Math.max(mark.x1, mark.x2), y1: Math.max(mark.y1, mark.y2) };
     case "rect":
+    case "image":
       return { x0: mark.x, y0: mark.y, x1: mark.x + mark.w, y1: mark.y + mark.h };
     case "poly": {
       const xs = mark.pts.map((p) => p.xIn);
@@ -77,4 +78,33 @@ export function groupMarks(marks: readonly PageMark[], view: { readonly w: numbe
     if (mark.k === "text") return { ...mark, item: `${col}:row${Math.round(mark.y * 40)}` };
     return { ...mark, item: `${col}:lines` };
   });
+}
+
+/**
+ * A table's cells as one item per row: boxes on the same line that touch
+ * (a Patching Schedule row, a Drawing List row) join, with the words in them.
+ * Boxes apart (two side by side tables) stay apart.
+ */
+export function groupRows(marks: readonly PageMark[]): PageMark[] {
+  const boxes = new Map<string, Bounds>();
+  marks.forEach((mark, index) => {
+    if (mark.k === "rect" && mark.item.endsWith(`:box${index}`)) boxes.set(mark.item, markBounds(mark));
+  });
+  const keys = [...boxes.keys()].sort((a, b) => boxes.get(a)!.x0 - boxes.get(b)!.x0);
+  const root = new Map<string, string>(keys.map((key) => [key, key]));
+  const find = (key: string): string => {
+    let at = key;
+    while (root.get(at) !== at) at = root.get(at)!;
+    return at;
+  };
+  const near = (a: number, b: number) => Math.abs(a - b) < 0.005;
+  for (let i = 0; i < keys.length; i += 1) {
+    const a = boxes.get(keys[i]!)!;
+    for (let j = i + 1; j < keys.length; j += 1) {
+      const b = boxes.get(keys[j]!)!;
+      if (b.x0 > a.x1 + 0.01) break;
+      if (near(a.y0, b.y0) && near(a.y1, b.y1) && b.x0 <= a.x1 + 0.01) root.set(find(keys[j]!), find(keys[i]!));
+    }
+  }
+  return marks.map((mark) => (root.has(mark.item) ? { ...mark, item: find(mark.item) } : mark));
 }

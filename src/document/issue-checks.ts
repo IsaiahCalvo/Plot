@@ -26,7 +26,7 @@ export type SetWarning =
   | { readonly kind: "unplaced"; readonly tags: readonly string[] }
   | { readonly kind: "noScale"; readonly sheetId: string; readonly number: string }
   | { readonly kind: "noSystems"; readonly sheetId: string; readonly numbers: readonly string[] }
-  | { readonly kind: "listShort"; readonly sheets: number }
+  | { readonly kind: "listShort"; readonly sheets: number; readonly attached?: number; readonly words?: string }
   /** Devices on one spot: the plan draws them side by side, so a quiet note, not a stop. */
   | { readonly kind: "sameSpot"; readonly sheetId: string; readonly number: string; readonly tags: readonly string[] }
   /** A match line runs through the Notes list, so it prints over the words. */
@@ -106,7 +106,7 @@ export function setWarnings(host: Host): SetWarning[] {
   }
   if (host.stencil) {
     const over = listOverflow(host as FrontHost);
-    if (over.sheets > 0 || !over.log) out.push({ kind: "listShort", sheets: over.sheets });
+    if (over.sheets > 0 || over.attached > 0 || !over.log) out.push({ kind: "listShort", sheets: over.sheets, attached: over.attached, words: over.words });
   }
   if (host.stencil && host.typicals && host.cableTypes) {
     for (const finding of systemChecks(host as unknown as SystemHost)) out.push({ kind: "system", finding });
@@ -133,6 +133,7 @@ export function setWarningText(warning: SetWarning): string {
     case "noSystems":
       return `Systems Description is blank on ${warning.numbers.length === 1 ? warning.numbers[0] : listed(warning.numbers)}.`;
     case "listShort":
+      if (warning.words) return `The Drawing List has no room for ${warning.words.replace(/ more /g, " ")}. Add a Drawing List Sheet.`;
       return warning.sheets > 0 ? `The Drawing List has no room for ${warning.sheets} Sheet${warning.sheets === 1 ? "" : "s"}. Add a Drawing List Sheet.` : "The Drawing List has no room for its Revision Log. Add a Drawing List Sheet.";
     case "matchOverNotes":
       return `A match line on ${warning.number} runs through the Notes list. Move the line or the list so the notes read.`;
