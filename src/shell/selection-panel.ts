@@ -16,6 +16,7 @@ import { canCloud, drawsCloud } from "../document/cloud-border.ts";
 import { deskFocus, saveState, selection } from "./contracts.ts";
 import { ownSiteSelectAction, titleBlockPanelEdit, titleBlockPanelHtml } from "./title-block-panel.ts";
 import { addFrontHtml, frontClickAction, frontFieldAction, frontPanelHtml, frontSelectAction } from "./front-panel.ts";
+import { rfiFieldAction } from "./front-rfi-panel.ts";
 import { revisionFieldEdit } from "./revisions-panel.ts";
 import { readFieldLength } from "../document/field-math.ts";
 import { sheetScale } from "../document/wall-scene.ts";
@@ -849,7 +850,8 @@ function areaAction(field: HTMLTextAreaElement): Edit | null {
   if (field.dataset.ppEdit === "device-description") {
     return { action: { type: "editScheduleField", deviceId, field: "description", value }, done: "Description saved" };
   }
-  return null;
+  // A Pending RFI's words grow as you type (UI audit 6); the row reads all three fields.
+  return rfiFieldAction(field) ?? null;
 }
 
 /** Reads one field into one action, or returns why it was refused. `null` means nothing changed. */
@@ -1123,4 +1125,4 @@ export function renderSelectionSectionHtml(input: { document: PlotDocument; shee
 }
 
 /** The grid's building blocks, for the Wall, Opening and Zone rows in src/sheet/wall-panel.ts. */
-export const ppKit = { esc, num, section, row, sizeRows, stat, input, selectBox, layerValue, deleteRow, weightOptions, canEdit };
+export const ppKit = { esc, num, section, row, sizeRows, stat, input, area, selectBox, layerValue, deleteRow, weightOptions, canEdit };

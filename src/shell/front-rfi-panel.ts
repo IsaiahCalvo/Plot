@@ -15,11 +15,12 @@ function rfiFields(index: number, rfi: { gc: string; se: string; description: st
   const data = `data-rfi-index="${index}"${isNew ? " data-rfi-new" : ""}`;
   const gc = ppKit.input({ edit: "front-rfi-gc", value: rfi.gc, label: isNew ? "New RFI: the GC's number" : `RFI ${index + 1}: the GC's number`, placeholder: "GC no.", data });
   const se = ppKit.input({ edit: "front-rfi-se", value: rfi.se, label: isNew ? "New RFI: your number" : `RFI ${index + 1}: your number`, placeholder: "SE no.", data });
-  const words = ppKit.input({ edit: "front-rfi-description", value: rfi.description, label: isNew ? "New RFI: what it asks. Enter adds it" : `RFI ${index + 1}: what it asks`, placeholder: isNew ? "What it asks" : "", data });
+  // The words grow a line at a time as you type (UI audit 6): a one-line field showed only a long RFI's tail.
+  const words = ppKit.area({ edit: "front-rfi-description", value: rfi.description, label: isNew ? "New RFI: what it asks. Enter adds it" : `RFI ${index + 1}: what it asks`, placeholder: isNew ? "What it asks" : "", data });
   const off = ppKit.canEdit() ? "" : "disabled";
   const remove = isNew ? "" : `<button type="button" class="icon-btn fp-move" data-front-rfi-remove="${index}" aria-label="Remove RFI ${index + 1}" title="Remove this RFI" ${off}>${icon("x", 14)}</button>`;
   const label = isNew ? "New RFI" : `RFI ${index + 1}`;
-  return `<div class="fp-rfi" data-front-rfi="${index}">${ppKit.row(label, `<div class="pp-pair">${gc}${se}</div>`)}${ppKit.row("", `<div class="fp-rfi-words">${words}${remove}</div>`)}</div>`;
+  return `<div class="fp-rfi" data-front-rfi="${index}">${ppKit.row(label, `<div class="pp-pair">${gc}${se}</div>`)}<div class="pp-row fp-rfi-wide" data-tall><div class="pp-val"><div class="fp-rfi-words">${words}${remove}</div></div></div></div>`;
 }
 
 /** The section's rows. */
@@ -42,12 +43,13 @@ export function rfiClickAction(target: Element): Edit | null {
 }
 
 /** A typed RFI field: the row's three fields as one edit. A new row waits for its words. */
-export function rfiFieldAction(field: HTMLInputElement): Edit | null | undefined {
+export function rfiFieldAction(field: HTMLInputElement | HTMLTextAreaElement): Edit | null | undefined {
   const name = field.dataset.ppEdit ?? "";
   if (!name.startsWith("front-rfi-")) return undefined;
   const index = Number(field.dataset.rfiIndex);
   const box = field.closest("[data-front-rfi]");
-  const value = (part: string): string => box?.querySelector<HTMLInputElement>(`[data-pp-edit="front-rfi-${part}"]`)?.value.trim() ?? "";
+  // The printed log keeps an RFI on one line, so a typed line break reads as a space.
+  const value = (part: string): string => box?.querySelector<HTMLInputElement | HTMLTextAreaElement>(`[data-pp-edit="front-rfi-${part}"]`)?.value.replace(/\s+/g, " ").trim() ?? "";
   const rfi = { gc: value("gc"), se: value("se"), description: value("description") };
   const isNew = field.hasAttribute("data-rfi-new");
   // A new row adds once its words are typed, so tabbing from GC to SE does not add half an RFI.

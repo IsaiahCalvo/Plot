@@ -5,6 +5,7 @@ import { SAVE_WORD, saveDotClass, saveState, type SaveState } from "./contracts.
 import { chromeState } from "./chrome-state.ts";
 import { icon } from "./icons.ts";
 import { keyText } from "./keymap.ts";
+import { splitButtonHtml } from "./split-button.ts";
 import { isGeneratedPage } from "../document/page-sources.ts";
 
 /**
@@ -80,6 +81,7 @@ export function renderSheetTabStripHtml(input: {
       <span class="tab-fade is-end" aria-hidden="true"></span>
       ${add}
       <button type="button" class="tab-all" data-sheets-menu aria-haspopup="menu" aria-label="${allWord}" data-tip="${allWord}" data-tip-key="${keyText("prev-sheet")}, ${keyText("next-sheet")}" data-tip-side="bottom">${icon("caret", 14)}</button>
+      ${splitButtonHtml()}
     </div>`;
 }
 
