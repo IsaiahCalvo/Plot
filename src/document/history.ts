@@ -347,6 +347,7 @@ const LABELS: Record<string, string | null> = {
   setUnderlayDisplay: "Change Underlay display",
   setUnderlayTrace: "Change Trace",
   setShapeFill: "Change Fill",
+  setShapeStyle: "Change Style",
   setTextBackground: "Change text background",
   calibrateDrawingScale: "Set Drawing Scale",
 
