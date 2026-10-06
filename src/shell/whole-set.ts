@@ -26,6 +26,7 @@ import {
   zoomAbout,
   type Arrange,
   type BoardCam,
+  type Cover,
   type PageRect,
   type SectionSpot,
   type WholeSetState,
@@ -164,6 +165,25 @@ function view(): { width: number; height: number } {
   return { width: boardBox.width, height: boardBox.height };
 }
 
+/** How far the page tabs and the dock float over the board's top and bottom: the fit keeps pages clear of both. */
+function cover(): Cover {
+  const tabs = document.querySelector<HTMLElement>("[data-sheet-tabs-host]")?.getBoundingClientRect();
+  const dock = document.querySelector<HTMLElement>("[data-dock-slot]")?.getBoundingClientRect();
+  const top = tabs && tabs.height > 0 ? Math.max(0, tabs.bottom - boardBox.top) : 0;
+  const bottom = dock && dock.height > 0 ? Math.max(0, boardBox.top + boardBox.height - dock.top) : 0;
+  return { top: Math.min(top, boardBox.height / 4), bottom: Math.min(bottom, boardBox.height / 4) };
+}
+
+/** The window's shape left for the grid once the tabs and the dock are kept clear. */
+function gridAspect(): number {
+  const c = cover();
+  return Math.max(1, boardBox.width - 96) / Math.max(1, boardBox.height - c.top - c.bottom - 48);
+}
+
+function fitAllCam(): BoardCam {
+  return camToFitAll(rects, view(), 48, cover());
+}
+
 function sheetWords(document: PlotDocument, sheetId: string): string {
   for (const section of document.sections) {
     const sheet = section.sheets.find((item) => item.id === sheetId);
@@ -205,7 +225,7 @@ function syncPages(document: PlotDocument): void {
   const key = `${state.arrange}|${inputs.map((p) => `${p.sheetId}:${p.widthIn}x${p.heightIn}`).join(",")}`;
   if (key !== rectsKey) {
     rectsKey = key;
-    const grid = state.arrange === "grid" ? layoutGrid(inputs) : null;
+    const grid = state.arrange === "grid" ? layoutGrid(inputs, gridAspect()) : null;
     rects = grid ? grid.rects : layoutPages(inputs, state.arrange);
     sectionSpots = grid ? grid.sections : [];
   }
@@ -599,7 +619,7 @@ function doSync(force: boolean): void {
   } else {
     syncPages(doc);
   }
-  if (!cam) cam = state.arrange === "grid" && rects.length > 0 ? camToFitAll(rects, view()) : entryCam();
+  if (!cam) cam = state.arrange === "grid" && rects.length > 0 ? fitAllCam() : entryCam();
   document.documentElement.classList.add("has-whole-set");
   placeWorld();
   paintPages(doc, force || entering);
@@ -717,7 +737,7 @@ export function stepWholeSetPage(direction: 1 | -1): void {
 
 function fitAll(): void {
   if (!shown) return;
-  cam = camToFitAll(rects, view());
+  cam = fitAllCam();
   settle();
 }
 
