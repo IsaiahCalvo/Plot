@@ -123,6 +123,24 @@ function rackSwitch(host: RiserHost, closet: Closet, heads: readonly HeadEnd[]):
   return { head, closet: { ...closet, contents: closet.contents.map((item, index) => (index === at ? item.replace(SWITCH_ENTRY, head.name) : item)) } };
 }
 
+/**
+ * The systems this job puts on the riser, whether shown or hidden now: a
+ * Device's system counts when the riser would draw it (a head-end, or a cabled
+ * run of its own). A system with none (an intercom that rides a reader door,
+ * no paging on the job) has nothing a riser box could show or hide (control
+ * sweep 2), so the riser's choices list only these.
+ */
+export function riserSystemsOnJob(host: RiserHost): RiserSystem[] {
+  const found = new Set<RiserSystem>();
+  for (const device of host.devices) {
+    const system = deviceSystem(host, device);
+    if (!system || found.has(system) || !deviceHome(host, device)) continue;
+    if (!isHeadEnd(host, device) && (device.cable?.kind === "none" || readerDoorOf(host, device))) continue;
+    found.add(system);
+  }
+  return [...found];
+}
+
 export function buildRiserModel(host: RiserHost): RiserModel {
   const plan = closetPlanOf(host);
   const hidden = new Set(plan.hiddenSystems);

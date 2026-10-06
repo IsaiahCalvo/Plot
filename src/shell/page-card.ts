@@ -5,6 +5,7 @@ import { pageSources, type PageGo, type PageLink } from "../document/page-source
 import { overridesOnSheet } from "../document/overrides-list.ts";
 import { panelAction, ppKit } from "./selection-panel.ts";
 import { icon } from "./icons.ts";
+import { riserSystemsOnJob } from "../document/riser/riser-model.ts";
 import { installLockCard, lockCardHtml } from "./page-lock-card.ts";
 import { createSlot, type Slot } from "./store.ts";
 import { printDraftNow } from "./print-draft-slot.ts";
@@ -41,7 +42,9 @@ function riserSettings(document: PlotDocument): string {
     ? ppKit.row("Main closet", ppKit.selectBox(`data-pc-main ${off}`, plan.closets.map((closet) => ({ value: closet.id, label: closetLabel(closet), on: closet.id === plan.mainId })), "Main closet. Backbone cables run here."))
     : "";
   const hidden = new Set<RiserSystem>(plan.hiddenSystems);
-  const boxes = RISER_SYSTEMS.map((system) => `<label class="p-check pc-check"><input type="checkbox" data-pc-system="${system}" ${hidden.has(system) ? "" : "checked"} ${off} /><span>${esc(RISER_SYSTEM_LABELS[system])}</span></label>`).join("");
+  // Only the systems this job has on its riser, and any he hid, so each box changes the page.
+  const onJob = new Set(riserSystemsOnJob(document));
+  const boxes = RISER_SYSTEMS.filter((system) => onJob.has(system) || hidden.has(system)).map((system) => `<label class="p-check pc-check"><input type="checkbox" data-pc-system="${system}" ${hidden.has(system) ? "" : "checked"} ${off} /><span>${esc(RISER_SYSTEM_LABELS[system])}</span></label>`).join("");
   const labels = `<p class="pp-note">Drag a label on the riser to move it. Plot keeps it there.</p>`;
   return `${main}<p class="pp-note">The riser shows these systems:</p><div class="pc-checks" role="group" aria-label="Systems the riser shows">${boxes}</div>${labels}`;
 }
