@@ -21,10 +21,14 @@ export type View = { width: number; height: number };
 
 /** One inch between pages. */
 export const PAGE_GAP = PX_PER_IN;
-/** Room above a page for its name. */
-export const LABEL_ROOM = 0.6 * PX_PER_IN;
-/** The grid is looked at zoomed far out: more room between rows, so a name still fits at 6%. */
-export const GRID_LABEL_ROOM = 2.4 * PX_PER_IN;
+/**
+ * Room above a page for its name. The name hugs its own page and the rest of
+ * the room keeps it clear of the page above (UI audit 6: with 0.6 in, at 15 %
+ * a name sat 3 px under the page above and read as that page's caption).
+ */
+export const LABEL_ROOM = 1.2 * PX_PER_IN;
+/** The grid is looked at zoomed far out: more room between rows, so a name still fits, clear of the row above, at 6%. */
+export const GRID_LABEL_ROOM = 4.8 * PX_PER_IN;
 
 export function layoutPages(pages: readonly SetPageInput[], arrange: Arrange): PageRect[] {
   const rects: PageRect[] = [];

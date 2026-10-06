@@ -5,7 +5,8 @@ import { wallFieldPlan } from "../document/wall-fields/columns.ts";
 import type { ClosetGear, GearItem } from "../document/wall-fields/gear.ts";
 import { addActions, byActions, closetBoxes, findBox, GearError, hideActions, modelActions, offsetActions, resetActions, type BoxRow } from "../document/wall-fields/gear-actions.ts";
 import { sizeText } from "../document/wall-fields/draw-wall.ts";
-import { ArgsError, arg, bool, flag, type Args } from "./args.ts";
+import { ArgsError, arg, bool, flag, num, type Args } from "./args.ts";
+import type { TypedModel } from "../document/wall-fields/gear-overrides.ts";
 import { findClosetRef, parsePair } from "./refs.ts";
 import { AgentError } from "./session.ts";
 import { read, write, type Command } from "./command-types.ts";
@@ -90,6 +91,19 @@ function byFlag(args: Args): boolean | null | undefined {
   throw new ArgsError(`--by is others, edc or plot, not "${by}"`);
 }
 
+/** --maker, --description, --size WxH and --units with a typed --model: a part number Plot does not know. */
+function typedFlags(args: Args, model: string | undefined): TypedModel | null {
+  const maker = flag(args, "maker");
+  const description = flag(args, "description");
+  const size = flag(args, "size");
+  const units = num(args, "units");
+  if (maker === undefined && description === undefined && size === undefined && units === undefined) return null;
+  if (model === undefined || /^plot$/i.test(model)) throw new ArgsError("Give --model with the part number you typed; --maker, --description, --size and --units describe it.");
+  const wh = size === undefined ? null : /^\s*([\d.]+)\s*x\s*([\d.]+)\s*$/i.exec(size);
+  if (size !== undefined && !wh) throw new ArgsError(`--size is width x height in inches, like 12x16, not "${size}"`);
+  return { partNumber: model, ...(maker !== undefined ? { maker } : {}), ...(description !== undefined ? { description } : {}), ...(wh ? { widthIn: Number(wh[1]), heightIn: Number(wh[2]) } : {}), ...(units !== undefined ? { units } : {}) };
+}
+
 export const GEAR_COMMANDS: Command[] = [
   {
     name: "gear list",
@@ -105,17 +119,18 @@ export const GEAR_COMMANDS: Command[] = [
   },
   {
     name: "gear set",
-    usage: 'plot gear set <job> <closet> <box> [--model UPS3000|SMT3000RM2U|"typed part"|plot] [--by others|edc|plot] [--offset 6,-2|plot]',
-    summary: "Change one box: swap its model (a catalog id or part number, or a part number Plot does not know, drawn at the size of Plot's pick), who furnishes it, or move it on the plywood (inches right, down). plot puts Plot's value back.",
+    usage: 'plot gear set <job> <closet> <box> [--model UPS3000|SMT3000RM2U|"typed part"|plot] [--maker Eaton] [--description "UPS 1500VA"] [--size 12x16 | --units 2] [--by others|edc|plot] [--offset 6,-2|plot]',
+    summary: "Change one box: swap its model (a catalog id or part number, or a part number Plot does not know, drawn as a plain labeled box: --maker and --description name it, --size is width x height in inches on the wall, --units its rack units; unset, the size of Plot's pick), who furnishes it, or move it on the plywood (inches right, down). plot puts Plot's value back.",
     run: (ctx, args) =>
       write(ctx, args, (document) => {
         const { gear, row } = boxArgs(document, args);
         const model = flag(args, "model");
         const by = byFlag(args);
         const offset = flag(args, "offset");
+        const typed = typedFlags(args, model);
         if (model === undefined && by === undefined && offset === undefined) throw new ArgsError("Say what to change: --model, --by or --offset");
         const actions = guard(() => [
-          ...(model !== undefined ? modelActions(gear, row, /^plot$/i.test(model) ? null : model, "cli") : []),
+          ...(model !== undefined ? modelActions(gear, row, typed ?? (/^plot$/i.test(model) ? null : model), "cli") : []),
           ...(by !== undefined ? byActions(gear, row, by, "cli") : []),
           ...(offset !== undefined ? offsetActions(gear, row, /^plot$/i.test(offset) ? null : (({ x, y }) => ({ dxIn: x, dyIn: y }))(parsePair(offset, "--offset")), "cli") : []),
         ]);

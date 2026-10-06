@@ -50,7 +50,33 @@ const closeIssue = async () => {
   await wait(300);
 };
 
+/**
+ * Phone width only must not break (AGENTS.md): make B01 a draft at desk width, narrow the
+ * window to the phone's, reload, and check there is no sideways scroll and the paper says Draft.
+ */
+async function phoneLook() {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto(`${base}/index.html?reset`);
+  await page.waitForSelector(".app.has-project", { timeout: 30000 });
+  await wait(1500);
+  await openSheetTab(page, "B1");
+  await page.locator("[data-pc-in-set]").first().uncheck();
+  await wait(1200);
+  await page.setViewportSize({ width: Number(w), height: Number(h) });
+  await page.reload();
+  await page.waitForSelector(".app.has-project", { timeout: 30000 });
+  await wait(1500);
+  const wide = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+  check(wide <= 0, `no sideways scroll at ${w} (${wide}px over)`);
+  check((await page.locator("[data-paper-draft]").count()) === 1, "B01's paper carries the Draft tag");
+  await shot("phone");
+}
+
 try {
+  if (phone) {
+    await phoneLook();
+    throw Object.assign(new Error("phone done"), { done: true });
+  }
   await page.goto(`${base}/index.html?reset`);
   await page.waitForSelector(".app.has-project", { timeout: 30000 });
   await wait(1500);
@@ -59,8 +85,9 @@ try {
   check(/^\d+ of \d+$/.test(before), `B01 prints Sheet in Set "${before}"`);
   const total = Number(before.split(" of ")[1]);
 
-  // A system diagram he is still arranging: a new plain Sheet in Section C.
-  if (!phone) {
+  // A system diagram he is still arranging: a new plain Sheet in Section C. The phone uses B02.
+  if (phone) await openSheetTab(page, "B2");
+  else {
     await openPane("sheets");
     await page.locator('[data-add-sheet="C"]').first().click();
     await wait(800);
@@ -71,7 +98,7 @@ try {
     }
   }
   const draftId = await openSheet();
-  check(draftId.startsWith("C") && draftId !== "C1", `a new Sheet opens in Section C (${draftId})`);
+  check(phone ? draftId === "B2" : draftId.startsWith("C") && draftId !== "C1", `a new Sheet opens in Section C (${draftId})`);
   check((await sheetInSet()) === `${total + 1} of ${total + 1}` || /of \d+$/.test(await sheetInSet()), `the new Sheet counts first (${await sheetInSet()})`);
 
   // The page card's switch takes it out of the set.
@@ -144,9 +171,12 @@ try {
   const afterCover = await sheetInSet();
   check(afterCover !== before, `B01 moves up a place (${afterCover})`);
 } catch (error) {
-  failures += 1;
-  console.log("FAIL", error.message);
-  await shot("error").catch(() => {});
+  // The phone look ends the walk early on purpose.
+  if (!error.done) {
+    failures += 1;
+    console.log("FAIL", error.message);
+    await shot("error").catch(() => {});
+  }
 }
 check(errors.length === 0, `no page errors (${errors.slice(0, 3).join(" | ")})`);
 await browser.close();

@@ -13,7 +13,7 @@ import { isAmplifier } from "./systems/paging-zones.ts";
  * free port by itself, when its closet already has a switch.
  */
 
-export type LandHost = Pick<PlotDocument, "devices" | "stencil" | "cableTypes" | "closets" | "equipment" | "cableRuns" | "riser" | "sections" | "closetSettings"> & Partial<Pick<PlotDocument, "typicals">>;
+export type LandHost = Pick<PlotDocument, "devices" | "stencil" | "cableTypes" | "closets" | "equipment" | "cableRuns" | "riser" | "sections" | "overrides"> & Partial<Pick<PlotDocument, "typicals">>;
 
 /** The switch a closet's cables land on: closet equipment first, else a Switch Device homed there. */
 export type ClosetSwitch =
