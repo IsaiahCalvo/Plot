@@ -22,7 +22,8 @@ export type PlotViewport = {
   readonly id: string;
   /** 1 is the main view; "B01/2" is the first view added. */
   readonly number: number;
-  readonly kind: "main" | "enlarged";
+  /** "key": the key plan's view of the whole floor (key-plan-view.ts), worked out, never stored. */
+  readonly kind: "main" | "enlarged" | "key";
   /** "" for the main view: its title is the title block's. */
   readonly title: string;
   readonly frame: PaperRect;
@@ -36,6 +37,8 @@ export type PlotViewport = {
   readonly hiddenLayerIds: readonly string[];
   /** The frame's outline: its box, or any closed shape inside the box (paper inches, view-shape.ts). */
   readonly clip: ViewClip;
+  /** Its callout on the main plan (view-callout.ts), or null for none. The main view has none. */
+  readonly callout: "box" | "cloud" | null;
 };
 
 export type ViewClip = { readonly kind: "rect" } | { readonly kind: "polygon"; readonly points: readonly PlanPoint[] };
@@ -57,6 +60,7 @@ export function mainViewport(sheet: Sheet): PlotViewport {
     locked: false,
     hiddenLayerIds: [],
     clip: { kind: "rect" },
+    callout: null,
   };
 }
 
@@ -73,6 +77,7 @@ export function viewportOfPlan(sheet: Sheet, plan: EnlargedPlan, number: number)
     rotationDeg: plan.rotationDeg ?? 0,
     locked: plan.locked === true,
     hiddenLayerIds: plan.hiddenLayerIds ?? [],
+    callout: plan.callout ?? null,
     clip: plan.clip ? { kind: "polygon", points: fromUv(plan.clip, { xIn: plan.xIn, yIn: plan.yIn, widthIn: plan.widthIn, heightIn: plan.heightIn }) } : { kind: "rect" },
   };
 }

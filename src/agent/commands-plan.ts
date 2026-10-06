@@ -95,7 +95,7 @@ function physicalScaleArg(args: Args, name: string): number | undefined {
   return value;
 }
 
-const PLAN_USAGE ='plot sheet plan <job> <sheet> --file /full/path/plan.pdf [--page 2] [--printed "1/8\\" = 1\'-0\\""] [--scale "3/32\\" = 1\'-0\\"" | --fit] | --remove';
+const PLAN_USAGE ='plot sheet plan <job> <sheet> --file /full/path/plan.pdf [--page 2] [--printed "1/8\\" = 1\'-0\\""] [--scale "3/32\\" = 1\'-0\\"" | --fit] [--at x,y] | --remove';
 const SCALE_USAGE = 'plot sheet scale <job> <sheet> --from x,y --to x,y --length "240\'" [--snap "3/32\\" = 1\'-0\\""] [--pages this|all]';
 
 export const PLAN_COMMANDS: Command[] = [
@@ -103,7 +103,7 @@ export const PLAN_COMMANDS: Command[] = [
     name: "sheet plan",
     usage: PLAN_USAGE,
     summary:
-      "Put a floor plan (PDF page, PNG or JPEG) under a plan Sheet, as Place Floor Plan does. A PDF that prints its scale (or --printed) goes on at the largest standard scale that fits, or at --scale; --fit fits the page with no scale (set one with sheet scale). The reply gives where it sits and the Drawing Scale. --remove takes it off.",
+      "Put a floor plan (PDF page, PNG or JPEG) under a plan Sheet, as Place Floor Plan does. A PDF that prints its scale (or --printed) goes on at the largest standard scale that fits, or at --scale; --fit fits the page with no scale (set one with sheet scale). --at x,y puts its top left corner there (Viewport inches): place one big floor on two Sheets at the same scale, each --at its own part, and each Sheet's key plan shows the whole floor with that Sheet's part hatched. The reply gives where it sits and the Drawing Scale. --remove takes it off.",
     run: async (ctx, args) => {
       if (bool(args, "remove")) return write(ctx, args, (doc) => [{ type: "removeUnderlay", sheetId: findSheetRef(doc, arg(args, 1, "the Sheet, like B01")).id }], "Remove floor plan");
       const file = path.resolve(need(args, "file", "the floor plan PDF or image"));
@@ -126,7 +126,9 @@ export const PLAN_COMMANDS: Command[] = [
             if (target) input = { ...input, placeAt: { native, target: target.paperInPerWorldIn, label: target.label } };
           }
         }
-        return [{ type: "placeUnderlay", sheetId: sheet.id, ...input }];
+        // --at puts the plan's top left corner there (Viewport inches), so two Sheets can each show part of one big floor (the key plan then shows it whole).
+        const at = flag(args, "at") !== undefined ? parsePairArg(args, "at", "the plan's top left corner, Viewport inches") : null;
+        return [{ type: "placeUnderlay", sheetId: sheet.id, ...input }, ...(at ? [{ type: "nudgeUnderlay" as const, sheetId: sheet.id, xIn: at.x, yIn: at.y }] : [])];
       };
       const before = planView(findSheetRef(openJob(ctx.root, arg(args, 0, "the job")).document, arg(args, 1, "the Sheet, like B01")));
       const result = write(ctx, args, steps, `Place floor plan ${seen.input.fileName}`);

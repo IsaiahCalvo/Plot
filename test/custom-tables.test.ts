@@ -33,7 +33,7 @@ describe("Custom tables", () => {
     const { doc, id } = withTable();
     const view = gridViewOf(doc, `custom:${id}`);
     const plan = planGridPaste({ view, text: OWNER, anchor: { row: 0, col: 0 } });
-    expect(plan.said).toMatch(/^Pasted 300 rows\. The first row named the 5 columns\./);
+    expect(plan.said).toMatch(/^The first row named the 5 columns\. Pasted 300 rows\./);
     const actions = pasteGridActions(view, plan);
     expect(actions).toHaveLength(1);
     const next = run(doc, ...actions);

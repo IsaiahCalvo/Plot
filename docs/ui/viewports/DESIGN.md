@@ -124,7 +124,7 @@ plot viewport remove <job> B01/2 [B01/3 ...]
 - Viewport mode (main or extra) is desk state, so it lives in the active pane only. Making another pane active leaves Viewport mode, as a click outside the plan does.
 - The split's "later: several viewports on one infinite canvas" is a board of Sheets; this design is several viewports on one Sheet. A board item that is a Sheet carries its viewports with it.
 
-## Stretch: callouts
+## Stretch: callouts (built, see "Callouts" below)
 
 A callout on the main view (a box or cloud around the area, a leader, and a bubble naming the enlarged view's number and Sheet) is a Shape kind that points at a viewport id, so it follows the view's crop when the view moves or is deleted. Not built in this round.
 
@@ -149,3 +149,42 @@ A callout on the main view (a box or cloud around the area, a leader, and a bubb
 - **Print.** `print-enlarged.ts` clips to the shape's path (`W n`) instead of the rounded box and strokes the same path. Square corners: AutoCAD's polygonal viewports have none.
 - **Hits and Devices.** `insideView` tests the shape (even-odd), so `viewportAt`, `viewShows`, the Devices a view draws and the CLI's device list all leave out what falls in a notch.
 - **CLI.** `plot viewport set B01/2 --notch tr[,w,h] | --shape "x,y x,y x,y" | --rect`; `add` takes `--shape` and `--notch` too; `list` gives `shape` as "rectangle" or the points in paper inches.
+
+## Callouts (2026-10-06)
+
+**For Isaiah, in short:** pick a view and set its card's **Callout** to **Box** or **Cloud**. The main plan then shows a box (or cloud) around the part that view blows up, with a leader to a round tag that reads **1** over **B01**: the view's number over the Sheet it is on. The view's title wears the same tag, so you can match the two at a glance. It draws and prints by itself and follows the view: pan it, change its scale, turn it, reshape it, and the callout moves; delete the view and it goes; renumber the Sheets and the tag changes. **None** takes it off.
+
+- **Model.** `EnlargedPlan.callout` is `"box"`, `"cloud"` or absent. Nothing else is stored: `view-callout.ts` works the outline out each time from the view (`paperToPlan` of the view's outline, so a turned or shaped view's callout is its real area), so it never goes stale.
+- **Number.** The first view added is **1**, the next **2** (the main view has no number on paper). The CLI still names views `B01/2` (the Sheet's second view); `plot viewport list` gives both `viewport: "B01/2"` and `tag: "1/B01"`.
+- **Look.** Revit's callout: a box with round corners around a square-on area (a cloud follows Plot's revision-cloud scallops, `cloud.ts`), a straight leader from the nearest corner to a detail bubble set up and to the right (left or down when the plan's edge is near), the bubble split across, number in bold over the Sheet. The title's bubble sits left of the title. Schneider's sets have no callouts; this follows AutoCAD and Revit, the way Plot's key plan follows a drafter's habit.
+- **One renderer.** The callout and the title bubble are typical-drawing prims, drawn by `generatedColumnSvg` on the desk (in the live plan's world, so they pan and zoom with the main view, and in the main view's picture while you work in an added view) and by `drawGeneratedColumn` in the PDF, inside the main view's clip and under the added views.
+- **CLI.** `plot viewport add|set ... --callout box|cloud|none`.
+
+## The key plan as a view (2026-10-06)
+
+**For Isaiah, in short:** when one floor is too big for one Sheet and you cut it across two or more Sheets from the same floor plan, each Sheet's key plan now shows the real floor, small: the floor plan itself, each Sheet's part outlined with its number, and this Sheet's part hatched. It redraws by itself when a plan moves or changes. Sheets cut from different drawings (one PDF page per part) share no picture of the whole floor, so they keep the old key plan of numbered boxes.
+
+- **What counts as one floor.** The Sheets the key plan already listed (`keyPlanSheets`: Section B plans on the same floor and building, two or more, no site plan) whose floor plan is the same file and page. Each Sheet's part is its main view's box mapped onto that page through its own placement; the key shows every part together.
+- **A view, worked out.** `keyPlanView` (`key-plan-view.ts`) builds a `PlotViewport` of `kind: "key"`: its frame sits where the key plan always sat (lower right, left of the north arrow), at most 2.4 by 1.5 in, its middle the middle of the parts, its zoom the tiny one that fits them. Nothing is stored, so it never goes stale and old jobs save the same. Key plans print no scale, as drafters set them ("Not to scale" in `viewport list`).
+- **One renderer.** The floor plan is painted into the key's frame by the same code as any view: `enlarged-plan-paint.ts` on the desk (the desk hands the key view in) and `viewportCm` plus the plan code in the PDF (`drawKeyView`), the floor plan alone, no Shapes, pathways or Devices. The frame, outlines, numbers, hatch and KEY PLAN are plan furniture prims over it, drawn by `generatedColumnSvg` and `drawGeneratedColumn`. The furniture now sits over the plan on the desk too (z 4), as it prints last.
+- **CLI.** `plot viewport list` adds `B01/key` with each Sheet's part; `set` on it says the key follows the Sheets by itself. To cut a floor across Sheets: `plot sheet plan <job> B01 --file plan.pdf --scale ... --at x,y` and the same file on B02 `--at` its own part (`--at` is the plan's top left corner, Viewport inches).
+
+## Working inside a turned view: not built, and why (2026-10-06)
+
+**For Isaiah, in short:** a view turned 90°, 180° or 270° still opens straight when you double-click into it, and turns back when you leave. The paper and the PDF always show it turned. Making it stay turned while you work needs every drag on the desk to be rewritten to go through one shared turn, and today about a dozen of them each do their own sums. That is a bigger, riskier change than this round, so it stops here.
+
+The test was: can the live plan turn with the view (a CSS `rotate` on the live `.viewport-hit` about its frame's middle) and have every pointer sum follow through **one** shared transform? It cannot today, because these places turn a screen move into plan inches on their own, assuming the plan's x runs along the screen's x:
+
+| Where | What it does | What a turn breaks |
+|---|---|---|
+| `desk.ts` `viewportInchesFromClient` → `viewport-camera.ts` `clientToViewportWorldInches` | The shared mapping, from `frame.getBoundingClientRect()` | A turned element's client rect is the box around the turned frame, not the frame: every click lands off by the turn. This is the one place that could carry the turn, but the rows below do not use it. |
+| `device-drag.ts` (line 92) | Device drag: screen pixels moved ÷ zoom | At 90° a drag right moves the Device down; at 180° backwards. |
+| `desk.ts` (line 1624, Move plan) and the device-drag preview (line 2022) | Same, screen delta ÷ `camera.zoom` | Same. |
+| `desk-tools.ts` (lines 384, 818, 843) | Shape resize, text box resize and move: screen delta ÷ `PX_PER_IN * zoom` | Handles pull the wrong way. |
+| `library-place.ts` (line 84), `drop-hit.ts` (`clientToViewportInches`) | Library drops and the ghost: their own axis-aligned rect sums, no camera turn | Drops land in the wrong spot. |
+| `view-cone-drag.ts` (line 37) | Camera cone heading from the screen angle | The cone points off by the turn. |
+| `edit-pointer.ts`, `desk-tools.ts` marquee | A screen rectangle read as a plan rectangle | At 90° the box is swapped; at any other turn it is a turned box the pick code cannot read. |
+| `manage-drag.ts` (lines 73-74) | Measures zoom off two `pointFromEvent` samples 100 px apart in x | Reads the turn as a smaller zoom. |
+| Tag bubbles, Text boxes, dimension words | Laid out upright in the plan's frame | At 180° every word reads upside down unless each layer counter-turns its words. |
+
+**What it would take**, as one later slice: give `viewport-camera.ts` a turn (`cam.rotationDeg`), make `clientToViewportWorldInches` undo it about the frame's middle using the frame's own size (`offsetWidth`, not the client rect), then change every row above to map **two points** through that one function instead of dividing a pixel delta by the zoom, and counter-turn the word layers. Those files belong to the device, edit and library tools, which other helpers are changing this week, so doing it in parallel would collide. Until then, `live-viewport.ts` keeps opening a turned view straight (`viewportCamOf` ignores the turn), which is safe: every tool works, and nothing prints differently.

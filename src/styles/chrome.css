@@ -1427,7 +1427,7 @@ label.dock-btn {
 }
 
 #app .sheet-tab .tab-lock.is-stale {
-  color: var(--warn, #b45309);
+  color: var(--warn);
 }
 
 #app .tab-add {

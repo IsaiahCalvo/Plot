@@ -80,8 +80,14 @@ export function renderSheetTabStripHtml(input: {
   // every Sheet, as Excel's sheet list and Chrome's tab search do.
   // "All 1 Sheets" read wrong on a one-Sheet job (critique 6).
   const allWord = count === 1 ? "All Sheets" : `All ${count} Sheets`;
+  // In a narrow split pane the tabs fold into this one page picker (sheet-strip.ts): the open Sheet's
+  // number and name, and a chevron that opens the same list of every Sheet.
+  const open = input.document.sections.flatMap((section) => section.sheets).find((sheet) => sheet.id === input.selectedSheetId);
+  const openName = open ? open.titleBlock.drawingTitle || open.name || "" : "";
+  const picker = `<button type="button" class="tab-picker" data-sheets-menu data-tab-picker aria-haspopup="menu" aria-label="${escapeAttr(open ? `${drawingNumber(open.id)} ${openName}, pick another Sheet` : allWord)}" data-tip="Pick a Sheet" data-tip-side="bottom"><span class="tab-picker-number">${escapeAttr(open ? drawingNumber(open.id) : "Sheets")}</span>${openName ? `<span class="tab-picker-name">${escapeAttr(openName)}</span>` : ""}${icon("chev", 12)}</button>`;
   return `
     <div class="sheet-tab-rail" data-sheet-tab-rail>
+      ${picker}
       <div class="sheet-tab-strip" data-sheet-tabs role="tablist" aria-label="Sheets">
         ${groups}
       </div>

@@ -48,7 +48,9 @@ export type EnlargedPlanOp =
    * back to the rectangle. The frame's box becomes the shape's bounds and the
    * plan holds still on the paper.
    */
-  | { readonly op: "shape"; readonly id: string; readonly points: readonly { readonly xIn: number; readonly yIn: number }[] | null };
+  | { readonly op: "shape"; readonly id: string; readonly points: readonly { readonly xIn: number; readonly yIn: number }[] | null }
+  /** The view's callout on the main plan: a box, a cloud, or none. */
+  | { readonly op: "callout"; readonly id: string; readonly callout: "box" | "cloud" | null };
 
 export type EnlargedPlanAction = { readonly type: "enlargedPlan"; readonly sheetId: string } & EnlargedPlanOp;
 
@@ -196,5 +198,13 @@ export function applyEnlargedPlanAction(sheet: Sheet, action: EnlargedPlanOp): S
       return withPlan(sheet, action.id, () => null);
     case "shape":
       return withPlan(sheet, action.id, (plan) => shapePlan(sheet, plan, action.points));
+    case "callout": {
+      const style = action.callout;
+      if (style !== null && style !== "box" && style !== "cloud") throw new EnlargedPlanError("A callout is a box, a cloud, or none");
+      return withPlan(sheet, action.id, (plan) => {
+        const { callout: _old, ...rest } = plan;
+        return style ? { ...rest, callout: style } : rest;
+      });
+    }
   }
 }
