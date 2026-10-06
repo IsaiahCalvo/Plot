@@ -16,6 +16,7 @@ import {
   camToFitPage,
   camToShowPage,
   currentPage,
+  layoutGrid,
   layoutPages,
   pagesNear,
   readWholeSet,
@@ -26,6 +27,7 @@ import {
   type Arrange,
   type BoardCam,
   type PageRect,
+  type SectionSpot,
   type WholeSetState,
 } from "./whole-set-layout.ts";
 
@@ -73,6 +75,9 @@ let labels: HTMLElement | null = null;
 const pages = new Map<string, SetPage>();
 let rects: PageRect[] = [];
 let rectsKey = "";
+/** The grid's Section names: where each goes, and its label in the names layer. */
+let sectionSpots: SectionSpot[] = [];
+let sectionEls: HTMLElement[] = [];
 let cam: BoardCam | null = null;
 /** The Sheet the desk is on, as this view last saw it. */
 let knownSheet: string | null = null;
@@ -198,8 +203,11 @@ function syncPages(document: PlotDocument): void {
   const key = `${state.arrange}|${inputs.map((p) => `${p.sheetId}:${p.widthIn}x${p.heightIn}`).join(",")}`;
   if (key !== rectsKey) {
     rectsKey = key;
-    rects = layoutPages(inputs, state.arrange);
+    const grid = state.arrange === "grid" ? layoutGrid(inputs) : null;
+    rects = grid ? grid.rects : layoutPages(inputs, state.arrange);
+    sectionSpots = grid ? grid.sections : [];
   }
+  syncSectionLabels(document);
   const ids = new Set(rects.map((rect) => rect.sheetId));
   for (const [id, page] of pages) {
     if (!ids.has(id)) {
@@ -223,6 +231,37 @@ function syncPages(document: PlotDocument): void {
   }
 }
 
+/** One small name per Section beside its first row in the grid: "B · Floor Plans", or "B" when zoomed far out. */
+function syncSectionLabels(document: PlotDocument): void {
+  while (sectionEls.length > sectionSpots.length) sectionEls.pop()!.remove();
+  sectionSpots.forEach((spot, at) => {
+    let el = sectionEls[at];
+    if (!el) {
+      el = window.document.createElement("span");
+      el.className = "ws-section";
+      el.setAttribute("aria-hidden", "true");
+      labels!.append(el);
+      sectionEls.push(el);
+    }
+    const title = document.sections.find((section) => section.letter === spot.section)?.title ?? "";
+    el.dataset.letter = spot.section;
+    el.dataset.title = title ? `${spot.section} · ${title}` : spot.section;
+  });
+}
+
+function placeSectionLabels(): void {
+  if (!cam) return;
+  sectionSpots.forEach((spot, at) => {
+    const el = sectionEls[at];
+    if (!el) return;
+    const width = spot.w * cam!.zoom - 12;
+    const words = width >= 96 ? el.dataset.title ?? "" : el.dataset.letter ?? "";
+    if (el.textContent !== words) el.textContent = words;
+    el.style.transform = `translate(${Math.round(cam!.x + spot.x * cam!.zoom + 4)}px, ${Math.round(cam!.y + spot.y * cam!.zoom)}px)`;
+    el.style.maxWidth = `${Math.max(12, Math.round(width))}px`;
+  });
+}
+
 function rectOf(sheetId: string | null): PageRect | undefined {
   return sheetId ? rects.find((rect) => rect.sheetId === sheetId) : undefined;
 }
@@ -233,6 +272,7 @@ function placeWorld(): void {
   world.style.transform = `translate(${cam.x}px, ${cam.y}px) scale(${cam.zoom})`;
   const near = pagesNear(rects, cam, view(), 0.25);
   for (const page of pages.values()) page.placeLabel(cam, near.has(page.sheetId));
+  placeSectionLabels();
 }
 
 /** A page keeps the zoom it was drawn for until the board's zoom is this far off. */
@@ -453,6 +493,9 @@ function teardown(): void {
   pages.clear();
   rects = [];
   rectsKey = "";
+  sectionSpots = [];
+  for (const el of sectionEls) el.remove();
+  sectionEls = [];
   cam = null;
   knownSheet = null;
   askedSheet = null;

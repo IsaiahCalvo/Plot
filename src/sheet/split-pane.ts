@@ -46,6 +46,8 @@ export class SheetPane {
   private readonly regime = createWheelRegimeLock();
   private readonly resizeObserver: ResizeObserver | null;
   onClick: ((hit: PaneHit) => void) | null = null;
+  /** He moved this pane's camera (a pan, a zoom, a fit): plan panes that zoom together follow. */
+  onCamera: ((cam: PaneCam) => void) | null = null;
   /** A left press, before the pane pans: true when the split view takes it over (a drag, a draw). */
   onPress: ((event: PointerEvent, deviceId: string | null) => boolean) | null = null;
 
@@ -133,6 +135,7 @@ export class SheetPane {
   fitSheet(): void {
     this.fit();
     this.zoomRests();
+    if (this.cam) this.onCamera?.(this.cam);
   }
 
   get isFitted(): boolean {
@@ -210,6 +213,20 @@ export class SheetPane {
     if (!this.cam) return;
     this.cam = { ...this.cam, x: this.cam.x + dx, y: this.cam.y + dy, fitted: false };
     this.place();
+    if (this.cam) this.onCamera?.(this.cam);
+  }
+
+  /** Take another pane's camera (zoom plans together): no echo back. */
+  followCam(cam: { zoom: number; x: number; y: number }): void {
+    if (!this.cam) return;
+    const zoomed = Math.abs(cam.zoom - this.cam.zoom) > 1e-6;
+    this.cam = { zoom: cam.zoom, x: cam.x, y: cam.y, fitted: false };
+    this.place();
+    if (zoomed) this.zoomRests();
+  }
+
+  get camNow(): PaneCam | null {
+    return this.cam;
   }
 
   private zoomAbout(factor: number, clientX: number, clientY: number): void {
@@ -222,6 +239,7 @@ export class SheetPane {
     this.cam = { zoom, x: px - (px - this.cam.x) * f, y: py - (py - this.cam.y) * f, fitted: false };
     this.place();
     this.zoomRests();
+    this.onCamera?.(this.cam);
   }
 
   /** Zoom in or out a step about the pane's middle (the keys + and -). */
