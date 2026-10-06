@@ -688,7 +688,16 @@ function destroy(): void {
 /** A patch paint kept the card: bring its rows up to date with the Devices. */
 export function refreshScheduleGrid(document: PlotDocument): void {
   if (live && live.host.isConnected && document.scheduleView === live.kind) {
-    sync(live, gridViewOf(document, live.kind));
+    const view = gridViewOf(document, live.kind);
+    if (shapeOf(live.view) !== shapeOf(view)) {
+      const spot = window.document.createComment("grid");
+      const handlers = live.handlers;
+      live.host.replaceWith(spot);
+      destroy();
+      live = create({ document, kind: document.scheduleView, view, handlers });
+      spot.replaceWith(live.host);
+    }
+    sync(live, view);
     link(live, selectedDeviceIds(document.selection));
   }
 }
@@ -749,7 +758,8 @@ export function mountScheduleGrid(input: {
     return;
   }
   const view = gridViewOf(input.document, input.kind);
-  if (!live || live.kind !== input.kind) {
+  // A custom table's columns change under it (renamed, added, named by a paste): the engine takes new columns only when made again.
+  if (!live || live.kind !== input.kind || shapeOf(live.view) !== shapeOf(view)) {
     destroy();
     live = create({ document: input.document, kind: input.kind, view, handlers: input.handlers });
   }
@@ -779,7 +789,7 @@ export type PaneGrid = {
 export function mountPaneGrid(input: { slot: HTMLElement; document: PlotDocument; kind: OpenScheduleKind; handlers: GridHandlers }): PaneGrid {
   bindGridKeysClass();
   const view = gridViewOf(input.document, input.kind);
-  const state = create({ document: input.document, kind: input.kind, view, handlers: input.handlers });
+  let state = create({ document: input.document, kind: input.kind, view, handlers: input.handlers });
   paneGrids.add(state);
   input.slot.replaceChildren(state.host);
   sync(state, view);
@@ -795,12 +805,29 @@ export function mountPaneGrid(input: { slot: HTMLElement; document: PlotDocument
     }, 0);
   };
   state.host.addEventListener("mouseup", takeKeys);
+  const drop = (old: Live): void => {
+    paneGrids.delete(old);
+    if (jspreadsheet.current === old.sheet) jspreadsheet.current = null;
+    jspreadsheet.destroy(old.host as unknown as jspreadsheet.JspreadsheetInstanceElement, false);
+  };
   return {
     kind: input.kind,
-    host: state.host,
+    get host() {
+      return state.host;
+    },
     refresh(document) {
       if (!state.host.isConnected) return;
-      sync(state, gridViewOf(document, state.kind));
+      const next = gridViewOf(document, state.kind);
+      if (shapeOf(state.view) !== shapeOf(next)) {
+        // New columns: a fresh grid in the same place (a custom table, slice 17).
+        const old = state;
+        state = create({ document, kind: old.kind, view: next, handlers: old.handlers });
+        paneGrids.add(state);
+        old.host.replaceWith(state.host);
+        drop(old);
+        state.host.addEventListener("mouseup", takeKeys);
+      }
+      sync(state, next);
       link(state, selectedDeviceIds(document.selection));
     },
     destroy() {
@@ -836,4 +863,9 @@ function customRowItems(state: Live, rows: readonly number[]): MenuLike[] {
   }
   if (items.length > 0) items.push({ type: "line", title: "" });
   return items;
+}
+
+/** What the engine fixes when a grid is made: its columns' keys and names. */
+function shapeOf(view: GridView): string {
+  return view.columns.map((column) => `${column.key}\u0001${column.title}`).join("\u0002");
 }

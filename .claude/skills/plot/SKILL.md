@@ -24,7 +24,7 @@ No app needs to be open: `plot` edits the job files headless. If the app has the
 2. **Write one step at a time.** Each command is one undo step and replies with `label` and `changes`. Read them: if `changes` is not what you meant, `plot undo <job>`. A flag a command does not take is refused with the list it does take; `plot <command> --help` prints the usage.
 3. **Try first when unsure:** add `--dry-run`.
 4. **Check typicals after any wiring change:** `plot check <job>`. Fix every open finding; read its `steps` to see the path. Crossings and moved heights are advice for the visual check, not failures.
-5. **Look at the result:** `plot typical render <job> <code> --out x.svg --png x.png` for one Typical, or `plot page render <job> C01 --png c01.png` for any page as Issue prints it (`--crop x,y,w,h` in inches to read small words), then read the PNG. `plot page list <job>` names every page; `plot page show <job> C01` lists what is on it with Refs (each riser group with its Devices).
+5. **Look at the result:** `plot typical render <job> <code> --out x.svg --png x.png` for one Typical, or `plot page render <job> C01 --png c01.png` for any page as Issue prints it (`--crop x,y,w,h` in inches to read small words), then read the PNG. `plot page list <job>` names every page; `plot page show <job> C01` lists what is on it with Refs (each riser group with its Devices). A page with `state: "locked"` prints as it was locked: `page update` before you judge it, or `page compare` to see what moved.
 
 ## Which command
 
