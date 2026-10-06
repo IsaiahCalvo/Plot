@@ -10,6 +10,7 @@ import { frontSheetOf, isFrontSheet } from "../document/front-sheets.ts";
 import { listOverflow } from "../document/front-layout.ts";
 import { legendRowHidden, legendRowKey } from "../document/overrides.ts";
 import { ppKit } from "./selection-panel.ts";
+import { rfiClickAction, rfiFieldAction, rfiPanelHtml } from "./front-rfi-panel.ts";
 
 /**
  * The right panel for a front Sheet: the cover facts no title block holds,
@@ -116,9 +117,10 @@ function listRows(document: PlotDocument): string {
 export function frontPanelHtml(document: PlotDocument, sheet: Sheet): string {
   if (!isFrontSheet(sheet)) return "";
   if (sheet.kind === "cover") return section("front-cover", "Cover", coverRows(document));
-  if (sheet.kind === "drawingList") return section("front-list", "Drawing List", listRows(document));
+  const rfis = section("front-rfi", "Pending RFIs", rfiPanelHtml(document));
+  if (sheet.kind === "drawingList") return `${section("front-list", "Drawing List", listRows(document))}${rfis}`;
   const combined = frontOf(document).combineLegendAndList ? section("front-list", "Drawing List", listRows(document)) : section("front-list", "Drawing List", row("List", seg("data-front-combine", false, ["Own Sheet", "On Legend"], "Where the Drawing List prints")));
-  return `${section("front-legend", "Legend symbols", legendRowsHtml(document))}${section("front-legend-words", "Legend rows", legendWordsHtml(document))}${section("front-cables", "Cable Types", cableTypesPanelHtml(document))}${section("front-abbr", "Abbreviations", abbreviationRows(document))}${combined}`;
+  return `${section("front-legend", "Legend symbols", legendRowsHtml(document))}${section("front-legend-words", "Legend rows", legendWordsHtml(document))}${section("front-cables", "Cable Types", cableTypesPanelHtml(document))}${section("front-abbr", "Abbreviations", abbreviationRows(document))}${combined}${frontOf(document).combineLegendAndList ? rfis : ""}`;
 }
 
 /** An "Add front Sheets" button for a Project from before them. */
@@ -131,7 +133,7 @@ const edit = (value: FrontEdit, done: string): Edit => ({ action: { type: "editF
 
 /** A click in the panel into one action, or null when it was not one of these. */
 export function frontClickAction(target: Element): Edit | null {
-  const cable = cableTypesClickAction(target);
+  const cable = cableTypesClickAction(target) ?? rfiClickAction(target);
   if (cable) return cable;
   const el = target.closest<HTMLElement>("[data-front-create], [data-front-add-list], [data-front-combine], [data-front-legend], [data-front-legend-move], [data-front-abbr-show], [data-front-abbr-hide], [data-front-abbr-remove]");
   if (!el) return null;
@@ -164,6 +166,8 @@ export function frontFieldAction(field: HTMLInputElement): Edit | string | null 
   }
   const cable = cableTypesFieldAction(field);
   if (cable !== null) return cable;
+  const rfi = rfiFieldAction(field);
+  if (rfi !== undefined) return rfi;
   if (name === "front-abbr-code" || name === "front-abbr-meaning") {
     // Either field can go first: the pair is added once both are typed.
     const body = field.closest(".pp-body");

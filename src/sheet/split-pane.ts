@@ -46,6 +46,8 @@ export class SheetPane {
   private readonly regime = createWheelRegimeLock();
   private readonly resizeObserver: ResizeObserver | null;
   onClick: ((hit: PaneHit) => void) | null = null;
+  /** A left press, before the pane pans: true when the split view takes it over (a drag, a draw). */
+  onPress: ((event: PointerEvent, deviceId: string | null) => boolean) | null = null;
 
   constructor(host: HTMLElement) {
     this.host = host;
@@ -228,6 +230,20 @@ export class SheetPane {
     this.zoomAbout(direction > 0 ? 1.25 : 0.8, rect.left + rect.width / 2, rect.top + rect.height / 2);
   }
 
+  /** The middle of a Device's mark in this pane, in client px. */
+  markCenter(deviceId: string): { x: number; y: number } | null {
+    const mark = this.root.querySelector<HTMLElement>(`.device-mark[data-device-id="${CSS.escape(deviceId)}"]`);
+    const r = mark?.getBoundingClientRect();
+    return r && r.width > 0 ? { x: r.left + r.width / 2, y: r.top + r.height / 2 } : null;
+  }
+
+  /** Where the paper's top left is on screen, and the zoom: for the desk to take over exactly. */
+  paperPlace(): { zoom: number; left: number; top: number } | null {
+    if (!this.cam) return null;
+    const r = this.view.getBoundingClientRect();
+    return { zoom: this.cam.zoom, left: r.left + this.cam.x, top: r.top + this.cam.y };
+  }
+
   /** The Device under a client point, if any. */
   deviceAt(clientX: number, clientY: number): string | null {
     for (const el of this.root.elementsFromPoint(clientX, clientY)) {
@@ -247,6 +263,7 @@ export class SheetPane {
     this.view.addEventListener("pointerdown", (event) => {
       if (event.button !== 0 && event.button !== 1) return;
       event.preventDefault();
+      if (event.button === 0 && this.onPress?.(event, this.deviceAt(event.clientX, event.clientY))) return;
       const startX = event.clientX;
       const startY = event.clientY;
       let lastX = startX;

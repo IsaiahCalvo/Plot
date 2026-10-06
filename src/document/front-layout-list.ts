@@ -64,11 +64,15 @@ function rowHeights(list: DrawingList, size: Size): number[] {
 
 /** Blank rows the Pending RFI Log keeps for writing in, as SE-011 A04 keeps two under its one filled row. */
 export const RFI_ROWS = 3;
-/** The Pending RFI Log under the Revision Log: gap, title, a two-line header and the blank rows. */
-const RFI_H = 0.45 + 0.5 + 0.7 + RFI_ROWS * 0.34;
+/** The Pending RFI Log's rows: his RFIs, then blank rows to write in, one at least (UI audit 5). */
+export function rfiRowCount(list: DrawingList): number {
+  return Math.max(RFI_ROWS, (list.rfis?.length ?? 0) + 1);
+}
+/** The Pending RFI Log under the Revision Log: gap, title, a two-line header and its rows. */
+const rfiHeight = (list: DrawingList): number => 0.45 + 0.5 + 0.7 + rfiRowCount(list) * 0.34;
 
 function logHeight(list: DrawingList): number {
-  return list.issues.length === 0 ? 0 : 0.75 + (list.issues.length + 1) * 0.64 + RFI_H;
+  return list.issues.length === 0 ? 0 : 0.75 + (list.issues.length + 1) * 0.64 + rfiHeight(list);
 }
 
 /** Rows into tables, tables into pages; then where the Revision Log goes. */
@@ -183,8 +187,8 @@ function tableItems(out: FrontItem[], list: DrawingList, part: ListTable, size: 
  * SE-011's Revision Log and Pending RFI Log (guide drawing-list.md): a plain bold title at the list's
  * own size, no rule. The log takes SE-011's headers (Revision Number, Revision Date, Project Number,
  * Revision Description) and keeps Plot's Reflects Changes Up To (ruling 2026-10-02). The RFI log has
- * SE-011's three columns and blank rows to write in; Plot keeps no RFIs (UI audit 3, made by Claude
- * 2026-10-04, Isaiah may overrule).
+ * SE-011's three columns: the RFIs typed on the Drawing List panel or with `plot front rfi`, then
+ * blank rows to write in (UI audit 5, made by Claude 2026-10-06, Isaiah may overrule).
  */
 function logItems(out: FrontItem[], list: DrawingList, at: { x: number; y: number }, w: number): void {
   const pt = SIZES[0]!.pt;
@@ -207,7 +211,12 @@ function logItems(out: FrontItem[], list: DrawingList, at: { x: number; y: numbe
     { label: "SE RFI Number", w: w * 0.18, align: "middle" as const },
     { label: "RFI Description", w: w * 0.64 },
   ];
-  table(out, { x: at.x, y: rfiY + 0.5, columns: rfi, rows: Array.from({ length: RFI_ROWS }, () => ["", "", ""]), sizePt: pt, rowH, headH: rowH * 2 });
+  table(out, { x: at.x, y: rfiY + 0.5, columns: rfi, rows: rfiRows(list), sizePt: pt, rowH, headH: rowH * 2 });
+}
+
+function rfiRows(list: DrawingList): string[][] {
+  const typed = (list.rfis ?? []).map((rfi) => [rfi.gc, rfi.se, rfi.description]);
+  return [...typed, ...Array.from({ length: rfiRowCount(list) - typed.length }, () => ["", "", ""])];
 }
 
 /** One page of the list inside a box `w` by `h` at `x0`; `page` counts the Drawing List Sheets from 0. */

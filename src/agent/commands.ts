@@ -17,6 +17,7 @@ import { BLOCK_COMMANDS } from "./commands-block.ts";
 import { PLAN_COMMANDS } from "./commands-plan.ts";
 import { RANGE_COMMANDS } from "./commands-range.ts";
 import { NOTES_COMMANDS } from "./commands-notes.ts";
+import { NOTES_LIBRARY_COMMANDS } from "./commands-notes-library.ts";
 import { PATCHING_COMMANDS } from "./commands-patching.ts";
 import { PAGE_COMMANDS } from "./commands-page.ts";
 import { VIEWPORT_COMMANDS } from "./commands-viewport.ts";
@@ -34,6 +35,7 @@ export const COMMANDS: readonly Command[] = [
   ...JOB_COMMANDS,
   ...PLAN_COMMANDS,
   ...NOTES_COMMANDS,
+  ...NOTES_LIBRARY_COMMANDS,
   ...DEVICE_COMMANDS,
   ...TYPICAL_COMMANDS,
   ...HEIGHTS_COMMANDS,
