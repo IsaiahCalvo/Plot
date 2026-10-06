@@ -50,7 +50,7 @@ describe("plot schedule", () => {
     expect(view.columns.filter((column: any) => column.prints).map((column: any) => column.column)).toEqual(["Device Name", "Location", "Camera Type"]);
     expect(view.sort).toEqual({ column: "Location", dir: "desc" });
     expect((await fails("schedule", "columns", JOB, "camera", "--print", "Color")).error).toContain('The Camera Schedule has no column "Color".');
-    expect((await fails("schedule", "columns", JOB, "patching", "--print", "Tag")).error).toContain("Schneider's columns");
+    expect((await fails("schedule", "columns", JOB, "patching", "--print", "Tag")).error).toContain("prints every column");
     await ok("schedule", "columns", JOB, "camera", "--reset");
     expect((await ok("schedule", "columns", JOB, "camera")).columns.every((column: any) => column.prints)).toBe(true);
   });

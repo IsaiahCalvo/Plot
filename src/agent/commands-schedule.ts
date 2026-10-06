@@ -132,7 +132,7 @@ export function printedKindOfName(ref: string): string {
 }
 
 function setColumns(document: PlotDocument, kind: string) {
-  if (kind === "patching") throw new ArgsError("The Patching Schedule prints Schneider's columns, in Plot's order.");
+  if (kind === "patching") throw new ArgsError("The Patching Schedule prints every column, in Plot's order, for the installer to fill in.");
   return setScheduleOf(document, kind as SetScheduleKind).columns;
 }
 
