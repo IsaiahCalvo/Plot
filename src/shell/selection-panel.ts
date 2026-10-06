@@ -29,7 +29,8 @@ import { formatRunLength, formatSpan, parseSpan } from "../sheet/wall-units.ts";
 import { symbolPanelBody } from "../sheet/symbol-panel.ts";
 import { matchLinePanelBody, matchLineToolBody } from "../sheet/match-line-panel.ts";
 import { textBackgroundRowHtml, underlaySectionHtml } from "./underlay-panel.ts";
-import { fillRowHtml, lineUpRowHtml } from "./trace-panel.ts";
+import { lineUpRowHtml } from "./trace-panel.ts";
+import { styleRowsHtml } from "./fill-style-panel.ts";
 
 import { panelSection } from "../sheet/panel-fields.ts";
 import { hasLatchRetraction } from "../document/panel-layout/budget.ts";
@@ -189,19 +190,6 @@ export function renderStrokeFieldsHtml(stroke: StrokeStyle): string {
   return `
     ${row("Stroke", selectBox(`id="sel-weight" data-stroke-weight`, weightOptions(safe.weightIn), "Stroke weight"))}
     ${row("Dash", selectBox(`id="sel-dash" data-stroke-dash`, dashes, "Dash"))}`;
-}
-
-/** Stroke and Dash on Shapes already drawn. These write through `panelAction`. */
-function shapeStrokeRows(shapeIds: readonly string[], stroke: StrokeStyle): string {
-  const ids = esc(shapeIds.join(","));
-  const off = canEdit() ? "" : "disabled";
-  const mixed = shapeIds.length > 1;
-  const dashes = DASHES.map((d) => ({ value: d.key, label: d.label, on: !mixed && dashKey(stroke.dash) === d.key }));
-  const weights = weightOptions(stroke.weightIn).map((w) => ({ ...w, on: !mixed && w.on }));
-  const blank = mixed ? [{ value: "", label: "Mixed", on: true }] : [];
-  return `
-    ${row("Stroke", selectBox(`data-pp-stroke="weight" data-pp-shapes="${ids}" ${off}`, [...blank, ...weights], "Stroke weight"))}
-    ${row("Dash", selectBox(`data-pp-stroke="dash" data-pp-shapes="${ids}" ${off}`, [...blank, ...dashes], "Dash"))}`;
 }
 
 /** Border: Line or Cloud, on rectangles, closed shapes and circles (cloud-border.ts). */
@@ -446,7 +434,7 @@ function shapeBody(document: PlotDocument, sheet: Sheet, shapeId: string): strin
   const revisionRow = drawsCloud(shape)
     ? row("Revision", input({ edit: "shape-revision", value: shape.revision ?? "", label: "Revision number in the cloud's triangle", placeholder: "None", data: who }))
     : "";
-  const styleRows = `${shapeStrokeRows([shape.id], shape.stroke)}${borderRow([shape])}${revisionRow}${arrow ? headRows(shape.id, arrow.heads) : ""}${textBackgroundRowHtml([shape])}${fillRowHtml([shape])}`;
+  const styleRows = `${styleRowsHtml([shape])}${borderRow([shape])}${revisionRow}${arrow ? headRows(shape.id, arrow.heads) : ""}${textBackgroundRowHtml([shape])}`;
   const length = lengthOf(shape);
   const props = length === null ? "" : section("properties", "Properties", row("Length", stat(formatRunLength(length, sheetScale(sheet)))));
   return `
@@ -481,7 +469,7 @@ function multiBody(document: PlotDocument, sheet: Sheet, items: readonly { kind:
     devices >= 2 ? row("Tags", `<button type="button" class="pp-btn" data-renumber-start title="Number these Devices again in walking order">${icon("renumber", 14)}Renumber…</button>`) : "",
   ].join("");
   const count = `<span class="pp-kind num">${items.length}</span>`;
-  const style = shapes.length > 0 ? section("style", "Style", shapeStrokeRows(shapeIds, shapes[0]!.stroke) + borderRow(shapes) + textBackgroundRowHtml(shapes) + fillRowHtml(shapes)) : "";
+  const style = shapes.length > 0 ? section("style", "Style", styleRowsHtml(shapes) + borderRow(shapes) + textBackgroundRowHtml(shapes)) : "";
   void document;
   // Rayon's multi-select Align row: the pick's own box is the reference.
   const movable = devices + shapeIds.length;

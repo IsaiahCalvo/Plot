@@ -16,6 +16,7 @@ import { PANEL_COMMANDS } from "./commands-panel.ts";
 import { PANEL_HAND_COMMANDS } from "./commands-panel-hand.ts";
 import { BLOCK_COMMANDS } from "./commands-block.ts";
 import { PLAN_COMMANDS } from "./commands-plan.ts";
+import { SHAPE_COMMANDS } from "./commands-shape.ts";
 import { RANGE_COMMANDS } from "./commands-range.ts";
 import { NOTES_COMMANDS } from "./commands-notes.ts";
 import { NOTES_LIBRARY_COMMANDS } from "./commands-notes-library.ts";
@@ -24,6 +25,7 @@ import { PAGE_COMMANDS } from "./commands-page.ts";
 import { VIEWPORT_COMMANDS } from "./commands-viewport.ts";
 import { OVERRIDE_COMMANDS } from "./commands-override.ts";
 import { GEAR_COMMANDS } from "./commands-gear.ts";
+import { HAND_GEAR_COMMANDS } from "./commands-hand-gear.ts";
 import type { Command } from "./command-types.ts";
 
 /**
@@ -35,6 +37,8 @@ import type { Command } from "./command-types.ts";
 export const COMMANDS: readonly Command[] = [
   ...JOB_COMMANDS,
   ...PLAN_COMMANDS,
+  // Shapes' Fill and outline, as the Style panel sets them (docs/research/hatch-and-color.md).
+  ...SHAPE_COMMANDS,
   ...NOTES_COMMANDS,
   ...NOTES_LIBRARY_COMMANDS,
   ...DEVICE_COMMANDS,
@@ -44,6 +48,8 @@ export const COMMANDS: readonly Command[] = [
   // The first v4 wave: closets, riser, pathways and the plan, schedules, front of the set, panels.
   ...CLOSET_COMMANDS,
   ...GEAR_COMMANDS,
+  // Wall and panel layouts drawn by hand from the Equipment Stencil (slice 18).
+  ...HAND_GEAR_COMMANDS,
   ...RISER_COMMANDS,
   ...PATHWAY_COMMANDS,
   ...SCHEDULE_COMMANDS,

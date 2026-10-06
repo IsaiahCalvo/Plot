@@ -544,11 +544,12 @@ function screenFloor(zoom: number, screenPx: number): number {
   return screenPxToUserUnits(zoom, screenPx);
 }
 
-function strokeAttrs(stroke: StrokeStyle, px: number, zoom: number, selected = false): string {
+function strokeAttrs(stroke: StrokeStyle, px: number, zoom: number): string {
   const dash = stroke.dash.map((item) => item * px).join(" ");
-  // Rayon's selected stroke is about 2 px on screen, so a hairline thickens
-  // while it is picked; a heavy line keeps its own weight.
-  const width = Math.max(stroke.weightIn * px, screenFloor(zoom, selected ? 2 : 1.35));
+  // A line draws at its own paper weight, held to 1 screen px so a hairline
+  // still shows. Picking it turns it blue but keeps its width: a thicker
+  // floor while picked hid every Stroke pick he made (control sweep, 2026-10-06).
+  const width = Math.max(stroke.weightIn * px, screenFloor(zoom, 1));
   return `fill="none" stroke="${escapeAttr(stroke.color)}" stroke-width="${width}" stroke-linecap="round" stroke-linejoin="round"${dash ? ` stroke-dasharray="${dash}"` : ""}`;
 }
 
@@ -599,7 +600,7 @@ function pathFromPoints(points: readonly Point[], px: number, closed: boolean): 
 
 export function svgForShape(shape: Shape, px: number, selected: boolean, zoom = 1, withHandles = selected): string {
   const geom = shape.geom;
-  const attrs = `${strokeAttrs(shape.stroke, px, zoom, selected)} class="shape-stroke" data-paper-weight="${shape.stroke.weightIn}"`;
+  const attrs = `${strokeAttrs(shape.stroke, px, zoom)} class="shape-stroke" data-paper-weight="${shape.stroke.weightIn}"`;
   const fillHit = isClosedGeom(geom) ? `fill="transparent"` : `fill="none"`;
   const hit = `${fillHit} stroke="transparent" stroke-width="${hitStrokeUnits(zoom, shape.stroke.weightIn)}" stroke-linecap="round" stroke-linejoin="round"`;
   let visible = "";
@@ -635,10 +636,10 @@ export function svgForShape(shape: Shape, px: number, selected: boolean, zoom = 
     const y = Math.min(geom.a.yIn, geom.b.yIn) * px;
     const w = Math.abs(geom.b.xIn - geom.a.xIn) * px;
     const h = Math.abs(geom.b.yIn - geom.a.yIn) * px;
-    visible = `<rect ${attrs} x="${x}" y="${y}" width="${w}" height="${h}" />`;
+    visible = `${shapeFillSvg(shape, px)}<rect ${attrs} x="${x}" y="${y}" width="${w}" height="${h}" />`;
     extras = `<rect ${hit} x="${x}" y="${y}" width="${w}" height="${h}" />`;
   } else if (geom.kind === "circle") {
-    visible = `<circle ${attrs} cx="${geom.cx * px}" cy="${geom.cy * px}" r="${geom.r * px}" />`;
+    visible = `${shapeFillSvg(shape, px)}<circle ${attrs} cx="${geom.cx * px}" cy="${geom.cy * px}" r="${geom.r * px}" />`;
     extras = `<circle ${hit} cx="${geom.cx * px}" cy="${geom.cy * px}" r="${geom.r * px}" />`;
   } else if (geom.kind === "arc") {
     const start = { xIn: geom.cx + Math.cos(geom.startRad) * geom.r, yIn: geom.cy + Math.sin(geom.startRad) * geom.r };
@@ -661,7 +662,7 @@ export function svgForShape(shape: Shape, px: number, selected: boolean, zoom = 
     extras = `<path ${hit} d="${d}" />`;
   } else if (geom.kind === "cloud") {
     const d = pathFromPoints(cloudOutline(geom.a, geom.b, geom.points), px, true);
-    visible = `<path ${attrs} d="${d}" />`;
+    visible = `${shapeFillSvg(shape, px)}<path ${attrs} d="${d}" />`;
     extras = `<path ${hit} d="${d}" />`;
   } else if (geom.kind === "text" || geom.kind === "callout") {
     const x = geom.origin.xIn * px;

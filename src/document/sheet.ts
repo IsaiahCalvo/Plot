@@ -12,6 +12,8 @@ import { scaleLabelOnPaper, scaleOfLabel } from "./scale.ts";
 import { STRIP_HEIGHT_IN, STRIP_RIGHT_IN } from "../sheet/title-block-layout.ts";
 import type { Underlay } from "./underlay.ts";
 import type { CustomPage, CustomTable } from "./tables/custom.ts";
+import type { HandLayout } from "./hand-gear.ts";
+import { scaleOf } from "./hand-scale.ts";
 
 export const AUTHORED_SHEET_KINDS = [
   "cover",
@@ -134,6 +136,11 @@ export type Sheet = {
   readonly customTable?: CustomTable;
   /** The second page and on of a long custom table: which table, which page. */
   readonly customPage?: CustomPage;
+  /**
+   * A wall or panel layout he draws himself from the Equipment Stencil
+   * (BUILD-PLAN slice 18, hand-gear.ts). Absent on every other Sheet.
+   */
+  readonly handLayout?: HandLayout;
 };
 
 export const TITLE_BLOCK_TEXT_FIELDS = [
@@ -307,6 +314,8 @@ export function drawingScaleLabel(sheet: Sheet, paper: "half" | "arch-d" = "half
  * NTS on the riser and a blank on schedules, three words for one fact).
  */
 export function titleBlockScaleLabel(sheet: Sheet, paper: "half" | "arch-d" = "half"): string {
+  // A layout he draws himself is to scale (slice 18): its scale, true on the paper it prints on.
+  if (sheet.handLayout) return scaleLabelOnPaper(scaleOf(sheet.handLayout.scale), paper);
   const front = sheet.kind === "cover" || sheet.kind === "legend" || sheet.kind === "drawingList";
   if (sheet.kind === "detail" || sheet.kind === "schedule" || sheet.kind === "riser" || sheet.kind === "typical" || (front && !sheet.viewport.underlay)) {
     return "None";

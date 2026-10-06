@@ -128,8 +128,11 @@ describe("the seventh review's fixes, in the browser", () => {
     await expect.poll(() => page.locator('.dock [data-desk-tool="select"][aria-pressed="true"] >> visible=true').count()).toBe(1);
     expect(await deskFocus(page)).toBe("viewport");
     expect(await planZoom(page)).toBe(zoomed);
-    // Done on the Viewport bar leaves in one press, even with a pick.
+    // Exit on the Viewport bar leaves in one press, even with a pick. The red
+    // Exit lies under the blue bar; hovering the bar slides the blue aside.
     await page.locator('[data-device-id][aria-label^="C-1-01,"]').first().click({ force: true });
+    await page.locator(".edit-slide >> visible=true").first().hover();
+    await page.waitForTimeout(400);
     await page.locator("[data-edit-done] >> visible=true").first().click();
     await expect.poll(() => deskFocus(page), { timeout: 5000 }).toBe("sheet");
     await page.close();

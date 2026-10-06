@@ -1,7 +1,9 @@
 import "../styles/tool-sets.css";
 import { defaultStroke } from "../document/shapes.ts";
 import { TEXT_BACKGROUNDS, parseTextBackground } from "../document/text-background.ts";
-import { isPaintTool, paintForTool, QUICK_COLORS, withToolPaint, type PaintTool, type ToolPaint } from "../document/tool-settings.ts";
+import { FILL_TOOLS, isPaintTool, paintForTool, QUICK_COLORS, withToolPaint, type PaintTool, type ToolPaint } from "../document/tool-settings.ts";
+import { fillRowsFor } from "./fill-style-panel.ts";
+import { installFillStyleListeners } from "./fill-style-bind.ts";
 import { setToolSettings, toolSettings } from "../sheet/tool-settings-client.ts";
 import { dashPattern, ppKit } from "./selection-panel.ts";
 
@@ -33,7 +35,8 @@ function colorRowHtml(tool: PaintTool, color: string): string {
       `<button type="button" class="paint-swatch" data-next-paint="color" data-value="${c.value}" data-tool="${tool}" aria-pressed="${c.value === color}" aria-label="${c.label}" title="${c.label}" style="--swatch:${c.value}"></button>`,
   ).join("");
   const custom = QUICK_COLORS.some((c) => c.value === color) ? "" : " is-on";
-  const picker = `<label class="paint-swatch is-custom${custom}" title="Pick a color" style="--swatch:${esc(color)}"><input type="color" data-next-paint="color" data-tool="${tool}" value="${esc(color)}" aria-label="Pick a color" /></label>`;
+  // More colors open the same picker every Fill and Outline swatch opens (color-popover.ts).
+  const picker = `<button type="button" class="paint-swatch is-custom${custom}" data-fs-swatch="line" data-fs-tool="${tool}" data-fs-color="${esc(color)}" title="More colors" aria-label="More colors" style="--swatch:${esc(color)}"></button>`;
   return row("Color", `<div class="paint-swatches" role="group" aria-label="Color">${quick}${picker}</div>`);
 }
 
@@ -56,7 +59,9 @@ export function nextPaintRowsHtml(tool: string): string {
         selectBox(`data-next-paint="background" data-tool="${tool}"`, TEXT_BACKGROUNDS.map((b) => ({ value: b.value, label: b.label, on: b.value === bgNow })), "Text background"),
       )
     : "";
-  return `${colorRowHtml(tool, stroke.color)}${row("Stroke", weights)}${row("Dash", dashes)}${background}`;
+  const fill = FILL_TOOLS.includes(tool) ? fillRowsFor([paint.fill ?? { kind: "none" }], `data-fs-tool="${tool}"`, "") : "";
+  installFillStyleListeners();
+  return `${colorRowHtml(tool, stroke.color)}${row("Stroke", weights)}${row("Dash", dashes)}${fill}${background}`;
 }
 
 /** The new paint for `tool` after he changes one field. Null when the value makes no sense. */
