@@ -1,5 +1,5 @@
 import type { PlotDocument } from "../document/model.ts";
-import { HAND_SCALES, typedPartsOf, type HandLayout } from "../document/hand-gear.ts";
+import { HAND_SCALES, handScaleWords, typedPartsOf, type HandLayout } from "../document/hand-gear.ts";
 import { stencilParts, STENCIL_GROUPS, typedPart, type HandPart, type PartRef } from "../document/hand-parts.ts";
 import { icon } from "../shell/icons.ts";
 
@@ -16,8 +16,23 @@ function esc(value: string): string {
   return value.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll('"', "&quot;");
 }
 
+/**
+ * Rack gear seen from the front, as a rack shows it: a panel with its two
+ * mounting ears and a row of ports. To scale a 1U part is a 19 x 1.75 in
+ * sliver, which read as a divider line in the tile (UI audit 9), so the
+ * panel is at least 8 units tall and grows a little with each U.
+ */
+function rackGearFigure(units: number): string {
+  const h = Math.min(22, 6 + units * 3);
+  const y = (30 - h) / 2;
+  const ears = `<line x1="5.5" x2="5.5" y1="${y}" y2="${y + h}"/><line x1="24.5" x2="24.5" y1="${y}" y2="${y + h}"/>`;
+  const ports = Array.from({ length: 5 }, (_, i) => `<rect class="gear-port" x="${8 + i * 3}" y="${y + h / 2 - 1}" width="2" height="2"/>`).join("");
+  return `<svg class="gear-fig is-rackGear" viewBox="0 0 30 30" aria-hidden="true"><rect x="2" y="${y}" width="26" height="${h}" rx="0.5"/>${ears}${ports}</svg>`;
+}
+
 /** A tile's picture: the box's shape, to scale against the tile's square; a rack shows its rows. */
 function figure(p: HandPart): string {
+  if (p.role === "rackGear") return rackGearFigure(p.units ?? 1);
   const k = 26 / Math.max(p.size.w, p.size.h);
   const w = Math.max(3, p.size.w * k), h = Math.max(2, p.size.h * k);
   const x = (30 - w) / 2, y = (30 - h) / 2;
@@ -66,7 +81,7 @@ export function renderEquipmentStencilHtml(document: PlotDocument, layout: HandL
   }).join("");
   const typed = typedPartsOf(document);
   const yours = `<section class="cat gear-cat" data-gear-group><h3 class="cat-head"><span class="cat-fold">Your parts</span><span class="cat-count num">${typed.length}</span></h3><div class="gear-tiles">${typed.map((t) => tile(typedPart(t), t)).join("")}</div>${typedForm()}</section>`;
-  const scales = HAND_SCALES.map((s) => `<option value="${s}" ${s === layout.scale ? "selected" : ""}>${s}" = 1'-0"</option>`).join("");
+  const scales = HAND_SCALES.map((s) => `<option value="${s}" ${s === layout.scale ? "selected" : ""}>${handScaleWords(s)}</option>`).join("");
   return `
     <aside class="rail rail-left gear-stencil" data-stencil data-gear-stencil="${layout.kind}" aria-label="Equipment Stencil">
       <div class="panel-head stencil-head"><h2 class="gear-stencil-title">Equipment Stencil</h2></div>

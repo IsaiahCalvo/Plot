@@ -11,10 +11,6 @@
   min-width: 0;
 }
 
-.fs-line.fs-outline {
-  grid-template-columns: auto minmax(0, 1.1fr) minmax(0, 1fr);
-}
-
 .fs-swatch {
   position: relative;
   width: var(--h-control);
@@ -117,6 +113,11 @@
   stroke: var(--ink);
   stroke-width: 0.8;
   stroke-linecap: round;
+}
+
+/* Dots on a heavier pen, so Sand and Concrete read at tile size. */
+.fs-preview .fs-preview-dots {
+  stroke-width: 1.15;
 }
 
 /* The popovers float on the page, outside #app's panels (float.ts). */

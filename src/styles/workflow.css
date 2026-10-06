@@ -126,7 +126,7 @@
 
 /* --- Renumber: the dock gives way to the command bar; new tags on the plan -- */
 
-body.is-renumbering [data-dock-slot] > :not(.renumber-stack, .edit-crumbs) {
+body.is-renumbering [data-dock-slot] > :not(.renumber-stack) {
   display: none;
 }
 

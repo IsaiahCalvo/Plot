@@ -1,6 +1,6 @@
 import { chromeState, setChromeState, openLeftPanel } from "./chrome-state.ts";
 import { icon } from "./icons.ts";
-import { commandById, runCommand, searchCommands, type Command } from "./command-registry.ts";
+import { commandById, exactShortName, runCommand, searchCommands, type Command } from "./command-registry.ts";
 import { activeTool } from "./contracts.ts";
 import { searchAll, searchHost, type SearchHit } from "../sheet/block-search.ts";
 import { armSymbol } from "../sheet/library-place.ts";
@@ -9,8 +9,10 @@ import { armSymbol } from "../sheet/library-place.ts";
  * Rayon's command line swaps the dock for a 578-wide card. Isaiah asked for
  * less (2026-10-06): the dock stays, and search is one row as wide as the dock,
  * joined to its top edge. Actions / Blocks on the left, the field after it, at
- * most five matches floating above. Up and Down move the highlight; Enter or
- * Space runs it; Esc closes the row.
+ * most five matches floating above. Up and Down move the highlight; Enter
+ * runs it; Esc closes the row. Space runs only an exact short name ("L",
+ * "RO", "DIM"), as in AutoCAD; otherwise it types a space, so two-word
+ * actions ("move plan", "cable schedule") can be typed.
  *
  * It re-renders its own rows as he types, never the whole app, so the caret
  * and the focus stay where they are.
@@ -32,7 +34,8 @@ function blockHits(query: string): SearchHit[] {
 function blockRowsHtml(query: string, active: number): string {
   const hits = blockHits(query);
   if (hits.length === 0) {
-    return `<p class="cl-empty">${query.trim() ? "No Block or library symbol by that name" : "Type a Block: camera, PTZ, REX, access point, desk…"}</p>`;
+    // The hint lives in the field's placeholder; nothing floats over an empty strip.
+    return query.trim() ? `<p class="cl-empty">No Block or library symbol by that name</p>` : "";
   }
   return hits
     .map((hit, index) => {
@@ -61,7 +64,7 @@ function rowsHtml(query: string, active: number): string {
   }
   const hits = searchCommands(query);
   if (hits.length === 0) {
-    return `<p class="cl-empty">${query ? "No action by that name" : "Type an action: line, issue, trim, fit…"}</p>`;
+    return query.trim() ? `<p class="cl-empty">No action by that name</p>` : "";
   }
   return hits
     .map((command, index) => {
@@ -74,7 +77,9 @@ function rowsHtml(query: string, active: number): string {
 
 export function renderCommandLineHtml(): string {
   const line = chromeState().commandLine;
-  const hint = tab === "blocks" ? "Search Blocks and Libraries" : "Type an action";
+  // The hint is the field's placeholder (Isaiah, 2026-10-06), so it goes away
+  // as he types and there is no second line above the strip.
+  const hint = tab === "blocks" ? "Type a Block: camera, PTZ, REX, desk" : "Type an action: line, issue, trim, fit";
   // One row on the dock's top edge (Isaiah, 2026-10-06): the switch, then the
   // field. The matches float above it and grow upward.
   return `<div class="command-line" data-command-line role="dialog" aria-label="Command line">
@@ -89,6 +94,83 @@ export function renderCommandLineHtml(): string {
 }
 
 let repaint: () => void = () => {};
+
+/* --- grow and shrink (Isaiah, 2026-10-06) ---------------------------------
+   The strip grows up out of the dock's top edge and shrinks back into it.
+   The whole app repaints on open and on close, so `applyChromeState` calls
+   `animateCommandLine` after each paint: the first paint with the strip open
+   plays the grow; the first paint with it closed puts a copy of the old strip
+   (no matches, not focusable, no data hooks) back on the dock and shrinks it. */
+
+let shownOpen = false;
+let stripHtml: string | null = null;
+let lastQuery = "";
+const GROW_MS = 160;
+
+function calmMotion(frame: HTMLElement): boolean {
+  if (frame.classList.contains("is-phone")) return true;
+  return typeof window.matchMedia === "function" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+}
+
+/** Run `done` once the grow ends, or a beat later if no animation fires. */
+export function afterGrow(node: HTMLElement, done: () => void): void {
+  let ran = false;
+  const finish = (): void => {
+    if (ran) return;
+    ran = true;
+    done();
+  };
+  node.addEventListener("animationend", (event) => {
+    if (event.target === node) finish();
+  });
+  window.setTimeout(finish, GROW_MS + 80);
+}
+
+export function animateCommandLine(frame: HTMLElement): void {
+  const open = chromeState().commandLine.open;
+  const strip = frame.querySelector<HTMLElement>("[data-command-line]");
+  const calm = calmMotion(frame);
+  if (open) {
+    if (!strip) return;
+    const host = strip.parentElement;
+    if (!shownOpen && !calm && host?.classList.contains("dock-search-host")) {
+      host.classList.add("is-opening");
+      afterGrow(strip, () => host.classList.remove("is-opening"));
+    }
+    shownOpen = true;
+    stripHtml = strip.outerHTML;
+    lastQuery = chromeState().commandLine.query;
+    return;
+  }
+  const was = shownOpen ? stripHtml : null;
+  shownOpen = false;
+  stripHtml = null;
+  if (!was || calm || strip) return;
+  const dock = frame.querySelector<HTMLElement>('[data-dock-slot][data-slot-shows="dock"] > [data-dock]');
+  if (!dock) return;
+  const holder = document.createElement("div");
+  holder.innerHTML = was;
+  const ghost = holder.firstElementChild as HTMLElement | null;
+  if (!ghost) return;
+  ghost.querySelector(".cl-list")?.remove();
+  ghost.removeAttribute("data-command-line");
+  ghost.removeAttribute("role");
+  ghost.setAttribute("aria-hidden", "true");
+  ghost.setAttribute("inert", "");
+  const field = ghost.querySelector<HTMLInputElement>("input");
+  field?.removeAttribute("data-command-input");
+  const host = document.createElement("div");
+  host.className = "dock-search-host is-closing";
+  dock.before(host);
+  host.append(ghost, dock);
+  if (field) field.value = lastQuery;
+  afterGrow(ghost, () => {
+    if (host.isConnected) {
+      host.before(dock);
+      host.remove();
+    }
+  });
+}
 
 /** `bind-chrome` hands in its `applyChromeState`, so opening swaps the slot. */
 export function setCommandLineRepaint(fn: () => void): void {
@@ -151,6 +233,7 @@ function onInput(event: Event): void {
     return;
   }
   setChromeState({ commandLine: { open: true, query: field.value, active: 0 } });
+  lastQuery = field.value;
   refreshRows();
 }
 
@@ -167,10 +250,16 @@ function onKey(event: KeyboardEvent): void {
     const active = count === 0 ? 0 : (line.active + step + count) % count;
     setChromeState({ commandLine: { ...line, active } });
     refreshRows();
-  } else if (event.key === "Enter" || (event.key === " " && line.query.trim() !== "")) {
+  } else if (event.key === "Enter") {
     event.preventDefault();
     event.stopPropagation();
     runActive();
+  } else if (event.key === " " && tab === "actions" && line.active === 0 && field.selectionStart === field.value.length && exactShortName(line.query)) {
+    // Space after a short name runs it ("L" then Space is Line); any other Space types.
+    event.preventDefault();
+    event.stopPropagation();
+    const command = exactShortName(line.query);
+    if (command) runPicked(command);
   } else if (event.key === "Tab") {
     event.preventDefault();
     tab = tab === "actions" ? "blocks" : "actions";

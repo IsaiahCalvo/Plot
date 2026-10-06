@@ -132,7 +132,9 @@ export async function polygonWalk() {
   await wait(400);
   for (const [x, y] of [[v.xIn + 1, v.yIn + 1], [v.xIn + 1.3, v.yIn + 1], [v.xIn + 1.2, v.yIn + 1.3]]) {
     const p = at(x, y);
-    await page.mouse.click(p.x, p.y, { modifiers: ["Alt"] });
+    await page.keyboard.down("Alt");
+    await page.mouse.click(p.x, p.y);
+    await page.keyboard.up("Alt");
     await wait(120);
   }
   await page.keyboard.press("Enter");

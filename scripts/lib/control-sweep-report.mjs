@@ -11,7 +11,7 @@ export function verdict(surface, row) {
   if (row.note.startsWith("could not")) return "broken";
   if (row.signals.length === 0) return "dead";
   if (row.signals.length === 1 && row.signals[0] === "dom") return "quiet";
-  if (surface.deskShows && row.action !== "clicked" && row.signals.includes("saved") && !row.signals.includes("desk")) return "unseen";
+  if (surface.deskShows && !row.action.startsWith("clicked") && row.signals.includes("saved") && !row.signals.includes("desk")) return "unseen";
   return "ok";
 }
 

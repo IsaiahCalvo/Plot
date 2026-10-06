@@ -1,4 +1,7 @@
-import { cleanFillStyle, type FillStyleInput } from "../document/fill-style.ts";
+import { cleanFillStyle, FILL_GRAY, FILL_PRESETS, HATCH_COLOR, WALL_SOLID_GRAY, type FillStyle, type FillStyleInput } from "../document/fill-style.ts";
+import { hatchPattern } from "../document/hatch.ts";
+import { wallDraft } from "../sheet/wall-focus.ts";
+import { repaintApp } from "./contracts.ts";
 import type { ShapeStyleEdit } from "../document/fill-style-actions.ts";
 import { isPaintTool, paintForTool, withToolPaint, type PaintTool } from "../document/tool-settings.ts";
 import { defaultStroke } from "../document/shapes.ts";
@@ -19,34 +22,83 @@ function sheetId(): string {
   return (document.querySelector("[data-desk]") as HTMLElement | null)?.dataset.sheetId ?? "";
 }
 
-function describe(edit: ShapeStyleEdit): string {
-  if (edit.stroke?.color) return "Outline color changed";
+/** A color by its preset name ("blue"), else its hex. */
+function colorWords(hex: string): string {
+  const preset = FILL_PRESETS.find((item) => item.value === hex.toLowerCase());
+  return preset ? preset.label.toLowerCase() : hex;
+}
+
+function capital(text: string): string {
+  return text.slice(0, 1).toUpperCase() + text.slice(1);
+}
+
+/**
+ * The toast names the Fill he now has (UI audit 9, Left 4): "Fill: Brick
+ * hatch", "Fill: Solid blue", not "Hatch changed". `base` is the Fill the row
+ * showed, so a Solid pick names the color it keeps.
+ */
+export function describeStyleEdit(edit: ShapeStyleEdit, base?: FillStyle): string {
+  if (edit.stroke?.color) return `Outline: ${colorWords(edit.stroke.color)}`;
   if (edit.stroke) return "Outline changed";
   const fill = edit.fill;
-  if (fill?.kind === "none") return "Fill removed";
-  if (fill?.color) return "Fill color changed";
-  if (fill?.scale !== undefined) return "Hatch scale changed";
-  if (fill?.angleDeg !== undefined) return "Hatch angle changed";
-  return fill?.kind === "solid" ? "Fill set to solid" : "Hatch changed";
+  if (!fill) return "Style changed";
+  if (fill.kind === "none") return "Fill: None";
+  if (fill.scale !== undefined) return "Hatch scale changed";
+  if (fill.angleDeg !== undefined) return "Hatch angle changed";
+  let now: FillStyle | null = null;
+  try {
+    now = cleanFillStyle(fill, base);
+  } catch {
+    now = null;
+  }
+  if (!now || now.kind === "none") return fill.kind === "solid" ? "Fill: Solid" : "Fill changed";
+  if (now.kind === "solid") return `Fill: Solid ${colorWords(now.color)}`;
+  const label = hatchPattern(now.pattern)?.label ?? now.pattern;
+  return fill.color !== undefined ? `Fill: ${capital(colorWords(now.color))} ${label.toLowerCase()} hatch` : `Fill: ${label} hatch`;
+}
+
+/** The Fill the row shows now, read off its type button and swatch. */
+function rowFill(from: HTMLElement): FillStyle | undefined {
+  // The swatch and the type button share one line (fill-style-panel.ts).
+  const box = from.closest(".fs-line");
+  const now = box?.querySelector<HTMLElement>("[data-fs-type]")?.dataset.fsNow ?? "";
+  const color = box?.querySelector<HTMLElement>('[data-fs-swatch="fill"]')?.dataset.fsColor ?? "";
+  if (!now || now === "none") return { kind: "none" };
+  if (!color) return undefined;
+  if (now === "solid") return { kind: "solid", color };
+  return { kind: "hatch", pattern: now, color, scale: 1, angleDeg: 0 };
 }
 
 /** Sends the edit to the target. A string back means Plot refused it, and says why. */
-export function applyStyleEdit(from: HTMLElement, edit: ShapeStyleEdit): string | void {
+export function applyStyleEdit(from: HTMLElement, edit: ShapeStyleEdit, inline = false): string | void {
   const tool = from.dataset.fsTool;
+  if (tool === "wall") return editNextWall(edit);
   if (tool && isPaintTool(tool)) return editTool(tool, edit);
   const ids = (from.dataset.fsIds ?? "").split(",").filter(Boolean);
   if (ids.length === 0) return;
   const send = panelAction.peek();
   if (!send) return "This job is open read-only.";
-  const refused = send({ type: "setShapeStyle", sheetId: sheetId(), shapeIds: ids, style: edit }, describe(edit));
+  const refused = send({ type: "setShapeStyle", sheetId: sheetId(), shapeIds: ids, style: edit }, describeStyleEdit(edit, rowFill(from)), inline);
   return typeof refused === "string" ? refused : undefined;
+}
+
+/** The Wall tool's Next wall Fill: kept for this session, as its Thickness is. */
+function editNextWall(edit: ShapeStyleEdit): string | void {
+  if (!edit.fill) return;
+  try {
+    const now = wallDraft.fill ?? { kind: "solid" as const, color: WALL_SOLID_GRAY };
+    wallDraft.fill = cleanFillStyle(edit.fill, now, { scale: 0.35, solid: WALL_SOLID_GRAY, hatch: "#131313" });
+    repaintApp.peek()?.();
+  } catch (error) {
+    return error instanceof Error ? error.message : String(error);
+  }
 }
 
 function editTool(tool: PaintTool, edit: ShapeStyleEdit): string | void {
   const settings = toolSettings();
   const paint = paintForTool(settings, tool);
   try {
-    const fill = edit.fill ? cleanFillStyle(edit.fill, paint.fill ?? { kind: "none" }, { scale: 0.5 }) : paint.fill;
+    const fill = edit.fill ? cleanFillStyle(edit.fill, paint.fill ?? { kind: "none" }, { scale: 0.5, solid: FILL_GRAY, hatch: HATCH_COLOR }) : paint.fill;
     const stroke = edit.stroke ? defaultStroke({ ...paint.stroke, ...edit.stroke, ...(edit.stroke.dash ? { dash: [...edit.stroke.dash] } : {}) }) : paint.stroke;
     const { fill: _old, ...rest } = paint;
     setToolSettings(withToolPaint(settings, tool, { ...rest, stroke, ...(fill && fill.kind !== "none" ? { fill } : {}) }));
@@ -75,7 +127,7 @@ function onClick(event: MouseEvent): void {
       anchor: swatch,
       label: which === "line" ? "Outline color" : "Fill color",
       value: swatch.dataset.fsColor || null,
-      onPick: (hex) => applyStyleEdit(swatch, which === "line" ? { stroke: { color: hex } } : { fill: { color: hex } }),
+      onPick: (hex) => applyStyleEdit(swatch, which === "line" ? { stroke: { color: hex } } : { fill: { color: hex } }, true),
     });
     return;
   }
@@ -101,7 +153,7 @@ function onChange(event: Event): void {
     if (text === "" || text === field.dataset.ppWas) return;
     const value = Number(text);
     const edit: FillStyleInput = field.matches("[data-fs-scale]") ? { scale: Number.isFinite(value) ? value : Number.NaN } : { angleDeg: Number.isFinite(value) ? value : Number.NaN };
-    showRefusal(field, applyStyleEdit(field, { fill: edit }));
+    showRefusal(field, applyStyleEdit(field, { fill: edit }, true));
   }
 }
 

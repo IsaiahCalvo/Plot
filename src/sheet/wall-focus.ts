@@ -1,5 +1,6 @@
 import type { Sheet } from "../document/sheet.ts";
 import type { OpeningKind } from "../document/walls.ts";
+import type { FillStyle } from "../document/fill-style.ts";
 import { DEFAULT_WALL_IN, DEFAULT_WALL_WORLD_IN, OPENING_WORLD_WIDTH } from "../document/walls.ts";
 
 /**
@@ -33,9 +34,11 @@ type Draft = {
   openingKind: OpeningKind;
   /** Paper inches, or null for the kind's usual width. */
   openingWidthIn: number | null;
+  /** The next wall's Fill, or null for the stock Solid gray. */
+  fill: FillStyle | null;
 };
 
-export const wallDraft: Draft = { thicknessIn: null, openingKind: "door", openingWidthIn: null };
+export const wallDraft: Draft = { thicknessIn: null, openingKind: "door", openingWidthIn: null, fill: null };
 
 let openScale: number | null = null;
 let openSheet: Sheet | null = null;

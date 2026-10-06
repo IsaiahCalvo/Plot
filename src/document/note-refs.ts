@@ -60,7 +60,8 @@ function sheetFor(host: NoteRefHost, what: string): Sheet | undefined {
     const code = typical[1]!.trim().toUpperCase();
     const found = host.typicals.find((item) => typicalCode(item).toUpperCase() === code);
     const id = found ? typicalSheetOf({ typicals: host.typicals, devices: host.devices, sections: host.sections as never }, found.id) : null;
-    return id ? bySetOrder(host, (sheet) => sheet.id === id) : undefined;
+    // typicalSheetOf gives the drawing number ("L01"); a Sheet's id is "L1".
+    return id ? bySetOrder(host, (sheet) => drawingNumber(sheet.id) === id) : undefined;
   }
   const wall = /^wall:(.+)$/i.exec(key);
   if (wall) {

@@ -1,4 +1,4 @@
-import { HATCH_PATTERNS, hatchSegments } from "../document/hatch.ts";
+import { HATCH_PATTERNS, hatchSegments, paperFactor } from "../document/hatch.ts";
 import { floatBeside } from "./float.ts";
 
 /**
@@ -10,18 +10,46 @@ import { floatBeside } from "./float.ts";
 const PREVIEW = { w: 30, h: 18, inches: 1.2 };
 const previews = new Map<string, string>();
 
-/** A 30×18 px picture of a pattern at scale 1. Cached: the lines never change. */
+/**
+ * A 30×18 px picture of a pattern at its paper size. Cached: the lines never change.
+ *
+ * At tile size a few patterns read as blank (UI audit 9: Concrete, Sand), so
+ * the picture alone, never the sheet, gets two helps: dots (zero-length
+ * dashes) draw on a heavier pen, and a pattern with too little ink in the
+ * tile is drawn smaller until it has enough to read.
+ */
 export function hatchPreviewSvg(pattern: string): string {
   const hit = previews.get(pattern);
   if (hit) return hit;
   const px = PREVIEW.w / PREVIEW.inches;
   const box = { x0: 0, y0: 0, x1: PREVIEW.inches, y1: (PREVIEW.h / PREVIEW.w) * PREVIEW.inches };
-  const d = hatchSegments(pattern, box, 1)
-    .map(([a, b]) => `M${(a.xIn * px).toFixed(1)} ${(a.yIn * px).toFixed(1)}L${(b.xIn * px).toFixed(1)} ${(b.yIn * px).toFixed(1)}`)
-    .join("");
-  const svg = `<svg class="fs-preview" viewBox="0 0 ${PREVIEW.w} ${PREVIEW.h}" width="${PREVIEW.w}" height="${PREVIEW.h}" aria-hidden="true"><path d="${d}" /></svg>`;
+  let scale = paperFactor(pattern);
+  let segments = hatchSegments(pattern, box, scale);
+  // Only the patterns drawn at a building's size (AR-CONC, AR-SAND, Gravel); Crosses stays sparse on purpose.
+  for (let tries = 0; scale < 1 && tries < 4 && inkOf(segments) < MIN_INK_IN; tries += 1) {
+    scale *= 0.7;
+    segments = hatchSegments(pattern, box, scale);
+  }
+  const path = (list: typeof segments) =>
+    list.map(([a, b]) => `M${(a.xIn * px).toFixed(1)} ${(a.yIn * px).toFixed(1)}L${(b.xIn * px).toFixed(1)} ${(b.yIn * px).toFixed(1)}`).join("");
+  const dots = segments.filter(isDot);
+  const lines = segments.filter((segment) => !isDot(segment));
+  const svg = `<svg class="fs-preview" viewBox="0 0 ${PREVIEW.w} ${PREVIEW.h}" width="${PREVIEW.w}" height="${PREVIEW.h}" aria-hidden="true"><path d="${path(lines)}" />${dots.length > 0 ? `<path class="fs-preview-dots" d="${path(dots)}" />` : ""}</svg>`;
   previews.set(pattern, svg);
   return svg;
+}
+
+/** Inches of ink a tile needs to read as a pattern, not as white: Crosses has about 4. */
+const MIN_INK_IN = 4;
+const DOT_IN = 0.01;
+
+function isDot([a, b]: [{ xIn: number; yIn: number }, { xIn: number; yIn: number }]): boolean {
+  return Math.hypot(a.xIn - b.xIn, a.yIn - b.yIn) < DOT_IN;
+}
+
+/** Ink in a tile: the length of the lines, each dot counted as a short dash. */
+function inkOf(segments: readonly [{ xIn: number; yIn: number }, { xIn: number; yIn: number }][]): number {
+  return segments.reduce((sum, [a, b]) => sum + Math.max(Math.hypot(a.xIn - b.xIn, a.yIn - b.yIn), 0.04), 0);
 }
 
 let open: { root: HTMLElement; close: () => void } | null = null;

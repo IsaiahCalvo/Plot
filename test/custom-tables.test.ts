@@ -44,10 +44,18 @@ describe("Custom tables", () => {
     expect(pages).toBeGreaterThan(1);
     const sheets = allSheets(next).filter((sheet) => sheet.customTable?.id === id || sheet.customPage?.table === id);
     expect(sheets).toHaveLength(pages);
-    expect(sheets[1]!.titleBlock.drawingTitle).toBe(`Owner Equipment (2 of ${pages})`);
-    // Fewer rows: the extra pages go.
+    // The run reads like every other run in the set: "Cable Schedule 1 of 2" (UI audit 9).
+    expect(sheets[0]!.titleBlock.drawingTitle).toBe(`Owner Equipment 1 of ${pages}`);
+    expect(sheets[1]!.titleBlock.drawingTitle).toBe(`Owner Equipment 2 of ${pages}`);
+    expect(sheets[1]!.name).toBe(`Owner Equipment 2 of ${pages}`);
+    // A renamed table renames the whole run.
+    const renamed = run(next, { type: "editCustomTable", table: id, title: "Owner Gear" });
+    const run2 = allSheets(renamed).filter((sheet) => sheet.customTable?.id === id || sheet.customPage?.table === id);
+    expect(run2.map((sheet) => sheet.titleBlock.drawingTitle)).toEqual(Array.from({ length: pages }, (_, i) => `Owner Gear ${i + 1} of ${pages}`));
+    // Fewer rows: the extra pages go and the table's Sheet takes its plain name back.
     const short = run(next, { type: "editCustomTable", table: id, deleteRows: Array.from({ length: 290 }, (_, i) => i + 10) });
     expect(allSheets(short).filter((sheet) => sheet.customPage)).toHaveLength(0);
+    expect(allSheets(short).find((sheet) => sheet.customTable?.id === id)!.titleBlock.drawingTitle).toBe("Owner Equipment");
   });
 
   it("types in the blank last row to add a row, and a cleared last row goes", () => {

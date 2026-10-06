@@ -80,11 +80,17 @@ await page.waitForTimeout(200);
 const mid = (await aerialPx())(250, 300);
 await page.mouse.click(mid.x, mid.y);
 await page.waitForTimeout(400);
-const fill = page.locator("select[data-shape-fill]").first();
-if (await fill.count()) await fill.selectOption("hatch");
+// The Style section's Fill type list (fill-style-panel.ts): open it, pick the 45° hatch.
+const fillType = page.locator("button[data-fs-type]:visible").first();
+if (await fillType.count()) {
+  await fillType.click();
+  await page.waitForTimeout(200);
+  await page.locator('.fs-opt[data-value="ANSI31"]').first().click();
+}
 await page.waitForTimeout(400);
-all = await waitForJobs(page, (j) => sheetOf(j[SCHOOL], SITE).shapes.some((s) => s.geom.fill === "hatch"));
-report("hatch the building", sheetOf(all[SCHOOL], SITE).shapes.some((s) => s.geom.fill === "hatch"), await toastText(page));
+const hatched = (s) => s.fill?.kind === "hatch" || s.geom.fill === "hatch";
+all = await waitForJobs(page, (j) => sheetOf(j[SCHOOL], SITE).shapes.some(hatched));
+report("hatch the building", sheetOf(all[SCHOOL], SITE).shapes.some(hatched), await toastText(page));
 await shot(page, "04-hatched");
 
 // 3. Hide the photo for print.
@@ -118,7 +124,7 @@ await page.reload();
 await page.waitForSelector(".app.has-project", { timeout: 30000 });
 await page.waitForTimeout(1000);
 sheet = sheetOf((await jobs(page))[SCHOOL], SITE);
-report("reload keeps the outline, the axis is cleared", sheet.viewport.underlay.trace?.axisDeg === undefined && sheet.shapes.some((s) => s.geom.fill === "hatch"));
+report("reload keeps the outline, the axis is cleared", sheet.viewport.underlay.trace?.axisDeg === undefined && sheet.shapes.some(hatched));
 
 // 6. Issue: the preview shows.
 await openSheetTab(page, SITE);
