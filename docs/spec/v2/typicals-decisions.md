@@ -516,3 +516,11 @@ UX architecture slice 13 (2026-10-06). Design: `docs/ui/ux-architecture/page-sta
 - 2026-10-06 (made by Claude, Isaiah may overrule): The Patching Schedule takes the same Print control as the other schedules: columns, order and "Print in this order", sorted inside each closet. Tag always prints. With no choice it prints every column in Schneider's order, as before.
 - 2026-10-06 (made by Claude, Isaiah may overrule): Excel keeps every column and follows the print order: the printed columns first, in print order, then the columns that do not print, in Plot's order, on the right. The header row stays the plain column names (no note), so Import still finds each column. The rows follow "Print in this order". On Patching the Sheet column sits just before Location, and a closet heading stays under Tag. A custom table keeps its row order in Excel, since its rows come back by number. The Camera and Door files are the editing tables (Tag, Type, Sheet), not the printed ones, so they keep their own order.
 
+
+### The tab card's width and the strips' motion (UI audit 10)
+
+Look: `scripts/tab-card-width-look.mjs` (Sample School, Two-Story, Demo Office at 1440 x 900; the right panel folded at 1200) and `scripts/tab-card-smooth-look.mjs` (frames in `docs/ui/tab-card-fit/smooth-*.png`).
+
+- 2026-10-06 (made by Claude, Isaiah may overrule): The Sheet tab card stays anchored left, as Rayon's, so the tabs never shift when pages are added. It grows right as far as there is room, to 12 px short of the right panel (or of the folded panel's header, or of the pane's edge in split view), before the tabs scroll. A short job keeps a short card.
+- 2026-10-06 (made by Claude, Isaiah may overrule): While Viewport, Title block or Move plan is on, the card is at least as wide as the strip's whole line and Done, never wider than that room. Its width moves with the strip's height, so it opens out and folds back in one motion.
+- 2026-10-06 (made by Claude, Isaiah may overrule): The card and the dock are each one shape whose corners never change; a strip only changes that shape's height, and draws no corners of its own. The last frame of a close is the resting card or dock exactly, and the search row's divider fades with its height.

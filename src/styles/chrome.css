@@ -1030,6 +1030,25 @@ button:disabled,
   animation-fill-mode: forwards;
 }
 
+/* The divider fades with the row's height, on the same curve, so it never
+   rides the shape's top edge as a line and then pops away at the end. */
+.dock-search-host.is-opening > .command-line::after {
+  animation: divider-fade var(--dur-grow) var(--ease-grow);
+}
+
+.dock-search-host.is-closing > .command-line::after {
+  animation: divider-fade var(--dur-grow) var(--ease-grow) reverse forwards;
+}
+
+@keyframes divider-fade {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
 @keyframes shape-grow-up {
   from {
     top: 0;
@@ -1386,11 +1405,17 @@ label.dock-btn {
 
 /* --- over the canvas: sheet tabs, toast, readout --------------------------- */
 
+/* Anchored left, as Rayon's, so the tabs never shift when pages are added.
+   It grows right as far as the canvas allows, to 12 px short of the right
+   panel (or the canvas edge when the panel is shut), before the tabs scroll.
+   A short job keeps a short card (made by Claude, 2026-10-06). */
 .sheet-tabs {
+  --tabs-left: var(--sp-2);
+  --tabs-room: calc(100% - var(--tabs-left) - var(--sp-3));
   position: absolute;
   top: var(--sp-2);
-  left: var(--sp-2);
-  max-width: calc(100% - var(--sp-4) - 200px);
+  left: var(--tabs-left);
+  max-width: var(--tabs-room);
   pointer-events: auto;
 }
 
@@ -2348,6 +2373,12 @@ label.dock-btn {
   height: auto;
 }
 
+/* Folded, the panel's header floats at the canvas's top right; the tabs stop
+   12 px short of it, as they do of the open panel. */
+.is-props-idle .sheet-tabs {
+  --tabs-room: calc(100% - var(--tabs-left) - var(--w-right-rail) - var(--sp-2) - var(--sp-3));
+}
+
 .is-props-idle .props-body {
   display: none;
 }
@@ -2377,7 +2408,7 @@ label.dock-btn {
    on the canvas that is left, so it never lands on the tabs. */
 .is-medium.is-left-open .sheet-tabs,
 .is-narrow.is-left-open .sheet-tabs {
-  left: calc(var(--sp-2) + var(--w-left-rail) + var(--sp-2));
+  --tabs-left: calc(var(--sp-2) + var(--w-left-rail) + var(--sp-2));
 }
 
 .is-medium.is-left-open .toast-stack,
