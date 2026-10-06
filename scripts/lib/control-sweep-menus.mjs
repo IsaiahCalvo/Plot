@@ -51,15 +51,15 @@ export const MENU_SURFACES = [
     await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2, { button: "right" });
   }),
   opened("Split view", async (page) => {
-    await page.locator("[data-split-menu]").first().click();
+    await page.locator("[data-split-menu]:visible").first().click();
     await page.waitForTimeout(250);
     const split = page.locator("[role=menuitem], button").filter({ hasText: /split|side by side/i }).first();
     await split.click();
   }),
   opened("Whole set view", async (page) => {
-    await page.locator("[data-split-menu]").first().click();
+    await page.locator("[data-split-menu]:visible").first().click();
     await page.waitForTimeout(250);
-    await page.locator("[role=menuitem], button").filter({ hasText: /whole set|all sheets/i }).first().click();
+    await page.locator("[role=menuitem], button").filter({ hasText: /whole set: grid/i }).first().click();
   }),
   opened("Selection bar (device)", async (page) => {
     await enterPlan(page);

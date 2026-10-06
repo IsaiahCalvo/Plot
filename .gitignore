@@ -24,3 +24,7 @@ __pycache__/
 
 # Live test site build (npm run site:build)
 dist-site/
+docs/ui/control-sweep/last-run.json
+
+# The agent rebuild proof (scripts/agent-rebuild-proof.mjs) keeps its throwaway jobs here with --keep
+.scratch-agent-rebuild/
