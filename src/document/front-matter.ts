@@ -14,7 +14,17 @@ export type Abbreviation = { readonly code: string; readonly meaning: string };
 export type PendingRfi = { readonly gc: string; readonly se: string; readonly description: string };
 
 /** A PDF he attached to an Attached row: printed at the end of a whole-set Issue, after the last Sheet. */
-export type AttachmentFile = { readonly name: string; readonly bytesBase64: string; readonly pages: number };
+export type AttachmentFile = {
+  readonly name: string;
+  /** The PDF itself. Empty when its file is not in the job folder (moved or deleted outside Plot): nothing prints for it. */
+  readonly bytesBase64: string;
+  readonly pages: number;
+  /**
+   * The PDF's file beside the .plt in the job folder (slice 19 leftover): the job file names it and
+   * keeps no copy. Absent while it lives only in the job (a new pick before its first save, the demo site).
+   */
+  readonly fileName?: string;
+};
 
 /**
  * An outside document listed on the Drawing List as "Attached" (slice 19): a
@@ -125,8 +135,17 @@ function parseAttachment(value: unknown): Attachment | null {
   const file = (typeof raw.file === "object" && raw.file !== null ? raw.file : {}) as Record<string, unknown>;
   const bytes = typeof file.bytesBase64 === "string" ? file.bytesBase64 : "";
   const pages = Number(file.pages);
-  if (!bytes || !Number.isInteger(pages) || pages < 1) return { title };
-  return { title, file: { name: text(file.name, 200) || "attachment.pdf", bytesBase64: bytes, pages } };
+  // A PDF kept beside the job file is named, not copied in: its bytes come back when the job opens.
+  const fileName = safeAttachmentName(text(file.fileName, 200));
+  if ((!bytes && !fileName) || !Number.isInteger(pages) || pages < 1) return { title };
+  return { title, file: { name: text(file.name, 200) || "attachment.pdf", bytesBase64: bytes, pages, ...(fileName ? { fileName } : {}) } };
+}
+
+/** A PDF's file name as the job folder takes it: no folders, no characters Windows refuses, ".pdf" at the end. Empty for none. */
+export function safeAttachmentName(name: string): string {
+  const base = name.split(/[\\/]/).pop()!.replace(/[<>:"|?*\u0000-\u001f]/g, "").replace(/^[\s.]+|[\s.]+$/g, "").slice(0, 120);
+  if (!base) return "";
+  return /\.pdf$/i.test(base) ? base : `${base}.pdf`;
 }
 
 /** The Drawing List's Attached rows, none on a job from before them. */

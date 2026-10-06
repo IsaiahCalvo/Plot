@@ -29,9 +29,13 @@ function rowHtml(item: Attachment, index: number): string {
   const remove = `<button type="button" class="icon-btn fp-move" data-front-attach-remove="${index}" aria-label="Take ${ppKit.esc(item.title)} off the Drawing List" title="Take it off the Drawing List" ${off}>${icon("x", 14)}</button>`;
   const file = item.file;
   const pages = file ? `${file.pages} page${file.pages === 1 ? "" : "s"}` : "";
-  const what = file
-    ? `<p class="pp-note fp-attach-pdf" title="${ppKit.esc(file.name)}">${ppKit.esc(file.name)} · ${pages}. It prints at the end of the Issue.</p>`
-    : `<p class="pp-note fp-attach-pdf">No PDF. The Drawing List lists it, and nothing prints for it.</p>`;
+  // The PDF is its own file beside the job file (attachment-store.ts); the job only names it.
+  const kept = file?.fileName ? ` It is ${ppKit.esc(file.fileName)} in the job folder.` : "";
+  const what = !file
+    ? `<p class="pp-note fp-attach-pdf">No PDF. The Drawing List lists it, and nothing prints for it.</p>`
+    : !file.bytesBase64
+      ? `<p class="pp-note is-warn fp-attach-pdf" data-attach-missing title="${ppKit.esc(file.fileName ?? file.name)}">${ppKit.esc(file.fileName ?? file.name)} is not in the job folder, so nothing prints for it. Put it back beside the job file, or attach the PDF again.</p>`
+      : `<p class="pp-note fp-attach-pdf" title="${ppKit.esc(file.name)}">${ppKit.esc(file.name)} · ${pages}. It prints at the end of the Issue.${kept}</p>`;
   const drop = file ? `<button type="button" class="pp-btn" data-front-attach-drop="${index}" ${off}>Remove PDF</button>` : "";
   return `<div class="fp-attach" data-front-attach="${index}"><div class="pp-row fp-rfi-wide"><div class="pp-val"><div class="fp-rfi-words">${name}${remove}</div></div></div>${what}<div class="pp-actions">${fileButton(index, false, Boolean(file))}${drop}</div><p class="pp-note is-warn fp-attach-why" data-attach-why hidden></p></div>`;
 }

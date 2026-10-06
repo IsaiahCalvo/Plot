@@ -1,3 +1,5 @@
+import { missingAttachments } from "./print-attachments.ts";
+import type { FrontMatter } from "./front-matter.ts";
 import type { Device } from "./device.ts";
 import type { PlotDocument } from "./model.ts";
 import { isLocked } from "./recipes/page-state.ts";
@@ -46,7 +48,9 @@ export type SetWarning =
   /** A note's live reference ({sheet:riser}) that finds no page: it prints plain words (note-refs.ts). */
   | { readonly kind: "noteRef"; readonly problem: NoteRefProblem }
   /** A locked page the job has changed since (slice 13): it prints as he locked it (recipes/out-of-date.ts). */
-  | { readonly kind: "outOfDate"; readonly sheetId: string; readonly number: string };
+  | { readonly kind: "outOfDate"; readonly sheetId: string; readonly number: string }
+  /** An Attached row whose PDF is gone from the job folder: its pages are left out (attachment-store.ts). */
+  | { readonly kind: "attachmentMissing"; readonly title: string; readonly fileName: string };
 
 type Host = PlotLike & { readonly devices: readonly Device[] } & Partial<Omit<FrontHost, keyof PlotLike | "devices">>;
 
@@ -113,6 +117,7 @@ export function setWarnings(host: Host): SetWarning[] {
   }
   for (const problem of noteRefProblems(host as unknown as NoteRefHost)) out.push({ kind: "noteRef", problem });
   for (const sheet of sheets) if (isLocked(sheet) && pageOutOfDate(host as unknown as PlotDocument, sheet)) out.push({ kind: "outOfDate", sheetId: sheet.id, number: drawingNumber(sheet.id) });
+  for (const item of missingAttachments((host as { front?: FrontMatter }).front?.attachments)) out.push({ kind: "attachmentMissing", title: item.title, fileName: item.file!.fileName ?? item.file!.name });
   return out;
 }
 
@@ -161,6 +166,8 @@ export function setWarningText(warning: SetWarning): string {
     }
     case "noteRef":
       return noteRefProblemWords(warning.problem);
+    case "attachmentMissing":
+      return `${warning.fileName} is not in the job folder, so ${warning.title} prints no pages. Put the PDF back beside the job file, or attach it again on the Drawing List.`;
     case "outOfDate":
       return `${warning.number} is locked, and the job changed since. It prints as you locked it. Update it on its card to print Plot's drawing now.`;
     case "sameSpot":
