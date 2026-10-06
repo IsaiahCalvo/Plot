@@ -29,6 +29,9 @@ const kit = {
     if (!ok) failures += 1;
   },
   async fresh() {
+    // Each part starts in one view: the split, the whole set and zoom together are kept per browser.
+    await page.goto(`${base}/index.html?reset`);
+    await page.evaluate(() => Object.keys(localStorage).filter((k) => /^plot\.(split|wholeSet)/.test(k)).forEach((k) => localStorage.removeItem(k)));
     await page.goto(`${base}/index.html?reset`);
     await page.waitForSelector(".app.has-project", { timeout: 30000 });
     await page.waitForTimeout(1500);
