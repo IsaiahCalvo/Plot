@@ -45,7 +45,7 @@ Works / Rough / Missing for the four modes Isaiah asked for. Details and evidenc
 | Page | Automatic | From scratch | Modify (survives regen) | AI-pointed |
 |---|---|---|---|---|
 | [Cover](cover.md) | Works | Rough (no blank cover; rare) | Works (facts) | Works, blind |
-| [Drawing List](sheet-index.md) | Rough (numbering) | n/a | Rough (no "in the set" switch) | Works |
+| [Drawing List](sheet-index.md) | Rough (numbering) | n/a | Works ("In the set" switch, slice 19) | Works |
 | [Legend and notes](legend-notes.md) | Works | Notes work; no notes library | Rough (hide only, no rewording) | Works |
 | [Floor plans](floor-plans.md) | Works (fill-in) | Works | Works | Works, blind |
 | [Risers](risers.md) | Works | Rough (starters only) | Rough (labels only; page-pinned notes) | Works, blind |
