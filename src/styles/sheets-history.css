@@ -655,6 +655,52 @@ body.is-row-drag .sl-drop-hint {
   display: none;
 }
 
+/* A part number Plot does not know: a small form under the box's row. */
+.ce-table tr.ce-typed td {
+  padding: var(--sp-2);
+  background: var(--fill-soft);
+}
+
+.ce-tf-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+  gap: var(--sp-1) var(--sp-2);
+}
+
+.ce-tf {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  color: var(--ink-muted);
+  font-size: var(--text-sm);
+}
+
+.ce-tf input {
+  width: 100%;
+  min-width: 0;
+  min-height: 28px;
+  padding: 0 var(--sp-1);
+  border: 1px solid var(--hairline-strong);
+  border-radius: 3px;
+  background: var(--chrome);
+  color: var(--ink);
+  font: inherit;
+}
+
+.ce-tf-actions {
+  display: flex;
+  gap: var(--sp-1);
+  justify-content: flex-end;
+  margin-top: var(--sp-2);
+}
+
+@media (pointer: coarse) {
+  .ce-tf input {
+    min-height: 44px;
+  }
+}
+
 .closet-card-sub {
   margin: 0;
   padding: 0 var(--sp-2);

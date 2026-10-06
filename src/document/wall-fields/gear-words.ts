@@ -38,7 +38,7 @@ function moveWords(dxIn: number, dyIn: number): string {
 
 function modelWords(value: unknown): string {
   if (!isModelPick(value)) return "another model";
-  if ("partNumber" in value) return value.partNumber;
+  if ("partNumber" in value) return [value.maker?.trim(), value.partNumber.trim()].filter(Boolean).join(" ");
   const eq = GEAR[value.id]!;
   return [eq.maker, eq.partNumber || eq.description].filter(Boolean).join(" ");
 }
