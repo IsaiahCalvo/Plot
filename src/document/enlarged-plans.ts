@@ -35,6 +35,8 @@ export type EnlargedPlan = {
   readonly locked?: true;
   /** Layers this view neither shows nor prints (AutoCAD's VP Freeze). Absent: none. */
   readonly hiddenLayerIds?: readonly string[];
+  /** The frame's shape when it is not a plain rectangle: points from 0 to 1 across the frame's box (view-shape.ts). Absent: the rectangle. */
+  readonly clip?: readonly { readonly u: number; readonly v: number }[];
 };
 
 export type PlanRect = { readonly xIn: number; readonly yIn: number; readonly widthIn: number; readonly heightIn: number };
@@ -149,7 +151,16 @@ function parseOne(value: unknown): EnlargedPlan | null {
     ...(Array.isArray(raw.hiddenLayerIds) && raw.hiddenLayerIds.some((id) => typeof id === "string")
       ? { hiddenLayerIds: raw.hiddenLayerIds.filter((id): id is string => typeof id === "string" && id.length > 0) }
       : {}),
+    ...clipField(raw.clip),
   };
+}
+
+/** A stored shape: three or more points inside the box; anything else reads as the rectangle. */
+function clipField(value: unknown): { clip?: readonly { u: number; v: number }[] } {
+  if (!Array.isArray(value) || value.length < 3) return {};
+  const ok = (n: unknown): n is number => typeof n === "number" && Number.isFinite(n) && n >= -1e-6 && n <= 1 + 1e-6;
+  const points = value.flatMap((p) => (typeof p === "object" && p !== null && ok((p as { u?: unknown }).u) && ok((p as { v?: unknown }).v) ? [{ u: (p as { u: number }).u, v: (p as { v: number }).v }] : []));
+  return points.length === value.length ? { clip: points } : {};
 }
 
 /**

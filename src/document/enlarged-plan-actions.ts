@@ -1,4 +1,6 @@
 import type { Sheet } from "./sheet.ts";
+import { boundsOf, cleanShape, isBoxShape, shapeProblem, toUv } from "./view-shape.ts";
+import { paperToPlan, viewportOfPlan } from "./viewports.ts";
 import {
   clampFrame,
   ENLARGED_DEFAULT_SCALE,
@@ -40,7 +42,13 @@ export type EnlargedPlanOp =
   | { readonly op: "rotate"; readonly id: string; readonly rotationDeg: number }
   | { readonly op: "lock"; readonly id: string; readonly locked: boolean }
   /** The layers this view hides (VP Freeze). */
-  | { readonly op: "layers"; readonly id: string; readonly hiddenLayerIds: readonly string[] };
+  | { readonly op: "layers"; readonly id: string; readonly hiddenLayerIds: readonly string[] }
+  /**
+   * The frame's shape, point by point in paper inches (VPCLIP); null goes
+   * back to the rectangle. The frame's box becomes the shape's bounds and the
+   * plan holds still on the paper.
+   */
+  | { readonly op: "shape"; readonly id: string; readonly points: readonly { readonly xIn: number; readonly yIn: number }[] | null };
 
 export type EnlargedPlanAction = { readonly type: "enlargedPlan"; readonly sheetId: string } & EnlargedPlanOp;
 
@@ -113,6 +121,31 @@ function unlocked(plan: EnlargedPlan, what: "scale" | "view"): EnlargedPlan {
   return plan;
 }
 
+/**
+ * A new outline for the view. The box becomes the shape's bounds; the plan
+ * point drawn at the new box's middle becomes the view's middle, so what the
+ * view shows holds still on the paper while its edge changes.
+ */
+function shapePlan(sheet: Sheet, plan: EnlargedPlan, points: readonly { xIn: number; yIn: number }[] | null): EnlargedPlan {
+  const { clip: _old, ...rest } = plan;
+  if (points === null) return rest;
+  if (!Array.isArray(points)) throw new EnlargedPlanError("Give the shape's points");
+  const clean = cleanShape(points);
+  const problem = shapeProblem(clean);
+  if (problem) throw new EnlargedPlanError(problem);
+  const box = boundsOf(clean);
+  const vp = viewportOfPlan(sheet, plan, 2);
+  const mid = paperToPlan(vp, { xIn: box.xIn + box.widthIn / 2, yIn: box.yIn + box.heightIn / 2 });
+  const frame = clampFrame(sheet, box);
+  return {
+    ...rest,
+    ...frame,
+    centerXIn: mid.xIn,
+    centerYIn: mid.yIn,
+    ...(isBoxShape(clean) ? {} : { clip: toUv(clean, box) }),
+  };
+}
+
 export function applyEnlargedPlanAction(sheet: Sheet, action: EnlargedPlanOp): Sheet {
   switch (action.op) {
     case "add":
@@ -161,5 +194,7 @@ export function applyEnlargedPlanAction(sheet: Sheet, action: EnlargedPlanOp): S
       });
     case "delete":
       return withPlan(sheet, action.id, () => null);
+    case "shape":
+      return withPlan(sheet, action.id, (plan) => shapePlan(sheet, plan, action.points));
   }
 }

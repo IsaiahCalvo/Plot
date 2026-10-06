@@ -1,4 +1,4 @@
-import { OPEN_SCHEDULE_KINDS, type OpenScheduleKind } from "../document/schedule.ts";
+import { isOpenScheduleKind, type OpenScheduleKind } from "../document/schedule.ts";
 import type { PlotDocument, Sheet } from "../document/model.ts";
 import { holdsDevices } from "../document/sheet.ts";
 import { planScaleOf } from "../document/enlarged-plans.ts";
@@ -223,7 +223,8 @@ function parseContent(raw: unknown): PaneContent | null {
   const value = raw as Record<string, unknown>;
   if (value.kind === "empty") return { kind: "empty" };
   if (value.kind === "sheet" && typeof value.sheetId === "string" && value.sheetId) return { kind: "sheet", sheetId: value.sheetId };
-  if (value.kind === "table" && typeof value.table === "string" && (OPEN_SCHEDULE_KINDS as readonly string[]).includes(value.table)) {
+  // A custom table ("custom:t1", slice 17) is a table too.
+  if (value.kind === "table" && isOpenScheduleKind(value.table)) {
     return { kind: "table", table: value.table as OpenScheduleKind };
   }
   return null;

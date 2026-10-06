@@ -137,3 +137,15 @@ A callout on the main view (a box or cloud around the area, a leader, and a bubb
 - `src/sheet/desk.ts`: which view is live, the live element on its frame, double-click dispatch.
 - `src/agent/commands-viewport.ts`: the CLI.
 - `test/viewports.test.ts`.
+
+## Polygon clip (2026-10-06)
+
+**For Isaiah, in short:** a view's frame can be any closed shape now, not only a rectangle. Pick the view, then in its card's **Shape** list pick **Notch top right** (or any corner) to step it around a title or a table, or **Draw a shape** and click each corner on the paper. Click the first point or press Enter to close it; Backspace takes the last point back; Esc stops. Drag a corner handle to move it, click the small round handle in the middle of an edge to add a corner there, double-click a corner to remove it. **Rectangle** puts the plain box back. The plan outside the shape is hidden on the desk, while you work inside the view, and in the PDF.
+
+- **Model.** `EnlargedPlan.clip` holds the shape as points from 0 to 1 across the frame's box (`view-shape.ts`). The box is always the shape's bounds, so moving the frame moves the shape and resizing it stretches the shape, and every old job (no `clip`) is a rectangle and saves byte for byte the same. `PlotViewport.clip` is `{ kind: "polygon", points }` in paper inches.
+- **One step, plan held still.** The `shape` op takes paper points (or null for the rectangle). The box becomes the shape's bounds and the view's middle becomes the plan point that was drawn at the new box's middle, so the plan does not jump on the paper when the edge changes, turned views too. A shape that is just its box saves as the rectangle.
+- **Refused, in words.** Fewer than three points: "A view's shape needs at least three points." Edges that cross (a bow tie): "The shape's edges cross. Draw it so no edge crosses another." Under 1 in either way: "The shape is too small. Make it at least 1 in across each way." The view stays as it was.
+- **Desk.** A shaped frame lets presses through its box and takes them only inside the shape (`clip-path` on a hit layer, the plan layers and the Devices), with its edge drawn as an SVG outline. Working inside it, the live plan is cut to the same `clip-path` and the live edge follows the shape.
+- **Print.** `print-enlarged.ts` clips to the shape's path (`W n`) instead of the rounded box and strokes the same path. Square corners: AutoCAD's polygonal viewports have none.
+- **Hits and Devices.** `insideView` tests the shape (even-odd), so `viewportAt`, `viewShows`, the Devices a view draws and the CLI's device list all leave out what falls in a notch.
+- **CLI.** `plot viewport set B01/2 --notch tr[,w,h] | --shape "x,y x,y x,y" | --rect`; `add` takes `--shape` and `--notch` too; `list` gives `shape` as "rectangle" or the points in paper inches.

@@ -3,7 +3,8 @@ import { fitColumnWidth } from "./grid-fit.ts";
 import "jsuites/dist/jsuites.css";
 import "jspreadsheet-ce/dist/jspreadsheet.css";
 import type { OpenScheduleKind, PlotDocument } from "../document/model.ts";
-import { deviceOfGridRow, gridViewOf, planGridPaste, type GridEdit, type GridPastePlan, type GridView } from "./schedule-grid-map.ts";
+import { customIdOf, customRowIndex, isCustomKind } from "../document/tables/custom.ts";
+import { deviceOfGridRow, gridViewOf, planGridPaste, type GridEdit, type GridEditAction, type GridPastePlan, type GridView } from "./schedule-grid-map.ts";
 import { claimGridKeys, installGridKeys, type GridKeyTarget } from "./schedule-grid-keys.ts";
 import { blockLabel, tileWords } from "./stencil.ts";
 import { selectedDeviceIds } from "../document/select.ts";
@@ -42,6 +43,8 @@ export type GridHandlers = {
   readonly onShowOnPlan?: (deviceId: string) => void;
   /** Delete this row's Device, from the row menu. */
   readonly onDeleteDevice?: (deviceId: string) => void;
+  /** A custom table's row menu (slice 17): put rows in or take them out, one step. */
+  readonly onTableActions?: (kind: OpenScheduleKind, actions: readonly GridEditAction[]) => void;
 };
 
 type Sort = { readonly col: number; readonly dir: 0 | 1 };
@@ -331,6 +334,11 @@ function create(input: { document: PlotDocument; kind: OpenScheduleKind; view: G
         }));
       }
       if (!state || (role !== "cell" && role !== "row")) return false as unknown as null;
+      if (isCustomKind(state.kind)) {
+        const target = state;
+        const rows = customRowsAt(target, Number(y));
+        return openPlotMenu([...customRowItems(target, rows), ...scheduleContextItems({ deviceId: null, target: keyTarget(target), onShow: () => undefined })]);
+      }
       const rowId = state.ids[Number(y)] ?? null;
       const pick = rowId ? state.view.picks?.get(rowId) : undefined;
       const deviceId = pick ?? rowId;
@@ -802,4 +810,30 @@ export function mountPaneGrid(input: { slot: HTMLElement; document: PlotDocument
       state.host.remove();
     },
   };
+}
+
+/** The table rows a right-click acts on: every picked row when the click is inside the pick, else the row clicked. */
+function customRowsAt(state: Live, y: number): number[] {
+  const picked = (state.sheet.getSelectedRows?.() ?? []).map((at) => customRowIndex(state.ids[at] ?? "")).filter((at): at is number => at !== null);
+  const clicked = customRowIndex(state.ids[y] ?? "");
+  if (clicked === null) return [];
+  return picked.includes(clicked) ? [...new Set(picked)].sort((a, b) => a - b) : [clicked];
+}
+
+/** "Put a row in above", "Take this row out": a custom table's own row verbs. */
+function customRowItems(state: Live, rows: readonly number[]): MenuLike[] {
+  const table = customIdOf(state.kind);
+  const title = state.view.customTable?.title ?? "your table";
+  const last = state.view.customTable?.rows.length ?? 0;
+  const real = rows.filter((row) => row < last);
+  const send = (action: GridEditAction): void => state.handlers.onTableActions?.(state.kind, [action]);
+  const first = rows[0];
+  const items: MenuLike[] = [];
+  if (first !== undefined && first < last) items.push({ title: "Put a row in above", onclick: () => send({ type: "editCustomTable", table, insertRows: { at: first, count: 1 }, what: `Put a row in ${title}` }) });
+  if (real.length > 0) {
+    const words = real.length === 1 ? "Take this row out" : `Take these ${real.length} rows out`;
+    items.push({ title: words, onclick: () => send({ type: "editCustomTable", table, deleteRows: real, what: `Take ${real.length === 1 ? "a row" : `${real.length} rows`} out of ${title}` }) });
+  }
+  if (items.length > 0) items.push({ type: "line", title: "" });
+  return items;
 }

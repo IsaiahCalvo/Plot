@@ -22,6 +22,22 @@ type CardHost = {
 
 const TURNS = [0, 90, 180, 270];
 
+/** The Shape pick: what the outline is now, then what it can become. */
+function shapeOptions(vp: PlotViewport): string {
+  const shaped = vp.clip.kind === "polygon";
+  const items: [string, string][] = [
+    ["rect", "Rectangle"],
+    ...(shaped ? [["shape", "Own shape"] as [string, string]] : []),
+    ["draw", "Draw a shape"],
+    ["notch-top-left", "Notch top left"],
+    ["notch-top-right", "Notch top right"],
+    ["notch-bottom-right", "Notch bottom right"],
+    ["notch-bottom-left", "Notch bottom left"],
+  ];
+  const now = shaped ? "shape" : "rect";
+  return items.map(([value, label]) => `<option value="${value}"${value === now ? " selected" : ""}${value === "shape" ? " disabled" : ""}>${label}</option>`).join("");
+}
+
 export function viewportCardHtml(host: CardHost, sheet: Sheet, vp: PlotViewport): string {
   const closets = host.closets ?? [];
   const stored = sheet.enlargedPlans?.find((plan) => plan.id === vp.id);
@@ -44,6 +60,7 @@ export function viewportCardHtml(host: CardHost, sheet: Sheet, vp: PlotViewport)
     ${closets.length ? `<label>Closet<select data-enlarged-closet>${closetOptions}</select></label>` : ""}
     <label>Scale<select data-enlarged-scale${scaled && !vp.locked ? "" : " disabled"}${vp.locked ? ' title="Unlock the view to change its scale"' : ""}>${scaleOptions}</select></label>
     <label>Turn<select data-viewport-turn${locked}>${turnOptions}</select></label>
+    <label>Shape<select data-view-shape title="The outline of the view">${shapeOptions(vp)}</select></label>
     <div class="viewport-card-buttons">
       <button type="button" class="viewport-card-button${vp.locked ? " is-on" : ""}" data-viewport-lock aria-pressed="${vp.locked}" title="${vp.locked ? "Unlock the scale" : "Lock the scale"}">${icon(vp.locked ? "lock" : "unlock", 14)}<span>${vp.locked ? "Locked" : "Lock"}</span></button>
       <button type="button" class="viewport-card-button" data-viewport-pan${locked} title="Drag inside the view to slide the plan">${icon("move", 14)}<span>Pan</span></button>

@@ -239,6 +239,18 @@ body.is-sheet-dragging * {
   padding-bottom: var(--sp-2);
 }
 
+/* "A table you make yourself": one line on what happens next (slice 17). */
+.sheet-add-hint {
+  margin: 0;
+  padding: 0 var(--sp-2);
+  color: var(--ink-2, var(--ink));
+  font: var(--weight-regular) var(--text-sm) / var(--lh-sm) var(--font-ui);
+}
+
+.sheet-add-hint[hidden] {
+  display: none;
+}
+
 .sheet-add-error {
   margin: 0;
   padding: 0 var(--sp-2);

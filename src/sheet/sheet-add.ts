@@ -4,6 +4,9 @@ import { addSheetAt, esc, nextFloor, sheetHost } from "./sheet-manage.ts";
 import { floatBeside } from "../shell/float.ts";
 import { SYSTEM_DIAGRAM_SECTION, SYSTEM_DIAGRAM_TITLE } from "../document/system-diagram.ts";
 import { systemDiagramSteps } from "../document/system-diagram-steps.ts";
+import { nextFreeSheetId } from "../document/sheet-actions.ts";
+import { customKind } from "../document/tables/custom.ts";
+import { nextTableId } from "../document/tables/custom-actions.ts";
 
 /** Add a system diagram Sheet, seeded from the job's products, and open it: one undo step. */
 export function addSystemDiagramAt(letter: SectionLetter, name?: string, system?: "lens" | "paging" | "clock"): void {
@@ -13,6 +16,25 @@ export function addSystemDiagramAt(letter: SectionLetter, name?: string, system?
   const { id, actions } = systemDiagramSteps(doc, { section: letter, name, system });
   const what = system ? RISER_WORDS[system] : "system diagram";
   host.run(actions, `Add ${what}`, `Added ${what} ${drawingNumber(id)}`, id);
+}
+
+/**
+ * A table he makes himself (slice 17): a Sheet in the Section with a starter
+ * table, opened in the grid under the canvas so he can type or paste at once.
+ */
+export function addCustomTableAt(letter: SectionLetter, name?: string): void {
+  const host = sheetHost.peek();
+  const doc = host?.document();
+  if (!host || !doc) return;
+  const id = nextFreeSheetId(doc.sections, letter);
+  const kind = customKind(nextTableId(doc));
+  const title = name ?? "Your table";
+  host.run(
+    [{ type: "addCustomTable", section: letter, title }, { type: "openSchedule", kind }],
+    `Add ${title}`,
+    `Added ${title} on ${drawingNumber(id)}. Type or paste its rows in the table below.`,
+    id,
+  );
 }
 
 const RISER_WORDS = { lens: "LENS riser", paging: "paging riser", clock: "clock riser" } as const;
@@ -50,10 +72,11 @@ export function openAddSheet(anchor: HTMLElement): void {
   card.setAttribute("aria-label", "Add a Sheet");
   card.innerHTML = `
     <p class="popover-head">Add a Sheet</p>
-    <label class="menu-field"><span>Start with</span><span class="pp-select"><select data-add-kind aria-label="Start with"><option value="blank" selected>A blank Sheet</option><option value="diagram">A system diagram</option><option value="lens">A LENS riser</option><option value="paging">A paging riser</option><option value="clock">A clock riser</option></select><svg class="pp-caret" viewBox="0 0 12 12" aria-hidden="true"><path d="m3 4.5 3 3 3-3"/></svg></span></label>
+    <label class="menu-field"><span>Start with</span><span class="pp-select"><select data-add-kind aria-label="Start with"><option value="blank" selected>A blank Sheet</option><option value="diagram">A system diagram</option><option value="lens">A LENS riser</option><option value="paging">A paging riser</option><option value="clock">A clock riser</option><option value="table">A table you make yourself</option></select><svg class="pp-caret" viewBox="0 0 12 12" aria-hidden="true"><path d="m3 4.5 3 3 3-3"/></svg></span></label>
     <label class="menu-field"><span>Section</span><span class="pp-select"><select data-add-section aria-label="Section">${options}</select><svg class="pp-caret" viewBox="0 0 12 12" aria-hidden="true"><path d="m3 4.5 3 3 3-3"/></svg></span></label>
     <label class="menu-field"><span>Floor in the building</span><input data-add-floor type="number" min="1" step="1" inputmode="numeric" value="${nextFloor(doc, start)}" /></label>
     <label class="menu-field"><span>Title</span><input data-add-name type="text" maxlength="120" placeholder="Sheet ${esc(drawingNumber(nextSheetId(doc, start)))}" /></label>
+    <p class="sheet-add-hint" data-add-table-hint hidden>Name it, then type or paste its rows. It prints like a schedule.</p>
     <p class="sheet-add-error" data-add-error role="alert" hidden></p>
     <div class="sheet-add-actions"><button type="button" class="p-btn" data-add-cancel>Cancel</button><button type="submit" class="p-btn is-primary">Add Sheet</button></div>`;
   document.body.append(card);
@@ -65,10 +88,12 @@ export function openAddSheet(anchor: HTMLElement): void {
   const error = card.querySelector<HTMLElement>("[data-add-error]")!;
   const kind = card.querySelector<HTMLSelectElement>("[data-add-kind]")!;
   const floorField = floor.closest<HTMLElement>(".menu-field")!;
-  const diagram = (): boolean => kind.value !== "blank";
+  const tableHint = card.querySelector<HTMLElement>("[data-add-table-hint]")!;
+  const table = (): boolean => kind.value === "table";
+  const diagram = (): boolean => kind.value !== "blank" && !table();
   const system = (): "lens" | "paging" | "clock" | undefined => (kind.value === "lens" || kind.value === "paging" || kind.value === "clock" ? kind.value : undefined);
   const placeholder = (): void => {
-    name.placeholder = system() ? `${RISER_WORDS[system()!][0]!.toUpperCase()}${RISER_WORDS[system()!].slice(1)}` : diagram() ? SYSTEM_DIAGRAM_TITLE : `Sheet ${drawingNumber(nextSheetId(doc, section.value as SectionLetter))}`;
+    name.placeholder = table() ? "Owner Equipment" : system() ? `${RISER_WORDS[system()!][0]!.toUpperCase()}${RISER_WORDS[system()!].slice(1)}` : diagram() ? SYSTEM_DIAGRAM_TITLE : `Sheet ${drawingNumber(nextSheetId(doc, section.value as SectionLetter))}`;
   };
   section.addEventListener("change", () => {
     floor.value = String(nextFloor(doc, section.value as SectionLetter));
@@ -77,7 +102,8 @@ export function openAddSheet(anchor: HTMLElement): void {
   // A system diagram goes in Section C (Schneider's SEC-D01 sits with the risers) and has no floor.
   kind.addEventListener("change", () => {
     if (diagram()) section.value = SYSTEM_DIAGRAM_SECTION;
-    floorField.hidden = diagram();
+    floorField.hidden = diagram() || table();
+    tableHint.hidden = !table();
     placeholder();
   });
   const away = (event: Event): void => {
@@ -102,6 +128,11 @@ export function openAddSheet(anchor: HTMLElement): void {
   card.querySelector("[data-add-cancel]")?.addEventListener("click", close);
   card.addEventListener("submit", (event) => {
     event.preventDefault();
+    if (table()) {
+      close();
+      addCustomTableAt(section.value as SectionLetter, name.value.trim() || undefined);
+      return;
+    }
     if (diagram()) {
       close();
       addSystemDiagramAt(section.value as SectionLetter, name.value.trim() || undefined, system());

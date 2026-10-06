@@ -96,6 +96,15 @@ export function planCustomImport(input: {
   const headerAt = input.rows.findIndex((row) => row.some((cell) => cell.trim()));
   if (headerAt < 0) throw new Error("The file has no rows. Keep the header row the export wrote.");
   const header = input.rows[headerAt]!;
+  const lines0 = input.rows.slice(headerAt + 1).filter((line) => line.some((cell) => cell.trim()));
+  // An empty table takes the file's columns and rows as they are, as a paste with headers does.
+  if (table.rows.length === 0) {
+    const columns = columnsOf(header);
+    const rows = lines0.map((line) => columns.map((_, at) => (line[at] ?? "").trim()));
+    const cells = rows.reduce((sum, row) => sum + row.filter(Boolean).length, 0);
+    const report: TableImportReport = { changed: rows.map((_, index) => customCopyKey(index)), cells, kept: 0, notImported: [] };
+    return { action: { type: "editCustomTable", table: table.id, columns, rows, what: `Import ${plural(rows.length, "row")} into ${table.title}` }, report };
+  }
   const columns = [...table.columns];
   const mapped = header.map((cell) => {
     if (!cell.trim()) return -1;

@@ -86,6 +86,16 @@ export function viewportCm(sheet: Sheet, vp: PlotViewport): string {
   return `${n(c)} ${n(-s)} ${n(s)} ${n(c)} ${n(e)} ${n(f)} cm`;
 }
 
+/** The frame's edge as a path: the rounded box, or the view's own shape with square corners. */
+function framePath(page: PdfPageBuilder, vp: PlotViewport, mode: "W n" | "s" | "f"): void {
+  if (vp.clip.kind === "polygon") {
+    const [first, ...rest] = vp.clip.points;
+    page.pathIn(first!, [...rest.map((to) => ({ kind: "L" as const, to })), { kind: "L" as const, to: first! }], mode === "W n" ? "W n" : mode);
+    return;
+  }
+  roundedBoxPath(page, { x: vp.frame.xIn, y: vp.frame.yIn, w: vp.frame.widthIn, h: vp.frame.heightIn }, ENLARGED_RADIUS_IN, mode);
+}
+
 function drawTitle(page: PdfPageBuilder, vp: PlotViewport, paper: "half" | "arch-d"): void {
   const x = vp.frame.xIn;
   const y = vp.frame.yIn + vp.frame.heightIn;
@@ -104,7 +114,7 @@ export function drawEnlargedPlans(page: PdfPageBuilder, document: DeviceDocument
     const frame = { x: vp.frame.xIn, y: vp.frame.yIn, w: vp.frame.widthIn, h: vp.frame.heightIn };
     const seen = sheetSeenBy(sheet, vp);
     page.save();
-    roundedBoxPath(page, frame, ENLARGED_RADIUS_IN, "W n");
+    framePath(page, vp, "W n");
     page.fillRgb("#ffffff").rectIn(frame.x, frame.y, frame.w, frame.h, "f");
     if (drawPlan) {
       page.save();
@@ -125,7 +135,7 @@ export function drawEnlargedPlans(page: PdfPageBuilder, document: DeviceDocument
     page.restore();
     page.save();
     page.strokeRgb("#111111").lineWidthIn(EDGE_IN).dashIn([]);
-    roundedBoxPath(page, frame, ENLARGED_RADIUS_IN, "s");
+    framePath(page, vp, "s");
     page.restore();
     drawTitle(page, vp, (document as { readonly printPaper?: string }).printPaper === "ansiB" ? "half" : "arch-d");
   }
