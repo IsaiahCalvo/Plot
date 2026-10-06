@@ -4,7 +4,7 @@ import type { CableType } from "./cable-types.ts";
 import { typicalSheetOf, typicalsInSet } from "./detail-sheets.ts";
 import type { Device, Series, Stencil } from "./device.ts";
 import { deviceSymbol, parseSymbolKey, styleKey, SYMBOL_WORDS, symbolStyleOf, symbolWords, type SymbolKey, type SymbolStyle } from "./plan-symbols.ts";
-import { frontOf, rfisOf, statusWord, type Abbreviation, type FrontMatter, type PendingRfi, type SetIssue } from "./front-matter.ts";
+import { attachmentsOf, frontOf, rfisOf, statusWord, type Abbreviation, type FrontMatter, type PendingRfi, type SetIssue } from "./front-matter.ts";
 import { frontSheetOf } from "./front-sheets.ts";
 import { sheetRevisions } from "./revisions.ts";
 import { authoredSheets, drawingNumber, setSheets, type Sheet } from "./sheet.ts";
@@ -268,10 +268,18 @@ export function abbreviationsFor(host: FrontHost): Abbreviation[] {
   return unique.length ? [...listed, ...unique].sort((a, b) => a.code.localeCompare(b.code)) : listed;
 }
 
-export type ListRow = { readonly number: string; readonly title: string; readonly marks: readonly boolean[] };
+/** One Drawing List row: a Sheet, or an outside document marked Attached (`attached`), which has no Drawing Number and no X. */
+export type ListRow = { readonly number: string; readonly title: string; readonly marks: readonly boolean[]; readonly attached?: true };
+
+/** What an Attached row's number column prints. */
+export const ATTACHED_WORD = "Attached";
 export type DrawingList = { readonly issues: readonly SetIssue[]; readonly rows: readonly ListRow[]; readonly jobNumber?: string; readonly descIn?: number; readonly rfis?: readonly PendingRfi[] };
 
-/** One row per Sheet of the set in order, one X column per issue (decision 6). */
+/**
+ * One row per Sheet of the set in order, one X column per issue (decision 6),
+ * then the outside documents he listed, each marked Attached: on the list,
+ * off the Sheet count (slice 19).
+ */
 export function drawingList(host: FrontHost): DrawingList {
   const issues = host.issues ?? [];
   const rows = setSheets(host).map((sheet) => ({
@@ -279,6 +287,7 @@ export function drawingList(host: FrontHost): DrawingList {
     title: sheet.titleBlock.drawingTitle || sheet.name,
     marks: issues.map((issue) => issue.sheetIds.includes(sheet.id)),
   }));
+  const attached = attachmentsOf(frontOf(host)).map((item): ListRow => ({ number: ATTACHED_WORD, title: item.title, marks: issues.map(() => false), attached: true }));
   const rfis = rfisOf(frontOf(host));
-  return { issues, rows, jobNumber: frontOf(host).jobNumber.trim(), ...(rfis.length ? { rfis } : {}) };
+  return { issues, rows: [...rows, ...attached], jobNumber: frontOf(host).jobNumber.trim(), ...(rfis.length ? { rfis } : {}) };
 }

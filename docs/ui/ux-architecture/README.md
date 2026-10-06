@@ -51,7 +51,7 @@ Works / Rough / Missing for the four modes Isaiah asked for. Details and evidenc
 | [Risers](risers.md) | Works | Rough (starters only) | Rough (labels only; page-pinned notes) | Works, blind |
 | [Wall layouts (G)](wall-layouts.md) | Works | Missing | Missing per box; page lost with notes | Rough |
 | [Panel layouts (H)](panel-layouts.md) | Works | Missing | Missing per port; page lost with notes | Rough |
-| [Schedules](schedules.md) | Rough (opt-in, four placements) | Missing (no custom table) | Rough (white cells only) | Rough (no import or cell set) |
+| [Schedules](schedules.md) | Rough (opt-in, four placements) | Missing (no custom table) | Rough (white cells only) | Works (`schedule set`, `schedule import` from .xlsx or .csv) |
 | [Typical details](typical-details.md) | Works | Works | Works for the Typical; no page order | Works best |
 | [Title block, revisions](title-block-revisions.md) | Works | n/a | Rough (revision copies) | Works |
 
@@ -116,9 +116,9 @@ plot gear list|set|add|hide|reset ...    # wall-layouts.md
 plot panel port|supply ...               # panel-layouts.md
 ```
 
-**AI-pointed, from an existing set or a job folder.** The agent reads; Plot draws. Recipe in `docs/agents/plot-for-agents.md` (to add):
+**AI-pointed, from an existing set or a job folder.** The agent reads; Plot draws. Recipe in `docs/agents/plot-for-agents.md` ("Rebuild an existing set", slice 20), proven by `scripts/agent-rebuild-proof.mjs`: the Sample School rebuilt from its own issued PDF with `plot` alone, all 23 pages matching:
 1. `job new`, then `sheet plan` for each floor plan page of the old set or the architect's PDF.
-2. Place Devices from the old set's symbols with `device add --from` (positions from the PDF, read by the agent; Plot exposes the room words it found with `plot plan text`).
+2. Place Devices from the old set's tags with `device add --from` (`plot plan text --job --sheet` gives each tag's spot on the Sheet, lined up by the room names; `--strokes` gives the symbols, home runs and pictures).
 3. Read the old schedules (pdf text) and bring them in with `schedule import --file x.csv`: tags, models, IPs, ports.
 4. Set closets, backbones, panel models and gear overrides from the old riser and wall pages; let the recipes draw.
 5. `page render` each generated page and compare with the old page; fix with overrides, not by drawing over.

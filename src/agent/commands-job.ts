@@ -7,13 +7,13 @@ import { existsSync, rmSync } from "node:fs";
 import { journalPathFor } from "./journal.ts";
 import { issuePlot, inspectIssuePdf } from "../document/index.ts";
 import { plotFileName, resolveUnderRoot } from "../document/jobs-root.ts";
-import { readFileSync } from "node:fs";
+import { readFileSync, writeFileSync } from "node:fs";
 import type { SectionLetter } from "../document/model.ts";
-import { SET_WIDE_TITLE_FIELDS, TITLE_BLOCK_TEXT_FIELDS, type TitleBlockTextField } from "../document/sheet.ts";
+import { drawingNumber, isInSet, SET_WIDE_TITLE_FIELDS, TITLE_BLOCK_TEXT_FIELDS, type TitleBlockTextField } from "../document/sheet.ts";
 import { systemDiagramSteps } from "../document/system-diagram-steps.ts";
 import { arg, ArgsError, bool, flag, need, num, words, type Args } from "./args.ts";
 import { printPaperLabel, readPrintPaper } from "../document/print-paper.ts";
-import { setPaper } from "../document/print.ts";
+import { draftPdfName, renderDraftPdf, setPaper } from "../document/print.ts";
 import { blockList, jobSummary, sheetList } from "./describe.ts";
 import { findBlockRef, findSheetRef } from "./refs.ts";
 import { applySteps, EXCEL_KEPT, newJob, openJob, redoStep, undoStep } from "./session.ts";
@@ -166,6 +166,22 @@ export const JOB_COMMANDS: Command[] = [
         if (!["on", "off", "true", "false", "yes", "no"].includes(value)) throw new ArgsError(`--in-set takes on or off, not "${value}".`);
         return [{ type: "setSheetInSet", sheetId: findSheetRef(doc, arg(args, 1, "the Sheet")).id, inSet: ["on", "true", "yes"].includes(value) }];
       }),
+  },
+  {
+    name: "sheet print",
+    usage: "plot sheet print <job> <sheet> --draft [--out name.pdf]",
+    summary: 'Print one Sheet on its own to a PDF in the job folder, marked "DRAFT — NOT FOR CONSTRUCTION" in its title block. It works on a draft (a Sheet out of the set) and records nothing: the set, its count and the Drawing List stay as they are.',
+    run: async (ctx, args) => {
+      if (!bool(args, "draft")) throw new ArgsError("Add --draft. A Sheet printed on its own is marked as a draft. To print the set, use plot job issue.");
+      const job = openJob(ctx.root, jobArg(args));
+      const sheet = findSheetRef(job.document, arg(args, 1, "the Sheet"));
+      const name = flag(args, "out") ?? draftPdfName(path.basename(job.path), sheet.id);
+      const file = resolveUnderRoot(ctx.root, path.join(path.dirname(job.relative), name.toLowerCase().endsWith(".pdf") ? name : `${name}.pdf`));
+      const bytes = await renderDraftPdf(job.document, sheet.id);
+      writeFileSync(file, bytes);
+      const number = drawingNumber(sheet.id);
+      return { pdf: path.relative(ctx.root, file), sheet: number, pages: inspectIssuePdf(bytes).pageCount, paper: printPaperLabel(setPaper(job.document)), inSet: isInSet(sheet), note: isInSet(sheet) ? `${number} is in the set. This print is marked as a draft all the same.` : `${number} stays a draft. Nothing in the set changed.` };
+    },
   },
   {
     name: "sheet north",

@@ -157,7 +157,11 @@ function sectionRules(out: FrontItem[], list: DrawingList, table: ListTable, siz
   const heights = rowHeights(list, size);
   let y = TOP + HEAD_H;
   for (let i = table.from; i < table.to; i += 1) {
-    if (i > table.from && list.rows[i]!.number[0] !== list.rows[i - 1]!.number[0]) out.push(rule(x, y, x + w, y, HEAVY));
+    const row = list.rows[i]!;
+    const before = list.rows[i - 1];
+    // The Attached rows are their own group under the last Section.
+    const group = (item: typeof row): string => (item.attached ? "attached" : item.number[0] ?? "");
+    if (i > table.from && before && group(row) !== group(before)) out.push(rule(x, y, x + w, y, HEAVY));
     y += heights[i]!;
   }
 }

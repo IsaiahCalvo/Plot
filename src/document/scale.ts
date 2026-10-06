@@ -37,7 +37,15 @@ export type CalibratedScale = {
 };
 
 const MIN_PAPER_DISTANCE_IN = 1e-4;
-const SCALE_MATCH = 0.025;
+/**
+ * A standard scale's name prints only when the plan's scale matches it within
+ * 0.2 %, on 11x17 as on Arch D (ruling 2026-10-06): 2.5 % let a plan at
+ * 1" = 16'-4" read 1/16" = 1'-0", which a scale rule shows is wrong. Off
+ * every standard scale, the words are the exact architectural scale.
+ */
+const SCALE_MATCH = 0.002;
+/** An architect's own page, read from its words or measured: the nearest standard name within 2.5 %. */
+const PAGE_MATCH = 0.025;
 
 /**
  * A Drawing Scale is stated for the printed 11x17 sheet (Isaiah, 2026-10-04:
@@ -55,8 +63,8 @@ export function printedScaleOn(paperInPerWorldIn: number, paper: "half" | "arch-
 
 /** The Drawing Scale's words for the paper the set prints on: true on that paper. */
 export function scaleLabelOnPaper(paperInPerWorldIn: number, paper: "half" | "arch-d" = "half"): string {
-  // On Arch D the page is 24/11 larger, so a standard name must match closely: 1" = 9'-9" never reads 1" = 10'-0".
-  return formatPrintedScale(printedScaleOn(paperInPerWorldIn, paper), paper === "half" ? SCALE_MATCH : 0.002);
+  // A standard name must match closely on either paper: 1" = 9'-9" never reads 1" = 10'-0".
+  return formatPrintedScale(printedScaleOn(paperInPerWorldIn, paper), SCALE_MATCH);
 }
 
 const PRINTED_ARCH_SCALES: { readonly label: string; readonly printed: number }[] = [
@@ -251,7 +259,7 @@ export function formatDrawingScale(paperInPerWorldIn: number): string {
  * scale (old jobs' typed scales, old-frame.ts).
  */
 export function formatScaleExact(paperInPerWorldIn: number): string {
-  return formatPrintedScale(printedScaleOn(requireFiniteNumber(paperInPerWorldIn, "Drawing Scale"), "half"), 0.002);
+  return formatPrintedScale(printedScaleOn(requireFiniteNumber(paperInPerWorldIn, "Drawing Scale"), "half"), SCALE_MATCH);
 }
 
 /** Words for a printed scale (printed inches per real inch): a standard one by name, else 1" = 17'-5". */
@@ -484,5 +492,5 @@ export function physicalScaleOfLabel(label: string | null | undefined): number |
 
 /** Words for a physical scale (an architect's page): 1/8" = 1'-0". */
 export function formatPhysicalScale(inchesPerWorldIn: number): string {
-  return formatPrintedScale(inchesPerWorldIn);
+  return formatPrintedScale(inchesPerWorldIn, PAGE_MATCH);
 }

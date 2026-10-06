@@ -2,7 +2,7 @@ import { existsSync, mkdirSync, readdirSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { PLOT_EXTENSION, type PlotDocument } from "./model.ts";
 import { readPlot, writePlot } from "./plot-store.ts";
-import { issueFileName, renderIssuePdf, type PrintScope } from "./print.ts";
+import { issueFileName, renderDraftPdf, renderIssuePdf, type PrintScope } from "./print.ts";
 
 export function ensurePlotPath(filePath: string): string {
   return filePath.endsWith(PLOT_EXTENSION) ? filePath : `${filePath}${PLOT_EXTENSION}`;
@@ -33,12 +33,13 @@ export function openPlot(input: { path: string }): PlotDocument {
   return readPlot(ensurePlotPath(input.path)).document;
 }
 
-export async function issuePlot(input: { document: PlotDocument; path: string; scope?: PrintScope }): Promise<string> {
+/** The set, or with `draftSheetId` that one Sheet marked as a draft (slice 19). */
+export async function issuePlot(input: { document: PlotDocument; path: string; scope?: PrintScope; draftSheetId?: string }): Promise<string> {
   const outPath = input.path.toLowerCase().endsWith(".pdf")
     ? input.path
     : path.join(path.dirname(input.path), issueFileName(input.document.project.name));
   mkdirSync(path.dirname(outPath), { recursive: true });
-  writeFileSync(outPath, await renderIssuePdf(input.document, input.scope));
+  writeFileSync(outPath, input.draftSheetId ? await renderDraftPdf(input.document, input.draftSheetId) : await renderIssuePdf(input.document, input.scope));
   return outPath;
 }
 

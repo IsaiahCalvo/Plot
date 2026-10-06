@@ -8,7 +8,7 @@
 import { notesLibraryRoute, type NotesLibraryStore } from "../document/notes-library-api.ts";
 import { emptyNotesLibrary, NotesLibraryError, parseNotesLibrary } from "../document/notes-library.ts";
 import { parsePlot, type PlotDocument } from "../document/model.ts";
-import { renderIssuePdf, type PrintScope } from "../document/print.ts";
+import { renderDraftPdf, renderIssuePdf, type PrintScope } from "../document/print.ts";
 import { inspectIssuePdf } from "../document/pdf-write.ts";
 import { showIssuedPdf } from "./demo-preview.ts";
 import { emptyTypicalsLibrary, parseTypicalsLibrary, savePartToLibrary, saveTypicalToLibrary, type TypicalsLibrary } from "../document/typicals-library.ts";
@@ -347,7 +347,7 @@ async function handle(url: string, init?: RequestInit): Promise<Response> {
     const document = parsePlot(JSON.stringify(b.document));
     const scope = (b.scope as PrintScope | undefined) ?? { kind: "all" };
     // The desk has just drawn this PDF and handed it to the browser as a download: show those bytes, not a second render.
-    const bytes = lastPdf && Date.now() - lastPdf.at < 60_000 ? lastPdf.bytes : await renderIssuePdf(document, scope);
+    const bytes = lastPdf && Date.now() - lastPdf.at < 60_000 ? lastPdf.bytes : typeof b.draftSheetId === "string" && b.draftSheetId ? await renderDraftPdf(document, b.draftSheetId) : await renderIssuePdf(document, scope);
     lastPdf = null;
     const inspection = inspectIssuePdf(bytes);
     const name = typeof b.fileName === "string" && b.fileName ? b.fileName : `${document.project.name}.pdf`;
@@ -396,6 +396,8 @@ function resetIfAsked(): void {
   backups.clear();
   try {
     for (const name of [STORE_KEY, REVS_KEY, BACKUPS_KEY, LIBRARY_KEY, NOTES_KEY, TOOLS_KEY]) localStorage.removeItem(name);
+    // The app's own keeps (the whole set view, recent colors) start over too; the seed edition stays.
+    for (const name of Object.keys(localStorage)) if (name.startsWith("plot.") && !name.endsWith(".seed-edition")) localStorage.removeItem(name);
     sessionStorage.removeItem(SESSION_KEY);
   } catch {
     // Nothing kept, nothing to clear.
