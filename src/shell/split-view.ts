@@ -5,7 +5,8 @@ import { drawingNumber, findSheet } from "../document/sheet.ts";
 import { SheetPane, type PaperBox } from "../sheet/split-pane.ts";
 import { mountPaneGrid, type GridHandlers, type PaneGrid } from "../sheet/schedule-grid.ts";
 import { CARD_KINDS } from "../sheet/schedule-ui.ts";
-import { tableSpec } from "../document/tables/index.ts";
+import { tableSpec, tableSpecsOf } from "../document/tables/index.ts";
+import { isCustomTableKind } from "../document/schedule.ts";
 import { openMenuAt } from "../sheet/context-menu-bind.ts";
 import type { Row } from "../sheet/context-menu.ts";
 import { icon, type IconName } from "./icons.ts";
@@ -691,7 +692,8 @@ function pickerRows(index: number): Row[] {
   const document = host?.document();
   if (!document) return [];
   const put = (content: PaneContent) => () => setLayout(withPaneContent(layout, index, content));
-  const tables: Row[] = CARD_KINDS.map((kind) => ({ kind: "item", id: `split-table-${kind}`, label: tableSpec(kind).title, icon: "table", run: put({ kind: "table", table: kind }) }));
+  // His own tables (slice 17) follow Plot's, as in the Schedules pane.
+  const tables: Row[] = tableSpecsOf(document).map((spec) => ({ kind: "item", id: `split-table-${spec.id}`, label: spec.title, icon: "table", run: put({ kind: "table", table: spec.id }) }));
   const rows: Row[] = [{ kind: "sub", id: "split-tables", label: "Tables", rows: tables }, { kind: "rule" }];
   document.sections.forEach((section, at) => {
     if (at > 0 && section.sheets.length > 0) rows.push({ kind: "rule" });
@@ -831,7 +833,7 @@ export function installSplitView(input: SplitHost): void {
     const target = event.target instanceof Element ? event.target : null;
     const toPane = target?.closest<HTMLElement>("[data-schedule-to-pane]");
     const kind = toPane?.closest<HTMLElement>("[data-schedule]")?.dataset.schedule;
-    if (toPane && kind && (CARD_KINDS as readonly string[]).includes(kind)) {
+    if (toPane && kind && ((CARD_KINDS as readonly string[]).includes(kind) || isCustomTableKind(kind))) {
       if (isPhone()) showStatus.peek()?.("Split view needs a wider window.");
       else openTableInPane(kind as OpenScheduleKind);
       return;

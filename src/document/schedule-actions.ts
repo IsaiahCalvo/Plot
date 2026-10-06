@@ -57,7 +57,7 @@ export function scheduleInSetOn(document: PlotDocument, kind: string, on: boolea
 
 /** Save what a schedule prints (columns, order, sort); null puts Plot's back. Its Sheets lay out again. */
 export function tableViewOn(document: PlotDocument, kind: string, view: TableView | null): PlotDocument {
-  if (kind === "patching") throw new ScheduleActionError("The Patching Schedule prints Schneider's columns, in Plot's order.");
+  if (kind === "patching") throw new ScheduleActionError("The Patching Schedule prints every column, in Plot's order, for the installer to fill in.");
   if (isCustomKind(kind)) {
     if (!customTableOf(document, customIdOf(kind))) throw new ScheduleActionError("That table is gone. It may have been deleted with its Sheet.");
     const tableViews = withTableView(document.tableViews, kind, view);

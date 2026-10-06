@@ -139,7 +139,7 @@ function frontSources(doc: PlotDocument, recipe: "cover" | "legend" | "drawingLi
   const sheets = doc.sections.reduce((sum, section) => sum + section.sheets.filter((sheet) => sheet.inSet !== false).length, 0);
   const drafts = doc.sections.reduce((sum, section) => sum + section.sheets.filter((sheet) => sheet.inSet === false).length, 0);
   return made(recipe, "Plot lists every Sheet in the set.", [
-    { label: "Sheets", words: drafts ? `${plural(sheets, "Sheet")}, ${plural(drafts, "draft")} left out` : plural(sheets, "Sheet"), go: { kind: "pane", pane: "sheets" } },
+    { label: "Sheets", words: drafts ? `${plural(sheets, "Sheet")}, ${plural(drafts, "draft")}` : plural(sheets, "Sheet"), go: { kind: "pane", pane: "sheets" } },
     { label: "Revisions", words: (doc.issues ?? []).length > 0 ? plural((doc.issues ?? []).length, "issue") : "None yet" },
   ], "");
 }
