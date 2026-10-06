@@ -45,15 +45,18 @@ function typedFormHtml(row: BoxRow): string {
   const sizeFields = units
     ? number("units", "Rack units", t?.units ?? g.plot?.units ?? g.units ?? 1, 1, TYPED_LIMITS.maxUnits, "1")
     : `${number("widthIn", "Width (in)", t?.widthIn ?? size.w, TYPED_LIMITS.minIn, TYPED_LIMITS.maxIn, "0.5")}${number("heightIn", "Height (in)", t?.heightIn ?? size.h, TYPED_LIMITS.minIn, TYPED_LIMITS.maxIn, "0.5")}`;
-  return `<tr class="ce-typed" data-ce-typed="${esc(g.key)}"><td colspan="5">
+  // Under the table, not in it: the table scrolls sideways on a narrow window, the form never does.
+  return `<div class="ce-typed" data-ce-typed="${esc(g.key)}" role="group" aria-label="${esc(`Part for ${boxName(g)}`)}">
+    <p class="ce-tf-head">${esc(`Type the part for ${boxName(g)}. It draws as a plain box.`)}</p>
     <div class="ce-tf-grid">
       ${field("maker", "Maker", t?.maker ?? "", `maxlength="${TYPED_LIMITS.maker}" placeholder="Eaton"`)}
       ${field("partNumber", "Part number", t?.partNumber ?? "", `maxlength="${TYPED_LIMITS.part}" placeholder="5PX1500RT2U" required`)}
       ${field("description", "What it is", t?.description ?? "", `maxlength="${TYPED_LIMITS.description}" placeholder="${esc(g.label)}"`)}
       ${sizeFields}
     </div>
-    <div class="ce-tf-actions"><button type="button" class="pp-btn is-primary" data-ce-tf-save>Use this part</button><button type="button" class="pp-btn" data-ce-tf-cancel>Cancel</button></div>
-  </td></tr>`;
+    <p class="ce-tf-say" role="alert" data-ce-tf-say></p>
+    <div class="ce-tf-actions"><button type="button" class="pp-btn" data-ce-tf-cancel>Cancel</button><button type="button" class="p-btn is-primary" data-ce-tf-save>Use this part</button></div>
+  </div>`;
 }
 
 function moveCell(row: BoxRow): string {
@@ -108,12 +111,13 @@ export function bindEquipment(card: HTMLElement, doc: () => PlotDocument | null,
   const row = (gear: ClosetGear, key: string): BoxRow => findBox(gear, key);
   const openTyped = (key: string, select: HTMLSelectElement): void => {
     const gear = gearOf();
-    const tr = select.closest("tr");
-    if (!gear || !tr) return;
+    const wrap = card.querySelector(".ce-wrap");
+    if (!gear || !wrap) return;
     const was = [...select.options].findIndex((one) => one.defaultSelected);
     card.querySelectorAll(".ce-typed").forEach((one) => one.remove());
-    tr.insertAdjacentHTML("afterend", typedFormHtml(row(gear, key)));
-    const form = tr.nextElementSibling as HTMLElement;
+    wrap.insertAdjacentHTML("afterend", typedFormHtml(row(gear, key)));
+    const form = wrap.nextElementSibling as HTMLElement;
+    form.scrollIntoView({ block: "nearest" });
     const back = (): void => {
       form.remove();
       select.selectedIndex = Math.max(0, was);
@@ -123,7 +127,18 @@ export function bindEquipment(card: HTMLElement, doc: () => PlotDocument | null,
     const save = (): void => {
       const typed: TypedModel = { partNumber: value("partNumber"), maker: value("maker"), description: value("description"), ...(n("units") !== undefined ? { units: n("units") } : {}), ...(n("widthIn") !== undefined ? { widthIn: n("widthIn"), heightIn: n("heightIn") } : {}) };
       const name = select.getAttribute("aria-label")?.replace(/^Model of /, "") ?? "the box";
-      act((g) => modelActions(g, row(g, key), typed) as PlotAction[], "Change a box", `${name} is now ${[typed.maker?.trim(), typed.partNumber.trim()].filter(Boolean).join(" ")}`);
+      const gear = gearOf();
+      if (!gear) return;
+      // A refusal shows in the form, beside what he typed.
+      const tell = form.querySelector<HTMLElement>("[data-ce-tf-say]");
+      try {
+        const actions = modelActions(gear, row(gear, key), typed) as PlotAction[];
+        if (actions.length) send(actions, "Change a box", `${name} is now ${[typed.maker?.trim(), typed.partNumber.trim()].filter(Boolean).join(" ")}`);
+        else back();
+      } catch (error) {
+        if (!(error instanceof GearError)) throw error;
+        if (tell) tell.textContent = error.message;
+      }
     };
     form.querySelector("[data-ce-tf-save]")?.addEventListener("click", save);
     form.querySelector("[data-ce-tf-cancel]")?.addEventListener("click", back);

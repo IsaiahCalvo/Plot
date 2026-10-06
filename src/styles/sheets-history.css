@@ -656,9 +656,18 @@ body.is-row-drag .sl-drop-hint {
 }
 
 /* A part number Plot does not know: a small form under the box's row. */
-.ce-table tr.ce-typed td {
+.ce-typed {
+  margin: var(--sp-1) var(--sp-2) 0;
   padding: var(--sp-2);
+  border: 1px solid var(--hairline-strong);
+  border-radius: 4px;
   background: var(--fill-soft);
+}
+
+.ce-tf-head {
+  margin: 0 0 var(--sp-1);
+  color: var(--ink);
+  font-size: var(--text-sm);
 }
 
 .ce-tf-grid {
@@ -686,6 +695,16 @@ body.is-row-drag .sl-drop-hint {
   background: var(--chrome);
   color: var(--ink);
   font: inherit;
+}
+
+.ce-tf-say {
+  margin: var(--sp-1) 0 0;
+  color: var(--error);
+  font-size: var(--text-sm);
+}
+
+.ce-tf-say:empty {
+  display: none;
 }
 
 .ce-tf-actions {
