@@ -75,6 +75,7 @@ import {
   type DeskTool,
 } from "./draw-ui.ts";
 import { bindNotesFrame, notesHint, renderMarkerLayerHtml, renderNotesFrameHtml } from "./notes.ts";
+import { noteText } from "../document/note-refs.ts";
 import { bindSheetTable, renderSheetTableHtml } from "./sheet-table-view.ts";
 import { bindSheetViews, paintSheetViewCrops, renderSheetViewsHtml } from "./sheet-view-ui.ts";
 import { passivePlanHtml, renderEnlargedPlansHtml } from "./enlarged-plan-ui.ts";
@@ -489,6 +490,7 @@ export function renderPaperHtml(input: DeskRenderInput, sheet: Sheet, opts: { li
                     pxPerIn: PX_PER_IN,
                     pendingMarker,
                     hidden: isLayerHidden(sheet.layerStates, sheet.notes.layerId),
+                    words: (text) => noteText(input.document, text),
                   })
                 : ""
             }
@@ -1190,6 +1192,12 @@ export function bindDesk(input: {
   const pinned = (): boolean => {
     const at = deskPin?.place();
     if (!at) return false;
+    placePaper(at);
+    return true;
+  };
+
+  /** The paper's top left at a client point, at a zoom: one exact camera, nothing fitted. */
+  const placePaper = (at: { zoom: number; left: number; top: number }): void => {
     sizePaper(at.zoom);
     const rect = desk.getBoundingClientRect();
     const placed = origin();
@@ -1200,10 +1208,11 @@ export function bindDesk(input: {
       fitted: false,
     };
     applyCamera();
-    return true;
   };
 
   const api: CameraApi = {
+    ready: () => started,
+    placePaper,
     setZoom(zoom, about) {
       zoomAbout(zoom, about);
     },

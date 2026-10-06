@@ -3,6 +3,8 @@ import { drawingNumber, type Sheet } from "../document/sheet.ts";
 import { arg, ArgsError, bool, flag, num, parsePairArg, type Args } from "./args.ts";
 import { findSheetRef } from "./refs.ts";
 import { read, write, type Command } from "./command-types.ts";
+import { hasNoteRefs, resolveNoteText } from "../document/note-refs.ts";
+import { libraryNoteText } from "./commands-notes-library.ts";
 
 /**
  * A plan Sheet's numbered Notes and their markers (CLI-E2E). Before this an
@@ -11,7 +13,7 @@ import { read, write, type Command } from "./command-types.ts";
  */
 
 const r = (n: number): number => Math.round(n * 1000) / 1000;
-const USAGE = 'plot sheet notes <job> <sheet> [--list | --add "words" | --edit 3 [--text "words"] [--number 2] | --delete 3 | --marker 3 --at x,y]';
+const USAGE = 'plot sheet notes <job> <sheet> [--list | --add "words" | --from-library "Field verify" | --edit 3 [--text "words"] [--number 2] | --delete 3 | --marker 3 --at x,y]';
 
 function noteByNumber(sheet: Sheet, n: number | undefined, what: string) {
   if (n === undefined) throw new ArgsError(`Give ${what} the note's number, like 3`);
@@ -26,7 +28,17 @@ function listNotes(document: PlotDocument, args: Args) {
   return {
     sheet: arg(args, 1, ""),
     frame: sheet.notes ? { x: r(sheet.notes.xIn), y: r(sheet.notes.yIn), w: r(sheet.notes.widthIn), h: r(sheet.notes.heightIn) } : null,
-    notes: (sheet.notes?.notes ?? []).map((note) => ({ number: note.number, text: note.text, markers: markers.filter((m) => m.noteId === note.id).map((m) => [m.xIn, m.yIn]) })),
+    notes: (sheet.notes?.notes ?? []).map((note) => {
+      // A live reference ({sheet:riser}) is kept as typed; `prints` is what the PDF says now.
+      const refs = hasNoteRefs(note.text) ? resolveNoteText(document, note.text) : null;
+      return {
+        number: note.number,
+        text: note.text,
+        ...(refs ? { prints: refs.text } : {}),
+        ...(refs && refs.bad.length > 0 ? { findsNoSheet: refs.bad } : {}),
+        markers: markers.filter((m) => m.noteId === note.id).map((m) => [m.xIn, m.yIn]),
+      };
+    }),
   };
 }
 
@@ -35,18 +47,21 @@ export const NOTES_COMMANDS: Command[] = [
     name: "sheet notes",
     usage: USAGE,
     summary:
-      "A plan Sheet's numbered Notes. With no flag, puts the general notes on a Sheet that has none (a new plan Sheet already has them). --list reads them; --add, --edit and --delete change one by its number; --marker drops that note's numbered marker on the plan.",
+      "A plan Sheet's numbered Notes. With no flag, puts the general notes on a Sheet that has none (a new plan Sheet already has them). --list reads them (with what a live reference like {sheet:riser} prints now); --add, --edit and --delete change one by its number; --from-library adds a note from the EDC notes library by name; --marker drops that note's numbered marker on the plan. Words may hold {sheet:riser}, {sheet:legend}, {sheet:typical:A1}, {sheet:wall:MDF} or {sheets:L}: they print the page's number as it is when the set prints.",
     run: (ctx, args) => {
       if (bool(args, "list")) return read(ctx, args, (doc) => listNotes(doc, args));
       return write(ctx, args, (doc) => {
         const sheet = findSheetRef(doc, arg(args, 1, "the Sheet, like B01"));
-        const add = flag(args, "add");
+        const fromLibrary = flag(args, "from-library");
+        const add = fromLibrary !== undefined ? libraryNoteText(ctx, fromLibrary) : flag(args, "add");
         const edit = flag(args, "edit");
         const del = flag(args, "delete");
         const marker = flag(args, "marker");
         if (add !== undefined) {
-          const steps: PlotAction[] = sheet.notes ? [] : [{ type: "addNotes", sheetId: sheet.id }];
-          return [...steps, { type: "addNoteItem", sheetId: sheet.id, text: add }];
+          if (!sheet.notes) return [{ type: "addNotes", sheetId: sheet.id }, { type: "addNoteItem", sheetId: sheet.id, text: add }];
+          // A frame with one empty note takes the words in that note, not a second one.
+          const lone = sheet.notes.notes.length === 1 && !sheet.notes.notes[0]!.text.trim() ? sheet.notes.notes[0]! : null;
+          return [lone ? { type: "editNote", sheetId: sheet.id, noteId: lone.id, text: add } : { type: "addNoteItem", sheetId: sheet.id, text: add }];
         }
         if (edit !== undefined) {
           const note = noteByNumber(sheet, num(args, "edit"), "--edit");
