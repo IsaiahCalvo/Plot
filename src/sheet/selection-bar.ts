@@ -13,6 +13,8 @@ import { currentItems, editDesk, say, type EditDesk } from "./edit-command.ts";
 import { editSession } from "./edit-state.ts";
 import { moveToSheetRows } from "./move-to-sheet-ui.ts";
 import { selectionBarHtml, type SelectionBarAction, type SelectionBarFacts } from "./selection-bar-html.ts";
+import { anchorBox, gridRows, notePickFromGrid, pagePickIds, pageSpots, pickGrid, riserLeftOut, type BarMode, type Box } from "./selection-bar-pick.ts";
+import { selectedDeviceIds } from "../document/select.ts";
 import { typicalOptions } from "./typical-fields.ts";
 
 /**
@@ -33,8 +35,21 @@ function shapeWord(geom: { readonly kind: string; readonly closed?: boolean } | 
   return facts?.label ?? `${kind.slice(0, 1).toUpperCase()}${kind.slice(1)}`;
 }
 
-function factsOf(d: EditDesk, pick: readonly PickItem[]): SelectionBarFacts {
+type Want = {
+  readonly d: EditDesk;
+  readonly pick: PickItem[];
+  readonly mode: BarMode;
+  /** The table grid the rows were picked in (grid mode). */
+  readonly grid: HTMLElement | null;
+  /** The plan Sheet the pick is on. */
+  readonly fromSheetId: string;
+};
+
+function factsOf(want: Want): SelectionBarFacts {
+  const { d, pick } = want;
   const devices = pick.filter((p) => p.kind === "device");
+  // On a riser page, a group on two floors says how many of its Devices the pick left out.
+  const elsewhere = want.mode === "page" && d.desk.querySelector(".riser-sheet") ? riserLeftOut(d.document, deviceIdsOf(pick)) : null;
   const one = pick.length === 1 ? pick[0]! : null;
   const oneName = one?.kind === "device"
     ? d.document.devices.find((x) => x.id === one.id)?.name
@@ -43,9 +58,11 @@ function factsOf(d: EditDesk, pick: readonly PickItem[]): SelectionBarFacts {
     count: pick.length,
     devices: devices.length,
     ...(oneName ? { oneName } : {}),
-    canMoveSheet: moveToSheetRows(pick).some((row) => row.kind === "item" && !row.off),
+    canMoveSheet: moveToSheetRows(pick, want.fromSheetId).some((row) => row.kind === "item" && !row.off),
     hasClosets: closetPlanOf(d.document).closets.length > 0,
     readOnly: saveState.get() === "readonly" || panelAction.peek() === null,
+    onPlan: want.mode === "plan",
+    ...(elsewhere ? { elsewhere } : {}),
   };
 }
 
@@ -53,57 +70,78 @@ function hostOf(): HTMLElement | null {
   return document.querySelector<HTMLElement>("[data-canvas-readout]")?.parentElement ?? null;
 }
 
-/** The screen box around every picked mark, or null when none is drawn. */
-function pickBox(d: EditDesk): { left: number; top: number; right: number; bottom: number } | null {
-  const rects = [...d.desk.querySelectorAll(".device-mark.is-selected, .shape-mark.is-selected")]
-    .map((node) => node.getBoundingClientRect())
-    .filter((r) => r.width > 0 || r.height > 0);
-  if (rects.length === 0) return null;
-  return {
-    left: Math.min(...rects.map((r) => r.left)),
-    top: Math.min(...rects.map((r) => r.top)),
-    right: Math.max(...rects.map((r) => r.right)),
-    bottom: Math.max(...rects.map((r) => r.bottom)),
-  };
+function boxOf(node: Element): Box {
+  const r = node.getBoundingClientRect();
+  return { left: r.left, top: r.top, right: r.right, bottom: r.bottom };
+}
+
+type Where = { host: HTMLElement; floating: boolean; view: Box; box: Box | null };
+
+/** Where the bar goes: its holder, the area it stays inside, and the box it sits by (null: nothing in view). */
+function whereOf(want: Want): Where | null {
+  if (want.mode === "grid" && want.grid) {
+    const host = document.querySelector<HTMLElement>("#app") ?? document.body;
+    const view = boxOf(want.grid);
+    return { host, floating: true, view, box: anchorBox(gridRows(want.grid), view) };
+  }
+  const host = hostOf();
+  if (!host) return null;
+  const view = boxOf(want.d.desk);
+  const marks = want.mode === "plan"
+    ? [...want.d.desk.querySelectorAll(".device-mark.is-selected, .shape-mark.is-selected")]
+    : pageSpots(want.d.desk, want.d.document, deviceIdsOf(want.pick));
+  return { host, floating: false, view, box: anchorBox(marks, view) };
 }
 
 function remove(): void {
   document.querySelectorAll("[data-selection-bar]").forEach((node) => node.remove());
 }
 
-/** Whether the bar belongs on screen now, and for what pick. */
-function wanted(): { d: EditDesk; pick: PickItem[] } | null {
+const asDevices = (ids: readonly string[]): PickItem[] => ids.map((id) => ({ kind: "device" as const, id }));
+
+/** Whether the bar belongs on screen now, and for what pick: a table's rows, the open plan, or a page Plot draws. */
+function wanted(): Want | null {
   const d = editDesk();
   if (!d || !d.desk.isConnected || isPhone() || editSession() || activeTool.get() !== "select") return null;
-  const pick = currentItems();
-  return pick.length > 0 ? { d, pick } : null;
+  const selection = d.document.selection;
+  const fromSheetId = selection.kind === "pick" ? selection.sheetId : d.sheet.id;
+  const grid = pickGrid();
+  const ids = selectedDeviceIds(selection);
+  if (grid && ids.length > 0) return { d, pick: asDevices(ids), mode: "grid", grid, fromSheetId };
+  const plan = currentItems();
+  if (plan.length > 0) return { d, pick: plan, mode: "plan", grid: null, fromSheetId: d.sheet.id };
+  const page = pagePickIds(d.document, d.sheet.id);
+  return page.length > 0 ? { d, pick: asDevices(page), mode: "page", grid: null, fromSheetId } : null;
 }
 
 /** Draws, moves or removes the bar. Called after each desk paint, camera move and pick change. */
 export function paintSelectionBar(): void {
   const want = wanted();
-  const host = hostOf();
-  if (!want || !host) return remove();
+  const where = want ? whereOf(want) : null;
+  if (!want || !where) return remove();
+  const { host } = where;
   let bar = host.querySelector<HTMLElement>(":scope > [data-selection-bar]");
-  const html = selectionBarHtml(factsOf(want.d, want.pick));
+  const html = selectionBarHtml(factsOf(want));
   if (!bar) {
     remove();
     host.insertAdjacentHTML("beforeend", `<div class="selection-bar" data-selection-bar role="toolbar" aria-label="Selection"></div>`);
     bar = host.querySelector<HTMLElement>(":scope > [data-selection-bar]")!;
   }
+  bar.classList.toggle("is-floating", where.floating);
+  bar.dataset.selBarMode = want.mode;
+  // What the verbs act on, for walks and agents reading the page.
+  bar.dataset.selBarIds = deviceIdsOf(want.pick).join(" ");
   if (bar.dataset.html !== html) {
     bar.innerHTML = html;
     bar.dataset.html = html;
   }
-  placeBar(bar, host, want.d);
+  placeBar(bar, where);
 }
 
-function placeBar(bar: HTMLElement, host: HTMLElement, d: EditDesk): void {
-  const box = pickBox(d);
-  const room = host.getBoundingClientRect();
-  const view = d.desk.getBoundingClientRect();
-  const off = !box || box.right < view.left || box.left > view.right || box.bottom < view.top || box.top > view.bottom;
-  bar.hidden = pressing || off;
+function placeBar(bar: HTMLElement, where: Where): void {
+  const { box, view } = where;
+  const room = where.floating ? { left: 0, top: 0 } : where.host.getBoundingClientRect();
+  bar.hidden = pressing || !box;
   if (bar.hidden || !box) return;
   const w = bar.offsetWidth;
   const h = bar.offsetHeight;
@@ -163,14 +201,16 @@ function typicalRows(d: EditDesk, ids: readonly string[]): Row[] {
 }
 
 function act(id: SelectionBarAction, button: HTMLElement): void {
-  const d = editDesk();
-  const pick = currentItems();
-  if (!d || pick.length === 0) return;
+  const want = wanted();
+  if (!want || want.pick.length === 0) return;
+  const { d, pick } = want;
   const at = button.getBoundingClientRect();
   const menu = (rows: Row[], wide = false): void => openMenuAt(at.left, at.bottom + 4, rows, true, wide);
-  if (id === "duplicate") duplicateSelection();
+  if (id === "duplicate") {
+    if (want.mode === "plan") duplicateSelection();
+  }
   else if (id === "delete") document.querySelector<HTMLElement>("[data-delete-selected]")?.click();
-  else if (id === "move-sheet") menu(moveToSheetRows(pick));
+  else if (id === "move-sheet") menu(moveToSheetRows(pick, want.fromSheetId));
   else if (id === "closet") menu(closetRows(d, deviceIdsOf(pick)));
   // Typical names run long ("A5 Door, Card Reader, Electric Strike"): a wider list shows them whole.
   else if (id === "typical") menu(typicalRows(d, deviceIdsOf(pick)), true);
@@ -197,11 +237,15 @@ export function bindSelectionBar(): void {
     event.stopPropagation();
     act(button.dataset.selBar as SelectionBarAction, button);
   });
-  // A press on the canvas hides the bar until the button comes up: drag, marquee and pan see past it.
+  // A press on the canvas (or on the table the rows came from) hides the bar until the button
+  // comes up: drag, marquee and pan see past it. A press on a page hands the bar back to the page.
   document.addEventListener("pointerdown", (event) => {
     const from = event.target instanceof Element ? event.target : null;
     const d = editDesk();
-    if (!d || !from || from.closest("[data-selection-bar]") || !d.desk.contains(from)) return;
+    if (!d || !from || from.closest("[data-selection-bar]")) return;
+    const grid = pickGrid();
+    if (grid && !grid.contains(from) && from.closest("[data-desk], [data-split-pane]")) notePickFromGrid(null);
+    if (!d.desk.contains(from) && !grid?.contains(from)) return;
     pressing = true;
     const bar = document.querySelector<HTMLElement>("[data-selection-bar]");
     if (bar) bar.hidden = true;
@@ -219,4 +263,6 @@ export function bindSelectionBar(): void {
   activeTool.onChange(soon);
   selection.onChange(soon);
   window.addEventListener("resize", soon);
+  // A table's rows scroll under a bar that sits on them.
+  document.addEventListener("scroll", () => { if (pickGrid() && document.querySelector("[data-selection-bar]")) soon(); }, { capture: true, passive: true });
 }

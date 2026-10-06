@@ -54,7 +54,8 @@ function linkRow(place: ShownPlace, index: number): string {
   const hint = place.sheetId ? `Open ${place.number} ${place.title}${place.kind === "plan" || !place.words ? "" : `: ${place.words}`}` : `Open the ${place.title}`;
   const num = place.number ? `<span class="so-num num">${esc(place.number)}</span>` : "";
   const main = `<button type="button" class="pp-static so-link" data-show-on="${index}" title="${esc(hint)}">${num}<span class="so-words">${esc(words)}</span></button>`;
-  const grid = place.table && place.sheetId
+  // Every row that is a table too carries the table button, a Table row as well (UI audit 5).
+  const grid = place.table
     ? `<button type="button" class="pp-btn pp-btn-icon so-grid" data-show-table="${index}" title="Open the ${esc(place.title)} table" aria-label="Open the ${esc(place.title)} table">${icon("table", 14)}</button>`
     : "";
   return ppKit.row(placeLabel(place), `<div class="so-val">${main}${grid}</div>`, `data-show-kind="${place.kind}"`);
@@ -134,6 +135,27 @@ export function pickDevices(document: PlotDocument, ids: readonly string[], open
   const on = devices.filter((device) => !first || (device.placement.kind === "placed" && device.placement.sheetId === sheetId));
   const words = quiet ? "" : on.length === 1 ? `${on[0]!.name} on ${drawingNumber(sheetId)}` : `${on.length} Devices on ${drawingNumber(sheetId)}`;
   panelAction.peek()?.({ type: "selectItems", sheetId, items: on.map((device) => ({ kind: "device" as const, id: device.id })) }, words);
+}
+
+/**
+ * Shift, Ctrl or Cmd on a click adds to the pick, as on the plan (slice 16):
+ * five schedule rows or two riser groups make one pick for the selection bar.
+ * A spot whose Devices are all picked already comes out of the pick. Only
+ * the spot's Devices on the pick's plan Sheet count: a riser group on B01
+ * and B02 picked from B01 is "all picked" once its B01 Devices are.
+ */
+export function withPicked(document: PlotDocument, current: PlotSelection | null, ids: readonly string[], adding: boolean): string[] {
+  if (!adding) return [...ids];
+  const had = pickedDeviceIds(current);
+  const sheetId = current?.kind === "pick" && had.length > 0 ? current.sheetId : null;
+  const onSheet = (id: string): boolean => {
+    const placement = document.devices.find((device) => device.id === id)?.placement;
+    return placement?.kind === "placed" && placement.sheetId === sheetId;
+  };
+  const counted = sheetId ? ids.filter(onSheet) : [...ids];
+  if (counted.length === 0) return [...ids];
+  if (counted.every((id) => had.includes(id))) return had.filter((id) => !counted.includes(id));
+  return [...had, ...counted.filter((id) => !had.includes(id))];
 }
 
 /** The spots a click picks Devices from: a wall box, a panel board or door row, a schedule row. */
@@ -220,6 +242,9 @@ export function installShowOn(): void {
     const desk = target?.closest<HTMLElement>("[data-desk]");
     if (!desk || !live || event.button !== 0 || event.defaultPrevented) return;
     const ids = pickAt(desk, event.clientX, event.clientY);
-    if (ids.length > 0) pickDevices(live, ids, openSheetId());
+    const adding = event.shiftKey || event.ctrlKey || event.metaKey;
+    const next = ids.length > 0 ? withPicked(live, selection.get() ?? live.selection, ids, adding) : [];
+    if (next.length > 0) pickDevices(live, next, openSheetId());
+    else if (ids.length > 0) panelAction.peek()?.({ type: "clearSelection" }, "");
   });
 }

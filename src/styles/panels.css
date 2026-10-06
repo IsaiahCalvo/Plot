@@ -2812,3 +2812,20 @@ button.sc-sync:hover > span {
   padding: var(--sp-2) 0 var(--sp-3);
   background: var(--chrome);
 }
+
+/* Pending RFIs on the Drawing List panel (UI audit 5): GC and SE numbers side by side, the words under them with Remove. */
+.fp-rfi + .fp-rfi {
+  border-top: 1px solid var(--hairline);
+  margin-top: 4px;
+  padding-top: 4px;
+}
+.fp-rfi-words {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  min-width: 0;
+}
+.fp-rfi-words .pp-input {
+  flex: 1 1 auto;
+  min-width: 0;
+}
