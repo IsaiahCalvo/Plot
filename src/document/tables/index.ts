@@ -10,6 +10,7 @@ import { enclosureSpec } from "./enclosure.ts";
 import { patchingSpec } from "./patching.ts";
 import { MODEL_SET_KINDS, setTableSpec, type ModelSetKind } from "./set.ts";
 import { tableLines, type TableData, type TableId, type TableSpec } from "./spec.ts";
+import { customSpec, customTablesOf, isCustomKind, customKind } from "./custom.ts";
 
 export * from "./spec.ts";
 export { MODEL_SET_KINDS, type ModelSetKind } from "./set.ts";
@@ -32,7 +33,13 @@ export const TABLE_SPECS: readonly TableSpec[] = [
 const BY_ID = new Map<TableId, TableSpec>(TABLE_SPECS.map((spec) => [spec.id, spec]));
 
 export function tableSpec(id: TableId): TableSpec {
+  if (isCustomKind(id)) return customSpec(id);
   return BY_ID.get(id)!;
+}
+
+/** Every table in this job: Plot's, then his own custom tables in Sheet order. */
+export function tableSpecsOf(document: PlotDocument): TableSpec[] {
+  return [...TABLE_SPECS, ...customTablesOf(document).map((item) => customSpec(customKind(item.table.id)))];
 }
 
 export function isModelSetKind(id: unknown): id is ModelSetKind {

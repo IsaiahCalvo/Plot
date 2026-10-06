@@ -60,7 +60,14 @@ export type ScheduleKind = (typeof SCHEDULE_KINDS)[number];
  * Board schedules (G01, H01) are read off the model and only export.
  */
 export const OPEN_SCHEDULE_KINDS = ["camera", "door", "patching", "access", "cable", "av", "bom", "lens", "zones", "amps", "stations", "clocks", "enclosure", "board", "cableTypes"] as const;
-export type OpenScheduleKind = (typeof OPEN_SCHEDULE_KINDS)[number];
+/** A table he makes himself (tables/custom.ts): "custom:t1". */
+export type CustomTableKind = `custom:${string}`;
+export type OpenScheduleKind = (typeof OPEN_SCHEDULE_KINDS)[number] | CustomTableKind;
+
+/** True for a custom table's kind, "custom:t1" (BUILD-PLAN slice 17). */
+export function isCustomTableKind(value: unknown): value is CustomTableKind {
+  return typeof value === "string" && value.startsWith("custom:") && value.length > 7;
+}
 
 export const SCHEDULE_FIELDS = ["type", "description", ...DEVICE_FIELD_KEYS] as const;
 export type ScheduleField = (typeof SCHEDULE_FIELDS)[number];
@@ -194,15 +201,16 @@ export function isScheduleKind(value: unknown): value is ScheduleKind {
 }
 
 export function isOpenScheduleKind(value: unknown): value is OpenScheduleKind {
-  return typeof value === "string" && (OPEN_SCHEDULE_KINDS as readonly string[]).includes(value);
+  return isCustomTableKind(value) || (typeof value === "string" && (OPEN_SCHEDULE_KINDS as readonly string[]).includes(value));
 }
 
 /** The tables Plot builds from the model alone: only white cells take typing, no Excel import. */
 export const READ_ONLY_SCHEDULE_KINDS = ["access", "cable", "av", "bom", "lens", "zones", "amps", "stations", "clocks", "enclosure", "board", "cableTypes"] as const;
-export type ReadOnlyScheduleKind = (typeof READ_ONLY_SCHEDULE_KINDS)[number];
+/** A custom table rides the same path as a table read off the model: its cells are all white. */
+export type ReadOnlyScheduleKind = (typeof READ_ONLY_SCHEDULE_KINDS)[number] | CustomTableKind;
 
 export function isReadOnlyScheduleKind(value: unknown): value is ReadOnlyScheduleKind {
-  return typeof value === "string" && (READ_ONLY_SCHEDULE_KINDS as readonly string[]).includes(value);
+  return isCustomTableKind(value) || (typeof value === "string" && (READ_ONLY_SCHEDULE_KINDS as readonly string[]).includes(value));
 }
 
 export function scheduleTitle(kind: ScheduleKind): string {

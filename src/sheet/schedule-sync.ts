@@ -1,5 +1,6 @@
 import type { OpenScheduleKind, PlotDocument } from "../document/model.ts";
 import { ipDevicesOf } from "../document/patching.ts";
+import { isCustomTableKind } from "../document/schedule.ts";
 import { setSchedulesOnSheets } from "../document/set-schedules/sheets.ts";
 import { syncIssues, syncLine, type SyncKind } from "../document/set-schedules/sync.ts";
 import type { SetScheduleKind } from "../document/set-schedules/index.ts";
@@ -13,13 +14,14 @@ import type { SyncView } from "./schedule-ui.ts";
 
 /** Null for the Enclosure and Board schedules (G01 and H01 draw them from the same gear) and Cable Types (the Legend reads them): they cannot drift. */
 export function syncKindOf(kind: OpenScheduleKind): SyncKind | null {
-  if (kind === "enclosure" || kind === "board" || kind === "cableTypes") return null;
+  // His own tables (slice 17) read nothing off the plan, so they cannot drift either.
+  if (kind === "enclosure" || kind === "board" || kind === "cableTypes" || isCustomTableKind(kind)) return null;
   return kind === "door" ? "access" : kind;
 }
 
 /** The printed schedule a card puts on Sheets: the Door card prints the access point schedule. */
 export function printedKindOf(kind: OpenScheduleKind): SetScheduleKind | null {
-  if (kind === "patching" || kind === "enclosure" || kind === "board" || kind === "cableTypes") return null;
+  if (kind === "patching" || kind === "enclosure" || kind === "board" || kind === "cableTypes" || isCustomTableKind(kind)) return null;
   return kind === "door" ? "access" : kind;
 }
 

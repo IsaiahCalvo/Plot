@@ -55,7 +55,7 @@ export function pasteGridActions(view: GridView, plan: GridPastePlan): GridEditA
     field: "tag",
     value: rename.to,
   }));
-  return [...renames, ...actionsForEdits(view, plan.edits)];
+  return [...renames, ...actionsForEdits(view, plan.edits), ...(plan.actions ?? [])];
 }
 
 /**
