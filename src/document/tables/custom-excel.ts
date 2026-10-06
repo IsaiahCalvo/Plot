@@ -59,7 +59,8 @@ export function planCustomPaste(table: CustomTable, text: string, anchor: { read
     const rows = block.slice(1).map((line) => names.map((_, at) => line[at] ?? ""));
     return {
       action: { type: "editCustomTable", table: table.id, columns: fixed, rows, what: what(plural(rows.length, "row")) },
-      said: `Pasted ${plural(rows.length, "row")}. The first row named the ${plural(names.length, "column")}. Ctrl+Z takes it back.`,
+      // Said first, so the toast shows it: a paste that renames the columns is worth a look (a plain "Pasted" stays quiet).
+      said: `The first row named the ${plural(names.length, "column")}. Pasted ${plural(rows.length, "row")}. Ctrl+Z takes it back.`,
     };
   }
   // Cell for cell from the picked cell; columns past the last are added.

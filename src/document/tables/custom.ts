@@ -123,11 +123,21 @@ export function customTableOf(host: SectionsLike, id: string): { table: CustomTa
 /** The last table read by id, so a spec asked by id alone (a status line, a file name) has its title. */
 const known = new Map<string, CustomTable>();
 
+/**
+ * Room left over on paper goes to the columns with the most words, as he
+ * would size them in Excel: a Qty column stays narrow beside a Description.
+ */
+function paperWeight(table: CustomTable, at: number): number {
+  let longest = 0;
+  for (const row of table.rows) longest = Math.max(longest, (row[at] ?? "").length);
+  return Math.min(4, Math.max(0.4, longest / 10)) * table.columns[at]!.weight;
+}
+
 /** The table as the set schedules' paper takes it: one group, no headings. */
 export function customSetTable(table: CustomTable): SetTable {
   return {
     title: table.title,
-    columns: table.columns.map((column) => ({ key: column.key, header: column.header, weight: column.weight })),
+    columns: table.columns.map((column, at) => ({ key: column.key, header: column.header, weight: paperWeight(table, at) })),
     groups: [{ heading: "", rows: table.rows.map((cells) => ({ deviceIds: [], cells: table.columns.map((_, at) => cells[at] ?? "") })) }],
   };
 }

@@ -1607,7 +1607,7 @@ function bind(): void {
         showDevice(deviceId);
       },
       customDocument: () => state.document,
-      onCustomEdit: (action: GridEditAction) => commitTableActions([action]),
+      onCustomEdit: (action: GridEditAction) => void commitTableActions([action]),
     };
     bindScheduleView(scheduleViewInput);
     // The Schedules list is a paint slot; a patch that swaps it binds its cards again.
@@ -3092,11 +3092,12 @@ function commitGridCells(kind: OpenScheduleKind, edits: readonly GridEdit[]): vo
 }
 
 /** A custom table's own step (Columns control, row menu): one undo step, said in the status line (slice 17). */
-function commitTableActions(actions: readonly GridEditAction[]): void {
+async function commitTableActions(actions: readonly GridEditAction[]): Promise<void> {
   if (!state.document || actions.length === 0) return;
   try {
     state.document = commitGridEdits({ document: state.document, actions, history });
-    void persistOpen("Saved table");
+    render();
+    await persistOpen("Saved table");
     const what = actions[0]?.type === "editCustomTable" ? actions[0].what : undefined;
     if (what) setStatus(`${what}. Ctrl+Z takes it back.`, "ok");
   } catch (error) {
@@ -3106,7 +3107,7 @@ function commitTableActions(actions: readonly GridEditAction[]): void {
 }
 
 const scheduleGridHandlers: GridHandlers = {
-  onTableActions: (_kind, actions) => commitTableActions(actions),
+  onTableActions: (_kind, actions) => void commitTableActions(actions),
   onEdits: (kind, edits) => {
     if (state.document?.scheduleView === kind) commitGridCells(kind, edits);
   },
@@ -3154,7 +3155,9 @@ async function applyGridPaste(kind: OpenScheduleKind, plan: GridPastePlan): Prom
     const actions = pasteGridActions(gridViewOf(state.document, kind), plan);
     if (actions.length > 0) {
       state.document = commitGridEdits({ document: state.document, actions, history });
-      void persistOpen(kind === "patching" ? "Saved Patching Schedule" : "Saved Schedule");
+      // A custom table's paste says what it did once saved, so the save's own word does not cover it.
+      const saving = persistOpen(kind === "patching" ? "Saved Patching Schedule" : "Saved Schedule");
+      if (plan.said) await saving;
     }
     if (plan.tableRows) {
       await applyTableRows(plan.tableRows, undefined, kind);
