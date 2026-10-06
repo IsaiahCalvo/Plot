@@ -16,8 +16,23 @@ function esc(value: string): string {
   return value.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll('"', "&quot;");
 }
 
+/**
+ * Rack gear seen from the front, as a rack shows it: a panel with its two
+ * mounting ears and a row of ports. To scale a 1U part is a 19 x 1.75 in
+ * sliver, which read as a divider line in the tile (UI audit 9), so the
+ * panel is at least 8 units tall and grows a little with each U.
+ */
+function rackGearFigure(units: number): string {
+  const h = Math.min(22, 6 + units * 3);
+  const y = (30 - h) / 2;
+  const ears = `<line x1="5.5" x2="5.5" y1="${y}" y2="${y + h}"/><line x1="24.5" x2="24.5" y1="${y}" y2="${y + h}"/>`;
+  const ports = Array.from({ length: 5 }, (_, i) => `<rect class="gear-port" x="${8 + i * 3}" y="${y + h / 2 - 1}" width="2" height="2"/>`).join("");
+  return `<svg class="gear-fig is-rackGear" viewBox="0 0 30 30" aria-hidden="true"><rect x="2" y="${y}" width="26" height="${h}" rx="0.5"/>${ears}${ports}</svg>`;
+}
+
 /** A tile's picture: the box's shape, to scale against the tile's square; a rack shows its rows. */
 function figure(p: HandPart): string {
+  if (p.role === "rackGear") return rackGearFigure(p.units ?? 1);
   const k = 26 / Math.max(p.size.w, p.size.h);
   const w = Math.max(3, p.size.w * k), h = Math.max(2, p.size.h * k);
   const x = (30 - w) / 2, y = (30 - h) / 2;

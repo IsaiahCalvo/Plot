@@ -328,6 +328,7 @@ const LABELS: Record<string, string | null> = {
   addNoteItem: "Add note",
   editNote: "Edit note",
   deleteNote: "Delete note",
+  makeNotesLive: "Make page numbers live",
   moveNotes: "Move Notes frame",
   resizeNotes: "Resize Notes frame",
   addMarker: "Place Marker",
@@ -404,6 +405,8 @@ export function historyLabel(action: PlotAction): string | null {
   if (action.type === "editHandBox") return action.tag !== undefined ? "Change a box's tag" : "Change who furnishes a box";
   if (action.type === "deleteHandBox") return "Delete a box";
   if (action.type === "setHandScale") return "Change the layout's scale";
+  // Slice 15: the Notes pane's Undo puts typed numbers back as its own step.
+  if (action.type === "makeNotesLive" && action.undo) return "Put back typed page numbers";
   // Slice 12: the Print control's steps name their schedule.
   if (action.type === "setScheduleInSet") return `${action.on ? "Put" : "Take"} ${printedTitle(action.kind)} ${action.on ? "in" : "off"} the set`;
   if (action.type === "setTableView") return `Change what the ${printedTitle(action.kind)} prints`;

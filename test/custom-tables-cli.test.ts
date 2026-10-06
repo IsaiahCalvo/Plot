@@ -54,6 +54,9 @@ describe("plot table", () => {
       expect(table.rows[2]![2]).toBe("Owner projector 3");
       const text = inspectIssuePdf(await renderIssuePdf(doc)).text.join("\n");
       expect(text).toContain("Owner Equipment (continued)");
+      // The title block names the run as every run in the set: "Owner Equipment 1 of 2" (UI audit 9).
+      expect(text).toMatch(/Owner Equipment 1 of \d/);
+      expect(text).not.toMatch(/Owner Equipment \(\d+ of \d+\)/);
       expect(text).toContain("Owner projector 3");
       expect(text).not.toContain("Location");
     } finally {

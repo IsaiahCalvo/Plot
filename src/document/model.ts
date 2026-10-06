@@ -490,6 +490,11 @@ export type PlotDocument = {
   readonly overrides?: Overrides;
   /** Slice 13: the job as it stood when pages were locked, by lock id (recipes/page-state.ts). Absent: no page is locked. */
   readonly lockedSources?: LockedSources;
+  /**
+   * True once Plot has looked for hand-typed page numbers in the notes and made the sure ones live
+   * (note-refs-live.ts). A new job carries it; an old one gets it the first time it opens on the desk.
+   */
+  readonly notesLive?: true;
 };
 
 /** The Project's Device symbol size in paper inches. */
@@ -538,6 +543,8 @@ export type PlotAction =
   /** Put a closet's tag ("MDF (120)") on a plan Sheet, in the plan's middle unless `at` says where; an earlier tag goes. */
   | { readonly type: "placeClosetSpot"; readonly closetId: string; readonly sheetId: string; readonly at?: DrawPoint }
   | { readonly type: "addGeneralNotes"; readonly sheetId: string }
+  /** Typed page numbers in notes become live references ("C01" to {sheet:riser}): each note's new words, one undo step (note-refs-live.ts). */
+  | { readonly type: "makeNotesLive"; readonly edits: readonly { readonly sheetId: string; readonly noteId: string; readonly text: string }[]; readonly undo?: true }
   | ({ readonly type: "placeUnderlay"; readonly sheetId: string } & PlaceUnderlayInput)
   | {
       readonly type: "nudgeUnderlay";
@@ -772,6 +779,7 @@ export function createProject(input: { name: string; now?: Date }): PlotDocument
     printPaper: "ansiB",
     schedulesOff: [],
     layout: "11x17",
+    notesLive: true,
   };
 }
 
@@ -2301,6 +2309,15 @@ function applyActionCore(input: {
       return withSheetSelection(document, action.sheetId, input.now, (sheet) => ({
         sheet: fitNotesFrame(addNoteItemOn(sheet, action.text ?? "")),
       }));
+    case "makeNotesLive": {
+      let next: PlotDocument = document.notesLive ? document : { ...document, notesLive: true };
+      for (const edit of action.edits) {
+        const sheet = requireSheet(next, edit.sheetId);
+        if (!sheet.notes?.notes.some((note) => note.id === edit.noteId)) throw new PlotDocumentError(`${drawingNumber(sheet.id)} has no such note`);
+        next = updateSheet(next, sheet.id, fitNotesFrame(editNoteOn(sheet, { noteId: edit.noteId, text: edit.text })), input.now);
+      }
+      return next;
+    }
     case "editNote":
       return withSheetSelection(document, action.sheetId, input.now, (sheet) => ({
         sheet: fitNotesFrame(editNoteOn(sheet, { noteId: action.noteId, number: action.number, text: action.text })),
@@ -3431,6 +3448,7 @@ export function parsePlot(text: string): PlotDocument {
     lastOpenSheetId: parseLastOpenSheetId(raw.lastOpenSheetId),
     ...parseSymbolStyle(raw, catalog.stencil, catalog.devices),
     ...(raw.printPaper === "ansiB" ? { printPaper: "ansiB" as const } : {}),
+    ...(raw.notesLive === true ? { notesLive: true as const } : {}),
     // A PLT from before the counter seeds it from its highest tag; a saved one is never lowered.
     tagCounters: raiseTagCounters(catalog.stencil, catalog.devices, parseTagCounters(raw.tagCounters)),
     // A PLT from before Typicals: the EDC cable list, no Typicals, tags in auto style.
