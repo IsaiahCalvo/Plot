@@ -164,9 +164,9 @@ function sheetWords(document: PlotDocument, sheetId: string): string {
     const sheet = section.sheets.find((item) => item.id === sheetId);
     if (sheet) {
       const title = sheet.titleBlock.drawingTitle || sheet.name;
-      const words = title ? `${drawingNumber(sheetId)} · ${title}` : drawingNumber(sheetId);
-      // A draft (slice 19) says so in its frame name.
-      return sheet.inSet === false ? `${words} · Draft, not in the set` : words;
+      // A draft (slice 19) says so in its frame name, before the title so a cut name keeps it.
+      const number = sheet.inSet === false ? `${drawingNumber(sheetId)} · Draft` : drawingNumber(sheetId);
+      return title ? `${number} · ${title}` : number;
     }
   }
   return drawingNumber(sheetId);
