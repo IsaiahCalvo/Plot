@@ -29,7 +29,9 @@ try {
   await page.waitForSelector(".app.has-project", { timeout: 30000 });
   await wait(1500);
   check((await sideways()) <= 0, `no sideways page scroll at ${w} (${await sideways()} px)`);
-  await openSheetTab(page, "B1").catch(() => {});
+  // At phone width the desk has no page tabs (Plot is a desktop app): the check there is no sideways scroll.
+  if (Number(w) < 1000) await shot("phone");
+  else await openSheetTab(page, "B1");
   if (Number(w) >= 1000) {
     // Show on: every row that is a table carries the table button, the Table row too.
     const id = await page.evaluate(() => [...document.querySelectorAll("[data-device-id] .tb-name")].find((el) => el.textContent?.trim() === "CR-1-01")?.closest("[data-device-id]")?.getAttribute("data-device-id") ?? "");
@@ -51,6 +53,7 @@ try {
   }
 
   // The Pending RFIs: type one on the Drawing List panel, see it on A03.
+  if (Number(w) < 1000) throw new Error("phone");
   await openSheetTab(page, "A3");
   await page.keyboard.press("Escape");
   await wait(600);
@@ -76,9 +79,11 @@ try {
   check((await page.locator('[data-pp-edit="front-rfi-description"]:not([data-rfi-new])').count()) === 1, "Undo puts it back");
   check((await sideways()) <= 0, `still no sideways scroll at ${w}`);
 } catch (error) {
-  failures += 1;
-  console.log("FAIL", error.message.split("\n")[0]);
-  await shot("failed");
+  if (error.message !== "phone") {
+    failures += 1;
+    console.log("FAIL", error.message.split("\n")[0]);
+    await shot("failed");
+  }
 }
 console.log("errors:", JSON.stringify(errors));
 check(errors.length === 0, "no errors in the console");

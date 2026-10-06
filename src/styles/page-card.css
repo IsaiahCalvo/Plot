@@ -212,3 +212,27 @@
     animation: none;
   }
 }
+
+/* His panel picks (src/sheet/panel-hand-fields.ts): the dot sits beside the select; the note and
+   "Use Plot's port" go under it. */
+.pp-hand {
+  display: grid;
+  gap: var(--sp-1);
+  min-width: 0;
+}
+
+.pp-hand-pick {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-1);
+  min-width: 0;
+}
+
+.pp-hand-pick .pp-select {
+  flex: 1;
+  min-width: 0;
+}
+
+.pp-hand .pc-reset {
+  justify-self: start;
+}

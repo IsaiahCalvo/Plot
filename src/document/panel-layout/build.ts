@@ -272,7 +272,10 @@ export function buildPanel(panel: JobPanel, given: readonly JobDoor[], wireless:
     const model = hand?.supplies.get(supplyStem(s.tag, sfx));
     const product = model ? supplyByModel(model) : null;
     if (model && !product) notes.push({ text: `Supply unknown: you picked ${model} for ${s.tag}, and Plot doesn't know it. Plot draws ${s.product.model}.` });
-    return product && product !== s.product ? { ...s, product, plot: s.product } : s;
+    if (!product || product.model === s.product.model) return s;
+    // A supply that hangs in its own box keeps the box Plot drew when the one he picked is smaller (an FPO board in it).
+    const boxed = s.outside ? { ...product, h: Math.max(product.h, s.product.h), w: Math.max(product.w, s.product.w), d: Math.max(product.d ?? 0, s.product.d ?? 0) || undefined } : product;
+    return { ...s, product: boxed, plot: s.product };
   });
   const lockSupplies = power.filter((s) => s.role === "lock");
   const lockSlots = lockSupplies.flatMap((supply) => Array.from({ length: supply.product.outputs }, (_, i) => ({ supply, output: i + 1 })));

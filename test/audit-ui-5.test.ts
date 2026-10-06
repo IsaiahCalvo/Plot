@@ -89,6 +89,12 @@ describe("the Pending RFI Log fills from the job (UI audit 5)", () => {
     expect(many).toContain(`G${RFI_ROWS}`);
   });
 
+  it("keeps the job number on one line in the Revision Log", () => {
+    const list = { jobNumber: "SAMPLE-01", issues: [{ id: "i0", number: "0", date: "10/01/26", description: "Submittal", basis: "", by: "", sheetIds: ["A1"] }], rows: [{ number: "A01", title: "Cover Page", marks: [true] }] };
+    const words = drawingListItems(list as never, 0, 32, 22).flatMap((item) => (item.kind === "text" ? [item.text] : []));
+    expect(words).toContain("SAMPLE-01");
+  });
+
   it("plot front rfi adds, edits and removes a row", async () => {
     const root = mkdtempSync(path.join(tmpdir(), "plot-audit-ui5-"));
     try {

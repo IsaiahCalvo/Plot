@@ -41,7 +41,8 @@ export function panelHandFacts(host: PanelSheetHost): (key: string, value: unkno
       const landing = build.landings.find((one) => one.door.id === at.doorId);
       if (!landing) return gone(`Moved door: a door that no longer lands on ${tag}`);
       const pin = value as { board?: string; port?: number };
-      const words = landing.board && landing.pinned ? portOnBoard(landing.board, landing.port) : `board ${pin.board ?? "?"}, port ${pin.port ?? "?"} (not used: see the panel check)`;
+      const asked = build.boards.find((one) => one.position === pin.board);
+      const words = landing.board && landing.pinned ? portOnBoard(landing.board, landing.port) : `${asked ? portOnBoard(asked, pin.port ?? 0) : `board ${pin.board ?? "?"}, port ${pin.port ?? "?"}`} (not used: see the panel check)`;
       return { words: `Moved door: ${doorWords(landing.door)} to ${words}`, used: true, sheetIds };
     }
     if (at.kind === "supply") {

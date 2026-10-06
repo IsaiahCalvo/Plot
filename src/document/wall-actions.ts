@@ -12,6 +12,7 @@ import {
   isOpeningKind,
   LAYER_OPENINGS,
   LAYER_WALLS,
+  parseWallFill,
   requireThickness,
   setWallEnd,
   wallLength,
@@ -204,7 +205,7 @@ export function applyWallEdit(sheet: Sheet, edit: WallEdit): Sheet {
     return edit.shapeIds.reduce((next, id) => changeWall(next, id, (geom) => ({ ...geom, thicknessIn })), sheet);
   }
   if (edit.op === "fill") {
-    const fill: WallFill = edit.fill === "none" ? "none" : "solid";
+    const fill: WallFill = parseWallFill(edit.fill);
     return edit.shapeIds.reduce((next, id) => changeWall(next, id, (geom) => ({ ...geom, fill })), sheet);
   }
   if (!Number.isFinite(edit.lengthIn) || edit.lengthIn < 0.01) {
