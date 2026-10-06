@@ -57,7 +57,8 @@ try {
   });
   check(strip.cut <= 0, `the scale word shows whole: "${strip.word}" (cut ${strip.cut} px)`);
   check(strip.inRail && !strip.inStrip, "the Views button sits in the tab card, not the bottom strip");
-  await shot("d01-tabs-and-views", { clip: { x: 0, y: 40, width: 760, height: 60 } });
+  const rail = await page.locator("[data-sheet-tab-rail]").boundingBox();
+  if (rail) await shot("d01-tabs-and-views", { clip: { x: rail.x - 4, y: rail.y - 4, width: rail.width + 8, height: rail.height + 8 } });
   const strip2 = await page.locator("[data-bottom-strip]").boundingBox();
   if (strip2) await shot("d02-bottom-strip", { clip: { x: strip2.x - 4, y: strip2.y - 4, width: strip2.width + 8, height: strip2.height + 8 } });
   await page.click("[data-split-menu]");
@@ -68,7 +69,7 @@ try {
     return m && b ? { below: m.top >= b.bottom - 1, rows: document.querySelectorAll(".canvas-menu .menu-item").length } : null;
   });
   check(Boolean(menu?.below && menu.rows >= 4), `the Views menu opens under the button (${JSON.stringify(menu)})`);
-  await shot("d03-views-menu", { clip: { x: 0, y: 40, width: 900, height: 320 } });
+  await shot("d03-views-menu", { clip: { x: 0, y: 0, width: 1100, height: 320 } });
   await page.keyboard.press("Escape");
   await wait(200);
 

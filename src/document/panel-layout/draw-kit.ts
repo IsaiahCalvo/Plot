@@ -72,11 +72,13 @@ export class Ink {
   }
 
   /** A word centred in a box, wrapped to its width; returns nothing. */
-  boxWords(x: number, y: number, w: number, h: number, lines: readonly string[], size: number = PT.part): void {
+  /** Words centered in a box, wrapped to its width; returns the y under the last line. */
+  boxWords(x: number, y: number, w: number, h: number, lines: readonly string[], size: number = PT.part): number {
     const lead = (size / 72) * 1.2;
     const out = lines.flatMap((s) => wrap(s, size, Math.max(0.3, w - 0.1), { font: FACE }));
     const top = y + h / 2 - (lead * out.length) / 2 + lead * 0.8;
     out.forEach((s, i) => this.text(x + w / 2, top + i * lead, s, size, { anchor: "middle" }));
+    return top + (out.length - 1) * lead + (size / 72) * 0.25;
   }
 }
 

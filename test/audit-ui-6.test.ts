@@ -42,4 +42,10 @@ describe("UI audit 6", () => {
     const kit = readFileSync(new URL("../src/shell/selection-panel.ts", import.meta.url), "utf8");
     expect(kit).toContain("return rfiFieldAction(field) ?? null;");
   });
+
+  it("puts a supply's balloon under its words, never on them", () => {
+    const art = readFileSync(new URL("../src/document/panel-layout/draw-verkada.ts", import.meta.url), "utf8");
+    expect(art).toContain("const under = ink.boxWords(");
+    expect(art).toContain("Math.max(y + h * 0.4, under + r + 0.03)");
+  });
 });
