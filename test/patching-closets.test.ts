@@ -91,13 +91,13 @@ describe("the Patching Schedule on a job with two closets", () => {
   });
 
   it("adds a Patching Sheet when a new closet's heading needs the room", () => {
-    // 24 rows fit one Sheet; 24 rows and two headings need two.
-    let doc = schoolJob(2, { cameras: 12, doors: 0 });
+    // 30 rows and a heading fit one Sheet; 30 rows and two headings need two.
+    let doc = schoolJob(2, { cameras: 15, doors: 0 });
     doc = withClosets(doc, [{ id: "mdf", name: "MDF", floor: 1 }]);
     doc = act(doc, { type: "buildPatchingSchedule" });
     expect(patchingSheets(doc)).toHaveLength(1);
     doc = withClosets(doc, [{ id: "idf2", name: "IDF 2", floor: 2 }]);
     expect(patchingSheets(doc)).toHaveLength(2);
-    expect(patchingPagesOf(doc).flat().filter((line) => line.kind === "row")).toHaveLength(24);
+    expect(patchingPagesOf(doc).flat().filter((line) => line.kind === "row")).toHaveLength(30);
   });
 });

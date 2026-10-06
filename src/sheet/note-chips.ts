@@ -14,7 +14,8 @@ import { currentDocument } from "../shell/contracts.ts";
  */
 
 const TOKEN = /\{(sheets?):([^{}\n]{1,80})\}/g;
-const FIELD = "[data-nl-text]";
+// The Notes pane's field, and the paper's Notes frame (UI audit 12, Left 2).
+const FIELD = "[data-nl-text], [data-note-text]";
 
 const esc = (value: string): string => value.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll('"', "&quot;");
 
@@ -46,9 +47,9 @@ export function noteMirrorHtml(host: NoteRefHost | undefined, text: string): str
 }
 
 /** The field and its copy, for the Notes pane's row. */
-export function noteFieldHtml(host: NoteRefHost | undefined, text: string, textarea: string): string {
+export function noteFieldHtml(host: NoteRefHost | undefined, text: string, textarea: string, extra = ""): string {
   const chips = tokenSpans(text).length > 0;
-  return `<div class="nl-field ${chips ? "has-chips" : ""}"><div class="nl-mirror" data-nl-mirror aria-hidden="true">${chips ? noteMirrorHtml(host, text) : ""}</div>${textarea}</div>`;
+  return `<div class="nl-field ${extra} ${chips ? "has-chips" : ""}"><div class="nl-mirror" data-nl-mirror aria-hidden="true">${chips ? noteMirrorHtml(host, text) : ""}</div>${textarea}</div>`;
 }
 
 function refresh(field: HTMLTextAreaElement): void {
@@ -58,6 +59,7 @@ function refresh(field: HTMLTextAreaElement): void {
   const chips = tokenSpans(field.value).length > 0;
   wrap.classList.toggle("has-chips", chips);
   copy.innerHTML = chips ? noteMirrorHtml((currentDocument.peek()?.() ?? undefined) as NoteRefHost | undefined, field.value) : "";
+  copy.scrollTop = field.scrollTop;
 }
 
 const isField = (node: EventTarget | null): node is HTMLTextAreaElement => node instanceof HTMLTextAreaElement && node.matches(FIELD);
@@ -102,6 +104,24 @@ if (typeof window !== "undefined" && typeof document !== "undefined") {
     document.addEventListener("input", (event) => {
       if (isField(event.target)) refresh(event.target);
     });
+    // The paper's field swaps the printed words for the typed ones on focus and back on blur.
+    const later = (event: Event): void => {
+      if (isField(event.target)) {
+        const field = event.target;
+        setTimeout(() => refresh(field), 0);
+      }
+    };
+    document.addEventListener("focusin", later);
+    document.addEventListener("focusout", later);
+    document.addEventListener(
+      "scroll",
+      (event) => {
+        if (!isField(event.target)) return;
+        const copy = event.target.closest(".nl-field")?.querySelector<HTMLElement>("[data-nl-mirror]");
+        if (copy) copy.scrollTop = event.target.scrollTop;
+      },
+      true,
+    );
     document.addEventListener("keydown", onKeyDown, true);
     document.addEventListener("selectionchange", onSelect);
   }

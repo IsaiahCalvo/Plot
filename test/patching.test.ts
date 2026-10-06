@@ -314,14 +314,14 @@ describe("Patching Survey disagreement", () => {
 });
 
 describe("Patching Sheets and leftover pages", () => {
-  it("keeps twenty-one IP Devices on one Arch D sheet and tightens a few leftovers", () => {
+  it("fills an Arch D sheet (27 lines) before it breaks and tightens a few leftovers", () => {
     expect(patchingSheetSizes(0)).toEqual([0]);
-    expect(patchingSheetSizes(21)).toEqual([21]);
-    expect(patchingSheetSizes(22)).toEqual([22]);
-    expect(patchingSheetSizes(25)).toEqual([25]);
-    expect(patchingSheetSizes(26)).toEqual([21, 5]);
-    expect(patchingSheetSizes(42)).toEqual([21, 21]);
-    expect(patchingSheetSizes(43)).toEqual([21, 22]);
+    expect(patchingSheetSizes(27)).toEqual([27]);
+    expect(patchingSheetSizes(28)).toEqual([28]);
+    expect(patchingSheetSizes(31)).toEqual([31]);
+    expect(patchingSheetSizes(32)).toEqual([27, 5]);
+    expect(patchingSheetSizes(54)).toEqual([27, 27]);
+    expect(patchingSheetSizes(55)).toEqual([27, 28]);
 
     let document = withSheet();
     for (let i = 0; i < 22; i += 1) {
