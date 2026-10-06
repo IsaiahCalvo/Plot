@@ -22,7 +22,8 @@ export type PlotViewport = {
   readonly id: string;
   /** 1 is the main view; "B01/2" is the first view added. */
   readonly number: number;
-  readonly kind: "main" | "enlarged";
+  /** "key": the key plan's view of the whole floor (key-plan-view.ts), worked out, never stored. */
+  readonly kind: "main" | "enlarged" | "key";
   /** "" for the main view: its title is the title block's. */
   readonly title: string;
   readonly frame: PaperRect;

@@ -221,7 +221,36 @@ export async function calloutWalk() {
   say("after undo delete: views", (await views()).length, "callout svg", await page.locator("[data-view-callouts]").count());
 }
 
+/**
+ * The key plan as a view, on the dev server (it reads real .plt jobs): a floor cut across B01 and B02
+ * from one plan (make it with plot sheet plan --at, see DESIGN.md). LOOK_JOB names it.
+ */
+export async function keyWalk() {
+  for (const id of ["B1", "B2"]) {
+    await openSheetTab(page, id);
+    await wait(2500);
+    const key = page.locator("[data-viewport-picture='key']");
+    const box = (await key.count()) ? await key.boundingBox() : null;
+    const painted = await page.evaluate(() => {
+      const c = document.querySelector("[data-viewport-picture='key'] canvas, [data-viewport-picture='key'] img");
+      return c ? `${c.tagName} ${c.width || c.naturalWidth}px` : "nothing";
+    });
+    say(id, "key picture:", JSON.stringify(box && { w: Math.round(box.width), h: Math.round(box.height) }), "painted:", painted);
+    await shot(`k-${id}`);
+    if (box) await page.screenshot({ path: path.join(outDir, `${w}-k-${id}-zoom.png`), clip: { x: box.x - 20, y: box.y - 20, width: box.width + 60, height: box.height + 50 } });
+  }
+}
+
 try {
+  if (process.env.LOOK_JOB) {
+    await page.goto(`${base}/?plot=${encodeURIComponent(process.env.LOOK_JOB)}`);
+    await page.waitForSelector(".app.has-project", { timeout: 60000 });
+    await wait(2000);
+    await keyWalk();
+    say("errors:", errors.length ? errors.join(" | ") : "none");
+    await browser.close();
+    process.exit(0);
+  }
   await page.goto(`${base}/index.html?reset`);
   await page.waitForSelector(".app.has-project", { timeout: 30000 });
   await wait(1500);

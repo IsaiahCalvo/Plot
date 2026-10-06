@@ -4,6 +4,7 @@ import { allSheets, drawingNumber, type Sheet } from "../document/sheet.ts";
 import { isLayerHidden } from "../document/layers.ts";
 import { parseViewScale, sheetViewports, viewportRef, viewportScaleLabel, viewportTitle, viewShows, type PlotViewport } from "../document/viewports.ts";
 import { cornerOf, notchShape } from "../document/view-shape.ts";
+import { planFurniture } from "../document/plan-furniture.ts";
 import { calloutTag } from "../document/view-callout.ts";
 import { ArgsError, arg, bool, flag, flags, need, parsePairArg, type Args } from "./args.ts";
 import { findSheetRef } from "./refs.ts";
@@ -46,10 +47,30 @@ function describe(document: PlotDocument, sheet: Sheet, vp: PlotViewport) {
   };
 }
 
+/** The key plan's view of the floor (key-plan-view.ts), when the Sheet has one: worked out, not stored, so it has no set. */
+function describeKey(document: PlotDocument, sheet: Sheet) {
+  const view = planFurniture(document, sheet)?.keyView;
+  if (!view) return [];
+  const vp = view.vp;
+  return [
+    {
+      viewport: `${drawingNumber(sheet.id)}/key`,
+      sheet: drawingNumber(sheet.id),
+      kind: "key" as const,
+      title: "Key Plan",
+      scale: viewportScaleLabel(vp),
+      at: [round(vp.frame.xIn), round(vp.frame.yIn)],
+      size: [round(vp.frame.widthIn), round(vp.frame.heightIn)],
+      // Each Sheet of the floor and the part of the floor plan it shows, Viewport inches of this Sheet; "here" is hatched.
+      parts: view.areas.map((a) => ({ sheet: a.number, here: a.here, area: [round(a.rect.xIn), round(a.rect.yIn), round(a.rect.widthIn), round(a.rect.heightIn)] })),
+    },
+  ];
+}
+
 export function viewportList(document: PlotDocument, sheetId?: string) {
   return allSheets(document)
     .filter((sheet) => (sheetId ? sheet.id === sheetId : sheet.kind === "plan"))
-    .flatMap((sheet) => sheetViewports(sheet).map((vp) => describe(document, sheet, vp)));
+    .flatMap((sheet) => [...sheetViewports(sheet).map((vp) => describe(document, sheet, vp)), ...describeKey(document, sheet)]);
 }
 
 /** "B01/2" (or a view's id) to its Sheet and view. */
@@ -60,6 +81,7 @@ export function findViewportRef(document: PlotDocument, ref: string): { sheet: S
       if (vp.id !== "main" && vp.id === ref) return { sheet, vp };
     }
   }
+  if (numberPart?.trim().toLowerCase() === "key") throw new ArgsError(`The key plan follows the floor's Sheets by itself. Move a Sheet's plan (plot sheet plan --at) to change what it shows.`);
   if (sheetPart && numberPart) {
     const sheet = findSheetRef(document, sheetPart);
     const vp = sheetViewports(sheet).find((item) => String(item.number) === numberPart.trim());
@@ -168,7 +190,7 @@ export const VIEWPORT_COMMANDS: Command[] = [
   {
     name: "viewport list",
     usage: "plot viewport list <job> [--sheet B01]",
-    summary: "Every view on the plan Sheets: B01/1 is the main view, B01/2 on are added views. Its title, scale, frame, middle, turn, lock, hidden layers and the Devices it shows.",
+    summary: "Every view on the plan Sheets: B01/1 is the main view, B01/2 on are added views. Its title, scale, frame, middle, turn, lock, hidden layers, outline, callout and tag, and the Devices it shows. A floor cut from one floor plan across two or more Sheets (sheet plan --at) adds B01/key: the key plan's view of the whole floor, each Sheet's part, this one hatched. It follows the plan by itself.",
     run: (ctx, args) => read(ctx, args, (doc) => viewportList(doc, flag(args, "sheet") ? findSheetRef(doc, flag(args, "sheet")!).id : undefined)),
   },
   {

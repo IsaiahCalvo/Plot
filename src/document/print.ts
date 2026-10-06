@@ -48,7 +48,7 @@ import type { PlanTextBox } from "./plan-text.ts";
 import { loadPlanText } from "./plan-text-read.ts";
 import { underlayDisplayOf, underlayWashAlpha, type UnderlayDisplay } from "./underlay-display.ts";
 import { drawDevices } from "./print-devices.ts";
-import { drawEnlargedPlans } from "./print-enlarged.ts";
+import { drawEnlargedPlans, drawKeyView, type DrawPlanContent } from "./print-enlarged.ts";
 import { drawViewCones } from "./print-view-cones.ts";
 import { drawRanges } from "./print-ranges.ts";
 import { drawPathways } from "./print-pathways.ts";
@@ -462,15 +462,18 @@ function renderSheetPage(document: PrintDocument, sheet: Sheet, pdfSource: PdfUn
     drawViewportEdge(page, sheet);
     // Enlarged closet plans (G14): zoomed frames of the same plan, over it.
     // Each added view draws the plan with the same code, through its own transform (docs/ui/viewports/DESIGN.md).
-    drawEnlargedPlans(page, document, sheet, (inner, seen) => {
+    const drawPlanIn: DrawPlanContent = (inner, seen) => {
       drawUnderlay(inner, seen, use ? pdfSource : null);
       drawShapes(inner, seen, "strokes", planText, document.devices);
       drawShapes(inner, seen, "text");
       drawPathways(inner, document, seen);
-    });
+    };
+    drawEnlargedPlans(page, document, sheet, drawPlanIn);
     drawNotesFrame(page, sheet, notesNeedBacking(sheet, viewportBoxInches(sheet), underlayPrints(sheet)), notesWords(document));
     // The north arrow and key plan, in the frame's lower right corner (plan-furniture.ts).
     const furniture = planFurniture(document, sheet);
+    // The key plan's view of the whole floor, under its lines (key-plan-view.ts).
+    if (furniture?.keyView) drawKeyView(page, sheet, furniture.keyView.vp, drawPlanIn);
     if (furniture) drawGeneratedColumn(page, { ...furniture, scale: 1 }, viewportBoxInches(sheet));
   }
   return { page: page.build(), use };

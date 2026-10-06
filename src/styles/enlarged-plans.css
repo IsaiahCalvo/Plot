@@ -498,6 +498,8 @@
 /* Callouts on the main plan and the bubble beside a called-out view's title (view-callout.ts). */
 .view-callouts {
   position: absolute;
+  /* Over the floor plan's picture (z 1), as it prints. */
+  z-index: 3;
   left: 0;
   top: 0;
   overflow: visible;
@@ -508,4 +510,23 @@
   position: absolute;
   overflow: visible;
   pointer-events: none;
+}
+
+/* The key plan's view of the floor (key-plan-view.ts) and its lines over the plan, as the PDF prints them last. */
+.key-plan-picture {
+  z-index: 4;
+  border-radius: 0;
+  background: var(--paper);
+}
+
+.plan-furniture {
+  z-index: 4;
+}
+
+/* A callout's lines stay at least a pixel and a bit wide when the sheet is zoomed out, so it reads on the desk. */
+.view-callouts polygon,
+.view-callouts line,
+.view-callouts circle {
+  vector-effect: non-scaling-stroke;
+  stroke-width: 1.2px;
 }

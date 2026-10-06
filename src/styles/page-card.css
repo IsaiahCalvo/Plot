@@ -254,7 +254,7 @@
   gap: 4px;
 }
 
-.pc-stale {
+.made-card .pc-stale {
   color: var(--warn);
   font-weight: var(--weight-medium);
 }
