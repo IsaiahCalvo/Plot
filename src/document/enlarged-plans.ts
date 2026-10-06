@@ -37,6 +37,8 @@ export type EnlargedPlan = {
   readonly hiddenLayerIds?: readonly string[];
   /** The frame's shape when it is not a plain rectangle: points from 0 to 1 across the frame's box (view-shape.ts). Absent: the rectangle. */
   readonly clip?: readonly { readonly u: number; readonly v: number }[];
+  /** A callout on the main plan around what this view shows (view-callout.ts): a box or a cloud. Absent: none. */
+  readonly callout?: "box" | "cloud";
 };
 
 export type PlanRect = { readonly xIn: number; readonly yIn: number; readonly widthIn: number; readonly heightIn: number };
@@ -152,6 +154,7 @@ function parseOne(value: unknown): EnlargedPlan | null {
       ? { hiddenLayerIds: raw.hiddenLayerIds.filter((id): id is string => typeof id === "string" && id.length > 0) }
       : {}),
     ...clipField(raw.clip),
+    ...(raw.callout === "box" || raw.callout === "cloud" ? { callout: raw.callout } : {}),
   };
 }
 

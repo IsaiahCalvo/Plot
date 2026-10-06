@@ -494,3 +494,18 @@
 .viewport-edge.is-live polygon {
   stroke: var(--accent);
 }
+
+/* Callouts on the main plan and the bubble beside a called-out view's title (view-callout.ts). */
+.view-callouts {
+  position: absolute;
+  left: 0;
+  top: 0;
+  overflow: visible;
+  pointer-events: none;
+}
+
+.view-title-bubble {
+  position: absolute;
+  overflow: visible;
+  pointer-events: none;
+}

@@ -79,7 +79,7 @@ import { bindNotesFrame, notesHint, renderMarkerLayerHtml, renderNotesFrameHtml 
 import { noteText } from "../document/note-refs.ts";
 import { bindSheetTable, renderSheetTableHtml } from "./sheet-table-view.ts";
 import { bindSheetViews, paintSheetViewCrops, renderSheetViewsHtml } from "./sheet-view-ui.ts";
-import { passivePlanHtml, renderEnlargedPlansHtml, shapeClipCss, stillDeviceLayerHtml } from "./enlarged-plan-ui.ts";
+import { calloutsSvgHtml, passivePlanHtml, renderEnlargedPlansHtml, shapeClipCss, stillDeviceLayerHtml } from "./enlarged-plan-ui.ts";
 import { liveCamFor, liveExtraViewport, liveViewportId, noteLiveCam, setLiveViewport } from "./live-viewport.ts";
 import { viewportAt, viewportCamOf, viewportScaleLabel, type PlotViewport } from "../document/viewports.ts";
 import { sheetSeenBy } from "../document/print-enlarged.ts";
@@ -493,6 +493,7 @@ export function renderPaperHtml(input: DeskRenderInput, sheet: Sheet, opts: { li
                 pxPerIn: PX_PER_IN,
                 zoom,
               }))}
+              ${liveVp ? "" : calloutsSvgHtml(sheet, PX_PER_IN)}
               ${renderPickOverlayHtml()}
               ${renderDrawOverlayHtml()}
               ${scaleOverlayHtml(sheet)}

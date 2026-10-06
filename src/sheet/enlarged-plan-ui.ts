@@ -9,6 +9,9 @@ import { planToPaper, sheetViewports, viewportCrop, viewportScaleLabel, viewport
 import { figureSvg } from "./figures.ts";
 import { drawnSymbol, type SymbolHost } from "../document/plan-symbols.ts";
 import { viewportCardHtml } from "./viewport-card.ts";
+import { viewportBoxInches } from "../document/sheet.ts";
+import { generatedColumnSvg } from "../document/typical-drawing-svg.ts";
+import { CALLOUT_BUBBLE_R_IN, primsColumn, sheetCalloutPrims, titleBubblePrims, titleBubbleSpot } from "../document/view-callout.ts";
 
 /**
  * The added views on the desk (docs/ui/viewports/DESIGN.md; ledger G14's
@@ -133,9 +136,37 @@ function shapeHtml(vp: PlotViewport, px: number, picked: boolean): string {
   return outline + handles;
 }
 
+/**
+ * The callouts on the main plan (view-callout.ts) as one SVG in the main
+ * view's inches: drawn in the live plan's world, so they pan and zoom with
+ * it, and in the main view's picture while he works in an added view.
+ */
+export function calloutsSvgHtml(sheet: Sheet, pxPerIn: number): string {
+  const prims = sheetCalloutPrims(sheet);
+  if (prims.length === 0) return "";
+  const box = viewportBoxInches(sheet);
+  const item = generatedColumnSvg({ ...primsColumn(prims, box.w, box.h), typicalId: "view-callouts" });
+  return `<svg class="view-callouts" data-view-callouts aria-hidden="true" width="${box.w * pxPerIn}" height="${box.h * pxPerIn}" viewBox="0 0 ${box.w} ${box.h}">${item}</svg>`;
+}
+
+/** A called-out view's title bubble, in the frame's own pixels under it. */
+function titleBubbleHtml(sheet: Sheet, vp: PlotViewport, px: number): string {
+  const prims = titleBubblePrims(sheet, vp);
+  if (prims.length === 0) return "";
+  const r = CALLOUT_BUBBLE_R_IN;
+  const spot = titleBubbleSpot(vp);
+  // Prims are paper inches; the box is the bubble's square, placed under the frame.
+  const x = spot.cx - r - 0.02;
+  const y = spot.cy - r - 0.02;
+  const size = r * 2 + 0.04;
+  const item = generatedColumnSvg({ ...primsColumn(prims, size, size), typicalId: "view-title-bubble" });
+  return `<svg class="view-title-bubble" aria-hidden="true" style="left:${(x - vp.frame.xIn) * px}px;top:${(y - vp.frame.yIn) * px}px" width="${size * px}" height="${size * px}" viewBox="${x} ${y} ${size} ${size}">${item}</svg>`;
+}
+
 /** The title and scale under the frame, Schneider style: bold title, the scale on the line under it. */
-function titleHtml(vp: PlotViewport): string {
-  return `<p class="enlarged-plan-caption"><span class="enlarged-plan-title">${esc(viewportTitle(vp))}</span><span class="enlarged-plan-scale">${esc(viewportScaleLabel(vp))}</span></p>`;
+function titleHtml(vp: PlotViewport, sheet?: Sheet, px = 0): string {
+  const bubble = sheet && vp.callout ? titleBubbleHtml(sheet, vp, px) : "";
+  return `${bubble}<p class="enlarged-plan-caption"${bubble ? ` style="padding-left:${titleBubbleSpot(vp).shiftIn * px}px"` : ""}><span class="enlarged-plan-title">${esc(viewportTitle(vp))}</span><span class="enlarged-plan-scale">${esc(viewportScaleLabel(vp))}</span></p>`;
 }
 
 export function renderEnlargedPlansHtml(input: {
@@ -158,8 +189,8 @@ export function renderEnlargedPlansHtml(input: {
   const mainPicture = input.liveId
     ? `<div class="viewport-picture" data-viewport-picture="main" aria-hidden="true" style="left:${main.frame.xIn * px}px;top:${main.frame.yIn * px}px;width:${main.frame.widthIn * px}px;height:${main.frame.heightIn * px}px">${
         input.mainDevicesHtml !== undefined
-          ? viewBoxHtml(input.sheet, main, px, planHtml + input.mainDevicesHtml, size)
-          : `${viewBoxHtml(input.sheet, main, px, planHtml, size)}<div class="enlarged-plan-devices">${devicesHtml(input.host, input.sheet, main, px)}</div>`
+          ? viewBoxHtml(input.sheet, main, px, planHtml + calloutsSvgHtml(input.sheet, px) + input.mainDevicesHtml, size)
+          : `${viewBoxHtml(input.sheet, main, px, planHtml + calloutsSvgHtml(input.sheet, px), size)}<div class="enlarged-plan-devices">${devicesHtml(input.host, input.sheet, main, px)}</div>`
       }</div>`
     : "";
   const added = views
@@ -173,7 +204,7 @@ export function renderEnlargedPlansHtml(input: {
         <div class="enlarged-plan-clip">${viewBoxHtml(input.sheet, vp, px, planHtml, size)}</div>
         <div class="enlarged-plan-devices">${devicesHtml(input.host, input.sheet, vp, px)}</div>
         ${shapeHtml(vp, px, picked)}
-        ${titleHtml(vp)}
+        ${titleHtml(vp, input.sheet, px)}
         <span class="enlarged-plan-grip" data-enlarged-resize title="Drag to resize"></span>
         ${picked ? viewportCardHtml(input.host, input.sheet, vp) : ""}
       </div>`;
@@ -182,7 +213,7 @@ export function renderEnlargedPlansHtml(input: {
   const liveTitle = input.liveId ? views.find((vp) => vp.id === input.liveId) : undefined;
   // The live view keeps its title on the paper while he works in it.
   const live = liveTitle
-    ? `<div class="enlarged-plan-live-title" style="left:${liveTitle.frame.xIn * px}px;top:${liveTitle.frame.yIn * px}px;width:${liveTitle.frame.widthIn * px}px;height:${liveTitle.frame.heightIn * px}px">${titleHtml(liveTitle)}</div>`
+    ? `<div class="enlarged-plan-live-title" style="left:${liveTitle.frame.xIn * px}px;top:${liveTitle.frame.yIn * px}px;width:${liveTitle.frame.widthIn * px}px;height:${liveTitle.frame.heightIn * px}px">${titleHtml(liveTitle, input.sheet, px)}</div>`
     : "";
   return mainPicture + added + live;
 }

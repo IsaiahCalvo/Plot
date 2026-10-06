@@ -124,7 +124,7 @@ plot viewport remove <job> B01/2 [B01/3 ...]
 - Viewport mode (main or extra) is desk state, so it lives in the active pane only. Making another pane active leaves Viewport mode, as a click outside the plan does.
 - The split's "later: several viewports on one infinite canvas" is a board of Sheets; this design is several viewports on one Sheet. A board item that is a Sheet carries its viewports with it.
 
-## Stretch: callouts
+## Stretch: callouts (built, see "Callouts" below)
 
 A callout on the main view (a box or cloud around the area, a leader, and a bubble naming the enlarged view's number and Sheet) is a Shape kind that points at a viewport id, so it follows the view's crop when the view moves or is deleted. Not built in this round.
 
@@ -149,3 +149,13 @@ A callout on the main view (a box or cloud around the area, a leader, and a bubb
 - **Print.** `print-enlarged.ts` clips to the shape's path (`W n`) instead of the rounded box and strokes the same path. Square corners: AutoCAD's polygonal viewports have none.
 - **Hits and Devices.** `insideView` tests the shape (even-odd), so `viewportAt`, `viewShows`, the Devices a view draws and the CLI's device list all leave out what falls in a notch.
 - **CLI.** `plot viewport set B01/2 --notch tr[,w,h] | --shape "x,y x,y x,y" | --rect`; `add` takes `--shape` and `--notch` too; `list` gives `shape` as "rectangle" or the points in paper inches.
+
+## Callouts (2026-10-06)
+
+**For Isaiah, in short:** pick a view and set its card's **Callout** to **Box** or **Cloud**. The main plan then shows a box (or cloud) around the part that view blows up, with a leader to a round tag that reads **1** over **B01**: the view's number over the Sheet it is on. The view's title wears the same tag, so you can match the two at a glance. It draws and prints by itself and follows the view: pan it, change its scale, turn it, reshape it, and the callout moves; delete the view and it goes; renumber the Sheets and the tag changes. **None** takes it off.
+
+- **Model.** `EnlargedPlan.callout` is `"box"`, `"cloud"` or absent. Nothing else is stored: `view-callout.ts` works the outline out each time from the view (`paperToPlan` of the view's outline, so a turned or shaped view's callout is its real area), so it never goes stale.
+- **Number.** The first view added is **1**, the next **2** (the main view has no number on paper). The CLI still names views `B01/2` (the Sheet's second view); `plot viewport list` gives both `viewport: "B01/2"` and `tag: "1/B01"`.
+- **Look.** Revit's callout: a box with round corners around a square-on area (a cloud follows Plot's revision-cloud scallops, `cloud.ts`), a straight leader from the nearest corner to a detail bubble set up and to the right (left or down when the plan's edge is near), the bubble split across, number in bold over the Sheet. The title's bubble sits left of the title. Schneider's sets have no callouts; this follows AutoCAD and Revit, the way Plot's key plan follows a drafter's habit.
+- **One renderer.** The callout and the title bubble are typical-drawing prims, drawn by `generatedColumnSvg` on the desk (in the live plan's world, so they pan and zoom with the main view, and in the main view's picture while you work in an added view) and by `drawGeneratedColumn` in the PDF, inside the main view's clip and under the added views.
+- **CLI.** `plot viewport add|set ... --callout box|cloud|none`.
