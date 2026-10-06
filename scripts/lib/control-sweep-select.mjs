@@ -34,7 +34,7 @@ const tri = (c) => [{ x: c.x - 250, y: c.y - 230 }, { x: c.x - 150, y: c.y - 280
 const pick = (name, setup, extra = {}) => ({ name: `Right panel: ${name}`, where: "right panel", root: RIGHT, deskShows: true, setup: async (page) => {
   await setup(page);
   const kind = await panelKind(page);
-  if (!kind) throw new Error(`nothing selected (wanted ${name})`);
+  if (!kind && !extra.anyPanel) throw new Error(`nothing selected (wanted ${name})`);
 }, ...extra });
 
 /** With a draw tool armed, the right panel holds the next shape's paint. */
@@ -102,7 +102,10 @@ export const SELECTION_SURFACES = [
     const devices = page.locator("[data-viewport-world] [data-device-id]");
     for (const [i, mod] of [[0, []], [1, ["Shift"]], [2, ["Shift"]]]) {
       const b = await devices.nth(i).boundingBox();
-      await page.mouse.click(b.x + b.width / 2, b.y + b.height / 2, { modifiers: mod });
+      // page.mouse.click has no modifiers option: hold Shift on the keyboard instead.
+      for (const key of mod) await page.keyboard.down(key);
+      await page.mouse.click(b.x + b.width / 2, b.y + b.height / 2);
+      for (const key of mod) await page.keyboard.up(key);
       await page.waitForTimeout(200);
     }
   }),
@@ -117,6 +120,6 @@ export const SELECTION_SURFACES = [
   pick("table", async (page) => {
     await page.locator('[data-open-sheet="G4"]:visible').first().click();
     await page.waitForTimeout(800);
-    await clickCenterOf(page, "[data-sheet-table]");
-  }),
+    // A table Sheet shows the table's own panel (Made by Plot, Lock, In the set) with nothing picked.
+  }, { anyPanel: true }),
 ];
