@@ -938,38 +938,48 @@ button:disabled,
    and the matches float above it. */
 .dock-search-host {
   position: relative;
+  isolation: isolate;
   display: flex;
   flex-direction: column;
+}
+
+/* One shape for the search row and the dock: the host paints the white, the
+   outline and all four round corners once, from the row's top to the dock's
+   foot. The row and the dock inside paint nothing of their own, so there is
+   no seam and no corner to square off (Isaiah, 2026-10-06). */
+.dock-search-host::before {
+  content: "";
+  position: absolute;
+  top: calc(var(--h-dock-search) * -1);
+  right: 0;
+  bottom: 0;
+  left: 0;
+  z-index: -1;
+  border-radius: var(--r-dock);
+  background: var(--chrome);
+  box-shadow: var(--shadow-float);
+  pointer-events: none;
+}
+
+.dock-search-host > .dock {
+  background: transparent;
+  box-shadow: none;
 }
 
 .command-line {
   position: absolute;
   left: 0;
   right: 0;
-  /* One px over the dock's top edge hides its outline at the seam. */
-  bottom: calc(100% - 1px);
+  bottom: 100%;
   z-index: 1;
   display: flex;
   align-items: center;
   gap: var(--sp-15);
+  height: var(--h-dock-search);
   padding: 5px;
-  border-radius: var(--r-dock) var(--r-dock) 0 0;
 }
 
-/* The strip's white, with the dock's own outline and shadow cut off at the
-   seam. A layer of its own, so the cut does not clip the matches above. */
-.command-line::before {
-  content: "";
-  position: absolute;
-  inset: 0;
-  z-index: -1;
-  border-radius: inherit;
-  background: var(--chrome);
-  box-shadow: var(--shadow-float);
-  clip-path: inset(-12px -12px 1px -12px);
-}
-
-/* The line between the search row and the tools, inside the joined shape. */
+/* The line between the search row and the tools, inside the one shape. */
 .command-line::after {
   content: "";
   position: absolute;
@@ -990,13 +1000,18 @@ button:disabled,
   display: none;
 }
 
-.dock-search-host > .dock {
-  border-top-left-radius: 0;
-  border-top-right-radius: 0;
+/* It grows up out of the dock's top edge and shrinks back into it. The dock
+   does not move. The shape's top rises with the row, so its round corners
+   ride the top edge at every frame, and the row's insides show only within
+   the shape. */
+.dock-search-host.is-opening::before {
+  animation: shape-grow-up var(--dur-grow) var(--ease-grow);
 }
 
-/* It grows up out of the dock's top edge and shrinks back into it. The dock
-   does not move; only its top corners round off as the row goes. */
+.dock-search-host.is-closing::before {
+  animation: shape-grow-up var(--dur-grow) var(--ease-grow) reverse forwards;
+}
+
 .dock-search-host.is-opening > .command-line {
   animation: strip-grow-up var(--dur-grow) var(--ease-grow);
 }
@@ -1015,20 +1030,22 @@ button:disabled,
   animation-fill-mode: forwards;
 }
 
-.dock-search-host.is-opening > .dock {
-  animation: dock-top-square var(--dur-grow) var(--ease-grow);
-}
-
-.dock-search-host.is-closing > .dock {
-  animation: dock-top-square var(--dur-grow) var(--ease-grow) reverse forwards;
-}
-
-@keyframes strip-grow-up {
+@keyframes shape-grow-up {
   from {
-    clip-path: inset(100% -24px 0 -24px);
+    top: 0;
   }
   to {
-    clip-path: inset(0 -24px 0 -24px);
+    top: calc(var(--h-dock-search) * -1);
+  }
+}
+
+/* Cut to the shape's own round top, so nothing shows past its corners. */
+@keyframes strip-grow-up {
+  from {
+    clip-path: inset(100% 0 0 0 round var(--r-dock) var(--r-dock) 0 0);
+  }
+  to {
+    clip-path: inset(0 0 0 0 round var(--r-dock) var(--r-dock) 0 0);
   }
 }
 
@@ -1040,17 +1057,6 @@ button:disabled,
   to {
     opacity: 1;
     transform: none;
-  }
-}
-
-@keyframes dock-top-square {
-  from {
-    border-top-left-radius: var(--r-dock);
-    border-top-right-radius: var(--r-dock);
-  }
-  to {
-    border-top-left-radius: 0;
-    border-top-right-radius: 0;
   }
 }
 
@@ -1085,7 +1091,17 @@ button:disabled,
 }
 
 .is-phone .command-line::before {
-  clip-path: none;
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  background: var(--chrome);
+  box-shadow: var(--shadow-float);
+}
+
+.is-phone .dock-search-host::before {
+  display: none;
 }
 
 .cl-row {
@@ -1378,8 +1394,22 @@ label.dock-btn {
   pointer-events: auto;
 }
 
-/* The floating card: the scrolling strip of tabs, then + and the list of
-   every Sheet, which stay put while the tabs scroll under the fades. */
+/* The floating card. It paints the white, the outline and the round corners
+   once, and clips what is inside to them: the row of tabs and, in a mode,
+   the strip under it (edit-mode.css). One shape, so the strip opens and
+   closes with no seam or notch at its corners (Isaiah, 2026-10-06). */
+.sheet-tab-card {
+  display: flex;
+  flex-direction: column;
+  max-width: 100%;
+  border-radius: var(--r-card);
+  background: var(--chrome);
+  box-shadow: var(--shadow-float);
+  overflow: clip;
+}
+
+/* The scrolling strip of tabs, then + and the list of every Sheet, which
+   stay put while the tabs scroll under the fades. */
 .sheet-tab-rail {
   position: relative;
   display: flex;
@@ -1388,9 +1418,6 @@ label.dock-btn {
   width: max-content;
   max-width: 100%;
   padding: 3px;
-  border-radius: var(--r-card);
-  background: var(--chrome);
-  box-shadow: var(--shadow-float);
 }
 
 .sheet-tab-strip {

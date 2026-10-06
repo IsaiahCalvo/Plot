@@ -282,4 +282,6 @@ export function bindSelectionBar(): void {
   window.addEventListener("resize", soon);
   // A table's rows scroll under a bar that sits on them.
   document.addEventListener("scroll", () => { if (pickGrid() && document.querySelector("[data-selection-bar]")) soon(); }, { capture: true, passive: true });
+  // A table's rows marked again (after an edit reorders them): the bar follows its row.
+  document.addEventListener("plot:grid-rows", () => { if (pickGrid() && document.querySelector("[data-selection-bar]")) soon(); });
 }

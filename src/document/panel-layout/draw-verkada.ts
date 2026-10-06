@@ -1,5 +1,6 @@
 import type { PanelBuild } from "./build.ts";
-import { boardShows, Ink, PT, W } from "./draw-kit.ts";
+import { boardShows, FACE, Ink, PT, W } from "./draw-kit.ts";
+import { wrap } from "../typical-gen/geometry.ts";
 import type { Key } from "./draw-key.ts";
 import { boardName, distributionName, verkadaBoxTag } from "./names.ts";
 import { boardPrims, boardTerminal } from "./board-art.ts";
@@ -27,7 +28,11 @@ export function supplyBox(ink: Ink, key: Key, build: PanelBuild, supply: PanelBu
   const sp = supply.product;
   ink.rect(x, y, w, h, W.frame);
   ink.text(x + 0.08, y - 0.06, supply.enclosureTag ?? supply.tag, PT.part, { bold: true });
-  const under = ink.boxWords(x + w * 0.15, y + h * 0.08, w * 0.7, h * 0.3, [supply.tag, sp.board ?? sp.model, ...(sp.distribution ? [`${distributionName(supply.tag)}: ${sp.distribution.model}`] : [])], PT.part);
+  const words = [supply.tag, sp.board ?? sp.model, ...(sp.distribution ? [`${distributionName(supply.tag)}: ${sp.distribution.model}`] : [])];
+  // Four lines on a short supply ran up over the board's top edge: they start inside it then.
+  const lines = words.flatMap((s) => wrap(s, PT.part, Math.max(0.3, w * 0.7 - 0.1), { font: FACE })).length;
+  const fits = (PT.part / 72) * 1.2 * lines + 0.08 <= h * 0.3;
+  const under = fits ? ink.boxWords(x + w * 0.15, y + h * 0.08, w * 0.7, h * 0.3, words, PT.part) : ink.wordsUnder(x + w * 0.15, y + h * 0.08 + 0.05, w * 0.7, words, PT.part);
   // The balloon goes under the words, never on them (UI audit 6: on a short
   // supply four lines ran into it, "PD8UL" under balloon 8), and the board's
   // box grows to hold it, short of the battery space.

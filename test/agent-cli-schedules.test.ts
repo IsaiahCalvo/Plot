@@ -12,8 +12,8 @@ const { ok, fails, revision } = useJob(async (cli) => {
 describe("plot schedule", () => {
   it("lists every schedule with its rows and sync line", async () => {
     const list = await ok("schedule", "list", JOB);
-    // Slice 6: the 15 tables of the Schedules pane (Cable Types, slice 15); `camera` (the printed N Sheets) still shows and goes on Sheets.
-    expect(list.map((s: any) => s.schedule)).toEqual(["camera-grid", "door", "patching", "access", "cable", "av", "bom", "lens", "zones", "amps", "stations", "clocks", "enclosure", "board", "cableTypes"]);
+    // Slice 6: the 16 tables of the Schedules pane (Cable Types, slice 15; Termination, slice 11 leftover); `camera` (the printed N Sheets) still shows and goes on Sheets.
+    expect(list.map((s: any) => s.schedule)).toEqual(["camera-grid", "door", "patching", "access", "cable", "av", "bom", "lens", "zones", "amps", "stations", "clocks", "enclosure", "board", "termination", "cableTypes"]);
     expect(list.find((s: any) => s.schedule === "cable")).toMatchObject({ title: "Cable Schedule", section: "G", rows: 2, sheets: ["G01"], sync: "Matches the plan." });
     expect((await ok("schedule", "show", JOB, "camera")).rows).toBe(2);
   });
@@ -50,14 +50,18 @@ describe("plot schedule", () => {
     expect(view.columns.filter((column: any) => column.prints).map((column: any) => column.column)).toEqual(["Device Name", "Location", "Camera Type"]);
     expect(view.sort).toEqual({ column: "Location", dir: "desc" });
     expect((await fails("schedule", "columns", JOB, "camera", "--print", "Color")).error).toContain('The Camera Schedule has no column "Color".');
-    expect((await fails("schedule", "columns", JOB, "patching", "--print", "Tag")).error).toContain("prints every column");
+    // Patching takes print columns too (slice 12 leftover); Tag always prints.
+    await ok("schedule", "columns", JOB, "patching", "--print", "IP", "--order", "IP");
+    const patching = await ok("schedule", "columns", JOB, "patching");
+    expect(patching.columns.filter((column: any) => column.prints).map((column: any) => column.column)).toEqual(["IP", "Tag"]);
+    await ok("schedule", "columns", JOB, "patching", "--reset");
     await ok("schedule", "columns", JOB, "camera", "--reset");
     expect((await ok("schedule", "columns", JOB, "camera")).columns.every((column: any) => column.prints)).toBe(true);
   });
 
   it("says which schedules exist when a name is wrong, and writes nothing", async () => {
     const before = revision();
-    expect((await fails("schedule", "show", JOB, "fire")).error).toBe('There is no schedule "fire". Plot has: camera-grid, door, patching, access, cable, av, bom, lens, zones, amps, stations, clocks, enclosure, board, cableTypes, camera.');
+    expect((await fails("schedule", "show", JOB, "fire")).error).toBe('There is no schedule "fire". Plot has: camera-grid, door, patching, access, cable, av, bom, lens, zones, amps, stations, clocks, enclosure, board, termination, cableTypes, camera.');
     expect((await fails("schedule", "sheets", JOB, "door", "--sheet", "B01")).error).toContain("Leave out --sheet");
     expect((await fails("schedule", "sheets", JOB, "enclosure")).error).toContain("Plot always prints the Enclosure Schedule on G01");
     expect(revision()).toBe(before);

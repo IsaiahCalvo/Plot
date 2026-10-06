@@ -24,3 +24,4 @@ __pycache__/
 
 # Live test site build (npm run site:build)
 dist-site/
+docs/ui/control-sweep/last-run.json

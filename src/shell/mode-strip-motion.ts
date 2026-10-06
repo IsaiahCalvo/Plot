@@ -8,30 +8,31 @@ import { afterGrow } from "./command-line.ts";
  * end: the first paint with a strip plays the drop; the first paint without
  * one puts a copy of the old strip (no hooks, not focusable) back under the
  * card and folds it away. A switch between modes (Viewport to Move plan)
- * keeps the strip still.
+ * keeps the strip still. Both happen inside the one card that clips the tabs
+ * and the strip to its round corners, so no corner ever shows a notch.
  */
 
-let shown: { html: string; width: number } | null = null;
+let shown: { html: string } | null = null;
 
 function calmMotion(): boolean {
   return typeof window.matchMedia === "function" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 }
 
 export function animateModeStrip(frame: HTMLElement): void {
-  const strip = frame.querySelector<HTMLElement>("[data-sheet-tabs-host] > .mode-strip[data-edit-crumbs]");
+  const strip = frame.querySelector<HTMLElement>("[data-sheet-tab-card] > .mode-strip[data-edit-crumbs]");
   const calm = calmMotion();
   if (strip) {
     if (!shown && !calm) {
       strip.classList.add("is-opening");
       afterGrow(strip, () => strip.classList.remove("is-opening"));
     }
-    shown = { html: strip.outerHTML.replace(" is-opening", ""), width: strip.getBoundingClientRect().width };
+    shown = { html: strip.outerHTML.replace(" is-opening", "") };
     return;
   }
   const was = shown;
   shown = null;
-  const host = frame.querySelector<HTMLElement>("[data-sheet-tabs-host]");
-  if (!was || calm || !host || host.getClientRects().length === 0) return;
+  const card = frame.querySelector<HTMLElement>("[data-sheet-tab-card]");
+  if (!was || calm || !card || card.getClientRects().length === 0) return;
   const holder = document.createElement("div");
   holder.innerHTML = was.html;
   const ghost = holder.firstElementChild as HTMLElement | null;
@@ -44,7 +45,6 @@ export function animateModeStrip(frame: HTMLElement): void {
   ghost.classList.add("is-ghost", "is-closing");
   ghost.setAttribute("aria-hidden", "true");
   ghost.setAttribute("inert", "");
-  ghost.style.width = `${was.width}px`;
-  host.append(ghost);
+  card.append(ghost);
   afterGrow(ghost, () => ghost.remove());
 }

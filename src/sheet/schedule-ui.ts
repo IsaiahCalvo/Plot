@@ -266,6 +266,8 @@ function gridSlotHtml(input: { kind: OpenScheduleKind; empty: string; rows: numb
   const doors = input.kind === "door" ? " Plot makes one door from a Door Block, readers, contacts and REX that sit within 3 ft of each other or of a drawn door. A lone reader and contact within 6 ft also make one door (a pair of doors)." : "";
   const hint = input.kind === "enclosure" || input.kind === "board"
     ? `<p class="sc-grid-hint" data-schedule-hint>Plot fills this table from your closets, panels and doors. To change a cell, change those; hover a cell to see where it comes from. Pick a row to find its panel on the plan.</p>`
+    : input.kind === "termination"
+    ? `<p class="sc-grid-hint" data-schedule-hint>Type a Position or a Port to move a door on its panel. Clear the cell, or right-click it, to put Plot's port back. Type a Door to rename it. Ctrl+Z takes an edit back. Pick a row to find the door on the plan.</p>`
     : input.kind === "cableTypes"
     ? `<p class="sc-grid-hint" data-schedule-hint>Type in any white cell to change that Cable Type. The Legend, the Cable Schedule and the bubbles change with it. The Legend prints the ones your Devices and Typicals use. Ctrl+Z takes an edit back.</p>`
     : input.kind === "bom"
