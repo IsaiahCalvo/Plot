@@ -256,8 +256,8 @@ import {
 import { withDetailSheets } from "./detail-sheets.ts";
 import { applyFrontAction, FrontActionError, isFrontAction, type FrontAction } from "./front-actions.ts";
 import { parseFrontMatter, parseSetIssues, type FrontMatter, type SetIssue } from "./front-matter.ts";
-import { applyClosetSettingAction, isClosetSettingAction, parseClosetSettings, type ClosetSettingAction } from "./wall-fields/actions.ts";
-import type { ClosetSetting } from "./wall-fields/closets.ts";
+import { applyClosetSettingAction, isClosetSettingAction, type ClosetSettingAction } from "./wall-fields/actions.ts";
+import { closetChoicesFromOld } from "./wall-fields/closet-choices.ts";
 import { applyMountingHeightAction, isMountingHeightAction, parseMountingHeights, type MountingHeightAction } from "./mounting-heights-actions.ts";
 import { MountingHeightError, type JobHeights } from "./mounting-heights.ts";
 import { withWallFieldSheets } from "./wall-fields/sheets.ts";
@@ -266,7 +266,7 @@ import { applyOverrideAction, isOverrideAction, OverrideError, parseOverrides, t
 import { applyPanelHandAction, isPanelHandAction, PanelHandError, type PanelHandAction } from "./panel-layout/hand-actions.ts";
 import type { RiserData } from "./closets.ts";
 import { parseRiserData } from "./closet-parse.ts";
-import { syncContentsToSetting, syncSettingToContents } from "./closet-network.ts";
+import { syncContentsAfterReset, syncContentsToSetting, syncSettingToContents } from "./closet-network.ts";
 import { isRiserSheet, withRiserSheets } from "./riser/riser-sheets.ts";
 import { keepHandWork } from "./generated-keep.ts";
 import { parseGenerated } from "./recipes/generated.ts";
@@ -469,8 +469,6 @@ export type PlotDocument = {
   readonly front?: FrontMatter;
   /** The set's issues, oldest first: the Drawing List's X columns. Missing reads as none. */
   readonly issues?: readonly SetIssue[];
-  /** The wall fields' per-closet settings (wall-fields/closets.ts), keyed by closet id or room key. Absent: every closet on the defaults. */
-  readonly closetSettings?: readonly ClosetSetting[];
   /** The riser's own data: the main Closet, backbones, hidden systems (closets.ts). The Closets themselves are model-linking's. */
   readonly riser?: RiserData;
   /** The job's own mounting heights by part kind (mounting-heights.ts). Absent: every part on its default. */
@@ -1789,7 +1787,7 @@ function runsInStep(before: PlotDocument, after: PlotDocument): PlotDocument {
 
 /** Section G lays itself out again when the closets' Devices, cables or settings may have changed (wall-fields/sheets.ts). */
 function wallsInStep(before: PlotDocument, after: PlotDocument): PlotDocument {
-  if (after === before || (after.devices === before.devices && after.typicals === before.typicals && after.sections === before.sections && after.closets === before.closets && after.closetFloorRules === before.closetFloorRules && after.closetSettings === before.closetSettings && after.riser === before.riser && after.cableTypes === before.cableTypes && after.equipment === before.equipment && after.overrides === before.overrides)) return after;
+  if (after === before || (after.devices === before.devices && after.typicals === before.typicals && after.sections === before.sections && after.closets === before.closets && after.closetFloorRules === before.closetFloorRules && after.riser === before.riser && after.cableTypes === before.cableTypes && after.equipment === before.equipment && after.overrides === before.overrides)) return after;
   const sections = withWallFieldSheets(after);
   return sections === after.sections ? after : { ...after, sections: sections as PlotDocument["sections"] };
 }
@@ -1991,8 +1989,10 @@ function applyActionCore(input: {
     }
   }
   if (isClosetSettingAction(action)) {
-    const next = { ...document, closetSettings: applyClosetSettingAction(document.closetSettings, action), project: { ...document.project, updatedAt: nowIso(input.now) } };
-    return action.network ? syncContentsToSetting(next, action.closetKey) : next;
+    // His four closet choices live in the one store (wall-fields/closet-choices.ts).
+    const changed = applyClosetSettingAction(document, action);
+    const synced = action.network ? syncContentsToSetting(changed, action.closetKey, action.network) : changed;
+    return synced === document ? document : { ...synced, project: { ...document.project, updatedAt: nowIso(input.now) } };
   }
   if (isClosetAction(action)) {
     try {
@@ -2004,7 +2004,10 @@ function applyActionCore(input: {
   }
   if (isOverrideAction(action)) {
     try {
-      return { ...applyOverrideAction(document, action), project: { ...document.project, updatedAt: nowIso(input.now) } };
+      const changed = applyOverrideAction(document, action);
+      // "Use Plot's choice" on a closet's network gear puts the riser's SW words back too (closet-network.ts).
+      const keys = action.type === "resetOverride" ? [action.key] : action.type === "resetOverrides" ? action.keys : action.value === undefined ? [action.key] : [];
+      return { ...syncContentsAfterReset(changed, keys), project: { ...document.project, updatedAt: nowIso(input.now) } };
     } catch (error) {
       throw new PlotDocumentError(error instanceof OverrideError ? error.message : "Plot can't reset that change");
     }
@@ -3273,6 +3276,17 @@ function withEmptySlots(sections: readonly Section[]): Section[] {
   return emptySections().map((slot) => byLetter.get(slot.letter) ?? slot);
 }
 
+/** The store with an old PLT's closet choices moved in; a saved entry wins. */
+function withOldClosetChoices(store: Overrides | undefined, raw: Record<string, unknown>, closetIds: readonly string[]): Overrides | undefined {
+  const old = closetChoicesFromOld(raw.closetSettings, closetIds);
+  if (old.length === 0) return store;
+  const stamp = (raw.project as { updatedAt?: unknown } | undefined)?.updatedAt;
+  const at = typeof stamp === "string" ? stamp.slice(0, 40) : new Date(0).toISOString();
+  const out: Record<string, Overrides[string]> = {};
+  for (const { key, value } of old) out[key] = { value, by: "desk", at };
+  return { ...out, ...store };
+}
+
 export function parsePlot(text: string): PlotDocument {
   let raw: unknown;
   try {
@@ -3360,10 +3374,6 @@ export function parsePlot(text: string): PlotDocument {
     // A PLT from before the front Sheets: default cover facts, no issues recorded.
     ...frontParts(raw),
     ...(() => {
-      const closetSettings = parseClosetSettings(raw.closetSettings);
-      return closetSettings ? { closetSettings } : {};
-    })(),
-    ...(() => {
       try {
         const mountingHeights = parseMountingHeights(raw.mountingHeights);
         return mountingHeights ? { mountingHeights } : {};
@@ -3387,7 +3397,8 @@ export function parsePlot(text: string): PlotDocument {
   const riser = parseRiserData(raw.riser, new Set((links.closets ?? []).map((closet) => closet.id)), new Set(parsed.cableTypes.map((type) => type.id)));
   if (riser) (parsed as { riser?: RiserData }).riser = riser;
   // One store for his hand changes (overrides.ts); a PLT from before kept riser label offsets and Legend lists apart.
-  const overrides = parseOverrides(raw);
+  // A PLT from before kept the closet's four choices in closetSettings; they move into the store too.
+  const overrides = withOldClosetChoices(parseOverrides(raw), raw, (links.closets ?? []).map((closet) => closet.id));
   if (overrides) (parsed as { overrides?: Overrides }).overrides = overrides;
   Object.assign(parsed, linksStep(parsed, links.cableRuns ? parsed.devices : null));
   // One switch, one name: closet switch equipment ties to the Switch Device homed there (land-all.ts).

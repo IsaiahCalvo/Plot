@@ -9,7 +9,7 @@ it.skipIf(!OUT)("writes a preview", () => {
   const small = schoolJob({ floor2Cameras: 3 });
   const big = schoolJob({ doors: 22, cameras: 110, aps: 6 });
   const set = { columns: [
-    ...wallFieldSet({ ...small, closetSettings: [{ key: "idf 2-05", wall: "existing" }] }).columns,
+    ...wallFieldSet({ ...small, overrides: { "wall/idf 2-05/choice/wall": { value: "existing", by: "desk", at: "" } } }).columns,
     ...wallFieldSet(big).columns,
   ] };
   let x = 0;

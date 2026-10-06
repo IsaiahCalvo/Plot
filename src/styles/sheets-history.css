@@ -509,6 +509,27 @@ body.is-row-drag .sl-drop-hint {
   overflow-y: auto;
 }
 
+/* A closet choice he set: the dot before its name, "Use Plot's choice" at the end of the line. */
+.cc-label {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-1);
+  min-height: 24px;
+}
+
+.cc-label .cc-plot {
+  margin-left: auto;
+  padding: 0 var(--sp-2);
+  min-height: 24px;
+  font-size: var(--text-sm);
+}
+
+@media (pointer: coarse) {
+  .cc-label .cc-plot {
+    min-height: 44px;
+  }
+}
+
 /* The Equipment table: one row a box, his changes marked with the override dot (slice 10). */
 .ce-head {
   margin-top: var(--sp-2);

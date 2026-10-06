@@ -33,7 +33,7 @@ function build(host: Omit<WallFieldHost, "sections"> & { readonly sections: read
 /** The G Sheet that draws this Device on its closet wall or rack, as "G02", or "" when none does. */
 export function headEndSheetOf(host: Host, deviceId: string): string {
   if (!host.sections || !host.devices || !host.stencil) return "";
-  const key = [host.devices, host.sections, host.closets, host.typicals, host.closetSettings, host.closetFloorRules];
+  const key = [host.devices, host.sections, host.closets, host.typicals, host.overrides, host.closetFloorRules];
   if (!memo || memo.key.some((item, index) => item !== key[index])) {
     let map = new Map<string, string>();
     try {
