@@ -269,7 +269,9 @@ import { parseRiserData } from "./closet-parse.ts";
 import { syncContentsAfterReset, syncContentsToSetting, syncSettingToContents } from "./closet-network.ts";
 import { isRiserSheet, withRiserSheets } from "./riser/riser-sheets.ts";
 import { keepHandWork } from "./generated-keep.ts";
-import { parseGenerated } from "./recipes/generated.ts";
+import { parseDetachedFrom, parseGenerated } from "./recipes/generated.ts";
+import { applyDetach, isDetachAction, type DetachAction } from "./recipes/detach.ts";
+import { applyPageStateAction, isPageStateAction, PageStateError, pruneSources, type LockedSources, type PageStateAction } from "./recipes/page-state.ts";
 import { numberSections } from "./recipes/reconcile.ts";
 import { stampPageKeys } from "./recipes/stamp.ts";
 import { openSchedules, scheduleInSetOn, tableViewOn } from "./schedule-actions.ts";
@@ -482,6 +484,8 @@ export type PlotDocument = {
   readonly tableViews?: TableViews;
   /** His hand changes to the pages Plot draws, keyed `<recipe>/<item>/<prop>` (overrides.ts). Absent: none. */
   readonly overrides?: Overrides;
+  /** Slice 13: the job as it stood when pages were locked, by lock id (recipes/page-state.ts). Absent: no page is locked. */
+  readonly lockedSources?: LockedSources;
 };
 
 /** The Project's Device symbol size in paper inches. */
@@ -696,6 +700,8 @@ export type PlotAction =
   | ManageAction
   | ClosetAction
   | OverrideAction
+  | PageStateAction
+  | DetachAction
   | PanelHandAction;
 
 export class PlotDocumentError extends Error {
@@ -2019,6 +2025,14 @@ function applyActionCore(input: {
       throw new PlotDocumentError(error instanceof ClosetError ? error.message : "That closet edit could not be made");
     }
   }
+  if (isPageStateAction(action) || isDetachAction(action)) {
+    try {
+      const changed = isDetachAction(action) ? pruneSources(applyDetach(document, action)) : applyPageStateAction(document, action, input.now);
+      return changed === document ? document : { ...changed, project: { ...document.project, updatedAt: nowIso(input.now) } };
+    } catch (error) {
+      throw new PlotDocumentError(error instanceof PageStateError ? error.message : "Plot can't lock that page");
+    }
+  }
   if (isOverrideAction(action)) {
     try {
       const changed = applyOverrideAction(document, action);
@@ -3274,6 +3288,7 @@ function parseSheet(value: unknown, projectName: string): Sheet {
     ...pathwaysField(value.pathways),
     ...enlargedPlansField(value.enlargedPlans),
     ...parseGenerated(value.generated),
+    ...parseDetachedFrom(value.detachedFrom),
     ...(value.oldFrame === true ? { oldFrame: true as const } : {}),
     ...(value.inSet === false ? { inSet: false as const } : {}),
     ...customSheetFields(value),
@@ -3443,8 +3458,27 @@ export function parsePlot(text: string): PlotDocument {
   // A job saved before the 11x17 layout comes onto it once (old-frame.ts). A job made on it the day it
   // landed, before this mark, already carries 11x17 paper and 13.5 pt tags and is left alone.
   const onLayout = raw.layout === "11x17" || (raw.printPaper === "ansiB" && raw.tagSizePt === DEFAULT_TAG_PT);
-  const laidOut = onLayout ? { ...parsed, layout: "11x17" as const } : onto11x17Layout(parsed);
+  const laidOut = withLockedSources(onLayout ? { ...parsed, layout: "11x17" as const } : onto11x17Layout(parsed), raw.lockedSources);
   return pruneDocument({ ...laidOut, lastOpenSheetId, selection: pruneSelection(incoming, selectedSheet) });
+}
+
+/**
+ * Slice 13: each lock's copy of the job reads through parsePlot too. A damaged
+ * copy is dropped, and its pages read as live (page-state.ts drawSource).
+ */
+function withLockedSources(document: PlotDocument, raw: unknown): PlotDocument {
+  if (!isRecord(raw)) return document;
+  const out: Record<string, PlotDocument> = {};
+  for (const [id, value] of Object.entries(raw)) {
+    if (!isRecord(value)) continue;
+    try {
+      const { lockedSources: _inner, ...copy } = parsePlot(JSON.stringify({ ...value, lockedSources: undefined }));
+      out[id] = copy as PlotDocument;
+    } catch {
+      // A copy that can't be read is left out; its pages draw live.
+    }
+  }
+  return pruneSources(Object.keys(out).length > 0 ? { ...document, lockedSources: out } : document);
 }
 
 /** An old job onto the 11x17 layout: each plan whole inside its frame, each typed scale as it was meant (old-frame.ts). */

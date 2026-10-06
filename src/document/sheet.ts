@@ -110,6 +110,11 @@ export type Sheet = {
    */
   readonly generated?: GeneratedMark;
   /**
+   * A plain Sheet that was a page Plot drew, detached (slice 13): what it showed.
+   * The recipe leaves that page to it and does not draw it again beside it.
+   */
+  readonly detachedFrom?: GeneratedMark;
+  /**
    * The frame from before the 11x17 sizes (0.28 in margins), kept on an old
    * job's Sheet whose plan is bigger than the new frame, so nothing is cut or
    * shrunk (old-frame.ts, 2026-10-04). Absent: Schneider's frame.

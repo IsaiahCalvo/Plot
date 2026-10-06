@@ -13,10 +13,14 @@ import { panelLayoutPages, PANEL_SECTION } from "../document/panel-sheets.ts";
 import { typicalSheetOf } from "../document/detail-sheets.ts";
 import { TYPICAL_KIND_INFO, TYPICAL_KINDS, type TypicalKind } from "../document/typicals.ts";
 import { issuedSheets, renderIssuePdf, inspectIssuePdf } from "../document/print.ts";
-import { ArgsError, arg, flag, num, type Args } from "./args.ts";
+import { ArgsError, arg, bool, flag, num, type Args } from "./args.ts";
 import { AgentError } from "./session.ts";
 import { findSheetRef } from "./refs.ts";
-import { read, type Command, type Ctx } from "./command-types.ts";
+import { read, write, type Command, type Ctx } from "./command-types.ts";
+import { canLock, isLocked } from "../document/recipes/page-state.ts";
+import { pageOutOfDate } from "../document/recipes/out-of-date.ts";
+import { riserChanges } from "../document/recipes/compare.ts";
+import { canDetach } from "../document/recipes/detach.ts";
 import { pdfPageToPng } from "./render.ts";
 import { pageItems } from "./page-items.ts";
 import { typedTitle } from "../document/recipes/generated.ts";
@@ -127,6 +131,7 @@ export function pageList(document: PlotDocument) {
         generated: kind.recipe !== null,
         handWork: handWork(document, sheet, kind),
         printed: issued.has(sheet.id),
+        ...stateOf(document, sheet),
       };
     }),
   };
@@ -135,7 +140,36 @@ export function pageList(document: PlotDocument) {
 export function pageShow(document: PlotDocument, ref: string) {
   const sheet = findSheetRef(document, ref);
   const kind = pageKind(document, sheet);
-  return { sheet: drawingNumber(sheet.id), title: sheet.titleBlock.drawingTitle || sheet.name, ...kind, generated: kind.recipe !== null, handWork: handWork(document, sheet, kind), ...pageItems(document, sheet, kind) };
+  return { sheet: drawingNumber(sheet.id), title: sheet.titleBlock.drawingTitle || sheet.name, ...kind, generated: kind.recipe !== null, handWork: handWork(document, sheet, kind), ...stateOf(document, sheet), ...pageItems(document, sheet, kind) };
+}
+
+/** Slice 13: live, locked (with when and for which revision, and whether the job has moved on), or detached from a recipe. */
+export function stateOf(document: PlotDocument, sheet: Sheet) {
+  if (sheet.detachedFrom) return { state: "detached" as const, detachedFrom: { recipe: sheet.detachedFrom.recipe, key: sheet.detachedFrom.key } };
+  if (!sheet.generated) return {};
+  if (!isLocked(sheet)) return { state: "live" as const };
+  const lock = sheet.generated.lock!;
+  return { state: "locked" as const, lockedAt: lock.at, ...(lock.revision ? { lockedFor: lock.revision } : {}), outOfDate: pageOutOfDate(document, sheet) };
+}
+
+/** The Sheets a state command acts on: the named ones, or with --all every page Plot draws. */
+function pagesNamed(document: PlotDocument, args: Args, all: (sheet: Sheet) => boolean): Sheet[] {
+  const named = args.positional.slice(1);
+  if (bool(args, "all")) {
+    if (named.length > 0) throw new ArgsError("Name pages or give --all, not both.");
+    return allSheets(document).filter(all);
+  }
+  if (named.length === 0) throw new ArgsError("Name a page, like C01, or give --all.");
+  return named.map((ref) => findSheetRef(document, ref));
+}
+
+function pageCompare(document: PlotDocument, ref: string) {
+  const sheet = findSheetRef(document, ref);
+  const number = drawingNumber(sheet.id);
+  if (!isLocked(sheet)) throw new AgentError(`${number} is not locked, so there is nothing to compare. Lock it with plot page lock <job> ${number}.`);
+  const outOfDate = pageOutOfDate(document, sheet);
+  const changes = riserChanges(document, sheet).map((change) => ({ ...change, x: +change.x.toFixed(3), y: +change.y.toFixed(3), w: +change.w.toFixed(3), h: +change.h.toFixed(3) }));
+  return { sheet: number, outOfDate, ...(isRiserSheet(sheet) ? { changes } : { note: "Only a riser lists each change. Render both with page render to look." }) };
 }
 
 type Crop = { x: number; y: number; w: number; h: number };
@@ -192,6 +226,56 @@ export async function pageRender(ctx: Ctx, args: Args) {
 }
 
 export const PAGE_COMMANDS: Command[] = [
+  {
+    name: "page lock",
+    usage: "plot page lock <job> <sheet>... | --all [--revision 1]",
+    summary: "Lock pages Plot draws: each keeps its drawing as it is now while the job changes, and prints that way. --all locks every page Plot draws.",
+    run: (ctx, args) => {
+      arg(args, 0, "the job: a job folder or Folder/File.plt");
+      return write(ctx, args, (document) => {
+        const pages = pagesNamed(document, args, (sheet) => canLock(sheet) && !isLocked(sheet));
+        const plain = pages.find((sheet) => !canLock(sheet));
+        if (plain) throw new AgentError(`${drawingNumber(plain.id)} is a page you draw. Only pages Plot draws lock.`);
+        const ids = pages.filter((sheet) => !isLocked(sheet)).map((sheet) => sheet.id);
+        if (ids.length === 0) throw new AgentError("Those pages are locked already.");
+        const revision = flag(args, "revision");
+        return [{ type: "lockPages", sheetIds: ids, ...(revision ? { revision } : {}) }];
+      }, "Lock pages");
+    },
+  },
+  {
+    name: "page update",
+    usage: "plot page update <job> <sheet>... | --all",
+    summary: "Put locked pages back to live: Plot's drawing now, with your hand changes kept. --all updates every locked page.",
+    run: (ctx, args) => {
+      arg(args, 0, "the job: a job folder or Folder/File.plt");
+      return write(ctx, args, (document) => {
+        const pages = pagesNamed(document, args, isLocked).filter(isLocked);
+        if (pages.length === 0) throw new AgentError("None of those pages is locked.");
+        return [{ type: "updatePages", sheetIds: pages.map((sheet) => sheet.id) }];
+      }, "Update pages");
+    },
+  },
+  {
+    name: "page compare",
+    usage: "plot page compare <job> <sheet>",
+    summary: "What changed on a locked page since it was locked: outOfDate, and for a riser each changed group, closet or backbone with its box in Viewport inches (new or gone).",
+    run: (ctx, args) => read(ctx, args, (doc) => pageCompare(doc, arg(args, 1, "the Sheet, like C01"))),
+  },
+  {
+    name: "page detach",
+    usage: "plot page detach <job> <sheet>",
+    summary: "Turn a riser page into a plain Sheet of Shapes you can move. One way: Plot stops drawing that page. A locked page detaches what it was locked to.",
+    run: (ctx, args) => {
+      arg(args, 0, "the job: a job folder or Folder/File.plt");
+      return write(ctx, args, (document) => {
+        const sheet = findSheetRef(document, arg(args, 1, "the Sheet, like C01"));
+        if (!sheet.generated) throw new AgentError(`${drawingNumber(sheet.id)} is a page you draw already.`);
+        if (!canDetach(sheet)) throw new AgentError(`Only a riser page turns into Shapes for now. Lock ${drawingNumber(sheet.id)} to keep it as it is.`);
+        return [{ type: "detachPage", sheetId: sheet.id }];
+      }, "Detach page");
+    },
+  },
   {
     name: "page list",
     usage: "plot page list <job>",

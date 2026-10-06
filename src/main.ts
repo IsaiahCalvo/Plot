@@ -69,6 +69,7 @@ import {
   type PrintScope,
 } from "./document/model.ts";
 import { inspectIssuePdf, issuedPdfName, renderIssuePdf, sheetsForIssue as issuedSheetsInScope } from "./document/print.ts";
+import { canLock, isLocked, withLockedCopies } from "./document/recipes/page-state.ts";
 import { sheetCountOnPaper } from "./document/print-paper.ts";
 import { loadVendorArt, vendorArtReady } from "./shell/vendor-art-boot.ts";
 import { artReady, loadArt } from "./document/typical-gen/art.ts";
@@ -1865,16 +1866,23 @@ async function confirmPrint(): Promise<void> {
     }
     // The paper says what the Schedule shows: a blank Location prints the room
     // the plan names, not the Sheet number (round 7 review).
-    const printed = withRoomsFilled(state.document, await roomsForBlankLocations(state.document).catch(() => []));
+    const rooms = await roomsForBlankLocations(state.document).catch(() => []);
+    // A locked page's copy of the job fills its blank Locations the same way (slice 13).
+    const printed = withLockedCopies(withRoomsFilled(state.document, rooms), (copy) => withRoomsFilled(copy, rooms));
     await Promise.all([vendorArtReady(), loadArt()]);
     const bytes = await renderIssuePdf(printed, scope);
     const inspection = inspectIssuePdf(bytes);
     const revision = prompt.record ? (prompt.revNumber ?? "").trim() || null : null;
     const fileName = issuedPdfName(state.openPath ? fileNameFromRelativePath(state.openPath) : state.document.project.name, revision);
     downloadBytes(bytes, fileName, "application/pdf");
+    // "Lock the pages that went out" (slice 13): each keeps the drawing that just printed.
+    if (prompt.lockOut) {
+      const out = issuedSheetsInScope(state.document, scope).filter((sheet) => canLock(sheet) && !isLocked(sheet)).map((sheet) => sheet.id);
+      if (out.length > 0) state.document = applyTracked({ document: state.document, action: { type: "lockPages", sheetIds: out, ...(revision ? { revision } : {}) } });
+    }
     // The recorded issue is part of the job: save it with the PLT now, so a
     // refresh or a reopen still shows its Drawing List column.
-    if (state.openPath && prompt.record) {
+    if (state.openPath && (prompt.record || prompt.lockOut)) {
       await persistOpen("Saved the issue");
     }
     if (state.openPath) {

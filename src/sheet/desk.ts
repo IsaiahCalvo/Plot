@@ -92,20 +92,15 @@ import { renderViewConeLayerHtml } from "./view-cone-layer.ts";
 import { renderRangeLayerHtml } from "./range-layer.ts";
 import { renderPathwayLayerHtml } from "./pathway-layer.ts";
 import type { PathwayPatch } from "../document/pathway-actions.ts";
-import { renderPatchingTableSvg } from "./patching-table.ts";
 import { isPatchingSheet as isPatchingOnly } from "../document/patching.ts";
 import { isDetailSheet } from "../document/detail-sheets.ts";
 import { isFrontSheet } from "../document/front-sheets.ts";
-import { renderFrontSheetSvg } from "./front-sheet-view.ts";
-import { renderDetailSheetSvg } from "./detail-sheet-view.ts";
 import { PAGE_HIT_SELECTOR, goOfHit, runPageGo } from "./page-go.ts";
 import type { PageGo } from "../document/page-sources.ts";
 import { isRiserSheet } from "../document/riser/riser-sheets.ts";
-import { renderRiserSheetSvg } from "./riser-sheet-view.ts";
 import { isSetScheduleSheet } from "../document/set-schedules/sheets.ts";
-import { renderSetScheduleSheetSvg } from "./set-schedule-sheet-view.ts";
-import { renderCustomTableSheetSvg } from "./custom-table-sheet-view.ts";
 import { isCustomTableSheet } from "../document/tables/custom.ts";
+import { madeSheetSvg } from "./page-state-view.ts";
 
 /**
  * Sheets whose Viewport Plot fills itself (the Patching Schedule's table, the
@@ -443,12 +438,7 @@ export function renderPaperHtml(input: DeskRenderInput, sheet: Sheet, opts: { li
             <div class="viewport-hit ${input.focus === "viewport" ? "is-live" : ""} ${isCalibrating(sheet.id) ? "is-calibrating" : ""} ${isPatchingSheet(sheet) ? "is-patching" : ""} ${isRiserSheet(sheet) ? "is-riser" : ""}${underlayOff ? " is-underlay-off" : ""}" data-viewport="true"${liveVp ? ` data-live-viewport="${escapeAttr(liveVp.id)}"` : ""} style="left:${hitBox.x * PX_PER_IN}px;top:${hitBox.y * PX_PER_IN}px;width:${hitBox.w * PX_PER_IN}px;height:${hitBox.h * PX_PER_IN}px${liveVp ? `;--vp-k:${liveVp.k}` : ""}">
               ${viewportEmptyHtml(input)}
               <div class="viewport-world" data-viewport-world style="transform:${viewportWorldTransform(cam)};--plan-zoom:${cam.zoom}${liveVp ? `;right:auto;bottom:auto;width:${view.w * PX_PER_IN}px;height:${view.h * PX_PER_IN}px` : ""}">
-              ${isPatchingOnly(sheet) ? renderPatchingTableSvg({ document: input.document, sheet: sheet }) : ""}
-              ${isDetailSheet(sheet) ? renderDetailSheetSvg({ document: input.document, sheet: sheet }) : ""}
-              ${isFrontSheet(sheet) ? renderFrontSheetSvg({ document: input.document, sheet: sheet }) : ""}
-              ${isRiserSheet(sheet) ? renderRiserSheetSvg({ document: input.document, sheet: sheet }) : ""}
-              ${isSetScheduleSheet(sheet) ? renderSetScheduleSheetSvg({ document: input.document, sheet: sheet }) : ""}
-              ${isCustomTableSheet(sheet) ? renderCustomTableSheetSvg({ document: input.document, sheet: sheet }) : ""}
+              ${madeSheetSvg(input.document, sheet)}
               <div class="underlay-host" data-underlay-host="true"></div>
               ${slot("cones", renderViewConeLayerHtml({
                 document: layerDoc,

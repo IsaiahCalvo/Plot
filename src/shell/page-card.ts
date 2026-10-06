@@ -5,6 +5,7 @@ import { pageSources, type PageGo, type PageLink } from "../document/page-source
 import { overridesOnSheet } from "../document/overrides-list.ts";
 import { panelAction, ppKit } from "./selection-panel.ts";
 import { icon } from "./icons.ts";
+import { installLockCard, lockCardHtml } from "./page-lock-card.ts";
 import { createSlot, type Slot } from "./store.ts";
 
 /**
@@ -79,7 +80,7 @@ export function pageCardHtml(document: PlotDocument, sheet: Sheet): string {
   const settings = page.recipe === "riser" ? riserSettings(document) : "";
   const hint = page.hint ? `<p class="pp-note pc-hint">${esc(page.hint)}</p>` : "";
   // The panel's own section, marked so the card's clicks find it (no wrapper: the panel lays out sections).
-  const body = ppKit.section("page-card", page.heading, `${lead}${inSetHtml(sheet)}${from}${changesHtml(document, sheet)}${settings}${hint}`);
+  const body = ppKit.section("page-card", page.heading, `${lead}${lockCardHtml(document, sheet)}${inSetHtml(sheet)}${from}${changesHtml(document, sheet)}${settings}${hint}`);
   return body.replace(`<div class="pp-sect `, `<div data-page-card="${esc(page.recipe)}" data-generated="${page.generated}" class="made-card pp-sect `);
 }
 
@@ -108,6 +109,7 @@ export function installPageCard(): void {
   const marks = globalThis as unknown as Record<string, boolean>;
   if (typeof window === "undefined" || marks.__plotPageCard) return;
   marks.__plotPageCard = true;
+  installLockCard();
   window.document.addEventListener("click", (event) => {
     const target = event.target instanceof Element ? event.target : null;
     const link = target?.closest<HTMLElement>("[data-page-card] [data-page-go]");
