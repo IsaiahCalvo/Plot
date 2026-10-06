@@ -1,10 +1,11 @@
 import jspreadsheet from "jspreadsheet-ce";
+import { fitColumnWidth } from "./grid-fit.ts";
 import "jsuites/dist/jsuites.css";
 import "jspreadsheet-ce/dist/jspreadsheet.css";
 import type { OpenScheduleKind, PlotDocument } from "../document/model.ts";
 import { deviceOfGridRow, gridViewOf, planGridPaste, type GridEdit, type GridPastePlan, type GridView } from "./schedule-grid-map.ts";
 import { claimGridKeys, installGridKeys, type GridKeyTarget } from "./schedule-grid-keys.ts";
-import { tileWords } from "./stencil.ts";
+import { blockLabel, tileWords } from "./stencil.ts";
 import { selectedDeviceIds } from "../document/select.ts";
 import { duplicateCells, invalidCells, orderedRows, scheduleContextItems } from "./schedule-link.ts";
 import { openMenuAt } from "./context-menu-bind.ts";
@@ -12,6 +13,7 @@ import type { Row } from "./context-menu.ts";
 import { headerMenuItems, hiddenColumns, setColumnHidden, showAllColumns } from "./schedule-columns.ts";
 import { toTsv } from "../document/delimited.ts";
 import { isTextEntryTarget } from "../document/history.ts";
+import { notePickFromGrid } from "./selection-bar-pick.ts";
 
 /**
  * The Schedule's editing surface is Jspreadsheet CE (MIT), not a grid of our
@@ -34,6 +36,8 @@ export type GridHandlers = {
   readonly onRedo: () => void;
   /** A row was picked in the grid: show its Device on the plan (workflow audit 3). */
   readonly onRowPick?: (kind: OpenScheduleKind, deviceId: string) => void;
+  /** Several rows were picked at once (slice 16): pick all their Devices, so the selection bar acts on them. */
+  readonly onRowsPick?: (kind: OpenScheduleKind, deviceIds: readonly string[]) => void;
   /** Show on plan from the row menu, zooming to it. */
   readonly onShowOnPlan?: (deviceId: string) => void;
   /** Delete this row's Device, from the row menu. */
@@ -56,6 +60,8 @@ type Live = {
   handlers: GridHandlers;
   /** The Device picked on the plan, whose row is highlighted. */
   linked: string | null;
+  /** Every picked Device: each of their rows wears the wash (slice 16). */
+  linkedAll: ReadonlySet<string>;
   /** The last row this grid sent to the plan, so the echo does not scroll. */
   picked: string | null;
 };
@@ -74,7 +80,7 @@ function typeSource(document: PlotDocument, kind: OpenScheduleKind): jspreadshee
   const category = kind === "camera" ? "cameras" : "doors";
   return document.stencil.blocks
     .filter((block) => block.categoryId === category)
-    .map((block) => ({ id: block.name, name: `${tileWords(document, block).name} (${block.name})` }));
+    .map((block) => ({ id: block.name, name: blockLabel(document, block) }));
 }
 
 /** The Typical column picks from the Project's current codes, so a new Typical is offered at once. */
@@ -125,7 +131,7 @@ function markRows(state: Live): void {
   if (!body) return;
   const rows = [...body.children] as HTMLElement[];
   rows.forEach((row, y) => {
-    row.classList.toggle("is-linked", state.linked !== null && deviceOfRow(state, y) === state.linked);
+    row.classList.toggle("is-linked", state.linkedAll.has(deviceOfRow(state, y) ?? ""));
     // A row keeps its number through a sort, as Excel's filter keeps row
     // numbers: the number is the Device's place in the Schedule, not the line.
     const index = row.firstElementChild;
@@ -186,9 +192,12 @@ function markRows(state: Live): void {
   }
 }
 
-function link(state: Live, deviceId: string | null): void {
+function link(state: Live, picked: string | null | readonly string[]): void {
+  const ids = picked === null ? [] : typeof picked === "string" ? [picked] : picked;
+  const deviceId = ids[0] ?? null;
   const changed = state.linked !== deviceId;
   state.linked = deviceId;
+  state.linkedAll = new Set(ids);
   markRows(state);
   if (!changed || !deviceId || deviceId === state.picked) {
     return;
@@ -202,6 +211,30 @@ function link(state: Live, deviceId: string | null): void {
 }
 
 let pickTimer: number | undefined;
+
+/** The Devices of rows y1 to y2, each once, in row order: a board row finds its panel. */
+function devicesOfRows(state: Live, y1: number, y2: number): string[] {
+  const out: string[] = [];
+  for (let y = y1; y <= y2; y += 1) {
+    const rowId = state.ids[y];
+    const id = (rowId && state.view.picks?.get(rowId)) || deviceOfGridRow(rowId);
+    if (id && !out.includes(id)) out.push(id);
+  }
+  return out;
+}
+
+/** A block of rows picked (drag, Shift+click, Shift+arrow): their Devices make one pick, once the keys settle. */
+function pickRows(state: Live, y1: number, y2: number): void {
+  const ids = devicesOfRows(state, y1, y2);
+  if (ids.length === 0 || (ids.length === state.linkedAll.size && ids.every((id) => state.linkedAll.has(id)))) return;
+  window.clearTimeout(pickTimer);
+  pickTimer = window.setTimeout(() => {
+    state.picked = ids[0] ?? null;
+    notePickFromGrid(state.host);
+    if (ids.length === 1) state.handlers.onRowPick?.(state.kind, ids[0]!);
+    else state.handlers.onRowsPick?.(state.kind, ids);
+  }, 90);
+}
 
 /**
  * The Type pick opens on a search field, which the engine leaves blank, so
@@ -218,20 +251,34 @@ function showPickedType(td: HTMLTableCellElement, source: readonly jspreadsheet.
   }, 0);
 }
 
-let ruler: CanvasRenderingContext2D | null = null;
+let ruler: HTMLSpanElement | null = null;
 
 /**
- * Type and Door take the width of their longest value, up to 190 px, so
- * "Card reader (CR)" and "Reception door" read whole while Description has
- * room to give (critique 5, finding 8). The rest keep their set widths.
+ * A word's width as the grid sets it: a hidden span inside a `.sc-grid`, so it
+ * takes the grid's face, tracking and tabular figures ("IDF 1 (110)" came out
+ * 4 px short off a canvas). 1 px spare: a column's width rounds down.
  */
-function fitWidth(view: GridView, column: GridView["columns"][number], index: number): number {
-  if (column.key !== "type" && column.key !== "door") return column.width;
-  ruler ??= window.document.createElement("canvas").getContext("2d");
-  if (!ruler) return column.width;
-  ruler.font = `400 12px ${getComputedStyle(window.document.body).fontFamily || "sans-serif"}`;
-  const longest = Math.max(ruler.measureText(column.title).width + 28, ...view.cells.map((row) => ruler!.measureText(row[index] ?? "").width + 20));
-  return Math.round(Math.min(190, Math.max(column.width, longest)));
+function gridTextWidth(text: string, medium = false): number {
+  if (!ruler) {
+    const box = window.document.createElement("div");
+    box.className = "sc-grid";
+    box.setAttribute("aria-hidden", "true");
+    box.style.cssText = "position:absolute;left:-9999px;top:0;visibility:hidden;pointer-events:none";
+    ruler = window.document.createElement("span");
+    ruler.style.whiteSpace = "pre";
+    box.append(ruler);
+    window.document.body.append(box);
+  }
+  ruler.style.fontWeight = medium ? "var(--weight-medium)" : "";
+  ruler.textContent = text;
+  return ruler.getBoundingClientRect().width + 1;
+}
+
+/** `names` turns a pick cell's id into the words it shows ("CR" reads "Card reader (CR)"). */
+function fitWidth(view: GridView, column: GridView["columns"][number], index: number, pick: boolean, names?: ReadonlyMap<string, string>): number {
+  const shown = view.cells.map((row) => row[index] ?? "").map((value) => names?.get(value) ?? value);
+  // The first column (Tag, or the group) prints medium, as panels.css sets td[data-x="0"]; its header stays regular.
+  return fitColumnWidth(gridTextWidth, column.title, shown, pick, (text) => gridTextWidth(text, index === 0));
 }
 
 function create(input: { document: PlotDocument; kind: OpenScheduleKind; view: GridView; handlers: GridHandlers }): Live {
@@ -239,9 +286,11 @@ function create(input: { document: PlotDocument; kind: OpenScheduleKind; view: G
   host.className = "sc-grid";
   host.dataset.scheduleGrid = input.kind;
   const source = typeSource(input.document, input.kind);
+  const typeNames = new Map(source.flatMap((item) => (typeof item === "object" ? [[String(item.id), String(item.name)] as const] : [])));
+  const isPick = (column: GridView["columns"][number]): boolean => (column.key === "type" && source.length > 0) || column.key === "typical";
   const columns: jspreadsheet.Column[] = input.view.columns.map((column, index) => ({
     title: column.title,
-    width: fitWidth(input.view, column, index),
+    width: fitWidth(input.view, column, index, isPick(column), column.key === "type" ? typeNames : undefined),
     readOnly: column.readOnly,
     align: "left",
     type: (column.key === "type" && source.length > 0) || column.key === "typical" ? "dropdown" : "text",
@@ -334,19 +383,27 @@ function create(input: { document: PlotDocument; kind: OpenScheduleKind; view: G
       const target = state;
       window.setTimeout(() => sync(target, target.view), 0);
     },
-    onselection: (_sheet, _x1, y1, _x2, y2, origin) => {
+    onselection: (_sheet, x1, y1, x2, y2, origin) => {
       focusSink();
-      if (!state || state.syncing || !origin || y1 !== y2) return;
+      if (!state || state.syncing || !origin) return;
       const target = state;
+      // A column picked from its header is about cells, not rows: it picks no Devices.
+      const wholeColumn = x1 === x2 && Math.min(y1, y2) === 0 && Math.max(y1, y2) === target.ids.length - 1;
+      if (y1 !== y2 && wholeColumn) return;
+      if (y1 !== y2) {
+        pickRows(target, Math.min(y1, y2), Math.max(y1, y2));
+        return;
+      }
       // A schedule with several rows per Device ("id#2") finds the Device
       // itself; an enclosure or board row finds its panel.
       const rowId = target.ids[y1];
       const deviceId = (rowId && target.view.picks?.get(rowId)) || deviceOfGridRow(rowId);
-      if (!deviceId || deviceId === target.linked) return;
+      if (!deviceId || (deviceId === target.linked && target.linkedAll.size <= 1)) return;
       window.clearTimeout(pickTimer);
       // Arrowing down the rows walks the plan with them, after the key settles.
       pickTimer = window.setTimeout(() => {
         target.picked = deviceId;
+        notePickFromGrid(target.host);
         target.handlers.onRowPick?.(target.kind, deviceId);
       }, 90);
     },
@@ -368,7 +425,7 @@ function create(input: { document: PlotDocument; kind: OpenScheduleKind; view: G
   sink.tabIndex = -1;
   host.append(sink);
   holdFocus(host);
-  state = { kind: input.kind, host, sheet, sink, view: input.view, ids: [], sort: null, syncing: false, focused: false, handlers: input.handlers, linked: null, picked: null };
+  state = { kind: input.kind, host, sheet, sink, view: input.view, ids: [], sort: null, syncing: false, focused: false, handlers: input.handlers, linked: null, linkedAll: new Set(), picked: null };
   const hidden = hiddenColumns(input.kind).map((key) => input.view.columns.findIndex((column) => column.key === key)).filter((index) => index >= 0);
   if (hidden.length > 0) sheet.hideColumn(hidden);
   installSortClick(host, sheet);
@@ -624,7 +681,7 @@ function destroy(): void {
 export function refreshScheduleGrid(document: PlotDocument): void {
   if (live && live.host.isConnected && document.scheduleView === live.kind) {
     sync(live, gridViewOf(document, live.kind));
-    link(live, selectedDeviceIds(document.selection)[0] ?? null);
+    link(live, selectedDeviceIds(document.selection));
   }
 }
 
@@ -691,7 +748,7 @@ export function mountScheduleGrid(input: {
   live.handlers = input.handlers;
   input.slot.replaceWith(live.host);
   sync(live, view);
-  link(live, selectedDeviceIds(input.document.selection)[0] ?? null);
+  link(live, selectedDeviceIds(input.document.selection));
   if (live.focused) {
     live.sink.focus({ preventScroll: true });
   }
@@ -718,7 +775,7 @@ export function mountPaneGrid(input: { slot: HTMLElement; document: PlotDocument
   paneGrids.add(state);
   input.slot.replaceChildren(state.host);
   sync(state, view);
-  link(state, selectedDeviceIds(input.document.selection)[0] ?? null);
+  link(state, selectedDeviceIds(input.document.selection));
   // The strip's grid takes the keys through `focusSink`; a pane's grid takes them here.
   const takeKeys = (): void => {
     claimGridKeys(keyTarget(state));
@@ -736,7 +793,7 @@ export function mountPaneGrid(input: { slot: HTMLElement; document: PlotDocument
     refresh(document) {
       if (!state.host.isConnected) return;
       sync(state, gridViewOf(document, state.kind));
-      link(state, selectedDeviceIds(document.selection)[0] ?? null);
+      link(state, selectedDeviceIds(document.selection));
     },
     destroy() {
       paneGrids.delete(state);

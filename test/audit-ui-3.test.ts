@@ -132,7 +132,7 @@ describe("a long Drawing List", () => {
 });
 
 describe("H02's drawing title", () => {
-  it("sits on the detail and wall layout titles' baseline", () => {
+  it("sits on the one title band", () => {
     const library = builtinTypicalsLibrary();
     const a1 = library.typicals.find((t) => t.id === "lib-door-a1")!;
     let doc = act(newProjectDocument({ name: "Doors" }), { type: "copyLibraryTypical", typical: a1, cableTypes: library.cableTypes, id: "t-a1" });
@@ -143,7 +143,8 @@ describe("H02's drawing title", () => {
     const page = panelPages(panels, () => "L01", 21.4).find((p) => p.kind === "type")!;
     const title = panelPageDrawing(panels, page, 32.6, 21.4, () => "L01").prims.find((p) => p.t === "text" && p.s.startsWith("Panel Type"));
     expect(title && title.t === "text" && title.y).toBe(PANEL_TITLE_BASELINE_IN);
-    expect(PANEL_TITLE_BASELINE_IN).toBeCloseTo(0.34, 2);
+    // UI audit 4 moved every first title onto one band: top 6 pt under the frame, so a 9.96 pt title sits 15.96 pt down.
+    expect(PANEL_TITLE_BASELINE_IN).toBeCloseTo(15.96 / 72, 3);
   });
 });
 

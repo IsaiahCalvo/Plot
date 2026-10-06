@@ -217,8 +217,12 @@ function deleteSheet<H extends SheetHost>(host: H, sheetId: string, fate: SheetD
   // A deleted Sheet leaves the issues that listed it, so a later Sheet given its number reads none of its revisions (slice 14).
   const issues = (host as { readonly issues?: readonly { readonly sheetIds: readonly string[] }[] }).issues;
   const kept = issues?.map((issue) => (issue.sheetIds.some((id) => gone.has(id)) ? { ...issue, sheetIds: issue.sheetIds.filter((id) => !gone.has(id)) } : issue));
+  // Slice 12: schedules are automatic, so deleting one's page takes that schedule off the set; it stays off until he puts it back.
+  const offKind = isPatchingSheet(sheet) ? "patching" : schedule;
+  const off = (host as { readonly schedulesOff?: readonly string[] }).schedulesOff;
+  const schedulesOff = offKind ? { schedulesOff: [...new Set([...(off ?? []), offKind])].sort() } : {};
   // The gap stays: B01, B03 is right after deleting B02 (spec story 27).
-  return { ...host, sections, devices, lastOpenSheetId, ...(kept ? { issues: kept } : {}) };
+  return { ...host, sections, devices, lastOpenSheetId, ...(kept ? { issues: kept } : {}), ...schedulesOff };
 }
 
 /**
@@ -241,7 +245,7 @@ function moveSheet<H extends SheetHost>(host: H, sheetId: string, letter: string
   const from = sectionOf(host, sheetId);
   const sheet = from.sheets.find((item) => item.id === sheetId)!;
   if (isPatchingSheet(sheet)) {
-    throw new SheetActionError(`The Patching Schedule's Sheets stay together at the end of Section ${PATCHING_SECTION}`);
+    throw new SheetActionError(`Plot numbers the Patching Schedule's Sheets in Section ${PATCHING_SECTION}, after your own Sheets`);
   }
   if (isRiserSheet(sheet)) {
     throw new SheetActionError("Riser Sheets stay in floor order at the start of Section C");

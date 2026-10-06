@@ -1,6 +1,7 @@
 import type { Drawing } from "../typical-gen/geometry.ts";
 import { FACE, GRID, Ink, widthOf } from "../panel-layout/draw-kit.ts";
-import { SCHEDULE_TABLE_TOP_IN11, SCHEDULE_TITLE_BASELINE_IN11, SCHEDULE_TITLE_PT11 } from "../schedule-title.ts";
+import { SCHEDULE_LEFT_IN11, SCHEDULE_TABLE_TOP_IN11, SCHEDULE_TITLE_BASELINE_IN11, SCHEDULE_TITLE_PT11 } from "../schedule-title.ts";
+import { ENCLOSURE_SCHEDULE_PT } from "../paper-tokens.ts";
 import type { ClosetGear, GearItem } from "../wall-fields/gear.ts";
 
 /**
@@ -60,14 +61,15 @@ const ROW = 11.25 / 72;
 const HEAD = 22.5 / 72;
 const PAD = 0.1;
 
-const BODY_PT = 8.26;
+const BODY_PT = ENCLOSURE_SCHEDULE_PT;
 
 /** The schedule as a drawing at the top left of a `w` x `h` Sheet, as SEC-G01. */
 export function enclosureScheduleDrawing(rows: readonly EnclosureRow[], w: number, h: number): Drawing {
   const ink = new Ink();
   const cells = (r: EnclosureRow) => [r.floor, r.location, r.name, r.description, r.partNumber, r.panelType, r.drawing, r.notes];
   const widths = ENCLOSURE_HEAD.map((head, i) => Math.max(...head.map((s) => widthOf(s, BODY_PT, true)), ...rows.map((r) => widthOf(cells(r)[i]!, BODY_PT)), 0.4) + PAD);
-  const x0 = 0.25;
+  // The one left edge every schedule page shares (UI audit 4), in this drawing's 11x17 inches.
+  const x0 = SCHEDULE_LEFT_IN11;
   ink.text(x0, SCHEDULE_TITLE_BASELINE_IN11, "Enclosure Schedule", SCHEDULE_TITLE_PT11, { bold: true });
   let y = SCHEDULE_TABLE_TOP_IN11;
   const total = widths.reduce((s, v) => s + v, 0);

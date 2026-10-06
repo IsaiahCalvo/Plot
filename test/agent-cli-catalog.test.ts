@@ -59,6 +59,8 @@ const ALL = [
   "setCloudRevision",
   // Revisions in one place (slice 14): title blocks read the set's issues.
   "editSheetRevision", "deleteSheetRevision", "addSheetRevision", "editIssue", "setIssueSheet", "useSetRevisions",
+  // Schedules automatic, one placement, print columns (slice 12).
+  "setScheduleInSet", "setTableView",
   // One overrides store (slice 8): Reset on the page card, plot override clear.
   "resetOverride", "resetOverrides",
   // Panel port and supply overrides (slice 11): plot panel port|supply|board, the door and ACP panels.

@@ -1,4 +1,5 @@
 import { applyAction, createProject, type PlotAction, type PlotDocument } from "../src/document/model.ts";
+import { noAutoSchedules } from "./no-auto-schedules.ts";
 import { defaultCableTypes } from "../src/document/cable-types.ts";
 import { builtinTypicalsLibrary } from "../src/document/typicals-builtin.ts";
 
@@ -25,7 +26,7 @@ export function copyLib(doc: PlotDocument, code: string): { doc: PlotDocument; i
 }
 
 export function schoolJob(opts: { doors?: number; cameras?: number; aps?: number; floor2Cameras?: number } = {}): PlotDocument {
-  let doc = act(createProject({ name: "Wall Field School" }), { type: "createSheet", section: "B" });
+  let doc = act(noAutoSchedules(createProject({ name: "Wall Field School" })), { type: "createSheet", section: "B" });
   doc = act(doc, { type: "createSheet", section: "B", buildingFloor: 2 });
   const door = copyLib(doc, "A6");
   doc = door.doc;

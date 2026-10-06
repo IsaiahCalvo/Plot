@@ -1,4 +1,4 @@
-import { canvasPt, LINE as LINE_PT, PAGE_DRAWING_SCALE, sheetIn, TYPE } from "./paper-tokens.ts";
+import { canvasPt, LINE as LINE_PT, PAGE_DRAWING_SCALE, sheetIn, titleBaselineIn, TYPE } from "./paper-tokens.ts";
 import type { JobHeights } from "./mounting-heights.ts";
 import type { CableType } from "./cable-types.ts";
 import { cableSpecText } from "./device-links.ts";
@@ -46,6 +46,8 @@ export const TO_BE_ISSUED = "Typical to be issued";
 
 /** Schneider's detail titles, 9.96 pt bold on 11x17 (canvas points). */
 export const DETAIL_TITLE_PT = canvasPt(TYPE.drawingTitle);
+/** The first title line's baseline: the one title band (`titleBaselineIn`, UI audit 4). */
+const TITLE_BASELINE_IN = titleBaselineIn(TYPE.drawingTitle);
 /** The rule between detail columns: Schneider's 0.5 pt on his L Sheets (11x17). */
 export const DETAIL_RULE_IN = sheetIn(LINE_PT.deviceBody);
 export const DETAIL_HEAD_PT = 11;
@@ -123,7 +125,8 @@ function noOrphan(lines: string[]): string[] {
  * even when one title takes two lines.
  */
 function drawingTopOf(titleRows: number): number {
-  return PAD_IN + titleRows * lineIn(DETAIL_TITLE_PT) + 0.25;
+  // 0.25 in under the last title's baseline, as before the titles moved up to the band (UI audit 5).
+  return TITLE_BASELINE_IN + (titleRows - 1) * lineIn(DETAIL_TITLE_PT) + 0.25;
 }
 
 /** Equal-column scales this far apart (largest over smallest) make a Sheet read as two type sizes. */
@@ -211,9 +214,10 @@ export function detailItems(input: {
     const [x0, x1] = edgeOf(index);
     const left = x0 + PAD_IN;
     const inner = x1 - x0 - PAD_IN * 2;
-    let y = PAD_IN;
-    // The title, bold and centred, wrapped when a subtitle makes it long.
+    // The title, bold and centred, wrapped when a subtitle makes it long. Its first line sits on the one
+    // title band every page shares (UI audit 4); the drawing starts under the tallest title (UI audit 5).
     const heading = typicalHeading(typical);
+    let y = TITLE_BASELINE_IN - lineIn(DETAIL_TITLE_PT);
     for (const line of titlesOf(typical, index)) {
       y += lineIn(DETAIL_TITLE_PT);
       items.push({ kind: "text", x: left + inner / 2, y, text: line, sizePt: DETAIL_TITLE_PT, bold: true, anchor: "middle" });

@@ -107,7 +107,7 @@ await page.click('[data-clash-choice="take-excel"]');
 await page.click("[data-clash-apply]");
 await page.waitForTimeout(1200);
 const settled = await gridRows(page);
-report("Take Excel applies both cells", at(settled, picks[0]["Cable Tag"]) === "Front Hall" && at(settled, picks[1]["Cable Tag"]) === "Room 211", await toast());
+report("Keep Excel applies both cells", at(settled, picks[0]["Cable Tag"]) === "Front Hall" && at(settled, picks[1]["Cable Tag"]) === "Room 211", await toast());
 await shot(page, "04-clash-taken");
 
 // Paste over Location and the gray Termination Location beside it.

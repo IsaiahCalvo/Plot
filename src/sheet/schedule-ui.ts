@@ -5,17 +5,13 @@ import {
   type ScheduleKind,
 } from "../document/model.ts";
 import { isOpenScheduleKind, isReadOnlyScheduleKind, scheduleRowsOf, scheduleTitle, type ReadOnlyScheduleKind } from "../document/schedule.ts";
-import { SET_SCHEDULE_INFO } from "../document/set-schedules/index.ts";
 import { TABLE_SPECS, tableData, tableSpec } from "../document/tables/index.ts";
 import { tableTakesImport } from "../document/tables/excel.ts";
-import { printedKindOf, printedOnSheets, syncViewOf } from "./schedule-sync.ts";
-import { isPatchingField, isPatchingSheet, patchingRowsOf, PATCHING_FIELD_LABEL } from "../document/patching.ts";
+import { syncViewOf } from "./schedule-sync.ts";
+import { isPatchingField, patchingRowsOf, PATCHING_FIELD_LABEL } from "../document/patching.ts";
 import { plainLoadWords } from "../shell/load-failure.ts";
 import { bindScheduleDock, syncScheduleDock } from "./schedule-dock.ts";
-
-function patchingOnSheets(document: PlotDocument): boolean {
-  return document.sections.some((section) => section.sheets.some((sheet) => isPatchingSheet(sheet)));
-}
+import { bindSchedulePrint, forgetPrintOpen, schedulePrintHtml, type PrintHandlers } from "./schedule-print.ts";
 
 function escapeAttr(value: string): string {
   return value.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll('"', "&quot;");
@@ -57,7 +53,7 @@ const UP_SVG = `<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="
 
 /**
  * The header of the floating schedule card, on Rayon's table panel: icon and
- * title on the left, then Put on sheet, Import, the one filled button (Export),
+ * title on the left, then Print (where it prints and what), Import, the one filled button (Export),
  * a `…` menu for the rarer verbs, and close. Import is a real button that opens
  * a hidden file input, so no browser "Choose File" box ever shows.
  */
@@ -65,8 +61,8 @@ function scheduleHeadHtml(input: {
   title: string;
   count: number;
   extra: readonly { attr: string; label: string }[];
-  /** The Patching Schedule builds its own Sheets instead of a table on this one. */
-  place?: { attr: string; label: string; title: string };
+  /** The one Print control (schedule-print.ts): where it prints, in or off the set, what it prints. */
+  print: string;
   /** Read off the model: no paste box, no typed rooms; Import only with `importBy`. */
   readOnly?: boolean;
   /** A table read off the model with white cells: Import matches its rows by this column. */
@@ -77,7 +73,6 @@ function scheduleHeadHtml(input: {
   /** A button in the toolbar itself, before Import (the job Excel's Apply when it holds edits). */
   lead?: { attr: string; label: string; title: string };
 }): string {
-  const place = input.place ?? { attr: "data-place-sheet-table", label: "Put on sheet", title: "Place this table on a Sheet" };
   const more = [
     { attr: "data-schedule-to-pane", label: "Open in a pane" },
     { attr: "data-copy-schedule", label: "Copy as text" },
@@ -97,7 +92,6 @@ function scheduleHeadHtml(input: {
   const folded = [
     { forward: ".schedule-card [data-open-find]", label: "Find…" },
     { forward: ".schedule-card [data-schedule-wide]", label: "Full width" },
-    { forward: `.schedule-card .sc-place`, label: place.label },
     ...(input.readOnly && !input.importBy ? [] : [{ forward: ".schedule-card [data-import-pick]", label: "Import .xlsx…" }]),
   ]
     .map((item) => `<button type="button" class="sc-menu-item sc-menu-narrow" role="menuitem" data-forward="${escapeAttr(item.forward)}">${escapeAttr(item.label)}</button>`)
@@ -108,7 +102,7 @@ function scheduleHeadHtml(input: {
         <div class="sc-actions">
           <button type="button" class="p-btn is-icon" data-open-find aria-label="Find a tag, room or IP" title="Find (Ctrl+F)">${FIND_SVG}</button>
           <button type="button" class="p-btn is-icon sc-wide-btn" data-schedule-wide aria-pressed="false" aria-label="Full width" title="Full width">${WIDE_SVG}</button>
-          <button type="button" class="p-btn sc-place" ${place.attr} title="${escapeAttr(place.title)}">${escapeAttr(place.label)}</button>
+          ${input.print}
           ${input.lead ? `<button type="button" class="p-btn is-primary sc-lead" ${input.lead.attr} title="${escapeAttr(input.lead.title)}">${escapeAttr(input.lead.label)}</button>` : ""}
           ${input.readOnly && !input.importBy ? "" : `<button type="button" class="p-btn" data-import-pick title="Update rows from an Excel file, matched by ${escapeAttr(input.importBy ?? "Tag")}">${UP_SVG}Import .xlsx</button>
           <input type="file" hidden tabindex="-1" accept=".xlsx,.xls,.ods,.csv,.tsv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel,text/csv" data-import-schedule-xlsx />`}
@@ -283,8 +277,8 @@ function renderCameraDoorScheduleHtml(input: {
       ${scheduleHeadHtml({
         title,
         count: rows.length,
-        extra: [{ attr: "data-place-sheet-table", label: "Show as a table on this Sheet" }],
-        place: putOnSheets(input.document, input.kind),
+        extra: [],
+        print: schedulePrintHtml(input.document, input.kind),
         sync: syncViewOf(input.document, input.kind),
       })}
       ${gridSlotHtml({ kind: input.kind, empty, rows: rows.length })}
@@ -307,27 +301,11 @@ function renderPatchingScheduleHtml(input: {
         extra: [{ attr: "data-apply-job-patching", label: "Apply the job's Excel" }],
         // Bughunt 8, left item 2: with edits waiting in the job's Excel, Apply sits in the toolbar and a line says why.
         ...(input.jobExcelEdits ? { lead: { attr: "data-apply-job-patching", label: "Apply Excel edits", title: "Bring in the edits you typed into the job's Excel, matched by Tag" } } : {}),
-        place: patchingOnSheets(input.document)
-          ? { attr: "data-show-patching-sheet", label: "Update Sheets", title: "Refresh the Patching Schedule Sheets (PS1…) in the issued set" }
-          : { attr: "data-show-patching-sheet", label: "Put on Sheets", title: "Add Patching Schedule Sheets (PS1…) to Section D. They print with the set." },
+        print: schedulePrintHtml(input.document, "patching"),
       })}
       ${input.jobExcelEdits ? `<p class="sc-excel-edits" data-job-excel-edits role="status">Your job Excel has edits Plot lacks. Press <b>Apply Excel edits</b> to bring them in.</p>` : ""}
       ${gridSlotHtml({ kind: "patching", empty, rows: rows.length })}
     </section>`;
-}
-
-/** The card's Sheets button: build the printed schedule, or go to it once it is in the set. */
-function putOnSheets(document: PlotDocument, kind: OpenScheduleKind): { attr: string; label: string; title: string } {
-  if (kind === "cableTypes") return { attr: "data-put-schedule-sheets", label: "Go to Legend", title: "Open the Legend, where the Cable Types the set uses print. It updates with every edit." };
-  if (kind === "enclosure" || kind === "board") {
-    const letter = tableSpec(kind).section;
-    return { attr: "data-put-schedule-sheets", label: "Go to Sheets", title: `Open the ${letter} Sheets, where this schedule prints. It updates with every edit.` };
-  }
-  const printed = printedKindOf(kind);
-  const letter = printed ? SET_SCHEDULE_INFO[printed].section : "";
-  return printedOnSheets(document, kind)
-    ? { attr: "data-put-schedule-sheets", label: "Go to Sheets", title: `Open this schedule's Sheets in Section ${letter}. They update with every edit.` }
-    : { attr: "data-put-schedule-sheets", label: "Put on Sheets", title: `Add this schedule's Sheets to Section ${letter}. They print with the set and update with every edit.` };
 }
 
 /**
@@ -344,7 +322,7 @@ function renderReadOnlyScheduleHtml(input: { document: PlotDocument; kind: ReadO
   const empty = `<p class="empty-note" data-schedule-empty>${escapeAttr(spec.empty)}</p>`;
   return `
     <section class="schedule schedule-card is-read-only" data-schedule="${input.kind}" aria-labelledby="schedule-card-title">
-      ${scheduleHeadHtml({ title: spec.title, count, unit: spec.unit, extra: [], readOnly: true, ...(importBy ? { importBy } : {}), place: putOnSheets(input.document, input.kind), sync: syncViewOf(input.document, input.kind) })}
+      ${scheduleHeadHtml({ title: spec.title, count, unit: spec.unit, extra: [], readOnly: true, ...(importBy ? { importBy } : {}), print: schedulePrintHtml(input.document, input.kind), sync: syncViewOf(input.document, input.kind) })}
       ${gridSlotHtml({ kind: input.kind, empty, rows: count })}
     </section>`;
 }
@@ -383,8 +361,8 @@ export function renderScheduleClashDialogHtml(prompt: ScheduleClashPrompt): stri
             <dt>Excel</dt><dd>${escapeAttr(clash.excel || "(blank)")}</dd>
           </dl>
           <div class="p-seg clash-choice">
-            <button type="button" class="p-seg-btn" data-clash-choice="keep-mine" data-clash-tag="${escapeAttr(clash.tag)}" data-clash-field="${clash.field}" aria-pressed="${choice === "keep-mine" ? "true" : "false"}">Keep mine</button>
-            <button type="button" class="p-seg-btn" data-clash-choice="take-excel" data-clash-tag="${escapeAttr(clash.tag)}" data-clash-field="${clash.field}" aria-pressed="${choice === "take-excel" ? "true" : "false"}">Take Excel</button>
+            <button type="button" class="p-seg-btn" data-clash-choice="keep-mine" data-clash-tag="${escapeAttr(clash.tag)}" data-clash-field="${clash.field}" aria-pressed="${choice === "keep-mine" ? "true" : "false"}">Keep Plot</button>
+            <button type="button" class="p-seg-btn" data-clash-choice="take-excel" data-clash-tag="${escapeAttr(clash.tag)}" data-clash-field="${clash.field}" aria-pressed="${choice === "take-excel" ? "true" : "false"}">Keep Excel</button>
           </div>
         </article>`;
     })
@@ -397,8 +375,8 @@ export function renderScheduleClashDialogHtml(prompt: ScheduleClashPrompt): stri
   const bulk =
     count > 1
       ? `<div class="p-seg clash-all" role="group" aria-label="For every cell">
-          <button type="button" class="p-seg-btn" data-clash-all="keep-mine" aria-pressed="${all("keep-mine")}">Keep all mine</button>
-          <button type="button" class="p-seg-btn" data-clash-all="take-excel" aria-pressed="${all("take-excel")}">Take all Excel</button>
+          <button type="button" class="p-seg-btn" data-clash-all="keep-mine" aria-pressed="${all("keep-mine")}">Keep Plot for all</button>
+          <button type="button" class="p-seg-btn" data-clash-all="take-excel" aria-pressed="${all("take-excel")}">Keep Excel for all</button>
         </div>`
       : "";
   const also = others > 0 ? `<p class="clash-also">Also applying ${others} other change${others === 1 ? "" : "s"} from Excel.</p>` : "";
@@ -461,7 +439,7 @@ function installScheduleKeys(): void {
     if (!card || document.querySelector(".dialog-backdrop")) {
       return;
     }
-    const open = card.querySelector<HTMLDetailsElement>(".sc-more[open]");
+    const open = card.querySelector<HTMLDetailsElement>(".sc-more[open], .sc-print[open]");
     const active = document.activeElement;
     // A cell being typed in belongs to the grid: its Esc puts the old value back.
     if (active instanceof HTMLElement && active.closest("[data-schedule-grid]") && !active.classList.contains("sc-grid-sink")) {
@@ -473,6 +451,7 @@ function installScheduleKeys(): void {
       event.preventDefault();
       event.stopPropagation();
       open.removeAttribute("open");
+      forgetPrintOpen();
       open.querySelector<HTMLElement>("summary")?.focus();
     } else if (active instanceof HTMLInputElement && card.contains(active)) {
       active.blur();
@@ -481,14 +460,16 @@ function installScheduleKeys(): void {
     }
   });
   document.addEventListener("pointerdown", (event) => {
-    const open = document.querySelector<HTMLDetailsElement>(".sc-more[open]");
-    if (open && event.target instanceof Node && !open.contains(event.target)) {
-      open.removeAttribute("open");
+    for (const open of document.querySelectorAll<HTMLDetailsElement>(".sc-more[open], .sc-print[open]")) {
+      if (event.target instanceof Node && !open.contains(event.target)) {
+        open.removeAttribute("open");
+        if (open.classList.contains("sc-print")) forgetPrintOpen();
+      }
     }
   });
 }
 
-export function bindScheduleView(input: {
+export function bindScheduleView(input: PrintHandlers & {
   root: ParentNode;
   onOpen: (kind: OpenScheduleKind) => void;
   onClose: () => void;
@@ -509,8 +490,11 @@ export function bindScheduleView(input: {
     input.onFillRooms?.();
   });
   input.root.querySelector("[data-put-schedule-sheets]")?.addEventListener("click", () => {
+    input.root.querySelector<HTMLDetailsElement>(".sc-print")?.removeAttribute("open");
+    forgetPrintOpen();
     input.onPutOnSheets?.();
   });
+  bindSchedulePrint(input.root, input);
   input.root.querySelector<HTMLElement>("[data-sync-device]")?.addEventListener("click", (event) => {
     const id = (event.currentTarget as HTMLElement).dataset.syncDevice;
     if (id) input.onSyncPick?.(id);

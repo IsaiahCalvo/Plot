@@ -40,8 +40,8 @@ describe("plot command layer: job, sheets and devices", () => {
   it("adds a Device with its facts as one named step, and reads it back by tag", async () => {
     const step = await ok("device", "add", JOB, "--block", "C", "--sheet", "B01", "--at", "10,8", "--location", "Lobby", "--ip", "10.0.0.5");
     expect(step.label).toBe("Place Device C-1-01, then 2 more edits");
-    // The camera's Block brings its default Typical N1 in, and its detail Sheet.
-    expect(step.changes.added).toEqual(["Device C-1-01", "Sheet O01", "Typical N1"]);
+    // The camera's Block brings its default Typical N1 in, and its detail Sheet; its schedules print by themselves (slice 12).
+    expect(step.changes.added).toEqual(["Device C-1-01", "Sheet D01", "Sheet G01", "Sheet G02", "Sheet N01", "Sheet O01", "Typical N1"]);
     const list = await ok("device", "list", JOB);
     expect(list).toHaveLength(1);
     expect(list[0]).toMatchObject({ device: "C-1-01", sheet: "B01", at: [10, 8], fields: { location: "Lobby" }, patch: { ip: "10.0.0.5" } });

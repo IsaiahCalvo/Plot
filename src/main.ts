@@ -76,6 +76,9 @@ import { issueRecordOf, type RecordFields } from "./sheet/print-issue-record.ts"
 import { isReadOnlyScheduleKind, isScheduleKind, parseScheduleTsv, parseScheduleXlsx, serializeScheduleTsv, serializeScheduleXlsx } from "./document/schedule.ts";
 import { SET_SCHEDULE_INFO } from "./document/set-schedules/index.ts";
 import { setScheduleKindOfSheet } from "./document/set-schedules/sheets.ts";
+import { printedSheetIds } from "./sheet/schedule-print.ts";
+import { printedTitle } from "./document/schedule-actions.ts";
+import type { TableView } from "./document/schedule-placement.ts";
 import { printedKindOf } from "./sheet/schedule-sync.ts";
 import { serializeModelTableTsv, serializeModelTableXlsx, tableFileName, tableSpec } from "./document/tables/index.ts";
 import { frontSheetOf } from "./document/front-sheets.ts";
@@ -1572,6 +1575,12 @@ function bind(): void {
       onShowPatchingSheet: () => {
         void showPatchingSheet();
       },
+      onPrintSet: (target: string, on: boolean) => {
+        void setScheduleInSet(target, on);
+      },
+      onPrintView: (target: string, view: TableView | null) => {
+        void setTableView(target, view);
+      },
       onApplyJobExcel: () => {
         void applyJobPatchingExcel();
       },
@@ -2434,8 +2443,56 @@ async function showPatchingSheet(): Promise<void> {
  * cable and materials G): the one step that adds them to the set. After it
  * they update with every edit, so the button turns into Go to Sheets.
  */
+/**
+ * The Print control's Take off the set and Put in the set (slice 12): one
+ * undo step; the reply names the Sheets that came or went.
+ */
+async function setScheduleInSet(target: string, on: boolean): Promise<void> {
+  if (!state.document) return;
+  try {
+    const before = new Set(printedSheetIds(state.document, target));
+    state.document = applyTracked({ document: state.document, action: { type: "setScheduleInSet", kind: target, on } });
+    await persistOpen("Saved");
+    const after = printedSheetIds(state.document, target);
+    const title = printedTitle(target);
+    const names = (ids: readonly string[]): string => ids.map(drawingNumber).join(", ");
+    setStatus(
+      on
+        ? after.length > 0
+          ? `The ${title} prints on ${names(after)}. Ctrl+Z takes it back.`
+          : `The ${title} is in the set. It prints once it has a row.`
+        : `The ${title} is off the set${before.size > 0 ? `: ${names([...before])} went` : ""}. To bring it back, use Print, then Put in the set.`,
+      "ok",
+      on ? (after[0] ?? null) : null,
+    );
+  } catch (error) {
+    setStatus(error instanceof Error ? error.message : "Plot can't change that schedule", "error");
+  }
+  render();
+}
+
+/** The Print control's columns, order and sort, saved in the job (one undo step each). */
+async function setTableView(target: string, view: TableView | null): Promise<void> {
+  if (!state.document) return;
+  try {
+    state.document = applyTracked({ document: state.document, action: { type: "setTableView", kind: target, view } });
+    await persistOpen("Saved");
+    setStatus(view ? `The ${printedTitle(target)} prints your columns and order.` : `The ${printedTitle(target)} prints Plot's columns and order.`, "ok");
+  } catch (error) {
+    setStatus(error instanceof Error ? error.message : "Plot can't change what that schedule prints", "error");
+  }
+  render();
+}
+
 async function putScheduleOnSheets(): Promise<void> {
   const kind = currentScheduleKind();
+  if (state.document && kind === "patching") {
+    // Go to the Patching Schedule's first page (the Print control's Go to D01).
+    const first = printedSheetIds(state.document, "patching")[0];
+    if (first) openSheet(first);
+    render();
+    return;
+  }
   const printed = kind ? printedKindOf(kind) : null;
   if (state.document && kind === "cableTypes") {
     // The Legend prints the Cable Types the set uses: the button only goes there.
@@ -2875,6 +2932,34 @@ function showDevice(deviceId: string, zoom = false): void {
   }, moved ? 260 : 0);
 }
 
+/**
+ * Several table rows picked at once (slice 16): their Devices are picked on
+ * the plan Sheet of the first placed one, as one row's pick is, so the
+ * selection bar's verbs act on them all. A split view pane that shows that
+ * Sheet takes the pick and the desk stays put.
+ */
+function pickTableRows(deviceIds: readonly string[]): void {
+  if (!state.document) return;
+  const placed = deviceIds.flatMap((id) => {
+    const device = state.document?.devices.find((item) => item.id === id);
+    return device && device.placement.kind === "placed" ? [{ id, sheetId: device.placement.sheetId }] : [];
+  });
+  const first = placed[0];
+  if (!first) {
+    setStatus("Those rows are Unplaced. Drag them from the Unplaced well onto a Sheet.");
+    render();
+    return;
+  }
+  const on = placed.filter((item) => item.sheetId === first.sheetId).map((item) => item.id);
+  const left = deviceIds.length - on.length;
+  if (left > 0) setStatus(`Picked ${on.length} on ${drawingNumber(first.sheetId)}. The other ${left} are on another Sheet or Unplaced.`);
+  if (routeDevicePick(on)) return;
+  if (first.sheetId !== state.selectedSheetId) openSheet(first.sheetId);
+  state.document = applyTracked({ document: state.document, action: { type: "selectItems", sheetId: first.sheetId, items: on.map((id) => ({ kind: "device" as const, id })) } });
+  syncSelectedDevice();
+  render();
+}
+
 function goToFindHit(hit: FindHit): void {
   if (hit.kind === "device") {
     showDevice(hit.deviceId);
@@ -2915,7 +3000,7 @@ async function applyClashChoices(): Promise<void> {
     return choice ? [{ tag: clash.tag, field: clash.field, choice }] : [];
   });
   if (resolutions.length !== state.clashPrompt.clashes.length) {
-    setStatus("Pick Keep mine or Take Excel for each cell", "error");
+    setStatus("Pick Plot or Excel for each cell", "error");
     render();
     return;
   }
@@ -2989,6 +3074,7 @@ const scheduleGridHandlers: GridHandlers = {
   onRowPick: (_kind, deviceId) => {
     if (!routeDevicePick(deviceId)) showDevice(deviceId);
   },
+  onRowsPick: (_kind, deviceIds) => pickTableRows(deviceIds),
   onShowOnPlan: (deviceId) => showDevice(deviceId, true),
   // A row is a Device: deleting it asks the same renumber-or-gap question the plan does.
   onDeleteDevice: (deviceId) => {
@@ -5171,6 +5257,7 @@ function provideSlots(): void {
     selectedDeviceId: () => state.selectedDeviceId,
     openSheet: (sheetId) => openSheet(sheetId),
     showDevice: (deviceId) => showDevice(deviceId),
+    armed: () => state.tool !== "select" || Boolean(state.pendingBlockId) || Boolean(state.pendingMarkerNoteId),
   });
   installSplitView({
     document: () => state.document,
@@ -5179,6 +5266,7 @@ function provideSlots(): void {
     selectedDeviceId: () => state.selectedDeviceId,
     openSheet: (sheetId) => openSheet(sheetId),
     showDevice: (deviceId) => showDevice(deviceId),
+    armed: () => state.tool !== "select" || Boolean(state.pendingBlockId) || Boolean(state.pendingMarkerNoteId),
     pickOnSheet: (sheetId, items) => {
       if (!state.document) return;
       try {
