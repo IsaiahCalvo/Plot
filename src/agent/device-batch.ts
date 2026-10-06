@@ -31,7 +31,9 @@ export function deviceAddRows(args: Args, known?: ReadonlySet<string>): Args[] {
         throw new ArgsError(`Row ${i + 1} of ${sourceName(from)} has "${raw}", which plot device add does not take. It takes: ${takes}, x, y.`);
       }
       if (value === undefined || value === null || value === "") continue;
-      flags[key] = Array.isArray(value) ? value.join(",") : String(value);
+      // A spot is "x,y", [x, y], or the { x, y } that plan text --job gives as `at` (UI audit 12, Left 5).
+      const spot = typeof value === "object" && !Array.isArray(value) && "x" in value && "y" in value ? `${(value as { x: unknown }).x},${(value as { y: unknown }).y}` : null;
+      flags[key] = spot ?? (Array.isArray(value) ? value.join(",") : String(value));
     }
     if (flags.x !== undefined && flags.y !== undefined && flags.at === undefined) flags.at = `${flags.x},${flags.y}`;
     delete flags.x;

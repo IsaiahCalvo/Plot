@@ -48,7 +48,13 @@ export const ATTACHMENT_COMMANDS: Command[] = [
       const title = flag(args, "title");
       if (title === undefined || title === "true" || !title.trim()) throw new ArgsError('Give --title "Manufacturer cut sheets"');
       const file = await fileOf(args);
-      return write(ctx, args, (doc) => [step(attachmentsOf(frontOf(doc)).length, { title, ...(file ? { file } : {}) })]);
+      // The reply names the new row's number, which edit and delete take (UI audit 12, Left 4).
+      let row = 0;
+      const result = write(ctx, args, (doc) => {
+        row = attachmentsOf(frontOf(doc)).length + 1;
+        return [step(row - 1, { title, ...(file ? { file } : {}) })];
+      }, `Add Attached row: ${title}`);
+      return { ...result, row, message: `Added "${title}" as Attached row ${row}. Change it with plot front attachment edit <job> ${row}, or take it off with plot front attachment delete <job> ${row}.` };
     },
   },
   {

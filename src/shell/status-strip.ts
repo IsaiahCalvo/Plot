@@ -129,12 +129,13 @@ export function refreshStatusStrip(root: ParentNode = document): void {
     setText(pick, facts.pickNote ?? "");
     setHidden(pick, !facts.pickNote);
   }
-  if (facts.scaleLabel !== "None") {
-    root.querySelectorAll<HTMLElement>("[data-scale-word]").forEach((node) => {
-      // Thin spaces round "=", so "3/32" = 1'-0"" fits beside 220% (round 7 review).
-      setText(node, facts.scaleLabel.replace(" = ", "\u2009=\u2009"));
-    });
-  }
+  // A page with no scale (a schedule, the riser) says "No scale", as the strip first draws it; it
+  // used to keep the last plan's scale (UI audit 12, Left 6).
+  const scale = facts.scaleLabel && facts.scaleLabel !== "None" ? facts.scaleLabel : "No scale";
+  root.querySelectorAll<HTMLElement>("[data-scale-word]").forEach((node) => {
+    // Thin spaces round "=", so "3/32" = 1'-0"" fits beside 220% (round 7 review).
+    setText(node, scale.replace(" = ", "\u2009=\u2009"));
+  });
   paintWarning(root, facts.warning);
   // Snap has two faces — the strip toggle and the menu row. They agree always.
   root.querySelectorAll<HTMLElement>("[data-snap-toggle]").forEach((node) => {

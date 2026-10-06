@@ -13,7 +13,7 @@ import { PANEL_SECTION, panelLayoutPages } from "./panel-sheets.ts";
 import { SET_SCHEDULE_INFO, setScheduleOf } from "./set-schedules/index.ts";
 import { setScheduleKindOfSheet, setScheduleLayout, setSchedulePageOf } from "./set-schedules/sheets.ts";
 import { PAGE_PAD_IN } from "./set-schedules/layout.ts";
-import { isPatchingSheet } from "./patching.ts";
+import { isPatchingSheet, patchingRowsOf } from "./patching.ts";
 import { jobPanels } from "./panel-layout/doors.ts";
 import { deviceTypical } from "./view-cone-resolve.ts";
 import { frontOf } from "./front-matter.ts";
@@ -196,11 +196,12 @@ function scheduleSources(doc: PlotDocument, sheet: Sheet, recipe: "schedule" | "
   const kind = recipe === "patching" ? null : setScheduleKindOfSheet(sheet);
   const schedule: OpenScheduleKind = kind ?? "patching";
   const title = kind ? SET_SCHEDULE_INFO[kind].title : "Patching Schedule";
-  const rows = kind ? setScheduleOf(doc, kind).groups.reduce((sum, group) => sum + group.rows.length, 0) : 0;
-  const words = kind ? plural(rows, SET_SCHEDULE_INFO[kind].unit) : "Every network Device and its port";
+  // Short words that fit the panel at 1440 (UI audit 12, Left 6): a count, and the table's name to open.
+  const rows = kind ? setScheduleOf(doc, kind).groups.reduce((sum, group) => sum + group.rows.length, 0) : patchingRowsOf(doc).length;
+  const words = plural(rows, kind ? SET_SCHEDULE_INFO[kind].unit : "Device");
   return made(recipe, "Plot fills the table from your Devices.", [
     { label: "Rows", words },
-    { label: "Table", words: `Open the ${title}`, go: { kind: "schedule", schedule } },
+    { label: "Table", words: title, go: { kind: "schedule", schedule } },
   ], "Double-click a row to open it in the table.");
 }
 
