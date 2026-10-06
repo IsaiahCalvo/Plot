@@ -3056,3 +3056,54 @@ button.sc-sync:hover > span {
   border-top: 1px solid var(--hairline);
   color: var(--ink-faint);
 }
+
+/* A page reference reads as a chip while he types (sheet/note-chips.ts): the
+   field's words go see-through and a copy behind it draws them, each token a
+   chip the token's own width, so the caret still lands where the words are. */
+.nl-field {
+  position: relative;
+  display: flex;
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.nl-mirror {
+  position: absolute;
+  inset: 0;
+  display: none;
+  padding: calc((var(--h-control) - var(--lh-sm)) / 2) 0;
+  color: var(--ink);
+  font: var(--weight-regular) var(--text-sm) / var(--lh-sm) var(--font-ui);
+  letter-spacing: var(--tracking-ui);
+  white-space: pre-wrap;
+  overflow-wrap: break-word;
+  pointer-events: none;
+}
+
+.nl-field.has-chips .nl-mirror {
+  display: block;
+}
+
+.nl-field.has-chips .nl-text {
+  color: transparent;
+}
+
+.nl-chip {
+  position: relative;
+  color: transparent;
+}
+
+.nl-chip::after {
+  content: attr(data-chip);
+  position: absolute;
+  inset: -1px 0;
+  overflow: hidden;
+  padding: 0 var(--sp-05);
+  border-radius: var(--r-thumb-seg);
+  background: var(--accent-soft);
+  color: var(--accent-hover);
+  font-weight: var(--weight-medium);
+  text-align: center;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}

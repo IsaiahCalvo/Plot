@@ -1,4 +1,5 @@
 import { drawCustomTableSheet, drawSetScheduleSheet } from "./print-set-schedule.ts";
+import { boldWidthIn } from "./print-text.ts";
 import { isCustomTableSheet, type CustomHost } from "./tables/custom.ts";
 import { BAND_FILL } from "./set-schedules/layout.ts";
 import { isSetScheduleSheet } from "./set-schedules/sheets.ts";
@@ -322,12 +323,14 @@ function drawPatchingTable(page: PdfPageBuilder, document: PrintDocument, sheet:
   printed.map((column) => column.header).forEach((header, col) => {
     const left = x + widths.slice(0, col).reduce((sum, item) => sum + item, 0);
     page.fillRgb("#e8eef4").strokeRgb("#111").lineWidthIn(0.012).rectIn(left, y, widths[col] ?? 0, headerH, "b");
+    // Bold and centered, as Schneider's schedule headers (UI audit 11, Left 2); narrow like the rows.
     page.textIn({
-      xIn: left + layout.cellPaddingIn,
+      xIn: left + Math.max(layout.cellPaddingIn, ((widths[col] ?? 0) - boldWidthIn(header, layout.typePt) * 0.82) / 2),
       yIn: patchingBaselineIn(y, headerH, layout.typePt),
       text: header,
       sizePt: layout.typePt,
-      font: "ArialNarrow",
+      font: "F2",
+      widthScale: 82,
       color: "#111111",
     });
   });

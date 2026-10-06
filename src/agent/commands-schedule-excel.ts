@@ -14,6 +14,7 @@ import { importDeviceTable } from "./schedule-device-import.ts";
 import { AgentError, applySteps, openJob } from "./session.ts";
 import type { Command, Ctx } from "./command-types.ts";
 import { findScheduleRef, tableIdOf, titleOf } from "./commands-schedule.ts";
+import { otherRowChanges } from "./row-changes.ts";
 
 /**
  * `plot schedule set|import|export`: every table's white cells from the
@@ -59,8 +60,10 @@ export function scheduleSet(ctx: Ctx, args: Args) {
   const value = reset ? "" : need(args, "value", `the new ${column.header}, or --reset to clear it`);
   const actions = tableEditActions(job.document, id, [{ row: row.key, column: column.key, value }]);
   if (actions.length === 0) return { job: job.relative, changed: false, message: `${column.header} on ${wantRow} already reads ${shown(value)}.` };
-  const { document: _document, ...step } = applySteps(job, actions, { label: flag(args, "label"), dryRun: bool(args, "dry-run") });
-  return step;
+  const { document: after, ...step } = applySteps(job, actions, { label: flag(args, "label"), dryRun: bool(args, "dry-run") });
+  // What else moved: a Port typed on one door can swap another door off it (UI audit 11, Left 7).
+  const alsoChanged = otherRowChanges(data, tableData(after, id), row.key, Math.max(key, 0));
+  return alsoChanged.length > 0 ? { ...step, alsoChanged, message: `It also changed ${alsoChanged.join("; ")}.` } : step;
 }
 
 /** The file's rows as text: a workbook's first tab, or CSV and TSV (the delimiter told from the text). */

@@ -1,4 +1,5 @@
 import { PATCHING_HEADERS, patchingLinesOf, type PatchingRowView } from "../document/patching.ts";
+import { sortPatchingLines } from "../document/patching-print.ts";
 import { isReadOnlyScheduleKind, scheduleRowsOf, scheduleTitle, type OpenScheduleKind, type ScheduleRowView } from "../document/schedule.ts";
 import { setScheduleOf, tableRows } from "../document/set-schedules/index.ts";
 import { isModelSetKind, tableSpec, tableTextRows } from "../document/tables/index.ts";
@@ -18,7 +19,7 @@ function cellsOf(kind: OpenScheduleKind, document: PlotDocument): { headers: rea
     const blank = PATCHING_HEADERS.slice(1).map(() => "");
     return {
       headers: PATCHING_HEADERS,
-      rows: patchingLinesOf(document).map((line) => (line.kind === "band" ? [line.heading, ...blank] : patchingCells(line.row))),
+      rows: sortPatchingLines(patchingLinesOf(document), document).map((line) => (line.kind === "band" ? [line.heading, ...blank] : patchingCells(line.row))),
     };
   }
   if (isReadOnlyScheduleKind(kind)) {
