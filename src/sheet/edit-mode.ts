@@ -8,7 +8,9 @@ import { isMovingPlan, movePlanBarHtml } from "./move-plan.ts";
 /**
  * Rayon's edit mode, measured in docs/research/rayon-live-study.md: while he
  * edits inside a view, a blue bar reading "Editing View" with a white Done sits
- * above the dock. Rayon also frames the whole canvas in 3 px blue; Isaiah turned
+ * above the dock. Isaiah found a floating blue bar loud and bulky (2026-10-06),
+ * so Plot's is a slim tab that grows off the dock's top edge: the mode name in
+ * a small blue pill, then Done. Rayon also frames the whole canvas in 3 px blue; Isaiah turned
  * that down ("only the viewport border turned blue"), so Plot marks the thing
  * being edited and nothing else.
  *
@@ -27,7 +29,9 @@ const WORD: Readonly<Record<Exclude<DeskFocus, "sheet">, string>> = {
   viewport: "Viewport",
 };
 
-/** The blue bar above the dock, or "" on the Sheet. */
+const VIEWPORT_TIP = "Zoom here only looks. Done shows what prints.";
+
+/** The slim strip on the dock's top edge, or "" on the Sheet. */
 export function editBarHtml(focus: DeskFocus | undefined): string {
   if (!focus || focus === "sheet") {
     return "";
@@ -37,13 +41,12 @@ export function editBarHtml(focus: DeskFocus | undefined): string {
   }
   // Critique 4, finding 2: what shows after Done is what prints. Zoom and
   // scroll in here are a look-around that Done, Esc or a click outside undoes.
-  const note = focus === "viewport" ? `<span class="edit-crumbs-note">Zoom here only looks. Done shows what prints.</span>` : "";
+  // Isaiah (2026-10-06) wanted fewer words on the strip, so the rule is the
+  // mode name's tooltip.
+  const tip = focus === "viewport" ? ` data-tip="${VIEWPORT_TIP}" aria-description="${VIEWPORT_TIP}"` : "";
   return `<div class="edit-crumbs" data-edit-crumbs="${focus}" role="status">
-      <span class="edit-crumbs-lead">Editing</span>
-      <span class="edit-crumbs-name">${WORD[focus]}</span>
-      ${note}
-      <span class="grow"></span>
-      <button type="button" class="edit-crumbs-done" data-edit-done>Done</button>
+      <span class="edit-crumbs-name"${tip}>${WORD[focus]}</span>
+      <button type="button" class="edit-crumbs-done" data-edit-done data-tip="Done" data-tip-key="Esc">Done</button>
     </div>`;
 }
 
