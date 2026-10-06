@@ -1,5 +1,6 @@
 import type { OpenScheduleKind, PlotDocument } from "../document/model.ts";
 import { isPatchingSheet, PATCHING_TITLE } from "../document/patching.ts";
+import { PATCHING_PRINT_COLUMNS } from "../document/patching-print.ts";
 import { printedTitle, scheduleInSet } from "../document/schedule-actions.ts";
 import { printColumnsOf, type TableView } from "../document/schedule-placement.ts";
 import { SET_SCHEDULE_INFO, setScheduleOf, type SetScheduleKind } from "../document/set-schedules/index.ts";
@@ -49,7 +50,7 @@ let openFor: string | null = null;
 function columnsHtml(document: PlotDocument, target: string): string {
   // A custom table has no key column: any column may stay off paper, so long as one prints.
   const custom = isCustomKind(target) ? customTableOf(document, customIdOf(target))?.table : undefined;
-  const columns: readonly { key: string; header: string }[] = custom ? custom.columns : setScheduleOf(document, target as SetScheduleKind).columns;
+  const columns: readonly { key: string; header: string }[] = custom ? custom.columns : target === "patching" ? PATCHING_PRINT_COLUMNS : setScheduleOf(document, target as SetScheduleKind).columns;
   if (columns.length === 0) return "";
   const view = document.tableViews?.[target];
   const id = target === "camera" ? "camera" : target;
@@ -108,7 +109,7 @@ export function schedulePrintHtml(document: PlotDocument, kind: OpenScheduleKind
     body = `<p class="sc-print-where" data-print-where>${esc(where)}</p>
       ${ids.length > 0 ? `<button type="button" class="sc-menu-item" data-put-schedule-sheets>Go to ${esc(drawingNumber(ids[0]!))}</button>` : ""}
       <button type="button" class="sc-menu-item" data-print-set="${on ? "off" : "on"}">${on ? "Take off the set" : "Put in the set"}</button>
-      ${target === "patching" ? `<p class="sc-print-note">The Patching Schedule prints every column, for the installer to fill in.</p>` : on ? columnsHtml(document, target as SetScheduleKind) : ""}`;
+      ${on ? columnsHtml(document, target) : ""}`;
   }
   const open = openFor === kind ? " open" : "";
   return `<details class="sc-print" data-sc-print="${esc(kind)}"${open}>

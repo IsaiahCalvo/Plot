@@ -105,8 +105,10 @@ describe("print columns, order and sort, saved per job", () => {
     expect(picked.mergedColumns).toBe(1);
   });
 
-  it("refuses columns on the Patching Schedule, which prints every column", () => {
+  it("saves columns on the Patching Schedule too, as the other schedules (slice 12 leftover)", () => {
     const doc = drop(job(), "block-c", 4);
-    expect(() => step(doc, { type: "setTableView", kind: "patching", view: { printColumns: ["tag"] } })).toThrow(/prints every column/);
+    const next = step(doc, { type: "setTableView", kind: "patching", view: { printColumns: ["tag", "ip"] } });
+    expect(next.tableViews?.patching).toEqual({ printColumns: ["tag", "ip"] });
+    expect(step(next, { type: "setTableView", kind: "patching", view: null }).tableViews?.patching).toBeUndefined();
   });
 });

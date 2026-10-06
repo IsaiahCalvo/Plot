@@ -1,6 +1,6 @@
 import type { PlotDocument, Sheet } from "../document/model.ts";
 import {
-  PATCHING_HEADERS,
+
   PATCHING_TITLE,
   isPatchingSheet,
   patchingLayoutFor,
@@ -13,6 +13,7 @@ import { BAND_FILL } from "../document/set-schedules/layout.ts";
 import { viewportBoxInches } from "../document/sheet.ts";
 import { autoRoomsFor, withAutoLocations } from "../document/auto-location.ts";
 import { derivedRooms } from "./derived-rooms.ts";
+import { patchingPrintCell, patchingPrintedColumns } from "../document/patching-print.ts";
 
 function esc(value: string): string {
   return value
@@ -22,7 +23,6 @@ function esc(value: string): string {
     .replaceAll('"', "&quot;");
 }
 
-const COL_WEIGHTS = [1.15, 1.7, 0.95, 1.05, 0.9, 1.15, 0.7, 1.15, 1.15, 1.15, 1.25];
 
 export function renderPatchingTableSvg(input: { document: PlotDocument; sheet: Sheet }): string {
   if (!isPatchingSheet(input.sheet)) {
@@ -40,12 +40,14 @@ export function renderPatchingTableSvg(input: { document: PlotDocument; sheet: S
   const x = pad;
   const y = pad + titleH;
   const width = box.w - pad * 2;
-  const weightSum = COL_WEIGHTS.reduce((sum, weight) => sum + weight, 0);
-  const widths = COL_WEIGHTS.map((weight) => (weight / weightSum) * width);
+  // The columns the job prints, in its order, as Issue draws them (print.ts).
+  const printed = patchingPrintedColumns(input.document);
+  const weightSum = printed.reduce((sum, column) => sum + column.weight, 0);
+  const widths = printed.map((column) => (column.weight / weightSum) * width);
   const fontIn = layout.typePt / 72;
   const { headerH, dataH } = patchingRowHeights(layout, lines.length, box.h);
 
-  const headerCells = PATCHING_HEADERS.map((header, col) => {
+  const headerCells = printed.map((column) => column.header).map((header, col) => {
     const left = x + widths.slice(0, col).reduce((sum, item) => sum + item, 0);
     return `
       <rect x="${left}" y="${y}" width="${widths[col]}" height="${headerH}" fill="#e8eef4" stroke="#111" stroke-width="0.012"/>
@@ -69,19 +71,7 @@ export function renderPatchingTableSvg(input: { document: PlotDocument; sheet: S
             const row = line.row;
             const rowIndex = lines.slice(0, lineIndex).filter((item) => item.kind === "row").length;
             const fill = rowIndex % 2 === 0 ? "#fff" : "#f7f9fb";
-            const values = [
-              row.tag,
-              row.description,
-              row.location,
-              row.switch,
-              row.switchPort,
-              row.patchPanelPort,
-              row.vlan,
-              row.ip,
-              row.subnetMask,
-              row.gateway,
-              row.mac,
-            ];
+            const values = printed.map((column) => patchingPrintCell(row, column.key));
             return values
               .map((value, col) => {
                 const left = x + widths.slice(0, col).reduce((sum, item) => sum + item, 0);

@@ -9,8 +9,19 @@ import { planTableImport } from "../src/document/tables/excel.ts";
 import { readXlsxSheet } from "../src/document/xlsx.ts";
 import { tableEditActions } from "../src/sheet/table-import.ts";
 import { actionsForEdits, gridViewOf } from "../src/sheet/schedule-grid-map.ts";
+import { panelSheetColumn } from "../src/document/panel-sheets.ts";
+import { textWidth } from "../src/document/typical-gen/geometry.ts";
+import { PATCHING_XLSX_HEADERS, patchingPagesOf, patchingTableOf } from "../src/document/patching.ts";
+import { patchingPrintedColumns } from "../src/document/patching-print.ts";
+import { serializeSetScheduleTsv } from "../src/document/set-schedules/excel.ts";
+import { parseDelimited } from "../src/document/delimited.ts";
+import type { TableView } from "../src/document/schedule-placement.ts";
 
-/** Slice 11 and 12 leftovers: the Termination Schedule as a table in the docked grid. */
+/**
+ * Slice 11 and 12 leftovers: the Termination Schedule as a table in the
+ * docked grid, board letters clear of their tags, Patching's print columns,
+ * and Excel in each table's print order.
+ */
 
 let school: PlotDocument | null = null;
 const sample = (): PlotDocument => (school ??= sampleSchool(readFileSync("scripts/demo/demo-floor-plan.pdf"), readFileSync("scripts/demo/demo-aerial.png")));
@@ -89,5 +100,81 @@ describe("the Termination Schedule table", { timeout: 60000 }, () => {
     const actions = tableEditActions(doc, "termination", plan.edits);
     expect(actions).toHaveLength(1);
     expect(ports(run(doc, actions))).toContain("CR-1-02:C1");
+  });
+});
+
+type Text = { t: "text"; x: number; y: number; s: string; size: number; anchor?: string };
+/** A text's box in sheet inches: its caps above the baseline, its advance across. */
+const boxOf = (p: Text) => {
+  const w = textWidth(p.s, p.size, { font: "arial" });
+  const left = p.anchor === "middle" ? p.x - w / 2 : p.anchor === "end" ? p.x - w : p.x;
+  return { left, right: left + w, top: p.y - (p.size / 72) * 0.72, bottom: p.y + (p.size / 72) * 0.05 };
+};
+/** The clear space between two boxes: positive when apart, either way. */
+const apart = (a: ReturnType<typeof boxOf>, b: ReturnType<typeof boxOf>) => Math.max(b.left - a.right, a.left - b.right, b.top - a.bottom, a.top - b.bottom);
+
+describe("board letters on a panel with a door backplate", { timeout: 60000 }, () => {
+  it("keep clear of each board's tag and model, measured on H02", () => {
+    let doc = sample();
+    const panelId = acp(doc).panel.device.id;
+    for (let i = 0; i < 2; i += 1) doc = applyAction({ document: doc, action: { type: "addPanelBoard", panelId, model: "MR52" } });
+    expect(acp(doc).boards.filter((board) => board.where === "door").map((board) => board.position)).toEqual(["D", "E"]);
+    const h2 = doc.sections.flatMap((section) => section.sheets).find((sheet) => sheet.id === "H2")!;
+    const prims = panelSheetColumn(doc, h2, () => null)!.drawing.prims as readonly { t: string }[];
+    const gaps: number[] = [];
+    prims.forEach((prim, at) => {
+      const letter = prim as Text;
+      if (prim.t !== "text" || letter.size !== 13 || !/^[A-Z]$/.test(letter.s)) return;
+      // The words under the letter run until the board's balloon.
+      for (let k = at + 1; k < prims.length && prims[k]!.t === "text"; k += 1) gaps.push(apart(boxOf(letter), boxOf(prims[k] as Text)));
+    });
+    expect(gaps.length).toBe(10);
+    // 0.04 in is about 3 pt of white between the letter and its tag.
+    expect(Math.min(...gaps)).toBeGreaterThan(0.04);
+  });
+});
+
+const view = (doc: PlotDocument, kind: string, next: TableView | null): PlotDocument => applyAction({ document: doc, action: { type: "setTableView", kind, view: next } });
+
+describe("the Patching Schedule's print columns", { timeout: 60000 }, () => {
+  it("prints every column in Schneider's order until he picks", () => {
+    expect(patchingPrintedColumns(sample()).map((column) => column.header)).toEqual(["Tag", "Description", "Location", "Switch", "Switch port", "Patch-panel port", "VLAN", "IP", "Subnet mask", "Gateway", "MAC"]);
+    expect(patchingTableOf(sample())[0]).toEqual([...PATCHING_XLSX_HEADERS]);
+  });
+
+  it("prints the columns he picks, in his order, sorted, and Tag always", () => {
+    const doc = view(sample(), "patching", { printColumns: ["ip", "switch", "switchPort"], order: ["ip", "switch"], sort: { col: "tag", dir: "desc" } });
+    expect(patchingPrintedColumns(doc).map((column) => column.header)).toEqual(["IP", "Switch", "Tag", "Switch port"]);
+    // Inside each closet, last to first.
+    const lines = patchingPagesOf(doc).flat();
+    const runs: string[][] = [[]];
+    for (const line of lines) {
+      if (line.kind === "row") runs.at(-1)!.push(line.row.tag);
+      else runs.push([]);
+    }
+    expect(runs.some((run) => run.length > 2)).toBe(true);
+    for (const run of runs) expect(run).toEqual([...run].sort((a, b) => b.localeCompare(a, "en", { numeric: true, sensitivity: "base" })));
+    // Plot's columns back.
+    expect(patchingPrintedColumns(view(doc, "patching", null))).toHaveLength(11);
+  });
+
+  it("writes Excel in the print order, every column kept, the unprinted ones after", () => {
+    const doc = view(sample(), "patching", { printColumns: ["tag", "ip", "switch"], order: ["ip", "tag"] });
+    const rows = patchingTableOf(doc);
+    expect(rows[0]).toEqual(["IP", "Tag", "Switch", "Description", "Sheet", "Location", "Switch port", "Patch-panel port", "VLAN", "Subnet mask", "Gateway", "MAC"]);
+    // A closet heading stays under Tag, where an import looks for it.
+    const band = rows.slice(1).find((row) => row.filter(Boolean).length === 1);
+    if (band) expect(band[1]).not.toBe("");
+  });
+});
+
+describe("Excel in each table's print order", { timeout: 60000 }, () => {
+  it("writes the Cable Schedule's printed columns first, in order, then the rest; Plot's order without a view", () => {
+    const plain = parseDelimited(serializeSetScheduleTsv(sample(), "cable"))[0]!;
+    expect(plain.slice(0, 3)).toEqual(["Cable Tag", "Cable", "Cable Type"]);
+    const doc = view(sample(), "cable", { printColumns: ["tag", "length", "from"], order: ["tag", "length"], sort: { col: "length", dir: "asc" } });
+    const head = parseDelimited(serializeSetScheduleTsv(doc, "cable"))[0]!;
+    expect(head.slice(0, 3)).toEqual(["Cable Tag", "Length", "From"]);
+    expect([...head].sort()).toEqual([...plain].sort());
   });
 });

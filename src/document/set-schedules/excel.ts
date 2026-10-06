@@ -2,6 +2,7 @@ import { toTsv } from "../delimited.ts";
 import { writeXlsxBook, writeXlsxSheet, type XlsxTab } from "../xlsx.ts";
 import { SET_SCHEDULE_INFO, SET_SCHEDULE_KINDS, setScheduleOf, type SetScheduleKind } from "./index.ts";
 import { tableRows, type SetScheduleHost, type SetTable } from "./table.ts";
+import { applyTableView, excelViewOf, type TableViews } from "../schedule-placement.ts";
 
 /**
  * Excel for the schedules Plot reads off the model. The file is what the
@@ -17,8 +18,18 @@ export function setScheduleRows(table: SetTable): string[][] {
   return tableRows(table);
 }
 
+/**
+ * The table as Excel takes it: the job's print order, every column kept, the
+ * ones that do not print on the right (excelViewOf, ruling 2026-10-06).
+ */
+export function excelTableOf(host: SetScheduleHost, kind: SetScheduleKind): SetTable {
+  const table = setScheduleOf(host, kind);
+  const view = (host as { readonly tableViews?: TableViews }).tableViews?.[kind];
+  return applyTableView(table, excelViewOf(table.columns.map((column) => column.key), view));
+}
+
 export function serializeSetScheduleTsv(host: SetScheduleHost, kind: SetScheduleKind): string {
-  return toTsv(setScheduleRows(setScheduleOf(host, kind)));
+  return toTsv(setScheduleRows(excelTableOf(host, kind)));
 }
 
 /** Excel's tab names are 31 characters at most: the long titles get a short one. */
@@ -36,7 +47,7 @@ const TAB_NAMES: { readonly [Kind in SetScheduleKind]: string } = {
 };
 
 export function setScheduleTab(host: SetScheduleHost, kind: SetScheduleKind): XlsxTab {
-  return { sheetName: TAB_NAMES[kind], rows: setScheduleRows(setScheduleOf(host, kind)) };
+  return { sheetName: TAB_NAMES[kind], rows: setScheduleRows(excelTableOf(host, kind)) };
 }
 
 export function serializeSetScheduleXlsx(host: SetScheduleHost, kind: SetScheduleKind): Uint8Array {
