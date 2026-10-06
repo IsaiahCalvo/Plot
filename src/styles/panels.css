@@ -2029,6 +2029,13 @@ button.sc-sync:hover > span {
   color: var(--warn);
 }
 
+/* Drafts Issue leaves out (slice 19): a fact, not a problem, so plain ink. */
+.print-warn.is-info,
+.print-warn.is-info .p-group {
+  background: var(--fill);
+  color: var(--ink-body);
+}
+
 /* The one line that says why the Device rows list matters, above its items. */
 .print-warn .print-warn-lead {
   margin: 0;

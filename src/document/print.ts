@@ -9,7 +9,7 @@ import {
   drawingSizeLabel,
   formatSheetInSet,
   viewportBoxInches,
-  authoredSheets,
+  setSheets,
   type Sheet,
 } from "./sheet.ts";
 import { isLayerHidden } from "./layers.ts";
@@ -111,7 +111,8 @@ export class IssueError extends Error {
 const COL_WEIGHTS = [1.15, 1.7, 0.95, 1.05, 0.9, 1.15, 0.7, 1.15, 1.15, 1.15, 1.25];
 
 export function issuedSheets(document: PrintDocument): Sheet[] {
-  return authoredSheets(document);
+  // A draft (Sheet.inSet false) stays in the job but never goes out.
+  return setSheets(document);
 }
 
 export function parsePrintScope(input: PrintScope | undefined, total: number): PrintScope {

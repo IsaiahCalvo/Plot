@@ -36,6 +36,7 @@ function listNotes(document: PlotDocument, args: Args) {
         text: note.text,
         ...(refs ? { prints: refs.text } : {}),
         ...(refs && refs.bad.length > 0 ? { findsNoSheet: refs.bad } : {}),
+        ...(refs && refs.drafts.length > 0 ? { pointsAtDraft: refs.drafts } : {}),
         markers: markers.filter((m) => m.noteId === note.id).map((m) => [m.xIn, m.yIn]),
       };
     }),

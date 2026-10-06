@@ -1,5 +1,6 @@
 import type { PlotDocument, PatchingTableStyle, PrintScope } from "../document/model.ts";
 import { issuedSheets, setPaper } from "../document/print.ts";
+import { authoredSheets, drawingNumber, isInSet } from "../document/sheet.ts";
 import { titleBlockOverflows, titleBlockUnprintable, type TitleOverflow, type TitleUnprintable } from "../document/title-block-fit.ts";
 import { createSlot } from "../shell/store.ts";
 import { initialFocusOf } from "../shell/modal-trap.ts";
@@ -68,6 +69,8 @@ export type PrintPrompt = Partial<RecordFields> & {
   readonly panels?: readonly PanelFinding[];
   /** Typical families whose numbers skip (N1, N14): Renumber Typicals closes them up (ruling 2026-10-03). */
   readonly typicalGaps?: readonly TypicalGap[];
+  /** Drafts he took out of the set (Sheet.inSet false): Issue leaves them out, and says so. */
+  readonly drafts?: readonly { readonly sheetId: string; readonly number: string; readonly title: string }[];
 };
 
 export function printPromptFrom(document: PlotDocument): PrintPrompt {
@@ -97,7 +100,22 @@ export function printPromptFrom(document: PlotDocument): PrintPrompt {
     ...recordDefaults(document),
     panels: panelJob(document).findings,
     typicalGaps: typicalGaps(document.typicals),
+    drafts: authoredSheets(document)
+      .filter((sheet) => !isInSet(sheet))
+      .map((sheet) => ({ sheetId: sheet.id, number: drawingNumber(sheet.id), title: sheet.titleBlock.drawingTitle || sheet.name })),
   };
+}
+
+/** The drafts Issue leaves out, so a Sheet never goes missing from the PDF unseen. */
+export function draftsHtml(prompt: Pick<PrintPrompt, "drafts">): string {
+  const list = prompt.drafts ?? [];
+  if (list.length === 0) return "";
+  const rows = list
+    .map((item) => `<li><span>${escapeAttr(item.number)} ${escapeAttr(item.title)}</span> <button type="button" class="p-link" data-print-sheet="${escapeAttr(item.sheetId)}">Show me</button></li>`)
+    .join("");
+  const head = list.length === 1 ? "1 draft stays out of the PDF" : `${list.length} drafts stay out of the PDF`;
+  return `<div class="print-warn is-info" data-print-drafts><p class="p-group">${head}</p><ul>${rows}</ul>
+    <p class="print-warn-lead">To print one, turn on In the set on its page card.</p></div>`;
 }
 
 function overflowHtml(prompt: PrintPrompt): string {
@@ -316,6 +334,7 @@ export function renderPrintDialogHtml(prompt: PrintPrompt, busy = false): string
               </span>
             </div>
           </div>
+          ${draftsHtml(prompt)}
           ${setHtml(prompt)}
           ${prompt.revNumber !== undefined ? recordHtml(prompt as RecordFields, disabled) : ""}
           ${overflowHtml(prompt)}

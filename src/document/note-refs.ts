@@ -1,7 +1,7 @@
 import { typicalSheetOf } from "./detail-sheets.ts";
 import type { Device } from "./device.ts";
 import { frontSheetOf } from "./front-sheets.ts";
-import { allSheets, drawingNumber, type Sheet } from "./sheet.ts";
+import { allSheets, drawingNumber, isInSet, type Sheet } from "./sheet.ts";
 import { typicalCode, type Typical } from "./typicals.ts";
 
 /**
@@ -18,6 +18,11 @@ import { typicalCode, type Typical } from "./typicals.ts";
  *
  * A reference to nothing prints plain words ("the riser") and is listed by
  * `noteRefProblems`, so the Notes pane, the CLI and Issue can say so.
+ *
+ * A draft (Sheet.inSet false, slice 19) never goes out, so a reference finds
+ * a page of the set first. One that only finds a draft prints plain words too
+ * and is listed with the draft's number, so "See C02" never names a page the
+ * PDF leaves out.
  */
 
 export type NoteRefHost = {
@@ -37,7 +42,11 @@ export function hasNoteRefs(text: string): boolean {
   return TOKEN.test(text);
 }
 
-const bySetOrder = (host: NoteRefHost, test: (sheet: Sheet) => boolean): Sheet | undefined => allSheets(host).find(test);
+/** The first page of the set that matches, else the first draft (so the warning can name it). */
+const bySetOrder = (host: NoteRefHost, test: (sheet: Sheet) => boolean): Sheet | undefined => {
+  const sheets = allSheets(host).filter(test);
+  return sheets.find(isInSet) ?? sheets[0];
+};
 
 /** The Sheet one `{sheet:...}` names, or undefined. */
 function sheetFor(host: NoteRefHost, what: string): Sheet | undefined {
@@ -51,7 +60,7 @@ function sheetFor(host: NoteRefHost, what: string): Sheet | undefined {
     const code = typical[1]!.trim().toUpperCase();
     const found = host.typicals.find((item) => typicalCode(item).toUpperCase() === code);
     const id = found ? typicalSheetOf({ typicals: host.typicals, devices: host.devices, sections: host.sections as never }, found.id) : null;
-    return id ? allSheets(host).find((sheet) => sheet.id === id) : undefined;
+    return id ? bySetOrder(host, (sheet) => sheet.id === id) : undefined;
   }
   const wall = /^wall:(.+)$/i.exec(key);
   if (wall) {
@@ -77,30 +86,42 @@ function plainWords(what: string): string {
   return "the drawing";
 }
 
-/** One reference as it prints, and whether it found its page. */
-export function resolveRef(host: NoteRefHost, kind: "sheet" | "sheets", what: string): { text: string; ok: boolean } {
+/** One reference as it prints, and whether it found its page; `draft` names the draft it found instead. */
+export function resolveRef(host: NoteRefHost, kind: "sheet" | "sheets", what: string): { text: string; ok: boolean; draft?: string } {
   if (kind === "sheets") {
     const letter = what.trim().toUpperCase();
-    const sheets = host.sections.find((section) => section.letter.toUpperCase() === letter)?.sheets ?? [];
-    if (sheets.length === 0) return { text: `the ${letter} Sheets`, ok: false };
+    const all = host.sections.find((section) => section.letter.toUpperCase() === letter)?.sheets ?? [];
+    const sheets = all.filter(isInSet);
+    if (sheets.length === 0) return { text: `the ${letter} Sheets`, ok: false, ...(all.length > 0 ? { draft: drawingNumber(all[0]!.id) } : {}) };
     const first = drawingNumber(sheets[0]!.id);
     const last = drawingNumber(sheets[sheets.length - 1]!.id);
     return { text: first === last ? first : `${first} through ${last}`, ok: true };
   }
   const sheet = sheetFor(host, what);
+  if (sheet && !isInSet(sheet)) return { text: plainWords(what), ok: false, draft: drawingNumber(sheet.id) };
   return sheet ? { text: drawingNumber(sheet.id), ok: true } : { text: plainWords(what), ok: false };
 }
 
-/** A note's words as they print, and the references in it that found nothing. */
-export function resolveNoteText(host: NoteRefHost, text: string): { text: string; bad: string[] } {
+/**
+ * A note's words as they print, the references in it that found nothing, and
+ * the ones that found only a draft (`drafts`, token and the draft's number).
+ */
+export function resolveNoteText(host: NoteRefHost, text: string): { text: string; bad: string[]; drafts: { token: string; sheet: string }[] } {
   const bad: string[] = [];
+  const drafts: { token: string; sheet: string }[] = [];
   const out = text.replace(TOKEN, (token, kind: string, what: string) => {
     const hit = resolveRef(host, kind === "sheets" ? "sheets" : "sheet", what);
+    if (hit.draft) drafts.push({ token, sheet: hit.draft });
     // "See the riser" reads right before a job has one (general note 3 on a new plan): only a named item that is missing is a problem.
-    if (!hit.ok && !(kind === "sheet" && NAMED_PAGES.has(what.trim().toLowerCase()))) bad.push(token);
+    else if (!hit.ok && !(kind === "sheet" && NAMED_PAGES.has(what.trim().toLowerCase()))) bad.push(token);
     return hit.text;
   });
-  return { text: out, bad };
+  return { text: out, bad, drafts };
+}
+
+/** What a reference to a draft says, by writing-rules.md. */
+export function draftRefWords(token: string, sheet: string): string {
+  return `${token} points at ${sheet}, a draft that is not in the set. It prints plain words until you put ${sheet} in the set.`;
 }
 
 /** A note's words as they print. */
@@ -108,16 +129,24 @@ export function noteText(host: NoteRefHost, text: string): string {
   return hasNoteRefs(text) ? resolveNoteText(host, text).text : text;
 }
 
-export type NoteRefProblem = { readonly sheetId: string; readonly noteId: string; readonly number: number; readonly token: string };
+export type NoteRefProblem = { readonly sheetId: string; readonly noteId: string; readonly number: number; readonly token: string; readonly draft?: string };
 
 /** Every reference in every note of the set that finds no page. */
 export function noteRefProblems(host: NoteRefHost): NoteRefProblem[] {
   return allSheets(host).flatMap((sheet) =>
-    (sheet.notes?.notes ?? []).flatMap((note) => (hasNoteRefs(note.text) ? resolveNoteText(host, note.text).bad.map((token) => ({ sheetId: sheet.id, noteId: note.id, number: note.number, token })) : [])),
+    (sheet.notes?.notes ?? []).flatMap((note) => {
+      if (!hasNoteRefs(note.text)) return [];
+      const refs = resolveNoteText(host, note.text);
+      return [
+        ...refs.bad.map((token) => ({ sheetId: sheet.id, noteId: note.id, number: note.number, token })),
+        ...refs.drafts.map((item) => ({ sheetId: sheet.id, noteId: note.id, number: note.number, token: item.token, draft: item.sheet })),
+      ];
+    }),
   );
 }
 
 /** What a problem says, by writing-rules.md. */
 export function noteRefProblemWords(problem: NoteRefProblem): string {
+  if (problem.draft) return `Note ${problem.number} on ${drawingNumber(problem.sheetId)} points at ${problem.draft}, a draft that is not in the set. It prints plain words instead.`;
   return `Note ${problem.number} on ${drawingNumber(problem.sheetId)} points at ${problem.token}, and the set has no such Sheet. It prints plain words instead.`;
 }

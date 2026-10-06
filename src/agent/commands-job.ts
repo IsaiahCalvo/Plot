@@ -157,6 +157,17 @@ export const JOB_COMMANDS: Command[] = [
     run: (ctx, args) => write(ctx, args, (doc) => [{ type: "setSheetOwnSite", sheetId: findSheetRef(doc, arg(args, 1, "the Sheet")).id, own: !bool(args, "off") }]),
   },
   {
+    name: "sheet set",
+    usage: "plot sheet set <job> <sheet> --in-set on|off",
+    summary: "Put a Sheet in the issued set or take it out. Off keeps it in the job as a draft: it has no Drawing List row, no Sheet N of M place, and Issue leaves it out of the PDF.",
+    run: (ctx, args) =>
+      write(ctx, args, (doc) => {
+        const value = need(args, "in-set", "on or off").trim().toLowerCase();
+        if (!["on", "off", "true", "false", "yes", "no"].includes(value)) throw new ArgsError(`--in-set takes on or off, not "${value}".`);
+        return [{ type: "setSheetInSet", sheetId: findSheetRef(doc, arg(args, 1, "the Sheet")).id, inSet: ["on", "true", "yes"].includes(value) }];
+      }),
+  },
+  {
     name: "sheet north",
     usage: "plot sheet north <job> <sheet> [--deg 30] [--off | --on]",
     summary: "Turn a floor plan's north arrow to point where north is on the plan (degrees clockwise from straight up), or hide it (--off) or show it (--on).",
