@@ -198,10 +198,14 @@
   --slide: 3px;
   --tooltip-delay: 700ms;
   --ease: ease-in-out;
+  /* A strip that grows out of a card's edge (search, mode strip). */
+  --dur-grow: 160ms;
+  --ease-grow: cubic-bezier(0.2, 0, 0, 1);
 }
 
 @media (prefers-reduced-motion: reduce) {
   :root {
+    --dur-grow: 0ms;
     --dur-fast: 0ms;
     --dur-fade: 0ms;
     --dur-slow: 0ms;

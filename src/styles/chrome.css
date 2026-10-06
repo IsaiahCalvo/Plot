@@ -969,9 +969,89 @@ button:disabled,
   clip-path: inset(-12px -12px 1px -12px);
 }
 
+/* The line between the search row and the tools, inside the joined shape. */
+.command-line::after {
+  content: "";
+  position: absolute;
+  left: 5px;
+  right: 5px;
+  bottom: 0;
+  height: 1px;
+  background: var(--hairline-strong);
+  pointer-events: none;
+}
+
+.is-phone .command-line::after {
+  display: none;
+}
+
+/* Nothing floats over an empty strip: the hint is the placeholder. */
+.cl-list:empty {
+  display: none;
+}
+
 .dock-search-host > .dock {
   border-top-left-radius: 0;
   border-top-right-radius: 0;
+}
+
+/* It grows up out of the dock's top edge and shrinks back into it. The dock
+   does not move; only its top corners round off as the row goes. */
+.dock-search-host.is-opening > .command-line {
+  animation: strip-grow-up var(--dur-grow) var(--ease-grow);
+}
+
+.dock-search-host.is-closing > .command-line {
+  animation: strip-grow-up var(--dur-grow) var(--ease-grow) reverse forwards;
+}
+
+.dock-search-host.is-opening > .command-line > :not(.cl-list),
+.dock-search-host.is-closing > .command-line > * {
+  animation: strip-rise var(--dur-grow) var(--ease-grow);
+}
+
+.dock-search-host.is-closing > .command-line > * {
+  animation-direction: reverse;
+  animation-fill-mode: forwards;
+}
+
+.dock-search-host.is-opening > .dock {
+  animation: dock-top-square var(--dur-grow) var(--ease-grow);
+}
+
+.dock-search-host.is-closing > .dock {
+  animation: dock-top-square var(--dur-grow) var(--ease-grow) reverse forwards;
+}
+
+@keyframes strip-grow-up {
+  from {
+    clip-path: inset(100% -24px 0 -24px);
+  }
+  to {
+    clip-path: inset(0 -24px 0 -24px);
+  }
+}
+
+@keyframes strip-rise {
+  from {
+    opacity: 0;
+    transform: translateY(var(--sp-1));
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes dock-top-square {
+  from {
+    border-top-left-radius: var(--r-dock);
+    border-top-right-radius: var(--r-dock);
+  }
+  to {
+    border-top-left-radius: 0;
+    border-top-right-radius: 0;
+  }
 }
 
 .dock-slot > .edit-crumbs ~ .dock-search-host > .dock {
