@@ -255,11 +255,11 @@ describe("the bottom-right strip", () => {
 });
 
 describe("over the canvas", () => {
-  it("hides the readout's mode on the Sheet, and never shows the pointer's position", () => {
+  it("shows no mode word over the canvas (the strip says it), and never shows the pointer's position", () => {
     // Isaiah, 2026-10-02: "I don't need to see where my mouse is at all times."
     statusFacts.set({ scaleLabel: "None", snapOn: true, paperSize: null, sheetInSet: null, warning: null });
     const html = renderCanvasReadoutHtml();
-    expect(html).toMatch(/data-status-mode hidden/);
+    expect(html).not.toContain("data-status-mode");
     expect(html).not.toContain("data-status-cursor");
   });
 

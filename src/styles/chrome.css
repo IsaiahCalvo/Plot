@@ -933,26 +933,159 @@ button:disabled,
 
 /* --- command line (Ctrl+K and type-anywhere) ------------------------------ */
 
-.command-line {
+/* Isaiah (2026-10-06): search does not swap the dock out. It is one row as
+   wide as the dock, joined to its top edge (same white, same outline, no gap),
+   and the matches float above it. */
+.dock-search-host {
+  position: relative;
   display: flex;
   flex-direction: column;
+}
+
+.command-line {
+  position: absolute;
+  left: 0;
+  right: 0;
+  /* One px over the dock's top edge hides its outline at the seam. */
+  bottom: calc(100% - 1px);
+  z-index: 1;
+  display: flex;
+  align-items: center;
   gap: var(--sp-15);
-  width: 578px;
-  max-width: 100%;
+  padding: 5px;
+  border-radius: var(--r-dock) var(--r-dock) 0 0;
+}
+
+/* The strip's white, with the dock's own outline and shadow cut off at the
+   seam. A layer of its own, so the cut does not clip the matches above. */
+.command-line::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  background: var(--chrome);
+  box-shadow: var(--shadow-float);
+  clip-path: inset(-12px -12px 1px -12px);
+}
+
+/* The line between the search row and the tools, inside the joined shape. */
+.command-line::after {
+  content: "";
+  position: absolute;
+  left: 5px;
+  right: 5px;
+  bottom: 0;
+  height: 1px;
+  background: var(--hairline-strong);
+  pointer-events: none;
+}
+
+.is-phone .command-line::after {
+  display: none;
+}
+
+/* Nothing floats over an empty strip: the hint is the placeholder. */
+.cl-list:empty {
+  display: none;
+}
+
+.dock-search-host > .dock {
+  border-top-left-radius: 0;
+  border-top-right-radius: 0;
+}
+
+/* It grows up out of the dock's top edge and shrinks back into it. The dock
+   does not move; only its top corners round off as the row goes. */
+.dock-search-host.is-opening > .command-line {
+  animation: strip-grow-up var(--dur-grow) var(--ease-grow);
+}
+
+.dock-search-host.is-closing > .command-line {
+  animation: strip-grow-up var(--dur-grow) var(--ease-grow) reverse forwards;
+}
+
+.dock-search-host.is-opening > .command-line > :not(.cl-list),
+.dock-search-host.is-closing > .command-line > * {
+  animation: strip-rise var(--dur-grow) var(--ease-grow);
+}
+
+.dock-search-host.is-closing > .command-line > * {
+  animation-direction: reverse;
+  animation-fill-mode: forwards;
+}
+
+.dock-search-host.is-opening > .dock {
+  animation: dock-top-square var(--dur-grow) var(--ease-grow);
+}
+
+.dock-search-host.is-closing > .dock {
+  animation: dock-top-square var(--dur-grow) var(--ease-grow) reverse forwards;
+}
+
+@keyframes strip-grow-up {
+  from {
+    clip-path: inset(100% -24px 0 -24px);
+  }
+  to {
+    clip-path: inset(0 -24px 0 -24px);
+  }
+}
+
+@keyframes strip-rise {
+  from {
+    opacity: 0;
+    transform: translateY(var(--sp-1));
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes dock-top-square {
+  from {
+    border-top-left-radius: var(--r-dock);
+    border-top-right-radius: var(--r-dock);
+  }
+  to {
+    border-top-left-radius: 0;
+    border-top-right-radius: 0;
+  }
+}
+
+.cl-tabs {
+  display: flex;
+  flex: 0 0 auto;
+  gap: var(--sp-05);
+}
+
+/* The matches: a card above the strip that grows upward as rows come. */
+.cl-list {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: calc(100% + var(--sp-15));
+  display: flex;
+  flex-direction: column;
   padding: 5px;
   border-radius: var(--r-dock);
   background: var(--chrome);
   box-shadow: var(--shadow-float);
 }
 
-.cl-tabs {
-  display: flex;
-  gap: var(--sp-1);
+/* Phone: no dock, so the strip stands alone over the bottom bar. */
+.is-phone .command-line {
+  position: relative;
+  left: auto;
+  right: auto;
+  bottom: auto;
+  width: calc(100vw - var(--sp-4));
+  border-radius: var(--r-dock);
 }
 
-.cl-list {
-  display: flex;
-  flex-direction: column;
+.is-phone .command-line::before {
+  clip-path: none;
 }
 
 .cl-row {
@@ -1020,28 +1153,6 @@ button:disabled,
   margin: 0;
   padding: var(--sp-15) var(--sp-2);
   color: var(--ink-muted);
-}
-
-.cl-rule {
-  height: 1px;
-  background: var(--hairline);
-}
-
-.cl-input-row {
-  display: flex;
-  align-items: center;
-  gap: var(--sp-15);
-}
-
-.cl-search {
-  display: grid;
-  place-items: center;
-  flex: 0 0 auto;
-  width: var(--h-control);
-  height: var(--h-control);
-  border-radius: var(--r-control);
-  background: var(--accent-wash);
-  color: var(--accent);
 }
 
 #app .cl-input {
@@ -1554,12 +1665,6 @@ label.dock-btn {
 
 .canvas-readout > span[hidden] {
   display: none;
-}
-
-.canvas-readout .readout-mode {
-  background: var(--accent-wash);
-  color: var(--accent);
-  font-weight: var(--weight-medium);
 }
 
 /* --- landing: no Project open. Rayon's home in Plot's words -------------- */

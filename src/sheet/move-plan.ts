@@ -6,7 +6,8 @@ import { PX_PER_IN } from "./camera.ts";
 import { editDesk } from "./edit-command.ts";
 import { editHost } from "./edit-spec.ts";
 import type { DeskFocus } from "./title-block.ts";
-import { keyText } from "../shell/keymap.ts";
+import { icon } from "../shell/icons.ts";
+import { modeStripHtml } from "./edit-mode.ts";
 
 /**
  * Move plan (critique 4, finding 1; owner's demo comment). A drag on the plan
@@ -69,7 +70,7 @@ export function togglePlanLock(): void {
   );
   // The bar is painted before the desk takes the new Sheet; say the new lock once it has.
   requestAnimationFrame(() => {
-    const bar = document.querySelector(".edit-crumbs.is-move-plan");
+    const bar = document.querySelector(".mode-strip.is-move-plan");
     if (bar && active) bar.outerHTML = movePlanBarHtml();
   });
 }
@@ -167,7 +168,7 @@ function commit(dxIn: number, dyIn: number): void {
 function onDown(event: PointerEvent): void {
   if (!active) return;
   const target = event.target instanceof Element ? event.target : null;
-  if (!target?.closest("[data-viewport]") || target.closest(".edit-crumbs, .viewport-tools, .sheet-tools, .calibrate-form")) return;
+  if (!target?.closest("[data-viewport]") || target.closest(".mode-strip, .viewport-tools, .sheet-tools, .calibrate-form")) return;
   if (drag) {
     // A second finger: this is a pinch, not a move. Put the plan back.
     clearPreview();
@@ -264,13 +265,14 @@ if (typeof window !== "undefined") {
   }
 }
 
-/** The edit strip while Move plan is on (src/sheet/edit-mode.ts); the lock rule is the name's tooltip. */
+/**
+ * The mode strip while Move plan is on (src/sheet/edit-mode.ts): the lock
+ * rule is its line, and Lock plan sits just before Done.
+ */
 export function movePlanBarHtml(): string {
   const locked = isPlanLocked();
-  const note = locked ? "Plan locked: only your work moves" : "Everything unlocked moves together";
-  return `<div class="edit-crumbs is-move-plan" data-edit-crumbs="viewport" role="status">
-      <span class="edit-crumbs-name" data-tip="${note}" aria-description="${note}">Moving plan</span>
-      <button type="button" class="edit-crumbs-toggle" data-plan-lock aria-pressed="${locked}">${locked ? "Unlock plan" : "Lock plan"}</button>
-      <button type="button" class="edit-crumbs-done" data-move-plan-done data-tip="Done" data-tip-key="${keyText("stop")}">Done</button>
-    </div>`;
+  const line = locked ? "Drag to move your work. The plan stays put." : "Drag to move the plan and your unlocked work.";
+  const lock = locked ? "Unlock plan" : "Lock plan";
+  const tools = `<button type="button" class="mode-tool" data-plan-lock aria-pressed="${locked}" data-tip="${lock}">${icon(locked ? "lock" : "unlock", 14)}<span>${lock}</span></button>`;
+  return modeStripHtml({ focus: "viewport", word: "Move plan", line, doneAttr: "data-move-plan-done", kind: "is-move-plan", tools });
 }

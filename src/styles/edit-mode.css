@@ -1,80 +1,238 @@
-/* Edit mode (src/sheet/edit-mode.ts). Rayon floats a blue 518 x 36 "Editing"
-   bar over its dock (docs/research/rayon-live-study.md); Isaiah found that loud
-   and bulky (2026-10-06). Plot's is a slim tab that grows off the dock's top
-   edge: same white, same outline, no gap, the mode name in a small blue pill,
-   then Done. The rest of the rule lives in the name's tooltip. No frame round
-   the whole desk: only the thing being edited turns blue, the Viewport's own
-   border (desk.css .viewport-edge) or a border round the title strip. */
+/* Edit mode (src/sheet/edit-mode.ts). Rayon floats a blue "Editing" bar over
+   its dock (docs/research/rayon-live-study.md). Isaiah asked (2026-10-06) for a
+   strip that drops down out of the Sheet tab card instead, joined to it the
+   way search joins the dock: the mode's name in a blue pill, a short line on
+   what it means, and a blue Done. No frame round the whole desk: only the
+   thing being edited turns blue, the Viewport's own border (desk.css
+   .viewport-edge) or a border round the title strip. */
 
 :root {
-  /* The strip's height, for cards that sit over the dock (panels.css). */
-  --h-edit-crumbs: 26px;
+  /* Nothing sits above the dock now, so cards over it need no extra lift (panels.css). */
+  --h-edit-crumbs: 0px;
 }
 
-.edit-crumbs {
+/* The tab card and the strip share one width: the wider of the two. */
+.sheet-tabs {
+  display: grid;
+}
+
+.sheet-tabs:has(> .mode-strip:not(.is-ghost)) > .sheet-tab-rail {
+  width: auto;
+  border-bottom-left-radius: 0;
+  border-bottom-right-radius: 0;
+}
+
+.mode-strip {
   position: relative;
-  z-index: 1;
+  isolation: isolate;
   display: flex;
   align-items: center;
-  gap: 4px;
-  width: max-content;
-  max-width: 100%;
-  height: 27px;
-  /* One px over the dock's top edge hides its outline at the seam. */
-  margin-bottom: -1px;
-  padding: 3px 3px 4px 4px;
-  border-radius: 9px 9px 0 0;
-  background: var(--chrome);
-  /* The dock's own outline and shadow, cut off at the seam. */
-  box-shadow: var(--shadow-float);
-  clip-path: inset(-12px -12px 1px -12px);
-  color: var(--ink);
-  font: 500 12px / 16px var(--font-ui);
+  gap: var(--sp-2);
+  min-width: 0;
+  /* One px up over the card's foot hides its outline at the seam. */
+  margin-top: -1px;
+  padding: 3px 3px 3px 3px;
+  border-radius: 0 0 var(--r-card) var(--r-card);
+  color: var(--ink-body);
+  font: var(--weight-regular) var(--text-sm) / var(--lh-sm) var(--font-ui);
   white-space: nowrap;
 }
 
-/* The mode name: a small blue pill, the one bit of color on the strip. */
-.edit-crumbs-name {
-  flex: 0 1 auto;
-  min-width: 0;
-  overflow: hidden;
-  padding: 2px 8px;
-  border-radius: 6px;
-  background: var(--accent-soft);
-  color: var(--accent-hover);
-  text-overflow: ellipsis;
-  cursor: default;
+/* The card's white, with its outline and shadow cut off at the seam. */
+.mode-strip::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  background: var(--chrome);
+  box-shadow: var(--shadow-float);
+  clip-path: inset(1px -12px -12px -12px);
 }
 
-.edit-crumbs-done,
-.edit-crumbs-toggle {
+/* The line between the tabs and the strip, inside the joined shape. */
+.mode-strip::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 3px;
+  right: 3px;
+  height: 1px;
+  background: var(--hairline-strong);
+  pointer-events: none;
+}
+
+.mode-pill {
+  display: inline-flex;
   flex: 0 0 auto;
-  height: 20px;
-  padding: 0 8px;
+  align-items: center;
+  height: 24px;
+  padding: 0 var(--sp-2);
+  border-radius: var(--r-control);
+  background: var(--accent);
+  color: var(--ink-inverse);
+  font-weight: var(--weight-strong);
+}
+
+.mode-line {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+#app .mode-done,
+#app .mode-tool {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: var(--sp-1);
+  height: 24px;
+  margin: 0;
+  padding: 0 var(--sp-2);
   border: 0;
-  border-radius: 6px;
-  background: transparent;
-  color: var(--ink);
-  font: 500 12px / 16px var(--font-ui);
+  border-radius: var(--r-control);
+  font: inherit;
   cursor: pointer;
 }
 
-.edit-crumbs-done:hover,
-.edit-crumbs-toggle:hover,
-.edit-crumbs-toggle[aria-pressed="true"] {
+#app .mode-done {
+  padding: 0 var(--sp-3);
+  background: var(--accent);
+  color: var(--ink-inverse);
+  font-weight: var(--weight-strong);
+}
+
+#app .mode-done:hover {
+  background: var(--accent-hover);
+}
+
+#app .mode-tool {
+  background: transparent;
+  color: var(--ink-body);
+}
+
+#app .mode-tool:hover {
   background: var(--fill);
 }
 
-.edit-crumbs-done:focus-visible,
-.edit-crumbs-toggle:focus-visible {
+#app .mode-tool[aria-pressed="true"] {
+  background: var(--accent-wash);
+  color: var(--accent);
+}
+
+#app .mode-done:focus-visible,
+#app .mode-tool:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 1px;
 }
 
-/* Move plan (src/sheet/move-plan.ts): Lock plan sits in the strip, so the PDF
-   can be held still without leaving the move. */
-.edit-crumbs-toggle {
-  color: var(--ink-muted);
+/* It drops down out of the tab card and folds back up into it, as search
+   grows up out of the dock (chrome.css). The card does not move; only its
+   bottom corners square off as the strip comes. mode-strip-motion.ts sets
+   the classes, and only when the mode starts or ends. */
+.mode-strip.is-opening {
+  animation: strip-grow-down var(--dur-grow) var(--ease-grow);
+}
+
+.mode-strip.is-closing {
+  animation: strip-grow-down var(--dur-grow) var(--ease-grow) reverse forwards;
+}
+
+.mode-strip.is-opening > *,
+.mode-strip.is-closing > * {
+  animation: strip-drop var(--dur-grow) var(--ease-grow);
+}
+
+.mode-strip.is-closing > * {
+  animation-direction: reverse;
+  animation-fill-mode: forwards;
+}
+
+.sheet-tabs:has(> .mode-strip.is-opening) > .sheet-tab-rail {
+  animation: rail-foot-square var(--dur-grow) var(--ease-grow);
+}
+
+.sheet-tabs:has(> .mode-strip.is-closing) > .sheet-tab-rail {
+  animation: rail-foot-square var(--dur-grow) var(--ease-grow) reverse forwards;
+}
+
+/* The copy left behind on the way out takes no room, so the card is free. */
+.mode-strip.is-ghost {
+  position: absolute;
+  top: 100%;
+  left: 0;
+  pointer-events: none;
+}
+
+@keyframes strip-grow-down {
+  from {
+    clip-path: inset(0 -24px 100% -24px);
+  }
+  to {
+    clip-path: inset(0 -24px 0 -24px);
+  }
+}
+
+@keyframes strip-drop {
+  from {
+    opacity: 0;
+    transform: translateY(calc(var(--sp-1) * -1));
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes rail-foot-square {
+  from {
+    border-bottom-left-radius: var(--r-card);
+    border-bottom-right-radius: var(--r-card);
+  }
+  to {
+    border-bottom-left-radius: 0;
+    border-bottom-right-radius: 0;
+  }
+}
+
+/* A toast drops below the strip, not onto it: tab card 30, strip 30. */
+.region-canvas-top:has(.mode-strip) .toast-stack {
+  top: calc(var(--sp-2) + 60px + var(--sp-15));
+}
+
+.is-phone .region-canvas-top:has(.mode-strip) .toast-stack {
+  top: calc(var(--sp-2) + 40px + var(--sp-2) + 60px);
+}
+
+/* Phone: the tab card is the chip at the top left, so the strip stands alone
+   under it, the screen's width, and its line may wrap. */
+.is-phone .sheet-tabs:has(> .mode-strip) {
+  display: grid;
+  top: calc(var(--sp-2) + 40px + var(--sp-2));
+  right: var(--sp-2);
+  max-width: none;
+}
+
+.is-phone .sheet-tabs > .sheet-tab-rail {
+  display: none;
+}
+
+.is-phone .mode-strip {
+  margin-top: 0;
+  border-radius: var(--r-card);
+}
+
+.is-phone .mode-strip::before {
+  clip-path: none;
+}
+
+.is-phone .mode-strip::after {
+  display: none;
+}
+
+.is-phone .mode-line {
+  white-space: normal;
 }
 
 .is-moving-plan [data-viewport],
@@ -112,11 +270,6 @@
   fill: none;
   stroke: var(--accent);
   stroke-width: calc(2px / var(--desk-zoom, 1));
-}
-
-/* Phone: no dock, so the strip grows off the bottom bar's top edge. */
-.is-phone .region-tool-bar:has(> .dock-slot > .edit-crumbs) {
-  margin-bottom: -1px;
 }
 
 /* About Plot (src/shell/about.ts): the license credits, from the main menu. */

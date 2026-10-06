@@ -559,10 +559,34 @@ body.is-row-drag .sl-drop-hint {
   border-radius: 4px;
 }
 
+/* Fixed columns so the table fits the card (UI audit 8): the Model menu takes what is left and cuts its own words. */
 .ce-table {
   width: 100%;
+  table-layout: fixed;
   border-collapse: collapse;
   font-size: var(--text-sm);
+}
+
+.ce-table thead th:nth-child(1) {
+  width: 23%;
+}
+
+.ce-table thead th:nth-child(3) {
+  width: 56px;
+}
+
+.ce-table thead th:nth-child(4) {
+  width: 92px;
+}
+
+.ce-table thead th:nth-child(5) {
+  width: 132px;
+}
+
+.ce-table tbody th,
+.ce-table tbody td:nth-child(2) {
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .ce-table th,
@@ -585,6 +609,7 @@ body.is-row-drag .sl-drop-hint {
   background: var(--chrome);
   color: var(--ink-muted);
   font-weight: 500;
+  white-space: normal;
 }
 
 .ce-table tbody th {
@@ -611,7 +636,8 @@ body.is-row-drag .sl-drop-hint {
 }
 
 .ce-table select {
-  max-width: 180px;
+  width: 100%;
+  min-width: 0;
 }
 
 .ce-table input[type="checkbox"] {

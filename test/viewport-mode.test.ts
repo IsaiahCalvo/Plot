@@ -130,7 +130,7 @@ describe("Viewport mode and floor-plan upload", () => {
     const vp = page.locator("[data-viewport]");
     await vp.dblclick({ position: { x: 80, y: 80 } });
     await page.waitForFunction(() => document.querySelector("[data-desk='sheet']")?.getAttribute("data-focus") === "viewport");
-    expect(await page.locator("[data-status-mode]:not([hidden])").count()).toBe(1);
+    expect(await page.locator("[data-edit-crumbs='viewport']").count()).toBe(1);
     expect(await deskZoom(page)).toBeCloseTo(beforeZoom, 4);
     expect(await worldTransform(page)).toBe(beforeWorld);
 

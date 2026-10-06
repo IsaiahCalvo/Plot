@@ -80,15 +80,26 @@
   box-shadow: inset 0 0 0 2px var(--accent-soft);
 }
 
+/* Every pane wears the same header (UI audit 8): the desk's floating page card,
+   at the same spot, so side-by-side papers fit to the same box and line up. */
 .split-head {
+  position: absolute;
+  top: var(--sp-2);
+  left: var(--sp-2);
+  z-index: 2;
   display: flex;
-  flex: 0 0 auto;
   align-items: center;
-  gap: var(--sp-1);
-  height: calc(var(--h-control) + var(--sp-2));
-  padding: 0 var(--sp-1);
-  border-bottom: var(--bd-hairline);
+  gap: var(--sp-05);
+  max-width: calc(100% - var(--sp-4));
+  padding: 3px;
+  border-radius: var(--r-card);
   background: var(--chrome);
+  box-shadow: var(--shadow-float);
+}
+
+.split-head .split-pick,
+.split-head .icon-btn {
+  height: 24px;
 }
 
 .split-head button {
@@ -128,14 +139,14 @@
 }
 
 .split-head-fill {
-  flex: 1 1 auto;
+  flex: 0 0 var(--sp-1);
 }
 
 .split-head .icon-btn {
   display: inline-grid;
   place-items: center;
-  width: var(--h-control);
-  height: var(--h-control);
+  flex: 0 0 auto;
+  width: 24px;
   padding: 0;
   color: var(--ink-muted);
 }
@@ -147,8 +158,10 @@
   overflow: hidden;
 }
 
+/* A table has no paper to fit: it starts under the floating header. */
 .split-body.is-table {
   overflow: auto;
+  margin-top: calc(var(--sp-2) * 2 + 30px);
   background: var(--chrome);
 }
 

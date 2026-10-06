@@ -210,6 +210,7 @@ import {
   type LandingPlot,
 } from "./sheet/chrome-ui.ts";
 import { isPaintTool, paintForTool, withToolPaint } from "./document/tool-settings.ts";
+import type { FillStyle } from "./document/fill-style.ts";
 import type { TextBackground } from "./document/text-background.ts";
 import { loadToolSettings, onToolSettingsChange, setToolSettings, toolSettings } from "./sheet/tool-settings-client.ts";
 import { plainLoadWords } from "./shell/load-failure.ts";
@@ -4157,13 +4158,13 @@ function drawAction(commit: ShapeCommit, sheetId: string): PlotAction {
     return { type: "drawPolyline", sheetId, points: commit.points, stroke: commit.stroke };
   }
   if (commit.type === "drawPolygon") {
-    return { type: "drawPolygon", sheetId, points: commit.points, stroke: commit.stroke, ...(commit.traceAxisDeg !== undefined ? { traceAxisDeg: commit.traceAxisDeg } : {}) };
+    return { type: "drawPolygon", sheetId, points: commit.points, stroke: commit.stroke, ...(commit.traceAxisDeg !== undefined ? { traceAxisDeg: commit.traceAxisDeg } : nextFill("polygon")) };
   }
   if (commit.type === "drawRectangle") {
-    return { type: "drawRectangle", sheetId, a: commit.a, b: commit.b, stroke: commit.stroke };
+    return { type: "drawRectangle", sheetId, a: commit.a, b: commit.b, stroke: commit.stroke, ...nextFill("rectangle") };
   }
   if (commit.type === "drawCircle") {
-    return { type: "drawCircle", sheetId, construction: commit.construction, points: commit.points, stroke: commit.stroke };
+    return { type: "drawCircle", sheetId, construction: commit.construction, points: commit.points, stroke: commit.stroke, ...nextFill("circle") };
   }
   if (commit.type === "drawPen") {
     return { type: "drawPen", sheetId, points: commit.points, stroke: commit.stroke };
@@ -4172,7 +4173,7 @@ function drawAction(commit: ShapeCommit, sheetId: string): PlotAction {
     return { type: "drawFreehand", sheetId, points: commit.points, stroke: commit.stroke };
   }
   if (commit.type === "drawCloud") {
-    return { type: "drawCloud", sheetId, a: commit.a, b: commit.b, stroke: commit.stroke };
+    return { type: "drawCloud", sheetId, a: commit.a, b: commit.b, stroke: commit.stroke, ...nextFill("cloud") };
   }
   if (commit.type === "drawText") {
     const xIn = Math.min(commit.a.xIn, commit.b.xIn);
@@ -4207,6 +4208,12 @@ function drawAction(commit: ShapeCommit, sheetId: string): PlotAction {
     return { type: "drawView", sheetId, a: commit.a, b: commit.b };
   }
   return { type: "drawArc", sheetId, construction: commit.construction, points: commit.points, stroke: commit.stroke };
+}
+
+/** The Fill a new closed shape gets: the one that tool last used (fill-style.ts). None adds nothing. */
+function nextFill(tool: "polygon" | "rectangle" | "circle" | "cloud"): { fillStyle?: FillStyle } {
+  const fill = paintForTool(toolSettings(), tool).fill;
+  return fill && fill.kind !== "none" ? { fillStyle: fill } : {};
 }
 
 /** The background a new Text box or Callout gets: the one that tool last used, when not the default. */

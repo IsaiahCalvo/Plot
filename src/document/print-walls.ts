@@ -6,10 +6,11 @@ import { arcSegments } from "./print-shape-geometry.ts";
 import { regularWidthIn } from "./print-text.ts";
 import { viewportBoxInches, type Sheet } from "./sheet.ts";
 import type { SymbolMark } from "./openings.ts";
-import { WALL_FILL, WALL_HATCH_SPACING_IN, WALL_SOLID, wallLineWeightIn, wallScene, type SceneZone, type WallScene } from "./wall-scene.ts";
+import { WALL_FILL, WALL_SOLID, wallLineWeightIn, wallScene, type SceneZone, type WallScene } from "./wall-scene.ts";
 import { drawDoorTag } from "./print-door-tags.ts";
-import { hatchLines } from "./print-fill.ts";
-import type { WallFill } from "./walls.ts";
+import { paintFill } from "./fill-paint.ts";
+import { WALL_HATCH_SCALE } from "./fill-style.ts";
+import type { WallFillArea } from "./wall-geometry.ts";
 import { ARCH_AREA_PT, ARCH_LIGHT_LINE_IN, ARCH_LINE_IN, ARCH_LINE_INK, ARCH_ROOM_PT, ARCH_SOLID_EDGE_INK, ARCH_TEXT_INK } from "./print-arch-ink.ts";
 
 /**
@@ -88,19 +89,9 @@ export function printRoomTagLines(zone: Pick<SceneZone, "name" | "number" | "are
 }
 
 /** Where walls paint their Fill, as the desk does (wall-svg.ts `wallFillSvg`): gray poche, or hatch over white. */
-function paintWallFill(page: PdfPageBuilder, fill: WallFill, rings: readonly (readonly Point[])[]): void {
-  if (fill === "solid") {
-    page.fillRgb(WALL_SOLID).ringsIn(rings, "f*");
-    return;
-  }
-  if (fill === "hatch") {
-    page.fillRgb(WALL_FILL).ringsIn(rings, "f*");
-    page.save().ringsIn(rings, "W* n").lineWidthIn(ARCH_LIGHT_LINE_IN);
-    for (const [a, b] of hatchLines(rings[0] ?? [], WALL_HATCH_SPACING_IN)) {
-      page.pathIn(a, [{ kind: "L", to: b }], "S");
-    }
-    page.restore();
-  }
+function paintWallFill(page: PdfPageBuilder, area: WallFillArea, o: { dx: number; dy: number }, ink: string): void {
+  const paint = area.paint ?? (area.fill === "solid" ? { kind: "solid" as const, color: WALL_SOLID } : { kind: "hatch" as const, pattern: "ANSI31", color: ink, scale: WALL_HATCH_SCALE, angleDeg: 0 });
+  paintFill(page, paint, area.rings, o.dx, o.dy, { under: WALL_FILL, lineIn: ARCH_LIGHT_LINE_IN });
 }
 
 
@@ -122,7 +113,7 @@ export function drawWallScene(page: PdfPageBuilder, sheet: Sheet, scene: WallSce
   }
   page.raw("0 j");
   for (const area of scene.fills ?? []) {
-    paintWallFill(page, area.fill, area.rings.map((ring) => ring.map((p) => shift(p, o))));
+    paintWallFill(page, area, o, ARCH_LINE_INK);
   }
   for (const body of scene.bodies) {
     if (!body.edges) {

@@ -7,7 +7,6 @@ import { tipAttrs } from "./tooltip.ts";
 import { renderCommandStackHtml } from "./command-bar.ts";
 import { renderPlacingStackHtml } from "./place-bar.ts";
 import { renderCommandLineHtml } from "./command-line.ts";
-import { editBarHtml } from "../sheet/edit-mode.ts";
 import type { DeskFocus } from "../sheet/title-block.ts";
 import { keyText } from "./keymap.ts";
 
@@ -124,7 +123,7 @@ export function renderDockHtml(input: { tool: DeskTool; hasUnderlay: boolean }):
       <div class="dock-grp is-single">
         <div class="dock-grid is-single">
           <button type="button" class="dock-btn" data-desk-tool="select" aria-pressed="${armed === "select"}" ${tipAttrs(select.label, select.key)}>${icon("select")}</button>
-          <button type="button" class="dock-btn" data-open-command-line ${tipAttrs("Command line", keyText("command-line"))}>${icon("search")}</button>
+          <button type="button" class="dock-btn" data-open-command-line aria-pressed="${chromeState().commandLine.open}" ${tipAttrs("Search", keyText("command-line"))}>${icon("search")}</button>
         </div>
       </div>
       ${DOCK_GROUPS.map((group) => `<span class="dock-sep" aria-hidden="true"></span>${groupHtml(group, armed, input.hasUnderlay)}`).join("")}
@@ -138,16 +137,18 @@ export function renderToolBarHtml(input: {
   scaled?: boolean;
   circle?: CircleConstruction;
   arc?: ArcConstruction;
-  /** Title block or Viewport mode puts Rayon's blue "Editing" bar above the dock. */
+  /** Title block mode dims the dock (edit-mode.css); the mode strip is up top. */
   focus?: DeskFocus;
 }): string {
   const line = chromeState().commandLine;
   const command = line.open ? "" : renderCommandStackHtml({ tool: input.tool, circle: input.circle, arc: input.arc, scaled: input.scaled });
   const placing = line.open || command ? "" : renderPlacingStackHtml();
-  const body = line.open ? renderCommandLineHtml() : command || placing || renderDockHtml(input);
+  // Search opens a one-row strip on the dock's top edge; the dock stays.
+  const body = line.open
+    ? `<div class="dock-search-host">${renderCommandLineHtml()}${renderDockHtml(input)}</div>`
+    : command || placing || renderDockHtml(input);
   return `
     <div class="dock-slot" data-dock-slot data-slot-shows="${line.open ? "command-line" : command || placing ? "command" : "dock"}" data-edit-mode="${input.focus ?? "sheet"}">
-      ${editBarHtml(input.focus)}
       ${body}
     </div>
     ${proxyActionsHtml(input.hasUnderlay)}`;

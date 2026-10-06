@@ -5,24 +5,28 @@ import { STRIP_HEIGHT_IN, STRIP_INSET_Y_IN, STRIP_RIGHT_IN } from "./title-block
 import { leaveTitleBlockMode } from "./title-block-fields.ts";
 import { isMovingPlan, movePlanBarHtml } from "./move-plan.ts";
 import { keyText } from "../shell/keymap.ts";
+import { stripSlot } from "../shell/mode-paint.ts";
 
 /**
  * Rayon's edit mode, measured in docs/research/rayon-live-study.md: while he
  * edits inside a view, a blue bar reading "Editing View" with a white Done sits
- * above the dock. Isaiah found a floating blue bar loud and bulky (2026-10-06),
- * so Plot's is a slim tab that grows off the dock's top edge: the mode name in
- * a small blue pill, then Done. Rayon also frames the whole canvas in 3 px blue; Isaiah turned
- * that down ("only the viewport border turned blue"), so Plot marks the thing
- * being edited and nothing else.
+ * above the dock. Isaiah tried a floating bar, a tab on the dock and a blue bar
+ * on the dock's left end, and asked instead (2026-10-06) for a strip that
+ * drops down out of the Sheet tab card at the top, the way search grows up out
+ * of the dock: the mode's name in blue, a line on what it means, and a blue
+ * Done. Rayon also frames the whole canvas in 3 px blue; Isaiah turned that
+ * down ("only the viewport border turned blue"), so Plot marks the thing being
+ * edited and nothing else.
  *
- * Plot has two such modes, Title block and Viewport. Both get the bar. Viewport
+ * Plot has three such modes, Title block, Viewport and Move plan (Viewport
+ * mode with the plan in hand). Each gets the strip with its own name. Viewport
  * turns its own border blue. Title block dims the paper round the strip and
  * draws a blue border round it, because the strip is a thin band at the edge of
  * the Sheet and is otherwise easy to lose.
  *
  * Nothing here is inside the title strip. The strip's text is the same element
  * in both states and must not move or re-rasterize (test/title-block-pixels),
- * so the dim and its border are a sibling on the paper, and the bar is chrome.
+ * so the dim and its border are a sibling on the paper, and the strip is chrome.
  */
 
 const WORD: Readonly<Record<Exclude<DeskFocus, "sheet">, string>> = {
@@ -30,9 +34,45 @@ const WORD: Readonly<Record<Exclude<DeskFocus, "sheet">, string>> = {
   viewport: "Viewport",
 };
 
-const VIEWPORT_TIP = "Zoom here only looks. Done shows what prints.";
+/** What each mode means, in one short line after its name. */
+const LINE: Readonly<Record<Exclude<DeskFocus, "sheet">, string>> = {
+  // Critique 4, finding 2: what shows after Done is what prints. Zoom and
+  // scroll in here are a look-around that Done, Esc or a click outside undoes.
+  viewport: "Zoom here only looks. Done shows what prints.",
+  titleBlock: "Type in the title block. Done goes back to the Sheet.",
+};
 
-/** The slim strip on the dock's top edge, or "" on the Sheet. */
+export interface ModeStrip {
+  /** Which mode the strip belongs to. */
+  readonly focus: Exclude<DeskFocus, "sheet">;
+  /** The mode's name, in the blue pill. */
+  readonly word: string;
+  /** What the mode means, after the pill. */
+  readonly line: string;
+  /** Done's hook, when the mode leaves by its own door (Move plan). */
+  readonly doneAttr?: string;
+  /** An extra class on the strip. */
+  readonly kind?: string;
+  /** Controls just before Done (Move plan's lock). */
+  readonly tools?: string;
+}
+
+/**
+ * The strip that drops down out of the Sheet tab card (Isaiah, 2026-10-06:
+ * "the viewport should just come down, say something about the viewport, and
+ * have some way to get out of it"). One row, as wide as the card: the blue
+ * mode name, what it means, and a blue Done on the right.
+ */
+export function modeStripHtml(strip: ModeStrip): string {
+  const leave = `Leave ${strip.word}`;
+  return `<div class="mode-strip${strip.kind ? ` ${strip.kind}` : ""}" data-edit-crumbs="${strip.focus}" role="group" aria-label="${strip.word} mode">
+      <span class="mode-pill">${strip.word}</span>
+      <span class="mode-line">${strip.line}</span>${strip.tools ?? ""}
+      <button type="button" class="mode-done" ${strip.doneAttr ?? "data-edit-done"} aria-label="${leave}" data-tip="${leave}" data-tip-key="${keyText("stop")}">Done</button>
+    </div>`;
+}
+
+/** The strip under the Sheet tab card, or "" on the Sheet. */
 export function editBarHtml(focus: DeskFocus | undefined): string {
   if (!focus || focus === "sheet") {
     return "";
@@ -40,15 +80,12 @@ export function editBarHtml(focus: DeskFocus | undefined): string {
   if (focus === "viewport" && isMovingPlan()) {
     return movePlanBarHtml();
   }
-  // Critique 4, finding 2: what shows after Done is what prints. Zoom and
-  // scroll in here are a look-around that Done, Esc or a click outside undoes.
-  // Isaiah (2026-10-06) wanted fewer words on the strip, so the rule is the
-  // mode name's tooltip.
-  const tip = focus === "viewport" ? ` data-tip="${VIEWPORT_TIP}" aria-description="${VIEWPORT_TIP}"` : "";
-  return `<div class="edit-crumbs" data-edit-crumbs="${focus}" role="status">
-      <span class="edit-crumbs-name"${tip}>${WORD[focus]}</span>
-      <button type="button" class="edit-crumbs-done" data-edit-done data-tip="Done" data-tip-key="${keyText("stop")}">Done</button>
-    </div>`;
+  return modeStripHtml({ focus, word: WORD[focus], line: LINE[focus] });
+}
+
+/** The strip's place in the paint, so a mode switch can swap it as text (mode-paint.ts). */
+export function modeStripSlotHtml(focus: DeskFocus | undefined): string {
+  return stripSlot(editBarHtml(focus));
 }
 
 /**
@@ -98,7 +135,7 @@ export const LEAVE_MODE_CODE = "PlotLeaveMode";
 /**
  * Done leaves the mode by the same door as Escape. Title block goes through
  * its own exit so the field he is in commits first. One delegated listener,
- * installed at import, because the bar is repainted with the dock.
+ * installed at import, because the strip is repainted with the tab card.
  */
 function onDone(event: MouseEvent): void {
   const button = event.target instanceof Element ? event.target.closest("[data-edit-done]") : null;

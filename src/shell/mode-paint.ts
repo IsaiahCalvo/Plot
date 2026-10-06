@@ -35,16 +35,23 @@ export function skeletonInMode(skeleton: string, from: PlainMode, to: PlainMode,
   const edges = out.match(/class="viewport-edge(?: is-live| is-picked)?"/g);
   if (!edges || edges.length !== 1) return null;
   out = out.replace(edges[0]!, `class="viewport-edge${to === "viewport" ? " is-live" : ""}"`);
-  // tool-bar.ts: the dock slot's mode, then the bar, on the next line.
-  return swapOnce(out, `data-edit-mode="${from}">\n      ${bars.from}`, `data-edit-mode="${to}">\n      ${bars.to}`);
+  // tool-bar.ts: the dock slot's mode; title-bar.ts: the mode strip under the tab card.
+  out = swapOnce(out, `data-edit-mode="${from}">`, `data-edit-mode="${to}">`);
+  return out && swapOnce(out, stripSlot(bars.from), stripSlot(bars.to));
 }
 
-/** The dock's half of the switch: its mode and the blue bar above it. */
+/** Where the mode strip sits in the paint (edit-mode.ts `modeStripSlotHtml`). */
+export function stripSlot(stripHtml: string): string {
+  return `<!--mode-strip-->${stripHtml}<!--/mode-strip-->`;
+}
+
+/** The chrome's half of the switch: the dock's mode and the strip under the tab card. */
 export function setDockMode(root: ParentNode, to: PlainMode, barHtml: string): boolean {
   const dock = root.querySelector<HTMLElement>("[data-dock-slot]");
-  if (!dock) return false;
+  const rail = root.querySelector<HTMLElement>("[data-sheet-tabs-host] > [data-sheet-tab-rail]");
+  if (!dock || !rail) return false;
   dock.dataset.editMode = to;
-  for (const bar of dock.querySelectorAll(":scope > .edit-crumbs")) bar.remove();
-  if (barHtml) dock.insertAdjacentHTML("afterbegin", barHtml);
+  for (const strip of rail.parentElement!.querySelectorAll(":scope > [data-edit-crumbs]")) strip.remove();
+  if (barHtml) rail.insertAdjacentHTML("afterend", barHtml);
   return true;
 }

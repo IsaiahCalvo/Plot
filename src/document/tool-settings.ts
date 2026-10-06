@@ -1,5 +1,6 @@
 import { defaultStroke, type StrokeStyle } from "./shapes.ts";
 import { parseTextBackground, type TextBackground } from "./text-background.ts";
+import { parseFillStyle, type FillStyle } from "./fill-style.ts";
 
 /**
  * Tool settings: how each drawing tool draws next, and his saved Tool sets.
@@ -29,7 +30,12 @@ export function isPaintTool(tool: string): tool is PaintTool {
 export type ToolPaint = {
   readonly stroke: StrokeStyle;
   readonly background?: TextBackground;
+  /** A closed shape's Fill (polygon, rectangle, circle, cloud). Absent is None. */
+  readonly fill?: FillStyle;
 };
+
+/** The tools whose shapes have an inside, so their next shape takes a Fill. */
+export const FILL_TOOLS: readonly PaintTool[] = ["polygon", "rectangle", "circle", "cloud"];
 
 export type ToolPreset = {
   readonly id: string;
@@ -94,14 +100,15 @@ function cleanPaint(paint: ToolPaint): ToolPaint {
   const stroke = defaultStroke(paint.stroke);
   const color = HEX.test(stroke.color) ? stroke.color.toLowerCase() : defaultStroke().color;
   const background = parseTextBackground(paint.background);
-  return { stroke: { ...stroke, color }, ...(background ? { background } : {}) };
+  const fill = parseFillStyle(paint.fill);
+  return { stroke: { ...stroke, color }, ...(background ? { background } : {}), ...(fill && fill.kind !== "none" ? { fill } : {}) };
 }
 
 /** A bad paint record is dropped, never thrown on: old or hand-edited files still load. */
 export function parsePaint(raw: unknown): ToolPaint | null {
   if (!isRecord(raw) || !isRecord(raw.stroke)) return null;
   try {
-    return cleanPaint({ stroke: raw.stroke as StrokeStyle, background: raw.background as TextBackground });
+    return cleanPaint({ stroke: raw.stroke as StrokeStyle, background: raw.background as TextBackground, fill: raw.fill as FillStyle });
   } catch {
     return null;
   }

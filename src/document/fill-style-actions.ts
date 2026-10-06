@@ -1,0 +1,59 @@
+import { canFill, cleanFillStyle, fillDefaults, fillOf, requireHex, type FillStyle, type FillStyleInput } from "./fill-style.ts";
+import { isLayerLocked } from "./layers.ts";
+import { defaultStroke, type Shape, type StrokeStyle } from "./shapes.ts";
+import type { Sheet } from "./sheet.ts";
+
+/**
+ * One Style change on many Shapes at once, one undo step: the Fill on every
+ * picked Shape that has an inside, and the outline's color, weight and dash
+ * on every picked Shape. A Wall keeps its old `geom.fill` word in step, so
+ * the wall code that reads it (rooms, the Fill row) still agrees.
+ */
+export type ShapeStyleEdit = {
+  readonly fill?: FillStyleInput;
+  readonly stroke?: { readonly color?: string; readonly weightIn?: number; readonly dash?: readonly number[] };
+};
+
+function withFill(shape: Shape, fill: FillStyle): Shape {
+  const geom = shape.geom;
+  if (geom.kind === "wall") {
+    return { ...shape, fill, geom: { ...geom, fill: fill.kind } };
+  }
+  if (geom.kind === "polyline" && geom.fill) {
+    const { fill: _old, ...rest } = geom;
+    return { ...shape, fill, geom: rest };
+  }
+  return { ...shape, fill };
+}
+
+function withStroke(stroke: StrokeStyle, edit: NonNullable<ShapeStyleEdit["stroke"]>): StrokeStyle {
+  const color = edit.color !== undefined ? requireHex(edit.color, "outline color") : stroke.color;
+  return defaultStroke({ ...stroke, ...(edit.weightIn !== undefined ? { weightIn: edit.weightIn } : {}), ...(edit.dash ? { dash: [...edit.dash] } : {}), color });
+}
+
+export function withShapeStyle(sheet: Sheet, shapeIds: readonly string[], edit: ShapeStyleEdit): Sheet {
+  const ids = new Set(shapeIds);
+  const targets = sheet.shapes.filter((shape) => ids.has(shape.id));
+  if (targets.length === 0) throw new Error("Pick a shape to style.");
+  if (!edit.fill && !edit.stroke) throw new Error("Say what to change: the fill or the outline.");
+  if (targets.some((shape) => isLayerLocked(sheet.layerStates, shape.layerId))) throw new Error("That shape is on a locked Layer. Unlock it first.");
+  if (edit.fill && !targets.some(canFill)) {
+    throw new Error("Only a closed shape takes a fill: a wall, rectangle, circle, cloud or polygon.");
+  }
+  const changed = new Map<string, Shape>();
+  for (const shape of targets) {
+    let next = shape;
+    if (edit.fill && canFill(shape)) next = withFill(next, cleanFillStyle(edit.fill, fillOf(shape), fillDefaults(shape)));
+    if (edit.stroke) next = { ...next, stroke: withStroke(next.stroke, edit.stroke) };
+    changed.set(shape.id, next);
+  }
+  return { ...sheet, shapes: sheet.shapes.map((shape) => changed.get(shape.id) ?? shape) };
+}
+
+/** A shape just drawn takes the tool's last Fill: every Shape in `after` that `before` lacks and that has an inside. */
+export function withNewShapesFill(before: Sheet, after: Sheet, fill: FillStyle | undefined): Sheet {
+  if (!fill || fill.kind === "none" || after === before) return after;
+  const old = new Set(before.shapes.map((shape) => shape.id));
+  const clean = cleanFillStyle(fill);
+  return { ...after, shapes: after.shapes.map((shape) => (!old.has(shape.id) && canFill(shape) ? withFill(shape, clean) : shape)) };
+}

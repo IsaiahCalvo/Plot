@@ -55,6 +55,8 @@ import { drawPathways } from "./print-pathways.ts";
 import { drawMatchLineLabels } from "./print-match-lines.ts";
 import type { Layer } from "./layers.ts";
 import { drawDetailSheet } from "./print-details.ts";
+import { drawHandLayoutSheet } from "./print-hand-gear.ts";
+import { isHandLayoutSheet } from "./hand-gear.ts";
 import { planFurniture } from "./plan-furniture.ts";
 import { drawGeneratedColumn } from "./print-typical-gen.ts";
 import { drawRiserSheet } from "./riser/print-riser.ts";
@@ -436,6 +438,10 @@ function renderSheetPage(document: PrintDocument, sheet: Sheet, pdfSource: PdfUn
     drawMadeContent(page, document, sheet);
     drawShapes(page, sheet);
     drawViewportEdge(page, sheet);
+  } else if (isHandLayoutSheet(sheet)) {
+    drawHandLayoutSheet(page, sheet);
+    drawShapes(page, sheet);
+    drawViewportEdge(page, sheet);
   } else if (isCustomTableSheet(sheet)) {
     drawCustomTableSheet(page, document as unknown as CustomHost, sheet);
     drawShapes(page, sheet);
@@ -485,7 +491,7 @@ async function loadPdfUnderlays(sheets: readonly Sheet[]): Promise<Map<string, P
   const out = new Map<string, PdfUnderlaySource | null>();
   for (const sheet of sheets) {
     const underlay = sheet.viewport.underlay;
-    if (!underlay || underlay.source.kind !== "pdf" || isPatchingSheet(sheet) || isDetailSheet(sheet) || isRiserSheet(sheet) || isSetScheduleSheet(sheet) || isCustomTableSheet(sheet) || isLayerHidden(sheet.layerStates, underlay.layerId)) {
+    if (!underlay || underlay.source.kind !== "pdf" || isPatchingSheet(sheet) || isDetailSheet(sheet) || isRiserSheet(sheet) || isSetScheduleSheet(sheet) || isCustomTableSheet(sheet) || isHandLayoutSheet(sheet) || isLayerHidden(sheet.layerStates, underlay.layerId)) {
       continue;
     }
     const key = `${underlay.source.page}:${underlay.source.bytesBase64}`;

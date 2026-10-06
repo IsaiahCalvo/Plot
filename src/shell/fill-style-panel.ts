@@ -1,0 +1,112 @@
+import { canFill, fillOf, fillWord, type FillStyle } from "../document/fill-style.ts";
+import { HATCH_PATTERNS } from "../document/hatch.ts";
+import type { Shape, StrokeStyle } from "../document/shapes.ts";
+import { hatchPreviewSvg } from "./fill-type-menu.ts";
+import { ppKit } from "./selection-panel.ts";
+import { installFillStyleListeners } from "./fill-style-bind.ts";
+
+/**
+ * The Style section's Fill and Outline rows, Rayon's way: a color swatch and
+ * a compact type control on one line. Fill is [swatch][None/Solid/pattern ▾],
+ * with Scale and Angle on one line under it when the fill is a hatch. Outline
+ * is [swatch][weight][dash]. One set of rows serves one Shape, many Shapes and
+ * Walls; every change is one `setShapeStyle` step (fill-style-bind.ts).
+ */
+
+export const OUTLINE_WEIGHTS: readonly number[] = [0.008, 0.01, 0.012, 0.015, 0.02, 0.03, 0.05];
+export const OUTLINE_DASHES: readonly { key: string; label: string; dash: readonly number[] }[] = [
+  { key: "solid", label: "Solid", dash: [] },
+  { key: "dash", label: "Dashed", dash: [0.08, 0.05] },
+  { key: "dashdot", label: "Dash-dot", dash: [0.12, 0.04, 0.02, 0.04] },
+];
+
+export function dashKeyOf(dash: readonly number[]): string {
+  if (dash.length === 0) return "solid";
+  return dash.length >= 4 ? "dashdot" : "dash";
+}
+
+function trim(value: number): string {
+  return String(Math.round(value * 1000) / 1000);
+}
+
+/** One value when every shape agrees, else null (Mixed). */
+function common<T>(values: readonly T[], key: (value: T) => string = String): T | null {
+  if (values.length === 0) return null;
+  const first = key(values[0]!);
+  return values.every((value) => key(value) === first) ? values[0]! : null;
+}
+
+export function swatchHtml(which: "fill" | "line", target: string, color: string | null, label: string, off: string): string {
+  const state = color === null ? "is-mixed" : "";
+  const style = color ? ` style="--swatch:${ppKit.esc(color)}"` : "";
+  return `<button type="button" class="fs-swatch ${state}" data-fs-swatch="${which}" ${target} data-fs-color="${ppKit.esc(color ?? "")}" aria-label="${label}" title="${label}"${style} ${off}></button>`;
+}
+
+function typeLabelHtml(style: FillStyle | null): string {
+  if (!style) return `<span class="fs-type-name">Mixed</span>`;
+  const preview = style.kind === "hatch" ? hatchPreviewSvg(style.pattern) : `<span class="fs-type-dot fs-${style.kind}"></span>`;
+  return `${preview}<span class="fs-type-name">${ppKit.esc(fillWord(style))}</span>`;
+}
+
+/** Fill rows for the shapes that have an inside; "" when none do. */
+export function fillRowsHtml(shapes: readonly Shape[]): string {
+  const able = shapes.filter(canFill);
+  if (able.length === 0) return "";
+  return fillRowsFor(able.map(fillOf), `data-fs-ids="${ppKit.esc(able.map((shape) => shape.id).join(","))}"`, ppKit.canEdit() ? "" : "disabled");
+}
+
+/** Fill rows for any list of fills; `target` names what they write to (data-fs-ids or data-fs-tool). */
+export function fillRowsFor(fills: readonly FillStyle[], target: string, off: string): string {
+  installFillStyleListeners();
+  // The type reads one name when every pick shares its kind and pattern; color, scale and angle may differ.
+  const style = common(fills, (f) => (f.kind === "hatch" ? `hatch:${f.pattern}` : f.kind));
+  const colors = fills.filter((f): f is Exclude<FillStyle, { kind: "none" }> => f.kind !== "none").map((f) => f.color);
+  const color = fills.every((f) => f.kind === "none") ? "none" : common(colors);
+  const swatch = color === "none"
+    ? `<button type="button" class="fs-swatch is-none" data-fs-swatch="fill" ${target} data-fs-color="" aria-label="Fill color: none" title="Fill color: none. Pick one to fill it." ${off}></button>`
+    : swatchHtml("fill", target, color, "Fill color", off);
+  const type = `<button type="button" class="fs-type" data-fs-type ${target} data-fs-now="${ppKit.esc(style ? (style.kind === "hatch" ? style.pattern : style.kind) : "")}" aria-haspopup="listbox" aria-label="Fill type" ${off}>${typeLabelHtml(style)}<svg class="pp-caret" viewBox="0 0 12 12" aria-hidden="true"><path d="m3 4.5 3 3 3-3"/></svg></button>`;
+  const hatches = fills.filter((f): f is Extract<FillStyle, { kind: "hatch" }> => f.kind === "hatch");
+  let hatchRow = "";
+  if (hatches.length === fills.length) {
+    const scale = common(hatches.map((h) => h.scale));
+    const angle = common(hatches.map((h) => h.angleDeg));
+    const field = (edit: "scale" | "angle", value: number | null, unit: string, label: string) =>
+      `<label class="pp-input has-unit"><input type="text" inputmode="decimal" spellcheck="false" autocomplete="off" data-fs-${edit} ${target} value="${value === null ? "" : trim(value)}" data-pp-was="${value === null ? "" : trim(value)}" placeholder="${value === null ? "Mixed" : ""}" aria-label="${label}" ${off ? "readonly" : ""} /><span class="pp-unit">${unit}</span></label>`;
+    hatchRow = ppKit.row("Hatch", `<div class="pp-pair">${field("scale", scale, "×", "Hatch scale")}${field("angle", angle, "°", "Hatch angle")}</div>`);
+  }
+  return `${ppKit.row("Fill", `<div class="fs-line">${swatch}${type}</div>`)}${hatchRow}`;
+}
+
+/** Outline: color and weight on one line, dash under it, for every picked shape. */
+export function outlineRowHtml(shapes: readonly Shape[]): string {
+  if (shapes.length === 0) return "";
+  return outlineRowFor(shapes.map((shape) => shape.stroke), `data-fs-ids="${ppKit.esc(shapes.map((shape) => shape.id).join(","))}"`, ppKit.canEdit() ? "" : "disabled");
+}
+
+export function outlineRowFor(strokes: readonly StrokeStyle[], target: string, off: string): string {
+  installFillStyleListeners();
+  const color = common(strokes.map((stroke) => stroke.color.toLowerCase()));
+  const weight = common(strokes.map((stroke) => stroke.weightIn), (w) => w.toFixed(4));
+  const dash = common(strokes.map((stroke) => dashKeyOf(stroke.dash)));
+  const list = weight === null || OUTLINE_WEIGHTS.some((w) => Math.abs(w - weight) < 5e-4) ? OUTLINE_WEIGHTS : [...OUTLINE_WEIGHTS, weight].sort((a, b) => a - b);
+  const weights = [
+    ...(weight === null ? [{ value: "", label: "Mixed", on: true }] : []),
+    ...list.map((w) => ({ value: String(w), label: `${w.toFixed(3)} in`, on: weight !== null && Math.abs(w - weight) < 5e-4 })),
+  ];
+  const dashes = [
+    ...(dash === null ? [{ value: "", label: "Mixed", on: true }] : []),
+    ...OUTLINE_DASHES.map((d) => ({ value: d.key, label: d.label, on: d.key === dash })),
+  ];
+  const weightBox = ppKit.selectBox(`data-fs-weight ${target} ${off}`, weights, "Outline weight");
+  const dashBox = ppKit.selectBox(`data-fs-dash ${target} ${off}`, dashes, "Outline dash");
+  // The dash gets its own row: three controls in the 140 px value column cut every label short.
+  return `${ppKit.row("Outline", `<div class="fs-line">${swatchHtml("line", target, color, "Outline color", off)}${weightBox}</div>`)}${ppKit.row("Dash", dashBox)}`;
+}
+
+/** Both, as the Style section shows them. */
+export function styleRowsHtml(shapes: readonly Shape[]): string {
+  return `${fillRowsHtml(shapes)}${outlineRowHtml(shapes)}`;
+}
+
+export const HATCH_CHOICES = HATCH_PATTERNS.map((pattern) => ({ name: pattern.name, label: pattern.label }));
