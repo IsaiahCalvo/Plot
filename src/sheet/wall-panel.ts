@@ -8,6 +8,7 @@ import { DOOR_NUMBER_MAX, isDoorKind, OPENING_KINDS, OPENING_WORD, wallLength, t
 import { ZONE_NUMBER_MAX, zoneAreaLabel, type ZoneGeom } from "../document/zones.ts";
 import { icon } from "../shell/icons.ts";
 import { ppKit } from "../shell/selection-panel.ts";
+import { styleRowsHtml } from "../shell/fill-style-panel.ts";
 import { draftOpeningWidthIn, draftThicknessIn, focusedOpening, openSheetScale, wallDraft } from "./wall-focus.ts";
 import { installWallPanelListeners } from "./wall-panel-bind.ts";
 import { formatSpan, formatThickness } from "./wall-units.ts";
@@ -55,34 +56,19 @@ function openingBody(document: PlotDocument, wall: Shape & { readonly geom: Wall
     ${remove}`;
 }
 
-function strokeRow(shapes: readonly Shape[]): string {
-  const ids = ppKit.esc(shapes.map((shape) => shape.id).join(","));
-  const first = shapes[0]!.stroke.weightIn;
-  const mixed = shapes.some((shape) => Math.abs(shape.stroke.weightIn - first) > 1e-6);
-  const weights = ppKit.weightOptions(first).map((w) => ({ ...w, on: !mixed && w.on }));
-  const blank = mixed ? [{ value: "", label: "Mixed", on: true }] : [];
-  return ppKit.row("Stroke", ppKit.selectBox(`data-pp-stroke="weight" data-pp-shapes="${ids}" ${ppKit.canEdit() ? "" : "disabled"}`, [...blank, ...weights], "Stroke weight"));
-}
-
 function wallsBody(document: PlotDocument, walls: readonly (Shape & { readonly geom: WallGeom })[], scale: number | null): string {
   const one = walls.length === 1 ? walls[0]! : null;
   const ids = `data-wall-ids="${ppKit.esc(walls.map((w) => w.id).join(","))}"`;
   const thick = walls[0]!.geom.thicknessIn;
   const mixed = walls.some((w) => Math.abs(w.geom.thicknessIn - thick) > 1e-6);
-  const fills = [
-    { value: "solid", label: "Solid", on: walls.every((w) => w.geom.fill === "solid") },
-    { value: "hatch", label: "Hatch", on: walls.every((w) => w.geom.fill === "hatch") },
-    { value: "none", label: "None", on: walls.every((w) => w.geom.fill === "none") },
-  ];
   const selection = `
     ${ppKit.row("Layer", ppKit.layerValue(document, walls[0]!.layerId, walls.map((wall) => ({ kind: "shape" as const, id: wall.id }))))}
     ${one ? "" : ppKit.row("Walls", ppKit.stat(String(walls.length)))}`;
   const modify = `
     ${one ? ppKit.row("Length", field("length", formatSpan(wallLength(one.geom), scale), "Wall length", "", `data-wall-id="${ppKit.esc(one.id)}"`)) : ""}
     ${ppKit.row("Thickness", field("thickness", mixed ? "" : formatThickness(thick, scale), "Wall thickness", "", `${ids} ${mixed ? 'placeholder="Mixed"' : ""}`))}`;
-  const style = `
-    ${ppKit.row("Fill", ppKit.selectBox(`data-wall-select="fill" ${ids}`, fills.some((f) => f.on) ? fills : [{ value: "", label: "Mixed", on: true }, ...fills], "Wall fill"))}
-    ${strokeRow(walls)}`;
+  // Fill (None, Solid or a hatch, each in a color) and Outline, as every closed shape has (fill-style-panel.ts).
+  const style = styleRowsHtml(walls);
   const openings = one?.geom.openings ?? [];
   const list = openings
     .map((o) => `<button type="button" class="pp-btn pp-open-row" data-wall-action="focus-opening" data-wall-id="${ppKit.esc(one!.id)}" data-opening-id="${ppKit.esc(o.id)}">${icon(o.kind === "window" ? "square" : "opening", 14)}${ppKit.esc(OPENING_WORD[o.kind])} · ${ppKit.esc(formatSpan(o.widthIn, scale))}</button>`)
