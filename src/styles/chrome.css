@@ -1390,6 +1390,15 @@ label.dock-btn {
   font-weight: var(--weight-medium);
 }
 
+/* A draft, out of the set (slice 19): a dashed underline on its number, so
+   it reads as "not going out" at a glance, open or not. */
+#app .sheet-tab.is-draft {
+  font-style: italic;
+  text-decoration: underline dashed;
+  text-decoration-color: var(--ink-faint);
+  text-underline-offset: 3px;
+}
+
 #app .tab-add {
   width: 24px;
   padding: 0;

@@ -1,6 +1,6 @@
 import { SECTION_LETTERS, type SectionLetter } from "../document/model.ts";
 import { isPatchingSheet } from "../document/patching.ts";
-import { drawingNumber, findSheet } from "../document/sheet.ts";
+import { drawingNumber, findSheet, isAuthoredSheetKind, isInSet, type Sheet } from "../document/sheet.ts";
 import { renumberPlan } from "../document/sheet-actions.ts";
 import { openDeleteSheet } from "./sheet-delete.ts";
 import { floatBeside } from "../shell/float.ts";
@@ -87,6 +87,7 @@ export function openSheetMenu(input: { sheetId: string; x: number; y: number; an
     <label class="menu-field"><span>Section</span><span class="pp-select"><select data-sheet-section ${patching ? "disabled" : ""} aria-label="Move to Section">${sections}</select><svg class="pp-caret" viewBox="0 0 12 12" aria-hidden="true"><path d="m3 4.5 3 3 3-3"/></svg></span></label>
     <label class="menu-field"><span>Floor in the building</span><input data-sheet-floor type="number" min="1" step="1" inputmode="numeric" value="${sheet.buildingFloor}" ${patching ? "disabled" : ""} /></label>
     <div class="menu-rule" role="separator"></div>
+    ${inSetItem(sheet)}
     ${menuButton("delete", patching ? "Take the Patching Schedule off the Sheets…" : "Delete…", icon("trash", 14), false, keyText("delete"))}`;
   const done = mountMenu(menu, input.x, input.y, input.anchor);
   menu.querySelector<HTMLSelectElement>("[data-sheet-section]")?.addEventListener("change", (event) => {
@@ -120,7 +121,25 @@ export function openSheetMenu(input: { sheetId: string; x: number; y: number; an
     if (what === "up") moveSheetTo(sheet.id, where.letter, where.index - 1);
     if (what === "down") moveSheetTo(sheet.id, where.letter, where.index + 1);
     if (what === "delete") openDeleteSheet(sheet.id);
+    if (what === "in-set") {
+      const on = !isInSet(sheet);
+      const number = drawingNumber(sheet.id);
+      host.run([{ type: "setSheetInSet", sheetId: sheet.id, inSet: on }], on ? `Put ${number} in the set` : `Take ${number} out of the set`, on ? `${number} is in the set again` : `${number} is a draft now. Issue leaves it out.`);
+    }
   });
+}
+
+/**
+ * "In the set", with a tick while it is on (slice 19). Off makes the Sheet a
+ * draft: it stays here, but the Drawing List, Sheet N of M and Issue skip it.
+ */
+function inSetItem(sheet: Sheet): string {
+  if (!isAuthoredSheetKind(sheet.kind)) return "";
+  const on = isInSet(sheet);
+  const tick = `<svg class="ic" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${on ? `<path d="M20 6 9 17l-5-5"/>` : ""}</svg>`;
+  const why = on ? "On: it has a Drawing List row and goes out with Issue" : "Off: a draft. Issue leaves it out.";
+  return `<button type="button" class="menu-item" role="menuitemcheckbox" aria-checked="${on}" data-sheet-item="in-set" title="${esc(why)}">${tick}<span>In the set</span>${on ? "" : `<span class="menu-key sl-draft-word">Draft</span>`}</button>
+    <div class="menu-rule" role="separator"></div>`;
 }
 
 /**

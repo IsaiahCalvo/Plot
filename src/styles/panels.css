@@ -2433,6 +2433,27 @@ button.sc-sync:hover > span {
   text-align: left;
 }
 
+/* A draft's row (slice 19): its number in italics and a small Draft word
+   at the right, so he sees which Sheets Issue leaves out. */
+.sl-item.is-draft .sl-id {
+  font-style: italic;
+}
+
+.sl-draft {
+  flex: none;
+  padding: 0 var(--sp-1);
+  border: 1px dashed var(--hairline-strong);
+  border-radius: var(--r-small);
+  color: var(--ink-muted);
+  font-size: 11px;
+  line-height: 16px;
+}
+
+/* The page card's In the set line: a draft's note in plain body ink. */
+.pc-in-set-note.is-draft {
+  color: var(--ink-body);
+}
+
 /* The Title block panel's revision rows: the Sheets list's row, the
    description in ink; the date and initials are in its fields and its tip. */
 .rev-list .sl-title {
