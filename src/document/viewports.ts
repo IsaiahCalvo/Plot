@@ -4,6 +4,7 @@ import { CANVAS_TO_11X17, canvasPt, sheetIn, TYPE } from "./paper-tokens.ts";
 const CANVAS_PER_11X17 = 1 / CANVAS_TO_11X17;
 import { enlargeFactor, planScaleOf, ENLARGED_CAPTION_IN, type EnlargedPlan } from "./enlarged-plans.ts";
 import { drawingNumber, viewportBoxInches, type Sheet } from "./sheet.ts";
+import { distanceToShape, fromUv, insideShape } from "./view-shape.ts";
 
 /**
  * Several viewports on one Sheet (docs/ui/viewports/DESIGN.md). Each is a
@@ -33,8 +34,11 @@ export type PlotViewport = {
   readonly rotationDeg: number;
   readonly locked: boolean;
   readonly hiddenLayerIds: readonly string[];
-  readonly clip: { readonly kind: "rect" };
+  /** The frame's outline: its box, or any closed shape inside the box (paper inches, view-shape.ts). */
+  readonly clip: ViewClip;
 };
+
+export type ViewClip = { readonly kind: "rect" } | { readonly kind: "polygon"; readonly points: readonly PlanPoint[] };
 
 export const MAIN_VIEWPORT_ID = "main";
 
@@ -69,7 +73,7 @@ export function viewportOfPlan(sheet: Sheet, plan: EnlargedPlan, number: number)
     rotationDeg: plan.rotationDeg ?? 0,
     locked: plan.locked === true,
     hiddenLayerIds: plan.hiddenLayerIds ?? [],
-    clip: { kind: "rect" },
+    clip: plan.clip ? { kind: "polygon", points: fromUv(plan.clip, { xIn: plan.xIn, yIn: plan.yIn, widthIn: plan.widthIn, heightIn: plan.heightIn }) } : { kind: "rect" },
   };
 }
 
@@ -115,9 +119,28 @@ export function insidePaper(frame: PaperRect, q: PlanPoint, padIn = 0): boolean 
   return q.xIn >= frame.xIn - padIn && q.xIn <= frame.xIn + frame.widthIn + padIn && q.yIn >= frame.yIn - padIn && q.yIn <= frame.yIn + frame.heightIn + padIn;
 }
 
-/** True when the view shows this plan point (its clip, a rectangle for now). */
+/** The frame's outline on the paper, corner by corner: the box's four, or the shape's points. */
+export function viewOutline(vp: Pick<PlotViewport, "frame" | "clip">): PlanPoint[] {
+  if (vp.clip.kind === "polygon") return [...vp.clip.points];
+  const f = vp.frame;
+  return [
+    { xIn: f.xIn, yIn: f.yIn },
+    { xIn: f.xIn + f.widthIn, yIn: f.yIn },
+    { xIn: f.xIn + f.widthIn, yIn: f.yIn + f.heightIn },
+    { xIn: f.xIn, yIn: f.yIn + f.heightIn },
+  ];
+}
+
+/** True when a paper point is inside the view's frame: its box, or its shape. */
+export function insideView(vp: Pick<PlotViewport, "frame" | "clip">, q: PlanPoint, padIn = 0): boolean {
+  if (!insidePaper(vp.frame, q, padIn)) return false;
+  if (vp.clip.kind === "rect") return true;
+  return insideShape(vp.clip.points, q) || (padIn > 0 && distanceToShape(vp.clip.points, q) <= padIn);
+}
+
+/** True when the view shows this plan point: inside its frame's box or shape. */
 export function viewShows(vp: PlotViewport, p: PlanPoint, padIn = 0): boolean {
-  return insidePaper(vp.frame, planToPaper(vp, p), padIn * vp.k);
+  return insideView(vp, planToPaper(vp, p), padIn * vp.k);
 }
 
 /**
@@ -143,7 +166,7 @@ export function viewportCamOf(vp: PlotViewport): { zoom: number; xIn: number; yI
 /** The view under a paper point: the topmost added view first, then the main view, else none. */
 export function viewportAt(sheet: Sheet, q: PlanPoint): PlotViewport | null {
   const all = sheetViewports(sheet);
-  for (const vp of all.slice(1).reverse()) if (insidePaper(vp.frame, q)) return vp;
+  for (const vp of all.slice(1).reverse()) if (insideView(vp, q)) return vp;
   return insidePaper(all[0]!.frame, q) ? all[0]! : null;
 }
 

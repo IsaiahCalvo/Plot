@@ -104,6 +104,35 @@ function viewBoxHtml(sheet: Sheet, vp: PlotViewport, px: number, planHtml: strin
     </div>`;
 }
 
+/** The shape as CSS clip-path: polygon() in the frame's own box. */
+export function shapeClipCss(vp: PlotViewport): string {
+  if (vp.clip.kind !== "polygon") return "";
+  const f = vp.frame;
+  const pts = vp.clip.points.map((p) => `${(((p.xIn - f.xIn) / f.widthIn) * 100).toFixed(3)}% ${(((p.yIn - f.yIn) / f.heightIn) * 100).toFixed(3)}%`);
+  return `polygon(${pts.join(", ")})`;
+}
+
+/**
+ * A shaped view's edge, and, while it is picked, a handle on each point to
+ * drag and a small one in the middle of each edge that adds a point there
+ * (view-shape-bind.ts). Paper pixels in the frame's own box.
+ */
+function shapeHtml(vp: PlotViewport, px: number, picked: boolean): string {
+  if (vp.clip.kind !== "polygon") return "";
+  const f = vp.frame;
+  const pts = vp.clip.points.map((p) => ({ x: (p.xIn - f.xIn) * px, y: (p.yIn - f.yIn) * px }));
+  const line = pts.map((p) => `${p.x.toFixed(2)},${p.y.toFixed(2)}`).join(" ");
+  const outline = `<svg class="enlarged-plan-outline" width="${f.widthIn * px}" height="${f.heightIn * px}" aria-hidden="true"><polygon points="${line}"/></svg>`;
+  if (!picked) return outline;
+  const handles = pts
+    .map((p, i) => {
+      const next = pts[(i + 1) % pts.length]!;
+      return `<span class="view-shape-point" data-view-point="${i}" style="left:${p.x}px;top:${p.y}px" title="Drag to move this point. Double-click to remove it."></span><span class="view-shape-insert" data-view-insert="${i}" style="left:${(p.x + next.x) / 2}px;top:${(p.y + next.y) / 2}px" title="Click to add a point here"></span>`;
+    })
+    .join("");
+  return outline + handles;
+}
+
 /** The title and scale under the frame, Schneider style: bold title, the scale on the line under it. */
 function titleHtml(vp: PlotViewport): string {
   return `<p class="enlarged-plan-caption"><span class="enlarged-plan-title">${esc(viewportTitle(vp))}</span><span class="enlarged-plan-scale">${esc(viewportScaleLabel(vp))}</span></p>`;
@@ -138,9 +167,12 @@ export function renderEnlargedPlansHtml(input: {
     .filter((vp) => vp.id !== input.liveId)
     .map((vp) => {
       const picked = vp.id === pickedId;
-      return `<div class="enlarged-plan${picked ? " is-picked" : ""}${vp.locked ? " is-locked" : ""}" data-enlarged-plan="${esc(vp.id)}" style="left:${vp.frame.xIn * px}px;top:${vp.frame.yIn * px}px;width:${vp.frame.widthIn * px}px;height:${vp.frame.heightIn * px}px">
+      const shaped = vp.clip.kind === "polygon";
+      return `<div class="enlarged-plan${picked ? " is-picked" : ""}${vp.locked ? " is-locked" : ""}${shaped ? " is-shaped" : ""}" data-enlarged-plan="${esc(vp.id)}" style="left:${vp.frame.xIn * px}px;top:${vp.frame.yIn * px}px;width:${vp.frame.widthIn * px}px;height:${vp.frame.heightIn * px}px${shaped ? `;--view-clip:${shapeClipCss(vp)}` : ""}">
+        ${shaped ? `<div class="enlarged-plan-hitshape"></div>` : ""}
         <div class="enlarged-plan-clip">${viewBoxHtml(input.sheet, vp, px, planHtml, size)}</div>
         <div class="enlarged-plan-devices">${devicesHtml(input.host, input.sheet, vp, px)}</div>
+        ${shapeHtml(vp, px, picked)}
         ${titleHtml(vp)}
         <span class="enlarged-plan-grip" data-enlarged-resize title="Drag to resize"></span>
         ${picked ? viewportCardHtml(input.host, input.sheet, vp) : ""}

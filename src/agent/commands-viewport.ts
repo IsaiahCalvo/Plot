@@ -3,6 +3,7 @@ import { applyEnlargedPlanAction, type EnlargedPlanOp } from "../document/enlarg
 import { allSheets, drawingNumber, type Sheet } from "../document/sheet.ts";
 import { isLayerHidden } from "../document/layers.ts";
 import { parseViewScale, sheetViewports, viewportRef, viewportScaleLabel, viewportTitle, viewShows, type PlotViewport } from "../document/viewports.ts";
+import { cornerOf, notchShape } from "../document/view-shape.ts";
 import { ArgsError, arg, bool, flag, flags, need, parsePairArg, type Args } from "./args.ts";
 import { findSheetRef } from "./refs.ts";
 import { read, write, type Command } from "./command-types.ts";
@@ -32,6 +33,8 @@ function describe(document: PlotDocument, sheet: Sheet, vp: PlotViewport) {
     rotationDeg: vp.rotationDeg,
     locked: vp.locked,
     hiddenLayers: vp.hiddenLayerIds,
+    // The frame's outline: "rectangle", or its points in paper inches.
+    shape: vp.clip.kind === "polygon" ? vp.clip.points.map((p) => [round(p.xIn), round(p.yIn)]) : "rectangle",
     // The Devices it shows. Each is still one Device: schedules and counts read the job, not the views.
     devices: document.devices
       .filter((d) => d.placement.kind === "placed" && d.placement.sheetId === sheet.id && !isLayerHidden(sheet.layerStates, d.layerId) && !vp.hiddenLayerIds.includes(d.layerId) && viewShows(vp, d.placement))
@@ -80,10 +83,41 @@ function action(sheet: Sheet, op: EnlargedPlanOp): PlotAction {
   return { type: "enlargedPlan", sheetId: sheet.id, ...op } as PlotAction;
 }
 
+/** "x,y x,y x,y" (or ; between points) to paper points. */
+function pointsArg(text: string): { xIn: number; yIn: number }[] {
+  const nums = text.split(/[,;\s]+/).filter(Boolean).map(Number);
+  if (nums.length < 6 || nums.length % 2 !== 0 || nums.some((n) => !Number.isFinite(n))) {
+    throw new ArgsError(`--shape takes three or more points in paper inches, like "20,12 26,12 26,16 20,16", not "${text}"`);
+  }
+  return Array.from({ length: nums.length / 2 }, (_, i) => ({ xIn: nums[i * 2]!, yIn: nums[i * 2 + 1]! }));
+}
+
+/** --shape, --notch or --rect: the frame's outline (view-shape.ts). */
+function shapeOp(args: Args, vp: PlotViewport): EnlargedPlanOp | null {
+  const asked = [flag(args, "shape") !== undefined, flag(args, "notch") !== undefined, bool(args, "rect")].filter(Boolean).length;
+  if (asked > 1) throw new ArgsError("Give one of --shape, --notch or --rect, not more");
+  if (bool(args, "rect")) return { op: "shape", id: vp.id, points: null };
+  const shape = flag(args, "shape");
+  if (shape !== undefined) return { op: "shape", id: vp.id, points: pointsArg(shape) };
+  const notch = flag(args, "notch");
+  if (notch === undefined) return null;
+  const [cornerText, w, h] = notch.split(",").map((part) => part.trim());
+  const corner = cornerOf(cornerText ?? "");
+  if (!corner) throw new ArgsError(`--notch takes a corner (top-left, top-right, bottom-right, bottom-left, or tl, tr, br, bl), then an optional width and height in paper inches, like tr,2,1.5. Not "${notch}"`);
+  const size = [w, h].map((part) => (part === undefined || part === "" ? undefined : Number(part)));
+  if (size.some((n) => n !== undefined && !Number.isFinite(n))) throw new ArgsError(`The notch's width and height are numbers in paper inches, like tr,2,1.5`);
+  try {
+    return { op: "shape", id: vp.id, points: notchShape(vp.frame, corner, size[0], size[1]) };
+  } catch (error) {
+    throw new ArgsError(error instanceof Error ? error.message : String(error));
+  }
+}
+
 /** The ops `viewport set` asks for, in the order they apply: unlock first, lock last, so a locked view can be changed and locked again in one call. */
 function setOps(document: PlotDocument, args: Args, vp: PlotViewport): EnlargedPlanOp[] {
   const id = vp.id;
   const ops: EnlargedPlanOp[] = [];
+  let frame = vp.frame;
   if (bool(args, "unlock")) ops.push({ op: "lock", id, locked: false });
   if (flag(args, "title") !== undefined) ops.push({ op: "rename", id, title: flag(args, "title")! });
   const scale = scaleArg(args);
@@ -92,6 +126,7 @@ function setOps(document: PlotDocument, args: Args, vp: PlotViewport): EnlargedP
     const at = flag(args, "at") !== undefined ? parsePairArg(args, "at", "the frame's top left, paper inches") : { x: vp.frame.xIn, y: vp.frame.yIn };
     const size = flag(args, "size") !== undefined ? parsePairArg(args, "size", "the frame's width and height, paper inches") : { x: vp.frame.widthIn, y: vp.frame.heightIn };
     ops.push({ op: "frame", id, xIn: at.x, yIn: at.y, widthIn: size.x, heightIn: size.y });
+    frame = { xIn: at.x, yIn: at.y, widthIn: size.x, heightIn: size.y };
   }
   if (flag(args, "center") !== undefined) {
     const c = parsePairArg(args, "center", "the plan point at the view's middle, Viewport inches");
@@ -112,6 +147,9 @@ function setOps(document: PlotDocument, args: Args, vp: PlotViewport): EnlargedP
     for (const layer of show) hidden.delete(layer);
     ops.push({ op: "layers", id, hiddenLayerIds: [...hidden] });
   }
+  // A notch cuts the frame as this call leaves it.
+  const shape = shapeOp(args, { ...vp, frame });
+  if (shape) ops.push(shape);
   if (bool(args, "lock")) ops.push({ op: "lock", id, locked: true });
   return ops;
 }
@@ -125,7 +163,7 @@ export const VIEWPORT_COMMANDS: Command[] = [
   },
   {
     name: "viewport add",
-    usage: `plot viewport add <job> --sheet B01 --crop x,y,w,h [--scale 1/4"] [--title "MDF (120)"] [--at x,y] [--size w,h] [--rotate 90]`,
+    usage: `plot viewport add <job> --sheet B01 --crop x,y,w,h [--scale 1/4"] [--title "MDF (120)"] [--at x,y] [--size w,h] [--rotate 90] [--shape "x,y x,y x,y .." | --notch tr[,w,h]]`,
     summary: "Add a view of part of the plan: --crop is the part to show, in Viewport inches. It lands in clear paper inside the frame, off the plan notes, other views and key plan, nearest the title block, at 1/2\" = 1'-0\" (or the largest scale that fits) unless --scale, --at or --size say otherwise.",
     run: (ctx, args) =>
       write(ctx, args, (doc) => {
@@ -138,20 +176,20 @@ export const VIEWPORT_COMMANDS: Command[] = [
         const made = applyEnlargedPlanAction(sheet, addOp);
         const added = sheetViewports(made).find((item) => item.id === id)!;
         const steps: PlotAction[] = [action(sheet, addOp)];
-        const more = setOps(doc, args, added).filter((op) => op.op === "frame" || op.op === "rotate");
+        const more = setOps(doc, args, added).filter((op) => op.op === "frame" || op.op === "rotate" || op.op === "shape");
         return [...steps, ...more.map((op) => action(sheet, op))];
       }, "Add a view"),
   },
   {
     name: "viewport set",
-    usage: `plot viewport set <job> <B01/2> [--title ..] [--scale 1/4"] [--at x,y] [--size w,h] [--center x,y] [--rotate 90] [--lock|--unlock] [--hide-layer L,..] [--show-layer L,..]`,
-    summary: "Change an added view: its name, scale, frame on the paper, the plan point at its middle, its turn, its lock and the layers it hides. The main view (B01/1) keeps the template's frame and the plan's own scale.",
+    usage: `plot viewport set <job> <B01/2> [--title ..] [--scale 1/4"] [--at x,y] [--size w,h] [--center x,y] [--rotate 90] [--lock|--unlock] [--hide-layer L,..] [--show-layer L,..] [--shape "x,y x,y x,y .." | --notch tr[,w,h] | --rect]`,
+    summary: "Change an added view: its name, scale, frame on the paper, the plan point at its middle, its turn, its lock, the layers it hides, and its outline (--shape points in paper inches, --notch a corner, --rect back to a rectangle; the plan holds still on the paper). The main view (B01/1) keeps the template's frame and the plan's own scale.",
     run: (ctx, args) =>
       write(ctx, args, (doc) => {
         const { sheet, vp } = findViewportRef(doc, arg(args, 1, "the view, like B01/2"));
         if (vp.kind === "main") throw new ArgsError(`${viewportRef(sheet, vp)} is the main view. Its frame is the template's and its scale is the plan's own; change the plan's scale with calibrate, or add a view.`);
         const ops = setOps(doc, args, vp);
-        if (ops.length === 0) throw new ArgsError("Say what to change: --title, --scale, --at, --size, --center, --rotate, --lock, --unlock, --hide-layer or --show-layer");
+        if (ops.length === 0) throw new ArgsError("Say what to change: --title, --scale, --at, --size, --center, --rotate, --lock, --unlock, --hide-layer, --show-layer, --shape, --notch or --rect");
         return ops.map((op) => action(sheet, op));
       }, "Change a view"),
   },
