@@ -23,6 +23,13 @@ const school = async () => (await jobs(page))[SCHOOL];
 const views = async () => sheetOf(await school(), "B1").enlargedPlans ?? [];
 const status = async () => (await toastText(page).catch(() => "")) || (await page.locator("[data-status], .status-line").first().textContent().catch(() => ""));
 
+/** The Sheet tab, or at phone width (tabs hidden) the same button pressed from script. */
+async function openTab(id) {
+  if (await page.locator(`[data-sheet-tab="${id}"]`).first().isVisible()) return openSheetTab(page, id);
+  await page.evaluate((sheet) => document.querySelector(`[data-sheet-tab="${sheet}"]`)?.click(), id);
+  await wait(800);
+}
+
 /** Client px for a paper point (paper inches). */
 async function paperMapper() {
   const r = await page.evaluate(() => {
@@ -160,7 +167,7 @@ export async function polygonWalk() {
   await page.reload();
   await page.waitForSelector(".app.has-project", { timeout: 30000 });
   await wait(1500);
-  await openSheetTab(page, "B1");
+  await openTab("B1");
   await wait(1000);
   say("after reload: points", (await views())[0]?.clip?.length);
   await shot("p7-reloaded");
@@ -227,7 +234,7 @@ export async function calloutWalk() {
  */
 export async function keyWalk() {
   for (const id of ["B1", "B2"]) {
-    await openSheetTab(page, id);
+    await openTab(id);
     await wait(2500);
     const key = page.locator("[data-viewport-picture='key']");
     const box = (await key.count()) ? await key.boundingBox() : null;
@@ -254,7 +261,7 @@ try {
   await page.goto(`${base}/index.html?reset`);
   await page.waitForSelector(".app.has-project", { timeout: 30000 });
   await wait(1500);
-  await openSheetTab(page, "B1");
+  await openTab("B1");
   await wait(800);
   const only = process.env.LOOK_ONLY ?? "all";
   if (only === "all" || only === "polygon") await polygonWalk();
