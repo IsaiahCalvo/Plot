@@ -2918,6 +2918,34 @@ button.sc-sync:hover > span {
   min-width: 0;
 }
 
+/* Attached documents on the Drawing List panel (slice 19): the name with Remove, what PDF it carries, Attach PDF. */
+.fp-attach + .fp-attach {
+  border-top: 1px solid var(--hairline);
+  margin-top: 4px;
+  padding-top: 4px;
+}
+.fp-attach .fp-attach-pdf {
+  margin: 2px 0 0;
+  overflow-wrap: anywhere;
+}
+.fp-attach .pp-actions {
+  padding: var(--sp-05) 0;
+}
+/* The picker is the button itself: the file input covers it (never a 1 px hidden input). */
+.fp-attach-file {
+  position: relative;
+  overflow: hidden;
+}
+.fp-attach-file input[type="file"] {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+.fp-attach-file:focus-within {
+  box-shadow: var(--focus-ring);
+}
+
 /* A custom table's Columns control (slice 17): names to type over, in the Print panel's look. */
 .ct-cols .ct-col {
   gap: var(--sp-05);

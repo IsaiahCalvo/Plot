@@ -44,11 +44,15 @@ export function layoutRevision(
   const revX = x0 + PX + TB_CSS.revHeadPad.x;
   texts.push({ x: revX, baseline, text: "REVISION", sizePt: TB_CSS.revision.sizePt, bold: false, color: TB_CSS.ink });
   if (stamp) {
+    const stampX = revX + widthIn("REVISION", TB_CSS.revision) + TB_CSS.revHeadGap;
+    // A long mark (a draft print's "DRAFT — NOT FOR CONSTRUCTION") shrinks to stay inside the box.
+    const room = x0 + w - TB_CSS.revHeadPad.x - stampX;
+    const full = widthIn(stamp, TB_CSS.record);
     texts.push({
-      x: revX + widthIn("REVISION", TB_CSS.revision) + TB_CSS.revHeadGap,
+      x: stampX,
       baseline,
       text: stamp,
-      sizePt: TB_CSS.record.sizePt,
+      sizePt: full > room ? TB_CSS.record.sizePt * (room / full) : TB_CSS.record.sizePt,
       bold: false,
       color: TB_CSS.recordColor,
     });

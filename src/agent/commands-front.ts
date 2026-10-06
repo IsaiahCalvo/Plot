@@ -9,6 +9,7 @@ import { allSheets, drawingNumber } from "../document/sheet.ts";
 import { ArgsError, arg, flag, flags, need, type Args } from "./args.ts";
 import { findBlockRef, findSheetRef } from "./refs.ts";
 import { read, write, type Command } from "./command-types.ts";
+import { ATTACHMENT_COMMANDS, attachmentView } from "./commands-attachment.ts";
 
 /**
  * The front of the set: A01 Cover, A02 Legend, A03 Drawing List, and the
@@ -31,7 +32,9 @@ export function frontView(document: PlotDocument) {
     pendingRfis: rfisOf(front).map((rfi, index) => ({ row: index + 1, ...rfi })),
     cableTypes: cablesInSet(document).map((type) => type.code),
     typicals: typicalIndex(document),
-    drawingList: { issues: list.issues.map((issue) => issue.number), rows: list.rows.map((row) => ({ sheet: row.number, title: row.title, issued: list.issues.filter((_, index) => row.marks[index]).map((issue) => issue.number) })) },
+    drawingList: { issues: list.issues.map((issue) => issue.number), rows: list.rows.map((row) => (row.attached ? { attached: true, title: row.title } : { sheet: row.number, title: row.title, issued: list.issues.filter((_, index) => row.marks[index]).map((issue) => issue.number) })) },
+    // Outside documents on the Drawing List as Attached rows: off the Sheet count, their PDFs at the end of the Issue.
+    attachments: attachmentView(document),
     issues: (document.issues ?? []).map((issue) => ({ revision: issue.number, date: issue.date, description: issue.description, basis: issue.basis, by: issue.by, sheets: issue.sheetIds.map(drawingNumber) })),
     nextRevision: nextIssueNumber(document),
     // Title blocks read the issues (slice 14); these are the rows set by hand on one Sheet.
@@ -170,6 +173,7 @@ export const FRONT_COMMANDS: Command[] = [
         return [{ type: "editFront", edit: { field: "rfi", index, rfi } }];
       }),
   },
+  ...ATTACHMENT_COMMANDS,
   {
     name: "front revision",
     usage: 'plot front revision <job> --description "Issued for Submittal" [--number 1] [--date 10/02/26] [--basis "Up to Bulletin 8"] [--by IC] [--sheets A01,B01] | --edit 1 [--description "..."] [--date ..] [--by ..] [--number ..] [--basis ..] [--sheet B01] [--leave-out B02,B03] [--put-in B02] [--use-set B01]',

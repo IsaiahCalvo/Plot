@@ -80,6 +80,7 @@ import {
 } from "./print-underlay-pdf.ts";
 import { onPaper, type PrintPaper } from "./print-paper.ts";
 import { printedUnderlayName } from "./map-sources.ts";
+import { appendAttachments } from "./print-attachments.ts";
 
 export type PrintScope =
   | { readonly kind: "all" }
@@ -180,7 +181,10 @@ function clip(value: string, max: number): string {
   return `${value.slice(0, Math.max(0, max - 1))}…`;
 }
 
-function drawTitleBlock(page: PdfPageBuilder, document: PrintDocument, sheet: Sheet): void {
+/** The red words a one-off draft print carries in its title block, where the status word goes. */
+export const DRAFT_MARK = "DRAFT — NOT FOR CONSTRUCTION";
+
+function drawTitleBlock(page: PdfPageBuilder, document: PrintDocument, sheet: Sheet, draft = false): void {
   const tb = sheet.titleBlock;
   page.fillRgb("#ffffff").rectIn(0, 0, ARCH_D_WIDTH_IN, ARCH_D_HEIGHT_IN, "f");
   page.strokeRgb("#111111").lineWidthIn(0.012);
@@ -196,8 +200,9 @@ function drawTitleBlock(page: PdfPageBuilder, document: PrintDocument, sheet: Sh
     site: tb.site,
     address: tb.address,
     drawingTitle: tb.drawingTitle || sheet.name,
-    forRecord: tb.forRecord,
-    stamp: tb.stamp,
+    // A draft print says so in red beside REVISION, in place of the set's status word.
+    forRecord: draft || tb.forRecord,
+    stamp: draft ? DRAFT_MARK : tb.stamp,
     revisions: sheetRevisionRows(sheet, document.issues),
     companyAddress: tb.companyAddress,
     companyPhone: tb.companyPhone,
@@ -412,10 +417,10 @@ export function madeContentOps(document: PrintDocument, sheet: Sheet): string | 
   return drawMadeContent(page, document, sheet) ? page.build().operators : null;
 }
 
-function renderSheetPage(document: PrintDocument, sheet: Sheet, pdfSource: PdfUnderlaySource | null, planText: readonly PlanTextBox[]): BuiltSheetPage {
+function renderSheetPage(document: PrintDocument, sheet: Sheet, pdfSource: PdfUnderlaySource | null, planText: readonly PlanTextBox[], draft = false): BuiltSheetPage {
   const page = new PdfPageBuilder();
   let use: PdfUnderlayUse | null = null;
-  drawTitleBlock(page, document, sheet);
+  drawTitleBlock(page, document, sheet, draft);
   if (isPatchingSheet(sheet)) {
     drawMadeContent(page, document, sheet);
     drawShapes(page, sheet);
@@ -514,11 +519,33 @@ export function setPaper(document: Pick<PrintDocument, "printPaper">): PrintPape
 
 /** Every page of a set prints on one paper, the Project's Paper pick: an Issue picks no paper of its own (Isaiah, 2026-10-02). */
 export async function renderIssuePdf(document: PrintDocument, scope?: PrintScope): Promise<Uint8Array> {
-  const sheets = sheetsForIssue(document, scope);
+  const bytes = await renderSheetsPdf(document, sheetsForIssue(document, scope), false);
+  // The Drawing List's Attached PDFs go at the end of the whole set, never with a page range (slice 19).
+  return !scope || scope.kind === "all" ? appendAttachments(bytes, document.front?.attachments) : bytes;
+}
+
+/**
+ * One Sheet printed on its own, marked "DRAFT — NOT FOR CONSTRUCTION" in its
+ * title block (slice 19): a draft goes out once for a look without joining
+ * the set, so nothing is recorded and no count changes.
+ */
+export async function renderDraftPdf(document: PrintDocument, sheetId: string): Promise<Uint8Array> {
+  const sheet = allSheets(document).find((item) => item.id === sheetId);
+  if (!sheet) throw new IssueError("That Sheet is not in this job");
+  return renderSheetsPdf(document, [sheet], true);
+}
+
+/** The PDF file name a draft print gets: "Lincoln MS C02 Draft.pdf". */
+export function draftPdfName(base: string, sheetId: string): string {
+  const stem = validatePlotName(base.replace(/\.(plt|pdf)$/i, ""), "File name");
+  return `${stem} ${drawingNumber(sheetId).replace(/[<>:"/\\|?*]/g, "-")} Draft.pdf`;
+}
+
+async function renderSheetsPdf(document: PrintDocument, sheets: readonly Sheet[], draft: boolean): Promise<Uint8Array> {
   const sources = await loadPdfUnderlays(sheets);
   // The plan's words, read as the desk reads them, so each Zone tag steps off the architect's label in the same spot.
   const words = await Promise.all(sheets.map((sheet) => (isPatchingSheet(sheet) || isDetailSheet(sheet) || isRiserSheet(sheet) ? Promise.resolve([]) : loadPlanText(sheet).catch(() => []))));
-  const built = sheets.map((sheet, index) => renderSheetPage(document, sheet, sources.get(sheet.id) ?? null, words[index] ?? []));
+  const built = sheets.map((sheet, index) => renderSheetPage(document, sheet, sources.get(sheet.id) ?? null, words[index] ?? [], draft));
   const bytes = await writeArchDPdf(built.map((item) => item.page));
   // Half size (11x17) is one transform per page at write time (riser decision 11).
   return onPaper(await attachPdfUnderlays(bytes, built.map((item) => item.use)), setPaper(document));

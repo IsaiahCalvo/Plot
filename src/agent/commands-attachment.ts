@@ -1,0 +1,77 @@
+import { existsSync, readFileSync } from "node:fs";
+import path from "node:path";
+import type { PlotAction, PlotDocument } from "../document/model.ts";
+import { attachmentsOf, frontOf, type Attachment, type AttachmentFile } from "../document/front-matter.ts";
+import { readAttachmentFile } from "../document/print-attachments.ts";
+import { ArgsError, arg, flag, type Args } from "./args.ts";
+import { AgentError } from "./session.ts";
+import { write, type Command } from "./command-types.ts";
+
+/**
+ * `plot front attachment add|edit|delete` (slice 19): an outside document on
+ * the Drawing List as an Attached row, off the Sheet count, with no title
+ * block. `--file` attaches its PDF, which a whole-set Issue prints at the end.
+ */
+
+export function attachmentView(document: PlotDocument) {
+  return attachmentsOf(frontOf(document)).map((item, index) => ({ row: index + 1, title: item.title, ...(item.file ? { file: item.file.name, pages: item.file.pages } : {}) }));
+}
+
+async function fileOf(args: Args): Promise<AttachmentFile | null | undefined> {
+  const given = flag(args, "file");
+  if (given === undefined) return undefined;
+  // --file "" takes the PDF off the row and keeps the row.
+  if (given === "true" || !given.trim()) return null;
+  const file = path.resolve(given);
+  if (!existsSync(file)) throw new ArgsError(`There is no file at ${file}`);
+  const read = await readAttachmentFile(path.basename(file), new Uint8Array(readFileSync(file)));
+  if (typeof read === "string") throw new AgentError(read);
+  return read;
+}
+
+function rowOf(list: readonly Attachment[], args: Args): number {
+  const raw = arg(args, 1, "the row number, like 1");
+  const n = Number(raw);
+  if (list.length === 0) throw new AgentError("The Drawing List has no attachments yet. Add one with plot front attachment add.");
+  if (!Number.isInteger(n) || n < 1 || n > list.length) throw new ArgsError(`Give a row from 1 to ${list.length}, not "${raw}"`);
+  return n - 1;
+}
+
+const step = (index: number, attachment: Attachment | null): PlotAction => ({ type: "editFront", edit: { field: "attachment", index, attachment } });
+
+export const ATTACHMENT_COMMANDS: Command[] = [
+  {
+    name: "front attachment add",
+    usage: 'plot front attachment add <job> --title "Manufacturer cut sheets" [--file /full/path/cut-sheets.pdf]',
+    summary: "List an outside document on the Drawing List as an Attached row. It has no title block and stays off the Sheet count. With --file, its PDF prints at the end of a whole-set Issue.",
+    run: async (ctx, args) => {
+      const title = flag(args, "title");
+      if (title === undefined || title === "true" || !title.trim()) throw new ArgsError('Give --title "Manufacturer cut sheets"');
+      const file = await fileOf(args);
+      return write(ctx, args, (doc) => [step(attachmentsOf(frontOf(doc)).length, { title, ...(file ? { file } : {}) })]);
+    },
+  },
+  {
+    name: "front attachment edit",
+    usage: 'plot front attachment edit <job> <row> [--title "Fire alarm narrative"] [--file /full/path/narrative.pdf | --file ""]',
+    summary: 'Change an Attached row: its name, or its PDF. --file "" takes the PDF off and keeps the row.',
+    run: async (ctx, args) => {
+      const title = flag(args, "title");
+      const file = await fileOf(args);
+      if (title === undefined && file === undefined) throw new ArgsError('Say what to change: --title "words" or --file path.pdf');
+      return write(ctx, args, (doc) => {
+        const list = attachmentsOf(frontOf(doc));
+        const index = rowOf(list, args);
+        const was = list[index]!;
+        const kept = file === undefined ? was.file : file ?? undefined;
+        return [step(index, { title: title === undefined || title === "true" ? was.title : title, ...(kept ? { file: kept } : {}) })];
+      });
+    },
+  },
+  {
+    name: "front attachment delete",
+    usage: "plot front attachment delete <job> <row>",
+    summary: "Take an Attached row off the Drawing List, with its PDF.",
+    run: (ctx, args) => write(ctx, args, (doc) => [step(rowOf(attachmentsOf(frontOf(doc)), args), null)]),
+  },
+];

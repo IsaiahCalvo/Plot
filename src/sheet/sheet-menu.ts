@@ -6,6 +6,7 @@ import { openDeleteSheet } from "./sheet-delete.ts";
 import { floatBeside } from "../shell/float.ts";
 import { addSheetAt, esc, icon, menuButton, moveSheetTo, nextFloor, renameSheet, sectionOfSheet, sheetHost, sheetTitle } from "./sheet-manage.ts";
 import { keyText } from "../shell/keymap.ts";
+import { printDraftNow } from "../shell/print-draft-slot.ts";
 
 /**
  * The one menu for a Sheet, on a right-click of its row in the Sheets panel or
@@ -88,6 +89,7 @@ export function openSheetMenu(input: { sheetId: string; x: number; y: number; an
     <label class="menu-field"><span>Floor in the building</span><input data-sheet-floor type="number" min="1" step="1" inputmode="numeric" value="${sheet.buildingFloor}" ${patching ? "disabled" : ""} /></label>
     <div class="menu-rule" role="separator"></div>
     ${inSetItem(sheet)}
+    ${isAuthoredSheetKind(sheet.kind) && !isInSet(sheet) ? `${menuButton("print-draft", "Print this draft", icon("print", 14), false)}<div class="menu-rule" role="separator"></div>` : ""}
     ${menuButton("delete", patching ? "Take the Patching Schedule off the Sheets…" : "Delete…", icon("trash", 14), false, keyText("delete"))}`;
   const done = mountMenu(menu, input.x, input.y, input.anchor);
   menu.querySelector<HTMLSelectElement>("[data-sheet-section]")?.addEventListener("change", (event) => {
@@ -121,6 +123,7 @@ export function openSheetMenu(input: { sheetId: string; x: number; y: number; an
     if (what === "up") moveSheetTo(sheet.id, where.letter, where.index - 1);
     if (what === "down") moveSheetTo(sheet.id, where.letter, where.index + 1);
     if (what === "delete") openDeleteSheet(sheet.id);
+    if (what === "print-draft") printDraftNow.peek()?.(sheet.id);
     if (what === "in-set") {
       const on = !isInSet(sheet);
       const number = drawingNumber(sheet.id);
