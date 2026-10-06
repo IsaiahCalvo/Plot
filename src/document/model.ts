@@ -282,6 +282,8 @@ import { markTableCopiedOn } from "./tables/excel.ts";
 import { isSetScheduleSheet, setSchedulesOnSheets, withSetScheduleSheets } from "./set-schedules/sheets.ts";
 import { customSheetFields, customTableOf, isCustomKind, customIdOf } from "./tables/custom.ts";
 import { applyCustomTableAction, CustomTableError, isCustomTableAction, type CustomTableAction } from "./tables/custom-actions.ts";
+import { applyHandGearAction, HandGearError, isHandGearAction, type HandGearAction } from "./hand-gear-actions.ts";
+import { handLayoutField } from "./hand-gear.ts";
 import { withCustomPages } from "./tables/custom-pages.ts";
 
 export const PLOT_KIND = "plot.plt" as const;
@@ -502,6 +504,8 @@ export type PlotAction =
   | LinkAction
   /** His own tables (tables/custom-actions.ts, slice 17). */
   | CustomTableAction
+  /** Layouts he draws himself (hand-gear-actions.ts, slice 18). */
+  | HandGearAction
   | { readonly type: "renameProject"; readonly name: string }
   | { readonly type: "setSymbolStyle"; readonly symbolSizeIn?: number; readonly tagSizePt?: number; readonly blackSymbols?: boolean; readonly lineSymbols?: boolean }
   | { readonly type: "setPrintPaper"; readonly paper: "archD" | "ansiB" }
@@ -2051,6 +2055,14 @@ function applyActionCore(input: {
       throw new PlotDocumentError(error instanceof PanelHandError ? error.message : "Plot can't make that panel change");
     }
   }
+  if (isHandGearAction(action)) {
+    try {
+      const changed = applyHandGearAction(document, action);
+      return changed === document ? document : { ...changed, project: { ...document.project, updatedAt: nowIso(input.now) } };
+    } catch (error) {
+      throw new PlotDocumentError(error instanceof HandGearError ? error.message : "Plot can't change that layout");
+    }
+  }
   if (isCustomTableAction(action)) {
     try {
       const changed = applyCustomTableAction(document, action);
@@ -3292,6 +3304,7 @@ function parseSheet(value: unknown, projectName: string): Sheet {
     ...(value.oldFrame === true ? { oldFrame: true as const } : {}),
     ...(value.inSet === false ? { inSet: false as const } : {}),
     ...customSheetFields(value),
+    ...handLayoutField(value),
   });
 }
 

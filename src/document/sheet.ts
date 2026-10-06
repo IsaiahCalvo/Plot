@@ -12,6 +12,7 @@ import { scaleLabelOnPaper, scaleOfLabel } from "./scale.ts";
 import { STRIP_HEIGHT_IN, STRIP_RIGHT_IN } from "../sheet/title-block-layout.ts";
 import type { Underlay } from "./underlay.ts";
 import type { CustomPage, CustomTable } from "./tables/custom.ts";
+import type { HandLayout } from "./hand-gear.ts";
 
 export const AUTHORED_SHEET_KINDS = [
   "cover",
@@ -134,6 +135,11 @@ export type Sheet = {
   readonly customTable?: CustomTable;
   /** The second page and on of a long custom table: which table, which page. */
   readonly customPage?: CustomPage;
+  /**
+   * A wall or panel layout he draws himself from the Equipment Stencil
+   * (BUILD-PLAN slice 18, hand-gear.ts). Absent on every other Sheet.
+   */
+  readonly handLayout?: HandLayout;
 };
 
 export const TITLE_BLOCK_TEXT_FIELDS = [

@@ -125,3 +125,17 @@ export function switchFor(maker: SwitchMaker | undefined, drops: number): Equipm
 }
 
 export const RACK_BY_CHOICE: Readonly<Record<"6" | "12" | "18", Equipment>> = { "6": GEAR.RACK6!, "12": GEAR.RACK12!, "18": GEAR.RACK18! };
+
+/** Rack gear: it takes rack units and snaps to a rack's U rows on a wall you draw yourself (BUILD-PLAN slice 18). */
+export const RACK_GEAR_KINDS: ReadonlySet<GearKind> = new Set<GearKind>(["patchPanel", "networkSwitch", "cableManager", "fiberEnclosure", "pdu", "ups", "nvr"]);
+
+/**
+ * The plywood and the trough, which a wall you draw yourself places like any
+ * box (wall-layouts.md "From scratch"). Plot's own wall layouts draw them
+ * from the closet; these carry the same sizes and words.
+ */
+export const WALL_PARTS = {
+  PLY: { id: "PLY", label: "Plywood, 4 x 8", description: "Fire-Rated Plywood, 8'x4' (HxW) (by others)", size: { h: 96, w: 48, d: 0.75 } },
+  PLY44: { id: "PLY44", label: "Plywood, 4 x 4", description: "Fire-Rated Plywood, 4'x4' (HxW) (by others)", size: { h: 48, w: 48, d: 0.75 } },
+  TROUGH: { id: "TROUGH", label: "Wiring Trough, 4 ft", description: "4\"x4\" Wiring Trough", size: { h: 4, w: 48, d: 4 } },
+} as const;
