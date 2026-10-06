@@ -2718,7 +2718,12 @@ async function applyPastedSchedule(text: string): Promise<void> {
   render();
 }
 
+/** Where the rows being imported came from: the file's own name, so a CSV is not called Excel. */
+let importFrom = "Excel";
+const importedFrom = (message: string): string => message.replace(/^Imported from Excel\./, `Imported from ${importFrom}.`);
+
 async function importScheduleXlsx(file: File): Promise<void> {
+  importFrom = file.name || "the file";
   try {
     const bytes = new Uint8Array(await file.arrayBuffer());
     if (isReadOnlyScheduleKind(state.document?.scheduleView)) {
@@ -2732,6 +2737,8 @@ async function importScheduleXlsx(file: File): Promise<void> {
     if (!(error instanceof ScheduleClashError) && !(error instanceof PatchingClashError)) {
       setStatus(error instanceof Error ? error.message : "Plot can't import that Excel file", "error");
     }
+  } finally {
+    importFrom = "Excel";
   }
   render();
 }
@@ -2767,7 +2774,7 @@ async function applyTableRows(rows: readonly (readonly string[])[], resolutions?
   state.document = outcome.document;
   keepStripAsItWas(table, wasView);
   await persistOpen("Saved Schedule");
-  setStatus(outcome.message, outcome.missed ? "error" : "ok");
+  setStatus(importedFrom(outcome.message), outcome.missed ? "error" : "ok");
 }
 
 /**
@@ -2938,7 +2945,7 @@ function countOtherChanges(action: PlotAction): number {
  * held back, so a clean import is one toast (workflow audit 4).
  */
 function reviewImport(kind: OpenScheduleKind, report: ImportReport, onAdd: (blocks: Record<string, string>) => void): void {
-  setStatus(`Imported from Excel. ${importSummary(report)}.`);
+  setStatus(importedFrom(`Imported from Excel. ${importSummary(report)}.`));
   if (report.skipped.length > 0 && state.document) {
     openImportReview({ report, options: reviewBlockOptions(state.document, kind), source: "Excel", onAdd });
   }

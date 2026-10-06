@@ -67,7 +67,10 @@ export function labelUnderRule(label: string, rule: string, cables: readonly Pic
   const house = houseTail(cables);
   const mine = tailOf(label);
   if (house !== undefined && mine !== undefined && mine !== house) return label;
-  return `${label.split("-")[0]}-${tail}`;
+  const head = label.split("-")[0] ?? "";
+  // A head with no letters is Schneider's own building number ("310-Fyy-Czz"), not a kind of cable: the rule names it.
+  if (!/[A-Za-z]/.test(head)) return rule.trim();
+  return `${head}-${tail}`;
 }
 
 function withLabelRule(cables: readonly CableSpec[], rule: string): CableSpec[] {
