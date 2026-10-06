@@ -1,6 +1,6 @@
 import polygonClipping, { type MultiPolygon, type Polygon, type Ring } from "polygon-clipping";
 import { distance, MIN_SEGMENT_IN, type Point } from "./geom.ts";
-import type { WallGeom } from "./walls.ts";
+import type { WallFill, WallGeom } from "./walls.ts";
 
 /**
  * Joined wall outlines. Two open-source pieces, no invented kernel:
@@ -21,10 +21,23 @@ import type { WallGeom } from "./walls.ts";
 export type WallInput = { readonly id: string; readonly geom: WallGeom };
 
 /** One merged piece of wall: the outer ring first, then any holes (the rooms). */
-export type WallBody = { readonly rings: readonly (readonly Point[])[]; readonly filled: boolean };
+export type WallBody = {
+  readonly rings: readonly (readonly Point[])[];
+  readonly filled: boolean;
+  /** The heaviest Stroke weight of the walls merged into this body, paper inches (wall-scene.ts). */
+  readonly weightIn?: number;
+};
+
+/**
+ * The part of the merged walls one fill covers: each wall paints its own Fill,
+ * so one hollow wall in a closed room stays hollow. Outer ring first, holes after.
+ */
+export type WallFillArea = { readonly fill: Exclude<WallFill, "none">; readonly rings: readonly (readonly Point[])[] };
 
 export type WallOutline = {
   readonly bodies: readonly WallBody[];
+  /** Where Solid and Hatch paint, under the merged outline's stroke. */
+  readonly fills: readonly WallFillArea[];
   /** Closed rooms: the inside faces of walls that close a loop, before doors are cut. */
   readonly rooms: readonly (readonly Point[])[];
 };
@@ -180,7 +193,7 @@ export function openingCut(geom: WallGeom, offsetIn: number, widthIn: number): P
 }
 
 /** A point inside the wall's solid run, clear of its holes, to learn whether a merged body is filled. */
-function solidSample(geom: WallGeom): Point {
+export function solidSample(geom: WallGeom): Point {
   const length = distance(geom.a, geom.b);
   const cuts = geom.openings.map((o) => [o.offsetIn - o.widthIn / 2, o.offsetIn + o.widthIn / 2] as const).sort((l, r) => l[0] - r[0]);
   let best: [number, number] = [0, length];
@@ -280,10 +293,39 @@ function signedArea(ring: readonly Point[]): number {
   return sum / 2;
 }
 
+/** Each fill's area: its walls' own pieces, plus the hubs they meet at, less the door and window holes. Solid wins a shared hub. */
+function fillAreas(walls: readonly WallInput[], pieces: Map<string, Point[]>, hubs: readonly Point[][], cuts: readonly Polygon[]): WallFillArea[] {
+  const kinds = ["solid", "hatch"] as const;
+  const taken = new Set<number>();
+  return kinds.flatMap((fill) => {
+    const mine = walls.filter((wall) => wall.geom.fill === fill);
+    const polys: Polygon[] = mine.flatMap((wall) => {
+      const piece = pieces.get(wall.id);
+      return piece && piece.length >= 3 ? [[toRing(piece)]] : [];
+    });
+    hubs.forEach((hub, index) => {
+      if (!taken.has(index) && hub.length >= 3 && mine.some((wall) => pointInRing(wall.geom.a, hub) || pointInRing(wall.geom.b, hub))) {
+        taken.add(index);
+        polys.push([toRing(hub)]);
+      }
+    });
+    if (polys.length === 0) return [];
+    let area: MultiPolygon = safeUnion(polys);
+    if (cuts.length > 0) {
+      try {
+        area = polygonClipping.difference(area, ...cuts);
+      } catch {
+        // Keep the uncut area: a fill over a door beats no fill.
+      }
+    }
+    return area.map((poly) => ({ fill, rings: poly.map(fromRing) }));
+  });
+}
+
 /** Every wall on a Sheet as merged, holed outlines, plus the closed rooms they make. */
 export function wallOutline(walls: readonly WallInput[]): WallOutline {
   if (walls.length === 0) {
-    return { bodies: [], rooms: [] };
+    return { bodies: [], rooms: [], fills: [] };
   }
   const { pieces, hubs } = wallPieces(walls);
   const polys: Polygon[] = [...pieces.values(), ...hubs].filter((ring) => ring.length >= 3).map((ring) => [toRing(ring)]);
@@ -300,12 +342,13 @@ export function wallOutline(walls: readonly WallInput[]): WallOutline {
       cut = merged;
     }
   }
-  const samples = walls.filter((wall) => wall.geom.fill === "solid").map((wall) => solidSample(wall.geom));
-  const bodies = cut.map((poly) => {
+  const fills = fillAreas(walls, pieces, hubs, cuts);
+  const samples = walls.filter((wall) => wall.geom.fill !== "none").map((wall) => solidSample(wall.geom));
+  const bodies = cut.map((poly): WallBody => {
     const rings = poly.map(fromRing);
     const outer = rings[0] ?? [];
     const filled = samples.some((sample) => pointInRing(sample, outer) && !rings.slice(1).some((hole) => pointInRing(sample, hole)));
     return { rings, filled };
   });
-  return { bodies, rooms };
+  return { bodies, rooms, fills };
 }

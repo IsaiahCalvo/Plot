@@ -69,7 +69,12 @@ export function cleanDoorNumber(value: unknown): string {
   return typeof value === "string" ? value.replace(/\s+/g, " ").trim().slice(0, DOOR_NUMBER_MAX).trim() : "";
 }
 
-export type WallFill = "solid" | "none";
+/** How a wall's body paints: a gray poche (solid), 45° hatch lines, or hollow. */
+export type WallFill = "solid" | "hatch" | "none";
+
+export function parseWallFill(value: unknown): WallFill {
+  return value === "none" || value === "hatch" ? value : "solid";
+}
 
 export type WallGeom = {
   readonly kind: "wall";
@@ -175,5 +180,5 @@ export function parseWallGeom(value: Record<string, unknown>): WallGeom {
   const thicknessIn = requireThickness(requireFinite(value.thicknessIn as number, "Wall thickness"));
   const lengthIn = distance(a, b);
   const openings = Array.isArray(value.openings) ? value.openings.map((item) => parseOpening(item, lengthIn)) : [];
-  return { kind: "wall", a, b, thicknessIn, fill: value.fill === "none" ? "none" : "solid", openings };
+  return { kind: "wall", a, b, thicknessIn, fill: parseWallFill(value.fill), openings };
 }
