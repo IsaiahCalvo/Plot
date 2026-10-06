@@ -12,6 +12,8 @@ import path from "node:path";
 import { createProject, preparePlotForSave, type PlotAction, type PlotDocument } from "../../src/document/index.ts";
 import { builtinTypicalsLibrary } from "../../src/document/typicals-builtin.ts";
 import { withEdcBlockDefaults } from "../../src/document/block-defaults.ts";
+import { PRINTED_SCHEDULES } from "../../src/document/schedule-actions.ts";
+import { patchingLinesOf } from "../../src/document/patching.ts";
 import { SET_SCHEDULE_KINDS, rowCount, setScheduleOf } from "../../src/document/set-schedules/index.ts";
 import { act, dropAll, planToSheet, placeSchoolPlan, type Drop } from "./site-job-kit.ts";
 import { addSitePlan } from "./site-plan-sheet.ts";
@@ -185,21 +187,38 @@ function groundFloor(doc0: PlotDocument, plan1: Buffer): { doc: PlotDocument; wi
   return { doc, wing, switches };
 }
 
+/**
+ * Slice 12: schedules print by themselves. A sample job is built with them
+ * off (each of its hundreds of steps would lay them out again), then puts in
+ * every one it fills, as a new job would have them, and leaves the rest
+ * automatic: an empty LENS, paging or clock schedule prints no "No devices
+ * yet." page (bughunt 11), and appears with its first row.
+ */
+function buildingOff(doc: PlotDocument): PlotDocument {
+  return { ...doc, schedulesOff: [...PRINTED_SCHEDULES] };
+}
+
+function schedulesIn(doc: PlotDocument): PlotDocument {
+  let next = doc;
+  for (const kind of SET_SCHEDULE_KINDS) if (rowCount(setScheduleOf(next, kind)) > 0) next = act(next, { type: "setScheduleInSet", kind, on: true } as PlotAction);
+  if (patchingLinesOf(next).length > 0) next = act(next, { type: "setScheduleInSet", kind: "patching", on: true } as PlotAction);
+  return { ...next, schedulesOff: [] };
+}
+
 export function sampleSchool(plan1: Buffer, aerial: Buffer): PlotDocument {
-  let doc = act(createProject({ name: "Sample School" }), { type: "createFrontSheets" } as PlotAction, { type: "createSheet", section: "B", name: "First Floor Plan", buildingFloor: 1 });
+  let doc = act(buildingOff(createProject({ name: "Sample School" })), { type: "createFrontSheets" } as PlotAction, { type: "createSheet", section: "B", name: "First Floor Plan", buildingFloor: 1 });
   doc = titleBlock(withTypicals(doc), "Sample School");
   const ground = groundFloor(doc, plan1);
   doc = wingToIdf(closets(ground.doc, 1, ground.switches), ground.wing);
   doc = homeRuns(doc);
   doc = landOnSwitches(addSitePlan(doc, aerial));
-  // Only the schedules this school fills: an empty LENS, paging or clock schedule printed "No devices yet." on five pages (bughunt 11).
-  for (const kind of SET_SCHEDULE_KINDS) if (rowCount(setScheduleOf(doc, kind)) > 0) doc = act(doc, { type: "putScheduleOnSheets", kind } as PlotAction);
+  doc = schedulesIn(doc);
   doc = act(doc, { type: "recordIssue", issue: { number: "0", date: "10/01/26", description: "Submittal", basis: "Sample drawings", by: "EDC" } } as PlotAction);
   return act(renumbered(systemsEverywhere(doc)), { type: "clearSelection" }, { type: "setLastOpenSheet", sheetId: "B1" });
 }
 
 export function sampleTwoStory(plan1: Buffer, plan2: Buffer): PlotDocument {
-  let doc = act(createProject({ name: "Sample Two-Story School" }), { type: "createFrontSheets" } as PlotAction, { type: "createSheet", section: "B", name: "First Floor Plan", buildingFloor: 1 }, { type: "createSheet", section: "B", name: "Second Floor Plan", buildingFloor: 2 });
+  let doc = act(buildingOff(createProject({ name: "Sample Two-Story School" })), { type: "createFrontSheets" } as PlotAction, { type: "createSheet", section: "B", name: "First Floor Plan", buildingFloor: 1 }, { type: "createSheet", section: "B", name: "Second Floor Plan", buildingFloor: 2 });
   doc = titleBlock(withTypicals(doc), "Sample Two-Story School");
   const ground = groundFloor(doc, plan1);
   doc = placeSchoolPlan(ground.doc, "B2", plan2, "Sample School Floor 2.pdf");
@@ -207,7 +226,7 @@ export function sampleTwoStory(plan1: Buffer, plan2: Buffer): PlotDocument {
   doc = upstairs.doc;
   const switches = { ...ground.switches, "closet-idf2": upstairs.ids.at(-2)! };
   doc = landOnSwitches(wingToIdf(closets(doc, 2, switches), ground.wing));
-  doc = homeRuns(doc);
+  doc = schedulesIn(homeRuns(doc));
   return act(renumbered(systemsEverywhere(doc)), { type: "clearSelection" }, { type: "setLastOpenSheet", sheetId: "B1" });
 }
 

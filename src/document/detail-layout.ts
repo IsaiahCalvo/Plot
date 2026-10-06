@@ -125,7 +125,8 @@ function noOrphan(lines: string[]): string[] {
  * even when one title takes two lines.
  */
 function drawingTopOf(titleRows: number): number {
-  return PAD_IN + titleRows * lineIn(DETAIL_TITLE_PT) + 0.25;
+  // 0.25 in under the last title's baseline, as before the titles moved up to the band (UI audit 5).
+  return TITLE_BASELINE_IN + (titleRows - 1) * lineIn(DETAIL_TITLE_PT) + 0.25;
 }
 
 /** Equal-column scales this far apart (largest over smallest) make a Sheet read as two type sizes. */
@@ -214,7 +215,7 @@ export function detailItems(input: {
     const left = x0 + PAD_IN;
     const inner = x1 - x0 - PAD_IN * 2;
     // The title, bold and centred, wrapped when a subtitle makes it long. Its first line sits on the one
-    // title band every page shares (UI audit 4); the drawing still starts where it did, under the tallest title.
+    // title band every page shares (UI audit 4); the drawing starts under the tallest title (UI audit 5).
     const heading = typicalHeading(typical);
     let y = TITLE_BASELINE_IN - lineIn(DETAIL_TITLE_PT);
     for (const line of titlesOf(typical, index)) {

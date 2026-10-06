@@ -37,14 +37,14 @@ describe("one title band", () => {
     expect(ys[1]! - ys[0]!).toBeCloseTo((DETAIL_TITLE_PT / 72) * 1.3, 9);
   });
 
-  it("sets wall layout titles on the band and leaves the drawing where it was", () => {
+  it("sets wall layout titles on the band and starts the drawing under them (UI audit 5)", () => {
     const column = (id: string, title: string) => ({ id, title, column: { drawing: { width: 4, height: 8, prims: [] }, box: { x: 0, y: 0, w: 4, h: 8 }, hash: id } });
     const items = wallFieldItems([column("a", "Wall Layout MDF (120)"), column("b", "Rack Elevation MDF (120)")] as never, 32.5, 22.9);
     const titles = items.flatMap((item) => (item.kind === "text" ? [item] : []));
     expect(titles.map((t) => t.y)).toEqual([titleBaselineIn(WALL.title), titleBaselineIn(WALL.title)]);
     const drawing = items.find((item) => item.kind === "generated")!;
-    // 0.35 in pad, one title line at 1.3 x its size, 0.25 in under it: the old drawing top.
-    expect(drawing.y).toBeCloseTo(0.35 + ((WALL.title / (11 / 24)) / 72) * 1.3 + 0.25, 9);
+    // 0.25 in under the title's baseline on the band (UI audit 5 moved it up with the title).
+    expect(drawing.y).toBeCloseTo(titleBaselineIn(WALL.title) + 0.25, 9);
   });
 
   it("sets the Legend headings and the Drawing List caption on the band", () => {

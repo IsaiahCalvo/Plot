@@ -5,9 +5,10 @@ import { findSheet } from "../src/document/sheet.ts";
 import { printPromptFrom, renderPrintDialogHtml } from "../src/sheet/print-ui.ts";
 import { deviceLinksSection } from "../src/sheet/typical-fields.ts";
 import { panelAction } from "../src/shell/selection-panel.ts";
+import { noAutoSchedules } from "./no-auto-schedules.ts";
 
 function job(): PlotDocument {
-  return applyAction({ document: createProject({ name: "Lincoln MS" }), action: { type: "createSheet", section: "B", buildingFloor: 1 } });
+  return applyAction({ document: noAutoSchedules(createProject({ name: "Lincoln MS" })), action: { type: "createSheet", section: "B", buildingFloor: 1 } });
 }
 
 function type(document: PlotDocument, sheetId: string, field: "systemsDescription" | "site" | "address", value: string): PlotDocument {

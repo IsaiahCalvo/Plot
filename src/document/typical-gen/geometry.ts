@@ -1,6 +1,7 @@
 /** Output geometry of the typical generator: paper inches, y down. */
 import { FONT_METRICS, METRIC_CHARS } from "./fonts/metrics.ts";
 import type { PathSeg } from "./symbols/types.ts";
+import { TYPE } from "../paper-tokens.ts";
 
 export type { PathSeg };
 
@@ -14,7 +15,7 @@ export const WEIGHT = {
 } as const;
 
 /** Text sizes, in points, measured from Schneider's detail sheets (5.04, 6.00, 9.96). */
-export const TEXT = { body: 5.04, name: 6, title: 9.96 } as const;
+export const TEXT = { body: TYPE.detailBody, name: TYPE.partLabel, title: TYPE.drawingTitle } as const;
 
 /**
  * Typefaces. SE-011 mixes Calibri (labels, keys, wiring words) and Arial

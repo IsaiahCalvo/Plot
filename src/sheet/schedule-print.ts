@@ -1,0 +1,147 @@
+import type { OpenScheduleKind, PlotDocument } from "../document/model.ts";
+import { isPatchingSheet, PATCHING_TITLE } from "../document/patching.ts";
+import { printedTitle, scheduleInSet } from "../document/schedule-actions.ts";
+import { printColumnsOf, type TableView } from "../document/schedule-placement.ts";
+import { SET_SCHEDULE_INFO, setScheduleOf, type SetScheduleKind } from "../document/set-schedules/index.ts";
+import { setScheduleKindOfSheet } from "../document/set-schedules/sheets.ts";
+import { tableSpec, TABLE_SPECS } from "../document/tables/index.ts";
+import { allSheets, drawingNumber } from "../document/sheet.ts";
+
+/**
+ * The schedule card's one Print control (slice 12): where the schedule
+ * prints, Take off the set or Put in the set, Go to its Sheets, and what it
+ * prints (columns, order, sort), saved in the job. It replaces Put on sheet,
+ * Show as a table on this Sheet, Put on Sheets and Go to Sheets.
+ */
+
+function esc(value: string): string {
+  return value.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll('"', "&quot;");
+}
+
+/** The printed schedule a card prints as: Door as Access, the Camera grid as the Camera Schedule. Null: always printed (G01, H01). */
+export function printTargetOf(kind: OpenScheduleKind): string | null {
+  if (kind === "enclosure" || kind === "board" || kind === "cableTypes") return null;
+  if (kind === "door") return "access";
+  return kind;
+}
+
+/** The Sheets a printed schedule is on now, by drawing number. */
+export function printedSheetIds(document: PlotDocument, target: string): string[] {
+  return allSheets(document)
+    .filter((sheet) => (target === "patching" ? isPatchingSheet(sheet) : setScheduleKindOfSheet(sheet) === target))
+    .map((sheet) => sheet.id);
+}
+
+function listWords(ids: readonly string[]): string {
+  const numbers = ids.map(drawingNumber);
+  if (numbers.length <= 3) return numbers.join(", ");
+  return `${numbers[0]} to ${numbers.at(-1)}`;
+}
+
+/** Remembered across repaints, so ticking a column keeps the panel open. */
+let openFor: string | null = null;
+
+function columnsHtml(document: PlotDocument, target: SetScheduleKind): string {
+  const columns = setScheduleOf(document, target).columns;
+  const view = document.tableViews?.[target];
+  const id = target === "camera" ? "camera" : target;
+  const matchBy = (TABLE_SPECS.find((spec) => spec.id === id)?.matchBy ?? "").toLowerCase();
+  const keyCol = (columns.find((column) => column.header.toLowerCase() === matchBy) ?? columns[0])!.key;
+  const header = (key: string): string => columns.find((column) => column.key === key)?.header ?? key;
+  const rows = printColumnsOf(columns.map((column) => column.key), view)
+    .map((item, index) => {
+      const isKey = item.key === keyCol;
+      const up = index > 0 ? `<button type="button" class="p-btn is-icon sc-print-up" data-print-up="${esc(item.key)}" aria-label="Print ${esc(header(item.key))} earlier" title="Print earlier">↑</button>` : `<span class="sc-print-up" aria-hidden="true"></span>`;
+      return `<div class="sc-print-col"><label title="${isKey ? `${esc(header(item.key))} always prints. Rows are known by it.` : ""}"><input type="checkbox" data-print-col="${esc(item.key)}" ${item.printed || isKey ? "checked" : ""} ${isKey ? "disabled" : ""} /> ${esc(header(item.key))}</label>${up}</div>`;
+    })
+    .join("");
+  const sort = view?.sort;
+  const options = [`<option value="">Plot's order</option>`, ...columns.map((column) => `<option value="${esc(column.key)}" ${sort?.col === column.key ? "selected" : ""}>${esc(column.header)}</option>`)].join("");
+  return `
+      <p class="sc-print-label">Columns to print</p>
+      <div class="sc-print-cols" data-print-cols data-plot-order="${esc(columns.map((column) => column.key).join(","))}">${rows}</div>
+      <label class="sc-print-row">Print in this order <select class="p-input" data-print-sort>${options}</select></label>
+      <label class="sc-print-row"><input type="checkbox" data-print-desc ${sort?.dir === "desc" ? "checked" : ""} ${sort ? "" : "disabled"} /> Last to first</label>
+      ${view ? `<button type="button" class="sc-menu-item" data-print-reset>Print Plot's columns and order</button>` : ""}`;
+}
+
+export function schedulePrintHtml(document: PlotDocument, kind: OpenScheduleKind): string {
+  const target = printTargetOf(kind);
+  let body: string;
+  if (kind === "cableTypes") {
+    body = `<p class="sc-print-where">Plot always prints the Cable Types the set uses on the Legend.</p>
+      <button type="button" class="sc-menu-item" data-put-schedule-sheets>Go to the Legend</button>`;
+  } else if (!target) {
+    const letter = tableSpec(kind).section;
+    body = `<p class="sc-print-where">Plot always prints this on the ${letter} Sheets, from your ${kind === "board" ? "panels" : "closets"}.</p>
+      <button type="button" class="sc-menu-item" data-put-schedule-sheets>Go to its Sheet</button>`;
+  } else {
+    const ids = printedSheetIds(document, target);
+    const title = target === "patching" ? PATCHING_TITLE : printedTitle(target);
+    const asOther = kind === "door" ? ` as the ${title}` : "";
+    const on = scheduleInSet(document, target);
+    const letter = target === "patching" ? "D" : SET_SCHEDULE_INFO[target as SetScheduleKind].section;
+    const where = ids.length > 0
+      ? `Prints${asOther} on ${listWords(ids)}. It updates with every edit.`
+      : on
+        ? `Prints${asOther} in Section ${letter} once it has a row.`
+        : `Off the set. Put it in to print it${asOther} in Section ${letter}.`;
+    body = `<p class="sc-print-where" data-print-where>${esc(where)}</p>
+      ${ids.length > 0 ? `<button type="button" class="sc-menu-item" data-put-schedule-sheets>Go to ${esc(drawingNumber(ids[0]!))}</button>` : ""}
+      <button type="button" class="sc-menu-item" data-print-set="${on ? "off" : "on"}">${on ? "Take off the set" : "Put in the set"}</button>
+      ${target === "patching" ? `<p class="sc-print-note">The Patching Schedule prints Schneider's columns.</p>` : on ? columnsHtml(document, target as SetScheduleKind) : ""}`;
+  }
+  const open = openFor === kind ? " open" : "";
+  return `<details class="sc-print" data-sc-print="${esc(kind)}"${open}>
+      <summary class="p-btn sc-print-btn" title="Where this schedule prints, and what it prints">Print</summary>
+      <div class="sc-menu sc-print-menu" role="group" aria-label="Print">${body}</div>
+    </details>`;
+}
+
+export type PrintHandlers = {
+  readonly onPrintSet?: (target: string, on: boolean) => void;
+  readonly onPrintView?: (target: string, view: TableView | null) => void;
+};
+
+/** Reads the panel's ticks back into one view and hands it on. */
+function viewOfPanel(panel: HTMLElement, moveUp?: string): TableView {
+  const keys = [...panel.querySelectorAll<HTMLInputElement>("[data-print-col]")].map((box) => box.dataset.printCol!);
+  if (moveUp) {
+    const at = keys.indexOf(moveUp);
+    if (at > 0) [keys[at - 1], keys[at]] = [keys[at]!, keys[at - 1]!];
+  }
+  const ticked = [...panel.querySelectorAll<HTMLInputElement>("[data-print-col]")].filter((box) => box.checked).map((box) => box.dataset.printCol!);
+  const sortCol = panel.querySelector<HTMLSelectElement>("[data-print-sort]")?.value ?? "";
+  const desc = panel.querySelector<HTMLInputElement>("[data-print-desc]")?.checked ?? false;
+  const all = ticked.length === keys.length;
+  const plot = panel.querySelector<HTMLElement>("[data-plot-order]")?.dataset.plotOrder ?? "";
+  const moved = keys.join(",") !== plot;
+  return { ...(all ? {} : { printColumns: ticked }), ...(moved ? { order: keys } : {}), ...(sortCol ? { sort: { col: sortCol, dir: desc ? "desc" : "asc" } } : {}) };
+}
+
+export function bindSchedulePrint(root: ParentNode, handlers: PrintHandlers): void {
+  const details = root.querySelector<HTMLDetailsElement>("[data-sc-print]");
+  if (!details) return;
+  const kind = details.dataset.scPrint as OpenScheduleKind;
+  const target = printTargetOf(kind);
+  details.addEventListener("toggle", () => {
+    openFor = details.open ? kind : openFor === kind ? null : openFor;
+  });
+  if (!target) return;
+  details.querySelector<HTMLButtonElement>("[data-print-set]")?.addEventListener("click", (event) => {
+    handlers.onPrintSet?.(target, (event.currentTarget as HTMLButtonElement).dataset.printSet === "on");
+  });
+  const panel = details.querySelector<HTMLElement>(".sc-print-menu");
+  if (!panel) return;
+  const send = (moveUp?: string): void => handlers.onPrintView?.(target, viewOfPanel(panel, moveUp));
+  panel.querySelectorAll<HTMLInputElement>("[data-print-col]").forEach((box) => box.addEventListener("change", () => send()));
+  panel.querySelector("[data-print-sort]")?.addEventListener("change", () => send());
+  panel.querySelector("[data-print-desc]")?.addEventListener("change", () => send());
+  panel.querySelectorAll<HTMLButtonElement>("[data-print-up]").forEach((button) => button.addEventListener("click", () => send(button.dataset.printUp)));
+  panel.querySelector("[data-print-reset]")?.addEventListener("click", () => handlers.onPrintView?.(target, null));
+}
+
+/** Close the panel on the next paint (Esc, a press outside). */
+export function forgetPrintOpen(): void {
+  openFor = null;
+}

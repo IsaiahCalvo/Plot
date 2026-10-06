@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { inflateSync } from "node:zlib";
 import { applyAction, createProject, findSheet, renderIssuePdf, type PlotDocument } from "../src/document/index.ts";
+import { isPatchingSheet } from "../src/document/patching.ts";
 import { titleFieldFit, titleBlockOverflows } from "../src/document/title-block-fit.ts";
 import { titleBlockPrintLayout } from "../src/document/print-title-block-layout.ts";
 import { ZONE_TINT_ALPHA, wallScene } from "../src/document/wall-scene.ts";
@@ -11,6 +12,7 @@ import { gridViewOf } from "../src/sheet/schedule-grid-map.ts";
 import { nameTheStep } from "../src/document/history.ts";
 import { setDerivedRooms } from "../src/sheet/derived-rooms.ts";
 import { locationOf } from "../src/document/set-schedules/table.ts";
+import { noAutoSchedules } from "./no-auto-schedules.ts";
 
 /**
  * The eighth review's fixes that need no browser. The browser half is in
@@ -26,7 +28,7 @@ function apply(document: PlotDocument, ...actions: Action[]): PlotDocument {
 }
 
 function zoned(): PlotDocument {
-  const doc = apply(createProject({ name: "Review 8" }), { type: "createSheet", section: "B", buildingFloor: 1 });
+  const doc = apply(noAutoSchedules(createProject({ name: "Review 8" })), { type: "createSheet", section: "B", buildingFloor: 1 });
   return apply(
     doc,
     { type: "drawWalls", sheetId: S, points: [P(2, 2), P(12, 2), P(12, 8), P(2, 8)], closed: true, thicknessIn: 0.2 },
@@ -35,7 +37,7 @@ function zoned(): PlotDocument {
   );
 }
 
-const patchingSheets = (doc: PlotDocument) => doc.sections.flatMap((s) => s.sheets).filter((s) => /^PS/.test(s.id));
+const patchingSheets = (doc: PlotDocument) => doc.sections.flatMap((s) => s.sheets).filter((s) => isPatchingSheet(s));
 
 describe("a Zone lets the plan under it read (P1)", () => {
   it("fills with its color at 12% on screen, not an opaque pale solid", () => {
@@ -89,9 +91,9 @@ describe("the Patching Sheets keep step with the Devices (P1)", () => {
 
   it("Duplicate Sheet adds the Patching Sheet it needs in the same step, titled for the count", () => {
     const d = onSheets();
-    expect(patchingSheets(d).map((s) => s.id)).toEqual(["PS1"]);
+    expect(patchingSheets(d).map((s) => s.id)).toEqual(["D1"]);
     const dup = apply(d, { type: "duplicateSheet", sheetId: S, buildingFloor: 2, bringDevices: true });
-    expect(patchingSheets(dup).map((s) => s.id)).toEqual(["PS1", "PS2"]);
+    expect(patchingSheets(dup).map((s) => s.id)).toEqual(["D1", "D2"]);
     expect(patchingSheets(dup).map((s) => s.titleBlock.drawingTitle)).toEqual(["Patching Schedule 1 of 2", "Patching Schedule 2 of 2"]);
   });
 

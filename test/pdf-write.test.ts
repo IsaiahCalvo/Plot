@@ -3,6 +3,7 @@ import { PDFArray, PDFDict, PDFDocument, PDFName, PDFNumber, PDFRawStream } from
 import { describe, expect, it } from "vitest";
 import { applyAction, createProject, inspectIssuePdf, renderIssuePdf } from "../src/document/index.ts";
 import { writeArchDPdf, type PdfPageContent } from "../src/document/pdf-write.ts";
+import { noAutoSchedules } from "./no-auto-schedules.ts";
 
 /**
  * pdf-lib writes the Issue PDF's file now; Plot builds each page's drawing.
@@ -71,7 +72,7 @@ describe("the Issue PDF's file, written by pdf-lib", () => {
 
   it("refuses an empty set, and a real set issues whole", async () => {
     await expect(writeArchDPdf([])).rejects.toThrow("no Sheets to Issue");
-    let document = applyAction({ document: createProject({ name: "Pdf Lib" }), action: { type: "createSheet", section: "B", buildingFloor: 1 } });
+    let document = applyAction({ document: noAutoSchedules(createProject({ name: "Pdf Lib" })), action: { type: "createSheet", section: "B", buildingFloor: 1 } });
     document = applyAction({ document, action: { type: "dropDevice", sheetId: "B1", blockId: "block-c", xIn: 5, yIn: 5 } });
     const inspection = inspectIssuePdf(await renderIssuePdf(document, { kind: "all" }));
     expect(inspection.pageCount).toBe(1);

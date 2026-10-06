@@ -135,11 +135,11 @@ describe("(b) plot patching apply", () => {
     await ok("device", "set", JOB, "C-1-01", "--ip", "10.1.1.1");
     const error = await fails("patching", "apply", JOB);
     expect(error).toContain("Plot and Excel disagree on 1 cell.");
-    expect(error).toContain("--keep mine or --keep excel");
+    expect(error).toContain("--keep plot or --keep excel");
     expect(error).toContain("- C-1-01 IP: Plot 10.1.1.1, Excel 10.9.9.9");
     expect(ipOf("C-1-01")).toBe("10.1.1.1");
     expect(appliedBackups()).toEqual([]);
-    expect(await fails("patching", "apply", JOB, "--keep", "theirs")).toContain("--keep takes mine or excel");
+    expect(await fails("patching", "apply", JOB, "--keep", "theirs")).toContain("--keep takes plot or excel");
     await ok("patching", "apply", JOB, "--keep", "excel");
     expect(ipOf("C-1-01")).toBe("10.9.9.9");
   });

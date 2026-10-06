@@ -1,6 +1,7 @@
 import type { Drawing } from "../typical-gen/geometry.ts";
 import { FACE, GRID, Ink, widthOf } from "../panel-layout/draw-kit.ts";
 import { SCHEDULE_LEFT_IN11, SCHEDULE_TABLE_TOP_IN11, SCHEDULE_TITLE_BASELINE_IN11, SCHEDULE_TITLE_PT11 } from "../schedule-title.ts";
+import { ENCLOSURE_SCHEDULE_PT } from "../paper-tokens.ts";
 import type { ClosetGear, GearItem } from "../wall-fields/gear.ts";
 
 /**
@@ -60,7 +61,7 @@ const ROW = 11.25 / 72;
 const HEAD = 22.5 / 72;
 const PAD = 0.1;
 
-const BODY_PT = 8.26;
+const BODY_PT = ENCLOSURE_SCHEDULE_PT;
 
 /** The schedule as a drawing at the top left of a `w` x `h` Sheet, as SEC-G01. */
 export function enclosureScheduleDrawing(rows: readonly EnclosureRow[], w: number, h: number): Drawing {

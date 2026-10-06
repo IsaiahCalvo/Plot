@@ -2,15 +2,17 @@ import { refreshPage, type PageWant } from "../recipes/generated.ts";
 import { reconcilePages } from "../recipes/reconcile.ts";
 import { emptyTitleBlock, emptyViewport, sheetTemplateOf, titleSourceSheet, viewportBoxInches, withSetWideTitle, type Sheet, type TitleBlock } from "../sheet.ts";
 import { EDC_ARCH_D_TEMPLATE } from "../template.ts";
-import { SET_SCHEDULE_INFO, SET_SCHEDULE_KINDS, isSetScheduleKind, setScheduleOf, type SetScheduleKind } from "./index.ts";
+import { SET_SCHEDULE_INFO, SET_SCHEDULE_KINDS, isSetScheduleKind, rowCount, setScheduleOf, type SetScheduleKind } from "./index.ts";
+import { applyTableView, isScheduleOff, type TableViews } from "../schedule-placement.ts";
 import { layoutSchedule, type ScheduleLayout } from "./layout.ts";
-import type { SetScheduleHost } from "./table.ts";
+import type { SetScheduleHost, SetTable } from "./table.ts";
 
 /**
  * The set's schedule Sheets (Schneider's I point schedules, N camera
  * schedules, K intercom and paging, and the cable and material lists in G
- * beside Schneider's enclosure schedule). Like the Patching Sheets, he puts a schedule on
- * Sheets once; after that every edit lays its Sheets out again, a new Sheet
+ * beside Schneider's enclosure schedule). A schedule the job needs appears in
+ * its Section once its first row exists, as risers do (slice 12), until he
+ * takes it off the set; every edit lays its Sheets out again, a new Sheet
  * when the rows run over, one fewer when they shrink. A Sheet Plot made keeps
  * his title block edits by its id. Each Sheet names its schedule in its
  * `sheetTable`, so the PLT reads back the same with no new field.
@@ -18,7 +20,13 @@ import type { SetScheduleHost } from "./table.ts";
 
 type SectionLike = { readonly letter: string; readonly title: string; readonly sheets: readonly Sheet[] };
 
-export type ScheduleSheetHost = Omit<SetScheduleHost, "sections"> & { readonly project: { readonly name: string } };
+export type ScheduleSheetHost = Omit<SetScheduleHost, "sections"> & {
+  readonly project: { readonly name: string };
+  /** Schedules he took off the set (schedule-placement.ts). */
+  readonly schedulesOff?: readonly string[];
+  /** What each schedule prints, per job. */
+  readonly tableViews?: TableViews;
+};
 
 /** What a Section is called when a schedule is the first thing put in it. */
 const SECTION_TITLES: { readonly [Kind in SetScheduleKind]: string } = {
@@ -54,22 +62,67 @@ function pageBox(): { w: number; h: number } {
  * cables and Sheets alone (a pan, a Shape drawn) reuses the last layout.
  */
 const layoutCache = new Map<SetScheduleKind, { key: readonly unknown[]; layout: ScheduleLayout }>();
+/** The table itself, per model state: asking whether a schedule has a row needs no layout. */
+const tableCache = new Map<SetScheduleKind, { key: readonly unknown[]; table: SetTable }>();
 
-function cacheKey(host: SetScheduleHost): readonly unknown[] {
+function viewOf(host: SetScheduleHost, kind: SetScheduleKind) {
+  return (host as { readonly tableViews?: TableViews }).tableViews?.[kind];
+}
+
+function modelKey(host: SetScheduleHost): readonly unknown[] {
   const sheets = host.sections.map((section) => section.sheets.map((sheet) => `${sheet.id}:${sheet.kind}:${sheet.buildingFloor}`).join(",")).join("|");
   // Closets and drawn Pathways move a row's closet, length and route.
   const pathways = host.sections.flatMap((section) => section.sheets.map((sheet) => sheet.pathways));
   return [host.devices, host.typicals, host.cableTypes, host.stencil, sheets, host.cableRuns, host.equipment, host.closets, host.closetFloorRules, host.riser, (host as { overrides?: unknown }).overrides, ...pathways];
 }
 
+const sameKey = (a: readonly unknown[], b: readonly unknown[]): boolean => a.length === b.length && a.every((part, index) => part === b[index]);
+
+function tableOf(host: SetScheduleHost, kind: SetScheduleKind, key = modelKey(host)): SetTable {
+  const hit = tableCache.get(kind);
+  if (hit && sameKey(hit.key, key)) return hit.table;
+  const table = setScheduleOf(host, kind);
+  tableCache.set(kind, { key, table });
+  return table;
+}
+
 export function setScheduleLayout(host: SetScheduleHost, kind: SetScheduleKind): ScheduleLayout {
-  const key = cacheKey(host);
+  const model = modelKey(host);
+  const key = [...model, JSON.stringify(viewOf(host, kind) ?? null)];
   const hit = layoutCache.get(kind);
-  if (hit && hit.key.length === key.length && hit.key.every((part, index) => part === key[index])) return hit.layout;
+  if (hit && sameKey(hit.key, key)) return hit.layout;
   const info = SET_SCHEDULE_INFO[kind];
-  const layout = layoutSchedule(setScheduleOf(host, kind), pageBox(), `No ${info.unit}s yet.`);
+  // The job's print columns, order and sort (schedule-placement.ts): paper only; the grid and Excel keep every column.
+  const layout = layoutSchedule(applyTableView(tableOf(host, kind, model), viewOf(host, kind)), pageBox(), `No ${info.unit}s yet.`);
   layoutCache.set(kind, { key, layout });
   return layout;
+}
+
+/** How many rows a schedule has now: its first row is what puts it in the set. */
+export function setScheduleRowCount(host: SetScheduleHost, kind: SetScheduleKind): number {
+  return rowCount(tableOf(host, kind));
+}
+
+/**
+ * The schedules that print (slice 12): each one the job needs (it has a row)
+ * and he has not taken off the set. A schedule already on Sheets stays while
+ * it is empty ("No cameras yet."), as Put on Sheets left it.
+ */
+export function setSchedulesInSet(host: ScheduleSheetHost & { readonly sections: readonly SectionLike[] }): Set<SetScheduleKind> {
+  const onSheets = setSchedulesOnSheets(host.sections);
+  const on = new Set<SetScheduleKind>();
+  const table = host as unknown as SetScheduleHost;
+  // No Device, no row: a new job's every edit before its first Device asks nothing more.
+  if (host.devices.length === 0) {
+    for (const kind of onSheets) if (!isScheduleOff(host, kind)) on.add(kind);
+    return on;
+  }
+  const key = modelKey(table);
+  for (const kind of SET_SCHEDULE_KINDS) {
+    if (isScheduleOff(host, kind)) continue;
+    if (onSheets.has(kind) || rowCount(tableOf(table, kind, key)) > 0) on.add(kind);
+  }
+  return on;
 }
 
 /** The kinds he has put on Sheets: any Sheet of that kind in the set. */
@@ -122,8 +175,8 @@ export function setScheduleWants(host: SetScheduleHost, kinds: readonly SetSched
  * schedule comes before the detail Sheets that share its letter, as SE-011's
  * K01 does. The same array comes back when nothing changed.
  */
-export function withSetScheduleSheets<S extends SectionLike>(host: ScheduleSheetHost & { readonly sections: readonly S[] }, on = setSchedulesOnSheets(host.sections)): readonly S[] {
-  if (on.size === 0) return host.sections;
+export function withSetScheduleSheets<S extends SectionLike>(host: ScheduleSheetHost & { readonly sections: readonly S[] }, on = setSchedulesInSet(host)): readonly S[] {
+  if (on.size === 0 && !host.sections.some((section) => section.sheets.some(isSetScheduleSheet))) return host.sections;
   let changed = false;
   const sections = host.sections.map((section): S => {
     const kinds = SET_SCHEDULE_KINDS.filter((kind) => on.has(kind) && SET_SCHEDULE_INFO[kind].section === section.letter);
