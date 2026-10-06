@@ -168,3 +168,23 @@ A callout on the main view (a box or cloud around the area, a leader, and a bubb
 - **A view, worked out.** `keyPlanView` (`key-plan-view.ts`) builds a `PlotViewport` of `kind: "key"`: its frame sits where the key plan always sat (lower right, left of the north arrow), at most 2.4 by 1.5 in, its middle the middle of the parts, its zoom the tiny one that fits them. Nothing is stored, so it never goes stale and old jobs save the same. Key plans print no scale, as drafters set them ("Not to scale" in `viewport list`).
 - **One renderer.** The floor plan is painted into the key's frame by the same code as any view: `enlarged-plan-paint.ts` on the desk (the desk hands the key view in) and `viewportCm` plus the plan code in the PDF (`drawKeyView`), the floor plan alone, no Shapes, pathways or Devices. The frame, outlines, numbers, hatch and KEY PLAN are plan furniture prims over it, drawn by `generatedColumnSvg` and `drawGeneratedColumn`. The furniture now sits over the plan on the desk too (z 4), as it prints last.
 - **CLI.** `plot viewport list` adds `B01/key` with each Sheet's part; `set` on it says the key follows the Sheets by itself. To cut a floor across Sheets: `plot sheet plan <job> B01 --file plan.pdf --scale ... --at x,y` and the same file on B02 `--at` its own part (`--at` is the plan's top left corner, Viewport inches).
+
+## Working inside a turned view: not built, and why (2026-10-06)
+
+**For Isaiah, in short:** a view turned 90°, 180° or 270° still opens straight when you double-click into it, and turns back when you leave. The paper and the PDF always show it turned. Making it stay turned while you work needs every drag on the desk to be rewritten to go through one shared turn, and today about a dozen of them each do their own sums. That is a bigger, riskier change than this round, so it stops here.
+
+The test was: can the live plan turn with the view (a CSS `rotate` on the live `.viewport-hit` about its frame's middle) and have every pointer sum follow through **one** shared transform? It cannot today, because these places turn a screen move into plan inches on their own, assuming the plan's x runs along the screen's x:
+
+| Where | What it does | What a turn breaks |
+|---|---|---|
+| `desk.ts` `viewportInchesFromClient` → `viewport-camera.ts` `clientToViewportWorldInches` | The shared mapping, from `frame.getBoundingClientRect()` | A turned element's client rect is the box around the turned frame, not the frame: every click lands off by the turn. This is the one place that could carry the turn, but the rows below do not use it. |
+| `device-drag.ts` (line 92) | Device drag: screen pixels moved ÷ zoom | At 90° a drag right moves the Device down; at 180° backwards. |
+| `desk.ts` (line 1624, Move plan) and the device-drag preview (line 2022) | Same, screen delta ÷ `camera.zoom` | Same. |
+| `desk-tools.ts` (lines 384, 818, 843) | Shape resize, text box resize and move: screen delta ÷ `PX_PER_IN * zoom` | Handles pull the wrong way. |
+| `library-place.ts` (line 84), `drop-hit.ts` (`clientToViewportInches`) | Library drops and the ghost: their own axis-aligned rect sums, no camera turn | Drops land in the wrong spot. |
+| `view-cone-drag.ts` (line 37) | Camera cone heading from the screen angle | The cone points off by the turn. |
+| `edit-pointer.ts`, `desk-tools.ts` marquee | A screen rectangle read as a plan rectangle | At 90° the box is swapped; at any other turn it is a turned box the pick code cannot read. |
+| `manage-drag.ts` (lines 73-74) | Measures zoom off two `pointFromEvent` samples 100 px apart in x | Reads the turn as a smaller zoom. |
+| Tag bubbles, Text boxes, dimension words | Laid out upright in the plan's frame | At 180° every word reads upside down unless each layer counter-turns its words. |
+
+**What it would take**, as one later slice: give `viewport-camera.ts` a turn (`cam.rotationDeg`), make `clientToViewportWorldInches` undo it about the frame's middle using the frame's own size (`offsetWidth`, not the client rect), then change every row above to map **two points** through that one function instead of dividing a pixel delta by the zoom, and counter-turn the word layers. Those files belong to the device, edit and library tools, which other helpers are changing this week, so doing it in parallel would collide. Until then, `live-viewport.ts` keeps opening a turned view straight (`viewportCamOf` ignores the turn), which is safe: every tool works, and nothing prints differently.
