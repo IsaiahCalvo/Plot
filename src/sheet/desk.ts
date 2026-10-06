@@ -52,7 +52,7 @@ import {
   setViewportZoomBase,
   viewportZoomBase,
   clientToViewportWorldInches,
-  setLiveViewportTurn,
+  noteLiveViewportCam,
   viewportCamCentered,
   panViewport,
   viewportWorldTransform,
@@ -245,7 +245,7 @@ export function viewportCamFor(sheetId: string): ViewportCam {
 
 export function rememberViewportCam(sheetId: string, cam: ViewportCam): void {
   viewportCams.set(sheetId, cam);
-  setLiveViewportTurn(cam.rotationDeg);
+  noteLiveViewportCam(cam);
 }
 
 /**
@@ -387,7 +387,7 @@ export function renderDeskRegionHtml(input: DeskRenderInput): string {
     viewportCams.set(input.sheet.id, viewportCamOf(liveVp));
     noteLiveCam(liveVp.id);
   }
-  setLiveViewportTurn(viewportCamFor(input.sheet.id).rotationDeg);
+  noteLiveViewportCam(viewportCamFor(input.sheet.id));
   setViewportZoomBase(liveVp?.k ?? 1);
   const paper = input.sheet.template.paper;
   const paperW = paper.widthIn * PX_PER_IN;

@@ -8,9 +8,8 @@ import { placeMode } from "../shell/place-bar.ts";
 import { selectItems } from "../shell/contracts.ts";
 import { panelAction } from "../shell/selection-panel.ts";
 import { PX_PER_IN } from "./camera.ts";
-import { clientRectOf, stencilDropTarget } from "./drop-hit.ts";
-import { viewportCamFor, viewportInchesFromClient } from "./desk.ts";
-import { liveViewportTurn } from "./viewport-camera.ts";
+import { clampViewportInches, clientRectOf, stencilDropTarget } from "./drop-hit.ts";
+import { clientToViewportWorldInches, liveViewportCam, liveViewportTurn } from "./viewport-camera.ts";
 import { applyLibraryFilter, libraryView } from "./library-panel.ts";
 import { symbolPreviewSvg } from "./symbol-svg.ts";
 import { isWallSymbol, openingFactFor, wallDropFor } from "./library-opening.ts";
@@ -55,7 +54,7 @@ function makeGhost(symbol: LibrarySymbol, x: number, y: number): HTMLElement {
   const sheet = ctx ? sheetOnDesk(ctx.document) : undefined;
   const size = sheet ? paperSizeOf(symbol, sheet) : { widthIn: symbol.worldW / 72, heightIn: symbol.worldH / 72 };
   // Both cameras: a view zoomed inside its frame shows the drop bigger.
-  const k = PX_PER_IN * (ctx?.getZoom() ?? 1) * (sheet ? viewportCamFor(sheet.id).zoom : 1);
+  const k = PX_PER_IN * (ctx?.getZoom() ?? 1) * liveViewportCam().zoom;
   // The drawing's own box fills the ghost, so the ghost is the drop at true size.
   node.style.width = `${Math.max(12, size.widthIn * k)}px`;
   node.style.height = `${Math.max(12, size.heightIn * k)}px`;
@@ -92,7 +91,7 @@ function ghostOnWall(clientX: number, clientY: number): boolean {
   if (!c || !symbol || !viewport || !sheet || !isWallSymbol(symbol) || !openingFactFor(symbol)) {
     return false;
   }
-  const at = viewportInchesFromClient(viewport, c.getZoom(), clientX, clientY, viewportBoxInches(sheet));
+  const at = planInchesAt(viewport, c.getZoom(), clientX, clientY, viewportBoxInches(sheet));
   return wallDropFor({ symbol, sheet, at, zoom: c.getZoom() })?.type === "opening";
 }
 
@@ -132,7 +131,7 @@ function place(symbolId: string, clientX: number, clientY: number): boolean {
     return false;
   }
   // The one screen-to-plan mapping, both cameras and a turned view's turn.
-  const at = viewportInchesFromClient(viewport, c.getZoom(), clientX, clientY, viewportBoxInches(sheet));
+  const at = planInchesAt(viewport, c.getZoom(), clientX, clientY, viewportBoxInches(sheet));
   // A door or window on a Wall becomes that Wall's Opening (library-opening.ts).
   const wall = wallDropFor({ symbol, sheet, at, zoom: c.getZoom() });
   if (wall?.type === "opening") {
@@ -274,4 +273,10 @@ function installArmedListeners(): void {
   window.addEventListener("pointermove", onArmedMove, true);
   window.addEventListener("pointerdown", onArmedDown, true);
   window.addEventListener("keydown", onArmedKey, true);
+}
+
+/** A client point to plan inches through the live view: both cameras and its turn, kept inside the box. */
+function planInchesAt(viewport: HTMLElement, zoom: number, clientX: number, clientY: number, box: { w: number; h: number }): { xIn: number; yIn: number } {
+  const frame = clientRectOf(viewport) ?? viewport.getBoundingClientRect();
+  return clampViewportInches(clientToViewportWorldInches({ frame, sheetZoom: zoom, cam: liveViewportCam(), clientX, clientY }), box);
 }

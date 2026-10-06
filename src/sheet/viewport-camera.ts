@@ -109,9 +109,18 @@ export function viewportCamCentered(cam: ViewportCam, world: { xIn: number; yIn:
  * move on screen: the desk sets it with its plan camera. 0 outside a turned view.
  */
 let liveTurn = 0;
+let liveCam: ViewportCam = IDENTITY_VIEWPORT_CAM;
 
-export function setLiveViewportTurn(deg: number | undefined): void {
-  liveTurn = Number.isFinite(deg) ? ((deg! % 360) + 360) % 360 : 0;
+/** The desk hands over its plan camera each time it sets one: the live view's turn comes with it. */
+export function noteLiveViewportCam(cam: ViewportCam): void {
+  liveCam = cam;
+  const deg = cam.rotationDeg;
+  liveTurn = deg !== undefined && Number.isFinite(deg) ? ((deg % 360) + 360) % 360 : 0;
+}
+
+/** The plan camera the desk last set, for a tool that has no desk at hand (a library drop). */
+export function liveViewportCam(): ViewportCam {
+  return liveCam;
 }
 
 export function liveViewportTurn(): number {

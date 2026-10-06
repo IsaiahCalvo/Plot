@@ -5,8 +5,8 @@ import { isLayerHidden } from "../document/layers.ts";
 import type { Block, Category, Device, DeviceDeleteMode, PlotDocument } from "../document/model.ts";
 import { allSheets, viewportBoxInches } from "../document/sheet.ts";
 import { selectedDeviceIds } from "../document/select.ts";
-import { clientRectOf, stencilDropTarget } from "./drop-hit.ts";
-import { viewportInchesFromClient } from "./desk.ts";
+import { clampViewportInches, clientRectOf, stencilDropTarget } from "./drop-hit.ts";
+import { clientToViewportWorldInches, liveViewportCam } from "./viewport-camera.ts";
 import { figureSvg } from "./figures.ts";
 import { icon } from "../shell/icons.ts";
 import { applyLibraryFilter, libraryView, renderLibraryPaneHtml, stencilTabsHtml } from "./library-panel.ts";
@@ -638,7 +638,7 @@ function startBlockDrag(input: {
       return;
     }
     // The one screen-to-plan mapping, both cameras and a turned view's turn.
-    const point = viewportInchesFromClient(viewport, input.getZoom(), event.clientX, event.clientY, viewportBoxInches(sheet));
+    const point = planInchesAt(viewport, input.getZoom(), event.clientX, event.clientY, viewportBoxInches(sheet));
     input.onDropDevice(input.blockId, point.xIn, point.yIn);
   };
 
@@ -670,4 +670,10 @@ function sheetOnDesk(document: PlotDocument) {
   const desk = globalThis.document.querySelector("[data-desk]");
   const id = desk instanceof HTMLElement ? desk.dataset.sheetId : undefined;
   return id ? allSheets(document).find((item) => item.id === id) : undefined;
+}
+
+/** A client point to plan inches through the live view: both cameras and its turn, kept inside the box. */
+function planInchesAt(viewport: HTMLElement, zoom: number, clientX: number, clientY: number, box: { w: number; h: number }): { xIn: number; yIn: number } {
+  const frame = clientRectOf(viewport) ?? viewport.getBoundingClientRect();
+  return clampViewportInches(clientToViewportWorldInches({ frame, sheetZoom: zoom, cam: liveViewportCam(), clientX, clientY }), box);
 }
