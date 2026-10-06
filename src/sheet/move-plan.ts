@@ -1,3 +1,4 @@
+import { keyText } from "../shell/keymap.ts";
 import { isTextEntryTarget } from "../document/history.ts";
 import { isLayerLocked } from "../document/layers.ts";
 import { planCanMove } from "../document/move-plan.ts";
@@ -270,6 +271,6 @@ export function movePlanBarHtml(): string {
   return `<div class="edit-crumbs is-move-plan" data-edit-crumbs="viewport" role="status">
       <span class="edit-crumbs-name" data-tip="${note}" aria-description="${note}">Moving plan</span>
       <button type="button" class="edit-crumbs-toggle" data-plan-lock aria-pressed="${locked}">${locked ? "Unlock plan" : "Lock plan"}</button>
-      <button type="button" class="edit-crumbs-done" data-move-plan-done data-tip="Done" data-tip-key="Esc">Done</button>
+      <button type="button" class="edit-crumbs-done" data-move-plan-done data-tip="Done" data-tip-key="${keyText("stop")}">Done</button>
     </div>`;
 }
