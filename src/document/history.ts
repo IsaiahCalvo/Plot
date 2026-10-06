@@ -8,6 +8,7 @@ import { allSheets, drawingNumber } from "./sheet.ts";
 import { usedRevisions } from "./revisions.ts";
 import { revisionStepName } from "./revision-actions.ts";
 import { wiringStepName } from "./typical-wiring.ts";
+import { printedTitle } from "./schedule-actions.ts";
 import { matchesShortcut } from "../shell/keymap.ts";
 
 /**
@@ -391,6 +392,9 @@ export function historyLabel(action: PlotAction): string | null {
     // Ctrl+D pastes a copy of the pick beside it; History calls it what he did.
     return action.edit.verb === "paste" && action.edit.duplicate ? "Duplicate" : EDIT_VERB_LABEL[action.edit.verb];
   }
+  // Slice 12: the Print control's steps name their schedule.
+  if (action.type === "setScheduleInSet") return `${action.on ? "Put" : "Take"} ${printedTitle(action.kind)} ${action.on ? "in" : "off"} the set`;
+  if (action.type === "setTableView") return `Change what the ${printedTitle(action.kind)} prints`;
   const known = LABELS[action.type];
   if (known !== undefined) {
     return known;

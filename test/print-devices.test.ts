@@ -9,12 +9,13 @@ import { tagSizePt } from "../src/document/print-devices.ts";
 import { headPath } from "../src/document/print-shape-geometry.ts";
 import { figureSvg } from "../src/sheet/figures.ts";
 import { PLAN_SYMBOL_IDS, type SymbolKey } from "../src/document/plan-symbols.ts";
+import { noAutoSchedules } from "./no-auto-schedules.ts";
 
 type Doc = ReturnType<typeof createProject>;
 
 function sheetDoc(): Doc {
   return applyAction({
-    document: createProject({ name: "Device Print" }),
+    document: noAutoSchedules(createProject({ name: "Device Print" })),
     action: { type: "createSheet", section: "B", name: "Level 1", buildingFloor: 1 },
   });
 }

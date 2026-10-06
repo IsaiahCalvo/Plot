@@ -45,7 +45,7 @@ Full glossary: `CONTEXT.md`. What an agent needs:
 | Wall layout boxes (Section G) | `gear list [<closet>]` (each box: slot, tag, maker, model, size, rack units, amps, by whom, why Plot chose it, your changes, the models it swaps to), `gear catalog`, `gear set <closet> <box> --model\|--by\|--offset`, `gear add <closet> <catalog id> [--tag]`, `gear hide <closet> <box> [--show]`, `gear reset <closet> [<box>]` |
 | Riser (Section C) | `riser show`, `riser main`, `riser backbone add`, `riser backbone edit`, `riser backbone remove`, `riser systems` |
 | Plan extras | `pathway list`, `pathway add`, `pathway edit`, `pathway delete`, `device tag`, `matchline list`, `matchline add`, `matchline target` |
-| Schedules | `schedule list` (all 14 tables: `camera-grid`, `door`, `patching`, `access`, `cable`, `av`, `bom`, `lens`, `zones`, `amps`, `stations`, `clocks`, `enclosure`, `board`, each with its `key` column, its `white` columns and whether it takes `import`), `schedule show <job> <table>` (`camera` is the printed Camera Schedule, N Sheets), `schedule sheets` (the Door Schedule and Camera grid take `--sheet`; `schedule sheets <job> patching` builds the Patching Schedule) |
+| Schedules | `schedule list` (all 14 tables: `camera-grid`, `door`, `patching`, `access`, `cable`, `av`, `bom`, `lens`, `zones`, `amps`, `stations`, `clocks`, `enclosure`, `board`, each with its `key` column, its `white` columns and whether it takes `import`), `schedule show <job> <table>` (`camera` is the printed Camera Schedule, N Sheets), `schedule sheets <job> <schedule> [--off]` (every schedule the job needs prints by itself once it has a row, camera on N01 and Patching on D01; `--off` takes one off the set until you put it back; the Door Schedule prints as the Access Control Point Schedule and the Camera grid as the Camera Schedule), `schedule columns <job> cable --print "Cable Tag,From,To,Length" [--order ...] [--sort From] [--desc] [--reset]` (what it prints, saved in the job) |
 | Schedule cells and Excel | `schedule set <job> cable --row C-1-01 --col Location --value "Corridor 104"` (or `--reset`) types one white cell as the grid does; `schedule export <job> cable [--out cable.xlsx]` writes the desk's Export and keeps the copy the next import compares against; `schedule import <job> cable --file cable.xlsx [--keep plot\|excel] [--dry-run]` brings it back (see below) |
 | The job's Excel | `patching apply <job> [--keep plot\|excel] [--block TAG=Block ...]` applies the Patching Schedule workbook beside the PLT, as the desk's Apply does (see below) |
 | Front of the set | `front show`, `front add`, `front set`, `front combine`, `front legend`, `front abbreviation`, `front revision` |
@@ -131,7 +131,7 @@ plot device add "Oak Ridge" --block LDB --sheet B01 --at 12.0,10.6              
 plot device add "Oak Ridge" --block CD53 --sheet B01 --at 14,10.6                   # a Verkada camera Block by its model (Block "Verkada CD53"; CB53 finds "Verkada CB53-E")
 plot device set "Oak Ridge" LENS-1-01 --typical X7                                  # The LENS IP head end Block has no default Typical (X7 to X9); ATS takes X8 by itself
 plot closet land-all "Oak Ridge"                                                    # every waiting data cable onto its closet's switch, "SW-MDF"; run it again after new data Devices
-plot schedule sheets "Oak Ridge" patching                                           # the Patching Schedule Sheets
+plot schedule columns "Oak Ridge" cable --print "Cable Tag,From,To,Length"         # what the Cable Schedule prints
 plot patching apply "Oak Ridge"                                                     # take his edits from the job's Excel
 ```
 
@@ -171,7 +171,7 @@ plot device range "Oak Ridge" PTP-1-01 --aim PTP-1-02  # both radios on one Shee
 plot sheet layer "Oak Ridge" B01 Coverage --show       # the Coverage Layer starts hidden
 ```
 
-Then the rest of the set: `pathway add`, `matchline add`, `riser backbone add|edit`, `closet wall`, `closet floor-rule`, `panel set|assign`, `schedule sheets <kind>` for each schedule, `sheet notes --add|--marker`, `front set`, `front revision`, `check`, and `job issue` (read its `warnings`). Revise with `device move`, `device set --typical`, `typical code`, `sheet title`, `device delete`, `typical delete`, a second `front revision`, and `undo` (`--dry-run` first when unsure).
+Then the rest of the set: `pathway add`, `matchline add`, `riser backbone add|edit`, `closet wall`, `closet floor-rule`, `panel set|assign`, `schedule sheets <kind> --off` for a schedule the set should not print, `schedule columns` for what one prints, `sheet notes --add|--marker`, `front set`, `front revision`, `check`, and `job issue` (read its `warnings`). Revise with `device move`, `device set --typical`, `typical code`, `sheet title`, `device delete`, `typical delete`, a second `front revision`, and `undo` (`--dry-run` first when unsure).
 
 ## Fidelity rules (`docs/spec/v2/typicals-decisions.md`)
 

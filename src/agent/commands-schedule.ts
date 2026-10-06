@@ -6,7 +6,9 @@ import { syncIssues, syncLine } from "../document/set-schedules/sync.ts";
 import { tableTakesImport } from "../document/tables/excel.ts";
 import { isModelSetKind, TABLE_SPECS, tableData, tableSpec, type TableId } from "../document/tables/index.ts";
 import { allSheets, drawingNumber } from "../document/sheet.ts";
-import { arg, ArgsError, bool, flag, need } from "./args.ts";
+import { arg, ArgsError, bool, flag, need, type Args } from "./args.ts";
+import { printedTitle, scheduleInSet } from "../document/schedule-actions.ts";
+import { printColumnsOf, type TableView } from "../document/schedule-placement.ts";
 import { findSheetRef } from "./refs.ts";
 import { AgentRefError } from "./refs.ts";
 import { read, write, type Command } from "./command-types.ts";
@@ -113,6 +115,73 @@ export function scheduleShow(document: PlotDocument, name: ScheduleName) {
   };
 }
 
+/**
+ * The printed schedule a name prints as (slice 12): a set schedule by its
+ * own name, the Door Schedule as the Access Control Point Schedule, the
+ * Camera grid as the Camera Schedule, and the Patching Schedule.
+ */
+export function printedKindOfName(ref: string): string {
+  if (/^patching( schedule)?$/i.test(ref.trim())) return "patching";
+  const name = findScheduleRef(ref);
+  if (name === "door") return "access";
+  if (name === "camera-grid") return "camera";
+  const kind = setKindOf(name);
+  if (name === "cableTypes") throw new ArgsError("Plot always prints the Cable Types the set uses on the Legend.");
+  if (!kind) throw new ArgsError(`Plot always prints the ${titleOf(name)} on ${name === "board" ? "H01" : "G01"}, from your ${name === "board" ? "panels" : "closets"}.`);
+  return kind;
+}
+
+function setColumns(document: PlotDocument, kind: string) {
+  if (kind === "patching") throw new ArgsError("The Patching Schedule prints Schneider's columns, in Plot's order.");
+  return setScheduleOf(document, kind as SetScheduleKind).columns;
+}
+
+/** The key column (the one rows are known by) always prints. */
+function keyColumn(kind: string, columns: readonly { key: string; header: string }[]): string {
+  const id = kind === "camera" ? "camera" : (kind as TableId);
+  const want = (TABLE_SPECS.find((spec) => spec.id === id)?.matchBy ?? "").toLowerCase();
+  return (columns.find((column) => column.header.toLowerCase() === want) ?? columns[0])!.key;
+}
+
+function columnKeys(columns: readonly { key: string; header: string }[], list: string, title: string): string[] {
+  return list.split(",").map((word) => word.trim()).filter(Boolean).map((word) => {
+    const hit = columns.find((column) => column.header.toLowerCase() === word.toLowerCase() || column.key.toLowerCase() === word.toLowerCase());
+    if (!hit) throw new ArgsError(`The ${title} has no column "${word}". It has: ${columns.map((column) => column.header).join(", ")}.`);
+    return hit.key;
+  });
+}
+
+export function printColumnsReport(document: PlotDocument, kind: string) {
+  const title = printedTitle(kind);
+  if (kind === "patching") return { schedule: kind, title, inSet: scheduleInSet(document, kind), columns: "Schneider's columns, in Plot's order" };
+  const columns = setColumns(document, kind);
+  const view = document.tableViews?.[kind];
+  const keyCol = keyColumn(kind, columns);
+  const header = (key: string) => columns.find((column) => column.key === key)?.header ?? key;
+  return {
+    schedule: kind,
+    title,
+    inSet: scheduleInSet(document, kind),
+    columns: printColumnsOf(columns.map((column) => column.key), view).map((item) => ({ column: header(item.key), prints: item.printed || item.key === keyCol, ...(item.key === keyCol ? { key: true } : {}) })),
+    ...(view?.sort ? { sort: { column: header(view.sort.col), dir: view.sort.dir } } : {}),
+  };
+}
+
+function viewFromArgs(document: PlotDocument, kind: string, args: Args): TableView {
+  const columns = setColumns(document, kind);
+  const title = printedTitle(kind);
+  const now = document.tableViews?.[kind] ?? {};
+  const print = flag(args, "print");
+  const order = flag(args, "order");
+  const sort = flag(args, "sort");
+  const keyCol = keyColumn(kind, columns);
+  const printColumns = print !== undefined ? [...new Set([keyCol, ...columnKeys(columns, print, title)])] : now.printColumns;
+  const orderKeys = order !== undefined ? columnKeys(columns, order, title) : now.order;
+  const sortCol = sort !== undefined ? columnKeys(columns, sort, title)[0] : now.sort?.col;
+  const dir = bool(args, "desc") ? ("desc" as const) : sort !== undefined ? ("asc" as const) : (now.sort?.dir ?? ("asc" as const));
+  return { ...(printColumns ? { printColumns } : {}), ...(orderKeys ? { order: orderKeys } : {}), ...(sortCol ? { sort: { col: sortCol, dir } } : {}) };
+}
+
 export const SCHEDULE_COMMANDS: Command[] = [
   {
     name: "schedule list",
@@ -128,26 +197,35 @@ export const SCHEDULE_COMMANDS: Command[] = [
   },
   {
     name: "schedule sheets",
-    usage: `plot schedule sheets <job> <${SET_SCHEDULE_KINDS.join("|")}|patching> | <door|camera-grid> --sheet I02 [--remove]`,
-    summary: "Put a set schedule on its own Sheets (I, N, K or G). They keep in step with every edit after that. patching builds the Patching Schedule Sheets from each Device's switch, port and network facts, as the Schedule's Build does. The Door Schedule and the Camera grid go on one Sheet you name as a table, as Place schedule does; --remove takes that table off.",
+    usage: `plot schedule sheets <job> <${SET_SCHEDULE_KINDS.join("|")}|patching|door|camera-grid> [--off]  |  plot schedule sheets <job> door --remove --sheet I02 (takes an old table off a Sheet)`,
+    summary: "Put a printed schedule in the set, or take it off with --off. Every schedule the job needs is in the set by itself once it has a row (camera on N01, Patching on D01); --off keeps it out until you put it back. The Door Schedule prints as the Access Control Point Schedule (I) and the Camera grid as the Camera Schedule (N). --remove --sheet I02 takes an old table off a Sheet.",
     run: (ctx, args) =>
       write(ctx, args, (doc) => {
         const ref = arg(args, 1, "the schedule");
-        if (/^patching( schedule)?$/i.test(ref.trim())) {
-          if (flag(args, "sheet") !== undefined || bool(args, "remove")) throw new ArgsError("The Patching Schedule makes its own Sheets. Leave out --sheet and --remove.");
-          return [{ type: "buildPatchingSchedule" }];
+        const off = bool(args, "off");
+        if (bool(args, "remove")) {
+          const sheet = findSheetRef(doc, need(args, "sheet", "the Sheet the old table is on, like I02"));
+          return [{ type: "removeSheetTable", sheetId: sheet.id }];
         }
-        const name = findScheduleRef(ref);
-        if (name === "door" || name === "camera-grid") {
-          const sheet = findSheetRef(doc, need(args, "sheet", `the Sheet the ${titleOf(name)} goes on, like I02 (plot sheet add <job> --section I makes one)`));
-          if (bool(args, "remove")) return [{ type: "removeSheetTable", sheetId: sheet.id }];
-          return [{ type: "placeSheetTable", sheetId: sheet.id, kind: GRIDS[name] }];
-        }
-        const kind = setKindOf(name);
-        if (!kind) throw new ArgsError(`Plot puts the ${titleOf(name)} on its Sheets itself (${name === "board" ? "H01" : "G01"}).`);
-        if (flag(args, "sheet") !== undefined) throw new ArgsError(`The ${titleOf(name)} makes its own Sheets. Leave out --sheet.`);
-        return [{ type: "putScheduleOnSheets", kind }];
+        if (flag(args, "sheet") !== undefined) throw new ArgsError("Each schedule makes its own Sheets in its Section. Leave out --sheet.");
+        const kind = printedKindOfName(ref);
+        return [{ type: "setScheduleInSet", kind, on: !off }];
       }),
+  },
+  {
+    name: "schedule columns",
+    usage: "plot schedule columns <job> <schedule> [--print \"Cable Tag,From,To,Length\"] [--order \"To,From\"] [--sort From [--desc]] [--reset]",
+    summary: "What a printed schedule prints, saved in the job: the columns (--print, the key column always prints), their order (--order; the rest follow in Plot's order) and the row sort (--sort, --desc). With no flag it lists the columns and whether each prints. --reset puts Plot's columns, order and sort back.",
+    run: (ctx, args) => {
+      const ref = arg(args, 1, "the schedule");
+      const wants = ["print", "order", "sort"].some((name) => flag(args, name) !== undefined) || bool(args, "reset");
+      if (!wants) return read(ctx, args, (doc) => printColumnsReport(doc, printedKindOfName(ref)));
+      return write(ctx, args, (doc) => {
+        const kind = printedKindOfName(ref);
+        if (bool(args, "reset")) return [{ type: "setTableView", kind, view: null }];
+        return [{ type: "setTableView", kind, view: viewFromArgs(doc, kind, args) }];
+      });
+    },
   },
   ...SCHEDULE_EXCEL_COMMANDS,
 ];

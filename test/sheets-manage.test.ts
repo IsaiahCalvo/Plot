@@ -5,6 +5,8 @@ import { drawingNumber, formatSheetInSet } from "../src/document/sheet.ts";
 import { sheetIdAfter } from "../src/document/sheet-actions.ts";
 import type { PlotAction, PlotDocument } from "../src/document/model.ts";
 import { DROP_DEFAULT_NOTES } from "./bare-sheet.ts";
+import { noAutoSchedules } from "./no-auto-schedules.ts";
+import { isPatchingSheet } from "../src/document/patching.ts";
 
 /**
  * Add, delete and reorder Sheets: one undo step each. The Drawing Number is
@@ -16,7 +18,7 @@ const run = (document: PlotDocument, ...actions: PlotAction[]): PlotDocument =>
   actions.reduce((doc, action) => applyAction({ document: doc, action }), document);
 
 function threeFloors(): PlotDocument {
-  let doc = createProject({ name: "Maple" });
+  let doc = noAutoSchedules(createProject({ name: "Maple" }));
   doc = run(doc,
     { type: "createSheet", section: "B", name: "Level 1", buildingFloor: 1 },
     { type: "createSheet", section: "B", name: "Level 2", buildingFloor: 2 },
@@ -73,10 +75,10 @@ describe("delete a Sheet", () => {
 
   it("takes the whole Patching Schedule off the Sheets, keeping its Devices", () => {
     let doc = run(threeFloors(), { type: "buildPatchingSchedule" });
-    const ps = issuedSheets(doc).filter((sheet) => sheet.id.startsWith("PS"));
+    const ps = issuedSheets(doc).filter((sheet) => isPatchingSheet(sheet));
     expect(ps.length).toBeGreaterThan(0);
     doc = run(doc, { type: "deleteSheet", sheetId: ps[0]!.id, devices: "unplace" });
-    expect(issuedSheets(doc).some((sheet) => sheet.id.startsWith("PS"))).toBe(false);
+    expect(issuedSheets(doc).some((sheet) => isPatchingSheet(sheet))).toBe(false);
     expect(doc.devices.filter((d) => d.placement.kind === "placed")).toHaveLength(2);
   });
 });
@@ -114,14 +116,15 @@ describe("move a Sheet", () => {
     expect(order(doc, "C")).toEqual(["C01 Sheet C01", "C02 Sheet C02"]);
   });
 
-  it("keeps Patching Schedule Sheets at the end of their Section", () => {
+  it("numbers Patching Schedule Sheets by Section D's rule, and a Sheet moved in keeps its own number", () => {
     let doc = run(threeFloors(), { type: "buildPatchingSchedule" });
-    const ps = issuedSheets(doc).find((sheet) => sheet.id.startsWith("PS"))!;
-    expect(() => run(doc, { type: "moveSheet", sheetId: ps.id, section: "D", index: 0 })).toThrow(/stay together/);
+    const ps = issuedSheets(doc).find((sheet) => isPatchingSheet(sheet))!;
+    expect(() => run(doc, { type: "moveSheet", sheetId: ps.id, section: "D", index: 0 })).toThrow(/Plot numbers the Patching Schedule/);
     doc = run(doc, { type: "moveSheet", sheetId: "B1", section: "D", index: 99 });
     const d = doc.sections.find((section) => section.letter === "D")!.sheets.map((sheet) => sheet.id);
-    expect(d[0]).toBe("D1");
-    expect(d.slice(1).every((id) => id.startsWith("PS"))).toBe(true);
+    expect(d).toEqual(["D1", "D2"]);
+    expect(isPatchingSheet(doc.sections.find((section) => section.letter === "D")!.sheets[0]!)).toBe(true);
+    expect(doc.sections.find((section) => section.letter === "D")!.sheets[1]!.titleBlock.drawingTitle).toBe("Level 1");
   });
 
   it("issues the PDF in the new order", async () => {
