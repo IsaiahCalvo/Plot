@@ -102,6 +102,8 @@ _Avoid_: annotation, Block geometry.
 
 **Schedule**: a table view of Devices that stays in lockstep with them. One row is one Device. Camera and door Schedules are filtered views. Excel is how you edit the rows after they exist; paste and `.xlsx` update a Schedule by tag.
 
+**Custom table**: a table you make yourself for a list Plot does not model (owner-furnished equipment, a door hardware set, a training schedule). It lives on its own Sheet, opens in the same grid as the Schedules, goes to and from Excel by row number, and prints in the schedule style, running on to more Sheets when long. The Schedules pane calls it "Your table" so nobody takes it for a live view of the Devices.
+
 **Camera Schedule**: the Schedule filtered to camera Devices. One row is one Device.
 
 **Door Schedule**: the Schedule filtered to door Devices. One row is one Device.

@@ -1,6 +1,7 @@
 import type { PlotHistory } from "../document/history.ts";
 import { historyLabel, nameTheStep } from "../document/history.ts";
 import { applyAction, type PlotDocument } from "../document/model.ts";
+import { customIdOf, customTableOf, isCustomKind } from "../document/tables/custom.ts";
 import { actionsForEdits, type GridEditAction, type GridPastePlan, type GridView } from "./schedule-grid-map.ts";
 
 /**
@@ -77,6 +78,8 @@ export function pastedWords(plan: GridPastePlan): string | null {
  * open, because opening one is not a step in the history.
  */
 export function keepScheduleOpen(restored: PlotDocument, current: PlotDocument | null): PlotDocument {
-  const view = current?.scheduleView ?? null;
+  const open = current?.scheduleView ?? null;
+  // A custom table the step took away (undo of its Add) closes with it.
+  const view = isCustomKind(open) && !customTableOf(restored, customIdOf(open)) ? null : open;
   return restored.scheduleView === view ? restored : { ...restored, scheduleView: view };
 }
