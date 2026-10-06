@@ -23,7 +23,7 @@ describe("UI audit 6", () => {
   });
 
   it("leaves a name room clear of the page above in both whole-set layouts", () => {
-    const pages = Array.from({ length: 12 }, (_, i) => ({ sheetId: `G${i + 1}`, widthIn: 17, heightIn: 11 }));
+    const pages = Array.from({ length: 12 }, (_, i) => ({ sheetId: `G${i + 1}`, section: "G", widthIn: 17, heightIn: 11 }));
     for (const arrange of ["column", "grid"] as const) {
       const rects = layoutPages(pages, arrange);
       const rows = [...new Set(rects.map((r) => r.y))].sort((a, b) => a - b);
