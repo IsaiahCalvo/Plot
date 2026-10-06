@@ -82,6 +82,7 @@ import type { TableView } from "./document/schedule-placement.ts";
 import { printedKindOf } from "./sheet/schedule-sync.ts";
 import { serializeModelTableTsv, serializeModelTableXlsx, tableFileName, tableSpec } from "./document/tables/index.ts";
 import { frontSheetOf } from "./document/front-sheets.ts";
+import { installNotesLibraryPane } from "./sheet/notes-library-pane.ts";
 import {
   isPatchingSheet,
   parsePatchingTsv,
@@ -5634,6 +5635,7 @@ onPlanTextRead(() => {
 });
 bindModalTraps();
 bindTypicalsPanel();
+installNotesLibraryPane();
 bindClosetsPanel();
 bindRiserTrace();
 installReadOnlyFields();
