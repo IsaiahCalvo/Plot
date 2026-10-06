@@ -495,6 +495,18 @@ UX architecture slice 13 (2026-10-06). Design: `docs/ui/ux-architecture/page-sta
 - 2026-10-06 (made by Claude, Isaiah may overrule): While a view is picked, its title, number bubble and card drop just enough to keep 12 screen px clear of the blue outline and handles. Unpicked, and on paper, they keep Schneider's spacing.
 - 2026-10-06 (made by Claude, Isaiah may overrule): The Equipment Stencil draws rack gear as a front panel with its two mounting ears and a row of ports, at least 9 of the tile's 30 units tall and a little taller for each U. To scale a 1U part was a line.
 
+### UI audit 10
+
+`docs/ui/audit-ui/ROUND-10.md`. Tests: `test/ui-audit-10.test.ts`; look: `scripts/audit-ui-10-look.mjs`.
+
+- 2026-10-06 (made by Claude, Isaiah may overrule): In the search strip, Space runs an action only when what you typed is exactly its short name: its key ("L") or its AutoCAD name ("RO", "DIM"). Any other Space is a space, so "move plan" and "cable schedule" can be typed. Enter still runs the highlighted row.
+- 2026-10-06 (made by Claude, Isaiah may overrule): Search matches several words one by one: "cable sched" finds Cable Schedule, "zoom to sel" finds Zoom to selection.
+- 2026-10-06 (made by Claude, Isaiah may overrule): Every row of the canvas right-click menu is in search too (Move plan, Lock plan, Copy to clipboard, Paste, Arrange, Hide and Lock of a Layer, Move to Layer, Zoom to selection, Resize, Put tag back and the rest). Search runs the menu's own row, so a row the menu greys out is greyed out in search. The point rows (Delete point, Add point, Straighten) stay in the menu only, since they need the spot you right-clicked.
+- 2026-10-06 (made by Claude, Isaiah may overrule): Every table in the job opens from search (Cable Schedule, Enclosure Schedule and the rest), with the Schedules panel closed. The old Camera, Door and Patching entries only worked while that panel was open.
+- 2026-10-06 (made by Claude, Isaiah may overrule): The Fill list's previews draw dots on a heavier pen, and a pattern drawn at a building's size (Concrete, Sand, Gravel) is drawn smaller in its tile until it has enough ink to read. The sheet and the PDF are unchanged.
+- 2026-10-06 (made by Claude, Isaiah may overrule): The fill toast names the fill you now have: "Fill: Brick hatch", "Fill: Solid blue", "Fill: None", "Outline: red".
+- 2026-10-06 (made by Claude, Isaiah may overrule): The page card's "In the set" line reads "It is in the page count and the Drawing List, and Issue prints it." It used to say "Sheet N of M", which read like a blank.
+
 ### Slice 11 and 12 leftovers: Termination Schedule, board letters, print columns, Excel order
 
 - 2026-10-06 (made by Claude, Isaiah may overrule): The Termination Schedule is one table in the Schedules pane, every panel's doors under its own tag (a Panel column), the same rows each H Sheet prints. It still prints on each panel's own H Sheet, so its Print control has no column choice.
@@ -503,6 +515,33 @@ UX architecture slice 13 (2026-10-06). Design: `docs/ui/ux-architecture/page-sta
 - 2026-10-06 (made by Claude, Isaiah may overrule): On a board, the tag and model sit under the position letter, never beside it, so they cannot touch on a small door backplate. A supply whose words run four lines starts them inside its board box.
 - 2026-10-06 (made by Claude, Isaiah may overrule): The Patching Schedule takes the same Print control as the other schedules: columns, order and "Print in this order", sorted inside each closet. Tag always prints. With no choice it prints every column in Schneider's order, as before.
 - 2026-10-06 (made by Claude, Isaiah may overrule): Excel keeps every column and follows the print order: the printed columns first, in print order, then the columns that do not print, in Plot's order, on the right. The header row stays the plain column names (no note), so Import still finds each column. The rows follow "Print in this order". On Patching the Sheet column sits just before Location, and a closet heading stays under Tag. A custom table keeps its row order in Excel, since its rows come back by number. The Camera and Door files are the editing tables (Tag, Type, Sheet), not the printed ones, so they keep their own order.
+
+
+### The tab card's width and the strips' motion (UI audit 10)
+
+Look: `scripts/tab-card-width-look.mjs` (Sample School, Two-Story, Demo Office at 1440 x 900; the right panel folded at 1200) and `scripts/tab-card-smooth-look.mjs` (frames in `docs/ui/tab-card-fit/smooth-*.png`).
+
+- 2026-10-06 (made by Claude, Isaiah may overrule): The Sheet tab card stays anchored left, as Rayon's, so the tabs never shift when pages are added. It grows right as far as there is room, to 12 px short of the right panel (or of the folded panel's header, or of the pane's edge in split view), before the tabs scroll. A short job keeps a short card.
+- 2026-10-06 (made by Claude, Isaiah may overrule): While Viewport, Title block or Move plan is on, the card is at least as wide as the strip's whole line and Done, never wider than that room. Its width moves with the strip's height, so it opens out and folds back in one motion.
+- 2026-10-06 (made by Claude, Isaiah may overrule): The card and the dock are each one shape whose corners never change; a strip only changes that shape's height, and draws no corners of its own. The last frame of a close is the resting card or dock exactly, and the search row's divider fades with its height.
+### Agent playbook for an existing set (BUILD-PLAN slice 20)
+
+- 2026-10-06 (made by Claude, Isaiah may overrule): An agent rebuilds an old set from its PDF and the architect's backgrounds, never from a picture of the plan alone. The architect's plan goes under the Sheet with `sheet plan`; the old set says where each Device, home run and note goes.
+- 2026-10-06 (made by Claude, Isaiah may overrule): `plot plan text` lines an old page up with a Sheet by the room names both carry (three or more that agree to 0.02 in). With fewer, it takes a page the shape of the Sheet's paper as a Plot page of that Sheet. With neither it stops and says to place the same floor plan first.
+- 2026-10-06 (made by Claude, Isaiah may overrule): A Device goes where its symbol is on the old page, not where its tag is. Tags move to clear their neighbors, so two spots can print the same tag; the symbol cannot lie.
+- 2026-10-06 (made by Claude, Isaiah may overrule): The old Cable Schedule's lengths win. A run the old set prints on a whole foot can come back a foot long from a hair of drawing error read off the PDF; the agent moves that Device 0.003 in (under a pixel) toward its route rather than print a different length.
+- 2026-10-06 (made by Claude, Isaiah may overrule): A .csv file is read as commas even when a cell holds a tab, and a .tsv as tabs. It comes in with the same rules as an Excel file: rows by the table's key, each cell by Survey's three-way rule, a clash stops it until `--keep plot` or `--keep excel`.
+- 2026-10-06 (made by Claude, Isaiah may overrule): `pathway edit --devices none` empties a route, for a home run the old Cable Schedule names no cable on.
+
+### Slice 19 leftovers: Attached rows, Print this draft, strict 11x17 scale words
+
+`docs/ui/ux-architecture/BUILD-PLAN.md`, slice 19. Tests: `test/drawing-list-extras.test.ts`, `test/scale-strict-11x17.test.ts`; look: `scripts/drawing-list-extras-look.mjs` on the built site at 1440 x 900 (and 390 x 844).
+
+- 2026-10-06 (made by Claude, Isaiah may overrule): An outside document (the maker's cut sheets, a fire alarm narrative) is an Attached row on the Drawing List: its name in the Drawing Description column and "Attached" in the Drawing Number column, after the last Sheet, under a heavy rule. It is not a Sheet: no title block, no Drawing Number, off the Sheet count and Sheet in Set. Its revision columns stay blank; the word Attached says it travels with the set.
+- 2026-10-06 (made by Claude, Isaiah may overrule): You add, rename and remove Attached rows in the Drawing List's right panel ("Attached documents", on the Legend's panel when the list prints there), or with `plot front attachment add|edit|delete`. A blank name is refused; the x beside a row takes it off.
+- 2026-10-06 (made by Claude, Isaiah may overrule): A row can carry a PDF (Attach PDF, or `--file`). Plot keeps a copy in the job file (25 MB at most) and a whole-set Issue prints its pages after the last Sheet, at their own size, in Drawing List order. A page range never carries them; the Issue dialog says which. A file that is not a PDF is refused in place. Picking a PDF on the empty row adds a row named from the file. Remove PDF keeps the row.
+- 2026-10-06 (made by Claude, Isaiah may overrule): "Print this draft" is on a draft's page card and in its Sheet menu (not on Sheets in the set). It prints that one Sheet to its own PDF ("Sample School C02 Draft.pdf"), with "DRAFT — NOT FOR CONSTRUCTION" in red beside REVISION, where the set's status word goes; the words shrink to fit the box. It records no issue, adds no revision row and changes no count. `plot sheet print <job> <sheet> --draft` does the same for any Sheet, and refuses without `--draft`.
+- 2026-10-06 (made by Claude, Isaiah may overrule): On 11x17, as on Arch D, a standard scale's name prints only when the plan matches it within 0.2 %; otherwise the title block, view titles and Calibrate's preview give the exact architectural scale (1" = 16'-4", not 1/16" = 1'-0"). The Sample School's plans still read 3/64" = 1'-0" (and 1" = 9'-9 3/8" on Arch D). The demo office job's site plan, 2.3 % off 3/64", now reads 1" = 21'-9 7/8" on 11x17. An architect's own page keeps the looser 2.5 % reading, since it says what the page was drawn at.
 
 ### Slice 13 and 18 leftovers: hand layouts feed the set; Detach and Compare on every page Plot draws
 

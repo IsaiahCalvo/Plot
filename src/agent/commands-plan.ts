@@ -9,7 +9,8 @@ import { findSheetRef } from "./refs.ts";
 import { write, type Command, type Ctx } from "./command-types.ts";
 import { applyAction, type PlotAction, type PlotDocument } from "../document/model.ts";
 import { planView } from "./describe.ts";
-import { openJob } from "./session.ts";
+import { AgentError, openJob } from "./session.ts";
+import { onSheet, readPdfDrawing, readPdfText, registerOnSheet, type PageText, type Registration } from "./plan-text.ts";
 
 /**
  * The floor plan under a plan Sheet (its Underlay) and its Drawing Scale, as
@@ -164,6 +165,90 @@ export const PLAN_COMMANDS: Command[] = [
     },
   },
 ];
+
+const TEXT_USAGE = 'plot plan text <file.pdf> [--page 4] [--find "^C-\\d"] [--box x,y,w,h] [--strokes [--color 16324f]] [--job <job> --sheet B01]';
+
+/**
+ * `plot plan text` (slice 20): the words on a page of any PDF, an old set or
+ * the architect's plan, with their spots, so an agent finds device tags, room
+ * names and schedule rows. With --job and --sheet each line also gets `at`,
+ * its spot on that Sheet in Viewport inches, lined up by the room names the
+ * page and the Sheet's floor plan share (or by the paper, for a Plot page).
+ */
+async function planText(ctx: Ctx, args: Args) {
+  const file = path.resolve(arg(args, 0, "the PDF file, like /full/path/old-set.pdf"));
+  if (!existsSync(file)) throw new ArgsError(`There is no file ${file}. Give the PDF's full path.`);
+  const page = num(args, "page") ?? 1;
+  if (!Number.isInteger(page) || page < 1) throw new ArgsError("--page takes a page number, 1 or more.");
+  const pattern = flag(args, "find");
+  let find: RegExp | null = null;
+  try {
+    find = pattern === undefined ? null : new RegExp(pattern, "i");
+  } catch {
+    throw new ArgsError(`--find takes a pattern, like "^C-\\d" or "classroom". "${pattern}" is not one.`);
+  }
+  const boxWords = flag(args, "box");
+  const box = boxWords === undefined ? null : boxWords.split(",").map(Number);
+  if (box && (box.length !== 4 || box.some((n) => !Number.isFinite(n)))) throw new ArgsError("--box takes x,y,w,h in inches from the page's top left, like 0,0,8,6.");
+  const jobRef = flag(args, "job");
+  const sheetRef = flag(args, "sheet");
+  if ((jobRef === undefined) !== (sheetRef === undefined)) throw new ArgsError("Give --job and --sheet together: the Sheet the words go on.");
+  let text: PageText;
+  try {
+    [text] = (await readPdfText(new Uint8Array(readFileSync(file)), [page])) as [PageText];
+  } catch (error) {
+    if (error instanceof RangeError) {
+      const count = Number(error.message.split(" of ")[1]);
+      throw new ArgsError(`${path.basename(file)} has ${count} page${count === 1 ? "" : "s"}. Pick --page 1 to ${count}.`);
+    }
+    throw new Error(`Plot can't read ${path.basename(file)} as a PDF.`);
+  }
+  let registration: Registration | null = null;
+  if (jobRef !== undefined) {
+    const sheet = findSheetRef(openJob(ctx.root, jobRef).document, sheetRef!);
+    registration = await registerOnSheet(text, sheet);
+    if (!registration) throw new AgentError(`Plot can't line page ${page} up with ${sheetRef!.toUpperCase()}: they share no room names, and the page is not ${sheetRef!.toUpperCase()}'s paper size. Place the same floor plan on ${sheetRef!.toUpperCase()} first (plot sheet plan).`);
+  }
+  const lines = text.lines
+    .filter((line) => !find || find.test(line.text))
+    .filter((line) => !box || (line.cx >= box[0]! * 72 && line.cx <= (box[0]! + box[2]!) * 72 && line.cy >= box[1]! * 72 && line.cy <= (box[1]! + box[3]!) * 72))
+    .map((line) => (registration ? { ...line, at: onSheet(registration, line.cx, line.cy) } : line));
+  const drawing = bool(args, "strokes") ? await strokesOn(file, page, args, box, registration) : null;
+  return {
+    file,
+    page,
+    pages: text.pageCount,
+    size: { widthPt: text.widthPt, heightPt: text.heightPt, widthIn: Math.round((text.widthPt / 72) * 100) / 100, heightIn: Math.round((text.heightPt / 72) * 100) / 100 },
+    units: "points from the page's top left (72 to the inch); x, y: a line's left end and baseline; cx, cy: its middle" + (registration ? `; at: its middle on ${sheetRef!.toUpperCase()}, Viewport inches` : ""),
+    ...(registration ? { sheet: { sheet: sheetRef!.toUpperCase(), linedUpBy: registration.by, words: registration.words, worstMissIn: registration.worstIn, inchesPerPoint: Math.round(registration.scale * 1e6) / 1e6, offsetIn: { x: Math.round(registration.dx * 1e4) / 1e4, y: Math.round(registration.dy * 1e4) / 1e4 } } } : {}),
+    count: lines.length,
+    lines,
+    ...(drawing ?? {}),
+  };
+}
+
+/** --strokes: the page's stroked lines, kept by color and box, with their corners on the Sheet when registered. */
+async function strokesOn(file: string, page: number, args: Args, box: number[] | null, registration: Registration | null) {
+  const color = flag(args, "color")?.replace("#", "").toLowerCase();
+  const inBox = ([x, y]: [number, number]) => !box || (x >= box[0]! * 72 && x <= (box[0]! + box[2]!) * 72 && y >= box[1]! * 72 && y <= (box[1]! + box[3]!) * 72);
+  const all = await readPdfDrawing(new Uint8Array(readFileSync(file)), page);
+  const strokes = all.strokes
+    .filter((stroke) => (!color || stroke.color === color) && stroke.points.some(inBox))
+    .map((stroke) => (registration ? { ...stroke, at: stroke.points.map(([x, y]) => onSheet(registration, x, y)) } : stroke));
+  const fills = all.fills
+    .filter((fill) => !fill.inPlaced && (!color || fill.color === color) && fill.points.some(inBox))
+    .map((fill) => (registration ? { ...fill, at: fill.points.map(([x, y]) => onSheet(registration, x, y)) } : fill));
+  const images = all.images.map((image) => (registration ? { ...image, at: { ...onSheet(registration, image.x, image.y), w: Math.round(image.w * registration.scale * 1000) / 1000, h: Math.round(image.h * registration.scale * 1000) / 1000 } } : image));
+  return { strokes, fills, images };
+}
+
+PLAN_COMMANDS.push({
+  name: "plan text",
+  usage: TEXT_USAGE,
+  summary:
+    "The words on a PDF page (an old set, the architect's plan) and where each sits, in points from the page's top left: find device tags, room names and schedule rows. --find keeps the lines that match, --box only those inside x,y,w,h inches. --strokes adds the stroked lines (color, width, dash, corners; --color keeps one color: trace a home run or conduit), the solid shapes drawn over any placed plan (an arrowhead's tip is a home run's end) and each picture's box (where an aerial sits). --job and --sheet add each spot on that Sheet (Viewport inches), lined up by the room names the page and the Sheet's floor plan share.",
+  run: (ctx, args) => planText(ctx, args),
+});
 
 /** "B01" as typed, upper case, for the reply's words. */
 function drawingNumberOf(ref: string): string {

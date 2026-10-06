@@ -97,7 +97,11 @@ function labelOf(cable: WiringCable, rule: string): string {
   const label = cable.label ?? "";
   const tail = /^[^-]+-(.+)$/.exec(rule.trim())?.[1];
   if (!label || !tail) return label;
-  return `${label.split("-")[0]}-${tail}`;
+  const head = label.split("-")[0] ?? "";
+  // Schneider's camera drawings carry their own job's building number ("310-Fyy-Czz"):
+  // a number is not a kind of cable, so the Typical's rule names it (C-01-14, not 310-01-14).
+  if (!/[A-Za-z]/.test(head)) return rule.trim();
+  return `${head}-${tail}`;
 }
 
 type Base = Pick<CableRun, "deviceId" | "device" | "floor" | "typical">;

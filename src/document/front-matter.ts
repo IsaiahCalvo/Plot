@@ -13,6 +13,20 @@ export type Abbreviation = { readonly code: string; readonly meaning: string };
 /** One row of the Drawing List's Pending RFI Log (SE-011 A04): the GC's number, Schneider's (EDC's) number, what it asks. */
 export type PendingRfi = { readonly gc: string; readonly se: string; readonly description: string };
 
+/** A PDF he attached to an Attached row: printed at the end of a whole-set Issue, after the last Sheet. */
+export type AttachmentFile = { readonly name: string; readonly bytesBase64: string; readonly pages: number };
+
+/**
+ * An outside document listed on the Drawing List as "Attached" (slice 19): a
+ * maker's cut sheets, a fire alarm narrative. It is not a Sheet: no title
+ * block, no Drawing Number, off the Sheet count. Its PDF, when he gives one,
+ * goes at the end of the issued PDF.
+ */
+export type Attachment = { readonly title: string; readonly file?: AttachmentFile };
+
+/** Longest attachment title, as a Drawing List row prints it. */
+export const ATTACHMENT_TITLE_MAX = 120;
+
 export type FrontMatter = {
   /** EDC's own job number. Prints on the cover and every title block only when he types one (decision 7). */
   readonly jobNumber: string;
@@ -31,6 +45,8 @@ export type FrontMatter = {
   readonly combineLegendAndList: boolean;
   /** The Pending RFI Log's rows (UI audit 5). Missing on older jobs: none. */
   readonly rfis?: readonly PendingRfi[];
+  /** Outside documents on the Drawing List as Attached rows. Missing on older jobs: none. */
+  readonly attachments?: readonly Attachment[];
 };
 
 /** One issue of the whole set (decisions 4 to 6): the Drawing List's X column. */
@@ -101,6 +117,23 @@ function parseRfi(value: unknown): PendingRfi | null {
   return rfi.gc || rfi.se || rfi.description ? rfi : null;
 }
 
+function parseAttachment(value: unknown): Attachment | null {
+  if (typeof value !== "object" || value === null) return null;
+  const raw = value as Record<string, unknown>;
+  const title = text(raw.title, ATTACHMENT_TITLE_MAX).replace(/\s+/g, " ").trim();
+  if (!title) return null;
+  const file = (typeof raw.file === "object" && raw.file !== null ? raw.file : {}) as Record<string, unknown>;
+  const bytes = typeof file.bytesBase64 === "string" ? file.bytesBase64 : "";
+  const pages = Number(file.pages);
+  if (!bytes || !Number.isInteger(pages) || pages < 1) return { title };
+  return { title, file: { name: text(file.name, 200) || "attachment.pdf", bytesBase64: bytes, pages } };
+}
+
+/** The Drawing List's Attached rows, none on a job from before them. */
+export function attachmentsOf(front: FrontMatter): readonly Attachment[] {
+  return front.attachments ?? [];
+}
+
 /** The Pending RFI Log's rows, none on a job from before it. */
 export function rfisOf(front: FrontMatter): readonly PendingRfi[] {
   return front.rfis ?? [];
@@ -121,6 +154,7 @@ export function parseFrontMatter(value: unknown): FrontMatter | undefined {
     abbreviationsHidden: strings(raw.abbreviationsHidden),
     combineLegendAndList: raw.combineLegendAndList === true,
     ...(Array.isArray(raw.rfis) ? { rfis: raw.rfis.flatMap((item) => parseRfi(item) ?? []) } : {}),
+    ...(Array.isArray(raw.attachments) ? { attachments: raw.attachments.flatMap((item) => parseAttachment(item) ?? []) } : {}),
   };
 }
 
@@ -146,7 +180,9 @@ export type FrontEdit =
   | { readonly field: "abbreviation"; readonly code: string; readonly meaning: string }
   | { readonly field: "abbreviationShown"; readonly code: string; readonly shown: boolean }
   /** One Pending RFI Log row: `index` past the end adds it; null, or all three blank, takes it out. */
-  | { readonly field: "rfi"; readonly index: number; readonly rfi: PendingRfi | null };
+  | { readonly field: "rfi"; readonly index: number; readonly rfi: PendingRfi | null }
+  /** One Attached row: `index` at the end adds it; null takes it out. A blank name is refused. */
+  | { readonly field: "attachment"; readonly index: number; readonly attachment: Attachment | null };
 
 function toggled(list: readonly string[], id: string, on: boolean): string[] {
   const rest = list.filter((item) => item !== id);
@@ -184,6 +220,21 @@ export function applyFrontEdit(front: FrontMatter, edit: FrontEdit, _placedBlock
       } else if (keep) list[edit.index] = keep;
       else list.splice(edit.index, 1);
       return { ...front, rfis: list };
+    }
+    case "attachment": {
+      const list = [...attachmentsOf(front)];
+      const adding = edit.index === list.length && edit.attachment !== null;
+      if (!Number.isInteger(edit.index) || edit.index < 0 || (edit.index >= list.length && !adding)) throw new Error("That attachment is not on the Drawing List");
+      if (!edit.attachment) {
+        list.splice(edit.index, 1);
+        return { ...front, attachments: list };
+      }
+      const title = edit.attachment.title.replace(/\s+/g, " ").trim();
+      if (!title) throw new Error("Type a name for the attachment, like Manufacturer cut sheets");
+      if (title.length > ATTACHMENT_TITLE_MAX) throw new Error(`Keep the name to ${ATTACHMENT_TITLE_MAX} characters`);
+      const file = edit.attachment.file;
+      list[edit.index] = file ? { title, file } : { title };
+      return { ...front, attachments: list };
     }
     case "abbreviationShown":
       return { ...front, abbreviationsHidden: toggled(front.abbreviationsHidden, edit.code, !edit.shown) };
