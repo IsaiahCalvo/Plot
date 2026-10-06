@@ -22,16 +22,16 @@
 
 | What | Verdict | Picture |
 |---|---|---|
-| Mode strip under the page tabs (replaces the blue side bar and the Viewport pill) | **Good, after one fix.** Viewport and Title block drop a strip from the tab card with a blue name, one line and a blue Done; Done leaves in one click; no pill is left. The strip's grid made the tab card as wide as all its tabs, so at 1440 the tabs ran under the right panel and **+, the Sheet list and the Views button could not be clicked** (Views' right edge at 1402 px, the panel starts at 1176). Fixed: the card is its own width again (Views at 965). | `d00-page-tabs.png`, `d04-mode-strip-viewport.png`, `d12-mode-title-block.png` |
+| Mode strip under the page tabs (replaces the blue side bar and the Viewport pill) | **Good, after one fix.** Viewport and Title block drop a strip from the tab card with a blue name, one line and a blue Done; Done leaves in one click; no pill is left. The strip's grid made the tab card as wide as all its tabs, so at 1440 the tabs ran under the right panel and **+, the Sheet list and the Views button could not be clicked** (Views' right edge at 1402 px, the panel starts at 1176). Fixed: the card is its own width again (Views at 965). The control sweep found and fixed it at the same time in `edit-mode.css`; this round's copy of the rule was dropped on merge. | `d00-page-tabs.png`, `d04-mode-strip-viewport.png`, `d12-mode-title-block.png` |
 | Dock search strip (divider, grow, hint as placeholder) | **Good.** The field reads "Type an action: line, issue, trim, fit"; Esc closes it. One trap is left (below): Space runs the top match. | `d05-search-empty.png`, `d06-search-query.png`, `d14-search-space-runs-top-hit.png` |
-| Fill and Outline rows, hatches, color picker | **Good.** A picked rectangle shows Fill as a swatch and a list of None, Solid and 20 hatches with previews; picking Steel hatches the box; the swatch opens the picker with presets and a hex field. Three small things are left (below). | `d07-fill-rows.png`, `d08-fill-list.png`, `d09-fill-hatch.png`, `d10-color-picker.png` |
+| Fill and Outline rows, hatches, color picker | **Good.** A picked rectangle shows Fill as a swatch and a list of None, Solid and 20 hatches with previews; picking Steel hatches the box; the swatch opens the picker with presets and a hex field. Two small things are left (below). The Outline row's weight and dash were cut ("0.0…", "So…") on the first look; the Fill helper's next landing puts them on rows of their own, and they now read whole (`d10-color-picker.png`). | `d07-fill-rows.png`, `d08-fill-list.png`, `d09-fill-hatch.png`, `d10-color-picker.png` |
 | Slice 18: hand wall and panel layouts | **Good**; checked in round 8. The rack gear tiles are fixed above. | `d11-stencil-rack-gear.png` |
 
 ## Fixed: the fresh look
 
 | What was wrong | Now | Where |
 |---|---|---|
-| Dead controls: at 1440 the page tabs' +, Sheet list and Views button sat under the right panel. | They sit at the card's end, clear of the panel. | `styles/split-view.css` (`.sheet-tabs` grid column) |
+| Dead controls: at 1440 the page tabs' +, Sheet list and Views button sat under the right panel. | They sit at the card's end, clear of the panel. Fixed the same way by the control sweep; the look keeps a check on it. | `styles/edit-mode.css` (`.sheet-tabs` grid column) |
 | In Viewport mode the page card still said "Double-click the plan to work in it." | The line hides while he is in the plan; the strip says how to leave. | `styles/page-card.css` |
 
 ## Dead controls
@@ -42,10 +42,9 @@ One, fixed: the Views button, + and the Sheet list at 1440 (above). The split pa
 
 1. **Space in the search field runs the top match.** Typing "move plan" runs whatever "move" finds first (the Move tool), then "plan" opens a new search, so two-word actions ("add a view", "cable schedule") cannot be typed. The code says Space runs it, as in AutoCAD. Let Space run only when the words match one action's short name exactly, else type a space. (Search helper's file, `shell/command-line.ts`.)
 2. **Move plan cannot be found in search.** It is only in the plan's right-click menu; searching "move plan" lists Add a view first. (`shell/command-registry.ts`.)
-3. **The Outline row is cut at 1440.** Weight reads "0.0…" and dash "So…" in the Style panel. Give each its own row, or narrow the swatch. (Fill helper's `styles/fill-style.css`.)
-4. **Two hatch previews look blank.** Concrete and Sand show white squares in the Fill list; their dots are too fine at that size.
-5. **The fill toast reads "Hatch changed".** Name what changed: "Fill: Steel hatch".
-6. **G05 holds five Cable Schedule rows.** A note, as Schneider does the same.
+3. **Two hatch previews look blank.** Concrete and Sand show white squares in the Fill list; their dots are too fine at that size.
+4. **The fill toast reads "Hatch changed".** Name what changed: "Fill: Steel hatch".
+5. **G05 holds five Cable Schedule rows.** A note, as Schneider does the same.
 
 ## Tests and checks
 

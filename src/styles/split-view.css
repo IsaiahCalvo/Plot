@@ -289,13 +289,3 @@ html.has-split .strip-split.icon-btn {
 #app .sheet-tabs.is-picker {
   max-width: calc(100% - var(--sp-4));
 }
-
-/*
- * The tab card and the mode strip share a grid (edit-mode.css). Its one
- * column must be the card's width, not the tabs' full width: with an auto
- * column the tabs ran on under the right panel and hid +, the Sheet list
- * and the Views button at 1440 (UI audit 9).
- */
-.sheet-tabs {
-  grid-template-columns: minmax(0, 1fr);
-}
