@@ -11,15 +11,15 @@ import type { SyncView } from "./schedule-ui.ts";
  * the Camera card checks what the printed Camera Schedule shows.
  */
 
-/** Null for the Enclosure and Board schedules: G01 and H01 draw them from the same gear, so they cannot drift. */
+/** Null for the Enclosure and Board schedules (G01 and H01 draw them from the same gear) and Cable Types (the Legend reads them): they cannot drift. */
 export function syncKindOf(kind: OpenScheduleKind): SyncKind | null {
-  if (kind === "enclosure" || kind === "board") return null;
+  if (kind === "enclosure" || kind === "board" || kind === "cableTypes") return null;
   return kind === "door" ? "access" : kind;
 }
 
 /** The printed schedule a card puts on Sheets: the Door card prints the access point schedule. */
 export function printedKindOf(kind: OpenScheduleKind): SetScheduleKind | null {
-  if (kind === "patching" || kind === "enclosure" || kind === "board") return null;
+  if (kind === "patching" || kind === "enclosure" || kind === "board" || kind === "cableTypes") return null;
   return kind === "door" ? "access" : kind;
 }
 

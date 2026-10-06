@@ -79,8 +79,19 @@ Each pair is the same crop box in points on the 11x17 sheet, so the after side a
 ## Left as they were
 
 - **The title block's look** (no APP column, project lines left aligned, labels, the "Sheet in Set" cell) waits on Isaiah. Its type sizes stay within 0.2 pt of Schneider's, and the status word stays 8.94 pt: the desk and the PDF share one layout measured in Chrome, so changing it needs a new Chrome measurement.
-- **Old jobs keep their Tags size** (9 pt tags print 18 pt bubbles on 11x17). The Project panel's Tags field sets 13.5 for Schneider's 27 pt bubble.
-- **Old plans keep their size on the page.** A plan drawn at 1/8" on Arch D now says its true 11x17 scale; Calibrate with Snap offers 1/16" = 1'-0" for it. The frame moved in by 0.8 in at the left and 0.27 in at the top and bottom (sheet inches), so a plan drawn to the old frame's edge loses a sliver at the right and bottom.
-- **Detail body words** stay at the size each detail's height allows (3.95 to 5.3 pt against 5.04).
+- **Old jobs keep their Tags size** (9 pt tags print 18 pt bubbles on 11x17). The Project panel's Tags field shows the printed size on the set's paper (follow-ups below); 6.2 pt on 11x17 is Schneider's 27 pt bubble.
+- **Old plans keep their size on the page.** A plan drawn at 1/8" on Arch D now says its true 11x17 scale; Calibrate with Snap offers 1/16" = 1'-0" for it. Old jobs open whole inside the frame (follow-ups below).
+- **Detail body words** in three-column detail Sheets stay at the size each detail's height allows (3.95 to 4.9 pt against 5.04); a lone detail now reaches 5.3 pt (follow-ups below).
 - **The Patching Schedule** is EDC's, not Schneider's, and keeps its own type controls (5.8 pt rows grown to the page).
-- **The desk's title block lines** stay one screen pixel; the PDF prints 1.2 and 0.72 pt.
+
+## Follow-ups (2026-10-04)
+
+Rulings in `docs/spec/v2/typicals-decisions.md` ("11x17 follow-ups"); tests in `test/paper-11x17-followups.test.ts`; the look is `scripts/paper-11x17-followups-look.mjs` on the built site at 1440x900. Measured with PyMuPDF on PDFs issued by `plot job issue` on a throwaway jobs root, in points on the 11x17 sheet.
+
+- **Sample jobs.** Both test-site samples are 11x17 jobs: frame 54, 18 to 1119, 774 at 0.72 pt on every page, plan bubbles 27.0 pt (Schneider 27.1) with 6.2 pt tags. B01 reads 3/64" = 1'-0" on 11x17 and 1" = 9'-9 3/8" on Arch D. The site plan (B02) now snaps to 3/64" = 1'-0" on 11x17, which it matched only within 2.2 % before, so it reads true. Both plans sit inside their frames. A browser that kept the old samples takes the new ones and keeps each old copy as "(before 11x17)".
+- **Walk.** The viewport-owns walk enters the Viewport (double-click on the Device) before it drags: a press in Sheet mode picks the frame, by the 2026-10-02 rule.
+- **Add a view** lands in the clearest paper nearest the title block (on the Sample School's B01, above the classroom wing, off the plan notes), not at the top right over the notes.
+- **Tags field** reads 6.19 pt on 11x17 for a new job (13.5 canvas points) and 9 pt on Arch D for an old one.
+- **Old jobs.** The demo office job (Arch D, 9 pt tags) opens with B01 slid up 0.11 in so its plan is whole inside the new frame; its title block still reads 3/16" = 1'-0" and 1" = 10'-0" on Arch D. A Sheet whose plan is bigger than the new frame keeps its old frame.
+- **Details.** T01 (W1, alone) prints its body words at 5.31 pt, up from 4.38. L01 stays at 3.95, 4.60 and 4.91 pt and O01 at 4.27 pt: three to a Sheet, each stack is taller than a 5.04 pt column allows.
+- **Desk title block lines** draw at 1.2 and 0.72 pt in paper inches: a rule is 0.66 px on screen at Fit sheet (31 %) and grows with the zoom, as the print does.

@@ -1,4 +1,4 @@
-import { pageScaleOf, scaleLabelOnPaper, standardScales } from "./scale.ts";
+import { pageScaleOf, scaleLabelOnPaper, scaleOfLabel, standardScales } from "./scale.ts";
 import { printedScalesIn } from "./printed-scale.ts";
 import { viewportBoxInches, type Sheet } from "./sheet.ts";
 
@@ -56,7 +56,11 @@ export function planScaleOf(sheet: Sheet): number | null {
   const underlay = sheet.viewport.underlay;
   const stored = underlay ? pageScaleOf(underlay)?.paperInPerWorldIn : undefined;
   if (stored && stored > 0) return stored;
-  const typed = sheet.viewport.drawingScale ? printedScalesIn(sheet.viewport.drawingScale)[0] : undefined;
+  // A typed scale is stated for 11x17 and kept as canvas inches, as the walls read it (scaleOfLabel); free
+  // words ("Scale: 1/8" = 1'-0"") read the same way. It read the printed number, 24/11 too small, before.
+  const words = sheet.viewport.drawingScale;
+  const printed = words ? printedScalesIn(words)[0] : undefined;
+  const typed = (words ? scaleOfLabel(words) : null) ?? (printed ? printed * (24 / 11) : undefined);
   return typed && typed > 0 ? typed : null;
 }
 

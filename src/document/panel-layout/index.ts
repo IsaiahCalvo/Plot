@@ -2,6 +2,7 @@ import { buildPanel, portText, type PanelBuild } from "./build.ts";
 import { checkPanel, type PanelFinding } from "./check.ts";
 import { assignDoors, jobDoors, jobPanels, type JobDoor, type PanelHost } from "./doors.ts";
 import { isWirelessDoor, jobGateways, pairLocks, VERKADA_GATEWAYS } from "./wireless.ts";
+import { panelHands } from "./hand.ts";
 
 /**
  * Panel layouts (Schneider Section H), generated from the job: every ACP
@@ -41,6 +42,7 @@ export function partsSignature(build: PanelBuild): string {
     build.boards.map((b) => `${b.product.model}@${b.where}`).join(","),
     build.supplies.map((s) => s.product.model).join(","),
     build.batteries.map((b) => b.model || `${b.volts}V${b.ah}Ah`).join(","),
+    build.pinSig ?? "",
   ].join("|");
 }
 
@@ -53,7 +55,7 @@ function typeLetter(index: number): string {
 let cache: { key: readonly unknown[]; job: PanelJob } | null = null;
 
 export function panelJob(host: PanelHost): PanelJob {
-  const key = [host.devices, host.typicals, host.sections, host.stencil, host.cableRuns, host.equipment];
+  const key = [host.devices, host.typicals, host.sections, host.stencil, host.cableRuns, host.equipment, host.overrides];
   if (cache && cache.key.every((item, index) => item === key[index])) return cache.job;
   const panels = jobPanels(host);
   const doors = jobDoors(host);
@@ -63,6 +65,8 @@ export function panelJob(host: PanelHost): PanelJob {
   const ported = [...doors.filter((door) => !locks.includes(door)), ...gateways];
   const landed = assignDoors(ported, panels);
   const paired = pairLocks(locks, gateways);
+  // His hand changes to each panel (slice 11): ports, supply models, boards hidden or added.
+  const hands = panelHands(host);
   const builds = panels.map((panel) =>
     buildPanel(
       panel,
@@ -71,6 +75,7 @@ export function panelJob(host: PanelHost): PanelJob {
         const gateway = paired.get(door.id);
         return gateway && landed.get(gateway.id) === panel ? [{ door, gateway }] : [];
       }),
+      hands.get(panel.device.id) ?? null,
     ),
   );
   const groups = new Map<string, PanelBuild[]>();

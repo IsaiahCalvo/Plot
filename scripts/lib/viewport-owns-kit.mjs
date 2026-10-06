@@ -104,3 +104,20 @@ export async function dragBy(page, from, to, steps = 16) {
 export function toastText(page) {
   return page.evaluate(() => document.querySelector(".toast")?.textContent?.trim() ?? "");
 }
+
+/**
+ * Devices move only in Viewport mode (2026-10-02: a press in Sheet mode picks
+ * the frame). From the Sheet, a double-click on the Device enters the Viewport
+ * with it picked, the way he does it; already inside, nothing happens.
+ */
+export async function enterViewport(page, name) {
+  const focus = () => page.locator("[data-desk]").first().getAttribute("data-focus").catch(() => "sheet");
+  if ((await focus()) === "viewport") return true;
+  const at = await markAt(page, name);
+  if (!at) return false;
+  await page.mouse.dblclick(at.x, at.y);
+  const until = Date.now() + 3000;
+  while (Date.now() < until && (await focus()) !== "viewport") await page.waitForTimeout(100);
+  await page.waitForTimeout(250);
+  return (await focus()) === "viewport";
+}
