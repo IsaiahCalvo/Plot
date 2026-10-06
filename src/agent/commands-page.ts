@@ -19,7 +19,8 @@ import { findSheetRef } from "./refs.ts";
 import { read, write, type Command, type Ctx } from "./command-types.ts";
 import { canLock, isLocked } from "../document/recipes/page-state.ts";
 import { pageOutOfDate } from "../document/recipes/out-of-date.ts";
-import { riserChanges } from "../document/recipes/compare.ts";
+import { markDiff, pageChanges } from "../document/recipes/compare.ts";
+import { hasMarks } from "../document/recipes/page-marks.ts";
 import { canDetach } from "../document/recipes/detach.ts";
 import { pdfPageToPng } from "./render.ts";
 import { pageItems } from "./page-items.ts";
@@ -168,8 +169,11 @@ function pageCompare(document: PlotDocument, ref: string) {
   const number = drawingNumber(sheet.id);
   if (!isLocked(sheet)) throw new AgentError(`${number} is not locked, so there is nothing to compare. Lock it with plot page lock <job> ${number}.`);
   const outOfDate = pageOutOfDate(document, sheet);
-  const changes = riserChanges(document, sheet).map((change) => ({ ...change, x: +change.x.toFixed(3), y: +change.y.toFixed(3), w: +change.w.toFixed(3), h: +change.h.toFixed(3) }));
-  return { sheet: number, outOfDate, ...(isRiserSheet(sheet) ? { changes } : { note: "Only a riser lists each change. Render both with page render to look." }) };
+  if (!hasMarks(sheet)) return { sheet: number, outOfDate, note: "This page does not list each change. Render it with page render to look." };
+  const changes = pageChanges(document, sheet).map((change) => ({ ...change, x: +change.x.toFixed(3), y: +change.y.toFixed(3), w: +change.w.toFixed(3), h: +change.h.toFixed(3) }));
+  // Words the locked page printed that Plot no longer prints, as the desk strikes them through.
+  const goneWords = isRiserSheet(sheet) ? [] : markDiff(document, sheet).gone.flatMap((mark) => (mark.k === "text" ? [mark.text] : []));
+  return { sheet: number, outOfDate, changes, ...(goneWords.length ? { goneWords } : {}) };
 }
 
 type Crop = { x: number; y: number; w: number; h: number };
@@ -259,19 +263,19 @@ export const PAGE_COMMANDS: Command[] = [
   {
     name: "page compare",
     usage: "plot page compare <job> <sheet>",
-    summary: "What changed on a locked page since it was locked: outOfDate, and for a riser each changed group, closet or backbone with its box in Viewport inches (new or gone).",
+    summary: "What changed on a locked page since it was locked: outOfDate, and each changed area as the desk clouds it (a riser group, closet or backbone; elsewhere a box with its words or a table row), new or gone, with its box in Viewport inches; goneWords lists words Plot no longer prints.",
     run: (ctx, args) => read(ctx, args, (doc) => pageCompare(doc, arg(args, 1, "the Sheet, like C01"))),
   },
   {
     name: "page detach",
     usage: "plot page detach <job> <sheet>",
-    summary: "Turn a riser page into a plain Sheet of Shapes you can move. One way: Plot stops drawing that page. A locked page detaches what it was locked to.",
+    summary: "Turn a riser, wall, panel, schedule or detail page into a plain Sheet of Shapes you can move: lines, boxes, curves and words as they print, grouped per item. One way: Plot stops drawing that page. A locked page detaches what it was locked to.",
     run: (ctx, args) => {
       arg(args, 0, "the job: a job folder or Folder/File.plt");
       return write(ctx, args, (document) => {
         const sheet = findSheetRef(document, arg(args, 1, "the Sheet, like C01"));
         if (!sheet.generated) throw new AgentError(`${drawingNumber(sheet.id)} is a page you draw already.`);
-        if (!canDetach(sheet)) throw new AgentError(`Only a riser page turns into Shapes for now. Lock ${drawingNumber(sheet.id)} to keep it as it is.`);
+        if (!canDetach(sheet)) throw new AgentError(`${drawingNumber(sheet.id)} has no Shape form yet. Lock it to keep it as it is.`);
         return [{ type: "detachPage", sheetId: sheet.id }];
       }, "Detach page");
     },

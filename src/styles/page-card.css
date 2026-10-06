@@ -281,8 +281,29 @@
   stroke: none;
 }
 
-.cmp-clouds {
+.cmp-clouds,
+.cmp-gone-layer {
   pointer-events: none;
+}
+
+/* What the locked page printed and Plot no longer does: red, its words struck through. */
+.cmp-gone {
+  fill: none;
+  stroke: var(--error);
+  vector-effect: non-scaling-stroke;
+  stroke-width: 1px;
+  stroke-dasharray: 3 2;
+}
+
+.cmp-gone-text {
+  fill: var(--error);
+  font-family: var(--font-paper-text);
+}
+
+.cmp-strike {
+  stroke: var(--error);
+  vector-effect: non-scaling-stroke;
+  stroke-width: 1.25px;
 }
 
 .cmp-cloud {

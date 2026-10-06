@@ -1,6 +1,7 @@
 import { boxPart, rackItems, type HandBox, type HandLayout } from "./hand-gear.ts";
 import type { HandPart } from "./hand-parts.ts";
 import type { EnclosureRow } from "./gear-model/enclosure-schedule.ts";
+import { modelClosetText } from "./wall-fields/closets.ts";
 
 /**
  * What a layout he draws himself tells the rest of the set (BUILD-PLAN
@@ -14,9 +15,10 @@ import type { EnclosureRow } from "./gear-model/enclosure-schedule.ts";
 type SheetLike = { readonly id: string; readonly handLayout?: HandLayout; readonly inSet?: false };
 type FeedHost = {
   readonly sections?: readonly { readonly sheets: readonly SheetLike[] }[];
-  readonly closets?: readonly { readonly id: string; readonly name: string; readonly buildingFloor: number }[];
+  readonly closets?: readonly { readonly id: string; readonly name: string; readonly room: string; readonly buildingFloor: number }[];
 };
 
+/** `name` as G01's Location says it: "MDF (120)". */
 export type HandFeed = { readonly sheetId: string; readonly layout: HandLayout; readonly closet: { readonly id: string; readonly name: string; readonly floor: number } | null };
 
 const number = (id: string): string => {
@@ -32,7 +34,7 @@ export function handLayoutsOf(host: FeedHost): HandFeed[] {
       // A draft (slice 19) stays out of the set, so its gear does too.
       if (!sheet.handLayout || sheet.inSet === false) continue;
       const c = sheet.handLayout.closet ? host.closets?.find((one) => one.id === sheet.handLayout!.closet) : undefined;
-      out.push({ sheetId: sheet.id, layout: sheet.handLayout, closet: c ? { id: c.id, name: c.name, floor: c.buildingFloor } : null });
+      out.push({ sheetId: sheet.id, layout: sheet.handLayout, closet: c ? { id: c.id, name: modelClosetText(c), floor: c.buildingFloor } : null });
     }
   }
   return out;
@@ -75,9 +77,12 @@ export function handEnclosureRows(host: FeedHost): EnclosureRow[] {
       if (!part || !isEnclosurePart(part)) continue;
       const location = feed.closet?.name ?? number(feed.sheetId);
       const key = `${location.toLowerCase()}|${box.tag.toLowerCase() || box.id}`;
-      if (seen.has(key)) continue;
+      const drawn = `${number(feed.sheetId)}|${box.tag.toLowerCase()}`;
+      if (seen.has(key) || (feed.layout.kind === "panel" && seen.has(drawn))) continue;
       seen.add(key);
       const drawing = feed.layout.kind === "panel" ? number(feed.sheetId) : box.tag ? panelSheetFor(feeds, box.tag, feed.closet?.id ?? null) : "";
+      // The panel layout this row names already says it: its own row would list it twice.
+      if (feed.layout.kind === "wall" && drawing) seen.add(`${drawing}|${box.tag.toLowerCase()}`);
       const notes = [`From your layout ${number(feed.sheetId)}`, box.byOthers ? "By others" : "", feed.closet ? "" : "Not tied to a closet"].filter(Boolean).join(". ");
       rows.push({ floor: feed.closet ? String(feed.closet.floor) : "", location, name: box.tag, description: describe(part), partNumber: part.partNumber, panelType: "", drawing, notes });
     }

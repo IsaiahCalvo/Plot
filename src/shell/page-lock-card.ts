@@ -3,7 +3,7 @@ import { drawingNumber, type Sheet } from "../document/sheet.ts";
 import { canLock, isLocked, lockedSourceOf } from "../document/recipes/page-state.ts";
 import { pageOutOfDate } from "../document/recipes/out-of-date.ts";
 import { canDetach } from "../document/recipes/detach.ts";
-import { riserChanges } from "../document/recipes/compare.ts";
+import { markDiff, pageChanges } from "../document/recipes/compare.ts";
 import { isComparing, setComparing } from "../sheet/page-state-view.ts";
 import { panelAction, ppKit } from "./selection-panel.ts";
 import { repaintApp } from "./contracts.ts";
@@ -13,7 +13,7 @@ import { icon } from "./icons.ts";
  * The page's state on the "Made by Plot" card (slice 13, page-states.md):
  * Lock keeps the page as it is while the job changes; a locked page says when
  * it was locked, and when the job has moved on, "Out of date" with Update and
- * Compare. Detach turns a riser into Shapes, one way.
+ * Compare. Detach turns the page into Shapes, one way.
  */
 
 const esc = (value: string): string => ppKit.esc(value);
@@ -29,9 +29,10 @@ function btn(attr: string, label: string, tip: string, off: string, extra = ""):
 
 function compareNote(document: PlotDocument, sheet: Sheet): string {
   if (!isComparing(sheet.id)) return "";
-  const changes = riserChanges(document, sheet);
+  const changes = pageChanges(document, sheet);
   const counted = changes.length > 0 ? ` ${changes.length === 1 ? "1 cloud marks" : `${changes.length} clouds mark`} what changed.` : "";
-  return `<p class="pp-note pc-compare-note" data-pc-compare-note>You see Plot's drawing now. Red is new since you locked it.${counted} Turn off Compare to see the page as it prints.</p>`;
+  const gone = markDiff(document, sheet).gone.length > 0 || changes.some((change) => change.kind === "gone") ? " Red and struck through is gone." : "";
+  return `<p class="pp-note pc-compare-note" data-pc-compare-note>You see Plot's drawing now. Red is new since you locked it.${gone}${counted} Turn off Compare to see the page as it prints.</p>`;
 }
 
 /** The state block for a page Plot draws; empty for his own Sheets. */
