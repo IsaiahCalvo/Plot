@@ -1,7 +1,45 @@
 // Press or change one control the way a person would, then put the app back.
 import { changes, domDiff, fingerprint, markControl } from "./control-sweep-kit.mjs";
+import { fixtureFor } from "./control-sweep-files.mjs";
+import { issuePdf, paperChange, readPdf } from "./control-sweep-pdf.mjs";
 
 const TARGET = "[data-sweep-target]";
+
+// What a person sees on the desk but never on paper: which Sheet is open, what is picked, which schedule shows.
+const VIEW_ONLY = new Set(["selection", "scheduleView", "lastOpenSheetId", "duplicateBringDevices", "deviceDeleteMode"]);
+
+/** Which parts of the saved job moved: a job's own fields by name, or another stored key. */
+export function savedWhat(beforeStore, afterStore) {
+  const split = (store) => new Map(store.split("\n").filter(Boolean).map((line) => [line.slice(0, line.indexOf("=")), line.slice(line.indexOf("=") + 1)]));
+  const a = split(beforeStore);
+  const b = split(afterStore);
+  const out = new Set();
+  const docs = (text) => {
+    try {
+      const value = JSON.parse(text);
+      return value && typeof value === "object" ? Object.entries(value).filter(([, v]) => v?.sections && v?.project) : [];
+    } catch {
+      return [];
+    }
+  };
+  for (const key of new Set([...a.keys(), ...b.keys()])) {
+    if (a.get(key) === b.get(key)) continue;
+    const was = new Map(docs(a.get(key) ?? ""));
+    const now = docs(b.get(key) ?? "");
+    if (!now.length) {
+      out.add(key);
+      continue;
+    }
+    for (const [path, doc] of now) {
+      const old = was.get(path) ?? {};
+      for (const field of new Set([...Object.keys(old), ...Object.keys(doc)])) if (JSON.stringify(old[field]) !== JSON.stringify(doc[field])) out.add(field);
+    }
+  }
+  return [...out];
+}
+
+/** A change to the job that should show on paper: not the view, not another stored key. */
+const reachesPaper = (fields) => fields.some((field) => !VIEW_ONLY.has(field) && !field.includes("."));
 
 /** One control becomes one or more tries: a select gives one try per option it is not on. */
 export function triesFor(control) {
@@ -12,13 +50,16 @@ export function triesFor(control) {
   }
   if (control.kind === "input:file") return [{ control, action: "file" }];
   if (control.kind === "input:hidden") return [];
+  if (control.kind === "cell") return [{ control, action: "cell" }];
   return [{ control, action: control.kind === "press" ? "press" : "type" }];
 }
 
 function typedValue(control) {
   const now = String(control.value ?? "").trim();
-  if (control.kind === "input:color") return "#d03030";
+  if (control.kind === "input:color" || /hex/i.test(control.text ?? "")) return "#d03030";
   if (control.kind === "input:range") return null;
+  // A one-letter cell (a panel Position) takes the next letter.
+  if (/^[A-Y]$/.test(now)) return String.fromCharCode(now.charCodeAt(0) + 1);
   const number = Number.parseFloat(now);
   if (now && Number.isFinite(number) && /^[\d.\-\s'"/]+(in|pt|%|ft)?$/.test(now)) return String(Math.round(number * 1.25 * 100) / 100 || 2);
   return now ? `${now} 2` : "Test 1";
@@ -27,6 +68,21 @@ function typedValue(control) {
 async function perform(page, attempt) {
   const node = page.locator(TARGET).first();
   const { control } = attempt;
+  if (attempt.action === "file") {
+    const file = await fixtureFor(control.accept);
+    await node.setInputFiles(file, { timeout: 4000 });
+    return `gave it ${file.name}`;
+  }
+  if (attempt.action === "cell") {
+    // A grid cell: double-click to type, as in Excel, then Enter.
+    const value = typedValue({ ...control, value: control.text });
+    await node.dblclick({ timeout: 2000 });
+    await page.waitForTimeout(150);
+    await page.keyboard.press("Control+A");
+    await page.keyboard.type(value);
+    await page.keyboard.press("Enter");
+    return `typed "${value}" in the cell`;
+  }
   if (attempt.action === "pick") {
     await node.selectOption(attempt.value, { timeout: 2000 });
     return `picked ${attempt.label}`;
@@ -60,13 +116,13 @@ async function perform(page, attempt) {
  */
 export async function runTry(page, surface, attempt, hooks) {
   const row = { surface: surface.name, where: surface.where, control: attempt.control.text || attempt.control.key, key: attempt.control.key, kind: attempt.control.kind, action: attempt.action, signals: [], note: "" };
-  if (attempt.action === "disabled" || attempt.action === "file") {
-    row.note = attempt.action === "file" ? "opens the file chooser (not swept)" : "disabled here";
+  if (attempt.action === "disabled") {
+    row.note = "disabled here";
     return row;
   }
-  if (!(await markControl(page, surface.root, attempt.control.key))) {
+  if (!(await markControl(page, surface.root, attempt.control.key, surface.extra))) {
     await hooks.reset();
-    if (!(await markControl(page, surface.root, attempt.control.key))) {
+    if (!(await markControl(page, surface.root, attempt.control.key, surface.extra))) {
       row.note = "could not find it again after a fresh start";
       return row;
     }
@@ -78,13 +134,23 @@ export async function runTry(page, surface, attempt, hooks) {
   const popups = [];
   const onPopup = (p) => popups.push(p);
   page.context().on("page", onPopup);
+  // A button that opens the system file chooser gets a small file, as a person would pick one.
+  const chosen = [];
+  const onChooser = async (chooser) => {
+    const file = await fixtureFor(await chooser.element().getAttribute("accept").catch(() => ""));
+    chosen.push(file.name);
+    await chooser.setFiles(file).catch(() => {});
+  };
+  page.on("filechooser", onChooser);
   try {
     row.action = await perform(page, attempt);
   } catch (error) {
     row.note = `could not use it: ${String(error.message).split("\n")[0].slice(0, 120)}`;
   }
-  await page.waitForTimeout(surface.settleMs ?? 450);
+  await page.waitForTimeout((surface.settleMs ?? 450) + (chosen.length || attempt.action === "file" ? 1200 : 0));
   const after = await fingerprint(page);
+  page.off("filechooser", onChooser);
+  if (chosen.length) row.note = `file chooser: gave it ${chosen.join(", ")}`;
   page.off("download", onDownload);
   page.context().off("page", onPopup);
   for (const p of popups) await p.close().catch(() => {});
@@ -93,6 +159,13 @@ export async function runTry(page, surface, attempt, hooks) {
   if (row.signals.length === 1 && row.signals[0] === "dom") {
     const d = domDiff(before.html, after.html);
     row.domPeek = `${d.was} => ${d.now}`.slice(0, 300);
+  }
+  // On a surface whose controls should reach the paper, a change to the job is issued and read back.
+  if (row.signals.includes("saved")) row.saved = savedWhat(before.store, after.store);
+  if (surface.pdf && reachesPaper(row.saved ?? []) && hooks.paperBefore) {
+    const was = await hooks.paperBefore();
+    const bytes = await issuePdf(page).catch(() => null);
+    row.paper = bytes ? paperChange(was, await readPdf(bytes)) : "could not issue";
   }
   await hooks.restore(before);
   return row;

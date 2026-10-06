@@ -396,6 +396,8 @@ function resetIfAsked(): void {
   backups.clear();
   try {
     for (const name of [STORE_KEY, REVS_KEY, BACKUPS_KEY, LIBRARY_KEY, NOTES_KEY, TOOLS_KEY]) localStorage.removeItem(name);
+    // The app's own keeps (the whole set view, recent colors) start over too; the seed edition stays.
+    for (const name of Object.keys(localStorage)) if (name.startsWith("plot.") && !name.endsWith(".seed-edition")) localStorage.removeItem(name);
     sessionStorage.removeItem(SESSION_KEY);
   } catch {
     // Nothing kept, nothing to clear.
