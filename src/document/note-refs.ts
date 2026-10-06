@@ -27,6 +27,9 @@ export type NoteRefHost = {
   readonly closets?: readonly { readonly id: string; readonly name: string }[];
 };
 
+/** Pages a set may simply not have yet; their plain words ("the riser") stand in without a warning. */
+const NAMED_PAGES = new Set(["riser", "legend", "cover", "list", "drawing list"]);
+
 const TOKEN = /\{(sheets?):([^{}\n]{1,80})\}/g;
 
 export function hasNoteRefs(text: string): boolean {
@@ -93,7 +96,8 @@ export function resolveNoteText(host: NoteRefHost, text: string): { text: string
   const bad: string[] = [];
   const out = text.replace(TOKEN, (token, kind: string, what: string) => {
     const hit = resolveRef(host, kind === "sheets" ? "sheets" : "sheet", what);
-    if (!hit.ok) bad.push(token);
+    // "See the riser" reads right before a job has one (general note 3 on a new plan): only a named item that is missing is a problem.
+    if (!hit.ok && !(kind === "sheet" && NAMED_PAGES.has(what.trim().toLowerCase()))) bad.push(token);
     return hit.text;
   });
   return { text: out, bad };
