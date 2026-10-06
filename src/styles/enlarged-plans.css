@@ -530,3 +530,23 @@
   vector-effect: non-scaling-stroke;
   stroke-width: 1.2px;
 }
+
+/*
+ * A picked view's blue outline and its handles stand up to 6 screen px below
+ * its frame. Zoomed out, the title (6 paper px under the frame) and its number
+ * bubble sat on them (UI audit 9), so while picked they drop to keep 12 screen
+ * px clear; the card under them drops with them. Paper and print keep the
+ * Schneider spacing.
+ */
+.enlarged-plan.is-picked {
+  --view-title-drop: max(0px, calc(12px / var(--desk-zoom, 1) - 6px));
+}
+
+.enlarged-plan.is-picked .enlarged-plan-caption,
+.enlarged-plan.is-picked .view-title-bubble {
+  translate: 0 var(--view-title-drop);
+}
+
+.enlarged-plan.is-picked .enlarged-plan-card {
+  top: calc(100% + 36px + var(--view-title-drop));
+}
