@@ -64,6 +64,39 @@ function onGrid(layout: HandLayout, part: HandPart, view: View, xIn: number, yIn
   return { xIn: clamp(snap(xIn, step), 0, Math.max(0, area.w - part.size.w)), yIn: clamp(snap(yIn, step), 0, Math.max(0, area.h - part.size.h)) };
 }
 
+const overlaps = (a: Rect, b: Rect) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
+
+/**
+ * A spot for a part he tapped rather than dragged (or an agent added with no
+ * spot): rack gear goes in the first rack with room, at its top free row;
+ * plywood beside the plywood already up; any other box at the first clear
+ * spot on the grid, reading left to right and top to bottom.
+ */
+export function freeSpot(layout: HandLayout, part: HandPart, view: View): Landing {
+  if (part.role === "rackGear") {
+    for (const rack of layout.boxes.filter((b) => partOf(b.part)?.role === "rack")) {
+      const units = partOf(rack.part)?.units ?? 0;
+      const u = freeU(layout, rack, part.units ?? 1, units - (part.units ?? 1) + 1);
+      if (u !== null) return { xIn: 0, yIn: 0, rack: { box: rack.id, u } };
+    }
+  }
+  const area = handArea(layout, view);
+  const rects = boxRects(layout);
+  const flat = (b: HandBox) => ["plywood", "trough"].includes(partOf(b.part)?.role ?? "");
+  const mine = part.role === "plywood" || part.role === "trough";
+  const others = layout.boxes.filter((b) => !b.rack && flat(b) === mine).map((b) => rects.get(b.id)!).filter(Boolean);
+  const step = GRID_IN[layout.kind] * 2;
+  const pad = part.role === "plywood" ? 0 : step;
+  for (let y = pad; y + part.size.h <= area.h; y += step) {
+    for (let x = pad; x + part.size.w <= area.w; x += step) {
+      const spot = { x, y, w: part.size.w, h: part.size.h };
+      const m = mine ? 0 : 1;
+      if (!others.some((o) => overlaps(spot, { x: o.x - m, y: o.y - m, w: o.w + 2 * m, h: o.h + 2 * m }))) return { xIn: x, yIn: y };
+    }
+  }
+  return onGrid(layout, part, view, 0, 0);
+}
+
 /**
  * Where a part lands with its top-left at (xIn, yIn). `ignore`: the box
  * being moved. `want`: a rack named outright (the CLI's --rack and --u),

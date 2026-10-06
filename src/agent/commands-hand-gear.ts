@@ -1,8 +1,9 @@
 import type { PlotAction, PlotDocument } from "../document/model.ts";
-import { allSheets, drawingNumber, type Sheet } from "../document/sheet.ts";
+import { allSheets, drawingNumber, viewportBoxInches, type Sheet } from "../document/sheet.ts";
+import { freeSpot } from "../document/hand-gear-snap.ts";
 import { boxPart, boxRects, findBox, HAND_SCALES, scaleWords, type HandLayout, type HandScale } from "../document/hand-gear.ts";
 import { handTables, type AmpTable } from "../document/hand-gear-tables.ts";
-import { findPart, HAND_KINDS, stencilParts, STENCIL_GROUPS, type HandKind, type HandTyped, type PartRef } from "../document/hand-parts.ts";
+import { findPart, partOf, HAND_KINDS, stencilParts, STENCIL_GROUPS, type HandKind, type HandTyped, type PartRef } from "../document/hand-parts.ts";
 import { arg, ArgsError, bool, flag, num, words, type Args } from "./args.ts";
 import { AgentError, applySteps, openJob } from "./session.ts";
 import { findSheetRef } from "./refs.ts";
@@ -107,6 +108,11 @@ function newLayout(ctx: Ctx, args: Args) {
   return { ...result, sheet: made ? drawingNumber(made.id) : null, layout: made ? handSheetReport(made as Sheet & { handLayout: HandLayout }) : null };
 }
 
+function freeSpotFor(sheet: Sheet & { handLayout: HandLayout }, ref: PartRef) {
+  const part = partOf(ref);
+  return part ? freeSpot(sheet.handLayout, part, viewportBoxInches(sheet)) : null;
+}
+
 function parts(_ctx: Ctx, args: Args) {
   const kind = kindOf(flag(args, "kind"));
   return STENCIL_GROUPS[kind].map((group) => ({
@@ -131,12 +137,16 @@ export const HAND_GEAR_COMMANDS: Command[] = [
   {
     name: "hand-gear add",
     usage: `plot hand-gear add ${JOB} <sheet> <part> [--x 24 --y 12] [--rack RACK-1 [--u 5]] [--tag UPS-1] [--by-others]  |  --typed <part number> [--maker] [--description] [--w 12 --h 16 | --units 2] [--amps 1.5]`,
-    summary: "Add a box at real inches from the drawing's top-left; rack gear goes in a rack by --rack and --u (absent: the first free U from the top).",
+    summary: "Add a box at real inches from the drawing's top-left (none given: the first clear spot, rack gear in the first rack with room); --rack and --u put rack gear in a rack (no --u: its top free row).",
     run: (ctx, args) => step(ctx, args, 1, (_d, sheet) => {
       const p = at(args);
-      const rack = words(args, "rack", "a rack's tag, like RACK-1");
+      let rack = words(args, "rack", "a rack's tag, like RACK-1");
       const tag = words(args, "tag", "the box's tag");
-      return { type: "addHandBox", sheetId: sheet.id, part: partArg(args), xIn: p.x ?? 0, yIn: p.y ?? 0, ...(tag !== undefined ? { tag } : {}), ...(bool(args, "by-others") ? { byOthers: true } : {}), ...(rack ? { rack, ...(num(args, "u") !== undefined ? { u: num(args, "u") } : {}) } : {}) };
+      const ref = partArg(args);
+      // No spot given: the first free one, as a tap on a Stencil tile does.
+      const spot = p.x === undefined && p.y === undefined && !rack ? freeSpotFor(sheet, ref) : null;
+      if (spot?.rack) rack = sheet.handLayout.boxes.find((b) => b.id === spot.rack!.box)!.id;
+      return { type: "addHandBox", sheetId: sheet.id, part: ref, xIn: p.x ?? spot?.xIn ?? 0, yIn: p.y ?? spot?.yIn ?? 0, ...(tag !== undefined ? { tag } : {}), ...(bool(args, "by-others") ? { byOthers: true } : {}), ...(rack ? { rack, ...(num(args, "u") !== undefined ? { u: num(args, "u") } : spot?.rack ? { u: spot.rack.u } : {}) } : {}) };
     }),
   },
   {

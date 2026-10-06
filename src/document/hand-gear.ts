@@ -1,5 +1,7 @@
 import { HAND_SCALES, scaleOf, type HandScale } from "./hand-scale.ts";
-import { cleanTyped, HAND_KINDS, isTyped, partOf, typedProblem, type HandKind, type HandPart, type PartRef } from "./hand-parts.ts";
+import { cleanTyped, HAND_KINDS, isTyped, partOf, typedProblem, type HandKind, type HandPart, type HandTyped, type PartRef } from "./hand-parts.ts";
+import { overridesOf, type OverrideHost } from "./overrides.ts";
+import { gearKeyParts, isModelPick, type TypedModel } from "./wall-fields/gear-overrides.ts";
 
 /**
  * A wall or panel layout he draws himself (BUILD-PLAN slice 18): a Sheet
@@ -143,6 +145,24 @@ export function handLayoutField(value: Record<string, unknown>): { handLayout?: 
 export function withoutRack(box: HandBox): HandBox {
   const { rack: _rack, ...rest } = box;
   return rest;
+}
+
+/**
+ * Part numbers he has typed anywhere in the job (a hand layout's box, or a
+ * wall box's model on Plot's own wall pages), once each, for the Stencil's
+ * "Your parts" group: typed once, offered again everywhere.
+ */
+export function typedPartsOf(host: OverrideHost & { readonly sections: readonly { readonly sheets: readonly { readonly handLayout?: HandLayout }[] }[] }): HandTyped[] {
+  const out = new Map<string, HandTyped>();
+  for (const section of host.sections) for (const sheet of section.sheets) for (const box of sheet.handLayout?.boxes ?? []) if (isTyped(box.part)) out.set(box.part.partNumber.toLowerCase(), box.part);
+  for (const [key, item] of Object.entries(overridesOf(host))) {
+    const parts = gearKeyParts(key);
+    if (parts?.prop !== "model" || !isModelPick(item.value) || "id" in item.value) continue;
+    const t = item.value as TypedModel;
+    const typed = cleanTyped({ partNumber: t.partNumber, maker: t.maker, description: t.description, widthIn: t.widthIn, heightIn: t.heightIn, units: t.units });
+    if (!out.has(typed.partNumber.toLowerCase())) out.set(typed.partNumber.toLowerCase(), typed);
+  }
+  return [...out.values()];
 }
 
 export function isHandLayoutSheet(sheet: { readonly handLayout?: HandLayout }): boolean {
