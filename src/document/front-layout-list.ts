@@ -1,5 +1,6 @@
 import type { DrawingList } from "./front-data.ts";
-import { clip, cloud, delta, HEAVY, lineIn, rule, table, text, widthOf, wrap, type FrontItem } from "./front-layout-kit.ts";
+import { clip, cloud, delta, FRONT_PAD_IN, HEAVY, lineIn, rule, table, text, widthOf, wrap, type FrontItem } from "./front-layout-kit.ts";
+import { titleBaselineIn, TYPE } from "./paper-tokens.ts";
 
 /**
  * The Drawing List, after SE-011's SEC-A04: Drawing Number, Drawing
@@ -15,7 +16,10 @@ const NUMBER_W = 1.7;
 const ISSUE_W = 0.45;
 /** Room between side by side tables for the delta off each one's corner. */
 const GAP = 1.1;
-const TOP = 0.75;
+/** The caption's baseline over the table. */
+const CAPTION_UP = 0.16;
+/** The table's top: its caption on the one title band every page shares (UI audit 4; it sat 0.56 in lower). */
+const TOP = titleBaselineIn(TYPE.tableGH) - FRONT_PAD_IN + CAPTION_UP;
 const HEAD_H = 0.68;
 const PAD = 0.08;
 /** SE-011's list type, scaled; it never shrinks, so a long list runs on to another Sheet as Galaxy's does. */
@@ -157,8 +161,8 @@ function sectionRules(out: FrontItem[], list: DrawingList, table: ListTable, siz
 function tableItems(out: FrontItem[], list: DrawingList, part: ListTable, size: Size): number {
   const tw = listTableWidth(list);
   // The caption sits just over the table, as SE-011's does.
-  out.push(text(part.x, TOP - 0.16, "Drawing List", size.pt, true));
-  out.push(text(part.x + tw, TOP - 0.16, "Revision Number", size.pt, true, "end"));
+  out.push(text(part.x, TOP - CAPTION_UP, "Drawing List", size.pt, true));
+  out.push(text(part.x + tw, TOP - CAPTION_UP, "Revision Number", size.pt, true, "end"));
   header(out, list, part.x, size);
   const marks = (row: DrawingList["rows"][number]) => Array.from({ length: issueCols(list) }, (_, i) => (row.marks[i] ? "X" : ""));
   const rows = list.rows.slice(part.from, part.to).map((row) => [row.number, row.title, ...marks(row)]);

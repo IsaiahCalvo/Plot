@@ -291,6 +291,11 @@
   appearance: none;
   padding: var(--sp-05) 22px var(--sp-05) var(--sp-2);
   cursor: pointer;
+  /* A long pick ends in an ellipsis before its arrow, as the text fields do,
+     not cut mid-letter ("Verkada CD53 (Verka", UI audit 4). */
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
 }
 
 .pp-select select:disabled {
@@ -2648,11 +2653,33 @@ button.sc-sync:hover > span {
   background: var(--accent-wash);
 }
 
+/* A long name ends in an ellipsis and the count keeps its words: "DC Door
+   Contact (Door Position Switch)" ran past the panel's edge and "14 placed"
+   read "14 pla..." (UI audit 4). */
+#app .seg-item.fp-row {
+  min-width: 0;
+  overflow: hidden;
+}
+
+.fp-row > span:first-child {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .fp-row .fp-count {
+  min-width: 0;
   overflow: hidden;
   color: var(--ink-faint);
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+/* A Legend row's count ("14 placed") never shrinks; an abbreviation's
+   meaning still ends in an ellipsis. */
+.fp-row[data-front-legend] .fp-count {
+  flex: none;
 }
 
 /* Legend rows as they print (slice 15): his words in a field, Move up and

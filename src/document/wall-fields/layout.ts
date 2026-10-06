@@ -1,5 +1,5 @@
 import { type DetailItem } from "../detail-layout.ts";
-import { canvasPt, PAGE_DRAWING_SCALE, TYPE } from "../paper-tokens.ts";
+import { canvasPt, PAGE_DRAWING_SCALE, titleBaselineIn, TYPE, WALL } from "../paper-tokens.ts";
 import { boldWidthIn, wrapRegularText } from "../print-text.ts";
 import { TEXT } from "../typical-gen/geometry.ts";
 import type { WallColumn } from "./columns.ts";
@@ -19,7 +19,7 @@ const lineIn = (pt: number) => (pt / 72) * 1.3;
 /** Body words at Schneider's wall-layout labels, 6 pt on 11x17, never larger: a light closet does not print in poster type. */
 export const WALL_MAX_SCALE = canvasPt(TYPE.partLabel) / TEXT.body;
 /** Schneider's wall-layout titles, 8.04 pt bold on 11x17. */
-const WALL_TITLE_PT = canvasPt(8.04);
+const WALL_TITLE_PT = canvasPt(WALL.title);
 
 export type WallSlot = { readonly x: number; readonly w: number };
 
@@ -72,12 +72,10 @@ export function wallFieldItems(columns: readonly WallColumn[], w: number, h: num
     const slot = slots[index]!;
     const left = slot.x + PAD_IN;
     const inner = slot.w - PAD_IN * 2;
-    let y = PAD_IN;
-    for (const line of titleLines(c.title, inner)) {
-      y += lineIn(WALL_TITLE_PT);
-      items.push({ kind: "text", x: left + inner / 2, y, text: line, sizePt: WALL_TITLE_PT, bold: true, anchor: "middle" });
-    }
-    y += 0.25;
+    // The first title line sits on the one title band every page shares (UI audit 4); the drawing starts where it did.
+    const lines = titleLines(c.title, inner);
+    lines.forEach((line, k) => items.push({ kind: "text", x: left + inner / 2, y: titleBaselineIn(WALL.title) + k * lineIn(WALL_TITLE_PT), text: line, sizePt: WALL_TITLE_PT, bold: true, anchor: "middle" }));
+    const y = PAD_IN + lines.length * lineIn(WALL_TITLE_PT) + 0.25;
     const box = c.column.box;
     items.push({ kind: "generated", x: left + (inner - box.w * scale) / 2, y, scale, column: printedWeights(c.column, scale), typicalId: c.id });
   });
