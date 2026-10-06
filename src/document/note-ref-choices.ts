@@ -40,10 +40,12 @@ function choice(host: NoteRefHost, input: { token: string; label: string; group:
   if (!hit.ok && !hit.draft) return null;
   const prints = hit.ok ? hit.text : hit.draft!;
   const sheet = match[1] === "sheet" ? allSheets(host).find((item) => drawingNumber(item.id) === prints) : undefined;
+  const detail = input.detail ?? (sheet ? titleOf(host, sheet.id) : "");
   return {
     token: input.token,
     label: input.label,
-    detail: input.detail ?? (sheet ? titleOf(host, sheet.id) : ""),
+    // "Legend · Legend" says nothing twice.
+    detail: detail.toLowerCase().startsWith(input.label.toLowerCase()) ? "" : detail,
     group: input.group,
     prints,
     draft: !hit.ok,

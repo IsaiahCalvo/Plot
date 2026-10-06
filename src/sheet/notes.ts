@@ -16,6 +16,7 @@ import { viewportBoxInches } from "../document/sheet.ts";
 import { PX_PER_IN } from "./camera.ts";
 import type { NoteRefHost } from "../document/note-refs.ts";
 import { notePrintsHtml, notesLibraryHtml } from "./notes-library-pane.ts";
+import { notesLiveHtml } from "./notes-live-pane.ts";
 
 function escapeAttr(value: string): string {
   return value.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll('"', "&quot;");
@@ -74,11 +75,13 @@ export function renderNotesListHtml(input: {
       <div class="nl-rows">${rows || `<p class="nl-empty">No notes yet.</p>`}</div>
       <div class="nl-actions">
         <button type="button" class="p-btn" data-nl-add>Add note</button>
+        <button type="button" class="p-btn" data-nl-insert-ref title="Put a page's live number in the note, like {sheet:riser}. Or type { in a note.">Insert page</button>
         <button type="button" class="p-btn ${pending ? "is-on" : ""}" data-forward="[data-place-marker]" aria-pressed="${pending}">${pending ? `Marking note ${pendingNumber} · Esc stops` : pickedNumber ? `Place marker for note ${pickedNumber}` : "Place marker"}</button>
         <label class="p-check nl-puff"><input type="checkbox" data-pending-puff ${input.pendingMarkerPuff ? "checked" : ""} /><span>Puff</span></label>
         <button type="button" class="p-btn" data-nl-delete title="Delete this Sheet's Notes frame and its Markers">Delete Notes frame</button>
       </div>
       ${retarget}
+      ${notesLiveHtml()}
       ${notesLibraryHtml(input.sheet, pickedId)}
     </div>`;
 }

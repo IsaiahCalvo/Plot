@@ -544,7 +544,7 @@ export type PlotAction =
   | { readonly type: "placeClosetSpot"; readonly closetId: string; readonly sheetId: string; readonly at?: DrawPoint }
   | { readonly type: "addGeneralNotes"; readonly sheetId: string }
   /** Typed page numbers in notes become live references ("C01" to {sheet:riser}): each note's new words, one undo step (note-refs-live.ts). */
-  | { readonly type: "makeNotesLive"; readonly edits: readonly { readonly sheetId: string; readonly noteId: string; readonly text: string }[] }
+  | { readonly type: "makeNotesLive"; readonly edits: readonly { readonly sheetId: string; readonly noteId: string; readonly text: string }[]; readonly undo?: true }
   | ({ readonly type: "placeUnderlay"; readonly sheetId: string } & PlaceUnderlayInput)
   | {
       readonly type: "nudgeUnderlay";
