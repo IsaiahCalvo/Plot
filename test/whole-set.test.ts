@@ -68,18 +68,18 @@ describe("whole set layout", () => {
     expect(rects[1]!.x).toBe((W - 17 * 96) / 2);
   });
 
-  it("lays the grid out in rows by Section, each Section starting a new row", () => {
+  it("lays the grid out in rows of Sections, each Section starting at its own name", () => {
     expect(gridAcross(21)).toBe(5);
     const rects = layoutPages(SET, "grid");
     const at = (id: string) => rects.find((r) => r.sheetId === id)!;
-    // A, B and G each start their own row, after the Section names' margin.
+    // A and B share a row, each after its own name's margin; G is too long to join them.
     expect(at("A1").x).toBe(SECTION_GUTTER);
     expect(at("A2").y).toBe(at("A1").y);
     expect(at("A2").x).toBe(SECTION_GUTTER + W + PAGE_GAP);
-    expect(at("B1").x).toBe(SECTION_GUTTER);
-    expect(at("B1").y).toBeCloseTo(at("A1").y + H + PAGE_GAP + GRID_LABEL_ROOM);
+    expect(at("B1").y).toBe(at("A1").y);
+    expect(at("B1").x).toBe(at("A2").x + W + PAGE_GAP + SECTION_GUTTER);
     expect(at("G1").x).toBe(SECTION_GUTTER);
-    expect(at("G1").y).toBeGreaterThan(at("B1").y);
+    expect(at("G1").y).toBeCloseTo(at("A1").y + H + PAGE_GAP + GRID_LABEL_ROOM);
     expect(at("G1").room).toBeCloseTo(PAGE_GAP + GRID_LABEL_ROOM);
   });
 
