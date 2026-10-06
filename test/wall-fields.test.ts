@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { noAutoSchedules } from "./no-auto-schedules.ts";
 import { createProject, parsePlot, serializePlot, type PlotDocument } from "../src/document/model.ts";
 import { closetsOf } from "../src/document/wall-fields/closets.ts";
 import { closetGear, controllersFor } from "../src/document/wall-fields/gear.ts";
@@ -86,7 +87,7 @@ describe("closets and their gear come from the job", () => {
   }, 30000);
 
   it("makes one closet for a job with no ACP or switch, says so, and waits to print it", () => {
-    const doc = drop(act(createProject({ name: "Cameras only" }), { type: "createSheet", section: "B" }), "B1", "block-c", 4, 4);
+    const doc = drop(act(noAutoSchedules(createProject({ name: "Cameras only" })), { type: "createSheet", section: "B" }), "B1", "block-c", 4, 4);
     const closets = closetsOf(doc);
     expect(closets.map((c) => [c.name, c.implicit, c.field.length])).toEqual([["Main closet", true, 1]]);
     expect(closetGear(doc, closets[0]!, 1).warnings[0]).toMatch(/^No ACP or switch is on the plan/);

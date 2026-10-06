@@ -106,7 +106,7 @@ import { renderSetScheduleSheetSvg } from "./set-schedule-sheet-view.ts";
  * Sheets whose Viewport Plot fills itself (the Patching Schedule's table, the
  * Typicals' detail columns): no plan, no Viewport mode, no Devices dropped.
  */
-function isPatchingSheet(sheet: Parameters<typeof isPatchingOnly>[0]): boolean {
+function isPatchingSheet(sheet: Sheet): boolean {
   // Generated pages: the Viewport holds Plot's table or drawing, not a plan to work.
   return isPatchingOnly(sheet) || isDetailSheet(sheet) || isFrontSheet(sheet) || isRiserSheet(sheet) || isSetScheduleSheet(sheet);
 }

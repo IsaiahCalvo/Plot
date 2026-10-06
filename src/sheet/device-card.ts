@@ -5,7 +5,7 @@ import { selectedDeviceIds } from "../document/select.ts";
 import { deviceField, findBlock, isIpDevice, type Device } from "../document/device.ts";
 import { breakpointFor } from "../shell/layout.ts";
 import { drawingNumber } from "../document/sheet.ts";
-import { tileWords } from "./stencil.ts";
+import { blockLabel, tileWords } from "./stencil.ts";
 import { armTool, selection as selectionStore } from "../shell/contracts.ts";
 import type { PickItem } from "../document/select.ts";
 import { armTouchMove } from "./device-drag.ts";
@@ -49,7 +49,7 @@ export function deviceCardHtml(document: PlotDocument, device: Device): string {
   // A blank Location shows the room the schedule shows (the plan's own label),
   // grayed as a suggestion, not a card that says "Room" (critique 6).
   const suggested = derivedRooms().get(device.id) ?? "Room";
-  const kind = block ? `${tileWords(document, block).name} (${block.name})` : "";
+  const kind = block ? blockLabel(document, block) : "";
   const sub = [kind, sheet, room].filter(Boolean).join(" · ");
   const category = block?.categoryId ?? "";
   const facts = [

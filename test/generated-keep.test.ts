@@ -45,6 +45,8 @@ async function note(sheetId: string, text: string): Promise<void> {
 beforeEach(async () => {
   root = mkdtempSync(path.join(tmpdir(), "plot-keep-"));
   await ok("job", "new", JOB, "--name", "Keep School");
+  // Slice 12: the Cable Schedule and parts list print by themselves in G; these walks are about the wall layouts alone.
+  for (const kind of ["cable", "bom"]) await ok("schedule", "sheets", JOB, kind, "--off");
   for (const name of ["MDF", "IDF 1", "IDF 2", "IDF 3"]) await ok("closet", "add", JOB, "--floor", "1", "--name", name);
   let x = 4;
   for (const name of ["MDF", "IDF 1", "IDF 2", "IDF 3"]) {

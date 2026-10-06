@@ -11,6 +11,7 @@ import { allSheets, stampWord as stampOf, titleBlockScaleLabel, type Sheet } fro
 
 const stampWord = (sheet: Sheet): string => stampOf(sheet.titleBlock);
 import { BUILTIN_A1, builtinTypicalsLibrary } from "../src/document/typicals-builtin.ts";
+import { noAutoSchedules } from "./no-auto-schedules.ts";
 
 const act = (document: PlotDocument, action: PlotAction): PlotDocument => applyAction({ document, action });
 const sheetsOf = (doc: PlotDocument, letter: string): readonly Sheet[] => doc.sections.find((item) => item.letter === letter)!.sheets;
@@ -20,7 +21,7 @@ const sheetOfKind = (doc: PlotDocument, kind: Sheet["kind"]): Sheet => allSheets
 
 /** A new job the way the app makes one: the front Sheets, then B01. */
 function newJob(name = "Woodland Park Public Library"): PlotDocument {
-  return act(act(createProject({ name }), { type: "createFrontSheets" }), { type: "createSheet", section: "B", buildingFloor: 1 });
+  return act(act(noAutoSchedules(createProject({ name })), { type: "createFrontSheets" }), { type: "createSheet", section: "B", buildingFloor: 1 });
 }
 
 /** A K-12 job with only cameras: three on B01, no Typicals. */

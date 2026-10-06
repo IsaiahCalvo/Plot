@@ -54,7 +54,8 @@ function linkRow(place: ShownPlace, index: number): string {
   const hint = place.sheetId ? `Open ${place.number} ${place.title}${place.kind === "plan" || !place.words ? "" : `: ${place.words}`}` : `Open the ${place.title}`;
   const num = place.number ? `<span class="so-num num">${esc(place.number)}</span>` : "";
   const main = `<button type="button" class="pp-static so-link" data-show-on="${index}" title="${esc(hint)}">${num}<span class="so-words">${esc(words)}</span></button>`;
-  const grid = place.table && place.sheetId
+  // Every row that is a table too carries the table button, a Table row as well (UI audit 5).
+  const grid = place.table
     ? `<button type="button" class="pp-btn pp-btn-icon so-grid" data-show-table="${index}" title="Open the ${esc(place.title)} table" aria-label="Open the ${esc(place.title)} table">${icon("table", 14)}</button>`
     : "";
   return ppKit.row(placeLabel(place), `<div class="so-val">${main}${grid}</div>`, `data-show-kind="${place.kind}"`);

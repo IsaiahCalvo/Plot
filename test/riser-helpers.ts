@@ -1,4 +1,5 @@
 import { applyAction, createProject, type PlotAction, type PlotDocument } from "../src/document/model.ts";
+import { noAutoSchedules } from "./no-auto-schedules.ts";
 import { BUILTIN_A1, BUILTIN_N1, builtinTypicalsLibrary } from "../src/document/typicals-builtin.ts";
 
 /** Riser test jobs: plan Sheets per floor, a door and a camera Typical with their real cables. */
@@ -12,7 +13,8 @@ export const riserSheets = (doc: PlotDocument) => sectionOf(doc, "C").sheets.fil
 
 /** A school: plan Sheets B1..Bn for floors 1..n, cameras on A1 cable N1 Typical, doors on the A1 door Typical (L). */
 export function schoolJob(floors: number, perFloor: { cameras: number; doors: number }): PlotDocument {
-  let doc = createProject({ name: "Lincoln Elementary" });
+  // Riser tests: the schedules stay off the set, so each of the many steps lays out the riser alone (slice 12).
+  let doc = noAutoSchedules(createProject({ name: "Lincoln Elementary" }));
   const library = builtinTypicalsLibrary();
   doc = act(doc, { type: "copyLibraryTypical", typical: BUILTIN_N1, cableTypes: library.cableTypes, id: "ty-n1" });
   doc = act(doc, { type: "copyLibraryTypical", typical: BUILTIN_A1, cableTypes: library.cableTypes, id: "ty-a1" });

@@ -1,5 +1,5 @@
 import { abbreviationsFor, cablesInSet, coverFacts, drawingList, labeling, legendSymbolRows, typicalIndex, type DrawingList, type FrontHost } from "./front-data.ts";
-import type { FrontItem } from "./front-layout-kit.ts";
+import { FRONT_PAD_IN, type FrontItem } from "./front-layout-kit.ts";
 import { coverItems } from "./front-layout-cover.ts";
 import { drawingListItems, listTableWidth, planList } from "./front-layout-list.ts";
 import { legendItems, type LegendInput } from "./front-layout-legend.ts";
@@ -27,7 +27,7 @@ function legendInput(host: FrontHost): LegendInput {
 export function frontItems(host: FrontHost, sheet: Sheet): FrontItem[] {
   if (!isFrontSheet(sheet)) return [];
   const box = viewportBoxInches(sheet);
-  const pad = 0.4;
+  const pad = FRONT_PAD_IN;
   const w = box.w - pad * 2;
   const h = box.h - pad * 2;
   const shift = (items: FrontItem[]): FrontItem[] => items.map((item) => moved(item, pad));

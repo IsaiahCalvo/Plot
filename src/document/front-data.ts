@@ -4,7 +4,7 @@ import type { CableType } from "./cable-types.ts";
 import { typicalSheetOf, typicalsInSet } from "./detail-sheets.ts";
 import type { Device, Series, Stencil } from "./device.ts";
 import { deviceSymbol, parseSymbolKey, styleKey, SYMBOL_WORDS, symbolStyleOf, symbolWords, type SymbolKey, type SymbolStyle } from "./plan-symbols.ts";
-import { frontOf, statusWord, type Abbreviation, type FrontMatter, type SetIssue } from "./front-matter.ts";
+import { frontOf, rfisOf, statusWord, type Abbreviation, type FrontMatter, type PendingRfi, type SetIssue } from "./front-matter.ts";
 import { frontSheetOf } from "./front-sheets.ts";
 import { sheetRevisions } from "./revisions.ts";
 import { authoredSheets, drawingNumber, type Sheet } from "./sheet.ts";
@@ -269,7 +269,7 @@ export function abbreviationsFor(host: FrontHost): Abbreviation[] {
 }
 
 export type ListRow = { readonly number: string; readonly title: string; readonly marks: readonly boolean[] };
-export type DrawingList = { readonly issues: readonly SetIssue[]; readonly rows: readonly ListRow[]; readonly jobNumber?: string; readonly descIn?: number };
+export type DrawingList = { readonly issues: readonly SetIssue[]; readonly rows: readonly ListRow[]; readonly jobNumber?: string; readonly descIn?: number; readonly rfis?: readonly PendingRfi[] };
 
 /** One row per Sheet of the set in order, one X column per issue (decision 6). */
 export function drawingList(host: FrontHost): DrawingList {
@@ -279,5 +279,6 @@ export function drawingList(host: FrontHost): DrawingList {
     title: sheet.titleBlock.drawingTitle || sheet.name,
     marks: issues.map((issue) => issue.sheetIds.includes(sheet.id)),
   }));
-  return { issues, rows, jobNumber: frontOf(host).jobNumber.trim() };
+  const rfis = rfisOf(frontOf(host));
+  return { issues, rows, jobNumber: frontOf(host).jobNumber.trim(), ...(rfis.length ? { rfis } : {}) };
 }

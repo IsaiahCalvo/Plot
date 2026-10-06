@@ -6,7 +6,7 @@ import {
   patchingLayoutFor,
   patchingBaselineIn,
   patchingRowHeights,
-  patchingSheetIndex,
+  patchingPageIndex,
   linesOnPatchingSheet,
 } from "../document/patching.ts";
 import { BAND_FILL } from "../document/set-schedules/layout.ts";
@@ -28,7 +28,7 @@ export function renderPatchingTableSvg(input: { document: PlotDocument; sheet: S
   if (!isPatchingSheet(input.sheet)) {
     return "";
   }
-  const index = patchingSheetIndex(input.sheet.id) ?? 0;
+  const index = patchingPageIndex(input.sheet);
   // The room each blank Location shows in the grid and prints (review 8): a
   // Zone, else the room read off the PDF plan; never the Sheet number.
   const rooms = autoRoomsFor(input.document, Object.fromEntries(derivedRooms()));

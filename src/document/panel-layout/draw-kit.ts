@@ -1,5 +1,6 @@
 import { textWidth, wrap, type DrawingHit, type Prim } from "../typical-gen/geometry.ts";
 import { SCHEDULE_TABLE_TOP_IN11, SCHEDULE_TITLE_BASELINE_IN11, SCHEDULE_TITLE_PT11 } from "../schedule-title.ts";
+import { PANEL, TYPE } from "../paper-tokens.ts";
 
 /**
  * Small drawing helpers for the panel sheets, in inches on the 11x17 sheet
@@ -16,7 +17,7 @@ export function boardShows(build: { readonly panel: { readonly device: { readonl
   return [build.panel.device.id, ...build.landings.filter((landing) => landing.board === board).flatMap((landing) => landing.door.members.map((member) => member.id))];
 }
 /** Schneider's H sheets on 11x17: title and headings 9.96 pt, tables 8.24, key notes 6.96, part words 8.04 (tokens.json). */
-export const PT = { title: 9.96, head: 9.96, body: 8.24, small: 6.96, part: 8.04 } as const;
+export const PT = { title: PANEL.title, head: TYPE.legendHeading, body: TYPE.tableGH, small: TYPE.keyNote, part: PANEL.partsKey } as const;
 export const W = { thin: 0.35, box: 0.75, frame: 1.2 } as const;
 /** Schedule grid weights as Schneider's schedules measure: uniform 0.75 pt rules. */
 export const GRID = { inner: 0.75, outer: 0.75 } as const;
