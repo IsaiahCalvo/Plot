@@ -133,12 +133,22 @@ function nudge(key: string, big: boolean): boolean {
   return true;
 }
 
+/** The box under a point, unless his own Shapes, Notes or Markers sit over it (they keep the press). */
+function boxUnder(x: number, y: number): SVGRectElement | null {
+  for (const node of document.elementsFromPoint(x, y)) {
+    if (node.closest("[data-shape-id], [data-text-shape], [data-notes-frame], [data-marker-id], [data-hand-card]")) return null;
+    if (node instanceof SVGRectElement && node.matches("[data-hand-box]")) return node;
+  }
+  return null;
+}
+
 export function bindHandGearDesk(): void {
   window.addEventListener("pointerdown", (event) => {
     const target = event.target instanceof Element ? event.target : null;
-    const svg = target?.closest<SVGSVGElement>("svg[data-hand-sheet]");
     if (!target || event.button !== 0) return;
-    const hit = target.closest<SVGRectElement>("[data-hand-box]");
+    const under = target.closest("[data-hand-box]") ? null : boxUnder(event.clientX, event.clientY);
+    const svg = (under ?? target).closest<SVGSVGElement>("svg[data-hand-sheet]");
+    const hit = target.closest<SVGRectElement>("[data-hand-box]") ?? (target.closest("[data-desk]") ? under : null);
     if (svg && hit) {
       event.stopPropagation();
       event.preventDefault();

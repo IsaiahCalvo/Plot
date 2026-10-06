@@ -274,6 +274,6 @@ export function movePlanBarHtml(): string {
   const locked = isPlanLocked();
   const note = locked ? "Plan locked: only your work moves" : "Everything unlocked moves together";
   const lock = locked ? "Unlock plan" : "Lock plan";
-  const tools = `<div class="edit-tools"><button type="button" class="edit-crumbs-toggle" data-plan-lock aria-pressed="${locked}" aria-label="${lock}" data-tip="${lock}">${icon(locked ? "lock" : "unlock")}</button></div>`;
+  const tools = `<div class="edit-tools"><button type="button" class="edit-crumbs-toggle" data-plan-lock aria-pressed="${locked}" data-tip="${lock}">${icon(locked ? "lock" : "unlock")}<span class="sr-only">${lock}</span></button></div>`;
   return sideBarHtml({ focus: "viewport", word: "Move plan", tip: note, exitAttr: "data-move-plan-done", kind: "is-move-plan", tools });
 }

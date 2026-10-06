@@ -29,7 +29,7 @@
   /* One px over the dock's left edge hides its outline at the seam. */
   margin-right: -1px;
   color: var(--ink-inverse);
-  font: 600 12px / 16px var(--font-ui);
+  font: 600 11px / 14px var(--font-ui);
   white-space: nowrap;
 }
 
@@ -193,6 +193,9 @@
   z-index: 2;
   height: var(--h-phone-bottom-bar);
   margin: 0;
+  /* The bottom bar is 12 px shorter than the dock: "Title block" still fits. */
+  font-size: 10px;
+  line-height: 12px;
 }
 
 .is-phone .edit-slide {

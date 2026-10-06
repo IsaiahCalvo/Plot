@@ -49,6 +49,9 @@ export async function checkMovePlan(ctx, page, file) {
   ctx.report("lock-plan-holds-pdf", planLocked(locked) && Math.abs(du2) < 1e-9 && dd2 < -0.1 && /Unlock plan/.test(bar2 ?? ""), { du2, dd2 });
   await page.waitForTimeout(400);
   await ctx.shot(page, "move-plan-locked");
+  // The red Exit lies under the blue bar; hovering the bar slides the blue aside.
+  await page.hover("[data-edit-crumbs] .edit-slide");
+  await page.waitForTimeout(400);
   await page.click("[data-move-plan-done]");
   await page.waitForTimeout(200);
   // The same lock, in the Layers panel.

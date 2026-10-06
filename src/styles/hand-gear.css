@@ -1,0 +1,257 @@
+/* Layouts he draws himself (BUILD-PLAN slice 18): the drawing's hit boxes,
+   the drop preview, the box card and the Equipment Stencil. Tokens only. */
+
+/* The empty underlay slot stands over the drawing; on a hand layout the boxes take the pointer. */
+[data-viewport-world]:has(> svg[data-hand-sheet]) > .underlay-host {
+  pointer-events: none;
+}
+
+.hand-sheet .hand-area {
+  fill: none;
+  stroke: var(--hairline-strong);
+  stroke-width: 0.012;
+  stroke-dasharray: 0.12 0.08;
+}
+
+.hand-sheet .hand-empty {
+  fill: var(--ink-muted);
+  font-family: var(--font-ui);
+}
+
+.hand-sheet .hand-hit {
+  fill: transparent;
+  stroke: transparent;
+  stroke-width: 0.02;
+  pointer-events: all;
+  cursor: move;
+}
+
+.hand-sheet .hand-hit:hover {
+  fill: var(--accent-wash);
+  fill-opacity: 0.3;
+  stroke: var(--accent-mid);
+}
+
+/* Plywood and the trough sit under everything; a hover on them stays quiet. */
+.hand-sheet .hand-hit[data-hand-role="plywood"]:hover {
+  fill-opacity: 0.12;
+}
+
+.hand-sheet .hand-hit.is-picked {
+  stroke: var(--select);
+  stroke-width: 0.03;
+}
+
+.hand-sheet .hand-hit.is-dragging {
+  fill: var(--accent-wash);
+  fill-opacity: 0.5;
+  stroke: var(--accent);
+}
+
+.hand-sheet .hand-ghost {
+  fill: var(--accent-wash);
+  fill-opacity: 0.55;
+  stroke: var(--accent);
+  stroke-width: 0.025;
+  stroke-dasharray: 0.08 0.05;
+  pointer-events: none;
+}
+
+.popover.hand-card {
+  width: 240px;
+}
+
+.hand-card-sub {
+  margin: 0;
+  padding: 0 var(--sp-2);
+  color: var(--ink-muted);
+  font: var(--weight-regular) var(--text-sm) / var(--lh-sm) var(--font-ui);
+}
+
+.hand-card-check {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-1);
+  padding: var(--sp-05) var(--sp-2);
+  color: var(--ink);
+  font: var(--weight-regular) var(--text-sm) / var(--lh-sm) var(--font-ui);
+  cursor: pointer;
+}
+
+.hand-card .hand-card-check input {
+  flex: none;
+  width: auto;
+  height: auto;
+  margin: 0;
+}
+
+.hand-card .hand-card-check span {
+  flex: 1;
+  text-align: left;
+}
+
+.hand-card [data-hand-delete] {
+  color: var(--error);
+}
+
+/* --- The Equipment Stencil ------------------------------------------------ */
+
+.gear-stencil-title {
+  margin: 0;
+  padding: var(--sp-1) var(--sp-2);
+  color: var(--ink);
+  font: var(--weight-strong) var(--text-sm) / var(--lh-sm) var(--font-ui);
+}
+
+.gear-tiles {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 0 var(--sp-1) var(--sp-1);
+}
+
+.gear-tile {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-1);
+  width: 100%;
+  min-height: 40px;
+  padding: var(--sp-05) var(--sp-1);
+  border: 1px solid transparent;
+  border-radius: var(--r-control);
+  background: none;
+  color: var(--ink);
+  text-align: left;
+  cursor: grab;
+  touch-action: none;
+}
+
+.gear-tile:hover {
+  background: var(--fill);
+}
+
+.gear-tile:focus-visible {
+  border-color: var(--accent);
+  outline: none;
+}
+
+.gear-tile[hidden],
+.gear-cat[hidden] {
+  display: none;
+}
+
+.gear-fig {
+  flex: 0 0 30px;
+  width: 30px;
+  height: 30px;
+  fill: var(--paper);
+  stroke: var(--ink-body);
+  stroke-width: 1;
+}
+
+.gear-fig.is-plywood {
+  fill: var(--fill);
+}
+
+.gear-fig.is-rack rect {
+  fill: var(--ink-faint);
+}
+
+.gear-fig.is-rack line {
+  stroke: var(--paper);
+}
+
+.gear-tile-words {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.gear-tile-name,
+.gear-tile-sub {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.gear-tile-name {
+  font: var(--weight-regular) var(--text-sm) / var(--lh-sm) var(--font-ui);
+}
+
+.gear-tile-sub {
+  color: var(--ink-muted);
+  font: var(--weight-regular) var(--text-xs, var(--text-sm)) / var(--lh-sm) var(--font-ui);
+}
+
+.gear-type {
+  margin: 0 var(--sp-1) var(--sp-1);
+}
+
+.gear-type summary {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-1);
+  padding: var(--sp-1);
+  border-radius: var(--r-control);
+  color: var(--accent);
+  font: var(--weight-regular) var(--text-sm) / var(--lh-sm) var(--font-ui);
+  cursor: pointer;
+}
+
+.gear-type summary:hover {
+  background: var(--fill);
+}
+
+.gear-type-form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-05);
+  padding: var(--sp-05) 0;
+}
+
+.gear-type-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--sp-1);
+}
+
+.gear-type .menu-field input,
+.gear-foot .menu-field select {
+  width: 100%;
+  height: var(--h-control);
+  padding: var(--sp-1) var(--sp-15);
+  border: 1px solid transparent;
+  border-radius: var(--r-control);
+  background: var(--fill);
+  color: var(--ink);
+  font: var(--weight-regular) var(--text-sm) / var(--lh-sm) var(--font-ui);
+}
+
+.gear-type .menu-field input:focus,
+.gear-foot .menu-field select:focus {
+  border-color: var(--accent);
+  outline: none;
+}
+
+.gear-foot .pp-select select {
+  appearance: none;
+  padding-right: 22px;
+  cursor: pointer;
+}
+
+.gear-type-hint {
+  margin: 0;
+  color: var(--ink-muted);
+  font: var(--weight-regular) var(--text-sm) / var(--lh-sm) var(--font-ui);
+}
+
+.gear-drag-tag {
+  position: fixed;
+  z-index: var(--z-popover);
+  padding: var(--sp-05) var(--sp-1);
+  border-radius: var(--r-control);
+  background: var(--ink);
+  color: var(--ink-inverse);
+  font: var(--weight-regular) var(--text-sm) / var(--lh-sm) var(--font-ui);
+  pointer-events: none;
+}
