@@ -4,6 +4,8 @@ import { textWidth, type RiserItem, type RiserTrace } from "../riser/riser-items
 import { isRiserSheet, riserItemsForSheet } from "../riser/riser-sheets.ts";
 import { isLocked } from "./page-state.ts";
 import { livePage } from "./out-of-date.ts";
+import { hasMarks, pageMarks, type PageMark } from "./page-marks.ts";
+import { markBounds } from "./page-mark-groups.ts";
 
 /**
  * Compare (slice 13, page-states.md): what changed on a locked riser page
@@ -95,4 +97,80 @@ export function riserChanges(document: PlotDocument, sheet: Sheet): PageChange[]
   // A group whose words changed has both: the new cloud says it, so the old one only shows where nothing new is.
   const changed = new Set(added.map((change) => change.item));
   return [...added, ...grouped("gone", missing(locked, live), locked).filter((change) => !changed.has(change.item))];
+}
+
+/**
+ * Compare on any page with a mark form (page-marks.ts): the marks Plot
+ * prints now and does not in the locked drawing (new), and the marks the
+ * locked drawing prints that Plot no longer does (gone): words and boxes, as
+ * the desk clouds and strikes them. Marks compare by what they print, not by
+ * the item they group under.
+ */
+export type MarkDiff = { readonly added: readonly PageMark[]; readonly gone: readonly PageMark[] };
+
+const r3 = (_key: string, value: unknown) => (typeof value === "number" ? Math.round(value * 1000) / 1000 : value);
+/**
+ * What a mark prints, as a key. Words key by what they say and the line they
+ * sit on, not how far along it: a table column that widens slides the words
+ * after it, and that is not a change he needs clouded.
+ */
+const printed = (mark: PageMark) => JSON.stringify(mark.k === "text" ? { ...mark, x: undefined, item: undefined, y: Math.round(mark.y * 50) } : { ...mark, item: undefined }, r3);
+
+/**
+ * Changes worth a cloud or a strike: words, and closed boxes (a panel, a rack
+ * row). A table's frame or rule that grew with its column is not one: it holds
+ * no item of its own (page-mark-groups.ts files it under the column's lines).
+ */
+const telling = (mark: PageMark) =>
+  mark.k === "text" ? mark.text.trim() !== "" : !mark.item.endsWith(":lines") && (mark.k === "rect" || mark.k === "ellipse" || ((mark.k === "poly" || mark.k === "curve") && mark.closed));
+
+/** A box at the same corner in both drawings only changed size (a header row that widened): not a change to cloud. */
+function resized(a: readonly PageMark[], b: readonly PageMark[]): (mark: PageMark) => boolean {
+  const corner = (m: PageMark) => (m.k === "rect" ? `${Math.round(m.x * 100)}|${Math.round(m.y * 100)}` : "");
+  const other = new Set(b.map(corner).filter(Boolean));
+  return (mark) => mark.k !== "rect" || !other.has(corner(mark));
+}
+
+function markMissing(a: readonly PageMark[], b: readonly PageMark[]): PageMark[] {
+  const left = new Map<string, number>();
+  for (const mark of b) left.set(printed(mark), (left.get(printed(mark)) ?? 0) + 1);
+  return a.filter((mark) => {
+    const key = printed(mark);
+    const n = left.get(key) ?? 0;
+    if (n === 0) return true;
+    left.set(key, n - 1);
+    return false;
+  });
+}
+
+/** What changed on a locked page since he locked it, as marks. Empty for a live page or one with no mark form. */
+export function markDiff(document: PlotDocument, sheet: Sheet): MarkDiff {
+  if (!isLocked(sheet) || !hasMarks(sheet)) return { added: [], gone: [] };
+  const locked = pageMarks(document, sheet);
+  const live = pageMarks(document, livePage(sheet));
+  const added = markMissing(live, locked).filter(telling);
+  const gone = markMissing(locked, live).filter(telling);
+  return { added: added.filter(resized(added, gone)), gone: gone.filter(resized(gone, added)) };
+}
+
+function clouds(kind: PageChange["kind"], marks: readonly PageMark[]): PageChange[] {
+  const boxes = new Map<string, { box: Box; words: string }>();
+  for (const mark of marks) {
+    const b = markBounds(mark);
+    const was = boxes.get(mark.item);
+    const box = was ? { x0: Math.min(was.box.x0, b.x0), y0: Math.min(was.box.y0, b.y0), x1: Math.max(was.box.x1, b.x1), y1: Math.max(was.box.y1, b.y1) } : b;
+    boxes.set(mark.item, { box, words: was?.words || (mark.k === "text" ? mark.text : "") });
+  }
+  return [...boxes].map(([item, { box, words }]) => ({ kind, item, words, x: box.x0 - PAD, y: box.y0 - PAD, w: box.x1 - box.x0 + PAD * 2, h: box.y1 - box.y0 + PAD * 2 }));
+}
+
+/** The clouds Compare draws on a locked page: per riser group on a riser, per item (a box, a table row) elsewhere. */
+export function pageChanges(document: PlotDocument, sheet: Sheet): PageChange[] {
+  if (isRiserSheet(sheet)) return riserChanges(document, sheet);
+  const diff = markDiff(document, sheet);
+  const added = clouds("new", diff.added);
+  const spot = (change: PageChange) => `${Math.round(change.x * 10)}|${Math.round(change.y * 10)}`;
+  const taken = new Set(added.map(spot));
+  // A row whose words changed has a new and a gone cloud in one place: the new one says it.
+  return [...added, ...clouds("gone", diff.gone).filter((change) => !taken.has(spot(change)))];
 }

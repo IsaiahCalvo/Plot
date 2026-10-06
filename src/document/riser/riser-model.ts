@@ -1,3 +1,4 @@
+import { handRiserGear } from "../hand-gear-feed.ts";
 import { readerDoorOf } from "../door-parts.ts";
 import type { CableType } from "../cable-types.ts";
 import { deviceBuilding, deviceHome, deviceSystem, isHeadEnd, systemHead, type HomeHost, type SystemHead } from "../closet-homes.ts";
@@ -59,6 +60,8 @@ export type RiserClosetInfo = {
    * each lands on, in words, and whether that gear is in this Closet.
    */
   readonly direct?: readonly DirectRun[];
+  /** His hand layouts tied to this closet (hand-gear-feed.ts): each rack with its gear, and each other box, as lines of words. */
+  readonly hand?: readonly (readonly string[])[];
 };
 
 /** `heads`: the head-end Devices named in the box (LENS-1-01, AMP-1-01). */
@@ -198,7 +201,11 @@ export function buildRiserModel(host: RiserHost): RiserModel {
     const drawn = new Set(direct.flatMap((run) => run.heads ?? []));
     const rack = rackSwitch(host, closet, heads);
     if (rack) drawn.add(rack.head.id);
-    return { closet: rack?.closet ?? closet, main: closet.id === plan.mainId, headEnd: heads.filter((head) => !drawn.has(head.id)), bundles: { left, right: sum("right") }, ...(direct.length ? { direct } : {}) };
+    // His layouts tied to this closet: their panels join the head-end column, their racks and boxes the stack.
+    const hand = handRiserGear(host as Parameters<typeof handRiserGear>[0], closet.id);
+    const shown = heads.filter((head) => !drawn.has(head.id));
+    const handHeads = hand.panels.filter((panel) => !shown.some((head) => head.name.toLowerCase() === panel.name.toLowerCase())).map((panel): HeadEnd => ({ id: panel.id, name: panel.name, codes: "" }));
+    return { closet: rack?.closet ?? closet, main: closet.id === plan.mainId, headEnd: [...shown, ...handHeads], bundles: { left, right: sum("right") }, ...(direct.length ? { direct } : {}), ...(hand.stack.length ? { hand: hand.stack } : {}) };
   });
   const buildings = [...floorsOf.entries()]
     .map(([name, floors]): RiserBuilding => {

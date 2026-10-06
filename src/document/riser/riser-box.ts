@@ -58,7 +58,7 @@ export function drawClosetBox(u: Units, box: ClosetBox, x: number, y: number, f:
     sy += item.h;
   });
   // The patch cords between the first two parts, as C01 runs them from PP to SW.
-  const [a, b] = centers.filter((_, i) => !box.stack[i]?.direct);
+  const [a, b] = centers.filter((_, i) => !box.stack[i]?.direct && !box.stack[i]?.hand);
   if (a && b) {
     const cx = a.x + a.w / 2;
     const cy = (a.y + a.h + b.y) / 2;
