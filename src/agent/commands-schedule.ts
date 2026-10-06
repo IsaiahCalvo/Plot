@@ -10,6 +10,8 @@ import { arg, ArgsError, bool, flag, need, type Args } from "./args.ts";
 import { printedTitle, scheduleInSet } from "../document/schedule-actions.ts";
 import { printColumnsOf, type TableView } from "../document/schedule-placement.ts";
 import { findSheetRef } from "./refs.ts";
+import { isCustomTableKind } from "../document/schedule.ts";
+import { customIdOf, customKind, customTableOf, customTablesOf } from "../document/tables/custom.ts";
 import { AgentRefError } from "./refs.ts";
 import { read, write, type Command } from "./command-types.ts";
 import { SCHEDULE_EXCEL_COMMANDS } from "./commands-schedule-excel.ts";
@@ -57,7 +59,9 @@ function sheetsOf(document: PlotDocument, kind: SetScheduleKind): string[] {
 }
 
 export function scheduleList(document: PlotDocument) {
-  return TABLE_NAMES.map((name) => {
+  // His own tables come last, as in the Schedules pane (plot table list has more on each).
+  const custom = customTablesOf(document).map(({ table }) => ({ schedule: customKind(table.id), title: table.title, section: "", rows: table.rows.length, key: "Row", white: table.columns.map((column) => column.header), import: true, custom: true }));
+  return [...TABLE_NAMES.map((name) => {
     const id = tableIdOf(name)!;
     const spec = tableSpec(id);
     const data = tableData(document, id);
@@ -74,7 +78,7 @@ export function scheduleList(document: PlotDocument) {
       import: tableTakesImport(document, id),
       ...(kind ? { sheets: sheetsOf(document, kind), sync: syncLine(syncIssues(document, kind)) } : {}),
     };
-  });
+  }), ...custom];
 }
 
 export function scheduleShow(document: PlotDocument, name: ScheduleName) {
@@ -121,6 +125,8 @@ export function scheduleShow(document: PlotDocument, name: ScheduleName) {
  * Camera grid as the Camera Schedule, and the Patching Schedule.
  */
 export function printedKindOfName(ref: string): string {
+  // A table he made (slice 17) prints as itself: "custom:t1" (plot table list gives it).
+  if (isCustomTableKind(ref.trim())) return ref.trim();
   if (/^patching( schedule)?$/i.test(ref.trim())) return "patching";
   const name = findScheduleRef(ref);
   if (name === "door") return "access";
@@ -133,11 +139,18 @@ export function printedKindOfName(ref: string): string {
 
 function setColumns(document: PlotDocument, kind: string) {
   if (kind === "patching") throw new ArgsError("The Patching Schedule prints Schneider's columns, in Plot's order.");
+  if (isCustomTableKind(kind)) {
+    const found = customTableOf(document, customIdOf(kind));
+    if (!found) throw new ArgsError(`There is no table "${kind}". plot table list gives each one's id.`);
+    return found.table.columns;
+  }
   return setScheduleOf(document, kind as SetScheduleKind).columns;
 }
 
 /** The key column (the one rows are known by) always prints. */
 function keyColumn(kind: string, columns: readonly { key: string; header: string }[]): string {
+  // A custom table has no key: any column may stay off paper.
+  if (isCustomTableKind(kind)) return "";
   const id = kind === "camera" ? "camera" : (kind as TableId);
   const want = (TABLE_SPECS.find((spec) => spec.id === id)?.matchBy ?? "").toLowerCase();
   return (columns.find((column) => column.header.toLowerCase() === want) ?? columns[0])!.key;
@@ -175,7 +188,7 @@ function viewFromArgs(document: PlotDocument, kind: string, args: Args): TableVi
   const order = flag(args, "order");
   const sort = flag(args, "sort");
   const keyCol = keyColumn(kind, columns);
-  const printColumns = print !== undefined ? [...new Set([keyCol, ...columnKeys(columns, print, title)])] : now.printColumns;
+  const printColumns = print !== undefined ? [...new Set([keyCol, ...columnKeys(columns, print, title)].filter(Boolean))] : now.printColumns;
   const orderKeys = order !== undefined ? columnKeys(columns, order, title) : now.order;
   const sortCol = sort !== undefined ? columnKeys(columns, sort, title)[0] : now.sort?.col;
   const dir = bool(args, "desc") ? ("desc" as const) : sort !== undefined ? ("asc" as const) : (now.sort?.dir ?? ("asc" as const));
