@@ -1,6 +1,6 @@
 import { cloudOutline } from "./cloud.ts";
 import type { Point } from "./geom.ts";
-import { DEFAULT_HATCH, hatchPattern, MAX_HATCH_SCALE, MIN_HATCH_SCALE } from "./hatch.ts";
+import { DEFAULT_HATCH, hatchPattern, MAX_HATCH_SCALE, MIN_HATCH_SCALE, paperFactor } from "./hatch.ts";
 import type { Shape } from "./shapes.ts";
 
 /**
@@ -90,19 +90,30 @@ export type FillStyleInput = {
 };
 
 /** A checked Fill from a request, keeping what it leaves out from `base`. Throws plain words. */
-export function cleanFillStyle(input: FillStyleInput, base: FillStyle = { kind: "none" }, defaults = { scale: 1 }): FillStyle {
+/** What a kind of shape starts from: a new hatch's scale, and the stock solid and hatch colors. */
+export type FillDefaults = { readonly scale: number; readonly solid: string; readonly hatch: string };
+const SHAPE_DEFAULTS: FillDefaults = { scale: 1, solid: FILL_GRAY, hatch: HATCH_COLOR };
+const STOCK_SOLIDS = new Set([FILL_GRAY, FILL_WHITE, "#bababa"]);
+
+export function cleanFillStyle(input: FillStyleInput, base: FillStyle = { kind: "none" }, defaults: FillDefaults = SHAPE_DEFAULTS): FillStyle {
   const kind = input.kind ?? (input.pattern !== undefined ? "hatch" : base.kind === "none" && input.color !== undefined ? "solid" : base.kind);
   if (kind === "none") return { kind: "none" };
-  const baseColor = base.kind === "none" ? (kind === "solid" ? FILL_GRAY : HATCH_COLOR) : base.color;
+  // Switching Solid to Hatch keeps your color, but a stock poche gray becomes the stock hatch ink (and back).
+  const stock = kind === "solid" ? defaults.solid : defaults.hatch;
+  const swapped = base.kind !== "none" && base.kind !== kind && (base.kind === "solid" ? STOCK_SOLIDS.has(base.color) : base.color === defaults.hatch || base.color === HATCH_COLOR);
+  const baseColor = base.kind === "none" || swapped ? stock : base.color;
   const color = input.color !== undefined ? requireHex(input.color, "fill color") : baseColor;
   if (kind === "solid") return { kind: "solid", color };
   if (kind !== "hatch") throw new Error("Fill is None, Solid or Hatch.");
   const old = base.kind === "hatch" ? base : null;
+  const pattern = input.pattern !== undefined ? requirePattern(input.pattern) : (old?.pattern ?? DEFAULT_HATCH);
+  // A new pattern starts at its own paper size; the same pattern keeps the scale you gave it.
+  const keep = old && old.pattern === pattern ? old.scale : null;
   return {
     kind: "hatch",
-    pattern: input.pattern !== undefined ? requirePattern(input.pattern) : (old?.pattern ?? DEFAULT_HATCH),
+    pattern,
     color,
-    scale: input.scale !== undefined ? requireHatchScale(input.scale) : (old?.scale ?? defaults.scale),
+    scale: input.scale !== undefined ? requireHatchScale(input.scale) : (keep ?? Math.round(defaults.scale * paperFactor(pattern) * 1000) / 1000),
     angleDeg: input.angleDeg !== undefined ? requireHatchAngle(input.angleDeg) : (old?.angleDeg ?? 0),
   };
 }
@@ -140,9 +151,9 @@ export function canFill(shape: Shape): boolean {
   return geom.kind === "rectangle" || geom.kind === "circle" || geom.kind === "cloud" || geom.kind === "wall";
 }
 
-/** A new Hatch's scale on this kind: walls are thin on paper, so their lines sit closer. */
-export function defaultHatchScale(shape: Shape): number {
-  return shape.geom.kind === "wall" ? 0.35 : 0.5;
+/** Where a Fill on this shape starts: walls are thin on paper, so their lines sit closer, and their stock colors are the poche gray and the wall ink. */
+export function fillDefaults(shape: Shape): FillDefaults {
+  return shape.geom.kind === "wall" ? { scale: 0.35, solid: WALL_SOLID_GRAY, hatch: shape.stroke.color.toLowerCase() } : { scale: 0.5, solid: FILL_GRAY, hatch: HATCH_COLOR };
 }
 
 /** The Fill this Shape paints with, old saves read as the look they always had. */

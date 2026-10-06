@@ -611,7 +611,7 @@ export type PlotAction =
   | { readonly type: "dropTestShape"; readonly sheetId: string; readonly xIn: number; readonly yIn: number }
   | { readonly type: "drawLine"; readonly sheetId: string; readonly a: DrawPoint; readonly b: DrawPoint; readonly stroke?: Partial<StrokeStyle>; readonly mid?: DrawPoint | null }
   | { readonly type: "drawWall"; readonly sheetId: string; readonly a: DrawPoint; readonly b: DrawPoint; readonly stroke?: Partial<StrokeStyle>; readonly thicknessIn?: number }
-  | { readonly type: "drawWalls"; readonly sheetId: string; readonly points: readonly DrawPoint[]; readonly closed?: boolean; readonly thicknessIn?: number; readonly stroke?: Partial<StrokeStyle> }
+  | { readonly type: "drawWalls"; readonly sheetId: string; readonly points: readonly DrawPoint[]; readonly closed?: boolean; readonly thicknessIn?: number; readonly stroke?: Partial<StrokeStyle>; readonly fill?: FillStyle }
   | { readonly type: "editWalls"; readonly sheetId: string; readonly edit: WallEdit }
   | { readonly type: "drawZone"; readonly sheetId: string; readonly at: DrawPoint; readonly name?: string; readonly id?: string }
   /** Rayon's Zone divider: bounds Zones like a Wall's face, and splits a Zone it crosses (zone-divide.ts). */

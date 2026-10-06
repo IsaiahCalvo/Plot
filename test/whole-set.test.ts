@@ -58,7 +58,7 @@ describe("whole set layout", () => {
   it("stacks every page in one column, in set order, one inch apart with room for its name", () => {
     const rects = layoutPages(SET, "column");
     expect(rects.map((r) => r.sheetId)).toEqual(SET.map((p) => p.sheetId));
-    expect(rects[0]).toEqual({ sheetId: "A1", x: 0, y: LABEL_ROOM, w: W, h: H, room: LABEL_ROOM });
+    expect(rects[0]).toEqual({ sheetId: "A1", x: 0, y: LABEL_ROOM, w: W, h: H, room: LABEL_ROOM + PAGE_GAP });
     expect(rects[1]!.y - (rects[0]!.y + H)).toBeCloseTo(PAGE_GAP + LABEL_ROOM);
     expect(new Set(rects.map((r) => r.x))).toEqual(new Set([0]));
   });
@@ -81,6 +81,8 @@ describe("whole set layout", () => {
     expect(at("G1").x).toBe(SECTION_GUTTER);
     expect(at("G1").y).toBeCloseTo(at("A1").y + H + PAGE_GAP + GRID_LABEL_ROOM);
     expect(at("G1").room).toBeCloseTo(PAGE_GAP + GRID_LABEL_ROOM);
+    // The first row names its pages above them too, not as chips on their corners (UI audit 9).
+    expect(at("A1").room).toBeCloseTo(at("G1").room);
   });
 
   it("starts a set too big to fit at the smallest zoom at its first page", () => {

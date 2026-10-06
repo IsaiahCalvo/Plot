@@ -106,6 +106,16 @@ describe("a wall's Fill", () => {
     expect(new Set(body.edges?.map((e) => e.weightIn))).toEqual(new Set([0.008, 0.02]));
   });
 
+  it("a new wall takes the Wall tool's Next wall Fill", () => {
+    const doc = apply(createProject({ name: "Next" }), { type: "createSheet", section: "B", buildingFloor: 1 });
+    const hollow = apply(doc, { type: "drawWalls", sheetId: S, points: [P(2, 2), P(12, 2)], thicknessIn: 0.2, fill: { kind: "none" } });
+    const wall = findSheet(hollow, S)!.shapes.find((s) => s.geom.kind === "wall")!;
+    expect(wall.geom.kind === "wall" && wall.geom.fill).toBe("none");
+    expect(wallScene(findSheet(hollow, S)!).fills ?? []).toEqual([]);
+    const plain = apply(doc, { type: "drawWalls", sheetId: S, points: [P(2, 2), P(12, 2)], thicknessIn: 0.2 });
+    expect(wallScene(findSheet(plain, S)!).fills?.length).toBe(1);
+  });
+
   it("survives a save and reload", () => {
     const doc = withFill(room(), "hatch");
     const wall = findSheet(doc, S)!.shapes.find((s) => s.geom.kind === "wall")!;

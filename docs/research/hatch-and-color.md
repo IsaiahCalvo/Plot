@@ -17,7 +17,7 @@ Every CAD program uses the same pattern model: AutoCAD's `.pat` text file. Each 
 
 **Picked: ezdxf's pattern table and its `.pat` compiler.** `vendor/hatch-patterns/plot.pat` holds 20 patterns in inches, converted from ezdxf (its MIT notice beside it). `src/document/hatch.ts` ports ezdxf's `PatternFileCompiler` and lays each family of lines across a shape's box. The desk clips them with an SVG `clipPath`; the PDF clips the same segments with a `W n` clip path, so screen and paper match line for line. Size: about 5 KB of text, no runtime dependency.
 
-Scale follows AutoCAD: 1 is the `.pat` size on paper (ANSI31 lines 1/8 in apart). Plot refuses 0 and anything past 0.05 to 20, and when a huge shape at a tiny scale would need more than 20,000 strokes, it spaces the lines out evenly instead, the same on the desk and the PDF.
+Scale follows AutoCAD: 1 is the `.pat` size on paper (ANSI31 lines 1/8 in apart). Plot refuses 0 and anything outside 0.01 to 20. AutoCAD draws AR-CONC, AR-SAND and GRAVEL at a building's size, so a new hatch of those starts 0.05 to 0.15 times smaller to read like the rest on paper. When a huge shape at a tiny scale would need more than 20,000 strokes, it spaces the lines out evenly instead, the same on the desk and the PDF.
 
 ## Color picker
 

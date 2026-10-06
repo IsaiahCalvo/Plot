@@ -12,7 +12,7 @@ export type Arrange = "column" | "grid";
 
 export type SetPageInput = { sheetId: string; section: string; widthIn: number; heightIn: number };
 
-/** A page on the board; `room` is the free board px above it, where its name goes. */
+/** A page on the board; `room` is the free board px above it, where its name goes. The first row has nothing above it, so it gets the same room as every other row and its names never turn into chips while later rows show theirs above (UI audit 9). */
 export type PageRect = { sheetId: string; x: number; y: number; w: number; h: number; room: number };
 
 export type BoardCam = { zoom: number; x: number; y: number };
@@ -114,7 +114,7 @@ export function layoutGrid(pages: readonly SetPageInput[], aspect = GRID_ASPECT)
       for (const page of run) {
         const w = page.widthIn * PX_PER_IN;
         const h = page.heightIn * PX_PER_IN;
-        rects.push({ sheetId: page.sheetId, x, y, w, h, room: row === 0 ? LABEL_ROOM : GRID_LABEL_ROOM + PAGE_GAP });
+        rects.push({ sheetId: page.sheetId, x, y, w, h, room: GRID_LABEL_ROOM + PAGE_GAP });
         x += w + PAGE_GAP;
         tallest = Math.max(tallest, h);
       }
@@ -132,7 +132,7 @@ export function layoutPages(pages: readonly SetPageInput[], arrange: Arrange): P
     for (const page of pages) {
       const w = page.widthIn * PX_PER_IN;
       const h = page.heightIn * PX_PER_IN;
-      rects.push({ sheetId: page.sheetId, x: (widest - w) / 2, y, w, h, room: rects.length === 0 ? LABEL_ROOM : LABEL_ROOM + PAGE_GAP });
+      rects.push({ sheetId: page.sheetId, x: (widest - w) / 2, y, w, h, room: LABEL_ROOM + PAGE_GAP });
       y += h + PAGE_GAP + LABEL_ROOM;
     }
     return rects;

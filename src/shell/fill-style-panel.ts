@@ -1,4 +1,4 @@
-import { canFill, fillKey, fillOf, fillWord, type FillStyle } from "../document/fill-style.ts";
+import { canFill, fillOf, fillWord, type FillStyle } from "../document/fill-style.ts";
 import { HATCH_PATTERNS } from "../document/hatch.ts";
 import type { Shape, StrokeStyle } from "../document/shapes.ts";
 import { hatchPreviewSvg } from "./fill-type-menu.ts";
@@ -58,7 +58,8 @@ export function fillRowsHtml(shapes: readonly Shape[]): string {
 /** Fill rows for any list of fills; `target` names what they write to (data-fs-ids or data-fs-tool). */
 export function fillRowsFor(fills: readonly FillStyle[], target: string, off: string): string {
   installFillStyleListeners();
-  const style = common(fills, fillKey);
+  // The type reads one name when every pick shares its kind and pattern; color, scale and angle may differ.
+  const style = common(fills, (f) => (f.kind === "hatch" ? `hatch:${f.pattern}` : f.kind));
   const colors = fills.filter((f): f is Exclude<FillStyle, { kind: "none" }> => f.kind !== "none").map((f) => f.color);
   const color = fills.every((f) => f.kind === "none") ? "none" : common(colors);
   const swatch = color === "none"
@@ -77,7 +78,7 @@ export function fillRowsFor(fills: readonly FillStyle[], target: string, off: st
   return `${ppKit.row("Fill", `<div class="fs-line">${swatch}${type}</div>`)}${hatchRow}`;
 }
 
-/** Outline: color, weight and dash for every picked shape. */
+/** Outline: color and weight on one line, dash under it, for every picked shape. */
 export function outlineRowHtml(shapes: readonly Shape[]): string {
   if (shapes.length === 0) return "";
   return outlineRowFor(shapes.map((shape) => shape.stroke), `data-fs-ids="${ppKit.esc(shapes.map((shape) => shape.id).join(","))}"`, ppKit.canEdit() ? "" : "disabled");
@@ -99,7 +100,8 @@ export function outlineRowFor(strokes: readonly StrokeStyle[], target: string, o
   ];
   const weightBox = ppKit.selectBox(`data-fs-weight ${target} ${off}`, weights, "Outline weight");
   const dashBox = ppKit.selectBox(`data-fs-dash ${target} ${off}`, dashes, "Outline dash");
-  return ppKit.row("Outline", `<div class="fs-line fs-outline">${swatchHtml("line", target, color, "Outline color", off)}${weightBox}${dashBox}</div>`);
+  // The dash gets its own row: three controls in the 140 px value column cut every label short.
+  return `${ppKit.row("Outline", `<div class="fs-line">${swatchHtml("line", target, color, "Outline color", off)}${weightBox}</div>`)}${ppKit.row("Dash", dashBox)}`;
 }
 
 /** Both, as the Style section shows them. */

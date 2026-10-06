@@ -299,3 +299,8 @@
   stroke: var(--ink-muted);
   stroke-dasharray: 4 3;
 }
+
+/* "Double-click the plan to work in it." is stale once he is in it: the mode strip says how to leave (UI audit 9). */
+#app:has([data-desk][data-focus="viewport"]) [data-page-card="plan"] .pc-hint {
+  display: none;
+}

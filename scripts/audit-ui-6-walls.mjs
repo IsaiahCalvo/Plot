@@ -48,13 +48,17 @@ for (const [i, fill] of fills.entries()) {
   await wait(300);
   await page.mouse.click((a.x + b.x) / 2, a.y);
   await wait(500);
-  const select = page.locator('[data-wall-select="fill"]').first();
-  const found = await select.count();
+  // The Style section's Fill type list (fill-style-panel.ts): None, Solid or a hatch.
+  const type = page.locator("button[data-fs-type]:visible").first();
+  const found = await type.count();
   check(found > 0, `wall ${i + 1}: picking it shows the Fill choice`);
   if (!found) continue;
-  await select.selectOption(fill);
+  await type.click();
+  await wait(200);
+  await page.locator(`.fs-opt[data-value="${fill === "hatch" ? "ANSI31" : fill}"]`).first().click();
   await wait(600);
-  check((await select.inputValue()) === fill, `wall ${i + 1}: Fill reads ${fill}`);
+  const now = await page.locator("button[data-fs-type]:visible").first().getAttribute("data-fs-now");
+  check(now === (fill === "hatch" ? "ANSI31" : fill), `wall ${i + 1}: Fill reads ${fill}`);
   await page.keyboard.press("Escape");
   await wait(300);
 }
@@ -66,8 +70,9 @@ const c = at(0.385, 0.83);
 await page.screenshot({ path: path.join(outDir, "d08-wall-fills-desk.png"), clip: { x: c.x - 200, y: c.y - 14, width: 400, height: 28 } });
 const job = (await jobs(page))[SCHOOL];
 const walls = (job?.sections ?? []).flatMap((s) => s.sheets).find((s) => s.id === "B1")?.shapes.filter((x) => x.geom.kind === "wall") ?? [];
-console.log("walls on B1:", JSON.stringify(walls.map((w) => w.geom.fill ?? null)));
-check(JSON.stringify(walls.map((w) => w.geom.fill)) === JSON.stringify(fills), "the job keeps each wall's Fill");
+const kindOf = (w) => w.fill?.kind ?? w.geom.fill ?? null;
+console.log("walls on B1:", JSON.stringify(walls.map(kindOf)));
+check(JSON.stringify(walls.map(kindOf)) === JSON.stringify(fills), "the job keeps each wall's Fill");
 if (job && jobOut) writeFileSync(jobOut, JSON.stringify(job));
 check(errors.length === 0, `no page errors (${errors.join(" | ")})`);
 await browser.close();

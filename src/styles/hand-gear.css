@@ -255,3 +255,13 @@
   font: var(--weight-regular) var(--text-sm) / var(--lh-sm) var(--font-ui);
   pointer-events: none;
 }
+
+/* Rack gear's front panel (hand-gear-stencil.ts): ports as small filled squares. */
+.gear-fig.is-rackGear line {
+  stroke-width: 0.75;
+}
+
+.gear-fig .gear-port {
+  fill: var(--ink-body);
+  stroke: none;
+}

@@ -2,6 +2,7 @@ import { distance, MIN_SEGMENT_IN, type Point } from "./geom.ts";
 import { isLayerLocked } from "./layers.ts";
 import { newOpening } from "./openings.ts";
 import { defaultStroke, requireViewportPoint, type Shape, type StrokeStyle } from "./shapes.ts";
+import { parseFillStyle, type FillStyle } from "./fill-style.ts";
 import type { Sheet } from "./sheet.ts";
 import { JOIN_TOL_IN, pointInRing, zoneRooms, type DividerInput } from "./wall-geometry.ts";
 import {
@@ -66,7 +67,7 @@ function refuseLocked(sheet: Sheet, layerId: string, what: string): void {
  */
 export function drawWallsOn(
   sheet: Sheet,
-  input: { points: readonly Point[]; closed?: boolean; thicknessIn?: number; stroke?: Partial<StrokeStyle> },
+  input: { points: readonly Point[]; closed?: boolean; thicknessIn?: number; stroke?: Partial<StrokeStyle>; fill?: FillStyle },
 ): Sheet {
   refuseLocked(sheet, LAYER_WALLS, "Walls");
   const thicknessIn = requireThickness(input.thicknessIn ?? DEFAULT_WALL_IN);
@@ -80,7 +81,9 @@ export function drawWallsOn(
     if (distance(a, b) < MIN_SEGMENT_IN) {
       continue;
     }
-    added.push({ id: crypto.randomUUID(), layerId: LAYER_WALLS, stroke, geom: { kind: "wall", a, b, thicknessIn, fill: "solid", openings: [] } });
+    const fill = parseFillStyle(input.fill);
+    const geomFill = fill?.kind === "none" ? "none" : "solid";
+    added.push({ id: crypto.randomUUID(), layerId: LAYER_WALLS, stroke, ...(fill ? { fill } : {}), geom: { kind: "wall", a, b, thicknessIn, fill: geomFill, openings: [] } });
   }
   if (added.length === 0) {
     throw new Error("A Wall needs two different points");
