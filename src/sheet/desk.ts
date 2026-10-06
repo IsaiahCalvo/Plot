@@ -99,6 +99,7 @@ import { PAGE_HIT_SELECTOR, goOfHit, runPageGo } from "./page-go.ts";
 import type { PageGo } from "../document/page-sources.ts";
 import { isRiserSheet } from "../document/riser/riser-sheets.ts";
 import { isSetScheduleSheet } from "../document/set-schedules/sheets.ts";
+import { isCustomTableSheet } from "../document/tables/custom.ts";
 import { madeSheetSvg } from "./page-state-view.ts";
 
 /**
@@ -107,7 +108,7 @@ import { madeSheetSvg } from "./page-state-view.ts";
  */
 function isPatchingSheet(sheet: Sheet): boolean {
   // Generated pages: the Viewport holds Plot's table or drawing, not a plan to work.
-  return isPatchingOnly(sheet) || isDetailSheet(sheet) || isFrontSheet(sheet) || isRiserSheet(sheet) || isSetScheduleSheet(sheet);
+  return isPatchingOnly(sheet) || isDetailSheet(sheet) || isFrontSheet(sheet) || isRiserSheet(sheet) || isSetScheduleSheet(sheet) || isCustomTableSheet(sheet);
 }
 
 /**

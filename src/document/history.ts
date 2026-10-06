@@ -393,6 +393,9 @@ export function historyLabel(action: PlotAction): string | null {
     // Ctrl+D pastes a copy of the pick beside it; History calls it what he did.
     return action.edit.verb === "paste" && action.edit.duplicate ? "Duplicate" : EDIT_VERB_LABEL[action.edit.verb];
   }
+  // Slice 17: a custom table's step says what it did ("Paste 300 rows into Owner Equipment").
+  if (action.type === "editCustomTable") return action.what ?? "Edit a table";
+  if (action.type === "addCustomTable") return `Add ${action.title?.trim() || "a table"}`;
   // Slice 12: the Print control's steps name their schedule.
   if (action.type === "setScheduleInSet") return `${action.on ? "Put" : "Take"} ${printedTitle(action.kind)} ${action.on ? "in" : "off"} the set`;
   if (action.type === "setTableView") return `Change what the ${printedTitle(action.kind)} prints`;
