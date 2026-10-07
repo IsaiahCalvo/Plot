@@ -14,6 +14,7 @@ import { wallFieldPlan } from "../wall-fields/columns.ts";
 import type { WallFieldHost } from "../wall-fields/closets.ts";
 import { PAGING_PRODUCTS } from "../systems/paging-products.ts";
 import { stationPorts, stationScheduleDevices } from "./paging.ts";
+import { PAGING_CABINET, sharedAmpCabinets } from "./bom-cabinets.ts";
 import { blockOf, categoryNameOf, typicalOf, type SetGroup, type SetRow, type SetScheduleHost, type SetTable } from "./table.ts";
 
 /**
@@ -125,6 +126,9 @@ function partGroup(host: SetScheduleHost, devices: readonly Device[]): SetGroup 
       parts.set(key, entry);
     }
   }
+  // An amplifier that rides in the head end's cabinet, or shares another amplifier's, buys no cabinet of its own.
+  const cabinet = [...parts.values()].find((entry) => entry.part === PAGING_CABINET);
+  if (cabinet) cabinet.qty -= Math.min(cabinet.qty - 1, sharedAmpCabinets(host, devices, (device) => typicalOf(host, device)));
   const rows = [...parts.values()]
     .sort((a, b) => Number(a.byOthers) - Number(b.byOthers) || a.maker.localeCompare(b.maker) || a.part.localeCompare(b.part) || a.description.localeCompare(b.description))
     .map((entry): SetRow => ({

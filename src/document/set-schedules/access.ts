@@ -22,6 +22,7 @@ import { closetText, homeClosetOf, panelClosetOf } from "./where.ts";
 import { panelJob, type Landing, type PanelHost } from "../panel-layout/index.ts";
 import { panelTerminal } from "../panel-layout/terminals.ts";
 import { isLockCable } from "../typical-gen/lock-home.ts";
+import { isManTrapTypical, manTrapPartners, pairedBoardText, withManTrapNote } from "./man-trap.ts";
 import { doorLockFail, fireAlarmWords, lockFail, releasesOnFire } from "../typical-gen/lock-fail.ts";
 
 /**
@@ -332,7 +333,7 @@ function terminationText(host: SetScheduleHost, door: AccessDoor, panel: Device 
 }
 
 /** The cells of one door's row; the first two name its panel. */
-function doorRow(host: SetScheduleHost, door: AccessDoor): SetRow {
+function doorRow(host: SetScheduleHost, door: AccessDoor, partners: ReadonlyMap<string, AccessDoor | null>): SetRow {
   if (door.own) return ownControllerRow(host, door);
   const panel = panelFor(host, door.lead);
   const cables = doorCables(host, door);
@@ -349,15 +350,34 @@ function doorRow(host: SetScheduleHost, door: AccessDoor): SetRow {
       boardName(landingOf(host, door)),
       deviceListText(host, door),
       firstOf(door, (device) => bubbleCableText(host, device)),
-      boardText(cables, landingOf(host, door)),
+      partnerBoardText(host, boardText(cables, landingOf(host, door)), partners.get(door.lead.id)),
       lockPowerText(cables, landingOf(host, door)),
       devicePowerText(landingOf(host, door)),
       firstOf(door, (device) => (typicalOf(host, device) ? typicalDetailText(host, device) : "")),
       lockTypeText(host, door, cables, parts),
       fireText(host, door, cables, parts),
-      door.lead.description,
+      withManTrapNote(door.lead.description, partnerName(partners.get(door.lead.id))),
     ],
   };
+}
+
+/** Each man-trap door's partner on its panel (or floor), by the lead Device's id (man-trap.ts). */
+function partnersOf(host: SetScheduleHost, doors: readonly AccessDoor[]): Map<string, AccessDoor | null> {
+  const traps = doors.filter((door) => !door.own && firstOf(door, (device) => isManTrapTypical(typicalOf(host, device)) || null));
+  const byId = new Map(traps.map((door) => [door.lead.id, door]));
+  const pairs = manTrapPartners(traps.map((door) => ({ key: door.lead.id, group: panelFor(host, door.lead)?.id ?? `floor ${door.lead.buildingFloor}`, door: door.door })));
+  return new Map([...pairs].map(([key, partner]) => [key, partner ? byId.get(partner) ?? null : null]));
+}
+
+/** The partner's point name; undefined when the door is no man-trap door. */
+const partnerName = (partner: AccessDoor | null | undefined): string | null | undefined => (partner === undefined ? undefined : partner?.door ?? null);
+
+/** The IL run's landing names the partner's door port (the run sits in the partner's lock trigger loop). */
+function partnerBoardText(host: SetScheduleHost, text: string, partner: AccessDoor | null | undefined): string {
+  if (!partner) return text;
+  const landing = landingOf(host, partner);
+  const port = landing?.board ? `${landing.board.product.portWord} ${landing.port}` : "";
+  return pairedBoardText(text, port, partner.door);
 }
 
 /** An intercom door: it lands on its own intercom, so the Enclosure is the intercom and the board says so. */
@@ -388,9 +408,11 @@ function ownControllerRow(host: SetScheduleHost, door: AccessDoor): SetRow {
 }
 
 export function accessSchedule(host: SetScheduleHost): SetTable {
-  const rows = accessDoors(host)
+  const doors = accessDoors(host);
+  const partners = partnersOf(host, doors);
+  const rows = doors
     .sort((a, b) => a.lead.buildingFloor - b.lead.buildingFloor || a.door.localeCompare(b.door, undefined, { numeric: true }))
-    .map((door) => doorRow(host, door));
+    .map((door) => doorRow(host, door, partners));
   // Grouped by where they terminate: panel by panel, doors with no panel last.
   const keyOf = (row: SetRow): string => `${row.cells[0]}\u0000${row.cells[1]}`;
   const groups = new Map<string, SetRow[]>();

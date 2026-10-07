@@ -18,7 +18,7 @@ const BY_BLOCK: Readonly<Record<string, ClockRole>> = {
 };
 
 const BY_PREFIX: Readonly<Record<string, ClockRole>> = {
-  CW: "cw", CWG: "cwg", "CW-2": "cw2", CP: "cp", "CP-2": "cp2", CL: "cl", DW: "dw", MC: "mc", RPT: "rpt", CB: "cb",
+  CW: "cw", CWG: "cwg", "CW-2": "cw2", CWD: "cw2", CP: "cp", "CP-2": "cp2", CPD: "cp2", CL: "cl", DW: "dw", MC: "mc", RPT: "rpt", CB: "cb",
 };
 
 const BY_CODE: Readonly<Record<string, ClockRole>> = { Z1: "mc", Z2: "cw", Z3: "cwg", Z4: "cw2", Z5: "cp", Z6: "rpt", Z7: "cl" };
