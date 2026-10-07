@@ -55,7 +55,8 @@ export const R4_CHECKS = [
         await page.locator("[role=menuitem]:visible, .menu-item:visible").filter({ hasText: /^Remove$/ }).first().click();
         await wait(page, 800);
       });
-      const list = got.pages.find((p) => /Demolition List/i.test(p.text));
+      // The Drawing List names the Demolition List too: the page itself has its table's header.
+      const list = got.pages.find((p) => /Demolition List Device Name/.test(p.text));
       const listed = Boolean(list && list.text.includes(tag));
       return said(got.change && listed, `B01: ${got.change || "no change"}; Demolition List ${list ? (listed ? `lists ${tag}` : `does not list ${tag}`) : "not in the set"}`);
     },
@@ -66,7 +67,7 @@ export const R4_CHECKS = [
     run: async (page, { fresh }) => {
       let tag = "";
       const got = await b01Moves(page, fresh, async () => {
-        tag = await setStatus(page, 0, "Existing");
+        tag = await setStatus(page, 0, "Existing to remain");
       });
       const marked = got.pages.some((p) => p.text.includes("(Existing)"));
       const saved = (await savedJob(page)).devices.find((d) => d.name === tag)?.status;
@@ -81,6 +82,8 @@ export const R4_CHECKS = [
       await wait(page, 300);
       await page.locator("[role=menuitem]:visible, .menu-item:visible").filter({ hasText: /^Duplicate/ }).first().click();
       await wait(page, 500);
+      // The copy goes on Floor 1 too (the dialog offers the next floor).
+      await page.locator("[data-duplicate-floor]:visible").first().fill("1");
       await page.locator("[data-duplicate-confirm]:visible").first().click();
       await wait(page, 1500);
       const keyed = (await issued(page)).filter((p) => /KEY PLAN/.test(p.text)).length;
