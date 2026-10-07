@@ -15,6 +15,11 @@ import { stackItem, stackSlots, surgeInLine } from "../src/document/riser/riser-
 import { wallFieldPlan } from "../src/document/wall-fields/columns.ts";
 import type { WallFieldHost } from "../src/document/wall-fields/closets.ts";
 import { enclosurePrims } from "../src/document/wall-fields/draw-enclosure.ts";
+import { whereWords } from "../src/document/set-schedules/bom.ts";
+import { allSheets } from "../src/document/sheet.ts";
+import { pathwayScene } from "../src/document/pathway-scene.ts";
+import { pt11Of } from "../src/document/paper-tokens.ts";
+import { shapePrintPaths } from "../src/document/print-shape-geometry.ts";
 
 /** UI audit 18: round 17's Left list (docs/ui/audit-ui/ROUND-18.md). */
 
@@ -76,6 +81,25 @@ describe("UI audit 18: round 17's Left list", { timeout: 120000 }, () => {
     expect(patches).toHaveLength(2);
     // Each patch runs straight up from its surge protector to its port.
     for (const patch of patches) if (patch.t === "poly") expect(patch.pts[0]![0]).toBeCloseTo(patch.pts.at(-1)![0]);
+  });
+
+  it("names a closet once in a Head End row's Where", () => {
+    expect(whereWords(["SP-1 in ENC-1 (Pole P1)", "SP-2 in ENC-1 (Pole P1)"])).toBe("SP-1, SP-2 in ENC-1 (Pole P1)");
+    expect(whereWords(["SW-1 in MDF", "SW-2 in IDF 1"])).toBe("SW-1 in MDF; SW-2 in IDF 1");
+    expect(whereWords(["ACP-1-01", "ACP-1-02"])).toBe("ACP-1-01, ACP-1-02");
+  });
+
+  it("prints a home run's TO MDF at the plan note size, and a callout's head at the default arrow size", () => {
+    const doc = job();
+    const b02 = allSheets(doc).find((sheet) => sheet.id === "B2")!;
+    const labels = pathwayScene(b02, doc.devices).flatMap((drawing) => drawing.labels);
+    const to = labels.find((label) => label.text === "TO MDF")!;
+    expect(pt11Of(to.sizePt)).toBeCloseTo(6.29);
+    const callout = b02.shapes.find((shape) => shape.geom.kind === "callout")!;
+    const [, head] = shapePrintPaths(callout);
+    const xs = [head!.start, ...head!.segments.map((segment) => segment.to)].map((point) => point.xIn);
+    // A solid head as wide as the default arrow (0.18 in on the canvas), not three times it.
+    expect(Math.max(...xs) - Math.min(...xs)).toBeLessThan(0.2);
   });
 
   it("makes a Switch Device placed in a pole its four-port NetWay at Land all", async () => {

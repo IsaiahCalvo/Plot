@@ -24,6 +24,7 @@ import { osmCreditSvg, shapeFillSvg } from "../document/print-fill.ts";
 import { SHAPE_TEXT_LINE_IN, SHAPE_TEXT_PAD_X_IN, SHAPE_TEXT_PAD_Y_IN, SHAPE_TEXT_PT } from "../document/print-text.ts";
 import {
   bodyInsetIn,
+  CALLOUT_HEAD_WEIGHT_IN,
   dragOutPassesGate,
   headSizeIn,
   insetEnd,
@@ -725,7 +726,7 @@ export function svgForShape(shape: Shape, px: number, selected: boolean, zoom = 
       const leader = `M${geom.tip.xIn * px} ${geom.tip.yIn * px}${bend} L${anchor.xIn * px} ${anchor.yIn * px}`;
       extras += `<path ${hit} d="${leader}" />`;
       extras += `<path ${attrs} d="${leader}" />`;
-      extras += arrowHead(knee ?? anchor, geom.tip, DEFAULT_ARROW_IN, px, shape.stroke.color, zoom);
+      extras += arrowHead(knee ?? anchor, geom.tip, CALLOUT_HEAD_WEIGHT_IN, px, shape.stroke.color, zoom);
     }
   }
   if (drawsCloud(shape)) {
