@@ -197,6 +197,8 @@ function enclosureText(host: SetScheduleHost, device: Device, home: string | und
     const intercom = panelJob(host as unknown as PanelHost).builds.flatMap((build) => build.intercomLocks ?? []).find((item) => item.door.members.some((member) => member.id === device.id));
     return intercom ? intercom.supply.tag : `${words}, ${panel.name}`;
   }
+  // A door left without a port reads so, as H02 does, not as if it landed (bughunt 22).
+  if (landing && !landing.board) return `${panel.name}, no port`;
   return landing?.board ? `${panel.name}, board ${landing.board.position}` : panel.name;
 }
 
@@ -288,6 +290,8 @@ function terminationsText(host: SetScheduleHost, device: Device, code: string, c
     }).join(", ")
     : "";
   if (onPanel) return onPanel;
+  // No port on its panel: no terminal to name (bughunt 22: "Red: DPI" named no door port at all).
+  if (landing && !landing.board) return "";
   const own = cable ? homeTerminalsText(cable) : "";
   if (own) return own;
   const lens = /^S1$/i.test(code) ? lensLanding(host, device) : null;
