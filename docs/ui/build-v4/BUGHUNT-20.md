@@ -38,8 +38,8 @@ Tests: `test/bughunt-20.test.ts`, "a colocation suite" (5).
 ### 2. A panel sent to MDF B stayed on SW-MDF A for good (Medium)
 - Steps: Land all, then send ACP-1-02 to MDF B, then Land all again.
 - Got: Issue: "Wrong closet: ACP-1-02 belongs to MDF B, but its cable lands on SW-MDF A in MDF A." Land all changed nothing, and the warning gives no fix.
-- Now: sending a Device to another closet takes its cable off the old closet's switch or patch panel; Land all lands ACP-1-02 on SW-MDF B. Cables landed on a panel stay. Undo puts the old port back (`links/actions.ts setHomeCloset`).
-- Fixed in: 8828dd4.
+- Now: an access panel sent to another closet takes its port with it, as other Devices have since bughunt 7: ACP-1-02 lands on SW-MDF B in the same step (or waits for Land all when that closet has no switch). Undo puts the old port back. Panels were left out because they had no network port before bughunt 18 (`land-all.ts rehomeLanded`).
+- Fixed in: 8828dd4, 0285a60, and f5b3cec by the green-the-branch helper (the same fix, merged).
 
 ### 3. The blank-length warning blamed closet tags that were on the plan (Low)
 - Got: "B01 shows no home run and no tag for MDF A (110) or MDF B (150)" with both tags placed on B01. B01 has no floor plan, so no scale.
@@ -80,4 +80,8 @@ Tests: `test/bughunt-20.test.ts`, "a colocation suite" (5).
 
 ## Tests
 
-- See the gates in the hand-back of this hunt.
+- `npx tsc --noEmit`: clean.
+- `npx vitest run --maxWorkers=1`: 375 files, 3,927 passed, 3 skipped, 8 failed. Mine: `bughunt-7-left` (a camera sent to another closet lost its same-step move; fixed in 0285a60 and f5b3cec). Load: `bughunt-2` and `page-card` (5 s timeouts; they pass alone). Not this hunt's: `shell` and `whole-set` (the zoom range reads 30 where the tests want 8, from a merged helper change; they fail alone too), and the `title-block-expand-walk` and `viewport-owns-walk` browser steps (helpers' areas, under load). `test/bughunt-20.test.ts`: 11.
+- `npm run test:walk` (throwaway jobs root): 97 steps, 1 failure, twice: the phone leg's "Duplicate Sheet" menu item is not visible (`[data-duplicate-sheet]`), from the phone chrome the right rail work is changing. Not touched here.
+- `npm run site:build`: built (36 files, 13.69 MB).
+- `npm run test:rebuild`: 25 of 25 pages match. UI audit 21 made the set 25 pages, and Text boxes now print at 6.29 pt, so the rebuild script read no words in the site plan's boxes ("Type some text"). This hunt fixed `scripts/agent-rebuild/rebuild-site.mjs`; another helper pushed the same fix first, and its version is the one kept.

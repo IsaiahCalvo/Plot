@@ -18,8 +18,11 @@ page.on("pageerror", (e) => errors.push(e.message));
 await resetViewportJob(baseUrl);
 await openJob(page, baseUrl);
 await page.locator("[data-desk]").first().focus();
+// T opens the command bar on Text box; Enter arms it.
 await page.keyboard.press("t");
-await page.waitForTimeout(300);
+await page.waitForTimeout(200);
+await page.keyboard.press("Enter");
+await page.waitForTimeout(400);
 const nextSize = await page.locator('select[data-next-paint="size"]').first().evaluate((el) => el.selectedOptions[0]?.textContent ?? null).catch(() => null);
 await page.screenshot({ path: `${outDir}/d02-text-tool-size-1440.png` });
 
@@ -41,7 +44,7 @@ const drawnPx = await paperPx(box);
 
 // Pick it and set 12 pt from the Style section.
 await page.keyboard.press("Escape");
-await page.keyboard.press("v");
+await page.locator("[data-desk]").first().focus();
 await box.click({ force: true });
 await page.waitForTimeout(300);
 const style = page.locator("select[data-text-size]").first();

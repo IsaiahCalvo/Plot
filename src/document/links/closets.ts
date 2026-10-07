@@ -27,7 +27,9 @@ export function homeClosetOf(doc: HomeClosetDoc, device: Pick<Device, "buildingF
   const plan = closetPlanOf(doc);
   // The same pick as the riser's deviceHome, the closet its own plan shows nearest included (bughunt 16).
   const placement = device.placement ?? { kind: "unplaced" as const };
-  const home = placedFloorHome({ closets, sections: doc.sections ?? [] }, plan, { buildingFloor: device.buildingFloor, placement } as Pick<Device, "buildingFloor" | "placement">);
+  const devices = (doc as { readonly devices?: readonly Device[] }).devices;
+  const full = device as Partial<Pick<Device, "id" | "fields">>;
+  const home = placedFloorHome({ closets, sections: doc.sections ?? [], devices }, plan, { buildingFloor: device.buildingFloor, placement, id: full.id, fields: full.fields });
   const closet = home ? closets.find((item) => item.id === home.closet.id) : undefined;
   if (!home || !closet) return null;
   return { closet, why: home.reason === "floor" ? "rule" : "nearest" };
