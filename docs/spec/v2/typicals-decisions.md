@@ -837,3 +837,8 @@ Isaiah asked (2026-10-07) why a separate blue box stood off the title block in T
 - 2026-10-07 (made by Claude, Isaiah may overrule): A paging amplifier (V18) in the head end's closet rides in the head end's 10U cabinet, in its "Space for a Second Amplifier". More amplifiers in that closet share cabinets two to a cabinet, since each V18 cabinet draws the same space. The Bill of Materials buys only the cabinets they fill; an amplifier with no closet keeps its own.
 - 2026-10-07 (made by Claude, Isaiah may overrule): A Device dropped with its own Typical (`--typical N12`) brings in only that Typical, not the Block's default too. The Block keeps its default for the next plain drop.
 - 2026-10-07: The elevator cab reader stays out of scope, as told.
+
+### Control sweep 6 (`docs/ui/control-sweep/SWEEP-6.md`)
+
+- 2026-10-07 (made by Claude, Isaiah may overrule): Fillet and Chamfer work on a Polyline's own corner, as AutoCAD's do: click one side, then the side after the corner. Chamfer cuts the corner with a straight side. Plot's Polyline has no arc pieces, so Fillet rounds the corner with short straight sides along the arc (one every 7.5° or less); the Shape stays one Polyline. A Rectangle counts as a closed Polyline (AutoCAD draws one that way) and becomes one when a corner is rounded or cut. Radius or distance 0 on a corner that is already sharp says so and changes nothing.
+- 2026-10-07 (made by Claude, Isaiah may overrule): Align's typed name is AL, AutoCAD's ALIGN. Plot's Align still lines picked things up by an edge or spreads them (Visio's and Rayon's Align); AutoCAD's three-point ALIGN (move, turn and scale by point pairs) is not added.

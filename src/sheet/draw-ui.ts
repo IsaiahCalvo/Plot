@@ -359,11 +359,11 @@ export function commandPrompt(tool: DeskTool, pending: number): string {
   }
   if (tool === "fillet") {
     if (pending >= 2) return "Type the radius";
-    return pending ? "Pick the second line" : "Pick the first line";
+    return pending ? "Pick the second Line, or the next side" : "Pick a Line or a Polyline side";
   }
   if (tool === "chamfer") {
     if (pending >= 2) return "Type the distance";
-    return pending ? "Pick the second line" : "Pick the first line";
+    return pending ? "Pick the second Line, or the next side" : "Pick a Line or a Polyline side";
   }
   if (tool === "rotate") {
     if (pending >= 2) return "Type the angle";

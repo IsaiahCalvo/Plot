@@ -69,6 +69,10 @@ export function commitTyped(): boolean {
   return false;
 }
 
+/** Fillet and Chamfer take two Lines, or two sides of one Polyline or Rectangle. */
+const CORNER_KINDS: ReadonlySet<string> = new Set(["line", "polyline", "rectangle"]);
+const CORNER_ASK = "Click a Line or a side of a Polyline";
+
 function lengthArg(key: "distance" | "radius" | "length", scale: number | null): number | null {
   const raw = rawArg(key);
   if (raw === "") return key === "distance" ? null : numberArg(key);
@@ -88,7 +92,7 @@ function clickTool(d: EditDesk, tool: EditTool, point: Point): void {
     return;
   }
   if (!shape) {
-    say(tool === "offset" ? OFFSET_ASK : tool === "fillet" || tool === "chamfer" ? "Click a Line" : "Click a Shape");
+    say(tool === "offset" ? OFFSET_ASK : tool === "fillet" || tool === "chamfer" ? CORNER_ASK : "Click a Shape");
     return;
   }
   if (tool === "offset") {
@@ -106,13 +110,14 @@ function clickTool(d: EditDesk, tool: EditTool, point: Point): void {
     const byLength = modeOf("divide") === "length";
     const size = byLength ? lengthArg("length", scale) : null;
     sendVerb({ verb: "divide", shapeId: shape.id, ...(byLength ? { distanceIn: size ?? NaN } : { count: numberArg("count") }) }, "Divided", false);
-  } else if (shape.geom.kind !== "line") {
-    say("Click a Line");
+  } else if (!CORNER_KINDS.has(shape.geom.kind)) {
+    say(CORNER_ASK);
   } else if (s.shapes.length === 0) {
     s.shapes = [shape.id];
     s.clicks = [point];
     repaint();
-  } else if (s.shapes[0] !== shape.id) {
+  } else if (s.shapes[0] !== shape.id || shape.geom.kind !== "line") {
+    // A second click on the same Polyline or Rectangle is its other side: AutoCAD fillets that corner (sweep 6).
     const size = lengthArg(tool === "fillet" ? "radius" : "distance", scale) ?? 0.25;
     // Each Line keeps the part he clicked, as in AutoCAD.
     const at = { firstAt: s.clicks?.[0] ?? point, secondAt: point };

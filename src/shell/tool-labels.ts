@@ -45,7 +45,8 @@ export const TOOL_FACTS: Readonly<Record<DeskTool, ToolFacts>> = {
   mirror: { label: "Mirror", icon: "mirror", key: null, alias: "MI" },
   array: { label: "Array", icon: "array", key: null, alias: "AR" },
   polar: { label: "Polar array", icon: "polar", key: null },
-  align: { label: "Align", icon: "alignLeft", key: null },
+  // AutoCAD's ALIGN is AL. Plot's Align lines picked things up by an edge (control sweep 6).
+  align: { label: "Align", icon: "alignLeft", key: null, alias: "AL" },
   extend: { label: "Extend", icon: "extend", key: null, alias: "EX" },
   join: { label: "Join", icon: "join", key: null, alias: "J" },
   explode: { label: "Explode", icon: "explode", key: null },
