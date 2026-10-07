@@ -275,7 +275,8 @@ describe("a selected Device gets four corner handles", () => {
     });
     document = applyAction({ document, action: { type: "selectItems", sheetId: "B1", items: [{ kind: "device", id: document.devices[0]!.id }] } });
     const html = renderResizeHandlesHtml({ document, sheet: findSheet(document, "B1")!, pxPerIn: PX_PER_IN, zoom: 0.25 });
-    expect(html).not.toContain("data-handle=");
+    expect(html).not.toContain("data-resize-handle=");
+    expect(html).toContain('data-handle="mtr"');
     expect(html).toContain("data-select-ticks");
   });
 });

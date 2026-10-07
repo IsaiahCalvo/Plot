@@ -117,7 +117,7 @@ for (const [w, h] of [[1440, 900], [390, 844]]) {
 }
 
 // The test-only level title block along the paper's foot: Expand needs no turn.
-for (const [w, h] of [[1440, 900], [390, 844]]) {
+for (const [w, h] of tag === "before" ? [] : [[1440, 900], [390, 844]]) {
   const { context, page } = await fresh(w, h);
   await makeStripLevel(page);
   await page.waitForTimeout(200);
@@ -141,7 +141,7 @@ for (const mode of ["sheet", "titleBlock"]) {
 }
 
 // Reduced motion: no flight, it is simply there.
-{
+if (tag !== "before") {
   const { context, page } = await fresh(1440, 900, { reducedMotion: "reduce" });
   await enterTitleBlock(page);
   await page.click("[data-tb-expand]");

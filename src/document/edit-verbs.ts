@@ -31,7 +31,8 @@ import {
 export type EditVerb =
   | { readonly verb: "move"; readonly items: readonly PickItem[]; readonly dxIn: number; readonly dyIn: number }
   | { readonly verb: "copy"; readonly items: readonly PickItem[]; readonly dxIn: number; readonly dyIn: number }
-  | { readonly verb: "rotate"; readonly items: readonly PickItem[]; readonly deg: number; readonly center: Point; readonly copy?: boolean }
+  /** `turnDevices`: the rotate handle (Visio) turns each Device's symbol too; typed ROTATE (AutoCAD) leaves it. */
+  | { readonly verb: "rotate"; readonly items: readonly PickItem[]; readonly deg: number; readonly center: Point; readonly copy?: boolean; readonly turnDevices?: boolean }
   | { readonly verb: "scale"; readonly items: readonly PickItem[]; readonly ratio: number; readonly origin: Point; readonly copy?: boolean }
   | { readonly verb: "mirror"; readonly items: readonly PickItem[]; readonly a: Point; readonly b: Point; readonly copy: boolean }
   | { readonly verb: "array"; readonly items: readonly PickItem[]; readonly dxIn: number; readonly dyIn: number; readonly count: number }
@@ -111,7 +112,7 @@ export function applyEditVerb(ctx: Context, edit: EditVerb): EditOutcome {
     case "copy":
       return outcome(copies([translation(edit.dxIn, edit.dyIn)]));
     case "rotate":
-      return outcome(edit.copy ? copies([rotation(edit.deg, edit.center)]) : transformPicks({ ...base, placement: rotation(edit.deg, edit.center) }));
+      return outcome(edit.copy ? copies([rotation(edit.deg, edit.center)]) : transformPicks({ ...base, placement: rotation(edit.deg, edit.center, edit.turnDevices === true) }));
     case "scale":
       return outcome(edit.copy ? copies([scaling(edit.ratio, edit.origin)]) : transformPicks({ ...base, placement: scaling(edit.ratio, edit.origin) }));
     case "mirror":

@@ -33,8 +33,8 @@ Rules [I, from the table]: the heading is `Note:` (one note or a short list) or 
 
 Sample School B01 notes (from `plot job new`) and H02 notes, 11 x 17 (Arch D in brackets).
 
-1. **Plan notes are smaller and tighter:** 5.5 pt (12) Helvetica at x 887.9, y 19.2 (10 pt below the frame), 6.6 pt line pitch; Schneider 6.29 pt Arial Narrow at x 789, y 44.6, 15 pt from heading to the first item.
-2. **Hanging indent is 7.2 pt** (number x 887.9, text x 895.1) against 14.1 pt.
+1. **Plan notes match (2026-10-07):** 6.29 pt, 15 pt from the heading to the first item, 3.8 pt number indent and a 14.1 pt hanging indent, on the desk and in the PDF (`src/document/notes-layout.ts`). Plot sets Liberation Sans (Arial metrics), not Arial Narrow.
+2. **Hanging indent matches** (see 1).
 3. **Panel notes are 3.9 pt** (8.5) under a 5.04 pt `Notes` heading with no colon; Schneider's are 8.04 pt under a 9.96 pt bold `Note:`.
 4. **Riser has no notes;** Schneider uses the title block's blank panel for them.
 5. **Plot's plan note wording** ("Home run each cable to the closet the Cable Schedule names for it…") follows `docs/ui/writing-rules.md`; Schneider's notes are short statements of who furnishes what and pointers to other sheets. Both styles are fine; keep the pointer form (`See SEC-L01 through SEC-L05 …`) when a note sends the reader to another sheet.

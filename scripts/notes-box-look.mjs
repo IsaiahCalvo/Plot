@@ -29,7 +29,9 @@ plot("sheet", "plan", JOB, "B01", "--file", PLAN);
 plot("job", "issue", JOB, "--out", `${JOB}.pdf`);
 
 const browser = await chromium.launch({ executablePath: process.env.PLOT_CHROMIUM ?? "/opt/pw-browsers/chromium" });
-const page = await (await browser.newContext({ viewport: { width: Number(w), height: Number(h) } })).newPage();
+// Plot is a desktop app: the job opens at 1440 wide, and a phone width only has to not break.
+const phone = Number(w) < 600;
+const page = await (await browser.newContext({ viewport: phone ? { width: 1440, height: 900 } : { width: Number(w), height: Number(h) } })).newPage();
 page.setDefaultTimeout(10000);
 const errors = [];
 page.on("pageerror", (e) => errors.push(e.message));
@@ -52,6 +54,15 @@ try {
   await page.locator("[data-sheet-tab]", { hasText: "B01" }).first().click();
   await page.waitForSelector("[data-notes-frame]", { timeout: 60000 });
   await wait(1500);
+  if (phone) {
+    await page.setViewportSize({ width: Number(w), height: Number(h) });
+    await wait(1200);
+    await shot("phone");
+    const sideways = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+    check(sideways <= 0, `${w} wide: no sideways page scroll`);
+    check(Boolean(await frameBox()), `${w} wide: the Note: box is still on the sheet`);
+    throw new Error("stop");
+  }
   await shot("sheet");
   const box = await frameBox();
   check(Boolean(box), "the Note: box is on the sheet");
@@ -73,7 +84,15 @@ try {
     check(Number(look.weight) < 600, "Note: is regular, as Schneider sets it");
   }
   if (process.env.NOTES_LOOK_STOP) throw new Error("stop");
-  await import("./lib/notes-box-steps.mjs").then((m) => m.run({ page, shot, check, wait, frameBox, around, drag, tag, w }));
+  const steps = await import("./lib/notes-box-steps.mjs");
+  await steps.run({ page, shot, check, wait, frameBox, around, drag, tag, w });
+  // A plan slid right and up against the notes: notes nobody moved go to a blank left corner.
+  const CORNER = `${JOB}c`;
+  if (existsSync(path.join(jobsRoot, CORNER))) rmSync(path.join(jobsRoot, CORNER), { recursive: true });
+  plot("job", "new", CORNER, "--name", "Notes Corner");
+  plot("sheet", "plan", CORNER, "B01", "--file", PLAN);
+  plot("act", CORNER, "--action", JSON.stringify({ type: "nudgeUnderlay", sheetId: "B1", xIn: 9.4, yIn: 0.2 }));
+  await steps.runCorner({ page, shot, check, wait, frameBox, base, job: CORNER });
 } catch (error) {
   if (String(error?.message) !== "stop") {
     console.log("FAIL", error?.message ?? error);
