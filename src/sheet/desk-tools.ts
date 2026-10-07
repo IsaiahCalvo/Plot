@@ -12,7 +12,7 @@ import { cycleStackPick, devicesAt } from "./stack-pick.ts";
 import { pickFrame } from "./frame-pick.ts";
 import { clearPlaceGhost, paintPlaceGhost } from "./place-ghost.ts";
 import { expandGroups, pickByMarquee, selectedDeviceIds, selectionItems, togglePick } from "../document/select.ts";
-import { deviceBox, shapeBox, type Box, type Shape, type ShapeEnd } from "../document/shapes.ts";
+import { deviceBox, shapeBox, shownBox, type Box, type Shape, type ShapeEnd } from "../document/shapes.ts";
 import { frameOf, holdDelta, shapePaintBox } from "../document/frame-hold.ts";
 import { noteDragHeld } from "../document/frame-keep.ts";
 import { alignGuides, guidesSvg, type GuideLine } from "./smart-guides.ts";
@@ -1417,7 +1417,7 @@ export function bindShapeEditing(input: {
     const moving = new Set(ids);
     const shapes = input.sheet.shapes
       .filter((shape) => !moving.has(shape.id) && !isLayerHidden(input.sheet.layerStates, shape.layerId))
-      .map((shape) => shapeBox(shape));
+      .map((shape) => shownBox(shape));
     const placed = liveDevices()
       .map((device) => device.placement)
       .filter((placement) => placement.kind === "placed" && placement.sheetId === input.sheet.id)
@@ -1431,7 +1431,7 @@ export function bindShapeEditing(input: {
     const boxes: Box[] = [];
     for (const item of selected()) {
       const shape = item.kind === "shape" ? shapeOf(item.id) : null;
-      if (shape) boxes.push(shapeBox(shape));
+      if (shape) boxes.push(shownBox(shape));
       const device = item.kind === "device" ? doc?.devices.find((entry) => entry.id === item.id) : null;
       if (device?.placement.kind === "placed") boxes.push(paintedDeviceBox(device.placement, screenScale()));
     }
@@ -1444,7 +1444,7 @@ export function bindShapeEditing(input: {
   };
 
   const unionBox = (ids: readonly string[]): Box | null => {
-    const boxes = ids.map((id) => shapeOf(id)).filter((shape): shape is Shape => shape !== null).map((shape) => shapeBox(shape));
+    const boxes = ids.map((id) => shapeOf(id)).filter((shape): shape is Shape => shape !== null).map((shape) => shownBox(shape));
     if (boxes.length === 0) {
       return null;
     }

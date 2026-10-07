@@ -19,7 +19,7 @@ import { svgForHandles } from "../src/sheet/draw-ui.ts";
 import { typicalsOnDetailSheet } from "../src/document/detail-sheets.ts";
 import { liveNoteText } from "../src/document/typical-note-refs.ts";
 import { generatedColumn } from "../src/document/typical-drawing.ts";
-import { defaultStroke, type Shape } from "../src/document/shapes.ts";
+import { defaultStroke, shownBox, type Shape } from "../src/document/shapes.ts";
 
 /** UI audit 13: the Left list of round 12 (docs/ui/audit-ui/ROUND-13.md). */
 
@@ -86,6 +86,10 @@ describe("UI audit 13", { timeout: 60000 }, () => {
     expect(svg).not.toMatch(/data-handle=/);
     const flat = svgForHandles({ id: "t2", layerId: "shapes", stroke: defaultStroke(), geom: { ...geom, rotDeg: undefined } } as unknown as Shape, 96, 1);
     expect(flat).toMatch(/<rect class="select-frame"/);
+    // A pick of several turned labels frames them as they show: tall, not wide.
+    const box = shownBox({ id: "t1", layerId: "shapes", stroke: defaultStroke(), geom } as unknown as Shape);
+    expect(box.heightIn).toBeGreaterThan(1.9);
+    expect(box.widthIn).toBeLessThan(0.4);
   });
 
   it("prints O01's N1 note with this set's camera schedule page, not Schneider's SEC-N", () => {

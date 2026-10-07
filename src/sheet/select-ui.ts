@@ -1,6 +1,6 @@
 import { isLayerHidden, isLayerLocked } from "../document/layers.ts";
 import type { Group, PickItem, PlotDocument, PlotSelection, Sheet } from "../document/model.ts";
-import { deviceBox, shapeBox, type Box } from "../document/shapes.ts";
+import { deviceBox, shownBox, type Box } from "../document/shapes.ts";
 import { selectedDeviceIds, selectionItems, turnedMarquee } from "../document/select.ts";
 import { viewportBoxInches } from "../document/sheet.ts";
 import { drawnAt, fanShifts } from "../document/device-fan.ts";
@@ -148,7 +148,7 @@ function renderSelectionBoxHtml(input: {
     if (item.kind === "shape") {
       const shape = input.sheet.shapes.find((entry) => entry.id === item.id);
       if (shape && !isLayerHidden(input.sheet.layerStates, shape.layerId)) {
-        boxes.push(shapeBox(shape));
+        boxes.push(shownBox(shape));
       }
     } else if (item.kind === "device") {
       const device = input.document.devices.find((entry) => entry.id === item.id);
