@@ -1,3 +1,4 @@
+import { DEVICE_STATUSES, isDeviceStatus, STATUS_WORDS, statusOf } from "../document/device-status.ts";
 import { zoneRoomsOf } from "../document/auto-location.ts";
 import { isTraceMode, TRACE_STROKE } from "../sheet/draw-ui.ts";
 import { derivedRooms } from "../sheet/derived-rooms.ts";
@@ -283,6 +284,9 @@ function deviceBody(document: PlotDocument, deviceId: string): string {
     ${row("Category", stat(category?.name ?? "None"))}
     ${row("Series", stat(series?.name ?? "None"))}
     ${row("Location", input({ edit: "device-location", value: room, label: "Location", placeholder: auto || "Type the room", data: who }))}
+    ${row("Status", canEdit()
+      ? selectBox(`data-pp-status ${who}`, DEVICE_STATUSES.map((status) => ({ value: status, label: STATUS_WORDS[status], on: statusOf(device) === status })), "Status")
+      : stat(STATUS_WORDS[statusOf(device)]))}
     ${exitSupplyRow(document, device)}`;
   return `
     ${section("selection", "Selection", selectionRows, `<span class="pp-kind">Device</span>`)}
@@ -790,6 +794,9 @@ function onSelectChange(field: HTMLSelectElement, send: (action: PlotAction, don
   } else if (field.dataset.frontStatus !== undefined) {
     const edit = frontSelectAction(field);
     if (edit) send(edit.action, edit.done);
+  } else if (field.dataset.ppStatus !== undefined && field.dataset.deviceId && isDeviceStatus(field.value)) {
+    const status = field.value;
+    send({ type: "setDeviceStatus", deviceIds: [field.dataset.deviceId], status }, status === "relocate" ? "Marked to relocate. Drag it to the new spot; the old spot stays dashed." : `Marked ${STATUS_WORDS[status]}`);
   } else if (field.dataset.ppBlock !== undefined && field.dataset.deviceId) {
     send({ type: "editScheduleField", deviceId: field.dataset.deviceId, field: "type", value: field.value }, "Block changed");
   } else if (field.dataset.pathwayKindSelect !== undefined) {

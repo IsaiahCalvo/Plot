@@ -67,6 +67,8 @@ export function cellValue({ head, now, others }) {
   if (/^surface$/.test(h)) return now === "Wall" ? "Ceiling" : "Wall";
   if (/^date$/.test(h)) return "10/07/26";
   if (/qty|count|^#$/.test(h)) return String((Number.parseInt(now, 10) || 0) + 2);
+  // A Cable cell takes a Cable Type the job has: another row's, else A4 (the Sample School has it).
+  if (/^cables?$/.test(h)) return other ?? (now === "A4" ? "A1" : "A4");
   // A column of names from the job (Cable, Typical Wiring Detail, Termination Enclosure, Type): another row's.
   if (/cable|typical|enclosure|^type$|switch$|^closet$/.test(h) && other) return other;
   return now ? `${now} 2` : "Sweep 3";

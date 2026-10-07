@@ -3,6 +3,7 @@ import type { Abbreviation } from "./front-matter.ts";
 import { cablePartText, type CableType } from "./cable-types.ts";
 import type { Labeling, LegendSymbol, TypicalIndexRow } from "./front-data.ts";
 import type { SymbolStyle } from "./plan-symbols.ts";
+import { STATUS_LEGEND, STATUS_MARK, type DeviceStatus } from "./device-status.ts";
 import { fitName, FRONT_PAD_IN, heading, lineIn, rule, text, widthOf, wrap, type Column, type FrontItem } from "./front-layout-kit.ts";
 
 /**
@@ -21,6 +22,8 @@ export type LegendInput = {
   readonly labeling: Labeling | null;
   readonly cables: readonly CableType[];
   readonly typicals: readonly TypicalIndexRow[];
+  /** The renovation statuses the job's Devices use, New left out: each gets its mark under the Symbols (device-status.ts). */
+  readonly statuses?: readonly DeviceStatus[];
 };
 
 /** Schneider's legend on 11x17: column heads 9.96 pt bold, body 8.04 pt (tokens.json; canvas points). */
@@ -33,8 +36,11 @@ const BODY_PT = canvasPt(8.04);
 /** The bubble's and leaders' weight: SE-011's 0.75 pt, scaled. */
 const LEAD = 0.022;
 
-function symbolsColumn(out: FrontItem[], rows: readonly LegendSymbol[], x: number, w: number, h: number, style: SymbolStyle = "edc"): void {
+function symbolsColumn(out: FrontItem[], rows: readonly LegendSymbol[], x: number, w: number, h: number, style: SymbolStyle = "edc", statuses: readonly DeviceStatus[] = []): void {
   let y = heading(out, x, TOP, w, "Symbols", HEAD_PT);
+  // The status marks take their rows at the foot of the column, only for the statuses the job uses.
+  const marks = statuses.filter((status) => status !== "new");
+  h -= marks.length > 0 ? 0.4 + marks.length * 0.42 : 0;
   if (rows.length === 0) {
     out.push({ kind: "hint", x, y: y + 0.3, text: "Place Devices on a plan. Each kind you place gets a row here.", sizePt: 18 });
     return;
@@ -50,6 +56,25 @@ function symbolsColumn(out: FrontItem[], rows: readonly LegendSymbol[], x: numbe
     // The name only: the codes live in Abbreviations, as on every Schneider Legend.
     out.push(text(x + 0.95, mid + (body / 72) * 0.35, fitName(row.name, w - 1.05, body), body));
     y += rowH;
+  }
+  if (marks.length > 0) statusRows(out, marks, x, y + 0.15, w, body);
+}
+
+/** One row per status mark: E and R in their ring, demolition's X, and what each means. */
+function statusRows(out: FrontItem[], marks: readonly DeviceStatus[], x: number, y0: number, w: number, body: number): void {
+  out.push(text(x, y0 + (body / 72), "Device Status", body, true));
+  let y = y0 + 0.3;
+  const r = 0.13;
+  for (const status of marks) {
+    const cx = x + 0.35;
+    const cy = y + 0.21;
+    if (status === "remove") {
+      out.push({ kind: "rule", x1: cx - r, y1: cy - r, x2: cx + r, y2: cy + r, weight: 0.012 }, { kind: "rule", x1: cx - r, y1: cy + r, x2: cx + r, y2: cy - r, weight: 0.012 });
+    } else {
+      out.push({ kind: "circle", cx, cy, r }, text(cx, cy + (body / 72) * 0.35, STATUS_MARK[status], body, true, "middle"));
+    }
+    out.push(text(x + 0.95, cy + (body / 72) * 0.35, fitName(STATUS_LEGEND[status], w - 1.05, body), body));
+    y += 0.42;
   }
 }
 
@@ -233,7 +258,7 @@ export function legendItems(input: LegendInput, x0: number, w: number, h: number
   const c1 = narrow ? w * 0.27 : w * 0.28;
   const c2 = narrow ? w * 0.3 : w * 0.28;
   const c3 = w - c1 - c2 - gap * 2;
-  symbolsColumn(out, input.symbols, x0, c1, h, input.symbolStyle);
+  symbolsColumn(out, input.symbols, x0, c1, h, input.symbolStyle, input.statuses);
   const x2 = x0 + c1 + gap;
   const below = abbreviationsBlock(out, input.abbreviations, x2, TOP, c2, input.labeling ? h * 0.6 : h - 0.2);
   if (input.labeling) labelingBlock(out, input.labeling, x2, Math.max(below, TOP), c2);

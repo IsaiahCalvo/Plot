@@ -135,7 +135,20 @@ function inBlack(hex: string, fill = false): string {
   return fill && lum >= 0.15 ? "#b3b3b3" : "#000000";
 }
 
-export function figureOperators(figure: SymbolKey, cxIn: number, cyIn: number, wIn: number, hIn: number, ink: "own" | "black" = "own", turnDeg = 0, style: SymbolStyle = "edc"): string {
+/**
+ * How a Device's status prints it (device-status.ts): screened (halftone, the
+ * CAD look for existing work) and dashed (demolition, an old spot).
+ */
+export type FigureLook = { readonly screen?: boolean; readonly dashed?: boolean };
+
+/** A color washed toward white, as a plotter screens existing work. */
+export function screened(hex: string): string {
+  const { r, g, b } = rgb(hex);
+  const wash = (v: number) => Math.round((v + (1 - v) * 0.6) * 255).toString(16).padStart(2, "0");
+  return `#${wash(r)}${wash(g)}${wash(b)}`;
+}
+
+export function figureOperators(figure: SymbolKey, cxIn: number, cyIn: number, wIn: number, hIn: number, ink: "own" | "black" = "own", turnDeg = 0, style: SymbolStyle = "edc", look: FigureLook = {}): string {
   const scaleIn = Math.min(wIn, hIn) / FIGURE_BOX;
   const s = scaleIn * PT_PER_IN;
   const left = (cxIn - (FIGURE_BOX / 2) * scaleIn) * PT_PER_IN;
@@ -149,16 +162,18 @@ export function figureOperators(figure: SymbolKey, cxIn: number, cyIn: number, w
     ops.push(`1 0 0 1 ${n(cx)} ${n(cy)} cm`, `${Math.cos(a).toFixed(6)} ${Math.sin(a).toFixed(6)} ${(-Math.sin(a)).toFixed(6)} ${Math.cos(a).toFixed(6)} 0 0 cm`, `1 0 0 1 ${n(-cx)} ${n(-cy)} cm`);
   }
   ops.push(`${n(s)} 0 0 ${n(-s)} ${n(left)} ${n(top)} cm`);
+  if (look.dashed) ops.push("[1.6 1.2] 0 d");
+  const paint = (hex: string) => (look.screen ? screened(hex) : hex);
   for (const element of figureElements(figure, style)) {
     const { fill, stroke, width, cap, join } = element.paint;
     if (!fill && !stroke) {
       continue;
     }
     if (fill) {
-      ops.push(color(ink === "black" ? inBlack(fill, true) : fill, "rg"));
+      ops.push(color(paint(ink === "black" ? inBlack(fill, true) : fill), "rg"));
     }
     if (stroke) {
-      ops.push(color(ink === "black" ? inBlack(stroke) : stroke, "RG"), `${n(width)} w`, `${cap} J`, `${join} j`);
+      ops.push(color(paint(ink === "black" ? inBlack(stroke) : stroke), "RG"), `${n(width)} w`, `${cap} J`, `${join} j`);
     }
     ops.push(`${pathOps(element.segments)} ${fill && stroke ? "B" : fill ? "f" : "S"}`);
   }

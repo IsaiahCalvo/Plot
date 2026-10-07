@@ -16,12 +16,12 @@ const devices: SelectionBarFacts = { count: 3, devices: 3, canMoveSheet: true, h
 
 describe("Rayon parity 5: the selection bar", () => {
   it("offers the right-click menu's most-used actions for picked Devices, in order", () => {
-    expect(selectionBarButtons(devices).map((b) => b.id)).toEqual(["move-sheet", "duplicate", "closet", "typical", "delete"]);
+    expect(selectionBarButtons(devices).map((b) => b.id)).toEqual(["move-sheet", "duplicate", "closet", "typical", "status", "delete"]);
   });
 
   it("drops the Device-only actions for Shapes, and what the job cannot do", () => {
     expect(selectionBarButtons({ count: 2, devices: 0, canMoveSheet: true, hasClosets: true }).map((b) => b.id)).toEqual(["duplicate", "delete"]);
-    expect(selectionBarButtons({ ...devices, canMoveSheet: false, hasClosets: false }).map((b) => b.id)).toEqual(["duplicate", "typical", "delete"]);
+    expect(selectionBarButtons({ ...devices, canMoveSheet: false, hasClosets: false }).map((b) => b.id)).toEqual(["duplicate", "typical", "status", "delete"]);
     expect(selectionBarButtons({ ...devices, readOnly: true })).toEqual([]);
   });
 
@@ -36,8 +36,8 @@ describe("Rayon parity 5: the selection bar", () => {
   it("draws 28 px dock buttons with a Lucide glyph, a tooltip and the shared keys", () => {
     const html = selectionBarHtml(devices);
     expect(html).toContain(`<span class="sel-bar-lead">Selecting</span>`);
-    expect(html.match(/class="dock-btn sel-bar-btn"/g)).toHaveLength(5);
-    expect(html.match(/<svg/g)).toHaveLength(5);
+    expect(html.match(/class="dock-btn sel-bar-btn"/g)).toHaveLength(6);
+    expect(html.match(/<svg/g)).toHaveLength(6);
     expect(html).toContain(`data-tip="Duplicate" data-tip-key="${keyText("duplicate")}"`);
     expect(html).toContain(`data-tip="Delete" data-tip-key="${keyText("delete")}"`);
     expect(html).toContain(`data-tip="Move to Sheet…"`);

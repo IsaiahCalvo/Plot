@@ -52,7 +52,8 @@ export function movePlanContents(input: {
     if (place.kind !== "placed" || place.sheetId !== sheet.id || !free(device.layerId)) {
       return device;
     }
-    return { ...device, placement: { ...place, xIn: place.xIn + dxIn, yIn: place.yIn + dyIn } };
+    const from = device.movedFrom ? { movedFrom: { xIn: device.movedFrom.xIn + dxIn, yIn: device.movedFrom.yIn + dyIn } } : {};
+    return { ...device, placement: { ...place, xIn: place.xIn + dxIn, yIn: place.yIn + dyIn }, ...from };
   });
   const underlay = sheet.viewport.underlay;
   const movedUnderlay =

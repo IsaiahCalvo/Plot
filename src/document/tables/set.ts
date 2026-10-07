@@ -11,7 +11,7 @@ import { plural, rowKeys, type ColumnSpec, type TableData, type TableSpec } from
  * plan and say why on hover.
  */
 
-export const MODEL_SET_KINDS = ["access", "cable", "av", "bom", "lens", "zones", "amps", "stations", "clocks"] as const;
+export const MODEL_SET_KINDS = ["access", "cable", "av", "bom", "lens", "zones", "amps", "stations", "clocks", "demo"] as const;
 export type ModelSetKind = (typeof MODEL_SET_KINDS)[number];
 
 /** Why a column follows the plan, by its key, the same words on every table. */
@@ -54,6 +54,7 @@ const WHY_BY_TABLE: { readonly [Kind in ModelSetKind]: string } = {
   amps: "Plot reads this from the amplifier and the zones it lists.",
   stations: "Plot reads this from the classroom speakers.",
   clocks: "Plot reads this from the clock and its Typical.",
+  demo: "Plot lists each Device you mark Remove. Change its status on the plan.",
 };
 
 /** The hover words for a column that takes no typing. */
@@ -97,6 +98,7 @@ const EMPTY: { readonly [Kind in ModelSetKind]: string } = {
   amps: "No amplifiers yet. Drag an AMP Block onto the Sheet.",
   zones: "No paging zones yet. Type a Zone on a speaker.",
   lens: "No LENS Devices yet. Drag a LENS Block onto the Sheet.",
+  demo: "Nothing to remove yet. Pick a Device on the plan and set its status to Remove.",
 };
 
 /** Excel's tab names are 31 characters at most: the long titles get a short one. */
@@ -110,6 +112,7 @@ const SHEET_NAME: { readonly [Kind in ModelSetKind]: string } = {
   amps: "Amplifier Schedule",
   zones: "Paging Zone Schedule",
   lens: "LENS Device Schedule",
+  demo: "Demolition List",
 };
 
 function countOf(document: PlotDocument, kind: ModelSetKind): string {

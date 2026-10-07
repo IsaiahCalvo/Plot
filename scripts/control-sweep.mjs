@@ -44,6 +44,8 @@ const rows = [];
 try {
   const context = await browser.newContext({ viewport: { width: 1440, height: 900 }, acceptDownloads: true });
   await installHelpers(context);
+  // Copy on a schedule card writes the clipboard, as it would for him.
+  await context.grantPermissions(["clipboard-read", "clipboard-write"]).catch(() => {});
   await installPdfCatch(context);
   const page = await context.newPage();
   page.on("dialog", (dialog) => dialog.dismiss().catch(() => {}));

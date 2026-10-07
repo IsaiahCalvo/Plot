@@ -2,7 +2,7 @@ import { PAGE_DRAWING_SCALE } from "../paper-tokens.ts";
 import { makeDetailSheet } from "../detail-sheets.ts";
 import { refreshPage, type PageWant } from "../recipes/generated.ts";
 import { reconcilePages } from "../recipes/reconcile.ts";
-import { titleSourceSheet, type Sheet } from "../sheet.ts";
+import { drawingNumber, titleSourceSheet, type Sheet } from "../sheet.ts";
 import { wallFieldPlan, wallFieldSet, type WallColumn } from "./columns.ts";
 import type { WallFieldHost } from "./closets.ts";
 import { wallFieldItems } from "./layout.ts";
@@ -69,12 +69,25 @@ function typeOfHost(host: unknown): TypeOf {
 /** The Enclosure Schedule's rows (SEC-G01). */
 export function enclosureScheduleRows(host: Omit<WallFieldHost, "sections"> & { readonly sections: readonly SectionLike[] }): EnclosureRow[] {
   // His hand layouts' enclosures list too (hand-gear-feed.ts), each after its closet's rows.
-  return withHandRows(enclosureRows(wallFieldPlan(host).gear, typeOfHost(host)), handEnclosureRows(host));
+  const plan = wallFieldPlan(host);
+  return withHandRows(enclosureRows(plan.gear, typeOfHost(host), layoutSheetOf(host, plan.entries)), handEnclosureRows(host));
+}
+
+/** The G Sheet that draws a closet's layout ("G02"), by closet key, for a pole or outdoor enclosure's row. */
+function layoutSheetOf(host: { readonly sections: readonly SectionLike[] } & Omit<WallFieldHost, "sections">, entries: readonly { readonly id: string }[]): (closetKey: string) => string {
+  const section = host.sections.find((s) => s.letter === WALL_FIELD_SECTION);
+  const sheets = (section?.sheets ?? []).filter((sheet) => isWallFieldSheet(sheet) && !isEnclosureScheduleSheet(host as never, sheet));
+  const map = new Map<string, string>();
+  wallPageGroups(entries).forEach((page, index) => {
+    const sheet = sheets[index];
+    if (sheet) for (const e of page) { const key = e.id.slice(0, e.id.lastIndexOf(":")); if (!map.has(key)) map.set(key, drawingNumber(sheet.id)); }
+  });
+  return (closetKey) => map.get(closetKey) ?? "";
 }
 
 /** Does Section G open with the Enclosure Schedule? Once any closet has an enclosure. */
 function hasSchedule(host: WallFieldHost): boolean {
-  return wallFieldPlan(host).gear.some((g) => g.wall.some((i) => i.panelTag !== undefined || i.kind === "alarmPanel" || i.kind === "lensHead")) || handEnclosureRows(host as Parameters<typeof handEnclosureRows>[0]).length > 0;
+  return wallFieldPlan(host).gear.some((g) => !!g.closet.enclosure || g.wall.some((i) => i.panelTag !== undefined || i.kind === "alarmPanel" || i.kind === "lensHead")) || handEnclosureRows(host as Parameters<typeof handEnclosureRows>[0]).length > 0;
 }
 
 /** A title Plot wrote on a G Sheet before pages carried their mark. */

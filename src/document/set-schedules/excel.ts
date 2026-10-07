@@ -44,6 +44,7 @@ const TAB_NAMES: { readonly [Kind in SetScheduleKind]: string } = {
   amps: "Amplifier Schedule",
   zones: "Paging Zone Schedule",
   lens: "LENS Device Schedule",
+  demo: "Demolition List",
 };
 
 export function setScheduleTab(host: SetScheduleHost, kind: SetScheduleKind): XlsxTab {
@@ -56,7 +57,9 @@ export function serializeSetScheduleXlsx(host: SetScheduleHost, kind: SetSchedul
 
 /** Every set schedule in one workbook, one tab each, in the set's order. */
 export function serializeSetSchedulesBook(host: SetScheduleHost, extra: readonly XlsxTab[] = []): Uint8Array {
-  return writeXlsxBook([...SET_SCHEDULE_KINDS.map((kind) => setScheduleTab(host, kind)), ...extra]);
+  // The Demolition List gets its tab only on a job that removes something.
+  const kinds = SET_SCHEDULE_KINDS.filter((kind) => kind !== "demo" || host.devices.some((device) => device.status === "remove"));
+  return writeXlsxBook([...kinds.map((kind) => setScheduleTab(host, kind)), ...extra]);
 }
 
 /** "550 Madison Cable Schedule.xlsx". */

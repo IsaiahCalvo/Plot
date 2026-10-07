@@ -1,3 +1,4 @@
+import { isRemoved, isWork } from "../device-status.ts";
 import { deviceField, findBlock, isIpDevice, type Device, type Stencil } from "../device.ts";
 import { zoneRoomsOf } from "../auto-location.ts";
 import type { CableType } from "../cable-types.ts";
@@ -70,6 +71,8 @@ export type Closet = {
   /** Devices homed here that need a home run, by tag. */
   readonly field: readonly Device[];
   readonly setting: ClosetSetting;
+  /** A pole or outdoor enclosure (links/types.ts ClosetKind): Section G draws the enclosure, not a wall. */
+  readonly enclosure?: "pole" | "outdoor";
 };
 
 export const IMPLICIT_CLOSET_KEY = "main-closet";
@@ -116,7 +119,7 @@ function distance(a: Device, b: Device): number {
   return Math.hypot(p.xIn - q.xIn, p.yIn - q.yIn);
 }
 
-type Draft = { key: string; name: string; floor: number; implicit: boolean; headEnds: Device[]; field: Device[] };
+type Draft = { key: string; name: string; floor: number; implicit: boolean; headEnds: Device[]; field: Device[]; enclosure?: "pole" | "outdoor" };
 
 /** Which closet a Device homes to, by riser decision 4. */
 function homeOf(device: Device, drafts: readonly Draft[]): Draft | undefined {
@@ -144,15 +147,15 @@ function modelDrafts(host: WallFieldHost, zones: Readonly<Record<string, string>
   const model = modelClosetsOf(host);
   if (model.length === 0) return null;
   // "MDF (120)": the closet's name with its room, as H01 and the schedules name it (first-use ruling 2026-10-03).
-  const drafts: Draft[] = model.map((c) => ({ key: c.id, name: modelClosetText(c), floor: c.buildingFloor, implicit: false, headEnds: [], field: [] }));
+  const drafts: Draft[] = model.map((c) => ({ key: c.id, name: modelClosetText(c), floor: c.buildingFloor, implicit: false, headEnds: [], field: [], ...(c.kind === "pole" || c.kind === "outdoor" ? { enclosure: c.kind } : {}) }));
   const byId = (id: string | undefined) => drafts.find((d) => d.key === id);
-  for (const device of host.devices.filter((d) => isHeadEnd(host.stencil, d)).sort(byTag)) {
+  for (const device of host.devices.filter((d) => isHeadEnd(host.stencil, d) && !isRemoved(d)).sort(byTag)) {
     const room = closetKeyOf(roomOf(device, zones));
     const named = room ? model.find((c) => closetKeyOf(c.room) === room || closetKeyOf(c.name) === room) : undefined;
     const home = device.homeClosetId ? byId(device.homeClosetId) : undefined;
     (home ?? byId(named?.id) ?? byId(homeOfDevice(host, device)?.closet.id))?.headEnds.push(device);
   }
-  for (const device of host.devices.filter((d) => !isHeadEnd(host.stencil, d) && homeRunsOf(host, d).length > 0).sort(byTag)) {
+  for (const device of host.devices.filter((d) => !isHeadEnd(host.stencil, d) && isWork(d) && homeRunsOf(host, d).length > 0).sort(byTag)) {
     const home = homeOfDevice(host, device);
     const sw = device.patch.switch.trim().toLowerCase();
     const bySwitch = (home?.reason === "nearest" || home?.reason === "main") && sw ? drafts.find((d) => d.headEnds.some((h) => h.name.toLowerCase() === sw)) : undefined;
@@ -168,7 +171,7 @@ export function closetsOf(host: WallFieldHost): Closet[] {
   // Who furnishes the network gear is one setting with the riser's "SW (By Others)" (closet-network.ts).
   if (fromModel) return fromModel.map((d) => ({ ...d, setting: { ...(settings.find((s) => s.key === d.key) ?? { key: d.key }), network: closetNetworkBy(host, d.key) } }));
   const drafts: Draft[] = [];
-  for (const device of host.devices.filter((d) => isHeadEnd(host.stencil, d)).sort(byTag)) {
+  for (const device of host.devices.filter((d) => isHeadEnd(host.stencil, d) && !isRemoved(d)).sort(byTag)) {
     const room = roomOf(device, zones);
     const name = room || `Floor ${device.buildingFloor} closet`;
     const key = closetKeyOf(name);
@@ -176,7 +179,7 @@ export function closetsOf(host: WallFieldHost): Closet[] {
     if (found) found.headEnds.push(device);
     else drafts.push({ key, name, floor: device.buildingFloor, implicit: false, headEnds: [device], field: [] });
   }
-  const field = host.devices.filter((d) => !isHeadEnd(host.stencil, d) && homeRunsOf(host, d).length > 0).sort(byTag);
+  const field = host.devices.filter((d) => !isHeadEnd(host.stencil, d) && isWork(d) && homeRunsOf(host, d).length > 0).sort(byTag);
   if (drafts.length === 0 && field.length > 0) {
     const floor = Math.min(...field.map((d) => d.buildingFloor));
     drafts.push({ key: IMPLICIT_CLOSET_KEY, name: "Main closet", floor, implicit: true, headEnds: [], field: [] });

@@ -1,3 +1,5 @@
+import { isDeviceStatus, type DeviceStatus } from "./device-status.ts";
+import { withDeviceStatus } from "./device-status-apply.ts";
 import { applyLinkAction, isLinkAction, LinkError, linksStep, parseLinkLists, type CableRun, type Closet, type Equipment, type FloorRule, type LinkAction } from "./links/index.ts";
 import { moveDevicesToSheetOn } from "./move-to-sheet.ts";
 import { applyEditVerb, type EditVerb } from "./edit-verbs.ts";
@@ -605,6 +607,8 @@ export type PlotAction =
   /** Pin a Device's tag where he dragged it, or null to let Plot place it again. */
   | { readonly type: "setDeviceTag"; readonly deviceIds: readonly string[]; readonly at: { readonly dxIn: number; readonly dyIn: number } | null }
   | { readonly type: "setDeviceRotation"; readonly deviceIds: readonly string[]; readonly rotationDeg: number }
+  /** Renovation status (device-status.ts). Relocate keeps today's spot as the old one; `to` moves the Device to its new spot. */
+  | { readonly type: "setDeviceStatus"; readonly deviceIds: readonly string[]; readonly status: DeviceStatus; readonly to?: { readonly xIn: number; readonly yIn: number } }
   | { readonly type: "moveDevices"; readonly sheetId: string; readonly deviceIds: readonly string[]; readonly dxIn: number; readonly dyIn: number; readonly pathwayIds?: readonly string[] }
   /** Move to Sheet: the same Devices (id, tag, IP, cable, landing) onto another plan Sheet, one undo step (move-to-sheet.ts). */
   | { readonly type: "moveDevicesToSheet"; readonly sheetId: string; readonly deviceIds: readonly string[]; readonly at?: { readonly xIn: number; readonly yIn: number } }
@@ -2471,6 +2475,11 @@ function applyActionCore(input: {
       return withDevices(document, withDeviceRange(document.devices, action.deviceId, action.range), input.now);
     case "aimRadios":
       return withDevices(document, aimRadioPair(document.devices, action.deviceId, action.targetId), input.now);
+    case "setDeviceStatus": {
+      if (!isDeviceStatus(action.status)) throw new PlotDocumentError("A Device's status is New, Existing to remain, Existing to relocate or Remove");
+      const devices = withDeviceStatus(document.devices, action.deviceIds, action.status, action.to);
+      return devices === document.devices ? document : withDevices(document, devices, input.now);
+    }
     case "setDeviceRotation": {
       const deg = normalRotation(action.rotationDeg);
       if (deg === null) throw new PlotDocumentError("Type the turn in degrees, like 90");

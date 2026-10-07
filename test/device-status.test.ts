@@ -1,0 +1,94 @@
+// Device Status on a renovation (bughunt 14, left 1): New, Existing, Relocate, Remove.
+import { mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import path from "node:path";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { runCommand } from "../src/agent/commands.ts";
+import { parsePlot, type PlotDocument } from "../src/document/model.ts";
+import { patchingRowsOf } from "../src/document/patching.ts";
+import { issueWarnings } from "../src/agent/issue-warnings.ts";
+import { buildRiserModel } from "../src/document/riser/riser-model.ts";
+
+let root = "";
+const JOB = "Reno";
+const PLAN = path.resolve("scripts/demo/demo-floor-plan.pdf");
+
+async function ok(...argv: string[]): Promise<any> {
+  const reply = await runCommand(root, argv);
+  if (!reply.ok) throw new Error(`${argv.join(" ")}: ${reply.error}`);
+  return reply.result;
+}
+async function refused(...argv: string[]): Promise<string> {
+  const reply = await runCommand(root, argv);
+  if (reply.ok) throw new Error(`${argv.join(" ")} should refuse`);
+  return reply.error;
+}
+const docOf = (): PlotDocument => parsePlot(readFileSync(path.join(root, JOB, `${JOB}.plt`), "utf8"));
+type Rows = { rows: { cells: Record<string, string> }[] };
+const cells = async (table: string) => {
+  const shown = (await ok("schedule", "show", JOB, table)) as Rows & { groups?: Rows[] };
+  return (shown.groups ?? [shown]).flatMap((g) => g.rows.map((r) => r.cells));
+};
+const byName = (name: string) => docOf().devices.find((d) => d.name === name)!;
+
+beforeAll(async () => {
+  root = mkdtempSync(path.join(tmpdir(), "plot-status-"));
+  await ok("job", "new", JOB, "--name", JOB);
+  await ok("sheet", "plan", JOB, "B01", "--file", PLAN);
+  await ok("closet", "add", JOB, "--floor", "1", "--room", "Storage");
+  await ok("device", "add", JOB, "--block", "C", "--sheet", "B01", "--at", "10,8", "--at", "12,8", "--at", "14,8", "--at", "16,8");
+  await ok("closet", "land-all", JOB);
+}, 120000);
+
+afterAll(() => rmSync(root, { recursive: true, force: true }));
+
+describe("device status", { timeout: 120000 }, () => {
+  it("reads an old job as all New", () => {
+    expect(docOf().devices.every((d) => d.status === undefined)).toBe(true);
+  });
+
+  it("marks many at once from the command line, one undo step", async () => {
+    await ok("device", "status", JOB, "C-1-01", "C-1-02", "existing");
+    expect([byName("C-1-01").status, byName("C-1-02").status]).toEqual(["existing", "existing"]);
+    await ok("undo", JOB);
+    expect(byName("C-1-01").status).toBeUndefined();
+    await ok("redo", JOB);
+    expect(byName("C-1-02").status).toBe("existing");
+  });
+
+  it("refuses words it does not know, and --to without relocate", async () => {
+    expect(await refused("device", "status", JOB, "C-1-01", "gone")).toMatch(/new, existing, relocate or remove/);
+    expect(await refused("device", "status", JOB, "C-1-03", "remove", "--to", "1,1")).toMatch(/relocate/);
+  });
+
+  it("keeps the old spot of a relocated Device and moves it to the new one", async () => {
+    await ok("device", "status", JOB, "C-1-03", "relocate", "--to", "14,12");
+    const d = byName("C-1-03");
+    expect(d.movedFrom).toEqual({ xIn: 14, yIn: 8 });
+    expect(d.placement.kind === "placed" && [d.placement.xIn, d.placement.yIn]).toEqual([14, 12]);
+  });
+
+  it("leaves existing and demolished Devices off cable, BOM, patching and the riser", async () => {
+    await ok("device", "status", JOB, "C-1-04", "remove");
+    const cable = await cells("cable");
+    expect(cable.map((r) => r.From)).toEqual(["C-1-03"]);
+    const bom = await cells("bom");
+    expect(bom.find((r) => r.Qty && /camera/i.test(r.Description ?? ""))?.Qty ?? bom.find((r) => r.Item !== "Total" && r.Qty === "1")?.Qty).toBe("1");
+    const doc = docOf();
+    expect(patchingRowsOf(doc).map((r) => r.tag)).toEqual(["C-1-03"]);
+    const riser = buildRiserModel(doc as never);
+    expect(riser.groups.flatMap((g) => g.deviceIds)).toEqual([byName("C-1-03").id]);
+  });
+
+  it("marks existing on the Camera Schedule and lists removals on the Demolition List", async () => {
+    const cams = await cells("camera");
+    expect(cams.map((r) => r["Device Name"])).toEqual(["C-1-01 (Existing)", "C-1-02 (Existing)", "C-1-03"]);
+    const demo = await cells("demo");
+    expect(demo.map((r) => r["Device Name"])).toEqual(["C-1-04"]);
+  });
+
+  it("does not ask to land an existing Device's cable", async () => {
+    const issues = issueWarnings(docOf()).join("\n");
+    expect(issues).not.toMatch(/C-1-01's|C-1-04's/);
+  });
+});
