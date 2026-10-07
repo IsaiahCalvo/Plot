@@ -1,5 +1,5 @@
 import { readFileSync } from "node:fs";
-import { describe, expect, it } from "vitest";
+import { beforeAll, describe, expect, it } from "vitest";
 import type { PlotDocument } from "../src/document/model.ts";
 import type { Sheet } from "../src/document/sheet.ts";
 import { sampleSchool } from "../scripts/demo/make-site-jobs.ts";
@@ -17,6 +17,12 @@ import { typicalSheetOf } from "../src/document/detail-sheets.ts";
 
 let school: PlotDocument | null = null;
 const sample = (): PlotDocument => (school ??= sampleSchool(readFileSync("scripts/demo/demo-floor-plan.pdf"), readFileSync("scripts/demo/demo-aerial.png")));
+
+// The Sample School takes seconds to build on a busy machine: build it once,
+// up front, on the sample budget bughunt-11 uses, so no single test pays for it.
+beforeAll(() => {
+  sample();
+}, 60_000);
 const sheets = (doc: PlotDocument): Sheet[] => doc.sections.flatMap((section) => section.sheets);
 const sheet = (doc: PlotDocument, id: string): Sheet => sheets(doc).find((one) => one.id === id)!;
 const named = (doc: PlotDocument, name: string) => doc.devices.find((device) => device.name === name)!;
