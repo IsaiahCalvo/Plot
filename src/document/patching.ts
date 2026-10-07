@@ -195,7 +195,11 @@ export type PatchingRowView = {
   readonly deviceId: string;
   readonly tag: string;
   readonly description: string;
-  /** What the printed Schedule shows: the room, or the Sheet when no room is set. */
+  /**
+   * What the printed Schedule shows: the room, "Unplaced" for a Device on no plan, else blank.
+   * A Sheet number here read like a room ("B01" between "Office 103" and "Lobby"); the Excel
+   * file has its own Sheet column (bughunt 13 ruling).
+   */
   readonly location: string;
   /** The room name he typed or Plot read off the plan. */
   readonly room: string;
@@ -352,7 +356,7 @@ function rowViewOf(device: Device, closet: string): PatchingRowView {
     deviceId: device.id,
     tag: device.name,
     description: device.description,
-    location: deviceField(device, "location") || locationOfDevice(device),
+    location: deviceField(device, "location") || (device.placement.kind === "unplaced" ? "Unplaced" : ""),
     room: deviceField(device, "location"),
     sheet: locationOfDevice(device),
     switch: device.patch.switch,

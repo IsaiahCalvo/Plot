@@ -69,7 +69,7 @@ describe("the rebuild's reading rules read the issued set back", () => {
     expect(want.length).toBeGreaterThan(0);
     const got = new Map(facts.patching.map((row: Row) => [row.Tag, row]));
     for (const row of want) {
-      expect(got.get(row.Tag), row.Tag).toMatchObject({ Switch: row.Switch, "Switch port": row["Switch port"], closet: row.Closet.split(" (")[0] });
+      expect(got.get(row.Tag), row.Tag).toMatchObject({ Switch: row.Switch, "Switch port": row["Switch port"], closet: (row.Closet ?? "").split(" (")[0] });
     }
   });
 

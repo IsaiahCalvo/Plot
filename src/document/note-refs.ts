@@ -32,8 +32,13 @@ export type NoteRefHost = {
   readonly closets?: readonly { readonly id: string; readonly name: string }[];
 };
 
-/** Pages a set may simply not have yet; their plain words ("the riser") stand in without a warning. */
-const NAMED_PAGES = new Set(["riser", "legend", "cover", "list", "drawing list"]);
+/**
+ * The one page a set may simply not have yet: a job with one closet has no
+ * riser, so "See the riser" stands in without a warning. Every job starts
+ * with its cover, Legend and Drawing List, so a note that points at one he
+ * deleted warns (bughunt 13).
+ */
+const NAMED_PAGES = new Set(["riser"]);
 
 const TOKEN = /\{(sheets?):([^{}\n]{1,80})\}/g;
 
@@ -150,5 +155,10 @@ export function noteRefProblems(host: NoteRefHost): NoteRefProblem[] {
 /** What a problem says, by writing-rules.md. */
 export function noteRefProblemWords(problem: NoteRefProblem): string {
   if (problem.draft) return `Note ${problem.number} on ${drawingNumber(problem.sheetId)} points at ${problem.draft}, a draft that is not in the set. It prints plain words instead.`;
+  const named = /^\{sheet:(legend|cover|list|drawing list)\}$/i.exec(problem.token);
+  if (named) {
+    const words = plainWords(named[1]!);
+    return `Note ${problem.number} on ${drawingNumber(problem.sheetId)} points at ${words}, and the set has none. It prints "${words}" instead.`;
+  }
   return `Note ${problem.number} on ${drawingNumber(problem.sheetId)} points at ${problem.token}, and the set has no such Sheet. It prints plain words instead.`;
 }
