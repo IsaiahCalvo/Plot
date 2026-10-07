@@ -210,7 +210,8 @@ function statusRows(d: EditDesk, ids: readonly string[]): Row[] {
     kind: "item" as const,
     id: `status:${status}`,
     label: STATUS_WORDS[status],
-    ...(now.size === 1 && now.has(status) ? { icon: "check" as const } : {}),
+    // A tick on the one status they share; a dash on each status some of a mixed pick have (UI audit 17).
+    ...(now.has(status) ? { icon: now.size === 1 ? ("check" as const) : ("minus" as const) } : {}),
     run: () => run({ type: "setDeviceStatus", deviceIds: ids, status }, status === "relocate" ? `${who} marked to relocate. Drag ${picked.length === 1 ? "it" : "them"} to the new spot; the old spot stays dashed.` : `${who} marked ${STATUS_WORDS[status]}`),
   }));
 }

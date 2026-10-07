@@ -226,7 +226,7 @@ function typedFire(door: AccessDoor): string {
 }
 
 /** A door where he typed Unlock on FA "Yes" and its Typical's lock is fail secure (UI audit 13, Left 3). */
-export type FireTypedClash = { readonly door: string; readonly typical: string };
+export type FireTypedClash = { readonly door: string; readonly typical: string; readonly deviceId: string };
 
 /**
  * Doors whose typed "Unlock on FA: Yes" its Typical's lock cannot keep: a fail-secure lock stays
@@ -238,7 +238,7 @@ export function fireTypedClashes(host: SetScheduleHost): FireTypedClash[] {
     const parts = lockParts(host, door);
     if (parts.length === 0 || lockFail(parts, doorCables(host, door), typicalFireWords(host, door)) !== "Fail Secure") return [];
     const typical = firstOf(door, (device) => typicalOf(host, device));
-    return [{ door: door.door || door.lead.name, typical: typical ? typicalCode(typical) : "" }];
+    return [{ door: door.door || door.lead.name, typical: typical ? typicalCode(typical) : "", deviceId: door.lead.id }];
   });
 }
 
