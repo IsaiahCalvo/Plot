@@ -1,0 +1,86 @@
+import { readFileSync } from "node:fs";
+import { beforeAll, describe, expect, it } from "vitest";
+import type { PlotDocument } from "../src/document/model.ts";
+import { sampleSchool } from "../scripts/demo/make-site-jobs.ts";
+import { cableRunsOf } from "../src/document/set-schedules/cable.ts";
+import { backboneFeet, closetPointOn, estimateFeet, namesCloset, FLOOR_TO_FLOOR_FT } from "../src/document/set-schedules/route-estimate.ts";
+import { buildRiserModel } from "../src/document/riser/riser-model.ts";
+import { onwardText } from "../src/document/riser/riser-draw-backbones.ts";
+import { closetsOf } from "../src/document/links/types.ts";
+import { allSheets } from "../src/document/sheet.ts";
+import { layoutSchedule, schedulePageItems } from "../src/document/set-schedules/layout.ts";
+import { setScheduleOf } from "../src/document/set-schedules/index.ts";
+import { sheetIn } from "../src/document/paper-tokens.ts";
+
+/** UI audit 16: round 15's Left list (docs/ui/audit-ui/ROUND-16.md). */
+
+let school: PlotDocument | null = null;
+const sample = (): PlotDocument => (school ??= sampleSchool(readFileSync("scripts/demo/demo-floor-plan.pdf"), readFileSync("scripts/demo/demo-aerial.png")));
+
+beforeAll(() => {
+  sample();
+}, 180000);
+
+describe("UI audit 16", { timeout: 60000 }, () => {
+  it("gives every placed cable on the sample a length, and marks the estimates", () => {
+    const runs = cableRunsOf(sample() as never);
+    expect(runs.length).toBeGreaterThan(50);
+    for (const run of runs) {
+      expect(run.length, run.tag).toMatch(/^\d+ ft$/);
+      expect(run.pathway, run.tag).toMatch(/^(Home run to |Estimate: )/);
+    }
+    const drawn = runs.filter((run) => run.pathway.startsWith("Home run"));
+    const estimated = runs.filter((run) => run.pathway.startsWith("Estimate: "));
+    expect(drawn.length).toBeGreaterThan(0);
+    expect(estimated.length).toBeGreaterThan(drawn.length);
+    // An estimate claims no foot: it reads in 5 ft steps.
+    for (const run of estimated) expect(run.feet! % 5, run.tag).toBe(0);
+    expect([estimateFeet(55), estimateFeet(55.05), estimateFeet(55.2), estimateFeet(0)]).toEqual([65, 65, 70, 10]);
+  });
+
+  it("measures CR-1-06's cables on over the backbone to the MDF, where its panel is", () => {
+    const doc = sample();
+    const runs = cableRunsOf(doc as never).filter((run) => run.device === "CR-1-06");
+    expect(runs.length).toBe(4);
+    const [idf, mdf] = ["IDF 1", "MDF"].map((name) => closetsOf(doc).find((closet) => closet.name === name)!);
+    const leg = backboneFeet(doc as never, idf!, mdf!)!;
+    expect(leg).toBeGreaterThan(50);
+    for (const run of runs) {
+      expect(run.closet).toBe("MDF (120)");
+      expect(run.pathway).toBe("Home run to IDF 1, backbone to MDF");
+      // Round 15 printed 26 ft, the home run alone; the backbone leg adds on.
+      expect(run.feet!).toBeGreaterThanOrEqual(26 + Math.floor(leg));
+    }
+  });
+
+  it("finds a closet on a plan by its home run's end, and stacks floors 14 ft apart", () => {
+    const doc = sample();
+    const mdf = closetsOf(doc).find((closet) => closet.name === "MDF")!;
+    const plan = allSheets(doc).find((sheet) => sheet.pathways?.some((p) => p.id === "path-office"))!;
+    const end = plan.pathways!.find((p) => p.id === "path-office")!.points.at(-1)!;
+    expect(closetPointOn(doc as never, mdf, plan)).toEqual(end);
+    expect(namesCloset("IDF-1", { name: "IDF 1", room: "110" })).toBe(true);
+    expect(namesCloset("MDF (120)", { name: "MDF", room: "120" })).toBe(true);
+    expect(namesCloset("IDF 2", { name: "IDF 1", room: "110" })).toBe(false);
+    const up = { ...mdf, id: "up", name: "IDF 3", buildingFloor: 3 };
+    expect(backboneFeet({ ...doc, closets: [...closetsOf(doc), up] } as never, mdf, up)).toBe(2 * FLOOR_TO_FLOOR_FT);
+  });
+
+  it("carries a door's cables on over the riser's backbone to its panel's closet", () => {
+    const model = buildRiserModel(sample() as never);
+    const idf = model.closets.find((info) => info.closet.name === "IDF 1")!;
+    expect(idf.onward?.map((item) => item.closet.name)).toEqual(["MDF"]);
+    expect(onwardText(idf.onward, sample())).toBe("(1) L on to MDF (120)");
+    expect(model.closets.find((info) => info.closet.name === "MDF")!.onward).toBeUndefined();
+  });
+
+  it("starts a left-set word past the rule's inside edge, not on it", () => {
+    const layout = layoutSchedule(setScheduleOf(sample(), "camera"), { w: 33, h: 21 });
+    const items = schedulePageItems(layout, 0);
+    const word = items.find((item) => item.kind === "text" && item.text === "Mini-Dome Camera")!;
+    const rules = items.filter((item) => item.kind === "rule" && item.x1 === item.x2 && item.x1 <= (word as { x: number }).x);
+    const rule = Math.max(...rules.map((item) => (item as { x1: number }).x1));
+    // 1.9 pt of padding plus half the 0.75 pt rule, at least, on 11x17.
+    expect((word as { x: number }).x - rule).toBeCloseTo(sheetIn(1.9) + sheetIn(0.75) / 2, 6);
+  });
+});

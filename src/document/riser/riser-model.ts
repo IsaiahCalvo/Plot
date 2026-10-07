@@ -11,6 +11,8 @@ import { findBlock, findCategory, findSeries, type Device } from "../device.ts";
 import { deviceCoverage } from "../range-resolve.ts";
 import { findTypical } from "../typicals.ts";
 import { isGatewaySpec } from "../panel-layout/wireless.ts";
+import { panelFor, type SetScheduleHost } from "../set-schedules/table.ts";
+import { panelClosetOf } from "../set-schedules/where.ts";
 import { addCables, cableCountText, groupWord, missingCableText, specItems, tagRange } from "./riser-words.ts";
 
 /**
@@ -63,7 +65,14 @@ export type RiserClosetInfo = {
   readonly direct?: readonly DirectRun[];
   /** His hand layouts tied to this closet (hand-gear-feed.ts): each rack with its gear, and each other box, as lines of words. */
   readonly hand?: readonly (readonly string[])[];
+  /**
+   * Field cables that come into this closet and go on over the backbone to the closet they land in:
+   * a door homed to IDF 1 whose panel hangs in the MDF (UI audit 16, Left 2).
+   */
+  readonly onward?: readonly Onward[];
 };
+
+export type Onward = { readonly closet: Closet; readonly cables: readonly CableItem[]; readonly deviceIds: readonly string[] };
 
 /** `heads`: the head-end Devices named in the box (LENS-1-01, AMP-1-01). */
 export type DirectRun = { readonly code: string; readonly lines: readonly string[]; readonly here: boolean; readonly heads?: readonly string[] };
@@ -150,6 +159,7 @@ export function buildRiserModel(host: RiserHost): RiserModel {
   const hidden = new Set(plan.hiddenSystems);
   const buckets = new Map<string, { building: string; floor: number; system: RiserSystem; closetId: string; devices: Device[]; overrides: number }>();
   const headEnd = new Map<string, HeadEnd[]>();
+  const onward = new Map<string, Map<string, { cables: CableItem[]; deviceIds: string[] }>>();
   const floorsOf = new Map<string, Set<number>>();
   const addFloor = (building: string, floor: number): void => {
     const key = [...floorsOf.keys()].find((name) => sameBuilding(name, building)) ?? building;
@@ -179,6 +189,14 @@ export function buildRiserModel(host: RiserHost): RiserModel {
     const bucket = buckets.get(key) ?? { building, floor: device.buildingFloor, system, closetId: home.closet.id, devices: [], overrides: 0 };
     bucket.devices.push(device);
     if (home.reason === "override") bucket.overrides += 1;
+    // A door's cables land on its panel: when the panel hangs in another closet, they go on over the backbone.
+    const landing = system === "access" ? landingCloset(host, device) : null;
+    if (landing && landing.id !== home.closet.id) {
+      const from = onward.get(home.closet.id) ?? new Map<string, { cables: CableItem[]; deviceIds: string[] }>();
+      const entry = from.get(landing.id) ?? { cables: [], deviceIds: [] };
+      from.set(landing.id, { cables: addCables(entry.cables, specItems(device.cable)), deviceIds: [...entry.deviceIds, device.id] });
+      onward.set(home.closet.id, from);
+    }
     buckets.set(key, bucket);
   }
   const groups: RiserGroup[] = [...buckets.entries()].map(([key, bucket]) => {
@@ -226,8 +244,15 @@ export function buildRiserModel(host: RiserHost): RiserModel {
     const hand = handRiserGear(host as Parameters<typeof handRiserGear>[0], closet.id);
     const shown = heads.filter((head) => !drawn.has(head.id));
     const handHeads = hand.panels.filter((panel) => !shown.some((head) => head.name.toLowerCase() === panel.name.toLowerCase())).map((panel): HeadEnd => ({ id: panel.id, name: panel.name, codes: "" }));
-    return { closet: rack?.closet ?? closet, main: closet.id === plan.mainId, headEnd: [...shown, ...handHeads], bundles: { left, right: sum("right") }, ...(direct.length ? { direct } : {}), ...(hand.stack.length ? { hand: hand.stack } : {}) };
+    return { closet: rack?.closet ?? closet, main: closet.id === plan.mainId, headEnd: [...shown, ...handHeads], bundles: { left, right: sum("right") }, ...(direct.length ? { direct } : {}), ...(hand.stack.length ? { hand: hand.stack } : {}), ...onwardOf(closet.id) };
   });
+  function onwardOf(closetId: string): { onward?: Onward[] } {
+    const list = [...(onward.get(closetId) ?? new Map()).entries()].flatMap(([id, entry]): Onward[] => {
+      const closet = plan.closets.find((item) => item.id === id);
+      return closet ? [{ closet, cables: entry.cables, deviceIds: entry.deviceIds }] : [];
+    });
+    return list.length ? { onward: list } : {};
+  }
   const buildings = [...floorsOf.entries()]
     .map(([name, floors]): RiserBuilding => {
       const low = Math.min(...floors);
@@ -240,6 +265,14 @@ export function buildRiserModel(host: RiserHost): RiserModel {
     return plan.closets.some((closet) => closet.id === plan.mainId && sameBuilding(closet.building, name));
   }
   return { buildings, closets, groups, backbones: plan.backbones, hidden: [...hidden] };
+}
+
+/** The closet a door Device's cables land in: its panel's, when the panel's equipment record names one. */
+function landingCloset(host: RiserHost, device: Device): Closet | null {
+  const schedules = host as unknown as SetScheduleHost;
+  const panel = panelFor(schedules, device);
+  const found = panel ? panelClosetOf(schedules, panel) : null;
+  return found ? closetPlanOf(host).closets.find((closet) => closet.id === found.id) ?? null : null;
 }
 
 /** The job's LENS head end and the Closet it is homed to, if any. */

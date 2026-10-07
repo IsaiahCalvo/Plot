@@ -1,6 +1,7 @@
 import { findCableType } from "../cable-types.ts";
 import { closetLabel, sameBuilding, type Backbone } from "../closets.ts";
 import type { BuildingPage, DrawInput, Placed, PlacedBox } from "./riser-draw.ts";
+import type { RiserClosetInfo } from "./riser-model.ts";
 import { bottomEdgeU, pageOfFloor, TOP_EDGE_U } from "./riser-draw-links.ts";
 import { U } from "./riser-geom.ts";
 import { line, text, type RiserItem, type RiserTrace } from "./riser-items.ts";
@@ -15,6 +16,11 @@ import { addCables, cableCountText, floorName } from "./riser-words.ts";
  * MDF. Between columns the lanes meet at the foot of the lower band, under
  * every box. A lane that goes on to another Sheet says where, once per edge.
  */
+
+/** "(1) L on to MDF": door cables that pass through a closet to their panel's closet (UI audit 16). */
+export function onwardText(onward: RiserClosetInfo["onward"], input: Pick<DrawInput, "cableTypes">): string {
+  return (onward ?? []).map((item) => `${cableCountText(item.cables, input.cableTypes)} on to ${closetLabel(item.closet)}`).join("; ");
+}
 
 export function backboneText(backbone: Backbone, input: Pick<DrawInput, "cableTypes">): string {
   return backbone.cables.length > 0 ? cableCountText(backbone.cables, input.cableTypes) : "Cable not set";
@@ -110,15 +116,25 @@ export function drawBackbones(input: DrawInput, page: BuildingPage, placed: Plac
     const to = far.get(closetId);
     // A copper uplink lands on the owner's existing switch: the owner's IT gives the port (Isaiah, 2026-10-02).
     const copper = cables.length > 0 && cables.every((item) => /^A\d$/i.test(findCableType(input.cableTypes, item.cableTypeId)?.code ?? ""));
-    const words = `${cables.length > 0 ? cableCountText(cables, input.cableTypes) : "Cable not set"}${to && alone ? ` to ${[...new Set(to)].join(", ")}` : ""}${copper ? ", port by owner IT" : ""}`;
+    const onward = onwardText(model.closets.find((info) => info.closet.id === closetId)?.onward, input);
+    const words = `${cables.length > 0 ? cableCountText(cables, input.cableTypes) : "Cable not set"}${to && alone ? ` to ${[...new Set(to)].join(", ")}` : ""}${copper ? ", port by owner IT" : ""}${onward ? `; ${onward}` : ""}`;
     const tx = box.x + box.w + LANE_GAP / 2;
     // One tick per run, at its far end from the main closet (the IDF), as Schneider ticks each run once.
     const sends = stub.backbones.some((backbone) => backbone.fromClosetId === closetId);
     // Its count beside the lane, just over the stub, as every other tick has its words.
-    if (sends) out.push(text(u.x(lane.x + 4), u.x(y - 2.5), cables.length > 0 ? cableCountText(cables, input.cableTypes) : "Cable not set", { size: u.pt(U.textPt), trace, bold: cables.length === 0 }));
+    // Door cables going on to their panel ride the same backbone: the tick counts them too, "(1) A1, (1) L".
+    const riding = (model.closets.find((info) => info.closet.id === closetId)?.onward ?? []).reduce((sum, item) => addCables(sum, item.cables), cables);
+    if (sends) out.push(text(u.x(lane.x + 4), u.x(y - 2.5), riding.length > 0 ? cableCountText(riding, input.cableTypes) : "Cable not set", { size: u.pt(U.textPt), trace, bold: riding.length === 0 }));
     if (sends) out.push({ kind: "tick", cx: u.x(tx), cy: u.x(y), rx: u.x(U.tickRx), ry: u.x(U.tickRy), widthPt: u.pt(U.lineW), trace });
     // The words take a second line under the closet's name, so the two never meet.
     out.push(text(u.x(box.x + 6), u.x(box.y + box.h + U.closetLabel + U.linePitch), `Backbone: ${words}`, { size: u.pt(U.textPt), trace, bold: cables.length === 0 }));
+  }
+  // A closet with no backbone drawn still says where its door cables go on to.
+  for (const info of model.closets) {
+    const box = placed.boxes.get(info.closet.id);
+    const onward = onwardText(info.onward, input);
+    if (!box || !onward || stubs.has(info.closet.id)) continue;
+    out.push(text(u.x(box.x + 6), u.x(box.y + box.h + U.closetLabel + U.linePitch), onward, { size: u.pt(U.textPt), trace: { kind: "closet", id: info.closet.id } as RiserTrace }));
   }
   for (const [pa, pb, backbone, foot] of joined) {
     const trace: RiserTrace = { kind: "backbone", id: backbone.id };
