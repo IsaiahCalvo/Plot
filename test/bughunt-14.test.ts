@@ -6,7 +6,8 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { runCommand } from "../src/agent/commands.ts";
 import { parsePlot, type PlotDocument } from "../src/document/model.ts";
 import { riserItemsForSheet } from "../src/document/riser/riser-sheets.ts";
-import { wallFieldSet, type WallFieldHost } from "../src/document/wall-fields/columns.ts";
+import { wallFieldSet } from "../src/document/wall-fields/columns.ts";
+import type { WallFieldHost } from "../src/document/wall-fields/closets.ts";
 import { riserSheets } from "./riser-helpers.ts";
 
 let root = "";
