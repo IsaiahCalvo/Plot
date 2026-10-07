@@ -20,7 +20,7 @@ const NETWAY_PORTS = 4;
 export const NETWAY: Equipment = {
   id: "NETWAY", kind: "networkSwitch", label: "NetWay", maker: "Altronix",
   description: "Outdoor PoE Switch and Enclosure, 4 PoE ports (802.3bt), SFP uplink, own power supply, with PMK2 Pole Mount Kit",
-  partNumber: "NetWaySP4BTWPX", size: { h: 0, w: 0, d: 0 }, power: "120 VAC, by the electrician",
+  partNumber: "NetWaySP4BTWPX", size: { h: 0, w: 0, d: 0 }, power: "Not published",
 };
 
 export const DITEK_SURGE: Equipment = {
@@ -36,7 +36,7 @@ const HARDENED_SWITCH: Equipment = {
 };
 
 const SWITCH_SUPPLY: Equipment = {
-  id: "PS48", kind: "dcSupply", label: "Power Supply", maker: "", description: "Power Supply for the PoE Switch (typed part: size it to the switch)", partNumber: "", size: { h: 0, w: 0, d: 0 }, power: "120 VAC, by the electrician",
+  id: "PS48", kind: "dcSupply", label: "Power Supply", maker: "", description: "Power Supply for the PoE Switch (typed part: size it to the switch)", partNumber: "", size: { h: 0, w: 0, d: 0 }, power: "Not published",
 };
 
 const COPPER = /^A\d+$/i;

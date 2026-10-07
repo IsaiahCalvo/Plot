@@ -51,7 +51,8 @@ export function withStatusRows(host: SetScheduleHost, table: SetTable): SetTable
   const byId = new Map(host.devices.map((device) => [device.id, device]));
   const of = (ids: readonly string[]) => ids.map((id) => byId.get(id)).filter((d): d is Device => !!d);
   if (!host.devices.some((device) => !isWork(device))) return table;
-  const at = Math.max(0, table.columns.findIndex((column) => column.key === "tag"));
+  // The name the row is known by: a Device's tag, or a door's Point Name on the Access schedule. A zone row is no one Device.
+  const at = ["tag", "point"].map((want) => table.columns.findIndex((column) => column.key === want)).find((index) => index >= 0) ?? -1;
   const key = table.columns[at]?.key ?? "";
   const groups = table.groups.map((group) => ({
     ...group,
@@ -63,7 +64,7 @@ export function withStatusRows(host: SetScheduleHost, table: SetTable): SetTable
       .map((row) => {
         const devices = of(row.deviceIds);
         const lead = devices[0];
-        if (!lead || isWork(lead)) return row;
+        if (!lead || isWork(lead) || at < 0) return row;
         const word = isExisting(lead) ? "(Existing)" : `(${STATUS_WORDS[lead.status ?? "new"]})`;
         const cells = row.cells.map((cell, index) => (index === at ? `${cell} ${word}`.trim() : cell));
         return { ...row, cells, locked: [...(row.locked ?? []), key] };

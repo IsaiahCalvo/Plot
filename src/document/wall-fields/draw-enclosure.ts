@@ -38,9 +38,10 @@ function surgeRow(out: Prim[], items: readonly GearItem[], keyOf: KeyOf, x0: num
     if (n === 0) key(out, g, keyOf, x - pt(5), top - pt(4));
     // The cable down out of the box to its camera.
     const cx = x + SP_W / 2;
-    out.push({ t: "line", x1: cx, y1: top + SP_H, x2: cx, y2: top + SP_H + 0.75, w: WEIGHT.cable, tag: "cameraCable" });
+    out.push({ t: "line", x1: cx, y1: top + SP_H, x2: cx, y2: top + SP_H + 1.5, w: WEIGHT.cable, tag: "cameraCable" });
     const land = g.lands[0];
-    if (land) out.push(words(cx + pt(3), top + SP_H + 0.72, `To ${land.tag} (${land.code})`, TEXT.body, { rot: -90 }));
+    // Read bottom to top beside its cable, wholly below the box.
+    if (land) out.push(words(cx - pt(2.5), top + SP_H + 1.5, `To ${land.tag} (${land.code})`, TEXT.body, { rot: -90 }));
   });
 }
 
@@ -76,6 +77,7 @@ function box(out: Prim[], x: number, y: number, title: string, sub: string, sw: 
   out.push(words(x + w - 0.15, barY - pt(3), "Ground bar", TEXT.body, { anchor: "end" }));
   // 120 VAC in at the bottom left; the uplink in at the top right.
   out.push({ t: "line", x1: x + 0.12, y1: y + BOX_H, x2: x + 0.12, y2: y + BOX_H + 0.35, w: WEIGHT.box, dash: [4, 2], tag: "power" });
+  out.push(words(x + 0.12 - pt(2.5), y + BOX_H + 1.5, "120 VAC by the electrician", TEXT.body, { rot: -90 }));
   out.push({ t: "line", x1: x + w - 0.25, y1: y - 0.45, x2: x + w - 0.25, y2: y, w: WEIGHT.cable, tag: "uplink" });
   out.push(words(x + w - 0.3, y - 0.3, "Uplink into the SFP", TEXT.body, { anchor: "end" }));
 }
@@ -90,7 +92,7 @@ export function enclosurePrims(gear: ClosetGear, keyOf: KeyOf): Prim[] {
   let x = pole ? 0.9 : 0.3;
   if (pole) {
     // The pole, by others, with the boxes strapped to it.
-    const h = BOX_H * switches.length + 0.6 * (switches.length - 1) + 1.4;
+    const h = BOX_H * switches.length + 0.6 * (switches.length - 1) + 2.0;
     out.push({ t: "line", x1: 0.3, y1: -0.6, x2: 0.3, y2: h, w: WEIGHT.frame, tag: "pole" }, { t: "line", x1: 0.6, y1: -0.6, x2: 0.6, y2: h, w: WEIGHT.frame, tag: "pole" });
     out.push(words(0.45, h + pt(10), "Pole (by others)", TEXT.body, { anchor: "middle" }));
   }
@@ -103,11 +105,11 @@ export function enclosurePrims(gear: ClosetGear, keyOf: KeyOf): Prim[] {
       at += used.length;
       out.push({ t: "line", x1: 0.6, y1: y + 0.4, x2: x, y2: y + 0.4, w: WEIGHT.box, tag: "strap" }, { t: "line", x1: 0.6, y1: y + BOX_H - 0.4, x2: x, y2: y + BOX_H - 0.4, w: WEIGHT.box, tag: "strap" });
       box(out, x, y, sw.tag, "Altronix NetWaySP4BTWPX on a PMK2 pole kit", sw, [], used, keyOf, null);
-      y += BOX_H + 1.6;
+      y += BOX_H + 2.2;
     });
   } else {
     box(out, x, y, frame?.tag ?? "Enclosure", "NEMA 4X, on the outside wall", switches[0] ?? null, supplies, surges, keyOf, frame);
-    y += BOX_H + 1.6;
+    y += BOX_H + 2.2;
   }
   out.push(words(x, y - 0.25, "120 VAC by the electrician. Not to scale.", TEXT.body, { italic: true }));
   return out;
