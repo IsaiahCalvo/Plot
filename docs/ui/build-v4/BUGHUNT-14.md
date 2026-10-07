@@ -92,4 +92,7 @@ Overlaps: UI audit 15 (merged 5eab769) also changed the Camera Schedule's mount 
 ## Tests
 
 - `npx tsc --noEmit`: clean.
-- Full results below, filled in at hand-back.
+- `npx vitest run --maxWorkers=1 --exclude "**/*walk*"`: 338 files, 3680 passed, 3 skipped, 0 failed (three older tests updated to UI audit 15's new words: Acoustical tile mounts, the Block in a blank Patching Description, "26 of 41 Devices").
+- `npm run test:walk` (throwaway jobs root): 97 steps, 0 failures.
+- `npm run site:build`: built (36 files, 13.54 MB).
+- `npm run test:rebuild`: 23 of 23 pages match.
