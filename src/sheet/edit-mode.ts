@@ -1,11 +1,11 @@
 import type { DeskFocus } from "./title-block.ts";
 import { PX_PER_IN } from "./camera.ts";
 import { VIEWPORT_RADIUS_IN } from "../document/viewport-frame.ts";
-import { STRIP_HEIGHT_IN, STRIP_INSET_Y_IN, STRIP_RIGHT_IN } from "./title-block-layout.ts";
 import { leaveTitleBlockMode } from "./title-block-fields.ts";
 import { isMovingPlan, movePlanBarHtml } from "./move-plan.ts";
 import { keyText } from "../shell/keymap.ts";
 import { stripSlot } from "../shell/mode-paint.ts";
+import { titleBlockExpandToolHtml, titleBlockLine } from "./title-block-expand.ts";
 
 /**
  * Rayon's edit mode, measured in docs/research/rayon-live-study.md: while he
@@ -20,13 +20,11 @@ import { stripSlot } from "../shell/mode-paint.ts";
  *
  * Plot has three such modes, Title block, Viewport and Move plan (Viewport
  * mode with the plan in hand). Each gets the strip with its own name. Viewport
- * turns its own border blue. Title block dims the paper round the strip and
- * draws a blue border round it, because the strip is a thin band at the edge of
- * the Sheet and is otherwise easy to lose.
- *
- * Nothing here is inside the title strip. The strip's text is the same element
- * in both states and must not move or re-rasterize (test/title-block-pixels),
- * so the dim and its border are a sibling on the paper, and the strip is chrome.
+ * turns its own border blue. Title block turns the title block's own outside
+ * edge blue (title-block-expand.css): Isaiah, 2026-10-07, asked why a separate
+ * blue box stood off the title block, and to turn its border blue instead. Its
+ * strip also carries Expand, which lifts a big, level copy of the title block
+ * over a dimmed Sheet to type in (title-block-expand.ts).
  */
 
 const WORD: Readonly<Record<Exclude<DeskFocus, "sheet">, string>> = {
@@ -39,7 +37,8 @@ const LINE: Readonly<Record<Exclude<DeskFocus, "sheet">, string>> = {
   // Critique 4, finding 2: what shows after Done is what prints. Zoom and
   // scroll in here are a look-around that Done, Esc or a click outside undoes.
   viewport: "Zoom here only looks. Done shows what prints.",
-  titleBlock: "Type in the title block. Done goes back to the Sheet.",
+  // Read from title-block-expand.ts, which changes it while the big copy is up.
+  titleBlock: titleBlockLine(),
 };
 
 export interface ModeStrip {
@@ -80,6 +79,9 @@ export function editBarHtml(focus: DeskFocus | undefined): string {
   if (focus === "viewport" && isMovingPlan()) {
     return movePlanBarHtml();
   }
+  if (focus === "titleBlock") {
+    return modeStripHtml({ focus, word: WORD[focus], line: titleBlockLine(), tools: titleBlockExpandToolHtml() });
+  }
   return modeStripHtml({ focus, word: WORD[focus], line: LINE[focus] });
 }
 
@@ -104,29 +106,6 @@ export function viewportEdgeHtml(view: { x: number; y: number; w: number; h: num
   // An SVG stroke, not a CSS border: a border's width snaps to whole pixels
   // before the zoom scales it, which opened a hairline gap at 800%.
   return `<svg class="viewport-edge${live}" data-viewport-edge aria-hidden="true" style="left:${view.x * k}px;top:${view.y * k}px" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}"><rect x="0" y="0" width="${w}" height="${h}" rx="${VIEWPORT_RADIUS_IN * k}" /></svg>`;
-}
-
-/** How far the border and the clear hole stand off the strip, paper inches. */
-const HOLE_PAD_IN = 0.12;
-
-/**
- * Title block only: a white wash over the whole paper with a hole where the
- * strip is, and a blue border round the hole. Paper px, like the rest
- * of the paper. It takes no presses, so a click on the paper still leaves.
- */
-export function titleBlockDimHtml(paperWIn: number, paperHIn: number): string {
-  const k = PX_PER_IN;
-  const w = paperWIn * k;
-  const h = paperHIn * k;
-  const x = (paperWIn - STRIP_RIGHT_IN - STRIP_HEIGHT_IN - HOLE_PAD_IN) * k;
-  const y = (STRIP_INSET_Y_IN - HOLE_PAD_IN) * k;
-  const hw = (STRIP_HEIGHT_IN + HOLE_PAD_IN * 2) * k;
-  const hh = (paperHIn - STRIP_INSET_Y_IN * 2 + HOLE_PAD_IN * 2) * k;
-  const ring = `M0 0H${w}V${h}H0Z M${x} ${y}V${y + hh}H${x + hw}V${y}Z`;
-  return `<svg class="tb-dim" data-tb-dim viewBox="0 0 ${w} ${h}" width="${w}" height="${h}" aria-hidden="true">
-      <path class="tb-dim-wash" fill-rule="evenodd" d="${ring}" />
-      <rect class="tb-dim-edge" x="${x}" y="${y}" width="${hw}" height="${hh}" rx="${0.08 * k}" />
-    </svg>`;
 }
 
 /** The Escape that Done sends: it leaves the mode in one press (round 7 review). */

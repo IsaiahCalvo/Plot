@@ -64,6 +64,12 @@
 
   /* On-canvas feedback (interface, does not print) */
   --select: #3b82f6;
+  /* Selection handles, Survey's look (handle-kit.ts): white center, blue ring, grey stem */
+  --handle-fill: var(--paper);
+  --handle-ring: var(--select);
+  --handle-hover: var(--accent-wash);
+  --handle-stem: var(--hairline-strong);
+  --handle-shadow: drop-shadow(0 1px 2px rgb(0 0 0 / 0.18));
   --snap-mark: #8b5cf6;
   --guide: #e11d74;
   --marquee-fill: rgba(0, 102, 255, 0.04);
@@ -212,11 +218,17 @@
   /* A strip that grows out of a card's edge (search, mode strip). */
   --dur-grow: 160ms;
   --ease-grow: cubic-bezier(0.2, 0, 0, 1);
+  /* Title block Expand (title-block-expand.css): the copy's flight, and the
+     dim and blur over the Sheet behind it. */
+  --dur-expand: 280ms;
+  --scrim-canvas: color-mix(in srgb, var(--desk) 58%, transparent);
+  --blur-canvas: 3px;
 }
 
 @media (prefers-reduced-motion: reduce) {
   :root {
     --dur-grow: 0ms;
+    --dur-expand: 0ms;
     --dur-fast: 0ms;
     --dur-fade: 0ms;
     --dur-slow: 0ms;

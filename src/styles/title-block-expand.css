@@ -1,0 +1,118 @@
+/* Title block mode's blue edge and Expand (src/sheet/title-block-expand.ts).
+   Isaiah, 2026-10-07: no separate blue box standing off the title block; its
+   own outside border turns blue. Expand lifts a big, level copy over a dimmed,
+   blurred Sheet. Every color, size and duration is a token (tokens.css). */
+
+/* The title block's own edge, in the mode's blue, on the desk only (the PDF
+   paints its own lines, print-title-block.ts). The two printed rings turn
+   blue, and a 2 screen px band is laid inside each box's border edge, so the
+   blue starts exactly on the title block's edge and never stands off it. */
+.title-strip.is-editing .tb-ring,
+.tb-float-strip .tb-ring {
+  stroke: var(--accent);
+}
+
+.title-strip.is-editing .tb-main,
+.title-strip.is-editing .tb-brand,
+.tb-float-strip .tb-main,
+.tb-float-strip .tb-brand {
+  outline: calc(2px / var(--desk-zoom, 1)) solid var(--accent);
+  outline-offset: calc(-2px / var(--desk-zoom, 1));
+}
+
+/* The host: fixed over the canvas (.region-desk), under the tab card and its
+   strip (z 5) and the dock (z 6), so only the Sheet dims and blurs. */
+.tb-expand {
+  --tb-gutter: var(--sp-4);
+  position: fixed;
+  z-index: 4;
+}
+
+.tb-expand-scrim {
+  position: absolute;
+  inset: 0;
+  background: var(--scrim-canvas);
+  backdrop-filter: blur(var(--blur-canvas));
+  opacity: 0;
+  transition: opacity var(--dur-expand) var(--ease-grow);
+}
+
+.tb-expand.is-open .tb-expand-scrim,
+.tb-expand.is-open .tb-expand-card {
+  opacity: 1;
+}
+
+.tb-expand.is-closing {
+  pointer-events: none;
+}
+
+/* The room between the tab card's foot and the dock's head (placeHost). */
+.tb-expand-band {
+  position: absolute;
+  top: calc(var(--tb-room-top, 0px) + var(--sp-3));
+  right: var(--tb-gutter);
+  bottom: calc(var(--tb-room-bottom, 0px) + var(--sp-3));
+  left: var(--tb-gutter);
+  display: grid;
+  place-items: center;
+  pointer-events: none;
+}
+
+/* The card scrolls sideways inside itself when the title block is wider than
+   the canvas, so the page never does. */
+.tb-expand-card {
+  max-width: 100%;
+  max-height: 100%;
+  min-width: 0;
+  padding: var(--sp-3);
+  overflow: auto;
+  overscroll-behavior: contain;
+  border-radius: var(--r-panel);
+  background: var(--paper);
+  box-shadow: var(--shadow-float);
+  opacity: 0;
+  pointer-events: auto;
+  transition: opacity var(--dur-expand) var(--ease-grow);
+}
+
+.tb-expand-sizer {
+  position: relative;
+}
+
+/* The copy, level and drawn at the card's scale. `.title-strip` places the
+   Sheet's strip at the paper's right edge; the copy unsets that. */
+.title-strip.tb-float-strip {
+  position: absolute;
+  top: 0;
+  right: auto;
+  bottom: auto;
+  left: 0;
+  z-index: auto;
+  width: var(--tb-w);
+  height: var(--tb-h);
+  transform: scale(var(--tb-scale, 1));
+  transform-origin: 0 0;
+}
+
+.tb-float-strip > .tb-inner {
+  top: 0;
+  left: 0;
+  transform: none;
+}
+
+/* While the picture flies, the real fields wait unseen in the card. Opacity,
+   not visibility: a hidden field cannot take the caret. */
+.tb-expand.is-flying .tb-expand-card .tb-float-strip {
+  opacity: 0;
+}
+
+.title-strip.tb-flyer {
+  z-index: 1;
+  pointer-events: none;
+  will-change: transform, clip-path;
+}
+
+/* The desk's scroll bars belong to the Sheet: they step out with it. */
+body:has(> .tb-expand) [data-scroll-rails] {
+  visibility: hidden;
+}

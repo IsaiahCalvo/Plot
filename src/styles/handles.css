@@ -1,0 +1,105 @@
+/* The shared selection handle kit (src/sheet/handle-kit.ts, handle-svg.ts):
+   Survey's look. Round corners, pills on the edges, a round rotate handle on a
+   grey stem, and Visio's pin. handle-svg.ts writes every size in paper units so
+   the camera paints them the same size at every zoom. Colors are tokens. */
+.kit-dot,
+.kit-pill,
+.handle-rotate {
+  fill: var(--handle-fill);
+  stroke: var(--handle-ring);
+  filter: var(--handle-shadow);
+}
+
+.kit-dot:hover,
+.kit-pill:hover,
+.handle-rotate:hover,
+.handle-pin:hover {
+  fill: var(--handle-hover);
+}
+
+.kit-frame {
+  fill: none;
+  stroke: var(--handle-ring);
+}
+
+.kit-stem {
+  stroke: var(--handle-stem);
+  pointer-events: none;
+}
+
+.kit-rotate-icon {
+  fill: none;
+  stroke: var(--handle-ring);
+  stroke-width: 2.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  pointer-events: none;
+  overflow: visible;
+}
+
+.kit-pin .handle-pin {
+  fill: var(--handle-fill);
+  stroke: var(--handle-ring);
+}
+
+.kit-pin-cross {
+  stroke: var(--handle-ring);
+  pointer-events: none;
+}
+
+.kit-pin-dot {
+  fill: var(--handle-ring);
+  pointer-events: none;
+}
+
+.kit-pin .handle-pin,
+.kit-pin-pad {
+  cursor: move;
+}
+
+/* While a pin drag is live, the pin is the thing in his hand. */
+.kit-pin.is-dragging .handle-pin {
+  fill: var(--handle-hover);
+}
+
+.kit-pad[data-handle="tl"],
+.kit-pad[data-handle="br"],
+.kit-dot[data-handle="tl"],
+.kit-dot[data-handle="br"] {
+  cursor: nwse-resize;
+}
+
+.kit-pad[data-handle="tr"],
+.kit-pad[data-handle="bl"],
+.kit-dot[data-handle="tr"],
+.kit-dot[data-handle="bl"] {
+  cursor: nesw-resize;
+}
+
+.kit-pad[data-handle="mt"],
+.kit-pad[data-handle="mb"],
+.kit-pill[data-handle="mt"],
+.kit-pill[data-handle="mb"] {
+  cursor: ns-resize;
+}
+
+.kit-pad[data-handle="ml"],
+.kit-pad[data-handle="mr"],
+.kit-pill[data-handle="ml"],
+.kit-pill[data-handle="mr"] {
+  cursor: ew-resize;
+}
+
+/* The rotate handle wears the turn cursor the old corner zones had. */
+.kit-rotate .kit-pad,
+.kit-rotate .handle-rotate {
+  cursor:
+    url('data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24"><path d="M5 12a7 7 0 1 1 3 5.7" fill="none" stroke="%23ffffff" stroke-width="4" stroke-linecap="round"/><path d="M5 12a7 7 0 1 1 3 5.7" fill="none" stroke="%23131313" stroke-width="1.5" stroke-linecap="round"/><path d="M2.5 9.5 5 13l3-3" fill="none" stroke="%23131313" stroke-width="1.5" stroke-linejoin="round"/></svg>')
+      12 12,
+    alias;
+}
+
+/* The Device frame's layer passes presses only to its handles. */
+.resize-layer .kit-pad {
+  pointer-events: auto;
+}
