@@ -135,7 +135,8 @@ describe("plot front attachment and plot sheet print --draft", () => {
       await call("front", "attachment", "add", "School", "--title", "Fire alarm narrative");
       await call("front", "attachment", "edit", "School", "2", "--title", "Fire alarm sequence");
       expect((await call("front", "show", "School")).attachments).toEqual([
-        { row: 1, title: "Manufacturer cut sheets", file: "cut-sheets.pdf", pages: 2 },
+        // The PDF is its own file beside School.plt now.
+        { row: 1, title: "Manufacturer cut sheets", file: "cut-sheets.pdf", pages: 2, savedAs: "cut-sheets.pdf" },
         { row: 2, title: "Fire alarm sequence" },
       ]);
       await call("front", "attachment", "edit", "School", "1", "--file", "");

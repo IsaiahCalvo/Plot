@@ -9,7 +9,7 @@ import { selectionItems, type PickItem } from "../document/select.ts";
 
 import { viewportBoxInches } from "../document/sheet.ts";
 import { apertureInches, snapPoint, type SnapAxis, type SnapHit } from "../document/snap.ts";
-import { calloutAnchor, calloutKnee, DEFAULT_ARROW_IN, DEFAULT_WEIGHT_IN, defaultStroke, geomSegments, isClosedGeom } from "../document/shapes.ts";
+import { calloutAnchor, calloutKnee, DEFAULT_ARROW_IN, DEFAULT_WEIGHT_IN, defaultStroke, geomSegments, isClosedGeom, textCorners } from "../document/shapes.ts";
 import { arcFromConstruction, circleFromConstruction, type ArcConstruction, type CircleConstruction, type Shape, type StrokeStyle } from "../document/shapes.ts";
 import { cloudOutline } from "../document/cloud.ts";
 import { cloudBorderD, drawsCloud } from "../document/cloud-border.ts";
@@ -61,6 +61,8 @@ import { arcRoute, freehandRoute } from "../document/pathway-curves.ts";
 import { pathwayDraftSvg } from "./pathway-layer.ts";
 import { layerColor, LAYER_PATHWAYS } from "../document/layers.ts";
 import { matchLineShapeParts } from "./match-line-svg.ts";
+import { ensurePaperFontsOnScreen } from "./paper-fonts-screen.ts";
+import { decodeUnderlayBytes } from "../document/underlay.ts";
 
 export type DrawTool =
   | "line"
@@ -174,6 +176,26 @@ function liftedTurn(geom: { readonly rotDeg?: number; readonly sizePt?: number }
   const sizeIn = sizePt / 72;
   const baseline = SHAPE_TEXT_PAD_Y_IN + (lineIn - sizeIn) / 2 + sizeIn * 0.8;
   return `;transform:rotate(${geom.rotDeg}deg);transform-origin:${SHAPE_TEXT_PAD_X_IN * pxPerIn}px ${baseline * pxPerIn}px`;
+}
+
+const liftedImages = new Map<string, string>();
+
+/** A lifted picture's address: one object URL per picture, so a repaint does not carry its bytes again. */
+function liftedImageUrl(geom: { readonly mimeType: string; readonly bytesBase64: string }): string {
+  const hit = liftedImages.get(geom.bytesBase64);
+  if (hit) return hit;
+  let url = `data:${geom.mimeType};base64,${geom.bytesBase64}`;
+  if (typeof URL !== "undefined" && typeof URL.createObjectURL === "function" && typeof Blob !== "undefined") {
+    url = URL.createObjectURL(new Blob([decodeUnderlayBytes(geom.bytesBase64) as Uint8Array<ArrayBuffer>], { type: geom.mimeType }));
+  }
+  liftedImages.set(geom.bytesBase64, url);
+  return url;
+}
+
+/** A lifted word's own typeface and lean (Detach): Calibri on a detail page paints in Carlito, as it prints. */
+function liftedFamily(geom: { readonly family?: string; readonly italic?: true }): string {
+  if (geom.family) ensurePaperFontsOnScreen();
+  return `${geom.family ? ` data-family="${geom.family}"` : ""}${geom.italic ? " data-italic" : ""}`;
 }
 
 export function currentDrawSession(): DrawSession | null {
@@ -650,6 +672,14 @@ export function svgForShape(shape: Shape, px: number, selected: boolean, zoom = 
     const h = Math.abs(geom.b.yIn - geom.a.yIn) * px;
     visible = `${shapeFillSvg(shape, px)}<rect ${attrs} x="${x}" y="${y}" width="${w}" height="${h}" />`;
     extras = `<rect ${hit} x="${x}" y="${y}" width="${w}" height="${h}" />`;
+  } else if (geom.kind === "image") {
+    // A picture lifted off a detail page (Detach): its own bytes in its box.
+    const x = Math.min(geom.a.xIn, geom.b.xIn) * px;
+    const y = Math.min(geom.a.yIn, geom.b.yIn) * px;
+    const w = Math.abs(geom.b.xIn - geom.a.xIn) * px;
+    const h = Math.abs(geom.b.yIn - geom.a.yIn) * px;
+    visible = `<image class="shape-image" href="${liftedImageUrl(geom)}" x="${x}" y="${y}" width="${w}" height="${h}" preserveAspectRatio="none" />`;
+    extras = `<rect ${hit} x="${x}" y="${y}" width="${w}" height="${h}" />`;
   } else if (geom.kind === "circle") {
     visible = `${shapeFillSvg(shape, px)}<circle ${attrs} cx="${geom.cx * px}" cy="${geom.cy * px}" r="${geom.r * px}" />`;
     extras = `<circle ${hit} cx="${geom.cx * px}" cy="${geom.cy * px}" r="${geom.r * px}" />`;
@@ -683,7 +713,10 @@ export function svgForShape(shape: Shape, px: number, selected: boolean, zoom = 
     const h = geom.heightIn * px;
     // The box's outline is the "White with border" background; None and White draw none.
     visible = textBackgroundOf(geom) === "border" ? `<rect ${attrs} x="${x}" y="${y}" width="${w}" height="${h}" />` : "";
-    extras = `<rect ${hit} x="${x}" y="${y}" width="${w}" height="${h}" />`;
+    // A label turned up a wire (Detach) is hit by its turned box, as it shows.
+    extras = geom.kind === "text" && geom.face && geom.rotDeg
+      ? `<path ${hit} d="${pathFromPoints(textCorners(geom), px, true)}" />`
+      : `<rect ${hit} x="${x}" y="${y}" width="${w}" height="${h}" />`;
     if (geom.kind === "callout") {
       const anchor = calloutAnchor(geom);
       // Survey's callout: tip, one bend point, then the box edge nearest the bend.
@@ -888,7 +921,7 @@ export function renderTextLayerHtml(input: {
       }
       const geom = shape.geom;
       // Words lifted off a page Plot drew (Detach) set as the page set them: its face and ink, from the left, no halo.
-      const face = geom.kind === "text" && geom.face ? ` data-face="${geom.face}"` : "";
+      const face = geom.kind === "text" && geom.face ? ` data-face="${geom.face}"${liftedFamily(geom)}` : "";
       const lifted = geom.kind === "text" && geom.face ? `;font-size:${((geom.sizePt ?? 9.75) / 9.75) * 13}px;color:${escapeAttr(shape.stroke.color)};display:flex;align-items:center${liftedTurn(geom, input.pxPerIn)}` : "";
       const tag = !lifted && geom.kind === "text" && geom.sizePt ? `;font-size:${(geom.sizePt / 9.75) * 13}px;text-align:center;display:flex;align-items:center;justify-content:center` : "";
       return `<div class="shape-text ${selected.has(shape.id) ? "is-selected" : ""}" data-bg="${textBackgroundOf(geom)}"${face} data-text-shape="${escapeAttr(shape.id)}" style="left:${geom.origin.xIn * input.pxPerIn}px;top:${geom.origin.yIn * input.pxPerIn}px;width:${geom.widthIn * input.pxPerIn}px;height:${geom.heightIn * input.pxPerIn}px${lifted}${tag}"><div class="shape-text-body">${escapeHtml(geom.text)}</div></div>`;

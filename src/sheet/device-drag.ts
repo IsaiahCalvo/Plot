@@ -3,6 +3,7 @@ import { devicesAt } from "./stack-pick.ts";
 import { markSlotDirty } from "../shell/paint-slots.ts";
 import { selectedDeviceIds } from "../document/select.ts";
 import { PX_PER_IN } from "./camera.ts";
+import { planDeltaToScreen, screenDeltaToPlan } from "./viewport-camera.ts";
 import { noteDragHeld } from "../document/frame-keep.ts";
 
 /**
@@ -89,10 +90,11 @@ export function bindDeviceDrag(input: {
 
   const offsetIn = (event: PointerEvent): { dxIn: number; dyIn: number } => {
     const scale = PX_PER_IN * Math.max(input.zoom(), 0.01);
-    let dx = event.clientX - press!.x;
-    let dy = event.clientY - press!.y;
+    // The move along the plan's own axes, so a drag in a turned view follows
+    // the cursor (viewport-camera.ts, the one turned mapping).
+    let { dx, dy } = screenDeltaToPlan(event.clientX - press!.x, event.clientY - press!.y);
     // Critique 4: Shift, pressed at any time in the drag, holds the move to the
-    // axis it has traveled furthest along, as a Shape's move does.
+    // plan axis it has traveled furthest along, as a Shape's move does.
     if (event.shiftKey) {
       if (Math.abs(dx) >= Math.abs(dy)) dy = 0;
       else dx = 0;
@@ -167,7 +169,9 @@ export function bindDeviceDrag(input: {
     window.setTimeout(() => window.removeEventListener("click", swallowClick, { capture: true }), 60);
     if (done.tag) {
       paintTag(done.tag, 0, 0);
-      input.onMoveTag?.(done.ids[0]!, dxIn, dyIn);
+      // A tag stands upright on the paper in a turned view: its offset is a paper move.
+      const paper = planDeltaToScreen(dxIn, dyIn);
+      input.onMoveTag?.(done.ids[0]!, paper.dx, paper.dy);
       return;
     }
     if (lastHeld) noteDragHeld();

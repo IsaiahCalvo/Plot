@@ -4,6 +4,7 @@ import { underlayDisplayOf } from "../document/underlay-display.ts";
 import { pdfjs } from "./pdfjs.ts";
 import { pdfRenderOptions } from "./underlay-raster.ts";
 import { toneFadedPixels } from "./underlay-tone.ts";
+import { liveViewportTurn, paintedScale, screenDeltaToPlan } from "./viewport-camera.ts";
 
 /**
  * Zoomed in on a PDF plan, the one bitmap drawn at 96 px an inch goes soft.
@@ -62,19 +63,15 @@ export function refreshUnderlayDetail(desk: HTMLElement, underlay: Underlay | nu
   const cssH = Number.parseFloat(base.style.height) || base.height;
   const box = base.getBoundingClientRect();
   const view = desk.getBoundingClientRect();
-  // Device px on screen per bitmap px now.
-  const need = (box.width / base.width) * (window.devicePixelRatio || 1);
+  // Device px on screen per bitmap px now (a turned view paints a wider box).
+  const need = ((paintedScale(base) || box.width / cssW) * cssW / base.width) * (window.devicePixelRatio || 1);
   const band = need <= 1.25 ? 1 : Math.min(8, 2 ** Math.ceil(Math.log2(need)));
   if (band === 1) {
     clearUnderlayDetail(host);
     return;
   }
   // What shows, in the bitmap's CSS px, with a margin so a short pan stays sharp.
-  const per = box.width / cssW;
-  const left = Math.max(0, (Math.max(view.left, box.left) - box.left) / per);
-  const top = Math.max(0, (Math.max(view.top, box.top) - box.top) / per);
-  const right = Math.min(cssW, (Math.min(view.right, box.right) - box.left) / per);
-  const bottom = Math.min(cssH, (Math.min(view.bottom, box.bottom) - box.top) / per);
+  const { left, top, right, bottom } = shownPart(box, view, cssW, cssH, liveViewportTurn());
   if (right <= left || bottom <= top) return;
   const padX = (right - left) * 0.25;
   const padY = (bottom - top) * 0.25;
@@ -139,4 +136,40 @@ async function drawDetail(underlay: Underlay, key: string, d: Detail, scale: num
   } catch {
     return null;
   }
+}
+
+/**
+ * The part of the bitmap the desk shows, in its CSS px. In a turned view the
+ * bitmap's client box is the box around the turned page, so each desk corner
+ * is taken back through the turn about the page's middle.
+ */
+function shownPart(box: DOMRect, view: DOMRect, cssW: number, cssH: number, turnDeg: number): { left: number; top: number; right: number; bottom: number } {
+  if (!turnDeg) {
+    const per = box.width / cssW;
+    return {
+      left: Math.max(0, (Math.max(view.left, box.left) - box.left) / per),
+      top: Math.max(0, (Math.max(view.top, box.top) - box.top) / per),
+      right: Math.min(cssW, (Math.min(view.right, box.right) - box.left) / per),
+      bottom: Math.min(cssH, (Math.min(view.bottom, box.bottom) - box.top) / per),
+    };
+  }
+  const a = (turnDeg * Math.PI) / 180;
+  const per = box.width / (cssW * Math.abs(Math.cos(a)) + cssH * Math.abs(Math.sin(a)));
+  const cx = box.left + box.width / 2;
+  const cy = box.top + box.height / 2;
+  const corners = [
+    [view.left, view.top],
+    [view.right, view.top],
+    [view.right, view.bottom],
+    [view.left, view.bottom],
+  ].map(([x, y]) => {
+    const back = screenDeltaToPlan(x! - cx, y! - cy, turnDeg);
+    return { u: cssW / 2 + back.dx / per, v: cssH / 2 + back.dy / per };
+  });
+  return {
+    left: Math.max(0, Math.min(...corners.map((c) => c.u))),
+    top: Math.max(0, Math.min(...corners.map((c) => c.v))),
+    right: Math.min(cssW, Math.max(...corners.map((c) => c.u))),
+    bottom: Math.min(cssH, Math.max(...corners.map((c) => c.v))),
+  };
 }

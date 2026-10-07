@@ -102,7 +102,7 @@ describe("the Drawing List", () => {
     doc = act(doc, { type: "addListSheet" });
     const [a, b] = listSheets(doc);
     expect(b!.titleBlock.drawingTitle).toBe("Drawing List (continued)");
-    expect(listOverflow(doc)).toEqual({ sheets: 0, log: true });
+    expect(listOverflow(doc)).toMatchObject({ sheets: 0, attached: 0, log: true });
     const numbers = [a!, b!].flatMap((sheet) => words(frontItems(doc, sheet)).filter((word) => /^B\d+$/.test(word)));
     expect(new Set(numbers).size).toBe(300);
     expect(inside(frontItems(doc, b!), b!)).toBe(true);

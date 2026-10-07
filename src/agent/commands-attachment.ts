@@ -14,7 +14,12 @@ import { write, type Command } from "./command-types.ts";
  */
 
 export function attachmentView(document: PlotDocument) {
-  return attachmentsOf(frontOf(document)).map((item, index) => ({ row: index + 1, title: item.title, ...(item.file ? { file: item.file.name, pages: item.file.pages } : {}) }));
+  // `savedAs`: the PDF's own file beside the .plt; `missing`: the job names it but the folder lost it.
+  return attachmentsOf(frontOf(document)).map((item, index) => ({
+    row: index + 1,
+    title: item.title,
+    ...(item.file ? { file: item.file.name, pages: item.file.pages, ...(item.file.fileName ? { savedAs: item.file.fileName } : {}), ...(item.file.bytesBase64 ? {} : { missing: true }) } : {}),
+  }));
 }
 
 async function fileOf(args: Args): Promise<AttachmentFile | null | undefined> {

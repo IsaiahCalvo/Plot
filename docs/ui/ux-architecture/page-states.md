@@ -5,9 +5,12 @@ Design note for BUILD-PLAN slice 13. Read with `generated-pages.md` ("Three stat
 ## What locks
 
 A page Plot draws (a Sheet with `generated`: riser, wall layout, Enclosure
-Schedule, panel type, board schedule, schedule page, detail page) can be
-**Live** (default), **Locked**, or turned into a plain Sheet by **Detach**.
-The cover, Legend and Drawing List have no recipe key yet, so they stay live.
+Schedule, panel type, board schedule, schedule page, detail page, the Patching
+Schedule, and the cover, Legend and Drawing List) can be **Live** (default),
+**Locked**, or turned into a plain Sheet by **Detach**. The front pages carry
+`generated` too (`recipes/front-marks.ts`): recipe and key `cover`, `legend`,
+`drawingList`, and `drawingList:2` on for the Sheets the list runs on to. An
+old job gets the mark when it opens.
 
 ## How a locked page remembers its drawing
 
@@ -65,8 +68,25 @@ Schedule, panel and board pages, detail pages and the schedule pages. Lines stay
 lines, boxes rectangles, curves curves, fills fills, and words Text boxes in the
 page's own face, size, ink and turn (`TextGeom.face`, `rotDeg`). The Shapes of
 one item come as one Group: a riser group, closet or backbone; elsewhere a box
-with what sits in it, or a table row (`recipes/page-mark-groups.ts`). The
-cover, Legend, Drawing List and Patching Schedule have no Shape form yet.
+with what sits in it, or a table row (`recipes/page-mark-groups.ts`).
+
+The Patching Schedule, cover, Legend and Drawing List draw straight to the PDF,
+so their marks are read back from the operators their page prints
+(`recipes/ops-marks.ts`, `recipes/pdf-ops-read.ts`): paths become lines,
+boxes, polylines and curves with their ink, width, dash and fill; words keep
+their face, size, ink and turn; halos and the white page ground are left out.
+A table's cells on one line that touch join into one row item (`groupRows`),
+and the cover's logo and each Legend symbol are marked `/PlotItem BMC` in the
+PDF so each is one item.
+
+Words keep the page's typeface: a detail page's Calibri prints in Carlito and
+its italics stay italic (`TextGeom.family`, `italic`; `print-lifted-text.ts`;
+on the desk `data-family`, `data-italic`). A picture on a detail page becomes
+a picture Shape (`ImageGeom`) with its own bytes; it moves and scales but does
+not turn. A turned label picks by its turned box (`textCorners` in
+`shapes.ts`). A detached cover, Legend or Drawing List stands for its page:
+Plot does not add another, and the Drawing List Sheets after a detached one
+keep their part of the list.
 
 ## Issue
 

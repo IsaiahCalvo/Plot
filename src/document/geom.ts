@@ -295,11 +295,26 @@ export function signedOffset(a: Point, b: Point, point: Point): number {
 }
 
 export function uniquePoints(points: readonly Point[], tol = 1e-7): Point[] {
+  // A grid of cells `tol` wide: a point only meets the ones in its own and the next cells, so a
+  // detached page's 50,000 snap points take milliseconds, not minutes (slice 13 leftovers).
+  const cell = Math.max(tol, 1e-9);
+  const grid = new Map<string, Point[]>();
   const next: Point[] = [];
   for (const point of points) {
-    if (!next.some((seen) => samePoint(seen, point, tol))) {
-      next.push(point);
+    const ix = Math.floor(point.xIn / cell);
+    const iy = Math.floor(point.yIn / cell);
+    let seen = false;
+    for (let dx = -1; dx <= 1 && !seen; dx += 1) {
+      for (let dy = -1; dy <= 1 && !seen; dy += 1) {
+        seen = (grid.get(`${ix + dx},${iy + dy}`) ?? []).some((other) => samePoint(other, point, tol));
+      }
     }
+    if (seen) continue;
+    next.push(point);
+    const key = `${ix},${iy}`;
+    const list = grid.get(key);
+    if (list) list.push(point);
+    else grid.set(key, [point]);
   }
   return next;
 }

@@ -556,6 +556,30 @@ Look: `scripts/tab-card-width-look.mjs` (Sample School, Two-Story, Demo Office a
 - 2026-10-06 (made by Claude, Isaiah may overrule): Compare clouds what changed in words and boxes. Words compare by what they say and the line they sit on, so a column that widens does not cloud the whole table; a table rule or frame that grew is not clouded. What is gone shows in red, words struck through.
 - 2026-10-06 (made by Claude): Fixed while here: a detached page no longer shifts the pages after it. Detail, panel, wall and schedule pages now find what they show by their key, as the riser already did.
 
+### Slice 13 and 19 leftovers: the last pages detach, words keep their face, attached PDFs beside the job file
+
+`docs/ui/ux-architecture/BUILD-PLAN.md`, slices 13 and 19. Tests: `test/detach-leftovers.test.ts`, `test/attachment-files.test.ts`; look: `scripts/detach-leftovers-look.mjs` on the built site at 1440 x 900.
+
+- 2026-10-06 (made by Claude, Isaiah may overrule): The cover, Legend, Drawing List and Patching Schedule lock, compare and detach like every other page Plot draws. Their Shapes are read back from what their PDF prints, so a detached page prints as Plot's did. A table row (its cells and words) is one group, the cover's logo is one group, and each Legend symbol is one group.
+- 2026-10-06 (made by Claude, Isaiah may overrule): A detached cover, Legend or Drawing List stands for that page: Plot does not add a new one beside it. A Drawing List Sheet after a detached one keeps its part of the list.
+- 2026-10-06 (made by Claude, Isaiah may overrule): Detached words keep the page's typeface, weight and lean: Calibri on a detail page prints in Carlito (its metric twin), Verdana in DejaVu Sans, the rest in the app's print face, Liberation Sans (Arial's twin). Italic stays italic.
+- 2026-10-06 (made by Claude, Isaiah may overrule): A picture on a detail page detaches as a picture Shape. It moves and resizes; it does not turn or mirror its pixels.
+- 2026-10-06 (made by Claude, Isaiah may overrule): A turned label picks by the box you see, not the box it had before it turned.
+- 2026-10-06 (made by Claude, Isaiah may overrule): When the Drawing List runs out of room it counts Sheets and attached documents apart ("2 more Sheets, 1 attached document and the Revision Log do not fit").
+- 2026-10-06 (made by Claude, Isaiah may overrule): An attached PDF is its own file in the job folder, beside the .plt, under its own name; the .plt names it and keeps no copy. 25 MB at most per file still. An old job that kept the PDF inside moves it out on its next save. A file of that name with other bytes is never written over; the new one takes "Name (2).pdf". Plot never deletes one, since another job in the folder may use it. A PDF that is gone from the folder prints nothing; the Drawing List panel and Issue say so. The demo site has no job folder, so it keeps the PDF inside the job as before.
+
+### Working inside a turned view (viewports, the last leftover)
+
+`docs/ui/viewports/DESIGN.md`, "Working inside a turned view". Tests: `test/turned-view.test.ts`; look: `scripts/turned-view-look.mjs` on the built site at 1440 x 900, a view turned 30° and 90°.
+
+- 2026-10-06 (made by Claude, Isaiah may overrule): A turned view stays turned while you work inside it, as AutoCAD keeps a turned viewport turned in model space. It used to open straight and turn back when you left.
+- 2026-10-06 (made by Claude, Isaiah may overrule): Every drag follows the cursor on screen (a Device, its tag, Move plan, a resize handle, an Underlay nudge, a library drop and its ghost). Snapping, Shift's 15° steps, Shift's one-axis hold and a camera cone's heading are the plan's, not the screen's: a wall drawn along the plan's grid stays on it.
+- 2026-10-06 (made by Claude, Isaiah may overrule): An arrow key moves the pick along the plan axis nearest the arrow on screen. At 90°, 180° and 270° that is exactly the way the arrow points; at 30° it is a whole step along a plan axis, never a slanted part step.
+- 2026-10-06 (made by Claude, Isaiah may overrule): The marquee is a box on the screen. In a turned view it picks what looks inside that box, and left to right is still Window, right to left Crossing.
+- 2026-10-06 (made by Claude, Isaiah may overrule): Words follow the PDF. Device tags stand upright, since the PDF sets them on the paper. Text boxes, room names and dimension words turn with the plan, since the PDF turns them too. The blue length pills while you draw always read upright.
+- 2026-10-06 (made by Claude, Isaiah may overrule): A library block dropped in a turned view keeps to the plan's axes, so a door lines up with its wall. The ghost shows it turned with the view, the way it will sit.
+- 2026-10-06 (made by Claude, Isaiah may overrule): The view's card still offers quarter turns (0, 90, 180, 270). Any other turn comes from `plot viewport set --rotate`, and works the same inside.
+
 ### UI audit 11 (`docs/ui/audit-ui/ROUND-11.md`)
 
 - 2026-10-06 (made by Claude, Isaiah may overrule): A Mercury input is two screws that both print its name (IN1, IN1) and have no + or −. H02's Typical Terminations and the Cable Schedule print each wire on its own screw, "Reader 1 IN1 (1st)" for the red or white and "(2nd)" for the black or green, with "Each input has two screws and no + or –. Land one wire on each." under the list. I01 names the input once ("DC(L3)-Reader 1 IN1").

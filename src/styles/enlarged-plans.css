@@ -89,6 +89,14 @@
   scale: calc(1 / var(--vp-k, 1));
 }
 
+/* A turned view stays turned while he works in it. Its Device tags and their
+   leaders stand upright on the paper, as the PDF prints them
+   (print-enlarged.ts lays tags out on the paper, not in the turned plan). */
+.viewport-world[data-turned] .device-label,
+.viewport-world[data-turned] .device-leader {
+  rotate: calc(-1 * var(--vp-turn, 0deg));
+}
+
 .enlarged-plan-crop .underlay-graphic {
   position: absolute;
   max-width: none;

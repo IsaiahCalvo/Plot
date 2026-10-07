@@ -103,6 +103,10 @@
   --font-mono: "Geist Mono", ui-monospace, "SF Mono", Consolas, monospace;
   --font-paper: Arial, Helvetica, sans-serif;
   --font-paper-narrow: "Arial Narrow", Arial, Helvetica, sans-serif;
+  /* Words lifted off a page Plot drew keep its face (print-lifted-text.ts prints the same open twins). */
+  --font-paper-calibri: Calibri, Carlito, sans-serif;
+  --font-paper-arial: Arial, "Liberation Sans", sans-serif;
+  --font-paper-verdana: Verdana, "DejaVu Sans", sans-serif;
   --tracking-ui: 0.1px;
   --tracking-mono: 0.5px;
   --text-badge: 9px;

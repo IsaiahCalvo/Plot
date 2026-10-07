@@ -33,6 +33,7 @@ import { excelHoldsEdits, workbookRows } from "./patching-sidecar.ts";
 import { writeXlsxSheet } from "./xlsx.ts";
 import { withAutoLocations, zoneRoomsOf } from "./auto-location.ts";
 import { openFailure, openFailureTip, technicalDetail } from "./file-errors.ts";
+import { attachmentsIn, attachmentsOut } from "./attachment-store.ts";
 
 export const BACKUP_FOLDER = ".plot-backups";
 
@@ -250,7 +251,9 @@ export function writePlot(input: {
       throw new PlotSaveRefused("stale", `${name} changed in another window since this one last saved.`, current);
     }
   }
-  const text = serializePlot(input.document);
+  // Attached PDFs go beside the job file, named in it, never copied in (attachment-store.ts).
+  mkdirSync(path.dirname(filePath), { recursive: true });
+  const text = serializePlot(attachmentsOut(input.document, path.dirname(filePath)));
   const backup = current ? backupBeforeWrite(filePath, input.policy, input.now) : null;
   writeFileAtomic(filePath, text);
   const kept = writePatchingSidecar(filePath, input.document);
@@ -321,7 +324,7 @@ export function patchingExcelHoldsEdits(filePath: string, document: PlotDocument
 export function readPlot(filePath: string): { document: PlotDocument } & Revision {
   const bytes = readFileSync(filePath);
   try {
-    const document = parsePlot(bytes.toString("utf8"));
+    const document = attachmentsIn(parsePlot(bytes.toString("utf8")), path.dirname(filePath));
     return { document, revision: revisionOf(bytes), modifiedAt: statSync(filePath).mtime.toISOString() };
   } catch (error) {
     const name = path.basename(filePath);

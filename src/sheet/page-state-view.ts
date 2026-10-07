@@ -95,6 +95,7 @@ function goneMarkSvg(mark: PageMark): string {
     }
     case "line":
       return `<line class="cmp-gone" x1="${f(mark.x1)}" y1="${f(mark.y1)}" x2="${f(mark.x2)}" y2="${f(mark.y2)}"/>`;
+    case "image":
     case "rect":
       return `<rect class="cmp-gone" x="${f(mark.x)}" y="${f(mark.y)}" width="${f(mark.w)}" height="${f(mark.h)}"/>`;
     case "poly":

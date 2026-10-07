@@ -7,6 +7,8 @@ import { decodeUnderlayBytes, encodeUnderlayBytes } from "./underlay.ts";
  * set Issue copies their pages after the last Sheet, at their own size: a
  * maker's cut sheet stays letter size. pdf-lib (MIT) does the copy, as it does
  * for a PDF Underlay. A page range or a draft print never carries them.
+ * On a PC the PDF is its own file beside the .plt (attachment-store.ts); the
+ * demo site, with no job folder, keeps it inside the job.
  */
 
 /** The biggest PDF an Attached row takes, so a job file stays one a laptop opens. */
@@ -28,9 +30,14 @@ export async function readAttachmentFile(name: string, bytes: Uint8Array): Promi
   }
 }
 
-/** The rows that bring pages to the Issue, in Drawing List order. */
+/** The rows that bring pages to the Issue, in Drawing List order. A PDF missing from the job folder brings none. */
 export function attachedFiles(attachments: readonly Attachment[] | undefined): AttachmentFile[] {
-  return (attachments ?? []).flatMap((item) => (item.file ? [item.file] : []));
+  return (attachments ?? []).flatMap((item) => (item.file && item.file.bytesBase64 ? [item.file] : []));
+}
+
+/** Rows whose PDF the job names but the job folder no longer has. */
+export function missingAttachments(attachments: readonly Attachment[] | undefined): Attachment[] {
+  return (attachments ?? []).filter((item) => item.file && !item.file.bytesBase64);
 }
 
 /** Pages the attached PDFs add after the Sheets. */
