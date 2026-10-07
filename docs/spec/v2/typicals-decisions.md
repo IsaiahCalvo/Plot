@@ -689,3 +689,9 @@ Look: `scripts/tab-card-width-look.mjs` (Sample School, Two-Story, Demo Office a
 - 2026-10-07 (made by Claude, Isaiah may overrule): A cable tag that leaves the set because its Device is now Existing or Remove reads "C-01-02 is off the Cable Schedule: C-1-02 is now Existing to remain." at Issue, with no ask to relabel it.
 - 2026-10-07 (made by Claude, Isaiah may overrule): The Demolition List's Device column names the Block in words, as the Legend does ("Wireless Access Point", not "WAP").
 - 2026-10-07 (made by Claude, Isaiah may overrule): The Sample School's site plan has a home run from the lot to the school's east wall, "TO MDF", so its site cameras measure off it.
+
+### Control sweep 3 (`docs/ui/control-sweep/SWEEP-3.md`)
+
+- 2026-10-07 (made by Claude, Isaiah may overrule): Compare paints a mark red only when the locked page has no mark that says the same. Words, boxes and rules that only moved (a Sheet added near the top of the Drawing List pushes every row under it down) stay black, as Compare's clouds and strikes already pair marks by what they say. On the Sample School, adding one Sheet lit 96 marks red; now 11, the new row.
+- 2026-10-07 (made by Claude, Isaiah may overrule): A click on the Type a Device already has, in a schedule grid's list, keeps that Type. It used to clear the cell and say "has a Type Plot doesn't know".
+- 2026-10-07 (made by Claude, Isaiah may overrule): Ungroup on the right-click menu is greyed out when nothing picked is in a Group, as Ungroup on the selection bar already was.

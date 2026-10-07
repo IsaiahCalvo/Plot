@@ -86,7 +86,8 @@ describe("plot plan text", () => {
     // The dashed conduit he drew over the aerial, in Plot's blue.
     expect(site.strokes.some((s: { dash?: number[] }) => s.dash && s.dash.length === 2)).toBe(true);
     const runs = await ok("plan", "text", pdf, "--page", String(B01), "--strokes", "--color", "444444", "--find", "^$", "--job", JOB, "--sheet", "B01");
-    const routes = await ok("pathway", "list", JOB);
+    // B01's home runs only: the site plan (B02) has its own home run to the MDF (UI audit 16).
+    const routes = (await ok("pathway", "list", JOB)).filter((route: { sheet: string }) => route.sheet === "B01");
     expect(runs.strokes).toHaveLength(routes.length);
     // A home run's arrowhead tip is its closet end, to a thousandth of an inch.
     for (const route of routes) {
