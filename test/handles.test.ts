@@ -4,6 +4,7 @@ import { MIN_ZOOM } from "../src/document/drawing-geometry.ts";
 import { defaultStroke, shapeBox, type Shape } from "../src/document/shapes.ts";
 import { svgForShape } from "../src/sheet/draw-ui.ts";
 import { renderResizeHandlesHtml } from "../src/sheet/select-ui.ts";
+import { kitFactor } from "../src/sheet/handle-kit.ts";
 import { PX_PER_IN } from "../src/sheet/camera.ts";
 import {
   adaptiveHandleSpec,
@@ -261,7 +262,8 @@ describe("a selected Device gets four corner handles", () => {
       expect(html).toMatch(/data-handle="mtr" data-handle-group/);
       const dot = html.match(/class="handle handle-square kit-dot" data-handle="tl"[^>]*\scx="([^"]+)"[^>]*\sr="([^"]+)"/);
       const r = Number(dot?.[2]);
-      expect(r * 2 * zoom).toBeCloseTo(11, 5);
+      // Survey's zoom rule: the dot grows with the square root of the zoom (handle-kit.ts kitFactor).
+      expect(r * 2 * zoom).toBeCloseTo(11 * kitFactor(zoom), 5);
       // The whole dot sits outside the 1/4 in glyph, so the symbol stays in sight.
       const glyphLeft = (8 - 0.125) * PX_PER_IN;
       expect(Number(dot?.[1]) + r).toBeLessThan(glyphLeft);

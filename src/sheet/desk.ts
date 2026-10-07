@@ -28,6 +28,7 @@ import {
 import { bindScrollbars, type ScrollbarHandle } from "./scrollbars.ts";
 import { createWheelRegimeLock, wheelIntent } from "./wheel.ts";
 import { kitFactor, padFactor } from "./handle-kit.ts";
+import type { DevicePin } from "../document/device.ts";
 import { breakpointFor, CHROME_SURFACES, type BreakpointName } from "../shell/layout.ts";
 import { markSlotDirty, onSlotPatched, slot } from "../shell/paint-slots.ts";
 import {
@@ -694,6 +695,8 @@ export function bindDesk(input: {
   onDeleteShapes?: (ids: readonly string[]) => void;
   onNudge?: (dxIn: number, dyIn: number) => void;
   onTransformPick?: (edit: PickTransform, policy: EditPolicy) => void;
+  /** Save a lone Device's pin (Visio's LocPin), or null to put it back to its Block's. */
+  onSetDevicePin?: (deviceId: string, pin: DevicePin | null) => void;
   onEditStart?: () => void;
   onEditCancel?: () => void;
   onEditEnd?: () => void;
@@ -2071,6 +2074,7 @@ export function bindDesk(input: {
         onDeleteShapes: input.onDeleteShapes,
         onNudge: input.onNudge,
         onTransformPick: input.onTransformPick,
+        onSetDevicePin: input.onSetDevicePin,
         onEditStart: input.onEditStart,
         onEditCancel: input.onEditCancel,
         onEditEnd: input.onEditEnd,
