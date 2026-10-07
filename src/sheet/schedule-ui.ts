@@ -6,6 +6,7 @@ import {
 } from "../document/model.ts";
 import { isOpenScheduleKind, isReadOnlyScheduleKind, scheduleRowsOf, scheduleTitle, type ReadOnlyScheduleKind } from "../document/schedule.ts";
 import { TABLE_SPECS, tableData, tableSpec, tableSpecsOf } from "../document/tables/index.ts";
+import { plural } from "../document/tables/spec.ts";
 import { isCustomTableKind } from "../document/schedule.ts";
 import { bindCustomColumns, customColumnsHtml, type CustomEdit } from "./custom-table-ui.ts";
 import { tableTakesImport } from "../document/tables/excel.ts";
@@ -102,7 +103,7 @@ function scheduleHeadHtml(input: {
     .join("");
   return `
       <header class="sc-head">
-        <h2 class="sc-title" id="schedule-card-title">${TABLE_SVG}<span>${escapeAttr(input.title)}</span><span class="sc-count num">${input.count} ${input.unit ?? "row"}${input.count === 1 ? "" : "s"}</span></h2>
+        <h2 class="sc-title" id="schedule-card-title">${TABLE_SVG}<span>${escapeAttr(input.title)}</span><span class="sc-count num">${plural(input.count, input.unit ?? "row")}</span></h2>
         <div class="sc-actions">
           <button type="button" class="p-btn is-icon" data-open-find aria-label="Find a tag, room or IP" title="Find (Ctrl+F)">${FIND_SVG}</button>
           <button type="button" class="p-btn is-icon sc-wide-btn" data-schedule-wide aria-pressed="false" aria-label="Full width" title="Full width">${WIDE_SVG}</button>

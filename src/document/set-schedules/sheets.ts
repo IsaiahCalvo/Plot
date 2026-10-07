@@ -7,6 +7,7 @@ import { applyTableView, isScheduleOff, type TableViews } from "../schedule-plac
 import { layoutSchedule, type ScheduleLayout } from "./layout.ts";
 import type { SetScheduleHost, SetTable } from "./table.ts";
 import { roundingOf } from "../pathways.ts";
+import { many } from "../tables/spec.ts";
 
 /**
  * The set's schedule Sheets (Schneider's I point schedules, N camera
@@ -96,7 +97,7 @@ export function setScheduleLayout(host: SetScheduleHost, kind: SetScheduleKind):
   if (hit && sameKey(hit.key, key)) return hit.layout;
   const info = SET_SCHEDULE_INFO[kind];
   // The job's print columns, order and sort (schedule-placement.ts): paper only; the grid and Excel keep every column.
-  const layout = layoutSchedule(applyTableView(tableOf(host, kind, model), viewOf(host, kind)), pageBox(), `No ${info.unit}s yet.`);
+  const layout = layoutSchedule(applyTableView(tableOf(host, kind, model), viewOf(host, kind)), pageBox(), `No ${many(info.unit)} yet.`);
   layoutCache.set(kind, { key, layout });
   return layout;
 }

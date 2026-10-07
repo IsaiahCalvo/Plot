@@ -133,3 +133,11 @@ Not fixed here: UI audit 16 owns cable lengths and the backbone leg. Noted for i
 - **Bad input:** job folder names "", "../escape", "CON", "a/b", "Trailing. ", "Pipe|Name" refused in plain words; two PLTs in one folder make every command ask which; rename onto a taken name refused; a closet on floor 0 or with a blank name refused; a Typical or Cable Type still in use refuses to delete.
 - **Deletes:** the MDF deleted: its cameras read "Not landed", its panel moves to the IDF; the floor plan under B01 removed: "B01 has 21 Devices and no floor plan"; undo brings each back.
 - **Phone width:** the desk at 390 px has no sideways scroll.
+
+## Tests
+
+- `npx tsc --noEmit`: clean.
+- `npx vitest run --maxWorkers=1 --exclude "**/*walk*"`: 343 files, 3713 passed, 3 skipped, 2 failed; both fixed and rerun green: bughunt 9 reads the Send to words with the building (UI audit 17 made the same change), and a PIM door (C2) no longer counts as a Mercury door on a Verkada AC41 (UI audit 17's `namesSystem`, taken in the merge).
+- `npm run test:walk` (throwaway jobs root): 97 steps, 0 failures.
+- `npm run site:build`: built (36 files, 13.58 MB).
+- `npm run test:rebuild`: 23 of 23 pages match.
