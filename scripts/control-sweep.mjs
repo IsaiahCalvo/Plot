@@ -46,18 +46,23 @@ try {
   await installPdfCatch(context);
   const page = await context.newPage();
   page.on("dialog", (dialog) => dialog.dismiss().catch(() => {}));
-  const fresh = async (surface) => {
+  // A fresh Sample School; a load the page aborts (its own navigation still going) is tried again.
+  const load = async () => {
     for (let i = 0; ; i += 1) {
       try {
         await page.goto(`${server.url}/index.html?reset`);
         break;
       } catch (error) {
         if (i >= 2) throw error;
+        await page.goto("about:blank").catch(() => {});
         await page.waitForTimeout(1000);
       }
     }
     await page.waitForSelector(".app.has-project", { timeout: 60000 });
     await page.waitForTimeout(1200);
+  };
+  const fresh = async (surface) => {
+    await load();
     await surface.setup?.(page);
     await page.waitForTimeout(300);
     if (surface.open) {
@@ -69,9 +74,7 @@ try {
   const ownControls = async (surface) => {
     const all = await listControls(page, surface.root, surface.extra);
     if (!surface.open) return all;
-    await page.goto(`${server.url}/index.html?reset`);
-    await page.waitForSelector(".app.has-project", { timeout: 60000 });
-    await page.waitForTimeout(1200);
+    await load();
     await surface.setup?.(page);
     await page.waitForTimeout(300);
     const base = new Set((await listControls(page, surface.root, surface.extra)).map((c) => c.key));

@@ -339,10 +339,17 @@ function create(input: { document: PlotDocument; kind: OpenScheduleKind; view: G
         }));
       }
       if (!state || (role !== "cell" && role !== "row")) return false as unknown as null;
+      // A right-click outside the pick picks that cell first, as Excel does, so Copy and Clear act on it
+      // (control sweep 2: Clear on the row he clicked cleared the cell he had left, below it).
+      const cx = Number(x), cy = Number(y);
+      const box = selectionOf(state);
+      if (role === "cell" && Number.isInteger(cx) && Number.isInteger(cy) && cx >= 0 && cy >= 0 && (!box || cx < box.x1 || cx > box.x2 || cy < box.y1 || cy > box.y2)) {
+        state.sheet.updateSelectionFromCoords(cx, cy, cx, cy);
+      }
       if (isCustomKind(state.kind)) {
         const target = state;
         const rows = customRowsAt(target, Number(y));
-        return openPlotMenu([...customRowItems(target, rows), ...scheduleContextItems({ deviceId: null, target: keyTarget(target), onShow: () => undefined })]);
+        return openPlotMenu([...customRowItems(target, rows), ...scheduleContextItems({ deviceId: null, target: menuTarget(target), onShow: () => undefined })]);
       }
       const rowId = state.ids[Number(y)] ?? null;
       const pick = rowId ? state.view.picks?.get(rowId) : undefined;
@@ -356,7 +363,7 @@ function create(input: { document: PlotDocument; kind: OpenScheduleKind; view: G
       const reset: MenuLike[] = rowId && column && state.view.overridden?.has(`${rowId}:${column.key}`)
         ? [{ title: "Use Plot's port", onclick: () => live.handlers.onEdits(live.kind, [{ deviceId: rowId, key: column.key, value: "" }]) }, { type: "line", title: "" }]
         : [];
-      return openPlotMenu([...reset, ...scheduleContextItems({ deviceId, target: keyTarget(state), onShow: (id) => state?.handlers.onShowOnPlan?.(id), ...(onDelete ? { onDelete } : {}) })]);
+      return openPlotMenu([...reset, ...scheduleContextItems({ deviceId, target: menuTarget(state), onShow: (id) => state?.handlers.onShowOnPlan?.(id), ...(onDelete ? { onDelete } : {}) })]);
     },
     worksheets: [
       {
@@ -564,6 +571,25 @@ function editsOver(state: Live, value: (x: number, y: number) => string | null):
     }
   }
   return edits;
+}
+
+/**
+ * The right-click menu's Copy, Paste and Clear: they act on the cells picked
+ * when the menu opened. A click on the menu lands outside the grid, and the
+ * engine drops its pick on such a click (control sweep 2: Clear and Copy did nothing).
+ */
+function menuTarget(state: Live): GridKeyTarget {
+  const target = keyTarget(state);
+  const box = selectionOf(state);
+  const repick = (): void => {
+    if (box) state.sheet.updateSelectionFromCoords(box.x1, box.y1, box.x2, box.y2);
+  };
+  return {
+    ...target,
+    copyText: () => (repick(), target.copyText()),
+    clear: () => (repick(), target.clear()),
+    paste: (text) => (repick(), target.paste(text)),
+  };
 }
 
 function keyTarget(state: Live): GridKeyTarget {
