@@ -198,32 +198,62 @@ export function detailColumns(input: {
   if (count < 2 || input.typicals.length !== count) return equal;
   const inner = colW - PAD_IN * 2;
   const top = drawingTopOf(Math.max(...input.typicals.map((typical) => titleLinesOf(typical, inner).length)));
+  const tall = Math.max(0.5, input.h - PAD_IN - top);
   const fits = input.typicals.map((typical) => {
     const generated = generatedColumn(typical, input.heights);
     if (!generated?.ok) return null;
-    const tall = Math.max(0.5, input.h - PAD_IN - top);
     const fit = fitColumn(generated.column, inner, tall, false);
-    return { box: fit.box, fixed: fit.fixed, tall, own: fit.scale };
+    return { own: fit.scale, ways: columnWays(generated.column, fit) };
   });
   if (fits.some((fit) => fit === null)) return equal;
-  const sure = fits as { box: { w: number; h: number }; fixed: number; tall: number; own: number }[];
+  const sure = fits as { own: number; ways: readonly ColumnWay[] }[];
   const owns = sure.map((fit) => fit.own);
-  if (Math.max(...owns) / Math.min(...owns) < SCALE_SPREAD) return equal;
-  const widths = sure.reduce((sum, fit) => sum + fit.box.w, 0);
-  const fixed = sure.reduce((sum, fit) => sum + fit.fixed, 0);
-  const scale = Math.min((input.w - PAD_IN * 2 * count - fixed) / widths, ...sure.map((fit) => fit.tall / fit.box.h), MAX_DETAIL_SCALE);
+  const least = Math.min(...owns);
+  // Every way to set the columns, each stacked or cut in two side by side (UI audit 21): a tall door
+  // detail cut in two and given the width it needs lets L01 print at 5.04 pt beside a narrow one.
+  const best = bestWays(sure.map((fit) => fit.ways), input.w - PAD_IN * 2 * count, tall);
+  if (Math.max(...owns) / least < SCALE_SPREAD && best.scale <= least * 1.02) return equal;
   // The shared scale is the smallest column's own (a tall detail sets it): equal columns hold every
   // drawing at it, so the Sheet still prints one scale. L01 printed 11.3, 10.6 and 9.1 pt words (UI audit 3).
-  if (scale <= Math.min(...owns) * 1.001) return { edges: equal.edges, scale: Math.min(...owns) };
+  if (best.scale <= least * 1.001) return { edges: equal.edges, scale: least };
+  const scale = best.scale;
   // The paper left over goes to every column alike, so the drawings keep their gaps.
-  const spare = (input.w - sure.reduce((sum, fit) => sum + fit.box.w * scale + fit.fixed + PAD_IN * 2, 0)) / count;
+  const spare = (input.w - best.ways.reduce((sum, way) => sum + way.w * scale + way.fixed + PAD_IN * 2, 0)) / count;
   let x = 0;
-  const edges = sure.map((fit) => {
+  const edges = best.ways.map((way) => {
     const left = x;
-    x += fit.box.w * scale + fit.fixed + PAD_IN * 2 + spare;
+    x += way.w * scale + way.fixed + PAD_IN * 2 + spare;
     return [left, x] as const;
   });
   return { edges, scale };
+}
+
+/** One way to set a generated detail in its column: its drawing's size and the paper between halves. */
+type ColumnWay = { readonly w: number; readonly h: number; readonly fixed: number };
+
+function columnWays(column: GeneratedColumn, fit: ReturnType<typeof fitColumn>): ColumnWay[] {
+  const ways: ColumnWay[] = [{ w: fit.box.w, h: fit.box.h, fixed: fit.fixed }];
+  if (fit.halves || fit.scale >= SCHNEIDER_BODY_SCALE * 0.999) return ways;
+  const halves = splitColumn(column);
+  if (halves) ways.push({ w: halves[0].box.w + halves[1].box.w, h: Math.max(halves[0].box.h, halves[1].box.h), fixed: SIDE_GAP_IN });
+  return ways;
+}
+
+/** The ways that print every column at the largest one scale, in `room` inches of drawing width. */
+function bestWays(options: readonly (readonly ColumnWay[])[], room: number, tall: number): { scale: number; ways: readonly ColumnWay[] } {
+  let best: { scale: number; ways: readonly ColumnWay[] } = { scale: 0, ways: options.map((ways) => ways[0]!) };
+  const walk = (index: number, chosen: ColumnWay[]): void => {
+    if (index === options.length) {
+      const widths = chosen.reduce((sum, way) => sum + way.w, 0);
+      const fixed = chosen.reduce((sum, way) => sum + way.fixed, 0);
+      const scale = Math.min((room - fixed) / widths, ...chosen.map((way) => tall / way.h), MAX_DETAIL_SCALE);
+      if (scale > best.scale * 1.001) best = { scale, ways: [...chosen] };
+      return;
+    }
+    for (const way of options[index]!) walk(index + 1, [...chosen, way]);
+  };
+  walk(0, []);
+  return best;
 }
 
 /** Every item of a detail Sheet, in a Viewport of `w` x `h` inches, `columns` wide. */
@@ -271,11 +301,14 @@ export function detailItems(input: {
       const scale = Math.min(inner / box.w, tall / box.h, shared);
       // A tall stack beside its neighbours, or a thin strip alone: the mounting view beside the wiring (fitColumn).
       const fit = fitColumn(generated.column, inner, tall, input.typicals.length === 1 && input.columns === 1);
-      if (fit.halves) {
-        const side = Math.min(fit.scale, shared);
-        const [a, b] = fit.halves;
+      // A column widened for its halves (detailColumns) stands them side by side at the Sheet's one scale.
+      const cut = !fit.halves && scale < shared * 0.999 ? splitColumn(generated.column) : null;
+      const halves = fit.halves ?? (cut && sideBySideScale(cut, inner, tall, MAX_DETAIL_SCALE) >= shared * 0.999 ? cut : null);
+      if (halves) {
+        const side = fit.halves ? Math.min(fit.scale, shared) : shared;
+        const [a, b] = halves;
         let x = left + (inner - (a.box.w + b.box.w) * side - SIDE_GAP_IN) / 2;
-        for (const half of fit.halves) {
+        for (const half of halves) {
           items.push({ kind: "generated", x, y, scale: side, column: half, typicalId: typical.id });
           x += half.box.w * side + SIDE_GAP_IN;
         }
@@ -309,4 +342,27 @@ export function detailItems(input: {
     }
   });
   return items;
+}
+
+/**
+ * The scale the smallest drawing on a detail Sheet prints at, `columns` wide
+ * (Infinity when none is generated): what `detailPages` reads to keep a
+ * Sheet's words at Schneider's 5.04 pt (UI audit 21).
+ */
+export function detailSheetScale(typicals: readonly Typical[], columns: number, w: number, h: number): number {
+  // Paging asks for every Sheet on every edit; the drawings' own hashes key the answer, so it is worked out once.
+  const key = [columns, w, h, ...typicals.map((t) => `${generatedColumn(t)?.ok ? (generatedColumn(t) as { column: GeneratedColumn }).column.hash : t.id}|${typicalHeading(t)}`)].join("~");
+  const seen = sheetScales.get(key);
+  if (seen !== undefined) return seen;
+  const scale = sheetScaleOf(typicals, columns, w, h);
+  sheetScales.set(key, scale);
+  if (sheetScales.size > 500) sheetScales.delete(sheetScales.keys().next().value!);
+  return scale;
+}
+
+const sheetScales = new Map<string, number>();
+
+function sheetScaleOf(typicals: readonly Typical[], columns: number, w: number, h: number): number {
+  const scales = detailItems({ typicals, cableTypes: [], columns, w, h }).flatMap((item) => (item.kind === "generated" ? [item.scale] : []));
+  return scales.length > 0 ? Math.min(...scales) : Number.POSITIVE_INFINITY;
 }
