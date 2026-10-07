@@ -14,10 +14,10 @@ import type { SetScheduleHost } from "./table.ts";
  *   homed to IDF 1 whose panel hangs in the MDF), the backbone leg between the
  *   two closets is added: "Home run to IDF 1, backbone to MDF".
  * - With no drawn route the length is an estimate, and the Pathway says so:
- *   straight to the nearest home run on the Sheet (one to the landing closet
- *   first), along it to its end, then the backbone leg when it ends elsewhere;
- *   with no home run on the Sheet, square across (along the walls, not through
- *   them) to the closet's spot on the plan.
+ *   straight to the nearest home run to the landing closet and along it; else
+ *   square across (along the walls, not through them) to the landing closet's
+ *   place on the Sheet; else by the nearest home run, or the nearest closet the
+ *   Sheet shows, and on over the backbone.
  * - A backbone leg on one plan is square across between the two closets; to
  *   another floor it is 14 ft a floor.
  * - Slack is added once, as on a drawn run. A drawn run rounds the job's way; an
@@ -132,26 +132,29 @@ export function drawnRouteFeet(host: Host, device: Device, pathwayId: string, la
 
 type Option = { readonly feet: number; readonly words: string };
 
-/** By way of a home run on the Sheet: straight to it, along it, then the backbone leg. */
-function viaHomeRun(host: Host, sheet: Sheet, scale: number, at: Point, landing: Closet): Option | null {
-  const runs = (sheet.pathways ?? [])
+type Run = { readonly run: Pathway; readonly end: Closet; readonly off: number };
+
+/** The Sheet's home runs that name a closet, nearest the Device first. */
+function homeRunsNear(host: Host, sheet: Sheet, at: Point): Run[] {
+  return (sheet.pathways ?? [])
     .filter((item): item is Pathway => item.kind === "homeRun" && item.points.length > 1)
     .flatMap((run) => {
       const end = closetOfLabel(host, run.toLabel);
       return end ? [{ run, end, off: nearestOnPolyline(run.points, at).distance }] : [];
-    });
-  const mine = runs.filter((item) => item.end.id === landing.id);
-  const pick = [...(mine.length ? mine : runs)].sort((a, b) => a.off - b.off)[0];
+    })
+    .sort((a, b) => a.off - b.off);
+}
+
+/** Straight to the home run, along it to its end, then the backbone leg on to the landing closet. */
+function along(host: Host, pick: Run | undefined, scale: number, at: Point, landing: Closet): Option | null {
   if (!pick) return null;
   const leg = backboneFeet(host, pick.end, landing);
   if (leg === null) return null;
   return { feet: routeLengthIn(pick.run.points, at) / scale / 12 + leg, words: `Estimate: home run to ${pick.end.name}${backboneWords(pick.end, landing)}` };
 }
 
-/** Square across to the landing closet's place on the Sheet, else to the nearest closet shown and on by backbone. */
-function across(host: Host, sheet: Sheet, scale: number, at: Point, landing: Closet): Option | null {
-  const own = closetPointOn(host, landing, sheet);
-  if (own) return { feet: square(at, own) / scale / 12, words: "Estimate: no route drawn" };
+/** Square across to the nearest closet the Sheet shows, then on by backbone. */
+function viaNearestCloset(host: Host, sheet: Sheet, scale: number, at: Point, landing: Closet): Option | null {
   const shown = closetsOf(host)
     .flatMap((closet) => {
       const spot = closetPointOn(host, closet, sheet);
@@ -162,6 +165,20 @@ function across(host: Host, sheet: Sheet, scale: number, at: Point, landing: Clo
   return shown ? { feet: shown.feet, words: `Estimate: no route drawn${backboneWords(shown.closet, landing)}` } : null;
 }
 
+/**
+ * The best guess, in order: a home run to the landing closet; square across to
+ * the landing closet when the Sheet shows it; a home run to another closet and
+ * the backbone on; square across to another closet and the backbone on.
+ */
+function bestGuess(host: Host, sheet: Sheet, scale: number, at: Point, landing: Closet): Option | null {
+  const runs = homeRunsNear(host, sheet, at);
+  const own = along(host, runs.find((item) => item.end.id === landing.id), scale, at, landing);
+  if (own) return own;
+  const spot = closetPointOn(host, landing, sheet);
+  if (spot) return { feet: square(at, spot) / scale / 12, words: "Estimate: no route drawn" };
+  return along(host, runs[0], scale, at, landing) ?? viaNearestCloset(host, sheet, scale, at, landing);
+}
+
 /** The estimate for a cable with no drawn route, or null when the Sheet shows no closet and no home run. */
 export function estimatedRouteFeet(host: Host, device: Device, landing: Closet | null): RouteFeet | null {
   const at = device.placement;
@@ -170,6 +187,6 @@ export function estimatedRouteFeet(host: Host, device: Device, landing: Closet |
   const scale = sheet ? planScaleOf(sheet) : null;
   if (!sheet || !scale) return null;
   const point = { xIn: at.xIn, yIn: at.yIn };
-  const best = viaHomeRun(host, sheet, scale, point, landing) ?? across(host, sheet, scale, point, landing);
+  const best = bestGuess(host, sheet, scale, point, landing);
   return best ? { feet: estimateFeet(best.feet), pathway: best.words, estimated: true } : null;
 }

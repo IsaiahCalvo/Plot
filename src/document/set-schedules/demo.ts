@@ -1,4 +1,5 @@
 import type { Device } from "../device.ts";
+import { blockPlainName } from "../block-words.ts";
 import { isExisting, isRemoved, isWork, STATUS_WORDS } from "../device-status.ts";
 import { blockOf, categoryNameOf, locationOf, sheetOf, type SetColumn, type SetScheduleHost, type SetTable } from "./table.ts";
 
@@ -25,6 +26,14 @@ export function demoDevices(host: SetScheduleHost): Device[] {
   return host.devices.filter(isRemoved).slice().sort((a, b) => a.buildingFloor - b.buildingFloor || NUMERIC.compare(a.name, b.name));
 }
 
+/** "Wireless Access Point" for the Block named WAP, as the Legend and D01 say it (UI audit 16). */
+function deviceWords(host: SetScheduleHost, device: Device): string {
+  const block = blockOf(host, device);
+  if (!block) return categoryNameOf(host, device);
+  const series = host.stencil.series.find((item) => item.id === block.seriesId)?.name ?? "";
+  return blockPlainName(block, series);
+}
+
 export function demoSchedule(host: SetScheduleHost): SetTable {
   const rows = demoDevices(host).map((device) => ({
     deviceIds: [device.id],
@@ -32,7 +41,7 @@ export function demoSchedule(host: SetScheduleHost): SetTable {
       device.name,
       String(device.buildingFloor),
       locationOf(device, host),
-      blockOf(host, device)?.name ?? categoryNameOf(host, device),
+      deviceWords(host, device),
       device.description,
       "Remove the Device and its cable back to the closet. Turn it over to the owner.",
       sheetOf(device),

@@ -1,4 +1,5 @@
 import { deviceField, type Device } from "../device.ts";
+import { deviceSystem, type HomeHost } from "../closet-homes.ts";
 import { isWork } from "../device-status.ts";
 import type { CableSpec as WiringCable } from "../typical-gen/types.ts";
 import {
@@ -177,7 +178,10 @@ function enclosureText(host: SetScheduleHost, device: Device, home: string | und
 /** The closet a cable ends in: where its run lands, else its panel's closet, else the Device's home. */
 function landingClosetOf(host: SetScheduleHost, device: Device, run: LinkRun | null): Closet | null {
   const landed = run ? runClosetOf(host, run) : null;
-  const panel = landed ? null : panelFor(host, device);
+  // Only a door's cables go to a panel: panelFor's last guess (any ACP on the floor) would send a camera
+  // homed to a pole enclosure back to the MDF (UI audit 16).
+  const onDoor = deviceSystem(host as unknown as HomeHost, device) === "access" || landingOfDevice(host, device) !== null;
+  const panel = landed || !onDoor ? null : panelFor(host, device);
   return landed ?? (panel ? panelClosetOf(host, panel) : null) ?? homeClosetOf(host, device);
 }
 

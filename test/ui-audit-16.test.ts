@@ -11,6 +11,8 @@ import { allSheets } from "../src/document/sheet.ts";
 import { layoutSchedule, schedulePageItems } from "../src/document/set-schedules/layout.ts";
 import { setScheduleOf } from "../src/document/set-schedules/index.ts";
 import { sheetIn } from "../src/document/paper-tokens.ts";
+import { tagChanges, tagChangeText } from "../src/document/cable-tag-changes.ts";
+import { demoSchedule } from "../src/document/set-schedules/demo.ts";
 
 /** UI audit 16: round 15's Left list (docs/ui/audit-ui/ROUND-16.md). */
 
@@ -82,5 +84,36 @@ describe("UI audit 16", { timeout: 60000 }, () => {
     const rule = Math.max(...rules.map((item) => (item as { x1: number }).x1));
     // 1.9 pt of padding plus half the 0.75 pt rule, at least, on 11x17.
     expect((word as { x: number }).x - rule).toBeCloseTo(sheetIn(1.9) + sheetIn(0.75) / 2, 6);
+  });
+
+  it("ends an unlanded camera in its own closet, not at the panel on its floor", () => {
+    const doc = sample();
+    const camera = doc.devices.find((device) => device.name === "C-1-21")!;
+    const pole = { id: "enc-1", name: "ENC-1", room: "Pole P1", buildingFloor: 1, building: "Parking Lot", kind: "pole" as const };
+    const moved = {
+      ...doc,
+      closets: [...closetsOf(doc), pole],
+      devices: doc.devices.map((device) => (device.id === camera.id ? { ...device, homeClosetId: "enc-1" } : device)),
+      cableRuns: (doc.cableRuns ?? []).filter((run) => !(run.a.kind === "device" && run.a.deviceId === camera.id)),
+    };
+    const run = cableRunsOf(moved as never).find((item) => item.device === "C-1-21")!;
+    expect(run.closet).toBe("ENC-1 (Pole P1)");
+  });
+
+  it("says a cable left the schedule when its Device is now Existing, with no relabel", () => {
+    const device = { ...sample().devices[0]!, status: "existing" } as never;
+    const [change] = tagChanges({ [sample().devices[0]!.id]: ["C-01-02"] }, {}, [device]);
+    expect(change!.off).toBe("Existing to remain");
+    expect(tagChangeText(change!)).toBe(`C-01-02 is off the Cable Schedule: ${sample().devices[0]!.name} is now Existing to remain`);
+    const gone = tagChanges({ [sample().devices[0]!.id]: ["C-01-02"] }, {}, [sample().devices[0]!]);
+    expect(tagChangeText(gone[0]!)).toMatch(/is gone/);
+  });
+
+  it("names the Device in words on the Demolition List", () => {
+    const doc = sample();
+    const wap = doc.devices.find((device) => device.name.startsWith("WAP-"))!;
+    const marked = { ...doc, devices: doc.devices.map((device) => (device.id === wap.id ? { ...device, status: "remove" } : device)) };
+    const table = demoSchedule(marked as never);
+    expect(table.groups[0]!.rows[0]!.cells[3]).toBe("Wireless Access Point");
   });
 });
