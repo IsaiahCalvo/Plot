@@ -814,34 +814,42 @@
   white-space: nowrap;
 }
 
+/* The plan's Note: list, set as it prints (document/notes-layout.ts, Schneider
+   SEC-B05): the sheet's Arial at 6.29 pt on 11x17, black, regular, no box and
+   no fill. The frame is a hit box; its sizes come in as --nt-* paper inches,
+   so the words zoom with the paper like the rest of the drawing. */
 .notes-frame {
   position: absolute;
   z-index: 5;
-  display: flex;
-  flex-direction: column;
   min-width: 0;
-  background: var(--sheet-notes-fill);
-  border: 0.03in solid var(--sheet-ink);
-  box-shadow: 0 0 0 0.01in var(--sheet-notes-fill);
-  color: var(--sheet-ink);
-  overflow: hidden;
+  padding: var(--nt-pad);
+  box-sizing: border-box;
+  background: transparent;
+  border: 0;
+  color: var(--sheet-notes-ink);
+  font: 400 var(--nt-size) / var(--nt-line) var(--font-paper);
+  cursor: move;
+  touch-action: none;
 }
 
 .notes-heading {
   margin: 0;
-  padding: 0.08in 0.1in 0.02in;
-  font: 700 clamp(0.16in, calc(12px / var(--desk-zoom, 1)), 0.22in) var(--font-notes);
-  cursor: grab;
+  font: inherit;
   user-select: none;
 }
 
-.notes-frame.is-moving .notes-heading {
+.notes-frame.is-moving,
+.notes-frame.is-moving * {
   cursor: grabbing;
 }
 
 .notes-frame.is-passive {
   pointer-events: none;
-  opacity: 0.92;
+}
+
+/* Hovered or picked, the box shows where it is: a thin pick-color line, off paper. */
+.notes-frame:hover {
+  outline: calc(1px / var(--desk-zoom, 1)) solid var(--select);
 }
 
 /* Picked for the Delete key (src/sheet/manage-ui.ts): an outline, so the paper's box does not move. */
@@ -852,106 +860,113 @@
   outline-offset: 2px;
 }
 
+.notes-frame.is-picked {
+  outline: calc(1px / var(--desk-zoom, 1)) solid var(--select);
+  outline-offset: 0;
+}
+
+/* Rayon's handle (handles.ts): 8 px white squares with a 1 px pick-color
+   border, the same size on screen at every zoom, on the corners and the edge
+   middles. Shown when the box is picked. */
+.notes-handle {
+  position: absolute;
+  display: none;
+  width: calc(var(--handle-px, 8) * 1px / var(--desk-zoom, 1));
+  height: calc(var(--handle-px, 8) * 1px / var(--desk-zoom, 1));
+  box-sizing: border-box;
+  border: calc(1px / var(--desk-zoom, 1)) solid var(--select);
+  background: var(--paper);
+  transform: translate(-50%, -50%);
+  z-index: 1;
+}
+
+.notes-handle:hover {
+  background: var(--accent-wash);
+}
+
+.notes-frame.is-picked .notes-handle {
+  display: block;
+}
+
 .marker-mark.is-dragging {
   cursor: grabbing;
   opacity: 0.85;
 }
 
 .notes-list {
-  margin: 0;
-  padding: 0 0.1in 0.12in 0.1in;
+  margin: var(--nt-head) 0 0;
+  padding: 0;
   list-style: none;
-  flex: 1 1 auto;
-  min-height: 0;
-  overflow: auto;
-  display: grid;
-  align-content: start;
-  gap: 0.06in;
 }
 
 .notes-item {
   display: grid;
-  grid-template-columns: 0.46in minmax(0, 1fr);
-  gap: 0.05in;
+  grid-template-columns: var(--nt-text) minmax(0, 1fr);
+  padding-left: var(--nt-num);
   align-items: start;
 }
 
 .notes-index {
   display: flex;
   align-items: baseline;
-  justify-content: flex-end;
-  gap: 0.02in;
   min-width: 0;
-  font: 700 clamp(0.14in, calc(11px / var(--desk-zoom, 1)), 0.2in) var(--font-notes);
 }
 
 .notes-item.is-selected .notes-text,
 .notes-item.is-selected .notes-number {
-  outline: 0.02in solid var(--sheet-device);
+  background: var(--accent-wash);
 }
 
 .notes-number,
 .notes-text {
   margin: 0;
-  width: 100%;
   min-width: 0;
   max-width: 100%;
   border: 0;
   border-radius: 0;
   background: transparent;
   color: inherit;
-  padding: 0.01in 0.02in;
+  padding: 0;
   box-shadow: none;
+  font: inherit;
+  cursor: inherit;
 }
 
 .notes-number {
-  font: 700 clamp(0.14in, calc(11px / var(--desk-zoom, 1)), 0.2in) var(--font-notes);
-  text-align: right;
-  padding: 0;
+  width: 2.2ch;
+  text-align: left;
 }
 
 .notes-text {
-  font: clamp(0.13in, calc(11px / var(--desk-zoom, 1)), 0.18in) / 1.25 var(--font-notes);
+  width: 100%;
   resize: none;
-  min-height: 0.34in;
-  overflow: auto;
+  min-height: var(--nt-line);
+  overflow: hidden;
   white-space: pre-wrap;
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
+  field-sizing: content;
+}
+
+.notes-number:focus,
+.notes-text:focus {
+  outline: calc(1px / var(--desk-zoom, 1)) solid var(--select);
+  cursor: text;
 }
 
 /* The paper's note shows a page reference as the Notes pane's chip while you
    type (sheet/note-chips.ts): the copy behind the field takes its face. */
 .notes-field .nl-mirror {
-  padding: 0.01in 0.02in;
+  padding: 0;
   color: inherit;
-  font: clamp(0.13in, calc(11px / var(--desk-zoom, 1)), 0.18in) / 1.25 var(--font-notes);
+  font: inherit;
   letter-spacing: normal;
   overflow: hidden;
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
 }
 
 .notes-field.has-chips .notes-text {
   color: transparent;
-  caret-color: var(--sheet-ink);
-}
-
-.notes-number:focus,
-.notes-text:focus {
-  outline: 0.02in solid var(--legacy-focus);
-}
-
-.notes-resize {
-  position: absolute;
-  right: 0;
-  bottom: 0;
-  width: 0.18in;
-  height: 0.18in;
-  padding: 0;
-  border: 0;
-  border-radius: 0;
-  background:
-    linear-gradient(135deg, transparent 50%, var(--sheet-ink) 50%) no-repeat;
-  cursor: nwse-resize;
+  caret-color: var(--sheet-notes-ink);
 }
 
 .marker-layer {

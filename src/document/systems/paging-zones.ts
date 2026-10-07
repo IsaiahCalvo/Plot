@@ -3,6 +3,7 @@ import type { PartSpec } from "../typical-gen/types.ts";
 import { cableTypeByCode } from "../cable-types.ts";
 import { cableCodesOf, gaugeOf, runLengths, seriesPrefix, typicalCodeOf, typicalOfDevice, type SystemHost } from "./host.ts";
 import { maxRunFt } from "./paging-products.ts";
+import { lensRole } from "./lens-roles.ts";
 import { SYSTEM_PRODUCTS, type SystemProduct } from "./products.ts";
 
 /**
@@ -162,20 +163,39 @@ export function withAmpZoneLines(host: Pick<SystemHost, "stencil" | "typicals" |
   const devices = host.devices.map((device) => {
     const cable = device.cable;
     if (!cable || cable.override || cable.kind !== "list") return device;
-    const item = cable.items.find((one) => one.cableTypeId === line.id);
+    // The head end's LENS input (V17's "From LENS Relay (Type V15)") runs only when the job has LENS (bughunt 18).
+    const lens = lensLine(host, device);
+    if (lens && cable.items.some((one) => one.cableTypeId === lens)) {
+      changed = true;
+      const items = cable.items.filter((one) => one.cableTypeId !== lens);
+      device = { ...device, cable: { ...cable, items } };
+    }
+    const now = device.cable as typeof cable;
+    const item = now.items.find((one) => one.cableTypeId === line.id);
     if (!item) return device;
     if (isIdleHeadEnd(host, device)) {
       changed = true;
-      return { ...device, cable: { ...cable, items: cable.items.filter((one) => one !== item) } };
+      return { ...device, cable: { ...now, items: now.items.filter((one) => one !== item) } };
     }
     if (!isAmplifier(host, device)) return device;
     const channels = ampChannels(host, device);
     const want = Math.max(1, Math.min(ampZones(device).length, channels || Infinity));
     if (item.count === want) return device;
     changed = true;
-    return { ...device, cable: { ...cable, items: cable.items.map((one) => (one === item ? { ...one, count: want } : one)) } };
+    return { ...device, cable: { ...now, items: now.items.map((one) => (one === item ? { ...one, count: want } : one)) } };
   });
   return changed ? devices : host.devices;
+}
+
+/**
+ * The Cable Type id of a Device's LENS input line ("From LENS Relay"), when its Typical has one and the job has
+ * no LENS Device to drive it; null otherwise.
+ */
+function lensLine(host: Pick<SystemHost, "stencil" | "typicals" | "cableTypes" | "devices">, device: Device): string | null {
+  const cable = typicalOfDevice(host, device)?.wiring?.cables.find((c) => /from lens relay/i.test(c.home ?? ""));
+  if (!cable) return null;
+  if (host.devices.some((d) => d !== device && lensRole(host, d) !== null)) return null;
+  return cableTypeByCode(host.cableTypes, cable.code)?.id ?? null;
 }
 
 export function pagingZones(host: SystemHost): Zone[] {

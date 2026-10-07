@@ -1,11 +1,12 @@
 import { describe, expect, it } from "vitest";
 import { defaultStroke, shapeBox, type Shape } from "../src/document/shapes.ts";
 import { PX_PER_IN } from "../src/sheet/camera.ts";
+import { armPx } from "../src/sheet/handle-kit.ts";
 import {
+  adaptiveHandleSpec,
   boxHandles,
   HANDLE_GAP_PX,
   ROTATE_ARM_PX,
-  ROTATE_ZONE_OFFSET_PX,
   ROTATE_GRAB_R_PX,
   rotateGrabUnits,
 } from "../src/sheet/handles.ts";
@@ -50,14 +51,15 @@ function line(ax: number, ay: number, bx: number, by: number, id = "l1"): Shape 
 const screenPx = (units: number, zoom: number): number => units * zoom;
 
 describe("the rotate handle stands off the body in screen pixels", () => {
-  it("keeps its turn zone the same distance off the corner on screen at every zoom", () => {
+  it("keeps Survey's stem the same length above the top edge on screen at every zoom", () => {
     const shape = rect(1, 1, 4, 3);
     const box = shapeBox(shape);
     for (const zoom of ZOOMS) {
       const rotate = boxHandles({ box, zoom }).find((handle) => handle.id === "mtr");
       expect(rotate).toBeDefined();
-      const off = Math.hypot(box.xIn - rotate!.xIn, box.yIn - rotate!.yIn) * PX_PER_IN;
-      expect(screenPx(off, zoom)).toBeCloseTo(ROTATE_ZONE_OFFSET_PX, 6);
+      const off = (box.yIn - rotate!.yIn) * PX_PER_IN;
+      expect(screenPx(off, zoom)).toBeCloseTo(armPx(adaptiveHandleSpec({ box, zoom })), 6);
+      expect(screenPx(off, zoom)).toBeGreaterThanOrEqual(36);
     }
   });
 

@@ -1,6 +1,7 @@
 import { MIN_ZOOM } from "../document/drawing-geometry.ts";
 import type { Box, Shape } from "../document/shapes.ts";
 import { vertexMidpoints, vertexSpec } from "../document/vertex-edit.ts";
+import { armPx, isCenterPin, kitTier, pinPoint, type Pin } from "./handle-kit.ts";
 
 /**
  * Every draggable handle in one place, as pure geometry.
@@ -13,10 +14,10 @@ import { vertexMidpoints, vertexSpec } from "../document/vertex-edit.ts";
  */
 
 /**
- * Screen-pixel sizes. Version 3 takes Rayon's measured handle: an 8 x 8 white
- * square with a 1 px blue border at every corner of the box, and a line gets
- * the same square on its two ends only (rayon-live-study.md section 6). Rayon
- * has no edge bars and no rotate arm; turning is a zone just outside a corner.
+ * Screen-pixel sizes. A line's two ends and the vertex grips keep Rayon's
+ * 8 x 8 white square (rayon-live-study.md section 6). The box set -- corners,
+ * edges, the rotate handle and the pin -- is Survey's, and its sizes live in
+ * handle-kit.ts (Isaiah, 2026-10-07: "Study my app called Survey").
  */
 export const HANDLE_PX = 8;
 export const ENDPOINT_PX = 8;
@@ -25,10 +26,6 @@ export const EDGE_BAR_PX = { length: 24, thickness: 6 };
 export const ROTATE_R_PX = 5.5;
 export const RING_PX = 1;
 export const HANDLE_GAP_PX = 4;
-
-/** The invisible turn zone off each corner: its radius and how far out it sits. */
-export const ROTATE_ZONE_R_PX = 9;
-export const ROTATE_ZONE_OFFSET_PX = 12;
 
 /**
  * The rotate handle's stem, in screen pixels, measured from the top-center box
@@ -85,10 +82,10 @@ export function rotateGrabUnits(zoom: number): number {
   return unitsFor(px, zoom);
 }
 
-export type HandleId = "tl" | "mt" | "tr" | "mr" | "br" | "mb" | "bl" | "ml" | "mtr" | "p1" | "p2" | "bend" | `v${number}` | `m${number}`;
+export type HandleId = "tl" | "mt" | "tr" | "mr" | "br" | "mb" | "bl" | "ml" | "mtr" | "pin" | "p1" | "p2" | "bend" | `v${number}` | `m${number}`;
 
 /** `vertex` is a grip on a vertex; `ghost` sits on a side's middle and adds one. */
-export type HandleShape = "square" | "endpoint" | "diamond" | "bar-h" | "bar-v" | "rotate" | "vertex" | "ghost";
+export type HandleShape = "square" | "endpoint" | "diamond" | "bar-h" | "bar-v" | "rotate" | "pin" | "vertex" | "ghost";
 
 /** The index a `v3` or `m3` handle names, or null for any other handle. */
 export function gripIndex(id: string | null, prefix: "v" | "m"): number | null {
@@ -130,7 +127,7 @@ export function handleModeFor(shape: Shape): HandleMode {
   return shape.geom.kind === "line" || shape.geom.kind === "arrow" || shape.geom.kind === "wall" || shape.geom.kind === "divider" || shape.geom.kind === "matchline" ? "ends" : "box";
 }
 
-/** Spec 5.3 -- the set degrades rather than letting grabbers overlap. */
+/** Spec 5.3 -- the set degrades rather than letting grabbers overlap. Survey's tiers. */
 export type HandleSpec = "all" | "corners" | "single";
 
 export function adaptiveHandleSpec(input: { box: Box; zoom: number; alwaysAll?: boolean }): HandleSpec {
@@ -138,19 +135,16 @@ export function adaptiveHandleSpec(input: { box: Box; zoom: number; alwaysAll?: 
     return "all";
   }
   const px = (inches: number): number => inches * 96 * Math.max(input.zoom, MIN_ZOOM);
-  const boxW = px(input.box.widthIn);
-  const boxH = px(input.box.heightIn);
-  const r = HANDLE_PX / 2;
-  const gap = HANDLE_GAP_PX;
-  if (!(boxW >= r * 2 + gap && boxH >= r * 2 + gap)) {
-    return "single";
-  }
-  const allFit = boxW >= r * 2 + EDGE_BAR_PX.length + gap * 2 && boxH >= r * 2 + EDGE_BAR_PX.length + gap * 2;
-  return allFit ? "all" : "corners";
+  return kitTier(px(input.box.widthIn), px(input.box.heightIn));
 }
 
-/** The box handles for a selection box, already culled for its size. Spec 5.3. */
-export function boxHandles(input: { box: Box; zoom: number; rotation?: boolean; alwaysAll?: boolean }): Handle[] {
+/**
+ * The box handles for a selection box, already culled for its size: Survey's
+ * set (selection-handles ruling 1). Round corners, a pill on each edge, the
+ * rotate handle on its stem above the top middle, and Visio's pin (ruling 2).
+ * `pin` is where the pin sits inside the box; the center when left out.
+ */
+export function boxHandles(input: { box: Box; zoom: number; rotation?: boolean; alwaysAll?: boolean; pin?: Pin | null }): Handle[] {
   const spec = adaptiveHandleSpec({ box: input.box, zoom: input.zoom, alwaysAll: input.alwaysAll });
   const x0 = input.box.xIn;
   const y0 = input.box.yIn;
@@ -167,19 +161,25 @@ export function boxHandles(input: { box: Box; zoom: number; rotation?: boolean; 
     { id: "br", shape: "square", xIn: x1, yIn: y1 },
     { id: "bl", shape: "square", xIn: x0, yIn: y1 },
   ];
-  if (spec === "corners" || input.rotation === false) {
-    return corners;
+  const edges: Handle[] =
+    spec === "all"
+      ? [
+          { id: "mt", shape: "bar-h", xIn: cx, yIn: y0 },
+          { id: "mr", shape: "bar-v", xIn: x1, yIn: cy },
+          { id: "mb", shape: "bar-h", xIn: cx, yIn: y1 },
+          { id: "ml", shape: "bar-v", xIn: x0, yIn: cy },
+        ]
+      : [];
+  if (input.rotation === false) {
+    return [...edges, ...corners];
   }
-  // Rayon draws no rotate arm. A turn starts from a zone just outside any
-  // corner, as in Figma; the zones paint nothing and only change the cursor.
-  const out = unitsFor(ROTATE_ZONE_OFFSET_PX, input.zoom) / 96 / Math.SQRT2;
-  const zones: Handle[] = corners.map((corner) => ({
-    id: "mtr",
-    shape: "rotate",
-    xIn: corner.xIn + (corner.xIn < cx ? -out : out),
-    yIn: corner.yIn + (corner.yIn < cy ? -out : out),
-  }));
-  return [...zones, ...corners];
+  const arm = unitsFor(armPx(spec), input.zoom) / 96;
+  const pin = pinPoint(input.box, input.pin);
+  const rotate: Handle = { id: "mtr", shape: "rotate", xIn: cx, yIn: y0 - arm };
+  // A small box keeps its pin hidden in the center, so the pin never covers
+  // the body he grabs to move it. A pin he moved always shows.
+  const showPin = spec === "all" || !isCenterPin(input.pin);
+  return showPin ? [...edges, ...corners, rotate, { id: "pin", shape: "pin", xIn: pin.xIn, yIn: pin.yIn }] : [...edges, ...corners, rotate];
 }
 
 /**
@@ -190,7 +190,7 @@ export function boxHandles(input: { box: Box; zoom: number; rotation?: boolean; 
  * can take one (draw.io). `boxMode` swaps that for the box handles, Survey's
  * double-click state. Line, Arrow and Wall keep their two ends and the bend.
  */
-export function handlesForShape(input: { shape: Shape; box: Box; zoom: number; boxMode?: boolean }): Handle[] {
+export function handlesForShape(input: { shape: Shape; box: Box; zoom: number; boxMode?: boolean; pin?: Pin | null }): Handle[] {
   const geom = input.shape.geom;
   if (geom.kind === "line" || geom.kind === "arrow") {
     // draw.io's edge: its two ends, a grip on the bend point when there is one,
@@ -238,5 +238,7 @@ export function handlesForShape(input: { shape: Shape; box: Box; zoom: number; b
     return [...ghosts, ...grips];
   }
   // A Cloud keeps every handle: losing an axis on a revision cloud is a bug.
-  return boxHandles({ box: input.box, zoom: input.zoom, alwaysAll: geom.kind === "cloud" });
+  // A Text box, Callout or Image keeps its words square to the page: no turn.
+  const turns = geom.kind !== "text" && geom.kind !== "callout" && geom.kind !== "image";
+  return boxHandles({ box: input.box, zoom: input.zoom, alwaysAll: geom.kind === "cloud", rotation: turns, pin: input.pin });
 }

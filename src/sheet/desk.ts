@@ -687,7 +687,7 @@ export function bindDesk(input: {
   onSelectItems?: (items: readonly PickItem[]) => void;
   onMoveShapes?: (ids: readonly string[], dxIn: number, dyIn: number, policy: EditPolicy) => void;
   onResizeShape?: (id: string, box: Box, policy: EditPolicy) => void;
-  onRotateShape?: (id: string, deg: number, policy: EditPolicy) => void;
+  onRotateShape?: (id: string, deg: number, policy: EditPolicy, center?: { xIn: number; yIn: number }) => void;
   onSetShapeEnd?: (id: string, end: ShapeEnd, point: ScalePoint, policy: EditPolicy) => void;
   onEditVertex?: (id: string, op: VertexOp, policy: EditPolicy) => void;
   onDeleteShapes?: (ids: readonly string[]) => void;
@@ -725,7 +725,7 @@ export function bindDesk(input: {
   onSelectNote?: (noteId: string | null) => void;
   onEditNote?: (noteId: string, patch: { number?: number; text?: string }) => void;
   onMoveNotes?: (xIn: number, yIn: number) => void;
-  onResizeNotes?: (widthIn: number, heightIn: number) => void;
+  onResizeNotes?: (box: { xIn: number; yIn: number; widthIn: number; heightIn: number }) => void;
   onAddNotes?: () => void;
   onMoveSheetTable?: (xIn: number, yIn: number) => void;
   onMoveSheetView?: (viewId: string, xIn: number, yIn: number) => void;
@@ -2096,7 +2096,7 @@ export function bindDesk(input: {
     onSelectNote: (noteId) => input.onSelectNote?.(noteId),
     onEditNote: (noteId, patch) => input.onEditNote?.(noteId, patch),
     onMoveNotes: (xIn, yIn) => input.onMoveNotes?.(xIn, yIn),
-    onResizeNotes: (widthIn, heightIn) => input.onResizeNotes?.(widthIn, heightIn),
+    onResizeNotes: (box) => input.onResizeNotes?.(box),
   });
 
   input.root.querySelector<HTMLButtonElement>("[data-add-notes]")?.addEventListener("click", () => {
