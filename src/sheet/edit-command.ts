@@ -92,11 +92,11 @@ export function paintPreview(): void {
 }
 
 /** Sends one action; a once command then hands the desk back to Select with the result picked. */
-export function send(action: PlotAction, word: string, once: boolean): boolean {
+export function send(action: PlotAction, word: string, once: boolean, step?: { label: string; run: () => void }): boolean {
   const host = editHost.peek();
   if (!host) return false;
   const before = new Set(desk?.sheet.shapes.map((shape) => shape.id) ?? []);
-  const ok = host.run(action, word);
+  const ok = step ? host.run(action, word, step) : host.run(action, word);
   if (ok && (action.type === "offsetLine" || action.type === "filletLines" || action.type === "chamferLines") && desk) {
     // The model leaves these picks alone; Rayon leaves the result picked.
     const kept = action.type === "offsetLine" ? [] : [action.firstId, action.secondId];
