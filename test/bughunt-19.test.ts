@@ -12,6 +12,8 @@ import { DOOR_VERKADA_MANTRAP } from "../src/document/typical-gen/presets/door-v
 import { manTrapPartners, withManTrapNote } from "../src/document/set-schedules/man-trap.ts";
 import { builtinTypicalsLibrary as library } from "../src/document/typicals-builtin.ts";
 import { buildRiserModel, type RiserHost } from "../src/document/riser/riser-model.ts";
+import { closetsOf } from "../src/document/wall-fields/closets.ts";
+import { closetGear } from "../src/document/wall-fields/gear.ts";
 
 let root = "";
 
@@ -211,5 +213,15 @@ describe("bughunt 19: a small hotel", { timeout: 240000 }, () => {
     const mdf = model.closets.find((info) => info.closet.name === "MDF")!;
     const paging = mdf.direct?.find((run) => run.code.includes("U1"));
     expect(paging?.lines).toEqual(["PA-1-01"]);
+  });
+
+  it("hangs the head end's speakers on its own cabinet, with no second amplifier cabinet, and counts each line once", () => {
+    const doc = docOf(JOB);
+    const closets = closetsOf(doc as never);
+    const gear = closetGear(doc as never, closets.find((c) => c.name.startsWith("MDF"))!, closets.length, closets);
+    const pa = gear.wall.filter((g) => g.tag === "PA-1-01");
+    expect(pa.map((g) => g.partNumber)).toEqual(["MA-EWR-10-17SD"]);
+    expect(pa[0]!.lands.map((l) => l.tag)).toEqual(["SPK-1-01"]);
+    expect(gear.runs.find((r) => r.code === "U1")?.count).toBe(1);
   });
 });
