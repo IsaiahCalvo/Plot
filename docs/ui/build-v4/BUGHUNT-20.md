@@ -80,4 +80,8 @@ Tests: `test/bughunt-20.test.ts`, "a colocation suite" (5).
 
 ## Tests
 
-- See the gates in the hand-back of this hunt.
+- `npx tsc --noEmit`: clean.
+- `npx vitest run --maxWorkers=1`: 375 files, 3,927 passed, 3 skipped, 8 failed. Mine: `bughunt-7-left` (a camera sent to another closet lost its same-step move; fixed in 0285a60 and f5b3cec). Load: `bughunt-2` and `page-card` (5 s timeouts; they pass alone). Not this hunt's: `shell` and `whole-set` (the zoom range reads 30 where the tests want 8, from a merged helper change; they fail alone too), and the `title-block-expand-walk` and `viewport-owns-walk` browser steps (helpers' areas, under load). `test/bughunt-20.test.ts`: 11.
+- `npm run test:walk` (throwaway jobs root): 97 steps, 1 failure, twice: the phone leg's "Duplicate Sheet" menu item is not visible (`[data-duplicate-sheet]`), from the phone chrome the right rail work is changing. Not touched here.
+- `npm run site:build`: built (36 files, 13.69 MB).
+- `npm run test:rebuild`: 25 of 25 pages match. UI audit 21 made the set 25 pages, and Text boxes now print at 6.29 pt, so the rebuild script read no words in the site plan's boxes ("Type some text"). `scripts/agent-rebuild/rebuild-site.mjs` now reads words under 7 pt, gives each box its printed size, and finds a Callout's leader on any edge of its box.
