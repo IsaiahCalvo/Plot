@@ -13,7 +13,7 @@ import { setScheduleKindOfSheet } from "../src/document/set-schedules/sheets.ts"
 function bigJob(): PlotDocument {
   let doc = applyAction({ document: createProject({ name: "Old Job" }), action: { type: "createSheet", section: "B", buildingFloor: 1 } });
   doc = applyAction({ document: doc, action: { type: "createSheet", section: "D", buildingFloor: 1 } });
-  for (let index = 0; index < 30; index += 1) {
+  for (let index = 0; index < 40; index += 1) {
     doc = applyAction({ document: doc, action: { type: "dropDevice", sheetId: "B1", blockId: "block-c", xIn: 2 + (index % 10) * 1.5, yIn: 2 + Math.floor(index / 10) * 2 } });
   }
   return applyAction({ document: doc, action: { type: "addNotes", sheetId: "D1" } });

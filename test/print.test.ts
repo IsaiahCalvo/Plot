@@ -204,19 +204,19 @@ describe("Issue one Arch D PDF", () => {
   });
 
   it("tightens leftover rows onto the previous Sheet instead of a lonely last page", async () => {
-    const twentyFive = withIssuedSet(25);
+    const twentyFive = withIssuedSet(31);
     expect(issuedSheets(twentyFive).filter((sheet) => isPatchingSheet(sheet))).toHaveLength(1);
     const packed = inspectIssuePdf(await renderIssuePdf(twentyFive, { kind: "all" }));
     expect(packed.pageCount).toBe(2);
-    expect(packed.text[1]).toContain("C-1-25");
+    expect(packed.text[1]).toContain("C-1-31");
     const ps1 = issuedSheets(twentyFive).find((item) => item.id === "D1")!;
-    const packedLayout = patchingLayoutFor(ps1, 25, twentyFive.patchingTableStyle);
-    expect(packedLayout.rowHeightIn * 26 + packedLayout.headerIn + packedLayout.marginIn * 2).toBeLessThanOrEqual(viewportBoxInches(ps1).h);
-    expect(ps1TypePt(twentyFive, 25)).toBeGreaterThanOrEqual(
+    const packedLayout = patchingLayoutFor(ps1, 31, twentyFive.patchingTableStyle);
+    expect(packedLayout.rowHeightIn * 32 + packedLayout.headerIn + packedLayout.marginIn * 2).toBeLessThanOrEqual(viewportBoxInches(ps1).h);
+    expect(ps1TypePt(twentyFive, 31)).toBeGreaterThanOrEqual(
       PATCHING_TABLE_STYLE_FLOOR.typePt,
     );
 
-    const twentySix = withIssuedSet(26);
+    const twentySix = withIssuedSet(32);
     expect(issuedSheets(twentySix).filter((sheet) => isPatchingSheet(sheet)).map((sheet) => sheet.id)).toEqual([
       "D1",
       "D2",
