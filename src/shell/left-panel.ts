@@ -35,19 +35,19 @@ function escapeAttr(value: string): string {
 
 const RAIL: readonly (readonly { pane: LeftPane; label: string; glyph: IconName; key?: string }[])[] = [
   [
-    { pane: "sheets", label: "Sheets", glyph: "sheet" },
-    { pane: "layers", label: "Layers", glyph: "layers", key: keyText("panel-layers") },
+    { pane: "sheets", label: "Sheets", glyph: "sheet", key: keyText("pane-1") },
+    { pane: "layers", label: "Layers", glyph: "layers", key: keyText("pane-2") },
   ],
   [
-    { pane: "stencil", label: "Stencil", glyph: "block", key: keyText("panel-stencil") },
-    { pane: "schedules", label: "Schedules", glyph: "table", key: keyText("panel-schedules") },
-    { pane: "typicals", label: "Typicals", glyph: "typical" },
-    { pane: "closets", label: "Closets and riser", glyph: "network" },
-    { pane: "links", label: "Links", glyph: "route" },
+    { pane: "stencil", label: "Stencil", glyph: "block", key: keyText("pane-3") },
+    { pane: "schedules", label: "Schedules", glyph: "table", key: keyText("pane-4") },
+    { pane: "typicals", label: "Typicals", glyph: "typical", key: keyText("pane-5") },
+    { pane: "closets", label: "Closets and riser", glyph: "network", key: keyText("pane-6") },
+    { pane: "links", label: "Links", glyph: "route", key: keyText("pane-7") },
   ],
   [
-    { pane: "notes", label: "Notes", glyph: "notes", key: keyText("panel-notes") },
-    { pane: "markups", label: "Markups", glyph: "list" },
+    { pane: "notes", label: "Notes", glyph: "notes", key: keyText("pane-8") },
+    { pane: "markups", label: "Markups", glyph: "list", key: keyText("pane-9") },
     { pane: "history", label: "History", glyph: "history" },
   ],
 ];

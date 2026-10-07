@@ -1,11 +1,12 @@
 import type { PlotAction, PlotDocument } from "../document/model.ts";
 import type { Sheet } from "../document/sheet.ts";
 import { MASTER_ABBREVIATIONS } from "../document/abbreviations.ts";
-import { abbreviationsFor, legendRows, legendSymbols } from "../document/front-data.ts";
+import { abbreviationsFor, cablesInSet, legendRows, legendSymbols } from "../document/front-data.ts";
+import { railWindowHtml, windowButtonHtml } from "./rail-more.ts";
 import { legendOrderKey, legendWordsKey, LEGEND_WORDS_MAX } from "../document/legend-overrides.ts";
 import { icon } from "./icons.ts";
 import { cableTypesPanelHtml, cableTypesClickAction, cableTypesFieldAction } from "./front-cable-panel.ts";
-import { frontOf, ISSUE_STATUSES, isIssueStatus, type FrontEdit } from "../document/front-matter.ts";
+import { attachmentsOf, frontOf, ISSUE_STATUSES, rfisOf, isIssueStatus, type FrontEdit } from "../document/front-matter.ts";
 import { frontSheetOf, isFrontSheet } from "../document/front-sheets.ts";
 import { listOverflow } from "../document/front-layout.ts";
 import { legendRowHidden, legendRowKey } from "../document/overrides.ts";
@@ -124,6 +125,59 @@ export function frontPanelHtml(document: PlotDocument, sheet: Sheet): string {
   if (sheet.kind === "drawingList") return `${section("front-list", "Drawing List", listRows(document))}${attached}${rfis}`;
   const combined = frontOf(document).combineLegendAndList ? section("front-list", "Drawing List", listRows(document)) : section("front-list", "Drawing List", row("List", seg("data-front-combine", false, ["Own Sheet", "On Legend"], "Where the Drawing List prints")));
   return `${section("front-legend", "Legend symbols", legendRowsHtml(document))}${section("front-legend-words", "Legend rows", legendWordsHtml(document))}${section("front-cables", "Cable Types", cableTypesPanelHtml(document))}${section("front-abbr", "Abbreviations", abbreviationRows(document))}${combined}${frontOf(document).combineLegendAndList ? `${attached}${rfis}` : ""}`;
+}
+
+/** A row of window buttons, one per list, in the rail's own section. */
+function windowRows(rows: readonly (readonly [string, string, string])[]): string {
+  return `<div class="fp-window-rows">${rows.map(([key, label, count]) => windowButtonHtml(key, label, count)).join("")}</div>`;
+}
+
+/**
+ * The front Sheets in the rail that never scrolls (right-rail redesign): the
+ * Cover's four facts stay; each long list (Legend rows, Cable Types,
+ * Abbreviations, Attached documents, Pending RFIs) opens as a window with
+ * room for it, and the help notes go behind More.
+ */
+export function frontRailParts(document: PlotDocument, sheet: Sheet): { main: string; more: string; windows: string } {
+  if (!isFrontSheet(sheet)) return { main: "", more: "", windows: "" };
+  if (sheet.kind === "cover") {
+    const rows = coverRows(document).split(`<p class="pp-note">`);
+    const notes = rows.slice(1).map((note) => `<p class="pp-note">${note}`).join("");
+    return { main: section("front-cover", "Cover", rows[0] ?? ""), more: section("front-cover-more", "Cover", notes), windows: "" };
+  }
+  const front = frontOf(document);
+  const list = attachmentsCount(document);
+  const docs: [string, string, string] = ["front-attach", "Attached documents", list];
+  const rfis: [string, string, string] = ["front-rfi", "Pending RFIs", String(rfisCount(document))];
+  const windows = [
+    railWindowHtml("front-attach", "Attached documents", section("front-attach", "Attached documents", attachPanelHtml(document))),
+    railWindowHtml("front-rfi", "Pending RFIs", section("front-rfi", "Pending RFIs", rfiPanelHtml(document))),
+  ];
+  if (sheet.kind === "drawingList") {
+    return { main: `${section("front-list", "Drawing List", listRows(document))}${section("front-lists", "Lists", windowRows([docs, rfis]))}`, more: "", windows: windows.join("") };
+  }
+  const legend = `${section("front-legend", "Legend symbols", legendRowsHtml(document))}${section("front-legend-words", "Legend rows", legendWordsHtml(document))}`;
+  windows.push(
+    railWindowHtml("front-legend", "Legend rows", legend, { wide: true }),
+    railWindowHtml("front-cables", "Cable Types", section("front-cables", "Cable Types", cableTypesPanelHtml(document))),
+    railWindowHtml("front-abbr", "Abbreviations", section("front-abbr", "Abbreviations", abbreviationRows(document)), { wide: true }),
+  );
+  const lists: [string, string, string][] = [
+    ["front-legend", "Legend rows", String(legendSymbols(document).length)],
+    ["front-cables", "Cable Types", String(cablesInSet(document).length)],
+    ["front-abbr", "Abbreviations", String(abbreviationsFor(document).length)],
+  ];
+  if (front.combineLegendAndList) lists.push(docs, rfis);
+  const where = front.combineLegendAndList ? listRows(document) : row("List", seg("data-front-combine", false, ["Own Sheet", "On Legend"], "Where the Drawing List prints"));
+  return { main: `${section("front-lists", "Legend", windowRows(lists))}${section("front-list", "Drawing List", where)}`, more: "", windows: windows.join("") };
+}
+
+function attachmentsCount(document: PlotDocument): string {
+  return String(attachmentsOf(frontOf(document)).length);
+}
+
+function rfisCount(document: PlotDocument): number {
+  return rfisOf(frontOf(document)).length;
 }
 
 /** An "Add front Sheets" button for a Project from before them. */

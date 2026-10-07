@@ -7,7 +7,7 @@
 const RIGHT = ".region-right-rail";
 const SHEETS = ["A1", "A2", "A3", "B1", "B2", "C1", "D1", "D2", "G1", "G2", "G3", "G4", "G5", "G6", "H1", "H2", "I1", "K1", "L1", "N1", "O1", "O2", "T1"];
 
-/** What sweep 1 already pressed on every Sheet: the Project fold, Tool sets, the bottom bar. */
+/** What sweep 1 already pressed on every Sheet: the Project settings (now in their window), Tool sets (now on the dock), the bottom bar. */
 export const COMMON_SKIP = ["data-pp-edit=project-", "data-pp-symbol-set", "data-pp-black-symbols", "data-pp-paper", "data-toolset", "data-history", "data-snap", "data-flyout=", "data-pp-fold=project", "data-pp-fold=toolsets", "data-toast-close"];
 
 export const openSheet = async (page, id) => {

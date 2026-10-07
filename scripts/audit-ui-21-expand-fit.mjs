@@ -1,7 +1,8 @@
 // UI audit 21, Isaiah's comment on Title block Expand: "Why is this so long?
 // Can't you just get it to fit within the left and right rails?" Opens the
-// expanded copy at 1440, 1280 and 390 wide and measures that it sits between
-// the rails with no sideways scroll and every field reads at 12 px or more.
+// expanded copy at 1440, 1280 and 390 wide and measures that the whole strip
+// sits between the rails, centred, with no sideways scroll. The smallest field
+// size is reported, not required.
 // Point it at a dev server whose PLOT_JOBS_ROOT is a throwaway folder:
 //   node scripts/audit-ui-21-expand-fit.mjs http://127.0.0.1:5961 docs/ui/audit-ui/round-21 after
 import { chromium } from "playwright";
@@ -29,7 +30,7 @@ export function fitFacts(page) {
     const least = px.reduce((a, b) => (b.px < a.px ? b : a), { name: "", px: Infinity });
     const c = card?.getBoundingClientRect();
     return {
-      flow: strip?.dataset.flow ?? null,
+      strip: (() => { const r = strip?.querySelector(":scope > .tb-inner")?.getBoundingClientRect(); return r ? { left: Math.round(r.left), right: Math.round(r.right) } : null; })(),
       scale: Math.round(scale * 1000) / 1000,
       card: c ? { left: Math.round(c.left), right: Math.round(c.right), top: Math.round(c.top), bottom: Math.round(c.bottom) } : null,
       leftRail: desk ? Math.round(desk.left) : 0,
@@ -52,8 +53,9 @@ for (const [w, h] of [[1440, 900], [1280, 800], [390, 844]]) {
   await finishAll(page);
   await page.waitForTimeout(200);
   const facts = await fitFacts(page);
-  const between = facts.card && facts.card.left >= facts.leftRail && facts.card.right <= facts.rightRail;
-  const pass = Boolean(between && facts.cardScrollsSideways === false && !facts.pageScrollsSideways && facts.smallestField.px >= 12);
+  const between = facts.card && facts.strip && facts.card.left >= facts.leftRail && facts.card.right <= facts.rightRail && facts.strip.left >= facts.card.left && facts.strip.right <= facts.card.right;
+  const even = facts.card && Math.abs(facts.card.left - facts.leftRail - (facts.rightRail - facts.card.right)) <= 2;
+  const pass = Boolean(between && even && facts.cardScrollsSideways === false && !facts.pageScrollsSideways);
   if (!pass) failed += 1;
   console.log(JSON.stringify({ w, pass, ...facts }));
   await page.screenshot({ path: `${outDir}/${tag}-d01-expand-${w}.png` });

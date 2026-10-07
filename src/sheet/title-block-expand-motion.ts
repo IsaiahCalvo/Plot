@@ -86,19 +86,14 @@ export function insetFor(box: BoxLike, clip: BoxLike, scale: number): Inset {
 }
 
 /**
- * The smallest scale the card shows the copy at: its smallest field words
- * (12.9 pt in the copy, 17.2 px at full size) read at 12 px or more.
+ * The scale the card shows the title block at: the whole strip across the
+ * canvas between the rails, never above `max` (Isaiah, 2026-10-07: "I just
+ * said have it fit between the rails"). It is one strip, the Sheet's shape,
+ * at every width, and the card never scrolls sideways.
  */
-export const EXPAND_MIN_SCALE = 0.72;
-
-/** How the copy lays out its cells: one strip, two rows, or one box under the next (title-block-expand-view.ts `fitFlow`). */
-export type ExpandFlow = "row" | "two" | "stack";
-export const EXPAND_FLOWS: readonly ExpandFlow[] = ["row", "two", "stack"];
-
-/** The scale the card shows the title block at: as big as fits across, between `min` and `max`. */
-export function expandScale(available: number, layoutWidth: number, min = 0.75, max = 1): number {
-  if (!(available > 0) || !(layoutWidth > 0)) return min;
-  return Math.min(max, Math.max(min, available / layoutWidth));
+export function expandScale(available: number, layoutWidth: number, max = 1): number {
+  if (!(available > 0) || !(layoutWidth > 0)) return 0.1;
+  return Math.min(max, available / layoutWidth);
 }
 
 /** The flight's length from `--dur-expand`, so reduced motion makes it 0 (tokens.css). */
@@ -112,21 +107,13 @@ export function expandDuration(root: Element = document.documentElement): number
 export const EXPAND_EASE = "cubic-bezier(0.2, 0, 0, 1)";
 
 /** Fly `flyer` between two poses and windows; resolves when it lands (or at once with no time). */
-export function fly(flyer: HTMLElement, from: { pose: Pose; inset: Inset }, to: { pose: Pose; inset: Inset }, ms: number, fade: "in" | "out" | null = null): Promise<void> {
+export function fly(flyer: HTMLElement, from: { pose: Pose; inset: Inset }, to: { pose: Pose; inset: Inset }, ms: number): Promise<void> {
   const w = flyer.offsetWidth;
   const h = flyer.offsetHeight;
-  const frames: Keyframe[] = [
+  const frames = [
     { transform: poseTransform(from.pose, w, h), clipPath: insetCss(from.inset) },
     { transform: poseTransform(to.pose, w, h), clipPath: insetCss(to.inset) },
   ];
-  // A copy laid out in rows is not the Sheet's strip: it grows in over the strip as it lifts, and fades as it lands back.
-  if (fade === "in") {
-    frames[0]!.opacity = 0;
-    frames.splice(1, 0, { opacity: 1, offset: 0.35 });
-  } else if (fade === "out") {
-    frames[1]!.opacity = 0;
-    frames.splice(1, 0, { opacity: 1, offset: 0.65 });
-  }
   if (!(ms > 0) || typeof flyer.animate !== "function") return Promise.resolve();
   const run = flyer.animate(frames, { duration: ms, easing: EXPAND_EASE, fill: "forwards" });
   return run.finished.then(

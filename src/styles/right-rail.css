@@ -1,0 +1,218 @@
+/* The right rail that never scrolls (docs/research/right-rail-audit.md).
+   More opens a popover beside the rail; a window opens over the desk.
+   Rayon's chrome: 12 px type, 28 px controls on a 34 px pitch, tokens only. */
+
+/* --- More row ---------------------------------------------------------- */
+
+.pp-more-row {
+  padding: var(--sp-2) var(--sp-2) var(--sp-2) var(--sp-3);
+}
+
+.pp-more-btn {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-15);
+  width: 100%;
+  height: var(--h-control);
+  min-width: 0;
+  color: var(--ink-muted);
+  text-align: left;
+}
+
+#app .pp-more-btn {
+  padding: 0 var(--sp-15);
+  border-radius: var(--r-control);
+}
+
+#app .pp-more-btn:hover,
+#app .pp-more-btn[aria-expanded="true"] {
+  background: var(--fill);
+  color: var(--ink);
+}
+
+.pp-more-btn .ic {
+  flex: none;
+}
+
+.pp-more-btn.is-warn .ic:last-child {
+  color: var(--warn);
+}
+
+.pp-more-words {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.pp-more-words b {
+  color: var(--ink);
+  font-weight: var(--weight-medium);
+}
+
+/* --- More popover: beside the rail, over the desk ----------------------- */
+
+.pp-more-pop {
+  position: fixed;
+  top: clamp(var(--sp-2), var(--more-top, 96px), calc(100dvh - 240px));
+  right: calc(var(--w-right-rail) + var(--sp-2));
+  z-index: var(--z-popover);
+  display: flex;
+  flex-direction: column;
+  width: 288px;
+  max-height: calc(100dvh - var(--more-top, 96px) - var(--sp-2));
+  min-height: 0;
+  border-radius: var(--r-menu);
+  background: var(--chrome);
+  box-shadow: var(--shadow-popover);
+  animation: plot-pop-up var(--dur-fade) var(--ease);
+}
+
+.pp-more-pop[hidden],
+.rw-backdrop[hidden] {
+  display: none;
+}
+
+.pp-more-head,
+.rw-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-2);
+  min-height: 36px;
+  padding: 0 var(--sp-1) 0 var(--sp-3);
+  border-bottom: var(--bd-hairline);
+  font: var(--weight-strong) var(--text-sm) / var(--lh-sm) var(--font-ui);
+}
+
+.rw-head h2 {
+  margin: 0;
+  font: inherit;
+}
+
+.pp-more-body,
+.rw-body {
+  min-height: 0;
+  overflow-y: auto;
+}
+
+.pp-more-body > .pp-sect:last-child,
+.rw-body > .pp-sect:last-child {
+  border-bottom: 0;
+}
+
+/* --- Window: a table or a set of settings, centered over the desk -------- */
+
+.rw-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: var(--z-popover);
+  display: grid;
+  place-items: center;
+  padding: var(--sp-4);
+  background: var(--overlay);
+  animation: plot-overlay-in var(--dur-fade) var(--ease);
+}
+
+.rw-window {
+  display: flex;
+  flex-direction: column;
+  width: min(420px, calc(100vw - var(--sp-8)));
+  max-height: calc(100dvh - var(--sp-8));
+  min-height: 0;
+  border-radius: var(--r-side);
+  background: var(--chrome);
+  box-shadow: var(--shadow-float);
+}
+
+.rw-window.is-wide {
+  width: min(720px, calc(100vw - var(--sp-8)));
+}
+
+.rw-lead {
+  margin: 0;
+  padding: var(--sp-2) var(--sp-3) 0;
+  color: var(--ink-muted);
+}
+
+/* A window's sections lay out in two columns when it is wide enough. */
+.rw-window.is-wide .rw-body {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+  align-items: start;
+}
+
+/* --- a button that opens a window --------------------------------------- */
+
+.pp-window-btn {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-15);
+  width: 100%;
+  height: var(--h-control);
+  min-width: 0;
+  text-align: left;
+}
+
+#app .pp-window-btn {
+  padding: 0 var(--sp-15);
+  background: var(--fill);
+}
+
+#app .pp-window-btn:hover {
+  background: var(--fill-soft);
+}
+
+.pp-window-label {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.pp-window-count {
+  color: var(--ink-faint);
+}
+
+/* --- phone: More and windows come up from the bottom -------------------- */
+
+.is-phone .pp-more-pop {
+  top: auto;
+  right: var(--sp-2);
+  bottom: calc(var(--h-phone-bottom-bar) + var(--sp-2) + env(safe-area-inset-bottom, 0px));
+  left: var(--sp-2);
+  width: auto;
+  max-height: 70dvh;
+}
+
+.is-phone .rw-backdrop {
+  align-items: end;
+  padding: var(--sp-2);
+}
+
+.is-phone .rw-window,
+.is-phone .rw-window.is-wide {
+  width: 100%;
+  max-height: 85dvh;
+}
+
+/* --- Tool sets, on the dock --------------------------------------------- */
+
+.dock-sets {
+  width: 280px;
+  padding: 0;
+}
+
+.dock-sets > .pp-sect {
+  border-bottom: 0;
+}
+
+/* Search found this field: a short wash so the eye lands on it. */
+.pp-row.is-found,
+.pp-sect.is-found {
+  border-radius: var(--r-control);
+  background: var(--accent-wash);
+  transition: background var(--dur-slow) var(--ease);
+}
