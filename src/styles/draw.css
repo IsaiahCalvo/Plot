@@ -870,29 +870,6 @@
   outline-offset: 0;
 }
 
-/* Rayon's handle (handles.ts): 8 px white squares with a 1 px pick-color
-   border, the same size on screen at every zoom, on the corners and the edge
-   middles. Shown when the box is picked. */
-.notes-handle {
-  position: absolute;
-  display: none;
-  width: calc(var(--handle-px, 8) * 1px / var(--desk-zoom, 1));
-  height: calc(var(--handle-px, 8) * 1px / var(--desk-zoom, 1));
-  box-sizing: border-box;
-  border: calc(1px / var(--desk-zoom, 1)) solid var(--select);
-  background: var(--paper);
-  transform: translate(-50%, -50%);
-  z-index: 1;
-}
-
-.notes-handle:hover {
-  background: var(--accent-wash);
-}
-
-.notes-frame.is-picked .notes-handle {
-  display: block;
-}
-
 .marker-mark.is-dragging {
   cursor: grabbing;
   opacity: 0.85;

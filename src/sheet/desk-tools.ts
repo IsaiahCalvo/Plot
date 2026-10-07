@@ -18,8 +18,10 @@ import { frameOf, holdDelta, shapePaintBox } from "../document/frame-hold.ts";
 import { noteDragHeld } from "../document/frame-keep.ts";
 import { alignGuides, guidesSvg, type GuideLine } from "./smart-guides.ts";
 import { cornerOf } from "./handle-drag.ts";
-import { pinPoint, resizeAbout, resizeAnchorFor, snapPin, type Pin } from "./handle-kit.ts";
+import { pinFrom, pinPoint, resizeAbout, resizeAnchorFor, type Pin } from "./handle-kit.ts";
 import { holdPinAt, pinFor, pinKey, resetPin, setPin } from "./pin-state.ts";
+import { devicePinAt, pinSnapSvg, pinTargetFor, snapPinTo, type PinTarget } from "./pin-drag.ts";
+import type { DevicePin } from "../document/device.ts";
 import { grabForPress, interiorShapeUnderPointer } from "./hit.ts";
 import { gripIndex, type HandleId } from "./handles.ts";
 import { pressCount } from "./press-count.ts";
@@ -1145,7 +1147,7 @@ type EditDrag =
   | { kind: "resize"; id: string; handle: HandleId; box: Box; grab: ScalePoint; pad: { x: number; y: number }; press: ScalePoint; moved: boolean; pin: Pin }
   | { kind: "rotate"; id: string; center: ScalePoint; from: number; press: ScalePoint; moved: boolean; applied: number; key: string }
   /** Visio's pin, dragged to a new spot on its box (selection-handles ruling 2). */
-  | { kind: "pin"; key: string; box: Box; press: ScalePoint; moved: boolean; from: ScalePoint; pin: Pin }
+  | { kind: "pin"; key: string; box: Box; press: ScalePoint; moved: boolean; from: ScalePoint; pin: Pin; target: PinTarget; point: ScalePoint }
   | { kind: "endpoint"; id: string; end: ShapeEnd; grab: ScalePoint; anchor: ScalePoint; press: ScalePoint; moved: boolean }
   | {
       /** A vertex grip, or a ghost grip that has just added one (draw.io). */
@@ -1196,6 +1198,8 @@ export function bindShapeEditing(input: {
   onEditVertex?: (id: string, op: VertexOp, policy: EditPolicy) => void;
   /** Scale or turn the whole pick, from where it was when the drag began. */
   onTransformPick?: (edit: PickTransform, policy: EditPolicy) => void;
+  /** Save a lone Device's pin (Visio's LocPin), or null to put it back to its Block's. */
+  onSetDevicePin?: (deviceId: string, pin: DevicePin | null) => void;
   onDeleteShapes?: (ids: readonly string[]) => void;
   /** An arrow key with a pick: move every picked Shape and Device by this much. */
   onNudge?: (dxIn: number, dyIn: number) => void;
@@ -1557,10 +1561,15 @@ export function bindShapeEditing(input: {
         return;
       }
       drag.moved = true;
-      // Visio: the pin snaps to the corners, the edge middles and the center. Alt lets it go anywhere.
-      const snap = snapPin({ box: drag.box, raw: point, zoom: screenScale(), free: event.altKey });
-      drag.pin = snap.pin;
+      // Visio and Inkscape: the pin snaps to every member's own points (a circle's
+      // center, corners, side middles) and the box round the pick, and says which.
+      // Alt lets it go anywhere.
+      // The raw pointer, not the drawing snap: the pin has its own points to snap to.
+      const snap = snapPinTo(drag.target, pointFrom(event), screenScale(), event.altKey);
+      drag.pin = pinFrom(drag.box, snap.point);
+      drag.point = snap.point;
       paintPinAt(drag.from, snap.point);
+      paintGuides([], pinSnapSvg(snap.hit, screenScale()));
       return;
     }
     if (drag.kind === "resize") {
@@ -1670,8 +1679,11 @@ export function bindShapeEditing(input: {
     }
     if (state.kind === "pin") {
       input.viewport.querySelectorAll(".kit-pin.is-dragging").forEach((node) => node.classList.remove("is-dragging"));
+      paintGuides([]);
       if (state.moved) {
-        setPin(state.key, state.pin);
+        // A Device keeps its pin in the job, in one undo step; a pick keeps it on the desk.
+        if (state.target.device) input.onSetDevicePin?.(state.target.device.id, devicePinAt(state.target, state.point));
+        else setPin(state.key, state.pin);
         // Repaint the handles round the same pick, with the pin in its new spot.
         input.onSelectItems?.(selected());
       }
@@ -1801,12 +1813,14 @@ export function bindShapeEditing(input: {
       const which = groupHandle.getAttribute("data-handle");
       if (box && which) {
         // Visio's pin: the turn goes about it, and a moved pin (or Ctrl) holds a resize still.
-        const key = pinKey(selected());
-        const pin = pinFor(key, box);
-        const center = pinPoint(box, pin);
+        // A lone Device's pin is saved on it (device-pin.ts); a pick's lives on the desk.
+        const target = pinTargetFor({ items: selected(), sheet: input.sheet, document: input.document, box });
+        const key = target.key;
+        const center = target.center;
+        const pin = pinFrom(box, center);
         if (which === "pin") {
-          if (pressPin(event, key)) return;
-          drag = { kind: "pin", key, box, press: point, moved: false, from: center, pin };
+          if (pressPin(event, key, target)) return;
+          drag = { kind: "pin", key, box, press: point, moved: false, from: center, pin, target, point: center };
         } else if (which === "mtr") {
           drag = { kind: "groupRotate", center, from: rotationDeg(center, point), press: point, moved: false, last: 0, key };
         } else {
@@ -1845,7 +1859,8 @@ export function bindShapeEditing(input: {
         if (pressPin(event, key)) return;
         const box = shapeBox(shape);
         const pin = pinFor(key, box);
-        drag = { kind: "pin", key, box, press: point, moved: false, from: pinPoint(box, pin), pin };
+        const target = pinTargetFor({ items: [{ kind: "shape", id: shape.id }], sheet: input.sheet, document: input.document, box });
+        drag = { kind: "pin", key, box, press: point, moved: false, from: target.center, pin, target, point: target.center };
         pointerId = event.pointerId;
         attach();
         event.preventDefault();
@@ -1950,9 +1965,11 @@ export function bindShapeEditing(input: {
   };
 
   /** A double-click on the pin puts it back in the middle (ruling 2). True when it did. */
-  const pressPin = (event: PointerEvent, key: string): boolean => {
+  const pressPin = (event: PointerEvent, key: string, target?: PinTarget): boolean => {
     if (pressCount(event) < 2) return false;
-    resetPin(key);
+    // A Device's pin goes back to its Block's pin, saved; any other pick's back to the middle.
+    if (target?.device) input.onSetDevicePin?.(target.device.id, null);
+    else resetPin(key);
     input.onSelectItems?.(selected());
     event.preventDefault();
     event.stopPropagation();
