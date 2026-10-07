@@ -328,7 +328,9 @@ describe.each(VIEWPORTS)("title block editing at $name", ({ width, height }) => 
     await openFilledSheet(page, server.baseUrl);
     await page.addStyleTag({
       content:
-        "*, *::before, *::after { caret-color: transparent !important; } [data-w4-shot-hidden] { visibility: hidden !important; }",
+        "*, *::before, *::after { caret-color: transparent !important; } [data-w4-shot-hidden] { visibility: hidden !important; }" +
+        // The mode's blue edge is meant to change (title-block-expand.css); this diff guards the words.
+        " .title-strip .tb-main, .title-strip .tb-brand { outline: none !important; } .title-strip .tb-ring { stroke: currentColor !important; }",
     });
     await revealStrip(page);
   }, 240_000);

@@ -44,7 +44,7 @@ const row = (words, expected, check) => ({
     const rows = await openViewMenu(page);
     const found = rows.find((r) => r.text.startsWith(words));
     if (!found) return said(false, `no "${words}" row; the menu has: ${rows.map((r) => r.text).join(", ") || "nothing"}`);
-    if (found.off) return said(false, `"${words}" is greyed out`);
+    if (found.off) return said(false, `"${words}" is grayed out`);
     await choose(page, words);
     return check(page, before, await viewNow(page));
   },
