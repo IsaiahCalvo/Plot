@@ -15,6 +15,8 @@ import type { WallFieldHost } from "../wall-fields/closets.ts";
 import { PAGING_PRODUCTS } from "../systems/paging-products.ts";
 import { stationPorts, stationScheduleDevices } from "./paging.ts";
 import { PAGING_CABINET, sharedAmpCabinets } from "./bom-cabinets.ts";
+import { keyNumbers } from "../typical-gen/parts.ts";
+import { surfaceInGarage, TILE_MOUNTS } from "./camera.ts";
 import { blockOf, categoryNameOf, typicalOf, type SetGroup, type SetRow, type SetScheduleHost, type SetTable } from "./table.ts";
 
 /**
@@ -93,7 +95,9 @@ function deviceGroup(host: SetScheduleHost, devices: readonly Device[]): SetGrou
     .sort((a, b) => a.category.localeCompare(b.category) || a.block.localeCompare(b.block) || (a.typical && b.typical ? compareTypicals(a.typical, b.typical) : a.typical ? -1 : b.typical ? 1 : 0))
     .map((bucket): SetRow => {
       const typical = bucket.typical;
-      const first = typical?.parts.find((part) => part.key === 1);
+      // The part that names the Device: key 1, or the lead part its wiring names (V17's controller, not its cabinet).
+      const lead = typical?.wiring?.leadPart ? keyNumbers(typical.wiring).get(typical.wiring.leadPart) ?? 1 : 1;
+      const first = typical?.parts.find((part) => part.key === lead);
       const byOthers = !typical && bucket.devices.every((device) => switchDeviceByOthers(host, device));
       // An ACP is drawn on its H Sheet and counted board by board under Head End, not missing a Typical (CLI-E2E-2).
       const panel = !typical && bucket.devices.every((device) => blockOf(host, device)?.figure === "acp" || inEnclosure.has(device.id));
@@ -116,8 +120,11 @@ function partGroup(host: SetScheduleHost, devices: readonly Device[]): SetGroup 
     uses.set(typical.id, use);
   }
   const parts = new Map<string, { maker: string; part: string; description: string; qty: number; codes: Set<string>; ids: Set<string>; byOthers: boolean }>();
-  for (const { typical, devices: users } of uses.values()) {
+  for (const { typical, devices: allUsers } of uses.values()) {
     for (const part of typical.parts) {
+      // A garage camera goes on the surface: it needs no tile mount (camera.ts surfaceInGarage).
+      const users = TILE_MOUNTS.has(part.partNumber.trim().toUpperCase()) ? allUsers.filter((device) => !surfaceInGarage(host, device, typical)) : allUsers;
+      if (users.length === 0) continue;
       const key = part.partNumber ? `${part.maker}\u0000${part.partNumber}`.toLowerCase() : `\u0000${part.description}`.toLowerCase();
       const entry = parts.get(key) ?? { maker: part.maker, part: part.partNumber, description: part.description, qty: 0, codes: new Set<string>(), ids: new Set<string>(), byOthers: part.byOthers };
       entry.qty += users.length;

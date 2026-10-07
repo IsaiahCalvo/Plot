@@ -1,6 +1,7 @@
 import { floorLabel } from "../floor-label.ts";
 import { closetsOf } from "../links/types.ts";
 import { typicalIsOutdoor } from "../plan-symbols.ts";
+import type { Typical } from "../typicals.ts";
 import type { Device } from "../device.ts";
 import { deviceField } from "../device.ts";
 import { lensRange } from "../typical-gen/camera-lens.ts";
@@ -142,6 +143,7 @@ function hardwareOf(host: SetScheduleHost, device: Device): { type: string; form
   const words = `${typical?.title ?? ""} ${typical?.subtitle ?? ""} ${typical?.cableLabelRule ?? ""}`;
   const outdoor = typicalIsOutdoor(typical);
   const run = homeRuns(typical)[0];
+  const garageSurface = surfaceInGarage(host, device, typical);
   return {
     type: cameraTypeWord(`${typical?.subtitle ?? ""} ${first?.description ?? ""}`) || typical?.subtitle || "",
     // A camera with no dome or bullet in its words (Verkada's CH53-E) takes the catalog's own name, "Multisensor Camera" (UI audit 13).
@@ -149,6 +151,7 @@ function hardwareOf(host: SetScheduleHost, device: Device): { type: string; form
     // A detail with no mount kit says its mount in its title ("Verkada Multisensor – Pendant").
     // A pole detail hangs its dome from a pendant on an arm; the camera is still on a pole (bughunt 14).
     installation:
+      (garageSurface ? "Surface" : "") ||
       (/\bpole\b/i.test(mountWords(typical?.subtitle ?? "")) ? "Pole" : "") ||
       installationWord(`${mount?.label ?? ""} ${second?.description ?? ""}`) ||
       installationWord(mountWords(typical?.subtitle ?? "")) ||
@@ -156,7 +159,7 @@ function hardwareOf(host: SetScheduleHost, device: Device): { type: string; form
       (/mount|bracket|arm|pendant|cap|box/i.test(second?.description ?? "") ? second!.description : ""),
     maker: first?.maker ?? "",
     part: first?.partNumber ?? "",
-    part1: second?.partNumber ?? "",
+    part1: garageSurface && TILE_MOUNTS.has((second?.partNumber ?? "").toUpperCase()) ? "" : second?.partNumber ?? "",
     part2: third?.partNumber ?? "",
     inOut: typical ? (outdoor ? "Outdoor" : "Indoor") : "",
     home: homeText(run?.home),
@@ -206,7 +209,16 @@ function typicalMountWords(host: SetScheduleHost, device: Device): string {
  * - Verkada ACC-MNT-REC-2: ceiling "up to 50 mm thick", cut with a knife, and the mount "clamps to the
  *   drop ceiling" (Verkada install guide, docs.verkada.com/docs/Verkada-ACC-MNT-REC-2-install-guide-es.pdf, read 2026-10-07).
  */
-const TILE_MOUNTS: ReadonlySet<string> = new Set(["TP3202", "ACC-MNT-REC-2"]);
+export const TILE_MOUNTS: ReadonlySet<string> = new Set(["TP3202", "ACC-MNT-REC-2"]);
+
+/**
+ * A garage camera on a "Recessed or Surface Ceiling" Typical goes on the surface (bughunt 19): the
+ * recessed mount clamps to a ceiling tile, and a garage's ceiling is the concrete deck. Its row reads
+ * Surface with no tile mount, and the Bill of Materials buys no tile mount for it.
+ */
+export function surfaceInGarage(host: SetScheduleHost, device: Device, typical: Typical | null = typicalOf(host, device)): boolean {
+  return !!typical && /\bor surface\b/i.test(typical.subtitle) && inGarage(host, device);
+}
 
 /** "Acoustical" when the Typical's mount is a recessed mount made for a ceiling tile; else blank. */
 export function mountCeilingWord(host: SetScheduleHost, device: Device): string {
