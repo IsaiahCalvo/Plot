@@ -104,7 +104,7 @@ import { installSplitView, routeDevicePick, syncSplitView } from "./shell/split-
 import { installWholeSet, syncWholeSet } from "./shell/whole-set.ts";
 import { allSheets, drawingNumber, findSheet, TITLE_BLOCK_TEXT_FIELDS, viewportBoxInches, type TitleBlockTextField } from "./document/sheet.ts";
 import { validateJobFolderName, validatePlotName } from "./document/names.ts";
-import { plotPathForBoot } from "./document/boot-plot.ts";
+import { plotPathForBoot, sessionPathOk } from "./document/boot-plot.ts";
 import { cameraFor, bindDesk, layerZoomFor, repaintShapeLayers, stashUnderlayGraphic, switchDeskMode, updateDeskLive } from "./sheet/desk.ts";
 import { isPlainMode, setDockMode, skeletonInMode } from "./shell/mode-paint.ts";
 import { bindDeskScope } from "./shell/bind-scope.ts";
@@ -577,7 +577,9 @@ historyFacts.provide(documentHistory);
 function readSession(): { jobFolder?: string; openPath?: string; selectedSheetId?: string } {
   try {
     const raw = sessionStorage.getItem(SESSION_KEY);
-    return raw ? (JSON.parse(raw) as { jobFolder?: string; openPath?: string; selectedSheetId?: string }) : {};
+    const session = raw ? (JSON.parse(raw) as { jobFolder?: string; openPath?: string; selectedSheetId?: string }) : {};
+    // Only a real job file path reopens (bughunt 12: a cut-off save once left "undefined" here).
+    return sessionPathOk(session.openPath) ? session : { ...session, openPath: undefined };
   } catch {
     return {};
   }

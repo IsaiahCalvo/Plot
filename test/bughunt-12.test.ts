@@ -9,6 +9,7 @@ import { panelJob } from "../src/document/panel-layout/index.ts";
 import { accessDoors } from "../src/document/set-schedules/access.ts";
 import { sheetDeleteRefusal } from "../src/document/sheet-actions.ts";
 import { sheetHoldsText } from "../src/sheet/sheet-delete.ts";
+import { plotPathForBoot, sessionPathOk } from "../src/document/boot-plot.ts";
 
 let root = "";
 const JOB = "Hunt";
@@ -41,6 +42,18 @@ describe("bughunt 12", { timeout: 60000 }, () => {
     const panel = build.landings.map((landing) => `${landing.door.name}<-${landing.door.lead.name}`).sort();
     // The same names on the H Sheets, and a lone push button takes no door port.
     expect(panel).toEqual(["D-1-01<-D-1-01", "D-1-02<-CR-1-01"]);
+  });
+
+  it("never reopens a job called undefined after a reload cut a save short", () => {
+    expect(sessionPathOk("Hunt Twelve/Oak Ridge MS.plt")).toBe(true);
+    expect(sessionPathOk("undefined")).toBe(false);
+    expect(sessionPathOk(undefined)).toBe(false);
+    expect(plotPathForBoot({ dev: false, requested: null, savedPath: undefined, plots: ["A/A.plt"] })).toBeNull();
+    // A reply whose body never arrives is no answer, not a 200 with no path.
+    const guard = readFileSync("src/shell/save-guard.ts", "utf8");
+    const post = guard.slice(guard.indexOf("async function post("), guard.indexOf("function stopRetrying"));
+    expect(post).toContain("return { status: 0, body: { error: NO_ANSWER } };");
+    expect(readFileSync("src/main.ts", "utf8")).toContain("sessionPathOk(session.openPath) ? session : { ...session, openPath: undefined }");
   });
 
   it("hides the split before the whole set measures the desk", () => {
