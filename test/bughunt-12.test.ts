@@ -7,6 +7,8 @@ import { runCommand } from "../src/agent/commands.ts";
 import { parsePlot, type PlotDocument } from "../src/document/model.ts";
 import { panelJob } from "../src/document/panel-layout/index.ts";
 import { accessDoors } from "../src/document/set-schedules/access.ts";
+import { sheetDeleteRefusal } from "../src/document/sheet-actions.ts";
+import { sheetHoldsText } from "../src/sheet/sheet-delete.ts";
 
 let root = "";
 const JOB = "Hunt";
@@ -39,5 +41,17 @@ describe("bughunt 12", { timeout: 60000 }, () => {
     const panel = build.landings.map((landing) => `${landing.door.name}<-${landing.door.lead.name}`).sort();
     // The same names on the H Sheets, and a lone push button takes no door port.
     expect(panel).toEqual(["D-1-01<-D-1-01", "D-1-02<-CR-1-01"]);
+  });
+
+  it("says why the riser can't go before asking to delete it", () => {
+    const words = readFileSync("src/sheet/sheet-delete.ts", "utf8");
+    // The question opens only after the refusal check.
+    expect(words.indexOf("sheetDeleteRefusal(sheet)")).toBeGreaterThan(0);
+    expect(words.indexOf("sheetDeleteRefusal(sheet)")).toBeLessThan(words.indexOf("Ctrl Z brings it all back."));
+    const sheet = (kind: string) => ({ ...doc().sections[1]!.sheets[0]!, kind }) as never;
+    expect(sheetDeleteRefusal(sheet("riser"))).toMatch(/^Plot draws the riser from your closets/);
+    expect(sheetDeleteRefusal(sheet("detail"))).toMatch(/^Plot lays out Detail Sheets/);
+    expect(sheetDeleteRefusal(sheet("plan"))).toBeNull();
+    expect(sheetHoldsText({ shapes: 0, notes: 0, markers: 0, views: 0 } as never)).toBe("You drew nothing on it, so nothing else goes.");
   });
 });
