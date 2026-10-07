@@ -1,4 +1,5 @@
 // Bughunt 22: bughunt 20's left list, then a mid-rise apartment building (docs/ui/build-v4/BUGHUNT-22.md).
+import { execFileSync } from "node:child_process";
 import { mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
@@ -112,5 +113,59 @@ describe("bughunt 22: left from bughunt 20", { timeout: 240000 }, () => {
     const galaxy = readFileSync("references/schneider/Project Galaxy - 310 Hudson/Galaxy Supplemental Security Floor Plan C2 - 1 page.pdf");
     const drawing = await readPdfDrawing(new Uint8Array(galaxy), 1);
     expect(drawing.strokes.some((s) => s.clip)).toBe(true);
+  });
+});
+
+describe("bughunt 22: a mid-rise apartment building", { timeout: 300000 }, () => {
+  const JOB = "Midrise";
+  type Cells = Record<string, string>;
+  const cableRows = async (): Promise<Cells[]> => {
+    const shown = (await ok("schedule", "show", JOB, "cable")) as { rows?: { cells: Cells }[]; groups?: { rows: { cells: Cells }[] }[] };
+    return (shown.groups ?? [{ rows: shown.rows ?? [] }]).flatMap((g) => g.rows.map((r) => r.cells));
+  };
+  beforeAll(async () => {
+    const plans = path.join(root, "plans");
+    execFileSync(process.execPath, ["scripts/bughunt-22-plans.mjs", plans]);
+    await ok("job", "new", JOB, "--name", "Midrise Apartments");
+    await ok("sheet", "add", JOB, "--section", "B", "--name", "Level P1 Parking Plan", "--floor", "P1");
+    await ok("sheet", "add", JOB, "--section", "B", "--name", "Second Floor Plan", "--floor", "2");
+    await ok("sheet", "add", JOB, "--section", "B", "--name", "Third Floor Plan", "--floor", "3");
+    for (const [sheet, level] of [["B01", "1"], ["B02", "P1"], ["B03", "2"], ["B04", "3"]] as const) {
+      await ok("sheet", "plan", JOB, sheet, "--file", path.join(plans, `level-${level}.pdf`), "--printed", "1/4\" = 1'-0\"");
+    }
+    await ok("closet", "add", JOB, "--floor", "1", "--name", "MDF", "--room", "110");
+    await ok("closet", "add", JOB, "--floor", "3", "--name", "IDF 3", "--room", "310");
+    await ok("closet", "spot", JOB, "MDF", "--sheet", "B01", "--at", "9,11");
+    await ok("closet", "spot", JOB, "IDF 3", "--sheet", "B04", "--at", "9,11");
+    await ok("device", "add", JOB, "--block", "Verkada CD53", "--sheet", "B02", "--at", "12,10", "--location", "Parking");
+    await ok("device", "add", JOB, "--block", "Verkada CD43", "--sheet", "B03", "--at", "12,10", "--location", "Corridor");
+    await ok("device", "add", JOB, "--block", "ACP", "--sheet", "B04", "--at", "9,12", "--location", "IDF 3");
+    await ok("panel", "set", JOB, "ACP-3-01", "--model", "AC12");
+    await ok("device", "add", JOB, "--block", "CR", "--sheet", "B04", "--at", "5,9", "--door", "S3A");
+    await ok("device", "add", JOB, "--block", "CR", "--sheet", "B04", "--at", "20,9", "--door", "S3B");
+    await ok("closet", "land-all", JOB);
+  }, 300000);
+
+  it("estimates a cable on a floor with no closet up or down the stacked plans (finding 1)", async () => {
+    const rows = await cableRows();
+    const garage = rows.find((r) => r["Cable Tag"] === "C-P1-01")!;
+    expect(garage.Pathway).toBe("Estimate: no route drawn, up 1 floor to MDF");
+    expect(Number.parseInt(garage.Length!, 10)).toBeGreaterThan(14);
+    const second = rows.find((r) => r["Cable Tag"] === "C-02-01")!;
+    expect(second["Termination Location"]).toBe("MDF (110)");
+    expect(second.Pathway).toBe("Estimate: no route drawn, down 1 floor to MDF");
+    const issued = await ok("job", "issue", JOB);
+    expect((issued.warnings ?? []).join("\n")).not.toMatch(/on B0[23] print no length/);
+  });
+
+  it("says a door with no free port has none, on the Cable Schedule as on I01 (finding 2)", async () => {
+    const all = await cableRows();
+    const lost = all.filter((r) => r.From === "CR-3-02");
+    expect(lost.length).toBeGreaterThan(0);
+    for (const row of lost) {
+      expect(row.To).toBe("ACP-3-01, no free port");
+      expect(row.Terminations).toBe("");
+    }
+    expect(all.find((r) => r.From === "CR-3-01")!.To).toBe("ACP-3-01, board A");
   });
 });
