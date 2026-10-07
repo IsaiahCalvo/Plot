@@ -131,8 +131,12 @@ export function bubbleCable(host: SetScheduleHost, device: Device): CableSpec {
   return typicalOf(host, device)?.defaultCable ?? { kind: "blank" };
 }
 
+/**
+ * The Cable cell on a schedule: "A1, L2, L3", spaced as the Cable Tag column beside it (UI audit 15).
+ * The plan's bubble and the riser keep Schneider's "L,D1".
+ */
 export function bubbleCableText(host: SetScheduleHost, device: Device): string {
-  return cableSpecText(bubbleCable(host, device), host.cableTypes);
+  return cableSpecText(bubbleCable(host, device), host.cableTypes).split(",").join(", ");
 }
 
 export function sheetOf(device: Device): string {
