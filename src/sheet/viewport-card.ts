@@ -2,7 +2,8 @@ import { closetLabel, riserCloset } from "../document/closets.ts";
 import type { Closet } from "../document/links/types.ts";
 import type { Sheet } from "../document/sheet.ts";
 import { planScaleOf } from "../document/enlarged-plans.ts";
-import { viewportScaleChoices, type PlotViewport } from "../document/viewports.ts";
+import { viewportScaleChoices, viewShows, type PlotViewport } from "../document/viewports.ts";
+import { shapeBox } from "../document/shapes.ts";
 import { icon } from "../shell/icons.ts";
 import { calloutTag } from "../document/view-callout.ts";
 
@@ -19,7 +20,29 @@ function esc(value: string): string {
 type CardHost = {
   readonly closets?: readonly Closet[];
   readonly layers?: readonly { readonly id: string; readonly name: string }[];
+  readonly devices?: readonly { readonly layerId: string; readonly placement: { readonly kind: string; readonly sheetId?: string; readonly xIn?: number; readonly yIn?: number } }[];
 };
+
+/**
+ * The Layers with something inside this view (control sweep 3): its Devices, Shapes, routes and floor plan.
+ * The card lists these first; the rest wait under a fold, so 23 empty Layers do not bury the few that matter.
+ */
+export function layersInView(host: CardHost, sheet: Sheet, vp: PlotViewport): Set<string> {
+  const out = new Set<string>();
+  if (sheet.viewport.underlay) out.add(sheet.viewport.underlay.layerId);
+  for (const device of host.devices ?? []) {
+    const at = device.placement;
+    if (at.kind === "placed" && at.sheetId === sheet.id && viewShows(vp, { xIn: at.xIn ?? 0, yIn: at.yIn ?? 0 })) out.add(device.layerId);
+  }
+  for (const shape of sheet.shapes) {
+    if (out.has(shape.layerId)) continue;
+    const box = shapeBox(shape);
+    const corners = [0, 0.5, 1].flatMap((fx) => [0, 0.5, 1].map((fy) => ({ xIn: box.xIn + box.widthIn * fx, yIn: box.yIn + box.heightIn * fy })));
+    if (corners.some((point) => viewShows(vp, point))) out.add(shape.layerId);
+  }
+  for (const pathway of sheet.pathways ?? []) if (pathway.points.some((point) => viewShows(vp, point))) out.add(pathway.layerId);
+  return out;
+}
 
 const TURNS = [0, 90, 180, 270];
 
@@ -51,9 +74,16 @@ export function viewportCardHtml(host: CardHost, sheet: Sheet, vp: PlotViewport)
   const turns = TURNS.includes(vp.rotationDeg) ? TURNS : [...TURNS, vp.rotationDeg].sort((a, b) => a - b);
   const turnOptions = turns.map((deg) => `<option value="${deg}"${deg === vp.rotationDeg ? " selected" : ""}>${deg}°</option>`).join("");
   const locked = vp.locked ? " disabled" : "";
-  const layers = (host.layers ?? [])
-    .map((layer) => `<label class="viewport-card-layer"><input type="checkbox" data-viewport-layer="${esc(layer.id)}"${vp.hiddenLayerIds.includes(layer.id) ? "" : " checked"}>${esc(layer.name)}</label>`)
-    .join("");
+  const box = (layer: { readonly id: string; readonly name: string }): string =>
+    `<label class="viewport-card-layer"><input type="checkbox" data-viewport-layer="${esc(layer.id)}"${vp.hiddenLayerIds.includes(layer.id) ? "" : " checked"}>${esc(layer.name)}</label>`;
+  const used = layersInView(host, sheet, vp);
+  const all = host.layers ?? [];
+  // A Layer he hid in this view stays in reach, content or not.
+  const shown = all.filter((layer) => used.has(layer.id) || vp.hiddenLayerIds.includes(layer.id));
+  const rest = all.filter((layer) => !shown.includes(layer));
+  const empty = shown.length === 0 ? `<p class="viewport-card-layer-none">Nothing in this view yet.</p>` : "";
+  const fold = rest.length ? `<details class="viewport-card-layer-more"><summary>Show all (${rest.length} empty)</summary>${rest.map(box).join("")}</details>` : "";
+  const layers = all.length ? `${empty}${shown.map(box).join("")}${fold}` : "";
   // A view on the right half opens its card leftward, so it stays on the paper.
   const right = vp.frame.xIn + vp.frame.widthIn / 2 > sheet.template.paper.widthIn / 2 ? " is-right" : "";
   return `<div class="enlarged-plan-card${right}" data-enlarged-card>

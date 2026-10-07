@@ -354,6 +354,27 @@
   box-shadow: var(--shadow-popover);
 }
 
+.viewport-card-layer-more {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin-top: 4px;
+  padding-top: 4px;
+  border-top: 1px solid var(--hairline);
+}
+
+.viewport-card-layer-more > summary {
+  cursor: pointer;
+  color: var(--ink-muted);
+  font-size: 12px;
+}
+
+.viewport-card-layer-none {
+  margin: 0;
+  color: var(--ink-muted);
+  font-size: 12px;
+}
+
 .viewport-card-layer {
   display: flex;
   flex-direction: row !important;

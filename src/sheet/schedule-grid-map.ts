@@ -19,6 +19,8 @@ import { customIdOf, customRowIndex, customRowKey, customTableOf, isCustomKind, 
 import { planCustomPaste } from "../document/tables/custom-excel.ts";
 import type { CustomTableAction } from "../document/tables/custom-actions.ts";
 import type { PanelHandAction } from "../document/panel-layout/hand-actions.ts";
+import { jobPanels, type PanelHost } from "../document/panel-layout/doors.ts";
+import { jobGateways } from "../document/panel-layout/wireless.ts";
 
 /**
  * The pure half of the Schedule grid: which columns a Schedule has, what the
@@ -84,6 +86,8 @@ export type GridView = {
   readonly customKeys?: readonly string[];
   /** And the table itself, for a paste that adds rows or names the columns. */
   readonly customTable?: CustomTable;
+  /** A door's Termination Enclosure takes only these: every panel's tag and wireless gateway's name (UI audit 17). */
+  readonly panelTags?: readonly string[];
 };
 
 /** A table spec's column as the grid draws it. */
@@ -153,6 +157,24 @@ export function gridOfTable(table: TableData): SetGrid {
   return { columns, ids, cells, setEdits, targets, locked, picks, ...(overridden.size > 0 ? { overridden } : {}) };
 }
 
+/** Every panel's tag and wireless gateway's name, in tag order: what a door's Panel field can name. */
+function panelTagsOf(document: PlotDocument): string[] {
+  const host = document as unknown as PanelHost;
+  const tags = [...jobPanels(host).map((panel) => panel.tag), ...jobGateways(host).map((gateway) => gateway.lead.name)];
+  return [...new Set(tags.filter(Boolean))].sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
+}
+
+/**
+ * A typed Termination Enclosure must name a panel: a name no panel has would print a new, empty panel on
+ * H02 and G01 and take the door off its board (control sweep 3). Refused in plain words, nothing stored.
+ */
+function checkPanelName(view: GridView, value: string): void {
+  const tags = view.panelTags;
+  if (!tags || !value || tags.some((tag) => tag.toLowerCase() === value.toLowerCase())) return;
+  const some = tags.length === 0 ? "" : tags.length <= 3 ? ` Panels here: ${tags.join(", ")}.` : ` Panels here: ${tags.slice(0, 3).join(", ")} and ${tags.length - 3} more.`;
+  throw new Error(`No panel has the tag ${value}. Type a panel's tag, or clear the cell to use the nearest panel.${some}`);
+}
+
 /** The Device a grid row stands for: the id before any "#". */
 export function deviceOfGridRow(id: string | null | undefined): string | null {
   const device = (id ?? "").split("#")[0] ?? "";
@@ -165,7 +187,9 @@ export function gridViewOf(shown: PlotDocument, kind: OpenScheduleKind): GridVie
   const document = withDerivedLocations(shown);
   if (isCustomKind(kind)) return customGridOf(document, kind);
   if (isReadOnlyScheduleKind(kind)) {
-    return { kind, ...setGridOf(document, kind) };
+    const grid = setGridOf(document, kind);
+    const panelTags = grid.setEdits.some((how) => how?.kind === "field" && how.field === "panel") ? panelTagsOf(document) : undefined;
+    return { kind, ...grid, ...(panelTags ? { panelTags } : {}) };
   }
   const columns = gridColumns(kind);
   const typed = new Map(shown.devices.map((device) => [device.id, Boolean(device.fields?.location)]));
@@ -278,6 +302,7 @@ function setActionForEdit(view: GridView, edit: GridEdit, edits: readonly GridEd
   const value = edit.value.trim();
   switch (how.kind) {
     case "field":
+      if (how.field === "panel") checkPanelName(view, value);
       return { type: "editScheduleField", deviceId: target.deviceId, field: how.field, value };
     case "link":
       // The printed detail reads "A1 (L01)": the Typical is the code before the Sheet.
