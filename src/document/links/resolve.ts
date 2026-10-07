@@ -119,7 +119,8 @@ function zoneAmp(devices: readonly Device[], words: string): { amp: Device; chan
   const key = words.trim().toLowerCase().replace(/\s+/g, " ");
   if (!key) return null;
   const first = key.split(" ")[0]!;
-  const amps = devices.filter((d) => /^AMP-/i.test(d.name));
+  // An AMP, or a head end with its own amplifier (V17) whose Zone field lists zones (paging-zones.ts isAmplifier).
+  const amps = devices.filter((d) => /^AMP-/i.test(d.name) || (/^PA-/i.test(d.name) && deviceField(d, "zone").trim() !== ""));
   for (const match of [(z: string) => z === key, (z: string) => z.split(" ")[0] === first]) {
     for (const amp of amps) {
       const at = deviceField(amp, "zone").split(/[,;]/).map((z) => z.trim().toLowerCase().replace(/\s+/g, " ")).findIndex(match);

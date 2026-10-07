@@ -44,7 +44,9 @@ describe("UI audit 11", { timeout: 60000 }, () => {
   it("names a door one way on I01, H02 and the Termination Schedule, and fills Lock Type from the Typical", () => {
     const names = acp(sample()).landings.map((landing) => landing.door.name);
     expect(names).toEqual(["D-1-06", "D-1-02", "D-1-03", "D-1-04", "D-1-05", "Main Entry"]);
-    expect(tableData(sample(), "termination").rows.map((row) => row.cells[2])).toEqual(names);
+    // Then the intercom door whose strike runs on the panel's lock supply, a row of its own (bughunt 17).
+    const intercoms = (acp(sample()).intercomLocks ?? []).map((item) => item.door.name);
+    expect(tableData(sample(), "termination").rows.map((row) => row.cells[2])).toEqual([...names, ...intercoms]);
     const table = tableRows(setScheduleOf(sample(), "access"));
     const at = table[0]!.indexOf("Point Name");
     const lock = table[0]!.findIndex((cell) => cell.startsWith("Lock Type"));

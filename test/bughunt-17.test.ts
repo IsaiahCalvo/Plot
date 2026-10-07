@@ -168,4 +168,18 @@ describe("bughunt 17: a two-floor office with a garage and paging", { timeout: 1
     expect(words).toContain("AMP-1-01, Ch 2");
     expect(words).toContain("backbone to MDF");
   });
+
+  it("feeds the zones from the head end's own amplifier when no AMP is placed", async () => {
+    await ok("device", "delete", JOB, "AMP-1-01");
+    await ok("device", "set", JOB, "PA-1-01", "--zone", "First Floor, Second Floor");
+    const warned = setWarnings(docOf(JOB) as never).map((w) => setWarningText(w)).join("\n");
+    expect(warned).not.toContain("from an amplifier");
+    const rows = await cells(JOB, "cable");
+    const of = (from: string) => rows.find((row) => row.From === from && row.Cable === "U1")!;
+    expect(Object.values(of("SPK-2-01"))).toContain("PA-1-01, Ch 2");
+    expect(of("SPK-1-02")["Cable Tag"]).toBe("ZN-01-01");
+    expect(of("SPK-2-02")["Cable Tag"]).toBe("ZN-01-02");
+    // A speaker's own Typical names the amplifier it hangs on; that never makes the speaker an amplifier.
+    expect((await cells(JOB, "amps")).map((row) => row["Amp Tag"])).toEqual(["PA-1-01", "PA-1-01"]);
+  });
 });

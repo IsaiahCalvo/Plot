@@ -72,7 +72,7 @@
 
 .clo-bb-row {
   display: grid;
-  grid-template-columns: auto 1fr 64px 48px 28px;
+  grid-template-columns: auto 1fr 76px 28px;
   align-items: center;
   gap: 6px;
 }

@@ -50,8 +50,12 @@ export function isPagingSpeaker(host: SystemHost, device: Device): boolean {
   return /^(SPK|HS|WSP|IPS)$/i.test(seriesPrefix(host, device));
 }
 
-export function isAmplifier(host: Pick<SystemHost, "stencil">, device: Device): boolean {
-  return /^AMP$/i.test(seriesPrefix(host, device)) || /NQ-A4|TPU/i.test(deviceField(device, "model"));
+export function isAmplifier(host: Pick<SystemHost, "stencil"> & { readonly typicals?: SystemHost["typicals"] }, device: Device): boolean {
+  if (/^AMP$/i.test(seriesPrefix(host, device)) || /NQ-A4|TPU/i.test(deviceField(device, "model"))) return true;
+  // A head end with its own amplifier (V17's NQ-A4060-G2) feeds the zones its Zone field lists, as an AMP does (bughunt 17).
+  // A speaker's Typical draws the amplifier it hangs on as a far part: that is not the speaker's own.
+  if (!host.typicals || ampZones(device).length === 0 || isPagingSpeaker(host as SystemHost, device)) return false;
+  return typicalOfDevice(host as Pick<SystemHost, "typicals" | "stencil">, device)?.wiring?.parts.some((p) => p.role !== "remote" && !p.byOthers && /NQ-A4|TPU-?\d/i.test(`${p.productId} ${p.keyText ?? ""}`)) ?? false;
 }
 
 /** "2 Gym" and "2" are zone 2. A zone named in words is its whole words: "First Floor" and "First Aid" are two zones (bughunt 17). */

@@ -33,6 +33,15 @@ export default {
     await length.press("Enter");
     let doc = await waitDisk(job.file, (d) => backboneOf(d).lengthFt === 180);
     say("good length saved:", backboneOf(doc).lengthFt);
+    await page.evaluate(() => document.activeElement?.blur());
+    say("undo tip before reload:", await undoTip());
+    await page.keyboard.press("Control+z");
+    await page.waitForTimeout(900);
+    say("undo before reload:", JSON.stringify(backboneOf(readJob(job.file)).lengthFt));
+    await page.keyboard.press("Control+Shift+z");
+    await page.waitForTimeout(900);
+    say("redo before reload:", JSON.stringify(backboneOf(readJob(job.file)).lengthFt));
+    await shot("bb-02b-good");
     await page.reload();
     await page.waitForSelector(".app.has-project", { timeout: 60000 });
     await openPane();
