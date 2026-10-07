@@ -759,6 +759,13 @@ export function svgForShape(shape: Shape, px: number, selected: boolean, zoom = 
  * on screen, and every ring is drawn with non-scaling-stroke so it stays 1.5px.
  */
 export function svgForHandles(shape: Shape, px: number, zoom: number): string {
+  const geom = shape.geom;
+  if (geom.kind === "text" && geom.face && geom.rotDeg) {
+    // A label turned up a wire (Detach) shows its turned outline, as it prints (UI audit 13, Left 5).
+    // Its size follows its words (the page's own type size), so it has no corner grips: drag it to move it.
+    const frame = `<path class="select-frame" d="${pathFromPoints(textCorners(geom), px, true)}" stroke-width="${handleSize(1, zoom)}" />`;
+    return `<g class="handle-layer" data-handle-layer="${escapeAttr(shape.id)}">${frame}</g>`;
+  }
   const box = shapeBox(shape);
   const handles = handlesForShape({ shape, box, zoom, boxMode: isBoxMode(shape.id) });
   const picked = pickedVertex();

@@ -14,6 +14,8 @@ import { DOOR_A1 } from "../src/document/typical-gen/index.ts";
 import { applyAction } from "../src/document/model.ts";
 import { allSheets } from "../src/document/sheet.ts";
 import { markDiff, pageChanges } from "../src/document/recipes/compare.ts";
+import { svgForHandles } from "../src/sheet/draw-ui.ts";
+import { defaultStroke, type Shape } from "../src/document/shapes.ts";
 
 /** UI audit 13: the Left list of round 12 (docs/ui/audit-ui/ROUND-13.md). */
 
@@ -71,5 +73,14 @@ describe("UI audit 13", { timeout: 60000 }, () => {
     expect(said(diff.gone)).not.toContain("Revision Log");
     expect(said(diff.gone)).toEqual([]);
     expect(pageChanges(changed, page).filter((change) => change.kind === "gone")).toEqual([]);
+  });
+
+  it("draws a turned label's selection outline turned with its words, with no square grips", () => {
+    const geom = { kind: "text", origin: { xIn: 1, yIn: 1 }, widthIn: 2, heightIn: 0.3, text: "CR(L1)-A/B", face: "regular", sizePt: 6, rotDeg: -90 };
+    const svg = svgForHandles({ id: "t1", layerId: "shapes", stroke: defaultStroke(), geom } as unknown as Shape, 96, 1);
+    expect(svg).toMatch(/<path class="select-frame" d="M/);
+    expect(svg).not.toMatch(/data-handle=/);
+    const flat = svgForHandles({ id: "t2", layerId: "shapes", stroke: defaultStroke(), geom: { ...geom, rotDeg: undefined } } as unknown as Shape, 96, 1);
+    expect(flat).toMatch(/<rect class="select-frame"/);
   });
 });
