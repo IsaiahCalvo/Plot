@@ -1,0 +1,81 @@
+import type { PlotDocument } from "../document/model.ts";
+import type { Sheet } from "../document/sheet.ts";
+import { scaleHint, titleBlockScaleLabel } from "../document/sheet.ts";
+import { floorLabel } from "../document/floor-label.ts";
+import { isGeneratedPage } from "../document/page-sources.ts";
+import { deskFocus } from "./contracts.ts";
+import { icon } from "./icons.ts";
+import { ppKit } from "./selection-panel.ts";
+import { pageCardParts } from "./page-card.ts";
+import { frontRailParts } from "./front-panel.ts";
+import { underlayMoreHtml, underlayNeedsLook, underlayRowsHtml } from "./underlay-panel.ts";
+import { titleBlockPanelHtml } from "./title-block-panel.ts";
+import { moreHtml } from "./rail-more.ts";
+
+/**
+ * The rail with nothing picked (right-rail redesign, 2026-10-07): this page,
+ * and only this page. Name, floor, scale, In the set and the Underlay's
+ * Display and Opacity stay; the job's settings went to the Project window and
+ * the Tool sets to the dock. Rare things go behind More. Title block mode
+ * replaces the whole rail with the title block's fields.
+ */
+
+function scaleRow(document: PlotDocument, sheet: Sheet): string {
+  const { row, stat, canEdit } = ppKit;
+  const calibrate = sheet.viewport.underlay
+    ? `<button type="button" class="pp-join" data-forward="[data-calibrate-start]" title="Calibrate the Drawing Scale off two points" aria-label="Calibrate Drawing Scale" ${canEdit() ? "" : "disabled"}>${icon("ruler", 16)}</button>`
+    : "";
+  // With nothing to calibrate, Scale reads as plain words, not a half-box field (UI audit 3).
+  const words = stat(titleBlockScaleLabel(sheet, document.printPaper === "ansiB" ? "half" : "arch-d") || "—", scaleHint(sheet));
+  return row("Scale", calibrate ? `<div class="pp-joined">${words}${calibrate}</div>` : words);
+}
+
+function forRecordRow(sheet: Sheet): string {
+  const on = sheet.titleBlock.forRecord;
+  const off = ppKit.canEdit() ? "" : "disabled";
+  const item = (value: boolean, label: string): string =>
+    `<button type="button" class="seg-item" data-for-record-set="${value ? "on" : "off"}" aria-pressed="${on === value}" ${off}>${label}</button>`;
+  return ppKit.row("For Record", `<div class="seg pp-seg" role="group" aria-label="For Record stamp">${item(false, "Off")}${item(true, "On")}</div>`);
+}
+
+/** The Sheet's own rows: name, floor (a plan he draws), scale. */
+function sheetRows(document: PlotDocument, sheet: Sheet): string {
+  const { row, input, esc } = ppKit;
+  const who = `data-sheet-id="${esc(sheet.id)}"`;
+  const name = row("Name", input({ edit: "sheet-name", value: sheet.titleBlock.drawingTitle || sheet.name, label: "Sheet name", data: who }));
+  const floor = isGeneratedPage(document, sheet) ? "" : row("Floor", input({ edit: "sheet-floor", value: floorLabel(sheet.buildingFloor), label: "Building floor", data: who }));
+  const scale = sheet.kind === "plan" || sheet.viewport.underlay ? scaleRow(document, sheet) : "";
+  return `${name}${floor}${scale}`;
+}
+
+/** Duplicate stays a door on the phone, where there are no Sheet tabs to right-click. */
+function duplicateHtml(document: PlotDocument, sheet: Sheet): string {
+  if (isGeneratedPage(document, sheet)) return "";
+  return `<div class="pp-actions"><button type="button" class="pp-btn" data-forward="[data-duplicate-sheet]" title="Copy this Sheet onto a new floor" ${ppKit.canEdit() ? "" : "disabled"}>${icon("copy", 14)}Duplicate sheet</button></div>`;
+}
+
+/**
+ * Title block mode replaces the rail: the title block's fields, then its
+ * Revisions, which move into More when the screen is short (rail-fit.ts).
+ */
+function titleBlockRail(document: PlotDocument, sheet: Sheet): string {
+  const html = titleBlockPanelHtml(sheet, document.issues ?? []);
+  const first = html.indexOf(`<div class="pp-sect `);
+  const second = html.indexOf(`<div class="pp-sect `, first + 1);
+  return second < 0 ? html : html.slice(0, second) + ppKit.spill(html.slice(second), 1);
+}
+
+export function pageRailHtml(document: PlotDocument, sheet: Sheet): string {
+  if (deskFocus.get() === "titleBlock") return titleBlockRail(document, sheet);
+  const card = pageCardParts(document, sheet);
+  const front = frontRailParts(document, sheet);
+  const underlay = sheet.viewport.underlay;
+  const underlayRows = underlay ? underlayRowsHtml(sheet) : sheet.kind === "plan" ? ppKit.row("Underlay", ppKit.stat("None", "Place floor plan puts a PDF or a picture here")) : "";
+  // A page he draws: one section, with In the set in it. A page Plot draws: its card, then the name.
+  const main = card.generated
+    ? `${card.main.replace("<div class=\"pp-body\">", `<div class="pp-body">${sheetRows(document, sheet)}`)}`
+    : `${card.main.replace("<div class=\"pp-body\">", `<div class="pp-body">${sheetRows(document, sheet)}${underlayRows}`)}`;
+  const moreBody = `${card.more}${front.more}${ppKit.section("page-more", "This Sheet", forRecordRow(sheet) + duplicateHtml(document, sheet))}${underlayMoreHtml(sheet)}`;
+  const names = [underlay ? "Floor plan, Trace" : "", "For Record", card.generated ? "How it is made" : "Duplicate"].filter(Boolean);
+  return `${main}${front.main}${moreHtml("page", "More about this Sheet", names, moreBody, underlayNeedsLook(sheet))}${front.windows}`;
+}

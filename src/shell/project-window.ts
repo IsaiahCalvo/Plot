@@ -1,0 +1,79 @@
+import type { PlotDocument } from "../document/model.ts";
+import { projectSymbolSizeIn, projectTagPt } from "../document/model.ts";
+import { printedTagPt, tagPaperName } from "../document/tag-print.ts";
+import { allSheets } from "../document/sheet.ts";
+import { ppKit } from "./selection-panel.ts";
+import { addFrontHtml } from "./front-panel.ts";
+import { cableSettings } from "./page-card.ts";
+import { railWindowHtml } from "./rail-more.ts";
+
+/**
+ * The Project window (right-rail redesign, 2026-10-07): the settings that are
+ * the same on every Sheet, set once per job. They used to sit in the rail on
+ * every page (420 px, two paragraphs of help). Click the Project name in the
+ * rail's header, or Menu ▸ Project settings, or type "project" in Search.
+ */
+
+export const PROJECT_WINDOW = "project";
+
+function sheetCount(document: PlotDocument): { words: string; why: string } {
+  const sheets = allSheets(document).length;
+  // Drafts (slice 19) stay in the job but out of the set: say how many.
+  const drafts = allSheets(document).filter((one) => one.inSet === false).length;
+  const words = drafts ? `${sheets}, ${drafts} draft${drafts === 1 ? "" : "s"}` : String(sheets);
+  return { words, why: drafts ? `${sheets - drafts} in the set. Issue leaves out ${drafts === 1 ? "the draft" : "the drafts"}.` : "" };
+}
+
+function nameRows(document: PlotDocument): string {
+  const { row, input, stat } = ppKit;
+  const count = sheetCount(document);
+  return `
+    ${row("Name", input({ edit: "project-name", value: document.project.name, label: "Project name" }))}
+    ${row("Sheets", stat(count.words, count.why))}`;
+}
+
+function symbolRows(document: PlotDocument): string {
+  const { row, input, selectBox, num, canEdit } = ppKit;
+  const off = canEdit() ? "" : "disabled";
+  return `
+    ${row("Symbols", input({ edit: "project-symbol", value: num(projectSymbolSizeIn(document)), label: "Device symbol size on paper, every Sheet", unit: "in", numeric: true }))}
+    ${row("Tags", input({ edit: "project-tag", value: num(printedTagPt(document, projectTagPt(document))), label: `How tall Device tags print on ${tagPaperName(document)}, in points`, unit: "pt", numeric: true, data: `data-pp-tag-paper="${document.printPaper === "ansiB" ? "ansiB" : "archD"}" title="How tall Device tags print on ${tagPaperName(document)}"` }))}
+    ${row("Symbol set", selectBox(`data-pp-symbol-set ${off}`, [
+      { value: "edc", label: "EDC color", on: !document.lineSymbols },
+      { value: "line", label: "Line", on: Boolean(document.lineSymbols) },
+    ], "Which symbols the plans and the PDF draw"))}
+    ${row("Symbol ink", selectBox(`data-pp-black-symbols ${off}`, [
+      { value: "color", label: "Color", on: !document.blackSymbols },
+      { value: "black", label: "Black", on: Boolean(document.blackSymbols) },
+    ], "Symbol ink on the PDF"))}
+    <p class="pp-note">EDC color reads best on an aerial. For a black-and-white plan, pick Line, and Black ink for the PDF.</p>`;
+}
+
+function paperRows(document: PlotDocument): string {
+  const { row, selectBox, canEdit } = ppKit;
+  return `
+    ${row("Paper", selectBox(`data-pp-paper ${canEdit() ? "" : "disabled"}`, [
+      { value: "ansiB", label: "11x17", on: document.printPaper === "ansiB" },
+      { value: "archD", label: "Arch D (11x17 scaled up)", on: document.printPaper !== "ansiB" },
+    ], "Paper size for the whole set"))}
+    <p class="pp-note">One size for the whole set. Sheets are laid out on 11x17. Arch D prints them larger, and the title block gives each plan's true scale on Arch D.</p>`;
+}
+
+/** The window's sections, also what the find box jumps into. */
+export function projectSectionsHtml(document: PlotDocument): string {
+  const { section } = ppKit;
+  return [
+    section("project", "Project", nameRows(document) + addFrontHtml(document)),
+    section("project-symbols", "Symbols and tags", symbolRows(document)),
+    section("project-paper", "Paper", paperRows(document)),
+    `<div data-page-card="project">${section("project-cables", "Cable lengths", cableSettings(document))}</div>`,
+  ].join("");
+}
+
+/** Painted with the rail, hidden until opened, so its values stay fresh. */
+export function projectWindowHtml(document: PlotDocument): string {
+  return railWindowHtml(PROJECT_WINDOW, "Project settings", `<div data-project-window>${projectSectionsHtml(document)}</div>`, {
+    wide: true,
+    lead: "These are the same on every Sheet in this job.",
+  });
+}

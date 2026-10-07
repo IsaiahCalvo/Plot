@@ -1,6 +1,6 @@
 import type { PlotDocument } from "../document/model.ts";
 import { isAuthoredSheetKind, isInSet, type Sheet } from "../document/sheet.ts";
-import { closetLabel, closetLabelIn, closetPlanOf, RISER_SYSTEM_LABELS, RISER_SYSTEMS, type RiserSystem } from "../document/closets.ts";
+import { closetLabelIn, closetPlanOf, RISER_SYSTEM_LABELS, RISER_SYSTEMS, type RiserSystem } from "../document/closets.ts";
 import { pageSources, type PageGo, type PageLink } from "../document/page-sources.ts";
 import { overridesOnSheet } from "../document/overrides-list.ts";
 import { panelAction, ppKit } from "./selection-panel.ts";
@@ -120,6 +120,29 @@ export function pageCardHtml(document: PlotDocument, sheet: Sheet): string {
   // The panel's own section, marked so the card's clicks find it (no wrapper: the panel lays out sections).
   const body = ppKit.section("page-card", page.heading, `${lead}${lockCardHtml(document, sheet)}${inSetHtml(sheet)}${handClosetHtml(document, sheet)}${from}${changesHtml(document, sheet)}${settings}${hint}`);
   return body.replace(`<div class="pp-sect `, `<div data-page-card="${esc(page.recipe)}" data-generated="${page.generated}" class="made-card pp-sect `);
+}
+
+/**
+ * The card in two parts for the rail that never scrolls (right-rail redesign):
+ * `main` is what he acts on (where it comes from, Lock, In the set, the
+ * closet tie); `more` is what he reads once (the lead, his changes, the
+ * page's rare settings, the double-click hint), behind the rail's More.
+ */
+export function pageCardParts(document: PlotDocument, sheet: Sheet): { heading: string; main: string; more: string; generated: boolean } {
+  shown = { document, sheet };
+  const page = pageSources(document, sheet);
+  const from = page.from.map(linkRow).join("");
+  const settings = page.recipe === "riser" ? riserSettings(document) : /^schedule:cable:/.test(sheet.generated?.key ?? "") ? cableSettings(document) : "";
+  const hint = page.hint ? `<p class="pp-note pc-hint">${esc(page.hint)}</p>` : "";
+  const mark = (html: string): string => html.replace(`<div class="pp-sect `, `<div data-page-card="${esc(page.recipe)}" data-generated="${page.generated}" class="made-card pp-sect `);
+  const mainRows = `${lockCardHtml(document, sheet)}${inSetHtml(sheet)}${handClosetHtml(document, sheet)}${from}`;
+  const moreRows = `<p class="pp-note pc-lead">${esc(page.lead)}</p>${changesHtml(document, sheet)}${settings}${hint}`;
+  return {
+    heading: page.heading,
+    main: mark(ppKit.section("page-card", page.heading, mainRows)),
+    more: mark(ppKit.section("page-card-more", page.heading, moreRows)),
+    generated: page.generated,
+  };
 }
 
 /** The job and Sheet the card last drew, for its links. */
