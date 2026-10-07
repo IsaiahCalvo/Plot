@@ -91,7 +91,7 @@ export async function makeStripLevel(page) {
   await page.evaluate(() => {
     const note = document.createElement("div");
     note.textContent = "Test picture: the title block is moved to the bottom of the Sheet by this script. Plot has no bottom title block yet.";
-    note.style.cssText = "position:fixed;left:50%;top:6px;transform:translateX(-50%);z-index:9999;background:#fff3c4;color:#4a3b00;font:12px/1.4 sans-serif;padding:4px 10px;border-radius:6px;box-shadow:0 1px 4px #0003;max-width:90vw;text-align:center";
+    note.style.cssText = "position:fixed;left:50%;bottom:72px;transform:translateX(-50%);z-index:9999;background:#fff3c4;color:#4a3b00;font:12px/1.4 sans-serif;padding:4px 10px;border-radius:6px;box-shadow:0 1px 4px #0003;max-width:90vw;text-align:center";
     document.body.append(note);
   });
 }
