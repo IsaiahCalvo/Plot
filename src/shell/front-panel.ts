@@ -107,8 +107,9 @@ function listRows(document: PlotDocument): string {
   const front = frontOf(document);
   const list = issues.length === 0 ? `<p class="pp-note">No issue yet. Issue the set and the Drawing List marks its revision column.</p>` : issues.map((issue) => row(`Rev ${issue.number}`, stat(`${issue.date} ${issue.description}`.trim()))).join("");
   const over = listOverflow(document);
-  const short = over.sheets > 0 || !over.log;
-  const left = over.sheets > 0 ? `${over.sheets} Sheet${over.sheets === 1 ? "" : "s"} do not fit on the list.` : "The Revision Log does not fit.";
+  const short = over.sheets > 0 || over.attached > 0 || !over.log;
+  // An Attached row is not a Sheet: "2 Sheets, 1 attached document do not fit."
+  const left = over.words ? `${over.words.replace(/ more /g, " ")} ${over.sheets + over.attached === 1 ? "does" : "do"} not fit on the list.` : "The Revision Log does not fit.";
   const fix = !short ? "" : front.combineLegendAndList
     ? `<p class="pp-note is-warn">${left} Pick Own Sheet to give the list more room.</p>`
     : `<p class="pp-note is-warn">${left} Add a Sheet and the list runs on to it.</p><div class="pp-actions"><button type="button" class="pp-btn" data-front-add-list ${canEdit() ? "" : "disabled"}>Add a Drawing List Sheet</button></div>`;
@@ -127,7 +128,9 @@ export function frontPanelHtml(document: PlotDocument, sheet: Sheet): string {
 
 /** An "Add front Sheets" button for a Project from before them. */
 export function addFrontHtml(document: PlotDocument): string {
-  if (frontSheetOf(document.sections, "cover") && frontSheetOf(document.sections, "legend")) return "";
+  // A page he detached stands for its front page, so the button only shows when one is truly missing.
+  const has = (kind: "cover" | "legend") => Boolean(frontSheetOf(document.sections, kind)) || document.sections.some((section) => section.sheets.some((sheet) => sheet.detachedFrom?.recipe === kind));
+  if (has("cover") && has("legend")) return "";
   return `<div class="pp-actions"><button type="button" class="pp-btn" data-front-create ${canEdit() ? "" : "disabled"} title="Add the Cover, Legend and Drawing List to Section A">Add front Sheets</button></div>`;
 }
 

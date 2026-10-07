@@ -1,3 +1,5 @@
+import { missingAttachments } from "./print-attachments.ts";
+import type { FrontMatter } from "./front-matter.ts";
 import type { Device } from "./device.ts";
 import type { PlotDocument } from "./model.ts";
 import { isLocked } from "./recipes/page-state.ts";
@@ -26,7 +28,7 @@ export type SetWarning =
   | { readonly kind: "unplaced"; readonly tags: readonly string[] }
   | { readonly kind: "noScale"; readonly sheetId: string; readonly number: string }
   | { readonly kind: "noSystems"; readonly sheetId: string; readonly numbers: readonly string[] }
-  | { readonly kind: "listShort"; readonly sheets: number }
+  | { readonly kind: "listShort"; readonly sheets: number; readonly attached?: number; readonly words?: string }
   /** Devices on one spot: the plan draws them side by side, so a quiet note, not a stop. */
   | { readonly kind: "sameSpot"; readonly sheetId: string; readonly number: string; readonly tags: readonly string[] }
   /** A match line runs through the Notes list, so it prints over the words. */
@@ -46,7 +48,9 @@ export type SetWarning =
   /** A note's live reference ({sheet:riser}) that finds no page: it prints plain words (note-refs.ts). */
   | { readonly kind: "noteRef"; readonly problem: NoteRefProblem }
   /** A locked page the job has changed since (slice 13): it prints as he locked it (recipes/out-of-date.ts). */
-  | { readonly kind: "outOfDate"; readonly sheetId: string; readonly number: string };
+  | { readonly kind: "outOfDate"; readonly sheetId: string; readonly number: string }
+  /** An Attached row whose PDF is gone from the job folder: its pages are left out (attachment-store.ts). */
+  | { readonly kind: "attachmentMissing"; readonly title: string; readonly fileName: string };
 
 type Host = PlotLike & { readonly devices: readonly Device[] } & Partial<Omit<FrontHost, keyof PlotLike | "devices">>;
 
@@ -106,13 +110,14 @@ export function setWarnings(host: Host): SetWarning[] {
   }
   if (host.stencil) {
     const over = listOverflow(host as FrontHost);
-    if (over.sheets > 0 || !over.log) out.push({ kind: "listShort", sheets: over.sheets });
+    if (over.sheets > 0 || over.attached > 0 || !over.log) out.push({ kind: "listShort", sheets: over.sheets, attached: over.attached, words: over.words });
   }
   if (host.stencil && host.typicals && host.cableTypes) {
     for (const finding of systemChecks(host as unknown as SystemHost)) out.push({ kind: "system", finding });
   }
   for (const problem of noteRefProblems(host as unknown as NoteRefHost)) out.push({ kind: "noteRef", problem });
   for (const sheet of sheets) if (isLocked(sheet) && pageOutOfDate(host as unknown as PlotDocument, sheet)) out.push({ kind: "outOfDate", sheetId: sheet.id, number: drawingNumber(sheet.id) });
+  for (const item of missingAttachments((host as { front?: FrontMatter }).front?.attachments)) out.push({ kind: "attachmentMissing", title: item.title, fileName: item.file!.fileName ?? item.file!.name });
   return out;
 }
 
@@ -133,6 +138,7 @@ export function setWarningText(warning: SetWarning): string {
     case "noSystems":
       return `Systems Description is blank on ${warning.numbers.length === 1 ? warning.numbers[0] : listed(warning.numbers)}.`;
     case "listShort":
+      if (warning.words) return `The Drawing List has no room for ${warning.words.replace(/ more /g, " ")}. Add a Drawing List Sheet.`;
       return warning.sheets > 0 ? `The Drawing List has no room for ${warning.sheets} Sheet${warning.sheets === 1 ? "" : "s"}. Add a Drawing List Sheet.` : "The Drawing List has no room for its Revision Log. Add a Drawing List Sheet.";
     case "matchOverNotes":
       return `A match line on ${warning.number} runs through the Notes list. Move the line or the list so the notes read.`;
@@ -160,6 +166,8 @@ export function setWarningText(warning: SetWarning): string {
     }
     case "noteRef":
       return noteRefProblemWords(warning.problem);
+    case "attachmentMissing":
+      return `${warning.fileName} is not in the job folder, so ${warning.title} prints no pages. Put the PDF back beside the job file, or attach it again on the Drawing List.`;
     case "outOfDate":
       return `${warning.number} is locked, and the job changed since. It prints as you locked it. Update it on its card to print Plot's drawing now.`;
     case "sameSpot":

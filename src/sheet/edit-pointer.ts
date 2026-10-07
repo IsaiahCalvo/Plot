@@ -1,6 +1,8 @@
 import { picksOn } from "../document/edit-shared.ts";
 import { projectOnSegment, type Point } from "../document/geom.ts";
 import { PX_PER_IN } from "./camera.ts";
+import { liveViewportTurn } from "./viewport-camera.ts";
+import { turnedMarquee } from "../document/select.ts";
 import { parseTypedLength, px } from "./canvas-feedback.ts";
 import {
   currentItems, editDesk, finishPicking, paintPreview, repaint, say, scaleOf, send, sendVerb, setPicks, snapped, syncEditCommand, type EditDesk,
@@ -157,8 +159,17 @@ export function bindEditCommand(input: EditDesk & { tool: string }): void {
     const raw = input.pointFromEvent(event);
     if (press) {
       const box = { x: Math.min(press.at.xIn, raw.xIn), y: Math.min(press.at.yIn, raw.yIn), w: Math.abs(raw.xIn - press.at.xIn), h: Math.abs(raw.yIn - press.at.yIn) };
-      const crossing = raw.xIn < press.at.xIn;
       const z = input.zoom();
+      const turn = liveViewportTurn();
+      if (turn) {
+        // A turned view: the box is square to the screen, so on the plan it is turned.
+        const turned = turnedMarquee(turn, press.at, raw);
+        const dash = turned.mode === "crossing" ? `stroke-dasharray="${px(3, z)} ${px(3, z)}"` : "";
+        const pts = turned.quad.map((p) => `${p.xIn * PX_PER_IN},${p.yIn * PX_PER_IN}`).join(" ");
+        paintEditOverlay(editOverlay(input.desk, input.sheet), "", `<polygon class="edit-marquee ${dash ? "is-crossing" : ""}" stroke-width="${px(1, z)}" ${dash} points="${pts}" />`, z);
+        return;
+      }
+      const crossing = raw.xIn < press.at.xIn;
       paintEditOverlay(editOverlay(input.desk, input.sheet), "", `<rect class="edit-marquee ${crossing ? "is-crossing" : ""}" stroke-width="${px(1, z)}" ${crossing ? `stroke-dasharray="${px(3, z)} ${px(3, z)}"` : ""} x="${box.x * PX_PER_IN}" y="${box.y * PX_PER_IN}" width="${box.w * PX_PER_IN}" height="${box.h * PX_PER_IN}" />`, z);
       return;
     }

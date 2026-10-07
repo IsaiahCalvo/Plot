@@ -61,8 +61,15 @@ export function shapeOfMark(mark: PageMark, id: string): Shape {
     const sizeIn = mark.sizePt / 72;
     const lineIn = (SHAPE_TEXT_LINE_IN * mark.sizePt) / SHAPE_TEXT_PT;
     const top = mark.y - ((lineIn - sizeIn) / 2 + sizeIn * 0.8) - SHAPE_TEXT_PAD_Y_IN;
-    const geom = { kind: "text" as const, origin: { xIn: mark.x - SHAPE_TEXT_PAD_X_IN, yIn: top }, widthIn: width + SHAPE_TEXT_PAD_X_IN * 2 + 0.01, heightIn: lineIn + SHAPE_TEXT_PAD_Y_IN * 2, text: mark.text, sizePt: mark.sizePt, background: "none" as const, face: mark.face, ...(mark.rot ? { rotDeg: mark.rot } : {}) };
+    // The page's own typeface and lean go with the words (a detail page's Calibri, an italic note).
+    const family = mark.family && mark.family !== "arial" ? { family: mark.family } : {};
+    const lean = mark.italic ? { italic: true as const } : {};
+    const geom = { kind: "text" as const, origin: { xIn: mark.x - SHAPE_TEXT_PAD_X_IN, yIn: top }, widthIn: width + SHAPE_TEXT_PAD_X_IN * 2 + 0.01, heightIn: lineIn + SHAPE_TEXT_PAD_Y_IN * 2, text: mark.text, sizePt: mark.sizePt, background: "none" as const, face: mark.face, ...(mark.rot ? { rotDeg: mark.rot } : {}), ...family, ...lean };
     return { ...base, stroke: stroke(0.5, mark.color), geom };
+  }
+  if (mark.k === "image") {
+    const { mimeType, bytesBase64, widthPx, heightPx } = mark;
+    return { ...base, stroke: stroke(0, mark.color), geom: { kind: "image", a: { xIn: mark.x, yIn: mark.y }, b: { xIn: mark.x + mark.w, yIn: mark.y + mark.h }, mimeType, bytesBase64, widthPx, heightPx } };
   }
   const line = mark.wPt > 0 ? stroke(mark.wPt, mark.color, mark.dash) : stroke(0, mark.fill ?? mark.color);
   const fill = mark.fill ? { fill: { kind: "solid" as const, color: mark.fill } } : {};

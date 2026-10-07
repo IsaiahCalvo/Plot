@@ -114,7 +114,12 @@ const r3 = (_key: string, value: unknown) => (typeof value === "number" ? Math.r
  * sit on, not how far along it: a table column that widens slides the words
  * after it, and that is not a change he needs clouded.
  */
-const printed = (mark: PageMark) => JSON.stringify(mark.k === "text" ? { ...mark, x: undefined, item: undefined, y: Math.round(mark.y * 50) } : { ...mark, item: undefined }, r3);
+const printed = (mark: PageMark) =>
+  JSON.stringify(
+    // A picture keys by its box and a short print of its bytes, not the whole picture.
+    mark.k === "text" ? { ...mark, x: undefined, item: undefined, y: Math.round(mark.y * 50) } : mark.k === "image" ? { ...mark, item: undefined, bytesBase64: `${mark.bytesBase64.length}:${mark.bytesBase64.slice(-96)}` } : { ...mark, item: undefined },
+    r3,
+  );
 
 /**
  * Changes worth a cloud or a strike: words, and closed boxes (a panel, a rack

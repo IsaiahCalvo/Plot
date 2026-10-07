@@ -14,6 +14,7 @@ import { measureReadout, paintAnnotateOverlay } from "./annotate-overlay.ts";
 import { chainLineOf, draftDimension } from "./dimension-draft.ts";
 import { isSnapping } from "./draw-ui.ts";
 import { cameraFor, viewportInchesFromClient } from "./desk.ts";
+import { paintedScale } from "./viewport-camera.ts";
 
 /**
  * Dimension and Measure on the paper. `main.ts` calls `bindAnnotate` after each
@@ -44,9 +45,9 @@ function send(action: PlotAction, done: string): void {
 /** Screen px per paper px, both cameras at once, for screen-sized marks. */
 function screenScale(viewport: HTMLElement): number {
   const world = viewport.querySelector<HTMLElement>("[data-viewport-world]");
-  const painted = world?.getBoundingClientRect().width ?? 0;
-  if (world && world.offsetWidth > 0 && painted > 0) {
-    return painted / world.offsetWidth;
+  const painted = world && world.offsetWidth > 0 ? paintedScale(world) : 0;
+  if (painted > 0) {
+    return painted;
   }
   const desk = viewport.closest<HTMLElement>("[data-desk]");
   return cameraFor(desk?.dataset.sheetId ?? "").zoom;

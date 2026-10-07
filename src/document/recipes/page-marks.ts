@@ -1,5 +1,5 @@
 import type { Cubic } from "../ink.ts";
-import type { TextFace } from "../shapes.ts";
+import type { TextFace, TextFamily } from "../shapes.ts";
 import { textWidth, type Face, type PathSeg, type Prim } from "../typical-gen/geometry.ts";
 import { boldWidthIn, regularWidthIn } from "../print-text.ts";
 import { DETAIL_RULE_IN, type DetailItem } from "../detail-layout.ts";
@@ -14,7 +14,10 @@ import { viewportBoxInches, type Sheet } from "../sheet.ts";
 import type { PlotDocument } from "../model.ts";
 import { drawSource } from "./page-state.ts";
 import { isPatchingSheet } from "../patching.ts";
-import { groupMarks } from "./page-mark-groups.ts";
+import { groupMarks, groupRows } from "./page-mark-groups.ts";
+import { isFrontSheet } from "../front-sheets.ts";
+import { madeContentOps, type PrintDocument } from "../print.ts";
+import { marksFromOps } from "./ops-marks.ts";
 
 /**
  * A page Plot draws as plain marks (slice 13 follow-on, page-states.md): the
@@ -35,7 +38,9 @@ export type PageMark = (
   | ({ readonly k: "curve"; readonly cubics: readonly Cubic[]; readonly closed: boolean } & Paint)
   | ({ readonly k: "ellipse"; readonly cx: number; readonly cy: number; readonly rx: number; readonly ry: number } & Paint)
   /** Words: `x` is their left edge, `y` their baseline; `rot` turns them clockwise about that point, degrees. */
-  | { readonly k: "text"; readonly x: number; readonly y: number; readonly text: string; readonly sizePt: number; readonly face: TextFace; readonly rot?: number }
+  | { readonly k: "text"; readonly x: number; readonly y: number; readonly text: string; readonly sizePt: number; readonly face: TextFace; readonly rot?: number; readonly family?: TextFamily; readonly italic?: true }
+  /** A picture (a detail page's photo of a typical): its box and its own bytes. */
+  | { readonly k: "image"; readonly x: number; readonly y: number; readonly w: number; readonly h: number; readonly mimeType: "image/jpeg" | "image/png"; readonly bytesBase64: string; readonly widthPx: number; readonly heightPx: number }
 ) & { readonly color: string; readonly item: string };
 
 const INK = "#111111";
@@ -43,8 +48,8 @@ const BLACK = "#000000";
 
 /** True for a page Detach and Compare can read this way. */
 export function hasMarks(sheet: Sheet): boolean {
-  // The Patching Schedule draws its own table (print-patching.ts): no mark form yet.
-  if (isPatchingSheet(sheet)) return false;
+  // The Patching Schedule, cover, Legend and Drawing List are read back from what their PDF prints (ops-marks.ts).
+  if (isPatchingSheet(sheet) || isFrontSheet(sheet)) return true;
   return isRiserSheet(sheet) || isDetailSheet(sheet) || isSetScheduleSheet(sheet);
 }
 
@@ -53,6 +58,11 @@ export function pageMarks(document: PlotDocument, sheet: Sheet): PageMark[] {
   if (isRiserSheet(sheet)) return riserItemsForSheet(document, sheet).map(riserMark);
   const { host, sheet: drawn } = drawSource(document, sheet);
   const view = viewportBoxInches(drawn);
+  if (isPatchingSheet(drawn) || isFrontSheet(drawn)) {
+    // Its drawing as Issue prints it (locked: from its copy), read back mark by mark; a table's cells group by row.
+    const operators = madeContentOps(document as unknown as PrintDocument, sheet);
+    return operators ? groupRows(groupMarks(marksFromOps({ operators, images: [] }, view), view)) : [];
+  }
   if (isDetailSheet(drawn)) return groupMarks(detailSheetPlacements(host as unknown as DetailPrintHost, drawn).flatMap(detailMarks), view);
   const kind = setScheduleKindOfSheet(drawn);
   if (kind) {
@@ -112,8 +122,11 @@ function detailMarks(item: DetailItem, index: number): PageMark[] {
     const width = item.bold ? boldWidthIn(item.text, item.sizePt) : regularWidthIn(item.text, item.sizePt);
     return [{ k: "text", x: item.anchor === "middle" ? item.x - width / 2 : item.x, y: item.y, text: item.text, sizePt: item.sizePt, face: item.bold ? "bold" : "regular", color: INK, item: col }];
   }
-  // A picture has no Shape form; Detach leaves it out and says so.
-  if (item.kind === "image") return [];
+  // A picture keeps its own bytes and box: Detach makes it a picture Shape.
+  if (item.kind === "image") {
+    const { mimeType, bytesBase64, widthPx, heightPx } = item.image;
+    return [{ k: "image", x: item.x, y: item.y, w: item.w, h: item.h, mimeType, bytesBase64, widthPx, heightPx, color: INK, item: col }];
+  }
   const { drawing, box } = item.column;
   const s = item.scale;
   const X = (x: number) => item.x + (x - box.x) * s;
@@ -173,13 +186,20 @@ function primMarks(p: Prim, X: (x: number) => number, Y: (y: number) => number, 
       return subpaths(p.segs, X, Y).map((one) => ({ ...base, color: p.stroke ?? BLACK, k: "curve" as const, cubics: one.cubics, closed: one.closed, wPt: p.w * s, ...dashIn(p.dash, s), ...fillOf(p.fill) }));
     case "text": {
       const font = p.font ?? body;
-      const text = p.tail ? `${p.s}${p.tail.s}` : p.s;
-      const width = textWidth(p.s, p.size, { font, bold: p.bold, italic: p.italic }) + (p.tail ? textWidth(p.tail.s, p.size, { font: p.tail.font, bold: p.bold }) : 0);
+      const head = textWidth(p.s, p.size, { font, bold: p.bold, italic: p.italic });
+      const width = head + (p.tail ? textWidth(p.tail.s, p.size, { font: p.tail.font, bold: p.bold }) : 0);
       const start = p.anchor === "middle" ? -width / 2 : p.anchor === "end" ? -width : 0;
       const rad = ((p.rot ?? 0) * Math.PI) / 180;
       // A turned label (up a wire) starts along its own line, as print-typical-gen.ts sets it.
       const rot = p.rot ? { rot: p.rot } : {};
-      return [{ ...base, k: "text", x: X(p.x + start * Math.cos(rad)), y: Y(p.y + start * Math.sin(rad)), text, sizePt: p.size * s, face: p.bold ? "bold" : "regular", ...rot }];
+      const at = (along: number) => ({ x: X(p.x + along * Math.cos(rad)), y: Y(p.y + along * Math.sin(rad)) });
+      // The words keep the page's typeface, weight and lean (Calibri on most typicals).
+      const face: TextFace = p.bold ? "bold" : "regular";
+      const lean = p.italic ? { italic: true as const } : {};
+      const words: PageMark[] = [{ ...base, k: "text", ...at(start), text: p.s, sizePt: p.size * s, face, family: font, ...lean, ...rot }];
+      // A tail in another face (an ohm sign after a Calibri name) is its own word, right after.
+      if (p.tail) words.push({ ...base, k: "text", ...at(start + head), text: p.tail.s, sizePt: p.size * s, face, family: p.tail.font ?? font, ...rot });
+      return words;
     }
   }
 }

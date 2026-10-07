@@ -52,6 +52,8 @@ import {
   setViewportZoomBase,
   viewportZoomBase,
   clientToViewportWorldInches,
+  noteLiveViewportCam,
+  viewportCamCentered,
   panViewport,
   viewportWorldTransform,
   zoomViewportAbout,
@@ -243,6 +245,7 @@ export function viewportCamFor(sheetId: string): ViewportCam {
 
 export function rememberViewportCam(sheetId: string, cam: ViewportCam): void {
   viewportCams.set(sheetId, cam);
+  noteLiveViewportCam(cam);
 }
 
 /**
@@ -378,10 +381,13 @@ export function renderDeskRegionHtml(input: DeskRenderInput): string {
   // Viewport mode in an added view (docs/ui/viewports/DESIGN.md): the one live
   // plan moves onto that view's frame and its camera shows what the view shows.
   const liveVp = input.focus === "viewport" ? liveExtraViewport(input.sheet) : null;
-  if (liveVp && liveCamFor() !== liveVp.id) {
+  // A turned view stays turned while he works in it: the camera carries the turn,
+  // and a turn changed under it puts the view back to its printed framing.
+  if (liveVp && (liveCamFor() !== liveVp.id || (viewportCamFor(input.sheet.id).rotationDeg ?? 0) !== liveVp.rotationDeg)) {
     viewportCams.set(input.sheet.id, viewportCamOf(liveVp));
     noteLiveCam(liveVp.id);
   }
+  noteLiveViewportCam(viewportCamFor(input.sheet.id));
   setViewportZoomBase(liveVp?.k ?? 1);
   const paper = input.sheet.template.paper;
   const paperW = paper.widthIn * PX_PER_IN;
@@ -442,7 +448,7 @@ export function renderPaperHtml(input: DeskRenderInput, sheet: Sheet, opts: { li
             ${sheet.inSet === false ? `<div class="paper-draft" data-paper-draft role="note">Draft — not in the set</div>` : ""}
             <div class="viewport-hit ${input.focus === "viewport" ? "is-live" : ""} ${isCalibrating(sheet.id) ? "is-calibrating" : ""} ${isPatchingSheet(sheet) ? "is-patching" : ""} ${isRiserSheet(sheet) ? "is-riser" : ""}${underlayOff ? " is-underlay-off" : ""}" data-viewport="true"${liveVp ? ` data-live-viewport="${escapeAttr(liveVp.id)}"` : ""} style="left:${hitBox.x * PX_PER_IN}px;top:${hitBox.y * PX_PER_IN}px;width:${hitBox.w * PX_PER_IN}px;height:${hitBox.h * PX_PER_IN}px${liveVp ? `;--vp-k:${liveVp.k}` : ""}${liveVp?.clip.kind === "polygon" ? `;clip-path:${shapeClipCss(liveVp)}` : ""}">
               ${viewportEmptyHtml(input)}
-              <div class="viewport-world" data-viewport-world style="transform:${viewportWorldTransform(cam)};--plan-zoom:${cam.zoom}${liveVp ? `;right:auto;bottom:auto;width:${view.w * PX_PER_IN}px;height:${view.h * PX_PER_IN}px` : ""}">
+              <div class="viewport-world" data-viewport-world${cam.rotationDeg ? " data-turned" : ""} style="transform:${viewportWorldTransform(cam)};--plan-zoom:${cam.zoom}${cam.rotationDeg ? `;--vp-turn:${cam.rotationDeg}deg` : ""}${liveVp ? `;right:auto;bottom:auto;width:${view.w * PX_PER_IN}px;height:${view.h * PX_PER_IN}px` : ""}">
               ${madeSheetSvg(input.document, sheet)}
               <div class="underlay-host" data-underlay-host="true"></div>
               ${slot("cones", renderViewConeLayerHtml({
@@ -1179,7 +1185,7 @@ export function bindDesk(input: {
       const zoom = clampViewportZoom(vpCam.zoom * fit);
       const midXIn = frame.width / 2 / camera.zoom / PX_PER_IN;
       const midYIn = frame.height / 2 / camera.zoom / PX_PER_IN;
-      vpCam = { zoom, xIn: midXIn - world.xIn * zoom, yIn: midYIn - world.yIn * zoom };
+      vpCam = viewportCamCentered(vpCam, world, { xIn: midXIn, yIn: midYIn }, zoom);
       applyViewportWorld();
       publish();
       return;

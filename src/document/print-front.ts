@@ -34,12 +34,13 @@ export function drawFrontSheet(page: PdfPageBuilder, host: FrontHost, sheet: She
         page.strokeRgb(INK).lineWidthIn(item.weight).ringsIn([item.points.map((point) => ({ xIn: view.x + point.x, yIn: view.y + point.y }))], "s");
         break;
       case "figure":
-        page.raw(figureOperators(item.figure, view.x + item.cx, view.y + item.cy, item.size, item.size, "own", 0, item.style));
+        // Marked one item, so Detach groups a symbol's strokes (recipes/ops-marks.ts); viewers ignore the mark.
+        page.raw(`/PlotItem BMC\n${figureOperators(item.figure, view.x + item.cx, view.y + item.cy, item.size, item.size, "own", 0, item.style)}\nEMC`);
         break;
       case "logo": {
         // The logo's paths are y-down; flip the page once around them.
         const box = { x: (view.x + item.x) * PT_PER_IN, y: (view.y + item.y) * PT_PER_IN, w: item.w * PT_PER_IN, h: item.h * PT_PER_IN };
-        page.raw(`q 1 0 0 -1 0 ${ARCH_D_HEIGHT_IN * PT_PER_IN} cm\n${logoOperators(box)}\nQ`);
+        page.raw(`/PlotItem BMC q 1 0 0 -1 0 ${ARCH_D_HEIGHT_IN * PT_PER_IN} cm\n${logoOperators(box)}\nQ EMC`);
         break;
       }
       case "hint":

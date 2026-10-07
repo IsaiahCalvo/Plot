@@ -1,4 +1,5 @@
 import { normalizeHeading } from "../document/view-cone.ts";
+import { liveViewportTurn, screenAngleToPlan } from "./viewport-camera.ts";
 
 /**
  * The view cone's turn handle (view-cone-layer.ts). Press it and drag: the
@@ -10,9 +11,13 @@ import { normalizeHeading } from "../document/view-cone.ts";
 
 export const CONE_SNAP_DEG = 15;
 
-/** Compass heading from the camera to the pointer, screen y down: 0 up, 90 right. */
-export function headingToward(apex: { x: number; y: number }, pointer: { x: number; y: number }, snap: boolean): number {
-  const deg = (Math.atan2(pointer.x - apex.x, -(pointer.y - apex.y)) * 180) / Math.PI;
+/**
+ * Compass heading from the camera to the pointer, screen y down: 0 up, 90
+ * right. In a view turned `turnDeg` the heading is the plan's, so Shift snaps
+ * to 15 degrees of the plan, not of the screen.
+ */
+export function headingToward(apex: { x: number; y: number }, pointer: { x: number; y: number }, snap: boolean, turnDeg = 0): number {
+  const deg = screenAngleToPlan((Math.atan2(pointer.x - apex.x, -(pointer.y - apex.y)) * 180) / Math.PI, turnDeg);
   const out = snap ? Math.round(deg / CONE_SNAP_DEG) * CONE_SNAP_DEG : Math.round(deg * 10) / 10;
   return normalizeHeading(out);
 }
@@ -34,7 +39,7 @@ export function bindViewConeDrag(input: {
 
   const move = (event: PointerEvent): void => {
     if (!live) return;
-    const heading = headingToward(live.apex, { x: event.clientX, y: event.clientY }, event.shiftKey);
+    const heading = headingToward(live.apex, { x: event.clientX, y: event.clientY }, event.shiftKey, liveViewportTurn());
     if (heading === live.last) return;
     live.last = heading;
     input.onTurn(live.deviceId, heading, live.what);

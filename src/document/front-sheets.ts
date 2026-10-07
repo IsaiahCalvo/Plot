@@ -42,7 +42,8 @@ export function frontSheetOf(sections: readonly SectionLike[], kind: FrontKind):
 
 /** The Drawing List Sheets in set order: the first, then any it runs on to. */
 export function listSheetsOf(sections: readonly SectionLike[]): Sheet[] {
-  return sections.flatMap((section) => section.sheets.filter((sheet) => sheet.kind === "drawingList" && !sheet.viewport.underlay));
+  // A detached page keeps its place, so the pages after it keep showing their part of the list (slice 13 leftovers).
+  return sections.flatMap((section) => section.sheets.filter((sheet) => (sheet.kind === "drawingList" && !sheet.viewport.underlay) || sheet.detachedFrom?.recipe === "drawingList"));
 }
 
 function freeId(sections: readonly SectionLike[], letter: string): string {
@@ -95,7 +96,8 @@ export function withFrontSheets<S extends SectionLike>(sections: readonly S[], p
   const wanted: FrontKind[] = combine ? ["cover", "legend"] : ["cover", "legend", "drawingList"];
   let next = [...sections];
   for (const kind of wanted) {
-    if (frontSheetOf(next, kind)) continue;
+    // A page he detached stands for it: Plot does not draw that page again beside it.
+    if (frontSheetOf(next, kind) || next.some((section) => section.sheets.some((sheet) => sheet.detachedFrom?.recipe === kind))) continue;
     const title = kind === "legend" && combine ? COMBINED_TITLE : FRONT_TITLES[kind];
     const sheet = makeFrontSheet(freeId(next, "A"), kind, projectName, next, title);
     next = next.map((section) => (section.letter === "A" ? ({ ...section, sheets: [...section.sheets, sheet] } as S) : section));

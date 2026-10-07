@@ -276,6 +276,8 @@ import { applyDetach, isDetachAction, type DetachAction } from "./recipes/detach
 import { applyPageStateAction, isPageStateAction, PageStateError, pruneSources, type LockedSources, type PageStateAction } from "./recipes/page-state.ts";
 import { numberSections } from "./recipes/reconcile.ts";
 import { stampPageKeys } from "./recipes/stamp.ts";
+import { markFrontPages } from "./recipes/front-marks.ts";
+import { frontOf } from "./front-matter.ts";
 import { openSchedules, scheduleInSetOn, tableViewOn } from "./schedule-actions.ts";
 import type { TableView, TableViews } from "./schedule-placement.ts";
 import { followAnchors } from "./recipes/anchors.ts";
@@ -3488,6 +3490,8 @@ export function parsePlot(text: string): PlotDocument {
   if (adopted !== parsed) Object.assign(parsed, { equipment: adopted.equipment }, linksStep({ ...parsed, equipment: adopted.equipment }, parsed.devices));
   // A PLT from before pages carried their key: each page is marked with what its place shows (recipes/stamp.ts).
   Object.assign(parsed, { sections: stampPageKeys(parsed) });
+  // The cover, Legend and Drawing List carry their key too, so they lock and detach (recipes/front-marks.ts).
+  Object.assign(parsed, { sections: markFrontPages(parsed.sections, frontOf(parsed).combineLegendAndList) });
   // Slice 12: print views, schedules off the set (an old job opens unchanged), old PS Sheets as D pages.
   Object.assign(parsed, openSchedules(parsed, raw));
   // A saved job lays its detail Sheets out by today's rules, so a wide Typical (V17) still gets its own Sheet.

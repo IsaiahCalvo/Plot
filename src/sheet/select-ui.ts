@@ -1,7 +1,7 @@
 import { isLayerHidden, isLayerLocked } from "../document/layers.ts";
 import type { Group, PickItem, PlotDocument, PlotSelection, Sheet } from "../document/model.ts";
 import { deviceBox, shapeBox, type Box } from "../document/shapes.ts";
-import { selectedDeviceIds, selectionItems } from "../document/select.ts";
+import { selectedDeviceIds, selectionItems, turnedMarquee } from "../document/select.ts";
 import { viewportBoxInches } from "../document/sheet.ts";
 import { drawnAt, fanShifts } from "../document/device-fan.ts";
 import { PX_PER_IN } from "./camera.ts";
@@ -311,11 +311,25 @@ export function paintPickOverlay(
     | { kind: "lasso"; points: { xIn: number; yIn: number }[] }
     | null,
   zoom = 1,
+  turnDeg = 0,
 ): void {
   const view = viewportBoxInches(sheet);
   overlay.setAttribute("viewBox", `0 0 ${view.w * PX_PER_IN} ${view.h * PX_PER_IN}`);
   overlay.replaceChildren();
   if (!draft) {
+    return;
+  }
+  if (draft.kind === "rect" && turnDeg % 360 !== 0) {
+    // A turned view: the box is square to the screen, so on the plan it is turned.
+    const turned = turnedMarquee(turnDeg, { xIn: draft.x0, yIn: draft.y0 }, { xIn: draft.x1, yIn: draft.y1 });
+    const crossing = turned.mode === "crossing";
+    const one = handleSize(1, zoom);
+    const quad = document.createElementNS("http://www.w3.org/2000/svg", "polygon");
+    quad.setAttribute("points", turned.quad.map((p) => `${p.xIn * PX_PER_IN},${p.yIn * PX_PER_IN}`).join(" "));
+    quad.setAttribute("stroke-width", String(one));
+    if (crossing) quad.setAttribute("stroke-dasharray", `${one * 2} ${one * 2}`);
+    quad.setAttribute("class", crossing ? "pick-rect is-crossing" : "pick-rect is-window");
+    overlay.append(quad);
     return;
   }
   if (draft.kind === "rect") {
