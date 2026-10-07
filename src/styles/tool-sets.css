@@ -26,7 +26,7 @@
   height: 20px;
   padding: 0;
   border: 0;
-  border-radius: 50%;
+  border-radius: var(--r-small);
   background: conic-gradient(var(--error), var(--warn), var(--ok), var(--accent), var(--error));
   box-shadow: inset 0 0 0 1px var(--hairline-strong);
   cursor: pointer;
