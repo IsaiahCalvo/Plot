@@ -13,8 +13,9 @@ import { keyText, matchesShortcut } from "./shell/keymap.ts";
 import { installReadOnlyFields } from "./shell/read-only.ts";
 import { focusDeskForKeys, installTabStart } from "./shell/tab-start.ts";
 import { installRevisionList } from "./shell/revisions-list.ts";
-import { findNotesSpot } from "./sheet/notes-spot.ts";
-import { settleNotesSpot } from "./sheet/notes-settle.ts";
+import { NOTES_ROOM_IN } from "./sheet/notes-spot.ts";
+import { pickNotesCorner, settleNotesSpot } from "./sheet/notes-settle.ts";
+import { GENERAL_NOTES_WIDTH_IN } from "./document/general-notes.ts";
 import { isLayerHidden, isLayerLocked } from "./document/layers.ts";
 import { fanShifts } from "./document/device-fan.ts";
 import { noteStack } from "./sheet/stack-pick.ts";
@@ -3378,7 +3379,7 @@ async function addNotes(): Promise<void> {
   try {
     // In empty paper, clear of the plan and the title block (critique 6).
     const onDesk = findSheet(state.document, state.selectedSheetId);
-    const at = onDesk && !onDesk.notes ? findNotesSpot(onDesk) : undefined;
+    const at = onDesk && !onDesk.notes ? pickNotesCorner(state.document, onDesk, { widthIn: GENERAL_NOTES_WIDTH_IN, heightIn: NOTES_ROOM_IN })?.box : undefined;
     state.document = applyTracked({
       document: state.document,
       action: { type: "addNotes", sheetId: state.selectedSheetId, ...(at ? { at } : {}) },

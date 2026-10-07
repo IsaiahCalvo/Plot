@@ -1,6 +1,6 @@
 import { isLayerHidden, isLayerLocked } from "../document/layers.ts";
 import { chooseNotesCorner, markBusy } from "../document/notes-spot.ts";
-import type { PlotLike, Sheet } from "../document/sheet.ts";
+import { viewportBoxInches, type PlotLike, type Sheet } from "../document/sheet.ts";
 import type { Device } from "../document/device.ts";
 import { viewObstacles } from "../document/view-spot.ts";
 import { DRAWN_ON_SHEET, measureDrawn, notesGrid, NOTES_ROOM_IN } from "./notes-spot.ts";
@@ -46,17 +46,29 @@ export function settleNotesSpot(document: PlotLike & { readonly devices: readonl
   const key = notesSettleKey(sheet);
   if (measured.get(sheet.id) === key) return undefined;
   if (!planPainted()) return "wait";
-  const grid = notesGrid(sheet);
-  if (!measureDrawn(sheet, grid, `${DRAWN_ON_SHEET}, [data-enlarged-plan]`)) return "wait";
-  // The model's boxes too: the north arrow and key plan, views, the schedule. Not the notes themselves.
-  for (const { box, amount } of viewObstacles(document, { ...sheet, notes: null })) if (amount >= 1) markBusy(grid, box, amount);
+  const pick = pickNotesCorner(document, sheet, { widthIn: frame.widthIn, heightIn: frame.heightIn });
+  if (!pick) return "wait";
   measured.set(sheet.id, key);
-  const size = { widthIn: frame.widthIn, heightIn: Math.max(frame.heightIn, NOTES_ROOM_IN) };
-  const { box, corner } = chooseNotesCorner(grid, size);
-  // A bottom corner holds the list's foot, so the notes' own height sits on it.
-  const yIn = corner === "br" || corner === "bl" ? box.yIn + box.heightIn - frame.heightIn : box.yIn;
+  const { box } = pick;
+  // Low on the sheet the list keeps its foot, high up its head, as notes-fit.ts grows it.
+  const area = viewportBoxInches(sheet);
+  const low = area.y + area.h - (box.yIn + box.heightIn) < box.yIn - area.y;
+  const yIn = low ? box.yIn + box.heightIn - frame.heightIn : box.yIn;
   const next = { xIn: box.xIn, yIn };
   return Math.abs(next.xIn - frame.xIn) < 0.1 && Math.abs(next.yIn - frame.yIn) < 0.1 ? undefined : next;
+}
+
+/**
+ * The corner for a list this size on the Sheet the desk shows, or null when
+ * the desk is not showing it. A new list (main.ts addNotes) and a settling
+ * one both ask here, so a list Plot just placed is never moved again.
+ */
+export function pickNotesCorner(document: PlotLike & { readonly devices: readonly Device[] }, sheet: Sheet, frame: { widthIn: number; heightIn: number }): ReturnType<typeof chooseNotesCorner> | null {
+  const grid = notesGrid(sheet);
+  if (!measureDrawn(sheet, grid, `${DRAWN_ON_SHEET}, [data-enlarged-plan]`)) return null;
+  // The model's boxes too: the north arrow and key plan, views, the schedule. Not the notes themselves.
+  for (const { box, amount } of viewObstacles(document, { ...sheet, notes: null })) if (amount >= 1) markBusy(grid, box, amount);
+  return chooseNotesCorner(grid, { widthIn: frame.widthIn, heightIn: Math.max(frame.heightIn, NOTES_ROOM_IN) });
 }
 
 /** Forget what was measured (a job opened or closed), so its Sheets are looked at afresh. */
