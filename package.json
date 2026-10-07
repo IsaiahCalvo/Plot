@@ -14,6 +14,7 @@
     "test:watch": "vitest",
     "test:audit": "node scripts/desk-audit.mjs",
     "test:walk": "node scripts/job-walk.mjs",
+    "test:rebuild": "node scripts/agent-rebuild-proof.mjs",
     "demo:build": "node scripts/demo/make-floor-plan.mjs scripts/demo/demo-floor-plan.pdf && node scripts/demo/make-aerial.mjs scripts/demo/demo-aerial.png && node scripts/demo/make-demo-job.ts scripts/demo/demo-floor-plan.pdf src/demo/demo-job.json && vite build -c vite.demo.config.ts && node scripts/demo/escape-control.mjs dist-demo/assets",
     "plot": "node bin/plot.mjs",
     "site:build": "node scripts/demo/build-site.mjs"

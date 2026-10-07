@@ -104,7 +104,11 @@ function readCables(pages) {
 }
 
 function readDoors(pages) {
-  const heads = ["Location", "Enclosure", "Point Name", "Floor", "Point Description", "Board", "Device List", "Cables", "Access Control Board Terminations", "Lock Power Terminations", "Wiring Detail", "Safe/Secure)", "FA", "Notes"];
+  const heads = ["Location", "Enclosure", "Point Name", "Floor", "Point Description", "Board", "Device List", "Cables", "Access Control Board Terminations", "Lock Power Terminations", "Wiring Detail", "Detail", "Safe/Secure)", "FA", "Notes"];
   // A door's row is the line with its Floor; its terminations wrap above and below it.
-  return pages.flatMap((page) => readTable(page.lines, heads, { key: /\S/ })).filter((row) => row.Floor && row["Point Name"]);
+  // "Typical Wiring Detail" prints on one line or wraps ("Typical Wiring" over "Detail"): either is the Wiring Detail.
+  return pages
+    .flatMap((page) => readTable(page.lines, heads, { key: /\S/ }))
+    .filter((row) => row.Floor && row["Point Name"])
+    .map(({ Detail, ...row }) => ({ ...row, "Wiring Detail": row["Wiring Detail"] ?? Detail }));
 }
