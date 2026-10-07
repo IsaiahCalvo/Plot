@@ -1,3 +1,4 @@
+import { devicesLandedOn, landedOnWords } from "./document/landed-on.ts";
 import { onPlanTextRead, usePdfjs, type PdfjsLike } from "./document/plan-text-read.ts";
 import { openMenuAt } from "./sheet/context-menu-bind.ts";
 import { rowsFor } from "./sheet/context-menu.ts";
@@ -1017,6 +1018,7 @@ function appHtml(): string {
       ? renderDeleteDialogHtml({
           name: deleteTargets.length === 1 ? deleteTargets[0]!.name : `${deleteTargets.length} Devices`,
           mode: state.document.deviceDeleteMode,
+          landed: landedOnWords(devicesLandedOn(state.document, deleteTargets.map((device) => device.id)), deleteTargets.length > 1),
         })
       : "";
   const duplicateDialog = state.duplicatePrompt ? renderDuplicateDialogHtml(state.duplicatePrompt, state.busy) : "";
