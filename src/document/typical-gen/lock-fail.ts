@@ -55,3 +55,27 @@ export function lockFail(parts: readonly PartSpec[], cables: readonly CableSpec[
 export function specLockFail(spec: TypicalSpec, fireWords = fireAlarmWords(spec)): LockFail {
   return lockFail(spec.parts, spec.cables, fireWords);
 }
+
+/**
+ * A door's own Unlock on FA wins over its Typical (Isaiah, 2026-10-02), and its Lock Type
+ * follows it (UI audit 13, Left 3, made by Claude, Isaiah may overrule): "Yes" is Fail Safe,
+ * since only a fail-safe lock lets people in when the alarm cuts its power; "No" reads the
+ * lock alone, with no fire release; blank follows the Typical.
+ */
+export function doorLockFail(parts: readonly PartSpec[], cables: readonly CableSpec[], fireWords: string, typed: string): LockFail {
+  if (!parts.some((part) => LOCKS.includes(part.kind))) return "";
+  if (/^y/i.test(typed.trim())) return "Fail Safe";
+  if (/^n/i.test(typed.trim())) return lockFail(parts, cables.map(({ fireRelease: _cut, ...cable }) => cable), "");
+  return lockFail(parts, cables, fireWords);
+}
+
+/**
+ * The sentences of a Typical's fire alarm words about the other kind of lock: a Fail Safe
+ * Typical whose words say what a fail-secure lock does (A1 keeps Schneider's two sentences),
+ * or the reverse. The words still print as written (the fidelity rule); the checker names them.
+ */
+export function fireWordsAgainst(words: string, fail: LockFail): string[] {
+  if (!fail) return [];
+  const other = fail === "Fail Safe" ? /fail[- ]?secure/i : /fail[- ]?safe/i;
+  return words.split(/(?<=\.)\s+/).filter((sentence) => other.test(sentence));
+}
