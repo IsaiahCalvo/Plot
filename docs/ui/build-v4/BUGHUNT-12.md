@@ -50,7 +50,7 @@ Tests: `test/bughunt-12.test.ts` (6).
 - Steps: New Project with the job folder "..". Then, with Oak Ridge Gym.plt and Oak Ridge MS.plt in one folder, rename Oak Ridge MS to "oak ridge gym" (Name field or the Menu).
 - Got: "Job folder needs a real name, not a dot" with no full stop, when every other name message ends with one. The rename said "Oak Ridge Gym.plt already exists in this job folder. Pick another name.", though New Project, for the same clash, says why: Windows counts the two names as one file.
 - Now: "Job folder needs a real name, not a dot." and the rename gives New Project's words: "… Windows counts names that differ only by capitals as the same file, so pick another name." (`names.ts`, `plot-store.ts`).
-- Fixed in: the hunt's last commit (words and report).
+- Fixed in: 34c94ba.
 
 ## Left, with a recommendation
 
@@ -58,7 +58,8 @@ Tests: `test/bughunt-12.test.ts` (6).
 2. **A note can point at a page the set no longer has (Low).** Add "See {sheet:legend} for symbols." to B01, delete A02: the note prints "See the Legend for symbols." and nothing warns. Recommend an Issue warning: "Note 4 on B01 points at the Legend, and the set has none."
 3. **A cable tag can repeat when a reader-led door and a Door share a number (Low).** Fix 1 gives each door its own point name, but cable tags still carry the lead Device's own number (CR-D-01-01 for CR-1-01). If D-1-01 later gets a door Typical too, both doors' reader cables read CR-D-01-01. Recommend the cable tag take the door's point number, the way SE-011 writes it; that touches every door cable tag, so it wants its own slice.
 4. **Deleting a closet with Devices, or a Typical in use, has no question (Low, by design).** The MDF with 10 home runs went at once (they moved to IDF 1); N1 with 2 cameras went at once and took O01 with it. Ctrl+Z brings each back whole and the toast names the step, as the rulings want. Recommend saying what moved in the toast: "Deleted MDF · its 10 Devices now run to IDF 1."
-5. **The Vite dev server stops seeing file changes (environment).** On this machine edits needed a server restart to show; nothing in Plot.
+5. **UI audit 13 left the samples with an Issue warning (not this hunt).** See Tests: `test/bughunt-1-left.test.ts` fails on the branch tip. Recommend that round rewords A1's fail-secure sentence or marks it expected.
+6. **The Vite dev server stops seeing file changes (environment).** On this machine edits needed a server restart to show; nothing in Plot.
 
 ## Checked and fine
 
@@ -78,3 +79,6 @@ Tests: `test/bughunt-12.test.ts` (6).
 ## Tests
 
 - `npx tsc --noEmit`: clean.
+- `npx vitest run --maxWorkers=1 --exclude "**/*walk*"`: 330 files, 3633 tests. The 4 failures that were this hunt's (two Stencil lists, the new-Project defaults list, and a test run against a file mid-edit) pass now. 2 failures are not this hunt's: `test/bughunt-1-left.test.ts` finds L01's fail-secure sentence on a Fail Safe Typical in both samples, a warning UI audit 13 added (8637e93). It fails the same on the branch tip without these commits; left to that round.
+- `npm run test:walk` (throwaway jobs root): 97 steps, 0 failures.
+- `npm run site:build`: built (36 files, 13.52 MB).
