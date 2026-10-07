@@ -1,7 +1,7 @@
 import { buildPanel, familyOfDoors, portText, type PanelBuild } from "./build.ts";
 import { checkPanel, type PanelFinding } from "./check.ts";
 import { assignDoors, jobDoors, jobPanels, sheetBuildingOf, type JobDoor, type PanelHost } from "./doors.ts";
-import { isWirelessDoor, jobGateways, pairLocks, VERKADA_GATEWAYS } from "./wireless.ts";
+import { hasPim, isWirelessDoor, jobGateways, pairLocks, VERKADA_GATEWAYS } from "./wireless.ts";
 import { panelHands } from "./hand.ts";
 import { isRemoved } from "../device-status.ts";
 
@@ -106,7 +106,7 @@ export function panelJob(host: PanelHost): PanelJob {
   // turned Verkada and took all twelve Mercury doors with it, with no word (bughunt 15).
   const mixed: PanelFinding[] = builds.flatMap((build) => {
     if (build.family === "lens") return [];
-    const oddDoors = build.landings.map((l) => l.door).filter((door) => door.wiring && !door.gateway && familyOfDoors([door]) !== build.family);
+    const oddDoors = build.landings.map((l) => l.door).filter((door) => door.wiring && !door.gateway && !hasPim(door.wiring) && familyOfDoors([door]) !== build.family);
     if (oddDoors.length === 0) return [];
     const odd = oddDoors.map((door) => door.name);
     const first = familyOfDoors([oddDoors[0]!]);
