@@ -11,6 +11,7 @@ import { DOOR_VERKADA_MANTRAP } from "../src/document/typical-gen/presets/door-v
 import { panelJob } from "../src/document/panel-layout/index.ts";
 import { checkPanel } from "../src/document/panel-layout/check.ts";
 import { powerBudget } from "../src/document/panel-layout/budget.ts";
+import { cablesInSet } from "../src/document/front-data.ts";
 import type { PanelHost } from "../src/document/panel-layout/doors.ts";
 
 let root = "";
@@ -102,5 +103,67 @@ describe("bughunt 20: left from bughunt 19", { timeout: 240000 }, () => {
     const split = findings("Full").find((f) => f.text.startsWith("Man trap split"))!;
     expect(split.text).toBe("Man trap split: doors 110A and 110B must share a panel, and no panel has two free ports. Free a port on ACP-1-01, or add a controller.");
     expect(split.deviceId).toBe(docOf("Full").devices.find((d) => d.name === "CR-1-04")!.id);
+  });
+});
+
+describe("bughunt 20: a colocation suite", { timeout: 300000 }, () => {
+  const JOB = "Colo";
+  beforeAll(async () => {
+    await ok("job", "new", JOB, "--name", "Colo Suite");
+    await ok("sheet", "add", JOB, "--section", "B", "--name", "Level P1 Plan", "--floor", "P1");
+    await ok("closet", "add", JOB, "--floor", "1", "--name", "MDF A", "--room", "110");
+    await ok("closet", "add", JOB, "--floor", "1", "--name", "MDF B", "--room", "150");
+    await ok("closet", "spot", JOB, "MDF A", "--sheet", "B01", "--at", "3,14");
+    await ok("closet", "spot", JOB, "MDF B", "--sheet", "B01", "--at", "20,14");
+    await ok("device", "add", JOB, "--block", "ACP", "--sheet", "B01", "--at", "3,13", "--location", "MDF A");
+    await ok("device", "add", JOB, "--block", "ACP", "--sheet", "B01", "--at", "20,13", "--location", "MDF B");
+    await ok("panel", "set", JOB, "ACP-1-02", "--model", "AC42");
+    for (const [door, x] of [["120", 14], ["150", 15], ["C1", 16], ["C2", 17]] as const) {
+      await ok("device", "add", JOB, "--block", "CR", "--sheet", "B01", "--at", `${x},10`, "--door", door, "--panel", "ACP-1-02");
+    }
+    await ok("device", "add", JOB, "--block", "Verkada CD53", "--sheet", "B01", "--at", "8,6", "--location", "Cold Aisle 1");
+    await ok("closet", "land-all", JOB);
+    await ok("device", "set", JOB, "ACP-1-02", "--closet", "MDF B");
+    await ok("closet", "land-all", JOB);
+    await ok("riser", "backbone", "edit", JOB, "--from", "MDF B", "--cables", "N1, (2)A1");
+    await ok("riser", "backbone", "add", JOB, "--from", "MDF B", "--to", "MDF A", "--cables", "N1, (2)A1");
+  }, 300000);
+
+  it("tells you to make a full AC42 an AC43, not to use a reader port it has none of", () => {
+    const over = findings(JOB).find((f) => f.kind === "overload")!;
+    expect(over.text).toContain("Set the panel's Model to AC43: each motion sensor then takes 12 V from its own reader port.");
+    expect(over.text).not.toContain("unused reader port");
+  });
+
+  it("re-lands a panel sent to another closet on that closet's switch", async () => {
+    const issued = await ok("job", "issue", JOB);
+    expect(issued.warnings.join("\n")).not.toContain("Wrong closet");
+    const rows = await cells(JOB, "patching");
+    expect(rows.find((r) => r.Tag === "ACP-1-02")!.Switch).toBe("SW-MDF B");
+  });
+
+  it("blames the missing scale, not the closet tags, for blank cable lengths", async () => {
+    const issued = await ok("job", "issue", JOB);
+    const words = issued.warnings.find((w: string) => w.includes("print no length"))!;
+    expect(words).toContain("B01 has no Drawing Scale, so Plot can't measure them. Place a floor plan on B01 and set its scale.");
+    expect(words).not.toContain("no tag for");
+  });
+
+  it("buys the backbones' cables and lists their codes on the Legend", async () => {
+    const bom = await cells(JOB, "bom");
+    const n1 = bom.find((r) => r.Item === "N1")!;
+    expect([n1.Qty, n1.Where]).toEqual(["2", "2 runs (2 on backbones)"]);
+    expect(bom.find((r) => r.Item === "A1")!.Where).toBe("5 runs (4 on backbones)");
+    expect(cablesInSet(docOf(JOB)).map((type) => type.code)).toContain("N1");
+  });
+
+  it("warns when a man-trap door has no partner on its panel, and when a Model is unknown", async () => {
+    await ok("device", "add", JOB, "--block", "CR", "--sheet", "B01", "--at", "4,2", "--door", "100A", "--typical", "A10");
+    await ok("panel", "set", JOB, "ACP-1-01", "--model", "AC99");
+    const words = findings(JOB);
+    const alone = words.find((f) => f.text.startsWith("Man trap alone"))!;
+    expect(alone.text).toBe("Man trap alone: door 100A is the only man-trap door (Type A10) on ACP-1-01, so no door interlocks it. Land the other vestibule door on ACP-1-01 too, or give 100A another Type.");
+    expect(alone.deviceId).toBeTruthy();
+    expect(words.find((f) => f.text.startsWith("Model unknown"))!.text).toBe("Model unknown: Plot doesn't know AC99, so it draws a Verkada AC12 instead. Fix ACP-1-01's Model, or clear it to let Plot pick.");
   });
 });
