@@ -67,4 +67,4 @@
 
 ## Tests and checks
 
-`test/ui-audit-14.test.ts`: the deleted Legend's warning, "the riser" with no warning, Patching's blank Location, `ceilingTypeWord`, N01's Ceiling Type from the Typical and a typed one winning. `test/round7-walk.test.ts` 8 of 8 after the fix. Looks: `scripts/turned-view-look.mjs` on a fresh build; the round's own look scripts lived in the worktree's scratch folder and went with it. Gates: tsc, full vitest, `npm run test:walk`, `npm run site:build`.
+`test/ui-audit-14.test.ts`: the deleted Legend's warning, "the riser" with no warning, Patching's blank Location, `ceilingTypeWord`, N01's Ceiling Type from the Typical and a typed one winning. `test/round7-walk.test.ts` 8 of 8 after the fix. Looks: `scripts/turned-view-look.mjs` on a fresh build; the round's own look scripts lived in the worktree's scratch folder and went with it. Gates on the final head: tsc clean; full vitest 340 files passed, 3 skipped (3689 tests); `npm run test:walk` 97 steps, 0 failures; `npm run site:build` done; the agent rebuild proof 23 of 23.
