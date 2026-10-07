@@ -2,6 +2,7 @@
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { fireWordsAgainst } from "../src/document/typical-gen/lock-fail.ts";
 import { patchingClosetGroups } from "../src/document/patching-groups.ts";
+import { rightFeedLabel } from "../src/document/riser/riser-draw-links.ts";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
@@ -173,6 +174,15 @@ describe("bughunt 15: clinic", { timeout: 180000 }, () => {
     const shown = await ok("panel", "show", CLINIC, "ACP-1-01");
     expect(shown.findings.join(" ")).toContain("Two systems: ACP-1-01 is a Verkada panel, and 12 of its doors (101, 102 and 10 more) use Mercury Typicals.");
     await ok("undo", CLINIC);
+  });
+
+  it("breaks a long riser count into lines before the trunk when the trunk runs only down", () => {
+    const u = { k: 1, x: (v: number) => v, pt: (v: number) => v } as unknown as Parameters<typeof rightFeedLabel>[0];
+    const count = "(1) L1, (2) L3, (2) L4, (6) L, (2) D1, (3) E1, (1) A1, (1) L2, (1) E2";
+    const items = rightFeedLabel(u, 100, 50, count, { x: 160, lo: 50, hi: 120 }, { kind: "closet", id: "x" } as never);
+    const words = items.flatMap((item) => (item.kind === "text" ? [item.text] : []));
+    expect(words.length).toBeGreaterThan(1);
+    expect(words.join(" ")).toContain("(1) E2");
   });
 
   it("reads 'For a fail-safe lock, land ...' as a step, not as what A7's lock is", () => {
