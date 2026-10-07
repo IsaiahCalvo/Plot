@@ -22,6 +22,18 @@
   cursor: pointer;
 }
 
+/* A long table name ("Access Control Point Schedule") wraps rather than ends in "…" (UI audit 12). */
+.made-card .pc-link {
+  height: auto;
+  min-height: var(--h-control);
+}
+
+.made-card .pc-link .pc-words {
+  padding-block: calc((var(--h-control) - var(--lh-sm)) / 2);
+  line-height: var(--lh-sm);
+  white-space: normal;
+}
+
 .made-card .pc-link svg {
   flex: none;
   margin-left: auto;

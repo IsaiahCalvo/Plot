@@ -1,4 +1,6 @@
 import { isLockCable } from "../typical-gen/lock-home.ts";
+import { deviceField } from "../device.ts";
+import { doorLockFail, fireAlarmWords } from "../typical-gen/lock-fail.ts";
 import type { CableSpec, Conductor, TypicalSpec } from "../typical-gen/types.ts";
 import { portText, type Landing } from "./build.ts";
 
@@ -97,8 +99,11 @@ export function panelTerminal(spec: TypicalSpec, landing: Landing, cable: CableS
     const { supply, output } = landing.lockOutput;
     const plus = /red|white/i.test(k.color);
     if (supply.product.distribution?.model === "ACM8") {
-      // ACM8 (install guide p4): fail-safe on NC and COM, fail-secure on NO and COM.
-      const failSafe = spec.parts.some((p) => p.kind === "maglock");
+      // ACM8 (install guide p4): fail-safe on NC and COM, fail-secure on NO and COM. Fail safe or
+      // secure is one rule with I01's Lock Type (typical-gen/lock-fail.ts).
+      // What he typed in the door's Unlock on FA wins, as on I01 (UI audit 13).
+      const typed = landing.door.members.map((m) => deviceField(m, "fireRelease").trim()).find(Boolean) ?? "";
+      const failSafe = doorLockFail(spec.parts, spec.cables, landing.door.typical?.operation.fireAlarm || fireAlarmWords(spec), typed) === "Fail Safe";
       return `${supply.tag} ${supply.product.outputWord} ${output} ${plus ? (failSafe ? "NC" : "NO") : "COM"}`;
     }
     return `${supply.tag} ${supply.product.outputWord} ${output} ${plus ? "+" : "−"}`;

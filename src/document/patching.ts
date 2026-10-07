@@ -17,9 +17,14 @@ export const PATCHING_SECTION_TITLE = "Schedules";
 export const PATCHING_SHEET_PREFIX = "PS";
 /** A Patching page's key: "schedule:patching:1". */
 export const PATCHING_KEY_PREFIX = "schedule:patching:";
-export const PATCHING_DEFAULT_ROWS = 21;
+/**
+ * Lines a Patching page holds before it breaks: as many as fill the Arch D Viewport at full-size
+ * rows (0.75 in, with the header row), so a page never breaks with a third of it empty (UI audit 12,
+ * Left 3). A few leftovers still squeeze onto the last full page (up to PATCHING_MAX_ROWS).
+ */
+export const PATCHING_DEFAULT_ROWS = 27;
 export const PATCHING_LEFTOVER_MAX = 4;
-export const PATCHING_MAX_ROWS = 26;
+export const PATCHING_MAX_ROWS = 31;
 export const PATCHING_TYPE_PT = 10;
 export const PATCHING_TYPE_FLOOR_PT = 8;
 export const PATCHING_TITLE = "Patching Schedule";

@@ -2,7 +2,7 @@ import { deviceHome, type HomeHost } from "../closet-homes.ts";
 import type { Device } from "../device.ts";
 import type { Closet, CableRun as LinkRun } from "../links/types.ts";
 import { closetsOf, equipmentOf } from "../links/types.ts";
-import { cableLengthText, deviceRuns, type DeviceRun } from "../pathways.ts";
+import { cableLengthText, deviceRuns, roundingOf, type CableRounding, type DeviceRun } from "../pathways.ts";
 import type { SetScheduleHost } from "./table.ts";
 
 /**
@@ -51,13 +51,14 @@ export function panelsInCloset(host: SetScheduleHost, closet: Closet, isPanel: (
 }
 
 /** Drawn routes by Device, built once per model state. */
-const routeCache = new WeakMap<readonly Device[], { sections: SetScheduleHost["sections"]; runs: Map<string, DeviceRun> }>();
+const routeCache = new WeakMap<readonly Device[], { sections: SetScheduleHost["sections"]; rounding: CableRounding; runs: Map<string, DeviceRun> }>();
 
 export function drawnRunOf(host: SetScheduleHost, device: Device): DeviceRun | null {
   const hit = routeCache.get(host.devices);
-  if (hit && hit.sections === host.sections) return hit.runs.get(device.id) ?? null;
-  const runs = deviceRuns(host.sections.flatMap((section) => section.sheets), host.devices);
-  routeCache.set(host.devices, { sections: host.sections, runs });
+  const rounding = roundingOf(host);
+  if (hit && hit.sections === host.sections && hit.rounding === rounding) return hit.runs.get(device.id) ?? null;
+  const runs = deviceRuns(host.sections.flatMap((section) => section.sheets), host.devices, rounding);
+  routeCache.set(host.devices, { sections: host.sections, rounding, runs });
   return runs.get(device.id) ?? null;
 }
 

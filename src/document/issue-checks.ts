@@ -17,6 +17,8 @@ import { SPEC_FACT_WORDS, specGaps, type SpecFact } from "./spec-facts.ts";
 import { coverageGapsOn, coverageGapText, type CoverageGap } from "./range-checks.ts";
 import { strandedDoorParts, type DoorPartHost } from "./door-parts.ts";
 import { bubblesOn, type BubbleHost } from "./tag-bubble.ts";
+import { lockWordsClashes, lockWordsText, type LockWordsClash } from "./lock-checks.ts";
+import { fireTypedClashes, type FireTypedClash } from "./set-schedules/access.ts";
 import { noteRefProblems, noteRefProblemWords, type NoteRefHost, type NoteRefProblem } from "./note-refs.ts";
 
 /**
@@ -49,6 +51,10 @@ export type SetWarning =
   | { readonly kind: "noteRef"; readonly problem: NoteRefProblem }
   /** A locked page the job has changed since (slice 13): it prints as he locked it (recipes/out-of-date.ts). */
   | { readonly kind: "outOfDate"; readonly sheetId: string; readonly number: string }
+  /** A Typical's fire alarm words about the other kind of lock (lock-checks.ts): they print as written. */
+  | { readonly kind: "lockWords"; readonly sheetId: string; readonly clash: LockWordsClash }
+  /** A door's typed "Unlock on FA: Yes" on a fail-secure Typical: I01's Lock Type follows the door. */
+  | { readonly kind: "fireTyped"; readonly clash: FireTypedClash }
   /** An Attached row whose PDF is gone from the job folder: its pages are left out (attachment-store.ts). */
   | { readonly kind: "attachmentMissing"; readonly title: string; readonly fileName: string };
 
@@ -115,6 +121,12 @@ export function setWarnings(host: Host): SetWarning[] {
   if (host.stencil && host.typicals && host.cableTypes) {
     for (const finding of systemChecks(host as unknown as SystemHost)) out.push({ kind: "system", finding });
   }
+  if (host.typicals) {
+    for (const clash of lockWordsClashes(host as unknown as Parameters<typeof lockWordsClashes>[0])) out.push({ kind: "lockWords", sheetId: clash.sheetId, clash });
+  }
+  if (host.stencil && host.typicals && host.cableTypes) {
+    for (const clash of fireTypedClashes(host as unknown as SetScheduleHost)) out.push({ kind: "fireTyped", clash });
+  }
   for (const problem of noteRefProblems(host as unknown as NoteRefHost)) out.push({ kind: "noteRef", problem });
   for (const sheet of sheets) if (isLocked(sheet) && pageOutOfDate(host as unknown as PlotDocument, sheet)) out.push({ kind: "outOfDate", sheetId: sheet.id, number: drawingNumber(sheet.id) });
   for (const item of missingAttachments((host as { front?: FrontMatter }).front?.attachments)) out.push({ kind: "attachmentMissing", title: item.title, fileName: item.file!.fileName ?? item.file!.name });
@@ -166,6 +178,13 @@ export function setWarningText(warning: SetWarning): string {
     }
     case "noteRef":
       return noteRefProblemWords(warning.problem);
+    case "lockWords":
+      return lockWordsText(warning.clash);
+    case "fireTyped": {
+      const { door, typical } = warning.clash;
+      const its = typical ? `its Typical ${typical} has` : "its Typical has";
+      return `${door} says Unlock on FA: Yes, but ${its} a fail-secure lock, which stays locked when a fire alarm cuts its power. Lock Type prints Fail Safe for this door. Use a fail-safe lock, or set Unlock on FA to No.`;
+    }
     case "attachmentMissing":
       return `${warning.fileName} is not in the job folder, so ${warning.title} prints no pages. Put the PDF back beside the job file, or attach it again on the Drawing List.`;
     case "outOfDate":

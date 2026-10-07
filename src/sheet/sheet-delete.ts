@@ -1,6 +1,6 @@
 import { isPatchingSheet } from "../document/patching.ts";
 import { drawingNumber, findSheet } from "../document/sheet.ts";
-import { sheetDeleteFacts, type SheetDeviceFate } from "../document/sheet-actions.ts";
+import { sheetDeleteFacts, sheetDeleteRefusal, type SheetDeviceFate } from "../document/sheet-actions.ts";
 import { esc, sectionOfSheet, sheetHost, sheetTitle } from "./sheet-manage.ts";
 
 /**
@@ -20,7 +20,7 @@ export function sheetHoldsText(facts: ReturnType<typeof sheetDeleteFacts>): stri
     facts.markers ? plural(facts.markers, "Marker") : "",
     facts.views ? plural(facts.views, "View") : "",
   ].filter(Boolean);
-  if (parts.length === 0) return "Nothing drawn on it goes with it.";
+  if (parts.length === 0) return "You drew nothing on it, so nothing else goes.";
   const list = parts.length > 1 ? `${parts.slice(0, -1).join(", ")} and ${parts.at(-1)}` : parts[0];
   // "Its 1 Shape goes", "Its 2 Shapes go" (BUGHUNT-3: it said "1 Shape go").
   const single = parts.length === 1 && facts.shapes + facts.notes + facts.markers + facts.views === 1;
@@ -42,6 +42,12 @@ export function openDeleteSheet(sheetId: string): void {
   const sheet = doc ? findSheet(doc, sheetId) : undefined;
   const where = doc ? sectionOfSheet(doc, sheetId) : null;
   if (!host || !doc || !sheet || !where) return;
+  // Say why first, rather than ask "Delete C01?" and then refuse.
+  const refused = sheetDeleteRefusal(sheet);
+  if (refused) {
+    host.say(refused, "error");
+    return;
+  }
   document.querySelector("[data-sheet-delete]")?.remove();
   const facts = sheetDeleteFacts(doc, sheetId);
   const patching = isPatchingSheet(sheet);

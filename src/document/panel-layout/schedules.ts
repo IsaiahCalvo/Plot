@@ -1,4 +1,6 @@
-import type { PanelBuild, PlacedSupply } from "./build.ts";
+import { deviceField } from "../device.ts";
+import { fireAlarmWords, releasesOnFire } from "../typical-gen/lock-fail.ts";
+import type { Landing, PanelBuild, PlacedSupply } from "./build.ts";
 import type { Table } from "./draw-kit.ts";
 import { boardName, distributionName, verkadaBoxTag } from "./names.ts";
 
@@ -47,12 +49,34 @@ export function boardRows(builds: readonly PanelBuild[], detail: DetailOf): stri
   });
 }
 
-/** The ACM8 output switches: OFF for every output a lock lands on, ON for the rest. */
+/** Does this door's lock let go on a fire alarm? What was typed in Unlock on FA wins; else its Typical (lock-fail.ts). */
+function dropsOnFire(l: Landing): boolean {
+  const typed = l.door.members.map((m) => deviceField(m, "fireRelease").trim()).find(Boolean);
+  if (typed) return /^y/i.test(typed);
+  const spec = l.door.wiring;
+  return spec ? releasesOnFire(spec.parts, spec.cables, l.door.typical?.operation.fireAlarm || fireAlarmWords(spec)) : false;
+}
+
+/** "SW1-SW3, SW5": runs of switch numbers. */
+function switchRuns(nums: readonly number[]): string {
+  const runs: [number, number][] = [];
+  for (const n of nums) {
+    const last = runs.at(-1);
+    if (last && n === last[1] + 1) last[1] = n;
+    else runs.push([n, n]);
+  }
+  return runs.map(([a, z]) => (a === z ? `SW${a}` : `SW${a}-SW${z}`)).join(", ");
+}
+
+/**
+ * The ACM8 output switches: OFF for every output whose lock lets go on a fire alarm (the door's
+ * Unlock on FA, as I01 prints it), ON for the rest. A fail-secure lock that stays locked stays ON
+ * (UI audit 12; it used to drop every output a lock landed on).
+ */
 function acmSwitches(b: PanelBuild, s: PlacedSupply): string {
-  const used = b.landings.filter((l) => l.lockOutput?.supply === s).map((l) => l.lockOutput!.output).sort((x, y) => x - y);
+  const used = b.landings.filter((l) => l.lockOutput?.supply === s && dropsOnFire(l)).map((l) => l.lockOutput!.output).sort((x, y) => x - y);
   if (used.length === 0) return "SW1-SW8 ON (no output follows the fire alarm)";
-  const off = used.length === 1 ? `SW${used[0]}` : `SW${used[0]}-SW${used.at(-1)}`;
-  return `${off} OFF (drop on fire alarm)${used.length < 8 ? ", rest ON" : ""}; FACP jumper intact (dry contact)`;
+  return `${switchRuns(used)} OFF (drop on fire alarm)${used.length < 8 ? ", rest ON" : ""}; FACP jumper intact (dry contact)`;
 }
 
 export const SUPPLY_HEAD = ["Location", "Enclosure Name", "Power Supply Board Name", "Part Number", "Typical Wiring Detail", "Output Voltage", "Fire Alarm Tie-In", "Dip Switch & Jumper Settings", "Notes"] as const;

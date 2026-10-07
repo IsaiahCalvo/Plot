@@ -919,6 +919,22 @@
   overflow-wrap: anywhere;
 }
 
+/* The paper's note shows a page reference as the Notes pane's chip while you
+   type (sheet/note-chips.ts): the copy behind the field takes its face. */
+.notes-field .nl-mirror {
+  padding: 0.01in 0.02in;
+  color: inherit;
+  font: clamp(0.13in, calc(11px / var(--desk-zoom, 1)), 0.18in) / 1.25 var(--font-notes);
+  letter-spacing: normal;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+}
+
+.notes-field.has-chips .notes-text {
+  color: transparent;
+  caret-color: var(--sheet-ink);
+}
+
 .notes-number:focus,
 .notes-text:focus {
   outline: 0.02in solid var(--legacy-focus);

@@ -11,7 +11,7 @@ import { installPdfCatch, issuePdf } from "./lib/control-sweep-pdf.mjs";
 import { frameDiff } from "./lib/turned-view-print.mjs";
 import { sheetOf } from "./lib/site-walk-kit.mjs";
 import { armTool, selectTool } from "./lib/control-sweep-draw.mjs";
-import { addView, deviceNamed, enterView, off, planToClient, school, shapesOf, turnView, views } from "./lib/turned-view-kit.mjs";
+import { addView, deviceNamed, enterView, liveTurn, off, planToClient, school, shapesOf, turnView, views } from "./lib/turned-view-kit.mjs";
 
 
 
@@ -73,6 +73,9 @@ try {
   say("issued before:", pdfBefore?.length ?? "none");
   let live = await enterView(page);
   say("inside:", JSON.stringify(live));
+  // A look through an upright view measures nothing about a turned one: stop here (round 12's trap).
+  const want = Number(process.env.LOOK_TURN ?? 30);
+  if (liveTurn(live.transform) !== want) throw new Error(`the live view shows ${liveTurn(live.transform)}°, not ${want}°: is this the current build?`);
   await shot("2-inside-turned");
   await leave();
   const pdfSame = await issuePdf(page);

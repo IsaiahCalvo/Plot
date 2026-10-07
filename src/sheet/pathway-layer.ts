@@ -2,7 +2,7 @@ import { haloWidthPt } from "../document/halo.ts";
 import { isLayerHidden, isLayerLocked, layerColor, LAYER_PATHWAYS } from "../document/layers.ts";
 import type { PlotDocument } from "../document/model.ts";
 import { pathwayDrawing, pathwayScene, type PathwayDrawing } from "../document/pathway-scene.ts";
-import { followMovedDevices, planScaleOf, type Pathway } from "../document/pathways.ts";
+import { followMovedDevices, planScaleOf, roundingOf, type Pathway } from "../document/pathways.ts";
 import { selectionItems } from "../document/select.ts";
 import { viewportBoxInches, type Sheet } from "../document/sheet.ts";
 import type { Point } from "../document/geom.ts";
@@ -169,7 +169,7 @@ export function repaintPathways(input: { document: PlotDocument; sheet: Sheet; p
   grips?.remove();
   markSlotDirty("pathways");
   // The panel's lengths follow the drag, not just the release.
-  paintLiveLengths(document, input.sheet, input.document.devices);
+  paintLiveLengths(document, input.sheet, input.document.devices, roundingOf(input.document));
 }
 
 /**

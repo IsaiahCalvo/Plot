@@ -39,10 +39,13 @@ import { pathTo, spread, switchStates, type Moved } from "./walk.ts";
  * - audio: an audio output into another output or into a terminal that is not
  *   an audio input, or inputs joined with nothing feeding them (check-audio.ts).
  *
+ * - lockType: a lock its own words call fail secure that the Typical says
+ *   releases on a fire alarm (check-promises.ts, UI audit 12).
+ *
  * A part's factoryWiring joins its terminals inside the box like a conductor.
  */
 
-export type ProblemKind = "short" | "unpowered" | "floating" | "open" | "polarity" | "wires" | "overload" | "unwired" | "exposed" | "supervision" | "unprotected" | "battery" | "audio";
+export type ProblemKind = "short" | "unpowered" | "floating" | "open" | "polarity" | "wires" | "overload" | "unwired" | "exposed" | "supervision" | "unprotected" | "battery" | "audio" | "lockType";
 
 export interface CircuitProblem {
   readonly kind: ProblemKind;

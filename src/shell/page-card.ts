@@ -9,6 +9,7 @@ import { riserSystemsOnJob } from "../document/riser/riser-model.ts";
 import { installLockCard, lockCardHtml } from "./page-lock-card.ts";
 import { createSlot, type Slot } from "./store.ts";
 import { printDraftNow } from "./print-draft-slot.ts";
+import { CABLE_ROUNDINGS, CABLE_ROUNDING_WORDS, roundingOf, SLACK_FT } from "../document/pathways.ts";
 
 /**
  * The right panel's "Made by Plot" card (ux-architecture, slice 2): on every
@@ -47,6 +48,18 @@ function riserSettings(document: PlotDocument): string {
   const boxes = RISER_SYSTEMS.filter((system) => onJob.has(system) || hidden.has(system)).map((system) => `<label class="p-check pc-check"><input type="checkbox" data-pc-system="${system}" ${hidden.has(system) ? "" : "checked"} ${off} /><span>${esc(RISER_SYSTEM_LABELS[system])}</span></label>`).join("");
   const labels = `<p class="pp-note">Drag a label on the riser to move it. Plot keeps it there.</p>`;
   return `${main}<p class="pp-note">The riser shows these systems:</p><div class="pc-checks" role="group" aria-label="Systems the riser shows">${boxes}</div>${labels}`;
+}
+
+/**
+ * The Cable Schedule's lengths, rounded the job's way (UI audit 13): Plot rounds up; a set
+ * he is matching may round off a hair, or to the nearest foot. One pick for the whole job.
+ */
+export function cableSettings(document: PlotDocument): string {
+  const off = canEdit() ? "" : "disabled";
+  const now = roundingOf(document);
+  const options = CABLE_ROUNDINGS.map((value) => ({ value, label: CABLE_ROUNDING_WORDS[value], on: value === now }));
+  const pick = ppKit.row("Lengths", ppKit.selectBox(`data-pc-rounding ${off}`, options, "How each cable length rounds to whole feet"));
+  return `${pick}<p class="pp-note">Each length has ${SLACK_FT} ft of slack and rounds to whole feet. To match an old set, pick the way it rounds.</p>`;
 }
 
 /** "Your changes on this page": each hand change in words, with Reset, and Reset all (overrides-list.ts). */
@@ -102,7 +115,7 @@ export function pageCardHtml(document: PlotDocument, sheet: Sheet): string {
   const page = pageSources(document, sheet);
   const lead = `<p class="pp-note pc-lead">${esc(page.lead)}</p>`;
   const from = page.from.map(linkRow).join("");
-  const settings = page.recipe === "riser" ? riserSettings(document) : "";
+  const settings = page.recipe === "riser" ? riserSettings(document) : /^schedule:cable:/.test(sheet.generated?.key ?? "") ? cableSettings(document) : "";
   const hint = page.hint ? `<p class="pp-note pc-hint">${esc(page.hint)}</p>` : "";
   // The panel's own section, marked so the card's clicks find it (no wrapper: the panel lays out sections).
   const body = ppKit.section("page-card", page.heading, `${lead}${lockCardHtml(document, sheet)}${inSetHtml(sheet)}${handClosetHtml(document, sheet)}${from}${changesHtml(document, sheet)}${settings}${hint}`);
@@ -178,6 +191,9 @@ export function installPageCard(): void {
     } else if (field instanceof HTMLInputElement && field.dataset.pcInSet) {
       const on = field.checked;
       panelAction.peek()?.({ type: "setSheetInSet", sheetId: field.dataset.pcInSet, inSet: on }, on ? "This Sheet is in the set again" : "This Sheet is a draft now. Issue leaves it out.");
+    } else if (field instanceof HTMLSelectElement && field.hasAttribute("data-pc-rounding")) {
+      const rounding = CABLE_ROUNDINGS.find((value) => value === field.value) ?? "up";
+      panelAction.peek()?.({ type: "setCableRounding", rounding }, `Cable lengths round ${CABLE_ROUNDING_WORDS[rounding].toLowerCase()}`);
     } else if (field instanceof HTMLInputElement && field.dataset.pcSystem) {
       panelAction.peek()?.({ type: "setRiserSystems", hidden: riserSystemsNow() }, "Riser systems changed");
     }

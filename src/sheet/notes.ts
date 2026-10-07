@@ -176,7 +176,7 @@ export function renderNotesFrameHtml(input: {
             <input class="notes-number" data-note-number type="text" inputmode="numeric" value="${note.number}" aria-label="Note number" />
             <span aria-hidden="true">.</span>
           </span>
-          <textarea class="notes-text" data-note-text rows="2" aria-label="Note ${note.number}"${raw}>${escapeAttr(shown)}</textarea>
+          ${noteFieldHtml(undefined, shown, `<textarea class="notes-text" data-note-text rows="2" aria-label="Note ${note.number}"${raw}>${escapeAttr(shown)}</textarea>`, "notes-field")}
         </li>`;
     })
     .join("");

@@ -187,15 +187,21 @@ function dropMatchTargets(sheet: Sheet, gone: ReadonlySet<string>): Sheet {
  * the whole Patching Schedule off the Sheets, since its pages are one table;
  * the rows stay in the schedule and Put on Sheets brings the pages back.
  */
+/**
+ * Why a Sheet can't be deleted, or null. The desk asks this before its
+ * "Delete C01?" question, so it never asks and then refuses (bughunt 12).
+ */
+export function sheetDeleteRefusal(sheet: Sheet): string | null {
+  if (isRiserSheet(sheet)) return "Plot draws the riser from your closets. To drop it, leave the job with one closet.";
+  if (isDetailSheet(sheet)) return "Plot lays out Detail Sheets from the Typicals in use. To drop one, unpin its Typical or take it off its Devices.";
+  return null;
+}
+
 function deleteSheet<H extends SheetHost>(host: H, sheetId: string, fate: SheetDeviceFate): H {
   const section = sectionOf(host, sheetId);
   const sheet = section.sheets.find((item) => item.id === sheetId)!;
-  if (isRiserSheet(sheet)) {
-    throw new SheetActionError("Plot draws the riser from your closets. To drop it, leave the job with one closet.");
-  }
-  if (isDetailSheet(sheet)) {
-    throw new SheetActionError("Plot lays out Detail Sheets from the Typicals in use. To drop one, unpin its Typical or take it off its Devices.");
-  }
+  const refused = sheetDeleteRefusal(sheet);
+  if (refused) throw new SheetActionError(refused);
   // A schedule's pages are one table: deleting one takes that schedule off the Sheets.
   const schedule = setScheduleKindOfSheet(sheet);
   const gone = new Set(isPatchingSheet(sheet)

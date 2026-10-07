@@ -1,3 +1,5 @@
+import { withLiveNotes } from "./typical-note-refs.ts";
+import type { NoteRefHost } from "./note-refs.ts";
 import type { Device, Stencil } from "./device.ts";
 import { PANEL_SECTION, PANEL_SECTION_TITLE, panelLayoutPages, panelPageKey, type PanelSheetHost } from "./panel-sheets.ts";
 import { panelPageTitle } from "./panel-layout/pages.ts";
@@ -182,7 +184,8 @@ export function typicalsOnDetailSheet(host: Pick<DetailHost, "typicals" | "devic
   // By its key ("detail:door:2"), so a page he detached does not shift the pages after it; an old page by its place.
   const keyed = sheet.generated && entry ? new RegExp(`^detail:${entry.kind}:(\\d+)$`).exec(sheet.generated.key) : null;
   const index = keyed ? Number(keyed[1]) - 1 : section?.sheets.filter(isDetailSheet).findIndex((one) => one.id === sheet.id) ?? -1;
-  return entry && index >= 0 ? entry.pages[index] ?? [] : [];
+  // Their notes as they print: a page they name is this set's page (typical-note-refs.ts).
+  return entry && index >= 0 ? (entry.pages[index] ?? []).map((typical) => withLiveNotes(host as unknown as NoteRefHost, typical)) : [];
 }
 
 /** Columns this detail Sheet is cut into: its kind's column count, or one for a wide Typical's own Sheet. */

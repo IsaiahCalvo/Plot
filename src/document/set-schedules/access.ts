@@ -1,8 +1,8 @@
 import { deviceField, type Device } from "../device.ts";
-import { doorPointName } from "../door-schedule.ts";
+import { doorNameBook, doorPointName } from "../door-schedule.ts";
 import { emptyScheduleCopies, scheduleRowsOf } from "../schedule.ts";
 import type { CableSpec as WiringCable, PartKind, PartSpec } from "../typical-gen/types.ts";
-import { compareTypicals, type Typical } from "../typicals.ts";
+import { compareTypicals, typicalCode, type Typical } from "../typicals.ts";
 import {
   bubbleCableText,
   homeRuns,
@@ -20,6 +20,7 @@ import { closetText, homeClosetOf, panelClosetOf } from "./where.ts";
 import { panelJob, type Landing, type PanelHost } from "../panel-layout/index.ts";
 import { panelTerminal } from "../panel-layout/terminals.ts";
 import { isLockCable } from "../typical-gen/lock-home.ts";
+import { doorLockFail, fireAlarmWords, lockFail, releasesOnFire } from "../typical-gen/lock-fail.ts";
 
 /**
  * The Access Control Point Schedule (the door hardware and access schedule), Schneider's "Access Control System
@@ -68,12 +69,14 @@ export function accessDoors(host: SetScheduleHost): AccessDoor[] {
   const rows = scheduleRowsOf({ stencil: host.stencil, devices: host.devices, scheduleCopies: emptyScheduleCopies(), sections: [{ sheets }] }, "door");
   const byId = new Map(host.devices.map((device) => [device.id, device]));
   const byName = new Map(host.devices.map((device) => [device.name, device]));
+  // One made-up name per door, the panel pages' way (bughunt 12).
+  const book = doorNameBook(host.stencil, rows.map((row) => byId.get(row.deviceId)).filter((device): device is Device => Boolean(device)));
   return rows.flatMap((row) => {
     const lead = byId.get(row.deviceId);
     if (!lead) return [];
     const tags = [row.reader, row.contact, row.rex].flatMap((cell) => cell.split(",").map((tag) => tag.trim()).filter(Boolean));
     const members = [lead, ...tags.map((tag) => byName.get(tag)).filter((device): device is Device => Boolean(device) && device!.id !== lead.id)];
-    return [{ lead, members, reader: row.reader, contact: row.contact, rex: row.rex, door: doorPointName(members, row.door, lead) }];
+    return [{ lead, members, reader: row.reader, contact: row.contact, rex: row.rex, door: doorPointName(members, row.door, lead, book) }];
   });
 }
 
@@ -202,24 +205,48 @@ function lockPowerText(cables: readonly WiringCable[], landing: Landing | null):
   return [...homes, ...power.map(landing_)].join(" / ");
 }
 
-function lockTypeText(parts: readonly PartSpec[]): string {
-  const words = parts.map((part) => `${part.label} ${part.productId} ${part.keyText ?? ""}`).join(" ");
-  if (/fail[- ]?secure|\bfse\b/i.test(words)) return "Fail Secure";
-  if (/fail[- ]?safe|\bfsa?\b/i.test(words) || parts.some((part) => part.kind === "maglock")) return "Fail Safe";
-  // A lock, strike or exit device the Typical does not call fail safe lands fail secure: H02 wires it on
-  // the ACM8's NO and COM (panel-layout/terminals.ts), so I01 says the same (UI audit 11, Left 6).
-  if (parts.some((part) => part.kind === "lock" || part.kind === "strike" || part.kind === "exitDevice")) return "Fail Secure";
-  return "";
+/** The Typical's Fire Alarm Condition words: its operation, else its wiring's notes. */
+function typicalFireWords(host: SetScheduleHost, door: AccessDoor): string {
+  return firstOf(door, (device) => {
+    const typical = typicalOf(host, device);
+    return typical?.operation.fireAlarm || fireAlarmWords(typical?.wiring);
+  }) || "";
+}
+
+/** Fail Safe or Fail Secure, one rule with H02's wiring and the checker (typical-gen/lock-fail.ts). */
+function lockTypeText(host: SetScheduleHost, door: AccessDoor, cables: readonly WiringCable[], parts: readonly PartSpec[]): string {
+  // The door's own Unlock on FA wins, so Lock Type never contradicts the next column (UI audit 13).
+  return doorLockFail(parts, cables, typicalFireWords(host, door), typedFire(door));
+}
+
+/** What he typed in the door's Unlock on FA, if anything. */
+function typedFire(door: AccessDoor): string {
+  return firstOf(door, (device) => deviceField(device, "fireRelease").trim());
+}
+
+/** A door where he typed Unlock on FA "Yes" and its Typical's lock is fail secure (UI audit 13, Left 3). */
+export type FireTypedClash = { readonly door: string; readonly typical: string };
+
+/**
+ * Doors whose typed "Unlock on FA: Yes" its Typical's lock cannot keep: a fail-secure lock stays
+ * locked when the alarm cuts its power. I01's Lock Type follows the typed value; this says so.
+ */
+export function fireTypedClashes(host: SetScheduleHost): FireTypedClash[] {
+  return accessDoors(host).flatMap((door) => {
+    if (!/^y/i.test(typedFire(door))) return [];
+    const parts = lockParts(host, door);
+    if (parts.length === 0 || lockFail(parts, doorCables(host, door), typicalFireWords(host, door)) !== "Fail Secure") return [];
+    const typical = firstOf(door, (device) => typicalOf(host, device));
+    return [{ door: door.door || door.lead.name, typical: typical ? typicalCode(typical) : "" }];
+  });
 }
 
 /** SE-011's "Unlock on FA": the lock cable's power is cut on a fire alarm, by the cable, a maglock or the Typical's own operation. */
 function fireText(host: SetScheduleHost, door: AccessDoor, cables: readonly WiringCable[], parts: readonly PartSpec[]): string {
   // Set per door (Isaiah, 2026-10-02): what he typed wins; blank follows the Typical.
-  const typed = firstOf(door, (device) => deviceField(device, "fireRelease").trim());
+  const typed = typedFire(door);
   if (typed) return /^y/i.test(typed) ? "Yes" : /^n/i.test(typed) ? "No" : typed;
-  if (cables.some((cable) => cable.fireRelease) || parts.some((part) => part.kind === "maglock")) return "Yes";
-  const words = firstOf(door, (device) => typicalOf(host, device)?.operation.fireAlarm);
-  if (/free ingress|unlock|release/i.test(words)) return "Yes";
+  if (releasesOnFire(parts, cables, typicalFireWords(host, door))) return "Yes";
   return parts.length > 0 ? "No" : "";
 }
 
@@ -311,7 +338,7 @@ function doorRow(host: SetScheduleHost, door: AccessDoor): SetRow {
       lockPowerText(cables, landingOf(host, door)),
       devicePowerText(landingOf(host, door)),
       firstOf(door, (device) => (typicalOf(host, device) ? typicalDetailText(host, device) : "")),
-      lockTypeText(parts),
+      lockTypeText(host, door, cables, parts),
       fireText(host, door, cables, parts),
       door.lead.description,
     ],

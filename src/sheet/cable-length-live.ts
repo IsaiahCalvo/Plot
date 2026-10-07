@@ -1,6 +1,6 @@
 import type { Device } from "../document/device.ts";
 import type { Point } from "../document/geom.ts";
-import { deviceRunOn, pathwayFeet, planScaleOf } from "../document/pathways.ts";
+import { deviceRunOn, pathwayFeet, planScaleOf, type CableRounding } from "../document/pathways.ts";
 import type { Sheet } from "../document/sheet.ts";
 import { pillSvg, px as screenPx } from "./canvas-feedback.ts";
 
@@ -19,8 +19,8 @@ export function routeLengthText(points: readonly Point[], sheet: Pick<Sheet, "vi
 }
 
 /** A served Device's cable to the closet end, or null when no route serves it. */
-export function deviceRunText(sheet: Sheet, device: Device): string | null {
-  const run = deviceRunOn(sheet, device);
+export function deviceRunText(sheet: Sheet, device: Device, rounding: CableRounding = "up"): string | null {
+  const run = deviceRunOn(sheet, device, rounding);
   if (!run) return null;
   return run.lengthFt === null ? "No scale" : `${run.lengthFt} ft`;
 }
@@ -31,7 +31,7 @@ export function liveLengthAttr(kind: "pathway" | "run", id: string): string {
 }
 
 /** Every live length under `root`, worked out again from this Sheet and these Devices. */
-export function paintLiveLengths(root: ParentNode, sheet: Sheet, devices: readonly Device[]): void {
+export function paintLiveLengths(root: ParentNode, sheet: Sheet, devices: readonly Device[], rounding: CableRounding = "up"): void {
   for (const node of root.querySelectorAll<HTMLElement>("[data-live-length]")) {
     const [kind, ...rest] = (node.dataset.liveLength ?? "").split(":");
     const id = rest.join(":");
@@ -41,7 +41,7 @@ export function paintLiveLengths(root: ParentNode, sheet: Sheet, devices: readon
       text = pathway ? routeLengthText(pathway.points, sheet) : null;
     } else if (kind === "run") {
       const device = devices.find((item) => item.id === id);
-      text = device ? deviceRunText(sheet, device) : null;
+      text = device ? deviceRunText(sheet, device, rounding) : null;
     }
     if (text === null) continue;
     if (node.textContent !== text) node.textContent = text;

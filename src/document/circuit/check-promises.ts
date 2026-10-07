@@ -1,6 +1,7 @@
 import type { PartKind } from "../typical-gen/types.ts";
 import type { CircuitProblem } from "./check.ts";
 import type { Netlist, NetNode } from "./netlist.ts";
+import { namedFailSecure, releasesOnFire } from "../typical-gen/lock-fail.ts";
 import { partName } from "./plain.ts";
 import { spread, type Moved } from "./walk.ts";
 
@@ -43,6 +44,24 @@ function fireRelease(net: Netlist, out: Out): void {
   }
 }
 
+/**
+ * A fail-secure lock stays locked when a fire alarm cuts its power, so a Typical
+ * that calls its lock fail secure cannot also say it unlocks on a fire alarm
+ * (UI audit 12, Left 1). A sentence of the Fire Alarm Condition about a fail-safe lock
+ * ("fail-safe lock allows free ingress", as A1 says) is not a promise about this one.
+ */
+function failSecureRelease(net: Netlist, out: Out): void {
+  const locks = net.spec.parts.filter((p) => LOCKS.has(p.kind));
+  if (!namedFailSecure(locks)) return;
+  const words = paragraph(net, "Fire Alarm Condition").replace(/^Fire Alarm Condition:\s*/, "");
+  const promise = words.split(/(?<=\.)\s+/).filter((s) => !/fail[- ]?safe/i.test(s)).join(" ");
+  const lock = locks.find((p) => namedFailSecure([p])) ?? locks[0]!;
+  const cables = net.spec.cables.filter((c) => c.conductors.some((k) => k.to.some((r) => r.part === lock.id)));
+  if (!releasesOnFire([], cables, promise)) return;
+  const name = partName(net.spec, lock.id);
+  out.push(problem("lockType", `lockType:${lock.id}`, `Lock type clash: the ${name} is fail secure, so it stays locked when a fire alarm cuts its power, but this Typical says it unlocks on a fire alarm. Use a fail-safe lock, or change the fire alarm words.`));
+}
+
 /** "provides request-to-exit signal": some REX contact must reach the panel. */
 function rexSignal(net: Netlist, states: Moved[], out: Out): void {
   if (!/request-to-exit signal/i.test(paragraph(net, "Egress"))) return;
@@ -78,6 +97,7 @@ function exposedRelease(net: Netlist, states: Moved[], out: Out): void {
 export function promiseChecks(net: Netlist, states: Moved[]): Out {
   const out: Out = [];
   fireRelease(net, out);
+  failSecureRelease(net, out);
   rexSignal(net, states, out);
   rexBreaksPower(net, out);
   exposedRelease(net, states, out);

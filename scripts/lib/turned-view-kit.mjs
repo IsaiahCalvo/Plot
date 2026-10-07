@@ -31,20 +31,35 @@ export async function addView(page) {
   await page.waitForTimeout(900);
 }
 
-/** Turn the first added view by writing the saved job, then reload: what `plot viewport set --rotate` does. */
+/**
+ * Turn the first added view by writing the saved job, then reload: what `plot viewport set --rotate` does.
+ * Round 12's run measured a view that opened upright (its pictures show the plan square inside the
+ * frame), so its marquee and library drop were measured through a turn the page did not have; round 13
+ * could not make that happen on a fresh build. So wait for the new view to be saved before writing,
+ * check that the turn held, and the look stops (see liveTurn) when the live view is not turned.
+ */
 export async function turnView(page, deg) {
-  await page.evaluate(({ key, file, deg }) => {
-    const all = JSON.parse(localStorage.getItem(key));
-    const sheet = all[file].sections.flatMap((s) => s.sheets).find((s) => s.id === "B1");
-    sheet.enlargedPlans[0].rotationDeg = deg;
-    localStorage.setItem(key, JSON.stringify(all));
-  }, { key: STORE, file: SCHOOL, deg });
-  await page.reload();
-  await page.waitForSelector(".app.has-project", { timeout: 30000 });
-  await page.waitForTimeout(1500);
-  await page.click('[data-sheet-tab="B1"]');
-  await page.waitForTimeout(1000);
+  for (let i = 0; i < 25 && !(await views(page)).length; i += 1) await page.waitForTimeout(200);
+  await page.waitForTimeout(600);
+  for (let attempt = 0; attempt < 3; attempt += 1) {
+    await page.evaluate(({ key, file, deg }) => {
+      const all = JSON.parse(localStorage.getItem(key));
+      const sheet = all[file].sections.flatMap((s) => s.sheets).find((s) => s.id === "B1");
+      sheet.enlargedPlans[0].rotationDeg = deg;
+      localStorage.setItem(key, JSON.stringify(all));
+    }, { key: STORE, file: SCHOOL, deg });
+    await page.reload();
+    await page.waitForSelector(".app.has-project", { timeout: 30000 });
+    await page.waitForTimeout(1500);
+    await page.click('[data-sheet-tab="B1"]');
+    await page.waitForTimeout(1000);
+    if ((await views(page))[0]?.rotationDeg === deg) return;
+  }
+  throw new Error(`the view's turn did not hold at ${deg}°`);
 }
+
+/** The live view's turn, read off its world transform (0 when it shows upright). */
+export const liveTurn = (transform) => Number(/rotate\((-?[\d.]+)deg\)/.exec(transform ?? "")?.[1] ?? 0);
 
 /** Double-click the added view to work inside it. */
 export async function enterView(page) {
