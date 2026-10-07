@@ -37,7 +37,7 @@
 
 ## Left, ranked by how much they cost
 
-1. **The agent rebuild proof matches 10 of 23 pages**, down from 23 when it was built (2026-10-06). The rebuild names the IDF switch SW-1, not SW-1-02. Fix the reading rules in `scripts/agent-rebuild/`.
+1. **The agent rebuild proof matches 10 of 23 pages**, down from 23 when it was built (2026-10-06). The rebuild names the IDF switch SW-1, not SW-1-02. Fix the reading rules in `scripts/agent-rebuild/`. *Fixed 2026-10-07:* the switch name was a symptom. The reading rules read no Patching rows once the headers were centered (UI audit 11), and no door Wiring Detail once its header wrapped; both rules follow the page now and the proof is 23 of 23 (BUILD-PLAN slice 20).
 2. **L01's fail-secure sentence for A1** waits on Isaiah: keep Schneider's words (flagged at Issue) or drop the sentence.
 3. **Round 12's turned-view failure did not come back.** If it shows again, the look now says so and stops, naming the build.
 4. **A note pointing at a deleted page prints "See the Legend" with no warning** (from bug hunt 12). A named page the set once had should be listed at Issue like any other missing reference.
