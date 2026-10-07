@@ -18,6 +18,20 @@ export { ESTIMATE_MA };
 
 const LOCKS = new Set<PartKind>(["strike", "lock", "maglock", "exitDevice"]);
 
+/**
+ * A supply runs at or under 80 percent of its rating, the usual continuous-load
+ * margin (NEC 210.19 and 215.2 size continuous loads at 125 percent, the same
+ * 80 percent), so it keeps room to charge its batteries and take a lock's
+ * inrush (bughunt 16, made by Claude, Isaiah may overrule). Plot splits its own
+ * board supplies at this mark, and the panel check warns past it.
+ */
+export const SUPPLY_LOAD_SHARE = 0.8;
+
+/** The most a supply should carry: 80 percent of its rating, in mA. */
+export function supplyLimitMa(capacityMa: number): number {
+  return Math.floor(capacityMa * SUPPLY_LOAD_SHARE);
+}
+
 export interface Load {
   readonly door: string;
   readonly what: string;
@@ -101,6 +115,12 @@ function supplyRow(supply: PlacedSupply, build: PanelBuild): BudgetRow {
   let loads: Load[];
   if (supply.role === "lock") {
     loads = build.landings.filter((l) => l.lockOutput?.supply === supply).flatMap((l) => doorLoads(l).filter((load) => load.kind === "lock"));
+    // An intercom door's strike on this supply (bughunt 16).
+    for (const item of build.intercomLocks ?? []) {
+      if (item.supply !== supply) continue;
+      const landing: Landing = { door: item.door, board: null, port: 0, lockOutput: { supply, output: item.output }, dryLock: true };
+      loads.push(...doorLoads(landing).filter((load) => load.kind === "lock"));
+    }
   } else {
     // A second board supply (DPS2) feeds only its own boards and their doors (build.ts splitBoardPower).
     const mine = (position: string | undefined): boolean => !supply.feeds || (position !== undefined && supply.feeds.includes(position));

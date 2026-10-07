@@ -1,7 +1,7 @@
 import type { EnlargedPlanOp } from "../document/enlarged-plan-actions.ts";
 import { clampFrame, ENLARGED_MIN_IN } from "../document/enlarged-plans.ts";
 import type { Sheet } from "../document/sheet.ts";
-import { closetLabel, riserCloset } from "../document/closets.ts";
+import { closetLabelIn, riserCloset } from "../document/closets.ts";
 import type { Closet } from "../document/links/types.ts";
 import { findViewport, paperToPlan, sheetViewports, snapFrame, type PaperRect } from "../document/viewports.ts";
 import { repaintApp } from "../shell/contracts.ts";
@@ -135,7 +135,7 @@ function bindCard(frame: HTMLElement, id: string, closets: readonly Closet[]): v
   const closet = card.querySelector<HTMLSelectElement>("[data-enlarged-closet]");
   closet?.addEventListener("change", () => {
     const picked = closets.find((item) => item.id === closet.value);
-    apply({ op: "rename", id, title: picked ? closetLabel(riserCloset(picked)) : name?.value ?? "", closetId: picked?.id ?? null }, "Set the closet");
+    apply({ op: "rename", id, title: picked ? closetLabelIn(riserCloset(picked), closets) : name?.value ?? "", closetId: picked?.id ?? null }, "Set the closet");
   });
   const scale = card.querySelector<HTMLSelectElement>("[data-enlarged-scale]");
   scale?.addEventListener("change", () => apply({ op: "scale", id, paperInPerWorldIn: Number(scale.value) }, "Changed the scale"));

@@ -29,7 +29,7 @@ export type NoteRefHost = {
   readonly sections: readonly { readonly letter: string; readonly sheets: readonly Sheet[] }[];
   readonly typicals?: readonly Typical[];
   readonly devices?: readonly Device[];
-  readonly closets?: readonly { readonly id: string; readonly name: string }[];
+  readonly closets?: readonly { readonly id: string; readonly name: string; readonly building?: string }[];
 };
 
 /**
@@ -72,7 +72,12 @@ function sheetFor(host: NoteRefHost, what: string): Sheet | undefined {
   const wall = /^wall:(.+)$/i.exec(key);
   if (wall) {
     const name = wall[1]!.trim().toLowerCase();
-    const closet = host.closets?.find((item) => item.name.trim().toLowerCase() === name || item.id === wall[1]!.trim());
+    // "IDF 1, Building C" picks Building C's IDF 1 when two buildings each have one (bughunt 16).
+    const comma = name.lastIndexOf(",");
+    const inBuilding = comma > 0 ? { name: name.slice(0, comma).trim(), building: name.slice(comma + 1).trim() } : null;
+    const closet =
+      host.closets?.find((item) => item.name.trim().toLowerCase() === name || item.id === wall[1]!.trim()) ??
+      (inBuilding ? host.closets?.find((item) => item.name.trim().toLowerCase() === inBuilding.name && (item.building ?? "").trim().toLowerCase() === inBuilding.building) : undefined);
     if (closet) return bySetOrder(host, (sheet) => sheet.generated?.key === `wall:${closet.id}`) ?? bySetOrder(host, (sheet) => sheet.detachedFrom?.key === `wall:${closet.id}`);
   }
   return bySetOrder(host, (sheet) => sheet.generated?.key === key) ?? bySetOrder(host, (sheet) => sheet.detachedFrom?.key === key);

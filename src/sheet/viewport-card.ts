@@ -1,4 +1,4 @@
-import { closetLabel, riserCloset } from "../document/closets.ts";
+import { closetLabelIn, riserCloset } from "../document/closets.ts";
 import type { Closet } from "../document/links/types.ts";
 import type { Sheet } from "../document/sheet.ts";
 import { planScaleOf } from "../document/enlarged-plans.ts";
@@ -65,7 +65,7 @@ function shapeOptions(vp: PlotViewport): string {
 export function viewportCardHtml(host: CardHost, sheet: Sheet, vp: PlotViewport): string {
   const closets = host.closets ?? [];
   const stored = sheet.enlargedPlans?.find((plan) => plan.id === vp.id);
-  const closetOptions = [`<option value="">None</option>`, ...closets.map((closet) => `<option value="${esc(closet.id)}"${closet.id === stored?.closetId ? " selected" : ""}>${esc(closetLabel(riserCloset(closet)))}</option>`)].join("");
+  const closetOptions = [`<option value="">None</option>`, ...closets.map((closet) => `<option value="${esc(closet.id)}"${closet.id === stored?.closetId ? " selected" : ""}>${esc(closetLabelIn(riserCloset(closet), closets))}</option>`)].join("");
   const scaled = planScaleOf(sheet) !== null;
   const now = stored?.paperInPerWorldIn ?? 0;
   const scaleOptions = scaled

@@ -1,3 +1,4 @@
+import { closetNameIn } from "./closets.ts";
 import { frontSheetOf } from "./front-sheets.ts";
 import { resolveRef, type NoteRefHost } from "./note-refs.ts";
 import { allSheets, drawingNumber } from "./sheet.ts";
@@ -67,7 +68,9 @@ export function refChoices(host: NoteRefHost): RefChoice[] {
     out.push(choice(host, { token: `{sheet:typical:${code}}`, label: `Typical ${code}`, group: "Typicals", names: [code], detail: typical.title }));
   }
   for (const closet of host.closets ?? []) {
-    out.push(choice(host, { token: `{sheet:wall:${closet.name}}`, label: `${closet.name} wall layout`, group: "Wall layouts", names: [closet.name] }));
+    // Two buildings with an IDF 1 each get two tokens, "IDF 1, Building B" and "IDF 1, Building C" (bughunt 16).
+    const name = closetNameIn(closet, host.closets ?? []);
+    out.push(choice(host, { token: `{sheet:wall:${name}}`, label: `${name} wall layout`, group: "Wall layouts", names: [name] }));
   }
   // Every other page Plot draws, by what it shows; a page already named above is left out.
   const named = new Set(out.flatMap((item) => (item?.sheetId && item.group !== "Typicals" ? [item.sheetId] : [])));

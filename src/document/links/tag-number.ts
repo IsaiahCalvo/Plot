@@ -1,3 +1,4 @@
+import { placeholderOrder, replacePlaceholders } from "./label-placeholders.ts";
 import type { Device } from "../device.ts";
 import { jobDoors, type PanelHost } from "../panel-layout/doors.ts";
 import { labelUnderRule, typicalWiring } from "../typical-gen-input.ts";
@@ -45,10 +46,10 @@ function numberedLabels(host: TagHost, device: Device): { label: string; legend:
 
 /** The tag a label prints for floor and number, upper case; null when its number is not the Device's. */
 function keyOf(label: string, legend: ReadonlyMap<string, string>, floor: number, n: number): string | null {
-  const order = [...new Set((label.match(/\b([a-z])\1\b/gi) ?? []).map((ph) => ph.toLowerCase()))];
+  const order = placeholderOrder(label);
   let numbered = false;
   let varies = false;
-  const text = label.replace(/\b([a-z])\1\b/gi, (ph) => {
+  const text = replacePlaceholders(label, (ph) => {
     const at = order.indexOf(ph.toLowerCase());
     const what = legend.get(ph.toLowerCase()) ?? (at === order.length - 1 ? "device" : at === order.length - 2 ? "floor" : "");
     if (/floor/.test(what)) return two(floor);
