@@ -14,6 +14,8 @@ export type EditSession = {
   points: Point[];
   /** Shape ids clicked so far (Offset's line, Fillet's first line). */
   shapes: string[];
+  /** Where each of those was clicked: Fillet and Chamfer keep the clicked part of each Line. */
+  clicks?: Point[];
   cursor: Point | null;
   /** The pointer before snapping: a typed distance takes its direction from it. */
   aim?: Point | null;

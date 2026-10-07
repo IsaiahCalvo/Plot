@@ -10,10 +10,8 @@ import {
   distance,
   MAX_POLY_POINTS,
   MIN_SEGMENT_IN,
-  offsetSegment,
   requirePoint,
   samePoint,
-  signedOffset,
   snapStraight,
   wallEdges,
   DEFAULT_WALL_THICKNESS_IN,
@@ -100,23 +98,6 @@ export function drawWallOn(
     next = drawLineOn(next, { a: edge.a, b: edge.b, stroke: input.stroke });
   }
   return next;
-}
-
-/** A parallel copy of a Line. The click sets which side and how far. */
-export function offsetLineOn(sheet: Sheet, input: { shapeId: string; through: Point }): Sheet {
-  refuseLocked(sheet, "offset");
-  const shape = sheet.shapes.find((item) => item.id === input.shapeId);
-  if (!shape || shape.geom.kind !== "line") {
-    throw new Error("Offset needs a Line");
-  }
-  const through = requireViewportPoint(sheet, input.through, "Offset");
-  const { a, b } = shape.geom;
-  const signed = signedOffset(a, b, through);
-  if (Math.abs(signed) < MIN_SEGMENT_IN) {
-    throw new Error("Click off the Line to set the offset");
-  }
-  const edge = offsetSegment(a, b, signed);
-  return drawLineOn(sheet, { a: edge.a, b: edge.b, stroke: shape.stroke });
 }
 
 export function drawArrowOn(

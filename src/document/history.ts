@@ -289,7 +289,7 @@ const LABELS: Record<string, string | null> = {
   drawZoneDivider: "Zone divider",
   drawMatchLine: "Draw match line",
   setMatchLineTarget: "Change match line Sheet",
-  offsetLine: "Offset Line",
+  offsetLine: "Offset",
   filletLines: "Fillet",
   chamferLines: "Chamfer",
   copyShape: "Copy",
