@@ -330,8 +330,8 @@ function landOnCloset<H extends LandHost>(host: H, closet: Closet, runs: readonl
  * A Device sent to another closet takes its data cable with it (bughunt 7): the cable comes off the old
  * closet's switch and lands on the new closet's switch, on the next free port, as Land all lands it, in the
  * same step. When the new closet has no switch yet, the cable comes off the old switch and waits, so the new
- * closet's card offers Land all. Amplifiers stay on the paging head end's switch, and switches and panels
- * are not field cables. The same host back when nothing moves.
+ * closet's card offers Land all. Amplifiers stay on the paging head end's switch, and switches
+ * are not field cables; an access panel moves with its port. The same host back when nothing moves.
  */
 type RehomeHost = LandHost & Partial<Pick<PlotDocument, "closetFloorRules">>;
 
@@ -341,7 +341,8 @@ export function rehomeLanded<H extends RehomeHost>(before: RehomeHost, after: H)
   const moved = new Map<string, { from: string; to: Closet }>();
   for (const device of after.devices) {
     const old = was.get(device.id);
-    if (!old || ["switch", "acp"].includes(figureOf(after, device)) || pagingHeadFor(after, device)) continue;
+    // A panel has a network port since Land all gives it one (bughunt 18), so it moves too (bughunt 20).
+    if (!old || figureOf(after, device) === "switch" || pagingHeadFor(after, device)) continue;
     const from = homeClosetOf(before, old)?.closet.id;
     const to = homeClosetOf(after, device)?.closet;
     if (from && to && from !== to.id) moved.set(device.id, { from, to });
