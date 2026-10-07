@@ -74,19 +74,11 @@ export function renderResizeHandlesHtml(input: {
   // Visio's pin, saved on the Device or its Block (device-pin.ts), placed on this frame.
   const pinInfo = devicePinInfo(input.document, shown as typeof device);
   const pin = pinInfo ? pinFrom(box, pinInfo.point) : null;
-  const glyphPx = Math.min(glyph.widthIn, glyph.heightIn) * PX_PER_IN * zoom;
-  if (glyphPx < (touch ? SMALL_DEVICE_TOUCH_PX : SMALL_DEVICE_PX)) {
-    // Too small for resize grabbers: four blue corner ticks. W,H in the panel still resizes.
-    // The rotate handle stays on its stem above, as Survey keeps it on a tiny mark.
-    // The pin shows when it is off the middle, as a camera's lens pin is (device-pin.ts).
-    const turn = boxHandles({ box, zoom, alwaysAll: true, pin }).filter((handle) => handle.shape === "rotate" || (handle.shape === "pin" && !isCenterPin(pin)));
-    const own = (handle: Handle): string => `data-handle="${handle.id}" data-handle-group data-device-id="${escapeAttr(device.id)}"`;
-    return svg(`${cornerTicksSvg(box, input.pxPerIn, zoom)}${kitSvg({ handles: turn, box, px: input.pxPerIn, zoom, own })}`);
-  }
   // The shared kit (handle-kit.ts): Survey's round corners resize the glyph
   // (device-drag.ts owns that), and the rotate handle and the pin turn the
-  // Device about the pin through the pick's own turn (desk-tools.ts).
-  const handles = boxHandles({ box, zoom, alwaysAll: true, pin }).filter(
+  // Device about the pin through the pick's own turn (desk-tools.ts). Survey's tiers
+  // (handles.ts) cull the corners on a small frame, down to the bottom right one.
+  const handles = boxHandles({ box, zoom, pin }).filter(
     (handle) => (CORNER_IDS as readonly string[]).includes(handle.id) || handle.shape === "rotate" || handle.shape === "pin",
   );
   const own = (handle: Handle): string =>
@@ -196,7 +188,7 @@ function renderSelectionBoxHtml(input: {
   });
   // A multi-pick scales as a whole (uniform, AutoCAD's SCALE), so it keeps
   // the corners, the rotate handle and the pin, and no edge pills.
-  const handles = boxHandles({ box, zoom, alwaysAll: true, pin: pinFor(pinKey(input.items), box) }).filter(
+  const handles = boxHandles({ box, zoom, pin: pinFor(pinKey(input.items), box) }).filter(
     (handle) => handle.shape !== "bar-h" && handle.shape !== "bar-v",
   );
   const marks = locked ? "" : kitSvg({ handles, box, px: input.pxPerIn, zoom, own: (handle) => `data-handle="${handle.id}" data-handle-group` });

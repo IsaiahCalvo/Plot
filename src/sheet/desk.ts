@@ -28,6 +28,7 @@ import {
 import { bindScrollbars, type ScrollbarHandle } from "./scrollbars.ts";
 import { createWheelRegimeLock, wheelIntent } from "./wheel.ts";
 import { kitFactor, padFactor } from "./handle-kit.ts";
+import { cullKitBoxes } from "./kit-html.ts";
 import type { DevicePin } from "../document/device.ts";
 import { breakpointFor, CHROME_SURFACES, type BreakpointName } from "../shell/layout.ts";
 import { markSlotDirty, onSlotPatched, slot } from "../shell/paint-slots.ts";
@@ -731,7 +732,7 @@ export function bindDesk(input: {
   onMoveNotes?: (xIn: number, yIn: number) => void;
   onResizeNotes?: (box: { xIn: number; yIn: number; widthIn: number; heightIn: number }) => void;
   onAddNotes?: () => void;
-  onMoveSheetTable?: (xIn: number, yIn: number) => void;
+  onMoveSheetTable?: (xIn: number, yIn: number, size?: { widthIn: number; heightIn: number }) => void;
   onMoveSheetView?: (viewId: string, xIn: number, yIn: number) => void;
   liveViewId?: string | null;
   onEnterSheetView?: (viewId: string) => void;
@@ -858,6 +859,7 @@ export function bindDesk(input: {
     }
     if (next.plan !== undefined && worldEl) setDeskVar(worldEl, "--plan-zoom", String(next.plan));
     refreshZoomLayers();
+    desk.dispatchEvent(new Event("plot-zoomed"));
     sharpenSoon();
   };
   /** Once the camera rests, the PDF plan on screen is drawn again at the zoom it needs (underlay-detail.ts). */
@@ -1496,6 +1498,24 @@ export function bindDesk(input: {
   // a plain wheel or a two-finger scroll pans, a pinch or Ctrl/Cmd + wheel zooms
   // about the cursor. Inside or outside the Viewport frame, in any mode. Only
   // which camera moves changes: Viewport mode freezes the sheet and moves the plan.
+  // Survey's handle tiers and never-collide pads on HTML boxes (kit-html.ts),
+  // run once a frame after anything on the desk is painted or zoomed.
+  let cullFrame = 0;
+  const cullSoon = (): void => {
+    if (cullFrame || typeof requestAnimationFrame !== "function") return;
+    cullFrame = requestAnimationFrame(() => {
+      cullFrame = 0;
+      if (desk.isConnected) cullKitBoxes(desk, camera.zoom);
+    });
+  };
+  if (typeof MutationObserver === "function") {
+    new MutationObserver((records) => {
+      if (records.length > 0) cullSoon();
+    }).observe(desk, { childList: true, subtree: true });
+  }
+  desk.addEventListener("scroll", cullSoon, { passive: true });
+  desk.addEventListener("plot-zoomed", cullSoon);
+  cullSoon();
   const wheelRegime = createWheelRegimeLock();
   desk.addEventListener(
     "wheel",
@@ -2096,7 +2116,7 @@ export function bindDesk(input: {
     root: input.root,
     paper,
     sheet,
-    onMove: (xIn, yIn) => input.onMoveSheetTable?.(xIn, yIn),
+    onMove: (xIn, yIn, size) => input.onMoveSheetTable?.(xIn, yIn, size),
   });
   bindSheetViews({
     root: input.root,

@@ -1516,8 +1516,8 @@ function bind(): void {
       onMoveNotes: (xIn, yIn) => {
         void moveNotes(xIn, yIn);
       },
-      onMoveSheetTable: (xIn, yIn) => {
-        void moveSheetTable(xIn, yIn);
+      onMoveSheetTable: (xIn, yIn, size) => {
+        void moveSheetTable(xIn, yIn, size);
       },
       onMoveSheetView: (viewId, xIn, yIn) => {
         void moveSheetView(viewId, xIn, yIn);
@@ -3327,16 +3327,16 @@ async function placeOpenScheduleOnSheet(): Promise<void> {
   render();
 }
 
-async function moveSheetTable(xIn: number, yIn: number): Promise<void> {
+async function moveSheetTable(xIn: number, yIn: number, size?: { widthIn: number; heightIn: number }): Promise<void> {
   if (!state.document || !state.selectedSheetId) {
     return;
   }
   try {
     state.document = applyTracked({
       document: state.document,
-      action: { type: "moveSheetTable", sheetId: state.selectedSheetId, xIn, yIn },
+      action: { type: "moveSheetTable", sheetId: state.selectedSheetId, xIn, yIn, ...(size ?? {}) },
     });
-    await persistOpen("Moved schedule");
+    await persistOpen(size ? "Resized schedule" : "Moved schedule");
   } catch (error) {
     setStatus(error instanceof Error ? error.message : "Plot can't move the schedule", "error");
     render();

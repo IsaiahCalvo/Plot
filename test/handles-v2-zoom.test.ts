@@ -32,7 +32,8 @@ describe("handles change size with the zoom the way Survey's do", () => {
 
   it("stands the rotate handle 36 page units off the top", () => {
     expect(armPx("all", 0.75)).toBeCloseTo(36, 10);
-    expect(armPx("all", 3)).toBeCloseTo(144, 10);
+    // Survey would stand it 144 px off at 400%; Plot stops it at 72.
+    expect(armPx("all", 3)).toBeCloseTo(72, 10);
     // Zoomed far out the stem keeps clear of the top grabber.
     expect(armPx("all", 0.04)).toBeCloseTo(18 * Math.sqrt(surveyScale(0.04)), 10);
   });

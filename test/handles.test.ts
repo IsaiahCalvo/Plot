@@ -111,7 +111,9 @@ describe("which handles a Shape gets", () => {
     expect(adaptiveHandleSpec({ box: roomy, zoom: 1 })).toBe("all");
     expect(adaptiveHandleSpec({ box: tight, zoom: 1 })).toBe("corners");
     expect(adaptiveHandleSpec({ box: tiny, zoom: 1 })).toBe("single");
-    expect(boxHandles({ box: tiny, zoom: 1 }).map((handle) => handle.id)).toEqual(["br"]);
+    // Survey keeps the rotate handle on its stem in the last tier (SVGSelectionOverlay.jsx).
+    expect(boxHandles({ box: tiny, zoom: 1 }).map((handle) => handle.id)).toEqual(["br", "mtr"]);
+    expect(boxHandles({ box: tiny, zoom: 1, rotation: false }).map((handle) => handle.id)).toEqual(["br"]);
   });
 
   it("culls the same box differently at different zooms", () => {
@@ -120,7 +122,7 @@ describe("which handles a Shape gets", () => {
     expect(adaptiveHandleSpec({ box, zoom: 1 })).toBe("all");
   });
 
-  it("keeps every handle on a Cloud, however small it gets", () => {
+  it("culls a Cloud like any box, as Survey's tiers do (handles v2)", () => {
     const cloud: Shape = {
       id: "c1",
       layerId: "shapes",
@@ -131,7 +133,7 @@ describe("which handles a Shape gets", () => {
     const grips = handlesForShape({ shape: cloud, box: shapeBox(cloud), zoom: 1 });
     expect(grips.filter((handle) => handle.shape === "vertex")).toHaveLength(4);
     const handles = handlesForShape({ shape: cloud, box: shapeBox(cloud), zoom: 1, boxMode: true });
-    expect(handles.filter((handle) => handle.shape === "square")).toHaveLength(4);
+    expect(handles.filter((handle) => handle.shape === "square").map((handle) => handle.id)).toEqual(["br"]);
   });
 
   it("knows an edge bar drives one axis and a corner drives both", () => {
@@ -270,15 +272,4 @@ describe("a selected Device gets four corner handles", () => {
     }
   });
 
-  it("gives a Device too small for squares four corner ticks outside it (critique 3)", () => {
-    let document = applyAction({
-      document: applyAction({ document: createProject({ name: "Ticks" }), action: { type: "createSheet", section: "B", buildingFloor: 1 } }),
-      action: { type: "dropDevice", sheetId: "B1", blockId: "block-c", xIn: 8, yIn: 6 },
-    });
-    document = applyAction({ document, action: { type: "selectItems", sheetId: "B1", items: [{ kind: "device", id: document.devices[0]!.id }] } });
-    const html = renderResizeHandlesHtml({ document, sheet: findSheet(document, "B1")!, pxPerIn: PX_PER_IN, zoom: 0.25 });
-    expect(html).not.toContain("data-resize-handle=");
-    expect(html).toContain('data-handle="mtr"');
-    expect(html).toContain("data-select-ticks");
-  });
 });

@@ -160,10 +160,8 @@ export function boxHandles(input: { box: Box; zoom: number; rotation?: boolean; 
   const y1 = input.box.yIn + input.box.heightIn;
   const cx = (x0 + x1) / 2;
   const cy = (y0 + y1) / 2;
-  if (spec === "single") {
-    return [{ id: "br", shape: "square", xIn: x1, yIn: y1 }];
-  }
-  const corners: Handle[] = [
+  // Survey's last tier keeps one grabber, the bottom right corner; the rotate handle stays on its stem.
+  const corners: Handle[] = spec === "single" ? [{ id: "br", shape: "square", xIn: x1, yIn: y1 }] : [
     { id: "tl", shape: "square", xIn: x0, yIn: y0 },
     { id: "tr", shape: "square", xIn: x1, yIn: y0 },
     { id: "br", shape: "square", xIn: x1, yIn: y1 },
@@ -248,5 +246,5 @@ export function handlesForShape(input: { shape: Shape; box: Box; zoom: number; b
   // A Cloud keeps every handle: losing an axis on a revision cloud is a bug.
   // A Text box, Callout or Image keeps its words square to the page: no turn.
   const turns = geom.kind !== "text" && geom.kind !== "callout" && geom.kind !== "image";
-  return boxHandles({ box: input.box, zoom: input.zoom, alwaysAll: geom.kind === "cloud", rotation: turns, pin: input.pin });
+  return boxHandles({ box: input.box, zoom: input.zoom, rotation: turns, pin: input.pin });
 }

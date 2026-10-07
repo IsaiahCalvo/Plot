@@ -107,6 +107,8 @@ export function hitPadPx(input: { coarse: boolean; neighborPx?: number; minPx: n
  */
 export const SURVEY_PER_PLOT_ZOOM = 96 / 72;
 export const SURVEY_MAX_VISUAL_INVERSE = 3;
+/** The longest the rotate handle's stem gets, in screen px (Plot's cap on Survey's rule). */
+export const ARM_MAX_PX = 72;
 
 /** Survey's zoom for the same paper on screen as Plot's `zoom`. */
 export function surveyScale(zoom: number): number {
@@ -150,7 +152,10 @@ export function armPx(tier: "all" | "corners" | "single", zoom?: number): number
   const k = tierFactor(zoom);
   const top = tier === "all" ? KIT.pillShort / 2 : KIT.cornerR;
   const s = zoom === undefined ? 1 : surveyScale(zoom);
-  return Math.max(KIT.arm * s, (KIT.rotateR + top + KIT.gap) * k);
+  const clear = (KIT.rotateR + top + KIT.gap) * kitFactor(zoom);
+  // Survey lets the stem grow without end (36 page units is 144 px at 400%);
+  // Plot stops it at twice its 100% length so the handle stays on screen.
+  return Math.max(clear, Math.min(KIT.arm * s, ARM_MAX_PX), (KIT.rotateR + top + KIT.gap) * k);
 }
 
 /** Which edges a box handle moves: draw.io's top row, bottom row, left and right. */
