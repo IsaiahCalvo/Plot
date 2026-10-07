@@ -1,4 +1,5 @@
 import { launchChromium } from "./launch-chromium.ts";
+import { openApp, reloadApp, warmApp } from "./walk-page.ts";
 import { spawn, type ChildProcess } from "node:child_process";
 import { mkdtempSync, writeFileSync } from "node:fs";
 import { createServer } from "node:net";
@@ -69,9 +70,10 @@ async function startServer(): Promise<Server> {
 }
 
 async function openBlankSheet(page: Page, baseUrl: string): Promise<void> {
-  await page.goto(baseUrl, { waitUntil: "networkidle" });
+  // Wait on the app's own boot mark, not a quiet network under a 30 s clock (walk-page.ts).
+  await openApp(page, baseUrl);
   await page.evaluate(() => sessionStorage.clear());
-  await page.reload({ waitUntil: "networkidle" });
+  await reloadApp(page);
   await page.waitForSelector("[data-empty-create]");
   await page.click("[data-empty-create]");
   await page.fill("#job-folder", `vp-${Date.now()}`);
@@ -96,7 +98,9 @@ describe("Viewport mode and floor-plan upload", () => {
   beforeAll(async () => {
     server = await startServer();
     browser = await launchChromium();
-  }, 90_000);
+    // Vite's first build of the page is paid here, not inside the test's own limit.
+    await warmApp(browser, server.baseUrl);
+  }, 240_000);
 
   afterAll(async () => {
     await browser?.close();
@@ -138,8 +142,9 @@ describe("Viewport mode and floor-plan upload", () => {
     expect(boxVp).toBeTruthy();
     await page.mouse.move((boxVp?.x ?? 0) + (boxVp?.width ?? 0) / 2, (boxVp?.y ?? 0) + (boxVp?.height ?? 0) / 2);
     await page.mouse.wheel(0, -800);
+    // The wheel lands when the page has handled it, not when Playwright returns.
+    await expect.poll(() => worldTransform(page)).not.toBe(beforeWorld);
     expect(await deskZoom(page)).toBeCloseTo(beforeZoom, 4);
-    expect(await worldTransform(page)).not.toBe(beforeWorld);
     expect(await worldTransform(page)).toMatch(/scale\(/);
 
     await page.keyboard.press("Escape");
