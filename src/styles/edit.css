@@ -104,6 +104,11 @@
   transition: none;
 }
 
+/* A menu with a tick or a dash on some rows lines every label up, as Rayon's checked menus do. */
+.canvas-menu .menu-item span.menu-tick-space {
+  flex: 0 0 16px;
+}
+
 .canvas-menu .menu-item:hover:not(:disabled),
 .canvas-menu .menu-item:focus-visible,
 .canvas-menu .menu-item[aria-expanded="true"] {
