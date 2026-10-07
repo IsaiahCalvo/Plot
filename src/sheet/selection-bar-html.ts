@@ -36,7 +36,7 @@ export type SelectionBarFacts = {
   readonly elsewhere?: { readonly count: number; readonly sheets: string };
 };
 
-export type SelectionBarAction = "move-sheet" | "duplicate" | "closet" | "typical" | "delete";
+export type SelectionBarAction = "move-sheet" | "duplicate" | "closet" | "typical" | "status" | "delete";
 
 /** What the bar says is picked: "C101", "Line", "3 Devices", "2 Shapes", "4 items". */
 export function selectionWord(facts: SelectionBarFacts): string {
@@ -56,6 +56,8 @@ export function selectionBarButtons(facts: SelectionBarFacts): Button[] {
   if (facts.onPlan !== false) out.push({ id: "duplicate", label: "Duplicate", icon: "copy", key: keyText("duplicate") });
   if (facts.devices > 0 && facts.hasClosets) out.push({ id: "closet", label: "Send to closet", icon: "network", menu: true });
   if (facts.devices > 0) out.push({ id: "typical", label: "Typical", icon: "typical", menu: true });
+  // New, existing, relocate or remove, for every picked Device at once (device-status.ts).
+  if (facts.devices > 0) out.push({ id: "status", label: "Status", icon: "hammer", menu: true });
   out.push({ id: "delete", label: "Delete", icon: "trash", key: keyText("delete") });
   return out;
 }

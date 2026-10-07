@@ -8,6 +8,7 @@ import type { PlanTextBox } from "./plan-text.ts";
 import { viewportBoxInches, type Sheet } from "./sheet.ts";
 import type { PdfPageBuilder } from "./pdf-write.ts";
 import { figureOperators } from "./print-figures.ts";
+import { drawMovedFrom, drawStatusMark, lookOf } from "./print-device-status.ts";
 import { geometryForSnap, type SnapSegment } from "./snap.ts";
 import { BUBBLE_FONT, bubbleWordWidthIn, TAG_FONT, tagCharSpacingPt, tagWidthIn } from "./print-tag-font.ts";
 import { glyphReachIn } from "./glyph-reach.ts";
@@ -395,14 +396,17 @@ export function drawDevices(page: PdfPageBuilder, document: TagDocument & { sten
       roundedBoxPath(page, box, Math.min(box.w, box.h) * 0.22, "f");
     }
   }
+  // A relocated Device's old spot, under everything (print-device-status.ts).
+  for (const device of devices) if (device.movedFrom) drawMovedFrom(page, device, view, drawnSymbol(document, device), !!document.blackSymbols);
   for (const device of devices) {
     const drawn = drawnSymbol(document, device);
     const p = device.placement;
     if (drawn) {
       // Color by default (EDC draws on colored aerials); black only when the job asks (Isaiah, 2026-10-02).
-      page.raw(figureOperators(drawn.key, view.x + p.xIn, view.y + p.yIn, p.widthIn, p.heightIn, document.blackSymbols ? "black" : "own", drawn.turnDeg, drawn.style));
+      page.raw(figureOperators(drawn.key, view.x + p.xIn, view.y + p.yIn, p.widthIn, p.heightIn, document.blackSymbols ? "black" : "own", drawn.turnDeg, drawn.style, lookOf(device)));
     }
   }
+  for (const device of devices) if (device.status) drawStatusMark(page, device, view);
   const bubbleIn = sheetBubbleIn(document, devices);
   const tags = printedTags(devices, view.x, view.y, tagObstacles(sheet), document.tagSizePt, tagBounds(sheet, view.x, view.y), bubbleIn, coneAims(document, sheet), wordsToKeepClear(sheet, planText, document.devices), symbolHostOf(document));
   drawLeaders(page, tags, view.x, view.y, bubbleIn ? BUBBLE_STROKE_IN : LEADER_STROKE_IN);

@@ -17,7 +17,7 @@ export type IconName =
   | "search" | "chev" | "chevs" | "plus" | "minus" | "more" | "ruler" | "file" | "sheet"
   | "save" | "warn" | "trash" | "folder" | "menu" | "x" | "check" | "enter" | "caret" | "keyboard" | "info" | "grip"
   | EditIconName
-  | "opening" | "zone" | "divider" | "matchline" | "flip" | "renumber" | "history" | "list" | "typical" | "route" | "network"
+  | "opening" | "zone" | "divider" | "matchline" | "flip" | "renumber" | "history" | "list" | "typical" | "route" | "network" | "hammer"
   | "bookmarkPlus" | "pencil" | "arrowUp" | "arrowDown" | "map"
   | "splitColumns" | "splitRows" | "splitQuad" | "wholeSet" | "layoutGrid";
 
@@ -110,6 +110,8 @@ const SYMBOLS: Readonly<Record<IconName, string>> = {
   // Lucide route, for tracing a wire's circuit end to end.
   route: `<circle cx="6" cy="19" r="3"/><path d="M9 19h8.5a3.5 3.5 0 0 0 0-7h-11a3.5 3.5 0 0 1 0-7H15"/><circle cx="18" cy="5" r="3"/>`,
   // Lucide network, for the Closets panel: the closets and the cables between them.
+  // Lucide hammer: a Device's renovation status (new, existing, relocate, remove).
+  hammer: `<path d="m15 12-8.373 8.373a1 1 0 1 1-3-3L12 9"/><path d="m18 15 4-4"/><path d="m21.5 11.5-1.914-1.914A2 2 0 0 1 19 8.172V7l-2.26-2.26a6 6 0 0 0-4.202-1.756L9 2.96l.92.82A6.18 6.18 0 0 1 12 8.4V10l2 2h1.172a2 2 0 0 1 1.414.586L18.5 14.5"/>`,
   network: `<rect x="16" y="16" width="6" height="6" rx="1"/><rect x="2" y="16" width="6" height="6" rx="1"/><rect x="9" y="2" width="6" height="6" rx="1"/><path d="M5 16v-3a1 1 0 0 1 1-1h12a1 1 0 0 1 1 1v3"/><path d="M12 12V8"/>`,
   // Lucide bookmark-plus, pencil, arrow-up and arrow-down: Tool sets (src/shell/tool-sets-panel.ts).
   bookmarkPlus: `<path d="m19 21-7-4-7 4V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v16z"/><path d="M12 7v6"/><path d="M15 10H9"/>`,

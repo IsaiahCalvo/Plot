@@ -1,3 +1,4 @@
+import { DEVICE_STATUSES, statusOf } from "./device-status.ts";
 import { abbreviationsFor, cablesInSet, coverFacts, drawingList, labeling, legendSymbolRows, typicalIndex, type DrawingList, type FrontHost } from "./front-data.ts";
 import { FRONT_PAD_IN, type FrontItem } from "./front-layout-kit.ts";
 import { coverItems } from "./front-layout-cover.ts";
@@ -21,6 +22,7 @@ function legendInput(host: FrontHost): LegendInput {
     labeling: labeling(host),
     cables: cablesInSet(host),
     typicals: typicalIndex(host),
+    statuses: DEVICE_STATUSES.filter((status) => status !== "new" && host.devices.some((device) => statusOf(device) === status)),
   };
 }
 

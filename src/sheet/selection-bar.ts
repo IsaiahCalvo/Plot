@@ -13,6 +13,7 @@ import { currentItems, editDesk, say, type EditDesk } from "./edit-command.ts";
 import { editSession } from "./edit-state.ts";
 import { moveToSheetRows } from "./move-to-sheet-ui.ts";
 import { selectionBarHtml, type SelectionBarAction, type SelectionBarFacts } from "./selection-bar-html.ts";
+import { DEVICE_STATUSES, STATUS_WORDS, statusOf } from "../document/device-status.ts";
 import { anchorBox, clearBarSpot, gridRows, notePickFromGrid, pagePickIds, pageSpots, pickGrid, riserLeftOut, type BarMode, type Box } from "./selection-bar-pick.ts";
 import { selectedDeviceIds } from "../document/select.ts";
 import { typicalOptions } from "./typical-fields.ts";
@@ -200,6 +201,20 @@ function closetRows(d: EditDesk, ids: readonly string[]): Row[] {
   return [...rows, { kind: "rule" }, back];
 }
 
+/** New, Existing to remain, Existing to relocate, Remove: for every picked Device at once, one undo step. */
+function statusRows(d: EditDesk, ids: readonly string[]): Row[] {
+  const picked = d.document.devices.filter((x) => ids.includes(x.id));
+  const now = new Set(picked.map((x) => statusOf(x)));
+  const who = picked.length === 1 ? picked[0]!.name : `${picked.length} Devices`;
+  return DEVICE_STATUSES.map((status) => ({
+    kind: "item" as const,
+    id: `status:${status}`,
+    label: STATUS_WORDS[status],
+    ...(now.size === 1 && now.has(status) ? { icon: "check" as const } : {}),
+    run: () => run({ type: "setDeviceStatus", deviceIds: ids, status }, status === "relocate" ? `${who} marked to relocate. Drag ${picked.length === 1 ? "it" : "them"} to the new spot; the old spot stays dashed.` : `${who} marked ${STATUS_WORDS[status]}`),
+  }));
+}
+
 /** The right panel's Typical list, for every picked Device at once. */
 function typicalRows(d: EditDesk, ids: readonly string[]): Row[] {
   const picked = d.document.devices.filter((x) => ids.includes(x.id));
@@ -231,6 +246,7 @@ function act(id: SelectionBarAction, button: HTMLElement): void {
   else if (id === "closet") menu(closetRows(d, deviceIdsOf(pick)));
   // Typical names run long ("A5 Door, Card Reader, Electric Strike"): a wider list shows them whole.
   else if (id === "typical") menu(typicalRows(d, deviceIdsOf(pick)), true);
+  else if (id === "status") menu(statusRows(d, deviceIdsOf(pick)), true);
 }
 
 let queued = false;
