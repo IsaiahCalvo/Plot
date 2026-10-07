@@ -54,6 +54,8 @@ const RACK_LAYOUT = [
 export const NQ_HEAD_V17: TypicalSpec = {
   code: "V17",
   title: "Paging Type V17 Detail",
+  leadPart: "CTRL",
+  subtitle: "Nyquist Paging Head End",
   font: "arial",
   context: { kind: "av", ceilingIn: 108, plenumIn: 24, views: [{ mount: "cabinet", caption: "Paging Wall Cabinet (10U) - Front Elevation, Door Removed", widthIn: 60, parts: ["RACK"], layout: RACK_LAYOUT }] },
   deviceOrder: ["SW", "CTRL", "PRE", "IO", "AMP", "ATA"],

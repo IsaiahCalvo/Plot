@@ -55,6 +55,20 @@ Use one twisted pair for + and -, and one for data (A/B or D0/D1). Composite cab
 - Place resistors at the device end, as close to the sensor as possible, never at the panel.
 - Not available on the AC41.
 
+### Man trap (two doors, one shut before the other opens)
+
+Source: [Set Up Access Control for a Man Trap](https://help.verkada.com/access-control/installation/wire-a-door-to-a-verkada-access-controller/set-up-access-control-for-a-man-trap), read 2026-10-07. The page has one wiring picture and one warning; this is what they show.
+
+- Controller: **AC42** ("This article shows how to install and configure the Verkada AC42 for a man trap"). The page's subtitle says AC41; its body and picture use the AC42.
+- Both doors' voltage switches are drawn at **None** (dry relay).
+- The interior door's relay: **NO** to the lock power supply's trigger input, printed **IN / PUSH**. **COM** runs out to a contact on the **exterior** door, and that contact's other lead returns to the trigger's **GND**.
+- The supply's output **NO** and **COM** power the interior door's lock (red and black).
+- The interior door's own contact stays on its **DPI** and the GND beside it.
+- The exterior door carries two switches at its head: the one in the interlock loop, and another not wired in the picture.
+- Warning, as printed: "Connecting the interior door's lock in series with the exterior door's contact switch does not allow the interior door to open until the exterior door is closed."
+- The picture shows one direction only (interior through exterior). The reverse is not drawn. Plot wires both ways (Type A10, ruling 2026-10-07).
+- The power controller is labelled "APC" with no model: **not published**.
+
 ## Products
 
 | Model | What it is | W × H × D | Mounting | Power | Terminals | Rating |

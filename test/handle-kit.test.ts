@@ -30,8 +30,8 @@ describe("Survey's handle look", () => {
   it("gives a mouse a 32 px pad and a finger 44, shrunk so pads never overlap", () => {
     expect(hitPadPx({ coarse: false, minPx: 11 })).toBe(32);
     expect(hitPadPx({ coarse: true, minPx: 11 })).toBe(44);
-    expect(hitPadPx({ coarse: true, neighbourPx: 20, minPx: 11 })).toBe(20);
-    expect(hitPadPx({ coarse: false, neighbourPx: 4, minPx: 11 })).toBe(11);
+    expect(hitPadPx({ coarse: true, neighborPx: 20, minPx: 11 })).toBe(20);
+    expect(hitPadPx({ coarse: false, neighborPx: 4, minPx: 11 })).toBe(11);
   });
 });
 

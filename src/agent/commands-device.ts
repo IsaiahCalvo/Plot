@@ -94,9 +94,11 @@ function addOneSteps(root: string, args: Args): Step[] {
       const block = findBlockRef(doc, need(args, "block", "the Block to drop, see plot block list"));
       const sheet = flag(args, "sheet");
       before = new Set(doc.devices.map((d) => d.id));
+      // A drop with its own Typical brings in only that one, not the Block's default too (bughunt 18, Left 4).
+      const own = flag(args, "typical") ? { ownTypical: true } : {};
       return [sheet
-        ? { type: "dropDevice", sheetId: floorPlanRef(doc, sheet, "Place").id, blockId: block.id, ...xy(parsePairArg(args, "at", "the spot, like 10,8")) }
-        : { type: "createUnplacedDevice", blockId: block.id, buildingFloor: floorFlag(args) }];
+        ? { type: "dropDevice", sheetId: floorPlanRef(doc, sheet, "Place").id, blockId: block.id, ...xy(parsePairArg(args, "at", "the spot, like 10,8")), ...own }
+        : { type: "createUnplacedDevice", blockId: block.id, buildingFloor: floorFlag(args), ...own }];
     },
     (next) => {
       const made = next.devices.find((d) => !before.has(d.id));

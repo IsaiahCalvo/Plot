@@ -49,7 +49,7 @@ describe("clock typicals Z1 to Z8", () => {
 describe("clock jobs", () => {
   it("new clock Blocks carry the tags and default typicals", () => {
     const doc = job([["block-mc", 1], ["block-cw", 2], ["block-cwg", 1], ["block-cw2", 1], ["block-cp", 1]]);
-    expect(doc.devices.map((d) => d.name)).toEqual(["MC-1-01", "CW-1-01", "CW-1-02", "CWG-1-01", "CW-2-1-01", "CP-1-01"]);
+    expect(doc.devices.map((d) => d.name)).toEqual(["MC-1-01", "CW-1-01", "CW-1-02", "CWG-1-01", "CWD-1-01", "CP-1-01"]);
     expect(clockDevices(doc).map((x) => x.role)).toEqual(["mc", "cw", "cw", "cwg", "cw2", "cp"]);
     expect(doc.typicals.map((t) => `${t.family}${t.number}`).sort()).toEqual(["Z1", "Z2", "Z3", "Z4", "Z5"]);
     expect(clockChecks(doc).filter((f) => f.level !== "info")).toEqual([]);
@@ -58,11 +58,11 @@ describe("clock jobs", () => {
   it("wireless clocks with no master, a gym clock with no guard and a low pole clock all fail", () => {
     let doc = job([["block-cw", 2], ["block-cw2", 1]]);
     doc = set(doc, "CW-1-01", "location", "Gym");
-    doc = set(doc, "CW-2-1-01", "mountHeight", "7'-2\"");
+    doc = set(doc, "CWD-1-01", "mountHeight", "7'-2\"");
     const texts = clockChecks(doc).filter((f) => f.level === "fail").map((f) => f.text).join("\n");
     expect(texts).toMatch(/Add a master clock \(MC\)/);
     expect(texts).toMatch(/Put a wire guard on CW-1-01 in Gym/);
-    expect(texts).toMatch(/Raise CW-2-1-01: its lowest edge sits 76 in/);
+    expect(texts).toMatch(/Raise CWD-1-01: its lowest edge sits 76 in/);
   });
 
   it("two masters, and 2-wire clocks with no converter box, fail", () => {

@@ -71,7 +71,8 @@ function landingFindings(landing: Landing, tag: string): PanelFinding[] {
     if (!c.homeTerminals || /lock power|poe|switch/i.test(c.home ?? "")) continue;
     for (const k of c.conductors) {
       const at = c.homeTerminals[k.color];
-      if (!at || known.has(at)) continue;
+      // A man-trap interlock run (A10) lands on the paired door's relay and lock supply, named as such.
+      if (!at || known.has(at) || /paired door/.test(at)) continue;
       const text = `Wrong landing: ${landing.door.name}'s ${c.code} ${k.color} lands on ${at}, and the ${board.maker} ${board.model} ${board.portWord.toLowerCase()} port has no ${at}. Give the door a typical made for ${board.maker} boards.`;
       return [{ panel: tag, door: landing.door.name, kind: "landing", text }];
     }
