@@ -91,6 +91,24 @@ export function unlandedPanels(host: LandHost, closet: Closet): Device[] {
     .sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }));
 }
 
+/**
+ * Data cables of Devices homed here that land on another closet's switch or patch panel: the Issue
+ * list's "Wrong closet". A Device whose nearest closet changed under it (a job saved before the
+ * nearest-tag rule) kept the old port, and Land all left it there (bughunt 21). Land all moves them.
+ */
+export function strayIn(host: LandHost, closet: Closet): CableRun[] {
+  const devices = new Map(host.devices.map((device) => [device.id, device]));
+  const equipment = new Map(equipmentOf(host).map((item) => [item.id, item]));
+  return runsOf(host).filter((run) => {
+    if (run.cord || run.a.kind !== "device" || run.b.kind !== "port" || !isDataRun(host, run)) return false;
+    const device = devices.get(run.a.deviceId);
+    const on = equipment.get(run.b.equipmentId);
+    if (!device || !isWork(device) || ["switch", "acp"].includes(figureOf(host, device)) || pagingHeadFor(host, device)) return false;
+    if (!on || (on.kind !== "switch" && on.kind !== "patchPanel") || !on.closetId || on.closetId === closet.id) return false;
+    return homeClosetOf(host, device)?.closet.id === closet.id;
+  });
+}
+
 /** The ports already used on a switch. */
 function takenPorts(host: LandHost, equipmentId: string): Set<string> {
   const taken = new Set<string>();
@@ -162,7 +180,7 @@ export type LandAllPlan = { readonly closet: Closet; readonly switchName: string
 export function landAllPlan(host: LandHost, closet: Closet): LandAllPlan | null {
   const devices = new Map(host.devices.map((device) => [device.id, device]));
   const headOf = (run: CableRun): Device | null => (run.a.kind === "device" && devices.has(run.a.deviceId) ? pagingHeadFor(host, devices.get(run.a.deviceId)!) : null);
-  const waiting = [...unlandedIn(host, closet), ...ampsOffHead(host, closet, headOf)];
+  const waiting = [...unlandedIn(host, closet), ...strayIn(host, closet), ...ampsOffHead(host, closet, headOf)];
   const panels = isPoleCloset(closet) ? [] : unlandedPanels(host, closet);
   if (waiting.length === 0 && panels.length === 0) return null;
   const amps = waiting.filter((run) => headOf(run));
@@ -338,7 +356,8 @@ function landOnCloset<H extends LandHost>(host: H, closet: Closet, runs: readonl
 type RehomeHost = LandHost & Partial<Pick<PlotDocument, "closetFloorRules">>;
 
 export function rehomeLanded<H extends RehomeHost>(before: RehomeHost, after: H): H {
-  if (closetsOf(after).length < 2 || (after.devices === before.devices && after.closets === before.closets && after.closetFloorRules === before.closetFloorRules)) return after;
+  // The Sheets too: a closet tag placed or dragged on a plan changes which closet is nearest (bughunt 21).
+  if (closetsOf(after).length < 2 || (after.devices === before.devices && after.closets === before.closets && after.closetFloorRules === before.closetFloorRules && after.sections === before.sections)) return after;
   const was = new Map(before.devices.map((device) => [device.id, device]));
   const moved = new Map<string, { from: string; to: Closet }>();
   for (const device of after.devices) {
