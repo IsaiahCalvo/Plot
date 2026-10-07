@@ -9,7 +9,7 @@ import type { FrontHost } from "./front-data.ts";
 import { listOverflow } from "./front-layout.ts";
 import { stacksOn } from "./device-fan.ts";
 import { drawingScaleForSheet } from "./scale.ts";
-import { polylineToBox } from "./pathways.ts";
+import { planScaleOf, polylineToBox } from "./pathways.ts";
 import { setSheets, drawingNumber, viewportBoxInches, type PlotLike, type Sheet } from "./sheet.ts";
 import { systemChecks, systemFindingText, type SystemFinding, type SystemHost } from "./systems/index.ts";
 import { runOverText, runsOverOn, type RunOver } from "./max-run.ts";
@@ -64,7 +64,7 @@ export type SetWarning =
   /** An Attached row whose PDF is gone from the job folder: its pages are left out (attachment-store.ts). */
   | { readonly kind: "attachmentMissing"; readonly title: string; readonly fileName: string }
   /** Cables on a Sheet with no home run, closet tag or closet gear to measure from: G04 prints no Length (UI audit 17). */
-  | { readonly kind: "noLength"; readonly sheetId: string; readonly number: string; readonly tags: readonly string[]; readonly closets: readonly string[]; readonly deviceId: string }
+  | { readonly kind: "noLength"; readonly sheetId: string; readonly number: string; readonly tags: readonly string[]; readonly closets: readonly string[]; readonly deviceId: string; readonly noScale?: true }
   /** Cables whose drawn home run ends at another closet than the one they land in, with no plan showing both: G04 counts only the drawn part (UI audit 18). */
   | { readonly kind: "otherCloset"; readonly sheetId: string; readonly number: string; readonly tags: readonly string[]; readonly end: string; readonly closet: string; readonly deviceId: string }
   /** A cable tag that changed since the set last went out: its label on site is wrong now (cable-tag-changes.ts). */
@@ -176,7 +176,9 @@ function noLengths(host: SetScheduleHost, sheets: readonly Sheet[]): SetWarning[
     if (run.closet) entry.closets.add(run.closet);
     bySheet.set(sheetId, entry);
   }
-  return [...bySheet].map(([sheetId, entry]) => ({ kind: "noLength", sheetId, number: drawingNumber(sheetId), tags: entry.tags.sort((a, b) => a.localeCompare(b, undefined, { numeric: true })), closets: [...entry.closets], deviceId: entry.deviceId }));
+  // A Sheet with no Drawing Scale measures nothing, whatever it shows (bughunt 20: B01 had both closet tags).
+  const unscaled = (sheetId: string): boolean => !sheets.some((sheet) => sheet.id === sheetId && planScaleOf(sheet));
+  return [...bySheet].map(([sheetId, entry]) => ({ kind: "noLength", sheetId, number: drawingNumber(sheetId), tags: entry.tags.sort((a, b) => a.localeCompare(b, undefined, { numeric: true })), closets: [...entry.closets], deviceId: entry.deviceId, ...(unscaled(sheetId) ? { noScale: true as const } : {}) }));
 }
 
 /**
@@ -262,7 +264,9 @@ export function setWarningText(warning: SetWarning): string {
       const one = warning.tags.length === 1;
       const many = warning.closets.length > 1;
       const closets = warning.closets.length === 0 ? "its closet" : many ? `${warning.closets.slice(0, -1).join(", ")} or ${warning.closets.at(-1)}` : warning.closets[0]!;
-      return `${one ? "Cable" : "Cables"} ${listed(warning.tags)} on ${warning.number} ${one ? "prints" : "print"} no length on the Cable Schedule. ${warning.number} shows no home run and no tag for ${closets}, so Plot has nothing to measure from. Draw a home run to ${many ? "each" : "it"}, or place ${many ? "their tags" : "its tag"} on ${warning.number}.`;
+      const head = `${one ? "Cable" : "Cables"} ${listed(warning.tags)} on ${warning.number} ${one ? "prints" : "print"} no length on the Cable Schedule.`;
+      if (warning.noScale) return `${head} ${warning.number} has no Drawing Scale, so Plot can't measure ${one ? "it" : "them"}. Place a floor plan on ${warning.number} and set its scale.`;
+      return `${head} ${warning.number} shows no home run and no tag for ${closets}, so Plot has nothing to measure from. Draw a home run to ${many ? "each" : "it"}, or place ${many ? "their tags" : "its tag"} on ${warning.number}.`;
     }
     case "otherCloset": {
       const one = warning.tags.length === 1;

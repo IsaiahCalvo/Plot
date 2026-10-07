@@ -219,7 +219,19 @@ export function applyLinkAction(host: LinkHost, action: LinkAction): Partial<Lin
         const { homeClosetId: _gone, ...rest } = device;
         return rest as Device;
       });
-      return { devices };
+      if (!action.closetId) return { devices };
+      // Sent to another closet, a Device stops landing on the old closet's switch or patch panel: its cable
+      // waits for Land all there. Left behind, it read "Wrong closet" and Land all never moved it (bughunt 20).
+      const network = new Map(equipment.filter((item) => (item.kind === "switch" || item.kind === "patchPanel") && item.closetId).map((item) => [item.id, item.closetId]));
+      let moved = false;
+      const cableRuns = runsOf(host).map((run) => {
+        if (run.cord || run.a.kind !== "device" || !ids.has(run.a.deviceId)) return run;
+        const there = network.get(endEquipmentId(run.b) ?? "");
+        if (!there || there === action.closetId) return run;
+        moved = true;
+        return { ...run, b: OPEN_END };
+      });
+      return moved ? { devices, cableRuns } : { devices };
     }
     case "setFloorRule": {
       if (action.closetId) need(closets, action.closetId, "closet");
