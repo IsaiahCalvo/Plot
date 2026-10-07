@@ -124,7 +124,8 @@ describe("bughunt 20: a colocation suite", { timeout: 300000 }, () => {
     await ok("device", "add", JOB, "--block", "Verkada CD53", "--sheet", "B01", "--at", "8,6", "--location", "Cold Aisle 1");
     await ok("closet", "land-all", JOB);
     await ok("device", "set", JOB, "ACP-1-02", "--closet", "MDF B");
-    await ok("closet", "land-all", JOB);
+    // Bughunt 22: ACP-1-02 sits by the MDF B tag, so it already homes and lands there; this Land all may find nothing left.
+    await runCommand(root, ["closet", "land-all", JOB]);
     await ok("riser", "backbone", "edit", JOB, "--from", "MDF B", "--cables", "N1, (2)A1");
     await ok("riser", "backbone", "add", JOB, "--from", "MDF B", "--to", "MDF A", "--cables", "N1, (2)A1");
   }, 300000);

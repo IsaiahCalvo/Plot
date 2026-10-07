@@ -75,7 +75,11 @@ export function syncDeviceRuns(host: SlotHost): readonly CableRun[] {
       const pick = left.findIndex((run) => isDataRun(run, codeOf) === want.data);
       const reuse = pick >= 0 ? left.splice(pick, 1)[0] : left.shift();
       if (reuse) {
-        next.set(reuse.id, { ...reuse, slot: want.slot, cableTypeId: want.cableTypeId });
+        // A copper run that becomes fiber (N15 to N13), or the other way, lets go of its port: a fiber on
+        // copper port 16 printed on G04 while the Patching Schedule left it blank (bughunt 21). Land all
+        // then puts the fiber on an SFP port. Its pathway stays.
+        const swapped = isDataRun(reuse, codeOf) !== want.data && reuse.b.kind === "port";
+        next.set(reuse.id, { ...reuse, slot: want.slot, cableTypeId: want.cableTypeId, ...(swapped ? { b: OPEN_END } : {}) });
       } else {
         added.push({ id: freshId(`run:${device.id}:${want.slot}`, taken), cableTypeId: want.cableTypeId, a: { kind: "device", deviceId: device.id }, b: OPEN_END, slot: want.slot });
       }

@@ -1,3 +1,4 @@
+import { mountHeightProblem } from "./systems/clock-heights.ts";
 import { parseFloor } from "./floor-label.ts";
 import type { Sheet } from "./sheet.ts";
 import { drawingNumber } from "./sheet.ts";
@@ -651,6 +652,8 @@ export function editScheduleFieldOn(input: {
   }
   if (isDeviceFieldKey(input.field)) {
     const key = input.field;
+    const problem = key === "mountHeight" ? mountHeightProblem(input.value) : null;
+    if (problem) throw new Error(problem);
     return input.document.devices.map((item) => (item.id === device.id ? withDeviceField(item, key, input.value.trim()) : item));
   }
   const kind: ScheduleKind | null = deviceMatchesSchedule(input.document.stencil, device, "camera")

@@ -44,6 +44,8 @@ export type RackInput = {
   readonly hidden?: GearItem[];
   /** Tags already used in the closet, so an added box takes the next free one. */
   readonly taken?: Set<string>;
+  /** The closet's place among the closets on its floor, from 1: MDF's rack RACK-1-01, the IDF's RACK-1-02 (bughunt 21). */
+  readonly rackNumber?: number;
 };
 
 export type RackOut = { readonly frame: GearItem; readonly items: readonly GearItem[]; readonly onWall: boolean; readonly warning?: string };
@@ -117,7 +119,7 @@ export function rackFor(input: RackInput): RackOut | null {
   for (const g of top) { at -= g.units!; placed.push({ ...g, rackU: { at: at + 1, units: g.units! } }); }
   let low = 1;
   for (const g of bottom.slice().reverse()) { placed.push({ ...g, rackU: { at: low, units: g.units! } }); low += g.units!; }
-  const plotFrame = make(frameEq, "rack", `RACK-${floorLabel(input.closet.floor)}-01`, others || choice === "existing");
+  const plotFrame = make(frameEq, "rack", `RACK-${floorLabel(input.closet.floor)}-${String(input.rackNumber ?? 1).padStart(2, "0")}`, others || choice === "existing");
   const onWall = frameEq.id !== "RACK45";
   const frame = editBox(plotFrame, edits?.get("rack"), onWall).item ?? plotFrame;
   return { frame, items: placed.sort((a, b) => b.rackU!.at - a.rackU!.at), onWall, ...(warning ? { warning } : {}) };

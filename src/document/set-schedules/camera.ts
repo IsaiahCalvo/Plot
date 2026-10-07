@@ -217,7 +217,7 @@ export const TILE_MOUNTS: ReadonlySet<string> = new Set(["TP3202", "ACC-MNT-REC-
  * Surface with no tile mount, and the Bill of Materials buys no tile mount for it.
  */
 export function surfaceInGarage(host: SetScheduleHost, device: Device, typical: Typical | null = typicalOf(host, device)): boolean {
-  return !!typical && /\bor surface\b/i.test(typical.subtitle) && inGarage(host, device);
+  return !!typical && /\bor surface\b/i.test(typical.subtitle) && (inGarage(host, device) || inOpenStructure(host, device));
 }
 
 /** "Acoustical" when the Typical's mount is a recessed mount made for a ceiling tile; else blank. */
@@ -241,6 +241,16 @@ export function inGarage(host: SetScheduleHost, device: Device): boolean {
 }
 
 /**
+ * A camera in a warehouse or on a production floor (bughunt 21, made by Claude): its location or its room
+ * says so. Those rooms have no drop ceiling; the camera hangs under the roof deck, which plans call
+ * "open to structure". A tile mount's "Acoustical" guess is wrong there, as in a garage.
+ */
+const OPEN_STRUCTURE = /\b(warehouse|production|manufacturing|factory|shop floor|plant floor|loading dock|hangar)\b/i;
+export function inOpenStructure(host: SetScheduleHost, device: Device): boolean {
+  return OPEN_STRUCTURE.test(`${deviceField(device, "location")} ${locationOf(device, host)}`);
+}
+
+/**
  * Surface, Ceiling Type and Wall Type: what he typed, else what the mount
  * says. A recessed, pendant or surface mount is on a ceiling, a wall mount on
  * a wall, a pole mount on a pole; the other surface's type is then N/A, as SE-011 prints it.
@@ -255,10 +265,11 @@ export function cameraMounting(host: SetScheduleHost, device: Device): [string, 
   return [surface, ceiling, wall];
 }
 
-/** The mount's ceiling guess, but Concrete Slab in a garage. */
+/** The mount's ceiling guess, but Concrete Slab in a garage and Open to Structure in a warehouse. */
 function garageCeiling(host: SetScheduleHost, device: Device): string {
   const word = mountCeilingWord(host, device);
-  return word && inGarage(host, device) ? "Concrete Slab" : word;
+  if (!word) return word;
+  return inGarage(host, device) ? "Concrete Slab" : inOpenStructure(host, device) ? "Open to Structure" : word;
 }
 
 export function cameraSchedule(host: SetScheduleHost): SetTable {
