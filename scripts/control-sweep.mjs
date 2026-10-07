@@ -48,12 +48,22 @@ try {
   // Copy on a schedule card writes the clipboard, as it would for him.
   await context.grantPermissions(["clipboard-read", "clipboard-write"]).catch(() => {});
   await installPdfCatch(context);
-  const page = await context.newPage();
-  page.on("dialog", (dialog) => dialog.dismiss().catch(() => {}));
+  // Sweep 4: a page the browser crashed (out of memory on a busy machine) is replaced, not the run.
+  const newPage = async () => {
+    const fresh = await context.newPage();
+    fresh.on("dialog", (dialog) => dialog.dismiss().catch(() => {}));
+    fresh.on("crash", () => console.log("  (the page crashed: the next try starts a new one)"));
+    return fresh;
+  };
+  let page = await newPage();
   // A fresh Sample School; a load the page aborts (its own navigation still going) is tried again.
   const load = async () => {
     for (let i = 0; ; i += 1) {
       try {
+        if (page.isClosed() || i > 0) {
+          await page.close().catch(() => {});
+          page = await newPage();
+        }
         await page.goto(`${server.url}/index.html?reset`);
         break;
       } catch (error) {
