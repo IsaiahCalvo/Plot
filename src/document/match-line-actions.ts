@@ -1,8 +1,8 @@
-import { distance, MIN_SEGMENT_IN, type Point } from "./geom.ts";
+import { distance, distanceToSegment, MIN_SEGMENT_IN, type Point } from "./geom.ts";
 import { isLayerLocked, LAYER_SHAPES } from "./layers.ts";
 import { MATCH_LINE_COLOR, MATCH_LINE_DASH, MATCH_LINE_WEIGHT_IN } from "./match-lines.ts";
 import { defaultStroke, requireViewportPoint, type Shape } from "./shapes.ts";
-import { viewportBoxInches, type Sheet } from "./sheet.ts";
+import { drawingNumber, viewportBoxInches, type Sheet } from "./sheet.ts";
 
 /**
  * Draw a match line and point it at a Sheet: the two edits behind the Match
@@ -24,6 +24,11 @@ export function drawMatchLineOn(sheet: Sheet, input: { a: Point; b: Point; targe
     throw new Error("A match line needs two different points");
   }
   const target = input.targetSheetId && input.targetSheetId !== sheet.id ? input.targetSheetId : null;
+  // Drawing the line back on the other Sheet, where Plot already put its partner, stacked two lines (bughunt 13).
+  const NEAR_IN = 0.25;
+  const twin = target && sheet.shapes.find((item) => item.geom.kind === "matchline" && item.geom.targetSheetId === target
+    && distanceToSegment(a, item.geom.a, item.geom.b) <= NEAR_IN && distanceToSegment(b, item.geom.a, item.geom.b) <= NEAR_IN);
+  if (twin) throw new Error(`This Sheet already has that match line to ${drawingNumber(target)}.`);
   const shape: Shape = {
     id: input.id ?? crypto.randomUUID(),
     layerId: LAYER_SHAPES,

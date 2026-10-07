@@ -56,7 +56,7 @@ export function patchingExcelKeys(host: object): PatchingPrintKey[] {
   return [...items.filter(printed), ...items.filter((item) => !printed(item))].map((item) => item.key as PatchingPrintKey);
 }
 
-/** A row's printed cell. Location on paper is the room, or the Sheet when no room is set. */
+/** A row's printed cell. Location on paper is the room, "Unplaced", or blank (bughunt 13). */
 export function patchingPrintCell(row: PatchingRowView, key: PatchingPrintKey): string {
   return row[key];
 }

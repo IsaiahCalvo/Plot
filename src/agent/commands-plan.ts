@@ -124,7 +124,8 @@ export const PLAN_COMMANDS: Command[] = [
             const target = wanted !== undefined
               ? { label: formatDrawingScale(wanted), paperInPerWorldIn: wanted }
               : largestFittingScale({ pageWidthIn: input.sourceWidth / 72, pageHeightIn: input.sourceHeight / 72, native, view });
-            if (target) input = { ...input, placeAt: { native, target: target.paperInPerWorldIn, label: target.label } };
+            // A --scale he gives wins over the old plan's scale, which a same-size page would otherwise keep (bughunt 13).
+            if (target) input = { ...input, placeAt: { native, target: target.paperInPerWorldIn, label: target.label }, ...(wanted !== undefined ? { keepScale: false } : {}) };
           }
         }
         // --at puts the plan's top left corner there (Viewport inches), so two Sheets can each show part of one big floor (the key plan then shows it whole).
