@@ -118,16 +118,24 @@ function build(host: TagHost): Map<string, number> {
 /** The last few hosts' numbers: a schedule asks for every Device's tags in one pass. */
 let recent: { parts: readonly unknown[]; numbers: Map<string, number> }[] = [];
 let plain = 0;
+let building = false;
 
 const partsOf = (host: TagHost): readonly unknown[] => [host.devices, host.typicals, host.cableRuns, host.stencil, host.sections];
 
 /** Device id to its moved number, for every Device whose tag would clash. Most jobs: empty. */
 export function movedTagNumbers(host: TagHost): Map<string, number> {
-  if (plain > 0) return new Map();
+  // Reading the doors must never ask for tags again; if it does, it reads plain numbers.
+  if (plain > 0 || building) return new Map();
   const parts = partsOf(host);
   const hit = recent.find((item) => item.parts.every((part, at) => part === parts[at]));
   if (hit) return hit.numbers;
-  const numbers = build(host);
+  building = true;
+  let numbers: Map<string, number>;
+  try {
+    numbers = build(host);
+  } finally {
+    building = false;
+  }
   recent = [{ parts, numbers }, ...recent].slice(0, 4);
   return numbers;
 }
