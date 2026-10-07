@@ -61,7 +61,8 @@ describe("the split bubble", () => {
     expect(BUBBLE_STROKE_IN * 72).toBeGreaterThanOrEqual(1.1);
     expect(BUBBLE_STROKE_IN * 72).toBeLessThanOrEqual(1.8);
     const d = bubbleDiameterIn([{ name: "D-1-01", cable: "L", typical: "A1" }], 9) * 72;
-    expect(9 / d).toBeGreaterThanOrEqual(0.23);
+    // Schneider's B02: 6.29 pt words in a 27 pt ring; Plot's default 6.19 pt tags in 27.5 (UI audit 21).
+    expect(9 / d).toBeGreaterThanOrEqual(0.22);
     expect(9 / d).toBeLessThanOrEqual(0.26);
     expect((BUBBLE_STROKE_IN * 72) / d).toBeGreaterThanOrEqual(0.02);
     const layout = bubbleLayout(d / 72, 9);
@@ -101,9 +102,9 @@ describe("the split bubble", () => {
     expect(text).toContain("(D-1-01) Tj");
     expect(text).toContain("(A1) Tj");
     expect(text).toContain("(TBD) Tj");
-    // Regular Arial Narrow (Helvetica at 82%), one size for name and codes, no bold: a new job's 13.5 pt tags (11x17 sizes).
-    expect(text).toMatch(/\/ArialNarrow 13.5 Tf\n82 Tz\n[^\n]+ Td\n\(D-1-01\) Tj/);
-    expect(text).toMatch(/\/ArialNarrow 13.5 Tf\n82 Tz\n[^\n]+ Td\n\(A1\) Tj/);
+    // Regular Arial Narrow (embedded Liberation Sans Narrow, UI audit 21), one size for name and codes, no bold: a new job's 13.5 pt tags.
+    expect(text).toMatch(/\/ArialNarrow 13.5 Tf\n100 Tz\n[^\n]+ Td\n\(D-1-01\) Tj/);
+    expect(text).toMatch(/\/ArialNarrow 13.5 Tf\n100 Tz\n[^\n]+ Td\n\(A1\) Tj/);
     expect(text).not.toMatch(/\/F2 [\d.]+ Tf\n100 Tz\n[^\n]+\n[^\n]+ Td\n\(A1\) Tj/);
   });
 });

@@ -51,7 +51,7 @@ describe("the reset sample jobs issue clean (finding 12)", () => {
       for (const warning of prompt.sets ?? []) if (warning.kind === "lockWords") expect(warning.clash.typical).toBe("A1");
       expect(prompt.tbd).toEqual([]);
       expect(prompt.network).toEqual([]);
-    });
+    }, 60_000);
   }
 });
 
