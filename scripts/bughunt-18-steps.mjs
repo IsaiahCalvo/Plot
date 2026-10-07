@@ -63,4 +63,29 @@ export default {
       await shot(`floor-${typed.replace(/\W+/g, "_")}`);
     }
   },
+
+  /** Type a floor and reload before Enter: nothing saves, the field reads the saved floor. Then undo and redo a floor change. */
+  async midEdit({ page, tab, shot, say, readJob, waitDisk, job }) {
+    await tab("B2");
+    const field = () => page.locator('input[aria-label="Building floor"]').first();
+    await field().fill("P3");
+    await page.reload();
+    await page.waitForSelector(".app.has-project", { timeout: 60000 });
+    await tab("B2");
+    say("after reload mid-edit: saved", sheetsOf(readJob(job.file)).find((s) => s.id === "B2")?.floor, "| field", await field().inputValue());
+    await field().fill("P3");
+    await field().press("Enter");
+    let doc = await waitDisk(job.file, (d) => sheetsOf(d).find((s) => s.id === "B2")?.floor === -3);
+    say("saved:", sheetsOf(doc).find((s) => s.id === "B2")?.floor, "| devices:", doc.devices.filter((d) => d.placement?.sheetId === "B2").map((d) => d.name).join(" "));
+    await shot("mid-01-p3");
+    await page.locator("body").click({ position: { x: 600, y: 450 } }).catch(() => {});
+    await page.keyboard.press("Control+z");
+    doc = await waitDisk(job.file, (d) => sheetsOf(d).find((s) => s.id === "B2")?.floor === 2);
+    say("undo:", sheetsOf(doc).find((s) => s.id === "B2")?.floor, doc.devices.filter((d) => d.placement?.sheetId === "B2").map((d) => d.name).join(" "));
+    await page.keyboard.press("Control+Shift+z");
+    doc = await waitDisk(job.file, (d) => sheetsOf(d).find((s) => s.id === "B2")?.floor === -3);
+    say("redo:", sheetsOf(doc).find((s) => s.id === "B2")?.floor);
+    await page.keyboard.press("Control+z");
+    await waitDisk(job.file, (d) => sheetsOf(d).find((s) => s.id === "B2")?.floor === 2);
+  },
 };
