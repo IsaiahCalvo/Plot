@@ -109,6 +109,9 @@ export function lineArt(id: PlanSymbolId, exterior: boolean): string | null {
       return `${box(PEN, 3, 7.5, 18, 9, LINE_OPEN)}${letters(PEN, "PIM", 12, 12, 5, 1.1)}`;
     case "wap":
       return `${ring(PEN, 12, 12, 8, body)}${waves(PEN, 12, 11, 5.4)}`;
+    case "dataOutlet":
+      // The telecom outlet's triangle, as NCS and the RCH outlet sets draw it.
+      return shape(PEN, "M12 4.5 L19.8 18.5 H4.2 Z", body);
     case "gateway":
       // An antenna on a mast, as Verkada marks its gateways.
       return line(PEN, "M12 20 V7.5 M12 12.5 L7.5 4.5 M12 12.5 L16.5 4.5", 1.6);

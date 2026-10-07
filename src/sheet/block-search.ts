@@ -46,6 +46,7 @@ export const FIGURE_WORDS: Readonly<Record<FigureId, string>> = {
   hub: "hub alarm hub base station",
   gateway: "gateway cellular lock gateway antenna",
   airSensor: "air quality vape sensor environmental",
+  dataOutlet: "data outlet drop jack telecom network cat6 faceplate",
 };
 
 export type SearchHit =

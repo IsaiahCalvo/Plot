@@ -44,6 +44,21 @@ describe("bughunt 12", { timeout: 60000 }, () => {
     expect(panel).toEqual(["D-1-01<-D-1-01", "D-1-02<-CR-1-01"]);
   });
 
+  it("places a data outlet: a DO Device on J1 with its two CAT 6 home runs, in old jobs too", async () => {
+    await ok("device", "add", JOB, "--block", "Data outlet", "--sheet", "B01", "--at", "3,3");
+    const outlet = doc().devices.find((device) => device.name === "DO-1-01")!;
+    const typical = doc().typicals.find((item) => item.id === (outlet.typical as { typicalId: string }).typicalId)!;
+    expect(`${typical.family}${typical.number}`).toBe("J1");
+    expect(outlet.cable).toMatchObject({ kind: "list", items: [{ cableTypeId: "cable-a1", count: 2 }] });
+    // A job saved before the Block existed gets it, with J1 as its default.
+    const old = JSON.parse(readFileSync(path.join(root, JOB, "Oak Ridge.plt"), "utf8"));
+    old.stencil.blocks = old.stencil.blocks.filter((block: { id: string }) => block.id !== "block-do");
+    old.stencil.series = old.stencil.series.filter((item: { id: string }) => item.id !== "series-do");
+    old.stencil.categories = old.stencil.categories.filter((item: { id: string }) => item.id !== "data");
+    const block = parsePlot(JSON.stringify(old)).stencil.blocks.find((item) => item.id === "block-do")!;
+    expect(block).toMatchObject({ name: "Data outlet", figure: "dataOutlet", defaultTypicalId: "lib-net-j1" });
+  });
+
   it("never reopens a job called undefined after a reload cut a save short", () => {
     expect(sessionPathOk("Hunt Twelve/Oak Ridge MS.plt")).toBe(true);
     expect(sessionPathOk("undefined")).toBe(false);

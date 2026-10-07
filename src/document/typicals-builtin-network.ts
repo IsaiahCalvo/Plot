@@ -41,7 +41,10 @@ function networkTypical(spec: TypicalSpec): Typical {
   const keys = keyNumbers(spec);
   const id = `lib-net-${spec.code.toLowerCase()}`;
   // Default cables: the codes of the home runs (A1 or A4; the rack's fiber backbone too).
-  const codes = [...new Set(spec.cables.filter((c) => c.home && /^(A\d|N\d)$/.test(c.code)).map((c) => c.code))];
+  const homes = spec.cables.filter((c) => c.home && /^(A\d|N\d)$/.test(c.code)).map((c) => c.code);
+  const codes = [...new Set(homes)];
+  // A two-jack outlet (J1) home-runs two cables: "2xA1", not one (bughunt 12).
+  const count = (code: string) => homes.filter((item) => item === code).length;
   return {
     id,
     kind: "network",
@@ -53,7 +56,7 @@ function networkTypical(spec: TypicalSpec): Typical {
     parts: spec.parts.filter((p) => keys.has(p.id)).map((p) => keyedPart(keys.get(p.id)!, p)),
     operation: emptyOperation(),
     notes: spec.notes?.paragraphs ?? [],
-    defaultCable: codes.length ? { kind: "list", items: codes.map((code) => ({ cableTypeId: cableTypeIdFor(code), count: 1 })) } : { kind: "none" },
+    defaultCable: codes.length ? { kind: "list", items: codes.map((code) => ({ cableTypeId: cableTypeIdFor(code), count: count(code) })) } : { kind: "none" },
     cableLabelRule: (spec.cables.find((c) => c.label)?.label ?? "").replace(/^DO[A-Z]-/, "DO-"),
     pinned: false,
     library: { id, version: 1 },
