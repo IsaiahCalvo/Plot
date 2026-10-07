@@ -140,6 +140,8 @@ describe("the Sample School", { timeout: 120000 }, () => {
     // The H Sheets name the intercom's door D-1-07 (A9: the intercom is its own door's controller).
     expect(jobDoors(school as never).map((door) => `${door.name}<-${door.lead.name}`)).toContain("D-1-07<-IC-1-01");
     expect(shared(school)).toEqual([]);
+    // The sample's revision 0 kept its tags, so a fresh sample's Issue lists none as changed.
+    expect(tagsChangedSinceIssue(school).changes).toEqual([]);
     expect(modelFindings(school).map((item) => item.text).filter((text) => /share tag/.test(text))).toEqual([]);
   });
 });

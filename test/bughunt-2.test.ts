@@ -89,8 +89,10 @@ describe("a Verkada intercom door beside a Mercury panel", () => {
   it("tags each intercom cable by its own label, so data and lock power differ", () => {
     const ic = doc.devices.find((d) => d.name === "IC-1-01")!;
     const tags = (doc.cableRuns ?? []).filter((run) => run.a.kind === "device" && run.a.deviceId === ic.id).map((run) => cableTag(doc, run));
-    expect(tags).toContain("IC-01-01");
-    expect(tags).toContain("IC-D-01-01");
+    // CR-1-01's A1 door prints REX-D-01-01, DC-D-01-01 and LU-D-01-01 too, so the intercom takes
+    // its door's number, 02 (unique cable tags, test/cable-tag-unique.test.ts).
+    expect(tags).toContain("IC-01-02");
+    expect(tags).toContain("IC-D-01-02");
     expect(new Set(tags).size).toBe(tags.length);
   });
 });
