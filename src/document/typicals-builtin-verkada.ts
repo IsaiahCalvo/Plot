@@ -119,7 +119,7 @@ export const BUILTIN_A10 = verkadaDoor(
     part(5, "Electric Strike, fail-secure", "", "", true),
     part(6, "Junction Box", "", "", true),
   ],
-  DOOR_VERKADA_MANTRAP, cables("L", "L3"),
+  DOOR_VERKADA_MANTRAP, cables("L", "L3", "E2"),
 );
 
 /** Schlage AD-400 wireless lock on a PIM400-485 wired to a Verkada AC12 or AC42 (wireless-lock-vape.md). Only the PIM is wired. */

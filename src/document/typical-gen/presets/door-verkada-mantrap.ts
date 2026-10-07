@@ -2,6 +2,7 @@ import type { CableSpec, PartSpec, TypicalSpec } from "../types.ts";
 import { DOOR_A1, junctionBox, SUPPLY_PAIR } from "./door-a1.ts";
 import { DOOR_CTX } from "./door-separate.ts";
 import { ELECTRIC_STRIKE } from "./hardware-locks.ts";
+import { IC_E2 } from "./door-verkada-intercom.ts";
 import { controllerTerminations, SHIELD_NOTE, VERKADA_DOOR_CONTACT, VERKADA_READER, verkadaDs160, VK_L1, VK_L3, vkRex } from "./door-verkada-parts.ts";
 
 /**
@@ -62,14 +63,19 @@ export const MT_L4: CableSpec = {
   ],
 };
 
-const MT_L2 = vkRex([
+/**
+ * L2: the motion sensor's relay to REX1. Red and Black are spare: the sensor takes its 12 V from the lock
+ * power supply's AUX output on E2, as A9 does, so four man-trap doors never overload the AC42's 250 mA
+ * AUX (bughunt 20, Left 1; ruling 2026-10-07, made by Claude, Isaiah may overrule).
+ */
+const MT_L2: CableSpec = (({ homeRatings: _, ...rest }) => rest)(vkRex([
   { color: "White", to: [{ part: "REX", terminal: "Relay 1 NO" }] },
   { color: "Green", to: [{ part: "REX", terminal: "Relay 1 C" }] },
-  { color: "Red", to: [{ part: "REX", terminal: "Power +" }] },
-  { color: "Black", to: [{ part: "REX", terminal: "Power -" }] },
-]);
+  { color: "Red", to: [], spare: true },
+  { color: "Black", to: [], spare: true },
+]));
 
-const A10_CABLES: CableSpec[] = [VK_L1, VK_L3, MT_IL, MT_L2, MT_L4];
+const A10_CABLES: CableSpec[] = [VK_L1, VK_L3, MT_IL, MT_L2, IC_E2, MT_L4];
 
 export const DOOR_VERKADA_MANTRAP: TypicalSpec = {
   code: "A10",
@@ -102,7 +108,7 @@ export const DOOR_VERKADA_MANTRAP: TypicalSpec = {
       "Set each door's voltage switch on the AC42 to None. Land a jumper from the door relay's NO to the lock power supply's trigger input (IN).",
       "Land the paired door's IL cable between this door's relay COM and the trigger input's GND, so the paired door's interlock contact sits in series with this door's lock.",
       "L4: Red NO, Black COM on the lock power supply's output (fail secure).",
-      "Motion Sensor Power: Land L2 Red on 12V+ and Black on 12V− in the AC42's AUX block (AC42 guide p.18). With no power, the sensor reads as motion all the time, so REX1 stays on and the REX stops working.",
+      "E2: Red and Black bring 12 VDC from the lock power supply's AUX output to the motion sensor, so the AC42's 12 V AUX keeps its 250 mA for other doors. With no power, the sensor reads as motion all the time, so REX1 stays on and the REX stops working.",
       SHIELD_NOTE,
     ],
   },

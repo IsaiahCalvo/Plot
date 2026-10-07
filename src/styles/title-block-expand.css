@@ -62,14 +62,14 @@
   pointer-events: none;
 }
 
-/* The card scrolls sideways inside itself when the title block is wider than
-   the canvas, so the page never does. */
+/* The copy always fits across (title-block-expand-view.ts fitFlow): the card
+   never scrolls sideways. A tall stack scrolls up and down inside it. */
 .tb-expand-card {
   max-width: 100%;
   max-height: 100%;
   min-width: 0;
   padding: var(--sp-3);
-  overflow: auto;
+  overflow: hidden auto;
   overscroll-behavior: contain;
   border-radius: var(--r-panel);
   background: var(--paper);
@@ -120,3 +120,65 @@
 body:has(> .tb-expand) [data-scroll-rails] {
   visibility: hidden;
 }
+
+/* Too long for the canvas as one strip, the copy sets the same cells in two
+   rows (the drawing's and the project's boxes over the revisions and the
+   company's), or one box under the next (fitFlow). Each box wears its own
+   border, the Sheet's line drawing steps out, and the company's small words
+   grow to the fields' size, so every field reads at 12 px or more. */
+.tb-float-strip[data-flow="two"] > .tb-inner,
+.tb-float-strip[data-flow="stack"] > .tb-inner {
+  display: grid;
+  width: max-content;
+  height: auto;
+  gap: 0.14in;
+  grid-template-areas: "meta project" "rev brand";
+  grid-template-columns: 5.7in 4.35in;
+}
+
+.tb-float-strip[data-flow="stack"] > .tb-inner {
+  grid-template-areas: "meta" "project" "rev" "brand";
+  grid-template-columns: min(5.7in, var(--tb-fit-w, 5.7in));
+}
+
+.tb-float-strip[data-flow="two"] .tb-main,
+.tb-float-strip[data-flow="stack"] .tb-main {
+  display: contents;
+}
+
+.tb-float-strip[data-flow="two"] .tb-lines,
+.tb-float-strip[data-flow="stack"] .tb-lines,
+.tb-float-strip[data-flow="two"] .tb-blank,
+.tb-float-strip[data-flow="stack"] .tb-blank {
+  display: none;
+}
+
+.tb-float-strip[data-flow="two"] > .tb-inner .tb-main *,
+.tb-float-strip[data-flow="stack"] > .tb-inner .tb-main * {
+  border-color: var(--paper-ink);
+}
+
+.tb-float-strip[data-flow="two"] :is(.tb-meta, .tb-project, .tb-rev, .tb-brand),
+.tb-float-strip[data-flow="stack"] :is(.tb-meta, .tb-project, .tb-rev, .tb-brand) {
+  min-width: 0;
+  height: 2.32in;
+  border: 1.15px solid var(--paper-ink);
+  border-radius: 0.12in;
+  overflow: hidden;
+  background: var(--paper);
+}
+
+.tb-float-strip[data-flow] .tb-meta { grid-area: meta; }
+.tb-float-strip[data-flow] .tb-project { grid-area: project; }
+.tb-float-strip[data-flow] .tb-rev { grid-area: rev; height: auto; min-height: 2.32in; }
+.tb-float-strip[data-flow] .tb-brand { grid-area: brand; outline: 0; }
+
+.tb-float-strip[data-flow="two"] .tb-brand .contact,
+.tb-float-strip[data-flow="two"] .tb-brand .legal,
+.tb-float-strip[data-flow="stack"] .tb-brand .contact,
+.tb-float-strip[data-flow="stack"] .tb-brand .legal {
+  width: auto;
+  font-size: 12.9pt;
+}
+
+.tb-float-strip[data-flow="stack"] .tb-brand { height: auto; min-height: 2.32in; }
