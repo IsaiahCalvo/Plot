@@ -1,5 +1,5 @@
 /* Color swatches (src/shell/swatch-picker.ts), after HeroUI's ColorSwatchPicker:
-   round swatches in a grid, the picked one ringed with a gap and checked, a
+   rounded-square swatches in a grid (its square variant, Isaiah 2026-10-07), the picked one ringed with a gap and checked, a
    small grow on hover and press. Only the swatch's own color is raw. */
 
 .sw-group {
@@ -20,7 +20,7 @@
   margin: 0;
   padding: 0;
   border: 0;
-  border-radius: 50%;
+  border-radius: var(--r-small);
   background: var(--swatch);
   /* A hairline inside the edge, so white and near-white show on the panel. */
   box-shadow: inset 0 0 0 1px var(--hairline-strong);
