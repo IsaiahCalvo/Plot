@@ -475,6 +475,7 @@
   white-space: pre;
 }
 
+.shape-text[data-weight="regular"],
 .shape-text[data-face="regular"],
 .shape-text[data-face="narrow"] {
   font-weight: 400;

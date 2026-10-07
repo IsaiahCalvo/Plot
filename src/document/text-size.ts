@@ -25,7 +25,7 @@ export const TEXT_SIZES_PT11: readonly number[] = [4.5, 5.04, 6.29, 8, 9.96, 12,
 export const TEXT_SIZE_MIN_PT = 3;
 export const TEXT_SIZE_MAX_PT = 72;
 
-type SizedText = Pick<TextGeom, "kind" | "sizePt" | "align" | "face"> | Pick<CalloutGeom, "kind" | "sizePt">;
+type SizedText = Pick<TextGeom, "kind" | "sizePt" | "align" | "face" | "weight"> | Pick<CalloutGeom, "kind" | "sizePt" | "weight">;
 
 /** The words' size in canvas points. */
 export function textSizeOf(geom: SizedText): number {
@@ -37,6 +37,15 @@ export function textCentered(geom: SizedText): boolean {
   if (geom.kind !== "text" || geom.face) return false;
   if (geom.align) return geom.align === "center";
   return geom.sizePt !== undefined;
+}
+
+/**
+ * Whether the words are set regular, as Schneider's plan notes are (UI audit
+ * 22). The Text and Callout tools draw regular boxes; a closet's tag and every
+ * box saved before stay bold.
+ */
+export function textRegular(geom: SizedText): boolean {
+  return geom.weight === "regular";
 }
 
 /** A size in canvas points the model takes, or null. */
@@ -67,7 +76,7 @@ export function sizedTextGeom<G extends TextGeom | CalloutGeom>(geom: G, sizePt:
   const next = { ...geom, ...keepSide, sizePt };
   // The box grows and shrinks with its words, and never cuts them.
   const scaled = (geom.heightIn * sizePt) / textSizeOf(geom);
-  return { ...next, heightIn: Math.max(shapeTextHeightIn(geom.text, geom.widthIn, sizePt), Math.round(scaled * 10000) / 10000) };
+  return { ...next, heightIn: Math.max(shapeTextHeightIn(geom.text, geom.widthIn, sizePt, textRegular(geom)), Math.round(scaled * 10000) / 10000) };
 }
 
 /** Sets the size on each picked Text box and Callout; other Shapes are left alone. */

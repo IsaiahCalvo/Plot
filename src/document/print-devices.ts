@@ -23,7 +23,7 @@ import { matchLineText } from "./match-lines.ts";
 import { pathwayScene } from "./pathway-scene.ts";
 import { drawnAt, fanShifts } from "./device-fan.ts";
 import { LEADER_FROM_IN, placeBubbles } from "./bubble-place.ts";
-import { BUBBLE_STROKE_IN, BUBBLE_WORD_STROKE_PT, bubbleDiameterIn, bubbleLayout, bubblesOn, bubbleWordsIn, bubbleWordsOf, type BubbleHost } from "./tag-bubble.ts";
+import { BUBBLE_STROKE_IN, BUBBLE_WORD_STROKE_PT, bubbleDiameterIn, bubbleOwnDiameterIn, bubbleLayout, bubblesOn, bubbleWordsIn, bubbleWordsOf, type BubbleHost } from "./tag-bubble.ts";
 
 /**
  * Printed sizes that the screen holds in screen pixels are read at 100%, the
@@ -147,14 +147,17 @@ export function printedTags(
   planText?: readonly PlanTextBox[],
   /** The job the glyphs print from: a leader then ends on the symbol's outline. */
   symbols?: SymbolHost,
+  /** A long tag's own larger bubble, by Device id (ownBubblesIn). */
+  ownIn?: ReadonlyMap<string, number>,
 ): PrintedTag[] {
   const sizePt = tagSizePt(projectPt);
   const items = devices.map((device) => {
     const p = device.placement;
     const cx = originX + p.xIn;
     const cy = originY + p.yIn;
-    const w = bubbleIn ?? tagWidthIn(device.name, sizePt);
-    const h = bubbleIn ?? (sizePt / 72) * TAG_LINE_RATIO;
+    const own = bubbleIn ? (ownIn?.get(device.id) ?? bubbleIn) : undefined;
+    const w = own ?? tagWidthIn(device.name, sizePt);
+    const h = own ?? (sizePt / 72) * TAG_LINE_RATIO;
     const glyph = { left: cx - p.widthIn / 2, top: cy - p.heightIn / 2, right: cx + p.widthIn / 2, bottom: cy + p.heightIn / 2 };
     return { device, cx, cy, sizePt, w, h, glyph };
   });
@@ -236,9 +239,9 @@ function printedBubbles(
   planText: readonly PlanTextBox[] = [],
   symbols?: SymbolHost,
 ): PrintedTag[] {
-  const r = diameterIn / 2;
+  // item.w is the bubble's own diameter: the Sheet's, or a long tag's larger one.
   const places = placeBubbles(
-    items.map((item) => ({ cx: item.cx, cy: item.cy, w: item.device.placement.widthIn, h: item.device.placement.heightIn, ...(item.device.tagAt ? { pinned: item.device.tagAt } : {}), ...aimOf(aims, item.device.id), ...edgeOf(symbols, item.device) })),
+    items.map((item) => ({ cx: item.cx, cy: item.cy, w: item.device.placement.widthIn, h: item.device.placement.heightIn, ...(item.device.tagAt ? { pinned: item.device.tagAt } : {}), ...aimOf(aims, item.device.id), ...edgeOf(symbols, item.device), ...(item.w > diameterIn ? { r: item.w / 2 } : {}) })),
     diameterIn,
     obstacles.map((seg) => ({ a: { x: originX + seg.a.xIn, y: originY + seg.a.yIn }, b: { x: originX + seg.b.xIn, y: originY + seg.b.yIn } })),
     bounds,
@@ -247,6 +250,7 @@ function printedBubbles(
   return items.map((item, index) => {
     const place = places[index]!;
     const sizeIn = item.sizePt / 72;
+    const r = item.w / 2;
     return {
       device: item.device,
       xIn: item.cx + place.dx - r,
@@ -353,6 +357,21 @@ function annotationWords(sheet: Sheet, devices: readonly Device[]): PlanTextBox[
   return out;
 }
 
+/**
+ * The bubbles larger than the Sheet's: a long tag's own ring, by Device id
+ * (tag-bubble.ts `bubbleOwnDiameterIn`, UI audit 22).
+ */
+export function ownBubblesIn(document: TagDocument, devices: readonly Device[], bubbleIn: number | undefined): ReadonlyMap<string, number> {
+  const out = new Map<string, number>();
+  if (!bubbleIn) return out;
+  const pt = tagSizePt(document.tagSizePt);
+  for (const device of devices) {
+    const own = bubbleOwnDiameterIn(bubbleWordsOf(document, device), bubbleIn, pt);
+    if (own > bubbleIn) out.set(device.id, own);
+  }
+  return out;
+}
+
 /** The shared diameter of this Sheet's bubbles, or undefined for plain name tags. */
 export function sheetBubbleIn(document: TagDocument, devices: readonly Device[]): number | undefined {
   if (!bubblesOn(document)) return undefined;
@@ -375,8 +394,8 @@ export function paperTagsFor(document: TagDocument, sheet: Sheet, planText?: rea
   const devices = shownDevices(document, sheet);
   const bubbleIn = sheetBubbleIn(document, devices);
   const tags = new Map<string, PaperTag>();
-  for (const tag of printedTags(devices, 0, 0, tagObstacles(sheet), pt, tagBounds(sheet, 0, 0), bubbleIn, coneAims(document, sheet), wordsToKeepClear(sheet, planText, document.devices), symbolHostOf(document))) {
-    tags.set(tag.device.id, { box: tag.box, sizePt: tag.sizePt, ...(bubbleIn ? { bubbleIn } : {}), ...(tag.leader ? { leader: tag.leader } : {}) });
+  for (const tag of printedTags(devices, 0, 0, tagObstacles(sheet), pt, tagBounds(sheet, 0, 0), bubbleIn, coneAims(document, sheet), wordsToKeepClear(sheet, planText, document.devices), symbolHostOf(document), ownBubblesIn(document, devices, bubbleIn))) {
+    tags.set(tag.device.id, { box: tag.box, sizePt: tag.sizePt, ...(bubbleIn ? { bubbleIn: tag.box.right - tag.box.left } : {}), ...(tag.leader ? { leader: tag.leader } : {}) });
   }
   tagCache.set(sheet, { devices: document.devices, pt, key, tags });
   return tags;
@@ -408,10 +427,10 @@ export function drawDevices(page: PdfPageBuilder, document: TagDocument & { sten
   }
   for (const device of devices) if (device.status) drawStatusMark(page, device, view);
   const bubbleIn = sheetBubbleIn(document, devices);
-  const tags = printedTags(devices, view.x, view.y, tagObstacles(sheet), document.tagSizePt, tagBounds(sheet, view.x, view.y), bubbleIn, coneAims(document, sheet), wordsToKeepClear(sheet, planText, document.devices), symbolHostOf(document));
+  const tags = printedTags(devices, view.x, view.y, tagObstacles(sheet), document.tagSizePt, tagBounds(sheet, view.x, view.y), bubbleIn, coneAims(document, sheet), wordsToKeepClear(sheet, planText, document.devices), symbolHostOf(document), ownBubblesIn(document, devices, bubbleIn));
   drawLeaders(page, tags, view.x, view.y, bubbleIn ? BUBBLE_STROKE_IN : LEADER_STROKE_IN);
   if (bubbleIn) {
-    for (const tag of tags) drawBubble(page, document, tag, bubbleIn, view.y);
+    for (const tag of tags) drawBubble(page, document, tag, tag.box.right - tag.box.left, view.y);
     return;
   }
   for (const tag of tags) {

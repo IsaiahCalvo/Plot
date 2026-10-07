@@ -1,5 +1,6 @@
 import { netRack } from "../typical-gen/net-rack.ts";
-import type { Prim } from "../typical-gen/geometry.ts";
+import { pt, TEXT, type Prim } from "../typical-gen/geometry.ts";
+import { TYPE, WALL } from "../paper-tokens.ts";
 import type { PartKind, PartSpec, TypicalSpec } from "../typical-gen/types.ts";
 import type { GearKind } from "./catalog.ts";
 import type { ClosetGear, GearItem } from "./gear.ts";
@@ -27,6 +28,9 @@ function partOf(g: GearItem): PartSpec {
   };
 }
 
+/** Unit numbers in drawing points: body words print at TYPE.partLabel on a wall Sheet at full size (layout.ts WALL_MAX_SCALE). */
+const RACK_UNIT_PT = (TEXT.body * WALL.rackUnit) / TYPE.partLabel;
+
 export function rackPrims(gear: ClosetGear, keyOf: (g: GearItem) => number | undefined): { prims: Prim[]; w: number; h: number } | null {
   const rack = gear.rack;
   if (!rack) return null;
@@ -41,6 +45,8 @@ export function rackPrims(gear: ClosetGear, keyOf: (g: GearItem) => number | und
   const spec = { code: "", title: "", parts, cables: [], context: { kind: "net", ceilingIn: 108, plenumIn: 24, views: [] } } as unknown as TypicalSpec;
   const out = netRack(spec, { mount: rack.onWall ? "rack4" : "rack2", caption, units }, parts, keys, 0, 0);
   // A wall rack hangs on the plywood: its height stays, the floor line does not.
-  const prims = rack.onWall ? out.prims.filter((p) => p.tag !== "floor" && !(p.t === "text" && p.s === "Finished Floor")) : out.prims;
+  const kept = rack.onWall ? out.prims.filter((p) => p.tag !== "floor" && !(p.t === "text" && p.s === "Finished Floor")) : out.prims;
+  // Unit numbers at Schneider's G04 size, 5.04 pt where the body words print 6 (UI audit 22); a typical's rack keeps its own.
+  const prims = kept.map((p): Prim => (p.t === "text" && p.tag === "ru" ? { ...p, size: RACK_UNIT_PT, y: p.y + pt((RACK_UNIT_PT - p.size) * 0.35) } : p));
   return { prims, w: out.w, h: out.h };
 }
