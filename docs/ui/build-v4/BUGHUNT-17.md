@@ -34,7 +34,7 @@ Tests: `test/bughunt-17.test.ts`, "left from bughunt 16" (4).
 ### L5. No length for door cables from the warehouse to the MDF (Low)
 - Now: a backbone takes a length in feet, on the closet pane's backbone row ("Feet", under To and the cables) or `plot riser backbone edit --from "IDF 1" --length 180`. The Cable Schedule adds it: CR-D-01-02 "Estimate: no route drawn, backbone to MDF", 290 ft. Without one, the blank-length Issue warning stays. A bad length is refused in plain words ("Type the length in feet, like 120."); blank clears it; sending the backbone to another closet clears it (`closets.ts Backbone.lengthFt`, `closet-backbone.ts`, `closet-parse.ts`, `route-estimate.ts backboneFeet`, `commands-riser.ts`, `closets-pane.ts`, `closets-bind.ts`).
 - Desk: typed "abc" (refused, nothing saved), "180 ft" (saved 180), Ctrl+Z (cleared), Ctrl+Shift+Z (back), reload (the field reads 180), blank (cleared).
-- Fixed in: d50d2de, and the field's own row in the commit after.
+- Fixed in: d50d2de; the field got its own line in f670cae.
 
 ### L6. H02 had no row for the intercom's lock output (Low)
 - Now: "Intercom IC-1-01 | 160 | Relay 1 | A9 (L01) | E1, E2, L4 | LPS1-1-01-PDB1 Output 1", on paper and in the Schedules pane's Termination grid (Position and Port locked) (`draw-tables.ts intercomRows`, `tables/termination.ts`).
@@ -68,12 +68,12 @@ Tests: `test/bughunt-17.test.ts`, "a two-floor office with a garage and paging" 
 - Steps: delete the AMP; type "First Floor, Second Floor" in PA-1-01's Zone field. Issue.
 - Got: "Feed Zone First Floor from an amplifier: type its zone number in an AMP's Zone field", though V17's detail (V02) draws its NQ-A4060-G2 with "To Zone 1" and "To Zone 2". He would have to add an AMP, and the Bill of Materials would buy a second amplifier.
 - Now: a head end whose Typical carries an amplifier and whose Zone field lists zones feeds them channel by channel: speakers read "PA-1-01, Ch 2", the tags follow, K03 lists PA-1-01, no warning. A speaker whose Typical draws its amplifier as a far part is never an amplifier (`paging-zones.ts isAmplifier`).
-- Fixed in: COMMIT_C.
+- Fixed in: f670cae.
 
 ### 5. The backbone row was too narrow for the new length field (Low)
 - Got (this hunt's own L5 field): "To M.." with the closet name cut off.
 - Now: the length has its own line under To and the cables, "Feet", with the hint "From the plans" (`closets-pane.ts`).
-- Fixed in: COMMIT_C.
+- Fixed in: f670cae.
 
 ## Left, with a recommendation
 
@@ -101,3 +101,9 @@ Tests: `test/bughunt-17.test.ts`, "a two-floor office with a garage and paging" 
 - **Pages:** A01, A02, A03, B01 to B03, C01, D01, G01 (two AC43s in order), G02, G03, G04, G05, H01, H02, I01, K01, K02, K03, L01 (A1, A2, A3), N01, O01 and V01 to V03 read right apart from the items above.
 
 ## Tests
+
+- `npx tsc --noEmit`: clean.
+- `npx vitest run --maxWorkers=1`: 353 files passed, 3 skipped; 3,784 tests passed, 3 skipped. The one failure, UI audit 15's plain camera check, came with UI audit 19's site cameras and was fixed on the branch by UI audit 19 (0192d09); it passes after the merge. `test/bughunt-17.test.ts`: 9. `test/ui-audit-11.test.ts` now expects the Sample School's intercom row after the panel's doors on the Termination grid.
+- `npm run test:walk` (throwaway jobs root): 97 steps, 0 failures.
+- `npm run site:build`: built (36 files, 13.60 MB).
+- `npm run test:rebuild`: 23 of 23 pages match.
