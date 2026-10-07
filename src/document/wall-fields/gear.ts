@@ -174,7 +174,7 @@ export function closetGear(host: WallFieldHost, closet: Closet, closetCount: num
   if (nvr) own.push({ tag: "NVR-1" });
   // Switch equipment in this closet that is no Switch Device (Land all's "SW-MDF") names the rack's switch, so G02 and the Patching Schedule agree.
   const switchNames = (host.equipment ?? []).filter((e) => e.kind === "switch" && e.closetId === closet.key && !e.deviceId && !e.typed && e.name.trim()).map((e) => e.name.trim());
-  const net = rackFor({ closet, cat6, cat6a, own, switches, switchNames, nvr, fiber: fiber || closetCount > 1, byOthers: closet.setting.network === "others", choice: closet.setting.rack ?? "auto", switchMaker: closet.setting.switchMaker ?? "aruba", edits, hidden, taken: new Set(wall.map((g) => g.tag)) });
+  const net = rackFor({ closet, cat6, cat6a, own, switches, switchNames, nvr, fiber: fiber || closetCount > 1, byOthers: closet.setting.network === "others", choice: closet.setting.rack ?? "auto", switchMaker: closet.setting.switchMaker ?? "aruba", edits, hidden, taken: new Set(wall.map((g) => g.tag)), rackNumber: Math.max(1, all.filter((c) => c.floor === closet.floor).findIndex((c) => c.key === closet.key) + 1) });
   if (net?.warning) warnings.push(net.warning);
   if (net?.onWall) wall.unshift(net.frame);
   if (closet.implicit) warnings.unshift("No ACP or switch is on the plan, so Plot made one closet for the whole job. Put one in the closet's room to name it.");

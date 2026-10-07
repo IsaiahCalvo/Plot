@@ -43,8 +43,8 @@ function forward(id: string, label: string, icon: IconName, selector: string, ex
   };
 }
 
-function panel(pane: LeftPane, label: string, icon: IconName, key?: string): Command {
-  return { id: `panel:${pane}`, label: `${label} panel`, icon, key, words: "show open panel", run: () => openLeftPanel(pane) };
+function panel(pane: LeftPane, label: string, icon: IconName, key?: string, more = ""): Command {
+  return { id: `panel:${pane}`, label: `${label} panel`, icon, key, words: `show open panel ${more}`.trim(), run: () => openLeftPanel(pane) };
 }
 
 function toolCommands(): Command[] {
@@ -112,8 +112,9 @@ export function allCommands(): Command[] {
     panel("layers", "Layers", "layers", keyText("pane-2")),
     panel("stencil", "Stencil", "block", keyText("pane-3")),
     panel("schedules", "Schedules", "table", keyText("pane-4")),
-    panel("typicals", "Typicals", "typical", keyText("pane-5")),
-    panel("closets", "Closets and riser", "network", keyText("pane-6")),
+    panel("typicals", "Typicals", "typical", keyText("pane-5"), "edc library detail cable types mounting heights"),
+    // What he does there, so Search finds it by the job (bughunt 21): "backbone", "land all", "rack".
+    panel("closets", "Closets and riser", "network", keyText("pane-6"), "backbone fiber rack land all send to closet mdf idf building campus"),
     panel("links", "Links", "route", keyText("pane-7")),
     panel("notes", "Notes", "notes", keyText("pane-8")),
     panel("markups", "Markups", "list", keyText("pane-9")),

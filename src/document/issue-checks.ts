@@ -12,7 +12,7 @@ import { drawingScaleForSheet } from "./scale.ts";
 import { planScaleOf, polylineToBox } from "./pathways.ts";
 import { setSheets, drawingNumber, viewportBoxInches, type PlotLike, type Sheet } from "./sheet.ts";
 import { systemChecks, systemFindingText, type SystemFinding, type SystemHost } from "./systems/index.ts";
-import { runOverText, runsOverOn, type RunOver } from "./max-run.ts";
+import { estimateOverText, estimatesOver, runOverText, runsOverOn, type EstimateOver, type RunOver } from "./max-run.ts";
 import type { SetScheduleHost } from "./set-schedules/table.ts";
 import { SPEC_FACT_WORDS, specGaps, type SpecFact } from "./spec-facts.ts";
 import { coverageGapsOn, coverageGapText, type CoverageGap } from "./range-checks.ts";
@@ -45,6 +45,8 @@ export type SetWarning =
   | { readonly kind: "system"; readonly finding: SystemFinding }
   /** A routed cable longer than its cable allows (CAT 6 past 295 ft). Only on a scaled plan. */
   | { readonly kind: "runTooLong"; readonly sheetId: string; readonly number: string; readonly over: RunOver }
+  /** A cable with no drawn route whose estimate is past its cable's limit (bughunt 21). */
+  | { readonly kind: "estimateTooLong"; readonly sheetId: string; readonly deviceId: string; readonly over: EstimateOver }
   /** A fact Verkada's spec wants on each device's row that Plot has no source for (spec-facts.ts). */
   | { readonly kind: "specFact"; readonly fact: SpecFact; readonly tags: readonly string[] }
   /** Contacts and REXes on no reader door, with no cable of their own: nothing reaches them (door-parts.ts). */
@@ -123,6 +125,10 @@ export function setWarnings(host: Host): SetWarning[] {
       for (const over of runsOverOn(host as unknown as SetScheduleHost, sheet)) {
         out.push({ kind: "runTooLong", sheetId: sheet.id, number: drawingNumber(sheet.id), over });
       }
+    }
+    const inSetIds = new Set(sheets.map((sheet) => sheet.id));
+    for (const over of estimatesOver(host as unknown as SetScheduleHost)) {
+      if (inSetIds.has(over.sheetId)) out.push({ kind: "estimateTooLong", sheetId: over.sheetId, deviceId: over.deviceId, over });
     }
   }
   if (host.stencil) {
@@ -233,6 +239,8 @@ export function setWarningText(warning: SetWarning): string {
       return systemFindingText(warning.finding);
     case "runTooLong":
       return `${runOverText(warning.over, true)} Move the closet end or pick a cable that goes farther.`;
+    case "estimateTooLong":
+      return estimateOverText(warning.over);
     case "specFact": {
       const what = SPEC_FACT_WORDS[warning.fact];
       return `No ${what}: ${listed(warning.tags)}.`;
