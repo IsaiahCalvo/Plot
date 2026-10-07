@@ -5,7 +5,7 @@ import path from "node:path";
 import { execFileSync } from "node:child_process";
 import { issuePdf, readPdf } from "./control-sweep-pdf.mjs";
 import { frameDiff } from "./turned-view-print.mjs";
-import { deviceNamed, enterView, off, planToClient, shapesOf, turnView } from "./turned-view-kit.mjs";
+import { deviceNamed, enterView, liveTurn, off, planToClient, shapesOf, turnView } from "./turned-view-kit.mjs";
 
 export async function rest({ page, shot, wait, say, drag, dragDevice, leave, outDir, pdfBefore, frameIn, paperW }) {
   // 4. Marquee left to right around SW-1-01: it picks what looks inside the box.
@@ -83,7 +83,8 @@ export async function rest({ page, shot, wait, say, drag, dragDevice, leave, out
   if (at > 0) execFileSync("pdftoppm", ["-r", "110", "-png", "-f", String(at), "-l", String(at), "-singlefile", path.join(outDir, "issued.pdf"), path.join(outDir, "issued-view-page")]);
   // 9. A view turned 90°: the drag still follows the cursor.
   await turnView(page, 90);
-  say("90°, inside:", JSON.stringify(await enterView(page)));
+  const in90 = await enterView(page);
+  say("90°, inside:", JSON.stringify(in90), "turned:", liveTurn(in90.transform) === 90);
   // The Device nearest the view's middle: the earlier moves may have put SW-1-01 out of it.
   const middle = await page.evaluate(() => {
     const r = document.querySelector("[data-viewport]").getBoundingClientRect();

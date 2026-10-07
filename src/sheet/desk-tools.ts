@@ -225,7 +225,7 @@ export function bindUnderlay(input: {
   bindCalibrateStart({ root: input.root, sheet: input.sheet, onFocus: input.onFocus });
 
   const drawOverlay = input.desk.querySelector<SVGSVGElement>("[data-draw-overlay]");
-  let resizing: { deviceId: string; startW: number; startH: number; startX: number; startY: number; handle: string } | null =
+  let resizing: { deviceId: string; startW: number; startH: number; startX: number; startY: number; handle: string; scale: number } | null =
     null;
   let bending: { shapeId: string } | null = null;
   let shiftHeld = false;
@@ -381,11 +381,10 @@ export function bindUnderlay(input: {
     if (!resizing) {
       return;
     }
-    const zoom = input.zoom();
     // Along the plan's axes: a turned view's handle pulls the way it looks.
     const moved = screenDeltaToPlan(event.clientX - resizing.startX, event.clientY - resizing.startY);
-    const dx = moved.dx / (PX_PER_IN * zoom);
-    const dy = moved.dy / (PX_PER_IN * zoom);
+    const dx = moved.dx / (PX_PER_IN * resizing.scale);
+    const dy = moved.dy / (PX_PER_IN * resizing.scale);
     const signX = resizing.handle.includes("e") ? 1 : resizing.handle.includes("w") ? -1 : 0;
     const signY = resizing.handle.includes("s") ? 1 : resizing.handle.includes("n") ? -1 : 0;
     const widthIn = Math.max(0.12, resizing.startW + dx * signX * 2);
@@ -412,6 +411,13 @@ export function bindUnderlay(input: {
     window.removeEventListener("pointercancel", endDeviceResize);
   };
 
+  /** Screen px per plan layout px, read off the painted plan: the sheet camera times the plan camera. */
+  const worldScale = (): number => {
+    const world = viewport?.querySelector<HTMLElement>("[data-viewport-world]");
+    const painted = world && world.offsetWidth > 0 ? paintedScale(world) : 0;
+    return painted > 0 ? painted : input.zoom();
+  };
+
   const beginDeviceResize = (event: PointerEvent): boolean => {
     const handle = event.target instanceof Element ? event.target.closest("[data-resize-handle]") : null;
     const deviceId = handle?.getAttribute("data-device-id");
@@ -427,6 +433,9 @@ export function bindUnderlay(input: {
       startX: event.clientX,
       startY: event.clientY,
       handle: corner,
+      // Both cameras: inside an added view the plan is drawn bigger than the sheet zoom alone
+      // (round 13: a corner pulled 8 px grew a Device by 0.375 in at the view's 1/4" scale).
+      scale: worldScale(),
     };
     window.addEventListener("pointermove", applyDeviceResize);
     window.addEventListener("pointerup", endDeviceResize);
@@ -817,10 +826,9 @@ export function bindUnderlay(input: {
       return;
     }
     if (resizing) {
-      const zoom = input.zoom();
       const moved = screenDeltaToPlan(event.clientX - resizing.startX, event.clientY - resizing.startY);
-      const dx = moved.dx / (PX_PER_IN * zoom);
-      const dy = moved.dy / (PX_PER_IN * zoom);
+      const dx = moved.dx / (PX_PER_IN * resizing.scale);
+      const dy = moved.dy / (PX_PER_IN * resizing.scale);
       const signX = resizing.handle.includes("e") ? 1 : resizing.handle.includes("w") ? -1 : 0;
       const signY = resizing.handle.includes("s") ? 1 : resizing.handle.includes("n") ? -1 : 0;
       const widthIn = Math.max(0.12, resizing.startW + dx * signX * 2);
@@ -843,7 +851,8 @@ export function bindUnderlay(input: {
     if (!graphic) {
       return;
     }
-    const zoom = input.zoom();
+    // Both cameras, so the Underlay follows the cursor in a zoomed or added view too.
+    const zoom = worldScale();
     const moved = screenDeltaToPlan(event.clientX - startX, event.clientY - startY);
     liveX = originX + moved.dx / (PX_PER_IN * zoom);
     liveY = originY + moved.dy / (PX_PER_IN * zoom);
