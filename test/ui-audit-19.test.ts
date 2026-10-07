@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { beforeAll, describe, expect, it } from "vitest";
-import type { PlotDocument } from "../src/document/model.ts";
+import { applyAction, type PlotDocument } from "../src/document/model.ts";
 import { sampleSchool } from "../scripts/demo/make-site-jobs.ts";
 import { cameraSchedule } from "../src/document/set-schedules/camera.ts";
 import { legendSymbolRows } from "../src/document/front-data.ts";
@@ -19,6 +19,13 @@ const typicalOf = (name: string) => {
 };
 
 describe("the sample's site cameras are outdoor cameras", () => {
+  it("puts Verkada bullets on the building corners and Verkada domes on poles in the lot", () => {
+    const blocks = ["C-1-17", "C-1-20", "C-1-21", "C-1-23"].map((name) => doc.devices.find((d) => d.name === name)!.blockId);
+    expect(blocks).toEqual(["block-vk-cb53", "block-vk-cb53", "block-vk-cd63", "block-vk-cd63"]);
+    // The job's CD63 defaults to the pole camera, so no unused ceiling dome (N15) comes into the job.
+    expect(doc.typicals.some((t) => t.library?.id === "lib-camera-vk-n15")).toBe(false);
+  });
+
   it("gives the building corners EDC's wall bullet and the lot EDC's pole camera", () => {
     for (const name of ["C-1-17", "C-1-18", "C-1-19", "C-1-20"]) expect(typicalOf(name)?.library?.id, name).toBe("lib-camera-vk-q1");
     for (const name of ["C-1-21", "C-1-22", "C-1-23"]) expect(typicalOf(name)?.library?.id, name).toBe("lib-camera-vk-n12");
@@ -46,11 +53,16 @@ describe("the sample's site cameras are outdoor cameras", () => {
 
 describe("the Legend prints a symbol once", () => {
   it("merges two Blocks that draw the same symbol with the same words", () => {
-    const { rows } = legendSymbolRows(doc as never);
+    // A plain camera put on the CB53 bullet's Typical draws the very symbol the Verkada CB53 Block does.
+    const q1 = doc.typicals.find((t) => t.library?.id === "lib-camera-vk-q1")!;
+    const axis = doc.devices.find((d) => d.name === "C-1-01")!;
+    expect(axis.blockId).toBe("block-c");
+    const mixed = applyAction({ document: doc, action: { type: "setDeviceTypical", deviceIds: [axis.id], value: { kind: "ref", typicalId: q1.id } } as never });
+    const { rows } = legendSymbolRows(mixed as never);
     const names = rows.map((r) => r.name);
     expect(names.filter((n) => n === "Bullet camera, exterior (CB53-E)")).toHaveLength(1);
     expect(new Set(rows.map((r) => `${r.figure} ${r.name}`)).size).toBe(rows.length);
     const bullet = rows.find((r) => r.name === "Bullet camera, exterior (CB53-E)")!;
-    expect(bullet.placed).toBe(7);
+    expect(bullet.placed).toBe(8);
   });
 });

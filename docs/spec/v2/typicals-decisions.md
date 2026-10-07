@@ -742,3 +742,8 @@ Look: `scripts/tab-card-width-look.mjs` (Sample School, Two-Story, Demo Office a
 - 2026-10-07 (made by Claude, Isaiah may overrule): A home run's "TO MDF" and a route's words print at Schneider's plan note size, 6.29 pt on 11x17 (they printed at 3.2 and 2.7 pt, sized before the canvas went to 11x17). The desk shows them at the same size on the sheet.
 - 2026-10-07 (made by Claude, Isaiah may overrule): A callout's arrowhead is the default arrow size, 0.18 in on the canvas (about 6 pt on 11x17), on the desk and in the PDF. It was three times that.
 - 2026-10-07 (made by Claude, Isaiah may overrule): A Head End row on the Bill of Materials names each closet once: "SP-1, SP-2 in ENC-1 (Pole P1)". Two closets part with a semicolon: "SW-1 in MDF; SW-2 in IDF 1".
+
+### UI audit 19 (`docs/ui/audit-ui/ROUND-19.md`)
+
+- 2026-10-07 (made by Claude, Isaiah may overrule): The Sample School's site cameras are outdoor cameras. The four on the building's outside corners are Verkada CB53 bullets on their Block's Typical, Q1 (exterior wall). The three in the lot and the drive are Verkada CD63 domes on EDC's pole camera, library N12 (it closes up to N2 in the sample, and the CD53 dome moves from N2 to N3). The sample sets the job's CD63 to N12 before dropping them, so no unused ceiling dome comes in. They used to be the plain camera Block on the indoor N1, so N01 printed "Indoor, Ceiling, Acoustical, Recessed" for cameras on outside walls and poles.
+- 2026-10-07 (made by Claude, Isaiah may overrule): Two Blocks that draw the same symbol with the same words print one Legend row, counting both Blocks' Devices. A plain camera on the CB53 bullet's Typical and a Verkada CB53 both read "Bullet camera, exterior (CB53-E)"; the Legend printed that line twice.

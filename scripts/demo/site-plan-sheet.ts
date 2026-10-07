@@ -20,16 +20,15 @@ export function addSitePlan(document: PlotDocument, aerial: Buffer): PlotDocumen
   doc = act(doc, { type: "calibrateDrawingScale", sheetId, a: px(140, 140), b: px(540, 140), length: "100'", apply: { kind: "thisPage" }, snapTo: scaleOfLabel(`3/64" = 1'-0"`)! });
   sp = place();
   const drops: Array<[string, number, number]> = [
-    ["block-c", 150, 150], ["block-c", 530, 150], ["block-c", 150, 590], ["block-c", 350, 590],
-    ["block-c", 640, 330], ["block-c", 1140, 330], ["block-c", 795, 660], ["block-wap", 330, 300],
+    // Verkada bullets on the building's outside corners, Verkada outdoor domes on poles in the lot and the drive.
+    ["block-vk-cb53", 150, 150], ["block-vk-cb53", 530, 150], ["block-vk-cb53", 150, 590], ["block-vk-cb53", 350, 590],
+    ["block-vk-cd63", 640, 330], ["block-vk-cd63", 1140, 330], ["block-vk-cd63", 795, 660], ["block-wap", 330, 300],
   ];
-  const ids: string[] = [];
+  doc = cd63OnPoles(doc);
   for (const [blockId, x, y] of drops) {
     doc = act(doc, { type: "dropDevice", sheetId, blockId, ...px(x, y) });
-    ids.push(doc.devices.at(-1)!.id);
-    doc = act(doc, { type: "editScheduleField", deviceId: ids.at(-1)!, field: "location", value: "Site" });
+    doc = act(doc, { type: "editScheduleField", deviceId: doc.devices.at(-1)!.id, field: "location", value: "Site" });
   }
-  doc = outdoorTypicals(doc, ids.slice(0, 4), ids.slice(4, 7));
   const conduit = { weightIn: 0.02, dash: [0.08, 0.05], color: "#16324f" };
   doc = act(
     doc,
@@ -45,23 +44,18 @@ export function addSitePlan(document: PlotDocument, aerial: Buffer): PlotDocumen
 }
 
 /**
- * The site cameras are outdoor cameras (UI audit 19): the four on the building's outside corners take
- * EDC's exterior wall bullet (Q1), and the three in the lot and the drive take EDC's pole camera (N12).
- * They used to keep the camera Block's indoor N1, so N01 printed "Indoor, Ceiling, Recessed" for them.
+ * The site cameras are outdoor cameras (UI audit 19). The CB53 bullets on the building's corners take
+ * their Block's Typical, EDC's exterior wall bullet (Q1). The CD63 domes in the lot and the drive stand on
+ * poles, so this job's CD63 takes EDC's pole camera (N12), not the Block's ceiling dome, before any is
+ * dropped. The site used to drop the plain camera Block on the indoor N1, and N01 printed "Indoor,
+ * Ceiling, Recessed" for all seven.
  */
-function outdoorTypicals(document: PlotDocument, corners: string[], lot: string[]): PlotDocument {
+function cd63OnPoles(document: PlotDocument): PlotDocument {
   const library = builtinTypicalsLibrary();
-  const ofLibrary = (doc: PlotDocument, libId: string) => doc.typicals.find((t) => (t.library?.id ?? t.id) === libId);
-  let doc = document;
-  for (const libId of ["lib-camera-vk-q1", "lib-camera-vk-n12"]) {
-    if (ofLibrary(doc, libId)) continue;
-    const typical = library.typicals.find((t) => t.id === libId)!;
-    doc = act(doc, { type: "copyLibraryTypical", typical, cableTypes: library.cableTypes, id: `sample-${libId.replace(/^lib-/, "")}` });
-  }
-  const ref = (libId: string) => ({ kind: "ref" as const, typicalId: ofLibrary(doc, libId)!.id });
+  const typical = library.typicals.find((t) => t.id === "lib-camera-vk-n12")!;
   return act(
-    doc,
-    { type: "setDeviceTypical", deviceIds: corners, value: ref("lib-camera-vk-q1") },
-    { type: "setDeviceTypical", deviceIds: lot, value: ref("lib-camera-vk-n12") },
+    document,
+    { type: "copyLibraryTypical", typical, cableTypes: library.cableTypes, id: "sample-camera-vk-n12" },
+    { type: "setBlockDefaultTypical", blockId: "block-vk-cd63", typicalId: "sample-camera-vk-n12" },
   );
 }
