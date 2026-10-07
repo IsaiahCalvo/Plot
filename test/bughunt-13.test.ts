@@ -6,7 +6,9 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { runCommand } from "../src/agent/commands.ts";
 import { setWarnings, setWarningText } from "../src/document/issue-checks.ts";
 import { parsePlot, type PlotDocument } from "../src/document/model.ts";
+import { panelJob } from "../src/document/panel-layout/index.ts";
 import { patchingRowsOf } from "../src/document/patching.ts";
+import { cableRunsOf } from "../src/document/set-schedules/cable.ts";
 
 let root = "";
 const JOB = "Hunt";
@@ -79,5 +81,18 @@ describe("bughunt 13", { timeout: 120000 }, () => {
     const compare = await ok("page", "compare", JOB, cable);
     expect(compare.outOfDate).toBe(false);
     expect(compare.changes).toEqual([]);
+  });
+
+  it("lands a door on a floor with no panel on the nearest panel below, and every page says the same", async () => {
+    await ok("sheet", "add", JOB, "--section", "B", "--name", "Second Floor", "--floor", "2");
+    await ok("sheet", "add", JOB, "--section", "B", "--name", "Third Floor", "--floor", "3");
+    await ok("device", "add", JOB, "--block", "ACP", "--sheet", "B01", "--at", "14,16");
+    await ok("device", "add", JOB, "--block", "ACP", "--sheet", "B03", "--at", "14,16");
+    await ok("device", "add", JOB, "--block", "CR", "--sheet", "B04", "--at", "10,14", "--door", "301");
+    const build = panelJob(doc()).builds.find((item) => item.landings.some((landing) => landing.door.lead.name === "CR-3-01"))!;
+    expect(build.panel.tag).toBe("ACP-2-01");
+    const rows = cableRunsOf(doc() as never).filter((row) => row.device === "CR-3-01");
+    expect(rows.length).toBeGreaterThan(0);
+    for (const row of rows) expect(row.to).toMatch(/^ACP-2-01\b/);
   });
 });
