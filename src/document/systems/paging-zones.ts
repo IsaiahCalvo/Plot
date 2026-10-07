@@ -1,8 +1,9 @@
 import { deviceField, type Device } from "../device.ts";
 import type { PartSpec } from "../typical-gen/types.ts";
 import { cableTypeByCode } from "../cable-types.ts";
-import { cableCodesOf, gaugeOf, runLengths, seriesPrefix, typicalOfDevice, type SystemHost } from "./host.ts";
+import { cableCodesOf, gaugeOf, runLengths, seriesPrefix, typicalCodeOf, typicalOfDevice, type SystemHost } from "./host.ts";
 import { maxRunFt } from "./paging-products.ts";
+import { lensRole } from "./lens-roles.ts";
 import { SYSTEM_PRODUCTS, type SystemProduct } from "./products.ts";
 
 /**
@@ -12,7 +13,16 @@ import { SYSTEM_PRODUCTS, type SystemProduct } from "./products.ts";
  * watts are its speakers' taps; its line voltage comes from the taps' words.
  */
 
-export type ZoneSpeaker = { readonly device: Device; readonly watts: number; readonly lineV: 70 | 25 | null; readonly ip: boolean };
+export type ZoneSpeaker = { readonly device: Device; readonly watts: number; readonly lineV: 70 | 25 | null; readonly ip: boolean; readonly station?: boolean };
+
+/**
+ * A classroom intercom station (V14): a 25 V speaker and call switch on a port of its NQ-E7030 bridge, which
+ * powers it (paging-design.md 2b, 5d). It never hangs on an amplifier channel, even when its zone is listed on
+ * an AMP (bughunt 18).
+ */
+export function isStationSpeaker(host: Pick<SystemHost, "stencil" | "typicals">, device: Device): boolean {
+  return typicalCodeOf(host, device) === "V14";
+}
 export type Zone = {
   readonly key: string;
   readonly number: string;
@@ -55,7 +65,22 @@ export function isAmplifier(host: Pick<SystemHost, "stencil"> & { readonly typic
   // A head end with its own amplifier (V17's NQ-A4060-G2) feeds the zones its Zone field lists, as an AMP does (bughunt 17).
   // A speaker's Typical draws the amplifier it hangs on as a far part: that is not the speaker's own.
   if (!host.typicals || ampZones(device).length === 0 || isPagingSpeaker(host as SystemHost, device)) return false;
+  return carriesAmp(host, device);
+}
+
+/** A Device whose own Typical draws an amplifier part (V17's NQ-A4060-G2), not one it hangs on. */
+function carriesAmp(host: Pick<SystemHost, "stencil"> & { readonly typicals?: SystemHost["typicals"] }, device: Device): boolean {
+  if (!host.typicals) return false;
   return typicalOfDevice(host as Pick<SystemHost, "typicals" | "stencil">, device)?.wiring?.parts.some((p) => p.role !== "remote" && !p.byOthers && /NQ-A4|TPU-?\d/i.test(`${p.productId} ${p.keyText ?? ""}`)) ?? false;
+}
+
+/**
+ * A head end with its own amplifier whose Zone field is blank, on a job where another amplifier feeds the zones
+ * (bughunt 18): it runs no 70 V line, so the Cable Schedule has no "Zone 1 Speakers" run to nothing.
+ */
+export function isIdleHeadEnd(host: Pick<SystemHost, "stencil" | "devices"> & { readonly typicals?: SystemHost["typicals"] }, device: Device): boolean {
+  if (ampZones(device).length > 0 || isAmplifier(host, device) || !carriesAmp(host, device) || isPagingSpeaker(host as SystemHost, device)) return false;
+  return host.devices.some((other) => other !== device && isAmplifier(host, other) && ampZones(other).length > 0);
 }
 
 /** "2 Gym" and "2" are zone 2. A zone named in words is its whole words: "First Floor" and "First Aid" are two zones (bughunt 17). */
@@ -99,7 +124,7 @@ function feedsOf(host: FeedHost): { fed: Map<string, Device>; past: Map<string, 
   if (amps.size === 0 && pastAmps.size === 0) return { fed, past };
   for (const device of host.devices) {
     const zone = deviceField(device, "zone").trim();
-    if (!zone || isAmplifier(host, device)) continue;
+    if (!zone || isAmplifier(host, device) || (host.typicals && isStationSpeaker(host as Pick<SystemHost, "stencil" | "typicals">, device))) continue;
     const key = zoneKey(zone);
     const amp = amps.get(key);
     if (amp) fed.set(device.id, amp);
@@ -137,16 +162,40 @@ export function withAmpZoneLines(host: Pick<SystemHost, "stencil" | "typicals" |
   let changed = false;
   const devices = host.devices.map((device) => {
     const cable = device.cable;
-    if (!cable || cable.override || cable.kind !== "list" || !isAmplifier(host, device)) return device;
-    const item = cable.items.find((one) => one.cableTypeId === line.id);
+    if (!cable || cable.override || cable.kind !== "list") return device;
+    // The head end's LENS input (V17's "From LENS Relay (Type V15)") runs only when the job has LENS (bughunt 18).
+    const lens = lensLine(host, device);
+    if (lens && cable.items.some((one) => one.cableTypeId === lens)) {
+      changed = true;
+      const items = cable.items.filter((one) => one.cableTypeId !== lens);
+      device = { ...device, cable: { ...cable, items } };
+    }
+    const now = device.cable as typeof cable;
+    const item = now.items.find((one) => one.cableTypeId === line.id);
     if (!item) return device;
+    if (isIdleHeadEnd(host, device)) {
+      changed = true;
+      return { ...device, cable: { ...now, items: now.items.filter((one) => one !== item) } };
+    }
+    if (!isAmplifier(host, device)) return device;
     const channels = ampChannels(host, device);
     const want = Math.max(1, Math.min(ampZones(device).length, channels || Infinity));
     if (item.count === want) return device;
     changed = true;
-    return { ...device, cable: { ...cable, items: cable.items.map((one) => (one === item ? { ...one, count: want } : one)) } };
+    return { ...device, cable: { ...now, items: now.items.map((one) => (one === item ? { ...one, count: want } : one)) } };
   });
   return changed ? devices : host.devices;
+}
+
+/**
+ * The Cable Type id of a Device's LENS input line ("From LENS Relay"), when its Typical has one and the job has
+ * no LENS Device to drive it; null otherwise.
+ */
+function lensLine(host: Pick<SystemHost, "stencil" | "typicals" | "cableTypes" | "devices">, device: Device): string | null {
+  const cable = typicalOfDevice(host, device)?.wiring?.cables.find((c) => /from lens relay/i.test(c.home ?? ""));
+  if (!cable) return null;
+  if (host.devices.some((d) => d !== device && lensRole(host, d) !== null)) return null;
+  return cableTypeByCode(host.cableTypes, cable.code)?.id ?? null;
 }
 
 export function pagingZones(host: SystemHost): Zone[] {
@@ -166,7 +215,7 @@ export function pagingZones(host: SystemHost): Zone[] {
     if (!entry.name && name) entry.name = name;
     const tap = speakerTap(host, device);
     const ip = /IP|NQ-S18/i.test(typicalOfDevice(host, device)?.subtitle ?? "") || cableCodesOf(host, device).includes("A1");
-    entry.speakers.push({ device, watts: tap.watts, lineV: tap.lineV, ip });
+    entry.speakers.push({ device, watts: tap.watts, lineV: tap.lineV, ip, ...(isStationSpeaker(host, device) ? { station: true } : {}) });
     byKey.set(key, entry);
   }
   const amps = new Map<string, { device: Device; channel: number }>();
@@ -184,7 +233,8 @@ export function pagingZones(host: SystemHost): Zone[] {
     const code = z.speakers.flatMap((s) => cableCodesOf(host, s.device)).find((c) => /^U1/.test(c)) ?? "U1";
     const gauge = gaugeOf(host, code) ?? 18;
     const feet = z.speakers.map((s) => runs.get(s.device.id)).filter((f): f is number => f !== undefined);
-    const amp = amps.get(key);
+    // A zone of classroom stations only rides its bridges: no amplifier channel feeds it (bughunt 18).
+    const amp = z.speakers.every((s) => s.station) ? undefined : amps.get(key);
     return {
       key, number: z.number, name: z.name, speakers: z.speakers, watts, lineVs,
       ...(amp ? { amp: { ...amp, product: ampProduct(amp.device) } } : past.has(key) ? { pastChannels: past.get(key)! } : {}),

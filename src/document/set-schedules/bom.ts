@@ -12,6 +12,8 @@ import { homeClosetOf, type HomeClosetDoc } from "../links/closets.ts";
 import { closetSwitchByOthers, type NetworkHost } from "../closet-network.ts";
 import { wallFieldPlan } from "../wall-fields/columns.ts";
 import type { WallFieldHost } from "../wall-fields/closets.ts";
+import { PAGING_PRODUCTS } from "../systems/paging-products.ts";
+import { stationPorts, stationScheduleDevices } from "./paging.ts";
 import { blockOf, categoryNameOf, typicalOf, type SetGroup, type SetRow, type SetScheduleHost, type SetTable } from "./table.ts";
 
 /**
@@ -214,6 +216,19 @@ function headEndGroup(host: SetScheduleHost): SetGroup {
   for (const g of enclosureGearOf(host)) {
     enclosureClosets.add(g.closet.key);
     for (const box of g.wall) add(box.kind === "surge" ? "Surge" : box.kind === "outdoorEnclosure" ? "Enclosure" : box.kind === "dcSupply" ? "Supply" : "Switch", { maker: box.maker, model: box.partNumber, description: box.description }, `${box.tag} in ${g.closet.name}`, box.deviceId);
+  }
+  // Classroom stations need their NQ-E7030 bridges: one per bridge the Station Schedule numbers, 24 stations each (bughunt 18).
+  const stations = stationScheduleDevices(host).filter(isWork);
+  if (stations.length > 0) {
+    const ports = stationPorts(host);
+    const bridges = new Set(stations.map((d) => ports.get(d.id)?.bridge ?? "1"));
+    const count = Math.max(bridges.size, Math.ceil(stations.length / 24));
+    const bridge = PAGING_PRODUCTS.find((p) => p.id === "nq-e7030")!;
+    const head = host.devices.find((d) => {
+      const typical = typicalOf(host, d);
+      return !!typical && typicalCode(typical) === "V17";
+    });
+    for (let n = 1; n <= count; n += 1) add("Station Bridge", { maker: bridge.maker, model: bridge.model, description: bridge.description }, head ? `Bridge ${n} with ${head.name}` : `Bridge ${n}`);
   }
   const words: Record<string, string> = { switch: "Network Switch", patchPanel: "Patch Panel", power: "Power Supply", amplifier: "Amplifier", other: "Equipment" };
   // A closet's switch follows the closet's one "by others" setting (closet-network.ts), as G02 and the riser do.

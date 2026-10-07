@@ -4,13 +4,13 @@ import { readerDoorOf } from "../door-parts.ts";
 import { homeBound } from "../door-ends.ts";
 import type { CableType } from "../cable-types.ts";
 import { deviceBuilding, deviceHome, deviceSystem, isHeadEnd, systemHead, type HomeHost, type SystemHead } from "../closet-homes.ts";
-import { zoneFeeds } from "../systems/paging-zones.ts";
+import { isStationSpeaker, zoneFeeds } from "../systems/paging-zones.ts";
 import { closetPlanOf, sameBuilding, type Backbone, type Closet, type RiserSystem } from "../closets.ts";
 import { findCableType } from "../cable-types.ts";
 import { cableSpecText, type CableItem } from "../device-links.ts";
 import { findBlock, findCategory, findSeries, type Device } from "../device.ts";
 import { deviceCoverage } from "../range-resolve.ts";
-import { findTypical } from "../typicals.ts";
+import { findTypical, typicalCode, type Typical } from "../typicals.ts";
 import { isGatewaySpec } from "../panel-layout/wireless.ts";
 import { panelFor, type SetScheduleHost } from "../set-schedules/table.ts";
 import { panelClosetOf } from "../set-schedules/where.ts";
@@ -168,6 +168,7 @@ export function buildRiserModel(host: RiserHost): RiserModel {
     floorsOf.set(key, (floorsOf.get(key) ?? new Set()).add(floor));
   };
   for (const closet of plan.closets) addFloor(closet.building, closet.buildingFloor);
+  const stationHome = stationBridgeHome(host, new Map(), plan.closets);
   for (const device of host.devices) {
     const system = deviceSystem(host, device);
     if (!system || hidden.has(system)) continue;
@@ -200,11 +201,14 @@ export function buildRiserModel(host: RiserHost): RiserModel {
     bucket.devices.push(device);
     if (home.reason === "override") bucket.overrides += 1;
     // A door's cables land on its panel: when the panel hangs in another closet, they go on over the backbone.
-    const landing = system === "access" ? landingCloset(host, device) : null;
+    // A classroom station's U5 goes on to its NQ-E7030 bridge with the paging head end (bughunt 18).
+    const station = system === "paging" && stationHome && isStationSpeaker(host as never, device as Device) ? stationHome : null;
+    const landing = system === "access" ? landingCloset(host, device) : station;
     if (landing && landing.id !== home.closet.id) {
       const from = onward.get(home.closet.id) ?? new Map<string, { cables: CableItem[]; deviceIds: string[] }>();
       const entry = from.get(landing.id) ?? { cables: [], deviceIds: [] };
-      from.set(landing.id, { cables: addCables(entry.cables, panelBound(host, device)), deviceIds: [...entry.deviceIds, device.id] });
+      const bound = station ? specItems(device.cable) : panelBound(host, device);
+      from.set(landing.id, { cables: addCables(entry.cables, bound), deviceIds: [...entry.deviceIds, device.id] });
       onward.set(home.closet.id, from);
     }
     buckets.set(key, bucket);
@@ -247,7 +251,9 @@ export function buildRiserModel(host: RiserHost): RiserModel {
     const fedBy = mine.filter((group) => group.system === "paging").flatMap((group) => group.deviceIds).map((id) => feeds.get(id)).find((amp) => !!amp && headHome.get(amp.id) !== closet.id);
     const ampAway = fedBy ? { name: fedBy.name, closet: plan.closets.find((c) => c.id === headHome.get(fedBy.id)) } : undefined;
     const codes = left.map((item) => ({ code: findCableType(host.cableTypes, item.cableTypeId)?.code ?? "", count: item.count })).filter((x) => x.code);
-    const direct = directRuns(codes, closet, lens, plan.closets, heads, ampAway);
+    // Classroom stations (U5) ride to their NQ-E7030 bridges with the paging head end (bughunt 18).
+    const bridgeHome = stationBridgeHome(host, headHome, plan.closets);
+    const direct = directRuns(codes, closet, lens, plan.closets, heads, ampAway, bridgeHome);
     const drawn = new Set(direct.flatMap((run) => run.heads ?? []));
     const rack = rackSwitch(host, closet, heads);
     if (rack) drawn.add(rack.head.id);
@@ -344,6 +350,7 @@ function directRuns(
   all: readonly Closet[],
   heads: readonly HeadEnd[],
   ampAway?: { name: string; closet: Closet | undefined },
+  bridgeHome?: Closet,
 ): DirectRun[] {
   const out: DirectRun[] = [];
   const families = [...new Set(runs.filter((run) => !patched(run.code)).map((run) => run.code[0]!))];
@@ -355,6 +362,8 @@ function directRuns(
       const away = lens.closetId && lens.closetId !== closet.id ? all.find((c) => c.id === lens.closetId) : undefined;
       const here = own("lens");
       out.push(away ? { code, lines: [`To ${lens.name}`, `(${away.name})`], here: false } : { code, lines: [lens.name, ...here.map((h) => h.name)], here: true, heads: here.map((h) => h.id) });
+    } else if (family === "U" && bridgeHome && runs.filter((run) => run.code[0] === "U").every((run) => run.code === "U5")) {
+      out.push(bridgeHome.id === closet.id ? { code, lines: ["NQ-E7030"], here: true } : { code, lines: ["To NQ-E7030", `(${bridgeHome.name})`], here: false });
     } else if (family === "U") {
       const here = own("amp");
       if (here.length > 0) out.push({ code, lines: here.map((h) => h.name), here: true, heads: here.map((h) => h.id) });
@@ -363,6 +372,14 @@ function directRuns(
     } else if (family === "Y") out.push({ code, lines: ["Clock", "Converter"], here: true });
   }
   return out;
+}
+
+/** The closet of the paging head end (V17), where the NQ-E7030 station bridges sit; undefined with no head end. */
+function stationBridgeHome(host: RiserHost, headHome: ReadonlyMap<string, string>, closets: readonly Closet[]): Closet | undefined {
+  const typicals = (host as { typicals?: readonly Typical[] }).typicals ?? [];
+  const head = (host.devices as readonly Device[]).find((device) => device.typical?.kind === "ref" && (() => { const t = findTypical(typicals, (device.typical as { typicalId: string }).typicalId); return !!t && typicalCode(t) === "V17"; })());
+  const id = head ? headHome.get(head.id) ?? deviceHome(host, head)?.closet.id : undefined;
+  return closets.find((closet) => closet.id === id);
 }
 
 /** Riser decision 1: a job with more than one Closet gets a riser. */

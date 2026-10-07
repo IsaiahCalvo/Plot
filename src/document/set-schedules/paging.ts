@@ -74,14 +74,25 @@ export function stationScheduleDevices(host: SetScheduleHost): Device[] {
   return host.devices.filter((d) => isPagingSpeaker(host, d) && typicalCodeOf(host, d) === "V14");
 }
 
-export function stationSchedule(host: SetScheduleHost): SetTable {
-  const list = stationScheduleDevices(host).sort(byFloorThenTag);
+/** Each station's NQ-E7030 bridge and port: typed in its Panel field ("Bridge 2 Port 5"), else the next port in tag order. */
+export function stationPorts(host: SetScheduleHost): Map<string, { bridge: string; port: string }> {
   const next = new Map<string, number>();
-  const rows = list.map((d) => {
+  const out = new Map<string, { bridge: string; port: string }>();
+  for (const d of stationScheduleDevices(host).sort(byFloorThenTag)) {
     const panel = deviceField(d, "panel");
     const bridge = /bridge\s*(\d+)/i.exec(panel)?.[1] ?? "1";
     const port = /port\s*(\d+)/i.exec(panel)?.[1] ?? String((next.get(bridge) ?? 0) + 1);
     next.set(bridge, Math.max(next.get(bridge) ?? 0, Number(port)));
+    out.set(d.id, { bridge, port });
+  }
+  return out;
+}
+
+export function stationSchedule(host: SetScheduleHost): SetTable {
+  const list = stationScheduleDevices(host).sort(byFloorThenTag);
+  const ports = stationPorts(host);
+  const rows = list.map((d) => {
+    const { bridge, port } = ports.get(d.id)!;
     const tap = speakerTap(host, d);
     return { deviceIds: [d.id], cells: [bridge, port, d.name, locationOf(d, host), `${fmt(tap.watts, 2)} W`, "Analog (CA15C)", fmt(tap.watts, 2), "U5"] };
   });

@@ -20,6 +20,7 @@ import { addSitePlan } from "./site-plan-sheet.ts";
 import { homeClosetOf } from "../../src/document/links/closets.ts";
 import { findCableType } from "../../src/document/cable-types.ts";
 import { renumberTypicalActions } from "../../src/document/typical-numbers.ts";
+import { landAllPlans } from "../../src/document/land-all.ts";
 
 
 const library = builtinTypicalsLibrary();
@@ -137,6 +138,8 @@ function landOnSwitches(document: PlotDocument): PlotDocument {
     next.set(sw.id, port);
     doc = act(doc, { type: "landRun", runId: run.id, on: { equipmentId: sw.id }, port: String(port) } as PlotAction);
   }
+  // Each access panel then takes its own port, as Land all gives it (bughunt 18).
+  for (const plan of landAllPlans(doc)) doc = act(doc, plan.action as PlotAction);
   return doc;
 }
 

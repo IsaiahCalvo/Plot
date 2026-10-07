@@ -1,7 +1,7 @@
 import { deviceField, type Device } from "../device.ts";
 import { cableCodesOf, finding, fmt, tagList, typicalCodeOf, type SystemFinding, type SystemHost } from "./host.ts";
 import { isHead, lensDevices } from "./lens-roles.ts";
-import { ampChannels, ampZones, isAmplifier, isPagingSpeaker, pagingZones, speakerTap, type Zone } from "./paging-zones.ts";
+import { ampChannels, ampZones, isAmplifier, isPagingSpeaker, isStationSpeaker, pagingZones, speakerTap, type Zone } from "./paging-zones.ts";
 
 /**
  * The paging checks (docs/reference/paging-design.md 5f): amplifier load,
@@ -29,6 +29,13 @@ export function pagingChecks(host: SystemHost): SystemFinding[] {
     const code = typicalCodeOf(host, amp);
     out.push(finding(P, "warn", "channels", `${amp.name} lists ${channels + extra.length} zones, but its ${code || "amplifier"} has ${channels} channel${channels === 1 ? "" : "s"}, so ${list} get${extra.length === 1 ? "s" : ""} no 70 V line. Feed ${extra.length === 1 ? "it" : "them"} from another amplifier.`, [amp]));
   }
+  // An amplifier that lists a zone of classroom stations only: the stations run from their bridge (bughunt 18).
+  for (const amp of amps) {
+    const idle = ampZones(amp).filter((words) => zones.some((z) => z.speakers.length > 0 && z.speakers.every((s) => s.station) && sameZone(z, words)));
+    if (idle.length === 0) continue;
+    const list = idle.map((words) => `Zone ${words}`).join(" and ");
+    out.push(finding(P, "warn", "stationzone", `Take ${list} off ${amp.name}'s Zone field: its classroom stations run from their NQ-E7030 bridge, not an amplifier channel.`, [amp]));
+  }
   const loose = speakers.filter((d) => !deviceField(d, "zone").trim() && !isStation(host, d));
   if (loose.length) out.push(finding(P, "warn", "zone", `Give ${tagList(loose)} a Zone: a speaker in no zone hears no page and no All Call.`, loose));
   stations(out, host, speakers.filter((d) => isStation(host, d)));
@@ -39,7 +46,13 @@ export function pagingChecks(host: SystemHost): SystemFinding[] {
 /** Typicals that land LENS on an emergency input: Algo 8301 on OVERRIDE, NQ-E7010, PCM2000 OVERRIDE, the DNA-510, the Nyquist head end's E7010. */
 const TIE_INS = ["V12", "V15", "V16", "V17", "X12"];
 
-const isStation = (host: SystemHost, d: Device) => typicalCodeOf(host, d) === "V14";
+const isStation = (host: SystemHost, d: Device) => isStationSpeaker(host, d);
+/** A zone the way an AMP's Zone field names it: "3" or "3 Halls" is zone 3; words match whole, in any case. */
+function sameZone(z: Zone, words: string): boolean {
+  const text = words.trim().toLowerCase().replace(/\s+/g, " ");
+  const first = text.split(" ")[0]!;
+  return /^\d+$/.test(first) ? z.number === first : !z.number && z.name.toLowerCase().replace(/\s+/g, " ") === text;
+}
 const zoneWords = (z: Zone) => `Zone ${[z.number, z.name].filter(Boolean).join(" ")}`;
 
 function zoneChecks(out: SystemFinding[], z: Zone): void {
@@ -49,7 +62,7 @@ function zoneChecks(out: SystemFinding[], z: Zone): void {
     const fix = z.gauge > 16 ? "Use 16/2 (U1H) or split the zone" : "Split the zone";
     out.push(finding(P, "fail", "loss", `${zoneWords(z)} has ${fmt(z.watts)} W on ${z.longestFt} ft of ${z.gauge}/2; Bogen's chart allows ${z.maxFt} ft. ${fix}.`, devices));
   }
-  if (!z.amp && !z.pastChannels && z.speakers.some((s) => !s.ip)) out.push(finding(P, "warn", "noamp", `Feed ${zoneWords(z)} from an amplifier: type ${z.number ? "its zone number" : `\"${z.name}\"`} in an AMP's Zone field, one zone per channel.`, devices));
+  if (!z.amp && !z.pastChannels && z.speakers.some((s) => !s.ip && !s.station)) out.push(finding(P, "warn", "noamp", `Feed ${zoneWords(z)} from an amplifier: type ${z.number ? "its zone number" : `\"${z.name}\"`} in an AMP's Zone field, one zone per channel.`, devices));
 }
 
 function ampChecks(out: SystemFinding[], zones: readonly Zone[]): void {
