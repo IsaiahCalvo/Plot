@@ -22,6 +22,8 @@ import { hasPim, LOCKS_PER_GATEWAY, MERCURY_ADDRESSES, VERKADA_GATEWAYS, VERKADA
 export interface PanelFinding {
   readonly panel: string;
   readonly door?: string;
+  /** The Device Issue's Show me picks on the plan. */
+  readonly deviceId?: string;
   readonly kind: "port" | "landing" | "overload" | "budget" | "boards";
   readonly text: string;
 }
@@ -134,6 +136,19 @@ function wirelessFindings(build: PanelBuild): PanelFinding[] {
   return out;
 }
 
+/**
+ * What to do about a full 12 V AUX (bughunt 20): an AC42 has the AC43 as its successor, whose reader ports
+ * have room for the sensor (rex-power.ts); a board with a free door port lends its reader 12 V; else a
+ * separate supply or another panel. "An unused reader port" read wrong on a full AC42.
+ */
+function auxFix(build: PanelBuild, position: string): string {
+  const board = build.boards.find((b) => b.position === position);
+  if (board?.product.model === "AC42") return "Set the panel's Model to AC43: each motion sensor then takes 12 V from its own reader port. Or power some of them from a separate 12 V supply.";
+  const used = build.landings.filter((l) => l.board === board && !l.aux && (l.pimBus ?? 1) === 1).length;
+  if (board && used < board.product.doors) return "Power some of them from an unused reader port or a separate 12 V supply.";
+  return "Power some of them from a separate 12 V supply, or move a door to another panel.";
+}
+
 /** Every finding for one panel. */
 export function checkPanel(build: PanelBuild): PanelFinding[] {
   const tag = build.panel.tag;
@@ -177,13 +192,23 @@ export function checkPanel(build: PanelBuild): PanelFinding[] {
       shared.set(key, entry);
     }
   }
-  for (const entry of shared.values()) {
+  const caught = new Set<string>();
+  for (const [key, entry] of shared) {
     const total = entry.fed.reduce((s, f) => s + (f.part.drawMa ?? 0), 0);
     if (total <= entry.mA) continue;
+    caught.add(key);
     const who = entry.fed.map((f) => `${f.door}'s ${shortName(f.part)} (${f.part.drawMa} mA)`);
-    out.push({ panel: tag, kind: "overload", text: `Overload: ${entry.words} feeds ${who.length} devices, ${mAText(total)} in all: ${who.join(", ")}. It gives ${mAText(entry.mA)} at most. Power some of them from an unused reader port or a separate supply.` });
+    out.push({ panel: tag, kind: "overload", text: `Overload: ${entry.words} feeds ${who.length} devices, ${mAText(total)} in all: ${who.join(", ")}. It gives ${mAText(entry.mA)} at most. ${auxFix(build, key.split("|")[0]!)}` });
   }
   for (const row of powerBudget(build)) {
+    // Any shared AUX the budget finds over its rating, even where the wire trace above missed it (bughunt 20, Left 1).
+    const at = /\(Position (\w+)\) 12 V (AUX2?)$/.exec(row.supply);
+    const position = at ? `${at[1]}|12V ${at[2]} output` : "";
+    if (row.aux && row.capacityMa !== null && row.totalMa > row.capacityMa && !caught.has(position)) {
+      const who = row.loads.map((l) => `${l.door}'s ${l.what.toLowerCase()} (${mAText(l.mA)})`);
+      out.push({ panel: tag, kind: "overload", text: `Overload: ${tag} ${row.supply.replace(/ 12 V (AUX2?)$/, "'s 12V $1 output")} feeds ${who.length} devices, ${mAText(row.totalMa)} in all: ${who.join(", ")}. It gives ${mAText(row.capacityMa)} at most. ${auxFix(build, at![1]!)}` });
+      continue;
+    }
     if (row.aux || row.capacityMa === null) continue;
     const limit = supplyLimitMa(row.capacityMa);
     if (row.totalMa <= limit) continue;

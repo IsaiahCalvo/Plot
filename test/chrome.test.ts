@@ -26,7 +26,7 @@ import { renderToolBarHtml } from "../src/shell/tool-bar.ts";
 import { promptHtml } from "../src/shell/command-bar.ts";
 import { searchCommands } from "../src/shell/command-registry.ts";
 import { renderCanvasReadoutHtml, noteFromToastHtml, renderToastHtml } from "../src/shell/status-strip.ts";
-import { renderContextRailHtml } from "../src/shell/context-rail.ts";
+import { renderContextRailHtml, renderPropsHeaderHtml } from "../src/shell/context-rail.ts";
 import { renderLeftSideHtml } from "../src/shell/left-panel.ts";
 import { renderPhoneBottomBarHtml, renderPhoneFileDrawerHtml, renderPhoneToolsHtml } from "../src/shell/phone-bar.ts";
 import { renderZoomControlHtml } from "../src/shell/zoom-control.ts";
@@ -108,7 +108,8 @@ describe("the frame's header pieces", () => {
     expect(right).toContain('id="print-set"');
     expect(right).toContain(">Issue<");
     expect(right.match(/p-btn is-primary/g) ?? []).toHaveLength(1);
-    expect(right).not.toContain(">More<");
+    // The header has no More menu; the rail's own More row (rail-more.ts) sits at the body's foot.
+    expect(renderPropsHeaderHtml({ document: jobWithSheet(), busy: false })).not.toContain(">More<");
   });
 
   it("says the save state in words as well as a dot", () => {
@@ -447,10 +448,11 @@ describe("File and the dialogs", () => {
   it("says each empty state in the spec's own words", () => {
     const job = jobWithSheet();
     expect(renderEmptyDeskActionsHtml("project")).toContain("This Project has no Sheets yet.");
-    // Nothing selected shows the Project and the Sheet, as Rayon shows Model and Canvas.
+    // Nothing selected shows this page only (right-rail redesign); the Project is in its own window.
     const empty = renderSelectionSectionHtml({ document: job, sheet: sheetB1(job), tool: "select" });
-    expect(empty).toContain('data-pp-sect="project"');
-    expect(empty).toContain('data-pp-sect="sheet"');
+    expect(empty).not.toContain('data-pp-sect="project"');
+    expect(empty).toContain('data-pp-sect="page-card"');
+    expect(rightPanel(job)).toContain('data-rail-window-pop="project"');
     expect(empty).not.toContain("data-group-pick");
     expect(renderScheduleHtml({ document: job, kind: "camera", selectedDeviceId: null })).toContain(
       "No camera Devices yet. Drag a Block onto the Sheet, or paste rows from Excel.",

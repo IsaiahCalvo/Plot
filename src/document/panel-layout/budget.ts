@@ -5,7 +5,7 @@ import type { JobDoor } from "./doors.ts";
 import type { Landing, PanelBuild, PlacedBoard, PlacedSupply } from "./build.ts";
 import { hasPim } from "./wireless.ts";
 import { ESTIMATE_MA } from "./estimates.ts";
-import { auxPartsOf } from "./rex-power.ts";
+import { auxPartsOf, lockSupplyAuxPartsOf } from "./rex-power.ts";
 
 export { ESTIMATE_MA };
 
@@ -38,6 +38,8 @@ export interface Load {
   readonly mA: number;
   readonly estimate: boolean;
   readonly kind: "reader" | "rex" | "lock" | "board" | "other";
+  /** Powered from the lock power supply's AUX output (A10's motion sensor on E2), not the board. */
+  readonly lockSupply?: true;
 }
 
 export interface BudgetRow {
@@ -97,14 +99,20 @@ export function doorLoads(landing: Landing): Load[] {
   const local = localExitSupply(landing.door);
   // A PIM door's lock runs on its own batteries (H02 reads "None (battery lock)").
   const battery = hasPim(spec);
-  return spec.parts.filter((p) => !(battery && LOCKS.has(p.kind))).filter((p) => !p.byOthers || LOCKS.has(p.kind)).filter((p) => !(local && p.kind === "exitDevice")).filter(powered).map((p) => loadOf(name, p)).filter((l): l is Load => l !== null);
+  const onSupply = new Set(lockSupplyAuxPartsOf(spec).map((p) => p.id));
+  return spec.parts.filter((p) => !(battery && LOCKS.has(p.kind))).filter((p) => !p.byOthers || LOCKS.has(p.kind)).filter((p) => !(local && p.kind === "exitDevice")).filter(powered)
+    .map((p) => { const load = loadOf(name, p); return load && onSupply.has(p.id) ? { ...load, lockSupply: true as const } : load; })
+    .filter((l): l is Load => l !== null);
 }
+
+/** What the lock power supply carries for a door: its lock, and anything on the supply's AUX output. */
+export const onLockSupply = (load: Load): boolean => load.kind === "lock" || load.lockSupply === true;
 
 const sum = (loads: readonly Load[]): number => loads.reduce((s, l) => s + l.mA, 0);
 
 function boardRow(board: PlacedBoard, landings: readonly Landing[]): BudgetRow {
   const mine = landings.filter((l) => l.board === board);
-  const loads = mine.flatMap((l) => doorLoads(l).filter((load) => load.kind !== "lock" || !l.dryLock));
+  const loads = mine.flatMap((l) => doorLoads(l).filter((load) => !load.lockSupply && (load.kind !== "lock" || !l.dryLock)));
   const p = board.product;
   // Verkada prints the box's AC input (60 W, 350 W), not a DC total; each door relay is rated on its own (check.ts).
   const capacityMa = null;
@@ -114,18 +122,18 @@ function boardRow(board: PlacedBoard, landings: readonly Landing[]): BudgetRow {
 function supplyRow(supply: PlacedSupply, build: PanelBuild): BudgetRow {
   let loads: Load[];
   if (supply.role === "lock") {
-    loads = build.landings.filter((l) => l.lockOutput?.supply === supply).flatMap((l) => doorLoads(l).filter((load) => load.kind === "lock"));
+    loads = build.landings.filter((l) => l.lockOutput?.supply === supply).flatMap((l) => doorLoads(l).filter(onLockSupply));
     // An intercom door's strike on this supply (bughunt 16).
     for (const item of build.intercomLocks ?? []) {
       if (item.supply !== supply) continue;
       const landing: Landing = { door: item.door, board: null, port: 0, lockOutput: { supply, output: item.output }, dryLock: true };
-      loads.push(...doorLoads(landing).filter((load) => load.kind === "lock"));
+      loads.push(...doorLoads(landing).filter(onLockSupply));
     }
   } else {
     // A second board supply (DPS2) feeds only its own boards and their doors (build.ts splitBoardPower).
     const mine = (position: string | undefined): boolean => !supply.feeds || (position !== undefined && supply.feeds.includes(position));
     const boards = build.boards.filter((b) => mine(b.position)).map((b): Load => ({ door: "", what: `${b.product.model} board (Position ${b.position})`, mA: b.product.selfMa ?? 0, estimate: Boolean(b.product.check), kind: "board" }));
-    const field = build.landings.filter((l) => mine(l.board?.position)).flatMap((l) => doorLoads(l).filter((load) => load.kind !== "lock"));
+    const field = build.landings.filter((l) => mine(l.board?.position)).flatMap((l) => doorLoads(l).filter((load) => !onLockSupply(load)));
     loads = [...boards.filter((b) => b.mA > 0), ...field];
   }
   return { supply: supply.tag, product: `${supply.product.maker} ${supply.product.model}`, loads, totalMa: sum(loads), capacityMa: supply.product.amps * 1000 };

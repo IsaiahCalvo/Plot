@@ -311,11 +311,13 @@ function deviceListText(host: SetScheduleHost, door: AccessDoor): string {
   const codes = (wiring?.parts ?? []).flatMap((part) => {
     const code = HARDWARE_CODE[part.kind];
     if (!code) return [];
-    const own = `${code}(T${typeNumber(host, code, part.productId)})`;
+    // A man trap's interlock contact (A10) is a second door contact, listed on its own (bughunt 20, Left 2).
+    const name = code === "DC" && /interlock/i.test(part.label) ? "DC2" : code;
+    const own = `${name}(T${typeNumber(host, code, part.productId)})`;
     // A lock with its own REX switch is a REX too, as its L2 cable shows.
     return code === "LU" && /\bREX\b/.test(part.label) && !wiring!.parts.some((item: PartSpec) => item.kind === "rex") ? ["REX(T1)", own] : [own];
   });
-  const order = ["CR", "DC", "REX", "LU", "PB", "DO", "TS"];
+  const order = ["CR", "DC", "DC2", "REX", "LU", "PB", "DO", "TS"];
   const rank = (code: string): number => order.indexOf(code.split("(")[0]!);
   if (codes.length > 0) return [...new Set(codes)].sort((a, b) => rank(a) - rank(b)).join(",");
   return door.members.map((device) => device.name).join(", ");

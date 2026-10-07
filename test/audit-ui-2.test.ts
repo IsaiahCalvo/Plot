@@ -192,7 +192,8 @@ describe("the desk", () => {
   });
 
   it("shows no Floor field on a page Plot draws, where a floor means nothing", () => {
-    expect(css("src/shell/selection-panel.ts")).toContain('${isGeneratedPage(document, sheet) ? "" : row("Floor", input(floor))}');
+    // The page's rows moved to page-rail.ts with the right-rail redesign.
+    expect(css("src/shell/page-rail.ts")).toContain('const floor = isGeneratedPage(document, sheet) ? "" : row("Floor",');
   });
 
   it("draws 16 px glyphs in the panels' 28 px icon buttons, not 14", () => {

@@ -86,7 +86,7 @@ export function placeHost(host: HTMLElement): void {
   const scale = expandScale(box.width - gutter * 2 - pad * 2, w);
   strip.style.setProperty("--tb-scale", String(scale));
   strip.style.setProperty("--desk-zoom", String(scale));
-  sizer.style.width = `${Math.ceil(w * scale)}px`;
+  sizer.style.width = `${Math.floor(w * scale)}px`;
   sizer.style.height = `${Math.ceil(h * scale)}px`;
 }
 

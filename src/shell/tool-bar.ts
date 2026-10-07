@@ -9,6 +9,7 @@ import { renderPlacingStackHtml } from "./place-bar.ts";
 import { renderCommandLineHtml } from "./command-line.ts";
 import type { DeskFocus } from "../sheet/title-block.ts";
 import { keyText } from "./keymap.ts";
+import { toolSetsSectionHtml } from "./tool-sets-panel.ts";
 
 export { paintCommandPrompt } from "./command-bar.ts";
 
@@ -115,6 +116,22 @@ function proxyActionsHtml(hasUnderlay: boolean): string {
     </div>`;
 }
 
+/**
+ * Tool sets on the dock (right-rail redesign, 2026-10-07): they are tools, so
+ * they live with the tools. One button opens the set above the dock, the way
+ * a group's caret opens its menu; it was 155 px at the foot of the rail.
+ */
+function toolSetsDockHtml(armed: DeskTool): string {
+  const open = chromeState().flyout === "g-sets";
+  return `
+      <div class="dock-grp is-single" data-dock-group="g-sets">
+        <span class="dock-menu-anchor dock-sets-anchor">
+          <button type="button" class="dock-btn" data-flyout="g-sets" aria-expanded="${open}" aria-haspopup="dialog" ${tipAttrs("Tool sets")}>${icon("bookmarkPlus")}</button>
+          <div class="popover flyout dock-menu dock-sets pp" role="dialog" aria-label="Tool sets" ${open ? "" : "hidden"}>${toolSetsSectionHtml(armed)}</div>
+        </span>
+      </div>`;
+}
+
 export function renderDockHtml(input: { tool: DeskTool; hasUnderlay: boolean }): string {
   const armed = input.tool;
   const select = TOOL_FACTS.select;
@@ -127,6 +144,8 @@ export function renderDockHtml(input: { tool: DeskTool; hasUnderlay: boolean }):
         </div>
       </div>
       ${DOCK_GROUPS.map((group) => `<span class="dock-sep" aria-hidden="true"></span>${groupHtml(group, armed, input.hasUnderlay)}`).join("")}
+      <span class="dock-sep" aria-hidden="true"></span>
+      ${toolSetsDockHtml(armed)}
     </div>`;
 }
 

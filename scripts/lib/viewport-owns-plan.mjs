@@ -26,10 +26,18 @@ async function slide(page, file, dx, dy) {
   return waitForJob(file, (j) => JSON.stringify(j.devices.map((d) => d.placement)) !== before || JSON.stringify(underlayAt(j)) !== plan);
 }
 
+/** Move plan and Lock plan sit behind the rail's More since the right-rail redesign. */
+async function openPageMore(page) {
+  if (await page.locator('[data-rail-more-pop="page"]:not([hidden])').count()) return;
+  await page.click('[data-rail-more="page"]');
+  await page.waitForTimeout(200);
+}
+
 export async function checkMovePlan(ctx, page, file) {
   await clearPick(page);
   const start = readJob(file);
   const hasBox = await page.$("[data-move-plan-together]");
+  await openPageMore(page);
   await page.click("[data-move-plan]");
   await page.waitForTimeout(200);
   const bar = await page.textContent("[data-edit-crumbs]").catch(() => "");
@@ -68,6 +76,7 @@ export async function checkMovePlan(ctx, page, file) {
 export async function checkPlanLockMenus(ctx, page, file) {
   await clearPick(page);
   const was = planLocked(readJob(file));
+  await openPageMore(page);
   await page.click(".pp-row [data-plan-lock]");
   const flipped = await waitForJob(file, (j) => planLocked(j) !== was);
   const vp = await viewportMapper(page);

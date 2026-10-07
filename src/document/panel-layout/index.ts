@@ -1,6 +1,8 @@
+import { manTrapPartners } from "../set-schedules/man-trap.ts";
+import { panelModelHint } from "./model-hint.ts";
 import { buildPanel, familyOfDoors, portText, type PanelBuild } from "./build.ts";
 import { checkPanel, type PanelFinding } from "./check.ts";
-import { assignDoors, jobDoors, jobPanels, sheetBuildingOf, type JobDoor, type PanelHost } from "./doors.ts";
+import { assignDoors, jobDoors, jobPanels, sheetBuildingOf, type JobDoor, type PanelHost, type SplitManTrap } from "./doors.ts";
 import { isWirelessDoor, jobGateways, pairLocks, VERKADA_GATEWAYS } from "./wireless.ts";
 import { panelHands } from "./hand.ts";
 import { isRemoved } from "../device-status.ts";
@@ -77,7 +79,8 @@ export function panelJob(host: PanelHost): PanelJob {
   const gateways = jobGateways(host);
   const ported = [...doors.filter((door) => !locks.includes(door)), ...gateways];
   const buildingOf = sheetBuildingOf(host);
-  const landed = assignDoors(ported, panels, buildingOf);
+  const splits: SplitManTrap[] = [];
+  const landed = assignDoors(ported, panels, buildingOf, splits);
   const paired = pairLocks(locks, gateways);
   // His hand changes to each panel (slice 11): ports, supply models, boards hidden or added.
   const hands = panelHands(host);
@@ -127,6 +130,25 @@ export function panelJob(host: PanelHost): PanelJob {
     const names = odd.length <= 3 ? odd.join(", ") : `${odd.slice(0, 2).join(", ")} and ${odd.length - 2} more`;
     return [{ panel: build.panel.tag, kind: "boards", text: `Two systems: ${build.panel.tag} is a ${SYSTEM_WORDS[build.family]} panel, and ${odd.length === 1 ? `door ${names} uses a` : `${odd.length} of its doors (${names}) use`} ${SYSTEM_WORDS[first]} Typical${odd.length === 1 ? "" : "s"}. Give ${odd.length === 1 ? "it a panel of its own" : "them a panel of their own"}, or a ${SYSTEM_WORDS[build.family]} Typical.` }];
   });
+  // A man-trap pair no panel had two free ports for: the halves cannot interlock across panels (bughunt 20, Left 3).
+  const split: PanelFinding[] = splits.flatMap(([a, b]) => {
+    const home = landed.get(a.id) ?? landed.get(b.id);
+    return [{ panel: home?.tag ?? "", door: a.name, deviceId: a.lead.id, kind: "port", text: `Man trap split: doors ${a.name} and ${b.name} must share a panel, and no panel has two free ports. Free a port on ${home?.tag ?? "a panel"}, or add a controller.` }];
+  });
+  // A man-trap door with no partner on its panel (a hand pick, a third A10): its interlock lands nowhere.
+  // I01's Notes said so, but Issue did not (bughunt 20). Pairs no panel had room for say so above.
+  const inSplit = new Set(splits.flatMap(([a, b]) => [a.id, b.id]));
+  const traps = ported.filter((door) => door.wiring?.cables.some((cable) => cable.id === "IL") && landed.has(door.id));
+  const partners = manTrapPartners(traps.map((door) => ({ key: door.id, group: landed.get(door.id)!.tag, door: door.name })));
+  const lonely: PanelFinding[] = traps.filter((door) => partners.get(door.id) === null && !inSplit.has(door.id)).map((door) => {
+    const tag = landed.get(door.id)!.tag;
+    return { panel: tag, door: door.name, deviceId: door.lead.id, kind: "landing", text: `Man trap alone: door ${door.name} is the only man-trap door (Type A10) on ${tag}, so no door interlocks it. Land the other vestibule door on ${tag} too, or give ${door.name} another Type.` };
+  });
+  // A Model Plot doesn't know ("AC99"): the card says what Plot draws instead, and now Issue does too (bughunt 20).
+  const unknownModels: PanelFinding[] = builds.flatMap((build) => {
+    const hint = panelModelHint(build);
+    return hint ? [{ panel: build.panel.tag, deviceId: build.panel.device.id, kind: "boards" as const, text: `Model unknown: ${hint} Fix ${build.panel.tag}'s Model, or clear it to let Plot pick.` }] : [];
+  });
   // Integration: the landed cable (model-linking) wins; a Panel field that disagrees with it is a finding.
   const torn: PanelFinding[] = doors.flatMap((door) => {
     const panel = landed.get(door.id);
@@ -146,7 +168,7 @@ export function panelJob(host: PanelHost): PanelJob {
     doors,
     gateways,
     get findings() {
-      findings ??= [...lost, ...alone, ...torn, ...away, ...mixed, ...builds.flatMap(checkPanel)];
+      findings ??= [...lost, ...alone, ...split, ...lonely, ...unknownModels, ...torn, ...away, ...mixed, ...builds.flatMap(checkPanel)];
       return findings;
     },
   };

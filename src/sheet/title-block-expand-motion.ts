@@ -86,13 +86,14 @@ export function insetFor(box: BoxLike, clip: BoxLike, scale: number): Inset {
 }
 
 /**
- * The scale the card shows the title block at: as big as fits across, never
- * below `min` (the smallest type still reads, about 12 px) and never above 1.
- * Below the fit width the card scrolls sideways inside itself.
+ * The scale the card shows the title block at: the whole strip across the
+ * canvas between the rails, never above `max` (Isaiah, 2026-10-07: "I just
+ * said have it fit between the rails"). It is one strip, the Sheet's shape,
+ * at every width, and the card never scrolls sideways.
  */
-export function expandScale(available: number, layoutWidth: number, min = 0.75, max = 1): number {
-  if (!(available > 0) || !(layoutWidth > 0)) return min;
-  return Math.min(max, Math.max(min, available / layoutWidth));
+export function expandScale(available: number, layoutWidth: number, max = 1): number {
+  if (!(available > 0) || !(layoutWidth > 0)) return 0.1;
+  return Math.min(max, available / layoutWidth);
 }
 
 /** The flight's length from `--dur-expand`, so reduced motion makes it 0 (tokens.css). */
