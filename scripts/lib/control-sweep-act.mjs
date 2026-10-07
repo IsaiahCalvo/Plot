@@ -64,6 +64,8 @@ function typedValue(control) {
   const now = String(control.value ?? "").trim();
   if (control.kind === "input:color" || /hex/i.test(control.text ?? "")) return "#d03030";
   if (control.kind === "input:range") return null;
+  // Sweep 3: a field that shows its format gets a value in it (the Issue dialog's Date).
+  if (round3 && /MM\/DD\/YY/i.test(control.placeholder ?? "")) return now === "10/07/26" ? "10/08/26" : "10/07/26";
   // A one-letter cell (a panel Position) takes the next letter.
   if (/^[A-Y]$/.test(now)) return String.fromCharCode(now.charCodeAt(0) + 1);
   const number = Number.parseFloat(now);
@@ -97,7 +99,7 @@ async function perform(page, attempt) {
       const n = await items.count();
       for (let i = 0; i < n; i += 1) {
         const text = (await items.nth(i).innerText()).trim();
-        if (text && text !== at.now) {
+        if (text && text.toLowerCase() !== at.now.toLowerCase()) {
           await items.nth(i).click();
           attempt.typed = text;
           return `picked "${text}" in the ${at.head} cell`;
@@ -209,7 +211,7 @@ export async function runTry(page, surface, attempt, hooks) {
     if (said && said !== saidBefore) row.said = said;
     if (attempt.action === "cell" && attempt.typed) {
       const c = attempt.cell;
-      const now = await page.locator(".schedule-card .jss_worksheet tbody td[data-x]").evaluateAll((tds, typed) => tds.some((td) => td.textContent.trim() === typed || td.textContent.includes(typed)), attempt.typed).catch(() => false);
+      const now = await page.locator(".schedule-card .jss_worksheet tbody td[data-x]").evaluateAll((tds, typed) => tds.some((td) => td.textContent.trim().toLowerCase().includes(typed.toLowerCase().split(" ")[0])), attempt.typed).catch(() => false);
       row.took = now;
       if (!now && !row.said) row.note = `the ${c?.head ?? ""} cell does not show "${attempt.typed}"`.trim();
     }

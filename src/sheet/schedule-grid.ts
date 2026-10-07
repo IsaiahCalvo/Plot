@@ -395,8 +395,12 @@ function create(input: { document: PlotDocument; kind: OpenScheduleKind; view: G
       const edits = changes.flatMap((change): GridEdit[] => {
         const deviceId = target.ids[Number(change.y)];
         const column = target.view.columns[Number(change.x)];
+        // A click on the Type list's current pick clears the cell in the engine; a Device always has a
+        // Type, so that click keeps it, instead of saying it "has a Type Plot doesn't know" (control sweep 3).
+        if (column?.key === "type" && String(change.value ?? "").trim() === "") return [];
         return deviceId && column ? [{ deviceId, key: column.key, value: String(change.value ?? "") }] : [];
       });
+      if (edits.length < changes.length) window.setTimeout(() => sync(target, target.view), 0);
       // Let the grid finish the key that made the change (Enter still moves
       // down) before Plot commits and repaints.
       window.setTimeout(() => target.handlers.onEdits(target.kind, edits), 0);
