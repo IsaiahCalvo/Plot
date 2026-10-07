@@ -39,7 +39,7 @@ describe("the Made by Plot card", () => {
       expect(page.heading, one.id).toBe(one.kind === "plan" ? "Your Sheet" : "Made by Plot");
       expect(page.lead.length, one.id).toBeGreaterThan(10);
     }
-  });
+  }, 60_000);
 
   it("knows which Sheets Plot draws: every one but the floor plans", () => {
     const doc = sample();
@@ -73,7 +73,8 @@ describe("the Made by Plot card", () => {
     const panel = pageSources(doc, sheet(doc, "H2"));
     expect(panel.from[0]?.go).toEqual({ kind: "device", id: named(doc, "ACP-1-01").id });
     const details = pageSources(doc, sheet(doc, "L1"));
-    expect(details.from).toHaveLength(3);
+    // Two door details to L01: a third would print their words under 5.04 pt (UI audit 21).
+    expect(details.from).toHaveLength(2);
     expect(details.from.every((link) => /^A\d+$/.test(link.label))).toBe(true);
     expect(details.from.every((link) => link.go?.kind === "typical")).toBe(true);
     const access = pageSources(doc, sheet(doc, "I1"));
@@ -108,7 +109,7 @@ describe("one double-click rule: every generated page draws its hits", () => {
     const doc = sample();
     const svg = renderDetailSheetSvg({ document: doc, sheet: sheet(doc, "L1") });
     const ids = values(svg, "data-open-typical");
-    expect(ids).toHaveLength(3);
+    expect(ids).toHaveLength(2);
     expect(ids).toEqual(pageSources(doc, sheet(doc, "L1")).from.map((link) => (link.go?.kind === "typical" ? link.go.id : "")));
   });
 

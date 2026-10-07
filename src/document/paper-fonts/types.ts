@@ -27,6 +27,8 @@ export const PAPER_FONTS = [
   "dejavu-bold",
   "dejavu-italic",
   "dejavu-bold-italic",
+  // Arial Narrow's twin (vendor/liberation-narrow, GPL v2 with the font exception): plan tags and narrow schedule type.
+  "liberation-narrow",
 ] as const;
 
 export type PaperFont = (typeof PAPER_FONTS)[number];

@@ -28,7 +28,8 @@ describe("one type family on every page", () => {
       "/LiberationSans",
       "/LiberationSans-Bold",
       "/LiberationSans-Italic",
-      "/LiberationSans",
+      // The narrow face is Liberation Sans Narrow, Arial Narrow's twin (UI audit 21).
+      "/LiberationSansNarrow",
       "/LiberationSans",
       "/LiberationSans-Bold",
     ]);
