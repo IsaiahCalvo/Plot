@@ -56,6 +56,8 @@ export type WallFieldHost = {
   readonly riser?: import("../closets.ts").RiserData;
   /** The closets' switch equipment names the rack's switches (gear.ts). */
   readonly equipment?: readonly ModelEquipment[];
+  /** Where each cable lands: a pole's NetWay draws the PoE port each camera is on (enclosure-gear.ts). */
+  readonly cableRuns?: readonly import("../links/types.ts").CableRun[];
   /** His hand changes: the closet's four choices (closet-choices.ts) and the wall boxes' (gear-overrides.ts). */
   readonly overrides?: import("../overrides.ts").Overrides;
 };

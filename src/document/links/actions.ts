@@ -209,7 +209,7 @@ export function applyLinkAction(host: LinkHost, action: LinkAction): Partial<Lin
 export type LandTarget =
   | { readonly equipmentId: string }
   | { readonly deviceId: string; readonly closetId: string | null }
-  | { readonly newSwitch: { readonly id?: string; readonly name: string; readonly closetId: string; readonly byOthers?: boolean } };
+  | { readonly newSwitch: { readonly id?: string; readonly name: string; readonly closetId: string; readonly byOthers?: boolean; readonly portCount?: number; readonly maker?: string; readonly model?: string } };
 
 function landTarget(host: LinkHost, on: LandTarget): { target: Equipment; list: readonly Equipment[] } {
   const equipment = equipmentOf(host);
@@ -222,6 +222,9 @@ function landTarget(host: LinkHost, on: LandTarget): { target: Equipment; list: 
     return { target, list: [...equipment, target] };
   }
   need(closetsOf(host), on.newSwitch.closetId, "closet");
-  const target: Equipment = { id: on.newSwitch.id ?? newId("eq"), kind: "switch", name: on.newSwitch.name.trim(), closetId: on.newSwitch.closetId, ...(on.newSwitch.byOthers ? { byOthers: true } : {}) };
+  const { portCount, maker, model } = on.newSwitch;
+  // A pole's NetWay knows its four ports and its model (pole-switch.ts).
+  const known = { ...(portCount ? { portCount } : {}), ...(maker ? { maker } : {}), ...(model ? { model } : {}) };
+  const target: Equipment = { id: on.newSwitch.id ?? newId("eq"), kind: "switch", name: on.newSwitch.name.trim(), closetId: on.newSwitch.closetId, ...(on.newSwitch.byOthers ? { byOthers: true } : {}), ...known };
   return { target, list: [...equipment, target] };
 }

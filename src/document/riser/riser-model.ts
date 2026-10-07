@@ -14,6 +14,7 @@ import { isGatewaySpec } from "../panel-layout/wireless.ts";
 import { panelFor, type SetScheduleHost } from "../set-schedules/table.ts";
 import { panelClosetOf } from "../set-schedules/where.ts";
 import { addCables, cableCountText, groupWord, missingCableText, specItems, tagRange } from "./riser-words.ts";
+import { closetsOf } from "../links/types.ts";
 
 /**
  * The riser as data (riser decisions 2, 6, 7): one group per kind of Device,
@@ -178,15 +179,20 @@ export function buildRiserModel(host: RiserHost): RiserModel {
       headEnd.set(home.closet.id, [...(headEnd.get(home.closet.id) ?? []), { id: device.id, name: device.name, codes: codesText(specItems(device.cable), host.cableTypes), ...(system ? { system } : {}) }]);
       continue;
     }
-    const building = deviceBuilding(host, device);
-    addFloor(building, device.buildingFloor);
+    // A camera homed to a pole or outdoor enclosure draws beside it, on the enclosure's building and floor:
+    // a pole in the lot is its own riser page, not the main building's (UI audit 17).
+    const kind = closetsOf(host as never).find((closet) => closet.id === home.closet.id)?.kind;
+    const enclosure = kind === "pole" || kind === "outdoor";
+    const building = enclosure ? home.closet.building : deviceBuilding(host, device);
+    const floor = enclosure ? home.closet.buildingFloor : device.buildingFloor;
+    addFloor(building, floor);
     // A wireless Device (a wireless clock, a radio lock) runs no cable to the closet: the riser leaves it off, as Schneider's does.
     if (device.cable?.kind === "none") continue;
     // A contact or REX on a reader door rides the door's composite cable: the reader's group counts it (door-parts.ts).
     if (readerDoorOf(host, device)) continue;
     const cableKey = cableSpecText(device.cable, host.cableTypes);
-    const key = [building.toLowerCase(), device.buildingFloor, system, home.closet.id, device.seriesId, cableKey].join("|");
-    const bucket = buckets.get(key) ?? { building, floor: device.buildingFloor, system, closetId: home.closet.id, devices: [], overrides: 0 };
+    const key = [building.toLowerCase(), floor, system, home.closet.id, device.seriesId, cableKey].join("|");
+    const bucket = buckets.get(key) ?? { building, floor, system, closetId: home.closet.id, devices: [], overrides: 0 };
     bucket.devices.push(device);
     if (home.reason === "override") bucket.overrides += 1;
     // A door's cables land on its panel: when the panel hangs in another closet, they go on over the backbone.

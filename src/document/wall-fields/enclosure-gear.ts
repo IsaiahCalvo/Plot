@@ -1,7 +1,9 @@
 import type { Device } from "../device.ts";
+import type { CableRun } from "../links/types.ts";
 import type { Equipment } from "./catalog.ts";
 import { homeRunsOf, isSwitchDevice, type Closet, type WallFieldHost } from "./closets.ts";
 import type { ClosetGear, GearItem, Landing } from "./gear.ts";
+import { NETWAY_PORTS, poleSwitches } from "../pole-switch.ts";
 
 /**
  * What a pole or outdoor enclosure holds (bughunt 14, left 2), from the
@@ -14,8 +16,6 @@ import type { ClosetGear, GearItem, Landing } from "./gear.ts";
  * switch and its power supply: no catalog part yet, so they print as typed
  * parts for him to choose. The 120 VAC is the electrician's either way.
  */
-
-const NETWAY_PORTS = 4;
 
 export const NETWAY: Equipment = {
   id: "NETWAY", kind: "networkSwitch", label: "NetWay", maker: "Altronix",
@@ -56,13 +56,37 @@ export function enclosureGear(host: WallFieldHost, closet: Closet): ClosetGear {
   const surge = cables.map((cable, n) => item(DITEK_SURGE, `surge:${n + 1}`, `SP-${n + 1}`, [{ deviceId: cable.device.id, tag: cable.device.name, code: cable.code, at: "IN" }]));
   const wall: GearItem[] = [];
   if (closet.enclosure === "pole") {
-    const count = Math.max(1, Math.ceil(cables.length / NETWAY_PORTS));
-    for (let k = 0; k < count; k += 1) {
-      const mine = cables.slice(k * NETWAY_PORTS, (k + 1) * NETWAY_PORTS);
-      const lands = mine.map((cable, n) => ({ deviceId: cable.device.id, tag: cable.device.name, code: cable.code, at: `PoE ${n + 1}` }));
-      const device = switches[k];
-      wall.push(item(NETWAY, `netway:${k + 1}`, device?.name ?? (k === 0 ? base : `${base}-${k + 1}`), lands, device?.id));
+    // Each NetWay draws the cameras landed on its PoE ports (pole-switch.ts); a camera not landed yet takes the next free port.
+    const netways = closet.implicit ? [] : poleSwitches(host, closet.key);
+    const onNetway = (run: CableRun): number => (run.b.kind === "port" ? netways.findIndex((sw) => sw.id === (run.b as { equipmentId: string }).equipmentId) : -1);
+    const runs = host.cableRuns ?? [];
+    const slots: { name?: string; deviceId?: string; lands: Landing[] }[] = netways.map((sw) => ({ name: sw.name, ...(sw.deviceId ? { deviceId: sw.deviceId } : {}), lands: [] }));
+    const waiting: { device: Device; code: string }[] = [];
+    const used = new Set<string>();
+    for (const cable of cables) {
+      const run = runs.find((one) => !used.has(one.id) && one.a.kind === "device" && one.a.deviceId === cable.device.id && onNetway(one) >= 0);
+      if (!run || run.b.kind !== "port") {
+        waiting.push(cable);
+        continue;
+      }
+      used.add(run.id);
+      slots[onNetway(run)]!.lands.push({ deviceId: cable.device.id, tag: cable.device.name, code: cable.code, at: `PoE ${run.b.port}` });
     }
+    for (const cable of waiting) {
+      let slot = slots.find((one) => one.lands.length < NETWAY_PORTS);
+      if (!slot) slots.push((slot = { lands: [] }));
+      const open = slot;
+      const free = Array.from({ length: NETWAY_PORTS }, (_, n) => `PoE ${n + 1}`).find((at) => !open.lands.some((land) => land.at === at))!;
+      open.lands.push({ deviceId: cable.device.id, tag: cable.device.name, code: cable.code, at: free });
+    }
+    if (slots.length === 0) slots.push({ lands: [] });
+    const first = netways[0]?.name ?? base;
+    slots.forEach((slot, k) => {
+      const device = switches[k];
+      const lands = [...slot.lands].sort((a, b) => a.at.localeCompare(b.at, undefined, { numeric: true }));
+      wall.push(item(NETWAY, `netway:${k + 1}`, slot.name ?? device?.name ?? (k === 0 ? first : `${first}-${k + 1}`), lands, slot.deviceId ?? device?.id));
+    });
+    const count = slots.length;
     if (count > 1) warnings.push(`${closet.name} feeds ${cables.length} cameras. One NetWaySP4BTWPX has ${NETWAY_PORTS} PoE ports, so the pole takes ${count}.`);
   } else {
     wall.push(item(NEMA_BOX, "enclosure", `ENC-${closet.name.split(" (")[0]}`));

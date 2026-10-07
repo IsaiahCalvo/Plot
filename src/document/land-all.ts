@@ -6,6 +6,7 @@ import type { PlotDocument } from "./model.ts";
 import { closetSwitchByOthers } from "./closet-network.ts";
 import { typicalCodeOf } from "./systems/host.ts";
 import { isAmplifier } from "./systems/paging-zones.ts";
+import { isPoleCloset, landPoles, poleLandAction, poleLands } from "./pole-switch.ts";
 
 /**
  * "Land all on SW-1-01" (first-use ruling 2026-10-03): every data cable homed
@@ -159,6 +160,12 @@ export function landAllPlan(host: LandHost, closet: Closet): LandAllPlan | null 
     return { closet, switchName: `${head.name} TL-SG1016PE`, isNew: false, count: ampLands.length, action: { type: "landRuns", on: ampLands[0]!.on, lands: ampLands } };
   }
   const sw = closetSwitch(host, closet);
+  if (isPoleCloset(closet) && ampLands.length === 0 && (!sw || sw.kind === "equipment")) {
+    // A pole's cables land on its NetWay's four PoE ports, and a fifth camera takes a second NetWay (pole-switch.ts).
+    const lands = poleLands(host, closet, runs, newSwitchName(closet, closetsOf(host)));
+    if (lands.length === 0) return null;
+    return { closet, switchName: lands[0]!.name, isNew: !sw, count: lands.length, action: poleLandAction(lands) };
+  }
   const equipment = sw?.kind === "equipment" ? sw.equipment : null;
   const fiber = runs.filter((run) => isFiberRun(host, run));
   const copper = runs.filter((run) => !fiber.includes(run));
@@ -184,6 +191,7 @@ export function landAllPlans(host: LandHost): LandAllPlan[] {
  */
 export function autoLandNew<H extends LandHost>(before: LandHost, after: H): H {
   if (closetsOf(after).length === 0) return after;
+  after = landPoles(before, after, unlandedIn, (closet) => newSwitchName(closet, closetsOf(after)));
   const had = new Set(runsOf(before).map((run) => run.id));
   const fresh = runsOf(after).filter((run) => !had.has(run.id) && run.slot && run.a.kind === "device" && run.b.kind === "open" && isDataRun(after, run));
   if (fresh.length === 0) return after;
@@ -201,7 +209,7 @@ export function autoLandNew<H extends LandHost>(before: LandHost, after: H): H {
   let host: H = after;
   for (const { closet, runs } of byCloset.values()) {
     const sw = closetSwitch(host, closet);
-    if (!sw) continue;
+    if (!sw || isPoleCloset(closet)) continue;
     const equipment = sw.kind === "equipment" ? sw.equipment : null;
     const ports = freePorts(host, equipment, runs.length);
     if (ports.length === 0) continue;
@@ -289,7 +297,8 @@ function untieGoneSwitches<H extends LandHost>(host: H): H {
 /** Land `runs` on a closet's switch from its next free ports, as Land all does; the same host when it has none. */
 function landOnCloset<H extends LandHost>(host: H, closet: Closet, runs: readonly CableRun[]): H {
   const sw = closetSwitch(host, closet);
-  if (!sw) return host;
+  // A pole's NetWay takes them after this step, port by port (pole-switch.ts landPoles).
+  if (!sw || isPoleCloset(closet)) return host;
   const known = sw.kind === "equipment" ? sw.equipment : null;
   const ports = freePorts(host, known, runs.length);
   if (ports.length === 0) return host;
