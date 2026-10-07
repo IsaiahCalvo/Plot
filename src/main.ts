@@ -223,6 +223,7 @@ import {
 import { isPaintTool, paintForTool, withToolPaint } from "./document/tool-settings.ts";
 import type { FillStyle } from "./document/fill-style.ts";
 import type { TextBackground } from "./document/text-background.ts";
+import { DEFAULT_TEXT_SIZE_PT } from "./document/text-size.ts";
 import { loadToolSettings, onToolSettingsChange, setToolSettings, toolSettings } from "./sheet/tool-settings-client.ts";
 import { plainLoadWords } from "./shell/load-failure.ts";
 
@@ -4304,6 +4305,7 @@ function drawAction(commit: ShapeCommit, sheetId: string): PlotAction {
       text: commit.text ?? "",
       stroke: commit.stroke,
       ...nextBackground("text"),
+      sizePt: nextTextSize("text"),
     };
   }
   if (commit.type === "drawCallout") {
@@ -4319,6 +4321,7 @@ function drawAction(commit: ShapeCommit, sheetId: string): PlotAction {
       text: commit.text ?? "",
       stroke: commit.stroke,
       ...nextBackground("callout"),
+      sizePt: nextTextSize("callout"),
     };
   }
   if (commit.type === "drawView") {
@@ -4331,6 +4334,11 @@ function drawAction(commit: ShapeCommit, sheetId: string): PlotAction {
 function nextFill(tool: "polygon" | "rectangle" | "circle" | "cloud"): { fillStyle?: FillStyle } {
   const fill = paintForTool(toolSettings(), tool).fill;
   return fill && fill.kind !== "none" ? { fillStyle: fill } : {};
+}
+
+/** The size a new Text box or Callout gets: the one that tool last used, 6.29 pt on 11x17 at first (text-size.ts). */
+function nextTextSize(tool: "text" | "callout"): number {
+  return paintForTool(toolSettings(), tool).sizePt ?? DEFAULT_TEXT_SIZE_PT;
 }
 
 /** The background a new Text box or Callout gets: the one that tool last used, when not the default. */
@@ -5433,7 +5441,7 @@ function provideSlots(): void {
         return null;
       }
       const g = shape.geom;
-      return { box: { xIn: g.origin.xIn, yIn: g.origin.yIn, widthIn: g.widthIn, heightIn: g.heightIn }, text: g.text };
+      return { box: { xIn: g.origin.xIn, yIn: g.origin.yIn, widthIn: g.widthIn, heightIn: g.heightIn, ...(g.sizePt ? { sizePt: g.sizePt } : {}) }, text: g.text };
     },
     commit: (shapeId, text) => {
       void editShapeText(shapeId, text);

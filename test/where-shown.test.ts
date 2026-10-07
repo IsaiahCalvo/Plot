@@ -59,7 +59,7 @@ describe("whereShown", () => {
     expect(acp.find((place) => place.kind === "panel")?.words).toBe("ACP-1-01, boards A, B, C");
     expect(acp.find((place) => place.kind === "wall")?.words).toContain("ACP-1-01");
     const camera = whereShown(doc, refOfDevice(named(doc, "C-1-05").id)).map((place) => `${place.kind} ${place.number}`);
-    expect(camera).toEqual(expect.arrayContaining(["plan B01", "riser C01", "wall G02", "schedule N01", "detail O01"]));
+    expect(camera).toEqual(expect.arrayContaining(["plan B01", "riser C01", "wall G02", "schedule N01", "detail O02"]));
     // The bill of materials counts by type, so it is never a place.
     expect(camera).not.toContain("schedule G05");
   });

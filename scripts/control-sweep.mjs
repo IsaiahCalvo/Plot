@@ -2,7 +2,7 @@
 //
 //   npm run site:build            (once, or after a change)
 //   node scripts/control-sweep.mjs [--only <words>,<words>] [--round 5] [--out <dir>]
-//                                  [--shard 2/4] [--resume] [--merge 4] [--dry]
+//                                  [--shard 2/4] [--resume] [--merge 4] [--dry] [--site <dir>]
 //
 // Serves dist-site/ (the whole app with the Sample School, kept in the
 // browser), and for every surface (top bar, page tabs, dock, left panels,
@@ -73,7 +73,8 @@ const chosen = shardOf(
 );
 if (shard) console.log(`Part ${shard.index} of ${shard.count}: ${chosen.length} surfaces${resume ? `, ${prior.done.size} done before` : ""}`);
 
-const server = await serveStatic(path.join(ROOT, "dist-site"));
+// --site <dir>: serve a frozen copy of the built site, so a rebuild mid-run does not change it.
+const server = await serveStatic(path.resolve(arg("--site") ?? path.join(ROOT, "dist-site")));
 const browser = await sweepBrowser({ url: server.url });
 let page = null;
 /** The browser itself is gone: stop here, keep what is saved, and say how to pick it up. */

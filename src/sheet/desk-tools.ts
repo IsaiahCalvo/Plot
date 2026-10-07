@@ -94,6 +94,9 @@ import { viewportBoxInches, type DeskFocus } from "./title-block.ts";
 import { viewportInchesFromClient } from "./desk.ts";
 import { bindEditCommand } from "./edit-pointer.ts";
 import { editShapeTextInPlace, isEditingText, openTextEditor } from "./text-edit.ts";
+import { DEFAULT_TEXT_SIZE_PT } from "../document/text-size.ts";
+import { paintForTool } from "../document/tool-settings.ts";
+import { toolSettings } from "./tool-settings-client.ts";
 import { textTypeStart } from "./text-type-start.ts";
 import { bindViewConeDrag } from "./view-cone-drag.ts";
 import { bindPathwayEditing, routePress } from "./pathway-drag.ts";
@@ -1116,6 +1119,8 @@ function askShapeTextIn(commit: DrawCommit, onDone: (text: string) => void): voi
     yIn: Math.min(commit.a.yIn, commit.b.yIn),
     widthIn: Math.abs(commit.b.xIn - commit.a.xIn),
     heightIn: Math.abs(commit.b.yIn - commit.a.yIn),
+    // Typed at the size the box will print at (text-size.ts, UI audit 21).
+    sizePt: paintForTool(toolSettings(), commit.type === "drawCallout" ? "callout" : "text").sizePt ?? DEFAULT_TEXT_SIZE_PT,
   };
   openTextEditor({ box, seed: "", label: commit.type === "drawCallout" ? "Callout text" : "Text box text", onCommit: onDone });
 }

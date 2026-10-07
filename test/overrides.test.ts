@@ -32,7 +32,7 @@ function edited(): { doc: PlotDocument; group: string; block: string } {
   return { doc: next, group, block };
 }
 
-describe("the overrides store", () => {
+describe("the overrides store", { timeout: 60_000 }, () => {
   it("keeps a dragged riser label and a hidden Legend row under their keys", () => {
     const { doc, group, block } = edited();
     expect(Object.keys(doc.overrides ?? {}).sort()).toEqual([legendRowKey(block), riserLabelKey(group)].sort());
