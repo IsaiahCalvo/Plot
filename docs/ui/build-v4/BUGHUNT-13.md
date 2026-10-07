@@ -67,13 +67,18 @@ Tests: `test/bughunt-13.test.ts` (10).
 - Now: Issue: "Note 4 on B01 points at {sheet:B04}, a page you draw. A note follows only pages Plot draws, so it prints "the drawing". Type B04 as plain words." The Notes pane says the same.
 - Fixed in: 744ace9, 5004763.
 
-## Left, with a recommendation
+## Left, with a recommendation (all five done 2026-10-07)
 
 1. **Move to Sheet onto another floor keeps the Device's floor (Medium).** C-1-03 moved to the Second Floor plan stays floor 1: its tag, closet, riser band and the Cable Schedule's "Floor 1" heading all say floor 1 until Renumber (which gives C-2-04 and floor 2) and Send to (which moves its cable). That is the bughunt 8 brief (keep tag and landing). Recommend Move to Sheet across floors say so in its toast: "C-1-03 is on B03 (floor 2) and keeps its floor 1 tag and closet. Renumber it for floor 2."
+   - Done: Plot keeps the tag and closet, as the bughunt 8 brief says, and the toast now says so with a Renumber now button: "Moved C-1-01 to B02 (floor 2). It keeps its floor 1 tag and closet until you renumber it." Renumber now gave C-2-02 on floor 2 on the desk. A toast that offers a step always shows now and the save no longer wipes it (`move-to-sheet-ui.ts`, `main.ts`).
 2. **A default Verkada door fills an AC43's 12 V AUX (Medium).** Eight A6 doors on two AC43s: each AUX feeds four motion sensors, 260 mA of 250 mA, and Issue warns twice on Plot's own choice of boards. Recommend Plot power the fourth sensor from an unused reader port, as the AC41 ruling does, or put three A6 doors on a board.
+   - Done: Plot never draws its own pick overloaded. Sensors fill the 12 V AUX in port order; the next goes to AUX2 on an AC62, else to its own door's reader + and − when that port has room. Verkada's AC43 datasheet gives "1x 12V @ 250mA" AUX and "< 600 mA per reader power port", so Door 4's DS160 (65 mA) shares the AD34's port (250 mA). Eight A6 doors on two AC43s: no warning, H02's Power Budget has a 12 V AUX row per board (195 of 250 mA), the note and the Termination Schedule name doors 104 and 108 and say where L2 Red and Black land. A typed AC42 (250 mA reader port) still warns. Door count rule unchanged. Ruling and sources in `typicals-decisions.md` (`rex-power.ts`, `catalog.ts`).
 3. **The whole set grid hides small schedules under their names (Low).** G01 (Enclosure Schedule) and K01 read blank in the grid: the tile's name sits over the table at the top left. Recommend the name sit above the tile.
+   - Done: a page's name always sits above its page, never on it. Zoomed so far out that the gap is shorter than the name, the name is cut to the gap, and leaves when the gap is too thin to read (`set-page.ts`).
 4. **Two PLTs in one folder both read "Pine Hill High School" in the title bar (Low).** A copied PLT keeps the project name, so the title bar cannot tell them apart. Recommend the title bar add the file name when the folder holds two PLTs.
+   - Done: when the open file's name is not the project name, the header shows it on a second line ("Pine Hill Copy.plt"), and the tooltip always names the open file (`context-rail.ts`, `open-file-name.ts`).
 5. **A third-floor Sheet with its plan taken off prints Devices on blank paper, with no warning (Low).** Recommend an Issue line: "B04 has Devices and no floor plan."
+   - Done: Issue says "B03 has 2 Devices and no floor plan, so they print on blank paper. Place a floor plan on B03, or move the Devices to a Sheet that has one." with Show me. A plan drawn by hand with lines does not warn (`issue-checks.ts`).
 
 ## Checked and fine
 
