@@ -1,0 +1,143 @@
+/* The color popover's picker (src/shell/color-popover.ts), after Kibo UI's color
+   picker: a rounded saturation square, round hue and opacity bars with white
+   thumbs, then the eyedropper, hex and opacity fields on one row. Tokens only;
+   the bar's own color comes in as --cp-color. */
+
+.fs-color-pop {
+  width: 236px;
+  gap: var(--sp-2);
+}
+
+.fs-color-pop .fs-picker {
+  height: 172px;
+}
+
+.fs-color-pop .fs-picker::part(saturation) {
+  border-radius: var(--r-control);
+  border-bottom: 0;
+}
+
+.fs-color-pop .fs-picker::part(hue) {
+  flex: 0 0 12px;
+  margin-top: var(--sp-2);
+  border-radius: 999px;
+}
+
+.fs-color-pop .fs-picker::part(saturation-pointer),
+.fs-color-pop .fs-picker::part(hue-pointer) {
+  width: 16px;
+  height: 16px;
+  border-width: 2px;
+  box-shadow: var(--shadow-popover);
+}
+
+/* Opacity: the color fading to clear, over a checkerboard. */
+.cp-alpha {
+  --cp-check: conic-gradient(var(--hairline-strong) 25%, var(--paper) 0 50%, var(--hairline-strong) 0 75%, var(--paper) 0) 0 0 / 8px 8px;
+  position: relative;
+  flex: none;
+  height: 12px;
+  margin: 0 var(--sp-2);
+  border-radius: 999px;
+  background: linear-gradient(to right, transparent, var(--cp-color)), var(--cp-check);
+  box-shadow: inset 0 0 0 1px var(--hairline-strong);
+  cursor: pointer;
+  touch-action: none;
+}
+
+.cp-alpha-thumb {
+  position: absolute;
+  top: 50%;
+  left: var(--cp-at);
+  width: 16px;
+  height: 16px;
+  border: 2px solid var(--paper);
+  border-radius: 50%;
+  background: linear-gradient(var(--cp-color), var(--cp-color)), var(--cp-check);
+  box-shadow: var(--shadow-popover);
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+}
+
+.cp-alpha:focus-visible {
+  outline: none;
+  box-shadow: inset 0 0 0 1px var(--hairline-strong), var(--focus-ring);
+}
+
+.cp-alpha:focus-visible .cp-alpha-thumb {
+  transform: translate(-50%, -50%) scale(1.15);
+}
+
+.cp-row {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-1);
+}
+
+.cp-dropper {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  width: var(--h-control);
+  height: var(--h-control);
+  padding: 0;
+  border: 0;
+  border-radius: var(--r-control);
+  background: var(--fill);
+  color: var(--ink-muted);
+  cursor: pointer;
+}
+
+.cp-dropper:hover {
+  color: var(--ink);
+}
+
+.cp-dropper:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
+}
+
+.cp-row .cp-hex {
+  flex: 1;
+  min-width: 0;
+}
+
+.cp-pct {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 2px;
+  width: 64px;
+  height: var(--h-control);
+  padding: 0 var(--sp-15);
+  border: 1px solid transparent;
+  border-radius: var(--r-control);
+  background: var(--fill);
+  color: var(--ink-muted);
+}
+
+.cp-pct:focus-within {
+  border-color: var(--accent);
+}
+
+.cp-pct:has(input[aria-invalid="true"]) {
+  border-color: var(--error);
+}
+
+.cp-pct input {
+  width: 100%;
+  min-width: 0;
+  border: 0;
+  background: transparent;
+  color: var(--ink);
+  font: var(--weight-regular) var(--text-sm) / var(--lh-sm) var(--font-mono);
+  padding: 0;
+  text-align: right;
+  outline: none;
+}
+
+@media (max-width: 700px) {
+  .fs-color-pop {
+    width: min(280px, calc(100vw - 16px));
+  }
+}

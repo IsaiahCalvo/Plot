@@ -7,6 +7,7 @@ import {
 import { markSlotDirty } from "../shell/paint-slots.ts";
 import { snapStraight } from "../document/geom.ts";
 import { isTextEntryTarget } from "../document/history.ts";
+import { ownsKeys } from "../shell/own-keys.ts";
 import { isLayerHidden, isLayerLocked } from "../document/layers.ts";
 import { cycleStackPick, devicesAt } from "./stack-pick.ts";
 import { pickFrame } from "./frame-pick.ts";
@@ -1986,7 +1987,7 @@ export function bindShapeEditing(input: {
   };
 
   const onKeyDown = (event: KeyboardEvent): void => {
-    if (isTextEntryTarget(event.target)) {
+    if (isTextEntryTarget(event.target) || ownsKeys(event.target)) {
       return;
     }
     if (event.key === "Escape" && drag) {

@@ -13,8 +13,9 @@ import type { Shape } from "./shapes.ts";
  * (a Polyline's gray, hatch or white, a Wall's solid, hatch or none) as the
  * same look, so old jobs open unchanged.
  */
-export type SolidFill = { readonly kind: "solid"; readonly color: string };
-export type HatchFill = { readonly kind: "hatch"; readonly pattern: string; readonly color: string; readonly scale: number; readonly angleDeg: number };
+/** `opacity` 0 to 1; absent is fully opaque (UI audit 20: the color popover's opacity). */
+export type SolidFill = { readonly kind: "solid"; readonly color: string; readonly opacity?: number };
+export type HatchFill = { readonly kind: "hatch"; readonly pattern: string; readonly color: string; readonly scale: number; readonly angleDeg: number; readonly opacity?: number };
 export type FillStyle = { readonly kind: "none" } | SolidFill | HatchFill;
 export type PaintFill = SolidFill | HatchFill;
 
@@ -54,6 +55,35 @@ export function normalizeHex(value: unknown): string | null {
   return /^[0-9a-f]{6}$/.test(raw) ? `#${raw}` : null;
 }
 
+/**
+ * "#aabbcc" from an 8-digit "#aabbccdd" too, with its alpha as an opacity
+ * (0 to 1). Null when it is not a color.
+ */
+export function parseHexAlpha(value: unknown): { hex: string; opacity: number | null } | null {
+  if (typeof value !== "string") return null;
+  const raw = value.trim().replace(/^#/, "").toLowerCase();
+  if (/^[0-9a-f]{8}$/.test(raw)) return { hex: `#${raw.slice(0, 6)}`, opacity: Math.round((parseInt(raw.slice(6), 16) / 255) * 100) / 100 };
+  const hex = normalizeHex(raw);
+  return hex ? { hex, opacity: null } : null;
+}
+
+/** An opacity checked: 0 to 1, two places. Throws plain words. */
+export function requireOpacity(value: unknown): number {
+  if (typeof value !== "number" || !Number.isFinite(value)) throw new Error("Type an opacity from 0 to 100 percent.");
+  if (value < 0 || value > 1) throw new Error("Opacity runs from 0 to 100 percent.");
+  return Math.round(value * 100) / 100;
+}
+
+/** `{ opacity }` when under 1, else nothing: a fully opaque paint saves as it always did. */
+export function opacityPart(value: number | undefined): { opacity?: number } {
+  return value !== undefined && value < 1 ? { opacity: value } : {};
+}
+
+/** A saved opacity read leniently. */
+export function parseOpacity(value: unknown): number | undefined {
+  return typeof value === "number" && Number.isFinite(value) && value >= 0 && value < 1 ? Math.round(value * 100) / 100 : undefined;
+}
+
 export function requireHex(value: unknown, what = "color"): string {
   const hex = normalizeHex(value);
   if (!hex) throw new Error(`Type the ${what} as a hex code, like #1e6fd9.`);
@@ -87,6 +117,7 @@ export type FillStyleInput = {
   readonly pattern?: string;
   readonly scale?: number;
   readonly angleDeg?: number;
+  readonly opacity?: number;
 };
 
 /** A checked Fill from a request, keeping what it leaves out from `base`. Throws plain words. */
@@ -103,7 +134,8 @@ export function cleanFillStyle(input: FillStyleInput, base: FillStyle = { kind: 
   const swapped = base.kind !== "none" && base.kind !== kind && (base.kind === "solid" ? STOCK_SOLIDS.has(base.color) : base.color === defaults.hatch || base.color === HATCH_COLOR);
   const baseColor = base.kind === "none" || swapped ? stock : base.color;
   const color = input.color !== undefined ? requireHex(input.color, "fill color") : baseColor;
-  if (kind === "solid") return { kind: "solid", color };
+  const alpha = opacityPart(input.opacity !== undefined ? requireOpacity(input.opacity) : base.kind === "none" ? undefined : base.opacity);
+  if (kind === "solid") return { kind: "solid", color, ...alpha };
   if (kind !== "hatch") throw new Error("Fill is None, Solid or Hatch.");
   const old = base.kind === "hatch" ? base : null;
   const pattern = input.pattern !== undefined ? requirePattern(input.pattern) : (old?.pattern ?? DEFAULT_HATCH);
@@ -115,6 +147,7 @@ export function cleanFillStyle(input: FillStyleInput, base: FillStyle = { kind: 
     color,
     scale: input.scale !== undefined ? requireHatchScale(input.scale) : (keep ?? Math.round(defaults.scale * paperFactor(pattern) * 1000) / 1000),
     angleDeg: input.angleDeg !== undefined ? requireHatchAngle(input.angleDeg) : (old?.angleDeg ?? 0),
+    ...alpha,
   };
 }
 
@@ -125,19 +158,21 @@ export function parseFillStyle(raw: unknown): FillStyle | undefined {
   if (value.kind === "none") return { kind: "none" };
   const color = normalizeHex(value.color);
   if (!color) return undefined;
-  if (value.kind === "solid") return { kind: "solid", color };
+  const alpha = opacityPart(parseOpacity(value.opacity));
+  if (value.kind === "solid") return { kind: "solid", color, ...alpha };
   if (value.kind !== "hatch") return undefined;
   const pattern = typeof value.pattern === "string" ? hatchPattern(value.pattern)?.name ?? DEFAULT_HATCH : DEFAULT_HATCH;
   const scale = typeof value.scale === "number" && Number.isFinite(value.scale) ? Math.min(MAX_HATCH_SCALE, Math.max(MIN_HATCH_SCALE, value.scale)) : 1;
   const angleDeg = typeof value.angleDeg === "number" && Number.isFinite(value.angleDeg) ? ((value.angleDeg % 360) + 360) % 360 : 0;
-  return { kind: "hatch", pattern, color, scale, angleDeg };
+  return { kind: "hatch", pattern, color, scale, angleDeg, ...alpha };
 }
 
 /** Same look: two Fills that paint alike. */
 export function fillKey(style: FillStyle): string {
   if (style.kind === "none") return "none";
-  if (style.kind === "solid") return `solid:${style.color}`;
-  return `hatch:${style.pattern}:${style.color}:${style.scale}:${style.angleDeg}`;
+  const alpha = style.opacity !== undefined && style.opacity < 1 ? `@${style.opacity}` : "";
+  if (style.kind === "solid") return `solid:${style.color}${alpha}`;
+  return `hatch:${style.pattern}:${style.color}:${style.scale}:${style.angleDeg}${alpha}`;
 }
 
 export function sameFill(a: FillStyle, b: FillStyle): boolean {
