@@ -33,6 +33,7 @@ const arg = (name) => {
   return at >= 0 ? process.argv[at + 1] : undefined;
 };
 const round = arg("--round");
+const dry = process.argv.includes("--dry");
 useRound3(Number(round ?? 3) >= 3);
 const only = arg("--only")?.toLowerCase().split(",").map((s) => s.trim()).filter(Boolean);
 const outDir = path.resolve(arg("--out") ?? path.join(ROOT, "docs", "ui", "control-sweep"));
@@ -89,14 +90,20 @@ try {
     if (round && !(surface.rounds ?? [String(surface.round ?? 1)]).includes(round)) continue;
     console.log(`== ${surface.name} (${secs()})`);
     // Sweep 3: a surface of checks does what he would, start to end, and says what should happen.
-    if (surface.checks) {
-      for (const check of surface.checks) {
+    if (surface.checks && !dry) {
+      // Sweep 4: a list of checks can be worked out on the page (every command the command line has).
+      let checks = surface.checks;
+      if (typeof checks === "function") {
+        await fresh(surface);
+        checks = await checks(page);
+      }
+      for (const check of checks) {
         const row = { surface: surface.name, where: surface.where, control: check.control, action: check.expected, signals: [], note: "" };
         try {
           await fresh(surface);
-          const got = await check.run(page);
+          const got = await check.run(page, { fresh: () => fresh(surface) });
           row.note = got.happened;
-          row.verdict = got.ok ? "ok" : "wrong";
+          row.verdict = got.skip ? "skip" : got.ok ? "ok" : "wrong";
         } catch (error) {
           row.note = `could not finish: ${String(error.message).split("\n")[0].slice(0, 140)}`;
           row.verdict = "broken";
@@ -117,7 +124,7 @@ try {
     }
     // A surface that prints: the PDF as it issues before any control is touched.
     let paper = null;
-    if (surface.pdf) {
+    if (surface.pdf && !dry) {
       paper = await issuePdf(page).then((b) => (b ? readPdf(b) : null)).catch(() => null);
       await fresh(surface);
     }
@@ -127,6 +134,11 @@ try {
       return [];
     });
     const controls = listed.filter((c) => !(surface.skip ?? []).some((s) => c.key.includes(s)));
+    // --dry: set each surface up and count its controls, to check the setups.
+    if (dry) {
+      console.log(`  ${controls.length} controls: ${controls.slice(0, 40).map((c) => c.text || c.key.split("|")[0]).join(" · ")}`);
+      continue;
+    }
     const hooks = {
       reset: () => fresh(surface),
       paperBefore: async () => paper,
