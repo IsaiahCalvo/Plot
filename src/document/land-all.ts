@@ -223,7 +223,7 @@ export function autoLandNew<H extends LandHost>(before: LandHost, after: H): H {
  * same host back when nothing ties.
  */
 export function adoptSwitchDevices<H extends LandHost>(input: H): H {
-  const host = untieGoneSwitches(input);
+  const host = rehomeLooseSwitches(untieGoneSwitches(input));
   const list = equipmentOf(host);
   const loose = list.filter((item) => item.kind === "switch" && item.closetId && !item.deviceId && !item.typed);
   if (loose.length === 0) return host;
@@ -254,6 +254,22 @@ export function adoptSwitchDevices<H extends LandHost>(input: H): H {
  * it (bughunt 6: it kept the gone Device's tag and left the parts list). A
  * Switch Device still in that closet takes it over in the same step.
  */
+/**
+ * A switch Device whose closet was deleted stands in no closet (Issue says so, links/check.ts).
+ * Sent to a closet from its card or the bar, its switch joins that closet, cables and all (bughunt 14).
+ */
+function rehomeLooseSwitches<H extends LandHost>(host: H): H {
+  const list = equipmentOf(host);
+  const ids = new Set(closetsOf(host).map((closet) => closet.id));
+  const byId = new Map(host.devices.map((device) => [device.id, device]));
+  const home = (item: Equipment): string | undefined => {
+    const device = item.deviceId ? byId.get(item.deviceId) : undefined;
+    return item.kind === "switch" && item.closetId === null && device?.homeClosetId && ids.has(device.homeClosetId) ? device.homeClosetId : undefined;
+  };
+  if (!list.some((item) => home(item))) return host;
+  return { ...host, equipment: list.map((item) => (home(item) ? { ...item, closetId: home(item)! } : item)) };
+}
+
 function untieGoneSwitches<H extends LandHost>(host: H): H {
   const list = equipmentOf(host);
   const ids = new Set(host.devices.map((device) => device.id));

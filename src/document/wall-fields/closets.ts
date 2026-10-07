@@ -71,6 +71,8 @@ export type Closet = {
   /** Devices homed here that need a home run, by tag. */
   readonly field: readonly Device[];
   readonly setting: ClosetSetting;
+  /** A pole or outdoor enclosure (links/types.ts ClosetKind): Section G draws the enclosure, not a wall. */
+  readonly enclosure?: "pole" | "outdoor";
 };
 
 export const IMPLICIT_CLOSET_KEY = "main-closet";
@@ -117,7 +119,7 @@ function distance(a: Device, b: Device): number {
   return Math.hypot(p.xIn - q.xIn, p.yIn - q.yIn);
 }
 
-type Draft = { key: string; name: string; floor: number; implicit: boolean; headEnds: Device[]; field: Device[] };
+type Draft = { key: string; name: string; floor: number; implicit: boolean; headEnds: Device[]; field: Device[]; enclosure?: "pole" | "outdoor" };
 
 /** Which closet a Device homes to, by riser decision 4. */
 function homeOf(device: Device, drafts: readonly Draft[]): Draft | undefined {
@@ -145,7 +147,7 @@ function modelDrafts(host: WallFieldHost, zones: Readonly<Record<string, string>
   const model = modelClosetsOf(host);
   if (model.length === 0) return null;
   // "MDF (120)": the closet's name with its room, as H01 and the schedules name it (first-use ruling 2026-10-03).
-  const drafts: Draft[] = model.map((c) => ({ key: c.id, name: modelClosetText(c), floor: c.buildingFloor, implicit: false, headEnds: [], field: [] }));
+  const drafts: Draft[] = model.map((c) => ({ key: c.id, name: modelClosetText(c), floor: c.buildingFloor, implicit: false, headEnds: [], field: [], ...(c.kind === "pole" || c.kind === "outdoor" ? { enclosure: c.kind } : {}) }));
   const byId = (id: string | undefined) => drafts.find((d) => d.key === id);
   for (const device of host.devices.filter((d) => isHeadEnd(host.stencil, d) && !isRemoved(d)).sort(byTag)) {
     const room = closetKeyOf(roomOf(device, zones));

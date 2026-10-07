@@ -13,7 +13,9 @@ export { PORTS_PER_PANEL, PORTS_PER_SWITCH } from "../gear-model/rules.ts";
 
 export type GearKind =
   | "controller" | "lockPower" | "unified" | "alarmPanel" | "pagingHead" | "lensHead" | "masterClock"
-  | "rack" | "patchPanel" | "networkSwitch" | "cableManager" | "fiberEnclosure" | "pdu" | "ups" | "nvr";
+  | "rack" | "patchPanel" | "networkSwitch" | "cableManager" | "fiberEnclosure" | "pdu" | "ups" | "nvr"
+  // A pole or outdoor enclosure's own gear (enclosure-gear.ts).
+  | "outdoorEnclosure" | "surge" | "dcSupply";
 
 export type Equipment = {
   readonly id: string;

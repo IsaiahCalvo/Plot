@@ -74,6 +74,8 @@ function switchDeviceByOthers(host: SetScheduleHost, device: Device): boolean {
 }
 
 function deviceGroup(host: SetScheduleHost, devices: readonly Device[]): SetGroup {
+  // A switch in a pole or outdoor enclosure is bought as that enclosure's switch, under Head End (bughunt 14).
+  const inEnclosure = new Set(enclosureGearOf(host).flatMap((g) => g.wall.flatMap((item) => (item.deviceId ? [item.deviceId] : []))));
   const buckets = new Map<string, { block: string; category: string; typical: Typical | null; devices: Device[] }>();
   for (const device of devices) {
     const typical = typicalOf(host, device);
@@ -90,8 +92,8 @@ function deviceGroup(host: SetScheduleHost, devices: readonly Device[]): SetGrou
       const first = typical?.parts.find((part) => part.key === 1);
       const byOthers = !typical && bucket.devices.every((device) => switchDeviceByOthers(host, device));
       // An ACP is drawn on its H Sheet and counted board by board under Head End, not missing a Typical (CLI-E2E-2).
-      const panel = !typical && bucket.devices.every((device) => blockOf(host, device)?.figure === "acp");
-      const what = typical ? `${typicalCode(typical)} ${typical.subtitle || typical.title}`.trim() : byOthers ? `${bucket.category} (by others)` : panel ? `${bucket.category}, see Head End and the H Sheets` : `${bucket.category}, no Typical yet`;
+      const panel = !typical && bucket.devices.every((device) => blockOf(host, device)?.figure === "acp" || inEnclosure.has(device.id));
+      const what = typical ? `${typicalCode(typical)} ${typical.subtitle || typical.title}`.trim() : byOthers ? `${bucket.category} (by others)` : panel ? `${bucket.category}, see Head End${bucket.devices.every((device) => inEnclosure.has(device.id)) ? "" : " and the H Sheets"}` : `${bucket.category}, no Typical yet`;
       return {
         deviceIds: bucket.devices.map((device) => device.id),
         cells: [typical ? typicalCode(typical) : bucket.block, what, typical ? tbd(first?.maker ?? "", false) : "", typical ? tbd(first?.partNumber ?? "", false) : "", String(bucket.devices.length), floorsText(bucket.devices)],
@@ -174,6 +176,11 @@ function runsText(entry: { runs: number; feet: number; measured: number }): stri
  */
 const NOT_OURS = /by others|\(existing\)/i;
 
+/** The pole and outdoor enclosures' gear (enclosure-gear.ts). */
+function enclosureGearOf(host: SetScheduleHost) {
+  return wallFieldPlan(host as unknown as WallFieldHost).gear.filter((g) => !!g.closet.enclosure);
+}
+
 function headEndGroup(host: SetScheduleHost): SetGroup {
   const items = new Map<string, { item: string; description: string; maker: string; part: string; qty: number; where: Set<string>; ids: Set<string> }>();
   const add = (item: string, product: Pick<Product, "maker" | "model" | "description">, where: string, deviceId?: string): void => {
@@ -198,12 +205,19 @@ function headEndGroup(host: SetScheduleHost): SetGroup {
     for (const battery of build.batteries) add("Battery", mark(battery), tag, id);
     for (const other of build.others) add("Part", mark(other), tag, id);
   }
+  // A pole or outdoor enclosure's own gear: the NetWay or the NEMA box, its switch and supply, a surge protector per camera.
+  const enclosureClosets = new Set<string>();
+  for (const g of enclosureGearOf(host)) {
+    enclosureClosets.add(g.closet.key);
+    for (const box of g.wall) add(box.kind === "surge" ? "Surge" : box.kind === "outdoorEnclosure" ? "Enclosure" : box.kind === "dcSupply" ? "Supply" : "Switch", { maker: box.maker, model: box.partNumber, description: box.description }, `${box.tag} in ${g.closet.name}`, box.deviceId);
+  }
   const words: Record<string, string> = { switch: "Network Switch", patchPanel: "Patch Panel", power: "Power Supply", amplifier: "Amplifier", other: "Equipment" };
   // A closet's switch follows the closet's one "by others" setting (closet-network.ts), as G02 and the riser do.
   const othersOf = (record: { kind: string; closetId: string | null; byOthers?: boolean }): boolean =>
     record.kind === "switch" && record.closetId ? closetSwitchByOthers(host as NetworkHost, record.closetId) : !!record.byOthers;
   for (const record of equipmentOf(host)) {
     if (record.deviceId || record.kind === "panel" || record.typed) continue;
+    if (record.kind === "switch" && record.closetId && enclosureClosets.has(record.closetId)) continue;
     const ports = record.portCount ? `, ${record.portCount} ports` : "";
     const closet = closetsOf(host).find((item) => item.id === record.closetId)?.name;
     add(record.name || (words[record.kind] ?? "Equipment"), { maker: record.maker ?? "", model: record.model ?? "", description: `${words[record.kind] ?? "Equipment"}${ports}${othersOf(record) ? " (by others)" : ""}` }, closet ? `${record.name} in ${closet}` : record.name);

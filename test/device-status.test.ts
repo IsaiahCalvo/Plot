@@ -6,6 +6,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { runCommand } from "../src/agent/commands.ts";
 import { parsePlot, type PlotDocument } from "../src/document/model.ts";
 import { patchingRowsOf } from "../src/document/patching.ts";
+import { issueWarnings } from "../src/agent/issue-warnings.ts";
 import { buildRiserModel } from "../src/document/riser/riser-model.ts";
 
 let root = "";
@@ -87,7 +88,7 @@ describe("device status", { timeout: 120000 }, () => {
   });
 
   it("does not ask to land an existing Device's cable", async () => {
-    const issues = JSON.stringify(await ok("check", JOB));
+    const issues = issueWarnings(docOf()).join("\n");
     expect(issues).not.toMatch(/C-1-01's|C-1-04's/);
   });
 });

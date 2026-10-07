@@ -4,6 +4,8 @@ import { closetsOf, type Closet, type WallFieldHost } from "./closets.ts";
 import { closetGear, type ClosetGear, type GearItem } from "./gear.ts";
 import { wallPrims, sizeText } from "./draw-wall.ts";
 import { rackPrims } from "./draw-rack.ts";
+import { enclosureGear } from "./enclosure-gear.ts";
+import { enclosurePrims } from "./draw-enclosure.ts";
 import { amps, currentRows, keyLine, keyList, table, tagRanges, terminationRows, type Block } from "./draw-tables.ts";
 
 /**
@@ -15,7 +17,7 @@ import { amps, currentRows, keyLine, keyList, table, tagRanges, terminationRows,
  * across the whole set, as Schneider keeps item 7 the CAT6 panel everywhere.
  */
 
-export type WallColumnKind = "wall" | "rack" | "existing";
+export type WallColumnKind = "wall" | "rack" | "existing" | "enclosure";
 
 export type WallColumn = {
   readonly id: string;
@@ -85,6 +87,16 @@ function rackColumn(gear: ClosetGear, keys: Map<string, number>): Prim[] | null 
   ]);
 }
 
+/** A pole or outdoor enclosure: its elevation, its key, what each cable lands on, and its 120 VAC by the electrician. */
+function enclosureColumn(gear: ClosetGear, keys: Map<string, number>): Prim[] {
+  const { rows, total } = currentRows(gear);
+  return stack(enclosurePrims(gear, (g) => keys.get(g.id)), [
+    keyBlock(gear.wall, keys),
+    (y, w) => (rows.length ? table("Current (120 VAC, by the electrician)", ["Equipment", "Max. Amps"], rows, [rows.some((r) => !/ A$/.test(r[1])) ? "Total of published currents" : "Total", amps(total)], 0, y, w) : null),
+    termBlock(gear.wall),
+  ]);
+}
+
 function existingColumn(gear: ClosetGear, keys: Map<string, number>): Prim[] {
   const w = TABLE_W, h = 3.2;
   const words = ["Existing conditions, field verify", "Plot has no survey of this wall or rack.", "Fit the equipment listed below.", "A photo of the wall can replace this box later."];
@@ -135,10 +147,15 @@ export type WallEntry = { readonly id: string; readonly kind: WallColumnKind; re
 export function wallFieldPlan(host: WallFieldHost): { gear: ClosetGear[]; entries: WallEntry[] } {
   // Section G starts once an ACP or switch on the plan names a closet; a plan with only field Devices has none yet.
   const closets = closetsOf(host).filter((c) => !c.implicit);
-  const gear = closets.map((c) => closetGear(host, c, closets.length, closets));
+  // A pole or outdoor enclosure holds its own gear: the switch, a surge protector per cable, its power (enclosure-gear.ts).
+  const gear = closets.map((c) => (c.enclosure ? enclosureGear(host, c) : closetGear(host, c, closets.length, closets)));
   const entries: WallEntry[] = [];
   for (const g of gear) {
     const c = g.closet;
+    if (c.enclosure) {
+      entries.push({ id: `${c.key}:enclosure`, kind: "enclosure", title: `${c.enclosure === "pole" ? "Pole Enclosure" : "Outdoor Enclosure"} ${c.name}`, gear: g });
+      continue;
+    }
     if (c.setting.wall === "existing") {
       entries.push({ id: `${c.key}:existing`, kind: "existing", title: `Wall Layout ${c.name}, Existing Conditions`, gear: g });
       continue;
@@ -167,7 +184,7 @@ function buildSet(host: WallFieldHost): WallFieldSet {
   const { gear, entries } = wallFieldPlan(host);
   const columns = entries.map((e) => {
     const keys = columnKeys(e);
-    const prims = e.kind === "existing" ? existingColumn(e.gear, keys) : e.kind === "wall" ? wallColumn(e.gear, keys) : rackColumn(e.gear, keys) ?? [];
+    const prims = e.kind === "enclosure" ? enclosureColumn(e.gear, keys) : e.kind === "existing" ? existingColumn(e.gear, keys) : e.kind === "wall" ? wallColumn(e.gear, keys) : rackColumn(e.gear, keys) ?? [];
     return column(e.id, e.gear.closet, e.kind, e.title, prims);
   });
   return { gear, columns };

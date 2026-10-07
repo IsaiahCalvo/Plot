@@ -6,7 +6,7 @@ import { typicalCode, TYPICAL_KIND_INFO, type Typical, type TypicalKind } from "
 import { checkRefs, finding, type CheckHost, type ModelFinding } from "./check-refs.ts";
 import { homeClosetOf } from "./closets.ts";
 import { cableTag, deviceTypical, endText, findEquipment, wiringCablesOf } from "./resolve.ts";
-import { closetsOf, runsOf, type CableRun, type RunEnd } from "./types.ts";
+import { closetsOf, equipmentOf, runsOf, type CableRun, type RunEnd } from "./types.ts";
 
 export type { CheckHost, FindingLabel, ModelFinding } from "./check-refs.ts";
 
@@ -151,7 +151,26 @@ function checkDevice(host: CheckHost, device: Device, typical: Typical | null, r
   return out;
 }
 
-const COUNT_WORDS = ["", "One", "Two", "Three", "Four", "Five", "Six", "Seven", "Eight", "Nine"];
+/**
+ * A switch drawn on the plan whose closet was deleted (bughunt 14, low 4):
+ * its cameras moved to another closet but still land on it, so the Cable
+ * Schedule named a closet the switch is not in. Issue says so, with Show me
+ * on the switch.
+ */
+function switchesInNoCloset(host: CheckHost, devices: ReadonlyMap<string, Device>): ModelFinding[] {
+  if (closetsOf(host).length === 0) return [];
+  const runs = runsOf(host);
+  return equipmentOf(host).flatMap((eq) => {
+    const device = eq.deviceId ? devices.get(eq.deviceId) : undefined;
+    if (!device || eq.kind !== "switch" || eq.closetId !== null || !isWork(device)) return [];
+    const landed = runs.filter((run) => !run.cord && run.b.kind === "port" && run.b.equipmentId === eq.id).length;
+    if (landed === 0) return [];
+    const name = eq.name || device.name;
+    return [finding("Wrong closet", `nocloset:${eq.id}`, `${name} is in no closet: its closet was deleted, but ${landed} cable${landed === 1 ? "" : "s"} still land on it. Send ${name} to a closet from its card, or delete it and land them again.`, { deviceId: device.id, equipmentId: eq.id })];
+  });
+}
+
+const COUNT_WORDS =["", "One", "Two", "Three", "Four", "Five", "Six", "Seven", "Eight", "Nine"];
 const countWord = (n: number): string => COUNT_WORDS[n] ?? String(n);
 
 /**
@@ -166,7 +185,7 @@ export function checkModel(host: CheckHost): ModelFinding[] {
     const run = byId.get(id);
     return run ? cableName(host, run) : "a cable";
   };
-  const out = [...checkRefs(host, runName), ...checkRuns(host, devices)];
+  const out = [...checkRefs(host, runName), ...checkRuns(host, devices), ...switchesInNoCloset(host, devices)];
   const owned = new Map<string, CableRun[]>();
   for (const run of runsOf(host)) if (run.a.kind === "device") owned.set(run.a.deviceId, [...(owned.get(run.a.deviceId) ?? []), run]);
   const seen = new Map<string, Device[]>();

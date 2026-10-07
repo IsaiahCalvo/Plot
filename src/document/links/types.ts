@@ -4,8 +4,23 @@
  * optional on the Project, so a PLT from before reads unchanged.
  */
 
+/**
+ * What kind of place a closet is (bughunt 14, left 2): a room with a plywood
+ * wall and a rack (the default), a pole enclosure on a site pole, or an
+ * outdoor enclosure on a building's outside wall. A pole or outdoor one draws
+ * its enclosure on Section G, not a wall, and gets an Enclosure Schedule row.
+ */
+export const CLOSET_KINDS = ["room", "pole", "outdoor"] as const;
+export type ClosetKind = (typeof CLOSET_KINDS)[number];
+
+export function isClosetKind(value: unknown): value is ClosetKind {
+  return typeof value === "string" && (CLOSET_KINDS as readonly string[]).includes(value);
+}
+
 export type Closet = {
   readonly id: string;
+  /** Room (absent), pole enclosure or outdoor enclosure. */
+  readonly kind?: ClosetKind;
   readonly name: string;
   readonly buildingFloor: number;
   /** Room number or name, "Room 412". */
