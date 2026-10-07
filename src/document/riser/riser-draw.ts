@@ -134,14 +134,19 @@ function columnItems(input: DrawInput, page: BuildingPage, col: BandColumn, inde
 }
 
 /**
- * The field cable the patch cords match: the closet's first left-side data
- * code, "A1". Strobe, speaker and clock runs never go through the patch
+ * The field cable the patch cords match: the closet's most used left-side
+ * data code, "A1". Strobe, speaker and clock runs never go through the patch
  * panel (ruling 2026-10-02), so a closet with none of its own data says only
  * "Patch Cords".
  */
 function patchCode(input: DrawInput, info: RiserClosetInfo): string {
-  const codes = info.bundles.left.map((item) => input.cableTypes.find((type) => type.id === item.cableTypeId)?.code ?? "");
-  return codes.find(patched) ?? "";
+  const counts = new Map<string, number>();
+  for (const item of info.bundles.left) {
+    const code = input.cableTypes.find((type) => type.id === item.cableTypeId)?.code ?? "";
+    if (patched(code)) counts.set(code, (counts.get(code) ?? 0) + item.count);
+  }
+  // The code most of the closet's data runs use: three A7 pole cameras beside 21 A1 runs patch on A1 (UI audit 19).
+  return [...counts].reduce<[string, number]>((best, one) => (one[1] > best[1] ? one : best), ["", 0])[0];
 }
 
 export function drawBuildingPage(input: DrawInput): RiserItem[] {

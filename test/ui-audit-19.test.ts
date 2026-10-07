@@ -4,6 +4,11 @@ import { applyAction, type PlotDocument } from "../src/document/model.ts";
 import { sampleSchool } from "../scripts/demo/make-site-jobs.ts";
 import { cameraSchedule } from "../src/document/set-schedules/camera.ts";
 import { legendSymbolRows } from "../src/document/front-data.ts";
+import { legendBlockOf } from "../src/document/page-sources.ts";
+import { backboneWordLines } from "../src/document/riser/riser-draw-backbones.ts";
+import { widthU } from "../src/document/riser/riser-bands.ts";
+import { riserItemsForSheet } from "../src/document/riser/riser-sheets.ts";
+import { riserSheets } from "./riser-helpers.ts";
 
 /** UI audit 19: round 18's Left list and the fresh pass (docs/ui/audit-ui/ROUND-19.md). */
 
@@ -48,6 +53,38 @@ describe("the sample's site cameras are outdoor cameras", () => {
     }
     const site = rows.filter((r) => r.cells[col("Location")] === "Site");
     expect(site.some((r) => r.cells[col("In/Out")] === "Indoor" || r.cells[col("Installation")] === "Recessed")).toBe(false);
+  });
+});
+
+describe("the Legend names every camera the same way", () => {
+  it("says kind, side and model for a dome and a bullet alike, and a double-click still finds its Block", () => {
+    const names = legendSymbolRows(doc as never).rows.map((r) => r.name);
+    expect(names).toContain("Fixed camera, interior (CD53)");
+    expect(names).toContain("Bullet camera, exterior (CB53-E)");
+    expect(names).not.toContain("Verkada CD53");
+    expect(legendBlockOf(doc, "Fixed camera, interior (CD53)", new Set())).toBe("block-vk-cd53");
+  });
+});
+
+describe("a closet's Backbone words stop before the backbone's lane", () => {
+  it("breaks at the semicolon, then the commas, each line inside the room", () => {
+    const words = "Backbone: (1) A1, port by owner IT; (1) A1, (2) L1, (1) L4 on to Main Distribution Frame (120)";
+    const lines = backboneWordLines(words, 90);
+    expect(lines.length).toBeGreaterThan(1);
+    for (const line of lines) expect(widthU(line)).toBeLessThanOrEqual(90);
+    expect(lines[0]!.endsWith(";") || lines[0]!.endsWith(",")).toBe(true);
+    expect(lines.join(" ")).toBe(words);
+    expect(backboneWordLines(words, Number.POSITIVE_INFINITY)).toEqual([words]);
+  });
+});
+
+describe("the MDF's patch cords take the code most of its data runs use", () => {
+  it("says A1 Patch, and ticks the ACP's drop A1, beside three A7 pole cameras", () => {
+    const sheet = riserSheets(doc)[0]!;
+    const texts = riserItemsForSheet(doc, sheet).flatMap((i) => (i.kind === "text" ? [i.text] : []));
+    expect(texts).toContain("(3) A7, (21) A1");
+    expect(texts).toContain("A1 Patch");
+    expect(texts).not.toContain("A7 Patch");
   });
 });
 

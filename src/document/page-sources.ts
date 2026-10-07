@@ -3,7 +3,7 @@ import { customKind, customPageOf } from "./tables/custom.ts";
 import { drawingNumber, holdsDevices, type Sheet } from "./sheet.ts";
 import { closetLabel, closetPlanOf } from "./closets.ts";
 import { isFrontSheet } from "./front-sheets.ts";
-import { legendRows } from "./front-data.ts";
+import { legendRows, legendSymbolRows } from "./front-data.ts";
 import { isRiserSheet } from "./riser/riser-sheets.ts";
 import { buildRiserModel } from "./riser/riser-model.ts";
 import { isDetailSheet, typicalSheetOf, typicalsOnDetailSheet } from "./detail-sheets.ts";
@@ -291,7 +291,9 @@ export function coverFieldOf(doc: PlotDocument, sheet: Sheet, text: string): str
 export function legendBlockOf(doc: PlotDocument, text: string, taken: ReadonlySet<string>): string | null {
   const words = text.trim();
   const row = legendRows(doc).find((item) => !item.hidden && !taken.has(item.blockId) && (item.name === words || `${item.code} ${item.name}` === words));
-  return row?.blockId ?? null;
+  if (row) return row.blockId;
+  // A row prints its symbol's words when they differ from the Block's name ("Fixed camera, interior (CD53)").
+  return legendSymbolRows(doc).rows.find((item) => !taken.has(item.blockId) && item.name === words)?.blockId ?? null;
 }
 
 /** One printed schedule row, Viewport inches, the Device it reads first, every Device behind it, and its number in the table (1 up). */

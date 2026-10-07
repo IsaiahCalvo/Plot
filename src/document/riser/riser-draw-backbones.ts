@@ -38,9 +38,9 @@ const LANE_GAP = 12;
  * The y (u) a same-floor run between two columns crosses at: halfway between the lower closet's
  * second line of words and the floor's name over the floor line. Null when no room is left there.
  */
-function footed(pa: PlacedBox, pb: PlacedBox, band: { readonly bottom: number } | undefined): number | null {
+function footed(pa: PlacedBox, pb: PlacedBox, band: { readonly bottom: number } | undefined, extra = 0): number | null {
   if (!band) return null;
-  const words = Math.max(pa.y + pa.h, pb.y + pb.h) + U.closetLabel + U.linePitch + 2;
+  const words = Math.max(pa.y + pa.h, pb.y + pb.h) + U.closetLabel + U.linePitch * (1 + extra) + 2;
   const floorWords = band.bottom - U.floorText - 5;
   return floorWords - words >= 3 ? (words + floorWords) / 2 : null;
 }
@@ -64,6 +64,32 @@ export function backboneCountLines(count: string, room: number): string[] {
   return lines.map((one, k) => (k < lines.length - 1 ? `${one},` : one));
 }
 
+/**
+ * A closet's "Backbone: ..." words, broken at their semicolons, then their commas, into lines that end
+ * before the backbone's lane, so they never cross its line (bughunt 17, Left 7; UI audit 19).
+ */
+export function backboneWordLines(words: string, room: number): string[] {
+  if (!Number.isFinite(room) || widthU(words) <= room) return [words];
+  // Each piece keeps the comma or semicolon after it, so a broken line ends on its mark.
+  const clauses = words.split("; ");
+  const pieces = clauses.flatMap((clause, k) => {
+    const parts = clause.split(", ");
+    return parts.map((part, j) => `${part}${j < parts.length - 1 ? ", " : k < clauses.length - 1 ? "; " : ""}`);
+  // A piece wider than the room on its own ("(1) L4 on to Main Distribution Frame (120)") breaks at its spaces.
+  }).flatMap((piece) => (widthU(piece.trimEnd()) > room ? piece.split(/(?<= )/) : [piece]));
+  const lines: string[] = [];
+  let line = "";
+  for (const piece of pieces) {
+    if (line && widthU(`${line}${piece}`.trimEnd()) > room) {
+      lines.push(line.trimEnd());
+      line = "";
+    }
+    line += piece;
+  }
+  if (line) lines.push(line.trimEnd());
+  return lines;
+}
+
 export function drawBackbones(input: DrawInput, page: BuildingPage, placed: Placed, walls: readonly TrunkWall[] = []): { items: RiserItem[]; notes: EdgeNote[] } {
   const { u, model } = input;
   const out: RiserItem[] = [];
@@ -78,7 +104,9 @@ export function drawBackbones(input: DrawInput, page: BuildingPage, placed: Plac
     return lane;
   };
   const stubs = new Map<string, { backbones: Backbone[] }>();
-  const joined: [PlacedBox, PlacedBox, Backbone, number][] = [];
+  const joined: [PlacedBox, PlacedBox, Backbone, number, { readonly bottom: number } | undefined, readonly string[]][] = [];
+  // Lines past the first that each closet's backbone words take; the run along the band's foot drops under them.
+  const extraLines = new Map<string, number>();
   const far = new Map<string, string[]>();
   const across = new Set<string>();
   const continuation = (floor: number): string[] => {
@@ -116,7 +144,7 @@ export function drawBackbones(input: DrawInput, page: BuildingPage, placed: Plac
     const [pa, pb] = boxes;
     const foot = pa && pb && pa.col !== pb.col && a.buildingFloor === b.buildingFloor ? footed(pa, pb, placed.bands.get(a.buildingFloor)) : null;
     if (pa && pb && foot !== null) {
-      joined.push([pa, pb, backbone, foot]);
+      joined.push([pa, pb, backbone, foot, placed.bands.get(a.buildingFloor), [a.id, b.id]]);
     } else if (pa && pb && pa.col !== pb.col) {
       far.set(a.id, [...(far.get(a.id) ?? []), closetLabel(b)]);
       far.set(b.id, [...(far.get(b.id) ?? []), closetLabel(a)]);
@@ -154,7 +182,9 @@ export function drawBackbones(input: DrawInput, page: BuildingPage, placed: Plac
     }
     if (sends) out.push({ kind: "tick", cx: u.x(tx), cy: u.x(y), rx: u.x(U.tickRx), ry: u.x(U.tickRy), widthPt: u.pt(U.lineW), trace });
     // The words take a second line under the closet's name, so the two never meet.
-    out.push(text(u.x(box.x + 6), u.x(box.y + box.h + U.closetLabel + U.linePitch), `Backbone: ${words}`, { size: u.pt(U.textPt), trace, bold: cables.length === 0 }));
+    const said = backboneWordLines(`Backbone: ${words}`, lane.x - 3 - (box.x + 6));
+    extraLines.set(closetId, said.length - 1);
+    said.forEach((one, k) => out.push(text(u.x(box.x + 6), u.x(box.y + box.h + U.closetLabel + U.linePitch * (1 + k)), one, { size: u.pt(U.textPt), trace, bold: cables.length === 0 })));
   }
   // A closet with no backbone drawn still says where its door cables go on to.
   for (const info of model.closets) {
@@ -163,7 +193,9 @@ export function drawBackbones(input: DrawInput, page: BuildingPage, placed: Plac
     if (!box || !onward || stubs.has(info.closet.id)) continue;
     out.push(text(u.x(box.x + 6), u.x(box.y + box.h + U.closetLabel + U.linePitch), onward, { size: u.pt(U.textPt), trace: { kind: "closet", id: info.closet.id } as RiserTrace }));
   }
-  for (const [pa, pb, backbone, foot] of joined) {
+  for (const [pa, pb, backbone, first, band, ends] of joined) {
+    const extra = Math.max(...ends.map((id) => extraLines.get(id) ?? 0));
+    const foot = (extra > 0 ? footed(pa, pb, band, extra) : null) ?? first;
     const trace: RiserTrace = { kind: "backbone", id: backbone.id };
     const xs = [pa, pb].map((box) => {
       const x = laneOf(box.col).x;
