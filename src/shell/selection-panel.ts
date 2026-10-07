@@ -1,3 +1,4 @@
+import { FLOOR_HINT, floorLabel, parseFloor } from "../document/floor-label.ts";
 import { DEVICE_STATUSES, isDeviceStatus, STATUS_WORDS, statusOf } from "../document/device-status.ts";
 import { zoneRoomsOf } from "../document/auto-location.ts";
 import { isTraceMode, TRACE_STROKE } from "../sheet/draw-ui.ts";
@@ -921,11 +922,11 @@ function actionFor(field: PanelField): Edit | string | null {
         : `Type a tag size from ${num(range.min)} to ${num(range.max)} pt. That is how tall tags print on ${tagPaperName(paper)}`;
     }
     case "sheet-floor": {
-      const floor = Number(field.value.trim());
+      const floor = parseFloor(field.value);
       const id = field.dataset.sheetId ?? "";
-      return Number.isInteger(floor) && floor >= 1 && floor <= 999
+      return floor !== null
         ? { action: { type: "setSheetBuildingFloor", sheetId: id, buildingFloor: floor }, done: "Floor changed" }
-        : "Type a floor number of 1 or more";
+        : FLOOR_HINT;
     }
     case "device-w":
     case "device-h": {
@@ -1028,7 +1029,7 @@ function sheetSettingsBody(document: PlotDocument, sheet: Sheet | null): string 
   // With nothing to calibrate, Scale reads as plain words like Paper and Underlay, not a half-box field (UI audit 3).
   const scaleWords = stat(titleBlockScaleLabel(sheet, document.printPaper === "ansiB" ? "half" : "arch-d") || "—", scaleHint(sheet));
   const scale = calibrate ? `<div class="pp-joined">${scaleWords}${calibrate}</div>` : scaleWords;
-  const floor = { edit: "sheet-floor", value: String(sheet.buildingFloor), label: "Building floor", numeric: true, data: `data-sheet-id="${esc(sheet.id)}"` };
+  const floor = { edit: "sheet-floor", value: floorLabel(sheet.buildingFloor), label: "Building floor", data: `data-sheet-id="${esc(sheet.id)}"` };
   const sheetRows = `
     ${row("Name", input({ edit: "sheet-name", value: sheet.titleBlock.drawingTitle || sheet.name, label: "Sheet name", data: `data-sheet-id="${esc(sheet.id)}"` }))}
     ${isGeneratedPage(document, sheet) ? "" : row("Floor", input(floor))}

@@ -1,3 +1,4 @@
+import { floorLabel } from "../floor-label.ts";
 import { findBlock, deviceField, type Device } from "../device.ts";
 import type { Typical } from "../typicals.ts";
 import { GEAR, type Equipment } from "./catalog.ts";
@@ -150,7 +151,7 @@ export function closetGear(host: WallFieldHost, closet: Closet, closetCount: num
   // LENS: the head end cabinet and its expansions, in the one closet that holds them (ruling 2026-10-02).
   const lens = lensPanel ? null : lensWall(host, all);
   if (lens?.closetKey === closet.key) for (const box of lens.boxes) wall.push(item(box.equipment, `lens:${box.tag}`, box.tag, false, [...box.lands], box.deviceId));
-  if (alarm.length > 0) wall.push(item(GEAR.BP52!, "alarm", `AP-${closet.floor}-01`, false, unique(alarm).map((d, n) => ({ deviceId: d.id, tag: d.name, code: "D3", at: `Zone ${n + 1}` }))));
+  if (alarm.length > 0) wall.push(item(GEAR.BP52!, "alarm", `AP-${floorLabel(closet.floor)}-01`, false, unique(alarm).map((d, n) => ({ deviceId: d.id, tag: d.name, code: "D3", at: `Zone ${n + 1}` }))));
   // His changes to single boxes (gear-overrides.ts), before the drops are counted: a box he hid needs none.
   const edits = closetEdits(host as OverrideHost, closet.key);
   const hidden: GearItem[] = [];

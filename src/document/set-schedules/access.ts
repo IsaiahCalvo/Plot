@@ -1,3 +1,4 @@
+import { floorLabel, floorText } from "../floor-label.ts";
 import { closetsOf } from "../links/types.ts";
 import { deviceField, type Device } from "../device.ts";
 import { doorNameBook, doorPointName } from "../door-schedule.ts";
@@ -327,7 +328,7 @@ function deviceListText(host: SetScheduleHost, door: AccessDoor): string {
 function terminationText(host: SetScheduleHost, door: AccessDoor, panel: Device | null): string {
   const closet = (panel ? panelClosetOf(host, panel) : null) ?? homeClosetOf(host, door.lead);
   if (closet) return closetText(closet, closetsOf(host));
-  return panel ? locationOf(panel, host) || `Floor ${panel.buildingFloor}` : "";
+  return panel ? locationOf(panel, host) || floorText(panel.buildingFloor) : "";
 }
 
 /** The cells of one door's row; the first two name its panel. */
@@ -343,7 +344,7 @@ function doorRow(host: SetScheduleHost, door: AccessDoor): SetRow {
       terminationText(host, door, panel),
       panel?.name ?? "",
       door.door,
-      String(door.lead.buildingFloor),
+      floorLabel(door.lead.buildingFloor),
       room,
       boardName(landingOf(host, door)),
       deviceListText(host, door),
@@ -370,7 +371,7 @@ function ownControllerRow(host: SetScheduleHost, door: AccessDoor): SetRow {
       closet ? closetText(closet, closetsOf(host)) : "",
       door.lead.name,
       door.door,
-      String(door.lead.buildingFloor),
+      floorLabel(door.lead.buildingFloor),
       firstOf(door, (device) => locationOf(device, host)),
       "The intercom controls it",
       deviceListText(host, door),

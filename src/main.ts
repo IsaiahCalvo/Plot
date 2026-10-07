@@ -1,3 +1,4 @@
+import { FLOOR_HINT, floorLabel, parseFloor } from "./document/floor-label.ts";
 import { devicesLandedOn, landedOnWords } from "./document/landed-on.ts";
 import { onPlanTextRead, usePdfjs, type PdfjsLike } from "./document/plan-text-read.ts";
 import { openMenuAt } from "./sheet/context-menu-bind.ts";
@@ -2162,7 +2163,7 @@ function openDuplicatePrompt(): void {
   const base: DuplicatePrompt = {
     sheetId: sheet.id,
     sourceFloor: sheet.buildingFloor,
-    buildingFloor: String(nextDuplicateFloor(sheet.buildingFloor)),
+    buildingFloor: floorLabel(nextDuplicateFloor(sheet.buildingFloor)),
     bringDevices: state.document.duplicateBringDevices,
     error: "",
     sourceTitle: sheet.titleBlock.drawingTitle,
@@ -2186,11 +2187,7 @@ function readDuplicateFloor(value: string): number | null {
   if (trimmed.length === 0) {
     return null;
   }
-  const floor = Number(trimmed);
-  if (!Number.isInteger(floor) || floor < 1) {
-    return null;
-  }
-  return floor;
+  return parseFloor(trimmed);
 }
 
 async function confirmDuplicate(): Promise<void> {
@@ -2202,7 +2199,7 @@ async function confirmDuplicate(): Promise<void> {
   if (buildingFloor === null) {
     state.duplicatePrompt = {
       ...prompt,
-      error: "Type a building floor of 1 or more",
+      error: FLOOR_HINT,
     };
     render();
     document.querySelector<HTMLInputElement>("[data-duplicate-floor]")?.focus();
@@ -3265,7 +3262,7 @@ async function setBuildingFloor(buildingFloor: number): Promise<void> {
     });
     state.newSheetFloor = buildingFloor;
     await persistOpen("Saved building floor");
-    setStatus(`Building floor ${buildingFloor} on ${state.selectedSheetId}`);
+    setStatus(`Building floor ${floorLabel(buildingFloor)} on ${state.selectedSheetId}`);
   } catch (error) {
     setStatus(error instanceof Error ? error.message : "Plot can't set building floor", "error");
   }

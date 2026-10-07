@@ -1,3 +1,4 @@
+import { floorLabel } from "../document/floor-label.ts";
 import { isPatchingSheet } from "../document/patching.ts";
 import { drawingNumber } from "../document/sheet.ts";
 import type { PlotDocument } from "../document/model.ts";
@@ -122,7 +123,7 @@ export function renderSheetTabMenuHtml(input: { document: PlotDocument; sheetId:
       <button type="button" class="menu-item" data-duplicate-sheet role="menuitem" ${generated ? "hidden" : ""}>${icon("copy")}<span>Duplicate…</span></button>
       ${generated ? `<p class="menu-group">Plot draws this Sheet, so it has no copy.</p>` : ""}
       <label class="menu-field"><span>Floor in the building</span>
-        <input data-building-floor type="number" min="1" step="1" inputmode="numeric" value="${sheet.buildingFloor}" />
+        <input data-building-floor type="text" spellcheck="false" autocomplete="off" value="${floorLabel(sheet.buildingFloor)}" />
       </label>
     </div>`;
 }

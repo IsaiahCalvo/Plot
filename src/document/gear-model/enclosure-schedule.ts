@@ -1,3 +1,4 @@
+import { floorLabel } from "../floor-label.ts";
 import { isExisting } from "../device-status.ts";
 import type { Drawing } from "../typical-gen/geometry.ts";
 import { FACE, GRID, Ink, widthOf } from "../panel-layout/draw-kit.ts";
@@ -49,7 +50,7 @@ export function enclosureRows(gear: readonly ClosetGear[], typeOf: TypeOf, layou
       const cams = g.wall.filter((x) => x.kind === "surge").length;
       for (const box of boxes) {
         rows.push({
-          floor: String(g.closet.floor), location: g.closet.name, name: box.tag,
+          floor: floorLabel(g.closet.floor), location: g.closet.name, name: box.tag,
           description: g.closet.enclosure === "pole" ? "Pole Enclosure (Network), Outdoor PoE Switch" : "Outdoor Enclosure (Network), NEMA 4X",
           partNumber: box.partNumber || "Typed: choose", panelType: "", drawing: layoutOf(g.closet.key),
           notes: [`${cams} camera${cams === 1 ? "" : "s"}, a surge protector each`, "120 VAC by the electrician"].join(". "),
@@ -66,7 +67,7 @@ export function enclosureRows(gear: readonly ClosetGear[], typeOf: TypeOf, layou
       const kept = panel ? isExisting(panel) : false;
       const notes = [item.panelTag === null ? "No ACP on the plan yet" : "", kept ? "Existing panel; new doors land on it" : "", item.added ? "Added by hand" : "", item.byOthers ? "By others" : "", existing ? "Existing closet, field verify" : ""].filter(Boolean).join(". ");
       rows.push({
-        floor: String(g.closet.floor), location: g.closet.name, name: item.tag, description: describe(item), partNumber: item.partNumber,
+        floor: floorLabel(g.closet.floor), location: g.closet.name, name: item.tag, description: describe(item), partNumber: item.partNumber,
         panelType: type?.letter ?? "", drawing: type?.sheet ?? "", notes,
       });
     }

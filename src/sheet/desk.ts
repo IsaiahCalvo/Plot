@@ -1,3 +1,4 @@
+import { parseFloor } from "../document/floor-label.ts";
 import { selection as pickedNow } from "../shell/contracts.ts";
 import { endMovePlan } from "./move-plan.ts";
 import { noteProjectSheets } from "./match-line-svg.ts";
@@ -2135,7 +2136,7 @@ export function bindDesk(input: {
       if (!(field instanceof HTMLInputElement)) {
         return;
       }
-      input.onBuildingFloor?.(Number(field.value));
+      input.onBuildingFloor?.(parseFloor(field.value) ?? Number.NaN);
     });
   });
   input.root.querySelector<HTMLButtonElement>("[data-delete-selected]")?.addEventListener("click", () => {

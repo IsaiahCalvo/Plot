@@ -114,6 +114,18 @@ function suffixed(n: number): string {
  * A title with no floor in it comes back unchanged (workflow audit 5).
  */
 export function retitleForFloor(title: string, from: number, to: number): string {
+  // Below grade (bughunt 18): "Level P1" takes the new level; a floor title going below grade reads "Level P2".
+  if (from < 0) return to < 0 ? title.replace(new RegExp(`\\bP${-from}\\b`, "i"), `P${-to}`) : title;
+  if (to < 0) {
+    const word = ORDINALS[from - 1];
+    const level = `Level P${-to}`;
+    const words = [word ? `\\b${word}\\s+Floor\\b` : "", `\\b${suffixed(from)}\\s+Floor\\b`, `\\b(Floor|Level)\\s*${from}\\b`].filter(Boolean);
+    for (const pattern of words) {
+      const re = new RegExp(pattern, "i");
+      if (re.test(title)) return title.replace(re, level);
+    }
+    return title;
+  }
   const fromWord = ORDINALS[from - 1];
   const toWord = ORDINALS[to - 1] ?? suffixed(to);
   let next = title;

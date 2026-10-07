@@ -1,3 +1,4 @@
+import { floorLabel } from "../floor-label.ts";
 import type { Device } from "../device.ts";
 import type { PartKind } from "../typical-gen/types.ts";
 import { cableRunsOf } from "./cable.ts";
@@ -88,7 +89,7 @@ export function avSchedule(host: SetScheduleHost): SetTable {
       deviceIds: [device.id],
       cells: [
         locationOf(device, host),
-        String(device.buildingFloor),
+        floorLabel(device.buildingFloor),
         device.name,
         device.description || what.device,
         closet || home,

@@ -1,3 +1,4 @@
+import { floorText } from "../floor-label.ts";
 import type { Device } from "../device.ts";
 import { isWork, statusOf } from "../device-status.ts";
 import { compareTypicals, typicalCode, type Typical } from "../typicals.ts";
@@ -58,7 +59,7 @@ function doorHardwareIds(host: SetScheduleHost): Set<string> {
 function floorsText(devices: readonly Device[]): string {
   const floors = new Map<number, number>();
   for (const device of devices) floors.set(device.buildingFloor, (floors.get(device.buildingFloor) ?? 0) + 1);
-  const parts = [...floors.entries()].sort((a, b) => a[0] - b[0]).map(([floor, count]) => `Floor ${floor}: ${count}`);
+  const parts = [...floors.entries()].sort((a, b) => a[0] - b[0]).map(([floor, count]) => `${floorText(floor)}: ${count}`);
   const unplaced = devices.filter((device) => device.placement.kind === "unplaced").length;
   return [...parts, ...(unplaced > 0 ? [`${unplaced} not on a plan`] : [])].join(", ");
 }

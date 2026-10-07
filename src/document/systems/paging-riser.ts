@@ -1,3 +1,4 @@
+import { floorText } from "../floor-label.ts";
 import { deviceField } from "../device.ts";
 import { fmt, typicalCodeOf, type SystemHost } from "./host.ts";
 import { closetSwitchWords } from "./closet-switch-name.ts";
@@ -30,7 +31,7 @@ export function pagingRiser(host: SystemHost): SystemRiser {
   const floors = [...new Set(stations.map((d) => d.buildingFloor))].sort((a, b) => a - b);
   for (const f of floors) {
     const n = stations.filter((d) => d.buildingFloor === f).length;
-    boxes.push({ id: `stn-${f}`, col: 0, text: `Floor ${f}: ${n} classroom stations (speaker and call switch)` });
+    boxes.push({ id: `stn-${f}`, col: 0, text: `${floorText(f)}: ${n} classroom stations (speaker and call switch)` });
     links.push({ from: `stn-${f}`, to: "e7030", label: `U5 (${n})` });
   }
   boxes.push({ id: "head", col: 1, text: "Nyquist C4000: NQ-SYSCTRL, NQ-P0100 preamp, NQ-E7010 I/O, DDU250 desk mic (10U wall cabinet, UPS)" });

@@ -1,3 +1,4 @@
+import { floorTwo } from "../floor-label.ts";
 import { placeholderOrder, replacePlaceholders } from "./label-placeholders.ts";
 import { findCableType, type CableType } from "../cable-types.ts";
 import { deviceField, type Device } from "../device.ts";
@@ -188,7 +189,7 @@ export function cableTag(host: ResolveHost, run: CableRun): string {
     const seq = /^PIM$/i.test(head) ? pimNumber(host, device) : tagNumber(host, device);
     const byPlace = (ph: string): string => {
       const at = order.indexOf(ph.toLowerCase());
-      return at === order.length - 1 ? two(seq) : at === order.length - 2 ? two(device.buildingFloor) : ph;
+      return at === order.length - 1 ? two(seq) : at === order.length - 2 ? floorTwo(device.buildingFloor) : ph;
     };
     // A placeholder whose meaning Plot cannot fill yet (the head end's own rack and port) goes by
     // its place too, so the schedule never prints "PA-yy-zz" (Schneider fidelity audit).
@@ -199,7 +200,7 @@ export function cableTag(host: ResolveHost, run: CableRun): string {
     const named = (ph: string): string => {
       const at = order.indexOf(ph.toLowerCase());
       const what = meaning.get(ph.toLowerCase()) ?? (at === order.length - 1 ? "device" : at === order.length - 2 ? "floor" : "");
-      if (/floor/.test(what)) return two(device.buildingFloor);
+      if (/floor/.test(what)) return floorTwo(device.buildingFloor);
       // "Port or Zone": a landed port wins (V17's uplink on switch port 6 is PA-01-06).
       if (/port/.test(what) && (far.patchPanelPort || far.switchPort)) {
         const port = far.patchPanelPort || far.switchPort;

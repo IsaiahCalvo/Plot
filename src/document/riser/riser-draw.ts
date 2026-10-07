@@ -7,7 +7,7 @@ import { line, text, type RiserItem } from "./riser-items.ts";
 import type { RiserClosetInfo, RiserGroup, RiserModel } from "./riser-model.ts";
 import { patched } from "./riser-model.ts";
 import type { RiserPage } from "./riser-pages.ts";
-import { floorName } from "./riser-words.ts";
+import { floorName, floorSup } from "./riser-words.ts";
 
 /** One building riser Sheet as items: floor bands, closet boxes, group labels, then the cables that tie them. */
 
@@ -42,8 +42,7 @@ export type Placed = {
 /** "4th Floor" with its "th" raised, flush right over the floor line. */
 export function floorText(u: Units, x: number, baseline: number, floor: number): RiserItem {
   const name = floorName(floor);
-  const digits = String(floor).length;
-  return text(u.x(x), u.x(baseline), name, { size: u.pt(U.textPt), italic: true, anchor: "end", sup: [digits, digits + 2] });
+  return text(u.x(x), u.x(baseline), name, { size: u.pt(U.textPt), italic: true, anchor: "end", sup: floorSup(floor) });
 }
 
 /** Branch y for each row, bottom up: the last row 15.8 u over the floor line, the rest spread over the band. */

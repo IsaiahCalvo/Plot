@@ -1,7 +1,7 @@
 import type { PlotAction, PlotDocument } from "../document/model.ts";
 import { PATCHING_FIELDS, type PatchingField } from "../document/patching.ts";
 import { SCHEDULE_FIELDS, type ScheduleField } from "../document/schedule.ts";
-import { arg, flag, need, num, parsePairArg, readJson, type Args } from "./args.ts";
+import { arg, flag, need, num, floorFlag, parsePairArg, readJson, type Args } from "./args.ts";
 import { cableTypeList, deviceList } from "./describe.ts";
 import { findBlockRef, findCableTypeRef, findDeviceRef, findSheetRef } from "./refs.ts";
 import { read, write, type Command } from "./command-types.ts";
@@ -96,7 +96,7 @@ function addOneSteps(root: string, args: Args): Step[] {
       before = new Set(doc.devices.map((d) => d.id));
       return [sheet
         ? { type: "dropDevice", sheetId: floorPlanRef(doc, sheet, "Place").id, blockId: block.id, ...xy(parsePairArg(args, "at", "the spot, like 10,8")) }
-        : { type: "createUnplacedDevice", blockId: block.id, buildingFloor: num(args, "floor") }];
+        : { type: "createUnplacedDevice", blockId: block.id, buildingFloor: floorFlag(args) }];
     },
     (next) => {
       const made = next.devices.find((d) => !before.has(d.id));

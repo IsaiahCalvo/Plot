@@ -1,3 +1,4 @@
+import { floorLabel } from "./floor-label.ts";
 import { deviceField, findBlock, type Device, type Stencil } from "./device.ts";
 import { doorGroups, doorScope, type DoorGroup } from "./door-groups.ts";
 import type { Sheet } from "./sheet.ts";
@@ -129,7 +130,7 @@ export function doorPointName(members: readonly Device[], groupName: string, lea
   return book?.get(lead.id) ?? madeName(lead.buildingFloor, lead.sequence);
 }
 
-const madeName = (floor: number, n: number): string => `D-${floor}-${String(n).padStart(2, "0")}`;
+const madeName = (floor: number, n: number): string => `D-${floorLabel(floor)}-${String(n).padStart(2, "0")}`;
 
 /**
  * The made-up point names, by lead Device id, so no two doors share one

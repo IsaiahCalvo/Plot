@@ -1,3 +1,4 @@
+import { isBuildingFloor } from "../floor-label.ts";
 import {
   EQUIPMENT_KINDS,
   LinkError,
@@ -40,7 +41,7 @@ function list<T>(value: unknown, what: string, item: (raw: Record<string, unknow
 }
 
 function floor(value: unknown): number {
-  return typeof value === "number" && Number.isInteger(value) ? value : 1;
+  return isBuildingFloor(value) ? value : 1;
 }
 
 export function parseCloset(raw: Record<string, unknown>): Closet {

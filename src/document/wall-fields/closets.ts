@@ -1,3 +1,4 @@
+import { floorsApart, floorText } from "../floor-label.ts";
 import { isRemoved, isWork } from "../device-status.ts";
 import { deviceField, findBlock, isIpDevice, type Device, type Stencil } from "../device.ts";
 import { zoneRoomsOf } from "../auto-location.ts";
@@ -132,7 +133,7 @@ function homeOf(device: Device, drafts: readonly Draft[]): Draft | undefined {
   }
   const below = drafts.filter((d) => d.floor <= device.buildingFloor);
   const pool = below.length > 0 ? below : drafts;
-  const nearestFloor = (d: Draft) => Math.abs(d.floor - device.buildingFloor);
+  const nearestFloor = (d: Draft) => floorsApart(d.floor, device.buildingFloor);
   const best = Math.min(...pool.map(nearestFloor));
   const tied = pool.filter((d) => nearestFloor(d) === best);
   const near = (d: Draft) => Math.min(...d.headEnds.map((h) => distance(device, h)), Number.POSITIVE_INFINITY);
@@ -180,7 +181,7 @@ export function closetsOf(host: WallFieldHost): Closet[] {
   const drafts: Draft[] = [];
   for (const device of host.devices.filter((d) => isHeadEnd(host.stencil, d) && !isRemoved(d)).sort(byTag)) {
     const room = roomOf(device, zones);
-    const name = room || `Floor ${device.buildingFloor} closet`;
+    const name = room || `${floorText(device.buildingFloor)} closet`;
     const key = closetKeyOf(name);
     const found = drafts.find((d) => d.key === key);
     if (found) found.headEnds.push(device);
