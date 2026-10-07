@@ -354,6 +354,7 @@ const LABELS: Record<string, string | null> = {
   setShapeFill: "Change Fill",
   setShapeStyle: "Change Style",
   setTextBackground: "Change text background",
+  setTextSize: "Change text size",
   calibrateDrawingScale: "Set Drawing Scale",
 
   // Title block.

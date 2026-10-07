@@ -2,6 +2,7 @@ import type { PlotAction } from "../document/model.ts";
 import type { Sheet } from "../document/sheet.ts";
 import type { Shape } from "../document/shapes.ts";
 import { TEXT_BACKGROUNDS, textBackgroundOf, parseTextBackground } from "../document/text-background.ts";
+import { parseTextSize, textSizeChoices, textSizeLabel, textSizeOf } from "../document/text-size.ts";
 import { MIN_UNDERLAY_OPACITY, clampUnderlayOpacity, underlayDisplayOf, type UnderlayTone } from "../document/underlay-display.ts";
 import { panelAction, ppKit } from "./selection-panel.ts";
 import { pageScaleOf } from "../document/scale.ts";
@@ -99,7 +100,12 @@ export function textBackgroundRowHtml(shapes: readonly Shape[]): string {
   const ids = ppKit.esc(texts.map((shape) => shape.id).join(","));
   const off = ppKit.canEdit() ? "" : "disabled";
   installUnderlayPanelListeners();
-  return ppKit.row("Background", ppKit.selectBox(`data-text-bg="${ids}" ${off}`, options, "Text background"));
+  // Size sits above Background, as on the Next shape panel (UI audit 21).
+  const sizes = new Set(texts.map((shape) => (shape.geom.kind === "text" || shape.geom.kind === "callout" ? textSizeOf(shape.geom) : 0)));
+  const sizeNow = sizes.size === 1 ? [...sizes][0]! : null;
+  const sizeOptions = [...(sizeNow === null ? [{ value: "", label: "Mixed", on: true }] : []), ...textSizeChoices(sizeNow)];
+  const sizeRow = ppKit.row("Size", ppKit.selectBox(`data-text-size="${ids}" ${off}`, sizeOptions, "Text size"));
+  return sizeRow + ppKit.row("Background", ppKit.selectBox(`data-text-bg="${ids}" ${off}`, options, "Text background"));
 }
 
 function sheetId(): string {
@@ -170,6 +176,14 @@ function onChange(event: Event): void {
     // presses are one undo step and the panel does not repaint under him.
     window.clearTimeout(opacityTimer);
     opacityTimer = window.setTimeout(() => commitOpacity(field), 350);
+    return;
+  }
+  if (field instanceof HTMLSelectElement && field.dataset.textSize !== undefined) {
+    const sizePt = parseTextSize(Number(field.value));
+    const shapeIds = field.dataset.textSize.split(",").filter(Boolean);
+    if (sizePt !== null && shapeIds.length > 0) {
+      send({ type: "setTextSize", sheetId: sheetId(), shapeIds, sizePt }, `Text at ${textSizeLabel(sizePt)}`);
+    }
     return;
   }
   if (field instanceof HTMLSelectElement && field.dataset.textBg !== undefined) {

@@ -1,6 +1,7 @@
 import "../styles/tool-sets.css";
 import { defaultStroke } from "../document/shapes.ts";
 import { TEXT_BACKGROUNDS, parseTextBackground } from "../document/text-background.ts";
+import { DEFAULT_TEXT_SIZE_PT, parseTextSize, textSizeChoices } from "../document/text-size.ts";
 import { FILL_TOOLS, isPaintTool, paintForTool, QUICK_COLORS, withToolPaint, type PaintTool, type ToolPaint } from "../document/tool-settings.ts";
 import { fillRowsFor } from "./fill-style-panel.ts";
 import { installFillStyleListeners } from "./fill-style-bind.ts";
@@ -60,9 +61,12 @@ export function nextPaintRowsHtml(tool: string): string {
         selectBox(`data-next-paint="background" data-tool="${tool}"`, TEXT_BACKGROUNDS.map((b) => ({ value: b.value, label: b.label, on: b.value === bgNow })), "Text background"),
       )
     : "";
+  const size = text
+    ? row("Size", selectBox(`data-next-paint="size" data-tool="${tool}"`, textSizeChoices(paint.sizePt ?? DEFAULT_TEXT_SIZE_PT), "Text size"))
+    : "";
   const fill = FILL_TOOLS.includes(tool) ? fillRowsFor([paint.fill ?? { kind: "none" }], `data-fs-tool="${tool}"`, "") : "";
   installFillStyleListeners();
-  return `${colorRowHtml(tool, stroke.color)}${row("Stroke", weights)}${row("Dash", dashes)}${fill}${background}`;
+  return `${colorRowHtml(tool, stroke.color)}${row("Stroke", weights)}${row("Dash", dashes)}${fill}${size}${background}`;
 }
 
 /** The new paint for `tool` after he changes one field. Null when the value makes no sense. */
@@ -81,6 +85,10 @@ export function paintAfterEdit(paint: ToolPaint, field: string, value: string): 
   if (field === "dash") {
     const dash = dashPattern(value);
     return dash ? { ...paint, stroke: { ...paint.stroke, dash } } : null;
+  }
+  if (field === "size") {
+    const sizePt = parseTextSize(Number(value));
+    return sizePt !== null ? { ...paint, sizePt } : null;
   }
   if (field === "background") {
     const background = parseTextBackground(value);
