@@ -80,10 +80,21 @@ export function assignPorts<B extends BoardLike>(
       at.set(door, { board: own.board, port: own.port, pinned: false });
     } else queue.push(door);
   });
+  // A door he moved out of the way swaps with the door he moved: it takes that door's own port first,
+  // so each pick moves one other door, not a chain of them.
+  const baseline = new Map(doors.map((door, i) => [door, slots[i]] as const));
   const free = slots.filter((slot) => !taken.has(slotKey(slot.board, slot.port)));
+  const take = (slot: (typeof slots)[number], door: JobDoor) => {
+    free.splice(free.indexOf(slot), 1);
+    taken.set(slotKey(slot.board, slot.port), door);
+    at.set(door, { board: slot.board, port: slot.port, pinned: false });
+  };
   for (const door of queue) {
-    const slot = free.shift();
-    if (slot) at.set(door, { board: slot.board, port: slot.port, pinned: false });
+    const own = baseline.get(door);
+    const holder = own ? taken.get(slotKey(own.board, own.port)) : undefined;
+    const swap = holder ? baseline.get(holder) : undefined;
+    const slot = (swap && free.includes(swap) ? swap : undefined) ?? free[0];
+    if (slot) take(slot, door);
   }
   const notes = lost.map(({ door, why }) => {
     const got = at.get(door);

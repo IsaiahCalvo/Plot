@@ -2,6 +2,7 @@
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { fireWordsAgainst } from "../src/document/typical-gen/lock-fail.ts";
 import { patchingClosetGroups } from "../src/document/patching-groups.ts";
+import { rightFeedLabel } from "../src/document/riser/riser-draw-links.ts";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
@@ -116,6 +117,13 @@ describe("bughunt 15: campus", { timeout: 120000 }, () => {
     expect([row.Manufacturer, row["Part Number"]]).toEqual(["Altronix", "NetWaySP4BTWPX"]);
   });
 
+  it("finds the Demolition List by its plain name", async () => {
+    await ok("device", "status", CAMPUS, "C-1-04", "remove");
+    const rows = await cells(CAMPUS, "demolition");
+    expect(rows.map((row) => row["Device Name"])).toEqual(["C-1-04"]);
+    await ok("undo", CAMPUS);
+  });
+
   it("refuses a relocated Device's new spot off the page", async () => {
     const error = await fails("device", "status", CAMPUS, "C-1-01", "relocate", "--to", "999,999");
     expect(error).toContain("new spot inside the Viewport");
@@ -156,6 +164,10 @@ describe("bughunt 15: clinic", { timeout: 180000 }, () => {
     const moved = await ok("panel", "port", CLINIC, "CR-1-01", "--board", "F", "--port", "Reader 1");
     expect(moved.moved).toHaveLength(1);
     expect(spots().filter((one) => !before.includes(one))).toHaveLength(2);
+    // A second pick swaps with the door it displaces too: only two doors change, never a chain.
+    const between = spots();
+    await ok("panel", "port", CLINIC, "CR-1-03", "--board", "C", "--port", "Reader 1");
+    expect(spots().filter((one) => !between.includes(one))).toHaveLength(2);
     const compare = await ok("page", "compare", CLINIC, "H02");
     expect(compare.outOfDate).toBe(true);
   });
@@ -173,6 +185,15 @@ describe("bughunt 15: clinic", { timeout: 180000 }, () => {
     const shown = await ok("panel", "show", CLINIC, "ACP-1-01");
     expect(shown.findings.join(" ")).toContain("Two systems: ACP-1-01 is a Verkada panel, and 12 of its doors (101, 102 and 10 more) use Mercury Typicals.");
     await ok("undo", CLINIC);
+  });
+
+  it("breaks a long riser count into lines before the trunk when the trunk runs only down", () => {
+    const u = { k: 1, x: (v: number) => v, pt: (v: number) => v } as unknown as Parameters<typeof rightFeedLabel>[0];
+    const count = "(1) L1, (2) L3, (2) L4, (6) L, (2) D1, (3) E1, (1) A1, (1) L2, (1) E2";
+    const items = rightFeedLabel(u, 100, 50, count, { x: 160, lo: 50, hi: 120 }, { kind: "closet", id: "x" } as never);
+    const words = items.flatMap((item) => (item.kind === "text" ? [item.text] : []));
+    expect(words.length).toBeGreaterThan(1);
+    expect(words.join(" ")).toContain("(1) E2");
   });
 
   it("reads 'For a fail-safe lock, land ...' as a step, not as what A7's lock is", () => {
