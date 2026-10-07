@@ -4,7 +4,7 @@ import { zoneRoomsOf } from "../auto-location.ts";
 import type { CableType } from "../cable-types.ts";
 import type { Typical } from "../typicals.ts";
 import { closetsOf as modelClosetsOf, type Closet as ModelCloset, type Equipment as ModelEquipment, type FloorRule } from "../links/types.ts";
-import { deviceHome, type HomeHost } from "../closet-homes.ts";
+import { deviceBuilding, deviceHome, type HomeHost } from "../closet-homes.ts";
 import { closetNetworkBy } from "../closet-network.ts";
 import { closetChoicesOf } from "./closet-choices.ts";
 
@@ -151,7 +151,12 @@ function modelDrafts(host: WallFieldHost, zones: Readonly<Record<string, string>
   const byId = (id: string | undefined) => drafts.find((d) => d.key === id);
   for (const device of host.devices.filter((d) => isHeadEnd(host.stencil, d) && !isRemoved(d)).sort(byTag)) {
     const room = closetKeyOf(roomOf(device, zones));
-    const named = room ? model.find((c) => closetKeyOf(c.room) === room || closetKeyOf(c.name) === room) : undefined;
+    // A panel whose Location says "IDF 1" hangs in its own building's IDF 1, not the first IDF 1 on the
+    // campus: ACP-1-02 in Building B printed on G01 in Building C's closet (bughunt 15).
+    const building = deviceBuilding(host as unknown as HomeHost, device).trim().toLowerCase();
+    const inBuilding = (c: (typeof model)[number]) => (c.building ?? "").trim().toLowerCase() === building;
+    const matches = room ? model.filter((c) => closetKeyOf(c.room) === room || closetKeyOf(c.name) === room) : [];
+    const named = matches.find(inBuilding) ?? (model.some(inBuilding) ? undefined : matches[0]);
     const home = device.homeClosetId ? byId(device.homeClosetId) : undefined;
     (home ?? byId(named?.id) ?? byId(homeOfDevice(host, device)?.closet.id))?.headEnds.push(device);
   }

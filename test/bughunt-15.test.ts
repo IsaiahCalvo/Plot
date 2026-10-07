@@ -97,6 +97,14 @@ describe("bughunt 15: campus", { timeout: 120000 }, () => {
     expect(titles).toContain("Wall Layout MDF (120)");
   });
 
+  it("lists a panel typed in IDF 1 under its own building's IDF 1 on G01, and says when it is existing", async () => {
+    await ok("device", "add", CAMPUS, "--block", "ACP", "--sheet", "B04", "--at", "17.4,6.8", "--location", "IDF 1");
+    await ok("device", "status", CAMPUS, "ACP-1-03", "existing");
+    const row = (await cells(CAMPUS, "enclosure")).find((cell) => Object.values(cell).includes("ACP-1-03"))!;
+    expect(Object.values(row)).toContain("IDF 1 (120), Building C");
+    expect(Object.values(row).join(" ")).toContain("Existing panel");
+  });
+
   it("splits the NetWay pole switch into maker and part number on the Bill of Materials", async () => {
     await ok("device", "add", CAMPUS, "--block", "CD63", "--sheet", "B01", "--at", "30.8,13.2", "--typical", "N13", "--closet", "ENC-1");
     const row = (await cells(CAMPUS, "bom")).find((cell) => /Outdoor PoE Switch with PMK2/.test(cell.Description ?? ""))!;
