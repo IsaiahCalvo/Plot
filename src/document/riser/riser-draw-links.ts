@@ -174,7 +174,9 @@ export function rightFeedLabel(u: Units, tx: number, y: number, count: string, t
   const room = trunk.x - (tx + U.codeGap) - 3;
   const up = trunk.lo < y - 0.5;
   const down = trunk.hi > y + 0.5;
-  if (widthU(count, true) <= room || !up) return codeLabel(u, tx, y, count, "right", trace);
+  // A count too long for the room before the trunk breaks into lines even when the trunk runs only down:
+  // the clinic's "(1) L1, (2) L3 ... (1) E2" ran across the trunk into the first row's "L1,L3,L4 (Typ.)" (bughunt 15).
+  if (widthU(count, true) <= room || (!up && !down)) return codeLabel(u, tx, y, count, "right", trace);
   if (!down) {
     // Mirror the hook under the line: the trunk leaves upward, so below is clear.
     const bottom = y + U.tickRy;

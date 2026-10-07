@@ -50,7 +50,7 @@ export function titleOf(name: ScheduleName): string {
 /** "cable", "Cable Schedule", "Cable", "camera-grid", "enclosure". */
 export function findScheduleRef(ref: string): ScheduleName {
   const want = ref.trim().toLowerCase();
-  const hit = NAMES.find((name) => name === want || titleOf(name).toLowerCase() === want || titleOf(name).toLowerCase().replace(/ schedule$/, "") === want);
+  const hit = NAMES.find((name) => name === want || titleOf(name).toLowerCase() === want || titleOf(name).toLowerCase().replace(/ (schedule|list)$/, "") === want);
   if (!hit) throw new AgentRefError(`There is no schedule "${ref}". Plot has: ${NAMES.join(", ")}.`);
   return hit;
 }
