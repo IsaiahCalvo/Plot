@@ -22,7 +22,7 @@ import {
 } from "./table.ts";
 import { findCableType } from "../cable-types.ts";
 import { gearClosetName, type WallFieldHost } from "../wall-fields/closets.ts";
-import type { CableRun as LinkRun } from "../links/types.ts";
+import type { Closet, CableRun as LinkRun } from "../links/types.ts";
 import { panelJob, type Landing, type PanelHost } from "../panel-layout/index.ts";
 import { panelTerminal } from "../panel-layout/terminals.ts";
 import { pagingHeadFor, type LandHost } from "../land-all.ts";
@@ -175,16 +175,16 @@ function enclosureText(host: SetScheduleHost, device: Device, home: string | und
 }
 
 /** The closet a cable ends in: where its run lands, else its panel's closet, else the Device's home. */
-function closetOfRun(host: SetScheduleHost, device: Device, run: LinkRun | null): string {
+function landingClosetOf(host: SetScheduleHost, device: Device, run: LinkRun | null): Closet | null {
   const landed = run ? runClosetOf(host, run) : null;
   const panel = landed ? null : panelFor(host, device);
-  const closet = landed ?? (panel ? panelClosetOf(host, panel) : null) ?? homeClosetOf(host, device);
-  return closet ? closetText(closet) : "";
+  return landed ?? (panel ? panelClosetOf(host, panel) : null) ?? homeClosetOf(host, device);
 }
 
 function whereOf(host: SetScheduleHost, device: Device, run: LinkRun | null): Where {
-  const route = runRoute(host, device, run);
-  return { closet: closetOfRun(host, device, run), length: route.length, feet: route.feet, pathway: route.pathway };
+  const closet = landingClosetOf(host, device, run);
+  const route = runRoute(host, device, run, closet);
+  return { closet: closet ? closetText(closet) : "", length: route.length, feet: route.feet, pathway: route.pathway };
 }
 
 /** The rows from model-linking's runs, or null when the links hold none for this Device. */

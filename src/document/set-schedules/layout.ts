@@ -26,6 +26,8 @@ const CELL_PAD_Y = sheetIn(0.9);
 const LINE_PITCH = 1.15;
 /** Every table rule is Schneider's Excel "thin", 0.75 pt on 11x17, header and edges included. */
 export const TABLE_RULE_IN = sheetIn(LINE.tableRule);
+/** Where a left-set word starts: the rule's inside edge, then Schneider's padding. */
+const LEFT_INSET = CELL_PAD_X + TABLE_RULE_IN / 2;
 export const HEADER_FILL = "#e9e9e9";
 export const BAND_FILL = "#f4f4f4";
 
@@ -103,7 +105,7 @@ let stackedNow: readonly boolean[] = [];
 
 function lineOf(kind: Line["kind"], cells: readonly string[], widths: readonly number[], typePt: number, lineIn: number, merged: readonly boolean[] = []): Line {
   const bold = kind !== "row";
-  const fit = (text: string, index: number): string[] => wrapCell(text, (widths[index] ?? 1) - CELL_PAD_X * 2, typePt, bold);
+  const fit = (text: string, index: number): string[] => wrapCell(text, (widths[index] ?? 1) - LEFT_INSET * 2, typePt, bold);
   const wrapped =
     kind === "band"
       ? [[cells[0] ?? ""]]
@@ -145,7 +147,7 @@ export function columnWidths(table: SetTable, inner: number, typePt: number): nu
   };
   const rows = table.groups.flatMap((group) => group.rows);
   if (rows.length === 0) return all.map((index) => byWeight(all, inner).get(index)!);
-  const pad = CELL_PAD_X * 2 + 0.02;
+  const pad = LEFT_INSET * 2 + 0.02;
   const need = table.columns.map((column, index) => {
     const header = Math.max(0, ...column.header.split(" ").map((word) => widthIn(word, typePt, true)));
     let cells = 0;
@@ -229,7 +231,8 @@ export function schedulePageItems(layout: ScheduleLayout, pageIndex: number, tit
         if (!text) return;
         const bold = line.kind !== "row";
         const left = lefts[col] ?? x0;
-        const x = middle ? left + Math.max(CELL_PAD_X, ((layout.widths[col] ?? 0) - widthIn(text, layout.typePt, bold)) / 2) : left + CELL_PAD_X;
+        // Schneider's 1.9 pt is measured from the rule's inside edge: half the 0.75 pt rule sits in the cell (UI audit 16, Left 5).
+        const x = middle ? left + Math.max(LEFT_INSET, ((layout.widths[col] ?? 0) - widthIn(text, layout.typePt, bold)) / 2) : left + LEFT_INSET;
         items.push({ kind: "text", x, y: top + CELL_PAD_Y + shift + layout.lineIn * (at + 0.78), text, sizePt: layout.typePt, bold });
       });
     });
@@ -244,7 +247,7 @@ export function schedulePageItems(layout: ScheduleLayout, pageIndex: number, tit
   for (const line of page.lines) {
     if (line.kind === "band") {
       items.push({ kind: "fill", x: x0, y, w: right - x0, h: line.h, color: BAND_FILL });
-      items.push({ kind: "text", x: x0 + CELL_PAD_X, y: y + CELL_PAD_Y + layout.lineIn * 0.78, text: line.cells[0]?.[0] ?? "", sizePt: layout.typePt, bold: true });
+      items.push({ kind: "text", x: x0 + LEFT_INSET, y: y + CELL_PAD_Y + layout.lineIn * 0.78, text: line.cells[0]?.[0] ?? "", sizePt: layout.typePt, bold: true });
     } else {
       // A merged cell keeps its top open, so the run reads as one cell.
       lefts.forEach((left, col) => {

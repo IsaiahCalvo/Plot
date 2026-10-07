@@ -73,7 +73,10 @@ export function homeRuns({ plot, job, pages, facts, scratch }) {
       const to = label ? label.text.replace(/^TO /, "") : "";
       plot("pathway", "add", job, "--sheet", sheet.number, "--kind", "homeRun", "--points", points.map((p) => `${p.x},${p.y}`).join(" "), ...(to ? ["--to", to] : []));
       const name = plot("pathway", "list", job, "--sheet", sheet.number).at(-1);
-      const want = [...new Set(facts.cables.filter((c) => c.Pathway === `Home run to ${to}`).map((c) => c.From))];
+      // "Home run to IDF 1", or "Home run to IDF 1, backbone to MDF" for a door whose panel is in the MDF; an
+      // "Estimate: ..." row rides no drawn route. Only this Sheet's cables: the site plan has its own home run to the MDF.
+      const rides = (c) => c.Sheet === sheet.number && (c.Pathway === `Home run to ${to}` || c.Pathway?.startsWith(`Home run to ${to},`));
+      const want = [...new Set(facts.cables.filter(rides).map((c) => c.From))];
       const have = name.devices.filter((d) => !/^(DC|MD|REX)-/.test(d));
       if (want.length !== have.length || want.some((d) => !have.includes(d))) plot("pathway", "edit", job, name.pathway, "--devices", want.length ? want.join(",") : "none");
       out.push(`Home run ${name.pathway} to ${to}: ${want.length ? want.join(", ") : "no Device's cable"} in it, as the old Cable Schedule says.`);

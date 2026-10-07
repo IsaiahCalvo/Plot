@@ -4,6 +4,7 @@ import type { Closet, CableRun as LinkRun } from "../links/types.ts";
 import { closetsOf, equipmentOf } from "../links/types.ts";
 import { cableLengthText, deviceRuns, roundingOf, type CableRounding, type DeviceRun } from "../pathways.ts";
 import type { SetScheduleHost } from "./table.ts";
+import { drawnRouteFeet, estimatedRouteFeet } from "./route-estimate.ts";
 
 /**
  * Where a schedule row terminates and how its cable gets there, read off the
@@ -73,17 +74,19 @@ export type RunRoute = {
 /**
  * One cable's length and route. A length set on its own run wins (model-
  * linking's record); else the drawn route that serves its Device, measured
- * at the plan's scale with slack, as the Door and Camera Schedules measure it.
+ * at the plan's scale with slack, plus the backbone leg when its home run
+ * ends at another closet than `landing`; else an estimate, which its Pathway
+ * says it is (route-estimate.ts, UI audit 16).
  */
-export function runRoute(host: SetScheduleHost, device: Device, run?: LinkRun | null): RunRoute {
+export function runRoute(host: SetScheduleHost, device: Device, run?: LinkRun | null, landing: Closet | null = null): RunRoute {
+  if (run?.lengthFt !== undefined) {
+    const drawn = drawnRunOf(host, device);
+    return { feet: run.lengthFt, length: `${run.lengthFt} ft`, pathway: drawn?.label ?? (run.pathway ? "Drawn route" : "") };
+  }
   const drawn = drawnRunOf(host, device);
-  const feet = run?.lengthFt ?? drawn?.lengthFt ?? null;
-  const own = run?.lengthFt !== undefined;
-  return {
-    feet,
-    length: own ? `${run!.lengthFt} ft` : cableLengthText(drawn),
-    pathway: drawn?.label ?? (run?.pathway ? "Drawn route" : ""),
-  };
+  const routed = drawn ? drawnRouteFeet(host, device, drawn.pathwayId, drawn.label, landing) : estimatedRouteFeet(host, device, landing);
+  if (routed) return { feet: routed.feet, length: routed.feet === null ? "" : `${routed.feet} ft`, pathway: routed.pathway };
+  return { feet: drawn?.lengthFt ?? null, length: cableLengthText(drawn), pathway: drawn?.label ?? (run?.pathway ? "Drawn route" : "") };
 }
 
 /**
