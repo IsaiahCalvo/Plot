@@ -226,7 +226,7 @@ function setHtml(prompt: PrintPrompt): string {
     item.kind === "noScale" || item.kind === "noPlan" || item.kind === "outOfDate" || item.kind === "sameSpot" || item.kind === "matchOverNotes" || item.kind === "matchDraft" || item.kind === "runTooLong" || item.kind === "coverage" || item.kind === "longTag" || (item.kind === "lockWords" && item.sheetId)
       ? ` <button type="button" class="p-link" data-print-sheet="${escapeAttr(item.sheetId)}">Show me</button>`
       : item.kind === "noLength" || item.kind === "fireTyped"
-        ? ` <button type="button" class="p-link" data-print-tbd="${escapeAttr(item.kind === "noLength" ? item.deviceId : item.clash.deviceId)}">Show me</button>`
+        ? ` <button type="button" class="p-link" data-print-device="${escapeAttr(item.kind === "noLength" ? item.deviceId : item.clash.deviceId)}">Show me</button>`
         : item.kind === "noSystems"
         ? ` <button type="button" class="p-link" data-print-show="${escapeAttr(item.sheetId)}" data-print-field="systemsDescription">Show me</button>`
         : "";
@@ -461,10 +461,10 @@ export function bindPrintDialog(input: {
       showPatchingRow.peek()?.(button.dataset.printNetwork ?? "");
     }),
   );
-  dialog.querySelectorAll<HTMLElement>("[data-print-tbd]").forEach((button) =>
+  dialog.querySelectorAll<HTMLElement>("[data-print-tbd], [data-print-device]").forEach((button) =>
     button.addEventListener("click", () => {
       input.onCancel();
-      showTbdDevice.peek()?.(button.dataset.printTbd ?? "");
+      showTbdDevice.peek()?.(button.dataset.printTbd ?? button.dataset.printDevice ?? "");
     }),
   );
   dialog.querySelector<HTMLElement>("[data-print-renumber-typicals]")?.addEventListener("click", () => {
