@@ -10,6 +10,7 @@ import { typicalCode } from "../src/document/typicals.ts";
 import { MAP_SOURCES, mapFileName } from "../src/document/map-sources.ts";
 import { editScheduleFieldOn } from "../src/document/schedule.ts";
 import { typicalDeletedWords } from "../src/document/typical-numbers.ts";
+import { sampleSchool } from "../scripts/demo/make-site-jobs.ts";
 
 /**
  * Bughunt 5 (docs/ui/build-v4/BUGHUNT-5.md): one test per fix.
@@ -80,8 +81,10 @@ describe("bughunt 5: More cameras counts what it hides", () => {
 });
 
 describe("bughunt 5: small fixes", () => {
-  it("a Verkada camera dropped on a sample job gets its Typical", async () => {
-    const { sampleSchool } = await import("../scripts/demo/make-site-jobs.ts");
+  // Building the whole Sample School takes about 4.5 s on its own here, so it gets
+  // the sample-build budget bughunt-11 uses, and the import sits at the top where
+  // its transform time is not charged to the test.
+  it("a Verkada camera dropped on a sample job gets its Typical", () => {
     const doc = sampleSchool(readFileSync("scripts/demo/demo-floor-plan.pdf"), readFileSync("scripts/demo/demo-aerial.png"));
     const byId = new Map(doc.stencil.blocks.map((block) => [block.id, block.defaultTypicalId]));
     // The sample places CD53s now (bughunt 11), so the Block points at the job's copy of N14, which keeps its library link.
@@ -90,7 +93,7 @@ describe("bughunt 5: small fixes", () => {
     expect(copy ? copy.library?.id : cd53).toBe("lib-camera-vk-n14");
     expect(byId.get("block-spk")).toBe("lib-av-v11");
     expect(byId.get("block-c")).toBe("sample-camera-n1");
-  });
+  }, 60_000);
 
   it("no Esri credit in a map picture's file name", () => {
     for (const source of MAP_SOURCES) expect(mapFileName(source)).not.toMatch(/esri|usgs|\(/i);
