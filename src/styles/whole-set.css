@@ -115,15 +115,6 @@
   text-overflow: ellipsis;
 }
 
-/* Too little room above: a chip on the page's corner. */
-.ws-label.is-inside {
-  padding: 1px var(--sp-1);
-  border-radius: var(--r-small);
-  background: var(--chrome);
-  box-shadow: var(--shadow-float);
-  color: var(--ink-body);
-}
-
 .ws-label:hover {
   color: var(--ink);
 }

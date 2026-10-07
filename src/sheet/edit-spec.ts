@@ -130,7 +130,7 @@ export function editPromptText(tool: EditTool, input: { picking: boolean; step: 
 /** What `main.ts` lends the edit flow: run one document action as one undo step. */
 export type EditHost = {
   /** Applies, saves, repaints, and says `word` in the status. False when the model refused. */
-  run(action: PlotAction, word: string): boolean;
+  run(action: PlotAction, word: string, step?: { label: string; run: () => void }): boolean;
   /** The message line, for a refusal that never reached the model. */
   say(text: string, tone?: "error"): void;
 };

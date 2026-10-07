@@ -713,7 +713,7 @@ function reads(field: HTMLInputElement): number | string {
 function positive(field: HTMLInputElement): number | string {
   const value = reads(field);
   if (typeof value === "string") return value;
-  return value > 0 && value < 1000 ? value : value <= 0 ? "Type a size above 0 in" : "That is bigger than any Sheet";
+  return value > 0 && value < 1000 ? value : value <= 0 ? "Type a size above 0 inches" : "That is bigger than any Sheet";
 }
 
 function finite(field: HTMLInputElement): number | string {
@@ -924,8 +924,8 @@ function actionFor(field: PanelField): Edit | string | null {
     case "device-h": {
       const w = sibling(field, "device-w");
       const h = sibling(field, "device-h");
-      const widthIn = w ? positive(w) : "Type a size above 0 in";
-      const heightIn = h ? positive(h) : "Type a size above 0 in";
+      const widthIn = w ? positive(w) : "Type a size above 0 inches";
+      const heightIn = h ? positive(h) : "Type a size above 0 inches";
       if (typeof widthIn === "string") return widthIn;
       if (typeof heightIn === "string") return heightIn;
       return { action: { type: "resizeDevice", deviceId, widthIn, heightIn }, done: "Device resized" };

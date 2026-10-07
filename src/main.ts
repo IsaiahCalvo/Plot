@@ -968,6 +968,7 @@ function appHtml(): string {
     ? renderAppFrameHtml({
         document: state.document,
         stencilHtml: stencil,
+        openFile: state.openPath ? fileNameFromRelativePath(state.openPath) : null,
         sheet: sheet ?? null,
         focus: state.focus,
         liveViewId: state.liveViewId,
@@ -5558,13 +5559,13 @@ function provideSlots(): void {
   });
   // The edit commands (src/sheet/edit-*.ts): one action, one undo step, the result left picked.
   editHost.provide({
-    run: (action, word) => {
+    run: (action, word, step) => {
       if (!state.document) return false;
       try {
         state.document = applyTracked({ document: state.document, action });
         syncSelectedDevice();
         void persistOpen("Saved");
-        setStatus(word);
+        setStatus(word, "ok", null, step ?? null);
         render();
         return true;
       } catch (error) {

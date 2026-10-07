@@ -4,6 +4,10 @@ import { deviceField } from "../device.ts";
 import type { JobDoor } from "./doors.ts";
 import type { Landing, PanelBuild, PlacedBoard, PlacedSupply } from "./build.ts";
 import { hasPim } from "./wireless.ts";
+import { ESTIMATE_MA } from "./estimates.ts";
+import { auxPartsOf } from "./rex-power.ts";
+
+export { ESTIMATE_MA };
 
 /**
  * The power budget: each supply, what it feeds, and what it gives. Loads come
@@ -11,18 +15,6 @@ import { hasPim } from "./wireless.ts";
  * no published draw takes the usual figure for its kind, marked as an
  * estimate so the sheet never passes a guess off as a fact.
  */
-
-/** Usual draw at 12 VDC, mA, for a part with no `drawMa`. */
-export const ESTIMATE_MA: Partial<Record<PartKind, number>> = {
-  cardReader: 150,
-  rex: 65,
-  strike: 450,
-  lock: 300,
-  maglock: 500,
-  exitDevice: 900,
-  intercom: 300,
-  pushButton: 0,
-};
 
 const LOCKS = new Set<PartKind>(["strike", "lock", "maglock", "exitDevice"]);
 
@@ -42,6 +34,8 @@ export interface BudgetRow {
   readonly totalMa: number;
   /** Null: no published capacity (an AC12 on PoE). */
   readonly capacityMa: number | null;
+  /** A board's shared 12 V AUX output: the panel check words its overload itself. */
+  readonly aux?: true;
 }
 
 function powered(part: PartSpec): boolean {
@@ -115,9 +109,25 @@ function supplyRow(supply: PlacedSupply, build: PanelBuild): BudgetRow {
   return { supply: supply.tag, product: `${supply.product.maker} ${supply.product.model}`, loads, totalMa: sum(loads), capacityMa: supply.product.amps * 1000 };
 }
 
+/**
+ * A Verkada board's shared 12 V AUX outputs and the motion sensors on them (AC43: 250 mA; AC62: two of 1 A).
+ * A sensor moved to its own reader port counts in the board's row only (rex-power.ts).
+ */
+function auxRows(board: PlacedBoard, landings: readonly Landing[]): BudgetRow[] {
+  const p = board.product;
+  if (!p.auxMa || p.model === "AC41") return [];
+  const mine = landings.filter((l) => l.board === board && l.door.wiring && (l.pimBus ?? 1) === 1);
+  const row = (name: string, on: readonly Landing[]): BudgetRow[] => {
+    const loads = on.flatMap((l) => auxPartsOf(l.door.wiring!).map((part) => loadOf(l.door.name, part)).filter((x): x is Load => x !== null));
+    if (loads.length === 0) return [];
+    return [{ supply: `${p.model} (Position ${board.position}) ${name}`, product: `${p.maker} ${p.model}`, loads, totalMa: sum(loads), capacityMa: p.auxMa!, aux: true }];
+  };
+  return [...row("12 V AUX", mine.filter((l) => !l.rexPower)), ...row("12 V AUX2", mine.filter((l) => l.rexPower === "aux2"))];
+}
+
 /** One row per supply: Verkada controllers power their own doors; Mercury and i-PRO split boards and locks. */
 export function powerBudget(build: PanelBuild): BudgetRow[] {
-  const own = build.family === "verkada" ? build.boards.map((b) => boardRow(b, build.landings)) : [];
+  const own = build.family === "verkada" ? build.boards.flatMap((b) => [boardRow(b, build.landings), ...auxRows(b, build.landings)]) : [];
   return [...own, ...build.supplies.map((s) => supplyRow(s, build))];
 }
 

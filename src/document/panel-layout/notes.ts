@@ -14,6 +14,17 @@ export function panelNotes(build: PanelBuild): string[] {
     const faiBoards = build.boards.some((b) => b.product.model !== "AC41" && b.product.model !== "AC12");
     if (faiBoards) notes.push(`Wire the fire alarm relay (by others) to the controller's FAI. On a fire alarm the controller cuts its wet lock power: fail-safe locks release, fail-secure strikes stay locked and the lever still lets people out.${ac12 ? " The AC12 has no FAI: put the relay's NC contact in series with the lock." : ""}`);
     else if (ac12) notes.push("The AC12 has no FAI. Where a door ties into the fire alarm, put the fire alarm relay's NC contact (by others) in series with the lock.");
+    // Bughunt 13: a sensor past the 12 V AUX's rating moves to AUX2 or its own reader port (rex-power.ts).
+    const list = (names: string[]): string => (names.length > 1 ? `${names.slice(0, -1).join(", ")} and ${names.at(-1)}` : names[0]!);
+    const sensors = (names: string[]): string => (names.length > 1 ? `The motion sensors at ${list(names)} take` : `The motion sensor at ${names[0]} takes`);
+    for (const model of new Set(build.boards.map((b) => b.product.model))) {
+      const mine = build.landings.filter((l) => l.board?.product.model === model);
+      const reader = mine.filter((l) => l.rexPower === "reader").map((l) => l.door.name);
+      const aux2 = mine.filter((l) => l.rexPower === "aux2").map((l) => l.door.name);
+      const p = build.boards.find((b) => b.product.model === model)!.product;
+      if (reader.length > 0) notes.push(`The ${model}'s 12 V AUX gives ${p.auxMa} mA, too little for every motion sensor. ${sensors(reader)} 12 V from ${reader.length > 1 ? "their own door's" : "its own door's"} reader + and −, which give ${p.readerMa} mA.`);
+      if (aux2.length > 0) notes.push(`The ${model}'s AUX1 12 V is full. ${sensors(aux2)} 12 V from AUX2's 12V+ and 12V−.`);
+    }
     // Verkada's "Fire Alarm Control Panel with AC41" page: no FACP input, so no wet locks where the fire alarm ties in.
     if (build.boards.some((b) => b.product.model === "AC41")) {
       notes.push("The AC41 has no FAI. Where a door ties into the fire alarm, set its voltage switch to None and power the lock from a lock power supply with a fire alarm input.");

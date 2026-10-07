@@ -10,6 +10,7 @@ import { boardCount, lockSupplyCount, verkadaControllers } from "../gear-model/r
 import { AMAG_4DBC, AMAG_4DC, AMAG_8DBC, AMAG_8DC, AMAG_AC84, AMAG_CAB3A, AMAG_CAB4A, AMAG_CAB5, type AmagCabinet } from "./catalog.ts";
 import { boardByModel, supplyByModel, supplyStem, type PanelHand } from "./hand.ts";
 import { assignPorts, doorWords, type HandNote } from "./hand-build.ts";
+import { rexPowerOf, type RexPower } from "./rex-power.ts";
 
 /**
  * What goes in one panel, from its doors: the boards (each at a lettered
@@ -63,6 +64,8 @@ export interface Landing {
   readonly aux?: boolean;
   /** He picked this board and port by hand (slice 11). */
   readonly pinned?: true;
+  /** The board's 12 V AUX is full, so the motion sensor takes 12 V from AUX2 or its own reader port (rex-power.ts). */
+  readonly rexPower?: RexPower;
 }
 
 /** Where a landing sits on its board: "Door 2", or "AUX" for an M4 gateway on an AC41. */
@@ -295,7 +298,7 @@ export function buildPanel(panel: JobPanel, given: readonly JobDoor[], wireless:
   // Every PIM on an AC41, a C2 door's or a gateway's, rides the AUX cassette's one RS-485, chained in door
   // order, four at most, as on the AC42's Door 1 (Verkada: "daisy chained to AUX/Door 1 RS-485 inputs").
   const auxPlace = new Map((auxBoard ? doors.filter((door) => !onBus.has(door) && (door.gateway || hasPim(door.wiring))) : []).map((door, i) => [door, i + 1] as const));
-  const landings: Landing[] = (access ? doors : []).map((door) => {
+  const placed: Landing[] = (access ? doors : []).map((door) => {
     const bus = onBus.get(door);
     if (bus) {
       const lockOutput = null;
@@ -313,6 +316,12 @@ export function buildPanel(panel: JobPanel, given: readonly JobDoor[], wireless:
       dryIndex += 1;
     }
     return { door, board, port: got?.port ?? 0, lockOutput, dryLock, ...(got?.pinned ? { pinned: true as const } : {}), ...(chain && board?.product.model === "AC41" ? { pimBus: chain } : {}) };
+  });
+  // Plot never draws a full 12 V AUX: a sensor past its rating moves to AUX2 or its own reader port.
+  const moved = family === "verkada" ? rexPowerOf(placed) : new Map<Landing, RexPower>();
+  const landings = placed.map((l): Landing => {
+    const to = moved.get(l);
+    return to ? { ...l, rexPower: to } : l;
   });
   const pinSig = landings.filter((l) => l.pinned).map((l) => `${l.door.id}@${l.board?.position}${l.port}`).join(",");
   // With his picks, list the doors by board and port, so the Termination Schedule reads in port order.
