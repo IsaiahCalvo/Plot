@@ -204,7 +204,7 @@ export function wordsAndGlyphs(sheet: Pick<Sheet, "id">, planText: readonly Plan
   return out;
 }
 
-/** Each outline edge with the weight of the nearest wall: the one whose face it is. */
+/** Each outline edge with the weight and dash of the nearest wall: the one whose face it is. */
 function edgeWeights(body: WallBody, walls: readonly (Shape & { readonly geom: WallGeom })[]): WallEdge[] {
   return body.rings.flatMap((ring) =>
     ring.map((a, index) => {
@@ -219,7 +219,7 @@ function edgeWeights(body: WallBody, walls: readonly (Shape & { readonly geom: W
           best = wall;
         }
       }
-      return { a, b, weightIn: best.stroke.weightIn };
+      return best.stroke.dash?.length ? { a, b, weightIn: best.stroke.weightIn, dash: best.stroke.dash } : { a, b, weightIn: best.stroke.weightIn };
     }),
   );
 }
@@ -245,7 +245,9 @@ export function wallScene(sheet: Sheet, planText?: readonly PlanTextBox[]): Wall
     const own = walls.filter((wall) => pointInRing(solidSample(wall.geom), outer) && !body.rings.slice(1).some((hole) => pointInRing(solidSample(wall.geom), hole)));
     if (own.length === 0) return body;
     const weights = new Set(own.map((wall) => wall.stroke.weightIn));
-    if (weights.size === 1) return { ...body, weightIn: own[0]!.stroke.weightIn };
+    // A dashed wall strokes its own faces dashed (control sweep 4: Outline dash on a wall did nothing).
+    const dashed = own.some((wall) => (wall.stroke.dash?.length ?? 0) > 0);
+    if (weights.size === 1 && !dashed) return { ...body, weightIn: own[0]!.stroke.weightIn };
     return { ...body, weightIn: Math.max(...weights), edges: edgeWeights(body, own) };
   });
   return { bodies, fills: outline.fills, stroke, openings, zones };

@@ -21,5 +21,6 @@ describe("control sweep 3", () => {
     // Same Devices and Sheets: only the pick moved, and the printed layout follows it.
     expect(nearest.devices).toBe(hair.devices);
     expect(JSON.stringify(setScheduleLayout(nearest, "cable"))).not.toContain("138 ft");
-  });
+    // It lays the Cable Schedule out four times: on a busy machine that takes over 5 s.
+  }, 60000);
 });

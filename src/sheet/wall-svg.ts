@@ -115,10 +115,17 @@ export function wallSceneBelowSvg(scene: WallScene, px: number, casing = ""): st
       if (!body.edges) {
         return `<path class="wall-body" d="${ringsPath(body.rings, px)}" ${ink} fill-rule="evenodd" stroke-width="${n(wallLineWeightIn(body.weightIn ?? scene.stroke.weightIn) * px)}" />`;
       }
-      // Walls of different weights joined in one run: each face at its own wall's weight.
-      const byWeight = new Map<number, string>();
-      for (const e of body.edges) byWeight.set(e.weightIn, `${byWeight.get(e.weightIn) ?? ""}M${n(e.a.xIn * px)} ${n(e.a.yIn * px)} L${n(e.b.xIn * px)} ${n(e.b.yIn * px)} `);
-      return [...byWeight].map(([w, d]) => `<path class="wall-body" d="${d.trim()}" ${ink} stroke-linecap="round" stroke-width="${n(wallLineWeightIn(w) * px)}" />`).join("");
+      // Walls of different weights or dashes joined in one run: each face at its own wall's weight and dash.
+      const byLook = new Map<string, { w: number; dash: readonly number[]; d: string }>();
+      for (const e of body.edges) {
+        const key = `${e.weightIn}|${(e.dash ?? []).join(",")}`;
+        const run = byLook.get(key) ?? { w: e.weightIn, dash: e.dash ?? [], d: "" };
+        run.d += `M${n(e.a.xIn * px)} ${n(e.a.yIn * px)} L${n(e.b.xIn * px)} ${n(e.b.yIn * px)} `;
+        byLook.set(key, run);
+      }
+      return [...byLook.values()]
+        .map((run) => `<path class="wall-body" d="${run.d.trim()}" ${ink} stroke-linecap="${run.dash.length ? "butt" : "round"}" stroke-width="${n(wallLineWeightIn(run.w) * px)}"${run.dash.length ? ` stroke-dasharray="${run.dash.map((v) => n(v * px)).join(" ")}"` : ""} />`)
+        .join("");
     })
     .join("");
   return `<g class="wall-scene" aria-hidden="true">${zones}${casing}${fills}${bodies}</g>`;
