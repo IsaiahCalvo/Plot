@@ -968,6 +968,7 @@ function appHtml(): string {
     ? renderAppFrameHtml({
         document: state.document,
         stencilHtml: stencil,
+        openFile: state.openPath ? fileNameFromRelativePath(state.openPath) : null,
         sheet: sheet ?? null,
         focus: state.focus,
         liveViewId: state.liveViewId,

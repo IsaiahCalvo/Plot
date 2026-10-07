@@ -46,7 +46,7 @@ function autoOpenStencil(document: PlotDocument, sheet: Sheet | null): void {
   }
 }
 
-export function renderAppFrameHtml(input: DeskRenderInput & { stencilHtml?: string }): string {
+export function renderAppFrameHtml(input: DeskRenderInput & { stencilHtml?: string; openFile?: string | null }): string {
   const sheet = input.sheet ?? null;
   const busy = input.busy ?? false;
   const tool = input.tool ?? "select";
@@ -82,8 +82,9 @@ export function renderAppFrameHtml(input: DeskRenderInput & { stencilHtml?: stri
       busy,
       pendingMarkerNoteId: input.pendingMarkerNoteId ?? null,
       pendingMarkerPuff: input.pendingMarkerPuff ?? false,
+      openFile: input.openFile ?? null,
     }),
-    phone: `${renderPhoneBottomBarHtml()}${renderPhoneFileDrawerHtml({ document: input.document })}`,
+    phone: `${renderPhoneBottomBarHtml()}${renderPhoneFileDrawerHtml({ document: input.document, openFile: input.openFile ?? null })}`,
   }, initialFrameClass());
 }
 
