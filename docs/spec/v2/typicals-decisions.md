@@ -637,6 +637,10 @@ Look: `scripts/tab-card-width-look.mjs` (Sample School, Two-Story, Demo Office a
 - 2026-10-07 (made by Claude, Isaiah may overrule): A CLI step that renames (a Device's tag, number, floor or Door field, or a Typical's label rule) lists the cable tags it changed in its reply, under changes.tags. The checker's tag clash reads "Two cables share tag CR-D-01-01. Give each its own label." Plot's own tags no longer clash, so it means a tag typed by hand.
 - 2026-10-07 (made by Claude, Isaiah may overrule): Cable tags follow the Device's number, not its typed tag: renaming CR-1-01 to CR-1-05 in the Tag field keeps CR-D-01-01. Renumber moves them. Left as it was.
 
+### UI audit 14
+
+- 2026-10-07 (made by Claude, Isaiah may overrule): A camera's Ceiling Type still stays blank until typed (2026-10-02), except when its own Typical names the ceiling: a tile clip, lay-in tile or T-bar reads Acoustical; a slab mount reads Concrete Slab; gypsum or hard lid reads Gypsum. A Typical that names two ceilings, or none, leaves the cell blank. A typed Ceiling Type always wins. Today's EDC camera Typicals name no ceiling, so the Sample School's N01 stays blank.
+
 ### Bughunt 13 (`docs/ui/build-v4/BUGHUNT-13.md`)
 
 - 2026-10-07 (made by Claude, Isaiah may overrule): The Patching Schedule's Location prints the room, "Unplaced" for a Device on no plan, or nothing. It no longer prints the Sheet number ("B01") when Plot finds no room; the Excel file keeps its own Sheet column.

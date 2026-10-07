@@ -70,7 +70,7 @@ export function notesLiveHtml(): string {
     ? report.made.length === 0 && report.ask.length === 0
       ? `<p class="nl-hint" role="status">Plot found no typed page numbers it can make live.</p>`
       : `${madeHtml(report.made, report.undone)}${askHtml(report.ask)}`
-    : `<p class="nl-hint">Turns a typed number like "See C01" into the riser's live number, when Plot is sure which page it means.</p>`;
+    : `<p class="nl-hint">Turns a typed page number like "See C01" into a live one that follows a renumber, when Plot is sure which page it means.</p>`;
   return `
     <div class="nl-live" data-notes-live>
       <p class="nl-lib-head">Page numbers in notes</p>
