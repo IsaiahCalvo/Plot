@@ -1,4 +1,4 @@
-import { closetLabel, riserCloset, sameBuilding } from "../document/closets.ts";
+import { closetLabelIn, riserCloset, sameBuilding } from "../document/closets.ts";
 import type { Closet } from "../document/links/types.ts";
 import { viewportBoxInches, type Sheet } from "../document/sheet.ts";
 import { registerCommand } from "../shell/command-registry.ts";
@@ -109,7 +109,7 @@ export function startEnlargedPlanBox(): void {
     // Clear paper for the new view, read off the plan as it shows (2026-10-04); it used to land over the plan notes.
     const doc = currentDocument.peek()?.();
     const at = doc && crop.widthIn > 0.05 && crop.heightIn > 0.05 ? findViewSpot(sheet, doc.devices, doc, newViewSize(sheet, crop)) : undefined;
-    enlargedPlanApply.peek()?.({ op: "add", id, title: closet ? closetLabel(riserCloset(closet)) : "Closet", ...(closet ? { closetId: closet.id } : {}), crop, ...(at ? { at } : {}) }, "Added a view");
+    enlargedPlanApply.peek()?.({ op: "add", id, title: closet ? closetLabelIn(riserCloset(closet), closets) : "Closet", ...(closet ? { closetId: closet.id } : {}), crop, ...(at ? { at } : {}) }, "Added a view");
   });
 }
 

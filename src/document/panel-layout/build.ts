@@ -11,7 +11,7 @@ import { AMAG_4DBC, AMAG_4DC, AMAG_8DBC, AMAG_8DC, AMAG_AC84, AMAG_CAB3A, AMAG_C
 import { boardByModel, supplyByModel, supplyStem, type PanelHand } from "./hand.ts";
 import { assignPorts, doorWords, type HandNote } from "./hand-build.ts";
 import { rexPowerOf, type RexPower } from "./rex-power.ts";
-import { doorLoads } from "./budget.ts";
+import { doorLoads, supplyLimitMa } from "./budget.ts";
 
 /**
  * What goes in one panel, from its doors: the boards (each at a lettered
@@ -106,6 +106,8 @@ export interface PanelBuild {
   readonly hiddenBoards?: readonly PlacedBoard[];
   /** What his hand changes broke, for the panel check: a port taken, a board gone. */
   readonly handNotes?: readonly HandNote[];
+  /** Verkada intercom doors whose strike runs on this panel's lock supply, each with its output (bughunt 16). */
+  readonly intercomLocks?: readonly { readonly door: JobDoor; readonly supply: PlacedSupply; readonly output: number }[];
   /** His port picks, for the Panel Type: a panel with its own ports gets its own page. */
   readonly pinSig?: string;
 }
@@ -275,8 +277,11 @@ export function buildPanel(panel: JobPanel, given: readonly JobDoor[], wireless:
   const all = place([...chosen.boards, ...extra], enclosure).map((b, i) => (i >= chosen.boards.length ? { ...b, added: true as const } : b));
   const boards = all.filter((b) => !hand?.hidden.has(b.position));
   const dry = access ? doors.filter((door) => hasDryLock(door, family)) : [];
+  // A Verkada intercom door (A9) powers its strike from a lock supply its relay switches: the supply is real
+  // and needs an output, on a Verkada panel too, whose doors are wet (bughunt 16).
+  const intercomDry = access ? intercoms.filter((door) => !!door.wiring && hasDryLock(door, family)) : [];
   const sfx = tagSuffix(panel.tag);
-  const power = supplies(family, panel.tag, dry.length, amag?.cabinet ?? null, lsp).map((s): PlacedSupply => {
+  const power = supplies(family, panel.tag, dry.length + intercomDry.length, amag?.cabinet ?? null, lsp).map((s): PlacedSupply => {
     const model = hand?.supplies.get(supplyStem(s.tag, sfx));
     const product = model ? supplyByModel(model) : null;
     if (model && !product) notes.push({ text: `Supply unknown: you picked ${model} for ${s.tag}, and Plot doesn't know it. Plot draws ${s.product.model}.` });
@@ -322,6 +327,13 @@ export function buildPanel(panel: JobPanel, given: readonly JobDoor[], wireless:
     }
     return { door, board, port: got?.port ?? 0, lockOutput, dryLock, ...(got?.pinned ? { pinned: true as const } : {}), ...(chain && board?.product.model === "AC41" ? { pimBus: chain } : {}) };
   });
+  // Each intercom door's strike takes the next lock output after the panel's own doors.
+  const intercomLocks = intercomDry.flatMap((door) => {
+    const slot = lockSlots[dryIndex];
+    dryIndex += 1;
+    if (!slot) notes.push({ door: door.name, text: `No lock output: ${doorWords(door)} needs a lock output, and ${lockSupplies.map((s) => `${s.tag} (${s.product.model})`).join(" and ")} ${lockSupplies.length > 1 ? "have" : "has"} ${lockSlots.length}, all taken. Pick a supply with more outputs.` });
+    return slot ? [{ door, supply: slot.supply, output: slot.output }] : [];
+  });
   // Plot never draws a full 12 V AUX: a sensor past its rating moves to AUX2 or its own reader port.
   const moved = family === "verkada" ? rexPowerOf(placed) : new Map<Landing, RexPower>();
   const landings = placed.map((l): Landing => {
@@ -345,7 +357,7 @@ export function buildPanel(panel: JobPanel, given: readonly JobDoor[], wireless:
   return {
     panel, family, enclosure, boards, supplies: supplied, batteries: batteries(family, boards, supplied),
     others: family === "lens" ? LENS_PARTS : amag ? [amag.cabinet.transformer] : [], landings, ownController: intercoms, wireless, fixed: chosen.fixed,
-    ...(hiddenBoards.length > 0 ? { hiddenBoards } : {}), ...(notes.length > 0 ? { handNotes: notes } : {}), ...(pinSig ? { pinSig } : {}),
+    ...(hiddenBoards.length > 0 ? { hiddenBoards } : {}), ...(notes.length > 0 ? { handNotes: notes } : {}), ...(pinSig ? { pinSig } : {}), ...(intercomLocks.length > 0 ? { intercomLocks } : {}),
   };
 }
 
@@ -353,7 +365,7 @@ export function buildPanel(panel: JobPanel, given: readonly JobDoor[], wireless:
  * A Mercury panel's board supply carries the boards and every reader and REX on them. When one
  * cannot (an AL400ULPD8 gives 4 A; a Trove of six boards and twelve readers draws about 5 A), Plot
  * hangs a second of the same model beside it, DPS2, and splits the boards between them in order,
- * each supply as full as it can be without going over (bughunt 15, made by Claude, Isaiah may
+ * each supply as full as it can be without going past 80 percent of its rating (bughunts 15 and 16, made by Claude, Isaiah may
  * overrule). A board too big for any one supply still gets its own, and the panel check says so.
  */
 export function splitBoardPower(power: readonly PlacedSupply[], boards: readonly PlacedBoard[], landings: readonly Landing[], sfx: string): { supplies: PlacedSupply[]; byPosition: Map<string, string> } {
@@ -361,7 +373,8 @@ export function splitBoardPower(power: readonly PlacedSupply[], boards: readonly
   const first = at >= 0 ? power[at]! : null;
   const none = { supplies: [...power], byPosition: new Map<string, string>() };
   if (!first || power.filter((s) => s.role === "board").length > 1) return none;
-  const cap = first.product.amps * 1000;
+  // Each supply stays at or under 80 percent of its rating (budget.ts SUPPLY_LOAD_SHARE, bughunt 16).
+  const cap = supplyLimitMa(first.product.amps * 1000);
   const positions = [...new Set(boards.map((b) => b.position))];
   const loadAt = (position: string): number =>
     boards.filter((b) => b.position === position).reduce((sum, b) => sum + (b.product.selfMa ?? 0), 0) +

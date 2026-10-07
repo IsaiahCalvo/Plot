@@ -121,6 +121,13 @@ export const TYPICAL_COMMANDS: Command[] = [
       const wiring = flag(args, "wiring") ? wiringArg(args) : null;
       const id = `typical-${crypto.randomUUID()}`;
       let note: string | undefined;
+      // History and the reply name the code the Typical ends with: "Add Typical D2", not the D1 it held for one step (bughunt 16).
+      const label = read(ctx, args, (doc) => {
+        const family = flag(args, "family") ?? wiringFamily(kind, wiring) ?? TYPICAL_KIND_INFO[kind].families[0]!;
+        const own = /^([A-Z])(\d+)$/.exec(wiring?.code ?? "");
+        const keeps = own && own[1] === family && Number(own[2]) > 0 && !doc.typicals.some((t) => t.family === family && t.number === Number(own[2]));
+        return `Add Typical ${family}${keeps ? Number(own![2]) : nextTypicalNumber(doc.typicals, family)}`;
+      });
       const step = write(ctx, args, (doc) => {
         const patch: TypicalPatch = { ...(wiring ? { parts: keyedParts(wiring), drawing: { kind: "generated", generator: "typical-gen", spec: null }, ...wordsFromWiring(wiring, doc) } : {}), ...patchFrom(args, doc) };
         const family = flag(args, "family") ?? wiringFamily(kind, wiring) ?? TYPICAL_KIND_INFO[kind].families[0]!;
@@ -135,7 +142,7 @@ export const TYPICAL_COMMANDS: Command[] = [
         }
         if (wiring) steps.push({ type: "setTypicalWiring", typicalId: id, wiring });
         return steps;
-      });
+      }, label);
       return note ? { ...step, note } : step;
     },
   },

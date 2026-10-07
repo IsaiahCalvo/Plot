@@ -4,6 +4,7 @@ import { planScaleOf, polylineLengthIn, spacingOf, type Pathway } from "./pathwa
 import { boldWidthIn, regularWidthIn } from "./print-text.ts";
 import type { Device } from "./device.ts";
 import type { Sheet } from "./sheet.ts";
+import { canvasPt, TYPE } from "./paper-tokens.ts";
 
 /**
  * What each Pathway paints, in paper inches inside the Viewport. The desk
@@ -43,8 +44,9 @@ const ARROW_LONG_IN = 0.13;
 const ARROW_HALF_IN = 0.05;
 const HOOK_OUT_IN = 0.07;
 const HOOK_CURL_IN = 0.03;
-const LABEL_PT = 6;
-const CLOSET_PT = 7;
+/** A route's words and its "TO MDF" print at Schneider's plan note size on 11x17 (6.29 pt), in canvas points (UI audit 18: they printed at 2.7 and 3.2 pt). */
+const LABEL_PT = canvasPt(TYPE.planNote);
+const CLOSET_PT = canvasPt(TYPE.planNote);
 /** Height of a label's capitals on paper, for placing it clear of the line. */
 const capIn = (pt: number): number => (pt / 72) * 0.72;
 

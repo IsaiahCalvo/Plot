@@ -1,5 +1,5 @@
 import { riserLabelOffsets } from "../document/overrides.ts";
-import { findCloset, closetLabel, closetPlanOf } from "../document/closets.ts";
+import { findCloset, closetLabelIn, closetPlanOf } from "../document/closets.ts";
 import type { PlotDocument } from "../document/model.ts";
 import { backboneText } from "../document/riser/riser-draw-backbones.ts";
 import { buildRiserModel, type RiserGroup } from "../document/riser/riser-model.ts";
@@ -53,16 +53,16 @@ export function describeTrace(document: PlotDocument, attr: string, value: strin
     const devices = document.devices.filter((device) => group.deviceIds.includes(device.id));
     const closet = findCloset(plan, group.closetId);
     const sheets = [...new Set(devices.flatMap((device) => (device.placement.kind === "placed" ? [drawingNumber(device.placement.sheetId)] : [])))];
-    return `${tagRange(devices)}: ${group.missing ? "no cable set" : group.cableText} to ${closet ? closetLabel(closet) : "its closet"}${sheets.length ? `, on ${sheets.join(", ")}` : ""}. Double-click to see them on the plan. Drag the label to move it.`;
+    return `${tagRange(devices)}: ${group.missing ? "no cable set" : group.cableText} to ${closet ? closetLabelIn(closet, plan.closets) : "its closet"}${sheets.length ? `, on ${sheets.join(", ")}` : ""}. Double-click to see them on the plan. Drag the label to move it.`;
   }
   if (attr === "data-riser-backbone") {
     const backbone = plan.backbones.find((item) => item.id === value);
     const from = backbone && findCloset(plan, backbone.fromClosetId);
     const to = backbone && findCloset(plan, backbone.toClosetId);
-    return backbone && from && to ? `${closetLabel(from)} to ${closetLabel(to)}: ${backboneText(backbone, document)}. Double-click to edit it.` : "";
+    return backbone && from && to ? `${closetLabelIn(from, plan.closets)} to ${closetLabelIn(to, plan.closets)}: ${backboneText(backbone, document)}. Double-click to edit it.` : "";
   }
   const closet = findCloset(plan, value);
-  return closet ? `${closetLabel(closet)}. Double-click to edit it.` : "";
+  return closet ? `${closetLabelIn(closet, plan.closets)}. Double-click to edit it.` : "";
 }
 
 /**

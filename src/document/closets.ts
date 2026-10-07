@@ -129,10 +129,21 @@ export function closetLabel(closet: Closet): string {
  * "IDF 1 (120)", with its building only when another building has a closet of that name:
  * "IDF 1 (120), Building B" (bughunt 15). Pickers, headings and riser words use it.
  */
-export function closetLabelIn(closet: Closet, all: readonly Closet[]): string {
+export function closetLabelIn(closet: Closet, all: readonly NamedCloset[]): string {
+  return hasTwin(closet, all) ? closetFullLabel(closet) : closetLabel(closet);
+}
+
+type NamedCloset = { readonly id: string; readonly name: string; readonly building?: string };
+
+/** Another building has a closet of this name, so the name alone could mean either (bughunt 15). */
+export function hasTwin(closet: NamedCloset, all: readonly NamedCloset[]): boolean {
   const name = closet.name.trim().toLowerCase();
-  const twin = !!closet.building && all.some((other) => other.id !== closet.id && other.name.trim().toLowerCase() === name && !sameBuilding(other.building, closet.building));
-  return twin ? closetFullLabel(closet) : closetLabel(closet);
+  return !!closet.building?.trim() && all.some((other) => other.id !== closet.id && other.name.trim().toLowerCase() === name && !sameBuilding(other.building ?? "", closet.building ?? ""));
+}
+
+/** "IDF 1", or "IDF 1, Building B" when another building has an IDF 1: warnings and hints (bughunt 16). */
+export function closetNameIn(closet: NamedCloset, all: readonly NamedCloset[]): string {
+  return hasTwin(closet, all) ? `${closet.name}, ${closet.building!.trim()}` : closet.name;
 }
 
 /** "MDF (1-03), Gym" on a campus. */

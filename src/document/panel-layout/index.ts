@@ -108,7 +108,12 @@ export function panelJob(host: PanelHost): PanelJob {
     const here = buildingOf(door.lead);
     const there = panel ? buildingOf(panel.device) : "";
     if (!panel || !here || !there || here.toLowerCase() === there.toLowerCase()) return [];
-    return [{ panel: panel.tag, door: door.name, kind: "landing", text: `Other building: ${door.lead.name} is in ${here}, but it lands on ${panel.tag} in ${there}. Its door cables would run between buildings. Add an ACP in ${here}, or set its Panel field to one there.` }];
+    // Say what to do for this building: name its panels, or say it has none and how to add one (bughunt 16).
+    const home = panels.filter((item) => buildingOf(item.device).toLowerCase() === here.toLowerCase()).map((item) => item.tag);
+    const fix = home.length > 0
+      ? `Type ${home.length === 1 ? home[0] : `${home.slice(0, -1).join(", ")} or ${home[home.length - 1]}`} in its Panel field to land it in ${here}.`
+      : `${here} has no panel. Drop an ACP on one of its plans, and its doors land on it.`;
+    return [{ panel: panel.tag, door: door.name, kind: "landing", text: `Other building: ${door.lead.name} is in ${here}, but it lands on ${panel.tag} in ${there}. Its door cables would run between buildings. ${fix}` }];
   });
   // One panel runs one system: Mercury doors on a Verkada panel (or the other way) get no wiring that
   // works. Deleting the second floor's Verkada panel sent seven Verkada doors onto the Mercury panel, which

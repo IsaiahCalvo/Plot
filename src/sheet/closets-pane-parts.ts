@@ -1,6 +1,6 @@
 import { riserLabelOffsets } from "../document/overrides.ts";
 import { deviceHome, floorHome } from "../document/closet-homes.ts";
-import { closetLabel, closetPlanOf, RISER_SYSTEM_LABELS, RISER_SYSTEMS, sameBuilding } from "../document/closets.ts";
+import { closetLabelIn, closetPlanOf, RISER_SYSTEM_LABELS, RISER_SYSTEMS, sameBuilding } from "../document/closets.ts";
 import type { PlotDocument } from "../document/model.ts";
 import { riserSystemsOnJob, type RiserModel } from "../document/riser/riser-model.ts";
 import { buildingName } from "../document/riser/riser-pages.ts";
@@ -22,7 +22,7 @@ export function selectionHtml(document: PlotDocument, edit: boolean, ids: readon
   const homes = devices.map((device) => deviceHome(document, device));
   const same = homes.every((home) => home?.closet.id === homes[0]?.closet.id);
   const hand = homes.filter((home) => home?.reason === "override").length;
-  const now = same && homes[0] ? `${closetLabel(homes[0].closet)} (${HOME_WORDS[homes[0].reason]})` : "more than one closet";
+  const now = same && homes[0] ? `${closetLabelIn(homes[0].closet, plan.closets)} (${HOME_WORDS[homes[0].reason]})` : "more than one closet";
   const label = devices.length === 1 ? devices[0]!.name : `${devices.length} Devices`;
   return `<div class="ty-section clo-section" role="group" aria-label="Selected Devices">
       <p class="p-group">Selected: ${esc(label)}</p>
@@ -42,7 +42,7 @@ export function floorsHtml(document: PlotDocument, model: RiserModel, edit: bool
     [...building.floors].reverse().map((floor) => {
       const rule = plan.floorRules.find((item) => sameBuilding(item.building, building.name) && item.buildingFloor === floor);
       const auto = floorHome({ ...plan, floorRules: [] }, building.name, floor);
-      const first = auto ? `Nearest (${closetLabel(auto.closet)})` : "Nearest";
+      const first = auto ? `Nearest (${closetLabelIn(auto.closet, plan.closets)})` : "Nearest";
       const key = `${building.name}|${floor}`;
       return `<div class="clo-floor-row">
           <span class="clo-floor-name">${esc(floorName(floor, campus ? buildingName(building.name) : ""))}</span>

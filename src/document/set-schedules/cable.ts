@@ -1,4 +1,5 @@
 import { closetsOf } from "../links/types.ts";
+import { estimateFeet } from "./route-estimate.ts";
 import { deviceField, type Device } from "../device.ts";
 import { deviceSystem, type HomeHost } from "../closet-homes.ts";
 import { isWork } from "../device-status.ts";
@@ -172,7 +173,12 @@ function enclosureText(host: SetScheduleHost, device: Device, home: string | und
   // Name the board and supply too, as Section H does, so two doors on
   // "Reader 1" of two boards read apart (round 2 audit).
   const landing = landingOfDevice(host, device);
-  if (POWER_HOME.test(words)) return landing?.lockOutput ? landing.lockOutput.supply.tag : `${words}, ${panel.name}`;
+  if (POWER_HOME.test(words)) {
+    if (landing?.lockOutput) return landing.lockOutput.supply.tag;
+    // An intercom door's strike takes its own output on the panel's lock supply (bughunt 16).
+    const intercom = panelJob(host as unknown as PanelHost).builds.flatMap((build) => build.intercomLocks ?? []).find((item) => item.door.members.some((member) => member.id === device.id));
+    return intercom ? intercom.supply.tag : `${words}, ${panel.name}`;
+  }
   return landing?.board ? `${panel.name}, board ${landing.board.position}` : panel.name;
 }
 
@@ -184,6 +190,22 @@ function landingClosetOf(host: SetScheduleHost, device: Device, run: LinkRun | n
   const onDoor = deviceSystem(host as unknown as HomeHost, device) === "access" || landingOfDevice(host, device) !== null;
   const panel = landed || !onDoor ? null : panelFor(host, device);
   return landed ?? (panel ? panelClosetOf(host, panel) : null) ?? homeClosetOf(host, device);
+}
+
+/** The Pathway of a cable that never leaves its door. */
+export const AT_THE_DOOR = "Estimate: at the door";
+
+/**
+ * A cable that ends on the Device itself, at the door: A9's door contact and REX land on the
+ * intercom's own inputs ("To Video Intercom"), so they run a few feet at the door, not back to a
+ * closet (bughunt 16). Null for any other cable.
+ */
+function atTheDevice(host: SetScheduleHost, device: Device, home: string | undefined): Where | null {
+  if (!/intercom/i.test(homeText(home)) || blockOf(host, device)?.categoryId !== "intercoms") return null;
+  const location = deviceField(device, "location").trim();
+  // A few feet at the door: the slack alone, as an estimate of no length reads (UI audit 16: every cable gets a length).
+  const feet = estimateFeet(0);
+  return { closet: location ? `${device.name}, ${location}` : device.name, length: `${feet} ft`, feet, pathway: AT_THE_DOOR };
 }
 
 function whereOf(host: SetScheduleHost, device: Device, run: LinkRun | null): Where {
@@ -211,7 +233,7 @@ function linkedRows(host: SetScheduleHost, device: Device, base: Base, rule: str
       const partTag = parts.length > 1 && !run.label && cable && labelOf(cable, rule) ? cableTag(labelOf(cable, rule), numberedFor(host as unknown as ResolveHost, device, labelOf(cable, rule))) : whole;
       return {
         ...base,
-        ...where,
+        ...(atTheDevice(host, device, cable?.home) ?? where),
         code,
         composite: parts.length > 1 ? type.code : "",
         tag: partTag,
@@ -284,6 +306,7 @@ function cabledRuns(host: SetScheduleHost, device: Device): CableRun[] {
   const base = { deviceId: device.id, device: device.name, floor: device.buildingFloor, typical: code, ...whereOf(host, device, null) };
   const fromCable = (cable: WiringCable, composite: string): CableRun => ({
     ...base,
+    ...atTheDevice(host, device, cable.home),
     code: cable.code,
     composite,
     tag: labelOf(cable, rule) ? cableTag(labelOf(cable, rule), numberedFor(host as unknown as ResolveHost, device, labelOf(cable, rule))) : "",

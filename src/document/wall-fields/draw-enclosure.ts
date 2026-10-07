@@ -27,11 +27,17 @@ function key(out: Prim[], g: GearItem, keyOf: KeyOf, x: number, y: number): void
   if (k !== undefined) out.push(...keyAt(x, y, k));
 }
 
+/** Where the nth of `count` surge protectors (or switch ports) sits across a box `w` wide. */
+function slotX(n: number, count: number, x0: number, w: number): number {
+  // Inset past the switch's own frame (0.15 in), so a port never sits on its edge.
+  const gap = count > 0 ? Math.min(0.15, (w - 0.5 - count * SP_W) / Math.max(1, count - 1)) : 0;
+  return x0 + 0.25 + n * (SP_W + Math.max(0.04, gap));
+}
+
 /** The surge protectors on a box's ground bar, and each cable down to its camera. */
-function surgeRow(out: Prim[], items: readonly GearItem[], keyOf: KeyOf, x0: number, top: number, w: number): void {
-  const gap = items.length > 0 ? Math.min(0.15, (w - 0.3 - items.length * SP_W) / Math.max(1, items.length - 1)) : 0;
+function surgeRow(out: Prim[], items: readonly GearItem[], keyOf: KeyOf, x0: number, top: number, w: number, count = items.length): void {
   items.forEach((g, n) => {
-    const x = x0 + 0.15 + n * (SP_W + Math.max(0.04, gap));
+    const x = slotX(n, count, x0, w);
     out.push({ t: "rect", x, y: top, w: SP_W, h: SP_H, sw: WEIGHT.box, tag: "surge" });
     out.push(words(x + SP_W / 2, top + pt(9), g.tag, TEXT.body, { anchor: "middle", bold: true }));
     out.push(words(x + SP_W / 2, top + pt(18), "Surge", TEXT.body, { anchor: "middle" }));
@@ -45,9 +51,44 @@ function surgeRow(out: Prim[], items: readonly GearItem[], keyOf: KeyOf, x0: num
   });
 }
 
+const SW_H = 0.8;
+const PORT_H = 0.26;
+
+/**
+ * The switch's PoE ports along its foot, each with the camera landed on it, and a patch from each
+ * surge protector up to its port: camera, surge, then port, as the cable runs (UI audit 18).
+ */
+function portNames(sw: GearItem): string[] {
+  return sw.partNumber === "NetWaySP4BTWPX" ? Array.from({ length: 4 }, (_, n) => `PoE ${n + 1}`) : sw.lands.map((land) => land.at);
+}
+
+/** Ports and surge protectors share one spacing, so each patch runs straight up. */
+function slotCount(sw: GearItem | null, surges: readonly GearItem[]): number {
+  return Math.max(sw ? portNames(sw).length : 0, surges.length);
+}
+
+function portRow(out: Prim[], sw: GearItem, surges: readonly GearItem[], x0: number, top: number, w: number, surgeTop: number): void {
+  const names = portNames(sw);
+  const count = slotCount(sw, surges);
+  names.forEach((at, n) => {
+    const px = slotX(n, count, x0, w);
+    const land = sw.lands.find((one) => one.at === at);
+    out.push({ t: "rect", x: px, y: top, w: SP_W, h: PORT_H, sw: WEIGHT.thin, tag: "port" });
+    out.push(words(px + SP_W / 2, top + pt(7.5), at, TEXT.body, { anchor: "middle" }));
+    if (land) out.push(words(px + SP_W / 2, top + pt(15), land.tag, TEXT.body, { anchor: "middle", bold: true }));
+    const surge = land ? surges.findIndex((g) => g.lands[0]?.tag === land.tag) : -1;
+    if (surge < 0) return;
+    // Up from the surge protector to its port, square, so it reads which port each camera takes.
+    const sx = slotX(surge, count, x0, w) + SP_W / 2;
+    const cx = px + SP_W / 2;
+    const mid = (top + PORT_H + surgeTop) / 2;
+    out.push({ t: "poly", pts: [[sx, surgeTop], [sx, mid], [cx, mid], [cx, top + PORT_H]], w: WEIGHT.box, tag: "patch" });
+  });
+}
+
 /** One box: its outline, its switch, its surge row and ground bar. `inside` are the other boxes drawn in it (a supply). */
 function box(out: Prim[], x: number, y: number, title: string, sub: string, sw: GearItem | null, extra: readonly GearItem[], surges: readonly GearItem[], keyOf: KeyOf, frame: GearItem | null): void {
-  const w = Math.max(BOX_W, 0.3 + surges.length * (SP_W + 0.06));
+  const w = Math.max(BOX_W, 0.5 + surges.length * (SP_W + 0.06));
   out.push({ t: "rect", x, y, w, h: BOX_H, sw: WEIGHT.frame, tag: "enclosure" });
   out.push(words(x + 0.12, y + pt(11), title, TEXT.name, { bold: true }));
   out.push(words(x + 0.12, y + pt(21), sub, TEXT.body));
@@ -55,13 +96,15 @@ function box(out: Prim[], x: number, y: number, title: string, sub: string, sw: 
   let top = y + 0.55;
   if (sw) {
     const ports = sw.lands.length;
-    out.push({ t: "rect", x: x + 0.15, y: top, w: w - 0.3, h: 0.55, sw: WEIGHT.box, tag: "switch" });
+    out.push({ t: "rect", x: x + 0.15, y: top, w: w - 0.3, h: SW_H, sw: WEIGHT.box, tag: "switch" });
     out.push(words(x + 0.25, top + pt(11), `${sw.tag}: PoE Switch`, TEXT.body, { bold: true }));
     const used = sw.partNumber === "NetWaySP4BTWPX" ? `${ports} of 4 PoE ports used` : `${ports} PoE port${ports === 1 ? "" : "s"} used`;
     out.push(words(x + 0.25, top + pt(21), `SFP uplink. ${used}.`, TEXT.body));
     if (!frame) key(out, sw, keyOf, x - pt(6), y - pt(6));
     else key(out, sw, keyOf, x + 0.15 - pt(5), top - pt(4));
-    top += 0.7;
+    // A supply box drawn under the switch (outdoor) sits in the patches' way: the ports name their cameras alone.
+    portRow(out, sw, extra.length > 0 ? [] : surges, x,top + SW_H - PORT_H - 0.06, w, y + BOX_H - SP_H - 0.35);
+    top += SW_H + 0.15;
   }
   for (const g of extra) {
     out.push({ t: "rect", x: x + 0.15, y: top, w: w - 0.3, h: 0.4, sw: WEIGHT.box, tag: g.kind });
@@ -70,7 +113,7 @@ function box(out: Prim[], x: number, y: number, title: string, sub: string, sw: 
     top += 0.55;
   }
   const surgeTop = y + BOX_H - SP_H - 0.35;
-  surgeRow(out, surges, keyOf, x, surgeTop, w);
+  surgeRow(out, surges, keyOf, x, surgeTop, w, slotCount(sw, surges));
   // The ground bar under the surge protectors, to the pole or building ground.
   const barY = y + BOX_H - 0.18;
   out.push({ t: "line", x1: x + 0.15, y1: barY, x2: x + w - 0.15, y2: barY, w: WEIGHT.frame, tag: "groundBar" });

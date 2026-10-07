@@ -102,7 +102,7 @@ function riserPlaces(ctx: Ctx, sheet: Sheet): ShownPlace[] {
       const closet = findCloset(plan, group.closetId);
       // "To Card Readers (Typ. of 5):" reads "Card Readers" beside its closet.
       const head = group.head.replace(/:\s*$/, "").replace(/^To\s+/, "").replace(/\s*\(Typ\. of \d+\)/, "");
-      return { ...pageOf("riser", sheet), words: closet ? `${closetLabel(closet)}, ${head}` : head, deviceIds: [ctx.id] };
+      return { ...pageOf("riser", sheet), words: closet ? `${closetLabelIn(closet, plan.closets)}, ${head}` : head, deviceIds: [ctx.id] };
     });
 }
 

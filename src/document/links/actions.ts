@@ -208,7 +208,7 @@ export function applyLinkAction(host: LinkHost, action: LinkAction): Partial<Lin
 /** Where "Land all" sends the cables: a switch already in the job, a Switch Device on the plan, or a new switch in a closet. */
 export type LandTarget =
   | { readonly equipmentId: string }
-  | { readonly deviceId: string; readonly closetId: string | null }
+  | { readonly deviceId: string; readonly closetId: string | null; readonly portCount?: number; readonly maker?: string; readonly model?: string }
   | { readonly newSwitch: { readonly id?: string; readonly name: string; readonly closetId: string; readonly byOthers?: boolean; readonly portCount?: number; readonly maker?: string; readonly model?: string } };
 
 function landTarget(host: LinkHost, on: LandTarget): { target: Equipment; list: readonly Equipment[] } {
@@ -218,7 +218,9 @@ function landTarget(host: LinkHost, on: LandTarget): { target: Equipment; list: 
     const device = need(host.devices, on.deviceId, "Device");
     const mine = equipment.find((item) => item.deviceId === device.id);
     if (mine) return { target: mine, list: equipment };
-    const target: Equipment = { id: newId("eq"), kind: "switch", name: device.name, closetId: on.closetId, deviceId: device.id };
+    // A Switch Device in a pole is its NetWay: four ports and its model (UI audit 18).
+    const known = { ...(on.portCount ? { portCount: on.portCount } : {}), ...(on.maker ? { maker: on.maker } : {}), ...(on.model ? { model: on.model } : {}) };
+    const target: Equipment = { id: newId("eq"), kind: "switch", name: device.name, closetId: on.closetId, deviceId: device.id, ...known };
     return { target, list: [...equipment, target] };
   }
   need(closetsOf(host), on.newSwitch.closetId, "closet");

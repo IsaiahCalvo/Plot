@@ -1,7 +1,7 @@
 import { cloudBorderPaths, drawsCloud } from "./cloud-border.ts";
-import { calloutAnchor, calloutKnee, type HeadStyle, type Shape, DEFAULT_ARROW_IN } from "./shapes.ts";
+import { calloutAnchor, calloutKnee, type HeadStyle, type Shape } from "./shapes.ts";
 import { cloudOutline } from "./cloud.ts";
-import { bodyInsetIn, headSizeIn, insetEnd, solidHeadPoints } from "./drawing-geometry.ts";
+import { bodyInsetIn, CALLOUT_HEAD_WEIGHT_IN, headSizeIn, insetEnd, solidHeadPoints } from "./drawing-geometry.ts";
 import type { PathPointIn, PathSegmentIn } from "./pdf-write.ts";
 import type { Point } from "./geom.ts";
 
@@ -143,7 +143,7 @@ export function shapePrintPaths(shape: Shape): PrintPath[] {
       const knee = calloutKnee(geom);
       out.push(polyPath(knee ? [geom.tip, knee, anchor] : [geom.tip, anchor], false));
       // The screen sizes the callout head off the default arrow size, not the stroke.
-      out.push(headPath(knee ?? anchor, geom.tip, DEFAULT_ARROW_IN));
+      out.push(headPath(knee ?? anchor, geom.tip, CALLOUT_HEAD_WEIGHT_IN));
     }
     out.push(polyPath([o, { xIn: o.xIn + w, yIn: o.yIn }, { xIn: o.xIn + w, yIn: o.yIn + h }, { xIn: o.xIn, yIn: o.yIn + h }], true));
   }

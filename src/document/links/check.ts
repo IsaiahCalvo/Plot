@@ -1,3 +1,4 @@
+import { closetNameIn } from "../closets.ts";
 import { isWork } from "../device-status.ts";
 import { findCableType } from "../cable-types.ts";
 import { cableSpecText, sameCable } from "../device-links.ts";
@@ -100,7 +101,7 @@ function checkRuns(host: CheckHost, devices: ReadonlyMap<string, Device>): Model
       const home = homeClosetOf(host, device);
       const there = closetsOf(host).find((closet) => closet.id === eq.closetId);
       if (home && there && home.closet.id !== there.id) {
-        out.push(finding("Wrong closet", `closet:${run.id}`, `${device.name} belongs to ${home.closet.name}, but its cable lands on ${eq.name} in ${there.name}.`, at));
+        out.push(finding("Wrong closet", `closet:${run.id}`, `${device.name} belongs to ${closetNameIn(home.closet, closetsOf(host))}, but its cable lands on ${eq.name} in ${closetNameIn(there, closetsOf(host))}.`, at));
       }
     }
   }
