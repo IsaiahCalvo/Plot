@@ -210,17 +210,6 @@ function install(): void {
     },
     true,
   );
-  // A wheel turned over the card runs along the title block, which is wider than it is tall.
-  document.addEventListener(
-    "wheel",
-    (event) => {
-      const card = event.target instanceof Element ? event.target.closest<HTMLElement>("[data-tb-expand-card]") : null;
-      if (!card || event.shiftKey || Math.abs(event.deltaX) > Math.abs(event.deltaY) || card.scrollWidth <= card.clientWidth) return;
-      event.preventDefault();
-      card.scrollLeft += event.deltaY;
-    },
-    { passive: false },
-  );
   window.addEventListener("resize", () => {
     if (host && expanded) placeHost(host);
   });

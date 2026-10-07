@@ -48,6 +48,7 @@ import {
   gripSize,
 } from "./handles.ts";
 import { kitSvg } from "./handle-svg.ts";
+import { kitFrame } from "./handle-kit.ts";
 import { pinFor, pinKey } from "./pin-state.ts";
 import { hitStrokeUnits } from "./hit.ts";
 import { isBoxMode, pickedVertex, syncGripState } from "./grip-state.ts";
@@ -788,7 +789,8 @@ export function svgForHandles(shape: Shape, px: number, zoom: number): string {
 const KIT_SHAPES: ReadonlySet<string> = new Set(["square", "bar-h", "bar-v", "rotate", "pin"]);
 
 /** Survey's dashed blue frame (SVGSelectionOverlay): 2 px, dashes 4 and 4, the same at every zoom. */
-export function selectFrameSvg(box: Box, px: number, zoom: number): string {
+export function selectFrameSvg(inner: Box, px: number, zoom: number): string {
+  const box = kitFrame(inner);
   return `<rect class="select-frame kit-frame" x="${box.xIn * px}" y="${box.yIn * px}" width="${box.widthIn * px}" height="${box.heightIn * px}" stroke-width="${handleSize(2, zoom)}" stroke-dasharray="${handleSize(4, zoom)} ${handleSize(4, zoom)}" />`;
 }
 

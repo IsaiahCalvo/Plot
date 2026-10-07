@@ -124,7 +124,7 @@ import { layoutDeviceTags } from "./sheet/device-tags.ts";
 import { adoptDeviceLayer, patchDeviceLayer } from "./sheet/device-layer.ts";
 import { paperTagsFor } from "./document/print-devices.ts";
 import { planTextNow } from "./document/plan-text-read.ts";
-import { TAG_AT_MAX_IN } from "./document/device.ts";
+import { TAG_AT_MAX_IN, type DevicePin } from "./document/device.ts";
 import { renderAppFrameHtml } from "./shell/frame.ts";
 import { keepPanelFocus, panelAction } from "./shell/selection-panel.ts";
 import "./shell/map-dialog.ts";
@@ -1368,6 +1368,9 @@ function bind(): void {
       onNudge: (dxIn, dyIn) => {
         nudgeSelection(dxIn, dyIn);
       },
+      onSetDevicePin: (deviceId, pin) => {
+        setDevicePin(deviceId, pin);
+      },
       onTransformPick: (edit, policy) => {
         transformPick(edit, policy);
       },
@@ -1515,8 +1518,8 @@ function bind(): void {
       onMoveNotes: (xIn, yIn) => {
         void moveNotes(xIn, yIn);
       },
-      onMoveSheetTable: (xIn, yIn) => {
-        void moveSheetTable(xIn, yIn);
+      onMoveSheetTable: (xIn, yIn, size) => {
+        void moveSheetTable(xIn, yIn, size);
       },
       onMoveSheetView: (viewId, xIn, yIn) => {
         void moveSheetView(viewId, xIn, yIn);
@@ -3326,16 +3329,16 @@ async function placeOpenScheduleOnSheet(): Promise<void> {
   render();
 }
 
-async function moveSheetTable(xIn: number, yIn: number): Promise<void> {
+async function moveSheetTable(xIn: number, yIn: number, size?: { widthIn: number; heightIn: number }): Promise<void> {
   if (!state.document || !state.selectedSheetId) {
     return;
   }
   try {
     state.document = applyTracked({
       document: state.document,
-      action: { type: "moveSheetTable", sheetId: state.selectedSheetId, xIn, yIn },
+      action: { type: "moveSheetTable", sheetId: state.selectedSheetId, xIn, yIn, ...(size ?? {}) },
     });
-    await persistOpen("Moved schedule");
+    await persistOpen(size ? "Resized schedule" : "Moved schedule");
   } catch (error) {
     setStatus(error instanceof Error ? error.message : "Plot can't move the schedule", "error");
     render();
@@ -3965,6 +3968,18 @@ function moveTag(deviceId: string, dxIn: number, dyIn: number): void {
     syncSelectedDevice();
   } catch (error) {
     setStatus(error instanceof Error ? error.message : "Plot can't move that tag", "error");
+  }
+  render();
+  saveSoon("Saved");
+}
+
+/** Save where a Device turns about (Visio's pin), in one undo step. Null puts it back to its Block's. */
+function setDevicePin(deviceId: string, pin: DevicePin | null): void {
+  if (!state.document || !state.selectedSheetId) return;
+  try {
+    state.document = applyTracked({ document: state.document, action: { type: "setDevicePin", deviceIds: [deviceId], pin } });
+  } catch (error) {
+    setStatus(error instanceof Error ? error.message : "Plot can't move that pin", "error");
   }
   render();
   saveSoon("Saved");

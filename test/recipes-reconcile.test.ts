@@ -179,23 +179,24 @@ describe("a title he typed on a page Plot draws", () => {
 });
 
 describe("anchored notes on detail and riser pages", () => {
-  it("a note over A5 follows A5 from L01 to L02 when A2 comes in before it", async () => {
+  it("a note over A3 follows A3 from L01 to L02 when A2 comes in before it", async () => {
     for (const code of ["A1", "A3", "A5", "A7"]) await ok("device", "add", JOB, "--block", "CR", "--sheet", "B01", "--at", "6,15", "--typical", code);
+    // Two door details to L01: a third would print their words under 5.04 pt (UI audit 21).
     const { typicals: first } = await ok("page", "show", JOB, "L01");
-    expect(first.map((item: { code: string }) => item.code)).toEqual(["A1", "A3", "A5"]);
-    await note("L1", "CHECK A5 HINGE", 25, 10);
-    const drawn = noteSheet(doc(), "CHECK A5 HINGE")!.shapes[0]!;
-    expect(drawn.anchor?.key).toBe(`detail/${first[2].ref}`);
+    expect(first.map((item: { code: string }) => item.code)).toEqual(["A1", "A3"]);
+    await note("L1", "CHECK A3 HINGE", 25, 10);
+    const drawn = noteSheet(doc(), "CHECK A3 HINGE")!.shapes[0]!;
+    expect(drawn.anchor?.key).toBe(`detail/${first[1].ref}`);
     await ok("device", "add", JOB, "--block", "CR", "--sheet", "B01", "--at", "7,15", "--typical", "A2");
     const { typicals: second } = await ok("page", "show", JOB, "L02");
-    expect(second.map((item: { code: string }) => item.code)).toEqual(["A5", "A7"]);
-    const moved = noteSheet(doc(), "CHECK A5 HINGE")!;
+    expect(second.map((item: { code: string }) => item.code)[0]).toBe("A3");
+    const moved = noteSheet(doc(), "CHECK A3 HINGE")!;
     expect(moved.id).toBe("L2");
-    // Same spot inside A5's column, now the first column.
+    // Same spot inside A3's column, now the first column.
     const box = shapeBox(moved.shapes[0]!);
     expect(box.xIn).toBeCloseTo(drawn.anchor!.dxIn + 0, 1);
     await ok("undo", JOB);
-    expect(noteSheet(doc(), "CHECK A5 HINGE")?.id).toBe("L1");
+    expect(noteSheet(doc(), "CHECK A3 HINGE")?.id).toBe("L1");
   });
 
   it("a note beside IDF 2's riser box follows it when the riser draws another closet", async () => {

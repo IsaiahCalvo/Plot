@@ -62,14 +62,14 @@
   pointer-events: none;
 }
 
-/* The card scrolls sideways inside itself when the title block is wider than
-   the canvas, so the page never does. */
+/* The copy is scaled to fit across the canvas (placeHost), so the card never
+   scrolls sideways. */
 .tb-expand-card {
   max-width: 100%;
   max-height: 100%;
   min-width: 0;
   padding: var(--sp-3);
-  overflow: auto;
+  overflow: hidden;
   overscroll-behavior: contain;
   border-radius: var(--r-panel);
   background: var(--paper);

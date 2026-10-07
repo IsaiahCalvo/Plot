@@ -3,8 +3,8 @@ import { clampNotesBox, snapNotesMove, snapNotesResize, type Guide } from "../do
 import type { Sheet } from "../document/sheet.ts";
 import type { PaperRect } from "../document/viewports.ts";
 import { showGuides } from "./enlarged-plan-bind.ts";
-import { cornerOf, cursorForHandle } from "./handle-drag.ts";
-import { KIT, resizeAbout, resizeAnchorFor } from "./handle-kit.ts";
+import { kitHandlesHtml } from "./kit-html.ts";
+import { resizeAbout, resizeAnchorFor } from "./handle-kit.ts";
 import { CORNER_IDS, EDGE_IDS, type HandleId } from "./handles.ts";
 import { PX_PER_IN } from "./camera.ts";
 import { paperInchesFromClient } from "./notes.ts";
@@ -21,19 +21,10 @@ import { paperInchesFromClient } from "./notes.ts";
 
 export const NOTES_HANDLE_IDS: readonly HandleId[] = [...CORNER_IDS, ...EDGE_IDS];
 
-const UNIT = { xIn: 0, yIn: 0, widthIn: 100, heightIn: 100 };
 
 /** The eight handles, placed in percent of the box so they ride its size; handles.css draws and shows them when picked. */
 export function notesHandlesHtml(): string {
-  return NOTES_HANDLE_IDS.map((id) => {
-    const at = cornerOf(id, UNIT);
-    const edge = (EDGE_IDS as readonly string[]).includes(id);
-    const across = id === "mt" || id === "mb";
-    const w = edge ? (across ? KIT.pillLong : KIT.pillShort) : KIT.cornerR * 2;
-    const h = edge ? (across ? KIT.pillShort : KIT.pillLong) : KIT.cornerR * 2;
-    const look = edge ? "kit-html-pill" : "kit-html-dot";
-    return `<span class="notes-handle kit-html ${look}" data-notes-handle="${id}" style="left:${at.xIn}%;top:${at.yIn}%;cursor:${cursorForHandle(id)};--hw:${w};--hh:${h}" aria-hidden="true"></span>`;
-  }).join("");
+  return kitHandlesHtml((id) => `data-notes-handle="${id}"`, "notes-handle", NOTES_HANDLE_IDS);
 }
 
 const SLOP_PX = 4;

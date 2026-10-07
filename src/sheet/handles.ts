@@ -1,7 +1,7 @@
 import { MIN_ZOOM } from "../document/drawing-geometry.ts";
 import type { Box, Shape } from "../document/shapes.ts";
 import { vertexMidpoints, vertexSpec } from "../document/vertex-edit.ts";
-import { armPx, isCenterPin, kitFactor, kitTier, pinPoint, type Pin } from "./handle-kit.ts";
+import { armPx, isCenterPin, kitFactor, kitFrame, kitTier, pinPoint, type Pin } from "./handle-kit.ts";
 
 /**
  * Every draggable handle in one place, as pure geometry.
@@ -9,8 +9,9 @@ import { armPx, isCenterPin, kitFactor, kitTier, pinPoint, type Pin } from "./ha
  * Spec 5.2 fixes the sizes in screen pixels and 5.3 fixes the set per kind.
  * Handles live inside the paper SVG, which the camera then scales by zoom, so
  * a screen-pixel size has to be converted to user units with `px / zoom`.
- * Survey's `sqrt(1 / zoom)` is for handles that already live in screen space;
- * applying it here as well shrank Fit-sheet corners to 3 px (audit A-1).
+ * The box kit then grows its sizes with Survey's `sqrt` rule (handle-kit.ts
+ * `kitFactor`): Survey's overlay lives in page units, so its handles grow
+ * with the square root of the zoom on screen (handles v2, research section 7).
  */
 
 /**
@@ -153,17 +154,17 @@ export function adaptiveHandleSpec(input: { box: Box; zoom: number; alwaysAll?: 
  * `pin` is where the pin sits inside the box; the center when left out.
  */
 export function boxHandles(input: { box: Box; zoom: number; rotation?: boolean; alwaysAll?: boolean; pin?: Pin | null }): Handle[] {
-  const spec = adaptiveHandleSpec({ box: input.box, zoom: input.zoom, alwaysAll: input.alwaysAll });
-  const x0 = input.box.xIn;
-  const y0 = input.box.yIn;
-  const x1 = input.box.xIn + input.box.widthIn;
-  const y1 = input.box.yIn + input.box.heightIn;
+  // Survey draws its grabbers on a frame 2 points outside the box, and asks the fit question of that frame.
+  const frame = kitFrame(input.box);
+  const spec = adaptiveHandleSpec({ box: frame, zoom: input.zoom, alwaysAll: input.alwaysAll });
+  const x0 = frame.xIn;
+  const y0 = frame.yIn;
+  const x1 = frame.xIn + frame.widthIn;
+  const y1 = frame.yIn + frame.heightIn;
   const cx = (x0 + x1) / 2;
   const cy = (y0 + y1) / 2;
-  if (spec === "single") {
-    return [{ id: "br", shape: "square", xIn: x1, yIn: y1 }];
-  }
-  const corners: Handle[] = [
+  // Survey's last tier keeps one grabber, the bottom right corner; the rotate handle stays on its stem.
+  const corners: Handle[] = spec === "single" ? [{ id: "br", shape: "square", xIn: x1, yIn: y1 }] : [
     { id: "tl", shape: "square", xIn: x0, yIn: y0 },
     { id: "tr", shape: "square", xIn: x1, yIn: y0 },
     { id: "br", shape: "square", xIn: x1, yIn: y1 },
@@ -184,9 +185,10 @@ export function boxHandles(input: { box: Box; zoom: number; rotation?: boolean; 
   const arm = unitsFor(armPx(spec, input.zoom), input.zoom) / 96;
   const pin = pinPoint(input.box, input.pin);
   const rotate: Handle = { id: "mtr", shape: "rotate", xIn: cx, yIn: y0 - arm };
-  // A small box keeps its pin hidden in the center, so the pin never covers
-  // the body he grabs to move it. A pin he moved always shows.
-  const showPin = spec === "all" || !isCenterPin(input.pin);
+  // The pin shows only when all eight grabbers fit: on a smaller box it would
+  // sit on the body he grabs to move it (a camera's lens pin did). A hidden pin
+  // still holds: the turn still goes about it.
+  const showPin = spec === "all";
   return showPin ? [...edges, ...corners, rotate, { id: "pin", shape: "pin", xIn: pin.xIn, yIn: pin.yIn }] : [...edges, ...corners, rotate];
 }
 
@@ -248,5 +250,5 @@ export function handlesForShape(input: { shape: Shape; box: Box; zoom: number; b
   // A Cloud keeps every handle: losing an axis on a revision cloud is a bug.
   // A Text box, Callout or Image keeps its words square to the page: no turn.
   const turns = geom.kind !== "text" && geom.kind !== "callout" && geom.kind !== "image";
-  return boxHandles({ box: input.box, zoom: input.zoom, alwaysAll: geom.kind === "cloud", rotation: turns, pin: input.pin });
+  return boxHandles({ box: input.box, zoom: input.zoom, rotation: turns, pin: input.pin });
 }

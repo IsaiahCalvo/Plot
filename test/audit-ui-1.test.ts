@@ -58,7 +58,8 @@ describe("detail Sheet titles", () => {
 
   it("start every drawing on one line under the tallest title", () => {
     const tops = items.flatMap((item) => (item.kind === "generated" ? [item.y] : []));
-    expect(tops.length).toBe(3);
+    // Three details; a tall one may stand its two halves side by side (UI audit 21).
+    expect(tops.length).toBeGreaterThanOrEqual(3);
     expect(new Set(tops.map((y) => y.toFixed(4))).size).toBe(1);
   });
 });

@@ -11,7 +11,7 @@ import { AMAG_4DBC, AMAG_4DC, AMAG_8DBC, AMAG_8DC, AMAG_AC84, AMAG_CAB3A, AMAG_C
 import { boardByModel, supplyByModel, supplyStem, type PanelHand } from "./hand.ts";
 import { assignPorts, doorWords, type HandNote } from "./hand-build.ts";
 import { rexPowerOf, type RexPower } from "./rex-power.ts";
-import { doorLoads, supplyLimitMa } from "./budget.ts";
+import { doorLoads, onLockSupply, supplyLimitMa } from "./budget.ts";
 
 /**
  * What goes in one panel, from its doors: the boards (each at a lettered
@@ -378,7 +378,7 @@ export function splitBoardPower(power: readonly PlacedSupply[], boards: readonly
   const positions = [...new Set(boards.map((b) => b.position))];
   const loadAt = (position: string): number =>
     boards.filter((b) => b.position === position).reduce((sum, b) => sum + (b.product.selfMa ?? 0), 0) +
-    landings.filter((l) => l.board?.position === position).flatMap((l) => doorLoads(l)).filter((load) => load.kind !== "lock").reduce((sum, load) => sum + load.mA, 0);
+    landings.filter((l) => l.board?.position === position).flatMap((l) => doorLoads(l)).filter((load) => !onLockSupply(load)).reduce((sum, load) => sum + load.mA, 0);
   const total = positions.reduce((sum, p) => sum + loadAt(p), 0);
   if (!(cap > 0) || total <= cap) return none;
   const groups: string[][] = [[]];

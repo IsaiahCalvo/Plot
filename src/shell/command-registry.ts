@@ -4,6 +4,7 @@ import { openLeftPanel, setChromeState, type LeftPane } from "./chrome-state.ts"
 import type { IconName } from "./icons.ts";
 import { MARKER_KEY, TOOL_FACTS } from "./tool-labels.ts";
 import { keyText } from "./keymap.ts";
+import { placeCommands, settingCommands } from "./setting-commands.ts";
 
 /**
  * Every action the command line can run. Tools arm through the `armTool` slot;
@@ -83,6 +84,8 @@ export function allCommands(): Command[] {
   });
   return [
     ...toolCommands(),
+    ...placeCommands(),
+    ...settingCommands(),
     forward("place-floor-plan", "Place floor plan", "image", "[data-underlay-proxy]", { words: "underlay pdf image import" }),
     forward("calibrate", "Calibrate Drawing Scale", "ruler", "[data-calibrate-start]", { words: "scale measure" }),
     forward("notes-frame", "Notes frame", "notes", "[data-add-notes]", { key: "N" }),
@@ -105,13 +108,15 @@ export function allCommands(): Command[] {
       words: "help keys hotkeys shortcut sheet f1",
       run: () => document.querySelector<HTMLElement>("[data-open-shortcuts]")?.click(),
     },
-    panel("sheets", "Sheets", "sheet"),
-    panel("layers", "Layers", "layers", keyText("panel-layers")),
-    panel("stencil", "Stencil", "block", keyText("panel-stencil")),
-    panel("schedules", "Schedules", "table", keyText("panel-schedules")),
-    panel("typicals", "Typicals", "typical"),
-    panel("notes", "Notes", "notes", keyText("panel-notes")),
-    panel("markups", "Markups", "list"),
+    panel("sheets", "Sheets", "sheet", keyText("pane-1")),
+    panel("layers", "Layers", "layers", keyText("pane-2")),
+    panel("stencil", "Stencil", "block", keyText("pane-3")),
+    panel("schedules", "Schedules", "table", keyText("pane-4")),
+    panel("typicals", "Typicals", "typical", keyText("pane-5")),
+    panel("closets", "Closets and riser", "network", keyText("pane-6")),
+    panel("links", "Links", "route", keyText("pane-7")),
+    panel("notes", "Notes", "notes", keyText("pane-8")),
+    panel("markups", "Markups", "list", keyText("pane-9")),
     panel("history", "History", "history"),
     zoom("Fit sheet", () => cameraApi.peek()?.apply("fit-sheet"), keyText("fit-sheet")),
     zoom("Fit width", () => cameraApi.peek()?.apply("fit-width")),

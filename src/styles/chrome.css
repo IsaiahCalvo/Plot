@@ -383,6 +383,7 @@ button:disabled,
 
 .menu-field input,
 #app .props-panel select,
+#app .dock-sets select,
 #app .left-panel select {
   width: 100%;
   height: var(--h-control);
@@ -399,6 +400,7 @@ button:disabled,
 /* A select with its caret keeps the caret's room, so a long choice ("Nearest
    (MDF (120))") ends before the caret instead of running under it. */
 #app .props-panel .pp-select select,
+#app .dock-sets .pp-select select,
 #app .left-panel .pp-select select {
   padding-right: 22px;
 }

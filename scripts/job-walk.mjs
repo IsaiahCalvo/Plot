@@ -297,6 +297,43 @@ async function openStencil(page) {
   return shown();
 }
 
+/** The job saves each page has in flight, and when the last one started. */
+const saveTraffic = new WeakMap();
+
+function trackSaves(page) {
+  const traffic = { inFlight: 0, lastStart: 0 };
+  saveTraffic.set(page, traffic);
+  const isSave = (request) => request.method() === "POST" && /\/api\/plots\/(save|rename)/.test(request.url());
+  page.on("request", (request) => {
+    if (!isSave(request)) return;
+    traffic.inFlight += 1;
+    traffic.lastStart = Date.now();
+  });
+  const done = (request) => {
+    if (isSave(request)) traffic.inFlight = Math.max(0, traffic.inFlight - 1);
+  };
+  page.on("requestfinished", done);
+  page.on("requestfailed", done);
+}
+
+/**
+ * A fresh session: no job open in this tab. Every finished save writes the
+ * tab's session (main.ts writeOpen), and a new Sheet's notes settle into their
+ * corner and save about half a second after the desk first paints them
+ * (b3a7b68). Clearing the session while that save is still on its way let it
+ * write the session back, and the reload reopened the job. So wait until no
+ * save has run for a while, then clear and reload.
+ */
+async function freshSession(page) {
+  const traffic = saveTraffic.get(page);
+  const stopAt = Date.now() + 20_000;
+  while (traffic && Date.now() < stopAt && (traffic.inFlight > 0 || Date.now() - traffic.lastStart < 1500)) {
+    await page.waitForTimeout(100);
+  }
+  await page.evaluate(() => sessionStorage.clear());
+  await page.reload({ waitUntil: "networkidle" });
+}
+
 async function openFile(page) {
   const drawer = '.phone-drawer[data-phone-drawer="file"]';
   if (await onScreen(page, drawer)) {
@@ -322,6 +359,7 @@ async function walkViewport(browser, viewport) {
     acceptDownloads: true,
   });
   const page = await context.newPage();
+  trackSaves(page);
   page.on("pageerror", (error) => {
     record({
       viewport: viewport.name,
@@ -409,8 +447,7 @@ async function walkViewport(browser, viewport) {
     return;
   }
 
-  await page.evaluate(() => sessionStorage.clear());
-  await page.reload({ waitUntil: "networkidle" });
+  await freshSession(page);
   await page.waitForSelector("[data-desk='empty']");
   await clickFirst(page, "[data-empty-create]");
   await page.locator("#job-folder").fill(job);
@@ -1185,8 +1222,7 @@ async function walkViewport(browser, viewport) {
 
   // --- 7. A fresh session must reopen on a Sheet, not the NO SHEETS desk ---
   await dismissDialogs(page);
-  await page.evaluate(() => sessionStorage.clear());
-  await page.reload({ waitUntil: "networkidle" });
+  await freshSession(page);
   await page.waitForTimeout(300);
   await clickFirst(page, "[data-empty-open]");
   await page.waitForTimeout(300);

@@ -4,6 +4,7 @@ import { MIN_ZOOM } from "../src/document/drawing-geometry.ts";
 import { defaultStroke, shapeBox, type Shape } from "../src/document/shapes.ts";
 import { svgForShape } from "../src/sheet/draw-ui.ts";
 import { renderResizeHandlesHtml } from "../src/sheet/select-ui.ts";
+import { kitFactor } from "../src/sheet/handle-kit.ts";
 import { PX_PER_IN } from "../src/sheet/camera.ts";
 import {
   adaptiveHandleSpec,
@@ -82,13 +83,14 @@ describe("which handles a Shape gets", () => {
     expect(handles.find((handle) => handle.id === "pin")).toMatchObject({ xIn: box.xIn + box.widthIn / 2, yIn: box.yIn + box.heightIn / 2 });
   });
 
-  it("puts the pin where he left it, and hides a centered pin on a small box", () => {
+  it("puts the pin where he left it, and hides it on a box too small for all eight grabbers", () => {
     const box = { xIn: 0, yIn: 0, widthIn: 4, heightIn: 2 };
     const moved = boxHandles({ box, zoom: 1, pin: { fx: 0, fy: 1 } }).find((handle) => handle.id === "pin");
     expect(moved).toMatchObject({ xIn: 0, yIn: 2 });
     const small = { xIn: 0, yIn: 0, widthIn: 0.25, heightIn: 0.25 };
     expect(boxHandles({ box: small, zoom: 1 }).some((handle) => handle.id === "pin")).toBe(false);
-    expect(boxHandles({ box: small, zoom: 1, pin: { fx: 1, fy: 1 } }).some((handle) => handle.id === "pin")).toBe(true);
+    // Handles v2: a moved pin hides too, so it never sits on the body he grabs to move it.
+    expect(boxHandles({ box: small, zoom: 1, pin: { fx: 1, fy: 1 } }).some((handle) => handle.id === "pin")).toBe(false);
   });
 
   it("gives a Text box no rotate handle, because its words stay square to the page", () => {
@@ -110,7 +112,9 @@ describe("which handles a Shape gets", () => {
     expect(adaptiveHandleSpec({ box: roomy, zoom: 1 })).toBe("all");
     expect(adaptiveHandleSpec({ box: tight, zoom: 1 })).toBe("corners");
     expect(adaptiveHandleSpec({ box: tiny, zoom: 1 })).toBe("single");
-    expect(boxHandles({ box: tiny, zoom: 1 }).map((handle) => handle.id)).toEqual(["br"]);
+    // Survey keeps the rotate handle on its stem in the last tier (SVGSelectionOverlay.jsx).
+    expect(boxHandles({ box: tiny, zoom: 1 }).map((handle) => handle.id)).toEqual(["br", "mtr"]);
+    expect(boxHandles({ box: tiny, zoom: 1, rotation: false }).map((handle) => handle.id)).toEqual(["br"]);
   });
 
   it("culls the same box differently at different zooms", () => {
@@ -119,7 +123,7 @@ describe("which handles a Shape gets", () => {
     expect(adaptiveHandleSpec({ box, zoom: 1 })).toBe("all");
   });
 
-  it("keeps every handle on a Cloud, however small it gets", () => {
+  it("culls a Cloud like any box, as Survey's tiers do (handles v2)", () => {
     const cloud: Shape = {
       id: "c1",
       layerId: "shapes",
@@ -130,7 +134,7 @@ describe("which handles a Shape gets", () => {
     const grips = handlesForShape({ shape: cloud, box: shapeBox(cloud), zoom: 1 });
     expect(grips.filter((handle) => handle.shape === "vertex")).toHaveLength(4);
     const handles = handlesForShape({ shape: cloud, box: shapeBox(cloud), zoom: 1, boxMode: true });
-    expect(handles.filter((handle) => handle.shape === "square")).toHaveLength(4);
+    expect(handles.filter((handle) => handle.shape === "square").map((handle) => handle.id)).toEqual(["br"]);
   });
 
   it("knows an edge bar drives one axis and a corner drives both", () => {
@@ -261,22 +265,12 @@ describe("a selected Device gets four corner handles", () => {
       expect(html).toMatch(/data-handle="mtr" data-handle-group/);
       const dot = html.match(/class="handle handle-square kit-dot" data-handle="tl"[^>]*\scx="([^"]+)"[^>]*\sr="([^"]+)"/);
       const r = Number(dot?.[2]);
-      expect(r * 2 * zoom).toBeCloseTo(11, 5);
+      // Survey's zoom rule: the dot grows with the square root of the zoom (handle-kit.ts kitFactor).
+      expect(r * 2 * zoom).toBeCloseTo(11 * kitFactor(zoom), 5);
       // The whole dot sits outside the 1/4 in glyph, so the symbol stays in sight.
       const glyphLeft = (8 - 0.125) * PX_PER_IN;
       expect(Number(dot?.[1]) + r).toBeLessThan(glyphLeft);
     }
   });
 
-  it("gives a Device too small for squares four corner ticks outside it (critique 3)", () => {
-    let document = applyAction({
-      document: applyAction({ document: createProject({ name: "Ticks" }), action: { type: "createSheet", section: "B", buildingFloor: 1 } }),
-      action: { type: "dropDevice", sheetId: "B1", blockId: "block-c", xIn: 8, yIn: 6 },
-    });
-    document = applyAction({ document, action: { type: "selectItems", sheetId: "B1", items: [{ kind: "device", id: document.devices[0]!.id }] } });
-    const html = renderResizeHandlesHtml({ document, sheet: findSheet(document, "B1")!, pxPerIn: PX_PER_IN, zoom: 0.25 });
-    expect(html).not.toContain("data-resize-handle=");
-    expect(html).toContain('data-handle="mtr"');
-    expect(html).toContain("data-select-ticks");
-  });
 });

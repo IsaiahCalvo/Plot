@@ -11,7 +11,7 @@ export const ARCH_D_HEIGHT_IN = 24;
 export const ARCH_D_WIDTH_PT = ARCH_D_WIDTH_IN * PT_PER_IN;
 export const ARCH_D_HEIGHT_PT = ARCH_D_HEIGHT_IN * PT_PER_IN;
 
-/** F1 Liberation Sans, F2 its bold, F3 Times-Roman, F4 Times-Bold, F5 Liberation Sans italic, and the narrow face (Liberation Sans at 82 %). */
+/** F1 Liberation Sans, F2 its bold, F3 Times-Roman, F4 Times-Bold, F5 Liberation Sans italic, and the narrow face (Liberation Sans Narrow, UI audit 21). */
 export type PdfFont = "F1" | "F2" | "F3" | "F4" | "F5" | "ArialNarrow";
 
 export type PdfPoint = { readonly x: number; readonly y: number };
@@ -294,7 +294,7 @@ export class PdfPageBuilder {
     if (input.color) {
       this.fillRgb(input.color);
     }
-    const scale = input.widthScale ?? (font === "ArialNarrow" ? 82 : 100);
+    const scale = input.widthScale ?? 100;
     const heavy = input.strokePt !== undefined && input.strokePt > 0;
     if (heavy) {
       this.chunks.push("q");
@@ -376,7 +376,7 @@ export class PdfPageBuilder {
     if (input.color) {
       this.fillRgb(input.color);
     }
-    const scale = input.widthScale ?? (font === "ArialNarrow" ? 82 : 100);
+    const scale = input.widthScale ?? 100;
     const e = (ARCH_D_WIDTH_IN - STRIP_RIGHT_IN - STRIP_HEIGHT_IN + input.syIn) * PT_PER_IN;
     const f = (STRIP_INSET_Y_IN + input.sxIn) * PT_PER_IN;
     // The strip is stood up along the right edge, turned a quarter turn
@@ -617,8 +617,9 @@ export function imageFromBytes(input: { mimeType: string; bytes: Uint8Array }): 
 }
 
 /**
- * The fonts every page names. F1, F2, F5, the narrow face and the halo faces
- * print in embedded Liberation Sans, Arial's metric twin: the guide sets
+ * The fonts every page names. F1, F2, F5 and the halo faces print in embedded
+ * Liberation Sans, Arial's metric twin, and the narrow face in Liberation Sans
+ * Narrow, Arial Narrow's (UI audit 21; it was Liberation Sans squeezed to 82%): the guide sets
  * drawings in Arial, one family per sheet (schneider-guide README, type
  * scale), and its advance widths are Helvetica's, so every word keeps the
  * width it was laid out with (UI audit 3, item 1). Made by Claude 2026-10-04,
@@ -627,7 +628,7 @@ export function imageFromBytes(input: { mimeType: string; bytes: Uint8Array }): 
 const PAGE_FONTS: readonly (readonly [PdfFont | "H1" | "H2", PaperFont])[] = [
   ["F1", "liberation"],
   ["F2", "liberation-bold"],
-  ["ArialNarrow", "liberation"],
+  ["ArialNarrow", "liberation-narrow"],
   ["F5", "liberation-italic"],
   ["H1", "liberation"],
   ["H2", "liberation-bold"],
@@ -639,7 +640,7 @@ const STANDARD_FONTS: readonly (readonly [PdfFont, string])[] = [
 ];
 
 /** The faces F1 to F5 print in, always embedded. */
-const PAGE_PAPER_FONTS: readonly PaperFont[] = ["liberation", "liberation-bold", "liberation-italic"];
+const PAGE_PAPER_FONTS: readonly PaperFont[] = ["liberation", "liberation-bold", "liberation-italic", "liberation-narrow"];
 
 /** The halo face for an ink face. */
 export function haloFontOf(font: "F1" | "F2"): "H1" | "H2" {

@@ -140,14 +140,15 @@ describe("detail sheets", () => {
   it("give the last page of a kind its width: one detail is centered, not in the first of three columns", () => {
     let doc = newProjectDocument({ name: "Doors" });
     const sheetId = doc.sections.find((s) => s.letter === "B")!.sheets[0]!.id;
-    ["lib-door-a1", "lib-door-a5", "lib-door-a6", "lib-door-a9"].forEach((id, k) => {
+    ["lib-door-a1", "lib-door-a2", "lib-door-a5"].forEach((id, k) => {
       doc = act(doc, { type: "copyLibraryTypical", typical: lib(id), cableTypes: library.cableTypes, id: `t-${k}` });
       doc = act(doc, { type: "dropDevice", sheetId, blockId: "block-cr", xIn: 3 + k, yIn: 4 });
       doc = act(doc, { type: "setDeviceTypical", deviceIds: [doc.devices.at(-1)!.id], value: { kind: "ref", typicalId: `t-${k}` } });
     });
     const sheets = doc.sections.find((s) => s.letter === "L")!.sheets.filter((s) => s.kind === "detail");
-    expect(sheets.map((s) => typicalsOnDetailSheet(doc as never, s).length)).toEqual([3, 1]);
-    expect(detailColumnsOf(doc as never, sheets[0]!)).toBe(3);
+    // A1 and A2 share L01 at Schneider's 5.04 pt; a third would print under it, so A5 starts L02 (UI audit 21).
+    expect(sheets.map((s) => typicalsOnDetailSheet(doc as never, s).length)).toEqual([2, 1]);
+    expect(detailColumnsOf(doc as never, sheets[0]!)).toBe(2);
     expect(detailColumnsOf(doc as never, sheets[1]!)).toBe(1);
   });
 });
@@ -183,6 +184,8 @@ describe("bubble words", () => {
   it("print about a quarter of the circle, in a medium weight", () => {
     expect(BUBBLE_WORD_STROKE_PT).toBeGreaterThan(0);
     const d = bubbleDiameterIn([{ name: "C-6-01", cable: "A1", typical: "N1" }], 9) * 72;
-    expect(9 / d).toBeGreaterThanOrEqual(0.24);
+    // Schneider's B02: 6.29 pt words in a 27 pt ring, 23 percent; Plot's floor is 6.19 in 27.5 (UI audit 21).
+    expect(9 / d).toBeGreaterThanOrEqual(0.22);
+    expect(9 / d).toBeLessThanOrEqual(0.25);
   });
 });

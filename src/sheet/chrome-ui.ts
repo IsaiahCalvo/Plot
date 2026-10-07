@@ -109,6 +109,7 @@ export function renderFileMenuHtml(input: {
           </label>
           <button type="submit" class="p-btn" id="rename-save" ${input.busy ? "disabled" : ""}>Rename</button>
         </form>
+        <button type="button" class="menu-item" role="menuitem" data-rail-window="project">${icon("file")}<span>Project settings…</span></button>
         <div class="menu-rule"></div>
         <button type="button" class="menu-item" role="menuitem" id="save-plot" ${input.busy ? "disabled" : ""}>${icon("save")}<span>Save now</span><kbd>${keyText("save")}</kbd></button>
         <button type="button" class="menu-item" role="menuitem" data-add-sheet="B" ${input.busy ? "disabled" : ""}>${icon("plus")}<span>Add a Sheet</span></button>

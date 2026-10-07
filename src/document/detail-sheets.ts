@@ -7,7 +7,7 @@ import { refreshPage, type PageWant } from "./recipes/generated.ts";
 import { reconcilePages } from "./recipes/reconcile.ts";
 import { drawingNumber, emptyTitleBlock, emptyViewport, sheetTemplateOf, titleSourceSheet, viewportBoxInches, withSetWideTitle, type Sheet, type TitleBlock } from "./sheet.ts";
 import { generatedColumn } from "./typical-drawing.ts";
-import { MAX_DETAIL_SCALE } from "./detail-layout.ts";
+import { detailSheetScale, MAX_DETAIL_SCALE, SCHNEIDER_BODY_SCALE } from "./detail-layout.ts";
 import { EDC_ARCH_D_TEMPLATE } from "./template.ts";
 import { compareTypicals, TYPICAL_KIND_INFO, TYPICAL_KINDS, type Typical, type TypicalKind } from "./typicals.ts";
 
@@ -58,6 +58,14 @@ export function detailPages(typicals: readonly Typical[], columns: number): Typi
       page = [];
       continue;
     }
+    // On a kind set three across (doors, intercoms), a third detail that would pull a Sheet of two
+    // printing at Schneider's 5.04 pt under it starts the next Sheet (UI audit 21): the Sample School's
+    // tall A3 took L01's words to 4.00 pt. A Sheet always holds two, so a set of tall details does not
+    // become a Sheet each. Two-across kinds already print at size.
+    if (page.length >= 2 && columns > 2 && pullsUnder(page, typical, columns)) {
+      pages.push(page);
+      page = [];
+    }
     page.push(typical);
     if (page.length === columns) {
       pages.push(page);
@@ -66,6 +74,16 @@ export function detailPages(typicals: readonly Typical[], columns: number): Typi
   }
   if (page.length > 0) pages.push(page);
   return pages;
+}
+
+/** True when `page` prints at the guide's body size and adding `next` would take it under. */
+function pullsUnder(page: readonly Typical[], next: Typical, columns: number): boolean {
+  const view = (detailView ??= viewportBoxInches(makeDetailSheet("L1", "", "")));
+  const body = SCHNEIDER_BODY_SCALE * 0.999;
+  const now = detailSheetScale(page, Math.min(columns, page.length), view.w, view.h);
+  if (now < body) return false;
+  const after = [...page, next];
+  return detailSheetScale(after, Math.min(columns, after.length), view.w, view.h) < body;
 }
 
 /** Below this share of the size it would print across the whole Sheet, a column is too narrow for a drawing. */

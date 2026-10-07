@@ -1,0 +1,193 @@
+import { icon } from "./icons.ts";
+
+/**
+ * The right rail never scrolls (right-rail redesign, 2026-10-07). What does
+ * not fit the rail goes behind one of two doors, never under a scroll:
+ *
+ * - **More**: a small popover beside the rail, for rare or read-only things
+ *   about the pick or the page (exact X, Y, W, H; where it shows; Network).
+ * - **A window**: a centered window over the desk for a whole table or a set
+ *   of settings (the Project, the Legend rows, the Cable Types).
+ *
+ * Both are painted with the rail, so a repaint shows their new values and the
+ * rail's own field handlers (document-level) work inside them. Which one is
+ * open lives here; a click toggles `hidden` at once, with no repaint.
+ */
+
+function esc(value: string): string {
+  return value.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll('"', "&quot;");
+}
+
+type Open = { more: string | null; anchor: number; moreTop: number; window: string | null };
+const open: Open = { more: null, anchor: 96, moreTop: 96, window: null };
+
+export function openMoreKey(): string | null {
+  return open.more;
+}
+
+export function openWindowKey(): string | null {
+  return open.window;
+}
+
+/**
+ * The More row: a full-width quiet button at the foot of the rail, saying what
+ * is behind it ("More: Position, Shows on, Network"), so nothing hides without
+ * a name. `warn` marks it when something behind it needs a look.
+ */
+export function moreButtonHtml(key: string, names: readonly string[], warn = false): string {
+  if (names.length === 0) return "";
+  const words = names.join(", ");
+  const on = open.more === key;
+  return `<div class="pp-more-row"><button type="button" class="pp-more-btn${warn ? " is-warn" : ""}" data-rail-more="${esc(key)}" aria-expanded="${on}" aria-controls="pp-more-${esc(key)}" title="${esc(words)}">${icon("more", 14)}<span class="pp-more-words"><b>More</b> ${esc(words)}</span>${warn ? icon("warn", 14) : ""}</button></div>`;
+}
+
+/** The popover itself, painted hidden unless it is the open one. */
+export function morePopoverHtml(key: string, title: string, body: string): string {
+  if (!body.trim()) return "";
+  const shown = open.more === key;
+  return `<div class="pp-more-pop" id="pp-more-${esc(key)}" data-rail-more-pop="${esc(key)}" role="dialog" aria-label="${esc(title)}" style="--more-top:${open.moreTop}px" ${shown ? "" : "hidden"}>
+      <div class="pp-more-head"><span>${esc(title)}</span><button type="button" class="icon-btn" data-rail-close aria-label="Close">${icon("x", 14)}</button></div>
+      <div class="pp-more-body">${body}</div>
+    </div>`;
+}
+
+/** A More row and its popover together, or "" when there is nothing behind it. */
+export function moreHtml(key: string, title: string, names: readonly string[], body: string, warn = false): string {
+  if (!body.trim()) return "";
+  return `${moreButtonHtml(key, names, warn)}${morePopoverHtml(key, title, body)}`;
+}
+
+/** A button that opens a window: "Legend rows · 12 · Open". */
+export function windowButtonHtml(key: string, label: string, count = ""): string {
+  return `<button type="button" class="pp-window-btn" data-rail-window="${esc(key)}"><span class="pp-window-label">${esc(label)}</span>${count ? `<span class="pp-window-count num">${esc(count)}</span>` : ""}${icon("expand", 14)}</button>`;
+}
+
+/** The window, painted hidden unless open. `wide` gives a table its room. */
+export function railWindowHtml(key: string, title: string, body: string, options: { wide?: boolean; lead?: string } = {}): string {
+  const shown = open.window === key;
+  const lead = options.lead ? `<p class="rw-lead">${esc(options.lead)}</p>` : "";
+  return `<div class="rw-backdrop" data-rail-window-pop="${esc(key)}" ${shown ? "" : "hidden"}>
+      <div class="rw-window${options.wide ? " is-wide" : ""}" role="dialog" ${shown ? `aria-modal="true"` : ""} aria-labelledby="rw-title-${esc(key)}">
+        <div class="rw-head"><h2 id="rw-title-${esc(key)}">${esc(title)}</h2><button type="button" class="icon-btn" data-rail-close aria-label="Close">${icon("x", 14)}</button></div>
+        ${lead}<div class="rw-body">${body}</div>
+      </div>
+    </div>`;
+}
+
+/**
+ * More opens level with its row, and moves up as far as it must to end on
+ * screen: the row sits at the rail's foot, so a tall More opens upward.
+ */
+function place(pop: HTMLElement): void {
+  pop.style.setProperty("--more-top", `${open.anchor}px`);
+  const height = pop.getBoundingClientRect().height;
+  const top = Math.max(8, Math.min(open.anchor, window.innerHeight - height - 8));
+  open.moreTop = Math.round(top);
+  pop.style.setProperty("--more-top", `${open.moreTop}px`);
+}
+
+function sync(): void {
+  document.querySelectorAll<HTMLElement>("[data-rail-more-pop]").forEach((pop) => {
+    pop.hidden = pop.dataset.railMorePop !== open.more;
+    if (!pop.hidden) place(pop);
+  });
+  document.querySelectorAll<HTMLElement>("[data-rail-more]").forEach((button) => button.setAttribute("aria-expanded", String(button.dataset.railMore === open.more)));
+  document.querySelectorAll<HTMLElement>("[data-rail-window-pop]").forEach((pop) => {
+    const shown = pop.dataset.railWindowPop === open.window;
+    pop.hidden = !shown;
+    // Only an open window is modal (modal-trap.ts keeps the keyboard in it); a hidden one is not.
+    const win = pop.querySelector<HTMLElement>(".rw-window");
+    if (shown) win?.setAttribute("aria-modal", "true");
+    else win?.removeAttribute("aria-modal");
+  });
+}
+
+/** Opens a window by key (the Menu's "Project settings", the find box). */
+export function openRailWindow(key: string): void {
+  open.window = key;
+  open.more = null;
+  sync();
+  requestAnimationFrame(() => document.querySelector<HTMLElement>(`[data-rail-window-pop="${CSS.escape(key)}"] :is(input:not([readonly]), select, textarea, button:not([data-rail-close]))`)?.focus({ preventScroll: true }));
+}
+
+/** Opens a More popover by key, as if its button were pressed. */
+export function openMore(key: string): boolean {
+  const button = document.querySelector<HTMLElement>(`[data-rail-more="${CSS.escape(key)}"]`);
+  if (!button) return false;
+  placeFrom(button);
+  open.more = key;
+  sync();
+  return true;
+}
+
+function placeFrom(button: HTMLElement): void {
+  const box = button.getBoundingClientRect();
+  open.anchor = Math.max(8, Math.round(box.top));
+}
+
+export function closeRailLayers(): boolean {
+  if (!open.more && !open.window) return false;
+  const was = open.more;
+  open.more = null;
+  if (!was) open.window = null;
+  sync();
+  if (was) document.querySelector<HTMLElement>(`[data-rail-more="${CSS.escape(was)}"]`)?.focus({ preventScroll: true });
+  return true;
+}
+
+const LEAVES = "[data-move-plan], [data-trace-start], [data-map-open], [data-underlay-replace], [data-underlay-remove], [data-forward], [data-page-go], [data-pathway-pick], [data-show-on], [data-show-table], .pc-link";
+
+function onClick(event: MouseEvent): void {
+  const from = event.target instanceof Element ? event.target : null;
+  if (!from) return;
+  const more = from.closest<HTMLElement>("[data-rail-more]");
+  if (more?.dataset.railMore) {
+    const key = more.dataset.railMore;
+    placeFrom(more);
+    open.more = open.more === key ? null : key;
+    sync();
+    return;
+  }
+  const win = from.closest<HTMLElement>("[data-rail-window]");
+  if (win?.dataset.railWindow) {
+    openRailWindow(win.dataset.railWindow);
+    return;
+  }
+  // A verb that sends him to the desk (Move plan, Trace, Replace, Duplicate) closes More behind it.
+  if (open.more && from.closest("[data-rail-more-pop]") && from.closest(LEAVES)) {
+    open.more = null;
+    sync();
+    return;
+  }
+  if (from.closest("[data-rail-close]")) {
+    closeRailLayers();
+    return;
+  }
+  // A press on the backdrop closes the window; a press outside a More popover closes it.
+  if (open.window && from.matches("[data-rail-window-pop]")) {
+    open.window = null;
+    sync();
+    return;
+  }
+  if (open.more && !from.closest("[data-rail-more-pop], .popover, .color-popover, [data-rail-window-pop]")) {
+    open.more = null;
+    sync();
+  }
+}
+
+/** Once: the doors' clicks, and Esc closing the top one before anything else sees it. */
+export function installRailMore(): void {
+  const marks = globalThis as unknown as Record<string, boolean>;
+  if (typeof document === "undefined" || marks.__plotRailMore) return;
+  marks.__plotRailMore = true;
+  document.addEventListener("click", onClick);
+  window.addEventListener("keydown", (event) => {
+    if (event.key !== "Escape" || (!open.more && !open.window)) return;
+    // A field's own Esc puts its old value back first; the next Esc closes.
+    const field = event.target;
+    if ((field instanceof HTMLInputElement || field instanceof HTMLTextAreaElement) && field.dataset.ppEdit !== undefined && field.value !== (field.dataset.ppWas ?? field.value)) return;
+    event.preventDefault();
+    event.stopImmediatePropagation();
+    closeRailLayers();
+  }, true);
+}

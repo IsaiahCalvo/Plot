@@ -185,7 +185,7 @@ export function renderNotesFrameHtml(input: {
   const vars = `--nt-size:${L.textIn}in;--nt-line:${L.lineIn}in;--nt-head:${L.headPitchIn - L.lineIn}in;--nt-num:${L.numberIndentIn}in;--nt-text:${L.textIndentIn - L.numberIndentIn}in;--nt-pad:${L.padIn}in`;
   const picked = selectedId !== null && input.frame.notes.some((note) => note.id === selectedId);
   return `
-    <div class="notes-frame ${input.pendingMarker ? "is-passive" : ""} ${picked ? "is-picked" : ""}" data-notes-frame data-notes-move style="left:${input.frame.xIn * input.pxPerIn}px;top:${input.frame.yIn * input.pxPerIn}px;width:${input.frame.widthIn * input.pxPerIn}px;height:${input.frame.heightIn * input.pxPerIn}px;${vars}">
+    <div class="notes-frame ${input.pendingMarker ? "is-passive" : ""} ${picked ? "is-picked" : ""}" data-notes-frame data-kit-box data-notes-move style="left:${input.frame.xIn * input.pxPerIn}px;top:${input.frame.yIn * input.pxPerIn}px;width:${input.frame.widthIn * input.pxPerIn}px;height:${input.frame.heightIn * input.pxPerIn}px;${vars}">
       <p class="notes-heading">${NOTES_HEADING}</p>
       <ol class="notes-list">${items}</ol>
       ${notesHandlesHtml()}

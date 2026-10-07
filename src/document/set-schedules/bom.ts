@@ -4,6 +4,7 @@ import { isWork, statusOf } from "../device-status.ts";
 import { compareTypicals, typicalCode, type Typical } from "../typicals.ts";
 import { cableRunsOf } from "./cable.ts";
 import { cablePartText } from "../cable-types.ts";
+import { closetPlanOf, type ClosetSource } from "../closets.ts";
 import { accessDoors } from "./access.ts";
 import { panelJob, type PanelHost } from "../panel-layout/index.ts";
 import type { Product } from "../panel-layout/catalog.ts";
@@ -160,6 +161,22 @@ function cableGroup(host: SetScheduleHost, devices: readonly Device[]): SetGroup
     entry.ids.add(run.deviceId);
     codes.set(run.code, entry);
   }
+  // The backbones' cables are pulled too: the riser prints "(2) N1", so the Bill of Materials buys them (bughunt 20).
+  const backbone = new Map<string, number>();
+  for (const line of closetPlanOf(host as unknown as ClosetSource).backbones) {
+    for (const item of line.cables) {
+      const code = host.cableTypes.find((type) => type.id === item.cableTypeId)?.code;
+      if (!code || item.count <= 0) continue;
+      const entry = codes.get(code) ?? { runs: 0, ids: new Set<string>(), feet: 0, measured: 0 };
+      entry.runs += item.count;
+      if (line.lengthFt !== undefined) {
+        entry.feet += line.lengthFt * item.count;
+        entry.measured += item.count;
+      }
+      codes.set(code, entry);
+      backbone.set(code, (backbone.get(code) ?? 0) + item.count);
+    }
+  }
   const rows = [...codes.entries()]
     .sort((a, b) => a[0].localeCompare(b[0], undefined, { numeric: true }))
     .map(([code, entry]): SetRow => {
@@ -170,7 +187,8 @@ function cableGroup(host: SetScheduleHost, devices: readonly Device[]): SetGroup
       // No part number: print its gauge and conductors ("22/2 twisted pair, shielded") and leave the maker blank (Isaiah, 2026-10-02).
       const part = type ? cablePartText(type) : "";
       const maker = type ? (type.maker.trim() || (type.partNumber.trim() ? "TBD" : "")) : "";
-      return { deviceIds: [...entry.ids], cells: [code, what, maker, type ? tbd(part, false) : "", qty, runsText(entry)] };
+      const riding = backbone.get(code) ?? 0;
+      return { deviceIds: [...entry.ids], cells: [code, what, maker, type ? tbd(part, false) : "", qty, `${runsText(entry)}${riding ? ` (${riding} on backbones)` : ""}`] };
     });
   return { heading: "Cables", rows };
 }

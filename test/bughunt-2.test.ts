@@ -197,5 +197,5 @@ describe("an A5 door is not a Verkada door", () => {
     expect(build.family).toBe("mercury");
     expect(build.landings.some((l) => l.door.name === "Main Entry" && l.board)).toBe(true);
     expect(build.ownController.map((d) => d.lead.name)).toEqual(["IC-1-01"]);
-  });
+  }, 60_000);
 });

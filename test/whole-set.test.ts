@@ -119,7 +119,8 @@ describe("whole set camera", () => {
     const after = { x: (500 - next.x) / next.zoom, y: (400 - next.y) / next.zoom };
     expect(after.x).toBeCloseTo(before.x);
     expect(after.y).toBeCloseTo(before.y);
-    expect(zoomAbout(cam, 100, 0, 0).zoom).toBe(8);
+    // Survey's 4000% at 72 to the inch is 3000% at Plot's 96 (handles v2).
+    expect(zoomAbout(cam, 100, 0, 0).zoom).toBe(30);
     expect(zoomAbout(cam, 0, 0, 0).zoom).toBe(0.04);
   });
 

@@ -69,3 +69,77 @@ Recorded in `docs/spec/v2/typicals-decisions.md` under "Selection handles". Made
 5. Shift keeps proportions (Survey, draw.io). Alt turns snapping off (Plot's move already does this).
 6. Live readouts: the angle while turning, the width and height while resizing.
 7. Typed ROTATE and MOVE with a base point stay as they are.
+
+## 7. Handles v2: how Survey zooms, and how its handles change size (2026-10-07)
+
+Isaiah, after the first pass: "You're still not doing the resizing handles correctly. I still prefer how my Survey app does zoom: the speed at which it zooms in, how handles and actual annotations behave and change size when you zoom in and out."
+
+Read from `/home/user/survey` (never changed): `src/utils/pdfZoomMath.js`, `src/components/PdfjsViewerContainer.jsx` (`onWheel`, `applyAnchoredScale`), `src/viewerShared.js`, `src/PDFViewer.jsx` (`zoomIn`, `zoomOut`, the Ctrl keys), `src/utils/selectionHandleVisibility.js`, `src/utils/svgTransformMath.js` (`clampInverseScale`), `src/utils/handleHitPad.js`, `src/components/SVGSelectionOverlay.jsx`, `src/components/SVGAnnotationLayer.jsx`.
+
+**Survey's 100%** is one PDF point to one CSS px, 72 to the inch. Plot's 100% is 96 to the inch. So the same paper on screen is Survey zoom = Plot zoom x 96/72 (`surveyScale` in `src/sheet/handle-kit.ts`).
+
+| What | Survey | Plot before | Plot now |
+|---|---|---|---|
+| Ctrl + mouse-wheel notch | x1.3 per 100 px notch (`WHEEL_NOTCH_STEP_FACTOR`) | same | same |
+| Trackpad pinch, Ctrl + small deltas | `exp(-0.0029 x delta)` per event; under 50 px a tick is a trackpad | same | same |
+| Regime lock | the first tick decides notch or trackpad until the wheel rests 110 ms | same | same |
+| Easing | none: a CSS transform preview each frame, committed 110 ms after the last tick | none | none |
+| Zoom about | the cursor (the page point under it stays put) | the cursor | the cursor |
+| Ctrl + and Ctrl - | x1.25 and /1.25 (`TOOLBAR_ZOOM_STEP_FACTOR`) | x1.12 | **x1.25** |
+| Ctrl 0 | Fit page | Fit sheet | Fit sheet |
+| Most | 4000% (800% on a phone) | 800% | **3000%** (4000% at 72 to the inch) |
+| Least | the whole document fits (`getDocumentMinimumScale`), floor 1% | 4% | **Fit sheet** for a wheel, a pinch and Ctrl -; a typed zoom can still go lower |
+| Plain wheel | scrolls | scrolls | scrolls |
+
+**Annotations** (marks, text, line weights) live in page units, so they grow and shrink with the page like print. Plot's symbols, tags, words and lines already did; a line is held to 1 screen px so a hairline never vanishes, which is what the browser does to Survey's anyway.
+
+**Selection chrome** is drawn in page units sized `base x sqrt(inverseScale)`, where `inverseScale = 1 / zoom`, capped at 3 for anything you see. On screen that is `base x sqrt(min(1/s, 3)) x s`:
+
+| Survey zoom | 41% (Plot Fit sheet on a laptop) | 100% | 200% | 400% |
+|---|---|---|---|---|
+| Corner dot (base 11 px) | 7.1 px | 11 px | 15.6 px | 22 px |
+| Edge pill (base 28 x 8) | 18 x 5 | 28 x 8 | 40 x 11 | 56 x 16 |
+| Rotate handle (base r 10) | r 6.4 | r 10 | r 14 | r 20 |
+| Stem (36 page units) | 15 px | 36 px | 72 px | 144 px |
+| Hit pad (32 mouse, 44 finger) | 32 | 32 | 32 | 32 |
+| Frame line | 2 px, dashes 4 and 4 | same | same | same |
+
+So the handles grow with the square root of the zoom, never stay one fixed size; under a third of 100% they shrink with the page. The pads stay the same on screen until that cap. The 36 is a page length, so Survey's stem keeps growing: 144 px at 400% and 1440 px at 4000%. Plot follows every number here except the stem, which it stops at 72 px (twice its 100% length) so the rotate handle stays on screen and clear of the toolbar. Survey's own region tool keeps a 36 px stem in screen px, which is the same idea.
+
+Survey draws the grabbers on a frame 2 page units (2 points) outside the box and asks "do the handles fit?" of that frame. Plot does the same (`kitFrame`).
+
+The pictures in `docs/ui/handles-v2/` put Plot's screen beside Survey's own sizing code (loaded from `/home/user/survey` by `scripts/lib/survey-kit-ref.mjs`) drawing the same box at the same paper size on screen.
+
+## 8. Handles v2: the pin that snaps to a shape's own points (2026-10-07)
+
+Isaiah: "When I move the anchor point, it figures out where to snap to. My cameras from Visio are a circle with a triangle. Usually it rotates around both blocks together as a group, but I move the anchor point to the center of the circle. I can do that because I can snap to the center of shapes as well."
+
+- **Visio.** Every shape has a pin (`PinX`, `PinY`) and its spot inside the shape (`LocPinX`, `LocPinY`), saved with the shape. A group turns about the group's pin. Dragging the pin snaps to the snap points of the shapes under it (Snap & Glue: shape geometry, connection points, shape handles), and a group's member shapes offer theirs too. That is how the pin lands on "the center of the circle" of a camera made of a circle and a triangle.
+- **Inkscape** (GPL, model only). The rotation center is per object and saved in the file (`inkscape:transform-center-x`, `-y`). Dragging it snaps to bounding box corners, edge middles and centers, object centers, nodes and other rotation centers, and a small tooltip names the target, such as "Bounding box corner" or "Object rotation center". One limit: inside a group it snaps to the group's center, not the members'. Plot takes the saved-per-object rule and the named snap, and offers the members' points as Visio does.
+- **LibreOffice Draw.** A second click on an object shows its pivot; you drag it, and with "Snap to object points" on it lands on the object's points. The pivot is not saved.
+- **draw.io** (Apache-2.0). Turns about the box center; no movable pin. **tldraw** turns about the selection center; its SDK is not under an open license we can port. **Penpot** (MPL-2.0) has no movable pivot either. **Excalidraw** (MIT, `packages/excalidraw/snapping.ts`) snaps points to other elements' corners and centers, a diamond's or ellipse's side middles, and the whole pick's box corners and center, within `SNAP_DISTANCE = 8` px over the zoom.
+
+No one ships a pin-snap engine that fits Plot's model, so Plot writes the small part itself, on the models above, with no copied code (`src/document/pin-snap.ts`, `src/sheet/device-pin.ts`, `src/sheet/pin-drag.ts`):
+
+- Every member of the pick offers its own points: a circle's or arc's center, a shape's corners, each side's middle and its center, a line's ends and middle. A Device offers the shapes inside its symbol: the camera's lens circle center ("Center of circle"), the cone's three corners and its center ("Center of triangle"). The box round the whole pick offers its nine points ("Center of group").
+- The nearest point within 10 screen px wins (Visio's default snap strength). When two sit on the same spot, the member's own point beats the box's, so a circle reads "Center of circle", not "Center of group". Alt drops it anywhere.
+- While dragging, Plot shows the snap mark (Rayon's center, corner and middle marks) and a pill naming the point, as Visio and Inkscape do.
+- A Device keeps its pin in the job, as Visio keeps PinX and PinY: `Device.pin` holds `LocPin` as fractions of the symbol's square before it turns. It rides through moves, turns, resizes, save and reopen, undo and redo, copy and paste. A Block can carry a default pin (`Block.pin`); a camera Block with none turns about its lens. A double-click on the pin puts it back to the Block's.
+- Shift turns in 15 degree steps, and a Device turns in whole degrees so the lens stays put. Typed ROTATE and MOVE with a base point are unchanged.
+
+## 9. Handles v2: handles never collide (2026-10-07)
+
+Isaiah, on the Note: box: "Survey makes sure handles never collide. Look at the rules Survey has as you zoom out: handles eventually start disappearing until you're only left with one. Apply it to this and anything else that has handles."
+
+Survey's rules (`selectionHandleVisibility.js` `getAdaptiveSelectionHandleSpec`, `handleHitPad.js`, `SVGSelectionOverlay.jsx`), with sizes already scaled by `sqrt(inverseScale)` and the fit test using the raw, uncapped inverse scale so crowded handles still drop on zoom-out:
+
+1. **All eight** when the frame is at least `dot + pill + 2 gaps` both ways (11 + 28 + 8 = 47 px at 100%).
+2. **Corners only** when it is at least `dot + gap` (15 px at 100%) but not that.
+3. **One grabber, the bottom right corner**, below that.
+4. The rotate handle stays in every tier, on its stem above the frame.
+5. Each hit pad shrinks to the gap to its nearest neighbour so pads tile, never under the dot you see. There is no hysteresis: the tier is worked out fresh each paint.
+6. A revision cloud is Survey's one exception (all eight, edges as dots pushed out). Plot drops that exception so a cloud follows the same tiers.
+
+Plot runs these on every handled thing: Shapes, a Device, a pick of several things, the Note: box, an added view's frame and a placed schedule (`src/sheet/handles.ts`, `src/sheet/kit-html.ts`). Plot's pad rule goes one step further than Survey's single spacing per box: `src/sheet/kit-tile.ts` checks every pair of grabbers (pills, the rotate handle and the pin too) and shrinks both pads until no two hit areas overlap; the pin steps out when it cannot fit, and it shows only in the all-eight tier, so on a small box it never covers the body you grab. `test/handles-v2-cull.test.ts` checks that no two hit pads overlap for boxes from 0.02 in to 8 in at zooms from 4% to 3000%, with a mouse and with a finger.
+
+The title block has no handles: Plot draws it in a fixed place up the Sheet's right edge, so it neither moves nor resizes. The main view's frame is fixed by the Sheet's layout the same way. Both show their pick without grabbers.

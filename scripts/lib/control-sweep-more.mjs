@@ -4,6 +4,7 @@
 // they issue and compare (`pdf`).
 import { armTool, clickAll, enterPlan, pickNewestShape, selectTool } from "./control-sweep-draw.mjs";
 import { addSheet, COMMON_SKIP, openSheet } from "./control-sweep-sheets.mjs";
+import { viaPageMore } from "./control-sweep-rail.mjs";
 
 const opened = (name, setup, open, extra = {}) => ({ name, where: "menu or dialog", root: "body", round: 2, setup, open, skip: COMMON_SKIP, ...extra });
 const click = (selector) => async (page) => {
@@ -67,7 +68,7 @@ export const MORE_SURFACES = [
     await page.mouse.dblclick(b.x + b.width / 2, b.y + b.height / 2);
     await page.waitForTimeout(400);
   }),
-  opened("Mode strip: Move plan", null, click("[data-move-plan]")),
+  opened("Mode strip: Move plan", null, viaPageMore("[data-move-plan]")),
   opened("Equipment Stencil", (page) => addSheet(page, "handWall"), null, { root: "[data-left-panel-host]", where: "left panel" }),
   { name: "Right panel: a part on a hand wall layout", where: "right panel", root: ".region-right-rail", round: 2, pdf: true, deskShows: true, skip: COMMON_SKIP, setup: pickHandBox },
   opened("View card on the desk", addView, null, { root: "[data-enlarged-card]", where: "desk", pdf: true }),

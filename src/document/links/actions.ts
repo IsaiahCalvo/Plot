@@ -219,6 +219,7 @@ export function applyLinkAction(host: LinkHost, action: LinkAction): Partial<Lin
         const { homeClosetId: _gone, ...rest } = device;
         return rest as Device;
       });
+      // The cable leaves the old closet's switch or patch panel in the same step (land-all.ts rehomeLanded).
       return { devices };
     }
     case "setFloorRule": {

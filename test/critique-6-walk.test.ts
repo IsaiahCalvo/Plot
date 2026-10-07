@@ -129,13 +129,17 @@ describe("the sixth review's fixes, in the browser", () => {
     const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
     await createJob(page, server.baseUrl, "Rename Job", "Old Name");
     const folder = path.join(server.root, "Rename Job");
-    const name = page.locator(".props-body .pp-row", { hasText: "Name" }).first().locator("input");
+    // The Project's name is in the Project window (right-rail redesign): the header's name opens it.
+    await page.locator(".props-head .project-name").click();
+    const name = page.locator('[data-rail-window-pop="project"] [data-pp-edit="project-name"]');
     await name.click();
     await name.fill("New Name");
     await page.keyboard.press("Enter");
     await expect.poll(() => existsSync(path.join(folder, "New Name.plt")), { timeout: 10_000 }).toBe(true);
     expect(existsSync(path.join(folder, "Old Name.plt"))).toBe(false);
     await expect.poll(() => undoLabel(page), { timeout: 5000 }).toBe("Undo Rename Project");
+    // Close the Project window: the desk's keys wait while a window is up.
+    await page.keyboard.press("Escape");
     await page.locator("[data-desk]").focus();
     await page.keyboard.press("Control+z");
     await expect.poll(() => existsSync(path.join(folder, "Old Name.plt")), { timeout: 10_000 }).toBe(true);

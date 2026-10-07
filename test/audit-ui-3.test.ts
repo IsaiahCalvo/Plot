@@ -28,7 +28,8 @@ describe("one type family on every page", () => {
       "/LiberationSans",
       "/LiberationSans-Bold",
       "/LiberationSans-Italic",
-      "/LiberationSans",
+      // The narrow face is Liberation Sans Narrow, Arial Narrow's twin (UI audit 21).
+      "/LiberationSansNarrow",
       "/LiberationSans",
       "/LiberationSans-Bold",
     ]);
@@ -162,6 +163,7 @@ describe("the docked grid and the view card", () => {
   });
 
   it("shows Scale as plain words when there is nothing to calibrate", () => {
-    expect(css("src/shell/selection-panel.ts")).toContain("const scale = calibrate ? `<div class=\"pp-joined\">${scaleWords}${calibrate}</div>` : scaleWords;");
+    // The page's rows moved to page-rail.ts with the right-rail redesign.
+    expect(css("src/shell/page-rail.ts")).toContain("return row(\"Scale\", calibrate ? `<div class=\"pp-joined\">${words}${calibrate}</div>` : words);");
   });
 });

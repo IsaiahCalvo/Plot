@@ -1,6 +1,7 @@
 import { abbreviationMeaning, abbreviationsInSet } from "./abbreviations.ts";
 import { blockPlainName, isBlockCode } from "./block-words.ts";
 import type { CableType } from "./cable-types.ts";
+import { closetPlanOf, type ClosetSource } from "./closets.ts";
 import { typicalSheetOf, typicalsInSet } from "./detail-sheets.ts";
 import type { Device, Series, Stencil } from "./device.ts";
 import { deviceSymbol, parseSymbolKey, styleKey, SYMBOL_WORDS, symbolStyleOf, symbolWords, type SymbolKey, type SymbolStyle } from "./plan-symbols.ts";
@@ -33,6 +34,9 @@ export type FrontHost = {
   readonly overrides?: Overrides;
   readonly issues?: readonly SetIssue[];
   readonly lineSymbols?: true;
+  /** The riser's backbones: their cables print on C01, so the Legend lists their codes (bughunt 20). */
+  readonly riser?: ClosetSource["riser"];
+  readonly closets?: ClosetSource["closets"];
 };
 
 export type CoverFacts = {
@@ -199,6 +203,7 @@ export function cablesInSet(host: FrontHost): CableType[] {
   const placed = new Set(authoredSheets(host).map((sheet) => sheet.id));
   host.devices.filter((device) => device.placement.kind !== "placed" || placed.has(device.placement.sheetId)).forEach((device) => add(device.cable));
   typicalsInSet({ typicals: host.typicals ?? [], devices: host.devices }).forEach((typical) => add(typical.defaultCable));
+  if (host.closets?.length) closetPlanOf(host as ClosetSource).backbones.forEach((line) => line.cables.forEach((item) => ids.add(item.cableTypeId)));
   const used = types.filter((type) => ids.has(type.id));
   // A composite (L = L1, L2, L3, L4) brings the cables it names.
   const named = new Set(used.flatMap((type) => [...type.description.matchAll(/\b[A-Z]{1,2}\d\b/g)].map((match) => match[0])));

@@ -11,6 +11,8 @@ import { DOUBLE_TAP_MAX_DELAY_MS } from "./double-tap.ts";
 import { paperInchesFromClient } from "./notes.ts";
 import { pickEnlargedPlan, pickedEnlargedPlan } from "./enlarged-plan-ui.ts";
 import { bindShapeHandles, bindShapePick } from "./view-shape-bind.ts";
+import { resizeAbout, resizeAnchorFor } from "./handle-kit.ts";
+import type { HandleId } from "./handles.ts";
 
 /** main.ts fills this: one undo step on the open Sheet, then save. */
 export const enlargedPlanApply: Slot<(op: EnlargedPlanOp, done: string) => void> = createSlot("enlargedPlanApply");
@@ -33,7 +35,7 @@ export function panEnlargedPlan(id: string | null, paint = true): void {
   if (paint) repaint();
 }
 
-type Drag = { kind: "move" | "resize" | "pan"; downX: number; downY: number; grab: { xIn: number; yIn: number }; at: { xIn: number; yIn: number }; moved: boolean };
+type Drag = { kind: "move" | "resize" | "pan"; downX: number; downY: number; grab: { xIn: number; yIn: number }; at: { xIn: number; yIn: number }; moved: boolean; handle?: HandleId };
 
 /** Thin lines where a dragged frame met another view's edge or middle (viewports.ts snapFrame). */
 export function showGuides(paper: HTMLElement, guides: readonly { axis: "x" | "y"; at: number }[]): void {
@@ -44,6 +46,13 @@ export function showGuides(paper: HTMLElement, guides: readonly { axis: "x" | "y
     line.style[guide.axis === "x" ? "left" : "top"] = `${guide.at * PX_PER_IN}px`;
     paper.append(line);
   }
+}
+
+/** The shared kit's resize (handle-kit.ts, draw.io's rule): Shift keeps the shape, Ctrl or Cmd holds the middle. */
+function resizeView(box: PaperRect, handle: HandleId, at: { xIn: number; yIn: number }, event: PointerEvent): PaperRect {
+  const anchor = resizeAnchorFor({ handle, box, toPin: event.ctrlKey || event.metaKey });
+  const next = resizeAbout({ handle, box, pointer: at, anchor, constrained: event.shiftKey });
+  return { ...next, widthIn: Math.max(ENLARGED_MIN_IN, next.widthIn), heightIn: Math.max(ENLARGED_MIN_IN, next.heightIn) };
 }
 
 function placeFrame(frame: HTMLElement, box: PaperRect): void {
@@ -67,7 +76,8 @@ function bindFrame(input: { frame: HTMLElement; paper: HTMLElement; sheet: Sheet
     if (event.button !== 0 || target?.closest("[data-enlarged-card]")) return;
     const at = paperInchesFromClient(paper, sheet, event.clientX, event.clientY);
     const kind = target?.closest("[data-enlarged-resize]") ? "resize" : panningId === id ? "pan" : "move";
-    drag = { kind, downX: event.clientX, downY: event.clientY, grab: { xIn: at.xIn - box.xIn, yIn: at.yIn - box.yIn }, at, moved: false };
+    const handle = (target?.closest<HTMLElement>("[data-enlarged-resize]")?.dataset.enlargedResize || "br") as HandleId;
+    drag = { kind, downX: event.clientX, downY: event.clientY, grab: { xIn: at.xIn - box.xIn, yIn: at.yIn - box.yIn }, at, moved: false, handle };
     frame.setPointerCapture(event.pointerId);
     event.preventDefault();
     event.stopPropagation();
@@ -87,9 +97,11 @@ function bindFrame(input: { frame: HTMLElement; paper: HTMLElement; sheet: Sheet
     const raw =
       drag.kind === "move"
         ? { ...box, xIn: at.xIn - drag.grab.xIn, yIn: at.yIn - drag.grab.yIn }
-        : { ...box, widthIn: Math.max(ENLARGED_MIN_IN, at.xIn - box.xIn), heightIn: Math.max(ENLARGED_MIN_IN, at.yIn - box.yIn) };
+        : resizeView(box, drag.handle ?? "br", at, event);
     // Alt drags free, the way Rayon and Figma drop snapping while Alt is down.
-    const snapped = event.altKey ? { frame: raw, guides: [] } : snapFrame(clampFrame(sheet, raw), others, drag.kind === "resize" ? "resize" : "move");
+    // A resize off the bottom right corner, or with Shift or Ctrl, is not snapped: snapping one edge pulls it out of true.
+    const free = event.altKey || (drag.kind === "resize" && (drag.handle !== "br" || event.shiftKey || event.ctrlKey || event.metaKey));
+    const snapped = free ? { frame: raw, guides: [] } : snapFrame(clampFrame(sheet, raw), others, drag.kind === "resize" ? "resize" : "move");
     const clamped = clampFrame(sheet, snapped.frame);
     showGuides(paper, snapped.guides);
     placeFrame(frame, clamped);
