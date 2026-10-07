@@ -47,14 +47,14 @@ function fireRelease(net: Netlist, out: Out): void {
 /**
  * A fail-secure lock stays locked when a fire alarm cuts its power, so a Typical
  * that calls its lock fail secure cannot also say it unlocks on a fire alarm
- * (UI audit 12, Left 1). The words of the Fire Alarm Condition that speak of a
- * fail-secure lock ("Fail-secure lock allows free egress") do not count.
+ * (UI audit 12, Left 1). A sentence of the Fire Alarm Condition about a fail-safe lock
+ * ("fail-safe lock allows free ingress", as A1 says) is not a promise about this one.
  */
 function failSecureRelease(net: Netlist, out: Out): void {
   const locks = net.spec.parts.filter((p) => LOCKS.has(p.kind));
   if (!namedFailSecure(locks)) return;
   const words = paragraph(net, "Fire Alarm Condition").replace(/^Fire Alarm Condition:\s*/, "");
-  const promise = words.split(/(?<=\.)\s+/).filter((s) => !/fail[- ]?secure/i.test(s)).join(" ");
+  const promise = words.split(/(?<=\.)\s+/).filter((s) => !/fail[- ]?safe/i.test(s)).join(" ");
   const lock = locks.find((p) => namedFailSecure([p])) ?? locks[0]!;
   const cables = net.spec.cables.filter((c) => c.conductors.some((k) => k.to.some((r) => r.part === lock.id)));
   if (!releasesOnFire([], cables, promise)) return;
