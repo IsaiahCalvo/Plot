@@ -1,8 +1,10 @@
 // The checks scripts/audit-ui-20-color-look.mjs runs with AFTER=1: the new swatches and picker.
 import { shapesNow } from "./lib/fill-style-walk.mjs";
+import measure from "./audit-ui-20-color-measure.mjs";
 
 export default async function checks({ page, check, shot, wait, popClip, rect, rail, narrow }) {
   const pop = ".fs-color-pop";
+  await measure(page, check, "1440");
   const mine = async () => (await shapesNow(page)).find((s) => s.id === rect);
   const radios = page.locator(`${pop} .sw-group[aria-label="Drafting colors"] [role="radio"]`);
   check((await radios.count()) === 12, `twelve drafting colors as radios (${await radios.count()})`);
@@ -33,7 +35,7 @@ export default async function checks({ page, check, shot, wait, popClip, rect, r
   check((await page.locator(`${pop} .cp-alpha`).getAttribute("aria-valuenow")) === "50", "the opacity bar follows the field");
   await page.locator(`${pop} .cp-alpha`).focus();
   await page.keyboard.press("ArrowLeft");
-  await wait(500);
+  await wait(1200);
   now = await mine();
   check(now?.fill?.opacity === 0.49 && (await pct.inputValue()) === "49", `ArrowLeft on the bar takes 1 percent off (${now?.fill?.opacity})`);
   await shot("d13-fill-popover-opacity", await popClip());
@@ -65,6 +67,7 @@ export default async function checks({ page, check, shot, wait, popClip, rect, r
     // Phone width only must not break: the open popover still fits 390 px.
     await page.setViewportSize({ width: 390, height: 844 });
     await wait(600);
+    await measure(page, check, "390");
     const small = await page.locator(pop).boundingBox();
     check(small && small.x >= 0 && small.x + small.width <= 390, `the popover fits 390 px (${small?.x}, ${small?.width})`);
     const fields = await page.locator(`${pop} .cp-row`).boundingBox();

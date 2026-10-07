@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { PDFDict, PDFDocument, PDFName } from "pdf-lib";
 import { describe, expect, it } from "vitest";
 import { applyAction, createProject, findSheet, type PlotDocument } from "../src/document/index.ts";
@@ -55,6 +56,33 @@ describe("swatches", () => {
     expect(ownsKeys(inside('[role="slider"]'))).toBe(true);
     expect(ownsKeys(inside(".fs-pop"))).toBe(true);
     expect(ownsKeys({ closest: () => null })).toBe(false);
+  });
+});
+
+describe("the popover's look (Isaiah, live v118: one row, evenly aligned, less bulky)", () => {
+  const css = readFileSync("src/styles/color-picker.css", "utf8");
+  const rule = (selector: string) => {
+    const at = css.indexOf(`${selector} {`);
+    return at < 0 ? "" : css.slice(at, css.indexOf("}", at));
+  };
+  it("keeps the eyedropper, hex and opacity on one row of 28 px controls", () => {
+    expect(rule(".cp-row")).toContain("flex-wrap: nowrap;");
+    expect(rule(".fs-color-pop .cp-dropper,\n.fs-color-pop .cp-field")).toMatch(/height: var\(--h-control\);[\s\S]*margin: 0;[\s\S]*border-radius: var\(--r-control\);/);
+    // base.css gives every input a top margin and padding: the fields take both off.
+    expect(rule(".fs-color-pop .cp-field input")).toMatch(/margin: 0;[\s\S]*padding: 0;[\s\S]*border: 0;/);
+    expect(rule(".fs-color-pop .cp-hex")).toContain("flex: 1 1 auto;");
+    expect(rule(".fs-color-pop .cp-pct")).toContain("flex: 0 0 56px;");
+  });
+  it("is a compact card: 224 px, 18 px swatches, slim bars", () => {
+    expect(rule(".fs-pop.fs-color-pop")).toContain("width: 224px;");
+    expect(rule(".fs-color-pop .sw-group")).toContain("--sw-size: 18px;");
+    expect(rule(".cp-alpha")).toContain("height: 10px;");
+    expect(rule(".fs-color-pop .fs-picker::part(hue)")).toContain("flex: 0 0 10px;");
+  });
+  it("puts the # and % inside their fields", () => {
+    const html = popoverHtml({ label: "Fill color", value: "#1e6fd9", opacity: 0.5 }, []);
+    expect(html).toMatch(/<div class="cp-row">(<button[^>]*data-cp-dropper[\s\S]*?<\/button>)?<label class="cp-field cp-hex fs-hex"><span aria-hidden="true">#<\/span><input/);
+    expect(html).toMatch(/<label class="cp-field cp-pct"><input[^>]*\/><span aria-hidden="true">%<\/span><\/label><\/div>/);
   });
 });
 
