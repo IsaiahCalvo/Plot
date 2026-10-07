@@ -86,6 +86,7 @@ describe("the zoom contract", () => {
 
   it("holds the spec's range", () => {
     expect(ZOOM_MIN).toBeCloseTo(0.04);
-    expect(ZOOM_MAX).toBe(8);
+    // Survey's 4000% at 72 to the inch (handles v2, research section 7).
+    expect(ZOOM_MAX).toBe(30);
   });
 });
