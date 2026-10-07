@@ -86,7 +86,7 @@ try {
       // A setup that draws on the desk can miss once (a click lands mid-render): it gets a second go.
       await fresh(surface).catch(() => fresh(surface));
     } catch (error) {
-      rows.push({ surface: surface.name, where: surface.where, control: "(setup)", signals: [], note: `setup failed: ${String(error.message).split("\n")[0]}` });
+      rows.push({ surface: surface.name, where: surface.where, control: "(setup)", action: "setup", verdict: "broken", signals: [], note: `setup failed: ${String(error.message).split("\n")[0]}` });
       console.log(`  setup failed: ${String(error.message).split("\n")[0]}`);
       continue;
     }
@@ -96,7 +96,12 @@ try {
       paper = await issuePdf(page).then((b) => (b ? readPdf(b) : null)).catch(() => null);
       await fresh(surface);
     }
-    const controls = (await ownControls(surface)).filter((c) => !(surface.skip ?? []).some((s) => c.key.includes(s)));
+    // A page load that aborts once (the browser busy) gets one more go before the surface is given up.
+    const listed = await ownControls(surface).catch(() => fresh(surface).then(() => ownControls(surface))).catch((error) => {
+      rows.push({ surface: surface.name, where: surface.where, control: "(setup)", action: "list", signals: [], note: `could not list its controls: ${String(error.message).split("\n")[0]}`, verdict: "broken" });
+      return [];
+    });
+    const controls = listed.filter((c) => !(surface.skip ?? []).some((s) => c.key.includes(s)));
     const hooks = {
       reset: () => fresh(surface),
       paperBefore: async () => paper,
