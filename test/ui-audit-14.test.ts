@@ -60,7 +60,7 @@ describe("UI audit 14", { timeout: 60000 }, () => {
   it("fills N01's Ceiling Type for a camera whose Typical says Lay-In Tile, and a typed one wins", () => {
     const cam = sample().devices.find((device) => device.name === "C-1-09")!;
     const typical = typicalOf(sample() as unknown as SetScheduleHost, cam)!;
-    const tiled = { ...sample(), typicals: sample().typicals.map((t) => (t.id === typical.id ? { ...t, subtitle: `${t.subtitle} – Lay-In Tile` } : t)) };
+    const tiled = { ...sample(), typicals: sample().typicals.map((t) => (t.id === typical.id ? { ...t, notes: [...t.notes, "Hang the pendant from the T-bar grid above the lay-in tile."] } : t)) };
     const cell = (doc: PlotDocument) => {
       const table = tableRows(setScheduleOf(doc, "camera"));
       return table.find((r) => r[table[0]!.indexOf("Device Name")] === "C-1-09")![table[0]!.indexOf("Ceiling Type")];

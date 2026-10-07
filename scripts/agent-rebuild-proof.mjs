@@ -12,7 +12,8 @@
 //    fact read off set.pdf with `plot plan text`. The original PLT is never read.
 // 3. Compare: `plot page render --pdf` for each Sheet in both jobs; the words
 //    (pdftotext) and the pixels (pdftoppm, gray, 60 dpi) side by side.
-// The report lands in <dir>/report.json and prints a page-by-page summary.
+// The report lands in <dir>/report.json and prints a page-by-page summary; it
+// exits 1 unless every page matches. test/agent-rebuild-read.test.ts is its fast half.
 import { copyFileSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { execFileSync } from "node:child_process";
@@ -71,3 +72,5 @@ for (const r of compared.results) {
 if (compared.extra.length) console.log(`Extra pages in the rebuild: ${compared.extra.join(" ")}`);
 console.log(`plot commands run: ${report.commands.length}.${argv.includes("--keep") ? ` Report and both jobs: ${path.relative(REPO, DIR)}` : " Both jobs deleted (--keep keeps them)."}`);
 if (!argv.includes("--keep") && existsSync(DIR)) rmSync(DIR, { recursive: true, force: true });
+// A gate: any page that differs, or an extra page, fails the run (npm run test:rebuild).
+if (matched.length !== compared.sheets || compared.rebuiltSheets !== compared.sheets) process.exitCode = 1;

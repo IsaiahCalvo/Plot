@@ -45,7 +45,8 @@ export type TableImportReport = {
   readonly notImported: readonly { readonly tag: string; readonly why: string }[];
 };
 
-export type TableImportPlan = { readonly edits: readonly TableCellEdit[]; readonly report: TableImportReport };
+/** `fileCopy`: the file's white cells by row key, the base the next import compares against. */
+export type TableImportPlan = { readonly edits: readonly TableCellEdit[]; readonly report: TableImportReport; readonly fileCopy: Copy };
 
 /** The table's white columns, by index. */
 function whiteColumns(data: TableData): number[] {
@@ -94,11 +95,23 @@ export function snapshotTable(shown: PlotDocument, id: TableId): Copy {
   return out;
 }
 
-/** The copies with this table's white cells as the file shows them (each blank Location its room). */
-export function markTableCopiedOn(document: PlotDocument, id: TableId, rooms?: AutoRooms): ScheduleCopies {
+/**
+ * The copies with this table's white cells as the file shows them (each blank Location its room).
+ * After an import, `fileCopy` holds the file's own cells, and they are the base: a door's four
+ * cable rows share one Location, so when he typed it on one row the file's other three still
+ * read the old room, and each import of the same file flipped the Location back and forth (bughunt 13).
+ */
+export function markTableCopiedOn(document: PlotDocument, id: TableId, rooms?: AutoRooms, fileCopy?: Copy): ScheduleCopies {
   const shown = rooms ? withAutoLocations(document, rooms) : document;
   if (whiteColumns(tableData(shown, id)).length === 0) return document.scheduleCopies;
-  return { ...document.scheduleCopies, tables: { ...document.scheduleCopies.tables, [id]: snapshotTable(shown, id) } };
+  const now = snapshotTable(shown, id);
+  const copy = fileCopy ? Object.fromEntries(Object.entries(now).map(([key, cells]) => [key, { ...cells, ...pick(fileCopy[key], cells) }])) : now;
+  return { ...document.scheduleCopies, tables: { ...document.scheduleCopies.tables, [id]: copy } };
+}
+
+/** The file's cells for the columns the copy keeps. */
+function pick(file: Readonly<Record<string, string>> | undefined, cells: Readonly<Record<string, string>>): Record<string, string> {
+  return file ? Object.fromEntries(Object.entries(file).filter(([header]) => header in cells)) : {};
 }
 
 const fold = (value: string) => value.trim().toLowerCase();
@@ -140,6 +153,7 @@ export function planTableImport(input: {
   const changed = new Set<string>();
   const notImported: { tag: string; why: string }[] = [];
   const clashes: TableClash[] = [];
+  const fileCopy: Record<string, Record<string, string>> = {};
   let kept = 0;
   lines.forEach((line, lineAt) => {
     const tag = (line[fileKey] ?? "").trim();
@@ -156,6 +170,7 @@ export function planTableImport(input: {
       const column = data.columns[index]!;
       const excel = (line[at] ?? "").trim();
       const mine = (row.cells[index] ?? "").trim();
+      if (column.edit) (fileCopy[rowTag] ??= {})[column.header] = excel;
       if (!column.edit || row.locked?.includes(column.key)) {
         if (excel !== mine) kept += 1;
         return;
@@ -176,7 +191,7 @@ export function planTableImport(input: {
     });
   });
   if (clashes.length > 0) throw new TableClashError(clashes);
-  return { edits, report: { changed: [...changed], cells: edits.length, kept, notImported } };
+  return { edits, report: { changed: [...changed], cells: edits.length, kept, notImported }, fileCopy };
 }
 
 /** "Changed 2 cells on 2 cables. 1 cell was Plot's own value and stayed. Plot could not match 1 row." */

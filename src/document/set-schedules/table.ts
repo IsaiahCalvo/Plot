@@ -267,11 +267,12 @@ export function joinTags(tags: readonly string[]): string {
 export function panelFor(host: SetScheduleHost, device: Device): Device | null {
   // Integration: a door lands where the panel layouts land it (panel-layout/doors.ts:
   // its landed cable, then its Panel field), so Section I and Section H agree.
-  // Only Plot's own guess stays on the door's floor, as this schedule always had it.
+  // Plot's own guess counts too, on any floor: H02 drew a third-floor door on the MDF's panel while
+  // I01 and the Cable Schedule said it ended at a panel in its own closet that was not there (bughunt 13).
   const job = panelJob(host as unknown as PanelHost);
   const door = job.doors.find((item) => item.members.some((member) => member.id === device.id));
   const build = door ? job.builds.find((item) => item.landings.some((landing) => landing.door.id === door.id)) : undefined;
-  if (door && build && (door.landedOnId || door.panelText || build.panel.device.buildingFloor === device.buildingFloor)) return build.panel.device;
+  if (door && build) return build.panel.device;
   // Next, a panel in the door's own closet (the closet and panel model): the
   // ACP whose equipment record sits in the room the door's cables run to.
   const closet = homeClosetOf(host, device);

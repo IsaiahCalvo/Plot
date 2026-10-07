@@ -33,15 +33,12 @@ export type NoteRefHost = {
 };
 
 /**
- * A page a set may simply not have yet: its plain words ("the riser") stand in
- * without a warning. Every new job starts with its Cover, Legend and Drawing
- * List, so a note that names one of those and finds none points at a page he
- * deleted, and Issue says so (UI audit 14).
+ * The one page a set may simply not have yet: a job with one closet has no
+ * riser, so "See the riser" stands in without a warning. Every job starts
+ * with its cover, Legend and Drawing List, so a note that points at one he
+ * deleted warns (bughunt 13).
  */
 const NAMED_PAGES = new Set(["riser"]);
-
-/** The front pages a note can name, as the warning says them. */
-const FRONT_WORDS: { readonly [key: string]: string } = { legend: "the Legend", cover: "the cover", list: "the Drawing List", "drawing list": "the Drawing List" };
 
 const TOKEN = /\{(sheets?):([^{}\n]{1,80})\}/g;
 
@@ -129,6 +126,20 @@ export function resolveNoteText(host: NoteRefHost, text: string): { text: string
   return { text: out, bad, drafts };
 }
 
+/** The drawing number a bad `{sheet:B04}` names when B04 is a page he draws, else undefined. */
+export function yourPageIn(host: NoteRefHost, token: string): string | undefined {
+  const typed = /^\{sheet:\s*([A-Za-z]\d{2,3})\s*\}$/.exec(token)?.[1]?.toUpperCase();
+  return typed && allSheets(host).some((one) => drawingNumber(one.id) === typed) ? typed : undefined;
+}
+
+/** What the Notes pane says under a reference that finds nothing. */
+export function badRefWords(host: NoteRefHost, token: string): string {
+  const yours = yourPageIn(host, token);
+  return yours
+    ? `${token} names ${yours}, a page you draw. A note follows only pages Plot draws, so it prints plain words. Type ${yours} as plain words.`
+    : `${token} finds no Sheet in this set. It prints plain words.`;
+}
+
 /** What a reference to a draft says, by writing-rules.md. */
 export function draftRefWords(token: string, sheet: string): string {
   return `${token} points at ${sheet}, a draft that is not in the set. It prints plain words until you put ${sheet} in the set.`;
@@ -139,7 +150,8 @@ export function noteText(host: NoteRefHost, text: string): string {
   return hasNoteRefs(text) ? resolveNoteText(host, text).text : text;
 }
 
-export type NoteRefProblem = { readonly sheetId: string; readonly noteId: string; readonly number: number; readonly token: string; readonly draft?: string };
+/** `yours`: the token names a page he draws by its number ({sheet:B04}), which a reference cannot follow. */
+export type NoteRefProblem = { readonly sheetId: string; readonly noteId: string; readonly number: number; readonly token: string; readonly draft?: string; readonly yours?: string };
 
 /** Every reference in every note of the set that finds no page. */
 export function noteRefProblems(host: NoteRefHost): NoteRefProblem[] {
@@ -148,7 +160,10 @@ export function noteRefProblems(host: NoteRefHost): NoteRefProblem[] {
       if (!hasNoteRefs(note.text)) return [];
       const refs = resolveNoteText(host, note.text);
       return [
-        ...refs.bad.map((token) => ({ sheetId: sheet.id, noteId: note.id, number: note.number, token })),
+        ...refs.bad.map((token) => {
+          const yours = yourPageIn(host, token);
+          return { sheetId: sheet.id, noteId: note.id, number: note.number, token, ...(yours ? { yours } : {}) };
+        }),
         ...refs.drafts.map((item) => ({ sheetId: sheet.id, noteId: note.id, number: note.number, token: item.token, draft: item.sheet })),
       ];
     }),
@@ -158,7 +173,12 @@ export function noteRefProblems(host: NoteRefHost): NoteRefProblem[] {
 /** What a problem says, by writing-rules.md. */
 export function noteRefProblemWords(problem: NoteRefProblem): string {
   if (problem.draft) return `Note ${problem.number} on ${drawingNumber(problem.sheetId)} points at ${problem.draft}, a draft that is not in the set. It prints plain words instead.`;
-  const front = /^\{sheet:([^{}]+)\}$/i.exec(problem.token)?.[1]?.trim().toLowerCase();
-  if (front && FRONT_WORDS[front]) return `Note ${problem.number} on ${drawingNumber(problem.sheetId)} points at ${FRONT_WORDS[front]}, and the set has none. It prints "${FRONT_WORDS[front]}" instead.`;
+  // "the set has no such Sheet" was wrong for {sheet:B04} when B04 is his own plan (bughunt 13).
+  if (problem.yours) return `Note ${problem.number} on ${drawingNumber(problem.sheetId)} points at ${problem.token}, a page you draw. A note follows only pages Plot draws, so it prints "the drawing". Type ${problem.yours} as plain words.`;
+  const named = /^\{sheet:(legend|cover|list|drawing list)\}$/i.exec(problem.token);
+  if (named) {
+    const words = plainWords(named[1]!);
+    return `Note ${problem.number} on ${drawingNumber(problem.sheetId)} points at ${words}, and the set has none. It prints "${words}" instead.`;
+  }
   return `Note ${problem.number} on ${drawingNumber(problem.sheetId)} points at ${problem.token}, and the set has no such Sheet. It prints plain words instead.`;
 }

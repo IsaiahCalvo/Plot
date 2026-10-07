@@ -53,7 +53,10 @@ export function readTable(lines, headers, { key = /./, within = [0, 1110] } = {}
     return { ...head, name: n === 1 ? head.text : `${head.text} ${n}` };
   });
   if (named.length === 0) return [];
-  const left = Math.min(...named.map((h) => h.x)) - 6;
+  // The table's left edge: a left-set header's own edge, or, for a centered header
+  // (the Patching Schedule's, since UI audit 11), halfway back from its middle by its column's width.
+  const [h0, h1] = named;
+  const left = Math.min(h0.x, h1 ? h0.cx - (h1.cx - h0.cx) / 2 : h0.x) - 6;
   const out = [];
   for (const row of rows.filter((r) => r.y > first.y)) {
     if (!key.test(row.cells[0].text) || row.cells[0].x < left) continue;

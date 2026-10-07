@@ -223,7 +223,7 @@ function setHtml(prompt: PrintPrompt): string {
   const list = prompt.sets ?? [];
   if (list.length === 0) return "";
   const show = (item: SetWarning): string =>
-    item.kind === "noScale" || item.kind === "outOfDate" || item.kind === "sameSpot" || item.kind === "matchOverNotes" || item.kind === "runTooLong" || item.kind === "coverage" || item.kind === "longTag" || (item.kind === "lockWords" && item.sheetId)
+    item.kind === "noScale" || item.kind === "outOfDate" || item.kind === "sameSpot" || item.kind === "matchOverNotes" || item.kind === "matchDraft" || item.kind === "runTooLong" || item.kind === "coverage" || item.kind === "longTag" || (item.kind === "lockWords" && item.sheetId)
       ? ` <button type="button" class="p-link" data-print-sheet="${escapeAttr(item.sheetId)}">Show me</button>`
       : item.kind === "noSystems"
         ? ` <button type="button" class="p-link" data-print-show="${escapeAttr(item.sheetId)}" data-print-field="systemsDescription">Show me</button>`

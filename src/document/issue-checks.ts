@@ -36,6 +36,8 @@ export type SetWarning =
   | { readonly kind: "sameSpot"; readonly sheetId: string; readonly number: string; readonly tags: readonly string[] }
   /** A match line runs through the Notes list, so it prints over the words. */
   | { readonly kind: "matchOverNotes"; readonly sheetId: string; readonly number: string }
+  /** A match line says "SEE B02" and B02 is a draft the PDF leaves out (bughunt 13). */
+  | { readonly kind: "matchDraft"; readonly sheetId: string; readonly number: string; readonly target: string }
   /** A school-system check (LENS, paging, clocks): systems/index.ts. */
   | { readonly kind: "system"; readonly finding: SystemFinding }
   /** A routed cable longer than its cable allows (CAT 6 past 295 ft). Only on a scaled plan. */
@@ -94,6 +96,12 @@ export function setWarnings(host: Host): SetWarning[] {
   }
   for (const sheet of sheets) {
     if (matchLineCrossesNotes(sheet)) out.push({ kind: "matchOverNotes", sheetId: sheet.id, number: drawingNumber(sheet.id) });
+  }
+  const inSet = new Set(sheets.map((sheet) => sheet.id));
+  const everySheet = host.sections.flatMap((section) => section.sheets);
+  for (const sheet of sheets) {
+    const drafts = new Set(sheet.shapes.flatMap((shape) => (shape.geom.kind === "matchline" && shape.geom.targetSheetId && !inSet.has(shape.geom.targetSheetId) && everySheet.some((one) => one.id === (shape.geom as { targetSheetId: string }).targetSheetId) ? [shape.geom.targetSheetId] : [])));
+    for (const target of drafts) out.push({ kind: "matchDraft", sheetId: sheet.id, number: drawingNumber(sheet.id), target: drawingNumber(target) });
   }
   if (host.typicals && host.cableTypes && host.stencil) {
     for (const sheet of sheets) {
@@ -161,6 +169,8 @@ export function setWarningText(warning: SetWarning): string {
       return warning.sheets > 0 ? `The Drawing List has no room for ${warning.sheets} Sheet${warning.sheets === 1 ? "" : "s"}. Add a Drawing List Sheet.` : "The Drawing List has no room for its Revision Log. Add a Drawing List Sheet.";
     case "matchOverNotes":
       return `A match line on ${warning.number} runs through the Notes list. Move the line or the list so the notes read.`;
+    case "matchDraft":
+      return `A match line on ${warning.number} says SEE ${warning.target}, and ${warning.target} is a draft that is not in the set. Put ${warning.target} in the set, or point the line at another Sheet.`;
     case "system":
       return systemFindingText(warning.finding);
     case "runTooLong":

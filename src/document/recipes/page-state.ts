@@ -51,11 +51,22 @@ export function drawSource<H extends object>(host: H, sheet: Sheet): { host: H; 
   return { host: { ...(host as object), ...source, lockedSources: undefined } as unknown as H, sheet: page, locked: true };
 }
 
-/** The job as it stands, to keep for a lock: no plan images (no generated page draws them), no copies inside. */
+/**
+ * The job as it stands, to keep for a lock: no plan images (no generated page draws them), no copies inside.
+ * Each plan keeps its place and scale with the picture's bytes left out: the Cable Schedule measures runs
+ * by the plan's scale, so a copy with no plan printed other lengths and no Pathway column, and a page read
+ * "Out of date" the moment he locked it (bughunt 13).
+ */
 export function lockCopy(document: PlotDocument): PlotDocument {
   const sections = document.sections.map((section) => {
     if (!section.sheets.some((sheet) => sheet.viewport.underlay)) return section;
-    return { ...section, sheets: section.sheets.map((sheet) => (sheet.viewport.underlay ? { ...sheet, viewport: { ...sheet.viewport, underlay: null } } : sheet)) };
+    return {
+      ...section,
+      sheets: section.sheets.map((sheet) => {
+        const underlay = sheet.viewport.underlay;
+        return underlay ? { ...sheet, viewport: { ...sheet.viewport, underlay: { ...underlay, source: { ...underlay.source, bytesBase64: "" } } } } : sheet;
+      }),
+    };
   });
   const { lockedSources: _copies, ...rest } = document;
   return { ...rest, sections, selection: { kind: "none" } } as PlotDocument;

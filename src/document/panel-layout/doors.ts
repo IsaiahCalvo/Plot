@@ -17,7 +17,7 @@ import type { OverrideHost } from "../overrides.ts";
  * choose from the doors' typicals. A door lands on the ACP its cable run
  * lands on in the job's links (model-linking: a run whose far end is the
  * ACP's equipment), else the panel its Panel field names, else the nearest
- * panel on the same plan, else on the same floor.
+ * panel on the same plan, else on the same floor, else the nearest floor below.
  */
 
 export type PanelHost = {
@@ -149,6 +149,19 @@ function distance(a: Device, b: Device): number {
   return Math.hypot(p.xIn - q.xIn, p.yIn - q.yIn);
 }
 
+/**
+ * With no panel on the door's plan: one on its floor, else the nearest floor below (its cables run down,
+ * as a Device's closet is the nearest on or below its floor), else the nearest above. It was the job's first
+ * panel, so a third-floor door with panels on floors 1 and 2 landed in the MDF (bughunt 13).
+ */
+function nearestFloorPanel(access: readonly JobPanel[], floor: number): JobPanel | undefined {
+  const cost = (panel: JobPanel): number => {
+    const step = floor - panel.device.buildingFloor;
+    return step >= 0 ? step * 2 : -step * 2 + 1;
+  };
+  return [...access].sort((a, b) => cost(a) - cost(b))[0];
+}
+
 /** The panel each door lands on, by door id. LENS panels take no doors unless named. */
 export function assignDoors(doors: readonly JobDoor[], panels: readonly JobPanel[]): Map<string, JobPanel> {
   const out = new Map<string, JobPanel>();
@@ -160,7 +173,7 @@ export function assignDoors(doors: readonly JobDoor[], panels: readonly JobPanel
     if (!panel && !named) {
       const near = [...access].sort((a, b) => distance(door.lead, a.device) - distance(door.lead, b.device));
       const onPlan = near.find((item) => Number.isFinite(distance(door.lead, item.device)));
-      panel = onPlan ?? access.find((item) => item.device.buildingFloor === door.floor) ?? access[0];
+      panel = onPlan ?? nearestFloorPanel(access, door.floor);
     }
     if (panel) out.set(door.id, panel);
   }
