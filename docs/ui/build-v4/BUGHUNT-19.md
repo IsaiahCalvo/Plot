@@ -92,4 +92,8 @@ Tests: `test/bughunt-19.test.ts`, "a small hotel" (6).
 
 ## Tests
 
-- `test/bughunt-19.test.ts`: 16.
+- `npx tsc --noEmit`: clean.
+- `npx vitest run --maxWorkers=1`: 368 files, 3,889 passed, 3 skipped; four failed and were fixed or cleared: `bughunt-2-left` (one U1 fewer in the MDF: the head end's own lines count once, item 6), `bughunt-2` (a 5 s timeout with other helpers' runs on the machine; it passes alone) and two `oss-swap-walk` browser steps (timeouts under load; they pass alone). `test/bughunt-19.test.ts`: 16.
+- `npm run test:walk` (throwaway jobs root): 97 steps, 0 failures (the first try timed out on the desktop leg while the machine ran other helpers' browsers; it passed on the rerun).
+- `npm run site:build`: built (36 files, 13.65 MB).
+- `npm run test:rebuild`: 23 of 23 pages match.
