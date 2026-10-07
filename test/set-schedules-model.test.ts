@@ -153,7 +153,7 @@ describe("Isaiah's 2026-10-02 schedule decisions", () => {
   it("prints the camera's Surface, Ceiling Type and Wall Type, typed or read off the mount", () => {
     let document = wired();
     const cell = (doc: PlotDocument, header: string) => column(doc, "camera", header, (row) => row[0] === "C-1-01");
-    expect([cell(document, "Surface"), cell(document, "Ceiling Type"), cell(document, "Wall Type")]).toEqual(["Ceiling", "", "N/A"]);
+    expect([cell(document, "Surface"), cell(document, "Ceiling Type"), cell(document, "Wall Type")]).toEqual(["Ceiling", "Acoustical", "N/A"]); // a tile mount reads Acoustical (UI audit 15)
     document = act(document, { type: "editScheduleField", deviceId: named(document, "C-1-01").id, field: "ceilingType", value: "Acoustical" });
     expect(cell(document, "Ceiling Type")).toBe("Acoustical");
   });

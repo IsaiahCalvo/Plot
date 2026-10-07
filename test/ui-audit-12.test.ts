@@ -66,7 +66,7 @@ describe("UI audit 12", { timeout: 60000 }, () => {
   it("gives D01's page card short words that fit the panel", () => {
     const d01 = sample().sections.flatMap((s) => s.sheets).find((s) => /Patching Schedule 1/.test(s.name))!;
     const from = pageSources(sample(), d01).from.map((link) => link.words);
-    expect(from[0]).toMatch(/^\d+ Devices$/);
+    expect(from[0]).toMatch(/^\d+ of \d+ Devices$/); // "26 of 41 Devices" (UI audit 15)
     expect(from[1]).toBe("Patching Schedule");
   });
 
