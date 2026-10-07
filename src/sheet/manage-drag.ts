@@ -2,6 +2,7 @@ import { isTextEntryTarget } from "../document/history.ts";
 import { nudgeDelta } from "../document/drawing-geometry.ts";
 import { panelAction } from "../shell/selection-panel.ts";
 import { editDesk } from "./edit-command.ts";
+import { arrowToPlanAxis, paintedScale } from "./viewport-camera.ts";
 import type { PlotAction } from "../document/model.ts";
 import { renderDeviceGhostHtml } from "./stencil.ts";
 import { duplicateMarker } from "./manage-ui.ts";
@@ -43,7 +44,7 @@ function markerDown(event: PointerEvent, node: HTMLElement): void {
     if (!mark) return;
     if (!from) {
       const parent = mark.offsetParent as HTMLElement | null;
-      from = { left: mark.offsetLeft, top: mark.offsetTop, scale: parent ? parent.getBoundingClientRect().width / Math.max(1, parent.offsetWidth) : 1 };
+      from = { left: mark.offsetLeft, top: mark.offsetTop, scale: parent ? paintedScale(parent) || 1 : 1 };
     }
     mark.classList.add("is-dragging");
     const delta = held(next);
@@ -72,7 +73,8 @@ function pxPerInch(at: { x: number; y: number }, screenScale: number): number {
   if (!desk) return 96;
   const a = desk.pointFromEvent({ clientX: at.x, clientY: at.y } as PointerEvent);
   const b = desk.pointFromEvent({ clientX: at.x + 100, clientY: at.y } as PointerEvent);
-  const inches = Math.abs(b.xIn - a.xIn);
+  // Its length, not its x: in a turned view 100 px across is a slanted plan move.
+  const inches = Math.hypot(b.xIn - a.xIn, b.yIn - a.yIn);
   return inches > 1e-9 ? 100 / inches / (screenScale || 1) : 96;
 }
 
@@ -147,8 +149,10 @@ function onKeyDown(event: KeyboardEvent): void {
     duplicateMarker(desk.sheet.id, selection.markerId);
     return;
   }
-  const delta = mod ? null : nudgeDelta(event.key, event);
-  if (!delta) return;
+  const step = mod ? null : nudgeDelta(event.key, event);
+  if (!step) return;
+  const along = arrowToPlanAxis(step.dxIn, step.dyIn);
+  const delta = { dxIn: along.dx, dyIn: along.dy };
   event.preventDefault();
   event.stopImmediatePropagation();
   send({ type: "moveMarker", sheetId: desk.sheet.id, markerId: selection.markerId, ...delta }, "Nudged the Marker");

@@ -53,36 +53,36 @@ describe("the Termination Schedule table", { timeout: 60000 }, () => {
   it("moves a door by its Position or Port, as the door's Port field does", () => {
     const doc = sample();
     expect(ports(doc)).toBe(PLOT);
-    const moved = run(doc, type(doc, "Exterior door 1", "position", "b"));
+    const moved = run(doc, type(doc, "D-1-02", "position", "b"));
     // Board B, Plot's port number kept (2): CR-1-04 moves off it.
     expect(ports(moved)).toContain("CR-1-02:B2");
-    expect(rowOf(moved, "Exterior door 1").overridden).toEqual(["position", "port"]);
-    const byPort = run(doc, type(doc, "Exterior door 1", "port", "Reader 1"));
+    expect(rowOf(moved, "D-1-02").overridden).toEqual(["position", "port"]);
+    const byPort = run(doc, type(doc, "D-1-02", "port", "Reader 1"));
     expect(ports(byPort)).toContain("CR-1-02:A1");
     // The same port again is no change.
-    expect(type(doc, "Exterior door 1", "port", "Reader 2")).toEqual([]);
+    expect(type(doc, "D-1-02", "port", "Reader 2")).toEqual([]);
   });
 
   it("refuses a port the board doesn't have, in the panel's own words", () => {
     const doc = sample();
-    expect(() => run(doc, type(doc, "Exterior door 1", "port", "Reader 3"))).toThrow("Board A is an LP1502. It has Reader 1 and Reader 2.");
-    expect(() => run(doc, type(doc, "Exterior door 1", "position", "Q"))).toThrow("ACP-1-01 has boards A, B and C. Pick one of them.");
-    expect(() => run(doc, type(doc, "Exterior door 1", "port", "spare"))).toThrow("It has Reader 1 and Reader 2.");
+    expect(() => run(doc, type(doc, "D-1-02", "port", "Reader 3"))).toThrow("Board A is an LP1502. It has Reader 1 and Reader 2.");
+    expect(() => run(doc, type(doc, "D-1-02", "position", "Q"))).toThrow("ACP-1-01 has boards A, B and C. Pick one of them.");
+    expect(() => run(doc, type(doc, "D-1-02", "port", "spare"))).toThrow("It has Reader 1 and Reader 2.");
   });
 
   it("puts Plot's port back on a blank cell, and the grid marks the hand-set cells", () => {
-    const doc = run(sample(), type(sample(), "Exterior door 1", "port", "1"));
+    const doc = run(sample(), type(sample(), "D-1-02", "port", "1"));
     const view = gridViewOf(doc, "termination");
-    const key = rowOf(doc, "Exterior door 1").key;
+    const key = rowOf(doc, "D-1-02").key;
     expect([...(view.overridden ?? [])].filter((item) => item.startsWith(`${key}:`)).length).toBe(2);
     const back = run(doc, actionsForEdits(view, [{ deviceId: key, key: view.columns[4]!.key, value: "" }]));
     expect(ports(back)).toBe(PLOT);
     // A blank on a cell Plot set is no change.
-    expect(type(sample(), "Exterior door 1", "port", "")).toEqual([]);
+    expect(type(sample(), "D-1-02", "port", "")).toEqual([]);
   });
 
   it("renames a door from its Door cell", () => {
-    const doc = run(sample(), type(sample(), "Exterior door 1", "door", "North entry"));
+    const doc = run(sample(), type(sample(), "D-1-02", "door", "North entry"));
     // Plot fills its ports in door order, so a new name may land the door elsewhere, as before.
     expect(rowOf(doc, "North entry")).toBeDefined();
     expect(tableData(doc, "termination").rows.length).toBe(tableData(sample(), "termination").rows.length);
@@ -93,7 +93,7 @@ describe("the Termination Schedule table", { timeout: 60000 }, () => {
     const rows = await readXlsxSheet(serializeModelTableXlsx(doc, "termination"));
     const header = rows.findIndex((row) => row.includes("Door"));
     expect(rows[header]).toEqual(["Panel", "Position", "Board", "Door", "Port", "Typical", "Cables", "Lock Power"].slice(1));
-    const at = rows.findIndex((row) => row.includes("Exterior door 1"));
+    const at = rows.findIndex((row) => row.includes("D-1-02"));
     const edited = rows.map((row, index) => (index === at ? row.map((cell, col) => (col === 0 ? "C" : col === 3 ? "Reader 1" : cell)) : row));
     const plan = planTableImport({ shown: doc, id: "termination", rows: edited });
     expect(plan.edits.length).toBe(2);

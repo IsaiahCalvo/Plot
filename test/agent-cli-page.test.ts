@@ -88,7 +88,7 @@ describe("plot page show", () => {
     for (const typical of l01.typicals) expect(typical.code).toMatch(/^A\d+$/);
     expect(l01.typicals[0].devices.length).toBeGreaterThan(0);
     const i01 = await ok("page", "show", JOB, "I01");
-    const door = i01.rows.find((row: { cells: string[] }) => row.cells.includes("Exterior door 1"));
+    const door = i01.rows.find((row: { cells: string[] }) => row.cells.includes("D-1-02"));
     expect(door.devices.map((device: { tag: string }) => device.tag)).toEqual(expect.arrayContaining([expect.stringMatching(/^CR-/)]));
   });
 

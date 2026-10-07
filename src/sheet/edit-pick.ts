@@ -1,3 +1,4 @@
+import { liveViewportTurn } from "./viewport-camera.ts";
 import { isLayerHidden, isLayerLocked } from "../document/layers.ts";
 import type { PlotDocument, PickItem } from "../document/model.ts";
 import { expandGroups, pickByMarquee, selectionItems, togglePick } from "../document/select.ts";
@@ -64,6 +65,8 @@ export function dragPick(document: PlotDocument, sheet: Sheet, current: readonly
     y0: a.yIn,
     x1: b.xIn,
     y1: b.yIn,
+    // A turned view's box is square to the screen: it picks what looks inside it.
+    turnDeg: liveViewportTurn(),
   });
   return picked.items.filter((item) => item.kind === "shape" || item.kind === "device");
 }

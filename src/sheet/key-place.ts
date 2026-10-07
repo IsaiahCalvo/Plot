@@ -1,6 +1,7 @@
 import { isTextEntryTarget } from "../document/history.ts";
 import { viewportBoxInches, type Sheet } from "../document/sheet.ts";
 import { clampViewportInches } from "./drop-hit.ts";
+import { arrowToPlanAxis } from "./viewport-camera.ts";
 import { viewportInchesFromClient } from "./desk.ts";
 import { figureSvg } from "./figures.ts";
 import type { FigureId } from "../document/device.ts";
@@ -39,12 +40,17 @@ function toClient(xIn: number, yIn: number): { x: number; y: number } | null {
   const frame = viewport();
   if (!frame || !host) return null;
   const zoom = host.zoom();
+  // Three probes, so a turned view's map inverts too: plan = a + x u + y v.
   const a = viewportInchesFromClient(frame, zoom, 0, 0);
-  const b = viewportInchesFromClient(frame, zoom, 100, 100);
-  const sx = (b.xIn - a.xIn) / 100;
-  const sy = (b.yIn - a.yIn) / 100;
-  if (!sx || !sy) return null;
-  return { x: (xIn - a.xIn) / sx, y: (yIn - a.yIn) / sy };
+  const bx = viewportInchesFromClient(frame, zoom, 100, 0);
+  const by = viewportInchesFromClient(frame, zoom, 0, 100);
+  const u = { x: (bx.xIn - a.xIn) / 100, y: (bx.yIn - a.yIn) / 100 };
+  const v = { x: (by.xIn - a.xIn) / 100, y: (by.yIn - a.yIn) / 100 };
+  const det = u.x * v.y - u.y * v.x;
+  if (!det) return null;
+  const dx = xIn - a.xIn;
+  const dy = yIn - a.yIn;
+  return { x: (dx * v.y - dy * v.x) / det, y: (u.x * dy - u.y * dx) / det };
 }
 
 function say(text: string): void {
@@ -128,7 +134,8 @@ function onKey(event: KeyboardEvent): void {
   const box = viewportBoxInches(sheet);
   if (dir) {
     const step = stepIn(event.shiftKey);
-    const next = clampViewportInches({ xIn: cursor.xIn + dir[0] * step, yIn: cursor.yIn + dir[1] * step }, box);
+    const along = arrowToPlanAxis(dir[0] * step, dir[1] * step);
+    const next = clampViewportInches({ xIn: cursor.xIn + along.dx, yIn: cursor.yIn + along.dy }, box);
     cursor = { ...cursor, ...next };
     syncKeyPlace();
     return;

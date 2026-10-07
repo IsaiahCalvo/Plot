@@ -28,6 +28,7 @@ import type { CalibrateDrawingScaleInput, PickItem, PlotDocument, ScalePoint, Sh
 import type { ArcConstruction, CircleConstruction, StrokeStyle } from "../document/shapes.ts";
 import { defaultStroke } from "../document/shapes.ts";
 import { PX_PER_IN } from "./camera.ts";
+import { arrowToPlanAxis, liveViewportTurn, paintedScale, screenDeltaToPlan } from "./viewport-camera.ts";
 import { pillSvg, segmentPillsSvg } from "./canvas-feedback.ts";
 import { pageScaleOf } from "../document/scale.ts";
 
@@ -381,8 +382,10 @@ export function bindUnderlay(input: {
       return;
     }
     const zoom = input.zoom();
-    const dx = (event.clientX - resizing.startX) / (PX_PER_IN * zoom);
-    const dy = (event.clientY - resizing.startY) / (PX_PER_IN * zoom);
+    // Along the plan's axes: a turned view's handle pulls the way it looks.
+    const moved = screenDeltaToPlan(event.clientX - resizing.startX, event.clientY - resizing.startY);
+    const dx = moved.dx / (PX_PER_IN * zoom);
+    const dy = moved.dy / (PX_PER_IN * zoom);
     const signX = resizing.handle.includes("e") ? 1 : resizing.handle.includes("w") ? -1 : 0;
     const signY = resizing.handle.includes("s") ? 1 : resizing.handle.includes("n") ? -1 : 0;
     const widthIn = Math.max(0.12, resizing.startW + dx * signX * 2);
@@ -815,8 +818,9 @@ export function bindUnderlay(input: {
     }
     if (resizing) {
       const zoom = input.zoom();
-      const dx = (event.clientX - resizing.startX) / (PX_PER_IN * zoom);
-      const dy = (event.clientY - resizing.startY) / (PX_PER_IN * zoom);
+      const moved = screenDeltaToPlan(event.clientX - resizing.startX, event.clientY - resizing.startY);
+      const dx = moved.dx / (PX_PER_IN * zoom);
+      const dy = moved.dy / (PX_PER_IN * zoom);
       const signX = resizing.handle.includes("e") ? 1 : resizing.handle.includes("w") ? -1 : 0;
       const signY = resizing.handle.includes("s") ? 1 : resizing.handle.includes("n") ? -1 : 0;
       const widthIn = Math.max(0.12, resizing.startW + dx * signX * 2);
@@ -840,8 +844,9 @@ export function bindUnderlay(input: {
       return;
     }
     const zoom = input.zoom();
-    liveX = originX + (event.clientX - startX) / (PX_PER_IN * zoom);
-    liveY = originY + (event.clientY - startY) / (PX_PER_IN * zoom);
+    const moved = screenDeltaToPlan(event.clientX - startX, event.clientY - startY);
+    liveX = originX + moved.dx / (PX_PER_IN * zoom);
+    liveY = originY + moved.dy / (PX_PER_IN * zoom);
     graphic.style.left = `${liveX * PX_PER_IN}px`;
     graphic.style.top = `${liveY * PX_PER_IN}px`;
     input.onNudgeUnderlay?.(liveX, liveY);
@@ -1356,8 +1361,8 @@ export function bindShapeEditing(input: {
   const screenScale = (): number => {
     // The plan's box on screen over its box in layout: both cameras at once.
     const world = input.viewport.querySelector<HTMLElement>("[data-viewport-world]");
-    const painted = world?.getBoundingClientRect().width ?? 0;
-    return world && world.offsetWidth > 0 && painted > 0 ? painted / world.offsetWidth : input.zoom();
+    const painted = world && world.offsetWidth > 0 ? paintedScale(world) : 0;
+    return painted > 0 ? painted : input.zoom();
   };
 
   const paintMarquee = (start: ScalePoint, current: ScalePoint | null): void => {
@@ -1367,6 +1372,7 @@ export function bindShapeEditing(input: {
         input.sheet,
         current ? { kind: "rect", x0: start.xIn, y0: start.yIn, x1: current.xIn, y1: current.yIn } : null,
         screenScale(),
+        liveViewportTurn(),
       );
     }
     // Rayon pre-highlights what the window or crossing would pick, live.
@@ -1374,7 +1380,7 @@ export function bindShapeEditing(input: {
       markPrehighlight(input.viewport, null);
       return;
     }
-    const would = pickByMarquee({ sheet: input.sheet, devices: liveDevices(), groups: liveGroups(), x0: start.xIn, y0: start.yIn, x1: current.xIn, y1: current.yIn });
+    const would = pickByMarquee({ sheet: input.sheet, devices: liveDevices(), groups: liveGroups(), x0: start.xIn, y0: start.yIn, x1: current.xIn, y1: current.yIn, turnDeg: liveViewportTurn() });
     markPrehighlight(input.viewport, would.items);
   };
 
@@ -1607,6 +1613,7 @@ export function bindShapeEditing(input: {
         y0: state.start.yIn,
         x1: point.xIn,
         y1: point.yIn,
+        turnDeg: liveViewportTurn(),
       });
       input.onSelectItems?.(picked.items);
       return;
@@ -1899,7 +1906,10 @@ export function bindShapeEditing(input: {
     }
     // Rayon, draw.io, Visio: with a pick, the arrows nudge it (Shift for a
     // bigger step), Shapes and Devices alike. With nothing picked they pan.
-    const delta = nudgeDelta(event.key, event);
+    const step = nudgeDelta(event.key, event);
+    // In a turned view an arrow moves along the plan axis nearest it on screen.
+    const along = step ? arrowToPlanAxis(step.dxIn, step.dyIn) : null;
+    const delta = along ? { dxIn: along.dx, dyIn: along.dy } : null;
     if (delta && !event.altKey && selected().some((item) => item.kind === "shape" || item.kind === "device")) {
       event.preventDefault();
       event.stopPropagation();

@@ -68,14 +68,14 @@ Nothing to migrate. A PLT with no `enlargedPlans` has one view, the main one, ex
 - The extra views lie over the main view on the paper. A press on a view's frame picks that view; a press elsewhere in the main box is the main view, as today.
 - Double-click (or double-tap) on an extra view enters Viewport mode in that view; on the main view it enters the main view, as today. The double-click handler asks `viewportAt(sheet, paperPoint)` (topmost extra first) which one, then calls the same `onFocus("viewport")` slice 2's page dispatch uses, with the view id set first. Esc, Done or a click outside the live view leaves, and the plan goes back to its printed framing (critique 4, finding 2: zoom inside a view is a look-around).
 - Wheel and pinch inside a live view zoom only that view's plan about the cursor; the Sheet camera is frozen (two cameras). The zoom limits are taken relative to the view's own `k`, so a 4x enlarged view can still zoom in and out by the same steps as the main view.
-- A view whose `rotationDeg` is not 0 opens Viewport mode turned straight on its frame: the work happens in plan orientation, and the view turns back when you leave. (Turning the live camera would need every tool's drag math to turn too; that is a later step.)
+- A view whose `rotationDeg` is not 0 opens Viewport mode turned, as it prints, and stays turned while you work in it (see "Working inside a turned view" below).
 
 ## Polish (2026-10-06)
 
 - **The main view keeps its full tags.** While you work inside an added view, the main view is a picture, and it now draws each Device exactly as the plan does: the symbol and its full tag bubble, laid out by the same tag code (`stillDeviceLayerHtml`: the live device layer with every desk hook taken off). It used to show a symbol and a small name.
 - **Hidden layers stay hidden.** A layer a view hides (its Layers list, AutoCAD's VP Freeze) is hidden while you work inside that view too, the floor plan included. The live plan draws from the Sheet as that view sees it (`sheetSeenBy`).
 - **The readout reads the view.** Inside an added view the bottom strip shows that view's scale (`1/4" = 1'-0"`) and 100% at its printed framing; it used to show the plan's scale and 200% or 400%. Zoom to 100% goes back to the printed framing.
-- **A turned view still opens straight.** Turning the live plan with the view would need every drag's math to turn too: Device drags, Shape moves and handles, pathway bends, camera cones, the marquee, dimensions and the draw tools each turn a screen move into plan inches on their own (about 30 places). Until those share one turned mapping, a view turned 90°, 180° or 270° opens in plan orientation, you work in it straight, and it turns back when you leave. The paper and the PDF always show it turned.
+- **A turned view stays turned** (built 2026-10-06, see the last section).
 
 ## Adding, moving, sizing, snapping
 
@@ -169,22 +169,31 @@ A callout on the main view (a box or cloud around the area, a leader, and a bubb
 - **One renderer.** The floor plan is painted into the key's frame by the same code as any view: `enlarged-plan-paint.ts` on the desk (the desk hands the key view in) and `viewportCm` plus the plan code in the PDF (`drawKeyView`), the floor plan alone, no Shapes, pathways or Devices. The frame, outlines, numbers, hatch and KEY PLAN are plan furniture prims over it, drawn by `generatedColumnSvg` and `drawGeneratedColumn`. The furniture now sits over the plan on the desk too (z 4), as it prints last.
 - **CLI.** `plot viewport list` adds `B01/key` with each Sheet's part; `set` on it says the key follows the Sheets by itself. To cut a floor across Sheets: `plot sheet plan <job> B01 --file plan.pdf --scale ... --at x,y` and the same file on B02 `--at` its own part (`--at` is the plan's top left corner, Viewport inches).
 
-## Working inside a turned view: not built, and why (2026-10-06)
+## Working inside a turned view (2026-10-06)
 
-**For Isaiah, in short:** a view turned 90°, 180° or 270° still opens straight when you double-click into it, and turns back when you leave. The paper and the PDF always show it turned. Making it stay turned while you work needs every drag on the desk to be rewritten to go through one shared turn, and today about a dozen of them each do their own sums. That is a bigger, riskier change than this round, so it stops here.
+**For Isaiah, in short:** double-click a turned view and it stays turned while you work in it, the way it prints. Drag a Device and it follows your cursor. Draw a wall with Shift and it snaps to 15° steps of the plan, so it stays square to the building. Drag a box to pick and it picks what you see inside the box. Move plan, resizing, a camera's aim and a library drop all follow the cursor too. Device tags stay upright, as on the PDF. Nothing prints differently.
 
-The test was: can the live plan turn with the view (a CSS `rotate` on the live `.viewport-hit` about its frame's middle) and have every pointer sum follow through **one** shared transform? It cannot today, because these places turn a screen move into plan inches on their own, assuming the plan's x runs along the screen's x:
+**One shared transform.** The Viewport camera (`viewport-camera.ts`) now carries the view's turn: `local = (xIn, yIn) + R(turn)(plan × zoom)`, the same mapping `planToPaper` prints with. `viewportCamOf(vp)` builds it for a turned view, so its center sits on the frame's middle, turned. The live `.viewport-hit` never turns (the frame is square on the paper); only `.viewport-world` does (`rotate()` in `viewportWorldTransform`). So the frame's client rect is still the right origin and `clientToViewportWorldInches` only has to undo the turn. Zoom about the cursor, Fit and zoom to a box (`viewportCamCentered`) keep the turn; a pan is already in screen space.
 
-| Where | What it does | What a turn breaks |
-|---|---|---|
-| `desk.ts` `viewportInchesFromClient` → `viewport-camera.ts` `clientToViewportWorldInches` | The shared mapping, from `frame.getBoundingClientRect()` | A turned element's client rect is the box around the turned frame, not the frame: every click lands off by the turn. This is the one place that could carry the turn, but the rows below do not use it. |
-| `device-drag.ts` (line 92) | Device drag: screen pixels moved ÷ zoom | At 90° a drag right moves the Device down; at 180° backwards. |
-| `desk.ts` (line 1624, Move plan) and the device-drag preview (line 2022) | Same, screen delta ÷ `camera.zoom` | Same. |
-| `desk-tools.ts` (lines 384, 818, 843) | Shape resize, text box resize and move: screen delta ÷ `PX_PER_IN * zoom` | Handles pull the wrong way. |
-| `library-place.ts` (line 84), `drop-hit.ts` (`clientToViewportInches`) | Library drops and the ghost: their own axis-aligned rect sums, no camera turn | Drops land in the wrong spot. |
-| `view-cone-drag.ts` (line 37) | Camera cone heading from the screen angle | The cone points off by the turn. |
-| `edit-pointer.ts`, `desk-tools.ts` marquee | A screen rectangle read as a plan rectangle | At 90° the box is swapped; at any other turn it is a turned box the pick code cannot read. |
-| `manage-drag.ts` (lines 73-74) | Measures zoom off two `pointFromEvent` samples 100 px apart in x | Reads the turn as a smaller zoom. |
-| Tag bubbles, Text boxes, dimension words | Laid out upright in the plan's frame | At 180° every word reads upside down unless each layer counter-turns its words. |
+Every place that turned a screen move into plan inches on its own now goes through the same camera:
 
-**What it would take**, as one later slice: give `viewport-camera.ts` a turn (`cam.rotationDeg`), make `clientToViewportWorldInches` undo it about the frame's middle using the frame's own size (`offsetWidth`, not the client rect), then change every row above to map **two points** through that one function instead of dividing a pixel delta by the zoom, and counter-turn the word layers. Those files belong to the device, edit and library tools, which other helpers are changing this week, so doing it in parallel would collide. Until then, `live-viewport.ts` keeps opening a turned view straight (`viewportCamOf` ignores the turn), which is safe: every tool works, and nothing prints differently.
+| Where | Now |
+|---|---|
+| `device-drag.ts` (Device drag, Shift hold) | `screenDeltaToPlan`; Shift holds a plan axis. A tag drag stores the paper move (tags stand upright). |
+| `move-plan.ts` (drag, Shift, arrows, screen scale) | `screenDeltaToPlan`, `arrowToPlanAxis`, `paintedScale`. |
+| `desk-tools.ts` (Device resize, Underlay nudge, guide pull, arrows) | `screenDeltaToPlan`, `paintedScale`, `arrowToPlanAxis`. |
+| `library-place.ts`, `stencil.ts` (drops and the ghost) | `viewportInchesFromClient`, both cameras and the turn. They ignored the plan camera before, so a drop in a zoomed view landed off too. The ghost is sized by both cameras and turned with the view. |
+| `view-cone-drag.ts` | `headingToward(..., turnDeg)`: the plan's heading, Shift snapping 15° of the plan. |
+| `desk-tools.ts` marquee, `edit-pointer.ts`, `edit-pick.ts`, `select-ui.ts` | `turnedMarquee` / `pickByMarquee({ turnDeg })` in `select.ts`: the screen box as a turned box on the plan, Window or Crossing read on screen, drawn as a polygon. |
+| `manage-drag.ts` (Marker drag, arrows) | measures with a length, not an x; `paintedScale`, `arrowToPlanAxis`. |
+| `dimension-ui.ts`, `text-edit.ts`, `underlay-detail.ts` | `paintedScale` (a turned box paints a wider client rect); the Underlay's sharp detail finds the part on screen through the turn. |
+| `key-place.ts` (place from the keyboard) | inverts the map from three probes, not two. |
+| `canvas-feedback.ts` (length pills) | upright on screen. |
+
+`liveViewportTurn()` is the live view's turn for the gestures that measure pixels; the desk sets it with its camera (`rememberViewportCam`, and on every paint). Outside a turned view it is 0, and every function hands its input back unchanged, so the main view and unturned views behave as before.
+
+**Words.** Device tags and their leaders counter-turn (`.viewport-world[data-turned]`, CSS `rotate`), so they stand upright like the PDF, which lays tags out on the paper. A tag may take a different side than on the PDF: the desk lays tags out in the plan and the PDF on the paper. Text boxes, room names and dimension words turn with the plan, as `print-enlarged.ts` turns them (one `cm`). At 180° they read upside down on the desk exactly as on the paper.
+
+**Not changed, on purpose.** A selection frame and its handles are square to the plan, so in a 30° view they sit turned with it, as in AutoCAD. The marquee picks plan things inside the box even where the frame's clip hides them, as it did before in any view. The card's Turn offers quarter turns; `plot viewport set --rotate 30` gives any turn.
+
+**Proof.** `test/turned-view.test.ts` (30° and 90°): the camera puts each plan point where the PDF does, a click maps back, Device and tag drags follow the cursor, zoom and Fit keep the point still, a cone's heading and Shift snap are the plan's, the marquee picks what looks inside and reads Window on a left-to-right drag, arrows step along plan axes. `scripts/turned-view-look.mjs` on the built site at 1440 x 900, 30° then 90°: the view opens turned; Issue before and after working in it prints the view's frame pixel for pixel the same; a Device drag lands 0 px off the cursor; a resize handle grows the Device; a Shift line lands on a 15° plan step; the marquee picks SW-1-01; Move plan moves the plan 40, 18 px for a 40, 18 px drag; a library drop's middle lands 0 px off the click; undo takes it back; after a reload the view still opens turned.

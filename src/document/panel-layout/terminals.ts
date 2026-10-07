@@ -9,14 +9,19 @@ import { portText, type Landing } from "./build.ts";
  * two inputs and the lock output are filled in by cable code and colour.
  */
 
-/** Mercury pins as printed (PLT-05244 p7, PLT-05248 p4): D0 pairs with TR-, D1 with TR+. Inputs by door: IN(2n-1) contact, IN(2n) REX. */
+/**
+ * Mercury pins as printed (PLT-05244 p7, PLT-05248 p4): D0 pairs with TR-, D1 with TR+. Inputs by door:
+ * IN(2n-1) contact, IN(2n) REX. Each input is two screws that both print its name (TB4: IN2, IN2, IN1,
+ * IN1) and have no polarity, so each wire prints its own screw (UI audit 11, Left 1): "IN1 (1st)" for
+ * the red or white, "IN1 (2nd)" for the black or green. One name for both read as two wires on one screw.
+ */
 function mercury(code: string, color: string, port: number): string | undefined {
   const dc = `IN${2 * port - 1}`, rex = `IN${2 * port}`;
   const map: Record<string, Record<string, string>> = {
     L1: { White: "D0/DAT/TR-", Green: "D1/CLK/TR+", Red: "VO", Black: "GND" },
     L5: { Red: "VO", Black: "GND", Green: "D0/DAT/TR-", White: "D1/CLK/TR+", Orange: "LED", Brown: "BZR" },
-    L3: { Red: dc, Black: dc, White: dc, Green: dc },
-    L2: { White: rex, Green: rex },
+    L3: { Red: `${dc} (1st)`, Black: `${dc} (2nd)`, White: `${dc} (1st)`, Green: `${dc} (2nd)` },
+    L2: { White: `${rex} (1st)`, Green: `${rex} (2nd)` },
   };
   return map[code]?.[color];
 }

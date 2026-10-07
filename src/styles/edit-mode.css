@@ -371,3 +371,15 @@
   font: 500 12px / 1 var(--font-mono, "Geist Mono", ui-monospace, monospace);
   letter-spacing: 0.5px;
 }
+
+/* While a strip is open the card may be wider than its tabs: the row of tabs
+   fills it, so +, the Sheet list and split sit at the card's right end, not
+   after the last tab with white space beyond (UI audit 11, Left 5). The rule
+   holds through the close too (is-ghost), so they ride the card's edge back. */
+.sheet-tab-card:has(> .mode-strip) > .sheet-tab-rail {
+  width: auto;
+}
+
+.sheet-tab-card:has(> .mode-strip) > .sheet-tab-rail > .sheet-tab-strip {
+  flex: 1 1 auto;
+}

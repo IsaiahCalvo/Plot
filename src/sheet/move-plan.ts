@@ -3,6 +3,7 @@ import { isLayerLocked } from "../document/layers.ts";
 import { planCanMove } from "../document/move-plan.ts";
 import { createSlot } from "../shell/store.ts";
 import { PX_PER_IN } from "./camera.ts";
+import { arrowToPlanAxis, paintedScale, screenDeltaToPlan } from "./viewport-camera.ts";
 import { editDesk } from "./edit-command.ts";
 import { editHost } from "./edit-spec.ts";
 import type { DeskFocus } from "./title-block.ts";
@@ -85,7 +86,7 @@ export function startMovePlan(): void {
   active = { sheetId: d.sheet.id };
   document.body.classList.add("is-moving-plan");
   setDeskFocus.peek()?.("viewport");
-  editHost.peek()?.say("Drag the plan, or use the arrow keys. Done when it lines up.");
+  // The strip says how (UI audit 11, Left 4): a toast under it said the same thing twice.
 }
 
 /** Leave Move plan. The desk calls this when Viewport mode ends too. */
@@ -152,7 +153,7 @@ function screenPerIn(): number {
   const w = world();
   const frame = w?.getBoundingClientRect();
   if (!frame || !w || w.offsetWidth <= 0) return PX_PER_IN;
-  return PX_PER_IN * (frame.width / w.offsetWidth);
+  return PX_PER_IN * (paintedScale(w) || frame.width / w.offsetWidth);
 }
 
 function commit(dxIn: number, dyIn: number): void {
@@ -184,9 +185,9 @@ function onDown(event: PointerEvent): void {
 function onMove(event: PointerEvent): void {
   if (!drag || event.pointerId !== drag.pointerId) return;
   event.preventDefault();
-  let dx = event.clientX - drag.x;
-  let dy = event.clientY - drag.y;
-  // Shift holds the move to one axis, whenever it is pressed.
+  // Along the plan's own axes: a turned view's plan follows the cursor.
+  let { dx, dy } = screenDeltaToPlan(event.clientX - drag.x, event.clientY - drag.y);
+  // Shift holds the move to one plan axis, whenever it is pressed.
   if (event.shiftKey) {
     if (Math.abs(dx) >= Math.abs(dy)) dy = 0;
     else dx = 0;
@@ -235,7 +236,8 @@ function onKey(event: KeyboardEvent): void {
   event.preventDefault();
   event.stopImmediatePropagation();
   const step = event.shiftKey ? BIG_STEP_IN : STEP_IN;
-  commit(arrow[0] * step, arrow[1] * step);
+  const along = arrowToPlanAxis(arrow[0] * step, arrow[1] * step);
+  commit(along.dx, along.dy);
 }
 
 function onClick(event: MouseEvent): void {
@@ -271,7 +273,7 @@ if (typeof window !== "undefined") {
  */
 export function movePlanBarHtml(): string {
   const locked = isPlanLocked();
-  const line = locked ? "Drag to move your work. The plan stays put." : "Drag to move the plan and your unlocked work.";
+  const line = locked ? "Drag or use the arrow keys to move your work. The plan stays put." : "Drag or use the arrow keys to move the plan and your unlocked work.";
   const lock = locked ? "Unlock plan" : "Lock plan";
   const tools = `<button type="button" class="mode-tool" data-plan-lock aria-pressed="${locked}" data-tip="${lock}">${icon(locked ? "lock" : "unlock", 14)}<span>${lock}</span></button>`;
   return modeStripHtml({ focus: "viewport", word: "Move plan", line, doneAttr: "data-move-plan-done", kind: "is-move-plan", tools });

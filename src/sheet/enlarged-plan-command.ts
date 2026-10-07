@@ -7,6 +7,7 @@ import { enlargedPlanApply } from "./enlarged-plan-bind.ts";
 import { pickEnlargedPlan } from "./enlarged-plan-ui.ts";
 import { paperInchesFromClient } from "./notes.ts";
 import { viewportCamFor } from "./desk.ts";
+import { viewportLocalToWorld } from "./viewport-camera.ts";
 import { findViewSpot } from "./notes-spot.ts";
 import { newViewSize } from "../document/enlarged-plan-actions.ts";
 
@@ -37,7 +38,7 @@ export function closetForSheet(closets: readonly Closet[], sheet: Sheet): Closet
 function planPoint(sheet: Sheet, paperPoint: { xIn: number; yIn: number }): { xIn: number; yIn: number } {
   const box = viewportBoxInches(sheet);
   const cam = viewportCamFor(sheet.id);
-  return { xIn: (paperPoint.xIn - box.x - cam.xIn) / cam.zoom, yIn: (paperPoint.yIn - box.y - cam.yIn) / cam.zoom };
+  return viewportLocalToWorld(cam, { xIn: paperPoint.xIn - box.x, yIn: paperPoint.yIn - box.y });
 }
 
 let active: HTMLElement | null = null;

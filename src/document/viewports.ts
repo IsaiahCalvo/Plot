@@ -160,12 +160,18 @@ export function viewportCrop(vp: PlotViewport): PaperRect {
 }
 
 /**
- * The Viewport camera (viewport-camera.ts) that shows this view, unturned,
- * inside its own frame: local = cam + plan * zoom.
+ * The Viewport camera (viewport-camera.ts) that shows this view inside its own
+ * frame, turned as it prints: local = (xIn, yIn) + R(turn) (plan * zoom), so
+ * the view's center lands on the frame's middle. Working inside a turned view
+ * keeps it turned (DESIGN.md, 2026-10-06).
  */
-export function viewportCamOf(vp: PlotViewport): { zoom: number; xIn: number; yIn: number } {
-  const crop = viewportCrop({ ...vp, rotationDeg: 0 });
-  return { zoom: vp.k, xIn: -crop.xIn * vp.k, yIn: -crop.yIn * vp.k };
+export function viewportCamOf(vp: PlotViewport): { zoom: number; xIn: number; yIn: number; rotationDeg?: number } {
+  const a = rad(vp.rotationDeg);
+  const kx = vp.center.xIn * vp.k;
+  const ky = vp.center.yIn * vp.k;
+  const xIn = vp.frame.widthIn / 2 - (kx * Math.cos(a) - ky * Math.sin(a));
+  const yIn = vp.frame.heightIn / 2 - (kx * Math.sin(a) + ky * Math.cos(a));
+  return vp.rotationDeg ? { zoom: vp.k, xIn, yIn, rotationDeg: vp.rotationDeg } : { zoom: vp.k, xIn, yIn };
 }
 
 /** The view under a paper point: the topmost added view first, then the main view, else none. */

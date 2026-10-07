@@ -63,16 +63,32 @@ export function patchingPrintCell(row: PatchingRowView, key: PatchingPrintKey): 
 
 const collator = new Intl.Collator("en", { numeric: true, sensitivity: "base" });
 
-/** "Print in this order": rows sorted by a column inside each closet, headings kept in place. */
+/** Empty cells sort after filled ones in either direction: a row with no port is not "port 0". */
+function compareCells(a: string, b: string, sign: number): number {
+  const emptyA = a.trim() === "", emptyB = b.trim() === "";
+  if (emptyA || emptyB) return Number(emptyA) - Number(emptyB);
+  return sign * collator.compare(a, b);
+}
+
+/**
+ * The order with no sort picked: each switch in turn, its ports 1, 2 … 20 (numbers read as numbers),
+ * rows with no switch or no port last, ties in tag order (UI audit 11, Left 2). Schneider lists each
+ * switch in port order; tag order put port 20 before port 1.
+ */
+function byPort(a: PatchingRowView, b: PatchingRowView): number {
+  return compareCells(a.switch, b.switch, 1) || compareCells(a.switchPort, b.switchPort, 1);
+}
+
+/** "Print in this order": rows sorted by a column inside each closet, headings kept in place; with no pick, switch then port. */
 export function sortPatchingLines(lines: readonly PatchingLine[], host: object): PatchingLine[] {
   const sort = patchingViewOf(host)?.sort;
   const key = KEYS.find((one) => one === sort?.col);
-  if (!sort || !key) return [...lines];
-  const sign = sort.dir === "desc" ? -1 : 1;
+  const sign = sort?.dir === "desc" ? -1 : 1;
+  const compare = key ? (a: PatchingRowView, b: PatchingRowView) => compareCells(a[key], b[key], sign) : byPort;
   const out: PatchingLine[] = [];
   let run: Extract<PatchingLine, { kind: "row" }>[] = [];
   const flush = () => {
-    out.push(...run.sort((a, b) => sign * collator.compare(a.row[key], b.row[key])));
+    out.push(...run.sort((a, b) => compare(a.row, b.row)));
     run = [];
   };
   for (const line of lines) {

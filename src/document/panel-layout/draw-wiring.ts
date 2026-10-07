@@ -11,6 +11,10 @@ import { terminationRows } from "./terminals.ts";
 
 const ROW = 0.2;
 
+/** A Mercury input's two screws both print its name and have no + or −; say so under the list (UI audit 11). */
+const SCREW_NOTE = "Each input has two screws and no + or –. Land one wire on each.";
+const twoScrews = (rows: readonly { panel: string }[]): boolean => rows.some((r) => / IN\d+ \(1st\)$/.test(r.panel));
+
 /**
  * A terminal's minus as one sign: Mercury's "D0/DAT/TR-" printed a hyphen
  * beside "Card Reader Power –" (Schneider fidelity audit). A hyphen that ends
@@ -24,7 +28,7 @@ export function minusSign(name: string): string {
 export function wiringHeight(landing: Landing): number {
   const rows = terminationRows(landing);
   const cables = new Set(rows.map((r) => r.cable)).size;
-  return rows.length === 0 ? 0 : 0.62 + rows.length * ROW + cables * 0.08;
+  return rows.length === 0 ? 0 : 0.62 + rows.length * ROW + cables * 0.08 + (twoScrews(rows) ? ROW : 0);
 }
 
 export function drawWiring(ink: Ink, landing: Landing, x: number, y: number, width: number): number {
@@ -60,5 +64,9 @@ export function drawWiring(ink: Ink, landing: Landing, x: number, y: number, wid
   }
   // The panel's side in one box, as the board's terminal strip.
   ink.rect(x - 0.05, top, leftW + 0.05, cy - top - 0.06, W.thin, { dash: [3, 2] });
+  if (twoScrews(rows)) {
+    ink.text(x, cy + 0.1, SCREW_NOTE, PT.small, { italic: true });
+    cy += ROW;
+  }
   return cy + 0.05;
 }
