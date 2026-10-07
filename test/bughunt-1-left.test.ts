@@ -45,7 +45,10 @@ describe("the reset sample jobs issue clean (finding 12)", () => {
       expect(prompt.links?.map((finding) => finding.text)).toEqual([]);
       expect(prompt.panels?.map((finding) => finding.text)).toEqual([]);
       // Spec-fact gaps too (Bughunt 2): every placed Device has its facts from a Typical, its door's, or its panel layout.
-      expect(prompt.sets).toEqual([]);
+      // Except L01's flag on A1's Schneider sentence about a fail-secure lock (UI audit 13, Left 2): it
+      // stays until Isaiah rules on A1's words, and it is the only one.
+      expect(prompt.sets?.filter((warning) => warning.kind !== "lockWords")).toEqual([]);
+      for (const warning of prompt.sets ?? []) if (warning.kind === "lockWords") expect(warning.clash.typical).toBe("A1");
       expect(prompt.tbd).toEqual([]);
       expect(prompt.network).toEqual([]);
     });

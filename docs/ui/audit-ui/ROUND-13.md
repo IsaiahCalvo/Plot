@@ -40,9 +40,11 @@
 1. **The agent rebuild proof matches 10 of 23 pages**, down from 23 when it was built (2026-10-06). The rebuild names the IDF switch SW-1, not SW-1-02. Fix the reading rules in `scripts/agent-rebuild/`.
 2. **L01's fail-secure sentence for A1** waits on Isaiah: keep Schneider's words (flagged at Issue) or drop the sentence.
 3. **Round 12's turned-view failure did not come back.** If it shows again, the look now says so and stops, naming the build.
-4. **N01's Ceiling Type is blank** for ceiling cameras in the sample.
-5. **C01, O02, G05** use little of their pages. Notes, as Schneider does the same.
+4. **A note pointing at a deleted page prints "See the Legend" with no warning** (from bug hunt 12). A named page the set once had should be listed at Issue like any other missing reference.
+5. **D01's Location prints the Sheet number when Plot finds no room for a Device** (from bug hunt 12). It should stay blank, or say the Sheet in words.
+6. **N01's Ceiling Type is blank** for ceiling cameras in the sample.
+7. **C01, O02, G05** use little of their pages. Notes, as Schneider does the same.
 
 ## Tests and checks
 
-`test/ui-audit-13.test.ts`: L01's flag, the typed fire warning with Lock Type and the ACM8 NC, Compare by content, the turned outline and frame, O01's live note, N01's multisensor and bullet cells, the rounding (and saved in the PLT). `test/agent-cli-catalog.test.ts` names `setCableRounding`. Look: `scripts/audit-ui-13-look.mjs` at 1440 x 900 and 390 x 844. Gates: tsc, full vitest, `npm run test:walk`, `npm run site:build`.
+`test/ui-audit-13.test.ts`: L01's flag, the typed fire warning with Lock Type and the ACM8 NC, Compare by content, the turned outline and frame, O01's live note, N01's multisensor and bullet cells, the rounding (and saved in the PLT). `test/agent-cli-catalog.test.ts` names `setCableRounding`. `test/bughunt-1-left.test.ts` lets the samples carry L01's one flag on A1 (and nothing else) while Isaiah decides. Look: `scripts/audit-ui-13-look.mjs` at 1440 x 900 and 390 x 844. Gates: tsc, full vitest, `npm run test:walk`, `npm run site:build`.
