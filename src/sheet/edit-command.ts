@@ -113,6 +113,7 @@ export function send(action: PlotAction, word: string, once: boolean, step?: { l
   if (s) {
     s.points = [];
     s.shapes = [];
+    s.clicks = [];
     s.cursor = null;
     s.typed = [];
   }

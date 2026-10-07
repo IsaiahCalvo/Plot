@@ -72,6 +72,8 @@ export function commitTyped(): boolean {
 function lengthArg(key: "distance" | "radius" | "length", scale: number | null): number | null {
   const raw = rawArg(key);
   if (raw === "") return key === "distance" ? null : numberArg(key);
+  // A typed 0 is AutoCAD's sharp corner for Fillet and Chamfer; it read as nothing and drew the 0.25 default.
+  if (key !== "length" && /^0*\.?0*\s*("|in|'|ft)?$/i.test(raw) && /0/.test(raw)) return 0;
   return parseTypedLength(raw, scale);
 }
 
@@ -108,12 +110,15 @@ function clickTool(d: EditDesk, tool: EditTool, point: Point): void {
     say("Click a Line");
   } else if (s.shapes.length === 0) {
     s.shapes = [shape.id];
+    s.clicks = [point];
     repaint();
   } else if (s.shapes[0] !== shape.id) {
     const size = lengthArg(tool === "fillet" ? "radius" : "distance", scale) ?? 0.25;
+    // Each Line keeps the part he clicked, as in AutoCAD.
+    const at = { firstAt: s.clicks?.[0] ?? point, secondAt: point };
     const action = tool === "fillet"
-      ? { type: "filletLines" as const, sheetId: d.sheet.id, firstId: s.shapes[0]!, secondId: shape.id, radiusIn: size }
-      : { type: "chamferLines" as const, sheetId: d.sheet.id, firstId: s.shapes[0]!, secondId: shape.id, distanceIn: size };
+      ? { type: "filletLines" as const, sheetId: d.sheet.id, firstId: s.shapes[0]!, secondId: shape.id, radiusIn: size, ...at }
+      : { type: "chamferLines" as const, sheetId: d.sheet.id, firstId: s.shapes[0]!, secondId: shape.id, distanceIn: size, ...at };
     send(action, tool === "fillet" ? "Fillet" : "Chamfer", true);
   }
 }

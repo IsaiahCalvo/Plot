@@ -668,8 +668,9 @@ export type PlotAction =
   | { readonly type: "mirrorShape"; readonly sheetId: string; readonly shapeId: string; readonly a: DrawPoint; readonly b: DrawPoint }
   | { readonly type: "resizeShape"; readonly sheetId: string; readonly shapeId: string; readonly box: Box }
   | { readonly type: "rotateShape"; readonly sheetId: string; readonly shapeId: string; readonly deg: number; readonly center?: DrawPoint }
-  | { readonly type: "filletLines"; readonly sheetId: string; readonly firstId: string; readonly secondId: string; readonly radiusIn: number }
-  | { readonly type: "chamferLines"; readonly sheetId: string; readonly firstId: string; readonly secondId: string; readonly distanceIn: number }
+  /** `firstAt` and `secondAt`: where he clicked each Line, so each keeps that part (AutoCAD). Radius or distance 0 is a sharp corner. */
+  | { readonly type: "filletLines"; readonly sheetId: string; readonly firstId: string; readonly secondId: string; readonly radiusIn: number; readonly firstAt?: DrawPoint; readonly secondAt?: DrawPoint }
+  | { readonly type: "chamferLines"; readonly sheetId: string; readonly firstId: string; readonly secondId: string; readonly distanceIn: number; readonly firstAt?: DrawPoint; readonly secondAt?: DrawPoint }
   | { readonly type: "setShapeEnd"; readonly sheetId: string; readonly shapeId: string; readonly end: ShapeEnd; readonly point: DrawPoint }
   | { readonly type: "editShapeVertex"; readonly sheetId: string; readonly shapeId: string; readonly op: VertexOp }
   | { readonly type: "setShapeStroke"; readonly sheetId: string; readonly shapeId: string; readonly stroke?: Partial<StrokeStyle>; readonly heads?: Partial<Arrowheads>; readonly border?: "cloud" | "line" }

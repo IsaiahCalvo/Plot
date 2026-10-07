@@ -7,6 +7,7 @@ import { SCHEDULE_SURFACES, SHEET_SURFACES } from "./control-sweep-sheets.mjs";
 import { MORE_SURFACES, RERUN } from "./control-sweep-more.mjs";
 import { RERUN3, ROUND3_SURFACES } from "./control-sweep-round3.mjs";
 import { RERUN4, ROUND4_SURFACES } from "./control-sweep-round4.mjs";
+import { ROUND5_SURFACES } from "./control-sweep-round5.mjs";
 
 const LEFT_PANELS = ["sheets", "layers", "stencil", "schedules", "typicals", "closets", "links", "notes", "markups", "history"];
 
@@ -41,4 +42,6 @@ export const SURFACES = [
   ...MORE_SURFACES,
 ].map((surface) => (RERUN3.includes(surface.name) ? rounds(surface, ["3"]) : surface)).concat(ROUND3_SURFACES)
   // Sweep 4 runs its own surfaces, and earlier ones named in RERUN4 (their insides grew since).
-  .map((surface) => (RERUN4.includes(surface.name) ? rounds(surface, ["4"]) : surface)).concat(ROUND4_SURFACES);
+  .map((surface) => (RERUN4.includes(surface.name) ? rounds(surface, ["4"]) : surface)).concat(ROUND4_SURFACES)
+  // Sweep 5: the modify tools end to end and an added view's menu.
+  .concat(ROUND5_SURFACES);
