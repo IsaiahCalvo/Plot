@@ -77,6 +77,15 @@ export async function openerFor(page, selector) {
           action: "contextmenu",
         });
       }
+      // The right rail's More and its windows (rail-more.ts): their row or button is the door.
+      const more = node.closest("[data-rail-more-pop]");
+      if (more?.hasAttribute("hidden")) {
+        out.push({ node: pick(`[data-rail-more="${more.getAttribute("data-rail-more-pop")}"]`), action: "click" });
+      }
+      const railWindow = node.closest("[data-rail-window-pop]");
+      if (railWindow?.hasAttribute("hidden")) {
+        out.push({ node: pick(`[data-rail-window="${railWindow.getAttribute("data-rail-window-pop")}"]`), action: "click" });
+      }
       // Rayon's frame: one left panel, switched by the icon rail's buttons.
       const leftPane = node.closest("[data-left-pane]");
       if (leftPane?.hasAttribute("hidden")) {
