@@ -163,6 +163,13 @@ describe("bughunt 15: clinic", { timeout: 180000 }, () => {
     expect(row["Typical Wiring Detail"]).toMatch(/^A9/);
   });
 
+  it("says when one panel takes doors of two systems", async () => {
+    await ok("device", "add", CLINIC, "--block", "CR", "--sheet", "B01", "--at", "24,14", "--door", "130", "--typical", "A6");
+    const shown = await ok("panel", "show", CLINIC, "ACP-1-01");
+    expect(shown.findings.join(" ")).toContain("Two systems: ACP-1-01 is a Verkada panel, and 12 of its doors (101, 102 and 10 more) use Mercury Typicals.");
+    await ok("undo", CLINIC);
+  });
+
   it("reads 'For a fail-safe lock, land ...' as a step, not as what A7's lock is", () => {
     expect(fireWordsAgainst("For a fail-safe lock, land L4 Red on NC.", "Fail Secure")).toEqual([]);
     expect(fireWordsAgainst("Fail-safe lock unlocks on a fire alarm.", "Fail Secure")).toHaveLength(1);
