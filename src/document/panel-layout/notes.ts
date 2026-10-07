@@ -16,7 +16,7 @@ export function panelNotes(build: PanelBuild): string[] {
     else if (ac12) notes.push("The AC12 has no FAI. Where a door ties into the fire alarm, put the fire alarm relay's NC contact (by others) in series with the lock.");
     // Bughunt 13: a sensor past the 12 V AUX's rating moves to AUX2 or its own reader port (rex-power.ts).
     const list = (names: string[]): string => (names.length > 1 ? `${names.slice(0, -1).join(", ")} and ${names.at(-1)}` : names[0]!);
-    const sensors = (names: string[]): string => (names.length > 1 ? `The motion sensors at ${list(names)} take` : `The motion sensor at ${names[0]} takes`);
+    const sensors = (names: string[]): string => (names.length > 1 ? `The motion sensors at doors ${list(names)} take` : `The motion sensor at door ${names[0]} takes`);
     for (const model of new Set(build.boards.map((b) => b.product.model))) {
       const mine = build.landings.filter((l) => l.board?.product.model === model);
       const reader = mine.filter((l) => l.rexPower === "reader").map((l) => l.door.name);
