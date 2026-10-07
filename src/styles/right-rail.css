@@ -140,7 +140,14 @@
 .rw-window.is-wide .rw-body {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
-  align-items: start;
+  /* Side by side, two sections share a height, so their bottom rules line up. */
+  align-items: stretch;
+}
+
+/* The Project window wraps its sections in one box; its sections are the
+   grid's columns, not that box (UI audit 22: one 600 px column). */
+.rw-body > [data-project-window] {
+  display: contents;
 }
 
 /* --- a button that opens a window --------------------------------------- */
