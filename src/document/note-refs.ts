@@ -54,8 +54,8 @@ function sheetFor(host: NoteRefHost, what: string): Sheet | undefined {
   const lower = key.toLowerCase();
   // A page he detached is still that page to whoever reads the note (control sweep 2): Plot's own page first, then the detached one.
   if (lower === "riser") return bySetOrder(host, (sheet) => sheet.kind === "riser" || sheet.generated?.recipe === "riser") ?? bySetOrder(host, (sheet) => sheet.detachedFrom?.recipe === "riser");
-  if (lower === "legend" || lower === "cover") return frontSheetOf(host.sections, lower);
-  if (lower === "list" || lower === "drawing list") return frontSheetOf(host.sections, "drawingList") ?? frontSheetOf(host.sections, "legend");
+  if (lower === "legend" || lower === "cover") return frontSheetOf(host.sections, lower) ?? bySetOrder(host, (sheet) => sheet.detachedFrom?.recipe === lower);
+  if (lower === "list" || lower === "drawing list") return frontSheetOf(host.sections, "drawingList") ?? bySetOrder(host, (sheet) => sheet.detachedFrom?.recipe === "drawingList") ?? frontSheetOf(host.sections, "legend");
   const typical = /^typical:(.+)$/i.exec(key);
   if (typical && host.typicals && host.devices) {
     const code = typical[1]!.trim().toUpperCase();
