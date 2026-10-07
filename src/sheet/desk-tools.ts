@@ -7,6 +7,7 @@ import {
 import { markSlotDirty } from "../shell/paint-slots.ts";
 import { snapStraight } from "../document/geom.ts";
 import { isTextEntryTarget } from "../document/history.ts";
+import { ownsKeys } from "../shell/own-keys.ts";
 import { isLayerHidden, isLayerLocked } from "../document/layers.ts";
 import { cycleStackPick, devicesAt } from "./stack-pick.ts";
 import { pickFrame } from "./frame-pick.ts";
@@ -24,7 +25,7 @@ import { gripIndex, type HandleId } from "./handles.ts";
 import { pressCount } from "./press-count.ts";
 import { focusedOpening } from "./wall-focus.ts";
 import { boxPad, grabOffset, gripCursor, unpadBox } from "./grip-drag.ts";
-import { pickVertex, pickedVertex, toggleBoxMode } from "./grip-state.ts";
+import { holdBoxMode, pickVertex, pickedVertex, toggleBoxMode } from "./grip-state.ts";
 import { vertexAnchor, vertexSpec, type VertexOp } from "../document/vertex-edit.ts";
 import type { CalibrateDrawingScaleInput, PickItem, PlotDocument, ScalePoint, Sheet } from "../document/model.ts";
 import type { ArcConstruction, CircleConstruction, StrokeStyle } from "../document/shapes.ts";
@@ -1169,7 +1170,7 @@ type EditDrag =
  */
 export type PickTransform =
   | { readonly verb: "scale"; readonly ratio: number; readonly origin: ScalePoint }
-  | { readonly verb: "rotate"; readonly deg: number; readonly center: ScalePoint };
+  | { readonly verb: "rotate"; readonly deg: number; readonly center: ScalePoint; readonly turnDevices?: boolean };
 
 export function bindShapeEditing(input: {
   viewport: HTMLElement;
@@ -1504,7 +1505,7 @@ export function bindShapeEditing(input: {
         paintGuides([], pillSvg(at, `${Math.round(drag.last * 100)}%`, 0, screenScale()));
       } else {
         drag.last = turnOf(drag, point, event.shiftKey);
-        input.onTransformPick?.({ verb: "rotate", deg: drag.last, center: drag.center }, "skip");
+        input.onTransformPick?.({ verb: "rotate", deg: drag.last, center: drag.center, turnDevices: true }, "skip");
         paintGuides([], pillSvg(at, `${Math.round(drag.last)}°`, 0, screenScale()));
       }
       return;
@@ -1694,7 +1695,7 @@ export function bindShapeEditing(input: {
         // The turn leaves the pin on its spot on the paper; the box round the pick changes.
         if (state.kind === "groupRotate") holdPinAt(state.key, state.center);
         input.onTransformPick?.(
-          state.kind === "groupScale" ? { verb: "scale", ratio: state.last, origin: state.anchor } : { verb: "rotate", deg: state.last, center: state.center },
+          state.kind === "groupScale" ? { verb: "scale", ratio: state.last, origin: state.anchor } : { verb: "rotate", deg: state.last, center: state.center, turnDevices: true },
           "normal",
         );
       } else if (state.moved) {
@@ -1970,6 +1971,7 @@ export function bindShapeEditing(input: {
       // Visio: the turn goes about the pin, which is the middle until he moves it.
       // It is measured from where the press landed, so the grab never jumps.
       const center = pinPoint(box, pin);
+      if (vertexSpec(shape.geom) || shape.geom.kind === "rectangle") holdBoxMode(id);
       return { kind: "rotate", id, center, from: rotationDeg(center, press), press, moved: false, applied: 0, key };
     }
     if ((which === "p1" || which === "p2") && "a" in shape.geom && "b" in shape.geom) {
@@ -1986,7 +1988,7 @@ export function bindShapeEditing(input: {
   };
 
   const onKeyDown = (event: KeyboardEvent): void => {
-    if (isTextEntryTarget(event.target)) {
+    if (isTextEntryTarget(event.target) || ownsKeys(event.target)) {
       return;
     }
     if (event.key === "Escape" && drag) {

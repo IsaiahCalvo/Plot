@@ -338,6 +338,8 @@ export async function paintUnderlay(host: HTMLElement, underlay: Underlay | null
       heightPx: Math.max(1, Math.round(height)),
       tone: underlayDisplayOf(underlay).tone,
     });
+    // Drawn: what reads the plan's ink (notes-settle.ts) may measure it now.
+    canvas.dataset.painted = "1";
   } catch (error) {
     canvas.replaceWith(Object.assign(document.createElement("p"), {
       className: "underlay-error",

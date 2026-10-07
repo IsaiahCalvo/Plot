@@ -159,6 +159,15 @@ export class PdfPageBuilder {
     return this;
   }
 
+  /** Stroke alpha for what follows, until the matching `restore` (`/SA500 gs` for 0.5; UI audit 20). */
+  strokeAlpha(alpha: number): this {
+    const value = Math.round(Math.min(1, Math.max(0, alpha)) * 1000) / 1000;
+    const name = `SA${Math.round(value * 1000)}`;
+    this.alphas.set(name, value);
+    this.chunks.push(`/${name} gs`);
+    return this;
+  }
+
   fillRgb(color: string): this {
     const { r, g, b } = rgb(color);
     this.chunks.push(`${n(r)} ${n(g)} ${n(b)} rg`);
@@ -709,7 +718,8 @@ export async function writeArchDPdf(pages: readonly PdfPageContent[]): Promise<U
     }
     if (content.alphas && content.alphas.size > 0) {
       const states = context.obj({});
-      for (const [name, alpha] of content.alphas) states.set(PDFName.of(name), context.obj({ Type: "ExtGState", ca: Number(n(alpha)) }));
+      // GA names set the fill alpha (ca), SA names the stroke alpha (CA).
+      for (const [name, alpha] of content.alphas) states.set(PDFName.of(name), context.obj(name.startsWith("SA") ? { Type: "ExtGState", CA: Number(n(alpha)) } : { Type: "ExtGState", ca: Number(n(alpha)) }));
       resources.set(PDFName.of("ExtGState"), states);
     }
     page.node.set(PDFName.of("Resources"), resources);

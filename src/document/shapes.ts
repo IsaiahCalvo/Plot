@@ -43,6 +43,8 @@ export type StrokeStyle = {
   readonly weightIn: number;
   readonly dash: readonly number[];
   readonly color: string;
+  /** 0 to 1; absent is fully opaque (UI audit 20). */
+  readonly opacity?: number;
 };
 
 /** How a head that is on is drawn. Missing means solid, as version 2 drew them. */
@@ -277,7 +279,11 @@ export function defaultStroke(partial?: Partial<StrokeStyle>): StrokeStyle {
     return item;
   });
   const color = typeof partial?.color === "string" && partial.color.trim() ? partial.color.trim() : "#16324f";
-  return { weightIn, dash, color };
+  const opacity = partial?.opacity;
+  if (opacity !== undefined && (typeof opacity !== "number" || !Number.isFinite(opacity) || opacity < 0 || opacity > 1)) {
+    throw new Error("Opacity runs from 0 to 100 percent.");
+  }
+  return { weightIn, dash, color, ...(opacity !== undefined && opacity < 1 ? { opacity: Math.round(opacity * 100) / 100 } : {}) };
 }
 
 export function defaultHeads(partial?: Partial<Arrowheads>): Arrowheads {
@@ -1234,6 +1240,7 @@ function parseStroke(value: unknown): StrokeStyle {
     weightIn: typeof value.weightIn === "number" ? value.weightIn : DEFAULT_WEIGHT_IN,
     dash: parseDash(value.dash),
     color: typeof value.color === "string" ? value.color : "#16324f",
+    ...(typeof value.opacity === "number" && Number.isFinite(value.opacity) && value.opacity >= 0 && value.opacity < 1 ? { opacity: value.opacity } : {}),
   });
 }
 

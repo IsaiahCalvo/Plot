@@ -1,0 +1,90 @@
+/* Color swatches (src/shell/swatch-picker.ts), after HeroUI's ColorSwatchPicker:
+   rounded-square swatches in a grid (its square variant, Isaiah 2026-10-07), the picked one ringed with a gap and checked, a
+   small grow on hover and press. Only the swatch's own color is raw. */
+
+.sw-group {
+  --sw-size: 24px;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, var(--sw-size));
+  justify-content: space-between;
+  gap: var(--sp-2);
+  padding: var(--sp-05);
+}
+
+.sw {
+  position: relative;
+  display: inline-grid;
+  place-items: center;
+  width: var(--sw-size);
+  height: var(--sw-size);
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: var(--r-small);
+  background: var(--swatch);
+  /* A hairline inside the edge, so white and near-white show on the panel. */
+  box-shadow: inset 0 0 0 1px var(--hairline-strong);
+  color: var(--ink-inverse);
+  cursor: pointer;
+  transition: transform var(--dur-fast) var(--ease), box-shadow var(--dur-fast) var(--ease);
+}
+
+.sw.is-light {
+  color: var(--ink);
+}
+
+.sw:hover {
+  transform: scale(1.1);
+}
+
+.sw:active {
+  transform: scale(0.94);
+}
+
+.sw-check {
+  width: 62%;
+  height: 62%;
+  opacity: 0;
+  transform: scale(0.6);
+  transition: opacity var(--dur-fast) var(--ease), transform var(--dur-fast) var(--ease);
+}
+
+/* Picked: a ring in the swatch's own color with a gap of panel, and the check. */
+.sw[aria-checked="true"] {
+  box-shadow: inset 0 0 0 1px var(--hairline-strong), 0 0 0 2px var(--panel), 0 0 0 4px var(--swatch);
+}
+
+.sw.is-light[aria-checked="true"] {
+  box-shadow: inset 0 0 0 1px var(--hairline-strong), 0 0 0 2px var(--panel), 0 0 0 4px var(--ink-muted);
+}
+
+.sw[aria-checked="true"] .sw-check {
+  opacity: 1;
+  transform: none;
+}
+
+.sw:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+}
+
+.sw[aria-checked="true"]:focus-visible {
+  outline-offset: 5px;
+}
+
+/* The popover's rows: six to a row across its width. */
+.fs-color-pop .sw-group {
+  grid-template-columns: repeat(6, var(--sw-size));
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sw,
+  .sw-check {
+    transition: none;
+  }
+
+  .sw:hover,
+  .sw:active {
+    transform: none;
+  }
+}

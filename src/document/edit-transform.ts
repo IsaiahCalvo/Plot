@@ -1,4 +1,4 @@
-import { dropDeviceOn, type Device, type Stencil } from "./device.ts";
+import { dropDeviceOn, normalRotation, type Device, type Stencil } from "./device.ts";
 import type { Point } from "./geom.ts";
 import { geomBox, mirrorShapeAbout, rotateShapeAbout, scaleShapeAbout, translateShape, type Shape } from "./shapes.ts";
 import { viewportBoxInches, type Sheet } from "./sheet.ts";
@@ -13,7 +13,12 @@ import { carryPathwaysOn, copyPathwaysOn } from "./pathway-actions.ts";
  * next tag in its Series, as a drop from the Stencil would be.
  */
 
-export type Placement = { readonly shape: (shape: Shape) => Shape; readonly point: (point: Point) => Point };
+export type Placement = {
+  readonly shape: (shape: Shape) => Shape;
+  readonly point: (point: Point) => Point;
+  /** Degrees each placed Device's symbol turns as well (the rotate handle). */
+  readonly turn?: number;
+};
 
 export type EditResult = { readonly sheet: Sheet; readonly devices: Device[]; readonly picked: { shapes: string[]; devices: string[]; pathways?: string[] } };
 
@@ -22,13 +27,13 @@ export function translation(dxIn: number, dyIn: number): Placement {
 }
 
 /** Model degrees: positive turns clockwise on the page, as `rotateShapeAbout` does. */
-export function rotation(deg: number, center: Point): Placement {
+export function rotation(deg: number, center: Point, turnDevices = false): Placement {
   const rad = (deg * Math.PI) / 180;
   const turn = (p: Point): Point => ({
     xIn: center.xIn + (p.xIn - center.xIn) * Math.cos(rad) - (p.yIn - center.yIn) * Math.sin(rad),
     yIn: center.yIn + (p.xIn - center.xIn) * Math.sin(rad) + (p.yIn - center.yIn) * Math.cos(rad),
   });
-  return { shape: (shape) => rotateShapeAbout(shape, deg, center), point: turn };
+  return { shape: (shape) => rotateShapeAbout(shape, deg, center), point: turn, ...(turnDevices ? { turn: deg } : {}) };
 }
 
 export function scaling(ratio: number, origin: Point): Placement {
@@ -81,10 +86,14 @@ function clampToViewport(sheet: Sheet, point: Point): Point {
   return { xIn: Math.min(box.w, Math.max(0, point.xIn)), yIn: Math.min(box.h, Math.max(0, point.yIn)) };
 }
 
-function placeDevice(sheet: Sheet, device: Device, point: (p: Point) => Point): Device {
+function placeDevice(sheet: Sheet, device: Device, point: (p: Point) => Point, turn = 0): Device {
   if (device.placement.kind !== "placed") return device;
   const next = clampToViewport(sheet, point({ xIn: device.placement.xIn, yIn: device.placement.yIn }));
-  return { ...device, placement: { ...device.placement, ...next } };
+  const placed = { ...device, placement: { ...device.placement, ...next } };
+  if (!turn) return placed;
+  const deg = normalRotation((device.rotationDeg ?? 0) + turn) ?? 0;
+  const { rotationDeg: _old, ...rest } = placed;
+  return deg ? { ...rest, rotationDeg: deg } : rest;
 }
 
 /** Changes the picked things in place. */
@@ -95,7 +104,7 @@ export function transformPicks(input: { sheet: Sheet; devices: readonly Device[]
   const shaped = { ...input.sheet, shapes: input.sheet.shapes.map((shape) => (shapeIds.has(shape.id) ? input.placement.shape(shape) : shape)) };
   return {
     sheet: carryPathwaysOn(shaped, pathwayIds, input.placement.point),
-    devices: input.devices.map((device) => (deviceIds.has(device.id) ? placeDevice(input.sheet, device, input.placement.point) : device)),
+    devices: input.devices.map((device) => (deviceIds.has(device.id) ? placeDevice(input.sheet, device, input.placement.point, input.placement.turn) : device)),
     picked: { shapes: [...shapeIds], devices: [...deviceIds], pathways: pathwayIds },
   };
 }

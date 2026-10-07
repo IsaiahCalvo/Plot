@@ -153,3 +153,69 @@ export function chooseNotesSpot(grid: Occupancy, sizes = NOTES_SPOT_SIZES): Box 
   const least = Math.min(...all.map((item) => item.ink));
   return all.filter((item) => item.ink <= least + 0.02).reduce((best, item) => (item.reach < best.reach ? item : best)).box;
 }
+
+export type NotesCorner = "tr" | "br" | "tl" | "bl";
+
+/** Corners in the order a tie goes: Schneider's top right first, then down the title block's side. */
+export const NOTES_CORNERS: readonly NotesCorner[] = ["tr", "br", "tl", "bl"];
+
+const isClear = (grid: Occupancy, c: number, r: number): boolean => grid.busy[r * grid.cols + c]! <= CLEAR;
+
+/**
+ * Blank paper reachable from one corner: the largest clear rectangle that has
+ * that corner of the drawing area as its own corner, in square inches.
+ */
+export function blankAtCorner(grid: Occupancy, corner: NotesCorner): number {
+  const right = corner === "tr" || corner === "br";
+  const bottom = corner === "br" || corner === "bl";
+  let reach = grid.cols;
+  let best = 0;
+  for (let i = 0; i < grid.rows && reach > 0; i += 1) {
+    const r = bottom ? grid.rows - 1 - i : i;
+    let run = 0;
+    while (run < reach && isClear(grid, right ? grid.cols - 1 - run : run, r)) run += 1;
+    reach = run;
+    best = Math.max(best, (i + 1) * reach);
+  }
+  return best * grid.cellIn * grid.cellIn;
+}
+
+/** A box of one size tucked into one corner of the grid's area. */
+export function boxAtCorner(grid: Occupancy, corner: NotesCorner, size: { widthIn: number; heightIn: number }): Box {
+  const a = grid.area;
+  const xIn = corner === "tr" || corner === "br" ? a.xIn + a.widthIn - size.widthIn : a.xIn;
+  const yIn = corner === "br" || corner === "bl" ? a.yIn + a.heightIn - size.heightIn : a.yIn;
+  return { xIn, yIn, ...size };
+}
+
+/** How drawn-on a box is, with a cell of air round it, 0 to 1. */
+function inkIn(grid: Occupancy, box: Box): number {
+  const c0 = Math.max(0, Math.floor((box.xIn - grid.area.xIn) / grid.cellIn) - AIR_CELLS);
+  const r0 = Math.max(0, Math.floor((box.yIn - grid.area.yIn) / grid.cellIn) - AIR_CELLS);
+  const c1 = Math.min(grid.cols, Math.ceil((box.xIn + box.widthIn - grid.area.xIn) / grid.cellIn) + AIR_CELLS);
+  const r1 = Math.min(grid.rows, Math.ceil((box.yIn + box.heightIn - grid.area.yIn) / grid.cellIn) + AIR_CELLS);
+  let sum = 0;
+  for (let r = r0; r < r1; r += 1) for (let c = c0; c < c1; c += 1) sum += grid.busy[r * grid.cols + c]!;
+  return sum / Math.max(1, (c1 - c0) * (r1 - r0));
+}
+
+/**
+ * Where untouched notes go (Isaiah, 2026-10-07: "if there's more blank space
+ * in any other corner, it should go there"): of the corners where the box
+ * sits on clear paper, the one with the most blank paper; a near tie keeps
+ * the earlier corner (top right first). With no clear corner, the clear spot
+ * nearest the title block (a band beside the plan); with none, the least
+ * drawn-on spot.
+ */
+export function chooseNotesCorner(grid: Occupancy, size: { widthIn: number; heightIn: number }): { box: Box; corner: NotesCorner | null } {
+  const fit = { widthIn: Math.min(size.widthIn, grid.area.widthIn), heightIn: Math.min(size.heightIn, grid.area.heightIn) };
+  let best: { corner: NotesCorner; blank: number } | null = null;
+  for (const corner of NOTES_CORNERS) {
+    if (inkIn(grid, boxAtCorner(grid, corner, fit)) > CLEAR) continue;
+    const blank = blankAtCorner(grid, corner);
+    // To win, a later corner must have more blank paper by a strip the box's width and a cell deep.
+    if (!best || blank > best.blank + grid.cellIn * fit.widthIn) best = { corner, blank };
+  }
+  if (best) return { box: boxAtCorner(grid, best.corner, fit), corner: best.corner };
+  return { box: chooseClearSpot(grid, fit), corner: null };
+}

@@ -6,6 +6,7 @@ import { fillRowsFor } from "./fill-style-panel.ts";
 import { installFillStyleListeners } from "./fill-style-bind.ts";
 import { setToolSettings, toolSettings } from "../sheet/tool-settings-client.ts";
 import { dashPattern, ppKit } from "./selection-panel.ts";
+import { installSwatchKeys, swatchGroupHtml } from "./swatch-picker.ts";
 
 /**
  * "Next shape" in the right panel while a drawing tool is armed: the color,
@@ -30,14 +31,14 @@ function dashKeyOf(dash: readonly number[]): string {
 /** Survey's quick style row: a few colors to tap, and one to pick. */
 function colorRowHtml(tool: PaintTool, color: string): string {
   const { esc, row } = ppKit;
-  const quick = QUICK_COLORS.map(
-    (c) =>
-      `<button type="button" class="paint-swatch" data-next-paint="color" data-value="${c.value}" data-tool="${tool}" aria-pressed="${c.value === color}" aria-label="${c.label}" title="${c.label}" style="--swatch:${c.value}"></button>`,
-  ).join("");
-  const custom = QUICK_COLORS.some((c) => c.value === color) ? "" : " is-on";
+  installSwatchKeys();
+  // Round swatches in one radio group (swatch-picker.ts, UI audit 20).
+  const quick = swatchGroupHtml({ label: "Color", swatches: QUICK_COLORS, current: color, attrsOf: (c) => `data-next-paint="color" data-value="${c.value}" data-tool="${tool}"`, cls: "paint-swatch" });
+  const custom = QUICK_COLORS.some((c) => c.value === color.toLowerCase()) ? "" : " is-on";
   // More colors open the same picker every Fill and Outline swatch opens (color-popover.ts).
-  const picker = `<button type="button" class="paint-swatch is-custom${custom}" data-fs-swatch="line" data-fs-tool="${tool}" data-fs-color="${esc(color)}" title="More colors" aria-label="More colors" style="--swatch:${esc(color)}"></button>`;
-  return row("Color", `<div class="paint-swatches" role="group" aria-label="Color">${quick}${picker}</div>`);
+  const pct = String(Math.round((paintForTool(toolSettings(), tool).stroke.opacity ?? 1) * 100));
+  const picker = `<button type="button" class="paint-swatch is-custom${custom}" data-fs-swatch="line" data-fs-tool="${tool}" data-fs-color="${esc(color)}" data-fs-opacity="${pct}" title="More colors" aria-label="More colors" style="--swatch:${esc(color)}"></button>`;
+  return row("Color", `<div class="paint-swatches">${quick}${picker}</div>`);
 }
 
 export function nextPaintRowsHtml(tool: string): string {

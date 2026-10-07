@@ -585,7 +585,8 @@ function strokeAttrs(stroke: StrokeStyle, px: number, zoom: number): string {
   // still shows. Picking it turns it blue but keeps its width: a thicker
   // floor while picked hid every Stroke pick he made (control sweep, 2026-10-06).
   const width = Math.max(stroke.weightIn * px, screenFloor(zoom, 1));
-  return `fill="none" stroke="${escapeAttr(stroke.color)}" stroke-width="${width}" stroke-linecap="round" stroke-linejoin="round"${dash ? ` stroke-dasharray="${dash}"` : ""}`;
+  const alpha = stroke.opacity !== undefined && stroke.opacity < 1 ? ` stroke-opacity="${stroke.opacity}"` : "";
+  return `fill="none" stroke="${escapeAttr(stroke.color)}" stroke-width="${width}" stroke-linecap="round" stroke-linejoin="round"${dash ? ` stroke-dasharray="${dash}"` : ""}${alpha}`;
 }
 
 /**
