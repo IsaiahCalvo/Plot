@@ -8,6 +8,7 @@ import { setWarnings, setWarningText } from "../src/document/issue-checks.ts";
 import { parsePlot, type PlotDocument } from "../src/document/model.ts";
 import { panelJob } from "../src/document/panel-layout/index.ts";
 import { patchingRowsOf } from "../src/document/patching.ts";
+import { notePrintsHtml } from "../src/sheet/notes-library-pane.ts";
 import { cableRunsOf } from "../src/document/set-schedules/cable.ts";
 
 let root = "";
@@ -50,6 +51,7 @@ describe("bughunt 13", { timeout: 120000 }, () => {
     await ok("sheet", "notes", JOB, "B01", "--add", "Continued on {sheet:B02}.");
     const words = setWarnings(doc() as never).filter((w) => w.kind === "noteRef").map(setWarningText);
     expect(words).toEqual([expect.stringMatching(/points at \{sheet:B02\}, a page you draw\..*Type B02 as plain words\.$/)]);
+    expect(notePrintsHtml(doc() as never, "Continued on {sheet:B02}.")).toContain("{sheet:B02} names B02, a page you draw.");
     await ok("undo", JOB);
   });
 

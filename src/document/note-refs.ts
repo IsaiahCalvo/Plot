@@ -126,6 +126,20 @@ export function resolveNoteText(host: NoteRefHost, text: string): { text: string
   return { text: out, bad, drafts };
 }
 
+/** The drawing number a bad `{sheet:B04}` names when B04 is a page he draws, else undefined. */
+export function yourPageIn(host: NoteRefHost, token: string): string | undefined {
+  const typed = /^\{sheet:\s*([A-Za-z]\d{2,3})\s*\}$/.exec(token)?.[1]?.toUpperCase();
+  return typed && allSheets(host).some((one) => drawingNumber(one.id) === typed) ? typed : undefined;
+}
+
+/** What the Notes pane says under a reference that finds nothing. */
+export function badRefWords(host: NoteRefHost, token: string): string {
+  const yours = yourPageIn(host, token);
+  return yours
+    ? `${token} names ${yours}, a page you draw. A note follows only pages Plot draws, so it prints plain words. Type ${yours} as plain words.`
+    : `${token} finds no Sheet in this set. It prints plain words.`;
+}
+
 /** What a reference to a draft says, by writing-rules.md. */
 export function draftRefWords(token: string, sheet: string): string {
   return `${token} points at ${sheet}, a draft that is not in the set. It prints plain words until you put ${sheet} in the set.`;
@@ -147,8 +161,7 @@ export function noteRefProblems(host: NoteRefHost): NoteRefProblem[] {
       const refs = resolveNoteText(host, note.text);
       return [
         ...refs.bad.map((token) => {
-          const typed = /^\{sheet:\s*([A-Za-z]\d{2,3})\s*\}$/.exec(token)?.[1]?.toUpperCase();
-          const yours = typed && allSheets(host).some((one) => drawingNumber(one.id) === typed) ? typed : undefined;
+          const yours = yourPageIn(host, token);
           return { sheetId: sheet.id, noteId: note.id, number: note.number, token, ...(yours ? { yours } : {}) };
         }),
         ...refs.drafts.map((item) => ({ sheetId: sheet.id, noteId: note.id, number: note.number, token: item.token, draft: item.sheet })),
