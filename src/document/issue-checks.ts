@@ -1,3 +1,4 @@
+import { tagChangeText, tagsChangedSinceIssue, type TagChange } from "./cable-tag-changes.ts";
 import { missingAttachments } from "./print-attachments.ts";
 import type { FrontMatter } from "./front-matter.ts";
 import type { Device } from "./device.ts";
@@ -56,7 +57,9 @@ export type SetWarning =
   /** A door's typed "Unlock on FA: Yes" on a fail-secure Typical: I01's Lock Type follows the door. */
   | { readonly kind: "fireTyped"; readonly clash: FireTypedClash }
   /** An Attached row whose PDF is gone from the job folder: its pages are left out (attachment-store.ts). */
-  | { readonly kind: "attachmentMissing"; readonly title: string; readonly fileName: string };
+  | { readonly kind: "attachmentMissing"; readonly title: string; readonly fileName: string }
+  /** A cable tag that changed since the set last went out: its label on site is wrong now (cable-tag-changes.ts). */
+  | { readonly kind: "tagChanged"; readonly revision: string; readonly change: TagChange };
 
 type Host = PlotLike & { readonly devices: readonly Device[] } & Partial<Omit<FrontHost, keyof PlotLike | "devices">>;
 
@@ -129,6 +132,10 @@ export function setWarnings(host: Host): SetWarning[] {
   }
   for (const problem of noteRefProblems(host as unknown as NoteRefHost)) out.push({ kind: "noteRef", problem });
   for (const sheet of sheets) if (isLocked(sheet) && pageOutOfDate(host as unknown as PlotDocument, sheet)) out.push({ kind: "outOfDate", sheetId: sheet.id, number: drawingNumber(sheet.id) });
+  if (host.stencil && host.typicals && host.cableTypes) {
+    const since = tagsChangedSinceIssue(host as unknown as Parameters<typeof tagsChangedSinceIssue>[0]);
+    for (const change of since.changes) out.push({ kind: "tagChanged", revision: since.revision, change });
+  }
   for (const item of missingAttachments((host as { front?: FrontMatter }).front?.attachments)) out.push({ kind: "attachmentMissing", title: item.title, fileName: item.file!.fileName ?? item.file!.name });
   return out;
 }
@@ -189,6 +196,8 @@ export function setWarningText(warning: SetWarning): string {
       return `${warning.fileName} is not in the job folder, so ${warning.title} prints no pages. Put the PDF back beside the job file, or attach it again on the Drawing List.`;
     case "outOfDate":
       return `${warning.number} is locked, and the job changed since. It prints as you locked it. Update it on its card to print Plot's drawing now.`;
+    case "tagChanged":
+      return `${tagChangeText(warning.change)}. Its cable carries the old label from revision ${warning.revision}, so put a new one on.`;
     case "sameSpot":
       return `${warning.tags.length === 2 ? warning.tags.join(" and ") : listed(warning.tags)} sit on one spot on ${warning.number}. The plan shows them side by side. Move one if you meant two spots.`;
   }

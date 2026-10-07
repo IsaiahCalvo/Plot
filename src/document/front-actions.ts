@@ -1,3 +1,4 @@
+import { cableTagSnapshot } from "./cable-tag-changes.ts";
 import { legendRows, legendSymbols, placedCounts, type FrontHost } from "./front-data.ts";
 import { cleanLegendWords, legendOrderKey, legendWordsKey, legendOrderWrites } from "./legend-overrides.ts";
 import { applyFrontEdit, frontOf, statusWord, type FrontEdit, type FrontMatter, type SetIssue } from "./front-matter.ts";
@@ -101,7 +102,10 @@ export function applyFrontAction<S extends Section>(document: Host & { readonly 
       } catch (error) {
         throw new FrontActionError(error instanceof Error ? error.message : "That issue could not be recorded");
       }
-      return { issues: made.issues, front: { ...front, basisLine: made.issue.basis }, sections: made.sections };
+      // The issue keeps the cable tags it went out with, so the next one lists any that changed.
+      const cableTags = cableTagSnapshot(document as unknown as Parameters<typeof cableTagSnapshot>[0]);
+      const issues = made.issues.map((issue) => (issue.id === made.issue.id ? { ...issue, cableTags } : issue));
+      return { issues, front: { ...front, basisLine: made.issue.basis }, sections: made.sections };
     }
     default:
       try {

@@ -1,6 +1,8 @@
 import type { PlotDocument } from "../document/model.ts";
 import { allSheets, drawingNumber } from "../document/sheet.ts";
 import { typicalCode } from "../document/typicals.ts";
+import { cableTagSnapshot, tagChangeText, tagChanges } from "../document/cable-tag-changes.ts";
+import { deviceField } from "../document/device.ts";
 import { keptWords } from "../document/generated-keep.ts";
 
 /**
@@ -14,6 +16,8 @@ export type Changes = {
   readonly changed: readonly string[];
   /** A page Plot no longer draws that held his notes, kept as a plain Sheet: "IDF 3 is gone. G06 had your notes, so Plot kept it as a plain Sheet." */
   readonly kept?: string;
+  /** Cable tags a rename moved, so their labels get redone: "CR-D-01-01 is now CR-D-01-02 (CR-1-01)". */
+  readonly tags?: readonly string[];
 };
 
 /**
@@ -52,6 +56,24 @@ function things(document: PlotDocument): Named[][] {
   ];
 }
 
+/** A rename: a Device's tag, number, floor or Door field, or a Typical's label rule. */
+function renamed(before: PlotDocument, after: PlotDocument): boolean {
+  const was = new Map(before.devices.map((device) => [device.id, device]));
+  const doorOf = (device: PlotDocument["devices"][number]): string => deviceField(device, "door");
+  const moved = after.devices.some((device) => {
+    const old = was.get(device.id);
+    return old !== undefined && (old.name !== device.name || old.sequence !== device.sequence || old.buildingFloor !== device.buildingFloor || doorOf(old) !== doorOf(device));
+  });
+  const rules = new Map(before.typicals.map((typical) => [typical.id, typical.cableLabelRule]));
+  return moved || after.typicals.some((typical) => rules.has(typical.id) && rules.get(typical.id) !== typical.cableLabelRule);
+}
+
+/** The cable tags a rename changed, in words. */
+function renamedTags(before: PlotDocument, after: PlotDocument): string[] {
+  if (before === after || !renamed(before, after)) return [];
+  return tagChanges(cableTagSnapshot(before), cableTagSnapshot(after), after.devices).map(tagChangeText);
+}
+
 function closetWord(document: PlotDocument, id: string): string {
   return document.closets?.find((closet) => closet.id === id)?.name ?? id;
 }
@@ -70,5 +92,6 @@ export function changesBetween(before: PlotDocument, after: PlotDocument): Chang
   if (differs(before.overrides, after.overrides)) out.changed.push("Your changes to pages Plot draws");
   if (before.project.name !== after.project.name) out.changed.push(`Project name (now ${after.project.name})`);
   const kept = keptWords(before, after);
-  return kept ? { ...out, kept } : out;
+  const tags = renamedTags(before, after);
+  return { ...out, ...(kept ? { kept } : {}), ...(tags.length > 0 ? { tags } : {}) };
 }

@@ -11,6 +11,7 @@ import { findingHtml } from "./links-panel.ts";
 import { ipDevicesOf, isPatchingSheet } from "../document/patching.ts";
 import { networkWarnings, type NetworkWarning } from "../document/issue-network.ts";
 import { setWarnings, setWarningText, type SetWarning } from "../document/issue-checks.ts";
+import { tagChangeText } from "../document/cable-tag-changes.ts";
 import { canLock, isLocked } from "../document/recipes/page-state.ts";
 import { bindRecordToggle, readRecordFields, recordDefaults, recordHtml, type RecordFields } from "./print-issue-record.ts";
 import { panelJob, type PanelFinding } from "../document/panel-layout/index.ts";
@@ -227,9 +228,12 @@ function setHtml(prompt: PrintPrompt): string {
       : item.kind === "noSystems"
         ? ` <button type="button" class="p-link" data-print-show="${escapeAttr(item.sheetId)}" data-print-field="systemsDescription">Show me</button>`
         : "";
-  const rows = (items: readonly SetWarning[]): string => items.map((item) => `<li><span>${escapeAttr(setWarningText(item))}</span>${show(item)}</li>`).join("");
+  const rows = (items: readonly SetWarning[]): string => items.map((item) => `<li><span>${escapeAttr(item.kind === "tagChanged" ? `${tagChangeText(item.change)}.` : setWarningText(item))}</span>${show(item)}</li>`).join("");
   // The spec's device facts get their own group: they are fixed on the Devices and Typicals, not the Sheets.
-  const sheets = list.filter((item) => item.kind !== "specFact");
+  const sheets = list.filter((item) => item.kind !== "specFact" && item.kind !== "tagChanged");
+  // Cable tags that moved since the last issue get their own group: each is a label to redo on site.
+  const moved = list.filter((item) => item.kind === "tagChanged");
+  const since = moved[0]?.kind === "tagChanged" ? moved[0].revision : "";
   const facts = list.filter((item) => item.kind === "specFact");
   const group = (title: string, items: readonly SetWarning[], data: string): string =>
     items.length ? `<div class="print-warn" role="alert" ${data}><p class="p-group">${title}</p><ul>${rows(items)}</ul></div>` : "";
@@ -239,7 +243,8 @@ function setHtml(prompt: PrintPrompt): string {
     ? `<details class="print-warn print-spec" role="alert" data-print-spec-list><summary class="p-group">Device rows: ${facts.length} fact${facts.length === 1 ? "" : "s"} missing on ${tags.size} Device${tags.size === 1 ? "" : "s"}</summary>
       <p class="print-warn-lead">The spec wants these on every device's row. Give the Device a Typical, or fill the field.</p><ul>${rows(facts)}</ul></details>`
     : "";
-  return `${group("Sheets", sheets, "data-print-set-list")}${specs}`;
+  const relabel = group(`Cable tags changed since revision ${since}: re-label ${moved.length === 1 ? "this cable" : "these cables"}`, moved, "data-print-tag-changes");
+  return `${relabel}${group("Sheets", sheets, "data-print-set-list")}${specs}`;
 }
 
 export function styleFromPrompt(prompt: PrintPrompt): Partial<PatchingTableStyle> {

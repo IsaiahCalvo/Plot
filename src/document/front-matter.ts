@@ -69,6 +69,8 @@ export type SetIssue = {
   readonly by: string;
   /** The Sheets that went out in this issue. */
   readonly sheetIds: readonly string[];
+  /** Every Device's cable tags as this issue printed them, by Device id (cable-tag-changes.ts). Missing on older issues. */
+  readonly cableTags?: Readonly<Record<string, readonly string[]>>;
 };
 
 export function defaultFrontMatter(): FrontMatter {
@@ -177,6 +179,16 @@ export function parseFrontMatter(value: unknown): FrontMatter | undefined {
   };
 }
 
+function parseTagSnapshot(value: unknown): Record<string, string[]> | undefined {
+  if (typeof value !== "object" || value === null || Array.isArray(value)) return undefined;
+  const out: Record<string, string[]> = {};
+  for (const [id, tags] of Object.entries(value as Record<string, unknown>)) {
+    const list = strings(tags).map((tag) => tag.slice(0, 80));
+    if (id && list.length > 0) out[id.slice(0, 80)] = list;
+  }
+  return out;
+}
+
 export function parseSetIssues(value: unknown): SetIssue[] | undefined {
   if (!Array.isArray(value)) return undefined;
   return value.flatMap((item): SetIssue[] => {
@@ -184,7 +196,8 @@ export function parseSetIssues(value: unknown): SetIssue[] | undefined {
     const raw = item as Record<string, unknown>;
     const id = text(raw.id, 80);
     if (!id) return [];
-    return [{ id, number: text(raw.number, 12), date: text(raw.date, 20), description: text(raw.description, 200), basis: text(raw.basis, 200), by: text(raw.by, 12), sheetIds: strings(raw.sheetIds) }];
+    const tags = parseTagSnapshot(raw.cableTags);
+    return [{ id, number: text(raw.number, 12), date: text(raw.date, 20), description: text(raw.description, 200), basis: text(raw.basis, 200), by: text(raw.by, 12), sheetIds: strings(raw.sheetIds), ...(tags ? { cableTags: tags } : {}) }];
   });
 }
 
