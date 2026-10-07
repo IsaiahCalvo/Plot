@@ -18,10 +18,19 @@ describe("panel layouts come from the job's doors", () => {
     expect(job.types.map((t) => t.letter)).toEqual(["A"]);
   });
 
-  it("finds the shared 12V AUX output overloaded by four REX sensors", () => {
-    const job = panelJob(panelJobDoc(4));
+  it("finds the shared 12V AUX output overloaded by four REX sensors on a typed AC42", () => {
+    const job = panelJob(panelJobDoc(4, BUILTIN_A6, "AC42"));
     const texts = job.findings.map((f) => f.text);
     expect(texts.some((t) => /^Overload: .*12V AUX output feeds 4 devices, 260 mA in all/.test(t))).toBe(true);
+  });
+
+  it("never overloads Plot's own AC43: the fourth sensor takes its door's reader port (bughunt 13, Left 2)", () => {
+    const job = panelJob(panelJobDoc(4));
+    expect(job.findings.filter((f) => f.kind === "overload")).toEqual([]);
+    const build = job.builds[0]!;
+    expect(build.landings.map((l) => l.rexPower ?? "")).toEqual(["", "", "", "reader"]);
+    const aux = powerBudget(build).find((r) => r.aux);
+    expect([aux?.supply, aux?.totalMa, aux?.capacityMa]).toEqual(["AC43 (Position A) 12 V AUX", 195, 250]);
   });
 
   it("moves to two AC43s past four doors, an AC62 past eight, and a typed AC42 runs out of ports", () => {
