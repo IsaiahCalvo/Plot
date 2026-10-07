@@ -29,7 +29,10 @@ describe("the sample jobs' Typicals", () => {
     const byLibrary = new Map(doc.typicals.map((item) => [libraryCodeOf(item), typicalCode(item)]));
     expect(byLibrary.get("A9")).toBe("A3");
     expect(byLibrary.get("A5")).toBe("A2");
-    expect(byLibrary.get("N14")).toBe("N2");
+    // The lot's pole camera (library N12) closes up to N2, ahead of the CD53 dome (N14), since UI audit 19.
+    expect(byLibrary.get("N12")).toBe("N2");
+    expect(byLibrary.get("N14")).toBe("N3");
+    expect(byLibrary.get("Q1")).toBe("Q1");
     for (const item of doc.typicals) expect(item.library?.id, typicalCode(item)).toBeTruthy();
   });
 });

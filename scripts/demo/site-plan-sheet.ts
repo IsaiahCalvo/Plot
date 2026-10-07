@@ -4,6 +4,7 @@
 import type { PlotDocument } from "../../src/document/index.ts";
 import { act, sheetOf } from "./site-job-kit.ts";
 import { scaleOfLabel } from "../../src/document/scale.ts";
+import { builtinTypicalsLibrary } from "../../src/document/typicals-builtin.ts";
 
 export function addSitePlan(document: PlotDocument, aerial: Buffer): PlotDocument {
   let doc = act(document, { type: "createSheet", section: "B", name: "Site Plan", buildingFloor: 1 });
@@ -22,10 +23,13 @@ export function addSitePlan(document: PlotDocument, aerial: Buffer): PlotDocumen
     ["block-c", 150, 150], ["block-c", 530, 150], ["block-c", 150, 590], ["block-c", 350, 590],
     ["block-c", 640, 330], ["block-c", 1140, 330], ["block-c", 795, 660], ["block-wap", 330, 300],
   ];
+  const ids: string[] = [];
   for (const [blockId, x, y] of drops) {
     doc = act(doc, { type: "dropDevice", sheetId, blockId, ...px(x, y) });
-    doc = act(doc, { type: "editScheduleField", deviceId: doc.devices.at(-1)!.id, field: "location", value: "Site" });
+    ids.push(doc.devices.at(-1)!.id);
+    doc = act(doc, { type: "editScheduleField", deviceId: ids.at(-1)!, field: "location", value: "Site" });
   }
+  doc = outdoorTypicals(doc, ids.slice(0, 4), ids.slice(4, 7));
   const conduit = { weightIn: 0.02, dash: [0.08, 0.05], color: "#16324f" };
   doc = act(
     doc,
@@ -38,4 +42,26 @@ export function addSitePlan(document: PlotDocument, aerial: Buffer): PlotDocumen
     { type: "drawPathway", sheetId, id: "path-site", kind: "homeRun", toLabel: "MDF", points: [px(1140, 330), px(1140, 386), px(540, 386)] },
   );
   return doc;
+}
+
+/**
+ * The site cameras are outdoor cameras (UI audit 19): the four on the building's outside corners take
+ * EDC's exterior wall bullet (Q1), and the three in the lot and the drive take EDC's pole camera (N12).
+ * They used to keep the camera Block's indoor N1, so N01 printed "Indoor, Ceiling, Recessed" for them.
+ */
+function outdoorTypicals(document: PlotDocument, corners: string[], lot: string[]): PlotDocument {
+  const library = builtinTypicalsLibrary();
+  const ofLibrary = (doc: PlotDocument, libId: string) => doc.typicals.find((t) => (t.library?.id ?? t.id) === libId);
+  let doc = document;
+  for (const libId of ["lib-camera-vk-q1", "lib-camera-vk-n12"]) {
+    if (ofLibrary(doc, libId)) continue;
+    const typical = library.typicals.find((t) => t.id === libId)!;
+    doc = act(doc, { type: "copyLibraryTypical", typical, cableTypes: library.cableTypes, id: `sample-${libId.replace(/^lib-/, "")}` });
+  }
+  const ref = (libId: string) => ({ kind: "ref" as const, typicalId: ofLibrary(doc, libId)!.id });
+  return act(
+    doc,
+    { type: "setDeviceTypical", deviceIds: corners, value: ref("lib-camera-vk-q1") },
+    { type: "setDeviceTypical", deviceIds: lot, value: ref("lib-camera-vk-n12") },
+  );
 }
