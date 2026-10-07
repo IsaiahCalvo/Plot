@@ -1,5 +1,5 @@
 import { armFields } from "./title-block-fields.ts";
-import { expandScale, insetFor, poseOfBox, turnOf, type Inset, type Pose } from "./title-block-expand-motion.ts";
+import { EXPAND_FLOWS, EXPAND_MIN_SCALE, expandScale, insetFor, poseOfBox, turnOf, type ExpandFlow, type Inset, type Pose } from "./title-block-expand-motion.ts";
 
 /**
  * The DOM half of Title block Expand (title-block-expand.ts): the host over
@@ -78,16 +78,48 @@ export function placeHost(host: HTMLElement): void {
   const strip = floatStrip(host);
   const sizer = host.querySelector<HTMLElement>(".tb-expand-sizer");
   if (!strip || !sizer) return;
-  const w = strip.querySelector<HTMLElement>(":scope > .tb-inner")?.offsetWidth ?? 0;
-  const h = strip.querySelector<HTMLElement>(":scope > .tb-inner")?.offsetHeight ?? 0;
   const card = cardOf(host);
   const pad = Number.parseFloat(getComputedStyle(card).paddingLeft) || 0;
   const gutter = Number.parseFloat(getComputedStyle(host).getPropertyValue("--tb-gutter")) || 16;
-  const scale = expandScale(box.width - gutter * 2 - pad * 2, w);
-  strip.style.setProperty("--tb-scale", String(scale));
-  strip.style.setProperty("--desk-zoom", String(scale));
-  sizer.style.width = `${Math.ceil(w * scale)}px`;
-  sizer.style.height = `${Math.ceil(h * scale)}px`;
+  const fit = fitFlow(strip, box.width - gutter * 2 - pad * 2);
+  sizer.style.width = `${Math.floor(fit.w * fit.scale)}px`;
+  sizer.style.height = `${Math.ceil(fit.h * fit.scale)}px`;
+}
+
+/**
+ * Isaiah, 2026-10-07: "Can't you just get it to fit within the left and right
+ * rails?" The copy always fits the canvas's width, with no sideways scroll. It
+ * is one strip when that reads at the smallest size (`EXPAND_MIN_SCALE`, field
+ * words at 12 px or more), else the same cells in two rows (the drawing's and
+ * the project's boxes over the revisions and the company's), else one box under
+ * the next, each no wider than the canvas.
+ */
+export function fitFlow(strip: HTMLElement, available: number): { flow: ExpandFlow; scale: number; w: number; h: number } {
+  const inner = strip.querySelector<HTMLElement>(":scope > .tb-inner");
+  let last = { flow: "row" as ExpandFlow, scale: 1, w: 0, h: 0 };
+  strip.style.setProperty("--tb-fit-w", `${Math.max(1, Math.floor(available / EXPAND_MIN_SCALE) - 2)}px`);
+  for (const flow of EXPAND_FLOWS) {
+    strip.dataset.flow = flow;
+    const w = inner?.offsetWidth ?? 0;
+    const h = inner?.offsetHeight ?? 0;
+    const scale = expandScale(available, w, 0, 1);
+    last = { flow, scale, w, h };
+    if (scale >= EXPAND_MIN_SCALE) break;
+  }
+  strip.style.setProperty("--tb-w", `${last.w}px`);
+  strip.style.setProperty("--tb-h", `${last.h}px`);
+  strip.style.setProperty("--tb-scale", String(last.scale));
+  strip.style.setProperty("--desk-zoom", String(last.scale));
+  return last;
+}
+
+/** The flyer takes the copy's flow and size, so the flight lands on the card's layout exactly. */
+export function matchFlow(flyer: HTMLElement, host: HTMLElement): boolean {
+  const strip = floatStrip(host);
+  if (!strip) return false;
+  for (const name of ["--tb-fit-w", "--tb-w", "--tb-h"]) flyer.style.setProperty(name, strip.style.getPropertyValue(name));
+  flyer.dataset.flow = strip.dataset.flow ?? "row";
+  return flyer.dataset.flow !== "row";
 }
 
 /** The scale the copy is drawn at (placeHost). */

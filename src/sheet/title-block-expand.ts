@@ -2,7 +2,7 @@ import { deskFocus } from "../shell/contracts.ts";
 import { icon } from "../shell/icons.ts";
 import { placeCaret } from "./title-block-fields.ts";
 import { NO_INSET, expandDuration, fly } from "./title-block-expand-motion.ts";
-import { buildHost, cardPose, centerField, copyOf, floatScale, floatStrip, innerOf, placeHost, sheetPose, sheetStrip } from "./title-block-expand-view.ts";
+import { buildHost, cardPose, centerField, copyOf, floatScale, floatStrip, innerOf, matchFlow, placeHost, sheetPose, sheetStrip } from "./title-block-expand-view.ts";
 import { mirrorFromSheet } from "./title-block-expand-sync.ts";
 
 /**
@@ -106,12 +106,13 @@ export function expandTitleBlock(): void {
   const ms = expandDuration();
   const flyer = copyOf(inner, false);
   flyer.style.setProperty("--desk-zoom", String(floatScale(mine)));
+  const reflowed = matchFlow(flyer, mine);
   mine.classList.add("is-flying");
   mine.append(flyer);
   void mine.offsetWidth;
   mine.classList.add("is-open");
   const id = ++flight;
-  void fly(flyer, from, to, ms).then(() => {
+  void fly(flyer, from, to, ms, reflowed ? "in" : null).then(() => {
     flyer.remove();
     if (id === flight) mine.classList.remove("is-flying");
   });
@@ -141,11 +142,12 @@ export function collapseTitleBlock(toSheet = false): void {
   const to = { pose: sheetPose(inner, mine), inset: NO_INSET };
   const flyer = copyOf(innerOf(float) ?? inner, false);
   flyer.style.setProperty("--desk-zoom", String(floatScale(mine)));
+  const reflowed = matchFlow(flyer, mine);
   mine.classList.add("is-flying", "is-closing");
   mine.classList.remove("is-open");
   mine.append(flyer);
   ++flight;
-  void fly(flyer, from, to, ms).then(() => mine.remove());
+  void fly(flyer, from, to, ms, reflowed ? "out" : null).then(() => mine.remove());
 }
 
 export function toggleTitleBlockExpand(): void {
