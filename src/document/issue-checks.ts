@@ -221,7 +221,7 @@ export function setWarningText(warning: SetWarning): string {
     case "outOfDate":
       return `${warning.number} is locked, and the job changed since. It prints as you locked it. Update it on its card to print Plot's drawing now.`;
     case "tagChanged":
-      return `${tagChangeText(warning.change)}. Its cable carries the old label from revision ${warning.revision}, so put a new one on.`;
+      return warning.change.off ? `${tagChangeText(warning.change)}.` : `${tagChangeText(warning.change)}. Its cable carries the old label from revision ${warning.revision}, so put a new one on.`;
     case "sameSpot":
       return `${warning.tags.length === 2 ? warning.tags.join(" and ") : listed(warning.tags)} sit on one spot on ${warning.number}. The plan shows them side by side. Move one if you meant two spots.`;
   }

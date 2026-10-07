@@ -48,7 +48,7 @@ export function prepareClosetLinkAction(host: ClosetHost, action: LinkAction): L
         name,
         room: cleanText(given.room ?? "", "room number", 20),
         buildingFloor: requireClosetFloor(given.buildingFloor),
-        contents: given.contents ? given.contents.map((item) => cleanText(item, "item", 40)).filter(Boolean) : [...DEFAULT_CLOSET_CONTENTS],
+        contents: given.contents ? given.contents.map((item) => cleanText(item, "item", 40)).filter(Boolean) : [...defaultContents(given.kind)],
         ...(building ? { building } : {}),
       };
       if (!building) delete (closet as { building?: string }).building;
@@ -60,7 +60,7 @@ export function prepareClosetLinkAction(host: ClosetHost, action: LinkAction): L
       const building = patch.building === undefined ? old.building : cleanText(patch.building, "building name", 40);
       const name = patch.name === undefined ? old.name : requireClosetName(patch.name);
       uniqueName(plan, name, building, old.id);
-      const next: Partial<Omit<LinkCloset, "id">> = {
+      const next: { -readonly [K in keyof Omit<LinkCloset, "id">]?: LinkCloset[K] } = {
         ...patch,
         ...(patch.name === undefined ? {} : { name }),
         ...(patch.building === undefined ? {} : { building }),
@@ -68,6 +68,8 @@ export function prepareClosetLinkAction(host: ClosetHost, action: LinkAction): L
         ...(patch.buildingFloor === undefined ? {} : { buildingFloor: requireClosetFloor(patch.buildingFloor) }),
         ...(patch.contents === undefined ? {} : { contents: patch.contents.map((item) => cleanText(item, "item", 40)).filter(Boolean) }),
       };
+      // A new kind with the old kind's riser words takes the new kind's (an enclosure has no patch panel).
+      if (patch.kind !== undefined && patch.contents === undefined && sameWords(old.contents, defaultContents((host.closets ?? []).find((item) => item.id === old.id)?.kind))) next.contents = [...defaultContents(patch.kind)];
       return { ...action, patch: next };
     }
     case "deleteCloset":
@@ -158,4 +160,15 @@ function movedLabel(action: Extract<ClosetAction, { type: "moveRiserLabel" }>): 
   }
   if (Math.abs(action.dxIn) < 0.005 && Math.abs(action.dyIn) < 0.005) return undefined;
   return { dxIn: Math.round(action.dxIn * 1000) / 1000, dyIn: Math.round(action.dyIn * 1000) / 1000 };
+}
+
+/** What the riser prints inside a new closet of this kind (links/types.ts ClosetKind). */
+export function defaultContents(kind: string | undefined): readonly string[] {
+  if (kind === "pole") return ["SW (NetWay)", "Surge (DTK-MRJPOE)"];
+  if (kind === "outdoor") return ["SW", "Surge (DTK-MRJPOE)"];
+  return DEFAULT_CLOSET_CONTENTS;
+}
+
+function sameWords(a: readonly string[] | undefined, b: readonly string[]): boolean {
+  return !!a && a.length === b.length && a.every((item, index) => item === b[index]);
 }

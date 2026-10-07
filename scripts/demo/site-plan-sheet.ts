@@ -32,7 +32,10 @@ export function addSitePlan(document: PlotDocument, aerial: Buffer): PlotDocumen
     { type: "drawPolyline", sheetId, points: [px(540, 386), px(640, 386), px(640, 330)], stroke: conduit },
     { type: "drawLine", sheetId, a: px(640, 386), b: px(1140, 386), stroke: conduit },
     { type: "drawText", sheetId, origin: px(215, 350), widthIn: 3.1, heightIn: 0.42, text: "Pole cameras mount at 14 ft.\nConduit runs under the lot." },
-    { type: "drawCallout", sheetId, tip: px(560, 386), origin: px(600, 510), widthIn: 3.3, heightIn: 0.26, text: "Bus loop: two cameras cover the drop-off" },
+    { type: "drawCallout", sheetId, tip: px(760, 386), origin: px(600, 510), widthIn: 3.3, heightIn: 0.26, text: "Bus loop: two cameras cover the drop-off" },
+    // The lot's cables home run in that conduit to the school's east wall, on to the MDF: every site cable
+    // gets a length off it (UI audit 16, Left 1).
+    { type: "drawPathway", sheetId, id: "path-site", kind: "homeRun", toLabel: "MDF", points: [px(1140, 330), px(1140, 386), px(540, 386)] },
   );
   return doc;
 }

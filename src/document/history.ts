@@ -6,6 +6,7 @@ import { OVERRIDE_ACTION_LABELS } from "./overrides.ts";
 import { PANEL_HAND_ACTION_LABELS } from "./panel-layout/hand-actions.ts";
 import { allSheets, drawingNumber } from "./sheet.ts";
 import { usedRevisions } from "./revisions.ts";
+import { STATUS_WORDS } from "./device-status.ts";
 import { revisionStepName } from "./revision-actions.ts";
 import { wiringStepName } from "./typical-wiring.ts";
 import { printedTitle } from "./schedule-actions.ts";
@@ -271,6 +272,7 @@ const LABELS: Record<string, string | null> = {
   aimRadios: "Aim radios",
   setDeviceTag: "Move tag",
   setDeviceRotation: "Turn Device",
+  setDeviceStatus: "Set Device status",
   moveDevices: "Move Devices",
   moveDevicesToSheet: "Move to Sheet",
   resizeBlockOnSheet: "Resize Block on this Sheet",
@@ -554,6 +556,11 @@ export function nameTheStep(label: string, action: PlotAction, before: PlotDocum
     const closet = action.closetId ? (before.closets ?? []).find((item) => item.id === action.closetId)?.name : null;
     if (names.length !== 1 || (action.closetId && !closet)) return label;
     return closet ? `Send ${names[0]} to ${closet}` : `Send ${names[0]} back to its floor's closet`;
+  }
+  if (action.type === "setDeviceStatus") {
+    const names = before.devices.filter((item) => action.deviceIds.includes(item.id)).map((item) => item.name);
+    const who = names.length === 1 ? names[0]! : `${names.length} Devices`;
+    return `Mark ${who} ${STATUS_WORDS[action.status] ?? action.status}`;
   }
   if (action.type === "moveDevicesToSheet") {
     const names = before.devices.filter((item) => action.deviceIds.includes(item.id)).map((item) => item.name);

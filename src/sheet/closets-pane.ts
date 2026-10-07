@@ -94,6 +94,16 @@ export function insideWords(contents: readonly string[]): string {
   return words.length ? `The riser shows: ${words.join("; ")}.` : "";
 }
 
+const KIND_WORDS: Readonly<Record<string, string>> = { room: "Room (wall and rack)", pole: "Pole enclosure", outdoor: "Outdoor enclosure" };
+
+/** Room, pole enclosure or outdoor enclosure: a pole or outdoor one draws its enclosure on Section G (bughunt 14). */
+function kindRow(document: PlotDocument, closet: Closet, who: string, edit: boolean): string {
+  const kind = (document.closets ?? []).find((item) => item.id === closet.id)?.kind ?? "room";
+  const options = Object.entries(KIND_WORDS).map(([value, words]) => `<option value="${value}" ${value === kind ? "selected" : ""}>${esc(words)}</option>`).join("");
+  const hint = kind === "room" ? "" : `<p class="ty-hint clo-inside-hint">${esc(kind === "pole" ? "Section G draws the NetWay pole switch with a surge protector for each camera." : "Section G draws a NEMA 4X box with its switch, power supply and surge protectors.")}</p>`;
+  return `<div class="clo-row"><span class="clo-cap">Kind</span><span class="pp-select"><select ${who} data-cl-field="kind" aria-label="What kind of closet" ${edit ? "" : "disabled"}>${options}</select><svg class="pp-caret" viewBox="0 0 12 12" aria-hidden="true"><path d="m3 4.5 3 3 3-3"/></svg></span></div>${hint}`;
+}
+
 function closetCard(document: PlotDocument, closet: Closet, edit: boolean, counts: Map<string, { all: number; hand: number }>, sheet: Sheet | null): string {
   const plan = closetPlanOf(document);
   const main = plan.mainId === closet.id;
@@ -112,6 +122,7 @@ function closetCard(document: PlotDocument, closet: Closet, edit: boolean, count
         ${input(`${closet.id}-floor`, String(closet.buildingFloor), "Floor", `${who} data-cl-field="floor"`, edit, "number")}
         ${input(`${closet.id}-building`, closet.building, "Building", `${who} data-cl-field="building" placeholder="Main"`, edit)}
       </div>
+      ${kindRow(document, closet, who, edit)}
       <div class="clo-row"><span class="clo-cap">Inside</span>${input(`${closet.id}-contents`, closet.contents.join(", "), "What is inside, separated by commas", `${who} data-cl-field="contents" title="The words the riser prints in this closet's box. PP is the patch panel and C6 its cable. SW is the switch; By Others means someone else supplies it."`, edit)}</div>
       <p class="ty-hint clo-inside-hint">${esc(insideWords(closet.contents))}</p>
       <p class="clo-facts">${esc(facts)} · ${esc(floorName(closet.buildingFloor, closet.building ? buildingName(closet.building) : ""))}</p>

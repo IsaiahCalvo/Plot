@@ -126,6 +126,8 @@ function carriedFields(device: Device): Partial<Device> {
     ...(device.view ? { view: structuredClone(device.view) } : {}),
     ...(device.homeClosetId ? { homeClosetId: device.homeClosetId } : {}),
     ...(device.rotationDeg ? { rotationDeg: device.rotationDeg } : {}),
+    // An existing or demolished Device copies as one; a relocated one's old spot is its own, so its copy is New.
+    ...(device.status && device.status !== "relocate" ? { status: device.status } : {}),
   };
 }
 

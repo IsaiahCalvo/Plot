@@ -59,7 +59,7 @@ export function cableSettings(document: PlotDocument): string {
   const now = roundingOf(document);
   const options = CABLE_ROUNDINGS.map((value) => ({ value, label: CABLE_ROUNDING_WORDS[value], on: value === now }));
   const pick = ppKit.row("Lengths", ppKit.selectBox(`data-pc-rounding ${off}`, options, "How each cable length rounds to whole feet"));
-  return `${pick}<p class="pp-note">Each length has ${SLACK_FT} ft of slack and rounds to whole feet. To match an old set, pick the way it rounds.</p>`;
+  return `${pick}<p class="pp-note">Each length has ${SLACK_FT} ft of slack and rounds to whole feet. To match an old set, pick the way it rounds. With no route drawn, Pathway says Estimate and the length rounds up to 5 ft.</p>`;
 }
 
 /** "Your changes on this page": each hand change in words, with Reset, and Reset all (overrides-list.ts). */

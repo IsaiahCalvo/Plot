@@ -2,7 +2,7 @@ import type { PlotAction, PlotDocument } from "../document/model.ts";
 import { closetPlanOf } from "../document/closets.ts";
 import { closetNetworkBy } from "../document/closet-network.ts";
 import { deviceHome, type HomeHost } from "../document/closet-homes.ts";
-import type { Closet } from "../document/links/types.ts";
+import { isClosetKind, type Closet } from "../document/links/types.ts";
 import type { NetworkBy, WallKind } from "../document/wall-fields/closets.ts";
 import { SWITCH_MAKERS, type RackChoice, type SwitchMaker } from "../document/wall-fields/catalog.ts";
 import { CHOICE_PROPS, choiceResetActions, closetChoiceOf, type ChoiceProp } from "../document/wall-fields/closet-choices.ts";
@@ -68,6 +68,11 @@ function closetPatch(args: Args): Partial<Omit<Closet, "id">> {
   const building = flag(args, "building");
   if (building !== undefined) patch.building = building;
   if (flag(args, "contents") !== undefined) patch.contents = flags(args, "contents");
+  const kind = flag(args, "kind")?.trim().toLowerCase();
+  if (kind !== undefined) {
+    if (!isClosetKind(kind)) throw new ArgsError(`--kind is room, pole or outdoor, not "${flag(args, "kind")}"`);
+    patch.kind = kind;
+  }
   return patch;
 }
 
@@ -79,8 +84,8 @@ export const CLOSET_COMMANDS: Command[] = [
   { name: "closet list", usage: "plot closet list <job>", summary: "Every closet (MDF, IDF 2): room, floor, building, contents, main, how many Devices run there, and the floor rules.", run: (ctx, args) => read(ctx, args, closetList) },
   {
     name: "closet add",
-    usage: 'plot closet add <job> --floor 2 [--name "IDF 2"] [--room 2-14] [--building Gym] [--contents "PP (C6),SW (By Others)"]',
-    summary: "Add a closet. With no --name it takes the next: MDF first, then IDF 1, IDF 2. A new IDF gets a backbone to the MDF: one CAT6 (A1) in the same building, 6-strand OM3 fiber (N1) from another building.",
+    usage: 'plot closet add <job> --floor 2 [--name "IDF 2"] [--room 2-14] [--building Gym] [--kind room|pole|outdoor] [--contents "PP (C6),SW (By Others)"]',
+    summary: "Add a closet. --kind pole or outdoor makes it a pole or outdoor enclosure: Section G draws the enclosure with its switch, surge protectors and power, and the Enclosure Schedule lists it. With no --name it takes the next: MDF first, then IDF 1, IDF 2. A new IDF gets a backbone to the MDF: one CAT6 (A1) in the same building, 6-strand OM3 fiber (N1) from another building.",
     run: (ctx, args) => {
       const patch = closetPatch(args);
       return write(ctx, args, [{ type: "addCloset", closet: { ...patch, buildingFloor: floorOf(args, true)! } }]);
@@ -88,13 +93,13 @@ export const CLOSET_COMMANDS: Command[] = [
   },
   {
     name: "closet edit",
-    usage: 'plot closet edit <job> <closet> [--name "IDF 3"] [--room 3-02] [--floor 3] [--building Gym] [--contents "PP (C6)"]',
-    summary: "Change a closet's name, room, floor, building or what the riser prints inside it.",
+    usage: 'plot closet edit <job> <closet> [--name "IDF 3"] [--room 3-02] [--floor 3] [--building Gym] [--kind room|pole|outdoor] [--contents "PP (C6)"]',
+    summary: "Change a closet's name, room, floor, building, kind (a room, a pole enclosure or an outdoor enclosure) or what the riser prints inside it.",
     run: (ctx, args) =>
       write(ctx, args, (doc) => {
         const closet = findClosetRef(doc, arg(args, 1, 'the closet, like MDF or "IDF 2"'));
         const patch = closetPatch(args);
-        if (Object.keys(patch).length === 0) throw new ArgsError("Say what to change: --name, --room, --floor, --building or --contents");
+        if (Object.keys(patch).length === 0) throw new ArgsError("Say what to change: --name, --room, --floor, --building, --kind or --contents");
         return [{ type: "editCloset", closetId: closet.id, patch }];
       }),
   },

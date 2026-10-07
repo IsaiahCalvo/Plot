@@ -1,4 +1,5 @@
 import type { Device } from "./device.ts";
+import { isWork, statusOf, STATUS_WORDS } from "./device-status.ts";
 import type { SetIssue } from "./front-matter.ts";
 import { withPlainTagNumbers } from "./links/tag-number.ts";
 import { cableRunsOf } from "./set-schedules/cable.ts";
@@ -20,6 +21,8 @@ export type TagChange = {
   readonly from: string;
   /** "" when the tag is gone with no new one in its place. */
   readonly to: string;
+  /** "Existing to remain": the Device is no longer EDC's new work, so its cable left the schedule (no new label). */
+  readonly off?: string;
 };
 
 type Host = Partial<SetScheduleHost> & { readonly devices: readonly Device[] };
@@ -67,7 +70,9 @@ export function tagChanges(before: TagSnapshot, after: TagSnapshot, devices: rea
     for (const from of gone) {
       const at = added.findIndex((tag) => headOf(tag) === headOf(from));
       const to = at >= 0 ? added.splice(at, 1)[0]! : added.length === 1 && gone.length === 1 ? added.splice(0, 1)[0]! : "";
-      out.push({ deviceId: device.id, device: device.name, from, to });
+      // A Device marked Existing or Remove since leaves the Cable Schedule: nothing to relabel (UI audit 16).
+      const off = !to && !isWork(device) ? STATUS_WORDS[statusOf(device)] : "";
+      out.push({ deviceId: device.id, device: device.name, from, to, ...(off ? { off } : {}) });
     }
   }
   return out;
@@ -82,5 +87,6 @@ export function tagsChangedSinceIssue(host: Host & { readonly issues?: readonly 
 
 /** "CR-D-01-01 is now CR-D-01-02 (CR-1-01)". */
 export function tagChangeText(change: TagChange): string {
+  if (change.off) return `${change.from} is off the Cable Schedule: ${change.device} is now ${change.off}`;
   return change.to ? `${change.from} is now ${change.to} (${change.device})` : `${change.from} is gone (${change.device})`;
 }

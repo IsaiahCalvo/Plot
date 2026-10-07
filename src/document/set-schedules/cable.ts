@@ -1,4 +1,6 @@
 import { deviceField, type Device } from "../device.ts";
+import { deviceSystem, type HomeHost } from "../closet-homes.ts";
+import { isWork } from "../device-status.ts";
 import type { CableSpec as WiringCable } from "../typical-gen/types.ts";
 import {
   blockOf,
@@ -21,7 +23,7 @@ import {
 } from "./table.ts";
 import { findCableType } from "../cable-types.ts";
 import { gearClosetName, type WallFieldHost } from "../wall-fields/closets.ts";
-import type { CableRun as LinkRun } from "../links/types.ts";
+import type { Closet, CableRun as LinkRun } from "../links/types.ts";
 import { panelJob, type Landing, type PanelHost } from "../panel-layout/index.ts";
 import { panelTerminal } from "../panel-layout/terminals.ts";
 import { pagingHeadFor, type LandHost } from "../land-all.ts";
@@ -174,16 +176,19 @@ function enclosureText(host: SetScheduleHost, device: Device, home: string | und
 }
 
 /** The closet a cable ends in: where its run lands, else its panel's closet, else the Device's home. */
-function closetOfRun(host: SetScheduleHost, device: Device, run: LinkRun | null): string {
+function landingClosetOf(host: SetScheduleHost, device: Device, run: LinkRun | null): Closet | null {
   const landed = run ? runClosetOf(host, run) : null;
-  const panel = landed ? null : panelFor(host, device);
-  const closet = landed ?? (panel ? panelClosetOf(host, panel) : null) ?? homeClosetOf(host, device);
-  return closet ? closetText(closet) : "";
+  // Only a door's cables go to a panel: panelFor's last guess (any ACP on the floor) would send a camera
+  // homed to a pole enclosure back to the MDF (UI audit 16).
+  const onDoor = deviceSystem(host as unknown as HomeHost, device) === "access" || landingOfDevice(host, device) !== null;
+  const panel = landed || !onDoor ? null : panelFor(host, device);
+  return landed ?? (panel ? panelClosetOf(host, panel) : null) ?? homeClosetOf(host, device);
 }
 
 function whereOf(host: SetScheduleHost, device: Device, run: LinkRun | null): Where {
-  const route = runRoute(host, device, run);
-  return { closet: closetOfRun(host, device, run), length: route.length, feet: route.feet, pathway: route.pathway };
+  const closet = landingClosetOf(host, device, run);
+  const route = runRoute(host, device, run, closet);
+  return { closet: closet ? closetText(closet) : "", length: route.length, feet: route.feet, pathway: route.pathway };
 }
 
 /** The rows from model-linking's runs, or null when the links hold none for this Device. */
@@ -316,7 +321,8 @@ let runsCache: { key: readonly unknown[]; runs: CableRun[] } | null = null;
 export function cableRunsOf(host: SetScheduleHost): CableRun[] {
   const key = [...Object.keys(host), ...Object.values(host)];
   if (runsCache && runsCache.key.length === key.length && runsCache.key.every((item, at) => item === key[at])) return [...runsCache.runs];
-  const runs = host.devices.flatMap((device) => runsOfDevice(host, device));
+  // Only EDC's work pulls cable: an existing or demolished Device has none on the schedule (device-status.ts).
+  const runs = host.devices.filter(isWork).flatMap((device) => runsOfDevice(host, device));
   runsCache = { key, runs };
   return [...runs];
 }

@@ -8,6 +8,8 @@ import { clockSchedule, clockScheduleDevices } from "./clock.ts";
 import { zoneSchedule, zoneScheduleDevices, ampSchedule, ampScheduleDevices, stationSchedule, stationScheduleDevices } from "./paging.ts";
 import { lensSchedule, lensScheduleDevices } from "./lens.ts";
 import type { SetScheduleHost, SetTable } from "./table.ts";
+import { demoDevices, demoSchedule, withStatusRows } from "./demo.ts";
+import { isRemoved } from "../device-status.ts";
 
 export * from "./table.ts";
 export { accessSchedule, accessDoors } from "./access.ts";
@@ -22,7 +24,7 @@ export { cameraSchedule, cameraDevices, cameraView, cameraMounting } from "./cam
  * K intercom and paging, plus the cable schedule and the bill of materials
  * in G with Schneider's other tables.
  */
-export const SET_SCHEDULE_KINDS = ["access", "camera", "cable", "av", "bom", "lens", "zones", "amps", "stations", "clocks"] as const;
+export const SET_SCHEDULE_KINDS = ["access", "camera", "cable", "av", "bom", "lens", "zones", "amps", "stations", "clocks", "demo"] as const;
 export type SetScheduleKind = (typeof SET_SCHEDULE_KINDS)[number];
 
 export type SetScheduleInfo = {
@@ -44,6 +46,7 @@ export const SET_SCHEDULE_INFO: { readonly [Kind in SetScheduleKind]: SetSchedul
   amps: { title: "Amplifier Schedule", section: "K", unit: "channel" },
   zones: { title: "Paging Zone Schedule", section: "K", unit: "zone" },
   lens: { title: "LENS Device Schedule", section: "K", unit: "Device" },
+  demo: { title: "Demolition List", section: "G", unit: "Device to remove" },
 };
 
 export function isSetScheduleKind(value: unknown): value is SetScheduleKind {
@@ -51,6 +54,11 @@ export function isSetScheduleKind(value: unknown): value is SetScheduleKind {
 }
 
 export function setScheduleOf(host: SetScheduleHost, kind: SetScheduleKind): SetTable {
+  // The cable schedule, the BOM and the Demolition List read status themselves; the Device schedules mark it (demo.ts).
+  return kind === "cable" || kind === "bom" || kind === "demo" ? tableOf(host, kind) : withStatusRows(host, tableOf(host, kind));
+}
+
+function tableOf(host: SetScheduleHost, kind: SetScheduleKind): SetTable {
   switch (kind) {
     case "access":
       return accessSchedule(host);
@@ -72,11 +80,18 @@ export function setScheduleOf(host: SetScheduleHost, kind: SetScheduleKind): Set
       return zoneSchedule(host);
     case "lens":
       return lensSchedule(host);
+    case "demo":
+      return demoSchedule(host);
   }
 }
 
 /** The Devices a schedule has a row for: what the sync check reads. */
 export function devicesOnSetSchedule(host: SetScheduleHost, kind: SetScheduleKind): Device[] {
+  const listed = devicesOf(host, kind);
+  return kind === "demo" ? listed : listed.filter((device) => !isRemoved(device));
+}
+
+function devicesOf(host: SetScheduleHost, kind: SetScheduleKind): Device[] {
   switch (kind) {
     case "access":
       return accessDoors(host).flatMap((door) => door.members);
@@ -100,5 +115,7 @@ export function devicesOnSetSchedule(host: SetScheduleHost, kind: SetScheduleKin
       return zoneScheduleDevices(host);
     case "lens":
       return lensScheduleDevices(host);
+    case "demo":
+      return demoDevices(host);
   }
 }

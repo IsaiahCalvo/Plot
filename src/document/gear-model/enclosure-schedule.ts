@@ -39,9 +39,23 @@ function describe(g: GearItem): string {
 /** Panel Type letter and its Sheet for a panel tag; empty when the panel has none. */
 export type TypeOf = (panelTag: string) => { letter: string; sheet: string } | null;
 
-export function enclosureRows(gear: readonly ClosetGear[], typeOf: TypeOf): EnclosureRow[] {
+export function enclosureRows(gear: readonly ClosetGear[], typeOf: TypeOf, layoutOf: (closetKey: string) => string = () => ""): EnclosureRow[] {
   const rows: EnclosureRow[] = [];
   for (const g of gear) {
+    // A pole or outdoor enclosure is a network enclosure: one row per box, its drawing the closet's G page (bughunt 14).
+    if (g.closet.enclosure) {
+      const boxes = g.wall.filter((x) => (g.closet.enclosure === "pole" ? x.kind === "networkSwitch" : x.kind === "outdoorEnclosure"));
+      const cams = g.wall.filter((x) => x.kind === "surge").length;
+      for (const box of boxes) {
+        rows.push({
+          floor: String(g.closet.floor), location: g.closet.name, name: box.tag,
+          description: g.closet.enclosure === "pole" ? "Pole Enclosure (Network), Outdoor PoE Switch" : "Outdoor Enclosure (Network), NEMA 4X",
+          partNumber: box.partNumber || "Typed: choose", panelType: "", drawing: layoutOf(g.closet.key),
+          notes: [`${cams} camera${cams === 1 ? "" : "s"}, a surge protector each`, "120 VAC by the electrician"].join(". "),
+        });
+      }
+      continue;
+    }
     const existing = g.closet.setting.wall === "existing";
     for (const item of g.wall.filter((x) => ACCESS.has(x.kind))) {
       const type = item.panelTag ? typeOf(item.panelTag) : null;
