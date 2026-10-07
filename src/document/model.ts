@@ -1806,10 +1806,10 @@ function renameClosetSwitch(before: PlotDocument, after: PlotDocument, closetId:
   const was = closetsOf(before).find((closet) => closet.id === closetId);
   const now = closetsOf(after).find((closet) => closet.id === closetId);
   if (!was || !now || was.name === now.name) return after;
-  const old = newSwitchName(was);
+  const old = newSwitchName(was, closetsOf(before));
   const equipment = equipmentOf(after);
   if (!equipment.some((item) => item.kind === "switch" && item.closetId === closetId && item.name === old && !item.deviceId)) return after;
-  return { ...after, equipment: equipment.map((item) => (item.kind === "switch" && item.closetId === closetId && item.name === old && !item.deviceId ? { ...item, name: newSwitchName(now) } : item)) };
+  return { ...after, equipment: equipment.map((item) => (item.kind === "switch" && item.closetId === closetId && item.name === old && !item.deviceId ? { ...item, name: newSwitchName(now, closetsOf(after)) } : item)) };
 }
 
 /** A closet's tag on the plan follows its name and room; a deleted tag lets go of the closet (closet-spot.ts). */

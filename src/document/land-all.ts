@@ -35,8 +35,12 @@ export function closetSwitch(host: LandHost, closet: Closet): ClosetSwitch | nul
 }
 
 /** The name a new switch takes in a closet: "SW-MDF". */
-export function newSwitchName(closet: Closet): string {
-  return `SW-${closet.name.trim() || "1"}`;
+export function newSwitchName(closet: Closet, closets: readonly Closet[] = []): string {
+  const name = closet.name.trim() || "1";
+  // Two buildings may each have an MDF; their switches must not both be "SW-MDF" (bughunt 14).
+  const twin = closets.some((other) => other.id !== closet.id && other.name.trim().toLowerCase() === name.toLowerCase());
+  const building = (closet.building ?? "").trim();
+  return twin && building ? `SW-${name} ${building}` : `SW-${name}`;
 }
 
 /** The closet's switch is by others: the closet card's choice, one setting with its "SW (By Others)" words. */
@@ -143,9 +147,9 @@ export function landAllPlan(host: LandHost, closet: Closet): LandAllPlan | null 
     ? { equipmentId: sw.equipment.id }
     : sw?.kind === "device"
       ? { deviceId: sw.device.id, closetId: closet.id }
-      : { newSwitch: { name: newSwitchName(closet), closetId: closet.id, ...(switchByOthers(host, closet) ? { byOthers: true } : {}) } };
+      : { newSwitch: { name: newSwitchName(closet, closetsOf(host)), closetId: closet.id, ...(switchByOthers(host, closet) ? { byOthers: true } : {}) } };
   const lands = [...ports.map((port, index) => ({ runId: runs[index]!.id, port })), ...ampLands];
-  return { closet, switchName: sw?.name ?? newSwitchName(closet), isNew: !sw, count: lands.length, action: { type: "landRuns", on, lands } };
+  return { closet, switchName: sw?.name ?? newSwitchName(closet, closetsOf(host)), isNew: !sw, count: lands.length, action: { type: "landRuns", on, lands } };
 }
 
 export function landAllPlans(host: LandHost): LandAllPlan[] {
@@ -240,7 +244,7 @@ function untieGoneSwitches<H extends LandHost>(host: H): H {
     const closet = closets.find((one) => one.id === item.closetId);
     const { deviceId: _gone, ...rest } = item;
     void _gone;
-    return { ...rest, name: closet ? newSwitchName(closet) : item.name };
+    return { ...rest, name: closet ? newSwitchName(closet, closets) : item.name };
   });
   return { ...host, equipment };
 }

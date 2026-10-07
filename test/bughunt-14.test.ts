@@ -82,4 +82,12 @@ describe("bughunt 14", { timeout: 120000 }, () => {
     await ok("undo", RENO);
     expect((await cells(RENO, "cable")).filter((row) => /SW-MDF port/.test(row.To ?? "")).length).toBe(2);
   });
+
+  it("names two buildings' MDF switches apart, and lists closet names with commas clearly", async () => {
+    await ok("closet", "edit", LOT, "ENC-1, Parking Lot", "--name", "MDF");
+    const to = (await cells(LOT, "cable")).map((row) => row.To);
+    expect(to.some((one) => /^SW-MDF Parking Lot port \d$/.test(one ?? ""))).toBe(true);
+    const reply = await runCommand(root, ["closet", "edit", LOT, "Nope", "--room", "1"]);
+    expect(reply.ok ? "" : reply.error).toContain("This job has: MDF; MDF, Parking Lot.");
+  });
 });
