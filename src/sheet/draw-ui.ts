@@ -9,7 +9,7 @@ import { selectionItems, type PickItem } from "../document/select.ts";
 
 import { viewportBoxInches } from "../document/sheet.ts";
 import { apertureInches, snapPoint, type SnapAxis, type SnapHit } from "../document/snap.ts";
-import { calloutAnchor, calloutKnee, DEFAULT_ARROW_IN, DEFAULT_WEIGHT_IN, defaultStroke, geomSegments, isClosedGeom } from "../document/shapes.ts";
+import { calloutAnchor, calloutKnee, DEFAULT_ARROW_IN, DEFAULT_WEIGHT_IN, defaultStroke, geomSegments, isClosedGeom, textCorners } from "../document/shapes.ts";
 import { arcFromConstruction, circleFromConstruction, type ArcConstruction, type CircleConstruction, type Shape, type StrokeStyle } from "../document/shapes.ts";
 import { cloudOutline } from "../document/cloud.ts";
 import { cloudBorderD, drawsCloud } from "../document/cloud-border.ts";
@@ -713,7 +713,10 @@ export function svgForShape(shape: Shape, px: number, selected: boolean, zoom = 
     const h = geom.heightIn * px;
     // The box's outline is the "White with border" background; None and White draw none.
     visible = textBackgroundOf(geom) === "border" ? `<rect ${attrs} x="${x}" y="${y}" width="${w}" height="${h}" />` : "";
-    extras = `<rect ${hit} x="${x}" y="${y}" width="${w}" height="${h}" />`;
+    // A label turned up a wire (Detach) is hit by its turned box, as it shows.
+    extras = geom.kind === "text" && geom.face && geom.rotDeg
+      ? `<path ${hit} d="${pathFromPoints(textCorners(geom), px, true)}" />`
+      : `<rect ${hit} x="${x}" y="${y}" width="${w}" height="${h}" />`;
     if (geom.kind === "callout") {
       const anchor = calloutAnchor(geom);
       // Survey's callout: tip, one bend point, then the box edge nearest the bend.

@@ -1359,7 +1359,9 @@ function parseGeom(value: unknown): ShapeGeom {
       });
     }
     // Words lifted off a page (Detach) keep the page's own small sizes, down to 3 pt.
-    const sizePt = typeof value.sizePt === "number" && Number.isFinite(value.sizePt) && value.sizePt >= 3 && value.sizePt <= 36 ? { sizePt: value.sizePt } : {};
+    // A cover's big title lifted off its page keeps its size too (up to 144 pt) when it carries the page's face.
+    const most = TEXT_FACES.includes(value.face as TextFace) ? 144 : 36;
+    const sizePt = typeof value.sizePt === "number" && Number.isFinite(value.sizePt) && value.sizePt >= 3 && value.sizePt <= most ? { sizePt: value.sizePt } : {};
     const face = TEXT_FACES.includes(value.face as TextFace) ? { face: value.face as TextFace } : {};
     const rot = face.face && typeof value.rotDeg === "number" && Number.isFinite(value.rotDeg) && value.rotDeg !== 0 ? { rotDeg: value.rotDeg } : {};
     const family = face.face && TEXT_FAMILIES.includes(value.family as TextFamily) ? { family: value.family as TextFamily } : {};

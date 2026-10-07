@@ -128,7 +128,9 @@ export function frontPanelHtml(document: PlotDocument, sheet: Sheet): string {
 
 /** An "Add front Sheets" button for a Project from before them. */
 export function addFrontHtml(document: PlotDocument): string {
-  if (frontSheetOf(document.sections, "cover") && frontSheetOf(document.sections, "legend")) return "";
+  // A page he detached stands for its front page, so the button only shows when one is truly missing.
+  const has = (kind: "cover" | "legend") => Boolean(frontSheetOf(document.sections, kind)) || document.sections.some((section) => section.sheets.some((sheet) => sheet.detachedFrom?.recipe === kind));
+  if (has("cover") && has("legend")) return "";
   return `<div class="pp-actions"><button type="button" class="pp-btn" data-front-create ${canEdit() ? "" : "disabled"} title="Add the Cover, Legend and Drawing List to Section A">Add front Sheets</button></div>`;
 }
 

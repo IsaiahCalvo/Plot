@@ -51,6 +51,9 @@ describe("the cover, Legend, Drawing List and Patching Schedule detach", () => {
       expect(plain.kind).toBe("plan");
       expect(plain.detachedFrom?.recipe).toBe(sheet(school, id).generated!.recipe);
       expect(words(plain.shapes).sort()).toEqual(printed.sort());
+      // Save and open keep every word's size, the cover's big title too.
+      const sizes = (shapes: readonly Shape[]) => shapes.map((shape) => (shape.geom.kind === "text" ? shape.geom.sizePt : 0));
+      expect(sizes(sheet(parsePlot(serializePlot(detached)), id).shapes)).toEqual(sizes(plain.shapes));
       expect(detached.groups.filter((group) => group.sheetId === id).length).toBeGreaterThan(id === "A1" ? 0 : 3);
       // Plot does not draw that page again beside it.
       expect(allSheets(detached).length).toBe(allSheets(school).length);

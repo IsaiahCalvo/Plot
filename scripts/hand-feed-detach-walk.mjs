@@ -63,7 +63,7 @@ export default async function walk(t) {
   await wait(1000);
   check(!/Out of date/.test(await card()), "Update takes Plot's drawing now");
 
-  // Break it: a riser page and a cover keep their own offers; the cover has no Detach.
+  // The cover detaches too now (slice 13 leftovers, scripts/detach-leftovers-look.mjs).
   await open("A1");
-  check((await page.locator("[data-pc-detach]").count()) === 0, "the cover offers no Detach");
+  check((await page.locator("[data-pc-detach]").count()) === 1, "the cover offers Detach");
 }
