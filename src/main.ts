@@ -1494,8 +1494,8 @@ function bind(): void {
       onZoomSheetView: (viewId, zoom) => {
         void zoomSheetView(viewId, zoom);
       },
-      onResizeNotes: (widthIn, heightIn) => {
-        void resizeNotes(widthIn, heightIn);
+      onResizeNotes: (box) => {
+        void resizeNotes(box);
       },
       onAddNotes: () => {
         void addNotes();
@@ -3447,12 +3447,12 @@ async function moveNotes(xIn: number, yIn: number): Promise<void> {
   }
 }
 
-async function resizeNotes(widthIn: number, heightIn: number): Promise<void> {
+async function resizeNotes(box: { xIn: number; yIn: number; widthIn: number; heightIn: number }): Promise<void> {
   if (!state.document || !state.selectedSheetId) {
     return;
   }
   try {
-    dragWrite("drag:notes-size", { type: "resizeNotes", sheetId: state.selectedSheetId, widthIn, heightIn }, "Resize Notes frame");
+    dragWrite("drag:notes-size", { type: "resizeNotes", sheetId: state.selectedSheetId, ...box }, "Resize Notes frame");
     window.clearTimeout(fieldSaveTimer);
     fieldSaveTimer = window.setTimeout(() => {
       void persistOpen("Saved Notes");

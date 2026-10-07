@@ -212,4 +212,17 @@ describe("bughunt 18: a three-story K-12 addition", { timeout: 240000 }, () => {
     expect(idf2.direct?.find((run) => run.code.includes("U5"))?.lines).toEqual(["To NQ-E7030", "(MDF)"]);
     expect(idf2.onward?.[0]?.closet.name).toBe("MDF");
   });
+
+  it("buys an NQ-E7030 bridge for the classroom stations", async () => {
+    const shown = (await ok("schedule", "show", JOB, "bom")) as { groups: Rows[] };
+    const head = shown.groups.find((g) => g.heading === "Head End")!.rows.map((r) => r.cells);
+    const bridge = head.find((row) => row["Part Number"] === "NQ-E7030")!;
+    expect(bridge.Qty).toBe("1");
+    expect(bridge.Where).toContain("PA-1-01");
+  });
+
+  it("runs no LENS input line from the head end on a job with no LENS", async () => {
+    const rows = await cells(JOB, "cable");
+    expect(rows.filter((row) => row.From === "PA-1-01").map((row) => row.To).join(" ")).not.toContain("LENS");
+  });
 });

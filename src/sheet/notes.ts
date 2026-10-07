@@ -11,9 +11,8 @@ import {
   type PlotSelection,
   type Sheet,
 } from "../document/model.ts";
-import { MIN_NOTES_HEIGHT_IN, MIN_NOTES_WIDTH_IN } from "../document/notes.ts";
-import { viewportBoxInches } from "../document/sheet.ts";
-import { PX_PER_IN } from "./camera.ts";
+import { NOTES_LAYOUT } from "../document/notes-layout.ts";
+import { bindNotesDrag, notesHandlesHtml } from "./notes-handles.ts";
 import type { NoteRefHost } from "../document/note-refs.ts";
 import { notePrintsHtml, notesLibraryHtml } from "./notes-library-pane.ts";
 import { notesLiveHtml } from "./notes-live-pane.ts";
@@ -176,15 +175,19 @@ export function renderNotesFrameHtml(input: {
             <input class="notes-number" data-note-number type="text" inputmode="numeric" value="${note.number}" aria-label="Note number" />
             <span aria-hidden="true">.</span>
           </span>
-          ${noteFieldHtml(undefined, shown, `<textarea class="notes-text" data-note-text rows="2" aria-label="Note ${note.number}"${raw}>${escapeAttr(shown)}</textarea>`, "notes-field")}
+          ${noteFieldHtml(undefined, shown, `<textarea class="notes-text" data-note-text rows="1" aria-label="Note ${note.number}"${raw}>${escapeAttr(shown)}</textarea>`, "notes-field")}
         </li>`;
     })
     .join("");
+  const L = NOTES_LAYOUT;
+  // One layout for screen and paper (notes-layout.ts): draw.css reads these sizes, in paper inches.
+  const vars = `--nt-size:${L.textIn}in;--nt-line:${L.lineIn}in;--nt-head:${L.headPitchIn - L.lineIn}in;--nt-num:${L.numberIndentIn}in;--nt-text:${L.textIndentIn - L.numberIndentIn}in;--nt-pad:${L.padIn}in`;
+  const picked = selectedId !== null && input.frame.notes.some((note) => note.id === selectedId);
   return `
-    <div class="notes-frame ${input.pendingMarker ? "is-passive" : ""}" data-notes-frame style="left:${input.frame.xIn * input.pxPerIn}px;top:${input.frame.yIn * input.pxPerIn}px;width:${input.frame.widthIn * input.pxPerIn}px;height:${input.frame.heightIn * input.pxPerIn}px">
-      <p class="notes-heading" data-notes-move>${NOTES_HEADING}</p>
+    <div class="notes-frame ${input.pendingMarker ? "is-passive" : ""} ${picked ? "is-picked" : ""}" data-notes-frame data-notes-move style="left:${input.frame.xIn * input.pxPerIn}px;top:${input.frame.yIn * input.pxPerIn}px;width:${input.frame.widthIn * input.pxPerIn}px;height:${input.frame.heightIn * input.pxPerIn}px;${vars}">
+      <p class="notes-heading">${NOTES_HEADING}</p>
       <ol class="notes-list">${items}</ol>
-      <button type="button" class="notes-resize" data-notes-resize aria-label="Resize Notes"></button>
+      ${notesHandlesHtml()}
     </div>`;
 }
 
@@ -256,7 +259,7 @@ export function bindNotesFrame(input: {
   onSelectNote: (noteId: string | null) => void;
   onEditNote: (noteId: string, patch: { number?: number; text?: string }) => void;
   onMoveNotes: (xIn: number, yIn: number) => void;
-  onResizeNotes: (widthIn: number, heightIn: number) => void;
+  onResizeNotes: (box: { xIn: number; yIn: number; widthIn: number; heightIn: number }) => void;
 }): void {
   const frame = input.root.querySelector<HTMLElement>("[data-notes-frame]");
   if (!frame || !input.sheet.notes) {
@@ -268,14 +271,8 @@ export function bindNotesFrame(input: {
     if (!noteId) {
       return;
     }
-    row.addEventListener("pointerdown", (event) => {
-      if (event.target instanceof HTMLInputElement || event.target instanceof HTMLTextAreaElement) {
-        // The field's own focus picks the note. Picking it here repainted the
-        // row before the caret landed, so the first click on a note typed nowhere.
-        return;
-      }
-      input.onSelectNote(noteId);
-    });
+    // A press on the row drags the box (notes-handles.ts); a click types in the
+    // note, and the field's own focus picks it.
     const numberField = row.querySelector<HTMLInputElement>("[data-note-number]");
     numberField?.addEventListener("change", () => {
       const number = Number(numberField.value);
@@ -301,86 +298,14 @@ export function bindNotesFrame(input: {
     });
   });
 
-  let moving = false;
-  let resizing = false;
-  let grabX = 0;
-  let grabY = 0;
-  let live = {
-    xIn: input.sheet.notes.xIn,
-    yIn: input.sheet.notes.yIn,
-    widthIn: input.sheet.notes.widthIn,
-    heightIn: input.sheet.notes.heightIn,
-  };
-
-  const applyBox = (xIn: number, yIn: number, widthIn: number, heightIn: number): void => {
-    // Inside the drawing area, clear of the title block, as the document keeps it (notes-fit.ts).
-    const area = viewportBoxInches(input.sheet);
-    const nextWidth = Math.min(Math.max(widthIn, MIN_NOTES_WIDTH_IN), area.w);
-    const nextHeight = Math.min(Math.max(heightIn, MIN_NOTES_HEIGHT_IN), area.h);
-    const nextX = Math.min(Math.max(xIn, area.x), area.x + area.w - nextWidth);
-    const nextY = Math.min(Math.max(yIn, area.y), area.y + area.h - nextHeight);
-    live = { xIn: nextX, yIn: nextY, widthIn: nextWidth, heightIn: nextHeight };
-    frame.style.left = `${nextX * PX_PER_IN}px`;
-    frame.style.top = `${nextY * PX_PER_IN}px`;
-    frame.style.width = `${nextWidth * PX_PER_IN}px`;
-    frame.style.height = `${nextHeight * PX_PER_IN}px`;
-  };
-
-  frame.querySelector("[data-notes-move]")?.addEventListener("pointerdown", (event) => {
-    if (!(event instanceof PointerEvent) || event.button !== 0 || input.locked) {
-      return;
-    }
-    const origin = paperInchesFromClient(input.paper, input.sheet, event.clientX, event.clientY);
-    moving = true;
-    grabX = origin.xIn - live.xIn;
-    grabY = origin.yIn - live.yIn;
-    frame.classList.add("is-moving");
-    frame.setPointerCapture(event.pointerId);
-    event.preventDefault();
-    event.stopPropagation();
+  bindNotesDrag({
+    frame,
+    paper: input.paper,
+    sheet: input.sheet,
+    locked: input.locked,
+    onMove: input.onMoveNotes,
+    onResize: input.onResizeNotes,
   });
-
-  frame.querySelector("[data-notes-resize]")?.addEventListener("pointerdown", (event) => {
-    if (!(event instanceof PointerEvent) || event.button !== 0 || input.locked) {
-      return;
-    }
-    resizing = true;
-    frame.classList.add("is-resizing");
-    frame.setPointerCapture(event.pointerId);
-    event.preventDefault();
-    event.stopPropagation();
-  });
-
-  frame.addEventListener("pointermove", (event) => {
-    if (!moving && !resizing) {
-      return;
-    }
-    const point = paperInchesFromClient(input.paper, input.sheet, event.clientX, event.clientY);
-    if (moving) {
-      const xIn = point.xIn - grabX;
-      const yIn = point.yIn - grabY;
-      applyBox(xIn, yIn, live.widthIn, live.heightIn);
-      input.onMoveNotes(xIn, yIn);
-      return;
-    }
-    const widthIn = point.xIn - live.xIn;
-    const heightIn = point.yIn - live.yIn;
-    applyBox(live.xIn, live.yIn, widthIn, heightIn);
-    input.onResizeNotes(widthIn, heightIn);
-  });
-
-  const endDrag = (): void => {
-    if (moving) {
-      moving = false;
-      frame.classList.remove("is-moving");
-    }
-    if (resizing) {
-      resizing = false;
-      frame.classList.remove("is-resizing");
-    }
-  };
-  frame.addEventListener("pointerup", endDrag);
-  frame.addEventListener("pointercancel", endDrag);
 }
 
 export function notesHint(input: {
@@ -392,7 +317,7 @@ export function notesHint(input: {
     return "Notes · Click the Viewport to drop a Marker · Esc cancels";
   }
   if (input.hasNotes && input.focus === "sheet") {
-    return "Sheet · Drag “Note:” to move the frame · Drag a corner to resize · Place Markers in the Viewport";
+    return "Sheet · Drag the notes to move them · Drag a side or corner to resize · Place Markers in the Viewport";
   }
   return "";
 }
