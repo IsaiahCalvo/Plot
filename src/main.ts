@@ -1,4 +1,5 @@
 import { FLOOR_HINT, floorLabel, parseFloor } from "./document/floor-label.ts";
+import { notesGoTo } from "./sheet/notes-goto.ts";
 import { devicesLandedOn, landedOnWords } from "./document/landed-on.ts";
 import { onPlanTextRead, usePdfjs, type PdfjsLike } from "./document/plan-text-read.ts";
 import { openMenuAt } from "./sheet/context-menu-bind.ts";
@@ -3380,6 +3381,17 @@ async function addNotes(): Promise<void> {
   try {
     // In empty paper, clear of the plan and the title block (critique 6).
     const onDesk = findSheet(state.document, state.selectedSheetId);
+    const goTo = notesGoTo(onDesk);
+    if (onDesk && goTo) {
+      if (goTo.noteId) state.document = applyTracked({ document: state.document, action: { type: "selectNote", sheetId: onDesk.id, noteId: goTo.noteId } });
+      state.selectedDeviceId = null;
+      state.chrome = { ...CHROME_CLOSED, stencil: state.chrome.stencil };
+      openLeftPanel("notes");
+      setStatus(goTo.status);
+      render();
+      if (goTo.noteId) focusNoteRow(goTo.noteId);
+      return;
+    }
     const at = onDesk && !onDesk.notes ? pickNotesCorner(state.document, onDesk, { widthIn: GENERAL_NOTES_WIDTH_IN, heightIn: NOTES_ROOM_IN })?.box : undefined;
     state.document = applyTracked({
       document: state.document,
