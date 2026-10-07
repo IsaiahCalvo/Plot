@@ -4,6 +4,7 @@ import { labelUnderRule, typicalWiring } from "../typical-gen-input.ts";
 import type { Conductor, CableSpec as WiringCable } from "../typical-gen/types.ts";
 import { findTypical, type Typical } from "../typicals.ts";
 import { pimNumber } from "./pim-number.ts";
+import { tagNumber } from "./tag-number.ts";
 import { portViewOfEnd, type PortView } from "./patch.ts";
 import { equipmentOf, runsOf, type CableRun, type Equipment, type LinkLists, type RunEnd } from "./types.ts";
 
@@ -158,7 +159,8 @@ export function cableTag(host: ResolveHost, run: CableRun): string {
     const order = [...new Set((tail.match(/\b([a-z])\1\b/gi) ?? []).map((ph) => ph.toLowerCase()))];
     const zone = deviceField(device, "zone").trim().split(/\s+/)[0] ?? "";
     // A PIM run takes the floor's PIM number, shared by C2 doors and M4 gateways (pim-number.ts).
-    const seq = /^PIM$/i.test(head) ? pimNumber(host, device) : device.sequence;
+    // Any other takes the Device's tag number: its own, unless another Device's tag has it (tag-number.ts).
+    const seq = /^PIM$/i.test(head) ? pimNumber(host, device) : tagNumber(host, device);
     const byPlace = (ph: string): string => {
       const at = order.indexOf(ph.toLowerCase());
       return at === order.length - 1 ? two(seq) : at === order.length - 2 ? two(device.buildingFloor) : ph;

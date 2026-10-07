@@ -107,7 +107,7 @@ describe("the link checker on school systems", () => {
     expect(words.filter((text) => /undefined/.test(text))).toEqual([]);
     expect(words.filter((text) => /^Wrong Typical: (ST|CW)/.test(text))).toEqual([]);
     expect(words.filter((text) => /\((S1|U1)\) has no far end/.test(text))).toEqual([]);
-    expect(words.filter((text) => /cables are tagged ZN-/.test(text))).toEqual([]);
+    expect(words.filter((text) => /cables share tag ZN-/.test(text))).toEqual([]);
   });
 
   it("never reads a switch name as a rack number in a cable label", async () => {

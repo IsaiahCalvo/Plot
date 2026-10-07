@@ -148,7 +148,14 @@ function checkDevice(host: CheckHost, device: Device, typical: Typical | null, r
   return out;
 }
 
-/** Every link problem in the job, problems before notes. */
+const COUNT_WORDS = ["", "One", "Two", "Three", "Four", "Five", "Six", "Seven", "Eight", "Nine"];
+const countWord = (n: number): string => COUNT_WORDS[n] ?? String(n);
+
+/**
+ * Every link problem in the job, problems before notes. Plot's own tags never clash now (tag-number.ts
+ * moves the second Device's number), so "Two cables share tag X" means a tag typed by hand, or an edit
+ * outside Plot, made one the same as another.
+ */
 export function checkModel(host: CheckHost): ModelFinding[] {
   const devices = new Map(host.devices.map((device) => [device.id, device]));
   const byId = new Map(runsOf(host).map((run) => [run.id, run]));
@@ -182,7 +189,7 @@ export function checkModel(host: CheckHost): ModelFinding[] {
     const zoneLine = (run: CableRun): boolean => run.cableTypeId === same[0]!.cableTypeId && systemLanded(host, run, run.a.kind === "device" ? devices.get(run.a.deviceId) : undefined) && deviceTypical(host, devices.get((run.a as { deviceId: string }).deviceId)!)?.kind === "av";
     if (same.every(zoneLine)) continue;
     const first = same[0]!;
-    out.push(finding("Tag", `ctag:${first.id}`, `${same.length} cables are tagged ${cableTag(host, first)}. Give each its own label.`, { runId: first.id, ...(first.a.kind === "device" ? { deviceId: first.a.deviceId } : {}) }));
+    out.push(finding("Tag", `ctag:${first.id}`, `${countWord(same.length)} cables share tag ${cableTag(host, first)}. Give each its own label.`, { runId: first.id, ...(first.a.kind === "device" ? { deviceId: first.a.deviceId } : {}) }));
   }
   for (const same of seen.values()) {
     if (same.length > 1) out.push(finding("Tag", `twice:${same[0]!.id}`, `${same.length} Devices are tagged ${same[0]!.name}.`, { deviceId: same[0]!.id }));

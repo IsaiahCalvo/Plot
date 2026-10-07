@@ -57,7 +57,7 @@ await pass("desk-1440", { width: 1440, height: 900 }, async (ctx, page) => {
   await ctx.shot(page, "1-old-job-opens");
   let list = await findings(page);
   ctx.report("copied-row-caught", list.some((t) => t.startsWith("Port taken: C-1-08 and C-1-09 both land on SW1 patch panel port PP-8.")), { list });
-  ctx.report("two-cables-two-tags", !list.some((t) => /cables are tagged/.test(t)));
+  ctx.report("two-cables-two-tags", !list.some((t) => /cables share tag/.test(t)));
 
   // Show on the clash picks C-1-08 on its Sheet.
   await row(page, "Port taken").locator("[data-link-show]").click();

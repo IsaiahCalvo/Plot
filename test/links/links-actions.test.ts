@@ -68,7 +68,7 @@ describe("ports and tags", () => {
   it("keeps one tag for a Device's two cables of one code, with no -2", () => {
     let doc = drop(job(), "block-c");
     doc = act(doc, { type: "setDeviceCable", deviceIds: [doc.devices[0]!.id], value: a1(doc, 2) });
-    expect(texts(doc).some((text) => /cables are tagged/.test(text))).toBe(false);
+    expect(texts(doc).some((text) => /cables share tag/.test(text))).toBe(false);
     const runs = runsOfDevice(doc, doc.devices[0]!.id);
     expect(runs).toHaveLength(2);
     expect(runs.map((run) => cableTag(doc, run))).toEqual([doc.devices[0]!.name, doc.devices[0]!.name]);

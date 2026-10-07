@@ -1,6 +1,7 @@
 import type { Device } from "../device.ts";
 import { typicalWiring } from "../typical-gen-input.ts";
 import { findTypical, type Typical } from "../typicals.ts";
+import { tagNumber, type TagHost } from "./tag-number.ts";
 
 /**
  * PIM runs are numbered across a floor, not per Block: a C2 door (CR-2-01) and an M4 gateway (GW-2-01)
@@ -53,7 +54,11 @@ export function pimNumber(host: Host, device: Device): number {
   return numbers(host).get(device.id) ?? device.sequence;
 }
 
-/** The Device with its sequence swapped for its PIM number when the label is a PIM's, for cableTag(rule, device). */
-export function numberedFor<T extends Device>(host: Host, device: T, rule: string): T {
-  return isPimRule(rule) ? { ...device, sequence: pimNumber(host, device) } : device;
+/**
+ * The Device with its sequence swapped for the number its tags carry, for cableTag(rule, device):
+ * its PIM number on a PIM label, else its tag number (tag-number.ts: its own, unless a clash moved it).
+ */
+export function numberedFor<T extends Device>(host: Host & Partial<TagHost>, device: T, rule: string): T {
+  const n = isPimRule(rule) ? pimNumber(host, device) : tagNumber(host, device);
+  return n === device.sequence ? device : { ...device, sequence: n };
 }
