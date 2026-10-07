@@ -160,9 +160,10 @@ export function landAllPlan(host: LandHost, closet: Closet): LandAllPlan | null 
     return { closet, switchName: `${head.name} TL-SG1016PE`, isNew: false, count: ampLands.length, action: { type: "landRuns", on: ampLands[0]!.on, lands: ampLands } };
   }
   const sw = closetSwitch(host, closet);
-  if (isPoleCloset(closet) && ampLands.length === 0 && (!sw || sw.kind === "equipment")) {
+  if (isPoleCloset(closet) && ampLands.length === 0) {
     // A pole's cables land on its NetWay's four PoE ports, and a fifth camera takes a second NetWay (pole-switch.ts).
-    const lands = poleLands(host, closet, runs, newSwitchName(closet, closetsOf(host)));
+    // A Switch Device placed in the pole is that NetWay (UI audit 18).
+    const lands = poleLands(host, closet, runs, newSwitchName(closet, closetsOf(host)), sw?.kind === "device" ? sw.device : undefined);
     if (lands.length === 0) return null;
     return { closet, switchName: lands[0]!.name, isNew: !sw, count: lands.length, action: poleLandAction(lands) };
   }
