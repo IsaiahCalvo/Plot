@@ -127,6 +127,11 @@ function installationWord(words: string): string {
   return "";
 }
 
+/** The words after a detail title's dash: "Pendant" in "Verkada Multisensor – Pendant". */
+function mountWords(subtitle: string): string {
+  return /[–-]\s*([^–-]+)$/.exec(subtitle)?.[1] ?? "";
+}
+
 function hardwareOf(host: SetScheduleHost, device: Device): { type: string; form: string; installation: string; maker: string; part: string; part1: string; part2: string; inOut: string; home: string } {
   const typical = typicalOf(host, device);
   const keyed = [...(typical?.parts ?? [])].sort((a, b) => a.key - b.key);
@@ -137,8 +142,14 @@ function hardwareOf(host: SetScheduleHost, device: Device): { type: string; form
   const run = homeRuns(typical)[0];
   return {
     type: cameraTypeWord(`${typical?.subtitle ?? ""} ${first?.description ?? ""}`) || typical?.subtitle || "",
-    form: formWords(`${typical?.subtitle ?? ""} ${first?.description ?? ""}`),
-    installation: installationWord(`${mount?.label ?? ""} ${second?.description ?? ""}`) || mount?.label || second?.description || "",
+    // A camera with no dome or bullet in its words (Verkada's CH53-E) takes the catalog's own name, "Multisensor Camera" (UI audit 13).
+    form: formWords(`${typical?.subtitle ?? ""} ${first?.description ?? ""}`) || (/camera$/i.test(first?.description ?? "") ? first!.description : ""),
+    // A detail with no mount kit says its mount in its title ("Verkada Multisensor – Pendant").
+    installation:
+      installationWord(`${mount?.label ?? ""} ${second?.description ?? ""}`) ||
+      installationWord(mountWords(typical?.subtitle ?? "")) ||
+      mount?.label ||
+      (/mount|bracket|arm|pendant|cap|box/i.test(second?.description ?? "") ? second!.description : ""),
     maker: first?.maker ?? "",
     part: first?.partNumber ?? "",
     part1: second?.partNumber ?? "",

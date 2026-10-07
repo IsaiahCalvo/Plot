@@ -102,4 +102,13 @@ describe("UI audit 13", { timeout: 60000 }, () => {
     const none = { sections: [{ letter: "N", sheets: [] }] };
     expect(liveNoteText(none, "Reference to SEC-N series drawings for mounting type.")).toBe("Reference to the Camera Schedule for mounting type.");
   });
+
+  it("fills N01's Description, Surface and Installation for the multisensors from their Typical", () => {
+    const table = tableRows(setScheduleOf(sample(), "camera"));
+    const col = (name: string) => table[0]!.indexOf(name);
+    const row = table.find((r) => r[col("Device Name")] === "C-1-09")!;
+    expect([row[col("Device Description")], row[col("Surface")], row[col("Installation")], row[col("Wall Type")]]).toEqual(["Multisensor Camera", "Ceiling", "Pendant", "N/A"]);
+    const blank = table.slice(1).filter((r) => /^C-/.test(r[col("Device Name")] ?? "") && ![r[col("Device Description")], r[col("Surface")], r[col("Installation")]].every(Boolean));
+    expect(blank.map((r) => [r[col("Device Name")], r[col("Device Description")], r[col("Surface")], r[col("Installation")]])).toEqual([]);
+  });
 });
