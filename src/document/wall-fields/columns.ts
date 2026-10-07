@@ -92,7 +92,8 @@ function enclosureColumn(gear: ClosetGear, keys: Map<string, number>): Prim[] {
   const { rows, total } = currentRows(gear);
   return stack(enclosurePrims(gear, (g) => keys.get(g.id)), [
     keyBlock(gear.wall, keys),
-    (y, w) => (rows.length ? table("Current (120 VAC, by the electrician)", ["Equipment", "Max. Amps"], rows, [rows.some((r) => !/ A$/.test(r[1])) ? "Total of published currents" : "Total", amps(total)], 0, y, w) : null),
+    // A NetWay publishes no current here: no total of nothing.
+    (y, w) => (rows.length ? table("Current (120 VAC, by the electrician)", ["Equipment", "Max. Amps"], rows, rows.some((r) => / A$/.test(r[1])) ? ["Total of published currents", amps(total)] : null, 0, y, w) : null),
     termBlock(gear.wall),
   ]);
 }
