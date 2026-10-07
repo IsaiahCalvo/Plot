@@ -636,3 +636,11 @@ Look: `scripts/tab-card-width-look.mjs` (Sample School, Two-Story, Demo Office a
 - 2026-10-07 (made by Claude, Isaiah may overrule): Each recorded issue keeps the cable tags it went out with. The Issue dialog lists every tag that changed since the last issue, first, under "Cable tags changed since revision 0: re-label these cables" ("CR-D-01-01 is now CR-D-01-02 (CR-1-01)."). An issue recorded before this is read as Plot tagged cables then, each Device on its own number, so an old job that clashed lists the tags that moved.
 - 2026-10-07 (made by Claude, Isaiah may overrule): A CLI step that renames (a Device's tag, number, floor or Door field, or a Typical's label rule) lists the cable tags it changed in its reply, under changes.tags. The checker's tag clash reads "Two cables share tag CR-D-01-01. Give each its own label." Plot's own tags no longer clash, so it means a tag typed by hand.
 - 2026-10-07 (made by Claude, Isaiah may overrule): Cable tags follow the Device's number, not its typed tag: renaming CR-1-01 to CR-1-05 in the Tag field keeps CR-D-01-01. Renumber moves them. Left as it was.
+
+### Bughunt 13 (`docs/ui/build-v4/BUGHUNT-13.md`)
+
+- 2026-10-07 (made by Claude, Isaiah may overrule): The Patching Schedule's Location prints the room, "Unplaced" for a Device on no plan, or nothing. It no longer prints the Sheet number ("B01") when Plot finds no room; the Excel file keeps its own Sheet column.
+- 2026-10-07 (made by Claude, Isaiah may overrule): A note that points at the Legend, the cover or the Drawing List warns at Issue when the set has none. Only the riser stays quiet, since a one-closet job has none.
+- 2026-10-07 (made by Claude, Isaiah may overrule): A door with no panel on its plan lands on the panel on its floor, else the nearest floor below, else the nearest above. I01 and the Cable Schedule always name the panel H02 lands it on.
+- 2026-10-07 (made by Claude, Isaiah may overrule): After a schedule import, the imported file is the base the next import compares against, so cells he left alone in the file never count as his edits.
+- 2026-10-07 (made by Claude, Isaiah may overrule): Issue warns when a match line says SEE a Sheet that is out of the set. A second match line drawn on top of one to the same Sheet is refused.
