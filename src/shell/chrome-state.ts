@@ -22,6 +22,7 @@ export type FlyoutName =
   | "g-place"
   | "g-modify"
   | "g-edit"
+  | "g-sets"
   | "snap"
   | "zoom"
   | "sheet-tab";

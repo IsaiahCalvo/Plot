@@ -8,6 +8,7 @@ import { phonePaneTabsHtml } from "./left-panel.ts";
 import { statusFacts } from "./contracts.ts";
 import { tipAttrs } from "./tooltip.ts";
 import { slot } from "./paint-slots.ts";
+import { projectWindowHtml } from "./project-window.ts";
 import { keyText } from "./keymap.ts";
 import { otherFileName } from "./open-file-name.ts";
 
@@ -37,12 +38,12 @@ export type RailInput = {
 export function renderPropsHeaderHtml(input: { document: PlotDocument; busy: boolean; openFile?: string | null }): string {
   const name = input.document.project.name;
   const file = otherFileName(name, input.openFile);
-  const tip = input.openFile ? `${name} · open file ${input.openFile} · rename in the Menu` : `${name} · rename in the Menu`;
+  const tip = input.openFile ? `${name} · open file ${input.openFile} · click for the Project settings` : `${name} · click for the Project settings`;
   // Nothing to Issue until there is a Sheet.
   const empty = allSheets(input.document).length === 0;
   return `
     <header class="props-head">
-      <button type="button" class="project-name${file ? " has-file" : ""}" data-toggle-chrome="file" ${tipAttrs(tip, null, "bottom")}><span>${escapeAttr(name)}</span>${file ? `<span class="project-file" data-open-file>${escapeAttr(file)}</span>` : ""}</button>
+      <button type="button" class="project-name${file ? " has-file" : ""}" data-rail-window="project" aria-haspopup="dialog" ${tipAttrs(tip, null, "bottom")}><span>${escapeAttr(name)}</span>${file ? `<span class="project-file" data-open-file>${escapeAttr(file)}</span>` : ""}</button>
       ${renderSaveStateHtml()}
       <button type="button" class="props-expand" data-props-expand aria-expanded="true" aria-label="Show or fold the properties" data-tip="Properties" data-tip-side="bottom"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button>
       <button type="button" class="p-btn is-primary" id="print-set" ${input.busy || empty ? "disabled" : ""} data-tip="${empty ? "Add a Sheet to Issue" : "Issue a PDF of this set"}" data-tip-key="${keyText("issue")}" data-tip-side="bottom">Issue</button>
@@ -60,6 +61,7 @@ export function renderContextRailHtml(input: RailInput): string {
       <div class="props-body" data-props-body>
         ${slot("props", renderSelectionSectionHtml({ document: input.document, sheet, tool: input.tool }))}
       </div>
+      ${slot("project-window", projectWindowHtml(input.document))}
       ${renderBottomStripHtml({ scaleLabel: scale, hasUnderlay: Boolean(sheet?.viewport.underlay) })}
     </aside>`;
 }

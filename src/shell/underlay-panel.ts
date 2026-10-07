@@ -26,10 +26,10 @@ function percent(opacity: number): string {
   return `${Math.round(opacity * 100)}%`;
 }
 
-export function underlaySectionHtml(sheet: Sheet): string {
+function underlayParts(sheet: Sheet): { everyday: string; file: string } | null {
   const underlay = sheet.viewport.underlay;
   if (!underlay) {
-    return "";
+    return null;
   }
   const source = underlay.source;
   const file = source.kind === "pdf" ? `${source.fileName}, page ${source.page}` : source.fileName;
@@ -44,16 +44,47 @@ export function underlaySectionHtml(sheet: Sheet): string {
       <input type="range" min="${Math.round(MIN_UNDERLAY_OPACITY * 100)}" max="100" step="5" value="${value}" data-underlay-opacity aria-label="Underlay opacity" aria-valuetext="${percent(display.opacity)}" style="--fill-pct:${value}%" ${off} />
       <output class="pp-slider-value num" data-underlay-opacity-value>${percent(display.opacity)}</output>
     </div>`;
-  const rows = `
-    ${ppKit.row("File", `<span class="pp-static pp-ellipsis" title="${ppKit.esc(file)}">${ppKit.esc(file)}</span>`)}
+  installUnderlayPanelListeners();
+  return {
+    everyday: `
     ${ppKit.row("Display", `<div class="seg pp-seg" role="group" aria-label="Underlay display">${tones}</div>`)}
-    ${ppKit.row("Opacity", slider)}
+    ${ppKit.row("Opacity", slider)}`,
+    file,
+  };
+}
+
+/**
+ * Underlay in the rail (right-rail redesign): Display and Opacity, the two he
+ * changes. The file, the scale warning, Move, Lock, Replace, Remove and Trace
+ * go behind More; Move and Lock are also on a right-click on the plan.
+ */
+export function underlaySectionHtml(sheet: Sheet): string {
+  const parts = underlayParts(sheet);
+  return parts ? ppKit.section("underlay", "Underlay", parts.everyday) : "";
+}
+
+/** The Underlay's two everyday rows, for the page rail's own section. */
+export function underlayRowsHtml(sheet: Sheet): string {
+  return underlayParts(sheet)?.everyday ?? "";
+}
+
+/** True when the plan's own scale note is wrong on this Sheet: More gets a warning mark. */
+export function underlayNeedsLook(sheet: Sheet): boolean {
+  return planScaleNote(sheet) !== "";
+}
+
+/** What More holds for the Underlay: its file, the warning, the rare verbs, and Trace. */
+export function underlayMoreHtml(sheet: Sheet): string {
+  const parts = underlayParts(sheet);
+  if (!parts) return "";
+  const off = ppKit.canEdit() ? "" : "disabled";
+  const rows = `
+    ${ppKit.row("File", `<span class="pp-static pp-ellipsis" title="${ppKit.esc(parts.file)}">${ppKit.esc(parts.file)}</span>`)}
     ${planScaleNote(sheet)}
     ${ppKit.row("Position", `<button type="button" class="p-btn" data-move-plan title="Slide the plan in its frame; everything on an unlocked Layer goes with it" ${off}>Move plan</button>`)}
     ${ppKit.row("Lock", planLockButton(sheet, off))}
     ${ppKit.row("Plan", `<div class="pp-inline-actions"><button type="button" class="pp-btn pp-btn-inline" data-underlay-replace title="Choose another PDF or image for this Viewport" ${off}>Replace…</button><button type="button" class="pp-btn pp-btn-inline" data-underlay-remove title="Take the floor plan off this Sheet; your work stays" ${off}>Remove</button></div>`)}`;
-  installUnderlayPanelListeners();
-  return ppKit.section("underlay", "Underlay", rows) + traceSectionHtml(sheet);
+  return ppKit.section("underlay-more", "Floor plan", rows) + traceSectionHtml(sheet);
 }
 
 /**
