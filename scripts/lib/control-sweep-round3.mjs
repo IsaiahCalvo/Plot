@@ -42,7 +42,8 @@ const handWithGear = async (page) => {
 
 export const ROUND3_SURFACES = [
   // Gap 2: the view card on a view with Devices in it.
-  { name: "View card over Devices", where: "desk", root: "[data-enlarged-card]", round: 3, pdf: true, skip: COMMON_SKIP, setup: viewOverDevices },
+  // The view holds ACP-1-01, SW-1-01 and IC-1-01: their Layers are the boxes tried (a family's first three).
+  { name: "View card over Devices", where: "desk", root: "[data-enlarged-card]", round: 3, pdf: true, skip: [...COMMON_SKIP, ...["cameras", "doors", "motions", "buttons"].map((l) => `data-viewport-layer=layer-${l}|`)], setup: viewOverDevices },
   { name: "View card, view turned 30°", where: "desk", root: "[data-enlarged-card]", round: 3, pdf: true, skip: COMMON_SKIP, setup: async (page) => {
     await openSheet(page, "B1");
     await addView(page);
