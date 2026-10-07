@@ -119,7 +119,7 @@ function enclosure(p: Placed, x0: number, y0: number, key: number | undefined): 
   const inside = wordsInside(g);
   if (inside) {
     words.forEach((s, k) => out.push({ t: "text", x: cx, y: y + pt(7 + k * 6), s, size: TEXT.body, anchor: "middle", bold: k === 0, tag: "gearWords" }));
-    if (fits(sizeText(g), w) && h > pt(44)) out.push({ t: "text", x: cx, y: y + h - pt(3), s: sizeText(g), size: TEXT.body * 0.8, anchor: "middle", tag: "gearSize" });
+    if (fits(sizeText(g), w) && h > pt(44)) out.push({ t: "text", x: cx, y: y + h - pt(3), s: sizeText(g), size: TEXT.body, anchor: "middle", tag: "gearSize" });
   } else {
     // Too small for its words (an AC12, a UTI1): beside it on the right when its column has the room, clear of the
     // nipples along its top; else under it, in the room packWall left.
@@ -137,7 +137,7 @@ function enclosure(p: Placed, x0: number, y0: number, key: number | undefined): 
   if (hardWired(g)) {
     const j = 2 * R;
     out.push(rect(x + w - j * 0.5, y + h - j * 1.5, j, j, "jbox", WEIGHT.thin, "#ffffff"));
-    out.push({ t: "text", x: x + w + j * 0.5 + pt(1), y: y + h - j * 0.5 + pt(1.5), s: "J", size: TEXT.body * 0.8, tag: "jbox" });
+    out.push({ t: "text", x: x + w + j * 0.5 + pt(1), y: y + h - j * 0.5 + pt(1.5), s: "J", size: TEXT.body, tag: "jbox" });
   }
   return out;
 }
@@ -157,7 +157,7 @@ export function wallPrims(gear: ClosetGear, keyOf: (g: GearItem) => number | und
   // The trough and the incoming home runs.
   const ty = y0 + MARGIN * R;
   out.push(rect(x0 + MARGIN * R, ty, plyW - 2 * MARGIN * R, TROUGH * R, "trough", WALL_WEIGHT.trough, "#ffffff"));
-  out.push({ t: "text", x: x0 + plyW / 2, y: ty + TROUGH * R / 2 + pt(1.8), s: "4\"x4\" Wiring Trough", size: TEXT.body * 0.8, anchor: "middle", tag: "troughLabel" });
+  out.push({ t: "text", x: x0 + plyW / 2, y: ty + TROUGH * R / 2 + pt(1.8), s: "4\"x4\" Wiring Trough", size: TEXT.body, anchor: "middle", tag: "troughLabel" });
   const local = gear.runs.map((r) => `(${r.count}) ${r.code}`).join(", ");
   // Door cables that ride the backbone in from another closet to a panel here (bughunt 17).
   const over = (gear.arriving ?? []).map((a) => `${a.runs.map((r) => `(${r.count}) ${r.code}`).join(", ")} from ${a.from}`);

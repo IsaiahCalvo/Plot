@@ -149,6 +149,8 @@ export const SPACING = {
 export const WALL = {
   /** Calibri Bold 8.04 pt over each wall layout and rack elevation. */
   title: 8.04,
+  /** Calibri 5.04 pt rack unit numbers (G04). */
+  rackUnit: 5.04,
 } as const;
 
 /** Panel layout words in 11x17 points (tokens.json `pages.panelLayout`). */

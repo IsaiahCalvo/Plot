@@ -8,7 +8,7 @@ import type { WallColumn } from "./columns.ts";
  * A G Sheet's items in Viewport inches, in the detail Sheets' own vocabulary
  * (detail-layout.ts) so the desk and the Issue paint them the same way: one
  * closet's wall layout and rack elevation side by side, split by a thin
- * rule, each a bold title over its drawing. One scale for the Sheet, as
+ * rule, each a bold title over its drawing. Each column at its own scale, as
  * large as the height and width allow, so the body words print near 9 pt
  * on Arch D (Schneider's 6 to 7 pt on 11 x 17) and the tables under the
  * wall read like the detail Sheets' tables.
@@ -32,15 +32,24 @@ function drawingTop(lines: number): number {
   return titleBaselineIn(WALL.title) + (lines - 1) * lineIn(WALL_TITLE_PT) + 0.25;
 }
 
-/** The shared scale and each column's slot across the Sheet, left to right. */
-export function wallFieldSlots(columns: readonly WallColumn[], w: number, h: number): { scale: number; slots: WallSlot[] } {
-  if (columns.length === 0) return { scale: 1, slots: [] };
+/**
+ * Each column's scale and slot across the Sheet, left to right. Each column
+ * is as large as the Sheet's height lets it be, up to WALL_MAX_SCALE, so a
+ * short rack prints at full size beside a tall wall (UI audit 22: G02's rack
+ * shrank to the wall's height, its unit numbers to 3.4 pt). Schneider draws
+ * walls and racks at their own scales too (5.14 and 5.63 pt per inch). When
+ * the columns are too wide together, all shrink by the same share.
+ */
+export function wallFieldSlots(columns: readonly WallColumn[], w: number, h: number): { scale: number; scales: number[]; slots: WallSlot[] } {
+  if (columns.length === 0) return { scale: 1, scales: [], slots: [] };
   const even = w / columns.length - PAD_IN * 2;
   const tall = (c: WallColumn) => Math.max(0.5, h - PAD_IN - drawingTop(titleLines(c.title, even).length)) / c.column.box.h;
-  const wide = (w - PAD_IN * 2 * columns.length) / columns.reduce((s, c) => s + c.column.box.w, 0);
-  const scale = Math.min(WALL_MAX_SCALE, wide, ...columns.map(tall));
+  const own = columns.map((c) => Math.min(WALL_MAX_SCALE, tall(c)));
+  const wide = (w - PAD_IN * 2 * columns.length) / columns.reduce((s, c, k) => s + c.column.box.w * own[k]!, 0);
+  const scales = own.map((s) => s * Math.min(1, wide));
+  const scale = Math.min(...scales);
   // Each column as wide as its drawing, the spare width shared out evenly.
-  const natural = columns.map((c) => c.column.box.w * scale + PAD_IN * 2);
+  const natural = columns.map((c, k) => c.column.box.w * scales[k]! + PAD_IN * 2);
   const spare = Math.max(0, w - natural.reduce((s, v) => s + v, 0)) / columns.length;
   let x = 0;
   const slots = natural.map((n) => {
@@ -48,7 +57,7 @@ export function wallFieldSlots(columns: readonly WallColumn[], w: number, h: num
     x += slot.w;
     return slot;
   });
-  return { scale, slots };
+  return { scale, scales, slots };
 }
 
 /**
@@ -71,7 +80,7 @@ export function printedWeights(column: WallColumn["column"], scale: number): Wal
 
 export function wallFieldItems(columns: readonly WallColumn[], w: number, h: number): DetailItem[] {
   const items: DetailItem[] = [];
-  const { scale, slots } = wallFieldSlots(columns, w, h);
+  const { scales, slots } = wallFieldSlots(columns, w, h);
   for (const slot of slots.slice(1)) items.push({ kind: "rule", x1: slot.x, y1: PAD_IN, x2: slot.x, y2: h - PAD_IN });
   columns.forEach((c, index) => {
     const slot = slots[index]!;
@@ -82,6 +91,7 @@ export function wallFieldItems(columns: readonly WallColumn[], w: number, h: num
     lines.forEach((line, k) => items.push({ kind: "text", x: left + inner / 2, y: titleBaselineIn(WALL.title) + k * lineIn(WALL_TITLE_PT), text: line, sizePt: WALL_TITLE_PT, bold: true, anchor: "middle" }));
     const y = drawingTop(lines.length);
     const box = c.column.box;
+    const scale = scales[index]!;
     items.push({ kind: "generated", x: left + (inner - box.w * scale) / 2, y, scale, column: printedWeights(c.column, scale), typicalId: c.id });
   });
   return items;

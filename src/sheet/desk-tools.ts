@@ -1121,6 +1121,7 @@ function askShapeTextIn(commit: DrawCommit, onDone: (text: string) => void): voi
     heightIn: Math.abs(commit.b.yIn - commit.a.yIn),
     // Typed at the size the box will print at (text-size.ts, UI audit 21).
     sizePt: paintForTool(toolSettings(), commit.type === "drawCallout" ? "callout" : "text").sizePt ?? DEFAULT_TEXT_SIZE_PT,
+    regular: true,
   };
   openTextEditor({ box, seed: "", label: commit.type === "drawCallout" ? "Callout text" : "Text box text", onCommit: onDone });
 }

@@ -31,7 +31,7 @@ function job(): PlotDocument {
 function printedSizes(doc: PlotDocument): number[] {
   const page = new PdfPageBuilder();
   drawShapes(page, findSheet(doc, S)!);
-  return [...page.build().operators.matchAll(/\/F2 ([\d.]+) Tf/g)].map((m) => Number(m[1]));
+  return [...page.build().operators.matchAll(/\/F[12] ([\d.]+) Tf/g)].map((m) => Number(m[1]));
 }
 
 describe("text size", () => {

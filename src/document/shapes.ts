@@ -154,6 +154,8 @@ export type TextGeom = {
   readonly sizePt?: number;
   /** Where the words sit. Absent: centered when it has a size (a closet's tag, "MDF (120)"), else left (text-size.ts `textCentered`). */
   readonly align?: "left" | "center";
+  /** "regular": a plan note's plain face, as Schneider sets it (UI audit 22). Absent: bold, as every box saved before and a closet's tag. */
+  readonly weight?: "regular";
   /**
    * Words lifted off a page Plot drew (Detach, recipes/detach.ts): set as the page
    * set them, in this face and the stroke's color, from the box's left, with no
@@ -186,6 +188,8 @@ export type CalloutGeom = {
   readonly background?: TextBackground;
   /** Its own type size, canvas points (text-size.ts). Absent: 9.75 canvas pt. */
   readonly sizePt?: number;
+  /** "regular": a plan note's plain face (UI audit 22). Absent: bold, as every Callout saved before. */
+  readonly weight?: "regular";
 };
 
 export type ShapeGeom =
@@ -1379,6 +1383,7 @@ function parseGeom(value: unknown): ShapeGeom {
         text,
         ...keep,
         ...(parseTextSize(value.sizePt) !== null ? { sizePt: parseTextSize(value.sizePt) as number } : {}),
+        ...(value.weight === "regular" ? { weight: "regular" as const } : {}),
       });
     }
     // Words lifted off a page (Detach) keep the page's own small sizes, down to 3 pt.
@@ -1390,7 +1395,8 @@ function parseGeom(value: unknown): ShapeGeom {
     const family = face.face && TEXT_FAMILIES.includes(value.family as TextFamily) ? { family: value.family as TextFamily } : {};
     const italic = face.face && value.italic === true ? { italic: true as const } : {};
     const align = !face.face && (value.align === "left" || value.align === "center") ? { align: value.align as "left" | "center" } : {};
-    return fitTextGeom<TextGeom>({ kind: "text", origin, widthIn, heightIn, text, ...keep, ...sizePt, ...align, ...face, ...rot, ...family, ...italic });
+    const weight = !face.face && value.weight === "regular" ? { weight: "regular" as const } : {};
+    return fitTextGeom<TextGeom>({ kind: "text", origin, widthIn, heightIn, text, ...keep, ...sizePt, ...align, ...weight, ...face, ...rot, ...family, ...italic });
   }
   if (value.kind === "dimension") {
     return parseDimensionGeom(value);

@@ -414,6 +414,7 @@ function lengthOf(shape: Shape): number | null {
  * A Shape's width and height. On a scaled Sheet they are the building's feet
  * and inches, as its Length and a Wall's are (round 7 review: a rectangle read
  * "2.92 in" beside a polyline's 109'-5/8"); X,Y stay where it sits on paper.
+ * A Text box or Callout is sized on the paper, so it reads paper inches (UI audit 22).
  */
 function sizePair(box: { widthIn: number; heightIn: number }, who: string, scale: number | null): string {
   if (!scale) {
@@ -462,7 +463,7 @@ function shapeBody(document: PlotDocument, sheet: Sheet, shapeId: string): strin
       { edit: "shape-x", value: num(box.xIn), label: "X", unit: "in", numeric: true, data: who },
       { edit: "shape-y", value: num(box.yIn), label: "Y", unit: "in", numeric: true, data: who },
     ))}
-    ${sizePair(box, who, sheetScale(sheet))}`;
+    ${sizePair(box, who, textGeom ? null : sheetScale(sheet))}`;
   const arrow = shape.geom.kind === "arrow" ? shape.geom : null;
   // A cloud's revision number, printed in its delta triangle (cloud-delta.ts). Blank shows none.
   const revisionRow = drawsCloud(shape)
