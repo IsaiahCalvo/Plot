@@ -185,9 +185,10 @@ export function boxHandles(input: { box: Box; zoom: number; rotation?: boolean; 
   const arm = unitsFor(armPx(spec, input.zoom), input.zoom) / 96;
   const pin = pinPoint(input.box, input.pin);
   const rotate: Handle = { id: "mtr", shape: "rotate", xIn: cx, yIn: y0 - arm };
-  // A small box keeps its pin hidden in the center, so the pin never covers
-  // the body he grabs to move it. A pin he moved always shows.
-  const showPin = spec === "all" || !isCenterPin(input.pin);
+  // The pin shows only when all eight grabbers fit: on a smaller box it would
+  // sit on the body he grabs to move it (a camera's lens pin did). A hidden pin
+  // still holds: the turn still goes about it.
+  const showPin = spec === "all";
   return showPin ? [...edges, ...corners, rotate, { id: "pin", shape: "pin", xIn: pin.xIn, yIn: pin.yIn }] : [...edges, ...corners, rotate];
 }
 
