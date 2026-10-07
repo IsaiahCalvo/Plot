@@ -27,8 +27,8 @@ export function kitSvg(input: KitPaint): string {
   const u = (screenPx: number): number => handleSize(screenPx, input.zoom);
   const coarse = input.coarse ?? isCoarse();
   const box = input.handles.filter((handle) => isBoxHandle(handle));
-  const spacing = neighbourPx(input.box, input.zoom, box.some((handle) => handle.shape === "bar-h"));
-  const pad = hitPadPx({ coarse, neighbourPx: spacing, minPx: KIT.cornerR * 2 });
+  const spacing = neighborPx(input.box, input.zoom, box.some((handle) => handle.shape === "bar-h"));
+  const pad = hitPadPx({ coarse, neighborPx: spacing, minPx: KIT.cornerR * 2 });
   const rotate = input.handles.find((handle) => handle.shape === "rotate");
   const pin = input.handles.find((handle) => handle.shape === "pin");
   const at = (handle: Handle) => ({ x: handle.xIn * input.px, y: handle.yIn * input.px });
@@ -55,7 +55,7 @@ export function kitSvg(input: KitPaint): string {
   }
   if (rotate) {
     const p = at(rotate);
-    const s = u(hitPadPx({ coarse, neighbourPx: undefined, minPx: KIT.rotateR * 2 }));
+    const s = u(hitPadPx({ coarse, neighborPx: undefined, minPx: KIT.rotateR * 2 }));
     const icon = u(KIT.rotateIcon);
     parts.push(
       `<g class="kit-rotate">` +
@@ -76,7 +76,7 @@ function isBoxHandle(handle: Handle): boolean {
 }
 
 /** Survey's crowding rule: pads shrink to the gap to the nearest other grabber. */
-function neighbourPx(box: Box, zoom: number, edges: boolean): number {
+function neighborPx(box: Box, zoom: number, edges: boolean): number {
   const short = Math.min(box.widthIn, box.heightIn) * 96 * Math.max(zoom, 0.01);
   return edges ? short / 2 : short;
 }

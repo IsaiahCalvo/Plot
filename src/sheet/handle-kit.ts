@@ -87,9 +87,9 @@ export function pinAfterTurn(before: Box, pin: Pin, after: Box): Pin {
 }
 
 /** The hit pad under one grabber, in screen px: Survey's 32 or 44, shrunk so pads tile. */
-export function hitPadPx(input: { coarse: boolean; neighbourPx?: number; minPx: number }): number {
+export function hitPadPx(input: { coarse: boolean; neighborPx?: number; minPx: number }): number {
   const base = input.coarse ? KIT.padCoarse : KIT.padFine;
-  const room = input.neighbourPx !== undefined && Number.isFinite(input.neighbourPx) ? input.neighbourPx : base;
+  const room = input.neighborPx !== undefined && Number.isFinite(input.neighborPx) ? input.neighborPx : base;
   return Math.max(input.minPx, Math.min(base, room));
 }
 
