@@ -11,6 +11,9 @@ import { accessDoors } from "../src/document/set-schedules/access.ts";
 import type { SetScheduleHost } from "../src/document/set-schedules/table.ts";
 import { doorLockFail, fireWordsAgainst } from "../src/document/typical-gen/lock-fail.ts";
 import { DOOR_A1 } from "../src/document/typical-gen/index.ts";
+import { applyAction } from "../src/document/model.ts";
+import { allSheets } from "../src/document/sheet.ts";
+import { markDiff, pageChanges } from "../src/document/recipes/compare.ts";
 
 /** UI audit 13: the Left list of round 12 (docs/ui/audit-ui/ROUND-13.md). */
 
@@ -56,5 +59,17 @@ describe("UI audit 13", { timeout: 60000 }, () => {
     // A typed No reads the lock alone: A1's strike with no fire release is Fail Secure.
     expect(doorLockFail(DOOR_A1.parts, DOOR_A1.cables, "fail-safe lock allows free ingress", "No")).toBe("Fail Secure");
     expect(doorLockFail(DOOR_A1.parts, DOOR_A1.cables, "fail-safe lock allows free ingress", "")).toBe("Fail Safe");
+  });
+
+  it("compares the Drawing List by what it says: a new row does not strike the Revision Log it moved down", () => {
+    const locked = applyAction({ document: sample(), action: { type: "lockPages", sheetIds: ["A3"] } });
+    const changed = applyAction({ document: locked, action: { type: "editFront", edit: { field: "attachment", index: 0, attachment: { title: "Fire Alarm Narrative" } } } });
+    const page = allSheets(changed).find((one) => one.id === "A3")!;
+    const diff = markDiff(changed, page);
+    const said = (marks: typeof diff.added) => marks.flatMap((mark) => (mark.k === "text" ? [mark.text] : []));
+    expect(said(diff.added)).toContain("Fire Alarm Narrative");
+    expect(said(diff.gone)).not.toContain("Revision Log");
+    expect(said(diff.gone)).toEqual([]);
+    expect(pageChanges(changed, page).filter((change) => change.kind === "gone")).toEqual([]);
   });
 });

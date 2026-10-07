@@ -148,13 +148,56 @@ function markMissing(a: readonly PageMark[], b: readonly PageMark[]): PageMark[]
   });
 }
 
+/**
+ * What a mark says, wherever it sits: the words and their type, or a box's size. A row added
+ * above the Drawing List's Revision Log moves the log down; nothing in it changed, so it is not
+ * struck (UI audit 13, Left 4). Two marks that say the same in both drawings pair off.
+ */
+function content(mark: PageMark): string {
+  const shape =
+    mark.k === "poly"
+      ? { ...mark, pts: mark.pts.map((p) => ({ xIn: p.xIn - mark.pts[0]!.xIn, yIn: p.yIn - mark.pts[0]!.yIn })) }
+      : mark.k === "ellipse"
+        ? { ...mark, cx: undefined, cy: undefined }
+        : mark.k === "text" || mark.k === "rect"
+          ? { ...mark, x: undefined, y: undefined }
+          : mark;
+  return JSON.stringify({ ...shape, item: undefined, ...(mark.k === "image" ? { bytesBase64: undefined } : {}) }, r3);
+}
+
+/** Marks that keep what they say through a move: words, boxes, a closed outline (a revision triangle). */
+const movable = (mark: PageMark) => mark.k === "text" || mark.k === "rect" || mark.k === "ellipse" || (mark.k === "poly" && mark.pts.length > 0);
+
+/** Only a straight move: the marks of `a` with no twin of the same content left in `b`, and the same for `b`. */
+function unmoved(a: readonly PageMark[], b: readonly PageMark[]): [PageMark[], PageMark[]] {
+  const left = new Map<string, number>();
+  for (const mark of b) if (movable(mark)) left.set(content(mark), (left.get(content(mark)) ?? 0) + 1);
+  const paired = new Map<string, number>();
+  const keepA = a.filter((mark) => {
+    if (!movable(mark)) return true;
+    const key = content(mark);
+    const n = left.get(key) ?? 0;
+    if (n === 0) return true;
+    left.set(key, n - 1);
+    paired.set(key, (paired.get(key) ?? 0) + 1);
+    return false;
+  });
+  const keepB = b.filter((mark) => {
+    const key = content(mark);
+    const n = paired.get(key) ?? 0;
+    if (n === 0) return true;
+    paired.set(key, n - 1);
+    return false;
+  });
+  return [keepA, keepB];
+}
+
 /** What changed on a locked page since he locked it, as marks. Empty for a live page or one with no mark form. */
 export function markDiff(document: PlotDocument, sheet: Sheet): MarkDiff {
   if (!isLocked(sheet) || !hasMarks(sheet)) return { added: [], gone: [] };
   const locked = pageMarks(document, sheet);
   const live = pageMarks(document, livePage(sheet));
-  const added = markMissing(live, locked).filter(telling);
-  const gone = markMissing(locked, live).filter(telling);
+  const [added, gone] = unmoved(markMissing(live, locked).filter(telling), markMissing(locked, live).filter(telling));
   return { added: added.filter(resized(added, gone)), gone: gone.filter(resized(gone, added)) };
 }
 
