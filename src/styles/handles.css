@@ -99,10 +99,16 @@
     alias;
 }
 
-/* The same kit on an HTML box (the Note: box): a round dot on each corner and a
-   pill on each edge middle, sized in screen px through the desk zoom, with an
-   invisible pad round each (32 px with a mouse, 44 px with a finger). */
-.notes-handle.kit-html {
+/* The same kit on an HTML box (kit-html.ts: the Note: box, an added view, a
+   placed schedule, the title block): a round dot on each corner and a pill on
+   each edge middle, sized by Survey's zoom rule through the desk zoom, with an
+   invisible pad round each that `cullKitBoxes` shrinks so no two collide. */
+.kit-html {
+  position: absolute;
+  display: none;
+  box-sizing: border-box;
+  transform: translate(-50%, -50%);
+  z-index: 3;
   width: calc(var(--hw, 11) * var(--kit-f, 1) * 1px / var(--desk-zoom, 1));
   height: calc(var(--hh, 11) * var(--kit-f, 1) * 1px / var(--desk-zoom, 1));
   border: calc(var(--kit-f, 1) * 1px / var(--desk-zoom, 1)) solid var(--handle-ring);
@@ -110,34 +116,38 @@
   filter: var(--handle-shadow);
 }
 
-.notes-handle.kit-html-dot {
+.is-picked > .kit-html {
+  display: block;
+}
+
+.kit-html-dot {
   border-radius: 50%;
 }
 
-.notes-handle.kit-html-pill {
+.kit-html-pill {
   border-radius: calc(var(--kit-f, 1) * 4px / var(--desk-zoom, 1));
 }
 
-.notes-handle.kit-html:hover {
+.kit-html:hover {
   background: var(--handle-hover);
 }
 
-.notes-handle.kit-html::before {
+.kit-html::before {
   content: "";
   position: absolute;
   left: 50%;
   top: 50%;
-  width: calc(var(--kit-pad, 1) * 32px / var(--desk-zoom, 1));
-  height: calc(var(--kit-pad, 1) * 32px / var(--desk-zoom, 1));
+  width: calc(var(--pw, 32) * 1px / var(--desk-zoom, 1));
+  height: calc(var(--ph, 32) * 1px / var(--desk-zoom, 1));
   transform: translate(-50%, -50%);
   border-radius: 25%;
 }
 
-@media (pointer: coarse) {
-  .notes-handle.kit-html::before {
-    width: calc(var(--kit-pad, 1) * 44px / var(--desk-zoom, 1));
-    height: calc(var(--kit-pad, 1) * 44px / var(--desk-zoom, 1));
-  }
+/* Survey's tiers (selectionHandleVisibility.js): the pills go first, then
+   every corner but the bottom right one. */
+.is-picked[data-kit-tier="corners"] > [data-kit-tier-hide="corners"],
+.is-picked[data-kit-tier="single"] > [data-kit-tier-hide] {
+  display: none;
 }
 
 /* The Device frame's layer passes presses only to its handles. */
