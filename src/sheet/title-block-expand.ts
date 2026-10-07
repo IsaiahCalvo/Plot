@@ -29,25 +29,36 @@ export function isTitleBlockExpanded(): boolean {
 }
 
 /** The Title block strip's line: what the mode means, or, expanded, what the big copy does. */
-export function titleBlockLine(): string {
-  return expanded ? "Type here. The Sheet changes as you type." : "Type in the title block. Done goes back to the Sheet.";
+export function titleBlockLine(open = expanded): string {
+  return open ? "Type here. The Sheet changes as you type." : "Type in the title block. Done goes back to the Sheet.";
 }
 
 /** Expand or Collapse, just before Done on the Title block strip (edit-mode.ts). */
-export function titleBlockExpandToolHtml(): string {
-  const word = expanded ? "Collapse" : "Expand";
-  const tip = expanded ? "Put the title block back on the Sheet" : "Show the title block big and level to type in";
-  return `<button type="button" class="mode-tool" data-tb-expand aria-pressed="${expanded}" data-tip="${tip}">${icon(expanded ? "collapse" : "expand", 14)}<span>${word}</span></button>`;
+export function titleBlockExpandToolHtml(open = expanded): string {
+  const word = open ? "Collapse" : "Expand";
+  const tip = open ? "Put the title block back on the Sheet" : "Show the title block big and level to type in";
+  return `<button type="button" class="mode-tool" data-tb-expand aria-pressed="${open}" data-tip="${tip}">${icon(open ? "collapse" : "expand", 14)}<span>${word}</span></button>`;
 }
 
 /** The strip is chrome the app paints; flip its button and line in place, as Move plan's lock does. */
 function refreshStrip(): void {
   for (const button of document.querySelectorAll<HTMLElement>("[data-tb-expand]")) {
-    button.outerHTML = titleBlockExpandToolHtml();
+    if (button.getAttribute("aria-pressed") !== String(expanded)) button.outerHTML = titleBlockExpandToolHtml();
   }
   for (const line of document.querySelectorAll<HTMLElement>('[data-edit-crumbs="titleBlock"] .mode-line')) {
-    line.textContent = titleBlockLine();
+    if (line.textContent !== titleBlockLine()) line.textContent = titleBlockLine();
   }
+}
+
+/** The field of the copy he was last in, so a paint that takes the caret can give it back. */
+let lastInCopy: { name: string; caret: number | null } | null = null;
+
+/** Only when the caret fell to nowhere (the page or the desk): never off a control he picked. */
+function giveCaretBack(mine: HTMLElement): void {
+  const active = document.activeElement;
+  if (!lastInCopy || mine.contains(active)) return;
+  if (active && active !== document.body && !(active instanceof HTMLElement && active.matches("[data-desk]"))) return;
+  focusIn(floatStrip(mine), lastInCopy, false);
 }
 
 /** The field he is in and where his caret is in it, if it is in `root`. */
@@ -81,6 +92,7 @@ export function expandTitleBlock(): void {
   if (expanded || deskFocus.get() !== "titleBlock" || !strip || !inner) return;
   const at = caretIn(strip);
   expanded = true;
+  lastInCopy = null;
   host?.remove();
   host = buildHost(inner);
   const mine = host;
@@ -109,6 +121,7 @@ export function expandTitleBlock(): void {
 export function collapseTitleBlock(toSheet = false): void {
   if (!expanded) return;
   expanded = false;
+  lastInCopy = null;
   refreshStrip();
   const mine = host;
   host = null;
@@ -152,8 +165,10 @@ export function syncTitleBlockExpand(): void {
     collapseTitleBlock();
     return;
   }
+  refreshStrip();
   placeHost(host);
   mirrorFromSheet(strip, host);
+  giveCaretBack(host);
 }
 
 function install(): void {
@@ -180,6 +195,10 @@ function install(): void {
       collapseTitleBlock(true);
     }
   });
+  document.addEventListener("focusout", (event) => {
+    const field = event.target instanceof HTMLElement && host?.contains(event.target) ? event.target.closest<HTMLElement>("[data-field]") : null;
+    if (field) lastInCopy = caretIn(host);
+  }, true);
   // Esc puts the copy back first; the next Esc leaves the mode, as on the Sheet.
   window.addEventListener(
     "keydown",

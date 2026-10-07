@@ -2269,7 +2269,8 @@ export function bindDesk(input: {
   onSlotPatched("layers-list", (root) => bindLayersPanel({ ...layersInput, root }), { desk: true });
 
   // A cell or control in a split view pane keeps the keys (docs/ui/split-view/DESIGN.md).
-  if (!document.activeElement?.closest(".split-host")) focusDeskForKeys(desk);
+  // So does a title block field he is typing in, on the Sheet or in the big copy (title-block-expand.ts).
+  if (!document.activeElement?.closest(".split-host, .tb-expand, .title-strip.is-editing")) focusDeskForKeys(desk);
 }
 
 type PinchPoints = ReadonlyMap<number, { x: number; y: number }>;

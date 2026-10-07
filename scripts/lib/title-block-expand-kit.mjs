@@ -62,7 +62,7 @@ export function expandFacts(page) {
       blur: scrim ? getComputedStyle(scrim).backdropFilter : null,
       pageScrollsSideways: document.documentElement.scrollWidth > window.innerWidth,
       cardFits: card ? card.getBoundingClientRect().left >= 0 && card.getBoundingClientRect().right <= window.innerWidth : null,
-      active: document.activeElement?.closest?.(".tb-float-strip") ? `float:${document.activeElement.dataset.field}` : document.activeElement?.dataset?.field ? `sheet:${document.activeElement.dataset.field}` : document.activeElement?.tagName ?? null,
+      active: document.activeElement?.closest?.(".tb-float-strip") ? `float:${document.activeElement.dataset.field}` : document.activeElement?.dataset?.field ? `sheet:${document.activeElement.dataset.field}` : `${document.activeElement?.tagName ?? "none"}.${String(document.activeElement?.className ?? "").split(" ")[0]}`,
       sheetOutline: strip?.querySelector(".tb-main") ? getComputedStyle(strip.querySelector(".tb-main")).outlineColor : null,
       ringStroke: strip?.querySelector(".tb-ring") ? getComputedStyle(strip.querySelector(".tb-ring")).stroke : null,
     };

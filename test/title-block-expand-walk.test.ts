@@ -69,6 +69,9 @@ describe("Title block Expand, in the browser", () => {
     return page;
   }
 
+  /** The copy's flight back can run long on a busy machine: wait for the host to go. */
+  const gone = (page: Page): Promise<unknown> => page.waitForFunction(() => document.querySelectorAll(".tb-expand").length === 0, null, { timeout: 15_000 });
+
   const expand = async (page: Page): Promise<void> => {
     await page.click("[data-tb-expand]");
     await finishAll(page);
@@ -102,9 +105,8 @@ describe("Title block Expand, in the browser", () => {
     expect(await fieldWords(page, "drawingTitle")).toEqual({ sheet: "Sheet B01 BIG", float: "Sheet B01 BIG" });
 
     await page.keyboard.press("Escape");
-    await page.waitForTimeout(450);
+    await gone(page);
     expect(await focusOf(page)).toBe("titleBlock");
-    expect((await expandFacts(page)).hostCount).toBe(0);
     expect((await expandFacts(page)).active).toBe("sheet:drawingTitle");
     await page.keyboard.type("!");
     await expand(page);
@@ -112,17 +114,15 @@ describe("Title block Expand, in the browser", () => {
 
     const region = (await expandFacts(page)).region;
     await page.mouse.click(region.left + 12, region.bottom - (width < 500 ? 12 : 120));
-    await page.waitForTimeout(450);
+    await gone(page);
     expect(await focusOf(page)).toBe("titleBlock");
-    expect((await expandFacts(page)).hostCount).toBe(0);
 
     await expand(page);
     await page.click("[data-edit-done]");
-    await page.waitForTimeout(450);
+    await gone(page);
     expect(await focusOf(page)).toBe("sheet");
-    expect((await expandFacts(page)).hostCount).toBe(0);
 
-    await page.waitForTimeout(500);
+    await page.waitForTimeout(1000);
     await page.reload({ waitUntil: "networkidle" });
     await page.waitForSelector("[data-desk]");
     expect(await focusOf(page)).toBe("sheet");
