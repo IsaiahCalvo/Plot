@@ -42,7 +42,7 @@ describe("Offset, AutoCAD's way", () => {
     expect(offset(doc, { xIn: 5.5, yIn: 5 }, 0.25)[1]!.geom).toMatchObject({ r: 1.75 });
   });
 
-  it("offsets a closed Polyline all round, its corners mitred", () => {
+  it("offsets a closed Polyline all round, its corners mitered", () => {
     const square = [{ xIn: 2, yIn: 2 }, { xIn: 6, yIn: 2 }, { xIn: 6, yIn: 6 }, { xIn: 2, yIn: 6 }];
     const doc = sheetWith({ type: "drawPolyline", sheetId: "B1", points: [...square, square[0]!] });
     const out = offset(doc, { xIn: 4, yIn: 7 }, 1)[1]!.geom as unknown as { points: { xIn: number; yIn: number }[] };

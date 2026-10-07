@@ -241,6 +241,7 @@ export function buildRiserModel(host: RiserHost): RiserModel {
   groups.sort((a, b) => a.floor - b.floor || a.side.localeCompare(b.side) || a.label.localeCompare(b.label, undefined, { numeric: true }));
   const lens = lensHead(host);
   const feeds = zoneFeeds(host);
+  const feeders = new Set([...feeds.values()].map((device) => device.id));
   const headHome = new Map([...headEnd].flatMap(([closetId, list]) => list.map((head) => [head.id, closetId] as const)));
   const closets = plan.closets.map((closet): RiserClosetInfo => {
     const mine = groups.filter((group) => group.closetId === closet.id);
@@ -253,7 +254,9 @@ export function buildRiserModel(host: RiserHost): RiserModel {
     const codes = left.map((item) => ({ code: findCableType(host.cableTypes, item.cableTypeId)?.code ?? "", count: item.count })).filter((x) => x.code);
     // Classroom stations (U5) ride to their NQ-E7030 bridges with the paging head end (bughunt 18).
     const bridgeHome = stationBridgeHome(host, headHome, plan.closets);
-    const direct = directRuns(codes, closet, lens, plan.closets, heads, ampAway, bridgeHome);
+    // A head end that feeds zones itself (V17 with a Zone field) is the speakers' amplifier box, as an AMP is (bughunt 19).
+    const ampHeads = heads.map((head) => (head.system === "pa" && feeders.has(head.id) ? { ...head, system: "amp" as const } : head));
+    const direct = directRuns(codes, closet, lens, plan.closets, ampHeads, ampAway, bridgeHome);
     const drawn = new Set(direct.flatMap((run) => run.heads ?? []));
     const rack = rackSwitch(host, closet, heads);
     if (rack) drawn.add(rack.head.id);

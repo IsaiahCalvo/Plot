@@ -76,11 +76,23 @@ export function wiringCablesOf(host: ResolveHost, run: CableRun, typical: Typica
   const type = run.cableTypeId ? findCableType(host.cableTypes, run.cableTypeId) : undefined;
   if (!type) return [];
   const codes = cableParts(type, host.cableTypes);
+  // A plain run comes after the composites that carry its code: A10's "L, L3" puts the door contact in L
+  // and the interlock contact on the extra L3, not the door contact twice (bughunt 19).
+  const ahead = codes.length === 1 && run.a.kind === "device" ? compositesWith(host, run.a.deviceId, codes[0]!) : 0;
   return codes.flatMap((code) => {
     const same = wiring.cables.filter((cable) => cable.code === code);
-    const pick = same[Math.min(slotIndex(run), same.length) - 1];
+    const pick = same[Math.min(slotIndex(run) + ahead, same.length) - 1];
     return pick ? [pick] : [];
   });
+}
+
+/** How many of a Device's composite runs carry this code. */
+function compositesWith(host: ResolveHost, deviceId: string, code: string): number {
+  return runsOfDevice(host, deviceId).filter((other) => {
+    const type = other.cableTypeId ? findCableType(host.cableTypes, other.cableTypeId) : undefined;
+    const parts = type ? cableParts(type, host.cableTypes) : [];
+    return parts.length > 1 && parts.includes(code);
+  }).length;
 }
 
 /** Terminal words for each conductor a run lands at the Device end: "Red: Lock +". */

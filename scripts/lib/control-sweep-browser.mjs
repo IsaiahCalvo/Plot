@@ -67,6 +67,8 @@ export async function sweepBrowser({ url, recycleEvery = 40 }) {
     load,
     boundary,
     page: () => page,
+    /** False once the browser itself is gone (killed, out of memory): the run stops, it does not log a wall of failures. */
+    alive: () => browser.isConnected(),
     close: async () => {
       await context?.close().catch(() => {});
       await browser.close().catch(() => {});

@@ -44,6 +44,7 @@ import {
   RING_PX,
   SECONDARY_PX,
   type Handle,
+  gripSize,
 } from "./handles.ts";
 import { kitSvg } from "./handle-svg.ts";
 import { pinFor, pinKey } from "./pin-state.ts";
@@ -785,9 +786,9 @@ export function svgForHandles(shape: Shape, px: number, zoom: number): string {
 
 const KIT_SHAPES: ReadonlySet<string> = new Set(["square", "bar-h", "bar-v", "rotate", "pin"]);
 
-/** Rayon's 1 px blue bounding box, held at one screen pixel. */
+/** Survey's dashed blue frame (SVGSelectionOverlay): 2 px, dashes 4 and 4, the same at every zoom. */
 export function selectFrameSvg(box: Box, px: number, zoom: number): string {
-  return `<rect class="select-frame" x="${box.xIn * px}" y="${box.yIn * px}" width="${box.widthIn * px}" height="${box.heightIn * px}" stroke-width="${handleSize(1, zoom)}" />`;
+  return `<rect class="select-frame kit-frame" x="${box.xIn * px}" y="${box.yIn * px}" width="${box.widthIn * px}" height="${box.heightIn * px}" stroke-width="${handleSize(2, zoom)}" stroke-dasharray="${handleSize(4, zoom)} ${handleSize(4, zoom)}" />`;
 }
 
 function svgForHandle(shapeId: string, handle: Handle, px: number, zoom: number, picked = false, padPx = 16): string {
@@ -798,24 +799,24 @@ function svgForHandle(shapeId: string, handle: Handle, px: number, zoom: number,
     // Draw.io's grips: a square on every vertex, a paler one on each side's
     // middle. A clear pad under each keeps a finger's 44 px target (Survey
     // handleHitPad) without painting a bigger square.
-    const size = handleSize(handle.shape === "vertex" ? HANDLE_PX : GHOST_PX, zoom);
+    const size = gripSize(handle.shape === "vertex" ? HANDLE_PX : GHOST_PX, zoom);
     // A ghost keeps a small pad: the stroke around it is where a drag moves the
     // Shape, and a 32 px ghost pad on a Line's middle stole that (feel audit 4).
     const pad = handleSize(handle.shape === "ghost" ? Math.min(padPx, 14) : padPx, zoom);
     const cls = handle.shape === "vertex" ? `handle handle-vertex${picked ? " is-picked" : ""}` : "handle handle-ghost";
     return `<rect class="handle-grab handle-pad" ${own} x="${cx - pad / 2}" y="${cy - pad / 2}" width="${pad}" height="${pad}" />` +
-      `<rect class="${cls}" ${own} x="${cx - size / 2}" y="${cy - size / 2}" width="${size}" height="${size}" stroke-width="${handleSize(RING_PX, zoom)}" />`;
+      `<rect class="${cls}" ${own} x="${cx - size / 2}" y="${cy - size / 2}" width="${size}" height="${size}" stroke-width="${gripSize(RING_PX, zoom)}" />`;
   }
   if (handle.shape === "diamond") {
-    const size = handleSize(SECONDARY_PX, zoom);
+    const size = gripSize(SECONDARY_PX, zoom);
     // The bend diamond keeps version 1's hook so the existing bend drag still
     // finds it while the gesture layer is being rewired.
     const legacy = handle.id === "bend" ? ` data-bend-handle="${escapeAttr(shapeId)}"` : "";
     return `<rect class="handle handle-diamond" ${own}${legacy} x="${cx - size / 2}" y="${cy - size / 2}" width="${size}" height="${size}" transform="rotate(45 ${cx} ${cy})" />`;
   }
-  const size = handleSize(handle.shape === "endpoint" ? ENDPOINT_PX : HANDLE_PX, zoom);
+  const size = gripSize(handle.shape === "endpoint" ? ENDPOINT_PX : HANDLE_PX, zoom);
   const cls = handle.shape === "endpoint" ? "handle handle-endpoint" : "handle handle-square";
-  return `<rect class="${cls}" ${own} x="${cx - size / 2}" y="${cy - size / 2}" width="${size}" height="${size}" stroke-width="${handleSize(RING_PX, zoom)}" />`;
+  return `<rect class="${cls}" ${own} x="${cx - size / 2}" y="${cy - size / 2}" width="${size}" height="${size}" stroke-width="${gripSize(RING_PX, zoom)}" />`;
 }
 
 function cubicPath(cubics: readonly { p0: Point; c1: Point; c2: Point; p1: Point }[], px: number): string {

@@ -933,6 +933,14 @@ export interface TypicalSpec {
   /** "Door Type A1 Layout and Wiring". */
   title: string;
   /**
+   * The part that names the Device, when it is not key 1: V17's key 1 is its wall cabinet, but the
+   * Device is the paging head end, its system controller (bughunt 19). The library subtitle and the
+   * Bill of Materials' Device row read from it.
+   */
+  leadPart?: string;
+  /** The library subtitle, when the lead part's label does not say what the Device is. */
+  subtitle?: string;
+  /**
    * Title typeface on a door typical. `mixed` (default): Schneider's SE-011 and
    * Galaxy habit, "Door Type A1" in Calibri Bold and " Layout and Wiring" in
    * Arial Bold. `calibri`: the whole title in Calibri Bold (SE-011 B4, Galaxy D2).

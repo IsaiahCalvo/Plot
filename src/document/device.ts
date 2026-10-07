@@ -83,7 +83,30 @@ export type Block = {
   readonly figure: FigureId;
   /** The Typical a new Device of this Block takes (and so its cable). Absent means none. */
   readonly defaultTypicalId?: string;
+  /** Where a new Device of this Block turns about, Visio's LocPin (device-pin.ts). Absent: Plot's default for the symbol. */
+  readonly pin?: DevicePin;
 };
+
+/**
+ * Visio's LocPinX and LocPinY: the point a Device turns about, as fractions of
+ * its symbol's own square, before the symbol turns. 0.5, 0.5 is the middle.
+ * It rides with the Device when it moves, turns or grows.
+ */
+export type DevicePin = { readonly fx: number; readonly fy: number };
+
+/** A pin read from a file, or null when it is not one. Held within two symbol widths of the middle. */
+export function parsePin(value: unknown): DevicePin | null {
+  if (!isRecord(value)) return null;
+  const { fx, fy } = value;
+  if (typeof fx !== "number" || typeof fy !== "number" || !Number.isFinite(fx) || !Number.isFinite(fy)) return null;
+  const hold = (v: number): number => Math.round(Math.min(2.5, Math.max(-1.5, v)) * 1e6) / 1e6;
+  return { fx: hold(fx), fy: hold(fy) };
+}
+
+function withParsedPin(value: unknown): { pin?: DevicePin } {
+  const pin = parsePin(value);
+  return pin ? { pin } : {};
+}
 
 export type DevicePlacement =
   | {
@@ -152,6 +175,8 @@ export type Device = {
    * does not turn.
    */
   readonly rotationDeg?: number;
+  /** Where this Device turns about, moved by hand (Visio's pin). Absent follows its Block (device-pin.ts). */
+  readonly pin?: DevicePin;
   /**
    * Renovation status (device-status.ts): absent is New. Existing to remain,
    * Existing to relocate and Remove are not EDC's new work.
@@ -457,13 +482,14 @@ export function defaultStencil(): Stencil {
       defaultSeries("series-lds", "LDS"),
       defaultSeries("series-cw", "CW"),
       defaultSeries("series-cwg", "CWG"),
-      defaultSeries("series-cw2", "CW-2"),
+      // A one-word prefix (bughunt 19): "CW-2-1-01" read like a clock on floor 2. Old jobs keep their CW-2 Series.
+      defaultSeries("series-cw2", "CWD"),
       defaultSeries("series-dw", "DW"),
       defaultSeries("series-cl", "CL"),
       defaultSeries("series-rpt", "RPT"),
       defaultSeries("series-cb", "CB"),
       defaultSeries("series-cp", "CP"),
-      defaultSeries("series-cp2", "CP-2"),
+      defaultSeries("series-cp2", "CPD"),
       defaultSeries("series-mc", "MC"),
     ],
     blocks: [
@@ -505,11 +531,11 @@ export function defaultStencil(): Stencil {
       defaultBlock({ id: "block-ats", name: "ATS", categoryId: "lens", seriesId: "series-ats", figure: "sign" }),
       defaultBlock({ id: "block-cw", name: "CW", categoryId: "clocks", seriesId: "series-cw", figure: "clock" }),
       defaultBlock({ id: "block-cwg", name: "CWG", categoryId: "clocks", seriesId: "series-cwg", figure: "clockGuard" }),
-      defaultBlock({ id: "block-cw2", name: "CW-2", categoryId: "clocks", seriesId: "series-cw2", figure: "clockTwo" }),
+      defaultBlock({ id: "block-cw2", name: "CWD", categoryId: "clocks", seriesId: "series-cw2", figure: "clockTwo" }),
       defaultBlock({ id: "block-dw", name: "DW", categoryId: "clocks", seriesId: "series-dw", figure: "clockDigital" }),
       defaultBlock({ id: "block-cl", name: "CL", categoryId: "clocks", seriesId: "series-cl", figure: "clockWired" }),
       defaultBlock({ id: "block-cp", name: "CP", categoryId: "clocks-ip", seriesId: "series-cp", figure: "clockIp" }),
-      defaultBlock({ id: "block-cp2", name: "CP-2", categoryId: "clocks-ip", seriesId: "series-cp2", figure: "clockTwo" }),
+      defaultBlock({ id: "block-cp2", name: "CPD", categoryId: "clocks-ip", seriesId: "series-cp2", figure: "clockTwo" }),
       defaultBlock({ id: "block-mc", name: "MC", categoryId: "clocks-ip", seriesId: "series-mc", figure: "clockMaster" }),
       defaultBlock({ id: "block-rpt", name: "RPT", categoryId: "clocks", seriesId: "series-rpt", figure: "repeater" }),
       defaultBlock({ id: "block-cb", name: "CB", categoryId: "clocks", seriesId: "series-cb", figure: "equipment" }),
@@ -1024,6 +1050,7 @@ function parseBlock(value: unknown): Block {
     defaultHeightIn: height,
     figure: parseFigure(value.figure),
     ...(typeof value.defaultTypicalId === "string" && value.defaultTypicalId ? { defaultTypicalId: value.defaultTypicalId } : {}),
+    ...withParsedPin(value.pin),
   };
 }
 
@@ -1098,6 +1125,7 @@ function parseDevice(value: unknown): Device {
     ...withParsedRange(value.range),
     ...(typeof value.homeClosetId === "string" && value.homeClosetId ? { homeClosetId: value.homeClosetId } : {}),
     ...withParsedTagAt(value.tagAt),
+    ...withParsedPin(value.pin),
     ...(normalRotation(value.rotationDeg) ? { rotationDeg: normalRotation(value.rotationDeg)! } : {}),
     ...parseStatus(value.status),
     ...(value.status === "relocate" ? parseMovedFrom(value.movedFrom) : {}),

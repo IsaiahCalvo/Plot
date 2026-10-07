@@ -44,7 +44,8 @@ export function findDeviceRef(document: PlotDocument, ref: string): Device {
 export function findBlockRef(document: PlotDocument, ref: string): Block {
   const want = norm(ref);
   const blocks = document.stencil.blocks;
-  const hit = blocks.find((block) => block.id === ref.trim() || norm(block.name) === want || norm(block.id.replace(/^block-/, "")) === want);
+  // "CW-2" still finds the two-sided clock, now named CWD (bughunt 19): its id is block-cw2.
+  const hit = blocks.find((block) => block.id === ref.trim() || norm(block.name) === want || norm(block.id.replace(/^block-/, "")) === want.replace(/-/g, ""));
   if (hit) return hit;
   // A camera Block by its model alone: CD53 is "Verkada CD53", CB53 and CB53-E are "Verkada CB53-E" (CLI-E2E-2).
   const model = (block: Block): string => norm(block.name).replace(/^VERKADA\s+/, "");

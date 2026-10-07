@@ -57,6 +57,7 @@ const SERIES_WORD: Readonly<Record<string, string>> = {
   RSS: "Status station",
   ATS: "ATS signboard",
   "CP-2": "Two-sided IP clock",
+  CPD: "Two-sided IP clock",
   CB: "Clock converter box",
 };
 

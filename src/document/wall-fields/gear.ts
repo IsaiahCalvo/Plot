@@ -4,6 +4,7 @@ import type { Typical } from "../typicals.ts";
 import { GEAR, type Equipment } from "./catalog.ts";
 import { closetsOf, homeRunsOf, isSwitchDevice, modelClosetText, type Closet, type WallFieldHost } from "./closets.ts";
 import { endsAtTheDoor } from "../door-ends.ts";
+import { systemHead, type HomeHost } from "../closet-homes.ts";
 import { closetPlanOf } from "../closets.ts";
 import { arrivingOver, type RiserHost } from "../riser/riser-model.ts";
 import { rackFor } from "./rack-fill.ts";
@@ -115,6 +116,8 @@ export function closetGear(host: WallFieldHost, closet: Closet, closetCount: num
     for (const run of homeRunsOf(host, device)) {
       // A9's contact and REX end on the intercom at the door, never in the closet (bughunt 17).
       if (endsAtTheDoor(host, device, run.code)) continue;
+      // The paging head end's own 70 V lines are its speakers' lines, which the speakers already count (bughunt 19).
+      if (run.code === "U1" && systemHead(host as unknown as HomeHost, device) === "pa") continue;
       runs.set(run.code, (runs.get(run.code) ?? 0) + run.count);
       if (DOOR.test(run.code)) {
         doors.push(device);
@@ -140,14 +143,20 @@ export function closetGear(host: WallFieldHost, closet: Closet, closetCount: num
   const all = closets ?? closetsOf(host);
   // Paging: a speaker an AMP on the plan feeds runs to that AMP's closet (bughunt 2, finding 13).
   const speakerPlan = pagingPlan(host, closet, all, unique(paging), (d) => typicalOf(host, d), warnings);
+  // A head end that feeds zones itself (V17) carries its amplifier inside its own cabinet: its speakers
+  // land on that cabinet, not on a second amplifier cabinet drawn beside it (bughunt 19).
+  const heads = schoolHeads(host, closet);
+  const headLands = new Map<string, { deviceId: string; tag: string; at: string; code: string }[]>();
   for (const box of speakerPlan.boxes) {
-    wall.push(item(box.equipment, `head:${box.tag}`, box.tag, false, box.lands.map((l) => ({ ...l, code: "U1" })), box.deviceId));
+    const lands = box.lands.map((l) => ({ ...l, code: "U1" }));
+    if (box.deviceId && heads.some((head) => head.deviceId === box.deviceId)) headLands.set(box.deviceId, lands);
+    else wall.push(item(box.equipment, `head:${box.tag}`, box.tag, false, lands, box.deviceId));
   }
   for (const [list, sign] of [[speakerPlan.leaving, -1], [speakerPlan.arriving, 1]] as const) {
     for (const d of list) for (const run of homeRunsOf(host, d)) if (run.code === "U1") runs.set("U1", (runs.get("U1") ?? 0) + sign * run.count);
   }
   // The paging head end (V17) and the master clock (Z1) homed here hang on the wall too (decisions audit 3).
-  for (const box of schoolHeads(host, closet)) wall.push(item(box.equipment, `head:${box.tag}`, box.tag, false, [], box.deviceId));
+  for (const box of heads) wall.push(item(box.equipment, `head:${box.tag}`, box.tag, false, (box.deviceId && headLands.get(box.deviceId)) || [], box.deviceId));
   // LENS: the head end cabinet and its expansions, in the one closet that holds them (ruling 2026-10-02).
   const lens = lensPanel ? null : lensWall(host, all);
   if (lens?.closetKey === closet.key) for (const box of lens.boxes) wall.push(item(box.equipment, `lens:${box.tag}`, box.tag, false, [...box.lands], box.deviceId));

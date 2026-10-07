@@ -10,6 +10,7 @@ import { MODIFY, startFrom } from "./control-sweep-r5-modify.mjs";
 
 const MOVE = MODIFY.find((m) => m.name.startsWith("Move"));
 const b01 = async (page) => pageOf(await issued(page), "B01");
+const papers = new Map();
 const counts = (d) => `${d.made.length} made, ${d.changed.length} changed, ${d.gone.length} gone`;
 
 async function ready(page) {
@@ -21,10 +22,15 @@ export const MODIFY_CHECKS = MODIFY.map((check) => ({
   control: `${check.name}`,
   expected: "changes the drawing the way the tool says, and B01 prints it",
   run: async (page, { fresh }) => {
-    // Every issue adds a revision row, so "before" is the same drawing issued on a job of its own.
-    await startFrom(page, await ready(page), check);
-    const paper = await b01(page);
-    await fresh();
+    // Every issue adds a revision row, so "before" is the same drawing issued on a job of its own,
+    // once per starting drawing (most tools start from the same two Lines).
+    const key = check.draw ? check.name : check.lines.map((line) => line.name).join("+");
+    if (!papers.has(key)) {
+      await startFrom(page, await ready(page), check);
+      papers.set(key, await b01(page));
+      await fresh();
+    }
+    const paper = papers.get(key);
     const c = await ready(page);
     const drawn = await startFrom(page, c, check);
     const before = await shapesNow(page);

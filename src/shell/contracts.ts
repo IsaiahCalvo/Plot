@@ -67,10 +67,10 @@ export type ZoomChoice = "fit-sheet" | "fit-width" | "actual" | number;
 /** §7.5 — the readout menu, in the order it lists them. */
 export const ZOOM_CHOICES: readonly ZoomChoice[] = ["fit-sheet", "fit-width", "actual", 0.5, 0.75, 1.5, 2, 4];
 
-/** §7.5 — range and step. */
+/** §7.5 — range and step, Survey's (docs/research/handles-rotate-anchor.md section 7): 4000% at 72 to the inch is 3000% at Plot's 96, and Ctrl + and Ctrl - step by 1.25 (viewerShared.js TOOLBAR_ZOOM_STEP_FACTOR). */
 export const ZOOM_MIN = 0.04;
-export const ZOOM_MAX = 8;
-export const ZOOM_STEP = 1.12;
+export const ZOOM_MAX = 30;
+export const ZOOM_STEP = 1.25;
 
 export type CameraReading = {
   zoom: number;

@@ -1,7 +1,7 @@
 import { MIN_ZOOM } from "../document/drawing-geometry.ts";
 import type { Box, Shape } from "../document/shapes.ts";
 import { vertexMidpoints, vertexSpec } from "../document/vertex-edit.ts";
-import { armPx, isCenterPin, kitTier, pinPoint, type Pin } from "./handle-kit.ts";
+import { armPx, isCenterPin, kitFactor, kitTier, pinPoint, type Pin } from "./handle-kit.ts";
 
 /**
  * Every draggable handle in one place, as pure geometry.
@@ -52,6 +52,14 @@ export function clampInverseScale(zoom: number): number {
  */
 export function handleSize(screenPx: number, zoom: number): number {
   return screenPx / Math.max(zoom, MIN_ZOOM);
+}
+
+/**
+ * A grip you see (a line's ends, a vertex, the bend), sized by Survey's zoom
+ * rule: it grows with the square root of the zoom (handle-kit.ts `kitFactor`).
+ */
+export function gripSize(basePx: number, zoom: number): number {
+  return handleSize(basePx * kitFactor(zoom), zoom);
 }
 
 /** What `handleSize` paints on screen after the camera applies zoom. */
@@ -135,7 +143,7 @@ export function adaptiveHandleSpec(input: { box: Box; zoom: number; alwaysAll?: 
     return "all";
   }
   const px = (inches: number): number => inches * 96 * Math.max(input.zoom, MIN_ZOOM);
-  return kitTier(px(input.box.widthIn), px(input.box.heightIn));
+  return kitTier(px(input.box.widthIn), px(input.box.heightIn), input.zoom);
 }
 
 /**
@@ -173,7 +181,7 @@ export function boxHandles(input: { box: Box; zoom: number; rotation?: boolean; 
   if (input.rotation === false) {
     return [...edges, ...corners];
   }
-  const arm = unitsFor(armPx(spec), input.zoom) / 96;
+  const arm = unitsFor(armPx(spec, input.zoom), input.zoom) / 96;
   const pin = pinPoint(input.box, input.pin);
   const rotate: Handle = { id: "mtr", shape: "rotate", xIn: cx, yIn: y0 - arm };
   // A small box keeps its pin hidden in the center, so the pin never covers
