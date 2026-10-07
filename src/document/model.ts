@@ -173,7 +173,6 @@ import {
   drawCloudOn,
   drawFreehandOn,
   drawLineOn,
-  offsetLineOn,
   drawPenOn,
   drawPolygonOn,
   drawPolylineOn,
@@ -258,6 +257,7 @@ import {
   type TypicalAction,
 } from "./typical-actions.ts";
 import { withDetailSheets } from "./detail-sheets.ts";
+import { offsetShapeOn } from "./edit-offset.ts";
 import { applyFrontAction, FrontActionError, isFrontAction, type FrontAction } from "./front-actions.ts";
 import { parseFrontMatter, parseSetIssues, type FrontMatter, type SetIssue } from "./front-matter.ts";
 import { applyClosetSettingAction, isClosetSettingAction, type ClosetSettingAction } from "./wall-fields/actions.ts";
@@ -632,7 +632,8 @@ export type PlotAction =
   | { readonly type: "setMatchLineTarget"; readonly sheetId: string; readonly shapeId: string; readonly targetSheetId: string | null }
   | { readonly type: "placeSymbol"; readonly sheetId: string; readonly symbolId: string; readonly at: DrawPoint; readonly id?: string; readonly widthIn?: number; readonly heightIn?: number; readonly rotationDeg?: number }
   | { readonly type: "editSymbol"; readonly sheetId: string; readonly shapeId: string; readonly patch: SymbolPatch }
-  | { readonly type: "offsetLine"; readonly sheetId: string; readonly shapeId: string; readonly through: DrawPoint }
+  /** Any Line, Polyline, Rectangle, Circle or Arc (edit-offset.ts); the old name stays so saved scripts still run. */
+  | { readonly type: "offsetLine"; readonly sheetId: string; readonly shapeId: string; readonly through: DrawPoint; readonly distanceIn?: number }
   | { readonly type: "drawArrow"; readonly sheetId: string; readonly a: DrawPoint; readonly b: DrawPoint; readonly stroke?: Partial<StrokeStyle>; readonly heads?: Partial<Arrowheads>; readonly mid?: DrawPoint | null }
   | { readonly type: "drawPolyline"; readonly sheetId: string; readonly points: readonly DrawPoint[]; readonly stroke?: Partial<StrokeStyle> }
   | {
@@ -2627,7 +2628,7 @@ function applyActionCore(input: {
       return withSheetSelection(document, action.sheetId, input.now, (sheet) => ({ sheet: wrapDrawError(() => editSymbolOn(sheet, action)) }));
     case "offsetLine":
       return withSheetSelection(document, action.sheetId, input.now, (sheet) => ({
-        sheet: wrapDrawError(() => offsetLineOn(sheet, action)),
+        sheet: wrapDrawError(() => offsetShapeOn(sheet, action).sheet),
       }));
     case "filletLines":
       return withSheetSelection(document, action.sheetId, input.now, (sheet) => ({
