@@ -7,7 +7,7 @@ export function validatePlotName(name: string, label: string): string {
     throw new Error(`${label} is empty. Type a name.`);
   }
   if (trimmed === "." || trimmed === "..") {
-    throw new Error(`${label} needs a real name, not a dot`);
+    throw new Error(`${label} needs a real name, not a dot.`);
   }
   if (trimmed.includes("/") || trimmed.includes("\\")) {
     throw new Error(`${label} can't contain / or \\.`);

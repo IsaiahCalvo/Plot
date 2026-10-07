@@ -10,6 +10,7 @@ import { accessDoors } from "../src/document/set-schedules/access.ts";
 import { sheetDeleteRefusal } from "../src/document/sheet-actions.ts";
 import { sheetHoldsText } from "../src/sheet/sheet-delete.ts";
 import { plotPathForBoot, sessionPathOk } from "../src/document/boot-plot.ts";
+import { validatePlotName } from "../src/document/names.ts";
 
 let root = "";
 const JOB = "Hunt";
@@ -57,6 +58,14 @@ describe("bughunt 12", { timeout: 60000 }, () => {
     old.stencil.categories = old.stencil.categories.filter((item: { id: string }) => item.id !== "data");
     const block = parsePlot(JSON.stringify(old)).stencil.blocks.find((item) => item.id === "block-do")!;
     expect(block).toMatchObject({ name: "Data outlet", figure: "dataOutlet", defaultTypicalId: "lib-net-j1" });
+  });
+
+  it("says why a rename onto a name that differs only by capitals is refused, and ends the dot message", async () => {
+    await ok("job", "new", JOB, "--name", "Gym");
+    const reply = await runCommand(root, ["job", "rename", `${JOB}/Oak Ridge.plt`, "--name", "gym"]);
+    expect(reply.ok).toBe(false);
+    expect((reply as { error: string }).error).toBe("Gym.plt already exists in this job folder. Windows counts names that differ only by capitals as the same file, so pick another name.");
+    expect(() => validatePlotName("..", "Job folder")).toThrow("Job folder needs a real name, not a dot.");
   });
 
   it("never reopens a job called undefined after a reload cut a save short", () => {

@@ -600,3 +600,10 @@ Look: `scripts/tab-card-width-look.mjs` (Sample School, Two-Story, Demo Office a
 - 2026-10-07 (made by Claude, Isaiah may overrule): A Patching page holds 27 lines before it breaks (header row and closet headings count), so its rows fill the Arch D page at full size; up to 4 leftovers still squeeze onto the last full page (31 lines). It was 21, which left a third of the page empty.
 - 2026-10-07 (made by Claude, Isaiah may overrule): A page with no scale (a schedule, the riser) says "No scale" in the bottom strip; it used to keep the last plan's scale. A schedule page's card says "41 Devices" and the table's name, and a long name wraps.
 - 2026-10-07 (made by Claude, Isaiah may overrule): `plot front attachment add` replies with the new `row` and a message naming the edit and delete commands. `device add --from` takes `at` as "x,y", [x, y] or the { x, y } that `plan text --job` gives.
+
+### Bughunt 12 (`docs/ui/build-v4/BUGHUNT-12.md`)
+
+- 2026-10-07 (made by Claude, Isaiah may overrule): No two doors share a made-up point name. A door led by a reader, contact or REX takes its own number (CR-1-03 is D-1-03) unless a Door Block's tag or an earlier door on that floor has it; then the next free number. I01, the H Sheets and the Termination Schedule print the same name. Its cable tags still carry the lead Device's own number.
+- 2026-10-07 (made by Claude, Isaiah may overrule): A loose push button or motion sensor is a door on the panel only when it sits on a door Typical, as on the Door Schedule. It no longer takes a door port by itself.
+- 2026-10-07 (made by Claude, Isaiah may overrule): A Data outlet Block (tag DO, the telecom triangle, blue in EDC color) sits in its own "Data outlets" group after WAPs. It takes J1 by default and is not an IP Device (its cables run to the patch panel), though Land all puts its cables on a switch port as for a WAP. Old jobs get the Block when they open. A J outlet's default cable counts one cable per jack: J1 (2) A1, J2 (4) A1.
+- 2026-10-07 (made by Claude, Isaiah may overrule): The riser and a detail Sheet say why they can't be deleted before any question opens.
