@@ -3,6 +3,7 @@ import type { CableSpec } from "./device-links.ts";
 import { DOOR_VERKADA_MORTISE, DOOR_VERKADA_NO_REX, DOOR_VERKADA_STRIKE } from "./typical-gen/presets/door-verkada.ts";
 import { DOOR_VERKADA_MAGLOCK } from "./typical-gen/presets/door-verkada-maglock.ts";
 import { DOOR_VERKADA_INTERCOM } from "./typical-gen/presets/door-verkada-intercom.ts";
+import { DOOR_VERKADA_MANTRAP } from "./typical-gen/presets/door-verkada-mantrap.ts";
 import { DOOR_VERKADA_ROLLUP } from "./typical-gen/presets/door-verkada-rollup.ts";
 import { DOOR_WIRELESS_PIM } from "./typical-gen/presets/door-wireless-pim.ts";
 import type { TypicalSpec } from "./typical-gen/types.ts";
@@ -107,6 +108,20 @@ export const BUILTIN_D1 = verkadaDoor(
   DOOR_VERKADA_ROLLUP, cables("L1", "L2", "L3", "D1"),
 );
 
+/** One door of a Verkada man trap on an AC42: the lock fires only while the paired door is shut (Verkada's man trap wiring, bughunt 19). */
+export const BUILTIN_A10 = verkadaDoor(
+  "lib-door-a10", "A", 10, "Verkada Man-Trap Door, Electric Strike, Interlock Contact, REX Motion Sensor",
+  [
+    part(1, "Door Contact"),
+    part(2, "Interlock Door Contact, in the paired door's lock circuit"),
+    READER(3),
+    part(4, "Request-to-exit Motion Sensor", "Bosch", "DS160"),
+    part(5, "Electric Strike, fail-secure", "", "", true),
+    part(6, "Junction Box", "", "", true),
+  ],
+  DOOR_VERKADA_MANTRAP, cables("L", "L3"),
+);
+
 /** Schlage AD-400 wireless lock on a PIM400-485 wired to a Verkada AC12 or AC42 (wireless-lock-vape.md). Only the PIM is wired. */
 export const BUILTIN_C2: Typical = {
   ...verkadaDoor(
@@ -122,4 +137,4 @@ export const BUILTIN_C2: Typical = {
   cableLabelRule: "PIM-xx-yy",
 };
 
-export const BUILTIN_VERKADA_DOORS: readonly Typical[] = [BUILTIN_A6, BUILTIN_A7, BUILTIN_A8, BUILTIN_B5, BUILTIN_A9, BUILTIN_D1, BUILTIN_C2];
+export const BUILTIN_VERKADA_DOORS: readonly Typical[] = [BUILTIN_A6, BUILTIN_A7, BUILTIN_A8, BUILTIN_B5, BUILTIN_A9, BUILTIN_A10, BUILTIN_D1, BUILTIN_C2];

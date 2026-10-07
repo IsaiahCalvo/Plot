@@ -1,25 +1,36 @@
 import "../styles/fill-style.css";
-import { FILL_PRESETS, normalizeHex } from "../document/fill-style.ts";
+import "../styles/color-picker.css";
+import { FILL_PRESETS, normalizeHex, parseHexAlpha } from "../document/fill-style.ts";
+import { alphaAt, alphaBarHtml, alphaKey, bottomRowHtml, paintAlphaBar, parsePercent, pickFromScreen } from "./color-popover-parts.ts";
 import { floatBeside } from "./float.ts";
+import { installSwatchKeys, markSwatch, swatchGroupHtml, type Swatch } from "./swatch-picker.ts";
 
 /**
- * The color popover behind every Fill and Outline swatch: a row of drafting
- * colors, the last colors you used, the saturation square and hue bar of
- * vanilla-colorful (MIT, vendor/vanilla-colorful), and a hex field. A preset,
- * a recent color or a valid hex commits at once; a drag in the square commits
- * when you let go, so a drag is one undo step. Esc or a click outside closes.
+ * The color popover behind every Fill and Outline swatch (and the Next shape
+ * "More colors"): the drafting colors and the last colors you used as round
+ * swatches (swatch-picker.ts), the saturation square and hue bar of
+ * vanilla-colorful (MIT, vendor/vanilla-colorful), an opacity bar, and a row
+ * with the eyedropper, the hex field and the opacity field, after Kibo UI's
+ * color picker (UI audit 20). Every control shows the others' changes. A
+ * swatch, a typed hex or opacity, an eyedropper pick or one arrow key commits
+ * at once; a drag in the square or on a bar commits when you let go, so each
+ * change is one undo step. Esc or a click outside closes.
  */
 
 export type ColorPick = {
   readonly anchor: HTMLElement;
   readonly label: string;
   readonly value: string | null;
+  /** 0 to 1 shows the opacity bar and field (null: the picks differ, start at 100). Absent: color only. */
+  readonly opacity?: number | null;
   /** Commit: a string back means Plot refused it, and says why. */
-  readonly onPick: (hex: string) => string | void;
+  readonly onPick: (hex: string, opacity?: number) => string | void;
+  /** The anchor again after the panel draws itself anew, so the popover stays beside it. */
+  readonly findAnchor?: () => HTMLElement | null;
 };
 
 const RECENT_KEY = "plot.recentColors";
-const RECENT_MAX = 8;
+const RECENT_MAX = 6;
 
 function recentColors(): string[] {
   try {
@@ -48,101 +59,184 @@ export function isColorPopoverOpen(): boolean {
   return open !== null;
 }
 
-function swatchesHtml(colors: readonly { value: string; label: string }[], current: string | null): string {
-  return colors
-    .map((c) => `<button type="button" class="fs-chip" data-pick="${c.value}" title="${c.label}" aria-label="${c.label}" aria-pressed="${c.value === current}" style="--swatch:${c.value}"></button>`)
-    .join("");
+function groupHtml(label: string, swatches: readonly Swatch[], current: string | null): string {
+  return swatchGroupHtml({ label, swatches, current, attrsOf: (s) => `data-pick="${s.value}"`, cls: "fs-chip" });
 }
 
 /** The picker element defines itself on import; loaded on the first open, so Node tests never touch HTMLElement. */
 let pickerLoaded: Promise<unknown> | null = null;
 
+export function popoverHtml(pick: Pick<ColorPick, "label" | "value" | "opacity">, recent: readonly string[]): string {
+  const current = normalizeHex(pick.value);
+  const color = current ?? "#000000";
+  const alpha = pick.opacity === undefined ? null : (pick.opacity ?? 1);
+  return `
+    <div class="fs-pop-head">${pick.label}</div>
+    ${groupHtml("Drafting colors", FILL_PRESETS, current)}
+    ${recent.length ? `<div class="fs-pop-sub">Recent</div>${groupHtml("Recent colors", recent.map((value) => ({ value, label: value })), current)}` : ""}
+    <hex-color-picker class="fs-picker"></hex-color-picker>
+    ${alpha === null ? "" : alphaBarHtml(color, alpha)}
+    ${bottomRowHtml(current ?? "", alpha)}
+    <p class="fs-pop-error" role="alert" hidden></p>`;
+}
+
 export function openColorPopover(pick: ColorPick): void {
   closeColorPopover();
   pickerLoaded ??= import("../../vendor/vanilla-colorful/hex-color-picker.js");
-  const current = normalizeHex(pick.value);
-  const recent = recentColors();
+  installSwatchKeys();
+  const withAlpha = pick.opacity !== undefined;
+  let color = normalizeHex(pick.value) ?? "#000000";
+  let alpha = pick.opacity ?? 1;
+  let anchor = pick.anchor;
   const root = document.createElement("div");
   root.className = "fs-pop fs-color-pop";
   root.setAttribute("role", "dialog");
   root.setAttribute("aria-label", pick.label);
-  root.innerHTML = `
-    <div class="fs-pop-head">${pick.label}</div>
-    <div class="fs-chips" role="group" aria-label="Drafting colors">${swatchesHtml(FILL_PRESETS, current)}</div>
-    ${recent.length ? `<div class="fs-pop-sub">Recent</div><div class="fs-chips" role="group" aria-label="Recent colors">${swatchesHtml(recent.map((value) => ({ value, label: value })), current)}</div>` : ""}
-    <hex-color-picker class="fs-picker"></hex-color-picker>
-    <label class="fs-hex"><span aria-hidden="true">#</span><input type="text" spellcheck="false" autocomplete="off" maxlength="7" aria-label="Hex code" value="${(current ?? "").replace("#", "")}" placeholder="1e6fd9" /></label>
-    <p class="fs-pop-error" role="alert" hidden></p>`;
+  root.innerHTML = popoverHtml(pick, recentColors());
   document.body.append(root);
   const picker = root.querySelector("hex-color-picker") as (HTMLElement & { color: string }) | null;
-  const hexField = root.querySelector<HTMLInputElement>(".fs-hex input")!;
+  const hexField = root.querySelector<HTMLInputElement>(".cp-hex input")!;
+  const pctField = root.querySelector<HTMLInputElement>("[data-cp-opacity]");
+  const bar = root.querySelector<HTMLElement>(".cp-alpha");
   const error = root.querySelector<HTMLElement>(".fs-pop-error")!;
   void pickerLoaded.then(() => {
-    if (picker) picker.color = current ?? "#000000";
+    if (picker) picker.color = color;
   });
-  let dragged: string | null = null;
 
-  const commit = (raw: string): boolean => {
-    const hex = normalizeHex(raw);
-    if (!hex) {
-      error.hidden = false;
-      error.textContent = "Type a hex code, like 1e6fd9 or #1e6fd9.";
-      hexField.setAttribute("aria-invalid", "true");
-      return false;
-    }
-    const refused = pick.onPick(hex);
-    if (typeof refused === "string") {
-      error.hidden = false;
-      error.textContent = refused;
-      return false;
-    }
+  /** Every control shows `color` and `alpha`, except the one he is using. */
+  const show = (from?: Element): void => {
+    if (picker && from !== picker) picker.color = color;
+    if (from !== hexField) hexField.value = color.replace("#", "");
+    if (pctField && from !== pctField) pctField.value = String(Math.round(alpha * 100));
+    if (bar) paintAlphaBar(bar, color, alpha);
+    anchor.style.setProperty("--swatch", color);
+  };
+  const say = (words: string, field?: HTMLElement): void => {
+    error.hidden = false;
+    error.textContent = words;
+    field?.setAttribute("aria-invalid", "true");
+  };
+  const clear = (): void => {
     error.hidden = true;
-    hexField.removeAttribute("aria-invalid");
+    root.querySelectorAll("[aria-invalid]").forEach((field) => field.removeAttribute("aria-invalid"));
+  };
+  let stop = floatBeside(root, anchor, { placement: "left-start", gap: 8, fitHeight: true, minHeight: 200 });
+  /** The panel draws itself anew after a change: stay beside the new swatch. */
+  const reanchor = (): void => {
+    if (anchor.isConnected) return;
+    const next = pick.findAnchor?.();
+    if (!next) return;
+    anchor = next;
+    stop();
+    stop = floatBeside(root, anchor, { placement: "left-start", gap: 8, fitHeight: true, minHeight: 200 });
+  };
+
+  const commit = (hex: string, opacity: number, from?: Element): boolean => {
+    const refused = pick.onPick(hex, withAlpha ? opacity : undefined);
+    if (typeof refused === "string") {
+      say(refused);
+      return false;
+    }
+    color = hex;
+    alpha = opacity;
+    clear();
     remember(hex);
-    pick.anchor.style.setProperty("--swatch", hex);
+    show(from);
+    root.querySelectorAll(".sw-group").forEach((group) => markSwatch(group, hex));
+    reanchor();
     return true;
+  };
+  const typedHex = (): boolean => {
+    const read = parseHexAlpha(hexField.value);
+    if (!read) {
+      say("Type a hex code, like 1e6fd9 or #1e6fd9.", hexField);
+      return false;
+    }
+    return commit(read.hex, read.opacity ?? alpha, hexField);
+  };
+  const typedPct = (): boolean => {
+    const value = pctField ? parsePercent(pctField.value) : null;
+    if (value === null) {
+      say("Type an opacity from 0 to 100.", pctField ?? undefined);
+      return false;
+    }
+    return commit(color, value, pctField ?? undefined);
   };
 
   root.addEventListener("click", (event) => {
-    const chip = (event.target as Element).closest<HTMLElement>("[data-pick]");
-    if (chip && commit(chip.dataset.pick!)) close();
+    const target = event.target as Element;
+    const chip = target.closest<HTMLElement>("[data-pick]");
+    if (chip) commit(normalizeHex(chip.dataset.pick) ?? color, alpha);
+    if (target.closest("[data-cp-dropper]")) void pickFromScreen().then((hex) => hex && normalizeHex(hex) && commit(normalizeHex(hex)!, alpha));
   });
+  // A drag in the square or on the hue bar previews; letting go commits once.
+  let dragged: string | null = null;
   picker?.addEventListener("color-changed", (event) => {
     dragged = (event as CustomEvent<{ value: string }>).detail.value;
-    hexField.value = dragged.replace("#", "");
-    pick.anchor.style.setProperty("--swatch", dragged);
+    color = dragged;
+    show(picker);
   });
-  // The picker's drag ends on the window; commit once, there.
   const release = (): void => {
     if (dragged) {
-      commit(dragged);
+      const hex = dragged;
       dragged = null;
+      commit(hex, alpha, picker ?? undefined);
     }
   };
   window.addEventListener("pointerup", release);
+  // The square and the hue bar move with the arrow keys too: each key is a change.
+  picker?.addEventListener("keyup", release);
+
+  let sliding = false;
+  bar?.addEventListener("pointerdown", (event) => {
+    sliding = true;
+    bar.setPointerCapture(event.pointerId);
+    alpha = alphaAt(bar, event.clientX);
+    show(bar);
+  });
+  bar?.addEventListener("pointermove", (event) => {
+    if (!sliding) return;
+    alpha = alphaAt(bar, event.clientX);
+    show(bar);
+  });
+  bar?.addEventListener("pointerup", () => {
+    if (!sliding) return;
+    sliding = false;
+    commit(color, alpha, bar);
+  });
+  bar?.addEventListener("keydown", (event) => {
+    const next = alphaKey(event.key, alpha, event.shiftKey || event.key === "PageUp" || event.key === "PageDown");
+    if (next === null) return;
+    event.preventDefault();
+    commit(color, next, bar);
+  });
   hexField.addEventListener("keydown", (event) => {
-    if (event.key === "Enter") {
-      event.preventDefault();
-      if (commit(hexField.value)) close();
-    }
+    if (event.key !== "Enter") return;
+    event.preventDefault();
+    if (typedHex()) close();
   });
   hexField.addEventListener("change", () => {
-    if (normalizeHex(hexField.value) && commit(hexField.value) && picker) picker.color = normalizeHex(hexField.value)!;
+    if (parseHexAlpha(hexField.value)) typedHex();
   });
+  pctField?.addEventListener("keydown", (event) => {
+    if (event.key !== "Enter") return;
+    event.preventDefault();
+    typedPct();
+  });
+  pctField?.addEventListener("change", () => typedPct());
 
   const onKey = (event: KeyboardEvent): void => {
     if (event.key === "Escape") {
       event.stopPropagation();
       close();
-      pick.anchor.focus();
+      anchor.focus();
     }
   };
   const onDown = (event: PointerEvent): void => {
-    if (!root.contains(event.target as Node) && !pick.anchor.contains(event.target as Node)) close();
+    if (!root.contains(event.target as Node) && !anchor.contains(event.target as Node)) close();
   };
   document.addEventListener("keydown", onKey, true);
   document.addEventListener("pointerdown", onDown, true);
-  const stop = floatBeside(root, pick.anchor, { placement: "left-start", gap: 8, fitHeight: true, minHeight: 200 });
 
   function close(): void {
     if (!open || open.root !== root) return;
@@ -155,5 +249,5 @@ export function openColorPopover(pick: ColorPick): void {
     open = null;
   }
   open = { root, close };
-  (root.querySelector<HTMLElement>('[aria-pressed="true"]') ?? root.querySelector<HTMLElement>(".fs-chip"))?.focus();
+  (root.querySelector<HTMLElement>('.sw[aria-checked="true"]') ?? root.querySelector<HTMLElement>(".sw"))?.focus();
 }

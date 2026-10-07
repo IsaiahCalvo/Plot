@@ -571,8 +571,9 @@ export type PlotAction =
   | { readonly type: "setUnderlayTrace"; readonly sheetId: string; readonly trace: UnderlayTracePatch }
   | { readonly type: "setTextBackground"; readonly sheetId: string; readonly shapeIds: readonly string[]; readonly background: TextBackground }
   | ({ readonly type: "calibrateDrawingScale"; readonly sheetId: string } & CalibrateDrawingScaleInput)
-  | { readonly type: "dropDevice"; readonly sheetId: string; readonly blockId: string; readonly xIn: number; readonly yIn: number }
-  | { readonly type: "createUnplacedDevice"; readonly blockId: string; readonly buildingFloor?: number }
+  /** `ownTypical`: the drop names its own Typical next, so the Block's library default stays out of the job (bughunt 19). */
+  | { readonly type: "dropDevice"; readonly sheetId: string; readonly blockId: string; readonly xIn: number; readonly yIn: number; readonly ownTypical?: boolean }
+  | { readonly type: "createUnplacedDevice"; readonly blockId: string; readonly buildingFloor?: number; readonly ownTypical?: boolean }
   | { readonly type: "deleteDevice"; readonly deviceId: string; readonly mode?: DeviceDeleteMode }
   | { readonly type: "addNotes"; readonly sheetId: string; readonly at?: { readonly xIn: number; readonly yIn: number; readonly widthIn: number; readonly heightIn: number } }
   | { readonly type: "placeSheetTable"; readonly sheetId: string; readonly kind: OpenScheduleKind }
@@ -2198,7 +2199,7 @@ function applyActionCore(input: {
       });
     case "dropDevice":
       return dropDeviceActionOn({
-        document: readyBlockDefault(document, action.blockId),
+        document: action.ownTypical ? document : readyBlockDefault(document, action.blockId),
         sheetId: action.sheetId,
         blockId: action.blockId,
         xIn: action.xIn,
@@ -2207,7 +2208,7 @@ function applyActionCore(input: {
       });
     case "createUnplacedDevice":
       return createUnplacedDeviceActionOn({
-        document: readyBlockDefault(document, action.blockId),
+        document: action.ownTypical ? document : readyBlockDefault(document, action.blockId),
         blockId: action.blockId,
         buildingFloor: action.buildingFloor,
         now: input.now,

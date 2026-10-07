@@ -34,7 +34,7 @@ export function pagingChecks(host: SystemHost): SystemFinding[] {
     const idle = ampZones(amp).filter((words) => zones.some((z) => z.speakers.length > 0 && z.speakers.every((s) => s.station) && sameZone(z, words)));
     if (idle.length === 0) continue;
     const list = idle.map((words) => `Zone ${words}`).join(" and ");
-    out.push(finding(P, "warn", "stationzone", `Take ${list} off ${amp.name}'s Zone field: its classroom stations run from their NQ-E7030 bridge, not an amplifier channel.`, [amp]));
+    out.push(finding(P, "warn", "stationzone", `Take ${list} off ${amp.name}'s Zone field: ${idle.length === 1 ? "its" : "their"} classroom stations run from their NQ-E7030 bridge, not an amplifier channel.`, [amp]));
   }
   const loose = speakers.filter((d) => !deviceField(d, "zone").trim() && !isStation(host, d));
   if (loose.length) out.push(finding(P, "warn", "zone", `Give ${tagList(loose)} a Zone: a speaker in no zone hears no page and no All Call.`, loose));

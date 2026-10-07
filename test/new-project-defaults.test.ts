@@ -51,7 +51,7 @@ describe("a new Project", () => {
       PA: "lib-av-v17", SPK: "lib-av-v11",
       // An amplifier on its own (2026-10-03).
       AMP: "lib-av-v18",
-      "Data outlet": "lib-net-j1", CW: "lib-clock-z2", CWG: "lib-clock-z3", "CW-2": "lib-clock-z4", CP: "lib-clock-z5", MC: "lib-clock-z1", RPT: "lib-clock-z6", CL: "lib-clock-z7",
+      "Data outlet": "lib-net-j1", CW: "lib-clock-z2", CWG: "lib-clock-z3", CWD: "lib-clock-z4", CP: "lib-clock-z5", MC: "lib-clock-z1", RPT: "lib-clock-z6", CL: "lib-clock-z7",
     });
     for (const id of Object.values(EDC_BLOCK_DEFAULTS)) expect(pendingLibraryTypical(id, [])).not.toBeNull();
     // A default waiting for its first Device is not reported as missing.

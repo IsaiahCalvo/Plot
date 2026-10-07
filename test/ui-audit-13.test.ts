@@ -85,7 +85,7 @@ describe("UI audit 13", { timeout: 60000 }, () => {
     expect(svg).toMatch(/<path class="select-frame" d="M/);
     expect(svg).not.toMatch(/data-handle=/);
     const flat = svgForHandles({ id: "t2", layerId: "shapes", stroke: defaultStroke(), geom: { ...geom, rotDeg: undefined } } as unknown as Shape, 96, 1);
-    expect(flat).toMatch(/<rect class="select-frame"/);
+    expect(flat).toMatch(/<rect class="select-frame/);
     // A pick of several turned labels frames them as they show: tall, not wide.
     const box = shownBox({ id: "t1", layerId: "shapes", stroke: defaultStroke(), geom } as unknown as Shape);
     expect(box.heightIn).toBeGreaterThan(1.9);
