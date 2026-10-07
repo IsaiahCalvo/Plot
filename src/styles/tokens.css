@@ -64,6 +64,12 @@
 
   /* On-canvas feedback (interface, does not print) */
   --select: #3b82f6;
+  /* Selection handles, Survey's look (handle-kit.ts): white center, blue ring, grey stem */
+  --handle-fill: var(--paper);
+  --handle-ring: var(--select);
+  --handle-hover: var(--accent-wash);
+  --handle-stem: var(--hairline-strong);
+  --handle-shadow: drop-shadow(0 1px 2px rgb(0 0 0 / 0.18));
   --snap-mark: #8b5cf6;
   --guide: #e11d74;
   --marquee-fill: rgba(0, 102, 255, 0.04);

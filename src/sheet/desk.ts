@@ -688,7 +688,7 @@ export function bindDesk(input: {
   onSelectItems?: (items: readonly PickItem[]) => void;
   onMoveShapes?: (ids: readonly string[], dxIn: number, dyIn: number, policy: EditPolicy) => void;
   onResizeShape?: (id: string, box: Box, policy: EditPolicy) => void;
-  onRotateShape?: (id: string, deg: number, policy: EditPolicy) => void;
+  onRotateShape?: (id: string, deg: number, policy: EditPolicy, center?: { xIn: number; yIn: number }) => void;
   onSetShapeEnd?: (id: string, end: ShapeEnd, point: ScalePoint, policy: EditPolicy) => void;
   onEditVertex?: (id: string, op: VertexOp, policy: EditPolicy) => void;
   onDeleteShapes?: (ids: readonly string[]) => void;
