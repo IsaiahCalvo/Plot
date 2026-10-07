@@ -76,6 +76,11 @@ if (shard) console.log(`Part ${shard.index} of ${shard.count}: ${chosen.length} 
 const server = await serveStatic(path.join(ROOT, "dist-site"));
 const browser = await sweepBrowser({ url: server.url });
 let page = null;
+/** The browser itself is gone: stop here, keep what is saved, and say how to pick it up. */
+const gone = () => {
+  if (browser.alive()) return;
+  throw new Error(`The browser closed. What ran is kept in ${file}; run the same command with --resume to go on.`);
+};
 const load = async () => {
   page = await browser.load();
 };
@@ -119,6 +124,7 @@ async function runChecks(surface) {
       row.note = got.happened;
       row.verdict = got.skip ? "skip" : got.ok ? "ok" : "wrong";
     } catch (error) {
+      gone();
       row.note = `could not finish: ${String(error.message).split("\n")[0].slice(0, 140)}`;
       row.verdict = "broken";
     }
@@ -187,6 +193,7 @@ async function runControls(surface) {
       try {
         row = await runTry(page, surface, attempt, hooks);
       } catch (error) {
+        gone();
         row = { surface: surface.name, where: surface.where, control: attempt.control.text || attempt.control.key, key: attempt.control.key, kind: attempt.control.kind, action: attempt.action, signals: [], note: `could not finish: ${String(error.message).split("\n")[0].slice(0, 120)}` };
         await hooks.reset().catch(() => {});
       }

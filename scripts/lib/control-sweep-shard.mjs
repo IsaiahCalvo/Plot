@@ -41,7 +41,10 @@ export const shardFile = (outDir, shard) => path.join(outDir, shard ? `shard-${s
 
 /** What a part already holds: its rows, and which surfaces and checks are done. */
 export function resumeFrom(file, resume) {
-  const rows = resume && existsSync(file) ? JSON.parse(readFileSync(file, "utf8")) : [];
+  const all = resume && existsSync(file) ? JSON.parse(readFileSync(file, "utf8")) : [];
+  // A try that could not finish (the browser died under it) gets another go, and so does its surface.
+  const again = new Set(all.filter((r) => r.verdict === "broken").map((r) => r.surface));
+  const rows = all.filter((r) => (r.surfaceDone ? !again.has(r.surface) : r.verdict !== "broken"));
   const done = new Set(rows.filter((r) => r.surfaceDone).map((r) => r.surface));
   const tried = new Set(rows.map((r) => `${r.surface}::${r.control}`));
   return { rows: rows.filter((r) => !r.surfaceDone), done, tried, marks: rows.filter((r) => r.surfaceDone) };
