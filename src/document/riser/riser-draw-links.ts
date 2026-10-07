@@ -5,7 +5,7 @@ import { drawBackbones, type EdgeNote } from "./riser-draw-backbones.ts";
 import type { BuildingPage, DrawInput, Placed, PlacedRow } from "./riser-draw.ts";
 import { U, type Units } from "./riser-geom.ts";
 import { line, roundedPath, text, type RiserItem, type RiserTrace } from "./riser-items.ts";
-import type { RiserPage } from "./riser-pages.ts";
+import { buildingName, type RiserPage } from "./riser-pages.ts";
 import { cableCountText, floorName } from "./riser-words.ts";
 import { patched } from "./riser-model.ts";
 
@@ -26,7 +26,9 @@ export function pageOfFloor(pages: readonly RiserPage[], building: string, floor
 
 export const bottomEdgeU = (placed: Pick<Placed, "bands" | "floors">): number => placed.bands.get(placed.floors[placed.floors.length - 1]!)!.bottom + 5;
 
-type Trunk = { feedTurn?: number; col: number; side: "left" | "right"; closetId: string; rows: PlacedRow[]; feed: number | null; ends: number[]; x: number; lo: number; hi: number };
+/** A trunk on its closet's page that also takes groups from another building's page: the building and floor they print on. */
+type Away = { building: string; floor: number };
+type Trunk = { away?: Away; feedTurn?: number; col: number; side: "left" | "right"; closetId: string; rows: PlacedRow[]; feed: number | null; ends: number[]; x: number; lo: number; hi: number };
 
 function slash(u: Units, x: number, y: number, trace?: RiserTrace): RiserItem {
   return line(u.x(x - 1.15), u.x(y + 2.25), u.x(x + 1.15), u.x(y - 2.25), u.pt(U.lineW), trace);
@@ -55,6 +57,7 @@ function trunks(input: DrawInput, page: BuildingPage, placed: Placed): Trunk[] {
     const col = page.columnOf.get(info.closet.id);
     if (col === undefined || !placed.boxes.has(info.closet.id)) continue;
     for (const side of ["left", "right"] as const) if (info.bundles[side].length > 0) keys.add(`${col}|${side}|${info.closet.id}`);
+    for (const group of input.model.groups) if (group.closetId === info.closet.id && !sameBuilding(group.building, page.building)) keys.add(`${col}|${group.side}|${info.closet.id}`);
   }
   for (const key of keys) {
     const [colText, side, closetId] = key.split("|") as [string, "left" | "right", string];
@@ -67,9 +70,12 @@ function trunks(input: DrawInput, page: BuildingPage, placed: Placed): Trunk[] {
     if (!box) ends.push(!closet || !sameBuilding(closet.building, page.building) || closet.buildingFloor > high ? TOP_EDGE_U : bottom);
     if (elsewhere.some((group) => group.floor > high)) ends.push(TOP_EDGE_U);
     if (elsewhere.some((group) => group.floor < low)) ends.push(bottom);
+    // Cameras in the lot homed to a pole enclosure print on the lot's own page; the closet's page shows their cables coming in (bughunt 14).
+    const remote = box ? input.model.groups.find((group) => group.closetId === closetId && group.side === side && !sameBuilding(group.building, page.building)) : undefined;
+    if (remote && !ends.includes(TOP_EDGE_U)) ends.push(TOP_EDGE_U);
     const feed = box ? (side === "left" ? box.anchors.left.y : box.anchors.right.y) : null;
     if (rows.length === 0 && ends.length === 0) continue;
-    out.push({ col, side, closetId, rows, feed, ends, x: 0, lo: 0, hi: 0 });
+    out.push({ col, side, closetId, rows, feed, ends, x: 0, lo: 0, hi: 0, ...(remote ? { away: { building: remote.building, floor: remote.floor } } : {}) });
   }
   // Span of each trunk, then a lane per trunk so two never overlap (C01 runs two side by side).
   for (const trunk of out) {
@@ -205,10 +211,11 @@ export function drawLinks(input: DrawInput, page: BuildingPage, where: Placed): 
       const top = end === TOP_EDGE_U;
       const closet = input.model.closets.find((info) => info.closet.id === trunk.closetId)?.closet;
       const away = closet && !sameBuilding(closet.building, page.building);
+      const from = top && !away && trunk.away && !input.model.groups.some((group) => group.closetId === trunk.closetId && sameBuilding(group.building, page.building) && group.floor > high) ? trunk.away : undefined;
       const floor = top ? high + 1 : low - 1;
-      const at = away ? pageOfFloor(input.pages, closet.building, closet.buildingFloor) : pageOfFloor(input.pages, page.building, floor);
+      const at = away ? pageOfFloor(input.pages, closet.building, closet.buildingFloor) : from ? pageOfFloor(input.pages, from.building, from.floor) : pageOfFloor(input.pages, page.building, floor);
       const see = at >= 0 ? input.numbers[at]! : "";
-      const head = away ? `To ${closet.name}, ${closet.building}` : `To ${floorName(floor)}`;
+      const head = away ? `To ${closet.name}, ${closet.building}` : from ? `To ${buildingName(from.building)}` : `To ${floorName(floor)}`;
       notes.push({ x: trunk.x, top, lines: see ? [head, `(See ${see}`, "for Continuation)"] : [head] });
     }
   }

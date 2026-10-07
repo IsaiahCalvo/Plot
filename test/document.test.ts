@@ -289,7 +289,7 @@ describe("plot names and collisions", () => {
     expect(() => validatePlotName("", "Project name")).toThrow(/is empty/);
     expect(() => validatePlotName("   ", "Project name")).toThrow(/is empty/);
     expect(() => validatePlotName("Adelphi<>Site", "Project name")).toThrow(/can.t use these characters/);
-    expect(() => validatePlotName("Adelphi/Site", "Job folder")).toThrow(/can.t contain/);
+    expect(() => validatePlotName("Adelphi/Site", "Job folder")).toThrow("Job folder can't use /. Windows refuses it in a name.");
     expect(() => validatePlotName("..", "Job folder")).toThrow(/real name/);
     expect(() => validatePlotName("A".repeat(81), "Project name")).toThrow(/too long/);
   });

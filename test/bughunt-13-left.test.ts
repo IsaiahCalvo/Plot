@@ -22,7 +22,7 @@ describe("bughunt 13, Left", () => {
     expect(sensorRow(terminationRows(moved[0]!))).toEqual(["Door 4 +", "Door 4 −"]);
     const aux = powerBudget(build).filter((r) => r.aux).map((r) => `${r.supply} ${r.totalMa}/${r.capacityMa}`);
     expect(aux).toEqual(["AC43 (Position A) 12 V AUX 195/250", "AC43 (Position B) 12 V AUX 195/250"]);
-    expect(panelNotes(build).some((n) => /The motion sensors at .* take 12 V from their own door's reader \+ and −, which give 600 mA/.test(n))).toBe(true);
+    expect(panelNotes(build).some((n) => /The motion sensors at doors .* take 12 V from their own door's reader \+ and −, which give 600 mA/.test(n))).toBe(true);
   });
 
   it("2: sixteen A6 doors on an AC62 put the sixteenth sensor on AUX2", () => {

@@ -1,5 +1,6 @@
 import { drawingNumber, emptyTitleBlock, emptyViewport, sheetTemplateOf, titleSourceSheet, viewportBoxInches, withSetWideTitle, type Sheet, type TitleBlock } from "./sheet.ts";
 import { EDC_ARCH_D_TEMPLATE } from "./template.ts";
+import { blockPlainName } from "./block-words.ts";
 import { deviceField, emptyDevicePatch, findBlock, findCategory, isIpBlock, isIpDevice, withDeviceField, type Block, type Device, type DevicePatch, type Stencil } from "./device.ts";
 import { createUnplacedFromExcel } from "./schedule.ts";
 import { decideField, firstRowPerTag, matchTagCase, type BlockChoices, type ImportReport, type SkippedRow } from "./excel-import.ts";
@@ -216,6 +217,8 @@ export type PatchingRowView = {
   readonly unplaced: boolean;
   /** The closet heading this row sits under; absent when the job has one closet or none. */
   readonly closet?: string;
+  /** The Device's Block in words, as the Legend names it ("Camera"): what paper prints when no Description is typed (UI audit 15). */
+  readonly blockName?: string;
 };
 
 /** A printed line: a closet heading across the table, or a Device's row. */
@@ -351,7 +354,10 @@ function patchingDeviceGroups(document: PatchingRowsHost): { heading: string; cl
   return patchingClosetGroups(document, sorted) ?? [{ heading: "", devices: sorted }];
 }
 
-function rowViewOf(device: Device, closet: string): PatchingRowView {
+function rowViewOf(device: Device, closet: string, stencil?: Stencil): PatchingRowView {
+  const block = stencil ? findBlock(stencil, device.blockId) : undefined;
+  const series = block && stencil ? stencil.series.find((item) => item.id === block.seriesId)?.name ?? "" : "";
+  const blockName = block ? blockPlainName(block, series) : "";
   return {
     deviceId: device.id,
     tag: device.name,
@@ -369,18 +375,19 @@ function rowViewOf(device: Device, closet: string): PatchingRowView {
     mac: device.patch.mac,
     unplaced: device.placement.kind === "unplaced",
     ...(closet ? { closet } : {}),
+    ...(blockName ? { blockName } : {}),
   };
 }
 
 export function patchingRowsOf(document: PatchingRowsHost): PatchingRowView[] {
-  return patchingDeviceGroups(document).flatMap((group) => group.devices.map((device) => rowViewOf(device, group.closet ?? group.heading)));
+  return patchingDeviceGroups(document).flatMap((group) => group.devices.map((device) => rowViewOf(device, group.closet ?? group.heading, document.stencil)));
 }
 
 /** Every printed line: each closet's heading then its rows, or just the rows with one closet or none. */
 export function patchingLinesOf(document: PatchingRowsHost): PatchingLine[] {
   return patchingDeviceGroups(document).flatMap((group) => [
     ...(group.heading ? [{ kind: "band" as const, heading: group.heading }] : []),
-    ...group.devices.map((device) => ({ kind: "row" as const, row: rowViewOf(device, group.closet ?? group.heading) })),
+    ...group.devices.map((device) => ({ kind: "row" as const, row: rowViewOf(device, group.closet ?? group.heading, document.stencil) })),
   ]);
 }
 

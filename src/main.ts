@@ -1,3 +1,4 @@
+import { devicesLandedOn, landedOnWords } from "./document/landed-on.ts";
 import { onPlanTextRead, usePdfjs, type PdfjsLike } from "./document/plan-text-read.ts";
 import { openMenuAt } from "./sheet/context-menu-bind.ts";
 import { rowsFor } from "./sheet/context-menu.ts";
@@ -952,7 +953,8 @@ function appHtml(): string {
         selectedDeviceId: state.selectedDeviceId,
       })
     : "";
-  const toast = state.status && toastWorthy(state.status, state.statusKind)
+  // A toast with a step to take always shows, whatever its words (bughunt 13: Move to Sheet's Renumber now).
+  const toast = state.status && (toastAction !== null || toastWorthy(state.status, state.statusKind))
     ? `<p class="toast" data-kind="${state.statusKind}"${state.statusGoSheet ? ` data-go-sheet="${escapeHtml(state.statusGoSheet)}"` : ""}${toastAction ? ` data-action="${escapeHtml(toastAction.label)}"` : ""} role="status">${escapeHtml(state.status)}</p>`
     : "";
   const fileHtml = state.document
@@ -1016,6 +1018,7 @@ function appHtml(): string {
       ? renderDeleteDialogHtml({
           name: deleteTargets.length === 1 ? deleteTargets[0]!.name : `${deleteTargets.length} Devices`,
           mode: state.document.deviceDeleteMode,
+          landed: landedOnWords(devicesLandedOn(state.document, deleteTargets.map((device) => device.id)), deleteTargets.length > 1),
         })
       : "";
   const duplicateDialog = state.duplicatePrompt ? renderDuplicateDialogHtml(state.duplicatePrompt, state.busy) : "";
@@ -1828,6 +1831,8 @@ async function writeOpen(okPrefix: string): Promise<PlotResponse | null> {
   state.openPath = saved.path;
   jobExcelEdits = saved.excelKept === true;
   writeSession();
+  // A toast that offers a step (Move to Sheet's Renumber now) stays: "Saved" shows in the Saved dot already.
+  if (!saved.notice && toastAction && okPrefix === "Saved") return reply;
   // The job Excel's notice carries its Apply: the Patching Schedule keeps that step in its More menu.
   setStatus(saved.notice ?? okPrefix, "ok", null, saved.notice ? { label: "Apply", run: () => void applyJobPatchingExcel() } : null);
   return reply;
@@ -5009,19 +5014,19 @@ async function createAndSave(): Promise<void> {
     document.querySelector<HTMLInputElement>("#project-name")?.focus();
     return;
   }
+  // Both fields are checked before Plot says anything, so one try shows every fix (UI audit 15).
   try {
     validateJobFolderName(state.jobFolder);
   } catch (error) {
     state.jobError = error instanceof Error ? error.message : "Plot can't use that job folder name";
-    setStatus(state.jobError, "error");
-    render();
-    return;
   }
   try {
     validatePlotName(state.projectName, "Project name");
   } catch (error) {
     state.nameError = error instanceof Error ? error.message : "Plot can't use that Project name";
-    setStatus(state.nameError, "error");
+  }
+  if (state.jobError || state.nameError) {
+    setStatus(state.jobError || state.nameError, "error");
     render();
     return;
   }

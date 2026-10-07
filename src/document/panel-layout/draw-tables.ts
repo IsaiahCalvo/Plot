@@ -39,6 +39,22 @@ function cablesText(landing: Landing): string {
   return spec ? [...new Set(spec.cables.filter((c) => c.home).map((c) => c.code))].join(", ") : "";
 }
 
+/**
+ * The doors whose motion sensor left the full 12 V AUX (rex-power.ts): Typical Terminations draws one
+ * door per Typical, so the exception is said under the table (bughunt 13).
+ */
+function movedFoot(build: PanelBuild): string {
+  const at = (l: Landing): string => `${l.door.name} (${l.board?.position} ${portText(l)})`;
+  const reader = build.landings.filter((l) => l.rexPower === "reader");
+  const aux2 = build.landings.filter((l) => l.rexPower === "aux2");
+  const list = (ls: readonly Landing[]): string => (ls.length > 1 ? `${ls.slice(0, -1).map(at).join(", ")} and ${at(ls.at(-1)!)}` : at(ls[0]!));
+  const code = (ls: readonly Landing[]): string => ls[0]?.door.wiring?.cables.find((c) => Object.values(c.homeTerminals ?? {}).some((n) => /^12V\+ \(AUX/.test(n)))?.code ?? "REX";
+  const out: string[] = [];
+  if (reader.length > 0) out.push(` At ${list(reader)}, land ${code(reader)} Red and Black on that door's + and –, not the 12 V AUX.`);
+  if (aux2.length > 0) out.push(` At ${list(aux2)}, land ${code(aux2)} Red and Black on AUX2's 12V+ and 12V–.`);
+  return out.join("");
+}
+
 export function terminationTable(build: PanelBuild, sheetOf: SheetOf): Table {
   const rows = build.landings.map((l) => [
     l.board?.position ?? "",
@@ -53,7 +69,7 @@ export function terminationTable(build: PanelBuild, sheetOf: SheetOf): Table {
     title: `Termination Schedule (${build.panel.tag})`,
     head: ["Position", "Board", "Door", "Port", "Typical", "Cables", "Lock Power"],
     rows: rows.length > 0 ? rows : [["", "", "No doors land on this panel yet", "", "", "", ""]],
-    foot: "Land each conductor as Typical Terminations shows. For the device end, see the door's typical.",
+    foot: `Land each conductor as Typical Terminations shows. For the device end, see the door's typical.${movedFoot(build)}`,
     rowRefs: build.landings.map((l) => ({ ref: `device:${l.door.id}`, label: l.door.name, shows: l.door.members.map((member) => member.id) })),
   };
 }

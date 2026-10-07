@@ -1,5 +1,5 @@
 import { EDC_N1, EDC_N7, EDC_N14, EDC_N15, EDC_P1, EDC_Q1, EDC_Q4, EDC_R1, EDC_R2, EDC_R5, EDC_R6 } from "./typical-gen/presets/camera-library.ts";
-import { EDC_S2 } from "./typical-gen/presets/camera-pole-ptz-lpr.ts";
+import { EDC_N12, EDC_N13, EDC_Q3, EDC_S1, EDC_S2 } from "./typical-gen/presets/camera-pole-ptz-lpr.ts";
 import type { TypicalSpec } from "./typical-gen/types.ts";
 import { systemTypical } from "./typicals-builtin-systems.ts";
 import type { Typical } from "./typicals.ts";
@@ -43,4 +43,12 @@ function cameraTypical(spec: TypicalSpec): Typical {
   return { ...base, id, library: { id, version: 1 }, notes, cableLabelRule: "C-yy-zz" };
 }
 
-export const BUILTIN_VERKADA_CAMERAS: readonly Typical[] = VERKADA_CAMERA_BLOCKS.map((item) => cameraTypical(item.spec));
+/**
+ * EDC's pole cameras (ruled 2026-10-02): a short copper pole (N12), a pole fed
+ * by fiber through the NetWay switch (N13), the license plate camera (Q3) and
+ * the PTZ on a pole (S1). No Block takes them by default; a site job gives
+ * them by `--typical N12` or the Device card (bughunt 14).
+ */
+const POLE_CAMERAS: readonly TypicalSpec[] = [EDC_N12, EDC_N13, EDC_Q3, EDC_S1];
+
+export const BUILTIN_VERKADA_CAMERAS: readonly Typical[] = [...VERKADA_CAMERA_BLOCKS.map((item) => item.spec), ...POLE_CAMERAS].map(cameraTypical);

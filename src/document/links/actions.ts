@@ -106,9 +106,16 @@ export function applyLinkAction(host: LinkHost, action: LinkAction): Partial<Lin
         const { homeClosetId: _gone, ...rest } = device;
         return rest as Device;
       });
+      // The closet's own switches and patch panels go with it, and the cables landed on them wait to land again:
+      // left behind, they printed "SW-MDF port 1" on the Cable Schedule for a switch on no wall (bughunt 14).
+      // A switch or panel drawn on a plan is a Device: it stays, in no closet.
+      const gone = new Set(equipment.filter((item) => item.closetId === action.closetId && !item.deviceId).map((item) => item.id));
+      let cableRuns = runsOf(host).filter((run) => !(run.cord && [run.a, run.b].some((end) => gone.has(endEquipmentId(end) ?? ""))));
+      for (const id of gone) cableRuns = openEndsAt(cableRuns, id);
       return {
         closets: closets.filter((item) => item.id !== action.closetId),
-        equipment: equipment.map((item) => (item.closetId === action.closetId ? { ...item, closetId: null } : item)),
+        equipment: equipment.filter((item) => !gone.has(item.id)).map((item) => (item.closetId === action.closetId ? { ...item, closetId: null } : item)),
+        cableRuns,
         closetFloorRules: floorRulesOf(host).filter((rule) => rule.closetId !== action.closetId),
         devices,
       };

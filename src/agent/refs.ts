@@ -22,7 +22,9 @@ export class AgentRefError extends Error {
 const norm = (text: string): string => text.trim().toUpperCase();
 
 function miss(what: string, ref: string, have: readonly string[]): never {
-  const list = have.length ? ` This job has: ${have.slice(0, 40).join(", ")}${have.length > 40 ? ", …" : ""}.` : ` This job has none yet.`;
+  // "MDF, Parking Lot" is one closet's name: such lists part with semicolons (bughunt 14).
+  const sep = have.some((name) => name.includes(",")) ? "; " : ", ";
+  const list = have.length ? ` This job has: ${have.slice(0, 40).join(sep)}${have.length > 40 ? `${sep}…` : ""}.` : ` This job has none yet.`;
   throw new AgentRefError(`There is no ${what} "${ref}".${list}`);
 }
 

@@ -14,7 +14,7 @@ export function closetSwitchWords(host: SystemHost, devices: readonly Device[], 
   const doc = host as unknown as LandHost;
   for (const device of devices) {
     const closet = doc.closets ? homeClosetOf(doc, device)?.closet ?? null : null;
-    const name = device.patch.switch.trim() || (closet ? closetSwitch(doc, closet)?.name ?? newSwitchName(closet) : "");
+    const name = device.patch.switch.trim() || (closet ? closetSwitch(doc, closet)?.name ?? newSwitchName(closet, doc.closets ?? []) : "");
     if (!name) continue;
     return `${name}${what}${closet && closetSwitchByOthers(doc, closet.id) ? " (by others)" : ""}`;
   }

@@ -92,14 +92,20 @@ function existingColumn(gear: ClosetGear, keys: Map<string, number>): Prim[] {
   words.forEach((s, k) => box.push({ t: "text", x: w / 2, y: h / 2 - pt(10) + k * pt(9), s, size: k === 0 ? TEXT.name : TEXT.body, anchor: "middle", bold: k === 0, tag: "existingWords" }));
   const wallItems = gear.wall.filter((g) => g.kind !== "rack");
   const rackItems = gear.rack?.items ?? [];
-  const units = rackItems.reduce((s, g) => s + (g.units ?? 0), 0);
+  // Gear by others still needs room in the existing rack, so it is listed, marked so, never as EDC's (bughunt 14).
+  const space = (items: readonly GearItem[], others: boolean): [string, string][] => {
+    const units = items.reduce((s, g) => s + (g.units ?? 0), 0);
+    const tags = items.filter((g) => g.tag).map((g) => g.tag).join(", ");
+    return units ? [[`Rack space: ${units}U for ${tags}${others ? " (by others)" : ""}`, ""]] : [];
+  };
   const fit: [string, string][] = [
-    ...wallItems.map((g): [string, string] => [`${g.tag}, ${g.partNumber}, ${sizeText(g)}`, g.amps !== undefined ? amps(g.amps) : g.power ?? ""]),
-    ...(units ? [[`Rack space: ${units}U for ${rackItems.filter((g) => g.tag).map((g) => g.tag).join(", ")}`, ""] as [string, string]] : []),
+    ...wallItems.map((g): [string, string] => [`${g.tag}, ${g.partNumber}, ${sizeText(g)}${g.byOthers ? " (by others)" : ""}`, g.amps !== undefined ? amps(g.amps) : g.power ?? ""]),
+    ...space(rackItems.filter((g) => !g.byOthers), false),
+    ...space(rackItems.filter((g) => g.byOthers), true),
   ];
   const { rows, total } = currentRows(gear);
   return stack(box, [
-    (y) => (fit.length ? table("EDC equipment to fit", ["Equipment and size", "Max. Amps"], fit, null, 0, y, w) : null),
+    (y) => (fit.length ? table("Equipment to fit", ["Equipment and size", "Max. Amps"], fit, null, 0, y, w) : null),
     (y) => (rows.length ? table("Current (120 VAC)", ["Equipment", "Max. Amps"], rows, [rows.some((r) => !/ A$/.test(r[1])) ? "Total of published currents" : "Total", amps(total)], 0, y, w) : null),
     keyBlock([...gear.wall, ...rackItems], keys),
     termBlock([...gear.wall, ...rackItems], noChannelRows(gear)),
