@@ -25,6 +25,7 @@ const LOADERS: { readonly [K in PaperFont]: () => Promise<{ default: PaperFontDa
   "dejavu-bold": () => import("./dejavu-bold.ts"),
   "dejavu-italic": () => import("./dejavu-italic.ts"),
   "dejavu-bold-italic": () => import("./dejavu-bold-italic.ts"),
+  "liberation-narrow": () => import("./liberation-narrow.ts"),
 };
 
 const loaded = new Map<PaperFont, Promise<PaperFontData>>();

@@ -59,11 +59,11 @@ export function tagCharSpacingPt(text: string, sizePt: number): number {
 /**
  * The face a split bubble's words print in: Schneider's Arial Narrow Regular,
  * as Plot already prints it on the Schedules (pdf-write.ts "ArialNarrow":
- * regular Helvetica at 82% width). The name and both codes share one size.
+ * embedded Liberation Sans Narrow, its metric twin). The name and both codes share one size.
  * The bubble's white disc keeps them legible, so they need no halo.
  */
 export const BUBBLE_FONT = "ArialNarrow" as const;
-/** Arial Narrow runs 82% as wide as Arial (pdf-write.ts sets `82 Tz` for it). */
+/** Arial Narrow runs 82% as wide as Arial; so does the Liberation Sans Narrow pdf-write.ts embeds for it. */
 export const BUBBLE_WIDTH_SCALE = 0.82;
 
 /** A bubble word's printed length in inches, at `sizePt`. The desk draws it to this length too. */

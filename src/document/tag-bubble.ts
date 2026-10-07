@@ -40,8 +40,13 @@ export type BubbleHost = {
  * A bubble's leader prints at the same weight.
  */
 export const BUBBLE_STROKE_IN = 0.016;
-/** The smallest bubble as a multiple of its type: 9 pt words in a 36 pt circle (Schneider's quarter, SE-011 B08). */
-export const BUBBLE_MIN_DIAMETER_RATIO = 4;
+/**
+ * The smallest bubble as a multiple of its type: Schneider's 27 pt ring round
+ * the default 6.19 pt tag on 11x17 (tokens.json, B02's bubble), 27.53 pt to
+ * the ring's outside. It was 4, so a Sheet of short tags (the site plan) drew
+ * 24.2 pt bubbles (UI audit 21).
+ */
+export const BUBBLE_MIN_DIAMETER_RATIO = 4.45;
 /**
  * Schneider's bubble words read heavier than plain Arial Narrow: each glyph
  * is also stroked this many points wide in its own ink, a medium weight.
