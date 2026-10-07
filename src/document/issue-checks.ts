@@ -38,6 +38,8 @@ export type SetWarning =
   | { readonly kind: "matchOverNotes"; readonly sheetId: string; readonly number: string }
   /** A match line says "SEE B02" and B02 is a draft the PDF leaves out (bughunt 13). */
   | { readonly kind: "matchDraft"; readonly sheetId: string; readonly number: string; readonly target: string }
+  /** A plan Sheet with Devices and no floor plan: they print on blank paper (bughunt 13). */
+  | { readonly kind: "noPlan"; readonly sheetId: string; readonly number: string; readonly count: number }
   /** A school-system check (LENS, paging, clocks): systems/index.ts. */
   | { readonly kind: "system"; readonly finding: SystemFinding }
   /** A routed cable longer than its cable allows (CAT 6 past 295 ft). Only on a scaled plan. */
@@ -68,6 +70,8 @@ type Host = PlotLike & { readonly devices: readonly Device[] } & Partial<Omit<Fr
 const LISTED = 5;
 /** Tags longer than this print small and grow the Sheet's bubbles; Schneider's run 6 to 9 ("C-1-01", "LENS-1-01"). */
 export const LONG_TAG_LETTERS = 16;
+/** Linework a hand-drawn floor plan is made of. */
+const DRAWN = new Set(["line", "polyline", "rectangle", "circle", "arc", "pen", "curve", "image"]);
 
 export function setWarnings(host: Host): SetWarning[] {
   const out: SetWarning[] = [];
@@ -77,6 +81,12 @@ export function setWarnings(host: Host): SetWarning[] {
     .sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
   if (unplaced.length > 0) out.push({ kind: "unplaced", tags: unplaced });
   const sheets = setSheets(host);
+  for (const sheet of sheets) {
+    // A plan he draws by hand (walls as lines) is a floor plan too; only bare paper warns.
+    if (sheet.kind !== "plan" || sheet.viewport.underlay || sheet.shapes.some((shape) => DRAWN.has(shape.geom.kind))) continue;
+    const count = host.devices.filter((device) => device.placement.kind === "placed" && device.placement.sheetId === sheet.id).length;
+    if (count > 0) out.push({ kind: "noPlan", sheetId: sheet.id, number: drawingNumber(sheet.id), count });
+  }
   for (const sheet of sheets) {
     if (sheet.viewport.underlay && !drawingScaleForSheet(sheet)) {
       out.push({ kind: "noScale", sheetId: sheet.id, number: drawingNumber(sheet.id) });
@@ -169,6 +179,10 @@ export function setWarningText(warning: SetWarning): string {
       return warning.sheets > 0 ? `The Drawing List has no room for ${warning.sheets} Sheet${warning.sheets === 1 ? "" : "s"}. Add a Drawing List Sheet.` : "The Drawing List has no room for its Revision Log. Add a Drawing List Sheet.";
     case "matchOverNotes":
       return `A match line on ${warning.number} runs through the Notes list. Move the line or the list so the notes read.`;
+    case "noPlan": {
+      const one = warning.count === 1;
+      return `${warning.number} has ${one ? "a Device" : `${warning.count} Devices`} and no floor plan, so ${one ? "it prints" : "they print"} on blank paper. Place a floor plan on ${warning.number}, or move the Devices to a Sheet that has one.`;
+    }
     case "matchDraft":
       return `A match line on ${warning.number} says SEE ${warning.target}, and ${warning.target} is a draft that is not in the set. Put ${warning.target} in the set, or point the line at another Sheet.`;
     case "system":

@@ -29,6 +29,8 @@ export interface PanelFinding {
 const LOCKS = new Set(["strike", "lock", "maglock", "exitDevice"]);
 const READER_POWER = new Set(["+", "VO"]);
 const AUX = /AUX/i;
+/** The board's shared 12 V outputs: every door on the board adds to them. */
+const SHARED_AUX = /^12V AUX2? output$/;
 
 /** The door's typical with its home ends on this panel's real ports and ratings. */
 export function landedSpec(spec: TypicalSpec, landing: Landing, tag: string): TypicalSpec {
@@ -47,7 +49,10 @@ export function landedSpec(spec: TypicalSpec, landing: Landing, tag: string): Ty
     const ratings: NonNullable<CableSpec["homeRatings"]> = {};
     for (const k of c.conductors) {
       const at = c.homeTerminals?.[k.color];
-      if (at && READER_POWER.has(at)) ratings[k.color] = { port: `${port} reader port`, mA: board.readerMa };
+      const moved = at && AUX.test(at) && /\+/.test(at) ? landing.rexPower : undefined;
+      if (moved === "reader") ratings[k.color] = { port: `${port} reader port`, mA: board.readerMa };
+      else if (moved === "aux2") ratings[k.color] = { port: "12V AUX2 output", mA: board.auxMa ?? 0 };
+      else if (at && READER_POWER.has(at)) ratings[k.color] = { port: `${port} reader port`, mA: board.readerMa };
       else if (at && AUX.test(at) && /\+/.test(at) && board.auxMa) ratings[k.color] = { port: "12V AUX output", mA: board.auxMa };
       else if (lock && board.wetLockMa && /red/i.test(k.color)) ratings[k.color] = { port: `${port} lock relay`, mA: board.wetLockMa };
     }
@@ -158,13 +163,13 @@ export function checkPanel(build: PanelBuild): PanelFinding[] {
     const before = new Set(checkCircuit(spec).problems.filter((p) => p.kind === "overload").map((p) => portOf(p.key)));
     for (const p of checkCircuit(landed).problems) {
       const port = portOf(p.key);
-      if (p.kind !== "overload" || before.has(port) || port === "12V AUX output") continue;
+      if (p.kind !== "overload" || before.has(port) || SHARED_AUX.test(port)) continue;
       out.push({ panel: tag, door: landing.door.name, kind: "overload", text: fixCase(p.text.replace(/^Overload: /, `Overload at ${landing.door.name}: `), tag) });
     }
     const net = buildNetlist(landed);
     deriveHomeRoles(net);
     for (const feed of portFeeds(net, switchStates(net))) {
-      if (feed.port !== "12V AUX output") continue;
+      if (!SHARED_AUX.test(feed.port)) continue;
       const key = `${landing.board.position}|${feed.port}`;
       const entry = shared.get(key) ?? { words: `${tag} ${landing.board.product.model} (Position ${landing.board.position})'s ${feed.port}`, mA: feed.mA, fed: [] };
       entry.fed.push(...feed.fed.map((part) => ({ door: landing.door.name, part })));
@@ -178,7 +183,7 @@ export function checkPanel(build: PanelBuild): PanelFinding[] {
     out.push({ panel: tag, kind: "overload", text: `Overload: ${entry.words} feeds ${who.length} devices, ${mAText(total)} in all: ${who.join(", ")}. It gives ${mAText(entry.mA)} at most. Power some of them from an unused reader port or a separate supply.` });
   }
   for (const row of powerBudget(build)) {
-    if (row.capacityMa === null || row.totalMa <= row.capacityMa) continue;
+    if (row.aux || row.capacityMa === null || row.totalMa <= row.capacityMa) continue;
     out.push({ panel: tag, kind: "budget", text: `Over budget: ${row.supply} (${row.product}) feeds ${row.loads.length} loads, ${mAText(row.totalMa)} in all. It gives ${mAText(row.capacityMa)}. Add a supply or move doors to another panel.` });
   }
   return out;

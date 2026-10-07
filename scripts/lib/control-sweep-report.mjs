@@ -10,6 +10,9 @@
 export function verdict(surface, row) {
   if (row.action === "disabled") return "skip";
   if (row.note.startsWith("could not")) return "broken";
+  // Sweep 3: a valid value the app turned down, or a typed cell that shows something else.
+  if (row.said) return "refused";
+  if (row.took === false) return "nottaken";
   if (row.signals.length === 0) return "dead";
   if (row.signals.length === 1 && row.signals[0] === "dom") return "quiet";
   if (surface.deskShows && !row.action.startsWith("clicked") && row.signals.includes("saved") && !row.signals.includes("desk")) return "unseen";
@@ -28,7 +31,7 @@ export function reportMarkdown(rows) {
     "",
     "| Verdict | Where | Control | Did | What moved | Note |",
     "| --- | --- | --- | --- | --- | --- |",
-    ...look.map((r) => `| ${r.verdict} | ${cell(r.surface)} | ${cell(r.control)} | ${cell(r.action)} | ${cell(r.signals?.join(", ") || "nothing")} | ${cell([r.note || r.domPeek, r.saved?.length ? `saved: ${r.saved.join(", ")}` : "", r.paper ? `PDF: ${r.paper}` : ""].filter(Boolean).join(" · "))} |`),
+    ...look.map((r) => `| ${r.verdict} | ${cell(r.surface)} | ${cell(r.control)} | ${cell(r.action)} | ${cell(r.signals?.join(", ") || "nothing")} | ${cell([r.note || r.domPeek, r.said ? `said: ${r.said}` : "", r.saved?.length ? `saved: ${r.saved.join(", ")}` : "", r.paper ? `PDF: ${r.paper}` : ""].filter(Boolean).join(" · "))} |`),
     "",
     "## Every try",
     "",

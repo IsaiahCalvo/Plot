@@ -21,7 +21,7 @@ import { chromium } from "playwright";
 import { fingerprint, installHelpers, listControls } from "./lib/control-sweep-kit.mjs";
 const t0 = Date.now();
 const secs = () => `${Math.round((Date.now() - t0) / 1000)}s`;
-import { runTry, triesFor } from "./lib/control-sweep-act.mjs";
+import { runTry, triesFor, useRound3 } from "./lib/control-sweep-act.mjs";
 import { serveStatic } from "./lib/control-sweep-serve.mjs";
 import { installPdfCatch, issuePdf, readPdf } from "./lib/control-sweep-pdf.mjs";
 import { SURFACES } from "./lib/control-sweep-surfaces.mjs";
@@ -33,6 +33,7 @@ const arg = (name) => {
   return at >= 0 ? process.argv[at + 1] : undefined;
 };
 const round = arg("--round");
+useRound3(Number(round ?? 3) >= 3);
 const only = arg("--only")?.toLowerCase().split(",").map((s) => s.trim()).filter(Boolean);
 const outDir = path.resolve(arg("--out") ?? path.join(ROOT, "docs", "ui", "control-sweep"));
 mkdirSync(outDir, { recursive: true });
@@ -85,6 +86,25 @@ try {
     if (only && !only.some((word) => `${surface.name} ${surface.where}`.toLowerCase().includes(word))) continue;
     if (round && !(surface.rounds ?? [String(surface.round ?? 1)]).includes(round)) continue;
     console.log(`== ${surface.name} (${secs()})`);
+    // Sweep 3: a surface of checks does what he would, start to end, and says what should happen.
+    if (surface.checks) {
+      for (const check of surface.checks) {
+        const row = { surface: surface.name, where: surface.where, control: check.control, action: check.expected, signals: [], note: "" };
+        try {
+          await fresh(surface);
+          const got = await check.run(page);
+          row.note = got.happened;
+          row.verdict = got.ok ? "ok" : "wrong";
+        } catch (error) {
+          row.note = `could not finish: ${String(error.message).split("\n")[0].slice(0, 140)}`;
+          row.verdict = "broken";
+        }
+        rows.push(row);
+        console.log(`  ${row.verdict.padEnd(6)} ${row.control} · ${row.note}`);
+      }
+      writeFileSync(path.join(outDir, "last-run.json"), JSON.stringify(rows, null, 1));
+      continue;
+    }
     try {
       // A setup that draws on the desk can miss once (a click lands mid-render): it gets a second go.
       await fresh(surface).catch(() => fresh(surface));
@@ -129,12 +149,19 @@ try {
       const seen = families.get(family) ?? 0;
       families.set(family, seen + 1);
       if (seen >= 3) continue;
-      for (const attempt of triesFor(control)) {
+      const queue = triesFor(control);
+      for (let qi = 0; qi < queue.length; qi += 1) {
+        const attempt = queue[qi];
         let row;
         try {
           row = await runTry(page, surface, attempt, hooks);
         } catch (error) {
           row = { surface: surface.name, where: surface.where, control: attempt.control.text || attempt.control.key, key: attempt.control.key, kind: attempt.control.kind, action: attempt.action, signals: [], note: `could not finish: ${String(error.message).split("\n")[0].slice(0, 120)}` };
+          await hooks.reset().catch(() => {});
+        }
+        // Sweep 3: a question gets each answer in a try of its own, from a fresh start.
+        if (row.question && !attempt.answer) {
+          for (const words of row.question.answers.slice(0, 3)) queue.push({ ...attempt, answer: words });
           await hooks.reset().catch(() => {});
         }
         row.verdict = verdict(surface, row);
@@ -151,4 +178,4 @@ try {
 writeFileSync(path.join(outDir, "last-run.json"), JSON.stringify(rows, null, 1));
 writeFileSync(path.join(outDir, "last-run.md"), reportMarkdown(rows));
 const dead = rows.filter((r) => r.verdict !== "ok" && r.verdict !== "skip");
-console.log(`${rows.length} tries, ${dead.length} to look at. Report: ${path.join(outDir, "last-run.md")}`);
+console.log(`${rows.length} tries, ${dead.length} to look at, in ${Math.round((Date.now() - t0) / 60000)} minutes. Report: ${path.join(outDir, "last-run.md")}`);

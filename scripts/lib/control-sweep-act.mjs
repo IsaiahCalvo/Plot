@@ -2,6 +2,7 @@
 import { changes, domDiff, fingerprint, markControl } from "./control-sweep-kit.mjs";
 import { fixtureFor } from "./control-sweep-files.mjs";
 import { issuePdf, paperChange, readPdf } from "./control-sweep-pdf.mjs";
+import { answer, cellContext, cellValue, errorSaid, newQuestion, openQuestions } from "./control-sweep-answer.mjs";
 
 const TARGET = "[data-sweep-target]";
 
@@ -70,6 +71,12 @@ function typedValue(control) {
   return now ? `${now} 2` : "Test 1";
 }
 
+let round3 = false;
+/** Sweep 3's cell values and answers; sweeps 1 and 2 keep their own. */
+export const useRound3 = (on) => {
+  round3 = on;
+};
+
 async function perform(page, attempt) {
   const node = page.locator(TARGET).first();
   const { control } = attempt;
@@ -79,14 +86,32 @@ async function perform(page, attempt) {
     return `gave it ${file.name}`;
   }
   if (attempt.action === "cell") {
-    // A grid cell: double-click to type, as in Excel, then Enter.
-    const value = typedValue({ ...control, value: control.text });
+    // A grid cell: double-click to type, as in Excel, then Enter. Sweep 3 types a value its column takes.
+    const at = await cellContext(node);
+    attempt.cell = at;
     await node.dblclick({ timeout: 2000 });
-    await page.waitForTimeout(150);
+    await page.waitForTimeout(200);
+    if (round3 && at.pick) {
+      // A pick cell opens its list: take another item, as he would.
+      const items = page.locator(".jdropdown-item:visible");
+      const n = await items.count();
+      for (let i = 0; i < n; i += 1) {
+        const text = (await items.nth(i).innerText()).trim();
+        if (text && text !== at.now) {
+          await items.nth(i).click();
+          attempt.typed = text;
+          return `picked "${text}" in the ${at.head} cell`;
+        }
+      }
+      await page.keyboard.press("Escape");
+      return `the ${at.head} list had nothing else to pick`;
+    }
+    const value = round3 ? cellValue(at) : typedValue({ ...control, value: control.text });
+    attempt.typed = value;
     await page.keyboard.press("Control+A");
     await page.keyboard.type(value);
     await page.keyboard.press("Enter");
-    return `typed "${value}" in the cell`;
+    return `typed "${value}" in the ${at.head || "first-row"} cell`;
   }
   if (attempt.action === "pick") {
     await node.selectOption(attempt.value, { timeout: 2000 });
@@ -147,12 +172,30 @@ export async function runTry(page, surface, attempt, hooks) {
     await chooser.setFiles(file).catch(() => {});
   };
   page.on("filechooser", onChooser);
+  const asked = round3 ? await openQuestions(page) : [];
+  const saidBefore = round3 ? await errorSaid(page) : "";
   try {
     row.action = await perform(page, attempt);
   } catch (error) {
     row.note = `could not use it: ${String(error.message).split("\n")[0].slice(0, 120)}`;
   }
   await page.waitForTimeout((surface.settleMs ?? 450) + (chosen.length || attempt.action === "file" ? 1200 : 0));
+  // Sweep 3: a question the control asked. The try for each answer presses it; the first try only says it asked.
+  if (round3) {
+    const question = newQuestion(asked, await openQuestions(page));
+    if (question && attempt.answer) {
+      try {
+        await answer(page, attempt.answer);
+        row.action += `, then answered "${attempt.answer}"`;
+        await page.waitForTimeout((surface.settleMs ?? 450) + 600);
+      } catch (error) {
+        row.note = `could not answer "${attempt.answer}": ${String(error.message).split("\n")[0].slice(0, 100)}`;
+      }
+    } else if (question) {
+      row.question = question;
+      row.note = `asked "${question.title}" (${question.answers.join(" / ")})`;
+    }
+  }
   const after = await fingerprint(page);
   page.off("filechooser", onChooser);
   if (chosen.length) row.note = `file chooser: gave it ${chosen.join(", ")}`;
@@ -160,6 +203,17 @@ export async function runTry(page, surface, attempt, hooks) {
   page.context().off("page", onPopup);
   for (const p of popups) await p.close().catch(() => {});
   row.signals = changes(before, after, downloads + popups.length);
+  if (round3) {
+    // A refused edit says why in the status line; a typed cell should show what was typed.
+    const said = await errorSaid(page);
+    if (said && said !== saidBefore) row.said = said;
+    if (attempt.action === "cell" && attempt.typed) {
+      const c = attempt.cell;
+      const now = await page.locator(".schedule-card .jss_worksheet tbody td[data-x]").evaluateAll((tds, typed) => tds.some((td) => td.textContent.trim() === typed || td.textContent.includes(typed)), attempt.typed).catch(() => false);
+      row.took = now;
+      if (!now && !row.said) row.note = `the ${c?.head ?? ""} cell does not show "${attempt.typed}"`.trim();
+    }
+  }
   // DOM alone is often noise (focus, a counter); keep a peek so a person can judge.
   if (row.signals.length === 1 && row.signals[0] === "dom") {
     const d = domDiff(before.html, after.html);

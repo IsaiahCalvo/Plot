@@ -48,6 +48,8 @@ export interface Board extends Product {
   readonly readerMa: number;
   /** The shared AUX output, mA at 12 VDC, for all doors together. */
   readonly auxMa?: number;
+  /** 12 V AUX outputs of `auxMa` each: the AC62 has two ("2x 12V @ 1A output", AC62 datasheet). Absent: one. */
+  readonly auxOutputs?: number;
   /** Wet lock relay: mA at 12 VDC per door. Absent: the relay is dry, locks need a lock power supply. */
   readonly wetLockMa?: number;
   /** What the board itself draws, mA at 12 VDC (not readers or locks). */
@@ -158,14 +160,16 @@ export const VERKADA_AC41: Board = {
 };
 /**
  * AC43, the AC42's successor (AC42 end of sale 2026-07-16; EDC's calculator uses the AC43 from September 2026).
- * Size from the AC43 datasheet (stencil-library.md: 12.6 x 16.4 x 4.6 in). Ratings carried over from the AC42
- * until the AC43 sheet is in the repo, so it carries `check`.
+ * From Verkada's AC43 datasheet (https://docs.verkada.com/docs/ac43-door-controller-datasheet.pdf, read
+ * 2026-10-07): 16.4 x 12.6 x 4.6 in; "1× reader port (Verkada/RS-485 or Wiegand) per door. Reader current
+ * consumption must be < 600 mA per reader power port"; "AUX power 1x 12V @ 250mA"; wet relays 12 V 700 mA or
+ * 24 V 350 mA; 98 W maximum; AC input 1.5 A maximum. The board front is the AC42's (draw-verkada.ts).
  */
-export const VERKADA_AC43: Board = { ...VERKADA_AC42, model: "AC43", check: true };
+export const VERKADA_AC43: Board = { ...VERKADA_AC42, model: "AC43", readerMa: 600, builtInWatts: 98 };
 /** 30.45 in tall, as Verkada's AC62 A&E drawings give it (the panel-layout catalog said 31, wall fields 30); 19.65 x 7.32 in from the datasheet's 499 x 186 mm. */
 export const VERKADA_AC62: Board = {
   maker: "Verkada", description: "16-Door Access Controller", model: "AC62", h: 30.45, w: 19.65, d: 7.32, inputAmps: 2.92,
-  doors: 16, portWord: "Door", port: VERKADA_PORT, shared: [...VERKADA_12V, ...AC62_AUX, ...AC62_FAI], readerMa: 250, auxMa: 1000, wetLockMa: 1000, builtInWatts: 350, sealed: true, fai: true,
+  doors: 16, portWord: "Door", port: VERKADA_PORT, shared: [...VERKADA_12V, ...AC62_AUX, ...AC62_FAI], readerMa: 250, auxMa: 1000, auxOutputs: 2, wetLockMa: 1000, builtInWatts: 350, sealed: true, fai: true,
 };
 
 /**

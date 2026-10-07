@@ -116,6 +116,9 @@ export function panelTerminal(spec: TypicalSpec, landing: Landing, cable: CableS
   // A second to fourth PIM on Door 1 chains its A and B onto the same RS-485 and takes its power from its
   // own supply: Verkada says "Each hub must be powered individually" (build.ts pimBusBoard).
   if (named && (landing.pimBus ?? 1) > 1) return /^[AB]$/.test(named) ? `${port} ${named} (chained)` : /^[+-]$/.test(named) ? `Separate 12 VDC supply ${sign(named)}` : `${port} ${sign(named)}`;
+  // The board's 12 V AUX is full: this door's sensor takes AUX2 (AC62) or its own reader + and − (rex-power.ts).
+  const aux12 = named && landing.rexPower ? /^12V([+-]) \(AUX/.exec(named) : null;
+  if (aux12) return landing.rexPower === "aux2" ? sign(`12V${aux12[1]} (AUX2)`) : `${port} ${sign(aux12[1]!)}`;
   if (named) return /AUX|FAI/.test(named) ? sign(onBoard(named, board?.product.model)) : `${port} ${sign(named)}`.trim();
   if (!board) return null;
   if (board.product.maker === "Verkada") {

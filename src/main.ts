@@ -952,7 +952,8 @@ function appHtml(): string {
         selectedDeviceId: state.selectedDeviceId,
       })
     : "";
-  const toast = state.status && toastWorthy(state.status, state.statusKind)
+  // A toast with a step to take always shows, whatever its words (bughunt 13: Move to Sheet's Renumber now).
+  const toast = state.status && (toastAction !== null || toastWorthy(state.status, state.statusKind))
     ? `<p class="toast" data-kind="${state.statusKind}"${state.statusGoSheet ? ` data-go-sheet="${escapeHtml(state.statusGoSheet)}"` : ""}${toastAction ? ` data-action="${escapeHtml(toastAction.label)}"` : ""} role="status">${escapeHtml(state.status)}</p>`
     : "";
   const fileHtml = state.document
@@ -968,6 +969,7 @@ function appHtml(): string {
     ? renderAppFrameHtml({
         document: state.document,
         stencilHtml: stencil,
+        openFile: state.openPath ? fileNameFromRelativePath(state.openPath) : null,
         sheet: sheet ?? null,
         focus: state.focus,
         liveViewId: state.liveViewId,
@@ -1827,6 +1829,8 @@ async function writeOpen(okPrefix: string): Promise<PlotResponse | null> {
   state.openPath = saved.path;
   jobExcelEdits = saved.excelKept === true;
   writeSession();
+  // A toast that offers a step (Move to Sheet's Renumber now) stays: "Saved" shows in the Saved dot already.
+  if (!saved.notice && toastAction && okPrefix === "Saved") return reply;
   // The job Excel's notice carries its Apply: the Patching Schedule keeps that step in its More menu.
   setStatus(saved.notice ?? okPrefix, "ok", null, saved.notice ? { label: "Apply", run: () => void applyJobPatchingExcel() } : null);
   return reply;
@@ -5558,13 +5562,13 @@ function provideSlots(): void {
   });
   // The edit commands (src/sheet/edit-*.ts): one action, one undo step, the result left picked.
   editHost.provide({
-    run: (action, word) => {
+    run: (action, word, step) => {
       if (!state.document) return false;
       try {
         state.document = applyTracked({ document: state.document, action });
         syncSelectedDevice();
         void persistOpen("Saved");
-        setStatus(word);
+        setStatus(word, "ok", null, step ?? null);
         render();
         return true;
       } catch (error) {

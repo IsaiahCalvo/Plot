@@ -54,21 +54,63 @@ function drawnSvg(document: PlotDocument, sheet: Sheet): string {
 
 const LEAF = /<(line|rect|path|polyline|polygon|circle|ellipse|text|image|use)\b[^>]*?(?:\/>|>[\s\S]*?<\/\1>)/g;
 
+const num = (leaf: string, name: string): number => Number(new RegExp(`\\s${name}="(-?[\\d.]+)"`).exec(leaf)?.[1] ?? 0);
+
+/**
+ * What a mark says wherever it sits: words with no x or y, a box with no
+ * corner, a line by its run. A row added near the top of the Drawing List
+ * moves every row under it; they say the same, so they are not new (control
+ * sweep 3, as compare.ts pairs its clouds). Null: a mark keyed only as drawn.
+ */
+function contentKey(leaf: string, tag: string): string | null {
+  const strip = (names: readonly string[]) => names.reduce((s, name) => s.replace(new RegExp(`\\s${name}="[^"]*"`, "g"), ""), leaf);
+  if (tag === "text" || tag === "rect" || tag === "image" || tag === "use") return strip(["x", "y", "transform"]);
+  if (tag === "line") {
+    const run = `${(num(leaf, "x2") - num(leaf, "x1")).toFixed(3)},${(num(leaf, "y2") - num(leaf, "y1")).toFixed(3)}`;
+    return `${strip(["x1", "y1", "x2", "y2"])}|${run}`;
+  }
+  if (tag === "circle" || tag === "ellipse") return strip(["cx", "cy"]);
+  return null;
+}
+
 /** Plot's drawing now, with each mark the locked drawing lacks flagged; and how many marks are gone. */
 export function markNew(live: string, locked: string): { svg: string; added: number; gone: number } {
   const left = new Map<string, number>();
-  for (const match of locked.matchAll(LEAF)) left.set(match[0], (left.get(match[0]) ?? 0) + 1);
+  const lockedLeaves = [...locked.matchAll(LEAF)];
+  for (const match of lockedLeaves) left.set(match[0], (left.get(match[0]) ?? 0) + 1);
+  // First the marks drawn exactly as locked, then the ones that only moved.
+  const liveLeaves = [...live.matchAll(LEAF)];
+  const exact = liveLeaves.map((match) => {
+    const n = left.get(match[0]) ?? 0;
+    if (n === 0) return false;
+    left.set(match[0], n - 1);
+    return true;
+  });
+  const moved = new Map<string, number>();
+  let goneAsDrawn = 0;
+  for (const match of lockedLeaves) {
+    if ((left.get(match[0]) ?? 0) === 0) continue;
+    left.set(match[0], left.get(match[0])! - 1);
+    const key = contentKey(match[0], match[1]!);
+    if (key) moved.set(key, (moved.get(key) ?? 0) + 1);
+    else goneAsDrawn += 1;
+  }
   let added = 0;
+  let at = 0;
   const svg = live.replace(LEAF, (leaf, tag: string) => {
-    const n = left.get(leaf) ?? 0;
-    if (n > 0) {
-      left.set(leaf, n - 1);
+    const i = at;
+    at += 1;
+    if (exact[i]) return leaf;
+    const key = contentKey(leaf, tag);
+    const n = key ? moved.get(key) ?? 0 : 0;
+    if (key && n > 0) {
+      moved.set(key, n - 1);
       return leaf;
     }
     added += 1;
     return leaf.replace(`<${tag}`, `<${tag} data-cmp-new`);
   });
-  const gone = [...left.values()].reduce((sum, n) => sum + n, 0);
+  const gone = [...moved.values()].reduce((sum, n) => sum + n, goneAsDrawn);
   return { svg, added, gone };
 }
 

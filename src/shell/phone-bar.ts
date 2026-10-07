@@ -1,5 +1,6 @@
 import type { PlotDocument } from "../document/model.ts";
 import { slot } from "./paint-slots.ts";
+import { otherFileName } from "./open-file-name.ts";
 import { drawingNumber, type Sheet } from "../document/sheet.ts";
 import type { DeskTool } from "../sheet/draw-ui.ts";
 import { chromeState, type PhoneStop } from "./chrome-state.ts";
@@ -106,7 +107,8 @@ export function renderPhoneToolsHtml(armed: DeskTool): string {
  * The File stop. Rows at 44px that forward to the same bound controls as the
  * desk's Menu, plus Issue, which lives in the panel header on the desk.
  */
-export function renderPhoneFileDrawerHtml(input: { document: PlotDocument }): string {
+export function renderPhoneFileDrawerHtml(input: { document: PlotDocument; openFile?: string | null }): string {
+  const file = otherFileName(input.document.project.name, input.openFile);
   const row = (label: string, glyph: IconName, forward: string, why: string): string =>
     `<button type="button" class="phone-row" data-forward="${escapeAttr(forward)}">${icon(glyph, 20)}<span class="phone-row-text"><b>${escapeAttr(label)}</b><span>${escapeAttr(why)}</span></span></button>`;
   const section = input.document.sections.find((item) => item.sheets.length > 0)?.letter ?? "B";
@@ -114,7 +116,7 @@ export function renderPhoneFileDrawerHtml(input: { document: PlotDocument }): st
     <aside class="phone-drawer" data-phone-drawer="file" aria-label="File">
       <span class="phone-grab" aria-hidden="true"></span>
       <div class="phone-drawer-head">
-        <h2>${escapeAttr(input.document.project.name)}</h2>
+        <h2>${escapeAttr(input.document.project.name)}${file ? ` <span class="project-file">${escapeAttr(file)}</span>` : ""}</h2>
         <button type="button" class="icon-btn" data-phone-stop="file" aria-label="Close File">${icon("x", 14)}</button>
       </div>
       <div class="phone-drawer-body">

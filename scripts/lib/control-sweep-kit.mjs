@@ -40,7 +40,7 @@ export function installHelpers(context) {
           text: words(el) || el.value || el.getAttribute("placeholder") || "",
           value: el.value ?? "",
           accept: el.getAttribute("accept") ?? "",
-          disabled: Boolean(el.disabled) || el.readOnly === true || el.getAttribute("aria-disabled") === "true",
+          disabled: Boolean(el.disabled) || el.readOnly === true || el.getAttribute("aria-disabled") === "true" || (el.tagName === "TD" && el.classList.contains("readonly")),
           options: el.tagName === "SELECT" ? [...el.options].map((o) => ({ value: o.value, label: o.text.trim(), on: o.selected, disabled: o.disabled })) : [],
         }));
       },
