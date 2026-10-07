@@ -189,7 +189,7 @@ function linksHtml(prompt: PrintPrompt): string {
 function panelsHtml(prompt: PrintPrompt): string {
   const list = prompt.panels ?? [];
   if (list.length === 0) return "";
-  const rows = list.map((item) => `<li data-print-panel="${escapeAttr(item.panel)}"><span>${escapeAttr(item.panel)}: ${escapeAttr(item.text)}</span></li>`).join("");
+  const rows = list.map((item) => `<li data-print-panel="${escapeAttr(item.panel)}"><span>${escapeAttr(item.panel)}: ${escapeAttr(item.text)}</span>${item.deviceId ? ` <button type="button" class="p-link" data-print-device="${escapeAttr(item.deviceId)}">Show me</button>` : ""}</li>`).join("");
   return `<div class="print-warn is-tbd" role="alert" data-print-panels><p class="p-group">Panel layouts: ${list.length} to fix</p><ul class="print-tbd-list">${rows}</ul></div>`;
 }
 

@@ -47,6 +47,22 @@ export function auxPartsOf(spec: TypicalSpec): PartSpec[] {
   return partsOn(withCatalogRoles(spec), (n) => AUX_PLUS.test(n));
 }
 
+/** The parts a door powers from its lock power supply's AUX output (A9's and A10's motion sensor on E2). */
+export function lockSupplyAuxPartsOf(spec: TypicalSpec): PartSpec[] {
+  const parts = new Map<string, PartSpec>();
+  for (const cable of spec.cables) {
+    if (!cable.home || !/lock power/i.test(cable.home)) continue;
+    for (const k of cable.conductors) {
+      if (!/^AUX\b/i.test(cable.homeTerminals?.[k.color] ?? "")) continue;
+      for (const t of k.to) {
+        const part = spec.parts.find((p) => p.id === t.part);
+        if (part && !part.byOthers) parts.set(part.id, part);
+      }
+    }
+  }
+  return [...parts.values()];
+}
+
 /** The door's draw on the shared 12 V AUX and on its own reader port. */
 export function doorDraws(spec: TypicalSpec): { aux: number; reader: number } {
   const full = withCatalogRoles(spec);
