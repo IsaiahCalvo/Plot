@@ -47,8 +47,8 @@ export async function run({ page, check, wait, outDir, browser }) {
         const body = document.querySelector(`[data-shape-layer] [data-shape-id="${CSS.escape(id ?? "")}"]`)?.getBoundingClientRect();
         return { dots: count(".kit-dot"), pills: count(".kit-pill"), rotate: count(".handle-rotate"), clash, w: body?.width ?? 0, h: body?.height ?? 0 };
       });
-      // The same box in Survey's points, with its 2-point frame padding (SVGSelectionOverlay).
-      const spec = S.vis.getAdaptiveSelectionHandleSpec({ bboxWidth: b.w * 72, bboxHeight: b.h * 72, inverseScale: 1 / s, padding: 2 });
+      // The same box in Survey's points: Plot's pick box (the shape plus 0.02 in, shapes.ts shapeBox) and Survey's 2-point frame padding.
+      const spec = S.vis.getAdaptiveSelectionHandleSpec({ bboxWidth: (b.w + 0.04) * 72, bboxHeight: (b.h + 0.04) * 72, inverseScale: 1 / s, padding: 2 });
       const want = spec.resizeHandles.length;
       const got = (seen?.dots ?? 0) + (seen?.pills ?? 0);
       check(got === want, `${b.name} box at ${Math.round(z * 100)}%: Plot shows ${got} grabbers, Survey's tiers keep ${want} (${spec.tier})`);
@@ -57,9 +57,9 @@ export async function run({ page, check, wait, outDir, browser }) {
       // The big box at 400% is wider than the window: show its left end.
       const mid = { x: Math.min(Math.max(mid0.x, 110), 1440 - 110), y: Math.min(Math.max(mid0.y, 130), 900 - 90) };
       const shot = await page.screenshot({ clip: { x: Math.round(mid.x - 110), y: Math.round(mid.y - 130), width: 220, height: 220 } });
-      const ref = surveyOverlaySvg(S, { x: 0, y: 0, w: b.w * 72, h: b.h * 72 }, s);
+      const ref = surveyOverlaySvg(S, { x: 0, y: 0, w: (b.w + 0.04) * 72, h: (b.h + 0.04) * 72 }, s);
       const corner = b.name === "big" && z > 1;
-      cells.push({ b, img: shot.toString("base64"), svg: ref.svg, cx: corner ? 0 : (b.w * 72 * s) / 2, cy: corner ? -20 : (b.h * 72 * s) / 2 - 20 });
+      cells.push({ b, img: shot.toString("base64"), svg: ref.svg, cx: corner ? 0 : ((b.w + 0.04) * 72 * s) / 2, cy: corner ? -20 : ((b.h + 0.04) * 72 * s) / 2 - 20 });
       await page.keyboard.press("Escape");
     }
     rows.push({ z, s, cells });

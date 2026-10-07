@@ -1,5 +1,5 @@
 import { readFileSync } from "node:fs";
-import { describe, expect, it } from "vitest";
+import { beforeAll, describe, expect, it } from "vitest";
 import type { PlotDocument } from "../src/document/model.ts";
 import type { Sheet } from "../src/document/sheet.ts";
 import { sampleSchool } from "../scripts/demo/make-site-jobs.ts";
@@ -17,6 +17,12 @@ import { typicalSheetOf } from "../src/document/detail-sheets.ts";
 
 let school: PlotDocument | null = null;
 const sample = (): PlotDocument => (school ??= sampleSchool(readFileSync("scripts/demo/demo-floor-plan.pdf"), readFileSync("scripts/demo/demo-aerial.png")));
+
+// The Sample School takes seconds to build on a busy machine: build it once,
+// up front, on the sample budget bughunt-11 uses, so no single test pays for it.
+beforeAll(() => {
+  sample();
+}, 60_000);
 const sheets = (doc: PlotDocument): Sheet[] => doc.sections.flatMap((section) => section.sheets);
 const sheet = (doc: PlotDocument, id: string): Sheet => sheets(doc).find((one) => one.id === id)!;
 const named = (doc: PlotDocument, name: string) => doc.devices.find((device) => device.name === name)!;
@@ -33,7 +39,7 @@ describe("the Made by Plot card", () => {
       expect(page.heading, one.id).toBe(one.kind === "plan" ? "Your Sheet" : "Made by Plot");
       expect(page.lead.length, one.id).toBeGreaterThan(10);
     }
-  });
+  }, 60_000);
 
   it("knows which Sheets Plot draws: every one but the floor plans", () => {
     const doc = sample();
@@ -67,7 +73,8 @@ describe("the Made by Plot card", () => {
     const panel = pageSources(doc, sheet(doc, "H2"));
     expect(panel.from[0]?.go).toEqual({ kind: "device", id: named(doc, "ACP-1-01").id });
     const details = pageSources(doc, sheet(doc, "L1"));
-    expect(details.from).toHaveLength(3);
+    // Two door details to L01: a third would print their words under 5.04 pt (UI audit 21).
+    expect(details.from).toHaveLength(2);
     expect(details.from.every((link) => /^A\d+$/.test(link.label))).toBe(true);
     expect(details.from.every((link) => link.go?.kind === "typical")).toBe(true);
     const access = pageSources(doc, sheet(doc, "I1"));
@@ -102,7 +109,7 @@ describe("one double-click rule: every generated page draws its hits", () => {
     const doc = sample();
     const svg = renderDetailSheetSvg({ document: doc, sheet: sheet(doc, "L1") });
     const ids = values(svg, "data-open-typical");
-    expect(ids).toHaveLength(3);
+    expect(ids).toHaveLength(2);
     expect(ids).toEqual(pageSources(doc, sheet(doc, "L1")).from.map((link) => (link.go?.kind === "typical" ? link.go.id : "")));
   });
 

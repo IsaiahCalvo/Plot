@@ -83,13 +83,14 @@ describe("which handles a Shape gets", () => {
     expect(handles.find((handle) => handle.id === "pin")).toMatchObject({ xIn: box.xIn + box.widthIn / 2, yIn: box.yIn + box.heightIn / 2 });
   });
 
-  it("puts the pin where he left it, and hides a centered pin on a small box", () => {
+  it("puts the pin where he left it, and hides it on a box too small for all eight grabbers", () => {
     const box = { xIn: 0, yIn: 0, widthIn: 4, heightIn: 2 };
     const moved = boxHandles({ box, zoom: 1, pin: { fx: 0, fy: 1 } }).find((handle) => handle.id === "pin");
     expect(moved).toMatchObject({ xIn: 0, yIn: 2 });
     const small = { xIn: 0, yIn: 0, widthIn: 0.25, heightIn: 0.25 };
     expect(boxHandles({ box: small, zoom: 1 }).some((handle) => handle.id === "pin")).toBe(false);
-    expect(boxHandles({ box: small, zoom: 1, pin: { fx: 1, fy: 1 } }).some((handle) => handle.id === "pin")).toBe(true);
+    // Handles v2: a moved pin hides too, so it never sits on the body he grabs to move it.
+    expect(boxHandles({ box: small, zoom: 1, pin: { fx: 1, fy: 1 } }).some((handle) => handle.id === "pin")).toBe(false);
   });
 
   it("gives a Text box no rotate handle, because its words stay square to the page", () => {

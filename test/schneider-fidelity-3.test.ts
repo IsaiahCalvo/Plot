@@ -70,7 +70,8 @@ describe("a long tag no longer grows every bubble on its Sheet", () => {
   it("keeps the short tags' size, words a quarter of the ring", () => {
     const d = bubbleDiameterIn([...plain, lens, strobe], 9);
     expect(d).toBe(bubbleDiameterIn(plain, 9));
-    expect(9 / (d * 72)).toBeGreaterThan(0.24);
+    // Schneider's 27 pt ring round 6.29 pt words is 23 percent (UI audit 21).
+    expect(9 / (d * 72)).toBeGreaterThan(0.22);
   });
 
   it("prints a long tag's words smaller, never under three quarters of the type", () => {
