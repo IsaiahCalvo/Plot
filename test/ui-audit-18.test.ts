@@ -12,6 +12,9 @@ import { closetsOf, equipmentOf, runsOf } from "../src/document/links/types.ts";
 import { landAllPlan } from "../src/document/land-all.ts";
 import { applyLinkAction } from "../src/document/links/actions.ts";
 import { stackItem, stackSlots, surgeInLine } from "../src/document/riser/riser-bands.ts";
+import { wallFieldPlan } from "../src/document/wall-fields/columns.ts";
+import type { WallFieldHost } from "../src/document/wall-fields/closets.ts";
+import { enclosurePrims } from "../src/document/wall-fields/draw-enclosure.ts";
 
 /** UI audit 18: round 17's Left list (docs/ui/audit-ui/ROUND-18.md). */
 
@@ -60,6 +63,19 @@ describe("UI audit 18: round 17's Left list", { timeout: 120000 }, () => {
     const room = ["PP (C6)", "SW (By Others)"].map(stackItem);
     expect(surgeInLine(room)).toBeNull();
     expect(stackSlots(room).map((slot) => slot.dx)).toEqual([0, 0]);
+  });
+
+  it("draws the pole's PoE ports on Section G, each camera's surge patched up to its port", () => {
+    const gear = wallFieldPlan(job() as unknown as WallFieldHost).gear.find((item) => item.closet.enclosure === "pole")!;
+    const prims = enclosurePrims(gear, () => undefined);
+    const ports = prims.filter((prim) => prim.t === "rect" && prim.tag === "port");
+    expect(ports).toHaveLength(4);
+    const words = prims.flatMap((prim) => (prim.t === "text" ? [prim.s] : []));
+    expect(words).toEqual(expect.arrayContaining(["PoE 1", "C-1-21", "PoE 2", "C-1-22", "PoE 4"]));
+    const patches = prims.filter((prim) => prim.t === "poly" && prim.tag === "patch");
+    expect(patches).toHaveLength(2);
+    // Each patch runs straight up from its surge protector to its port.
+    for (const patch of patches) if (patch.t === "poly") expect(patch.pts[0]![0]).toBeCloseTo(patch.pts.at(-1)![0]);
   });
 
   it("makes a Switch Device placed in a pole its four-port NetWay at Land all", async () => {
