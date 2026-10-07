@@ -24,11 +24,20 @@
 - **The rebuild proof needed no change.** It already reads a Verkada camera's Block from N01's model (CB53, CD63) and each Block's Typical from the tags, so it rebuilt the new sample at 23 of 23. A first try that kept the plain camera Block and only changed the Typical failed the proof on A02, D01 and G06: the rebuild could not tell a plain camera on Q1 from a Verkada CB53, so it chose the Verkada Block. Real outdoor cameras on a Verkada job are Verkada Blocks, so the sample now drops those.
 - **`test/detach-note-refs.test.ts`** builds the sample inside one test and timed out at 5 s once under load (as `gear-overrides` did in round 18). It gets a 60 s timeout. No expectation changed.
 
+## Bug hunt 17's two Legend and riser looks (handed over mid-round)
+
+| Bug hunt 17 said | Now | Where | Picture |
+|---|---|---|---|
+| The Legend names a dome by its model ("Verkada CD53") and a bullet by its kind ("Bullet camera, exterior (CB53-E)"). | **Fixed.** Every camera row says kind, side and model, as Schneider names a symbol by what it is: "Fixed camera, interior (CD53)", "Fixed camera, exterior (CD63-E)", "Bullet camera, exterior (CB53-E)", "360° camera, interior (CH53-E)", "Fixed camera, interior (P3265-LV)". Words he types still win. Double-click on the printed row still finds its Block: it used to match only the Block's name, so a camera row whose words differ had no hit. **Made by Claude.** | `front-data.ts` (`legendSymbolRows`), `page-sources.ts` (`legendBlockOf`) | `p02-a02-symbols.png` |
+| The riser's "Backbone:" words under IDF 1 cross the backbone lane. | **Fixed.** The words break at the semicolon, then the commas, then the spaces, into lines that end before the lane; the run along the band's foot drops under the extra lines when the band has room. The sample's words fit on one line, so the picture renames the MDF "Main Distribution Frame" to show the break. **Made by Claude.** | `riser/riser-draw-backbones.ts` (`backboneWordLines`) | `p05-c01-backbone-words-wrap.png` |
+
 ## Fresh pass
 
 ### Found and fixed
 
 - **The Legend printed one symbol twice** when two Blocks draw it: a plain camera on the CB53 bullet's Typical beside a Verkada CB53 gave two "Bullet camera, exterior (CB53-E)" lines with the same art. The Legend now prints one row per symbol and words, counting both Blocks' Devices. **Made by Claude.** `front-data.ts` (`sameSymbolOnce`). `p02-a02-symbols.png`, `d02-a02-legend-1440.png`
+
+- **The MDF said "A7 Patch Cords", and its ACP drop was ticked "A7"**, once the three pole cameras came in: the code was the closet's first data code, and the A7 group is drawn first. Patch cords in a closet are the closet's own CAT6. Now the code most of its runs use: "A1 Patch Cords" and an "A1" tick, beside "(3) A7, (21) A1". **Made by Claude.** `riser/riser-draw.ts` (`patchCode`). `p04-c01-a1-patch-cords.png`
 
 ### Looked at and working
 
@@ -42,11 +51,13 @@
 ### Found, not fixed
 
 - **O01's detail words print at 3.64 to 3.85 pt** (Schneider 5.04; 4.27 before this round). A detail Sheet prints every drawing at one scale, and the pole detail (N2) is tall: its pole and its wiring stack in one column, so it sets the scale for N1 and N3 beside it. `p03-o01-pole-detail.png`
+- **Renaming the MDF re-homes the Devices whose plan Sheet shows it only by its old name.** In the picture for the Backbone words, the rename moved the ACP and 29 runs into IDF 1: B01's home run and closet tag still say "MDF", and the one-closet-per-Sheet rule (bughunt 16) reads them by name. A rename should carry the tag's and home run's words with it.
 - **A pole camera's Mount Height reads 8 ft** (from N12's drawing heights), while the site plan's note says "Pole cameras mount at 14 ft." Typing 14 ft changes only the cell, not Reach, which uses the drawing's height.
 
 ## Overlaps with the other helpers
 
-- **Bug hunt 17** merged riser, termination and backbone work and its own rulings while this round ran; the only conflict was the two new headings at the end of `typicals-decisions.md`, kept both. Nothing of theirs is redone here.
+- **Bug hunt 17** handed over its Legend and Backbone-words items (above). It merged riser, termination and backbone work and its own rulings while this round ran; the only conflict was the two new headings at the end of `typicals-decisions.md`, kept both. Nothing of theirs is redone here.
+- **Bug hunt 18** (below-grade floors, head end and amplifier tags, the ACP on D01, garage ceiling type) touched `riser-model.ts` and `riser-words.ts` while this round changed `riser-draw.ts` and `riser-draw-backbones.ts`; merged with no conflict. None of its items is touched here.
 - **Control sweep 4** owns dead controls and `scripts/control-sweep*`; nothing shared.
 - **The rebuild proof** (`scripts/agent-rebuild/`) is unchanged by this round.
 
@@ -55,10 +66,11 @@
 1. **L01's fail-secure sentence for A1** waits on Isaiah. Recommend dropping the sentence from A1's Typical, since A1 is fail safe.
 2. **O01's detail words at 3.64 pt.** Recommend that a detail whose own column scale is under 0.85 of the others' takes the mounting-beside-wiring layout across two columns, or starts the next Sheet, so it stops shrinking its neighbours.
 3. **A pole camera at 8 ft.** Recommend N12's pole mount height be 14 ft, the usual lot pole height and what the sample's note says, so Mount Height and Reach agree with the plan.
-4. **N01's Ceiling Type for pendant cameras** stays blank until a maker says.
+4. **A closet rename leaves its tags and home runs on the old name**, and Devices re-home. Recommend renaming the closet's tags and every home run's "TO" words with it, in one undo step. Medium; bug hunt's to weigh.
+5. **N01's Ceiling Type for pendant cameras** stays blank until a maker says.
 
 ## Tests and checks
 
-`test/ui-audit-19.test.ts`: the corner cameras are Verkada CB53 Blocks on Q1 and the lot cameras CD63 Blocks on N12, with no N15 in the job; N01 prints every site camera Outdoor, Wall or Pole, A7 on the poles, none Indoor or Recessed; a plain camera put on Q1 beside the CB53s prints one Legend bullet row counting all eight. `test/sample-jobs.test.ts` and `test/detach-note-refs.test.ts` as above. `scripts/audit-ui-19-look.mjs` checks N01 and the Legend on the desk; `scripts/audit-ui-19-probe.mjs` measures the chrome.
+`test/ui-audit-19.test.ts`: the corner cameras are Verkada CB53 Blocks on Q1 and the lot cameras CD63 Blocks on N12, with no N15 in the job; N01 prints every site camera Outdoor, Wall or Pole, A7 on the poles, none Indoor or Recessed; a plain camera put on Q1 beside the CB53s prints one Legend bullet row counting all eight; every camera row says kind, side and model, and `legendBlockOf` finds the CD53 Block from "Fixed camera, interior (CD53)"; `backboneWordLines` keeps each line inside its room and breaks at the semicolon first; C01 says "A1 Patch", not "A7 Patch". `test/sample-jobs.test.ts` and `test/detach-note-refs.test.ts` as above. `scripts/audit-ui-19-look.mjs` checks N01 and the Legend on the desk; `scripts/audit-ui-19-probe.mjs` measures the chrome.
 
 Gates: see the end of this file.
