@@ -1,4 +1,4 @@
-import { deviceBuilding, floorHome } from "../closet-homes.ts";
+import { placedFloorHome } from "../closet-homes.ts";
 import { closetPlanOf, type RiserData } from "../closets.ts";
 import type { Device } from "../device.ts";
 import type { Sheet } from "../sheet.ts";
@@ -24,9 +24,10 @@ export function homeClosetOf(doc: HomeClosetDoc, device: Pick<Device, "buildingF
   if (closets.length === 0) return null;
   const own = device.homeClosetId ? closets.find((closet) => closet.id === device.homeClosetId) : undefined;
   if (own) return { closet: own, why: "device" };
-  const building = device.placement && doc.sections ? deviceBuilding({ sections: doc.sections }, device as Device) : "";
   const plan = closetPlanOf(doc);
-  const home = floorHome(plan, building, device.buildingFloor);
+  // The same pick as the riser's deviceHome, the closet its own plan shows nearest included (bughunt 16).
+  const placement = device.placement ?? { kind: "unplaced" as const };
+  const home = placedFloorHome({ closets, sections: doc.sections ?? [] }, plan, { buildingFloor: device.buildingFloor, placement } as Pick<Device, "buildingFloor" | "placement">);
   const closet = home ? closets.find((item) => item.id === home.closet.id) : undefined;
   if (!home || !closet) return null;
   return { closet, why: home.reason === "floor" ? "rule" : "nearest" };

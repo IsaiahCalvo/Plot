@@ -1,5 +1,5 @@
 import type { Device } from "../device.ts";
-import { isWork } from "../device-status.ts";
+import { isWork, statusOf } from "../device-status.ts";
 import { compareTypicals, typicalCode, type Typical } from "../typicals.ts";
 import { cableRunsOf } from "./cable.ts";
 import { cablePartText } from "../cable-types.ts";
@@ -187,6 +187,8 @@ function headEndGroup(host: SetScheduleHost): SetGroup {
     const key = `${product.maker}\u0000${product.model || product.description}\u0000${product.description.match(NOT_OURS)?.[0] ?? ""}`.toLowerCase();
     const entry = items.get(key) ?? { item, description: product.description, maker: product.maker, part: product.model, qty: 0, where: new Set<string>(), ids: new Set<string>() };
     entry.qty += 1;
+    // Two boxes of one model under two tags (SW-MDF and SW-IDF 1) read by what they are, not by the first tag (bughunt 16).
+    if (entry.item !== item) entry.item = product.description.replace(/\s*\([^)]*\)\s*$/, "").replace(/,.*$/, "");
     entry.where.add(where);
     if (deviceId) entry.ids.add(deviceId);
     items.set(key, entry);
@@ -197,7 +199,8 @@ function headEndGroup(host: SetScheduleHost): SetGroup {
     const tag = build.panel.tag;
     const id = build.panel.device.id;
     // A panel marked Existing on the plan is already on the wall: listed, never bought (device-status.ts).
-    const existing = !isWork(build.panel.device);
+    // A relocated panel is the same panel moved: its boards are not bought again (bughunt 16).
+    const existing = statusOf(build.panel.device) !== "new";
     const mark = <P extends Pick<Product, "maker" | "model" | "description">>(product: P): P => (othersPanels.has(tag) ? { ...product, description: `${product.description} (by others)` } : existing ? { ...product, description: `${product.description} (existing)` } : product);
     if (build.enclosure) add("Enclosure", mark(build.enclosure), tag, id);
     for (const board of build.boards) add("Board", mark(board.product), tag, id);
@@ -233,11 +236,35 @@ export function bomDevices(host: SetScheduleHost): Device[] {
   return counted(host);
 }
 
+/**
+ * A relocated Device is the owner's, moved: EDC pulls its new cable and does
+ * the work, but buys no Device and no parts for it (bughunt 16). It leaves the
+ * Devices and Parts groups and gets its own Relocate line with its tags.
+ */
+function relocateGroup(host: SetScheduleHost, devices: readonly Device[]): SetGroup {
+  const buckets = new Map<string, { block: string; category: string; devices: Device[] }>();
+  for (const device of devices) {
+    const block = blockOf(host, device)?.name ?? "";
+    const bucket = buckets.get(block) ?? { block, category: categoryNameOf(host, device), devices: [] };
+    bucket.devices.push(device);
+    buckets.set(block, bucket);
+  }
+  const rows = [...buckets.values()]
+    .sort((a, b) => a.category.localeCompare(b.category) || a.block.localeCompare(b.block))
+    .map((bucket): SetRow => ({
+      deviceIds: bucket.devices.map((device) => device.id),
+      cells: [bucket.block, `Existing ${bucket.category}: move and run new cable`, "", "", String(bucket.devices.length), bucket.devices.map((device) => device.name).join(", ")],
+    }));
+  return { heading: "Relocate", rows };
+}
+
 export function bomSchedule(host: SetScheduleHost): SetTable {
   const devices = counted(host);
   const riding = doorHardwareIds(host);
-  const own = devices.filter((device) => !riding.has(device.id));
-  const groups = [deviceGroup(host, own), partGroup(host, devices), headEndGroup(host), cableGroup(host, devices)].filter((group) => group.rows.length > 0);
+  const moved = devices.filter((device) => statusOf(device) === "relocate");
+  const bought = devices.filter((device) => statusOf(device) !== "relocate");
+  const own = bought.filter((device) => !riding.has(device.id));
+  const groups = [deviceGroup(host, own), partGroup(host, bought), relocateGroup(host, moved), headEndGroup(host), cableGroup(host, devices)].filter((group) => group.rows.length > 0);
   return {
     title: "Device Count and Bill of Materials",
     columns: COLUMNS,

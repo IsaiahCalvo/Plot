@@ -203,7 +203,7 @@ export function buildRiserModel(host: RiserHost): RiserModel {
     if (landing && landing.id !== home.closet.id) {
       const from = onward.get(home.closet.id) ?? new Map<string, { cables: CableItem[]; deviceIds: string[] }>();
       const entry = from.get(landing.id) ?? { cables: [], deviceIds: [] };
-      from.set(landing.id, { cables: addCables(entry.cables, specItems(device.cable)), deviceIds: [...entry.deviceIds, device.id] });
+      from.set(landing.id, { cables: addCables(entry.cables, panelBound(host, device)), deviceIds: [...entry.deviceIds, device.id] });
       onward.set(home.closet.id, from);
     }
     buckets.set(key, bucket);
@@ -274,6 +274,21 @@ export function buildRiserModel(host: RiserHost): RiserModel {
     return plan.closets.some((closet) => closet.id === plan.mainId && sameBuilding(closet.building, name));
   }
   return { buildings, closets, groups, backbones: plan.backbones, hidden: [...hidden] };
+}
+
+/**
+ * The door cables that go on to the panel: an intercom door's network cable lands on its own closet's
+ * switch, and its contact and REX land on the intercom at the door, so only its lock and relay cables
+ * ride the backbone (bughunt 16). A code the Typical's wiring does not name (a composite "L") goes on.
+ */
+function panelBound(host: RiserHost, device: Device): readonly CableItem[] {
+  const typical = device.typical?.kind === "ref" ? findTypical(host.typicals, device.typical.typicalId) : undefined;
+  const cables = typical?.wiring?.cables ?? [];
+  return specItems(device.cable).filter((item) => {
+    const code = findCableType(host.cableTypes, item.cableTypeId)?.code.toUpperCase() ?? "";
+    const named = cables.filter((cable) => cable.code.toUpperCase() === code);
+    return named.length === 0 || named.some((cable) => /panel|board|controller|lock power|power supply/i.test(cable.home ?? ""));
+  });
 }
 
 /** The closet a door Device's cables land in: its panel's, when the panel's equipment record names one. */

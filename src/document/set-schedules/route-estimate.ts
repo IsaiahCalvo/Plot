@@ -108,7 +108,10 @@ export function estimateFeet(feet: number): number {
 
 /** ", backbone to MDF", or nothing when the cable lands where the route ends. */
 function backboneWords(end: Closet | null, landing: Closet | null): string {
-  return end && landing && end.id !== landing.id ? `, backbone to ${landing.name}` : "";
+  if (!end || !landing || end.id === landing.id) return "";
+  // To another building, say which: "backbone to IDF 1, Building B" (bughunt 16).
+  const away = (landing.building ?? "").trim() && (landing.building ?? "").trim().toLowerCase() !== (end.building ?? "").trim().toLowerCase();
+  return `, backbone to ${landing.name}${away ? `, ${landing.building!.trim()}` : ""}`;
 }
 
 /**

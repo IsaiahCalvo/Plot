@@ -1,4 +1,5 @@
 import { closetPlanOf, sameBuilding, type Closet, type ClosetPlan, type ClosetSource, type RiserSystem } from "./closets.ts";
+import type { Closet as LinkCloset } from "./links/types.ts";
 import { findBlock, findCategory, findSeries, type Device, type Stencil } from "./device.ts";
 import type { Sheet } from "./sheet.ts";
 import { findTypical, type Typical, type TypicalKind } from "./typicals.ts";
@@ -54,7 +55,53 @@ export function deviceHome(host: HomeHost, device: Device): DeviceHomeInfo | nul
   const own = plan.homes.find((home) => home.deviceId === device.id);
   const overridden = own ? plan.closets.find((closet) => closet.id === own.closetId) : undefined;
   if (overridden) return { closet: overridden, reason: "override" };
-  return floorHome(plan, deviceBuilding(host, device), device.buildingFloor);
+  return placedFloorHome(host, plan, device);
+}
+
+type PlanHost = { readonly closets?: readonly LinkCloset[]; readonly sections: readonly { readonly sheets: readonly Sheet[] }[] };
+
+/** The floor rule, else the closet nearest the Device on its own plan, else the floor's first closet. */
+export function placedFloorHome(host: PlanHost, plan: ClosetPlan, device: Pick<Device, "buildingFloor" | "placement">): DeviceHomeInfo | null {
+  const home = floorHome(plan, deviceBuilding(host, device as Device), device.buildingFloor);
+  if (home?.reason !== "nearest") return home;
+  return nearestShown(host, plan, device, home.closet) ?? home;
+}
+
+const squash = (text: string): string => text.toLowerCase().replace(/[\s_-]+/g, "");
+
+/** Where a room closet shows on this Sheet: its tag, else the end of a home run that names it (Viewport inches). */
+function closetPointOnSheet(raw: LinkCloset | undefined, sheet: Sheet): { xIn: number; yIn: number } | null {
+  if (!raw || (raw.kind && raw.kind !== "room")) return null;
+  if (raw.spot?.sheetId === sheet.id) {
+    const shape = sheet.shapes.find((item) => item.id === raw.spot!.shapeId);
+    if (shape?.geom.kind === "text") return { xIn: shape.geom.origin.xIn + shape.geom.widthIn / 2, yIn: shape.geom.origin.yIn + shape.geom.heightIn / 2 };
+  }
+  const name = squash(raw.name);
+  const names = (label: string | undefined): boolean => {
+    const words = squash(label ?? "");
+    return !!words && (words === name || words === squash(`${raw.name} (${raw.room})`) || words.replace(/\(.*\)$/, "") === name);
+  };
+  const run = (sheet.pathways ?? []).find((item) => item.kind === "homeRun" && item.points.length > 1 && names(item.toLabel));
+  return run ? run.points.at(-1)! : null;
+}
+
+/**
+ * Two closets on one floor, each on its own plan Sheet (a store's MDF on the
+ * sales floor plan, its warehouse IDF on the warehouse plan): a Device runs to
+ * the one closet its own Sheet shows, by the closet's tag or a home run that
+ * names it (bughunt 16, made by Claude, Isaiah may overrule). A Sheet that
+ * shows two or more of them, or none, keeps the floor's first closet, the MDF
+ * first, and he sends Devices to the other by hand, as before.
+ */
+function nearestShown(host: PlanHost, plan: ClosetPlan, device: Pick<Device, "placement">, first: Closet): DeviceHomeInfo | null {
+  if (device.placement.kind !== "placed") return null;
+  const peers = plan.closets.filter((closet) => closet.buildingFloor === first.buildingFloor && sameBuilding(closet.building, first.building));
+  if (peers.length < 2) return null;
+  const sheetId = device.placement.sheetId;
+  const sheet = host.sections.flatMap((section) => section.sheets).find((item) => item.id === sheetId);
+  if (!sheet) return null;
+  const shown = peers.filter((closet) => closetPointOnSheet(host.closets?.find((raw) => raw.id === closet.id), sheet) !== null);
+  return shown.length === 1 ? { closet: shown[0]!, reason: "nearest" } : null;
 }
 
 const KIND_SYSTEM: Partial<Record<TypicalKind, RiserSystem>> = {

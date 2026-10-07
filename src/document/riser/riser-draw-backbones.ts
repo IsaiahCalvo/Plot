@@ -1,5 +1,5 @@
 import { findCableType } from "../cable-types.ts";
-import { closetLabel, sameBuilding, type Backbone } from "../closets.ts";
+import { closetLabel, closetLabelIn, sameBuilding, type Backbone } from "../closets.ts";
 import type { BuildingPage, DrawInput, Placed, PlacedBox } from "./riser-draw.ts";
 import type { RiserClosetInfo } from "./riser-model.ts";
 import { bottomEdgeU, pageOfFloor, TOP_EDGE_U } from "./riser-draw-links.ts";
@@ -18,8 +18,9 @@ import { addCables, cableCountText, floorName } from "./riser-words.ts";
  */
 
 /** "(1) L on to MDF": door cables that pass through a closet to their panel's closet (UI audit 16). */
-export function onwardText(onward: RiserClosetInfo["onward"], input: Pick<DrawInput, "cableTypes">): string {
-  return (onward ?? []).map((item) => `${cableCountText(item.cables, input.cableTypes)} on to ${closetLabel(item.closet)}`).join("; ");
+export function onwardText(onward: RiserClosetInfo["onward"], input: Pick<DrawInput, "cableTypes"> & { readonly model?: Pick<DrawInput["model"], "closets"> }): string {
+  const all = (input.model?.closets ?? []).map((info) => info.closet);
+  return (onward ?? []).map((item) => `${cableCountText(item.cables, input.cableTypes)} on to ${closetLabelIn(item.closet, all)}`).join("; ");
 }
 
 export function backboneText(backbone: Backbone, input: Pick<DrawInput, "cableTypes">): string {

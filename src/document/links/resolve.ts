@@ -1,3 +1,4 @@
+import { placeholderOrder, replacePlaceholders } from "./label-placeholders.ts";
 import { findCableType, type CableType } from "../cable-types.ts";
 import { deviceField, type Device } from "../device.ts";
 import { labelUnderRule, typicalWiring } from "../typical-gen-input.ts";
@@ -156,7 +157,7 @@ export function cableTag(host: ResolveHost, run: CableRun): string {
     const farKind = run.b.kind === "port" || run.b.kind === "equipment" ? findEquipment(host, run.b.equipmentId)?.kind : undefined;
     // A placeholder the legend does not name goes by its place, Schneider's way: the last
     // is the Device number, the one before it the floor (N6's C-YY-ZZ printed C-12-ZZ).
-    const order = [...new Set((tail.match(/\b([a-z])\1\b/gi) ?? []).map((ph) => ph.toLowerCase()))];
+    const order = placeholderOrder(tail);
     const zone = deviceField(device, "zone").trim().split(/\s+/)[0] ?? "";
     // A PIM run takes the floor's PIM number, shared by C2 doors and M4 gateways (pim-number.ts).
     // Any other takes the Device's tag number: its own, unless another Device's tag has it (tag-number.ts).
@@ -191,7 +192,7 @@ export function cableTag(host: ResolveHost, run: CableRun): string {
       if (/rack|board|panel/.test(what)) return farEq && farKind !== "switch" ? farEq : ph;
       return ph;
     };
-    return `${head}-${tail.replace(/\b([a-z])\1\b/gi, (ph) => fill(ph))}`;
+    return `${head}-${replacePlaceholders(tail, fill)}`;
   }
   // The code joins the tag only when the Device runs more than one kind of cable.
   const many = new Set(runsOfDevice(host, deviceId).map((item) => item.cableTypeId)).size > 1;

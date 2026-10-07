@@ -6,7 +6,7 @@ import { buildNetlist } from "../circuit/netlist.ts";
 import { switchStates } from "../circuit/walk.ts";
 import { isLockCable } from "../typical-gen/lock-home.ts";
 import type { CableSpec, PartSpec, TypicalSpec } from "../typical-gen/types.ts";
-import { ESTIMATE_MA, mAText, powerBudget } from "./budget.ts";
+import { ESTIMATE_MA, mAText, powerBudget, supplyLimitMa } from "./budget.ts";
 import type { Landing, PanelBuild } from "./build.ts";
 import { hasPim, LOCKS_PER_GATEWAY, MERCURY_ADDRESSES, VERKADA_GATEWAYS, VERKADA_NO_WIRELESS } from "./wireless.ts";
 
@@ -183,7 +183,15 @@ export function checkPanel(build: PanelBuild): PanelFinding[] {
     out.push({ panel: tag, kind: "overload", text: `Overload: ${entry.words} feeds ${who.length} devices, ${mAText(total)} in all: ${who.join(", ")}. It gives ${mAText(entry.mA)} at most. Power some of them from an unused reader port or a separate supply.` });
   }
   for (const row of powerBudget(build)) {
-    if (row.aux || row.capacityMa === null || row.totalMa <= row.capacityMa) continue;
+    if (row.aux || row.capacityMa === null) continue;
+    const limit = supplyLimitMa(row.capacityMa);
+    if (row.totalMa <= limit) continue;
+    // Past 80 percent but within its rating: it works, but leaves no room to charge or for inrush (bughunt 16).
+    if (row.totalMa <= row.capacityMa) {
+      const share = Math.round((row.totalMa / row.capacityMa) * 100);
+      out.push({ panel: tag, kind: "budget", text: `Over 80 percent: ${row.supply} (${row.product}) carries ${mAText(row.totalMa)} of the ${mAText(row.capacityMa)} it gives (${share} percent). Keep a supply at or under ${mAText(limit)}, so it can charge its batteries. Add a supply or move doors to another panel.` });
+      continue;
+    }
     out.push({ panel: tag, kind: "budget", text: `Over budget: ${row.supply} (${row.product}) feeds ${row.loads.length} loads, ${mAText(row.totalMa)} in all. It gives ${mAText(row.capacityMa)}. Add a supply or move doors to another panel.` });
   }
   return out;

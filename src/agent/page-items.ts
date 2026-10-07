@@ -2,7 +2,7 @@ import { legendRowChanges } from "../document/overrides.ts";
 import type { PlotDocument } from "../document/model.ts";
 import type { Device } from "../document/device.ts";
 import { drawingNumber, type Sheet } from "../document/sheet.ts";
-import { closetLabel, closetPlanOf, findCloset } from "../document/closets.ts";
+import { closetLabelIn, closetPlanOf, findCloset } from "../document/closets.ts";
 import { buildRiserModel } from "../document/riser/riser-model.ts";
 import { riserItemsForSheet } from "../document/riser/riser-sheets.ts";
 import { backboneText } from "../document/riser/riser-draw-backbones.ts";
@@ -54,7 +54,7 @@ function riserItems(document: PlotDocument, sheet: Sheet) {
   const plan = closetPlanOf(document);
   const where = (closetId: string) => {
     const closet = findCloset(plan, closetId);
-    return closet ? closetLabel(closet) : "its closet";
+    return closet ? closetLabelIn(closet, plan.closets) : "its closet";
   };
   const groups = model.groups
     .filter((group) => keys.group.has(group.key))
@@ -79,7 +79,7 @@ function riserItems(document: PlotDocument, sheet: Sheet) {
     .filter((info) => keys.closet.has(info.closet.id))
     .map((info) => ({
       ref: `closet:${info.closet.id}`,
-      label: closetLabel(info.closet),
+      label: closetLabelIn(info.closet, plan.closets),
       main: info.main,
       inside: info.closet.contents,
       headEnd: info.headEnd.map((head) => head.name),
