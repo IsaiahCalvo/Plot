@@ -127,3 +127,45 @@ describe("bughunt 17: left from bughunt 16", { timeout: 180000 }, () => {
     expect(Object.values(await row()).join("|")).not.toMatch(/\d+ ft/);
   });
 });
+
+describe("bughunt 17: a two-floor office with a garage and paging", { timeout: 180000 }, () => {
+  const JOB = "Office";
+  beforeAll(async () => {
+    await ok("job", "new", JOB, "--name", JOB);
+    await ok("sheet", "plan", JOB, "B01", "--file", PLAN);
+    await ok("sheet", "add", JOB, "--section", "B", "--name", "Second Floor", "--floor", "2");
+    await ok("sheet", "plan", JOB, "B02", "--file", PLAN);
+    await ok("closet", "add", JOB, "--floor", "1", "--name", "MDF", "--room", "105");
+    await ok("closet", "add", JOB, "--floor", "2", "--name", "IDF 1", "--room", "205");
+    await ok("closet", "spot", JOB, "MDF", "--sheet", "B01", "--at", "17.9,7.1");
+    await ok("closet", "spot", JOB, "IDF 1", "--sheet", "B02", "--at", "17.9,7.1");
+    await ok("device", "add", JOB, "--block", "AMP", "--sheet", "B01", "--at", "18.9,7.3", "--location", "Server Room 105", "--zone", "First Floor, Second Floor");
+    await ok("device", "add", JOB, "--block", "PA", "--sheet", "B01", "--at", "18.9,6.8", "--location", "Server Room 105");
+    await ok("device", "add", JOB, "--block", "SPK", "--sheet", "B01", "--at", "10,10", "--at", "14,10", "--zone", "First Floor");
+    await ok("device", "add", JOB, "--block", "SPK", "--sheet", "B02", "--at", "10,10", "--at", "14,10", "--zone", "Second Floor");
+    await ok("closet", "land-all", JOB);
+  }, 180000);
+
+  it("does not call the paging head end's own switch a switch whose closet was deleted", () => {
+    const warned = setWarnings(docOf(JOB) as never).map((w) => setWarningText(w)).join("\n");
+    expect(warned).not.toContain("is in no closet");
+  });
+
+  it("tags each zone named in words for its amplifier channel, and prints its whole name", async () => {
+    const rows = await cells(JOB, "cable");
+    const tag = (from: string) => rows.find((row) => row.From === from && row.Cable === "U1")!["Cable Tag"];
+    expect(tag("SPK-1-01")).toBe("ZN-01-01");
+    expect(tag("SPK-1-02")).toBe("ZN-01-01");
+    expect(tag("SPK-2-01")).toBe("ZN-01-02");
+    const zones = await cells(JOB, "zones");
+    expect(zones.map((row) => [row.Zone ?? "", row.Name])).toEqual(expect.arrayContaining([["", "First Floor"], ["", "Second Floor"]]));
+  });
+
+  it("lands a second-floor speaker's line at its amplifier in the MDF, over the backbone", async () => {
+    const row = (await cells(JOB, "cable")).find((r) => r.From === "SPK-2-01" && r.Cable === "U1")!;
+    const words = Object.values(row).join("|");
+    expect(words).toContain("MDF (105)");
+    expect(words).toContain("AMP-1-01, Ch 2");
+    expect(words).toContain("backbone to MDF");
+  });
+});

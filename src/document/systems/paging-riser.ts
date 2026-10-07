@@ -23,9 +23,9 @@ export function pagingRiser(host: SystemHost): SystemRiser {
     // A zone past its amplifier's channels is on no channel (decisions audit 6): no line to the amplifier, a plain note instead.
     const feed = z.amp ? `, ${z.amp.device.name} Ch ${z.amp.channel}` : z.pastChannels ? ", no amplifier channel" : "";
     const ip = z.speakers.every((s) => s.ip);
-    boxes.push({ id: `z-${z.key}`, col: 0, text: `Zone ${z.number}${z.name ? ` ${z.name}` : ""}: ${z.speakers.length} speaker${z.speakers.length === 1 ? "" : "s"}${ip ? " (IP)" : `, ${fmt(z.watts)} W @ ${volts}${feed}`}` });
+    boxes.push({ id: `z-${z.key}`, col: 0, text: `Zone ${[z.number, z.name].filter(Boolean).join(" ")}: ${z.speakers.length} speaker${z.speakers.length === 1 ? "" : "s"}${ip ? " (IP)" : `, ${fmt(z.watts)} W @ ${volts}${feed}`}` });
     if (!ip && z.pastChannels) continue;
-    links.push({ from: `z-${z.key}`, to: ip ? "switch" : z.amp ? `amp-${z.amp.device.id}` : "head", label: ip ? "A1 (CAT6) each" : `${z.code}-Z${z.number} (${z.gauge}/2)` });
+    links.push({ from: `z-${z.key}`, to: ip ? "switch" : z.amp ? `amp-${z.amp.device.id}` : "head", label: ip ? "A1 (CAT6) each" : `${z.code}${z.number ? `-Z${z.number}` : `, ${z.name}`} (${z.gauge}/2)` });
   }
   const floors = [...new Set(stations.map((d) => d.buildingFloor))].sort((a, b) => a - b);
   for (const f of floors) {

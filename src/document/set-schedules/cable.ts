@@ -139,6 +139,12 @@ function zoneFeedOf(host: SetScheduleHost, device: Device): string | null {
   return zone?.amp ? `${zone.amp.device.name}, Ch ${zone.amp.channel}` : null;
 }
 
+/** The amplifier a 70 V speaker's zone runs back to, or null. */
+function zoneAmpOf(host: SetScheduleHost, device: Device): Device | null {
+  const name = zoneFeedOf(host, device)?.split(", Ch ")[0];
+  return name ? host.devices.find((item) => item.name === name) ?? null : null;
+}
+
 function enclosureText(host: SetScheduleHost, device: Device, home: string | undefined): string {
   // A LENS strobe lands on its cabinet, the head end or an expansion (decisions audit 3).
   const lens = lensLanding(host, device);
@@ -189,7 +195,10 @@ function landingClosetOf(host: SetScheduleHost, device: Device, run: LinkRun | n
   // homed to a pole enclosure back to the MDF (UI audit 16).
   const onDoor = deviceSystem(host as unknown as HomeHost, device) === "access" || landingOfDevice(host, device) !== null;
   const panel = landed || !onDoor ? null : panelFor(host, device);
-  return landed ?? (panel ? panelClosetOf(host, panel) : null) ?? homeClosetOf(host, device);
+  // A 70 V speaker's line ends at its zone's amplifier, in the amplifier's closet: a second-floor zone fed
+  // from the MDF rides the backbone down, as G02's Incoming Cables already counts it (bughunt 17).
+  const amp = landed || onDoor ? null : zoneAmpOf(host, device);
+  return landed ?? (panel ? panelClosetOf(host, panel) : null) ?? (amp ? homeClosetOf(host, amp) : null) ?? homeClosetOf(host, device);
 }
 
 /** The Pathway of a cable that never leaves its door. */

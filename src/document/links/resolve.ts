@@ -111,6 +111,25 @@ function zoneChannelLabel(device: Device, label: string | undefined): string | u
 }
 
 /**
+ * The amplifier whose Zone field lists this zone, and the channel it is on: the zone's whole words
+ * ("First Floor"), else its first word ("2" for "2 Gym"). Two worded zones on one amplifier read
+ * apart, where "First Floor" and "First Aid" once shared the first word (bughunt 17).
+ */
+function zoneAmp(devices: readonly Device[], words: string): { amp: Device; channel: number } | null {
+  const key = words.trim().toLowerCase().replace(/\s+/g, " ");
+  if (!key) return null;
+  const first = key.split(" ")[0]!;
+  const amps = devices.filter((d) => /^AMP-/i.test(d.name));
+  for (const match of [(z: string) => z === key, (z: string) => z.split(" ")[0] === first]) {
+    for (const amp of amps) {
+      const at = deviceField(amp, "zone").split(/[,;]/).map((z) => z.trim().toLowerCase().replace(/\s+/g, " ")).findIndex(match);
+      if (at >= 0) return { amp, channel: at + 1 };
+    }
+  }
+  return null;
+}
+
+/**
  * What each placeholder in a label rule stands for, from the Typical's label
  * legend ("yy-Floor Number", "zz-Port Number"). With no legend: xx is the
  * floor and yy the Device number, as on Schneider's door details.
@@ -158,7 +177,11 @@ export function cableTag(host: ResolveHost, run: CableRun): string {
     // A placeholder the legend does not name goes by its place, Schneider's way: the last
     // is the Device number, the one before it the floor (N6's C-YY-ZZ printed C-12-ZZ).
     const order = placeholderOrder(tail);
-    const zone = deviceField(device, "zone").trim().split(/\s+/)[0] ?? "";
+    const zoneWords = deviceField(device, "zone").trim();
+    const zone = zoneWords.split(/\s+/)[0] ?? "";
+    const fedBy = zoneAmp(host.devices, zoneWords);
+    // A zone named in words ("First Floor") takes its channel on its amplifier as its number (bughunt 17).
+    const zoneNo = /^\d+$/.test(zone) ? zone : fedBy ? String(fedBy.channel) : "";
     // A PIM run takes the floor's PIM number, shared by C2 doors and M4 gateways (pim-number.ts).
     // Any other takes the Device's tag number: its own, unless another Device's tag has it (tag-number.ts).
     const seq = /^PIM$/i.test(head) ? pimNumber(host, device) : tagNumber(host, device);
@@ -181,11 +204,8 @@ export function cableTag(host: ResolveHost, run: CableRun): string {
         const port = far.patchPanelPort || far.switchPort;
         return /^\d+$/.test(port) ? two(Number(port)) : port;
       }
-      if (/zone/.test(what)) return /^\d+$/.test(zone) ? two(Number(zone)) : ph;
-      if (/amp/.test(what)) {
-        const amp = zone ? host.devices.find((d) => /^AMP-/i.test(d.name) && deviceField(d, "zone").split(/[,;]/).some((z) => z.trim().split(/\s+/)[0] === zone)) : undefined;
-        return amp ? two(amp.sequence) : ph;
-      }
+      if (/zone/.test(what)) return zoneNo ? two(Number(zoneNo)) : ph;
+      if (/amp/.test(what)) return fedBy ? two(fedBy.amp.sequence) : ph;
       if (/device|pim/.test(what)) return two(seq);
       if (/port/.test(what)) return far.patchPanelPort || far.switchPort || ph;
       // A rack or board number comes from the far end's name, never a switch's: "PA-SW-MDF-01" read as a rack (CLI-E2E-2).

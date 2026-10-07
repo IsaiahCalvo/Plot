@@ -54,7 +54,12 @@ export function isAmplifier(host: Pick<SystemHost, "stencil">, device: Device): 
   return /^AMP$/i.test(seriesPrefix(host, device)) || /NQ-A4|TPU/i.test(deviceField(device, "model"));
 }
 
-const zoneKey = (text: string) => text.trim().split(/\s+/)[0]!.toLowerCase();
+/** "2 Gym" and "2" are zone 2. A zone named in words is its whole words: "First Floor" and "First Aid" are two zones (bughunt 17). */
+const zoneKey = (text: string): string => {
+  const words = text.trim().toLowerCase().replace(/\s+/g, " ");
+  const first = words.split(" ")[0]!;
+  return /^\d+$/.test(first) ? first : words;
+};
 
 type FeedHost = Pick<SystemHost, "stencil" | "devices"> & { readonly typicals?: SystemHost["typicals"] };
 
@@ -148,9 +153,13 @@ export function pagingZones(host: SystemHost): Zone[] {
     const text = deviceField(device, "zone").trim();
     if (!text) continue;
     const key = zoneKey(text);
-    const [number, ...rest] = text.split(/\s+/);
-    const entry = byKey.get(key) ?? { number: number!, name: rest.join(" "), speakers: [] };
-    if (!entry.name && rest.length) entry.name = rest.join(" ");
+    // "2 Gym" is zone 2, Gym. A zone named in words ("First Floor") has no number: its words are its name (bughunt 17).
+    const [first, ...rest] = text.split(/\s+/);
+    const numbered = /^\d+$/.test(first!);
+    const number = numbered ? first! : "";
+    const name = numbered ? rest.join(" ") : text;
+    const entry = byKey.get(key) ?? { number, name, speakers: [] };
+    if (!entry.name && name) entry.name = name;
     const tap = speakerTap(host, device);
     const ip = /IP|NQ-S18/i.test(typicalOfDevice(host, device)?.subtitle ?? "") || cableCodesOf(host, device).includes("A1");
     entry.speakers.push({ device, watts: tap.watts, lineV: tap.lineV, ip });
