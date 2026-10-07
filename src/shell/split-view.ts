@@ -16,7 +16,7 @@ import { registerCommand } from "./command-registry.ts";
 import { focusDeskForKeys } from "./tab-start.ts";
 import { handOffPress, pressRoute } from "./press-handoff.ts";
 import { keyText, matchesShortcut } from "./keymap.ts";
-import { WHOLE_SET_CHOICES, endWholeSet, setWholeSet, wholeSetOnFor, wholeSetState } from "./whole-set.ts";
+import { WHOLE_SET_CHOICES, beforeWholeSetShows, endWholeSet, setWholeSet, wholeSetOnFor, wholeSetState } from "./whole-set.ts";
 import {
   RATIO_STEP,
   SINGLE,
@@ -818,6 +818,7 @@ export function installSplitView(input: SplitHost): void {
   host = input;
   if (installed || typeof window === "undefined") return;
   installed = true;
+  beforeWholeSetShows(() => doSync(true));
   window.addEventListener("resize", () => syncSplitView());
   camera.onChange(deskMoved);
   window.addEventListener("pointerdown", (event) => {

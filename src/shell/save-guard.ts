@@ -64,6 +64,8 @@ function fileNameOf(path: string): string {
 /** Under the browser's keepalive cap, a save still lands if the page closes mid-request. */
 const KEEPALIVE_MAX = 48 * 1024;
 
+export const NO_ANSWER = "Plot didn't hear back from its local server.";
+
 async function post(url: string, body: unknown): Promise<{ status: number; body: Record<string, unknown> }> {
   const blob = jsonBody(body);
   const response = await fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: blob, keepalive: blob.size < KEEPALIVE_MAX });
@@ -71,7 +73,9 @@ async function post(url: string, body: unknown): Promise<{ status: number; body:
   try {
     parsed = (await response.json()) as Record<string, unknown>;
   } catch {
-    parsed = { error: `The Plot server answered ${response.status}` };
+    // A reply cut off (a reload mid-save) is no answer, even when it began "200": reading its
+    // path as the word "undefined" sent the next load to a job of that name (bughunt 12).
+    return { status: 0, body: { error: NO_ANSWER } };
   }
   return { status: response.status, body: parsed };
 }

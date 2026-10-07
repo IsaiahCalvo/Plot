@@ -5,6 +5,11 @@ export function normalizePlotPath(value: string): string {
   return value.replaceAll("\\", "/");
 }
 
+/** A path the tab may reopen: a .plt, never a stray word like "undefined" (bughunt 12). */
+export function sessionPathOk(value: unknown): value is string {
+  return typeof value === "string" && /\.plt$/i.test(value.trim());
+}
+
 function findPlot(plots: readonly string[], wanted: string | null | undefined): string | null {
   if (!wanted) {
     return null;

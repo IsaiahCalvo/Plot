@@ -128,11 +128,20 @@ export function setWholeSet(on: boolean, arrange: Arrange = state.arrange): void
   const arrangeChanged = on && state.on && arrange !== state.arrange;
   state = { on, arrange };
   save();
+  // A split gives the desk back first, so the board measures the whole desk, not one pane (bughunt 12).
+  beforeShow?.();
   if (arrangeChanged) {
     rectsKey = "";
     cam = null;
   }
   doSync(true);
+}
+
+let beforeShow: (() => void) | null = null;
+
+/** The split view hides its panes here, at once, before the whole set lays out. */
+export function beforeWholeSetShows(fn: () => void): void {
+  beforeShow = fn;
 }
 
 /** A split was picked: the whole set gives way. */
