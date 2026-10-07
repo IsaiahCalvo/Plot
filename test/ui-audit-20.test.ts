@@ -7,6 +7,9 @@ import { deviceHome } from "../src/document/closet-homes.ts";
 import { renamedRunLabel } from "../src/document/closet-rename.ts";
 import { cameraSchedule } from "../src/document/set-schedules/camera.ts";
 import { cameraOptics } from "../src/document/view-cone-resolve.ts";
+import { detailColumnsOf, typicalsOnDetailSheet } from "../src/document/detail-sheets.ts";
+import { detailItems, SCHNEIDER_BODY_SCALE } from "../src/document/detail-layout.ts";
+import { viewportBoxInches } from "../src/document/sheet.ts";
 
 /** UI audit 20: round 19's Left list and the fresh pass (docs/ui/audit-ui/ROUND-20.md). */
 
@@ -44,6 +47,26 @@ describe("renaming a closet carries its plan words with it", () => {
     expect(renamedRunLabel("mdf (120)", was, now)).toBe("MDF East (120)");
     expect(renamedRunLabel("IDF 1", was, now)).toBeNull();
     expect(renamedRunLabel("MDF 2", was, now)).toBeNull();
+  });
+});
+
+describe("camera details print their words at Schneider's size", () => {
+  it("sets two camera details to a Sheet, the pole camera's halves side by side, every word at 5.04 pt or more", () => {
+    const sheets = doc.sections.find((s) => s.letter === "O")!.sheets.filter((s) => s.kind === "detail");
+    expect(sheets.length).toBe(3);
+    for (const sheet of sheets) {
+      const typicals = typicalsOnDetailSheet(doc, sheet);
+      expect(typicals.length).toBeLessThanOrEqual(2);
+      const view = viewportBoxInches(sheet);
+      const items = detailItems({ typicals, cableTypes: [], columns: detailColumnsOf(doc, sheet), w: view.w, h: view.h });
+      for (const item of items) if (item.kind === "generated") expect(item.scale, sheet.id).toBeGreaterThanOrEqual(SCHNEIDER_BODY_SCALE * 0.999);
+    }
+    // The pole camera (library N12) is drawn as two halves on its Sheet.
+    const pole = doc.typicals.find((t) => t.library?.id === "lib-camera-vk-n12")!;
+    const on = sheets.find((sheet) => typicalsOnDetailSheet(doc, sheet).some((t) => t.id === pole.id))!;
+    const view = viewportBoxInches(on);
+    const items = detailItems({ typicals: typicalsOnDetailSheet(doc, on), cableTypes: [], columns: detailColumnsOf(doc, on), w: view.w, h: view.h });
+    expect(items.filter((i) => i.kind === "generated" && i.typicalId === pole.id)).toHaveLength(2);
   });
 });
 

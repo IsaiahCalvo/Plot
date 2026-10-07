@@ -3,6 +3,7 @@ import { requireCloudSize } from "./cloud.ts";
 import { canCloud, drawsCloud } from "./cloud-border.ts";
 import { cleanRevision } from "./cloud-delta.ts";
 import { fitTextGeom } from "./print-text.ts";
+import { parseTextSize, TEXT_SIZE_MAX_PT, TEXT_SIZE_MIN_PT, textSizeLabel } from "./text-size.ts";
 import { carvePolyline, ERASE_RADIUS_IN, fitCubics, requireInkPoints } from "./ink.ts";
 import { isLayerLocked, LAYER_SHAPES } from "./layers.ts";
 import {
@@ -353,9 +354,17 @@ function backgroundOf(value: unknown): { background?: TextBackground } {
   return background && background !== "border" ? { background } : {};
 }
 
+/** A Text box or Callout's own size from an action (text-size.ts), with the side its words sit on. */
+function textSizeInput(sizePt: number | undefined, align?: "left" | "center"): { sizePt?: number; align?: "left" | "center" } {
+  if (sizePt === undefined) return {};
+  const size = parseTextSize(sizePt);
+  if (size === null) throw new Error(`Pick a text size from ${textSizeLabel(TEXT_SIZE_MIN_PT)} to ${textSizeLabel(TEXT_SIZE_MAX_PT)}`);
+  return { sizePt: size, ...(align ? { align } : {}) };
+}
+
 export function drawTextOn(
   sheet: Sheet,
-  input: { origin: Point; widthIn?: number; heightIn?: number; text: string; stroke?: DrawStrokeInput; background?: TextBackground; sizePt?: number },
+  input: { origin: Point; widthIn?: number; heightIn?: number; text: string; stroke?: DrawStrokeInput; background?: TextBackground; sizePt?: number; align?: "left" | "center" },
 ): Sheet {
   refuseLocked(sheet, "draw");
   const origin = requireViewportDrop(sheet, input.origin.xIn, input.origin.yIn, "Text box");
@@ -364,14 +373,14 @@ export function drawTextOn(
     id: crypto.randomUUID(),
     layerId: LAYER_SHAPES,
     stroke: strokeOf(input.stroke),
-    geom: fitTextGeom({ kind: "text" as const, ...box, text: requireShapeText(input.text), ...backgroundOf(input.background), ...(input.sizePt ? { sizePt: input.sizePt } : {}) }),
+    geom: fitTextGeom({ kind: "text" as const, ...box, text: requireShapeText(input.text), ...backgroundOf(input.background), ...textSizeInput(input.sizePt, input.align ?? "left") }),
   };
   return { ...sheet, shapes: [...sheet.shapes, shape] };
 }
 
 export function drawCalloutOn(
   sheet: Sheet,
-  input: { tip: Point; origin: Point; widthIn?: number; heightIn?: number; text: string; stroke?: DrawStrokeInput; background?: TextBackground },
+  input: { tip: Point; origin: Point; widthIn?: number; heightIn?: number; text: string; stroke?: DrawStrokeInput; background?: TextBackground; sizePt?: number },
 ): Sheet {
   refuseLocked(sheet, "draw");
   const tip = requireViewportPoint(sheet, input.tip, "Callout");
@@ -381,7 +390,7 @@ export function drawCalloutOn(
     id: crypto.randomUUID(),
     layerId: LAYER_SHAPES,
     stroke: strokeOf(input.stroke),
-    geom: fitTextGeom({ kind: "callout" as const, tip, ...box, text: requireShapeText(input.text), ...backgroundOf(input.background) }),
+    geom: fitTextGeom({ kind: "callout" as const, tip, ...box, text: requireShapeText(input.text), ...backgroundOf(input.background), ...textSizeInput(input.sizePt) }),
   };
   return { ...sheet, shapes: [...sheet.shapes, shape] };
 }

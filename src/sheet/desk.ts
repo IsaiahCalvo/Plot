@@ -27,6 +27,7 @@ import {
 } from "./camera.ts";
 import { bindScrollbars, type ScrollbarHandle } from "./scrollbars.ts";
 import { createWheelRegimeLock, wheelIntent } from "./wheel.ts";
+import { kitFactor, padFactor } from "./handle-kit.ts";
 import { breakpointFor, CHROME_SURFACES, type BreakpointName } from "../shell/layout.ts";
 import { markSlotDirty, onSlotPatched, slot } from "../shell/paint-slots.ts";
 import {
@@ -846,7 +847,12 @@ export function bindDesk(input: {
     const next = pendingZoom;
     pendingZoom = {};
     if (!desk.isConnected) return;
-    if (next.desk !== undefined) setDeskVar(desk, "--desk-zoom", String(next.desk));
+    if (next.desk !== undefined) {
+      setDeskVar(desk, "--desk-zoom", String(next.desk));
+      // Survey's zoom rule for handles drawn in HTML (handles.css): see handle-kit.ts.
+      setDeskVar(desk, "--kit-f", String(kitFactor(next.desk)));
+      setDeskVar(desk, "--kit-pad", String(padFactor(next.desk)));
+    }
     if (next.plan !== undefined && worldEl) setDeskVar(worldEl, "--plan-zoom", String(next.plan));
     refreshZoomLayers();
     sharpenSoon();
@@ -1046,6 +1052,21 @@ export function bindDesk(input: {
     camera = { zoom, scrollLeft: next.scrollLeft, scrollTop: next.scrollTop, fitted: false };
     applyCamera();
     flash();
+  };
+
+  /**
+   * Survey's floor (pdfZoomMath.js `getDocumentMinimumScale`): a wheel, a
+   * pinch or Ctrl - never takes the paper smaller than Fit sheet. A camera
+   * already below it (an old saved one) is not pulled in.
+   */
+  const floored = (zoom: number): number => {
+    const viewW = desk.clientWidth - deskInset.left - deskInset.right;
+    const viewH = desk.clientHeight - deskInset.bottom;
+    if (!(viewW > 0) || !(viewH > 0)) return zoom;
+    const fit = (w: number, h: number, by: number): number =>
+      fitZoom({ contentWidth: sheet.template.paper.widthIn * PX_PER_IN, contentHeight: sheet.template.paper.heightIn * PX_PER_IN, viewWidth: w, viewHeight: h, padding: by });
+    const sheetFit = Math.min(fit(viewW, Infinity, 48), fit(Infinity, viewH, Math.max(48, 2 * EDIT_BAR_PX)), fit(viewW, viewH, 24));
+    return Math.max(zoom, Math.min(camera.zoom, sheetFit));
   };
 
   const fitBox = (box: { x: number; y: number; w: number; h: number } | null, padding?: number, fitted = box === null): void => {
@@ -1254,7 +1275,7 @@ export function bindDesk(input: {
         zoomPlanAbout(stepZoom(vpCam.zoom, direction));
         return;
       }
-      zoomAbout(stepZoom(camera.zoom, direction));
+      zoomAbout(floored(stepZoom(camera.zoom, direction)));
     },
     apply(choice: ZoomChoice) {
       if (choice === "fit-sheet") {
@@ -1497,7 +1518,7 @@ export function bindDesk(input: {
         return;
       }
       event.preventDefault();
-      asGesture(() => zoomAbout(camera.zoom * intent.factor, event));
+      asGesture(() => zoomAbout(input.focus === "viewport" ? camera.zoom * intent.factor : floored(camera.zoom * intent.factor), event));
     },
     { passive: false },
   );
@@ -1528,7 +1549,7 @@ export function bindDesk(input: {
     event.preventDefault();
     const center = pinchCenter(pinch);
     const pinchZoom = (pinchGap(pinch) / pinchStart.gap) * pinchStart.zoom;
-    asGesture(() => zoomAbout(pinchZoom, { clientX: center.x, clientY: center.y }));
+    asGesture(() => zoomAbout(input.focus === "viewport" ? pinchZoom : floored(pinchZoom), { clientX: center.x, clientY: center.y }));
     // Two fingers that travel together pan with the zoom.
     const dx = center.x - pinchStart.center.x;
     const dy = center.y - pinchStart.center.y;
