@@ -39,7 +39,7 @@ Tests: `test/bughunt-20.test.ts`, "a colocation suite" (5).
 - Steps: Land all, then send ACP-1-02 to MDF B, then Land all again.
 - Got: Issue: "Wrong closet: ACP-1-02 belongs to MDF B, but its cable lands on SW-MDF A in MDF A." Land all changed nothing, and the warning gives no fix.
 - Now: an access panel sent to another closet takes its port with it, as other Devices have since bughunt 7: ACP-1-02 lands on SW-MDF B in the same step (or waits for Land all when that closet has no switch). Undo puts the old port back. Panels were left out because they had no network port before bughunt 18 (`land-all.ts rehomeLanded`).
-- Fixed in: 8828dd4.
+- Fixed in: 8828dd4 and 0285a60.
 
 ### 3. The blank-length warning blamed closet tags that were on the plan (Low)
 - Got: "B01 shows no home run and no tag for MDF A (110) or MDF B (150)" with both tags placed on B01. B01 has no floor plan, so no scale.
