@@ -87,7 +87,11 @@ function readPatching(pages) {
   for (const page of pages) {
     const heads = closetHeadings(page.lines);
     for (const row of readTable(page.lines, ["Tag", "Description", "Location", "Switch", "Switch port", "Patch-panel port", "VLAN", "IP", "Subnet mask", "Gateway", "MAC"], { key: TAG })) {
-      rows.push({ ...row, closet: headingAbove(heads, row._y)?.closet ?? null });
+      // A left-set Description sits nearer the centered Tag header than its own (UI audit 15 prints the Block's
+      // name in a blank one): the Tag is the first word, the rest is the Description.
+      const [tag, ...rest] = row.Tag.split(" ");
+      const description = [rest.join(" "), row.Description ?? ""].filter(Boolean).join(" ");
+      rows.push({ ...row, Tag: tag, ...(description ? { Description: description } : {}), closet: headingAbove(heads, row._y)?.closet ?? null });
     }
   }
   return rows;

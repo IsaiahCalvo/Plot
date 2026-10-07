@@ -31,6 +31,9 @@ describe("UI audit 15", { timeout: 60000 }, () => {
     expect(blank.description).toBe("");
     expect(patchingPrintCell(blank, "description")).toBe(blank.blockName);
     expect(blank.blockName).toMatch(/\w/);
+    // A Block named by a code prints the code's meaning, as the Legend does: "C" is "Camera".
+    const camera = rows.find((row) => row.tag === "C-1-17")!;
+    expect(patchingPrintCell(camera, "description")).toBe("Camera");
     const typed = { ...blank, description: "Gym camera" };
     expect(patchingPrintCell(typed, "description")).toBe("Gym camera");
   });

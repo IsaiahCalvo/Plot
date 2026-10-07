@@ -1,5 +1,6 @@
 import { drawingNumber, emptyTitleBlock, emptyViewport, sheetTemplateOf, titleSourceSheet, viewportBoxInches, withSetWideTitle, type Sheet, type TitleBlock } from "./sheet.ts";
 import { EDC_ARCH_D_TEMPLATE } from "./template.ts";
+import { blockPlainName } from "./block-words.ts";
 import { deviceField, emptyDevicePatch, findBlock, findCategory, isIpBlock, isIpDevice, withDeviceField, type Block, type Device, type DevicePatch, type Stencil } from "./device.ts";
 import { createUnplacedFromExcel } from "./schedule.ts";
 import { decideField, firstRowPerTag, matchTagCase, type BlockChoices, type ImportReport, type SkippedRow } from "./excel-import.ts";
@@ -216,7 +217,7 @@ export type PatchingRowView = {
   readonly unplaced: boolean;
   /** The closet heading this row sits under; absent when the job has one closet or none. */
   readonly closet?: string;
-  /** The Device's Block name ("Fixed Camera"): what paper prints when no Description is typed (UI audit 15). */
+  /** The Device's Block in words, as the Legend names it ("Camera"): what paper prints when no Description is typed (UI audit 15). */
   readonly blockName?: string;
 };
 
@@ -354,7 +355,9 @@ function patchingDeviceGroups(document: PatchingRowsHost): { heading: string; cl
 }
 
 function rowViewOf(device: Device, closet: string, stencil?: Stencil): PatchingRowView {
-  const blockName = stencil ? findBlock(stencil, device.blockId)?.name ?? "" : "";
+  const block = stencil ? findBlock(stencil, device.blockId) : undefined;
+  const series = block && stencil ? stencil.series.find((item) => item.id === block.seriesId)?.name ?? "" : "";
+  const blockName = block ? blockPlainName(block, series) : "";
   return {
     deviceId: device.id,
     tag: device.name,

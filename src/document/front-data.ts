@@ -1,5 +1,5 @@
 import { abbreviationMeaning, abbreviationsInSet } from "./abbreviations.ts";
-import { blockWord, titleWords } from "./block-words.ts";
+import { blockPlainName, isBlockCode } from "./block-words.ts";
 import type { CableType } from "./cable-types.ts";
 import { typicalSheetOf, typicalsInSet } from "./detail-sheets.ts";
 import type { Device, Series, Stencil } from "./device.ts";
@@ -112,7 +112,6 @@ export function placedCounts(host: FrontHost): Map<string, number> {
 }
 
 // "ST-I", "CW-2" and "CP-2" are codes too.
-const isCode = (name: string): boolean => /^[A-Z][A-Z0-9/-]{0,5}$/.test(name.trim());
 
 /**
  * Every Block of the Stencil as a Legend row, in Stencil order. `hidden` rows
@@ -125,9 +124,9 @@ export function legendRows(host: FrontHost): LegendSymbol[] {
   const rows = host.stencil.blocks.map((block): LegendSymbol => {
     const placed = counts.get(block.id) ?? 0;
     const shown = !(legendRowHidden(host, block.id) ?? placed === 0);
-    const code = isCode(block.name) ? block.name.trim() : "";
+    const code = isBlockCode(block.name) ? block.name.trim() : "";
     const series = host.stencil.series.find((item) => item.id === block.seriesId)?.name ?? "";
-    const name = (code && abbreviationMeaning(code)) || (code ? titleWords(blockWord(block, series)) : block.name);
+    const name = blockPlainName(block, series);
     const words = legendRowWords(host, block.id);
     const order = legendRowOrder(host, block.id);
     return { blockId: block.id, figure: block.figure, code, name: words ?? name, plotName: name, reworded: words !== undefined, ...(order !== undefined ? { order } : {}), hidden: !shown, placed };
