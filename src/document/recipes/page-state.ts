@@ -33,6 +33,9 @@ export function lockedPageIn(source: { readonly sections: readonly { readonly sh
   return null;
 }
 
+/** The job's optional data a page draws from: absent in an older copy means none then, not today's. */
+const LOCKED_DATA = ["overrides", "closets", "equipment", "cableRuns", "closetFloorRules", "riser", "mountingHeights", "tableViews", "cableRounding"] as const;
+
 /** The job copy a locked page draws from, or null (live, or the copy is missing). */
 export function lockedSourceOf(host: SourceHost, sheet: Sheet): PlotDocument | null {
   const lock = isLocked(sheet) ? sheet.generated!.lock! : null;
@@ -48,7 +51,10 @@ export function drawSource<H extends object>(host: H, sheet: Sheet): { host: H; 
   const source = lockedSourceOf(host as SourceHost, sheet);
   const page = source && sheet.generated ? lockedPageIn(source, sheet.generated) : null;
   if (!source || !page) return { host, sheet, locked: false };
-  return { host: { ...(host as object), ...source, lockedSources: undefined } as unknown as H, sheet: page, locked: true };
+  // The job's data the copy did not have yet stays out, so it never leaks in from today's job: a panel
+  // port he picked after the lock showed on the locked H02 at once, and it never read Out of date (bughunt 15).
+  const blank = Object.fromEntries(LOCKED_DATA.filter((key) => !(key in source)).map((key) => [key, undefined]));
+  return { host: { ...(host as object), ...blank, ...source, lockedSources: undefined } as unknown as H, sheet: page, locked: true };
 }
 
 /**

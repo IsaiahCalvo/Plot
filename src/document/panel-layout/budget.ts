@@ -102,8 +102,10 @@ function supplyRow(supply: PlacedSupply, build: PanelBuild): BudgetRow {
   if (supply.role === "lock") {
     loads = build.landings.filter((l) => l.lockOutput?.supply === supply).flatMap((l) => doorLoads(l).filter((load) => load.kind === "lock"));
   } else {
-    const boards = build.boards.map((b): Load => ({ door: "", what: `${b.product.model} board (Position ${b.position})`, mA: b.product.selfMa ?? 0, estimate: Boolean(b.product.check), kind: "board" }));
-    const field = build.landings.flatMap((l) => doorLoads(l).filter((load) => load.kind !== "lock"));
+    // A second board supply (DPS2) feeds only its own boards and their doors (build.ts splitBoardPower).
+    const mine = (position: string | undefined): boolean => !supply.feeds || (position !== undefined && supply.feeds.includes(position));
+    const boards = build.boards.filter((b) => mine(b.position)).map((b): Load => ({ door: "", what: `${b.product.model} board (Position ${b.position})`, mA: b.product.selfMa ?? 0, estimate: Boolean(b.product.check), kind: "board" }));
+    const field = build.landings.filter((l) => mine(l.board?.position)).flatMap((l) => doorLoads(l).filter((load) => load.kind !== "lock"));
     loads = [...boards.filter((b) => b.mA > 0), ...field];
   }
   return { supply: supply.tag, product: `${supply.product.maker} ${supply.product.model}`, loads, totalMa: sum(loads), capacityMa: supply.product.amps * 1000 };

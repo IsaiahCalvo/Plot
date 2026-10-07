@@ -1,5 +1,6 @@
 // Bughunt 15: a three-building campus and a clinic (docs/ui/build-v4/BUGHUNT-15.md).
-import { mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { fireWordsAgainst } from "../src/document/typical-gen/lock-fail.ts";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
@@ -106,5 +107,48 @@ describe("bughunt 15: campus", { timeout: 120000 }, () => {
     const error = await fails("device", "status", CAMPUS, "C-1-01", "relocate", "--to", "999,999");
     expect(error).toContain("new spot inside the Viewport");
     await ok("device", "status", CAMPUS, "C-1-01", "relocate", "--to", "18,9", "--dry-run");
+  });
+});
+
+describe("bughunt 15: clinic", { timeout: 180000 }, () => {
+  const CLINIC = "Clinic";
+  const doors = ["101", "102", "103", "104", "105", "106", "110", "111", "112", "113", "114", "120"];
+  beforeAll(async () => {
+    await ok("job", "new", CLINIC, "--name", CLINIC);
+    await ok("sheet", "plan", CLINIC, "B01", "--file", PLAN);
+    await ok("closet", "add", CLINIC, "--floor", "1", "--room", "120");
+    const rows = doors.map((door, i) => ({ block: "CR", sheet: "B01", at: `${11 + i},${i % 2 ? 9 : 14}`, door, typical: i % 3 === 0 ? "A5" : "A1" }));
+    const file = path.join(root, "doors.json");
+    writeFileSync(file, JSON.stringify(rows));
+    await ok("device", "add", CLINIC, "--from", file);
+    await ok("device", "add", CLINIC, "--block", "ACP", "--sheet", "B01", "--at", "17.4,6.8");
+  }, 180000);
+
+  it("hangs a second board supply when one cannot carry six boards and twelve readers", async () => {
+    const shown = await ok("panel", "show", CLINIC, "ACP-1-01");
+    const board = shown.supplies.filter((s: { role: string }) => s.role === "board").map((s: { tag: string }) => s.tag);
+    expect(board).toEqual(["DPS1-1-01", "DPS2-1-01"]);
+    for (const row of shown.budget) if (row.capacityMa) expect(row.totalMa).toBeLessThanOrEqual(row.capacityMa);
+    expect(shown.findings.join(" ")).not.toContain("Over budget");
+    const job = panelJob(docOf(CLINIC) as unknown as PanelHost);
+    const dps2 = job.builds[0]!.supplies.find((s) => s.tag === "DPS2-1-01")!;
+    expect(dps2.enclosureTag).toBe("DPS-1-01B");
+    expect(job.builds[0]!.landings.filter((l) => l.boardPower === "DPS2").length).toBeGreaterThan(0);
+  });
+
+  it("moves only the door whose port he takes, and a locked H02 keeps its drawing", async () => {
+    await ok("page", "lock", CLINIC, "H02");
+    const spots = () => panelJob(docOf(CLINIC) as unknown as PanelHost).builds[0]!.landings.map((l) => `${l.door.lead.name}:${l.board?.position}${l.port}`);
+    const before = spots();
+    const moved = await ok("panel", "port", CLINIC, "CR-1-01", "--board", "F", "--port", "Reader 1");
+    expect(moved.moved).toHaveLength(1);
+    expect(spots().filter((one) => !before.includes(one))).toHaveLength(2);
+    const compare = await ok("page", "compare", CLINIC, "H02");
+    expect(compare.outOfDate).toBe(true);
+  });
+
+  it("reads 'For a fail-safe lock, land ...' as a step, not as what A7's lock is", () => {
+    expect(fireWordsAgainst("For a fail-safe lock, land L4 Red on NC.", "Fail Secure")).toEqual([]);
+    expect(fireWordsAgainst("Fail-safe lock unlocks on a fire alarm.", "Fail Secure")).toHaveLength(1);
   });
 });

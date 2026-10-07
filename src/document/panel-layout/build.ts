@@ -11,6 +11,7 @@ import { AMAG_4DBC, AMAG_4DC, AMAG_8DBC, AMAG_8DC, AMAG_AC84, AMAG_CAB3A, AMAG_C
 import { boardByModel, supplyByModel, supplyStem, type PanelHand } from "./hand.ts";
 import { assignPorts, doorWords, type HandNote } from "./hand-build.ts";
 import { rexPowerOf, type RexPower } from "./rex-power.ts";
+import { doorLoads } from "./budget.ts";
 
 /**
  * What goes in one panel, from its doors: the boards (each at a lettered
@@ -39,6 +40,8 @@ export interface PlacedSupply {
   readonly enclosureTag?: string;
   /** Plot's own pick, when he picked another model by hand (slice 11). */
   readonly plot?: Supply;
+  /** A board supply that feeds only some boards (by Position), once one supply cannot carry them all (bughunt 15). */
+  readonly feeds?: readonly string[];
 }
 
 export interface Landing {
@@ -57,6 +60,8 @@ export interface Landing {
    * On an AC41 the bus is the AUX cassette's RS-485; a C2 door there still takes its door port.
    */
   readonly pimBus?: number;
+  /** The board supply this door's board runs on, when the panel has more than one: "DPS2" (bughunt 15). */
+  readonly boardPower?: string;
   /**
    * An M4 gateway on a Verkada AC41: its PIM400-485 lands on the AUX cassette's RS-485 and takes no
    * door port (Verkada: "For AC41 integrations, wire the PIM to the RS-485 inputs on the AUX cassette").
@@ -323,14 +328,61 @@ export function buildPanel(panel: JobPanel, given: readonly JobDoor[], wireless:
     const to = moved.get(l);
     return to ? { ...l, rexPower: to } : l;
   });
+  // One board supply that cannot carry every board and its readers gets a second beside it (bughunt 15).
+  const split = splitBoardPower(power, boards, landings, sfx);
+  const supplied = split.supplies;
+  if (split.byPosition.size > 0) {
+    for (let i = 0; i < landings.length; i += 1) {
+      const at = landings[i]!.board ? split.byPosition.get(landings[i]!.board!.position) : undefined;
+      if (at) landings[i] = { ...landings[i]!, boardPower: at };
+    }
+  }
   const pinSig = landings.filter((l) => l.pinned).map((l) => `${l.door.id}@${l.board?.position}${l.port}`).join(",");
   // With his picks, list the doors by board and port, so the Termination Schedule reads in port order.
   const rank = (l: Landing): number => (l.board ? boards.indexOf(l.board) * 100 + l.port : 1e6);
   if (pinSig) landings.sort((a, b) => rank(a) - rank(b));
   const hiddenBoards = all.filter((b) => hand?.hidden.has(b.position));
   return {
-    panel, family, enclosure, boards, supplies: power, batteries: batteries(family, boards, power),
+    panel, family, enclosure, boards, supplies: supplied, batteries: batteries(family, boards, supplied),
     others: family === "lens" ? LENS_PARTS : amag ? [amag.cabinet.transformer] : [], landings, ownController: intercoms, wireless, fixed: chosen.fixed,
     ...(hiddenBoards.length > 0 ? { hiddenBoards } : {}), ...(notes.length > 0 ? { handNotes: notes } : {}), ...(pinSig ? { pinSig } : {}),
   };
+}
+
+/**
+ * A Mercury panel's board supply carries the boards and every reader and REX on them. When one
+ * cannot (an AL400ULPD8 gives 4 A; a Trove of six boards and twelve readers draws about 5 A), Plot
+ * hangs a second of the same model beside it, DPS2, and splits the boards between them in order,
+ * each supply as full as it can be without going over (bughunt 15, made by Claude, Isaiah may
+ * overrule). A board too big for any one supply still gets its own, and the panel check says so.
+ */
+export function splitBoardPower(power: readonly PlacedSupply[], boards: readonly PlacedBoard[], landings: readonly Landing[], sfx: string): { supplies: PlacedSupply[]; byPosition: Map<string, string> } {
+  const at = power.findIndex((s) => s.role === "board");
+  const first = at >= 0 ? power[at]! : null;
+  const none = { supplies: [...power], byPosition: new Map<string, string>() };
+  if (!first || power.filter((s) => s.role === "board").length > 1) return none;
+  const cap = first.product.amps * 1000;
+  const positions = [...new Set(boards.map((b) => b.position))];
+  const loadAt = (position: string): number =>
+    boards.filter((b) => b.position === position).reduce((sum, b) => sum + (b.product.selfMa ?? 0), 0) +
+    landings.filter((l) => l.board?.position === position).flatMap((l) => doorLoads(l)).filter((load) => load.kind !== "lock").reduce((sum, load) => sum + load.mA, 0);
+  const total = positions.reduce((sum, p) => sum + loadAt(p), 0);
+  if (!(cap > 0) || total <= cap) return none;
+  const groups: string[][] = [[]];
+  let used = 0;
+  for (const position of positions) {
+    const load = loadAt(position);
+    if (used + load > cap && groups[groups.length - 1]!.length > 0) {
+      groups.push([]);
+      used = 0;
+    }
+    groups[groups.length - 1]!.push(position);
+    used += load;
+  }
+  const stem = (i: number): string => `DPS${i + 1}`;
+  const made = groups.map((feeds, i): PlacedSupply =>
+    i === 0 ? { ...first, feeds } : { ...first, tag: `${stem(i)}-${sfx}`, feeds, ...(first.outside ? { enclosureTag: `DPS-${sfx}${LETTERS[i]}` } : {}) },
+  );
+  const byPosition = new Map(groups.flatMap((feeds, i) => feeds.map((p) => [p, stem(i)] as const)));
+  return { supplies: [...power.slice(0, at), ...made, ...power.slice(at + 1)], byPosition };
 }
