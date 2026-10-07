@@ -36,7 +36,8 @@ export function rebuildSite({ plot, job, pages, facts, aerial, scratch }) {
   // His lines and words over the photo: Plot's own blue (16324f) strokes, read corner by corner.
   const pt = (p) => ({ xIn: p.x, yIn: p.y });
   const strokes = old.strokes.filter((s) => s.color === "16324f");
-  const texts = old.lines.filter((line) => line.at && line.size < 5 && !/^[A-Z]{1,4}-\d+-\d{2}$/.test(line.text) && !/^(A\d|N\d|[A-Z]\d)( |$)/.test(line.text));
+  // A note is set at its own Size since UI audit 21 (6.29 pt from the tools); the tags are kept out by their words.
+  const texts = old.lines.filter((line) => line.at && line.size < 7 && !/^[A-Z]{1,4}-\d+-\d{2}$/.test(line.text) && !/^(A\d|N\d|[A-Z]\d)( |$)/.test(line.text));
   const boxes = strokes.filter((s) => s.points.length >= 4 && !s.dash);
   for (const s of strokes.filter((x) => x.dash)) {
     const style = { weightIn: round(s.width * ptIn), dash: s.dash.map((d) => round(d * ptIn)), color: "#16324f" };
@@ -46,9 +47,12 @@ export function rebuildSite({ plot, job, pages, facts, aerial, scratch }) {
   for (const b of boxes) {
     const [x0, y0] = [Math.min(...b.at.map((p) => p.x)), Math.min(...b.at.map((p) => p.y))];
     const [x1, y1] = [Math.max(...b.at.map((p) => p.x)), Math.max(...b.at.map((p) => p.y))];
-    const words = texts.filter((t) => t.at.x > x0 && t.at.x < x1 && t.at.y > y0 && t.at.y < y1).sort((p, q) => p.y - q.y).map((t) => t.text).join("\n");
+    const inside = texts.filter((t) => t.at.x > x0 && t.at.x < x1 && t.at.y > y0 && t.at.y < y1).sort((p, q) => p.y - q.y);
+    const words = inside.map((t) => t.text).join("\n");
+    // The page's size back in the Sheet's own points (a page point is ptIn Sheet inches).
+    const sizePt = inside.length ? Math.round(inside[0].size * ptIn * 72 * 1000) / 1000 : undefined;
     const leader = leaders.find((l) => l.at.some((p) => Math.abs(p.x - x0) < 0.01 && Math.abs(p.y - y0) < 0.01));
-    const size = { origin: { xIn: x0, yIn: y0 }, widthIn: round(x1 - x0), heightIn: round(y1 - y0), text: words };
+    const size = { origin: { xIn: x0, yIn: y0 }, widthIn: round(x1 - x0), heightIn: round(y1 - y0), text: words, ...(sizePt && Math.abs(sizePt - 9.75) > 0.05 ? { sizePt } : {}) };
     actions.push(leader ? { type: "drawCallout", sheetId, tip: pt(leader.at.find((p) => Math.abs(p.x - x0) > 0.01 || Math.abs(p.y - y0) > 0.01)), ...size } : { type: "drawText", sheetId, ...size });
   }
   const file = path.join(scratch, "site.json");
