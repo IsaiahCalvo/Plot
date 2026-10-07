@@ -33,6 +33,7 @@
 ### Found and fixed
 
 - **Bug hunt 9's source check failed on the branch head**: bug hunt 15 changed the bar's "Sent ... to" words to name the building when two closets share a name (`closetLabelIn`), and the check still looked for the old call. Updated the check, not the words.
+- **A Schlage wireless lock on a PIM (C2) on a Verkada AC41 warned "Two systems: ACP-1-01 is a Verkada panel, and door ... uses a Mercury Typical"**, from bug hunt 15's new one-system check, and failed `test/verkada-ac41.test.ts`. A C2 door wires only its PIM, which lands on either kind of board, so the check now leaves PIM doors out. `panel-layout/index.ts` (`namesSystem`).
 
 ### Looked at and working
 
@@ -50,7 +51,7 @@
 ## Overlaps with the other helpers
 
 - **Control sweep 3** (finished): its three findings were handed to this round and are fixed above. No other shared code.
-- **Bug hunt 15** (campus and healthcare): both rounds changed `riser/riser-model.ts`'s building rule the same hour. Merged by hand: a pole or outdoor enclosure's cameras take the enclosure's building and floor; otherwise bug hunt 15's rule (a site plan that names no building hangs its Devices in their closet's building). Their `closetLabelIn` change broke bug hunt 9's source check; fixed here (above).
+- **Bug hunt 15** (campus and healthcare): both rounds changed `riser/riser-model.ts`'s building rule the same hour. Merged by hand: a pole or outdoor enclosure's cameras take the enclosure's building and floor; otherwise bug hunt 15's rule (a site plan that names no building hangs its Devices in their closet's building). Their `closetLabelIn` change broke bug hunt 9's source check, and their one-system panel check warned on C2 PIM doors; both fixed here (above).
 
 ## Left, ranked by how much they cost
 
