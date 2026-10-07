@@ -87,12 +87,12 @@ export function panelJob(host: PanelHost): PanelJob {
   // A Panel field that names no ACP lands the door nowhere: say so, never drop it quietly.
   const lost: PanelFinding[] = ported
     .filter((door) => door.panelText && !landed.has(door.id))
-    .map((door) => ({ panel: door.panelText, door: door.name, kind: "port", text: `No panel: ${door.name}'s Panel field says ${door.panelText}, and no ACP has that tag. Fix the tag, or clear the field to use the nearest ACP.` }));
+    .map((door) => ({ panel: door.panelText, door: door.name, kind: "port", text: `No panel: ${door.lead.name}'s Panel field says ${door.panelText}, and no ACP has that tag. Fix the tag, or clear the field to use the nearest ACP.` }));
   // Integration: the landed cable (model-linking) wins; a Panel field that disagrees with it is a finding.
   const torn: PanelFinding[] = doors.flatMap((door) => {
     const panel = landed.get(door.id);
     if (!door.panelText || !door.landedOnId || !panel || panel.device.id !== door.landedOnId || panel.tag.toLowerCase() === door.panelText.toLowerCase()) return [];
-    return [{ panel: panel.tag, door: door.name, kind: "landing", text: `Two panels: ${door.name}'s Panel field says ${door.panelText}, but its cable lands on ${panel.tag}. Plot uses ${panel.tag}. Fix the field or land the cable again.` }];
+    return [{ panel: panel.tag, door: door.name, kind: "landing", text: `Two panels: ${door.lead.name}'s Panel field says ${door.panelText}, but its cable lands on ${panel.tag}. Plot uses ${panel.tag}. Fix the field or land the cable again.` }];
   });
   // The circuit checks are the slow part, and only Issue and the right panel read them:
   // run them on first read, so a plain edit that only re-titles the H Sheets stays fast.

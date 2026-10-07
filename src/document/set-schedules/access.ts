@@ -1,4 +1,5 @@
 import { deviceField, type Device } from "../device.ts";
+import { doorPointName } from "../door-schedule.ts";
 import { emptyScheduleCopies, scheduleRowsOf } from "../schedule.ts";
 import type { CableSpec as WiringCable, PartKind, PartSpec } from "../typical-gen/types.ts";
 import { compareTypicals, type Typical } from "../typicals.ts";
@@ -61,17 +62,6 @@ export type AccessDoor = {
   readonly door: string;
 };
 
-/**
- * SE-011's point name: the door's own name when he gave it one (its Door
- * field, or a drawn door's number), else D-<floor>-<number> off the lead
- * Device, the same number its cable tags carry (CR-D-01-01 is D-1-01).
- */
-function pointName(members: readonly Device[], rowDoor: string, lead: Device): string {
-  if (members.some((device) => deviceField(device, "door").trim())) return rowDoor;
-  if (rowDoor && !/ door$/.test(rowDoor)) return rowDoor;
-  return `D-${lead.buildingFloor}-${String(lead.sequence).padStart(2, "0")}`;
-}
-
 /** The Door Schedule's doors: each lead Device with the hardware the plan gives it. */
 export function accessDoors(host: SetScheduleHost): AccessDoor[] {
   const sheets = host.sections.flatMap((section) => section.sheets);
@@ -83,7 +73,7 @@ export function accessDoors(host: SetScheduleHost): AccessDoor[] {
     if (!lead) return [];
     const tags = [row.reader, row.contact, row.rex].flatMap((cell) => cell.split(",").map((tag) => tag.trim()).filter(Boolean));
     const members = [lead, ...tags.map((tag) => byName.get(tag)).filter((device): device is Device => Boolean(device) && device!.id !== lead.id)];
-    return [{ lead, members, reader: row.reader, contact: row.contact, rex: row.rex, door: pointName(members, row.door, lead) }];
+    return [{ lead, members, reader: row.reader, contact: row.contact, rex: row.rex, door: doorPointName(members, row.door, lead) }];
   });
 }
 
@@ -148,7 +138,8 @@ function landedBoardText(landing: Landing): string {
     .filter((cable) => cable.home && !cable.plugTo && !cable.inBox && !isLockCable(spec, cable))
     .map((cable) => {
       const head = (cable.label ?? "").split("-")[0] || cable.code;
-      const terms = [...new Set(cable.conductors.map((k) => panelTerminal(spec, landing, cable, k)).filter((t): t is string => Boolean(t)))];
+      // A Mercury input's two screws (H02's "IN1 (1st)", "IN1 (2nd)") are one input here: "DC(L3)-Reader 1 IN1".
+      const terms = [...new Set(cable.conductors.map((k) => panelTerminal(spec, landing, cable, k)?.replace(/ \((1st|2nd)\)$/, "")).filter((t): t is string => Boolean(t)))];
       const own = terms.filter((t) => !RETURN.test(t)).map((t) => (port && t.startsWith(`${port} `) ? t.slice(port.length + 1) : t));
       const where = READER_CODES.test(cable.code) || own.length === 0 ? port : `${port} ${own.join("/")}`.trim();
       return where ? `${head}(${cable.code})-${where}` : `${head}(${cable.code})`;
@@ -215,6 +206,9 @@ function lockTypeText(parts: readonly PartSpec[]): string {
   const words = parts.map((part) => `${part.label} ${part.productId} ${part.keyText ?? ""}`).join(" ");
   if (/fail[- ]?secure|\bfse\b/i.test(words)) return "Fail Secure";
   if (/fail[- ]?safe|\bfsa?\b/i.test(words) || parts.some((part) => part.kind === "maglock")) return "Fail Safe";
+  // A lock, strike or exit device the Typical does not call fail safe lands fail secure: H02 wires it on
+  // the ACM8's NO and COM (panel-layout/terminals.ts), so I01 says the same (UI audit 11, Left 6).
+  if (parts.some((part) => part.kind === "lock" || part.kind === "strike" || part.kind === "exitDevice")) return "Fail Secure";
   return "";
 }
 

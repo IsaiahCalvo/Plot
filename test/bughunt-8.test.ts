@@ -128,6 +128,6 @@ describe("a pasted card reader", () => {
     const clip = clipOf({ shapes: [], devices: [reader], pathways: [] });
     now = applyAction({ document: now, action: { type: "editVerb", sheetId: "B1", edit: { verb: "paste", clip, dxIn: 6, dyIn: 0 } } });
     const doors = panelJob(now).doors.map((d) => [d.name, d.members.map((m) => m.name).join(",")]);
-    expect(doors).toEqual([["101", "CR-1-01"], ["CR-1-02", "CR-1-02"]]);
+    expect(doors).toEqual([["101", "CR-1-01"], ["D-1-02", "CR-1-02"]]);
   });
 });

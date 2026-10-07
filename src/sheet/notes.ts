@@ -17,6 +17,7 @@ import { PX_PER_IN } from "./camera.ts";
 import type { NoteRefHost } from "../document/note-refs.ts";
 import { notePrintsHtml, notesLibraryHtml } from "./notes-library-pane.ts";
 import { notesLiveHtml } from "./notes-live-pane.ts";
+import { noteFieldHtml } from "./note-chips.ts";
 
 function escapeAttr(value: string): string {
   return value.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll('"', "&quot;");
@@ -55,7 +56,7 @@ export function renderNotesListHtml(input: {
       return `
         <div class="nl-row ${picked ? "is-picked" : ""}" data-note-row="${escapeAttr(note.id)}">
           <span class="nl-num num">${note.number}</span>
-          <textarea class="nl-text" data-nl-text="${escapeAttr(note.id)}" rows="1" spellcheck="true" placeholder="Type note ${note.number}" aria-label="Note ${note.number}">${escapeAttr(note.text)}</textarea>
+          ${noteFieldHtml(input.refs, note.text, `<textarea class="nl-text" data-nl-text="${escapeAttr(note.id)}" rows="1" spellcheck="true" placeholder="Type note ${note.number}" aria-label="Note ${note.number}">${escapeAttr(note.text)}</textarea>`)}
           <span class="nl-count num" title="${markers} marker${markers === 1 ? "" : "s"} point here">${markers}</span>
         </div>${notePrintsHtml(input.refs, note.text)}`;
     })

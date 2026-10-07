@@ -86,7 +86,7 @@ export function startMovePlan(): void {
   active = { sheetId: d.sheet.id };
   document.body.classList.add("is-moving-plan");
   setDeskFocus.peek()?.("viewport");
-  editHost.peek()?.say("Drag the plan, or use the arrow keys. Done when it lines up.");
+  // The strip says how (UI audit 11, Left 4): a toast under it said the same thing twice.
 }
 
 /** Leave Move plan. The desk calls this when Viewport mode ends too. */
@@ -273,7 +273,7 @@ if (typeof window !== "undefined") {
  */
 export function movePlanBarHtml(): string {
   const locked = isPlanLocked();
-  const line = locked ? "Drag to move your work. The plan stays put." : "Drag to move the plan and your unlocked work.";
+  const line = locked ? "Drag or use the arrow keys to move your work. The plan stays put." : "Drag or use the arrow keys to move the plan and your unlocked work.";
   const lock = locked ? "Unlock plan" : "Lock plan";
   const tools = `<button type="button" class="mode-tool" data-plan-lock aria-pressed="${locked}" data-tip="${lock}">${icon(locked ? "lock" : "unlock", 14)}<span>${lock}</span></button>`;
   return modeStripHtml({ focus: "viewport", word: "Move plan", line, doneAttr: "data-move-plan-done", kind: "is-move-plan", tools });

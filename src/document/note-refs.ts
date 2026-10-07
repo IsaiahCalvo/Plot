@@ -52,7 +52,8 @@ const bySetOrder = (host: NoteRefHost, test: (sheet: Sheet) => boolean): Sheet |
 function sheetFor(host: NoteRefHost, what: string): Sheet | undefined {
   const key = what.trim();
   const lower = key.toLowerCase();
-  if (lower === "riser") return bySetOrder(host, (sheet) => sheet.kind === "riser" || sheet.generated?.recipe === "riser");
+  // A page he detached is still that page to whoever reads the note (control sweep 2): Plot's own page first, then the detached one.
+  if (lower === "riser") return bySetOrder(host, (sheet) => sheet.kind === "riser" || sheet.generated?.recipe === "riser") ?? bySetOrder(host, (sheet) => sheet.detachedFrom?.recipe === "riser");
   if (lower === "legend" || lower === "cover") return frontSheetOf(host.sections, lower);
   if (lower === "list" || lower === "drawing list") return frontSheetOf(host.sections, "drawingList") ?? frontSheetOf(host.sections, "legend");
   const typical = /^typical:(.+)$/i.exec(key);
@@ -67,9 +68,9 @@ function sheetFor(host: NoteRefHost, what: string): Sheet | undefined {
   if (wall) {
     const name = wall[1]!.trim().toLowerCase();
     const closet = host.closets?.find((item) => item.name.trim().toLowerCase() === name || item.id === wall[1]!.trim());
-    if (closet) return bySetOrder(host, (sheet) => sheet.generated?.key === `wall:${closet.id}`);
+    if (closet) return bySetOrder(host, (sheet) => sheet.generated?.key === `wall:${closet.id}`) ?? bySetOrder(host, (sheet) => sheet.detachedFrom?.key === `wall:${closet.id}`);
   }
-  return bySetOrder(host, (sheet) => sheet.generated?.key === key);
+  return bySetOrder(host, (sheet) => sheet.generated?.key === key) ?? bySetOrder(host, (sheet) => sheet.detachedFrom?.key === key);
 }
 
 /** The words a reference to nothing prints: "the riser", "the A1 detail". */
