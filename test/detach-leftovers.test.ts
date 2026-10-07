@@ -67,7 +67,7 @@ describe("the cover, Legend, Drawing List and Patching Schedule detach", () => {
     const tag = marks.find((mark) => mark.k === "text" && mark.text === "C-1-05")!;
     const row = marks.filter((mark) => mark.item === tag.item);
     expect(row.filter((mark) => mark.k === "rect").length).toBeGreaterThan(5);
-    expect(row.filter((mark) => mark.k === "text").map((mark) => (mark.k === "text" ? mark.text : ""))).toEqual(["C-1-05", "Corridor", "SW-1-01", "9"]);
+    expect(row.filter((mark) => mark.k === "text").map((mark) => (mark.k === "text" ? mark.text : ""))).toEqual(["C-1-05", "Verkada CD53", "Corridor", "SW-1-01", "9"]); // a blank Description prints the Block (UI audit 15)
   });
 
   it("groups the cover's logo as one item", () => {
