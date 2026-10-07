@@ -191,7 +191,8 @@ export function cameraSchedule(host: SetScheduleHost): SetTable {
         gear.installation,
         bubbleCableText(host, device),
         gear.maker || view.model.split(" ")[0] || "",
-        gear.part || view.model,
+        // The Model he typed on the camera wins over its Typical's part (control sweep 2: it printed nowhere).
+        deviceField(device, "model").trim() || gear.part || view.model,
         gear.part1,
         gear.part2,
         typicalDetailText(host, device),

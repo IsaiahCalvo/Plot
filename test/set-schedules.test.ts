@@ -42,6 +42,14 @@ describe("the set's schedules, read off the demo job", () => {
     expect(rows[0]).not.toContain("IP Address");
   });
 
+  it("prints the Model he typed as the camera's part number (control sweep 2)", () => {
+    let document = demo();
+    document = applyAction({ document, action: { type: "editScheduleField", deviceId: device(document, "C-1-01").id, field: "model", value: "M3215-LVE" } });
+    const rows = cells(document, "camera");
+    const row = rows.find((cells) => cells[0] === "C-1-01")!;
+    expect(row[rows[0]!.indexOf("Camera Part Number")]).toBe("M3215-LVE");
+  });
+
   it("follows the camera's view: a new heading and purpose show in its row", () => {
     let document = demo();
     document = applyAction({ document, action: { type: "setDeviceView", deviceId: device(document, "C-1-01").id, view: { headingDeg: 135, purpose: "identify" } } });
