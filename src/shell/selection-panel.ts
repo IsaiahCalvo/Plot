@@ -34,6 +34,7 @@ import { lineUpRowHtml } from "./trace-panel.ts";
 import { styleRowsHtml } from "./fill-style-panel.ts";
 
 import { panelSection } from "../sheet/panel-fields.ts";
+import { isPanelDevice } from "../document/panel-layout/doors.ts";
 import { hasLatchRetraction } from "../document/panel-layout/budget.ts";
 import { deviceLinksSection, linkResetAction, linkSelectAction } from "../sheet/typical-fields.ts";
 import { viewConeClickAction, viewConeFieldAction, viewConeSection, viewConeSelectAction } from "../sheet/view-cone-panel.ts";
@@ -309,20 +310,24 @@ function deviceBody(document: PlotDocument, deviceId: string, sheet: Sheet): str
     : "";
   const kindRows = `${row("Category", stat(category?.name ?? "None"))}${row("Series", stat(series?.name ?? "None"))}`;
   const kindWord = category?.name ? esc(category.name.replace(/s$/, "")) : "Device";
+  // An access panel's build comes from its boards, so its Typical and cable wait behind More.
+  const panel = isPanelDevice(document.stencil, device);
+  const links = deviceLinksSection(document, device);
   const more = [
+    panel ? links : "",
     modifyRows ? section("modify", "Position on the plan", modifyRows) : "",
     showOnSectionHtml(document, [device.id]),
     section("kind", "Kind and Layer", kindRows + row("Layer", layerValue(document, device.layerId, [{ kind: "device", id: device.id }]))),
     deviceCableSection(document, device),
     networkSection(document, device),
   ].join("");
-  const names = [modifyRows ? "Position" : "", "Shows on", "Layer", deviceCableSection(document, device) ? "Cable run" : "", networkSection(document, device) ? "Network" : ""].filter(Boolean);
+  const names = [panel ? "Typical and cable" : "", modifyRows ? "Position" : "", "Shows on", "Layer", deviceCableSection(document, device) ? "Cable run" : "", networkSection(document, device) ? "Network" : ""].filter(Boolean);
   return `
     ${section("selection", "Device", deviceRows, `<span class="pp-kind">${kindWord}</span>`)}
     ${spill(viewConeSection(document, device), 1)}
     ${spill(panelSection(document, device), 1)}
     ${spill(rangeSection(document, device), 1)}
-    ${spill(deviceLinksSection(document, device), 2)}
+    ${panel ? "" : spill(links, 2)}
     ${moreHtml("device", `More about ${device.name}`, names, more)}`;
 }
 
