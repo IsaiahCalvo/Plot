@@ -5,7 +5,7 @@ import { switchPortText } from "./camera.ts";
 import { bubbleCableText, byFloorThenTag, categoryIdOf, locationOf, typicalOf, typicalText, type SetColumn, type SetScheduleHost, type SetTable } from "./table.ts";
 import { closetText, homeClosetOf } from "./where.ts";
 import { runsOfDevice as linkRunsOf } from "../links/resolve.ts";
-import { equipmentOf } from "../links/types.ts";
+import { closetsOf, equipmentOf } from "../links/types.ts";
 import type { CableRun as CableRunRow } from "./cable.ts";
 
 /**
@@ -83,7 +83,7 @@ export function avSchedule(host: SetScheduleHost): SetTable {
     const home = [...new Set(own.map((run) => run.to).filter(Boolean))].join(", ");
     // The closet, as SE-011's intercom schedule prints it ("IT/FA 15-11"); else the switch, else the home.
     const landing = boardPortOf(host, device, own);
-    const closet = own.map((run) => run.closet).find(Boolean) || (homeClosetOf(host, device) ? closetText(homeClosetOf(host, device)!) : "");
+    const closet = own.map((run) => run.closet).find(Boolean) || (homeClosetOf(host, device) ? closetText(homeClosetOf(host, device)!, closetsOf(host)) : "");
     return {
       deviceIds: [device.id],
       cells: [

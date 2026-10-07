@@ -28,7 +28,10 @@ export function supplyBox(ink: Ink, key: Key, build: PanelBuild, supply: PanelBu
   const sp = supply.product;
   ink.rect(x, y, w, h, W.frame);
   ink.text(x + 0.08, y - 0.06, supply.enclosureTag ?? supply.tag, PT.part, { bold: true });
-  const words = [supply.tag, sp.board ?? sp.model, ...(sp.distribution ? [`${distributionName(supply.tag)}: ${sp.distribution.model}`] : [])];
+  // The supply's tag heads the box, so its distribution board reads "PDB1: ACM8" under it: the whole
+  // "LPS1-1-01-PDB1:" ran past both sides of the box, and balloon 8 sat on "PD8UL" (bughunt 15).
+  const pdb = sp.distribution ? distributionName(supply.tag).slice(supply.tag.length + 1) : "";
+  const words = [supply.tag, sp.board ?? sp.model, ...(sp.distribution ? [`${pdb}: ${sp.distribution.model}`] : [])];
   // Four lines on a short supply ran up over the board's top edge: they start inside it then.
   const lines = words.flatMap((s) => wrap(s, PT.part, Math.max(0.3, w * 0.7 - 0.1), { font: FACE })).length;
   const fits = (PT.part / 72) * 1.2 * lines + 0.08 <= h * 0.3;

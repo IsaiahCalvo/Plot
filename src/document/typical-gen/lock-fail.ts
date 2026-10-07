@@ -77,5 +77,8 @@ export function doorLockFail(parts: readonly PartSpec[], cables: readonly CableS
 export function fireWordsAgainst(words: string, fail: LockFail): string[] {
   if (!fail) return [];
   const other = fail === "Fail Safe" ? /fail[- ]?secure/i : /fail[- ]?safe/i;
-  return words.split(/(?<=\.)\s+/).filter((sentence) => other.test(sentence));
+  // "For a fail-safe lock, land L4 Red on NC" tells the installer what to do with the other kind of lock;
+  // it does not say this one is that kind (bughunt 15: A7 warned on every job).
+  const ifOther = /^(for an?|if|when|with an?|where)\b[^.]*fail[- ]?(safe|secure)\b[^.,]*,/i;
+  return words.split(/(?<=\.)\s+/).filter((sentence) => other.test(sentence) && !ifOther.test(sentence.trim()));
 }

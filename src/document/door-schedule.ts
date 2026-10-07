@@ -1,5 +1,5 @@
 import { deviceField, findBlock, type Device, type Stencil } from "./device.ts";
-import { doorGroups, type DoorGroup } from "./door-groups.ts";
+import { doorGroups, doorScope, type DoorGroup } from "./door-groups.ts";
 import type { Sheet } from "./sheet.ts";
 
 /**
@@ -45,7 +45,7 @@ function near(a: Device, b: Device): number {
 
 /** The door each piece of hardware belongs to, by Device id. Hardware with no door is left out. */
 export function doorOfHardware(stencil: Stencil, devices: readonly Device[], sheets: readonly Sheet[] = []): Map<string, Device> {
-  const out = claimedByDoors(stencil, devices);
+  const out = claimedByDoors(stencil, devices, sheets);
   // Hardware no Door Block claims still makes a door (door-groups.ts): its
   // first Device leads the row and the rest belong to it.
   for (const group of impliedGroups(stencil, devices, out, sheets)) {
@@ -64,14 +64,16 @@ function impliedGroups(stencil: Stencil, devices: readonly Device[], claimed: Re
   return loose.length > 0 ? doorGroups(loose, sheets, (device) => doorRoleOf(stencil, device)) : [];
 }
 
-function claimedByDoors(stencil: Stencil, devices: readonly Device[]): Map<string, Device> {
+function claimedByDoors(stencil: Stencil, devices: readonly Device[], sheets: readonly Sheet[]): Map<string, Device> {
+  const sheetById = new Map(sheets.map((sheet) => [sheet.id, sheet]));
   const doors = devices.filter((device) => doorRoleOf(stencil, device) === "door");
   const out = new Map<string, Device>();
   for (const device of devices) {
     const role = doorRoleOf(stencil, device);
     if (!role || role === "door") continue;
     const named = deviceField(device, "door").trim().toLowerCase();
-    let door = named ? doors.find((item) => names(item).includes(named)) : undefined;
+    // A door's name holds in its own building and floor (bughunt 15).
+    let door = named ? doors.find((item) => names(item).includes(named) && doorScope(item, sheetById) === doorScope(device, sheetById)) : undefined;
     if (!door && !named) {
       let best = DOOR_REACH_IN;
       for (const item of doors) {
@@ -91,7 +93,7 @@ function claimedByDoors(stencil: Stencil, devices: readonly Device[]): Map<strin
 export function doorHardware(stencil: Stencil, devices: readonly Device[], sheets: readonly Sheet[] = []): Map<string, DoorHardware> {
   const out = new Map<string, DoorHardware>();
   const byId = new Map(devices.map((device) => [device.id, device]));
-  const claimed = claimedByDoors(stencil, devices);
+  const claimed = claimedByDoors(stencil, devices, sheets);
   for (const group of impliedGroups(stencil, devices, claimed, sheets)) {
     const role = doorRoleOf(stencil, group.lead);
     const entry: DoorHardware = { reader: [], contact: [], rex: [], name: group.name };

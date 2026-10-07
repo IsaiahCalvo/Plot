@@ -99,7 +99,8 @@ describe("a door's board and port", { timeout: 60000 }, () => {
   it("keeps his pick through a save, and when Plot moves the door's neighbours", () => {
     const doc = move(sample(), "CR-1-02", "C", 2);
     const reopened = parsePlot(serializePlot(doc));
-    expect(ports(reopened)).toBe("CR-1-06:A1 CR-1-03:A2 CR-1-04:B1 CR-1-05:B2 CR-1-01:C1 CR-1-02:C2");
+    // Only the door he took the port from moves, into the port he freed (bughunt 15: the rest stay put).
+    expect(ports(reopened)).toBe("CR-1-06:A1 CR-1-01:A2 CR-1-03:B1 CR-1-04:B2 CR-1-05:C1 CR-1-02:C2");
     // Hiding board A leaves four ports for six doors: his pick stays, the check names the two left out.
     const hidden = act(reopened, { type: "setPanelBoard", panelId: "ACP-1-01", position: "A", hidden: true });
     expect(ports(hidden)).toContain("CR-1-02:C2");

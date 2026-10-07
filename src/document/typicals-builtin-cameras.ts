@@ -36,7 +36,7 @@ const SEC_N = "Reference to SEC-N series drawings for mounting type.";
 export const PLAIN_SEC_N = "The N details show each way to mount the camera.";
 
 function cameraTypical(spec: TypicalSpec): Typical {
-  const base = systemTypical(spec, "camera", spec.title.replace(/^Camera Type \w+:\s*/, ""), ["Verkada", "Ditek"]);
+  const base = systemTypical(spec, "camera", spec.title.replace(/^Camera Type \w+:\s*/, ""), ["Verkada", "Ditek", "Altronix"]);
   const id = verkadaCameraLibraryId(spec);
   // Plot's own words, not a Schneider copy: plain English, and EDC's camera label.
   const notes = base.notes.map((note) => (note === SEC_N ? PLAIN_SEC_N : note));

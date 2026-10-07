@@ -32,14 +32,17 @@ export const BOARD_HEAD = ["Location", "Enclosure Name", "Access Control Board N
 
 export function boardRows(builds: readonly PanelBuild[], detail: DetailOf): string[][] {
   return builds.flatMap((b) => {
-    const boardPower = b.supplies.find((s) => s.role === "board");
     let address = 0;
-    let output = 0;
+    const outputs = new Map<string, number>();
     return b.boards.map((x) => {
       const p = x.product;
+      // With two board supplies, each board names the one that feeds it, and counts its own outputs (bughunt 15).
+      const boardPower = b.supplies.find((s) => s.role === "board" && (!s.feeds || s.feeds.includes(x.position))) ?? b.supplies.find((s) => s.role === "board");
+      const key = boardPower?.tag ?? "";
+      if (!(b.family === "verkada") && !p.module) outputs.set(key, (outputs.get(key) ?? 0) + 1);
+      const output = outputs.get(key) ?? 0;
       const builtIn = b.family === "verkada";
       const powered = builtIn ? "Built-in supply, 120 VAC" : x.product.module ? boardName(b, b.boards.find((o) => o.position === x.position && !o.product.module)!) : boardPower ? (boardPower.product.distribution ? distributionName(boardPower.tag) : boardPower.tag) : "";
-      if (!builtIn && !p.module) output += 1;
       const addr = p.addressSwitches ? addressText(++address, p.addressSwitches) : /M2150-\dDC$/.test(p.model) ? "5 (link center and right pins)" : "N/A";
       const ports = b.landings.filter((l) => l.board === x).length;
       const jumpers = p.model.endsWith("LP1502") ? "J7 PASS (12 VDC in); J5 EOL on (bus end)" : p.model.endsWith("MR52") ? "J1 PT (12 VDC in); J4 EOL on only at the bus's last unit" : "";

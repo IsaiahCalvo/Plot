@@ -183,7 +183,10 @@ export function buildRiserModel(host: RiserHost): RiserModel {
     // a pole in the lot is its own riser page, not the main building's (UI audit 17).
     const kind = closetsOf(host as never).find((closet) => closet.id === home.closet.id)?.kind;
     const enclosure = kind === "pole" || kind === "outdoor";
-    const building = enclosure ? home.closet.building : deviceBuilding(host, device);
+    // A site plan that names no building, on a job whose closets all sit in named buildings, makes no
+    // "Main Building" of its own: its Devices hang in their closet's building (bughunt 15).
+    const sheetBuilding = deviceBuilding(host, device);
+    const building = enclosure || !plan.closets.some((closet) => sameBuilding(closet.building, sheetBuilding)) ? home.closet.building : sheetBuilding;
     const floor = enclosure ? home.closet.buildingFloor : device.buildingFloor;
     addFloor(building, floor);
     // A wireless Device (a wireless clock, a radio lock) runs no cable to the closet: the riser leaves it off, as Schneider's does.

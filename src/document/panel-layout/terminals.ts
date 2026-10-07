@@ -128,7 +128,7 @@ export function panelTerminal(spec: TypicalSpec, landing: Landing, cable: CableS
   const mapped = board.product.maker === "AMAG" ? amag(cable.code, k.color) : mercury(cable.code, k.color, landing.port);
   if (mapped) return `${port} ${mapped}`;
   // REX power on a Mercury panel comes from the board supply.
-  if (cable.code === "L2" && /red|black/i.test(k.color)) return `DPS1 ${/red/i.test(k.color) ? "+" : "−"} 12 VDC`;
+  if (cable.code === "L2" && /red|black/i.test(k.color)) return `${landing.boardPower ?? "DPS1"} ${/red/i.test(k.color) ? "+" : "−"} 12 VDC`;
   return null;
 }
 

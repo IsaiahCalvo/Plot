@@ -68,9 +68,20 @@ export function assignPorts<B extends BoardLike>(
     else if (pin.port === 1 && reservedOn.has(board)) lost.push({ door, why: (where) => `PIM chain: ${board.product.portWord} 1 on board ${board.position} carries the PIM400-485 chain, so ${who} goes to ${where}.` });
     else lost.push({ door, why: (where) => `No such port: board ${board.position} is ${/^[AEFHILMNORSX]/.test(board.product.model) ? "an" : "a"} ${board.product.model} with ${portsOf(board, reservedOn.has(board))}, so ${who} goes to ${where}.` });
   }
+  // Every other door keeps the port it has with no picks at all, when that port is still free. Only a
+  // door whose port he gave away moves, into the first free port: moving door 101 to board F moved
+  // the ten doors after it one port each (bughunt 15).
+  const queue: JobDoor[] = [];
+  doors.forEach((door, i) => {
+    if (at.has(door)) return;
+    const own = slots[i];
+    if (own && !taken.has(slotKey(own.board, own.port))) {
+      taken.set(slotKey(own.board, own.port), door);
+      at.set(door, { board: own.board, port: own.port, pinned: false });
+    } else queue.push(door);
+  });
   const free = slots.filter((slot) => !taken.has(slotKey(slot.board, slot.port)));
-  for (const door of doors) {
-    if (at.has(door)) continue;
+  for (const door of queue) {
     const slot = free.shift();
     if (slot) at.set(door, { board: slot.board, port: slot.port, pinned: false });
   }
