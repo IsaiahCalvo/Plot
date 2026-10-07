@@ -22,8 +22,11 @@ async function ok(...argv: string[]): Promise<any> {
   return reply.result;
 }
 const docOf = (job: string): PlotDocument => parsePlot(readFileSync(path.join(root, job, `${job}.plt`), "utf8"));
-const cells = async (job: string, table: string) =>
-  ((await ok("schedule", "show", job, table)) as { groups: { rows: { cells: Record<string, string> }[] }[] }).groups.flatMap((g) => g.rows.map((r) => r.cells));
+type Rows = { rows: { cells: Record<string, string> }[] };
+const cells = async (job: string, table: string) => {
+  const shown = (await ok("schedule", "show", job, table)) as Rows & { groups?: Rows[] };
+  return (shown.groups ?? [shown]).flatMap((g) => g.rows.map((r) => r.cells));
+};
 
 beforeAll(async () => {
   root = mkdtempSync(path.join(tmpdir(), "plot-bh14-"));
@@ -81,5 +84,21 @@ describe("bughunt 14", { timeout: 120000 }, () => {
     for (const row of runs) expect(row.To).not.toMatch(/SW-MDF/);
     await ok("undo", RENO);
     expect((await cells(RENO, "cable")).filter((row) => /SW-MDF port/.test(row.To ?? "")).length).toBe(2);
+  });
+
+  it("leaves an existing panel marked by others out of what EDC buys", async () => {
+    const board = async () => (await cells(RENO, "bom")).find((row) => row.Item === "Board")!.Description;
+    expect(await board()).not.toMatch(/by others/);
+    await ok("gear", "set", RENO, "MDF", "ACP-1-01", "--by", "others");
+    expect(await board()).toMatch(/\(by others\)$/);
+    expect((await cells(RENO, "enclosure"))[0]!.Notes).toMatch(/By others/);
+  });
+
+  it("names two buildings' MDF switches apart, and lists closet names with commas clearly", async () => {
+    await ok("closet", "edit", LOT, "ENC-1, Parking Lot", "--name", "MDF");
+    const to = (await cells(LOT, "cable")).map((row) => row.To);
+    expect(to.some((one) => /^SW-MDF Parking Lot port \d$/.test(one ?? ""))).toBe(true);
+    const reply = await runCommand(root, ["closet", "edit", LOT, "Nope", "--room", "1"]);
+    expect(reply.ok ? "" : reply.error).toContain("This job has: MDF; MDF, Parking Lot.");
   });
 });

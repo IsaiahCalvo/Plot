@@ -8,6 +8,8 @@ import type { Product } from "../panel-layout/catalog.ts";
 import { closetsOf, equipmentOf } from "../links/types.ts";
 import { homeClosetOf, type HomeClosetDoc } from "../links/closets.ts";
 import { closetSwitchByOthers, type NetworkHost } from "../closet-network.ts";
+import { wallFieldPlan } from "../wall-fields/columns.ts";
+import type { WallFieldHost } from "../wall-fields/closets.ts";
 import { blockOf, categoryNameOf, typicalOf, type SetGroup, type SetRow, type SetScheduleHost, type SetTable } from "./table.ts";
 
 /**
@@ -171,21 +173,24 @@ function runsText(entry: { runs: number; feet: number; measured: number }): stri
 function headEndGroup(host: SetScheduleHost): SetGroup {
   const items = new Map<string, { item: string; description: string; maker: string; part: string; qty: number; where: Set<string>; ids: Set<string> }>();
   const add = (item: string, product: Pick<Product, "maker" | "model" | "description">, where: string, deviceId?: string): void => {
-    const key = `${product.maker}\u0000${product.model || product.description}`.toLowerCase();
+    const key = `${product.maker}\u0000${product.model || product.description}\u0000${/by others/i.test(product.description)}`.toLowerCase();
     const entry = items.get(key) ?? { item, description: product.description, maker: product.maker, part: product.model, qty: 0, where: new Set<string>(), ids: new Set<string>() };
     entry.qty += 1;
     entry.where.add(where);
     if (deviceId) entry.ids.add(deviceId);
     items.set(key, entry);
   };
+  // A panel he marked by others on its wall layout (an existing panel on a renovation) is not EDC's to buy (bughunt 14).
+  const othersPanels = new Set(wallFieldPlan(host as unknown as WallFieldHost).gear.flatMap((g) => g.wall.filter((item) => item.panelTag && item.byOthers).map((item) => item.panelTag!)));
   for (const build of panelJob(host as unknown as PanelHost).builds) {
     const tag = build.panel.tag;
     const id = build.panel.device.id;
-    if (build.enclosure) add("Enclosure", build.enclosure, tag, id);
-    for (const board of build.boards) add("Board", board.product, tag, id);
-    for (const supply of build.supplies) add("Supply", supply.product, tag, id);
-    for (const battery of build.batteries) add("Battery", battery, tag, id);
-    for (const other of build.others) add("Part", other, tag, id);
+    const mark = <P extends Pick<Product, "maker" | "model" | "description">>(product: P): P => (othersPanels.has(tag) ? { ...product, description: `${product.description} (by others)` } : product);
+    if (build.enclosure) add("Enclosure", mark(build.enclosure), tag, id);
+    for (const board of build.boards) add("Board", mark(board.product), tag, id);
+    for (const supply of build.supplies) add("Supply", mark(supply.product), tag, id);
+    for (const battery of build.batteries) add("Battery", mark(battery), tag, id);
+    for (const other of build.others) add("Part", mark(other), tag, id);
   }
   const words: Record<string, string> = { switch: "Network Switch", patchPanel: "Patch Panel", power: "Power Supply", amplifier: "Amplifier", other: "Equipment" };
   // A closet's switch follows the closet's one "by others" setting (closet-network.ts), as G02 and the riser do.
