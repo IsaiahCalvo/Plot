@@ -187,6 +187,8 @@ function headEndGroup(host: SetScheduleHost): SetGroup {
     const key = `${product.maker}\u0000${product.model || product.description}\u0000${product.description.match(NOT_OURS)?.[0] ?? ""}`.toLowerCase();
     const entry = items.get(key) ?? { item, description: product.description, maker: product.maker, part: product.model, qty: 0, where: new Set<string>(), ids: new Set<string>() };
     entry.qty += 1;
+    // Two boxes of one model under two tags (SW-MDF and SW-IDF 1) read by what they are, not by the first tag (bughunt 16).
+    if (entry.item !== item) entry.item = product.description.replace(/\s*\([^)]*\)\s*$/, "").replace(/,.*$/, "");
     entry.where.add(where);
     if (deviceId) entry.ids.add(deviceId);
     items.set(key, entry);

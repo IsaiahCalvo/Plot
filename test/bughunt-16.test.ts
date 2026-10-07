@@ -14,6 +14,7 @@ import { refChoices } from "../src/document/note-ref-choices.ts";
 import { setWarnings, setWarningText } from "../src/document/issue-checks.ts";
 import { buildRiserModel, type RiserHost } from "../src/document/riser/riser-model.ts";
 import { onwardText } from "../src/document/riser/riser-draw-backbones.ts";
+import { missingPlotWords } from "../src/document/boot-plot.ts";
 
 let root = "";
 const PLAN = path.resolve("scripts/demo/demo-floor-plan.pdf");
@@ -204,6 +205,15 @@ describe("bughunt 16: a retail store and its warehouse", { timeout: 180000 }, ()
     expect(Object.values(contact)).toContain("10 ft");
     const warned = setWarnings(docOf(JOB) as never).map((w) => setWarningText(w)).join("\n");
     expect(warned).not.toMatch(/DC-D-01-04/);
+  });
+
+  it("names two closets' switches by what they are on the Bill of Materials, and says when a linked PLT is gone", async () => {
+    const head = (await groupsOf(JOB, "bom")).find((g) => g.heading === "Head End")!.rows.map((r) => r.cells);
+    const switches = head.find((row) => /SW-MDF/.test(row.Where ?? ""))!;
+    expect(switches.Item).toBe("Network Switch");
+    expect(switches.Qty).toBe("2");
+    expect(missingPlotWords("Retail/Old Name.plt", ["Retail/Retail.plt"])).toBe("Old Name.plt is not in the jobs folder any more. It may have been renamed or moved. Pick it from the list.");
+    expect(missingPlotWords("Retail/Retail.plt", ["Retail/Retail.plt"])).toBe("");
   });
 
   it("sends only the intercom door's lock cables on over the backbone, not its network cable", () => {

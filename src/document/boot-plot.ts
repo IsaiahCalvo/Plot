@@ -18,6 +18,12 @@ function findPlot(plots: readonly string[], wanted: string | null | undefined): 
   return plots.find((plot) => normalizePlotPath(plot) === key) ?? null;
 }
 
+/** Words for a `?plot=` link whose PLT is gone (renamed or moved), or "" when it is there (bughunt 16). */
+export function missingPlotWords(requested: string | null, plots: readonly string[]): string {
+  if (!requested || findPlot(plots, requested)) return "";
+  return `${normalizePlotPath(requested).split("/").pop()} is not in the jobs folder any more. It may have been renamed or moved. Pick it from the list.`;
+}
+
 /**
  * Which .plt to open on boot. A `?plot=` link wins, then the last file in this
  * tab, then the sample drawing while developing.

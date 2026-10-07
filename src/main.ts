@@ -105,7 +105,7 @@ import { installSplitView, routeDevicePick, syncSplitView } from "./shell/split-
 import { installWholeSet, syncWholeSet } from "./shell/whole-set.ts";
 import { allSheets, drawingNumber, findSheet, TITLE_BLOCK_TEXT_FIELDS, viewportBoxInches, type TitleBlockTextField } from "./document/sheet.ts";
 import { validateJobFolderName, validatePlotName } from "./document/names.ts";
-import { plotPathForBoot, sessionPathOk } from "./document/boot-plot.ts";
+import { missingPlotWords, plotPathForBoot, sessionPathOk } from "./document/boot-plot.ts";
 import { cameraFor, bindDesk, layerZoomFor, repaintShapeLayers, stashUnderlayGraphic, switchDeskMode, updateDeskLive } from "./sheet/desk.ts";
 import { isPlainMode, setDockMode, skeletonInMode } from "./shell/mode-paint.ts";
 import { bindDeskScope } from "./shell/bind-scope.ts";
@@ -5359,10 +5359,14 @@ async function bootSteps(): Promise<void> {
       savedPath: saved.openPath,
       plots: state.plots.map((plot) => plot.path),
     });
+    // A link to a PLT that was renamed or moved says so, not just lands on the list (bughunt 16).
+    const goneWords = missingPlotWords(requested, state.plots.map((plot) => plot.path));
     if (target) {
       await openExisting(target);
+      if (goneWords) setStatus(goneWords, "error");
       return;
     }
+    if (goneWords) setStatus(goneWords, "error");
   } catch (error) {
     setStatus(error instanceof Error ? error.message : "Plot can't reach its local server", "error");
   }
