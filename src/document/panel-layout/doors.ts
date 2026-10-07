@@ -5,7 +5,7 @@ import { doorHardware, doorNameBook, doorOfHardware, doorPointName, doorRoleOf, 
 import type { Sheet } from "../sheet.ts";
 import type { TypicalSpec } from "../typical-gen/types.ts";
 import { findTypical, type Typical } from "../typicals.ts";
-import type { PanelFamily } from "./catalog.ts";
+import { VERKADA_AC12, VERKADA_AC41, VERKADA_AC42, VERKADA_AC43, VERKADA_AC62, type PanelFamily } from "./catalog.ts";
 import { zoneRoomsOf } from "../auto-location.ts";
 import { endEquipmentId, equipmentOf, runsOf, type LinkLists } from "../links/types.ts";
 import type { OverrideHost } from "../overrides.ts";
@@ -169,10 +169,27 @@ function nearestFloorPanel(access: readonly JobPanel[], floor: number): JobPanel
   return [...access].sort((a, b) => cost(a) - cost(b))[0];
 }
 
-/** The panel each door lands on, by door id. LENS panels take no doors unless named. */
+/** A sealed Verkada controller holds a fixed number of doors; a panel of boards grows a board at a time. */
+const SEALED = new Map([VERKADA_AC12, VERKADA_AC41, VERKADA_AC42, VERKADA_AC43, VERKADA_AC62].map((board) => [board.model, board.doors]));
+const roomFor = (panel: JobPanel): number => SEALED.get(panel.model.trim().toUpperCase()) ?? Number.POSITIVE_INFINITY;
+
+/**
+ * The panel each door lands on, by door id. LENS panels take no doors unless named.
+ * A door Plot places itself goes to the nearest panel that still has a free port, so a full AC42 hands
+ * the next door to the AC42 beside it instead of leaving it on "No free port" (bughunt 19).
+ */
 export function assignDoors(doors: readonly JobDoor[], panels: readonly JobPanel[], buildingOf: (device: Device) => string = () => ""): Map<string, JobPanel> {
   const out = new Map<string, JobPanel>();
   const access = panels.filter((panel) => panel.family !== "lens");
+  const used = new Map<JobPanel, number>();
+  const take = (panel: JobPanel) => used.set(panel, (used.get(panel) ?? 0) + 1);
+  const free = (panel: JobPanel) => (used.get(panel) ?? 0) < roomFor(panel);
+  // Doors he landed or named take their ports first.
+  for (const door of doors) {
+    const named = door.panelText.toLowerCase();
+    const fixed = door.landedOnId ? panels.find((item) => item.device.id === door.landedOnId) : named ? panels.find((item) => item.tag.toLowerCase() === named) : undefined;
+    if (fixed) take(fixed);
+  }
   for (const door of doors) {
     const named = door.panelText.toLowerCase();
     const landed = door.landedOnId ? panels.find((item) => item.device.id === door.landedOnId) : undefined;
@@ -184,6 +201,13 @@ export function assignDoors(doors: readonly JobDoor[], panels: readonly JobPanel
       const home = buildingOf(door.lead).toLowerCase();
       const here = access.filter((item) => buildingOf(item.device).toLowerCase() === home);
       panel = onPlan ?? nearestFloorPanel(here.length > 0 ? here : access, door.floor);
+      if (panel && !free(panel)) {
+        // The next panel with room: on the plan by distance, else in the same closet room on any floor.
+        const spare = near.filter((item) => Number.isFinite(distance(door.lead, item.device))).find(free)
+          ?? access.find((item) => item !== panel && item.room && item.room === panel!.room && free(item));
+        if (spare) panel = spare;
+      }
+      if (panel) take(panel);
     }
     if (panel) out.set(door.id, panel);
   }

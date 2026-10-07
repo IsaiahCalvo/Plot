@@ -11,6 +11,9 @@ import { generateTypical } from "../src/document/typical-gen/detail.ts";
 import { DOOR_VERKADA_MANTRAP } from "../src/document/typical-gen/presets/door-verkada-mantrap.ts";
 import { manTrapPartners, withManTrapNote } from "../src/document/set-schedules/man-trap.ts";
 import { builtinTypicalsLibrary as library } from "../src/document/typicals-builtin.ts";
+import { buildRiserModel, type RiserHost } from "../src/document/riser/riser-model.ts";
+import { closetsOf } from "../src/document/wall-fields/closets.ts";
+import { closetGear } from "../src/document/wall-fields/gear.ts";
 
 let root = "";
 
@@ -142,5 +145,83 @@ describe("bughunt 19: left from bughunt 18", { timeout: 180000 }, () => {
     expect(await cabinets()).toBe("2");
     await ok("device", "add", JOB, "--block", "AMP", "--sheet", "B01", "--at", "19.9,7.3", "--location", "MDF", "--zone", "5, 6");
     expect(await cabinets()).toBe("2");
+  });
+});
+
+describe("bughunt 19: a small hotel", { timeout: 240000 }, () => {
+  const JOB = "Hotel";
+  const PLAN = path.resolve("scripts/demo/demo-floor-plan.pdf");
+  beforeAll(async () => {
+    await ok("job", "new", JOB, "--name", "Small Hotel", "--job-number", "26-190");
+    await ok("sheet", "plan", JOB, "B01", "--file", PLAN);
+    await ok("sheet", "add", JOB, "--section", "B", "--name", "Parking Level P1", "--floor", "P1");
+    await ok("sheet", "plan", JOB, "B02", "--file", PLAN);
+    await ok("closet", "add", JOB, "--floor", "1", "--name", "MDF", "--room", "110");
+    await ok("closet", "spot", JOB, "MDF", "--sheet", "B01", "--at", "17.9,7.1");
+    await ok("device", "add", JOB, "--block", "ACP", "--sheet", "B01", "--at", "18.4,7.6", "--location", "MDF");
+    await ok("device", "add", JOB, "--block", "ACP", "--sheet", "B01", "--at", "18.4,8.2", "--location", "MDF");
+    await ok("panel", "set", JOB, "ACP-1-01", "--model", "AC42");
+    await ok("panel", "set", JOB, "ACP-1-02", "--model", "AC42");
+    await ok("device", "add", JOB, "--block", "CR", "--sheet", "B01", "--at", "4,14", "--door", "100A", "--typical", "A10");
+    await ok("device", "add", JOB, "--block", "CR", "--sheet", "B01", "--at", "5,14", "--door", "100B", "--typical", "A10");
+    for (const [x, door] of [[9, "102"], [14, "120"], [15, "121"], [21, "130"]] as const) {
+      await ok("device", "add", JOB, "--block", "CR", "--sheet", "B01", "--at", `${x},12`, "--door", door);
+    }
+    await ok("device", "add", JOB, "--block", "CD53", "--sheet", "B02", "--at", "6,10", "--location", "Parking Garage");
+    await ok("device", "add", JOB, "--block", "CD53", "--sheet", "B01", "--at", "6,10", "--location", "Lobby");
+    await ok("device", "add", JOB, "--block", "PA", "--sheet", "B01", "--at", "18.9,6.8", "--location", "MDF", "--zone", "1 Back of House, 2 Pool");
+    await ok("device", "add", JOB, "--block", "SPK", "--sheet", "B01", "--at", "14,10", "--zone", "1 Back of House");
+    await ok("closet", "land-all", JOB);
+  }, 240000);
+
+  it("hands a door to the next AC42 with a free port, not No free port", async () => {
+    const rows = await cells(JOB, "access");
+    expect(rows.map((r) => r["Access Control Board"])).not.toContain("No free port");
+    const on = (panel: string) => rows.filter((r) => r["Termination Enclosure"] === panel).length;
+    expect(on("ACP-1-01") + on("ACP-1-02")).toBe(6);
+    expect(Math.max(on("ACP-1-01"), on("ACP-1-02"))).toBe(4);
+  });
+
+  it("surface-mounts a garage dome: no tile mount on its row or the Bill of Materials", async () => {
+    const cams = await cells(JOB, "camera");
+    const garage = cams.find((r) => r.Location === "Parking Garage")!;
+    const lobby = cams.find((r) => r.Location === "Lobby")!;
+    expect(Object.values(garage)).toContain("Surface");
+    expect(Object.values(garage)).not.toContain("ACC-MNT-REC-2");
+    expect(Object.values(lobby)).toContain("ACC-MNT-REC-2");
+    const parts = (await groups(JOB, "bom")).find((g) => g.heading === "Parts")!.rows.map((r) => r.cells);
+    expect(parts.find((r) => r["Part Number"] === "ACC-MNT-REC-2")!.Qty).toBe("1");
+  });
+
+  it("names the paging head end by its controller on the Bill of Materials", async () => {
+    const devices = (await groups(JOB, "bom")).find((g) => g.heading === "Devices")!.rows.map((r) => r.cells);
+    const head = devices.find((r) => r.Item === "V17")!;
+    expect(head.Description).toBe("V17 Nyquist Paging Head End");
+    expect(head["Part Number"]).toBe("NQ-SYSCTRL");
+  });
+
+  it("prints the man trap's IL run under its own tag and landing, not the door contact again", async () => {
+    const rows = (await cells(JOB, "cable")).filter((r) => r.From === "CR-1-01");
+    const tags = rows.map((r) => r["Cable Tag"]);
+    expect(new Set(tags).size).toBe(tags.length);
+    const il = rows.find((r) => r["Cable Tag"] === "IL-D-01-01")!;
+    expect(Object.values(il).join(" ")).toContain("COM (paired door)");
+  });
+
+  it("draws the speakers into the head end that feeds them, with no AMP box", () => {
+    const model = buildRiserModel(docOf(JOB) as unknown as RiserHost);
+    const mdf = model.closets.find((info) => info.closet.name === "MDF")!;
+    const paging = mdf.direct?.find((run) => run.code.includes("U1"));
+    expect(paging?.lines).toEqual(["PA-1-01"]);
+  });
+
+  it("hangs the head end's speakers on its own cabinet, with no second amplifier cabinet, and counts each line once", () => {
+    const doc = docOf(JOB);
+    const closets = closetsOf(doc as never);
+    const gear = closetGear(doc as never, closets.find((c) => c.name.startsWith("MDF"))!, closets.length, closets);
+    const pa = gear.wall.filter((g) => g.tag === "PA-1-01");
+    expect(pa.map((g) => g.partNumber)).toEqual(["MA-EWR-10-17SD"]);
+    expect(pa[0]!.lands.map((l) => l.tag)).toEqual(["SPK-1-01"]);
+    expect(gear.runs.find((r) => r.code === "U1")?.count).toBe(1);
   });
 });
