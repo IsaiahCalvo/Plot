@@ -1504,7 +1504,9 @@ export function bindShapeEditing(input: {
         input.onTransformPick?.({ verb: "scale", ratio: drag.last, origin: drag.anchor }, "skip");
         paintGuides([], pillSvg(at, `${Math.round(drag.last * 100)}%`, 0, screenScale()));
       } else {
-        drag.last = turnOf(drag, point, event.shiftKey);
+        // A Device keeps whole degrees (device.ts normalRotation), so the swing round the pin does too.
+        const t = turnOf(drag, point, event.shiftKey);
+        drag.last = selected().some((item) => item.kind === "device") ? Math.round(t) : t;
         input.onTransformPick?.({ verb: "rotate", deg: drag.last, center: drag.center, turnDevices: true }, "skip");
         paintGuides([], pillSvg(at, `${Math.round(drag.last)}°`, 0, screenScale()));
       }

@@ -272,6 +272,8 @@ const LABELS: Record<string, string | null> = {
   aimRadios: "Aim radios",
   setDeviceTag: "Move tag",
   setDeviceRotation: "Turn Device",
+  setDevicePin: "Move pin",
+  setBlockPin: "Set Block pin",
   setDeviceStatus: "Set Device status",
   moveDevices: "Move Devices",
   moveDevicesToSheet: "Move to Sheet",

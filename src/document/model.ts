@@ -241,7 +241,7 @@ import type { Typical } from "./typicals.ts";
 import { patchDeviceView, type DeviceViewPatch } from "./view-cone.ts";
 import type { DeviceRangePatch } from "./range.ts";
 import { aimRadioPair, withDeviceRange } from "./range-actions.ts";
-import { normalRotation, parseTagAt, requireViewportPoint } from "./device.ts";
+import { normalRotation, parsePin, parseTagAt, requireViewportPoint, type DevicePin } from "./device.ts";
 import { parseTypicals } from "./typicals-parse.ts";
 import { readyBlockDefault } from "./block-defaults.ts";
 import { adoptSwitchDevices, autoLandNew, newSwitchName, rehomeLanded } from "./land-all.ts";
@@ -613,6 +613,10 @@ export type PlotAction =
   /** Pin a Device's tag where he dragged it, or null to let Plot place it again. */
   | { readonly type: "setDeviceTag"; readonly deviceIds: readonly string[]; readonly at: { readonly dxIn: number; readonly dyIn: number } | null }
   | { readonly type: "setDeviceRotation"; readonly deviceIds: readonly string[]; readonly rotationDeg: number }
+  /** Visio's pin on each Device: where it turns about, as fractions of its symbol. Null puts it back to the Block's. */
+  | { readonly type: "setDevicePin"; readonly deviceIds: readonly string[]; readonly pin: DevicePin | null }
+  /** The pin a new Device of this Block starts with. Null puts it back to Plot's default for the symbol. */
+  | { readonly type: "setBlockPin"; readonly blockId: string; readonly pin: DevicePin | null }
   /** Renovation status (device-status.ts). Relocate keeps today's spot as the old one; `to` moves the Device to its new spot. */
   | { readonly type: "setDeviceStatus"; readonly deviceIds: readonly string[]; readonly status: DeviceStatus; readonly to?: { readonly xIn: number; readonly yIn: number } }
   | { readonly type: "moveDevices"; readonly sheetId: string; readonly deviceIds: readonly string[]; readonly dxIn: number; readonly dyIn: number; readonly pathwayIds?: readonly string[] }
@@ -2513,6 +2517,30 @@ function applyActionCore(input: {
         return deg ? { ...rest, rotationDeg: deg } : rest;
       });
       return changed ? withDevices(document, devices, input.now) : document;
+    }
+    case "setDevicePin": {
+      const pin = action.pin === null ? null : parsePin(action.pin);
+      if (action.pin !== null && !pin) throw new PlotDocumentError("Give the pin as two numbers, like 0.5 and 0.73");
+      const ids = new Set(action.deviceIds);
+      let changed = false;
+      const devices = document.devices.map((device) => {
+        if (!ids.has(device.id) || JSON.stringify(device.pin ?? null) === JSON.stringify(pin)) return device;
+        changed = true;
+        const { pin: _old, ...rest } = device;
+        return pin ? { ...rest, pin } : rest;
+      });
+      return changed ? withDevices(document, devices, input.now) : document;
+    }
+    case "setBlockPin": {
+      const pin = action.pin === null ? null : parsePin(action.pin);
+      if (action.pin !== null && !pin) throw new PlotDocumentError("Give the pin as two numbers, like 0.5 and 0.73");
+      if (!document.stencil.blocks.some((block) => block.id === action.blockId)) throw new PlotDocumentError("Plot can't find that Block");
+      const blocks = document.stencil.blocks.map((block) => {
+        if (block.id !== action.blockId) return block;
+        const { pin: _old, ...rest } = block;
+        return pin ? { ...rest, pin } : rest;
+      });
+      return { ...document, stencil: { ...document.stencil, blocks }, project: { ...document.project, updatedAt: nowIso(input.now) } };
     }
     case "setDeviceTag": {
       const ids = new Set(action.deviceIds);

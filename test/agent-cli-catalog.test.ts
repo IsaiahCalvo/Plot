@@ -45,6 +45,8 @@ const ALL = [
   "addListSheet", "addSystemDiagram", "enlargedPlan", "moveRiserLabel", "resetMountingHeight", "resetRiserLabels", "setMountingHeight", "setSheetOwnSite",
   // Round 2: set-wide paper, Device rotation.
   "setPrintPaper", "setDeviceRotation",
+  // Handles 2: Visio's pin on a Device and its Block.
+  "setDevicePin", "setBlockPin",
   // Tools 2: coverage circles and radio beams.
   "setDeviceRange", "aimRadios",
   // Trace: the building axis, the photo kept off the print, and fill on a traced outline.

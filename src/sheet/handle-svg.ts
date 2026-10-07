@@ -1,5 +1,5 @@
 import type { Box } from "../document/shapes.ts";
-import { hitPadPx, KIT } from "./handle-kit.ts";
+import { hitPadPx, KIT, kitFactor, padFactor } from "./handle-kit.ts";
 import { handleSize, type Handle } from "./handles.ts";
 
 /**
@@ -24,11 +24,15 @@ export type KitPaint = {
 };
 
 export function kitSvg(input: KitPaint): string {
-  const u = (screenPx: number): number => handleSize(screenPx, input.zoom);
+  // Survey's zoom rule (handle-kit.ts `kitFactor`): what you see grows with
+  // the square root of the zoom; the frame line stays 2 px; pads stay put.
+  const fixed = (screenPx: number): number => handleSize(screenPx, input.zoom);
+  const k = kitFactor(input.zoom);
+  const u = (basePx: number): number => handleSize(basePx * k, input.zoom);
   const coarse = input.coarse ?? isCoarse();
   const box = input.handles.filter((handle) => isBoxHandle(handle));
   const spacing = neighborPx(input.box, input.zoom, box.some((handle) => handle.shape === "bar-h"));
-  const pad = hitPadPx({ coarse, neighborPx: spacing, minPx: KIT.cornerR * 2 });
+  const pad = padPx({ coarse, neighborPx: spacing, minPx: KIT.cornerR * 2 * k, zoom: input.zoom });
   const rotate = input.handles.find((handle) => handle.shape === "rotate");
   const pin = input.handles.find((handle) => handle.shape === "pin");
   const at = (handle: Handle) => ({ x: handle.xIn * input.px, y: handle.yIn * input.px });
@@ -36,7 +40,7 @@ export function kitSvg(input: KitPaint): string {
   if (input.frame) {
     const b = input.box;
     parts.push(
-      `<rect class="select-frame kit-frame" x="${b.xIn * input.px}" y="${b.yIn * input.px}" width="${b.widthIn * input.px}" height="${b.heightIn * input.px}" stroke-width="${u(1)}" stroke-dasharray="${u(4)} ${u(4)}" />`,
+      `<rect class="select-frame kit-frame" x="${b.xIn * input.px}" y="${b.yIn * input.px}" width="${b.widthIn * input.px}" height="${b.heightIn * input.px}" stroke-width="${fixed(2)}" stroke-dasharray="${fixed(4)} ${fixed(4)}" />`,
     );
   }
   if (rotate) {
@@ -47,7 +51,7 @@ export function kitSvg(input: KitPaint): string {
   // Pads first, so each grabber paints over its own pad and wins a direct hit.
   for (const handle of box) {
     const p = at(handle);
-    const s = u(pad);
+    const s = fixed(pad);
     parts.push(`<rect class="handle-grab handle-pad kit-pad" ${input.own(handle)} x="${p.x - s / 2}" y="${p.y - s / 2}" width="${s}" height="${s}" rx="${s / 4}" />`);
   }
   for (const handle of box) {
@@ -55,7 +59,7 @@ export function kitSvg(input: KitPaint): string {
   }
   if (rotate) {
     const p = at(rotate);
-    const s = u(hitPadPx({ coarse, neighborPx: undefined, minPx: KIT.rotateR * 2 }));
+    const s = fixed(padPx({ coarse, neighborPx: undefined, minPx: KIT.rotateR * 2 * k, zoom: input.zoom }));
     const icon = u(KIT.rotateIcon);
     parts.push(
       `<g class="kit-rotate">` +
@@ -66,7 +70,7 @@ export function kitSvg(input: KitPaint): string {
     );
   }
   if (pin) {
-    parts.push(pinSvg(pin, at(pin), u, input.own(pin), coarse));
+    parts.push(pinSvg(pin, at(pin), u, input.own(pin), fixed((coarse ? 28 : 16) * padFactor(input.zoom))));
   }
   return parts.join("");
 }
@@ -96,9 +100,8 @@ function grabberSvg(handle: Handle, p: { x: number; y: number }, u: (px: number)
  * purpose, because the pin sits on the Shape's body and the body is where a
  * press moves the Shape.
  */
-function pinSvg(handle: Handle, p: { x: number; y: number }, u: (px: number) => number, own: string, coarse: boolean): string {
+function pinSvg(handle: Handle, p: { x: number; y: number }, u: (px: number) => number, own: string, s: number): string {
   const r = u(KIT.pinR);
-  const s = u(coarse ? 28 : 16);
   const arm = u(KIT.pinR + 3);
   return (
     `<g class="kit-pin">` +
@@ -108,6 +111,12 @@ function pinSvg(handle: Handle, p: { x: number; y: number }, u: (px: number) => 
     `<circle class="kit-pin-dot" cx="${p.x}" cy="${p.y}" r="${u(1.75)}" />` +
     `</g>`
   );
+}
+
+/** Survey's hit pad (handleHitPad.js) at this zoom: 32 or 44 px, shrunk to tile, never under the dot. */
+function padPx(input: { coarse: boolean; neighborPx?: number; minPx: number; zoom: number }): number {
+  const base = hitPadPx({ coarse: input.coarse, neighborPx: input.neighborPx, minPx: input.minPx });
+  return Math.max(input.minPx, base * padFactor(input.zoom));
 }
 
 export function isCoarse(): boolean {
