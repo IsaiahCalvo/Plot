@@ -38,6 +38,12 @@ function capital(text: string): string {
  * showed, so a Solid pick names the color it keeps.
  */
 export function describeStyleEdit(edit: ShapeStyleEdit, base?: FillStyle): string {
+  const opacity = edit.stroke?.opacity ?? edit.fill?.opacity;
+  const words = describeColorEdit(edit, base);
+  return opacity === undefined ? words : `${words}, ${Math.round(opacity * 100)}% opacity`;
+}
+
+function describeColorEdit(edit: ShapeStyleEdit, base?: FillStyle): string {
   if (edit.stroke?.color) return `Outline: ${colorWords(edit.stroke.color)}`;
   if (edit.stroke) return "Outline changed";
   const fill = edit.fill;
@@ -123,11 +129,20 @@ function onClick(event: MouseEvent): void {
   const swatch = from?.closest<HTMLButtonElement>("[data-fs-swatch]:not(:disabled)");
   if (swatch) {
     const which = swatch.dataset.fsSwatch === "line" ? "line" : "fill";
+    const pct = swatch.dataset.fsOpacity ?? "100";
+    // The same swatch after the panel draws itself anew: its row's kind and target.
+    const key = ["data-fs-swatch", "data-fs-ids", "data-fs-tool"].map((name) => (swatch.hasAttribute(name) ? `[${name}="${CSS.escape(swatch.getAttribute(name)!)}"]` : "")).join("");
     openColorPopover({
       anchor: swatch,
       label: which === "line" ? "Outline color" : "Fill color",
       value: swatch.dataset.fsColor || null,
-      onPick: (hex) => applyStyleEdit(swatch, which === "line" ? { stroke: { color: hex } } : { fill: { color: hex } }, true),
+      opacity: pct === "" ? null : Math.min(100, Math.max(0, Number(pct) || 0)) / 100,
+      findAnchor: () => document.querySelector<HTMLElement>(key),
+      onPick: (hex, opacity) => {
+        // Opacity rides along only when it moved, so a plain color pick reads "Fill: Solid blue".
+        const alpha = opacity !== undefined && Math.round(opacity * 100) !== Number(swatch.dataset.fsOpacity ?? 100) ? { opacity } : {};
+        return applyStyleEdit(swatch, which === "line" ? { stroke: { color: hex, ...alpha } } : { fill: { color: hex, ...alpha } }, true);
+      },
     });
     return;
   }

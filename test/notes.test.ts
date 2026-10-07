@@ -2,6 +2,7 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
+import { MIN_NOTES_HEIGHT_IN } from "../src/document/notes.ts";
 import {
   applyAction,
   createProject,
@@ -144,13 +145,13 @@ describe("Notes frame", () => {
       action: { type: "resizeNotes", sheetId: "B1", widthIn: 0.1, heightIn: 0.1 },
     });
     expect(sheetOf(document).notes?.widthIn).toBeGreaterThanOrEqual(1.6);
-    expect(sheetOf(document).notes?.heightIn).toBeGreaterThanOrEqual(1.2);
+    expect(sheetOf(document).notes?.heightIn).toBeGreaterThanOrEqual(MIN_NOTES_HEIGHT_IN);
     document = applyAction({
       document,
       action: { type: "resizeNotes", sheetId: "B1", widthIn: 0, heightIn: -2 },
     });
     expect(sheetOf(document).notes?.widthIn).toBeGreaterThanOrEqual(1.6);
-    expect(sheetOf(document).notes?.heightIn).toBeGreaterThanOrEqual(1.2);
+    expect(sheetOf(document).notes?.heightIn).toBeGreaterThanOrEqual(MIN_NOTES_HEIGHT_IN);
   });
 });
 

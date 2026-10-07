@@ -36,10 +36,12 @@ function common<T>(values: readonly T[], key: (value: T) => string = String): T 
   return values.every((value) => key(value) === first) ? values[0]! : null;
 }
 
-export function swatchHtml(which: "fill" | "line", target: string, color: string | null, label: string, off: string): string {
+/** `opacity` 0 to 1, null when the picks differ: the popover's opacity starts there (UI audit 20). */
+export function swatchHtml(which: "fill" | "line", target: string, color: string | null, label: string, off: string, opacity: number | null = 1): string {
   const state = color === null ? "is-mixed" : "";
   const style = color ? ` style="--swatch:${ppKit.esc(color)}"` : "";
-  return `<button type="button" class="fs-swatch ${state}" data-fs-swatch="${which}" ${target} data-fs-color="${ppKit.esc(color ?? "")}" aria-label="${label}" title="${label}"${style} ${off}></button>`;
+  const alpha = opacity === null ? "" : String(Math.round(opacity * 100));
+  return `<button type="button" class="fs-swatch ${state}" data-fs-swatch="${which}" ${target} data-fs-color="${ppKit.esc(color ?? "")}" data-fs-opacity="${alpha}" aria-label="${label}" title="${label}"${style} ${off}></button>`;
 }
 
 function typeLabelHtml(style: FillStyle | null): string {
@@ -64,7 +66,7 @@ export function fillRowsFor(fills: readonly FillStyle[], target: string, off: st
   const color = fills.every((f) => f.kind === "none") ? "none" : common(colors);
   const swatch = color === "none"
     ? `<button type="button" class="fs-swatch is-none" data-fs-swatch="fill" ${target} data-fs-color="" aria-label="Fill color: none" title="Fill color: none. Pick one to fill it." ${off}></button>`
-    : swatchHtml("fill", target, color, "Fill color", off);
+    : swatchHtml("fill", target, color, "Fill color", off, common(fills.map((f) => (f.kind === "none" ? 1 : (f.opacity ?? 1)))));
   const type = `<button type="button" class="fs-type" data-fs-type ${target} data-fs-now="${ppKit.esc(style ? (style.kind === "hatch" ? style.pattern : style.kind) : "")}" aria-haspopup="listbox" aria-label="Fill type" ${off}>${typeLabelHtml(style)}<svg class="pp-caret" viewBox="0 0 12 12" aria-hidden="true"><path d="m3 4.5 3 3 3-3"/></svg></button>`;
   const hatches = fills.filter((f): f is Extract<FillStyle, { kind: "hatch" }> => f.kind === "hatch");
   let hatchRow = "";
@@ -101,7 +103,7 @@ export function outlineRowFor(strokes: readonly StrokeStyle[], target: string, o
   const weightBox = ppKit.selectBox(`data-fs-weight ${target} ${off}`, weights, "Outline weight");
   const dashBox = ppKit.selectBox(`data-fs-dash ${target} ${off}`, dashes, "Outline dash");
   // The dash gets its own row: three controls in the 140 px value column cut every label short.
-  return `${ppKit.row("Outline", `<div class="fs-line">${swatchHtml("line", target, color, "Outline color", off)}${weightBox}</div>`)}${ppKit.row("Dash", dashBox)}`;
+  return `${ppKit.row("Outline", `<div class="fs-line">${swatchHtml("line", target, color, "Outline color", off, common(strokes.map((stroke) => stroke.opacity ?? 1)))}${weightBox}</div>`)}${ppKit.row("Dash", dashBox)}`;
 }
 
 /** Both, as the Style section shows them. */

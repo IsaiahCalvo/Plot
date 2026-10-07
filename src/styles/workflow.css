@@ -97,31 +97,10 @@
   min-width: 184px;
 }
 
-.layer-swatches {
-  display: grid;
-  grid-template-columns: repeat(6, 20px);
-  gap: var(--sp-1);
+/* A Layer's colors: round swatches in one radio group (swatch.css, UI audit 20). */
+.sw-group.layer-swatches {
+  grid-template-columns: repeat(6, var(--sw-size));
   padding: var(--sp-1) var(--sp-2) var(--sp-15);
-}
-
-.layer-swatch {
-  width: 20px;
-  height: 20px;
-  margin: 0;
-  padding: 0;
-  border: 2px solid var(--paper);
-  border-radius: var(--r-small);
-  box-shadow: 0 0 0 1px var(--hairline-mid);
-  cursor: pointer;
-}
-
-.layer-swatch[aria-pressed="true"] {
-  box-shadow: 0 0 0 2px var(--ink);
-}
-
-.layer-swatch:focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: 1px;
 }
 
 /* --- Renumber: the dock gives way to the command bar; new tags on the plan -- */

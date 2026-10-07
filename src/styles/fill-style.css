@@ -29,7 +29,6 @@
 
 .fs-swatch:focus-visible,
 .fs-type:focus-visible,
-.fs-chip:focus-visible,
 .fs-opt:focus-visible {
   outline: none;
   box-shadow: var(--focus-ring);
@@ -145,27 +144,6 @@
 .fs-pop-sub {
   padding: var(--sp-1) var(--sp-1) 0;
   color: var(--ink-muted);
-}
-
-.fs-chips {
-  display: grid;
-  grid-template-columns: repeat(6, 1fr);
-  gap: var(--sp-1);
-}
-
-.fs-chip {
-  aspect-ratio: 1;
-  width: 100%;
-  margin: 0;
-  padding: 0;
-  border: 1px solid var(--hairline-strong);
-  border-radius: var(--r-small);
-  background: var(--swatch);
-  cursor: pointer;
-}
-
-.fs-chip[aria-pressed="true"] {
-  box-shadow: 0 0 0 2px var(--panel), 0 0 0 3px var(--accent);
 }
 
 .fs-picker {

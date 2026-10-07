@@ -1,55 +1,51 @@
 /* Next shape paint and Tool sets in the right panel (src/shell/tool-paint-panel.ts,
-   src/shell/tool-sets-panel.ts). Survey's quick style row: round swatches, the
-   picked one ringed in the accent. */
+   src/shell/tool-sets-panel.ts). Survey's quick style row: round swatches in one
+   radio group (swatch.css, UI audit 20), then the "More colors" swatch. */
 
 .paint-swatches {
   display: flex;
   align-items: center;
-  gap: var(--sp-1);
+  gap: var(--sp-2);
 }
 
+.paint-swatches .sw-group {
+  --sw-size: 20px;
+  display: flex;
+  gap: var(--sp-2);
+}
+
+/* The custom swatch was a <label>, and a label carries a bottom margin that
+   lifted it 5px above the others and made the Color row taller (bughunt 1). */
 #app .paint-swatch {
-  position: relative;
-  display: inline-block;
-  flex: none;
-  width: 20px;
-  height: 20px;
-  /* The custom swatch is a <label>, and a label carries a bottom margin that
-     lifted it 5px above the others and made the Color row taller (bughunt 1). */
   margin: 0;
-  padding: 0;
-  border: 1px solid var(--hairline-strong);
-  border-radius: 50%;
-  background: var(--swatch);
-  cursor: pointer;
-}
-
-#app .paint-swatch[aria-pressed="true"],
-#app .paint-swatch.is-on {
-  box-shadow: 0 0 0 2px var(--panel), 0 0 0 4px var(--accent);
 }
 
 #app .paint-swatch.is-custom {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--r-small);
   background: conic-gradient(var(--error), var(--warn), var(--ok), var(--accent), var(--error));
+  box-shadow: inset 0 0 0 1px var(--hairline-strong);
+  cursor: pointer;
+  transition: transform var(--dur-fast) var(--ease);
 }
 
+#app .paint-swatch.is-custom:hover {
+  transform: scale(1.1);
+}
+
+/* A color off the quick row: the custom swatch shows it, picked. */
 #app .paint-swatch.is-custom.is-on {
   background: var(--swatch);
+  box-shadow: inset 0 0 0 1px var(--hairline-strong), 0 0 0 2px var(--panel), 0 0 0 4px var(--swatch);
 }
 
-/* The color input sits inside at opacity 0, so its own focus ring never
-   shows: the swatch carries it, as every other control does. */
-#app .paint-swatch.is-custom:has(input:focus-visible) {
-  box-shadow: var(--focus-ring);
-}
-
-.paint-swatch input[type="color"] {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  opacity: 0;
-  cursor: pointer;
+#app .paint-swatch.is-custom:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
 }
 
 /* Tool sets: a picker row, the presets as a list, and the set's own verbs. */

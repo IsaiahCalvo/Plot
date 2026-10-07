@@ -3,6 +3,7 @@ import type { PlotDocument } from "../document/model.ts";
 import { layerContentCount, type LayerAction } from "../document/layer-actions.ts";
 import { icon } from "../shell/icons.ts";
 import { floatBeside } from "../shell/float.ts";
+import { installSwatchKeys, swatchGroupHtml } from "../shell/swatch-picker.ts";
 import { editDesk } from "./edit-command.ts";
 import { editHost } from "./edit-spec.ts";
 
@@ -58,7 +59,9 @@ export function openLayerMenu(input: { layerId: string; x: number; y: number; re
   const layer = layers[index];
   if (!desk || !layer) return;
   const current = layerColor(layer.id, layers);
-  const swatches = LAYER_SWATCHES.map((color) => `<button type="button" class="layer-swatch" data-swatch="${color}" style="background:${color}" aria-pressed="${color === current}" aria-label="Color ${color}"></button>`).join("");
+  installSwatchKeys();
+  // Round swatches in one radio group (swatch-picker.ts, UI audit 20).
+  const swatches = swatchGroupHtml({ label: "Color", swatches: LAYER_SWATCHES.map((value) => ({ value, label: `Color ${value}` })), current, attrsOf: (s) => `data-swatch="${s.value}"`, cls: "layer-swatch", groupCls: "layer-swatches" });
   const item = (id: string, label: string, glyph: string, off = false): string =>
     `<button type="button" class="menu-item" role="menuitem" data-layer-item="${id}" ${off ? "disabled" : ""}>${glyph}<span>${esc(label)}</span></button>`;
   // AutoCAD's LAYISO pick, Visio's Select Layer: everything on it on this Sheet, ready for Delete or Move.
@@ -81,10 +84,10 @@ export function openLayerMenu(input: { layerId: string; x: number; y: number; re
   menu.dataset.layerMenu = "";
   menu.setAttribute("role", "menu");
   menu.setAttribute("aria-label", `${layer.name} Layer`);
-  menu.innerHTML = `<p class="popover-head">${esc(layer.name)}</p><div class="layer-swatches" role="group" aria-label="Color">${swatches}</div>${rows}`;
+  menu.innerHTML = `<p class="popover-head">${esc(layer.name)}</p>${swatches}${rows}`;
   document.body.append(menu);
   place(menu, input.x, input.y);
-  menu.querySelector<HTMLElement>("[aria-pressed='true'], .layer-swatch")?.focus();
+  menu.querySelector<HTMLElement>(".layer-swatch[aria-checked='true'], .layer-swatch")?.focus();
   const away = (event: Event): void => {
     if (event.target instanceof Node && menu.contains(event.target)) return;
     done();

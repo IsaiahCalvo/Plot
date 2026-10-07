@@ -119,6 +119,8 @@ export function panelTerminal(spec: TypicalSpec, landing: Landing, cable: CableS
   // The board's 12 V AUX is full: this door's sensor takes AUX2 (AC62) or its own reader + and − (rex-power.ts).
   const aux12 = named && landing.rexPower ? /^12V([+-]) \(AUX/.exec(named) : null;
   if (aux12) return landing.rexPower === "aux2" ? sign(`12V${aux12[1]} (AUX2)`) : `${port} ${sign(aux12[1]!)}`;
+  // A man-trap door's interlock run (A10) lands in the paired door's trigger loop, not on this door's port.
+  if (named && /paired door/.test(named)) return sign(named);
   if (named) return /AUX|FAI/.test(named) ? sign(onBoard(named, board?.product.model)) : `${port} ${sign(named)}`.trim();
   if (!board) return null;
   if (board.product.maker === "Verkada") {

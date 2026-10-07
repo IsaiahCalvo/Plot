@@ -234,11 +234,15 @@ export function drawShapes(page: PdfPageBuilder, sheet: Sheet, part: "all" | "st
       const weightIn = shape.geom.kind === "matchline" ? Math.min(shape.stroke.weightIn, MATCH_LINE_WEIGHT_IN) : shape.stroke.weightIn;
       paintShapeFill(page, shape, o.dx, o.dy);
       paintOsmCredit(page, shape, o.dx, o.dy);
+      // An outline under 100 percent opacity prints see-through, as the desk shows it (UI audit 20).
+      const alpha = shape.stroke.opacity !== undefined && shape.stroke.opacity < 1 ? shape.stroke.opacity : null;
+      if (alpha !== null) page.save().strokeAlpha(alpha).fillAlpha(alpha);
       page.strokeRgb(shape.stroke.color).lineWidthIn(weightIn);
       for (const path of inkPaths(shape)) {
         paintPath(page, path, shape, o);
       }
       paintCloudDelta(page, shape, o);
+      if (alpha !== null) page.restore().roundStroke();
     }
     page.dashIn([]);
     drawDimensions(page, sheet);
