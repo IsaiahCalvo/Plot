@@ -477,15 +477,15 @@
 
 /* The page's own typeface and lean, as it prints (print-lifted-text.ts). */
 .shape-text[data-family="calibri"] {
-  font-family: Calibri, Carlito, sans-serif;
+  font-family: var(--font-paper-calibri);
 }
 
 .shape-text[data-family="arial"] {
-  font-family: Arial, "Liberation Sans", sans-serif;
+  font-family: var(--font-paper-arial);
 }
 
 .shape-text[data-family="verdana"] {
-  font-family: Verdana, "DejaVu Sans", sans-serif;
+  font-family: var(--font-paper-verdana);
 }
 
 .shape-text[data-italic] {

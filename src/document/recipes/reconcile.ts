@@ -18,12 +18,16 @@ export const RECIPE_ORDER = ["riser", "enclosureSchedule", "wallLayout", "boardS
 
 type SectionLike = { readonly letter: string; readonly sheets: readonly Sheet[] };
 
+const FRONT_RECIPES: ReadonlySet<string> = new Set(["cover", "legend", "drawingList"]);
+
 export function sheetNumber(id: string): number {
   return Number(/\d+$/.exec(id)?.[0] ?? 0);
 }
 
 /** The recipe a page is drawn by: its mark, else (an old page) what its kind says. Null for his own Sheets. */
 export function recipeOf(sheet: Sheet, letter: string): string | null {
+  // The cover, Legend and Drawing List carry a key only so they lock and detach; they keep the numbers he gives them.
+  if (sheet.generated && FRONT_RECIPES.has(sheet.generated.recipe)) return null;
   if (sheet.generated) return sheet.generated.recipe;
   if (sheet.kind === "riser") return "riser";
   if (sheet.kind === "detail") return letter === "G" ? "wallLayout" : letter === "H" ? "panelType" : "detail";
