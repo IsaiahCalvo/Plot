@@ -1,3 +1,4 @@
+import { closetPlanOf } from "../closets.ts";
 import type { Device } from "../device.ts";
 import type { Point } from "../geom.ts";
 import { closetsOf, equipmentOf, type Closet } from "../links/types.ts";
@@ -82,9 +83,12 @@ export function closetPointOn(host: Host, closet: Closet, sheet: Sheet): Point |
 
 const square = (a: Point, b: Point): number => Math.abs(a.xIn - b.xIn) + Math.abs(a.yIn - b.yIn);
 
-/** Real feet from one closet to another, or null when no plan shows both and they are not stacked. */
+/** Real feet from one closet to another: the backbone length he typed, else measured on a plan that shows both, else stacked floors; null when nothing measures it. */
 export function backboneFeet(host: Host, from: Closet, to: Closet): number | null {
   if (from.id === to.id) return 0;
+  // The length he typed on the backbone between them wins: he measured it (bughunt 17).
+  const typed = closetPlanOf(host as never).backbones.find((item) => item.lengthFt && ((item.fromClosetId === from.id && item.toClosetId === to.id) || (item.fromClosetId === to.id && item.toClosetId === from.id)));
+  if (typed?.lengthFt) return typed.lengthFt;
   for (const section of host.sections) {
     for (const sheet of section.sheets) {
       const scale = planScaleOf(sheet);

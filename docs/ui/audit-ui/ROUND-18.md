@@ -50,3 +50,9 @@
 2. **The sample's site cameras use the interior Typical N1.** Recommend giving the building-corner cameras Q1 and the lot cameras N12 in `scripts/demo/site-plan-sheet.ts`, then refreshing the rebuild proof's reader.
 3. **N01's Ceiling Type for pendant cameras** stays blank until a maker says.
 4. **C01, C03, O02, G01 and K01** use little of their pages. Notes only; Schneider does the same.
+
+## Tests and checks
+
+`test/ui-audit-18.test.ts`: the Issue words for C-01-22's home run to the MDF, and none on the sample as it ships; the riser's surge and switch in line, with a room closet still stacked; the pole elevation's four ports, each surge patched straight up to its port; the Head End's Where naming each closet once; "TO MDF" at 6.29 pt on 11x17 and the callout's head at the default arrow size; a Switch Device in a pole made its NetWay by Land all (4 ports, its model, tied to the Device) with a fifth camera on "-2". `scripts/audit-ui-18-look.mjs` drives the desk: the Issue line, Show me picking C-1-22, C03, G04 and B02, no console errors, no sideways scroll at 390. `test/gear-overrides.test.ts` gets a 60 s suite timeout: its first test builds the sample and timed out at 5 s once, while the rebuild proof and the walk ran at the same time.
+
+Gates: tsc clean on every merge; full vitest with one worker, 351 files passed, 3 skipped, 3770 tests passed (the one failure was the timeout above, which passes on its own and now has room); `npm run test:walk` 97 steps, 0 failures; `npm run site:build` done; `npm run test:rebuild` 23 of 23.

@@ -28,6 +28,8 @@ function lockText(landing: Landing): string {
   if (!landing.board) return "";
   const spec = landing.door.wiring;
   const lock = !spec || spec.parts.some((p) => ["strike", "lock", "maglock", "exitDevice"].includes(p.kind));
+  // A Verkada roll-up door (D1): the door relay, set to dry, opens the operator (bughunt 17).
+  if (!lock && landing.board.product.maker === "Verkada" && spec.parts.some((p) => p.kind === "doorOperator")) return `${landing.board.product.portWord} ${landing.port} relay (dry): door operator`;
   if (!lock) return "No lock";
   // A C2 lock talks to its PIM by radio and runs on its own batteries: no relay powers it (CLI-E2E-2).
   if (hasPim(spec)) return "None (battery lock)";
@@ -55,7 +57,23 @@ function movedFoot(build: PanelBuild): string {
   return out.join("");
 }
 
+/**
+ * An intercom door whose strike runs on this panel's lock supply (bughunt 16) takes no board port, but
+ * its lock, relay and sensor power cables land here: a row of its own (bughunt 17).
+ */
+function intercomRows(build: PanelBuild, sheetOf: SheetOf): string[][] {
+  return (build.intercomLocks ?? []).map(({ door, supply, output }) => {
+    const spec = door.wiring;
+    const relay = spec?.cables.flatMap((c) => c.conductors.flatMap((k) => k.to.map((t) => t.terminal))).find((name) => /^Relay \d/.test(name))?.replace(/ (NO|NC|COM)$/, "");
+    const cables = spec ? [...new Set(spec.cables.filter((c) => /lock power|power supply|panel|board|controller/i.test(c.home ?? "")).map((c) => c.code))].join(", ") : "";
+    const typical = door.typical ? `${door.typical.family}${door.typical.number}${sheetOf(door.typical.id) ? ` (${sheetOf(door.typical.id)})` : ""}` : "None";
+    const on = supply.product.distribution ? distributionName(supply.tag) : supply.tag;
+    return ["", `Intercom ${door.lead.name}`, door.name, relay ?? "", typical, cables, `${on} ${supply.product.outputWord} ${output}`];
+  });
+}
+
 export function terminationTable(build: PanelBuild, sheetOf: SheetOf): Table {
+  const intercoms = intercomRows(build, sheetOf);
   const rows = build.landings.map((l) => [
     l.board?.position ?? "",
     l.board?.product.model ?? "No port",
@@ -68,9 +86,9 @@ export function terminationTable(build: PanelBuild, sheetOf: SheetOf): Table {
   return {
     title: `Termination Schedule (${build.panel.tag})`,
     head: ["Position", "Board", "Door", "Port", "Typical", "Cables", "Lock Power"],
-    rows: rows.length > 0 ? rows : [["", "", "No doors land on this panel yet", "", "", "", ""]],
+    rows: rows.length + intercoms.length > 0 ? [...rows, ...intercoms] : [["", "", "No doors land on this panel yet", "", "", "", ""]],
     foot: `Land each conductor as Typical Terminations shows. For the device end, see the door's typical.${movedFoot(build)}`,
-    rowRefs: build.landings.map((l) => ({ ref: `device:${l.door.id}`, label: l.door.name, shows: l.door.members.map((member) => member.id) })),
+    rowRefs: [...build.landings.map((l) => l.door), ...(build.intercomLocks ?? []).map((item) => item.door)].map((door) => ({ ref: `device:${door.id}`, label: door.name, shows: door.members.map((member) => member.id) })),
   };
 }
 

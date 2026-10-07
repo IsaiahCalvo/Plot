@@ -88,6 +88,15 @@ function wordsFromWiring(wiring: TypicalSpec, document: PlotDocument): Partial<T
   // Typicals table and the detail title printed a bare "Detail" (Schneider fidelity audit).
   const named = /^[^:]*\bType\s+[A-Z]+\d+[A-Z]?\s*:\s*(.+)$/i.exec(wiring.title ?? "")?.[1]?.trim();
   if (named) out.subtitle = named;
+  // A title with no name after it ("Door Type D2 Layout and Wiring") printed "D2 | Layout and Wiring" on the
+  // Legend and the Bill of Materials: name it by its main parts instead, "Card Reader, Roll-Up Door Operator" (bughunt 16).
+  else {
+    const FIRST = ["cardReader", "intercom", "camera", "doorOperator", "lock", "strike", "maglock", "exitDevice"];
+    const rank = (kind: string): number => (FIRST.includes(kind) ? FIRST.indexOf(kind) : FIRST.length);
+    const main = wiring.parts.filter((p) => p.kind !== "junctionBox").sort((a, b) => rank(a.kind) - rank(b.kind));
+    const labels = [...new Set(main.map((p) => p.label.trim()).filter(Boolean))];
+    if (labels.length) out.subtitle = labels.slice(0, 3).join(", ");
+  }
   return out as Partial<TypicalPatch>;
 }
 

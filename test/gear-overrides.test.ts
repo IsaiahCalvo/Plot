@@ -56,7 +56,7 @@ function expectAllThree(doc: PlotDocument): void {
   expect(currentRows(gear).rows.some(([name]) => name === "UPS-1, SMT3000RM2U (feeds the rack)")).toBe(true);
 }
 
-describe("wall layout gear overrides", () => {
+describe("wall layout gear overrides", { timeout: 60000 }, () => {
   it("swaps MDF's UPS, marks the PDU by others and adds a fiber enclosure, and G02, its tables and G01 agree", () => {
     const base = sample();
     const doc = edited();

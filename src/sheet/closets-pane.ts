@@ -51,6 +51,8 @@ function backboneRows(document: PlotDocument, closet: Closet, edit: boolean): st
         <span class="pp-select"><select data-cl-bb="${esc(backbone.id)}" data-cl-bb-field="to" data-cl-key="bb-${esc(backbone.id)}-to" aria-label="${esc(`${closet.name} backbone runs to`)}" ${edit ? "" : "disabled"}>${closetOptions(others, backbone.toClosetId)}</select>${CARET}</span>
         ${input(`bb-${backbone.id}-cables`, text, `${closet.name} backbone cables, like N1 or (2)N1, A4`, `data-cl-bb="${esc(backbone.id)}" data-cl-bb-field="cables" placeholder="N1"`, edit)}
         <button type="button" class="p-btn is-icon" data-cl-bb-delete="${esc(backbone.id)}" aria-label="${esc(`Delete ${closet.name} backbone`)}" ${edit ? "" : "disabled"}>${icon("trash", 16)}</button>
+        <span class="clo-bb-to">Feet</span>
+        ${input(`bb-${backbone.id}-length`, backbone.lengthFt ? String(backbone.lengthFt) : "", `${closet.name} backbone length in feet, when no plan shows both closets`, `data-cl-bb="${esc(backbone.id)}" data-cl-bb-field="length" placeholder="From the plans" inputmode="decimal" title="Length in feet. Type it when no plan shows both closets, so the Cable Schedule can count it."`, edit)}
       </div>`;
   });
   const add = others.length > 0 ? `<button type="button" class="p-btn is-ghost clo-bb-add" data-cl-bb-add="${esc(closet.id)}" ${edit ? "" : "disabled"}>${icon("plus", 14)}Add backbone</button>` : "";

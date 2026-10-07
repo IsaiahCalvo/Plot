@@ -1,6 +1,7 @@
 import { isRemoved, isWork } from "../device-status.ts";
 import { handRiserGear } from "../hand-gear-feed.ts";
 import { readerDoorOf } from "../door-parts.ts";
+import { homeBound } from "../door-ends.ts";
 import type { CableType } from "../cable-types.ts";
 import { deviceBuilding, deviceHome, deviceSystem, isHeadEnd, systemHead, type HomeHost, type SystemHead } from "../closet-homes.ts";
 import { zoneFeeds } from "../systems/paging-zones.ts";
@@ -209,11 +210,12 @@ export function buildRiserModel(host: RiserHost): RiserModel {
     buckets.set(key, bucket);
   }
   const groups: RiserGroup[] = [...buckets.entries()].map(([key, bucket]) => {
-    const cables = bucket.devices.reduce<CableItem[]>((sum, device) => addCables(sum, specItems(device.cable)), []);
+    // A9's contact and REX end on the intercom at the door, not in the closet (bughunt 17).
+    const cables = bucket.devices.reduce<CableItem[]>((sum, device) => addCables(sum, homeBound(host, device, specItems(device.cable))), []);
     const kind = bucket.devices[0]!.cable?.kind;
     const head = groupHead(host, bucket.devices);
     const tags = tagRange(bucket.devices);
-    const one = specItems(bucket.devices[0]!.cable);
+    const one = homeBound(host, bucket.devices[0]!, specItems(bucket.devices[0]!.cable));
     return {
       key,
       building: bucket.building,
@@ -288,6 +290,28 @@ function panelBound(host: RiserHost, device: Device): readonly CableItem[] {
     const code = findCableType(host.cableTypes, item.cableTypeId)?.code.toUpperCase() ?? "";
     const named = cables.filter((cable) => cable.code.toUpperCase() === code);
     return named.length === 0 || named.some((cable) => /panel|board|controller|lock power|power supply/i.test(cable.home ?? ""));
+  });
+}
+
+/**
+ * Door cables that come in over the backbone to land on a panel in this closet, by the closet they
+ * come from: the riser's "on to MDF" seen from the MDF's side. G02's Incoming Cables lists them
+ * (bughunt 17), whether or not the riser shows access control.
+ */
+export function arrivingOver(host: RiserHost, closetId: string): { from: Closet; cables: readonly CableItem[] }[] {
+  const plan = closetPlanOf(host);
+  const out = new Map<string, CableItem[]>();
+  for (const device of host.devices) {
+    if (deviceSystem(host, device) !== "access" || isHeadEnd(host, device) || !isWork(device) || device.cable?.kind === "none" || readerDoorOf(host, device)) continue;
+    const home = deviceHome(host, device);
+    if (!home || home.closet.id === closetId) continue;
+    const landing = landingCloset(host, device);
+    if (landing?.id !== closetId) continue;
+    out.set(home.closet.id, addCables(out.get(home.closet.id) ?? [], panelBound(host, device)));
+  }
+  return [...out].flatMap(([id, cables]) => {
+    const from = plan.closets.find((closet) => closet.id === id);
+    return from && cables.length > 0 ? [{ from, cables }] : [];
   });
 }
 

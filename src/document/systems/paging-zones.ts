@@ -50,11 +50,20 @@ export function isPagingSpeaker(host: SystemHost, device: Device): boolean {
   return /^(SPK|HS|WSP|IPS)$/i.test(seriesPrefix(host, device));
 }
 
-export function isAmplifier(host: Pick<SystemHost, "stencil">, device: Device): boolean {
-  return /^AMP$/i.test(seriesPrefix(host, device)) || /NQ-A4|TPU/i.test(deviceField(device, "model"));
+export function isAmplifier(host: Pick<SystemHost, "stencil"> & { readonly typicals?: SystemHost["typicals"] }, device: Device): boolean {
+  if (/^AMP$/i.test(seriesPrefix(host, device)) || /NQ-A4|TPU/i.test(deviceField(device, "model"))) return true;
+  // A head end with its own amplifier (V17's NQ-A4060-G2) feeds the zones its Zone field lists, as an AMP does (bughunt 17).
+  // A speaker's Typical draws the amplifier it hangs on as a far part: that is not the speaker's own.
+  if (!host.typicals || ampZones(device).length === 0 || isPagingSpeaker(host as SystemHost, device)) return false;
+  return typicalOfDevice(host as Pick<SystemHost, "typicals" | "stencil">, device)?.wiring?.parts.some((p) => p.role !== "remote" && !p.byOthers && /NQ-A4|TPU-?\d/i.test(`${p.productId} ${p.keyText ?? ""}`)) ?? false;
 }
 
-const zoneKey = (text: string) => text.trim().split(/\s+/)[0]!.toLowerCase();
+/** "2 Gym" and "2" are zone 2. A zone named in words is its whole words: "First Floor" and "First Aid" are two zones (bughunt 17). */
+const zoneKey = (text: string): string => {
+  const words = text.trim().toLowerCase().replace(/\s+/g, " ");
+  const first = words.split(" ")[0]!;
+  return /^\d+$/.test(first) ? first : words;
+};
 
 type FeedHost = Pick<SystemHost, "stencil" | "devices"> & { readonly typicals?: SystemHost["typicals"] };
 
@@ -148,9 +157,13 @@ export function pagingZones(host: SystemHost): Zone[] {
     const text = deviceField(device, "zone").trim();
     if (!text) continue;
     const key = zoneKey(text);
-    const [number, ...rest] = text.split(/\s+/);
-    const entry = byKey.get(key) ?? { number: number!, name: rest.join(" "), speakers: [] };
-    if (!entry.name && rest.length) entry.name = rest.join(" ");
+    // "2 Gym" is zone 2, Gym. A zone named in words ("First Floor") has no number: its words are its name (bughunt 17).
+    const [first, ...rest] = text.split(/\s+/);
+    const numbered = /^\d+$/.test(first!);
+    const number = numbered ? first! : "";
+    const name = numbered ? rest.join(" ") : text;
+    const entry = byKey.get(key) ?? { number, name, speakers: [] };
+    if (!entry.name && name) entry.name = name;
     const tap = speakerTap(host, device);
     const ip = /IP|NQ-S18/i.test(typicalOfDevice(host, device)?.subtitle ?? "") || cableCodesOf(host, device).includes("A1");
     entry.speakers.push({ device, watts: tap.watts, lineV: tap.lineV, ip });

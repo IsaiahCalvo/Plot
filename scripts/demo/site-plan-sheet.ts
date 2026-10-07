@@ -4,6 +4,7 @@
 import type { PlotDocument } from "../../src/document/index.ts";
 import { act, sheetOf } from "./site-job-kit.ts";
 import { scaleOfLabel } from "../../src/document/scale.ts";
+import { builtinTypicalsLibrary } from "../../src/document/typicals-builtin.ts";
 
 export function addSitePlan(document: PlotDocument, aerial: Buffer): PlotDocument {
   let doc = act(document, { type: "createSheet", section: "B", name: "Site Plan", buildingFloor: 1 });
@@ -19,9 +20,11 @@ export function addSitePlan(document: PlotDocument, aerial: Buffer): PlotDocumen
   doc = act(doc, { type: "calibrateDrawingScale", sheetId, a: px(140, 140), b: px(540, 140), length: "100'", apply: { kind: "thisPage" }, snapTo: scaleOfLabel(`3/64" = 1'-0"`)! });
   sp = place();
   const drops: Array<[string, number, number]> = [
-    ["block-c", 150, 150], ["block-c", 530, 150], ["block-c", 150, 590], ["block-c", 350, 590],
-    ["block-c", 640, 330], ["block-c", 1140, 330], ["block-c", 795, 660], ["block-wap", 330, 300],
+    // Verkada bullets on the building's outside corners, Verkada outdoor domes on poles in the lot and the drive.
+    ["block-vk-cb53", 150, 150], ["block-vk-cb53", 530, 150], ["block-vk-cb53", 150, 590], ["block-vk-cb53", 350, 590],
+    ["block-vk-cd63", 640, 330], ["block-vk-cd63", 1140, 330], ["block-vk-cd63", 795, 660], ["block-wap", 330, 300],
   ];
+  doc = cd63OnPoles(doc);
   for (const [blockId, x, y] of drops) {
     doc = act(doc, { type: "dropDevice", sheetId, blockId, ...px(x, y) });
     doc = act(doc, { type: "editScheduleField", deviceId: doc.devices.at(-1)!.id, field: "location", value: "Site" });
@@ -38,4 +41,21 @@ export function addSitePlan(document: PlotDocument, aerial: Buffer): PlotDocumen
     { type: "drawPathway", sheetId, id: "path-site", kind: "homeRun", toLabel: "MDF", points: [px(1140, 330), px(1140, 386), px(540, 386)] },
   );
   return doc;
+}
+
+/**
+ * The site cameras are outdoor cameras (UI audit 19). The CB53 bullets on the building's corners take
+ * their Block's Typical, EDC's exterior wall bullet (Q1). The CD63 domes in the lot and the drive stand on
+ * poles, so this job's CD63 takes EDC's pole camera (N12), not the Block's ceiling dome, before any is
+ * dropped. The site used to drop the plain camera Block on the indoor N1, and N01 printed "Indoor,
+ * Ceiling, Recessed" for all seven.
+ */
+function cd63OnPoles(document: PlotDocument): PlotDocument {
+  const library = builtinTypicalsLibrary();
+  const typical = library.typicals.find((t) => t.id === "lib-camera-vk-n12")!;
+  return act(
+    document,
+    { type: "copyLibraryTypical", typical, cableTypes: library.cableTypes, id: "sample-camera-vk-n12" },
+    { type: "setBlockDefaultTypical", blockId: "block-vk-cd63", typicalId: "sample-camera-vk-n12" },
+  );
 }

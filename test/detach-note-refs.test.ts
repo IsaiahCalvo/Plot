@@ -13,5 +13,6 @@ describe("a note that names a page he detached", () => {
     expect(noteText(doc, "See {sheet:riser} for closets")).toBe("See C01 for closets");
     const detached = applyAction({ document: doc, action: { type: "detachPage", sheetId: "C1" } as never });
     expect(noteText(detached, "See {sheet:riser} for closets")).toBe("See C01 for closets");
-  });
+    // Building the sample takes over 5 s while the rebuild proof or the walk runs beside it (UI audit 19).
+  }, 60_000);
 });

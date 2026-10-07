@@ -3,6 +3,7 @@ import { closetLabel, closetLabelIn, sameBuilding, type Backbone } from "../clos
 import type { BuildingPage, DrawInput, Placed, PlacedBox } from "./riser-draw.ts";
 import type { RiserClosetInfo } from "./riser-model.ts";
 import { bottomEdgeU, pageOfFloor, TOP_EDGE_U } from "./riser-draw-links.ts";
+import { widthU } from "./riser-bands.ts";
 import { U } from "./riser-geom.ts";
 import { line, text, type RiserItem, type RiserTrace } from "./riser-items.ts";
 import { buildingName } from "./riser-pages.ts";
@@ -44,7 +45,26 @@ function footed(pa: PlacedBox, pb: PlacedBox, band: { readonly bottom: number } 
   return floorWords - words >= 3 ? (words + floorWords) / 2 : null;
 }
 
-export function drawBackbones(input: DrawInput, page: BuildingPage, placed: Placed): { items: RiserItem[]; notes: EdgeNote[] } {
+/** A field trunk's lane (riser-draw-links.ts): a backbone count stops short of it. */
+export type TrunkWall = { readonly col: number; readonly side: "left" | "right"; readonly x: number; readonly lo: number; readonly hi: number };
+
+/**
+ * A backbone tick's count over its stub, broken at its commas into lines that fit before the
+ * closet's right field trunk and stacked up from the stub, as the right feed's count is (bughunt 17:
+ * IDF 1's "(1) A1, (2) L1 ... (1) E2" ran across the trunk into "A1,L2,L3,L4,E1,E2 (Typ.)").
+ */
+export function backboneCountLines(count: string, room: number): string[] {
+  if (!Number.isFinite(room) || widthU(count) <= room) return [count];
+  const lines: string[] = [];
+  for (const part of count.split(", ")) {
+    const last = lines.at(-1);
+    if (last !== undefined && widthU(`${last}, ${part},`) <= room) lines[lines.length - 1] = `${last}, ${part}`;
+    else lines.push(part);
+  }
+  return lines.map((one, k) => (k < lines.length - 1 ? `${one},` : one));
+}
+
+export function drawBackbones(input: DrawInput, page: BuildingPage, placed: Placed, walls: readonly TrunkWall[] = []): { items: RiserItem[]; notes: EdgeNote[] } {
   const { u, model } = input;
   const out: RiserItem[] = [];
   const high = Math.max(...placed.floors);
@@ -125,7 +145,13 @@ export function drawBackbones(input: DrawInput, page: BuildingPage, placed: Plac
     // Its count beside the lane, just over the stub, as every other tick has its words.
     // Door cables going on to their panel ride the same backbone: the tick counts them too, "(1) A1, (1) L".
     const riding = (model.closets.find((info) => info.closet.id === closetId)?.onward ?? []).reduce((sum, item) => addCables(sum, item.cables), cables);
-    if (sends) out.push(text(u.x(lane.x + 4), u.x(y - 2.5), riding.length > 0 ? cableCountText(riding, input.cableTypes) : "Cable not set", { size: u.pt(U.textPt), trace, bold: riding.length === 0 }));
+    if (sends) {
+      const count = riding.length > 0 ? cableCountText(riding, input.cableTypes) : "Cable not set";
+      // The nearest field trunk right of the lane whose span the words would cross.
+      const wall = Math.min(...walls.filter((one) => one.col === box.col && one.side === "right" && one.x > lane.x && one.hi >= y - 12 && one.lo <= y).map((one) => one.x));
+      const lines = backboneCountLines(count, wall - (lane.x + 4) - 3);
+      lines.forEach((one, k) => out.push(text(u.x(lane.x + 4), u.x(y - 2.5 - (lines.length - 1 - k) * U.linePitch), one, { size: u.pt(U.textPt), trace, bold: riding.length === 0 })));
+    }
     if (sends) out.push({ kind: "tick", cx: u.x(tx), cy: u.x(y), rx: u.x(U.tickRx), ry: u.x(U.tickRy), widthPt: u.pt(U.lineW), trace });
     // The words take a second line under the closet's name, so the two never meet.
     out.push(text(u.x(box.x + 6), u.x(box.y + box.h + U.closetLabel + U.linePitch), `Backbone: ${words}`, { size: u.pt(U.textPt), trace, bold: cables.length === 0 }));

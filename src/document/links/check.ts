@@ -164,6 +164,9 @@ function switchesInNoCloset(host: CheckHost, devices: ReadonlyMap<string, Device
   return equipmentOf(host).flatMap((eq) => {
     const device = eq.deviceId ? devices.get(eq.deviceId) : undefined;
     if (!device || eq.kind !== "switch" || eq.closetId !== null || !isWork(device)) return [];
+    // A paging head end's own switch (V17's TL-SG1016PE) sits in no closet by design: the AMP lands on it (bughunt 17).
+    const block = findBlock(host.stencil, device.blockId);
+    if (block?.figure !== "switch" && block?.categoryId !== "switches") return [];
     const landed = runs.filter((run) => !run.cord && run.b.kind === "port" && run.b.equipmentId === eq.id).length;
     if (landed === 0) return [];
     const name = eq.name || device.name;

@@ -58,7 +58,7 @@ export function ampSchedule(host: SetScheduleHost): SetTable {
       return {
         deviceIds: [amp.id],
         cells: [amp.name, deviceField(amp, "model") || product?.model || "", nyquist ? "Bridged, 70 V" : "70 V", String(channel), String(rating),
-          z ? `${z.number}${z.name ? ` ${z.name}` : ""}` : "Spare", z ? fmt(z.watts) : "", z ? `${fmt((z.watts / rating) * 100, 0)}%` : "", nyquist ? "Nyquist network" : "Paging interface", "Wall cabinet UPS"],
+          z ? [z.number, z.name].filter(Boolean).join(" ") : "Spare", z ? fmt(z.watts) : "", z ? `${fmt((z.watts / rating) * 100, 0)}%` : "", nyquist ? "Nyquist network" : "Paging interface", "Wall cabinet UPS"],
       };
     });
   });

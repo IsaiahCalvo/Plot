@@ -96,15 +96,17 @@ export const RISER_COMMANDS: Command[] = [
   },
   {
     name: "riser backbone edit",
-    usage: 'plot riser backbone edit <job> --from "IDF 1" [--to MDF] [--number 2] [--cables "N1, (2)A4"] [--new-to "IDF 2"]',
-    summary: "Change a backbone's cables, or the closet it runs to.",
+    usage: 'plot riser backbone edit <job> --from "IDF 1" [--to MDF] [--number 2] [--cables "N1, (2)A4"] [--new-to "IDF 2"] [--length 120|none]',
+    summary: "Change a backbone's cables, the closet it runs to, or its length in feet (for two closets no plan shows together; the Cable Schedule adds it to the door cables that ride it). --length none clears it.",
     run: (ctx, args) =>
       write(ctx, args, (doc) => {
         const backbone = findBackbone(doc, args);
         const cables = cablesArg(doc, args);
         const newTo = flag(args, "new-to");
-        if (cables === undefined && newTo === undefined) throw new ArgsError("Say what to change: --cables or --new-to");
-        const action: PlotAction = { type: "editBackbone", backboneId: backbone.id, ...(cables ? { cables } : {}), ...(newTo ? { toClosetId: findClosetRef(doc, newTo).id } : {}) };
+        const lengthText = flag(args, "length");
+        if (cables === undefined && newTo === undefined && lengthText === undefined) throw new ArgsError("Say what to change: --cables, --new-to or --length");
+        const lengthFt = lengthText === undefined ? undefined : backboneLengthArg(lengthText);
+        const action: PlotAction = { type: "editBackbone", backboneId: backbone.id, ...(cables ? { cables } : {}), ...(newTo ? { toClosetId: findClosetRef(doc, newTo).id } : {}), ...(lengthFt !== undefined ? { lengthFt } : {}) };
         return [action];
       }),
   },
@@ -131,3 +133,12 @@ export const RISER_COMMANDS: Command[] = [
       }),
   },
 ];
+
+/** "120", "120'", "120 ft": feet; "none" or "" clears it. */
+export function backboneLengthArg(value: string): number | null {
+  const words = value.trim().toLowerCase();
+  if (words === "" || words === "none") return null;
+  const feet = Number(words.replace(/\s*(ft|feet|')$/, ""));
+  if (!Number.isFinite(feet) || feet <= 0 || feet > 5000) throw new ArgsError("Type the backbone's length in feet, like 120, or none to clear it");
+  return feet;
+}

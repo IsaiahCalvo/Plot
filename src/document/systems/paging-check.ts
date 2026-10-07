@@ -40,7 +40,7 @@ export function pagingChecks(host: SystemHost): SystemFinding[] {
 const TIE_INS = ["V12", "V15", "V16", "V17", "X12"];
 
 const isStation = (host: SystemHost, d: Device) => typicalCodeOf(host, d) === "V14";
-const zoneWords = (z: Zone) => `Zone ${z.number}${z.name ? ` ${z.name}` : ""}`;
+const zoneWords = (z: Zone) => `Zone ${[z.number, z.name].filter(Boolean).join(" ")}`;
 
 function zoneChecks(out: SystemFinding[], z: Zone): void {
   const devices = z.speakers.map((s) => s.device);
@@ -49,7 +49,7 @@ function zoneChecks(out: SystemFinding[], z: Zone): void {
     const fix = z.gauge > 16 ? "Use 16/2 (U1H) or split the zone" : "Split the zone";
     out.push(finding(P, "fail", "loss", `${zoneWords(z)} has ${fmt(z.watts)} W on ${z.longestFt} ft of ${z.gauge}/2; Bogen's chart allows ${z.maxFt} ft. ${fix}.`, devices));
   }
-  if (!z.amp && !z.pastChannels && z.speakers.some((s) => !s.ip)) out.push(finding(P, "warn", "noamp", `Feed ${zoneWords(z)} from an amplifier: type its zone number in an AMP's Zone field, one zone per channel.`, devices));
+  if (!z.amp && !z.pastChannels && z.speakers.some((s) => !s.ip)) out.push(finding(P, "warn", "noamp", `Feed ${zoneWords(z)} from an amplifier: type ${z.number ? "its zone number" : `\"${z.name}\"`} in an AMP's Zone field, one zone per channel.`, devices));
 }
 
 function ampChecks(out: SystemFinding[], zones: readonly Zone[]): void {
