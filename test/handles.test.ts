@@ -69,19 +69,38 @@ describe("which handles a Shape gets", () => {
     expect(handleModeFor(shape)).toBe("ends");
   });
 
-  it("gives a roomy rectangle Rayon's four corners and a turn zone off each one", () => {
+  it("gives a roomy rectangle Survey's set: four corners, four edge pills, the rotate handle and the pin", () => {
     const shape = rect(1, 1, 4, 3);
     const box = shapeBox(shape);
     const handles = boxHandles({ box, zoom: 1 });
-    expect(handles.map((handle) => handle.id)).toEqual(["mtr", "mtr", "mtr", "mtr", "tl", "tr", "br", "bl"]);
-    const zones = handles.filter((handle) => handle.shape === "rotate");
-    // Every zone sits outside the box, so a press on the body is never a turn.
-    for (const zone of zones) {
-      const inside =
-        zone.xIn > box.xIn && zone.xIn < box.xIn + box.widthIn && zone.yIn > box.yIn && zone.yIn < box.yIn + box.heightIn;
-      expect(inside).toBe(false);
-    }
-    expect(handles.some((handle) => handle.shape === "bar-h" || handle.shape === "bar-v")).toBe(false);
+    expect(handles.map((handle) => handle.id)).toEqual(["mt", "mr", "mb", "ml", "tl", "tr", "br", "bl", "mtr", "pin"]);
+    const rotate = handles.find((handle) => handle.shape === "rotate")!;
+    // The rotate handle sits on its stem above the top middle, outside the body.
+    expect(rotate.xIn).toBeCloseTo(box.xIn + box.widthIn / 2, 9);
+    expect(rotate.yIn).toBeLessThan(box.yIn);
+    // The pin starts in the middle (Visio).
+    expect(handles.find((handle) => handle.id === "pin")).toMatchObject({ xIn: box.xIn + box.widthIn / 2, yIn: box.yIn + box.heightIn / 2 });
+  });
+
+  it("puts the pin where he left it, and hides a centered pin on a small box", () => {
+    const box = { xIn: 0, yIn: 0, widthIn: 4, heightIn: 2 };
+    const moved = boxHandles({ box, zoom: 1, pin: { fx: 0, fy: 1 } }).find((handle) => handle.id === "pin");
+    expect(moved).toMatchObject({ xIn: 0, yIn: 2 });
+    const small = { xIn: 0, yIn: 0, widthIn: 0.25, heightIn: 0.25 };
+    expect(boxHandles({ box: small, zoom: 1 }).some((handle) => handle.id === "pin")).toBe(false);
+    expect(boxHandles({ box: small, zoom: 1, pin: { fx: 1, fy: 1 } }).some((handle) => handle.id === "pin")).toBe(true);
+  });
+
+  it("gives a Text box no rotate handle, because its words stay square to the page", () => {
+    const text: Shape = {
+      id: "t1",
+      layerId: "shapes",
+      geom: { kind: "text", origin: { xIn: 1, yIn: 1 }, widthIn: 3, heightIn: 1, text: "Note" } as Shape["geom"],
+      stroke: defaultStroke(),
+    };
+    const handles = handlesForShape({ shape: text, box: shapeBox(text), zoom: 1 });
+    expect(handles.some((handle) => handle.id === "mtr")).toBe(false);
+    expect(handles.filter((handle) => handle.shape === "square")).toHaveLength(4);
   });
 
   it("culls to corners, then to one grabber, as the box shrinks on screen", () => {
@@ -234,15 +253,18 @@ describe("a selected Device gets four corner handles", () => {
     }
     for (const zoom of [1, 4]) {
       const html = renderResizeHandlesHtml({ document, sheet, pxPerIn: PX_PER_IN, zoom });
-      expect(html.match(/data-handle="/g) ?? []).toHaveLength(4);
+      // Four round corners resize it; the rotate handle turns it about the pin.
+      expect(new Set(html.match(/data-resize-handle="[a-z]+"/g) ?? []).size).toBe(4);
+      expect(html.match(/class="handle handle-square kit-dot"/g) ?? []).toHaveLength(4);
       expect(html).toContain('data-handle="tl"');
       expect(html).toContain('data-resize-handle="nw"');
-      const width = html.match(/class="handle handle-square"[^>]*\swidth="([^"]+)"/);
-      expect(Number(width?.[1]) * zoom).toBeCloseTo(HANDLE_PX, 5);
-      // The whole square sits outside the 1/4 in glyph, so the symbol stays in sight.
-      const x = Number(html.match(/data-handle="tl"[^>]*\sx="([^"]+)"/)?.[1]);
+      expect(html).toMatch(/data-handle="mtr" data-handle-group/);
+      const dot = html.match(/class="handle handle-square kit-dot" data-handle="tl"[^>]*\scx="([^"]+)"[^>]*\sr="([^"]+)"/);
+      const r = Number(dot?.[2]);
+      expect(r * 2 * zoom).toBeCloseTo(11, 5);
+      // The whole dot sits outside the 1/4 in glyph, so the symbol stays in sight.
       const glyphLeft = (8 - 0.125) * PX_PER_IN;
-      expect(x + Number(width?.[1])).toBeLessThan(glyphLeft);
+      expect(Number(dot?.[1]) + r).toBeLessThan(glyphLeft);
     }
   });
 

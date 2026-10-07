@@ -36,7 +36,7 @@ export function panEnlargedPlan(id: string | null, paint = true): void {
 type Drag = { kind: "move" | "resize" | "pan"; downX: number; downY: number; grab: { xIn: number; yIn: number }; at: { xIn: number; yIn: number }; moved: boolean };
 
 /** Thin lines where a dragged frame met another view's edge or middle (viewports.ts snapFrame). */
-function showGuides(paper: HTMLElement, guides: readonly { axis: "x" | "y"; at: number }[]): void {
+export function showGuides(paper: HTMLElement, guides: readonly { axis: "x" | "y"; at: number }[]): void {
   for (const old of paper.querySelectorAll(".viewport-guide")) old.remove();
   for (const guide of guides) {
     const line = document.createElement("div");

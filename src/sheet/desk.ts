@@ -132,7 +132,7 @@ function generatedHitAt(desk: HTMLElement, x: number, y: number): PageGo | null 
 import { paperSvg, titleBlockEditFields, titleStripHtml, viewportBoxInches, type DeskFocus } from "./title-block.ts";
 import { STRIP_HEIGHT_IN, STRIP_INSET_Y_IN, STRIP_RIGHT_IN, STRIP_WIDTH_IN } from "./title-block-layout.ts";
 import { titleBlockCameraPolicy } from "./title-block-camera.ts";
-import { titleBlockDimHtml, viewportEdgeHtml } from "./edit-mode.ts";
+import { viewportEdgeHtml } from "./edit-mode.ts";
 import { clearFramePick, framePickedOn } from "./frame-pick.ts";
 import { devicesAt } from "./stack-pick.ts";
 import { UNDERLAY_FADED_MATRIX } from "../document/underlay-display.ts";
@@ -533,7 +533,6 @@ export function renderPaperHtml(input: DeskRenderInput, sheet: Sheet, opts: { li
             }
             ${renderSheetViewsHtml({ sheet: sheet, pxPerIn: PX_PER_IN, liveViewId: input.liveViewId })}
             ${renderEnlargedPlansHtml({ host: input.document, sheet: sheet, pxPerIn: PX_PER_IN, liveId: liveVp?.id ?? null, planHtml: planPicture, mainDevicesHtml: mainDevices })}
-            ${editing ? titleBlockDimHtml(paper.widthIn, paper.heightIn) : ""}
             <div class="title-strip ${input.focus === "titleBlock" ? "is-editing" : ""}" data-title-block="true">
               ${titleStripHtml({ sheet: sheet, document: input.document })}
               ${editing ? `<div class="title-edit">${titleBlockEditFields({ sheet: sheet, document: input.document })}</div>` : ""}
@@ -688,7 +687,7 @@ export function bindDesk(input: {
   onSelectItems?: (items: readonly PickItem[]) => void;
   onMoveShapes?: (ids: readonly string[], dxIn: number, dyIn: number, policy: EditPolicy) => void;
   onResizeShape?: (id: string, box: Box, policy: EditPolicy) => void;
-  onRotateShape?: (id: string, deg: number, policy: EditPolicy) => void;
+  onRotateShape?: (id: string, deg: number, policy: EditPolicy, center?: { xIn: number; yIn: number }) => void;
   onSetShapeEnd?: (id: string, end: ShapeEnd, point: ScalePoint, policy: EditPolicy) => void;
   onEditVertex?: (id: string, op: VertexOp, policy: EditPolicy) => void;
   onDeleteShapes?: (ids: readonly string[]) => void;
@@ -726,7 +725,7 @@ export function bindDesk(input: {
   onSelectNote?: (noteId: string | null) => void;
   onEditNote?: (noteId: string, patch: { number?: number; text?: string }) => void;
   onMoveNotes?: (xIn: number, yIn: number) => void;
-  onResizeNotes?: (widthIn: number, heightIn: number) => void;
+  onResizeNotes?: (box: { xIn: number; yIn: number; widthIn: number; heightIn: number }) => void;
   onAddNotes?: () => void;
   onMoveSheetTable?: (xIn: number, yIn: number) => void;
   onMoveSheetView?: (viewId: string, xIn: number, yIn: number) => void;
@@ -2097,7 +2096,7 @@ export function bindDesk(input: {
     onSelectNote: (noteId) => input.onSelectNote?.(noteId),
     onEditNote: (noteId, patch) => input.onEditNote?.(noteId, patch),
     onMoveNotes: (xIn, yIn) => input.onMoveNotes?.(xIn, yIn),
-    onResizeNotes: (widthIn, heightIn) => input.onResizeNotes?.(widthIn, heightIn),
+    onResizeNotes: (box) => input.onResizeNotes?.(box),
   });
 
   input.root.querySelector<HTMLButtonElement>("[data-add-notes]")?.addEventListener("click", () => {

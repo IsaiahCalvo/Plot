@@ -5,7 +5,7 @@ import { viewportBoxInches, type Sheet } from "./sheet.ts";
 export const NOTES_HEADING = "Note:" as const;
 
 export const MIN_NOTES_WIDTH_IN = 1.6;
-export const MIN_NOTES_HEIGHT_IN = 1.2;
+export const MIN_NOTES_HEIGHT_IN = 0.6;
 export const NOTE_TEXT_MAX = 8000;
 
 export const DEFAULT_NOTES_FRAME = {
@@ -34,6 +34,12 @@ export type NotesFrame = {
    * file from before frames were fitted.
    */
   readonly manualHeight?: boolean;
+  /**
+   * True once he moved or resized the frame: Plot keeps his spot. False: Plot
+   * keeps it in the corner with the most blank paper (sheet/notes-settle.ts).
+   * Absent only in a file from before; the parser decides (wasPlottedSpot).
+   */
+  readonly placed?: boolean;
 };
 
 export type Marker = {
@@ -99,6 +105,7 @@ export function emptyNotesFrame(paper: { widthIn: number; heightIn: number }): N
     heightIn,
     layerId: LAYER_NOTES,
     notes: [{ id: newId(), number: 1, text: "" }],
+    placed: false,
   };
 }
 
@@ -284,9 +291,13 @@ export function deleteNoteOn(sheet: Sheet, noteId: string): Sheet {
   };
 }
 
-export function moveNotesOn(sheet: Sheet, xIn: number, yIn: number): Sheet {
+export function moveNotesOn(sheet: Sheet, xIn: number, yIn: number, auto = false): Sheet {
   if (!sheet.notes) {
     throw new NotesError("This Sheet has no Notes to move");
+  }
+  if (auto && sheet.notes.placed === true) {
+    // He put it there; Plot does not move it again.
+    return sheet;
   }
   const box = requireNotesOnPaper(sheet, {
     xIn,
@@ -294,23 +305,27 @@ export function moveNotesOn(sheet: Sheet, xIn: number, yIn: number): Sheet {
     widthIn: sheet.notes.widthIn,
     heightIn: sheet.notes.heightIn,
   });
-  return { ...sheet, notes: { ...sheet.notes, xIn: box.xIn, yIn: box.yIn } };
+  return { ...sheet, notes: { ...sheet.notes, xIn: box.xIn, yIn: box.yIn, placed: !auto } };
 }
 
-export function resizeNotesOn(sheet: Sheet, widthIn: number, heightIn: number): Sheet {
+/**
+ * Resize the frame. With `at`, the top left moves too: a drag on the top or
+ * left edge (or a corner other than the bottom right) keeps the far side still.
+ */
+export function resizeNotesOn(sheet: Sheet, widthIn: number, heightIn: number, at?: { xIn: number; yIn: number }): Sheet {
   if (!sheet.notes) {
     throw new NotesError("This Sheet has no Notes to resize");
   }
   const box = requireNotesOnPaper(sheet, {
-    xIn: sheet.notes.xIn,
-    yIn: sheet.notes.yIn,
+    xIn: at?.xIn ?? sheet.notes.xIn,
+    yIn: at?.yIn ?? sheet.notes.yIn,
     widthIn,
     heightIn,
   });
   const dragged = Math.abs(box.heightIn - sheet.notes.heightIn) > 0.01 || sheet.notes.manualHeight === true;
   return {
     ...sheet,
-    notes: { ...sheet.notes, xIn: box.xIn, yIn: box.yIn, widthIn: box.widthIn, heightIn: box.heightIn, manualHeight: dragged },
+    notes: { ...sheet.notes, xIn: box.xIn, yIn: box.yIn, widthIn: box.widthIn, heightIn: box.heightIn, manualHeight: dragged, placed: true },
   };
 }
 

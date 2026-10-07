@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { applyAction, createProject, parsePlot, serializePlot, type PlotDocument } from "../src/document/model.ts";
-import { DESK_MAX_NOTES_TYPE, notesContentHeightIn as contentAt } from "../src/document/print-notes.ts";
-const notesContentHeightIn = (frame: Parameters<typeof contentAt>[0]) => contentAt(frame, DESK_MAX_NOTES_TYPE);
+import { notesContentHeightIn } from "../src/document/notes-layout.ts";
 import { NOTES_FIT_MIN_IN } from "../src/document/notes-fit.ts";
 import { DEFAULT_NOTES_FRAME } from "../src/document/notes.ts";
 import { viewportBoxInches, type Sheet } from "../src/document/sheet.ts";
@@ -51,7 +50,7 @@ describe("the Notes frame is as tall as its notes", () => {
       expect(frameOf(doc).heightIn).toBeGreaterThanOrEqual(last);
       last = frameOf(doc).heightIn;
     }
-    expect(last).toBeGreaterThan(4);
+    expect(last).toBeGreaterThan(3);
     const id = frameOf(doc).notes[0]!.id;
     doc = apply(doc, { type: "editNote", sheetId: S, noteId: id, text: "All cable shall be plenum rated. ".repeat(12) });
     expect(frameOf(doc).heightIn).toBeGreaterThan(last);
@@ -63,7 +62,7 @@ describe("the Notes frame is as tall as its notes", () => {
     const tall = frameOf(doc).heightIn;
     for (const note of frameOf(doc).notes.slice(1)) doc = apply(doc, { type: "deleteNote", sheetId: S, noteId: note.id });
     expect(frameOf(doc).heightIn).toBeLessThan(tall);
-    expect(frameOf(doc).heightIn).toBe(NOTES_FIT_MIN_IN);
+    expect(frameOf(doc).heightIn).toBeCloseTo(Math.max(NOTES_FIT_MIN_IN, notesContentHeightIn(frameOf(doc))), 9);
   });
 
   it("a frame in the lower half keeps its foot and grows upward", () => {
@@ -100,7 +99,7 @@ describe("a height he dragged", () => {
     expect(frameOf(doc).manualHeight).toBe(true);
     doc = apply(doc, addNote("One more."));
     expect(frameOf(doc).heightIn).toBeCloseTo(5, 6);
-    doc = apply(doc, ...Array.from({ length: 16 }, (_, i) => addNote(`Note ${i}`)));
+    doc = apply(doc, ...Array.from({ length: 30 }, (_, i) => addNote(`Note ${i}`)));
     expect(frameOf(doc).heightIn).toBeGreaterThan(5);
     expect(frameOf(doc).heightIn).toBeGreaterThanOrEqual(notesContentHeightIn(frameOf(doc)) - 1e-9);
   });

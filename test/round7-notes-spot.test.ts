@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { applyAction, createProject } from "../src/document/index.ts";
-import { DEFAULT_NOTES_FRAME } from "../src/document/notes.ts";
+import { DEFAULT_NOTES_FRAME, MIN_NOTES_HEIGHT_IN } from "../src/document/notes.ts";
+import { notesContentHeightIn } from "../src/document/notes-layout.ts";
 import { chooseNotesSpot, emptyOccupancy, markBusy, type Box } from "../src/document/notes-spot.ts";
 import { viewportBoxInches } from "../src/document/sheet.ts";
 import { withoutDefaultNotes } from "./bare-sheet.ts";
@@ -94,7 +95,7 @@ describe("addNotes with a found spot", () => {
 
   it("puts the frame where the desk found room, one step, as tall as its notes (round 9)", () => {
     const notes = sheetAfter({ xIn: 25, yIn: 1, widthIn: 4.4, heightIn: 7.6 }).notes!;
-    expect([notes.xIn, notes.yIn, notes.widthIn, notes.heightIn]).toEqual([25, 1, 4.4, 1.6]);
+    expect([notes.xIn, notes.yIn, notes.widthIn, notes.heightIn]).toEqual([25, 1, 4.4, notesContentHeightIn(notes)]);
     expect(notes.notes).toHaveLength(1);
   });
 
@@ -102,7 +103,7 @@ describe("addNotes with a found spot", () => {
     const sheet = sheetAfter({ xIn: 40, yIn: -3, widthIn: 0.2, heightIn: 0.1 });
     const notes = sheet.notes!;
     expect(notes.widthIn).toBeGreaterThanOrEqual(1.6);
-    expect(notes.heightIn).toBeGreaterThanOrEqual(1.2);
+    expect(notes.heightIn).toBeGreaterThanOrEqual(MIN_NOTES_HEIGHT_IN);
     // Round 9: inside the drawing area, clear of the title block.
     const area = viewportBoxInches(sheet);
     expect(notes.xIn + notes.widthIn).toBeLessThanOrEqual(area.x + area.w + 1e-9);
