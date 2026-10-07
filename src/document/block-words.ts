@@ -1,3 +1,4 @@
+import { abbreviationMeaning } from "./abbreviations.ts";
 import type { Block } from "./device.ts";
 
 /**
@@ -71,4 +72,16 @@ export function blockWord(block: Pick<Block, "name" | "figure">, seriesName: str
 /** "Interior strobe" as a Legend row reads, "Interior Strobe"; capitals inside a word stay. */
 export function titleWords(text: string): string {
   return text.replace(/(^|[\s(])([a-z])/g, (_, lead: string, letter: string) => `${lead}${letter.toUpperCase()}`);
+}
+
+/** A Block named by a code ("C", "WAP"): capitals and digits, six at most. */
+export const isBlockCode = (name: string): boolean => /^[A-Z][A-Z0-9/-]{0,5}$/.test(name.trim());
+
+/**
+ * A Block's name in words, as the Legend prints it before he rewords a row: a code's
+ * meaning ("C" is "Camera"), else its Series' word, else the name as typed.
+ */
+export function blockPlainName(block: Pick<Block, "name" | "figure">, seriesName: string): string {
+  const code = isBlockCode(block.name) ? block.name.trim() : "";
+  return (code && abbreviationMeaning(code)) || (code ? titleWords(blockWord(block, seriesName)) : block.name);
 }
