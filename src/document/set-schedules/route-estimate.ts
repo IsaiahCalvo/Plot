@@ -197,6 +197,9 @@ const near = (a: number, b: number, tolerance: number): boolean => Math.abs(a - 
  */
 function viaStack(host: Host, sheet: Sheet, scale: number, at: Point, landing: Closet): Option | null {
   const mine = sheet.viewport.underlay?.placement;
+  // Two plans of one floor sit side by side, not stacked: a closet on this floor's other plan keeps the
+  // blank length until he types the backbone's length (bughunt 17 ruling), not "down 0 floors".
+  if (sheet.buildingFloor === landing.buildingFloor) return null;
   if (!mine || (sheet.building ?? "").trim().toLowerCase() !== (landing.building ?? "").trim().toLowerCase()) return null;
   for (const other of host.sections.flatMap((section) => section.sheets)) {
     const theirs = other.viewport.underlay?.placement;
