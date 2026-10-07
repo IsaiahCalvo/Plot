@@ -9,8 +9,9 @@ import { armPx, isCenterPin, kitFactor, kitFrame, kitTier, pinPoint, type Pin } 
  * Spec 5.2 fixes the sizes in screen pixels and 5.3 fixes the set per kind.
  * Handles live inside the paper SVG, which the camera then scales by zoom, so
  * a screen-pixel size has to be converted to user units with `px / zoom`.
- * Survey's `sqrt(1 / zoom)` is for handles that already live in screen space;
- * applying it here as well shrank Fit-sheet corners to 3 px (audit A-1).
+ * The box kit then grows its sizes with Survey's `sqrt` rule (handle-kit.ts
+ * `kitFactor`): Survey's overlay lives in page units, so its handles grow
+ * with the square root of the zoom on screen (handles v2, research section 7).
  */
 
 /**
