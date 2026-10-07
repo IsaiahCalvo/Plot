@@ -132,7 +132,7 @@ function generatedHitAt(desk: HTMLElement, x: number, y: number): PageGo | null 
 import { paperSvg, titleBlockEditFields, titleStripHtml, viewportBoxInches, type DeskFocus } from "./title-block.ts";
 import { STRIP_HEIGHT_IN, STRIP_INSET_Y_IN, STRIP_RIGHT_IN, STRIP_WIDTH_IN } from "./title-block-layout.ts";
 import { titleBlockCameraPolicy } from "./title-block-camera.ts";
-import { titleBlockDimHtml, viewportEdgeHtml } from "./edit-mode.ts";
+import { viewportEdgeHtml } from "./edit-mode.ts";
 import { clearFramePick, framePickedOn } from "./frame-pick.ts";
 import { devicesAt } from "./stack-pick.ts";
 import { UNDERLAY_FADED_MATRIX } from "../document/underlay-display.ts";
@@ -533,7 +533,6 @@ export function renderPaperHtml(input: DeskRenderInput, sheet: Sheet, opts: { li
             }
             ${renderSheetViewsHtml({ sheet: sheet, pxPerIn: PX_PER_IN, liveViewId: input.liveViewId })}
             ${renderEnlargedPlansHtml({ host: input.document, sheet: sheet, pxPerIn: PX_PER_IN, liveId: liveVp?.id ?? null, planHtml: planPicture, mainDevicesHtml: mainDevices })}
-            ${editing ? titleBlockDimHtml(paper.widthIn, paper.heightIn) : ""}
             <div class="title-strip ${input.focus === "titleBlock" ? "is-editing" : ""}" data-title-block="true">
               ${titleStripHtml({ sheet: sheet, document: input.document })}
               ${editing ? `<div class="title-edit">${titleBlockEditFields({ sheet: sheet, document: input.document })}</div>` : ""}
