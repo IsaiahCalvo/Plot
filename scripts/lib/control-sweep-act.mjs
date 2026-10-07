@@ -31,7 +31,12 @@ export function savedWhat(beforeStore, afterStore) {
       continue;
     }
     for (const [path, doc] of now) {
-      const old = was.get(path) ?? {};
+      // The job's first save after a fresh start: everything is new, so say so once.
+      if (!was.has(path)) {
+        out.add("the job's first save");
+        continue;
+      }
+      const old = was.get(path);
       for (const field of new Set([...Object.keys(old), ...Object.keys(doc)])) if (JSON.stringify(old[field]) !== JSON.stringify(doc[field])) out.add(field);
     }
   }

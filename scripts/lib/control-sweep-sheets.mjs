@@ -51,6 +51,14 @@ export const SHEET_SURFACES = [
     await page.locator("[data-pc-lock]:visible").first().click();
     await page.waitForTimeout(600);
   }),
+  // A locked page whose sources changed since: Update and Compare show.
+  panel("Right panel on a locked C01 that is out of date", async (page) => {
+    await openSheet(page, "C1");
+    await page.locator("[data-pc-lock]:visible").first().click();
+    await page.waitForTimeout(600);
+    await page.selectOption("[data-pc-main]", { index: 1 });
+    await page.waitForTimeout(800);
+  }),
 ];
 
 const SCHEDULES = ["camera", "door", "patching", "access", "cable", "av", "bom", "lens", "zones", "amps", "stations", "clocks", "enclosure", "board", "termination", "cableTypes"];
@@ -62,8 +70,8 @@ export const openSchedule = async (page, kind) => {
   await page.waitForTimeout(1200);
 };
 
-// The grid's first row of cells: each is typed into, as he would.
-const FIRST_ROW = ".schedule-card .jss_worksheet tbody tr:first-child td[data-x]";
+// The grid's first row, its first eight cells: each is typed into, as he would.
+const FIRST_ROW = ".schedule-card .jss_worksheet tbody tr:first-child td[data-x]:nth-child(-n+9)";
 const card = (name, setup) => ({ name, where: "schedule card", root: ".schedule-card", round: 2, pdf: true, extra: FIRST_ROW, skip: ["jss_textarea", "sc-grid-sink"], setup });
 
 export const SCHEDULE_SURFACES = [
