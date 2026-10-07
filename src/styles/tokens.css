@@ -218,11 +218,17 @@
   /* A strip that grows out of a card's edge (search, mode strip). */
   --dur-grow: 160ms;
   --ease-grow: cubic-bezier(0.2, 0, 0, 1);
+  /* Title block Expand (title-block-expand.css): the copy's flight, and the
+     dim and blur over the Sheet behind it. */
+  --dur-expand: 280ms;
+  --scrim-canvas: color-mix(in srgb, var(--desk) 58%, transparent);
+  --blur-canvas: 3px;
 }
 
 @media (prefers-reduced-motion: reduce) {
   :root {
     --dur-grow: 0ms;
+    --dur-expand: 0ms;
     --dur-fast: 0ms;
     --dur-fade: 0ms;
     --dur-slow: 0ms;
