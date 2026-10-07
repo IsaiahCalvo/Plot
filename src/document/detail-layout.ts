@@ -144,6 +144,30 @@ function drawingTopOf(titleRows: number): number {
   return TITLE_BASELINE_IN + (titleRows - 1) * lineIn(DETAIL_TITLE_PT) + 0.25;
 }
 
+/**
+ * How one generated detail sits in a column `inner` wide and `tall` high:
+ * stacked, or cut at its widest clear band with the halves side by side.
+ * Side by side wins when the stack is too tall for Schneider's 5.04 pt body
+ * words and the halves print bigger (T1's W1, 2026-10-04; the pole camera
+ * beside N1 on O01, UI audit 20), or, alone on its Sheet, when the stack
+ * would be a thin strip down the page. `box` is the drawing's size in its own
+ * units, `fixed` the paper between the halves.
+ */
+export function fitColumn(column: GeneratedColumn, inner: number, tall: number, alone: boolean): { scale: number; box: { w: number; h: number }; fixed: number; halves: readonly [GeneratedColumn, GeneratedColumn] | null } {
+  const box = column.box;
+  const scale = Math.min(inner / box.w, tall / box.h, MAX_DETAIL_SCALE);
+  const halves = scale < SCHNEIDER_BODY_SCALE * 0.999 || alone ? splitColumn(column) : null;
+  if (halves) {
+    const side = sideBySideScale(halves, inner, tall, MAX_DETAIL_SCALE);
+    const short = scale < SCHNEIDER_BODY_SCALE * 0.999 && side > scale * 1.02;
+    const narrow = alone && box.w * scale < inner * NARROW_SHARE;
+    if (side >= scale * 0.999 && (narrow || short)) {
+      return { scale: side, box: { w: halves[0].box.w + halves[1].box.w, h: Math.max(halves[0].box.h, halves[1].box.h) }, fixed: SIDE_GAP_IN, halves };
+    }
+  }
+  return { scale, box: { w: box.w, h: box.h }, fixed: 0, halves: null };
+}
+
 /** Equal-column scales this far apart (largest over smallest) make a Sheet read as two type sizes. */
 const SCALE_SPREAD = 1.1;
 
@@ -177,25 +201,26 @@ export function detailColumns(input: {
   const fits = input.typicals.map((typical) => {
     const generated = generatedColumn(typical, input.heights);
     if (!generated?.ok) return null;
-    const box = generated.column.box;
     const tall = Math.max(0.5, input.h - PAD_IN - top);
-    return { box, tall, own: Math.min(inner / box.w, tall / box.h, MAX_DETAIL_SCALE) };
+    const fit = fitColumn(generated.column, inner, tall, false);
+    return { box: fit.box, fixed: fit.fixed, tall, own: fit.scale };
   });
   if (fits.some((fit) => fit === null)) return equal;
-  const sure = fits as { box: { w: number; h: number }; tall: number; own: number }[];
+  const sure = fits as { box: { w: number; h: number }; fixed: number; tall: number; own: number }[];
   const owns = sure.map((fit) => fit.own);
   if (Math.max(...owns) / Math.min(...owns) < SCALE_SPREAD) return equal;
   const widths = sure.reduce((sum, fit) => sum + fit.box.w, 0);
-  const scale = Math.min((input.w - PAD_IN * 2 * count) / widths, ...sure.map((fit) => fit.tall / fit.box.h), MAX_DETAIL_SCALE);
+  const fixed = sure.reduce((sum, fit) => sum + fit.fixed, 0);
+  const scale = Math.min((input.w - PAD_IN * 2 * count - fixed) / widths, ...sure.map((fit) => fit.tall / fit.box.h), MAX_DETAIL_SCALE);
   // The shared scale is the smallest column's own (a tall detail sets it): equal columns hold every
   // drawing at it, so the Sheet still prints one scale. L01 printed 11.3, 10.6 and 9.1 pt words (UI audit 3).
   if (scale <= Math.min(...owns) * 1.001) return { edges: equal.edges, scale: Math.min(...owns) };
   // The paper left over goes to every column alike, so the drawings keep their gaps.
-  const spare = (input.w - sure.reduce((sum, fit) => sum + fit.box.w * scale + PAD_IN * 2, 0)) / count;
+  const spare = (input.w - sure.reduce((sum, fit) => sum + fit.box.w * scale + fit.fixed + PAD_IN * 2, 0)) / count;
   let x = 0;
   const edges = sure.map((fit) => {
     const left = x;
-    x += fit.box.w * scale + PAD_IN * 2 + spare;
+    x += fit.box.w * scale + fit.fixed + PAD_IN * 2 + spare;
     return [left, x] as const;
   });
   return { edges, scale };
@@ -244,15 +269,13 @@ export function detailItems(input: {
       const box = generated.column.box;
       const tall = Math.max(0.5, input.h - PAD_IN - y);
       const scale = Math.min(inner / box.w, tall / box.h, shared);
-      // Alone on its Sheet, a tall narrow stack: the mounting view beside the wiring, at no smaller a scale.
-      const halves = input.typicals.length === 1 && input.columns === 1 ? splitColumn(generated.column) : null;
-      const side = halves ? sideBySideScale(halves, inner, tall, MAX_DETAIL_SCALE) : 0;
-      // Or a stack too tall for Schneider's 5.04 pt body words (T1's W1): side by side reaches them (2026-10-04).
-      const short = scale < SCHNEIDER_BODY_SCALE * 0.999 && side > scale * 1.02;
-      if (halves && side >= scale * 0.999 && (box.w * scale < inner * NARROW_SHARE || short)) {
-        const [a, b] = halves;
+      // A tall stack beside its neighbours, or a thin strip alone: the mounting view beside the wiring (fitColumn).
+      const fit = fitColumn(generated.column, inner, tall, input.typicals.length === 1 && input.columns === 1);
+      if (fit.halves) {
+        const side = Math.min(fit.scale, shared);
+        const [a, b] = fit.halves;
         let x = left + (inner - (a.box.w + b.box.w) * side - SIDE_GAP_IN) / 2;
-        for (const half of halves) {
+        for (const half of fit.halves) {
           items.push({ kind: "generated", x, y, scale: side, column: half, typicalId: typical.id });
           x += half.box.w * side + SIDE_GAP_IN;
         }
