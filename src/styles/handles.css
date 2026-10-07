@@ -99,6 +99,47 @@
     alias;
 }
 
+/* The same kit on an HTML box (the Note: box): a round dot on each corner and a
+   pill on each edge middle, sized in screen px through the desk zoom, with an
+   invisible pad round each (32 px with a mouse, 44 px with a finger). */
+.notes-handle.kit-html {
+  width: calc(var(--hw, 11) * 1px / var(--desk-zoom, 1));
+  height: calc(var(--hh, 11) * 1px / var(--desk-zoom, 1));
+  border: calc(1px / var(--desk-zoom, 1)) solid var(--handle-ring);
+  background: var(--handle-fill);
+  filter: var(--handle-shadow);
+}
+
+.notes-handle.kit-html-dot {
+  border-radius: 50%;
+}
+
+.notes-handle.kit-html-pill {
+  border-radius: calc(4px / var(--desk-zoom, 1));
+}
+
+.notes-handle.kit-html:hover {
+  background: var(--handle-hover);
+}
+
+.notes-handle.kit-html::before {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: calc(32px / var(--desk-zoom, 1));
+  height: calc(32px / var(--desk-zoom, 1));
+  transform: translate(-50%, -50%);
+  border-radius: 25%;
+}
+
+@media (pointer: coarse) {
+  .notes-handle.kit-html::before {
+    width: calc(44px / var(--desk-zoom, 1));
+    height: calc(44px / var(--desk-zoom, 1));
+  }
+}
+
 /* The Device frame's layer passes presses only to its handles. */
 .resize-layer .kit-pad {
   pointer-events: auto;

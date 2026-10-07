@@ -3,28 +3,36 @@ import { clampNotesBox, snapNotesMove, snapNotesResize, type Guide } from "../do
 import type { Sheet } from "../document/sheet.ts";
 import type { PaperRect } from "../document/viewports.ts";
 import { showGuides } from "./enlarged-plan-bind.ts";
-import { cornerOf, cursorForHandle, resizedBox } from "./handle-drag.ts";
-import { CORNER_IDS, EDGE_IDS, HANDLE_PX, type HandleId } from "./handles.ts";
+import { cornerOf, cursorForHandle } from "./handle-drag.ts";
+import { KIT, resizeAbout, resizeAnchorFor } from "./handle-kit.ts";
+import { CORNER_IDS, EDGE_IDS, type HandleId } from "./handles.ts";
 import { PX_PER_IN } from "./camera.ts";
 import { paperInchesFromClient } from "./notes.ts";
 
 /**
- * The Note: box's move and resize, in one place, on Plot's shared handle code
- * (handles.ts ids and size, handle-drag.ts anchors, cursors and resize math,
- * viewports.ts snapping). Picked, it shows Rayon's eight white squares: four
- * corners and four edge middles. A press anywhere else on the box drags it;
- * a click on a note's words (no drag) types in it. Alt drags without snapping.
+ * The Note: box's move and resize, in one place, on Plot's shared handle kit
+ * (handle-kit.ts: Survey's look and draw.io's resize rule; viewports.ts
+ * snapping). Picked, it shows Survey's eight grabbers: round corners and a
+ * pill on each edge middle. A press anywhere else on the box drags it; a click
+ * on a note's words (no drag) types in it. Alt drags without snapping, Shift
+ * keeps the proportions, and Ctrl or Cmd resizes from the center. The box
+ * never turns, so it has no rotate handle and no pin.
  */
 
 export const NOTES_HANDLE_IDS: readonly HandleId[] = [...CORNER_IDS, ...EDGE_IDS];
 
 const UNIT = { xIn: 0, yIn: 0, widthIn: 100, heightIn: 100 };
 
-/** The eight handles, placed in percent of the box so they ride its size; draw.css shows them when picked. */
+/** The eight handles, placed in percent of the box so they ride its size; handles.css draws and shows them when picked. */
 export function notesHandlesHtml(): string {
   return NOTES_HANDLE_IDS.map((id) => {
     const at = cornerOf(id, UNIT);
-    return `<span class="notes-handle" data-notes-handle="${id}" style="left:${at.xIn}%;top:${at.yIn}%;cursor:${cursorForHandle(id)};--handle-px:${HANDLE_PX}" aria-hidden="true"></span>`;
+    const edge = (EDGE_IDS as readonly string[]).includes(id);
+    const across = id === "mt" || id === "mb";
+    const w = edge ? (across ? KIT.pillLong : KIT.pillShort) : KIT.cornerR * 2;
+    const h = edge ? (across ? KIT.pillShort : KIT.pillLong) : KIT.cornerR * 2;
+    const look = edge ? "kit-html-pill" : "kit-html-dot";
+    return `<span class="notes-handle kit-html ${look}" data-notes-handle="${id}" style="left:${at.xIn}%;top:${at.yIn}%;cursor:${cursorForHandle(id)};--hw:${w};--hh:${h}" aria-hidden="true"></span>`;
   }).join("");
 }
 
@@ -106,8 +114,13 @@ export function bindNotesDrag(input: {
       input.onMove(live.xIn, live.yIn);
       return;
     }
-    const raw = resizedBox({ handle: drag.handle, box: drag.start, pointer: at });
-    const next = event.altKey ? { box: clampNotesBox(sheet, raw), guides: [] } : snapNotesResize(sheet, raw, drag.handle);
+    // draw.io's rule: Shift keeps the proportions, Ctrl or Cmd holds the center still.
+    const centered = event.ctrlKey || event.metaKey;
+    const anchor = resizeAnchorFor({ handle: drag.handle, box: drag.start, toPin: centered });
+    const raw = resizeAbout({ handle: drag.handle, box: drag.start, pointer: at, anchor, constrained: event.shiftKey });
+    // Snapping one edge would pull a centered or proportional resize out of true.
+    const free = event.altKey || centered || event.shiftKey;
+    const next = free ? { box: clampNotesBox(sheet, raw), guides: [] } : snapNotesResize(sheet, raw, drag.handle);
     place(next.box, next.guides);
     input.onResize(live);
   });

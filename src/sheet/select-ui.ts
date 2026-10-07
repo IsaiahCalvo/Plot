@@ -71,8 +71,11 @@ export function renderResizeHandlesHtml(input: {
   const box = deviceFrameBox(glyph, zoom, touch);
   const glyphPx = Math.min(glyph.widthIn, glyph.heightIn) * PX_PER_IN * zoom;
   if (glyphPx < (touch ? SMALL_DEVICE_TOUCH_PX : SMALL_DEVICE_PX)) {
-    // Too small for resize squares: four blue corner ticks. W,H in the panel still resizes.
-    return svg(cornerTicksSvg(box, input.pxPerIn, zoom));
+    // Too small for resize grabbers: four blue corner ticks. W,H in the panel still resizes.
+    // The rotate handle stays on its stem above, as Survey keeps it on a tiny mark.
+    const turn = boxHandles({ box, zoom, alwaysAll: true }).filter((handle) => handle.shape === "rotate");
+    const own = (handle: Handle): string => `data-handle="${handle.id}" data-handle-group data-device-id="${escapeAttr(device.id)}"`;
+    return svg(`${cornerTicksSvg(box, input.pxPerIn, zoom)}${kitSvg({ handles: turn, box, px: input.pxPerIn, zoom, own })}`);
   }
   // The shared kit (handle-kit.ts): Survey's round corners resize the glyph
   // (device-drag.ts owns that), and the rotate handle and the pin turn the
