@@ -91,7 +91,9 @@ function placeDevice(sheet: Sheet, device: Device, point: (p: Point) => Point, t
   const next = clampToViewport(sheet, point({ xIn: device.placement.xIn, yIn: device.placement.yIn }));
   const placed = { ...device, placement: { ...device.placement, ...next } };
   if (!turn) return placed;
-  const deg = normalRotation((device.rotationDeg ?? 0) + turn) ?? 0;
+  // A camera with no Rotation is drawn at its heading (plan-symbols.ts symbolTurnDeg), so it turns from there.
+  const from = device.rotationDeg ?? (device.view?.headingDeg !== undefined ? Math.round(device.view.headingDeg) : 0);
+  const deg = normalRotation(from + turn) ?? 0;
   const { rotationDeg: _old, ...rest } = placed;
   return deg ? { ...rest, rotationDeg: deg } : rest;
 }
@@ -135,6 +137,8 @@ function carriedFields(device: Device): Partial<Device> {
     ...(device.view ? { view: structuredClone(device.view) } : {}),
     ...(device.homeClosetId ? { homeClosetId: device.homeClosetId } : {}),
     ...(device.rotationDeg ? { rotationDeg: device.rotationDeg } : {}),
+    // The pin he moved rides with the copy, as Visio copies a shape's PinX and PinY.
+    ...(device.pin ? { pin: { ...device.pin } } : {}),
     // An existing or demolished Device copies as one; a relocated one's old spot is its own, so its copy is New.
     ...(device.status && device.status !== "relocate" ? { status: device.status } : {}),
   };

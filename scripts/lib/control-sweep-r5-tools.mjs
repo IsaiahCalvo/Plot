@@ -18,7 +18,8 @@ async function ready(page) {
   return enterPlan(page);
 }
 
-export const MODIFY_CHECKS = MODIFY.map((check) => ({
+/** Each tool used on B01, the saved job read back, and B01 issued before and after (sweep 6 reuses it). */
+export const modifyChecks = (list) => list.map((check) => ({
   control: `${check.name}`,
   expected: "changes the drawing the way the tool says, and B01 prints it",
   run: async (page, { fresh }) => {
@@ -44,6 +45,8 @@ export const MODIFY_CHECKS = MODIFY.map((check) => ({
     return said(ok && change !== "", `${counts(d)}; B01: ${change || "no change"}${ok ? "" : `; it said: ${said1 || "nothing"}`}`);
   },
 }));
+
+export const MODIFY_CHECKS = modifyChecks(MODIFY);
 
 const trimmed = async (page) => {
   const c = await ready(page);

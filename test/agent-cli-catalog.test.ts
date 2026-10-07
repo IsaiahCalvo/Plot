@@ -39,12 +39,14 @@ const ALL = [
   "setDeviceCable", "setDeviceLinkText", "setDeviceTag", "setDeviceTypical", "setDeviceView", "setDimensionStyle", "setFloorRule", "setFrontCombine",
   "setHomeCloset", "setLastOpenSheet", "setLayerColor", "setMainCloset", "setMarkerPuff", "setMatchLineTarget", "setPatchingTableStyle",
   "setRiserSystems", "setRunEnd", "setRunLabel", "setRunPathway", "setShapeEnd", "setShapeStroke", "setSheetBuilding", "setSheetBuildingFloor",
-  "setSheetLayerHidden", "setSheetLayerLocked", "setSheetViewZoom", "setSymbolStyle", "setTagStyle", "setTextBackground", "setTypicalCode",
+  "setSheetLayerHidden", "setSheetLayerLocked", "setSheetViewZoom", "setSymbolStyle", "setTagStyle", "setTextBackground", "setTextSize", "setTypicalCode",
   "setTypicalWiring", "setUnderlayDisplay", "trimAt", "trimShape", "ungroupSelection", "unlinkDimension", "useProjectSymbolSize",
   // Wave 2 and 2b: front list sheet, riser labels, system diagram, enlarged plans, job mounting heights.
   "addListSheet", "addSystemDiagram", "enlargedPlan", "moveRiserLabel", "resetMountingHeight", "resetRiserLabels", "setMountingHeight", "setSheetOwnSite",
   // Round 2: set-wide paper, Device rotation.
   "setPrintPaper", "setDeviceRotation",
+  // Handles 2: Visio's pin on a Device and its Block.
+  "setDevicePin", "setBlockPin",
   // Tools 2: coverage circles and radio beams.
   "setDeviceRange", "aimRadios",
   // Trace: the building axis, the photo kept off the print, and fill on a traced outline.

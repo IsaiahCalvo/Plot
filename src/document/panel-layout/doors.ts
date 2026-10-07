@@ -173,40 +173,78 @@ function nearestFloorPanel(access: readonly JobPanel[], floor: number): JobPanel
 const SEALED = new Map([VERKADA_AC12, VERKADA_AC41, VERKADA_AC42, VERKADA_AC43, VERKADA_AC62].map((board) => [board.model, board.doors]));
 const roomFor = (panel: JobPanel): number => SEALED.get(panel.model.trim().toUpperCase()) ?? Number.POSITIVE_INFINITY;
 
+/** A man-trap door (A10): its interlock run ("IL") lands in its partner's lock loop, so the pair shares a panel. */
+const isManTrapDoor = (door: JobDoor): boolean => Boolean(door.wiring?.cables.some((cable) => cable.id === "IL"));
+
+/** A man-trap pair no panel had two free ports for (bughunt 20, Left 3). */
+export type SplitManTrap = readonly [JobDoor, JobDoor];
+
 /**
  * The panel each door lands on, by door id. LENS panels take no doors unless named.
  * A door Plot places itself goes to the nearest panel that still has a free port, so a full AC42 hands
  * the next door to the AC42 beside it instead of leaving it on "No free port" (bughunt 19).
+ * Man-trap doors Plot places go two by two (in door order, per nearest panel), each pair to the nearest
+ * panel with two free ports, so a full panel never splits a pair (bughunt 20). A pair no panel has room
+ * for goes into `splits`.
  */
-export function assignDoors(doors: readonly JobDoor[], panels: readonly JobPanel[], buildingOf: (device: Device) => string = () => ""): Map<string, JobPanel> {
+export function assignDoors(doors: readonly JobDoor[], panels: readonly JobPanel[], buildingOf: (device: Device) => string = () => "", splits: SplitManTrap[] = []): Map<string, JobPanel> {
   const out = new Map<string, JobPanel>();
   const access = panels.filter((panel) => panel.family !== "lens");
   const used = new Map<JobPanel, number>();
   const take = (panel: JobPanel) => used.set(panel, (used.get(panel) ?? 0) + 1);
-  const free = (panel: JobPanel) => (used.get(panel) ?? 0) < roomFor(panel);
+  const free = (panel: JobPanel, n = 1) => (used.get(panel) ?? 0) + n <= roomFor(panel);
+  const fixedOf = (door: JobDoor): JobPanel | undefined => {
+    const named = door.panelText.toLowerCase();
+    return (door.landedOnId ? panels.find((item) => item.device.id === door.landedOnId) : undefined) ?? (named ? panels.find((item) => item.tag.toLowerCase() === named) : undefined);
+  };
   // Doors he landed or named take their ports first.
   for (const door of doors) {
-    const named = door.panelText.toLowerCase();
-    const fixed = door.landedOnId ? panels.find((item) => item.device.id === door.landedOnId) : named ? panels.find((item) => item.tag.toLowerCase() === named) : undefined;
+    const fixed = fixedOf(door);
     if (fixed) take(fixed);
   }
-  for (const door of doors) {
-    const named = door.panelText.toLowerCase();
-    const landed = door.landedOnId ? panels.find((item) => item.device.id === door.landedOnId) : undefined;
-    let panel = landed ?? (named ? panels.find((item) => item.tag.toLowerCase() === named) : undefined);
-    if (!panel && !named) {
-      const near = [...access].sort((a, b) => distance(door.lead, a.device) - distance(door.lead, b.device));
-      const onPlan = near.find((item) => Number.isFinite(distance(door.lead, item.device)));
-      // A door's cables stay in its building: a panel in the same building first (bughunt 15).
-      const home = buildingOf(door.lead).toLowerCase();
-      const here = access.filter((item) => buildingOf(item.device).toLowerCase() === home);
-      panel = onPlan ?? nearestFloorPanel(here.length > 0 ? here : access, door.floor);
-      if (panel && !free(panel)) {
-        // The next panel with room: on the plan by distance, else in the same closet room on any floor.
-        const spare = near.filter((item) => Number.isFinite(distance(door.lead, item.device))).find(free)
-          ?? access.find((item) => item !== panel && item.room && item.room === panel!.room && free(item));
-        if (spare) panel = spare;
+  const nearOf = (door: JobDoor) => [...access].sort((a, b) => distance(door.lead, a.device) - distance(door.lead, b.device));
+  /** The panel Plot would pick with every port free: on the plan by distance, else by building and floor. */
+  const natural = (door: JobDoor): JobPanel | undefined => {
+    const onPlan = nearOf(door).find((item) => Number.isFinite(distance(door.lead, item.device)));
+    // A door's cables stay in its building: a panel in the same building first (bughunt 15).
+    const home = buildingOf(door.lead).toLowerCase();
+    const here = access.filter((item) => buildingOf(item.device).toLowerCase() === home);
+    return onPlan ?? nearestFloorPanel(here.length > 0 ? here : access, door.floor);
+  };
+  /** The next panel with room for n doors: the natural one, on the plan by distance, else in the same closet room on any floor. */
+  const roomy = (door: JobDoor, panel: JobPanel, n: number): JobPanel | undefined =>
+    free(panel, n) ? panel
+      : nearOf(door).filter((item) => Number.isFinite(distance(door.lead, item.device))).find((item) => free(item, n))
+        ?? access.find((item) => item !== panel && item.room && item.room === panel.room && free(item, n));
+  // Man-trap pairs first, so the two halves find two ports side by side.
+  const auto = doors.filter((door) => !door.panelText && !door.landedOnId);
+  const traps = new Map<JobPanel, JobDoor[]>();
+  for (const door of auto.filter(isManTrapDoor)) {
+    const panel = natural(door);
+    if (panel) traps.set(panel, [...(traps.get(panel) ?? []), door]);
+  }
+  for (const [panel, list] of traps) {
+    const sorted = [...list].sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }));
+    for (let i = 0; i + 1 < sorted.length; i += 2) {
+      const pair = [sorted[i]!, sorted[i + 1]!] as const;
+      const spot = roomy(pair[0], panel, 2);
+      if (!spot) {
+        splits.push(pair);
+        continue;
       }
+      for (const door of pair) {
+        take(spot);
+        out.set(door.id, spot);
+      }
+    }
+  }
+  for (const door of doors) {
+    if (out.has(door.id)) continue;
+    const named = door.panelText.toLowerCase();
+    let panel = fixedOf(door);
+    if (!panel && !named) {
+      panel = natural(door);
+      if (panel && !free(panel)) panel = roomy(door, panel, 1) ?? panel;
       if (panel) take(panel);
     }
     if (panel) out.set(door.id, panel);

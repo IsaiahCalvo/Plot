@@ -1,0 +1,86 @@
+import type { Sheet } from "./sheet.ts";
+import type { CalloutGeom, Shape, TextGeom } from "./shapes.ts";
+import { canvasPt, pt11Of, TYPE } from "./paper-tokens.ts";
+import { SHAPE_TEXT_PT, shapeTextHeightIn } from "./print-text.ts";
+
+/**
+ * A Text box or Callout's type size (UI audit 21). A new one from the Text or
+ * Callout tool prints at Schneider's plan note, 6.29 pt on 11x17 (canvas
+ * points here: `sizePt` is in the Sheet's own 36 x 24 in units). One saved
+ * with no size keeps the old 9.75 canvas pt (4.47 pt on 11x17), so old jobs
+ * print as they did.
+ *
+ * Centering is its own setting (`align`). A closet's tag ("MDF (120)") was the
+ * first box with a size, and it prints centered; a box saved with a size and
+ * no `align` is one of those, so it stays centered.
+ */
+
+/** The Text and Callout tools' size, canvas points: 6.29 pt on 11x17. */
+export const DEFAULT_TEXT_SIZE_PT = Math.round(canvasPt(TYPE.planNote) * 1000) / 1000;
+
+/** The sizes the Size list offers, in 11x17 points. */
+export const TEXT_SIZES_PT11: readonly number[] = [4.5, 5.04, 6.29, 8, 9.96, 12, 18, 24];
+
+/** The smallest and largest sizes a Text box or Callout takes, canvas points. */
+export const TEXT_SIZE_MIN_PT = 3;
+export const TEXT_SIZE_MAX_PT = 72;
+
+type SizedText = Pick<TextGeom, "kind" | "sizePt" | "align" | "face"> | Pick<CalloutGeom, "kind" | "sizePt">;
+
+/** The words' size in canvas points. */
+export function textSizeOf(geom: SizedText): number {
+  return geom.sizePt ?? SHAPE_TEXT_PT;
+}
+
+/** Whether the words sit in the middle of their box. */
+export function textCentered(geom: SizedText): boolean {
+  if (geom.kind !== "text" || geom.face) return false;
+  if (geom.align) return geom.align === "center";
+  return geom.sizePt !== undefined;
+}
+
+/** A size in canvas points the model takes, or null. */
+export function parseTextSize(value: unknown): number | null {
+  return typeof value === "number" && Number.isFinite(value) && value >= TEXT_SIZE_MIN_PT && value <= TEXT_SIZE_MAX_PT ? Math.round(value * 1000) / 1000 : null;
+}
+
+/** "6.29 pt": a canvas size as it prints on 11x17. */
+export function textSizeLabel(sizePt: number): string {
+  return `${Number(pt11Of(sizePt).toFixed(2))} pt`;
+}
+
+/** The Size list's choices, with the current size added when it is not one of them. */
+export function textSizeChoices(current: number | null): { readonly value: string; readonly label: string; readonly on: boolean }[] {
+  const sizes = TEXT_SIZES_PT11.map((pt) => Math.round(canvasPt(pt) * 1000) / 1000);
+  const near = (a: number, b: number): boolean => Math.abs(a - b) < 0.01;
+  const all = current !== null && !sizes.some((s) => near(s, current)) ? [...sizes, current].sort((a, b) => a - b) : sizes;
+  return all.map((s) => ({
+    value: String(Math.round(s * 1000) / 1000),
+    label: near(s, DEFAULT_TEXT_SIZE_PT) ? `${textSizeLabel(s)}, plan note` : textSizeLabel(s),
+    on: current !== null && near(s, current),
+  }));
+}
+
+/** One Text box or Callout at a new size: it keeps its side (left or centered), and its height scales with the words. */
+export function sizedTextGeom<G extends TextGeom | CalloutGeom>(geom: G, sizePt: number): G {
+  const keepSide = geom.kind === "text" && !geom.face && !geom.align ? { align: textCentered(geom) ? ("center" as const) : ("left" as const) } : {};
+  const next = { ...geom, ...keepSide, sizePt };
+  // The box grows and shrinks with its words, and never cuts them.
+  const scaled = (geom.heightIn * sizePt) / textSizeOf(geom);
+  return { ...next, heightIn: Math.max(shapeTextHeightIn(geom.text, geom.widthIn, sizePt), Math.round(scaled * 10000) / 10000) };
+}
+
+/** Sets the size on each picked Text box and Callout; other Shapes are left alone. */
+export function withTextSize(sheet: Sheet, shapeIds: readonly string[], sizePt: number): Sheet {
+  const size = parseTextSize(sizePt);
+  if (size === null) {
+    throw new Error(`Pick a size from ${textSizeLabel(TEXT_SIZE_MIN_PT)} to ${textSizeLabel(TEXT_SIZE_MAX_PT)}`);
+  }
+  const ids = new Set(shapeIds);
+  const shapes = sheet.shapes.map((shape): Shape => {
+    const geom = shape.geom;
+    if (!ids.has(shape.id) || (geom.kind !== "text" && geom.kind !== "callout")) return shape;
+    return { ...shape, geom: sizedTextGeom(geom, size) };
+  });
+  return { ...sheet, shapes };
+}

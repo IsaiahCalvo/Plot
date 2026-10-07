@@ -1,5 +1,6 @@
 import type { Box } from "../document/shapes.ts";
-import { hitPadPx, KIT } from "./handle-kit.ts";
+import { KIT, kitFactor, kitFrame, padFactor } from "./handle-kit.ts";
+import { tileHits, type HitItem } from "./kit-tile.ts";
 import { handleSize, type Handle } from "./handles.ts";
 
 /**
@@ -24,49 +25,61 @@ export type KitPaint = {
 };
 
 export function kitSvg(input: KitPaint): string {
-  const u = (screenPx: number): number => handleSize(screenPx, input.zoom);
+  // Survey's zoom rule (handle-kit.ts `kitFactor`): what you see grows with
+  // the square root of the zoom; the frame line stays 2 px; pads stay put.
+  const fixed = (screenPx: number): number => handleSize(screenPx, input.zoom);
+  const k = kitFactor(input.zoom);
+  const u = (basePx: number): number => handleSize(basePx * k, input.zoom);
   const coarse = input.coarse ?? isCoarse();
   const box = input.handles.filter((handle) => isBoxHandle(handle));
-  const spacing = neighborPx(input.box, input.zoom, box.some((handle) => handle.shape === "bar-h"));
-  const pad = hitPadPx({ coarse, neighborPx: spacing, minPx: KIT.cornerR * 2 });
   const rotate = input.handles.find((handle) => handle.shape === "rotate");
   const pin = input.handles.find((handle) => handle.shape === "pin");
   const at = (handle: Handle) => ({ x: handle.xIn * input.px, y: handle.yIn * input.px });
+  // Survey's "never collide" rule (kit-tile.ts), in screen px: every pad
+  // shrinks to the gap to its neighbours, never under the grabber you see,
+  // and the pin steps out when it cannot fit.
+  const z = Math.max(input.zoom, 0.01);
+  const scr = (handle: Handle) => ({ x: handle.xIn * 96 * z, y: handle.yIn * 96 * z });
+  const base = (coarse ? KIT.padCoarse : KIT.padFine) * padFactor(input.zoom);
+  const items: HitItem[] = input.handles.map((handle) => ({ id: handle.id, ...scr(handle), ...visibleSize(handle, k), pad: handle.shape === "pin" ? (coarse ? 28 : 16) * padFactor(input.zoom) : base, optional: handle.shape === "pin" }));
+  const tiled = tileHits(items);
+  const hit = new Map(tiled.rects.map((rect) => [rect.id, rect]));
+  const padRect = (handle: Handle, cls: string, round: number): string => {
+    const r = hit.get(handle.id);
+    if (!r) return "";
+    const p = at(handle);
+    const w = fixed(r.w);
+    const h = fixed(r.h);
+    return `<rect class="handle-grab handle-pad kit-pad${cls}" ${input.own(handle)} x="${p.x - w / 2}" y="${p.y - h / 2}" width="${w}" height="${h}" rx="${Math.min(w, h) * round}" />`;
+  };
   const parts: string[] = [];
   if (input.frame) {
-    const b = input.box;
+    const b = kitFrame(input.box);
     parts.push(
-      `<rect class="select-frame kit-frame" x="${b.xIn * input.px}" y="${b.yIn * input.px}" width="${b.widthIn * input.px}" height="${b.heightIn * input.px}" stroke-width="${u(1)}" stroke-dasharray="${u(4)} ${u(4)}" />`,
+      `<rect class="select-frame kit-frame" x="${b.xIn * input.px}" y="${b.yIn * input.px}" width="${b.widthIn * input.px}" height="${b.heightIn * input.px}" stroke-width="${fixed(2)}" stroke-dasharray="${fixed(4)} ${fixed(4)}" />`,
     );
   }
   if (rotate) {
     const top = at(rotate);
-    const stemFrom = (input.box.yIn) * input.px;
+    const stemFrom = kitFrame(input.box).yIn * input.px;
     parts.push(`<line class="kit-stem" x1="${top.x}" y1="${stemFrom}" x2="${top.x}" y2="${top.y}" stroke-width="${u(1)}" />`);
   }
   // Pads first, so each grabber paints over its own pad and wins a direct hit.
-  for (const handle of box) {
-    const p = at(handle);
-    const s = u(pad);
-    parts.push(`<rect class="handle-grab handle-pad kit-pad" ${input.own(handle)} x="${p.x - s / 2}" y="${p.y - s / 2}" width="${s}" height="${s}" rx="${s / 4}" />`);
-  }
-  for (const handle of box) {
-    parts.push(grabberSvg(handle, at(handle), u, input.own(handle)));
-  }
+  for (const handle of box) parts.push(padRect(handle, "", 0.25));
+  for (const handle of box) parts.push(grabberSvg(handle, at(handle), u, input.own(handle)));
   if (rotate) {
     const p = at(rotate);
-    const s = u(hitPadPx({ coarse, neighborPx: undefined, minPx: KIT.rotateR * 2 }));
     const icon = u(KIT.rotateIcon);
     parts.push(
       `<g class="kit-rotate">` +
-        `<rect class="handle-grab handle-pad kit-pad kit-rotate-pad" ${input.own(rotate)} x="${p.x - s / 2}" y="${p.y - s / 2}" width="${s}" height="${s}" rx="${s / 2}" />` +
+        padRect(rotate, " kit-rotate-pad", 0.5) +
         `<circle class="handle handle-rotate" ${input.own(rotate)} cx="${p.x}" cy="${p.y}" r="${u(KIT.rotateR)}" stroke-width="${u(KIT.ring)}" />` +
         `<svg class="kit-rotate-icon" x="${p.x - icon / 2}" y="${p.y - icon / 2}" width="${icon}" height="${icon}" viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/></svg>` +
         `</g>`,
     );
   }
-  if (pin) {
-    parts.push(pinSvg(pin, at(pin), u, input.own(pin), coarse));
+  if (pin && hit.has(pin.id)) {
+    parts.push(pinSvg(pin, at(pin), u, input.own(pin), padRect(pin, " kit-pin-pad", 0.5)));
   }
   return parts.join("");
 }
@@ -75,10 +88,13 @@ function isBoxHandle(handle: Handle): boolean {
   return handle.shape === "square" || handle.shape === "bar-h" || handle.shape === "bar-v";
 }
 
-/** Survey's crowding rule: pads shrink to the gap to the nearest other grabber. */
-function neighborPx(box: Box, zoom: number, edges: boolean): number {
-  const short = Math.min(box.widthIn, box.heightIn) * 96 * Math.max(zoom, 0.01);
-  return edges ? short / 2 : short;
+/** What a grabber shows on screen, in px: the part of its hit area that never shrinks. */
+export function visibleSize(handle: Handle, k: number): { visW: number; visH: number } {
+  if (handle.shape === "bar-h") return { visW: KIT.pillLong * k, visH: KIT.pillShort * k };
+  if (handle.shape === "bar-v") return { visW: KIT.pillShort * k, visH: KIT.pillLong * k };
+  if (handle.shape === "rotate") return { visW: KIT.rotateR * 2 * k, visH: KIT.rotateR * 2 * k };
+  if (handle.shape === "pin") return { visW: (KIT.pinR + 3) * 2 * k, visH: (KIT.pinR + 3) * 2 * k };
+  return { visW: KIT.cornerR * 2 * k, visH: KIT.cornerR * 2 * k };
 }
 
 function grabberSvg(handle: Handle, p: { x: number; y: number }, u: (px: number) => number, own: string): string {
@@ -96,19 +112,19 @@ function grabberSvg(handle: Handle, p: { x: number; y: number }, u: (px: number)
  * purpose, because the pin sits on the Shape's body and the body is where a
  * press moves the Shape.
  */
-function pinSvg(handle: Handle, p: { x: number; y: number }, u: (px: number) => number, own: string, coarse: boolean): string {
+function pinSvg(_handle: Handle, p: { x: number; y: number }, u: (px: number) => number, own: string, pad: string): string {
   const r = u(KIT.pinR);
-  const s = u(coarse ? 28 : 16);
   const arm = u(KIT.pinR + 3);
   return (
     `<g class="kit-pin">` +
-    `<rect class="handle-grab handle-pad kit-pad kit-pin-pad" ${own} x="${p.x - s / 2}" y="${p.y - s / 2}" width="${s}" height="${s}" rx="${s / 2}" />` +
+    pad +
     `<path class="kit-pin-cross" d="M${p.x - arm} ${p.y}H${p.x + arm}M${p.x} ${p.y - arm}V${p.y + arm}" stroke-width="${u(1)}" />` +
     `<circle class="handle handle-pin" ${own} cx="${p.x}" cy="${p.y}" r="${r}" stroke-width="${u(1.5)}" />` +
     `<circle class="kit-pin-dot" cx="${p.x}" cy="${p.y}" r="${u(1.75)}" />` +
     `</g>`
   );
 }
+
 
 export function isCoarse(): boolean {
   return typeof matchMedia === "function" && matchMedia("(pointer: coarse)").matches;

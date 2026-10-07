@@ -78,8 +78,8 @@ describe("speaker lines run to the AMP that feeds their zone (finding 13)", () =
     const doc = zonedSchool();
     // The AMP is a Nyquist NQ-A4060-G2 (V18, ruling 2026-10-03): no UTI1 telephone interface beside it (decisions audit 3).
     expect(amps(doc)).toEqual({ MDF: ["AMP-1-01"], "IDF 2": [] });
-    // The two IDF 2 speakers come to the MDF; the head end (Zone blank) runs no line of its own once an AMP feeds the zones (bughunt 18).
-    expect(u1(doc)).toEqual({ MDF: u1(school()).MDF! + 2 - 1, "IDF 2": 0 });
+    // The two IDF 2 speakers come to the MDF. The head end's own 70 V lines are its speakers' lines, never counted twice (bughunt 19).
+    expect(u1(doc)).toEqual({ MDF: u1(school()).MDF! + 2, "IDF 2": 0 });
     const amp = wallFieldPlan(doc).gear[0]!.wall.find((i) => i.tag === "AMP-1-01")!;
     expect(amp.lands).toHaveLength(5);
     expect(amp.deviceId).toBe(doc.devices.find((d) => d.name === "AMP-1-01")!.id);

@@ -56,6 +56,7 @@ export function paintLiftedText(page: PdfPageBuilder, shape: Shape, geom: TextGe
     show = [`/${font} ${n(sizePt)} Tf`, `${font === "ArialNarrow" ? 82 : 100} Tz`, `(${pdfEscape(geom.text)}) Tj`];
   }
   page.save().fillRgb(shape.stroke.color);
+  if (shape.stroke.opacity !== undefined && shape.stroke.opacity < 1) page.fillAlpha(shape.stroke.opacity);
   page.raw([turn, "BT", "0 0 Td", ...show, "ET"].join("\n"));
   page.restore();
 }

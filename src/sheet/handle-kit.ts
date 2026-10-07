@@ -93,18 +93,78 @@ export function hitPadPx(input: { coarse: boolean; neighborPx?: number; minPx: n
   return Math.max(input.minPx, Math.min(base, room));
 }
 
-/** Which tier of Survey's set fits a box this many screen px across. */
-export function kitTier(wPx: number, hPx: number): "all" | "corners" | "single" {
-  const dot = KIT.cornerR * 2;
-  if (!(wPx >= dot + KIT.gap && hPx >= dot + KIT.gap)) return "single";
-  const allFit = wPx >= dot + KIT.pillLong + KIT.gap * 2 && hPx >= dot + KIT.pillLong + KIT.gap * 2;
+/**
+ * Survey's zoom rule for selection chrome (SVGSelectionOverlay.jsx,
+ * selectionHandleVisibility.js, svgTransformMath.js `clampInverseScale`).
+ * Survey draws its handles in page units sized `base * sqrt(inverseScale)`,
+ * with the inverse scale capped at 3 for anything you see. On screen that is
+ * `base * sqrt(min(1/s, 3)) * s`: the dots grow with the square root of the
+ * zoom as you zoom in (twice the size at 400%), and shrink as you zoom out.
+ * Hit pads stay the same on screen until the cap, then shrink with the page.
+ * Survey's 100% puts one PDF point on one CSS px (72 to the inch); Plot's 100%
+ * is 96 to the inch, so Plot's zoom times 96/72 is Survey's zoom for the same
+ * paper on screen. docs/research/handles-rotate-anchor.md section 7.
+ */
+export const SURVEY_PER_PLOT_ZOOM = 96 / 72;
+export const SURVEY_MAX_VISUAL_INVERSE = 3;
+/** The longest the rotate handle's stem gets, in screen px (Plot's cap on Survey's rule). */
+export const ARM_MAX_PX = 72;
+
+/** Survey's frame padding: 2 page units, which is 2 points, at every zoom (SVGSelectionOverlay `padding`). */
+export const KIT_FRAME_PAD_IN = 2 / 72;
+
+/** The frame Survey draws its grabbers on: the box, 2 points out on every side. */
+export function kitFrame(box: Box): Box {
+  const p = KIT_FRAME_PAD_IN;
+  return { xIn: box.xIn - p, yIn: box.yIn - p, widthIn: box.widthIn + p * 2, heightIn: box.heightIn + p * 2 };
+}
+
+/** Survey's zoom for the same paper on screen as Plot's `zoom`. */
+export function surveyScale(zoom: number): number {
+  return Math.max(zoom, MIN_ZOOM) * SURVEY_PER_PLOT_ZOOM;
+}
+
+/** How big Survey draws a handle at this zoom, as a multiple of its size at Survey's 100%. */
+export function kitFactor(zoom: number | undefined): number {
+  if (zoom === undefined) return 1;
+  const s = surveyScale(zoom);
+  return Math.sqrt(Math.min(1 / s, SURVEY_MAX_VISUAL_INVERSE)) * s;
+}
+
+/** Survey's hit pads: the same on screen, until the cap makes them shrink with the page. */
+export function padFactor(zoom: number | undefined): number {
+  if (zoom === undefined) return 1;
+  const s = surveyScale(zoom);
+  return Math.min(1 / s, SURVEY_MAX_VISUAL_INVERSE) * s;
+}
+
+/** Survey's fit test reads the raw inverse scale, uncapped, so crowded handles still hide on zoom-out. */
+function tierFactor(zoom: number | undefined): number {
+  return zoom === undefined ? 1 : Math.sqrt(surveyScale(zoom));
+}
+
+/** Which tier of Survey's set fits a box this many screen px across, at this zoom. */
+export function kitTier(wPx: number, hPx: number, zoom?: number): "all" | "corners" | "single" {
+  const k = tierFactor(zoom);
+  const dot = KIT.cornerR * 2 * k;
+  const gap = KIT.gap * k;
+  if (!(wPx >= dot + gap && hPx >= dot + gap)) return "single";
+  const allFit = wPx >= dot + KIT.pillLong * k + gap * 2 && hPx >= dot + KIT.pillLong * k + gap * 2;
   return allFit ? "all" : "corners";
 }
 
-/** Survey's stem: long enough to clear the top grabber, never under 36 px. */
-export function armPx(tier: "all" | "corners" | "single"): number {
+/**
+ * Survey's stem, in screen px: `max(36, rotationR + half the top grabber + 4)`
+ * in page units. The 36 is a page length, so the stem grows with the zoom.
+ */
+export function armPx(tier: "all" | "corners" | "single", zoom?: number): number {
+  const k = tierFactor(zoom);
   const top = tier === "all" ? KIT.pillShort / 2 : KIT.cornerR;
-  return Math.max(KIT.arm, KIT.rotateR + top + KIT.gap);
+  const s = zoom === undefined ? 1 : surveyScale(zoom);
+  const clear = (KIT.rotateR + top + KIT.gap) * kitFactor(zoom);
+  // Survey lets the stem grow without end (36 page units is 144 px at 400%);
+  // Plot stops it at twice its 100% length so the handle stays on screen.
+  return Math.max(clear, Math.min(KIT.arm * s, ARM_MAX_PX), (KIT.rotateR + top + KIT.gap) * k);
 }
 
 /** Which edges a box handle moves: draw.io's top row, bottom row, left and right. */

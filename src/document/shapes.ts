@@ -1,6 +1,7 @@
 import { parseTextBackground, type TextBackground } from "./text-background.ts";
 import { parseFillStyle, type FillStyle } from "./fill-style.ts";
 import { cloudOutline } from "./cloud.ts";
+import { parseTextSize, TEXT_SIZE_MAX_PT } from "./text-size.ts";
 import { fitTextGeom, SHAPE_TEXT_LINE_IN, SHAPE_TEXT_PAD_X_IN, SHAPE_TEXT_PAD_Y_IN, SHAPE_TEXT_PT } from "./print-text.ts";
 import { dimensionOutline, dimensionSegments, mapDimension, parseDimensionGeom, type DimensionGeom } from "./dimension.ts";
 import { distanceToPolyline, flattenCubics, parseCubics, type Cubic } from "./ink.ts";
@@ -149,8 +150,10 @@ export type TextGeom = {
   readonly heightIn: number;
   readonly text: string;
   readonly background?: TextBackground;
-  /** A tag's own type size, centered (a closet's tag, "MDF (120)"). Absent: 9.75 pt, left, as every Text box. */
+  /** Its own type size, canvas points (text-size.ts). Absent: 9.75 canvas pt, as every Text box saved before UI audit 21. */
   readonly sizePt?: number;
+  /** Where the words sit. Absent: centered when it has a size (a closet's tag, "MDF (120)"), else left (text-size.ts `textCentered`). */
+  readonly align?: "left" | "center";
   /**
    * Words lifted off a page Plot drew (Detach, recipes/detach.ts): set as the page
    * set them, in this face and the stroke's color, from the box's left, with no
@@ -181,6 +184,8 @@ export type CalloutGeom = {
   readonly heightIn: number;
   readonly text: string;
   readonly background?: TextBackground;
+  /** Its own type size, canvas points (text-size.ts). Absent: 9.75 canvas pt. */
+  readonly sizePt?: number;
 };
 
 export type ShapeGeom =
@@ -1373,17 +1378,19 @@ function parseGeom(value: unknown): ShapeGeom {
         heightIn,
         text,
         ...keep,
+        ...(parseTextSize(value.sizePt) !== null ? { sizePt: parseTextSize(value.sizePt) as number } : {}),
       });
     }
     // Words lifted off a page (Detach) keep the page's own small sizes, down to 3 pt.
     // A cover's big title lifted off its page keeps its size too (up to 144 pt) when it carries the page's face.
-    const most = TEXT_FACES.includes(value.face as TextFace) ? 144 : 36;
+    const most = TEXT_FACES.includes(value.face as TextFace) ? 144 : TEXT_SIZE_MAX_PT;
     const sizePt = typeof value.sizePt === "number" && Number.isFinite(value.sizePt) && value.sizePt >= 3 && value.sizePt <= most ? { sizePt: value.sizePt } : {};
     const face = TEXT_FACES.includes(value.face as TextFace) ? { face: value.face as TextFace } : {};
     const rot = face.face && typeof value.rotDeg === "number" && Number.isFinite(value.rotDeg) && value.rotDeg !== 0 ? { rotDeg: value.rotDeg } : {};
     const family = face.face && TEXT_FAMILIES.includes(value.family as TextFamily) ? { family: value.family as TextFamily } : {};
     const italic = face.face && value.italic === true ? { italic: true as const } : {};
-    return fitTextGeom<TextGeom>({ kind: "text", origin, widthIn, heightIn, text, ...keep, ...sizePt, ...face, ...rot, ...family, ...italic });
+    const align = !face.face && (value.align === "left" || value.align === "center") ? { align: value.align as "left" | "center" } : {};
+    return fitTextGeom<TextGeom>({ kind: "text", origin, widthIn, heightIn, text, ...keep, ...sizePt, ...align, ...face, ...rot, ...family, ...italic });
   }
   if (value.kind === "dimension") {
     return parseDimensionGeom(value);

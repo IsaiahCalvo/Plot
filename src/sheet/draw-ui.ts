@@ -21,6 +21,7 @@ import { edgeSnap, warmEdgeField } from "./trace-edge-cache.ts";
 
 import { textBackgroundOf } from "../document/text-background.ts";
 import { osmCreditSvg, shapeFillSvg } from "../document/print-fill.ts";
+import { textCentered } from "../document/text-size.ts";
 import { SHAPE_TEXT_LINE_IN, SHAPE_TEXT_PAD_X_IN, SHAPE_TEXT_PAD_Y_IN, SHAPE_TEXT_PT } from "../document/print-text.ts";
 import {
   bodyInsetIn,
@@ -44,8 +45,10 @@ import {
   RING_PX,
   SECONDARY_PX,
   type Handle,
+  gripSize,
 } from "./handles.ts";
 import { kitSvg } from "./handle-svg.ts";
+import { kitFrame } from "./handle-kit.ts";
 import { pinFor, pinKey } from "./pin-state.ts";
 import { hitStrokeUnits } from "./hit.ts";
 import { isBoxMode, pickedVertex, syncGripState } from "./grip-state.ts";
@@ -358,11 +361,11 @@ export function commandPrompt(tool: DeskTool, pending: number): string {
   }
   if (tool === "fillet") {
     if (pending >= 2) return "Type the radius";
-    return pending ? "Pick the second line" : "Pick the first line";
+    return pending ? "Pick the second Line, or the next side" : "Pick a Line or a Polyline side";
   }
   if (tool === "chamfer") {
     if (pending >= 2) return "Type the distance";
-    return pending ? "Pick the second line" : "Pick the first line";
+    return pending ? "Pick the second Line, or the next side" : "Pick a Line or a Polyline side";
   }
   if (tool === "rotate") {
     if (pending >= 2) return "Type the angle";
@@ -785,9 +788,10 @@ export function svgForHandles(shape: Shape, px: number, zoom: number): string {
 
 const KIT_SHAPES: ReadonlySet<string> = new Set(["square", "bar-h", "bar-v", "rotate", "pin"]);
 
-/** Rayon's 1 px blue bounding box, held at one screen pixel. */
-export function selectFrameSvg(box: Box, px: number, zoom: number): string {
-  return `<rect class="select-frame" x="${box.xIn * px}" y="${box.yIn * px}" width="${box.widthIn * px}" height="${box.heightIn * px}" stroke-width="${handleSize(1, zoom)}" />`;
+/** Survey's dashed blue frame (SVGSelectionOverlay): 2 px, dashes 4 and 4, the same at every zoom. */
+export function selectFrameSvg(inner: Box, px: number, zoom: number): string {
+  const box = kitFrame(inner);
+  return `<rect class="select-frame kit-frame" x="${box.xIn * px}" y="${box.yIn * px}" width="${box.widthIn * px}" height="${box.heightIn * px}" stroke-width="${handleSize(2, zoom)}" stroke-dasharray="${handleSize(4, zoom)} ${handleSize(4, zoom)}" />`;
 }
 
 function svgForHandle(shapeId: string, handle: Handle, px: number, zoom: number, picked = false, padPx = 16): string {
@@ -798,24 +802,24 @@ function svgForHandle(shapeId: string, handle: Handle, px: number, zoom: number,
     // Draw.io's grips: a square on every vertex, a paler one on each side's
     // middle. A clear pad under each keeps a finger's 44 px target (Survey
     // handleHitPad) without painting a bigger square.
-    const size = handleSize(handle.shape === "vertex" ? HANDLE_PX : GHOST_PX, zoom);
+    const size = gripSize(handle.shape === "vertex" ? HANDLE_PX : GHOST_PX, zoom);
     // A ghost keeps a small pad: the stroke around it is where a drag moves the
     // Shape, and a 32 px ghost pad on a Line's middle stole that (feel audit 4).
     const pad = handleSize(handle.shape === "ghost" ? Math.min(padPx, 14) : padPx, zoom);
     const cls = handle.shape === "vertex" ? `handle handle-vertex${picked ? " is-picked" : ""}` : "handle handle-ghost";
     return `<rect class="handle-grab handle-pad" ${own} x="${cx - pad / 2}" y="${cy - pad / 2}" width="${pad}" height="${pad}" />` +
-      `<rect class="${cls}" ${own} x="${cx - size / 2}" y="${cy - size / 2}" width="${size}" height="${size}" stroke-width="${handleSize(RING_PX, zoom)}" />`;
+      `<rect class="${cls}" ${own} x="${cx - size / 2}" y="${cy - size / 2}" width="${size}" height="${size}" stroke-width="${gripSize(RING_PX, zoom)}" />`;
   }
   if (handle.shape === "diamond") {
-    const size = handleSize(SECONDARY_PX, zoom);
+    const size = gripSize(SECONDARY_PX, zoom);
     // The bend diamond keeps version 1's hook so the existing bend drag still
     // finds it while the gesture layer is being rewired.
     const legacy = handle.id === "bend" ? ` data-bend-handle="${escapeAttr(shapeId)}"` : "";
     return `<rect class="handle handle-diamond" ${own}${legacy} x="${cx - size / 2}" y="${cy - size / 2}" width="${size}" height="${size}" transform="rotate(45 ${cx} ${cy})" />`;
   }
-  const size = handleSize(handle.shape === "endpoint" ? ENDPOINT_PX : HANDLE_PX, zoom);
+  const size = gripSize(handle.shape === "endpoint" ? ENDPOINT_PX : HANDLE_PX, zoom);
   const cls = handle.shape === "endpoint" ? "handle handle-endpoint" : "handle handle-square";
-  return `<rect class="${cls}" ${own} x="${cx - size / 2}" y="${cy - size / 2}" width="${size}" height="${size}" stroke-width="${handleSize(RING_PX, zoom)}" />`;
+  return `<rect class="${cls}" ${own} x="${cx - size / 2}" y="${cy - size / 2}" width="${size}" height="${size}" stroke-width="${gripSize(RING_PX, zoom)}" />`;
 }
 
 function cubicPath(cubics: readonly { p0: Point; c1: Point; c2: Point; p1: Point }[], px: number): string {
@@ -925,8 +929,12 @@ export function renderTextLayerHtml(input: {
       // Words lifted off a page Plot drew (Detach) set as the page set them: its face and ink, from the left, no halo.
       const face = geom.kind === "text" && geom.face ? ` data-face="${geom.face}"${liftedFamily(geom)}` : "";
       const lifted = geom.kind === "text" && geom.face ? `;font-size:${((geom.sizePt ?? 9.75) / 9.75) * 13}px;color:${escapeAttr(shape.stroke.color)};display:flex;align-items:center${liftedTurn(geom, input.pxPerIn)}` : "";
-      const tag = !lifted && geom.kind === "text" && geom.sizePt ? `;font-size:${(geom.sizePt / 9.75) * 13}px;text-align:center;display:flex;align-items:center;justify-content:center` : "";
-      return `<div class="shape-text ${selected.has(shape.id) ? "is-selected" : ""}" data-bg="${textBackgroundOf(geom)}"${face} data-text-shape="${escapeAttr(shape.id)}" style="left:${geom.origin.xIn * input.pxPerIn}px;top:${geom.origin.yIn * input.pxPerIn}px;width:${geom.widthIn * input.pxPerIn}px;height:${geom.heightIn * input.pxPerIn}px${lifted}${tag}"><div class="shape-text-body">${escapeHtml(geom.text)}</div></div>`;
+      // Its own size (text-size.ts); a closet's tag also sits in the middle of its box.
+      const sized = !lifted && geom.sizePt ? `;font-size:${(geom.sizePt / 9.75) * 13}px` : "";
+      const tag = !lifted && textCentered(geom) ? ";text-align:center;display:flex;align-items:center;justify-content:center" : "";
+      // The words take the outline's opacity, as the PDF prints them (UI audit 21).
+      const see = shape.stroke.opacity !== undefined && shape.stroke.opacity < 1 ? ` data-see style="--text-opacity:${shape.stroke.opacity}"` : "";
+      return `<div class="shape-text ${selected.has(shape.id) ? "is-selected" : ""}" data-bg="${textBackgroundOf(geom)}"${face} data-text-shape="${escapeAttr(shape.id)}" style="left:${geom.origin.xIn * input.pxPerIn}px;top:${geom.origin.yIn * input.pxPerIn}px;width:${geom.widthIn * input.pxPerIn}px;height:${geom.heightIn * input.pxPerIn}px${lifted}${sized}${tag}"><div class="shape-text-body"${see}>${escapeHtml(geom.text)}</div></div>`;
     })
     .join("");
   return `<div class="text-layer" data-text-layer>${boxes}</div>`;

@@ -272,6 +272,8 @@ const LABELS: Record<string, string | null> = {
   aimRadios: "Aim radios",
   setDeviceTag: "Move tag",
   setDeviceRotation: "Turn Device",
+  setDevicePin: "Move pin",
+  setBlockPin: "Set Block pin",
   setDeviceStatus: "Set Device status",
   moveDevices: "Move Devices",
   moveDevicesToSheet: "Move to Sheet",
@@ -352,6 +354,7 @@ const LABELS: Record<string, string | null> = {
   setShapeFill: "Change Fill",
   setShapeStyle: "Change Style",
   setTextBackground: "Change text background",
+  setTextSize: "Change text size",
   calibrateDrawingScale: "Set Drawing Scale",
 
   // Title block.

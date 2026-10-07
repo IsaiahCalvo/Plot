@@ -8,6 +8,8 @@ import { PX_PER_IN } from "./camera.ts";
 import { commandPrompt, drawHint, isDrawTool, selectFrameSvg, type DeskTool } from "./draw-ui.ts";
 import { boxHandles, CORNER_IDS, HANDLE_PX, handleSize, type Handle } from "./handles.ts";
 import { kitSvg } from "./handle-svg.ts";
+import { isCenterPin, KIT, kitFactor, pinFrom } from "./handle-kit.ts";
+import { devicePinInfo } from "./device-pin.ts";
 import { pinFor, pinKey } from "./pin-state.ts";
 
 export type { DeskTool } from "./draw-ui.ts";
@@ -69,19 +71,14 @@ export function renderResizeHandlesHtml(input: {
   // outside the symbol, never on it, so a small Device stays in sight.
   const touch = isCoarsePointer();
   const box = deviceFrameBox(glyph, zoom, touch);
-  const glyphPx = Math.min(glyph.widthIn, glyph.heightIn) * PX_PER_IN * zoom;
-  if (glyphPx < (touch ? SMALL_DEVICE_TOUCH_PX : SMALL_DEVICE_PX)) {
-    // Too small for resize grabbers: four blue corner ticks. W,H in the panel still resizes.
-    // The rotate handle stays on its stem above, as Survey keeps it on a tiny mark.
-    const turn = boxHandles({ box, zoom, alwaysAll: true }).filter((handle) => handle.shape === "rotate");
-    const own = (handle: Handle): string => `data-handle="${handle.id}" data-handle-group data-device-id="${escapeAttr(device.id)}"`;
-    return svg(`${cornerTicksSvg(box, input.pxPerIn, zoom)}${kitSvg({ handles: turn, box, px: input.pxPerIn, zoom, own })}`);
-  }
+  // Visio's pin, saved on the Device or its Block (device-pin.ts), placed on this frame.
+  const pinInfo = devicePinInfo(input.document, shown as typeof device);
+  const pin = pinInfo ? pinFrom(box, pinInfo.point) : null;
   // The shared kit (handle-kit.ts): Survey's round corners resize the glyph
   // (device-drag.ts owns that), and the rotate handle and the pin turn the
-  // Device about the pin through the pick's own turn (desk-tools.ts).
-  const pin = pinFor(pinKey([{ kind: "device", id: device.id }]), box);
-  const handles = boxHandles({ box, zoom, alwaysAll: true, pin }).filter(
+  // Device about the pin through the pick's own turn (desk-tools.ts). Survey's tiers
+  // (handles.ts) cull the corners on a small frame, down to the bottom right one.
+  const handles = boxHandles({ box, zoom, pin }).filter(
     (handle) => (CORNER_IDS as readonly string[]).includes(handle.id) || handle.shape === "rotate" || handle.shape === "pin",
   );
   const own = (handle: Handle): string =>
@@ -105,7 +102,8 @@ function isCoarsePointer(): boolean {
  */
 export function deviceFrameBox(glyph: Box, zoom: number, touch = false): Box {
   const perPx = 1 / (PX_PER_IN * Math.max(zoom, 0.01));
-  const pad = (HANDLE_PX / 2 + 3) * perPx;
+  // The dot grows with the zoom as Survey's does (handle-kit.ts), so the frame stands off by its radius.
+  const pad = (Math.max(HANDLE_PX / 2, KIT.cornerR * kitFactor(zoom)) + 3) * perPx;
   const min = (touch ? SMALL_DEVICE_TOUCH_PX : SMALL_DEVICE_PX) * perPx;
   const w = Math.max(glyph.widthIn + pad * 2, min);
   const h = Math.max(glyph.heightIn + pad * 2, min);
@@ -190,7 +188,7 @@ function renderSelectionBoxHtml(input: {
   });
   // A multi-pick scales as a whole (uniform, AutoCAD's SCALE), so it keeps
   // the corners, the rotate handle and the pin, and no edge pills.
-  const handles = boxHandles({ box, zoom, alwaysAll: true, pin: pinFor(pinKey(input.items), box) }).filter(
+  const handles = boxHandles({ box, zoom, pin: pinFor(pinKey(input.items), box) }).filter(
     (handle) => handle.shape !== "bar-h" && handle.shape !== "bar-v",
   );
   const marks = locked ? "" : kitSvg({ handles, box, px: input.pxPerIn, zoom, own: (handle) => `data-handle="${handle.id}" data-handle-group` });

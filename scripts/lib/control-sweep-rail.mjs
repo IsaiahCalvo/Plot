@@ -1,4 +1,4 @@
-// Control sweep, rail round: the doors the right-rail redesign added
+// Control sweep 7, the rail round: the doors the right-rail redesign added
 // (docs/research/right-rail-audit.md). Each opens the window, More popover or
 // dock popover the old rail's controls moved into, and presses what it holds.
 import { enterPlan } from "./control-sweep-draw.mjs";
@@ -31,7 +31,7 @@ async function pickCamera(page) {
   await wait(page, 500);
 }
 
-const rail = (name, setup, open, root, extra = {}) => ({ name, where: "right panel", root, round: 6, setup, open, skip: COMMON_SKIP.filter((skip) => !skip.startsWith("data-pp-edit=project") && skip !== "data-pp-paper"), ...extra });
+const rail = (name, setup, open, root, extra = {}) => ({ name, where: "right panel", root, round: 7, setup, open, skip: COMMON_SKIP.filter((skip) => !skip.startsWith("data-pp-edit=project") && skip !== "data-pp-paper"), ...extra });
 
 export const RAIL_SURFACES = [
   rail("Project window", null, click(".props-head .project-name"), '[data-rail-window-pop="project"]', { pdf: true }),

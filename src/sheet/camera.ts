@@ -1,7 +1,7 @@
 export const PX_PER_IN = 96;
 export const MIN_ZOOM = 0.04;
-export const MAX_ZOOM = 8;
-export const ZOOM_STEP = 1.12;
+export const MAX_ZOOM = 30;
+export const ZOOM_STEP = 1.25;
 
 export type ContentPoint = {
   readonly x: number;
