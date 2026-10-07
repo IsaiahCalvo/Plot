@@ -14,7 +14,8 @@ import { paintedScale } from "./viewport-camera.ts";
  * is not placed, and emptying an old box leaves its text as it was.
  */
 
-export type TextBox = { readonly xIn: number; readonly yIn: number; readonly widthIn: number; readonly heightIn: number };
+/** `sizePt`: the words' own size in canvas points (text-size.ts); absent is 9.75. */
+export type TextBox = { readonly xIn: number; readonly yIn: number; readonly widthIn: number; readonly heightIn: number; readonly sizePt?: number };
 
 type Session = {
   node: HTMLElement;
@@ -139,7 +140,7 @@ export function openTextEditor(input: {
   node.dataset.textEditor = "";
   const w = Math.max(input.box.widthIn, 0.6);
   const h = Math.max(input.box.heightIn, 0.25);
-  node.style.cssText = `left:${input.box.xIn * PX_PER_IN}px;top:${input.box.yIn * PX_PER_IN}px;width:${w * PX_PER_IN}px;min-height:${h * PX_PER_IN}px`;
+  node.style.cssText = `left:${input.box.xIn * PX_PER_IN}px;top:${input.box.yIn * PX_PER_IN}px;width:${w * PX_PER_IN}px;min-height:${h * PX_PER_IN}px${input.box.sizePt ? `;font-size:${(input.box.sizePt / 9.75) * 13}px` : ""}`;
   const field = document.createElement("textarea");
   field.className = "shape-text-edit";
   field.rows = 1;

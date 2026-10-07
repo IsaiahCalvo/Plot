@@ -21,6 +21,7 @@ import { edgeSnap, warmEdgeField } from "./trace-edge-cache.ts";
 
 import { textBackgroundOf } from "../document/text-background.ts";
 import { osmCreditSvg, shapeFillSvg } from "../document/print-fill.ts";
+import { textCentered } from "../document/text-size.ts";
 import { SHAPE_TEXT_LINE_IN, SHAPE_TEXT_PAD_X_IN, SHAPE_TEXT_PAD_Y_IN, SHAPE_TEXT_PT } from "../document/print-text.ts";
 import {
   bodyInsetIn,
@@ -926,8 +927,12 @@ export function renderTextLayerHtml(input: {
       // Words lifted off a page Plot drew (Detach) set as the page set them: its face and ink, from the left, no halo.
       const face = geom.kind === "text" && geom.face ? ` data-face="${geom.face}"${liftedFamily(geom)}` : "";
       const lifted = geom.kind === "text" && geom.face ? `;font-size:${((geom.sizePt ?? 9.75) / 9.75) * 13}px;color:${escapeAttr(shape.stroke.color)};display:flex;align-items:center${liftedTurn(geom, input.pxPerIn)}` : "";
-      const tag = !lifted && geom.kind === "text" && geom.sizePt ? `;font-size:${(geom.sizePt / 9.75) * 13}px;text-align:center;display:flex;align-items:center;justify-content:center` : "";
-      return `<div class="shape-text ${selected.has(shape.id) ? "is-selected" : ""}" data-bg="${textBackgroundOf(geom)}"${face} data-text-shape="${escapeAttr(shape.id)}" style="left:${geom.origin.xIn * input.pxPerIn}px;top:${geom.origin.yIn * input.pxPerIn}px;width:${geom.widthIn * input.pxPerIn}px;height:${geom.heightIn * input.pxPerIn}px${lifted}${tag}"><div class="shape-text-body">${escapeHtml(geom.text)}</div></div>`;
+      // Its own size (text-size.ts); a closet's tag also sits in the middle of its box.
+      const sized = !lifted && geom.sizePt ? `;font-size:${(geom.sizePt / 9.75) * 13}px` : "";
+      const tag = !lifted && textCentered(geom) ? ";text-align:center;display:flex;align-items:center;justify-content:center" : "";
+      // The words take the outline's opacity, as the PDF prints them (UI audit 21).
+      const see = shape.stroke.opacity !== undefined && shape.stroke.opacity < 1 ? ` data-see style="--text-opacity:${shape.stroke.opacity}"` : "";
+      return `<div class="shape-text ${selected.has(shape.id) ? "is-selected" : ""}" data-bg="${textBackgroundOf(geom)}"${face} data-text-shape="${escapeAttr(shape.id)}" style="left:${geom.origin.xIn * input.pxPerIn}px;top:${geom.origin.yIn * input.pxPerIn}px;width:${geom.widthIn * input.pxPerIn}px;height:${geom.heightIn * input.pxPerIn}px${lifted}${sized}${tag}"><div class="shape-text-body"${see}>${escapeHtml(geom.text)}</div></div>`;
     })
     .join("");
   return `<div class="text-layer" data-text-layer>${boxes}</div>`;

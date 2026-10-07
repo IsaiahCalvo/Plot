@@ -53,7 +53,7 @@ export function drawClosetSpot(sheet: Sheet, closet: Closet, at?: Point, sizePt:
   const heightIn = heightFor(sizePt);
   const box = viewportBoxInches(sheet);
   const origin = at ?? { xIn: box.w / 2 - widthIn / 2, yIn: box.h / 2 - heightIn / 2 };
-  const drawn = drawTextOn(sheet, { origin, widthIn, heightIn, text, background: "border", sizePt });
+  const drawn = drawTextOn(sheet, { origin, widthIn, heightIn, text, background: "border", sizePt, align: "center" });
   return { sheet: drawn, shapeId: drawn.shapes.at(-1)!.id };
 }
 

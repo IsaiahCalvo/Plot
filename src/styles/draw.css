@@ -451,6 +451,11 @@
   font-kerning: none;
 }
 
+/* The words at the outline's opacity (UI audit 21), as the PDF prints them. */
+.shape-text-body[data-see] {
+  opacity: var(--text-opacity, 1);
+}
+
 .shape-text[data-bg="none"] {
   background: transparent;
 }
