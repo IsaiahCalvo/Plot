@@ -30,7 +30,13 @@ export function applyBackboneAction<H extends ClosetHost>(host: H, action: Backb
       requireCloset(plan, toClosetId);
       if (fromClosetId === toClosetId) throw new ClosetError("A backbone runs between two different closets");
       const cables = action.cables === undefined ? old.cables : requireCables(host.cableTypes, action.cables);
-      const backbone = { ...old, fromClosetId, toClosetId, cables };
+      // A typed length: feet, 1 to 5,000; null clears it (bughunt 17).
+      if (typeof action.lengthFt === "number" && !(Number.isFinite(action.lengthFt) && action.lengthFt > 0 && action.lengthFt <= 5000)) throw new ClosetError("Type the backbone's length in feet, from 1 to 5,000");
+      const { lengthFt: _was, ...rest } = old;
+      // A backbone sent to another closet drops the old length: it measured the old run.
+      const moved = fromClosetId !== old.fromClosetId || toClosetId !== old.toClosetId;
+      const lengthFt = action.lengthFt === undefined ? (moved ? undefined : old.lengthFt) : action.lengthFt ?? undefined;
+      const backbone: Backbone = { ...rest, fromClosetId, toClosetId, cables, ...(lengthFt ? { lengthFt: Math.round(lengthFt * 10) / 10 } : {}) };
       return { ...host, riser: { ...host.riser, backbones: plan.backbones.map((item) => (item.id === old.id ? backbone : item)) } };
     }
     case "deleteBackbone":

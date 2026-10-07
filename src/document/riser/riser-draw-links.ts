@@ -221,7 +221,7 @@ export function drawLinks(input: DrawInput, page: BuildingPage, where: Placed): 
       notes.push({ x: trunk.x, top, lines: see ? [head, `(See ${see}`, "for Continuation)"] : [head] });
     }
   }
-  const back = drawBackbones(input, page, where);
+  const back = drawBackbones(input, page, where, all);
   out.push(...back.items);
   out.push(...edgeNotes(u, [...notes, ...back.notes], where));
   return out;

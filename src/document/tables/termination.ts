@@ -34,7 +34,15 @@ function terminationRows(document: PlotDocument): TableRow[] {
     .filter((build) => build.family !== "lens")
     .flatMap((build) => {
       const table = terminationTable(build, sheetOf);
-      return build.landings.map((landing, index): TableRow => {
+      // An intercom door on the panel's lock supply has a row of its own after the ports (bughunt 17); it takes no port to move.
+      const intercoms = (build.intercomLocks ?? []).map(({ door }, index): TableRow => ({
+        key: door.id,
+        refs: [door.id, ...door.members.map((member) => member.id).filter((id) => id !== door.id)],
+        group: build.panel.tag,
+        cells: [...(table.rows[build.landings.length + index] ?? [])],
+        locked: ["position", "port"],
+      }));
+      return [...build.landings.map((landing, index): TableRow => {
         const chain = landing.pimBus !== undefined || Boolean(landing.aux);
         const pinned = landing.pinned === true;
         return {
@@ -45,7 +53,7 @@ function terminationRows(document: PlotDocument): TableRow[] {
           ...(chain ? { locked: ["position", "port"] } : {}),
           ...(pinned && !chain ? { overridden: ["position", "port"] } : {}),
         };
-      });
+      }), ...intercoms];
     });
 }
 

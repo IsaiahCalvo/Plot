@@ -78,6 +78,14 @@ function fieldAction(field: HTMLInputElement | HTMLSelectElement): { action: Clo
     return { action: { type: "editCloset", closetId, patch: { [data.clField]: value } }, done: "Closet changed" };
   }
   if (data.clBb && data.clBbField === "to") return { action: { type: "editBackbone", backboneId: data.clBb, toClosetId: value }, done: "Backbone changed" };
+  if (data.clBb && data.clBbField === "length") {
+    // Feet, typed when no plan shows both closets (bughunt 17); blank clears it.
+    const words = value.trim().replace(/\s*(ft|feet|')$/i, "");
+    if (words === "") return { action: { type: "editBackbone", backboneId: data.clBb, lengthFt: null }, done: "Backbone length cleared" };
+    const feet = Number(words);
+    if (!Number.isFinite(feet) || feet <= 0 || feet > 5000) throw new Error("Type the length in feet, like 120");
+    return { action: { type: "editBackbone", backboneId: data.clBb, lengthFt: feet }, done: "Backbone length set" };
+  }
   if (data.clBb && data.clBbField === "cables") {
     // An older job may lack a standard EDC code (A4, N2): bring it in from the EDC list.
     const known = [...doc.cableTypes, ...defaultCableTypes().filter((type) => !cableTypeByCode(doc.cableTypes, type.code))];

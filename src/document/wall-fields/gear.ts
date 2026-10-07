@@ -1,7 +1,10 @@
 import { findBlock, deviceField, type Device } from "../device.ts";
 import type { Typical } from "../typicals.ts";
 import { GEAR, type Equipment } from "./catalog.ts";
-import { closetsOf, homeRunsOf, isSwitchDevice, type Closet, type WallFieldHost } from "./closets.ts";
+import { closetsOf, homeRunsOf, isSwitchDevice, modelClosetText, type Closet, type WallFieldHost } from "./closets.ts";
+import { endsAtTheDoor } from "../door-ends.ts";
+import { closetPlanOf } from "../closets.ts";
+import { arrivingOver, type RiserHost } from "../riser/riser-model.ts";
 import { rackFor } from "./rack-fill.ts";
 import { verkadaControllers } from "../gear-model/rules.ts";
 import { currentRows } from "./draw-tables.ts";
@@ -61,6 +64,8 @@ export type ClosetGear = {
   readonly noChannel?: readonly { readonly deviceId: string; readonly tag: string }[];
   /** Plot's boxes he hid: drawn nowhere, listed so he can show them again. */
   readonly hidden?: readonly GearItem[];
+  /** Door cables that come in over the backbone from another closet to land on a panel here (bughunt 17). */
+  readonly arriving?: readonly { readonly from: string; readonly runs: readonly { readonly code: string; readonly count: number }[] }[];
 };
 
 const DOOR = /^L(W|\d)?$/;
@@ -107,6 +112,8 @@ export function closetGear(host: WallFieldHost, closet: Closet, closetCount: num
   let fiber = false, nvr = false;
   for (const device of closet.field) {
     for (const run of homeRunsOf(host, device)) {
+      // A9's contact and REX end on the intercom at the door, never in the closet (bughunt 17).
+      if (endsAtTheDoor(host, device, run.code)) continue;
       runs.set(run.code, (runs.get(run.code) ?? 0) + run.count);
       if (DOOR.test(run.code)) {
         doors.push(device);
@@ -164,7 +171,8 @@ export function closetGear(host: WallFieldHost, closet: Closet, closetCount: num
   if (net && switches.length > 0 && switches.length < net.items.filter((i) => i.kind === "networkSwitch").length) warnings.push(`The drops need more switches than the ${switches.length} on the plan.`);
   if (lens) lensRuns(host, closet, lens, runs);
   const noChannel = speakerPlan.noChannel.map((d) => ({ deviceId: d.id, tag: d.name }));
-  const out = { closet, wall, rack: net, ...(noChannel.length ? { noChannel } : {}), ...(hidden.length ? { hidden } : {}), runs: [...runs].map(([code, count]) => ({ code, count })).filter((r) => r.count > 0).sort((a, b) => a.code.localeCompare(b.code)), warnings };
+  const arriving = closet.implicit ? [] : arrivingOver(host as unknown as RiserHost, closet.key).map((item) => ({ from: modelClosetText(item.from, closetPlanOf(host as never).closets), runs: item.cables.map((cable) => ({ code: host.cableTypes.find((type) => type.id === cable.cableTypeId)?.code ?? "", count: cable.count })).filter((run) => run.code) }));
+  const out = { closet, wall, rack: net, ...(arriving.length ? { arriving } : {}), ...(noChannel.length ? { noChannel } : {}), ...(hidden.length ? { hidden } : {}), runs: [...runs].map(([code, count]) => ({ code, count })).filter((r) => r.count > 0).sort((a, b) => a.code.localeCompare(b.code)), warnings };
   const { total } = currentRows(out);
   // NEC 210.19/210.20: a continuous load on a 20 A circuit stays at 80%, 16 A.
   if (total > 16) warnings.push(`${closet.name} draws ${total.toFixed(2)} A at 120 VAC. Ask the electrician for ${Math.ceil(total / 16)} dedicated 20 A circuits, 16 A each at most.`);
