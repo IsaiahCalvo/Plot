@@ -1,5 +1,4 @@
-import { chooseNotesCorner, emptyOccupancy, markBusy, type Box, type Occupancy } from "../document/notes-spot.ts";
-import { GENERAL_NOTES_WIDTH_IN } from "../document/general-notes.ts";
+import { emptyOccupancy, markBusy, type Box, type Occupancy } from "../document/notes-spot.ts";
 import { viewportBoxInches, type PlotLike, type Sheet } from "../document/sheet.ts";
 import type { Device } from "../document/device.ts";
 import { chooseViewSpot, viewObstacles, viewSpotGrid } from "../document/view-spot.ts";
@@ -87,15 +86,6 @@ function readUnderlayInk(grid: Occupancy, frame: Frame, viewport: DOMRect): void
       grid.busy[cell] = Math.max(grid.busy[cell]!, inked / per);
     }
   }
-}
-
-/**
- * The spot for a new Notes frame on the Sheet on the desk, in paper inches, or
- * `undefined` when the desk is not showing it (the model's standard spot).
- */
-export function findNotesSpot(sheet: Sheet, size = { widthIn: GENERAL_NOTES_WIDTH_IN, heightIn: NOTES_ROOM_IN }): Box | undefined {
-  const grid = notesGrid(sheet);
-  return measureDrawn(sheet, grid, DRAWN_ON_SHEET) ? chooseNotesCorner(grid, size).box : undefined;
 }
 
 /** Room a new list is given when Plot picks its corner: the heading and a few notes. */
