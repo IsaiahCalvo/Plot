@@ -64,7 +64,7 @@ export const SYMBOL_WORDS: Readonly<Record<PlanSymbolId, string>> = {
   keypad: "Keypad", rex: "Request-to-exit sensor", lockdown: "Lockdown button", strobe: "Strobe", clock: "Clock", hub: "Alarm hub",
   buttonBox: "Button box", lensPanel: "LENS cabinet", sign: "Signboard", clockIp: "IP clock", clockWired: "Wired clock", clockTwo: "Two-sided clock",
   clockGuard: "Gym clock", clockDigital: "Digital clock", clockMaster: "Master clock", repeater: "Clock repeater",
-  gateway: "Gateway", airSensor: "Air quality sensor",
+  gateway: "Gateway", airSensor: "Air quality sensor", dataOutlet: "Data outlet",
 };
 
 export function symbolWords(key: SymbolKey): string {

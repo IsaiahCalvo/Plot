@@ -109,7 +109,8 @@ export function schedulePrintHtml(document: PlotDocument, kind: OpenScheduleKind
     body = `<p class="sc-print-where" data-print-where>${esc(where)}</p>
       ${ids.length > 0 ? `<button type="button" class="sc-menu-item" data-put-schedule-sheets>Go to ${esc(drawingNumber(ids[0]!))}</button>` : ""}
       <button type="button" class="sc-menu-item" data-print-set="${on ? "off" : "on"}">${on ? "Take off the set" : "Put in the set"}</button>
-      ${on ? columnsHtml(document, target) : ""}`;
+      ${on && ids.length > 0 ? columnsHtml(document, target) : ""}`;
+    // A schedule with no rows prints nothing yet, so its columns and order wait until it does (control sweep 2).
   }
   const open = openFor === kind ? " open" : "";
   return `<details class="sc-print" data-sc-print="${esc(kind)}"${open}>

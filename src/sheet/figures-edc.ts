@@ -106,6 +106,8 @@ export function edcArt(id: PlanSymbolId, exterior: boolean, model: string): stri
       return `${shape(BLACK, "M11 20 L8.5 12 H15.5 L13 20 Z", "#ff0000")}${line(pen("#ff0000", 1.1), `${arcPath(12, 12.5, 3, -50, 50)} ${arcPath(12, 12.5, 5.4, -50, 50)} ${arcPath(12, 12.5, 7.8, -50, 50)}`)}`;
     case "wap":
       return `${ring(pen("#ff0000", 1.2), 12, 12, 8, "#ffffff")}${waves(pen("#000000", 1.5), 12, 11, 5.4)}`;
+    case "dataOutlet":
+      return shape(pen("#0b4f8a", 0.8), "M12 4.5 L19.8 18.5 H4.2 Z", "#1f78c8");
     case "gateway":
       return `${ring(pen("#000000", 1.2), 12, 12, 8, "#ffffff")}${waves(pen("#000000", 1.5), 12, 11, 5.4)}`;
     case "pim":

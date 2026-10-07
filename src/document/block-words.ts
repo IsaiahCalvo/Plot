@@ -40,6 +40,7 @@ const FIGURE_WORD: Readonly<Record<string, string>> = {
   hub: "Alarm hub",
   gateway: "Gateway",
   airSensor: "Air sensor",
+  dataOutlet: "Data outlet",
 };
 
 /** Blocks that share a figure but not a job: the two paging boxes both draw as "equipment". */

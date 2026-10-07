@@ -24,6 +24,8 @@ export const EDC_BLOCK_DEFAULTS: Readonly<Record<string, string>> = {
   "block-cr": "lib-door-a6",
   "block-ic": "lib-door-a9",
   "block-wap": "lib-net-w1",
+  // A data outlet is a two-jack wall outlet, J1, until he picks another (bughunt 12).
+  "block-do": "lib-net-j1",
   // LENS (2026-10-02): LENS IP is the default; each field Device gets its X typical.
   "block-ldb": "lib-lens-x1",
   "block-ldb-wired": "lib-lens-x2",

@@ -449,7 +449,7 @@ export function renamePlot(input: {
   }
   const twin = caseOnly ? null : caseTwinOf(to);
   if (twin && path.resolve(path.dirname(to), twin).toLowerCase() !== path.resolve(from).toLowerCase()) {
-    throw new PlotSaveRefused("exists", `${twin} already exists in this job folder. Pick another name.`);
+    throw new PlotSaveRefused("exists", `${twin} already exists in this job folder. Windows counts names that differ only by capitals as the same file, so pick another name.`);
   }
   if (current) {
     backupBeforeWrite(from, { ...(input.policy ?? DEFAULT_BACKUP_POLICY), minIntervalMs: 0 }, input.now);

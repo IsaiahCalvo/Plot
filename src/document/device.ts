@@ -46,6 +46,8 @@ export const FIGURE_IDS = [
   "hub",
   "gateway",
   "airSensor",
+  // A data outlet (bughunt 12): the telecom triangle, a home run to the closet's patch panel (J typicals).
+  "dataOutlet",
 ] as const;
 export type FigureId = (typeof FIGURE_IDS)[number];
 
@@ -407,6 +409,8 @@ export function defaultStencil(): Stencil {
       defaultCategory({ id: "intercoms", name: "Intercoms", ip: true, seriesIds: ["series-ic"] }),
       defaultCategory({ id: "switches", name: "Switches", ip: true, seriesIds: ["series-sw"] }),
       defaultCategory({ id: "waps", name: "WAPs", ip: true, seriesIds: ["series-wap"] }),
+      // Data outlets land on a patch panel, not a switch port, so they are not IP Devices.
+      defaultCategory({ id: "data", name: "Data outlets", ip: false, seriesIds: ["series-do"] }),
       defaultCategory({ id: "furniture", name: "Furniture", ip: false, seriesIds: ["series-fn"] }),
       defaultCategory({ id: "paging", name: "Paging", ip: false, seriesIds: ["series-spk", "series-amp", "series-pa"] }),
       // LENS lockdown, EDC's tags (docs/reference/lens-design.md 0.10). LENS IP is the default head end;
@@ -428,6 +432,7 @@ export function defaultStencil(): Stencil {
       defaultSeries("series-ic", "IC"),
       defaultSeries("series-sw", "SW"),
       defaultSeries("series-wap", "WAP"),
+      defaultSeries("series-do", "DO"),
       defaultSeries("series-fn", "FN"),
       defaultSeries("series-spk", "SPK"),
       defaultSeries("series-amp", "AMP"),
@@ -471,6 +476,7 @@ export function defaultStencil(): Stencil {
         figure: "switch",
       }),
       defaultBlock({ id: "block-wap", name: "WAP", categoryId: "waps", seriesId: "series-wap", figure: "wap" }),
+      defaultBlock({ id: "block-do", name: "Data outlet", categoryId: "data", seriesId: "series-do", figure: "dataOutlet" }),
       defaultBlock({ id: "block-chair", name: "Chair", categoryId: "furniture", seriesId: "series-fn", figure: "chair" }),
       defaultBlock({ id: "block-table", name: "Table", categoryId: "furniture", seriesId: "series-fn", figure: "table" }),
       defaultBlock({ id: "block-sofa", name: "Sofa", categoryId: "furniture", seriesId: "series-fn", figure: "sofa" }),
@@ -1106,6 +1112,9 @@ function withParsedFields(value: unknown): { fields?: DeviceFields } {
   return fields ? { fields } : {};
 }
 
+/** Built-in Blocks added after jobs were made, with the default Typical a new job gives them (block-defaults.ts). */
+const LATER_BLOCK_TYPICALS: Readonly<Record<string, string>> = { "block-do": "lib-net-j1" };
+
 function withBuiltinBlocks(stencil: Stencil): Stencil {
   const builtin = defaultStencil();
   const categories = [...stencil.categories];
@@ -1127,7 +1136,7 @@ function withBuiltinBlocks(stencil: Stencil): Stencil {
     const nextId = builtin.blocks.slice(index + 1).find((later) => blocks.some((existing) => existing.id === later.id))?.id;
     const at = nextId ? blocks.findIndex((existing) => existing.id === nextId) : -1;
     // A job from before the Verkada camera Blocks gets them with EDC's default Typicals, as a new job does (block-defaults.ts).
-    const typicalId = VERKADA_CAMERA_BLOCK_IDS.find(([id]) => id === block.id)?.[2];
+    const typicalId = VERKADA_CAMERA_BLOCK_IDS.find(([id]) => id === block.id)?.[2] ?? LATER_BLOCK_TYPICALS[block.id];
     const added = typicalId ? { ...block, defaultTypicalId: typicalId } : block;
     if (at < 0) blocks.push(added);
     else blocks.splice(at, 0, added);
