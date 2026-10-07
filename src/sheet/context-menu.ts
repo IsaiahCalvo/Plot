@@ -181,6 +181,7 @@ function pickRows(at: Point | null, deviceId: string | null, pick: readonly Pick
     rows.unshift(item("edit-text", "Edit text", () => editShapeTextInPlace(id), { key: keyText("edit-text") }), rule);
   }
   const layers = layerIdsOfPick(pick);
+  const inGroup = (d?.document.groups ?? []).some((group) => group.members.some((member) => pick.some((p) => p.kind === member.kind && p.id === member.id)));
   const locked = d ? layers.some((id) => isLayerLocked(d.sheet.layerStates, id)) : false;
   rows.push(
     { kind: "sub", id: "similar", label: "Select similar", rows: [item("same-kind", "Same kind", () => similar("kind")), item("same-layer", "Same Layer", () => similar("layer"))] },
@@ -190,7 +191,8 @@ function pickRows(at: Point | null, deviceId: string | null, pick: readonly Pick
       item("polar", "Polar array", arm("polar"), { icon: "polar" }), item("align", "Align", arm("align"), { icon: "alignLeft" }),
     ] },
     item("group", "Group", () => click("[data-group-pick]"), { key: keyText("group") }),
-    item("ungroup", "Ungroup", () => click("[data-ungroup-pick]"), { key: keyText("ungroup") }),
+    // Off on a pick in no Group: it could only say "That pick is not a Group" (control sweep 3).
+    item("ungroup", "Ungroup", () => click("[data-ungroup-pick]"), { key: keyText("ungroup"), off: !inGroup }),
     rule,
     { kind: "sub", id: "arrange", label: "Arrange", rows: [
       item("front", "Bring to front", arrange("front", "Brought to front")), item("forward", "Bring forward", arrange("forward", "Brought forward")),
