@@ -681,6 +681,8 @@ export type PlotAction =
       readonly kind: OpenScheduleKind;
       /** Rooms read off the PDF plan, by Device id; Zones are read here (auto-location.ts). */
       readonly rooms?: AutoRooms;
+      /** An import's own file, row by row: its white cells become the base for the next import (tables/excel.ts). */
+      readonly fileCopy?: Readonly<Record<string, Readonly<Record<string, string>>>>;
     }
   | {
       readonly type: "applyScheduleExcel";
@@ -2770,7 +2772,7 @@ function applyActionCore(input: {
       }
       // A table read off the model keeps the white cells it wrote, the base for its import (tables/excel.ts).
       if (isReadOnlyScheduleKind(action.kind)) {
-        return { ...document, scheduleCopies: markTableCopiedOn(document, action.kind, autoRoomsFor(document, action.rooms)) };
+        return { ...document, scheduleCopies: markTableCopiedOn(document, action.kind, autoRoomsFor(document, action.rooms), action.fileCopy) };
       }
       if (action.kind === "patching") {
         return {

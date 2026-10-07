@@ -4,7 +4,7 @@ import { applyBatchWithHistory, type PlotHistory } from "../document/history.ts"
 import type { PlotAction, PlotDocument } from "../document/model.ts";
 import { isReadOnlyScheduleKind, type ReadOnlyScheduleKind } from "../document/schedule.ts";
 import { tableData, tableSpec, type TableId } from "../document/tables/index.ts";
-import { planTableImport, TableClashError, tableImportLabel, tableImportSummary, type TableCellEdit, type TableClash, type TableClashResolution } from "../document/tables/excel.ts";
+import { planTableImport, TableClashError, tableImportLabel, tableImportSummary, type TableCellEdit, type TableClash, type TableClashResolution, type TableImportPlan } from "../document/tables/excel.ts";
 import { readXlsxSheet } from "../document/xlsx.ts";
 import { customIdOf, customTableOf, isCustomKind } from "../document/tables/custom.ts";
 import { planCustomImport } from "../document/tables/custom-excel.ts";
@@ -69,7 +69,7 @@ export function importTableRows(input: {
   const document = applyBatchWithHistory({
     history: input.history,
     document: input.document,
-    actions: tableImportSteps(input.document, input.id, plan.edits, input.planRooms),
+    actions: tableImportSteps(input.document, input.id, plan.edits, input.planRooms, plan.fileCopy),
     label: tableImportLabel(plan.report, input.id),
     // Nothing to change: the copy is kept, but no empty undo step.
     policy: plan.edits.length ? "normal" : "skip",
@@ -78,9 +78,9 @@ export function importTableRows(input: {
 }
 
 /** The import's actions, then the copy it leaves as the base for the next import: one undo step. */
-export function tableImportSteps(document: PlotDocument, id: TableId, edits: readonly TableCellEdit[], rooms?: Readonly<Record<string, string>>): PlotAction[] {
+export function tableImportSteps(document: PlotDocument, id: TableId, edits: readonly TableCellEdit[], rooms?: Readonly<Record<string, string>>, fileCopy?: TableImportPlan["fileCopy"]): PlotAction[] {
   const actions = tableEditActions(document, id, edits);
-  return [...actions, { type: "exportSchedule", kind: id, ...(rooms ? { rooms } : {}) } as PlotAction];
+  return [...actions, { type: "exportSchedule", kind: id, ...(rooms ? { rooms } : {}), ...(fileCopy ? { fileCopy } : {}) } as PlotAction];
 }
 
 /**

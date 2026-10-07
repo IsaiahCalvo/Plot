@@ -1,5 +1,5 @@
 // Bughunt 13: a three-floor job and the Two-Story sample on the desk (docs/ui/build-v4/BUGHUNT-13.md).
-import { mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
@@ -101,5 +101,19 @@ describe("bughunt 13", { timeout: 120000 }, () => {
     const rows = cableRunsOf(doc() as never).filter((row) => row.device === "CR-3-01");
     expect(rows.length).toBeGreaterThan(0);
     for (const row of rows) expect(row.to).toMatch(/^ACP-2-01\b/);
+  });
+
+  it("keeps a Location typed on one of a door's cable rows when the same file comes in twice", async () => {
+    await ok("schedule", "export", JOB, "cable", "--out", path.join(root, "cable.xlsx"));
+    const tags = cableRunsOf(doc() as never).filter((row) => row.device === "CR-3-01").map((row) => row.tag);
+    expect(tags.length).toBeGreaterThan(1);
+    const file = path.join(root, "rows.csv");
+    writeFileSync(file, ["Cable Tag,Location", ...tags.map((tag, at) => `${tag},${at === 0 ? "Main Office" : ""}`)].join("\n"));
+    const location = () => doc().devices.find((device) => device.name === "CR-3-01")!.fields?.location;
+    await ok("schedule", "import", JOB, "cable", "--file", file);
+    expect(location()).toBe("Main Office");
+    const again = await ok("schedule", "import", JOB, "cable", "--file", file);
+    expect(again.cells).toBe(0);
+    expect(location()).toBe("Main Office");
   });
 });

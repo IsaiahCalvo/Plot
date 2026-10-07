@@ -111,7 +111,7 @@ export async function scheduleImport(ctx: Ctx, args: Args) {
     plan = planTableImport({ shown: shownDoc, id, rows, copy, resolutions });
   }
   const message = `Imported from Excel. ${tableImportSummary(plan.report, spec.unit)}`;
-  const steps: PlotAction[] = tableImportSteps(job.document, id, plan.edits);
+  const steps: PlotAction[] = tableImportSteps(job.document, id, plan.edits, undefined, plan.fileCopy);
   const { document: _document, ...step } = applySteps(job, steps, { label: flag(args, "label") ?? tableImportLabel(plan.report, id), dryRun: bool(args, "dry-run") });
   return {
     ...step,
