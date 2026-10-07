@@ -952,7 +952,8 @@ function appHtml(): string {
         selectedDeviceId: state.selectedDeviceId,
       })
     : "";
-  const toast = state.status && toastWorthy(state.status, state.statusKind)
+  // A toast with a step to take always shows, whatever its words (bughunt 13: Move to Sheet's Renumber now).
+  const toast = state.status && (toastAction !== null || toastWorthy(state.status, state.statusKind))
     ? `<p class="toast" data-kind="${state.statusKind}"${state.statusGoSheet ? ` data-go-sheet="${escapeHtml(state.statusGoSheet)}"` : ""}${toastAction ? ` data-action="${escapeHtml(toastAction.label)}"` : ""} role="status">${escapeHtml(state.status)}</p>`
     : "";
   const fileHtml = state.document
@@ -1828,6 +1829,8 @@ async function writeOpen(okPrefix: string): Promise<PlotResponse | null> {
   state.openPath = saved.path;
   jobExcelEdits = saved.excelKept === true;
   writeSession();
+  // A toast that offers a step (Move to Sheet's Renumber now) stays: "Saved" shows in the Saved dot already.
+  if (!saved.notice && toastAction && okPrefix === "Saved") return reply;
   // The job Excel's notice carries its Apply: the Patching Schedule keeps that step in its More menu.
   setStatus(saved.notice ?? okPrefix, "ok", null, saved.notice ? { label: "Apply", run: () => void applyJobPatchingExcel() } : null);
   return reply;
