@@ -32,7 +32,8 @@ const MOUNTING = "Refer to camera mounting instructions for additional informati
 export const SHORT_COPPER_POLE = "Copper run of 295 ft or less: outdoor CAT6 into the NEMA box with its surge protector. Fiber, or a longer run, gets the NetWay pole switch (N13).";
 const DITEK = "Ditek, PoE Surge Protector, DTK-MRJPOE";
 /** Pole switch (Isaiah, 2026-10-02): hardened outdoor PoE switch with an SFP uplink, on its pole mount kit. */
-const NETWAY = "Altronix, Outdoor PoE Switch, NetWaySP4BTWPX, with PMK2 Pole Mount Kit";
+// Maker, what, part number: the Bill of Materials reads it in that order (bughunt 15).
+const NETWAY = "Altronix, Outdoor PoE Switch with PMK2 Pole Mount Kit, NetWaySP4BTWPX";
 const BOX = { id: "JB", label: "Weatherproof Junction Box (by others)", key: "Weatherproof Junction Box, NEMA 4X (by others)" };
 const GROUND = { wire: "Ground Wire 14 AWG Min, Max. 25 Ohms", to: "To Pole Ground (by others)" };
 

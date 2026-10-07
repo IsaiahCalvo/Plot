@@ -1,6 +1,6 @@
 import { buildPanel, portText, type PanelBuild } from "./build.ts";
 import { checkPanel, type PanelFinding } from "./check.ts";
-import { assignDoors, jobDoors, jobPanels, type JobDoor, type PanelHost } from "./doors.ts";
+import { assignDoors, jobDoors, jobPanels, sheetBuildingOf, type JobDoor, type PanelHost } from "./doors.ts";
 import { isWirelessDoor, jobGateways, pairLocks, VERKADA_GATEWAYS } from "./wireless.ts";
 import { panelHands } from "./hand.ts";
 import { isRemoved } from "../device-status.ts";
@@ -66,7 +66,8 @@ export function panelJob(host: PanelHost): PanelJob {
   const locks = doors.filter(isWirelessDoor);
   const gateways = jobGateways(host);
   const ported = [...doors.filter((door) => !locks.includes(door)), ...gateways];
-  const landed = assignDoors(ported, panels);
+  const buildingOf = sheetBuildingOf(host);
+  const landed = assignDoors(ported, panels, buildingOf);
   const paired = pairLocks(locks, gateways);
   // His hand changes to each panel (slice 11): ports, supply models, boards hidden or added.
   const hands = panelHands(host);
@@ -91,6 +92,14 @@ export function panelJob(host: PanelHost): PanelJob {
   const lost: PanelFinding[] = ported
     .filter((door) => door.panelText && !landed.has(door.id))
     .map((door) => ({ panel: door.panelText, door: door.name, kind: "port", text: `No panel: ${door.lead.name}'s Panel field says ${door.panelText}, and no ACP has that tag. Fix the tag, or clear the field to use the nearest ACP.` }));
+  // A door in one building on a panel in another: its lock and reader cables would cross the site (bughunt 15).
+  const away: PanelFinding[] = ported.flatMap((door) => {
+    const panel = landed.get(door.id);
+    const here = buildingOf(door.lead);
+    const there = panel ? buildingOf(panel.device) : "";
+    if (!panel || !here || !there || here.toLowerCase() === there.toLowerCase()) return [];
+    return [{ panel: panel.tag, door: door.name, kind: "landing", text: `Other building: ${door.lead.name} is in ${here}, but it lands on ${panel.tag} in ${there}. Its door cables would run between buildings. Add an ACP in ${here}, or set its Panel field to one there.` }];
+  });
   // Integration: the landed cable (model-linking) wins; a Panel field that disagrees with it is a finding.
   const torn: PanelFinding[] = doors.flatMap((door) => {
     const panel = landed.get(door.id);
@@ -110,7 +119,7 @@ export function panelJob(host: PanelHost): PanelJob {
     doors,
     gateways,
     get findings() {
-      findings ??= [...lost, ...alone, ...torn, ...builds.flatMap(checkPanel)];
+      findings ??= [...lost, ...alone, ...torn, ...away, ...builds.flatMap(checkPanel)];
       return findings;
     },
   };

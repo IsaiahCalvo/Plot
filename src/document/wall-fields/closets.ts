@@ -147,7 +147,7 @@ function modelDrafts(host: WallFieldHost, zones: Readonly<Record<string, string>
   const model = modelClosetsOf(host);
   if (model.length === 0) return null;
   // "MDF (120)": the closet's name with its room, as H01 and the schedules name it (first-use ruling 2026-10-03).
-  const drafts: Draft[] = model.map((c) => ({ key: c.id, name: modelClosetText(c), floor: c.buildingFloor, implicit: false, headEnds: [], field: [], ...(c.kind === "pole" || c.kind === "outdoor" ? { enclosure: c.kind } : {}) }));
+  const drafts: Draft[] = model.map((c) => ({ key: c.id, name: modelClosetText(c, model), floor: c.buildingFloor, implicit: false, headEnds: [], field: [], ...(c.kind === "pole" || c.kind === "outdoor" ? { enclosure: c.kind } : {}) }));
   const byId = (id: string | undefined) => drafts.find((d) => d.key === id);
   for (const device of host.devices.filter((d) => isHeadEnd(host.stencil, d) && !isRemoved(d)).sort(byTag)) {
     const room = closetKeyOf(roomOf(device, zones));
@@ -191,9 +191,13 @@ export function closetsOf(host: WallFieldHost): Closet[] {
 }
 
 /** "MDF (120)", or "MDF" while its room is blank. */
-export function modelClosetText(closet: Pick<ModelCloset, "name" | "room">): string {
+export function modelClosetText(closet: Pick<ModelCloset, "name" | "room" | "building">, all: readonly Pick<ModelCloset, "name" | "building">[] = []): string {
   const room = closet.room.trim();
-  return room && room !== closet.name ? `${closet.name} (${room})` : closet.name;
+  const text = room && room !== closet.name ? `${closet.name} (${room})` : closet.name;
+  // IDF 1 in Building B and IDF 1 in Building C: each G page and panel says which (bughunt 15).
+  const building = closet.building?.trim() ?? "";
+  const twin = building && all.some((other) => other.name.trim().toLowerCase() === closet.name.trim().toLowerCase() && (other.building?.trim() ?? "").toLowerCase() !== building.toLowerCase());
+  return twin ? `${text}, ${building}` : text;
 }
 
 const gearCache = new WeakMap<readonly Device[], { host: WallFieldHost; names: ReadonlyMap<string, string> }>();

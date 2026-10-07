@@ -1,3 +1,4 @@
+import { closetsOf } from "../links/types.ts";
 import { deviceField, type Device } from "../device.ts";
 import { doorNameBook, doorPointName } from "../door-schedule.ts";
 import { emptyScheduleCopies, scheduleRowsOf } from "../schedule.ts";
@@ -313,7 +314,7 @@ function deviceListText(host: SetScheduleHost, door: AccessDoor): string {
  */
 function terminationText(host: SetScheduleHost, door: AccessDoor, panel: Device | null): string {
   const closet = (panel ? panelClosetOf(host, panel) : null) ?? homeClosetOf(host, door.lead);
-  if (closet) return closetText(closet);
+  if (closet) return closetText(closet, closetsOf(host));
   return panel ? locationOf(panel, host) || `Floor ${panel.buildingFloor}` : "";
 }
 

@@ -42,7 +42,7 @@ describe("pole, PTZ and LPR typicals", () => {
     expect(home(EDC_N13).connector).toBe("lc");
     // The NetWay is its own outdoor box (Isaiah, 2026-10-02): no NEMA pole box round it.
     const boxes = EDC_N13.parts.filter((p) => p.role === "enclosure");
-    expect(boxes.map((p) => p.keyText)).toEqual(["Altronix, Outdoor PoE Switch, NetWaySP4BTWPX, with PMK2 Pole Mount Kit"]);
+    expect(boxes.map((p) => p.keyText)).toEqual(["Altronix, Outdoor PoE Switch with PMK2 Pole Mount Kit, NetWaySP4BTWPX"]);
     expect(texts(EDC_N13).some((s) => /NEMA|Junction Box/.test(s))).toBe(false);
     const sw = EDC_N13.parts.find((p) => p.kind === "mediaConverter")!;
     const surge = EDC_N13.parts.find((p) => p.kind === "surgeProtector")!;

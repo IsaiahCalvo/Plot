@@ -1,3 +1,4 @@
+import { closetsOf } from "../links/types.ts";
 import { deviceField, type Device } from "../device.ts";
 import { deviceSystem, type HomeHost } from "../closet-homes.ts";
 import { isWork } from "../device-status.ts";
@@ -188,7 +189,7 @@ function landingClosetOf(host: SetScheduleHost, device: Device, run: LinkRun | n
 function whereOf(host: SetScheduleHost, device: Device, run: LinkRun | null): Where {
   const closet = landingClosetOf(host, device, run);
   const route = runRoute(host, device, run, closet);
-  return { closet: closet ? closetText(closet) : "", length: route.length, feet: route.feet, pathway: route.pathway };
+  return { closet: closet ? closetText(closet, closetsOf(host)) : "", length: route.length, feet: route.feet, pathway: route.pathway };
 }
 
 /** The rows from model-linking's runs, or null when the links hold none for this Device. */

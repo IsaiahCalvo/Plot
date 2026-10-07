@@ -178,7 +178,10 @@ export function buildRiserModel(host: RiserHost): RiserModel {
       headEnd.set(home.closet.id, [...(headEnd.get(home.closet.id) ?? []), { id: device.id, name: device.name, codes: codesText(specItems(device.cable), host.cableTypes), ...(system ? { system } : {}) }]);
       continue;
     }
-    const building = deviceBuilding(host, device);
+    // A site plan that names no building, on a job whose closets all sit in named buildings, makes no
+    // "Main Building" of its own: its Devices hang in their closet's building (bughunt 15).
+    const sheetBuilding = deviceBuilding(host, device);
+    const building = plan.closets.some((closet) => sameBuilding(closet.building, sheetBuilding)) ? sheetBuilding : home.closet.building;
     addFloor(building, device.buildingFloor);
     // A wireless Device (a wireless clock, a radio lock) runs no cable to the closet: the riser leaves it off, as Schneider's does.
     if (device.cable?.kind === "none") continue;

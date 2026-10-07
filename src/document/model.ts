@@ -242,7 +242,7 @@ import type { Typical } from "./typicals.ts";
 import { patchDeviceView, type DeviceViewPatch } from "./view-cone.ts";
 import type { DeviceRangePatch } from "./range.ts";
 import { aimRadioPair, withDeviceRange } from "./range-actions.ts";
-import { normalRotation, parseTagAt } from "./device.ts";
+import { normalRotation, parseTagAt, requireViewportPoint } from "./device.ts";
 import { parseTypicals } from "./typicals-parse.ts";
 import { readyBlockDefault } from "./block-defaults.ts";
 import { adoptSwitchDevices, autoLandNew, newSwitchName, rehomeLanded } from "./land-all.ts";
@@ -2477,6 +2477,18 @@ function applyActionCore(input: {
       return withDevices(document, aimRadioPair(document.devices, action.deviceId, action.targetId), input.now);
     case "setDeviceStatus": {
       if (!isDeviceStatus(action.status)) throw new PlotDocumentError("A Device's status is New, Existing to remain, Existing to relocate or Remove");
+      // A relocated Device's new spot is on its own plan, like any drop (bughunt 15: --to 999,999 put it off the page).
+      if (action.to) {
+        for (const device of document.devices.filter((item) => action.deviceIds.includes(item.id))) {
+          if (device.placement.kind !== "placed") continue;
+          const sheet = requireSheet(document, device.placement.sheetId);
+          try {
+            requireViewportPoint(sheet, action.to.xIn, action.to.yIn);
+          } catch {
+            throw new PlotDocumentError(`Put ${device.name}'s new spot inside the Viewport.`);
+          }
+        }
+      }
       const devices = withDeviceStatus(document.devices, action.deviceIds, action.status, action.to);
       return devices === document.devices ? document : withDevices(document, devices, input.now);
     }

@@ -75,10 +75,12 @@ export function doorGroups(loose: readonly Device[], sheets: readonly Sheet[], r
   // The words a group key prints as, when its lead's Door field doesn't say them: a door number.
   const said = new Map<string, string>();
   const places = new Map(loose.map((device) => [device.id, placeOf(device)]));
-  // By the Door field first: he said which door it is.
+  // By the Door field first: he said which door it is. Door 100 in one building and door 100 in
+  // another (or on another floor) are two doors, never one (bughunt 15).
+  const scope = (device: Device): string => doorScope(device, sheetById);
   for (const device of loose) {
     const named = deviceField(device, "door").trim();
-    if (named) key.set(device.id, `name:${named.toLowerCase()}`);
+    if (named) key.set(device.id, `name:${named.toLowerCase()}${scope(device)}`);
   }
   // Then by an Opening he drew, when one is within reach. Each Sheet's
   // Openings are found once, not once per Device (500 Devices, finding 3).
@@ -98,7 +100,7 @@ export function doorGroups(loose: readonly Device[], sheets: readonly Sheet[], r
       if (d <= best) {
         best = d;
         // A numbered door joins hardware whose Door field names that number.
-        const k = spot.number ? `name:${spot.number.toLowerCase()}` : `opening:${spot.id}`;
+        const k = spot.number ? `name:${spot.number.toLowerCase()}${scope(device)}` : `opening:${spot.id}`;
         key.set(device.id, k);
         if (spot.number) said.set(k, spot.number);
       }
@@ -176,9 +178,19 @@ function pairDoors(
   }
 }
 
+/**
+ * Where a door name holds: its building and floor. A name key ends in this, so door 100 in
+ * Building B is not door 100 in Building A (bughunt 15). One building: just the floor.
+ */
+export function doorScope(device: Device, sheetById: ReadonlyMap<string, Sheet>): string {
+  const place = placeOf(device);
+  const building = (place ? sheetById.get(place.sheetId)?.building ?? "" : "").trim().toLowerCase();
+  return `\u0000${building}\u0000${device.buildingFloor}`;
+}
+
 function groupName(k: string, members: readonly Device[], number?: string): string {
   const lead = members[0]!;
-  if (k.startsWith("name:")) return members.map((m) => deviceField(m, "door").trim()).find(Boolean) || number || k.slice(5);
+  if (k.startsWith("name:")) return members.map((m) => deviceField(m, "door").trim()).find(Boolean) || number || k.slice(5).split("\u0000")[0]!;
   const room = members.map((m) => deviceField(m, "location").trim()).find(Boolean);
   const place = placeOf(lead);
   return `${room || (place ? drawingNumber(place.sheetId) : "Unplaced")} door`;

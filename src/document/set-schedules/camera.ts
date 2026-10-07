@@ -1,3 +1,4 @@
+import { closetsOf } from "../links/types.ts";
 import { typicalIsOutdoor } from "../plan-symbols.ts";
 import type { Device } from "../device.ts";
 import { deviceField } from "../device.ts";
@@ -169,7 +170,7 @@ function hardwareOf(host: SetScheduleHost, device: Device): { type: string; form
 function terminationText(host: SetScheduleHost, device: Device, home: string): string {
   const landed = linkRunsOf(host, device.id).map((run) => runClosetOf(host, run)).find(Boolean);
   const closet = landed ?? homeClosetOf(host, device);
-  return closet ? closetText(closet) : switchPortText(device) || home;
+  return closet ? closetText(closet, closetsOf(host)) : switchPortText(device) || home;
 }
 
 /**

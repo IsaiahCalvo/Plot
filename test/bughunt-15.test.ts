@@ -1,0 +1,110 @@
+// Bughunt 15: a three-building campus and a clinic (docs/ui/build-v4/BUGHUNT-15.md).
+import { mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import path from "node:path";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { runCommand } from "../src/agent/commands.ts";
+import { parsePlot, type PlotDocument } from "../src/document/model.ts";
+import { panelJob } from "../src/document/panel-layout/index.ts";
+import type { PanelHost } from "../src/document/panel-layout/doors.ts";
+import { buildRiserModel } from "../src/document/riser/riser-model.ts";
+import type { RiserHost } from "../src/document/riser/riser-model.ts";
+import { wallFieldPlan } from "../src/document/wall-fields/columns.ts";
+import type { WallFieldHost } from "../src/document/wall-fields/closets.ts";
+
+let root = "";
+const CAMPUS = "Campus";
+const PLAN = path.resolve("scripts/demo/demo-floor-plan.pdf");
+const AERIAL = path.resolve("scripts/demo/demo-aerial.png");
+
+async function ok(...argv: string[]): Promise<any> {
+  const reply = await runCommand(root, argv);
+  if (!reply.ok) throw new Error(`${argv.join(" ")}: ${reply.error}`);
+  return reply.result;
+}
+async function fails(...argv: string[]): Promise<string> {
+  const reply = await runCommand(root, argv);
+  if (reply.ok) throw new Error(`${argv.join(" ")} should have failed`);
+  return reply.error;
+}
+const docOf = (job: string): PlotDocument => parsePlot(readFileSync(path.join(root, job, `${job}.plt`), "utf8"));
+type Rows = { rows: { cells: Record<string, string> }[] };
+const cells = async (job: string, table: string) => {
+  const shown = (await ok("schedule", "show", job, table)) as Rows & { groups?: Rows[] };
+  return (shown.groups ?? [shown]).flatMap((g) => g.rows.map((r) => r.cells));
+};
+
+beforeAll(async () => {
+  root = mkdtempSync(path.join(tmpdir(), "plot-bh15-"));
+  await ok("job", "new", CAMPUS, "--name", CAMPUS);
+  await ok("sheet", "plan", CAMPUS, "B01", "--file", AERIAL, "--fit");
+  for (const name of ["A", "B", "C"]) {
+    await ok("sheet", "add", CAMPUS, "--section", "B", "--name", `Building ${name}`, "--floor", "1");
+  }
+  await ok("sheet", "plan", CAMPUS, "B02", "--file", PLAN);
+  await ok("sheet", "plan", CAMPUS, "B03", "--file", PLAN);
+  await ok("sheet", "plan", CAMPUS, "B04", "--file", PLAN);
+  await ok("sheet", "building", CAMPUS, "B02", "--building", "Building A");
+  await ok("sheet", "building", CAMPUS, "B03", "--building", "Building B");
+  await ok("sheet", "building", CAMPUS, "B04", "--building", "Building C");
+  await ok("closet", "add", CAMPUS, "--floor", "1", "--name", "MDF", "--room", "120", "--building", "Building A");
+  await ok("closet", "add", CAMPUS, "--floor", "1", "--room", "120", "--building", "Building B");
+  await ok("closet", "add", CAMPUS, "--floor", "1", "--room", "120", "--building", "Building C");
+  await ok("closet", "add", CAMPUS, "--floor", "1", "--name", "ENC-1", "--room", "P1", "--building", "Site", "--kind", "pole");
+  await ok("device", "add", CAMPUS, "--block", "CD63", "--sheet", "B01", "--at", "17.2,7.9", "--at", "30.8,7.9", "--typical", "N12", "--closet", "ENC-1");
+  await ok("device", "add", CAMPUS, "--block", "CR", "--sheet", "B02", "--at", "16.2,15.6", "--door", "100");
+  await ok("device", "add", CAMPUS, "--block", "ACP", "--sheet", "B02", "--at", "17.4,6.8");
+  await ok("device", "add", CAMPUS, "--block", "CR", "--sheet", "B03", "--at", "16.2,15.6", "--door", "100");
+  await ok("device", "add", CAMPUS, "--block", "ACP", "--sheet", "B03", "--at", "17.4,6.8");
+  await ok("device", "add", CAMPUS, "--block", "CR", "--sheet", "B04", "--at", "16.2,15.6", "--door", "100");
+  await ok("device", "add", CAMPUS, "--block", "C", "--sheet", "B03", "--at", "16.2,13.8", "--location", "Lobby");
+  await ok("device", "add", CAMPUS, "--block", "C", "--sheet", "B04", "--at", "16.2,13.8", "--location", "Lobby");
+  await ok("closet", "land-all", CAMPUS);
+}, 180000);
+
+afterAll(() => rmSync(root, { recursive: true, force: true }));
+
+describe("bughunt 15: campus", { timeout: 120000 }, () => {
+  it("keeps door 100 in each building its own door, on its own building's panel", async () => {
+    const doc = docOf(CAMPUS);
+    const job = panelJob(doc as unknown as PanelHost);
+    const leads = job.doors.map((door) => door.lead.name).sort();
+    expect(leads).toEqual(["CR-1-01", "CR-1-02", "CR-1-03"]);
+    const on = (tag: string) => job.builds.find((build) => build.landings.some((landing) => landing.door.lead.name === tag))?.panel.tag;
+    expect(on("CR-1-01")).toBe("ACP-1-01");
+    expect(on("CR-1-02")).toBe("ACP-1-02");
+    // Building C has no panel: the door still lands, and Issue says its cables would leave the building.
+    const findings = job.findings.map((finding) => finding.text).join("\n");
+    expect(findings).toContain("Other building: CR-1-03 is in Building C");
+  });
+
+  it("makes no Main Building riser for a site plan with no building", async () => {
+    const doc = docOf(CAMPUS);
+    const model = buildRiserModel(doc as unknown as RiserHost);
+    expect(model.buildings.map((b) => b.name).sort()).toEqual(["Building A", "Building B", "Building C", "Site"]);
+    const site = model.groups.filter((group) => group.building === "Site");
+    expect(site.flatMap((group) => group.deviceIds).length).toBe(2);
+  });
+
+  it("names the building wherever two buildings each have an IDF 1", async () => {
+    const rows = await cells(CAMPUS, "cable");
+    const where = rows.filter((row) => row.From === "C-1-03" || row.From === "C-1-04").map((row) => row["Termination Location"]);
+    expect(where.sort()).toEqual(["IDF 1 (120), Building B", "IDF 1 (120), Building C"]);
+    const titles = wallFieldPlan(docOf(CAMPUS) as unknown as WallFieldHost).entries.map((entry) => entry.title);
+    expect(titles).toContain("Wall Layout IDF 1 (120), Building B");
+    expect(titles).toContain("Wall Layout IDF 1 (120), Building C");
+    expect(titles).toContain("Wall Layout MDF (120)");
+  });
+
+  it("splits the NetWay pole switch into maker and part number on the Bill of Materials", async () => {
+    await ok("device", "add", CAMPUS, "--block", "CD63", "--sheet", "B01", "--at", "30.8,13.2", "--typical", "N13", "--closet", "ENC-1");
+    const row = (await cells(CAMPUS, "bom")).find((cell) => /Outdoor PoE Switch with PMK2/.test(cell.Description ?? ""))!;
+    expect([row.Manufacturer, row["Part Number"]]).toEqual(["Altronix", "NetWaySP4BTWPX"]);
+  });
+
+  it("refuses a relocated Device's new spot off the page", async () => {
+    const error = await fails("device", "status", CAMPUS, "C-1-01", "relocate", "--to", "999,999");
+    expect(error).toContain("new spot inside the Viewport");
+    await ok("device", "status", CAMPUS, "C-1-01", "relocate", "--to", "18,9", "--dry-run");
+  });
+});

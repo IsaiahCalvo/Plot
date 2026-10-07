@@ -104,6 +104,12 @@ function landingsOf(host: PanelHost): Map<string, string> {
   return out;
 }
 
+/** The building a Device's plan Sheet shows ("" for none, or unplaced). */
+export function sheetBuildingOf(host: Pick<PanelHost, "sections">): (device: Device) => string {
+  const sheets = new Map(host.sections.flatMap((section) => section.sheets).map((sheet) => [sheet.id, sheet]));
+  return (device) => (device.placement.kind === "placed" ? sheets.get(device.placement.sheetId)?.building?.trim() ?? "" : "");
+}
+
 export function jobDoors(host: PanelHost): JobDoor[] {
   const landings = landingsOf(host);
   const sheets = host.sections.flatMap((section) => section.sheets);
@@ -163,7 +169,7 @@ function nearestFloorPanel(access: readonly JobPanel[], floor: number): JobPanel
 }
 
 /** The panel each door lands on, by door id. LENS panels take no doors unless named. */
-export function assignDoors(doors: readonly JobDoor[], panels: readonly JobPanel[]): Map<string, JobPanel> {
+export function assignDoors(doors: readonly JobDoor[], panels: readonly JobPanel[], buildingOf: (device: Device) => string = () => ""): Map<string, JobPanel> {
   const out = new Map<string, JobPanel>();
   const access = panels.filter((panel) => panel.family !== "lens");
   for (const door of doors) {
@@ -173,7 +179,10 @@ export function assignDoors(doors: readonly JobDoor[], panels: readonly JobPanel
     if (!panel && !named) {
       const near = [...access].sort((a, b) => distance(door.lead, a.device) - distance(door.lead, b.device));
       const onPlan = near.find((item) => Number.isFinite(distance(door.lead, item.device)));
-      panel = onPlan ?? nearestFloorPanel(access, door.floor);
+      // A door's cables stay in its building: a panel in the same building first (bughunt 15).
+      const home = buildingOf(door.lead).toLowerCase();
+      const here = access.filter((item) => buildingOf(item.device).toLowerCase() === home);
+      panel = onPlan ?? nearestFloorPanel(here.length > 0 ? here : access, door.floor);
     }
     if (panel) out.set(door.id, panel);
   }
