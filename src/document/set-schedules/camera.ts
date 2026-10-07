@@ -199,11 +199,29 @@ function typicalMountWords(host: SetScheduleHost, device: Device): string {
  * says. A recessed, pendant or surface mount is on a ceiling, a wall or pole
  * mount on a wall; the other surface's type is then N/A, as SE-011 prints it.
  */
+/**
+ * Recessed mounts whose maker's own words say they go into a ceiling tile, so the camera sits
+ * in an Acoustical ceiling (UI audit 15). Only these; any other mount still leaves the cell blank.
+ * - Axis TP3202: "single-screw ceiling attachment design ... without having to remove the ceiling tile"
+ *   (Axis product text, as carried by ADI, read 2026-10-07).
+ * - Verkada ACC-MNT-REC-2: ceiling "up to 50 mm thick", cut with a knife, and the mount "clamps to the
+ *   drop ceiling" (Verkada install guide, docs.verkada.com/docs/Verkada-ACC-MNT-REC-2-install-guide-es.pdf, read 2026-10-07).
+ */
+const TILE_MOUNTS: ReadonlySet<string> = new Set(["TP3202", "ACC-MNT-REC-2"]);
+
+/** "Acoustical" when the Typical's mount is a recessed mount made for a ceiling tile; else blank. */
+export function mountCeilingWord(host: SetScheduleHost, device: Device): string {
+  const typical = typicalOf(host, device);
+  if (!typical) return "";
+  const parts = [...typical.parts.map((part) => part.partNumber), ...(typical.wiring?.parts ?? []).filter((part) => part.kind === "mountKit").map((part) => part.productId)];
+  return parts.some((part) => TILE_MOUNTS.has((part ?? "").trim().toUpperCase())) ? "Acoustical" : "";
+}
+
 export function cameraMounting(host: SetScheduleHost, device: Device): [string, string, string] {
   const installation = hardwareOf(host, device).installation;
   const typed = (key: "surface" | "ceilingType" | "wallType"): string => deviceField(device, key).trim();
   const surface = typed("surface") || (/recessed|pendant|surface/i.test(installation) ? "Ceiling" : /wall|pole/i.test(installation) ? "Wall" : "");
-  const ceiling = typed("ceilingType") || (/^wall$/i.test(surface) ? "N/A" : /^ceiling$/i.test(surface) ? ceilingTypeWord(typicalMountWords(host, device)) : "");
+  const ceiling = typed("ceilingType") || (/^wall$/i.test(surface) ? "N/A" : /^ceiling$/i.test(surface) ? (ceilingTypeWord(typicalMountWords(host, device)) || mountCeilingWord(host, device)) : "");
   const wall = typed("wallType") || (/^ceiling$/i.test(surface) ? "N/A" : "");
   return [surface, ceiling, wall];
 }

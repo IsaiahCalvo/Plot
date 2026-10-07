@@ -56,8 +56,13 @@ export function patchingExcelKeys(host: object): PatchingPrintKey[] {
   return [...items.filter(printed), ...items.filter((item) => !printed(item))].map((item) => item.key as PatchingPrintKey);
 }
 
-/** A row's printed cell. Location on paper is the room, "Unplaced", or blank (bughunt 13). */
+/**
+ * A row's printed cell. Location on paper is the room, "Unplaced", or blank (bughunt 13).
+ * A blank Description prints the Device's Block name ("Fixed Camera"), on paper only: the
+ * Excel file and the grid keep what was typed, so a round trip changes nothing (UI audit 15).
+ */
 export function patchingPrintCell(row: PatchingRowView, key: PatchingPrintKey): string {
+  if (key === "description" && !row.description.trim()) return row.blockName ?? "";
   return row[key];
 }
 

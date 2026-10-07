@@ -9,11 +9,8 @@ export function validatePlotName(name: string, label: string): string {
   if (trimmed === "." || trimmed === "..") {
     throw new Error(`${label} needs a real name, not a dot.`);
   }
-  if (trimmed.includes("/") || trimmed.includes("\\")) {
-    throw new Error(`${label} can't contain / or \\.`);
-  }
   if (ILLEGAL_NAME.test(trimmed)) {
-    throw new Error(`${label} can't use these characters: <>:"/\\|?*`);
+    throw new Error(refusedCharacters(trimmed, label));
   }
   if (trimmed.length > PLOT_NAME_MAX) {
     throw new Error(`${label} is too long. Keep it to ${PLOT_NAME_MAX} characters.`);
@@ -25,6 +22,17 @@ export function validatePlotName(name: string, label: string): string {
     throw new Error(`${label} can't be ${stem.toUpperCase()}. Windows keeps that name for itself.`);
   }
   return trimmed;
+}
+
+/**
+ * Every character Windows refuses that the name holds, in the order typed, named once
+ * ("Job folder can't use / : " ?. Windows refuses these in a name."), so one try fixes them all (UI audit 15).
+ */
+function refusedCharacters(name: string, label: string): string {
+  const found = [...new Set([...name].filter((ch) => ILLEGAL_NAME.test(ch)).map((ch) => (ch < " " ? "a hidden character" : ch)))];
+  return found.length === 1
+    ? `${label} can't use ${found[0]}. Windows refuses it in a name.`
+    : `${label} can't use these characters: ${found.join(" ")}. Windows refuses them in a name.`;
 }
 
 const WINDOWS_RESERVED = /^(con|prn|aux|nul|com[1-9]|lpt[1-9])$/i;
