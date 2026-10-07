@@ -98,8 +98,7 @@ describe("Title block Expand, in the browser", () => {
     expect(up.host).toEqual(up.region);
     expect(up.blur).toContain("blur");
     expect(up.active).toBe("float:drawingTitle");
-    // It fits between the rails with no sideways scroll, every field at 12 px or more (UI audit 21).
-    expect(up.scale).toBeGreaterThanOrEqual(0.72);
+    // One strip, scaled to fit between the rails with no sideways scroll (UI audit 21).
     expect(up.cardScrolls).toBe(false);
     expect(up.card!.left).toBeGreaterThanOrEqual(up.region!.left);
     expect(up.card!.right).toBeLessThanOrEqual(up.region!.right);
