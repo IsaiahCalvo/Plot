@@ -1,7 +1,7 @@
 import { MIN_ZOOM } from "../document/drawing-geometry.ts";
 import type { Box, Shape } from "../document/shapes.ts";
 import { vertexMidpoints, vertexSpec } from "../document/vertex-edit.ts";
-import { armPx, isCenterPin, kitTier, pinPoint, type Pin } from "./handle-kit.ts";
+import { armPx, isCenterPin, kitFactor, kitFrame, kitTier, pinPoint, type Pin } from "./handle-kit.ts";
 
 /**
  * Every draggable handle in one place, as pure geometry.
@@ -52,6 +52,14 @@ export function clampInverseScale(zoom: number): number {
  */
 export function handleSize(screenPx: number, zoom: number): number {
   return screenPx / Math.max(zoom, MIN_ZOOM);
+}
+
+/**
+ * A grip you see (a line's ends, a vertex, the bend), sized by Survey's zoom
+ * rule: it grows with the square root of the zoom (handle-kit.ts `kitFactor`).
+ */
+export function gripSize(basePx: number, zoom: number): number {
+  return handleSize(basePx * kitFactor(zoom), zoom);
 }
 
 /** What `handleSize` paints on screen after the camera applies zoom. */
@@ -135,7 +143,7 @@ export function adaptiveHandleSpec(input: { box: Box; zoom: number; alwaysAll?: 
     return "all";
   }
   const px = (inches: number): number => inches * 96 * Math.max(input.zoom, MIN_ZOOM);
-  return kitTier(px(input.box.widthIn), px(input.box.heightIn));
+  return kitTier(px(input.box.widthIn), px(input.box.heightIn), input.zoom);
 }
 
 /**
@@ -145,17 +153,17 @@ export function adaptiveHandleSpec(input: { box: Box; zoom: number; alwaysAll?: 
  * `pin` is where the pin sits inside the box; the center when left out.
  */
 export function boxHandles(input: { box: Box; zoom: number; rotation?: boolean; alwaysAll?: boolean; pin?: Pin | null }): Handle[] {
-  const spec = adaptiveHandleSpec({ box: input.box, zoom: input.zoom, alwaysAll: input.alwaysAll });
-  const x0 = input.box.xIn;
-  const y0 = input.box.yIn;
-  const x1 = input.box.xIn + input.box.widthIn;
-  const y1 = input.box.yIn + input.box.heightIn;
+  // Survey draws its grabbers on a frame 2 points outside the box, and asks the fit question of that frame.
+  const frame = kitFrame(input.box);
+  const spec = adaptiveHandleSpec({ box: frame, zoom: input.zoom, alwaysAll: input.alwaysAll });
+  const x0 = frame.xIn;
+  const y0 = frame.yIn;
+  const x1 = frame.xIn + frame.widthIn;
+  const y1 = frame.yIn + frame.heightIn;
   const cx = (x0 + x1) / 2;
   const cy = (y0 + y1) / 2;
-  if (spec === "single") {
-    return [{ id: "br", shape: "square", xIn: x1, yIn: y1 }];
-  }
-  const corners: Handle[] = [
+  // Survey's last tier keeps one grabber, the bottom right corner; the rotate handle stays on its stem.
+  const corners: Handle[] = spec === "single" ? [{ id: "br", shape: "square", xIn: x1, yIn: y1 }] : [
     { id: "tl", shape: "square", xIn: x0, yIn: y0 },
     { id: "tr", shape: "square", xIn: x1, yIn: y0 },
     { id: "br", shape: "square", xIn: x1, yIn: y1 },
@@ -173,7 +181,7 @@ export function boxHandles(input: { box: Box; zoom: number; rotation?: boolean; 
   if (input.rotation === false) {
     return [...edges, ...corners];
   }
-  const arm = unitsFor(armPx(spec), input.zoom) / 96;
+  const arm = unitsFor(armPx(spec, input.zoom), input.zoom) / 96;
   const pin = pinPoint(input.box, input.pin);
   const rotate: Handle = { id: "mtr", shape: "rotate", xIn: cx, yIn: y0 - arm };
   // A small box keeps its pin hidden in the center, so the pin never covers
@@ -240,5 +248,5 @@ export function handlesForShape(input: { shape: Shape; box: Box; zoom: number; b
   // A Cloud keeps every handle: losing an axis on a revision cloud is a bug.
   // A Text box, Callout or Image keeps its words square to the page: no turn.
   const turns = geom.kind !== "text" && geom.kind !== "callout" && geom.kind !== "image";
-  return boxHandles({ box: input.box, zoom: input.zoom, alwaysAll: geom.kind === "cloud", rotation: turns, pin: input.pin });
+  return boxHandles({ box: input.box, zoom: input.zoom, rotation: turns, pin: input.pin });
 }

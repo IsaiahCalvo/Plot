@@ -27,6 +27,9 @@ import {
 } from "./camera.ts";
 import { bindScrollbars, type ScrollbarHandle } from "./scrollbars.ts";
 import { createWheelRegimeLock, wheelIntent } from "./wheel.ts";
+import { kitFactor, padFactor } from "./handle-kit.ts";
+import { cullKitBoxes } from "./kit-html.ts";
+import type { DevicePin } from "../document/device.ts";
 import { breakpointFor, CHROME_SURFACES, type BreakpointName } from "../shell/layout.ts";
 import { markSlotDirty, onSlotPatched, slot } from "../shell/paint-slots.ts";
 import {
@@ -693,6 +696,8 @@ export function bindDesk(input: {
   onDeleteShapes?: (ids: readonly string[]) => void;
   onNudge?: (dxIn: number, dyIn: number) => void;
   onTransformPick?: (edit: PickTransform, policy: EditPolicy) => void;
+  /** Save a lone Device's pin (Visio's LocPin), or null to put it back to its Block's. */
+  onSetDevicePin?: (deviceId: string, pin: DevicePin | null) => void;
   onEditStart?: () => void;
   onEditCancel?: () => void;
   onEditEnd?: () => void;
@@ -727,7 +732,7 @@ export function bindDesk(input: {
   onMoveNotes?: (xIn: number, yIn: number) => void;
   onResizeNotes?: (box: { xIn: number; yIn: number; widthIn: number; heightIn: number }) => void;
   onAddNotes?: () => void;
-  onMoveSheetTable?: (xIn: number, yIn: number) => void;
+  onMoveSheetTable?: (xIn: number, yIn: number, size?: { widthIn: number; heightIn: number }) => void;
   onMoveSheetView?: (viewId: string, xIn: number, yIn: number) => void;
   liveViewId?: string | null;
   onEnterSheetView?: (viewId: string) => void;
@@ -846,9 +851,15 @@ export function bindDesk(input: {
     const next = pendingZoom;
     pendingZoom = {};
     if (!desk.isConnected) return;
-    if (next.desk !== undefined) setDeskVar(desk, "--desk-zoom", String(next.desk));
+    if (next.desk !== undefined) {
+      setDeskVar(desk, "--desk-zoom", String(next.desk));
+      // Survey's zoom rule for handles drawn in HTML (handles.css): see handle-kit.ts.
+      setDeskVar(desk, "--kit-f", String(kitFactor(next.desk)));
+      setDeskVar(desk, "--kit-pad", String(padFactor(next.desk)));
+    }
     if (next.plan !== undefined && worldEl) setDeskVar(worldEl, "--plan-zoom", String(next.plan));
     refreshZoomLayers();
+    desk.dispatchEvent(new Event("plot-zoomed"));
     sharpenSoon();
   };
   /** Once the camera rests, the PDF plan on screen is drawn again at the zoom it needs (underlay-detail.ts). */
@@ -1046,6 +1057,21 @@ export function bindDesk(input: {
     camera = { zoom, scrollLeft: next.scrollLeft, scrollTop: next.scrollTop, fitted: false };
     applyCamera();
     flash();
+  };
+
+  /**
+   * Survey's floor (pdfZoomMath.js `getDocumentMinimumScale`): a wheel, a
+   * pinch or Ctrl - never takes the paper smaller than Fit sheet. A camera
+   * already below it (an old saved one) is not pulled in.
+   */
+  const floored = (zoom: number): number => {
+    const viewW = desk.clientWidth - deskInset.left - deskInset.right;
+    const viewH = desk.clientHeight - deskInset.bottom;
+    if (!(viewW > 0) || !(viewH > 0)) return zoom;
+    const fit = (w: number, h: number, by: number): number =>
+      fitZoom({ contentWidth: sheet.template.paper.widthIn * PX_PER_IN, contentHeight: sheet.template.paper.heightIn * PX_PER_IN, viewWidth: w, viewHeight: h, padding: by });
+    const sheetFit = Math.min(fit(viewW, Infinity, 48), fit(Infinity, viewH, Math.max(48, 2 * EDIT_BAR_PX)), fit(viewW, viewH, 24));
+    return Math.max(zoom, Math.min(camera.zoom, sheetFit));
   };
 
   const fitBox = (box: { x: number; y: number; w: number; h: number } | null, padding?: number, fitted = box === null): void => {
@@ -1254,7 +1280,7 @@ export function bindDesk(input: {
         zoomPlanAbout(stepZoom(vpCam.zoom, direction));
         return;
       }
-      zoomAbout(stepZoom(camera.zoom, direction));
+      zoomAbout(floored(stepZoom(camera.zoom, direction)));
     },
     apply(choice: ZoomChoice) {
       if (choice === "fit-sheet") {
@@ -1472,6 +1498,24 @@ export function bindDesk(input: {
   // a plain wheel or a two-finger scroll pans, a pinch or Ctrl/Cmd + wheel zooms
   // about the cursor. Inside or outside the Viewport frame, in any mode. Only
   // which camera moves changes: Viewport mode freezes the sheet and moves the plan.
+  // Survey's handle tiers and never-collide pads on HTML boxes (kit-html.ts),
+  // run once a frame after anything on the desk is painted or zoomed.
+  let cullFrame = 0;
+  const cullSoon = (): void => {
+    if (cullFrame || typeof requestAnimationFrame !== "function") return;
+    cullFrame = requestAnimationFrame(() => {
+      cullFrame = 0;
+      if (desk.isConnected) cullKitBoxes(desk, camera.zoom);
+    });
+  };
+  if (typeof MutationObserver === "function") {
+    new MutationObserver((records) => {
+      if (records.length > 0) cullSoon();
+    }).observe(desk, { childList: true, subtree: true });
+  }
+  desk.addEventListener("scroll", cullSoon, { passive: true });
+  desk.addEventListener("plot-zoomed", cullSoon);
+  cullSoon();
   const wheelRegime = createWheelRegimeLock();
   desk.addEventListener(
     "wheel",
@@ -1497,7 +1541,7 @@ export function bindDesk(input: {
         return;
       }
       event.preventDefault();
-      asGesture(() => zoomAbout(camera.zoom * intent.factor, event));
+      asGesture(() => zoomAbout(input.focus === "viewport" ? camera.zoom * intent.factor : floored(camera.zoom * intent.factor), event));
     },
     { passive: false },
   );
@@ -1528,7 +1572,7 @@ export function bindDesk(input: {
     event.preventDefault();
     const center = pinchCenter(pinch);
     const pinchZoom = (pinchGap(pinch) / pinchStart.gap) * pinchStart.zoom;
-    asGesture(() => zoomAbout(pinchZoom, { clientX: center.x, clientY: center.y }));
+    asGesture(() => zoomAbout(input.focus === "viewport" ? pinchZoom : floored(pinchZoom), { clientX: center.x, clientY: center.y }));
     // Two fingers that travel together pan with the zoom.
     const dx = center.x - pinchStart.center.x;
     const dy = center.y - pinchStart.center.y;
@@ -2050,6 +2094,7 @@ export function bindDesk(input: {
         onDeleteShapes: input.onDeleteShapes,
         onNudge: input.onNudge,
         onTransformPick: input.onTransformPick,
+        onSetDevicePin: input.onSetDevicePin,
         onEditStart: input.onEditStart,
         onEditCancel: input.onEditCancel,
         onEditEnd: input.onEditEnd,
@@ -2071,7 +2116,7 @@ export function bindDesk(input: {
     root: input.root,
     paper,
     sheet,
-    onMove: (xIn, yIn) => input.onMoveSheetTable?.(xIn, yIn),
+    onMove: (xIn, yIn, size) => input.onMoveSheetTable?.(xIn, yIn, size),
   });
   bindSheetViews({
     root: input.root,
@@ -2269,7 +2314,8 @@ export function bindDesk(input: {
   onSlotPatched("layers-list", (root) => bindLayersPanel({ ...layersInput, root }), { desk: true });
 
   // A cell or control in a split view pane keeps the keys (docs/ui/split-view/DESIGN.md).
-  if (!document.activeElement?.closest(".split-host")) focusDeskForKeys(desk);
+  // So does a title block field he is typing in, on the Sheet or in the big copy (title-block-expand.ts).
+  if (!document.activeElement?.closest(".split-host, .tb-expand, .title-strip.is-editing")) focusDeskForKeys(desk);
 }
 
 type PinchPoints = ReadonlyMap<number, { x: number; y: number }>;

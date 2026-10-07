@@ -20,7 +20,7 @@ export type TypicalKindInfo = {
   readonly section: string;
   /** The detail Sheets' title. */
   readonly sheetTitle: string;
-  /** Typicals side by side on one Sheet. */
+  /** Typicals side by side on one Sheet. Cameras two, as Schneider's O01 (UI audit 20: three printed their words at 3.6 pt). */
   readonly columns: number;
   /** Schneider's family letters for this kind, the first one the default. */
   readonly families: readonly string[];
@@ -30,7 +30,7 @@ export type TypicalKindInfo = {
 
 export const TYPICAL_KIND_INFO: { readonly [Kind in TypicalKind]: TypicalKindInfo } = {
   door: { label: "Door", section: "L", sheetTitle: "Door Details", columns: 3, families: ["A", "B", "C", "D", "E", "G"], titleWord: "Layout and Wiring" },
-  camera: { label: "Camera", section: "O", sheetTitle: "Camera Details", columns: 3, families: ["N", "O", "P", "Q", "R"], titleWord: "Detail" },
+  camera: { label: "Camera", section: "O", sheetTitle: "Camera Details", columns: 2, families: ["N", "O", "P", "Q", "R"], titleWord: "Detail" },
   intercom: { label: "Intercom", section: "K", sheetTitle: "Intercom System Details", columns: 3, families: ["K"], titleWord: "Installation and Wiring Detail" },
   misc: { label: "Miscellaneous", section: "M", sheetTitle: "Miscellaneous Device Details", columns: 2, families: ["M"], titleWord: "Layout and Wiring" },
   av: { label: "Paging", section: "V", sheetTitle: "AV and Paging Details", columns: 2, families: ["V"], titleWord: "Detail" },

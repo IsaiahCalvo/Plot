@@ -3,6 +3,7 @@ import { MIN_SEGMENT_IN } from "./geom.ts";
 import { isLayerLocked, LAYER_SHAPES } from "./layers.ts";
 import { requireViewportPoint, type Shape } from "./shapes.ts";
 import type { Sheet } from "./sheet.ts";
+import { cornerOnPolyline } from "./fillet-polyline.ts";
 
 type LineEnds = { a: Point; b: Point };
 
@@ -151,7 +152,7 @@ function linePair(sheet: Sheet, firstId: string, secondId: string): { first: Sha
   const first = sheet.shapes.find((shape) => shape.id === firstId);
   const second = sheet.shapes.find((shape) => shape.id === secondId);
   if (!first || first.geom.kind !== "line" || !second || second.geom.kind !== "line") {
-    throw new Error("Fillet and chamfer need two lines");
+    throw new Error("Fillet and Chamfer need two Lines, or two sides of one Polyline");
   }
   return {
     first,
@@ -175,7 +176,16 @@ function replaceEnds(sheet: Sheet, firstId: string, first: LineEnds, secondId: s
 
 type CornerInput = { firstId: string; secondId: string; firstAt?: Point; secondAt?: Point };
 
+/** The same Shape clicked twice: two sides of one Polyline or Rectangle (control sweep 6). */
+function ownCorner(sheet: Sheet, input: CornerInput, tool: "fillet" | "chamfer", size: number): Sheet | null {
+  if (input.firstId !== input.secondId) return null;
+  if (!input.firstAt || !input.secondAt) throw new Error("Click two sides that meet at a corner");
+  return cornerOnPolyline(sheet, { shapeId: input.firstId, firstAt: input.firstAt, secondAt: input.secondAt, tool, size });
+}
+
 export function filletLinesOn(sheet: Sheet, input: CornerInput & { radiusIn: number }): Sheet {
+  const own = ownCorner(sheet, input, "fillet", input.radiusIn);
+  if (own) return own;
   const { first, firstEnds, secondEnds } = linePair(sheet, input.firstId, input.secondId);
   const cut = filletCorner(firstEnds, secondEnds, input.radiusIn, { first: input.firstAt, second: input.secondAt });
   if (!cut.arc) {
@@ -195,6 +205,8 @@ export function filletLinesOn(sheet: Sheet, input: CornerInput & { radiusIn: num
 }
 
 export function chamferLinesOn(sheet: Sheet, input: CornerInput & { distanceIn: number }): Sheet {
+  const own = ownCorner(sheet, input, "chamfer", input.distanceIn);
+  if (own) return own;
   const { first, firstEnds, secondEnds } = linePair(sheet, input.firstId, input.secondId);
   const cut = chamferCorner(firstEnds, secondEnds, input.distanceIn, { first: input.firstAt, second: input.secondAt });
   if (!cut.bridge) {

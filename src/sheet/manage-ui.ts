@@ -6,7 +6,8 @@ import { isPhone } from "./device-card.ts";
 import { bindManageDrags } from "./manage-drag.ts";
 import { floatBeside } from "../shell/float.ts";
 import { keyText } from "../shell/keymap.ts";
-import { viewMenuRows } from "./enlarged-plan-menu.ts";
+import { deleteView, viewMenuRows } from "./enlarged-plan-menu.ts";
+import { pickedEnlargedPlan } from "./enlarged-plan-ui.ts";
 
 /**
  * The right-click menus and Delete keys for the things on a Sheet that are not
@@ -180,6 +181,14 @@ function onKeyDown(event: KeyboardEvent): void {
   }
   if (isTextEntryTarget(event.target) || event.altKey) return;
   const sheet = sheetId();
+  // A picked added view: Delete takes it off, as its menu's Delete row says (control sweep 5).
+  const view = pickedEnlargedPlan();
+  if (sheet && view && (event.key === "Delete" || event.key === "Backspace") && document.querySelector(`[data-enlarged-plan="${CSS.escape(view)}"].is-picked`)) {
+    event.preventDefault();
+    event.stopImmediatePropagation();
+    deleteView(view);
+    return;
+  }
   if (!sheet || (event.key !== "Delete" && event.key !== "Backspace") || !pickedNode() || !picked) return;
   event.preventDefault();
   event.stopImmediatePropagation();

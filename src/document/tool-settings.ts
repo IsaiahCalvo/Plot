@@ -1,6 +1,7 @@
 import { defaultStroke, type StrokeStyle } from "./shapes.ts";
 import { parseTextBackground, type TextBackground } from "./text-background.ts";
 import { parseFillStyle, type FillStyle } from "./fill-style.ts";
+import { parseTextSize } from "./text-size.ts";
 
 /**
  * Tool settings: how each drawing tool draws next, and his saved Tool sets.
@@ -32,6 +33,8 @@ export type ToolPaint = {
   readonly background?: TextBackground;
   /** A closed shape's Fill (polygon, rectangle, circle, cloud). Absent is None. */
   readonly fill?: FillStyle;
+  /** A Text box or Callout's size, canvas points (text-size.ts). Absent is 6.29 pt on 11x17. */
+  readonly sizePt?: number;
 };
 
 /** The tools whose shapes have an inside, so their next shape takes a Fill. */
@@ -101,14 +104,15 @@ function cleanPaint(paint: ToolPaint): ToolPaint {
   const color = HEX.test(stroke.color) ? stroke.color.toLowerCase() : defaultStroke().color;
   const background = parseTextBackground(paint.background);
   const fill = parseFillStyle(paint.fill);
-  return { stroke: { ...stroke, color }, ...(background ? { background } : {}), ...(fill && fill.kind !== "none" ? { fill } : {}) };
+  const sizePt = parseTextSize(paint.sizePt);
+  return { stroke: { ...stroke, color }, ...(background ? { background } : {}), ...(fill && fill.kind !== "none" ? { fill } : {}), ...(sizePt !== null ? { sizePt } : {}) };
 }
 
 /** A bad paint record is dropped, never thrown on: old or hand-edited files still load. */
 export function parsePaint(raw: unknown): ToolPaint | null {
   if (!isRecord(raw) || !isRecord(raw.stroke)) return null;
   try {
-    return cleanPaint({ stroke: raw.stroke as StrokeStyle, background: raw.background as TextBackground, fill: raw.fill as FillStyle });
+    return cleanPaint({ stroke: raw.stroke as StrokeStyle, background: raw.background as TextBackground, fill: raw.fill as FillStyle, sizePt: raw.sizePt as number });
   } catch {
     return null;
   }

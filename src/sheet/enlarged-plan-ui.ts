@@ -1,4 +1,5 @@
 import "../styles/enlarged-plans.css";
+import { kitHandlesHtml } from "./kit-html.ts";
 import { findBlock, type Device, type Stencil } from "../document/device.ts";
 import { isLayerHidden } from "../document/layers.ts";
 import type { Sheet } from "../document/sheet.ts";
@@ -205,13 +206,13 @@ export function renderEnlargedPlansHtml(input: {
     .map((vp) => {
       const picked = vp.id === pickedId;
       const shaped = vp.clip.kind === "polygon";
-      return `<div class="enlarged-plan${picked ? " is-picked" : ""}${vp.locked ? " is-locked" : ""}${shaped ? " is-shaped" : ""}" data-enlarged-plan="${esc(vp.id)}" style="left:${vp.frame.xIn * px}px;top:${vp.frame.yIn * px}px;width:${vp.frame.widthIn * px}px;height:${vp.frame.heightIn * px}px${shaped ? `;--view-clip:${shapeClipCss(vp)}` : ""}">
+      return `<div class="enlarged-plan${picked ? " is-picked" : ""}${vp.locked ? " is-locked" : ""}${shaped ? " is-shaped" : ""}" data-enlarged-plan="${esc(vp.id)}" data-kit-box style="left:${vp.frame.xIn * px}px;top:${vp.frame.yIn * px}px;width:${vp.frame.widthIn * px}px;height:${vp.frame.heightIn * px}px${shaped ? `;--view-clip:${shapeClipCss(vp)}` : ""}">
         ${shaped ? `<div class="enlarged-plan-hitshape"></div>` : ""}
         <div class="enlarged-plan-clip">${viewBoxHtml(input.sheet, vp, px, planHtml, size)}</div>
         <div class="enlarged-plan-devices">${devicesHtml(input.host, input.sheet, vp, px)}</div>
         ${shapeHtml(vp, px, picked)}
         ${titleHtml(vp, input.sheet, px)}
-        <span class="enlarged-plan-grip" data-enlarged-resize title="Drag to resize"></span>
+        ${vp.locked ? "" : kitHandlesHtml((handle) => `data-enlarged-resize="${handle}"`, "enlarged-kit-handle")}
         ${picked ? viewportCardHtml(input.host, input.sheet, vp) : ""}
       </div>`;
     })

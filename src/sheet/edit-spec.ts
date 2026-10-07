@@ -123,7 +123,7 @@ export function editPromptText(tool: EditTool, input: { picking: boolean; step: 
       return s === 0 ? "Click the Shape to offset, or type a distance first" : "Click the side for the copy";
     case "fillet":
     case "chamfer":
-      return s === 0 ? "Pick the first line" : "Pick the second line";
+      return s === 0 ? "Pick a Line or a Polyline side" : "Pick the second Line, or the next side";
   }
 }
 

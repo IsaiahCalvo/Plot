@@ -37,7 +37,8 @@ export function reportMarkdown(rows) {
     "",
     "| Verdict | Where | Control | Did | What moved | PDF |",
     "| --- | --- | --- | --- | --- | --- |",
-    ...rows.map((r) => `| ${r.verdict} | ${cell(r.surface)} | ${cell(r.control)} | ${cell(r.action)} | ${cell(r.signals?.join(", ") || "nothing")} | ${cell(r.paper === undefined ? "" : r.paper || "no change")} |`),
+    // Sweep 5: a check moves no signals; what it found is its note.
+    ...rows.map((r) => `| ${r.verdict} | ${cell(r.surface)} | ${cell(r.control)} | ${cell(r.action)} | ${cell(r.signals?.join(", ") || r.note || "nothing")} | ${cell(r.paper === undefined ? "" : r.paper || "no change")} |`),
     "",
   ];
   return lines.join("\n");

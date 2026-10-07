@@ -123,7 +123,7 @@ import { layoutDeviceTags } from "./sheet/device-tags.ts";
 import { adoptDeviceLayer, patchDeviceLayer } from "./sheet/device-layer.ts";
 import { paperTagsFor } from "./document/print-devices.ts";
 import { planTextNow } from "./document/plan-text-read.ts";
-import { TAG_AT_MAX_IN } from "./document/device.ts";
+import { TAG_AT_MAX_IN, type DevicePin } from "./document/device.ts";
 import { renderAppFrameHtml } from "./shell/frame.ts";
 import { keepPanelFocus, panelAction } from "./shell/selection-panel.ts";
 import "./shell/map-dialog.ts";
@@ -223,6 +223,7 @@ import {
 import { isPaintTool, paintForTool, withToolPaint } from "./document/tool-settings.ts";
 import type { FillStyle } from "./document/fill-style.ts";
 import type { TextBackground } from "./document/text-background.ts";
+import { DEFAULT_TEXT_SIZE_PT } from "./document/text-size.ts";
 import { loadToolSettings, onToolSettingsChange, setToolSettings, toolSettings } from "./sheet/tool-settings-client.ts";
 import { plainLoadWords } from "./shell/load-failure.ts";
 
@@ -1366,6 +1367,9 @@ function bind(): void {
       onNudge: (dxIn, dyIn) => {
         nudgeSelection(dxIn, dyIn);
       },
+      onSetDevicePin: (deviceId, pin) => {
+        setDevicePin(deviceId, pin);
+      },
       onTransformPick: (edit, policy) => {
         transformPick(edit, policy);
       },
@@ -1513,8 +1517,8 @@ function bind(): void {
       onMoveNotes: (xIn, yIn) => {
         void moveNotes(xIn, yIn);
       },
-      onMoveSheetTable: (xIn, yIn) => {
-        void moveSheetTable(xIn, yIn);
+      onMoveSheetTable: (xIn, yIn, size) => {
+        void moveSheetTable(xIn, yIn, size);
       },
       onMoveSheetView: (viewId, xIn, yIn) => {
         void moveSheetView(viewId, xIn, yIn);
@@ -3324,16 +3328,16 @@ async function placeOpenScheduleOnSheet(): Promise<void> {
   render();
 }
 
-async function moveSheetTable(xIn: number, yIn: number): Promise<void> {
+async function moveSheetTable(xIn: number, yIn: number, size?: { widthIn: number; heightIn: number }): Promise<void> {
   if (!state.document || !state.selectedSheetId) {
     return;
   }
   try {
     state.document = applyTracked({
       document: state.document,
-      action: { type: "moveSheetTable", sheetId: state.selectedSheetId, xIn, yIn },
+      action: { type: "moveSheetTable", sheetId: state.selectedSheetId, xIn, yIn, ...(size ?? {}) },
     });
-    await persistOpen("Moved schedule");
+    await persistOpen(size ? "Resized schedule" : "Moved schedule");
   } catch (error) {
     setStatus(error instanceof Error ? error.message : "Plot can't move the schedule", "error");
     render();
@@ -3957,6 +3961,18 @@ function moveTag(deviceId: string, dxIn: number, dyIn: number): void {
   saveSoon("Saved");
 }
 
+/** Save where a Device turns about (Visio's pin), in one undo step. Null puts it back to its Block's. */
+function setDevicePin(deviceId: string, pin: DevicePin | null): void {
+  if (!state.document || !state.selectedSheetId) return;
+  try {
+    state.document = applyTracked({ document: state.document, action: { type: "setDevicePin", deviceIds: [deviceId], pin } });
+  } catch (error) {
+    setStatus(error instanceof Error ? error.message : "Plot can't move that pin", "error");
+  }
+  render();
+  saveSoon("Saved");
+}
+
 async function selectItems(items: readonly PickItem[]): Promise<void> {
   if (!state.document || !state.selectedSheetId) {
     return;
@@ -4289,6 +4305,7 @@ function drawAction(commit: ShapeCommit, sheetId: string): PlotAction {
       text: commit.text ?? "",
       stroke: commit.stroke,
       ...nextBackground("text"),
+      sizePt: nextTextSize("text"),
     };
   }
   if (commit.type === "drawCallout") {
@@ -4304,6 +4321,7 @@ function drawAction(commit: ShapeCommit, sheetId: string): PlotAction {
       text: commit.text ?? "",
       stroke: commit.stroke,
       ...nextBackground("callout"),
+      sizePt: nextTextSize("callout"),
     };
   }
   if (commit.type === "drawView") {
@@ -4316,6 +4334,11 @@ function drawAction(commit: ShapeCommit, sheetId: string): PlotAction {
 function nextFill(tool: "polygon" | "rectangle" | "circle" | "cloud"): { fillStyle?: FillStyle } {
   const fill = paintForTool(toolSettings(), tool).fill;
   return fill && fill.kind !== "none" ? { fillStyle: fill } : {};
+}
+
+/** The size a new Text box or Callout gets: the one that tool last used, 6.29 pt on 11x17 at first (text-size.ts). */
+function nextTextSize(tool: "text" | "callout"): number {
+  return paintForTool(toolSettings(), tool).sizePt ?? DEFAULT_TEXT_SIZE_PT;
 }
 
 /** The background a new Text box or Callout gets: the one that tool last used, when not the default. */
@@ -5418,7 +5441,7 @@ function provideSlots(): void {
         return null;
       }
       const g = shape.geom;
-      return { box: { xIn: g.origin.xIn, yIn: g.origin.yIn, widthIn: g.widthIn, heightIn: g.heightIn }, text: g.text };
+      return { box: { xIn: g.origin.xIn, yIn: g.origin.yIn, widthIn: g.widthIn, heightIn: g.heightIn, ...(g.sizePt ? { sizePt: g.sizePt } : {}) }, text: g.text };
     },
     commit: (shapeId, text) => {
       void editShapeText(shapeId, text);

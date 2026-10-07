@@ -2,6 +2,7 @@ import { MATCH_LINE_WEIGHT_IN } from "./match-lines.ts";
 import type { PlanTextBox } from "./plan-text.ts";
 import { isLayerHidden } from "./layers.ts";
 import { textBackgroundOf } from "./text-background.ts";
+import { textCentered, textSizeOf } from "./text-size.ts";
 import { HALO_COLOR } from "./halo.ts";
 import { PLAN_CASING_IN, planNeedsCasing } from "./underlay-display.ts";
 import { viewportBoxInches, type Sheet } from "./sheet.ts";
@@ -171,11 +172,12 @@ function paintTextBox(page: PdfPageBuilder, shape: Shape, o: Offset): void {
     ],
     "W n",
   );
-  // A tag (a closet's "MDF (120)") carries its own size and prints centered in its box.
-  const tag = geom.kind === "text" && geom.sizePt !== undefined;
-  const sizePt = geom.kind === "text" && geom.sizePt !== undefined ? geom.sizePt : SHAPE_TEXT_PT;
+  // Its own size (text-size.ts); a closet's tag ("MDF (120)") also prints centered in its box.
+  const tag = textCentered(geom);
+  const sizePt = textSizeOf(geom);
   const lineIn = (SHAPE_TEXT_LINE_IN * sizePt) / SHAPE_TEXT_PT;
   const lines = wrapShapeText(geom.text, Math.max(0, geom.widthIn - SHAPE_TEXT_PAD_X_IN * 2), sizePt);
+  const see = shape.stroke.opacity !== undefined && shape.stroke.opacity < 1 ? shape.stroke.opacity : 0;
   const sizeIn = sizePt / 72;
   const baseline = (lineIn - sizeIn) / 2 + sizeIn * 0.8;
   const firstTop = tag ? y + Math.max(SHAPE_TEXT_PAD_Y_IN, (geom.heightIn - lines.length * lineIn) / 2) : y + SHAPE_TEXT_PAD_Y_IN;
@@ -186,11 +188,14 @@ function paintTextBox(page: PdfPageBuilder, shape: Shape, o: Offset): void {
     }
     const left = tag ? x + Math.max(SHAPE_TEXT_PAD_X_IN, (geom.widthIn - boldWidthIn(line, sizePt)) / 2) : x + SHAPE_TEXT_PAD_X_IN;
     const words = { xIn: left, yIn: top + baseline, text: line, sizePt, font: "F2" as const, color: SHAPE_TEXT_COLOR };
+    // The words take the outline's opacity, as the desk paints them (UI audit 21).
+    if (see) page.save().fillAlpha(see).strokeAlpha(see);
     if (background === "none") {
       page.haloTextIn({ ...words, halo: HALO_COLOR });
     } else {
       page.textIn(words);
     }
+    if (see) page.restore();
   });
   page.restore();
 }

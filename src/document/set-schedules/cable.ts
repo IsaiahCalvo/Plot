@@ -279,7 +279,8 @@ function terminationsText(host: SetScheduleHost, device: Device, code: string, c
   // 12V Out +)") named no port and every Verkada board at once (bughunt 7).
   const landing = landingOfDevice(host, device);
   const spec = landing?.door.wiring;
-  const wired = spec?.cables.find((item) => item.home && !item.plugTo && item.code.toUpperCase() === code.toUpperCase());
+  // The very wiring cable this row is (A10's IL, not its door contact, both L3), else the first of its code.
+  const wired = (cable && spec?.cables.find((item) => item.id === cable.id && item.code === cable.code)) || spec?.cables.find((item) => item.home && !item.plugTo && item.code.toUpperCase() === code.toUpperCase());
   const onPanel = landing?.board && spec && wired
     ? wired.conductors.flatMap((k) => {
       const term = panelTerminal(spec, landing, wired, k);

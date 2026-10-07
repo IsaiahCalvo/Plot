@@ -38,7 +38,7 @@ const LINE: Readonly<Record<Exclude<DeskFocus, "sheet">, string>> = {
   // scroll in here are a look-around that Done, Esc or a click outside undoes.
   viewport: "Zoom here only looks. Done shows what prints.",
   // Read from title-block-expand.ts, which changes it while the big copy is up.
-  titleBlock: titleBlockLine(),
+  titleBlock: titleBlockLine(false),
 };
 
 export interface ModeStrip {
@@ -80,7 +80,10 @@ export function editBarHtml(focus: DeskFocus | undefined): string {
     return movePlanBarHtml();
   }
   if (focus === "titleBlock") {
-    return modeStripHtml({ focus, word: WORD[focus], line: titleBlockLine(), tools: titleBlockExpandToolHtml() });
+    // Painted put away, always: the paint stays the same text while the copy is
+    // up, so no repaint swaps the desk under the caret. title-block-expand.ts
+    // turns the button and line to Collapse after each paint.
+    return modeStripHtml({ focus, word: WORD[focus], line: LINE[focus], tools: titleBlockExpandToolHtml(false) });
   }
   return modeStripHtml({ focus, word: WORD[focus], line: LINE[focus] });
 }
