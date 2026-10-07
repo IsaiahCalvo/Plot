@@ -2,7 +2,7 @@ import { deviceField, type Device } from "../device.ts";
 import { doorPointName } from "../door-schedule.ts";
 import { emptyScheduleCopies, scheduleRowsOf } from "../schedule.ts";
 import type { CableSpec as WiringCable, PartKind, PartSpec } from "../typical-gen/types.ts";
-import { compareTypicals, type Typical } from "../typicals.ts";
+import { compareTypicals, typicalCode, type Typical } from "../typicals.ts";
 import {
   bubbleCableText,
   homeRuns,
@@ -20,7 +20,7 @@ import { closetText, homeClosetOf, panelClosetOf } from "./where.ts";
 import { panelJob, type Landing, type PanelHost } from "../panel-layout/index.ts";
 import { panelTerminal } from "../panel-layout/terminals.ts";
 import { isLockCable } from "../typical-gen/lock-home.ts";
-import { fireAlarmWords, lockFail, releasesOnFire } from "../typical-gen/lock-fail.ts";
+import { doorLockFail, fireAlarmWords, lockFail, releasesOnFire } from "../typical-gen/lock-fail.ts";
 
 /**
  * The Access Control Point Schedule (the door hardware and access schedule), Schneider's "Access Control System
@@ -213,13 +213,36 @@ function typicalFireWords(host: SetScheduleHost, door: AccessDoor): string {
 
 /** Fail Safe or Fail Secure, one rule with H02's wiring and the checker (typical-gen/lock-fail.ts). */
 function lockTypeText(host: SetScheduleHost, door: AccessDoor, cables: readonly WiringCable[], parts: readonly PartSpec[]): string {
-  return lockFail(parts, cables, typicalFireWords(host, door));
+  // The door's own Unlock on FA wins, so Lock Type never contradicts the next column (UI audit 13).
+  return doorLockFail(parts, cables, typicalFireWords(host, door), typedFire(door));
+}
+
+/** What he typed in the door's Unlock on FA, if anything. */
+function typedFire(door: AccessDoor): string {
+  return firstOf(door, (device) => deviceField(device, "fireRelease").trim());
+}
+
+/** A door where he typed Unlock on FA "Yes" and its Typical's lock is fail secure (UI audit 13, Left 3). */
+export type FireTypedClash = { readonly door: string; readonly typical: string };
+
+/**
+ * Doors whose typed "Unlock on FA: Yes" its Typical's lock cannot keep: a fail-secure lock stays
+ * locked when the alarm cuts its power. I01's Lock Type follows the typed value; this says so.
+ */
+export function fireTypedClashes(host: SetScheduleHost): FireTypedClash[] {
+  return accessDoors(host).flatMap((door) => {
+    if (!/^y/i.test(typedFire(door))) return [];
+    const parts = lockParts(host, door);
+    if (parts.length === 0 || lockFail(parts, doorCables(host, door), typicalFireWords(host, door)) !== "Fail Secure") return [];
+    const typical = firstOf(door, (device) => typicalOf(host, device));
+    return [{ door: door.door || door.lead.name, typical: typical ? typicalCode(typical) : "" }];
+  });
 }
 
 /** SE-011's "Unlock on FA": the lock cable's power is cut on a fire alarm, by the cable, a maglock or the Typical's own operation. */
 function fireText(host: SetScheduleHost, door: AccessDoor, cables: readonly WiringCable[], parts: readonly PartSpec[]): string {
   // Set per door (Isaiah, 2026-10-02): what he typed wins; blank follows the Typical.
-  const typed = firstOf(door, (device) => deviceField(device, "fireRelease").trim());
+  const typed = typedFire(door);
   if (typed) return /^y/i.test(typed) ? "Yes" : /^n/i.test(typed) ? "No" : typed;
   if (releasesOnFire(parts, cables, typicalFireWords(host, door))) return "Yes";
   return parts.length > 0 ? "No" : "";
