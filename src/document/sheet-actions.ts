@@ -247,21 +247,24 @@ export function clampMoveIndex(host: Pick<SheetHost, "sections">, sheetId: strin
   return Math.max(risers, Math.min(Math.round(index), risers + plain));
 }
 
+/**
+ * Why Plot keeps this Sheet where it is, or null when he may move it. The
+ * tab's menu greys out Move earlier, Move later and Section with this
+ * sentence (control sweep 4: they were offered, then always refused).
+ */
+export function sheetMoveRefusal(sheet: Sheet): string | null {
+  if (isPatchingSheet(sheet)) return `Plot numbers the Patching Schedule's Sheets in Section ${PATCHING_SECTION}, after your own Sheets`;
+  if (isRiserSheet(sheet)) return "Riser Sheets stay in floor order at the start of Section C";
+  if (isDetailSheet(sheet)) return "Detail Sheets stay in code order at the end of their Section";
+  if (isSetScheduleSheet(sheet)) return "A schedule's Sheets stay together in their Section, ahead of the detail Sheets";
+  return null;
+}
+
 function moveSheet<H extends SheetHost>(host: H, sheetId: string, letter: string, index: number): H {
   const from = sectionOf(host, sheetId);
   const sheet = from.sheets.find((item) => item.id === sheetId)!;
-  if (isPatchingSheet(sheet)) {
-    throw new SheetActionError(`Plot numbers the Patching Schedule's Sheets in Section ${PATCHING_SECTION}, after your own Sheets`);
-  }
-  if (isRiserSheet(sheet)) {
-    throw new SheetActionError("Riser Sheets stay in floor order at the start of Section C");
-  }
-  if (isDetailSheet(sheet)) {
-    throw new SheetActionError("Detail Sheets stay in code order at the end of their Section");
-  }
-  if (isSetScheduleSheet(sheet)) {
-    throw new SheetActionError("A schedule's Sheets stay together in their Section, ahead of the detail Sheets");
-  }
+  const refusal = sheetMoveRefusal(sheet);
+  if (refusal) throw new SheetActionError(refusal);
   if (!host.sections.some((item) => item.letter === letter)) throw new SheetActionError(`There is no Section ${letter}`);
   const at = clampMoveIndex(host, sheetId, letter, index);
   const sections = host.sections.map((item) => {

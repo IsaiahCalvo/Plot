@@ -7,6 +7,9 @@ import { PdfPageBuilder } from "../src/document/pdf-write.ts";
 import { drawWallScene } from "../src/document/print-walls.ts";
 import { wallScene } from "../src/document/wall-scene.ts";
 import { wallSceneBelowSvg } from "../src/sheet/wall-svg.ts";
+import { readFileSync } from "node:fs";
+import { sampleSchool } from "../scripts/demo/make-site-jobs.ts";
+import { sheetMoveRefusal } from "../src/document/sheet-actions.ts";
 
 type Action = Parameters<typeof applyAction>[0]["action"];
 const apply = (doc: PlotDocument, ...actions: Action[]): PlotDocument => actions.reduce((d, action) => applyAction({ document: d, action }), doc);
@@ -57,4 +60,13 @@ describe("control sweep 4", () => {
     // A wall left at the default still prints in the architecture's gray.
     expect(pdf(room([]))).not.toContain("0.816 0.188 0.188 RG");
   });
+
+  it("says which Sheets Plot keeps in place, so their tab menu greys out the moves it would refuse", () => {
+    const doc = sampleSchool(readFileSync("scripts/demo/demo-floor-plan.pdf"), readFileSync("scripts/demo/demo-aerial.png"));
+    const sheet = (id: string) => findSheet(doc, id)!;
+    expect(sheetMoveRefusal(sheet("G4"))).toMatch(/schedule's Sheets stay together/);
+    expect(sheetMoveRefusal(sheet("C1"))).toMatch(/Riser Sheets/);
+    expect(sheetMoveRefusal(sheet("B1"))).toBeNull();
+    expect(sheetMoveRefusal(sheet("A2"))).toBeNull();
+  }, 60000);
 });
