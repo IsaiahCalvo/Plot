@@ -14,6 +14,9 @@ import { bubbleOwnDiameterIn, bubbleWordsIn, bubbleWordsOf, LONG_TAG_GROW } from
 import { paperTagsFor, sheetBubbleIn, shownDevices, tagSizePt } from "../src/document/print-devices.ts";
 import { wallColumnsOnSheet, wallSheetItems } from "../src/document/wall-fields/sheets.ts";
 import { WALL_MAX_SCALE } from "../src/document/wall-fields/layout.ts";
+import { leftFeedLabel } from "../src/document/riser/riser-draw-links.ts";
+import { widthU } from "../src/document/riser/riser-bands.ts";
+import { U } from "../src/document/riser/riser-geom.ts";
 
 /**
  * UI audit 22, round 21's Left 2 to 5: G02's rack words reach Schneider's
@@ -111,5 +114,27 @@ describe("G02's rack prints at Schneider's sizes", () => {
     const units = rack.column.drawing.prims.filter((p) => p.t === "text" && p.tag === "ru");
     expect(units.length).toBe(18);
     for (const u of units) if (u.t === "text") expect(pt11Of(u.size * rack.scale)).toBeCloseTo(5.04, 2);
+  });
+});
+
+describe("the Project window", () => {
+  it("lays its sections out in two columns, with their bottom rules level", () => {
+    const css = readFileSync("src/styles/right-rail.css", "utf8");
+    expect(css).toMatch(/\.rw-body > \[data-project-window\] \{\s*display: contents;/);
+    expect(css).toMatch(/\.rw-window\.is-wide \.rw-body \{[^}]*align-items: stretch;/);
+  });
+});
+
+describe("the riser keeps a closet's feed count inside its box", () => {
+  it("breaks a count too long for the room at its commas, each line inside the box", () => {
+    const u = { k: 1, w: 1000, h: 1000, x: (v: number) => v, pt: (v: number) => v } as never;
+    const trace = { kind: "closet", id: "c" } as never;
+    const boxX = 100;
+    const tx = boxX + widthU("(21) A1", true) + U.codeGap + 6;
+    const words = leftFeedLabel(u, tx, 50, "(3) A7, (21) A1", boxX, trace).flatMap((item) => (item.kind === "text" ? [item] : []));
+    expect(words.map((w) => w.text)).toEqual(["(21) A1", "(3) A7,"]);
+    for (const w of words) expect(tx - U.codeGap - widthU(w.text, true)).toBeGreaterThanOrEqual(boxX);
+    // With room for it all, one line, as before.
+    expect(leftFeedLabel(u, tx + 200, 50, "(3) A7, (21) A1", boxX, trace).filter((item) => item.kind === "text")).toHaveLength(1);
   });
 });
