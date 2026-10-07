@@ -117,6 +117,13 @@ describe("bughunt 15: campus", { timeout: 120000 }, () => {
     expect([row.Manufacturer, row["Part Number"]]).toEqual(["Altronix", "NetWaySP4BTWPX"]);
   });
 
+  it("finds the Demolition List by its plain name", async () => {
+    await ok("device", "status", CAMPUS, "C-1-04", "remove");
+    const rows = await cells(CAMPUS, "demolition");
+    expect(rows.map((row) => row["Device Name"])).toEqual(["C-1-04"]);
+    await ok("undo", CAMPUS);
+  });
+
   it("refuses a relocated Device's new spot off the page", async () => {
     const error = await fails("device", "status", CAMPUS, "C-1-01", "relocate", "--to", "999,999");
     expect(error).toContain("new spot inside the Viewport");
