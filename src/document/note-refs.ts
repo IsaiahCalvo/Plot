@@ -32,8 +32,16 @@ export type NoteRefHost = {
   readonly closets?: readonly { readonly id: string; readonly name: string }[];
 };
 
-/** Pages a set may simply not have yet; their plain words ("the riser") stand in without a warning. */
-const NAMED_PAGES = new Set(["riser", "legend", "cover", "list", "drawing list"]);
+/**
+ * A page a set may simply not have yet: its plain words ("the riser") stand in
+ * without a warning. Every new job starts with its Cover, Legend and Drawing
+ * List, so a note that names one of those and finds none points at a page he
+ * deleted, and Issue says so (UI audit 14).
+ */
+const NAMED_PAGES = new Set(["riser"]);
+
+/** The front pages a note can name, as the warning says them. */
+const FRONT_WORDS: { readonly [key: string]: string } = { legend: "the Legend", cover: "the cover", list: "the Drawing List", "drawing list": "the Drawing List" };
 
 const TOKEN = /\{(sheets?):([^{}\n]{1,80})\}/g;
 
@@ -150,5 +158,7 @@ export function noteRefProblems(host: NoteRefHost): NoteRefProblem[] {
 /** What a problem says, by writing-rules.md. */
 export function noteRefProblemWords(problem: NoteRefProblem): string {
   if (problem.draft) return `Note ${problem.number} on ${drawingNumber(problem.sheetId)} points at ${problem.draft}, a draft that is not in the set. It prints plain words instead.`;
+  const front = /^\{sheet:([^{}]+)\}$/i.exec(problem.token)?.[1]?.trim().toLowerCase();
+  if (front && FRONT_WORDS[front]) return `Note ${problem.number} on ${drawingNumber(problem.sheetId)} points at ${FRONT_WORDS[front]}, and the set has none. It prints "${FRONT_WORDS[front]}" instead.`;
   return `Note ${problem.number} on ${drawingNumber(problem.sheetId)} points at ${problem.token}, and the set has no such Sheet. It prints plain words instead.`;
 }
