@@ -157,6 +157,10 @@ describe("bughunt 15: clinic", { timeout: 180000 }, () => {
     const moved = await ok("panel", "port", CLINIC, "CR-1-01", "--board", "F", "--port", "Reader 1");
     expect(moved.moved).toHaveLength(1);
     expect(spots().filter((one) => !before.includes(one))).toHaveLength(2);
+    // A second pick swaps with the door it displaces too: only two doors change, never a chain.
+    const between = spots();
+    await ok("panel", "port", CLINIC, "CR-1-03", "--board", "C", "--port", "Reader 1");
+    expect(spots().filter((one) => !between.includes(one))).toHaveLength(2);
     const compare = await ok("page", "compare", CLINIC, "H02");
     expect(compare.outOfDate).toBe(true);
   });
