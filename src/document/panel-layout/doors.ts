@@ -1,6 +1,6 @@
 import { gearClosetName, type WallFieldHost } from "../wall-fields/closets.ts";
 import { deviceField, findBlock, type Device, type Stencil } from "../device.ts";
-import { doorHardware, doorOfHardware, doorPointName, doorRoleOf, isDoorScheduleRow } from "../door-schedule.ts";
+import { doorHardware, doorNameBook, doorOfHardware, doorPointName, doorRoleOf, isDoorScheduleRow } from "../door-schedule.ts";
 import type { Sheet } from "../sheet.ts";
 import type { TypicalSpec } from "../typical-gen/types.ts";
 import { findTypical, type Typical } from "../typicals.ts";
@@ -119,8 +119,13 @@ export function jobDoors(host: PanelHost): JobDoor[] {
     const link = device.typical;
     return link?.kind === "ref" && findTypical(host.typicals, link.typicalId)?.kind === "door";
   };
-  const isLead = (device: Device) => (doorRoleOf(host.stencil, device) !== null ? isDoorScheduleRow(host.stencil, device, attached) : onDoorTypical(device) && !attached.has(device.id));
+  // Hardware leads a door only from the Doors Category, as on the Door Schedule: a loose push
+  // button or motion is a door only on a door Typical (bughunt 12: a lone PB-1-01 took Door 3).
+  const onSchedule = (device: Device) => findBlock(host.stencil, device.blockId)?.categoryId === "doors";
+  const isLead = (device: Device) =>
+    doorRoleOf(host.stencil, device) !== null && (onSchedule(device) || onDoorTypical(device)) ? isDoorScheduleRow(host.stencil, device, attached) : onDoorTypical(device) && !attached.has(device.id);
   const leads = host.devices.filter((device) => !notDoor(device) && isLead(device));
+  const book = doorNameBook(host.stencil, leads);
   return leads
     .map((lead) => {
       const members = [lead, ...host.devices.filter((device) => attached.get(device.id)?.id === lead.id && device.id !== lead.id)];
@@ -128,7 +133,7 @@ export function jobDoors(host: PanelHost): JobDoor[] {
       const panelText = members.map((device) => deviceField(device, "panel").trim()).find(Boolean) ?? "";
       const given = deviceField(lead, "door").trim() || hardware.get(lead.id)?.name?.trim() || "";
       // One name on every page: I01 prints the same (door-schedule.ts doorPointName).
-      const name = doorPointName(members, given, lead);
+      const name = doorPointName(members, given, lead, book);
       const landedOnId = members.map((device) => landings.get(device.id)).find(Boolean);
       // Doors take ports in the order they always did (by the room name), so no issued job's doors move.
       return { door: { id: lead.id, name, floor: lead.buildingFloor, lead, members, typical, wiring: typical?.wiring, panelText, ...(landedOnId ? { landedOnId } : {}) }, order: given || lead.name };

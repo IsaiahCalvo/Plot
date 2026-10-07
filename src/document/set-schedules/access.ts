@@ -1,5 +1,5 @@
 import { deviceField, type Device } from "../device.ts";
-import { doorPointName } from "../door-schedule.ts";
+import { doorNameBook, doorPointName } from "../door-schedule.ts";
 import { emptyScheduleCopies, scheduleRowsOf } from "../schedule.ts";
 import type { CableSpec as WiringCable, PartKind, PartSpec } from "../typical-gen/types.ts";
 import { compareTypicals, type Typical } from "../typicals.ts";
@@ -69,12 +69,14 @@ export function accessDoors(host: SetScheduleHost): AccessDoor[] {
   const rows = scheduleRowsOf({ stencil: host.stencil, devices: host.devices, scheduleCopies: emptyScheduleCopies(), sections: [{ sheets }] }, "door");
   const byId = new Map(host.devices.map((device) => [device.id, device]));
   const byName = new Map(host.devices.map((device) => [device.name, device]));
+  // One made-up name per door, the panel pages' way (bughunt 12).
+  const book = doorNameBook(host.stencil, rows.map((row) => byId.get(row.deviceId)).filter((device): device is Device => Boolean(device)));
   return rows.flatMap((row) => {
     const lead = byId.get(row.deviceId);
     if (!lead) return [];
     const tags = [row.reader, row.contact, row.rex].flatMap((cell) => cell.split(",").map((tag) => tag.trim()).filter(Boolean));
     const members = [lead, ...tags.map((tag) => byName.get(tag)).filter((device): device is Device => Boolean(device) && device!.id !== lead.id)];
-    return [{ lead, members, reader: row.reader, contact: row.contact, rex: row.rex, door: doorPointName(members, row.door, lead) }];
+    return [{ lead, members, reader: row.reader, contact: row.contact, rex: row.rex, door: doorPointName(members, row.door, lead, book) }];
   });
 }
 

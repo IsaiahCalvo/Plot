@@ -121,8 +121,36 @@ export function isDoorScheduleRow(stencil: Stencil, device: Device, attached: Re
  * "Exterior door 2") is not a name you gave, so I01, the H Sheets and the Termination Schedule all print
  * D-1-06 for it. Made by Claude 2026-10-06; Isaiah may overrule.
  */
-export function doorPointName(members: readonly Device[], groupName: string, lead: Device): string {
+export function doorPointName(members: readonly Device[], groupName: string, lead: Device, book?: ReadonlyMap<string, string>): string {
   if (members.some((device) => deviceField(device, "door").trim())) return groupName;
   if (groupName && !/ door( \d+)?$/.test(groupName)) return groupName;
-  return `D-${lead.buildingFloor}-${String(lead.sequence).padStart(2, "0")}`;
+  return book?.get(lead.id) ?? madeName(lead.buildingFloor, lead.sequence);
+}
+
+const madeName = (floor: number, n: number): string => `D-${floor}-${String(n).padStart(2, "0")}`;
+
+/**
+ * The made-up point names, by lead Device id, so no two doors share one
+ * (bughunt 12). A door led by a reader, contact or REX takes its own number
+ * (CR-1-03 is D-1-03), unless a Door Block's tag or an earlier door has it:
+ * then the next free number on its floor. Before, a loose CR-1-01 and a loose
+ * PB-1-01 both printed D-1-01 beside the Door D-1-01, on I01, H02 and the
+ * Termination Schedule. Made by Claude 2026-10-07; Isaiah may overrule.
+ */
+export function doorNameBook(stencil: Stencil, leads: readonly Device[]): Map<string, string> {
+  const taken = new Set(leads.filter((device) => doorRoleOf(stencil, device) === "door").map((device) => madeName(device.buildingFloor, device.sequence)));
+  const out = new Map<string, string>();
+  for (const device of leads) if (doorRoleOf(stencil, device) === "door") out.set(device.id, madeName(device.buildingFloor, device.sequence));
+  const rest = leads
+    .filter((device) => doorRoleOf(stencil, device) !== "door")
+    .slice()
+    .sort((a, b) => a.buildingFloor - b.buildingFloor || a.seriesId.localeCompare(b.seriesId) || a.sequence - b.sequence);
+  for (const device of rest) {
+    let n = device.sequence;
+    while (taken.has(madeName(device.buildingFloor, n))) n += 1;
+    const name = madeName(device.buildingFloor, n);
+    taken.add(name);
+    out.set(device.id, name);
+  }
+  return out;
 }
