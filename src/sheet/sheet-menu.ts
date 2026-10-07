@@ -1,3 +1,4 @@
+import { floorLabel, floorText, parseFloor } from "../document/floor-label.ts";
 import { SECTION_LETTERS, type SectionLetter } from "../document/model.ts";
 import { isPatchingSheet } from "../document/patching.ts";
 import { drawingNumber, findSheet, isAuthoredSheetKind, isInSet, type Sheet } from "../document/sheet.ts";
@@ -89,7 +90,7 @@ export function openSheetMenu(input: { sheetId: string; x: number; y: number; an
     ${menuButton("down", "Move later", icon("chev", 14), Boolean(fixed) || where.index >= where.count - 1, keyText("sheet-later"))}
     <label class="menu-field"><span>Section</span><span class="pp-select"><select data-sheet-section ${fixed ? "disabled" : ""} aria-label="Move to Section">${sections}</select><svg class="pp-caret" viewBox="0 0 12 12" aria-hidden="true"><path d="m3 4.5 3 3 3-3"/></svg></span></label>
     ${fixed && !patching ? `<p class="menu-note" data-sheet-fixed>${esc(fixed)}.</p>` : ""}
-    <label class="menu-field"><span>Floor in the building</span><input data-sheet-floor type="number" min="1" step="1" inputmode="numeric" value="${sheet.buildingFloor}" ${patching ? "disabled" : ""} /></label>
+    <label class="menu-field"><span>Floor in the building</span><input data-sheet-floor type="text" spellcheck="false" autocomplete="off" title="1 and up, or P1 below grade" value="${floorLabel(sheet.buildingFloor)}" ${patching ? "disabled" : ""} /></label>
     <div class="menu-rule" role="separator"></div>
     ${inSetItem(sheet)}
     ${isAuthoredSheetKind(sheet.kind) && !isInSet(sheet) ? `${menuButton("print-draft", "Print this draft", icon("print", 14), false)}<div class="menu-rule" role="separator"></div>` : ""}
@@ -107,9 +108,9 @@ export function openSheetMenu(input: { sheetId: string; x: number; y: number; an
     if (event.key === "Enter") floor.blur();
   });
   floor?.addEventListener("change", () => {
-    const value = Number(floor.value);
-    if (!Number.isInteger(value) || value < 1 || value === sheet.buildingFloor) return;
-    host.run([{ type: "setSheetBuildingFloor", sheetId: sheet.id, buildingFloor: value }], "Change building floor", `Floor ${value}`);
+    const value = parseFloor(floor.value);
+    if (value === null || value === sheet.buildingFloor) return;
+    host.run([{ type: "setSheetBuildingFloor", sheetId: sheet.id, buildingFloor: value }], "Change building floor", floorText(value));
   });
   menu.addEventListener("click", (event) => {
     const item = event.target instanceof Element ? event.target.closest<HTMLElement>("[data-sheet-item]") : null;

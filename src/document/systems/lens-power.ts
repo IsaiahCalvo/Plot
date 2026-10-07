@@ -1,3 +1,4 @@
+import { floorLabel } from "../floor-label.ts";
 import { deviceField, type Device } from "../device.ts";
 import { systemProduct } from "./products.ts";
 import { isStrobe, isSupply, strobeProduct, type LensDevice, type LensRole } from "./lens-roles.ts";
@@ -211,8 +212,8 @@ export function lensPlan(list: readonly LensDevice[], floorOverride?: number): L
   const taken = new Set(list.map((x) => x.device.name.toUpperCase()));
   let n = 1;
   const nextTag = () => {
-    let tag = `EXP-${floor}-${String(n).padStart(2, "0")}`;
-    while (taken.has(tag.toUpperCase())) tag = `EXP-${floor}-${String(++n).padStart(2, "0")}`;
+    let tag = `EXP-${floorLabel(floor)}-${String(n).padStart(2, "0")}`;
+    while (taken.has(tag.toUpperCase())) tag = `EXP-${floorLabel(floor)}-${String(++n).padStart(2, "0")}`;
     n++;
     return tag;
   };

@@ -1,3 +1,4 @@
+import { floorLabel } from "../floor-label.ts";
 import type { Device } from "../device.ts";
 import type { Typical } from "../typicals.ts";
 import { deviceHome, systemHead, type HomeHost } from "../closet-homes.ts";
@@ -89,7 +90,7 @@ export function pagingPlan(
   const fed = host.devices.filter((d) => fedHere(d) && homeRunsOf(host, d).some((r) => isU1(r.code)) && homed.has(d.id));
   const arriving = fed.filter((d) => !local.some((l) => l.id === d.id));
   const amps = [...new Set(fed.map((d) => feeds.get(d.id)!))];
-  if (amps.some((amp) => !isNyquistAmp(ampEquipment(amp).partNumber)) && !boxes.some((b) => b.equipment.id === PAGING_INTERFACE.id)) boxes.unshift({ equipment: PAGING_INTERFACE, tag: `UTI-${closet.floor}-01`, lands: [] });
+  if (amps.some((amp) => !isNyquistAmp(ampEquipment(amp).partNumber)) && !boxes.some((b) => b.equipment.id === PAGING_INTERFACE.id)) boxes.unshift({ equipment: PAGING_INTERFACE, tag: `UTI-${floorLabel(closet.floor)}-01`, lands: [] });
   for (const amp of amps) {
     const lands = fed.filter((d) => feeds.get(d.id) === amp).map((d) => ({ deviceId: d.id, tag: d.name, at: `70 V (${tapOf(typicalOf(d)) ?? DEFAULT_TAP_W} W)` }));
     boxes.push({ equipment: ampEquipment(amp), tag: amp.name, deviceId: amp.id, lands });

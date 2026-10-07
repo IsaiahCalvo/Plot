@@ -237,7 +237,7 @@ describe("Duplicate Sheet", () => {
     const document = withSheet(1);
     expect(() => duplicate(document, 0, true)).toThrow(/Type a building floor of 1 or more/);
     expect(() => duplicate(document, 1.5, true)).toThrow(/Type a building floor of 1 or more/);
-    expect(() => duplicate(document, -2, true)).toThrow(/Type a building floor of 1 or more/);
+    expect(() => duplicate(document, -12, true)).toThrow(/Type a building floor of 1 or more/);
   });
 
   it("duplicates a Sheet with no Devices", () => {

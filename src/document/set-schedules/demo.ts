@@ -1,3 +1,4 @@
+import { floorLabel } from "../floor-label.ts";
 import type { Device } from "../device.ts";
 import { blockPlainName } from "../block-words.ts";
 import { isExisting, isRemoved, isWork, STATUS_WORDS } from "../device-status.ts";
@@ -39,7 +40,7 @@ export function demoSchedule(host: SetScheduleHost): SetTable {
     deviceIds: [device.id],
     cells: [
       device.name,
-      String(device.buildingFloor),
+      floorLabel(device.buildingFloor),
       locationOf(device, host),
       deviceWords(host, device),
       device.description,

@@ -1,3 +1,4 @@
+import { floorText } from "../floor-label.ts";
 import type { Device } from "../device.ts";
 import { tagList, type SystemHost } from "./host.ts";
 import { isHead, lensDevices, type LensRole } from "./lens-roles.ts";
@@ -16,7 +17,7 @@ const count = (devices: readonly Device[], words: string) => `${words} (${device
 function fieldBoxes(list: ReturnType<typeof lensDevices>, roles: readonly LensRole[], words: string, id: string): RiserBox[] {
   const devices = list.filter((x) => roles.includes(x.role)).map((x) => x.device);
   const floors = [...new Set(devices.map((d) => d.buildingFloor))].sort((a, b) => a - b);
-  return floors.map((f) => ({ id: `${id}-${f}`, col: 0, text: `Floor ${f}: ${count(devices.filter((d) => d.buildingFloor === f), words)}` }));
+  return floors.map((f) => ({ id: `${id}-${f}`, col: 0, text: `${floorText(f)}: ${count(devices.filter((d) => d.buildingFloor === f), words)}` }));
 }
 
 export function lensRiser(host: SystemHost): SystemRiser {

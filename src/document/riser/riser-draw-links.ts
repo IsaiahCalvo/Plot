@@ -1,3 +1,4 @@
+import { floorAbove, floorBelow } from "../floor-label.ts";
 import { sameBuilding } from "../closets.ts";
 import { widthU } from "./riser-bands.ts";
 import { codeLabel } from "./riser-box.ts";
@@ -214,7 +215,7 @@ export function drawLinks(input: DrawInput, page: BuildingPage, where: Placed): 
       const closet = input.model.closets.find((info) => info.closet.id === trunk.closetId)?.closet;
       const away = closet && !sameBuilding(closet.building, page.building);
       const from = top && !away && trunk.away && !input.model.groups.some((group) => group.closetId === trunk.closetId && sameBuilding(group.building, page.building) && group.floor > high) ? trunk.away : undefined;
-      const floor = top ? high + 1 : low - 1;
+      const floor = top ? floorAbove(high) : floorBelow(low);
       const at = away ? pageOfFloor(input.pages, closet.building, closet.buildingFloor) : from ? pageOfFloor(input.pages, from.building, from.floor) : pageOfFloor(input.pages, page.building, floor);
       const see = at >= 0 ? input.numbers[at]! : "";
       const head = away ? `To ${closet.name}, ${closet.building}` : from ? `To ${buildingName(from.building)}` : `To ${floorName(floor)}`;

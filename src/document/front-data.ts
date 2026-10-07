@@ -163,6 +163,9 @@ export function legendSymbolRows(host: FrontHost): { rows: LegendSymbol[]; style
       // His words name the Block's own symbol; a second kind it draws (a PTZ beside a dome) keeps Plot's words.
       if (row.reworded && (keys.size === 1 || (parts.id === block.figure && !parts.exterior))) return row.name;
       // "Exterior Strobe" already says it is outside: not "Strobe, exterior" beside "Interior Strobe".
+      // A camera always says its kind, side and model, as Schneider names a symbol by what it is: "Fixed camera,
+      // interior (CD53)" beside "Bullet camera, exterior (CB53-E)", never a Block's "Verkada CD53" (UI audit 19).
+      if (/^camera/.test(parts.id)) return symbolWords(key);
       const plain = keys.size === 1 && parts.id === block.figure && (!parts.exterior || /exterior/i.test(row.name));
       if (!plain) return symbolWords(key);
       return row.code && row.name === row.code ? SYMBOL_WORDS[parts.id] : row.name;

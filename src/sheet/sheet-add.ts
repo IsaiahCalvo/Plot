@@ -1,3 +1,4 @@
+import { FLOOR_HINT, floorLabel, parseFloor } from "../document/floor-label.ts";
 import { nextSheetId, SECTION_LETTERS, type SectionLetter } from "../document/model.ts";
 import { drawingNumber } from "../document/sheet.ts";
 import { addSheetAt, esc, nextFloor, sheetHost } from "./sheet-manage.ts";
@@ -95,7 +96,7 @@ export function openAddSheet(anchor: HTMLElement): void {
     <p class="popover-head">Add a Sheet</p>
     <label class="menu-field"><span>Start with</span><span class="pp-select"><select data-add-kind aria-label="Start with"><option value="blank" selected>A blank Sheet</option><option value="diagram">A system diagram</option><option value="lens">A LENS riser</option><option value="paging">A paging riser</option><option value="clock">A clock riser</option><option value="table">A table you make yourself</option><option value="handWall">A wall layout you draw yourself</option><option value="handPanel">A panel layout you draw yourself</option></select><svg class="pp-caret" viewBox="0 0 12 12" aria-hidden="true"><path d="m3 4.5 3 3 3-3"/></svg></span></label>
     <label class="menu-field"><span>Section</span><span class="pp-select"><select data-add-section aria-label="Section">${options}</select><svg class="pp-caret" viewBox="0 0 12 12" aria-hidden="true"><path d="m3 4.5 3 3 3-3"/></svg></span></label>
-    <label class="menu-field"><span>Floor in the building</span><input data-add-floor type="number" min="1" step="1" inputmode="numeric" value="${nextFloor(doc, start)}" /></label>
+    <label class="menu-field"><span>Floor in the building</span><input data-add-floor type="text" spellcheck="false" autocomplete="off" title="1 and up, or P1 below grade" value="${floorLabel(nextFloor(doc, start))}" /></label>
     <label class="menu-field"><span>Title</span><input data-add-name type="text" maxlength="120" placeholder="Sheet ${esc(drawingNumber(nextSheetId(doc, start)))}" /></label>
     <p class="sheet-add-hint" data-add-table-hint hidden>Name it, then type or paste its rows. It prints like a schedule.</p>
     <p class="sheet-add-hint" data-add-hand-hint hidden>Drag plywood, racks and boxes from the Equipment Stencil. Each lands at its real size, and the key and current tables add up what you place.</p>
@@ -120,7 +121,7 @@ export function openAddSheet(anchor: HTMLElement): void {
     name.placeholder = hand() === "wall" ? "Wall Layout" : hand() === "panel" ? "Panel Layout" : table() ? "Owner Equipment" : system() ? `${RISER_WORDS[system()!][0]!.toUpperCase()}${RISER_WORDS[system()!].slice(1)}` : diagram() ? SYSTEM_DIAGRAM_TITLE : `Sheet ${drawingNumber(nextSheetId(doc, section.value as SectionLetter))}`;
   };
   section.addEventListener("change", () => {
-    floor.value = String(nextFloor(doc, section.value as SectionLetter));
+    floor.value = floorLabel(nextFloor(doc, section.value as SectionLetter));
     placeholder();
   });
   // A system diagram goes in Section C (Schneider's SEC-D01 sits with the risers) and has no floor.
@@ -171,9 +172,9 @@ export function openAddSheet(anchor: HTMLElement): void {
       addSystemDiagramAt(section.value as SectionLetter, name.value.trim() || undefined, system());
       return;
     }
-    const value = Number(floor.value);
-    if (!Number.isInteger(value) || value < 1) {
-      error.textContent = "Type a floor number of 1 or more.";
+    const value = parseFloor(floor.value);
+    if (value === null) {
+      error.textContent = `${FLOOR_HINT}.`;
       error.hidden = false;
       floor.focus();
       return;

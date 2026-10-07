@@ -5,7 +5,7 @@ import { pageOfFloor } from "./riser-draw-links.ts";
 import { U } from "./riser-geom.ts";
 import { roundedPath, text, type RiserItem } from "./riser-items.ts";
 import { buildingName } from "./riser-pages.ts";
-import { floorName } from "./riser-words.ts";
+import { floorName, floorSup } from "./riser-words.ts";
 
 /**
  * The campus Sheet: each building a dashed column with its closets stacked
@@ -44,7 +44,7 @@ export function drawCampusPage(input: DrawInput): RiserItem[] {
       const trace = { kind: "closet", id: info.closet.id } as const;
       out.push({ kind: "box", x: u.x(x + 8), y: u.x(y), w: u.x(w), h: u.x(BOX_H), widthPt: u.pt(U.boxW), trace });
       out.push(text(u.x(x + 12), u.x(y + 12), `${closetLabel(info.closet)}${info.main ? " · Main" : ""}`, { bold: true, size, trace }));
-      out.push(text(u.x(x + 12), u.x(y + 21), floorName(info.closet.buildingFloor), { size, italic: true, trace, sup: [String(info.closet.buildingFloor).length, String(info.closet.buildingFloor).length + 2] }));
+      out.push(text(u.x(x + 12), u.x(y + 21), floorName(info.closet.buildingFloor), { size, italic: true, trace, sup: floorSup(info.closet.buildingFloor) }));
       spots.set(info.closet.id, { x: x + 8, y, w, building: index });
     });
     bottom = Math.max(bottom, top + h + 14);

@@ -1,3 +1,4 @@
+import { parseFloor } from "../document/floor-label.ts";
 import type { ClosetAction as RiserAction } from "../document/closet-actions.ts";
 import type { LinkAction } from "../document/links/actions.ts";
 import { closetPlanOf, RISER_SYSTEMS, type RiserSystem } from "../document/closets.ts";
@@ -72,7 +73,7 @@ function fieldAction(field: HTMLInputElement | HTMLSelectElement): { action: Clo
   const data = field.dataset;
   if (data.clCloset && data.clField) {
     const closetId = data.clCloset;
-    if (data.clField === "floor") return { action: { type: "editCloset", closetId, patch: { buildingFloor: Number(value) } }, done: "Closet floor changed" };
+    if (data.clField === "floor") return { action: { type: "editCloset", closetId, patch: { buildingFloor: parseFloor(value) ?? Number.NaN } }, done: "Closet floor changed" };
     if (data.clField === "kind") return { action: { type: "editCloset", closetId, patch: { kind: value as "room" | "pole" | "outdoor" } }, done: value === "pole" ? "Now a pole enclosure. Section G draws it." : value === "outdoor" ? "Now an outdoor enclosure. Section G draws it." : "Now a room with a wall and a rack" };
     if (data.clField === "contents") return { action: { type: "editCloset", closetId, patch: { contents: value.split(/[,;\n]/) } }, done: "Closet changed" };
     return { action: { type: "editCloset", closetId, patch: { [data.clField]: value } }, done: "Closet changed" };

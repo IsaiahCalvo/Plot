@@ -11,7 +11,7 @@ import { readFileSync, writeFileSync } from "node:fs";
 import type { SectionLetter } from "../document/model.ts";
 import { drawingNumber, isInSet, SET_WIDE_TITLE_FIELDS, TITLE_BLOCK_TEXT_FIELDS, type TitleBlockTextField } from "../document/sheet.ts";
 import { systemDiagramSteps } from "../document/system-diagram-steps.ts";
-import { arg, ArgsError, bool, flag, need, num, words, type Args } from "./args.ts";
+import { arg, ArgsError, bool, flag, need, num, floorFlag, words, type Args } from "./args.ts";
 import { printPaperLabel, readPrintPaper } from "../document/print-paper.ts";
 import { draftPdfName, renderDraftPdf, setPaper } from "../document/print.ts";
 import { blockList, jobSummary, sheetList } from "./describe.ts";
@@ -109,7 +109,7 @@ export const JOB_COMMANDS: Command[] = [
     usage: 'plot sheet add <job> --section B [--name "Second Floor"] [--floor 2]',
     summary: "Add a Sheet to a Section (B is floor plans).",
     run: (ctx, args) =>
-      write(ctx, args, [{ type: "createSheet", section: need(args, "section", "a Section letter, like B").toUpperCase() as SectionLetter, name: flag(args, "name"), buildingFloor: num(args, "floor") }]),
+      write(ctx, args, [{ type: "createSheet", section: need(args, "section", "a Section letter, like B").toUpperCase() as SectionLetter, name: flag(args, "name"), buildingFloor: floorFlag(args) }]),
   },
   {
     name: "sheet diagram",
@@ -127,7 +127,7 @@ export const JOB_COMMANDS: Command[] = [
     summary: "Copy a Sheet to another building floor; its Devices come too unless --no-devices.",
     run: (ctx, args) =>
       write(ctx, args, (doc) => [
-        { type: "duplicateSheet", sheetId: findSheetRef(doc, arg(args, 1, "the Sheet, like B01")).id, buildingFloor: num(args, "floor") ?? 1, bringDevices: !bool(args, "no-devices"), title: flag(args, "title") },
+        { type: "duplicateSheet", sheetId: findSheetRef(doc, arg(args, 1, "the Sheet, like B01")).id, buildingFloor: floorFlag(args) ?? 1, bringDevices: !bool(args, "no-devices"), title: flag(args, "title") },
       ]),
   },
   {
@@ -194,7 +194,7 @@ export const JOB_COMMANDS: Command[] = [
     name: "sheet floor",
     usage: "plot sheet floor <job> <sheet> --floor 2",
     summary: "Set the building floor a Sheet shows; its Devices take the new floor in their names.",
-    run: (ctx, args) => write(ctx, args, (doc) => [{ type: "setSheetBuildingFloor", sheetId: findSheetRef(doc, arg(args, 1, "the Sheet")).id, buildingFloor: num(args, "floor") ?? 1 }]),
+    run: (ctx, args) => write(ctx, args, (doc) => [{ type: "setSheetBuildingFloor", sheetId: findSheetRef(doc, arg(args, 1, "the Sheet")).id, buildingFloor: floorFlag(args) ?? 1 }]),
   },
   { name: "block list", usage: "plot block list <job>", summary: "The Blocks you can drop as Devices, with their Category and default Typical.", run: (ctx, args) => read(ctx, args, blockList) },
   {

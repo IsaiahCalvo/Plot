@@ -1,3 +1,4 @@
+import { floorsApart } from "../floor-label.ts";
 import { closetPlanOf } from "../closets.ts";
 import type { Device } from "../device.ts";
 import type { Point } from "../geom.ts";
@@ -98,7 +99,7 @@ export function backboneFeet(host: Host, from: Closet, to: Closet): number | nul
     }
   }
   const sameBuilding = (from.building ?? "").trim().toLowerCase() === (to.building ?? "").trim().toLowerCase();
-  if (sameBuilding && from.buildingFloor !== to.buildingFloor) return Math.abs(from.buildingFloor - to.buildingFloor) * FLOOR_TO_FLOOR_FT;
+  if (sameBuilding && from.buildingFloor !== to.buildingFloor) return floorsApart(from.buildingFloor, to.buildingFloor) * FLOOR_TO_FLOOR_FT;
   return null;
 }
 

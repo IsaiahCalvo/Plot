@@ -269,7 +269,8 @@ export function buildRiserModel(host: RiserHost): RiserModel {
       const low = Math.min(...floors);
       const high = Math.max(...floors);
       // Empty floors between are still drawn (Columbia's 5th floor).
-      return { name, floors: Array.from({ length: high - low + 1 }, (_, index) => high - index) };
+      // There is no floor 0: P1 sits right under the 1st floor (bughunt 18).
+      return { name, floors: Array.from({ length: high - low + 1 }, (_, index) => high - index).filter((floor) => floor !== 0) };
     })
     .sort((a, b) => Number(hasMain(b.name)) - Number(hasMain(a.name)) || a.name.localeCompare(b.name));
   function hasMain(name: string): boolean {

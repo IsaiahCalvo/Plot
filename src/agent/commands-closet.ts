@@ -6,7 +6,7 @@ import { isClosetKind, type Closet } from "../document/links/types.ts";
 import type { NetworkBy, WallKind } from "../document/wall-fields/closets.ts";
 import { SWITCH_MAKERS, type RackChoice, type SwitchMaker } from "../document/wall-fields/catalog.ts";
 import { CHOICE_PROPS, choiceResetActions, closetChoiceOf, type ChoiceProp } from "../document/wall-fields/closet-choices.ts";
-import { ArgsError, arg, bool, flag, flags, need, num, type Args } from "./args.ts";
+import { ArgsError, arg, bool, flag, flags, need, num, floorFlag, type Args } from "./args.ts";
 import { closetName, findClosetRef, findSheetRef } from "./refs.ts";
 import { read, write, type Command } from "./command-types.ts";
 import { closetSpotPt, closetSpotSize } from "../document/closet-spot.ts";
@@ -51,7 +51,7 @@ export function closetList(document: PlotDocument) {
 }
 
 function floorOf(args: Args, required: boolean): number | undefined {
-  const floor = num(args, "floor");
+  const floor = floorFlag(args);
   if (floor === undefined && required) throw new ArgsError("Give --floor (the building floor, like 2)");
   return floor;
 }

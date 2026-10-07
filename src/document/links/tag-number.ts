@@ -1,3 +1,4 @@
+import { floorTwo, parseFloor } from "../floor-label.ts";
 import { placeholderOrder, replacePlaceholders } from "./label-placeholders.ts";
 import type { Device } from "../device.ts";
 import { jobDoors, type PanelHost } from "../panel-layout/doors.ts";
@@ -52,7 +53,7 @@ function keyOf(label: string, legend: ReadonlyMap<string, string>, floor: number
   const text = replacePlaceholders(label, (ph) => {
     const at = order.indexOf(ph.toLowerCase());
     const what = legend.get(ph.toLowerCase()) ?? (at === order.length - 1 ? "device" : at === order.length - 2 ? "floor" : "");
-    if (/floor/.test(what)) return two(floor);
+    if (/floor/.test(what)) return floorTwo(floor);
     if (/port|zone|amp|rack|board|panel|pim/.test(what)) {
       varies = true;
       return ph;
@@ -61,7 +62,7 @@ function keyOf(label: string, legend: ReadonlyMap<string, string>, floor: number
       numbered = true;
       return two(n);
     }
-    return at === order.length - 2 ? two(floor) : ph;
+    return at === order.length - 2 ? floorTwo(floor) : ph;
   });
   return numbered && !varies ? text.toUpperCase() : null;
 }
@@ -79,8 +80,8 @@ function doorNumbers(host: TagHost): Map<string, number> {
   if (!host.stencil || !host.sections) return out;
   try {
     for (const door of jobDoors(host as unknown as PanelHost)) {
-      const match = /^D-(\d+)-(\d+)$/.exec(door.name);
-      if (!match || Number(match[1]) !== door.floor) continue;
+      const match = /^D-(\d+|P\d+)-(\d+)$/.exec(door.name);
+      if (!match || parseFloor(match[1]) !== door.floor) continue;
       for (const member of door.members) out.set(member.id, Number(match[2]));
     }
   } catch {

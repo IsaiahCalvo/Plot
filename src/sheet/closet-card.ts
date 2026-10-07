@@ -1,3 +1,4 @@
+import { floorText } from "../document/floor-label.ts";
 import type { RackChoice, SwitchMaker } from "../document/wall-fields/catalog.ts";
 import { closetsOf } from "../document/wall-fields/closets.ts";
 import { closetGear } from "../document/wall-fields/gear.ts";
@@ -54,7 +55,7 @@ function cardHtml(key: string): string | null {
     : `<p class="closet-card-sub">Nothing to check.</p>`;
   return `
     <p class="popover-head">${esc(closet.name)}</p>
-    <p class="closet-card-sub">Floor ${closet.floor}. ${count === 1 ? "1 Device homes" : `${count} Devices home`} here.</p>
+    <p class="closet-card-sub">${floorText(closet.floor)}. ${count === 1 ? "1 Device homes" : `${count} Devices home`} here.</p>
     ${field("wall", "Wall", sel("wall", "data-closet-wall", "Wall", `${opt("new", wall, "New plywood, Plot lays it out")}${opt("existing", wall, "Existing wall, field verify")}`))}
     ${field("rack", "Rack", sel("rack", "data-closet-rack", "Rack", `${opt("auto", rack, "Plot picks: 12U, or 18U if it's full")}${opt("6", rack, "6U wall rack")}${opt("12", rack, "12U wall rack")}${opt("18", rack, "18U wall rack")}${opt("existing", rack, "Existing rack, by others")}`))}
     ${field("switches", "Switches", sel("switches", "data-closet-switches", "Switches", `${opt("aruba", maker, "HPE Aruba CX 6100")}${opt("meraki", maker, "Cisco Meraki MS130")}`))}

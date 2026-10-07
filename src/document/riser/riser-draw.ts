@@ -7,7 +7,7 @@ import { line, text, type RiserItem } from "./riser-items.ts";
 import type { RiserClosetInfo, RiserGroup, RiserModel } from "./riser-model.ts";
 import { patched } from "./riser-model.ts";
 import type { RiserPage } from "./riser-pages.ts";
-import { floorName } from "./riser-words.ts";
+import { floorName, floorSup } from "./riser-words.ts";
 
 /** One building riser Sheet as items: floor bands, closet boxes, group labels, then the cables that tie them. */
 
@@ -42,8 +42,7 @@ export type Placed = {
 /** "4th Floor" with its "th" raised, flush right over the floor line. */
 export function floorText(u: Units, x: number, baseline: number, floor: number): RiserItem {
   const name = floorName(floor);
-  const digits = String(floor).length;
-  return text(u.x(x), u.x(baseline), name, { size: u.pt(U.textPt), italic: true, anchor: "end", sup: [digits, digits + 2] });
+  return text(u.x(x), u.x(baseline), name, { size: u.pt(U.textPt), italic: true, anchor: "end", sup: floorSup(floor) });
 }
 
 /** Branch y for each row, bottom up: the last row 15.8 u over the floor line, the rest spread over the band. */
@@ -134,14 +133,19 @@ function columnItems(input: DrawInput, page: BuildingPage, col: BandColumn, inde
 }
 
 /**
- * The field cable the patch cords match: the closet's first left-side data
- * code, "A1". Strobe, speaker and clock runs never go through the patch
+ * The field cable the patch cords match: the closet's most used left-side
+ * data code, "A1". Strobe, speaker and clock runs never go through the patch
  * panel (ruling 2026-10-02), so a closet with none of its own data says only
  * "Patch Cords".
  */
 function patchCode(input: DrawInput, info: RiserClosetInfo): string {
-  const codes = info.bundles.left.map((item) => input.cableTypes.find((type) => type.id === item.cableTypeId)?.code ?? "");
-  return codes.find(patched) ?? "";
+  const counts = new Map<string, number>();
+  for (const item of info.bundles.left) {
+    const code = input.cableTypes.find((type) => type.id === item.cableTypeId)?.code ?? "";
+    if (patched(code)) counts.set(code, (counts.get(code) ?? 0) + item.count);
+  }
+  // The code most of the closet's data runs use: three A7 pole cameras beside 21 A1 runs patch on A1 (UI audit 19).
+  return [...counts].reduce<[string, number]>((best, one) => (one[1] > best[1] ? one : best), ["", 0])[0];
 }
 
 export function drawBuildingPage(input: DrawInput): RiserItem[] {
