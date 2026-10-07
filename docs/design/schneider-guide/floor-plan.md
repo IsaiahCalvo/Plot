@@ -59,6 +59,6 @@ Sample School B01, 11 x 17 (Arch D in brackets). Plot plans are 1/8" = 1'-0" on 
 2. **Bubbles are filled white,** hiding the plan under them; Schneider's are open rings.
 3. **Device symbols are colored** (blue card reader cross, green door contact, blue camera); Schneider's are black line work.
 4. **Words are Helvetica, not a narrow face.** Schneider's Arial Narrow fits `LENS-1-01`-length tags in the same ring; Plot shrinks long tags instead (`DC-1-05 / See CR-1-05` prints at 2.8 pt).
-5. **Notes sit higher and smaller:** `Note:` at x 887.9, y 19.2 (10 pt below the frame top), 5.5 pt (12); Schneider x 789, y 44.6, 6.3 pt.
+5. **Notes match (2026-10-07):** 6.29 pt Liberation Sans (Arial metrics), regular `Note:`, number 3.8 pt in, words 14.1 pt past it, 15 pt to the first note, black, no box, on the desk and in the PDF (`src/document/notes-layout.ts`). Schneider sets Arial Narrow; the PDF has no narrow face embedded. Untouched notes sit in the corner with the most blank paper, top right on a tie.
 6. **Plot adds a north arrow and key plan** (27.7 pt circle, lower right). Schneider prints neither; Isaiah's ruling keeps them (fidelity round 2).
 7. **Underlay grey matches:** both renders put the plan at grey 186 of 255 (#BABABA) at 300 dpi, so black devices stand out the same way. Plot strokes its walls at 0.6 and 1.0 pt and they render grey; Schneider strokes them grey at 0.24 pt, so Plot's walls read heavier.

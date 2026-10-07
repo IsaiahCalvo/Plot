@@ -827,7 +827,7 @@
   background: transparent;
   border: 0;
   color: var(--sheet-notes-ink);
-  font: 400 var(--nt-size) / var(--nt-line) var(--font-paper);
+  font: 400 var(--nt-size) / var(--nt-line) var(--font-paper-arial);
   cursor: move;
   touch-action: none;
 }
@@ -933,12 +933,17 @@
 }
 
 .notes-number {
-  width: 2.2ch;
+  width: auto;
+  min-width: 1ch;
+  field-sizing: content;
   text-align: left;
 }
 
+/* Half the pad of slack: the screen's Arial runs a hair wider than the PDF's
+   metrics, and a note must wrap where it prints, not a word early. */
 .notes-text {
-  width: 100%;
+  width: calc(100% + var(--nt-pad) / 2);
+  max-width: none;
   resize: none;
   min-height: var(--nt-line);
   overflow: hidden;
