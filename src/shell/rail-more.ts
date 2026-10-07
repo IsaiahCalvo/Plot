@@ -135,6 +135,8 @@ export function closeRailLayers(): boolean {
   return true;
 }
 
+const LEAVES = "[data-move-plan], [data-trace-start], [data-map-open], [data-underlay-replace], [data-underlay-remove], [data-forward], [data-page-go], [data-pathway-pick], [data-show-on], [data-show-table], .pc-link";
+
 function onClick(event: MouseEvent): void {
   const from = event.target instanceof Element ? event.target : null;
   if (!from) return;
@@ -149,6 +151,12 @@ function onClick(event: MouseEvent): void {
   const win = from.closest<HTMLElement>("[data-rail-window]");
   if (win?.dataset.railWindow) {
     openRailWindow(win.dataset.railWindow);
+    return;
+  }
+  // A verb that sends him to the desk (Move plan, Trace, Replace, Duplicate) closes More behind it.
+  if (open.more && from.closest("[data-rail-more-pop]") && from.closest(LEAVES)) {
+    open.more = null;
+    sync();
     return;
   }
   if (from.closest("[data-rail-close]")) {
