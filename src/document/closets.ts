@@ -125,6 +125,16 @@ export function closetLabel(closet: Closet): string {
   return closet.room ? `${closet.name} (${closet.room})` : closet.name;
 }
 
+/**
+ * "IDF 1 (120)", with its building only when another building has a closet of that name:
+ * "IDF 1 (120), Building B" (bughunt 15). Pickers, headings and riser words use it.
+ */
+export function closetLabelIn(closet: Closet, all: readonly Closet[]): string {
+  const name = closet.name.trim().toLowerCase();
+  const twin = !!closet.building && all.some((other) => other.id !== closet.id && other.name.trim().toLowerCase() === name && !sameBuilding(other.building, closet.building));
+  return twin ? closetFullLabel(closet) : closetLabel(closet);
+}
+
 /** "MDF (1-03), Gym" on a campus. */
 export function closetFullLabel(closet: Closet): string {
   return closet.building ? `${closetLabel(closet)}, ${closet.building}` : closetLabel(closet);

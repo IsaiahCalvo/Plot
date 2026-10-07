@@ -1,6 +1,7 @@
 // Bughunt 15: a three-building campus and a clinic (docs/ui/build-v4/BUGHUNT-15.md).
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { fireWordsAgainst } from "../src/document/typical-gen/lock-fail.ts";
+import { patchingClosetGroups } from "../src/document/patching-groups.ts";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
@@ -95,6 +96,10 @@ describe("bughunt 15: campus", { timeout: 120000 }, () => {
     expect(titles).toContain("Wall Layout IDF 1 (120), Building B");
     expect(titles).toContain("Wall Layout IDF 1 (120), Building C");
     expect(titles).toContain("Wall Layout MDF (120)");
+    const doc = docOf(CAMPUS);
+    const headings = (patchingClosetGroups(doc as never, doc.devices) ?? []).map((group) => group.heading);
+    expect(headings).toContain("IDF 1 (120), Building B, switch by others");
+    expect(headings).toContain("IDF 1 (120), Building C, switch by others");
   });
 
   it("lists a panel typed in IDF 1 under its own building's IDF 1 on G01, and says when it is existing", async () => {

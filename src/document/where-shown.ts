@@ -1,7 +1,7 @@
 import type { PlotDocument } from "./model.ts";
 import type { Device } from "./device.ts";
 import { drawingNumber, type Sheet } from "./sheet.ts";
-import { closetLabel, closetPlanOf, findCloset } from "./closets.ts";
+import { closetLabel, closetLabelIn, closetPlanOf, findCloset } from "./closets.ts";
 import { buildRiserModel } from "./riser/riser-model.ts";
 import { isRiserSheet, riserItemsForSheet } from "./riser/riser-sheets.ts";
 import { isDetailSheet, typicalSheetOf, typicalsOnDetailSheet } from "./detail-sheets.ts";
@@ -108,7 +108,8 @@ function riserPlaces(ctx: Ctx, sheet: Sheet): ShownPlace[] {
 
 function wallPlaces(ctx: Ctx, sheet: Sheet): ShownPlace[] {
   const boxes = gearBoxes(ctx.doc);
-  const names = new Map(closetPlanOf(ctx.doc).closets.map((closet) => [closet.id, closetLabel(closet)]));
+  const all = closetPlanOf(ctx.doc).closets;
+  const names = new Map(all.map((closet) => [closet.id, closetLabelIn(closet, all)]));
   const keys = [...new Set(wallColumnsOnSheet(ctx.doc, sheet).map((column) => column.closetKey))];
   return keys.flatMap((key) => {
     const tags = [...new Set((boxes.get(key) ?? []).filter((box) => box.shows.includes(ctx.id)).map((box) => box.item.tag || box.item.label))];

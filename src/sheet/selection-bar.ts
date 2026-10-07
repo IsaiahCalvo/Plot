@@ -1,4 +1,4 @@
-import { closetLabel, closetPlanOf } from "../document/closets.ts";
+import { closetLabel, closetLabelIn, closetPlanOf } from "../document/closets.ts";
 import type { PickItem, PlotAction } from "../document/model.ts";
 import type { TypicalSlot } from "../document/device-links.ts";
 import { activeTool, camera, saveState, selection } from "../shell/contracts.ts";
@@ -192,9 +192,9 @@ function closetRows(d: EditDesk, ids: readonly string[]): Row[] {
   const rows: Row[] = plan.closets.map((closet) => ({
     kind: "item" as const,
     id: `to-closet:${closet.id}`,
-    label: closetLabel(closet),
+    label: closetLabelIn(closet, plan.closets),
     ...(same === closet.id ? { icon: "check" as const } : {}),
-    run: () => run({ type: "setHomeCloset", deviceIds: ids, closetId: closet.id }, `Sent ${picked.length === 1 ? picked[0]!.name : `${picked.length} Devices`} to ${closetLabel(closet)}`),
+    run: () => run({ type: "setHomeCloset", deviceIds: ids, closetId: closet.id }, `Sent ${picked.length === 1 ? picked[0]!.name : `${picked.length} Devices`} to ${closetLabelIn(closet, plan.closets)}`),
   }));
   const byHand = picked.some((x) => x.homeClosetId);
   const back: Row = { kind: "item", id: "closet-floor-rule", label: "Use floor rule", off: !byHand, run: () => run({ type: "setHomeCloset", deviceIds: ids, closetId: null }, "Back to the floor rule") };
