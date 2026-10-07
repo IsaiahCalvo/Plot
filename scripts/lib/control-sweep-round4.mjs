@@ -16,8 +16,12 @@ import { TOOL_CHECKS } from "./control-sweep-r4-tools.mjs";
 const RIGHT = ".region-right-rail";
 const wait = (page, ms) => page.waitForTimeout(ms);
 
-/** A right panel on a picked thing, issued and compared: its Style reaches paper or it is offpaper. */
-const onPaper = (name, setup) => ({ name: `Right panel on paper: ${name}`, where: "right panel", root: RIGHT, round: 4, pdf: true, deskShows: true, skip: COMMON_SKIP, setup: async (page) => {
+/**
+ * One section of a picked thing's right panel, issued and compared: its Style
+ * (or, for a Door, a Zone or a Device, the rows that print) reaches paper or
+ * it is offpaper. Sweep 1 pressed the rest (Layer, X and Y, Delete).
+ */
+const onPaper = (name, setup, sect = "style") => ({ name: `Right panel on paper: ${name}`, where: "right panel", root: `${RIGHT} [data-pp-sect=${sect}]`, round: 4, pdf: true, deskShows: true, skip: [...COMMON_SKIP, "data-pp-fold=", "data-pp-kind"], setup: async (page) => {
   await setup(page);
   if (!(await panelKind(page))) throw new Error(`nothing selected (wanted ${name})`);
 } });
@@ -79,8 +83,8 @@ const view = async (page) => {
 
 const PICKS = [
   ["wall", wall],
-  ["door", (page) => door(page, "door")],
-  ["zone", zone],
+  ["door", (page) => door(page, "door"), "modify"],
+  ["zone", zone, "selection"],
   ["line", (page) => drawn(page, "line", line)],
   ["arrow", (page) => drawn(page, "arrow", line)],
   ["polyline", (page) => drawn(page, "polyline", tri)],
@@ -90,8 +94,8 @@ const PICKS = [
   ["dimension", (page) => drawn(page, "dimension", (c) => [...line(c), { x: c.x - 150, y: c.y - 260 }])],
   ["text", text("text")],
   ["callout", text("callout")],
-  ["device", device],
-  ["several devices", devices],
+  ["device", device, "properties"],
+  ["several devices", devices, "modify"],
 ];
 
 /** A menu opened on a picked thing: `setup` picks it, `open` right-clicks it where the setup clicked. */
@@ -119,7 +123,13 @@ const menu = (name, open, extra = {}) => ({ name, where: "menu or dialog", root:
 const bar = (name, setup) => ({ name: `Selection bar (${name})`, where: "desk", root: "[data-selection-bar]", round: 4, pdf: true, skip: COMMON_SKIP, setup });
 
 export const ROUND4_SURFACES = [
-  ...PICKS.map(([name, setup]) => onPaper(name, setup)),
+  ...PICKS.map(([name, setup, sect]) => onPaper(name, setup, sect)),
+  // The paint pickers on a wall and a circle (sweep 2 tried a rectangle's), issued and compared.
+  ...[["wall", wall], ["circle", (page) => drawn(page, "circle", box)]].flatMap(([name, setup]) => [
+    menu(`Color popover: fill, ${name}`, async (page) => page.locator("[data-fs-swatch=fill]:visible").first().click(), { setup, pdf: true, deskShows: true }),
+    menu(`Color popover: outline, ${name}`, async (page) => page.locator("[data-fs-swatch=line]:visible").first().click(), { setup, pdf: true, deskShows: true }),
+    menu(`Fill type and hatch menu, ${name}`, async (page) => page.locator("[data-fs-type]:visible").first().click(), { setup, pdf: true, deskShows: true }),
+  ]),
   // Context menus sweep 1 to 3 never opened.
   rightClick("Rectangle context menu", (page) => drawn(page, "rectangle", box), newestShapeSpot),
   rightClick("Door context menu", (page) => door(page, "door"), centerOf("[data-opening-id] .opening-hit")),

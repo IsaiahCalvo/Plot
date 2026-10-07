@@ -120,12 +120,13 @@ export function drawWallScene(page: PdfPageBuilder, sheet: Sheet, scene: WallSce
       page.lineWidthIn(wallLineWeightIn(body.weightIn)).ringsIn(body.rings.map((ring) => ring.map((p) => shift(p, o))), "s");
       continue;
     }
-    // Walls of different weights joined in one run: each face at its own wall's weight.
+    // Walls of different weights or dashes joined in one run: each face at its own wall's weight and dash.
     page.save().raw("1 J");
     for (const e of body.edges) {
+      page.dashIn(e.dash ?? []).raw(e.dash?.length ? "0 J" : "1 J");
       page.lineWidthIn(wallLineWeightIn(e.weightIn)).pathIn(shift(e.a, o), [{ kind: "L", to: shift(e.b, o) }], "S");
     }
-    page.restore();
+    page.dashIn([]).restore();
   }
   // A Solid wall's poche is the line gray itself, so its faces print a step darker, as the desk draws them.
   const solid = (scene.fills ?? []).filter((area) => area.fill === "solid");
