@@ -32,7 +32,8 @@ describe("UI audit 15", { timeout: 60000 }, () => {
     expect(patchingPrintCell(blank, "description")).toBe(blank.blockName);
     expect(blank.blockName).toMatch(/\w/);
     // A Block named by a code prints the code's meaning, as the Legend does: "C" is "Camera".
-    const camera = rows.find((row) => row.tag === "C-1-17")!;
+    // C-1-01 is a plain camera Block (C); the site's C-1-17 is a Verkada CB53 since UI audit 19.
+    const camera = rows.find((row) => row.tag === "C-1-01")!;
     expect(patchingPrintCell(camera, "description")).toBe("Camera");
     const typed = { ...blank, description: "Gym camera" };
     expect(patchingPrintCell(typed, "description")).toBe("Gym camera");
