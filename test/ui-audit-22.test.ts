@@ -66,7 +66,7 @@ beforeAll(() => {
 
 describe("a picked Text box reads paper inches", () => {
   it("shows Width and Height in inches on a scaled plan, like X and Y", () => {
-    const sheetId = allSheets(school).find((s) => s.titleBlock.drawingNumber === "B01" || s.id === "B1")!.id;
+    const sheetId = allSheets(school).find((s) => s.id === "B1")!.id;
     let doc = apply(school, { type: "drawText", sheetId, origin: P(6, 6), widthIn: 3, text: "Note", sizePt: DEFAULT_TEXT_SIZE_PT });
     const id = findSheet(doc, sheetId)!.shapes.at(-1)!.id;
     doc = { ...doc, selection: { kind: "pick", sheetId, items: [{ kind: "shape", id }] } } as PlotDocument;
@@ -79,7 +79,7 @@ describe("a picked Text box reads paper inches", () => {
 
 describe("long plan tags keep the Sheet's type", () => {
   it("grows a long tag's own ring, up to 1.3 times, instead of shrinking its words", () => {
-    const sheet = allSheets(school).find((s) => s.id === "B1" || s.titleBlock.drawingNumber === "B01")!;
+    const sheet = allSheets(school).find((s) => s.id === "B1")!;
     const devices = shownDevices(school, sheet);
     const ring = sheetBubbleIn(school, devices)!;
     const pt = tagSizePt(school.tagSizePt);
