@@ -30,6 +30,14 @@ export const WALL_HATCH_SPACING_IN = 0.06;
  * default 0.020 in Stroke is Schneider's 0.5 pt, and a heavier pick prints in
  * step. Thin enough that a wall's Fill still shows between its two faces.
  */
+/** A new wall's Outline color (wall-actions.ts). It prints in the architecture's gray; any color he picks prints as picked. */
+export const WALL_DEFAULT_INK = "#131313";
+
+/** The ink a wall's outline prints in: the architecture's gray for the default, else its own color. */
+export function wallPrintInk(color: string | undefined, arch: string): string {
+  return !color || color.toLowerCase() === WALL_DEFAULT_INK ? arch : color;
+}
+
 export function wallLineWeightIn(weightIn: number | undefined): number {
   return weightIn && weightIn > 0 ? ARCH_LINE_IN * (weightIn / WALL_STROKE_IN) : ARCH_LINE_IN;
 }
@@ -219,7 +227,7 @@ function edgeWeights(body: WallBody, walls: readonly (Shape & { readonly geom: W
           best = wall;
         }
       }
-      return best.stroke.dash?.length ? { a, b, weightIn: best.stroke.weightIn, dash: best.stroke.dash } : { a, b, weightIn: best.stroke.weightIn };
+      return { a, b, weightIn: best.stroke.weightIn, color: best.stroke.color, ...(best.stroke.dash?.length ? { dash: best.stroke.dash } : {}) };
     }),
   );
 }
@@ -247,7 +255,9 @@ export function wallScene(sheet: Sheet, planText?: readonly PlanTextBox[]): Wall
     const weights = new Set(own.map((wall) => wall.stroke.weightIn));
     // A dashed wall strokes its own faces dashed (control sweep 4: Outline dash on a wall did nothing).
     const dashed = own.some((wall) => (wall.stroke.dash?.length ?? 0) > 0);
-    if (weights.size === 1 && !dashed) return { ...body, weightIn: own[0]!.stroke.weightIn };
+    // Each wall keeps its own Outline color too: a pick on one wall no longer recolors the room (control sweep 4).
+    const colors = new Set(own.map((wall) => wall.stroke.color.toLowerCase()));
+    if (weights.size === 1 && colors.size === 1 && !dashed) return { ...body, weightIn: own[0]!.stroke.weightIn, color: own[0]!.stroke.color };
     return { ...body, weightIn: Math.max(...weights), edges: edgeWeights(body, own) };
   });
   return { bodies, fills: outline.fills, stroke, openings, zones };

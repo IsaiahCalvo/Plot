@@ -6,7 +6,7 @@ import { arcSegments } from "./print-shape-geometry.ts";
 import { regularWidthIn } from "./print-text.ts";
 import { viewportBoxInches, type Sheet } from "./sheet.ts";
 import type { SymbolMark } from "./openings.ts";
-import { WALL_FILL, WALL_SOLID, wallLineWeightIn, wallScene, type SceneZone, type WallScene } from "./wall-scene.ts";
+import { WALL_FILL, WALL_SOLID, wallLineWeightIn, wallPrintInk, wallScene, type SceneZone, type WallScene } from "./wall-scene.ts";
 import { drawDoorTag } from "./print-door-tags.ts";
 import { paintFill } from "./fill-paint.ts";
 import { WALL_HATCH_SCALE } from "./fill-style.ts";
@@ -117,13 +117,15 @@ export function drawWallScene(page: PdfPageBuilder, sheet: Sheet, scene: WallSce
   }
   for (const body of scene.bodies) {
     if (!body.edges) {
+      page.save().strokeRgb(wallPrintInk(body.color, ARCH_LINE_INK));
       page.lineWidthIn(wallLineWeightIn(body.weightIn)).ringsIn(body.rings.map((ring) => ring.map((p) => shift(p, o))), "s");
+      page.restore();
       continue;
     }
     // Walls of different weights or dashes joined in one run: each face at its own wall's weight and dash.
     page.save().raw("1 J");
     for (const e of body.edges) {
-      page.dashIn(e.dash ?? []).raw(e.dash?.length ? "0 J" : "1 J");
+      page.dashIn(e.dash ?? []).raw(e.dash?.length ? "0 J" : "1 J").strokeRgb(wallPrintInk(e.color, ARCH_LINE_INK));
       page.lineWidthIn(wallLineWeightIn(e.weightIn)).pathIn(shift(e.a, o), [{ kind: "L", to: shift(e.b, o) }], "S");
     }
     page.dashIn([]).restore();
