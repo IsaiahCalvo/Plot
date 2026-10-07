@@ -2,6 +2,28 @@
 import { describe, expect, it } from "vitest";
 import { many, plural } from "../src/document/tables/spec.ts";
 import { tableImportSummary } from "../src/document/tables/excel.ts";
+import { applyAction, createProject, findSheet, type PlotDocument } from "../src/document/index.ts";
+import { PdfPageBuilder } from "../src/document/pdf-write.ts";
+import { drawWallScene } from "../src/document/print-walls.ts";
+import { wallScene } from "../src/document/wall-scene.ts";
+import { wallSceneBelowSvg } from "../src/sheet/wall-svg.ts";
+
+type Action = Parameters<typeof applyAction>[0]["action"];
+const apply = (doc: PlotDocument, ...actions: Action[]): PlotDocument => actions.reduce((d, action) => applyAction({ document: d, action }), doc);
+const P = (xIn: number, yIn: number) => ({ xIn, yIn });
+
+/** A closed room of four walls on B01, with the first wall's Outline dash set to `dash`. */
+function room(dash: readonly number[]): PlotDocument {
+  let doc = apply(createProject({ name: "Dash" }), { type: "createSheet", section: "B", buildingFloor: 1 });
+  doc = apply(doc, { type: "drawWalls", sheetId: "B1", points: [P(2, 2), P(12, 2), P(12, 8), P(2, 8)], closed: true, thicknessIn: 0.2 });
+  const first = findSheet(doc, "B1")!.shapes.find((s) => s.geom.kind === "wall")!;
+  return apply(doc, { type: "setShapeStyle", sheetId: "B1", shapeIds: [first.id], style: { stroke: { dash } } } as Action);
+}
+const pdf = (doc: PlotDocument): string => {
+  const page = new PdfPageBuilder();
+  drawWallScene(page, findSheet(doc, "B1")!);
+  return page.build().operators;
+};
 
 describe("control sweep 4", () => {
   it("counts the Demolition List's rows as Devices to remove, not Device to removes", () => {
@@ -11,5 +33,17 @@ describe("control sweep 4", () => {
     expect(many("Device to remove")).toBe("Devices to remove");
     const said = tableImportSummary({ changed: [{}, {}], cells: 3, kept: 0, notImported: [] } as never, "Device to remove");
     expect(said).toContain("on 2 Devices to remove.");
+  });
+
+  it("draws a wall's Outline dash on the desk and on paper, and only that wall's faces", () => {
+    const solid = room([]);
+    const dashed = room([0.08, 0.05]);
+    expect(wallSceneBelowSvg(wallScene(findSheet(solid, "B1")!), 96)).not.toContain("stroke-dasharray");
+    const svg = wallSceneBelowSvg(wallScene(findSheet(dashed, "B1")!), 96);
+    expect(svg).toMatch(/stroke-dasharray="7\.68 4\.8"/);
+    // The other three walls stay solid: a run of faces with no dash.
+    expect(svg.match(/class="wall-body"/g)!.length).toBe(2);
+    expect(pdf(solid)).not.toMatch(/\[[\d. ]+\] 0 d/);
+    expect(pdf(dashed)).toMatch(/\[[\d. ]+\] 0 d/);
   });
 });
