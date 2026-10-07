@@ -171,6 +171,30 @@ function terminationText(host: SetScheduleHost, device: Device, home: string): s
 }
 
 /**
+ * SE-011's Ceiling Type words (Acoustical, Concrete Slab, Gypsum), when the
+ * Typical itself names its ceiling: a tile clip or lay-in tile, a slab mount,
+ * a gypsum or hard-lid ceiling. A Typical that names none leaves the cell for
+ * him to type (2026-10-02: no guessing; UI audit 14).
+ */
+export function ceilingTypeWord(words: string): string {
+  const found = [
+    (/lay-?in|ceiling tile|\btile\b|t-?bar|acoustic(al)? (tile|ceiling)|drop ceiling|suspended ceiling/i.test(words) || /\bACT\b/.test(words)) && "Acoustical",
+    /\bslab\b|concrete (ceiling|deck)|deck mount/i.test(words) && "Concrete Slab",
+    /gypsum|hard ?lid|drywall|sheetrock/i.test(words) && "Gypsum",
+  ].filter((word): word is string => Boolean(word));
+  // A Typical that names two ceilings (tile and hard lid views) does not pick one for him.
+  return found.length === 1 ? found[0]! : "";
+}
+
+/** Every word a camera's Typical says about its mount: titles, the mount parts, the notes. */
+function typicalMountWords(host: SetScheduleHost, device: Device): string {
+  const typical = typicalOf(host, device);
+  if (!typical) return "";
+  const mounts = (typical.wiring?.parts ?? []).filter((part) => part.kind === "mountKit").map((part) => part.label ?? "");
+  return [typical.title, typical.subtitle, ...mounts, ...typical.parts.slice(1).map((part) => part.description), ...typical.notes].join(" ");
+}
+
+/**
  * Surface, Ceiling Type and Wall Type: what he typed, else what the mount
  * says. A recessed, pendant or surface mount is on a ceiling, a wall or pole
  * mount on a wall; the other surface's type is then N/A, as SE-011 prints it.
@@ -179,7 +203,7 @@ export function cameraMounting(host: SetScheduleHost, device: Device): [string, 
   const installation = hardwareOf(host, device).installation;
   const typed = (key: "surface" | "ceilingType" | "wallType"): string => deviceField(device, key).trim();
   const surface = typed("surface") || (/recessed|pendant|surface/i.test(installation) ? "Ceiling" : /wall|pole/i.test(installation) ? "Wall" : "");
-  const ceiling = typed("ceilingType") || (/^wall$/i.test(surface) ? "N/A" : "");
+  const ceiling = typed("ceilingType") || (/^wall$/i.test(surface) ? "N/A" : /^ceiling$/i.test(surface) ? ceilingTypeWord(typicalMountWords(host, device)) : "");
   const wall = typed("wallType") || (/^ceiling$/i.test(surface) ? "N/A" : "");
   return [surface, ceiling, wall];
 }
