@@ -15,6 +15,9 @@ import { applyAction } from "../src/document/model.ts";
 import { allSheets } from "../src/document/sheet.ts";
 import { markDiff, pageChanges } from "../src/document/recipes/compare.ts";
 import { svgForHandles } from "../src/sheet/draw-ui.ts";
+import { typicalsOnDetailSheet } from "../src/document/detail-sheets.ts";
+import { liveNoteText } from "../src/document/typical-note-refs.ts";
+import { generatedColumn } from "../src/document/typical-drawing.ts";
 import { defaultStroke, type Shape } from "../src/document/shapes.ts";
 
 /** UI audit 13: the Left list of round 12 (docs/ui/audit-ui/ROUND-13.md). */
@@ -82,5 +85,21 @@ describe("UI audit 13", { timeout: 60000 }, () => {
     expect(svg).not.toMatch(/data-handle=/);
     const flat = svgForHandles({ id: "t2", layerId: "shapes", stroke: defaultStroke(), geom: { ...geom, rotDeg: undefined } } as unknown as Shape, 96, 1);
     expect(flat).toMatch(/<rect class="select-frame"/);
+  });
+
+  it("prints O01's N1 note with this set's camera schedule page, not Schneider's SEC-N", () => {
+    const doc = sample();
+    const o01 = allSheets(doc).find((one) => one.id === "O1")!;
+    const n1 = typicalsOnDetailSheet(doc, o01).find((t) => t.family === "N" && t.number === 1)!;
+    expect(n1.notes).toContain("Reference to N01 for mounting type.");
+    // The stored note keeps Schneider's words; only the print names the page.
+    expect(doc.typicals.find((t) => t.id === n1.id)!.notes).toContain("Reference to SEC-N series drawings for mounting type.");
+    // The same words give the same object, so the drawing is not built again.
+    expect(typicalsOnDetailSheet(doc, o01).find((t) => t.id === n1.id)).toBe(n1);
+    const words = JSON.stringify(generatedColumn(n1));
+    expect(words).toContain("Reference to N01 for mounting type.");
+    expect(words).not.toContain("SEC-N");
+    const none = { sections: [{ letter: "N", sheets: [] }] };
+    expect(liveNoteText(none, "Reference to SEC-N series drawings for mounting type.")).toBe("Reference to the Camera Schedule for mounting type.");
   });
 });
