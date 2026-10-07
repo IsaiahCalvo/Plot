@@ -1,5 +1,6 @@
 import { picksOn } from "../document/edit-shared.ts";
-import { projectOnSegment, type Point } from "../document/geom.ts";
+import type { Point } from "../document/geom.ts";
+import { canOffset } from "../document/edit-offset.ts";
 import { PX_PER_IN } from "./camera.ts";
 import { liveViewportTurn } from "./viewport-camera.ts";
 import { turnedMarquee } from "../document/select.ts";
@@ -22,6 +23,7 @@ import { editSession, modeOf, numberArg, rawArg } from "./edit-state.ts";
  */
 
 const DRAG_PX = 5;
+const OFFSET_ASK = "Click a Line, Polyline, Rectangle, Circle or Arc";
 const TWO_POINT: readonly EditTool[] = ["move", "copy", "rotate", "scale", "mirror", "array", "polar"];
 const WORD: Partial<Record<EditTool, string>> = {
   move: "Moved", copy: "Copied", rotate: "Rotated", scale: "Scaled", mirror: "Mirrored", array: "Array made", polar: "Polar array made",
@@ -70,6 +72,8 @@ export function commitTyped(): boolean {
 function lengthArg(key: "distance" | "radius" | "length", scale: number | null): number | null {
   const raw = rawArg(key);
   if (raw === "") return key === "distance" ? null : numberArg(key);
+  // A typed 0 is AutoCAD's sharp corner for Fillet and Chamfer; it read as nothing and drew the 0.25 default.
+  if (key !== "length" && /^0*\.?0*\s*("|in|'|ft)?$/i.test(raw) && /0/.test(raw)) return 0;
   return parseTypedLength(raw, scale);
 }
 
@@ -78,20 +82,22 @@ function clickTool(d: EditDesk, tool: EditTool, point: Point): void {
   const shape = shapeAt(d.sheet, point, d.zoom());
   const scale = scaleOf(d.sheet);
   if (tool === "offset" && s.shapes.length === 1) {
-    const line = d.sheet.shapes.find((item) => item.id === s.shapes[0]);
-    if (!line || line.geom.kind !== "line") return;
+    // AutoCAD's OFFSET: the second click is the side; a typed distance sets how far, else the click does.
     const typed = lengthArg("distance", scale);
-    let through = point;
-    if (typed !== null) {
-      const foot = projectOnSegment(point, line.geom.a, line.geom.b).point;
-      const len = Math.hypot(point.xIn - foot.xIn, point.yIn - foot.yIn) || 1;
-      through = { xIn: foot.xIn + ((point.xIn - foot.xIn) / len) * typed, yIn: foot.yIn + ((point.yIn - foot.yIn) / len) * typed };
-    }
-    send({ type: "offsetLine", sheetId: d.sheet.id, shapeId: line.id, through }, "Offset the Line", true);
+    send({ type: "offsetLine", sheetId: d.sheet.id, shapeId: s.shapes[0]!, through: point, ...(typed !== null ? { distanceIn: typed } : {}) }, "Offset", false);
     return;
   }
   if (!shape) {
-    say(tool === "offset" || tool === "fillet" || tool === "chamfer" ? "Click a Line" : "Click a Shape");
+    say(tool === "offset" ? OFFSET_ASK : tool === "fillet" || tool === "chamfer" ? "Click a Line" : "Click a Shape");
+    return;
+  }
+  if (tool === "offset") {
+    if (!canOffset(shape)) {
+      say(OFFSET_ASK);
+      return;
+    }
+    s.shapes = [shape.id];
+    repaint();
     return;
   }
   if (tool === "extend") sendVerb({ verb: "extend", shapeId: shape.id, point }, "Extended", false);
@@ -102,17 +108,17 @@ function clickTool(d: EditDesk, tool: EditTool, point: Point): void {
     sendVerb({ verb: "divide", shapeId: shape.id, ...(byLength ? { distanceIn: size ?? NaN } : { count: numberArg("count") }) }, "Divided", false);
   } else if (shape.geom.kind !== "line") {
     say("Click a Line");
-  } else if (tool === "offset") {
-    s.shapes = [shape.id];
-    repaint();
   } else if (s.shapes.length === 0) {
     s.shapes = [shape.id];
+    s.clicks = [point];
     repaint();
   } else if (s.shapes[0] !== shape.id) {
     const size = lengthArg(tool === "fillet" ? "radius" : "distance", scale) ?? 0.25;
+    // Each Line keeps the part he clicked, as in AutoCAD.
+    const at = { firstAt: s.clicks?.[0] ?? point, secondAt: point };
     const action = tool === "fillet"
-      ? { type: "filletLines" as const, sheetId: d.sheet.id, firstId: s.shapes[0]!, secondId: shape.id, radiusIn: size }
-      : { type: "chamferLines" as const, sheetId: d.sheet.id, firstId: s.shapes[0]!, secondId: shape.id, distanceIn: size };
+      ? { type: "filletLines" as const, sheetId: d.sheet.id, firstId: s.shapes[0]!, secondId: shape.id, radiusIn: size, ...at }
+      : { type: "chamferLines" as const, sheetId: d.sheet.id, firstId: s.shapes[0]!, secondId: shape.id, distanceIn: size, ...at };
     send(action, tool === "fillet" ? "Fillet" : "Chamfer", true);
   }
 }

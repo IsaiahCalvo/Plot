@@ -1,4 +1,5 @@
-import { chooseNotesSpot, emptyOccupancy, markBusy, type Box, type Occupancy } from "../document/notes-spot.ts";
+import { chooseNotesCorner, emptyOccupancy, markBusy, type Box, type Occupancy } from "../document/notes-spot.ts";
+import { GENERAL_NOTES_WIDTH_IN } from "../document/general-notes.ts";
 import { viewportBoxInches, type PlotLike, type Sheet } from "../document/sheet.ts";
 import type { Device } from "../document/device.ts";
 import { chooseViewSpot, viewObstacles, viewSpotGrid } from "../document/view-spot.ts";
@@ -12,7 +13,7 @@ import { chooseViewSpot, viewObstacles, viewSpotGrid } from "../document/view-sp
  */
 
 /** Everything drawn on the paper that the frame must not cover, besides the Underlay's ink. */
-const DRAWN = [
+export const DRAWN_ON_SHEET = [
   "[data-viewport-world] [data-device-id]",
   "[data-viewport-world] [data-shape-id]",
   "[data-viewport-world] [data-wall-id]",
@@ -92,12 +93,19 @@ function readUnderlayInk(grid: Occupancy, frame: Frame, viewport: DOMRect): void
  * The spot for a new Notes frame on the Sheet on the desk, in paper inches, or
  * `undefined` when the desk is not showing it (the model's standard spot).
  */
-export function findNotesSpot(sheet: Sheet): Box | undefined {
+export function findNotesSpot(sheet: Sheet, size = { widthIn: GENERAL_NOTES_WIDTH_IN, heightIn: NOTES_ROOM_IN }): Box | undefined {
+  const grid = notesGrid(sheet);
+  return measureDrawn(sheet, grid, DRAWN_ON_SHEET) ? chooseNotesCorner(grid, size).box : undefined;
+}
+
+/** Room a new list is given when Plot picks its corner: the heading and a few notes. */
+export const NOTES_ROOM_IN = 1.6;
+
+/** The drawing area a quarter inch in, so the notes never sit on the frame line (notes-snap.ts margin). */
+export function notesGrid(sheet: Sheet): Occupancy {
   const view = viewportBoxInches(sheet);
-  // A quarter inch inside the Viewport's edge, so the frame never sits on its border.
   const inset = 0.25;
-  const grid = emptyOccupancy({ xIn: view.x + inset, yIn: view.y + inset, widthIn: view.w - inset * 2, heightIn: view.h - inset * 2 });
-  return measureDrawn(sheet, grid, DRAWN) ? chooseNotesSpot(grid) : undefined;
+  return emptyOccupancy({ xIn: view.x + inset, yIn: view.y + inset, widthIn: view.w - inset * 2, heightIn: view.h - inset * 2 });
 }
 
 /**
@@ -147,7 +155,7 @@ export function measureDrawn(sheet: Sheet, grid: Occupancy, selectors: string): 
  */
 export function findViewSpot(sheet: Sheet, devices: readonly Device[], furniture: PlotLike, size: { widthIn: number; heightIn: number }): { xIn: number; yIn: number } | undefined {
   const grid = viewSpotGrid(sheet);
-  if (!measureDrawn(sheet, grid, `${DRAWN}, [data-notes-frame], [data-enlarged-plan]`)) return undefined;
+  if (!measureDrawn(sheet, grid, `${DRAWN_ON_SHEET}, [data-notes-frame], [data-enlarged-plan]`)) return undefined;
   // A thin wall line inks a sliver of its cell; for a view, any cell the plan draws in is plan.
   for (let i = 0; i < grid.busy.length; i += 1) if (grid.busy[i]! >= 0.03) grid.busy[i] = 1;
   // The model's boxes too (notes, views, north arrow and key plan), all but the page it cannot see.

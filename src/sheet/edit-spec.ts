@@ -120,7 +120,7 @@ export function editPromptText(tool: EditTool, input: { picking: boolean; step: 
     case "divide":
       return "Click the shape to divide";
     case "offset":
-      return s === 0 ? "Click a line or type a distance" : "Click the side for the copy";
+      return s === 0 ? "Click the Shape to offset, or type a distance first" : "Click the side for the copy";
     case "fillet":
     case "chamfer":
       return s === 0 ? "Pick the first line" : "Pick the second line";

@@ -6,13 +6,18 @@ export async function run({ page, shot, check, wait, frameBox, around, drag, w }
   const phone = Number(w) < 600;
   // A close look at the words, then back to the whole sheet.
   const box0 = await frameBox();
-  await page.mouse.move(box0.x + box0.width / 2, box0.y + box0.height / 2);
+  // Zoom about the box's right end, so it grows left, clear of the right panel.
+  await page.mouse.move(box0.x + box0.width * 0.95, box0.y + box0.height / 2);
   await page.keyboard.down("Control");
-  for (let i = 0; i < 6; i += 1) await page.mouse.wheel(0, -240);
+  for (let i = 0; i < 2; i += 1) await page.mouse.wheel(0, -200);
   await page.keyboard.up("Control");
   await wait(800);
   const zoomed = await frameBox();
   await shot("box-zoomed", around({ x: Math.max(0, zoomed.x), y: Math.max(0, zoomed.y), width: Math.min(zoomed.width, Number(w) - 120), height: Math.min(zoomed.height, 500) }, 30));
+  await page.mouse.click(zoomed.x + 8, zoomed.y + 6);
+  await wait(300);
+  await shot("box-zoomed-picked", around({ x: Math.max(0, zoomed.x), y: Math.max(0, zoomed.y), width: Math.min(zoomed.width, Number(w) - 120), height: Math.min(zoomed.height, 500) }, 30));
+  await page.mouse.click(Math.max(5, zoomed.x - 40), zoomed.y + zoomed.height + 60);
   await page.keyboard.press("Control+0");
   await wait(800);
 
@@ -27,10 +32,13 @@ export async function run({ page, shot, check, wait, frameBox, around, drag, w }
   // Move: drag the body (the middle of the words) down and to the left.
   box = await frameBox();
   const from = { x: box.x + box.width / 2, y: box.y + box.height / 2 };
-  await drag(from, { x: from.x - (phone ? 60 : 380), y: from.y + (phone ? 120 : 330) });
+  // To blank paper low on the sheet's left, with room all round to resize.
+  const paper = await page.locator("[data-paper]").first().boundingBox();
+  const to = { x: paper.x + paper.width * 0.16 + box.width / 2, y: paper.y + paper.height * 0.72 - box.height / 2 };
+  await drag(from, to);
   await wait(500);
   const moved = await frameBox();
-  check(moved.x < box.x - (phone ? 30 : 200) && moved.y > box.y + (phone ? 60 : 200), "a drag on the words moves the whole box");
+  check(moved.x < box.x - (phone ? 20 : 200) && moved.y > box.y + (phone ? 40 : 200), "a drag on the words moves the whole box");
   check((await page.evaluate(() => document.activeElement?.tagName)) !== "TEXTAREA", "the drag did not start typing");
   await shot("moved");
 
@@ -85,4 +93,33 @@ export async function run({ page, shot, check, wait, frameBox, around, drag, w }
   check(near(back.x, kept.x, 6) && near(back.y, kept.y, 6), "after a refresh the box is where he left it");
   const sideways = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
   check(sideways <= 0, "no sideways page scroll");
+}
+
+/** Open a job whose plan slid right, up against the top-right notes: the untouched notes settle in a blank left corner. */
+export async function runCorner({ page, shot, check, wait, frameBox, base, job }) {
+  await page.goto(`${base}/?plot=${job}/${encodeURIComponent("Notes Corner.plt")}`, { timeout: 180000 });
+  await page.waitForSelector(".app.has-project", { timeout: 60000 });
+  await page.locator("[data-sheet-tab]", { hasText: "B01" }).first().click();
+  await page.waitForSelector("[data-notes-frame]", { timeout: 60000 });
+  await wait(4000);
+  const paper = await page.locator("[data-paper]").first().boundingBox();
+  const box = await frameBox();
+  const cx = box.x + box.width / 2 - paper.x;
+  const cy = box.y + box.height / 2 - paper.y;
+  check(cx < paper.width / 2, `untouched notes left the plan's top right for a blank left corner (at ${Math.round((cx / paper.width) * 100)}% across, ${Math.round((cy / paper.height) * 100)}% down)`);
+  await shot("corner-settled");
+  // He moves them: they stay there, even after a refresh.
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  await page.mouse.down();
+  for (let i = 1; i <= 6; i += 1) await page.mouse.move(box.x + box.width / 2 + i * 15, box.y + box.height / 2 - i * 10);
+  await page.mouse.up();
+  await wait(1500);
+  const mine = await frameBox();
+  await page.reload();
+  await page.waitForSelector(".app.has-project", { timeout: 60000 });
+  await page.locator("[data-sheet-tab]", { hasText: "B01" }).first().click();
+  await page.waitForSelector("[data-notes-frame]");
+  await wait(4000);
+  const kept = await frameBox();
+  check(Math.abs(kept.x - mine.x) < 6 && Math.abs(kept.y - mine.y) < 6, "once he moves them, Plot keeps his spot");
 }

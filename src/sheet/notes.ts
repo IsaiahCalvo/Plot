@@ -13,6 +13,7 @@ import {
 } from "../document/model.ts";
 import { NOTES_LAYOUT } from "../document/notes-layout.ts";
 import { bindNotesDrag, notesHandlesHtml } from "./notes-handles.ts";
+import { ensurePaperFontsOnScreen } from "./paper-fonts-screen.ts";
 import type { NoteRefHost } from "../document/note-refs.ts";
 import { notePrintsHtml, notesLibraryHtml } from "./notes-library-pane.ts";
 import { notesLiveHtml } from "./notes-live-pane.ts";
@@ -265,6 +266,8 @@ export function bindNotesFrame(input: {
   if (!frame || !input.sheet.notes) {
     return;
   }
+  // The PDF's own face (Liberation Sans) on a PC without Arial, so screen and paper wrap alike.
+  ensurePaperFontsOnScreen();
 
   frame.querySelectorAll<HTMLElement>("[data-note-id]").forEach((row) => {
     const noteId = row.dataset.noteId;
