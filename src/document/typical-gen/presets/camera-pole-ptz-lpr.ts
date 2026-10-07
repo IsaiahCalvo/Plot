@@ -70,11 +70,14 @@ function pole(code: string, title: string, more: Partial<CameraInput> & Pick<Cam
 }
 
 const DOME_MOUNTS = ["ACC-MNT-PEND-1", "ACC-MNT-ARM-1", "ACC-MNT-POLE-1"];
+/** A lot pole dome mounts at 14 ft (UI audit 20): a usual light-pole camera height, and the sample site plan's note. */
+const POLE_DOME_HEIGHT_IN = 168;
 
 /** N12: outdoor dome on a pole, outdoor-rated CAT6 (A7) home run, surge and ground in the pole box. */
 export const EDC_N12 = pole("N12", "Verkada Outdoor Dome – Pole, Outdoor CAT6", {
   camera: "CD63-E",
   mounts: DOME_MOUNTS,
+  mountHeightIn: POLE_DOME_HEIGHT_IN,
   cableCode: "A7",
   homeCallout: ["Outdoor CAT6 (A7)", "In Conduit, 295 ft Max."],
   chain: [{ kind: "outlet", label: "Data Outlet (by others)", within: "JB" }, ...surgeToCamera(20)],
@@ -92,6 +95,7 @@ export const EDC_N12 = pole("N12", "Verkada Outdoor Dome – Pole, Outdoor CAT6"
 export const EDC_N13 = pole("N13", "Verkada Outdoor Dome – Pole, Fiber", {
   camera: "CD63-E",
   mounts: DOME_MOUNTS,
+  mountHeightIn: POLE_DOME_HEIGHT_IN,
   cableCode: "N1",
   home: "To Fiber Switch SFP Port",
   homeCallout: ["Fiber (N1 or N2)", "In Conduit"],

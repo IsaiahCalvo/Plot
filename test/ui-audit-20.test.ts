@@ -1,0 +1,69 @@
+import { readFileSync } from "node:fs";
+import { beforeAll, describe, expect, it } from "vitest";
+import { applyAction, parsePlot, serializePlot, type PlotDocument } from "../src/document/model.ts";
+import { sampleSchool } from "../scripts/demo/make-site-jobs.ts";
+import { closetsOf } from "../src/document/links/types.ts";
+import { deviceHome } from "../src/document/closet-homes.ts";
+import { renamedRunLabel } from "../src/document/closet-rename.ts";
+import { cameraSchedule } from "../src/document/set-schedules/camera.ts";
+import { cameraOptics } from "../src/document/view-cone-resolve.ts";
+
+/** UI audit 20: round 19's Left list and the fresh pass (docs/ui/audit-ui/ROUND-20.md). */
+
+let doc: PlotDocument;
+beforeAll(() => {
+  doc = sampleSchool(readFileSync("scripts/demo/demo-floor-plan.pdf"), readFileSync("scripts/demo/demo-aerial.png"));
+}, 60_000);
+
+const homes = (d: PlotDocument) => d.devices.map((device) => `${device.name}:${deviceHome(d as never, device)?.closet.id ?? "-"}`);
+const runWords = (d: PlotDocument) => d.sections.flatMap((s) => s.sheets).flatMap((sheet) => (sheet.pathways ?? []).filter((p) => p.kind === "homeRun").map((p) => p.toLabel ?? ""));
+
+describe("renaming a closet carries its plan words with it", () => {
+  it("keeps every Device on its closet when the MDF is renamed, and after save and reopen", () => {
+    const mdf = closetsOf(doc).find((c) => c.name === "MDF")!;
+    const after = applyAction({ document: doc, action: { type: "editCloset", closetId: mdf.id, patch: { name: "Main Distribution Frame" } } });
+    expect(homes(after)).toEqual(homes(doc));
+    expect(runWords(after)).not.toContain("MDF");
+    expect(runWords(after)).toContain("Main Distribution Frame");
+    const reopened = parsePlot(serializePlot(after));
+    expect(homes(reopened)).toEqual(homes(doc));
+  });
+
+  it("puts the old words back in one undo step (the edit is one action)", () => {
+    const mdf = closetsOf(doc).find((c) => c.name === "MDF")!;
+    const once = applyAction({ document: doc, action: { type: "editCloset", closetId: mdf.id, patch: { name: "MDF East" } } });
+    const back = applyAction({ document: once, action: { type: "editCloset", closetId: mdf.id, patch: { name: "MDF" } } });
+    expect(runWords(back)).toEqual(runWords(doc));
+    expect(homes(back)).toEqual(homes(doc));
+  });
+
+  it("leaves words that name another closet alone", () => {
+    const was = { name: "MDF", room: "120" };
+    const now = { name: "MDF East", room: "120" };
+    expect(renamedRunLabel("MDF", was, now)).toBe("MDF East");
+    expect(renamedRunLabel("mdf (120)", was, now)).toBe("MDF East (120)");
+    expect(renamedRunLabel("IDF 1", was, now)).toBeNull();
+    expect(renamedRunLabel("MDF 2", was, now)).toBeNull();
+  });
+});
+
+describe("pole cameras mount at 14 ft", () => {
+  it("prints 14 ft on N01 for the lot cameras, as the site plan's note says", () => {
+    const table = cameraSchedule(doc as never);
+    const text = JSON.stringify(table);
+    for (const name of ["C-1-21", "C-1-22", "C-1-23"]) {
+      const device = doc.devices.find((d) => d.name === name)!;
+      const optics = cameraOptics(doc, device);
+      expect(optics.kind).toBe("lens");
+      if (optics.kind === "lens") expect(Math.round((optics.heightM! / 0.0254) * 10) / 10).toBe(168);
+    }
+    expect(text).toContain("14 ft");
+  });
+
+  it("uses a typed Mount Height for Reach", () => {
+    const device = doc.devices.find((d) => d.name === "C-1-21")!;
+    const typed = applyAction({ document: doc, action: { type: "editScheduleField", deviceId: device.id, field: "mountHeight", value: "20 ft" } });
+    const optics = cameraOptics(typed, typed.devices.find((d) => d.id === device.id)!);
+    expect(optics.kind === "lens" && Math.round(optics.heightM! / 0.0254)).toBe(240);
+  });
+});

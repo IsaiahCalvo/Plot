@@ -11,6 +11,10 @@ import { STRIP_HEIGHT_IN, STRIP_WIDTH_IN } from "./title-block-layout.ts";
  * middle, each box's ring drawn inward from its edge. The cell borders keep
  * their place in the page layout and paint nothing (title-block.css), so no
  * word moves.
+ *
+ * The two rings carry `tb-ring` so Title block mode can turn the title block's
+ * own outside edge blue on the desk (title-block-expand.css). The PDF paints
+ * its own lines (print-title-block.ts) and never sees the class.
  */
 
 const RING_IN = sheetIn(LINE.frameVisio);
@@ -51,7 +55,7 @@ export function titleBlockLinesSvg(): string {
   const rings = layout.rings
     .map((ring) => {
       const half = RING_IN / 2;
-      return `<rect x="${n(ring.x + half)}" y="${n(ring.y + half)}" width="${n(ring.w - RING_IN)}" height="${n(ring.h - RING_IN)}" rx="${n(Math.max(0, ring.r - half))}" fill="none" stroke="currentColor" stroke-width="${n(RING_IN)}"/>`;
+      return `<rect class="tb-ring" x="${n(ring.x + half)}" y="${n(ring.y + half)}" width="${n(ring.w - RING_IN)}" height="${n(ring.h - RING_IN)}" rx="${n(Math.max(0, ring.r - half))}" fill="none" stroke="currentColor" stroke-width="${n(RING_IN)}"/>`;
     })
     .join("");
   const rules = layout.rules

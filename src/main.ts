@@ -1349,8 +1349,9 @@ function bind(): void {
       onResizeShape: (id, box, policy) => {
         editShapes({ type: "resizeShape", sheetId: state.selectedSheetId!, shapeId: id, box }, policy);
       },
-      onRotateShape: (id, deg, policy) => {
-        editShapes({ type: "rotateShape", sheetId: state.selectedSheetId!, shapeId: id, deg }, policy);
+      onRotateShape: (id, deg, policy, center) => {
+        // The turn goes about the pin (handle-kit.ts), which is the middle until he moves it.
+        editShapes({ type: "rotateShape", sheetId: state.selectedSheetId!, shapeId: id, deg, ...(center ? { center } : {}) }, policy);
       },
       onSetShapeEnd: (id, end, point, policy) => {
         editShapes({ type: "setShapeEnd", sheetId: state.selectedSheetId!, shapeId: id, end, point }, policy);

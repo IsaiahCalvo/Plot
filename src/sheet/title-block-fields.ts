@@ -16,7 +16,10 @@ import { STRIP_FIELD_ORDER, fieldSpec, parseRevisionFieldName } from "./title-bl
  * for the two callbacks that would let this shrink.
  */
 
+/** Every editable strip: the Sheet's, and the big copy Expand lifts (title-block-expand.ts). */
 const STRIP_SELECTOR = ".title-strip.is-editing";
+/** The Sheet's own strip, the one on the paper. */
+const SHEET_STRIP = ".title-strip.is-editing:not(.tb-float-strip)";
 
 let installed = false;
 let syncing = false;
@@ -101,7 +104,21 @@ function liftCommitBridge(root: HTMLElement): void {
 }
 
 function stripElement(): HTMLElement | null {
-  return document.querySelector<HTMLElement>(STRIP_SELECTOR);
+  return document.querySelector<HTMLElement>(SHEET_STRIP);
+}
+
+/** The same field in every editable strip, the Sheet's and the expanded copy, but `except`. */
+function twins(name: string, except?: Element): HTMLElement[] {
+  const all = document.querySelectorAll<HTMLElement>(`${STRIP_SELECTOR} [data-field="${CSS.escape(name)}"]`);
+  return [...all].filter((el) => el !== except);
+}
+
+/** Write a field's words into every strip but the one he types in, and fit each. */
+function mirror(name: string, text: string, except?: Element): void {
+  for (const twin of twins(name, except)) {
+    if (fieldText(twin) !== text) twin.textContent = text;
+    refit(twin);
+  }
 }
 
 /** DOM order is the printed reading order §6.3 asks for. The test asserts it. */
@@ -133,13 +150,7 @@ function activate(): void {
     return;
   }
   liftCommitBridge(root);
-  for (const el of fieldsOf(root)) {
-    el.setAttribute("tabindex", specOf(el)?.kind === "text" ? "0" : "-1");
-    el.setAttribute("spellcheck", "false");
-    if (specOf(el)?.kind === "text") {
-      el.setAttribute("contenteditable", "plaintext-only");
-    }
-  }
+  armFields(root);
   // Critique 6, finding 1: every commit from the right panel repaints the strip.
   // Taking the caret then threw Tab out of the panel and onto the paper, where
   // the next words replaced another field. The strip only takes the caret when
@@ -151,6 +162,17 @@ function activate(): void {
   }
   caretTaken = true;
   reportOverflow(root);
+}
+
+/** Make a strip's painted words typeable: the Sheet's, or the copy Expand lifts (title-block-expand.ts). */
+export function armFields(root: HTMLElement): void {
+  for (const el of fieldsOf(root)) {
+    el.setAttribute("tabindex", specOf(el)?.kind === "text" ? "0" : "-1");
+    el.setAttribute("spellcheck", "false");
+    if (specOf(el)?.kind === "text") {
+      el.setAttribute("contenteditable", "plaintext-only");
+    }
+  }
 }
 
 /** True while a text field outside the strip (the right panel's list) has the caret. */
@@ -207,7 +229,7 @@ function caretIndexAt(el: HTMLElement, x: number, y: number): number | null {
 }
 
 /** A collapsed caret, never a selection: a highlight would repaint a text run. */
-function placeCaret(el: HTMLElement, caret: number | null): void {
+export function placeCaret(el: HTMLElement, caret: number | null): void {
   const selection = window.getSelection();
   if (!selection || !el.isContentEditable) {
     return;
@@ -273,7 +295,7 @@ function onKeyDown(event: KeyboardEvent): void {
 }
 
 function stepField(from: HTMLElement, direction: 1 | -1): void {
-  const root = stripElement();
+  const root = from.closest<HTMLElement>(STRIP_SELECTOR);
   if (!root) {
     return;
   }
@@ -436,7 +458,7 @@ function paintedField(input: HTMLInputElement): HTMLElement | null {
     (input.dataset.tbRevRow === undefined
       ? null
       : `revision-${input.dataset.tbRevRow}-${input.dataset.tbRevCol ?? ""}`);
-  return name ? document.querySelector<HTMLElement>(`${STRIP_SELECTOR} [data-field="${name}"]`) : null;
+  return name ? document.querySelector<HTMLElement>(`${SHEET_STRIP} [data-field="${name}"]`) : null;
 }
 
 /** Typing on the paper. The commit input carries it to `bindDesk`, and on to the model. */
@@ -452,6 +474,8 @@ function onFieldInput(event: Event): void {
     input.dispatchEvent(new Event("input", { bubbles: true }));
     syncing = false;
   }
+  // Typed in the expanded copy, it shows on the Sheet at once, and the other way round.
+  mirror(el.dataset.field ?? "", fieldText(el), el);
   fillRevisionRow(el);
   refit(el);
   reportOverflow(stripElement());
@@ -468,20 +492,19 @@ function refit(el: HTMLElement): void {
 
 /** Write one field on the paper and carry it to the model, as typing would. */
 function writeField(name: string, text: string): void {
-  const painted = document.querySelector<HTMLElement>(`${STRIP_SELECTOR} [data-field="${name}"]`);
   const input = commitInput(name);
-  if (!painted || !input) {
+  if (twins(name).length === 0 || !input) {
     return;
   }
   syncing = true;
-  painted.textContent = text;
+  mirror(name, text);
   input.value = text;
   input.dispatchEvent(new Event("input", { bubbles: true }));
   syncing = false;
 }
 
 function cellText(row: number, column: string): string {
-  const el = document.querySelector<HTMLElement>(`${STRIP_SELECTOR} [data-field="revision-${row}-${column}"]`);
+  const el = document.querySelector<HTMLElement>(`${SHEET_STRIP} [data-field="revision-${row}-${column}"]`);
   return el ? fieldText(el).trim() : "";
 }
 
@@ -524,11 +547,11 @@ function onCommitChange(event: Event): void {
     return;
   }
   const painted = paintedField(input);
-  if (!painted || fieldText(painted) === input.value) {
+  if (!painted) {
     return;
   }
   syncing = true;
-  painted.textContent = input.value;
+  mirror(painted.dataset.field ?? "", input.value);
   syncing = false;
   reportOverflow(stripElement());
 }
@@ -606,6 +629,11 @@ function measureOverflow(el: HTMLElement): { over: number; lineHeight: number } 
  * then by the minimum amount. W2 owns the scrolling; this only asks.
  */
 function reveal(el: HTMLElement): void {
+  // The expanded copy scrolls in its own card, not the desk.
+  if (el.closest(".tb-float-strip")) {
+    el.scrollIntoView({ block: "nearest", inline: "nearest" });
+    return;
+  }
   const api = cameraApi.peek();
   const paper = el.closest<HTMLElement>(".paper");
   const desk = el.closest<HTMLElement>(".desk");
