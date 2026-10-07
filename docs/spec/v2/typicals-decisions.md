@@ -742,3 +742,8 @@ Look: `scripts/tab-card-width-look.mjs` (Sample School, Two-Story, Demo Office a
 - 2026-10-07 (made by Claude, Isaiah may overrule): A home run's "TO MDF" and a route's words print at Schneider's plan note size, 6.29 pt on 11x17 (they printed at 3.2 and 2.7 pt, sized before the canvas went to 11x17). The desk shows them at the same size on the sheet.
 - 2026-10-07 (made by Claude, Isaiah may overrule): A callout's arrowhead is the default arrow size, 0.18 in on the canvas (about 6 pt on 11x17), on the desk and in the PDF. It was three times that.
 - 2026-10-07 (made by Claude, Isaiah may overrule): A Head End row on the Bill of Materials names each closet once: "SP-1, SP-2 in ENC-1 (Pole P1)". Two closets part with a semicolon: "SW-1 in MDF; SW-2 in IDF 1".
+
+### Control sweep 4 (`docs/ui/control-sweep/SWEEP-4.md`)
+
+- 2026-10-07 (made by Claude, Isaiah may overrule): A wall's Outline dash and Outline color show on that wall only, on the desk and in the issued set. A wall left at the default color still prints in the architecture's gray; a color he picks prints as picked. Dashed and Dash-dot dash that wall's own faces. Before, both picks saved but printed nothing, and a color on the first wall recolored the whole room on the desk.
+- 2026-10-07 (made by Claude, Isaiah may overrule): The Demolition List counts "Devices to remove" ("0 Devices to remove", "No Devices to remove yet."), not "Device to removes".

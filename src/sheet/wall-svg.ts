@@ -111,20 +111,21 @@ export function wallSceneBelowSvg(scene: WallScene, px: number, casing = ""): st
   const fills = (scene.fills ?? []).map((area) => wallFillSvg(area, px, scene.stroke.color, w)).join("");
   const bodies = scene.bodies
     .map((body) => {
-      const ink = `fill="none" stroke="${esc(scene.stroke.color)}"`;
+      const ink = `fill="none" stroke="${esc(body.color ?? scene.stroke.color)}"`;
       if (!body.edges) {
         return `<path class="wall-body" d="${ringsPath(body.rings, px)}" ${ink} fill-rule="evenodd" stroke-width="${n(wallLineWeightIn(body.weightIn ?? scene.stroke.weightIn) * px)}" />`;
       }
       // Walls of different weights or dashes joined in one run: each face at its own wall's weight and dash.
-      const byLook = new Map<string, { w: number; dash: readonly number[]; d: string }>();
+      const byLook = new Map<string, { w: number; dash: readonly number[]; color: string; d: string }>();
       for (const e of body.edges) {
-        const key = `${e.weightIn}|${(e.dash ?? []).join(",")}`;
-        const run = byLook.get(key) ?? { w: e.weightIn, dash: e.dash ?? [], d: "" };
+        const color = e.color ?? scene.stroke.color;
+        const key = `${e.weightIn}|${(e.dash ?? []).join(",")}|${color}`;
+        const run = byLook.get(key) ?? { w: e.weightIn, dash: e.dash ?? [], color, d: "" };
         run.d += `M${n(e.a.xIn * px)} ${n(e.a.yIn * px)} L${n(e.b.xIn * px)} ${n(e.b.yIn * px)} `;
         byLook.set(key, run);
       }
       return [...byLook.values()]
-        .map((run) => `<path class="wall-body" d="${run.d.trim()}" ${ink} stroke-linecap="${run.dash.length ? "butt" : "round"}" stroke-width="${n(wallLineWeightIn(run.w) * px)}"${run.dash.length ? ` stroke-dasharray="${run.dash.map((v) => n(v * px)).join(" ")}"` : ""} />`)
+        .map((run) => `<path class="wall-body" d="${run.d.trim()}" fill="none" stroke="${esc(run.color)}" stroke-linecap="${run.dash.length ? "butt" : "round"}" stroke-width="${n(wallLineWeightIn(run.w) * px)}"${run.dash.length ? ` stroke-dasharray="${run.dash.map((v) => n(v * px)).join(" ")}"` : ""} />`)
         .join("");
     })
     .join("");
