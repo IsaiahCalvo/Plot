@@ -221,11 +221,14 @@ function pickRows(at: Point | null, deviceId: string | null, pick: readonly Pick
 }
 
 function rowsHtml(rows: readonly Row[]): string {
+  // A tick or a dash on some rows: the others keep its room, so every label lines up.
+  const ticked = rows.some((row) => row.kind === "item" && (row.icon === "check" || row.icon === "minus"));
+  const space = ticked ? `<span class="menu-tick-space" aria-hidden="true"></span>` : "";
   return rows
     .map((row) => {
       if (row.kind === "rule") return `<div class="menu-rule" role="separator"></div>`;
       if (row.kind === "sub") return `<button type="button" class="menu-item" role="menuitem" aria-haspopup="menu" aria-expanded="false" data-canvas-sub="${row.id}"><span>${escapeHtml(row.label)}</span>${icon("chev", 12)}</button>`;
-      return `<button type="button" class="menu-item" role="menuitem" data-canvas-item="${row.id}" ${row.off ? "disabled" : ""}>${row.icon ? icon(row.icon) : ""}<span>${escapeHtml(row.label)}</span>${row.key ? `<kbd>${escapeHtml(row.key)}</kbd>` : ""}</button>`;
+      return `<button type="button" class="menu-item" role="menuitem" data-canvas-item="${row.id}" ${row.off ? "disabled" : ""}>${row.icon ? icon(row.icon) : space}<span>${escapeHtml(row.label)}</span>${row.key ? `<kbd>${escapeHtml(row.key)}</kbd>` : ""}</button>`;
     })
     .join("");
 }

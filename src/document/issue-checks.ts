@@ -20,6 +20,7 @@ import { strandedDoorParts, type DoorPartHost } from "./door-parts.ts";
 import { bubblesOn, type BubbleHost } from "./tag-bubble.ts";
 import { lockWordsClashes, lockWordsText, type LockWordsClash } from "./lock-checks.ts";
 import { fireTypedClashes, type FireTypedClash } from "./set-schedules/access.ts";
+import { cableRunsOf } from "./set-schedules/cable.ts";
 import { noteRefProblems, noteRefProblemWords, type NoteRefHost, type NoteRefProblem } from "./note-refs.ts";
 
 /**
@@ -62,6 +63,8 @@ export type SetWarning =
   | { readonly kind: "fireTyped"; readonly clash: FireTypedClash }
   /** An Attached row whose PDF is gone from the job folder: its pages are left out (attachment-store.ts). */
   | { readonly kind: "attachmentMissing"; readonly title: string; readonly fileName: string }
+  /** Cables on a Sheet with no home run, closet tag or closet gear to measure from: G04 prints no Length (UI audit 17). */
+  | { readonly kind: "noLength"; readonly sheetId: string; readonly number: string; readonly tags: readonly string[]; readonly closets: readonly string[]; readonly deviceId: string }
   /** A cable tag that changed since the set last went out: its label on site is wrong now (cable-tag-changes.ts). */
   | { readonly kind: "tagChanged"; readonly revision: string; readonly change: TagChange };
 
@@ -154,8 +157,24 @@ export function setWarnings(host: Host): SetWarning[] {
     const since = tagsChangedSinceIssue(host as unknown as Parameters<typeof tagsChangedSinceIssue>[0]);
     for (const change of since.changes) out.push({ kind: "tagChanged", revision: since.revision, change });
   }
+  if (host.stencil && host.typicals && host.cableTypes) out.push(...noLengths(host as unknown as SetScheduleHost, sheets));
   for (const item of missingAttachments((host as { front?: FrontMatter }).front?.attachments)) out.push({ kind: "attachmentMissing", title: item.title, fileName: item.file!.fileName ?? item.file!.name });
   return out;
+}
+
+/** Placed cables G04 can give no length, one warning per plan Sheet, in tag order. */
+function noLengths(host: SetScheduleHost, sheets: readonly Sheet[]): SetWarning[] {
+  const sheetOf = new Map(host.devices.flatMap((device) => (device.placement.kind === "placed" ? [[device.id, device.placement.sheetId] as const] : [])));
+  const bySheet = new Map<string, { tags: string[]; closets: Set<string>; deviceId: string }>();
+  for (const run of cableRunsOf(host)) {
+    const sheetId = sheetOf.get(run.deviceId);
+    if (run.length || !run.tag || !sheetId || !sheets.some((sheet) => sheet.id === sheetId)) continue;
+    const entry = bySheet.get(sheetId) ?? { tags: [], closets: new Set<string>(), deviceId: run.deviceId };
+    entry.tags.push(run.tag);
+    if (run.closet) entry.closets.add(run.closet);
+    bySheet.set(sheetId, entry);
+  }
+  return [...bySheet].map(([sheetId, entry]) => ({ kind: "noLength", sheetId, number: drawingNumber(sheetId), tags: entry.tags.sort((a, b) => a.localeCompare(b, undefined, { numeric: true })), closets: [...entry.closets], deviceId: entry.deviceId }));
 }
 
 function listed(items: readonly string[]): string {
@@ -215,6 +234,12 @@ export function setWarningText(warning: SetWarning): string {
       const { door, typical } = warning.clash;
       const its = typical ? `its Typical ${typical} has` : "its Typical has";
       return `${door} says Unlock on FA: Yes, but ${its} a fail-secure lock, which stays locked when a fire alarm cuts its power. Lock Type prints Fail Safe for this door. Use a fail-safe lock, or set Unlock on FA to No.`;
+    }
+    case "noLength": {
+      const one = warning.tags.length === 1;
+      const many = warning.closets.length > 1;
+      const closets = warning.closets.length === 0 ? "its closet" : many ? `${warning.closets.slice(0, -1).join(", ")} or ${warning.closets.at(-1)}` : warning.closets[0]!;
+      return `${one ? "Cable" : "Cables"} ${listed(warning.tags)} on ${warning.number} ${one ? "prints" : "print"} no length on the Cable Schedule. ${warning.number} shows no home run and no tag for ${closets}, so Plot has nothing to measure from. Draw a home run to ${many ? "each" : "it"}, or place ${many ? "their tags" : "its tag"} on ${warning.number}.`;
     }
     case "attachmentMissing":
       return `${warning.fileName} is not in the job folder, so ${warning.title} prints no pages. Put the PDF back beside the job file, or attach it again on the Drawing List.`;

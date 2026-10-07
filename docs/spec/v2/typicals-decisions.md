@@ -696,6 +696,17 @@ Look: `scripts/tab-card-width-look.mjs` (Sample School, Two-Story, Demo Office a
 - 2026-10-07 (made by Claude, Isaiah may overrule): A click on the Type a Device already has, in a schedule grid's list, keeps that Type. It used to clear the cell and say "has a Type Plot doesn't know".
 - 2026-10-07 (made by Claude, Isaiah may overrule): Ungroup on the right-click menu is greyed out when nothing picked is in a Group, as Ungroup on the selection bar already was.
 
+### UI audit 17 (`docs/ui/audit-ui/ROUND-17.md`)
+
+- 2026-10-07 (made by Claude, Isaiah may overrule): A pole enclosure's NetWay is a real switch in its closet: "SW-ENC-1", Altronix NetWaySP4BTWPX, 4 ports, per its datasheet (four 802.3bt PoE ports and an SFP uplink). A camera placed in the pole, or sent there, lands on its next free port by itself; Land all does the same. A fifth camera makes a second NetWay, "SW-ENC-1-2", as Section G already drew it. Section G's NetWay box now lists the camera on each landed port ("C-1-01 PoE 1").
+- 2026-10-07 (made by Claude, Isaiah may overrule): A camera homed to a pole or outdoor enclosure draws on the riser page of the enclosure's building, beside it, and the main building's page shows only the backbone "To ENC-1 (Pole P1), 1st Floor, Parking Lot (See C03)". It used to draw on the main building's page because its plan Sheet (the site plan) belongs to the main building.
+- 2026-10-07 (made by Claude, Isaiah may overrule): Issue warns, one line per plan Sheet, about cables that print no length because the Sheet shows no home run and no tag for their closet, names the cables and the closet, and Show me picks the first one.
+- 2026-10-07 (made by Claude, Isaiah may overrule): A home run on a photo plan (an aerial image, not a PDF floor plan) wears a white edge, 0.6 pt each side, under its line and arrow, on the desk and in the PDF; in the PDF it also prints at the desk's full weight (1.4 pt), not the quiet 0.5 pt used on floor plans. Map practice: a dark line cased in white reads on any photo. A drawn floor plan is unchanged.
+- 2026-10-07 (made by Claude, Isaiah may overrule): The Status menu ticks the status every picked Device shares, and dashes each status a mixed pick holds. The other rows keep the tick's room so the labels line up.
+- 2026-10-07 (made by Claude, Isaiah may overrule): The Access grid refuses a Termination Enclosure no panel or wireless gateway has, in the status line: "No panel has the tag ACP-1-01 2. Type a panel's tag, or clear the cell to use the nearest panel. Panels here: ACP-1-01, ..." Nothing is stored. A job opened with such a name on a door (and at least one panel on the job) drops it, so the door lands on its nearest panel again. Paging and clock Devices, whose Panel field holds other words ("PA", "Run 2"), are left alone.
+- 2026-10-07 (made by Claude, Isaiah may overrule): The fire alarm clash at Issue ("D-1-01 says Unlock on FA: Yes, but its Typical ...") has Show me, which picks the door.
+- 2026-10-07 (made by Claude, Isaiah may overrule): A view's card lists only the Layers with something inside the view (its Devices, Shapes, routes, the floor plan) plus any Layer hidden in it; the rest fold under "Show all (22 empty)".
+
 ### Bughunt 15 (`docs/ui/build-v4/BUGHUNT-15.md`)
 
 - 2026-10-07 (made by Claude, Isaiah may overrule): A door's name holds in its own building and floor. Door 100 in Building A and door 100 in Building B are two doors, never one door with two readers. Readers named the same door on one floor of one building are still one door.

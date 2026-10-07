@@ -38,6 +38,12 @@ export function pathwaySvg(drawing: PathwayDrawing, px: number, zoom: number): s
     })
     .join("");
   const fills = drawing.fills.map((ring) => `<path class="pathway-fill" d="${pathD(ring, px, true)}" />`).join("");
+  // A home run on a photo wears a white edge under its line and arrow, as its words wear a halo.
+  const edge = drawing.haloIn ? (weightIn: number): string => f(Math.max(weightIn * px, floor) + 2 * drawing.haloIn! * px) : null;
+  const halo = edge
+    ? drawing.strokes.map((stroke) => `<path class="pathway-halo" d="${pathD(stroke.points, px)}" stroke-width="${edge(stroke.weightIn)}" />`).join("") +
+      drawing.fills.map((ring) => `<path class="pathway-halo" d="${pathD(ring, px, true)}" stroke-width="${edge(0)}" />`).join("")
+    : "";
   const labels = drawing.labels
     .map((label) => {
       const size = (label.sizePt / 72) * px;
@@ -45,7 +51,7 @@ export function pathwaySvg(drawing: PathwayDrawing, px: number, zoom: number): s
       return `<text class="pathway-label${label.bold ? " is-bold" : ""}" x="${f(label.xIn * px)}" y="${f(label.yIn * px)}" font-size="${f(size)}" stroke-width="${f(halo)}">${esc(label.text)}</text>`;
     })
     .join("");
-  return `<g class="pathway" data-pathway="${esc(drawing.id)}">${strokes}${fills}${labels}</g>`;
+  return `<g class="pathway" data-pathway="${esc(drawing.id)}">${halo}${strokes}${fills}${labels}</g>`;
 }
 
 /** The one Pathway picked on this Sheet, if exactly one is. */

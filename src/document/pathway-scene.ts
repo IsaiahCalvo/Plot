@@ -24,10 +24,17 @@ export type PathwayDrawing = {
   readonly strokes: readonly PathwayStroke[];
   /** Solid shapes: the home run's arrowhead. */
   readonly fills: readonly (readonly Point[])[];
+  /**
+   * Paper inches of white each side of the strokes and fills, under them: a home run on a photo
+   * (an aerial) wears one so it reads over dark roofs and lots (UI audit 17). Absent: none.
+   */
+  readonly haloIn?: number;
   readonly labels: readonly PathwayLabel[];
 };
 
 export const HOME_RUN_IN = 0.02;
+/** A home run's white edge on a photo: about 0.6 pt each side, the width of a label's halo at 3 pt type. */
+export const HOME_RUN_HALO_IN = 0.008;
 export const CONDUIT_IN = 0.035;
 export const JHOOK_IN = 0.015;
 export const JHOOK_DASH: readonly number[] = [0.1, 0.06];
@@ -180,7 +187,7 @@ export function closetClearIn(end: Point, glyphs: readonly GlyphBox[]): number {
   return hit ? Math.max(hit.widthIn, hit.heightIn) / 2 + 0.02 : 0;
 }
 
-export function pathwayDrawing(pathway: Pathway, scale: number | null, glyphs: readonly GlyphBox[] = []): PathwayDrawing {
+export function pathwayDrawing(pathway: Pathway, scale: number | null, glyphs: readonly GlyphBox[] = [], photo = false): PathwayDrawing {
   const body =
     pathway.kind === "homeRun"
       ? homeRunDrawing(pathway, closetClearIn(pathway.points[pathway.points.length - 1]!, glyphs))
@@ -189,7 +196,7 @@ export function pathwayDrawing(pathway: Pathway, scale: number | null, glyphs: r
         : pathway.kind === "tray"
           ? trayDrawing(pathway, scale)
           : conduitDrawing(pathway);
-  return { id: pathway.id, ...body };
+  return { id: pathway.id, ...body, ...(photo && pathway.kind === "homeRun" ? { haloIn: HOME_RUN_HALO_IN } : {}) };
 }
 
 /** Every Pathway the Sheet shows, in drawing order; none while its Layer is off. */
@@ -203,5 +210,5 @@ export function pathwayScene(
   );
   return (sheet.pathways ?? [])
     .filter((pathway) => !isLayerHidden(sheet.layerStates, pathway.layerId))
-    .map((pathway) => pathwayDrawing(pathway, scale, glyphs));
+    .map((pathway) => pathwayDrawing(pathway, scale, glyphs, sheet.viewport.underlay?.source.kind === "image"));
 }

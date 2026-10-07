@@ -268,6 +268,7 @@ import { withWallFieldSheets } from "./wall-fields/sheets.ts";
 import { applyClosetAction, ClosetError, isClosetAction, prepareClosetLinkAction, riserInStep, type ClosetAction } from "./closet-actions.ts";
 import { applyOverrideAction, isOverrideAction, OverrideError, parseOverrides, type OverrideAction, type Overrides } from "./overrides.ts";
 import { applyPanelHandAction, isPanelHandAction, PanelHandError, type PanelHandAction } from "./panel-layout/hand-actions.ts";
+import { withoutDanglingPanelNames } from "./panel-layout/dangling.ts";
 import type { RiserData } from "./closets.ts";
 import { parseRiserData } from "./closet-parse.ts";
 import { syncContentsAfterReset, syncContentsToSetting, syncSettingToContents } from "./closet-network.ts";
@@ -3521,6 +3522,9 @@ export function parsePlot(text: string): PlotDocument {
   // One switch, one name: closet switch equipment ties to the Switch Device homed there (land-all.ts).
   const adopted = adoptSwitchDevices(parsed);
   if (adopted !== parsed) Object.assign(parsed, { equipment: adopted.equipment }, linksStep({ ...parsed, equipment: adopted.equipment }, parsed.devices));
+  // A door's Panel field naming no panel prints an empty panel and loses the door's board: clear it (control sweep 3).
+  const named = withoutDanglingPanelNames(parsed as never);
+  if (named !== parsed.devices) (parsed as { devices: readonly Device[] }).devices = named;
   // A PLT from before pages carried their key: each page is marked with what its place shows (recipes/stamp.ts).
   Object.assign(parsed, { sections: stampPageKeys(parsed) });
   // The cover, Legend and Drawing List carry their key too, so they lock and detach (recipes/front-marks.ts).

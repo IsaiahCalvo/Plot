@@ -1,7 +1,7 @@
 import { buildPanel, familyOfDoors, portText, type PanelBuild } from "./build.ts";
 import { checkPanel, type PanelFinding } from "./check.ts";
 import { assignDoors, jobDoors, jobPanels, sheetBuildingOf, type JobDoor, type PanelHost } from "./doors.ts";
-import { hasPim, isWirelessDoor, jobGateways, pairLocks, VERKADA_GATEWAYS } from "./wireless.ts";
+import { isWirelessDoor, jobGateways, pairLocks, VERKADA_GATEWAYS } from "./wireless.ts";
 import { panelHands } from "./hand.ts";
 import { isRemoved } from "../device-status.ts";
 
@@ -48,7 +48,16 @@ export function partsSignature(build: PanelBuild): string {
 }
 
 const LETTERS = "ABCDEFGHIJKLMNOPQRSTUVWXYZ";
-const SYSTEM_WORDS: Record<string, string> = { verkada: "Verkada", mercury: "Mercury", amag: "AMAG", ipro: "i-PRO", lens: "LENS" };
+/**
+ * Whether a door belongs to one access system. A Schlage wireless lock on a PIM (C2) wires only its PIM,
+ * which lands on a Verkada AC41 or a Mercury board alike (wireless-lock-vape.md), so it is never on the
+ * wrong panel; familyOfDoors would call it Mercury (UI audit 17).
+ */
+function namesSystem(door: Parameters<typeof familyOfDoors>[0][number]): boolean {
+  return !(door.wiring?.parts ?? []).some((part) => /\bPIM\d/i.test(part.productId));
+}
+
+const SYSTEM_WORDS: Record<string, string> ={ verkada: "Verkada", mercury: "Mercury", amag: "AMAG", ipro: "i-PRO", lens: "LENS" };
 
 function typeLetter(index: number): string {
   return index < 26 ? LETTERS[index]! : `${LETTERS[Math.floor(index / 26) - 1]}${LETTERS[index % 26]}`;
@@ -106,7 +115,7 @@ export function panelJob(host: PanelHost): PanelJob {
   // turned Verkada and took all twelve Mercury doors with it, with no word (bughunt 15).
   const mixed: PanelFinding[] = builds.flatMap((build) => {
     if (build.family === "lens") return [];
-    const oddDoors = build.landings.map((l) => l.door).filter((door) => door.wiring && !door.gateway && !hasPim(door.wiring) && familyOfDoors([door]) !== build.family);
+    const oddDoors = build.landings.map((l) => l.door).filter((door) => door.wiring && !door.gateway && namesSystem(door) && familyOfDoors([door]) !== build.family);
     if (oddDoors.length === 0) return [];
     const odd = oddDoors.map((door) => door.name);
     const first = familyOfDoors([oddDoors[0]!]);
