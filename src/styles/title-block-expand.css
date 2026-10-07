@@ -16,8 +16,12 @@
 .title-strip.is-editing .tb-brand,
 .tb-float-strip .tb-main,
 .tb-float-strip .tb-brand {
-  outline: calc(2px / var(--desk-zoom, 1)) solid var(--accent);
-  outline-offset: calc(-2px / var(--desk-zoom, 1));
+  /* Chrome snaps an outline's width down to whole px before the zoom scales
+     it, so the offset takes the same snapped width and the band's outer side
+     stays exactly on the edge. */
+  --tb-edge: max(1px, round(down, calc(2px / var(--desk-zoom, 1)), 1px));
+  outline: var(--tb-edge) solid var(--accent);
+  outline-offset: calc(-1 * var(--tb-edge));
 }
 
 /* The host: fixed over the canvas (.region-desk), under the tab card and its
