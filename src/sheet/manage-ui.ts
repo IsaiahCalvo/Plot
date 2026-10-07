@@ -6,6 +6,7 @@ import { isPhone } from "./device-card.ts";
 import { bindManageDrags } from "./manage-drag.ts";
 import { floatBeside } from "../shell/float.ts";
 import { keyText } from "../shell/keymap.ts";
+import { viewMenuRows } from "./enlarged-plan-menu.ts";
 
 /**
  * The right-click menus and Delete keys for the things on a Sheet that are not
@@ -119,7 +120,7 @@ function onContextMenu(event: MouseEvent): void {
   const target = event.target instanceof Element ? event.target : null;
   const sheet = sheetId();
   if (!target || !sheet || target.closest(".canvas-menu, [data-manage-menu]")) return;
-  const found = removeRows(target, sheet) ?? markerRows(target, sheet) ?? unplacedRows(target, sheet);
+  const found = removeRows(target, sheet) ?? viewMenuRows(target, editDesk()?.sheet) ?? markerRows(target, sheet) ?? unplacedRows(target, sheet);
   if (!found) return;
   event.preventDefault();
   event.stopImmediatePropagation();

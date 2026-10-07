@@ -36,17 +36,17 @@ import { shapeBox, type Box, type HeadStyle } from "../document/shapes.ts";
 import { PX_PER_IN } from "./camera.ts";
 import { isEditingText } from "./text-edit.ts";
 import {
-  EDGE_BAR_PX,
   ENDPOINT_PX,
   GHOST_PX,
   HANDLE_PX,
   handleSize,
   handlesForShape,
   RING_PX,
-  ROTATE_ZONE_R_PX,
   SECONDARY_PX,
   type Handle,
 } from "./handles.ts";
+import { kitSvg } from "./handle-svg.ts";
+import { pinFor, pinKey } from "./pin-state.ts";
 import { hitStrokeUnits } from "./hit.ts";
 import { isBoxMode, pickedVertex, syncGripState } from "./grip-state.ts";
 import { pageScaleOf } from "../document/scale.ts";
@@ -585,7 +585,8 @@ function strokeAttrs(stroke: StrokeStyle, px: number, zoom: number): string {
   // still shows. Picking it turns it blue but keeps its width: a thicker
   // floor while picked hid every Stroke pick he made (control sweep, 2026-10-06).
   const width = Math.max(stroke.weightIn * px, screenFloor(zoom, 1));
-  return `fill="none" stroke="${escapeAttr(stroke.color)}" stroke-width="${width}" stroke-linecap="round" stroke-linejoin="round"${dash ? ` stroke-dasharray="${dash}"` : ""}`;
+  const alpha = stroke.opacity !== undefined && stroke.opacity < 1 ? ` stroke-opacity="${stroke.opacity}"` : "";
+  return `fill="none" stroke="${escapeAttr(stroke.color)}" stroke-width="${width}" stroke-linecap="round" stroke-linejoin="round"${dash ? ` stroke-dasharray="${dash}"` : ""}${alpha}`;
 }
 
 /**
@@ -768,17 +769,21 @@ export function svgForHandles(shape: Shape, px: number, zoom: number): string {
     return `<g class="handle-layer" data-handle-layer="${escapeAttr(shape.id)}">${frame}</g>`;
   }
   const box = shapeBox(shape);
-  const handles = handlesForShape({ shape, box, zoom, boxMode: isBoxMode(shape.id) });
+  const pin = pinFor(pinKey([{ kind: "shape", id: shape.id }]), box);
+  const handles = handlesForShape({ shape, box, zoom, boxMode: isBoxMode(shape.id), pin });
   const picked = pickedVertex();
   const pickedId = picked?.shapeId === shape.id ? `v${picked.index}` : null;
   const padPx = gripPadPx(handles, zoom);
-  const marks = handles.map((handle) => svgForHandle(shape.id, handle, px, zoom, handle.id === pickedId, padPx)).join("");
-  const frame =
-    handles.some((handle) => handle.id === "tl") && shape.geom.kind !== "rectangle"
-      ? selectFrameSvg(box, px, zoom)
-      : "";
-  return `<g class="handle-layer" data-handle-layer="${escapeAttr(shape.id)}">${frame}${marks}</g>`;
+  // The box set is the shared kit (handle-kit.ts): Survey's look, Visio's pin.
+  const kit = handles.filter((handle) => KIT_SHAPES.has(handle.shape));
+  const rest = handles.filter((handle) => !KIT_SHAPES.has(handle.shape));
+  const own = (handle: Handle): string => `data-handle="${handle.id}" data-handle-shape="${escapeAttr(shape.id)}"`;
+  const kitMarks = kit.length > 0 ? kitSvg({ handles: kit, box, px, zoom, own, frame: shape.geom.kind !== "rectangle" }) : "";
+  const marks = rest.map((handle) => svgForHandle(shape.id, handle, px, zoom, handle.id === pickedId, padPx)).join("");
+  return `<g class="handle-layer" data-handle-layer="${escapeAttr(shape.id)}">${kitMarks}${marks}</g>`;
 }
+
+const KIT_SHAPES: ReadonlySet<string> = new Set(["square", "bar-h", "bar-v", "rotate", "pin"]);
 
 /** Rayon's 1 px blue bounding box, held at one screen pixel. */
 export function selectFrameSvg(box: Box, px: number, zoom: number): string {
@@ -800,17 +805,6 @@ function svgForHandle(shapeId: string, handle: Handle, px: number, zoom: number,
     const cls = handle.shape === "vertex" ? `handle handle-vertex${picked ? " is-picked" : ""}` : "handle handle-ghost";
     return `<rect class="handle-grab handle-pad" ${own} x="${cx - pad / 2}" y="${cy - pad / 2}" width="${pad}" height="${pad}" />` +
       `<rect class="${cls}" ${own} x="${cx - size / 2}" y="${cy - size / 2}" width="${size}" height="${size}" stroke-width="${handleSize(RING_PX, zoom)}" />`;
-  }
-  if (handle.shape === "rotate") {
-    // A turn zone off the corner: nothing painted, only a target and a cursor.
-    return `<circle class="handle-grab handle-rotate-zone" ${own} cx="${cx}" cy="${cy}" r="${handleSize(ROTATE_ZONE_R_PX, zoom)}" />`;
-  }
-  if (handle.shape === "bar-h" || handle.shape === "bar-v") {
-    const long = handleSize(EDGE_BAR_PX.length, zoom);
-    const short = handleSize(EDGE_BAR_PX.thickness, zoom);
-    const w = handle.shape === "bar-h" ? long : short;
-    const h = handle.shape === "bar-h" ? short : long;
-    return `<rect class="handle handle-bar" ${own} x="${cx - w / 2}" y="${cy - h / 2}" width="${w}" height="${h}" rx="${handleSize(2, zoom)}" />`;
   }
   if (handle.shape === "diamond") {
     const size = handleSize(SECONDARY_PX, zoom);

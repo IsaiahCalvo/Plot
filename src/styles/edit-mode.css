@@ -4,7 +4,8 @@
    edge, like the first blue mode pill, with the mode's name, a short line on
    what it means, and a white Done. No frame round the whole desk: only the
    thing being edited turns blue, the Viewport's own border (desk.css
-   .viewport-edge) or a border round the title strip. */
+   .viewport-edge) or the title block's own outside edge
+   (title-block-expand.css). */
 
 :root {
   /* Nothing sits above the dock now, so cards over it need no extra lift (panels.css). */
@@ -232,28 +233,6 @@
 
 .dock-slot[data-edit-mode="titleBlock"] .dock:hover {
   opacity: 1;
-}
-
-.tb-dim {
-  position: absolute;
-  left: 0;
-  top: 0;
-  z-index: 8;
-  display: block;
-  overflow: visible;
-  pointer-events: none;
-}
-
-.tb-dim-wash {
-  fill: var(--ink-inverse);
-  fill-opacity: 0.62;
-}
-
-/* The same 2 screen px blue as the Viewport's border in Viewport mode. */
-.tb-dim-edge {
-  fill: none;
-  stroke: var(--accent);
-  stroke-width: calc(2px / var(--desk-zoom, 1));
 }
 
 /* About Plot (src/shell/about.ts): the license credits, from the main menu. */

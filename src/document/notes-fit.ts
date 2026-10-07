@@ -1,6 +1,6 @@
 import { DEFAULT_NOTES_FRAME, MIN_NOTES_HEIGHT_IN, MIN_NOTES_WIDTH_IN, type NotesFrame } from "./notes.ts";
 import { NOTES_SPOT_SIZES } from "./notes-spot.ts";
-import { DESK_MAX_NOTES_TYPE, notesContentHeightIn } from "./print-notes.ts";
+import { notesContentHeightIn } from "./notes-layout.ts";
 import { viewportBoxInches, type Sheet } from "./sheet.ts";
 
 /**
@@ -15,8 +15,8 @@ import { viewportBoxInches, type Sheet } from "./sheet.ts";
  * the notes need more room, so no words are ever cut off.
  */
 
-/** Room for the heading and about three short notes. */
-export const NOTES_FIT_MIN_IN = Math.max(MIN_NOTES_HEIGHT_IN, 1.6);
+/** The shortest a fitted frame stands: the heading and a note or two. */
+export const NOTES_FIT_MIN_IN = MIN_NOTES_HEIGHT_IN;
 
 /** Heights Plot picked itself before frames were fitted: an old frame at one of these was never sized by hand. */
 const AUTO_HEIGHTS = [DEFAULT_NOTES_FRAME.heightIn, ...NOTES_SPOT_SIZES.map((size) => size.heightIn)];
@@ -25,12 +25,9 @@ export function wasAutoHeight(heightIn: number): boolean {
   return AUTO_HEIGHTS.some((auto) => Math.abs(auto - heightIn) < 0.011);
 }
 
-/**
- * Measured at the desk's largest type, so the notes never scroll inside the
- * frame at any zoom, and the paper (set smaller) keeps a little air.
- */
+/** Measured with the one layout the desk and the paper share (notes-layout.ts). */
 export function fittedNotesHeightIn(frame: Pick<NotesFrame, "widthIn" | "heightIn" | "notes" | "manualHeight">): number {
-  const content = notesContentHeightIn(frame, DESK_MAX_NOTES_TYPE);
+  const content = notesContentHeightIn(frame);
   return frame.manualHeight ? Math.max(frame.heightIn, content) : Math.max(NOTES_FIT_MIN_IN, content);
 }
 
@@ -52,4 +49,23 @@ export function fitNotesFrame(sheet: Sheet): Sheet {
   const manualHeight = frame.manualHeight === true;
   if (near(xIn, frame.xIn) && near(yIn, frame.yIn) && near(widthIn, frame.widthIn) && near(heightIn, frame.heightIn) && frame.manualHeight === manualHeight) return sheet;
   return { ...sheet, notes: { ...frame, xIn, yIn, widthIn, heightIn, manualHeight } };
+}
+
+/** Where `withGeneralNotes` puts a plan's notes: the upper right of the drawing area, a quarter inch in. */
+export function generalNotesSpot(sheet: Sheet, widthIn: number): { xIn: number; yIn: number } {
+  const area = viewportBoxInches(sheet);
+  return { xIn: area.x + area.w - widthIn - 0.25, yIn: area.y + 0.25 };
+}
+
+/**
+ * A frame from a file older than `placed`: one still at the spot Plot gave it
+ * counts as untouched (Plot may keep it in blank paper); one anywhere else he
+ * moved, and keeps his spot. Unchanged is the same object.
+ */
+export function legacyNotesPlaced(sheet: Sheet): Sheet {
+  const frame = sheet.notes;
+  if (!frame || frame.placed !== undefined) return sheet;
+  const plotted = generalNotesSpot(sheet, frame.widthIn);
+  const untouched = Math.abs(frame.xIn - plotted.xIn) < 0.05 && Math.abs(frame.yIn - plotted.yIn) < 0.05;
+  return { ...sheet, notes: { ...frame, placed: !untouched } };
 }

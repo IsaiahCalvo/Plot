@@ -26,6 +26,17 @@ export function toggleBoxMode(shapeId: string): boolean {
   return boxShape === shapeId;
 }
 
+/**
+ * Keep this Shape on its box. A turned Rectangle comes back as a closed
+ * Polyline, and without this its box handles (and the rotate handle in his
+ * hand) would swap for vertex grips halfway through the turn. Survey keeps the
+ * box after a turn too.
+ */
+export function holdBoxMode(shapeId: string): void {
+  boxShape = shapeId;
+  picked = null;
+}
+
 export function pickedVertex(): { shapeId: string; index: number } | null {
   return picked;
 }

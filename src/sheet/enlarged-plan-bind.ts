@@ -26,10 +26,17 @@ function repaint(): void {
 /** The view whose card said Pan: a drag inside it slides the plan, not the frame. */
 let panningId: string | null = null;
 
+/** Pan from the view's right-click menu: picks the view and makes a drag in it slide the plan. */
+export function panEnlargedPlan(id: string | null, paint = true): void {
+  panningId = id;
+  if (id) pickEnlargedPlan(id);
+  if (paint) repaint();
+}
+
 type Drag = { kind: "move" | "resize" | "pan"; downX: number; downY: number; grab: { xIn: number; yIn: number }; at: { xIn: number; yIn: number }; moved: boolean };
 
 /** Thin lines where a dragged frame met another view's edge or middle (viewports.ts snapFrame). */
-function showGuides(paper: HTMLElement, guides: readonly { axis: "x" | "y"; at: number }[]): void {
+export function showGuides(paper: HTMLElement, guides: readonly { axis: "x" | "y"; at: number }[]): void {
   for (const old of paper.querySelectorAll(".viewport-guide")) old.remove();
   for (const guide of guides) {
     const line = document.createElement("div");

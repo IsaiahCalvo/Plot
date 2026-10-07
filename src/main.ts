@@ -14,6 +14,7 @@ import { installReadOnlyFields } from "./shell/read-only.ts";
 import { focusDeskForKeys, installTabStart } from "./shell/tab-start.ts";
 import { installRevisionList } from "./shell/revisions-list.ts";
 import { findNotesSpot } from "./sheet/notes-spot.ts";
+import { settleNotesSpot } from "./sheet/notes-settle.ts";
 import { isLayerHidden, isLayerLocked } from "./document/layers.ts";
 import { fanShifts } from "./document/device-fan.ts";
 import { noteStack } from "./sheet/stack-pick.ts";
@@ -751,6 +752,37 @@ function renderSoon(): void {
   });
 }
 
+/**
+ * Notes he has not moved go to the corner with the most blank paper once the
+ * desk has drawn the Sheet (sheet/notes-settle.ts). The move rides on the
+ * step that changed the paper, so it makes no undo step of its own.
+ */
+let notesSettleTimer = 0;
+let notesSettleTries = 0;
+function scheduleNotesSettle(retry = false): void {
+  window.clearTimeout(notesSettleTimer);
+  notesSettleTries = retry ? notesSettleTries + 1 : 0;
+  if (notesSettleTries > 20) return;
+  notesSettleTimer = window.setTimeout(() => {
+    const doc = state.document;
+    const sheetId = state.selectedSheetId;
+    if (!doc || !sheetId || gestureLive || fieldSession || state.focus !== "sheet") return;
+    const sheet = findSheet(doc, sheetId);
+    if (!sheet) return;
+    const spot = settleNotesSpot(doc, sheet);
+    if (spot === "wait") {
+      scheduleNotesSettle(true);
+      return;
+    }
+    if (!spot) return;
+    const next = applyTracked({ document: doc, action: { type: "moveNotes", sheetId, ...spot, auto: true }, policy: "skip" });
+    if (next === doc) return;
+    state.document = next;
+    render();
+    void persistOpen("Saved");
+  }, 500);
+}
+
 function render(): void {
   paintSerial += 1;
   // The split view's other panes follow this paint on the next frame (split-view.ts).
@@ -770,6 +802,7 @@ function render(): void {
   activeTool.set(state.tool);
   deskFocus.set(state.focus);
   selection.set(state.document?.selection ?? null);
+  scheduleNotesSettle();
 
   const paint = splitSlots(appHtml());
   const key = bindKey();
@@ -1316,8 +1349,9 @@ function bind(): void {
       onResizeShape: (id, box, policy) => {
         editShapes({ type: "resizeShape", sheetId: state.selectedSheetId!, shapeId: id, box }, policy);
       },
-      onRotateShape: (id, deg, policy) => {
-        editShapes({ type: "rotateShape", sheetId: state.selectedSheetId!, shapeId: id, deg }, policy);
+      onRotateShape: (id, deg, policy, center) => {
+        // The turn goes about the pin (handle-kit.ts), which is the middle until he moves it.
+        editShapes({ type: "rotateShape", sheetId: state.selectedSheetId!, shapeId: id, deg, ...(center ? { center } : {}) }, policy);
       },
       onSetShapeEnd: (id, end, point, policy) => {
         editShapes({ type: "setShapeEnd", sheetId: state.selectedSheetId!, shapeId: id, end, point }, policy);
@@ -1493,8 +1527,8 @@ function bind(): void {
       onZoomSheetView: (viewId, zoom) => {
         void zoomSheetView(viewId, zoom);
       },
-      onResizeNotes: (widthIn, heightIn) => {
-        void resizeNotes(widthIn, heightIn);
+      onResizeNotes: (box) => {
+        void resizeNotes(box);
       },
       onAddNotes: () => {
         void addNotes();
@@ -3446,12 +3480,12 @@ async function moveNotes(xIn: number, yIn: number): Promise<void> {
   }
 }
 
-async function resizeNotes(widthIn: number, heightIn: number): Promise<void> {
+async function resizeNotes(box: { xIn: number; yIn: number; widthIn: number; heightIn: number }): Promise<void> {
   if (!state.document || !state.selectedSheetId) {
     return;
   }
   try {
-    dragWrite("drag:notes-size", { type: "resizeNotes", sheetId: state.selectedSheetId, widthIn, heightIn }, "Resize Notes frame");
+    dragWrite("drag:notes-size", { type: "resizeNotes", sheetId: state.selectedSheetId, ...box }, "Resize Notes frame");
     window.clearTimeout(fieldSaveTimer);
     fieldSaveTimer = window.setTimeout(() => {
       void persistOpen("Saved Notes");

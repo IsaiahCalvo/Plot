@@ -34,8 +34,16 @@ function infiniteHit(a: Point, b: Point, c: Point, d: Point): Point | null {
   return { xIn: a.xIn + t * rx, yIn: a.yIn + t * ry };
 }
 
-function approach(a: Point, b: Point, corner: Point): { far: Point; ux: number; uy: number; reach: number } {
-  const far = distance(a, corner) >= distance(b, corner) ? a : b;
+/**
+ * The end the line keeps, running away from the corner. AutoCAD keeps the
+ * part he clicked (control sweep 5: Plot kept the longer part, so a click on
+ * the short side of a crossing threw the wrong part away). With no click, or
+ * a line that does not reach the corner, the end farther from it.
+ */
+function approach(a: Point, b: Point, corner: Point, pick?: Point): { far: Point; ux: number; uy: number; reach: number } {
+  const side = (end: Point): number => (pick ? (end.xIn - corner.xIn) * (pick.xIn - corner.xIn) + (end.yIn - corner.yIn) * (pick.yIn - corner.yIn) : 0);
+  const crosses = pick !== undefined && side(a) * side(b) < 0;
+  const far = crosses ? (side(a) > 0 ? a : b) : distance(a, corner) >= distance(b, corner) ? a : b;
   const reach = distance(corner, far);
   if (reach < MIN_SEGMENT_IN) {
     throw new Error("Those lines don't meet");
@@ -43,11 +51,15 @@ function approach(a: Point, b: Point, corner: Point): { far: Point; ux: number; 
   return { far, ux: (far.xIn - corner.xIn) / reach, uy: (far.yIn - corner.yIn) / reach, reach };
 }
 
-function retarget(a: Point, b: Point, corner: Point, cut: Point): LineEnds {
-  return distance(a, corner) <= distance(b, corner) ? { a: cut, b } : { a, b: cut };
+/** The kept end stays; the other one moves to the cut. */
+function retarget(a: Point, b: Point, far: Point, cut: Point): LineEnds {
+  return far === b ? { a: cut, b } : { a, b: cut };
 }
 
-function wedge(first: LineEnds, second: LineEnds): {
+/** Where he clicked each line, so each keeps the part he clicked. */
+export type CornerPicks = { first?: Point; second?: Point };
+
+function wedge(first: LineEnds, second: LineEnds, picks: CornerPicks = {}): {
   corner: Point;
   u1: { ux: number; uy: number; reach: number; far: Point };
   u2: { ux: number; uy: number; reach: number; far: Point };
@@ -57,8 +69,8 @@ function wedge(first: LineEnds, second: LineEnds): {
   if (!corner) {
     throw new Error("Those lines are parallel");
   }
-  const u1 = approach(first.a, first.b, corner);
-  const u2 = approach(second.a, second.b, corner);
+  const u1 = approach(first.a, first.b, corner, picks.first);
+  const u2 = approach(second.a, second.b, corner, picks.second);
   const dot = Math.min(1, Math.max(-1, u1.ux * u2.ux + u1.uy * u2.uy));
   const theta = Math.acos(dot);
   if (theta < 0.08 || theta > Math.PI - 0.08) {
@@ -71,12 +83,19 @@ function cutAt(corner: Point, u: { x: number; y: number }, leg: number): Point {
   return { xIn: corner.xIn + u.x * leg, yIn: corner.yIn + u.y * leg };
 }
 
+/** Radius or distance 0, AutoCAD's sharp corner: both lines trimmed or stretched to meet. */
+function sharpCorner(first: LineEnds, second: LineEnds, picks: CornerPicks): CornerJoin {
+  const { corner, u1, u2 } = wedge(first, second, picks);
+  return { first: retarget(first.a, first.b, u1.far, corner), second: retarget(second.a, second.b, u2.far, corner) };
+}
+
 /** Shorten two lines back from their corner and span them with an arc. */
-export function filletCorner(first: LineEnds, second: LineEnds, radiusIn: number): CornerJoin {
+export function filletCorner(first: LineEnds, second: LineEnds, radiusIn: number, picks: CornerPicks = {}): CornerJoin {
+  if (radiusIn === 0) return sharpCorner(first, second, picks);
   if (!(radiusIn >= MIN_SEGMENT_IN)) {
     throw new Error("Radius needs a length");
   }
-  const { corner, u1, u2, theta } = wedge(first, second);
+  const { corner, u1, u2, theta } = wedge(first, second, picks);
   const leg = radiusIn / Math.tan(theta / 2);
   if (leg > u1.reach - MIN_SEGMENT_IN || leg > u2.reach - MIN_SEGMENT_IN) {
     throw new Error("That radius is too big for these lines");
@@ -97,26 +116,27 @@ export function filletCorner(first: LineEnds, second: LineEnds, radiusIn: number
     endRad = swap;
   }
   return {
-    first: retarget(first.a, first.b, corner, t1),
-    second: retarget(second.a, second.b, corner, t2),
+    first: retarget(first.a, first.b, u1.far, t1),
+    second: retarget(second.a, second.b, u2.far, t2),
     arc: { cx, cy, r: radiusIn, startRad: normalizeAngle(startRad), endRad: normalizeAngle(endRad) },
   };
 }
 
 /** Shorten two lines back from their corner and join the cuts with a straight line. */
-export function chamferCorner(first: LineEnds, second: LineEnds, distanceIn: number): CornerJoin {
+export function chamferCorner(first: LineEnds, second: LineEnds, distanceIn: number, picks: CornerPicks = {}): CornerJoin {
+  if (distanceIn === 0) return sharpCorner(first, second, picks);
   if (!(distanceIn >= MIN_SEGMENT_IN)) {
     throw new Error("Distance needs a length");
   }
-  const { corner, u1, u2 } = wedge(first, second);
+  const { corner, u1, u2 } = wedge(first, second, picks);
   if (distanceIn > u1.reach - MIN_SEGMENT_IN || distanceIn > u2.reach - MIN_SEGMENT_IN) {
     throw new Error("That distance is too big for these lines");
   }
   const t1 = cutAt(corner, { x: u1.ux, y: u1.uy }, distanceIn);
   const t2 = cutAt(corner, { x: u2.ux, y: u2.uy }, distanceIn);
   return {
-    first: retarget(first.a, first.b, corner, t1),
-    second: retarget(second.a, second.b, corner, t2),
+    first: retarget(first.a, first.b, u1.far, t1),
+    second: retarget(second.a, second.b, u2.far, t2),
     bridge: { a: t1, b: t2 },
   };
 }
@@ -153,38 +173,49 @@ function replaceEnds(sheet: Sheet, firstId: string, first: LineEnds, secondId: s
   });
 }
 
-export function filletLinesOn(sheet: Sheet, input: { firstId: string; secondId: string; radiusIn: number }): Sheet {
+type CornerInput = { firstId: string; secondId: string; firstAt?: Point; secondAt?: Point };
+
+export function filletLinesOn(sheet: Sheet, input: CornerInput & { radiusIn: number }): Sheet {
   const { first, firstEnds, secondEnds } = linePair(sheet, input.firstId, input.secondId);
-  const cut = filletCorner(firstEnds, secondEnds, input.radiusIn);
+  const cut = filletCorner(firstEnds, secondEnds, input.radiusIn, { first: input.firstAt, second: input.secondAt });
   if (!cut.arc) {
-    throw new Error("Plot can't fillet those lines");
+    return sharpOn(sheet, input, cut, "Fillet");
   }
   for (const point of [cut.first.a, cut.first.b, cut.second.a, cut.second.b]) {
     requireViewportPoint(sheet, point, "Fillet");
   }
   const arc: Shape = {
     id: crypto.randomUUID(),
-    layerId: LAYER_SHAPES,
+    // AutoCAD's fillet arc takes the lines' Layer, not the Shapes Layer.
+    layerId: first.layerId,
     stroke: first.stroke,
     geom: { kind: "arc", ...cut.arc, construction: "cse" },
   };
   return { ...sheet, shapes: [...replaceEnds(sheet, input.firstId, cut.first, input.secondId, cut.second), arc] };
 }
 
-export function chamferLinesOn(sheet: Sheet, input: { firstId: string; secondId: string; distanceIn: number }): Sheet {
+export function chamferLinesOn(sheet: Sheet, input: CornerInput & { distanceIn: number }): Sheet {
   const { first, firstEnds, secondEnds } = linePair(sheet, input.firstId, input.secondId);
-  const cut = chamferCorner(firstEnds, secondEnds, input.distanceIn);
+  const cut = chamferCorner(firstEnds, secondEnds, input.distanceIn, { first: input.firstAt, second: input.secondAt });
   if (!cut.bridge) {
-    throw new Error("Plot can't chamfer those lines");
+    return sharpOn(sheet, input, cut, "Chamfer");
   }
   for (const point of [cut.first.a, cut.first.b, cut.second.a, cut.second.b, cut.bridge.a, cut.bridge.b]) {
     requireViewportPoint(sheet, point, "Chamfer");
   }
   const bridge: Shape = {
     id: crypto.randomUUID(),
-    layerId: LAYER_SHAPES,
+    layerId: first.layerId,
     stroke: first.stroke,
     geom: { kind: "line", a: cut.bridge.a, b: cut.bridge.b, mid: null },
   };
   return { ...sheet, shapes: [...replaceEnds(sheet, input.firstId, cut.first, input.secondId, cut.second), bridge] };
+}
+
+/** A sharp corner (radius or distance 0): the two lines meet, nothing is added. */
+function sharpOn(sheet: Sheet, input: CornerInput, cut: CornerJoin, word: string): Sheet {
+  for (const point of [cut.first.a, cut.first.b, cut.second.a, cut.second.b]) {
+    requireViewportPoint(sheet, point, word);
+  }
+  return { ...sheet, shapes: replaceEnds(sheet, input.firstId, cut.first, input.secondId, cut.second) };
 }

@@ -173,7 +173,6 @@ import {
   drawCloudOn,
   drawFreehandOn,
   drawLineOn,
-  offsetLineOn,
   drawPenOn,
   drawPolygonOn,
   drawPolylineOn,
@@ -198,7 +197,7 @@ import { applyWallEdit, drawWallsOn, drawZoneOn, refitZones, stretchJoinedWalls,
 import { editSymbolOn, placeSymbolOn, type SymbolPatch } from "./symbol-actions.ts";
 import { apertureInches } from "./snap.ts";
 import { parseTagCounters, raiseTagCounters } from "./tag-counters.ts";
-import { fitNotesFrame, wasAutoHeight } from "./notes-fit.ts";
+import { fitNotesFrame, legacyNotesPlaced, wasAutoHeight } from "./notes-fit.ts";
 import { withGeneralNotes } from "./general-notes.ts";
 import { isFloorPlanSheet } from "./plan-furniture.ts";
 import { cloneSheetForDuplicate, devicesAfterDuplicate, relinkDuplicatedDevices } from "./duplicate.ts";
@@ -249,6 +248,7 @@ import { adoptSwitchDevices, autoLandNew, newSwitchName, rehomeLanded } from "./
 import { closetsOf, equipmentOf } from "./links/types.ts";
 import { withAmpZoneLines } from "./systems/paging-zones.ts";
 import { closetSpotPt, closetSpotsInStep, drawClosetSpot, withoutShape } from "./closet-spot.ts";
+import { renameClosetWords } from "./closet-rename.ts";
 import {
   applyTypicalAction,
   isTypicalAction,
@@ -258,6 +258,7 @@ import {
   type TypicalAction,
 } from "./typical-actions.ts";
 import { withDetailSheets } from "./detail-sheets.ts";
+import { offsetShapeOn } from "./edit-offset.ts";
 import { applyFrontAction, FrontActionError, isFrontAction, type FrontAction } from "./front-actions.ts";
 import { parseFrontMatter, parseSetIssues, type FrontMatter, type SetIssue } from "./front-matter.ts";
 import { applyClosetSettingAction, isClosetSettingAction, type ClosetSettingAction } from "./wall-fields/actions.ts";
@@ -582,8 +583,10 @@ export type PlotAction =
   | { readonly type: "addNoteItem"; readonly sheetId: string; readonly text?: string }
   | { readonly type: "editNote"; readonly sheetId: string; readonly noteId: string; readonly number?: number; readonly text?: string }
   | { readonly type: "deleteNote"; readonly sheetId: string; readonly noteId: string }
-  | { readonly type: "moveNotes"; readonly sheetId: string; readonly xIn: number; readonly yIn: number }
-  | { readonly type: "resizeNotes"; readonly sheetId: string; readonly widthIn: number; readonly heightIn: number }
+  /** `auto`: Plot keeps an untouched frame in blank paper (sheet/notes-settle.ts); his own moves leave it off. */
+  | { readonly type: "moveNotes"; readonly sheetId: string; readonly xIn: number; readonly yIn: number; readonly auto?: boolean }
+  /** `xIn`/`yIn`: a drag on the top or left side moves the top left too. */
+  | { readonly type: "resizeNotes"; readonly sheetId: string; readonly widthIn: number; readonly heightIn: number; readonly xIn?: number; readonly yIn?: number }
   | { readonly type: "addMarker"; readonly sheetId: string; readonly noteId: string; readonly xIn: number; readonly yIn: number; readonly puff?: boolean }
   | { readonly type: "retargetMarker"; readonly sheetId: string; readonly markerId: string; readonly noteId: string }
   | { readonly type: "setMarkerPuff"; readonly sheetId: string; readonly markerId: string; readonly puff: boolean }
@@ -632,7 +635,8 @@ export type PlotAction =
   | { readonly type: "setMatchLineTarget"; readonly sheetId: string; readonly shapeId: string; readonly targetSheetId: string | null }
   | { readonly type: "placeSymbol"; readonly sheetId: string; readonly symbolId: string; readonly at: DrawPoint; readonly id?: string; readonly widthIn?: number; readonly heightIn?: number; readonly rotationDeg?: number }
   | { readonly type: "editSymbol"; readonly sheetId: string; readonly shapeId: string; readonly patch: SymbolPatch }
-  | { readonly type: "offsetLine"; readonly sheetId: string; readonly shapeId: string; readonly through: DrawPoint }
+  /** Any Line, Polyline, Rectangle, Circle or Arc (edit-offset.ts); the old name stays so saved scripts still run. */
+  | { readonly type: "offsetLine"; readonly sheetId: string; readonly shapeId: string; readonly through: DrawPoint; readonly distanceIn?: number }
   | { readonly type: "drawArrow"; readonly sheetId: string; readonly a: DrawPoint; readonly b: DrawPoint; readonly stroke?: Partial<StrokeStyle>; readonly heads?: Partial<Arrowheads>; readonly mid?: DrawPoint | null }
   | { readonly type: "drawPolyline"; readonly sheetId: string; readonly points: readonly DrawPoint[]; readonly stroke?: Partial<StrokeStyle> }
   | {
@@ -664,8 +668,9 @@ export type PlotAction =
   | { readonly type: "mirrorShape"; readonly sheetId: string; readonly shapeId: string; readonly a: DrawPoint; readonly b: DrawPoint }
   | { readonly type: "resizeShape"; readonly sheetId: string; readonly shapeId: string; readonly box: Box }
   | { readonly type: "rotateShape"; readonly sheetId: string; readonly shapeId: string; readonly deg: number; readonly center?: DrawPoint }
-  | { readonly type: "filletLines"; readonly sheetId: string; readonly firstId: string; readonly secondId: string; readonly radiusIn: number }
-  | { readonly type: "chamferLines"; readonly sheetId: string; readonly firstId: string; readonly secondId: string; readonly distanceIn: number }
+  /** `firstAt` and `secondAt`: where he clicked each Line, so each keeps that part (AutoCAD). Radius or distance 0 is a sharp corner. */
+  | { readonly type: "filletLines"; readonly sheetId: string; readonly firstId: string; readonly secondId: string; readonly radiusIn: number; readonly firstAt?: DrawPoint; readonly secondAt?: DrawPoint }
+  | { readonly type: "chamferLines"; readonly sheetId: string; readonly firstId: string; readonly secondId: string; readonly distanceIn: number; readonly firstAt?: DrawPoint; readonly secondAt?: DrawPoint }
   | { readonly type: "setShapeEnd"; readonly sheetId: string; readonly shapeId: string; readonly end: ShapeEnd; readonly point: DrawPoint }
   | { readonly type: "editShapeVertex"; readonly sheetId: string; readonly shapeId: string; readonly op: VertexOp }
   | { readonly type: "setShapeStroke"; readonly sheetId: string; readonly shapeId: string; readonly stroke?: Partial<StrokeStyle>; readonly heads?: Partial<Arrowheads>; readonly border?: "cloud" | "line" }
@@ -2028,7 +2033,7 @@ function applyActionCore(input: {
       const merged = { ...document, ...changed, project: { ...document.project, updatedAt: nowIso(input.now) } };
       // The Inside words and the closet card's "by others" are one setting (closet-network.ts).
       const synced = action.type === "editCloset" && action.patch.contents !== undefined ? syncSettingToContents(merged, action.closetId) : merged;
-      return action.type === "editCloset" ? renameClosetSwitch(document, synced, action.closetId) : synced;
+      return action.type === "editCloset" ? renameClosetWords(document, renameClosetSwitch(document, synced, action.closetId), action.closetId) : synced;
     } catch (error) {
       throw new PlotDocumentError(error instanceof LinkError || error instanceof ClosetError ? error.message : "That link edit could not be made");
     }
@@ -2350,14 +2355,15 @@ function applyActionCore(input: {
         if (sheet.notes && isLayerLocked(sheet.layerStates, sheet.notes.layerId)) {
           throw new PlotDocumentError("The Notes Layer is locked on this Sheet");
         }
-        return { sheet: fitNotesFrame(moveNotesOn(sheet, action.xIn, action.yIn)) };
+        return { sheet: fitNotesFrame(moveNotesOn(sheet, action.xIn, action.yIn, action.auto === true)) };
       });
     case "resizeNotes":
       return withSheetSelection(document, action.sheetId, input.now, (sheet) => {
         if (sheet.notes && isLayerLocked(sheet.layerStates, sheet.notes.layerId)) {
           throw new PlotDocumentError("The Notes Layer is locked on this Sheet");
         }
-        return { sheet: fitNotesFrame(resizeNotesOn(sheet, action.widthIn, action.heightIn)) };
+        const at = action.xIn !== undefined && action.yIn !== undefined ? { xIn: action.xIn, yIn: action.yIn } : undefined;
+        return { sheet: fitNotesFrame(resizeNotesOn(sheet, action.widthIn, action.heightIn, at)) };
       });
     case "addMarker":
       return withSheetSelection(document, action.sheetId, input.now, (sheet) => ({
@@ -2627,7 +2633,7 @@ function applyActionCore(input: {
       return withSheetSelection(document, action.sheetId, input.now, (sheet) => ({ sheet: wrapDrawError(() => editSymbolOn(sheet, action)) }));
     case "offsetLine":
       return withSheetSelection(document, action.sheetId, input.now, (sheet) => ({
-        sheet: wrapDrawError(() => offsetLineOn(sheet, action)),
+        sheet: wrapDrawError(() => offsetShapeOn(sheet, action).sheet),
       }));
     case "filletLines":
       return withSheetSelection(document, action.sheetId, input.now, (sheet) => ({
@@ -3268,6 +3274,8 @@ function parseNotesFrame(value: unknown): NotesFrame | null {
     // A height he dragged is kept. A frame from before fitting with a height
     // Plot picked (7.6 in and the like) is fitted to its notes (notes-fit.ts).
     manualHeight: typeof value.manualHeight === "boolean" ? value.manualHeight : !wasAutoHeight(heightIn),
+    // Absent in a file from before: parseSheet reads it off where the frame sits (legacyNotesPlaced).
+    ...(typeof value.placed === "boolean" ? { placed: value.placed } : {}),
   };
 }
 
@@ -3343,7 +3351,7 @@ function parseSheet(value: unknown, projectName: string): Sheet {
     }
     buildingFloor = value.buildingFloor;
   }
-  return fitNotesFrame({
+  return legacyNotesPlaced(fitNotesFrame({
     id: value.id,
     name: value.name,
     kind,
@@ -3368,7 +3376,7 @@ function parseSheet(value: unknown, projectName: string): Sheet {
     ...(value.inSet === false ? { inSet: false as const } : {}),
     ...customSheetFields(value),
     ...handLayoutField(value),
-  });
+  }));
 }
 
 function parseSection(value: unknown, projectName: string): Section {

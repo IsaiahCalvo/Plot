@@ -1,4 +1,5 @@
-import type { Block, Device } from "./device.ts";
+import { deviceField, type Block, type Device } from "./device.ts";
+import { parseHeightIn } from "./systems/clock-heights.ts";
 import { pageScaleOf } from "./scale.ts";
 import type { Sheet } from "./sheet.ts";
 import { findTypical, type Typical } from "./typicals.ts";
@@ -79,7 +80,10 @@ export function cameraOptics(document: Doc, device: Device): CameraOptics {
   const camera = typical ? typicalCamera(typical) : null;
   if (!camera) return { kind: "none" };
   const lens = lensForProduct(camera.product);
-  return lens ? { kind: "lens", product: camera.product, lens, heightM: camera.heightM } : { kind: "noLens", product: camera.product };
+  // A Mount Height he types wins over the drawing's (UI audit 20), so Reach and the cone use the height the cell prints.
+  const typedIn = parseHeightIn(deviceField(device, "mountHeight"));
+  const heightM = typedIn !== null && typedIn > 0 ? typedIn * 0.0254 : camera.heightM;
+  return lens ? { kind: "lens", product: camera.product, lens, heightM } : { kind: "noLens", product: camera.product };
 }
 
 /** The Sheet's plan scale (paper inches per real inch), or null when it has none. */

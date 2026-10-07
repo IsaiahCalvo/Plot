@@ -49,7 +49,9 @@ let clipSeq = 0;
 export function fillSvg(style: FillStyle, rings: Rings, px: number, cls: string, options: FillOptions = {}): string {
   if (style.kind === "none" || rings.length === 0) return "";
   const d = ringsD(rings, px);
-  const tag = `class="${cls}" data-fill-kind="${style.kind}"`;
+  // Opacity under 1 sets the whole Fill's group opacity, so a hatch's crossings never darken (UI audit 20).
+  const alpha = style.opacity !== undefined && style.opacity < 1 ? ` opacity="${n(style.opacity)}" data-fill-opacity="${n(style.opacity)}"` : "";
+  const tag = `class="${cls}" data-fill-kind="${style.kind}"${alpha}`;
   if (style.kind === "solid") {
     return `<path ${tag} data-fill-color="${esc(style.color)}" d="${d}" fill="${esc(style.color)}" fill-rule="evenodd" stroke="none" pointer-events="none" />`;
   }
@@ -67,6 +69,7 @@ export function paintFill(page: PdfPageBuilder, style: FillStyle, rings: Rings, 
   if (style.kind === "none" || rings.length === 0) return;
   const moved = dx === 0 && dy === 0 ? rings : rings.map((ring) => ring.map((p) => ({ xIn: p.xIn + dx, yIn: p.yIn + dy })));
   page.save();
+  if (style.opacity !== undefined && style.opacity < 1) page.fillAlpha(style.opacity).strokeAlpha(style.opacity);
   if (style.kind === "solid") {
     page.fillRgb(style.color).ringsIn(moved, "f*");
     page.restore();

@@ -6,7 +6,9 @@ import { viewportBoxInches } from "../document/sheet.ts";
 import { drawnAt, fanShifts } from "../document/device-fan.ts";
 import { PX_PER_IN } from "./camera.ts";
 import { commandPrompt, drawHint, isDrawTool, selectFrameSvg, type DeskTool } from "./draw-ui.ts";
-import { boxHandles, CORNER_IDS, HANDLE_PX, handleSize, RING_PX, ROTATE_ZONE_R_PX } from "./handles.ts";
+import { boxHandles, CORNER_IDS, HANDLE_PX, handleSize, type Handle } from "./handles.ts";
+import { kitSvg } from "./handle-svg.ts";
+import { pinFor, pinKey } from "./pin-state.ts";
 
 export type { DeskTool } from "./draw-ui.ts";
 
@@ -69,21 +71,24 @@ export function renderResizeHandlesHtml(input: {
   const box = deviceFrameBox(glyph, zoom, touch);
   const glyphPx = Math.min(glyph.widthIn, glyph.heightIn) * PX_PER_IN * zoom;
   if (glyphPx < (touch ? SMALL_DEVICE_TOUCH_PX : SMALL_DEVICE_PX)) {
-    // Too small for resize squares: four blue corner ticks. W,H in the panel still resizes.
-    return svg(cornerTicksSvg(box, input.pxPerIn, zoom));
+    // Too small for resize grabbers: four blue corner ticks. W,H in the panel still resizes.
+    // The rotate handle stays on its stem above, as Survey keeps it on a tiny mark.
+    const turn = boxHandles({ box, zoom, alwaysAll: true }).filter((handle) => handle.shape === "rotate");
+    const own = (handle: Handle): string => `data-handle="${handle.id}" data-handle-group data-device-id="${escapeAttr(device.id)}"`;
+    return svg(`${cornerTicksSvg(box, input.pxPerIn, zoom)}${kitSvg({ handles: turn, box, px: input.pxPerIn, zoom, own })}`);
   }
-  const size = handleSize(HANDLE_PX, zoom);
-  const ring = handleSize(RING_PX, zoom);
-  const marks = boxHandles({ box, zoom, rotation: false, alwaysAll: true })
-    .filter((handle) => (CORNER_IDS as readonly string[]).includes(handle.id))
-    .map((handle) => {
-      const cx = handle.xIn * input.pxPerIn;
-      const cy = handle.yIn * input.pxPerIn;
-      const key = DEVICE_RESIZE[handle.id] ?? "se";
-      return `<rect class="handle handle-square" data-handle="${handle.id}" data-resize-handle="${key}" data-device-id="${escapeAttr(device.id)}" x="${cx - size / 2}" y="${cy - size / 2}" width="${size}" height="${size}" stroke-width="${ring}" />`;
-    })
-    .join("");
-  return svg(`${selectFrameSvg(box, input.pxPerIn, zoom)}${marks}`);
+  // The shared kit (handle-kit.ts): Survey's round corners resize the glyph
+  // (device-drag.ts owns that), and the rotate handle and the pin turn the
+  // Device about the pin through the pick's own turn (desk-tools.ts).
+  const pin = pinFor(pinKey([{ kind: "device", id: device.id }]), box);
+  const handles = boxHandles({ box, zoom, alwaysAll: true, pin }).filter(
+    (handle) => (CORNER_IDS as readonly string[]).includes(handle.id) || handle.shape === "rotate" || handle.shape === "pin",
+  );
+  const own = (handle: Handle): string =>
+    handle.shape === "square"
+      ? `data-handle="${handle.id}" data-resize-handle="${DEVICE_RESIZE[handle.id] ?? "se"}" data-device-id="${escapeAttr(device.id)}"`
+      : `data-handle="${handle.id}" data-handle-group data-device-id="${escapeAttr(device.id)}"`;
+  return svg(`${selectFrameSvg(box, input.pxPerIn, zoom)}${kitSvg({ handles, box, px: input.pxPerIn, zoom, own })}`);
 }
 
 /** A glyph under this many screen px gets corner ticks, not resize squares. */
@@ -183,19 +188,12 @@ function renderSelectionBoxHtml(input: {
     const shape = input.sheet.shapes.find((entry) => entry.id === item.id);
     return !shape || isLayerLocked(input.sheet.layerStates, shape.layerId);
   });
-  const size = handleSize(HANDLE_PX, zoom);
-  const ring = handleSize(RING_PX, zoom);
-  const marks = locked
-    ? ""
-    : boxHandles({ box, zoom, alwaysAll: true })
-        .map((handle) => {
-          const cx = handle.xIn * input.pxPerIn;
-          const cy = handle.yIn * input.pxPerIn;
-          return handle.shape === "rotate"
-            ? `<circle class="handle-grab handle-rotate-zone" data-handle="mtr" data-handle-group cx="${cx}" cy="${cy}" r="${handleSize(ROTATE_ZONE_R_PX, zoom)}" />`
-            : `<rect class="handle handle-square" data-handle="${handle.id}" data-handle-group x="${cx - size / 2}" y="${cy - size / 2}" width="${size}" height="${size}" stroke-width="${ring}" />`;
-        })
-        .join("");
+  // A multi-pick scales as a whole (uniform, AutoCAD's SCALE), so it keeps
+  // the corners, the rotate handle and the pin, and no edge pills.
+  const handles = boxHandles({ box, zoom, alwaysAll: true, pin: pinFor(pinKey(input.items), box) }).filter(
+    (handle) => handle.shape !== "bar-h" && handle.shape !== "bar-v",
+  );
+  const marks = locked ? "" : kitSvg({ handles, box, px: input.pxPerIn, zoom, own: (handle) => `data-handle="${handle.id}" data-handle-group` });
   return `<svg class="resize-layer" data-resize-layer data-selection-box viewBox="0 0 ${view.w * input.pxPerIn} ${view.h * input.pxPerIn}" aria-hidden="true">${frame}${marks}</svg>`;
 }
 
