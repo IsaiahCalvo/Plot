@@ -640,3 +640,11 @@ Look: `scripts/tab-card-width-look.mjs` (Sample School, Two-Story, Demo Office a
 ### UI audit 14
 
 - 2026-10-07 (made by Claude, Isaiah may overrule): A camera's Ceiling Type still stays blank until typed (2026-10-02), except when its own Typical names the ceiling: a tile clip, lay-in tile or T-bar reads Acoustical; a slab mount reads Concrete Slab; gypsum or hard lid reads Gypsum. A Typical that names two ceilings, or none, leaves the cell blank. A typed Ceiling Type always wins. Today's EDC camera Typicals name no ceiling, so the Sample School's N01 stays blank.
+
+### Bughunt 13 (`docs/ui/build-v4/BUGHUNT-13.md`)
+
+- 2026-10-07 (made by Claude, Isaiah may overrule): The Patching Schedule's Location prints the room, "Unplaced" for a Device on no plan, or nothing. It no longer prints the Sheet number ("B01") when Plot finds no room; the Excel file keeps its own Sheet column.
+- 2026-10-07 (made by Claude, Isaiah may overrule): A note that points at the Legend, the cover or the Drawing List warns at Issue when the set has none. Only the riser stays quiet, since a one-closet job has none.
+- 2026-10-07 (made by Claude, Isaiah may overrule): A door with no panel on its plan lands on the panel on its floor, else the nearest floor below, else the nearest above. I01 and the Cable Schedule always name the panel H02 lands it on.
+- 2026-10-07 (made by Claude, Isaiah may overrule): After a schedule import, the imported file is the base the next import compares against, so cells he left alone in the file never count as his edits.
+- 2026-10-07 (made by Claude, Isaiah may overrule): Issue warns when a match line says SEE a Sheet that is out of the set. A second match line drawn on top of one to the same Sheet is refused.
