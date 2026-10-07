@@ -43,6 +43,15 @@ describe("bughunt 12", { timeout: 60000 }, () => {
     expect(panel).toEqual(["D-1-01<-D-1-01", "D-1-02<-CR-1-01"]);
   });
 
+  it("hides the split before the whole set measures the desk", () => {
+    const whole = readFileSync("src/shell/whole-set.ts", "utf8");
+    const body = whole.slice(whole.indexOf("export function setWholeSet"));
+    // The split gives the desk back before doSync measures it, so the board fills the desk, not one pane.
+    expect(body.indexOf("beforeShow?.()")).toBeGreaterThan(0);
+    expect(body.indexOf("beforeShow?.()")).toBeLessThan(body.indexOf("doSync(true)"));
+    expect(readFileSync("src/shell/split-view.ts", "utf8")).toContain("beforeWholeSetShows(() => doSync(true));");
+  });
+
   it("says why the riser can't go before asking to delete it", () => {
     const words = readFileSync("src/sheet/sheet-delete.ts", "utf8");
     // The question opens only after the refusal check.
