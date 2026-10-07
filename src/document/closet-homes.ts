@@ -58,50 +58,92 @@ export function deviceHome(host: HomeHost, device: Device): DeviceHomeInfo | nul
   return placedFloorHome(host, plan, device);
 }
 
-type PlanHost = { readonly closets?: readonly LinkCloset[]; readonly sections: readonly { readonly sheets: readonly Sheet[] }[] };
+type PlanHost = {
+  readonly closets?: readonly LinkCloset[];
+  readonly sections: readonly { readonly sheets: readonly Sheet[] }[];
+  /** The job's Devices, so a door's Panel field can name its panel. */
+  readonly devices?: readonly Device[];
+};
+type PlacedLike = Pick<Device, "buildingFloor" | "placement"> & Partial<Pick<Device, "id" | "fields" | "homeClosetId">>;
 
 /** The floor rule, else the closet nearest the Device on its own plan, else the floor's first closet. */
-export function placedFloorHome(host: PlanHost, plan: ClosetPlan, device: Pick<Device, "buildingFloor" | "placement">): DeviceHomeInfo | null {
+export function placedFloorHome(host: PlanHost, plan: ClosetPlan, device: PlacedLike, seen: ReadonlySet<string> = new Set()): DeviceHomeInfo | null {
   const home = floorHome(plan, deviceBuilding(host, device as Device), device.buildingFloor);
   if (home?.reason !== "nearest") return home;
-  return nearestShown(host, plan, device, home.closet) ?? home;
+  return nearestShown(host, plan, device, home.closet, seen) ?? home;
 }
 
 const squash = (text: string): string => text.toLowerCase().replace(/[\s_-]+/g, "");
 
+/** Whether words name this closet: "MDF B", "mdf-b", "MDF B (150)". */
+function wordsName(raw: Pick<LinkCloset, "name" | "room">, label: string | undefined): boolean {
+  const words = squash(label ?? "");
+  const name = squash(raw.name);
+  return !!words && (words === name || words === squash(`${raw.name} (${raw.room})`) || words.replace(/\(.*\)$/, "") === name);
+}
+
 /** Where a room closet shows on this Sheet: its tag, else the end of a home run that names it (Viewport inches). */
-function closetPointOnSheet(raw: LinkCloset | undefined, sheet: Sheet): { xIn: number; yIn: number } | null {
+function closetPointOnSheet(raw: LinkCloset | undefined, sheet: Sheet): { xIn: number; yIn: number; tag?: true } | null {
   if (!raw || (raw.kind && raw.kind !== "room")) return null;
   if (raw.spot?.sheetId === sheet.id) {
     const shape = sheet.shapes.find((item) => item.id === raw.spot!.shapeId);
-    if (shape?.geom.kind === "text") return { xIn: shape.geom.origin.xIn + shape.geom.widthIn / 2, yIn: shape.geom.origin.yIn + shape.geom.heightIn / 2 };
+    if (shape?.geom.kind === "text") return { xIn: shape.geom.origin.xIn + shape.geom.widthIn / 2, yIn: shape.geom.origin.yIn + shape.geom.heightIn / 2, tag: true };
   }
-  const name = squash(raw.name);
-  const names = (label: string | undefined): boolean => {
-    const words = squash(label ?? "");
-    return !!words && (words === name || words === squash(`${raw.name} (${raw.room})`) || words.replace(/\(.*\)$/, "") === name);
-  };
-  const run = (sheet.pathways ?? []).find((item) => item.kind === "homeRun" && item.points.length > 1 && names(item.toLabel));
+  const run = (sheet.pathways ?? []).find((item) => item.kind === "homeRun" && item.points.length > 1 && wordsName(raw, item.toLabel));
   return run ? run.points.at(-1)! : null;
 }
 
+type Shown = { readonly closet: Closet; readonly at: { xIn: number; yIn: number; tag?: true } };
+
 /**
- * Two closets on one floor, each on its own plan Sheet (a store's MDF on the
- * sales floor plan, its warehouse IDF on the warehouse plan): a Device runs to
- * the one closet its own Sheet shows, by the closet's tag or a home run that
- * names it (bughunt 16, made by Claude, Isaiah may overrule). A Sheet that
- * shows two or more of them, or none, keeps the floor's first closet, the MDF
- * first, and he sends Devices to the other by hand, as before.
+ * Two closets on one floor (bughunt 16, then bughunt 22; made by Claude,
+ * Isaiah may overrule). A Device runs to the closet its own Sheet shows, by
+ * the closet's tag or a home run that names it. When the Sheet shows two or
+ * more and at least one by its tag, the "TO" words of a home run the Device
+ * is on pick first, then a door's Panel field (the panel's closet), then the
+ * nearest closet tag on the Sheet. A Sheet that shows none, or shows them only
+ * by home runs' ends (the Sample School), keeps the floor's first closet, the
+ * MDF first.
  */
-function nearestShown(host: PlanHost, plan: ClosetPlan, device: Pick<Device, "placement">, first: Closet): DeviceHomeInfo | null {
+function nearestShown(host: PlanHost, plan: ClosetPlan, device: PlacedLike, first: Closet, seen: ReadonlySet<string>): DeviceHomeInfo | null {
   if (device.placement.kind !== "placed") return null;
   const peers = plan.closets.filter((closet) => closet.buildingFloor === first.buildingFloor && sameBuilding(closet.building, first.building));
   if (peers.length < 2) return null;
-  const sheetId = device.placement.sheetId;
-  const sheet = host.sections.flatMap((section) => section.sheets).find((item) => item.id === sheetId);
+  const placed = device.placement;
+  const sheet = host.sections.flatMap((section) => section.sheets).find((item) => item.id === placed.sheetId);
   if (!sheet) return null;
-  const shown = peers.filter((closet) => closetPointOnSheet(host.closets?.find((raw) => raw.id === closet.id), sheet) !== null);
-  return shown.length === 1 ? { closet: shown[0]!, reason: "nearest" } : null;
+  const rawOf = (closet: Closet) => host.closets?.find((raw) => raw.id === closet.id);
+  const shown: Shown[] = peers.flatMap((closet) => {
+    const at = closetPointOnSheet(rawOf(closet), sheet);
+    return at ? [{ closet, at }] : [];
+  });
+  if (shown.length === 0) return null;
+  if (shown.length === 1) return { closet: shown[0]!.closet, reason: "nearest" };
+  // Shown only by home runs' ends (no closet tag on the plan): the floor's first closet, as before.
+  const tagged = shown.filter((item) => item.at.tag);
+  if (tagged.length === 0) return null;
+  const id = device.id;
+  const run = id ? (sheet.pathways ?? []).find((item) => item.kind === "homeRun" && item.deviceIds.includes(id) && !!item.toLabel?.trim()) : undefined;
+  const byRun = run ? peers.find((closet) => { const raw = rawOf(closet); return !!raw && wordsName(raw, run.toLabel); }) : undefined;
+  if (byRun) return { closet: byRun, reason: "nearest" };
+  const byPanel = panelCloset(host, plan, device, seen);
+  if (byPanel && peers.some((closet) => closet.id === byPanel.id)) return { closet: byPanel, reason: "nearest" };
+  const cx = placed.xIn + placed.widthIn / 2;
+  const cy = placed.yIn + placed.heightIn / 2;
+  const far = (item: Shown) => Math.hypot(item.at.xIn - cx, item.at.yIn - cy);
+  const near = [...tagged].sort((a, b) => far(a) - far(b) || peers.indexOf(a.closet) - peers.indexOf(b.closet))[0]!;
+  return { closet: near.closet, reason: "nearest" };
+}
+
+/** The closet of the panel a door's Panel field names: the panel's own pick, else where it sits. */
+function panelCloset(host: PlanHost, plan: ClosetPlan, device: PlacedLike, seen: ReadonlySet<string>): Closet | null {
+  const text = (device.fields?.panel ?? "").trim().toLowerCase();
+  if (!text || !host.devices || !device.id || seen.has(device.id)) return null;
+  const panel = host.devices.find((item) => item.id !== device.id && item.name.trim().toLowerCase() === text);
+  if (!panel) return null;
+  const own = panel.homeClosetId ? plan.closets.find((closet) => closet.id === panel.homeClosetId) : undefined;
+  if (own) return own;
+  return placedFloorHome(host, plan, panel, new Set([...seen, device.id]))?.closet ?? null;
 }
 
 const KIND_SYSTEM: Partial<Record<TypicalKind, RiserSystem>> = {

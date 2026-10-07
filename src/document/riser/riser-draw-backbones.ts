@@ -34,6 +34,9 @@ type Lane = { x: number; ys: number[]; top: string[][]; bottom: string[][]; ids:
 export type EdgeNote = { readonly x: number; readonly top: boolean; readonly lines: readonly string[] };
 
 const LANE_GAP = 12;
+/** A second backbone between the same two closets (a redundant path) steps its stub up and its lane out by this much (bughunt 22). */
+const TWIN_STEP = 8;
+const TWIN_LANE = 5;
 
 /**
  * The y (u) a same-floor run between two columns crosses at: halfway between the lower closet's
@@ -98,14 +101,17 @@ export function drawBackbones(input: DrawInput, page: BuildingPage, placed: Plac
   const low = Math.min(...placed.floors);
   const byId = new Map(model.closets.map((info) => [info.closet.id, info.closet]));
   const lanes = new Map<number, Lane>();
-  const laneOf = (col: number): Lane => {
+  // A twin (the second backbone between the same two closets) gets its own lane, stub and count, so a redundant path shows.
+  const laneOf = (col: number, twin = 0): Lane => {
     const geom = page.columns[col]!;
-    const lane = lanes.get(col) ?? { x: geom.boxX + geom.boxW + LANE_GAP, ys: [], top: [], bottom: [], ids: new Set() };
-    lanes.set(col, lane);
+    const key = col + twin * 1000;
+    const lane = lanes.get(key) ?? { x: geom.boxX + geom.boxW + LANE_GAP + twin * TWIN_LANE, ys: [], top: [], bottom: [], ids: new Set() };
+    lanes.set(key, lane);
     return lane;
   };
-  const stubs = new Map<string, { backbones: Backbone[] }>();
-  const joined: [PlacedBox, PlacedBox, Backbone, number, { readonly bottom: number } | undefined, readonly string[]][] = [];
+  const stubs = new Map<string, { closetId: string; twin: number; backbones: Backbone[] }>();
+  const pairs = new Map<string, number>();
+  const joined: [PlacedBox, PlacedBox, Backbone, number, { readonly bottom: number } | undefined, readonly string[], number][] = [];
   // Lines past the first that each closet's backbone words take; the run along the band's foot drops under them.
   const extraLines = new Map<string, number>();
   const far = new Map<string, string[]>();
@@ -123,15 +129,19 @@ export function drawBackbones(input: DrawInput, page: BuildingPage, placed: Plac
     const boxes = [a, b].map((closet) => placed.boxes.get(closet.id));
     // Neither end here: draw it only when it runs through this Sheet's floors.
     if (!boxes[0] && !boxes[1] && !(ends.length === 2 && Math.max(a.buildingFloor, b.buildingFloor) > high && Math.min(a.buildingFloor, b.buildingFloor) < low)) continue;
+    const pair = [a.id, b.id].sort().join("|");
+    const twin = pairs.get(pair) ?? 0;
+    pairs.set(pair, twin + 1);
     const col = page.columnOf.get((boxes[0] ? a : b).id) ?? 0;
-    const lane = laneOf(boxes[0]?.col ?? boxes[1]?.col ?? col);
+    const lane = laneOf(boxes[0]?.col ?? boxes[1]?.col ?? col, twin);
     lane.ids.add(backbone.id);
     [a, b].forEach((closet, index) => {
       const box = boxes[index];
       if (box) {
-        const stub = stubs.get(closet.id) ?? { backbones: [] };
+        const key = `${closet.id}#${twin}`;
+        const stub = stubs.get(key) ?? { closetId: closet.id, twin, backbones: [] };
         stub.backbones.push(backbone);
-        stubs.set(closet.id, stub);
+        stubs.set(key, stub);
         return;
       }
       if (!sameBuilding(closet.building, page.building)) {
@@ -145,69 +155,104 @@ export function drawBackbones(input: DrawInput, page: BuildingPage, placed: Plac
     const [pa, pb] = boxes;
     const foot = pa && pb && pa.col !== pb.col && a.buildingFloor === b.buildingFloor ? footed(pa, pb, placed.bands.get(a.buildingFloor)) : null;
     if (pa && pb && foot !== null) {
-      joined.push([pa, pb, backbone, foot, placed.bands.get(a.buildingFloor), [a.id, b.id]]);
+      joined.push([pa, pb, backbone, foot, placed.bands.get(a.buildingFloor), [a.id, b.id], twin]);
     } else if (pa && pb && pa.col !== pb.col) {
       far.set(a.id, [...(far.get(a.id) ?? []), closetLabel(b)]);
       far.set(b.id, [...(far.get(b.id) ?? []), closetLabel(a)]);
       across.add(backbone.id);
     }
   }
-  for (const [closetId, stub] of stubs) {
+  // Lines of backbone words each closet has printed so far: a twin's own line goes under the first's.
+  const rowsUsed = new Map<string, number>();
+  const twinStubs: { col: number; twin: number; y: number; x0: number; x1: number; trace: RiserTrace }[] = [];
+  const outerTwin = new Map<string, number>();
+  for (const stub of stubs.values()) outerTwin.set(stub.closetId, Math.max(outerTwin.get(stub.closetId) ?? 0, stub.twin));
+  for (const stub of stubs.values()) {
+    const { closetId, twin } = stub;
     const box = placed.boxes.get(closetId)!;
-    const lane = laneOf(box.col);
-    const y = box.y + box.h - 8;
+    const lane = laneOf(box.col, twin);
+    const y = box.y + box.h - 8 - twin * TWIN_STEP;
     const alone = stub.backbones.every((backbone) => across.has(backbone.id));
     if (!alone) lane.ys.push(y);
     const trace: RiserTrace = { kind: "backbone", id: stub.backbones[0]!.id };
-    out.push(line(u.x(box.x + box.w), u.x(y), u.x(lane.x), u.x(y), u.pt(U.lineW), trace));
+    if (twin > 0) twinStubs.push({ col: box.col, twin, y, x0: box.x + box.w, x1: lane.x, trace });
+    else out.push(line(u.x(box.x + box.w), u.x(y), u.x(lane.x), u.x(y), u.pt(U.lineW), trace));
     // A run only to another column stops at a break mark; the words under the box say where it goes.
     if (alone) out.push(line(u.x(lane.x - 1.15), u.x(y + 2.25), u.x(lane.x + 1.15), u.x(y - 2.25), u.pt(U.lineW), trace));
     const cables = stub.backbones.reduce((sum, backbone) => addCables(sum, backbone.cables), [] as Backbone["cables"][number][]);
     const to = far.get(closetId);
     // A copper uplink lands on the owner's existing switch: the owner's IT gives the port (Isaiah, 2026-10-02).
     const copper = cables.length > 0 && cables.every((item) => /^A\d$/i.test(findCableType(input.cableTypes, item.cableTypeId)?.code ?? ""));
-    const onward = onwardText(model.closets.find((info) => info.closet.id === closetId)?.onward, input);
+    // Door cables going on ride the first backbone only; a twin counts its own cables.
+    const onwardOf = twin === 0 ? model.closets.find((info) => info.closet.id === closetId)?.onward : undefined;
+    const onward = onwardText(onwardOf, input);
     const words = `${cables.length > 0 ? cableCountText(cables, input.cableTypes) : "Cable not set"}${to && alone ? ` to ${[...new Set(to)].join(", ")}` : ""}${copper ? ", port by owner IT" : ""}${onward ? `; ${onward}` : ""}`;
     const tx = box.x + box.w + LANE_GAP / 2;
     // One tick per run, at its far end from the main closet (the IDF), as Schneider ticks each run once.
     const sends = stub.backbones.some((backbone) => backbone.fromClosetId === closetId);
     // Its count beside the lane, just over the stub, as every other tick has its words.
     // Door cables going on to their panel ride the same backbone: the tick counts them too, "(1) A1, (1) L".
-    const riding = (model.closets.find((info) => info.closet.id === closetId)?.onward ?? []).reduce((sum, item) => addCables(sum, item.cables), cables);
+    const riding = (onwardOf ?? []).reduce((sum, item) => addCables(sum, item.cables), cables);
     if (sends) {
       const count = riding.length > 0 ? cableCountText(riding, input.cableTypes) : "Cable not set";
       // The nearest field trunk right of the lane whose span the words would cross.
       const wall = Math.min(...walls.filter((one) => one.col === box.col && one.side === "right" && one.x > lane.x && one.hi >= y - 12 && one.lo <= y).map((one) => one.x));
-      const lines = backboneCountLines(count, wall - (lane.x + 4) - 3);
-      lines.forEach((one, k) => out.push(text(u.x(lane.x + 4), u.x(y - 2.5 - (lines.length - 1 - k) * U.linePitch), one, { size: u.pt(U.textPt), trace, bold: riding.length === 0 })));
+      // Past the closet's outermost twin lane, so no count crosses a redundant path's line.
+      const textX = laneOf(box.col, outerTwin.get(closetId) ?? 0).x + 4;
+      const lines = backboneCountLines(count, wall - textX - 3);
+      lines.forEach((one, k) => out.push(text(u.x(textX), u.x(y - 2.5 - (lines.length - 1 - k) * U.linePitch), one, { size: u.pt(U.textPt), trace, bold: riding.length === 0 })));
     }
     if (sends) out.push({ kind: "tick", cx: u.x(tx), cy: u.x(y), rx: u.x(U.tickRx), ry: u.x(U.tickRy), widthPt: u.pt(U.lineW), trace });
     // The words take a second line under the closet's name, so the two never meet.
-    const said = backboneWordLines(`Backbone: ${words}`, lane.x - 3 - (box.x + 6));
-    extraLines.set(closetId, said.length - 1);
-    said.forEach((one, k) => out.push(text(u.x(box.x + 6), u.x(box.y + box.h + U.closetLabel + U.linePitch * (1 + k)), one, { size: u.pt(U.textPt), trace, bold: cables.length === 0 })));
+    // A twin's words take their own line under the first's: "Backbone #2: (1) N1, (2) A1".
+    const said = backboneWordLines(`Backbone${twin > 0 ? ` #${twin + 1}` : ""}: ${words}`, laneOf(box.col).x - 3 - (box.x + 6));
+    const before = rowsUsed.get(closetId) ?? 0;
+    rowsUsed.set(closetId, before + said.length);
+    extraLines.set(closetId, before + said.length - 1);
+    said.forEach((one, k) => out.push(text(u.x(box.x + 6), u.x(box.y + box.h + U.closetLabel + U.linePitch * (1 + before + k)), one, { size: u.pt(U.textPt), trace, bold: cables.length === 0 })));
+  }
+  // A twin's stub crosses the inner lanes on its way out: it breaks 2.5 u each side where a lane runs past, crossed, not joined.
+  const edgeAt = bottomEdgeU(placed);
+  for (const stub of twinStubs) {
+    const cuts = Array.from({ length: stub.twin }, (_, t) => lanes.get(stub.col + t * 1000))
+      .filter((lane): lane is Lane => !!lane)
+      .filter((lane) => {
+        const ys = [...lane.ys, ...(lane.top.length ? [TOP_EDGE_U] : []), ...(lane.bottom.length ? [edgeAt] : [])];
+        return ys.length > 1 && Math.min(...ys) < stub.y - 0.5 && Math.max(...ys) > stub.y + 0.5;
+      })
+      .map((lane) => lane.x)
+      .sort((a, b) => a - b);
+    let from = stub.x0;
+    for (const cut of [...cuts, stub.x1 + 2.5]) {
+      const to = Math.min(cut - 2.5, stub.x1);
+      if (to > from) out.push(line(u.x(from), u.x(stub.y), u.x(to), u.x(stub.y), u.pt(U.lineW), stub.trace));
+      from = cut + 2.5;
+    }
   }
   // A closet with no backbone drawn still says where its door cables go on to.
   for (const info of model.closets) {
     const box = placed.boxes.get(info.closet.id);
     const onward = onwardText(info.onward, input);
-    if (!box || !onward || stubs.has(info.closet.id)) continue;
+    if (!box || !onward || stubs.has(`${info.closet.id}#0`)) continue;
     out.push(text(u.x(box.x + 6), u.x(box.y + box.h + U.closetLabel + U.linePitch), onward, { size: u.pt(U.textPt), trace: { kind: "closet", id: info.closet.id } as RiserTrace }));
   }
-  for (const [pa, pb, backbone, first, band, ends] of joined) {
+  for (const [pa, pb, backbone, first, band, ends, twin] of joined) {
     const extra = Math.max(...ends.map((id) => extraLines.get(id) ?? 0));
-    const foot = (extra > 0 ? footed(pa, pb, band, extra) : null) ?? first;
+    const lowest = band ? band.bottom - U.floorText - 5 : Infinity;
+    // A twin's run crosses a little lower than the first's, never into the floor's name.
+    const foot = Math.min(((extra > 0 ? footed(pa, pb, band, extra) : null) ?? first) + twin * 2.5, lowest);
     const trace: RiserTrace = { kind: "backbone", id: backbone.id };
     const xs = [pa, pb].map((box) => {
-      const x = laneOf(box.col).x;
-      out.push(line(u.x(x), u.x(box.y + box.h - 8), u.x(x), u.x(foot), u.pt(U.lineW), trace));
+      const x = laneOf(box.col, twin).x;
+      out.push(line(u.x(x), u.x(box.y + box.h - 8 - twin * TWIN_STEP), u.x(x), u.x(foot), u.pt(U.lineW), trace));
       return x;
     });
     out.push(line(u.x(Math.min(...xs)), u.x(foot), u.x(Math.max(...xs)), u.x(foot), u.pt(U.lineW), trace));
   }
   const notes: EdgeNote[] = [];
   const edgeBottom = bottomEdgeU(placed);
-  for (const [col, lane] of lanes) {
+  for (const [key, lane] of lanes) {
+    const col = key % 1000;
     const ys = [...lane.ys, ...(lane.top.length ? [TOP_EDGE_U] : []), ...(lane.bottom.length ? [edgeBottom] : [])];
     const trace: RiserTrace = { kind: "backbone", id: [...lane.ids][0]! };
     if (ys.length > 1) {
