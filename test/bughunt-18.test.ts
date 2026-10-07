@@ -1,5 +1,5 @@
 // Bughunt 18: bughunt 17's left list, then a three-story K-12 addition (docs/ui/build-v4/BUGHUNT-18.md).
-import { mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
@@ -9,6 +9,7 @@ import { floorLabel, floorsApart, parseFloor } from "../src/document/floor-label
 import { retitleForFloor } from "../src/document/duplicate.ts";
 import { buildRiserModel, type RiserHost } from "../src/document/riser/riser-model.ts";
 import { floorName } from "../src/document/riser/riser-words.ts";
+import { setWarnings, setWarningText } from "../src/document/issue-checks.ts";
 
 let root = "";
 const PLAN = path.resolve("scripts/demo/demo-floor-plan.pdf");
@@ -23,7 +24,10 @@ async function fails(...argv: string[]): Promise<string> {
   if (reply.ok) throw new Error(`${argv.join(" ")} should have failed`);
   return reply.error;
 }
-const docOf = (job: string): PlotDocument => parsePlot(readFileSync(path.join(root, job, `${job}.plt`), "utf8"));
+const docOf = (job: string): PlotDocument => {
+  const file = readdirSync(path.join(root, job)).find((name) => name.endsWith(".plt"))!;
+  return parsePlot(readFileSync(path.join(root, job, file), "utf8"));
+};
 type Rows = { rows: { cells: Record<string, string> }[]; heading?: string };
 const groups = async (job: string, table: string) => {
   const shown = (await ok("schedule", "show", job, table)) as Rows & { groups?: Rows[] };
@@ -156,5 +160,56 @@ describe("bughunt 18: left from bughunt 17", { timeout: 180000 }, () => {
     const ceiling = (location: string) => rows.find((row) => row.Location === location)!["Ceiling Type"];
     expect(ceiling("Parking Garage")).toBe("Concrete Slab");
     expect(ceiling("Open Office")).toBe("Acoustical");
+  });
+});
+
+describe("bughunt 18: a three-story K-12 addition", { timeout: 240000 }, () => {
+  const JOB = "K12";
+  beforeAll(async () => {
+    await ok("job", "new", JOB, "--name", "K-12 Addition", "--job-number", "26-180");
+    for (const [sheet, floor] of [["B02", "2"], ["B03", "3"]] as const) {
+      await ok("sheet", "add", JOB, "--section", "B", "--name", `Floor ${floor} Plan`, "--floor", floor);
+      await ok("sheet", "plan", JOB, sheet, "--file", PLAN);
+    }
+    await ok("sheet", "plan", JOB, "B01", "--file", PLAN);
+    await ok("closet", "add", JOB, "--floor", "1", "--name", "MDF", "--room", "120");
+    await ok("closet", "add", JOB, "--floor", "2", "--name", "IDF 2", "--room", "220");
+    await ok("closet", "add", JOB, "--floor", "3", "--name", "IDF 3", "--room", "320");
+    await ok("closet", "spot", JOB, "MDF", "--sheet", "B01", "--at", "17.9,7.1");
+    await ok("closet", "spot", JOB, "IDF 2", "--sheet", "B02", "--at", "17.9,7.1");
+    await ok("closet", "spot", JOB, "IDF 3", "--sheet", "B03", "--at", "17.9,7.1");
+    await ok("device", "add", JOB, "--block", "PA", "--sheet", "B01", "--at", "18.9,6.8", "--location", "MDF");
+    await ok("device", "add", JOB, "--block", "AMP", "--sheet", "B01", "--at", "18.9,7.3", "--location", "MDF", "--zone", "1 First Floor, 2 Gym");
+    await ok("device", "add", JOB, "--block", "AMP", "--sheet", "B01", "--at", "19.4,7.3", "--location", "MDF", "--zone", "3 Second Floor, 4 Third Floor");
+    await ok("device", "add", JOB, "--block", "SPK", "--sheet", "B01", "--at", "12,10", "--zone", "1 First Floor");
+    await ok("device", "add", JOB, "--block", "SPK", "--sheet", "B01", "--at", "7,10", "--at", "11,10", "--zone", "2 Gym", "--typical", "V3");
+    await ok("device", "add", JOB, "--block", "SPK", "--sheet", "B02", "--at", "10,10", "--at", "14,10", "--zone", "3 Second Floor", "--typical", "V14");
+    await ok("device", "add", JOB, "--block", "SPK", "--sheet", "B03", "--at", "10,10", "--zone", "4 Third Floor", "--typical", "V14");
+    await ok("closet", "land-all", JOB);
+  }, 240000);
+
+  it("lands a gym horn's line on its zone's amplifier channel", async () => {
+    const horn = (await cells(JOB, "cable")).find((row) => row.From === "SPK-1-02" && row.Cable === "U1")!;
+    expect(horn.To).toBe("AMP-1-01, Ch 2");
+  });
+
+  it("runs a classroom station to its NQ-E7030 bridge port, never an amplifier channel", async () => {
+    const rows = await cells(JOB, "cable");
+    const station = rows.find((row) => row.From === "SPK-2-01" && row.Cable === "U5")!;
+    expect(station.To).toBe("NQ-E7030 Bridge 1, Port 1");
+    expect(station["Termination Location"]).toBe("MDF (120)");
+    expect(rows.find((row) => row.From === "SPK-3-01" && row.Cable === "U5")!.To).toBe("NQ-E7030 Bridge 1, Port 3");
+    const zone3 = (await cells(JOB, "zones")).find((row) => row.Zone === "3")!;
+    expect(zone3["Fed By (Amp, Channel)"]).toBe("");
+    const warned = setWarnings(docOf(JOB) as never).map((w) => setWarningText(w)).join("\n");
+    expect(warned).not.toContain("Feed Zone 3");
+    expect(warned).toContain("Take Zone 3 Second Floor and Zone 4 Third Floor off AMP-1-02's Zone field");
+  });
+
+  it("draws the stations on the riser to the bridges in the MDF, over the backbone", () => {
+    const model = buildRiserModel(docOf(JOB) as unknown as RiserHost);
+    const idf2 = model.closets.find((info) => info.closet.name === "IDF 2")!;
+    expect(idf2.direct?.find((run) => run.code.includes("U5"))?.lines).toEqual(["To NQ-E7030", "(MDF)"]);
+    expect(idf2.onward?.[0]?.closet.name).toBe("MDF");
   });
 });

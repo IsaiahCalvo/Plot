@@ -170,19 +170,21 @@ export function applyLinkAction(host: LinkHost, action: LinkAction): Partial<Lin
       // A land may name its own target: an amplifier's CAT6 goes to the paging head end's switch (CLI-E2E-2).
       let equipment = equipmentOf(host);
       const ends = new Map<string, RunEnd>();
+      let main: Equipment | null = null;
       for (const on of new Set([action.on, ...action.lands.flatMap((land) => (land.on ? [land.on] : []))])) {
         const lands = action.lands.filter((land) => (land.on ?? action.on) === on);
         if (lands.length === 0) continue;
         const made = landTarget({ ...host, equipment }, on);
         equipment = made.list;
+        if (on === action.on) main = made.target;
         for (const land of lands) ends.set(land.runId, { kind: "port", equipmentId: made.target.id, port: land.port.trim() });
       }
       for (const runId of ends.keys()) need(runsOf(host), runId, "cable");
       const cableRuns = runsOf(host).map((run) => (ends.has(run.id) ? { ...run, b: ends.get(run.id)! } : run));
       if (!action.panels?.length) return { equipment, cableRuns };
       // An access panel's network port (bughunt 18): its patch run lands on the switch, and its patch text says so.
-      const made = landTarget({ ...host, equipment }, action.on);
-      equipment = made.list;
+      // The same switch the cables just landed on: a new switch is made once, never twice.
+      const made = main ? { target: main } : (() => { const one = landTarget({ ...host, equipment }, action.on); equipment = one.list; return one; })();
       const ports = new Map(action.panels.map((panel) => [panel.deviceId, panel.port.trim()]));
       for (const deviceId of ports.keys()) need(host.devices, deviceId, "Device");
       const taken = new Set(cableRuns.map((run) => run.id));

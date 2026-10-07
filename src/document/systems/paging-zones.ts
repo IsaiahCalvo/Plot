@@ -1,7 +1,7 @@
 import { deviceField, type Device } from "../device.ts";
 import type { PartSpec } from "../typical-gen/types.ts";
 import { cableTypeByCode } from "../cable-types.ts";
-import { cableCodesOf, gaugeOf, runLengths, seriesPrefix, typicalOfDevice, type SystemHost } from "./host.ts";
+import { cableCodesOf, gaugeOf, runLengths, seriesPrefix, typicalCodeOf, typicalOfDevice, type SystemHost } from "./host.ts";
 import { maxRunFt } from "./paging-products.ts";
 import { SYSTEM_PRODUCTS, type SystemProduct } from "./products.ts";
 
@@ -12,7 +12,16 @@ import { SYSTEM_PRODUCTS, type SystemProduct } from "./products.ts";
  * watts are its speakers' taps; its line voltage comes from the taps' words.
  */
 
-export type ZoneSpeaker = { readonly device: Device; readonly watts: number; readonly lineV: 70 | 25 | null; readonly ip: boolean };
+export type ZoneSpeaker = { readonly device: Device; readonly watts: number; readonly lineV: 70 | 25 | null; readonly ip: boolean; readonly station?: boolean };
+
+/**
+ * A classroom intercom station (V14): a 25 V speaker and call switch on a port of its NQ-E7030 bridge, which
+ * powers it (paging-design.md 2b, 5d). It never hangs on an amplifier channel, even when its zone is listed on
+ * an AMP (bughunt 18).
+ */
+export function isStationSpeaker(host: Pick<SystemHost, "stencil" | "typicals">, device: Device): boolean {
+  return typicalCodeOf(host, device) === "V14";
+}
 export type Zone = {
   readonly key: string;
   readonly number: string;
@@ -114,7 +123,7 @@ function feedsOf(host: FeedHost): { fed: Map<string, Device>; past: Map<string, 
   if (amps.size === 0 && pastAmps.size === 0) return { fed, past };
   for (const device of host.devices) {
     const zone = deviceField(device, "zone").trim();
-    if (!zone || isAmplifier(host, device)) continue;
+    if (!zone || isAmplifier(host, device) || (host.typicals && isStationSpeaker(host as Pick<SystemHost, "stencil" | "typicals">, device))) continue;
     const key = zoneKey(zone);
     const amp = amps.get(key);
     if (amp) fed.set(device.id, amp);
@@ -186,7 +195,7 @@ export function pagingZones(host: SystemHost): Zone[] {
     if (!entry.name && name) entry.name = name;
     const tap = speakerTap(host, device);
     const ip = /IP|NQ-S18/i.test(typicalOfDevice(host, device)?.subtitle ?? "") || cableCodesOf(host, device).includes("A1");
-    entry.speakers.push({ device, watts: tap.watts, lineV: tap.lineV, ip });
+    entry.speakers.push({ device, watts: tap.watts, lineV: tap.lineV, ip, ...(isStationSpeaker(host, device) ? { station: true } : {}) });
     byKey.set(key, entry);
   }
   const amps = new Map<string, { device: Device; channel: number }>();
@@ -204,7 +213,8 @@ export function pagingZones(host: SystemHost): Zone[] {
     const code = z.speakers.flatMap((s) => cableCodesOf(host, s.device)).find((c) => /^U1/.test(c)) ?? "U1";
     const gauge = gaugeOf(host, code) ?? 18;
     const feet = z.speakers.map((s) => runs.get(s.device.id)).filter((f): f is number => f !== undefined);
-    const amp = amps.get(key);
+    // A zone of classroom stations only rides its bridges: no amplifier channel feeds it (bughunt 18).
+    const amp = z.speakers.every((s) => s.station) ? undefined : amps.get(key);
     return {
       key, number: z.number, name: z.name, speakers: z.speakers, watts, lineVs,
       ...(amp ? { amp: { ...amp, product: ampProduct(amp.device) } } : past.has(key) ? { pastChannels: past.get(key)! } : {}),

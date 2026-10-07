@@ -33,6 +33,8 @@ import { closetText, homeClosetOf, panelClosetOf, runClosetOf, runRoute, switchO
 import { lensLandings } from "../systems/lens-power.ts";
 import { isStrobe, lensDevices, lensRole } from "../systems/lens-roles.ts";
 import { pagingZones, type Zone } from "../systems/paging-zones.ts";
+import { stationPorts } from "./paging.ts";
+import { typicalCodeOf } from "../systems/host.ts";
 import { numberedFor } from "../links/pim-number.ts";
 import { cableParts, cableTag as linkTag, deviceTypical, endText, runsOfDevice as linkRunsOf, wiringCablesOf, type ResolveHost } from "../links/resolve.ts";
 
@@ -135,8 +137,14 @@ function zoneFeedOf(host: SetScheduleHost, device: Device): string | null {
     hit = { sections: host.sections, zones: pagingZones(host as unknown as Parameters<typeof pagingZones>[0]) };
     zoneCache.set(host.devices, hit);
   }
-  const zone = hit.zones.find((z) => z.speakers.some((s) => s.device.id === device.id && !s.ip));
+  const zone = hit.zones.find((z) => z.speakers.some((s) => s.device.id === device.id && !s.ip && !s.station));
   return zone?.amp ? `${zone.amp.device.name}, Ch ${zone.amp.channel}` : null;
+}
+
+/** The paging head end a classroom station's bridge sits with (the riser draws the NQ-E7030s there), or null. */
+function stationHeadOf(host: SetScheduleHost, device: Device): Device | null {
+  if (!stationPorts(host).has(device.id)) return null;
+  return host.devices.find((item) => typicalCodeOf(host as never, item) === "V17") ?? null;
 }
 
 /** The amplifier a 70 V speaker's zone runs back to, or null. */
@@ -150,8 +158,12 @@ function enclosureText(host: SetScheduleHost, device: Device, home: string | und
   const lens = lensLanding(host, device);
   if (lens) return lens.supply;
   const words = homeText(home);
+  // A classroom station's U5 lands on its bridge port, as the Station Schedule reads (bughunt 18).
+  const station = !words ? stationPorts(host).get(device.id) : undefined;
+  if (station) return `NQ-E7030 Bridge ${station.bridge}, Port ${station.port}`;
   // A 70 V speaker's line goes back to its zone's amplifier channel, as the Zone Schedule's Fed By reads.
-  if (!words) {
+  // A horn's "Amplifier, 70 V Zone Output" is that amplifier channel too (bughunt 18).
+  if (!words || /^amplifier\b.*zone output/i.test(words)) {
     const fed = zoneFeedOf(host, device);
     if (fed) return fed;
   }
@@ -197,7 +209,7 @@ function landingClosetOf(host: SetScheduleHost, device: Device, run: LinkRun | n
   const panel = landed || !onDoor ? null : panelFor(host, device);
   // A 70 V speaker's line ends at its zone's amplifier, in the amplifier's closet: a second-floor zone fed
   // from the MDF rides the backbone down, as G02's Incoming Cables already counts it (bughunt 17).
-  const amp = landed || onDoor ? null : zoneAmpOf(host, device);
+  const amp = landed || onDoor ? null : zoneAmpOf(host, device) ?? stationHeadOf(host, device);
   return landed ?? (panel ? panelClosetOf(host, panel) : null) ?? (amp ? homeClosetOf(host, amp) : null) ?? homeClosetOf(host, device);
 }
 
