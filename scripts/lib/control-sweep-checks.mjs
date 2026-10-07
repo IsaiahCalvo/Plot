@@ -3,7 +3,7 @@
 // happen and what did: Compare by content, a note's page chip on paper,
 // changed cable tags and a fire alarm clash in Issue, Detach keeping the
 // paper, and Print this draft.
-import { issuePdf, readPdf } from "./control-sweep-pdf.mjs";
+import { issuePdf, readPdf, stripDates } from "./control-sweep-pdf.mjs";
 import { addSheet, openSchedule, openSheet } from "./control-sweep-sheets.mjs";
 import { enterPlan } from "./control-sweep-draw.mjs";
 
@@ -60,7 +60,7 @@ const detachKeeps = (id, words) => ({
     const after = await readPdf(await issuePdf(page));
     const at = before.findIndex((p) => p.text.includes(id.replace(/(\D)(\d)$/, "$10$2")));
     // Each Issue adds a revision row ("2 # Revision 2 EDC"): not the page's own words.
-    const strip = (t) => t.replace(/\d{1,2}[/:.-]\d{1,2}([/:.-]\d{2,4})?(\s?[AP]M)?/gi, "#").replace(/\b(\d+) # Revision \1 EDC /g, "");
+    const strip = (t) => stripDates(t).replace(/\b(\d+) # Revision \1 EDC /g, "");
     const same = at >= 0 && strip(before[at].text) === strip(after[at].text);
     return { happened: at < 0 ? `could not find ${id} in the PDF` : same ? "its words print the same" : `its words changed: ${firstDiff(strip(before[at].text), strip(after[at].text))}`, ok: same };
   },

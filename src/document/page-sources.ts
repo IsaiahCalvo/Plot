@@ -72,7 +72,7 @@ function sectionOf(doc: PlotDocument, sheet: Sheet): SectionLike | undefined {
   return doc.sections.find((section) => section.sheets.some((one) => one.id === sheet.id));
 }
 
-const plural = (count: number, one: string, many = `${one}s`): string => `${count} ${count === 1 ? one : many}`;
+const plural = (count: number, one: string, many = one.replace(/^(\S+)/, "$1s")): string => `${count} ${count === 1 ? one : many}`;
 
 function placedCount(doc: PlotDocument, only?: ReadonlySet<string>): { count: number; sheets: string[] } {
   const placed = doc.devices.filter((device) => device.placement.kind === "placed" && (!only || only.has(device.id)));

@@ -3,7 +3,7 @@ import { decideField } from "../excel-import.ts";
 import type { PlotDocument } from "../model.ts";
 import type { ScheduleClashChoice, ScheduleCopies, TableCopies } from "../schedule.ts";
 import { tableData, tableSpec } from "./index.ts";
-import type { TableData, TableId, TableSpec } from "./spec.ts";
+import { plural, type TableData, type TableId, type TableSpec } from "./spec.ts";
 import { customCopyKey, isCustomKind } from "./custom.ts";
 
 /**
@@ -198,7 +198,7 @@ export function planTableImport(input: {
 export function tableImportSummary(report: TableImportReport, unit: string): string {
   const parts: string[] = [];
   const rows = report.changed.length;
-  parts.push(report.cells === 0 ? "Nothing changed." : `Changed ${report.cells} cell${report.cells === 1 ? "" : "s"} on ${rows} ${unit}${rows === 1 ? "" : "s"}.`);
+  parts.push(report.cells === 0 ? "Nothing changed." : `Changed ${report.cells} cell${report.cells === 1 ? "" : "s"} on ${plural(rows, unit)}.`);
   if (report.kept > 0) parts.push(`${report.kept} cell${report.kept === 1 ? " was" : "s were"} Plot's own value${report.kept === 1 ? "" : "s"} and stayed.`);
   const missed = report.notImported.length;
   const names = report.notImported.slice(0, 3).map((row) => row.tag).join(", ");

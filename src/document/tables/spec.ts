@@ -92,7 +92,12 @@ export type TableSpec = {
 };
 
 export function plural(count: number, word: string): string {
-  return `${count} ${word}${count === 1 ? "" : "s"}`;
+  return `${count} ${count === 1 ? word : many(word)}`;
+}
+
+/** A unit's plural: its first word takes the s ("Device to remove" is "Devices to remove", not "Device to removes"; control sweep 4). */
+export function many(word: string): string {
+  return word.replace(/^(\S+)/, "$1s");
 }
 
 /** On-screen width from a printed weight, as the set schedules always opened. */

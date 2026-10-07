@@ -4,7 +4,7 @@ import { armTool, clickAll, clickCenterOf, drawRoom, enterPlan, panelKind, pickN
 
 const RIGHT = ".region-right-rail";
 
-async function door(page, kind) {
+export async function door(page, kind) {
   const c = await enterPlan(page);
   const corners = await drawRoom(page, c);
   await armTool(page, "opening");
@@ -18,7 +18,7 @@ async function door(page, kind) {
   await clickCenterOf(page, "[data-opening-id] .opening-hit");
 }
 
-async function drawn(page, tool, points, kind = null) {
+export async function drawn(page, tool, points, kind = null) {
   const c = await enterPlan(page);
   await armTool(page, tool);
   await clickAll(page, points(c));
@@ -27,9 +27,9 @@ async function drawn(page, tool, points, kind = null) {
   await pickNewestShape(page, kind);
 }
 
-const line = (c) => [{ x: c.x - 250, y: c.y - 230 }, { x: c.x - 50, y: c.y - 230 }];
-const box = (c) => [{ x: c.x - 250, y: c.y - 260 }, { x: c.x - 100, y: c.y - 180 }];
-const tri = (c) => [{ x: c.x - 250, y: c.y - 230 }, { x: c.x - 150, y: c.y - 280 }, { x: c.x - 60, y: c.y - 230 }];
+export const line = (c) => [{ x: c.x - 250, y: c.y - 230 }, { x: c.x - 50, y: c.y - 230 }];
+export const box = (c) => [{ x: c.x - 250, y: c.y - 260 }, { x: c.x - 100, y: c.y - 180 }];
+export const tri = (c) => [{ x: c.x - 250, y: c.y - 230 }, { x: c.x - 150, y: c.y - 280 }, { x: c.x - 60, y: c.y - 230 }];
 
 const pick = (name, setup, extra = {}) => ({ name: `Right panel: ${name}`, where: "right panel", root: RIGHT, deskShows: true, setup: async (page) => {
   await setup(page);
