@@ -26,30 +26,70 @@ function measure(page, flyout) {
   }, flyout);
 }
 
+/**
+ * Wait until the open menu is placed and its pop-in has finished. The menu slides
+ * in by --slide over --dur-fade, and getBoundingClientRect reads the slide, so a
+ * fixed wait measured it mid-slide on a busy machine (UI audit 14: the flaky walk).
+ */
+function settled(page, flyout) {
+  return page
+    .waitForFunction(
+      (name) => {
+        const button = document.querySelector(`[data-flyout="${name}"]`);
+        const menu = button?.parentElement?.querySelector(":scope > .popover") ?? button?.closest(".strip-anchor")?.querySelector(".popover");
+        if (!menu || menu.hidden || menu.dataset.float === undefined) return false;
+        return menu.getAnimations({ subtree: true }).every((a) => a.playState !== "running" && a.playState !== "pending");
+      },
+      flyout,
+      { timeout: 4000, polling: "raf" },
+    )
+    .catch(() => {});
+}
+
+/** Wait for the dock to draw its carets: the job opens before its chrome has painted on a busy machine. */
+function dockDrawn(page) {
+  return page
+    .waitForFunction(() => [...document.querySelectorAll("[data-flyout^='g-']")].some((n) => n.getClientRects().length > 0), null, { timeout: 10_000 })
+    .catch(() => {});
+}
+
 export async function checkFlyouts(ctx, page, width) {
+  await dockDrawn(page);
   const names = await page.$$eval("[data-flyout]", (nodes) => nodes.filter((n) => n.getClientRects().length > 0).map((n) => n.dataset.flyout));
   for (const name of names) {
     await page.click(`[data-flyout="${name}"]`);
-    await page.waitForTimeout(200);
+    await settled(page, name);
     const at = await measure(page, name);
     const ok = Boolean(at && at.floated && at.inside && !at.overlapsProps && !at.coversButton);
     ctx.report(`flyout-${name}-${width}`, ok, at ?? { why: "menu did not open" });
     if (name === "g-edit" || name === "zoom") await ctx.shot(page, `flyout-${name}-${width}`);
     await page.keyboard.press("Escape");
-    await page.waitForTimeout(120);
+    await page.waitForFunction((n) => {
+      const button = document.querySelector(`[data-flyout="${n}"]`);
+      const menu = button?.parentElement?.querySelector(":scope > .popover") ?? button?.closest(".strip-anchor")?.querySelector(".popover");
+      return !menu || menu.hidden;
+    }, name, { timeout: 2000 }).catch(() => {});
   }
   return names;
 }
 
 /** Open the last dock group's menu, shrink the window, and the menu stays with its caret. */
 export async function checkFlyoutFollows(ctx, page, from, to) {
+  await dockDrawn(page);
   const name = await page.$$eval("[data-flyout^='g-']", (nodes) => nodes.filter((n) => n.getClientRects().length > 0).map((n) => n.dataset.flyout).pop());
   if (!name) return ctx.report("flyout-follows", false, { why: "no dock caret" });
   await page.click(`[data-flyout="${name}"]`);
-  await page.waitForTimeout(200);
+  await settled(page, name);
   const before = await measure(page, name);
   await page.setViewportSize(to);
-  await page.waitForTimeout(500);
+  // The dock refits to the new width, then Floating UI follows the caret: wait for both, not a fixed time.
+  await page.waitForFunction(
+    ([w, h]) => window.innerWidth === w && window.innerHeight === h,
+    [to.width, to.height],
+    { timeout: 4000 },
+  ).catch(() => {});
+  await settled(page, name);
+  await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
   const after = await measure(page, name);
   // Still open, still whole, and its foot still 11px over the caret it belongs to.
   const hugs = after ? Math.abs(after.button.top - after.menu.bottom - 11) <= 2 : false;
