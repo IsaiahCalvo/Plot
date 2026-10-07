@@ -726,7 +726,7 @@ export function bindDesk(input: {
   onSelectNote?: (noteId: string | null) => void;
   onEditNote?: (noteId: string, patch: { number?: number; text?: string }) => void;
   onMoveNotes?: (xIn: number, yIn: number) => void;
-  onResizeNotes?: (widthIn: number, heightIn: number) => void;
+  onResizeNotes?: (box: { xIn: number; yIn: number; widthIn: number; heightIn: number }) => void;
   onAddNotes?: () => void;
   onMoveSheetTable?: (xIn: number, yIn: number) => void;
   onMoveSheetView?: (viewId: string, xIn: number, yIn: number) => void;
@@ -2097,7 +2097,7 @@ export function bindDesk(input: {
     onSelectNote: (noteId) => input.onSelectNote?.(noteId),
     onEditNote: (noteId, patch) => input.onEditNote?.(noteId, patch),
     onMoveNotes: (xIn, yIn) => input.onMoveNotes?.(xIn, yIn),
-    onResizeNotes: (widthIn, heightIn) => input.onResizeNotes?.(widthIn, heightIn),
+    onResizeNotes: (box) => input.onResizeNotes?.(box),
   });
 
   input.root.querySelector<HTMLButtonElement>("[data-add-notes]")?.addEventListener("click", () => {

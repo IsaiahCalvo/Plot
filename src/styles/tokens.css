@@ -78,6 +78,8 @@
   --sheet-device: #1f4e79;
   --sheet-markup: #c23b22;
   --sheet-notes-fill: #fbfaf7;
+  /* The plan notes print black, as Schneider prints them (notes-layout.ts). */
+  --sheet-notes-ink: #000000;
   --sheet-table-head: #f4f6f8;
   --sheet-table-rule: #dcdfe4;
   --font-paper-text: Arial, Helvetica, "Liberation Sans", "Arimo", sans-serif;

@@ -198,7 +198,7 @@ import { applyWallEdit, drawWallsOn, drawZoneOn, refitZones, stretchJoinedWalls,
 import { editSymbolOn, placeSymbolOn, type SymbolPatch } from "./symbol-actions.ts";
 import { apertureInches } from "./snap.ts";
 import { parseTagCounters, raiseTagCounters } from "./tag-counters.ts";
-import { fitNotesFrame, wasAutoHeight } from "./notes-fit.ts";
+import { fitNotesFrame, legacyNotesPlaced, wasAutoHeight } from "./notes-fit.ts";
 import { withGeneralNotes } from "./general-notes.ts";
 import { isFloorPlanSheet } from "./plan-furniture.ts";
 import { cloneSheetForDuplicate, devicesAfterDuplicate, relinkDuplicatedDevices } from "./duplicate.ts";
@@ -582,8 +582,10 @@ export type PlotAction =
   | { readonly type: "addNoteItem"; readonly sheetId: string; readonly text?: string }
   | { readonly type: "editNote"; readonly sheetId: string; readonly noteId: string; readonly number?: number; readonly text?: string }
   | { readonly type: "deleteNote"; readonly sheetId: string; readonly noteId: string }
-  | { readonly type: "moveNotes"; readonly sheetId: string; readonly xIn: number; readonly yIn: number }
-  | { readonly type: "resizeNotes"; readonly sheetId: string; readonly widthIn: number; readonly heightIn: number }
+  /** `auto`: Plot keeps an untouched frame in blank paper (sheet/notes-settle.ts); his own moves leave it off. */
+  | { readonly type: "moveNotes"; readonly sheetId: string; readonly xIn: number; readonly yIn: number; readonly auto?: boolean }
+  /** `xIn`/`yIn`: a drag on the top or left side moves the top left too. */
+  | { readonly type: "resizeNotes"; readonly sheetId: string; readonly widthIn: number; readonly heightIn: number; readonly xIn?: number; readonly yIn?: number }
   | { readonly type: "addMarker"; readonly sheetId: string; readonly noteId: string; readonly xIn: number; readonly yIn: number; readonly puff?: boolean }
   | { readonly type: "retargetMarker"; readonly sheetId: string; readonly markerId: string; readonly noteId: string }
   | { readonly type: "setMarkerPuff"; readonly sheetId: string; readonly markerId: string; readonly puff: boolean }
@@ -2350,14 +2352,15 @@ function applyActionCore(input: {
         if (sheet.notes && isLayerLocked(sheet.layerStates, sheet.notes.layerId)) {
           throw new PlotDocumentError("The Notes Layer is locked on this Sheet");
         }
-        return { sheet: fitNotesFrame(moveNotesOn(sheet, action.xIn, action.yIn)) };
+        return { sheet: fitNotesFrame(moveNotesOn(sheet, action.xIn, action.yIn, action.auto === true)) };
       });
     case "resizeNotes":
       return withSheetSelection(document, action.sheetId, input.now, (sheet) => {
         if (sheet.notes && isLayerLocked(sheet.layerStates, sheet.notes.layerId)) {
           throw new PlotDocumentError("The Notes Layer is locked on this Sheet");
         }
-        return { sheet: fitNotesFrame(resizeNotesOn(sheet, action.widthIn, action.heightIn)) };
+        const at = action.xIn !== undefined && action.yIn !== undefined ? { xIn: action.xIn, yIn: action.yIn } : undefined;
+        return { sheet: fitNotesFrame(resizeNotesOn(sheet, action.widthIn, action.heightIn, at)) };
       });
     case "addMarker":
       return withSheetSelection(document, action.sheetId, input.now, (sheet) => ({
@@ -3268,6 +3271,8 @@ function parseNotesFrame(value: unknown): NotesFrame | null {
     // A height he dragged is kept. A frame from before fitting with a height
     // Plot picked (7.6 in and the like) is fitted to its notes (notes-fit.ts).
     manualHeight: typeof value.manualHeight === "boolean" ? value.manualHeight : !wasAutoHeight(heightIn),
+    // Absent in a file from before: parseSheet reads it off where the frame sits (legacyNotesPlaced).
+    ...(typeof value.placed === "boolean" ? { placed: value.placed } : {}),
   };
 }
 
@@ -3343,7 +3348,7 @@ function parseSheet(value: unknown, projectName: string): Sheet {
     }
     buildingFloor = value.buildingFloor;
   }
-  return fitNotesFrame({
+  return legacyNotesPlaced(fitNotesFrame({
     id: value.id,
     name: value.name,
     kind,
@@ -3368,7 +3373,7 @@ function parseSheet(value: unknown, projectName: string): Sheet {
     ...(value.inSet === false ? { inSet: false as const } : {}),
     ...customSheetFields(value),
     ...handLayoutField(value),
-  });
+  }));
 }
 
 function parseSection(value: unknown, projectName: string): Section {
