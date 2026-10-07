@@ -99,9 +99,9 @@ describe("the flight's geometry", () => {
     expect(insetCss(inset)).toBe("inset(0px 240px 0px 60px)");
   });
 
-  it("never draws the copy below three quarters or above full size", () => {
+  it("scales the whole strip to fit across, never above full size (UI audit 21)", () => {
     const strip = 22.9 * 96;
-    expect(expandScale(800, strip)).toBe(0.75);
+    expect(expandScale(800, strip)).toBeCloseTo(800 / strip, 6);
     expect(expandScale(1900, strip)).toBeCloseTo(1900 / strip, 6);
     expect(expandScale(4000, strip)).toBe(1);
   });

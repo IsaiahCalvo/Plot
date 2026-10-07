@@ -1,7 +1,7 @@
 // Bughunt 20 desk steps, one per run of scripts/bughunt-20-desk.mjs.
 import { copyFileSync } from "node:fs";
 import path from "node:path";
-import { enterViewport, pick } from "./bughunt-8-kit.mjs";
+import { pick } from "./bughunt-8-kit.mjs";
 const loc = (d) => d.fields?.location ?? "";
 const wide = (page) => page.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth);
 
@@ -21,11 +21,18 @@ export default {
   async edit({ page, tab, shot, say, readJob, waitDisk, job, byName, status }) {
     await tab("B1");
     const cr = byName(readJob(job.file), "CR-1-06");
-    await enterViewport(page);
-    await pick(page, cr.id).catch((e) => say("no device hit", e.message));
+    const vp = await page.locator("[data-viewport]").first().boundingBox();
+    await page.mouse.dblclick(vp.x + vp.width * 0.8, vp.y + vp.height * 0.6);
+    await page.waitForTimeout(500);
+    const box = await page.locator(`.device-mark[data-device-id="${cr.id}"]`).first().boundingBox();
+    say("mark box:", JSON.stringify(box));
+    if (box) await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+    else await pick(page, cr.id).catch((e) => say("no device hit", e.message));
     await page.waitForTimeout(600);
     say("fields:", (await page.locator("input[aria-label], textarea[aria-label]").evaluateAll((els) => els.map((e) => e.getAttribute("aria-label")))).join(" | ").slice(0, 500));
-    const field = page.locator('input[aria-label="Location"]').first();
+    await shot("edit-00-picked");
+    say("placeholders:", (await page.locator("input[placeholder]:visible").evaluateAll((els) => els.map((e) => e.getAttribute("placeholder")))).join(" | ").slice(0, 400));
+    const field = page.locator('input[aria-label="Location"], input[placeholder="Add a location"]').first();
     if ((await field.count()) === 0) return say("no Location field");
     const before = loc(cr);
     await field.fill("Cage 1, Row A");
@@ -78,7 +85,8 @@ export default {
   /** Phone width: no sideways page scroll on the pages that matter. */
   async phone({ page, tab, shot, say }) {
     for (const id of ["B1", "B2", "C1", "G2", "G6", "H1", "I1"]) {
-      await tab(id).catch((e) => say("no tab", id, e.message.slice(0, 80)));
+      await page.evaluate((s) => document.querySelector(`[data-sheet-tab="${s}"]`)?.click(), id);
+      await page.waitForTimeout(1200);
       await shot(`phone-${id}`);
       say(id, "scrolls sideways:", await wide(page));
     }
