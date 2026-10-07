@@ -13,7 +13,7 @@ export function installHelpers(context) {
     const words = (el) => (el.getAttribute("aria-label") || el.innerText || el.getAttribute("data-tip") || "").replace(/\s+/g, " ").trim().slice(0, 60);
     const shown = (el) => {
       const r = el.getBoundingClientRect();
-      return r.width > 0 && r.height > 0 && getComputedStyle(el).visibility !== "hidden" && !el.closest("[hidden]");
+      return r.width > 0 && r.height > 0 && getComputedStyle(el).visibility !== "hidden" && !el.closest("[hidden]") && !el.closest("[aria-hidden=true]");
     };
     // `extra` adds a surface's own clickable things that are not buttons (the whole set's page cards).
     const walk = (root, extra) => {

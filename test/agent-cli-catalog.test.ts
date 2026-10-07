@@ -77,6 +77,8 @@ const ALL = [
   "lockPages", "updatePages", "detachPage",
   // Live page numbers in notes (slice 15 leftover): the Notes pane and plot sheet notes --make-live.
   "makeNotesLive",
+  // Cable lengths rounded the old set's way (UI audit 13): the Cable Schedule's page card and plot schedule rounding.
+  "setCableRounding",
 ] as const satisfies readonly PlotAction["type"][];
 
 // A new PlotAction type that ALL lacks makes this line a type error: add the type to ALL.

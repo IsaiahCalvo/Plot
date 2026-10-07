@@ -26,7 +26,7 @@ import { doorHardware, doorOfHardware, doorRoleOf, isDoorScheduleRow, type DoorH
 import { decideField, firstRowPerTag, matchTagCase, type BlockChoices, type ImportReport, type SkippedRow } from "./excel-import.ts";
 import { emptyPatchingCopies, parsePatchingCopies, type PatchingCopyRow } from "./patching.ts";
 import { autoLocationOf, excelLocation, type AutoRooms } from "./auto-location.ts";
-import { cableLengthText, deviceRuns, type DeviceRun } from "./pathways.ts";
+import { cableLengthText, deviceRuns, roundingOf, type DeviceRun } from "./pathways.ts";
 import type { CableRun as CableRunRecord } from "./links/types.ts";
 
 export type ScheduleHost = {
@@ -288,7 +288,7 @@ function rowOf(document: ScheduleHost, device: Device, hardware?: DoorHardware, 
 export function scheduleRowsOf(document: ScheduleHost, kind: ScheduleKind): ScheduleRowView[] {
   const devices = devicesOnSchedule(document, kind);
   const sheets = document.sections?.flatMap((section) => section.sheets) ?? [];
-  const runs = deviceRuns(sheets, devices);
+  const runs = deviceRuns(sheets, devices, roundingOf(document));
   if (kind !== "door") {
     return devices.map((device) => rowOf(document, device, undefined, runs.get(device.id)));
   }

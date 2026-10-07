@@ -475,6 +475,16 @@ export function calloutKnee(geom: CalloutGeom): Point | null {
  * a wire (Detach) turn about their first letter's baseline, clockwise, as the
  * desk and the PDF set them (draw-ui.ts liftedTurn, print-shapes.ts).
  */
+/** The box a Shape shows in: a turned label's turned words, else its own box. A pick's frame and its grips read it (UI audit 13). */
+export function shownBox(shape: Shape): Box {
+  const geom = shape.geom;
+  if (geom.kind !== "text" || !geom.face || !geom.rotDeg) return shapeBox(shape);
+  const pts = textCorners(geom);
+  const xs = pts.map((p) => p.xIn);
+  const ys = pts.map((p) => p.yIn);
+  return { xIn: Math.min(...xs), yIn: Math.min(...ys), widthIn: Math.max(...xs) - Math.min(...xs), heightIn: Math.max(...ys) - Math.min(...ys) };
+}
+
 export function textCorners(geom: TextGeom): [Point, Point, Point, Point] {
   const corners = rectCorners(geom.origin, { xIn: geom.origin.xIn + geom.widthIn, yIn: geom.origin.yIn + geom.heightIn });
   if (!geom.face || !geom.rotDeg) return corners;

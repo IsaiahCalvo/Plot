@@ -46,18 +46,23 @@ try {
   await installPdfCatch(context);
   const page = await context.newPage();
   page.on("dialog", (dialog) => dialog.dismiss().catch(() => {}));
-  const fresh = async (surface) => {
+  // A fresh Sample School; a load the page aborts (its own navigation still going) is tried again.
+  const load = async () => {
     for (let i = 0; ; i += 1) {
       try {
         await page.goto(`${server.url}/index.html?reset`);
         break;
       } catch (error) {
         if (i >= 2) throw error;
+        await page.goto("about:blank").catch(() => {});
         await page.waitForTimeout(1000);
       }
     }
     await page.waitForSelector(".app.has-project", { timeout: 60000 });
     await page.waitForTimeout(1200);
+  };
+  const fresh = async (surface) => {
+    await load();
     await surface.setup?.(page);
     await page.waitForTimeout(300);
     if (surface.open) {
@@ -69,9 +74,7 @@ try {
   const ownControls = async (surface) => {
     const all = await listControls(page, surface.root, surface.extra);
     if (!surface.open) return all;
-    await page.goto(`${server.url}/index.html?reset`);
-    await page.waitForSelector(".app.has-project", { timeout: 60000 });
-    await page.waitForTimeout(1200);
+    await load();
     await surface.setup?.(page);
     await page.waitForTimeout(300);
     const base = new Set((await listControls(page, surface.root, surface.extra)).map((c) => c.key));
@@ -86,7 +89,7 @@ try {
       // A setup that draws on the desk can miss once (a click lands mid-render): it gets a second go.
       await fresh(surface).catch(() => fresh(surface));
     } catch (error) {
-      rows.push({ surface: surface.name, where: surface.where, control: "(setup)", signals: [], note: `setup failed: ${String(error.message).split("\n")[0]}` });
+      rows.push({ surface: surface.name, where: surface.where, control: "(setup)", action: "setup", verdict: "broken", signals: [], note: `setup failed: ${String(error.message).split("\n")[0]}` });
       console.log(`  setup failed: ${String(error.message).split("\n")[0]}`);
       continue;
     }
@@ -96,7 +99,12 @@ try {
       paper = await issuePdf(page).then((b) => (b ? readPdf(b) : null)).catch(() => null);
       await fresh(surface);
     }
-    const controls = (await ownControls(surface)).filter((c) => !(surface.skip ?? []).some((s) => c.key.includes(s)));
+    // A page load that aborts once (the browser busy) gets one more go before the surface is given up.
+    const listed = await ownControls(surface).catch(() => fresh(surface).then(() => ownControls(surface))).catch((error) => {
+      rows.push({ surface: surface.name, where: surface.where, control: "(setup)", action: "list", signals: [], note: `could not list its controls: ${String(error.message).split("\n")[0]}`, verdict: "broken" });
+      return [];
+    });
+    const controls = listed.filter((c) => !(surface.skip ?? []).some((s) => c.key.includes(s)));
     const hooks = {
       reset: () => fresh(surface),
       paperBefore: async () => paper,

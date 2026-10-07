@@ -2,7 +2,7 @@ import type { CableType } from "../cable-types.ts";
 import { cableTypeByCode, findCableType } from "../cable-types.ts";
 import { findBlock, findSeries, type Device, type Stencil } from "../device.ts";
 import type { CableRun } from "../links/types.ts";
-import { deviceRuns } from "../pathways.ts";
+import { deviceRuns, roundingOf } from "../pathways.ts";
 import type { Sheet } from "../sheet.ts";
 import type { Typical } from "../typicals.ts";
 import { deviceTypical } from "../view-cone-resolve.ts";
@@ -72,7 +72,7 @@ export function runLengths(host: SystemHost): Map<string, number> {
   const out = new Map<string, number>();
   const sheets = (host.sections ?? []).flatMap((s) => s.sheets);
   if (sheets.length) {
-    for (const [id, run] of deviceRuns(sheets, host.devices)) if (run.lengthFt !== null) out.set(id, run.lengthFt);
+    for (const [id, run] of deviceRuns(sheets, host.devices, roundingOf(host))) if (run.lengthFt !== null) out.set(id, run.lengthFt);
   }
   for (const run of host.cableRuns ?? []) {
     if (run.a.kind === "device" && run.lengthFt !== undefined) out.set(run.a.deviceId, run.lengthFt);

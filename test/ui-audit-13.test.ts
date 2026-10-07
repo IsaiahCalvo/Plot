@@ -11,14 +11,15 @@ import { accessDoors } from "../src/document/set-schedules/access.ts";
 import type { SetScheduleHost } from "../src/document/set-schedules/table.ts";
 import { doorLockFail, fireWordsAgainst } from "../src/document/typical-gen/lock-fail.ts";
 import { DOOR_A1 } from "../src/document/typical-gen/index.ts";
-import { applyAction } from "../src/document/model.ts";
+import { applyAction, parsePlot, serializePlot } from "../src/document/model.ts";
+import { roundCableFeet } from "../src/document/pathways.ts";
 import { allSheets } from "../src/document/sheet.ts";
 import { markDiff, pageChanges } from "../src/document/recipes/compare.ts";
 import { svgForHandles } from "../src/sheet/draw-ui.ts";
 import { typicalsOnDetailSheet } from "../src/document/detail-sheets.ts";
 import { liveNoteText } from "../src/document/typical-note-refs.ts";
 import { generatedColumn } from "../src/document/typical-drawing.ts";
-import { defaultStroke, type Shape } from "../src/document/shapes.ts";
+import { defaultStroke, shownBox, type Shape } from "../src/document/shapes.ts";
 
 /** UI audit 13: the Left list of round 12 (docs/ui/audit-ui/ROUND-13.md). */
 
@@ -85,6 +86,10 @@ describe("UI audit 13", { timeout: 60000 }, () => {
     expect(svg).not.toMatch(/data-handle=/);
     const flat = svgForHandles({ id: "t2", layerId: "shapes", stroke: defaultStroke(), geom: { ...geom, rotDeg: undefined } } as unknown as Shape, 96, 1);
     expect(flat).toMatch(/<rect class="select-frame"/);
+    // A pick of several turned labels frames them as they show: tall, not wide.
+    const box = shownBox({ id: "t1", layerId: "shapes", stroke: defaultStroke(), geom } as unknown as Shape);
+    expect(box.heightIn).toBeGreaterThan(1.9);
+    expect(box.widthIn).toBeLessThan(0.4);
   });
 
   it("prints O01's N1 note with this set's camera schedule page, not Schneider's SEC-N", () => {
@@ -110,5 +115,27 @@ describe("UI audit 13", { timeout: 60000 }, () => {
     expect([row[col("Device Description")], row[col("Surface")], row[col("Installation")], row[col("Wall Type")]]).toEqual(["Multisensor Camera", "Ceiling", "Pendant", "N/A"]);
     const blank = table.slice(1).filter((r) => /^C-/.test(r[col("Device Name")] ?? "") && ![r[col("Device Description")], r[col("Surface")], r[col("Installation")]].every(Boolean));
     expect(blank.map((r) => [r[col("Device Name")], r[col("Device Description")], r[col("Surface")], r[col("Installation")]])).toEqual([]);
+  });
+
+  it("rounds cable lengths the job's way: up, up unless a tenth over, or nearest, saved in the job", () => {
+    expect([roundCableFeet(137.003), roundCableFeet(137.003, "upTenth"), roundCableFeet(137.2, "upTenth"), roundCableFeet(137.4, "nearest"), roundCableFeet(137.5, "nearest")]).toEqual([138, 137, 138, 137, 138]);
+    const lengthOf = (doc: PlotDocument, tag: string) => {
+      const table = tableRows(setScheduleOf(doc, "cable"));
+      return table.find((row) => row[table[0]!.indexOf("From")] === tag)?.[table[0]!.indexOf("Length")];
+    };
+    // C-1-01's run is 137 ft to the inch; a hair of drawing error makes it 137.0x ft (a plan read off a PDF).
+    const c = sample().devices.find((d) => d.name === "C-1-01")!;
+    const sheetId = c.placement.kind === "placed" ? c.placement.sheetId : "";
+    const hair = [0.003, -0.003, 0.0, 0.0].map((d, i) => (i < 2 ? { dxIn: d, dyIn: 0 } : { dxIn: 0, dyIn: i === 2 ? 0.003 : -0.003 }))
+      .map((move) => applyAction({ document: sample(), action: { type: "moveDevices", sheetId, deviceIds: [c.id], ...move } }))
+      .find((doc) => lengthOf(doc, "C-1-01") === "138 ft")!;
+    expect(lengthOf(sample(), "C-1-01")).toBe("137 ft");
+    const tenth = applyAction({ document: hair, action: { type: "setCableRounding", rounding: "upTenth" } });
+    expect(lengthOf(tenth, "C-1-01")).toBe("137 ft");
+    const nearest = applyAction({ document: hair, action: { type: "setCableRounding", rounding: "nearest" } });
+    expect(nearest.cableRounding).toBe("nearest");
+    expect(lengthOf(nearest, "C-1-01")).toBe("137 ft");
+    expect(parsePlot(serializePlot(nearest)).cableRounding).toBe("nearest");
+    expect(applyAction({ document: nearest, action: { type: "setCableRounding", rounding: "up" } }).cableRounding).toBeUndefined();
   });
 });

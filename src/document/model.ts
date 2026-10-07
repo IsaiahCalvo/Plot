@@ -12,7 +12,7 @@ import { validatePlotName } from "./names.ts";
 import { applyDimensionAction, type DimensionAction } from "./dimension-actions.ts";
 import { applyLayerAction, type LayerAction } from "./layer-actions.ts";
 import { applyPathwayAction, carryPathwaysOn, deletePathwayOn, type PathwayAction } from "./pathway-actions.ts";
-import { followMovedDevices, pathwaysField, prunePathwayLinks } from "./pathways.ts";
+import { CABLE_ROUNDINGS, followMovedDevices, pathwaysField, prunePathwayLinks, type CableRounding } from "./pathways.ts";
 import { withHomeRunCloset } from "./home-run-closet.ts";
 import { applyEnlargedPlanAction, newViewSize, type EnlargedPlanAction } from "./enlarged-plan-actions.ts";
 import { modelViewSpot } from "./view-spot.ts";
@@ -457,6 +457,8 @@ export type PlotDocument = {
   readonly lineSymbols?: true;
   /** The set's one paper size (Isaiah, 2026-10-02): 11x17 for the whole set. Missing: Arch D, the 11x17 page scaled up (2026-10-04). A new Project carries 11x17. */
   readonly printPaper?: "ansiB";
+  /** How the Cable Schedule rounds a run to whole feet (pathways.ts). Missing: up to the next foot. */
+  readonly cableRounding?: "upTenth" | "nearest";
   /**
    * "11x17": saved on the 11x17 layout (2026-10-04). Missing: saved before it,
    * so the job is brought onto it once when it opens (old-frame.ts): its plans
@@ -518,6 +520,7 @@ export type PlotAction =
   | { readonly type: "renameProject"; readonly name: string }
   | { readonly type: "setSymbolStyle"; readonly symbolSizeIn?: number; readonly tagSizePt?: number; readonly blackSymbols?: boolean; readonly lineSymbols?: boolean }
   | { readonly type: "setPrintPaper"; readonly paper: "archD" | "ansiB" }
+  | { readonly type: "setCableRounding"; readonly rounding: CableRounding }
   | { readonly type: "useProjectSymbolSize"; readonly deviceIds: readonly string[] }
   | { readonly type: "createSheet"; readonly section: SectionLetter; readonly name?: string; readonly buildingFloor?: number }
   /** A new Sheet seeded with a starter system diagram he arranges by hand (riser decision 9; system-diagram.ts). */
@@ -2102,6 +2105,12 @@ function applyActionCore(input: {
       const { printPaper: _was, ...rest } = document;
       return { ...rest, ...(action.paper === "ansiB" ? { printPaper: "ansiB" as const } : {}), project: { ...document.project, updatedAt: nowIso(input.now) } };
     }
+    case "setCableRounding": {
+      if (!CABLE_ROUNDINGS.includes(action.rounding)) throw new PlotDocumentError("Pick up, up past a tenth, or nearest");
+      if ((document.cableRounding ?? "up") === action.rounding) return document;
+      const { cableRounding: _was, ...rest } = document;
+      return { ...rest, ...(action.rounding === "up" ? {} : { cableRounding: action.rounding }), project: { ...document.project, updatedAt: nowIso(input.now) } };
+    }
     case "setSymbolStyle": {
       const symbolSizeIn = action.symbolSizeIn === undefined ? projectSymbolSizeIn(document) : wrapDeviceError(() => requireSymbolSize(action.symbolSizeIn!));
       const tagSizePt = action.tagSizePt === undefined ? projectTagPt(document) : wrapDeviceError(() => requireTagSize(action.tagSizePt!));
@@ -3450,6 +3459,7 @@ export function parsePlot(text: string): PlotDocument {
     lastOpenSheetId: parseLastOpenSheetId(raw.lastOpenSheetId),
     ...parseSymbolStyle(raw, catalog.stencil, catalog.devices),
     ...(raw.printPaper === "ansiB" ? { printPaper: "ansiB" as const } : {}),
+    ...(raw.cableRounding === "upTenth" || raw.cableRounding === "nearest" ? { cableRounding: raw.cableRounding } : {}),
     ...(raw.notesLive === true ? { notesLive: true as const } : {}),
     // A PLT from before the counter seeds it from its highest tag; a saved one is never lowered.
     tagCounters: raiseTagCounters(catalog.stencil, catalog.devices, parseTagCounters(raw.tagCounters)),

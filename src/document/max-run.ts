@@ -1,7 +1,7 @@
 import { gaugeText, type CableType } from "./cable-types.ts";
 import type { Device } from "./device.ts";
 import { distance, type Point } from "./geom.ts";
-import { deviceRunOn, nearestOnPolyline, planScaleOf, SLACK_FT, type Pathway } from "./pathways.ts";
+import { deviceRunOn, nearestOnPolyline, planScaleOf, roundingOf, SLACK_FT, type Pathway } from "./pathways.ts";
 import { bubbleCodes } from "./set-schedules/cable.ts";
 import { cableTypeOf, type SetScheduleHost } from "./set-schedules/table.ts";
 import { drawingNumber, type Sheet } from "./sheet.ts";
@@ -53,7 +53,7 @@ export function deviceMaxRun(host: Host, device: Device): { code: string; words:
 export function runsOverOn(host: Host, sheet: Sheet): RunOver[] {
   if (!sheet.pathways?.length || !planScaleOf(sheet)) return [];
   return host.devices.flatMap((device) => {
-    const run = device.placement.kind === "placed" && device.placement.sheetId === sheet.id ? deviceRunOn(sheet, device) : null;
+    const run = device.placement.kind === "placed" && device.placement.sheetId === sheet.id ? deviceRunOn(sheet, device, roundingOf(host)) : null;
     if (!run || run.lengthFt === null) return [];
     const limit = deviceMaxRun(host, device);
     if (!limit || run.lengthFt <= limit.maxFt) return [];
