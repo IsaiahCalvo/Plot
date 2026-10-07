@@ -158,7 +158,10 @@ export function wallPrims(gear: ClosetGear, keyOf: (g: GearItem) => number | und
   const ty = y0 + MARGIN * R;
   out.push(rect(x0 + MARGIN * R, ty, plyW - 2 * MARGIN * R, TROUGH * R, "trough", WALL_WEIGHT.trough, "#ffffff"));
   out.push({ t: "text", x: x0 + plyW / 2, y: ty + TROUGH * R / 2 + pt(1.8), s: "4\"x4\" Wiring Trough", size: TEXT.body * 0.8, anchor: "middle", tag: "troughLabel" });
-  const runs = gear.runs.map((r) => `(${r.count}) ${r.code}`).join(", ");
+  const local = gear.runs.map((r) => `(${r.count}) ${r.code}`).join(", ");
+  // Door cables that ride the backbone in from another closet to a panel here (bughunt 17).
+  const over = (gear.arriving ?? []).map((a) => `${a.runs.map((r) => `(${r.count}) ${r.code}`).join(", ")} from ${a.from}`);
+  const runs = [local, ...over].filter(Boolean).join("; ");
   if (runs) {
     for (const dx of [0.25, 0.5, 0.75]) {
       const ax = x0 + plyW * dx;
