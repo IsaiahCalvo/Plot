@@ -36,8 +36,10 @@ function pageStyles(): CSSStyleSheet[] {
 
 /** A page's name is this tall on screen. */
 const LABEL_PX = 18;
-/** The least gap between a name and the page above it; less, and the name sits on its own page's corner. */
+/** The least gap between a name and the page above it; less, and the name is cut to fit. */
 const LABEL_CLEAR_PX = 10;
+/** Shorter than this, a name can't be read, so it leaves. */
+const LABEL_MIN_PX = 12;
 
 /** Below this zoom a page shows a small copy of its plan's bitmap. */
 const THUMB_BELOW = 0.25;
@@ -94,23 +96,26 @@ export class SetPage {
    * The name sits just above the page in screen px, 12 px at any zoom, and only
    * near the view. Moving it never touches the scaled board, so a zoom does not
    * draw the pages again (Chrome redraws a layer whose content changed).
+   * It never sits on the page: a chip on the corner hid a small schedule's table
+   * (G01, K01) so the page read blank (bughunt 13, Left 3). Zoomed so far out
+   * that the gap above is shorter than the name, it is cut to the gap, so it
+   * never covers the page above either, and leaves when the gap is too thin to read.
    */
   placeLabel(cam: { zoom: number; x: number; y: number }, shown: boolean): void {
-    // Zoomed so far out that the gap above is shorter than the name: the name sits on the page's corner instead.
-    // A name needs its own height and a clear gap over it, or it reads as the caption of the page above (UI audit 6).
-    const inside = this.box.room * cam.zoom < LABEL_PX + LABEL_CLEAR_PX;
-    const at = shown ? `${Math.round(cam.x + this.box.x * cam.zoom)},${Math.round(cam.y + this.box.y * cam.zoom)},${Math.round(this.box.w * cam.zoom)},${inside ? 1 : 0}` : "off";
+    const gap = Math.floor(this.box.room * cam.zoom - LABEL_CLEAR_PX / 2);
+    const fits = gap >= LABEL_MIN_PX;
+    const at = shown && fits ? `${Math.round(cam.x + this.box.x * cam.zoom)},${Math.round(cam.y + this.box.y * cam.zoom)},${Math.round(this.box.w * cam.zoom)},${Math.min(gap, LABEL_PX)}` : "off";
     if (at === this.labelAt) return;
     this.labelAt = at;
-    if (!shown) {
+    if (at === "off") {
       this.label.hidden = true;
       return;
     }
-    const [x, y, w] = at.split(",").map(Number) as [number, number, number];
+    const [x, y, w, h] = at.split(",").map(Number) as [number, number, number, number];
     this.label.hidden = false;
-    this.label.classList.toggle("is-inside", inside);
-    this.label.style.transform = inside ? `translate(${x + 2}px, ${y + 2}px)` : `translate(${x}px, ${y}px) translateY(-100%)`;
-    this.label.style.maxWidth = `${Math.max(0, w - (inside ? 4 : 0))}px`;
+    this.label.style.transform = `translate(${x}px, ${y}px) translateY(-100%)`;
+    this.label.style.maxWidth = `${Math.max(0, w)}px`;
+    this.label.style.maxHeight = h < LABEL_PX ? `${h}px` : "";
   }
 
   setLabel(label: string): void {
