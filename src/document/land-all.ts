@@ -330,8 +330,10 @@ function landOnCloset<H extends LandHost>(host: H, closet: Closet, runs: readonl
  * A Device sent to another closet takes its data cable with it (bughunt 7): the cable comes off the old
  * closet's switch and lands on the new closet's switch, on the next free port, as Land all lands it, in the
  * same step. When the new closet has no switch yet, the cable comes off the old switch and waits, so the new
- * closet's card offers Land all. Amplifiers stay on the paging head end's switch, and switches and panels
- * are not field cables. The same host back when nothing moves.
+ * closet's card offers Land all. A cable on the old closet's patch panel comes off it too, and an access
+ * panel's own port moves like a camera's (bughunt 20: Land all gives a panel a switch port since bughunt 18,
+ * so one sent to MDF B kept SW-MDF A and read "Wrong closet"). Amplifiers stay on the paging head end's
+ * switch, and a switch is no field cable. The same host back when nothing moves.
  */
 type RehomeHost = LandHost & Partial<Pick<PlotDocument, "closetFloorRules">>;
 
@@ -341,7 +343,7 @@ export function rehomeLanded<H extends RehomeHost>(before: RehomeHost, after: H)
   const moved = new Map<string, { from: string; to: Closet }>();
   for (const device of after.devices) {
     const old = was.get(device.id);
-    if (!old || ["switch", "acp"].includes(figureOf(after, device)) || pagingHeadFor(after, device)) continue;
+    if (!old || figureOf(after, device) === "switch" || pagingHeadFor(after, device)) continue;
     const from = homeClosetOf(before, old)?.closet.id;
     const to = homeClosetOf(after, device)?.closet;
     if (from && to && from !== to.id) moved.set(device.id, { from, to });
@@ -350,10 +352,11 @@ export function rehomeLanded<H extends RehomeHost>(before: RehomeHost, after: H)
   const equipment = new Map(equipmentOf(after).map((item) => [item.id, item]));
   const byCloset = new Map<string, { closet: Closet; runs: CableRun[] }>();
   for (const run of runsOf(after)) {
-    if (run.cord || run.a.kind !== "device" || run.b.kind !== "port" || !isDataRun(after, run)) continue;
+    // A panel's own port is a patch run with no cable code (unlandedPanels); it moves too.
+    if (run.cord || run.a.kind !== "device" || run.b.kind !== "port" || !(run.slot === PATCH_SLOT || isDataRun(after, run))) continue;
     const move = moved.get(run.a.deviceId);
     const on = equipment.get(run.b.equipmentId);
-    if (!move || !on || on.kind !== "switch" || on.closetId !== move.from) continue;
+    if (!move || !on || (on.kind !== "switch" && on.kind !== "patchPanel") || on.closetId !== move.from) continue;
     const group = byCloset.get(move.to.id) ?? { closet: move.to, runs: [] };
     group.runs.push(run);
     byCloset.set(move.to.id, group);

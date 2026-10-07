@@ -55,13 +55,13 @@
 
 .pp-more-pop {
   position: fixed;
-  top: clamp(var(--sp-2), var(--more-top, 96px), calc(100dvh - 240px));
+  top: var(--more-top, 96px);
   right: calc(var(--w-right-rail) + var(--sp-2));
   z-index: var(--z-popover);
   display: flex;
   flex-direction: column;
   width: 288px;
-  max-height: calc(100dvh - var(--more-top, 96px) - var(--sp-2));
+  max-height: calc(100dvh - var(--sp-4));
   min-height: 0;
   border-radius: var(--r-menu);
   background: var(--chrome);

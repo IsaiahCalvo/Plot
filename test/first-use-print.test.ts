@@ -1,5 +1,5 @@
 import { readFileSync } from "node:fs";
-import { describe, expect, it } from "vitest";
+import { beforeAll, describe, expect, it } from "vitest";
 import { applyAction, type PlotAction, type PlotDocument } from "../src/document/model.ts";
 import { newProjectDocument } from "../src/document/new-project.ts";
 import { sampleSchool } from "../scripts/demo/make-site-jobs.ts";
@@ -22,6 +22,12 @@ let school: PlotDocument | null = null;
 const sample = (): PlotDocument => (school ??= sampleSchool(readFileSync("scripts/demo/demo-floor-plan.pdf"), readFileSync("scripts/demo/demo-aerial.png")));
 const named = (doc: PlotDocument, name: string) => doc.devices.find((device) => device.name === name)!;
 const act = (document: PlotDocument, ...actions: PlotAction[]): PlotDocument => actions.reduce((doc, action) => applyAction({ document: doc, action }), document);
+
+// The Sample School takes seconds to build on a busy machine: build it once,
+// up front, on the sample budget bughunt-11 uses, so no single test pays for it.
+beforeAll(() => {
+  sample();
+}, 60_000);
 
 describe("door contacts and REX on a reader door", () => {
   it("print See CR-x-xx in their bubble, not -- / --, and stay off the riser", () => {

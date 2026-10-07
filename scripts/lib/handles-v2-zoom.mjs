@@ -73,21 +73,25 @@ export async function run({ page, shot, check, wait, outDir, browser }) {
       const rot = size(`.handle-rotate${o}`);
       return { dot: dot?.width ?? 0, pad: pad?.width ?? 0, rotY: rot ? rot.y + rot.height / 2 : 0 };
     }, own);
-    const top = (await toScreen(page, 4, 3)).y;
+    // The stem starts on the frame: the pick box (0.02 in out) plus Survey's 2 points.
+    const top = (await toScreen(page, 4, 3)).y - (0.02 + 2 / 72) * 96 * z;
     const s = z * (96 / 72);
     const ref = surveyOverlaySvg(S, { x: 0, y: 0, w: 360, h: 216 }, s);
     check(near(m.dot, ref.dotPx, 1.2), `at ${Math.round(z * 100)}% a corner dot is ${m.dot.toFixed(1)} px; Survey's code draws ${ref.dotPx.toFixed(1)} px`);
     // Survey's stem grows with the page; Plot stops it at 72 px (handle-kit.ts ARM_MAX_PX).
     const stem = Math.max(Math.min(ref.stemPx, 72), 18 * Math.sqrt(s));
-    // Measured from the geometry corner: the frame sits half a stroke higher, which grows with the zoom.
+    // Measured from the frame the handles sit on.
     check(near(top - m.rotY, stem, Math.max(4, stem * 0.12)), `at ${Math.round(z * 100)}% the rotate handle stands ${(top - m.rotY).toFixed(0)} px off (Survey ${ref.stemPx.toFixed(0)} px, Plot stops at 72)`);
     const corner = await toScreen(page, 4, 3);
+    const a0 = await page.screenshot({ clip: { x: Math.round(corner.x - 120), y: Math.round(corner.y - 120), width: 240, height: 240 } });
+    // Bring the top middle into view: at 400% it is off the window.
+    await bring(page, wait, 6.5, 3, 720, 450);
     const midTop = await toScreen(page, 6.5, 3);
     const crop = (c) => ({ x: Math.round(c.x - 120), y: Math.round(c.y - 120), width: 240, height: 240 });
-    const a = await page.screenshot({ clip: crop(corner) });
-    const stemCrop = crop({ x: midTop.x, y: midTop.y - Math.min(ref.stemPx, 200) / 2 });
+    const a = a0;
+    const stemCrop = crop({ x: midTop.x, y: midTop.y - stem / 2 });
     const b = await page.screenshot({ clip: stemCrop });
-    rows.push({ z, s, a: a.toString("base64"), b: b.toString("base64"), ref, midDx: midTop.x - corner.x, cy: -Math.min(ref.stemPx, 200) / 2 });
+    rows.push({ z, s, a: a.toString("base64"), b: b.toString("base64"), ref, midDx: 2.5 * 96 * z, cy: -Math.min(ref.stemPx, 200) / 2 });
     await page.keyboard.press("Escape");
   }
   await composite(browser, rows, path.join(outDir, "02-zoom-side-by-side.png"));

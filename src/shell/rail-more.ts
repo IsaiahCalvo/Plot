@@ -18,8 +18,8 @@ function esc(value: string): string {
   return value.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll('"', "&quot;");
 }
 
-type Open = { more: string | null; moreTop: number; window: string | null };
-const open: Open = { more: null, moreTop: 96, window: null };
+type Open = { more: string | null; anchor: number; moreTop: number; window: string | null };
+const open: Open = { more: null, anchor: 96, moreTop: 96, window: null };
 
 export function openMoreKey(): string | null {
   return open.more;
@@ -74,10 +74,22 @@ export function railWindowHtml(key: string, title: string, body: string, options
     </div>`;
 }
 
+/**
+ * More opens level with its row, and moves up as far as it must to end on
+ * screen: the row sits at the rail's foot, so a tall More opens upward.
+ */
+function place(pop: HTMLElement): void {
+  pop.style.setProperty("--more-top", `${open.anchor}px`);
+  const height = pop.getBoundingClientRect().height;
+  const top = Math.max(8, Math.min(open.anchor, window.innerHeight - height - 8));
+  open.moreTop = Math.round(top);
+  pop.style.setProperty("--more-top", `${open.moreTop}px`);
+}
+
 function sync(): void {
   document.querySelectorAll<HTMLElement>("[data-rail-more-pop]").forEach((pop) => {
     pop.hidden = pop.dataset.railMorePop !== open.more;
-    pop.style.setProperty("--more-top", `${open.moreTop}px`);
+    if (!pop.hidden) place(pop);
   });
   document.querySelectorAll<HTMLElement>("[data-rail-more]").forEach((button) => button.setAttribute("aria-expanded", String(button.dataset.railMore === open.more)));
   document.querySelectorAll<HTMLElement>("[data-rail-window-pop]").forEach((pop) => {
@@ -110,7 +122,7 @@ export function openMore(key: string): boolean {
 
 function placeFrom(button: HTMLElement): void {
   const box = button.getBoundingClientRect();
-  open.moreTop = Math.max(8, Math.round(box.top));
+  open.anchor = Math.max(8, Math.round(box.top));
 }
 
 export function closeRailLayers(): boolean {
@@ -122,6 +134,8 @@ export function closeRailLayers(): boolean {
   if (was) document.querySelector<HTMLElement>(`[data-rail-more="${CSS.escape(was)}"]`)?.focus({ preventScroll: true });
   return true;
 }
+
+const LEAVES = "[data-move-plan], [data-trace-start], [data-map-open], [data-underlay-replace], [data-underlay-remove], [data-forward], [data-page-go], [data-pathway-pick], [data-show-on], [data-show-table], .pc-link";
 
 function onClick(event: MouseEvent): void {
   const from = event.target instanceof Element ? event.target : null;
@@ -137,6 +151,12 @@ function onClick(event: MouseEvent): void {
   const win = from.closest<HTMLElement>("[data-rail-window]");
   if (win?.dataset.railWindow) {
     openRailWindow(win.dataset.railWindow);
+    return;
+  }
+  // A verb that sends him to the desk (Move plan, Trace, Replace, Duplicate) closes More behind it.
+  if (open.more && from.closest("[data-rail-more-pop]") && from.closest(LEAVES)) {
+    open.more = null;
+    sync();
     return;
   }
   if (from.closest("[data-rail-close]")) {
