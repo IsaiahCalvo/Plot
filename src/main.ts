@@ -5012,19 +5012,19 @@ async function createAndSave(): Promise<void> {
     document.querySelector<HTMLInputElement>("#project-name")?.focus();
     return;
   }
+  // Both fields are checked before Plot says anything, so one try shows every fix (UI audit 15).
   try {
     validateJobFolderName(state.jobFolder);
   } catch (error) {
     state.jobError = error instanceof Error ? error.message : "Plot can't use that job folder name";
-    setStatus(state.jobError, "error");
-    render();
-    return;
   }
   try {
     validatePlotName(state.projectName, "Project name");
   } catch (error) {
     state.nameError = error instanceof Error ? error.message : "Plot can't use that Project name";
-    setStatus(state.nameError, "error");
+  }
+  if (state.jobError || state.nameError) {
+    setStatus(state.jobError || state.nameError, "error");
     render();
     return;
   }

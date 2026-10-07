@@ -37,13 +37,13 @@ export const SET_SCHEDULE_INFO: { readonly [Kind in SetScheduleKind]: SetSchedul
   access: { title: "Access Control Point Schedule", section: "I", unit: "door" },
   camera: { title: "Camera Schedule", section: "N", unit: "camera" },
   cable: { title: "Cable Schedule", section: "G", unit: "cable" },
-  av: { title: "AV and Paging Schedule", section: "K", unit: "device" },
+  av: { title: "AV and Paging Schedule", section: "K", unit: "Device" },
   bom: { title: "Device Count and Bill of Materials", section: "G", unit: "line" },
   clocks: { title: "Clock Schedule", section: "K", unit: "clock" },
   stations: { title: "Station Schedule", section: "K", unit: "station" },
   amps: { title: "Amplifier Schedule", section: "K", unit: "channel" },
   zones: { title: "Paging Zone Schedule", section: "K", unit: "zone" },
-  lens: { title: "LENS Device Schedule", section: "K", unit: "device" },
+  lens: { title: "LENS Device Schedule", section: "K", unit: "Device" },
 };
 
 export function isSetScheduleKind(value: unknown): value is SetScheduleKind {
