@@ -1,6 +1,6 @@
 import type { PlotDocument } from "../document/model.ts";
 import { isAuthoredSheetKind, isInSet, type Sheet } from "../document/sheet.ts";
-import { closetLabel, closetPlanOf, RISER_SYSTEM_LABELS, RISER_SYSTEMS, type RiserSystem } from "../document/closets.ts";
+import { closetLabel, closetLabelIn, closetPlanOf, RISER_SYSTEM_LABELS, RISER_SYSTEMS, type RiserSystem } from "../document/closets.ts";
 import { pageSources, type PageGo, type PageLink } from "../document/page-sources.ts";
 import { overridesOnSheet } from "../document/overrides-list.ts";
 import { panelAction, ppKit } from "./selection-panel.ts";
@@ -40,7 +40,7 @@ function riserSettings(document: PlotDocument): string {
   const plan = closetPlanOf(document);
   const off = canEdit() ? "" : "disabled";
   const main = plan.closets.length > 1
-    ? ppKit.row("Main closet", ppKit.selectBox(`data-pc-main ${off}`, plan.closets.map((closet) => ({ value: closet.id, label: closetLabel(closet), on: closet.id === plan.mainId })), "Main closet. Backbone cables run here."))
+    ? ppKit.row("Main closet", ppKit.selectBox(`data-pc-main ${off}`, plan.closets.map((closet) => ({ value: closet.id, label: closetLabelIn(closet, plan.closets), on: closet.id === plan.mainId })), "Main closet. Backbone cables run here."))
     : "";
   const hidden = new Set<RiserSystem>(plan.hiddenSystems);
   // Only the systems this job has on its riser, and any he hid, so each box changes the page.
@@ -100,7 +100,7 @@ export function handClosetHtml(document: PlotDocument, sheet: Sheet): string {
   if (plan.closets.length === 0) return `<p class="pp-note pc-hand-closet-note">Add a closet in the Closets pane, then pick it here. G01 and the riser then list this gear under it.</p>`;
   const tied = plan.closets.find((closet) => closet.id === layout.closet);
   const off = canEdit() ? "" : "disabled";
-  const options = [{ value: "", label: "No closet", on: !tied }, ...plan.closets.map((closet) => ({ value: closet.id, label: closetLabel(closet), on: closet.id === tied?.id }))];
+  const options = [{ value: "", label: "No closet", on: !tied }, ...plan.closets.map((closet) => ({ value: closet.id, label: closetLabelIn(closet, plan.closets), on: closet.id === tied?.id }))];
   // The question on its own line, so it reads whole: "This is the wall for:" then the closet.
   const pick = `<div class="pc-hand-closet"><span class="pc-hand-closet-ask">${label}:</span>${ppKit.selectBox(`data-pc-hand-closet="${esc(sheet.id)}" ${off}`, options, label)}</div>`;
   const note = tied

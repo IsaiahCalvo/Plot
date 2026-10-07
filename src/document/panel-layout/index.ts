@@ -1,4 +1,4 @@
-import { buildPanel, portText, type PanelBuild } from "./build.ts";
+import { buildPanel, familyOfDoors, portText, type PanelBuild } from "./build.ts";
 import { checkPanel, type PanelFinding } from "./check.ts";
 import { assignDoors, jobDoors, jobPanels, sheetBuildingOf, type JobDoor, type PanelHost } from "./doors.ts";
 import { isWirelessDoor, jobGateways, pairLocks, VERKADA_GATEWAYS } from "./wireless.ts";
@@ -48,6 +48,7 @@ export function partsSignature(build: PanelBuild): string {
 }
 
 const LETTERS = "ABCDEFGHIJKLMNOPQRSTUVWXYZ";
+const SYSTEM_WORDS: Record<string, string> = { verkada: "Verkada", mercury: "Mercury", amag: "AMAG", ipro: "i-PRO", lens: "LENS" };
 
 function typeLetter(index: number): string {
   return index < 26 ? LETTERS[index]! : `${LETTERS[Math.floor(index / 26) - 1]}${LETTERS[index % 26]}`;
@@ -100,6 +101,18 @@ export function panelJob(host: PanelHost): PanelJob {
     if (!panel || !here || !there || here.toLowerCase() === there.toLowerCase()) return [];
     return [{ panel: panel.tag, door: door.name, kind: "landing", text: `Other building: ${door.lead.name} is in ${here}, but it lands on ${panel.tag} in ${there}. Its door cables would run between buildings. Add an ACP in ${here}, or set its Panel field to one there.` }];
   });
+  // One panel runs one system: Mercury doors on a Verkada panel (or the other way) get no wiring that
+  // works. Deleting the second floor's Verkada panel sent seven Verkada doors onto the Mercury panel, which
+  // turned Verkada and took all twelve Mercury doors with it, with no word (bughunt 15).
+  const mixed: PanelFinding[] = builds.flatMap((build) => {
+    if (build.family === "lens") return [];
+    const oddDoors = build.landings.map((l) => l.door).filter((door) => door.wiring && !door.gateway && familyOfDoors([door]) !== build.family);
+    if (oddDoors.length === 0) return [];
+    const odd = oddDoors.map((door) => door.name);
+    const first = familyOfDoors([oddDoors[0]!]);
+    const names = odd.length <= 3 ? odd.join(", ") : `${odd.slice(0, 2).join(", ")} and ${odd.length - 2} more`;
+    return [{ panel: build.panel.tag, kind: "boards", text: `Two systems: ${build.panel.tag} is a ${SYSTEM_WORDS[build.family]} panel, and ${odd.length === 1 ? `door ${names} uses a` : `${odd.length} of its doors (${names}) use`} ${SYSTEM_WORDS[first]} Typical${odd.length === 1 ? "" : "s"}. Give ${odd.length === 1 ? "it a panel of its own" : "them a panel of their own"}, or a ${SYSTEM_WORDS[build.family]} Typical.` }];
+  });
   // Integration: the landed cable (model-linking) wins; a Panel field that disagrees with it is a finding.
   const torn: PanelFinding[] = doors.flatMap((door) => {
     const panel = landed.get(door.id);
@@ -119,7 +132,7 @@ export function panelJob(host: PanelHost): PanelJob {
     doors,
     gateways,
     get findings() {
-      findings ??= [...lost, ...alone, ...torn, ...away, ...builds.flatMap(checkPanel)];
+      findings ??= [...lost, ...alone, ...torn, ...away, ...mixed, ...builds.flatMap(checkPanel)];
       return findings;
     },
   };

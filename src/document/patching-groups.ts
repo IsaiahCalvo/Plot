@@ -1,5 +1,5 @@
 import { deviceHome, type HomeHost } from "./closet-homes.ts";
-import { closetLabel, closetPlanOf, type ClosetSource } from "./closets.ts";
+import { closetLabelIn, closetPlanOf, type ClosetSource } from "./closets.ts";
 import type { Device } from "./device.ts";
 import { switchByOfContents } from "./closet-network.ts";
 import type { Sheet } from "./sheet.ts";
@@ -38,7 +38,8 @@ export function patchingClosetGroups<D extends Device>(host: PatchingGroupHost, 
     const list = byCloset.get(closet.id) ?? [];
     // "MDF (120), switch by others": the closet's one "by others" setting (closet-network.ts) reaches the schedule.
     const others = switchByOfContents(closet.contents) === "others";
-    return list.length > 0 ? [{ heading: others ? `${closetLabel(closet)}, switch by others` : closetLabel(closet), closet: closetLabel(closet), devices: list }] : [];
+    const label = closetLabelIn(closet, plan.closets);
+    return list.length > 0 ? [{ heading: others ? `${label}, switch by others` : label, closet: label, devices: list }] : [];
   });
   if (homeless.length > 0) groups.push({ heading: NO_CLOSET_HEADING, devices: homeless });
   return groups;

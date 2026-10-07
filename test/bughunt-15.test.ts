@@ -1,6 +1,7 @@
 // Bughunt 15: a three-building campus and a clinic (docs/ui/build-v4/BUGHUNT-15.md).
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { fireWordsAgainst } from "../src/document/typical-gen/lock-fail.ts";
+import { patchingClosetGroups } from "../src/document/patching-groups.ts";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
@@ -95,6 +96,18 @@ describe("bughunt 15: campus", { timeout: 120000 }, () => {
     expect(titles).toContain("Wall Layout IDF 1 (120), Building B");
     expect(titles).toContain("Wall Layout IDF 1 (120), Building C");
     expect(titles).toContain("Wall Layout MDF (120)");
+    const doc = docOf(CAMPUS);
+    const headings = (patchingClosetGroups(doc as never, doc.devices) ?? []).map((group) => group.heading);
+    expect(headings).toContain("IDF 1 (120), Building B, switch by others");
+    expect(headings).toContain("IDF 1 (120), Building C, switch by others");
+  });
+
+  it("lists a panel typed in IDF 1 under its own building's IDF 1 on G01, and says when it is existing", async () => {
+    await ok("device", "add", CAMPUS, "--block", "ACP", "--sheet", "B04", "--at", "17.4,6.8", "--location", "IDF 1");
+    await ok("device", "status", CAMPUS, "ACP-1-03", "existing");
+    const row = (await cells(CAMPUS, "enclosure")).find((cell) => Object.values(cell).includes("ACP-1-03"))!;
+    expect(Object.values(row)).toContain("IDF 1 (120), Building C");
+    expect(Object.values(row).join(" ")).toContain("Existing panel");
   });
 
   it("splits the NetWay pole switch into maker and part number on the Bill of Materials", async () => {
@@ -145,6 +158,21 @@ describe("bughunt 15: clinic", { timeout: 180000 }, () => {
     expect(spots().filter((one) => !before.includes(one))).toHaveLength(2);
     const compare = await ok("page", "compare", CLINIC, "H02");
     expect(compare.outOfDate).toBe(true);
+  });
+
+  it("lists an intercom door on the Access Control Point Schedule, controlled by its intercom", async () => {
+    await ok("device", "add", CLINIC, "--block", "IC", "--sheet", "B01", "--at", "17.4,16.4", "--door", "100", "--location", "Lobby");
+    const row = (await cells(CLINIC, "access")).find((cell) => cell["Point Name"] === "100")!;
+    expect(row["Termination Enclosure"]).toBe("IC-1-01");
+    expect(row["Access Control Board"]).toBe("The intercom controls it");
+    expect(row["Typical Wiring Detail"]).toMatch(/^A9/);
+  });
+
+  it("says when one panel takes doors of two systems", async () => {
+    await ok("device", "add", CLINIC, "--block", "CR", "--sheet", "B01", "--at", "24,14", "--door", "130", "--typical", "A6");
+    const shown = await ok("panel", "show", CLINIC, "ACP-1-01");
+    expect(shown.findings.join(" ")).toContain("Two systems: ACP-1-01 is a Verkada panel, and 12 of its doors (101, 102 and 10 more) use Mercury Typicals.");
+    await ok("undo", CLINIC);
   });
 
   it("reads 'For a fail-safe lock, land ...' as a step, not as what A7's lock is", () => {

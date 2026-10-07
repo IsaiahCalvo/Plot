@@ -62,6 +62,8 @@ export type AccessDoor = {
   readonly contact: string;
   readonly rex: string;
   readonly door: string;
+  /** An intercom on a door Typical (A9): the intercom is the door's own controller, with no panel (bughunt 15). */
+  readonly own?: true;
 };
 
 /** The Door Schedule's doors: each lead Device with the hardware the plan gives it. */
@@ -72,13 +74,23 @@ export function accessDoors(host: SetScheduleHost): AccessDoor[] {
   const byName = new Map(host.devices.map((device) => [device.name, device]));
   // One made-up name per door, the panel pages' way (bughunt 12).
   const book = doorNameBook(host.stencil, rows.map((row) => byId.get(row.deviceId)).filter((device): device is Device => Boolean(device)));
-  return rows.flatMap((row) => {
+  const doors = rows.flatMap((row): AccessDoor[] => {
     const lead = byId.get(row.deviceId);
     if (!lead) return [];
     const tags = [row.reader, row.contact, row.rex].flatMap((cell) => cell.split(",").map((tag) => tag.trim()).filter(Boolean));
     const members = [lead, ...tags.map((tag) => byName.get(tag)).filter((device): device is Device => Boolean(device) && device!.id !== lead.id)];
     return [{ lead, members, reader: row.reader, contact: row.contact, rex: row.rex, door: doorPointName(members, row.door, lead, book) }];
   });
+  // A Verkada intercom door (A9) is an access point too, with its strike, contact and REX, though no
+  // panel takes it: I01 left the clinic's lobby door out (bughunt 15).
+  const seen = new Set(doors.flatMap((door) => door.members.map((device) => device.id)));
+  const own = panelJob(host as unknown as PanelHost).builds.flatMap((build) => build.ownController);
+  for (const door of own) {
+    if (door.members.some((device) => seen.has(device.id))) continue;
+    door.members.forEach((device) => seen.add(device.id));
+    doors.push({ lead: door.lead, members: door.members, reader: door.lead.name, contact: "", rex: "", door: door.name, own: true });
+  }
+  return doors;
 }
 
 /** The first answer any Device on the door gives. */
@@ -320,6 +332,7 @@ function terminationText(host: SetScheduleHost, door: AccessDoor, panel: Device 
 
 /** The cells of one door's row; the first two name its panel. */
 function doorRow(host: SetScheduleHost, door: AccessDoor): SetRow {
+  if (door.own) return ownControllerRow(host, door);
   const panel = panelFor(host, door.lead);
   const cables = doorCables(host, door);
   const parts = lockParts(host, door);
@@ -338,6 +351,33 @@ function doorRow(host: SetScheduleHost, door: AccessDoor): SetRow {
       boardText(cables, landingOf(host, door)),
       lockPowerText(cables, landingOf(host, door)),
       devicePowerText(landingOf(host, door)),
+      firstOf(door, (device) => (typicalOf(host, device) ? typicalDetailText(host, device) : "")),
+      lockTypeText(host, door, cables, parts),
+      fireText(host, door, cables, parts),
+      door.lead.description,
+    ],
+  };
+}
+
+/** An intercom door: it lands on its own intercom, so the Enclosure is the intercom and the board says so. */
+function ownControllerRow(host: SetScheduleHost, door: AccessDoor): SetRow {
+  const cables = doorCables(host, door);
+  const parts = lockParts(host, door);
+  const closet = homeClosetOf(host, door.lead);
+  return {
+    deviceIds: door.members.map((device) => device.id),
+    cells: [
+      closet ? closetText(closet, closetsOf(host)) : "",
+      door.lead.name,
+      door.door,
+      String(door.lead.buildingFloor),
+      firstOf(door, (device) => locationOf(device, host)),
+      "The intercom controls it",
+      deviceListText(host, door),
+      firstOf(door, (device) => bubbleCableText(host, device)),
+      boardText(cables, null),
+      lockPowerText(cables, null),
+      "",
       firstOf(door, (device) => (typicalOf(host, device) ? typicalDetailText(host, device) : "")),
       lockTypeText(host, door, cables, parts),
       fireText(host, door, cables, parts),
