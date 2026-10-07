@@ -2,7 +2,7 @@ import { floorLabel, floorText, parseFloor } from "../document/floor-label.ts";
 import { SECTION_LETTERS, type SectionLetter } from "../document/model.ts";
 import { isPatchingSheet } from "../document/patching.ts";
 import { drawingNumber, findSheet, isAuthoredSheetKind, isInSet, type Sheet } from "../document/sheet.ts";
-import { renumberPlan } from "../document/sheet-actions.ts";
+import { renumberPlan, sheetMoveRefusal } from "../document/sheet-actions.ts";
 import { openDeleteSheet } from "./sheet-delete.ts";
 import { floatBeside } from "../shell/float.ts";
 import { addSheetAt, esc, icon, menuButton, moveSheetTo, nextFloor, renameSheet, sectionOfSheet, sheetHost, sheetTitle } from "./sheet-manage.ts";
@@ -68,6 +68,8 @@ export function openSheetMenu(input: { sheetId: string; x: number; y: number; an
   const where = doc ? sectionOfSheet(doc, input.sheetId) : null;
   if (!host || !doc || !sheet || !where) return;
   const patching = isPatchingSheet(sheet);
+  // A Sheet Plot keeps in place (a riser, a schedule, a detail, the Patching Schedule): its moves are greyed out, and the menu says why.
+  const fixed = sheetMoveRefusal(sheet);
   const sections = SECTION_LETTERS.map((letter) => {
     const title = doc.sections.find((item) => item.letter === letter)?.title ?? "";
     return `<option value="${letter}" ${letter === where.letter ? "selected" : ""}>${letter}${title ? ` · ${esc(title)}` : ""}</option>`;
@@ -84,9 +86,10 @@ export function openSheetMenu(input: { sheetId: string; x: number; y: number; an
     ${menuButton("duplicate", "Duplicate…", icon("copy", 14), patching)}
     ${menuButton("add", `Add Sheet after ${drawingNumber(sheet.id)}`, icon("plus", 14), patching)}
     <div class="menu-rule" role="separator"></div>
-    ${menuButton("up", "Move earlier", icon("chev", 14), patching || where.index === 0, keyText("sheet-earlier"))}
-    ${menuButton("down", "Move later", icon("chev", 14), patching || where.index >= where.count - 1, keyText("sheet-later"))}
-    <label class="menu-field"><span>Section</span><span class="pp-select"><select data-sheet-section ${patching ? "disabled" : ""} aria-label="Move to Section">${sections}</select><svg class="pp-caret" viewBox="0 0 12 12" aria-hidden="true"><path d="m3 4.5 3 3 3-3"/></svg></span></label>
+    ${menuButton("up", "Move earlier", icon("chev", 14), Boolean(fixed) || where.index === 0, keyText("sheet-earlier"))}
+    ${menuButton("down", "Move later", icon("chev", 14), Boolean(fixed) || where.index >= where.count - 1, keyText("sheet-later"))}
+    <label class="menu-field"><span>Section</span><span class="pp-select"><select data-sheet-section ${fixed ? "disabled" : ""} aria-label="Move to Section">${sections}</select><svg class="pp-caret" viewBox="0 0 12 12" aria-hidden="true"><path d="m3 4.5 3 3 3-3"/></svg></span></label>
+    ${fixed && !patching ? `<p class="menu-note" data-sheet-fixed>${esc(fixed)}.</p>` : ""}
     <label class="menu-field"><span>Floor in the building</span><input data-sheet-floor type="text" spellcheck="false" autocomplete="off" title="1 and up, or P1 below grade" value="${floorLabel(sheet.buildingFloor)}" ${patching ? "disabled" : ""} /></label>
     <div class="menu-rule" role="separator"></div>
     ${inSetItem(sheet)}

@@ -23,8 +23,8 @@ import { fillKey, WALL_SOLID_GRAY, type PaintFill } from "./fill-style.ts";
 export type WallInput = { readonly id: string; readonly geom: WallGeom; readonly paint?: PaintFill | { readonly kind: "none" } };
 
 /** One edge of a merged outline and the Stroke weight of the wall it is a face of. */
-/** One outline edge, with its own wall's Stroke weight and dash (paper inches; empty is solid). */
-export type WallEdge = { readonly a: Point; readonly b: Point; readonly weightIn: number; readonly dash?: readonly number[] };
+/** One outline edge, with its own wall's Stroke weight, dash (paper inches; empty is solid) and color. */
+export type WallEdge = { readonly a: Point; readonly b: Point; readonly weightIn: number; readonly dash?: readonly number[]; readonly color?: string };
 
 /** One merged piece of wall: the outer ring first, then any holes (the rooms). */
 export type WallBody = {
@@ -32,7 +32,9 @@ export type WallBody = {
   readonly filled: boolean;
   /** The heaviest Stroke weight of the walls merged into this body, paper inches (wall-scene.ts). */
   readonly weightIn?: number;
-  /** Set only when the joined walls differ in weight or any is dashed: each outline edge with its own wall's weight and dash. */
+  /** The walls' Outline color when they share one (wall-scene.ts); missing reads as the scene's. */
+  readonly color?: string;
+  /** Set only when the joined walls differ in weight or color, or any is dashed: each outline edge with its own wall's look. */
   readonly edges?: readonly WallEdge[];
 };
 
