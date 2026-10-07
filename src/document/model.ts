@@ -249,6 +249,7 @@ import { adoptSwitchDevices, autoLandNew, newSwitchName, rehomeLanded } from "./
 import { closetsOf, equipmentOf } from "./links/types.ts";
 import { withAmpZoneLines } from "./systems/paging-zones.ts";
 import { closetSpotPt, closetSpotsInStep, drawClosetSpot, withoutShape } from "./closet-spot.ts";
+import { renameClosetWords } from "./closet-rename.ts";
 import {
   applyTypicalAction,
   isTypicalAction,
@@ -2030,7 +2031,7 @@ function applyActionCore(input: {
       const merged = { ...document, ...changed, project: { ...document.project, updatedAt: nowIso(input.now) } };
       // The Inside words and the closet card's "by others" are one setting (closet-network.ts).
       const synced = action.type === "editCloset" && action.patch.contents !== undefined ? syncSettingToContents(merged, action.closetId) : merged;
-      return action.type === "editCloset" ? renameClosetSwitch(document, synced, action.closetId) : synced;
+      return action.type === "editCloset" ? renameClosetWords(document, renameClosetSwitch(document, synced, action.closetId), action.closetId) : synced;
     } catch (error) {
       throw new PlotDocumentError(error instanceof LinkError || error instanceof ClosetError ? error.message : "That link edit could not be made");
     }
