@@ -155,6 +155,14 @@ describe("bughunt 15: clinic", { timeout: 180000 }, () => {
     expect(compare.outOfDate).toBe(true);
   });
 
+  it("lists an intercom door on the Access Control Point Schedule, controlled by its intercom", async () => {
+    await ok("device", "add", CLINIC, "--block", "IC", "--sheet", "B01", "--at", "17.4,16.4", "--door", "100", "--location", "Lobby");
+    const row = (await cells(CLINIC, "access")).find((cell) => cell["Point Name"] === "100")!;
+    expect(row["Termination Enclosure"]).toBe("IC-1-01");
+    expect(row["Access Control Board"]).toBe("The intercom controls it");
+    expect(row["Typical Wiring Detail"]).toMatch(/^A9/);
+  });
+
   it("reads 'For a fail-safe lock, land ...' as a step, not as what A7's lock is", () => {
     expect(fireWordsAgainst("For a fail-safe lock, land L4 Red on NC.", "Fail Secure")).toEqual([]);
     expect(fireWordsAgainst("Fail-safe lock unlocks on a fire alarm.", "Fail Secure")).toHaveLength(1);
