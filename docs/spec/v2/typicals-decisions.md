@@ -590,3 +590,13 @@ Look: `scripts/tab-card-width-look.mjs` (Sample School, Two-Story, Demo Office a
 - 2026-10-06 (made by Claude, Isaiah may overrule): Move plan says how in its strip only ("Drag or use the arrow keys to move the plan and your unlocked work."); the toast that repeated it is gone.
 - 2026-10-06 (made by Claude, Isaiah may overrule): While a strip widens a short job's card, +, the Sheet list and split sit at the card's right end.
 - 2026-10-06 (made by Claude, Isaiah may overrule): `plot schedule set` names every other row its edit changed (`alsoChanged`, and "It also changed D-1-06's Port from Reader 1 to Reader 2.").
+
+### Control sweep 2 (`docs/ui/control-sweep/SWEEP-2.md`)
+
+- 2026-10-07 (made by Claude, Isaiah may overrule): The riser's "shows these systems" boxes, on the riser card and in the Closets pane, list only the systems the riser draws on this job, plus any you hid. A system with nothing on the riser (no paging yet, an intercom that rides a reader door) has no box, since it could change nothing.
+- 2026-10-07 (made by Claude, Isaiah may overrule): A note that names a page (`{sheet:riser}`) keeps that page's number after you Detach it: the page is still the riser to whoever reads the note. Plot's own page wins when there is one.
+- 2026-10-07 (made by Claude, Isaiah may overrule): A Model you type on a camera prints as its Camera Part Number on the Camera Schedule, over the Typical's part. Manufacturer still comes from the Typical.
+- 2026-10-07 (made by Claude, Isaiah may overrule): A schedule with no rows shows only where it will print and Take off the set under Print; its columns and order show once it has a row.
+- 2026-10-07 (made by Claude, Isaiah may overrule): A right-click on a schedule cell outside the pick picks that cell first, as Excel does. Copy, Paste and Clear on that menu act on what was picked when the menu opened.
+- 2026-10-07 (made by Claude, Isaiah may overrule): A cable label from a Schneider drawing whose first part is a number (Rock Center's "310-Fyy-Czz") takes the Typical's label rule instead, so the Verkada bullet camera's cables read C-01-14, as every other camera's do. A label that starts with letters (PA-yy-zz) keeps them.
+- 2026-10-07 (made by Claude, Isaiah may overrule): A schedule import says the file's own name ("Imported from rows.csv"), not "Excel".
