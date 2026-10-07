@@ -1,32 +1,60 @@
-/* The color popover's picker (src/shell/color-popover.ts), after Kibo UI's color
-   picker: a rounded saturation square, round hue and opacity bars with white
-   thumbs, then the eyedropper, hex and opacity fields on one row. Tokens only;
-   the bar's own color comes in as --cp-color. */
+/* The color popover (src/shell/color-popover.ts), after Kibo UI's and Figma's
+   pickers: a compact 224 px card on a 12 / 8 px rhythm, small swatches, the
+   saturation square at the card's width, slim hue and opacity bars, and one
+   row of 28 px controls at the foot. Tokens only; the bar's own color comes
+   in as --cp-color. The rules reset base.css's label and input margins and
+   padding, which pushed the foot row out of line (Isaiah, live v118). */
 
-.fs-color-pop {
-  width: 236px;
+.fs-pop.fs-color-pop {
+  width: 224px;
   gap: var(--sp-2);
+  padding: var(--sp-3);
+}
+
+.fs-color-pop .fs-pop-head {
+  margin: 0;
+  font-size: var(--text-sm);
+  line-height: var(--lh-sm);
+}
+
+.fs-color-pop .fs-pop-sub {
+  margin: var(--sp-05) 0 calc(var(--sp-1) * -1);
+  padding: 0;
+  color: var(--ink-muted);
+  font-size: 11px;
+  line-height: 14px;
+  letter-spacing: 0.4px;
+  text-transform: uppercase;
+}
+
+.fs-color-pop .sw-group {
+  --sw-size: 18px;
+  grid-template-columns: repeat(6, var(--sw-size));
+  justify-content: space-between;
+  row-gap: var(--sp-2);
+  padding: 0 var(--sp-05);
 }
 
 .fs-color-pop .fs-picker {
-  height: 172px;
+  width: 100%;
+  height: 148px;
 }
 
 .fs-color-pop .fs-picker::part(saturation) {
-  border-radius: var(--r-control);
   border-bottom: 0;
+  border-radius: var(--r-small);
 }
 
 .fs-color-pop .fs-picker::part(hue) {
-  flex: 0 0 12px;
-  margin-top: var(--sp-2);
+  flex: 0 0 10px;
+  margin-top: var(--sp-25);
   border-radius: 999px;
 }
 
 .fs-color-pop .fs-picker::part(saturation-pointer),
 .fs-color-pop .fs-picker::part(hue-pointer) {
-  width: 16px;
-  height: 16px;
+  width: 14px;
+  height: 14px;
   border-width: 2px;
   box-shadow: var(--shadow-popover);
 }
@@ -36,8 +64,8 @@
   --cp-check: conic-gradient(var(--hairline-strong) 25%, var(--paper) 0 50%, var(--hairline-strong) 0 75%, var(--paper) 0) 0 0 / 8px 8px;
   position: relative;
   flex: none;
-  height: 12px;
-  margin: 0 var(--sp-2);
+  height: 10px;
+  margin: 0;
   border-radius: 999px;
   background: linear-gradient(to right, transparent, var(--cp-color)), var(--cp-check);
   box-shadow: inset 0 0 0 1px var(--hairline-strong);
@@ -49,8 +77,8 @@
   position: absolute;
   top: 50%;
   left: var(--cp-at);
-  width: 16px;
-  height: 16px;
+  width: 14px;
+  height: 14px;
   border: 2px solid var(--paper);
   border-radius: 50%;
   background: linear-gradient(var(--cp-color), var(--cp-color)), var(--cp-check);
@@ -64,80 +92,96 @@
   box-shadow: inset 0 0 0 1px var(--hairline-strong), var(--focus-ring);
 }
 
-.cp-alpha:focus-visible .cp-alpha-thumb {
-  transform: translate(-50%, -50%) scale(1.15);
-}
-
+/* The foot: eyedropper, hex and opacity on one 28 px row. Each control is a
+   28 px box with the control radius; the "#" and "%" sit inside their boxes on
+   the words' baseline. Only the hex field grows. */
 .cp-row {
   display: flex;
+  flex-wrap: nowrap;
   align-items: center;
-  gap: var(--sp-1);
-}
-
-.cp-dropper {
-  display: inline-grid;
-  flex: none;
-  place-items: center;
-  width: var(--h-control);
+  gap: var(--sp-15);
   height: var(--h-control);
-  padding: 0;
-  border: 0;
-  border-radius: var(--r-control);
-  background: var(--fill);
-  color: var(--ink-muted);
-  cursor: pointer;
+  margin: 0;
 }
 
-.cp-dropper:hover {
-  color: var(--ink);
-}
-
-.cp-dropper:focus-visible {
-  outline: none;
-  box-shadow: var(--focus-ring);
-}
-
-.cp-row .cp-hex {
-  flex: 1;
-  min-width: 0;
-}
-
-.cp-pct {
+.fs-color-pop .cp-dropper,
+.fs-color-pop .cp-field {
+  box-sizing: border-box;
   display: flex;
-  flex: none;
   align-items: center;
-  gap: 2px;
-  width: 64px;
   height: var(--h-control);
-  padding: 0 var(--sp-15);
+  margin: 0;
   border: 1px solid transparent;
   border-radius: var(--r-control);
   background: var(--fill);
   color: var(--ink-muted);
+  font: var(--weight-regular) var(--text-sm) / var(--lh-sm) var(--font-mono);
 }
 
-.cp-pct:focus-within {
+.fs-color-pop .cp-dropper {
+  flex: none;
+  justify-content: center;
+  width: var(--h-control);
+  padding: 0;
+  cursor: pointer;
+}
+
+.fs-color-pop .cp-dropper:hover {
+  color: var(--ink);
+}
+
+.fs-color-pop .cp-dropper:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
+}
+
+.fs-color-pop .cp-field {
+  gap: var(--sp-05);
+  padding: 0 var(--sp-2);
+}
+
+.fs-color-pop .cp-hex {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.fs-color-pop .cp-pct {
+  flex: 0 0 56px;
+  width: 56px;
+}
+
+.fs-color-pop .cp-field input {
+  box-sizing: border-box;
+  flex: 1 1 auto;
+  width: 100%;
+  min-width: 0;
+  height: 100%;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  outline: none;
+  background: transparent;
+  box-shadow: none;
+  color: var(--ink);
+  font: inherit;
+  text-transform: lowercase;
+}
+
+.fs-color-pop .cp-pct input {
+  text-align: right;
+}
+
+.fs-color-pop .cp-field:focus-within {
   border-color: var(--accent);
 }
 
-.cp-pct:has(input[aria-invalid="true"]) {
+.fs-color-pop .cp-field:has(input[aria-invalid="true"]) {
   border-color: var(--error);
 }
 
-.cp-pct input {
-  width: 100%;
-  min-width: 0;
-  border: 0;
-  background: transparent;
-  color: var(--ink);
-  font: var(--weight-regular) var(--text-sm) / var(--lh-sm) var(--font-mono);
-  padding: 0;
-  text-align: right;
-  outline: none;
-}
-
 @media (max-width: 700px) {
-  .fs-color-pop {
-    width: min(280px, calc(100vw - 16px));
+  .fs-pop.fs-color-pop {
+    width: 224px;
   }
 }
