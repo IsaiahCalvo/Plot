@@ -32,7 +32,9 @@ describe("UI audit 6", () => {
     expect(LABEL_ROOM).toBeGreaterThanOrEqual(1.2 * PX_PER_IN);
     expect(GRID_LABEL_ROOM).toBeGreaterThanOrEqual(4.8 * PX_PER_IN);
     const page = readFileSync(new URL("../src/sheet/set-page.ts", import.meta.url), "utf8");
-    expect(page).toContain("this.box.room * cam.zoom < LABEL_PX + LABEL_CLEAR_PX");
+    // Bughunt 13: never a chip on the page; the name is cut to the gap above and stays clear of the page above.
+    expect(page).toContain("this.box.room * cam.zoom - LABEL_CLEAR_PX / 2");
+    expect(page).not.toContain("is-inside");
   });
 
   it("makes a Pending RFI's words a growing text box that prints on one line", () => {
