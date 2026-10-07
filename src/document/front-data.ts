@@ -169,7 +169,21 @@ export function legendSymbolRows(host: FrontHost): { rows: LegendSymbol[]; style
     };
     return [...keys].map(([key, placed]) => ({ ...row, figure: key, placed, name: named(key) }));
   });
-  return { rows, style };
+  return { rows: sameSymbolOnce(rows), style };
+}
+
+/**
+ * Two Blocks that draw the same symbol with the same words print one Legend row (UI audit 19): a Verkada
+ * CB53 and a plain camera on the CB53 bullet Typical both read "Bullet camera, exterior (CB53-E)".
+ */
+function sameSymbolOnce(rows: readonly LegendSymbol[]): LegendSymbol[] {
+  const out: LegendSymbol[] = [];
+  for (const row of rows) {
+    const twin = out.findIndex((kept) => kept.figure === row.figure && kept.name === row.name);
+    if (twin < 0) out.push(row);
+    else out[twin] = { ...out[twin]!, placed: out[twin]!.placed + row.placed };
+  }
+  return out;
 }
 
 /** Cable codes the set uses: on its Devices and its printed Typicals, with a composite's members. */
