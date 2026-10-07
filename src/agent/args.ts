@@ -1,4 +1,5 @@
 import { existsSync, readFileSync } from "node:fs";
+import { FLOOR_HINT, parseFloor } from "../document/floor-label.ts";
 
 /**
  * Command-line words in, a plain object out: positionals in order, then
@@ -100,4 +101,13 @@ export function parsePairArg(args: Args, name: string, hint: string): { x: numbe
   const parts = value.split(/[,\s]+/).filter(Boolean).map(Number);
   if (parts.length !== 2 || parts.some((n) => !Number.isFinite(n))) throw new ArgsError(`--${name} takes two numbers, like 12.5,8`);
   return { x: parts[0]!, y: parts[1]! };
+}
+
+/** A building floor flag: "2", "P1" (the first level below grade) or "-1". */
+export function floorFlag(args: Args, name = "floor"): number | undefined {
+  const value = flag(args, name);
+  if (value === undefined) return undefined;
+  const floor = parseFloor(value);
+  if (floor === null) throw new ArgsError(`${FLOOR_HINT}, not "${value}"`);
+  return floor;
 }

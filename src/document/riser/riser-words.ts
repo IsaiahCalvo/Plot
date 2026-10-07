@@ -74,6 +74,12 @@ export function missingCableText(kind: CableSpec["kind"] | undefined): string {
   return "Cable not set";
 }
 
+/** Where the raised "st" or "th" sits in floorName's words ([0, 0] below grade: "Level P1" has none). */
+export function floorSup(floor: number): [number, number] {
+  const digits = String(floor).length;
+  return floor < 0 ? [0, 0] : [digits, digits + 2];
+}
+
 /** Sum cable items by code, in first-seen order. */
 export function addCables(into: CableItem[], items: readonly CableItem[], times = 1): CableItem[] {
   for (const item of items) {
@@ -84,8 +90,9 @@ export function addCables(into: CableItem[], items: readonly CableItem[], times 
   return into;
 }
 
-/** "4th Floor", "1st Floor", "Building B, 2nd Floor". */
+/** "4th Floor", "1st Floor", "Building B, 2nd Floor"; "Level P1" below grade. */
 export function floorName(floor: number, building = ""): string {
+  if (floor < 0) return building ? `${building}, Level P${-floor}` : `Level P${-floor}`;
   const tens = floor % 100;
   const suffix = tens >= 11 && tens <= 13 ? "th" : ({ 1: "st", 2: "nd", 3: "rd" } as Record<number, string>)[floor % 10] ?? "th";
   const name = `${floor}${suffix} Floor`;

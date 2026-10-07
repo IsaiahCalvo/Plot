@@ -1,3 +1,4 @@
+import { isBuildingFloor } from "./floor-label.ts";
 import { devicesOfSeriesOnFloor, formatDeviceName, nextSequence, requireSeries, type Device, type Stencil } from "./device.ts";
 
 /**
@@ -49,7 +50,7 @@ export function sheetFloorsOf(sections: readonly { readonly sheets: readonly { r
  */
 function floorOf(device: Device, sheetFloors: SheetFloors | undefined): number {
   const floor = device.placement.kind === "placed" ? sheetFloors?.get(device.placement.sheetId) : undefined;
-  return floor !== undefined && floor >= 1 ? floor : device.buildingFloor;
+  return floor !== undefined && isBuildingFloor(floor) ? floor : device.buildingFloor;
 }
 
 export function renumberPlan(input: {

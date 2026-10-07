@@ -1,3 +1,4 @@
+import { FLOOR_HINT, isBuildingFloor } from "../floor-label.ts";
 import type { Device } from "../device.ts";
 import {
   closetsOf,
@@ -56,6 +57,11 @@ function newId(prefix: string): string {
   return `${prefix}:${crypto.randomUUID()}`;
 }
 
+/** A closet's floor: 1 and up, or below grade (P1 is -1). */
+function closetFloor(floor: number): void {
+  if (!isBuildingFloor(floor)) throw new LinkError(FLOOR_HINT);
+}
+
 function need<T extends { id: string }>(items: readonly T[], id: string, what: string): T {
   const found = items.find((item) => item.id === id);
   if (!found) throw new LinkError(`That ${what} is not in this job`);
@@ -93,9 +99,11 @@ export function applyLinkAction(host: LinkHost, action: LinkAction): Partial<Lin
   const equipment = equipmentOf(host);
   switch (action.type) {
     case "addCloset":
+      closetFloor(action.closet.buildingFloor);
       return { closets: [...closets, { ...action.closet, id: action.closet.id ?? newId("closet"), name: closetName(action.closet.name ?? ""), room: (action.closet.room ?? "").trim() }] };
     case "editCloset": {
       need(closets, action.closetId, "closet");
+      if (action.patch.buildingFloor !== undefined) closetFloor(action.patch.buildingFloor);
       const name = action.patch.name === undefined ? undefined : closetName(action.patch.name);
       return { closets: closets.map((item) => (item.id === action.closetId ? { ...item, ...action.patch, ...(name ? { name } : {}) } : item)) };
     }

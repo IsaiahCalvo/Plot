@@ -1,3 +1,4 @@
+import { floorText as floorWords } from "../floor-label.ts";
 import { gearClosetName, type WallFieldHost } from "../wall-fields/closets.ts";
 import { panelJob, type PanelHost } from "../panel-layout/index.ts";
 import type { LinkLists } from "../links/types.ts";
@@ -185,7 +186,7 @@ export function locationOf(device: Device, host?: Pick<SetScheduleHost, "devices
 }
 
 export function floorText(floor: number): string {
-  return `Floor ${floor}`;
+  return floorWords(floor);
 }
 
 /** Devices in floor, then tag order: the order Schneider's schedules read. */
@@ -220,7 +221,9 @@ export function cableTag(rule: string, device: Pick<Device, "buildingFloor" | "s
   const last = runs[runs.length - 1]!;
   const swap = (run: RegExpMatchArray, value: number): void => {
     const at = run.index ?? 0;
-    out = out.slice(0, at) + pad(value, run[0].length) + out.slice(at + run[0].length);
+    // A floor below grade prints P1, never "-1" (bughunt 18).
+    const text = value < 0 ? `P${-value}` : pad(value, run[0].length);
+    out = out.slice(0, at) + text + out.slice(at + run[0].length);
   };
   // Right to left, so each swap keeps the earlier runs where they were.
   swap(last, device.sequence);

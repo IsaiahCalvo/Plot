@@ -1,3 +1,4 @@
+import { floorLabel } from "../floor-label.ts";
 import type { Device } from "../device.ts";
 import { GEAR, PORTS_PER_PANEL, PORTS_PER_SWITCH, RACK_BY_CHOICE, RACKS, switchFor, type Equipment, type RackChoice, type SwitchMaker } from "./catalog.ts";
 import type { Closet } from "./closets.ts";
@@ -116,7 +117,7 @@ export function rackFor(input: RackInput): RackOut | null {
   for (const g of top) { at -= g.units!; placed.push({ ...g, rackU: { at: at + 1, units: g.units! } }); }
   let low = 1;
   for (const g of bottom.slice().reverse()) { placed.push({ ...g, rackU: { at: low, units: g.units! } }); low += g.units!; }
-  const plotFrame = make(frameEq, "rack", `RACK-${input.closet.floor}-01`, others || choice === "existing");
+  const plotFrame = make(frameEq, "rack", `RACK-${floorLabel(input.closet.floor)}-01`, others || choice === "existing");
   const onWall = frameEq.id !== "RACK45";
   const frame = editBox(plotFrame, edits?.get("rack"), onWall).item ?? plotFrame;
   return { frame, items: placed.sort((a, b) => b.rackU!.at - a.rackU!.at), onWall, ...(warning ? { warning } : {}) };

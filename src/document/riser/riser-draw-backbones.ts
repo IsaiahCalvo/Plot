@@ -1,3 +1,4 @@
+import { floorAbove, floorBelow } from "../floor-label.ts";
 import { findCableType } from "../cable-types.ts";
 import { closetLabel, closetLabelIn, sameBuilding, type Backbone } from "../closets.ts";
 import type { BuildingPage, DrawInput, Placed, PlacedBox } from "./riser-draw.ts";
@@ -108,8 +109,8 @@ export function drawBackbones(input: DrawInput, page: BuildingPage, placed: Plac
       if (!sameBuilding(closet.building, page.building)) {
         const at = pageOfFloor(input.pages, closet.building, closet.buildingFloor);
         lane.top.push([`To ${closetLabel(closet)}, ${floorName(closet.buildingFloor)}, ${buildingName(closet.building)}${at >= 0 ? ` (See ${input.numbers[at]})` : ""}`]);
-      } else if (closet.buildingFloor > high) lane.top.push(continuation(high + 1));
-      else if (closet.buildingFloor < low) lane.bottom.push(continuation(low - 1));
+      } else if (closet.buildingFloor > high) lane.top.push(continuation(floorAbove(high)));
+      else if (closet.buildingFloor < low) lane.bottom.push(continuation(floorBelow(low)));
     });
     // Between two columns on one floor the run goes down each lane and across the band's foot, under the
     // closets' words (CLI-E2E-2). Elsewhere no line is drawn along the floor: each end's label names the other closet.

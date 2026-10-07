@@ -1,3 +1,4 @@
+import { parseFloor } from "./floor-label.ts";
 import { tagCounterKey, type Device, type Series, type Stencil, type TagCounters } from "./device.ts";
 
 /**
@@ -25,8 +26,11 @@ function seriesPattern(series: Series): SeriesPattern {
   const parts = series.pieces.map((piece) => {
     if (piece.kind === "text") return escapeTagText(piece.value);
     group += 1;
-    if (piece.kind === "floor") floorGroup = group;
-    else sequenceGroup = group;
+    if (piece.kind === "floor") {
+      floorGroup = group;
+      return "(\\d+|P\\d+)";
+    }
+    sequenceGroup = group;
     return "(\\d+)";
   });
   const pattern = sequenceGroup < 0 || floorGroup < 0 ? null : { re: new RegExp(`^${parts.join("-")}$`, "i"), floorGroup, sequenceGroup };
@@ -40,9 +44,9 @@ export function tagInSeries(name: string, series: Series): { floor: number; sequ
   if (!pattern) return null;
   const match = pattern.re.exec(name.trim());
   if (!match) return null;
-  const floor = Number(match[pattern.floorGroup]);
+  const floor = parseFloor(match[pattern.floorGroup]);
   const sequence = Number(match[pattern.sequenceGroup]);
-  if (!Number.isInteger(floor) || floor < 1 || !Number.isInteger(sequence) || sequence < 1) return null;
+  if (floor === null || !Number.isInteger(sequence) || sequence < 1) return null;
   return { floor, sequence };
 }
 

@@ -1,3 +1,4 @@
+import { floorLabel } from "../floor-label.ts";
 import { deviceField, type Device } from "../device.ts";
 import { fmt, runLengths } from "../systems/host.ts";
 import { lensDevices, LENS_ROLE_WORDS, strobeProduct, type LensRole } from "../systems/lens-roles.ts";
@@ -62,7 +63,7 @@ export function lensSchedule(host: SetScheduleHost): SetTable {
       cells: [
         device.name,
         locationOf(device, host),
-        String(device.buildingFloor),
+        floorLabel(device.buildingFloor),
         device.description || LENS_ROLE_WORDS[role],
         product?.maker ?? "",
         deviceField(device, "model") || product?.model || "",
@@ -79,7 +80,7 @@ export function lensSchedule(host: SetScheduleHost): SetTable {
   const auto = (device: Device) => {
     const cells = row(device, "exp").cells.slice();
     cells[1] = "";
-    cells[2] = String(power.floor);
+    cells[2] = floorLabel(power.floor);
     cells[3] = "LENS Expansion (Plot adds it; see the wall layout)";
     for (const i of [7, 9, 10, 11]) cells[i] = "";
     return { deviceIds: [] as string[], cells };

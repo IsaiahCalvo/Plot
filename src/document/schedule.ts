@@ -1,3 +1,4 @@
+import { parseFloor } from "./floor-label.ts";
 import type { Sheet } from "./sheet.ts";
 import { drawingNumber } from "./sheet.ts";
 import { layerIdForCategory } from "./layers.ts";
@@ -416,13 +417,13 @@ function parseFloorSequence(tag: string, series: Series): { floor: number; seque
   if (prefix.length === 0) {
     return null;
   }
-  const match = new RegExp(`^${escapeRegExp(prefix)}-(\\d+)-(\\d+)$`).exec(tag);
+  const match = new RegExp(`^${escapeRegExp(prefix)}-(\\d+|[Pp]\\d+)-(\\d+)$`).exec(tag);
   if (!match) {
     return null;
   }
-  const floor = Number(match[1]);
+  const floor = parseFloor(match[1]);
   const sequence = Number(match[2]);
-  if (!Number.isInteger(floor) || floor < 1 || !Number.isInteger(sequence) || sequence < 1) {
+  if (floor === null || !Number.isInteger(sequence) || sequence < 1) {
     return null;
   }
   return { floor, sequence };

@@ -1,3 +1,4 @@
+import { floorLabel } from "../floor-label.ts";
 import type { Device } from "../device.ts";
 import type { Equipment } from "../wall-fields/catalog.ts";
 import { EXP_CAB, LENS_CAB, LENS2_CAB } from "../typical-gen/presets/lens-parts.ts";
@@ -58,7 +59,7 @@ export function lensWall<C extends ClosetLike>(host: Host, closets: readonly C[]
   const heads = list.filter((x) => isHead(x.role));
   const head2 = heads.length > 0 && heads.every((x) => x.role === "head2");
   // No head end on the plan yet: the power math still needs one.
-  const headDevice = heads[0]?.device ?? { ...list[0]!.device, id: "virtual:head", name: `LENS-${floor}-01`, fields: {} };
+  const headDevice = heads[0]?.device ?? { ...list[0]!.device, id: "virtual:head", name: `LENS-${floorLabel(floor)}-01`, fields: {} };
   const work: LensDevice[] = heads.length ? [...list] : [{ device: headDevice as Device, role: "headIp" }, ...list];
   // One expansion count for the job (lens-power.ts lensPlan): the checker, schedule and riser read the same.
   const power = lensPlan(work, heads.length ? undefined : floor);

@@ -292,6 +292,7 @@ import { applyCustomTableAction, CustomTableError, isCustomTableAction, type Cus
 import { applyHandGearAction, HandGearError, isHandGearAction, type HandGearAction } from "./hand-gear-actions.ts";
 import { handLayoutField } from "./hand-gear.ts";
 import { withCustomPages } from "./tables/custom-pages.ts";
+import { isBuildingFloor } from "./floor-label.ts";
 
 export const PLOT_KIND = "plot.plt" as const;
 export const PLOT_VERSION = 1 as const;
@@ -3337,7 +3338,7 @@ function parseSheet(value: unknown, projectName: string): Sheet {
   };
   let buildingFloor = 1;
   if (value.buildingFloor !== undefined) {
-    if (typeof value.buildingFloor !== "number" || !Number.isInteger(value.buildingFloor) || value.buildingFloor < 1) {
+    if (!isBuildingFloor(value.buildingFloor)) {
       throw new PlotDocumentError("A Sheet's building floor is damaged.");
     }
     buildingFloor = value.buildingFloor;

@@ -1,3 +1,4 @@
+import { floorAbove } from "../document/floor-label.ts";
 import "../styles/sheets-history.css";
 import { nextSheetId, type PlotAction, type PlotDocument, type SectionLetter } from "../document/model.ts";
 import { isPatchingSheet } from "../document/patching.ts";
@@ -74,7 +75,7 @@ export function addSheetAt(letter: SectionLetter, floor: number, index?: number,
 /** The floor a new Sheet in a Section most likely is: one above the highest there. */
 export function nextFloor(document: PlotDocument, letter: SectionLetter): number {
   const floors = document.sections.find((item) => item.letter === letter)?.sheets.filter((sheet) => !isPatchingSheet(sheet)).map((sheet) => sheet.buildingFloor) ?? [];
-  return floors.length > 0 ? Math.max(...floors) + 1 : 1;
+  return floors.length > 0 ? floorAbove(Math.max(...floors)) : 1;
 }
 
 /** Rename in place over the row or tab that was clicked. */

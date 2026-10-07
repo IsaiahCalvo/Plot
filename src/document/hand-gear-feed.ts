@@ -1,3 +1,4 @@
+import { floorLabel } from "./floor-label.ts";
 import { boxPart, rackItems, type HandBox, type HandLayout } from "./hand-gear.ts";
 import type { HandPart } from "./hand-parts.ts";
 import type { EnclosureRow } from "./gear-model/enclosure-schedule.ts";
@@ -84,7 +85,7 @@ export function handEnclosureRows(host: FeedHost): EnclosureRow[] {
       // The panel layout this row names already says it: its own row would list it twice.
       if (feed.layout.kind === "wall" && drawing) seen.add(`${drawing}|${box.tag.toLowerCase()}`);
       const notes = [`From your layout ${number(feed.sheetId)}`, box.byOthers ? "By others" : "", feed.closet ? "" : "Not tied to a closet"].filter(Boolean).join(". ");
-      rows.push({ floor: feed.closet ? String(feed.closet.floor) : "", location, name: box.tag, description: describe(part), partNumber: part.partNumber, panelType: "", drawing, notes });
+      rows.push({ floor: feed.closet ? floorLabel(feed.closet.floor) : "", location, name: box.tag, description: describe(part), partNumber: part.partNumber, panelType: "", drawing, notes });
     }
   }
   return rows;

@@ -1,3 +1,4 @@
+import { floorText } from "../floor-label.ts";
 import { deviceField } from "../device.ts";
 import { fireAlarmWords, releasesOnFire } from "../typical-gen/lock-fail.ts";
 import type { Landing, PanelBuild, PlacedSupply } from "./build.ts";
@@ -17,7 +18,7 @@ import { boardName, distributionName, verkadaBoxTag } from "./names.ts";
 /** The Typical Wiring Detail for the doors landing on one board or supply: "A1 (L01)". */
 export type DetailOf = (build: PanelBuild, landings: readonly PanelBuild["landings"][number][]) => string;
 
-const where = (b: PanelBuild) => b.panel.room || `Floor ${b.panel.device.buildingFloor} closet`;
+const where = (b: PanelBuild) => b.panel.room || `${floorText(b.panel.device.buildingFloor)} closet`;
 /** A supply in its own box is its own enclosure, named as its tag, the same as the wall and G01. */
 const enclosureOf = (b: PanelBuild, s: PlacedSupply) => (s.outside ? s.enclosureTag ?? s.tag : b.panel.tag);
 /** Floor fallback written as the wall field names a closet it found by floor ("Floor 1 closet"). */

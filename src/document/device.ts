@@ -5,6 +5,7 @@ import { parseDeviceCable, parseDeviceTypical, type DeviceCableLink, type Device
 import { parseDeviceView, type DeviceView } from "./view-cone.ts";
 import { parseDeviceRange, type DeviceRange } from "./range.ts";
 import { parseMovedFrom, parseStatus, type DeviceStatus, type MovedFrom } from "./device-status.ts";
+import { FLOOR_HINT, floorLabel, parseFloor } from "./floor-label.ts";
 
 export const DEVICE_DELETE_MODES = ["resequence", "gap"] as const;
 export type DeviceDeleteMode = (typeof DEVICE_DELETE_MODES)[number];
@@ -584,7 +585,7 @@ export function formatDeviceName(series: Series, buildingFloor: number, sequence
         return piece.value;
       }
       if (piece.kind === "floor") {
-        return String(buildingFloor);
+        return floorLabel(buildingFloor);
       }
       return String(sequence).padStart(piece.width, "0");
     })
@@ -663,7 +664,7 @@ function escapeTagText(value: string): string {
 /** The number a tag carries when it reads as this Series on this floor ("C-1-100" is 100), else null. */
 export function sequenceInName(name: string, series: Series, buildingFloor: number): number | null {
   if (!series.pieces.some((piece) => piece.kind === "sequence")) return null;
-  const parts = series.pieces.map((piece) => (piece.kind === "text" ? escapeTagText(piece.value) : piece.kind === "floor" ? String(buildingFloor) : "(\\d+)"));
+  const parts = series.pieces.map((piece) => (piece.kind === "text" ? escapeTagText(piece.value) : piece.kind === "floor" ? floorLabel(buildingFloor) : "(\\d+)"));
   const match = new RegExp(`^${parts.join("-")}$`, "i").exec(name.trim());
   const value = match ? Number(match[1]) : Number.NaN;
   return Number.isInteger(value) && value >= 1 ? value : null;
@@ -698,11 +699,12 @@ export function dropSizeInches(block: Block, sheet: Sheet, symbolSizeIn = DEFAUL
   return { widthIn: UNSCALED_DROP_IN, heightIn: UNSCALED_DROP_IN };
 }
 
-export function requireBuildingFloor(value: number): number {
-  if (typeof value !== "number" || !Number.isInteger(value) || value < 1) {
-    throw new Error("Type a building floor of 1 or more");
+export function requireBuildingFloor(value: number | string): number {
+  const floor = parseFloor(value);
+  if (floor === null) {
+    throw new Error(FLOOR_HINT);
   }
-  return value;
+  return floor;
 }
 
 export function requireViewportPoint(sheet: Sheet, xIn: number, yIn: number): { xIn: number; yIn: number } {

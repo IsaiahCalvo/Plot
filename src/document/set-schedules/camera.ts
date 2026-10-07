@@ -1,3 +1,4 @@
+import { floorLabel } from "../floor-label.ts";
 import { closetsOf } from "../links/types.ts";
 import { typicalIsOutdoor } from "../plan-symbols.ts";
 import type { Device } from "../device.ts";
@@ -239,7 +240,7 @@ export function cameraSchedule(host: SetScheduleHost): SetTable {
       deviceIds: [device.id],
       cells: [
         device.name,
-        String(device.buildingFloor),
+        floorLabel(device.buildingFloor),
         locationOf(device, host),
         gear.type,
         device.description || gear.form,

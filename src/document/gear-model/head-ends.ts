@@ -1,3 +1,4 @@
+import { floorLabel } from "../floor-label.ts";
 import type { Device } from "../device.ts";
 import type { Typical } from "../typicals.ts";
 import { AMP, UTI1 } from "../typical-gen/presets/av-head-parts.ts";
@@ -46,7 +47,7 @@ export type HeadEndBox = { readonly equipment: Equipment; readonly tag: string; 
 
 export function headEnds(input: HeadEndInput, warnings: string[]): HeadEndBox[] {
   const out: HeadEndBox[] = [];
-  const floor = String(input.floor);
+  const floor = floorLabel(input.floor);
   if (input.speakers.length > 0) {
     const taps = input.speakers.map((s) => ({ s, w: tapOf(s.typical) }));
     const guessed = taps.filter((t) => t.w === null).length;
