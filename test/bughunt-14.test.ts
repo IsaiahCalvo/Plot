@@ -9,6 +9,8 @@ import { riserItemsForSheet } from "../src/document/riser/riser-sheets.ts";
 import { wallFieldSet } from "../src/document/wall-fields/columns.ts";
 import type { WallFieldHost } from "../src/document/wall-fields/closets.ts";
 import { riserSheets } from "./riser-helpers.ts";
+import { devicesLandedOn, landedOnWords } from "../src/document/landed-on.ts";
+import { renderDeleteDialogHtml } from "../src/sheet/stencil.ts";
 
 let root = "";
 const RENO = "Reno";
@@ -84,6 +86,16 @@ describe("bughunt 14", { timeout: 120000 }, () => {
     for (const row of runs) expect(row.To).not.toMatch(/SW-MDF/);
     await ok("undo", RENO);
     expect((await cells(RENO, "cable")).filter((row) => /SW-MDF port/.test(row.To ?? "")).length).toBe(2);
+  });
+
+  it("says which doors land on a panel before he deletes it", async () => {
+    const doc = docOf(RENO);
+    const acp = doc.devices.find((device) => device.name === "ACP-1-01")!;
+    const words = landedOnWords(devicesLandedOn(doc, [acp.id]), false);
+    expect(words).toBe("CR-1-01 lands on it. Its cable waits to land again.");
+    expect(renderDeleteDialogHtml({ name: "ACP-1-01", mode: "gap", landed: words })).toContain(words);
+    const camera = doc.devices.find((device) => device.name === "C-1-01")!;
+    expect(landedOnWords(devicesLandedOn(doc, [camera.id]), false)).toBe("");
   });
 
   it("leaves an existing panel marked by others out of what EDC buys", async () => {
