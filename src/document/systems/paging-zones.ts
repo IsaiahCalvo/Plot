@@ -55,7 +55,22 @@ export function isAmplifier(host: Pick<SystemHost, "stencil"> & { readonly typic
   // A head end with its own amplifier (V17's NQ-A4060-G2) feeds the zones its Zone field lists, as an AMP does (bughunt 17).
   // A speaker's Typical draws the amplifier it hangs on as a far part: that is not the speaker's own.
   if (!host.typicals || ampZones(device).length === 0 || isPagingSpeaker(host as SystemHost, device)) return false;
+  return carriesAmp(host, device);
+}
+
+/** A Device whose own Typical draws an amplifier part (V17's NQ-A4060-G2), not one it hangs on. */
+function carriesAmp(host: Pick<SystemHost, "stencil"> & { readonly typicals?: SystemHost["typicals"] }, device: Device): boolean {
+  if (!host.typicals) return false;
   return typicalOfDevice(host as Pick<SystemHost, "typicals" | "stencil">, device)?.wiring?.parts.some((p) => p.role !== "remote" && !p.byOthers && /NQ-A4|TPU-?\d/i.test(`${p.productId} ${p.keyText ?? ""}`)) ?? false;
+}
+
+/**
+ * A head end with its own amplifier whose Zone field is blank, on a job where another amplifier feeds the zones
+ * (bughunt 18): it runs no 70 V line, so the Cable Schedule has no "Zone 1 Speakers" run to nothing.
+ */
+export function isIdleHeadEnd(host: Pick<SystemHost, "stencil" | "devices"> & { readonly typicals?: SystemHost["typicals"] }, device: Device): boolean {
+  if (ampZones(device).length > 0 || isAmplifier(host, device) || !carriesAmp(host, device) || isPagingSpeaker(host as SystemHost, device)) return false;
+  return host.devices.some((other) => other !== device && isAmplifier(host, other) && ampZones(other).length > 0);
 }
 
 /** "2 Gym" and "2" are zone 2. A zone named in words is its whole words: "First Floor" and "First Aid" are two zones (bughunt 17). */
@@ -137,9 +152,14 @@ export function withAmpZoneLines(host: Pick<SystemHost, "stencil" | "typicals" |
   let changed = false;
   const devices = host.devices.map((device) => {
     const cable = device.cable;
-    if (!cable || cable.override || cable.kind !== "list" || !isAmplifier(host, device)) return device;
+    if (!cable || cable.override || cable.kind !== "list") return device;
     const item = cable.items.find((one) => one.cableTypeId === line.id);
     if (!item) return device;
+    if (isIdleHeadEnd(host, device)) {
+      changed = true;
+      return { ...device, cable: { ...cable, items: cable.items.filter((one) => one !== item) } };
+    }
+    if (!isAmplifier(host, device)) return device;
     const channels = ampChannels(host, device);
     const want = Math.max(1, Math.min(ampZones(device).length, channels || Infinity));
     if (item.count === want) return device;

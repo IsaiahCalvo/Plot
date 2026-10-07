@@ -111,6 +111,22 @@ function zoneChannelLabel(device: Device, label: string | undefined): string | u
   return /^\d+$/.test(zone) ? `${channel[1]}${two(Number(zone))}` : label;
 }
 
+/** An AMP, or a head end with its own amplifier (V17) whose Zone field lists zones (paging-zones.ts isAmplifier). */
+function isZoneAmp(device: Device): boolean {
+  return /^AMP-/i.test(device.name) || (/^PA-/i.test(device.name) && deviceField(device, "zone").trim() !== "");
+}
+
+/**
+ * The amplifier number in a zone tag (the yy of ZN-yy-zz): its place among every amplifier on the job, floor
+ * then tag order, so AMP-1-01 is 1 and a head end PA-1-01 that feeds zones too is 2 (bughunt 18). One amplifier
+ * reads 1, as it always did.
+ */
+export function ampNumber(devices: readonly Device[], amp: Device): number {
+  const amps = devices.filter(isZoneAmp).sort((a, b) => a.buildingFloor - b.buildingFloor || a.name.localeCompare(b.name, undefined, { numeric: true }));
+  const at = amps.findIndex((d) => d.id === amp.id);
+  return at >= 0 ? at + 1 : amp.sequence;
+}
+
 /**
  * The amplifier whose Zone field lists this zone, and the channel it is on: the zone's whole words
  * ("First Floor"), else its first word ("2" for "2 Gym"). Two worded zones on one amplifier read
@@ -120,8 +136,7 @@ function zoneAmp(devices: readonly Device[], words: string): { amp: Device; chan
   const key = words.trim().toLowerCase().replace(/\s+/g, " ");
   if (!key) return null;
   const first = key.split(" ")[0]!;
-  // An AMP, or a head end with its own amplifier (V17) whose Zone field lists zones (paging-zones.ts isAmplifier).
-  const amps = devices.filter((d) => /^AMP-/i.test(d.name) || (/^PA-/i.test(d.name) && deviceField(d, "zone").trim() !== ""));
+  const amps = devices.filter(isZoneAmp);
   for (const match of [(z: string) => z === key, (z: string) => z.split(" ")[0] === first]) {
     for (const amp of amps) {
       const at = deviceField(amp, "zone").split(/[,;]/).map((z) => z.trim().toLowerCase().replace(/\s+/g, " ")).findIndex(match);
@@ -186,7 +201,8 @@ export function cableTag(host: ResolveHost, run: CableRun): string {
     const zoneNo = /^\d+$/.test(zone) ? zone : fedBy ? String(fedBy.channel) : "";
     // A PIM run takes the floor's PIM number, shared by C2 doors and M4 gateways (pim-number.ts).
     // Any other takes the Device's tag number: its own, unless another Device's tag has it (tag-number.ts).
-    const seq = /^PIM$/i.test(head) ? pimNumber(host, device) : tagNumber(host, device);
+    // A zone line's yy is its amplifier's number across every amplifier on the job (bughunt 18), so a head end and an AMP both numbered 1 never share ZN-01-01.
+    const seq = /^PIM$/i.test(head) ? pimNumber(host, device) : /^ZN$/i.test(head) && isZoneAmp(device) ? ampNumber(host.devices, device) : tagNumber(host, device);
     const byPlace = (ph: string): string => {
       const at = order.indexOf(ph.toLowerCase());
       return at === order.length - 1 ? two(seq) : at === order.length - 2 ? floorTwo(device.buildingFloor) : ph;
@@ -207,7 +223,7 @@ export function cableTag(host: ResolveHost, run: CableRun): string {
         return /^\d+$/.test(port) ? two(Number(port)) : port;
       }
       if (/zone/.test(what)) return zoneNo ? two(Number(zoneNo)) : ph;
-      if (/amp/.test(what)) return fedBy ? two(fedBy.amp.sequence) : ph;
+      if (/amp/.test(what)) return fedBy ? two(ampNumber(host.devices, fedBy.amp)) : ph;
       if (/device|pim/.test(what)) return two(seq);
       if (/port/.test(what)) return far.patchPanelPort || far.switchPort || ph;
       // A rack or board number comes from the far end's name, never a switch's: "PA-SW-MDF-01" read as a rack (CLI-E2E-2).

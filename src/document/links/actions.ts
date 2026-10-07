@@ -1,4 +1,5 @@
 import { FLOOR_HINT, isBuildingFloor } from "../floor-label.ts";
+import { PATCH_SLOT } from "./types.ts";
 import type { Device } from "../device.ts";
 import {
   closetsOf,
@@ -36,7 +37,7 @@ export type LinkAction =
   /** Land a cable's far end on equipment, or on a placed panel Device (its equipment is made the first time). */
   | { readonly type: "landRun"; readonly runId: string; readonly on: { readonly equipmentId: string } | { readonly deviceId: string; readonly asKind?: EquipmentKind }; readonly port?: string }
   /** Land many cables at once on one switch, each on its own port (land-all.ts); a new switch is made in the closet when `on` says so. */
-  | { readonly type: "landRuns"; readonly on: LandTarget; readonly lands: readonly { readonly runId: string; readonly port: string; readonly on?: LandTarget }[] }
+  | { readonly type: "landRuns"; readonly on: LandTarget; readonly lands: readonly { readonly runId: string; readonly port: string; readonly on?: LandTarget }[]; readonly panels?: readonly { readonly deviceId: string; readonly port: string }[] }
   | { readonly type: "setRunPathway"; readonly runId: string; readonly pathway: Pathway | null }
   | { readonly type: "setRunLabel"; readonly runId: string; readonly label: string }
   | { readonly type: "setHomeCloset"; readonly deviceIds: readonly string[]; readonly closetId: string | null }
@@ -178,7 +179,21 @@ export function applyLinkAction(host: LinkHost, action: LinkAction): Partial<Lin
       }
       for (const runId of ends.keys()) need(runsOf(host), runId, "cable");
       const cableRuns = runsOf(host).map((run) => (ends.has(run.id) ? { ...run, b: ends.get(run.id)! } : run));
-      return { equipment, cableRuns };
+      if (!action.panels?.length) return { equipment, cableRuns };
+      // An access panel's network port (bughunt 18): its patch run lands on the switch, and its patch text says so.
+      const made = landTarget({ ...host, equipment }, action.on);
+      equipment = made.list;
+      const ports = new Map(action.panels.map((panel) => [panel.deviceId, panel.port.trim()]));
+      for (const deviceId of ports.keys()) need(host.devices, deviceId, "Device");
+      const taken = new Set(cableRuns.map((run) => run.id));
+      const panelRuns = [...ports].filter(([deviceId]) => !cableRuns.some((run) => run.slot === PATCH_SLOT && run.a.kind === "device" && run.a.deviceId === deviceId)).map(([deviceId, port]): CableRun => {
+        let id = `run:${deviceId}:${PATCH_SLOT}`;
+        for (let n = 2; taken.has(id); n += 1) id = `run:${deviceId}:${PATCH_SLOT}~${n}`;
+        taken.add(id);
+        return { id, cableTypeId: null, a: { kind: "device", deviceId }, b: { kind: "port", equipmentId: made.target.id, port }, slot: PATCH_SLOT };
+      });
+      const devices = host.devices.map((device) => (ports.has(device.id) ? { ...device, patch: { ...device.patch, switch: made.target.name, switchPort: ports.get(device.id)!, patchPanelPort: "" } } : device));
+      return { equipment, cableRuns: [...cableRuns, ...panelRuns], devices };
     }
     case "setRunPathway":
       return editRun(host, action.runId, (run) => {

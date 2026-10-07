@@ -99,3 +99,62 @@ describe("bughunt 18: floors below grade", { timeout: 180000 }, () => {
     expect(retitleForFloor("First Floor Plan", 1, 2)).toBe("Second Floor Plan");
   });
 });
+
+describe("bughunt 18: left from bughunt 17", { timeout: 180000 }, () => {
+  const JOB = "Office";
+  beforeAll(async () => {
+    await ok("job", "new", JOB, "--name", JOB);
+    await ok("sheet", "plan", JOB, "B01", "--file", PLAN);
+    await ok("sheet", "add", JOB, "--section", "B", "--name", "Second Floor", "--floor", "2");
+    await ok("sheet", "plan", JOB, "B02", "--file", PLAN);
+    await ok("closet", "add", JOB, "--floor", "1", "--name", "MDF", "--room", "105");
+    await ok("closet", "add", JOB, "--floor", "2", "--name", "IDF 1", "--room", "205");
+    await ok("closet", "spot", JOB, "MDF", "--sheet", "B01", "--at", "17.9,7.1");
+    await ok("closet", "spot", JOB, "IDF 1", "--sheet", "B02", "--at", "17.9,7.1");
+    await ok("device", "add", JOB, "--block", "AMP", "--sheet", "B01", "--at", "18.9,7.3", "--location", "Server Room 105", "--zone", "First Floor, Second Floor");
+    await ok("device", "add", JOB, "--block", "PA", "--sheet", "B01", "--at", "18.9,6.8", "--location", "Server Room 105");
+    await ok("device", "add", JOB, "--block", "SPK", "--sheet", "B01", "--at", "10,10", "--at", "14,10", "--zone", "First Floor");
+    await ok("device", "add", JOB, "--block", "SPK", "--sheet", "B02", "--at", "10,10", "--at", "14,10", "--zone", "Second Floor");
+    await ok("device", "add", JOB, "--block", "ACP", "--sheet", "B01", "--at", "17.9,7.6", "--location", "MDF");
+    await ok("device", "add", JOB, "--block", "CR", "--sheet", "B01", "--at", "16.2,15.9", "--door", "100", "--location", "Main Entry");
+    await ok("device", "add", JOB, "--block", "C", "--sheet", "B01", "--at", "16.2,9.8", "--location", "Parking Garage");
+    await ok("device", "add", JOB, "--block", "C", "--sheet", "B02", "--at", "16.2,9.8", "--location", "Open Office");
+    await ok("closet", "land-all", JOB);
+  }, 180000);
+
+  it("runs no speaker line from a head end with a blank Zone field while an AMP feeds every zone", async () => {
+    const rows = await cells(JOB, "cable");
+    expect(rows.filter((row) => row.From === "PA-1-01").map((row) => row.Cable)).not.toContain("U1");
+    expect(rows.filter((row) => row.From === "AMP-1-01" && row.Cable === "U1")).toHaveLength(2);
+  });
+
+  it("numbers a head end and an AMP apart in zone tags when both feed zones", async () => {
+    await ok("device", "set", JOB, "PA-1-01", "--zone", "First Floor");
+    await ok("device", "set", JOB, "AMP-1-01", "--zone", "Second Floor");
+    const rows = await cells(JOB, "cable");
+    const tag = (from: string) => rows.find((row) => row.From === from && row.Cable === "U1")!["Cable Tag"];
+    expect(tag("AMP-1-01")).toBe("ZN-01-01");
+    expect(tag("SPK-2-01")).toBe("ZN-01-01");
+    expect(tag("PA-1-01")).toBe("ZN-02-01");
+    expect(tag("SPK-1-01")).toBe("ZN-02-01");
+    await ok("undo", JOB);
+    await ok("undo", JOB);
+  });
+
+  it("gives the access panel a port on its closet's switch on the Patching Schedule", async () => {
+    const rows = await cells(JOB, "patching");
+    const acp = rows.find((row) => row.Tag === "ACP-1-01")!;
+    expect(acp.Switch).toBe("SW-MDF");
+    expect(acp["Switch port"]).toMatch(/^\d+$/);
+    const ports = rows.filter((row) => row.Switch === "SW-MDF").map((row) => row["Switch port"]);
+    expect(new Set(ports).size).toBe(ports.length);
+    expect(await fails("closet", "land-all", JOB, "MDF")).toContain("wait");
+  });
+
+  it("prints Concrete Slab, not Acoustical, for a recessed dome in a parking garage", async () => {
+    const rows = await cells(JOB, "camera");
+    const ceiling = (location: string) => rows.find((row) => row.Location === location)!["Ceiling Type"];
+    expect(ceiling("Parking Garage")).toBe("Concrete Slab");
+    expect(ceiling("Open Office")).toBe("Acoustical");
+  });
+});

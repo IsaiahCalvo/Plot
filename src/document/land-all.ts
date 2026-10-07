@@ -1,6 +1,7 @@
-import { findBlock, type Device } from "./device.ts";
+import { findBlock, isIpDevice, type Device } from "./device.ts";
+import { PATCH_SLOT } from "./links/types.ts";
 import { isWork } from "./device-status.ts";
-import { closetsOf, equipmentOf, homeClosetOf, isDataCode, runsOf, type CableRun, type Closet, type Equipment, type LinkAction } from "./links/index.ts";
+import { closetsOf, equipmentOf, hasPatchText, homeClosetOf, isDataCode, runsOf, type CableRun, type Closet, type Equipment, type LinkAction } from "./links/index.ts";
 import type { LandTarget } from "./links/actions.ts";
 import type { PlotDocument } from "./model.ts";
 import { closetSwitchByOthers } from "./closet-network.ts";
@@ -78,6 +79,18 @@ export function unlandedIn(host: LandHost, closet: Closet): CableRun[] {
   return runs.sort((a, b) => name(a).localeCompare(name(b), undefined, { numeric: true }));
 }
 
+/**
+ * Access panels homed to this closet with no network port yet (bughunt 18): a Verkada controller or a Mercury
+ * board takes a port on the closet's switch, as G02's Terminations and the riser already draw it. A panel he
+ * gave a port by hand, or with a data cable of its own (that lands as any cable does), is left alone.
+ */
+export function unlandedPanels(host: LandHost, closet: Closet): Device[] {
+  const withRun = new Set(runsOf(host).flatMap((run) => (run.a.kind === "device" && !run.cord && (run.slot === PATCH_SLOT || isDataRun(host, run)) ? [run.a.deviceId] : [])));
+  return host.devices
+    .filter((device) => isWork(device) && figureOf(host, device) === "acp" && isIpDevice(host.stencil, device) && !withRun.has(device.id) && !hasPatchText(device) && homeClosetOf(host, device)?.closet.id === closet.id)
+    .sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }));
+}
+
 /** The ports already used on a switch. */
 function takenPorts(host: LandHost, equipmentId: string): Set<string> {
   const taken = new Set<string>();
@@ -150,12 +163,13 @@ export function landAllPlan(host: LandHost, closet: Closet): LandAllPlan | null 
   const devices = new Map(host.devices.map((device) => [device.id, device]));
   const headOf = (run: CableRun): Device | null => (run.a.kind === "device" && devices.has(run.a.deviceId) ? pagingHeadFor(host, devices.get(run.a.deviceId)!) : null);
   const waiting = [...unlandedIn(host, closet), ...ampsOffHead(host, closet, headOf)];
-  if (waiting.length === 0) return null;
+  const panels = isPoleCloset(closet) ? [] : unlandedPanels(host, closet);
+  if (waiting.length === 0 && panels.length === 0) return null;
   const amps = waiting.filter((run) => headOf(run));
   const runs = waiting.filter((run) => !amps.includes(run));
   const head = amps.length > 0 ? headOf(amps[0]!) : null;
   const ampLands = head ? pagingPorts(host, head, amps.length).map((port, index) => ({ runId: amps[index]!.id, port, on: { deviceId: head.id, closetId: null } as LandTarget })) : [];
-  if (runs.length === 0) {
+  if (runs.length === 0 && panels.length === 0) {
     if (!head || ampLands.length === 0) return null;
     return { closet, switchName: `${head.name} TL-SG1016PE`, isNew: false, count: ampLands.length, action: { type: "landRuns", on: ampLands[0]!.on, lands: ampLands } };
   }
@@ -170,15 +184,17 @@ export function landAllPlan(host: LandHost, closet: Closet): LandAllPlan | null 
   const equipment = sw?.kind === "equipment" ? sw.equipment : null;
   const fiber = runs.filter((run) => isFiberRun(host, run));
   const copper = runs.filter((run) => !fiber.includes(run));
-  const ports = [...freePorts(host, equipment, copper.length).map((port, index) => ({ runId: copper[index]!.id, port })), ...freeSfpPorts(host, equipment, fiber.length).map((port, index) => ({ runId: fiber[index]!.id, port }))];
-  if (ports.length === 0) return null;
+  const free = freePorts(host, equipment, copper.length + panels.length);
+  const ports = [...free.slice(0, copper.length).map((port, index) => ({ runId: copper[index]!.id, port })), ...freeSfpPorts(host, equipment, fiber.length).map((port, index) => ({ runId: fiber[index]!.id, port }))];
+  const panelPorts = free.slice(copper.length).map((port, index) => ({ deviceId: panels[index]!.id, port }));
+  if (ports.length === 0 && panelPorts.length === 0) return null;
   const on: LandTarget = sw?.kind === "equipment"
     ? { equipmentId: sw.equipment.id }
     : sw?.kind === "device"
       ? { deviceId: sw.device.id, closetId: closet.id }
       : { newSwitch: { name: newSwitchName(closet, closetsOf(host)), closetId: closet.id, ...(switchByOthers(host, closet) ? { byOthers: true } : {}) } };
   const lands = [...ports, ...ampLands];
-  return { closet, switchName: sw?.name ?? newSwitchName(closet, closetsOf(host)), isNew: !sw, count: lands.length, action: { type: "landRuns", on, lands } };
+  return { closet, switchName: sw?.name ?? newSwitchName(closet, closetsOf(host)), isNew: !sw, count: lands.length + panelPorts.length, action: { type: "landRuns", on, lands, ...(panelPorts.length > 0 ? { panels: panelPorts } : {}) } };
 }
 
 export function landAllPlans(host: LandHost): LandAllPlan[] {

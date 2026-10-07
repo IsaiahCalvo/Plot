@@ -217,6 +217,18 @@ export function mountCeilingWord(host: SetScheduleHost, device: Device): string 
 }
 
 /**
+ * A camera in a parking garage (bughunt 18, made by Claude): its location, its room or its plan's title says
+ * garage, parking, car park or ramp. A garage's ceiling is the concrete deck of the level above, so a tile
+ * mount's "Acoustical" guess is wrong there; it reads Concrete Slab instead.
+ */
+const GARAGE = /\b(garage|parking|car ?park|ramp)\b/i;
+export function inGarage(host: SetScheduleHost, device: Device): boolean {
+  const sheetId = device.placement.kind === "placed" ? device.placement.sheetId : "";
+  const sheet = host.sections.flatMap((section) => section.sheets).find((one) => one.id === sheetId);
+  return GARAGE.test(`${deviceField(device, "location")} ${locationOf(device, host)} ${sheet?.titleBlock.drawingTitle ?? sheet?.name ?? ""}`);
+}
+
+/**
  * Surface, Ceiling Type and Wall Type: what he typed, else what the mount
  * says. A recessed, pendant or surface mount is on a ceiling, a wall mount on
  * a wall, a pole mount on a pole; the other surface's type is then N/A, as SE-011 prints it.
@@ -226,9 +238,15 @@ export function cameraMounting(host: SetScheduleHost, device: Device): [string, 
   const typed = (key: "surface" | "ceilingType" | "wallType"): string => deviceField(device, key).trim();
   // A pole is neither ceiling nor wall: both types are N/A (bughunt 14, ruled 2026-10-07).
   const surface = typed("surface") || (/recessed|pendant|surface/i.test(installation) ? "Ceiling" : /^pole$/i.test(installation) ? "Pole" : /wall/i.test(installation) ? "Wall" : "");
-  const ceiling = typed("ceilingType") || (/^(wall|pole)$/i.test(surface) ? "N/A" : /^ceiling$/i.test(surface) ? (ceilingTypeWord(typicalMountWords(host, device)) || mountCeilingWord(host, device)) : "");
+  const ceiling = typed("ceilingType") || (/^(wall|pole)$/i.test(surface) ? "N/A" : /^ceiling$/i.test(surface) ? (ceilingTypeWord(typicalMountWords(host, device)) || garageCeiling(host, device)) : "");
   const wall = typed("wallType") || (/^(ceiling|pole)$/i.test(surface) ? "N/A" : "");
   return [surface, ceiling, wall];
+}
+
+/** The mount's ceiling guess, but Concrete Slab in a garage. */
+function garageCeiling(host: SetScheduleHost, device: Device): string {
+  const word = mountCeilingWord(host, device);
+  return word && inGarage(host, device) ? "Concrete Slab" : word;
 }
 
 export function cameraSchedule(host: SetScheduleHost): SetTable {
