@@ -1,6 +1,6 @@
 import { buildPanel, familyOfDoors, portText, type PanelBuild } from "./build.ts";
 import { checkPanel, type PanelFinding } from "./check.ts";
-import { assignDoors, jobDoors, jobPanels, sheetBuildingOf, type JobDoor, type PanelHost } from "./doors.ts";
+import { assignDoors, jobDoors, jobPanels, sheetBuildingOf, type JobDoor, type PanelHost, type SplitManTrap } from "./doors.ts";
 import { isWirelessDoor, jobGateways, pairLocks, VERKADA_GATEWAYS } from "./wireless.ts";
 import { panelHands } from "./hand.ts";
 import { isRemoved } from "../device-status.ts";
@@ -77,7 +77,8 @@ export function panelJob(host: PanelHost): PanelJob {
   const gateways = jobGateways(host);
   const ported = [...doors.filter((door) => !locks.includes(door)), ...gateways];
   const buildingOf = sheetBuildingOf(host);
-  const landed = assignDoors(ported, panels, buildingOf);
+  const splits: SplitManTrap[] = [];
+  const landed = assignDoors(ported, panels, buildingOf, splits);
   const paired = pairLocks(locks, gateways);
   // His hand changes to each panel (slice 11): ports, supply models, boards hidden or added.
   const hands = panelHands(host);
@@ -127,6 +128,11 @@ export function panelJob(host: PanelHost): PanelJob {
     const names = odd.length <= 3 ? odd.join(", ") : `${odd.slice(0, 2).join(", ")} and ${odd.length - 2} more`;
     return [{ panel: build.panel.tag, kind: "boards", text: `Two systems: ${build.panel.tag} is a ${SYSTEM_WORDS[build.family]} panel, and ${odd.length === 1 ? `door ${names} uses a` : `${odd.length} of its doors (${names}) use`} ${SYSTEM_WORDS[first]} Typical${odd.length === 1 ? "" : "s"}. Give ${odd.length === 1 ? "it a panel of its own" : "them a panel of their own"}, or a ${SYSTEM_WORDS[build.family]} Typical.` }];
   });
+  // A man-trap pair no panel had two free ports for: the halves cannot interlock across panels (bughunt 20, Left 3).
+  const split: PanelFinding[] = splits.flatMap(([a, b]) => {
+    const home = landed.get(a.id) ?? landed.get(b.id);
+    return [{ panel: home?.tag ?? "", door: a.name, deviceId: a.lead.id, kind: "port", text: `Man trap split: doors ${a.name} and ${b.name} must share a panel, and no panel has two free ports. Free a port on ${home?.tag ?? "a panel"}, or add a controller.` }];
+  });
   // Integration: the landed cable (model-linking) wins; a Panel field that disagrees with it is a finding.
   const torn: PanelFinding[] = doors.flatMap((door) => {
     const panel = landed.get(door.id);
@@ -146,7 +152,7 @@ export function panelJob(host: PanelHost): PanelJob {
     doors,
     gateways,
     get findings() {
-      findings ??= [...lost, ...alone, ...torn, ...away, ...mixed, ...builds.flatMap(checkPanel)];
+      findings ??= [...lost, ...alone, ...split, ...torn, ...away, ...mixed, ...builds.flatMap(checkPanel)];
       return findings;
     },
   };
