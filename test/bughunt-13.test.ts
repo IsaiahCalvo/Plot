@@ -46,6 +46,13 @@ describe("bughunt 13", { timeout: 120000 }, () => {
     await ok("undo", JOB);
   });
 
+  it("says a note's {sheet:B02} names a page he draws, not a Sheet the set lacks", async () => {
+    await ok("sheet", "notes", JOB, "B01", "--add", "Continued on {sheet:B02}.");
+    const words = setWarnings(doc() as never).filter((w) => w.kind === "noteRef").map(setWarningText);
+    expect(words).toEqual([expect.stringMatching(/points at \{sheet:B02\}, a page you draw\..*Type B02 as plain words\.$/)]);
+    await ok("undo", JOB);
+  });
+
   it("leaves Location blank on the Patching Schedule when no room is set, not the Sheet number", async () => {
     await ok("device", "add", JOB, "--block", "WAP", "--sheet", "B01", "--at", "2,2");
     const row = patchingRowsOf(doc() as never).find((item) => item.tag === "WAP-1-01")!;

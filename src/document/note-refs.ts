@@ -136,7 +136,8 @@ export function noteText(host: NoteRefHost, text: string): string {
   return hasNoteRefs(text) ? resolveNoteText(host, text).text : text;
 }
 
-export type NoteRefProblem = { readonly sheetId: string; readonly noteId: string; readonly number: number; readonly token: string; readonly draft?: string };
+/** `yours`: the token names a page he draws by its number ({sheet:B04}), which a reference cannot follow. */
+export type NoteRefProblem = { readonly sheetId: string; readonly noteId: string; readonly number: number; readonly token: string; readonly draft?: string; readonly yours?: string };
 
 /** Every reference in every note of the set that finds no page. */
 export function noteRefProblems(host: NoteRefHost): NoteRefProblem[] {
@@ -145,7 +146,11 @@ export function noteRefProblems(host: NoteRefHost): NoteRefProblem[] {
       if (!hasNoteRefs(note.text)) return [];
       const refs = resolveNoteText(host, note.text);
       return [
-        ...refs.bad.map((token) => ({ sheetId: sheet.id, noteId: note.id, number: note.number, token })),
+        ...refs.bad.map((token) => {
+          const typed = /^\{sheet:\s*([A-Za-z]\d{2,3})\s*\}$/.exec(token)?.[1]?.toUpperCase();
+          const yours = typed && allSheets(host).some((one) => drawingNumber(one.id) === typed) ? typed : undefined;
+          return { sheetId: sheet.id, noteId: note.id, number: note.number, token, ...(yours ? { yours } : {}) };
+        }),
         ...refs.drafts.map((item) => ({ sheetId: sheet.id, noteId: note.id, number: note.number, token: item.token, draft: item.sheet })),
       ];
     }),
@@ -155,6 +160,8 @@ export function noteRefProblems(host: NoteRefHost): NoteRefProblem[] {
 /** What a problem says, by writing-rules.md. */
 export function noteRefProblemWords(problem: NoteRefProblem): string {
   if (problem.draft) return `Note ${problem.number} on ${drawingNumber(problem.sheetId)} points at ${problem.draft}, a draft that is not in the set. It prints plain words instead.`;
+  // "the set has no such Sheet" was wrong for {sheet:B04} when B04 is his own plan (bughunt 13).
+  if (problem.yours) return `Note ${problem.number} on ${drawingNumber(problem.sheetId)} points at ${problem.token}, a page you draw. A note follows only pages Plot draws, so it prints "the drawing". Type ${problem.yours} as plain words.`;
   const named = /^\{sheet:(legend|cover|list|drawing list)\}$/i.exec(problem.token);
   if (named) {
     const words = plainWords(named[1]!);
