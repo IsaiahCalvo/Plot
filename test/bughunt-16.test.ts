@@ -174,6 +174,9 @@ describe("bughunt 16: a retail store and its warehouse", { timeout: 180000 }, ()
 
   it("names the Typical it made by the code it ends with", () => {
     expect(added.label).toBe("Add Typical D2");
+    // Its title names no detail, so the Legend reads it by its main parts.
+    const d2 = docOf(JOB).typicals.find((t) => t.family === "D" && t.number === 2)!;
+    expect(d2.subtitle).toBe("Card Reader, Roll-Up Door Operator, Door Contact");
   });
 
   it("sends the warehouse to the IDF its own plan shows, and the store to the MDF", async () => {
