@@ -16,6 +16,10 @@ import { AgentRefError } from "./refs.ts";
 import { read, write, type Command } from "./command-types.ts";
 import { SCHEDULE_EXCEL_COMMANDS } from "./commands-schedule-excel.ts";
 import { PATCHING_PRINT_COLUMNS } from "../document/patching-print.ts";
+import { CABLE_ROUNDING_WORDS, roundingOf, type CableRounding } from "../document/pathways.ts";
+
+/** The command line's names for the Cable Schedule's rounding: up, up-tenth, nearest. */
+const ROUNDING_NAMES: Readonly<Record<string, CableRounding>> = { up: "up", "up-tenth": "upTenth", nearest: "nearest" };
 
 /**
  * Every table in the job, as the Schedules pane lists them (tables.md): the
@@ -238,6 +242,18 @@ export const SCHEDULE_COMMANDS: Command[] = [
         if (bool(args, "reset")) return [{ type: "setTableView", kind, view: null }];
         return [{ type: "setTableView", kind, view: viewFromArgs(doc, kind, args) }];
       });
+    },
+  },
+  {
+    name: "schedule rounding",
+    usage: "plot schedule rounding <job> [up|up-tenth|nearest]",
+    summary: "How the Cable Schedule rounds each run to whole feet, for the whole job: up (the next foot, Plot's way), up-tenth (up, but a run a tenth of a foot or less over a whole foot stays that foot, as a set rebuilt from a PDF reads), or nearest. With no pick it says the job's. One undo step.",
+    run: (ctx, args) => {
+      const named = args.positional[1];
+      if (named === undefined) return read(ctx, args, (doc) => ({ rounding: Object.entries(ROUNDING_NAMES).find(([, value]) => value === roundingOf(doc))![0], words: CABLE_ROUNDING_WORDS[roundingOf(doc)] }));
+      const rounding = ROUNDING_NAMES[named.toLowerCase()];
+      if (!rounding) throw new ArgsError(`Cable lengths round up, up-tenth or nearest, not "${named}".`);
+      return write(ctx, args, () => [{ type: "setCableRounding", rounding }]);
     },
   },
   ...SCHEDULE_EXCEL_COMMANDS,

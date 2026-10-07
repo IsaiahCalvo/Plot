@@ -2,52 +2,35 @@
 // the next whole foot, and a plan read off a PDF is true to about a
 // thousandth of an inch. A run the old set prints as a whole foot (137 ft)
 // can then come back a foot long (138 ft) from a hair of drawing error. The
-// old schedule's number wins: the Device moves a hair (0.003 in, under a
-// pixel at any print size) toward its route, or away for a foot short.
-import { writeFileSync } from "node:fs";
-import path from "node:path";
-import { deviceList } from "./rebuild-devices.mjs";
+// old schedule's number wins: the job rounds the old set's way (`schedule
+// rounding`, UI audit 13), so no Device moves. Runs only long take up-tenth
+// (a run a tenth of a foot or less over a whole foot stays that foot); runs
+// off both ways take nearest. A run still off is a route or Device to fix.
 
 const feet = (text) => Number(String(text ?? "").match(/^(\d+) ft$/)?.[1] ?? NaN);
 
-/** The nearest point to `p` on a polyline of [x, y] pairs. */
-function nearestOn(points, p) {
-  let best = null;
-  for (let i = 1; i < points.length; i += 1) {
-    const [ax, ay] = points[i - 1];
-    const [bx, by] = points[i];
-    const len2 = (bx - ax) ** 2 + (by - ay) ** 2 || 1;
-    const t = Math.max(0, Math.min(1, ((p[0] - ax) * (bx - ax) + (p[1] - ay) * (by - ay)) / len2));
-    const q = [ax + t * (bx - ax), ay + t * (by - ay)];
-    const d = Math.hypot(q[0] - p[0], q[1] - p[1]);
-    if (!best || d < best.d) best = { q, d };
-  }
-  return best;
-}
-
-export function checkLengths({ plot, job, facts, scratch }) {
+/** Each Cable Tag the rebuilt job prints at another length than the old set: its tag and the feet it is off. */
+function offs(plot, job, facts) {
   const rebuilt = plot("schedule", "show", job, "cable").groups.flatMap((g) => g.rows.map((r) => r.cells));
-  const sheetIds = Object.fromEntries(plot("sheet", "list", job).map((s) => [s.sheet, s.id]));
-  const routes = plot("pathway", "list", job);
-  const devices = deviceList(plot, job);
-  const actions = [];
-  const words = [];
-  for (const old of facts.cables) {
+  return facts.cables.flatMap((old) => {
     const mine = rebuilt.find((r) => r["Cable Tag"] === old["Cable Tag"]);
     const off = feet(mine?.Length) - feet(old.Length);
-    if (!mine || Math.abs(off) !== 1) continue;
-    const route = routes.find((r) => r.label === mine.Pathway);
-    const device = devices.find((d) => d.device === mine.From);
-    if (!route || !device) continue;
-    const near = nearestOn(route.points, device.at);
-    if (!near || near.d < 0.01) continue;
-    const step = 0.003 * off;
-    actions.push({ type: "moveDevices", sheetId: sheetIds[device.sheet], deviceIds: [device.id], dxIn: ((near.q[0] - device.at[0]) / near.d) * step, dyIn: ((near.q[1] - device.at[1]) / near.d) * step });
-    words.push(`${mine["Cable Tag"]} ${mine.Length} to ${old.Length}`);
+    return mine && Number.isFinite(off) && off !== 0 ? [{ tag: old["Cable Tag"], off, mine: mine.Length, old: old.Length }] : [];
+  });
+}
+
+export function checkLengths({ plot, job, facts }) {
+  const before = offs(plot, job, facts);
+  if (before.length === 0) return "Every cable length matches the old Cable Schedule.";
+  const pick = before.every((o) => o.off === 1) ? "up-tenth" : "nearest";
+  plot("schedule", "rounding", job, pick);
+  const after = offs(plot, job, facts);
+  if (after.length >= before.length) {
+    // The old set does not round this way: put Plot's back and name the runs to fix.
+    plot("schedule", "rounding", job, "up");
+    return `Cable lengths off the old Cable Schedule, a route or Device to fix: ${before.map((o) => `${o.tag} ${o.mine} (old ${o.old})`).join(", ")}.`;
   }
-  if (actions.length === 0) return "Every cable length matches the old Cable Schedule.";
-  const file = path.join(scratch, "lengths.json");
-  writeFileSync(file, JSON.stringify(actions));
-  plot("act", job, "--actions", file, "--label", "Match the old Cable Schedule's lengths");
-  return `Matched the old Cable Schedule's lengths by moving ${actions.length} Devices 0.003 in toward their route: ${words.join(", ")}.`;
+  const fixed = before.filter((o) => !after.some((a) => a.tag === o.tag)).map((o) => `${o.tag} ${o.mine} to ${o.old}`);
+  const left = after.length ? ` Still off, a route or Device to fix: ${after.map((o) => `${o.tag} ${o.mine} (old ${o.old})`).join(", ")}.` : "";
+  return `Rounded cable lengths ${pick} to match the old Cable Schedule: ${fixed.join(", ")}.${left}`;
 }

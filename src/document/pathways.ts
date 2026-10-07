@@ -173,14 +173,38 @@ export function routeLengthIn(points: readonly Point[], device: Point): number {
 }
 
 /**
- * Paper inches into feet of cable at the plan's scale (paper inches per real
- * inch), plus the slack, rounded up to the next foot. No scale, no length.
+ * How the Cable Schedule rounds a run to whole feet, per job (UI audit 13, Left 8, made by
+ * Claude, Isaiah may overrule). "up", Plot's way: the next whole foot. "upTenth": up, but a run
+ * a tenth of a foot or less over a whole foot stays that foot, as a set drawn by hand or rebuilt
+ * from a PDF reads (a plan read off a PDF is true to about a thousandth of an inch, a hundredth of
+ * a foot at 1/8"). "nearest": the nearest whole foot.
  */
-export function cableFeet(paperIn: number, paperInPerWorldIn: number | null, slackFt = SLACK_FT): number | null {
-  if (!paperInPerWorldIn || !(paperInPerWorldIn > 0) || !Number.isFinite(paperIn)) return null;
-  const feet = paperIn / paperInPerWorldIn / 12 + slackFt;
+export type CableRounding = "up" | "upTenth" | "nearest";
+export const CABLE_ROUNDINGS: readonly CableRounding[] = ["up", "upTenth", "nearest"];
+export const CABLE_ROUNDING_WORDS: Readonly<Record<CableRounding, string>> = {
+  up: "Up to the next foot",
+  upTenth: "Up, unless a tenth of a foot over",
+  nearest: "To the nearest foot",
+};
+
+/** The job's rounding; a host with none (a PLT from before) rounds up. */
+export function roundingOf(host: object): CableRounding {
+  return (host as { readonly cableRounding?: CableRounding }).cableRounding ?? "up";
+}
+
+export function roundCableFeet(feet: number, rounding: CableRounding = "up"): number {
   // A hair over a whole foot from float noise is still that foot.
-  return Math.max(0, Math.ceil(feet - 1e-9));
+  if (rounding === "nearest") return Math.max(0, Math.round(feet));
+  return Math.max(0, Math.ceil(feet - (rounding === "upTenth" ? 0.1 : 1e-9)));
+}
+
+/**
+ * Paper inches into feet of cable at the plan's scale (paper inches per real
+ * inch), plus the slack, rounded to whole feet the job's way. No scale, no length.
+ */
+export function cableFeet(paperIn: number, paperInPerWorldIn: number | null, slackFt = SLACK_FT, rounding: CableRounding = "up"): number | null {
+  if (!paperInPerWorldIn || !(paperInPerWorldIn > 0) || !Number.isFinite(paperIn)) return null;
+  return roundCableFeet(paperIn / paperInPerWorldIn / 12 + slackFt, rounding);
 }
 
 /** Real feet along the whole route, rounded to a tenth, for the panel. */
@@ -266,25 +290,25 @@ export type DeviceRun = {
 };
 
 /** One Device's run on its Sheet, or null when no Pathway serves it. */
-export function deviceRunOn(sheet: SheetLike, device: PlacedLike): DeviceRun | null {
+export function deviceRunOn(sheet: SheetLike, device: PlacedLike, rounding: CableRounding = "up"): DeviceRun | null {
   const at = placedOn(device, sheet.id);
   if (!at) return null;
   const serving = (sheet.pathways ?? []).filter((pathway) => pathway.deviceIds.includes(device.id));
   if (serving.length === 0) return null;
   const route = serving.find((pathway) => pathway.kind === "homeRun") ?? serving[0]!;
-  const lengthFt = cableFeet(routeLengthIn(route.points, at), planScaleOf(sheet));
+  const lengthFt = cableFeet(routeLengthIn(route.points, at), planScaleOf(sheet), SLACK_FT, rounding);
   const label = [...new Set(serving.map(pathwayLabel))].join(", ");
   return { pathwayId: route.id, sheetId: sheet.id, lengthFt, label };
 }
 
 /** Every served Device's run across the Sheets, by Device id. */
-export function deviceRuns(sheets: readonly SheetLike[], devices: readonly PlacedLike[]): Map<string, DeviceRun> {
+export function deviceRuns(sheets: readonly SheetLike[], devices: readonly PlacedLike[], rounding: CableRounding = "up"): Map<string, DeviceRun> {
   const runs = new Map<string, DeviceRun>();
   const byId = new Map(sheets.map((sheet) => [sheet.id, sheet]));
   for (const device of devices) {
     if (device.placement.kind !== "placed") continue;
     const sheet = byId.get(device.placement.sheetId);
-    const run = sheet?.pathways?.length ? deviceRunOn(sheet, device) : null;
+    const run = sheet?.pathways?.length ? deviceRunOn(sheet, device, rounding) : null;
     if (run) runs.set(device.id, run);
   }
   return runs;

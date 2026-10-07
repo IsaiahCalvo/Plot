@@ -6,8 +6,10 @@ import {
   PATHWAY_WORD,
   pathwayFeet,
   planScaleOf,
+  roundingOf,
   SLACK_FT,
   spacingOf,
+  type CableRounding,
   type Pathway,
   type PathwayKind,
 } from "../document/pathways.ts";
@@ -39,9 +41,9 @@ function overNotes(overs: readonly RunOver[]): string {
   return overs.map((over) => `<p class="pp-error" data-run-over-note="${ppKit.esc(over.deviceId)}">${ppKit.esc(runOverText(over))}</p>`).join("");
 }
 
-function deviceRow(sheet: Sheet, pathway: Pathway, device: Device, over?: RunOver): string {
+function deviceRow(sheet: Sheet, pathway: Pathway, device: Device, rounding: CableRounding, over?: RunOver): string {
   const { esc, row, canEdit } = ppKit;
-  const length = deviceRunText(sheet, device);
+  const length = deviceRunText(sheet, device, rounding);
   const remove = canEdit()
     ? `<button type="button" class="pp-btn pp-btn-inline" data-pathway-unlink="${esc(device.id)}" data-pathway-id="${esc(pathway.id)}" data-pathway-keep="${esc(pathway.deviceIds.filter((id) => id !== device.id).join(","))}" title="This pathway stops serving ${esc(device.name)}">Remove</button>`
     : "";
@@ -87,7 +89,7 @@ export function pathwayPanelBody(document: PlotDocument, sheet: Sheet, items: re
     .filter((device): device is Device => Boolean(device));
   const overs = runsOverOn(document, sheet).filter((over) => pathway.deviceIds.includes(over.deviceId));
   const deviceRows = served.length
-    ? served.map((device) => deviceRow(sheet, pathway, device, overs.find((over) => over.deviceId === device.id))).join("") + overNotes(overs)
+    ? served.map((device) => deviceRow(sheet, pathway, device, roundingOf(document), overs.find((over) => over.deviceId === device.id))).join("") + overNotes(overs)
     : note("It serves no Devices. Draw it through a Device, or click one while you draw.");
   return `
     ${section("selection", "Selection", selectionRows, `<span class="pp-kind">Pathway</span>`)}
@@ -100,7 +102,7 @@ export function deviceCableSection(document: PlotDocument, device: Device): stri
   if (device.placement.kind !== "placed") return "";
   const sheetId = device.placement.sheetId;
   const sheet = allSheets(document).find((item) => item.id === sheetId);
-  const run = sheet ? deviceRunOn(sheet, device) : null;
+  const run = sheet ? deviceRunOn(sheet, device, roundingOf(document)) : null;
   if (!sheet || !run) return "";
   const { esc, row, section, stat } = ppKit;
   const over = runsOverOn(document, sheet).find((item) => item.deviceId === device.id);
