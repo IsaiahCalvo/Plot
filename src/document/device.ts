@@ -4,6 +4,7 @@ import { viewportBoxInches, type Sheet } from "./sheet.ts";
 import { parseDeviceCable, parseDeviceTypical, type DeviceCableLink, type DeviceTypicalLink } from "./device-links.ts";
 import { parseDeviceView, type DeviceView } from "./view-cone.ts";
 import { parseDeviceRange, type DeviceRange } from "./range.ts";
+import { parseMovedFrom, parseStatus, type DeviceStatus, type MovedFrom } from "./device-status.ts";
 
 export const DEVICE_DELETE_MODES = ["resequence", "gap"] as const;
 export type DeviceDeleteMode = (typeof DEVICE_DELETE_MODES)[number];
@@ -150,6 +151,13 @@ export type Device = {
    * does not turn.
    */
   readonly rotationDeg?: number;
+  /**
+   * Renovation status (device-status.ts): absent is New. Existing to remain,
+   * Existing to relocate and Remove are not EDC's new work.
+   */
+  readonly status?: Exclude<DeviceStatus, "new">;
+  /** A relocated Device's old spot, Viewport inches on its Sheet; its placement is the new spot. */
+  readonly movedFrom?: MovedFrom;
 };
 
 /** A turn in whole degrees, 0 to 359; null when it is not a number. */
@@ -1089,6 +1097,8 @@ function parseDevice(value: unknown): Device {
     ...(typeof value.homeClosetId === "string" && value.homeClosetId ? { homeClosetId: value.homeClosetId } : {}),
     ...withParsedTagAt(value.tagAt),
     ...(normalRotation(value.rotationDeg) ? { rotationDeg: normalRotation(value.rotationDeg)! } : {}),
+    ...parseStatus(value.status),
+    ...(value.status === "relocate" ? parseMovedFrom(value.movedFrom) : {}),
   };
 }
 

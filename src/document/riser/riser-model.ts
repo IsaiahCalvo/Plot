@@ -1,3 +1,4 @@
+import { isRemoved, isWork } from "../device-status.ts";
 import { handRiserGear } from "../hand-gear-feed.ts";
 import { readerDoorOf } from "../door-parts.ts";
 import type { CableType } from "../cable-types.ts";
@@ -160,6 +161,8 @@ export function buildRiserModel(host: RiserHost): RiserModel {
     if (!system || hidden.has(system)) continue;
     const home = deviceHome(host, device);
     if (!home) continue;
+    // A demolished Device leaves the riser; an existing one stays only as a head end, for the new work that lands on it (device-status.ts).
+    if (isRemoved(device) || (!isWork(device) && !isHeadEnd(host, device))) continue;
     if (isHeadEnd(host, device)) {
       const system = systemHead(host, device);
       headEnd.set(home.closet.id, [...(headEnd.get(home.closet.id) ?? []), { id: device.id, name: device.name, codes: codesText(specItems(device.cable), host.cableTypes), ...(system ? { system } : {}) }]);

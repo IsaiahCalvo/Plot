@@ -1,4 +1,5 @@
 import type { Device } from "../device.ts";
+import { isWork } from "../device-status.ts";
 import { compareTypicals, typicalCode, type Typical } from "../typicals.ts";
 import { cableRunsOf } from "./cable.ts";
 import { cablePartText } from "../cable-types.ts";
@@ -35,7 +36,8 @@ function tbd(value: string, byOthers: boolean): string {
 }
 
 function counted(host: SetScheduleHost): Device[] {
-  return host.devices.filter((device) => blockOf(host, device)?.categoryId !== "furniture");
+  // Existing and demolished Devices are not EDC's to buy or pull cable to (device-status.ts).
+  return host.devices.filter((device) => blockOf(host, device)?.categoryId !== "furniture" && isWork(device));
 }
 
 /**
@@ -170,10 +172,12 @@ function runsText(entry: { runs: number; feet: number; measured: number }): stri
  * enclosure, boards, supplies and batteries, and every switch or panel the
  * closets hold that no plan Device stands for. Counted across the job.
  */
+const NOT_OURS = /by others|\(existing\)/i;
+
 function headEndGroup(host: SetScheduleHost): SetGroup {
   const items = new Map<string, { item: string; description: string; maker: string; part: string; qty: number; where: Set<string>; ids: Set<string> }>();
   const add = (item: string, product: Pick<Product, "maker" | "model" | "description">, where: string, deviceId?: string): void => {
-    const key = `${product.maker}\u0000${product.model || product.description}\u0000${/by others/i.test(product.description)}`.toLowerCase();
+    const key = `${product.maker}\u0000${product.model || product.description}\u0000${product.description.match(NOT_OURS)?.[0] ?? ""}`.toLowerCase();
     const entry = items.get(key) ?? { item, description: product.description, maker: product.maker, part: product.model, qty: 0, where: new Set<string>(), ids: new Set<string>() };
     entry.qty += 1;
     entry.where.add(where);
@@ -185,7 +189,9 @@ function headEndGroup(host: SetScheduleHost): SetGroup {
   for (const build of panelJob(host as unknown as PanelHost).builds) {
     const tag = build.panel.tag;
     const id = build.panel.device.id;
-    const mark = <P extends Pick<Product, "maker" | "model" | "description">>(product: P): P => (othersPanels.has(tag) ? { ...product, description: `${product.description} (by others)` } : product);
+    // A panel marked Existing on the plan is already on the wall: listed, never bought (device-status.ts).
+    const existing = !isWork(build.panel.device);
+    const mark = <P extends Pick<Product, "maker" | "model" | "description">>(product: P): P => (othersPanels.has(tag) ? { ...product, description: `${product.description} (by others)` } : existing ? { ...product, description: `${product.description} (existing)` } : product);
     if (build.enclosure) add("Enclosure", mark(build.enclosure), tag, id);
     for (const board of build.boards) add("Board", mark(board.product), tag, id);
     for (const supply of build.supplies) add("Supply", mark(supply.product), tag, id);
@@ -204,7 +210,7 @@ function headEndGroup(host: SetScheduleHost): SetGroup {
   }
   const rows = [...items.values()].map((entry): SetRow => ({
     deviceIds: [...entry.ids],
-    cells: [entry.item, entry.description, tbd(entry.maker, /by others/i.test(entry.description)), tbd(entry.part, /by others/i.test(entry.description)), String(entry.qty), [...entry.where].join(", ")],
+    cells: [entry.item, entry.description, tbd(entry.maker, NOT_OURS.test(entry.description)), tbd(entry.part, NOT_OURS.test(entry.description)), String(entry.qty), [...entry.where].join(", ")],
   }));
   return { heading: "Head End", rows };
 }

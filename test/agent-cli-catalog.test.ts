@@ -79,6 +79,8 @@ const ALL = [
   "makeNotesLive",
   // Cable lengths rounded the old set's way (UI audit 13): the Cable Schedule's page card and plot schedule rounding.
   "setCableRounding",
+  // Bughunt 14 left: a Device's renovation status (plot device status).
+  "setDeviceStatus",
 ] as const satisfies readonly PlotAction["type"][];
 
 // A new PlotAction type that ALL lacks makes this line a type error: add the type to ALL.

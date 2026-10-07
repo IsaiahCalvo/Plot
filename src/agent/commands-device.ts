@@ -14,6 +14,7 @@ import { verkadaModelHint } from "../document/model-hint.ts";
 import { deviceAddRows, sourceName } from "./device-batch.ts";
 import type { Step } from "./session.ts";
 import { holdsDevices, notAFloorPlanMessage } from "../document/sheet.ts";
+import { statusFromWords } from "../document/device-status.ts";
 
 /** The floor plan a Device goes on; any other Sheet is refused in plain words before any change (bughunt 9). */
 function floorPlanRef(doc: PlotDocument, ref: string, verb: "Place" | "Move") {
@@ -182,6 +183,24 @@ export const DEVICE_COMMANDS: Command[] = [
     summary: "Delete Devices. The rest renumber to close the gap unless --gap.",
     run: (ctx, args) =>
       write(ctx, args, (doc) => deviceRefs(args).map((ref) => ({ type: "deleteDevice", deviceId: findDeviceRef(doc, ref).id, mode: flag(args, "gap") ? "gap" : "resequence" }) as PlotAction)),
+  },
+  {
+    name: "device status",
+    usage: "plot device status <job> <device...> new|existing|relocate|remove [--to x,y]",
+    summary: "Mark Devices New (the default), Existing to remain, Existing to relocate or Remove, one undo step. Existing prints screened with an E and stays off cable, parts, the Bill of Materials, the riser and patching; Remove prints dashed with an X and goes on the Demolition List; relocate keeps today's spot dashed as the old spot, and --to x,y (Viewport inches) moves one Device to its new spot.",
+    run: (ctx, args) =>
+      write(ctx, args, (doc) => {
+        const words = args.positional.slice(1);
+        const status = words.length > 0 ? statusFromWords(words[words.length - 1]!) : null;
+        if (!status) throw new Error("Say the status last: new, existing, relocate or remove. Like: plot device status job C-1-01 C-1-02 existing");
+        const refs = words.slice(0, -1);
+        if (refs.length === 0) throw new Error("Name at least one Device by its tag, like C-1-01");
+        const ids = refs.map((ref) => findDeviceRef(doc, ref).id);
+        const to = flag(args, "to") === undefined ? undefined : parsePairArg(args, "to", "the new spot, like 12,8");
+        if (to && status !== "relocate") throw new Error("--to is the new spot of a relocated Device. Use it with relocate.");
+        if (to && ids.length !== 1) throw new Error("--to moves one Device. Relocate the others one at a time.");
+        return [{ type: "setDeviceStatus", deviceIds: ids, status, ...(to ? { to: xy(to) } : {}) }];
+      }),
   },
   {
     name: "device renumber",

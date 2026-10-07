@@ -1,3 +1,4 @@
+import { isWork } from "../device-status.ts";
 import { findCableType } from "../cable-types.ts";
 import { cableSpecText, sameCable } from "../device-links.ts";
 import { findBlock, findSeries, formatDeviceName, type Device, type FigureId } from "../device.ts";
@@ -75,6 +76,8 @@ function checkRuns(host: CheckHost, devices: ReadonlyMap<string, Device>): Model
   for (const run of runsOf(host)) {
     const name = cableName(host, run);
     const device = run.a.kind === "device" ? devices.get(run.a.deviceId) : undefined;
+    // An existing or demolished Device's cable is not EDC's to land (device-status.ts).
+    if (device && !isWork(device)) continue;
     const at = { runId: run.id, ...(device ? { deviceId: device.id } : {}) };
     for (const end of [run.a, run.b]) {
       const key = landedOn(end);
@@ -168,7 +171,7 @@ export function checkModel(host: CheckHost): ModelFinding[] {
   for (const run of runsOf(host)) if (run.a.kind === "device") owned.set(run.a.deviceId, [...(owned.get(run.a.deviceId) ?? []), run]);
   const seen = new Map<string, Device[]>();
   for (const device of host.devices) {
-    out.push(...checkDevice(host, device, deviceTypical(host, device), owned.get(device.id) ?? []));
+    if (isWork(device)) out.push(...checkDevice(host, device, deviceTypical(host, device), owned.get(device.id) ?? []));
     const key = device.name.trim().toUpperCase();
     seen.set(key, [...(seen.get(key) ?? []), device]);
   }

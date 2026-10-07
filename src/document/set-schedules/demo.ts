@@ -1,0 +1,73 @@
+import type { Device } from "../device.ts";
+import { isExisting, isRemoved, isWork, STATUS_WORDS } from "../device-status.ts";
+import { blockOf, categoryNameOf, locationOf, sheetOf, type SetColumn, type SetScheduleHost, type SetTable } from "./table.ts";
+
+/**
+ * The Demolition List (bughunt 14, left 1): every Device marked Remove, one
+ * row each, by floor then tag, on its own G Sheet once the first one exists.
+ * Schneider's sets show no demolition; this follows the AutoCAD and Revit
+ * phase model, where demolished items keep their own list (ruling 2026-10-07).
+ */
+
+const COLUMNS: readonly SetColumn[] = [
+  { key: "tag", header: "Device Name", weight: 0.9, align: "center" },
+  { key: "floor", header: "Floor", weight: 0.45, align: "center" },
+  { key: "location", header: "Location", weight: 1.3, edit: { kind: "field", field: "location" }, align: "center" },
+  { key: "kind", header: "Device", weight: 1.2, align: "center" },
+  { key: "description", header: "Device Description", weight: 1.8, edit: { kind: "field", field: "description" } },
+  { key: "work", header: "Work", weight: 2.2 },
+  { key: "sheet", header: "Sheet", weight: 0.55, align: "center" },
+];
+
+const NUMERIC = new Intl.Collator(undefined, { numeric: true });
+
+export function demoDevices(host: SetScheduleHost): Device[] {
+  return host.devices.filter(isRemoved).slice().sort((a, b) => a.buildingFloor - b.buildingFloor || NUMERIC.compare(a.name, b.name));
+}
+
+export function demoSchedule(host: SetScheduleHost): SetTable {
+  const rows = demoDevices(host).map((device) => ({
+    deviceIds: [device.id],
+    cells: [
+      device.name,
+      String(device.buildingFloor),
+      locationOf(device, host),
+      blockOf(host, device)?.name ?? categoryNameOf(host, device),
+      device.description,
+      "Remove the Device and its cable back to the closet. Turn it over to the owner.",
+      sheetOf(device),
+    ],
+  }));
+  return { title: "Demolition List", columns: COLUMNS, groups: [{ heading: "", rows }] };
+}
+
+/**
+ * A Device schedule as the set prints it on a renovation: a Device to remove
+ * leaves it for the Demolition List, and an existing one keeps its row with
+ * "(Existing)" after its name (ruling 2026-10-07). The name cell then takes
+ * no typing: he renames it on the plan.
+ */
+export function withStatusRows(host: SetScheduleHost, table: SetTable): SetTable {
+  const byId = new Map(host.devices.map((device) => [device.id, device]));
+  const of = (ids: readonly string[]) => ids.map((id) => byId.get(id)).filter((d): d is Device => !!d);
+  if (!host.devices.some((device) => !isWork(device))) return table;
+  const at = Math.max(0, table.columns.findIndex((column) => column.key === "tag"));
+  const key = table.columns[at]?.key ?? "";
+  const groups = table.groups.map((group) => ({
+    ...group,
+    rows: group.rows
+      .filter((row) => {
+        const devices = of(row.deviceIds);
+        return devices.length === 0 || !devices.every(isRemoved);
+      })
+      .map((row) => {
+        const devices = of(row.deviceIds);
+        const lead = devices[0];
+        if (!lead || isWork(lead)) return row;
+        const word = isExisting(lead) ? "(Existing)" : `(${STATUS_WORDS[lead.status ?? "new"]})`;
+        const cells = row.cells.map((cell, index) => (index === at ? `${cell} ${word}`.trim() : cell));
+        return { ...row, cells, locked: [...(row.locked ?? []), key] };
+      }),
+  }));
+  return { ...table, groups };
+}

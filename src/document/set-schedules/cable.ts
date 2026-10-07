@@ -1,4 +1,5 @@
 import { deviceField, type Device } from "../device.ts";
+import { isWork } from "../device-status.ts";
 import type { CableSpec as WiringCable } from "../typical-gen/types.ts";
 import {
   blockOf,
@@ -316,7 +317,8 @@ let runsCache: { key: readonly unknown[]; runs: CableRun[] } | null = null;
 export function cableRunsOf(host: SetScheduleHost): CableRun[] {
   const key = [...Object.keys(host), ...Object.values(host)];
   if (runsCache && runsCache.key.length === key.length && runsCache.key.every((item, at) => item === key[at])) return [...runsCache.runs];
-  const runs = host.devices.flatMap((device) => runsOfDevice(host, device));
+  // Only EDC's work pulls cable: an existing or demolished Device has none on the schedule (device-status.ts).
+  const runs = host.devices.filter(isWork).flatMap((device) => runsOfDevice(host, device));
   runsCache = { key, runs };
   return [...runs];
 }

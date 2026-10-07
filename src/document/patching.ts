@@ -2,6 +2,7 @@ import { drawingNumber, emptyTitleBlock, emptyViewport, sheetTemplateOf, titleSo
 import { EDC_ARCH_D_TEMPLATE } from "./template.ts";
 import { blockPlainName } from "./block-words.ts";
 import { deviceField, emptyDevicePatch, findBlock, findCategory, isIpBlock, isIpDevice, withDeviceField, type Block, type Device, type DevicePatch, type Stencil } from "./device.ts";
+import { isWork } from "./device-status.ts";
 import { createUnplacedFromExcel } from "./schedule.ts";
 import { decideField, firstRowPerTag, matchTagCase, type BlockChoices, type ImportReport, type SkippedRow } from "./excel-import.ts";
 import { readXlsxSheet, writeXlsxSheet } from "./xlsx.ts";
@@ -331,7 +332,8 @@ export function hasPatchingRow(stencil: Stencil, device: Device): boolean {
 
 function sortedIpDevices(document: Pick<PatchingHost, "stencil" | "devices">): Device[] {
   return document.devices
-    .filter((device) => hasPatchingRow(document.stencil, device))
+    // EDC patches its own work: an existing or demolished Device has no row (device-status.ts, ruling 2026-10-07).
+    .filter((device) => hasPatchingRow(document.stencil, device) && isWork(device))
     .slice()
     .sort((left, right) => {
       if (left.buildingFloor !== right.buildingFloor) {

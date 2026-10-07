@@ -105,6 +105,8 @@ export function deviceList(document: PlotDocument, sheetId?: string) {
       sheet: device.placement.kind === "placed" ? drawingNumber(device.placement.sheetId) : null,
       at: device.placement.kind === "placed" ? [round(device.placement.xIn), round(device.placement.yIn)] : null,
       description: device.description,
+      ...(device.status ? { status: device.status } : {}),
+      ...(device.movedFrom ? { movedFrom: [round(device.movedFrom.xIn), round(device.movedFrom.yIn)] } : {}),
       typical: typicalSlotText(device.typical, document.typicals) || null,
       cable: cableSpecText(device.cable, document.cableTypes) || null,
       fields: device.fields ?? {},

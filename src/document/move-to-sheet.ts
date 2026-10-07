@@ -34,8 +34,10 @@ export function moveDevicesToSheetOn(input: {
       ? { widthIn: device.placement.widthIn, heightIn: device.placement.heightIn }
       : dropSizeInches(requireBlock(input.stencil, device.blockId), input.sheet, input.symbolSizeIn);
     const spot = input.at ?? device.placement;
+    // A relocated Device's old spot is on the Sheet it leaves: it does not travel.
+    const { movedFrom: _from, ...kept } = device;
     return {
-      ...device,
+      ...kept,
       placement: { kind: "placed", sheetId: input.sheet.id, xIn: clamp(spot.xIn, box.w), yIn: clamp(spot.yIn, box.h), ...size },
     };
   });
