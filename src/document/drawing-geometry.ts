@@ -106,6 +106,8 @@ export const HEAD_FLOOR_PX = 8;
 /** Survey's ratio: the head is three times the stroke it sits on. */
 export const HEAD_WEIGHT_RATIO = 3;
 
+/** A callout's head is the default arrowhead size (DEFAULT_ARROW_IN, 0.18 in), passed where a stroke weight goes: head = weight x 3 (UI audit 18: it printed 0.54 in, three times over). */
+export const CALLOUT_HEAD_WEIGHT_IN = 0.18 / HEAD_WEIGHT_RATIO;
 export type ArrowheadStyle = "none" | "solid" | "openTriangle" | "openCircle";
 
 /** max(3 * weight, 8 screen px), capped at the line's own length. Spec 4.6. */

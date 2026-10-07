@@ -227,9 +227,23 @@ function headEndGroup(host: SetScheduleHost): SetGroup {
   }
   const rows = [...items.values()].map((entry): SetRow => ({
     deviceIds: [...entry.ids],
-    cells: [entry.item, entry.description, tbd(entry.maker, NOT_OURS.test(entry.description)), tbd(entry.part, NOT_OURS.test(entry.description)), String(entry.qty), [...entry.where].join(", ")],
+    cells: [entry.item, entry.description, tbd(entry.maker, NOT_OURS.test(entry.description)), tbd(entry.part, NOT_OURS.test(entry.description)), String(entry.qty), whereWords(entry.where)],
   }));
   return { heading: "Head End", rows };
+}
+
+/**
+ * A Head End row's Where: tags in one closet share the closet's name once,
+ * "SP-1, SP-2 in ENC-1 (Pole P1)", not "SP-1 in ENC-1 (Pole P1), SP-2 in ENC-1 (Pole P1)" (UI audit 18).
+ */
+export function whereWords(where: Iterable<string>): string {
+  const groups = new Map<string, string[]>();
+  for (const one of where) {
+    const at = one.indexOf(" in ");
+    const [tag, closet] = at > 0 ? [one.slice(0, at), one.slice(at)] : [one, ""];
+    groups.set(closet, [...(groups.get(closet) ?? []), tag]);
+  }
+  return [...groups].map(([closet, tags]) => `${tags.join(", ")}${closet}`).join("; ");
 }
 
 export function bomDevices(host: SetScheduleHost): Device[] {

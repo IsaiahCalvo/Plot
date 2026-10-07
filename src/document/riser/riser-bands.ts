@@ -62,8 +62,57 @@ function handItem(lines: readonly string[]): StackItem {
   return { lines, side: "", w, h: Math.max(U.itemH, lines.length * U.linePitch + 6), hand: true };
 }
 
+/** Room between the surge protector and the switch when they sit in line. */
+export const INLINE_GAP = 18;
+
+/**
+ * A pole or outdoor box's surge protector and switch (closet-apply.ts gives
+ * them "Surge (DTK-MRJPOE)" and "SW (NetWay)"): the camera cable lands on the
+ * surge protector, then on the port, so the two sit in line, surge first
+ * (UI audit 18). Their indexes, or null.
+ */
+export function surgeInLine(stack: readonly StackItem[]): readonly [number, number] | null {
+  const plain = (item: StackItem) => !item.direct && !item.hand;
+  const surge = stack.findIndex((item) => plain(item) && /^surge\b/i.test(item.lines[0] ?? ""));
+  const sw = stack.findIndex((item) => plain(item) && /^sw\b/i.test(item.lines[0] ?? ""));
+  return surge >= 0 && sw >= 0 ? [surge, sw] : null;
+}
+
+export type StackSlot = { readonly dx: number; readonly dy: number };
+
+/** Where each stack item sits from the stack's top left: one under the next, but the surge and switch in line. */
+export function stackSlots(stack: readonly StackItem[]): StackSlot[] {
+  const pair = surgeInLine(stack);
+  const order = pair ? [pair[0], ...stack.map((_, i) => i).filter((i) => i !== pair[0])] : stack.map((_, i) => i);
+  const slots: StackSlot[] = new Array(stack.length);
+  let dy = 0;
+  let first = true;
+  for (const index of order) {
+    const item = stack[index]!;
+    if (pair && index === pair[1]) {
+      const surge = stack[pair[0]]!;
+      slots[index] = { dx: surge.w + INLINE_GAP, dy: slots[pair[0]]!.dy + (surge.h - item.h) / 2 };
+      continue;
+    }
+    if (!first) dy += U.stackGap;
+    first = false;
+    const tall = pair && index === pair[0] ? Math.max(item.h, stack[pair[1]]!.h) : item.h;
+    slots[index] = { dx: 0, dy: dy + (tall - item.h) / 2 };
+    dy += tall;
+  }
+  return slots;
+}
+
+function stackExtent(stack: readonly StackItem[]): { w: number; h: number } {
+  const slots = stackSlots(stack);
+  return {
+    w: Math.max(U.itemW, ...stack.map((item, i) => slots[i]!.dx + item.w + (item.side ? widthU(item.side) + 2 : 0))),
+    h: Math.max(0, ...stack.map((item, i) => slots[i]!.dy + item.h)),
+  };
+}
+
 function stackWidth(stack: readonly StackItem[]): number {
-  return Math.max(U.itemW, ...stack.map((item) => item.w + (item.side ? widthU(item.side) + 2 : 0)));
+  return stackExtent(stack).w;
 }
 
 /** How far into the box the head-end column starts. */
@@ -75,7 +124,7 @@ export function closetBoxSize(info: RiserClosetInfo, f: number): { w: number; h:
   const stack = [...info.closet.contents.map(stackItem), ...(info.direct ?? []).map(directItem), ...(info.hand ?? []).map(handItem)];
   const heads = info.headEnd.length;
   const top = heads > 0 ? U.stackTopHead : U.stackTop;
-  const stackH = stack.reduce((sum, item, index) => sum + item.h + (index > 0 ? U.stackGap : 0), 0);
+  const stackH = stackExtent(stack).h;
   const headW = Math.max(U.itemW, ...info.headEnd.map((item) => widthU(item.name) + 6));
   const inner = heads > 0 ? headOffset(stack, f) + headW + 12 : U.stackX * f + stackWidth(stack) + 20;
   const h = Math.max(top + stackH, heads > 0 ? U.headTop + (heads - 1) * U.headPitch + U.headH : 0) + U.closetPad;

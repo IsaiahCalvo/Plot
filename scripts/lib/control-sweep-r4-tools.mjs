@@ -37,7 +37,8 @@ const GESTURES = {
   arc: { points: TRI },
   polyline: { points: TRI, enter: true },
   polygon: { points: TRI, enter: true },
-  pen: { points: TRI, enter: true },
+  // Pen streams like Freehand: he drags it.
+  pen: { drag: true },
   dimension: { points: (c) => [...L(c), { x: c.x - 160, y: c.y - 270 }] },
   text: { points: (c) => [{ x: c.x - 220, y: c.y - 240 }], type: "Sweep four note" },
   callout: { points: (c) => [{ x: c.x - 200, y: c.y - 200 }, { x: c.x - 120, y: c.y - 260 }], type: "Sweep four" },

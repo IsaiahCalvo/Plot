@@ -1,5 +1,5 @@
 import { closetLabel } from "../closets.ts";
-import { headOffset, widthU, type ClosetBox } from "./riser-bands.ts";
+import { headOffset, stackSlots, surgeInLine, widthU, type ClosetBox } from "./riser-bands.ts";
 import { U, type Units } from "./riser-geom.ts";
 import { line, roundedPath, text, type RiserItem, type RiserTrace } from "./riser-items.ts";
 
@@ -45,20 +45,30 @@ export function drawClosetBox(u: Units, box: ClosetBox, x: number, y: number, f:
   ];
   const heads = box.info.headEnd;
   const sx = x + U.stackX * f;
-  let sy = y + (heads.length > 0 ? U.stackTopHead : U.stackTop);
+  const top = y + (heads.length > 0 ? U.stackTopHead : U.stackTop);
+  const slots = stackSlots(box.stack);
   const centers: { x: number; y: number; w: number; h: number }[] = [];
   box.stack.forEach((item, index) => {
-    if (index > 0) sy += U.stackGap;
+    const sx = x + U.stackX * f + slots[index]!.dx;
+    const sy = top + slots[index]!.dy;
     // Gear in another closet (strobes to the LENS cabinet in the MDF) is words only, no box.
     if (!item.direct || item.direct.here) out.push({ kind: "box", x: u.x(sx), y: u.x(sy), w: u.x(item.w), h: u.x(item.h), widthPt: u.pt(U.boxW), trace });
     const first = sy + item.h / 2 - ((item.lines.length - 1) * U.linePitch) / 2 + 1.8;
     item.lines.forEach((one, at) => out.push(text(u.x(sx + item.w / 2), u.x(first + at * U.linePitch), one, { size: u.pt(U.textPt), anchor: "middle", trace })));
     if (item.side) out.push(text(u.x(sx + item.w + 1), u.x(sy + item.h - 2), item.side, { size: u.pt(U.textPt), trace }));
     centers.push({ x: sx, y: sy, w: item.w, h: item.h });
-    sy += item.h;
   });
+  // A pole box's camera cable lands on the surge protector, then the switch port: one level run, in line (UI audit 18).
+  const inLine = surgeInLine(box.stack);
+  const [a, b] = inLine ? [] : centers.filter((_, i) => !box.stack[i]?.direct && !box.stack[i]?.hand);
+  if (inLine) {
+    const surge = centers[inLine[0]]!;
+    const sw = centers[inLine[1]]!;
+    const cy = surge.y + surge.h / 2;
+    out.push(line(u.x(surge.x + surge.w), u.x(cy), u.x(sw.x), u.x(cy), lw, trace));
+    out.push(tick(u, (surge.x + surge.w + sw.x) / 2, cy, false, trace));
+  }
   // The patch cords between the first two parts, as C01 runs them from PP to SW.
-  const [a, b] = centers.filter((_, i) => !box.stack[i]?.direct && !box.stack[i]?.hand);
   if (a && b) {
     const cx = a.x + a.w / 2;
     const cy = (a.y + a.h + b.y) / 2;
@@ -71,7 +81,7 @@ export function drawClosetBox(u: Units, box: ClosetBox, x: number, y: number, f:
       out.push(text(u.x(cx - 9 - LABEL_GAP), u.x(cy + 3.8), "Cords", { size: u.pt(U.textPt), anchor: "end", trace, bold: true }));
     }
   }
-  const pp = centers[0] ?? { x: sx, y: y + U.stackTop, w: U.itemW, h: U.itemH };
+  const pp = centers[inLine ? inLine[0] : 0] ?? { x: sx, y: y + U.stackTop, w: U.itemW, h: U.itemH };
   const ppY = pp.y + pp.h / 2;
   // Non-data runs leave the feed before the patch panel and land on their own gear, each with its code (ruling 2026-10-02).
   const forkX = x + (sx - x) * 0.45;

@@ -40,10 +40,11 @@ export type PoleLand = { readonly runId: string; readonly port: string; readonly
  * Where `runs` land in a pole enclosure: the free PoE ports of its NetWays in order, then a new NetWay for
  * every four more. `firstName` names the first NetWay when the pole has none yet (Land all's "SW-ENC-1").
  */
-export function poleLands(host: LandHost, closet: Closet, runs: readonly CableRun[], firstName: string): PoleLand[] {
+export function poleLands(host: LandHost, closet: Closet, runs: readonly CableRun[], firstName: string, device?: { readonly id: string; readonly name: string }): PoleLand[] {
   const out: PoleLand[] = [];
   const have = poleSwitches(host, closet.id);
-  const first = have[0]?.name ?? firstName;
+  // A Switch Device placed in the pole with no switch tied to it yet is the first NetWay (UI audit 18).
+  const first = have[0]?.name ?? device?.name ?? firstName;
   let next = 0;
   for (const sw of have) {
     const used = taken(host, sw.id);
@@ -54,7 +55,8 @@ export function poleLands(host: LandHost, closet: Closet, runs: readonly CableRu
   }
   for (let k = have.length; next < runs.length; k += 1) {
     const name = nextName(first, k);
-    const on: LandTarget = { newSwitch: { name, closetId: closet.id, portCount: NETWAY_PORTS, maker: NETWAY_MAKER, model: NETWAY_MODEL } };
+    const netway = { portCount: NETWAY_PORTS, maker: NETWAY_MAKER, model: NETWAY_MODEL };
+    const on: LandTarget = k === 0 && device ? { deviceId: device.id, closetId: closet.id, ...netway } : { newSwitch: { name, closetId: closet.id, ...netway } };
     for (let port = 1; port <= NETWAY_PORTS && next < runs.length; port += 1) out.push({ runId: runs[next++]!.id, port: String(port), on, name });
   }
   return out;
