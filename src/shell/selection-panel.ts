@@ -1,4 +1,4 @@
-import { FLOOR_HINT, floorLabel, parseFloor } from "../document/floor-label.ts";
+import { FLOOR_HINT, parseFloor } from "../document/floor-label.ts";
 import { DEVICE_STATUSES, isDeviceStatus, STATUS_WORDS, statusOf } from "../document/device-status.ts";
 import { zoneRoomsOf } from "../document/auto-location.ts";
 import { isTraceMode, TRACE_STROKE } from "../sheet/draw-ui.ts";
@@ -6,31 +6,30 @@ import { derivedRooms } from "../sheet/derived-rooms.ts";
 import { alignButtonsHtml } from "../sheet/edit-bar.ts";
 import { layerSelectHtml } from "../sheet/layer-move.ts";
 import { panelHandSelectAction } from "../sheet/panel-hand-fields.ts";
-import { projectSymbolSizeIn, projectTagPt, type PlotAction, type PlotDocument } from "../document/model.ts";
-import { canvasTagPt, printedTagPt, printedTagRange, tagPaperName } from "../document/tag-print.ts";
+import type { PlotAction, PlotDocument } from "../document/model.ts";
+import { canvasTagPt, printedTagRange, tagPaperName } from "../document/tag-print.ts";
 import { MAX_TAG_PT, MIN_TAG_PT } from "../document/device.ts";
 import type { Sheet } from "../document/sheet.ts";
-import { allSheets, drawingSizeLabel, scaleHint, titleBlockScaleLabel } from "../document/sheet.ts";
 import { selectionItems } from "../document/select.ts";
 import { deviceField, isIpDevice, type Device } from "../document/device.ts";
 import { defaultStroke, geomBox, type Arrowheads, type Shape, type StrokeStyle } from "../document/shapes.ts";
 import { canCloud, drawsCloud } from "../document/cloud-border.ts";
-import { deskFocus, saveState, selection } from "./contracts.ts";
-import { ownSiteSelectAction, titleBlockPanelEdit, titleBlockPanelHtml } from "./title-block-panel.ts";
-import { addFrontHtml, frontClickAction, frontFieldAction, frontPanelHtml, frontSelectAction } from "./front-panel.ts";
+import { saveState, selection } from "./contracts.ts";
+import { ownSiteSelectAction, titleBlockPanelEdit } from "./title-block-panel.ts";
+import { frontClickAction, frontFieldAction, frontSelectAction } from "./front-panel.ts";
 import { rfiFieldAction } from "./front-rfi-panel.ts";
 import { revisionFieldEdit } from "./revisions-panel.ts";
 import { readFieldLength } from "../document/field-math.ts";
 import { sheetScale } from "../document/wall-scene.ts";
 import { icon } from "./icons.ts";
-import { blockLabel, tileWords } from "../sheet/stencil.ts";
+import { blockLabel } from "../sheet/stencil.ts";
 import { createSlot, type Slot } from "./store.ts";
 import { dimensionBodyHtml, installDimensionPanel, nextDimensionHtml, rememberDimensionSheet } from "./dimension-panel.ts";
 import { wallPanelBody, wallToolBody } from "../sheet/wall-panel.ts";
 import { formatRunLength, formatSpan, parseSpan } from "../sheet/wall-units.ts";
 import { symbolPanelBody } from "../sheet/symbol-panel.ts";
 import { matchLinePanelBody, matchLineToolBody } from "../sheet/match-line-panel.ts";
-import { textBackgroundRowHtml, underlaySectionHtml } from "./underlay-panel.ts";
+import { textBackgroundRowHtml } from "./underlay-panel.ts";
 import { lineUpRowHtml } from "./trace-panel.ts";
 import { styleRowsHtml } from "./fill-style-panel.ts";
 
@@ -45,9 +44,8 @@ import { installRailMore, moreHtml } from "./rail-more.ts";
 import { installRailFit } from "./rail-fit.ts";
 import { isPaintTool } from "../document/tool-settings.ts";
 import { deviceCableSection, pathwayClickAction, pathwayFieldAction, pathwayPanelBody, pathwaySelectAction } from "../sheet/pathway-panel.ts";
-import { installPageCard, pageCardHtml } from "./page-card.ts";
+import { installPageCard } from "./page-card.ts";
 import { showOnSectionHtml, syncShowOn } from "./show-on.ts";
-import { isGeneratedPage } from "../document/page-sources.ts";
 
 /**
  * The right panel's property grid, on Rayon's measured layout: 28 px rows on a
@@ -361,7 +359,7 @@ function networkSection(document: PlotDocument, device: Device): string {
     ${row("Patch panel", value(p.patchPanelPort))}
     ${row("VLAN", value(p.vlan))}
     ${row("MAC", value(p.mac))}
-    <p class="pp-note">You type these in the Patching Schedule. Shows on has the jump.</p>`;
+    <p class="pp-note">You change these in the Patching Schedule. Shows on opens it.</p>`;
   return section("network", "Network", rows);
 }
 

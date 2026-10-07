@@ -208,3 +208,11 @@
 .dock-sets > .pp-sect {
   border-bottom: 0;
 }
+
+/* Search found this field: a short wash so the eye lands on it. */
+.pp-row.is-found,
+.pp-sect.is-found {
+  border-radius: var(--r-control);
+  background: var(--accent-wash);
+  transition: background var(--dur-slow) var(--ease);
+}

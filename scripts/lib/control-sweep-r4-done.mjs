@@ -1,6 +1,7 @@
 // Control sweep 4: every Done. Each opens its mode, strip or card the way he
 // does, does one thing in it, presses Done, and checks two things: the mode
 // is gone, and what he did in it is kept.
+import { viaPageMore } from "./control-sweep-rail.mjs";
 import { armTool, clickAll, enterPlan, selectTool } from "./control-sweep-draw.mjs";
 import { openSheet } from "./control-sweep-sheets.mjs";
 import { said, savedJob, shows, wait } from "./control-sweep-r4-kit.mjs";
@@ -63,7 +64,7 @@ export const DONE_CHECKS = [
     expected: "leaves Move plan for Viewport mode; the plan stays where he dragged it",
     run: async (page) => {
       const was = JSON.stringify((await savedJob(page)).sections);
-      await page.locator("[data-move-plan]:visible").first().click();
+      await viaPageMore("[data-move-plan]")(page);
       await wait(page, 500);
       const box = await page.locator("[data-viewport]").first().boundingBox();
       const a = { x: box.x + box.width / 2, y: box.y + box.height / 2 };

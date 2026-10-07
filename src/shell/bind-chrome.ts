@@ -281,7 +281,21 @@ function onChromeContextMenu(event: MouseEvent): void {
   applyChromeState();
 }
 
-const PANEL_KEYS: readonly (readonly [ShortcutId, LeftPane])[] = [["panel-layers", "layers"], ["panel-notes", "notes"], ["panel-schedules", "schedules"]];
+const PANEL_KEYS: readonly (readonly [ShortcutId, LeftPane])[] = [
+  ["panel-layers", "layers"],
+  ["panel-notes", "notes"],
+  ["panel-schedules", "schedules"],
+  // Alt+1 to Alt+9 open the left panels in the icon column's order (left-panel.ts).
+  ["pane-1", "sheets"],
+  ["pane-2", "layers"],
+  ["pane-3", "stencil"],
+  ["pane-4", "schedules"],
+  ["pane-5", "typicals"],
+  ["pane-6", "closets"],
+  ["pane-7", "links"],
+  ["pane-8", "notes"],
+  ["pane-9", "markups"],
+];
 
 /** F7, F9–F11, `/` and Esc. The chrome's keys, and nothing `main.ts` owns. */
 function bindKeys(): void {
@@ -305,6 +319,13 @@ function bindKeys(): void {
       if (matchesShortcut(event, "snap")) {
         event.preventDefault();
         toggleSnap();
+        return;
+      }
+      // Alt+0 folds the left panel, as Rayon's does; Alt+1 again opens the last one.
+      if (matchesShortcut(event, "pane-fold")) {
+        event.preventDefault();
+        setChromeState({ leftPanel: null, leftPanelChosen: true });
+        applyChromeState();
         return;
       }
       const pane = PANEL_KEYS.find(([id]) => matchesShortcut(event, id))?.[1];

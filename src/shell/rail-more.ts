@@ -67,7 +67,7 @@ export function railWindowHtml(key: string, title: string, body: string, options
   const shown = open.window === key;
   const lead = options.lead ? `<p class="rw-lead">${esc(options.lead)}</p>` : "";
   return `<div class="rw-backdrop" data-rail-window-pop="${esc(key)}" ${shown ? "" : "hidden"}>
-      <div class="rw-window${options.wide ? " is-wide" : ""}" role="dialog" aria-modal="true" aria-labelledby="rw-title-${esc(key)}">
+      <div class="rw-window${options.wide ? " is-wide" : ""}" role="dialog" ${shown ? `aria-modal="true"` : ""} aria-labelledby="rw-title-${esc(key)}">
         <div class="rw-head"><h2 id="rw-title-${esc(key)}">${esc(title)}</h2><button type="button" class="icon-btn" data-rail-close aria-label="Close">${icon("x", 14)}</button></div>
         ${lead}<div class="rw-body">${body}</div>
       </div>
@@ -81,7 +81,12 @@ function sync(): void {
   });
   document.querySelectorAll<HTMLElement>("[data-rail-more]").forEach((button) => button.setAttribute("aria-expanded", String(button.dataset.railMore === open.more)));
   document.querySelectorAll<HTMLElement>("[data-rail-window-pop]").forEach((pop) => {
-    pop.hidden = pop.dataset.railWindowPop !== open.window;
+    const shown = pop.dataset.railWindowPop === open.window;
+    pop.hidden = !shown;
+    // Only an open window is modal (modal-trap.ts keeps the keyboard in it); a hidden one is not.
+    const win = pop.querySelector<HTMLElement>(".rw-window");
+    if (shown) win?.setAttribute("aria-modal", "true");
+    else win?.removeAttribute("aria-modal");
   });
 }
 

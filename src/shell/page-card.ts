@@ -1,6 +1,6 @@
 import type { PlotDocument } from "../document/model.ts";
 import { isAuthoredSheetKind, isInSet, type Sheet } from "../document/sheet.ts";
-import { closetLabel, closetLabelIn, closetPlanOf, RISER_SYSTEM_LABELS, RISER_SYSTEMS, type RiserSystem } from "../document/closets.ts";
+import { closetLabelIn, closetPlanOf, RISER_SYSTEM_LABELS, RISER_SYSTEMS, type RiserSystem } from "../document/closets.ts";
 import { pageSources, type PageGo, type PageLink } from "../document/page-sources.ts";
 import { overridesOnSheet } from "../document/overrides-list.ts";
 import { panelAction, ppKit } from "./selection-panel.ts";
