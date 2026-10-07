@@ -769,6 +769,12 @@ Look: `scripts/tab-card-width-look.mjs` (Sample School, Two-Story, Demo Office a
 - 2026-10-07 (made by Claude, Isaiah may overrule): On the riser, a closet's "Backbone: ..." words break into lines that end before the backbone's lane: at the semicolon first, then the commas, then the spaces. The run along the band's foot drops under the extra lines when the band has room.
 - 2026-10-07 (made by Claude, Isaiah may overrule): A closet's "Patch Cords" and the ticks that borrow their code (the ACP's network drop) take the data code most of its field runs use. The Sample School's MDF, with three A7 pole cameras beside 21 A1 runs, said "A7 Patch Cords"; it says "A1 Patch Cords".
 
+### Control sweep 5 (`docs/ui/control-sweep/SWEEP-5.md`)
+
+- 2026-10-07 (made by Claude, Isaiah may overrule): Offset works as AutoCAD's OFFSET: on a Line, a Polyline, a Rectangle, a Circle or an Arc. A typed distance sets how far and the click only says which side; with nothing typed the copy runs through the click. The copy keeps the original's Layer, line and fill. The tool stays on for the next Offset until Esc.
+- 2026-10-07 (made by Claude, Isaiah may overrule): Fillet and Chamfer keep the part of each Line you click, as AutoCAD does, even the shorter part of a crossing. A radius or distance of 0 makes a sharp corner: both Lines are cut or stretched to meet and nothing is added. The arc or bridge goes on the Lines' Layer.
+- 2026-10-07 (made by Claude, Isaiah may overrule): An added view's right-click menu offers Work in this view, Pan the plan inside, Turn to the next quarter, Lock or Unlock the view, Add or Take off the callout (a box; the card still offers Cloud), and Delete the view. Pan and Turn are greyed out on a locked view, as on its card.
+
 ### Selection handles (`docs/research/handles-rotate-anchor.md`)
 
 - 2026-10-07 (made by Claude, Isaiah may overrule): Every box handle wears Survey's look: a round white dot with a blue ring on each corner, a pill on each edge middle, and a round rotate handle with a turn icon on a short grey stem above the top middle. A dashed blue frame goes round a picked Shape. Each grabber has an invisible pad, 32 px with a mouse and 44 px with a finger, so a near miss still grabs it. A small box drops the edge pills, then the corners, as Survey does. The old Rayon squares and the hidden turn zones off the corners are gone. A line's two ends and the vertex grips keep their squares.

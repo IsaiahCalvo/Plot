@@ -79,6 +79,12 @@ describe("the popover's look (Isaiah, live v118: one row, evenly aligned, less b
     expect(rule(".cp-alpha")).toContain("height: 10px;");
     expect(rule(".fs-color-pop .fs-picker::part(hue)")).toContain("flex: 0 0 10px;");
   });
+  it("draws rounded-square swatches, HeroUI's square variant (Isaiah, 2026-10-07)", () => {
+    const swatch = readFileSync("src/styles/swatch.css", "utf8");
+    const sw = swatch.slice(swatch.indexOf(".sw {"), swatch.indexOf("}", swatch.indexOf(".sw {")));
+    expect(sw).toContain("border-radius: var(--r-small);");
+    expect(sw).not.toContain("50%");
+  });
   it("puts the # and % inside their fields", () => {
     const html = popoverHtml({ label: "Fill color", value: "#1e6fd9", opacity: 0.5 }, []);
     expect(html).toMatch(/<div class="cp-row">(<button[^>]*data-cp-dropper[\s\S]*?<\/button>)?<label class="cp-field cp-hex fs-hex"><span aria-hidden="true">#<\/span><input/);

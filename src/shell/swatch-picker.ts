@@ -3,7 +3,7 @@ import "../styles/swatch.css";
 /**
  * Every row of color swatches in Plot (the color popover's drafting and
  * recent colors, the Next shape colors, a Layer's colors), after HeroUI's
- * ColorSwatchPicker (MIT, heroui.com v3, Isaiah 2026-10-07): round swatches
+ * ColorSwatchPicker (MIT, heroui.com v3, Isaiah 2026-10-07), its square variant: rounded-square swatches
  * in a grid, the picked one ringed with a gap and checked, a small grow on
  * hover and press, and one radio group per row: Tab lands on the picked
  * swatch, the arrow keys move between them, Space or Enter picks.
