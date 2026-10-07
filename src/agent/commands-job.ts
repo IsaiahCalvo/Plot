@@ -19,6 +19,7 @@ import { findBlockRef, findSheetRef } from "./refs.ts";
 import { applySteps, EXCEL_KEPT, newJob, openJob, redoStep, undoStep } from "./session.ts";
 import { journalTimeline } from "./journal.ts";
 import { issueWarnings } from "./issue-warnings.ts";
+import { settleNotesForIssue } from "./notes-settle-cli.ts";
 import { read, write, type Command, type Ctx } from "./command-types.ts";
 import { libraryCopySteps } from "./library.ts";
 import { typicalByCode } from "./commands-block.ts";
@@ -88,7 +89,9 @@ export const JOB_COMMANDS: Command[] = [
         applySteps(job, [{ type: "setPrintPaper", paper: pick === "half" ? "ansiB" : "archD" }]);
       }
       const paper = setPaper(job.document);
-      const issued = await issuePlot({ document: job.document, path: file, scope });
+      // Notes he never moved go to the blank corner the desk picks (bughunt 22): the same page from both.
+      const settled = await settleNotesForIssue(job.document);
+      const issued = await issuePlot({ document: settled, path: file, scope });
       const pdf = inspectIssuePdf(readFileSync(issued));
       // Every gap the desk's Issue lists before the PDF goes out: warnings, never a stop.
       const warnings = issueWarnings(job.document);

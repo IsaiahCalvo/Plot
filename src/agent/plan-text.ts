@@ -102,14 +102,27 @@ function joinRuns(runs: Run[]): PlanLine[] {
  * placed drawing (a PDF form, as a floor plan placed under a Sheet prints),
  * so it is the background, not what was drawn over it.
  */
-export type PlanStroke = { color: string; width: number; dash?: number[]; inPlaced?: true; points: [number, number][] };
+export type PlanStroke = { color: string; width: number; dash?: number[]; inPlaced?: true; clip?: Clip; points: [number, number][] };
 
 type OpList = { fnArray: number[]; argsArray: unknown[][] };
 type OpPage = PdfPage & { getOperatorList(): Promise<OpList> };
 type Mat = [number, number, number, number, number, number];
 const times = (m: Mat, n: Mat): Mat => [m[0] * n[0] + m[2] * n[1], m[1] * n[0] + m[3] * n[1], m[0] * n[2] + m[2] * n[3], m[1] * n[2] + m[3] * n[3], m[0] * n[4] + m[2] * n[5] + m[4], m[1] * n[4] + m[3] * n[5] + m[5]];
 // pdf.js's operator numbers (OPS) and its path codes (DrawOPS), version 5.
-const OP = { save: 10, restore: 11, transform: 12, dash: 6, width: 2, rgb: 58, fillRgb: 59, formBegin: 74, formEnd: 75, path: 91, image: 85, inlineImage: 86 };
+const OP = { save: 10, restore: 11, transform: 12, dash: 6, width: 2, rgb: 58, fillRgb: 59, formBegin: 74, formEnd: 75, path: 91, image: 85, inlineImage: 86, clip: 29, eoClip: 30 };
+
+/** A clip's box on the page, points from the top left: x0, y0, x1, y1. Only a box, the clip path's bounds. */
+export type Clip = readonly [number, number, number, number];
+
+/** A clip path's box (pdf.js gives its user-space min and max) under the matrix. */
+function clipBoxOf(m: Mat, minMax: ArrayLike<number> | null): Clip | null {
+  if (!minMax || minMax.length < 4 || ![0, 1, 2, 3].every((k) => Number.isFinite(minMax[k]!))) return null;
+  const [x0, y0, x1, y1] = [minMax[0]!, minMax[1]!, minMax[2]!, minMax[3]!];
+  const pts = [[x0, y0], [x1, y0], [x0, y1], [x1, y1]].map(([x, y]) => [m[0] * x! + m[2] * y! + m[4], m[1] * x! + m[3] * y! + m[5]] as const);
+  return [Math.min(...pts.map((p) => p[0])), Math.min(...pts.map((p) => p[1])), Math.max(...pts.map((p) => p[0])), Math.max(...pts.map((p) => p[1]))];
+}
+
+const meet = (a: Clip, b: Clip): Clip => [Math.max(a[0], b[0]), Math.max(a[1], b[1]), Math.min(a[2], b[2]), Math.min(a[3], b[3])];
 
 /** A picture fills the unit square under the matrix: its box on the page. */
 function boxOf(m: Mat): PlanImage {
@@ -123,7 +136,7 @@ const STROKES = new Set([20, 21, 24, 25, 26, 27]);
 const FILLS = new Set([22, 23, 24, 25, 26, 27]);
 
 /** A filled shape (an arrowhead, a solid symbol): its fill color and corners. */
-export type PlanFill = { color: string; inPlaced?: true; points: [number, number][] };
+export type PlanFill = { color: string; inPlaced?: true; clip?: Clip; points: [number, number][] };
 
 /** A picture on the page (a photo, a scanned plan): its box in points from the top left. */
 export type PlanImage = { x: number; y: number; w: number; h: number };
@@ -139,8 +152,10 @@ export async function readPdfDrawing(bytes: Uint8Array, pageNumber: number): Pro
     const page = (await pdf.getPage(pageNumber)) as OpPage;
     const view = page.getViewport({ scale: 1 }).transform as Mat;
     const ops = await page.getOperatorList();
-    type State = { m: Mat; color: string; fill: string; width: number; dash: number[]; placed: boolean };
-    let state: State = { m: view, color: "000000", fill: "000000", width: 1, dash: [], placed: false };
+    type State = { m: Mat; color: string; fill: string; width: number; dash: number[]; placed: boolean; clip: Clip | null };
+    let state: State = { m: view, color: "000000", fill: "000000", width: 1, dash: [], placed: false, clip: null };
+    // "W n": the clip op comes before the path it clips with (pdf.js order); the path's box narrows the clip.
+    let clipNext = false;
     const fills: PlanFill[] = [];
     const stack: State[] = [];
     const out: PlanStroke[] = [];
@@ -160,10 +175,18 @@ export async function readPdfDrawing(bytes: Uint8Array, pageNumber: number): Pro
       else if (fn === OP.width) state = { ...state, width: Number(args[0]) };
       else if (fn === OP.dash) state = { ...state, dash: Array.isArray(args[0]) ? (args[0] as number[]).map(Number) : [] };
       else if (fn === OP.fillRgb) state = { ...state, fill: String(args[0]).replace("#", "").toLowerCase() };
+      else if (fn === OP.clip || fn === OP.eoClip) clipNext = true;
       else if (fn === OP.path) {
-        const data = (args[1] as Record<string, number>[])[0]!;
-        if (STROKES.has(Number(args[0]))) out.push(...strokesOf(state, data));
-        if (FILLS.has(Number(args[0]))) fills.push(...strokesOf(state, data).map(({ points, inPlaced }) => ({ color: state.fill, ...(inPlaced ? { inPlaced } : {}), points })));
+        const data = (args[1] as Record<string, number>[] | null)?.[0];
+        if (clipNext) {
+          clipNext = false;
+          const box = clipBoxOf(state.m, args[2] as ArrayLike<number> | null);
+          if (box) state = { ...state, clip: state.clip ? meet(state.clip, box) : box };
+        }
+        if (!data) return;
+        const clip = state.clip ? { clip: state.clip } : {};
+        if (STROKES.has(Number(args[0]))) out.push(...strokesOf(state, data).map((one) => ({ ...one, ...clip })));
+        if (FILLS.has(Number(args[0]))) fills.push(...strokesOf(state, data).map(({ points, inPlaced }) => ({ color: state.fill, ...(inPlaced ? { inPlaced } : {}), ...clip, points })));
       }
       else if (fn === OP.image || fn === OP.inlineImage) images.push(boxOf(state.m));
     });

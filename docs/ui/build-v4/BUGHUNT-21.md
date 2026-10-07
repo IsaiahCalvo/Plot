@@ -49,6 +49,11 @@ Tests: `test/bughunt-21.test.ts` (7).
 - Got: Ctrl K listed nothing for the words of the closet work.
 - Now: those words, "fiber", "send to closet", "MDF" and "IDF" open the Closets and riser panel; "library" and "cable types" open Typicals (`command-registry.ts`).
 
+### 8. A cable stayed on the MDF's switch after its nearest closet changed (Medium)
+- Steps: bughunt 22 (merged during this hunt, c608fe3) homes a Device to the nearest closet tag on its Sheet. Reopened, the plant's C-1-07 (Production Line 3) now belongs to IDF 1; separately, a camera dropped before its IDF's tag was placed.
+- Got: Issue: "Wrong closet: C-1-07 belongs to IDF 1, but its cable lands on SW-1-01 in MDF." Land all offered only the fiber cameras and never moved it. Placing or dragging a closet tag never moved a cable either: only a Device, closet or floor-rule change did.
+- Now: placing or dragging a closet tag moves the cables whose closet it changes, as sending a Device does; and Land all also moves a cable that lands on another closet's switch or patch panel (`land-all.ts rehomeLanded`, `strayIn`).
+
 ## The new rail: what felt hidden or slow (not changed, recommendations)
 
 1. **No Typical for several Devices.** Five pole cameras picked at once show Layer, Renumber and Align only. Setting N13 meant five picks. Recommend: show Typical, Status and Location for a pick of one kind, as Rayon's multi-pick shows shared fields.
@@ -59,7 +64,7 @@ Tests: `test/bughunt-21.test.ts` (7).
 
 ## Left, with a recommendation
 
-1. **Two closets on one plan: Devices home to the first (Medium; bughunt 20's Left 1).** The warehouse's six Devices went to the MDF, 300 ft away, until sent by hand. "Nearest (MDF (110))" on the floor rule reads as if each Device went to its nearest closet. Recommend, as bughunt 20 did: home each Device to the nearest closet tag on its Sheet.
+1. **Two closets on one plan (bughunt 20's Left 1): fixed meanwhile by bughunt 22.** During the walk the warehouse's six Devices went to the MDF, 300 ft away, until sent by hand. Bughunt 22 (c608fe3, 19cd522) now homes each Device to the nearest closet tag on its Sheet; item 8 above moves the cables that change with it. Still left: the floor rule's "Nearest (MDF (110))" names one closet, which reads as if the whole floor went there. Recommend: "Nearest closet tag".
 2. **No mezzanine floor (Low).** The floor field takes 1 and up or P1; "M" and "Mezzanine" are refused, so the mezzanine is floor 2 and C02 prints "2nd Floor". Recommend: let a plan Sheet name its floor line ("Mezzanine") while it keeps its number for tags.
 3. **Guard shack Devices on the site plan draw under the Main Building (Medium).** B03 belongs to the Main Building, so C02 draws C-1-08 and IC-1-01 under the MDF with lines off to the Guard House, and C03 shows only "To Main Building" runs. Recommend: draw a Device under the building of the closet it was sent to when its Sheet is a site plan.
 4. **No vehicle gate Typical (Medium).** The library's D1 (roll-up door operator) stood in for the gate; the gate intercom used A9, which wires a strike and a lock supply in the MDF, 400 ft away. Recommend: a gate Typical from the gate operator maker's and Verkada's documents (reader and intercom on a pedestal, the relay to the operator's open input), researched before it is drawn.

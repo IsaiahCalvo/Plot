@@ -6,7 +6,8 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { runCommand } from "../src/agent/commands.ts";
 import { applyAction } from "../src/document/index.ts";
 import { parsePlot, type PlotDocument } from "../src/document/model.ts";
-import { runsOf } from "../src/document/links/index.ts";
+import { closetsOf, equipmentOf, runsOf } from "../src/document/links/index.ts";
+import { landAllPlan, strayIn } from "../src/document/land-all.ts";
 import { estimatesOver } from "../src/document/max-run.ts";
 import { setWarnings, setWarningText } from "../src/document/issue-checks.ts";
 import { largestFittingScale } from "../src/document/printed-scale.ts";
@@ -109,6 +110,27 @@ describe("bughunt 21: an industrial plant", { timeout: 240000 }, () => {
     expect(Object.values(aisle)).not.toContain("ACC-MNT-REC-2");
     expect(Object.values(lobby)).toContain("Acoustical");
     expect(Object.values(lobby)).toContain("ACC-MNT-REC-2");
+  });
+
+  it("takes a cable off the MDF's switch when a closet tag placed later is nearer (8)", async () => {
+    await ok("closet", "add", JOB, "--floor", "1", "--name", "IDF 2", "--room", "170");
+    await ok("device", "add", JOB, "--block", "CD53", "--sheet", "B01", "--at", "13,3.5", "--location", "Production Line 3");
+    const mdf = docOf().equipment!.find((e) => e.closetId === docOf().closets!.find((c) => c.name === "MDF")!.id)!;
+    expect(farEnd("C-1-04")).toEqual([expect.objectContaining({ kind: "port", equipmentId: mdf.id })]);
+    await ok("closet", "spot", JOB, "IDF 2", "--sheet", "B01", "--at", "14,3");
+    expect(farEnd("C-1-04")).toEqual([{ kind: "open" }]);
+  });
+
+  it("lets Land all move a cable that lands in the wrong closet (8)", () => {
+    const doc = docOf();
+    const idf = closetsOf(doc).find((c) => c.name === "IDF 1")!;
+    const mdfSwitch = equipmentOf(doc).find((e) => e.kind === "switch" && e.closetId === closetsOf(doc).find((c) => c.name === "MDF")!.id)!;
+    const aisle = doc.devices.find((d) => d.name === "C-1-01")!;
+    const stray = { ...doc, cableRuns: runsOf(doc).map((run) => (run.a.kind === "device" && run.a.deviceId === aisle.id ? { ...run, b: { kind: "port" as const, equipmentId: mdfSwitch.id, port: "40" } } : run)) };
+    expect(strayIn(stray as never, idf).map((run) => run.a.kind === "device" && run.a.deviceId)).toEqual([aisle.id]);
+    const plan = landAllPlan(stray as never, idf)!;
+    expect(plan.count).toBe(1);
+    expect(plan.switchName).toBe("SW-1-02");
   });
 
   it("finds the Closets panel by backbone, land all and rack in Search (7)", () => {

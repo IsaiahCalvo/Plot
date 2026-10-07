@@ -232,7 +232,9 @@ async function planText(ctx: Ctx, args: Args) {
 async function strokesOn(file: string, page: number, args: Args, box: number[] | null, registration: Registration | null) {
   const color = flag(args, "color")?.replace("#", "").toLowerCase();
   const inBox = ([x, y]: [number, number]) => !box || (x >= box[0]! * 72 && x <= (box[0]! + box[2]!) * 72 && y >= box[1]! * 72 && y <= (box[1]! + box[3]!) * 72);
-  const all = await readPdfDrawing(new Uint8Array(readFileSync(file)), page);
+  // The clip box is for the notes measure (notes-settle-cli.ts); the reply leaves it out, as before.
+  const read = await readPdfDrawing(new Uint8Array(readFileSync(file)), page);
+  const all = { ...read, strokes: read.strokes.map(({ clip: _c, ...one }) => one), fills: read.fills.map(({ clip: _c, ...one }) => one) };
   const strokes = all.strokes
     .filter((stroke) => (!color || stroke.color === color) && stroke.points.some(inBox))
     .map((stroke) => (registration ? { ...stroke, at: stroke.points.map(([x, y]) => onSheet(registration, x, y)) } : stroke));
