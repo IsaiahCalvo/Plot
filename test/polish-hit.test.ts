@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { defaultStroke, shapeBox, type Shape } from "../src/document/shapes.ts";
 import { PX_PER_IN } from "../src/sheet/camera.ts";
-import { armPx } from "../src/sheet/handle-kit.ts";
+import { armPx, KIT_FRAME_PAD_IN } from "../src/sheet/handle-kit.ts";
 import {
   adaptiveHandleSpec,
   boxHandles,
@@ -57,7 +57,8 @@ describe("the rotate handle stands off the body in screen pixels", () => {
     for (const zoom of ZOOMS) {
       const rotate = boxHandles({ box, zoom }).find((handle) => handle.id === "mtr");
       expect(rotate).toBeDefined();
-      const off = (box.yIn - rotate!.yIn) * PX_PER_IN;
+      // The stem starts on Survey's frame, 2 points above the box.
+      const off = (box.yIn - KIT_FRAME_PAD_IN - rotate!.yIn) * PX_PER_IN;
       expect(screenPx(off, zoom)).toBeCloseTo(armPx(adaptiveHandleSpec({ box, zoom }), zoom), 6);
       // Survey: 36 page units at 72 to the inch, so 48 px at Plot's 100% and four times that at 400%.
       expect(screenPx(off, zoom)).toBeGreaterThanOrEqual(Math.min(36, 36 * zoom * (96 / 72)) - 1e-9);

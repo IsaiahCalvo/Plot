@@ -110,6 +110,15 @@ export const SURVEY_MAX_VISUAL_INVERSE = 3;
 /** The longest the rotate handle's stem gets, in screen px (Plot's cap on Survey's rule). */
 export const ARM_MAX_PX = 72;
 
+/** Survey's frame padding: 2 page units, which is 2 points, at every zoom (SVGSelectionOverlay `padding`). */
+export const KIT_FRAME_PAD_IN = 2 / 72;
+
+/** The frame Survey draws its grabbers on: the box, 2 points out on every side. */
+export function kitFrame(box: Box): Box {
+  const p = KIT_FRAME_PAD_IN;
+  return { xIn: box.xIn - p, yIn: box.yIn - p, widthIn: box.widthIn + p * 2, heightIn: box.heightIn + p * 2 };
+}
+
 /** Survey's zoom for the same paper on screen as Plot's `zoom`. */
 export function surveyScale(zoom: number): number {
   return Math.max(zoom, MIN_ZOOM) * SURVEY_PER_PLOT_ZOOM;

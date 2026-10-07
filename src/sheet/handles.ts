@@ -1,7 +1,7 @@
 import { MIN_ZOOM } from "../document/drawing-geometry.ts";
 import type { Box, Shape } from "../document/shapes.ts";
 import { vertexMidpoints, vertexSpec } from "../document/vertex-edit.ts";
-import { armPx, isCenterPin, kitFactor, kitTier, pinPoint, type Pin } from "./handle-kit.ts";
+import { armPx, isCenterPin, kitFactor, kitFrame, kitTier, pinPoint, type Pin } from "./handle-kit.ts";
 
 /**
  * Every draggable handle in one place, as pure geometry.
@@ -153,11 +153,13 @@ export function adaptiveHandleSpec(input: { box: Box; zoom: number; alwaysAll?: 
  * `pin` is where the pin sits inside the box; the center when left out.
  */
 export function boxHandles(input: { box: Box; zoom: number; rotation?: boolean; alwaysAll?: boolean; pin?: Pin | null }): Handle[] {
-  const spec = adaptiveHandleSpec({ box: input.box, zoom: input.zoom, alwaysAll: input.alwaysAll });
-  const x0 = input.box.xIn;
-  const y0 = input.box.yIn;
-  const x1 = input.box.xIn + input.box.widthIn;
-  const y1 = input.box.yIn + input.box.heightIn;
+  // Survey draws its grabbers on a frame 2 points outside the box, and asks the fit question of that frame.
+  const frame = kitFrame(input.box);
+  const spec = adaptiveHandleSpec({ box: frame, zoom: input.zoom, alwaysAll: input.alwaysAll });
+  const x0 = frame.xIn;
+  const y0 = frame.yIn;
+  const x1 = frame.xIn + frame.widthIn;
+  const y1 = frame.yIn + frame.heightIn;
   const cx = (x0 + x1) / 2;
   const cy = (y0 + y1) / 2;
   // Survey's last tier keeps one grabber, the bottom right corner; the rotate handle stays on its stem.

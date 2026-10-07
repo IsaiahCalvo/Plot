@@ -38,6 +38,8 @@ const label = (page) => page.evaluate(() => document.querySelector("[data-pin-sn
 
 export async function run({ page, shot, check, wait, file, open }) {
   await page.keyboard.press("Escape");
+  await page.evaluate(() => document.querySelector('[data-zoom-choice="fit-sheet"]')?.click());
+  await wait(500);
   const enter = async () => {
     // Zoom the Sheet in on the camera first: Viewport mode freezes the Sheet's camera.
     for (let i = 0; i < 30; i += 1) {

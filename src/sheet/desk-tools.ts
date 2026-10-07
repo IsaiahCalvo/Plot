@@ -1559,7 +1559,8 @@ export function bindShapeEditing(input: {
       // Visio and Inkscape: the pin snaps to every member's own points (a circle's
       // center, corners, side middles) and the box round the pick, and says which.
       // Alt lets it go anywhere.
-      const snap = snapPinTo(drag.target, point, screenScale(), event.altKey);
+      // The raw pointer, not the drawing snap: the pin has its own points to snap to.
+      const snap = snapPinTo(drag.target, pointFrom(event), screenScale(), event.altKey);
       drag.pin = pinFrom(drag.box, snap.point);
       drag.point = snap.point;
       paintPinAt(drag.from, snap.point);

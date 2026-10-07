@@ -77,7 +77,10 @@ export async function run({ page, shot, check, wait, outDir, browser }) {
     const s = z * (96 / 72);
     const ref = surveyOverlaySvg(S, { x: 0, y: 0, w: 360, h: 216 }, s);
     check(near(m.dot, ref.dotPx, 1.2), `at ${Math.round(z * 100)}% a corner dot is ${m.dot.toFixed(1)} px; Survey's code draws ${ref.dotPx.toFixed(1)} px`);
-    check(near(top - m.rotY, ref.stemPx, Math.max(3, ref.stemPx * 0.08)), `at ${Math.round(z * 100)}% the rotate handle stands ${(top - m.rotY).toFixed(0)} px off; Survey ${ref.stemPx.toFixed(0)} px`);
+    // Survey's stem grows with the page; Plot stops it at 72 px (handle-kit.ts ARM_MAX_PX).
+    const stem = Math.max(Math.min(ref.stemPx, 72), 18 * Math.sqrt(s));
+    // Measured from the geometry corner: the frame sits half a stroke higher, which grows with the zoom.
+    check(near(top - m.rotY, stem, Math.max(4, stem * 0.12)), `at ${Math.round(z * 100)}% the rotate handle stands ${(top - m.rotY).toFixed(0)} px off (Survey ${ref.stemPx.toFixed(0)} px, Plot stops at 72)`);
     const corner = await toScreen(page, 4, 3);
     const midTop = await toScreen(page, 6.5, 3);
     const crop = (c) => ({ x: Math.round(c.x - 120), y: Math.round(c.y - 120), width: 240, height: 240 });

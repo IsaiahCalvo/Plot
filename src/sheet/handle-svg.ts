@@ -1,5 +1,5 @@
 import type { Box } from "../document/shapes.ts";
-import { KIT, kitFactor, padFactor } from "./handle-kit.ts";
+import { KIT, kitFactor, kitFrame, padFactor } from "./handle-kit.ts";
 import { tileHits, type HitItem } from "./kit-tile.ts";
 import { handleSize, type Handle } from "./handles.ts";
 
@@ -54,14 +54,14 @@ export function kitSvg(input: KitPaint): string {
   };
   const parts: string[] = [];
   if (input.frame) {
-    const b = input.box;
+    const b = kitFrame(input.box);
     parts.push(
       `<rect class="select-frame kit-frame" x="${b.xIn * input.px}" y="${b.yIn * input.px}" width="${b.widthIn * input.px}" height="${b.heightIn * input.px}" stroke-width="${fixed(2)}" stroke-dasharray="${fixed(4)} ${fixed(4)}" />`,
     );
   }
   if (rotate) {
     const top = at(rotate);
-    const stemFrom = input.box.yIn * input.px;
+    const stemFrom = kitFrame(input.box).yIn * input.px;
     parts.push(`<line class="kit-stem" x1="${top.x}" y1="${stemFrom}" x2="${top.x}" y2="${top.y}" stroke-width="${u(1)}" />`);
   }
   // Pads first, so each grabber paints over its own pad and wins a direct hit.
