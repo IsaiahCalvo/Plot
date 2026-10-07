@@ -49,7 +49,7 @@ function settled(page, flyout) {
 /** Wait for the dock to draw its carets: the job opens before its chrome has painted on a busy machine. */
 function dockDrawn(page) {
   return page
-    .waitForFunction(() => [...document.querySelectorAll("[data-flyout^='g-']")].some((n) => n.getClientRects().length > 0), null, { timeout: 10_000 })
+    .waitForFunction(() => [...document.querySelectorAll("[data-flyout^='g-']")].some((n) => n.getClientRects().length > 0), null, { timeout: 30_000 })
     .catch(() => {});
 }
 
@@ -77,7 +77,17 @@ export async function checkFlyouts(ctx, page, width) {
 export async function checkFlyoutFollows(ctx, page, from, to) {
   await dockDrawn(page);
   const name = await page.$$eval("[data-flyout^='g-']", (nodes) => nodes.filter((n) => n.getClientRects().length > 0).map((n) => n.dataset.flyout).pop());
-  if (!name) return ctx.report("flyout-follows", false, { why: "no dock caret" });
+  if (!name) {
+    // Say what the page shows instead, so a failure names its cause.
+    const shows = await page.evaluate(() => ({
+      desk: document.querySelector("[data-desk]")?.getAttribute("data-desk"),
+      save: document.querySelector("[data-save-state]")?.getAttribute("data-save-state"),
+      flyouts: [...document.querySelectorAll("[data-flyout]")].map((n) => `${n.dataset.flyout}:${n.getClientRects().length > 0 ? "shown" : "hidden"}`),
+      dialog: document.querySelector("[aria-modal='true']")?.textContent?.trim().slice(0, 120),
+      width: innerWidth,
+    }));
+    return ctx.report("flyout-follows", false, { why: "no dock caret", shows });
+  }
   await page.click(`[data-flyout="${name}"]`);
   await settled(page, name);
   const before = await measure(page, name);
