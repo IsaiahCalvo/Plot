@@ -3323,6 +3323,7 @@ async function setBuildingFloor(buildingFloor: number): Promise<void> {
       action: { type: "setSheetBuildingFloor", sheetId: state.selectedSheetId, buildingFloor },
     });
     state.newSheetFloor = buildingFloor;
+    render();
     await persistOpen("Saved building floor");
     setStatus(`Building floor ${floorLabel(buildingFloor)} on ${state.selectedSheetId}`);
   } catch (error) {
@@ -3343,6 +3344,7 @@ async function placeOpenScheduleOnSheet(): Promise<void> {
       document: state.document,
       action: { type: "placeSheetTable", sheetId: state.selectedSheetId, kind },
     });
+    render();
     await persistOpen("Saved schedule on the sheet");
     setStatus("Schedule is on the sheet. Drag its title to move it.");
   } catch (error) {
@@ -3373,6 +3375,7 @@ async function zoomSheetView(viewId: string, zoom: number): Promise<void> {
   }
   try {
     dragWrite(`wheel:view:${viewId}`, { type: "setSheetViewZoom", sheetId: state.selectedSheetId, viewId, zoom }, "Zoom View", "pause");
+    render();
     await persistOpen("Zoomed View");
     render();
   } catch (error) {
@@ -3642,6 +3645,7 @@ async function setPuff(puff: boolean): Promise<void> {
         puff,
       },
     });
+    render();
     await persistOpen("Saved Marker");
     setStatus(puff ? "Puff on that Marker" : "Puff off that Marker");
   } catch (error) {
@@ -3708,6 +3712,7 @@ async function retargetSelectedMarker(noteId: string): Promise<void> {
     if (JSON.stringify(before) !== JSON.stringify(after)) {
       throw new Error("Retargeting a Marker must not rename the list");
     }
+    render();
     await persistOpen("Saved Marker");
     setStatus("The Marker now points at another Note");
   } catch (error) {
@@ -3736,6 +3741,7 @@ async function deleteSelectedNote(noteId?: string): Promise<void> {
       action: { type: "deleteNote", sheetId: state.selectedSheetId, noteId: note.id },
     });
     state.pendingMarkerNoteId = null;
+    render();
     await persistOpen("Saved Notes");
     setStatus(
       markerCount > 0
@@ -3757,6 +3763,7 @@ async function deleteSelectedMarker(): Promise<void> {
       document: state.document,
       action: { type: "deleteMarker", sheetId: state.selectedSheetId, markerId: state.document.selection.markerId },
     });
+    render();
     await persistOpen("Saved Marker");
     setStatus("Deleted Marker");
   } catch (error) {
