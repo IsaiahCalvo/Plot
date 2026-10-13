@@ -68,9 +68,11 @@ Job "Gate Yard" (`scripts/bughunt-23-job.ts`): the demo plan as the first floor 
 
 ## Gates
 
+Rerun after the D2 lever fix, on the merged branch (shared heavy slots):
+
 - `npx tsc --noEmit`: clean.
-- `npx vitest run --maxWorkers=1` (shared heavy slots, load 7 to 14): 399 files, 4,090 passed, 7 skipped, 7 failed. Fixed here: `agent-docs-commands` (the guide now lists `sheet number-by-floor`). Passed once the branch's later commits merged: `plan-legibility`, `ui-audit-10`, `title-block-pixels`, `title-block-expand-walk`. Still failing on a rerun, each on a different case than the first run (browser walks under load, files this hunt did not touch): `round7-walk` (a dock flyout) and `review7-leftovers-walk` (a keyboard walk). `test/bughunt-23.test.ts` (11) passes.
-- `npm run test:walk` (throwaway jobs root): 97 steps, 0 failures (the first run under load had 1, the phone's line draw; the rerun had none).
+- `npx vitest run --maxWorkers=1`: 400 files, 4,105 passed, 3 skipped, 2 failed, both in `review7-leftovers-walk` (a keyboard walk in the browser; this hunt did not touch it, and it failed on a different case in the first run too). `test/bughunt-23.test.ts` (11) passes.
+- `npm run test:walk` (throwaway jobs root): 97 steps, 0 failures.
 - `npm run test:rail`: passed at 1366 x 768, 33 states, none scrolls.
 - `npm run site:build`: built (37 files, 13.82 MB).
 - `npm run test:rebuild`: 25 of 25 pages match.
