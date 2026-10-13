@@ -919,6 +919,14 @@ Isaiah asked (2026-10-07) why a separate blue box stood off the title block in T
 - 2026-10-07 (made by Claude, Isaiah may overrule): A closet's feed count on the riser stays inside its dashed box: a count too long for the room breaks at its commas into lines stacked over the feed ("(3) A7," over "(21) A1"). It ran across the MDF's dashed side on C01.
 - 2026-10-07 (made by Claude, Isaiah may overrule): The Project window lays its sections out in two columns, as a wide window should; its sections sat in one 600 px column. Two sections side by side share a height, so their bottom rules line up.
 
+### Right rail follow-up (`docs/ui/right-rail/followup/README.md`)
+
+- 2026-10-07 (made by Claude, Isaiah may overrule): Several picked Devices of one Category (five pole cameras) show one "Typical and cable" section. A Typical or cable you set there goes on all of them as one undo step. A value they do not share reads "Mixed". A pick of mixed kinds, or of access panels, shows no Typical row.
+- 2026-10-07 (made by Claude, Isaiah may overrule): The rail's Typical list ends with a group "From the EDC library (adds it to this job)": the library's Typicals for the Device's kind that the job does not have yet. Picking one copies it into the job and sets it, as one undo step.
+- 2026-10-07 (made by Claude, Isaiah may overrule): A camera's "Show view cones" button sits beside its Reach ("Show cones") when the reach is in feet. That gives back 34 px, so a pole camera with its Typical set by hand keeps Typical in the rail at 1366 x 768.
+- 2026-10-07 (made by Claude, Isaiah may overrule): Search (Ctrl K) finds a Device by its tag, with or without dashes ("C-1-09", "c109"), and a closet by its name ("IDF 1"). Enter opens its Sheet, picks it and zooms to it. A closet with no tag on a plan opens the Closets panel instead.
+- 2026-10-07 (made by Claude, Isaiah may overrule): Shift-click on a Device that sits under a pick's corner handle adds or drops that Device. A plain press-drag on the handle still scales the pick.
+
 ### Layers 2: cadcraft's layer model (`docs/ui/layers-v2/README.md`)
 
 - 2026-10-13 (made by Claude, Isaiah may overrule): Don't print belongs to the Layer, on every Sheet, as AutoCAD's Plot / No Plot does. Hide and Lock stay per Sheet. A Don't print Layer shows on the desk and is left off every printed page: the issued set, a draft print and every added view.
