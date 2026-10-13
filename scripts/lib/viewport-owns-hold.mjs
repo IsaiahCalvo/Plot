@@ -1,6 +1,7 @@
 // The frame-hold checks of the viewport-owns walk: a Device dragged, nudged,
 // pasted or reloaded mid-drag never ends up cut by the Viewport's frame.
 import { boxInside, deviceBox, deviceNamed, devicesOutside, dragBy, enterViewport, frameOf, markAt, readJob, sheetOf, toastText, viewportMapper, waitForJob } from "./viewport-owns-kit.mjs";
+import { reloadApp } from "./app-boot.mjs";
 
 /**
  * The drag's save is on disk: the desk says Saved. Reading the file on a 4 s clock alone read the old spot
@@ -127,7 +128,7 @@ export async function checkReloadMidDrag(ctx, page, file, reopen) {
   await page.mouse.move(from.x, from.y);
   await page.mouse.down();
   for (let i = 1; i <= 6; i += 1) await page.mouse.move(from.x + i * 30, from.y + i * 10);
-  await page.reload({ waitUntil: "networkidle" });
+  await reloadApp(page);
   await page.mouse.up().catch(() => {});
   await reopen(page);
   const after = deviceNamed(readJob(file), "C-1-01").placement;

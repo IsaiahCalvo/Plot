@@ -1,8 +1,8 @@
 import { floorLabel, floorText, parseFloor } from "../document/floor-label.ts";
 import { SECTION_LETTERS, type SectionLetter } from "../document/model.ts";
 import { isPatchingSheet } from "../document/patching.ts";
-import { drawingNumber, findSheet, isAuthoredSheetKind, isInSet, type Sheet } from "../document/sheet.ts";
-import { renumberPlan, sheetMoveRefusal } from "../document/sheet-actions.ts";
+import { drawingNumber, findSheet, holdsDevices, isAuthoredSheetKind, isInSet, type Sheet } from "../document/sheet.ts";
+import { plansOutOfFloorOrder, renumberPlan, sheetMoveRefusal } from "../document/sheet-actions.ts";
 import { openDeleteSheet } from "./sheet-delete.ts";
 import { floatBeside } from "../shell/float.ts";
 import { addSheetAt, esc, icon, menuButton, moveSheetTo, nextFloor, renameSheet, sectionOfSheet, sheetHost, sheetTitle } from "./sheet-manage.ts";
@@ -167,10 +167,13 @@ export function openSectionMenu(input: { letter: SectionLetter; x: number; y: nu
   menu.setAttribute("role", "menu");
   menu.setAttribute("aria-label", `Section ${input.letter}`);
   const why = changes === 0 ? `<p class="popover-head sm-why">The numbers already follow the order.</p>` : "";
+  // Bughunt 23: plan Sheets added out of order (B01 the first floor, B02 Level P2) number by floor in one step.
+  const plans = section.sheets.filter((sheet) => holdsDevices(sheet)).length;
+  const byFloor = plans > 1 ? menuButton("by-floor", "Number plan Sheets by floor", icon("sheet", 14), !plansOutOfFloorOrder(doc.sections, input.letter)) : "";
   menu.innerHTML = `
     <p class="popover-head"><b class="num">${esc(input.letter)}</b> ${esc(section.title || `Section ${input.letter}`)}</p>
     ${menuButton("add", "Add Sheet", icon("plus", 14), false)}
-    ${menuButton("renumber", "Renumber Sheets in this Section", icon("sheet", 14), changes === 0)}${why}`;
+    ${menuButton("renumber", "Renumber Sheets in this Section", icon("sheet", 14), changes === 0)}${why}${byFloor}`;
   const done = mountMenu(menu, input.x, input.y, input.anchor);
   menu.addEventListener("click", (event) => {
     const item = event.target instanceof Element ? event.target.closest<HTMLElement>("[data-sheet-item]") : null;
@@ -180,5 +183,15 @@ export function openSectionMenu(input: { letter: SectionLetter; x: number; y: nu
     if (item.dataset.sheetItem === "renumber") {
       host.run([{ type: "renumberSheets", section: input.letter }], `Renumber Sheets in ${input.letter}`, `Renumbered Section ${input.letter} by position`);
     }
+    if (item.dataset.sheetItem === "by-floor") numberPlansByFloor(input.letter);
   });
+}
+
+/** Put a Section's plan Sheets in floor order and number them so: P2, P1, 1, 2 ... Roof (bughunt 23). One step. */
+export function numberPlansByFloor(letter: SectionLetter = "B"): boolean {
+  const host = sheetHost.peek();
+  const doc = host?.document();
+  if (!host || !doc || !plansOutOfFloorOrder(doc.sections, letter)) return false;
+  host.run([{ type: "renumberSheets", section: letter, byFloor: true }], "Number plan Sheets by floor", `Numbered Section ${letter}'s plan Sheets by floor`);
+  return true;
 }

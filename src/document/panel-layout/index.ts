@@ -168,7 +168,7 @@ export function panelJob(host: PanelHost): PanelJob {
     doors,
     gateways,
     get findings() {
-      findings ??= [...lost, ...alone, ...split, ...lonely, ...unknownModels, ...torn, ...away, ...mixed, ...builds.flatMap(checkPanel)];
+      findings ??= [...lost, ...alone, ...split, ...lonely, ...unknownModels, ...torn, ...away, ...mixed, ...builds.flatMap((build) => checkPanel(build, builds))];
       return findings;
     },
   };
