@@ -2561,6 +2561,13 @@ label.dock-btn {
   margin-bottom: var(--sp-2);
 }
 
+/* 578 is the desktop width: on a phone the stack fits the screen, so the
+   Distance pill (a length typed on a tracking guide) and the prompt show whole. */
+.is-phone .command-stack {
+  min-width: 0;
+  max-width: calc(100vw - var(--sp-4));
+}
+
 .is-phone .command-modes {
   max-width: 100%;
   overflow-x: auto;

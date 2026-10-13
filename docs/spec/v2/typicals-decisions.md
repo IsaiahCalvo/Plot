@@ -951,6 +951,7 @@ Isaiah asked (2026-10-07) why a separate blue box stood off the title block in T
 ### Snap tracking and polar tracking (`docs/research/tracking.md`)
 
 - 2026-10-13 (made by Claude, Isaiah may overrule): Plot has AutoCAD's object snap tracking (F11) and polar tracking (F10), both on by default and kept per user with his tool paint. Polar tracking steps every 15° by default, the same step as Shift; the Snap menu offers 90°, 45°, 30°, 22.5°, 15°, 10° and 5°. F10 and F11 used to open the Notes and Schedules panels; Alt 8 and Alt 4 still do. Polar guides start from the last point of a line-like tool (Line, Polyline, Wall, Pathway, Polygon, Arrow, Divider, Match line) and from the base point of Move, Copy and the other two-point edits; Rectangle, Circle and the box tools get guides from acquired points only. Guides cross drawn lines before Devices and never Devices for a Wall. Notes: `docs/research/tracking.md`.
+- 2026-10-13 (made by Claude, Isaiah may overrule): On a phone the command bar fits the screen instead of keeping its 578 px desktop width, so the Distance pill for a length typed on a guide, the prompt and Done show whole. The desktop bar is unchanged.
 
 ### Curve fillet and tangent geometry (`docs/ui/curve-fillet/README.md`)
 
