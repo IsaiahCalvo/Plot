@@ -1,6 +1,6 @@
 import { deleteDeviceOn, type Device, type DeviceDeleteMode, type Stencil } from "./device.ts";
 import { isPatchingSheet, PATCHING_SECTION } from "./patching.ts";
-import { drawingNumber, type Sheet } from "./sheet.ts";
+import { drawingNumber, holdsDevices, type Sheet } from "./sheet.ts";
 import { isDetailSheet } from "./detail-sheets.ts";
 import { isRiserSheet } from "./riser/riser-sheets.ts";
 import { isSetScheduleSheet, setScheduleKindOfSheet } from "./set-schedules/sheets.ts";
@@ -29,7 +29,7 @@ export type SheetDeviceFate = "unplace" | "delete";
 export type SheetAction =
   | { readonly type: "deleteSheet"; readonly sheetId: string; readonly devices: SheetDeviceFate }
   | { readonly type: "moveSheet"; readonly sheetId: string; readonly section: string; readonly index: number }
-  | { readonly type: "renumberSheets"; readonly section: string };
+  | { readonly type: "renumberSheets"; readonly section: string; readonly byFloor?: boolean };
 
 export const SHEET_ACTION_TYPES = ["deleteSheet", "moveSheet", "renumberSheets"] as const;
 
@@ -280,10 +280,37 @@ function moveSheet<H extends SheetHost>(host: H, sheetId: string, letter: string
   return applyRenumber(moved, new Map([[sheetId, nextFreeSheetId(host.sections, letter)]]));
 }
 
-/** Renumber Sheets in this Section: B01, B02, B03 by position, one undo step. */
-function renumberSheets<H extends SheetHost>(host: H, letter: string): H {
+/**
+ * The Section's Sheets with its plan Sheets put in floor order (P2, P1, 1, M1, 2 ... Roof), each
+ * into a slot a plan Sheet held, so other Sheets keep their places (bughunt 23). A campus keeps its
+ * buildings in the order they first come; two plans of one floor keep their order.
+ */
+export function plansByFloor<S extends Sheet>(sheets: readonly S[]): S[] {
+  const slots = sheets.flatMap((sheet, index) => (holdsDevices(sheet) && !isGeneratedSheet(sheet) ? [index] : []));
+  const plans = slots.map((index) => sheets[index]!);
+  const buildings = [...new Set(plans.map((sheet) => (sheet.building ?? "").trim().toLowerCase()))];
+  const rank = (sheet: S) => buildings.indexOf((sheet.building ?? "").trim().toLowerCase());
+  const sorted = plans.map((sheet, order) => ({ sheet, order })).sort((a, b) => rank(a.sheet) - rank(b.sheet) || a.sheet.buildingFloor - b.sheet.buildingFloor || a.order - b.order);
+  const out = [...sheets];
+  slots.forEach((slot, index) => { out[slot] = sorted[index]!.sheet; });
+  return out;
+}
+
+/** True when numbering this Section's plan Sheets by floor would change a number. */
+export function plansOutOfFloorOrder(sections: readonly SectionLike[], letter: string): boolean {
+  const section = sections.find((item) => item.letter === letter);
+  if (!section) return false;
+  const ordered = sections.map((item) => (item === section ? { ...item, sheets: plansByFloor(item.sheets) } : item));
+  return renumberPlan(ordered, new Set([letter])).size > 0;
+}
+
+/** Renumber Sheets in this Section: B01, B02, B03 by position, one undo step. By floor, the plans go in floor order first. */
+function renumberSheets<H extends SheetHost>(host: H, letter: string, byFloor = false): H {
   if (!host.sections.some((item) => item.letter === letter)) throw new SheetActionError(`There is no Section ${letter}`);
-  return applyRenumber(host, renumberPlan(host.sections, new Set([letter])));
+  const ordered = byFloor ? { ...host, sections: host.sections.map((item) => (item.letter === letter ? { ...item, sheets: plansByFloor(item.sheets) } : item)) } : host;
+  const ids = renumberPlan(ordered.sections, new Set([letter]));
+  if (byFloor && ids.size === 0) return host;
+  return applyRenumber(ordered, ids);
 }
 
 export function applySheetAction<H extends SheetHost>(host: H, action: SheetAction): H {
@@ -293,7 +320,7 @@ export function applySheetAction<H extends SheetHost>(host: H, action: SheetActi
     case "moveSheet":
       return moveSheet(host, action.sheetId, action.section, action.index);
     case "renumberSheets":
-      return renumberSheets(host, action.section);
+      return renumberSheets(host, action.section, action.byFloor === true);
   }
 }
 

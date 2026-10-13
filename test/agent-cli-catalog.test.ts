@@ -85,6 +85,8 @@ const ALL = [
   "setDeviceStatus",
   // Layers 2 (cadcraft's layer model): Don't print, Isolate and Unisolate.
   "setLayerPrint", "isolateLayers", "unisolateLayers",
+  // Curve fillet: every corner of a Polyline, and a Circle tangent to two or three Shapes.
+  "filletPolyline", "chamferPolyline", "drawTangentCircle",
 ] as const satisfies readonly PlotAction["type"][];
 
 // A new PlotAction type that ALL lacks makes this line a type error: add the type to ALL.

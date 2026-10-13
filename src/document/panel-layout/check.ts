@@ -149,8 +149,27 @@ function auxFix(build: PanelBuild, position: string): string {
   return "Power some of them from a separate 12 V supply, or move a door to another panel.";
 }
 
-/** Every finding for one panel. */
-export function checkPanel(build: PanelBuild): PanelFinding[] {
+/** Door ports a panel has free: its boards' ports less the doors on them. */
+export function freeDoorPorts(build: PanelBuild): number {
+  const ports = build.boards.reduce((s, b) => s + b.product.doors, 0);
+  const used = build.landings.filter((l) => l.board && !l.aux && (l.pimBus ?? 1) === 1).length;
+  return Math.max(0, ports - used);
+}
+
+/**
+ * The panel of the same system with the most free door ports, nearest floor first on a tie, so a
+ * "No port" finding can name where the door fits (bughunt 22, Left 3). Null when none has room.
+ */
+function roomElsewhere(build: PanelBuild, others: readonly PanelBuild[]): { tag: string; free: number } | null {
+  const floor = build.panel.device.buildingFloor;
+  const fits = others
+    .filter((other) => other !== build && other.family === build.family && freeDoorPorts(other) > 0)
+    .sort((a, b) => freeDoorPorts(b) - freeDoorPorts(a) || Math.abs(a.panel.device.buildingFloor - floor) - Math.abs(b.panel.device.buildingFloor - floor));
+  return fits[0] ? { tag: fits[0].panel.tag, free: freeDoorPorts(fits[0]) } : null;
+}
+
+/** Every finding for one panel. `others` is every panel on the job, so a full one can name one with room. */
+export function checkPanel(build: PanelBuild, others: readonly PanelBuild[] = []): PanelFinding[] {
   const tag = build.panel.tag;
   // What his hand changes broke (slice 11): a port another door already has, a board gone, a supply Plot doesn't know.
   const hand = (build.handNotes ?? []).map((note): PanelFinding => ({ panel: tag, ...(note.door ? { door: note.door } : {}), kind: "port", text: note.text }));
@@ -162,7 +181,11 @@ export function checkPanel(build: PanelBuild): PanelFinding[] {
     // Name the doors left out, not the ones that took the ports (bughunt 6).
     const names = lost.map((l) => l.door.name).join(", ");
     const one = lost.length === 1;
-    out.push({ panel: tag, kind: "port", text: `No port: ${lost.length} door${one ? "" : "s"} (${names}) can't land on ${tag}. Its ${model} has ${ports} door port${ports === 1 ? "" : "s"}, and other doors take ${ports === 1 ? "it" : "them"}. Use a bigger controller, or land ${one ? "that door" : "them"} on another panel.` });
+    const room = roomElsewhere(build, others);
+    const fix = room
+      ? `${room.tag} has ${room.free} free door port${room.free === 1 ? "" : "s"}: set ${one ? "the door's" : "their"} Panel to ${room.tag}, or use a bigger controller.`
+      : `Use a bigger controller, or land ${one ? "that door" : "them"} on another panel.`;
+    out.push({ panel: tag, kind: "port", text: `No port: ${lost.length} door${one ? "" : "s"} (${names}) can't land on ${tag}. Its ${model} has ${ports} door port${ports === 1 ? "" : "s"}, and other doors take ${ports === 1 ? "it" : "them"}. ${fix}` });
   }
   const enc = build.enclosure;
   if (enc && build.boards.length > enc.slots + enc.doorSlots) {

@@ -1,4 +1,4 @@
-import { floorTwo, parseFloor } from "../floor-label.ts";
+import { FLOOR_IN_TAG, floorTwo, parseFloor } from "../floor-label.ts";
 import { placeholderOrder, replacePlaceholders } from "./label-placeholders.ts";
 import type { Device } from "../device.ts";
 import { jobDoors, type PanelHost } from "../panel-layout/doors.ts";
@@ -80,7 +80,7 @@ function doorNumbers(host: TagHost): Map<string, number> {
   if (!host.stencil || !host.sections) return out;
   try {
     for (const door of jobDoors(host as unknown as PanelHost)) {
-      const match = /^D-(\d+|P\d+)-(\d+)$/.exec(door.name);
+      const match = new RegExp(`^D-(${FLOOR_IN_TAG})-(\\d+)$`).exec(door.name);
       if (!match || parseFloor(match[1]) !== door.floor) continue;
       for (const member of door.members) out.set(member.id, Number(match[2]));
     }

@@ -16,6 +16,7 @@ import { applyDimensionAction, type DimensionAction } from "./dimension-actions.
 import { applyLayerAction, type LayerAction } from "./layer-actions.ts";
 import { parseLayerIsolation } from "./layer-isolate.ts";
 import { applyPathwayAction, carryPathwaysOn, deletePathwayOn, type PathwayAction } from "./pathway-actions.ts";
+import { applyCurveAction, type CurveAction } from "./curve-actions.ts";
 import { CABLE_ROUNDINGS, followMovedDevices, pathwaysField, prunePathwayLinks, type CableRounding } from "./pathways.ts";
 import { withHomeRunCloset } from "./home-run-closet.ts";
 import { applyEnlargedPlanAction, newViewSize, type EnlargedPlanAction } from "./enlarged-plan-actions.ts";
@@ -733,6 +734,7 @@ export type PlotAction =
   | { readonly type: "issueSet"; readonly scope?: PrintScope }
   | DimensionAction
   | PathwayAction
+  | CurveAction
   | EnlargedPlanAction
   | TypicalAction
   | FrontAction
@@ -2972,6 +2974,12 @@ function applyActionCore(input: {
     case "unlinkDimension":
       return withSheetSelection(document, action.sheetId, input.now, (sheet) => ({
         sheet: wrapDrawError(() => applyDimensionAction(sheet, action)),
+      }));
+    case "filletPolyline":
+    case "chamferPolyline":
+    case "drawTangentCircle":
+      return withSheetSelection(document, action.sheetId, input.now, (sheet) => ({
+        sheet: wrapDrawError(() => applyCurveAction(sheet, action)),
       }));
     case "drawPathway":
     case "editPathway":

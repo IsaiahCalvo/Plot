@@ -10,7 +10,7 @@ import { ppKit } from "../shell/selection-panel.ts";
 
 /**
  * The right panel's View section for a camera Device (docs/spec/v2/view-cones.md):
- * Heading, Zoom (varifocal only) and Purpose, and how far it reaches. Plain
+ * Heading, View angle (typed on a varifocal lens) and Purpose, and how far it reaches. Plain
  * words when something is missing: no Typical, no lens figures, no scale.
  */
 
@@ -39,8 +39,8 @@ export function viewConeSection(document: PlotDocument, device: Device): string 
   const purpose = purposeOf(device.view?.purpose);
   const { wide, tele } = lensRange(lens);
   const zoomRow = lensZooms(lens)
-    ? row("Zoom", input({ edit: "cone-zoom", value: num(angle), label: "Zoom angle", unit: "°", numeric: true, placeholder: `${num(tele)} to ${num(wide)}`, data: `${who} data-cone-wide="${wide}" data-cone-tele="${tele}" title="${num(tele)}° to ${num(wide)}°"` }))
-    : row("Angle", stat(lens.layout === "fisheye" ? "360° fisheye" : `${num(angle)}°`));
+    ? row("View angle", input({ edit: "cone-zoom", value: num(angle), label: "View angle", unit: "°", numeric: true, placeholder: `${num(tele)} to ${num(wide)}`, data: `${who} data-cone-wide="${wide}" data-cone-tele="${tele}" title="${num(tele)}° to ${num(wide)}°"` }))
+    : row("View angle", stat(lens.layout === "fisheye" ? "360° fisheye" : `${num(angle)}°`));
   const options = DORI_PURPOSES.map((item) => ({ value: item.id, label: `${item.label} (${item.pxPerM} px/m)`, on: item.id === purpose.id }));
   const purposeValue = canEdit() ? selectBox(`data-cone-purpose ${who}`, options, "Purpose") : stat(purpose.label);
   const reach = floorReachM(lens, angle, purpose.pxPerM, optics.heightM);
@@ -70,7 +70,7 @@ export function viewConeSection(document: PlotDocument, device: Device): string 
   return section("view", "View", rows);
 }
 
-/** A typed Heading or Zoom into one action, or why it was refused. */
+/** A typed Heading or View angle into one action, or why it was refused. */
 export function viewConeFieldAction(field: HTMLInputElement): { action: PlotAction; done: string } | string | null {
   const deviceId = field.dataset.deviceId ?? "";
   const value = Number(field.value.replace(/°\s*$/, "").trim());
@@ -82,7 +82,7 @@ export function viewConeFieldAction(field: HTMLInputElement): { action: PlotActi
     const wide = Number(field.dataset.coneWide);
     const tele = Number(field.dataset.coneTele);
     if (!Number.isFinite(value) || value < tele - 1e-6 || value > wide + 1e-6) return `Type ${tele}° to ${wide}°`;
-    return { action: { type: "setDeviceView", deviceId, view: { zoomDeg: Math.abs(value - wide) < 1e-6 ? null : value } }, done: "Zoom set" };
+    return { action: { type: "setDeviceView", deviceId, view: { zoomDeg: Math.abs(value - wide) < 1e-6 ? null : value } }, done: "View angle set" };
   }
   return null;
 }

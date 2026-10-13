@@ -134,6 +134,12 @@ export const JOB_COMMANDS: Command[] = [
       ]),
   },
   {
+    name: "sheet number-by-floor",
+    usage: "plot sheet number-by-floor <job> [--section B]",
+    summary: "Put a Section's plan Sheets in floor order (P2, P1, 1, 2 ... Roof) and number them that way, as one step.",
+    run: (ctx, args) => write(ctx, args, [{ type: "renumberSheets", section: (flag(args, "section") ?? "B").toUpperCase(), byFloor: true }], "Number plan Sheets by floor"),
+  },
+  {
     name: "sheet delete",
     usage: "plot sheet delete <job> <sheet> [--devices unplace|delete]",
     summary: "Delete a Sheet. Its Devices go back to the Schedule (unplace) unless you say delete.",

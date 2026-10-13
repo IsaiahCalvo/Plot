@@ -14,6 +14,8 @@ import { setSheets, drawingNumber, viewportBoxInches, type PlotLike, type Sheet 
 import { systemChecks, systemFindingText, type SystemFinding, type SystemHost } from "./systems/index.ts";
 import { estimateOverText, estimatesOver, runOverText, runsOverOn, type EstimateOver, type RunOver } from "./max-run.ts";
 import type { SetScheduleHost } from "./set-schedules/table.ts";
+import { indoorOutside, indoorOutsideText, type IndoorOutside } from "./indoor-outdoor.ts";
+import type { RiserHost } from "./riser/riser-model.ts";
 import { SPEC_FACT_WORDS, specGaps, type SpecFact } from "./spec-facts.ts";
 import { coverageGapsOn, coverageGapText, type CoverageGap } from "./range-checks.ts";
 import { strandedDoorParts, type DoorPartHost } from "./door-parts.ts";
@@ -48,6 +50,8 @@ export type SetWarning =
   | { readonly kind: "runTooLong"; readonly sheetId: string; readonly number: string; readonly over: RunOver }
   /** A cable with no drawn route whose estimate is past its cable's limit (bughunt 21). */
   | { readonly kind: "estimateTooLong"; readonly sheetId: string; readonly deviceId: string; readonly over: EstimateOver }
+  /** A cable rated for indoors only that runs between buildings (bughunt 23): indoor-outdoor.ts. */
+  | { readonly kind: "indoorOutside"; readonly deviceId: string; readonly item: IndoorOutside }
   /** A fact Verkada's spec wants on each device's row that Plot has no source for (spec-facts.ts). */
   | { readonly kind: "specFact"; readonly fact: SpecFact; readonly tags: readonly string[] }
   /** Contacts and REXes on no reader door, with no cable of their own: nothing reaches them (door-parts.ts). */
@@ -141,6 +145,7 @@ export function setWarnings(host: Host): SetWarning[] {
     for (const over of estimatesOver(host as unknown as SetScheduleHost)) {
       if (inSetIds.has(over.sheetId)) out.push({ kind: "estimateTooLong", sheetId: over.sheetId, deviceId: over.deviceId, over });
     }
+    for (const item of indoorOutside(host as unknown as RiserHost)) out.push({ kind: "indoorOutside", deviceId: item.deviceId, item });
   }
   if (host.stencil) {
     const alone = strandedDoorParts(host as unknown as DoorPartHost);
@@ -252,6 +257,8 @@ export function setWarningText(warning: SetWarning): string {
       return `${runOverText(warning.over, true)} Move the closet end or pick a cable that goes farther.`;
     case "estimateTooLong":
       return estimateOverText(warning.over);
+    case "indoorOutside":
+      return indoorOutsideText(warning.item);
     case "specFact": {
       const what = SPEC_FACT_WORDS[warning.fact];
       return `No ${what}: ${listed(warning.tags)}.`;
