@@ -119,7 +119,10 @@ describe("bughunt 17: left from bughunt 16", { timeout: 180000 }, () => {
     const after = Object.values(await row()).join("|");
     expect(after).toContain("backbone to MDF");
     expect(after).toMatch(/\|(29\d|3\d\d) ft\|/);
-    expect(setWarnings(docOf(JOB) as never).map((w) => setWarningText(w)).join("\n")).not.toContain("CR-D-01-02");
+    // The blank-length warning goes. At about 300 ft the door's reader is past Verkada's 250 ft on 22 AWG,
+    // so bughunt 23's long-run warning names it instead.
+    const warned = setWarnings(docOf(JOB) as never).filter((w) => setWarningText(w).includes("CR-D-01-02"));
+    expect(warned.map((w) => w.kind)).toEqual(["estimateTooLong"]);
     expect(await fails("riser", "backbone", "edit", JOB, "--from", "IDF 1", "--length", "abc")).toContain("length in feet");
     expect(backboneLengthArg("none")).toBeNull();
     expect(backboneLengthArg("120 ft")).toBe(120);
