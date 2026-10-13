@@ -20,6 +20,8 @@ The rail's body shows 679 px at this size. Before, anything over 679 px scrolled
 | Switch SW-1-01 | 1080 | 364 |
 | Access panel ACP-1-01 | 1495 | 636 |
 | Several Devices (3) | 617 | 296 |
+| Three pole cameras, B02 (follow-up) | none | 405 |
+| Pole camera, Typical set by hand, B02 (follow-up) | none | 663 |
 | Line tool armed | 336 | 143 |
 | Wall tool armed | 109 | 109 |
 | A Wall picked | 482 | 430 |
