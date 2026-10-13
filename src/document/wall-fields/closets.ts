@@ -133,7 +133,7 @@ function homeOf(device: Device, drafts: readonly Draft[]): Draft | undefined {
   }
   const below = drafts.filter((d) => d.floor <= device.buildingFloor);
   const pool = below.length > 0 ? below : drafts;
-  const nearestFloor = (d: Draft) => floorsApart(d.floor, device.buildingFloor);
+  const nearestFloor = (d: Draft) => floorsApart(d.floor, device.buildingFloor, pool.map((p) => p.floor));
   const best = Math.min(...pool.map(nearestFloor));
   const tied = pool.filter((d) => nearestFloor(d) === best);
   const near = (d: Draft) => Math.min(...d.headEnds.map((h) => distance(device, h)), Number.POSITIVE_INFINITY);
