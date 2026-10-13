@@ -63,6 +63,15 @@ function glyphSvg(hit: SnapHit, zoom: number, own: string): string {
   if (hit.kind === "intersection") {
     return `<path ${own} d="M${n(x - r)} ${n(y - r)} L${n(x + r)} ${n(y + r)} M${n(x + r)} ${n(y - r)} L${n(x - r)} ${n(y + r)}" />`;
   }
+  // AutoCAD's marks: Quadrant a diamond; Tangent a circle under a line, with three dots while it waits (deferred).
+  if (hit.kind === "quadrant") {
+    return `<path ${own} d="M${n(x)} ${n(y - r)} L${n(x + r)} ${n(y)} L${n(x)} ${n(y + r)} L${n(x - r)} ${n(y)} Z" />`;
+  }
+  if (hit.kind === "tangent") {
+    const k = r * 0.7;
+    const dots = hit.tangentTo ? [1.6, 2.1, 2.6].map((step) => `M${n(x + r * step)} ${n(y + k)} h${n(px(0.01, zoom))}`).join(" ") : "";
+    return `<g ${own}><circle cx="${n(x)}" cy="${n(y + r - k)}" r="${n(k)}" /><path d="M${n(x - r)} ${n(y + r - 2 * k)} H${n(x + r)} ${dots}" stroke-linecap="round" /></g>`;
+  }
   if (hit.kind === "perpendicular") {
     return `<path ${own} d="M${n(x - r)} ${n(y - r)} V${n(y + r)} H${n(x + r)} M${n(x - r)} ${n(y)} H${n(x)} V${n(y + r)}" />`;
   }

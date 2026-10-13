@@ -2,6 +2,7 @@ import { snapGlyphSvg } from "../sheet/canvas-feedback.ts";
 import { isPolarLock } from "../sheet/draw-ui.ts";
 import { slot } from "./paint-slots.ts";
 import type { SnapKind } from "../document/snap.ts";
+import { isSnapKindOn } from "../document/snap-curves.ts";
 import { camera, cameraApi, historyFacts, statusFacts, ZOOM_CHOICES, type ZoomChoice } from "./contracts.ts";
 import { chromeState } from "./chrome-state.ts";
 import { icon } from "./icons.ts";
@@ -70,7 +71,9 @@ const SNAP_LEGEND: readonly (readonly [SnapKind, string])[] = [
   ["midpoint", "Midpoint"],
   ["center", "Center"],
   ["intersection", "Intersection"],
+  ["quadrant", "Quadrant"],
   ["perpendicular", "Perpendicular"],
+  ["tangent", "Tangent"],
   ["nearest", "Nearest"],
 ];
 
@@ -92,8 +95,12 @@ function snapHtml(): string {
         <button type="button" class="menu-item is-check" role="menuitemcheckbox" data-snap-toggle aria-checked="${on}">${on ? icon("check", 14) : ""}<span>Snapping</span><kbd>${keyText("snap")}</kbd></button>
         <button type="button" class="menu-item is-check" role="menuitemcheckbox" data-polar-toggle aria-checked="${polar}">${polar ? icon("check", 14) : ""}<span>Lock to 45°</span></button>
         <div class="menu-rule"></div>
-        <p class="menu-group">What the marks mean</p>
-        ${SNAP_LEGEND.map(([kind, label]) => `<div class="menu-item snap-legend" role="presentation">${legendGlyph(kind)}<span>${label}</span></div>`).join("")}
+        <p class="menu-group">Marks to snap to</p>
+        ${SNAP_LEGEND.map(([kind, label]) => {
+          // Each mark is its own switch, AutoCAD's object snap list (curve fillet slice).
+          const kindOn = isSnapKindOn(kind);
+          return `<button type="button" class="menu-item is-check snap-legend" role="menuitemcheckbox" data-snap-kind="${kind}" aria-checked="${kindOn}">${kindOn ? icon("check", 14) : ""}${legendGlyph(kind)}<span>${label}</span></button>`;
+        }).join("")}
         <div class="menu-rule"></div>
         <p class="menu-note">Lock to 45° pulls a line onto the diagonals as well as square. Hold Shift to lock to 15° steps.</p>
       </div>

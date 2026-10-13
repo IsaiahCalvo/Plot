@@ -60,6 +60,8 @@ export type ToolSettings = {
   readonly activeSetId: string;
   /** Takeoff's polar lock: a segment within a few degrees of a 45° step locks to it. Absent is off. */
   readonly polarLock?: boolean;
+  /** Snap marks he turned off in the Snap menu (snap-curves.ts), such as "quadrant". Absent: all on. */
+  readonly snapKindsOff?: readonly string[];
 };
 
 export const MAX_TOOL_SETS = 8;
@@ -150,7 +152,8 @@ export function parseToolSettings(raw: unknown): ToolSettings {
     .slice(0, MAX_TOOL_SETS);
   const toolSets = sets.length > 0 ? sets : base.toolSets;
   const activeSetId = toolSets.some((set) => set.id === raw.activeSetId) ? (raw.activeSetId as string) : toolSets[0]!.id;
-  return { version: 1, paint, toolSets, activeSetId, ...(raw.polarLock === true ? { polarLock: true } : {}) };
+  const kindsOff = Array.isArray(raw.snapKindsOff) ? raw.snapKindsOff.filter((kind): kind is string => typeof kind === "string").slice(0, 16) : [];
+  return { version: 1, paint, toolSets, activeSetId, ...(raw.polarLock === true ? { polarLock: true } : {}), ...(kindsOff.length > 0 ? { snapKindsOff: kindsOff } : {}) };
 }
 
 export function cleanName(raw: unknown): string | null {

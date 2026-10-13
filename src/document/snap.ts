@@ -16,14 +16,17 @@ import {
 import { isLayerHidden } from "./layers.ts";
 import { deviceBox, geomSegments, rectCorners, type Shape } from "./shapes.ts";
 import type { Sheet } from "./sheet.ts";
+import { curveSnapCandidates, deferredTangentAt, isSnapKindOn } from "./snap-curves.ts";
 
-export const SNAP_KINDS = ["endpoint", "midpoint", "center", "intersection", "perpendicular", "nearest"] as const;
+export const SNAP_KINDS = ["endpoint", "midpoint", "center", "intersection", "quadrant", "perpendicular", "tangent", "nearest"] as const;
 export type SnapKind = (typeof SNAP_KINDS)[number];
 
 export type SnapHit = {
   readonly kind: SnapKind;
   readonly point: Point;
   readonly distance: number;
+  /** A deferred tangent (snap-curves.ts): the Circle the point slides on until the Line's other end is known. */
+  readonly tangentTo?: { readonly cx: number; readonly cy: number; readonly r: number };
 };
 
 export type SnapSegment = {
@@ -44,8 +47,10 @@ const PRIORITY: { readonly [Kind in SnapKind]: number } = {
   midpoint: 1,
   center: 2,
   intersection: 3,
-  perpendicular: 4,
-  nearest: 5,
+  quadrant: 4,
+  perpendicular: 5,
+  tangent: 6,
+  nearest: 7,
 };
 
 export function apertureInches(zoom: number, pixels = SNAP_APERTURE_PX): number {
@@ -176,6 +181,8 @@ export function snapPoint(input: {
   includeUnderlay?: boolean;
   deviceSnap?: DeviceSnap;
   axis?: SnapAxis | null;
+  /** A Line's first click may land as a deferred tangent on a Circle or Arc (snap-curves.ts). */
+  deferTangent?: boolean;
 }): SnapHit | null {
   if (input.includeUnderlay) {
     throw new Error("Snap does not land on Underlay pixels");
@@ -206,7 +213,7 @@ function axisCrossing(axis: SnapAxis, seg: SnapSegment): Point | null {
 }
 
 function snapAmong(
-  input: { cursor: Point; from?: Point | null; zoom?: number; axis?: SnapAxis | null },
+  input: { cursor: Point; from?: Point | null; zoom?: number; axis?: SnapAxis | null; deferTangent?: boolean },
   geom: ReturnType<typeof geometryForSnap>,
 ): SnapHit | null {
   const aperture = apertureInches(input.zoom ?? 1);
@@ -216,7 +223,7 @@ function snapAmong(
   // With an axis locked, only snaps on that axis count, so a square room stays square.
   const consider = (kind: SnapKind, point: Point): void => {
     const dist = distance(input.cursor, point);
-    if (dist <= aperture && (!axis || offAxis(axis, point) <= AXIS_SNAP_TOLERANCE_IN)) {
+    if (dist <= aperture && isSnapKindOn(kind) && (!axis || offAxis(axis, point) <= AXIS_SNAP_TOLERANCE_IN)) {
       hits.push({ kind, point, distance: dist });
     }
   };
@@ -276,6 +283,10 @@ function snapAmong(
     }
   }
 
+  // Quadrant and Tangent live in snap-curves.ts.
+  curveSnapCandidates(geom.circles, input.from ?? null, consider);
+  const deferred = input.deferTangent && !input.from && isSnapKindOn("tangent") ? deferredTangentAt(geom.circles, input.cursor, aperture) : null;
+
   for (const seg of geom.segments) {
     consider("nearest", projectOnSegment(input.cursor, seg.a, seg.b).point);
   }
@@ -287,9 +298,11 @@ function snapAmong(
     consider("nearest", on);
   }
 
-  if (hits.length === 0) {
-    return null;
-  }
   hits.sort((left, right) => PRIORITY[left.kind] - PRIORITY[right.kind] || left.distance - right.distance);
-  return hits[0] ?? null;
+  const best = hits[0] ?? null;
+  // A deferred tangent outranks only Nearest, as AutoCAD's does.
+  if (deferred && (!best || best.kind === "nearest")) {
+    return { kind: "tangent", point: deferred.point, distance: distance(deferred.point, input.cursor), tangentTo: deferred.circle };
+  }
+  return best;
 }

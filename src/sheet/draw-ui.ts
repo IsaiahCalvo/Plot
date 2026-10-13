@@ -54,6 +54,8 @@ import { hitStrokeUnits } from "./hit.ts";
 import { isBoxMode, pickedVertex, syncGripState } from "./grip-state.ts";
 import { pageScaleOf } from "../document/scale.ts";
 import { boxPillsSvg, crossSvg, segmentPillsSvg, snapGlyphSvg } from "./canvas-feedback.ts";
+import { settleTangentLine, TANGENT_TOOLS, tangentStartOf } from "./draw-tangent.ts";
+import type { DeferredTangent } from "../document/snap-curves.ts";
 import { svgForDimension } from "./dimension-svg.ts";
 import { annotatePrompt, isAnnotateTool } from "./annotate-state.ts";
 import { symbolCasingSvg, symbolShapeParts } from "./symbol-svg.ts";
@@ -167,6 +169,8 @@ type DrawSession = {
   sheetAxis?: number | null;
   /** The axis this trace's first edge set, kept with the Polygon when it is done. */
   traceAxisDeg?: number | null;
+  /** A first click that snapped Tangent: the start slides on that Circle (draw-tangent.ts). */
+  tangentStart?: DeferredTangent | null;
 };
 
 let session: DrawSession | null = null;
@@ -1294,7 +1298,9 @@ export function resolveDrawPoint(input: {
     warmEdgeField(input.sheet);
   }
   // Line up's clicks hop between the outline and the photo: no squaring between them.
-  const axis = segmentTool && from && !freeFirstEdge && !matchPick ? segmentAxis(from, input.cursor, input.shift, axisDeg) : null;
+  // A sliding tangent start has no fixed corner to square from.
+  const sliding = Boolean(live?.tangentStart && live.points.length === 1);
+  const axis = segmentTool && from && !freeFirstEdge && !matchPick && !sliding ? segmentAxis(from, input.cursor, input.shift, axisDeg) : null;
   // A Pathway point pressed on a Device lands on its middle, and the route serves it.
   const device = live?.tool === "pathway" ? deviceUnder(input.sheet, input.devices, input.cursor) : null;
   if (live && device) {
@@ -1313,6 +1319,7 @@ export function resolveDrawPoint(input: {
         axis,
         // Drafting prefers drawn geometry; a Wall never bends toward a Device.
         deviceSnap: live?.tool === "wall" || live?.tool === "divider" ? "none" : "last",
+        deferTangent: !from && TANGENT_TOOLS.has(live?.tool ?? ""),
       })
     : null;
   let point = snap?.point ?? input.cursor;
@@ -1343,6 +1350,15 @@ export function resolveDrawPoint(input: {
     if (corner) {
       point = corner;
       hit = { kind: "endpoint", point: corner, distance: distance(corner, input.cursor) };
+    }
+  }
+  if (live && sliding && snapping) {
+    const onCircle = () => snapPoint({ cursor: input.cursor, sheet: input.sheet, devices: [], zoom: input.zoom, deferTangent: true, deviceSnap: "none" });
+    const settled = settleTangentLine(live.tangentStart!, point, hit, onCircle);
+    if (settled) {
+      live.points[0] = settled.first;
+      point = settled.point;
+      hit = settled.hit;
     }
   }
   if (live) {
@@ -1386,6 +1402,10 @@ function trackOnAxis(axis: SnapAxis, points: readonly Point[], cursor: Point, zo
 export function addDrawPoint(point: Point): DrawCommit | "pending" | "close-polygon" | null {
   if (!session) {
     return null;
+  }
+  if (TANGENT_TOOLS.has(session.tool) && session.points.length <= 1) {
+    // The first click may be a deferred tangent; the second has settled it already.
+    session.tangentStart = session.points.length === 0 ? tangentStartOf(session.snap, point) : null;
   }
   const last = session.points[session.points.length - 1];
   // Line up may click the same spot twice: a corner already where it belongs.
