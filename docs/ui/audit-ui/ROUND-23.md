@@ -54,3 +54,19 @@
 - **`main.ts`**: one function (`setLayer`) draws before it saves. **`scripts/job-walk.mjs`**: only its Layers step waits on the buttons.
 - **`typicals-decisions.md`**: one new heading, "UI audit 23", at the end.
 - **The printed Camera Schedule header** ("View Angle") and **G02's layout** change the issued set; `npm run test:rebuild` still matches 25 of 25 pages (both paths draw them the same way).
+
+## Checks
+
+- `test/ui-audit-23-g02.test.ts`: G02's wall at full scale with body words at 6 pt; its key heads the left column and the Current and Terminations tables start level with it on the right, in order; the rack keeps its key and table one under the other.
+- `test/ui-audit-23-view-angle.test.ts`: the rail's camera View section says "View angle" (no "Zoom"), a refusal says "Type a view angle in degrees", the desk and printed Camera Schedules head the column View angle, and Search holds "Camera view angle".
+- `test/ui-audit-23-front.test.ts`: plurals put the s on the noun ("37 cable types", "Devices to remove"); the Legend's page card reads "cable types"; Abbreviations is not a wide window and its rows are `fp-abbr`; window rows are 28 px, 4 px apart; a one-list window hides its section title and never stays folded.
+- `scripts/audit-ui-23-layers-look.mjs` passes with the fix (eye pressed in 0.55 s, lock in 0.16 s, with saves slowed to 2.5 s) and fails without it (2.1 s).
+- `scripts/audit-ui-23-front-measure.mjs` measures as listed in the fresh pass; no page errors.
+- `scripts/agent-rebuild/read-facts.mjs` reads the Camera Schedule's "Angle" header word (it read "To", from "Set To"), so the rebuild still finds each column.
+- Gates:
+  - tsc: clean on the merged head.
+  - `npm run test:rebuild` on `0b5010a`: 25 of 25 pages match.
+  - `npm run test:walk` on `dcd9516`: 97 steps, 0 failures; the Layers step reads "hide pressed=true; lock pressed=true" on desk and phone. Two earlier runs at a load average of 40 to 47 crashed the browser before the Layers step; not a result.
+  - `npm run site:build` on `dcd9516`: done.
+  - `npm run test:rail` on `dcd9516`: 33 states at 1366 x 768, none scrolls.
+  - Full vitest with one worker (run at a load average near 40): 393 files, 13 tests failed. Rerun alone on an idle machine, 7 pass; the 6 still failing belong to other helpers' work, none to a file this round changed: `agent-docs-commands` (the new `sheet number-by-floor` command is not in the guide's table), `spec-facts-library` (D2's `backBox`), `plan-legibility` (white plates under a Color Underlay in the PDF), `round7-walk` (the Snap flyout at 1024), `critique-6-walk` (Esc on the schedule's More menu) and `title-block-pixels` at phone width.
