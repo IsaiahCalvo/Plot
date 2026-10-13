@@ -91,7 +91,7 @@ function snapHtml(): string {
   const track = trackingState();
   const steps = POLAR_STEPS.map((deg) => {
     const picked = track.polarTrack && track.polarDeg === deg;
-    return `<button type="button" class="menu-item is-check" role="menuitemradio" data-polar-step="${deg}" aria-checked="${picked}">${picked ? icon("check", 14) : ""}<span>Every ${deg}°</span></button>`;
+    return `<button type="button" class="polar-step" role="menuitemradio" data-polar-step="${deg}" aria-checked="${picked}" aria-label="Every ${deg}°">${deg}°</button>`;
   }).join("");
   return `
     <span class="strip-anchor">
@@ -105,9 +105,8 @@ function snapHtml(): string {
         <button type="button" class="menu-item is-check" role="menuitemcheckbox" data-polar-toggle aria-checked="${polar}">${polar ? icon("check", 14) : ""}<span>Lock to 45°</span></button>
         <button type="button" class="menu-item is-check" role="menuitemcheckbox" data-object-track-toggle aria-checked="${track.objectTrack}">${track.objectTrack ? icon("check", 14) : ""}<span>Snap tracking</span><kbd>${keyText("object-track")}</kbd></button>
         <button type="button" class="menu-item is-check" role="menuitemcheckbox" data-polar-track-toggle aria-checked="${track.polarTrack}">${track.polarTrack ? icon("check", 14) : ""}<span>Polar tracking</span><kbd>${keyText("polar-track")}</kbd></button>
-        <div class="menu-rule"></div>
         <p class="menu-group">Polar angle</p>
-        ${steps}
+        <div class="polar-steps" role="group" aria-label="Polar angle">${steps}</div>
         <div class="menu-rule"></div>
         <p class="menu-group">Marks to snap to</p>
         ${SNAP_LEGEND.map(([kind, label]) => {
@@ -117,7 +116,7 @@ function snapHtml(): string {
         }).join("")}
         <div class="menu-rule"></div>
         <p class="menu-note">Lock to 45° pulls a line onto the diagonals as well as square. Hold Shift to lock to 15° steps.</p>
-        <p class="menu-note">Snap tracking: rest on a snap point to pick it up, then line up with it. Polar tracking shows guides at the angle above. On a guide, type a length to place the point that far along it.</p>
+        <p class="menu-note">Rest on a snap point to track from it. On a guide, type a length.</p>
       </div>
     </span>`;
 }
