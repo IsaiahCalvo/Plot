@@ -193,7 +193,7 @@ export type TrackInput = {
   /** The point being placed from (the rubber band's start), if any. */
   readonly base: Point | null;
   /** Drawn geometry first, then Devices when they snap last; empty when snap is off. */
-  readonly objects?: readonly TrackObjects[];
+  readonly objects?: readonly TrackObjects[] | (() => readonly TrackObjects[]);
 };
 
 /** Acquired points, the acquisition in progress and the last result. */
@@ -322,7 +322,8 @@ export class Tracker {
     }
     if (pick.track) return pick.track;
     // 2. A guide crossing a drawn line, then a Device when they snap last.
-    for (const set of input.objects ?? []) {
+    const objects = typeof input.objects === "function" ? input.objects() : (input.objects ?? []);
+    for (const set of objects) {
       for (const { path } of near) {
         for (const x of objectCrossings(path, set)) {
           if (distance(x, path.from) > tol) offer({ point: x, paths: [path], object: true });

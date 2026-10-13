@@ -54,7 +54,7 @@ import { hitStrokeUnits } from "./hit.ts";
 import { isBoxMode, pickedVertex, syncGripState } from "./grip-state.ts";
 import { pageScaleOf } from "../document/scale.ts";
 import { boxPillsSvg, crossSvg, segmentPillsSvg, snapGlyphSvg } from "./canvas-feedback.ts";
-import { clearTracking, dropTrack, lastTrack, noteSnap, trackingSvg, trackPoint, typedOnGuide } from "./tracking-ui.ts";
+import { clearTracking, dropTrack, guideUnderPointer, lastTrack, noteSnap, trackingSvg, trackPoint, typedOnGuide } from "./tracking-ui.ts";
 import { svgForDimension } from "./dimension-svg.ts";
 import { annotatePrompt, isAnnotateTool } from "./annotate-state.ts";
 import { symbolCasingSvg, symbolShapeParts } from "./symbol-svg.ts";
@@ -445,12 +445,19 @@ export function commandPrompt(tool: DeskTool, pending: number): string {
  */
 export function commitTypedSpan(distanceIn: number, angleDeg: number | null): DrawCommit | null {
   // On a tracking guide, the length runs along it from where the guide starts:
-  // AutoCAD's direct distance entry. It places the point a click there would.
-  const onGuide = session && (angleDeg == null || Number.isNaN(angleDeg)) ? typedOnGuide(distanceIn) : null;
-  if (onGuide) {
-    dropTrack();
-    const done = addDrawPoint(onGuide);
-    return done && done !== "pending" && done !== "close-polygon" ? done : null;
+  // AutoCAD's direct distance entry. From a picked-up point it places the point
+  // a click there would; on a guide from the last point it is that guide's angle.
+  const guide = session && (angleDeg == null || Number.isNaN(angleDeg)) ? guideUnderPointer() : null;
+  const last = session?.points[session.points.length - 1];
+  if (guide && last && samePoint(guide.from, last, 1e-9)) {
+    angleDeg = guide.deg;
+  } else if (guide) {
+    const onGuide = typedOnGuide(distanceIn);
+    if (onGuide) {
+      dropTrack();
+      const done = addDrawPoint(onGuide);
+      return done && done !== "pending" && done !== "close-polygon" ? done : null;
+    }
   }
   if (!session || session.points.length < 1 || !(distanceIn > 0)) {
     return null;

@@ -118,7 +118,8 @@ export function trackPoint(input: {
     return null;
   }
   const cfg = trackConfig({ otrack: objectTrack && input.snapOn, polar: polarTrack, polarDeg, baseDeg: input.baseDeg ?? 0 });
-  const objects = input.snapOn ? trackObjects(input) : [];
+  // Built only when a guide is near enough to cross something.
+  const objects = input.snapOn ? () => trackObjects(input) : undefined;
   const query = { cursor: input.cursor, aperture: apertureInches(input.zoom), tol: apertureInches(input.zoom, TRACK_TOL_PX), cfg, base: input.base, objects };
   if (!input.axis) return tracker.track(query);
   const lock = lockPath(input.axis.from, input.axis.angleRad);
@@ -128,6 +129,13 @@ export function trackPoint(input: {
     if (t > 0) tracker.last = { point: { xIn: lock.from.xIn + lock.dir.xIn * t, yIn: lock.from.yIn + lock.dir.yIn * t }, paths: [lock], object: false };
   }
   return hit;
+}
+
+/** The one guide the pointer slides on (where it starts, its angle), or null at a crossing or off every guide. */
+export function guideUnderPointer(): { from: Point; deg: number } | null {
+  const t = tracker.last;
+  const path = t && !t.object && t.paths.length === 1 ? t.paths[0]! : null;
+  return path ? { from: path.from, deg: path.deg } : null;
 }
 
 /** Direct distance entry: the typed length along the guide the pointer is on, or null. */
