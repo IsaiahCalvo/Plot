@@ -1,0 +1,51 @@
+import type { PlotDocument } from "../document/model.ts";
+import { closetsOf } from "../document/links/types.ts";
+import { tagRank } from "../sheet/find-search.ts";
+import type { Command } from "./command-registry.ts";
+
+/**
+ * Search (Ctrl K) finds the job's own things too (bughunt 21 follow-up,
+ * 2026-10-07): a Device by its tag ("C-1-09", "c109") and a closet by its
+ * name ("IDF 1"). Picking one opens its Sheet, picks it and zooms to it.
+ * Pure, so the ranking is testable in node; `main.ts` supplies the moves.
+ */
+
+export type FoundCommand = { readonly command: Command; readonly score: number };
+
+export type FindMoves = {
+  readonly showDevice: (deviceId: string) => void;
+  readonly showCloset: (closetId: string) => void;
+};
+
+/** Same scale as the command ranking: an exact tag beats a name that starts with it. */
+const TAG_SCORE = [95, 75, 45] as const;
+
+function norm(value: string): string {
+  return value.toLowerCase().replace(/\s+/g, " ").trim();
+}
+
+export function findItemCommands(document: PlotDocument, raw: string, moves: FindMoves): FoundCommand[] {
+  const query = norm(raw);
+  if (query.length < 2) return [];
+  const found: FoundCommand[] = [];
+  for (const device of document.devices) {
+    const rank = tagRank(device.name, query);
+    if (rank === null) continue;
+    const where = device.placement.kind === "placed" ? "" : ", Unplaced";
+    found.push({
+      score: TAG_SCORE[rank] ?? 45,
+      command: { id: `find:device:${device.id}`, label: `${device.name}${where}`, icon: "block", key: "Device", run: () => moves.showDevice(device.id) },
+    });
+  }
+  for (const closet of closetsOf(document)) {
+    const name = norm(closet.name);
+    const score = name === query ? 95 : name.startsWith(query) ? 75 : name.includes(query) ? 45 : 0;
+    if (score === 0) continue;
+    const room = closet.room ? ` (${closet.room})` : "";
+    found.push({
+      score,
+      command: { id: `find:closet:${closet.id}`, label: `${closet.name}${room}`, icon: "network", key: "Closet", run: () => moves.showCloset(closet.id) },
+    });
+  }
+  return found;
+}

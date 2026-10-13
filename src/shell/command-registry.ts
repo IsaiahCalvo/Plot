@@ -5,6 +5,7 @@ import type { IconName } from "./icons.ts";
 import { MARKER_KEY, TOOL_FACTS } from "./tool-labels.ts";
 import { keyText } from "./keymap.ts";
 import { placeCommands, settingCommands } from "./setting-commands.ts";
+import type { FoundCommand } from "./find-commands.ts";
 
 /**
  * Every action the command line can run. Tools arm through the `armTool` slot;
@@ -61,6 +62,15 @@ function toolCommands(): Command[] {
 }
 
 const extra: Command[] = [];
+
+/** The job's own things by name (find-commands.ts): Devices by tag, closets by name. `main.ts` provides it. */
+let finder: ((query: string) => FoundCommand[]) | null = null;
+/** What the finder last offered, so a click on its row can run it. */
+let found: Command[] = [];
+
+export function registerFinder(find: (query: string) => FoundCommand[]): void {
+  finder = find;
+}
 
 /** `main.ts` adds the few verbs only it can run (title block, select all). */
 export function registerCommand(command: Command): void {
@@ -166,9 +176,10 @@ export function searchCommands(query: string, limit = 5): Command[] {
       if (score > 0 && command.enabled && !command.enabled()) score -= 30;
       return { command, score };
     })
-    .filter((item) => item.score > 0)
-    .sort((a, b) => b.score - a.score);
-  return scored.slice(0, limit).map((item) => item.command);
+    .filter((item) => item.score > 0);
+  const things = finder?.(query) ?? [];
+  found = things.map((item) => item.command);
+  return [...scored, ...things].sort((a, b) => b.score - a.score).slice(0, limit).map((item) => item.command);
 }
 
 /**
@@ -184,7 +195,7 @@ export function exactShortName(query: string): Command | undefined {
 }
 
 export function commandById(id: string): Command | undefined {
-  return allCommands().find((command) => command.id === id);
+  return allCommands().find((command) => command.id === id) ?? found.find((command) => command.id === id);
 }
 
 /** Runs a command and remembers it for Space. Returns false when it cannot run now. */
@@ -192,7 +203,7 @@ export function runCommand(command: Command): boolean {
   if (command.enabled && !command.enabled()) {
     return false;
   }
-  setChromeState({ commandLine: { open: false, query: "", active: 0 }, lastCommand: command.id.startsWith("panel:") ? null : command.id });
+  setChromeState({ commandLine: { open: false, query: "", active: 0 }, lastCommand: command.id.startsWith("panel:") || command.id.startsWith("find:") ? null : command.id });
   command.run();
   return true;
 }

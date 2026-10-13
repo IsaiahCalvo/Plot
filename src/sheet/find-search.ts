@@ -48,7 +48,7 @@ function norm(value: string): string {
 }
 
 /** Tags match with or without their dashes: "c204" finds C-2-04. */
-function tagRank(tag: string, query: string): number | null {
+export function tagRank(tag: string, query: string): number | null {
   const t = norm(tag);
   const bare = t.replaceAll("-", "");
   const q = query.replaceAll("-", "");

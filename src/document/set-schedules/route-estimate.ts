@@ -204,7 +204,8 @@ function viaStack(host: Host, sheet: Sheet, scale: number, at: Point, landing: C
   for (const other of host.sections.flatMap((section) => section.sheets)) {
     const theirs = other.viewport.underlay?.placement;
     const otherScale = planScaleOf(other);
-    if (other.id === sheet.id || !theirs || !otherScale || other.buildingFloor !== landing.buildingFloor) continue;
+    // Two plans of one floor (a store and its warehouse) are side by side, not stacked.
+    if (other.id === sheet.id || !theirs || !otherScale || other.buildingFloor !== landing.buildingFloor || other.buildingFloor === sheet.buildingFloor) continue;
     if (!near(otherScale, scale, scale * 0.01) || !near(theirs.xIn, mine.xIn, 0.1) || !near(theirs.yIn, mine.yIn, 0.1) || !near(theirs.widthIn, mine.widthIn, 0.1)) continue;
     const spot = closetPointOn(host, landing, other);
     if (!spot) continue;

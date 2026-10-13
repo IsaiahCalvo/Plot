@@ -112,6 +112,23 @@ export async function* railStates(page) {
     if (await k.shapeOfKind(kind)) yield `Shape picked: ${kind} (B02)`;
     await k.esc(1);
   }
+  // The rail follow-up (bughunt 21): three pole cameras share one Typical row,
+  // and one pole camera with its Typical set by hand keeps it out of More.
+  await k.esc(2);
+  await k.enterViewport();
+  await k.device("C-1-21");
+  await k.device("C-1-22", true);
+  await k.device("C-1-23", true);
+  yield "Three pole cameras (B02)";
+  await k.esc(2);
+  await k.enterViewport();
+  await k.device("C-1-21");
+  const n3 = await page.$$eval("[data-link-select=typical] option", (options) => options.find((o) => o.textContent.startsWith("N3 "))?.value);
+  await page.selectOption("[data-link-select=typical]", n3);
+  await k.settle(800);
+  yield "Pole camera C-1-21, Typical set by hand (B02)";
+  await page.keyboard.press("Control+z");
+  await k.settle(500);
   for (const [id, label] of SHEET_TYPES) {
     await k.sheet(id);
     yield `${label}, nothing picked`;

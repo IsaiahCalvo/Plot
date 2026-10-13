@@ -56,7 +56,8 @@ export type TypicalAction =
   | { readonly type: "editCableType"; readonly cableTypeId: string; readonly patch: Partial<Omit<CableType, "id">> }
   | { readonly type: "deleteCableType"; readonly cableTypeId: string }
   | { readonly type: "addTypical"; readonly kind: TypicalKind; readonly family?: string; readonly id?: string; readonly patch?: TypicalPatch }
-  | { readonly type: "copyLibraryTypical"; readonly typical: Typical; readonly cableTypes: readonly CableType[]; readonly id?: string }
+  /** With `deviceIds`, the copy is also set on those Devices (the rail's library pick): one undo step. */
+  | { readonly type: "copyLibraryTypical"; readonly typical: Typical; readonly cableTypes: readonly CableType[]; readonly id?: string; readonly deviceIds?: readonly string[] }
   | { readonly type: "editTypical"; readonly typicalId: string; readonly patch: TypicalPatch }
   /** One terminal or landing edit in the terminal editor: one undo step. */
   | { readonly type: "editTypicalWiring"; readonly typicalId: string; readonly edit: WiringEdit }
@@ -217,7 +218,11 @@ function applyTypicalCore(host: TypicalHost, action: TypicalAction): Partial<Typ
     }
     case "copyLibraryTypical": {
       const copied = copyLibraryTypical({ typicals: host.typicals, cableTypes: host.cableTypes }, action.typical, action.cableTypes, action.id);
-      return { typicals: [...host.typicals, copied.typical], cableTypes: copied.cableTypes };
+      const added = { typicals: [...host.typicals, copied.typical], cableTypes: copied.cableTypes };
+      if (!action.deviceIds?.length) return added;
+      // The rail's library pick: copied in and set on the picked Devices, one undo step.
+      const value = { kind: "ref" as const, typicalId: copied.typical.id };
+      return { ...added, devices: editDevices({ ...host, ...added }, action.deviceIds, (device) => withTypicalChoice(device, value)) };
     }
     case "editTypical": {
       const current = requireTypical(host, action.typicalId);
