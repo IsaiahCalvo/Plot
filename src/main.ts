@@ -3888,6 +3888,7 @@ async function deleteCurrentSelection(mode?: DeviceDeleteMode): Promise<void> {
     state.deletePromptId = null;
     state.deletePromptIds = [];
     state.selectedDeviceId = null;
+    render();
     await persistOpen("Saved");
     setStatus("Deleted the pick");
   } catch (error) {
@@ -4059,6 +4060,7 @@ async function eraseAt(xIn: number, yIn: number): Promise<void> {
       document: state.document,
       action: { type: "eraseAt", sheetId: state.selectedSheetId, xIn, yIn },
     });
+    render();
     await persistOpen("Saved");
     setStatus("Erased");
   } catch (error) {
@@ -4076,6 +4078,7 @@ async function partialErase(path: readonly { xIn: number; yIn: number }[]): Prom
       document: state.document,
       action: { type: "partialErase", sheetId: state.selectedSheetId, path },
     });
+    render();
     await persistOpen("Saved");
     setStatus("Carved Pen");
   } catch (error) {
@@ -4093,6 +4096,7 @@ async function trimAt(xIn: number, yIn: number, zoom = 1): Promise<void> {
       document: state.document,
       action: { type: "trimAt", sheetId: state.selectedSheetId, xIn, yIn, zoom },
     });
+    render();
     await persistOpen("Saved");
     setStatus("Trimmed");
   } catch (error) {
@@ -4110,6 +4114,7 @@ async function editShapeText(shapeId: string, text: string): Promise<void> {
       document: state.document,
       action: { type: "editShapeText", sheetId: state.selectedSheetId, shapeId, text },
     });
+    render();
     await persistOpen("Saved");
     setStatus("Updated text");
   } catch (error) {
@@ -4229,6 +4234,7 @@ async function drawCommit(commit: DrawCommit): Promise<void> {
       state.tool = "select";
       resetDrawSession();
     }
+    render();
     await persistOpen(pathwayId ? "Saved pathway" : "Saved Shape");
     if (once && state.tool === "select") {
       resetDrawSession();
@@ -4273,6 +4279,7 @@ async function lineUpCommit(commit: Extract<DrawCommit, { readonly type: "matchP
     state.document = applyTracked({ document: state.document, action: { type: "selectItems", sheetId, items: [...commit.items] } });
     state.tool = "select";
     resetDrawSession();
+    render();
     await persistOpen("Saved Shape");
     // The desk opened a fresh Polyline run after the commit; Line up is done.
     resetDrawSession();
@@ -4492,6 +4499,7 @@ async function groupPick(): Promise<void> {
   const names = state.document.devices.map((device) => device.name);
   try {
     state.document = applyTracked({ document: state.document, action: { type: "groupSelection" } });
+    render();
     await persistOpen("Saved Group");
     const after = state.document.devices.map((device) => device.name);
     setStatus(JSON.stringify(names) === JSON.stringify(after) ? "Grouped · tags unchanged" : "Grouped");
@@ -4507,6 +4515,7 @@ async function ungroupPick(): Promise<void> {
   }
   try {
     state.document = applyTracked({ document: state.document, action: { type: "ungroupSelection" } });
+    render();
     await persistOpen("Saved");
     setStatus("Ungrouped");
   } catch (error) {
@@ -4551,6 +4560,7 @@ async function resizeBlock(deviceId: string, widthIn: number, heightIn: number):
         heightIn,
       },
     });
+    render();
     await persistOpen("Saved size");
     setStatus(`Resized ${device.name.replace(/-\d+-\d+$/, "") || "Block"} on this Sheet`);
   } catch (error) {
@@ -4568,6 +4578,7 @@ async function resizeRatio(ratio: number): Promise<void> {
       document: state.document,
       action: { type: "resizeSheetByRatio", sheetId: state.selectedSheetId, ratio },
     });
+    render();
     await persistOpen("Saved size");
     setStatus(`Resized this Sheet by ${ratio}`);
   } catch (error) {
@@ -4634,6 +4645,7 @@ async function confirmDelete(mode: DeviceDeleteMode): Promise<void> {
     state.deletePromptId = null;
     state.deletePromptIds = [];
     state.selectedDeviceId = null;
+    render();
     await persistOpen("Saved");
     setStatus(`Deleted ${name}`);
   } catch (error) {
