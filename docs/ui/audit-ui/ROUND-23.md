@@ -39,3 +39,18 @@
 - **Search (Ctrl K)**: "legend" finds Legend rows, Abbreviations and Cable Types on the Legend; "view angle" finds Camera view angle, greyed until a camera with a zoom lens is picked, as Rotation is until a Device is. Rows are 28 px, words 12 px. Pictures: `d10`, `d11`.
 - **More at 390 wide** (phone width only has to work): it opens inside the window, 8 px from each side, over the drawer, and the page never scrolls sideways. Picture: `d12-more-phone-390`.
 - **A03's dashed box and triangle** by the revision column are Schneider's revision cloud and delta, printed on purpose.
+
+## Left, ranked by how much they cost
+
+1. **L01's fail-secure sentence for A1** is still waiting on Isaiah. I recommend dropping the sentence from A1's Typical, since A1 is fail safe.
+2. **Other edits still draw only after the file saves.** The Layers buttons were one of 44 places in `main.ts` that wait on the save (`await persistOpen`) before they draw; the edit commands (`src/sheet/edit-*.ts`) already draw first. On a slow save each of the others shows its change late, the way the Layers eye did. I recommend drawing first, then saving, in each of them, as `setLayer` and the edit commands now do, with one walk step per kind that slows the save as `scripts/audit-ui-23-layers-look.mjs` does. It is bigger than this round and touches most of `main.ts`, so I left it.
+3. **The Abbreviations and Legend symbols rows are whole-row toggles.** A press on a company code hides it; a press on a code you added removes it, with nothing on the row to say so (only a hover tip). I recommend Rayon's Layers pattern: an eye to hide and, on your own codes, an x to remove, shown on hover, so a stray click never deletes a code.
+4. **Title block Expand at 390 px** is still too small to read. That is what Isaiah asked for; I note it only.
+5. **N01's Ceiling Type for pendant cameras** stays blank until a maker says.
+
+## Overlaps with the other helpers
+
+- **Bug hunt 23, control sweep 6, the rail follow-ups and green-the-branch**: merged three times while this round ran, with no conflicts. Bug hunt 23 added the gate Typical and `indoor-outdoor.ts`; this round touches neither. One merge briefly brought a type error in `test/curve-actions.test.ts` (another helper's); the next merge cleared it.
+- **`main.ts`**: one function (`setLayer`) draws before it saves. **`scripts/job-walk.mjs`**: only its Layers step waits on the buttons.
+- **`typicals-decisions.md`**: one new heading, "UI audit 23", at the end.
+- **The printed Camera Schedule header** ("View Angle") and **G02's layout** change the issued set; `npm run test:rebuild` still matches 25 of 25 pages (both paths draw them the same way).
