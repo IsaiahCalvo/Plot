@@ -41,6 +41,7 @@ export function cloudFrame(shape: Shape): { kind: CloudKind; points: Point[] } |
 
 /** Whether this Shape can take a cloud border. A Cloud is always one, so it has no choice to make. */
 export function canCloud(shape: Shape): boolean {
+  if (shape.geom.kind === "polyline" && shape.geom.region === "hatch") return false;
   return shape.geom.kind !== "cloud" && cloudFrame(shape) !== null;
 }
 

@@ -37,6 +37,8 @@ export type VertexOp =
 export function vertexSpec(geom: ShapeGeom): VertexSpec | null {
   switch (geom.kind) {
     case "polyline":
+      // A hatch region (hatch-fill.ts) follows the lines it filled, not grips: it moves, turns and scales whole.
+      if (geom.region === "hatch") return null;
       return { points: geom.points, closed: geom.closed, min: geom.closed ? 3 : 2, canInsert: true };
     case "zone":
       return { points: geom.points, closed: true, min: 3, canInsert: true };

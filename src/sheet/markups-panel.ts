@@ -51,7 +51,8 @@ function esc(value: string): string {
 }
 
 function kindOf(shape: Shape): Kind {
-  const geom = shape.geom as { kind: string; closed?: boolean };
+  const geom = shape.geom as { kind: string; closed?: boolean; region?: string };
+  if (geom.kind === "polyline" && geom.region === "hatch") return { word: "Hatch", glyph: "hatch", group: "shapes" };
   if (geom.kind === "polyline" && geom.closed) return { word: "Polygon", glyph: "polygon", group: "shapes" };
   return KINDS[geom.kind] ?? { word: geom.kind, glyph: "square", group: "shapes" };
 }
