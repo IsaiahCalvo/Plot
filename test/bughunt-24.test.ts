@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { runCommand } from "../src/agent/commands.ts";
-import { parsePlot, type PlotDocument } from "../src/document/model.ts";
+import { applyAction, parsePlot, type PlotDocument } from "../src/document/model.ts";
 import { builtinTypicalsLibrary } from "../src/document/typicals-builtin.ts";
 import { typicalCode } from "../src/document/typicals.ts";
 import { typicalGenInput } from "../src/document/typical-gen-input.ts";
@@ -81,6 +81,19 @@ describe("bughunt 24: the two-floor office", () => {
     expect(hiddenDeviceWords(docOf(JOB), wap.id)).toBe(`${wap.name} is on the WAPs Layer, hidden on B01. Show WAPs in the Layers panel to see it.`);
     await ok("sheet", "layer", JOB, "B01", "--unisolate");
     expect(hiddenDeviceWords(docOf(JOB), wap.id)).toBeNull();
+  });
+
+  it("puts a Sheet back as it was when the only Layer its Isolate kept is deleted", () => {
+    const start = docOf("Office");
+    const hiddenBefore = allSheets(start).find((s) => s.id === "B1")!.layerStates.filter((s) => s.hidden).map((s) => s.layerId);
+    const run = (doc: PlotDocument, action: unknown) => applyAction({ document: doc, action: action as never });
+    let doc = run(start, { type: "addLayer", id: "layer-conduit", name: "Conduit" });
+    doc = run(doc, { type: "isolateLayers", sheetId: "B1", layerIds: ["layer-conduit"] });
+    expect(allSheets(doc).find((s) => s.id === "B1")!.layerStates.filter((s) => s.hidden).length).toBeGreaterThan(10);
+    doc = run(doc, { type: "deleteLayer", layerId: "layer-conduit", moveTo: null });
+    const b1 = allSheets(doc).find((s) => s.id === "B1")!;
+    expect(b1.layerIsolation).toBeUndefined();
+    expect(b1.layerStates.filter((s) => s.hidden).map((s) => s.layerId)).toEqual(hiddenBefore);
   });
 
   it("copies an isolated Sheet isolated, so its copy keeps Unisolate and Issue's warning", async () => {

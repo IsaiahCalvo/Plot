@@ -135,7 +135,10 @@ function deleteLayer(host: LayerHost, layerId: string, moveTo: string | null): P
     if (moveTo === layerId) throw new Error("Pick another Layer for its things");
   }
   const to = (fallback: string): string => moveTo ?? fallback;
-  const sections = mapSheets(host, (sheet) => ({
+  const left = host.layers.filter((item) => item.id !== layerId);
+  // The last Layer an Isolate kept, deleted: the Sheet goes back as it was before the Isolate (bughunt 24).
+  const settled = (sheet: Sheet): Sheet => (sheet.layerIsolation?.layerIds.length === 0 ? unisolateLayersOn(sheet, left) : sheet);
+  const sections = mapSheets(host, (sheet) => settled({
     ...sheet,
     viewport: sheet.viewport.underlay?.layerId === layerId
       ? { ...sheet.viewport, underlay: { ...sheet.viewport.underlay, layerId: to(LAYER_UNDERLAY) } }
