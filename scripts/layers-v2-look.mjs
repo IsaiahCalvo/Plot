@@ -67,6 +67,9 @@ async function afterSave(test, ms = 6000) {
 }
 
 await openJob(page, baseUrl);
+// The floor plan paints a moment after the desk; the pictures want it.
+await page.waitForSelector("[data-underlay-host] canvas, [data-underlay-host] img", { timeout: 60000 }).catch(() => null);
+await settle(1500);
 await page.locator("[data-desk]").first().focus();
 await page.keyboard.press("Alt+2");
 await page.waitForSelector('[data-layer-id="layer-cameras"]', { state: "visible", timeout: 5000 });
@@ -146,9 +149,20 @@ await shot("06-view-hide-doors-1440.png");
 await page.mouse.click(fb.x + 12, fb.y + 12, { button: "right" });
 await settle(400);
 await shot("07-view-menu-1440.png");
-await menuItem("Show every Layer in this view");
+await menuItem("Show hidden Layers");
 const shown = await afterSave((job) => (b01(job).enlargedPlans?.[0]?.hiddenLayerIds ?? []).length === 0);
-check("Show every Layer in this view", (b01(shown).enlargedPlans?.[0]?.hiddenLayerIds ?? []).length === 0);
+check("Show hidden Layers in the view", (b01(shown).enlargedPlans?.[0]?.hiddenLayerIds ?? []).length === 0);
+
+// 5b. Working inside the view (Viewport mode there): the panel still speaks for that view.
+await page.mouse.click(fb.x + 12, fb.y + 12, { button: "right" });
+await settle(400);
+await menuItem("Work in this view");
+await settle(800);
+check("Viewport mode in the view keeps the framed eye", await page.locator('[data-layer-view-hide="layer-doors"]').count() === 1);
+await page.locator('[data-layer-id="layer-cameras"]').hover();
+await shot("09-working-in-view-1440.png");
+await page.keyboard.press("Escape");
+await settle(500);
 
 // 6. Phone width: the Layers list, still one row per Layer.
 await page.setViewportSize({ width: 390, height: 844 });

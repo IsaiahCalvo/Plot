@@ -47,7 +47,7 @@ describe("the Layers panel, Layers 2", () => {
     pickEnlargedPlan("v2");
     try {
       const html = panel(document);
-      expect(html).toContain("In view B01/2, the framed eye hides a Layer there only.");
+      expect(html).toContain("Framed eye: hide in B01/2 only");
       expect(html).toContain('data-layer-view-hide="layer-doors" aria-pressed="true" aria-label="Show Doors in this view"');
       expect(html).toContain('aria-label="Hide Cameras in this view only"');
     } finally {
