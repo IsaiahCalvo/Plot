@@ -47,11 +47,11 @@ function norm(value: string): string {
   return value.toLowerCase().replace(/\s+/g, " ").trim();
 }
 
-/** Tags match with or without their dashes: "c204" finds C-2-04. */
+/** Tags match with or without their dashes, and a space reads as a dash: "c204" and "c 2 04" find C-2-04. */
 export function tagRank(tag: string, query: string): number | null {
   const t = norm(tag);
-  const bare = t.replaceAll("-", "");
-  const q = query.replaceAll("-", "");
+  const bare = t.replace(/[\s-]/g, "");
+  const q = query.replace(/[\s-]/g, "");
   if (t === query || bare === q) return 0;
   if (t.startsWith(query) || bare.startsWith(q)) return 1;
   if (t.includes(query) || bare.includes(q)) return 2;
