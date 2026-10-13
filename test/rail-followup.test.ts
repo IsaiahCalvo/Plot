@@ -1,7 +1,7 @@
 // The right rail's follow-up (docs/ui/right-rail/followup/README.md): five slow or hidden spots bughunt 21 found.
 import { readFileSync } from "node:fs";
 import { beforeAll, describe, expect, it } from "vitest";
-import { applyAction, type PlotDocument } from "../src/document/model.ts";
+import { applyAction, type PlotAction, type PlotDocument } from "../src/document/model.ts";
 import { typicalCode } from "../src/document/typicals.ts";
 import { deviceLinksSection, linkSelectAction } from "../src/sheet/typical-fields.ts";
 import { libraryChoices, oneKindPick, typicalKindsOf } from "../src/sheet/rail-typical.ts";
@@ -57,7 +57,7 @@ describe("several Devices of one kind show one Typical and cable", () => {
     const ids = poles(school).map((device) => device.id).join(",");
     const edit = groupCableAction(field({ ppEdit: "device-cable", deviceIds: ids }, "N1") as unknown as HTMLInputElement);
     expect(typeof edit).toBe("object");
-    const doc = applyAction({ document: school, action: (edit as { action: never }).action });
+    const doc = applyAction({ document: school, action: (edit as { action: PlotAction }).action });
     const codes = new Set(poles(doc).map((device) => JSON.stringify(device.cable)));
     expect(codes.size).toBe(1);
     expect(groupCableAction(field({ deviceIds: ids }, "ZZ9") as unknown as HTMLInputElement)).toMatch(/ZZ9 is not in this Project/);
