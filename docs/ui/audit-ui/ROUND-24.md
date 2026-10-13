@@ -40,6 +40,14 @@
 - **The Projects page has no search and sorts by folder name.** Rayon's home has Search and "Last modified". Isaiah's real jobs folder holds dozens of jobs.
 - **At phone width each project row ends in an Enter-key glyph** (↵), a keyboard hint on a touch screen, and the second line repeats the name when the folder and the file share it, while the Saved time is dropped.
 
+## Gates
+
+- `tsc`: clean.
+- Full vitest, one worker: 4101 passed, 6 failed, 3 skipped. All six were browser walks timing out while other runs held the machine (`critique-6-walk`, `review7-leftovers-walk`, `round7-walk`), files this round did not touch; run again on their own, all 13 tests in those three files pass.
+- `npm run test:walk`: 97 steps, 0 failures. `npm run test:rail`: 33 states at 1366 x 768, none scrolls.
+- `npm run test:rebuild`: 25 of 25 pages match. `npm run site:build`: 37 files, 13.82 MB.
+- This round's own walks: the draw-first walk passes 10 of 10 (and fails 9 of 10 on the old `main.ts`); the rows walk passes.
+
 ## Left, ranked by how much they cost
 
 1. **L01's fail-secure sentence for A1** is still waiting on Isaiah. I recommend dropping the sentence from A1's Typical, since A1 is fail safe.
