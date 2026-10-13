@@ -199,7 +199,8 @@ function dash(dashes: readonly number[], period: number, t0: number, t1: number,
       if (d > 0) {
         const a = Math.max(t, t0);
         const b = Math.min(t + len, t1);
-        if (b > a) out.push([at(a), at(b)]);
+        // A sliver left by rounding at the edge is no dash (it would read as a dot).
+        if (b - a > 1e-9) out.push([at(a), at(b)]);
       } else if (d === 0 && t >= t0 && t <= t1) {
         const dot = at(t);
         out.push([dot, dot]);
