@@ -19,7 +19,7 @@ export const TOOL_SETTINGS_FILE = "plot-tool-settings.json";
 /** The drawing tools that remember their own paint. */
 export const PAINT_TOOLS = [
   "line", "arrow", "polyline", "polygon", "rectangle", "circle", "arc",
-  "pen", "freehand", "cloud", "text", "callout",
+  "pen", "freehand", "cloud", "text", "callout", "hatch",
 ] as const;
 export type PaintTool = (typeof PAINT_TOOLS)[number];
 
@@ -38,7 +38,7 @@ export type ToolPaint = {
 };
 
 /** The tools whose shapes have an inside, so their next shape takes a Fill. */
-export const FILL_TOOLS: readonly PaintTool[] = ["polygon", "rectangle", "circle", "cloud"];
+export const FILL_TOOLS: readonly PaintTool[] = ["polygon", "rectangle", "circle", "cloud", "hatch"];
 
 export type ToolPreset = {
   readonly id: string;
@@ -60,6 +60,8 @@ export type ToolSettings = {
   readonly activeSetId: string;
   /** Takeoff's polar lock: a segment within a few degrees of a 45° step locks to it. Absent is off. */
   readonly polarLock?: boolean;
+  /** Snap marks he turned off in the Snap menu (snap-curves.ts), such as "quadrant". Absent: all on. */
+  readonly snapKindsOff?: readonly string[];
   /** F11, object snap tracking: resting on a snap point acquires it. Absent is on. */
   readonly objectTrack?: false;
   /** F10, polar tracking: guides every `polarDeg` from the point being placed from. Absent is on. */
@@ -169,6 +171,7 @@ export function parseToolSettings(raw: unknown): ToolSettings {
     .slice(0, MAX_TOOL_SETS);
   const toolSets = sets.length > 0 ? sets : base.toolSets;
   const activeSetId = toolSets.some((set) => set.id === raw.activeSetId) ? (raw.activeSetId as string) : toolSets[0]!.id;
+  const kindsOff = Array.isArray(raw.snapKindsOff) ? raw.snapKindsOff.filter((kind): kind is string => typeof kind === "string").slice(0, 16) : [];
   return {
     version: 1,
     paint,
@@ -177,6 +180,7 @@ export function parseToolSettings(raw: unknown): ToolSettings {
     ...(raw.polarLock === true ? { polarLock: true } : {}),
     ...(raw.objectTrack === false ? { objectTrack: false as const } : {}),
     ...(raw.polarTrack === false ? { polarTrack: false as const } : {}),
+    ...(kindsOff.length > 0 ? { snapKindsOff: kindsOff } : {}),
     ...(typeof raw.polarDeg === "number" && POLAR_STEPS.includes(raw.polarDeg) && raw.polarDeg !== DEFAULT_POLAR_DEG ? { polarDeg: raw.polarDeg } : {}),
   };
 }

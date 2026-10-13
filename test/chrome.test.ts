@@ -222,7 +222,8 @@ describe("the command line", () => {
     expect(TOOL_KEYS.x).toBe("trim");
     expect(TOOL_KEYS.g).toBe("cloud");
     expect(TOOL_KEYS.z).toBe("zone");
-    expect(TOOL_KEYS.h).toBe("opening");
+    expect(TOOL_KEYS.h).toBe("hatch");
+    expect(TOOL_KEYS.op).toBe("opening");
     // Keys the app keeps for itself: n Notes frame, b Marker. M is Move, as in AutoCAD.
     expect(TOOL_KEYS.n).toBeUndefined();
     expect(TOOL_KEYS.b).toBeUndefined();

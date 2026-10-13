@@ -9,7 +9,8 @@ import type { DeskTool } from "./draw-ui.ts";
  */
 
 /** The tools this slice adds to the desk. The rest were already there. */
-export type NewEditTool = "extend" | "join" | "explode" | "break" | "divide" | "polar" | "align";
+/** `ttr` and `ttt`: a Circle tangent to two Shapes and a radius, or to three (AutoCAD's CIRCLE TTR and TTT). */
+export type NewEditTool = "extend" | "join" | "explode" | "break" | "divide" | "polar" | "align" | "ttr" | "ttt";
 
 export type EditTool =
   | "move" | "copy" | "rotate" | "scale" | "mirror" | "array" | "offset" | "fillet" | "chamfer"
@@ -17,7 +18,7 @@ export type EditTool =
 
 export const EDIT_TOOLS: readonly EditTool[] = [
   "move", "copy", "rotate", "scale", "mirror", "array", "polar", "align", "offset", "fillet", "chamfer",
-  "extend", "join", "explode", "break", "divide",
+  "extend", "join", "explode", "break", "divide", "ttr", "ttt",
 ];
 
 export function isEditTool(tool: DeskTool | string): boolean {
@@ -28,7 +29,7 @@ export function isEditTool(tool: DeskTool | string): boolean {
 export const PICK_TOOLS: readonly EditTool[] = ["move", "copy", "rotate", "scale", "mirror", "array", "polar", "align", "join", "explode"];
 
 /** Tools that act on one clicked Shape and stay armed for the next, like Trim. */
-export const CLICK_TOOLS: readonly EditTool[] = ["extend", "break", "divide", "offset", "fillet", "chamfer"];
+export const CLICK_TOOLS: readonly EditTool[] = ["extend", "break", "divide", "offset", "fillet", "chamfer", "ttr", "ttt"];
 
 export type ArgKey = "distance" | "angle" | "factor" | "count" | "fill" | "radius" | "length";
 
@@ -61,6 +62,7 @@ export function argsFor(tool: EditTool, step: number, modes: Readonly<Record<str
     case "offset":
       return ["distance"];
     case "fillet":
+    case "ttr":
       return ["radius"];
     case "chamfer":
       return ["distance"];
@@ -79,6 +81,9 @@ export const MODES: Partial<Record<EditTool, ModeGroup>> = {
   polar: { key: "polar", label: "Copies", letter: "R", items: [["rotate", "Rotate"], ["upright", "Keep upright"]] },
   break: { key: "break", label: "Break at", letter: "B", items: [["point", "Point"], ["crossings", "Crossings"]] },
   divide: { key: "divide", label: "Divide by", letter: "D", items: [["count", "Count"], ["length", "Length"]] },
+  // AutoCAD's Polyline option: one click rounds or cuts every corner (curve fillet slice).
+  fillet: { key: "corners", label: "Corners", letter: "P", items: [["corner", "One corner"], ["polyline", "Whole Polyline"]] },
+  chamfer: { key: "corners", label: "Corners", letter: "P", items: [["corner", "One corner"], ["polyline", "Whole Polyline"]] },
 };
 
 export const ALIGN_ROW: readonly (readonly [string, string])[] = [
@@ -122,8 +127,13 @@ export function editPromptText(tool: EditTool, input: { picking: boolean; step: 
     case "offset":
       return s === 0 ? "Click the Shape to offset, or type a distance first" : "Click the side for the copy";
     case "fillet":
+      return s === 0 ? "Pick a Line, Arc, Circle or Polyline side" : "Pick the second Shape, or the next side";
     case "chamfer":
       return s === 0 ? "Pick a Line or a Polyline side" : "Pick the second Line, or the next side";
+    case "ttr":
+      return s === 0 ? "Pick the first Shape the Circle touches" : "Pick the second Shape, or type the radius first";
+    case "ttt":
+      return s === 0 ? "Pick the first Shape the Circle touches" : s === 1 ? "Pick the second Shape" : "Pick the third Shape";
   }
 }
 

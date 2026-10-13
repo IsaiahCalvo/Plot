@@ -108,7 +108,9 @@ export function outlineRowFor(strokes: readonly StrokeStyle[], target: string, o
 
 /** Both, as the Style section shows them. */
 export function styleRowsHtml(shapes: readonly Shape[]): string {
-  return `${fillRowsHtml(shapes)}${outlineRowHtml(shapes)}`;
+  // A hatch region (hatch-fill.ts) is its Fill alone: it has no outline to style.
+  const outlined = shapes.filter((shape) => !(shape.geom.kind === "polyline" && shape.geom.region === "hatch"));
+  return `${fillRowsHtml(shapes)}${outlineRowHtml(outlined)}`;
 }
 
 export const HATCH_CHOICES = HATCH_PATTERNS.map((pattern) => ({ name: pattern.name, label: pattern.label }));

@@ -54,6 +54,8 @@ import { hitStrokeUnits } from "./hit.ts";
 import { isBoxMode, pickedVertex, syncGripState } from "./grip-state.ts";
 import { pageScaleOf } from "../document/scale.ts";
 import { boxPillsSvg, crossSvg, segmentPillsSvg, snapGlyphSvg } from "./canvas-feedback.ts";
+import { settleTangentLine, TANGENT_TOOLS, tangentStartOf } from "./draw-tangent.ts";
+import type { DeferredTangent } from "../document/snap-curves.ts";
 import { clearTracking, dropTrack, guideUnderPointer, lastTrack, noteSnap, trackingSvg, trackPoint, typedOnGuide } from "./tracking-ui.ts";
 import { svgForDimension } from "./dimension-svg.ts";
 import { annotatePrompt, isAnnotateTool } from "./annotate-state.ts";
@@ -87,7 +89,7 @@ export type DrawTool =
   | "callout"
   | "view"
   | "pathway";
-export type DeskTool = "select" | "erase" | "trim" | "offset" | "fillet" | "chamfer" | "rotate" | "move" | "copy" | "scale" | "mirror" | "array" | "dimension" | "measure" | "opening" | "zone" | NewEditTool | DrawTool;
+export type DeskTool = "select" | "erase" | "trim" | "offset" | "fillet" | "chamfer" | "rotate" | "move" | "copy" | "scale" | "mirror" | "array" | "dimension" | "measure" | "opening" | "zone" | "hatch" | NewEditTool | DrawTool;
 
 export const DRAW_TOOLS: readonly DrawTool[] = [
   "line",
@@ -168,6 +170,8 @@ type DrawSession = {
   sheetAxis?: number | null;
   /** The axis this trace's first edge set, kept with the Polygon when it is done. */
   traceAxisDeg?: number | null;
+  /** A first click that snapped Tangent: the start slides on that Circle (draw-tangent.ts). */
+  tangentStart?: DeferredTangent | null;
 };
 
 let session: DrawSession | null = null;
@@ -354,6 +358,9 @@ export function commandPrompt(tool: DeskTool, pending: number): string {
   }
   if (tool === "zone") {
     return "Click inside a room closed by walls";
+  }
+  if (tool === "hatch") {
+    return "Click inside an area closed by lines, walls or arcs to fill it";
   }
   if (tool === "trim") {
     return "Click the piece to trim";
@@ -682,6 +689,15 @@ export function svgForShape(shape: Shape, px: number, selected: boolean, zoom = 
         const next = pts[1] ?? geom.b;
         extras += arrowHead(next, geom.a, shape.stroke.weightIn, px, shape.stroke.color, zoom, geom.heads.startStyle);
       }
+    }
+  } else if (geom.kind === "polyline" && geom.region === "hatch") {
+    // A hatch region (hatch-fill.ts) shows its Fill only, as AutoCAD's hatch. It
+    // has no stroke to grab: its inside picks it, so the lines it filled keep
+    // their own presses. Picked, its edges show as the dashed select frame.
+    visible = shapeFillSvg(shape, px);
+    if (selected) {
+      const rings = [geom.points, ...(geom.holes ?? [])].map((ring) => pathFromPoints(ring, px, true)).join(" ");
+      extras = `<path class="select-frame hatch-region-edge" d="${rings}" fill="none" stroke-width="${handleSize(1.5, zoom)}" stroke-dasharray="${handleSize(4, zoom)} ${handleSize(4, zoom)}" />`;
     }
   } else if (geom.kind === "polyline") {
     const d = pathFromPoints(geom.points, px, geom.closed);
@@ -1312,7 +1328,9 @@ export function resolveDrawPoint(input: {
     warmEdgeField(input.sheet);
   }
   // Line up's clicks hop between the outline and the photo: no squaring between them.
-  const axis = segmentTool && from && !freeFirstEdge && !matchPick ? segmentAxis(from, input.cursor, input.shift, axisDeg) : null;
+  // A sliding tangent start has no fixed corner to square from.
+  const sliding = Boolean(live?.tangentStart && live.points.length === 1);
+  const axis = segmentTool && from && !freeFirstEdge && !matchPick && !sliding ? segmentAxis(from, input.cursor, input.shift, axisDeg) : null;
   // A Pathway point pressed on a Device lands on its middle, and the route serves it.
   const device = live?.tool === "pathway" ? deviceUnder(input.sheet, input.devices, input.cursor) : null;
   if (live && device) {
@@ -1326,7 +1344,16 @@ export function resolveDrawPoint(input: {
   // Drafting prefers drawn geometry; a Wall never bends toward a Device.
   const deviceSnap = live?.tool === "wall" || live?.tool === "divider" ? "none" : "last";
   const snap = snapping
-    ? snapPoint({ cursor: input.cursor, sheet: input.sheet, devices: input.devices, from, zoom: input.zoom, axis, deviceSnap })
+    ? snapPoint({
+        cursor: input.cursor,
+        sheet: input.sheet,
+        devices: input.devices,
+        from,
+        zoom: input.zoom,
+        axis,
+        deviceSnap,
+        deferTangent: !from && TANGENT_TOOLS.has(live?.tool ?? ""),
+      })
     : null;
   // Object snap tracking (F11) and polar tracking (F10), after the snaps: tracking-ui.ts.
   noteSnap(snap, snapping && !matchPick);
@@ -1339,7 +1366,7 @@ export function resolveDrawPoint(input: {
           devices: input.devices,
           zoom: input.zoom,
           // Polar guides run from the last point of a segment tool only, the way Shift's steps do.
-          base: segmentTool && !freeFirstEdge ? from : null,
+          base: segmentTool && !freeFirstEdge && !sliding ? from : null,
           axis,
           deviceSnap,
           snapOn: snapping,
@@ -1373,6 +1400,15 @@ export function resolveDrawPoint(input: {
         point = edge;
         hit = { kind: "nearest", point: edge, distance: distance(edge, input.cursor) };
       }
+    }
+  }
+  if (live && sliding && snapping) {
+    const onCircle = () => snapPoint({ cursor: input.cursor, sheet: input.sheet, devices: [], zoom: input.zoom, deferTangent: true, deviceSnap: "none" });
+    const settled = settleTangentLine(live.tangentStart!, point, hit, onCircle);
+    if (settled) {
+      live.points[0] = settled.first;
+      point = settled.point;
+      hit = settled.hit;
     }
   }
   // A Plot pull (a corner of this run, the photo's edge) took the point off the guide.
@@ -1419,6 +1455,10 @@ function trackOnAxis(axis: SnapAxis, points: readonly Point[], cursor: Point, zo
 export function addDrawPoint(point: Point): DrawCommit | "pending" | "close-polygon" | null {
   if (!session) {
     return null;
+  }
+  if (TANGENT_TOOLS.has(session.tool) && session.points.length <= 1) {
+    // The first click may be a deferred tangent; the second has settled it already.
+    session.tangentStart = session.points.length === 0 ? tangentStartOf(session.snap, point) : null;
   }
   const last = session.points[session.points.length - 1];
   // Line up may click the same spot twice: a corner already where it belongs.

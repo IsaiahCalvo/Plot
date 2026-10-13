@@ -412,29 +412,30 @@ export function drawDevices(page: PdfPageBuilder, document: TagDocument & { sten
       const p = device.placement;
       const pad = DEVICE_PLATE_PAD_IN;
       const box = { x: view.x + p.xIn - p.widthIn / 2 - pad, y: view.y + p.yIn - p.heightIn / 2 - pad, w: p.widthIn + pad * 2, h: p.heightIn + pad * 2 };
-      roundedBoxPath(page, box, Math.min(box.w, box.h) * 0.22, "f");
+      page.inLayer(device.layerId, () => roundedBoxPath(page, box, Math.min(box.w, box.h) * 0.22, "f"));
     }
   }
   // A relocated Device's old spot, under everything (print-device-status.ts).
-  for (const device of devices) if (device.movedFrom) drawMovedFrom(page, device, view, drawnSymbol(document, device), !!document.blackSymbols);
+  // Every mark a Device makes prints on its own Layer's PDF layer (pdf-layers.ts).
+  for (const device of devices) if (device.movedFrom) page.inLayer(device.layerId, () => drawMovedFrom(page, device, view, drawnSymbol(document, device), !!document.blackSymbols));
   for (const device of devices) {
     const drawn = drawnSymbol(document, device);
     const p = device.placement;
     if (drawn) {
       // Color by default (EDC draws on colored aerials); black only when the job asks (Isaiah, 2026-10-02).
-      page.raw(figureOperators(drawn.key, view.x + p.xIn, view.y + p.yIn, p.widthIn, p.heightIn, document.blackSymbols ? "black" : "own", drawn.turnDeg, drawn.style, lookOf(device)));
+      page.inLayer(device.layerId, () => page.raw(figureOperators(drawn.key, view.x + p.xIn, view.y + p.yIn, p.widthIn, p.heightIn, document.blackSymbols ? "black" : "own", drawn.turnDeg, drawn.style, lookOf(device))));
     }
   }
-  for (const device of devices) if (device.status) drawStatusMark(page, device, view);
+  for (const device of devices) if (device.status) page.inLayer(device.layerId, () => drawStatusMark(page, device, view));
   const bubbleIn = sheetBubbleIn(document, devices);
   const tags = printedTags(devices, view.x, view.y, tagObstacles(sheet), document.tagSizePt, tagBounds(sheet, view.x, view.y), bubbleIn, coneAims(document, sheet), wordsToKeepClear(sheet, planText, document.devices), symbolHostOf(document), ownBubblesIn(document, devices, bubbleIn));
   drawLeaders(page, tags, view.x, view.y, bubbleIn ? BUBBLE_STROKE_IN : LEADER_STROKE_IN);
   if (bubbleIn) {
-    for (const tag of tags) drawBubble(page, document, tag, tag.box.right - tag.box.left, view.y);
+    for (const tag of tags) page.inLayer(tag.device.layerId, () => drawBubble(page, document, tag, tag.box.right - tag.box.left, view.y));
     return;
   }
   for (const tag of tags) {
-    page.haloTextIn({
+    page.inLayer(tag.device.layerId, () => page.haloTextIn({
       xIn: tag.xIn,
       yIn: tag.baselineIn,
       text: tag.device.name,
@@ -443,7 +444,7 @@ export function drawDevices(page: PdfPageBuilder, document: TagDocument & { sten
       halo: TAG_HALO,
       font: TAG_FONT,
       charSpacingPt: tagCharSpacingPt(tag.device.name, tag.sizePt),
-    });
+    }));
   }
 }
 
@@ -460,7 +461,7 @@ function drawLeaders(page: PdfPageBuilder, tags: readonly PrintedTag[], originX:
   for (const tag of led) {
     const p = tag.device.placement;
     const l = tag.leader!;
-    page.lineIn(originX + p.xIn + l.x1, originY + p.yIn + l.y1, originX + p.xIn + l.x2, originY + p.yIn + l.y2);
+    page.inLayer(tag.device.layerId, () => page.lineIn(originX + p.xIn + l.x1, originY + p.yIn + l.y1, originX + p.xIn + l.x2, originY + p.yIn + l.y2));
   }
 }
 

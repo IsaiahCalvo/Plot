@@ -188,6 +188,18 @@ function onChromeClick(event: MouseEvent): void {
     return;
   }
 
+  // Each snap mark is his setting too, kept the same way (snap-curves.ts reads it).
+  const snapKind = hit("[data-snap-kind]");
+  if (snapKind) {
+    const kind = snapKind.dataset.snapKind ?? "";
+    const settings = toolSettings();
+    const off = new Set(settings.snapKindsOff ?? []);
+    if (off.has(kind)) off.delete(kind);
+    else off.add(kind);
+    setToolSettings({ ...settings, snapKindsOff: [...off] });
+    return;
+  }
+
   // Lock to 45° is his setting, kept with his tool paint (main.ts applies it).
   if (hit("[data-polar-toggle]")) {
     const settings = toolSettings();

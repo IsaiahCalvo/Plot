@@ -1,10 +1,11 @@
-import { canFill, fillOf, fillWord, type FillStyleInput } from "../document/fill-style.ts";
+import { canFill, cleanFillStyle, fillOf, fillWord, type FillStyleInput } from "../document/fill-style.ts";
+import { DEFAULT_REGION_FILL } from "../document/hatch-fill.ts";
 import type { ShapeStyleEdit } from "../document/fill-style-actions.ts";
 import { HATCH_PATTERNS, hatchPattern } from "../document/hatch.ts";
 import type { PlotAction, PlotDocument } from "../document/model.ts";
 import { allSheets, type Sheet } from "../document/sheet.ts";
 import type { Shape } from "../document/shapes.ts";
-import { arg, ArgsError, flag, num, words, type Args } from "./args.ts";
+import { arg, ArgsError, flag, num, parsePairArg, words, type Args } from "./args.ts";
 import { read, write, type Command } from "./command-types.ts";
 import { findSheetRef } from "./refs.ts";
 
@@ -92,6 +93,24 @@ export const SHAPE_COMMANDS: Command[] = [
     usage: "plot shape hatches",
     summary: "The hatch patterns a Fill can use (AutoCAD .pat names, from ezdxf), with their plain names.",
     run: () => HATCH_PATTERNS.map((p) => ({ name: p.name, label: p.label })),
+  },
+  {
+    name: "shape hatch",
+    usage: "plot shape hatch <job> <sheet> --at x,y [--fill solid|hatch:ANSI31] [--fill-color 555555] [--hatch-scale 0.5] [--hatch-angle 45]",
+    summary:
+      "Fill the area that lines, polylines, circles, arcs or Walls close around --at (Viewport inches), as the Hatch tool (H) does: islands inside stay empty, and the area gets no outline. One undo step. With no --fill it lays ANSI31 at 0.5. It does not follow its edges later: move a line, then hatch again.",
+    run: (ctx, args) => {
+      const at = parsePairArg(args, "at", "a spot inside the area, like 10,8");
+      const fill = fillEdit(args);
+      const steps = (doc: PlotDocument): PlotAction[] => {
+        const sheet = findSheetRef(doc, arg(args, 1, "the Sheet, like B01"));
+        const fillStyle = fill ? cleanFillStyle(fill, DEFAULT_REGION_FILL) : undefined;
+        return [{ type: "drawHatch", sheetId: sheet.id, at: { xIn: at.x, yIn: at.y }, ...(fillStyle ? { fillStyle } : {}) }];
+      };
+      const result = write(ctx, args, steps, "Hatch");
+      if (flag(args, "dry-run")) return result;
+      return { ...result, shape: read(ctx, args, (doc) => shapeRow(findSheetRef(doc, arg(args, 1, "")).shapes.at(-1)!)) };
+    },
   },
   {
     name: "shape style",

@@ -114,9 +114,10 @@ export function send(action: PlotAction, word: string, once: boolean, step?: { l
   if (!host) return false;
   const before = new Set(desk?.sheet.shapes.map((shape) => shape.id) ?? []);
   const ok = step ? host.run(action, word, step) : host.run(action, word);
-  if (ok && (action.type === "offsetLine" || action.type === "filletLines" || action.type === "chamferLines") && desk) {
+  const corner = action.type === "filletLines" || action.type === "chamferLines" || action.type === "filletPolyline" || action.type === "chamferPolyline";
+  if (ok && (action.type === "offsetLine" || action.type === "drawTangentCircle" || corner) && desk) {
     // The model leaves these picks alone; Rayon leaves the result picked.
-    const kept = action.type === "offsetLine" ? [] : [action.firstId, action.secondId];
+    const kept = action.type === "filletLines" || action.type === "chamferLines" ? [action.firstId, action.secondId] : action.type === "filletPolyline" || action.type === "chamferPolyline" ? [action.shapeId] : [];
     const made = desk.sheet.shapes.filter((shape) => !before.has(shape.id) || kept.includes(shape.id));
     if (made.length > 0) setPicks(made.map((shape) => ({ kind: "shape" as const, id: shape.id })));
   }

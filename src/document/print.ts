@@ -15,7 +15,8 @@ import {
   allSheets,
   type Sheet,
 } from "./sheet.ts";
-import { isLayerHidden } from "./layers.ts";
+import { defaultLayers, isLayerHidden } from "./layers.ts";
+import { sheetBookmarkTitle } from "./pdf-layers.ts";
 import { sheetAsPrinted } from "./layer-print.ts";
 import { underlayPrints } from "./trace.ts";
 import type { Device, Stencil } from "./device.ts";
@@ -451,7 +452,9 @@ function renderSheetPage(document: PrintDocument, sheet: Sheet, pdfSource: PdfUn
     // desk cuts it, and the border prints on top.
     page.save();
     clipToViewport(page, sheet);
-    use = drawUnderlay(page, sheet, pdfSource);
+    page.inLayer(sheet.viewport.underlay?.layerId, () => {
+      use = drawUnderlay(page, sheet, pdfSource);
+    });
     // Camera view cones sit on the plan, under walls, Shapes and Devices, as on the desk.
     drawViewCones(page, document, sheet);
     // Gateway circles and radio beams, only with the Coverage Layer on.
@@ -469,7 +472,7 @@ function renderSheetPage(document: PrintDocument, sheet: Sheet, pdfSource: PdfUn
     // Enlarged closet plans (G14): zoomed frames of the same plan, over it.
     // Each added view draws the plan with the same code, through its own transform (docs/ui/viewports/DESIGN.md).
     const drawPlanIn: DrawPlanContent = (inner, seen) => {
-      drawUnderlay(inner, seen, use ? pdfSource : null);
+      inner.inLayer(seen.viewport.underlay?.layerId, () => drawUnderlay(inner, seen, use ? pdfSource : null));
       drawShapes(inner, seen, "strokes", planText, document.devices);
       drawShapes(inner, seen, "text");
       drawPathways(inner, document, seen);
@@ -543,7 +546,11 @@ async function renderSheetsPdf(document: PrintDocument, given: readonly Sheet[],
   // The plan's words, read as the desk reads them, so each Zone tag steps off the architect's label in the same spot.
   const words = await Promise.all(sheets.map((sheet) => (isPatchingSheet(sheet) || isDetailSheet(sheet) || isRiserSheet(sheet) ? Promise.resolve([]) : loadPlanText(sheet).catch(() => []))));
   const built = sheets.map((sheet, index) => renderSheetPage(document, sheet, sources.get(sheet.id) ?? null, words[index] ?? [], draft));
-  const bytes = await writeArchDPdf(built.map((item) => item.page));
+  const pages = sheets.map((sheet) => {
+    const label = drawingNumber(sheet.id);
+    return { label, title: sheetBookmarkTitle(label, sheet.titleBlock.drawingTitle || sheet.name) };
+  });
+  const bytes = await writeArchDPdf(built.map((item) => item.page), { pages, layers: document.layers ?? defaultLayers() });
   // Half size (11x17) is one transform per page at write time (riser decision 11).
   return onPaper(await attachPdfUnderlays(bytes, built.map((item) => item.use)), setPaper(document));
 }

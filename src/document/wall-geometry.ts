@@ -347,6 +347,17 @@ function fillAreas(walls: readonly WallInput[], pieces: Map<string, Point[]>, hu
   });
 }
 
+/**
+ * Every face of the Walls as closed rings, merged and not cut by doors or
+ * windows (as Zones read rooms): the edges a Hatch click traces (hatch-fill.ts).
+ */
+export function wallFaceRings(walls: readonly WallInput[]): Point[][] {
+  if (walls.length === 0) return [];
+  const { pieces, hubs } = wallPieces(walls);
+  const polys: Polygon[] = [...pieces.values(), ...hubs].filter((ring) => ring.length >= 3).map((ring) => [toRing(ring)]);
+  return safeUnion(polys).flatMap((poly) => poly.map(fromRing));
+}
+
 /** Every wall on a Sheet as merged, holed outlines, plus the closed rooms they make. */
 export function wallOutline(walls: readonly WallInput[]): WallOutline {
   if (walls.length === 0) {

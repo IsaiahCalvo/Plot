@@ -30,7 +30,7 @@ let session: EditSession | null = null;
 
 /** Typed values and modes he used last, per tool, so Space repeats them. */
 const remembered: Partial<Record<EditTool, Partial<Record<ArgKey, string>>>> = {};
-const modes: Record<string, string> = { mirror: "copy", array: "increment", polar: "rotate", break: "point", divide: "count" };
+const modes: Record<string, string> = { mirror: "copy", array: "increment", polar: "rotate", break: "point", divide: "count", corners: "corner" };
 
 export function editSession(): EditSession | null {
   return session;
@@ -89,5 +89,8 @@ export function setArg(key: ArgKey, value: string): void {
 
 export function promptNow(picked: number): string {
   if (!session) return "";
+  if ((session.tool === "fillet" || session.tool === "chamfer") && modes.corners === "polyline") {
+    return session.tool === "fillet" ? "Pick a Polyline to round every corner" : "Pick a Polyline to cut every corner";
+  }
   return editPromptText(session.tool, { picking: session.picking, step: session.points.length || session.shapes.length, picked });
 }
