@@ -15,6 +15,7 @@ import type { PickItem } from "../document/select.ts";
 import { parseTypedLength } from "./canvas-feedback.ts";
 import type { EditTool } from "./edit-spec.ts";
 import { editSession, modeOf, numberArg, rawArg } from "./edit-state.ts";
+import { typedOnGuide } from "./tracking-ui.ts";
 
 /**
  * Turns the running command into numbers: where the cursor or the typed
@@ -61,6 +62,9 @@ function squareUp(deg: number): number {
 export function targetPoint(base: Point, cursor: Point | null, scale: number | null, aim: Point | null = cursor): Point | null {
   const typedDistance = parseTypedLength(rawArg("distance"), scale);
   const typedAngle = rawArg("angle") === "" ? null : Number(rawArg("angle"));
+  // On a tracking guide, the distance runs along it (AutoCAD's direct distance entry).
+  const onGuide = typedDistance !== null && typedAngle === null ? typedOnGuide(typedDistance) : null;
+  if (onGuide) return onGuide;
   const angle = typedAngle !== null && Number.isFinite(typedAngle) ? typedAngle : aim ? squareUp(bearing(base, aim)) : 0;
   const rad = (angle * Math.PI) / 180;
   const along = typedDistance ?? (typedAngle !== null && cursor ? Math.hypot(cursor.xIn - base.xIn, cursor.yIn - base.yIn) : null);

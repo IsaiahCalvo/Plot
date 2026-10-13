@@ -6,6 +6,7 @@ import { floatBeside } from "../shell/float.ts";
 import { installSwatchKeys, swatchGroupHtml } from "../shell/swatch-picker.ts";
 import { editDesk } from "./edit-command.ts";
 import { editHost } from "./edit-spec.ts";
+import { isolateLayers, layerViewName, layerViewOf, setViewLayers, unisolateLayers } from "./layer-view.ts";
 
 /**
  * The Layers panel's row menu and its delete question. Rayon's layer row menu
@@ -71,10 +72,17 @@ export function openLayerMenu(input: { layerId: string; x: number; y: number; re
       .filter((device) => device.layerId === layer.id && device.placement.kind === "placed" && device.placement.sheetId === desk.sheet.id)
       .map((device) => ({ kind: "device" as const, id: device.id })),
   ];
+  // LAYISO from the row: this Layer alone (the floor plan stays). While isolated, the way back.
+  const isolated = (desk.sheet.layerIsolation?.layerIds.length ?? 0) > 0;
+  const vp = layerViewOf(desk.sheet);
+  const viewHidden = vp?.hiddenLayerIds.includes(layer.id) ?? false;
   const rows = input.colorsOnly
     ? ""
     : `${item("rename", "Rename", icon("text", 14))}
       ${item("select", onIt.length > 0 ? `Select everything on it (${onIt.length})` : "Nothing on it on this Sheet", "", onIt.length === 0)}
+      ${item("isolate", "Isolate", "")}
+      ${isolated ? item("unisolate", "Unisolate", "") : ""}
+      ${vp ? item("view-hide", viewHidden ? `Show in ${layerViewName(desk.sheet, vp)}` : `Hide in ${layerViewName(desk.sheet, vp)} only`, "") : ""}
       ${item("up", "Move up", "", index === 0)}
       ${item("down", "Move down", "", index === layers.length - 1)}
       <div class="menu-rule" role="separator"></div>
@@ -116,6 +124,9 @@ export function openLayerMenu(input: { layerId: string; x: number; y: number; re
     }
     const what = target.dataset.layerItem;
     if (what === "rename") input.rename();
+    if (what === "isolate") isolateLayers([layer.id], [layer.name]);
+    if (what === "unisolate") unisolateLayers();
+    if (what === "view-hide" && vp) setViewLayers(vp, [layer.id], !viewHidden, viewHidden ? `${layer.name} shows in ${layerViewName(desk.sheet, vp)} again` : `${layer.name} hidden in ${layerViewName(desk.sheet, vp)} only`);
     if (what === "select") editHost.peek()?.run({ type: "selectItems", sheetId: desk.sheet.id, items: onIt }, `Picked ${onIt.length} on ${layer.name}. Delete removes them.`);
     if (what === "up") runLayer({ type: "moveLayer", layerId: layer.id, toIndex: index - 1 }, "Layer moved up");
     if (what === "down") runLayer({ type: "moveLayer", layerId: layer.id, toIndex: index + 1 }, "Layer moved down");

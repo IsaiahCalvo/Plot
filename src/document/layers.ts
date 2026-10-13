@@ -3,6 +3,11 @@ export type Layer = {
   readonly name: string;
   /** Rayon's layer color pill. Missing means the built-in color for the id. */
   readonly color?: string;
+  /**
+   * AutoCAD's Plot / No Plot: the Layer shows on the desk but never prints,
+   * on any Sheet. Absent means it prints.
+   */
+  readonly noPrint?: true;
 };
 
 export type SheetLayerState = {
@@ -130,6 +135,16 @@ const LAYER_COLORS: { readonly [layerId: string]: string } = {
   [LAYER_PATHWAYS]: "#ea580c",
 };
 
+/** True when the Layer is marked Don't print: shown on the desk, left out of the issued PDF. */
+export function isLayerNoPrint(layers: readonly Layer[] | undefined, layerId: string): boolean {
+  return layers?.find((layer) => layer.id === layerId)?.noPrint === true;
+}
+
+/** The Layers marked Don't print, by id. */
+export function noPrintLayerIds(layers: readonly Layer[] | undefined): string[] {
+  return (layers ?? []).filter((layer) => layer.noPrint === true).map((layer) => layer.id);
+}
+
 export function layerColor(layerId: string, layers?: readonly Layer[]): string {
   const own = layers?.find((layer) => layer.id === layerId)?.color;
   return own ?? LAYER_COLORS[layerId] ?? "#999999";
@@ -227,9 +242,12 @@ export function parseLayers(value: unknown): Layer[] {
     if (!isRecord(item) || typeof item.id !== "string" || typeof item.name !== "string" || item.name.trim().length === 0) {
       throw new Error("A Layer is damaged.");
     }
-    return isLayerColor(item.color)
-      ? { id: item.id, name: item.name.trim(), color: item.color.toLowerCase() }
-      : { id: item.id, name: item.name.trim() };
+    return {
+      id: item.id,
+      name: item.name.trim(),
+      ...(isLayerColor(item.color) ? { color: item.color.toLowerCase() } : {}),
+      ...(item.noPrint === true ? { noPrint: true as const } : {}),
+    };
   });
   if (layers.length === 0) {
     return defaultLayers();

@@ -1,7 +1,8 @@
 import { unzlibSync, zlibSync } from "fflate";
-import { PDFDocument, PDFName } from "pdf-lib";
+import { PDFDocument, PDFName, type PDFPage } from "pdf-lib";
 import { haloWidthPt } from "./halo.ts";
 import { embedPaperFonts } from "./pdf-paper-fonts.ts";
+import { layerResourceName, writeOptionalContent, writeSheetNavigation, type IssueLayerName, type IssuePageMeta } from "./pdf-layers.ts";
 import { paperFontResource, type PaperFont } from "./paper-fonts/index.ts";
 import { STRIP_HEIGHT_IN, STRIP_INSET_Y_IN, STRIP_RIGHT_IN } from "../sheet/title-block-layout.ts";
 
@@ -39,7 +40,14 @@ export type PdfPageContent = {
   readonly alphas?: ReadonlyMap<string, number>;
   /** Embedded faces the page names (generated typicals), `/PF0` and on. */
   readonly paperFonts?: ReadonlySet<PaperFont>;
+  /**
+   * The Plot Layers the page marks, by Layer id: entry i is the `/PL{i}`
+   * the content's `/OC /PL{i} BDC` names. The writer makes one PDF layer
+   * (an optional content group) for each (pdf-layers.ts).
+   */
+  readonly layers?: readonly string[];
 };
+
 
 /** The graphics-state name for one fill alpha, so equal alphas share a state. */
 export function alphaStateName(alpha: number): string {
@@ -144,6 +152,34 @@ export class PdfPageBuilder {
    */
   strokeScale = 1;
   private readonly paperFonts = new Set<PaperFont>();
+  private readonly layerIds: string[] = [];
+
+  /**
+   * Draws `paint` as part of one Plot Layer: marked content (`/OC /PL0 BDC
+   * … EMC`) that the issued PDF names as that Layer, so a reader can switch
+   * Devices or Pathways off in Bluebeam or Acrobat (docs/research/pdf-layers.md).
+   * `paint` must leave the graphics state stack as it found it. Nothing is
+   * marked when it draws nothing, or when there is no Layer.
+   */
+  inLayer(layerId: string | null | undefined, paint: () => void): this {
+    if (!layerId) {
+      paint();
+      return this;
+    }
+    const known = this.layerIds.indexOf(layerId);
+    const index = known >= 0 ? known : this.layerIds.push(layerId) - 1;
+    const at = this.chunks.length;
+    this.chunks.push(`/OC /${layerResourceName(index)} BDC`);
+    paint();
+    if (this.chunks.length === at + 1) {
+      // It drew nothing: no marks, and no PDF layer for it from this call.
+      this.chunks.pop();
+      if (known < 0 && this.layerIds.length === index + 1) this.layerIds.pop();
+      return this;
+    }
+    this.chunks.push("EMC");
+    return this;
+  }
 
   /** Name an embedded face on this page; the file carries it once. */
   usePaperFont(font: PaperFont): string {
@@ -455,6 +491,7 @@ export class PdfPageBuilder {
       images: this.images,
       ...(this.alphas.size > 0 ? { alphas: new Map(this.alphas) } : {}),
       ...(this.paperFonts.size > 0 ? { paperFonts: new Set(this.paperFonts) } : {}),
+      ...(this.layerIds.length > 0 ? { layers: [...this.layerIds] } : {}),
     };
   }
 }
@@ -677,7 +714,10 @@ function silentToUnicode(): string {
  * compressed, so what prints is unchanged and `inspectIssuePdf` still reads
  * it. No object streams, for the same reason and for older PDF readers.
  */
-export async function writeArchDPdf(pages: readonly PdfPageContent[]): Promise<Uint8Array> {
+/** What the writer adds for a reader: each page's label and bookmark, and the job's Layer names (pdf-layers.ts). */
+export type IssueReaderMeta = { readonly pages?: readonly IssuePageMeta[]; readonly layers?: readonly IssueLayerName[] };
+
+export async function writeArchDPdf(pages: readonly PdfPageContent[], meta: IssueReaderMeta = {}): Promise<Uint8Array> {
   if (pages.length === 0) {
     throw new Error("This Project has no Sheets to Issue");
   }
@@ -697,8 +737,10 @@ export async function writeArchDPdf(pages: readonly PdfPageContent[]): Promise<U
     const refs = embedded.get(face)!;
     fonts.set(PDFName.of(name), name === "H1" || name === "H2" ? refs.halo : refs.ink);
   }
+  const marked: { page: PDFPage; layers?: readonly string[] }[] = [];
   for (const content of pages) {
     const page = doc.addPage([ARCH_D_WIDTH_PT, ARCH_D_HEIGHT_PT]);
+    marked.push({ page, ...(content.layers ? { layers: content.layers } : {}) });
     const resources = context.obj({ Font: fonts });
     if (content.images.length > 0) {
       const xobjects = context.obj({});
@@ -726,6 +768,8 @@ export async function writeArchDPdf(pages: readonly PdfPageContent[]): Promise<U
     page.node.set(PDFName.of("Resources"), resources);
     page.node.set(PDFName.of("Contents"), context.register(context.stream(ascii(content.operators), {})));
   }
+  writeOptionalContent(doc, marked, meta.layers ?? []);
+  if (meta.pages) writeSheetNavigation(doc, meta.pages);
   return doc.save({ useObjectStreams: false, addDefaultPage: false });
 }
 

@@ -20,6 +20,7 @@ import { animateCommandLine, bindCommandLine, focusCommandLine, setCommandLineRe
 import { animateModeStrip } from "./mode-strip-motion.ts";
 import { syncTitleBlockExpand } from "../sheet/title-block-expand.ts";
 import { setToolSettings, toolSettings } from "../sheet/tool-settings-client.ts";
+import { setPolarStep, toggleObjectTrack, togglePolarTrack } from "./tracking-toggles.ts";
 
 /**
  * Everything the chrome listens to, plus the one function that puts W1's own
@@ -171,6 +172,34 @@ function onChromeClick(event: MouseEvent): void {
     return;
   }
 
+  if (hit("[data-object-track-toggle]")) {
+    toggleObjectTrack();
+    return;
+  }
+
+  if (hit("[data-polar-track-toggle]")) {
+    togglePolarTrack();
+    return;
+  }
+
+  const step = hit("[data-polar-step]");
+  if (step) {
+    setPolarStep(Number(step.dataset.polarStep));
+    return;
+  }
+
+  // Each snap mark is his setting too, kept the same way (snap-curves.ts reads it).
+  const snapKind = hit("[data-snap-kind]");
+  if (snapKind) {
+    const kind = snapKind.dataset.snapKind ?? "";
+    const settings = toolSettings();
+    const off = new Set(settings.snapKindsOff ?? []);
+    if (off.has(kind)) off.delete(kind);
+    else off.add(kind);
+    setToolSettings({ ...settings, snapKindsOff: [...off] });
+    return;
+  }
+
   // Lock to 45° is his setting, kept with his tool paint (main.ts applies it).
   if (hit("[data-polar-toggle]")) {
     const settings = toolSettings();
@@ -283,8 +312,6 @@ function onChromeContextMenu(event: MouseEvent): void {
 
 const PANEL_KEYS: readonly (readonly [ShortcutId, LeftPane])[] = [
   ["panel-layers", "layers"],
-  ["panel-notes", "notes"],
-  ["panel-schedules", "schedules"],
   // Alt+1 to Alt+9 open the left panels in the icon column's order (left-panel.ts).
   ["pane-1", "sheets"],
   ["pane-2", "layers"],
@@ -319,6 +346,17 @@ function bindKeys(): void {
       if (matchesShortcut(event, "snap")) {
         event.preventDefault();
         toggleSnap();
+        return;
+      }
+      // AutoCAD's F11 and F10: snap tracking and polar tracking (F11 is no longer the browser's full screen here).
+      if (matchesShortcut(event, "object-track")) {
+        event.preventDefault();
+        toggleObjectTrack();
+        return;
+      }
+      if (matchesShortcut(event, "polar-track")) {
+        event.preventDefault();
+        togglePolarTrack();
         return;
       }
       // Alt+0 folds the left panel, as Rayon's does; Alt+1 again opens the last one.

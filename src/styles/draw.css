@@ -726,6 +726,30 @@
   pointer-events: none;
 }
 
+/* Object snap and polar tracking (F11, F10): dotted guides, a small `+` on
+   each acquired point, and a dark tooltip. */
+.track-guide,
+.track-acquired {
+  fill: none;
+  stroke: var(--snap-mark);
+  pointer-events: none;
+}
+
+.track-tip {
+  pointer-events: none;
+}
+
+.track-tip rect {
+  fill: var(--ink);
+}
+
+.track-tip text {
+  fill: var(--ink-inverse);
+  font-family: var(--font-ui);
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+
 .snap-glyph-halo,
 .snap-glyph-halo circle,
 .snap-glyph-halo path {

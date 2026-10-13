@@ -55,7 +55,15 @@ function layerOf(document: PlotDocument, ref: string) {
 }
 
 function layerList(document: PlotDocument, sheet: Sheet) {
-  return document.layers.map((layer) => ({ layer: layer.name, id: layer.id, hidden: isLayerHidden(sheet.layerStates, layer.id), locked: isLayerLocked(sheet.layerStates, layer.id) }));
+  const kept = sheet.layerIsolation?.layerIds ?? [];
+  return document.layers.map((layer) => ({
+    layer: layer.name,
+    id: layer.id,
+    hidden: isLayerHidden(sheet.layerStates, layer.id),
+    locked: isLayerLocked(sheet.layerStates, layer.id),
+    prints: layer.noPrint !== true,
+    ...(kept.length ? { isolated: kept.includes(layer.id) } : {}),
+  }));
 }
 
 export const RANGE_COMMANDS: Command[] = [
@@ -81,10 +89,13 @@ export const RANGE_COMMANDS: Command[] = [
   },
   {
     name: "sheet layer",
-    usage: "plot sheet layer <job> <sheet> [<layer> --show|--hide|--lock|--unlock]",
-    summary: "Show or hide a Layer on one Sheet (Coverage and View cones start hidden), or lock it. With no layer, lists the Sheet's Layers.",
+    usage: "plot sheet layer <job> <sheet> [<layer> --show|--hide|--lock|--unlock|--print|--no-print|--isolate] [--unisolate]",
+    summary: "Show or hide a Layer on one Sheet (Coverage and View cones start hidden), or lock it. --no-print keeps a Layer on the desk and off every printed page (--print undoes it). --isolate hides every other Layer on the Sheet but the floor plan; --unisolate puts them back as they were. With no layer, lists the Sheet's Layers.",
     run: (ctx, args) => {
       const layerRef = args.positional[2];
+      if (layerRef === undefined && bool(args, "unisolate")) {
+        return write(ctx, args, (doc) => [{ type: "unisolateLayers", sheetId: findSheetRef(doc, arg(args, 1, "the Sheet, like B01")).id }]);
+      }
       if (layerRef === undefined) return read(ctx, args, (doc) => layerList(doc, findSheetRef(doc, arg(args, 1, "the Sheet, like B01"))));
       return write(ctx, args, (doc) => {
         const sheet = findSheetRef(doc, arg(args, 1, "the Sheet, like B01"));
@@ -92,7 +103,10 @@ export const RANGE_COMMANDS: Command[] = [
         const steps: PlotAction[] = [];
         if (flag(args, "show") !== undefined || flag(args, "hide") !== undefined) steps.push({ type: "setSheetLayerHidden", sheetId: sheet.id, layerId: layer.id, hidden: flag(args, "hide") !== undefined });
         if (bool(args, "lock") || bool(args, "unlock")) steps.push({ type: "setSheetLayerLocked", sheetId: sheet.id, layerId: layer.id, locked: bool(args, "lock") });
-        if (!steps.length) throw new ArgsError(`Say --show, --hide, --lock or --unlock for ${layer.name} on ${drawingNumber(sheet.id)}.`);
+        if (bool(args, "print") || bool(args, "no-print")) steps.push({ type: "setLayerPrint", layerId: layer.id, print: bool(args, "print") });
+        if (bool(args, "isolate")) steps.push({ type: "isolateLayers", sheetId: sheet.id, layerIds: [layer.id] });
+        if (bool(args, "unisolate")) steps.push({ type: "unisolateLayers", sheetId: sheet.id });
+        if (!steps.length) throw new ArgsError(`Say --show, --hide, --lock, --unlock, --print, --no-print or --isolate for ${layer.name} on ${drawingNumber(sheet.id)}.`);
         return steps;
       });
     },
