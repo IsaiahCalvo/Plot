@@ -132,7 +132,9 @@ import { wallDrawAction, wallDrawStatus } from "./sheet/wall-tools.ts";
 import { applyChromeState, bindAppFrame, closeOverlaidLeftPanel, closePhoneDrawer } from "./shell/bind-chrome.ts";
 import { chromeState, openLeftPanel, setChromeState, toggleDrawRepeat, type DrawRepeat } from "./shell/chrome-state.ts";
 import { openCommandLine } from "./shell/command-line.ts";
-import { commandById, registerCommand, runCommand } from "./shell/command-registry.ts";
+import { commandById, registerCommand, registerFinder, runCommand } from "./shell/command-registry.ts";
+import { findItemCommands } from "./shell/find-commands.ts";
+import { closetsOf } from "./document/links/types.ts";
 import { enlargedPlanApply } from "./sheet/enlarged-plan-bind.ts";
 import { installEnlargedPlanCommand } from "./sheet/enlarged-plan-command.ts";
 import { installMenuCommands } from "./sheet/menu-commands.ts";
@@ -3073,6 +3075,24 @@ function showDevice(deviceId: string, zoom = false): void {
   }, moved ? 260 : 0);
 }
 
+/** A closet found by Search: its tag on the plan, picked and zoomed to; with no tag, the Closets panel. */
+function showCloset(closetId: string): void {
+  const closet = state.document ? closetsOf(state.document).find((item) => item.id === closetId) : undefined;
+  if (!state.document || !closet) return;
+  const spot = closet.spot;
+  if (!spot || !allSheets(state.document).some((sheet) => sheet.id === spot.sheetId)) {
+    openLeftPanel("closets");
+    setStatus(`${closet.name} has no tag on a plan yet. Place it from the Closets panel.`);
+    render();
+    return;
+  }
+  const moved = spot.sheetId !== state.selectedSheetId;
+  if (moved) openSheet(spot.sheetId);
+  state.document = applyTracked({ document: state.document, action: { type: "selectItems", sheetId: spot.sheetId, items: [{ kind: "shape", id: spot.shapeId }] } });
+  render();
+  window.setTimeout(() => zoomToSelection(), moved ? 260 : 0);
+}
+
 /**
  * Several table rows picked at once (slice 16): their Devices are picked on
  * the plan Sheet of the first placed one, as one row's pick is, so the
@@ -4573,6 +4593,9 @@ async function setLayer(patch: { layerId: string; hidden?: boolean; locked?: boo
     }
     const name = state.document.layers.find((layer) => layer.id === patch.layerId)?.name ?? "Layer";
     const device = state.document.devices.find((item) => item.layerId === patch.layerId);
+    // The eye and lock answer at once, then the file saves (UI audit 23): drawn only after the save, a slow save
+    // left the Layer showing and its button unpressed, so a second press asked for the same state again.
+    render();
     await persistOpen("Saved Layers");
     setStatus(
       patch.hidden
@@ -5519,6 +5542,8 @@ function provideSlots(): void {
       render();
     }
   });
+  // Search finds a Device by its tag and a closet by its name (bughunt 21 follow-up).
+  registerFinder((query) => (state.document ? findItemCommands(state.document, query, { showDevice: (id) => showDevice(id, true), showCloset }) : []));
   registerCommand({
     id: "select-all",
     label: "Select all on this Sheet",

@@ -37,7 +37,9 @@ import { styleRowsHtml } from "./fill-style-panel.ts";
 import { panelSection } from "../sheet/panel-fields.ts";
 import { isPanelDevice } from "../document/panel-layout/doors.ts";
 import { hasLatchRetraction } from "../document/panel-layout/budget.ts";
-import { deviceLinksSection, linkResetAction, linkSelectAction } from "../sheet/typical-fields.ts";
+import { deviceLinksSection, linkDeviceIds, linkResetAction, linkSelectAction } from "../sheet/typical-fields.ts";
+import { groupCableAction, rememberCableDocument } from "../sheet/group-cable.ts";
+import { oneKindPick } from "../sheet/rail-typical.ts";
 import { viewConeClickAction, viewConeFieldAction, viewConeSection, viewConeSelectAction } from "../sheet/view-cone-panel.ts";
 import { rangeClickAction, rangeFieldAction, rangeSection, rangeSelectAction } from "../sheet/range-panel.ts";
 import { installToolPaintListeners, nextPaintRowsHtml } from "./tool-paint-panel.ts";
@@ -509,7 +511,10 @@ function multiBody(document: PlotDocument, sheet: Sheet, items: readonly { kind:
   // Rayon's multi-select Align row: the pick's own box is the reference.
   const movable = devices + shapeIds.length;
   const align = movable >= 2 ? section("modify", "Modify", alignRowsHtml(movable) + lineUpRowHtml(sheet, items)) : "";
-  return `${section("selection", "Selection", rows, count)}${align}${style}${deleteRow()}`;
+  // Several Devices of one kind (five pole cameras): one Typical and cable for all (bughunt 21 follow-up).
+  const sameKind = other === 0 && shapeIds.length === 0 ? oneKindPick(document, items.map((item) => item.id)) : null;
+  const links = sameKind ? deviceLinksSection(document, sameKind) : "";
+  return `${section("selection", "Selection", rows, count)}${links}${align}${style}${deleteRow()}`;
 }
 
 /**
@@ -918,6 +923,8 @@ function actionFor(field: PanelField): Edit | string | null {
     case "pathway-spacing":
       return field instanceof HTMLInputElement ? pathwayFieldAction(field) : null;
     case "device-cable":
+      // Several Devices of one kind: one cable for all, one undo step.
+      if (linkDeviceIds(field).length > 1) return groupCableAction(field);
       // Blank is a choice too: this Device takes no cable on this job.
       return { action: { type: "setDeviceLinkText", deviceId, field: "cable", text: field.value }, done: field.value.trim() ? "Cable set" : "Cable left blank" };
     case "project-name": {
@@ -1050,6 +1057,7 @@ export function renderSelectionSectionHtml(input: { document: PlotDocument; shee
   installPanelListeners();
   installDimensionPanel();
   rememberDimensionSheet(input.sheet);
+  rememberCableDocument(input.document);
   panelScale = input.sheet ? sheetScale(input.sheet) : null;
   const current = selection.get() ?? input.document.selection;
   syncShowOn(input.document, current);

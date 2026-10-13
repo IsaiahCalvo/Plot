@@ -15,11 +15,57 @@ import { drawingNumber, type Sheet } from "./sheet.ts";
  */
 export const ETHERNET_MAX_RUN_FT = 295;
 
+/**
+ * A door's cables (bughunt 21, Left 5; ruling 2026-10-13): Verkada's wire guide for its access controllers
+ * ("Recommended Wires for Access Controllers") rates a reader 250 ft on 22 AWG, 300 ft on 20 AWG and 500 ft
+ * on 18 AWG, power 600 ft on 22 AWG and 1,500 ft on 18 AWG, a REX and a door contact 1,500 ft. A reader
+ * cable is held to its thinnest conductor; a door composite (L, LW) names no gauge, so its 22 AWG reader
+ * pair sets it at 250 ft.
+ */
+const READER_FT: Readonly<Record<number, number>> = { 18: 500, 20: 300, 22: 250 };
+const POWER_FT: Readonly<Record<number, number>> = { 18: 1500, 22: 600 };
+export const DOOR_PART_MAX_FT = 1500;
+
+function thinnestAwg(description: string): number | null {
+  const gauges = [...description.matchAll(/(\d+)\s*AWG/gi)].map((m) => Number(m[1]));
+  return gauges.length ? Math.max(...gauges) : null;
+}
+
+/** Which door limit a cable falls under, or null when it is not a door's cable. */
+function doorLimit(type: Pick<CableType, "description" | "application">): { maxFt: number; words: string } | null {
+  const app = type.application;
+  const awg = thinnestAwg(type.description);
+  if (/card reader/i.test(app)) {
+    const gauge = awg ?? 22;
+    const maxFt = READER_FT[gauge] ?? (gauge > 22 ? 250 : 500);
+    return { maxFt, words: `A card reader on ${gauge} AWG` };
+  }
+  if (/door lock/i.test(app)) {
+    const gauge = awg ?? 18;
+    return { maxFt: POWER_FT[gauge] ?? (gauge > 18 ? 600 : 1500), words: `A door lock on ${gauge} AWG` };
+  }
+  if (/request to exit|door contact/i.test(app)) return { maxFt: DOOR_PART_MAX_FT, words: /exit/i.test(app) ? "A request to exit" : "A door contact" };
+  return null;
+}
+
 /** The limit in feet, or null when this cable has none. 0 on the type means "no limit". */
 export function cableMaxRunFt(type: Pick<CableType, "description" | "application"> & { readonly maxRunFt?: number }): number | null {
   if (typeof type.maxRunFt === "number" && Number.isFinite(type.maxRunFt)) return type.maxRunFt > 0 ? type.maxRunFt : null;
   const cat = /^CAT (5e|6|6A)$/.test(gaugeText(type));
-  return cat && /ethernet|data/i.test(type.application) ? ETHERNET_MAX_RUN_FT : null;
+  if (cat && /ethernet|data/i.test(type.application)) return ETHERNET_MAX_RUN_FT;
+  return doorLimit(type)?.maxFt ?? null;
+}
+
+/** What a warning calls the cable: "CAT 6", "A card reader on 22 AWG", or the gauge or code. */
+export function cableLimitWords(type: Pick<CableType, "code" | "description" | "application"> & { readonly maxRunFt?: number }): string {
+  // A limit he typed is his, not Verkada's: name the cable, not the rule.
+  if (typeof type.maxRunFt === "number") return gaugeText(type) || type.code;
+  return doorLimit(type)?.words ?? (gaugeText(type) || type.code);
+}
+
+/** True for a door's own cable, so a warning says to land it on a nearer panel (not a nearer closet). */
+export function isDoorCable(type: Pick<CableType, "description" | "application">): boolean {
+  return doorLimit(type) !== null;
 }
 
 /** A Device whose routed cable is longer than its cable allows. */
@@ -44,7 +90,7 @@ export function deviceMaxRun(host: Host, device: Device): { code: string; words:
   for (const { code } of bubbleCodes(host, device)) {
     const type = cableTypeOf(host, code);
     const maxFt = type ? cableMaxRunFt(type) : null;
-    if (type && maxFt !== null && (!best || maxFt < best.maxFt)) best = { code, words: gaugeText(type) || code, maxFt };
+    if (type && maxFt !== null && (!best || maxFt < best.maxFt)) best = { code, words: cableLimitWords(type), maxFt };
   }
   return best;
 }
@@ -109,7 +155,7 @@ function pointsAfter(points: readonly Point[], alongIn: number): Point[] {
 }
 
 /** A cable with no drawn route whose estimated length is past its cable's limit (bughunt 21). */
-export type EstimateOver = { readonly deviceId: string; readonly tag: string; readonly cableTag: string; readonly sheetId: string; readonly cableWords: string; readonly lengthFt: number; readonly maxFt: number };
+export type EstimateOver = { readonly deviceId: string; readonly tag: string; readonly cableTag: string; readonly sheetId: string; readonly cableWords: string; readonly lengthFt: number; readonly maxFt: number; readonly door?: true };
 
 /**
  * Plot's estimate prints on the Cable Schedule as a length; when it is past the limit (a WAP across a
@@ -122,11 +168,12 @@ export function estimatesOver(host: Host): EstimateOver[] {
     const maxFt = type ? cableMaxRunFt(type) : null;
     const device = host.devices.find((item) => item.id === row.deviceId);
     if (!type || maxFt === null || row.feet <= maxFt || device?.placement.kind !== "placed") return [];
-    return [{ deviceId: row.deviceId, tag: row.device, cableTag: row.tag, sheetId: device.placement.sheetId, cableWords: gaugeText(type) || row.code, lengthFt: row.feet, maxFt }];
+    return [{ deviceId: row.deviceId, tag: row.device, cableTag: row.tag, sheetId: device.placement.sheetId, cableWords: cableLimitWords(type), lengthFt: row.feet, maxFt, ...(isDoorCable(type) ? { door: true as const } : {}) }];
   });
 }
 
 /** "W-01-02 (WAP-1-02) on B01 is about 365 ft by Plot's estimate. CAT 6 stops at 295 ft. ..." */
 export function estimateOverText(over: EstimateOver): string {
-  return `${over.cableTag} (${over.tag}) on ${drawingNumber(over.sheetId)} is about ${over.lengthFt} ft by Plot's estimate. ${over.cableWords} stops at ${over.maxFt} ft. Draw its route to measure it, or send ${over.tag} to a nearer closet.`;
+  const fix = over.door ? `Land ${over.tag} on a panel nearer the door, or draw its route to measure it.` : `Draw its route to measure it, or send ${over.tag} to a nearer closet.`;
+  return `${over.cableTag} (${over.tag}) on ${drawingNumber(over.sheetId)} is about ${over.lengthFt} ft by Plot's estimate. ${over.cableWords} stops at ${over.maxFt} ft. ${fix}`;
 }

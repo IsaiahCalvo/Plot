@@ -1,3 +1,5 @@
+import { isSitePlanSheet } from "../plan-furniture.ts";
+import { isPlainFloor } from "../floor-label.ts";
 import { isRemoved, isWork } from "../device-status.ts";
 import { handRiserGear } from "../hand-gear-feed.ts";
 import { readerDoorOf } from "../door-parts.ts";
@@ -188,7 +190,10 @@ export function buildRiserModel(host: RiserHost): RiserModel {
     // A site plan that names no building, on a job whose closets all sit in named buildings, makes no
     // "Main Building" of its own: its Devices hang in their closet's building (bughunt 15).
     const sheetBuilding = deviceBuilding(host, device);
-    const building = enclosure || !plan.closets.some((closet) => sameBuilding(closet.building, sheetBuilding)) ? home.closet.building : sheetBuilding;
+    // A site plan shows the grounds, so a Device on it homed to another building's closet (the guard shack's)
+    // hangs under that building, not the site plan's (bughunt 21, Left 3).
+    const away = !sameBuilding(home.closet.building, sheetBuilding) && onSitePlan(host, device);
+    const building = enclosure || away || !plan.closets.some((closet) => sameBuilding(closet.building, sheetBuilding)) ? home.closet.building : sheetBuilding;
     const floor = enclosure ? home.closet.buildingFloor : device.buildingFloor;
     addFloor(building, floor);
     // A wireless Device (a wireless clock, a radio lock) runs no cable to the closet: the riser leaves it off, as Schneider's does.
@@ -275,11 +280,15 @@ export function buildRiserModel(host: RiserHost): RiserModel {
   }
   const buildings = [...floorsOf.entries()]
     .map(([name, floors]): RiserBuilding => {
-      const low = Math.min(...floors);
-      const high = Math.max(...floors);
+      // A mezzanine and the roof draw only where they have something (bughunt 23); the plain floors fill between.
+      const plain = [...floors].filter(isPlainFloor);
+      const named = [...floors].filter((floor) => !isPlainFloor(floor));
+      const low = plain.length ? Math.min(...plain) : 1;
+      const high = plain.length ? Math.max(...plain) : 1;
       // Empty floors between are still drawn (Columbia's 5th floor).
       // There is no floor 0: P1 sits right under the 1st floor (bughunt 18).
-      return { name, floors: Array.from({ length: high - low + 1 }, (_, index) => high - index).filter((floor) => floor !== 0) };
+      const filled = plain.length ? Array.from({ length: high - low + 1 }, (_, index) => high - index).filter((floor) => floor !== 0) : [];
+      return { name, floors: [...filled, ...named].sort((a, b) => b - a) };
     })
     .sort((a, b) => Number(hasMain(b.name)) - Number(hasMain(a.name)) || a.name.localeCompare(b.name));
   function hasMain(name: string): boolean {
@@ -293,7 +302,7 @@ export function buildRiserModel(host: RiserHost): RiserModel {
  * switch, and its contact and REX land on the intercom at the door, so only its lock and relay cables
  * ride the backbone (bughunt 16). A code the Typical's wiring does not name (a composite "L") goes on.
  */
-function panelBound(host: RiserHost, device: Device): readonly CableItem[] {
+export function panelBound(host: RiserHost, device: Device): readonly CableItem[] {
   const typical = device.typical?.kind === "ref" ? findTypical(host.typicals, device.typical.typicalId) : undefined;
   const cables = typical?.wiring?.cables ?? [];
   return specItems(device.cable).filter((item) => {
@@ -326,7 +335,7 @@ export function arrivingOver(host: RiserHost, closetId: string): { from: Closet;
 }
 
 /** The closet a door Device's cables land in: its panel's, when the panel's equipment record names one. */
-function landingCloset(host: RiserHost, device: Device): Closet | null {
+export function landingCloset(host: RiserHost, device: Device): Closet | null {
   const schedules = host as unknown as SetScheduleHost;
   const panel = panelFor(schedules, device);
   const found = panel ? panelClosetOf(schedules, panel) : null;
@@ -388,4 +397,12 @@ function stationBridgeHome(host: RiserHost, headHome: ReadonlyMap<string, string
 /** Riser decision 1: a job with more than one Closet gets a riser. */
 export function wantsRiser(host: Pick<RiserHost, "closets">): boolean {
   return closetPlanOf(host).closets.length > 1;
+}
+
+/** True when the Device sits on a site plan (plan-furniture.ts isSitePlanSheet). */
+function onSitePlan(host: RiserHost, device: Device): boolean {
+  if (device.placement.kind !== "placed") return false;
+  const sheetId = device.placement.sheetId;
+  const sheet = host.sections.flatMap((section) => section.sheets).find((item) => item.id === sheetId);
+  return sheet ? isSitePlanSheet(sheet) : false;
 }

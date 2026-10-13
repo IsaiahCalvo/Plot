@@ -1,3 +1,4 @@
+import { floorLabel } from "../document/floor-label.ts";
 import { cableSpecText, typicalSlotText } from "../document/device-links.ts";
 import type { PlotDocument } from "../document/model.ts";
 import type { Device } from "../document/device.ts";
@@ -42,6 +43,8 @@ export function sheetList(document: PlotDocument) {
       // False: a draft, kept out of the Drawing List, Sheet N of M and Issue (plot sheet set --in-set).
       inSet: isAuthoredSheetKind(sheet.kind) && sheet.inSet !== false,
       buildingFloor: sheet.buildingFloor,
+      // As the desk prints it: "2", "P1", "M1" (a mezzanine), "R" (the roof).
+      floor: floorLabel(sheet.buildingFloor),
       devices: document.devices.filter((device) => device.placement.kind === "placed" && device.placement.sheetId === sheet.id).length,
       shapes: sheet.shapes.length,
       underlay: sheet.viewport.underlay ? true : false,

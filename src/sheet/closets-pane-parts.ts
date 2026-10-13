@@ -42,7 +42,10 @@ export function floorsHtml(document: PlotDocument, model: RiserModel, edit: bool
     [...building.floors].reverse().map((floor) => {
       const rule = plan.floorRules.find((item) => sameBuilding(item.building, building.name) && item.buildingFloor === floor);
       const auto = floorHome({ ...plan, floorRules: [] }, building.name, floor);
-      const first = auto ? `Nearest (${closetLabelIn(auto.closet, plan.closets)})` : "Nearest";
+      // "Nearest (MDF)" read as if the whole floor went to the MDF (bughunt 21). With two closets on the
+      // floor each Device goes to the nearest one; with one, the choice names it.
+      const onFloor = plan.closets.filter((closet) => sameBuilding(closet.building, building.name) && closet.buildingFloor === floor).length;
+      const first = onFloor > 1 ? "Each Device to its nearest closet" : auto ? `Nearest closet: ${closetLabelIn(auto.closet, plan.closets)}` : "Nearest closet";
       const key = `${building.name}|${floor}`;
       return `<div class="clo-floor-row">
           <span class="clo-floor-name">${esc(floorName(floor, campus ? buildingName(building.name) : ""))}</span>
