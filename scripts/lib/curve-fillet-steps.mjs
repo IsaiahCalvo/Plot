@@ -36,9 +36,11 @@ const wholeStep = (name, letters, draw, size, pick, expect) => ({
     await kit.wait(200);
     const pressed = await page.locator('[data-edit-mode="corners"][data-mode-value="polyline"][aria-pressed="true"]:visible').count();
     const prompt = await kit.prompt();
-    await page.screenshot({ path: `${process.argv[2] ?? "docs/ui/curve-fillet"}/${name}-bar.png`, clip: { x: 0, y: 0, width: 1440, height: 900 } });
+    await page.screenshot({ path: `${process.argv[2] ?? "docs/ui/curve-fillet"}/${name}-bar.png` });
     await click(page, kit.p.at(...pick), 300);
-    return { wholePressed: pressed > 0, prompt };
+    // A round keeps AutoCAD's three arc grips (its ends and middle), not one per step.
+    const grips = await page.locator('[data-handle^="v"]:visible').count();
+    return { wholePressed: pressed > 0, prompt, grips };
   },
   expect,
 });
@@ -70,7 +72,7 @@ export const STEPS = [
     (page, p) => polyline(page, p, [[-1.2, 0.6], [-0.6, -0.3], [0, 0.6], [0.6, -0.3], [1.2, 0.6]]),
     0.15,
     [-0.9, 0.15],
-    (d, was, f) => f.wholePressed && d.made.length === 0 && d.changed.length === 1 && d.changed[0].geom.points.length > was[0].geom.points.length + 6,
+    (d, was, f) => f.wholePressed && f.grips > 0 && f.grips <= 11 && d.made.length === 0 && d.changed.length === 1 && d.changed[0].geom.points.length > was[0].geom.points.length + 6,
   ),
   wholeStep(
     "chamfer-whole-rectangle",
