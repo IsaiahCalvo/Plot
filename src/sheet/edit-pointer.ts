@@ -184,7 +184,8 @@ export function bindEditCommand(input: EditDesk & { tool: string }): void {
       paintEditOverlay(editOverlay(input.desk, input.sheet), "", `<rect class="edit-marquee ${crossing ? "is-crossing" : ""}" stroke-width="${px(1, z)}" ${crossing ? `stroke-dasharray="${px(3, z)} ${px(3, z)}"` : ""} x="${box.x * PX_PER_IN}" y="${box.y * PX_PER_IN}" width="${box.w * PX_PER_IN}" height="${box.h * PX_PER_IN}" />`, z);
       return;
     }
-    if (!s.picking && s.points.length > 0) {
+    // Before the base point too, so resting on a snap point acquires it for tracking.
+    if (!s.picking && (s.points.length > 0 || TWO_POINT.includes(s.tool))) {
       s.cursor = snapped(raw, event.shiftKey);
       s.aim = raw;
       paintPreview();

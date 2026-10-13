@@ -1,5 +1,6 @@
 import type { Point } from "../document/geom.ts";
 import { ARGS, argsFor, editPromptText, MODES, type ArgKey, type EditTool } from "./edit-spec.ts";
+import { clearTracking } from "./tracking-ui.ts";
 
 /**
  * The one running edit command. It lives across repaints: `main.ts` rebuilds
@@ -36,12 +37,14 @@ export function editSession(): EditSession | null {
 }
 
 export function startEdit(tool: EditTool, sheetId: string, picking: boolean): EditSession {
+  clearTracking();
   session = { tool, sheetId, picking, points: [], shapes: [], cursor: null, values: { ...(remembered[tool] ?? {}) }, active: null };
   session.active = argsFor(tool, 0, modes)[0] ?? null;
   return session;
 }
 
 export function endEdit(): void {
+  clearTracking();
   if (session) {
     remembered[session.tool] = { ...session.values };
   }

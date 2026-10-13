@@ -223,7 +223,8 @@ import {
   type ChromeOpen,
   type LandingPlot,
 } from "./sheet/chrome-ui.ts";
-import { isPaintTool, paintForTool, withToolPaint } from "./document/tool-settings.ts";
+import { isPaintTool, paintForTool, trackingSettings, withToolPaint } from "./document/tool-settings.ts";
+import { setTracking } from "./sheet/tracking-ui.ts";
 import type { FillStyle } from "./document/fill-style.ts";
 import type { TextBackground } from "./document/text-background.ts";
 import { DEFAULT_TEXT_SIZE_PT } from "./document/text-size.ts";
@@ -5608,6 +5609,7 @@ function provideSlots(): void {
   // His paint per tool and Tool sets cross jobs: a user file, not the .plt.
   onToolSettingsChange(() => {
     setPolarLock(toolSettings().polarLock === true);
+    setTracking(trackingSettings(toolSettings()));
     if (isPaintTool(state.tool)) {
       state.stroke = paintForTool(toolSettings(), state.tool).stroke;
     }
