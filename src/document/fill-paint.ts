@@ -1,5 +1,5 @@
 import type { Point } from "./geom.ts";
-import { boxOfRings, hatchSegments } from "./hatch.ts";
+import { hatchRuns } from "./hatch.ts";
 import type { PdfPageBuilder } from "./pdf-write.ts";
 import { fillOf, fillRing, HATCH_LINE_IN, type FillStyle, type PaintFill } from "./fill-style.ts";
 import type { Shape } from "./shapes.ts";
@@ -17,13 +17,12 @@ type Rings = readonly (readonly Point[])[];
 
 const segmentCache = new WeakMap<object, { key: string; segments: [Point, Point][] }>();
 
-/** The hatch strokes over the rings' box, cached per rings array (Shapes are immutable). */
+/** The hatch strokes cut to the rings (holes left empty), cached per rings array (Shapes are immutable). */
 export function fillSegments(style: Extract<PaintFill, { kind: "hatch" }>, rings: Rings): [Point, Point][] {
   const key = `${style.pattern}:${style.scale}:${style.angleDeg}`;
   const hit = segmentCache.get(rings);
   if (hit && hit.key === key) return hit.segments;
-  const box = boxOfRings(rings);
-  const segments = box ? hatchSegments(style.pattern, box, style.scale, style.angleDeg) : [];
+  const segments = hatchRuns(style.pattern, rings, style.scale, style.angleDeg);
   segmentCache.set(rings, { key, segments });
   return segments;
 }
