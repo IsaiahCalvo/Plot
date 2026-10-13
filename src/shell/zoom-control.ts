@@ -132,7 +132,7 @@ export function renderZoomControlHtml(input: { scaleLabel?: string; hasUnderlay?
   return `
     <span class="strip-anchor strip-scale" data-zoom>
       <button type="button" class="scale-btn" data-zoom-readout data-flyout="zoom" aria-expanded="${open}" aria-haspopup="menu" ${tipAttrs("Zoom and Drawing Scale")}>
-        <span class="scale-word" data-scale-word>${escapeHtml(scale.replace(" = ", "\u2009=\u2009"))}</span>${slot("zoom", `<span class="scale-zoom num" data-zoom-value>${zoomPercent()}</span>`)}${icon("caret", 12)}
+        ${slot("scale", `<span class="scale-word" data-scale-word>${escapeHtml(scale.replace(" = ", "\u2009=\u2009"))}</span>`)}${slot("zoom", `<span class="scale-zoom num" data-zoom-value>${zoomPercent()}</span>`)}${icon("caret", 12)}
       </button>
       <div class="popover flyout strip-menu zoom-menu" role="menu" aria-label="Zoom" ${open ? "" : "hidden"}>
         <p class="menu-group">Zoom</p>

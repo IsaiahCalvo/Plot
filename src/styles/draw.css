@@ -848,6 +848,11 @@
    SEC-B05): the sheet's Arial at 6.29 pt on 11x17, black, regular, no box and
    no fill. The frame is a hit box; its sizes come in as --nt-* paper inches,
    so the words zoom with the paper like the rest of the drawing. */
+/* Holds only the notes frame's paint slot (desk.ts); it draws no box of its own. */
+.notes-slot {
+  display: contents;
+}
+
 .notes-frame {
   position: absolute;
   z-index: 5;
