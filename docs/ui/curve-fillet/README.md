@@ -1,0 +1,29 @@
+# Curve fillet and tangent geometry
+
+Fillet and the tangent tools now work on curves, the way AutoCAD's do. The geometry is ported, with its tests, from CADCraft (MIT; `vendor/cadcraft/README.md`). The rulings are in `docs/spec/v2/typicals-decisions.md` under "Curve fillet and tangent geometry".
+
+## What you can do
+
+- **Fillet a Line into an Arc or Circle, or two Arcs or Circles.** Type F, click the two Shapes. A Line or Arc keeps the part you click and ends where the round touches it. A Circle is never cut. Radius 0 stretches both to meet. The round takes the first Shape's Layer, and it is one undo step.
+- **Round or cut every corner of a Polyline.** Type F or CHA, press P (or pick "Whole Polyline" on the bar), click a Polyline or Rectangle. A corner with sides too short for the cut stays sharp.
+- **Quadrant and Tangent snaps.** Quadrant is a Circle's or Arc's east, south, west and north points (a diamond). Tangent touches a Circle or Arc from the last point you placed (a circle under a line).
+- **Start a Line on a Circle (deferred tangent).** The first click on a Circle shows the Tangent mark with three dots. The start then slides on the Circle until you place the other end, so the Line always just touches it. End on a second Circle and the Line touches both.
+- **Circle tangent to 2 (TTR) and to 3 (TTT).** Type TTR or TTT, or pick them in the Shapes menu. TTR takes a Radius. They touch Lines, Polyline and Rectangle sides, Arcs and Circles.
+- **Each snap mark is a switch.** The Snap menu lists every mark; click one to turn it off. Your choice is kept with your tool settings.
+
+## How it was checked
+
+`node scripts/curve-fillet-look.mjs docs/ui/curve-fillet` (after `npm run site:build`) draws each case by hand on B01's plan of the Sample School, at 1440 × 900, and logs what the saved job kept. The pictures below come from that run.
+
+| Picture | What it shows |
+|---|---|
+| `fillet-line-circle.png` | A Line rounded into a Circle; the Circle stays whole |
+| `fillet-two-arcs.png` | Two Arcs rounded into each other |
+| `fillet-whole-polyline-bar.png`, `fillet-whole-polyline.png` | The P toggle on the bar, then every corner of a zigzag rounded |
+| `chamfer-whole-rectangle-bar.png`, `chamfer-whole-rectangle.png` | Every corner of a Rectangle cut |
+| `circle-ttr.png`, `circle-ttt.png` | A Circle tangent to a Line and a Circle; a Circle tangent to three sides of a Rectangle |
+| `snap-quadrant.png`, `snap-tangent.png` | The Quadrant diamond, and the Tangent mark from the last point |
+| `snap-deferred-tangent.png`, `snap-tangent-two-circles.png` | A Line started on a Circle, and a Line tangent to two Circles |
+| `snap-menu-on.png`, `snap-menu.png`, `snap-menu-390.png` | The Snap menu with every mark on, with Quadrant off, and at 390 wide |
+
+Tests: `test/curve-geom.test.ts`, `test/fillet-curves.test.ts`, `test/curve-actions.test.ts`, `test/snap-curves.test.ts`, `test/curve-tools.test.ts`.

@@ -34,8 +34,7 @@ export const SPEC_FACT_WORDS: Readonly<Record<SpecFact, string>> = {
 
 /** Kinds that are not devices: furniture never takes a row. */
 const NOT_DEVICES = new Set(["chair", "table", "sofa"]);
-// What holds the Device: a box, a recess, a mount, or a pedestal (D2's TD53 stands on a gooseneck pedestal
-// by others, bughunt 23, the way a pole camera stands on its mount).
+// A pedestal (D2's gate intercom, bughunt 23) is the Device's box: it mounts on the pedestal's own plate.
 const BOX = /back ?box|junction box|gang box|j-box|\bbox\b|recessed|mount|pedestal/i;
 /**
  * Words that give a voltage: "12 VDC", "120 VAC Cord", "PoE", "802.3at", or

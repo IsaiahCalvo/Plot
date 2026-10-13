@@ -35,7 +35,7 @@ function escapeHtml(value: string): string {
 const NOUNS = new Set([
   "point", "distance", "corner", "center", "radius", "line", "shape", "angle", "factor",
   "start", "end", "base", "spacing", "piece", "side", "width", "height", "erase", "trim",
-  "objects", "count", "length", "mirror",
+  "objects", "count", "length", "mirror", "polyline",
 ]);
 
 /** The prompt as HTML, with each noun in `<b>`. */
