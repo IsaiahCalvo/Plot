@@ -1830,9 +1830,37 @@ label.dock-btn {
 
 .landing-head {
   display: flex;
-  align-items: baseline;
+  flex-wrap: wrap;
+  align-items: center;
   gap: var(--sp-2);
   margin: 0 0 var(--sp-3);
+}
+
+/* Search and the sort pick, right of the title, as on Rayon's home (UI audit 25). */
+.landing-tools {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-15);
+  margin-left: auto;
+}
+
+.landing-search {
+  width: 200px;
+}
+
+.landing-sort {
+  width: 124px;
+}
+
+.landing-sort > .ic {
+  position: absolute;
+  left: var(--sp-2);
+  color: var(--ink-muted);
+  pointer-events: none;
+}
+
+.pp-select.landing-sort select {
+  padding-left: calc(var(--sp-2) + 14px + var(--sp-15));
 }
 
 .landing-title {
@@ -1983,6 +2011,12 @@ label.dock-btn {
   color: var(--ink-muted);
 }
 
+/* The job folder and the time are one pair in the row's markup; on a wide
+   window each is its own column. */
+.landing-row-meta {
+  display: contents;
+}
+
 /* Phone: the bar keeps both buttons; the job folder drops under the name. */
 @media (max-width: 767px) {
   .landing-bar {
@@ -1999,7 +2033,7 @@ label.dock-btn {
   }
 
   #app .landing-row {
-    grid-template-columns: 16px minmax(0, 1fr) 16px;
+    grid-template-columns: 16px minmax(0, 1fr) auto;
     grid-template-rows: auto auto;
     height: 52px;
     align-content: center;
@@ -2010,19 +2044,51 @@ label.dock-btn {
     grid-row: 1 / 3;
   }
 
-  .landing-row-job {
+  /* The second line: the job folder, unless it only repeats the name, then
+     when it was saved (UI audit 25). */
+  .landing-row-meta {
+    display: flex;
     grid-column: 2;
     grid-row: 2;
+    min-width: 0;
+    gap: var(--sp-1);
+  }
+
+  .landing-row-job.is-same,
+  .landing-row-job:empty {
+    display: none;
+  }
+
+  .landing-row-job:not(.is-same):not(:empty) + .landing-row-when::before {
+    content: "·";
+    margin-right: var(--sp-1);
   }
 
   .landing-row-when {
-    display: none;
+    text-align: left;
   }
 
   .landing-row-go {
     grid-column: 3;
     grid-row: 1 / 3;
-    visibility: visible;
+  }
+
+  /* Search takes the head's second line; the sort pick keeps its width. */
+  .landing-tools {
+    flex: 1 1 100%;
+    margin-left: 0;
+  }
+
+  .landing-search {
+    flex: 1 1 auto;
+    width: auto;
+  }
+}
+
+/* An Enter-key glyph is a keyboard hint: a touch screen has no key to press. */
+@media (hover: none) {
+  .landing-row-go {
+    display: none;
   }
 }
 

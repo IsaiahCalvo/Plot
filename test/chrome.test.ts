@@ -8,6 +8,7 @@ import {
   renderEmptyDeskActionsHtml,
   renderFileMenuHtml,
   renderLandingDeskHtml,
+  renderLandingResultsHtml,
   renderOpenPlotsDialogHtml,
   renderViewportEmptyHtml,
   EMPTY_VIEWPORT_COPY,
@@ -429,6 +430,26 @@ describe("File and the dialogs", () => {
     expect(html).not.toContain("data-desk-hud");
     expect(html).not.toContain('class="sheet-tools"');
     expect(html).not.toContain("data-file-menu");
+  });
+
+  it("lists Projects last saved first, by name on request, and finds them by name or job folder (UI audit 25)", () => {
+    const plots = [
+      { name: "Security.plt", path: "Adelphi/Security.plt", jobFolder: "Adelphi", modifiedAt: "2026-09-29T10:00:00Z" },
+      { name: "Oak Ridge.plt", path: "Oak Ridge/Oak Ridge.plt", jobFolder: "Oak Ridge", modifiedAt: "2026-10-12T10:00:00Z" },
+      { name: "Brick Church.plt", path: "Brick Church/Brick Church.plt", jobFolder: "Brick Church" },
+    ];
+    const order = (html: string) => [...html.matchAll(/data-open-path="([^"]+)"/g)].map((m) => m[1]);
+    const page = renderLandingDeskHtml({ plots });
+    expect(page).toContain("data-landing-search");
+    expect(page).toContain('<option value="saved" selected>Last saved</option>');
+    expect(order(page)).toEqual(["Oak Ridge/Oak Ridge.plt", "Adelphi/Security.plt", "Brick Church/Brick Church.plt"]);
+    expect(order(renderLandingResultsHtml(plots, { sort: "name", query: "" }))).toEqual(["Brick Church/Brick Church.plt", "Oak Ridge/Oak Ridge.plt", "Adelphi/Security.plt"]);
+    expect(order(renderLandingResultsHtml(plots, { sort: "saved", query: "adelphi" }))).toEqual(["Adelphi/Security.plt"]);
+    expect(renderLandingResultsHtml(plots, { sort: "saved", query: "zzz" })).toContain("No Projects match “zzz”");
+    // A folder that only repeats the name is marked, so a phone shows the Saved time in its place.
+    expect(page).toContain('class="landing-row-job is-same">Oak Ridge<');
+    expect(page).toContain('class="landing-row-job">Adelphi<');
+    expect(renderLandingDeskHtml({ plots: [] })).not.toContain("data-landing-search");
   });
 
   it("tells him how to put a floor plan in an empty Viewport", () => {
