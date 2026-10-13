@@ -10,6 +10,7 @@ import { openColorPopover } from "./color-popover.ts";
 import { OUTLINE_DASHES } from "./fill-style-panel.ts";
 import { openFillTypeMenu } from "./fill-type-menu.ts";
 import { panelAction } from "./selection-panel.ts";
+import { DEFAULT_REGION_FILL } from "../document/hatch-fill.ts";
 
 /**
  * Wires the Fill and Outline rows (fill-style-panel.ts). A row names its
@@ -104,7 +105,9 @@ function editTool(tool: PaintTool, edit: ShapeStyleEdit): string | void {
   const settings = toolSettings();
   const paint = paintForTool(settings, tool);
   try {
-    const fill = edit.fill ? cleanFillStyle(edit.fill, paint.fill ?? { kind: "none" }, { scale: 0.5, solid: FILL_GRAY, hatch: HATCH_COLOR }) : paint.fill;
+    // The Hatch tool always lays a Fill: its first one is ANSI31 (hatch-fill.ts).
+    const base = paint.fill ?? (tool === "hatch" ? DEFAULT_REGION_FILL : { kind: "none" as const });
+    const fill = edit.fill ? cleanFillStyle(edit.fill, base, { scale: 0.5, solid: FILL_GRAY, hatch: HATCH_COLOR }) : paint.fill;
     const stroke = edit.stroke ? defaultStroke({ ...paint.stroke, ...edit.stroke, ...(edit.stroke.dash ? { dash: [...edit.stroke.dash] } : {}) }) : paint.stroke;
     const { fill: _old, ...rest } = paint;
     setToolSettings(withToolPaint(settings, tool, { ...rest, stroke, ...(fill && fill.kind !== "none" ? { fill } : {}) }));

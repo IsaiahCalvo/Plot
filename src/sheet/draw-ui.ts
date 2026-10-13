@@ -89,7 +89,7 @@ export type DrawTool =
   | "callout"
   | "view"
   | "pathway";
-export type DeskTool = "select" | "erase" | "trim" | "offset" | "fillet" | "chamfer" | "rotate" | "move" | "copy" | "scale" | "mirror" | "array" | "dimension" | "measure" | "opening" | "zone" | NewEditTool | DrawTool;
+export type DeskTool = "select" | "erase" | "trim" | "offset" | "fillet" | "chamfer" | "rotate" | "move" | "copy" | "scale" | "mirror" | "array" | "dimension" | "measure" | "opening" | "zone" | "hatch" | NewEditTool | DrawTool;
 
 export const DRAW_TOOLS: readonly DrawTool[] = [
   "line",
@@ -358,6 +358,9 @@ export function commandPrompt(tool: DeskTool, pending: number): string {
   }
   if (tool === "zone") {
     return "Click inside a room closed by walls";
+  }
+  if (tool === "hatch") {
+    return "Click inside an area closed by lines, walls or arcs to fill it";
   }
   if (tool === "trim") {
     return "Click the piece to trim";
@@ -679,6 +682,15 @@ export function svgForShape(shape: Shape, px: number, selected: boolean, zoom = 
         const next = pts[1] ?? geom.b;
         extras += arrowHead(next, geom.a, shape.stroke.weightIn, px, shape.stroke.color, zoom, geom.heads.startStyle);
       }
+    }
+  } else if (geom.kind === "polyline" && geom.region === "hatch") {
+    // A hatch region (hatch-fill.ts) shows its Fill only, as AutoCAD's hatch. It
+    // has no stroke to grab: its inside picks it, so the lines it filled keep
+    // their own presses. Picked, its edges show as the dashed select frame.
+    visible = shapeFillSvg(shape, px);
+    if (selected) {
+      const rings = [geom.points, ...(geom.holes ?? [])].map((ring) => pathFromPoints(ring, px, true)).join(" ");
+      extras = `<path class="select-frame hatch-region-edge" d="${rings}" fill="none" stroke-width="${handleSize(1.5, zoom)}" stroke-dasharray="${handleSize(4, zoom)} ${handleSize(4, zoom)}" />`;
     }
   } else if (geom.kind === "polyline") {
     const d = pathFromPoints(geom.points, px, geom.closed);

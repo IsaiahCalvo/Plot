@@ -119,3 +119,18 @@
 *SQUARE, Squares
 0,0,0,0,0.125,0.125,-0.125
 90,0,0,0,0.125,0.125,-0.125
+;; The four below come from cadcraft crates/doc/src/library.rs (MIT OR Apache-2.0,
+;; Copyright (c) 2026 ArtCraft Team and the CADCraft contributors; see LICENSE-CADCRAFT), already in inches.
+*DASH, Dashes
+0,0,0,0.125,0.125,0.125,-0.125
+*NET3, Triangle grid
+0,0,0,0,0.125
+60,0,0,0,0.125
+120,0,0,0,0.125
+*ZIGZAG, Zigzag
+0,0,0,0.125,0.125,0.125,-0.125
+90,0.125,0,0.125,0.125,0.125,-0.125
+*GRASS, Grass
+90,0,0,0.707107,0.707107,0.1875,-1.226
+45,0,0,0,1,0.1875,-0.8125
+135,0,0,0,1,0.1875,-0.8125

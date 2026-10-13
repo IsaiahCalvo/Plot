@@ -13,7 +13,7 @@ import { cycleStackPick, devicesAt } from "./stack-pick.ts";
 import { pickFrame } from "./frame-pick.ts";
 import { clearPlaceGhost, paintPlaceGhost } from "./place-ghost.ts";
 import { expandGroups, pickByMarquee, selectedDeviceIds, selectionItems, togglePick } from "../document/select.ts";
-import { deviceBox, shapeBox, shownBox, type Box, type Shape, type ShapeEnd } from "../document/shapes.ts";
+import { deviceBox, isClosedGeom, shapeBox, shownBox, type Box, type Shape, type ShapeEnd } from "../document/shapes.ts";
 import { frameOf, holdDelta, shapePaintBox } from "../document/frame-hold.ts";
 import { noteDragHeld } from "../document/frame-keep.ts";
 import { alignGuides, guidesSvg, type GuideLine } from "./smart-guides.ts";
@@ -22,7 +22,7 @@ import { pinFrom, pinPoint, resizeAbout, resizeAnchorFor, type Pin } from "./han
 import { holdPinAt, pinFor, pinKey, resetPin, setPin } from "./pin-state.ts";
 import { devicePinAt, pinSnapSvg, pinTargetFor, snapPinTo, type PinTarget } from "./pin-drag.ts";
 import type { DevicePin } from "../document/device.ts";
-import { grabForPress, interiorShapeUnderPointer } from "./hit.ts";
+import { grabForPress, interiorShapeUnderPointer, shapeUnderPointer } from "./hit.ts";
 import { gripIndex, type HandleId } from "./handles.ts";
 import { pressCount } from "./press-count.ts";
 import { focusedOpening } from "./wall-focus.ts";
@@ -1896,8 +1896,15 @@ export function bindShapeEditing(input: {
     // fell through to a marquee whose release cleared the pick it had just made.
     const textBody = devicesAt(event.clientX, event.clientY).length > 0 ? null : target?.closest("[data-text-shape]");
     const textId = textBody ? textBody.getAttribute("data-text-shape") : null;
-    const bodyId =
-      ghostBody ?? (body instanceof Element ? body.getAttribute("data-shape-id") : null) ?? textId ?? (owned ? null : interiorPick(point));
+    const domId = body instanceof Element ? body.getAttribute("data-shape-id") : null;
+    // A press inside a closed Shape, off its stroke, picks a hatch region on top of it:
+    // the region (hatch-fill.ts) has no hit target of its own, so the rectangle under it
+    // would take the press otherwise.
+    const domShape = domId ? shapeOf(domId) : null;
+    const under = domShape && isClosedGeom(domShape.geom) && !shapeUnderPointer(domShape, point, input.zoom()) ? interiorPick(point) : null;
+    const underGeom = under ? shapeOf(under)?.geom : undefined;
+    const inside = underGeom?.kind === "polyline" && underGeom.region === "hatch" ? under : null;
+    const bodyId = ghostBody ?? inside ?? domId ?? textId ?? (owned ? null : interiorPick(point));
     if (bodyId) {
       const shape = shapeOf(bodyId);
       const already = selected().some((item) => item.kind === "shape" && item.id === bodyId);
