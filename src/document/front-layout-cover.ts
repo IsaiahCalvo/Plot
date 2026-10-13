@@ -20,6 +20,8 @@ const TIGHT = 0.89;
 /** SE-011's line pitch: 1.65 times the type size. */
 const PITCH = 1.65;
 const SHEET_W = 36;
+/** The name's baseline to the next line's: SE-011's blank line under the project name. */
+const NAME_GAP = 2.3;
 
 type Line = { readonly value: string; readonly sizePt: number; readonly pitchIn?: number };
 
@@ -32,7 +34,7 @@ export function longDate(value: string): string {
 export function coverLines(facts: CoverFacts): Line[] {
   const lines: Line[] = [
     { value: facts.projectName, sizePt: BIG },
-    { value: facts.site, sizePt: BODY, pitchIn: 2.3 },
+    { value: facts.site, sizePt: BODY, pitchIn: NAME_GAP },
     { value: facts.address, sizePt: BODY },
     { value: facts.submittal ? `Submittal Number: ${facts.submittal}` : "", sizePt: BODY },
     { value: facts.systems, sizePt: BODY, pitchIn: TIGHT },
@@ -74,8 +76,12 @@ export function coverItems(facts: CoverFacts, w: number, h: number, left = 0.28)
   lines.forEach((line, index) => {
     // A long line wraps; a word too wide for the stack shrinks the line.
     const size = widthOf(line.value, line.sizePt, true) > stackW * 2 ? Math.max(24, line.sizePt * 0.7) : line.sizePt;
+    const pitch = (size / 72) * PITCH * (size === BIG ? 0.8 : 1);
     wrap(line.value, stackW, size, true).forEach((piece, at) => {
-      if (index > 0 || at > 0) y += at === 0 && line.pitchIn ? line.pitchIn : (size / 72) * PITCH * (size === BIG ? 0.8 : 1);
+      // The first line under the name keeps the blank line SE-011 leaves there, whatever line it is;
+      // a tight line's second half stays as tight as its first (bughunt 25).
+      const next = index === 1 && at === 0 ? NAME_GAP : at === 0 && line.pitchIn ? line.pitchIn : line.pitchIn === TIGHT ? TIGHT : pitch;
+      if (index > 0 || at > 0) y += next;
       out.push(text(cx, y, piece, size, true, "middle"));
     });
   });

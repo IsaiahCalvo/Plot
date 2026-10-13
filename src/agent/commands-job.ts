@@ -78,7 +78,10 @@ export const JOB_COMMANDS: Command[] = [
     summary: "Print the set (or a page range) to one PDF in the job folder, as Issue does. Every page prints on the set's paper: 11x17, the layout size, or Arch D, the same page scaled up (a new Project prints on 11x17). --paper 11x17 or --paper arch-d changes the Project's pick (one undo step), then prints.",
     run: async (ctx, args) => {
       const job = openJob(ctx.root, jobArg(args));
-      const name = flag(args, "out") ?? plotFileName(job.document.project.name).replace(/\.plt$/i, ".pdf");
+      const out = flag(args, "out");
+      // A full path would land inside the job folder under that whole path (bughunt 24, left 3).
+      if (out !== undefined && (path.posix.isAbsolute(out) || path.win32.isAbsolute(out))) throw new ArgsError(`Give --out a file name, like Set.pdf, not a full path. The PDF goes in the job folder.`);
+      const name = out ?? plotFileName(job.document.project.name).replace(/\.plt$/i, ".pdf");
       const file = resolveUnderRoot(ctx.root, path.join(path.dirname(job.relative), name.endsWith(".pdf") ? name : `${name}.pdf`));
       const from = num(args, "from");
       const scope = from === undefined ? { kind: "all" as const } : { kind: "range" as const, from, to: num(args, "to") ?? from };

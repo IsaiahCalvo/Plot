@@ -23,7 +23,7 @@ import { bubblesOn, type BubbleHost } from "./tag-bubble.ts";
 import { lockWordsClashes, lockWordsText, type LockWordsClash } from "./lock-checks.ts";
 import { fireTypedClashes, type FireTypedClash } from "./set-schedules/access.ts";
 import { cableRunsOf } from "./set-schedules/cable.ts";
-import type { Layer } from "./layers.ts";
+import { isLayerHidden, type Layer } from "./layers.ts";
 import { noteRefProblems, noteRefProblemWords, type NoteRefHost, type NoteRefProblem } from "./note-refs.ts";
 
 /**
@@ -77,7 +77,9 @@ export type SetWarning =
   /** A cable tag that changed since the set last went out: its label on site is wrong now (cable-tag-changes.ts). */
   | { readonly kind: "tagChanged"; readonly revision: string; readonly change: TagChange }
   /** Layers isolated on a plan (LAYISO): only the kept ones print. A reminder to Unisolate, not a stop. */
-  | { readonly kind: "isolated"; readonly sheetId: string; readonly number: string; readonly kept: readonly string[] };
+  | { readonly kind: "isolated"; readonly sheetId: string; readonly number: string; readonly kept: readonly string[] }
+  /** Devices on a Layer hidden on their Sheet, or set to Don't print: no plan shows them, yet every schedule lists them (bughunt 25). */
+  | { readonly kind: "offPlan"; readonly sheetId: string; readonly number: string; readonly layer: string; readonly noPrint: boolean; readonly tags: readonly string[]; readonly deviceId: string };
 
 type Host = PlotLike & { readonly devices: readonly Device[] } & Partial<Omit<FrontHost, keyof PlotLike | "devices">>;
 
@@ -126,6 +128,7 @@ export function setWarnings(host: Host): SetWarning[] {
     const kept = sheet.layerIsolation?.layerIds ?? [];
     if (kept.length > 0) out.push({ kind: "isolated", sheetId: sheet.id, number: drawingNumber(sheet.id), kept: kept.map((id) => layers.find((layer) => layer.id === id)?.name ?? id) });
   }
+  out.push(...offPlan(host.devices, sheets, layers));
   for (const sheet of sheets) {
     if (matchLineCrossesNotes(sheet)) out.push({ kind: "matchOverNotes", sheetId: sheet.id, number: drawingNumber(sheet.id) });
   }
@@ -183,6 +186,32 @@ export function setWarnings(host: Host): SetWarning[] {
   }
   if (host.stencil && host.typicals && host.cableTypes) out.push(...noLengths(host as unknown as SetScheduleHost, sheets), ...otherClosets(host as unknown as SetScheduleHost, sheets));
   for (const item of missingAttachments((host as { front?: FrontMatter }).front?.attachments)) out.push({ kind: "attachmentMissing", title: item.title, fileName: item.file!.fileName ?? item.file!.name });
+  return out;
+}
+
+/**
+ * Devices the issued plan leaves out while the schedules and the BOM list them:
+ * their Layer is hidden on their Sheet or set to Don't print. One warning per
+ * Sheet and Layer, in tag order. A Layer hidden only by an Isolate is left to
+ * the isolation warning, which already names what prints.
+ */
+function offPlan(devices: readonly Device[], sheets: readonly Sheet[], layers: readonly Layer[]): SetWarning[] {
+  const out: SetWarning[] = [];
+  for (const sheet of sheets) {
+    const own = sheet.layerIsolation ? sheet.layerIsolation.before : sheet.layerStates;
+    const groups = new Map<string, Device[]>();
+    for (const device of devices) {
+      if (device.placement.kind !== "placed" || device.placement.sheetId !== sheet.id) continue;
+      const noPrint = layers.some((layer) => layer.id === device.layerId && layer.noPrint === true);
+      if (!noPrint && !isLayerHidden(own, device.layerId)) continue;
+      groups.set(device.layerId, [...(groups.get(device.layerId) ?? []), device]);
+    }
+    for (const [layerId, group] of groups) {
+      const layer = layers.find((item) => item.id === layerId);
+      const sorted = [...group].sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }));
+      out.push({ kind: "offPlan", sheetId: sheet.id, number: drawingNumber(sheet.id), layer: layer?.name ?? layerId, noPrint: layer?.noPrint === true, tags: sorted.map((device) => device.name), deviceId: sorted[0]!.id });
+    }
+  }
   return out;
 }
 
@@ -308,6 +337,13 @@ export function setWarningText(warning: SetWarning): string {
     case "isolated": {
       const one = warning.kept.length === 1;
       return `Layers are isolated on ${warning.number}, so only ${listed(warning.kept)} ${one ? "prints" : "print"} there. Unisolate them to print the whole plan.`;
+    }
+    case "offPlan": {
+      const one = warning.tags.length === 1;
+      const tags = warning.tags.length === 2 ? warning.tags.join(" and ") : listed(warning.tags);
+      const why = warning.noPrint ? `The ${warning.layer} Layer is set to Don't print` : `${warning.number} hides the ${warning.layer} Layer`;
+      const fix = warning.noPrint ? `Turn printing back on for ${warning.layer}` : `Show ${warning.layer} on ${warning.number}`;
+      return `${why}, so ${tags} ${one ? "prints" : "print"} on no plan, yet the schedules and the Bill of Materials list ${one ? "it" : "them"}. ${fix} to print ${one ? "it" : "them"}.`;
     }
     case "sameSpot":
       return `${warning.tags.length === 2 ? warning.tags.join(" and ") : listed(warning.tags)} sit on one spot on ${warning.number}. The plan shows them side by side. Move one if you meant two spots.`;
