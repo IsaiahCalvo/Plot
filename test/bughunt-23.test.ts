@@ -13,6 +13,7 @@ import { allSheets, drawingNumber } from "../src/document/sheet.ts";
 import { cableMaxRunFt, estimatesOver } from "../src/document/max-run.ts";
 import { setWarnings, setWarningText } from "../src/document/issue-checks.ts";
 import { indoorOutside } from "../src/document/indoor-outdoor.ts";
+import { missingFacts } from "../src/document/spec-facts.ts";
 import { panelJob } from "../src/document/panel-layout/index.ts";
 import { applyScheduleExcelOn, type ScheduleExcelRow } from "../src/document/schedule.ts";
 import { deviceField } from "../src/document/device.ts";
@@ -156,6 +157,8 @@ describe("bughunt 23: the site plan, the gate and the long runs (bughunt 21 Left
     await ok("device", "add", JOB, "--block", "IC", "--sheet", "B02", "--at", "4,8", "--typical", "D2", "--closet", "Guard Shack");
     const doc = docOf(JOB);
     expect(doc.typicals.some((t) => typicalCode(t) === "D2")).toBe(true);
+    // The pedestal is its box: Issue asks for no back box.
+    expect(missingFacts(doc as never, doc.devices.find((d) => d.name.startsWith("IC-"))!)).not.toContain("backBox");
     const check2 = await ok("check", JOB, "D2");
     expect(check2.pass).toBe(true);
     // Its two cables carry two tags; the PoE cable runs to the guard shack's switch, the relay pair stays at the gate.
