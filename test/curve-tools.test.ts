@@ -46,7 +46,7 @@ describe("Fillet and Chamfer's Polyline option", () => {
     expect(promptNow(0)).toBe("Pick a Line, Arc, Circle or Polyline side");
     flipMode("fillet");
     expect(modeOf("corners")).toBe("polyline");
-    expect(promptNow(0)).toBe("Pick a Polyline to round every corner");
+    expect(promptNow(0)).toBe("Pick a Polyline to round all its corners");
   });
 });
 
