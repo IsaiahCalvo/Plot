@@ -11,6 +11,7 @@ import { DOUBLE_TAP_MAX_DELAY_MS } from "./double-tap.ts";
 import { paperInchesFromClient } from "./notes.ts";
 import { pickEnlargedPlan, pickedEnlargedPlan } from "./enlarged-plan-ui.ts";
 import { bindShapeHandles, bindShapePick } from "./view-shape-bind.ts";
+import { layersFold } from "./viewport-card.ts";
 import { resizeAbout, resizeAnchorFor } from "./handle-kit.ts";
 import type { HandleId } from "./handles.ts";
 
@@ -174,6 +175,11 @@ function bindCard(frame: HTMLElement, id: string, closets: readonly Closet[]): v
   card.querySelector("[data-viewport-pan]")?.addEventListener("click", () => {
     panningId = panningId === id ? null : id;
     repaint();
+  });
+  card.querySelector<HTMLDetailsElement>("[data-viewport-layers]")?.addEventListener("toggle", (event) => {
+    const open = (event.currentTarget as HTMLDetailsElement).open;
+    if (open) layersFold.openFor = id;
+    else if (layersFold.openFor === id) layersFold.openFor = null;
   });
   for (const box of card.querySelectorAll<HTMLInputElement>("[data-viewport-layer]")) {
     box.addEventListener("change", () => {
