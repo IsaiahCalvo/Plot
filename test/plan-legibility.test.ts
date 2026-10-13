@@ -91,7 +91,8 @@ describe("casing over a Color Underlay", () => {
     const layer = renderDeviceLayerHtml({ document: color, sheetId: "B1", selectedDeviceId: null, pxPerIn: 96 });
     expect(layer).toContain("device-layer is-cased");
     expect(renderDeviceLayerHtml({ document: planOn("faded"), sheetId: "B1", selectedDeviceId: null, pxPerIn: 96 })).not.toContain("is-cased");
-    const plates = (pdf: string) => (pdf.match(/1 1 1 rg\n[^\n]* c f\n/g) ?? []).length;
+    // Each plate prints inside its Device's PDF layer (pdf-layers.ts), so a layer mark may sit between the white and the plate.
+    const plates = (pdf: string) => (pdf.match(/1 1 1 rg\n(?:\/OC \/PL\d+ BDC\n)?[^\n]* c f\n/g) ?? []).length;
     expect(plates(await content(color))).toBeGreaterThan(plates(await content(planOn("faded"))));
   });
 });
