@@ -1,3 +1,4 @@
+import { namedFloor } from "./floor-label.ts";
 import { copyPlacedDevicesToSheet, emptyDevicePatch, withDeviceField, type Device, type Stencil } from "./device.ts";
 import { drawingNumber, emptyRevisionRow } from "./sheet.ts";
 import type { DimensionLink } from "./dimension.ts";
@@ -114,6 +115,19 @@ function suffixed(n: number): string {
  * A title with no floor in it comes back unchanged (workflow audit 5).
  */
 export function retitleForFloor(title: string, from: number, to: number): string {
+  // A mezzanine or the roof (bughunt 23): its title is its name, so the copy swaps names ("Mezzanine Plan" to "Roof Plan").
+  const fromName = namedFloor(from);
+  const toName = namedFloor(to);
+  if (fromName) return toName ? title.replace(new RegExp(`\\b${fromName}\\b`, "i"), toName) : title;
+  if (toName) {
+    const word = ORDINALS[from - 1];
+    const words = [word ? `\\b${word}\\s+Floor\\b` : "", `\\b${suffixed(from)}\\s+Floor\\b`, `\\b(Floor|Level)\\s*${from}\\b`].filter(Boolean);
+    for (const pattern of words) {
+      const re = new RegExp(pattern, "i");
+      if (re.test(title)) return title.replace(re, toName);
+    }
+    return title;
+  }
   // Below grade (bughunt 18): "Level P1" takes the new level; a floor title going below grade reads "Level P2".
   if (from < 0) return to < 0 ? title.replace(new RegExp(`\\bP${-from}\\b`, "i"), `P${-to}`) : title;
   if (to < 0) {

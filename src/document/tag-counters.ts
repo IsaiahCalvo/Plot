@@ -1,4 +1,4 @@
-import { parseFloor } from "./floor-label.ts";
+import { FLOOR_IN_TAG, parseFloor } from "./floor-label.ts";
 import { tagCounterKey, type Device, type Series, type Stencil, type TagCounters } from "./device.ts";
 
 /**
@@ -28,7 +28,7 @@ function seriesPattern(series: Series): SeriesPattern {
     group += 1;
     if (piece.kind === "floor") {
       floorGroup = group;
-      return "(\\d+|P\\d+)";
+      return `(${FLOOR_IN_TAG})`;
     }
     sequenceGroup = group;
     return "(\\d+)";
