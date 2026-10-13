@@ -32,37 +32,49 @@ export function drawPathways(page: PdfPageBuilder, document: { readonly layers?:
   const view = viewportBoxInches(sheet);
   const shift = (p: Point): Point => ({ xIn: view.x + p.xIn, yIn: view.y + p.yIn });
   const color = PATHWAY_PRINT_COLOR;
+  // Each route is drawn on its own Layer, so a reader can switch Pathways off (pdf-layers.ts).
+  const layerOf = new Map((sheet.pathways ?? []).map((pathway) => [pathway.id, pathway.layerId]));
+  const onLayer = (drawing: { readonly id: string }, paint: () => void): void => {
+    page.inLayer(layerOf.get(drawing.id), paint);
+  };
   page.save().strokeRgb(color).fillRgb(color);
   page.raw("0 J 1 j");
   // A home run on a photo prints on a white edge first, so it reads over dark roofs and lots (UI audit 17).
   for (const drawing of scene) {
-    if (!drawing.haloIn) continue;
-    page.save().strokeRgb(HALO_COLOR).raw("1 J");
-    for (const stroke of drawing.strokes) {
-      const [first, ...rest] = stroke.points.map(shift);
-      if (!first || rest.length === 0) continue;
-      page.lineWidthIn(printWeight(stroke.weightIn, drawing) + 2 * drawing.haloIn).dashIn([]);
-      page.pathIn(first, rest.map((to) => ({ kind: "L" as const, to })), "S");
-    }
-    page.lineWidthIn(2 * drawing.haloIn);
-    for (const fill of drawing.fills) page.ringsIn([fill.map(shift)], "s");
-    page.restore();
+    const haloIn = drawing.haloIn;
+    if (!haloIn) continue;
+    onLayer(drawing, () => {
+      page.save().strokeRgb(HALO_COLOR).raw("1 J");
+      for (const stroke of drawing.strokes) {
+        const [first, ...rest] = stroke.points.map(shift);
+        if (!first || rest.length === 0) continue;
+        page.lineWidthIn(printWeight(stroke.weightIn, drawing) + 2 * haloIn).dashIn([]);
+        page.pathIn(first, rest.map((to) => ({ kind: "L" as const, to })), "S");
+      }
+      page.lineWidthIn(2 * haloIn);
+      for (const fill of drawing.fills) page.ringsIn([fill.map(shift)], "s");
+      page.restore();
+    });
   }
   for (const drawing of scene) {
-    for (const stroke of drawing.strokes) {
-      const [first, ...rest] = stroke.points.map(shift);
-      if (!first || rest.length === 0) continue;
-      page.lineWidthIn(printWeight(stroke.weightIn, drawing)).dashIn(stroke.dash);
-      page.pathIn(first, rest.map((to) => ({ kind: "L" as const, to })), "S");
-    }
-    page.dashIn([]);
-    for (const fill of drawing.fills) page.ringsIn([fill.map(shift)], "f*");
+    onLayer(drawing, () => {
+      for (const stroke of drawing.strokes) {
+        const [first, ...rest] = stroke.points.map(shift);
+        if (!first || rest.length === 0) continue;
+        page.lineWidthIn(printWeight(stroke.weightIn, drawing)).dashIn(stroke.dash);
+        page.pathIn(first, rest.map((to) => ({ kind: "L" as const, to })), "S");
+      }
+      page.dashIn([]);
+      for (const fill of drawing.fills) page.ringsIn([fill.map(shift)], "f*");
+    });
   }
   for (const drawing of scene) {
-    for (const label of drawing.labels) {
-      const at = shift(label);
-      page.haloTextIn({ xIn: at.xIn, yIn: at.yIn, text: label.text, sizePt: Math.max(PATHWAY_LABEL_MIN_PT, label.sizePt), font: "F1", color, halo: HALO_COLOR });
-    }
+    onLayer(drawing, () => {
+      for (const label of drawing.labels) {
+        const at = shift(label);
+        page.haloTextIn({ xIn: at.xIn, yIn: at.yIn, text: label.text, sizePt: Math.max(PATHWAY_LABEL_MIN_PT, label.sizePt), font: "F1", color, halo: HALO_COLOR });
+      }
+    });
   }
   page.restore();
 }

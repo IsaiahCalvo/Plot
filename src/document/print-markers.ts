@@ -55,18 +55,20 @@ export function drawMarkers(page: PdfPageBuilder, sheet: Sheet): void {
     if (isLayerHidden(sheet.layerStates, marker.layerId)) {
       continue;
     }
-    const text = markerText(printedMarkerNumber(sheet.notes, marker));
-    const box = markerTextBox(view.x + marker.xIn, view.y + marker.yIn, text);
-    if (marker.puff) {
-      const top = box.yIn - CAP * em;
-      const bottom = box.yIn + DESCENT * em;
-      // An ellipse through the corners of the words' box, padded: sqrt(2) times the half sizes.
-      const rx = (box.widthIn / 2 + PUFF.padIn) * Math.SQRT2;
-      const ry = ((bottom - top) / 2 + PUFF.padIn) * Math.SQRT2;
-      const path = ellipse(box.xIn + box.widthIn / 2, (top + bottom) / 2, rx, ry);
-      page.save().strokeRgb(PUFF.color).lineWidthIn(PUFF.widthPt / 72).dashIn(PUFF.dashPt.map((d) => d / 72));
-      page.pathIn(path.start, path.segments, "S").restore();
-    }
-    page.haloTextIn({ xIn: box.xIn, yIn: box.yIn, text, sizePt: MARKER_TEXT_PT, font: "F1", color: MARKER_COLOR, halo: HALO_COLOR });
+    page.inLayer(marker.layerId, () => {
+      const text = markerText(printedMarkerNumber(sheet.notes, marker));
+      const box = markerTextBox(view.x + marker.xIn, view.y + marker.yIn, text);
+      if (marker.puff) {
+        const top = box.yIn - CAP * em;
+        const bottom = box.yIn + DESCENT * em;
+        // An ellipse through the corners of the words' box, padded: sqrt(2) times the half sizes.
+        const rx = (box.widthIn / 2 + PUFF.padIn) * Math.SQRT2;
+        const ry = ((bottom - top) / 2 + PUFF.padIn) * Math.SQRT2;
+        const path = ellipse(box.xIn + box.widthIn / 2, (top + bottom) / 2, rx, ry);
+        page.save().strokeRgb(PUFF.color).lineWidthIn(PUFF.widthPt / 72).dashIn(PUFF.dashPt.map((d) => d / 72));
+        page.pathIn(path.start, path.segments, "S").restore();
+      }
+      page.haloTextIn({ xIn: box.xIn, yIn: box.yIn, text, sizePt: MARKER_TEXT_PT, font: "F1", color: MARKER_COLOR, halo: HALO_COLOR });
+    });
   }
 }

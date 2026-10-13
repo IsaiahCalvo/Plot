@@ -44,10 +44,13 @@ export function drawRanges(page: PdfPageBuilder, document: RangeDocument, sheet:
   const rings = printedRangeRings(document, sheet);
   if (rings.length === 0) return;
   const color = layerColor(LAYER_COVERAGE, document.layers);
-  page.save().fillAlpha(FILL_ALPHA).fillRgb(color);
-  for (const ring of rings) page.ringsIn([ring], "f*");
-  page.restore();
-  page.save().strokeRgb(tint(color, EDGE_TINT)).lineWidthIn(0.006);
-  for (const ring of rings) page.ringsIn([ring], "s");
-  page.restore();
+  // Coverage is its own PDF layer, as it is its own Layer here (pdf-layers.ts).
+  page.inLayer(LAYER_COVERAGE, () => {
+    page.save().fillAlpha(FILL_ALPHA).fillRgb(color);
+    for (const ring of rings) page.ringsIn([ring], "f*");
+    page.restore();
+    page.save().strokeRgb(tint(color, EDGE_TINT)).lineWidthIn(0.006);
+    for (const ring of rings) page.ringsIn([ring], "s");
+    page.restore();
+  });
 }

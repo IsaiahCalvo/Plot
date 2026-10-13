@@ -1,4 +1,5 @@
 import { PDFDocument } from "pdf-lib";
+import { appendBookmarks, readPageLabels, writePageLabels } from "./pdf-layers.ts";
 import type { Attachment, AttachmentFile } from "./front-matter.ts";
 import { decodeUnderlayBytes, encodeUnderlayBytes } from "./underlay.ts";
 
@@ -50,14 +51,25 @@ export async function appendAttachments(bytes: Uint8Array, attachments: readonly
   const files = attachedFiles(attachments);
   if (files.length === 0) return bytes;
   const out = await PDFDocument.load(bytes, { updateMetadata: false });
+  const labels = readPageLabels(out);
+  const marks: { title: string; pageIndex: number }[] = [];
   for (const file of files) {
     try {
       const source = await PDFDocument.load(decodeUnderlayBytes(file.bytesBase64), { updateMetadata: false, ignoreEncryption: true });
       const pages = await out.copyPages(source, source.getPageIndices());
+      const start = out.getPageCount();
       for (const page of pages) out.addPage(page);
+      // Its pages read "Cut sheet 1", "Cut sheet 2" in a viewer, after the sheet numbers, with one bookmark (pdf-layers.ts).
+      const stem = file.name.replace(/\.pdf$/i, "").trim() || "Attached";
+      labels.push({ start, prefix: `${stem} `, numbered: true });
+      marks.push({ title: stem, pageIndex: start });
     } catch {
       // A damaged copy leaves its row on the list and its pages out; the Sheets still go.
     }
+  }
+  if (marks.length > 0) {
+    writePageLabels(out, labels);
+    appendBookmarks(out, marks);
   }
   return out.save({ useObjectStreams: false });
 }
