@@ -19,7 +19,8 @@ export type IconName =
   | EditIconName
   | "opening" | "zone" | "divider" | "matchline" | "flip" | "renumber" | "history" | "list" | "typical" | "route" | "network" | "hammer"
   | "bookmarkPlus" | "pencil" | "arrowUp" | "arrowDown" | "map"
-  | "splitColumns" | "splitRows" | "splitQuad" | "wholeSet" | "layoutGrid" | "expand" | "collapse" | "pipette";
+  | "splitColumns" | "splitRows" | "splitQuad" | "wholeSet" | "layoutGrid" | "expand" | "collapse" | "pipette"
+  | "crosshair" | "draftingCompass";
 
 const SYMBOLS: Readonly<Record<IconName, string>> = {
   plot: `<rect x="3" y="3" width="18" height="18" rx="1"/><path d="M3 15h9V3"/>`,
@@ -28,6 +29,9 @@ const SYMBOLS: Readonly<Record<IconName, string>> = {
   // Lucide clipboard-list, for the Typicals panel: numbered install details.
   typical: `<rect width="8" height="4" x="8" y="2" rx="1" ry="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><path d="M12 11h4"/><path d="M12 16h4"/><path d="M8 11h.01"/><path d="M8 16h.01"/>`,
   // Lucide pipette, for the color popover's eyedropper.
+  // Lucide crosshair and drafting-compass: object snap tracking (F11) and polar tracking (F10).
+  crosshair: `<circle cx="12" cy="12" r="10"/><path d="M22 12h-4"/><path d="M6 12H2"/><path d="M12 6V2"/><path d="M12 22v-4"/>`,
+  draftingCompass: `<path d="m12.99 6.74 1.93 3.44"/><path d="M19.136 12a10 10 0 0 1-14.271 0"/><path d="m21 21-2.16-3.84"/><path d="m3 21 8.02-14.26"/><circle cx="12" cy="5" r="2"/>`,
   pipette: `<path d="m12 9-8.414 8.414A2 2 0 0 0 3 18.828v1.344a2 2 0 0 1-.586 1.414A2 2 0 0 1 3.828 21h1.344a2 2 0 0 0 1.414-.586L15 12"/><path d="m18 9 .4.4a1 1 0 1 1-3 3l-3.8-3.8a1 1 0 1 1 3-3l.4.4 3.4-3.4a1 1 0 1 1 3 3z"/><path d="m2 22 .414-.414"/>`,
   list: `<path d="M3 12h.01"/><path d="M3 18h.01"/><path d="M3 6h.01"/><path d="M8 12h13"/><path d="M8 18h13"/><path d="M8 6h13"/>`,
   undo: `<path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/>`,

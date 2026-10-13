@@ -6,6 +6,7 @@ import { MARKER_KEY, TOOL_FACTS } from "./tool-labels.ts";
 import { keyText } from "./keymap.ts";
 import { placeCommands, settingCommands } from "./setting-commands.ts";
 import type { FoundCommand } from "./find-commands.ts";
+import { toggleObjectTrack, togglePolarTrack } from "./tracking-toggles.ts";
 
 /**
  * Every action the command line can run. Tools arm through the `armTool` slot;
@@ -146,6 +147,8 @@ export function allCommands(): Command[] {
         else statusFacts.set({ ...statusFacts.get(), snapOn: next });
       },
     },
+    { id: "object-track", label: "Snap tracking on or off", icon: "crosshair", words: "object snap tracking otrack line up", key: keyText("object-track"), run: toggleObjectTrack },
+    { id: "polar-track", label: "Polar tracking on or off", icon: "draftingCompass", words: "polar tracking angle guides", key: keyText("polar-track"), run: togglePolarTrack },
     ...extra,
   ];
 }

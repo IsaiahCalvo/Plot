@@ -8,6 +8,8 @@ import { icon } from "./icons.ts";
 import { tipAttrs } from "./tooltip.ts";
 import { minimapOn } from "../sheet/minimap.ts";
 import { keyText } from "./keymap.ts";
+import { trackingState } from "../sheet/tracking-ui.ts";
+import { POLAR_STEPS } from "../document/tool-settings.ts";
 
 /**
  * Rayon's bottom-right strip, measured: a 28px snap toggle (blue tint when on)
@@ -83,19 +85,32 @@ function snapHtml(): string {
   const on = statusFacts.get().snapOn;
   const open = chromeState().flyout === "snap";
   const polar = isPolarLock();
+  const track = trackingState();
+  const steps = POLAR_STEPS.map((deg) => {
+    const picked = track.polarTrack && track.polarDeg === deg;
+    return `<button type="button" class="menu-item is-check" role="menuitemradio" data-polar-step="${deg}" aria-checked="${picked}">${picked ? icon("check", 14) : ""}<span>Every ${deg}°</span></button>`;
+  }).join("");
   return `
     <span class="strip-anchor">
       <button type="button" class="strip-btn" data-snap-toggle aria-pressed="${on}" ${tipAttrs(on ? "Snap is on" : "Snap is off")}>${icon("magnet")}</button>
+      <button type="button" class="strip-btn" data-object-track-toggle aria-pressed="${track.objectTrack}" ${tipAttrs(track.objectTrack ? "Snap tracking is on" : "Snap tracking is off", keyText("object-track"))}>${icon("crosshair")}</button>
+      <button type="button" class="strip-btn" data-polar-track-toggle aria-pressed="${track.polarTrack}" ${tipAttrs(track.polarTrack ? `Polar tracking is on, every ${track.polarDeg}°` : "Polar tracking is off", keyText("polar-track"))}>${icon("draftingCompass")}</button>
       <button type="button" class="strip-caret" data-flyout="snap" aria-expanded="${open}" aria-haspopup="menu" ${tipAttrs("Snap settings")}>${icon("caret", 12)}</button>
       <div class="popover flyout strip-menu snap-menu" role="menu" aria-label="Snap" ${open ? "" : "hidden"}>
         <p class="menu-group">Snap to</p>
         <button type="button" class="menu-item is-check" role="menuitemcheckbox" data-snap-toggle aria-checked="${on}">${on ? icon("check", 14) : ""}<span>Snapping</span><kbd>${keyText("snap")}</kbd></button>
         <button type="button" class="menu-item is-check" role="menuitemcheckbox" data-polar-toggle aria-checked="${polar}">${polar ? icon("check", 14) : ""}<span>Lock to 45°</span></button>
+        <button type="button" class="menu-item is-check" role="menuitemcheckbox" data-object-track-toggle aria-checked="${track.objectTrack}">${track.objectTrack ? icon("check", 14) : ""}<span>Snap tracking</span><kbd>${keyText("object-track")}</kbd></button>
+        <button type="button" class="menu-item is-check" role="menuitemcheckbox" data-polar-track-toggle aria-checked="${track.polarTrack}">${track.polarTrack ? icon("check", 14) : ""}<span>Polar tracking</span><kbd>${keyText("polar-track")}</kbd></button>
+        <div class="menu-rule"></div>
+        <p class="menu-group">Polar angle</p>
+        ${steps}
         <div class="menu-rule"></div>
         <p class="menu-group">What the marks mean</p>
         ${SNAP_LEGEND.map(([kind, label]) => `<div class="menu-item snap-legend" role="presentation">${legendGlyph(kind)}<span>${label}</span></div>`).join("")}
         <div class="menu-rule"></div>
         <p class="menu-note">Lock to 45° pulls a line onto the diagonals as well as square. Hold Shift to lock to 15° steps.</p>
+        <p class="menu-note">Snap tracking: rest on a snap point to pick it up, then line up with it. Polar tracking shows guides at the angle above. On a guide, type a length to place the point that far along it.</p>
       </div>
     </span>`;
 }
