@@ -1,0 +1,68 @@
+// Bughunt 24: bughunt 23's left list, then a small two-floor job from scratch (docs/ui/build-v4/BUGHUNT-24.md).
+import { mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import path from "node:path";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { runCommand } from "../src/agent/commands.ts";
+import { parsePlot, type PlotDocument } from "../src/document/model.ts";
+import { builtinTypicalsLibrary } from "../src/document/typicals-builtin.ts";
+import { typicalCode } from "../src/document/typicals.ts";
+import { typicalGenInput } from "../src/document/typical-gen-input.ts";
+import { allIntercoms, libraryChoices, typicalKindsOf } from "../src/sheet/rail-typical.ts";
+import { deviceLinksSection } from "../src/sheet/typical-fields.ts";
+import { panelAction } from "../src/shell/selection-panel.ts";
+
+let root = "";
+
+async function ok(...argv: string[]): Promise<any> {
+  const reply = await runCommand(root, argv);
+  if (!reply.ok) throw new Error(`${argv.join(" ")}: ${reply.error}`);
+  return reply.result;
+}
+const docOf = (job: string): PlotDocument => {
+  const file = readdirSync(path.join(root, job)).find((name) => name.endsWith(".plt"))!;
+  return parsePlot(readFileSync(path.join(root, job, file), "utf8"));
+};
+const library = (code: string) => builtinTypicalsLibrary().typicals.find((t) => typicalCode(t) === code)!;
+
+beforeAll(() => {
+  root = mkdtempSync(path.join(tmpdir(), "plot-bh24-"));
+  panelAction.provide(() => undefined);
+});
+afterAll(() => rmSync(root, { recursive: true, force: true }));
+
+describe("bughunt 24: bughunt 23's left list", () => {
+  it("heads D2's notes Gate Operation, and every other door Typical Door Operation (Left 1)", () => {
+    expect(typicalGenInput(library("D2"))!.notes!.heading).toBe("Gate Operation");
+    for (const code of ["A1", "A6", "A9", "D1", "C1"]) expect(typicalGenInput(library(code))!.notes!.heading).toBe("Door Operation");
+  });
+
+  it("offers an intercom A9 and D2 from the library before the job has them (Left 2)", async () => {
+    const JOB = "Intercom";
+    await ok("job", "new", JOB, "--name", "Intercom");
+    await ok("device", "add", JOB, "--block", "IC", "--sheet", "B01", "--at", "4,8");
+    await ok("device", "add", JOB, "--block", "C", "--sheet", "B01", "--at", "6,8");
+    // An older job: its IC Block names no default Typical, and A9 is not in it yet (bughunt 23's gate yard).
+    const saved = docOf(JOB);
+    const icBlock = saved.devices.find((d) => d.name.startsWith("IC-"))!.blockId;
+    const doc: PlotDocument = {
+      ...saved,
+      typicals: saved.typicals.filter((t) => typicalCode(t) !== "A9"),
+      stencil: { ...saved.stencil, blocks: saved.stencil.blocks.map((b) => (b.id === icBlock ? { ...b, defaultTypicalId: null } : b)) },
+      devices: saved.devices.map((d) => (d.blockId === icBlock ? { ...d, typical: undefined } : d)),
+    };
+    const ic = doc.devices.find((d) => d.name.startsWith("IC-"))!;
+    const cam = doc.devices.find((d) => d.name.startsWith("C-"))!;
+    expect(allIntercoms(doc, [ic])).toBe(true);
+    const codes = libraryChoices(doc, typicalKindsOf(doc, [ic]), true).map(typicalCode);
+    expect(codes).toContain("A9");
+    expect(codes).toContain("D2");
+    // Only the door Typicals an intercom runs: not A1 or A6.
+    expect(codes).not.toContain("A1");
+    expect(codes).not.toContain("A6");
+    expect(deviceLinksSection(doc, ic)).toMatch(/<optgroup label="From the EDC library \(adds it to this job\)">.*A9 .*D2 /s);
+    // A camera, or a pick of an intercom and a camera, gets no door Typicals.
+    expect(allIntercoms(doc, [ic, cam])).toBe(false);
+    expect(deviceLinksSection(doc, cam)).not.toContain("A9 ");
+  });
+});
