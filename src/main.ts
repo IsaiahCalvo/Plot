@@ -2088,6 +2088,7 @@ async function editForRecord(value: boolean): Promise<void> {
     document: state.document,
     action: { type: "editTitleBlockField", sheetId: state.selectedSheetId, edit: { field: "forRecord", value } },
   });
+  render();
   await persistOpen("Saved title block");
   render();
 }
@@ -2124,6 +2125,7 @@ async function placeUnderlay(file: File): Promise<void> {
       throw new Error("Placing an Underlay must not move the title block");
     }
     state.focus = "viewport";
+    render();
     await persistOpen("Placed Underlay");
     const page = (source.pageCount ?? 1) > 1 ? ` page ${source.page}` : "";
     // A kept scale is news; a plain place shows on the canvas (Rayon shows no toast).
@@ -2188,6 +2190,7 @@ async function calibrateDrawingScale(input: CalibrateDrawingScaleInput): Promise
         throw new Error("Drawing Scale must not change Arch D paper");
       }
     }
+    render();
     await persistOpen("Saved Drawing Scale");
     const label = after ? after.viewport.drawingScale : null;
     setStatus(label ? `Drawing Scale ${label} on ${state.selectedSheetId}` : "Drawing Scale set");
@@ -2277,6 +2280,7 @@ async function confirmDuplicate(): Promise<void> {
     state.duplicatePrompt = null;
     state.focus = "sheet";
     writeSession();
+    render();
     await persistOpen("Saved");
     const copied = created
       ? next.devices.filter((device) => device.placement.kind === "placed" && device.placement.sheetId === created.id)
@@ -2324,6 +2328,7 @@ async function addSheet(section: SectionLetter): Promise<void> {
     // The new Sheet's empty-Sheet card (Place floor plan) is the next step; a phone drawer would cover it.
     setChromeState({ phoneStop: null });
     writeSession();
+    render();
     await persistOpen("Saved");
     setStatus(created ? `Sheet ${drawingNumber(created.id)}` : "Sheet created");
   } catch (error) {
@@ -2408,6 +2413,7 @@ async function createUnplaced(blockId: string): Promise<void> {
     const created = state.document.devices[state.document.devices.length - 1];
     state.pendingBlockId = null;
     state.selectedDeviceId = created?.id ?? null;
+    render();
     await persistOpen("Saved Device");
     setStatus(created ? `Unplaced ${created.name}` : "Created Unplaced Device");
   } catch (error) {
