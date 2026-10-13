@@ -14,8 +14,11 @@ describe("edits draw before the file saves (UI audit 24)", () => {
     const late: string[] = [];
     let prev = "";
     for (const line of lines) {
-      if (/await persistOpen\(/.test(line) && prev.trim() !== "render();") late.push(/persistOpen\(([^)]*)\)/.exec(line)?.[1] ?? line);
-      if (line.trim()) prev = line;
+      if (/await persistOpen\(/.test(line) && prev !== "render();") late.push(/persistOpen\(([^)]*)\)/.exec(line)?.[1] ?? line);
+      const code = line.trim();
+      // Comments, and a focus put after the paint (a split Zone's name), keep the paint just before the save.
+      if (!code || code.startsWith("//") || (prev === "render();" && /^(if \(\w+\) )?focus\w*\(\);$/.test(code))) continue;
+      prev = code;
     }
     // The Issue waits on its PDF anyway; a title block flush has nothing new to draw; the drop paints and
     // keeps what it painted; the Patching Excel paints before its applied mark; a drag of a schedule or View
