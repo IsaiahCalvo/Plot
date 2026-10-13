@@ -21,7 +21,7 @@ const launch = async () => {
 const browser = await launch();
 const context = await browser.newContext({ viewport: { width: Number(w), height: Number(h) } });
 const page = await context.newPage();
-page.setDefaultTimeout(8000);
+page.setDefaultTimeout(20000);
 const errors = [];
 page.on("pageerror", (e) => errors.push(e.message));
 let n = 0;
