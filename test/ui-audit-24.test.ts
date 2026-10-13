@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { allSheets } from "../src/document/index.ts";
 import { frontRailParts } from "../src/shell/front-panel.ts";
+import { frontOf } from "../src/document/front-matter.ts";
 import { renderCreateProjectDialogHtml } from "../src/sheet/chrome-ui.ts";
 import { sampleSchool } from "../scripts/demo/make-site-jobs.ts";
 
@@ -46,7 +47,7 @@ describe("Legend symbols and Abbreviations rows (UI audit 24)", () => {
 
   it("give only a code you added an x", () => {
     expect(windows).not.toContain("data-front-abbr-remove");
-    const mine = { ...school, front: { ...(school as { front?: object }).front, abbreviations: [{ code: "EOL", meaning: "End of Line Resistor" }] } } as typeof school;
+    const mine = { ...school, front: { ...frontOf(school), abbreviations: [{ code: "EOL", meaning: "End of Line Resistor" }] } };
     const own = frontRailParts(mine, legend).windows;
     expect(own).toMatch(/data-front-abbr-remove="EOL" aria-label="Remove EOL"/);
     expect(own.match(/data-front-abbr-remove=/g)).toHaveLength(1);
