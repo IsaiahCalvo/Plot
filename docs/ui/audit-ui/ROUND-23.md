@@ -1,0 +1,41 @@
+# UI and print audit, round 23
+
+2026-10-13, on `claude/gallant-brahmagupta-12ilw6`. First round 22's Left list, then a fresh look at the front of the set on the desk: the Cover, Legend and Drawing List rails, their windows (Legend rows, Cable Types, Abbreviations, Attached documents, Pending RFIs), Search (Ctrl K) results, and More at phone width. Plot is compared with the Schneider guide (`docs/design/schneider-guide/`, `tokens.json`) and with Rayon (`docs/ui/rayon-parity-audit.md`). Calls marked **made by Claude** are dated 2026-10-13, and Isaiah may overrule them (`docs/spec/v2/typicals-decisions.md`, "UI audit 23").
+
+## How I checked
+
+- **Printed set.** I wrote the Sample School to a throwaway jobs root inside the worktree (`scripts/audit-ui-19-job.ts`) and issued it with `plot job issue`, before and after each fix. It is still 25 pages on 11x17. I measured type sizes with PyMuPDF and rendered pages with pdftoppm.
+- **Desk.** Two scripts, at 1440 x 900:
+  - `scripts/audit-ui-23-front-measure.mjs` measures the front Sheets' rails, their five windows and Search on the built site (font sizes, control heights, words cut off), checks More at 390 wide, and takes their pictures. Its kit is `scripts/lib/audit-ui-23-kit.mjs`.
+  - `scripts/audit-ui-23-layers-look.mjs` slows every save to 2.5 s on a dev server, then presses the Layers eye and lock and times how soon each shows pressed.
+- **Pictures** are in `round-23/`: `p*` for print, `d*` for the desk.
+
+## Fixed
+
+### Round 22's Left list
+
+| # | Round 22 said | Now | Where | Picture |
+|---|---|---|---|---|
+| 2 | G02's wall prints its words at 5.31 pt: its key and two tables stack under a two-plywood wall, so the column is too tall for the Sheet. | **Fixed.** Under a drawing wide enough for two, the key and tables sit in two columns side by side, in their order, split where the heights come closest: the key on the left, Current (120 VAC) and Terminations on the right, both starting level under the floor line. G02's wall now prints at full size, 114 words at 6.0 pt (from 5.31). A rack, an enclosure or an existing wall is too narrow for two, so it keeps one column. The set stays 25 pages. **Made by Claude.** | `wall-fields/columns.ts` (`stack`, `flow`) | `p01-g02-wall-before`, `p01-g02-wall-after` |
+| 3 | The camera's "Zoom 109°" is a view angle. | **Fixed.** It reads **View angle** on the rail (a fixed lens's "Angle" too), in the desk's Camera Schedule (it read "Set to"), on the printed Camera Schedule ("View Angle", it read "Set To"; it wraps on two lines like "Mount Height"), and in a refusal ("Type a view angle in degrees"). Search finds "Camera view angle" by "view angle", "zoom", "lens" or "field of view". The CLI has no camera command; `plot actions` lists `setDeviceView` with `view: DeviceViewPatch`, so the `plot` skill now says `zoomDeg` is the View angle, and the type's note says so too. The PLT keeps `zoomDeg`. **Made by Claude.** | `view-cone-panel.ts`, `view-cone.ts`, `tables/camera.ts`, `set-schedules/camera.ts`, `setting-commands.ts`, `.claude/skills/plot/SKILL.md` | `p02-n01-view-angle-before`, `p02-n01-view-angle-after` |
+| 6 | Layers' hide and lock buttons failed once in `test:walk` under load. | **A real lag, fixed, and the walk made sturdy.** Pressing the eye or lock changed the job, then waited for the file to save before drawing anything. On a slow save the Layer stayed on the plan and the button stayed unpressed, and a second press asked for the same state again (the button reads its own state). The pane now draws first, then saves. With saves slowed to 2.5 s, the eye shows pressed in 0.55 s and the Cameras leave the plan (12 Devices drawn, then 8); before, 2.1 s. The walk now waits for the button to change (up to 4 s) instead of reading it after a fixed 200 ms. | `main.ts` (`setLayer`), `scripts/job-walk.mjs` | `d01-layers-answer-before-save-1440` |
+| 1 | L01's fail-secure sentence for A1. | **Still waiting on Isaiah**, as asked. | | |
+| 4 | Title block Expand at 390 px is tiny. | **Left**, by Isaiah's choice. | | |
+| 5 | Pendant cameras' Ceiling Type. | **Left blank**, as asked. | | |
+
+## Fresh pass: the front of the set on the desk
+
+### Found and fixed
+
+- **The Legend's rail read "37 cables type".** Plot's plural put the s on the first word, which only suits "Devices to remove". It now goes on the noun: the word before a "to", "of" or the like, else the last word. "37 cable types", "IP Devices", "older revisions", "typed page numbers". The Legend's page card had its own copy of the old rule; it now uses the one plural (`tables/spec.ts` `many`, `page-sources.ts`). Picture: `d03-legend-rail-1440`.
+- **The Abbreviations window spread one list across 720 px**, each meaning right-aligned 600 px from its code. It is now the Cable Types window's width (420 px), and the meaning sits beside its code, as the Legend prints it (`front-panel.ts`, `.fp-abbr` in `styles/panels.css`). Picture: `d06-abbreviations-window-1440`.
+- **The Legend rows window's two lists did not line up.** The left list (what you placed) had 24 px rows 1 px apart; the right (the words that print) 28 px fields 4 px apart, so by the last row they were 79 px apart. In a window, both are now Rayon's 28 px rows 4 px apart, and each row sits level with its twin (`styles/panels.css`). Picture: `d04-legend-rows-window-1440`.
+- **Four windows said their name twice**: "Cable Types" over a "Cable Types" section, and the same for Abbreviations, Attached documents and Pending RFIs. A window that holds one list now names it once, in its title bar, and the list can't be left folded with no fold button (`styles/right-rail.css`). The Legend rows window holds two lists, so both keep their titles. Pictures: `d05`, `d06`, `d08`, `d09`.
+
+### Looked at and working
+
+- **Cover A01, Legend A02 and Drawing List A03 rails**: every word is 12 px, fields 28 px, segmented buttons 26 px in their track, nothing cut off, and none scrolls at 1440 x 900. Pictures: `d02`, `d03`, `d07`.
+- **Attached documents and Pending RFIs windows**: 420 px, 28 px fields, plain words ("List an outside document, like the maker's cut sheets."). The empty RFI window says what to do first. Pictures: `d08`, `d09`.
+- **Search (Ctrl K)**: "legend" finds Legend rows, Abbreviations and Cable Types on the Legend; "view angle" finds Camera view angle, greyed until a camera with a zoom lens is picked, as Rotation is until a Device is. Rows are 28 px, words 12 px. Pictures: `d10`, `d11`.
+- **More at 390 wide** (phone width only has to work): it opens inside the window, 8 px from each side, over the drawer, and the page never scrolls sideways. Picture: `d12-more-phone-390`.
+- **A03's dashed box and triangle** by the revision column are Schneider's revision cloud and delta, printed on purpose.
