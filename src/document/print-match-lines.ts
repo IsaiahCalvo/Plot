@@ -134,7 +134,7 @@ export function drawMatchLineLabels(page: PdfPageBuilder, document: PlotLike & {
     const b = { xIn: shape.geom.b.xIn + view.x, yIn: shape.geom.b.yIn + view.y };
     const avoid = deviceBlocks(shownDevices({ devices: document.devices ?? [] }, sheet), sheet.id).map((o) => ({ left: o.left + view.x, top: o.top + view.y, right: o.right + view.x, bottom: o.bottom + view.y }));
     const label = printedMatchLabel(a, b, shape.stroke.weightIn, text, avoid);
-    if (label) paintLabel(page, label, shape.stroke.color);
+    if (label) page.inLayer(shape.layerId, () => paintLabel(page, label, shape.stroke.color));
   }
   page.restore();
 }

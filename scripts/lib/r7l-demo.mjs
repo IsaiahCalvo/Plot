@@ -3,9 +3,10 @@
 // tab read-only with Take over editing. Serve the demo with
 // `vite -c vite.demo.config.ts` and pass its demo.html URL.
 import { lockState } from "./r7l-lock.mjs";
+import { gotoApp } from "./app-boot.mjs";
 
 async function openDemo(page, url) {
-  await page.goto(url, { waitUntil: "networkidle" });
+  await gotoApp(page, url);
   const open = page.locator("[data-open-path]").first();
   if (await open.count()) await open.click();
   await page.waitForSelector("[data-desk='sheet']", { timeout: 20_000 });

@@ -2227,16 +2227,18 @@ export function bindDesk(input: {
     }
     const angleField = input.root.querySelector<HTMLInputElement>("[data-command-angle]");
     const typed = angleField && angleField.value.trim() !== "" ? Number(angleField.value) : null;
+    const placed = currentDrawSession()?.points.length ?? 0;
     const commit = commitTypedSpan(span, typed);
     if (commit) {
       input.onDraw?.(commit);
-    } else if (input.tool === "wall" && input.sheet) {
-      // A Wall run keeps going after a typed length: show the new corner, clear the field for the next.
+    } else if ((input.tool === "wall" || (currentDrawSession()?.points.length ?? 0) !== placed) && input.sheet && isDrawTool(input.tool ?? "select")) {
+      // A Wall run keeps going after a typed length, and a length typed on a
+      // tracking guide places a point: show it, clear the field for the next.
       const overlay = input.root.querySelector<SVGSVGElement>("[data-draw-overlay]");
       if (overlay) {
         paintDrawOverlay(overlay, input.sheet, currentDrawSession(), layerZoomFor(input.sheet.id));
       }
-      paintCommandPrompt(input.root, "wall", currentDrawSession()?.points.length ?? 0);
+      paintCommandPrompt(input.root, input.tool ?? "wall", currentDrawSession()?.points.length ?? 0);
       distance.value = "";
     }
   });
