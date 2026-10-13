@@ -3,6 +3,7 @@ import { execFileSync } from "node:child_process";
 import { mkdirSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import * as XLSX from "xlsx";
+import { gotoApp, reloadApp } from "./app-boot.mjs";
 
 /** One walk: where it saves, what it prints. */
 export function walkContext({ baseUrl, outDir, label }) {
@@ -34,9 +35,9 @@ export async function resetJob(baseUrl) {
 }
 
 export async function openJob(page, baseUrl) {
-  await page.goto(baseUrl, { waitUntil: "networkidle" });
+  await gotoApp(page, baseUrl);
   await page.evaluate(() => sessionStorage.clear());
-  await page.reload({ waitUntil: "networkidle" });
+  await reloadApp(page);
   await page.click("[data-open-path]");
   await page.waitForSelector("[data-desk='sheet']");
   await page.waitForTimeout(400);

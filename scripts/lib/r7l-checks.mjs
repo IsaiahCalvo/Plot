@@ -3,6 +3,7 @@
 import { readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { openPlot } from "./r7l-lock.mjs";
+import { reloadApp } from "./app-boot.mjs";
 
 const hits = (page) => page.evaluate(() => [...document.querySelectorAll("[data-find-hit]")].map((hit) => hit.textContent.replace(/\s+/g, " ").trim()));
 
@@ -41,7 +42,7 @@ export async function checkPhonePaper(ctx, page) {
   const open = await facts();
   ctx.report("phone-paper-clear-of-drawer", open.drawerTop === null || open.paperBottom <= open.drawerTop + 1, open);
   await ctx.shot(page, "phone-2-drawer");
-  await page.reload({ waitUntil: "networkidle" });
+  await reloadApp(page);
   await page.waitForSelector("[data-desk='sheet']");
   await page.waitForTimeout(800);
   const again = await facts();

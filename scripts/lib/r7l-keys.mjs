@@ -1,5 +1,6 @@
 // Review 7 leftovers, items 5 and 6: Tab from a fresh page walks the chrome in
 // visual order, and the revisions list works by mouse and by keyboard alone.
+import { reloadApp } from "./app-boot.mjs";
 
 const where = (page) => page.evaluate(() => {
   const a = document.activeElement;
@@ -80,7 +81,7 @@ export async function checkRevisions(ctx, page, width) {
   await page.waitForTimeout(300);
   const left = await rows(page);
   ctx.report(`revisions-delete-${width}`, left.length === 2 && /Delete revision 2/.test(await lastStep(page)), { left, strip: await strip(page) });
-  await page.reload({ waitUntil: "networkidle" });
+  await reloadApp(page);
   await page.waitForSelector("[data-desk='sheet']");
   await page.waitForTimeout(600);
   await enterTitleBlock(page);
