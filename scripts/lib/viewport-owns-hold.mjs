@@ -2,6 +2,13 @@
 // pasted or reloaded mid-drag never ends up cut by the Viewport's frame.
 import { boxInside, deviceBox, deviceNamed, devicesOutside, dragBy, enterViewport, frameOf, markAt, readJob, sheetOf, toastText, viewportMapper, waitForJob } from "./viewport-owns-kit.mjs";
 
+/**
+ * The drag's save is on disk: the desk says Saved. Reading the file on a 4 s clock alone read the old spot
+ * on a loaded machine and reported "did not move".
+ */
+const saved = (page) =>
+  page.waitForFunction(() => [...document.querySelectorAll("[data-save-state]")].every((n) => n.getAttribute("data-save-state") === "saved"), null, { timeout: 30_000 }).catch(() => undefined);
+
 const moved = (name, before) => (job) => {
   const p = deviceNamed(job, name)?.placement;
   return Boolean(p && before && (Math.abs(p.xIn - before.xIn) > 1e-6 || Math.abs(p.yIn - before.yIn) > 1e-6));
@@ -18,6 +25,7 @@ export async function checkTitleBlockDrag(ctx, page, file) {
   await dragBy(page, from, { x: Math.min(vp.r + 70, width - 4), y: from.y + 4 });
   await page.waitForTimeout(250);
   const toast = await toastText(page);
+  await saved(page);
   const job = await waitForJob(file, moved("WAP-1-03", before));
   const wap = deviceNamed(job, "WAP-1-03");
   const inside = boxInside(deviceBox(wap), frameOf(sheetOf(job)));
@@ -32,8 +40,10 @@ export async function checkTitleBlockDrag(ctx, page, file) {
   ctx.report("title-block-drag-held", inside && atEdge && tagInside && /held inside/i.test(toast), { x: wap.placement.xIn, toast, tag });
   await ctx.shot(page, "title-block-drag");
   await page.keyboard.press("Control+z");
+  await saved(page);
   const undone = await waitForJob(file, (j) => Math.abs(deviceNamed(j, "WAP-1-03").placement.xIn - before.xIn) < 1e-6);
   await page.keyboard.press("Control+y");
+  await saved(page);
   const redone = await waitForJob(file, (j) => Math.abs(deviceNamed(j, "WAP-1-03").placement.xIn - wap.placement.xIn) < 1e-6);
   ctx.report("title-block-drag-undo-redo", Math.abs(deviceNamed(undone, "WAP-1-03").placement.xIn - before.xIn) < 1e-6 && Math.abs(deviceNamed(redone, "WAP-1-03").placement.xIn - wap.placement.xIn) < 1e-6);
 }
@@ -60,6 +70,7 @@ export async function checkEdgesAndCorners(ctx, page, file) {
       continue;
     }
     await dragBy(page, from, { x: clampX(x), y: clampY(y) }, 12);
+    await saved(page);
     const job = await waitForJob(file, moved("C-1-04", before));
     const c = deviceNamed(job, "C-1-04");
     // A drag that never moved it would pass the frame check by standing still.
@@ -100,8 +111,10 @@ export async function checkPasteMany(ctx, page, file) {
   ctx.report("paste-many-inside", job.devices.length > start && devicesOutside(job).length === 0, { devices: job.devices.length, onB1, outside: devicesOutside(job) });
   await ctx.shot(page, "paste-many");
   await page.keyboard.press("Control+z");
+  await saved(page);
   const undone = await waitForJob(file, (j) => j.devices.length < job.devices.length);
   await page.keyboard.press("Control+y");
+  await saved(page);
   const redone = await waitForJob(file, (j) => j.devices.length === job.devices.length);
   ctx.report("paste-undo-redo", undone.devices.length < job.devices.length && redone.devices.length === job.devices.length && devicesOutside(redone).length === 0);
   await page.keyboard.press("Escape");

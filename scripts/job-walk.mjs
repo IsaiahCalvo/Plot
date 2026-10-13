@@ -207,6 +207,15 @@ async function coversPaper(page) {
  * Put the open phone drawer away by tapping its own stop again, the way he would.
  * Esc would do it too, but Esc also lets go of the tool he just picked.
  */
+/**
+ * How many Shapes the desk shows: distinct ids, not nodes. One Shape's id can sit on more than one node
+ * (with handles v2 a just-drawn, picked Rectangle counted twice before and once after), so a node count
+ * rose and fell with the pick, not the drawing.
+ */
+function shapeCount(page) {
+  return page.evaluate(() => new Set([...document.querySelectorAll("[data-shape-id], [data-text-shape]")].map((node) => node.getAttribute("data-shape-id") ?? node.getAttribute("data-text-shape"))).size);
+}
+
 async function closePhoneDrawers(page) {
   const open = await page.evaluate(() => {
     const frame = document.querySelector("[data-app-frame]");
@@ -256,7 +265,9 @@ async function duplicateSheet(page) {
   await page.keyboard.press("Escape");
   const tab = page.locator('.sheet-tab[aria-current="true"] >> visible=true');
   if ((await tab.count()) === 0) {
-    return clickFirst(page, "[data-duplicate-sheet]");
+    // The rail's own button, behind "More about this Sheet" since the right rail redesign; clickFirst
+    // opens the props drawer and More on the way (chrome-doors.mjs).
+    return clickFirst(page, '[data-forward="[data-duplicate-sheet]"]');
   }
   await tab.first().click({ button: "right" });
   await page.waitForTimeout(160);
@@ -964,7 +975,7 @@ async function walkViewport(browser, viewport) {
   let drawIndex = 0;
   for (const tool of tools.filter((item) => desk || item.phone)) {
     const picked = await pickTool(page, tool.id);
-    const before = await page.locator("[data-shape-id], [data-text-shape]").count();
+    const before = await shapeCount(page);
     const offsets = [
       { x: -40 + drawIndex * 6, y: -30 + drawIndex * 4 },
       { x: 20 + drawIndex * 6, y: 18 + drawIndex * 4 },
@@ -994,7 +1005,7 @@ async function walkViewport(browser, viewport) {
       }
     }
     await page.waitForTimeout(220);
-    const after = await page.locator("[data-shape-id], [data-text-shape]").count();
+    const after = await shapeCount(page);
     const ok = picked.ok && after > before;
     if (!ok) {
       await shot(page, `broken-draw-${tool.id}-${viewport.name}`);
@@ -1014,12 +1025,12 @@ async function walkViewport(browser, viewport) {
     ["pen", { x: -60, y: 40 }, { x: 10, y: 70 }],
     ["freehand", { x: 20, y: 50 }, { x: 70, y: 20 }],
   ].filter(([id]) => desk || id === "pen")) {
-    const before = await page.locator("[data-shape-id], [data-text-shape]").count();
+    const before = await shapeCount(page);
     const picked = await pickTool(page, id);
     await closePhoneDrawers(page);
     await dragViewport(page, from, to);
     await page.waitForTimeout(220);
-    const after = await page.locator("[data-shape-id], [data-text-shape]").count();
+    const after = await shapeCount(page);
     if (!(picked.ok && after > before)) {
       await shot(page, `broken-draw-${id}-${viewport.name}`);
     }

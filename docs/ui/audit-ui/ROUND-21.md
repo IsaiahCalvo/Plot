@@ -54,23 +54,54 @@ Measured, with the canvas edges between the rails in brackets:
 - **G02 and G03's wall layouts:** rack unit numbers print at 3.37 and 3.81 pt (Schneider's are 5.04), and the trough and enclosure labels at 4.25 to 4.8 pt (Schneider's are 6.0). `wall-layout.md` lists this gap as "drawings are 28 % smaller". The rack and wall drawings are scaled to share one Sheet.
 - **Long plan tags** ("DC-1-05 / See CR-1-05", "WAP-1-13") print at 4.64 and 5.84 pt. They drop to the floor (three quarters of the tag size) so that one long tag does not grow every bubble on the Sheet.
 - **Text box words are bold.** Schneider sets plan notes in the regular face, as the Note: box now does.
+- **A picked Text box's Width and Height (Modify) read in plan feet**, for example 71'-5 1/4" by 24'-9 3/8". A text box is sized on the paper, not in the building, so the numbers mean nothing to you (`d03-picked-text-12pt-1440`).
 
 ## Left, ranked by how much they cost
 
 1. **L01's fail-secure sentence for A1** is waiting on Isaiah. I recommend dropping the sentence from A1's Typical, since A1 is fail safe.
 2. **G02 and G03's words are 3.4 to 4.8 pt.** I recommend giving the rack elevation its own Sheet, as Schneider's G04 does, so the wall and the rack each print at his 5.14 and 5.63 pt per inch. That brings the U numbers to about 5 pt and the labels to 6 pt.
 3. **Long tags at 4.64 pt.** I recommend letting a long tag's bubble grow on its own, up to 1.25 times the Sheet's ring, before its words shrink. Schneider's long tags keep 6.29 pt in a slightly larger ring.
-4. **Text box words are bold.** I recommend a Bold toggle beside Size, off for new boxes, so a plan note matches the Note: box. Closet tags would stay bold.
-5. **Title block Expand at 390 px** shows the strip at 15 percent, too small to read. That is what Isaiah asked for, and Plot is desktop first; I note it only.
-6. **N01's Ceiling Type for pendant cameras** stays blank until a maker says.
+4. **A Text box's Width and Height read in plan feet.** I recommend paper inches for Text boxes, Callouts and the Note: box, since they are sized on the paper.
+5. **Text box words are bold.** I recommend a Bold toggle beside Size, off for new boxes, so a plan note matches the Note: box. Closet tags would stay bold.
+6. **Title block Expand at 390 px** shows the strip at 15 percent, too small to read. That is what Isaiah asked for, and Plot is desktop first; I note it only.
+7. **N01's Ceiling Type for pendant cameras** stays blank until a maker says.
 
 ## Overlaps with the other helpers
 
 - **Right rail redesign** merged while this round ran. Its Style section still calls `textBackgroundRowHtml`, so the Size row (built in `underlay-panel.ts`) shows inside it. I made no rail chrome changes.
 - **Handles v2**: I changed no handle code. `desk-tools.ts` got one line in `askShapeTextIn`, so a new box is typed at the tool's size.
 - **Title block Expand**: this round replaced its scale and sideways scroll at Isaiah's word. Its ruling bullet now carries both of his quotes.
-- **Bug hunts and green-the-branch**: the only shared file was `typicals-decisions.md`. Each conflict was merged by keeping both headings.
+- **Green-the-branch** made the same fix to the rebuild proof's site plan reader (`scripts/agent-rebuild/rebuild-site.mjs`: read a note at its printed size) while this round ran. I kept its version, which also reads a callout's leader from any corner. It also gave `bughunt-1-left` the same 60 s budget.
+- **Bug hunts**: the only shared file was `typicals-decisions.md`. Each conflict was merged by keeping both headings.
+- **Failing mid-round on the head without this round**, so not this round's: `bughunt-7-left`, `whole-set` and `shell` (zoom range 30 against 8), and `viewport-owns-walk`. I checked each on the pushed head `a910f4f`. The other helpers had fixed them by the final merge, where the full suite is green. `test:walk`'s one failure is the right rail moving Duplicate Sheet behind More at phone width.
 
 ## Checks
 
-GATES
+- `test/ui-audit-21-text.test.ts` covers:
+  - A tool's box saves 6.29 pt on the left and prints at 6.29 pt; an old box prints at 4.47 pt.
+  - A closet tag saved with a size and no side stays centered.
+  - `setTextSize` is one step for Text boxes and Callouts, keeps each box's side, grows the box, survives save and reopen, and refuses 500.
+  - The Size list labels the plan note size, and the tool keeps the pick.
+  - The words take the outline's opacity on the desk (`--text-opacity`) and on the PDF (`/GA400 gs` before the words).
+- `test/ui-audit-21-expand.test.ts`: one strip scaled to the canvas's width with no smallest size; the card's `overflow: hidden`; no sideways wheel scroll. `title-block-expand-walk` also checks that the card sits inside the canvas with no sideways scroll.
+- `test/ui-audit-21-doors.test.ts`: every door detail Sheet of the Sample School prints at 5.04 pt or more, with A1 and A2 on L01 and A3 on L02.
+- Tests changed for this round:
+  - 25 pages: `agent-cli-plan-text`.
+  - Two door details to L01: `page-card`, `recipes-reconcile` (the note now follows A3), `schneider-fidelity-2` (A1, A2 and A5), `audit-ui-1` (a cut detail's halves share the top line).
+  - The narrow face: `audit-ui-3`, `pdf-write`, `tag-bubble` (`100 Tz`).
+  - 27 pt bubbles: `tag-bubble`, `schneider-fidelity-2` and `-3` (words 22 to 26 percent of the ring, against Schneider's 23).
+  - Tests that build the sample get 60 s: `bughunt-2`, `bughunt-1-left`, `page-card`.
+- `scripts/audit-ui-21-expand-fit.mjs` passes at 1440, 1280 and 390.
+- `scripts/audit-ui-21-text-size-look.mjs` passes:
+  - The Next shape panel shows "6.29 pt, plan note".
+  - A drawn box is set at 18.3 paper px (13.72 canvas pt, the PDF's size).
+  - Picked, its Style section reads "6.29 pt, plan note".
+  - Choosing 12 pt sets 34.9 px.
+  - No console errors.
+- Gates on the final merged head (`93d3d11`):
+  - tsc: clean.
+  - Full vitest with one worker: 374 files passed, 3 skipped; 3939 tests passed, 3 skipped, 0 failed.
+  - `npm run test:rebuild`: 25 of 25 pages match.
+- Gates on the head one merge earlier (`1e98ffd`):
+  - `npm run test:walk`: 97 steps, 1 failure, the right rail's Duplicate Sheet at phone width (above).
+  - `npm run site:build`: done.

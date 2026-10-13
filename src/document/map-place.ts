@@ -24,7 +24,7 @@ export function requireMapWidthFt(text: string): number {
 /**
  * The engineering scale a map picture snaps to: the largest standard one
  * (1" = 20'-0", 30', 40' ...) at which the picture still fits the Viewport.
- * Null when even 1" = 10'-0" leaves it smaller than the Viewport, or 1" = 100'
+ * Null when even 1" = 10'-0" leaves it smaller than the Viewport, or 1" = 600'
  * is too big: then the picture keeps its fitted size.
  */
 export function mapScaleFor(viewportWidthIn: number, widthM: number): { paperInPerWorldIn: number; label: string } | null {

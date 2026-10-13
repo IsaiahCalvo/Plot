@@ -2,7 +2,7 @@ import { gaugeText, type CableType } from "./cable-types.ts";
 import type { Device } from "./device.ts";
 import { distance, type Point } from "./geom.ts";
 import { deviceRunOn, nearestOnPolyline, planScaleOf, roundingOf, SLACK_FT, type Pathway } from "./pathways.ts";
-import { bubbleCodes } from "./set-schedules/cable.ts";
+import { bubbleCodes, cableRunsOf } from "./set-schedules/cable.ts";
 import { cableTypeOf, type SetScheduleHost } from "./set-schedules/table.ts";
 import { drawingNumber, type Sheet } from "./sheet.ts";
 
@@ -106,4 +106,27 @@ function pointsAfter(points: readonly Point[], alongIn: number): Point[] {
     if (walked > alongIn) return points.slice(i);
   }
   return [];
+}
+
+/** A cable with no drawn route whose estimated length is past its cable's limit (bughunt 21). */
+export type EstimateOver = { readonly deviceId: string; readonly tag: string; readonly cableTag: string; readonly sheetId: string; readonly cableWords: string; readonly lengthFt: number; readonly maxFt: number };
+
+/**
+ * Plot's estimate prints on the Cable Schedule as a length; when it is past the limit (a WAP across a
+ * plant, 365 ft of CAT 6), the set should not go out silently. A drawn route is checked by runsOverOn.
+ */
+export function estimatesOver(host: Host): EstimateOver[] {
+  return cableRunsOf(host).flatMap((row) => {
+    if (row.feet === null || !/^Estimate: no route/i.test(row.pathway)) return [];
+    const type = cableTypeOf(host, row.code);
+    const maxFt = type ? cableMaxRunFt(type) : null;
+    const device = host.devices.find((item) => item.id === row.deviceId);
+    if (!type || maxFt === null || row.feet <= maxFt || device?.placement.kind !== "placed") return [];
+    return [{ deviceId: row.deviceId, tag: row.device, cableTag: row.tag, sheetId: device.placement.sheetId, cableWords: gaugeText(type) || row.code, lengthFt: row.feet, maxFt }];
+  });
+}
+
+/** "W-01-02 (WAP-1-02) on B01 is about 365 ft by Plot's estimate. CAT 6 stops at 295 ft. ..." */
+export function estimateOverText(over: EstimateOver): string {
+  return `${over.cableTag} (${over.tag}) on ${drawingNumber(over.sheetId)} is about ${over.lengthFt} ft by Plot's estimate. ${over.cableWords} stops at ${over.maxFt} ft. Draw its route to measure it, or send ${over.tag} to a nearer closet.`;
 }

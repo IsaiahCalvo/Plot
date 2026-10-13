@@ -3,7 +3,8 @@
  * bold 13 paper px (9.75 pt) Arial, which has Helvetica's widths, with
  * pre-wrap and overflow-wrap:anywhere (src/styles/draw.css `.shape-text`), so
  * explicit line breaks stay, lines wrap at spaces, and a word longer than the
- * box breaks mid-word. The PDF uses Helvetica-Bold; these are its standard
+ * box breaks mid-word. The PDF uses Helvetica-Bold (Helvetica for a plan note
+ * set regular, UI audit 22); these are its standard
  * advance widths per 1000 em for ASCII 32 to 126.
  */
 const HELVETICA_BOLD_WIDTHS = [
@@ -36,11 +37,13 @@ export function boldWidthIn(text: string, sizePt: number): number {
   return (units / 1000) * (sizePt / 72);
 }
 
-function breakWord(word: string, maxIn: number, sizePt: number): string[] {
+type Width = (text: string, sizePt: number) => number;
+
+function breakWord(word: string, maxIn: number, sizePt: number, widthOf: Width): string[] {
   const pieces: string[] = [];
   let current = "";
   for (const ch of word) {
-    if (current && boldWidthIn(current + ch, sizePt) > maxIn) {
+    if (current && widthOf(current + ch, sizePt) > maxIn) {
       pieces.push(current);
       current = ch;
     } else {
@@ -53,16 +56,17 @@ function breakWord(word: string, maxIn: number, sizePt: number): string[] {
   return pieces;
 }
 
-export function wrapShapeText(text: string, maxIn: number, sizePt = SHAPE_TEXT_PT): string[] {
+export function wrapShapeText(text: string, maxIn: number, sizePt = SHAPE_TEXT_PT, regular = false): string[] {
+  const widthOf: Width = regular ? regularWidthIn : boldWidthIn;
   const lines: string[] = [];
   for (const paragraph of text.replaceAll("\r\n", "\n").split("\n")) {
     let line = "";
     for (const word of paragraph.split(/(?<= )/)) {
       const candidate = line + word;
-      if (!line || boldWidthIn(candidate.trimEnd(), sizePt) <= maxIn) {
+      if (!line || widthOf(candidate.trimEnd(), sizePt) <= maxIn) {
         line = candidate;
-        if (boldWidthIn(line.trimEnd(), sizePt) > maxIn) {
-          const pieces = breakWord(line, maxIn, sizePt);
+        if (widthOf(line.trimEnd(), sizePt) > maxIn) {
+          const pieces = breakWord(line, maxIn, sizePt, widthOf);
           lines.push(...pieces.slice(0, -1));
           line = pieces[pieces.length - 1] ?? "";
         }
@@ -70,8 +74,8 @@ export function wrapShapeText(text: string, maxIn: number, sizePt = SHAPE_TEXT_P
       }
       lines.push(line.trimEnd());
       line = word;
-      if (boldWidthIn(line.trimEnd(), sizePt) > maxIn) {
-        const pieces = breakWord(line, maxIn, sizePt);
+      if (widthOf(line.trimEnd(), sizePt) > maxIn) {
+        const pieces = breakWord(line, maxIn, sizePt, widthOf);
         lines.push(...pieces.slice(0, -1));
         line = pieces[pieces.length - 1] ?? "";
       }
@@ -125,8 +129,8 @@ export function wrapRegularText(text: string, maxIn: number, sizePt: number): st
  * the same on the desk and in the PDF), so the box grows to fit its words
  * instead of cutting them. A box drawn taller than its words keeps its height.
  */
-export function shapeTextHeightIn(text: string, widthIn: number, sizePt = SHAPE_TEXT_PT): number {
-  const lines = wrapShapeText(text, Math.max(0, widthIn - SHAPE_TEXT_PAD_X_IN * 2), sizePt);
+export function shapeTextHeightIn(text: string, widthIn: number, sizePt = SHAPE_TEXT_PT, regular = false): number {
+  const lines = wrapShapeText(text, Math.max(0, widthIn - SHAPE_TEXT_PAD_X_IN * 2), sizePt, regular);
   const count = Math.max(1, lines.length);
   return Math.round((SHAPE_TEXT_PAD_Y_IN * 2 + count * shapeLineIn(sizePt)) * 10000) / 10000;
 }
@@ -137,7 +141,7 @@ export function shapeLineIn(sizePt = SHAPE_TEXT_PT): number {
 }
 
 /** A text geometry grown, never shrunk, to hold its words. */
-export function fitTextGeom<G extends { readonly text: string; readonly widthIn: number; readonly heightIn: number; readonly sizePt?: number }>(geom: G): G {
-  const need = shapeTextHeightIn(geom.text, geom.widthIn, geom.sizePt);
+export function fitTextGeom<G extends { readonly text: string; readonly widthIn: number; readonly heightIn: number; readonly sizePt?: number; readonly weight?: "regular" }>(geom: G): G {
+  const need = shapeTextHeightIn(geom.text, geom.widthIn, geom.sizePt, geom.weight === "regular");
   return need > geom.heightIn + 1e-6 ? { ...geom, heightIn: need } : geom;
 }

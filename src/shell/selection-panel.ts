@@ -1,4 +1,5 @@
 import { FLOOR_HINT, parseFloor } from "../document/floor-label.ts";
+import { kindWord } from "./kind-word.ts";
 import { DEVICE_STATUSES, isDeviceStatus, STATUS_WORDS, statusOf } from "../document/device-status.ts";
 import { zoneRoomsOf } from "../document/auto-location.ts";
 import { isTraceMode, TRACE_STROKE } from "../sheet/draw-ui.ts";
@@ -309,7 +310,7 @@ function deviceBody(document: PlotDocument, deviceId: string, sheet: Sheet): str
     ${device.sizeOverride ? row("Size", `<button type="button" class="pp-btn pp-btn-inline" data-pp-project-size ${who} title="Give this Device the Project symbol size again">Use Project size</button>`) : ""}`
     : "";
   const kindRows = `${row("Category", stat(category?.name ?? "None"))}${row("Series", stat(series?.name ?? "None"))}`;
-  const kindWord = category?.name ? esc(category.name.replace(/s$/, "")) : "Device";
+  const kindLabel = category?.name ? esc(kindWord(category.name)) : "Device";
   // An access panel's build comes from its boards, so its Typical and cable wait behind More.
   const panel = isPanelDevice(document.stencil, device);
   const links = deviceLinksSection(document, device);
@@ -323,7 +324,7 @@ function deviceBody(document: PlotDocument, deviceId: string, sheet: Sheet): str
   ].join("");
   const names = [panel ? "Typical and cable" : "", modifyRows ? "Position" : "", "Shows on", "Layer", deviceCableSection(document, device) ? "Cable run" : "", networkSection(document, device) ? "Network" : ""].filter(Boolean);
   return `
-    ${section("selection", "Device", deviceRows, `<span class="pp-kind">${kindWord}</span>`)}
+    ${section("selection", "Device", deviceRows, `<span class="pp-kind">${kindLabel}</span>`)}
     ${spill(viewConeSection(document, device), 1)}
     ${spill(panelSection(document, device), 1)}
     ${spill(rangeSection(document, device), 1)}
@@ -413,6 +414,7 @@ function lengthOf(shape: Shape): number | null {
  * A Shape's width and height. On a scaled Sheet they are the building's feet
  * and inches, as its Length and a Wall's are (round 7 review: a rectangle read
  * "2.92 in" beside a polyline's 109'-5/8"); X,Y stay where it sits on paper.
+ * A Text box or Callout is sized on the paper, so it reads paper inches (UI audit 22).
  */
 function sizePair(box: { widthIn: number; heightIn: number }, who: string, scale: number | null): string {
   if (!scale) {
@@ -461,7 +463,7 @@ function shapeBody(document: PlotDocument, sheet: Sheet, shapeId: string): strin
       { edit: "shape-x", value: num(box.xIn), label: "X", unit: "in", numeric: true, data: who },
       { edit: "shape-y", value: num(box.yIn), label: "Y", unit: "in", numeric: true, data: who },
     ))}
-    ${sizePair(box, who, sheetScale(sheet))}`;
+    ${sizePair(box, who, textGeom ? null : sheetScale(sheet))}`;
   const arrow = shape.geom.kind === "arrow" ? shape.geom : null;
   // A cloud's revision number, printed in its delta triangle (cloud-delta.ts). Blank shows none.
   const revisionRow = drawsCloud(shape)

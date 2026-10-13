@@ -33,6 +33,8 @@ export type BubbleInput = {
    * or where the ray meets no ink, the leader starts on the glyph's box.
    */
   readonly edge?: (cos: number, sin: number) => number | undefined;
+  /** This bubble's own radius, when a long tag grows it past the Sheet's (tag-bubble.ts `bubbleOwnDiameterIn`). */
+  readonly r?: number;
 };
 
 export type BubblePlace = {
@@ -132,7 +134,8 @@ function crowdOrder(items: readonly BubbleInput[], r: number): number[] {
 }
 
 /**
- * Every bubble on one Sheet, all of diameter `diameterIn`. `lines` are the
+ * Every bubble on one Sheet, of diameter `diameterIn` unless a long tag's
+ * own is larger (`BubbleInput.r`). `lines` are the
  * plan's drawn lines (Walls, Shapes) in the same inches; `bounds` the
  * Viewport's clear box.
  */
@@ -145,41 +148,44 @@ export function placeBubbles(
   texts: readonly (Rect & { readonly own?: boolean })[] = [],
 ): BubblePlace[] {
   const r = diameterIn / 2;
+  const most = Math.max(r, ...items.map((item) => item.r ?? 0));
+  const cell = Math.max(most * 4, 0.25);
   const grow = (box: Rect, by: number): Rect => ({ left: box.left - by, top: box.top - by, right: box.right + by, bottom: box.bottom + by });
-  const glyphs = new BoxGrid<number>(Math.max(diameterIn * 2, 0.25));
-  const circles = new BoxGrid<{ x: number; y: number }>(Math.max(diameterIn * 2, 0.25));
-  const leaders = new BoxGrid<Segment>(Math.max(diameterIn * 2, 0.25));
-  const walls = new BoxGrid<Segment>(Math.max(diameterIn * 2, 0.25));
+  const glyphs = new BoxGrid<number>(cell);
+  const circles = new BoxGrid<{ x: number; y: number; r: number }>(cell);
+  const leaders = new BoxGrid<Segment>(cell);
+  const walls = new BoxGrid<Segment>(cell);
   const rects = items.map((item): Rect => ({ left: item.cx - item.w / 2, top: item.cy - item.h / 2, right: item.cx + item.w / 2, bottom: item.cy + item.h / 2 }));
   rects.forEach((rect, index) => glyphs.add(rect, index));
   for (const line of lines) walls.add(segmentBox(line), line);
-  const words = new BoxGrid<Rect & { readonly own?: boolean }>(Math.max(diameterIn * 2, 0.25));
+  const words = new BoxGrid<Rect & { readonly own?: boolean }>(cell);
   for (const text of texts) words.add(text, text);
   const out: BubblePlace[] = items.map(() => ({ dx: 0, dy: 0 }));
   for (const index of crowdOrder(items, r)) {
     const item = items[index]!;
+    const ri = item.r ?? r;
     const pick: { best: { place: BubblePlace; cost: number } | null } = { best: null };
     const consider = (dx: number, dy: number, base: number): void => {
       const x = item.cx + dx;
       const y = item.cy + dy;
-      const place: BubblePlace = { dx, dy, ...optionalLeader(bubbleLeader(item.w, item.h, dx, dy, r, item.edge)) };
+      const place: BubblePlace = { dx, dy, ...optionalLeader(bubbleLeader(item.w, item.h, dx, dy, ri, item.edge)) };
       let cost = base;
-      if (bounds && (x - r < bounds.left || y - r < bounds.top || x + r > bounds.right || y + r > bounds.bottom)) cost += OUT_OF_BOUNDS;
-      const disc = grow({ left: x, top: y, right: x, bottom: y }, r + BUBBLE_GAP_IN);
+      if (bounds && (x - ri < bounds.left || y - ri < bounds.top || x + ri > bounds.right || y + ri > bounds.bottom)) cost += OUT_OF_BOUNDS;
+      const disc = grow({ left: x, top: y, right: x, bottom: y }, ri + BUBBLE_GAP_IN);
       glyphs.near(disc, (other) => {
-        if (circleHitsRect(x, y, r + BUBBLE_GAP_IN / 2, rects[other]!)) cost += other === index ? HARD * 2 : HARD;
+        if (circleHitsRect(x, y, ri + BUBBLE_GAP_IN / 2, rects[other]!)) cost += other === index ? HARD * 2 : HARD;
       });
-      circles.near(grow(disc, r), (c) => {
-        if (Math.hypot(c.x - x, c.y - y) < r * 2 + BUBBLE_GAP_IN) cost += HARD;
+      circles.near(grow(disc, most), (c) => {
+        if (Math.hypot(c.x - x, c.y - y) < ri + c.r + BUBBLE_GAP_IN) cost += HARD;
       });
       leaders.near(disc, (seg) => {
-        if (segmentNear(seg, x, y) < r) cost += LEADER_CROSS;
+        if (segmentNear(seg, x, y) < ri) cost += LEADER_CROSS;
       });
       const mine = leaderSegment(item, place);
       if (mine) {
         const reach = segmentBox(mine);
-        circles.near(grow(reach, r), (c) => {
-          if (segmentNear(mine, c.x, c.y) < r) cost += LEADER_CROSS;
+        circles.near(grow(reach, most), (c) => {
+          if (segmentNear(mine, c.x, c.y) < c.r) cost += LEADER_CROSS;
         });
         glyphs.near(reach, (other) => {
           const glyph = rects[other]!;
@@ -188,10 +194,10 @@ export function placeBubbles(
         });
       }
       walls.near(disc, (line) => {
-        if (segmentNear(line, x, y) < r) cost += LINE_COST;
+        if (segmentNear(line, x, y) < ri) cost += LINE_COST;
       });
       words.near(disc, (text) => {
-        if (circleHitsRect(x, y, r + (text.own ? BUBBLE_GAP_IN : 0), text)) cost += text.own ? OWN_TEXT_COST : TEXT_COST;
+        if (circleHitsRect(x, y, ri + (text.own ? BUBBLE_GAP_IN : 0), text)) cost += text.own ? OWN_TEXT_COST : TEXT_COST;
       });
       if (!pick.best || cost < pick.best.cost) pick.best = { place, cost };
     };
@@ -203,14 +209,14 @@ export function placeBubbles(
           const angle = (degrees * Math.PI) / 180;
           const cos = Math.cos(angle);
           const sin = Math.sin(angle);
-          const dist = edgeReach(item.w, item.h, cos, sin) + r + BUBBLE_GAP_IN + ring * r * 0.7;
+          const dist = edgeReach(item.w, item.h, cos, sin) + ri + BUBBLE_GAP_IN + ring * r * 0.7;
           consider(round(cos * dist), round(sin * dist), ring * RING_COST + order * 0.5 + (inView(item.aim, degrees) ? IN_VIEW_COST : 0));
         });
       }
     }
     const chosen = pick.best!.place;
     out[index] = chosen;
-    const at = { x: item.cx + chosen.dx, y: item.cy + chosen.dy };
+    const at = { x: item.cx + chosen.dx, y: item.cy + chosen.dy, r: ri };
     circles.add({ left: at.x, top: at.y, right: at.x, bottom: at.y }, at);
     const seg = leaderSegment(item, chosen);
     if (seg) leaders.add(segmentBox(seg), seg);

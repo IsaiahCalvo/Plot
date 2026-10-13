@@ -184,7 +184,35 @@ function bestGuess(host: Host, sheet: Sheet, scale: number, at: Point, landing: 
   if (own) return own;
   const spot = closetPointOn(host, landing, sheet);
   if (spot) return { feet: square(at, spot) / scale / 12, words: "Estimate: no route drawn" };
-  return along(host, runs[0], scale, at, landing) ?? viaNearestCloset(host, sheet, scale, at, landing);
+  return along(host, runs[0], scale, at, landing) ?? viaNearestCloset(host, sheet, scale, at, landing) ?? viaStack(host, sheet, scale, at, landing);
+}
+
+const near = (a: number, b: number, tolerance: number): boolean => Math.abs(a - b) <= tolerance;
+
+/**
+ * A floor with no closet of its own (bughunt 22: floors 2, 4 and 6 of a mid-rise, its garage, its
+ * roof; made by Claude, Isaiah may overrule): where another floor's plan of the same building is
+ * placed the same way at the same scale, the floors stack, so the landing closet's tag there marks
+ * the riser's spot on this plan too. Square across to that spot, then 14 ft a floor up or down.
+ */
+function viaStack(host: Host, sheet: Sheet, scale: number, at: Point, landing: Closet): Option | null {
+  const mine = sheet.viewport.underlay?.placement;
+  // Two plans of one floor sit side by side, not stacked: a closet on this floor's other plan keeps the
+  // blank length until he types the backbone's length (bughunt 17 ruling), not "down 0 floors".
+  if (sheet.buildingFloor === landing.buildingFloor) return null;
+  if (!mine || (sheet.building ?? "").trim().toLowerCase() !== (landing.building ?? "").trim().toLowerCase()) return null;
+  for (const other of host.sections.flatMap((section) => section.sheets)) {
+    const theirs = other.viewport.underlay?.placement;
+    const otherScale = planScaleOf(other);
+    if (other.id === sheet.id || !theirs || !otherScale || other.buildingFloor !== landing.buildingFloor) continue;
+    if (!near(otherScale, scale, scale * 0.01) || !near(theirs.xIn, mine.xIn, 0.1) || !near(theirs.yIn, mine.yIn, 0.1) || !near(theirs.widthIn, mine.widthIn, 0.1)) continue;
+    const spot = closetPointOn(host, landing, other);
+    if (!spot) continue;
+    const floors = floorsApart(sheet.buildingFloor, landing.buildingFloor);
+    const way = landing.buildingFloor > sheet.buildingFloor ? "up" : "down";
+    return { feet: square(at, spot) / scale / 12 + floors * FLOOR_TO_FLOOR_FT, words: `Estimate: no route drawn, ${way} ${floors} floor${floors === 1 ? "" : "s"} to ${landing.name}` };
+  }
+  return null;
 }
 
 /** The estimate for a cable with no drawn route, or null when the Sheet shows no closet and no home run. */

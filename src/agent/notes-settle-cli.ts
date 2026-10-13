@@ -1,0 +1,135 @@
+import { isLayerHidden, isLayerLocked } from "../document/layers.ts";
+import { applyAction, type PlotDocument } from "../document/model.ts";
+import { chooseNotesCorner, markBusy, type Occupancy } from "../document/notes-spot.ts";
+import { shapePaintBox } from "../document/frame-hold.ts";
+import { allSheets, viewportBoxInches, type Sheet } from "../document/sheet.ts";
+import { decodeUnderlayBytes } from "../document/underlay.ts";
+import { UNDERLAY_FADED_MATRIX, underlayDisplayOf } from "../document/underlay-display.ts";
+import { viewObstacles } from "../document/view-spot.ts";
+import { notesGrid, NOTES_ROOM_IN } from "../sheet/notes-spot.ts";
+import { readPdfDrawing, readPdfText } from "./plan-text.ts";
+
+/**
+ * Bughunt 22 (made by Claude, Isaiah may overrule): a set issued from `plot`
+ * puts notes he never moved in the same blank corner the desk does. The desk
+ * reads the floor plan's pixels (sheet/notes-settle.ts); here the plan PDF's
+ * own lines, fills and words stand in for them, toned and faded as the desk
+ * paints them, so a line the desk counts as ink counts here too. A picture
+ * Underlay (a photo or a scan) can't be read without a browser, so its
+ * Sheet's notes stay where they are.
+ */
+
+/** The desk's ink test: a pixel darker than this, over white paper, is ink (sheet/notes-spot.ts INK_LUMA). */
+const INK_LUMA = 238;
+const MATRIX = UNDERLAY_FADED_MATRIX.split(/\s+/).map(Number);
+
+/** The luma a plan color paints at on the desk, toned and faded as the desk paints it. */
+function paintedLuma(hex: string, faded: boolean, opacity: number): number {
+  const n = Number.parseInt(hex.padEnd(6, "0").slice(0, 6), 16);
+  let [r, g, b] = [(n >> 16) & 255, (n >> 8) & 255, n & 255];
+  if (faded) {
+    const m = MATRIX;
+    [r, g, b] = [0, 5, 10].map((k) => m[k]! * r + m[k + 1]! * g + m[k + 2]! * b + m[k + 4]! * 255) as [number, number, number];
+  }
+  return 255 - opacity * (255 - (0.299 * r + 0.587 * g + 0.114 * b));
+}
+
+type Clip = readonly [number, number, number, number];
+type ToPaper = (x: number, y: number) => { x: number; y: number };
+const meet = (a: Clip, b: Clip | undefined): Clip => (b ? [Math.max(a[0], b[0]), Math.max(a[1], b[1]), Math.min(a[2], b[2]), Math.min(a[3], b[3])] : a);
+
+/** Mark each cell a segment (page points) passes through inside its clip, sampled at a tenth of a cell. */
+function markSegment(grid: Occupancy, at: ToPaper, perPt: number, a: readonly number[], b: readonly number[], clip: Clip, amount: number): void {
+  if (![a[0], a[1], b[0], b[1]].every((v) => Number.isFinite(v))) return;
+  const [ax, ay, bx, by] = [a[0]!, a[1]!, b[0]!, b[1]!];
+  const steps = Math.min(4000, Math.max(1, Math.ceil((Math.hypot(bx - ax, by - ay) * perPt) / (grid.cellIn / 10))));
+  for (let i = 0; i <= steps; i += 1) {
+    const x = ax + ((bx - ax) * i) / steps;
+    const y = ay + ((by - ay) * i) / steps;
+    if (x < clip[0] || x > clip[2] || y < clip[1] || y > clip[3]) continue;
+    const p = at(x, y);
+    markBusy(grid, { xIn: p.x - 0.001, yIn: p.y - 0.001, widthIn: 0.002, heightIn: 0.002 }, amount);
+  }
+}
+
+/** Mark a page box (points), cut to its clip. */
+function markBox(grid: Occupancy, at: ToPaper, box: Clip, clip: Clip, amount: number): void {
+  const [x0, y0, x1, y1] = meet(box, clip);
+  if (!(x1 > x0 && y1 > y0)) return;
+  const a = at(x0, y0);
+  const b = at(x1, y1);
+  markBusy(grid, { xIn: a.x, yIn: a.y, widthIn: b.x - a.x, heightIn: b.y - a.y }, amount);
+}
+
+/** The plan PDF's ink, in the grid's paper inches. False when the plan can't be read here. */
+async function markPlanInk(grid: Occupancy, sheet: Sheet): Promise<boolean> {
+  const underlay = sheet.viewport.underlay;
+  if (!underlay || isLayerHidden(sheet.layerStates, underlay.layerId)) return true;
+  if (underlay.source.kind !== "pdf") return false;
+  const view = viewportBoxInches(sheet);
+  const p = underlay.placement;
+  const sx = p.widthIn / underlay.source.width;
+  const sy = p.heightIn / underlay.source.height;
+  const at = (x: number, y: number) => ({ x: view.x + p.xIn + x * sx, y: view.y + p.yIn + y * sy });
+  // Only what shows inside the Viewport counts; markBusy clips to the grid, which is the Viewport.
+  const display = underlayDisplayOf(underlay);
+  const ink = (hex: string) => paintedLuma(hex, display.tone === "faded", display.opacity) < INK_LUMA;
+  let bytes: Uint8Array;
+  try {
+    bytes = decodeUnderlayBytes(underlay.source.bytesBase64);
+  } catch {
+    return false;
+  }
+  const page = underlay.source.page;
+  const drawing = await readPdfDrawing(bytes, page);
+  // The page's own edge clips everything, as the desk's canvas does; a clip path narrows it (its box).
+  const pageBox: Clip = [0, 0, underlay.source.width, underlay.source.height];
+  const perPt = Math.max(sx, sy);
+  for (const stroke of drawing.strokes) {
+    if (!ink(stroke.color)) continue;
+    const clip = meet(pageBox, stroke.clip);
+    for (let i = 1; i < stroke.points.length; i += 1) markSegment(grid, at, perPt, stroke.points[i - 1]!, stroke.points[i]!, clip, 0.2);
+  }
+  for (const fill of drawing.fills) {
+    if (!ink(fill.color)) continue;
+    const xs = fill.points.map(([x]) => x).filter(Number.isFinite);
+    const ys = fill.points.map(([, y]) => y).filter(Number.isFinite);
+    if (xs.length && ys.length) markBox(grid, at, [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)], meet(pageBox, fill.clip), 1);
+  }
+  for (const image of drawing.images) markBox(grid, at, [image.x, image.y, image.x + image.w, image.y + image.h], pageBox, 1);
+  const [text] = await readPdfText(bytes, [page]);
+  for (const line of text?.lines ?? []) markBox(grid, at, [line.x, line.y - line.size, line.x + line.w, line.y + line.size * 0.2], pageBox, 0.3);
+  return true;
+}
+
+/** Where an untouched notes list goes on this Sheet, or undefined to leave it. */
+export async function headlessNotesSpot(document: PlotDocument, sheet: Sheet): Promise<{ xIn: number; yIn: number } | undefined> {
+  const frame = sheet.notes;
+  if (!frame || frame.placed !== false) return undefined;
+  if (isLayerHidden(sheet.layerStates, frame.layerId) || isLayerLocked(sheet.layerStates, frame.layerId)) return undefined;
+  const grid = notesGrid(sheet);
+  if (!(await markPlanInk(grid, sheet))) return undefined;
+  const view = viewportBoxInches(sheet);
+  // What the desk reads off the page besides the plan: Shapes (walls, words), then the model's boxes.
+  for (const shape of sheet.shapes) {
+    if (isLayerHidden(sheet.layerStates, shape.layerId)) continue;
+    const box = shapePaintBox(shape);
+    markBusy(grid, { ...box, xIn: view.x + box.xIn, yIn: view.y + box.yIn });
+  }
+  for (const { box, amount } of viewObstacles(document, { ...sheet, notes: null })) if (amount >= 1) markBusy(grid, box, amount);
+  const { box } = chooseNotesCorner(grid, { widthIn: frame.widthIn, heightIn: Math.max(frame.heightIn, NOTES_ROOM_IN) });
+  // Low on the sheet the list keeps its foot, high up its head, as the desk does.
+  const low = view.y + view.h - (box.yIn + box.heightIn) < box.yIn - view.y;
+  const next = { xIn: box.xIn, yIn: low ? box.yIn + box.heightIn - frame.heightIn : box.yIn };
+  return Math.abs(next.xIn - frame.xIn) < 0.1 && Math.abs(next.yIn - frame.yIn) < 0.1 ? undefined : next;
+}
+
+/** The job with every untouched notes list moved to its blank corner, for a set printed from the command line. */
+export async function settleNotesForIssue(document: PlotDocument): Promise<PlotDocument> {
+  let next = document;
+  for (const sheet of allSheets(document)) {
+    const spot = await headlessNotesSpot(next, sheet).catch(() => undefined);
+    if (spot) next = applyAction({ document: next, action: { type: "moveNotes", sheetId: sheet.id, ...spot, auto: true } });
+  }
+  return next;
+}

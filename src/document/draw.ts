@@ -355,11 +355,12 @@ function backgroundOf(value: unknown): { background?: TextBackground } {
 }
 
 /** A Text box or Callout's own size from an action (text-size.ts), with the side its words sit on. */
-function textSizeInput(sizePt: number | undefined, align?: "left" | "center"): { sizePt?: number; align?: "left" | "center" } {
+function textSizeInput(sizePt: number | undefined, align?: "left" | "center"): { sizePt?: number; align?: "left" | "center"; weight?: "regular" } {
   if (sizePt === undefined) return {};
   const size = parseTextSize(sizePt);
   if (size === null) throw new Error(`Pick a text size from ${textSizeLabel(TEXT_SIZE_MIN_PT)} to ${textSizeLabel(TEXT_SIZE_MAX_PT)}`);
-  return { sizePt: size, ...(align ? { align } : {}) };
+  // A note drawn at a size is set regular, as Schneider's plan notes are; a centered closet tag stays bold (UI audit 22).
+  return { sizePt: size, ...(align ? { align } : {}), ...(align === "center" ? {} : { weight: "regular" as const }) };
 }
 
 export function drawTextOn(

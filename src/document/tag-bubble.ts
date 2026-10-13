@@ -12,8 +12,9 @@ import { isDoorPartHost, readerDoorOf } from "./door-parts.ts";
  * The split bubble (Schneider's "Device Labeling"): a circle cut across the
  * middle, its lower half cut again. Name on top, cable bottom-left, typical
  * bottom-right, all three one size in Arial Narrow. Every bubble on a Sheet is
- * one size, the size most of its tags need; a longer tag sets its words
- * smaller (Schneider fidelity, round 3). The desk and the issued PDF read
+ * one size, the size most of its tags need; a longer tag grows its own ring a
+ * little, then sets its words smaller (Schneider fidelity, round 3; UI audit
+ * 22). The desk and the issued PDF read
  * the same numbers from here.
  */
 
@@ -211,6 +212,29 @@ export function longTagFloorPt(sizePt: number): number {
 function countedCodes(list: string): string {
   const codes = list.split(",").filter(Boolean);
   return codes.length > 2 ? `${codes[0]}+${codes.length - 1}` : list;
+}
+
+/**
+ * How much larger than the Sheet's ring a long tag's own bubble may grow
+ * before its words shrink (UI audit 22). "DC-1-05 / See CR-1-05" needs 1.29
+ * times the ring to keep the Sheet's type; it printed at three quarters of it.
+ */
+export const LONG_TAG_GROW = 1.3;
+
+/**
+ * The diameter one bubble draws: the Sheet's, or for a tag whose words do not
+ * fit it (even counted, "A1+2"), a ring of its own just large enough to keep
+ * the Sheet's type, up to LONG_TAG_GROW times the Sheet's. Schneider keeps
+ * every tag at 6.29 pt; past the cap the words shrink (bubbleWordsIn).
+ */
+export function bubbleOwnDiameterIn(text: BubbleText, diameterIn: number, sizePt: number): number {
+  const r = diameterIn / 2;
+  const counted = text.see ? text : { ...text, cable: countedCodes(text.cable), typical: countedCodes(text.typical) };
+  if (bubbleWordsFit(text, r, sizePt) || bubbleWordsFit(counted, r, sizePt)) return diameterIn;
+  const most = r * LONG_TAG_GROW;
+  let radius = r;
+  while (radius < most && !bubbleWordsFit(counted, radius, sizePt)) radius += 0.0025;
+  return Math.round(Math.min(radius, most) * 2 * 1000) / 1000;
 }
 
 /**
