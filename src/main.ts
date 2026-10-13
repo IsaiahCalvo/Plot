@@ -4258,6 +4258,9 @@ async function drawCommit(commit: DrawCommit): Promise<void> {
       resetDrawSession();
     }
     render();
+    // The new piece's name is ready to type as soon as the split shows, not
+    // once the save comes back: a slow save would leave him typing at nothing.
+    if (splitZone) focusZoneName();
     await persistOpen(pathwayId ? "Saved pathway" : "Saved Shape");
     if (once && state.tool === "select") {
       resetDrawSession();
@@ -4270,7 +4273,6 @@ async function drawCommit(commit: DrawCommit): Promise<void> {
           : savedShapeStatus(commit as ShapeCommit),
     );
     render();
-    if (splitZone) focusZoneName();
     return;
   } catch (error) {
     setStatus(error instanceof Error ? error.message : "Plot can't draw that Shape", "error");
