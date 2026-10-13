@@ -199,7 +199,9 @@ function dash(dashes: readonly number[], period: number, t0: number, t1: number,
       if (d > 0) {
         const a = Math.max(t, t0);
         const b = Math.min(t + len, t1);
-        if (b > a) out.push([at(a), at(b)]);
+        // A dash that only touches the span's end is rounding noise (1e-16 in), not a stroke: Brick's
+        // joints left such slivers at a tile's edge, and the menu drew them as dots.
+        if (b - a > 1e-9) out.push([at(a), at(b)]);
       } else if (d === 0 && t >= t0 && t <= t1) {
         const dot = at(t);
         out.push([dot, dot]);

@@ -7,7 +7,7 @@ import { snapPoint } from "../src/document/snap.ts";
 import { resolveTangentLine, setSnapKindOn, setSnapKindsOff } from "../src/document/snap-curves.ts";
 import type { Point } from "../src/document/geom.ts";
 import { defaultStroke } from "../src/document/shapes.ts";
-import { addDrawPoint, ensureDrawSession, resetDrawSession, resolveDrawPoint, setSnapping } from "../src/sheet/draw-ui.ts";
+import { addDrawPoint, beginDragOut, commitDragOut, ensureDrawSession, resetDrawSession, resolveDrawPoint, setSnapping } from "../src/sheet/draw-ui.ts";
 
 const P = (xIn: number, yIn: number): Point => ({ xIn, yIn });
 const circleAt = (cx: number, cy: number, r: number): PlotAction => ({ type: "drawCircle", sheetId: "B1", construction: "radius", points: [P(cx, cy), P(cx + r, cy)] });
@@ -113,6 +113,20 @@ describe("Drawing a Line from a deferred tangent (Plot desk)", () => {
     expect(commit.type).toBe("drawLine");
     expect(commit.b).toEqual(end);
     expect(Math.hypot(commit.a.xIn - 6, commit.a.yIn - 4)).toBeCloseTo(2);
+    expect(lineDist(P(6, 4), commit.a, commit.b)).toBeCloseTo(2, 6);
+  });
+
+  it("works the same by press and release, the way the desk draws a Line (click, click)", () => {
+    const sheet = ring();
+    ensureDrawSession({ sheetId: "B1", tool: "line", circle: "radius", arc: "3point", stroke: defaultStroke() });
+    const first = resolveDrawPoint({ cursor: P(6 + 2 * Math.cos(-2.4), 4 + 2 * Math.sin(-2.4)), sheet, devices: [], zoom: 1, shift: false });
+    expect(beginDragOut({ pointerId: 1, point: first.point })).toBe(true);
+    expect(commitDragOut({ pointerId: 1, point: first.point, zoom: 1 })).toBeNull();
+    const end = P(1, 1.5);
+    const second = resolveDrawPoint({ cursor: end, sheet, devices: [], zoom: 1, shift: false });
+    beginDragOut({ pointerId: 2, point: second.point });
+    const commit = commitDragOut({ pointerId: 2, point: second.point, zoom: 1 }) as { type: string; a: Point; b: Point };
+    expect(commit.type).toBe("drawLine");
     expect(lineDist(P(6, 4), commit.a, commit.b)).toBeCloseTo(2, 6);
   });
 });

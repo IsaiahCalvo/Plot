@@ -66,16 +66,18 @@ function legendRowsHtml(document: PlotDocument): string {
     if (item.order !== undefined) changed.push(change(legendOrderKey(item.blockId), `${label} moved`));
     const mine = shownByHand || item.reworded || item.order !== undefined;
     const dot = mine ? `<span class="ov-dot" aria-label="You changed this row"></span>` : "";
-    return `<button type="button" class="seg-item fp-row${mine ? " is-override" : ""}" data-front-legend="${esc(item.blockId)}" data-show="${item.hidden ? "on" : "off"}" aria-pressed="${!item.hidden}" title="${item.hidden ? "Show" : "Hide"} this row on the Legend" ${off}><span>${dot}${esc(label)}</span><span class="fp-count">${esc(count)}</span></button>`;
+    // The eye hides or shows the row, as on a Layer (UI audit 24): a press on the row itself did, by surprise.
+    const eye = eyeButton(`data-front-legend="${esc(item.blockId)}" data-show="${item.hidden ? "on" : "off"}"`, item.hidden, `${item.hidden ? "Show" : "Hide"} ${label} on the Legend`, off);
+    return `<div class="fp-row fp-item${item.hidden ? " is-hidden" : ""}${mine ? " is-override" : ""}" role="listitem"><span>${dot}${esc(label)}</span><span class="fp-count">${esc(count)}</span>${eye}</div>`;
   }).join("");
   const mine = changed.length > 0 ? `<p class="pp-note">A dot marks a row you changed. Plot shows a row once its symbol is placed.</p><ul class="pc-changes fp-changes">${changed.join("")}</ul>` : "";
-  return `<p class="pp-note">The Legend lists the kinds you place. Press a row to show or hide it.</p><div class="fp-list" role="group" aria-label="Legend symbols">${list}</div>${mine}`;
+  return `<p class="pp-note">The Legend lists the kinds you place. Press a row's eye to show or hide it.</p><div class="fp-list" role="list" aria-label="Legend symbols">${list}</div>${mine}`;
 }
 
 /** The rows as they print, in order: his words in each, and Move up or down. */
 function legendWordsHtml(document: PlotDocument): string {
   const shown = legendSymbols(document);
-  if (shown.length === 0) return `<p class="pp-note">No rows print yet. Place a Device, or press a row above to show it.</p>`;
+  if (shown.length === 0) return `<p class="pp-note">No rows print yet. Place a Device, or press a row's eye above to show it.</p>`;
   const off = canEdit() ? "" : "disabled";
   const ro = canEdit() ? "" : `readonly tabindex="-1"`;
   const lines = shown.map((item, at) => {
@@ -92,15 +94,23 @@ function abbreviationRows(document: PlotDocument): string {
   const front = frontOf(document);
   const used = abbreviationsFor(document);
   const off = canEdit() ? "" : "disabled";
-  const hidden = front.abbreviationsHidden.map((code) => `<button type="button" class="seg-item fp-row fp-abbr" data-front-abbr-show="${esc(code)}" aria-pressed="false" ${off}><span>${esc(code)}</span><span class="fp-count">Hidden</span></button>`).join("");
+  // Each row has an eye, and a code you added an x, as a Layer has (UI audit 24): a press on the row hid a
+  // company code or deleted yours, with nothing on the row to say so.
+  const hidden = front.abbreviationsHidden.map((code) => `<div class="fp-row fp-abbr fp-item is-hidden" role="listitem"><span>${esc(code)}</span><span class="fp-count">Hidden</span>${eyeButton(`data-front-abbr-show="${esc(code)}"`, true, `Show ${code} on the Legend`, off)}</div>`).join("");
   const own = new Set(front.abbreviations.map((item) => item.code));
   const shown = used.map((item) => {
-    const attr = own.has(item.code) ? `data-front-abbr-remove="${esc(item.code)}" title="Remove this code"` : `data-front-abbr-hide="${esc(item.code)}" title="Hide this code on the Legend"`;
-    return `<button type="button" class="seg-item fp-row fp-abbr" ${attr} aria-pressed="true" ${off}><span>${esc(item.code)}</span><span class="fp-count">${esc(item.meaning)}</span></button>`;
+    const eye = eyeButton(`data-front-abbr-hide="${esc(item.code)}"`, false, `Hide ${item.code} on the Legend`, off);
+    const remove = own.has(item.code) ? `<button type="button" class="row-toggle fp-toggle" data-front-abbr-remove="${esc(item.code)}" aria-label="${esc(`Remove ${item.code}`)}" title="Remove" ${off}>${icon("x", 14)}</button>` : "";
+    return `<div class="fp-row fp-abbr fp-item" role="listitem"><span>${esc(item.code)}</span><span class="fp-count">${esc(item.meaning)}</span>${eye}${remove}</div>`;
   }).join("");
   const add = `${row("Code", input({ edit: "front-abbr-code", value: "", label: "New abbreviation code", placeholder: "EOL" }))}${row("Meaning", input({ edit: "front-abbr-meaning", value: "", label: "What the code means. Enter adds it", placeholder: "End of Line Resistor" }))}`;
   const note = `<p class="pp-note">${used.length} code${used.length === 1 ? "" : "s"} print, from the ${MASTER_ABBREVIATIONS.length}-code company list and the ones you add.</p>`;
-  return `${note}<div class="fp-list">${shown}${hidden}</div>${add}`;
+  return `${note}<div class="fp-list" role="list" aria-label="Abbreviations">${shown}${hidden}</div>${add}`;
+}
+
+/** A row's eye, the Layers pane's: pressed (eye crossed out) while the row is hidden. */
+function eyeButton(attrs: string, hidden: boolean, label: string, off: string): string {
+  return `<button type="button" class="row-toggle fp-toggle" ${attrs} aria-pressed="${hidden}" aria-label="${esc(label)}" title="${hidden ? "Show" : "Hide"}" ${off}>${icon(hidden ? "eyeoff" : "eye", 14)}</button>`;
 }
 
 function listRows(document: PlotDocument): string {
