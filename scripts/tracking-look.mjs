@@ -3,17 +3,17 @@
 // cross, follow a polar guide, and type a length on a guide. Pictures go in
 // docs/ui/tracking/; it prints one JSON line and fails when a check fails.
 // Point it at a dev server whose PLOT_JOBS_ROOT is a throwaway folder:
-//   node scripts/tracking-look.mjs http://127.0.0.1:5987 docs/ui/tracking 1440
+//   node scripts/tracking-look.mjs http://127.0.0.1:5987 docs/ui/tracking 1366 768
 import { chromium } from "playwright";
 import { openJob } from "./lib/oss-walk-kit.mjs";
 import { resetViewportJob, sheetOf, waitForJob } from "./lib/viewport-owns-kit.mjs";
 
-const [baseUrl, outDir, w = "1440"] = process.argv.slice(2);
-if (!baseUrl || !outDir) throw new Error("Usage: node scripts/tracking-look.mjs <base url> <out dir> [width]");
+const [baseUrl, outDir, w = "1366", h] = process.argv.slice(2);
+if (!baseUrl || !outDir) throw new Error("Usage: node scripts/tracking-look.mjs <base url> <out dir> [width] [height]");
 const width = Number(w);
 const phone = width < 600;
 const browser = await chromium.launch({ executablePath: process.env.PLOT_CHROMIUM ?? "/opt/pw-browsers/chromium" });
-const page = await (await browser.newContext({ viewport: { width, height: phone ? 844 : 900 } })).newPage();
+const page = await (await browser.newContext({ viewport: { width, height: Number(h ?? (phone ? 844 : 768)) } })).newPage();
 const errors = [];
 page.on("pageerror", (e) => errors.push(e.message));
 const checks = {};

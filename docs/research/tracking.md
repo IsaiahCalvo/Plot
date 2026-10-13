@@ -35,4 +35,6 @@ Extension, Parallel and Apparent Intersection snaps, AutoCAD's `TT` and `TK` tem
 
 ## Pictures
 
-`docs/ui/tracking/`, made by `node scripts/tracking-look.mjs <dev server> docs/ui/tracking 1440` (and `390`): picking up a point, two guides crossing, a polar guide, a length typed on a guide, and the Snap menu.
+`docs/ui/tracking/`, made by `node scripts/tracking-look.mjs <dev server> docs/ui/tracking 1366 768` (and `390 844`; the `-1440` set is the first run at 1440 x 900): picking up a point, two guides crossing, a polar guide, a length typed on a guide, and the Snap menu. The Snap menu fits a 768 px window.
+
+Checked by hand in the app on 2026-10-13, after the restart: Shift still holds a Line to 15° steps with no tracking tip; resting on a picked-up point again lets it go; Esc drops every picked-up point; F10 off and on hides and brings back the polar guide; Move picks up the polar guide from its base point, and a typed 1 moves the Line 1'-0" along it.

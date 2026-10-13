@@ -56,7 +56,8 @@ function middleware(options: FloatOptions) {
   return [
     offset({ mainAxis: options.gap ?? 0, crossAxis: options.slide ?? 0 }),
     flip({ ...bounds, crossAxis: true }),
-    shift({ ...bounds, crossAxis: true }),
+    // Fit the height to the room on the chosen side before shift runs: shift slides along both axes, so a
+    // menu taller than the room above its button (the Snap menu at 1024 x 768) slid down over the button.
     ...(options.fitHeight
       ? [
           size({
@@ -67,6 +68,7 @@ function middleware(options: FloatOptions) {
           }),
         ]
       : []),
+    shift({ ...bounds, crossAxis: true }),
   ];
 }
 
