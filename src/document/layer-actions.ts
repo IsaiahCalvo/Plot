@@ -8,6 +8,7 @@ import {
   LAYER_UNDERLAY,
   type Layer,
 } from "./layers.ts";
+import { isolateLayersOn, unisolateLayersOn } from "./layer-isolate.ts";
 import type { PickItem } from "./select.ts";
 import type { Section } from "./model.ts";
 import type { Shape } from "./shapes.ts";
@@ -24,9 +25,15 @@ export type LayerAction =
   | { readonly type: "deleteLayer"; readonly layerId: string; readonly moveTo: string | null }
   | { readonly type: "moveLayer"; readonly layerId: string; readonly toIndex: number }
   | { readonly type: "setLayerColor"; readonly layerId: string; readonly color: string }
-  | { readonly type: "moveItemsToLayer"; readonly sheetId: string; readonly items: readonly PickItem[]; readonly layerId: string };
+  | { readonly type: "moveItemsToLayer"; readonly sheetId: string; readonly items: readonly PickItem[]; readonly layerId: string }
+  /** AutoCAD's Plot / No Plot: shown on the desk, left out of the issued PDF, on every Sheet. */
+  | { readonly type: "setLayerPrint"; readonly layerId: string; readonly print: boolean }
+  /** LAYISO: hide every other Layer on the Sheet (the floor plan stays), remembering how they were. */
+  | { readonly type: "isolateLayers"; readonly sheetId: string; readonly layerIds: readonly string[] }
+  /** LAYUNISO: every Layer's Hide back to how it was before Isolate. */
+  | { readonly type: "unisolateLayers"; readonly sheetId: string };
 
-export const LAYER_ACTION_TYPES = ["addLayer", "deleteLayer", "moveLayer", "setLayerColor", "moveItemsToLayer"] as const;
+export const LAYER_ACTION_TYPES = ["addLayer", "deleteLayer", "moveLayer", "setLayerColor", "moveItemsToLayer", "setLayerPrint", "isolateLayers", "unisolateLayers"] as const;
 
 /** The parts of a Project a Layer edit touches. */
 export type LayerHost = {
@@ -82,6 +89,29 @@ function setColor(host: LayerHost, layerId: string, color: string): Partial<Laye
   return { layers: host.layers.map((layer) => (layer.id === layerId ? { ...layer, color: color.toLowerCase() } : layer)) };
 }
 
+function setPrint(host: LayerHost, layerId: string, print: boolean): Partial<LayerHost> {
+  requireLayerIn(host.layers, layerId);
+  return {
+    layers: host.layers.map((layer) => {
+      if (layer.id !== layerId) return layer;
+      const { noPrint: _was, ...rest } = layer;
+      return print ? rest : { ...rest, noPrint: true as const };
+    }),
+  };
+}
+
+/** One Sheet changed by `fn`; a Sheet that is not there is an error. */
+function onSheet(host: LayerHost, sheetId: string, fn: (sheet: Sheet) => Sheet): Partial<LayerHost> {
+  let found = false;
+  const sections = mapSheets(host, (sheet) => {
+    if (sheet.id !== sheetId) return sheet;
+    found = true;
+    return fn(sheet);
+  });
+  if (!found) throw new Error("That Sheet is not in this Project");
+  return { sections };
+}
+
 /** Every Opening on a Wall carries its own Layer, so a Wall's holes follow a delete too. */
 function relayerOpenings(shape: Shape, from: string, to: string): Shape {
   if (shape.geom.kind !== "wall" || !shape.geom.openings.some((opening) => opening.layerId === from)) return shape;
@@ -117,6 +147,9 @@ function deleteLayer(host: LayerHost, layerId: string, moveTo: string | null): P
     shapes: (moveTo === null ? sheet.shapes.filter((shape) => shape.layerId !== layerId) : sheet.shapes.map((shape) => (shape.layerId === layerId ? { ...shape, layerId: moveTo } : shape)))
       .map((shape) => relayerOpenings(shape, layerId, to(LAYER_OPENINGS))),
     layerStates: sheet.layerStates.filter((state) => state.layerId !== layerId),
+    ...(sheet.layerIsolation
+      ? { layerIsolation: { layerIds: sheet.layerIsolation.layerIds.filter((id) => id !== layerId), before: sheet.layerIsolation.before.filter((state) => state.layerId !== layerId) } }
+      : {}),
   }));
   const devices = moveTo === null
     ? host.devices.filter((device) => device.layerId !== layerId)
@@ -168,6 +201,12 @@ export function applyLayerAction(host: LayerHost, action: LayerAction): Partial<
       return setColor(host, action.layerId, action.color);
     case "moveItemsToLayer":
       return moveItems(host, action.sheetId, action.items, action.layerId);
+    case "setLayerPrint":
+      return setPrint(host, action.layerId, action.print);
+    case "isolateLayers":
+      return onSheet(host, action.sheetId, (sheet) => isolateLayersOn(sheet, host.layers, action.layerIds));
+    case "unisolateLayers":
+      return onSheet(host, action.sheetId, (sheet) => unisolateLayersOn(sheet, host.layers));
   }
 }
 

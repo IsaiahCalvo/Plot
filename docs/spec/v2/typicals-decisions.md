@@ -919,6 +919,14 @@ Isaiah asked (2026-10-07) why a separate blue box stood off the title block in T
 - 2026-10-07 (made by Claude, Isaiah may overrule): A closet's feed count on the riser stays inside its dashed box: a count too long for the room breaks at its commas into lines stacked over the feed ("(3) A7," over "(21) A1"). It ran across the MDF's dashed side on C01.
 - 2026-10-07 (made by Claude, Isaiah may overrule): The Project window lays its sections out in two columns, as a wide window should; its sections sat in one 600 px column. Two sections side by side share a height, so their bottom rules line up.
 
+### Layers 2: cadcraft's layer model (`docs/ui/layers-v2/README.md`)
+
+- 2026-10-13 (made by Claude, Isaiah may overrule): Don't print belongs to the Layer, on every Sheet, as AutoCAD's Plot / No Plot does. Hide and Lock stay per Sheet. A Don't print Layer shows on the desk and is left off every printed page: the issued set, a draft print and every added view.
+- 2026-10-13 (made by Claude, Isaiah may overrule): Devices on a Don't print Layer still count in the schedules (Camera, Door, Cable, BOM, Patching), the Legend and the TBD and link checks. Don't print hides a drawing, not a Device you are installing. The plan's own Issue checks (two Devices on one spot, tags too long to print) skip them, since they never reach the plan.
+- 2026-10-13 (made by Claude, Isaiah may overrule): Hide in one view (AutoCAD's VP Freeze) works on added views. The main view takes the Sheet's own Hide, because every desk tool (pick, snap, trim) reads the Sheet's Layers there. A Layer hidden on the Sheet is hidden in every view.
+- 2026-10-13 (made by Claude, Isaiah may overrule): Isolate hides every other Layer on the Sheet and leaves the floor plan as it was, so you still see where things are. It hides rather than fades: Plot has no faded state. Isolate works on the whole Sheet. Unisolate puts every Layer's Hide back exactly as it was before the first Isolate, and keeps any lock you changed meanwhile. The isolation is saved with the job, and Issue says when Layers are still isolated on a Sheet in the set.
+- 2026-10-13 (made by Claude, Isaiah may overrule): Match Layer (LAYMCH) moves the picked things onto the Layer of the next thing you click, as one undo step. With nothing picked it asks you to pick first and press Enter.
+
 ### UI audit 23 (`docs/ui/audit-ui/ROUND-23.md`)
 
 - 2026-10-13 (made by Claude, Isaiah may overrule): Under a drawing wide enough for two (a two-plywood wall), the key and the tables sit in two columns side by side, in their order, split where the two heights come closest: on G02 the key on the left, the Current and Terminations tables on the right. The column is then short enough for the Sheet to print the wall at full size, its words at Schneider's 6 pt (they were 5.31 pt). A narrower drawing (a rack, an enclosure, an existing wall) keeps them one under the other.
