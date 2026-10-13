@@ -6,7 +6,7 @@ import { runCommand } from "../src/agent/commands.ts";
 import { saveNewPlot } from "../src/document/files.ts";
 import { applyAction, createProject, findSheet, type PlotDocument } from "../src/document/index.ts";
 
-/** `plot shape list|hatches|style`: what an AI uses to set fills and outlines, one undo step a command. */
+/** `plot shape list|hatches|hatch|style`: what an AI uses to set fills and outlines, one undo step a command. */
 
 const JOB = "Style Job";
 let root = "";
@@ -72,5 +72,16 @@ describe("plot shape", () => {
     expect(await fails("shape", "style", JOB, line.id, "--fill", "solid")).toContain("Only a closed shape");
     expect(await fails("shape", "style", JOB, "zzzzzz", "--fill", "solid")).toContain("no shape zzzzzz");
     expect(await fails("shape", "style", JOB, rect.id)).toContain("Say what to change");
+  });
+
+  it("hatches the area around a spot, as the Hatch tool (H) does, one undo step", async () => {
+    const sheet = (await ok("sheet", "list", JOB)).find((s: { kind: string }) => s.kind === "plan").sheet as string;
+    const reply = await ok("shape", "hatch", JOB, sheet, "--at", "3,3", "--fill", "hatch:NET3", "--fill-color", "1e6fd9");
+    expect(reply.shape.kind).toBe("polyline");
+    expect(reply.shape.fill).toMatchObject({ kind: "hatch", pattern: "NET3", color: "#1e6fd9", word: "Triangle grid" });
+    expect(await fails("shape", "hatch", JOB, sheet, "--at", "9,9")).toContain("close on every side");
+    expect(await fails("shape", "hatch", JOB, sheet, "--at", "3")).toContain("two numbers");
+    await ok("undo", JOB);
+    expect((await ok("shape", "list", JOB, sheet)).map((s: { kind: string }) => s.kind)).toEqual(["rectangle", "line"]);
   });
 });

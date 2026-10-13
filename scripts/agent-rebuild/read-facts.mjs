@@ -98,7 +98,7 @@ function readPatching(pages) {
 }
 
 function readCameras(pages) {
-  const heads = ["Name", "Floor", "Location", "Camera Type", "Device Description", "In/Out", "Surface", "Type", "Installation", "Cables", "Manufacturer", "Number", "Part Number 1", "Number 2", "Detail", "Height", "Lens (H)", "To", "Heading", "Purpose", "Reach"];
+  const heads = ["Name", "Floor", "Location", "Camera Type", "Device Description", "In/Out", "Surface", "Type", "Installation", "Cables", "Manufacturer", "Number", "Part Number 1", "Number 2", "Detail", "Height", "Lens (H)", "Angle", "Heading", "Purpose", "Reach"];
   return pages.flatMap((page) => readTable(page.lines, heads, { key: TAG }));
 }
 

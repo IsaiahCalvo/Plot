@@ -1,0 +1,202 @@
+import type { Device } from "../document/device.ts";
+import { distance, type Point } from "../document/geom.ts";
+import type { Sheet } from "../document/sheet.ts";
+import { apertureInches, type DeviceSnap, type SnapAxis, type SnapHit } from "../document/snap.ts";
+import { DWELL_MS, lockPath, pointAlong, Tracker, trackConfig, trackObjects, type Track, type TrackPath } from "../document/snap-tracking.ts";
+import { DEFAULT_POLAR_DEG } from "../document/tool-settings.ts";
+import { formatAngle, formatLength, px } from "./canvas-feedback.ts";
+import { PX_PER_IN } from "./camera.ts";
+import { liveViewportTurn, screenDeltaToPlan } from "./viewport-camera.ts";
+
+/**
+ * The desk's side of object snap tracking (F11) and polar tracking (F10):
+ * one Tracker for whatever tool is asking for a point, the dwell timer, and
+ * the dotted guides, `+` marks and tooltip. The model is
+ * src/document/snap-tracking.ts; draw-ui.ts and edit-command.ts call in here.
+ */
+
+/** Screen pixels the pointer may sit off a guide and still slide on it. */
+export const TRACK_TOL_PX = 6;
+
+let objectTrack = true;
+let polarTrack = true;
+let polarDeg = DEFAULT_POLAR_DEG;
+
+const tracker = new Tracker();
+
+/** His settings (tool-settings.ts), applied by main.ts. */
+export function setTracking(next: { objectTrack: boolean; polarTrack: boolean; polarDeg: number }): void {
+  objectTrack = next.objectTrack;
+  polarTrack = next.polarTrack;
+  polarDeg = next.polarDeg;
+  if (!objectTrack) tracker.clear();
+}
+
+export function trackingState(): { objectTrack: boolean; polarTrack: boolean; polarDeg: number } {
+  return { objectTrack, polarTrack, polarDeg };
+}
+
+/** The tool ended or changed: acquired points go, as AutoCAD drops them. */
+export function clearTracking(): void {
+  tracker.clear();
+  if (timer !== null) clearTimeout(timer);
+  timer = null;
+}
+
+export function acquiredPoints(): readonly Point[] {
+  return tracker.acquired.map((a) => a.at);
+}
+
+export function lastTrack(): Track | null {
+  return tracker.last;
+}
+
+/** Something else placed the point: no guide or tooltip for it. */
+export function dropTrack(): void {
+  tracker.last = null;
+}
+
+// The pointer rests without moving, so nothing calls back after the dwell. The
+// last pointer move is sent again then, and the tool's own handler looks again.
+let timer: ReturnType<typeof setTimeout> | null = null;
+let lastMove: { target: EventTarget; init: PointerEventInit } | null = null;
+
+function watchPointer(): void {
+  const marks = window as unknown as Record<string, boolean>;
+  if (marks.__plotTrackPointer) return;
+  marks.__plotTrackPointer = true;
+  window.addEventListener(
+    "pointermove",
+    (event) => {
+      if (!event.target) return;
+      const { clientX, clientY, shiftKey, altKey, ctrlKey, metaKey, pointerId, pointerType } = event;
+      lastMove = { target: event.target, init: { clientX, clientY, shiftKey, altKey, ctrlKey, metaKey, pointerId, pointerType, bubbles: true, cancelable: true, composed: true } };
+    },
+    { capture: true, passive: true },
+  );
+}
+
+/**
+ * The snap under the pointer this move (or none). Resting on one for the
+ * dwell acquires it; a snap wins over tracking, so the last track is dropped.
+ */
+export function noteSnap(hit: SnapHit | null, snapOn: boolean): void {
+  if (typeof window !== "undefined") watchPointer();
+  const cand = objectTrack && snapOn && hit && hit.kind !== "nearest" ? { at: hit.point, kind: hit.kind } : null;
+  const pending = tracker.hover(cand, typeof performance !== "undefined" ? performance.now() : Date.now());
+  if (hit) tracker.last = null;
+  if (timer !== null) clearTimeout(timer);
+  timer = null;
+  if (pending && typeof window !== "undefined") {
+    timer = setTimeout(() => {
+      timer = null;
+      const move = lastMove;
+      if (move && (move.target as Node).isConnected !== false) move.target.dispatchEvent(new PointerEvent("pointermove", move.init));
+    }, DWELL_MS + 30);
+  }
+}
+
+/**
+ * Where tracking puts the pointer when no snap took it, or null. With the
+ * segment locked (Shift, or square), only crossings on that lock count; with
+ * polar on, the lock itself is shown and measured as a polar guide.
+ */
+export function trackPoint(input: {
+  cursor: Point;
+  sheet: Sheet;
+  devices: readonly Device[];
+  zoom: number;
+  base: Point | null;
+  axis: SnapAxis | null;
+  deviceSnap: DeviceSnap;
+  snapOn: boolean;
+  /** The building axis polar angles start from, if the Sheet has one. */
+  baseDeg?: number | null;
+}): Track | null {
+  if (!objectTrack && !polarTrack) {
+    tracker.last = null;
+    return null;
+  }
+  const cfg = trackConfig({ otrack: objectTrack && input.snapOn, polar: polarTrack, polarDeg, baseDeg: input.baseDeg ?? 0 });
+  const objects = input.snapOn ? trackObjects(input) : [];
+  const query = { cursor: input.cursor, aperture: apertureInches(input.zoom), tol: apertureInches(input.zoom, TRACK_TOL_PX), cfg, base: input.base, objects };
+  if (!input.axis) return tracker.track(query);
+  const lock = lockPath(input.axis.from, input.axis.angleRad);
+  const hit = tracker.trackOnLock(lock, query);
+  if (!hit && polarTrack) {
+    const t = (input.cursor.xIn - lock.from.xIn) * lock.dir.xIn + (input.cursor.yIn - lock.from.yIn) * lock.dir.yIn;
+    if (t > 0) tracker.last = { point: { xIn: lock.from.xIn + lock.dir.xIn * t, yIn: lock.from.yIn + lock.dir.yIn * t }, paths: [lock], object: false };
+  }
+  return hit;
+}
+
+/** Direct distance entry: the typed length along the guide the pointer is on, or null. */
+export function typedOnGuide(distanceIn: number): Point | null {
+  return pointAlong(tracker.last, distanceIn);
+}
+
+const NAMES: Readonly<Record<string, string>> = {
+  endpoint: "Endpoint",
+  midpoint: "Midpoint",
+  center: "Center",
+  intersection: "Intersection",
+  perpendicular: "Perpendicular",
+  quadrant: "Quadrant",
+  tangent: "Tangent",
+};
+
+function pathName(path: TrackPath): string {
+  return path.kind === "polar" ? "Polar" : (NAMES[path.snap ?? ""] ?? "Point");
+}
+
+/** The tooltip: "Endpoint: 3'-4" < 90°", two guides at a crossing, or where a guide meets a line. */
+export function trackTip(track: Track, scale: number | null): string {
+  const [a, b] = track.paths;
+  if (!a) return "";
+  if (b) return `${pathName(a)} < ${formatAngle(a.deg)}, ${pathName(b)} < ${formatAngle(b.deg)}`;
+  if (track.object) return `Intersection: ${pathName(a)} < ${formatAngle(a.deg)}`;
+  return `${pathName(a)}: ${formatLength(distance(a.from, track.point), scale)} < ${formatAngle(a.deg)}`;
+}
+
+function escapeText(text: string): string {
+  return text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+}
+
+function n(value: number): string {
+  return Number.isFinite(value) ? String(Math.round(value * 1000) / 1000) : "0";
+}
+
+/** The `+` on each acquired point, the dotted guides and the tooltip, in overlay units. */
+export function trackingSvg(zoom: number, scale: number | null): string {
+  const parts: string[] = [];
+  const arm = px(4, zoom);
+  const w = n(px(1.5, zoom));
+  for (const a of tracker.acquired) {
+    const x = a.at.xIn * PX_PER_IN;
+    const y = a.at.yIn * PX_PER_IN;
+    parts.push(`<path class="track-acquired" stroke-width="${w}" d="M${n(x - arm)} ${n(y)} H${n(x + arm)} M${n(x)} ${n(y - arm)} V${n(y + arm)}" />`);
+  }
+  const track = tracker.last;
+  if (track) {
+    const past = px(60, zoom) / PX_PER_IN;
+    const dash = `${n(px(2, zoom))} ${n(px(3, zoom))}`;
+    for (const path of track.paths) {
+      const end = { xIn: track.point.xIn + path.dir.xIn * past, yIn: track.point.yIn + path.dir.yIn * past };
+      parts.push(`<path class="track-guide" stroke-width="${n(px(1, zoom))}" stroke-dasharray="${dash}" d="M${n(path.from.xIn * PX_PER_IN)} ${n(path.from.yIn * PX_PER_IN)} L${n(end.xIn * PX_PER_IN)} ${n(end.yIn * PX_PER_IN)}" />`);
+    }
+    parts.push(tipSvg(track.point, trackTip(track, scale), zoom));
+  }
+  return parts.join("");
+}
+
+/** The tooltip below and right of the point, upright on the screen in a turned view. */
+function tipSvg(at: Point, text: string, zoom: number): string {
+  const view = liveViewportTurn();
+  const off = screenDeltaToPlan(px(16, zoom), px(18, zoom), view);
+  const h = px(18, zoom);
+  const w = px(text.length * 6.3 + 14, zoom);
+  const font = px(11, zoom);
+  const x = at.xIn * PX_PER_IN + off.dx;
+  const y = at.yIn * PX_PER_IN + off.dy;
+  return `<g class="track-tip" data-track-tip transform="translate(${n(x)} ${n(y)}) rotate(${n(-view)})"><rect x="0" y="0" width="${n(w)}" height="${n(h)}" rx="${n(px(4, zoom))}" /><text x="${n(px(7, zoom))}" y="${n(h / 2 + font * 0.36)}" font-size="${n(font)}">${escapeText(text)}</text></g>`;
+}

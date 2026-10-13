@@ -1,4 +1,5 @@
 import type { PlotDocument } from "./model.ts";
+import { plural } from "./tables/spec.ts";
 import { customKind, customPageOf } from "./tables/custom.ts";
 import { drawingNumber, holdsDevices, type Sheet } from "./sheet.ts";
 import { closetLabel, closetPlanOf } from "./closets.ts";
@@ -72,7 +73,7 @@ function sectionOf(doc: PlotDocument, sheet: Sheet): SectionLike | undefined {
   return doc.sections.find((section) => section.sheets.some((one) => one.id === sheet.id));
 }
 
-const plural = (count: number, one: string, many = one.replace(/^(\S+)/, "$1s")): string => `${count} ${count === 1 ? one : many}`;
+// One plural for every count (tables/spec.ts): the noun takes the s, so "37 cable types", not "37 cables type" (UI audit 23).
 
 function placedCount(doc: PlotDocument, only?: ReadonlySet<string>): { count: number; sheets: string[] } {
   const placed = doc.devices.filter((device) => device.placement.kind === "placed" && (!only || only.has(device.id)));

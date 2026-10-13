@@ -1,4 +1,5 @@
 import type { SheetLayerState } from "./layers.ts";
+import type { LayerIsolation } from "./layer-isolate.ts";
 import type { Marker, NotesFrame } from "./notes.ts";
 import type { SheetTable } from "./sheet-table.ts";
 import type { SheetView } from "./sheet-view.ts";
@@ -102,6 +103,8 @@ export type Sheet = {
   readonly markers: readonly Marker[];
   readonly shapes: readonly Shape[];
   readonly layerStates: readonly SheetLayerState[];
+  /** AutoCAD's LAYISO: the Layers kept and how the Sheet's Layers were before (layer-isolate.ts). Absent when none. */
+  readonly layerIsolation?: LayerIsolation;
   /** Cable pathways (pathways.ts). Absent on a Sheet that has none, so old jobs read and save unchanged. */
   readonly pathways?: readonly Pathway[];
   /** Enlarged closet plans: zoomed frames on the same floor plan (enlarged-plans.ts). Absent when none. */

@@ -15,9 +15,19 @@ Every CAD program uses the same pattern model: AutoCAD's `.pat` text file. Each 
 | **dxf-parser / three-dxf** (JS) | MIT | No pattern tables; they read HATCH entities only | Nothing to take. |
 | **AutoCAD `acad.pat`** | Autodesk's file | Yes | Do not copy the file itself. The numbers are the industry standard, and we take them through ezdxf's MIT table. |
 
-**Picked: ezdxf's pattern table and its `.pat` compiler.** `vendor/hatch-patterns/plot.pat` holds 20 patterns in inches, converted from ezdxf (its MIT notice beside it). `src/document/hatch.ts` ports ezdxf's `PatternFileCompiler` and lays each family of lines across a shape's box. The desk clips them with an SVG `clipPath`; the PDF clips the same segments with a `W n` clip path, so screen and paper match line for line. Size: about 5 KB of text, no runtime dependency.
+**Picked: ezdxf's pattern table and its `.pat` compiler.** `vendor/hatch-patterns/plot.pat` holds 20 patterns in inches (24 since hatch v2, below), converted from ezdxf (its MIT notice beside it). `src/document/hatch.ts` ports ezdxf's `PatternFileCompiler` and lays each family of lines across a shape's box. The desk clips them with an SVG `clipPath`; the PDF clips the same segments with a `W n` clip path, so screen and paper match line for line. Size: about 5 KB of text, no runtime dependency.
 
 Scale follows AutoCAD: 1 is the `.pat` size on paper (ANSI31 lines 1/8 in apart). Plot refuses 0 and anything outside 0.01 to 20. AutoCAD draws AR-CONC, AR-SAND and GRAVEL at a building's size, so a new hatch of those starts 0.05 to 0.15 times smaller to read like the rest on paper. When a huge shape at a tiny scale would need more than 20,000 strokes, it spaces the lines out evenly instead, the same on the desk and the PDF.
+
+## Hatch v2: CADCraft's sweep, four patterns and pick-point hatching (2026-10-13)
+
+[CADCraft](https://github.com/storytold/cadcraft) (MIT OR Apache-2.0, a clean-room AutoCAD clone in Rust) carries 22 patterns (`crates/doc/src/library.rs`), a hatch line generator (`crates/render/src/hatch.rs`) and a pick-point boundary tracer (`crates/geom/src/region.rs`). Compared with Plot:
+
+- **Patterns.** 18 of its 22 are ones Plot already had from ezdxf, with the same numbers (CADCraft's AR-CONC and AR-SAND are its own drawings, so Plot keeps ezdxf's). Plot took the four it lacked: DASH, NET3, ZIGZAG and GRASS. SOLID is Plot's Solid fill.
+- **Generator.** Both use AutoCAD's model the same way: the pattern's origin at the drawing's 0,0, the family origin turned by the hatch angle and scaled, the step in the line's own frame, dashes anchored one shift further along each line. On a box, every stroke matched within 0.00001 in, for every pattern at three scales and angles. The difference was clipping: Plot drew each family across the shape's whole box and left the clip to SVG and the PDF's `W n`. Plot now sweeps each family across the rings and cuts it at their edges and holes (even-odd) first, as CADCraft does. Desk and PDF still draw the same list, inside the same clip. A round or slanted area takes a third to half fewer strokes, and a dot on an edge is whole or absent instead of cut in half.
+- **Pick point.** `region.rs` splits every segment where it crosses another, merges ends within a tolerance, and traces the face around the click by always taking the sharpest left turn; every closed group inside that face that does not touch it is an island. Plot ported it with its 13 tests (`src/document/hatch-region.ts`) and builds the graph once per Sheet version, so hovering stays quick. One change: a long slanted segment registers in the grid cells along it, where CADCraft samples a coarse band of its box and can miss a crossing.
+
+The Hatch tool (H) uses it: `docs/ui/hatch-v2/README.md`.
 
 ## Color picker
 

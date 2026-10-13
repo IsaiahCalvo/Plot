@@ -4,7 +4,9 @@ import { constrainSegmentTo15, type Point } from "../document/geom.ts";
 import type { PlotAction, PlotDocument, PickItem } from "../document/model.ts";
 import { pageScaleOf } from "../document/scale.ts";
 import type { Sheet } from "../document/sheet.ts";
-import { snapPoint } from "../document/snap.ts";
+import { snapPoint, type SnapHit } from "../document/snap.ts";
+import { crossSvg, snapGlyphSvg } from "./canvas-feedback.ts";
+import { noteSnap, trackingSvg, trackPoint } from "./tracking-ui.ts";
 import { promptHtml } from "../shell/command-bar.ts";
 import { armTool, selectItems, statusFacts } from "../shell/contracts.ts";
 import { repaintEditBar } from "./edit-bar.ts";
@@ -59,14 +61,27 @@ export function repaint(): void {
   paintPreview();
 }
 
-/** Snapped like a drawn point, and Shift holds 15° from the base. */
+/** The snap the pointer is on, marked the way a drawing tool marks it. */
+let editSnap: SnapHit | null = null;
+
+/**
+ * Snapped like a drawn point, then object snap and polar tracking (F11, F10)
+ * from the base point, and Shift holds 15° from the base.
+ */
 export function snapped(raw: Point, shift: boolean): Point {
   const s = editSession();
   if (!desk || !s) return raw;
   const from = s.points[s.points.length - 1] ?? null;
-  const hit = statusFacts.get().snapOn ? snapPoint({ cursor: raw, sheet: desk.sheet, devices: desk.document.devices, from, zoom: desk.zoom(), deviceSnap: "last" }) : null;
+  const snapOn = statusFacts.get().snapOn;
+  const devices = desk.document.devices;
+  const hit = snapOn ? snapPoint({ cursor: raw, sheet: desk.sheet, devices, from, zoom: desk.zoom(), deviceSnap: "last" }) : null;
+  noteSnap(hit, snapOn);
+  editSnap = hit;
   if (hit) return hit.point;
-  return from && shift ? constrainSegmentTo15(from, raw, true) : raw;
+  const held = from && shift ? constrainSegmentTo15(from, raw, true) : null;
+  const axis = from && held ? { from, angleRad: Math.atan2(held.yIn - from.yIn, held.xIn - from.xIn) } : null;
+  const guided = trackPoint({ cursor: raw, sheet: desk.sheet, devices, zoom: desk.zoom(), base: from, axis, deviceSnap: "last", snapOn });
+  return guided?.point ?? held ?? raw;
 }
 
 export function paintPreview(): void {
@@ -75,8 +90,10 @@ export function paintPreview(): void {
   const overlay = editOverlay(desk.desk, desk.sheet);
   const zoom = desk.zoom();
   const base = s.points[0];
+  const glyph = editSnap && !s.picking ? crossSvg(editSnap.point, zoom, 15) + snapGlyphSvg(editSnap, zoom) : "";
+  const tracking = s.picking ? "" : glyph + trackingSvg(zoom, scaleOf(desk.sheet));
   if (s.picking || !base) {
-    paintEditOverlay(overlay, "", "", zoom);
+    paintEditOverlay(overlay, "", tracking, zoom);
     return;
   }
   const items = currentItems();
@@ -88,7 +105,7 @@ export function paintPreview(): void {
     const typed = s.tool === "move" || s.tool === "copy" || s.tool === "array" ? targetPoint(base, s.cursor, scaleOf(desk.sheet), s.aim ?? s.cursor) : null;
     marks = bandSvg(base, typed ?? s.cursor, zoom, scaleOf(desk.sheet));
   }
-  paintEditOverlay(overlay, plan ? ghostSvg(picks, plan.placements) : "", marks, zoom);
+  paintEditOverlay(overlay, plan ? ghostSvg(picks, plan.placements) : "", marks + tracking, zoom);
 }
 
 /** Sends one action; a once command then hands the desk back to Select with the result picked. */
@@ -97,9 +114,10 @@ export function send(action: PlotAction, word: string, once: boolean, step?: { l
   if (!host) return false;
   const before = new Set(desk?.sheet.shapes.map((shape) => shape.id) ?? []);
   const ok = step ? host.run(action, word, step) : host.run(action, word);
-  if (ok && (action.type === "offsetLine" || action.type === "filletLines" || action.type === "chamferLines") && desk) {
+  const corner = action.type === "filletLines" || action.type === "chamferLines" || action.type === "filletPolyline" || action.type === "chamferPolyline";
+  if (ok && (action.type === "offsetLine" || action.type === "drawTangentCircle" || corner) && desk) {
     // The model leaves these picks alone; Rayon leaves the result picked.
-    const kept = action.type === "offsetLine" ? [] : [action.firstId, action.secondId];
+    const kept = action.type === "filletLines" || action.type === "chamferLines" ? [action.firstId, action.secondId] : action.type === "filletPolyline" || action.type === "chamferPolyline" ? [action.shapeId] : [];
     const made = desk.sheet.shapes.filter((shape) => !before.has(shape.id) || kept.includes(shape.id));
     if (made.length > 0) setPicks(made.map((shape) => ({ kind: "shape" as const, id: shape.id })));
   }

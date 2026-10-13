@@ -105,7 +105,8 @@ export function shapePrintPaths(shape: Shape): PrintPath[] {
     // The line only; its labels name a Sheet, so print-match-lines.ts sets them with the Project in hand.
     out.push(polyPath([geom.a, geom.b], false));
   } else if (geom.kind === "polyline") {
-    out.push(polyPath(geom.points, geom.closed));
+    // A hatch region prints its Fill only; the lines it filled print their own edges.
+    if (geom.region !== "hatch") out.push(polyPath(geom.points, geom.closed));
   } else if (geom.kind === "pen") {
     out.push(polyPath(geom.points, false));
   } else if (geom.kind === "rectangle") {

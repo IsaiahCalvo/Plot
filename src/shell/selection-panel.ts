@@ -389,6 +389,9 @@ const SHAPE_WORD: Record<string, string> = {
 };
 
 function shapeWord(shape: Shape): string {
+  if (shape.geom.kind === "polyline" && shape.geom.region === "hatch") {
+    return "Hatch";
+  }
   if (shape.geom.kind === "polyline" && shape.geom.closed) {
     return "Polygon";
   }
@@ -401,7 +404,7 @@ function lengthOf(shape: Shape): number | null {
   if (geom.kind === "line" || geom.kind === "arrow") {
     return Math.hypot(geom.b.xIn - geom.a.xIn, geom.b.yIn - geom.a.yIn);
   }
-  if (geom.kind === "polyline") {
+  if (geom.kind === "polyline" && geom.region !== "hatch") {
     const pts = geom.closed ? [...geom.points, geom.points[0]!] : geom.points;
     let total = 0;
     for (let i = 1; i < pts.length; i += 1) {

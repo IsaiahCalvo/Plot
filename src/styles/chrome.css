@@ -2849,14 +2849,9 @@ label.dock-btn {
   translate: none;
 }
 
-/* The Snap menu's legend: the canvas's own glyphs, in the snap violet. */
+/* The Snap menu's marks: the canvas's own glyphs, in the snap violet; each row turns its snap on or off. */
 #app .snap-legend {
-  cursor: default;
   color: var(--ink-body);
-}
-
-#app .snap-legend:hover {
-  background: transparent;
 }
 
 .snap-legend-glyph {
