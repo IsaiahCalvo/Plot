@@ -141,6 +141,8 @@ const NAMES: Readonly<Record<string, string>> = {
   center: "Center",
   intersection: "Intersection",
   perpendicular: "Perpendicular",
+  quadrant: "Quadrant",
+  tangent: "Tangent",
 };
 
 function pathName(path: TrackPath): string {
