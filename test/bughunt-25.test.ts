@@ -8,6 +8,11 @@ import { parsePlot, type PlotDocument } from "../src/document/model.ts";
 import { setWarnings, setWarningText } from "../src/document/issue-checks.ts";
 import { findItemCommands } from "../src/shell/find-commands.ts";
 import { panelAction } from "../src/shell/selection-panel.ts";
+import { typicalsInSet } from "../src/document/detail-sheets.ts";
+import { bubbleWordsOf } from "../src/document/tag-bubble.ts";
+import { coverItems } from "../src/document/front-layout-cover.ts";
+import { panelSheetColumn } from "../src/document/panel-sheets.ts";
+import { allSheets, drawingNumber } from "../src/document/sheet.ts";
 
 let root = "";
 
@@ -69,5 +74,50 @@ describe("bughunt 25: bughunt 24's left list", () => {
     expect(reply.ok ? "" : reply.error).toBe("Give --out a file name, like Set.pdf, not a full path. The PDF goes in the job folder.");
     const win = await runCommand(root, ["job", "issue", "Wing", "--out", "C:\\Users\\me\\Set.pdf"]);
     expect(win.ok).toBe(false);
+  });
+});
+
+describe("bughunt 25: the school wing", () => {
+  it("prints no detail and no bubble codes for a Typical only Remove or Existing Devices use", async () => {
+    const JOB = "School";
+    await ok("job", "new", JOB, "--name", "School");
+    await ok("device", "add", JOB, "--block", "Verkada CD43", "--sheet", "B01", "--at", "4,8");
+    await ok("device", "add", JOB, "--block", "C", "--sheet", "B01", "--at", "6,8");
+    await ok("device", "add", JOB, "--block", "C", "--sheet", "B01", "--at", "8,8");
+    const [, old1, old2] = docOf(JOB).devices.map((d) => d.name);
+    const oldTypical = docOf(JOB).devices.find((d) => d.name === old1)!.typical;
+    expect(oldTypical?.kind).toBe("ref");
+    const oldId = (oldTypical as { typicalId: string }).typicalId;
+    expect(typicalsInSet(docOf(JOB)).map((t) => t.id)).toContain(oldId);
+    await ok("device", "status", JOB, old1!, "remove");
+    await ok("device", "status", JOB, old2!, "existing");
+    const doc = docOf(JOB);
+    // The old cameras' Typical (the generic mini-dome) prints on no detail page and is not on the Legend.
+    expect(typicalsInSet(doc).map((t) => t.id)).not.toContain(oldId);
+    for (const name of [old1, old2]) expect(bubbleWordsOf(doc, doc.devices.find((d) => d.name === name)!)).toEqual({ name, cable: "--", typical: "--" });
+    expect(bubbleWordsOf(doc, doc.devices[0]!).typical).not.toBe("--");
+  });
+
+  it("keeps the blank line under the cover's name and a wrapped Systems line tight", () => {
+    const facts = { projectName: "Elm Street Elementary North Wing", site: "", address: "", submittal: "", systems: "Access Control, Video Surveillance, Intercom and Network", date: "", jobNumber: "26-250", revision: "", basis: "", company: { address: "1 Main St, Town, NJ 07000", phone: "", site: "" } };
+    const words = coverItems(facts as never, 32.5, 22.9).filter((item) => item.kind === "text") as unknown as { y: number; text: string; anchor: string }[];
+    const at = (start: string) => words.find((item) => item.anchor === "middle" && item.text.startsWith(start))!.y;
+    // The name wraps at this width ("... North", "Wing"); the Systems line sits a blank line under it, and its second piece close under its first.
+    expect(at("Access") - at("Wing")).toBeCloseTo(2.3, 2);
+    expect(at("and Network") - at("Access")).toBeCloseTo(0.89, 2);
+  });
+
+  it("keeps H02's Power Budget inside the frame when an intercom and three doors share the panel", async () => {
+    const JOB = "Panel";
+    await ok("job", "new", JOB, "--name", "Panel");
+    await ok("device", "add", JOB, "--block", "IC", "--sheet", "B01", "--at", "3,8", "--door", "100");
+    for (const [x, door] of [[5, "101"], [7, "102"], [9, "103"]] as const) await ok("device", "add", JOB, "--block", "CR", "--sheet", "B01", "--at", `${x},8`, "--door", door);
+    await ok("device", "add", JOB, "--block", "ACP", "--sheet", "B01", "--at", "11,8");
+    await ok("panel", "set", JOB, "ACP-1-01", "--model", "AC42");
+    const doc = docOf(JOB);
+    const sheet = allSheets(doc).find((s) => drawingNumber(s.id) === "H02")!;
+    const column = panelSheetColumn(doc as never, sheet, () => "L01")!;
+    const right = Math.max(...column.drawing.prims.flatMap((p) => (p.t === "rect" ? [p.x + p.w] : p.t === "line" ? [p.x1, p.x2] : [])));
+    expect(right).toBeLessThan(column.box.w - 0.2);
   });
 });

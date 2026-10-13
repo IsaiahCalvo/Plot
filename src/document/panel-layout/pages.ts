@@ -141,7 +141,8 @@ function drawType(ink: Ink, type: PanelType, w: number, h: number, sheetOf: Shee
   const tables = build.family === "lens" ? [] : [terminationTable(build, sheetOf), budgetTable(build)];
   const rightW = Math.max(WIRING_W, ...tables.map((t) => columnWidths(t).reduce((sum, v) => sum + v, 0)));
   // The views take the rest of the width and every inch of height the key and notes leave, as SEC-H03 fills its page.
-  const leftW = Math.max(w * 0.47, w - LEFT - MARGIN - 0.6 - rightW);
+  // The views give up width before the tables cross the frame: a wide Power Budget took the page past it (bughunt 25).
+  const leftW = Math.max(w * 0.4, w - LEFT - MARGIN - 0.6 - rightW);
   // The drawing title centers over the panel views, as SEC-H03 centers its own and the detail Sheets center theirs (UI audit 2).
   ink.text(LEFT + leftW / 2, PANEL_TITLE_BASELINE_IN, `Panel Type ${type.letter} – Layout Details (${build.panel.tag})`, PT.title, { anchor: "middle", bold: true });
   const trial = new Ink();

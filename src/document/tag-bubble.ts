@@ -1,6 +1,7 @@
 import type { CableType } from "./cable-types.ts";
 import { cableSpecText, TBD_TEXT, typicalSlotText, type TypicalSlot } from "./device-links.ts";
 import type { Device } from "./device.ts";
+import { isWork } from "./device-status.ts";
 import { bubbleWordWidthIn } from "./print-tag-font.ts";
 import type { TagStyle } from "./typical-actions.ts";
 import { typicalHasForm } from "./typical-drawing.ts";
@@ -60,6 +61,8 @@ const NAME_ROW = 0.37;
 const CODE_ROW = 0.4;
 
 export function bubbleTextOf(host: BubbleHost, device: Device): BubbleText {
+  // An Existing or Remove Device gets no cable and no Typical from EDC: its halves print "--" (bughunt 25).
+  if (!isWork(device)) return { name: device.name, cable: "", typical: "" };
   return {
     name: device.name,
     cable: compactCableText(cableSpecText(device.cable, host.cableTypes ?? []), host.cableTypes ?? []),

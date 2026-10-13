@@ -1,6 +1,7 @@
 import { withLiveNotes } from "./typical-note-refs.ts";
 import type { NoteRefHost } from "./note-refs.ts";
 import type { Device, Stencil } from "./device.ts";
+import { isWork } from "./device-status.ts";
 import { PANEL_SECTION, PANEL_SECTION_TITLE, panelLayoutPages, panelPageKey, type PanelSheetHost } from "./panel-sheets.ts";
 import { panelPageTitle } from "./panel-layout/pages.ts";
 import { refreshPage, type PageWant } from "./recipes/generated.ts";
@@ -35,11 +36,15 @@ export function isDetailSheet(sheet: Pick<Sheet, "kind">): boolean {
   return sheet.kind === "detail";
 }
 
-/** Typicals Plot prints: every one a Device points at, and every pinned one. */
+/**
+ * Typicals Plot prints: every one EDC's work points at (a New or relocated
+ * Device), and every pinned one. A Typical only Existing or Remove Devices
+ * name installs nothing, so it prints no detail (bughunt 25).
+ */
 export function typicalsInSet(host: Pick<DetailHost, "typicals" | "devices">): Typical[] {
   const used = new Set<string>();
   for (const device of host.devices) {
-    if (device.typical?.kind === "ref") used.add(device.typical.typicalId);
+    if (device.typical?.kind === "ref" && isWork(device)) used.add(device.typical.typicalId);
   }
   return host.typicals.filter((typical) => typical.pinned || used.has(typical.id)).sort(compareTypicals);
 }
