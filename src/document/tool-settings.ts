@@ -19,7 +19,7 @@ export const TOOL_SETTINGS_FILE = "plot-tool-settings.json";
 /** The drawing tools that remember their own paint. */
 export const PAINT_TOOLS = [
   "line", "arrow", "polyline", "polygon", "rectangle", "circle", "arc",
-  "pen", "freehand", "cloud", "text", "callout",
+  "pen", "freehand", "cloud", "text", "callout", "hatch",
 ] as const;
 export type PaintTool = (typeof PAINT_TOOLS)[number];
 
@@ -38,7 +38,7 @@ export type ToolPaint = {
 };
 
 /** The tools whose shapes have an inside, so their next shape takes a Fill. */
-export const FILL_TOOLS: readonly PaintTool[] = ["polygon", "rectangle", "circle", "cloud"];
+export const FILL_TOOLS: readonly PaintTool[] = ["polygon", "rectangle", "circle", "cloud", "hatch"];
 
 export type ToolPreset = {
   readonly id: string;

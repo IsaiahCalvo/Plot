@@ -86,7 +86,7 @@ export type DrawTool =
   | "callout"
   | "view"
   | "pathway";
-export type DeskTool = "select" | "erase" | "trim" | "offset" | "fillet" | "chamfer" | "rotate" | "move" | "copy" | "scale" | "mirror" | "array" | "dimension" | "measure" | "opening" | "zone" | NewEditTool | DrawTool;
+export type DeskTool = "select" | "erase" | "trim" | "offset" | "fillet" | "chamfer" | "rotate" | "move" | "copy" | "scale" | "mirror" | "array" | "dimension" | "measure" | "opening" | "zone" | "hatch" | NewEditTool | DrawTool;
 
 export const DRAW_TOOLS: readonly DrawTool[] = [
   "line",
@@ -352,6 +352,9 @@ export function commandPrompt(tool: DeskTool, pending: number): string {
   }
   if (tool === "zone") {
     return "Click inside a room closed by walls";
+  }
+  if (tool === "hatch") {
+    return "Click inside an area closed by lines, walls or arcs to fill it";
   }
   if (tool === "trim") {
     return "Click the piece to trim";

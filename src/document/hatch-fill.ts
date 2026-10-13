@@ -1,6 +1,6 @@
 import { cloudOutline } from "./cloud.ts";
 import type { Point } from "./geom.ts";
-import { boundaryAt, type Boundary } from "./hatch-region.ts";
+import { boundaryIn, regionGraph, type Boundary, type RegionGraph } from "./hatch-region.ts";
 import { cleanFillStyle, FILL_GRAY, HATCH_COLOR, type FillStyle } from "./fill-style.ts";
 import { isLayerHidden, isLayerLocked, LAYER_SHAPES } from "./layers.ts";
 import { defaultStroke, geomSegments, requireViewportPoint, type Shape } from "./shapes.ts";
@@ -87,9 +87,25 @@ export function hatchEdges(sheet: Sheet): HatchEdges {
   return { polys, owners };
 }
 
+/** The planar graphs of a set of edges, built once: tight first, then with tiny gaps closed. */
+const graphCache = new WeakMap<HatchEdges, { tight: RegionGraph; gap?: RegionGraph }>();
+
+function graphsOf(edges: HatchEdges): { tight: RegionGraph; gap?: RegionGraph } {
+  let hit = graphCache.get(edges);
+  if (!hit) {
+    hit = { tight: regionGraph(edges.polys, HATCH_TOL_IN) };
+    graphCache.set(edges, hit);
+  }
+  return hit;
+}
+
 /** The closed area around `at` and its islands, or null. Tries a tight fit first, then forgives tiny gaps. */
 export function hatchBoundaryAt(sheet: Sheet, at: Point, edges: HatchEdges = hatchEdges(sheet)): Boundary | null {
-  return boundaryAt(edges.polys, at, HATCH_TOL_IN) ?? boundaryAt(edges.polys, at, HATCH_TOL_IN, HATCH_GAP_IN);
+  const graphs = graphsOf(edges);
+  const tight = boundaryIn(graphs.tight, at);
+  if (tight) return tight;
+  graphs.gap ??= regionGraph(edges.polys, HATCH_TOL_IN, HATCH_GAP_IN);
+  return boundaryIn(graphs.gap, at);
 }
 
 const round = (value: number): number => Math.round(value * 1e5) / 1e5;

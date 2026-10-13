@@ -136,11 +136,14 @@ function build(polys: readonly (readonly Point[])[], tol: number): Graph | null 
   const ch = Math.max((bb.maxY - bb.minY) / cells, 1e-12);
   const clampCell = (v: number): number => Math.min(cells - 1, Math.max(0, Math.floor(v)));
   const grid = new Map<number, number[]>();
+  const cellsOf: number[][] = segs.map(() => []);
   const put = (gx: number, gy: number, i: number): void => {
     const key = gx * 1024 + gy;
     const list = grid.get(key);
     if (!list) grid.set(key, [i]);
     else if (list[list.length - 1] !== i) list.push(i);
+    else return;
+    cellsOf[i]!.push(key);
   };
   segs.forEach(([a, b], i) => {
     const x0 = clampCell((Math.min(a.x, b.x) - bb.minX) / cw);
@@ -171,30 +174,35 @@ function build(polys: readonly (readonly Point[])[], tol: number): Graph | null 
     }
   });
   const splits: number[][] = segs.map(() => [0, 1]);
-  const tested = new Set<number>();
-  for (const list of grid.values()) {
-    for (let k = 0; k < list.length; k += 1) {
-      for (let m = k + 1; m < list.length; m += 1) {
-        const i = list[k]!;
-        const j = list[m]!;
-        const pair = Math.min(i, j) * n + Math.max(i, j);
-        if (i === j || tested.has(pair)) continue;
-        tested.add(pair);
-        const [ia, ib] = segs[i]!;
+  // Each pair once: segment i meets every later j sharing a cell, stamped so a second shared cell skips it.
+  const stamp = new Int32Array(n).fill(-1);
+  let tests = 0;
+  for (let i = 0; i < n; i += 1) {
+    const [ia, ib] = segs[i]!;
+    for (const cell of cellsOf[i]!) {
+      for (const j of grid.get(cell)!) {
+        if (j <= i || stamp[j] === i) continue;
+        stamp[j] = i;
+        tests += 1;
         const [ja, jb] = segs[j]!;
         const x = lineLine(ia, ib, ja, jb);
         if (x) {
           splits[i]!.push(Math.min(1, Math.max(0, paramOf(ia, ib, x))));
           splits[j]!.push(Math.min(1, Math.max(0, paramOf(ja, jb, x))));
         }
-        if (tested.size > MAX_PAIR_TESTS) return null;
       }
+      if (tests > MAX_PAIR_TESTS) return null;
     }
   }
   const g: Graph = { pts: [], adj: [], src: [], edgeSrc: new Map() };
-  const index = new Map<string, number>();
+  const index = new Map<number | string, number>();
+  // Tolerance-sized bins from the bounds' corner; a number key while it fits, else text.
+  const span = Math.max(bb.maxX - bb.minX, bb.maxY - bb.minY) / tol;
+  const numeric = span < 4e7;
   const vid = (p: V): number => {
-    const key = `${Math.round((p.x - bb.minX) / tol)},${Math.round((p.y - bb.minY) / tol)}`;
+    const kx = Math.round((p.x - bb.minX) / tol);
+    const ky = Math.round((p.y - bb.minY) / tol);
+    const key = numeric ? kx * 1e8 + ky : `${kx},${ky}`;
     let id = index.get(key);
     if (id === undefined) {
       id = g.pts.length;
@@ -371,44 +379,75 @@ function outside(core: Graph, u: number, steps: number): Point[] | null {
 
 const leftLow = (q: V, b: V): boolean => q.x < b.x || (q.x === b.x && q.y < b.y);
 
+type Group = { start: number; edges: number; sources: number[]; outline?: Point[] | null };
+type Groups = { comp: number[]; core: Graph; groups: Map<number, Group> };
+const groupCache = new WeakMap<Graph, Groups>();
+
+/** Each connected group of curves on cycles, with its leftmost (then lowest) vertex: worked out once per graph. */
+function groupsOf(g: Graph): Groups {
+  const hit = groupCache.get(g);
+  if (hit) return hit;
+  const comp = components(g);
+  const core = prune(g);
+  const groups = new Map<number, Group>();
+  core.adj.forEach((ns, u) => {
+    if (ns.length === 0) return;
+    const c = comp[u]!;
+    const group = groups.get(c);
+    if (!group) groups.set(c, { start: u, edges: ns.length, sources: [] });
+    else {
+      group.edges += ns.length;
+      if (leftLow(core.pts[u]!, core.pts[group.start]!)) group.start = u;
+    }
+  });
+  for (const [v, k] of g.src) groups.get(comp[v]!)?.sources.push(k);
+  for (const group of groups.values()) group.sources = [...new Set(group.sources)].sort((l, r) => l - r);
+  const out = { comp, core, groups };
+  groupCache.set(g, out);
+  return out;
+}
+
 /** Outlines of the groups of curves inside the face `outer` (vertex ids into `g`). */
 function islandsOf(g: Graph, outer: readonly number[], p: V): Island[] {
-  const comp = components(g);
+  const { comp, core, groups } = groupsOf(g);
   const outerComp = new Set(outer.map((i) => comp[i]!));
   const outerPts = pointsOf(g, outer);
   const ob = boundsOf(outer.map((i) => g.pts[i]!));
-  const core = prune(g);
-  const start = new Map<number, number>();
-  const edges = new Map<number, number>();
-  core.adj.forEach((ns, u) => {
-    const c = comp[u]!;
-    if (ns.length === 0 || outerComp.has(c)) return;
-    edges.set(c, (edges.get(c) ?? 0) + ns.length);
-    const e = start.get(c);
-    if (e === undefined || leftLow(core.pts[u]!, core.pts[e]!)) start.set(c, u);
-  });
-  const sources = new Map<number, number[]>();
-  for (const [v, k] of g.src) {
-    const c = comp[v]!;
-    if (!start.has(c)) continue;
-    const list = sources.get(c);
-    if (list) list.push(k);
-    else sources.set(c, [k]);
-  }
   const out: Island[] = [];
   const pp = toP(p);
-  for (const [c, u] of [...start.entries()].sort((l, r) => l[0] - r[0])) {
+  for (const [c, group] of [...groups.entries()].sort((l, r) => l[0] - r[0])) {
     if (out.length >= MAX_ISLANDS) break;
-    const pu = core.pts[u]!;
+    if (outerComp.has(c)) continue;
+    const pu = core.pts[group.start]!;
     if (!boxHas(ob, pu) || !pointInPolygon(outerPts, toP(pu))) continue;
-    const lp = outside(core, u, (edges.get(c) ?? 0) + 4);
+    if (group.outline === undefined) group.outline = outside(core, group.start, group.edges + 4);
+    const lp = group.outline;
     if (!lp || lp.length < 3) continue;
     const area = shoelace(lp);
     if (!Number.isFinite(area) || area <= 0 || !boxHasBox(ob, boundsOf(lp.map(toV))) || pointInPolygon(lp, pp)) continue;
-    const src = [...new Set(sources.get(c) ?? [])].sort((l, r) => l - r);
-    out.push({ outline: lp, sources: src });
+    out.push({ outline: lp, sources: group.sources });
   }
   return out;
+}
+
+/** The curves as a planar graph, split at every crossing, gaps up to `gap` bridged. Build once, then ask `boundaryIn` many times. */
+export type RegionGraph = { readonly graph: Graph | null };
+
+export function regionGraph(polys: readonly (readonly Point[])[], tol: number, gap = 0): RegionGraph {
+  return { graph: buildGap(polys, tol, gap) };
+}
+
+/** The closed loop around `p` and the islands inside it, in a graph `regionGraph` built; null when `p` is not enclosed. */
+export function boundaryIn(region: RegionGraph, p: Point): Boundary | null {
+  const g = region.graph;
+  if (!g || !finite(toV(p))) return null;
+  const ids = outerFace(g, toV(p));
+  if (!ids) return null;
+  const outerSources = [...new Set(ids.flatMap((u, i) => {
+    const k = g.edgeSrc.get(edgeKey(u, ids[(i + 1) % ids.length]!));
+    return k === undefined ? [] : [k];
+  }))].sort((l, r) => l - r);
+  return { outer: pointsOf(g, ids), islands: islandsOf(g, ids, toV(p)), outerSources };
 }
 
 /** The closed loop around `p`, counter-clockwise, or null. */
@@ -421,15 +460,7 @@ export function enclosingLoop(polys: readonly (readonly Point[])[], p: Point, to
 /** The closed loop around `p` and the islands inside it; null when `p` is not enclosed. Gaps up to `gap` close (HPGAPTOL). */
 export function boundaryAt(polys: readonly (readonly Point[])[], p: Point, tol: number, gap = 0): Boundary | null {
   if (!finite(toV(p))) return null;
-  const g = buildGap(polys, tol, gap);
-  if (!g) return null;
-  const ids = outerFace(g, toV(p));
-  if (!ids) return null;
-  const outerSources = [...new Set(ids.flatMap((u, i) => {
-    const k = g.edgeSrc.get(edgeKey(u, ids[(i + 1) % ids.length]!));
-    return k === undefined ? [] : [k];
-  }))].sort((l, r) => l - r);
-  return { outer: pointsOf(g, ids), islands: islandsOf(g, ids, toV(p)), outerSources };
+  return boundaryIn(regionGraph(polys, tol, gap), p);
 }
 
 /** The outside outline of curves that together close an area, or null when they close nothing or form more than one group. */

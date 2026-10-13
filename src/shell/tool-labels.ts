@@ -53,9 +53,11 @@ export const TOOL_FACTS: Readonly<Record<DeskTool, ToolFacts>> = {
   break: { label: "Break", icon: "breakAt", key: null, alias: "BR" },
   divide: { label: "Divide", icon: "divide", key: null, alias: "DIV" },
   view: { label: "View", icon: "view", key: null },
-  // Rayon's Elements: Zone is Z there too. Rayon's Opening is OP, but O is
-  // Offset here, so Opening takes H (a hole in the wall), a free letter.
-  opening: { label: "Opening", icon: "opening", key: "H" },
+  // Rayon's Elements: Zone is Z there too. Opening is OP, Rayon's own name for it
+  // (O is Offset). It held H until Hatch took H, AutoCAD's letter (hatch v2).
+  opening: { label: "Opening", icon: "opening", key: "OP" },
+  // AutoCAD's HATCH: H, or BH (BHATCH). Click inside a closed area to fill it.
+  hatch: { label: "Hatch", icon: "hatch", key: "H", alias: "BH" },
   zone: { label: "Zone", icon: "zone", key: "Z" },
   // Rayon's Zone divider is DV in both its shortcut sets; typed, then Enter.
   divider: { label: "Zone divider", icon: "divider", key: "DV" },
