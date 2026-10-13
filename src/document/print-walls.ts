@@ -6,7 +6,8 @@ import { arcSegments } from "./print-shape-geometry.ts";
 import { regularWidthIn } from "./print-text.ts";
 import { viewportBoxInches, type Sheet } from "./sheet.ts";
 import type { SymbolMark } from "./openings.ts";
-import { WALL_FILL, WALL_SOLID, wallLineWeightIn, wallPrintInk, wallScene, type SceneZone, type WallScene } from "./wall-scene.ts";
+import { WALL_FILL, WALL_SOLID, wallLineWeightIn, wallPrintInk, wallScene, type SceneOpening, type SceneZone, type WallScene } from "./wall-scene.ts";
+import { isLayerHidden, LAYER_WALLS } from "./layers.ts";
 import { drawDoorTag } from "./print-door-tags.ts";
 import { paintFill } from "./fill-paint.ts";
 import { WALL_HATCH_SCALE } from "./fill-style.ts";
@@ -51,20 +52,49 @@ function paintMark(page: PdfPageBuilder, mark: SymbolMark, o: Offset, casingIn =
  * outlines and the door and window marks, PLAN_CASING_IN each side, as the
  * desk draws it (wall-svg.ts `wallSceneCasingSvg`).
  */
-function paintSceneCasing(page: PdfPageBuilder, scene: WallScene, o: Offset): void {
+function paintSceneCasing(page: PdfPageBuilder, scene: WallScene, o: Offset, layers: SceneLayers): void {
   page.save().strokeRgb("#ffffff").lineWidthIn(ARCH_LINE_IN + 2 * PLAN_CASING_IN);
   for (const zone of scene.zones) {
-    page.ringsIn([zone.points.map((p) => shift(p, o))], "s");
+    page.inLayer(layers.zone(zone), () => page.ringsIn([zone.points.map((p) => shift(p, o))], "s"));
   }
-  for (const body of scene.bodies) {
-    page.ringsIn(body.rings.map((ring) => ring.map((p) => shift(p, o))), "s");
-  }
-  for (const opening of scene.openings) {
-    for (const mark of opening.marks) {
-      paintMark(page, mark, o, ARCH_LINE_IN + 2 * PLAN_CASING_IN);
+  page.inLayer(layers.walls, () => {
+    for (const body of scene.bodies) {
+      page.ringsIn(body.rings.map((ring) => ring.map((p) => shift(p, o))), "s");
     }
+  });
+  for (const opening of scene.openings) {
+    page.inLayer(layers.opening(opening), () => {
+      for (const mark of opening.marks) {
+        paintMark(page, mark, o, ARCH_LINE_IN + 2 * PLAN_CASING_IN);
+      }
+    });
   }
   page.restore();
+}
+
+/**
+ * The Layer each part of the scene prints on, for the PDF's layers
+ * (pdf-layers.ts): a Zone's and an Opening's own, and one for the joined
+ * walls, which merge into shared outlines: their Layer when they all share
+ * one, else Walls.
+ */
+type SceneLayers = {
+  readonly walls: string;
+  readonly zone: (zone: SceneZone) => string | undefined;
+  readonly opening: (opening: SceneOpening) => string | undefined;
+};
+
+function sceneLayers(sheet: Sheet): SceneLayers {
+  const byId = new Map(sheet.shapes.map((shape) => [shape.id, shape]));
+  const walls = new Set(sheet.shapes.filter((shape) => shape.geom.kind === "wall" && !isLayerHidden(sheet.layerStates, shape.layerId)).map((shape) => shape.layerId));
+  return {
+    walls: walls.size === 1 ? [...walls][0]! : LAYER_WALLS,
+    zone: (zone) => byId.get(zone.shapeId)?.layerId,
+    opening: (opening) => {
+      const wall = byId.get(opening.wallId);
+      return wall?.geom.kind === "wall" ? wall.geom.openings.find((item) => item.id === opening.openingId)?.layerId : undefined;
+    },
+  };
 }
 
 /** One printed line of a room tag: words, size, and baseline below the tag's spot. */
@@ -101,17 +131,51 @@ export function drawWallScene(page: PdfPageBuilder, sheet: Sheet, scene: WallSce
   }
   const view = viewportBoxInches(sheet);
   const o = { dx: view.x, dy: view.y };
+  const layers = sceneLayers(sheet);
   page.save();
   page.dashIn([]);
   page.roundStroke();
   if (planNeedsCasing(sheet, true)) {
-    paintSceneCasing(page, scene, o);
+    paintSceneCasing(page, scene, o, layers);
   }
   page.strokeRgb(ARCH_LINE_INK).lineWidthIn(ARCH_LINE_IN);
   for (const zone of scene.zones) {
-    page.ringsIn([zone.points.map((p) => shift(p, o))], "s");
+    page.inLayer(layers.zone(zone), () => page.ringsIn([zone.points.map((p) => shift(p, o))], "s"));
   }
   page.raw("0 j");
+  page.inLayer(layers.walls, () => paintWallBodies(page, scene, o));
+  page.lineWidthIn(ARCH_LINE_IN);
+  page.fillRgb(WALL_FILL);
+  for (const opening of scene.openings) {
+    page.inLayer(layers.opening(opening), () => {
+      for (const mark of opening.marks) {
+        paintMark(page, mark, o);
+      }
+    });
+  }
+  for (const opening of scene.openings) {
+    if (opening.tag) {
+      const tag = opening.tag;
+      page.inLayer(layers.opening(opening), () => drawDoorTag(page, tag, { text: ARCH_TEXT_INK, edge: ARCH_LINE_INK }, o));
+    }
+  }
+  for (const zone of scene.zones) {
+    // The plan's own label already says the room's name (plan-text.ts).
+    if (zone.hidden) continue;
+    const at = shift(zone.at, o);
+    page.inLayer(layers.zone(zone), () => {
+      for (const line of printRoomTagLines(zone)) {
+        const w = regularWidthIn(line.text, line.pt);
+        page.haloTextIn({ xIn: at.xIn - w / 2, yIn: at.yIn + line.dyIn, text: line.text, sizePt: line.pt, font: "F1", color: ARCH_TEXT_INK, halo: HALO_COLOR });
+      }
+    });
+  }
+  page.restore();
+}
+
+/** The walls' Fill, then their merged outlines, each face at its own wall's look; the caller keeps the graphics state. */
+function paintWallBodies(page: PdfPageBuilder, scene: WallScene, o: Offset): void {
+  page.save();
   for (const area of scene.fills ?? []) {
     paintWallFill(page, area, o, ARCH_LINE_INK);
   }
@@ -136,25 +200,6 @@ export function drawWallScene(page: PdfPageBuilder, sheet: Sheet, scene: WallSce
     page.save().strokeRgb(ARCH_SOLID_EDGE_INK).lineWidthIn(wallLineWeightIn(scene.stroke.weightIn));
     for (const area of solid) page.ringsIn(area.rings.map((ring) => ring.map((p) => shift(p, o))), "s");
     page.restore();
-  }
-  page.lineWidthIn(ARCH_LINE_IN);
-  page.fillRgb(WALL_FILL);
-  for (const opening of scene.openings) {
-    for (const mark of opening.marks) {
-      paintMark(page, mark, o);
-    }
-  }
-  for (const opening of scene.openings) {
-    if (opening.tag) drawDoorTag(page, opening.tag, { text: ARCH_TEXT_INK, edge: ARCH_LINE_INK }, o);
-  }
-  for (const zone of scene.zones) {
-    // The plan's own label already says the room's name (plan-text.ts).
-    if (zone.hidden) continue;
-    const at = shift(zone.at, o);
-    for (const line of printRoomTagLines(zone)) {
-      const w = regularWidthIn(line.text, line.pt);
-      page.haloTextIn({ xIn: at.xIn - w / 2, yIn: at.yIn + line.dyIn, text: line.text, sizePt: line.pt, font: "F1", color: ARCH_TEXT_INK, halo: HALO_COLOR });
-    }
   }
   page.restore();
 }

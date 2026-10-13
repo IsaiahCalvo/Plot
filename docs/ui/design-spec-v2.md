@@ -1012,7 +1012,7 @@ is in an input, a textarea, or a title-block field.
 frame's reading order: title bar → tool bar → left rail → desk → right rail → status strip
 
 **Panels** — `F7` toggle the left rail · `F8` toggle the right rail · `F9` Layers ·
-`F10` Notes · `F11` Schedules
+`Alt 8` Notes · `Alt 4` Schedules (since 2026-10-13 `F10` is polar tracking and `F11` snap tracking)
 
 **Modes and cancel** — double-click the Viewport to enter it, double-click the strip to enter Title
 block, `Esc` to leave. `Esc` unwinds one layer at a time: in-flight gesture → draft → flyout →

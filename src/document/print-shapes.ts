@@ -129,15 +129,17 @@ function paintCasings(page: PdfPageBuilder, shapes: readonly Shape[], o: Offset)
     if (kind === "wall" || kind === "zone" || kind === "dimension") {
       continue;
     }
-    page.lineWidthIn(shape.stroke.weightIn + 2 * PLAN_CASING_IN);
-    if (shape.geom.kind === "symbol") {
-      casingSymbol(page, shape, o);
-      continue;
-    }
-    for (const path of inkPaths(shape)) {
-      const segments = path.segments.map((seg) => shiftSegment(seg, o));
-      page.pathIn(shift(path.start, o), segments, path.paint === "fill" ? "b" : path.closed ? "s" : "S");
-    }
+    page.inLayer(shape.layerId, () => {
+      page.lineWidthIn(shape.stroke.weightIn + 2 * PLAN_CASING_IN);
+      if (shape.geom.kind === "symbol") {
+        casingSymbol(page, shape, o);
+        return;
+      }
+      for (const path of inkPaths(shape)) {
+        const segments = path.segments.map((seg) => shiftSegment(seg, o));
+        page.pathIn(shift(path.start, o), segments, path.paint === "fill" ? "b" : path.closed ? "s" : "S");
+      }
+    });
   }
   page.restore();
 }
@@ -229,34 +231,37 @@ export function drawShapes(page: PdfPageBuilder, sheet: Sheet, part: "all" | "st
       paintCasings(page, shapes, o);
     }
     for (const shape of shapes) {
-      if (shape.geom.kind === "symbol") {
-        drawSymbol(page, shape, o);
-        continue;
-      }
-      if (shape.geom.kind === "image") {
-        paintLiftedImage(page, shape.geom, o.dx, o.dy);
-        continue;
-      }
-      // A match line saved at the old 0.03 in weight prints at today's 1 pt, as Schneider's do.
-      const weightIn = shape.geom.kind === "matchline" ? Math.min(shape.stroke.weightIn, MATCH_LINE_WEIGHT_IN) : shape.stroke.weightIn;
-      paintShapeFill(page, shape, o.dx, o.dy);
-      paintOsmCredit(page, shape, o.dx, o.dy);
-      // An outline under 100 percent opacity prints see-through, as the desk shows it (UI audit 20).
-      const alpha = shape.stroke.opacity !== undefined && shape.stroke.opacity < 1 ? shape.stroke.opacity : null;
-      if (alpha !== null) page.save().strokeAlpha(alpha).fillAlpha(alpha);
-      page.strokeRgb(shape.stroke.color).lineWidthIn(weightIn);
-      for (const path of inkPaths(shape)) {
-        paintPath(page, path, shape, o);
-      }
-      paintCloudDelta(page, shape, o);
-      if (alpha !== null) page.restore().roundStroke();
+      // Each Shape on its own Layer's PDF layer (pdf-layers.ts).
+      page.inLayer(shape.layerId, () => {
+        if (shape.geom.kind === "symbol") {
+          drawSymbol(page, shape, o);
+          return;
+        }
+        if (shape.geom.kind === "image") {
+          paintLiftedImage(page, shape.geom, o.dx, o.dy);
+          return;
+        }
+        // A match line saved at the old 0.03 in weight prints at today's 1 pt, as Schneider's do.
+        const weightIn = shape.geom.kind === "matchline" ? Math.min(shape.stroke.weightIn, MATCH_LINE_WEIGHT_IN) : shape.stroke.weightIn;
+        paintShapeFill(page, shape, o.dx, o.dy);
+        paintOsmCredit(page, shape, o.dx, o.dy);
+        // An outline under 100 percent opacity prints see-through, as the desk shows it (UI audit 20).
+        const alpha = shape.stroke.opacity !== undefined && shape.stroke.opacity < 1 ? shape.stroke.opacity : null;
+        if (alpha !== null) page.save().strokeAlpha(alpha).fillAlpha(alpha);
+        page.strokeRgb(shape.stroke.color).lineWidthIn(weightIn);
+        for (const path of inkPaths(shape)) {
+          paintPath(page, path, shape, o);
+        }
+        paintCloudDelta(page, shape, o);
+        if (alpha !== null) page.restore().roundStroke();
+      });
     }
     page.dashIn([]);
     drawDimensions(page, sheet);
   }
   if (part !== "strokes") {
     for (const shape of shapes) {
-      paintTextBox(page, shape, o);
+      page.inLayer(shape.layerId, () => paintTextBox(page, shape, o));
     }
   }
   page.restore();
