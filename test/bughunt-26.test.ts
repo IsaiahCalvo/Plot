@@ -1,0 +1,42 @@
+// Bughunt 26: bughunt 25's left list, then a three-floor building with a riser (docs/ui/build-v4/BUGHUNT-26.md).
+import { mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import path from "node:path";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { runCommand } from "../src/agent/commands.ts";
+import { parsePlot, type PlotDocument } from "../src/document/model.ts";
+import { builtinTypicalsLibrary } from "../src/document/typicals-builtin.ts";
+import { typicalCode } from "../src/document/typicals.ts";
+import { panelAction } from "../src/shell/selection-panel.ts";
+
+let root = "";
+
+async function ok(...argv: string[]): Promise<any> {
+  const reply = await runCommand(root, argv);
+  if (!reply.ok) throw new Error(`${argv.join(" ")}: ${reply.error}`);
+  return reply.result;
+}
+const docOf = (job: string): PlotDocument => {
+  const file = readdirSync(path.join(root, job)).find((name) => name.endsWith(".plt"))!;
+  return parsePlot(readFileSync(path.join(root, job, file), "utf8"));
+};
+
+beforeAll(() => {
+  root = mkdtempSync(path.join(tmpdir(), "plot-bh26-"));
+  panelAction.provide(() => undefined);
+});
+afterAll(() => rmSync(root, { recursive: true, force: true }));
+
+describe("bughunt 26: bughunt 25's left list", () => {
+  it("gives every library Typical its own code, so a job keeps each library number (Left 1)", async () => {
+    const codes = builtinTypicalsLibrary().typicals.map(typicalCode);
+    expect(codes.filter((code, index) => codes.indexOf(code) !== index)).toEqual([]);
+    const JOB = "Codes";
+    await ok("job", "new", JOB, "--name", "Codes");
+    await ok("device", "add", JOB, "--block", "C", "--sheet", "B01", "--at", "4,8");
+    await ok("device", "add", JOB, "--block", "CD43", "--sheet", "B01", "--at", "6,8");
+    const typicals = docOf(JOB).typicals.filter((t) => t.family === "N");
+    // Each came in with its library number: the Verkada dome N1, the stock mini-dome its own.
+    expect(typicals.map((t) => `${t.library?.id} ${typicalCode(t)}`).sort()).toEqual(["lib-camera-n1 N2", "lib-camera-vk-n1 N1"]);
+  });
+});

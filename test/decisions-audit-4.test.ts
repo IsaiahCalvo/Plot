@@ -49,7 +49,7 @@ describe("Typical numbers that skip: plot job issue says so, and plot typical re
     await ok("device", "add", JOB, "--block", "block-c", "--sheet", "B01", "--at", "5,5");
     await ok("device", "add", JOB, "--block", "block-c", "--sheet", "B01", "--at", "6,5", "--typical", "N14");
     const issued = await ok("job", "issue", JOB, "--out", "set.pdf");
-    expect(issued.warnings).toContain("N Typicals skip numbers: N1, N14. Renumber Typicals makes them N1, N2. Run plot typical renumber to do it.");
+    expect(issued.warnings).toContain("N Typicals skip numbers: N2, N14. Renumber Typicals makes them N1, N2. Run plot typical renumber to do it.");
     const step = await ok("typical", "renumber", JOB);
     expect(step.label).toBe("Renumber Typicals");
     expect(doc().typicals.map(typicalCode).sort()).toEqual(["N1", "N2"]);
