@@ -158,6 +158,18 @@ describe("bughunt 23: the site plan, the gate and the long runs (bughunt 21 Left
     expect(doc.typicals.some((t) => typicalCode(t) === "D2")).toBe(true);
     const check2 = await ok("check", JOB, "D2");
     expect(check2.pass).toBe(true);
+    // Its two cables carry two tags; the PoE cable runs to the guard shack's switch, the relay pair stays at the gate.
+    const shown = (await ok("schedule", "show", JOB, "cable")) as { rows?: { cells: Record<string, string> }[]; groups?: { rows: { cells: Record<string, string> }[] }[] };
+    const rows = (shown.groups ?? [shown]).flatMap((g) => g.rows ?? []).map((r) => r.cells).filter((c) => c.From === "IC-1-01");
+    const tags = rows.map((c) => c["Cable Tag"]).sort();
+    expect(tags).toHaveLength(2);
+    expect(tags[0]).toMatch(/^IC-01-\d\d$/);
+    expect(tags[1]).toMatch(/^IC-D-01-\d\d$/);
+    const poe = rows.find((c) => c.Cable === "A7")!;
+    expect(poe["Termination Location"]).toBe("Guard Shack (S100)");
+    const relay = rows.find((c) => c.Cable === "E1")!;
+    expect(relay.Pathway).toBe("Estimate: at the door");
+    expect(relay.Terminations).toBe("Red: EXIT, Black: COM");
   });
 
   it("warns when a door's reader run is past Verkada's limit, and names a nearer panel (Left 5)", () => {

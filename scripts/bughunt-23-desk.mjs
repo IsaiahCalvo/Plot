@@ -17,10 +17,15 @@ page.on("pageerror", (e) => errors.push(e.message));
 page.on("console", (m) => m.type() === "error" && errors.push(m.text().slice(0, 300)));
 const shot = (name) => page.screenshot({ path: path.join(outDir, `${name}.png`) });
 const say = (...a) => console.log(...a);
-const tab = async (id) => { await page.click(`[data-sheet-tab="${id}"]`); await page.waitForTimeout(900); };
+// A tab past the overflow chevron (phone width) is clicked by script, as the chevron's list would.
+const tab = async (id) => {
+  const el = page.locator(`[data-sheet-tab="${id}"]`).first();
+  await el.click({ timeout: 2000 }).catch(() => el.evaluate((node) => node.click()));
+  await page.waitForTimeout(900);
+};
 const plans = (doc) => doc.sections.find((s) => s.letter === "B").sheets.map((s) => `${s.id}:${s.buildingFloor}`).join(" ");
 const toast = () => page.locator(".toast, [role=status], [data-status]").allInnerTexts().then((t) => t.join(" / ").replace(/\s+/g, " ").slice(0, 300));
-const rail = () => page.locator("aside").last().innerText().then((t) => t.replace(/\s+/g, " ").slice(0, 500)).catch(() => "");
+const rail = () => page.locator("[data-selection-section]").first().locator("xpath=ancestor::aside[1]").innerText().then((t) => t.replace(/\s+/g, " ").slice(0, 500)).catch(() => "");
 const wide = () => page.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth);
 
 const steps = {
@@ -30,7 +35,7 @@ const steps = {
       await tab(id);
       const field = page.locator('input[aria-label="Building floor"]').first();
       await field.fill(word);
-      await field.press("Enter");
+      await page.keyboard.press("Enter");
       await page.waitForTimeout(900);
       const doc = want === null ? readJob(job.file) : await waitDisk(job.file, (d) => plans(d).includes(`${id}:${want}`));
       say(id, word, "->", plans(doc), "| field:", await field.inputValue(), "|", await toast());
@@ -52,9 +57,10 @@ const steps = {
     const after = await waitDisk(job.file, (d) => plans(d).startsWith("B1:-1"));
     say("after:", plans(after), "|", await toast());
     await shot("number-01-done");
-    await page.locator('[data-history="undo"]:visible').first().click();
+    await page.mouse.click(700, 600);
+    await page.keyboard.press("Control+z");
     say("undo:", plans(await waitDisk(job.file, (d) => !plans(d).startsWith("B1:-1"))));
-    await page.locator('[data-history="redo"]:visible').first().click();
+    await page.keyboard.press("Control+Shift+z");
     say("redo:", plans(await waitDisk(job.file, (d) => plans(d).startsWith("B1:-1"))));
     await page.keyboard.press("Alt+1");
     await page.waitForTimeout(500);
@@ -71,20 +77,29 @@ const steps = {
     const floors = await page.locator('[aria-label="Floors"]').first().innerText().catch(() => "");
     say("floors:", floors.replace(/\s+/g, " "));
     await shot("panels-00-closets");
-    await page.locator("[data-open-project], .rail-project, [data-project-name]").first().click().catch((e) => say("no project button", e.message.slice(0, 80)));
-    await page.waitForTimeout(700);
+    await page.keyboard.press("Control+k");
+    await page.keyboard.type("project settings");
+    await page.waitForTimeout(400);
+    await page.keyboard.press("Enter");
+    await page.waitForTimeout(900);
+    say("project window:", (await page.locator("[data-project-window]").first().innerText().catch(() => "none")).replace(/\s+/g, " ").slice(0, 200));
     await shot("panels-01-project");
     await page.keyboard.press("Escape");
     const doc = readJob(job.file);
     const ic = byName(doc, "IC-1-01");
     const sheet = doc.sections.flatMap((s) => s.sheets).find((s) => s.id === ic.placement.sheetId);
     await tab(sheet.id);
-    await page.locator(`.device-mark[data-device-id="${ic.id}"]`).first().click({ force: true });
+    await page.keyboard.press("Alt+0");
+    const vp = await page.locator("[data-viewport]").first().boundingBox();
+    await page.mouse.dblclick(vp.x + vp.width * 0.8, vp.y + vp.height * 0.8);
+    await page.waitForTimeout(500);
+    const box = await page.locator(`.device-mark[data-device-id="${ic.id}"]`).first().boundingBox();
+    await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
     await page.waitForTimeout(700);
     say("rail:", await rail());
     await shot("panels-02-intercom");
-    const more = page.locator("[data-rail-more], .rail-more").first();
-    if (await more.count()) { await more.click(); await page.waitForTimeout(500); await shot("panels-03-more"); }
+    const more = page.locator("[data-rail-more]:visible").first();
+    if (await more.count()) { await more.click(); await page.waitForTimeout(500); say("more:", (await page.locator("[data-rail-more-pop]:visible").first().innerText().catch(() => "")).replace(/\s+/g, " ").slice(0, 300)); await shot("panels-03-more"); }
   },
 
   /** Issue's list: the long door, the indoor cable, No port; Show me on the indoor cable picks the door. */
