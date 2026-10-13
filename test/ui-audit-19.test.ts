@@ -82,7 +82,9 @@ describe("the MDF's patch cords take the code most of its data runs use", () => 
   it("says A1 Patch, and ticks the ACP's drop A1, beside three A7 pole cameras", () => {
     const sheet = riserSheets(doc)[0]!;
     const texts = riserItemsForSheet(doc, sheet).flatMap((i) => (i.kind === "text" ? [i.text] : []));
-    expect(texts).toContain("(3) A7, (21) A1");
+    // Too long for the room inside the MDF box, the count breaks at its comma (UI audit 22).
+    expect(texts).toContain("(3) A7,");
+    expect(texts).toContain("(21) A1");
     expect(texts).toContain("A1 Patch");
     expect(texts).not.toContain("A7 Patch");
   });

@@ -13,6 +13,7 @@ import path from "node:path";
 import { serveSite } from "./lib/rail-fit-serve.mjs";
 import { railStates } from "./lib/rail-fit-states.mjs";
 import { checkDoors } from "./lib/rail-fit-doors.mjs";
+import { checkFollowupDoors } from "./lib/rail-followup-doors.mjs";
 
 const args = process.argv.slice(2);
 const flag = (name) => {
@@ -69,6 +70,7 @@ try {
     }
   }
   failures.push(...(await checkDoors(page)));
+  failures.push(...(await checkFollowupDoors(page)));
 } finally {
   await browser.close();
   await site.stop();

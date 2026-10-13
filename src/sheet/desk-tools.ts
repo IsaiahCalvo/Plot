@@ -1809,6 +1809,11 @@ export function bindShapeEditing(input: {
     }
     const point = pointFrom(event);
     const groupHandle = target?.closest("[data-handle-group]");
+    // Shift-click on a Device under a pick's handle adds or drops that Device
+    // (bughunt 21 follow-up); a plain press-drag still grabs the handle.
+    if (groupHandle && event.shiftKey && devicesAt(event.clientX, event.clientY).length > 0) {
+      return;
+    }
     if (groupHandle) {
       const box = pickBox();
       const which = groupHandle.getAttribute("data-handle");

@@ -49,16 +49,23 @@ export function viewConeSection(document: PlotDocument, device: Device): string 
   const coneOff = sheet ? isLayerHidden(sheet.layerStates, LAYER_VIEW_CONES) : false;
   const reachText = reach > 0 ? `${Math.round(reach * FT_PER_M)} ft` : "Out of reach from this height";
   const height = optics.heightM ? `, mounted at ${Math.round(optics.heightM * FT_PER_M * 10) / 10} ft` : "";
+  const showCones = sheet && scaled && coneOff;
+  const reachValue = stat(reachText, `Where the picture still holds ${purpose.pxPerM} px per meter${height}`);
+  // A reach in feet leaves room for the button on its own row: 34 px back, so a pole camera's Typical stays out of More at 1366 x 768 (bughunt 21 follow-up).
+  const inline = showCones && reach > 0;
   const hints = [
     sheet && !scaled ? note("Set the plan's scale to see this camera's view.") : "",
-    sheet && scaled && coneOff ? `<div class="pp-actions"><button type="button" class="pp-btn" data-cone-show="${esc(sheet.id)}">Show view cones</button></div>` : "",
+    showCones && !inline ? `<div class="pp-actions"><button type="button" class="pp-btn" data-cone-show="${esc(sheet.id)}">Show view cones</button></div>` : "",
   ].join("");
+  const reachRow = inline
+    ? `<div class="pp-inline-actions">${reachValue}<button type="button" class="pp-btn pp-btn-inline" data-cone-show="${esc(sheet.id)}" title="Show the view cones on this plan">Show cones</button></div>`
+    : reachValue;
   const rows = `
     ${row("Camera", stat(optics.product))}
     ${row("Heading", input({ edit: "cone-heading", value: num(device.view?.headingDeg ?? DEFAULT_HEADING_DEG), label: "Heading", unit: "°", numeric: true, data: `${who} title="0 points up the sheet, 90 right"` }))}
     ${zoomRow}
     ${row("Purpose", purposeValue)}
-    ${row("Reach", stat(reachText, `Where the picture still holds ${purpose.pxPerM} px per meter${height}`))}
+    ${row("Reach", reachRow)}
     ${hints}`;
   return section("view", "View", rows);
 }
