@@ -4,7 +4,7 @@ import type { Sheet } from "../document/sheet.ts";
 import { apertureInches, type DeviceSnap, type SnapAxis, type SnapHit } from "../document/snap.ts";
 import { DWELL_MS, lockPath, pointAlong, Tracker, trackConfig, trackObjects, type Track, type TrackPath } from "../document/snap-tracking.ts";
 import { DEFAULT_POLAR_DEG } from "../document/tool-settings.ts";
-import { formatAngle, formatLength, px } from "./canvas-feedback.ts";
+import { crossSvg, formatAngle, formatLength, px } from "./canvas-feedback.ts";
 import { PX_PER_IN } from "./camera.ts";
 import { liveViewportTurn, screenDeltaToPlan } from "./viewport-camera.ts";
 
@@ -23,6 +23,8 @@ let polarTrack = true;
 let polarDeg = DEFAULT_POLAR_DEG;
 
 const tracker = new Tracker();
+/** The lock-only track (Shift, or square): measured, not drawn. */
+let quiet: Track | null = null;
 
 /** His settings (tool-settings.ts), applied by main.ts. */
 export function setTracking(next: { objectTrack: boolean; polarTrack: boolean; polarDeg: number }): void {
@@ -118,16 +120,25 @@ export function trackPoint(input: {
     return null;
   }
   const cfg = trackConfig({ otrack: objectTrack && input.snapOn, polar: polarTrack, polarDeg, baseDeg: input.baseDeg ?? 0 });
-  const objects = input.snapOn ? trackObjects(input) : [];
+  // Built only when a guide is near enough to cross something.
+  const objects = input.snapOn ? () => trackObjects(input) : undefined;
   const query = { cursor: input.cursor, aperture: apertureInches(input.zoom), tol: apertureInches(input.zoom, TRACK_TOL_PX), cfg, base: input.base, objects };
   if (!input.axis) return tracker.track(query);
   const lock = lockPath(input.axis.from, input.axis.angleRad);
   const hit = tracker.trackOnLock(lock, query);
   if (!hit && polarTrack) {
+    // A typed length follows the lock; the segment's own pills already say its length and angle, so no tooltip.
     const t = (input.cursor.xIn - lock.from.xIn) * lock.dir.xIn + (input.cursor.yIn - lock.from.yIn) * lock.dir.yIn;
-    if (t > 0) tracker.last = { point: { xIn: lock.from.xIn + lock.dir.xIn * t, yIn: lock.from.yIn + lock.dir.yIn * t }, paths: [lock], object: false };
+    if (t > 0) tracker.last = quiet = { point: { xIn: lock.from.xIn + lock.dir.xIn * t, yIn: lock.from.yIn + lock.dir.yIn * t }, paths: [lock], object: false };
   }
   return hit;
+}
+
+/** The one guide the pointer slides on (where it starts, its angle), or null at a crossing or off every guide. */
+export function guideUnderPointer(): { from: Point; deg: number } | null {
+  const t = tracker.last;
+  const path = t && !t.object && t.paths.length === 1 ? t.paths[0]! : null;
+  return path ? { from: path.from, deg: path.deg } : null;
 }
 
 /** Direct distance entry: the typed length along the guide the pointer is on, or null. */
@@ -177,13 +188,15 @@ export function trackingSvg(zoom: number, scale: number | null): string {
     parts.push(`<path class="track-acquired" stroke-width="${w}" d="M${n(x - arm)} ${n(y)} H${n(x + arm)} M${n(x)} ${n(y - arm)} V${n(y + arm)}" />`);
   }
   const track = tracker.last;
-  if (track) {
+  if (track && track !== quiet) {
     const past = px(60, zoom) / PX_PER_IN;
     const dash = `${n(px(2, zoom))} ${n(px(3, zoom))}`;
     for (const path of track.paths) {
       const end = { xIn: track.point.xIn + path.dir.xIn * past, yIn: track.point.yIn + path.dir.yIn * past };
       parts.push(`<path class="track-guide" stroke-width="${n(px(1, zoom))}" stroke-dasharray="${dash}" d="M${n(path.from.xIn * PX_PER_IN)} ${n(path.from.yIn * PX_PER_IN)} L${n(end.xIn * PX_PER_IN)} ${n(end.yIn * PX_PER_IN)}" />`);
     }
+    // Where guides cross, or a guide meets a line, the point sits off the pointer: mark it.
+    if (track.paths.length > 1 || track.object) parts.push(crossSvg(track.point, zoom, 9));
     parts.push(tipSvg(track.point, trackTip(track, scale), zoom));
   }
   return parts.join("");

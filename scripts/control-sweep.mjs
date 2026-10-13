@@ -2,7 +2,7 @@
 //
 //   npm run site:build            (once, or after a change)
 //   node scripts/control-sweep.mjs [--only <words>,<words>] [--round 5] [--out <dir>]
-//                                  [--shard 2/4] [--resume] [--merge 4] [--dry] [--site <dir>]
+//                                  [--shard 2/4] [--resume [--retry-broken]] [--merge 4] [--dry] [--site <dir>]
 //
 // Serves dist-site/ (the whole app with the Sample School, kept in the
 // browser), and for every surface (top bar, page tabs, dock, left panels,
@@ -62,7 +62,7 @@ if (merge) {
 const shard = parseShard(arg("--shard"));
 const resume = process.argv.includes("--resume");
 const file = shardFile(outDir, shard);
-const prior = resumeFrom(file, resume);
+const prior = resumeFrom(file, resume, process.argv.includes("--retry-broken"));
 const rows = prior.rows;
 const marks = [...prior.marks];
 const save = () => writeRows(file, [...rows, ...marks]);

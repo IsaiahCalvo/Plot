@@ -90,7 +90,7 @@ export function setArg(key: ArgKey, value: string): void {
 export function promptNow(picked: number): string {
   if (!session) return "";
   if ((session.tool === "fillet" || session.tool === "chamfer") && modes.corners === "polyline") {
-    return session.tool === "fillet" ? "Pick a Polyline to round every corner" : "Pick a Polyline to cut every corner";
+    return session.tool === "fillet" ? "Pick a Polyline to round all its corners" : "Pick a Polyline to cut all its corners";
   }
   return editPromptText(session.tool, { picking: session.picking, step: session.points.length || session.shapes.length, picked });
 }
