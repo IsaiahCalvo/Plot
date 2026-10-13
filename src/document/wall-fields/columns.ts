@@ -30,18 +30,52 @@ export type WallColumn = {
 export type WallFieldSet = { readonly gear: readonly ClosetGear[]; readonly columns: readonly WallColumn[] };
 
 const TABLE_W = pt(230);
+/** The narrowest a key or table may be when two share the width under a wide wall. */
+const PAIR_MIN_W = pt(200);
+const PAIR_GAP = pt(14);
+const BLOCK_GAP = pt(12);
+/** Paired, the gaps close up a little, so a two-plywood wall's column fits the Sheet at full size. */
+const PAIR_TOP = pt(10);
+const PAIR_BLOCK_GAP = pt(9);
 
-function stack(drawing: Prim[], blocks: ((y: number, w: number) => Block | null)[]): Prim[] {
+type Make = (y: number, w: number) => Block | null;
+
+/** Blocks one under the other from y, at x; returns the height used. */
+function flow(out: Prim[], makes: readonly Make[], x: number, y0: number, w: number, gap = BLOCK_GAP): number {
+  let y = y0;
+  for (const make of makes) {
+    const b = make(y, w);
+    if (!b) continue;
+    out.push(...shift(b.prims, x, 0));
+    y += b.h + gap;
+  }
+  return y - y0;
+}
+
+/**
+ * The drawing, then its key and tables under it in order. Under a drawing wide
+ * enough for two (a two-plywood wall), they sit in two columns side by side,
+ * split where the two heights come closest, so the column stays short enough
+ * for the Sheet to print its words at 6 pt (UI audit 23: G02's wall printed 5.31 pt).
+ */
+function stack(drawing: Prim[], blocks: Make[]): Prim[] {
   const box = inkBox(drawing, "arial");
   const w = Math.max(TABLE_W, box.w);
   const out = [...drawing];
-  let y = box.y + box.h + pt(14);
-  for (const make of blocks) {
-    const b = make(y, w);
-    if (!b) continue;
-    out.push(...shift(b.prims, box.x, 0));
-    y += b.h + pt(12);
+  const top = box.y + box.h + pt(14);
+  const half = (w - PAIR_GAP) / 2;
+  const present = blocks.filter((make) => make(0, half) !== null);
+  if (half < PAIR_MIN_W || present.length < 2) {
+    flow(out, blocks, box.x, top, w);
+    return out;
   }
+  const heights = present.map((make) => make(0, half)!.h + PAIR_BLOCK_GAP);
+  const sum = (from: number, to: number) => heights.slice(from, to).reduce((s, h) => s + h, 0);
+  let split = 1;
+  for (let k = 2; k < present.length; k += 1) if (Math.max(sum(0, k), sum(k, present.length)) < Math.max(sum(0, split), sum(split, present.length))) split = k;
+  const pairTop = box.y + box.h + PAIR_TOP;
+  flow(out, present.slice(0, split), box.x, pairTop, half, PAIR_BLOCK_GAP);
+  flow(out, present.slice(split), box.x + half + PAIR_GAP, pairTop, half, PAIR_BLOCK_GAP);
   return out;
 }
 

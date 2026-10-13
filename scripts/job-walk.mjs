@@ -852,16 +852,19 @@ async function walkViewport(browser, viewport) {
     happened: (await toastText(page)) || markerDrop.note,
   });
 
+  // Wait for the button to answer, not a fixed time: under load a fixed 200 ms read it before the panel drew (UI audit 23).
+  const pressed = async (selector, want) => {
+    await page.waitForFunction(([sel, value]) => document.querySelector(sel)?.getAttribute("aria-pressed") === value, [selector, want], { timeout: 4000 }).catch(() => {});
+    return page.locator(selector).first().getAttribute("aria-pressed");
+  };
   const hideCam = await layerToggle(page, "hide", "layer-cameras");
-  await page.waitForTimeout(200);
-  const hidden = await page.locator('[data-layer-hide="layer-cameras"]').getAttribute("aria-pressed");
+  const hidden = await pressed('[data-layer-hide="layer-cameras"]', "true");
   await layerToggle(page, "hide", "layer-cameras");
-  await page.waitForTimeout(120);
+  await pressed('[data-layer-hide="layer-cameras"]', "false");
   await layerToggle(page, "lock", "layer-doors");
-  await page.waitForTimeout(200);
-  const locked = await page.locator('[data-layer-lock="layer-doors"]').getAttribute("aria-pressed");
+  const locked = await pressed('[data-layer-lock="layer-doors"]', "true");
   await layerToggle(page, "lock", "layer-doors");
-  await page.waitForTimeout(120);
+  await pressed('[data-layer-lock="layer-doors"]', "false");
   record({
     viewport: viewport.name,
     step: "4 Layers",

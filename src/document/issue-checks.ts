@@ -14,6 +14,8 @@ import { setSheets, drawingNumber, viewportBoxInches, type PlotLike, type Sheet 
 import { systemChecks, systemFindingText, type SystemFinding, type SystemHost } from "./systems/index.ts";
 import { estimateOverText, estimatesOver, runOverText, runsOverOn, type EstimateOver, type RunOver } from "./max-run.ts";
 import type { SetScheduleHost } from "./set-schedules/table.ts";
+import { indoorOutside, indoorOutsideText, type IndoorOutside } from "./indoor-outdoor.ts";
+import type { RiserHost } from "./riser/riser-model.ts";
 import { SPEC_FACT_WORDS, specGaps, type SpecFact } from "./spec-facts.ts";
 import { coverageGapsOn, coverageGapText, type CoverageGap } from "./range-checks.ts";
 import { strandedDoorParts, type DoorPartHost } from "./door-parts.ts";
@@ -21,6 +23,7 @@ import { bubblesOn, type BubbleHost } from "./tag-bubble.ts";
 import { lockWordsClashes, lockWordsText, type LockWordsClash } from "./lock-checks.ts";
 import { fireTypedClashes, type FireTypedClash } from "./set-schedules/access.ts";
 import { cableRunsOf } from "./set-schedules/cable.ts";
+import type { Layer } from "./layers.ts";
 import { noteRefProblems, noteRefProblemWords, type NoteRefHost, type NoteRefProblem } from "./note-refs.ts";
 
 /**
@@ -47,6 +50,8 @@ export type SetWarning =
   | { readonly kind: "runTooLong"; readonly sheetId: string; readonly number: string; readonly over: RunOver }
   /** A cable with no drawn route whose estimate is past its cable's limit (bughunt 21). */
   | { readonly kind: "estimateTooLong"; readonly sheetId: string; readonly deviceId: string; readonly over: EstimateOver }
+  /** A cable rated for indoors only that runs between buildings (bughunt 23): indoor-outdoor.ts. */
+  | { readonly kind: "indoorOutside"; readonly deviceId: string; readonly item: IndoorOutside }
   /** A fact Verkada's spec wants on each device's row that Plot has no source for (spec-facts.ts). */
   | { readonly kind: "specFact"; readonly fact: SpecFact; readonly tags: readonly string[] }
   /** Contacts and REXes on no reader door, with no cable of their own: nothing reaches them (door-parts.ts). */
@@ -70,7 +75,9 @@ export type SetWarning =
   /** Cables whose drawn home run ends at another closet than the one they land in, with no plan showing both: G04 counts only the drawn part (UI audit 18). */
   | { readonly kind: "otherCloset"; readonly sheetId: string; readonly number: string; readonly tags: readonly string[]; readonly end: string; readonly closet: string; readonly deviceId: string }
   /** A cable tag that changed since the set last went out: its label on site is wrong now (cable-tag-changes.ts). */
-  | { readonly kind: "tagChanged"; readonly revision: string; readonly change: TagChange };
+  | { readonly kind: "tagChanged"; readonly revision: string; readonly change: TagChange }
+  /** Layers isolated on a plan (LAYISO): only the kept ones print. A reminder to Unisolate, not a stop. */
+  | { readonly kind: "isolated"; readonly sheetId: string; readonly number: string; readonly kept: readonly string[] };
 
 type Host = PlotLike & { readonly devices: readonly Device[] } & Partial<Omit<FrontHost, keyof PlotLike | "devices">>;
 
@@ -82,6 +89,10 @@ const DRAWN = new Set(["line", "polyline", "rectangle", "circle", "arc", "pen", 
 
 export function setWarnings(host: Host): SetWarning[] {
   const out: SetWarning[] = [];
+  // A Don't print Layer never reaches the plan, so the plan's own checks skip its Devices (ruling 2026-10-13).
+  const layers = (host as { layers?: readonly Layer[] }).layers ?? [];
+  const off = new Set(layers.filter((layer) => layer.noPrint === true).map((layer) => layer.id));
+  const printed = off.size === 0 ? host.devices : host.devices.filter((device) => !off.has(device.layerId));
   const unplaced = host.devices
     .filter((device) => device.placement.kind === "unplaced")
     .map((device) => device.name)
@@ -100,16 +111,20 @@ export function setWarnings(host: Host): SetWarning[] {
     }
   }
   for (const sheet of sheets) {
-    for (const stack of stacksOn(host.devices, sheet.id)) {
+    for (const stack of stacksOn(printed, sheet.id)) {
       out.push({ kind: "sameSpot", sheetId: sheet.id, number: drawingNumber(sheet.id), tags: stack.map((device) => device.name) });
     }
   }
   const bubbles = bubblesOn(host as BubbleHost);
   for (const sheet of sheets) {
-    const tags = host.devices
+    const tags = printed
       .filter((device) => device.placement.kind === "placed" && device.placement.sheetId === sheet.id && device.name.trim().length > LONG_TAG_LETTERS)
       .map((device) => device.name.trim());
     if (tags.length > 0) out.push({ kind: "longTag", sheetId: sheet.id, number: drawingNumber(sheet.id), tags, bubbles });
+  }
+  for (const sheet of sheets) {
+    const kept = sheet.layerIsolation?.layerIds ?? [];
+    if (kept.length > 0) out.push({ kind: "isolated", sheetId: sheet.id, number: drawingNumber(sheet.id), kept: kept.map((id) => layers.find((layer) => layer.id === id)?.name ?? id) });
   }
   for (const sheet of sheets) {
     if (matchLineCrossesNotes(sheet)) out.push({ kind: "matchOverNotes", sheetId: sheet.id, number: drawingNumber(sheet.id) });
@@ -130,6 +145,7 @@ export function setWarnings(host: Host): SetWarning[] {
     for (const over of estimatesOver(host as unknown as SetScheduleHost)) {
       if (inSetIds.has(over.sheetId)) out.push({ kind: "estimateTooLong", sheetId: over.sheetId, deviceId: over.deviceId, over });
     }
+    for (const item of indoorOutside(host as unknown as RiserHost)) out.push({ kind: "indoorOutside", deviceId: item.deviceId, item });
   }
   if (host.stencil) {
     const alone = strandedDoorParts(host as unknown as DoorPartHost);
@@ -241,6 +257,8 @@ export function setWarningText(warning: SetWarning): string {
       return `${runOverText(warning.over, true)} Move the closet end or pick a cable that goes farther.`;
     case "estimateTooLong":
       return estimateOverText(warning.over);
+    case "indoorOutside":
+      return indoorOutsideText(warning.item);
     case "specFact": {
       const what = SPEC_FACT_WORDS[warning.fact];
       return `No ${what}: ${listed(warning.tags)}.`;
@@ -287,6 +305,10 @@ export function setWarningText(warning: SetWarning): string {
       return `${warning.number} is locked, and the job changed since. It prints as you locked it. Update it on its card to print Plot's drawing now.`;
     case "tagChanged":
       return warning.change.off ? `${tagChangeText(warning.change)}.` : `${tagChangeText(warning.change)}. Its cable carries the old label from revision ${warning.revision}, so put a new one on.`;
+    case "isolated": {
+      const one = warning.kept.length === 1;
+      return `Layers are isolated on ${warning.number}, so only ${listed(warning.kept)} ${one ? "prints" : "print"} there. Unisolate them to print the whole plan.`;
+    }
     case "sameSpot":
       return `${warning.tags.length === 2 ? warning.tags.join(" and ") : listed(warning.tags)} sit on one spot on ${warning.number}. The plan shows them side by side. Move one if you meant two spots.`;
   }

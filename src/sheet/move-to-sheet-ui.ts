@@ -1,4 +1,4 @@
-import { floorText, isBuildingFloor } from "../document/floor-label.ts";
+import { floorLabel, floorText, isBuildingFloor } from "../document/floor-label.ts";
 import { allSheets, drawingNumber, holdsDevices } from "../document/sheet.ts";
 import type { PickItem } from "../document/model.ts";
 import { currentItems, editDesk, send } from "./edit-command.ts";
@@ -51,7 +51,7 @@ export function moveToSheetWords(names: readonly string[], floors: readonly numb
   if (toFloor === null || !isBuildingFloor(toFloor) || old.length === 0) {
     return { text: one ? `Moved ${names[0]} to ${to}. Its tag, IP and cable stay.` : `Moved ${names.length} Devices to ${to}. Their tags, IPs and cables stay.`, renumber: false };
   }
-  const from = old.length === 1 ? `floor ${old[0]}` : "old floor's";
+  const from = old.length === 1 ? `floor ${floorLabel(old[0]!)}` : "old floor's";
   const text = one
     ? `Moved ${names[0]} to ${to} (${floorText(toFloor).toLowerCase()}). It keeps its ${from} tag and closet until you renumber it.`
     : `Moved ${names.length} Devices to ${to} (${floorText(toFloor).toLowerCase()}). They keep their ${from} tags and closets until you renumber them.`;

@@ -17,6 +17,7 @@ import {
 } from "./sheet.ts";
 import { defaultLayers, isLayerHidden } from "./layers.ts";
 import { sheetBookmarkTitle } from "./pdf-layers.ts";
+import { sheetAsPrinted } from "./layer-print.ts";
 import { underlayPrints } from "./trace.ts";
 import type { Device, Stencil } from "./device.ts";
 import {
@@ -538,7 +539,9 @@ export function draftPdfName(base: string, sheetId: string): string {
   return `${stem} ${drawingNumber(sheetId).replace(/[<>:"/\\|?*]/g, "-")} Draft.pdf`;
 }
 
-async function renderSheetsPdf(document: PrintDocument, sheets: readonly Sheet[], draft: boolean): Promise<Uint8Array> {
+async function renderSheetsPdf(document: PrintDocument, given: readonly Sheet[], draft: boolean): Promise<Uint8Array> {
+  // A Don't print Layer is on the desk only: every page goes out with it hidden (layer-print.ts).
+  const sheets = given.map((sheet) => sheetAsPrinted(sheet, document.layers));
   const sources = await loadPdfUnderlays(sheets);
   // The plan's words, read as the desk reads them, so each Zone tag steps off the architect's label in the same spot.
   const words = await Promise.all(sheets.map((sheet) => (isPatchingSheet(sheet) || isDetailSheet(sheet) || isRiserSheet(sheet) ? Promise.resolve([]) : loadPlanText(sheet).catch(() => []))));

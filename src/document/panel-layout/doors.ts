@@ -163,7 +163,7 @@ function distance(a: Device, b: Device): number {
  */
 function nearestFloorPanel(access: readonly JobPanel[], floor: number): JobPanel | undefined {
   const cost = (panel: JobPanel): number => {
-    const step = Math.sign(floor - panel.device.buildingFloor) * floorsApart(floor, panel.device.buildingFloor);
+    const step = Math.sign(floor - panel.device.buildingFloor) * floorsApart(floor, panel.device.buildingFloor, access.map((one) => one.device.buildingFloor));
     return step >= 0 ? step * 2 : -step * 2 + 1;
   };
   return [...access].sort((a, b) => cost(a) - cost(b))[0];

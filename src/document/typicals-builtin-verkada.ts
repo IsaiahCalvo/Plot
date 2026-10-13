@@ -5,6 +5,7 @@ import { DOOR_VERKADA_MAGLOCK } from "./typical-gen/presets/door-verkada-maglock
 import { DOOR_VERKADA_INTERCOM } from "./typical-gen/presets/door-verkada-intercom.ts";
 import { DOOR_VERKADA_MANTRAP } from "./typical-gen/presets/door-verkada-mantrap.ts";
 import { DOOR_VERKADA_ROLLUP } from "./typical-gen/presets/door-verkada-rollup.ts";
+import { DOOR_VERKADA_GATE } from "./typical-gen/presets/door-verkada-gate.ts";
 import { DOOR_WIRELESS_PIM } from "./typical-gen/presets/door-wireless-pim.ts";
 import type { TypicalSpec } from "./typical-gen/types.ts";
 import type { Typical, TypicalPart } from "./typicals.ts";
@@ -108,6 +109,20 @@ export const BUILTIN_D1 = verkadaDoor(
   DOOR_VERKADA_ROLLUP, cables("L1", "L2", "L3", "D1"),
 );
 
+/**
+ * EDC's vehicle gate (bughunt 23): a Verkada TD53 with its reader on a pedestal is the gate's own
+ * controller, and its dry relay 1 opens the slide gate operator on EXIT and COM (LiftMaster CSL24UL
+ * manual p.30). The operator and the pedestal are the gate installer's.
+ */
+export const BUILTIN_D2 = verkadaDoor(
+  "lib-door-d2", "D", 2, "Verkada Vehicle Gate, Video Intercom with Card Reader on a Pedestal, Slide Gate Operator",
+  [
+    part(1, "Video Intercom with Built-in Card Reader, on a gooseneck pedestal (by others)", "Verkada", "TD53"),
+    part(2, "Slide Gate Operator", "", "", true),
+  ],
+  DOOR_VERKADA_GATE, cables("A7", "E1"),
+);
+
 /** One door of a Verkada man trap on an AC42: the lock fires only while the paired door is shut (Verkada's man trap wiring, bughunt 19). */
 export const BUILTIN_A10 = verkadaDoor(
   "lib-door-a10", "A", 10, "Verkada Man-Trap Door, Electric Strike, Interlock Contact, REX Motion Sensor",
@@ -137,4 +152,4 @@ export const BUILTIN_C2: Typical = {
   cableLabelRule: "PIM-xx-yy",
 };
 
-export const BUILTIN_VERKADA_DOORS: readonly Typical[] = [BUILTIN_A6, BUILTIN_A7, BUILTIN_A8, BUILTIN_B5, BUILTIN_A9, BUILTIN_A10, BUILTIN_D1, BUILTIN_C2];
+export const BUILTIN_VERKADA_DOORS: readonly Typical[] = [BUILTIN_A6, BUILTIN_A7, BUILTIN_A8, BUILTIN_B5, BUILTIN_A9, BUILTIN_A10, BUILTIN_D1, BUILTIN_D2, BUILTIN_C2];

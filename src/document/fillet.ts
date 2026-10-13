@@ -4,6 +4,7 @@ import { isLayerLocked, LAYER_SHAPES } from "./layers.ts";
 import { requireViewportPoint, type Shape } from "./shapes.ts";
 import type { Sheet } from "./sheet.ts";
 import { cornerOnPolyline } from "./fillet-polyline.ts";
+import { filletCurvesOn, isFilletCurve } from "./fillet-curves.ts";
 
 type LineEnds = { a: Point; b: Point };
 
@@ -183,9 +184,20 @@ function ownCorner(sheet: Sheet, input: CornerInput, tool: "fillet" | "chamfer",
   return cornerOnPolyline(sheet, { shapeId: input.firstId, firstAt: input.firstAt, secondAt: input.secondAt, tool, size });
 }
 
+/** An Arc or Circle in the pair: the curve fillet (fillet-curves.ts) takes it. */
+function hasCurve(sheet: Sheet, input: CornerInput): boolean {
+  const pair = [input.firstId, input.secondId].map((id) => sheet.shapes.find((shape) => shape.id === id));
+  return pair.some((shape) => shape?.geom.kind === "arc" || shape?.geom.kind === "circle");
+}
+
 export function filletLinesOn(sheet: Sheet, input: CornerInput & { radiusIn: number }): Sheet {
   const own = ownCorner(sheet, input, "fillet", input.radiusIn);
   if (own) return own;
+  if (hasCurve(sheet, input)) {
+    const pair = [input.firstId, input.secondId].map((id) => sheet.shapes.find((shape) => shape.id === id));
+    if (!pair.every(isFilletCurve)) throw new Error("Fillet works on Lines, Arcs and Circles, or two sides of one Polyline");
+    return filletCurvesOn(sheet, input);
+  }
   const { first, firstEnds, secondEnds } = linePair(sheet, input.firstId, input.secondId);
   const cut = filletCorner(firstEnds, secondEnds, input.radiusIn, { first: input.firstAt, second: input.secondAt });
   if (!cut.arc) {
@@ -207,6 +219,7 @@ export function filletLinesOn(sheet: Sheet, input: CornerInput & { radiusIn: num
 export function chamferLinesOn(sheet: Sheet, input: CornerInput & { distanceIn: number }): Sheet {
   const own = ownCorner(sheet, input, "chamfer", input.distanceIn);
   if (own) return own;
+  if (hasCurve(sheet, input)) throw new Error("Chamfer works on Lines and Polylines. Use Fillet to round an Arc or Circle.");
   const { first, firstEnds, secondEnds } = linePair(sheet, input.firstId, input.secondId);
   const cut = chamferCorner(firstEnds, secondEnds, input.distanceIn, { first: input.firstAt, second: input.secondAt });
   if (!cut.bridge) {

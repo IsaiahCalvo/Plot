@@ -574,3 +574,65 @@ body.is-renumbering [data-dock-slot] > :not(.renumber-stack) {
     outline-offset: 3px;
   }
 }
+
+/* --- Layers 2: Don't print, hide in this view, Isolate --------------------- */
+
+/* The printer stays in view while a Layer won't print, the framed eye while it is hidden in this view. */
+.layer-row.is-noprint [data-layer-print],
+.layer-row.is-view-hidden [data-layer-view-hide] {
+  visibility: visible;
+  color: var(--ink-body);
+}
+
+.layer-row.is-view-hidden .layer-name {
+  color: var(--ink-faint);
+}
+
+/* One 28 px line over the list: what Isolate kept, and the way back. */
+.layer-iso-bar {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  min-height: var(--h-control);
+  margin: var(--sp-1) var(--sp-1) 0;
+  padding: 0 var(--sp-1) 0 var(--sp-2);
+  border-radius: var(--r-control);
+  background: var(--warn-wash);
+  color: var(--ink-body);
+  font: var(--text-sm) / var(--lh-sm) var(--font-ui);
+}
+
+.layer-iso-bar > span {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.layer-iso-bar .p-btn {
+  flex: none;
+}
+
+/* In a view: one quiet line says what the framed eye does. */
+.layer-view-note {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-1);
+  margin: var(--sp-1) var(--sp-2) 0;
+  color: var(--ink-muted);
+  font: var(--text-sm) / var(--lh-sm) var(--font-ui);
+}
+
+.layer-view-note .ic {
+  flex: none;
+}
+
+/* Match Layer and Isolate wait for picks in the dock, as Renumber does. */
+body.is-layer-picking [data-dock-slot] > :not(.layer-pick-stack) {
+  display: none;
+}
+
+.layer-pick-stack .command-bar {
+  pointer-events: auto;
+}

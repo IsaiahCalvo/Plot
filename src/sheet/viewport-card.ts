@@ -46,6 +46,9 @@ export function layersInView(host: CardHost, sheet: Sheet, vp: PlotViewport): Se
 
 const TURNS = [0, 90, 180, 270];
 
+/** The view whose Layers fold stays open across repaints (the view menu's "Hide Layers in this view…" opens it). */
+export const layersFold = { openFor: null as string | null };
+
 /** The Shape pick: what the outline is now, then what it can become. */
 function shapeOptions(vp: PlotViewport): string {
   const shaped = vp.clip.kind === "polygon";
@@ -104,7 +107,7 @@ export function viewportCardHtml(host: CardHost, sheet: Sheet, vp: PlotViewport)
     <div class="viewport-card-buttons">
       <button type="button" class="viewport-card-button${vp.locked ? " is-on" : ""}" data-viewport-lock aria-pressed="${vp.locked}" title="${vp.locked ? "Unlock the scale" : "Lock the scale"}">${icon(vp.locked ? "lock" : "unlock", 14)}<span>${vp.locked ? "Locked" : "Lock"}</span></button>
       <button type="button" class="viewport-card-button" data-viewport-pan${locked} title="Drag inside the view to slide the plan">${icon("move", 14)}<span>Pan</span></button>
-      ${layers ? `<details class="viewport-card-layers"><summary class="viewport-card-button">${icon("layers", 14)}<span>Layers</span></summary><div class="viewport-card-layer-list">${layers}</div></details>` : ""}
+      ${layers ? `<details class="viewport-card-layers" data-viewport-layers${layersFold.openFor === vp.id ? " open" : ""}><summary class="viewport-card-button">${icon("layers", 14)}<span>${vp.hiddenLayerIds.length ? `Layers · ${vp.hiddenLayerIds.length} hidden` : "Layers"}</span></summary><div class="viewport-card-layer-list">${layers}</div></details>` : ""}
       <button type="button" class="enlarged-plan-delete" data-enlarged-delete title="Delete this view">${icon("trash", 14)}<span>Delete</span></button>
     </div>
   </div>`;

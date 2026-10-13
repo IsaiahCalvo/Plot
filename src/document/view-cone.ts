@@ -29,13 +29,14 @@ export const DEFAULT_HEADING_DEG = 0;
 /** What one camera Device keeps, all optional. Absent means the defaults. */
 export type DeviceView = {
   readonly headingDeg?: number;
-  /** Horizontal angle within the lens range. Absent means the widest. */
+  /** The View angle: the horizontal angle within the lens range. Absent means the widest. */
   readonly zoomDeg?: number;
   readonly purpose?: ViewPurpose;
 };
 
 export type DeviceViewPatch = {
   readonly headingDeg?: number | null;
+  /** The View angle in degrees, between the lens's tele and wide ends; null goes back to the widest. */
   readonly zoomDeg?: number | null;
   readonly purpose?: ViewPurpose | null;
 };
@@ -75,7 +76,7 @@ export function patchDeviceView(view: DeviceView | undefined, patch: DeviceViewP
   }
   if (patch.zoomDeg === null) delete next.zoomDeg;
   else if (patch.zoomDeg !== undefined) {
-    if (!(patch.zoomDeg > 0 && patch.zoomDeg <= 360)) throw new Error("Type a zoom angle in degrees");
+    if (!(patch.zoomDeg > 0 && patch.zoomDeg <= 360)) throw new Error("Type a view angle in degrees");
     next.zoomDeg = patch.zoomDeg;
   }
   if (patch.purpose === null) delete next.purpose;

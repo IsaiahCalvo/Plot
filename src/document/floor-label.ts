@@ -1,21 +1,45 @@
 /**
  * Building floors, above and below grade (bughunt 18, ruling 2026-10-07).
  *
- * A floor is a whole number. 1 and up are the floors at and above grade, as
- * every job had them. Floors below grade are negative: -1 is the first level
- * down, printed "P1" (parking level one, as Schneider and AIA sets name a
- * garage under a building), -2 is "P2". There is no floor 0. Old PLT files
- * hold floors of 1 and up, so they open and print unchanged.
+ * A floor is a number. 1 and up are the floors at and above grade, as every
+ * job had them. Floors below grade are negative: -1 is the first level down,
+ * printed "P1" (parking level one, as Schneider and AIA sets name a garage
+ * under a building), -2 is "P2". There is no floor 0. Old PLT files hold
+ * floors of 1 and up, so they open and print unchanged.
+ *
+ * Bughunt 23 (ruling 2026-10-13): a mezzanine over floor n is n + 0.5, typed
+ * "M1" or "Mezzanine" and printed "Mezzanine", so it sorts between floor 1
+ * and floor 2 by its number alone. The roof is ROOF_FLOOR, typed "R" or
+ * "Roof" and printed "Roof", above every floor. Old jobs hold neither.
  */
 
 /** The lowest level below grade Plot takes (P9). */
 export const LOWEST_FLOOR = -9;
 /** The highest floor Plot takes. */
 export const HIGHEST_FLOOR = 999;
+/** The roof: above every floor, printed "Roof" ("R" in a tag). */
+export const ROOF_FLOOR = 1000;
 
-/** True for a floor Plot can hold: 1 to 999, or P1 to P9 (-1 to -9). */
+/** True for the roof. */
+export function isRoof(floor: number): boolean {
+  return floor === ROOF_FLOOR;
+}
+
+/** True for a mezzanine (M1 is 1.5, over floor 1). */
+export function isMezzanine(floor: number): boolean {
+  return floor >= 1 && floor < HIGHEST_FLOOR && floor - Math.floor(floor) === 0.5;
+}
+
+/** True for a plain numbered floor (1, 2, P1), not a mezzanine or the roof. */
+export function isPlainFloor(floor: number): boolean {
+  return Number.isInteger(floor) && !isRoof(floor);
+}
+
+/** True for a floor Plot can hold: 1 to 999, P1 to P9 (-1 to -9), a mezzanine (M1 = 1.5) or the roof. */
 export function isBuildingFloor(value: unknown): value is number {
-  return typeof value === "number" && Number.isInteger(value) && value !== 0 && value >= LOWEST_FLOOR && value <= HIGHEST_FLOOR;
+  if (typeof value !== "number") return false;
+  if (value === ROOF_FLOOR || isMezzanine(value)) return true;
+  return Number.isInteger(value) && value !== 0 && value >= LOWEST_FLOOR && value <= HIGHEST_FLOOR;
 }
 
 /** True below grade (P1, P2 ...). */
@@ -23,19 +47,33 @@ export function isBelowGrade(floor: number): boolean {
   return floor < 0;
 }
 
-/** The floor as it prints in a tag and a table: "2", or "P1" below grade. */
+/** The floor as it prints in a tag and a table: "2", "P1" below grade, "M1" a mezzanine, "R" the roof. */
 export function floorLabel(floor: number): string {
+  if (isRoof(floor)) return "R";
+  if (isMezzanine(floor)) return `M${Math.floor(floor)}`;
   return floor < 0 ? `P${-floor}` : String(floor);
 }
 
-/** "Floor 2", or "Level P1" below grade. */
+/** "Mezzanine" over floor 1, "Floor 2 Mezzanine" over another, "Roof"; else null. */
+export function namedFloor(floor: number): string | null {
+  if (isRoof(floor)) return "Roof";
+  if (!isMezzanine(floor)) return null;
+  const under = Math.floor(floor);
+  return under === 1 ? "Mezzanine" : `Floor ${under} Mezzanine`;
+}
+
+/** "Floor 2", "Level P1" below grade, "Mezzanine", "Roof". */
 export function floorText(floor: number): string {
+  const named = namedFloor(floor);
+  if (named) return named;
   return floor < 0 ? `Level ${floorLabel(floor)}` : `Floor ${floor}`;
 }
 
 /**
  * A floor typed by hand: "2", "P1", "p2", "Level P1", "-1" or "B1" (a
- * basement level, the same as P1). Null for anything else, 0 among them.
+ * basement level, the same as P1); "M1", "Mezzanine" or "Mezz" (over floor
+ * 1), "M2" or "Floor 2 Mezzanine"; "R", "RF" or "Roof". Null for anything
+ * else, 0 among them.
  */
 export function parseFloor(text: unknown): number | null {
   if (typeof text === "number") return isBuildingFloor(text) ? text : null;
@@ -43,34 +81,52 @@ export function parseFloor(text: unknown): number | null {
   const word = text.trim().replace(/^(level|floor|lvl)\s*/i, "").replace(/\s+/g, "");
   let value = Number.NaN;
   const below = /^[PB](\d+)$/i.exec(word);
+  const mezz = /^(?:M|Mezz(?:anine)?)(\d*)$/i.exec(word) ?? /^(\d+)(?:st|nd|rd|th)?(?:Floor)?Mezz(?:anine)?$/i.exec(word);
   if (below) value = -Number(below[1]);
+  else if (mezz) value = Number(mezz[1] || 1) + 0.5;
+  else if (/^(R|RF|Roof)$/i.test(word)) value = ROOF_FLOOR;
   else if (/^-?\d+$/.test(word)) value = Number(word);
   return isBuildingFloor(value) ? value : null;
 }
 
 /** The words Plot says when a floor is refused. */
-export const FLOOR_HINT = "Type a building floor of 1 or more, or P1 for the first level below grade";
+export const FLOOR_HINT = "Type a building floor of 1 or more, P1 for the first level below grade, M1 for a mezzanine or R for the roof";
 
-/** Whole floors between two floors, with no floor 0 between P1 and 1. */
-export function floorsApart(a: number, b: number): number {
-  const gap = Math.abs(a - b);
-  return (a < 0) !== (b < 0) ? gap - 1 : gap;
+/**
+ * Floors between two floors, with no floor 0 between P1 and 1. A mezzanine
+ * is half a floor over the floor under it. The roof is one floor over the
+ * highest floor in `floors` (the job's), or over the other floor when none.
+ */
+export function floorsApart(a: number, b: number, floors: readonly number[] = []): number {
+  const roofAt = (other: number) => Math.floor(Math.max(other, ...floors.filter((f) => !isRoof(f)))) + 1;
+  const level = (f: number, other: number) => (isRoof(f) ? (isRoof(other) ? 0 : roofAt(other)) : f);
+  const x = level(a, b);
+  const y = level(b, a);
+  const gap = Math.abs(x - y);
+  return (x < 0) !== (y < 0) ? gap - 1 : gap;
 }
 
-/** The floor one up from this one: P1 goes to 1. */
+/** The floor one up from this one: P1 goes to 1, M1 to 2; the roof stays the roof. */
 export function floorAbove(floor: number): number {
+  if (isRoof(floor)) return floor;
+  if (isMezzanine(floor)) return Math.ceil(floor);
   return floor === -1 ? 1 : floor + 1;
 }
 
-/** The floor one down from this one: 1 goes to P1. */
+/** The floor one down from this one: 1 goes to P1, M1 to 1. */
 export function floorBelow(floor: number): number {
+  if (isMezzanine(floor)) return Math.floor(floor);
   return floor === 1 ? -1 : floor - 1;
 }
 
-/** The floor in a cable tag (the xx of CR-D-xx-yy): "01", or "P1" below grade. */
+/** The floor in a cable tag (the xx of CR-D-xx-yy): "01", "P1" below grade, "M1" a mezzanine, "R" the roof. */
 export function floorTwo(floor: number): string {
-  return floor < 0 ? floorLabel(floor) : String(Math.max(0, floor)).padStart(2, "0");
+  if (floor < 0 || !isPlainFloor(floor)) return floorLabel(floor);
+  return String(Math.max(0, floor)).padStart(2, "0");
 }
+
+/** The regular-expression piece that reads any floor in a tag: "2", "02", "P1", "M1" or "R". */
+export const FLOOR_IN_TAG = "\\d+|[PpMm]\\d+|[Rr]";
 
 /** The regular-expression piece that reads this floor in a tag ("P1" in any case). */
 export function floorPattern(floor: number): string {

@@ -1,4 +1,4 @@
-import { isBuildingFloor } from "./floor-label.ts";
+import { isBuildingFloor, isRoof } from "./floor-label.ts";
 import { cableTypeByCode, type CableType } from "./cable-types.ts";
 import {
   closetPlanOf,
@@ -63,7 +63,7 @@ export function requireClosetName(value: string): string {
 }
 
 export function requireClosetFloor(value: number): number {
-  if (!isBuildingFloor(value) || value > 200) throw new ClosetError("Type a floor from 1 to 200, or P1 for the first level below grade");
+  if (!isBuildingFloor(value) || (value > 200 && !isRoof(value))) throw new ClosetError("Type a floor from 1 to 200, P1 for the first level below grade, M1 for a mezzanine or R for the roof");
   return value;
 }
 

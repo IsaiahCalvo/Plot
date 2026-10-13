@@ -12,7 +12,9 @@ export type SkipReason =
   /** A tag that belongs to a Device of another kind (a door on the Camera Schedule). */
   | "wrong-kind"
   /** The same tag twice in one file. The first row was used. */
-  | "duplicate";
+  | "duplicate"
+  /** One cell Plot can't use (a Mount Height of "-3"). The rest of the row came in (bughunt 23). */
+  | "bad-cell";
 
 export type SkippedRow = {
   readonly tag: string;

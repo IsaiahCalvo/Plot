@@ -1,11 +1,14 @@
 import "../styles/workflow.css";
-import { isBuiltinLayer, isLayerHidden, isLayerLocked, layerColor } from "../document/layers.ts";
+import { isBuiltinLayer, isLayerHidden, isLayerLocked, isLayerNoPrint, layerColor } from "../document/layers.ts";
+import type { PlotViewport } from "../document/viewports.ts";
 import type { Layer, PlotDocument, Sheet } from "../document/model.ts";
 import { selectionItems } from "../document/select.ts";
 import { icon } from "../shell/icons.ts";
 import { tipAttrs } from "../shell/tooltip.ts";
 import { layerFocus } from "./layer-move.ts";
+import { editDesk } from "./edit-command.ts";
 import { openLayerMenu, openDeleteLayer, runLayer } from "./layers-menu.ts";
+import { layerViewName, layerViewOf, setLayerPrint, setViewLayers, unisolateLayers } from "./layer-view.ts";
 
 /**
  * §2.5's Layers tab, grown to Rayon's Layers panel (workflow audit 8): a "+"
@@ -19,6 +22,10 @@ import { openLayerMenu, openDeleteLayer, runLayer } from "./layers-menu.ts";
  * Visibility and lock each carry two signals: the icon swaps and the name
  * fades (hidden) or the lock stays visible (locked). Color is never the only
  * carrier.
+ *
+ * Layers 2 (cadcraft's layer model, AutoCAD's): a printer toggle for Don't
+ * print, a framed eye that hides a Layer in the picked or live view only
+ * (VP Freeze), and a one-line bar while Layers are isolated, with Unisolate.
  */
 
 function escapeAttr(value: string): string {
@@ -37,22 +44,42 @@ export function renderLayersPanelHtml(input: { document: PlotDocument; sheet: Sh
     const id = item.kind === "device" ? input.document.devices.find((d) => d.id === item.id)?.layerId : item.kind === "shape" ? input.sheet.shapes.find((s) => s.id === item.id)?.layerId : undefined;
     if (id) picked.add(id);
   }
-  const rows = input.document.layers.map((layer) => layerRowHtml(layer, input.sheet, input.document.layers, picked.has(layer.id))).join("");
+  const vp = layerViewOf(input.sheet);
+  const rows = input.document.layers.map((layer) => layerRowHtml(layer, input.sheet, input.document.layers, picked.has(layer.id), vp)).join("");
+  const head = `${isolationBarHtml(input.document, input.sheet)}${vp ? `<p class="layer-view-note" data-layer-view-note>${icon("viewEye", 14)}<span>In view ${escapeAttr(layerViewName(input.sheet, vp))}, the framed eye hides a Layer there only.</span></p>` : ""}`;
   // The phone drawer hides the panel head, so the list carries its own add row there.
   const addRow = `<button type="button" class="layer-add-row" data-layer-add>${icon("plus", 14)}<span>New Layer</span></button>`;
-  return `<div class="layer-list" data-layers role="list">${rows}</div>${addRow}`;
+  return `${head}<div class="layer-list" data-layers role="list">${rows}</div>${addRow}`;
 }
 
-function layerRowHtml(layer: Layer, sheet: Sheet, layers: readonly Layer[], picked: boolean): string {
+/** While Layers are isolated: what is kept, and the way back. */
+function isolationBarHtml(document: PlotDocument, sheet: Sheet): string {
+  const kept = sheet.layerIsolation?.layerIds ?? [];
+  if (kept.length === 0) return "";
+  const names = kept.map((id) => document.layers.find((layer) => layer.id === id)?.name ?? id);
+  const what = names.length <= 2 ? names.join(" and ") : `${names.length} Layers`;
+  return `<div class="layer-iso-bar" data-layer-iso role="status"><span>Isolated: ${escapeAttr(what)}</span><button type="button" class="p-btn is-ghost" data-layer-uniso>Unisolate</button></div>`;
+}
+
+function layerRowHtml(layer: Layer, sheet: Sheet, layers: readonly Layer[], picked: boolean, vp: PlotViewport | null): string {
   const hidden = isLayerHidden(sheet.layerStates, layer.id);
   const locked = isLayerLocked(sheet.layerStates, layer.id);
+  const noPrint = isLayerNoPrint(layers, layer.id);
+  const viewHidden = vp ? vp.hiddenLayerIds.includes(layer.id) : false;
   const hideLabel = hidden ? `Show ${layer.name}` : `Hide ${layer.name}`;
   const lockLabel = locked ? `Unlock ${layer.name}` : `Lock ${layer.name}`;
+  const printLabel = noPrint ? `Print ${layer.name}` : `Don't print ${layer.name}`;
+  const viewLabel = viewHidden ? `Show ${layer.name} in this view` : `Hide ${layer.name} in this view only`;
   const focus = picked || layerFocus.id === layer.id ? "is-focus" : "";
+  const viewToggle = vp
+    ? `<button type="button" class="row-toggle layer-toggle" data-layer-view-hide="${escapeAttr(layer.id)}" aria-pressed="${viewHidden}" aria-label="${escapeAttr(viewLabel)}" title="${escapeAttr(viewLabel)}">${icon(viewHidden ? "viewEyeOff" : "viewEye", 14)}</button>`
+    : "";
   return `
-    <div class="rail-row layer-row ${hidden ? "is-hidden" : ""} ${locked ? "is-locked" : ""} ${focus}" role="listitem" draggable="true" data-layer-id="${escapeAttr(layer.id)}" data-builtin="${isBuiltinLayer(layer.id)}">
+    <div class="rail-row layer-row ${hidden ? "is-hidden" : ""} ${locked ? "is-locked" : ""} ${noPrint ? "is-noprint" : ""} ${viewHidden ? "is-view-hidden" : ""} ${focus}" role="listitem" draggable="true" data-layer-id="${escapeAttr(layer.id)}" data-builtin="${isBuiltinLayer(layer.id)}">
       <button type="button" class="layer-pill" data-layer-color="${escapeAttr(layer.id)}" aria-label="Color of ${escapeAttr(layer.name)}" title="Color"><i class="pp-pill" style="background:${layerColor(layer.id, layers)}" aria-hidden="true"></i></button>
       <span class="layer-name">${escapeAttr(layer.name)}</span>
+      ${viewToggle}
+      <button type="button" class="row-toggle layer-toggle" data-layer-print="${escapeAttr(layer.id)}" aria-pressed="${noPrint}" aria-label="${escapeAttr(printLabel)}" title="${escapeAttr(printLabel)}">${icon(noPrint ? "printOff" : "print", 14)}</button>
       <button type="button" class="row-toggle layer-toggle" data-layer-hide="${escapeAttr(layer.id)}" aria-pressed="${hidden ? "true" : "false"}" aria-label="${escapeAttr(hideLabel)}" title="${escapeAttr(hideLabel)}">${icon(hidden ? "eyeoff" : "eye", 14)}</button>
       <button type="button" class="row-toggle layer-toggle" data-layer-lock="${escapeAttr(layer.id)}" aria-pressed="${locked ? "true" : "false"}" aria-label="${escapeAttr(lockLabel)}" title="${escapeAttr(lockLabel)}">${icon(locked ? "lock" : "unlock", 14)}</button>
       <button type="button" class="row-toggle layer-toggle" data-layer-more="${escapeAttr(layer.id)}" aria-haspopup="menu" aria-label="More for ${escapeAttr(layer.name)}" title="More">${icon("more", 14)}</button>
@@ -184,6 +211,25 @@ export function bindLayersPanel(input: {
       if (layerId) input.onLock(layerId, button.getAttribute("aria-pressed") !== "true");
     });
   });
+  input.root.querySelectorAll<HTMLButtonElement>("[data-layer-print]").forEach((button) => {
+    button.addEventListener("click", () => {
+      const layerId = button.dataset.layerPrint;
+      // Pressed means Don't print is on, so the press turns printing back on.
+      if (layerId) setLayerPrint(layerId, button.getAttribute("aria-pressed") === "true");
+    });
+  });
+  input.root.querySelectorAll<HTMLButtonElement>("[data-layer-view-hide]").forEach((button) => {
+    button.addEventListener("click", () => {
+      const layerId = button.dataset.layerViewHide;
+      const desk = editDesk();
+      const vp = layerViewOf(desk?.sheet);
+      const name = desk?.document.layers.find((layer) => layer.id === layerId)?.name ?? "Layer";
+      if (!layerId || !vp || !desk) return;
+      const hide = button.getAttribute("aria-pressed") !== "true";
+      setViewLayers(vp, [layerId], hide, hide ? `${name} hidden in ${layerViewName(desk.sheet, vp)} only` : `${name} shows in ${layerViewName(desk.sheet, vp)} again`);
+    });
+  });
+  input.root.querySelector<HTMLButtonElement>("[data-layer-uniso]")?.addEventListener("click", () => unisolateLayers());
   input.root.querySelectorAll<HTMLButtonElement>("[data-layer-add]").forEach((button) => button.addEventListener("click", () => {
     const id = `layer-${crypto.randomUUID()}`;
     renameNext.id = id;

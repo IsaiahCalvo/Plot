@@ -125,6 +125,13 @@ describe("each Plot Layer is a layer in the issued PDF", () => {
     expect(read.words[0]!.some((word) => word.text.includes("IDF-1"))).toBe(false);
   });
 
+  it("leaves a Don't print Layer out of the PDF too", async () => {
+    const doc = apply(richPlan(), { type: "setLayerPrint", layerId: "layer-cameras", print: false } as Action);
+    const read = await readPdf(await renderIssuePdf(doc));
+    expect(read.layers.map((layer) => layer.name)).not.toContain("Cameras");
+    expect(read.layers.map((layer) => layer.name)).toContain("WAPs");
+  });
+
   it("nests every layer's marks inside the page's save and restore, never across them", async () => {
     const bytes = await renderIssuePdf(richPlan());
     const raw = Buffer.from(bytes).toString("latin1");

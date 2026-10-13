@@ -30,7 +30,7 @@ export const CAMERA_COLUMNS: readonly ColumnSpec[] = [
   // Read off the camera's Typical and view cone, and its patch fields: the
   // printed Camera Schedule's lens columns, so the two never disagree.
   shown("lens", "Lens (H)", 96, VIEW_WHY),
-  shown("angle", "Set to", 64, VIEW_WHY),
+  shown("angle", "View angle", 84, VIEW_WHY),
   shown("heading", "Heading", 72, VIEW_WHY),
   shown("purpose", "Purpose", 84, VIEW_WHY),
   shown("reach", "Reach", 64, VIEW_WHY),
