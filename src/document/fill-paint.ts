@@ -1,7 +1,7 @@
 import type { Point } from "./geom.ts";
 import { hatchRuns } from "./hatch.ts";
 import type { PdfPageBuilder } from "./pdf-write.ts";
-import { fillOf, fillRing, HATCH_LINE_IN, type FillStyle, type PaintFill } from "./fill-style.ts";
+import { fillOf, fillRings, HATCH_LINE_IN, type FillStyle, type PaintFill } from "./fill-style.ts";
 import type { Shape } from "./shapes.ts";
 
 /**
@@ -88,9 +88,8 @@ const ringCache = new WeakMap<Shape, Rings>();
 function shapeRings(shape: Shape): Rings | null {
   const hit = ringCache.get(shape);
   if (hit) return hit;
-  const ring = fillRing(shape);
-  if (!ring) return null;
-  const rings = [ring];
+  const rings = fillRings(shape);
+  if (!rings) return null;
   ringCache.set(shape, rings);
   return rings;
 }

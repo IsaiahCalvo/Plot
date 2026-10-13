@@ -8,6 +8,7 @@ import { parseUnderlayTrace, withShapeFill, withUnderlayTrace, type UnderlayTrac
 import type { PolylineFill } from "./shapes.ts";
 import type { FillStyle } from "./fill-style.ts";
 import { withNewShapesFill, withShapeStyle, type ShapeStyleEdit } from "./fill-style-actions.ts";
+import { drawHatchOn } from "./hatch-fill.ts";
 
 import { withTextBackground, type TextBackground } from "./text-background.ts";
 import { withTextSize } from "./text-size.ts";
@@ -636,6 +637,8 @@ export type PlotAction =
   | { readonly type: "drawWalls"; readonly sheetId: string; readonly points: readonly DrawPoint[]; readonly closed?: boolean; readonly thicknessIn?: number; readonly stroke?: Partial<StrokeStyle>; readonly fill?: FillStyle }
   | { readonly type: "editWalls"; readonly sheetId: string; readonly edit: WallEdit }
   | { readonly type: "drawZone"; readonly sheetId: string; readonly at: DrawPoint; readonly name?: string; readonly id?: string }
+  /** AutoCAD's HATCH pick point: a Fill inside the closed area around `at`, islands left empty (hatch-fill.ts). */
+  | { readonly type: "drawHatch"; readonly sheetId: string; readonly at: DrawPoint; readonly id?: string; readonly fillStyle?: FillStyle }
   /** Rayon's Zone divider: bounds Zones like a Wall's face, and splits a Zone it crosses (zone-divide.ts). */
   | { readonly type: "drawZoneDivider"; readonly sheetId: string; readonly a: DrawPoint; readonly b: DrawPoint; readonly id?: string; readonly zoneIds?: readonly string[] }
   /** A match line pointed at the Sheet the plan carries on to (match-lines.ts). */
@@ -2643,6 +2646,10 @@ function applyActionCore(input: {
     case "drawZone":
       return withSheetSelection(document, action.sheetId, input.now, (sheet) => ({
         sheet: wrapDrawError(() => drawZoneOn(sheet, action)),
+      }));
+    case "drawHatch":
+      return withSheetSelection(document, action.sheetId, input.now, (sheet) => ({
+        sheet: wrapDrawError(() => drawHatchOn(sheet, { at: action.at, ...(action.id ? { id: action.id } : {}), ...(action.fillStyle ? { fill: action.fillStyle } : {}) })),
       }));
     case "drawZoneDivider": {
       const sheet = requireSheet(document, action.sheetId);
