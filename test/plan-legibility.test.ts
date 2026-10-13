@@ -91,7 +91,8 @@ describe("casing over a Color Underlay", () => {
     const layer = renderDeviceLayerHtml({ document: color, sheetId: "B1", selectedDeviceId: null, pxPerIn: 96 });
     expect(layer).toContain("device-layer is-cased");
     expect(renderDeviceLayerHtml({ document: planOn("faded"), sheetId: "B1", selectedDeviceId: null, pxPerIn: 96 })).not.toContain("is-cased");
-    const plates = (pdf: string) => (pdf.match(/1 1 1 rg\n[^\n]* c f\n/g) ?? []).length;
+    // Each plate sits in its Device's Layer since 5465c59 (each Plot Layer is a PDF layer): "/OC /PL0 BDC", the path, "EMC".
+    const plates = (pdf: string) => (pdf.match(/1 1 1 rg\n(?:\/OC \/PL\d+ BDC\n[^\n]* c f\nEMC\n)+/g) ?? []).join("").split(" c f\n").length - 1;
     expect(plates(await content(color))).toBeGreaterThan(plates(await content(planOn("faded"))));
   });
 });
