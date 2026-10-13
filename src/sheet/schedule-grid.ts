@@ -1,4 +1,5 @@
 import jspreadsheet from "jspreadsheet-ce";
+import { wordMeasurer } from "./grid-measure.ts";
 import { fitColumnWidth } from "./grid-fit.ts";
 import "jsuites/dist/jsuites.css";
 import "jspreadsheet-ce/dist/jspreadsheet.css";
@@ -259,28 +260,35 @@ function showPickedType(td: HTMLTableCellElement, source: readonly jspreadsheet.
   }, 0);
 }
 
-let ruler: HTMLSpanElement | null = null;
+let rulerBox: HTMLDivElement | null = null;
 
 /**
- * A word's width as the grid sets it: a hidden span inside a `.sc-grid`, so it
- * takes the grid's face, tracking and tabular figures ("IDF 1 (110)" came out
- * 4 px short off a canvas). 1 px spare: a column's width rounds down.
+ * Words' widths as the grid sets them: hidden spans inside a `.sc-grid`, so
+ * they take the grid's face, tracking and tabular figures ("IDF 1 (110)" came
+ * out 4 px short off a canvas). All set, then all read: one layout (grid-measure.ts).
+ * 1 px spare: a column's width rounds down.
  */
-function gridTextWidth(text: string, medium = false): number {
-  if (!ruler) {
-    const box = window.document.createElement("div");
-    box.className = "sc-grid";
-    box.setAttribute("aria-hidden", "true");
-    box.style.cssText = "position:absolute;left:-9999px;top:0;visibility:hidden;pointer-events:none";
-    ruler = window.document.createElement("span");
-    ruler.style.whiteSpace = "pre";
-    box.append(ruler);
-    window.document.body.append(box);
+const words = wordMeasurer((list) => {
+  if (!rulerBox || !rulerBox.isConnected) {
+    rulerBox = window.document.createElement("div");
+    rulerBox.className = "sc-grid";
+    rulerBox.setAttribute("aria-hidden", "true");
+    rulerBox.style.cssText = "position:absolute;left:-9999px;top:0;visibility:hidden;pointer-events:none;contain:layout style";
+    window.document.body.append(rulerBox);
   }
-  ruler.style.fontWeight = medium ? "var(--weight-medium)" : "";
-  ruler.textContent = text;
-  return ruler.getBoundingClientRect().width + 1;
-}
+  const spans = list.map((word) => {
+    const span = window.document.createElement("span");
+    span.style.cssText = `white-space:pre;display:block;width:max-content${word.medium ? ";font-weight:var(--weight-medium)" : ""}`;
+    span.textContent = word.text;
+    return span;
+  });
+  rulerBox.replaceChildren(...spans);
+  const widths = spans.map((span) => span.getBoundingClientRect().width + 1);
+  rulerBox.replaceChildren();
+  return widths;
+});
+
+const gridTextWidth = (text: string, medium = false): number => words.width(text, medium);
 
 /** `names` turns a pick cell's id into the words it shows ("CR" reads "Card reader (CR)"). */
 function fitWidth(view: GridView, column: GridView["columns"][number], index: number, pick: boolean, names?: ReadonlyMap<string, string>): number {
@@ -296,6 +304,13 @@ function create(input: { document: PlotDocument; kind: OpenScheduleKind; view: G
   const source = typeSource(input.document, input.kind);
   const typeNames = new Map(source.flatMap((item) => (typeof item === "object" ? [[String(item.id), String(item.name)] as const] : [])));
   const isPick = (column: GridView["columns"][number]): boolean => (column.key === "type" && source.length > 0) || column.key === "typical";
+  // Every header and cell measured in one layout before the columns ask (control sweep 6).
+  words.measure(
+    input.view.columns.flatMap((column, index) => [
+      { text: column.title, medium: false },
+      ...input.view.cells.map((row) => row[index] ?? "").filter(Boolean).map((value) => ({ text: (column.key === "type" ? typeNames.get(value) : undefined) ?? value, medium: index === 0 })),
+    ]),
+  );
   const columns: jspreadsheet.Column[] = input.view.columns.map((column, index) => ({
     title: column.title,
     width: fitWidth(input.view, column, index, isPick(column), column.key === "type" ? typeNames : undefined),
