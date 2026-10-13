@@ -3,6 +3,7 @@
 //
 //   --shard 2/4   only the second of four even parts of the surfaces
 //   --resume      skip what the part's own file already holds, and add to it
+//   --retry-broken  with --resume: run again each finished surface with a try that could not finish
 //   --merge 4     put the four parts' files together into last-run.json and .md
 //
 // Each part writes shard-<i>-of-<n>.json beside last-run.json after every
@@ -40,10 +41,13 @@ export function shardOf(surfaces, shard) {
 export const shardFile = (outDir, shard) => path.join(outDir, shard ? `shard-${shard.index}-of-${shard.count}.json` : "last-run.json");
 
 /** What a part already holds: its rows, and which surfaces and checks are done. */
-export function resumeFrom(file, resume) {
+export function resumeFrom(file, resume, retryBroken = true) {
   const all = resume && existsSync(file) ? JSON.parse(readFileSync(file, "utf8")) : [];
   // A try that could not finish (the browser died under it) gets another go, and so does its surface.
-  const again = new Set(all.filter((r) => r.verdict === "broken").map((r) => r.surface));
+  // Sweep 6: under heavy load pages crash often, and a finished surface sent back on every resume
+  // never let the part move on. `--resume` alone now goes on; `--retry-broken` goes back for them.
+  const finished = new Set(all.filter((r) => r.surfaceDone).map((r) => r.surface));
+  const again = new Set(all.filter((r) => r.verdict === "broken" && (retryBroken || !finished.has(r.surface))).map((r) => r.surface));
   const rows = all.filter((r) => (r.surfaceDone ? !again.has(r.surface) : r.verdict !== "broken"));
   const done = new Set(rows.filter((r) => r.surfaceDone).map((r) => r.surface));
   const tried = new Set(rows.map((r) => `${r.surface}::${r.control}`));

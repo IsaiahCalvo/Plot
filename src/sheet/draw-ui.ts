@@ -56,7 +56,7 @@ import { pageScaleOf } from "../document/scale.ts";
 import { boxPillsSvg, crossSvg, segmentPillsSvg, snapGlyphSvg } from "./canvas-feedback.ts";
 import { settleTangentLine, TANGENT_TOOLS, tangentStartOf } from "./draw-tangent.ts";
 import type { DeferredTangent } from "../document/snap-curves.ts";
-import { clearTracking, dropTrack, lastTrack, noteSnap, trackingSvg, trackPoint, typedOnGuide } from "./tracking-ui.ts";
+import { clearTracking, dropTrack, guideUnderPointer, lastTrack, noteSnap, trackingSvg, trackPoint, typedOnGuide } from "./tracking-ui.ts";
 import { svgForDimension } from "./dimension-svg.ts";
 import { annotatePrompt, isAnnotateTool } from "./annotate-state.ts";
 import { symbolCasingSvg, symbolShapeParts } from "./symbol-svg.ts";
@@ -452,12 +452,19 @@ export function commandPrompt(tool: DeskTool, pending: number): string {
  */
 export function commitTypedSpan(distanceIn: number, angleDeg: number | null): DrawCommit | null {
   // On a tracking guide, the length runs along it from where the guide starts:
-  // AutoCAD's direct distance entry. It places the point a click there would.
-  const onGuide = session && (angleDeg == null || Number.isNaN(angleDeg)) ? typedOnGuide(distanceIn) : null;
-  if (onGuide) {
-    dropTrack();
-    const done = addDrawPoint(onGuide);
-    return done && done !== "pending" && done !== "close-polygon" ? done : null;
+  // AutoCAD's direct distance entry. From a picked-up point it places the point
+  // a click there would; on a guide from the last point it is that guide's angle.
+  const guide = session && (angleDeg == null || Number.isNaN(angleDeg)) ? guideUnderPointer() : null;
+  const last = session?.points[session.points.length - 1];
+  if (guide && last && samePoint(guide.from, last, 1e-9)) {
+    angleDeg = guide.deg;
+  } else if (guide) {
+    const onGuide = typedOnGuide(distanceIn);
+    if (onGuide) {
+      dropTrack();
+      const done = addDrawPoint(onGuide);
+      return done && done !== "pending" && done !== "close-polygon" ? done : null;
+    }
   }
   if (!session || session.points.length < 1 || !(distanceIn > 0)) {
     return null;
@@ -1367,7 +1374,13 @@ export function resolveDrawPoint(input: {
         });
   let point = snap?.point ?? input.cursor;
   let hit = snap;
-  if (guided) {
+  // Off-axis, the corners already placed in this run still pull like endpoints, before any guide.
+  const aperture = apertureInches(input.zoom);
+  const corner = !snap && !axis && snapping && live && live.points.length >= 2 ? live.points.slice(0, -1).find((p) => distance(p, input.cursor) <= aperture) : undefined;
+  if (corner) {
+    point = corner;
+    hit = { kind: "endpoint", point: corner, distance: distance(corner, input.cursor) };
+  } else if (guided) {
     point = guided.point;
   } else if (!snap && axis) {
     point = onAxis(axis, input.cursor);
@@ -1387,14 +1400,6 @@ export function resolveDrawPoint(input: {
         point = edge;
         hit = { kind: "nearest", point: edge, distance: distance(edge, input.cursor) };
       }
-    }
-  } else if (!snap && snapping && live && live.points.length >= 2) {
-    // Off-axis, the corners already placed in this run still pull like endpoints.
-    const aperture = apertureInches(input.zoom);
-    const corner = live.points.slice(0, -1).find((p) => distance(p, input.cursor) <= aperture);
-    if (corner) {
-      point = corner;
-      hit = { kind: "endpoint", point: corner, distance: distance(corner, input.cursor) };
     }
   }
   if (live && sliding && snapping) {
