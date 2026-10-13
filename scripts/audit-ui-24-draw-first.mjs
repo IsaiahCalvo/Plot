@@ -7,7 +7,7 @@
 // Point it at a dev server whose PLOT_JOBS_ROOT is a throwaway folder:
 //   node scripts/audit-ui-24-draw-first.mjs http://127.0.0.1:5974 docs/ui/audit-ui/round-24
 import { chromium } from "playwright";
-import { openJob } from "./lib/oss-walk-kit.mjs";
+import { gotoApp, reloadApp } from "./lib/app-boot.mjs";
 import { resetViewportJob } from "./lib/viewport-owns-kit.mjs";
 import { armTool, enterPlan, selectTool } from "./lib/control-sweep-draw.mjs";
 import { pickDevice } from "./lib/round7-edits.mjs";
@@ -20,7 +20,13 @@ const page = await (await browser.newContext({ viewport: { width: 1366, height: 
 const errors = [];
 page.on("pageerror", (e) => errors.push(e.message));
 const file = await resetViewportJob(baseUrl);
-await openJob(page, baseUrl);
+// Its own job by name: the jobs root may hold others (the School of the rows look).
+await gotoApp(page, baseUrl);
+await page.evaluate(() => sessionStorage.clear());
+await reloadApp(page);
+await page.click('[data-open-path*="Viewport Owns"]');
+await page.waitForSelector("[data-desk='sheet']");
+await page.waitForTimeout(400);
 await slowSaves(page);
 const steps = [];
 const SHAPES = "[data-viewport-world] [data-shape-id]";
@@ -90,6 +96,9 @@ await page.keyboard.press("Alt+4");
 await page.click('[data-open-schedule="camera"]');
 await page.click('[data-sc-print="camera"] summary');
 await page.waitForSelector("[data-print-set]", { timeout: 4000 });
+// The menu opens upward and stays inside the window (at 1366 x 768 its top ran 86 px above it).
+const menuTop = await page.evaluate(() => document.querySelector('[data-sc-print="camera"] .sc-print-menu')?.getBoundingClientRect().top ?? -1);
+console.log(JSON.stringify({ name: "print menu inside the window", menuTop }));
 for (const shot of [true, false, false]) {
   const was = await page.getAttribute("[data-print-set]", "data-print-set");
   const flip = was === "on" ? "off" : "on";
@@ -116,7 +125,7 @@ const disk = {
   devicesOnDesk: devices - 1,
 };
 const late = steps.filter((s) => !s.seen || s.ms >= 1500 || s.dot === "saved");
-const pass = late.length === 0 && errors.length === 0 && disk.sheets === disk.tabs && disk.b1Shapes === disk.shapesOnDesk && disk.devices === disk.devicesOnDesk;
+const pass = menuTop >= 0 && late.length === 0 && errors.length === 0 && disk.sheets === disk.tabs && disk.b1Shapes === disk.shapesOnDesk && disk.devices === disk.devicesOnDesk;
 console.log(JSON.stringify({ pass, disk, late: late.map((s) => s.name), errors }));
 await browser.close();
 if (!pass) process.exitCode = 1;

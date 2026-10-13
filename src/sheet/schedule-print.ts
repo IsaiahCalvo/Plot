@@ -145,9 +145,19 @@ export function bindSchedulePrint(root: ParentNode, handlers: PrintHandlers): vo
   if (!details) return;
   const kind = details.dataset.scPrint as OpenScheduleKind;
   const target = printTargetOf(kind);
+  // The menu opens upward from the band under the plan. Kept inside the window, it scrolls instead of
+  // running off the top (UI audit 24: at 1366 x 768 its first 86 px, Take off the set among them, sat above it).
+  const menu = details.querySelector<HTMLElement>(".sc-print-menu");
+  const fit = (): void => {
+    if (!details.open || !menu) return;
+    const room = Math.floor(details.getBoundingClientRect().top) - 13;
+    menu.style.maxHeight = `${Math.max(120, Math.min(440, room))}px`;
+  };
   details.addEventListener("toggle", () => {
     openFor = details.open ? kind : openFor === kind ? null : openFor;
+    fit();
   });
+  fit();
   if (!target) return;
   details.querySelector<HTMLButtonElement>("[data-print-set]")?.addEventListener("click", (event) => {
     handlers.onPrintSet?.(target, (event.currentTarget as HTMLButtonElement).dataset.printSet === "on");
