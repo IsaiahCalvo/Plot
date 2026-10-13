@@ -95,9 +95,17 @@ export function plural(count: number, word: string): string {
   return `${count} ${count === 1 ? word : many(word)}`;
 }
 
-/** A unit's plural: its first word takes the s ("Device to remove" is "Devices to remove", not "Device to removes"; control sweep 4). */
+/**
+ * A unit's plural: the noun takes the s. That is the word before a "to", "of" or
+ * other small joining word ("Device to remove" is "Devices to remove"; control
+ * sweep 4), else the last word ("cable type" is "cable types", not "cables type";
+ * UI audit 23).
+ */
 export function many(word: string): string {
-  return word.replace(/^(\S+)/, "$1s");
+  const words = word.split(" ");
+  const join = words.findIndex((w, k) => k > 0 && /^(to|of|on|in|for|with|from|at|by)$/.test(w));
+  const at = join > 0 ? join - 1 : words.length - 1;
+  return words.map((w, k) => (k === at ? `${w}s` : w)).join(" ");
 }
 
 /** On-screen width from a printed weight, as the set schedules always opened. */
