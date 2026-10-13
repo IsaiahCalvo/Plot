@@ -66,7 +66,7 @@ describe("bughunt 16: left from bughunt 15", { timeout: 180000 }, () => {
     const heads = groups.map((g) => g.heading);
     expect(heads).toContain("Relocate");
     const devices = groups.find((g) => g.heading === "Devices")!.rows.map((r) => r.cells);
-    const camera = devices.find((row) => row.Item === "N1");
+    const camera = devices.find((row) => row.Item === "N2");
     expect(camera?.Qty).toBe("1");
     const moved = groups.find((g) => g.heading === "Relocate")!.rows[0]!.cells;
     expect(moved.Where).toBe("C-1-02");

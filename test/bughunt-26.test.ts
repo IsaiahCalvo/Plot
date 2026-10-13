@@ -1,0 +1,97 @@
+// Bughunt 26: bughunt 25's left list, then a three-floor building with a riser (docs/ui/build-v4/BUGHUNT-26.md).
+import { mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import path from "node:path";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { runCommand } from "../src/agent/commands.ts";
+import { parsePlot, type PlotDocument } from "../src/document/model.ts";
+import { builtinTypicalsLibrary } from "../src/document/typicals-builtin.ts";
+import { typicalCode } from "../src/document/typicals.ts";
+import { setWarnings, setWarningText } from "../src/document/issue-checks.ts";
+import { patchingRowsOf } from "../src/document/patching.ts";
+import { riserItemsForSheet } from "../src/document/riser/riser-sheets.ts";
+import type { RiserHost } from "../src/document/riser/riser-model.ts";
+import { allSheets } from "../src/document/sheet.ts";
+import { panelAction } from "../src/shell/selection-panel.ts";
+
+let root = "";
+
+async function ok(...argv: string[]): Promise<any> {
+  const reply = await runCommand(root, argv);
+  if (!reply.ok) throw new Error(`${argv.join(" ")}: ${reply.error}`);
+  return reply.result;
+}
+const docOf = (job: string): PlotDocument => {
+  const file = readdirSync(path.join(root, job)).find((name) => name.endsWith(".plt"))!;
+  return parsePlot(readFileSync(path.join(root, job, file), "utf8"));
+};
+
+const riserWords = (doc: PlotDocument): string[] => {
+  const sheet = allSheets(doc).find((one) => one.kind === "riser")!;
+  return riserItemsForSheet(doc as unknown as RiserHost & { cableTypes: PlotDocument["cableTypes"] }, sheet).flatMap((item) => (item.kind === "text" ? [item.text] : []));
+};
+
+beforeAll(() => {
+  root = mkdtempSync(path.join(tmpdir(), "plot-bh26-"));
+  panelAction.provide(() => undefined);
+});
+afterAll(() => rmSync(root, { recursive: true, force: true }));
+
+describe("bughunt 26: bughunt 25's left list", () => {
+  it("gives every library Typical its own code, so a job keeps each library number (Left 1)", async () => {
+    const codes = builtinTypicalsLibrary().typicals.map(typicalCode);
+    expect(codes.filter((code, index) => codes.indexOf(code) !== index)).toEqual([]);
+    const JOB = "Codes";
+    await ok("job", "new", JOB, "--name", "Codes");
+    await ok("device", "add", JOB, "--block", "C", "--sheet", "B01", "--at", "4,8");
+    await ok("device", "add", JOB, "--block", "CD43", "--sheet", "B01", "--at", "6,8");
+    const typicals = docOf(JOB).typicals.filter((t) => t.family === "N");
+    // Each came in with its library number: the Verkada dome N1, the stock mini-dome its own.
+    expect(typicals.map((t) => `${t.library?.id} ${typicalCode(t)}`).sort()).toEqual(["lib-camera-n1 N2", "lib-camera-vk-n1 N1"]);
+  });
+
+  it("warns at Issue that an empty plan Sheet prints a blank page (Left 3)", async () => {
+    const JOB = "Empty";
+    await ok("job", "new", JOB, "--name", "Empty");
+    await ok("device", "add", JOB, "--block", "C", "--sheet", "B01", "--at", "4,8");
+    await ok("sheet", "add", JOB, "--section", "B", "--name", "Second Floor", "--floor", "2");
+    const words = setWarnings(docOf(JOB) as never).filter((w) => w.kind === "noPlan").map(setWarningText);
+    expect(words).toContain("B02 is empty, so it prints a blank page. Place a floor plan on B02, or take it out of the set.");
+    // B01 has a Device: it keeps its own words.
+    expect(words.filter((w) => w.startsWith("B01"))).toEqual(["B01 has a Device and no floor plan, so it prints on blank paper. Place a floor plan on B01, or move the Devices to a Sheet that has one."]);
+    await ok("sheet", "set", JOB, "B02", "--in-set", "off");
+    expect(setWarnings(docOf(JOB) as never).map(setWarningText).filter((w) => w.startsWith("B02"))).toEqual([]);
+  });
+
+  it("frees a Device's switch port when it is marked Existing or Remove after Land all (Left 4)", async () => {
+    const JOB = "Ports";
+    await ok("job", "new", JOB, "--name", "Ports");
+    await ok("closet", "add", JOB, "--floor", "1", "--room", "120");
+    await ok("device", "add", JOB, "--block", "C", "--sheet", "B01", "--at", "4,8", "--at", "6,8", "--at", "8,8");
+    await ok("closet", "land-all", JOB);
+    const ports = () => patchingRowsOf(docOf(JOB) as never).map((row) => `${row.tag} ${row.switchPort}`);
+    expect(ports()).toEqual(["C-1-01 1", "C-1-02 2", "C-1-03 3"]);
+    await ok("device", "status", JOB, "C-1-02", "existing");
+    // Port 2 is free again, so the next camera takes it and D01 has no gap.
+    await ok("device", "add", JOB, "--block", "C", "--sheet", "B01", "--at", "10,8");
+    expect(ports()).toEqual(["C-1-01 1", "C-1-03 3", "C-1-04 2"]);
+    await ok("device", "status", JOB, "C-1-03", "remove");
+    await ok("device", "add", JOB, "--block", "C", "--sheet", "B01", "--at", "12,8");
+    expect(ports()).toEqual(["C-1-01 1", "C-1-04 2", "C-1-05 3"]);
+  });
+
+  it("counts an intercom's network cable at the closet's patch panel on the riser (Left 5)", async () => {
+    const JOB = "Patch";
+    await ok("job", "new", JOB, "--name", "Patch");
+    await ok("closet", "add", JOB, "--floor", "1", "--room", "120");
+    await ok("closet", "add", JOB, "--floor", "2", "--room", "220");
+    await ok("device", "add", JOB, "--block", "C", "--sheet", "B01", "--at", "4,8", "--at", "6,8");
+    await ok("device", "add", JOB, "--block", "IC", "--sheet", "B01", "--at", "8,8", "--door", "100");
+    await ok("device", "add", JOB, "--block", "CR", "--sheet", "B01", "--at", "10,8", "--door", "101");
+    await ok("device", "add", JOB, "--block", "ACP", "--sheet", "B01", "--at", "12,8");
+    await ok("closet", "land-all", JOB);
+    // SW-MDF lands both cameras and the intercom: three A1 come through the patch panel. The card reader's L lands on the ACP.
+    expect(riserWords(docOf(JOB))).toContain("(3) A1");
+    expect(riserWords(docOf(JOB))).not.toContain("(2) A1");
+  });
+});

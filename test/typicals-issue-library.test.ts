@@ -75,9 +75,9 @@ describe("the schedule grid's Cable and Typical columns", () => {
     const cable = view.columns.findIndex((column) => column.key === "cable");
     const typical = view.columns.findIndex((column) => column.key === "typical");
     expect(view.cells[0]![cable]).toBe("(2)A1");
-    expect(view.cells[0]![typical]).toBe("N1");
+    expect(view.cells[0]![typical]).toBe("N2");
     expect(view.overridden?.has(`${doc.devices[0]!.id}:cable`)).toBe(true);
-    expect(view.typicalSource).toEqual(["", "N1", "TBD"]);
+    expect(view.typicalSource).toEqual(["", "N2", "TBD"]);
     expect(actionForEdit("camera", { deviceId: "d", key: "typical", value: " tbd " })).toEqual({ type: "setDeviceLinkText", deviceId: "d", field: "typical", text: "tbd" });
   });
 });

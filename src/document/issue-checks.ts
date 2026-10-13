@@ -42,7 +42,7 @@ export type SetWarning =
   | { readonly kind: "matchOverNotes"; readonly sheetId: string; readonly number: string }
   /** A match line says "SEE B02" and B02 is a draft the PDF leaves out (bughunt 13). */
   | { readonly kind: "matchDraft"; readonly sheetId: string; readonly number: string; readonly target: string }
-  /** A plan Sheet with Devices and no floor plan: they print on blank paper (bughunt 13). */
+  /** A plan Sheet with Devices and no floor plan: they print on blank paper (bughunt 13). Count 0: nothing on it at all (bughunt 26). */
   | { readonly kind: "noPlan"; readonly sheetId: string; readonly number: string; readonly count: number }
   /** A school-system check (LENS, paging, clocks): systems/index.ts. */
   | { readonly kind: "system"; readonly finding: SystemFinding }
@@ -105,7 +105,8 @@ export function setWarnings(host: Host): SetWarning[] {
     // A plan he draws by hand (walls as lines) is a floor plan too; only bare paper warns.
     if (sheet.kind !== "plan" || sheet.viewport.underlay || sheet.shapes.some((shape) => DRAWN.has(shape.geom.kind))) continue;
     const count = host.devices.filter((device) => device.placement.kind === "placed" && device.placement.sheetId === sheet.id).length;
-    if (count > 0) out.push({ kind: "noPlan", sheetId: sheet.id, number: drawingNumber(sheet.id), count });
+    // A plan Sheet with nothing on it prints a blank page (bughunt 26); one with only words on it is his.
+    if (count > 0 || sheet.shapes.length === 0) out.push({ kind: "noPlan", sheetId: sheet.id, number: drawingNumber(sheet.id), count });
   }
   for (const sheet of sheets) {
     if (sheet.viewport.underlay && !drawingScaleForSheet(sheet)) {
@@ -275,6 +276,7 @@ export function setWarningText(warning: SetWarning): string {
     case "matchOverNotes":
       return `A match line on ${warning.number} runs through the Notes list. Move the line or the list so the notes read.`;
     case "noPlan": {
+      if (warning.count === 0) return `${warning.number} is empty, so it prints a blank page. Place a floor plan on ${warning.number}, or take it out of the set.`;
       const one = warning.count === 1;
       return `${warning.number} has ${one ? "a Device" : `${warning.count} Devices`} and no floor plan, so ${one ? "it prints" : "they print"} on blank paper. Place a floor plan on ${warning.number}, or move the Devices to a Sheet that has one.`;
     }

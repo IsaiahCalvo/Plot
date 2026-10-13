@@ -7,7 +7,7 @@ import type { BuildingPage, DrawInput, Placed, PlacedRow } from "./riser-draw.ts
 import { U, type Units } from "./riser-geom.ts";
 import { line, roundedPath, text, type RiserItem, type RiserTrace } from "./riser-items.ts";
 import { buildingName, type RiserPage } from "./riser-pages.ts";
-import { cableCountText, floorName } from "./riser-words.ts";
+import { addCables, cableCountText, floorName } from "./riser-words.ts";
 import { patched } from "./riser-model.ts";
 
 /**
@@ -149,7 +149,9 @@ function feedItems(input: DrawInput, page: BuildingPage, trunk: Trunk, where: Pl
   const out: RiserItem[] = [roundedPath(points, u.x(U.bend), u.pt(U.lineW), trace)];
   // Past the fork only the data runs go on to the patch panel; strobe and speaker runs have their own ticks (ruling 2026-10-02).
   const codeOf = (id: string) => input.cableTypes.find((type) => type.id === id)?.code ?? "";
-  const bundle = trunk.side === "left" && info.direct?.length ? info.bundles.left.filter((item) => patched(codeOf(item.cableTypeId))) : info.bundles[trunk.side];
+  const own = trunk.side === "left" && info.direct?.length ? info.bundles.left.filter((item) => patched(codeOf(item.cableTypeId))) : info.bundles[trunk.side];
+  // An intercom's network cable comes in on the door side and lands on the switch through the patch panel too (bughunt 26).
+  const bundle = trunk.side === "left" && info.patchedRight ? addCables([...own], info.patchedRight) : own;
   const count = cableCountText(bundle, input.cableTypes);
   // Room for "(15) A1" between the box's edge and the tick, as C01 leaves room for "(8) A1".
   const tx0 = trunk.side === "left" ? Math.min(box.x + Math.max(U.feedTick * page.columns[trunk.col]!.f, widthU(count) + U.codeGap + 4), anchor.x - 5) : box.x + box.w + 24;

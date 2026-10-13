@@ -248,7 +248,7 @@ import { aimRadioPair, withDeviceRange } from "./range-actions.ts";
 import { normalRotation, parsePin, parseTagAt, requireViewportPoint, type DevicePin } from "./device.ts";
 import { parseTypicals } from "./typicals-parse.ts";
 import { readyBlockDefault } from "./block-defaults.ts";
-import { adoptSwitchDevices, autoLandNew, newSwitchName, rehomeLanded } from "./land-all.ts";
+import { adoptSwitchDevices, autoLandNew, freeRetired, newSwitchName, rehomeLanded } from "./land-all.ts";
 import { closetsOf, equipmentOf } from "./links/types.ts";
 import { withAmpZoneLines } from "./systems/paging-zones.ts";
 import { closetSpotPt, closetSpotsInStep, drawClosetSpot, withoutShape } from "./closet-spot.ts";
@@ -1853,8 +1853,8 @@ function runsInStep(before: PlotDocument, after: PlotDocument): PlotDocument {
   if (same) return after;
   const changed = linksStep(after, before.devices);
   const stepped = Object.keys(changed).length === 0 ? after : { ...after, ...changed };
-  // A new camera or access point lands on its closet's switch by itself (land-all.ts), then its patch text reads back.
-  const landed = adoptSwitchDevices(autoLandNew(before, rehomeLanded(before, stepped)));
+  // A new camera or access point lands on its closet's switch by itself, one marked Existing or Remove lets go (land-all.ts), then its patch text reads back.
+  const landed = adoptSwitchDevices(autoLandNew(before, rehomeLanded(before, freeRetired(before, stepped))));
   return landed === stepped ? stepped : { ...landed, ...linksStep(landed, landed.devices) };
 }
 

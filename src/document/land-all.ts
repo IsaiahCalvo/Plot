@@ -345,6 +345,26 @@ function landOnCloset<H extends LandHost>(host: H, closet: Closet, runs: readonl
 }
 
 /**
+ * A Device that stops being EDC's work (marked Existing or Remove) lets go of its switch and
+ * patch-panel ports (bughunt 26): the Patching Schedule leaves it off, so its port stood empty
+ * between two rows, and the next camera skipped it. Marked New again, Land all lands it.
+ */
+export function freeRetired<H extends LandHost>(before: LandHost, after: H): H {
+  if (after.devices === before.devices) return after;
+  const was = new Map(before.devices.map((device) => [device.id, device]));
+  const retired = new Set(after.devices.filter((device) => !isWork(device) && !["switch", "acp"].includes(figureOf(after, device)) && was.has(device.id) && isWork(was.get(device.id)!)).map((device) => device.id));
+  if (retired.size === 0) return after;
+  const equipment = new Map(equipmentOf(after).map((item) => [item.id, item]));
+  const frees = (run: CableRun): boolean => {
+    if (run.cord || run.a.kind !== "device" || !retired.has(run.a.deviceId) || run.b.kind !== "port") return false;
+    const on = equipment.get(run.b.equipmentId);
+    return !!on && (on.kind === "switch" || on.kind === "patchPanel");
+  };
+  if (!runsOf(after).some(frees)) return after;
+  return { ...after, cableRuns: runsOf(after).map((run) => (frees(run) ? { ...run, b: { kind: "open" as const } } : run)) };
+}
+
+/**
  * A Device sent to another closet takes its data cable with it (bughunt 7): the cable comes off the old
  * closet's switch and lands on the new closet's switch, on the next free port, as Land all lands it, in the
  * same step. When the new closet has no switch yet, the cable comes off the old switch and waits, so the new

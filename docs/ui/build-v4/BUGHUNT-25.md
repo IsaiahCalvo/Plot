@@ -56,3 +56,12 @@ Job "Elm Street Elementary North Wing" (`scripts/bughunt-25-job.ts`, plan from `
 Other helpers ran beside this hunt. Shared: `docs/spec/v2/typicals-decisions.md` (appended). `test/layers-v2.test.ts` pins the isolation warning's words; this hunt left them.
 
 ## Gates
+
+Run on the branch with every fix, in the shared heavy slots:
+
+- `npx tsc --noEmit`: clean.
+- `npx vitest run --maxWorkers=1`: 403 files, 4,123 passed, 3 skipped, none failed. `test/bughunt-25.test.ts` (6) passes.
+- `npm run test:walk` (throwaway jobs root): 97 steps, 0 failures.
+- `npm run test:rail`: passed at 1366 x 768, 33 states, none scrolls.
+- `npm run test:rebuild`: 25 of 25 pages match.
+- `npm run site:build`: built (37 files, 13.82 MB).

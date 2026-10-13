@@ -61,11 +61,16 @@ export const BUILTIN_A1: Typical = {
   wiring: DOOR_A1,
 };
 
+/**
+ * Schneider's Axis mini-dome, the stock C Block's. It is N2 in the library
+ * (bughunt 26): EDC's Verkada CD43 dome is N1, and two library Typicals never
+ * share a code, so each keeps its library number in a job.
+ */
 export const BUILTIN_N1: Typical = {
   id: "lib-camera-n1",
   kind: "camera",
   family: "N",
-  number: 1,
+  number: 2,
   title: "Detail",
   subtitle: "Interior Fixed Mini-Dome",
   drawing: { kind: "generated", generator: "typical-gen", spec: null },
