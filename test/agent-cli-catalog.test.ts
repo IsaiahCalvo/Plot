@@ -27,7 +27,7 @@ const ALL = [
   "deleteCableType", "deleteCloset", "deleteDevice", "deleteEquipment", "deleteLayer", "deleteMarker", "deleteNote", "deleteRevisionRow",
   "deleteRun", "deleteSelection", "deleteSheet", "deleteTypical", "deleteView", "drawArc", "drawArrow", "drawCallout", "drawCircle", "drawCloud",
   "drawDimension", "drawFreehand", "drawLine", "drawMatchLine", "drawPathway", "drawPen", "drawPolygon", "drawPolyline", "drawRectangle", "drawText",
-  "drawView", "drawWall", "drawWalls", "drawZone", "drawZoneDivider", "dropDevice", "dropTestShape", "duplicateMarker", "duplicateSheet",
+  "drawHatch", "drawView", "drawWall", "drawWalls", "drawZone", "drawZoneDivider", "dropDevice", "dropTestShape", "duplicateMarker", "duplicateSheet",
   "editBackbone", "editCableType", "editCloset", "editEquipment", "editFront", "editNote", "editPatchingField", "editPathway", "editScheduleField",
   "editShapeText", "editShapeVertex", "editSymbol", "editTitleBlockField", "editTypical", "editTypicalWiring", "editVerb", "editWalls", "eraseAt",
   "exportSchedule", "filletLines", "groupSelection", "issueSet", "landRun", "landRuns", "mirrorShape", "moveDevices", "moveItemsToLayer", "moveLayer",
@@ -83,6 +83,10 @@ const ALL = [
   "setCableRounding",
   // Bughunt 14 left: a Device's renovation status (plot device status).
   "setDeviceStatus",
+  // Layers 2 (cadcraft's layer model): Don't print, Isolate and Unisolate.
+  "setLayerPrint", "isolateLayers", "unisolateLayers",
+  // Curve fillet: every corner of a Polyline, and a Circle tangent to two or three Shapes.
+  "filletPolyline", "chamferPolyline", "drawTangentCircle",
 ] as const satisfies readonly PlotAction["type"][];
 
 // A new PlotAction type that ALL lacks makes this line a type error: add the type to ALL.

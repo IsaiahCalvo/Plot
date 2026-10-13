@@ -64,7 +64,7 @@ export function shortcutGroups(): readonly Group[] {
         ["15° steps while drawing", "Shift"],
       ],
     },
-    { title: "Draw", rows: tools(["line", "wall", "arrow", "polyline", "rectangle", "circle", "polygon", "cloud", "pen", "text", "callout", "dimension", "matchline", "zone", "divider", "opening", "pathway"]) },
+    { title: "Draw", rows: tools(["line", "wall", "arrow", "polyline", "rectangle", "circle", "polygon", "cloud", "hatch", "pen", "text", "callout", "dimension", "matchline", "zone", "divider", "opening", "pathway"]) },
     {
       title: "Modify",
       rows: [
@@ -80,7 +80,7 @@ export function shortcutGroups(): readonly Group[] {
       ],
     },
     { title: "Place", rows: [keys("panel-stencil"), ["Pick the Block on a tile", "↵"], ["Drop it at the cursor", "Arrows, ↵"], ["Notes frame", "N ↵"], ["Marker", `${MARKER_KEY} ↵`]] },
-    { title: "Panels", rows: [keys("left-panel"), ["Left panels, in order", `${keyText("pane-1")} to ${keyText("pane-9")}`], keys("pane-fold"), keys("panel-layers"), keys("panel-notes"), keys("panel-schedules"), keys("command-line", "Find a setting or command"), keys("snap")] },
+    { title: "Panels", rows: [keys("left-panel"), ["Left panels, in order", `${keyText("pane-1")} to ${keyText("pane-9")}`], keys("pane-fold"), keys("panel-layers"), keys("command-line", "Find a setting or command"), keys("snap"), keys("object-track"), keys("polar-track")] },
     { title: "File", rows: [keys("save"), keys("issue"), keys("shortcuts", "This sheet")] },
     {
       title: "Terminal table",

@@ -102,6 +102,17 @@
   border-bottom: 0;
 }
 
+/* A window of one list says its name once, in its title bar: "Cable Types"
+   over "Cable Types" read twice (UI audit 23). With no fold button left, the
+   list always shows, even if it was folded when it lived in the rail. */
+.rw-body > .pp-sect:only-child > .pp-title {
+  display: none;
+}
+
+.rw-body > .pp-sect:only-child.is-folded > .pp-body {
+  display: block;
+}
+
 /* --- Window: a table or a set of settings, centered over the desk -------- */
 
 .rw-backdrop {

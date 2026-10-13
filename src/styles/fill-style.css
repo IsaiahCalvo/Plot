@@ -246,3 +246,16 @@
     min-height: 40px;
   }
 }
+
+/* The Hatch tool's preview (hatch-gestures.ts): the area a click fills, its islands left out. */
+.hatch-ghost {
+  pointer-events: none;
+}
+
+.hatch-ghost path {
+  fill: color-mix(in srgb, var(--select) 14%, transparent);
+  fill-rule: evenodd;
+  stroke: var(--select);
+  stroke-width: 1.5px;
+  vector-effect: non-scaling-stroke;
+}

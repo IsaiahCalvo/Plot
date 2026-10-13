@@ -12,7 +12,8 @@ import { findTypical, type Typical } from "./typicals.ts";
 export function endsAtTheDoor(host: { readonly typicals: readonly Typical[]; readonly cableTypes: readonly CableType[] }, device: Device, code: string): boolean {
   const typical = device.typical?.kind === "ref" ? findTypical(host.typicals, device.typical.typicalId) : undefined;
   const named = (typical?.wiring?.cables ?? []).filter((cable) => cable.code.toUpperCase() === code.toUpperCase());
-  return named.length > 0 && named.every((cable) => /^\s*(to\s+)?(video\s+)?intercom\b/i.test(cable.home ?? ""));
+  // D2's relay pair runs from the intercom to the gate operator beside it (bughunt 23): it ends at the gate too.
+  return named.length > 0 && named.every((cable) => /^\s*(to\s+)?((video\s+)?intercom|(slide\s+)?gate\s+operator)\b/i.test(cable.home ?? ""));
 }
 
 /** A Device's cable items, less the ones that end at its door. */

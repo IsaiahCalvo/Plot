@@ -8,13 +8,16 @@ import { parseUnderlayTrace, withShapeFill, withUnderlayTrace, type UnderlayTrac
 import type { PolylineFill } from "./shapes.ts";
 import type { FillStyle } from "./fill-style.ts";
 import { withNewShapesFill, withShapeStyle, type ShapeStyleEdit } from "./fill-style-actions.ts";
+import { drawHatchOn } from "./hatch-fill.ts";
 
 import { withTextBackground, type TextBackground } from "./text-background.ts";
 import { withTextSize } from "./text-size.ts";
 import { validatePlotName } from "./names.ts";
 import { applyDimensionAction, type DimensionAction } from "./dimension-actions.ts";
 import { applyLayerAction, type LayerAction } from "./layer-actions.ts";
+import { parseLayerIsolation } from "./layer-isolate.ts";
 import { applyPathwayAction, carryPathwaysOn, deletePathwayOn, type PathwayAction } from "./pathway-actions.ts";
+import { applyCurveAction, type CurveAction } from "./curve-actions.ts";
 import { CABLE_ROUNDINGS, followMovedDevices, pathwaysField, prunePathwayLinks, type CableRounding } from "./pathways.ts";
 import { withHomeRunCloset } from "./home-run-closet.ts";
 import { applyEnlargedPlanAction, newViewSize, type EnlargedPlanAction } from "./enlarged-plan-actions.ts";
@@ -636,6 +639,8 @@ export type PlotAction =
   | { readonly type: "drawWalls"; readonly sheetId: string; readonly points: readonly DrawPoint[]; readonly closed?: boolean; readonly thicknessIn?: number; readonly stroke?: Partial<StrokeStyle>; readonly fill?: FillStyle }
   | { readonly type: "editWalls"; readonly sheetId: string; readonly edit: WallEdit }
   | { readonly type: "drawZone"; readonly sheetId: string; readonly at: DrawPoint; readonly name?: string; readonly id?: string }
+  /** AutoCAD's HATCH pick point: a Fill inside the closed area around `at`, islands left empty (hatch-fill.ts). */
+  | { readonly type: "drawHatch"; readonly sheetId: string; readonly at: DrawPoint; readonly id?: string; readonly fillStyle?: FillStyle }
   /** Rayon's Zone divider: bounds Zones like a Wall's face, and splits a Zone it crosses (zone-divide.ts). */
   | { readonly type: "drawZoneDivider"; readonly sheetId: string; readonly a: DrawPoint; readonly b: DrawPoint; readonly id?: string; readonly zoneIds?: readonly string[] }
   /** A match line pointed at the Sheet the plan carries on to (match-lines.ts). */
@@ -732,6 +737,7 @@ export type PlotAction =
   | { readonly type: "issueSet"; readonly scope?: PrintScope }
   | DimensionAction
   | PathwayAction
+  | CurveAction
   | EnlargedPlanAction
   | TypicalAction
   | FrontAction
@@ -2644,6 +2650,10 @@ function applyActionCore(input: {
       return withSheetSelection(document, action.sheetId, input.now, (sheet) => ({
         sheet: wrapDrawError(() => drawZoneOn(sheet, action)),
       }));
+    case "drawHatch":
+      return withSheetSelection(document, action.sheetId, input.now, (sheet) => ({
+        sheet: wrapDrawError(() => drawHatchOn(sheet, { at: action.at, ...(action.id ? { id: action.id } : {}), ...(action.fillStyle ? { fill: action.fillStyle } : {}) })),
+      }));
     case "drawZoneDivider": {
       const sheet = requireSheet(document, action.sheetId);
       const out = wrapDrawError(() => drawZoneDividerOn(sheet, document.devices, action));
@@ -2972,6 +2982,12 @@ function applyActionCore(input: {
       return withSheetSelection(document, action.sheetId, input.now, (sheet) => ({
         sheet: wrapDrawError(() => applyDimensionAction(sheet, action)),
       }));
+    case "filletPolyline":
+    case "chamferPolyline":
+    case "drawTangentCircle":
+      return withSheetSelection(document, action.sheetId, input.now, (sheet) => ({
+        sheet: wrapDrawError(() => applyCurveAction(sheet, action)),
+      }));
     case "drawPathway":
     case "editPathway":
       return withSheetSelection(document, action.sheetId, input.now, (sheet) => ({
@@ -2993,6 +3009,9 @@ function applyActionCore(input: {
     case "deleteLayer":
     case "moveLayer":
     case "setLayerColor":
+    case "setLayerPrint":
+    case "isolateLayers":
+    case "unisolateLayers":
     case "moveItemsToLayer": {
       const changed = wrapSelectError(() => applyLayerAction(document, action));
       const next = { ...document, ...changed } as PlotDocument;
@@ -3404,6 +3423,7 @@ function parseSheet(value: unknown, projectName: string): Sheet {
     markers: Array.isArray(value.markers) ? value.markers.map(parseMarker) : [],
     shapes: parseShapes(value.shapes),
     layerStates: parseSheetLayerStates(value.layerStates),
+    ...parseLayerIsolation(value.layerIsolation),
     ...pathwaysField(value.pathways),
     ...enlargedPlansField(value.enlargedPlans),
     ...parseGenerated(value.generated),

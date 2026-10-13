@@ -10,6 +10,8 @@ import { isAnnotateTool } from "../sheet/annotate-state.ts";
 import { installWallCommandListeners, wallArgsCardHtml, wallModesHtml } from "../sheet/wall-command.ts";
 import { installPathwayCommandListeners, pathwayArgsCardHtml, pathwayModesHtml } from "../sheet/pathway-command.ts";
 import { keyText } from "./keymap.ts";
+import { along } from "../document/snap-tracking.ts";
+import { lastTrack } from "../sheet/tracking-ui.ts";
 
 installWallCommandListeners();
 installPathwayCommandListeners();
@@ -156,7 +158,8 @@ export function paintCommandPrompt(root: ParentNode, tool: DeskTool, pending: nu
   const fields = root.querySelector<HTMLElement>("[data-command-fields]");
   if (fields) {
     const number = root.querySelector("[data-command-number]");
-    fields.hidden = number ? pending < 2 : pending < 1;
+    // On a tracking guide a length can be typed before the first point (direct distance entry).
+    fields.hidden = number ? pending < 2 : pending < 1 && along(lastTrack()) === null;
   }
   const label = root.querySelector("[data-command-number-label]");
   if (label) {

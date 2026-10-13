@@ -75,7 +75,8 @@ export const DOOR_VERKADA_GATE: TypicalSpec = {
   // A slide gate in a fence: A9's door frame and callouts, the opening drawn as a gate, no ceiling.
   context: { ...DOOR_CTX, opening: "gate", widthIn: 144, heightIn: 72, noCeiling: true },
   parts: [PEDESTAL_TD53, GATE_OPERATOR],
-  cables: [GATE_A7, GATE_E1],
+  // E1 first, as A9 lists it: the house tail is D-xx-yy, so A7 keeps its own IC-xx-yy and the two tags differ.
+  cables: [GATE_E1, GATE_A7],
   deviceOrder: ["IC", "OP"],
   layout: { noWiringBox: true },
   notes: {

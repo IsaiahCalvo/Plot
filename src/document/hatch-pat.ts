@@ -1,7 +1,7 @@
 /**
  * vendor/hatch-patterns/plot.pat as text, so the browser, the CLI and the tests read
  * the same patterns with no file access. test/hatch.test.ts fails when they differ.
- * Source and license: vendor/hatch-patterns/README.md (ezdxf, MIT).
+ * Source and license: vendor/hatch-patterns/README.md (ezdxf, MIT; the last four from cadcraft, MIT OR Apache-2.0).
  */
 export const PLOT_PAT = ";; Plot hatch patterns, AutoCAD .pat format, inches at scale 1.\n" +
   ";; From ezdxf src/ezdxf/tools/_iso_pattern.py (MIT, Manfred Moitzi; see LICENSE),\n" +
@@ -124,4 +124,19 @@ export const PLOT_PAT = ";; Plot hatch patterns, AutoCAD .pat format, inches at 
   "*SQUARE, Squares\n" +
   "0,0,0,0,0.125,0.125,-0.125\n" +
   "90,0,0,0,0.125,0.125,-0.125\n" +
+  ";; The four below come from cadcraft crates/doc/src/library.rs (MIT OR Apache-2.0,\n" +
+  ";; Copyright (c) 2026 ArtCraft Team and the CADCraft contributors; see LICENSE-CADCRAFT), already in inches.\n" +
+  "*DASH, Dashes\n" +
+  "0,0,0,0.125,0.125,0.125,-0.125\n" +
+  "*NET3, Triangle grid\n" +
+  "0,0,0,0,0.125\n" +
+  "60,0,0,0,0.125\n" +
+  "120,0,0,0,0.125\n" +
+  "*ZIGZAG, Zigzag\n" +
+  "0,0,0,0.125,0.125,0.125,-0.125\n" +
+  "90,0.125,0,0.125,0.125,0.125,-0.125\n" +
+  "*GRASS, Grass\n" +
+  "90,0,0,0.707107,0.707107,0.1875,-1.226\n" +
+  "45,0,0,0,1,0.1875,-0.8125\n" +
+  "135,0,0,0,1,0.1875,-0.8125\n" +
   "";

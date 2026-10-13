@@ -288,12 +288,16 @@ const LABELS: Record<string, string | null> = {
   drawWalls: "Draw Walls",
   editWalls: "Change Wall or opening",
   drawZone: "Add Zone",
+  drawHatch: "Hatch",
   drawZoneDivider: "Zone divider",
   drawMatchLine: "Draw match line",
   setMatchLineTarget: "Change match line Sheet",
   offsetLine: "Offset",
   filletLines: "Fillet",
   chamferLines: "Chamfer",
+  filletPolyline: "Fillet Polyline",
+  chamferPolyline: "Chamfer Polyline",
+  drawTangentCircle: "Draw tangent Circle",
   copyShape: "Copy",
   arrayShape: "Array",
   scaleShape: "Scale",
@@ -343,6 +347,9 @@ const LABELS: Record<string, string | null> = {
   // Layers.
   setSheetLayerHidden: "Show or hide a Layer",
   setSheetLayerLocked: "Lock or unlock a Layer",
+  setLayerPrint: "Print or don't print a Layer",
+  isolateLayers: "Isolate Layers",
+  unisolateLayers: "Unisolate Layers",
 
   // Underlay and scale.
   placeUnderlay: "Place Underlay",

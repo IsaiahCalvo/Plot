@@ -45,10 +45,13 @@ export function drawViewCones(page: PdfPageBuilder, document: ConeDocument, shee
     for (const ring of cone.polygons) rings.push(ring.map((pt) => ({ xIn: view.x + pt.xIn, yIn: view.y + pt.yIn })));
   }
   if (rings.length === 0) return;
-  page.save().fillAlpha(FILL_ALPHA).fillRgb(color);
-  for (const ring of rings) page.ringsIn([ring], "f*");
-  page.restore();
-  page.save().strokeRgb(tint(color, EDGE_TINT)).lineWidthIn(0.006);
-  for (const ring of rings) page.ringsIn([ring], "s");
-  page.restore();
+  // The cones are their own PDF layer, View cones, as they are their own Layer here (pdf-layers.ts).
+  page.inLayer(LAYER_VIEW_CONES, () => {
+    page.save().fillAlpha(FILL_ALPHA).fillRgb(color);
+    for (const ring of rings) page.ringsIn([ring], "f*");
+    page.restore();
+    page.save().strokeRgb(tint(color, EDGE_TINT)).lineWidthIn(0.006);
+    for (const ring of rings) page.ringsIn([ring], "s");
+    page.restore();
+  });
 }

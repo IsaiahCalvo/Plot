@@ -4,6 +4,7 @@ import { repaintApp } from "../shell/contracts.ts";
 import { keyText } from "../shell/keymap.ts";
 import { enlargedPlanApply, panEnlargedPlan } from "./enlarged-plan-bind.ts";
 import { pickEnlargedPlan } from "./enlarged-plan-ui.ts";
+import { layersFold } from "./viewport-card.ts";
 
 /**
  * The right-click menu on an added view (control sweep 4 found it had none).
@@ -42,9 +43,21 @@ export function viewMenuRows(target: Element, sheet: Sheet | undefined): ViewMen
     vp.callout
       ? { label: "Take the callout off the plan", run: () => apply({ op: "callout", id, callout: null }, "Took the callout off the plan") }
       : { label: "Add a callout on the plan", run: () => apply({ op: "callout", id, callout: "box" }, "Added a callout on the plan") },
+    // VP Freeze: the card's Layers fold, open, with this view picked.
+    { label: "Hide Layers in this view…", run: () => openViewLayers(id) },
+    ...(vp.hiddenLayerIds.length
+      ? [{ label: "Show hidden Layers", run: () => apply({ op: "layers", id, hiddenLayerIds: [] }, "Every Layer shows in the view") }]
+      : []),
     "rule",
     { label: "Delete the view", key: keyText("delete"), run: () => deleteView(id) },
   ];
+}
+
+/** Picks the view and opens its card at the Layers fold. */
+export function openViewLayers(id: string): void {
+  layersFold.openFor = id;
+  pickEnlargedPlan(id);
+  repaintApp.peek()?.();
 }
 
 export function deleteView(id: string): void {
