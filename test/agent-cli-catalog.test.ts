@@ -83,6 +83,8 @@ const ALL = [
   "setCableRounding",
   // Bughunt 14 left: a Device's renovation status (plot device status).
   "setDeviceStatus",
+  // Layers 2 (cadcraft's layer model): Don't print, Isolate and Unisolate.
+  "setLayerPrint", "isolateLayers", "unisolateLayers",
 ] as const satisfies readonly PlotAction["type"][];
 
 // A new PlotAction type that ALL lacks makes this line a type error: add the type to ALL.
