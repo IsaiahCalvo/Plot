@@ -20,14 +20,22 @@ const log = (row) => console.log(JSON.stringify(row));
 let failed = 0;
 
 try {
-  for (const step of STEPS) {
+  for (const step of STEPS.filter((s) => !process.env.LOOK_ONLY || process.env.LOOK_ONLY.split(",").includes(s.name))) {
     await run.boundary();
     const page = await run.load();
     page.on("pageerror", (e) => log({ step: step.name, pageError: e.message }));
+    // A blank Sheet: no floor plan to snap to, no Drawing Scale (a typed length is paper inches).
+    await page.evaluate(() => document.querySelector("[data-add-sheet]")?.click());
+    await wait(page, 400);
+    const submit = page.locator("[data-add-sheet-card] button[type='submit']:visible");
+    if (await submit.count()) await submit.first().click();
+    await page.locator("[data-viewport]").first().waitFor({ state: "visible", timeout: 20000 });
+    await wait(page, 900);
     const c = await enterPlan(page);
     const kit = { c, wait: (ms) => wait(page, ms), typeCommand: (t) => typeCommand(page, t), clickShape: (id, a) => clickShape(page, id, a), prompt: () => promptText(page) };
     const ids = await step.draw(page, kit);
     const before = await shapesNow(page);
+    if (process.env.LOOK_DEBUG) log({ drawn: before.map((s) => ({ kind: s.kind, geom: s.geom })), ppi: kit.p?.ppi });
     const facts = (await step.act(page, kit, ids, before)) ?? {};
     const shot = async (name, clip = true) => {
       const area = { x: Math.max(0, c.x - 470), y: Math.max(0, c.y - 340), width: 560, height: 360 };

@@ -1634,6 +1634,8 @@ export function beginDragOut(input: { pointerId: number; point: Point }): boolea
   // press is the second point, so the span runs from the waiting point.
   const waiting = session.points.length === 1 ? session.points[0]! : null;
   const start = waiting ?? input.point;
+  // A first press that snapped Tangent starts a sliding tangent (draw-tangent.ts); the second keeps it.
+  if (!waiting && TANGENT_TOOLS.has(session.tool)) session.tangentStart = tangentStartOf(session.snap, input.point);
   session.drag = { pointerId: input.pointerId, start, current: input.point };
   session.points = [start];
   session.cursor = input.point;
@@ -1691,7 +1693,9 @@ export function commitDragOut(input: { pointerId: number; point: Point; zoom: nu
     live.cursor = input.point;
     return null;
   }
-  live.points = [drag.start, input.point];
+  // A sliding tangent start has settled on the Circle as the pointer moved.
+  const first = live.tangentStart ? (live.points[0] ?? drag.start) : drag.start;
+  live.points = [first, input.point];
   live.cursor = input.point;
   return finishDraw();
 }

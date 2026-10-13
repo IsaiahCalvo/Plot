@@ -37,27 +37,28 @@ export const SNAP_STEPS = [
     await hover(page, kit.p.at(0.03, -0.47));
     return { mark: await snapMark(page) };
   }, (d, _was, f) => f.mark === "quadrant"),
-  lineStep("snap-tangent", [[[0.6, 0], 0.45]], async (page, kit) => {
-    await click(page, kit.p.at(-1.2, 0));
-    await hover(page, kit.p.at(0.49, -0.42));
+  // From 1.2 off a 0.6 Circle the touch is 30° from a quadrant, clear of the Quadrant mark.
+  lineStep("snap-tangent", [[[0.6, 0], 0.6]], async (page, kit) => {
+    await click(page, kit.p.at(-0.6, 0));
+    await hover(page, kit.p.at(0.3, -0.52));
     const mark = await snapMark(page);
-    await click(page, kit.p.at(0.49, -0.42), 300);
+    await click(page, kit.p.at(0.3, -0.52), 300);
     return { mark };
   }, (d, was, f) => f.mark === "tangent" && d.made.length === 1 && touches(d.made[0].geom, was[0])),
   lineStep("snap-deferred-tangent", [[[0, 0], 0.45]], async (page, kit) => {
-    await hover(page, kit.p.at(...rim([0, 0], 0.47, 200)));
+    await hover(page, kit.p.at(...rim([0, 0], 0.47, 225)));
     const first = await snapMark(page);
-    await click(page, kit.p.at(...rim([0, 0], 0.47, 200)), 250);
+    await click(page, kit.p.at(...rim([0, 0], 0.47, 225)), 250);
     await hover(page, kit.p.at(1.4, 0.9));
     await click(page, kit.p.at(1.4, 0.9), 300);
     return { first };
   }, (d, was, f) => f.first === "tangent" && d.made.length === 1 && touches(d.made[0].geom, was[0])),
-  lineStep("snap-tangent-two-circles", [[[-0.8, 0], 0.35], [[0.8, 0], 0.25]], async (page, kit) => {
-    await hover(page, kit.p.at(...rim([-0.8, 0], 0.37, 250)));
-    await click(page, kit.p.at(...rim([-0.8, 0], 0.37, 250)), 250);
-    await hover(page, kit.p.at(...rim([0.8, 0], 0.27, 280)));
+  lineStep("snap-tangent-two-circles", [[[-0.9, 0], 0.5], [[0.9, 0], 0.4]], async (page, kit) => {
+    await hover(page, kit.p.at(...rim([-0.9, 0], 0.52, 225)));
+    await click(page, kit.p.at(...rim([-0.9, 0], 0.52, 225)), 250);
+    await hover(page, kit.p.at(...rim([0.9, 0], 0.42, 315)));
     const second = await snapMark(page);
-    await click(page, kit.p.at(...rim([0.8, 0], 0.27, 280)), 300);
+    await click(page, kit.p.at(...rim([0.9, 0], 0.42, 315)), 300);
     return { second };
   }, (d, was, f) => f.second === "tangent" && d.made.length === 1 && touches(d.made[0].geom, was[0]) && touches(d.made[0].geom, was[1])),
   {

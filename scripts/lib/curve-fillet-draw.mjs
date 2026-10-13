@@ -1,36 +1,32 @@
-// Drawing helpers for the curve fillet look: every Shape drawn by hand, in
-// paper inches from a spot left of the plan's middle, through the plan's own
-// screen matrix (control sweep 5's screenOf).
+// Drawing helpers for the curve fillet look: every Shape drawn by hand on a
+// blank Sheet, laid out in units from a spot left of the plan's middle.
 import { shapesNow, typeCommand } from "./control-sweep-r5-kit.mjs";
 import { wait } from "./control-sweep-r4-kit.mjs";
 
-/** The screen point of a plan point (inches), through the Shape layer's own SVG matrix (96 px an inch). */
-const screenOf = (page, p) =>
-  page.evaluate(({ x, y }) => {
-    const svg = [...document.querySelectorAll("[data-viewport-world] [data-shape-layer]")].find((el) => el.getClientRects().length);
-    const m = svg.getScreenCTM();
-    return { x: x * 96 * m.a + y * 96 * m.c + m.e, y: x * 96 * m.b + y * 96 * m.d + m.f };
-  }, { x: p.xIn, y: p.yIn });
-
-/** Where paper inches (dx, dy) from the spot land on screen. */
+/**
+ * Screen px per paper inch, found the way he would: a probe Line 200 px long,
+ * read back from the saved job, then undone. Drawings are laid out in units
+ * of `U` paper inches so they read at the Sheet's fit zoom.
+ */
+export const U = 2.5;
 export async function placer(page, c) {
-  // Zoom the plan in on the empty paper above the building, so an inch is big enough to see.
-  await page.mouse.move(c.x - 250, c.y - 170);
-  // Ctrl and the wheel zoom, as in Rayon; the wheel alone pans.
-  await page.keyboard.down("Control");
-  for (let i = 0; i < 4; i += 1) {
-    await page.mouse.wheel(0, -240);
-    await wait(page, 150);
-  }
-  await page.keyboard.up("Control");
+  const base = { x: c.x - 250, y: c.y - 120 };
+  const probe = await made(page, async () => {
+    await typeCommand(page, "L");
+    await click(page, base);
+    await click(page, { x: base.x + 200, y: base.y });
+    await putDown(page);
+  });
+  const g = (await shapesNow(page)).find((s) => s.id === probe[0])?.geom;
+  const ppi = g ? 200 / Math.hypot(g.b.xIn - g.a.xIn, g.b.yIn - g.a.yIn) : 23;
+  await page.keyboard.press("Control+z");
   await wait(page, 400);
-  const o = await screenOf(page, { xIn: 0, yIn: 0 });
-  const x1 = await screenOf(page, { xIn: 1, yIn: 0 });
-  const ppi = Math.hypot(x1.x - o.x, x1.y - o.y);
-  console.log(JSON.stringify({ ppi: Math.round(ppi) }));
-  const base = { x: c.x - 250, y: c.y - 170 };
-  return { ppi, at: (dx, dy) => ({ x: base.x + dx * ppi, y: base.y + dy * ppi }) };
+  const k = ppi * U;
+  return { ppi, at: (dx, dy) => ({ x: base.x + dx * k, y: base.y + dy * k }) };
 }
+
+/** A length in drawing units, as he types it on a Sheet with no scale: paper inches. */
+export const typed = (units) => String(Math.round(units * U * 1000) / 1000);
 
 const click = async (page, p, gap = 180) => {
   await page.mouse.click(p.x, p.y);
