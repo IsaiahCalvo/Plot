@@ -8,6 +8,8 @@ import { geomContainsPoint, shapeHitsPoint, translateShape, type Shape } from ".
 import { interiorShapeUnderPointer, topShapeUnderPointer } from "../src/sheet/hit.ts";
 import { svgForShape } from "../src/sheet/draw-ui.ts";
 import { shapePrintPaths } from "../src/document/print-shape-geometry.ts";
+import { PdfPageBuilder } from "../src/document/pdf-write.ts";
+import { drawShapes } from "../src/document/print-shapes.ts";
 
 /**
  * The Hatch tool (H): one click inside an area closed by lines, walls or arcs
@@ -114,6 +116,29 @@ describe("Hatch: click inside a closed area", () => {
     const without = (await renderIssuePdf(drawing())).length;
     const withHatch = (await renderIssuePdf(doc)).length;
     expect(withHatch).toBeGreaterThan(without);
+  });
+
+  it("draws the same strokes on the desk and the PDF, none past its edge or in its hole", () => {
+    const doc = apply(drawing(), { type: "drawHatch", sheetId: S, at: P(6.5, 3), fillStyle: { kind: "hatch", pattern: "ANSI37", color: "#555555", scale: 1, angleDeg: 0 } });
+    const sheet = findSheet(doc, S)!;
+    const region = regions(doc)[0]!;
+    const d = /class="hatch-lines" d="([^"]*)"/.exec(shapeFillSvg(region, 96))![1]!;
+    const desk = [...d.matchAll(/M([-\d.]+) ([-\d.]+)L([-\d.]+) ([-\d.]+)/g)].map((m) => m.slice(1, 5).map((v) => Number(v) / 96));
+    const page = new PdfPageBuilder();
+    drawShapes(page, { ...sheet, shapes: [region] });
+    const strokes = page.build().operators.split("\n").filter((line) => /^[-\d.]+ [-\d.]+ m [-\d.]+ [-\d.]+ l S$/.test(line));
+    expect(desk.length).toBeGreaterThan(50);
+    expect(strokes).toHaveLength(desk.length);
+    for (const [x0, y0, x1, y1] of desk) {
+      for (const [x, y] of [[x0!, y0!], [x1!, y1!]]) {
+        expect(x).toBeGreaterThanOrEqual(2 - 1e-3);
+        expect(x).toBeLessThanOrEqual(8 + 1e-3);
+        expect(y).toBeGreaterThanOrEqual(2 - 1e-3);
+        expect(y).toBeLessThanOrEqual(6 + 1e-3);
+      }
+      // No stroke's middle lies in the circle (r 0.8 at 4,4).
+      expect(Math.hypot((x0! + x1!) / 2 - 4, (y0! + y1!) / 2 - 4)).toBeGreaterThan(0.79);
+    }
   });
 
   it("is picked by its inside, never over the lines it filled", () => {

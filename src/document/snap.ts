@@ -123,7 +123,8 @@ function collectShape(
 ): void {
   const geom = shape.geom;
   // A Dimension states a length; it is not something to draw from or link to.
-  if (geom.kind === "dimension") {
+  // A hatch region's edge is the lines it filled, which snap on their own.
+  if (geom.kind === "dimension" || (geom.kind === "polyline" && geom.region === "hatch")) {
     return;
   }
   if (geom.kind === "circle") {
