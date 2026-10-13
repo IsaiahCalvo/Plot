@@ -4594,6 +4594,9 @@ async function setLayer(patch: { layerId: string; hidden?: boolean; locked?: boo
     }
     const name = state.document.layers.find((layer) => layer.id === patch.layerId)?.name ?? "Layer";
     const device = state.document.devices.find((item) => item.layerId === patch.layerId);
+    // The eye and lock answer at once, then the file saves (UI audit 23): drawn only after the save, a slow save
+    // left the Layer showing and its button unpressed, so a second press asked for the same state again.
+    render();
     await persistOpen("Saved Layers");
     setStatus(
       patch.hidden

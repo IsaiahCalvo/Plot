@@ -1,3 +1,4 @@
+import { floorLabel } from "../floor-label.ts";
 import type { Device } from "../device.ts";
 import { deviceField } from "../device.ts";
 import type { ScheduleCopies } from "../schedule.ts";
@@ -62,7 +63,7 @@ function placeIssues(host: SetScheduleHost, device: Device): SyncIssue[] {
   if (device.placement.kind === "unplaced") return [{ deviceId: device.id, tag: device.name, text: `${device.name} is on the schedule but not on any plan.` }];
   const sheet = sheetFloor(host, device);
   if (sheet && sheet.floor >= 1 && sheet.floor !== device.buildingFloor) {
-    return [{ deviceId: device.id, tag: device.name, text: `${device.name} sits on a floor ${sheet.floor} Sheet, but its tag says floor ${device.buildingFloor}. Renumber it to give it a floor ${sheet.floor} tag.` }];
+    return [{ deviceId: device.id, tag: device.name, text: `${device.name} sits on a floor ${floorLabel(sheet.floor)} Sheet, but its tag says floor ${floorLabel(device.buildingFloor)}. Renumber it to give it a floor ${floorLabel(sheet.floor)} tag.` }];
   }
   return [];
 }

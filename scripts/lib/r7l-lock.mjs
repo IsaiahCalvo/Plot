@@ -1,11 +1,12 @@
 // Review 7 leftovers, item 1: the two-tab lock on the Web Locks API.
 import { enterTitleBlock } from "./r7l-keys.mjs";
+import { gotoApp, reloadApp } from "./app-boot.mjs";
 // Two tabs of one browser context share the lock (and BroadcastChannel).
 
 const JOB = "Round Seven/Round Seven.plt";
 
 export async function openPlot(page, baseUrl, job = JOB) {
-  await page.goto(`${baseUrl}/?plot=${encodeURIComponent(job)}`, { waitUntil: "networkidle" });
+  await gotoApp(page, `${baseUrl}/?plot=${encodeURIComponent(job)}`);
   await page.waitForSelector("[data-desk='sheet']");
   await page.waitForTimeout(500);
 }
@@ -64,7 +65,7 @@ export async function checkWebLock(ctx, browser, baseUrl) {
   await second.close();
   const freed = await until(async () => /closed this job/.test((await lockState(first)).banner));
   ctx.report("lock-free-when-holder-closes", freed, await lockState(first));
-  await first.reload({ waitUntil: "networkidle" });
+  await reloadApp(first);
   await first.waitForTimeout(500);
   ctx.report("lock-reload-edits", !(await lockState(first)).readonly, await lockState(first));
   await context.close();

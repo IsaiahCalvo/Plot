@@ -1,3 +1,4 @@
+import { floorLabel } from "../floor-label.ts";
 import { tagList, type SystemHost } from "./host.ts";
 import { closetSwitchWords } from "./closet-switch-name.ts";
 import { clockDevices, isIpClock, isWireless } from "./clock-roles.ts";
@@ -26,7 +27,7 @@ export function clockRiser(host: SystemHost): SystemRiser {
   const wireless = list.filter((x) => isWireless(x.role)).map((x) => x.device);
   for (const f of [...new Set(wireless.map((d) => d.buildingFloor))].sort((a, b) => a - b)) {
     const n = wireless.filter((d) => d.buildingFloor === f).length;
-    boxes.push({ id: `w-${f}`, col: 2, text: `Wireless clocks, floor ${f}: ${n}` });
+    boxes.push({ id: `w-${f}`, col: 2, text: `Wireless clocks, floor ${floorLabel(f)}: ${n}` });
     links.push({ from: "mc", to: `w-${f}`, label: "900 MHz radio", dashed: true });
   }
   for (const r of list.filter((x) => x.role === "rpt")) {

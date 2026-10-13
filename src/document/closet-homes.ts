@@ -69,8 +69,38 @@ type PlacedLike = Pick<Device, "buildingFloor" | "placement"> & Partial<Pick<Dev
 /** The floor rule, else the closet nearest the Device on its own plan, else the floor's first closet. */
 export function placedFloorHome(host: PlanHost, plan: ClosetPlan, device: PlacedLike, seen: ReadonlySet<string> = new Set()): DeviceHomeInfo | null {
   const home = floorHome(plan, deviceBuilding(host, device as Device), device.buildingFloor);
+  if (home?.reason === "floor") return home;
+  const site = siteShown(host, plan, device, seen);
+  if (site) return site;
   if (home?.reason !== "nearest") return home;
   return nearestShown(host, plan, device, home.closet, seen) ?? home;
+}
+
+/** A site plan: named or titled for the site (plan-furniture.ts isSitePlanSheet, kept here to stay light). */
+const isSitePlan = (sheet: Sheet): boolean => /\bsite\b/i.test(sheet.name) || /\bsite\b/i.test(sheet.titleBlock?.drawingTitle ?? "");
+
+/**
+ * A site plan shows the grounds and every building on it (bughunt 21, Left 3; made by Claude, Isaiah
+ * may overrule). A Device on it runs to the nearest closet tag on that plan, whatever building the
+ * closet is in (the guard shack's camera to the guard shack), after a door's Panel field. A site plan
+ * with no closet tag keeps the floor's closet, as before.
+ */
+function siteShown(host: PlanHost, plan: ClosetPlan, device: PlacedLike, seen: ReadonlySet<string>): DeviceHomeInfo | null {
+  if (device.placement.kind !== "placed") return null;
+  const placed = device.placement;
+  const sheet = host.sections.flatMap((section) => section.sheets).find((item) => item.id === placed.sheetId);
+  if (!sheet || !isSitePlan(sheet)) return null;
+  const tagged: Shown[] = plan.closets.flatMap((closet) => {
+    const at = closetPointOnSheet(host.closets?.find((raw) => raw.id === closet.id), sheet);
+    return at?.tag ? [{ closet, at }] : [];
+  });
+  if (tagged.length === 0) return null;
+  const byPanel = panelCloset(host, plan, device, seen);
+  if (byPanel) return { closet: byPanel, reason: "nearest" };
+  const cx = placed.xIn + placed.widthIn / 2;
+  const cy = placed.yIn + placed.heightIn / 2;
+  const far = (item: Shown) => Math.hypot(item.at.xIn - cx, item.at.yIn - cy);
+  return { closet: [...tagged].sort((a, b) => far(a) - far(b))[0]!.closet, reason: "nearest" };
 }
 
 const squash = (text: string): string => text.toLowerCase().replace(/[\s_-]+/g, "");

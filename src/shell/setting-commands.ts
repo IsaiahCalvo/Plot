@@ -32,6 +32,7 @@ const SPOTS: readonly Spot[] = [
   { id: "trace-print", label: "Photo on the PDF", icon: "print", at: "[data-trace-print]", words: "hide photo print trace aerial" },
   { id: "position", label: "Position on the plan", icon: "move", at: '[data-pp-edit="device-x"]', words: "x y width height exact numbers" },
   { id: "rotation", label: "Rotation", icon: "rotate", at: '[data-pp-edit="device-turn"]', words: "turn angle degrees" },
+  { id: "view-angle", label: "Camera view angle", icon: "rotate", at: '[data-pp-edit="cone-zoom"]', words: "zoom lens degrees field of view varifocal wide tele set to" },
   { id: "shows-on", label: "Shows on", icon: "route", at: '[data-pp-sect="show-on"]', words: "where pages riser schedule jump" },
   { id: "network", label: "Network", icon: "network", at: '[data-pp-sect="network"]', words: "ip switch port vlan mac patch" },
   { id: "legend-rows", label: "Legend rows", icon: "list", at: '[data-rail-window="front-legend"]', words: "legend symbols show hide words" },
