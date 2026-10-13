@@ -2538,6 +2538,7 @@ async function showPatchingSheet(): Promise<void> {
     });
     const after = patchingSheetIds();
     const added = after.filter((id) => !before.includes(id));
+    render();
     await persistOpen("Saved");
     const where = "in Section D, Schedules. They print with the set.";
     const message =
@@ -2565,6 +2566,7 @@ async function setScheduleInSet(target: string, on: boolean): Promise<void> {
   try {
     const before = new Set(printedSheetIds(state.document, target));
     state.document = applyTracked({ document: state.document, action: { type: "setScheduleInSet", kind: target, on } });
+    render();
     await persistOpen("Saved");
     const after = printedSheetIds(state.document, target);
     const title = printedTitle(target);
@@ -2589,6 +2591,7 @@ async function setTableView(target: string, view: TableView | null): Promise<voi
   if (!state.document) return;
   try {
     state.document = applyTracked({ document: state.document, action: { type: "setTableView", kind: target, view } });
+    render();
     await persistOpen("Saved");
     setStatus(view ? `The ${printedTitle(target)} prints your columns and order.` : `The ${printedTitle(target)} prints Plot's columns and order.`, "ok");
   } catch (error) {
@@ -2641,6 +2644,7 @@ async function putScheduleOnSheets(): Promise<void> {
     const before = idsOf();
     if (before.length === 0) {
       state.document = applyTracked({ document: state.document, action: { type: "putScheduleOnSheets", kind: printed } });
+      render();
       await persistOpen("Saved");
     }
     const after = idsOf();
@@ -2708,6 +2712,7 @@ async function exportScheduleXlsx(): Promise<void> {
       const copied = applyTracked({ document: state.document, action: { type: "exportSchedule", kind, rooms } });
       if (copied.scheduleCopies !== state.document.scheduleCopies) {
         state.document = copied;
+        render();
         await persistOpen("Saved Schedule copy");
       }
       setStatus(`Exported ${scheduleStatusName(kind)}`);
@@ -2725,6 +2730,7 @@ async function exportScheduleXlsx(): Promise<void> {
       `${safe} ${kind === "camera" ? "Camera" : kind === "door" ? "Door" : "Patching"} Schedule.xlsx`,
       "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
     );
+    render();
     await persistOpen("Saved Schedule copy");
     setStatus(`Exported ${scheduleStatusName(kind)}`);
   } catch (error) {
@@ -2755,6 +2761,7 @@ async function copySchedule(): Promise<void> {
     if (navigator.clipboard?.writeText) {
       await navigator.clipboard.writeText(tsv);
     }
+    render();
     await persistOpen("Saved Schedule copy");
     setStatus("Copied Schedule");
   } catch (error) {
@@ -2870,6 +2877,7 @@ async function applyTableRows(rows: readonly (readonly string[])[], resolutions?
   const wasView = state.document.scheduleView;
   state.document = outcome.document;
   keepStripAsItWas(table, wasView);
+  render();
   await persistOpen("Saved Schedule");
   setStatus(importedFrom(outcome.message), outcome.missed ? "error" : "ok");
 }
@@ -2954,6 +2962,7 @@ async function applyScheduleRows(
     if (moved) {
       throw new Error("Excel must not place or move a Device on the plan");
     }
+    render();
     await persistOpen("Saved Schedule");
     reviewImport(kind, report, (picked) => void applyScheduleRows(rows.filter((row) => picked[row.tag.trim()]), undefined, picked, kind).then(render, render));
   } catch (error) {
@@ -2998,6 +3007,7 @@ async function applyPatchingRows(
     if (moved) {
       throw new Error("Excel must not place or move a Device on the plan");
     }
+    render();
     // The job's Excel, applied (clashes settled too): it counts as seen, so this save writes it from the
     // job and a row he did not take no longer holds it (bughunt 9). The old workbook goes to the backups.
     const applying = jobExcelApplying;
