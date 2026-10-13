@@ -56,7 +56,10 @@ export const SHEET_SURFACES = [
     await openSheet(page, "C1");
     await page.locator("[data-pc-lock]:visible").first().click();
     await page.waitForTimeout(600);
-    await page.selectOption("[data-pc-main]", { index: 1 });
+    // The right rail redesign put the riser's Main closet behind the rail's More (sweep 6).
+    if (!(await page.locator("[data-pc-main]:visible").count())) await page.locator('[data-rail-more="page"]:visible').first().click();
+    await page.selectOption("[data-pc-main]:visible", { index: 1 });
+    await page.keyboard.press("Escape");
     await page.waitForTimeout(800);
   }),
 ];
