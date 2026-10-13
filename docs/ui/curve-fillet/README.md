@@ -13,7 +13,7 @@ Fillet and the tangent tools now work on curves, the way AutoCAD's do. The geome
 
 ## How it was checked
 
-`node scripts/curve-fillet-look.mjs docs/ui/curve-fillet` (after `npm run site:build`) draws each case by hand on B01's plan of the Sample School, at 1440 × 900, and logs what the saved job kept. The pictures below come from that run.
+`node scripts/curve-fillet-look.mjs docs/ui/curve-fillet` (after `npm run site:build`) adds a blank Sheet to the Sample School, draws each case by hand in Viewport mode at 1440 × 900, and logs what the saved job kept (all 12 steps pass; `LOOK_ONLY=step,step` runs a few). The `-full` pictures are the whole window.
 
 | Picture | What it shows |
 |---|---|
