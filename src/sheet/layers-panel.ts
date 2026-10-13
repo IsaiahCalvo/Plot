@@ -46,7 +46,7 @@ export function renderLayersPanelHtml(input: { document: PlotDocument; sheet: Sh
   }
   const vp = layerViewOf(input.sheet);
   const rows = input.document.layers.map((layer) => layerRowHtml(layer, input.sheet, input.document.layers, picked.has(layer.id), vp)).join("");
-  const head = `${isolationBarHtml(input.document, input.sheet)}${vp ? `<p class="layer-view-note" data-layer-view-note>${icon("viewEye", 14)}<span>In view ${escapeAttr(layerViewName(input.sheet, vp))}, the framed eye hides a Layer there only.</span></p>` : ""}`;
+  const head = `${isolationBarHtml(input.document, input.sheet)}${vp ? `<p class="layer-view-note" data-layer-view-note>${icon("viewEye", 14)}<span>Framed eye: hide in ${escapeAttr(layerViewName(input.sheet, vp))} only</span></p>` : ""}`;
   // The phone drawer hides the panel head, so the list carries its own add row there.
   const addRow = `<button type="button" class="layer-add-row" data-layer-add>${icon("plus", 14)}<span>New Layer</span></button>`;
   return `${head}<div class="layer-list" data-layers role="list">${rows}</div>${addRow}`;

@@ -231,6 +231,14 @@ export function fillRing(shape: Shape): Point[] | null {
   return null;
 }
 
+/** Every ring a Fill covers, outer first, then a hatch region's holes (even-odd). Null when it has none. */
+export function fillRings(shape: Shape): Point[][] | null {
+  const ring = fillRing(shape);
+  if (!ring) return null;
+  const holes = shape.geom.kind === "polyline" ? shape.geom.holes ?? [] : [];
+  return [ring, ...holes.map((hole) => [...hole])];
+}
+
 /** "Solid", the pattern's name, or "None", for the panel and the CLI's reply. */
 export function fillWord(style: FillStyle): string {
   if (style.kind === "none") return "None";

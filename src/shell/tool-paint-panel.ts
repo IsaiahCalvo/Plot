@@ -4,6 +4,7 @@ import { TEXT_BACKGROUNDS, parseTextBackground } from "../document/text-backgrou
 import { DEFAULT_TEXT_SIZE_PT, parseTextSize, textSizeChoices } from "../document/text-size.ts";
 import { FILL_TOOLS, isPaintTool, paintForTool, QUICK_COLORS, withToolPaint, type PaintTool, type ToolPaint } from "../document/tool-settings.ts";
 import { fillRowsFor } from "./fill-style-panel.ts";
+import { DEFAULT_REGION_FILL } from "../document/hatch-fill.ts";
 import { installFillStyleListeners } from "./fill-style-bind.ts";
 import { setToolSettings, toolSettings } from "../sheet/tool-settings-client.ts";
 import { dashPattern, ppKit } from "./selection-panel.ts";
@@ -64,6 +65,11 @@ export function nextPaintRowsHtml(tool: string): string {
   const size = text
     ? row("Size", selectBox(`data-next-paint="size" data-tool="${tool}"`, textSizeChoices(paint.sizePt ?? DEFAULT_TEXT_SIZE_PT), "Text size"))
     : "";
+  // Hatch lays a Fill and nothing else: no outline to color, weigh or dash.
+  if (tool === "hatch") {
+    installFillStyleListeners();
+    return fillRowsFor([paint.fill ?? DEFAULT_REGION_FILL], `data-fs-tool="${tool}"`, "");
+  }
   const fill = FILL_TOOLS.includes(tool) ? fillRowsFor([paint.fill ?? { kind: "none" }], `data-fs-tool="${tool}"`, "") : "";
   installFillStyleListeners();
   return `${colorRowHtml(tool, stroke.color)}${row("Stroke", weights)}${row("Dash", dashes)}${fill}${size}${background}`;

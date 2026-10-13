@@ -23,6 +23,8 @@ function countingPage(): { page: PdfPageBuilder; rings: number; alphas: number[]
     strokeRgb: () => page,
     lineWidthIn: () => page,
     ringsIn: () => ((out.rings += 1), page),
+    // Each Plot Layer is a PDF layer since 5465c59 (Layers 2): the cones paint inside theirs.
+    inLayer: (_layerId: string | null | undefined, paint: () => void) => (paint(), page),
   };
   return { page: page as unknown as PdfPageBuilder, ...out, get rings() { return out.rings; }, get alphas() { return out.alphas; } };
 }

@@ -99,6 +99,13 @@ export type PolylineGeom = {
   readonly fill?: PolylineFill;
   /** "osm": a starter outline from OpenStreetMap (map-sources.ts); it prints a credit beside it. */
   readonly source?: "osm";
+  /**
+   * "hatch": a fill region the Hatch tool made by clicking inside lines
+   * (hatch-fill.ts). It shows its Fill only, no outline, as AutoCAD's hatch.
+   */
+  readonly region?: "hatch";
+  /** Islands left empty inside a closed region's Fill (even-odd), each a ring. */
+  readonly holes?: readonly (readonly Point[])[];
 };
 
 export type RectGeom = {
@@ -571,7 +578,7 @@ export function geomContainsPoint(geom: ShapeGeom, point: Point): boolean {
     return distance(point, { xIn: geom.cx, yIn: geom.cy }) <= geom.r;
   }
   if (geom.kind === "polyline") {
-    return geom.closed && pointInsidePolygon(point, geom.points);
+    return geom.closed && pointInsidePolygon(point, geom.points) && !(geom.holes ?? []).some((ring) => pointInsidePolygon(point, ring));
   }
   if (geom.kind === "zone") {
     return pointInsidePolygon(point, geom.points);
@@ -681,6 +688,11 @@ export function distanceToShape(point: Point, shape: Shape): number {
     // A Zone is its floor. Its edge is the Walls' inside face, which belongs to the Walls.
     return pointInsidePolygon(point, geom.points) ? 0 : Number.POSITIVE_INFINITY;
   }
+  if (geom.kind === "polyline" && geom.region === "hatch") {
+    // A hatch region has no stroke: its edges belong to the lines it filled, so
+    // a press there picks those lines. Its inside picks it (hit.ts interior pick).
+    return Number.POSITIVE_INFINITY;
+  }
   if (geom.kind === "symbol") {
     return distanceToSymbol(point, geom);
   }
@@ -727,6 +739,7 @@ function projectDistance(point: Point, a: Point, b: Point): number {
 }
 
 export function shapeHitsPoint(shape: Shape, point: Point, apertureIn: number): boolean {
+  if (shape.geom.kind === "polyline" && shape.geom.region === "hatch") return geomContainsPoint(shape.geom, point);
   return distanceToShape(point, shape) <= Math.max(apertureIn, shape.stroke.weightIn / 2 + 0.06);
 }
 
@@ -751,7 +764,8 @@ export function scaleShape(shape: Shape, ratio: number): Shape {
     return { ...shape, geom: next };
   }
   if (geom.kind === "polyline") {
-    return { ...shape, geom: { ...geom, points: geom.points.map((point) => scalePoint(point, origin)) } };
+    const holes = geom.holes ? { holes: geom.holes.map((ring) => ring.map((point) => scalePoint(point, origin))) } : {};
+    return { ...shape, geom: { ...geom, points: geom.points.map((point) => scalePoint(point, origin)), ...holes } };
   }
   if (geom.kind === "rectangle" || geom.kind === "image") {
     return { ...shape, geom: { ...geom, a: scalePoint(geom.a, origin), b: scalePoint(geom.b, origin) } };
@@ -856,7 +870,10 @@ function mapGeom(geom: ShapeGeom, map: (point: Point) => Point, scaleLength: (le
       heads: { ...geom.heads, sizeIn: Math.max(1e-4, scaleLength(geom.heads.sizeIn)) },
     };
   }
-  if (geom.kind === "polyline" || geom.kind === "pen") {
+  if (geom.kind === "polyline") {
+    return { ...geom, points: geom.points.map(map), ...(geom.holes ? { holes: geom.holes.map((ring) => ring.map(map)) } : {}) };
+  }
+  if (geom.kind === "pen") {
     return { ...geom, points: geom.points.map(map) };
   }
   if (geom.kind === "cloud" && geom.points && geom.points.length >= 3) {
@@ -1266,6 +1283,20 @@ function parseHeads(value: unknown): Arrowheads {
   });
 }
 
+/** A region's islands, read leniently: a damaged ring is dropped. */
+function parseHoles(value: unknown): { holes?: Point[][] } {
+  if (!Array.isArray(value)) return {};
+  const holes = value.flatMap((ring): Point[][] => {
+    if (!Array.isArray(ring) || ring.length < 3) return [];
+    try {
+      return [ring.map((point, index) => requirePoint(point, `Hole point ${index + 1}`))];
+    } catch {
+      return [];
+    }
+  });
+  return holes.length > 0 ? { holes } : {};
+}
+
 function parseGeom(value: unknown): ShapeGeom {
   if (!isRecord(value) || typeof value.kind !== "string") {
     throw new Error("A Shape's drawing is damaged.");
@@ -1290,6 +1321,8 @@ function parseGeom(value: unknown): ShapeGeom {
       closed: value.closed === true,
       ...(fill ? { fill } : {}),
       ...(value.source === "osm" ? { source: "osm" as const } : {}),
+      ...(value.closed === true && value.region === "hatch" ? { region: "hatch" as const } : {}),
+      ...(value.closed === true ? parseHoles(value.holes) : {}),
     };
 
 

@@ -46,7 +46,7 @@ export function viewMenuRows(target: Element, sheet: Sheet | undefined): ViewMen
     // VP Freeze: the card's Layers fold, open, with this view picked.
     { label: "Hide Layers in this view…", run: () => openViewLayers(id) },
     ...(vp.hiddenLayerIds.length
-      ? [{ label: "Show every Layer in this view", run: () => apply({ op: "layers", id, hiddenLayerIds: [] }, "Every Layer shows in the view") }]
+      ? [{ label: "Show hidden Layers", run: () => apply({ op: "layers", id, hiddenLayerIds: [] }, "Every Layer shows in the view") }]
       : []),
     "rule",
     { label: "Delete the view", key: keyText("delete"), run: () => deleteView(id) },

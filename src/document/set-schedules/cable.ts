@@ -208,7 +208,10 @@ function landingClosetOf(host: SetScheduleHost, device: Device, run: LinkRun | n
   // Only a door's cables go to a panel: panelFor's last guess (any ACP on the floor) would send a camera
   // homed to a pole enclosure back to the MDF (UI audit 16).
   const onDoor = deviceSystem(host as unknown as HomeHost, device) === "access" || landingOfDevice(host, device) !== null;
-  const panel = landed || !onDoor ? null : panelFor(host, device);
+  // An intercom that is its own door's controller (A9, D2) lands on no panel: its PoE cable runs to its own
+  // closet's switch. panelFor's floor guess sent the guard shack's gate intercom to the MDF (bughunt 23).
+  const own = !landed && onDoor && panelJob(host as unknown as PanelHost).builds.some((build) => build.ownController.some((door) => door.members.some((member) => member.id === device.id)));
+  const panel = landed || !onDoor || own ? null : panelFor(host, device);
   // A 70 V speaker's line ends at its zone's amplifier, in the amplifier's closet: a second-floor zone fed
   // from the MDF rides the backbone down, as G02's Incoming Cables already counts it (bughunt 17).
   const amp = landed || onDoor ? null : zoneAmpOf(host, device) ?? stationHeadOf(host, device);
@@ -224,7 +227,8 @@ export const AT_THE_DOOR = "Estimate: at the door";
  * closet (bughunt 16). Null for any other cable.
  */
 function atTheDevice(host: SetScheduleHost, device: Device, home: string | undefined): Where | null {
-  if (!/intercom/i.test(homeText(home)) || blockOf(host, device)?.categoryId !== "intercoms") return null;
+  // D2's relay pair runs to the gate operator beside the intercom's pedestal (bughunt 23): at the gate too.
+  if (!/intercom|gate operator/i.test(homeText(home)) || blockOf(host, device)?.categoryId !== "intercoms") return null;
   const location = deviceField(device, "location").trim();
   // A few feet at the door: the slack alone, as an estimate of no length reads (UI audit 16: every cable gets a length).
   const feet = estimateFeet(0);

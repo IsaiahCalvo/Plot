@@ -1,8 +1,8 @@
 import type { PickItem } from "../document/model.ts";
 import { registerCommand } from "../shell/command-registry.ts";
 import { icon } from "../shell/icons.ts";
-import { currentItems, editDesk } from "./edit-command.ts";
-import { itemAt } from "./edit-pick.ts";
+import { currentItems, editDesk, setPicks } from "./edit-command.ts";
+import { clickPick, itemAt } from "./edit-pick.ts";
 import { editHost } from "./edit-spec.ts";
 import { moveToLayer } from "./layer-move.ts";
 import { isolateLayers, unisolateLayers } from "./layer-view.ts";
@@ -12,6 +12,8 @@ import { isolateLayers, unisolateLayers } from "./layer-view.ts";
  * to a prompt bar (as Renumber's does). Match Layer: pick what to change,
  * Enter, then click something on the Layer to match. Isolate: pick something
  * on each Layer to keep, Enter. Esc or Cancel leaves everything as it was.
+ * While it waits, a click on the plan picks (or drops) the thing under it in
+ * Sheet mode too, so the command never waits on a click that does nothing.
  */
 
 type Kind = "match" | "isolate";
@@ -30,7 +32,7 @@ export function layerPicking(): boolean {
 }
 
 function promptHtml(s: Session): string {
-  const n = s.phase === "target" ? s.items.length : currentItems().length;
+  const n = s.items.length;
   const picked = n === 0 ? "" : ` (${n} picked)`;
   if (s.kind === "isolate") return `Isolate: pick something on each <b>Layer to keep</b>, then press Enter${esc(picked)}`;
   return s.phase === "objects"
@@ -97,7 +99,7 @@ export function isolatePick(items: readonly PickItem[]): boolean {
 /** Enter or Done while picking: on to the target click, or isolate now. */
 function next(): void {
   if (!session) return;
-  const items = currentItems();
+  const items = session.items.length > 0 ? session.items : currentItems();
   if (items.length === 0) {
     editHost.peek()?.say("Pick at least one Shape or Device first", "error");
     return;
@@ -146,9 +148,18 @@ function onPointer(event: PointerEvent): void {
     return;
   }
   const desk = editDesk();
-  if (session.phase !== "target" || !desk || !target || !desk.viewport.contains(target)) return;
+  // Inside the plan's frame, by where he pressed: in Sheet mode the frame takes no presses itself.
+  const box = desk?.viewport.getBoundingClientRect();
+  const inPlan = box && event.clientX >= box.left && event.clientX <= box.right && event.clientY >= box.top && event.clientY <= box.bottom;
+  if (!desk || !target || !inPlan || target.closest("[data-layer-pick-stack], [data-enlarged-plan], .rail, .left-panel")) return;
   stop();
   const hit = itemAt(desk.document, desk.sheet, desk.pointFromEvent(event), desk.zoom());
+  if (session.phase === "objects") {
+    if (!hit) return;
+    session.items = clickPick(desk.document, desk.sheet, session.items, hit);
+    setPicks(session.items);
+    return;
+  }
   const layerId = hit ? layerIdsOf([hit])[0] : undefined;
   if (!layerId) {
     editHost.peek()?.say("Click a Shape or Device on the Layer you want", "error");

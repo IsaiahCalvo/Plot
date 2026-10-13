@@ -12,9 +12,11 @@ import {
   pointAlong,
   polarAngles,
   trackConfig,
+  trackObjects,
   type TrackInput,
   type TrackObjects,
 } from "../src/document/snap-tracking.ts";
+import { defaultToolSettings, parseToolSettings, POLAR_STEPS, trackingSettings } from "../src/document/tool-settings.ts";
 
 const APERTURE = 0.5;
 const TOL = 0.1;
@@ -139,6 +141,24 @@ describe("object snap tracking (CADCraft's model)", () => {
     expect(t.acquired[0]!.at).toEqual(P(3, 0));
     t.clear();
     expect(t.acquired).toHaveLength(0);
+  });
+});
+
+describe("tracking settings, kept per user with the tool paint", () => {
+  it("are on at 15° by default, and keep only what differs", () => {
+    expect(trackingSettings(defaultToolSettings())).toEqual({ objectTrack: true, polarTrack: true, polarDeg: 15 });
+    const off = parseToolSettings({ objectTrack: false, polarTrack: false, polarDeg: 45 });
+    expect(trackingSettings(off)).toEqual({ objectTrack: false, polarTrack: false, polarDeg: 45 });
+    expect(parseToolSettings({ objectTrack: "no", polarTrack: 0, polarDeg: 7 })).toEqual(defaultToolSettings());
+    expect(parseToolSettings({ polarDeg: 15 }).polarDeg).toBeUndefined();
+    expect(POLAR_STEPS).toContain(15);
+  });
+
+  it("drawn lines and Devices: a Wall's guides never cross a Device", () => {
+    const sheet = { shapes: [], layerStates: undefined } as unknown as Parameters<typeof trackObjects>[0]["sheet"];
+    expect(trackObjects({ sheet, devices: [], deviceSnap: "none" })).toHaveLength(1);
+    expect(trackObjects({ sheet, devices: [], deviceSnap: "last" })).toHaveLength(2);
+    expect(trackObjects({ sheet, devices: [], deviceSnap: "all" })).toHaveLength(1);
   });
 });
 
