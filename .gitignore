@@ -34,3 +34,4 @@ docs/ui/control-sweep/last-run.json
 .sweep-shard-*
 .sweep-merge.log
 docs/ui/control-sweep/shard-*.json
+.prof-site/

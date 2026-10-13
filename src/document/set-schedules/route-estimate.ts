@@ -99,7 +99,7 @@ export function backboneFeet(host: Host, from: Closet, to: Closet): number | nul
     }
   }
   const sameBuilding = (from.building ?? "").trim().toLowerCase() === (to.building ?? "").trim().toLowerCase();
-  if (sameBuilding && from.buildingFloor !== to.buildingFloor) return floorsApart(from.buildingFloor, to.buildingFloor) * FLOOR_TO_FLOOR_FT;
+  if (sameBuilding && from.buildingFloor !== to.buildingFloor) return floorsApart(from.buildingFloor, to.buildingFloor, jobFloors(host)) * FLOOR_TO_FLOOR_FT;
   return null;
 }
 
@@ -204,13 +204,15 @@ function viaStack(host: Host, sheet: Sheet, scale: number, at: Point, landing: C
   for (const other of host.sections.flatMap((section) => section.sheets)) {
     const theirs = other.viewport.underlay?.placement;
     const otherScale = planScaleOf(other);
-    if (other.id === sheet.id || !theirs || !otherScale || other.buildingFloor !== landing.buildingFloor) continue;
+    // Two plans of one floor (a store and its warehouse) are side by side, not stacked.
+    if (other.id === sheet.id || !theirs || !otherScale || other.buildingFloor !== landing.buildingFloor || other.buildingFloor === sheet.buildingFloor) continue;
     if (!near(otherScale, scale, scale * 0.01) || !near(theirs.xIn, mine.xIn, 0.1) || !near(theirs.yIn, mine.yIn, 0.1) || !near(theirs.widthIn, mine.widthIn, 0.1)) continue;
     const spot = closetPointOn(host, landing, other);
     if (!spot) continue;
-    const floors = floorsApart(sheet.buildingFloor, landing.buildingFloor);
+    const floors = floorsApart(sheet.buildingFloor, landing.buildingFloor, jobFloors(host));
     const way = landing.buildingFloor > sheet.buildingFloor ? "up" : "down";
-    return { feet: square(at, spot) / scale / 12 + floors * FLOOR_TO_FLOOR_FT, words: `Estimate: no route drawn, ${way} ${floors} floor${floors === 1 ? "" : "s"} to ${landing.name}` };
+    const count = floors === 0.5 ? "half a floor" : `${floors} floor${floors === 1 ? "" : "s"}`;
+    return { feet: square(at, spot) / scale / 12 + floors * FLOOR_TO_FLOOR_FT, words: `Estimate: no route drawn, ${way} ${count} to ${landing.name}` };
   }
   return null;
 }
@@ -225,4 +227,9 @@ export function estimatedRouteFeet(host: Host, device: Device, landing: Closet |
   const point = { xIn: at.xIn, yIn: at.yIn };
   const best = bestGuess(host, sheet, scale, point, landing);
   return best ? { feet: estimateFeet(best.feet), pathway: best.words, estimated: true } : null;
+}
+
+/** Every plan Sheet's floor, so the roof counts one floor over the job's top floor (bughunt 23). */
+function jobFloors(host: { readonly sections: readonly { readonly sheets: readonly Sheet[] }[] }): number[] {
+  return host.sections.flatMap((section) => section.sheets.map((sheet) => sheet.buildingFloor));
 }

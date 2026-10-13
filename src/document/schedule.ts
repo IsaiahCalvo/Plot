@@ -1,5 +1,5 @@
 import { mountHeightProblem } from "./systems/clock-heights.ts";
-import { parseFloor } from "./floor-label.ts";
+import { FLOOR_IN_TAG, parseFloor } from "./floor-label.ts";
 import type { Sheet } from "./sheet.ts";
 import { drawingNumber } from "./sheet.ts";
 import { layerIdForCategory } from "./layers.ts";
@@ -418,7 +418,7 @@ function parseFloorSequence(tag: string, series: Series): { floor: number; seque
   if (prefix.length === 0) {
     return null;
   }
-  const match = new RegExp(`^${escapeRegExp(prefix)}-(\\d+|[Pp]\\d+)-(\\d+)$`).exec(tag);
+  const match = new RegExp(`^${escapeRegExp(prefix)}-(${FLOOR_IN_TAG})-(\\d+)$`).exec(tag);
   if (!match) {
     return null;
   }
@@ -577,7 +577,9 @@ export function applyScheduleExcelOn(input: {
     if (!existing) {
       let device = createUnplacedFromExcel({ stencil, devices: [...input.document.devices, ...created], block, row });
       for (const key of DEVICE_FIELD_KEYS) {
-        device = withDeviceField(device, key, row[key] ?? "");
+        const problem = badCell(key, row[key] ?? "");
+        if (problem) skipped.push({ tag: row.tag, reason: "bad-cell", why: `Mount Height left blank. ${problem}` });
+        else device = withDeviceField(device, key, row[key] ?? "");
       }
       created.push(device);
       added.push({ tag: device.name, block: block.name });
@@ -590,6 +592,12 @@ export function applyScheduleExcelOn(input: {
     for (const field of SCHEDULE_FIELDS) {
       const raw = excelValueOf(row, field);
       if (raw === null || (field === "type" && chosen)) {
+        continue;
+      }
+      // The desk and `plot` refuse a Mount Height they can't read; so does a file (bughunt 22, Left 4).
+      const problem = badCell(field, raw);
+      if (problem) {
+        skipped.push({ tag: row.tag, reason: "bad-cell", why: `Mount Height kept as it was. ${problem}` });
         continue;
       }
       const mine = scheduleValueOf(stencil, existing, field);
@@ -630,6 +638,11 @@ export function applyScheduleExcelOn(input: {
       skipped,
     },
   };
+}
+
+/** Why a file's cell can't be used, or null. Only Mount Height is checked, as the desk checks it. */
+function badCell(field: string, value: string): string | null {
+  return field === "mountHeight" ? mountHeightProblem(value) : null;
 }
 
 export function editScheduleFieldOn(input: {

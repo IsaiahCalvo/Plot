@@ -6,6 +6,10 @@ import { MARKER_KEY, TOOL_FACTS } from "./tool-labels.ts";
 import { keyText } from "./keymap.ts";
 import { placeCommands, settingCommands } from "./setting-commands.ts";
 import type { FoundCommand } from "./find-commands.ts";
+import { toggleObjectTrack, togglePolarTrack } from "./tracking-toggles.ts";
+import { plansOutOfFloorOrder } from "../document/sheet-actions.ts";
+import { sheetHost } from "../sheet/sheet-manage.ts";
+import { numberPlansByFloor } from "../sheet/sheet-menu.ts";
 
 /**
  * Every action the command line can run. Tools arm through the `armTool` slot;
@@ -55,7 +59,7 @@ function toolCommands(): Command[] {
     icon: TOOL_FACTS[tool].icon,
     key: TOOL_FACTS[tool].key ?? TOOL_FACTS[tool].alias ?? null,
     alias: TOOL_FACTS[tool].alias ?? null,
-    words: tool === "cloud" ? "revision markup" : tool === "text" ? "note label" : tool === "rectangle" ? "box rec" : tool === "opening" ? "op door window" : tool === "zone" ? "z room area" : tool === "divider" ? "dv split room open office zone" : tool === "matchline" ? "ml match line continue next sheet" : tool === "wall" ? "w partition" : tool === "pathway" ? "pw cable route home run conduit j-hook hook tray" : "",
+    words: tool === "cloud" ? "revision markup" : tool === "text" ? "note label" : tool === "rectangle" ? "box rec" : tool === "opening" ? "op door window" : tool === "zone" ? "z room area" : tool === "divider" ? "dv split room open office zone" : tool === "matchline" ? "ml match line continue next sheet" : tool === "wall" ? "w partition" : tool === "pathway" ? "pw cable route home run conduit j-hook hook tray" : tool === "ttr" ? "circle tangent tan tan radius" : tool === "ttt" ? "circle tangent tan tan tan inscribed" : "",
     run: () => armTool.peek()?.(tool),
     enabled: () => armTool.peek() !== null,
   }));
@@ -110,6 +114,20 @@ export function allCommands(): Command[] {
     forward("add-sheet", "Add a Sheet", "plus", "[data-add-sheet]", { words: "new page" }),
     forward("duplicate-sheet", "Duplicate this Sheet", "sheet", "[data-duplicate-sheet]", { words: "copy floor" }),
     {
+      // Bughunt 23: plan Sheets added out of floor order number P2, P1, 1, 2 ... in one step.
+      id: "plans-by-floor",
+      label: "Number plan Sheets by floor",
+      icon: "sheet",
+      words: "renumber order floors sort parking level roof",
+      run: () => {
+        numberPlansByFloor("B");
+      },
+      enabled: () => {
+        const doc = sheetHost.peek()?.document();
+        return doc ? plansOutOfFloorOrder(doc.sections, "B") : false;
+      },
+    },
+    {
       id: "shortcuts",
       label: "Keyboard shortcuts",
       icon: "keyboard",
@@ -146,6 +164,8 @@ export function allCommands(): Command[] {
         else statusFacts.set({ ...statusFacts.get(), snapOn: next });
       },
     },
+    { id: "object-track", label: "Snap tracking on or off", icon: "crosshair", words: "object snap tracking otrack line up", key: keyText("object-track"), run: toggleObjectTrack },
+    { id: "polar-track", label: "Polar tracking on or off", icon: "draftingCompass", words: "polar tracking angle guides", key: keyText("polar-track"), run: togglePolarTrack },
     ...extra,
   ];
 }

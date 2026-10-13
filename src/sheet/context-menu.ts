@@ -19,6 +19,9 @@ import { keyText } from "../shell/keymap.ts";
 import { canClearVertices, vertexSpec, type VertexOp } from "../document/vertex-edit.ts";
 import { pickVertex } from "./grip-state.ts";
 import { moveToSheetRows } from "./move-to-sheet-ui.ts";
+import { isolatePick, startMatchLayer } from "./layer-match.ts";
+import { layerViewName, layerViewOf, setViewLayers, unisolateLayers } from "./layer-view.ts";
+import { liveExtraViewport } from "./live-viewport.ts";
 
 /**
  * Rayon's right-click menu on the canvas (live study section 7), in Plot's
@@ -161,6 +164,8 @@ function pickRows(at: Point | null, deviceId: string | null, pick: readonly Pick
       item("select-all", "Select all", () => window.dispatchEvent(new KeyboardEvent("keydown", { key: "a", ctrlKey: true })), { key: keyText("select-all") }),
       item("show-all", "Show all Layers", () => setLayers(states.filter((s) => s.hidden).map((s) => s.layerId), "hidden", false, "Every Layer shows"), { off: !anyHidden }),
       item("unlock-all", "Unlock all Layers", () => setLayers(states.filter((s) => s.locked).map((s) => s.layerId), "locked", false, "Every Layer unlocked"), { off: !anyLocked }),
+      // LAYUNISO: only while something is isolated, so the menu stays short.
+      ...(d?.sheet.layerIsolation ? [item("unisolate", "Unisolate Layers", unisolateLayers)] : []),
       rule,
       item("resize-ratio", "Resize everything by ratio…", () => openResizeDialog("ratio")),
       // Critique 4, finding 1: moving the architect's plan is its own act.
@@ -200,6 +205,15 @@ function pickRows(at: Point | null, deviceId: string | null, pick: readonly Pick
     ] },
     item("hide", layers.length > 1 ? "Hide their Layers" : "Hide its Layer", () => setLayers(layers, "hidden", true, "Layer hidden on this Sheet")),
     item("lock", locked ? (layers.length > 1 ? "Unlock their Layers" : "Unlock its Layer") : layers.length > 1 ? "Lock their Layers" : "Lock its Layer", () => setLayers(layers, "locked", !locked, locked ? "Layer unlocked" : "Layer locked on this Sheet")),
+    // LAYISO: only the pick's Layers show (the floor plan stays); Unisolate brings the rest back.
+    item("isolate", layers.length > 1 ? "Isolate their Layers" : "Isolate its Layer", () => isolatePick(pick)),
+    // VP Freeze: in an added view he works in, hide the pick's Layers there only.
+    ...(d && liveExtraViewport(d.sheet) ? [item("view-hide", layers.length > 1 ? "Hide their Layers in this view" : "Hide its Layer in this view", () => {
+      const vp = layerViewOf(d.sheet);
+      if (vp) setViewLayers(vp, layers, true, `Hidden in ${layerViewName(d.sheet, vp)} only`);
+    })] : []),
+    // LAYMCH: the pick goes onto the Layer of the next thing he clicks.
+    item("match-layer", "Match Layer…", () => startMatchLayer()),
     // Visio's Assign to Layer, Rayon's Layer select: every Layer, the current one ticked.
     { kind: "sub", id: "move-layer", label: "Move to Layer", rows: (d?.document.layers ?? []).map((layer) =>
       item(`to-layer:${layer.id}`, layer.name, () => moveToLayer(pick, layer.id), { icon: layers.length === 1 && layers[0] === layer.id ? "check" : undefined, off: layers.length === 1 && layers[0] === layer.id })) },

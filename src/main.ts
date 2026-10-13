@@ -140,6 +140,7 @@ import { installEnlargedPlanCommand } from "./sheet/enlarged-plan-command.ts";
 import { installMenuCommands } from "./sheet/menu-commands.ts";
 import { CHROME_SURFACES } from "./shell/layout.ts";
 import { commandPrompt, finishDraw, isDrawTool, isTraceMode, resetDrawSession, setPolarLock, setSnapping, type DrawCommit, type DeskTool } from "./sheet/draw-ui.ts";
+import { setSnapKindsOff } from "./document/snap-curves.ts";
 import { nextMatchTarget } from "./sheet/match-line-panel.ts";
 import { bindAnnotate } from "./sheet/annotate-wire.ts";
 import { selectedNoteOf, syncMarkerNumbers } from "./sheet/notes.ts";
@@ -223,7 +224,8 @@ import {
   type ChromeOpen,
   type LandingPlot,
 } from "./sheet/chrome-ui.ts";
-import { isPaintTool, paintForTool, withToolPaint } from "./document/tool-settings.ts";
+import { isPaintTool, paintForTool, trackingSettings, withToolPaint } from "./document/tool-settings.ts";
+import { setTracking } from "./sheet/tracking-ui.ts";
 import type { FillStyle } from "./document/fill-style.ts";
 import type { TextBackground } from "./document/text-background.ts";
 import { DEFAULT_TEXT_SIZE_PT } from "./document/text-size.ts";
@@ -4593,6 +4595,9 @@ async function setLayer(patch: { layerId: string; hidden?: boolean; locked?: boo
     }
     const name = state.document.layers.find((layer) => layer.id === patch.layerId)?.name ?? "Layer";
     const device = state.document.devices.find((item) => item.layerId === patch.layerId);
+    // The eye and lock answer at once, then the file saves (UI audit 23): drawn only after the save, a slow save
+    // left the Layer showing and its button unpressed, so a second press asked for the same state again.
+    render();
     await persistOpen("Saved Layers");
     setStatus(
       patch.hidden
@@ -5605,6 +5610,8 @@ function provideSlots(): void {
   // His paint per tool and Tool sets cross jobs: a user file, not the .plt.
   onToolSettingsChange(() => {
     setPolarLock(toolSettings().polarLock === true);
+    setSnapKindsOff(toolSettings().snapKindsOff ?? []);
+    setTracking(trackingSettings(toolSettings()));
     if (isPaintTool(state.tool)) {
       state.stroke = paintForTool(toolSettings(), state.tool).stroke;
     }

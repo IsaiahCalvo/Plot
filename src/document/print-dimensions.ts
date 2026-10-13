@@ -95,6 +95,7 @@ export function drawDimensions(page: PdfPageBuilder, sheet: Sheet): void {
     if (shape.geom.kind !== "dimension" || isLayerHidden(sheet.layerStates, shape.layerId)) {
       continue;
     }
-    printDimension(page, sheet, shape.geom, { color: shape.stroke.color, weightIn: shape.stroke.weightIn });
+    const geom = shape.geom;
+    page.inLayer(shape.layerId, () => printDimension(page, sheet, geom, { color: shape.stroke.color, weightIn: shape.stroke.weightIn }));
   }
 }

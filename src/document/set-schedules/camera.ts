@@ -48,7 +48,7 @@ const COLUMNS: readonly SetColumn[] = [
   { key: "termination", header: "Termination Location", weight: 1.4, align: "center" },
   { key: "mount", header: "Mount Height", weight: 0.7, edit: { kind: "field", field: "mountHeight" }, align: "center" },
   { key: "lens", header: "Lens (H)", weight: 0.9, align: "center" },
-  { key: "angle", header: "Set To", weight: 0.5, align: "center" },
+  { key: "angle", header: "View Angle", weight: 0.5, align: "center" },
   { key: "heading", header: "Heading", weight: 0.6, align: "center" },
   { key: "purpose", header: "Purpose", weight: 0.75, align: "center" },
   { key: "reach", header: "Reach", weight: 0.55, align: "center" },

@@ -92,11 +92,11 @@ function abbreviationRows(document: PlotDocument): string {
   const front = frontOf(document);
   const used = abbreviationsFor(document);
   const off = canEdit() ? "" : "disabled";
-  const hidden = front.abbreviationsHidden.map((code) => `<button type="button" class="seg-item fp-row" data-front-abbr-show="${esc(code)}" aria-pressed="false" ${off}><span>${esc(code)}</span><span class="fp-count">Hidden</span></button>`).join("");
+  const hidden = front.abbreviationsHidden.map((code) => `<button type="button" class="seg-item fp-row fp-abbr" data-front-abbr-show="${esc(code)}" aria-pressed="false" ${off}><span>${esc(code)}</span><span class="fp-count">Hidden</span></button>`).join("");
   const own = new Set(front.abbreviations.map((item) => item.code));
   const shown = used.map((item) => {
     const attr = own.has(item.code) ? `data-front-abbr-remove="${esc(item.code)}" title="Remove this code"` : `data-front-abbr-hide="${esc(item.code)}" title="Hide this code on the Legend"`;
-    return `<button type="button" class="seg-item fp-row" ${attr} aria-pressed="true" ${off}><span>${esc(item.code)}</span><span class="fp-count">${esc(item.meaning)}</span></button>`;
+    return `<button type="button" class="seg-item fp-row fp-abbr" ${attr} aria-pressed="true" ${off}><span>${esc(item.code)}</span><span class="fp-count">${esc(item.meaning)}</span></button>`;
   }).join("");
   const add = `${row("Code", input({ edit: "front-abbr-code", value: "", label: "New abbreviation code", placeholder: "EOL" }))}${row("Meaning", input({ edit: "front-abbr-meaning", value: "", label: "What the code means. Enter adds it", placeholder: "End of Line Resistor" }))}`;
   const note = `<p class="pp-note">${used.length} code${used.length === 1 ? "" : "s"} print, from the ${MASTER_ABBREVIATIONS.length}-code company list and the ones you add.</p>`;
@@ -160,7 +160,8 @@ export function frontRailParts(document: PlotDocument, sheet: Sheet): { main: st
   windows.push(
     railWindowHtml("front-legend", "Legend rows", legend, { wide: true }),
     railWindowHtml("front-cables", "Cable Types", section("front-cables", "Cable Types", cableTypesPanelHtml(document))),
-    railWindowHtml("front-abbr", "Abbreviations", section("front-abbr", "Abbreviations", abbreviationRows(document)), { wide: true }),
+    // One list, so the Cable Types window's width: wide, its meanings sat 600 px from their codes (UI audit 23).
+    railWindowHtml("front-abbr", "Abbreviations", section("front-abbr", "Abbreviations", abbreviationRows(document))),
   );
   const lists: [string, string, string][] = [
     ["front-legend", "Legend rows", String(legendSymbols(document).length)],

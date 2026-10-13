@@ -2777,6 +2777,26 @@ button.sc-sync:hover > span {
   flex: none;
 }
 
+/* An abbreviation reads as the Legend prints it: the code, then its meaning
+   beside it, not across the row (UI audit 23). */
+#app .seg-item.fp-row.fp-abbr {
+  justify-content: flex-start;
+}
+
+.fp-row.fp-abbr > span:first-child {
+  flex: 0 0 48px;
+}
+
+/* In a window the lists' rows are Rayon's 28 px, so the Legend's two lists
+   side by side (what is placed, the words that print) line up row for row. */
+#app .rw-window .seg-item.fp-row {
+  height: var(--h-control);
+}
+
+.rw-window .fp-list {
+  gap: var(--sp-1);
+}
+
 /* Legend rows as they print (slice 15): his words in a field, Move up and
    down beside it; a dot marks a row he reworded or moved. */
 .fp-words-list {

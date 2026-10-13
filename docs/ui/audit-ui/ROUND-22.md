@@ -66,6 +66,13 @@
   - The Project window's CSS: `display: contents` and `align-items: stretch`.
   - The riser's left feed count breaks inside its box, and stays one line with room.
 - `test/ui-audit-22-site.test.ts`: with the art not yet loaded, the saved Sample School opens with all 25 Sheets, L02 among them. It fails without the fix.
-- Tests changed for this round: `ui-audit-21-text` reads the regular face (F1) as well as bold.
+- Tests changed for this round: `ui-audit-21-text` reads the regular face (F1) as well as bold; `ui-audit-19` reads the MDF's feed count on two lines ("(3) A7," and "(21) A1").
 - `scripts/audit-ui-22-text-look.mjs` passes: the editor and the box are weight 400, and W,H read 7.31 by 1.33 in; no console errors.
 - `scripts/audit-ui-22-rail-measure.mjs` measures as listed above.
+- Gates on the merged head (`7752a31`):
+  - tsc: clean.
+  - Full vitest with one worker: 376 files passed, 3 skipped; 3962 tests passed, 3 skipped, 2 failed. One was this round's (`ui-audit-19`, the feed count now on two lines), fixed above. The other, `bughunt-17` (a typed backbone length), passed when run again on the head with the latest merge, with `ui-audit-19`.
+  - `npm run test:rebuild`: 25 of 25 pages match.
+  - `npm run test:rail`: 31 states at 1366 x 768, none scrolls.
+  - `npm run test:walk`: 97 steps, 0 failures. Two earlier runs under a load average of 16 failed on page timeouts, and once on Layers' hide and lock buttons; neither part was touched here.
+  - `npm run site:build`: done.

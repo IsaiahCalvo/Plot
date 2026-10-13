@@ -14,7 +14,9 @@ import { withTextSize } from "./text-size.ts";
 import { validatePlotName } from "./names.ts";
 import { applyDimensionAction, type DimensionAction } from "./dimension-actions.ts";
 import { applyLayerAction, type LayerAction } from "./layer-actions.ts";
+import { parseLayerIsolation } from "./layer-isolate.ts";
 import { applyPathwayAction, carryPathwaysOn, deletePathwayOn, type PathwayAction } from "./pathway-actions.ts";
+import { applyCurveAction, type CurveAction } from "./curve-actions.ts";
 import { CABLE_ROUNDINGS, followMovedDevices, pathwaysField, prunePathwayLinks, type CableRounding } from "./pathways.ts";
 import { withHomeRunCloset } from "./home-run-closet.ts";
 import { applyEnlargedPlanAction, newViewSize, type EnlargedPlanAction } from "./enlarged-plan-actions.ts";
@@ -732,6 +734,7 @@ export type PlotAction =
   | { readonly type: "issueSet"; readonly scope?: PrintScope }
   | DimensionAction
   | PathwayAction
+  | CurveAction
   | EnlargedPlanAction
   | TypicalAction
   | FrontAction
@@ -2972,6 +2975,12 @@ function applyActionCore(input: {
       return withSheetSelection(document, action.sheetId, input.now, (sheet) => ({
         sheet: wrapDrawError(() => applyDimensionAction(sheet, action)),
       }));
+    case "filletPolyline":
+    case "chamferPolyline":
+    case "drawTangentCircle":
+      return withSheetSelection(document, action.sheetId, input.now, (sheet) => ({
+        sheet: wrapDrawError(() => applyCurveAction(sheet, action)),
+      }));
     case "drawPathway":
     case "editPathway":
       return withSheetSelection(document, action.sheetId, input.now, (sheet) => ({
@@ -2993,6 +3002,9 @@ function applyActionCore(input: {
     case "deleteLayer":
     case "moveLayer":
     case "setLayerColor":
+    case "setLayerPrint":
+    case "isolateLayers":
+    case "unisolateLayers":
     case "moveItemsToLayer": {
       const changed = wrapSelectError(() => applyLayerAction(document, action));
       const next = { ...document, ...changed } as PlotDocument;
@@ -3404,6 +3416,7 @@ function parseSheet(value: unknown, projectName: string): Sheet {
     markers: Array.isArray(value.markers) ? value.markers.map(parseMarker) : [],
     shapes: parseShapes(value.shapes),
     layerStates: parseSheetLayerStates(value.layerStates),
+    ...parseLayerIsolation(value.layerIsolation),
     ...pathwaysField(value.pathways),
     ...enlargedPlansField(value.enlargedPlans),
     ...parseGenerated(value.generated),

@@ -114,7 +114,9 @@ function onClick(event: MouseEvent): void {
     if (!commitTyped()) cancel();
     return;
   }
-  const mode = from.closest<HTMLElement>("[data-edit-mode]");
+  // Control sweep 6: the dock slot carries data-edit-mode too (the desk's mode), so a bare
+  // [data-edit-mode] swallowed every click on the command bar: Align's bar and the pills did nothing.
+  const mode = from.closest<HTMLElement>("[data-edit-mode][data-mode-value]");
   if (mode) {
     setMode(mode.dataset.editMode ?? "", mode.dataset.modeValue ?? "");
     s.active = currentArgs()[0] ?? null;
