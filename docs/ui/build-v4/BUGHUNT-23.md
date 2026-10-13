@@ -18,7 +18,8 @@ Tests: `test/bughunt-23.test.ts` (11).
 ### 3. No vehicle gate Typical (bughunt 21, Left 4)
 - Now: library Typical D2, "Verkada Vehicle Gate, Video Intercom with Card Reader on a Pedestal, Slide Gate Operator". A Verkada TD53 with its built-in reader on a gooseneck pedestal (by others) is the gate's own controller, as A9's door is (TD53 install guide p.20), on PoE over A7 (outdoor CAT 6). Its dry relay 1 (30 VDC 1 A) lands on the operator's EXIT and COM: the LiftMaster CSL24UL manual draws an access control device there (p.30), a soft open that keeps the gate's safeties. The exit loop and the fire department key switch (Fire Dept Open, p.31) are the gate installer's.
 - Sources and every fact used: `docs/reference/products/liftmaster.md` (new), `verkada-access.md`. No part number is new: the TD53 is Verkada's; the operator is named only as the maker whose input was read ("e.g. LiftMaster CSL24UL"). Verkada publishes no intercom height, so it is drawn at A9's 43 1/2" and the note says to set it at the driver's window.
-- Checked: `plot spec check` passes (the one circuit finding, the exposed relay, is excepted as A9's is, with the reason); rendered and looked at beside the manual's p.30 figure. No independent reviewer ran: this session had no subagent to hand it to (see Left).
+- Checked: `plot spec check` passes (the one circuit finding, the exposed relay, is excepted as A9's is, with the reason); rendered and looked at beside the manual's p.30 figure.
+- Independent look (a second session that did not build D2, after a restart, with `.claude/skills/plot-new-system/visual-check.md` as its brief, the issued L01 and the manual's p.30): landings match p.30 (E1 Red from relay 1 NO to EXIT, Black from relay 1 COM to COM, a normally open dry contact on a soft open); A7 is the outdoor CAT 6 and E1 the 22 AWG pair; every part in the key list is on the drawing; the words follow the writing rules. One fix: the entry view drew a door lever on the gate leaf. A slide gate has no handle, so D2 now draws none on either face (`door-verkada-gate.ts` trim). Two notes, left as they are: the issued L01 heads its notes "Door Operation", as every door Typical does (the preset's own "Gate Operation" prints only in `plot spec render`), and the intercom shows as its bubble and height beside the gate post, as A9's does, with no body drawn.
 - Fixed while building the job: D2's two cables printed one tag (IC-D-01-07 twice); E1 now comes first, as A9 lists it, so A7 keeps IC-01-07. The intercom's PoE cable went to the MDF (panelFor guessed the floor's panel); an intercom that is its own controller now runs to its own closet. E1 ends at the gate ("Estimate: at the door") and stays off the riser. Issue asked the gate intercom for a back box; the pedestal now answers it (`door-verkada-gate.ts`, `set-schedules/cable.ts`, `door-ends.ts`, `spec-facts.ts`).
 
 ### 4. A door 575 ft from its panel (bughunt 21, Left 5)
@@ -57,7 +58,7 @@ Job "Gate Yard" (`scripts/bughunt-23-job.ts`): the demo plan as the first floor 
 
 ## Left, with a recommendation
 
-1. **No independent visual check of D2 (Low).** The new-system skill asks for a reviewer that did not build the Typical; this session had none to hand it to. Recommend: run `.claude/skills/plot-new-system/scripts/visual-check.md` on D2's render beside the CSL24UL manual's p.30.
+1. **D2's notes heading (Low).** The issued L01 prints "Door Operation" over a gate. Recommend: let a door Typical's operation heading follow its wiring's notes heading, then check the 25 rebuild pages still match.
 2. **The intercom's Typical list hides A9 (Low).** An IC with no Typical shows "Same as the Block (none)" because A9 is not in the job yet; D2 appeared only after a Device used it. Recommend: the rail's last row "From the EDC library…" (bughunt 21's rail item 2).
 3. **A mezzanine below grade (Low).** "M" takes floors 1 and up only; a garage mezzanine (between P2 and P1) is refused. Recommend: leave it until a job has one.
 
@@ -67,4 +68,11 @@ Job "Gate Yard" (`scripts/bughunt-23-job.ts`): the demo plan as the first floor 
 
 ## Gates
 
-See the end of the run: tsc, full vitest with --maxWorkers=1, `npm run test:walk`, `npm run test:rail`, `npm run site:build`, `npm run test:rebuild`.
+Rerun after the D2 lever fix, on the merged branch (shared heavy slots):
+
+- `npx tsc --noEmit`: clean.
+- `npx vitest run --maxWorkers=1`: 400 files, 4,105 passed, 3 skipped, 2 failed, both in `review7-leftovers-walk` (a keyboard walk in the browser; this hunt did not touch it, and it failed on a different case in the first run too). `test/bughunt-23.test.ts` (11) passes.
+- `npm run test:walk` (throwaway jobs root): 97 steps, 0 failures.
+- `npm run test:rail`: passed at 1366 x 768, 33 states, none scrolls.
+- `npm run site:build`: built (37 files, 13.82 MB).
+- `npm run test:rebuild`: 25 of 25 pages match.
