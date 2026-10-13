@@ -34,14 +34,20 @@ export function count(page, selector) {
  * Run `act`, then wait until `selector` counts `want`. Returns how long that
  * took and what the save dot read when it did.
  */
-export async function timed(page, act, selector, want, ms = 8000, atLeast = false) {
+export function timed(page, act, selector, want, ms = 8000, atLeast = false) {
+  const shows = ([sel, n, min]) => (min ? document.querySelectorAll(sel).length >= n : document.querySelectorAll(sel).length === n);
+  return timedUntil(page, act, shows, [selector, want, atLeast], ms);
+}
+
+/** As `timed`, but waits until `shows(arg)` is true in the page (UI audit 25: a View's zoom words). */
+export async function timedUntil(page, act, shows, arg, ms = 8000) {
   const gate = {};
   gate.promise = new Promise((done) => { gate.release = done; });
   hold = gate;
   const t0 = Date.now();
   await act();
   const seen = await page
-    .waitForFunction(([sel, n, min]) => (min ? document.querySelectorAll(sel).length >= n : document.querySelectorAll(sel).length === n), [selector, want, atLeast], { timeout: ms, polling: 20 })
+    .waitForFunction(shows, arg, { timeout: ms, polling: 20 })
     .then(() => true)
     .catch(() => false);
   const took = Date.now() - t0;

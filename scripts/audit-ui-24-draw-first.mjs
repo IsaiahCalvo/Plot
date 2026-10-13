@@ -5,6 +5,8 @@
 // PC (on a quiet one it shows in 0.2 to 1.3 s); the job read back from the
 // disk afterwards must hold every edit. Before the fix each edit waited for
 // the save, so it showed after about 2.5 s and a second press asked again.
+// UI audit 25 adds an eleventh: a View's Ctrl + wheel zoom, three notches that
+// show while the save is held and that one Undo takes back together.
 // Point it at a dev server whose PLOT_JOBS_ROOT is a throwaway folder:
 //   node scripts/audit-ui-24-draw-first.mjs http://127.0.0.1:5974 docs/ui/audit-ui/round-24
 import { chromium } from "playwright";
@@ -12,7 +14,8 @@ import { gotoApp, reloadApp } from "./lib/app-boot.mjs";
 import { resetViewportJob } from "./lib/viewport-owns-kit.mjs";
 import { armTool, enterPlan, selectTool } from "./lib/control-sweep-draw.mjs";
 import { pickDevice } from "./lib/round7-edits.mjs";
-import { count, readPlt, savedToDisk, sheetsOf, slowSaves, timed, twoCorners } from "./lib/audit-ui-24-kit.mjs";
+import { writeFileSync } from "node:fs";
+import { count, readPlt, savedToDisk, sheetsOf, slowSaves, timed, timedUntil, twoCorners } from "./lib/audit-ui-24-kit.mjs";
 
 const [baseUrl, outDir] = process.argv.slice(2);
 if (!baseUrl || !outDir) throw new Error("Usage: node scripts/audit-ui-24-draw-first.mjs <base url> <out dir>");
@@ -21,6 +24,10 @@ const page = await (await browser.newContext({ viewport: { width: 1366, height: 
 const errors = [];
 page.on("pageerror", (e) => errors.push(e.message));
 const file = await resetViewportJob(baseUrl);
+// A View beside the plan on B1, for the wheel zoom (UI audit 25).
+const fresh = readPlt(file);
+sheetsOf(fresh).find((sheet) => sheet.id === "B1").views = [{ id: "V1", xIn: 25.5, yIn: 2, widthIn: 5, heightIn: 4, zoom: 1 }];
+writeFileSync(file, JSON.stringify(fresh));
 // Its own job by name: the jobs root may hold others (the School of the rows look).
 await gotoApp(page, baseUrl);
 await page.evaluate(() => sessionStorage.clear());
@@ -37,6 +44,43 @@ const note = (name, result) => {
   steps.push({ name, ...result });
   console.log(JSON.stringify({ name, ...result }));
 };
+
+// 0 A View's wheel zoom (UI audit 25): three notches show while the save is
+// held, and one Undo takes all three back (the paint leaves the step open).
+const VIEW_WORDS = "[data-sheet-view-move]";
+const zoomWords = () => page.locator(VIEW_WORDS).first().textContent();
+const label = await page.locator(VIEW_WORDS).first().boundingBox();
+await page.mouse.dblclick(label.x + 10, label.y + label.height / 2);
+await page.waitForTimeout(400);
+const frame = await page.locator("[data-sheet-view]").first().boundingBox();
+await page.mouse.move(frame.x + frame.width / 2, frame.y + frame.height / 2);
+const wheel = { words: [] };
+// The three Ctrl + wheel notches go to the View's own wheel listener in one
+// burst, each read as it lands: a busy PC's 600 ms gap between real notches
+// would end the step by the clock and prove nothing about the paint.
+note("wheel zoom a View", await timedUntil(page, async () => {
+  wheel.words = await page.evaluate(([x, y, sel]) => {
+    const words = [];
+    for (let i = 0; i < 3; i += 1) {
+      document.elementFromPoint(x, y)?.dispatchEvent(new WheelEvent("wheel", { clientX: x, clientY: y, deltaY: -100, ctrlKey: true, bubbles: true, cancelable: true }));
+      words.push(document.querySelector(sel)?.textContent ?? "");
+    }
+    return words;
+  }, [frame.x + frame.width / 2, frame.y + frame.height / 2, VIEW_WORDS]);
+}, (sel) => document.querySelector(sel)?.textContent?.includes("220%"), VIEW_WORDS));
+await page.screenshot({ path: `${outDir}/d00-view-zoom-before-save-1366.png` });
+await savedToDisk(page);
+await page.waitForTimeout(800);
+await page.keyboard.press("Control+z");
+await page.waitForTimeout(400);
+wheel.undo = await zoomWords();
+await page.keyboard.press("Control+y");
+await page.waitForTimeout(400);
+wheel.redo = await zoomWords();
+await savedToDisk(page);
+await page.keyboard.press("Escape");
+await page.waitForTimeout(300);
+console.log(JSON.stringify({ name: "wheel words", ...wheel }));
 
 // 1 Draw a Rectangle (Once: back to Select with it picked).
 await enterPlan(page);
@@ -124,9 +168,12 @@ const disk = {
   shapesOnDesk: shapes,
   devices: job.devices.filter((d) => d.placement.kind === "placed" && d.placement.sheetId === "B1").length,
   devicesOnDesk: devices - 1,
+  viewZoom: Number((b1?.views?.[0]?.zoom ?? 0).toFixed(3)),
 };
 const late = steps.filter((s) => !s.seen || s.dot !== "saving");
-const pass = menuTop >= 0 && late.length === 0 && errors.length === 0 && disk.sheets === disk.tabs && disk.b1Shapes === disk.shapesOnDesk && disk.devices === disk.devicesOnDesk;
+// Three notches: 130, 169, 220%; one Undo takes all three back; Redo puts them back and saves.
+const wheelOk = wheel.words.join() === ["130%", "169%", "220%"].map((p) => `View · ${p} · Esc leaves`).join() && wheel.undo.includes("100%") && wheel.redo.includes("220%") && disk.viewZoom === 2.197;
+const pass = wheelOk && menuTop >= 0 && late.length === 0 && errors.length === 0 && disk.sheets === disk.tabs && disk.b1Shapes === disk.shapesOnDesk && disk.devices === disk.devicesOnDesk;
 console.log(JSON.stringify({ pass, disk, late: late.map((s) => s.name), errors }));
 await browser.close();
 if (!pass) process.exitCode = 1;

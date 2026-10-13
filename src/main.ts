@@ -335,6 +335,11 @@ let fieldSaveTimer: number | undefined;
 let fieldSession: { key: string; label?: string } | null = null;
 let nudgeTimer: number | undefined;
 
+/** A nudge burst and a View's wheel end their own undo step when they pause, not on a paint. */
+function closesOnPause(key: string): boolean {
+  return key === "nudge" || key.startsWith("wheel:");
+}
+
 function closeFieldSession(): void {
   const open = fieldSession;
   fieldSession = null;
@@ -800,7 +805,7 @@ function render(): void {
   if (!(app instanceof HTMLElement)) {
     return;
   }
-  if (fieldSession && fieldSession.key !== "nudge" && state.focus !== "titleBlock") {
+  if (fieldSession && !closesOnPause(fieldSession.key) && state.focus !== "titleBlock") {
     // Leaving Title block mode ends the field's one undo step.
     closeFieldSession();
   }
@@ -3394,7 +3399,8 @@ async function zoomSheetView(viewId: string, zoom: number): Promise<void> {
   }
   try {
     dragWrite(`wheel:view:${viewId}`, { type: "setSheetViewZoom", sheetId: state.selectedSheetId, viewId, zoom }, "Zoom View", "pause");
-    // Not drawn before the save (UI audit 24): a paint closes the wheel's undo step, so it would make one step per notch.
+    // Drawn before the save: a paint leaves the wheel's undo step open, so one burst of notches is one step (UI audit 25).
+    render();
     await persistOpen("Zoomed View");
     render();
   } catch (error) {
