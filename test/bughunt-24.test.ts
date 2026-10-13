@@ -11,6 +11,7 @@ import { typicalGenInput } from "../src/document/typical-gen-input.ts";
 import { allIntercoms, libraryChoices, typicalKindsOf } from "../src/sheet/rail-typical.ts";
 import { deviceLinksSection } from "../src/sheet/typical-fields.ts";
 import { panelAction } from "../src/shell/selection-panel.ts";
+import { hiddenDeviceWords } from "../src/shell/find-commands.ts";
 
 let root = "";
 
@@ -48,8 +49,8 @@ describe("bughunt 24: bughunt 23's left list", () => {
     const doc: PlotDocument = {
       ...saved,
       typicals: saved.typicals.filter((t) => typicalCode(t) !== "A9"),
-      stencil: { ...saved.stencil, blocks: saved.stencil.blocks.map((b) => (b.id === icBlock ? { ...b, defaultTypicalId: null } : b)) },
-      devices: saved.devices.map((d) => (d.blockId === icBlock ? { ...d, typical: undefined } : d)),
+      stencil: { ...saved.stencil, blocks: saved.stencil.blocks.map((b) => (b.id === icBlock ? { ...b, defaultTypicalId: undefined } : b)) },
+      devices: saved.devices.map((d) => (d.blockId === icBlock ? { ...d, typical: null } : d)),
     };
     const ic = doc.devices.find((d) => d.name.startsWith("IC-"))!;
     const cam = doc.devices.find((d) => d.name.startsWith("C-"))!;
@@ -64,5 +65,19 @@ describe("bughunt 24: bughunt 23's left list", () => {
     // A camera, or a pick of an intercom and a camera, gets no door Typicals.
     expect(allIntercoms(doc, [ic, cam])).toBe(false);
     expect(deviceLinksSection(doc, cam)).not.toContain("A9 ");
+  });
+});
+
+describe("bughunt 24: the two-floor office", () => {
+  it("says why a Device found by Search shows nothing: its Layer is hidden on its Sheet", async () => {
+    const JOB = "Office";
+    await ok("job", "new", JOB, "--name", "Office");
+    await ok("device", "add", JOB, "--block", "WAP", "--sheet", "B01", "--at", "4,8");
+    const wap = docOf(JOB).devices.find((d) => d.name.startsWith("WAP-"))!;
+    expect(hiddenDeviceWords(docOf(JOB), wap.id)).toBeNull();
+    await ok("sheet", "layer", JOB, "B01", "Cameras", "--isolate");
+    expect(hiddenDeviceWords(docOf(JOB), wap.id)).toBe(`${wap.name} is on the WAPs Layer, hidden on B01. Show WAPs in the Layers panel to see it.`);
+    await ok("sheet", "layer", JOB, "B01", "--unisolate");
+    expect(hiddenDeviceWords(docOf(JOB), wap.id)).toBeNull();
   });
 });
