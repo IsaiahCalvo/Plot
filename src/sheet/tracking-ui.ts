@@ -4,7 +4,7 @@ import type { Sheet } from "../document/sheet.ts";
 import { apertureInches, type DeviceSnap, type SnapAxis, type SnapHit } from "../document/snap.ts";
 import { DWELL_MS, lockPath, pointAlong, Tracker, trackConfig, trackObjects, type Track, type TrackPath } from "../document/snap-tracking.ts";
 import { DEFAULT_POLAR_DEG } from "../document/tool-settings.ts";
-import { formatAngle, formatLength, px } from "./canvas-feedback.ts";
+import { crossSvg, formatAngle, formatLength, px } from "./canvas-feedback.ts";
 import { PX_PER_IN } from "./camera.ts";
 import { liveViewportTurn, screenDeltaToPlan } from "./viewport-camera.ts";
 
@@ -182,6 +182,8 @@ export function trackingSvg(zoom: number, scale: number | null): string {
       const end = { xIn: track.point.xIn + path.dir.xIn * past, yIn: track.point.yIn + path.dir.yIn * past };
       parts.push(`<path class="track-guide" stroke-width="${n(px(1, zoom))}" stroke-dasharray="${dash}" d="M${n(path.from.xIn * PX_PER_IN)} ${n(path.from.yIn * PX_PER_IN)} L${n(end.xIn * PX_PER_IN)} ${n(end.yIn * PX_PER_IN)}" />`);
     }
+    // Where guides cross, or a guide meets a line, the point sits off the pointer: mark it.
+    if (track.paths.length > 1 || track.object) parts.push(crossSvg(track.point, zoom, 9));
     parts.push(tipSvg(track.point, trackTip(track, scale), zoom));
   }
   return parts.join("");

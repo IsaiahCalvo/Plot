@@ -1,0 +1,34 @@
+# Snap tracking and polar tracking
+
+Plot has AutoCAD's object snap tracking (F11) and polar tracking (F10) since 2026-10-13. Isaiah approved the feature; the ruling is in `docs/spec/v2/typicals-decisions.md` under "Snap tracking and polar tracking".
+
+## What you see
+
+- **Pick up a point.** Rest the pointer on a snap point (an end, a middle, a center, a crossing, a foot) for 0.4 s. A small violet `+` marks it. Rest on it again to let it go. Plot keeps the last seven; the oldest goes first. They go when the tool ends or changes.
+- **Guides.** Each picked-up point sends dotted guides across and up and down (square to the page, or to the building when the Sheet has one). With polar tracking on, the point you are drawing from sends guides every 15°, or the angle picked in the Snap menu.
+- **Where the pointer lands,** in this order: where two guides cross, then where a guide crosses a drawn line or circle, then a Device when Devices snap last, then anywhere along the nearest guide. A real snap under the pointer always wins over tracking. A Wall never tracks to a Device.
+- **Tooltip.** A dark label beside the point says why it is there: `Endpoint: 3'-4" < 90°`, `Polar: 12'-0" < 30°`, `Endpoint < 270°, Endpoint < 180°` at a crossing, `Intersection: Midpoint < 0°` where a guide meets a line. Lengths read in feet and inches on a scaled Sheet and paper inches otherwise.
+- **Type a length on a guide** (direct distance entry). The point lands that far along the guide from where the guide starts: from the picked-up point, not from the last point. This works before the first point too: the Distance pill shows as soon as the pointer is on a guide.
+- **Toggles.** Two buttons sit next to the magnet in the bottom strip, with tooltips: the crosshair is snap tracking (F11), the compass is polar tracking (F10). The Snap menu has both, plus the polar angle (90°, 45°, 30°, 22.5°, 15°, 10°, 5°). They are kept per user with his tool paint, not in the job. F10 and F11 used to open the Notes and Schedules panels; Alt 8 and Alt 4 still do.
+
+## Where it works
+
+- Every click drawing tool. Polar guides start from the last point of the line-like tools (Line, Polyline, Wall, Pathway, Polygon, Arrow, Divider, Match line). Rectangle, Circle, Arc, Cloud, Text and the other box tools use guides from picked-up points only: a polar guide from a rectangle's corner would only pull it to odd shapes.
+- Move, Copy, Rotate, Scale, Mirror and Array: before the base point (to pick up points) and for the second point, with polar guides from the base point.
+- With a segment locked square (within 5°) or held at 15° steps with Shift, only points on that lock count: the lock stops where a guide from a picked-up point crosses it. This is how the last Wall of a room comes back square to a corner it has not touched.
+
+## How it is built
+
+- `src/document/snap-tracking.ts`: the model, ported from CADCraft's `crates/engine/src/snap/tracking.rs` (storytold/cadcraft, MIT OR Apache-2.0; `vendor/cadcraft-snap-tracking/README.md`). Pure functions over plain data: the `Tracker` (acquire, let go, at most seven), the guides, and `track` (crossings, then objects, then sliding). Angles are a drafter's degrees, counter-clockwise from east with y up; the paper runs y down.
+- `test/snap-tracking.test.ts`: CADCraft's `snap_tracking.rs` and `temp_tracking.rs` tests that apply, driven on plain data, plus Plot's rules (drawn lines before Devices, the locked axis).
+- `src/sheet/tracking-ui.ts`: the desk side. One tracker for whatever tool asks, the dwell timer (it sends the last pointer move again after 0.4 s, since a resting pointer sends nothing), and the guides, marks and tooltip. `draw-ui.ts` `resolveDrawPoint` and `edit-command.ts` `snapped` call it after the snaps; `snap.ts` is untouched.
+- Settings: `objectTrack`, `polarTrack` and `polarDeg` in `src/document/tool-settings.ts`; toggles in `src/shell/tracking-toggles.ts`.
+- Sizes: crossings count within the snap aperture (16 screen px); the pointer slides onto a guide within 6 screen px.
+
+## Not ported (yet)
+
+Extension, Parallel and Apparent Intersection snaps, AutoCAD's `TT` and `TK` temporary tracking points, PolarSnap (stepping along a guide by a set distance), polar angles relative to the last segment, Shift-to-acquire, and tracking at every polar angle from picked-up points (the model has it as `trackPolar`; the desk does not offer it). Each is a small addition to the same model if Isaiah asks.
+
+## Pictures
+
+`docs/ui/tracking/`, made by `node scripts/tracking-look.mjs <dev server> docs/ui/tracking 1440` (and `390`): picking up a point, two guides crossing, a polar guide, a length typed on a guide, and the Snap menu.
