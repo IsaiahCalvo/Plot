@@ -14,7 +14,7 @@ function sheetWith(...actions: PlotAction[]) {
 type Doc = ReturnType<typeof sheetWith>;
 const P = (xIn: number, yIn: number): Point => ({ xIn, yIn });
 const shapes = (doc: Doc) => findSheet(doc, "B1")!.shapes as unknown as { id: string; geom: { kind: string; points: Point[]; closed: boolean; cx: number; cy: number; r: number } }[];
-const poly = (points: Point[], closed: boolean): PlotAction => ({ type: "drawPolyline", sheetId: "B1", points, closed });
+const poly = (points: Point[], closed: boolean): PlotAction => ({ type: "drawPolyline", sheetId: "B1", points, closed }) as PlotAction;
 const apply = (doc: Doc, action: PlotAction) => applyAction({ document: doc, action });
 
 function area(points: Point[]): number {
