@@ -1842,6 +1842,20 @@ button.sc-sync:hover > span {
   border-color: var(--error);
 }
 
+/* A field with a list to pick from (New Project's Job folder) wears the
+   selects' chevron. The browser's own black triangle stays, unseen, over it,
+   so a click there still opens the list (UI audit 24). */
+.dialog-backdrop .dialog .field-pick {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+.dialog-backdrop .dialog .field-pick input::-webkit-calendar-picker-indicator {
+  opacity: 0;
+  cursor: pointer;
+}
+
 .dialog-backdrop .field-error {
   margin: 0;
   color: var(--error);
@@ -2719,8 +2733,10 @@ button.sc-sync:hover > span {
   font: var(--weight-regular) var(--text-sm) / var(--lh-sm) var(--font-ui);
 }
 
-/* Front Sheet panel (front-panel.ts): Legend rows and abbreviations as a
-   list of toggles. Pressed rows print; a muted row is hidden. */
+/* Front Sheet panel (front-panel.ts): Legend rows and abbreviations, one row
+   each. A row shows or hides with its eye, and a code you added goes with
+   its x, as a Layer does (UI audit 24); a hidden row is muted. A press on
+   the row itself does nothing, so a stray click never hides or deletes. */
 .fp-list {
   display: flex;
   flex-direction: column;
@@ -2728,35 +2744,32 @@ button.sc-sync:hover > span {
   margin: 0 0 var(--sp-2);
 }
 
-#app .seg-item.fp-row {
+.fp-row {
   display: flex;
-  justify-content: space-between;
+  align-items: center;
   gap: var(--sp-2);
   width: 100%;
+  min-width: 0;
   height: 24px;
-  background: transparent;
-  color: var(--ink-faint);
-  text-align: left;
-  cursor: pointer;
-}
-
-#app .seg-item.fp-row[aria-pressed="true"] {
+  padding: 0 var(--sp-05) 0 var(--sp-2);
+  border-radius: var(--r-control);
   color: var(--ink);
 }
 
-#app .seg-item.fp-row:hover:not(:disabled) {
-  background: var(--accent-wash);
+.fp-row:hover {
+  background: var(--fill);
+}
+
+.fp-row.is-hidden,
+.fp-row.is-hidden .fp-count {
+  color: var(--ink-faint);
 }
 
 /* A long name ends in an ellipsis and the count keeps its words: "DC Door
    Contact (Door Position Switch)" ran past the panel's edge and "14 placed"
    read "14 pla..." (UI audit 4). */
-#app .seg-item.fp-row {
-  min-width: 0;
-  overflow: hidden;
-}
-
 .fp-row > span:first-child {
+  flex: 1 1 auto;
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -2773,23 +2786,60 @@ button.sc-sync:hover > span {
 
 /* A Legend row's count ("14 placed") never shrinks; an abbreviation's
    meaning still ends in an ellipsis. */
-.fp-row[data-front-legend] .fp-count {
+.fp-row:not(.fp-abbr) .fp-count {
   flex: none;
 }
 
 /* An abbreviation reads as the Legend prints it: the code, then its meaning
    beside it, not across the row (UI audit 23). */
-#app .seg-item.fp-row.fp-abbr {
-  justify-content: flex-start;
-}
-
 .fp-row.fp-abbr > span:first-child {
   flex: 0 0 48px;
 }
 
+.fp-row.fp-abbr .fp-count {
+  flex: 1 1 auto;
+}
+
+/* The Layers pane's toggles: shown on hover, on keyboard focus, and while
+   pressed. Faded out rather than hidden, so Tab still reaches them. */
+.fp-toggle.row-toggle {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: var(--h-icon-button);
+  height: var(--h-icon-button);
+  min-height: var(--h-icon-button);
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: var(--r-small);
+  background: transparent;
+  color: var(--ink-faint);
+  opacity: 0;
+}
+
+.fp-row:hover .fp-toggle,
+.fp-row:focus-within .fp-toggle,
+.fp-toggle[aria-pressed="true"] {
+  opacity: 1;
+}
+
+#app .fp-toggle.row-toggle:hover:not(:disabled) {
+  background: var(--hairline-mid);
+  color: var(--ink);
+}
+
+@media (hover: none) {
+  .fp-toggle.row-toggle {
+    opacity: 1;
+    width: var(--h-control);
+    height: var(--h-control);
+  }
+}
+
 /* In a window the lists' rows are Rayon's 28 px, so the Legend's two lists
    side by side (what is placed, the words that print) line up row for row. */
-#app .rw-window .seg-item.fp-row {
+.rw-window .fp-row {
   height: var(--h-control);
 }
 

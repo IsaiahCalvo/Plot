@@ -2088,6 +2088,7 @@ async function editForRecord(value: boolean): Promise<void> {
     document: state.document,
     action: { type: "editTitleBlockField", sheetId: state.selectedSheetId, edit: { field: "forRecord", value } },
   });
+  render();
   await persistOpen("Saved title block");
   render();
 }
@@ -2124,6 +2125,7 @@ async function placeUnderlay(file: File): Promise<void> {
       throw new Error("Placing an Underlay must not move the title block");
     }
     state.focus = "viewport";
+    render();
     await persistOpen("Placed Underlay");
     const page = (source.pageCount ?? 1) > 1 ? ` page ${source.page}` : "";
     // A kept scale is news; a plain place shows on the canvas (Rayon shows no toast).
@@ -2188,6 +2190,7 @@ async function calibrateDrawingScale(input: CalibrateDrawingScaleInput): Promise
         throw new Error("Drawing Scale must not change Arch D paper");
       }
     }
+    render();
     await persistOpen("Saved Drawing Scale");
     const label = after ? after.viewport.drawingScale : null;
     setStatus(label ? `Drawing Scale ${label} on ${state.selectedSheetId}` : "Drawing Scale set");
@@ -2277,6 +2280,7 @@ async function confirmDuplicate(): Promise<void> {
     state.duplicatePrompt = null;
     state.focus = "sheet";
     writeSession();
+    render();
     await persistOpen("Saved");
     const copied = created
       ? next.devices.filter((device) => device.placement.kind === "placed" && device.placement.sheetId === created.id)
@@ -2324,6 +2328,7 @@ async function addSheet(section: SectionLetter): Promise<void> {
     // The new Sheet's empty-Sheet card (Place floor plan) is the next step; a phone drawer would cover it.
     setChromeState({ phoneStop: null });
     writeSession();
+    render();
     await persistOpen("Saved");
     setStatus(created ? `Sheet ${drawingNumber(created.id)}` : "Sheet created");
   } catch (error) {
@@ -2408,6 +2413,7 @@ async function createUnplaced(blockId: string): Promise<void> {
     const created = state.document.devices[state.document.devices.length - 1];
     state.pendingBlockId = null;
     state.selectedDeviceId = created?.id ?? null;
+    render();
     await persistOpen("Saved Device");
     setStatus(created ? `Unplaced ${created.name}` : "Created Unplaced Device");
   } catch (error) {
@@ -2538,6 +2544,7 @@ async function showPatchingSheet(): Promise<void> {
     });
     const after = patchingSheetIds();
     const added = after.filter((id) => !before.includes(id));
+    render();
     await persistOpen("Saved");
     const where = "in Section D, Schedules. They print with the set.";
     const message =
@@ -2565,6 +2572,7 @@ async function setScheduleInSet(target: string, on: boolean): Promise<void> {
   try {
     const before = new Set(printedSheetIds(state.document, target));
     state.document = applyTracked({ document: state.document, action: { type: "setScheduleInSet", kind: target, on } });
+    render();
     await persistOpen("Saved");
     const after = printedSheetIds(state.document, target);
     const title = printedTitle(target);
@@ -2589,6 +2597,7 @@ async function setTableView(target: string, view: TableView | null): Promise<voi
   if (!state.document) return;
   try {
     state.document = applyTracked({ document: state.document, action: { type: "setTableView", kind: target, view } });
+    render();
     await persistOpen("Saved");
     setStatus(view ? `The ${printedTitle(target)} prints your columns and order.` : `The ${printedTitle(target)} prints Plot's columns and order.`, "ok");
   } catch (error) {
@@ -2641,6 +2650,7 @@ async function putScheduleOnSheets(): Promise<void> {
     const before = idsOf();
     if (before.length === 0) {
       state.document = applyTracked({ document: state.document, action: { type: "putScheduleOnSheets", kind: printed } });
+      render();
       await persistOpen("Saved");
     }
     const after = idsOf();
@@ -2708,6 +2718,7 @@ async function exportScheduleXlsx(): Promise<void> {
       const copied = applyTracked({ document: state.document, action: { type: "exportSchedule", kind, rooms } });
       if (copied.scheduleCopies !== state.document.scheduleCopies) {
         state.document = copied;
+        render();
         await persistOpen("Saved Schedule copy");
       }
       setStatus(`Exported ${scheduleStatusName(kind)}`);
@@ -2725,6 +2736,7 @@ async function exportScheduleXlsx(): Promise<void> {
       `${safe} ${kind === "camera" ? "Camera" : kind === "door" ? "Door" : "Patching"} Schedule.xlsx`,
       "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
     );
+    render();
     await persistOpen("Saved Schedule copy");
     setStatus(`Exported ${scheduleStatusName(kind)}`);
   } catch (error) {
@@ -2755,6 +2767,7 @@ async function copySchedule(): Promise<void> {
     if (navigator.clipboard?.writeText) {
       await navigator.clipboard.writeText(tsv);
     }
+    render();
     await persistOpen("Saved Schedule copy");
     setStatus("Copied Schedule");
   } catch (error) {
@@ -2870,6 +2883,7 @@ async function applyTableRows(rows: readonly (readonly string[])[], resolutions?
   const wasView = state.document.scheduleView;
   state.document = outcome.document;
   keepStripAsItWas(table, wasView);
+  render();
   await persistOpen("Saved Schedule");
   setStatus(importedFrom(outcome.message), outcome.missed ? "error" : "ok");
 }
@@ -2954,6 +2968,7 @@ async function applyScheduleRows(
     if (moved) {
       throw new Error("Excel must not place or move a Device on the plan");
     }
+    render();
     await persistOpen("Saved Schedule");
     reviewImport(kind, report, (picked) => void applyScheduleRows(rows.filter((row) => picked[row.tag.trim()]), undefined, picked, kind).then(render, render));
   } catch (error) {
@@ -2998,6 +3013,7 @@ async function applyPatchingRows(
     if (moved) {
       throw new Error("Excel must not place or move a Device on the plan");
     }
+    render();
     // The job's Excel, applied (clashes settled too): it counts as seen, so this save writes it from the
     // job and a row he did not take no longer holds it (bughunt 9). The old workbook goes to the backups.
     const applying = jobExcelApplying;
@@ -3323,6 +3339,7 @@ async function setBuildingFloor(buildingFloor: number): Promise<void> {
       action: { type: "setSheetBuildingFloor", sheetId: state.selectedSheetId, buildingFloor },
     });
     state.newSheetFloor = buildingFloor;
+    render();
     await persistOpen("Saved building floor");
     setStatus(`Building floor ${floorLabel(buildingFloor)} on ${state.selectedSheetId}`);
   } catch (error) {
@@ -3343,6 +3360,7 @@ async function placeOpenScheduleOnSheet(): Promise<void> {
       document: state.document,
       action: { type: "placeSheetTable", sheetId: state.selectedSheetId, kind },
     });
+    render();
     await persistOpen("Saved schedule on the sheet");
     setStatus("Schedule is on the sheet. Drag its title to move it.");
   } catch (error) {
@@ -3373,6 +3391,7 @@ async function zoomSheetView(viewId: string, zoom: number): Promise<void> {
   }
   try {
     dragWrite(`wheel:view:${viewId}`, { type: "setSheetViewZoom", sheetId: state.selectedSheetId, viewId, zoom }, "Zoom View", "pause");
+    // Not drawn before the save (UI audit 24): a paint closes the wheel's undo step, so it would make one step per notch.
     await persistOpen("Zoomed View");
     render();
   } catch (error) {
@@ -3642,6 +3661,7 @@ async function setPuff(puff: boolean): Promise<void> {
         puff,
       },
     });
+    render();
     await persistOpen("Saved Marker");
     setStatus(puff ? "Puff on that Marker" : "Puff off that Marker");
   } catch (error) {
@@ -3708,6 +3728,7 @@ async function retargetSelectedMarker(noteId: string): Promise<void> {
     if (JSON.stringify(before) !== JSON.stringify(after)) {
       throw new Error("Retargeting a Marker must not rename the list");
     }
+    render();
     await persistOpen("Saved Marker");
     setStatus("The Marker now points at another Note");
   } catch (error) {
@@ -3736,6 +3757,7 @@ async function deleteSelectedNote(noteId?: string): Promise<void> {
       action: { type: "deleteNote", sheetId: state.selectedSheetId, noteId: note.id },
     });
     state.pendingMarkerNoteId = null;
+    render();
     await persistOpen("Saved Notes");
     setStatus(
       markerCount > 0
@@ -3757,6 +3779,7 @@ async function deleteSelectedMarker(): Promise<void> {
       document: state.document,
       action: { type: "deleteMarker", sheetId: state.selectedSheetId, markerId: state.document.selection.markerId },
     });
+    render();
     await persistOpen("Saved Marker");
     setStatus("Deleted Marker");
   } catch (error) {
@@ -3888,6 +3911,7 @@ async function deleteCurrentSelection(mode?: DeviceDeleteMode): Promise<void> {
     state.deletePromptId = null;
     state.deletePromptIds = [];
     state.selectedDeviceId = null;
+    render();
     await persistOpen("Saved");
     setStatus("Deleted the pick");
   } catch (error) {
@@ -4059,6 +4083,7 @@ async function eraseAt(xIn: number, yIn: number): Promise<void> {
       document: state.document,
       action: { type: "eraseAt", sheetId: state.selectedSheetId, xIn, yIn },
     });
+    render();
     await persistOpen("Saved");
     setStatus("Erased");
   } catch (error) {
@@ -4076,6 +4101,7 @@ async function partialErase(path: readonly { xIn: number; yIn: number }[]): Prom
       document: state.document,
       action: { type: "partialErase", sheetId: state.selectedSheetId, path },
     });
+    render();
     await persistOpen("Saved");
     setStatus("Carved Pen");
   } catch (error) {
@@ -4093,6 +4119,7 @@ async function trimAt(xIn: number, yIn: number, zoom = 1): Promise<void> {
       document: state.document,
       action: { type: "trimAt", sheetId: state.selectedSheetId, xIn, yIn, zoom },
     });
+    render();
     await persistOpen("Saved");
     setStatus("Trimmed");
   } catch (error) {
@@ -4110,6 +4137,7 @@ async function editShapeText(shapeId: string, text: string): Promise<void> {
       document: state.document,
       action: { type: "editShapeText", sheetId: state.selectedSheetId, shapeId, text },
     });
+    render();
     await persistOpen("Saved");
     setStatus("Updated text");
   } catch (error) {
@@ -4229,6 +4257,7 @@ async function drawCommit(commit: DrawCommit): Promise<void> {
       state.tool = "select";
       resetDrawSession();
     }
+    render();
     await persistOpen(pathwayId ? "Saved pathway" : "Saved Shape");
     if (once && state.tool === "select") {
       resetDrawSession();
@@ -4273,6 +4302,7 @@ async function lineUpCommit(commit: Extract<DrawCommit, { readonly type: "matchP
     state.document = applyTracked({ document: state.document, action: { type: "selectItems", sheetId, items: [...commit.items] } });
     state.tool = "select";
     resetDrawSession();
+    render();
     await persistOpen("Saved Shape");
     // The desk opened a fresh Polyline run after the commit; Line up is done.
     resetDrawSession();
@@ -4492,6 +4522,7 @@ async function groupPick(): Promise<void> {
   const names = state.document.devices.map((device) => device.name);
   try {
     state.document = applyTracked({ document: state.document, action: { type: "groupSelection" } });
+    render();
     await persistOpen("Saved Group");
     const after = state.document.devices.map((device) => device.name);
     setStatus(JSON.stringify(names) === JSON.stringify(after) ? "Grouped · tags unchanged" : "Grouped");
@@ -4507,6 +4538,7 @@ async function ungroupPick(): Promise<void> {
   }
   try {
     state.document = applyTracked({ document: state.document, action: { type: "ungroupSelection" } });
+    render();
     await persistOpen("Saved");
     setStatus("Ungrouped");
   } catch (error) {
@@ -4551,6 +4583,7 @@ async function resizeBlock(deviceId: string, widthIn: number, heightIn: number):
         heightIn,
       },
     });
+    render();
     await persistOpen("Saved size");
     setStatus(`Resized ${device.name.replace(/-\d+-\d+$/, "") || "Block"} on this Sheet`);
   } catch (error) {
@@ -4568,6 +4601,7 @@ async function resizeRatio(ratio: number): Promise<void> {
       document: state.document,
       action: { type: "resizeSheetByRatio", sheetId: state.selectedSheetId, ratio },
     });
+    render();
     await persistOpen("Saved size");
     setStatus(`Resized this Sheet by ${ratio}`);
   } catch (error) {
@@ -4634,6 +4668,7 @@ async function confirmDelete(mode: DeviceDeleteMode): Promise<void> {
     state.deletePromptId = null;
     state.deletePromptIds = [];
     state.selectedDeviceId = null;
+    render();
     await persistOpen("Saved");
     setStatus(`Deleted ${name}`);
   } catch (error) {
@@ -5097,6 +5132,8 @@ async function createAndSave(): Promise<void> {
     document.querySelector<HTMLInputElement>("#job-folder")?.focus();
     return;
   }
+  // A blank Project name follows the job folder.
+  const followsFolder = nameFollowsFolder || state.projectName.trim() === "";
   if (state.projectName.trim() === "") {
     state.projectName = state.jobFolder;
   }
@@ -5112,14 +5149,19 @@ async function createAndSave(): Promise<void> {
   } catch (error) {
     state.jobError = error instanceof Error ? error.message : "Plot can't use that job folder name";
   }
-  try {
-    validatePlotName(state.projectName, "Project name");
-  } catch (error) {
-    state.nameError = error instanceof Error ? error.message : "Plot can't use that Project name";
+  // A name that only follows a bad folder is the same mistake: said once, under the folder (UI audit 24).
+  // It was said three times: under both fields and on the page behind.
+  if (!(followsFolder && state.jobError)) {
+    try {
+      validatePlotName(state.projectName, "Project name");
+    } catch (error) {
+      state.nameError = error instanceof Error ? error.message : "Plot can't use that Project name";
+    }
   }
   if (state.jobError || state.nameError) {
-    setStatus(state.jobError || state.nameError, "error");
+    // Said under the field, beside where he types; the page behind no longer repeats it.
     render();
+    document.querySelector<HTMLInputElement>(state.jobError ? "#job-folder" : "#project-name")?.focus();
     return;
   }
 
