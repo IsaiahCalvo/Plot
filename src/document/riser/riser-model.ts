@@ -302,7 +302,7 @@ export function buildRiserModel(host: RiserHost): RiserModel {
  * switch, and its contact and REX land on the intercom at the door, so only its lock and relay cables
  * ride the backbone (bughunt 16). A code the Typical's wiring does not name (a composite "L") goes on.
  */
-function panelBound(host: RiserHost, device: Device): readonly CableItem[] {
+export function panelBound(host: RiserHost, device: Device): readonly CableItem[] {
   const typical = device.typical?.kind === "ref" ? findTypical(host.typicals, device.typical.typicalId) : undefined;
   const cables = typical?.wiring?.cables ?? [];
   return specItems(device.cable).filter((item) => {
@@ -335,7 +335,7 @@ export function arrivingOver(host: RiserHost, closetId: string): { from: Closet;
 }
 
 /** The closet a door Device's cables land in: its panel's, when the panel's equipment record names one. */
-function landingCloset(host: RiserHost, device: Device): Closet | null {
+export function landingCloset(host: RiserHost, device: Device): Closet | null {
   const schedules = host as unknown as SetScheduleHost;
   const panel = panelFor(schedules, device);
   const found = panel ? panelClosetOf(schedules, panel) : null;

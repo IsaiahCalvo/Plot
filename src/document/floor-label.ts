@@ -27,7 +27,7 @@ export function isRoof(floor: number): boolean {
 
 /** True for a mezzanine (M1 is 1.5, over floor 1). */
 export function isMezzanine(floor: number): boolean {
-  return floor > 0 && floor < HIGHEST_FLOOR && floor - Math.floor(floor) === 0.5;
+  return floor >= 1 && floor < HIGHEST_FLOOR && floor - Math.floor(floor) === 0.5;
 }
 
 /** True for a plain numbered floor (1, 2, P1), not a mezzanine or the roof. */
