@@ -7,6 +7,7 @@ import { runCommand } from "../src/agent/commands.ts";
 import { parsePlot, type PlotDocument } from "../src/document/model.ts";
 import { builtinTypicalsLibrary } from "../src/document/typicals-builtin.ts";
 import { typicalCode } from "../src/document/typicals.ts";
+import { setWarnings, setWarningText } from "../src/document/issue-checks.ts";
 import { panelAction } from "../src/shell/selection-panel.ts";
 
 let root = "";
@@ -38,5 +39,18 @@ describe("bughunt 26: bughunt 25's left list", () => {
     const typicals = docOf(JOB).typicals.filter((t) => t.family === "N");
     // Each came in with its library number: the Verkada dome N1, the stock mini-dome its own.
     expect(typicals.map((t) => `${t.library?.id} ${typicalCode(t)}`).sort()).toEqual(["lib-camera-n1 N2", "lib-camera-vk-n1 N1"]);
+  });
+
+  it("warns at Issue that an empty plan Sheet prints a blank page (Left 3)", async () => {
+    const JOB = "Empty";
+    await ok("job", "new", JOB, "--name", "Empty");
+    await ok("device", "add", JOB, "--block", "C", "--sheet", "B01", "--at", "4,8");
+    await ok("sheet", "add", JOB, "--section", "B", "--name", "Second Floor", "--floor", "2");
+    const words = setWarnings(docOf(JOB) as never).filter((w) => w.kind === "noPlan").map(setWarningText);
+    expect(words).toContain("B02 is empty, so it prints a blank page. Place a floor plan on B02, or take it out of the set.");
+    // B01 has a Device: it keeps its own words.
+    expect(words.filter((w) => w.startsWith("B01"))).toEqual(["B01 has a Device and no floor plan, so it prints on blank paper. Place a floor plan on B01, or move the Devices to a Sheet that has one."]);
+    await ok("sheet", "set", JOB, "B02", "--in-set", "off");
+    expect(setWarnings(docOf(JOB) as never).map(setWarningText).filter((w) => w.startsWith("B02"))).toEqual([]);
   });
 });
