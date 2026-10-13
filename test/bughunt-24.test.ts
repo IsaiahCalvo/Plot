@@ -14,6 +14,7 @@ import { panelAction } from "../src/shell/selection-panel.ts";
 import { hiddenDeviceWords } from "../src/shell/find-commands.ts";
 import { allSheets, drawingNumber } from "../src/document/sheet.ts";
 import { setWarnings } from "../src/document/issue-checks.ts";
+import { typicalIndexTitle } from "../src/document/front-data.ts";
 
 let root = "";
 
@@ -94,6 +95,15 @@ describe("bughunt 24: the two-floor office", () => {
     const b1 = allSheets(doc).find((s) => s.id === "B1")!;
     expect(b1.layerIsolation).toBeUndefined();
     expect(b1.layerStates.filter((s) => s.hidden).map((s) => s.layerId)).toEqual(hiddenBefore);
+  });
+
+  it("lists W1, U1 and M4 in the Legend's Typicals by what they are, not their detail heading", () => {
+    expect(typicalIndexTitle(library("W1"))).toBe("Wi-Fi Access Point, Ceiling (Grid and Hard Lid), CAT6");
+    expect(typicalIndexTitle(library("U1"))).toBe("IDF Rack, Two-Post");
+    expect(typicalIndexTitle(library("M4"))).toBe("Wireless Lock Gateway (Schlage PIM400-485)");
+    expect(typicalIndexTitle(library("A6"))).toBe("Verkada Door, Electric Strike, REX Motion Sensor");
+    // A title he typed still leads.
+    expect(typicalIndexTitle({ ...library("W1"), title: "Lobby" })).toBe("Lobby, Wi-Fi Access Point, Ceiling (Grid and Hard Lid), CAT6");
   });
 
   it("copies an isolated Sheet isolated, so its copy keeps Unisolate and Issue's warning", async () => {

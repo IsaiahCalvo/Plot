@@ -216,13 +216,17 @@ export type TypicalIndexRow = { readonly code: string; readonly title: string; r
  * A Typical's line in the Legend: "Interior Fixed Mini-Dome", not "Detail,
  * Interior Fixed Mini-Dome". The kind's stock title ("Detail", "Layout and
  * Wiring") is the column's word, not part of what the Typical is; a title he
- * typed still leads (first-use ruling 2026-10-03).
+ * typed still leads (first-use ruling 2026-10-03). The library's own detail
+ * headings count as stock too, whatever the kind: a W1's "Installation and
+ * Wiring Detail", a U1's "Elevation Detail", an M4's "Detail" (bughunt 24).
  */
+const STOCK_TITLES = new Set(["detail", "elevation detail", "installation and wiring detail", "layout and wiring"]);
+
 export function typicalIndexTitle(typical: Pick<Typical, "kind" | "title" | "subtitle">): string {
   const stock = TYPICAL_KIND_INFO[typical.kind]?.titleWord ?? "";
   const title = typical.title.trim();
   const subtitle = typical.subtitle.trim();
-  if (subtitle && title.toLowerCase() === stock.toLowerCase()) return subtitle;
+  if (subtitle && (title.toLowerCase() === stock.toLowerCase() || STOCK_TITLES.has(title.toLowerCase()))) return subtitle;
   return [title, subtitle].filter(Boolean).join(", ");
 }
 
