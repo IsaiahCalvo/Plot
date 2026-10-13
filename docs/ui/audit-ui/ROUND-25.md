@@ -46,7 +46,11 @@
 
 ## Gates
 
-GATES
+- `tsc`: clean.
+- Full vitest, one worker: 4117 passed, 1 failed, 3 skipped. The one was `test/ui-audit-24.test.ts`, which listed the View's wheel zoom among the edits that draw after the save; this round moved it, so the list now drops it, and the file passes (5 of 5).
+- `npm run test:walk`: 97 steps, 0 failures. `npm run test:rail`: 33 states at 1366 x 768, none scrolls.
+- `npm run test:rebuild`: 25 of 25 pages match. `npm run site:build`: 37 files, 13.82 MB.
+- This round's walks: the held-save walk passes all eleven edits; the Projects look passes at both widths; `tracking-look.mjs` passes at 1366 and 390 (its checks now read "at" and the F11 status line); the curve fillet look passes 17 of 17 at 1366; the Layers look passes at 1366.
 
 ## Left, ranked by how much they cost
 
