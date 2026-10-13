@@ -37,9 +37,10 @@ async function dragLabel() {
 async function hideLegendRow() {
   await openSheetTab(page, "A2");
   await page.keyboard.press("Escape");
-  const row = page.locator('[data-front-legend][aria-pressed="true"]').first();
+  // A shown row's eye is not pressed (UI audit 24: the eye, not the row, hides it).
+  const row = page.locator('[data-front-legend][aria-pressed="false"]').first();
   if (!(await row.isVisible().catch(() => false))) return say("no shown Legend row in the panel");
-  say("hiding Legend row:", (await row.textContent())?.trim());
+  say("hiding Legend row:", await row.getAttribute("aria-label"));
   await row.click();
   await wait(900);
 }

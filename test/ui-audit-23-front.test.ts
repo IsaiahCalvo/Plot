@@ -45,13 +45,13 @@ describe("the Legend's windows", () => {
     const abbr = /<div class="rw-window([^"]*)"[^>]*aria-labelledby="rw-title-front-abbr"/.exec(windows);
     expect(abbr).not.toBeNull();
     expect(abbr![1]).not.toContain("is-wide");
-    expect(windows).toMatch(/class="seg-item fp-row fp-abbr"/);
+    expect(windows).toMatch(/class="fp-row fp-abbr fp-item"/);
     const legendRows = /<div class="rw-window([^"]*)"[^>]*aria-labelledby="rw-title-front-legend"/.exec(windows);
     expect(legendRows![1]).toContain("is-wide");
     const css = readFileSync("src/styles/panels.css", "utf8");
-    expect(css).toMatch(/#app \.seg-item\.fp-row\.fp-abbr \{\s*justify-content: flex-start;/);
+    expect(css).toMatch(/\.fp-row\.fp-abbr > span:first-child \{\s*flex: 0 0 48px;/);
     // In a window, both Legend lists are 28 px rows 4 px apart, so they line up.
-    expect(css).toMatch(/#app \.rw-window \.seg-item\.fp-row \{\s*height: var\(--h-control\);/);
+    expect(css).toMatch(/\.rw-window \.fp-row \{\s*height: var\(--h-control\);/);
     expect(css).toMatch(/\.rw-window \.fp-list \{\s*gap: var\(--sp-1\);/);
   });
 
