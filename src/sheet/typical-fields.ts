@@ -5,6 +5,9 @@ import { typicalSheetOf } from "../document/detail-sheets.ts";
 import { compareTypicals, typicalCode, TYPICAL_KIND_INFO } from "../document/typicals.ts";
 import { ppKit } from "../shell/selection-panel.ts";
 import { verkadaModelHint } from "../document/model-hint.ts";
+import { libraryIdOf } from "../document/typicals-library.ts";
+import { currentLibrary } from "./typicals-library-client.ts";
+import { LIBRARY_VALUE, libraryChoices, libraryTypicalFor, typicalKindsOf, typicalLabel } from "./rail-typical.ts";
 
 /**
  * A Device's Typical and Cable in the right panel: a picker for the Typical,
@@ -46,49 +49,90 @@ export function typicalOptions(document: PlotDocument, selected: string, default
   ];
 }
 
-export function deviceLinksSection(document: PlotDocument, device: Device): string {
-  const { esc, row, section, selectBox, input, stat, canEdit } = ppKit;
-  const who = `data-device-id="${esc(device.id)}"`;
+/**
+ * The Typical picker: the job's Typicals, then the library's for this kind in
+ * their own group (rail-typical.ts). An empty `selected` reads "Mixed".
+ */
+function typicalSelectHtml(document: PlotDocument, attrs: string, selected: string, defaultLabel: string, devices: readonly Device[]): string {
+  const { esc } = ppKit;
+  const option = (o: { value: string; label: string; on: boolean }): string => `<option value="${esc(o.value)}" ${o.on ? "selected" : ""}>${esc(o.label)}</option>`;
+  const own = typicalOptions(document, selected, defaultLabel).map(option).join("");
+  const library = libraryChoices(document, typicalKindsOf(document, devices));
+  const fromLibrary = library.length === 0 ? "" : `<optgroup label="From the EDC library (adds it to this job)">${library.map((typical) => option({ value: `${LIBRARY_VALUE}${libraryIdOf(typical)}`, label: typicalLabel(typical), on: false })).join("")}</optgroup>`;
+  const mixed = selected === "" ? `<option value="" selected disabled>Mixed</option>` : "";
+  return `<span class="pp-select"><select ${attrs} aria-label="Typical">${mixed}${own}${fromLibrary}</select><svg class="pp-caret" viewBox="0 0 12 12" aria-hidden="true"><path d="m3 4.5 3 3 3-3"/></svg></span>`;
+}
+
+function slotKey(device: Device): string {
+  return device.typical?.override !== true ? "default" : device.typical.kind === "ref" ? device.typical.typicalId : device.typical.kind;
+}
+
+/**
+ * Typical and cable for one Device, or for several of one kind at once
+ * (bughunt 21 follow-up): a change goes to every picked Device in one undo
+ * step, and a value they do not share reads "Mixed".
+ */
+export function deviceLinksSection(document: PlotDocument, picked: Device | readonly Device[]): string {
+  const { esc, row, section, input, stat, canEdit } = ppKit;
+  const devices: readonly Device[] = Array.isArray(picked) ? picked : [picked as Device];
+  const device = devices[0]!;
+  const group = devices.length > 1;
+  const who = group ? `data-device-ids="${esc(devices.map((item) => item.id).join(","))}"` : `data-device-id="${esc(device.id)}"`;
   const defaults = defaultsOf(document, device);
-  const typicalOverride = device.typical?.override === true;
-  const cableOverride = device.cable?.override === true;
-  const selected = !typicalOverride ? "default" : device.typical!.kind === "ref" ? device.typical!.typicalId : device.typical!.kind;
+  const keys = new Set(devices.map(slotKey));
+  const typicalOverride = !group && device.typical?.override === true;
+  const cableOverride = !group && device.cable?.override === true;
+  const selected = keys.size === 1 ? [...keys][0]! : "";
+  const blocks = new Set(devices.map((item) => item.blockId));
+  const defaultLabel = blocks.size > 1 ? "Same as each Block" : `Same as the Block${defaults.typical ? `: ${defaults.typical}` : " (none)"}`;
   const picker = canEdit()
-    ? selectBox(`data-link-select="typical" ${who}`, typicalOptions(document, selected, `Same as the Block${defaults.typical ? `: ${defaults.typical}` : " (none)"}`), "Typical")
-    : stat(typicalSlotText(device.typical, document.typicals) || "Blank");
-  const cable = cableSpecText(device.cable, document.cableTypes);
+    ? typicalSelectHtml(document, `data-link-select="typical" ${who}`, selected, defaultLabel, devices)
+    : stat(selected === "" ? "Mixed" : typicalSlotText(device.typical, document.typicals) || "Blank");
+  const cables = new Set(devices.map((item) => cableSpecText(item.cable, document.cableTypes)));
+  const cable = cables.size === 1 ? [...cables][0]! : "";
   const reset = (field: "typical" | "cable", from: string): string =>
     `<button type="button" class="pp-btn pp-btn-inline pp-link-reset" data-link-reset="${field}" ${who} title="Take the ${from} again">Use default</button>`;
   const mark = (on: boolean): string => (on ? `<span class="pp-override" title="Set by hand, not the default">Set by hand</span>` : "");
-  const typicalRef = device.typical?.kind === "ref" ? typicalSheetOf(document, device.typical.typicalId) : null;
+  const typicalRef = !group && device.typical?.kind === "ref" ? typicalSheetOf(document, device.typical.typicalId) : null;
   // A typed Verkada Model on another camera Block: say which Block has its Typical; never switch it (decisions audit 4).
-  const modelHint = verkadaModelHint(document, device);
+  const modelHint = group ? null : verkadaModelHint(document, device);
   const rows = `
     ${row("Typical", picker, typicalOverride ? `data-override` : "")}
     ${typicalOverride ? row("", `${mark(true)}${reset("typical", `Block's Typical (${defaults.typical || "blank"})`)}`, "data-override-note") : ""}
     ${canEdit() && document.typicals.length === 0 ? row("", `<span class="pp-hint">No Typicals in this job yet. Add them in the Typicals panel.</span>`, "data-override-note") : ""}
     ${modelHint ? row("", `<span class="pp-hint" data-model-hint>${esc(modelHint)}</span>`, "data-override-note") : ""}
     ${typicalRef ? row("Detail", stat(`${typicalSlotText(device.typical, document.typicals)} on ${typicalRef}`, "The detail Sheet this Typical prints on")) : ""}
-    ${row("Cable", input({ edit: "device-cable", value: cable, label: "Cable", placeholder: CABLE_HINT, data: `${who} list="pp-cable-codes" title="${CABLE_HELP}"` }), cableOverride ? `data-override` : "")}
+    ${row("Cable", input({ edit: "device-cable", value: cable, label: "Cable", placeholder: cables.size > 1 ? "Mixed" : CABLE_HINT, data: `${who} list="pp-cable-codes" title="${CABLE_HELP}"` }), cableOverride ? `data-override` : "")}
     ${cableOverride ? row("", `${mark(true)}${reset("cable", `Typical's cable (${defaults.cable || "blank"})`)}`, "data-override-note") : ""}
     ${cableDatalistHtml(document)}`;
-  return section("links", "Typical and cable", rows);
+  return section("links", "Typical and cable", rows, group ? `<span class="pp-kind num">${devices.length}</span>` : "");
+}
+
+/** The Devices a field or button acts on: one, or a group's list. */
+export function linkDeviceIds(field: HTMLElement): string[] {
+  const ids = field.dataset.deviceIds?.split(",").filter(Boolean) ?? [];
+  return ids.length > 0 ? ids : field.dataset.deviceId ? [field.dataset.deviceId] : [];
 }
 
 /** A reset button, a Typical picked, or the cable typed, into one action. */
 export function linkResetAction(button: HTMLElement): { action: PlotAction; done: string } | null {
-  const deviceId = button.dataset.deviceId;
+  const deviceIds = linkDeviceIds(button);
   const field = button.dataset.linkReset;
-  if (!deviceId || (field !== "typical" && field !== "cable")) return null;
+  if (deviceIds.length === 0 || (field !== "typical" && field !== "cable")) return null;
   return field === "typical"
-    ? { action: { type: "setDeviceTypical", deviceIds: [deviceId], value: "default" }, done: "Typical follows the Block again" }
-    : { action: { type: "setDeviceCable", deviceIds: [deviceId], value: "default" }, done: "Cable follows the Typical again" };
+    ? { action: { type: "setDeviceTypical", deviceIds, value: "default" }, done: "Typical follows the Block again" }
+    : { action: { type: "setDeviceCable", deviceIds, value: "default" }, done: "Cable follows the Typical again" };
 }
 
 export function linkSelectAction(field: HTMLSelectElement): { action: PlotAction; done: string } | null {
-  const deviceId = field.dataset.deviceId;
-  if (!deviceId || field.dataset.linkSelect !== "typical") return null;
+  const deviceIds = linkDeviceIds(field);
+  if (deviceIds.length === 0 || field.dataset.linkSelect !== "typical" || field.value === "") return null;
   const value = field.value;
+  const source = libraryTypicalFor(value);
+  if (source) {
+    const id = `typical-${crypto.randomUUID()}`;
+    return { action: { type: "copyLibraryTypical", typical: source, cableTypes: currentLibrary().cableTypes, id, deviceIds }, done: `${typicalCode(source)} added to this job and set` };
+  }
   const choice: TypicalSlot | "default" = value === "default" ? "default" : value === "tbd" ? { kind: "tbd" } : value === "blank" ? { kind: "blank" } : { kind: "ref", typicalId: value };
-  return { action: { type: "setDeviceTypical", deviceIds: [deviceId], value: choice }, done: value === "default" ? "Typical follows the Block" : "Typical set" };
+  return { action: { type: "setDeviceTypical", deviceIds, value: choice }, done: value === "default" ? "Typical follows the Block" : "Typical set" };
 }
