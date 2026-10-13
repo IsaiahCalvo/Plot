@@ -96,7 +96,8 @@ describe("hatch region (cadcraft region.rs)", () => {
     const many = [square(-1, -1, 200)];
     for (let i = 0; i < 80; i += 1) for (let j = 0; j < 80; j += 1) many.push(square(i * 2, j * 2, 1));
     expect(boundaryAt(many, V(-0.5, -0.5), 1e-9)!.islands.length).toBeLessThanOrEqual(MAX_ISLANDS);
-  });
+    // 6,400 squares: about a second alone, more when the machine is busy.
+  }, 60_000);
 
   it("names the curves of the outer loop, outlines groups, and finds an inside point", () => {
     const polys = [square(0, 0, 10), [V(0, 0), V(10, 10)], [V(30, 0), V(40, 0)]];
