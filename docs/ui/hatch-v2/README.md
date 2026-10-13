@@ -33,7 +33,7 @@ Checked 2026-10-13 on the built site (Sample School, B01) at 1440 px and 390 px,
 
 ## How it was checked
 
-- `node scripts/hatch-v2-look.mjs <site url> <shots dir> [1440 900 | 390 844]` on `npm run site:build` served from `dist-site`: 18 checks at 1440 px (arm, hover, fill, island, tool pattern, circle alone, outside refused, undo, redo, pick inside, pick the edge line, reload) and 2 at 390 px, no page errors.
+- `node scripts/hatch-v2-look.mjs <site url> <shots dir> [1440 900 | 390 844]` on `npm run site:build` served from `dist-site`: 19 checks at 1440 or 1366 px (the split line drawn, arm, hover, fill, island, tool pattern, circle alone, outside refused, undo, redo, pick inside, pick the edge line, reload) and 2 at 390 px, no page errors.
 - `node scripts/hatch-v2-proof.mjs docs/ui/hatch-v2` makes the PDF pictures.
 - Tests: `test/hatch-region.test.ts` (CADCraft's 13 tracer tests, ported one for one), `test/hatch.test.ts` (patterns, exact cuts, holes, dots, page anchoring), `test/hatch-fill.test.ts` (the action, islands, Walls, Arcs, gaps, undo label, save and reopen, desk and PDF strokes match one for one, picking), `test/shape-style-cli.test.ts` (`plot shape hatch`).
 

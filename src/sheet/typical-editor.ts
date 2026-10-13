@@ -61,14 +61,15 @@ function drawingHtml(typical: Typical, edit: boolean): string {
 function partsHtml(typical: Typical, edit: boolean): string {
   const rows = typical.parts.map((part, index) => {
     const at = `data-ty-part="${index}"`;
-    const input = (key: string, value: string, label: string): string =>
-      `<label class="pp-input"><input type="text" ${edit ? "" : "readonly"} ${at} data-ty-key="part-${index}-${key}" data-ty-part-field="${key}" value="${esc(value)}" data-was="${esc(value)}" aria-label="${esc(`Part ${part.key} ${label}`)}" spellcheck="false" autocomplete="off" /></label>`;
+    // The maker and part number boxes have no row label, so each names itself until filled (UI audit 26).
+    const input = (key: string, value: string, label: string, hint = ""): string =>
+      `<label class="pp-input"><input type="text" ${edit ? "" : "readonly"} ${at} data-ty-key="part-${index}-${key}" data-ty-part-field="${key}" value="${esc(value)}" data-was="${esc(value)}" aria-label="${esc(`Part ${part.key} ${label}`)}"${hint ? ` placeholder="${esc(hint)}"` : ""} spellcheck="false" autocomplete="off" /></label>`;
     return `<div class="ty-part">
         <span class="ty-key num" aria-hidden="true">${part.key}</span>
         ${input("description", part.description, "description")}
         <button type="button" class="p-btn is-icon" data-ty-part-delete="${index}" aria-label="${esc(`Delete part ${part.key}`)}" ${edit ? "" : "disabled"}>${icon("trash", 16)}</button>
         <span></span>
-        <div class="ty-part-more">${input("maker", part.maker, "maker")}${input("partNumber", part.partNumber, "part number")}</div>
+        <div class="ty-part-more">${input("maker", part.maker, "maker", "Maker")}${input("partNumber", part.partNumber, "part number", "Part no.")}</div>
         <label class="p-check ty-by-others"><input type="checkbox" ${at} data-ty-key="part-${index}-byOthers" data-ty-part-field="byOthers" ${part.byOthers ? "checked" : ""} ${edit ? "" : "disabled"} /><span>By others</span></label>
       </div>`;
   });
