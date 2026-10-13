@@ -41,7 +41,8 @@ export function hatchPreviewSvg(pattern: string): string {
 
 /** Inches of ink a tile needs to read as a pattern, not as white: Crosses has about 4. */
 const MIN_INK_IN = 4;
-const DOT_IN = 0.01;
+/** A dot is a zero-length dash. A dash cut short at the tile's edge (hatch.ts cuts exactly) is still a line. */
+const DOT_IN = 1e-6;
 
 function isDot([a, b]: [{ xIn: number; yIn: number }, { xIn: number; yIn: number }]): boolean {
   return Math.hypot(a.xIn - b.xIn, a.yIn - b.yIn) < DOT_IN;
