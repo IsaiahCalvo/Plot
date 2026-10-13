@@ -1347,7 +1347,13 @@ export function resolveDrawPoint(input: {
         });
   let point = snap?.point ?? input.cursor;
   let hit = snap;
-  if (guided) {
+  // Off-axis, the corners already placed in this run still pull like endpoints, before any guide.
+  const aperture = apertureInches(input.zoom);
+  const corner = !snap && !axis && snapping && live && live.points.length >= 2 ? live.points.slice(0, -1).find((p) => distance(p, input.cursor) <= aperture) : undefined;
+  if (corner) {
+    point = corner;
+    hit = { kind: "endpoint", point: corner, distance: distance(corner, input.cursor) };
+  } else if (guided) {
     point = guided.point;
   } else if (!snap && axis) {
     point = onAxis(axis, input.cursor);
@@ -1367,14 +1373,6 @@ export function resolveDrawPoint(input: {
         point = edge;
         hit = { kind: "nearest", point: edge, distance: distance(edge, input.cursor) };
       }
-    }
-  } else if (!snap && snapping && live && live.points.length >= 2) {
-    // Off-axis, the corners already placed in this run still pull like endpoints.
-    const aperture = apertureInches(input.zoom);
-    const corner = live.points.slice(0, -1).find((p) => distance(p, input.cursor) <= aperture);
-    if (corner) {
-      point = corner;
-      hit = { kind: "endpoint", point: corner, distance: distance(corner, input.cursor) };
     }
   }
   // A Plot pull (a corner of this run, the photo's edge) took the point off the guide.

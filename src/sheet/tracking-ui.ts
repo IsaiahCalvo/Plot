@@ -23,6 +23,8 @@ let polarTrack = true;
 let polarDeg = DEFAULT_POLAR_DEG;
 
 const tracker = new Tracker();
+/** The lock-only track (Shift, or square): measured, not drawn. */
+let quiet: Track | null = null;
 
 /** His settings (tool-settings.ts), applied by main.ts. */
 export function setTracking(next: { objectTrack: boolean; polarTrack: boolean; polarDeg: number }): void {
@@ -125,8 +127,9 @@ export function trackPoint(input: {
   const lock = lockPath(input.axis.from, input.axis.angleRad);
   const hit = tracker.trackOnLock(lock, query);
   if (!hit && polarTrack) {
+    // A typed length follows the lock; the segment's own pills already say its length and angle, so no tooltip.
     const t = (input.cursor.xIn - lock.from.xIn) * lock.dir.xIn + (input.cursor.yIn - lock.from.yIn) * lock.dir.yIn;
-    if (t > 0) tracker.last = { point: { xIn: lock.from.xIn + lock.dir.xIn * t, yIn: lock.from.yIn + lock.dir.yIn * t }, paths: [lock], object: false };
+    if (t > 0) tracker.last = quiet = { point: { xIn: lock.from.xIn + lock.dir.xIn * t, yIn: lock.from.yIn + lock.dir.yIn * t }, paths: [lock], object: false };
   }
   return hit;
 }
@@ -183,7 +186,7 @@ export function trackingSvg(zoom: number, scale: number | null): string {
     parts.push(`<path class="track-acquired" stroke-width="${w}" d="M${n(x - arm)} ${n(y)} H${n(x + arm)} M${n(x)} ${n(y - arm)} V${n(y + arm)}" />`);
   }
   const track = tracker.last;
-  if (track) {
+  if (track && track !== quiet) {
     const past = px(60, zoom) / PX_PER_IN;
     const dash = `${n(px(2, zoom))} ${n(px(3, zoom))}`;
     for (const path of track.paths) {

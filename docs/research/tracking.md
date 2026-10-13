@@ -11,11 +11,15 @@ Plot has AutoCAD's object snap tracking (F11) and polar tracking (F10) since 202
 - **Type a length on a guide** (direct distance entry). The point lands that far along the guide from where the guide starts: from the picked-up point, not from the last point. This works before the first point too: the Distance pill shows as soon as the pointer is on a guide.
 - **Toggles.** Two buttons sit next to the magnet in the bottom strip, with tooltips: the crosshair is snap tracking (F11), the compass is polar tracking (F10). The Snap menu has both, plus the polar angle (90°, 45°, 30°, 22.5°, 15°, 10°, 5°). They are kept per user with his tool paint, not in the job. F10 and F11 used to open the Notes and Schedules panels; Alt 8 and Alt 4 still do.
 
+## Next to Rayon and CADCraft
+
+Rayon's smart guides (`src/sheet/smart-guides.ts`) line up a shape you drag with the shapes around it. Tracking does the same job for a point while a tool asks for one, the AutoCAD way, and the two never run at once. CADCraft, the open-source stand-in, does it the same way as AutoCAD; Plot takes its order of preference and its numbers (0.4 s, seven points) and draws the guides with Plot's snap violet and a dark tooltip like Plot's other tips.
+
 ## Where it works
 
 - Every click drawing tool. Polar guides start from the last point of the line-like tools (Line, Polyline, Wall, Pathway, Polygon, Arrow, Divider, Match line). Rectangle, Circle, Arc, Cloud, Text and the other box tools use guides from picked-up points only: a polar guide from a rectangle's corner would only pull it to odd shapes.
 - Move, Copy, Rotate, Scale, Mirror and Array: before the base point (to pick up points) and for the second point, with polar guides from the base point.
-- With a segment locked square (within 5°) or held at 15° steps with Shift, only points on that lock count: the lock stops where a guide from a picked-up point crosses it. This is how the last Wall of a room comes back square to a corner it has not touched.
+- With a segment locked square (within 5°) or held at 15° steps with Shift, only points on that lock count: the lock stops where a guide from a picked-up point crosses it. This is how the last Wall of a room comes back square to a corner it has not touched. A locked segment shows no polar guide or tooltip, since its own length and angle pills already say the same, but a length typed there still follows the lock.
 
 ## How it is built
 
