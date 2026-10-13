@@ -48,6 +48,7 @@ import { calibrate, clearCalibrate, isCalibrating, scaleOverlayHtml } from "./ca
 import { calibrateFormHtml } from "./calibrate-form.ts";
 import { bindDrawGestures, bindShapeEditing, bindUnderlay, type EditPolicy, type PickTransform } from "./desk-tools.ts";
 import { bindWallGestures } from "./wall-gestures.ts";
+import { bindHatchGestures } from "./hatch-gestures.ts";
 import { paintCommandPrompt } from "../shell/command-bar.ts";
 import { clampViewportInches } from "./drop-hit.ts";
 import {
@@ -2109,6 +2110,15 @@ export function bindDesk(input: {
         pointFrom: (event) => viewportInchesFromClient(viewport, camera.zoom, event.clientX, event.clientY),
         zoom: () => layerZoomFor(sheet.id),
       }),
+      bindHatchGestures({
+        viewport,
+        overlay: drawOverlay,
+        get sheet() {
+          return live.sheet;
+        },
+        tool: input.tool ?? "select",
+        pointFrom: (event) => viewportInchesFromClient(viewport, camera.zoom, event.clientX, event.clientY),
+      }),
     ];
   }
 
@@ -2217,16 +2227,18 @@ export function bindDesk(input: {
     }
     const angleField = input.root.querySelector<HTMLInputElement>("[data-command-angle]");
     const typed = angleField && angleField.value.trim() !== "" ? Number(angleField.value) : null;
+    const placed = currentDrawSession()?.points.length ?? 0;
     const commit = commitTypedSpan(span, typed);
     if (commit) {
       input.onDraw?.(commit);
-    } else if (input.tool === "wall" && input.sheet) {
-      // A Wall run keeps going after a typed length: show the new corner, clear the field for the next.
+    } else if ((input.tool === "wall" || (currentDrawSession()?.points.length ?? 0) !== placed) && input.sheet && isDrawTool(input.tool ?? "select")) {
+      // A Wall run keeps going after a typed length, and a length typed on a
+      // tracking guide places a point: show it, clear the field for the next.
       const overlay = input.root.querySelector<SVGSVGElement>("[data-draw-overlay]");
       if (overlay) {
         paintDrawOverlay(overlay, input.sheet, currentDrawSession(), layerZoomFor(input.sheet.id));
       }
-      paintCommandPrompt(input.root, "wall", currentDrawSession()?.points.length ?? 0);
+      paintCommandPrompt(input.root, input.tool ?? "wall", currentDrawSession()?.points.length ?? 0);
       distance.value = "";
     }
   });
@@ -2236,7 +2248,7 @@ export function bindDesk(input: {
       // A tool picked from the dock is the plain tool; Trace arms Polygon itself after this.
       takeTraceArming();
       setMatchMode(null);
-      if (tool === "select" || tool === "erase" || tool === "trim" || tool === "offset" || tool === "fillet" || tool === "chamfer" || tool === "rotate" || tool === "move" || tool === "copy" || tool === "scale" || tool === "mirror" || tool === "array" || tool === "dimension" || tool === "measure" || tool === "opening" || tool === "zone" || isDrawTool(tool ?? "")) {
+      if (tool === "select" || tool === "erase" || tool === "trim" || tool === "offset" || tool === "fillet" || tool === "chamfer" || tool === "rotate" || tool === "move" || tool === "copy" || tool === "scale" || tool === "mirror" || tool === "array" || tool === "dimension" || tool === "measure" || tool === "opening" || tool === "zone" || tool === "hatch" || isDrawTool(tool ?? "")) {
         if (tool !== input.tool) {
           resetDrawSession();
         }

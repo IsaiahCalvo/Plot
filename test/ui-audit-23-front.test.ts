@@ -54,4 +54,17 @@ describe("the Legend's windows", () => {
     expect(css).toMatch(/#app \.rw-window \.seg-item\.fp-row \{\s*height: var\(--h-control\);/);
     expect(css).toMatch(/\.rw-window \.fp-list \{\s*gap: var\(--sp-1\);/);
   });
+
+  it("names a window of one list once, in its title bar, and never leaves that list folded", () => {
+    const css = readFileSync("src/styles/right-rail.css", "utf8");
+    expect(css).toMatch(/\.rw-body > \.pp-sect:only-child > \.pp-title \{\s*display: none;/);
+    expect(css).toMatch(/\.rw-body > \.pp-sect:only-child\.is-folded > \.pp-body \{\s*display: block;/);
+    const legend = allSheets(school).find((s) => s.id === "A2")!;
+    const { windows } = frontRailParts(school, legend);
+    // Cable Types and Abbreviations hold one section each; the Legend rows window holds two, so both keep their titles.
+    for (const key of ["front-cables", "front-abbr"]) {
+      const body = windows.split(`data-rail-window-pop="${key}"`)[1]!.split('<div class="rw-body">')[1]!.split("data-rail-window-pop")[0]!;
+      expect(body.match(/class="pp-sect /g)?.length).toBe(1);
+    }
+  });
 });

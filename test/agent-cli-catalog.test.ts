@@ -27,7 +27,7 @@ const ALL = [
   "deleteCableType", "deleteCloset", "deleteDevice", "deleteEquipment", "deleteLayer", "deleteMarker", "deleteNote", "deleteRevisionRow",
   "deleteRun", "deleteSelection", "deleteSheet", "deleteTypical", "deleteView", "drawArc", "drawArrow", "drawCallout", "drawCircle", "drawCloud",
   "drawDimension", "drawFreehand", "drawLine", "drawMatchLine", "drawPathway", "drawPen", "drawPolygon", "drawPolyline", "drawRectangle", "drawText",
-  "drawView", "drawWall", "drawWalls", "drawZone", "drawZoneDivider", "dropDevice", "dropTestShape", "duplicateMarker", "duplicateSheet",
+  "drawHatch", "drawView", "drawWall", "drawWalls", "drawZone", "drawZoneDivider", "dropDevice", "dropTestShape", "duplicateMarker", "duplicateSheet",
   "editBackbone", "editCableType", "editCloset", "editEquipment", "editFront", "editNote", "editPatchingField", "editPathway", "editScheduleField",
   "editShapeText", "editShapeVertex", "editSymbol", "editTitleBlockField", "editTypical", "editTypicalWiring", "editVerb", "editWalls", "eraseAt",
   "exportSchedule", "filletLines", "groupSelection", "issueSet", "landRun", "landRuns", "mirrorShape", "moveDevices", "moveItemsToLayer", "moveLayer",

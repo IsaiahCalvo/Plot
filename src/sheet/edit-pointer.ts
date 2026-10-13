@@ -1,4 +1,6 @@
 import { picksOn } from "../document/edit-shared.ts";
+import { tangentTarget } from "../document/curve-actions.ts";
+import type { Shape } from "../document/shapes.ts";
 import type { Point } from "../document/geom.ts";
 import { canOffset } from "../document/edit-offset.ts";
 import { PX_PER_IN } from "./camera.ts";
@@ -69,9 +71,31 @@ export function commitTyped(): boolean {
   return false;
 }
 
-/** Fillet and Chamfer take two Lines, or two sides of one Polyline or Rectangle. */
+/** Fillet and Chamfer take two Lines, or two sides of one Polyline or Rectangle; Fillet takes Arcs and Circles too. */
 const CORNER_KINDS: ReadonlySet<string> = new Set(["line", "polyline", "rectangle"]);
+const FILLET_KINDS: ReadonlySet<string> = new Set(["line", "polyline", "rectangle", "arc", "circle"]);
 const CORNER_ASK = "Click a Line or a side of a Polyline";
+const FILLET_ASK = "Click a Line, Arc, Circle or a side of a Polyline";
+const WHOLE_ASK = "Click a Polyline or a Rectangle";
+const TOUCH_ASK = "Click a Line, Polyline side, Arc or Circle";
+
+/** AutoCAD's CIRCLE TTR and TTT: each click picks a Shape the Circle touches, and where. */
+function tangentClick(d: EditDesk, tool: "ttr" | "ttt", shape: Shape | null, point: Point): void {
+  const s = editSession()!;
+  if (!shape || !tangentTarget(shape, point)) {
+    say(TOUCH_ASK);
+    return;
+  }
+  s.shapes = [...s.shapes, shape.id];
+  s.clicks = [...(s.clicks ?? []), point];
+  if (s.shapes.length < (tool === "ttr" ? 2 : 3)) {
+    repaint();
+    return;
+  }
+  const picks = s.shapes.map((shapeId, i) => ({ shapeId, at: s.clicks![i]! }));
+  const radius = tool === "ttr" ? (lengthArg("radius", scaleOf(d.sheet)) ?? 0.25) : undefined;
+  send({ type: "drawTangentCircle", sheetId: d.sheet.id, picks, ...(radius !== undefined ? { radiusIn: radius } : {}) }, "Circle drawn", true);
+}
 
 function lengthArg(key: "distance" | "radius" | "length", scale: number | null): number | null {
   const raw = rawArg(key);
@@ -91,8 +115,25 @@ function clickTool(d: EditDesk, tool: EditTool, point: Point): void {
     send({ type: "offsetLine", sheetId: d.sheet.id, shapeId: s.shapes[0]!, through: point, ...(typed !== null ? { distanceIn: typed } : {}) }, "Offset", false);
     return;
   }
+  if (tool === "ttr" || tool === "ttt") {
+    tangentClick(d, tool, shape, point);
+    return;
+  }
+  const whole = (tool === "fillet" || tool === "chamfer") && modeOf("corners") === "polyline";
   if (!shape) {
-    say(tool === "offset" ? OFFSET_ASK : tool === "fillet" || tool === "chamfer" ? CORNER_ASK : "Click a Shape");
+    say(tool === "offset" ? OFFSET_ASK : whole ? WHOLE_ASK : tool === "fillet" ? FILLET_ASK : tool === "chamfer" ? CORNER_ASK : "Click a Shape");
+    return;
+  }
+  if (whole) {
+    if (shape.geom.kind !== "polyline" && shape.geom.kind !== "rectangle") {
+      say(WHOLE_ASK);
+      return;
+    }
+    const size = lengthArg(tool === "fillet" ? "radius" : "distance", scale) ?? 0.25;
+    const action = tool === "fillet"
+      ? { type: "filletPolyline" as const, sheetId: d.sheet.id, shapeId: shape.id, radiusIn: size }
+      : { type: "chamferPolyline" as const, sheetId: d.sheet.id, shapeId: shape.id, distanceIn: size };
+    send(action, tool === "fillet" ? "Fillet" : "Chamfer", true);
     return;
   }
   if (tool === "offset") {
@@ -110,8 +151,8 @@ function clickTool(d: EditDesk, tool: EditTool, point: Point): void {
     const byLength = modeOf("divide") === "length";
     const size = byLength ? lengthArg("length", scale) : null;
     sendVerb({ verb: "divide", shapeId: shape.id, ...(byLength ? { distanceIn: size ?? NaN } : { count: numberArg("count") }) }, "Divided", false);
-  } else if (!CORNER_KINDS.has(shape.geom.kind)) {
-    say(CORNER_ASK);
+  } else if (!(tool === "fillet" ? FILLET_KINDS : CORNER_KINDS).has(shape.geom.kind)) {
+    say(tool === "fillet" ? FILLET_ASK : CORNER_ASK);
   } else if (s.shapes.length === 0) {
     s.shapes = [shape.id];
     s.clicks = [point];
@@ -184,7 +225,8 @@ export function bindEditCommand(input: EditDesk & { tool: string }): void {
       paintEditOverlay(editOverlay(input.desk, input.sheet), "", `<rect class="edit-marquee ${crossing ? "is-crossing" : ""}" stroke-width="${px(1, z)}" ${crossing ? `stroke-dasharray="${px(3, z)} ${px(3, z)}"` : ""} x="${box.x * PX_PER_IN}" y="${box.y * PX_PER_IN}" width="${box.w * PX_PER_IN}" height="${box.h * PX_PER_IN}" />`, z);
       return;
     }
-    if (!s.picking && s.points.length > 0) {
+    // Before the base point too, so resting on a snap point acquires it for tracking.
+    if (!s.picking && (s.points.length > 0 || TWO_POINT.includes(s.tool))) {
       s.cursor = snapped(raw, event.shiftKey);
       s.aim = raw;
       paintPreview();

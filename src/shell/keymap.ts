@@ -52,10 +52,11 @@ export const KEYMAP = {
   "next-pane": { label: "Next pane", keys: ["F6"] },
   "prev-pane": { label: "Previous pane", keys: ["Shift+F6"] },
   snap: { label: "Snap on or off", keys: ["F3"] },
+  // AutoCAD's keys. F10 and F11 opened Notes and Schedules; Alt 8 and Alt 4 still do.
+  "polar-track": { label: "Polar tracking on or off", keys: ["F10"] },
+  "object-track": { label: "Snap tracking on or off", keys: ["F11"] },
   "left-panel": { label: "Show or hide the panel", keys: ["F7"] },
   "panel-layers": { label: "Layers", keys: ["F9"] },
-  "panel-notes": { label: "Notes", keys: ["F10"] },
-  "panel-schedules": { label: "Schedules", keys: ["F11"] },
   "panel-stencil": { label: "Block from the Stencil", keys: ["/"], also: ["Shift+/"] },
   // Rayon's Alt+1 to Alt+6 and Alt+0: the left panels, in the icon column's order.
   "pane-1": { label: "Sheets panel", keys: ["Alt+Digit1"] },

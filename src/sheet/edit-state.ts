@@ -1,5 +1,6 @@
 import type { Point } from "../document/geom.ts";
 import { ARGS, argsFor, editPromptText, MODES, type ArgKey, type EditTool } from "./edit-spec.ts";
+import { clearTracking } from "./tracking-ui.ts";
 
 /**
  * The one running edit command. It lives across repaints: `main.ts` rebuilds
@@ -29,19 +30,21 @@ let session: EditSession | null = null;
 
 /** Typed values and modes he used last, per tool, so Space repeats them. */
 const remembered: Partial<Record<EditTool, Partial<Record<ArgKey, string>>>> = {};
-const modes: Record<string, string> = { mirror: "copy", array: "increment", polar: "rotate", break: "point", divide: "count" };
+const modes: Record<string, string> = { mirror: "copy", array: "increment", polar: "rotate", break: "point", divide: "count", corners: "corner" };
 
 export function editSession(): EditSession | null {
   return session;
 }
 
 export function startEdit(tool: EditTool, sheetId: string, picking: boolean): EditSession {
+  clearTracking();
   session = { tool, sheetId, picking, points: [], shapes: [], cursor: null, values: { ...(remembered[tool] ?? {}) }, active: null };
   session.active = argsFor(tool, 0, modes)[0] ?? null;
   return session;
 }
 
 export function endEdit(): void {
+  clearTracking();
   if (session) {
     remembered[session.tool] = { ...session.values };
   }
@@ -86,5 +89,8 @@ export function setArg(key: ArgKey, value: string): void {
 
 export function promptNow(picked: number): string {
   if (!session) return "";
+  if ((session.tool === "fillet" || session.tool === "chamfer") && modes.corners === "polyline") {
+    return session.tool === "fillet" ? "Pick a Polyline to round every corner" : "Pick a Polyline to cut every corner";
+  }
   return editPromptText(session.tool, { picking: session.picking, step: session.points.length || session.shapes.length, picked });
 }
