@@ -77,7 +77,12 @@ function withLabelRule(cables: readonly CableSpec[], rule: string): CableSpec[] 
   return cables.map((cable) => (cable.label ? { ...cable, label: labelUnderRule(cable.label, rule, cables) } : cable));
 }
 
-function notesOf(typical: Typical): TypicalSpec["notes"] {
+/**
+ * The notes under a Typical's drawing. A door Typical's heading comes from its
+ * wiring's own notes when they name an operation ("Gate Operation" over D2's gate),
+ * else from its kind ("Door Operation").
+ */
+function notesOf(typical: Typical, wiringHeading?: string): TypicalSpec["notes"] {
   const op = typical.operation;
   const lines = [
     op.ingress && `Ingress: ${op.ingress}`,
@@ -85,7 +90,8 @@ function notesOf(typical: Typical): TypicalSpec["notes"] {
     op.fireAlarm && `Fire Alarm Condition: ${op.fireAlarm}`,
   ].filter((line): line is string => Boolean(line));
   const notes = typical.notes.map((note) => note.trim()).filter((note) => note && !/^cable label:/i.test(note));
-  if (lines.length > 0) return { heading: `${TYPICAL_KIND_INFO[typical.kind].label} Operation`, paragraphs: [...lines, ...notes] };
+  const heading = wiringHeading && / Operation$/.test(wiringHeading) ? wiringHeading : `${TYPICAL_KIND_INFO[typical.kind].label} Operation`;
+  if (lines.length > 0) return { heading, paragraphs: [...lines, ...notes] };
   if (notes.length > 0) return { heading: notes.length === 1 ? "Note:" : "Notes:", paragraphs: notes };
   return undefined;
 }
@@ -106,6 +112,6 @@ export function typicalGenInput(typical: Typical, heights?: JobHeights): Typical
     title: typicalHeading(typical),
     parts: withKeyedParts(base.parts, keys, typical),
     cables: withLabelRule(base.cables, typical.cableLabelRule),
-    notes: notesOf(typical),
+    notes: notesOf(typical, wiring.notes?.heading),
   };
 }

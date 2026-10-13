@@ -133,7 +133,7 @@ import { applyChromeState, bindAppFrame, closeOverlaidLeftPanel, closePhoneDrawe
 import { chromeState, openLeftPanel, setChromeState, toggleDrawRepeat, type DrawRepeat } from "./shell/chrome-state.ts";
 import { openCommandLine } from "./shell/command-line.ts";
 import { commandById, registerCommand, registerFinder, runCommand } from "./shell/command-registry.ts";
-import { findItemCommands } from "./shell/find-commands.ts";
+import { findItemCommands, hiddenDeviceWords } from "./shell/find-commands.ts";
 import { closetsOf } from "./document/links/types.ts";
 import { enlargedPlanApply } from "./sheet/enlarged-plan-bind.ts";
 import { installEnlargedPlanCommand } from "./sheet/enlarged-plan-command.ts";
@@ -3083,6 +3083,9 @@ function showDevice(deviceId: string, zoom = false): void {
   if (moved) openSheet(sheetId);
   state.document = applyTracked({ document: state.document, action: { type: "selectItems", sheetId, items: [{ kind: "device", id: deviceId }] } });
   syncSelectedDevice();
+  // Picked on a Layer hidden on its Sheet: the plan shows nothing, so say why.
+  const hidden = hiddenDeviceWords(state.document, deviceId);
+  if (hidden) setStatus(hidden);
   render();
   // On the phone the plan sits at Fit with 10 px tags: a found Device is
   // zoomed to, then nudged clear of the card that rises for it.
@@ -4258,6 +4261,9 @@ async function drawCommit(commit: DrawCommit): Promise<void> {
       resetDrawSession();
     }
     render();
+    // The new piece's name is ready to type as soon as the split shows, not
+    // once the save comes back: a slow save would leave him typing at nothing.
+    if (splitZone) focusZoneName();
     await persistOpen(pathwayId ? "Saved pathway" : "Saved Shape");
     if (once && state.tool === "select") {
       resetDrawSession();
@@ -4270,7 +4276,6 @@ async function drawCommit(commit: DrawCommit): Promise<void> {
           : savedShapeStatus(commit as ShapeCommit),
     );
     render();
-    if (splitZone) focusZoneName();
     return;
   } catch (error) {
     setStatus(error instanceof Error ? error.message : "Plot can't draw that Shape", "error");
