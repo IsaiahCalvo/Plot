@@ -141,7 +141,7 @@ export function renderCreateProjectDialogHtml(input: {
         <h2 id="create-project-title">Create Project</h2>
         <form id="create-form">
           <label>Job folder
-            <input id="job-folder" list="job-folders" value="${escapeAttr(input.jobFolder)}" autocomplete="off" ${input.jobError ? `aria-invalid="true" aria-describedby="job-folder-error"` : ""} />
+            <span class="field-pick"><input id="job-folder" list="job-folders" value="${escapeAttr(input.jobFolder)}" autocomplete="off" ${input.jobError ? `aria-invalid="true" aria-describedby="job-folder-error"` : ""} /><svg class="pp-caret" viewBox="0 0 12 12" aria-hidden="true"><path d="m3 4.5 3 3 3-3"/></svg></span>
             ${input.jobError ? `<span class="field-error" id="job-folder-error" role="alert">${escapeAttr(input.jobError)}</span>` : ""}
           </label>
           <datalist id="job-folders">${jobOptions}</datalist>

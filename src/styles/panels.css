@@ -1842,6 +1842,20 @@ button.sc-sync:hover > span {
   border-color: var(--error);
 }
 
+/* A field with a list to pick from (New Project's Job folder) wears the
+   selects' chevron. The browser's own black triangle stays, unseen, over it,
+   so a click there still opens the list (UI audit 24). */
+.dialog-backdrop .dialog .field-pick {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+.dialog-backdrop .dialog .field-pick input::-webkit-calendar-picker-indicator {
+  opacity: 0;
+  cursor: pointer;
+}
+
 .dialog-backdrop .field-error {
   margin: 0;
   color: var(--error);

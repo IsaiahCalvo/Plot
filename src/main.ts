@@ -5132,6 +5132,8 @@ async function createAndSave(): Promise<void> {
     document.querySelector<HTMLInputElement>("#job-folder")?.focus();
     return;
   }
+  // A blank Project name follows the job folder.
+  const followsFolder = nameFollowsFolder || state.projectName.trim() === "";
   if (state.projectName.trim() === "") {
     state.projectName = state.jobFolder;
   }
@@ -5147,14 +5149,19 @@ async function createAndSave(): Promise<void> {
   } catch (error) {
     state.jobError = error instanceof Error ? error.message : "Plot can't use that job folder name";
   }
-  try {
-    validatePlotName(state.projectName, "Project name");
-  } catch (error) {
-    state.nameError = error instanceof Error ? error.message : "Plot can't use that Project name";
+  // A name that only follows a bad folder is the same mistake: said once, under the folder (UI audit 24).
+  // It was said three times: under both fields and on the page behind.
+  if (!(followsFolder && state.jobError)) {
+    try {
+      validatePlotName(state.projectName, "Project name");
+    } catch (error) {
+      state.nameError = error instanceof Error ? error.message : "Plot can't use that Project name";
+    }
   }
   if (state.jobError || state.nameError) {
-    setStatus(state.jobError || state.nameError, "error");
+    // Said under the field, beside where he types; the page behind no longer repeats it.
     render();
+    document.querySelector<HTMLInputElement>(state.jobError ? "#job-folder" : "#project-name")?.focus();
     return;
   }
 
