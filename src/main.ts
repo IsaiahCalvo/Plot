@@ -3391,7 +3391,7 @@ async function zoomSheetView(viewId: string, zoom: number): Promise<void> {
   }
   try {
     dragWrite(`wheel:view:${viewId}`, { type: "setSheetViewZoom", sheetId: state.selectedSheetId, viewId, zoom }, "Zoom View", "pause");
-    render();
+    // Not drawn before the save (UI audit 24): a paint closes the wheel's undo step, so it would make one step per notch.
     await persistOpen("Zoomed View");
     render();
   } catch (error) {
