@@ -4,6 +4,7 @@ import { compareTypicals, typicalCode, TYPICAL_KIND_INFO, type Typical, type Typ
 import { libraryIdOf } from "../document/typicals-library.ts";
 import { currentLibrary, loadLibrary } from "./typicals-library-client.ts";
 import { isPanelDevice } from "../document/panel-layout/doors.ts";
+import { typicalWiring } from "../document/typical-gen-input.ts";
 
 /**
  * The rail's Typical list (bughunt 21 follow-up, 2026-10-07): the job's
@@ -54,14 +55,27 @@ export function typicalKindsOf(document: PlotDocument, devices: readonly Device[
   return kinds;
 }
 
-/** Library Typicals of these kinds the job does not hold yet (by library id or by code). */
-export function libraryChoices(document: PlotDocument, kinds: ReadonlySet<TypicalKind>): Typical[] {
+/** A door Typical an intercom runs: A9's entrance, D2's gate. Its wiring holds the intercom as a part. */
+export function intercomDoorTypical(typical: Typical): boolean {
+  return typical.kind === "door" && (typicalWiring(typical)?.parts.some((part) => part.kind === "intercom") ?? false);
+}
+
+/** Every picked Device is an intercom, so the door Typicals an intercom runs fit it too. */
+export function allIntercoms(document: PlotDocument, devices: readonly Device[]): boolean {
+  return devices.length > 0 && devices.every((device) => document.stencil.blocks.find((item) => item.id === device.blockId)?.categoryId === "intercoms");
+}
+
+/**
+ * Library Typicals of these kinds the job does not hold yet (by library id or
+ * by code). For intercoms, also the door Typicals an intercom runs (A9, D2).
+ */
+export function libraryChoices(document: PlotDocument, kinds: ReadonlySet<TypicalKind>, intercoms = false): Typical[] {
   // His saved library joins the built-in one once loaded; the next repaint shows it.
   void loadLibrary();
   const ids = new Set(document.typicals.map(libraryIdOf));
   const codes = new Set(document.typicals.map(typicalCode));
   return currentLibrary()
-    .typicals.filter((item) => kinds.has(item.kind) && !ids.has(libraryIdOf(item)) && !codes.has(typicalCode(item)))
+    .typicals.filter((item) => (kinds.has(item.kind) || (intercoms && intercomDoorTypical(item))) && !ids.has(libraryIdOf(item)) && !codes.has(typicalCode(item)))
     .sort(compareTypicals);
 }
 
