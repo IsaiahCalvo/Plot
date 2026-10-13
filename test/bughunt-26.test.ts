@@ -8,6 +8,7 @@ import { parsePlot, type PlotDocument } from "../src/document/model.ts";
 import { builtinTypicalsLibrary } from "../src/document/typicals-builtin.ts";
 import { typicalCode } from "../src/document/typicals.ts";
 import { setWarnings, setWarningText } from "../src/document/issue-checks.ts";
+import { patchingRowsOf } from "../src/document/patching.ts";
 import { panelAction } from "../src/shell/selection-panel.ts";
 
 let root = "";
@@ -52,5 +53,22 @@ describe("bughunt 26: bughunt 25's left list", () => {
     expect(words.filter((w) => w.startsWith("B01"))).toEqual(["B01 has a Device and no floor plan, so it prints on blank paper. Place a floor plan on B01, or move the Devices to a Sheet that has one."]);
     await ok("sheet", "set", JOB, "B02", "--in-set", "off");
     expect(setWarnings(docOf(JOB) as never).map(setWarningText).filter((w) => w.startsWith("B02"))).toEqual([]);
+  });
+
+  it("frees a Device's switch port when it is marked Existing or Remove after Land all (Left 4)", async () => {
+    const JOB = "Ports";
+    await ok("job", "new", JOB, "--name", "Ports");
+    await ok("closet", "add", JOB, "--floor", "1", "--room", "120");
+    await ok("device", "add", JOB, "--block", "C", "--sheet", "B01", "--at", "4,8", "--at", "6,8", "--at", "8,8");
+    await ok("closet", "land-all", JOB);
+    const ports = () => patchingRowsOf(docOf(JOB) as never).map((row) => `${row.tag} ${row.switchPort}`);
+    expect(ports()).toEqual(["C-1-01 1", "C-1-02 2", "C-1-03 3"]);
+    await ok("device", "status", JOB, "C-1-02", "existing");
+    // Port 2 is free again, so the next camera takes it and D01 has no gap.
+    await ok("device", "add", JOB, "--block", "C", "--sheet", "B01", "--at", "10,8");
+    expect(ports()).toEqual(["C-1-01 1", "C-1-03 3", "C-1-04 2"]);
+    await ok("device", "status", JOB, "C-1-03", "remove");
+    await ok("device", "add", JOB, "--block", "C", "--sheet", "B01", "--at", "12,8");
+    expect(ports()).toEqual(["C-1-01 1", "C-1-04 2", "C-1-05 3"]);
   });
 });
