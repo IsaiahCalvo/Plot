@@ -160,9 +160,29 @@ function feedItems(input: DrawInput, page: BuildingPage, trunk: Trunk, where: Pl
   const level = trunk.side === "right" && trunk.rows.some((row) => Math.abs(row.y - y) < 0.5);
   if (count && !level) {
     out.push({ kind: "tick", cx: u.x(tx), cy: u.x(y), rx: u.x(U.tickRx), ry: u.x(U.tickRy), widthPt: u.pt(U.lineW), trace });
-    out.push(...(trunk.side === "right" ? rightFeedLabel(u, tx, y, count, trunk, trace) : codeLabel(u, tx, y, count, "left", trace)));
+    out.push(...(trunk.side === "right" ? rightFeedLabel(u, tx, y, count, trunk, trace) : leftFeedLabel(u, tx, y, count, box.x, trace)));
   }
   return out;
+}
+
+/**
+ * The left feed's count, inside its closet's box (UI audit 22: the MDF's
+ * "(3) A7, (21) A1" ran out across the box's dashed side). One line when it
+ * fits between the box's side and the tick, else broken at its commas into
+ * lines stacked up over the feed.
+ */
+export function leftFeedLabel(u: Units, tx: number, y: number, count: string, boxX: number, trace: RiserTrace): RiserItem[] {
+  const room = tx - U.codeGap - boxX - 3;
+  if (widthU(count, true) <= room) return codeLabel(u, tx, y, count, "left", trace);
+  const lines: string[] = [];
+  for (const part of count.split(", ")) {
+    const last = lines.at(-1);
+    if (last !== undefined && widthU(`${last}, ${part}`, true) <= room) lines[lines.length - 1] = `${last}, ${part}`;
+    else lines.push(part);
+  }
+  const hooked = codeLabel(u, tx, y, lines[lines.length - 1]!, "left", trace);
+  const above = lines.slice(0, -1).map((value, k) => text(u.x(tx - U.codeGap), u.x(y - 5.1 - (lines.length - 1 - k) * U.linePitch), `${value},`, { size: u.pt(U.textPt), anchor: "end", trace, bold: true }));
+  return [...hooked, ...above];
 }
 
 /**

@@ -7,6 +7,7 @@ import { refreshPage, type PageWant } from "./recipes/generated.ts";
 import { reconcilePages } from "./recipes/reconcile.ts";
 import { drawingNumber, emptyTitleBlock, emptyViewport, sheetTemplateOf, titleSourceSheet, viewportBoxInches, withSetWideTitle, type Sheet, type TitleBlock } from "./sheet.ts";
 import { generatedColumn } from "./typical-drawing.ts";
+import { artReady } from "./typical-gen/art.ts";
 import { detailSheetScale, MAX_DETAIL_SCALE, SCHNEIDER_BODY_SCALE } from "./detail-layout.ts";
 import { EDC_ARCH_D_TEMPLATE } from "./template.ts";
 import { compareTypicals, TYPICAL_KIND_INFO, TYPICAL_KINDS, type Typical, type TypicalKind } from "./typicals.ts";
@@ -174,6 +175,9 @@ export function detailWants(host: Omit<DetailHost, "sections"> & { readonly sect
 const legacyTitle = (title: string): boolean => /^.+ (Details|Schedule)( \d+ of \d+)?$/.test(title);
 
 export function withDetailSheets<S extends SectionLike>(host: Omit<DetailHost, "sections"> & { readonly sections: readonly S[] }): readonly S[] {
+  // The paging measures the drawings: until the test site's art lands, the job keeps the pages it has (UI audit 22:
+  // the site opened the Sample School without L02, because unmeasured door details all fit three to L01).
+  if (!artReady()) return host.sections;
   const wanted = detailWants(host);
   const titleFrom = titleSourceSheet(host)?.titleBlock;
   let changed = false;

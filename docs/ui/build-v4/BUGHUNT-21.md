@@ -12,14 +12,13 @@ How: the Vite dev server on 127.0.0.1 with a throwaway jobs root inside the work
 
 ## Found and fixed
 
-Tests: `test/bughunt-21.test.ts` (7).
+Tests: `test/bughunt-21.test.ts` (9). Fixed in: 870b6ef (items 1 to 7) and 6fc078a (item 8).
 
 ### 1. A big site plan went on with no scale, and nothing said so (Medium)
 - Steps: Place floor plan on B03 with the site PDF, which prints "SCALE: 1" = 40'-0"".
 - Expected: the "Place at ...?" question, as on B01, at the largest standard scale that fits.
 - Got: no question; the plan went on fitted to the page at NTS. The 1,680 x 1,200 ft page fits no Viewport at 1" = 100'-0", the largest scale Plot knew, so it fell through silently.
 - Now: the engineering scales run on to 1" = 200', 300', 400', 500' and 600'-0" (the engineer's rule's faces times ten). The site PDF is offered at 1" = 200'-0" (`scale.ts`, `map-place.ts` comment).
-- Fixed in: see the hand-back.
 
 ### 2. The rail called a switch a "Switche" (Low)
 - Steps: pick SW-1-03.
@@ -83,3 +82,7 @@ Tests: `test/bughunt-21.test.ts` (7).
 - **Phone width:** B01, B03, C02, C03, G02, G05 and I01 at 390 px, no sideways scroll.
 - **Pages:** A01 to A03, B01 to B03, C01 to C03, D01, G01 to G06, H01, H02, I01, K01, L01, N01, O01, O02 and T01 read right apart from the items above. No page names P1.
 - **Same spot:** two cameras dropped on one spot were caught by Issue with Show me.
+
+## Gates
+
+tsc clean; full vitest with --maxWorkers=1: 376 files passed, 3 skipped (3,954 tests); `npm run test:walk` 97 steps, 0 failures; `npm run test:rail` 31 states, none scrolls; `npm run site:build` built; `npm run test:rebuild` every page matched (no drawText failure on this run).
