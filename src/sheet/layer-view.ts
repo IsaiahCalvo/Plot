@@ -24,9 +24,10 @@ export function layerViewOf(sheet: Sheet | undefined): PlotViewport | null {
   return vp && vp.kind !== "main" ? vp : null;
 }
 
-/** "B01/2". */
+/** "the Front doors view", by the name he gave it; "view B01/2" when it has none (UI audit 25). */
 export function layerViewName(sheet: Sheet, vp: PlotViewport): string {
-  return viewportRef(sheet, vp);
+  const title = vp.title.trim();
+  return title ? `the ${title} view` : `view ${viewportRef(sheet, vp)}`;
 }
 
 /** Hide or show Layers in one view: one undo step. */

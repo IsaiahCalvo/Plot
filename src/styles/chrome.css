@@ -1342,7 +1342,8 @@ label.dock-btn {
 }
 
 .polar-step {
-  flex: 1 1 0;
+  /* Each step as wide as its words plus the same room: equal cells crowded "22.5°" against "30°" (UI audit 25). */
+  flex: 1 1 auto;
   min-width: 0;
   height: 24px;
   padding: 0;
