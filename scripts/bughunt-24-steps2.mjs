@@ -135,6 +135,48 @@ export const steps2 = {
     } else say("no isolated row");
   },
 
+  /** Fast hands: Don't print pressed three times quickly; a hatch then Ctrl Z, Ctrl Shift Z, Ctrl Z at once. Disk, desk and button agree? */
+  async rapid(t) {
+    const { page, say } = t;
+    await t.tab("B2");
+    await page.keyboard.press("Alt+2");
+    await t.wait(600);
+    const button = page.locator('[data-layer-print="layer-cameras"]').first();
+    await button.locator("xpath=..").hover();
+    const was = t.read().layers.find((l) => l.id === "layer-cameras")?.noPrint === true;
+    for (let i = 0; i < 3; i += 1) await button.click({ delay: 10 });
+    await t.wait(2500);
+    const now = t.read().layers.find((l) => l.id === "layer-cameras")?.noPrint === true;
+    say("dont print x3: was", was, "disk now", now, "| button pressed:", await button.getAttribute("aria-pressed"), "| want", !was);
+    if (now) {
+      await button.click();
+      await t.wait(1500);
+    }
+    const vp = await page.locator("[data-viewport]").first().boundingBox();
+    await page.mouse.dblclick(vp.x + vp.width * 0.85, vp.y + vp.height * 0.85);
+    await t.wait(500);
+    const o = { x: vp.x + vp.width * 0.72, y: vp.y + vp.height * 0.12 };
+    const before = hatches(t.read(), "B2").length;
+    await typed(page, "rec");
+    await page.mouse.click(o.x, o.y);
+    await page.mouse.click(o.x + 120, o.y + 70);
+    await page.keyboard.press("Escape");
+    await typed(page, "h");
+    await page.mouse.click(o.x + 60, o.y + 35);
+    await page.keyboard.press("Escape");
+    await page.keyboard.press("Escape");
+    await page.keyboard.press("Control+z");
+    await page.keyboard.press("Control+Shift+z");
+    await page.keyboard.press("Control+z");
+    await t.wait(3000);
+    const shapes = (sheetOf(t.read(), "B2")?.shapes ?? []).map((s) => s.geom?.region ?? s.geom?.kind);
+    say("hatches", before, "->", hatches(t.read(), "B2").length, "(want", before, ") | shapes on disk:", shapes.join(","), "| drawn:", await page.locator("[data-hatch-region], [data-region='hatch'], .shape-hatch").count());
+    await t.shot("rapid");
+    await t.open();
+    await t.tab("B2");
+    say("after reload shapes:", (sheetOf(t.read(), "B2")?.shapes ?? []).map((s) => s.geom?.region ?? s.geom?.kind).join(","));
+  },
+
   /** Ctrl K finds a Device by its tag, with and without dashes, from another Sheet. */
   async search(t) {
     const { page, say } = t;
