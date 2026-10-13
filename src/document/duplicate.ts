@@ -192,6 +192,8 @@ export function cloneSheetForDuplicate(input: {
     markers: cloneMarkers(input.source.markers, clonedNotes.noteIds),
     shapes: cloneShapes(input.source.shapes),
     layerStates: cloneValue(input.source.layerStates),
+    // An isolated Sheet's copy is isolated too, so it keeps its bar, its Unisolate and Issue's warning (bughunt 24).
+    ...(input.source.layerIsolation ? { layerIsolation: cloneValue(input.source.layerIsolation) } : {}),
     // The routes come along with fresh ids; relinkDuplicatedDevices points them at the copies.
     ...(input.source.pathways?.length ? { pathways: input.source.pathways.map((pathway) => ({ ...cloneValue(pathway), id: newId() })) } : {}),
   };

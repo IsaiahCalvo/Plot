@@ -12,6 +12,8 @@ import { allIntercoms, libraryChoices, typicalKindsOf } from "../src/sheet/rail-
 import { deviceLinksSection } from "../src/sheet/typical-fields.ts";
 import { panelAction } from "../src/shell/selection-panel.ts";
 import { hiddenDeviceWords } from "../src/shell/find-commands.ts";
+import { allSheets, drawingNumber } from "../src/document/sheet.ts";
+import { setWarnings } from "../src/document/issue-checks.ts";
 
 let root = "";
 
@@ -79,5 +81,19 @@ describe("bughunt 24: the two-floor office", () => {
     expect(hiddenDeviceWords(docOf(JOB), wap.id)).toBe(`${wap.name} is on the WAPs Layer, hidden on B01. Show WAPs in the Layers panel to see it.`);
     await ok("sheet", "layer", JOB, "B01", "--unisolate");
     expect(hiddenDeviceWords(docOf(JOB), wap.id)).toBeNull();
+  });
+
+  it("copies an isolated Sheet isolated, so its copy keeps Unisolate and Issue's warning", async () => {
+    const JOB = "Office";
+    await ok("sheet", "layer", JOB, "B01", "Cameras", "--isolate");
+    await ok("sheet", "duplicate", JOB, "B01", "--floor", "2");
+    const doc = docOf(JOB);
+    const copy = allSheets(doc).find((s) => s.buildingFloor === 2)!;
+    expect(copy.layerIsolation?.layerIds).toEqual(["layer-cameras"]);
+    expect(setWarnings(doc as never).filter((w) => w.kind === "isolated").map((w) => (w as { number: string }).number)).toEqual(["B01", drawingNumber(copy.id)]);
+    await ok("sheet", "layer", JOB, drawingNumber(copy.id), "--unisolate");
+    const back = allSheets(docOf(JOB)).find((s) => s.id === copy.id)!;
+    expect(back.layerIsolation).toBeUndefined();
+    expect(back.layerStates.filter((s) => s.hidden).map((s) => s.layerId)).toEqual(allSheets(docOf(JOB)).find((s) => s.id === "B1")!.layerIsolation!.before.filter((s) => s.hidden).map((s) => s.layerId));
   });
 });

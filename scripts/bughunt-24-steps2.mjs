@@ -117,6 +117,24 @@ export const steps2 = {
     await t.shot("iso-find");
   },
 
+  /** Issue's list with Cameras still isolated on B01 and WAPs set not to print; Show me on the isolation. */
+  async issue(t) {
+    const { page, say } = t;
+    await t.tab("B2");
+    await page.locator("#print-set").click();
+    await t.wait(3000);
+    const text = (await page.locator(".print-warn").allInnerTexts()).join("\n");
+    for (const line of text.split("\n").filter(Boolean)) say("warn:", line.slice(0, 260));
+    await t.shot("issue-list");
+    const row = page.locator("li").filter({ hasText: /isolated/i }).first();
+    if (await row.count()) {
+      await row.locator("button").first().click();
+      await t.wait(1200);
+      say("after Show me: on", await page.locator("[data-sheet-tab][aria-selected='true'], [data-sheet-tab].is-active").first().getAttribute("data-sheet-tab").catch(() => "?"), "| bar:", await page.locator("[data-layer-iso]").first().innerText().catch(() => "none"));
+      await t.shot("issue-show-me");
+    } else say("no isolated row");
+  },
+
   /** Ctrl K finds a Device by its tag, with and without dashes, from another Sheet. */
   async search(t) {
     const { page, say } = t;
