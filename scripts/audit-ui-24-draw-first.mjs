@@ -1,7 +1,8 @@
 // UI audit 24: edits draw before the file saves (round 23's Left item 2).
 // Slows every save to 2.5 s, then makes ten different edits the way Isaiah
-// would. Each must show on the desk well before its save returns (under
-// 1.5 s, with the save dot still "saving"), and the job read back from the
+// would. While the walk waits for each edit to show, its save is held, so the
+// edit must show on the desk with the save dot still "saving", however busy the
+// PC (on a quiet one it shows in 0.2 to 1.3 s); the job read back from the
 // disk afterwards must hold every edit. Before the fix each edit waited for
 // the save, so it showed after about 2.5 s and a second press asked again.
 // Point it at a dev server whose PLOT_JOBS_ROOT is a throwaway folder:
@@ -124,7 +125,7 @@ const disk = {
   devices: job.devices.filter((d) => d.placement.kind === "placed" && d.placement.sheetId === "B1").length,
   devicesOnDesk: devices - 1,
 };
-const late = steps.filter((s) => !s.seen || s.ms >= 1500 || s.dot === "saved");
+const late = steps.filter((s) => !s.seen || s.dot !== "saving");
 const pass = menuTop >= 0 && late.length === 0 && errors.length === 0 && disk.sheets === disk.tabs && disk.b1Shapes === disk.shapesOnDesk && disk.devices === disk.devicesOnDesk;
 console.log(JSON.stringify({ pass, disk, late: late.map((s) => s.name), errors }));
 await browser.close();
