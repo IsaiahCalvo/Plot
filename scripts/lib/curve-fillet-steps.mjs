@@ -39,7 +39,7 @@ const wholeStep = (name, letters, draw, size, pick, expect) => ({
     await page.screenshot({ path: `${process.argv[2] ?? "docs/ui/curve-fillet"}/${name}-bar.png` });
     await click(page, kit.p.at(...pick), 300);
     // A round keeps AutoCAD's three arc grips (its ends and middle), not one per step.
-    const grips = await page.locator('[data-handle^="v"]:visible').count();
+    const grips = await page.locator('.handle-vertex[data-handle^="v"]:visible').count();
     return { wholePressed: pressed > 0, prompt, grips };
   },
   expect,
