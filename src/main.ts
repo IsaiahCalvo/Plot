@@ -218,11 +218,13 @@ import {
   renderCreateProjectDialogHtml,
   renderFileMenuHtml,
   renderLandingDeskHtml,
+  renderLandingResultsHtml,
   renderOpenPlotsDialogHtml,
   sheetNeighbors,
   toggleChrome,
   type ChromeOpen,
   type LandingPlot,
+  type LandingSort,
 } from "./sheet/chrome-ui.ts";
 import { isPaintTool, paintForTool, trackingSettings, withToolPaint } from "./document/tool-settings.ts";
 import { setTracking } from "./sheet/tracking-ui.ts";
@@ -334,6 +336,11 @@ let fieldSaveTimer: number | undefined;
  */
 let fieldSession: { key: string; label?: string } | null = null;
 let nudgeTimer: number | undefined;
+
+/** A nudge burst and a View's wheel end their own undo step when they pause, not on a paint. */
+function closesOnPause(key: string): boolean {
+  return key === "nudge" || key.startsWith("wheel:");
+}
 
 function closeFieldSession(): void {
   const open = fieldSession;
@@ -542,6 +549,38 @@ let gestureLive = false;
 let gestureOwesRender = false;
 
 const history = createHistory();
+
+/** The Projects page's search and order (UI audit 25); Open lists in the same order. */
+const landingView: { sort: LandingSort; query: string } = { sort: "saved", query: "" };
+
+function bindOpenRows(root: ParentNode): void {
+  root.querySelectorAll<HTMLButtonElement>("[data-open-path]").forEach((button) => {
+    button.addEventListener("click", () => {
+      const filePath = button.dataset.openPath;
+      if (filePath) {
+        void openExisting(filePath);
+      }
+    });
+  });
+}
+
+/** Search and the sort pick redraw the rows only, so the field keeps the cursor. */
+function bindLandingTools(): void {
+  const results = document.querySelector<HTMLElement>("[data-landing-results]");
+  if (!results) return;
+  const redraw = (): void => {
+    results.innerHTML = renderLandingResultsHtml(state.plots, landingView);
+    bindOpenRows(results);
+  };
+  document.querySelector<HTMLInputElement>("[data-landing-search]")?.addEventListener("input", (event) => {
+    landingView.query = (event.target as HTMLInputElement).value;
+    redraw();
+  });
+  document.querySelector<HTMLSelectElement>("[data-landing-sort]")?.addEventListener("change", (event) => {
+    landingView.sort = (event.target as HTMLSelectElement).value === "name" ? "name" : "saved";
+    redraw();
+  });
+}
 
 /**
  * The one door every document write goes through. It applies the action and
@@ -800,7 +839,7 @@ function render(): void {
   if (!(app instanceof HTMLElement)) {
     return;
   }
-  if (fieldSession && fieldSession.key !== "nudge" && state.focus !== "titleBlock") {
+  if (fieldSession && !closesOnPause(fieldSession.key) && state.focus !== "titleBlock") {
     // Leaving Title block mode ends the field's one undo step.
     closeFieldSession();
   }
@@ -1029,7 +1068,7 @@ function appHtml(): string {
         fileHtml,
         toast,
       })
-    : renderLandingDeskHtml({ toast, plots: state.plots });
+    : renderLandingDeskHtml({ toast, plots: state.plots, ...landingView });
   const createDialog =
     state.fileDialog === "create"
       ? renderCreateProjectDialogHtml({
@@ -1049,6 +1088,7 @@ function appHtml(): string {
           plots: state.plots,
           openPath: state.openPath,
           busy: state.busy,
+          sort: landingView.sort,
         })
       : "";
   const deleteTargets = state.document
@@ -1192,14 +1232,8 @@ function bind(): void {
       },
     });
   }
-  document.querySelectorAll<HTMLButtonElement>("[data-open-path]").forEach((button) => {
-    button.addEventListener("click", () => {
-      const filePath = button.dataset.openPath;
-      if (filePath) {
-        void openExisting(filePath);
-      }
-    });
-  });
+  bindOpenRows(document);
+  bindLandingTools();
   document.querySelectorAll<HTMLButtonElement>("[data-add-sheet]").forEach((button) => {
     button.addEventListener("click", () => {
       const letter = button.dataset.addSheet;
@@ -3394,7 +3428,8 @@ async function zoomSheetView(viewId: string, zoom: number): Promise<void> {
   }
   try {
     dragWrite(`wheel:view:${viewId}`, { type: "setSheetViewZoom", sheetId: state.selectedSheetId, viewId, zoom }, "Zoom View", "pause");
-    // Not drawn before the save (UI audit 24): a paint closes the wheel's undo step, so it would make one step per notch.
+    // Drawn before the save: a paint leaves the wheel's undo step open, so one burst of notches is one step (UI audit 25).
+    render();
     await persistOpen("Zoomed View");
     render();
   } catch (error) {

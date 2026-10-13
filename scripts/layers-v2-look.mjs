@@ -20,7 +20,7 @@ const idOf = (name) => start.devices.find((device) => device.name === name).id;
 const b01 = (job) => job.sections.flatMap((section) => section.sheets).find((sheet) => sheet.id === "B1");
 
 const browser = await chromium.launch({ executablePath: process.env.PLOT_CHROMIUM ?? "/opt/pw-browsers/chromium" });
-const page = await (await browser.newContext({ viewport: { width: 1440, height: 900 } })).newPage();
+const page = await (await browser.newContext({ viewport: { width: Number(process.env.LOOK_W ?? 1440), height: Number(process.env.LOOK_H ?? 900) } })).newPage();
 // A busy machine (ten helpers at once) can take a while to paint.
 page.setDefaultTimeout(90000);
 const errors = [];
