@@ -631,7 +631,8 @@ export function parsePatchingRows(rows: readonly PatchingExcelRow[]): PatchingEx
   const parsed: PatchingExcelRow[] = [];
   for (const row of rows) {
     const tag = normalizeTag(row.tag);
-    if (tag.length === 0) {
+    // A blank Tag on a row that holds something stays, so Apply can list it (bughunt 31).
+    if (tag.length === 0 && untaggedPatchingRows([row]).length === 0) {
       continue;
     }
 
@@ -916,6 +917,23 @@ function retagPatchingRows(rows: readonly PatchingExcelRow[], devices: readonly 
 }
 
 /**
+ * Rows with a blank Tag that hold something: an IP typed on such a row was dropped without a word
+ * (bughunt 30, left item 1). Each is listed by what it holds, so he can find it in Excel.
+ */
+function untaggedPatchingRows(rows: readonly PatchingExcelRow[]): SkippedRow[] {
+  const why = "This row has no tag, so Plot can't tell which Device it is.";
+  const order: readonly PatchingField[] = ["ip", "mac", "description", "switch", "switchPort", "patchPanelPort", "vlan", "subnetMask", "gateway"];
+  return rows.flatMap((row) => {
+    if (normalizeTag(row.tag) !== "") return [];
+    const field = order.find((key) => row[key].trim() !== "");
+    const location = (row.location ?? "").trim();
+    if (!field && !location) return [];
+    const holds = field ? `Its ${PATCHING_FIELD_LABEL[field]} is ${row[field].trim()}.` : `Its Location is ${location}.`;
+    return [{ tag: "No tag", reason: "no-tag" as const, why: `${why} ${holds}` }];
+  });
+}
+
+/**
  * Apply an Excel Patching Schedule by Tag. Survey's rules: every matching row
  * applies by the three-way rule, a new tag becomes an Unplaced Device when its
  * prefix names an IP Block (or the review step picked one), and a row Plot
@@ -930,9 +948,9 @@ export function applyPatchingExcelOn(input: {
   rooms?: AutoRooms;
 }): { devices: Device[]; copies: readonly PatchingCopyRow[]; report: ImportReport } {
   const { stencil } = input.document;
-  const retagged = retagPatchingRows(parsePatchingRows(input.rows), input.document.devices);
+  const retagged = retagPatchingRows(parsePatchingRows(input.rows).filter((row) => row.tag !== ""), input.document.devices);
   const unique = firstRowPerTag(matchTagCase(retagged.rows, input.document.devices.map((device) => device.name)));
-  const skipped: SkippedRow[] = [...retagged.skipped, ...unique.skipped];
+  const skipped: SkippedRow[] = [...untaggedPatchingRows(input.rows), ...retagged.skipped, ...unique.skipped];
   const copies = input.document.scheduleCopies.patching;
   const byTag = new Map(input.document.devices.map((device) => [device.name, device]));
   const clashes: PatchingClash[] = [];

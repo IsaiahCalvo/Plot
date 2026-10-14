@@ -16,7 +16,9 @@ export type SkipReason =
   /** One cell Plot can't use (a Mount Height of "-3"). The rest of the row came in (bughunt 23). */
   | "bad-cell"
   /** A row for a Device deleted in Plot after Plot wrote the file (bughunt 30). */
-  | "deleted";
+  | "deleted"
+  /** A row with cells filled and a blank Tag: Plot can't tell which Device it is (bughunt 31). */
+  | "no-tag";
 
 export type SkippedRow = {
   readonly tag: string;

@@ -44,6 +44,8 @@ function escapeAttr(value: string): string {
 export type PrintPrompt = Partial<RecordFields> & {
   /** Clouds that say a revision already recorded, listed while Issue records a new one (bughunt 29). */
   readonly pastClouds?: readonly PastClouds[];
+  /** The issued PDF's name before " Rev N.pdf": the open PLT's name (bughunt 31). */
+  readonly fileStem?: string;
   readonly kind: "all" | "range";
   readonly from: string;
   readonly to: string;
@@ -368,7 +370,7 @@ export function renderPrintDialogHtml(prompt: PrintPrompt, busy = false): string
           </div>
           ${draftsHtml(prompt)}
           ${setHtml(prompt)}
-          ${prompt.revNumber !== undefined ? recordHtml(prompt as RecordFields, disabled, prompt.pastClouds) : ""}
+          ${prompt.revNumber !== undefined ? recordHtml(prompt as RecordFields, disabled, prompt.pastClouds, prompt.fileStem) : ""}
           ${lockOutHtml(prompt, disabled)}
           ${overflowHtml(prompt)}
           ${unprintableHtml(prompt)}

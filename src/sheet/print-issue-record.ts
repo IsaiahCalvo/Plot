@@ -60,7 +60,7 @@ function autoDescription(number: string): string {
   return `Revision ${number}`;
 }
 
-export function recordHtml(fields: RecordFields, disabled: string, pastClouds?: readonly PastClouds[]): string {
+export function recordHtml(fields: RecordFields, disabled: string, pastClouds?: readonly PastClouds[], fileStem = "Job"): string {
   const auto = fields.revNumber.trim() !== "" && fields.revDescription === autoDescription(fields.revNumber.trim());
   const rows = FIELDS.map(
     (field) => `
@@ -72,7 +72,7 @@ export function recordHtml(fields: RecordFields, disabled: string, pastClouds?: 
     <div class="print-record">
       <label class="p-row p-check"><input type="checkbox" data-print-record ${fields.record ? "checked" : ""} ${disabled} /><span>Record this issue in the Drawing List and title blocks</span></label>
       <div class="print-record-fields" ${fields.record ? "" : "hidden"}>${rows}
-        <p class="p-note">The PDF takes the revision in its name, like "Job Rev <span data-print-rev-hint>${esc(fields.revNumber.trim() || "0")}</span>.pdf". Older ones stay in the job folder.</p>
+        <p class="p-note">The PDF takes the revision in its name, like "${esc(fileStem)} Rev <span data-print-rev-hint>${esc(fields.revNumber.trim() || "0")}</span>.pdf". Older ones stay in the job folder.</p>
         ${pastCloudsHtml(pastClouds, fields.revNumber)}
       </div>
     </div>`;
