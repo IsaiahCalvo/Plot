@@ -101,6 +101,16 @@ function nonVerkadaCamera(host: WallFieldHost, device: Device): boolean {
   return NOT_VERKADA_CAMERA.test(words) && !/verkada/i.test(deviceField(device, "model"));
 }
 
+/**
+ * A closet's recorder tag, unique in the set: NVR-1 in the first closet with a
+ * non-Verkada camera, NVR-2 in the next (bughunt 37; G02, G03 and G04 all
+ * printed NVR-1).
+ */
+function nvrTagFor(host: WallFieldHost, closet: Closet, all: readonly Closet[]): string {
+  const needs = all.filter((c) => c.key === closet.key || c.field.some((d) => nonVerkadaCamera(host, d)));
+  return `NVR-${Math.max(1, needs.findIndex((c) => c.key === closet.key) + 1)}`;
+}
+
 const item = (eq: Equipment, key: string, tag: string, byOthers: boolean, lands: Landing[] = [], deviceId?: string): GearItem => ({ ...eq, key, tag, byOthers, lands, ...(deviceId ? { deviceId } : {}) });
 
 /**
@@ -173,10 +183,11 @@ export function closetGear(host: WallFieldHost, closet: Closet, closetCount: num
   }
   // Network: the drops, and the gear's own.
   const own = wall.filter((g) => g.drops).map((g) => ({ tag: g.tag, ...(g.deviceId ? { deviceId: g.deviceId } : {}) }));
-  if (nvr) own.push({ tag: "NVR-1" });
+  const nvrTag = nvr ? nvrTagFor(host, closet, all) : undefined;
+  if (nvrTag) own.push({ tag: nvrTag });
   // Switch equipment in this closet that is no Switch Device (Land all's "SW-MDF") names the rack's switch, so G02 and the Patching Schedule agree.
   const switchNames = (host.equipment ?? []).filter((e) => e.kind === "switch" && e.closetId === closet.key && !e.deviceId && !e.typed && e.name.trim()).map((e) => e.name.trim());
-  const net = rackFor({ closet, cat6, cat6a, own, switches, switchNames, nvr, fiber: fiber || closetCount > 1, byOthers: closet.setting.network === "others", choice: closet.setting.rack ?? "auto", switchMaker: closet.setting.switchMaker ?? "aruba", edits, hidden, taken: new Set(wall.map((g) => g.tag)), rackNumber: Math.max(1, all.filter((c) => c.floor === closet.floor).findIndex((c) => c.key === closet.key) + 1) });
+  const net = rackFor({ closet, cat6, cat6a, own, switches, switchNames, nvr, fiber: fiber || closetCount > 1, byOthers: closet.setting.network === "others", choice: closet.setting.rack ?? "auto", switchMaker: closet.setting.switchMaker ?? "aruba", ...(nvrTag ? { nvrTag } : {}), edits, hidden, taken: new Set(wall.map((g) => g.tag)), rackNumber: Math.max(1, all.filter((c) => c.floor === closet.floor).findIndex((c) => c.key === closet.key) + 1) });
   if (net?.warning) warnings.push(net.warning);
   if (net?.onWall) wall.unshift(net.frame);
   if (closet.implicit) warnings.unshift("No ACP or switch is on the plan, so Plot made one closet for the whole job. Put one in the closet's room to name it.");

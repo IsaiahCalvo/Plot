@@ -32,6 +32,8 @@ export type RackInput = {
   /** The closet's own switch equipment by name ("SW-MDF", Land all's): the rack's switches take these names before SW-1 (first-use ruling 2026-10-03). */
   readonly switchNames?: readonly string[];
   readonly nvr: boolean;
+  /** The recorder's tag, unique in the set (NVR-2 in the second closet that needs one); missing is NVR-1. */
+  readonly nvrTag?: string;
   readonly fiber: boolean;
   readonly byOthers: boolean;
   /** His rack pick for the closet; missing is auto. */
@@ -92,7 +94,7 @@ export function rackFor(input: RackInput): RackOut | null {
   });
   if (left.length) top.push(make(GEAR.HCM!, "hcmx", "", false), ...left);
   left = [];
-  if (input.nvr) top.push(make(GEAR.NVR!, "nvr", "NVR-1", others));
+  if (input.nvr) top.push(make(GEAR.NVR!, "nvr", input.nvrTag ?? "NVR-1", others));
   let bottom = switches.length ? [make(GEAR.PDU!, "pdu", "PDU-1", others), make(GEAR.UPS!, "ups", "UPS-1", others)] : [];
   const edits = input.edits;
   if (edits && edits.size > 0) {
