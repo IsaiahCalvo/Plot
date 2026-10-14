@@ -125,4 +125,10 @@ describe("bughunt 26: a three-floor office with a riser", () => {
     expect(texts.some((t) => t.startsWith("Typical Terminations: Door Type B5"))).toBe(false);
     expect(texts).toContain("Door Type B5 (104) has no room here. The Access Control Point Schedule lists its terminations.");
   });
+
+  it("gives a Sheet added from Search or the phone's Add a Sheet the next floor up, as the tab's + suggests", () => {
+    // Search and the phone bar run main.ts addSheet with no card; it made B04 floor 1 on a three-floor job (desk walk).
+    const main = readFileSync("src/main.ts", "utf8");
+    expect(main).toContain('action: { type: "createSheet", section, buildingFloor: nextFloor(state.document, section) }');
+  });
 });

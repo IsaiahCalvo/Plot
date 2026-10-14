@@ -197,7 +197,7 @@ import type { DeskFocus } from "./sheet/title-block.ts";
 import { installDockFit } from "./shell/dock-fit.ts";
 import { installSheetManage } from "./sheet/sheet-bind.ts";
 import { editBarHtml, LEAVE_MODE_CODE } from "./sheet/edit-mode.ts";
-import { sheetHost } from "./sheet/sheet-manage.ts";
+import { nextFloor, sheetHost } from "./sheet/sheet-manage.ts";
 import { sheetIdAfter } from "./document/sheet-actions.ts";
 import { bindHistoryPanel, historyJump } from "./sheet/history-panel.ts";
 import { bindMarkupsPanel } from "./sheet/markups-panel.ts";
@@ -2350,7 +2350,7 @@ async function addSheet(section: SectionLetter): Promise<void> {
   try {
     const next = applyTracked({
       document: state.document,
-      action: { type: "createSheet", section, buildingFloor: state.newSheetFloor },
+      action: { type: "createSheet", section, buildingFloor: nextFloor(state.document, section) },
     });
     const created = next.sections.find((item) => item.letter === section)?.sheets.at(-1);
     state.document = next;
