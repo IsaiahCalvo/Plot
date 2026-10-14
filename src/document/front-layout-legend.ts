@@ -45,18 +45,31 @@ function symbolsColumn(out: FrontItem[], rows: readonly LegendSymbol[], x: numbe
     out.push({ kind: "hint", x, y: y + 0.3, text: "Place Devices on a plan. Each kind you place gets a row here.", sizePt: 18 });
     return;
   }
-  // SE-011's pitch is 0.21 in on ANSI B, 0.46 in here; a long list tightens to fit.
-  const rowH = Math.max(0.3, Math.min(0.55, (h - y - 0.2) / rows.length));
+  // SE-011's pitch is 0.21 in on ANSI B, 0.46 in here; a long list tightens to fit, down to 0.3 in.
+  // Past that the symbols run in two lists side by side, as the abbreviations do, so the
+  // Device Status rows stay on the page (bughunt 34).
+  const room = h - y - 0.2;
+  const cols = room / rows.length < 0.3 ? 2 : 1;
+  const per = Math.ceil(rows.length / cols);
+  const colW = w / cols;
+  // Two lists keep the tightest pitch, so the type does not grow and cut a camera's model off its name.
+  const rowH = cols > 1 ? 0.3 : Math.max(0.3, Math.min(0.55, room / per));
   // SE-011's symbols stand about 80 percent of their row.
   const size = Math.min(0.62, rowH * 1.15);
   const body = Math.min(BODY_PT, Math.max(9, rowH * 36));
-  for (const row of rows) {
+  const top = y;
+  let bottom = y;
+  rows.forEach((row, index) => {
+    const left = x + Math.floor(index / per) * colW;
+    if (index > 0 && index % per === 0) y = top;
     const mid = y + rowH / 2;
-    out.push({ kind: "figure", figure: row.figure, style, cx: x + 0.35, cy: mid, size });
-    // The name only: the codes live in Abbreviations, as on every Schneider Legend.
-    out.push(text(x + 0.95, mid + (body / 72) * 0.35, fitName(row.name, w - 1.05, body), body));
     y += rowH;
-  }
+    bottom = Math.max(bottom, y);
+    out.push({ kind: "figure", figure: row.figure, style, cx: left + 0.35, cy: mid, size });
+    // The name only: the codes live in Abbreviations, as on every Schneider Legend.
+    out.push(text(left + 0.95, mid + (body / 72) * 0.35, fitName(row.name, colW - (cols > 1 ? 1.15 : 1.05), body), body));
+  });
+  y = bottom;
   if (marks.length > 0) statusRows(out, marks, x, y + 0.15, w, body);
 }
 
@@ -267,7 +280,29 @@ function cableColumns(rows: readonly (readonly string[])[], w: number, partExtra
   return CABLE_COLUMNS.map(([label], index) => column(label, widths[index]!));
 }
 
-function cablesBlock(out: FrontItem[], cables: readonly CableType[], typicals: readonly TypicalIndexRow[], x: number, w: number, h: number): void {
+/** The lowest ink of some Legend items. */
+function lowest(items: readonly FrontItem[]): number {
+  return Math.max(0, ...items.map((item) => {
+    if (item.kind === "text" || item.kind === "hint") return item.y;
+    if (item.kind === "rule") return Math.max(item.y1, item.y2);
+    if (item.kind === "circle") return item.cy + item.r;
+    if (item.kind === "figure") return item.cy + item.size / 2;
+    if (item.kind === "box" || item.kind === "logo") return item.y + item.h;
+    return Math.max(0, ...item.points.map((point) => point.y));
+  }));
+}
+
+/** How tall Device Labeling prints in a column `w` wide. */
+function labelingHeight(labeling: Labeling, w: number): number {
+  const trial: FrontItem[] = [];
+  labelingBlock(trial, labeling, 0, 0, w);
+  return lowest(trial);
+}
+
+function cablesBlock(out: FrontItem[], cables: readonly CableType[], typicals: readonly TypicalIndexRow[], x: number, w: number, h: number, labeling: Labeling | null = null): void {
+  // Device Labeling moved here from under the abbreviations: it takes its room under the Cable Types.
+  const labelH = labeling ? labelingHeight(labeling, w) : 0;
+  const reserve = labeling ? labelH + 0.5 : 0;
   // Schneider's legend tables at the body size, 8.04 pt on 11x17; a narrow column never under 6.74 pt.
   const size = w > 11 ? BODY_PT : canvasPt(TYPE.tableI);
   let y = TOP;
@@ -289,12 +324,16 @@ function cablesBlock(out: FrontItem[], cables: readonly CableType[], typicals: r
     const extra = (width: number) => Math.max(0, width + 0.16 - w * 0.1);
     const partExtra = Math.max(extra(longestWord), Math.min(extra(longestPhrase), w * 0.313 * 0.4));
     const columns = cableColumns(rows, w, partExtra, size);
-    const done = openTable(out, { x, y, columns, rows, sizePt: size, maxY: h - 0.6 });
+    const done = openTable(out, { x, y, columns, rows, sizePt: size, maxY: h - 0.6 - reserve });
     y = done.y;
     const more = rows.length - done.shown;
     // Indented under the codes and a little clear of the last row, as SE-011 prints it.
     out.push(text(x + 0.15, y + 0.5, more > 0 ? `${more} more cable type${more === 1 ? "" : "s"} did not fit. Equivalent cable may be used with prior approval.` : "Equivalent cable may be used with prior approval.", size));
     y += 1.05;
+  }
+  if (labeling) {
+    labelingBlock(out, labeling, x, y, w);
+    y += labelH + 0.6;
   }
   if (typicals.length === 0 || y > h - 1.5) return;
   y = heading(out, x, y, w, "Typicals", HEAD_PT);
@@ -315,7 +354,11 @@ export function legendItems(input: LegendInput, x0: number, w: number, h: number
   symbolsColumn(out, input.symbols, x0, c1, h, input.symbolStyle, input.statuses);
   const x2 = x0 + c1 + gap;
   const below = abbreviationsBlock(out, input.abbreviations, x2, TOP, c2, input.labeling ? h * 0.6 : h - 0.2);
-  if (input.labeling) labelingBlock(out, input.labeling, x2, Math.max(below, TOP), c2);
-  cablesBlock(out, input.cables, input.typicals, x2 + c2 + gap, c3, h);
+  // Device Labeling sits under the abbreviations; when a long list leaves it no room above the frame's
+  // foot, it moves under the Cable Types, where SE-011 leaves the column's foot empty (bughunt 34).
+  const labelTop = Math.max(below, TOP);
+  const moved = input.labeling !== null && labelTop + labelingHeight(input.labeling, c2) > h;
+  if (input.labeling && !moved) labelingBlock(out, input.labeling, x2, labelTop, c2);
+  cablesBlock(out, input.cables, input.typicals, x2 + c2 + gap, c3, h, moved ? input.labeling : null);
   return out;
 }
