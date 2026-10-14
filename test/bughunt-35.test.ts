@@ -14,6 +14,7 @@ import { parseWorldInches } from "../src/document/scale.ts";
 import { setWarnings, setWarningText } from "../src/document/issue-checks.ts";
 import { parseTypedLength } from "../src/sheet/canvas-feedback.ts";
 import { printedNote, type CalibrateSession } from "../src/sheet/calibrate-ui.ts";
+import { deviceCableSection } from "../src/sheet/pathway-panel.ts";
 import { makePdfPage } from "./underlay-fixtures.ts";
 
 type Action = Parameters<typeof applyAction>[0]["action"];
@@ -121,6 +122,9 @@ describe("cable limits read the lengths G04 prints (bughunt 35)", () => {
     expect(over).toBeDefined();
     expect(over.lengthFt).toBe(feetOf(document, "CR-D-01-06"));
     expect(over.lengthFt).toBeGreaterThan(380);
+    // The Device card's Cable run reads the same length, so "ft over" adds up.
+    const reader = document.devices.find((device) => device.name === "CR-1-06")!;
+    expect(deviceCableSection(document, reader)).toContain(`${over.lengthFt} ft · ${over.overFt} ft over`);
   });
 
   it("warns about an estimate along a home run past the limit, not only one with no route", () => {

@@ -34,7 +34,8 @@ function note(text: string): string {
 function lengthValue(length: string | null, over: RunOver | undefined, deviceId: string): string {
   const { esc, stat } = ppKit;
   if (!over) return stat(length || "No length", `Cable to the closet end, with ${SLACK_FT} ft of slack`, liveLengthAttr("run", deviceId));
-  return `<span class="pp-static is-over" title="${esc(runOverText(over))}" data-run-over="${esc(over.deviceId)}">${esc(`${length ?? `${over.lengthFt} ft`} · ${over.overFt} ft over`)}</span>`;
+  // Over its limit, the length is the one G04 prints, backbone leg and all, so it matches "ft over" (bughunt 35).
+  return `<span class="pp-static is-over" title="${esc(runOverText(over))}" data-run-over="${esc(over.deviceId)}">${esc(`${over.lengthFt} ft · ${over.overFt} ft over`)}</span>`;
 }
 
 function overNotes(overs: readonly RunOver[]): string {
