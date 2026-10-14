@@ -441,7 +441,11 @@ export function commandPrompt(tool: DeskTool, pending: number): string {
     return pending < 3 ? "Set another point" : "Set another point, or the first point to close";
   }
 
-  if (tool === "line" || tool === "wall" || tool === "arrow" || tool === "polyline" || tool === "arc" || tool === "polygon" || tool === "pen" || tool === "freehand") {
+  // Pen and Freehand draw as you drag (streamsNow); there is no point to set.
+  if (tool === "pen" || tool === "freehand") {
+    return "Drag to draw";
+  }
+  if (tool === "line" || tool === "wall" || tool === "arrow" || tool === "polyline" || tool === "arc" || tool === "polygon") {
     return "Set the first point";
   }
   return "";

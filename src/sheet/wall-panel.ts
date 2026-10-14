@@ -33,6 +33,13 @@ function flipButtons(wallId: string, opening: Opening): string {
   return `<div class="pp-pair">${side}${hinge}</div>`;
 }
 
+// A door or window stays on its Layer and moves with its Wall, so its Layer
+// reads as plain words, as Host does, not as a grey list that never opens.
+function openingLayer(document: PlotDocument, opening: Opening): string {
+  const name = document.layers.find((layer) => layer.id === opening.layerId)?.name ?? "None";
+  return ppKit.stat(name, `Doors and windows stay on ${name}`);
+}
+
 function openingBody(document: PlotDocument, wall: Shape & { readonly geom: WallGeom }, opening: Opening, scale: number | null): string {
   const who = `data-wall-id="${ppKit.esc(wall.id)}" data-opening-id="${ppKit.esc(opening.id)}"`;
   const kinds = OPENING_KINDS.map((kind) => ({ value: kind, label: OPENING_WORD[kind], on: kind === opening.kind }));
@@ -43,7 +50,7 @@ function openingBody(document: PlotDocument, wall: Shape & { readonly geom: Wall
   const selection = `
     ${ppKit.row("Kind", ppKit.selectBox(`data-wall-select="kind" ${who}`, kinds, "Opening kind"))}
     ${number}
-    ${ppKit.row("Layer", ppKit.layerValue(document, opening.layerId))}
+    ${ppKit.row("Layer", openingLayer(document, opening))}
     ${ppKit.row("Host", ppKit.stat(`Wall, ${formatSpan(wallLength(wall.geom), scale)} long`))}`;
   const start = opening.offsetIn - opening.widthIn / 2;
   const modify = `
