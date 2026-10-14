@@ -1,7 +1,7 @@
 import { FLOOR_HINT, floorLabel, parseFloor } from "../document/floor-label.ts";
-import { nextSheetId, SECTION_LETTERS, type SectionLetter } from "../document/model.ts";
+import { nextSheetId, type SectionLetter } from "../document/model.ts";
 import { drawingNumber } from "../document/sheet.ts";
-import { addSheetAt, esc, nextFloor, sheetHost } from "./sheet-manage.ts";
+import { addSheetAt, esc, nextFloor, sectionOptions, sheetHost } from "./sheet-manage.ts";
 import { floatBeside } from "../shell/float.ts";
 import { openLeftPanel } from "../shell/chrome-state.ts";
 import { SYSTEM_DIAGRAM_SECTION, SYSTEM_DIAGRAM_TITLE } from "../document/system-diagram.ts";
@@ -84,10 +84,7 @@ export function openAddSheet(anchor: HTMLElement): void {
   const current = host.current();
   const on = current ? doc.sections.find((section) => section.sheets.some((sheet) => sheet.id === current))?.letter : undefined;
   const start: SectionLetter = on && on !== "D" ? on : "B";
-  const options = SECTION_LETTERS.map((letter) => {
-    const title = doc.sections.find((item) => item.letter === letter)?.title ?? "";
-    return `<option value="${letter}" ${letter === start ? "selected" : ""}>${letter}${title ? ` · ${esc(title)}` : ""}</option>`;
-  }).join("");
+  const options = sectionOptions(doc, start);
   const card = document.createElement("form");
   card.className = "popover sheet-add";
   card.dataset.addSheetCard = "";

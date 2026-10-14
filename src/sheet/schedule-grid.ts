@@ -126,6 +126,17 @@ function deviceOfRow(state: Live, y: number): string | null {
 }
 
 /**
+ * The column that reads medium and stays put as a wide table scrolls sideways:
+ * Tag, the Device's name on the plan, or the first column where there is no
+ * Tag (a group). The Patching Schedule puts Closet before Tag; Closet scrolls
+ * under it there (UI audit 32).
+ */
+export function keyColumnIndex(view: Pick<GridView, "columns">): number {
+  const at = view.columns.findIndex((column) => column.key === "tag");
+  return at > 0 ? at : 0;
+}
+
+/**
  * The row of the Device picked on the plan wears the accent wash, and an IP
  * or switch port used twice is marked (workflow audit 3 and 5). Classes only:
  * the grid's own selection is left alone, so the two never chase each other.
@@ -293,14 +304,16 @@ const gridTextWidth = (text: string, medium = false): number => words.width(text
 /** `names` turns a pick cell's id into the words it shows ("CR" reads "Card reader (CR)"). */
 function fitWidth(view: GridView, column: GridView["columns"][number], index: number, pick: boolean, names?: ReadonlyMap<string, string>): number {
   const shown = view.cells.map((row) => row[index] ?? "").map((value) => names?.get(value) ?? value);
-  // The first column (Tag, or the group) prints medium, as panels.css sets td[data-x="0"]; its header stays regular.
-  return fitColumnWidth(gridTextWidth, column.title, shown, pick, (text) => gridTextWidth(text, index === 0));
+  // The key column (Tag, or the group) prints medium, as panels.css sets it; its header stays regular.
+  return fitColumnWidth(gridTextWidth, column.title, shown, pick, (text) => gridTextWidth(text, index === keyColumnIndex(view)));
 }
 
 function create(input: { document: PlotDocument; kind: OpenScheduleKind; view: GridView; handlers: GridHandlers }): Live {
   const host = window.document.createElement("div");
   host.className = "sc-grid";
   host.dataset.scheduleGrid = input.kind;
+  const key = keyColumnIndex(input.view);
+  host.dataset.keyX = String(key);
   const source = typeSource(input.document, input.kind);
   const typeNames = new Map(source.flatMap((item) => (typeof item === "object" ? [[String(item.id), String(item.name)] as const] : [])));
   const isPick = (column: GridView["columns"][number]): boolean => (column.key === "type" && source.length > 0) || column.key === "typical";
@@ -308,7 +321,7 @@ function create(input: { document: PlotDocument; kind: OpenScheduleKind; view: G
   words.measure(
     input.view.columns.flatMap((column, index) => [
       { text: column.title, medium: false },
-      ...input.view.cells.map((row) => row[index] ?? "").filter(Boolean).map((value) => ({ text: (column.key === "type" ? typeNames.get(value) : undefined) ?? value, medium: index === 0 })),
+      ...input.view.cells.map((row) => row[index] ?? "").filter(Boolean).map((value) => ({ text: (column.key === "type" ? typeNames.get(value) : undefined) ?? value, medium: index === key })),
     ]),
   );
   const columns: jspreadsheet.Column[] = input.view.columns.map((column, index) => ({

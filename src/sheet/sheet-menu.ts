@@ -1,12 +1,12 @@
 import { floorLabel, floorText, parseFloor } from "../document/floor-label.ts";
-import { SECTION_LETTERS, type SectionLetter } from "../document/model.ts";
+import type { SectionLetter } from "../document/model.ts";
 import { isPatchingSheet } from "../document/patching.ts";
 import { isGeneratedPage } from "../document/page-sources.ts";
 import { drawingNumber, findSheet, holdsDevices, isAuthoredSheetKind, isInSet, type Sheet } from "../document/sheet.ts";
 import { plansOutOfFloorOrder, renumberPlan, sheetMoveRefusal } from "../document/sheet-actions.ts";
 import { openDeleteSheet } from "./sheet-delete.ts";
 import { floatBeside } from "../shell/float.ts";
-import { addSheetAt, esc, icon, menuButton, moveSheetTo, nextFloor, renameSheet, sectionOfSheet, sheetHost, sheetTitle } from "./sheet-manage.ts";
+import { addSheetAt, esc, icon, menuButton, moveSheetTo, nextFloor, renameSheet, sectionOfSheet, sectionOptions, sheetHost, sheetTitle } from "./sheet-manage.ts";
 import { keyText } from "../shell/keymap.ts";
 import { printDraftNow } from "../shell/print-draft-slot.ts";
 
@@ -71,10 +71,7 @@ export function openSheetMenu(input: { sheetId: string; x: number; y: number; an
   const patching = isPatchingSheet(sheet);
   // A Sheet Plot keeps in place (a riser, a schedule, a detail, the Patching Schedule): its moves are greyed out, and the menu says why.
   const fixed = sheetMoveRefusal(sheet);
-  const sections = SECTION_LETTERS.map((letter) => {
-    const title = doc.sections.find((item) => item.letter === letter)?.title ?? "";
-    return `<option value="${letter}" ${letter === where.letter ? "selected" : ""}>${letter}${title ? ` · ${esc(title)}` : ""}</option>`;
-  }).join("");
+  const sections = sectionOptions(doc, where.letter);
   // A page Plot makes (Cover, Legend, a schedule) has no floor: the right panel
   // leaves Floor off it, and so does this menu (UI audit 31).
   const floorField = isGeneratedPage(doc, sheet)

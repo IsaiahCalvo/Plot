@@ -2463,16 +2463,6 @@ function currentScheduleKind(): OpenScheduleKind | null {
   return state.document?.scheduleView ?? null;
 }
 
-function scheduleStatusName(kind: OpenScheduleKind): string {
-  if (kind === "camera") {
-    return "Camera Schedule";
-  }
-  if (kind === "door") {
-    return "Door Schedule";
-  }
-  return tableSpec(kind).title;
-}
-
 async function openSchedule(kind: OpenScheduleKind): Promise<void> {
   if (!state.document) {
     return;
@@ -2751,14 +2741,16 @@ async function exportScheduleXlsx(): Promise<void> {
     const shown = withAutoLocations(state.document, autoRoomsFor(state.document, rooms));
     if (isReadOnlyScheduleKind(kind)) {
       // Read off the model: the file goes out, and its white cells stay as the base the next import compares against.
-      downloadBytes(serializeModelTableXlsx(shown, kind), tableFileName(state.document.project.name, kind), "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
+      const file = tableFileName(state.document.project.name, kind);
+      downloadBytes(serializeModelTableXlsx(shown, kind), file, "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
       const copied = applyTracked({ document: state.document, action: { type: "exportSchedule", kind, rooms } });
       if (copied.scheduleCopies !== state.document.scheduleCopies) {
         state.document = copied;
         render();
         await persistOpen("Saved Schedule copy");
       }
-      setStatus(`Exported ${scheduleStatusName(kind)}`);
+      // The file's own name, so he knows what to look for in Downloads (UI audit 32).
+      setStatus(`Exported ${file}`);
       render();
       return;
     }
@@ -2768,14 +2760,11 @@ async function exportScheduleXlsx(): Promise<void> {
       action: { type: "exportSchedule", kind, rooms },
     });
     const safe = state.document.project.name.replace(/[\\/:*?"<>|]+/g, " ").trim() || "Plot";
-    downloadBytes(
-      bytes,
-      `${safe} ${kind === "camera" ? "Camera" : kind === "door" ? "Door" : "Patching"} Schedule.xlsx`,
-      "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-    );
+    const file = `${safe} ${kind === "camera" ? "Camera" : kind === "door" ? "Door" : "Patching"} Schedule.xlsx`;
+    downloadBytes(bytes, file, "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
     render();
     await persistOpen("Saved Schedule copy");
-    setStatus(`Exported ${scheduleStatusName(kind)}`);
+    setStatus(`Exported ${file}`);
   } catch (error) {
     setStatus(error instanceof Error ? error.message : "Plot can't export that Schedule", "error");
   }
