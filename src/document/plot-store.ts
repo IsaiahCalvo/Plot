@@ -28,7 +28,7 @@ import {
 } from "node:fs";
 import path from "node:path";
 import { parsePlot, serializePlot, type PlotDocument } from "./model.ts";
-import { PATCHING_TITLE, patchingTableOf, patchingXlsxPathFor } from "./patching.ts";
+import { PATCHING_TITLE, patchingExcelIdsOf, patchingTableOf, patchingXlsxPathFor } from "./patching.ts";
 import { excelHoldsEdits, workbookRows } from "./patching-sidecar.ts";
 import { writeXlsxSheet } from "./xlsx.ts";
 import { withAutoLocations, zoneRoomsOf } from "./auto-location.ts";
@@ -276,8 +276,20 @@ export function writePatchingSidecar(filePath: string, document: PlotDocument): 
   if (holdsEdits(filePath, table)) return true;
   writeFileAtomic(target, writeXlsxSheet({ sheetName: PATCHING_TITLE, rows: table }));
   mkdirSync(path.dirname(record), { recursive: true });
-  writeFileAtomic(record, JSON.stringify({ rows: table }));
+  // Each tag's Device too: a delete that closes the gap renumbers tags while his workbook keeps the old ones (bughunt 30).
+  writeFileAtomic(record, JSON.stringify({ rows: table, ids: patchingExcelIdsOf(document, table) }));
   return false;
+}
+
+/** Each tag's Device in the job's Excel as Plot last wrote it, or null for a record from before bughunt 30. */
+export function patchingExcelIds(filePath: string): Record<string, string> | null {
+  try {
+    const record = patchingRecordFor(filePath);
+    const ids = existsSync(record) ? (JSON.parse(readFileSync(record, "utf8")) as { ids?: Record<string, string> }).ids : undefined;
+    return ids && typeof ids === "object" ? ids : null;
+  } catch {
+    return null;
+  }
 }
 
 function holdsEdits(filePath: string, table: readonly (readonly string[])[]): boolean {
@@ -311,7 +323,8 @@ export function acknowledgePatchingExcel(filePath: string, stamp: string, now?: 
   const folder = backupFolderFor(filePath);
   mkdirSync(folder, { recursive: true });
   copyFileSync(target, path.join(folder, `applied-${stampFor(now ?? new Date())} ${path.basename(target)}`));
-  writeFileAtomic(patchingRecordFor(filePath), JSON.stringify({ rows }));
+  const ids = patchingExcelIds(filePath);
+  writeFileAtomic(patchingRecordFor(filePath), JSON.stringify({ rows, ...(ids ? { ids } : {}) }));
   return true;
 }
 

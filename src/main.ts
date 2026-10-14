@@ -174,7 +174,7 @@ import { installDeviceKeys, keepDeviceFocus, syncDeviceTabStop } from "./sheet/d
 import { installKeyPlace, provideKeyPlace, syncKeyPlace } from "./sheet/key-place.ts";
 import { importSummary, type ImportReport } from "./document/excel-import.ts";
 import { applyScheduleExcelOn } from "./document/schedule.ts";
-import { applyPatchingExcelOn } from "./document/patching.ts";
+import { applyPatchingExcelOn, withWroteFor } from "./document/patching.ts";
 import { actionsForEdits, gridViewOf, type GridEdit, type GridEditAction, type GridPastePlan } from "./sheet/schedule-grid-map.ts";
 import { commitGridEdits, keepScheduleOpen, pasteGridActions, pastedWords } from "./sheet/schedule-grid-commit.ts";
 import { importTableRows, tableFileRows } from "./sheet/table-import.ts";
@@ -2955,12 +2955,13 @@ async function applyJobPatchingExcel(): Promise<void> {
     return;
   }
   try {
-    const payload = await api<{ path: string; bytesBase64: string; stamp?: string }>(
+    const payload = await api<{ path: string; bytesBase64: string; stamp?: string; ids?: Record<string, string> }>(
       `/api/plots/patching-xlsx?path=${encodeURIComponent(state.openPath)}`,
     );
     const binary = atob(payload.bytesBase64);
     const bytes = Uint8Array.from(binary, (char) => char.charCodeAt(0));
-    const rows = await parsePatchingXlsx(bytes);
+    // Each row follows the Device Plot wrote it for, through a renumber since (bughunt 30).
+    const rows = withWroteFor(await parsePatchingXlsx(bytes), payload.ids);
     jobExcelApplying = payload.stamp ? { rows, stamp: payload.stamp, path: state.openPath } : null;
     await applyPatchingRows(rows);
   } catch (error) {
