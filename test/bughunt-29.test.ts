@@ -9,6 +9,7 @@ import { noteText } from "../src/document/note-refs.ts";
 import { RISER_NOTE } from "../src/document/general-notes.ts";
 import { setWarnings, setWarningText } from "../src/document/issue-checks.ts";
 import { indoorOutsideText } from "../src/document/indoor-outdoor.ts";
+import { deviceHome } from "../src/document/closet-homes.ts";
 import { setBodyFace } from "../src/document/typical-gen/geometry.ts";
 import { closetsOf } from "../src/document/wall-fields/closets.ts";
 import { closetGear } from "../src/document/wall-fields/gear.ts";
@@ -148,5 +149,21 @@ describe("bughunt 29: a revision of the Sample School", () => {
     const after = docOf(job);
     expect(allSheets(after).length).toBeGreaterThan(allSheets(before).length);
     expect(shown(after, "0")).toEqual(went);
+  });
+
+  it("keeps the Devices by the MDF's home run on the MDF when IDF 1's tag goes on the plan", async () => {
+    const job = "Tagged";
+    await ok("job", "new", job, "--name", job);
+    await ok("closet", "add", job, "--floor", "1", "--name", "MDF", "--room", "120");
+    await ok("closet", "add", job, "--floor", "1", "--name", "IDF 1", "--room", "110");
+    // The MDF shows only by the end of a home run "TO MDF" at the east end, as on the Sample School.
+    await ok("pathway", "add", job, "--sheet", "B01", "--kind", "homeRun", "--points", "24,4 26,4", "--to", "MDF");
+    await ok("device", "add", job, "--block", "WAP", "--sheet", "B01", "--at", "25,8");
+    await ok("device", "add", job, "--block", "WAP", "--sheet", "B01", "--at", "5,8");
+    await ok("closet", "spot", job, "IDF 1", "--sheet", "B01", "--at", "6,10");
+    const doc = docOf(job);
+    const home = (tag: string) => deviceHome(doc as never, doc.devices.find((d) => d.name === tag)!)?.closet.name;
+    expect(home("WAP-1-02")).toBe("IDF 1");
+    expect(home("WAP-1-01")).toBe("MDF");
   });
 });
