@@ -37,14 +37,16 @@ export type PortMove = {
   readonly deviceId: string;
   /** "Main Entry (CR-1-01)". */
   readonly door: string;
-  /** "ACP-1-01 MR52 Reader 1, lock on LPS1-1-01 output 3". */
+  /** "ACP-1-01, MR52 Position B, Reader 1, lock on LPS1-1-01 output 3"; only the lock when only the lock moved. */
   readonly from: string;
   /** Where it lands now, in the same words; "" when it lands on no port. */
   readonly to: string;
+  /** Only its lock output moved. */
+  readonly lockOnly: boolean;
 };
 
 const where = (port: IssuedPort, lock = true): string =>
-  `${port.panelTag} ${port.model} ${port.portText}${lock && port.lock ? `, lock on ${port.lock.supply} output ${port.lock.output}` : ""}`;
+  `${port.panelTag}, ${port.model} Position ${port.board}, ${port.portText}${lock && port.lock ? `, lock on ${port.lock.supply} output ${port.lock.output}` : ""}`;
 
 /** Doors that land somewhere other than where the last issue sent them. Empty before the first issue. */
 export function portsMovedSinceIssue(host: Host): PortMove[] {
@@ -67,13 +69,15 @@ export function portsMovedSinceIssue(host: Host): PortMove[] {
     // Only the lock moved: say the lock, not the port.
     const from = sameDoor ? `${was.lock ? `${was.lock.supply} output ${was.lock.output}` : "no lock output"}` : where(was);
     const to = !port ? "" : sameDoor ? (port.lock ? `${port.lock.supply} output ${port.lock.output}` : "no lock output") : where(port);
-    out.push({ revision, deviceId: door.lead.id, door: name, from, to });
+    out.push({ revision, deviceId: door.lead.id, door: name, from, to, lockOnly: !!sameDoor });
   }
   return out.sort((a, b) => a.door.localeCompare(b.door, undefined, { numeric: true }));
 }
 
 /** One line for Issue. */
 export function portMoveText(move: PortMove): string {
-  if (!move.to) return `${move.door} went out on ${move.from} in revision ${move.revision}, and now has no port. Free a port for it, or add a board.`;
-  return `${move.door} went out on ${move.from} in revision ${move.revision}. It now lands on ${move.to}, so rewire it there.`;
+  const was = `Revision ${move.revision} put it on ${move.from}`;
+  if (!move.to) return `${move.door} has no port now. ${was}. Free a port for it, or add a board.`;
+  if (move.lockOnly) return `${move.door} moves its lock to ${move.to}. ${was}, so rewire the lock.`;
+  return `${move.door} moves to ${move.to}. ${was}, so rewire it.`;
 }

@@ -31,7 +31,7 @@ import {
   linesOnPatchingSheet,
   type PatchingTableStyle,
 } from "./patching.ts";
-import { patchingPrintCell, patchingPrintedColumns } from "./patching-print.ts";
+import { patchingCellText, patchingPrintCell, patchingPrintedColumns } from "./patching-print.ts";
 import { drawTitleBlockStrip } from "./print-title-block.ts";
 import { sheetRevisionRows } from "./revisions.ts";
 import { drawMarkers } from "./print-markers.ts";
@@ -364,14 +364,9 @@ function drawPatchingTable(page: PdfPageBuilder, document: PrintDocument, sheet:
       values.forEach((value, col) => {
         const left = x + widths.slice(0, col).reduce((sum, item) => sum + item, 0);
         page.fillRgb(fill).strokeRgb("#111").lineWidthIn(0.01).rectIn(left, top, widths[col] ?? 0, dataH, "b");
-        page.textIn({
-          xIn: left + layout.cellPaddingIn,
-          yIn: patchingBaselineIn(top, dataH, layout.typePt),
-          text: value,
-          sizePt: layout.typePt,
-          font: "ArialNarrow",
-          color: "#111111",
-        });
+        // A long cell wraps inside its own box, so the next cell's fill never covers its end (bughunt 38).
+        const cell = patchingCellText(value, { top, w: widths[col] ?? 0, h: dataH }, layout.typePt, layout.cellPaddingIn);
+        for (const line of cell.lines) page.textIn({ xIn: left + layout.cellPaddingIn, yIn: line.yIn, text: line.text, sizePt: cell.sizePt, font: "ArialNarrow", color: "#111111" });
       });
     });
   }

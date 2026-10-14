@@ -13,7 +13,7 @@ import { BAND_FILL } from "../document/set-schedules/layout.ts";
 import { viewportBoxInches } from "../document/sheet.ts";
 import { autoRoomsFor, withAutoLocations } from "../document/auto-location.ts";
 import { derivedRooms } from "./derived-rooms.ts";
-import { patchingPrintCell, patchingPrintedColumns } from "../document/patching-print.ts";
+import { patchingCellText, patchingPrintCell, patchingPrintedColumns } from "../document/patching-print.ts";
 
 function esc(value: string): string {
   return value
@@ -46,6 +46,13 @@ export function renderPatchingTableSvg(input: { document: PlotDocument; sheet: S
   const widths = printed.map((column) => (column.weight / weightSum) * width);
   const fontIn = layout.typePt / 72;
   const { headerH, dataH } = patchingRowHeights(layout, lines.length, box.h);
+  // A long cell wraps inside its box, as Issue prints it (bughunt 38). Arial squeezed to 82 %, as the PDF
+  // sets Arial Narrow and the set schedules draw it, so a cell wraps on screen where it wraps on paper.
+  const cellText = (value: string, left: number, top: number, w: number): string => {
+    const cell = patchingCellText(value, { top, w, h: dataH }, layout.typePt, layout.cellPaddingIn);
+    return cell.lines.map((line) => `
+      <text x="0" y="0" transform="translate(${left + layout.cellPaddingIn} ${line.yIn}) scale(0.82 1)" font-size="${cell.sizePt / 72}" font-family="Arial, Helvetica, sans-serif" fill="#111">${esc(line.text)}</text>`).join("");
+  };
 
   const headerCells = printed.map((column) => column.header).map((header, col) => {
     const left = x + widths.slice(0, col).reduce((sum, item) => sum + item, 0);
@@ -76,8 +83,7 @@ export function renderPatchingTableSvg(input: { document: PlotDocument; sheet: S
               .map((value, col) => {
                 const left = x + widths.slice(0, col).reduce((sum, item) => sum + item, 0);
                 return `
-      <rect x="${left}" y="${top}" width="${widths[col]}" height="${dataH}" fill="${fill}" stroke="#111" stroke-width="0.01"/>
-      <text x="${left + layout.cellPaddingIn}" y="${patchingBaselineIn(top, dataH, layout.typePt)}" font-size="${fontIn}" font-family="Arial Narrow, Arial, sans-serif" fill="#111">${esc(value)}</text>`;
+      <rect x="${left}" y="${top}" width="${widths[col]}" height="${dataH}" fill="${fill}" stroke="#111" stroke-width="0.01"/>${cellText(value, left, top, widths[col] ?? 0)}`;
               })
               .join("");
           })

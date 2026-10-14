@@ -1,6 +1,7 @@
 import { printColumnsOf, type TableView } from "./schedule-placement.ts";
 import type { PatchingLine, PatchingRowView } from "./patching.ts";
 import { closetWords } from "./set-schedules/table.ts";
+import { wrapCell } from "./set-schedules/layout.ts";
 
 /**
  * What the Patching Schedule prints (slice 12 leftover): the same Print
@@ -108,4 +109,44 @@ export function sortPatchingLines(lines: readonly PatchingLine[], host: object):
   }
   flush();
   return out;
+}
+
+/** Line pitch of a wrapped cell, as the set schedules space theirs. */
+const CELL_LINE_PITCH = 1.15;
+/** A wrapped cell's words keep this far from the row's rules, in Viewport inches. */
+const CELL_WRAP_PAD_IN = 0.02;
+/** The smallest type a long cell shrinks to before it is cut short. */
+const CELL_FLOOR_PT = 6;
+
+export type PatchingCellText = { readonly sizePt: number; readonly lines: readonly { readonly text: string; readonly yIn: number }[] };
+
+/**
+ * A cell's words as the page prints them (bughunt 38): on one line when they fit, as before; a long
+ * Description or Location wraps inside its cell, then shrinks, so the next cell's fill never covers
+ * the end of it ("exterior pendant mount" was lost under Location). Past the floor the last line ends in "…".
+ * The desk and Issue both draw from this.
+ */
+export function patchingCellText(value: string, cell: { readonly top: number; readonly w: number; readonly h: number }, typePt: number, paddingIn: number): PatchingCellText {
+  const room = Math.max(0.01, cell.w - paddingIn * 2);
+  const baseline = (size: number, n: number, i: number): number => {
+    const pitch = (size / 72) * CELL_LINE_PITCH;
+    return cell.top + cell.h / 2 - ((n - 1) * pitch) / 2 + i * pitch + (size / 72) * 0.35;
+  };
+  const one = value ? wrapCell(value, room, typePt) : [""];
+  if (one.length <= 1) return { sizePt: typePt, lines: [{ text: value, yIn: baseline(typePt, 1, 0) }] };
+  const fits = (size: number, n: number): boolean => n * (size / 72) * CELL_LINE_PITCH <= cell.h - CELL_WRAP_PAD_IN * 2;
+  for (let size = typePt; size >= CELL_FLOOR_PT; size -= 0.5) {
+    const lines = size === typePt ? one : wrapCell(value, room, size);
+    if (fits(size, lines.length)) return { sizePt: size, lines: lines.map((text, i) => ({ text, yIn: baseline(size, lines.length, i) })) };
+  }
+  const size = CELL_FLOOR_PT;
+  const max = Math.max(1, Math.floor((cell.h - CELL_WRAP_PAD_IN * 2) / ((size / 72) * CELL_LINE_PITCH)));
+  const all = wrapCell(value, room, size);
+  const kept = all.slice(0, max);
+  if (all.length > max) {
+    let last = kept[max - 1]!.trimEnd();
+    while (last && wrapCell(`${last}…`, room, size).length > 1) last = last.slice(0, -1).trimEnd();
+    kept[max - 1] = `${last}…`;
+  }
+  return { sizePt: size, lines: kept.map((text, i) => ({ text, yIn: baseline(size, kept.length, i) })) };
 }
