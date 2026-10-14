@@ -105,7 +105,8 @@ export function deviceLinksSection(document: PlotDocument, picked: Device | read
     ${row("Cable", input({ edit: "device-cable", value: cable, label: "Cable", placeholder: cables.size > 1 ? "Mixed" : CABLE_HINT, data: `${who} list="pp-cable-codes" title="${CABLE_HELP}"` }), cableOverride ? `data-override` : "")}
     ${cableOverride ? row("", `${mark(true)}${reset("cable", `Typical's cable (${defaults.cable || "blank"})`)}`, "data-override-note") : ""}
     ${cableDatalistHtml(document)}`;
-  return section("links", "Typical and cable", rows, group ? `<span class="pp-kind num">${devices.length}</span>` : "");
+  // A group's count shows once, in the Selection head (UI audit 26).
+  return section("links", "Typical and cable", rows);
 }
 
 /** The Devices a field or button acts on: one, or a group's list. */

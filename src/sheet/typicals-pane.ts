@@ -35,7 +35,7 @@ function typicalRow(document: PlotDocument, typical: Typical): string {
   const facts = [count ? `${count} Device${count === 1 ? "" : "s"}` : typical.pinned ? "Pinned" : "Not used", sheet].filter(Boolean).join(" · ");
   return `<button type="button" class="sl-row ty-row" data-ty-open="${esc(typical.id)}" aria-pressed="${open}" aria-label="${esc(`${typicalCode(typical)} ${typical.subtitle || TYPICAL_KIND_INFO[typical.kind].label}, ${facts}`)}">
       <span class="ty-code num">${esc(typicalCode(typical))}</span>
-      <span class="ty-name">${esc(typical.subtitle || typical.title || TYPICAL_KIND_INFO[typical.kind].label)}</span>
+      <span class="ty-name" title="${esc(typical.subtitle || typical.title || TYPICAL_KIND_INFO[typical.kind].label)}">${esc(typical.subtitle || typical.title || TYPICAL_KIND_INFO[typical.kind].label)}</span>
       <span class="ty-facts">${esc(facts)}</span>
     </button>`;
 }
@@ -60,7 +60,7 @@ function libraryHtml(document: PlotDocument, edit: boolean): string {
     const picture = typical.drawing.kind === "image" ? " · picture" : "";
     return `<div class="ty-lib-row">
         <span class="ty-code num">${esc(typicalCode(typical))}</span>
-        <span class="ty-name">${esc(typical.subtitle || TYPICAL_KIND_INFO[typical.kind].label)}<span class="ty-facts">${esc(`${TYPICAL_KIND_INFO[typical.kind].label}${picture}`)}</span></span>
+        <span class="ty-name" title="${esc(typical.subtitle || TYPICAL_KIND_INFO[typical.kind].label)}">${esc(typical.subtitle || TYPICAL_KIND_INFO[typical.kind].label)}<span class="ty-facts">${esc(`${TYPICAL_KIND_INFO[typical.kind].label}${picture}`)}</span></span>
         <button type="button" class="p-btn is-ghost" data-ty-copy="${esc(libraryIdOf(typical))}" ${have || !edit ? "disabled" : ""}>${have ? "In job" : "Add"}</button>
       </div>`;
   });

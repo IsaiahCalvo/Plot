@@ -1029,3 +1029,9 @@ Isaiah asked (2026-10-07) why a separate blue box stood off the title block in T
 - 2026-10-14 (made by Claude, Isaiah may overrule): A blank Description on the Patching Schedule prints the camera model the Device's Typical gives when the Block's name starts with that Typical camera's maker: a Verkada CD53 dropped on the pole Typical N12 reads "Verkada CD63-E", as N01 and the Bill of Materials print it. A model typed on the Device wins, as on N01. The stock camera still reads "Camera".
 - 2026-10-14 (made by Claude, Isaiah may overrule): On a Panel Type page, a door type whose Typical Terminations have no room under the others is named in their place: "Door Type B5 (104) has no room here. The Access Control Point Schedule lists its terminations." It was left out with no word.
 - 2026-10-14 (made by Claude, Isaiah may overrule): A Sheet added from Search's "Add a Sheet" or the phone bar's takes the floor one above the Section's highest, as the tab's + card suggests. On a three-floor job it made B04 floor 1, so its Devices would take floor 1 tags and the MDF.
+
+### UI audit 26 (`docs/ui/audit-ui/ROUND-26.md`)
+
+- 2026-10-13 (made by Claude, Isaiah may overrule): A picked view's card stays on the paper. When it would run off the paper's foot it opens above the view; when there is no room there either (a phone), it slides up until its foot sits on the paper's edge, and its Layers list then opens upward. Before, Lock, Pan, Layers and Delete showed only their tops.
+- 2026-10-13 (made by Claude, Isaiah may overrule): The right rail shows a group's count once. A pick of one kind says "3 Devices" in the Selection head, as the bar over the plan does, with no "Devices 3" row and no count on Typical and cable. A mixed pick keeps the total in the head and the kinds in rows.
+- 2026-10-13 (made by Claude, Isaiah may overrule): In a Typical's Parts, the two boxes under each part name say "Maker" and "Part no." until filled. They had no label at all.

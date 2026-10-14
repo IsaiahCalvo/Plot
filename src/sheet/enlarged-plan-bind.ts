@@ -11,6 +11,7 @@ import { DOUBLE_TAP_MAX_DELAY_MS } from "./double-tap.ts";
 import { paperInchesFromClient } from "./notes.ts";
 import { pickEnlargedPlan, pickedEnlargedPlan } from "./enlarged-plan-ui.ts";
 import { bindShapeHandles, bindShapePick } from "./view-shape-bind.ts";
+import { fitViewCard, fitViewCardsOnZoom } from "./enlarged-plan-fit.ts";
 import { layersFold } from "./viewport-card.ts";
 import { resizeAbout, resizeAnchorFor } from "./handle-kit.ts";
 import type { HandleId } from "./handles.ts";
@@ -138,7 +139,12 @@ function bindFrame(input: { frame: HTMLElement; paper: HTMLElement; sheet: Sheet
   bindCard(frame, id, input.closets);
   bindShapeHandles(frame, paper, sheet, vp);
   const card = frame.querySelector<HTMLElement>("[data-enlarged-card]");
-  if (card) bindShapePick(card, sheet, id);
+  if (card) {
+    bindShapePick(card, sheet, id);
+    // The camera places the paper after this bind: fit once it has.
+    requestAnimationFrame(() => fitViewCard(card));
+    fitViewCardsOnZoom();
+  }
 }
 
 function bindCard(frame: HTMLElement, id: string, closets: readonly Closet[]): void {

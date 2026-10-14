@@ -501,14 +501,18 @@ function multiBody(document: PlotDocument, sheet: Sheet, items: readonly { kind:
   const picks = items.filter((item): item is { kind: "device" | "shape"; id: string } => item.kind === "device" || item.kind === "shape");
   const layerIds = new Set(picks.map((item) => (item.kind === "device" ? document.devices.find((d) => d.id === item.id)?.layerId : sheet.shapes.find((s) => s.id === item.id)?.layerId)));
   const layerRow = picks.length > 0 ? row("Layer", layerValue(document, layerIds.size === 1 ? ([...layerIds][0] ?? null) : null, picks)) : "";
+  // The count shows once (UI audit 26): a pick of one kind says "3 Devices" in the head;
+  // a mixed pick gives the total there and the kinds in rows.
+  const oneKind = [devices, shapeIds.length, other].filter(Boolean).length === 1;
   const rows = [
-    devices ? row("Devices", stat(String(devices))) : "",
-    shapeIds.length ? row("Shapes", stat(String(shapeIds.length))) : "",
-    other ? row("Other", stat(String(other))) : "",
+    devices && !oneKind ? row("Devices", stat(String(devices))) : "",
+    shapeIds.length && !oneKind ? row("Shapes", stat(String(shapeIds.length))) : "",
+    other && !oneKind ? row("Other", stat(String(other))) : "",
     layerRow,
     devices >= 2 ? row("Tags", `<button type="button" class="pp-btn" data-renumber-start title="Number these Devices again in walking order">${icon("renumber", 14)}Renumber…</button>`) : "",
   ].join("");
-  const count = `<span class="pp-kind num">${items.length}</span>`;
+  const kindWord = devices ? "Devices" : shapeIds.length ? "Shapes" : "items";
+  const count = oneKind ? `<span class="pp-kind">${items.length} ${kindWord}</span>` : `<span class="pp-kind num">${items.length}</span>`;
   const style = shapes.length > 0 ? section("style", "Style", styleRowsHtml(shapes) + borderRow(shapes) + textBackgroundRowHtml(shapes)) : "";
   void document;
   // Rayon's multi-select Align row: the pick's own box is the reference.
