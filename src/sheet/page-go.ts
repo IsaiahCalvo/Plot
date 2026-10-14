@@ -6,6 +6,7 @@ import { openLeftPanel } from "../shell/chrome-state.ts";
 import { repaintApp } from "../shell/contracts.ts";
 import { panelAction } from "../shell/selection-panel.ts";
 import { pageGo } from "../shell/page-card.ts";
+import { openMore, openRailWindow } from "../shell/rail-more.ts";
 import { openClosetCard } from "./closet-card.ts";
 import { linkScheduleRow } from "./schedule-grid.ts";
 import { showTitleField } from "./print-ui.ts";
@@ -40,6 +41,32 @@ function openSheetTab(sheetId: string): void {
   document.querySelector<HTMLElement>(`[data-sheet-tabs] [data-open-sheet="${CSS.escape(sheetId)}"]`)?.click();
 }
 
+/**
+ * The window or More a rail field sits in, opened first (control sweep 6): the
+ * right rail redesign moved the Legend rows into a window, and "12 kinds" on
+ * A02 flashed a row nobody could see.
+ */
+function revealInRail(el: HTMLElement): boolean {
+  const win = el.closest<HTMLElement>("[data-rail-window-pop]");
+  if (win?.hidden && win.dataset.railWindowPop) {
+    openRailWindow(win.dataset.railWindowPop);
+    return true;
+  }
+  const more = el.closest<HTMLElement>("[data-rail-more-pop]");
+  return Boolean(more?.hidden && more.dataset.railMorePop && openMore(more.dataset.railMorePop));
+}
+
+/** Focus the field (select its words), or flash the row. */
+function markFound(el: HTMLElement): void {
+  el.scrollIntoView({ block: "nearest" });
+  el.focus({ preventScroll: true });
+  if (el instanceof HTMLInputElement) el.select();
+  el.classList.remove("is-found");
+  void el.offsetWidth;
+  el.classList.add("is-found");
+  window.setTimeout(() => el.classList.remove("is-found"), 1400);
+}
+
 /** After a repaint: the right panel's field, focused and selected, or flashed when it is a row. */
 function focusPanel(selector: string): void {
   let tries = 0;
@@ -49,13 +76,9 @@ function focusPanel(selector: string): void {
       if ((tries += 1) < 20) window.setTimeout(go, 50);
       return;
     }
-    el.scrollIntoView({ block: "nearest" });
-    el.focus({ preventScroll: true });
-    if (el instanceof HTMLInputElement) el.select();
-    el.classList.remove("is-found");
-    void el.offsetWidth;
-    el.classList.add("is-found");
-    window.setTimeout(() => el.classList.remove("is-found"), 1400);
+    // A window that opens puts its own first field in focus on the next frame; this one goes after it.
+    if (revealInRail(el)) window.requestAnimationFrame(() => window.requestAnimationFrame(() => markFound(el)));
+    else markFound(el);
   };
   window.requestAnimationFrame(go);
 }

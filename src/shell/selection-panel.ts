@@ -103,6 +103,16 @@ function row(label: string, value: string, attrs = ""): string {
 }
 
 /** A read-only value: same box as an input, no fill, so it never reads as editable. */
+/**
+ * Tools whose line Plot draws its own way. Their Next shape panel showed a
+ * Stroke weight and Dash that the drawing never took (control sweep 6), so it
+ * says how they draw instead.
+ */
+const FIXED_LOOK: Partial<Record<string, string>> = {
+  divider: "A Zone divider draws as a thin gray dashed line on the Zones Layer. Draw it across a Zone to split the Zone in two.",
+  pathway: "A Pathway draws in its kind's line. Pick the kind in the command bar as you draw.",
+};
+
 function stat(value: string, why = "", attrs = ""): string {
   const title = why ? ` title="${esc(why)}"` : "";
   return `<span class="pp-static"${title}${attrs ? ` ${attrs}` : ""}>${esc(value)}</span>`;
@@ -1120,7 +1130,9 @@ export function renderSelectionSectionHtml(input: { document: PlotDocument; shee
       ? `${row("Color", stat("Black"))}${row("Stroke", stat(`${num(TRACE_STROKE.weightIn)} in`))}<p class="pp-note">Trace draws the outline in black. Polygon keeps its own color for your other shapes.</p>`
       : isPaintTool(input.tool)
         ? nextPaintRowsHtml(input.tool)
-        : renderStrokeFieldsHtml(defaultStroke());
+        : FIXED_LOOK[input.tool] !== undefined
+          ? `<p class="pp-note">${FIXED_LOOK[input.tool]}</p>`
+          : renderStrokeFieldsHtml(defaultStroke());
     body = wallToolBody(input.tool) ?? section("next", "Next shape", next);
   } else {
     body = sheetSettingsBody(input.document, sheet);

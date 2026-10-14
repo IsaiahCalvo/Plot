@@ -26,6 +26,11 @@ __pycache__/
 dist-site/
 .sweep-site/
 .sweep-site-2/
+.sweep-site-3/
+.sweep-site-4/
+.sweep-site-5/
+.r8/
+.sweep-*.log
 .sweep-jobs/
 docs/ui/control-sweep/last-run.json
 

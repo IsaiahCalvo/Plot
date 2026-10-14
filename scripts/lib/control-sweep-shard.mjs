@@ -48,7 +48,8 @@ export function resumeFrom(file, resume, retryBroken = true) {
   // never let the part move on. `--resume` alone now goes on; `--retry-broken` goes back for them.
   const finished = new Set(all.filter((r) => r.surfaceDone).map((r) => r.surface));
   const again = new Set(all.filter((r) => r.verdict === "broken" && (retryBroken || !finished.has(r.surface))).map((r) => r.surface));
-  const rows = all.filter((r) => (r.surfaceDone ? !again.has(r.surface) : r.verdict !== "broken"));
+  // A finished surface not sent back keeps its broken tries in the report (they vanished before).
+  const rows = all.filter((r) => (r.surfaceDone ? !again.has(r.surface) : r.verdict !== "broken" || !again.has(r.surface)));
   const done = new Set(rows.filter((r) => r.surfaceDone).map((r) => r.surface));
   const tried = new Set(rows.map((r) => `${r.surface}::${r.control}`));
   return { rows: rows.filter((r) => !r.surfaceDone), done, tried, marks: rows.filter((r) => r.surfaceDone) };

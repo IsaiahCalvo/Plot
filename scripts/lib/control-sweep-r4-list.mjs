@@ -32,7 +32,8 @@ export const DRAWING_LIST_CHECKS = [
       const pages = await issued(page);
       const gone = !pageOf(pages, "G06");
       const listed = /\bG06\b/.test(pageOf(pages, "A03")?.text ?? "");
-      return said(gone && !listed && pages.length === 22, `${pages.length} pages; G06 ${gone ? "not printed" : "printed"}; Drawing List ${listed ? "still lists" : "drops"} G06`);
+      // The set grew past sweep 4's 22 pages (sweep 6): the page and its list line are what count.
+      return said(gone && !listed && pages.length > 0, `${pages.length} pages; G06 ${gone ? "not printed" : "printed"}; Drawing List ${listed ? "still lists" : "drops"} G06`);
     },
   },
   {

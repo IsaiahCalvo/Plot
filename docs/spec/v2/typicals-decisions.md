@@ -850,6 +850,8 @@ Isaiah asked (2026-10-07) why a separate blue box stood off the title block in T
 
 - 2026-10-07 (made by Claude, Isaiah may overrule): Fillet and Chamfer work on a Polyline's own corner, as AutoCAD's do: click one side, then the side after the corner. Chamfer cuts the corner with a straight side. Plot's Polyline has no arc pieces, so Fillet rounds the corner with short straight sides along the arc (one every 7.5° or less); the Shape stays one Polyline. A Rectangle counts as a closed Polyline (AutoCAD draws one that way) and becomes one when a corner is rounded or cut. Radius or distance 0 on a corner that is already sharp says so and changes nothing.
 - 2026-10-07 (made by Claude, Isaiah may overrule): Align's typed name is AL, AutoCAD's ALIGN. Plot's Align still lines picked things up by an edge or spreads them (Visio's and Rayon's Align); AutoCAD's three-point ALIGN (move, turn and scale by point pairs) is not added.
+- 2026-10-14 (made by Claude, Isaiah may overrule): A Dimension's label on the desk is its paper size when that reads. Zoomed out it stops at a floor, as before, but the floor now follows the Text size picked: 9 px at 8 pt, 7 px at 6 pt, 15.75 px at 14 pt. With one 9 px floor, every Text size looked the same until you zoomed far in, so the pick seemed to do nothing. The PDF prints the paper size, as before.
+- 2026-10-14 (made by Claude, Isaiah may overrule): Search finds a closet by the words its row shows ("IDF 1 (110)") and by its room number ("110"), not only by its bare name.
 
 ### Bughunt 20 (`docs/ui/build-v4/BUGHUNT-20.md`)
 

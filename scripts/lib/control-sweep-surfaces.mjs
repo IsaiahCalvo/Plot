@@ -10,6 +10,7 @@ import { RERUN4, ROUND4_SURFACES } from "./control-sweep-round4.mjs";
 import { ROUND5_SURFACES } from "./control-sweep-round5.mjs";
 import { ROUND6_SURFACES } from "./control-sweep-round6.mjs";
 import { RAIL_SURFACES } from "./control-sweep-rail.mjs";
+import { ROUND8_SURFACES } from "./control-sweep-round8.mjs";
 
 const LEFT_PANELS = ["sheets", "layers", "stencil", "schedules", "typicals", "closets", "links", "notes", "markups", "history"];
 
@@ -50,4 +51,6 @@ export const SURFACES = [
   // Sweep 6: Fillet and Chamfer on a Polyline's own corner, and Align by AL.
   .concat(ROUND6_SURFACES)
   // Sweep 7: the right rail's new doors (Project window, More, dock Tool sets, list windows).
-  .concat(RAIL_SURFACES);
+  .concat(RAIL_SURFACES)
+  // Sweep 6, round 8: Hatch v2, snap and polar tracking, a Layer row's More menu, a schedule's Print menu.
+  .concat(ROUND8_SURFACES);
