@@ -46,3 +46,12 @@ What `plot` did: `sheet add` B03 Second Floor Plan with the upper floor plan; `c
 Other helpers ran beside this hunt. Shared: `docs/spec/v2/typicals-decisions.md` (appended), `src/sheet/print-ui.ts` (one line in the Show me list, one prompt field). UI audit 30's door Layer row and opening right-click words were not touched.
 
 ## Gates
+
+Run on the branch with every fix, in the shared heavy slots:
+
+- `npx tsc --noEmit`: clean.
+- `npx vitest run --maxWorkers=1`: 408 files passed, 3 skipped; 4,174 tests passed, 3 skipped.
+- `npm run test:walk` (throwaway jobs root): 97 steps, 0 failures.
+- `npm run test:rail`: passed at 1366 x 768, 33 states, none scrolls.
+- `npm run test:rebuild`: 25 of 25 pages match.
+- `npm run site:build`: built (37 files, 13.84 MB).
