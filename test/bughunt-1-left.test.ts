@@ -47,7 +47,10 @@ describe("the reset sample jobs issue clean (finding 12)", () => {
       // Spec-fact gaps too (Bughunt 2): every placed Device has its facts from a Typical, its door's, or its panel layout.
       // Except L01's flag on A1's Schneider sentence about a fail-secure lock (UI audit 13, Left 2): it
       // stays until Isaiah rules on A1's words, and it is the only one.
-      expect(prompt.sets?.filter((warning) => warning.kind !== "lockWords")).toEqual([]);
+      // And CR-1-02's reader cable, about 270 ft by Plot's estimate on a 250 ft cable: bughunt 35 checks
+      // every estimate, and this one is real (BUGHUNT-35.md, Left). It is the only one.
+      const reader = (warning: NonNullable<typeof prompt.sets>[number]) => warning.kind === "estimateTooLong" && warning.over.cableTag === "CR-D-01-02";
+      expect(prompt.sets?.filter((warning) => warning.kind !== "lockWords" && !reader(warning))).toEqual([]);
       for (const warning of prompt.sets ?? []) if (warning.kind === "lockWords") expect(warning.clash.typical).toBe("A1");
       expect(prompt.tbd).toEqual([]);
       expect(prompt.network).toEqual([]);
