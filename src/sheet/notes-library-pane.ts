@@ -22,12 +22,26 @@ export function notePrintsHtml(host: NoteRefHost | undefined, text: string): str
   return `<p class="nl-prints"><span class="nl-prints-label">Prints:</span> ${esc(shown)}</p>${warn}${draft}`;
 }
 
+const REMOVE_TIP = "Remove the picked note from your library";
+const KEEP_TIP = "Plot's own notes stay. Pick a note you saved to remove it.";
+
+/** Remove works on a note he saved, not on one Plot ships. */
+function syncRemove(select: HTMLSelectElement): void {
+  const remove = select.closest("[data-notes-library]")?.querySelector<HTMLButtonElement>("[data-nl-lib-remove]");
+  if (!remove) return;
+  const mine = select.selectedOptions[0]?.hasAttribute("data-mine") ?? false;
+  remove.disabled = !mine;
+  remove.title = mine ? REMOVE_TIP : KEEP_TIP;
+}
+
 /** The library block under the list: pick a note and Add, or save the picked note by name. */
 export function notesLibraryHtml(sheet: Sheet, pickedNoteId: string | null): string {
   const frame = sheet.notes;
   if (!frame) return "";
   const notes = libraryNotes();
-  const options = notes.map((note) => `<option value="${esc(note.name)}" title="${esc(note.text)}">${esc(note.name)}${note.mine ? " (yours)" : ""}</option>`).join("");
+  const options = notes.map((note) => `<option value="${esc(note.name)}" title="${esc(note.text)}" ${note.mine ? "data-mine" : ""}>${esc(note.name)}${note.mine ? " (yours)" : ""}</option>`).join("");
+  // Plot's own notes stay, so Remove only works on one you saved (control sweep 6: it pressed and refused).
+  const removable = Boolean(notes[0]?.mine);
   const picked = frame.notes.find((note) => note.id === pickedNoteId);
   const save = picked?.text.trim()
     ? `<div class="nl-lib-row"><label class="pp-input nl-lib-name"><input type="text" data-nl-lib-name spellcheck="false" autocomplete="off" maxlength="60" placeholder="Name, like Field verify" aria-label="Name for note ${picked.number} in the library" /></label><button type="button" class="p-btn" data-nl-lib-save="${esc(picked.id)}">Save note ${picked.number}</button></div>`
@@ -35,7 +49,7 @@ export function notesLibraryHtml(sheet: Sheet, pickedNoteId: string | null): str
   return `
     <div class="nl-lib" data-notes-library data-sheet-id="${esc(sheet.id)}">
       <p class="nl-lib-head">EDC notes library</p>
-      <div class="nl-lib-row"><span class="pp-select nl-lib-pick"><select data-nl-lib-pick aria-label="A note from the EDC library">${options}</select><svg class="pp-caret" viewBox="0 0 12 12" aria-hidden="true"><path d="m3 4.5 3 3 3-3"/></svg></span><button type="button" class="p-btn" data-nl-lib-add>Add</button><button type="button" class="p-btn" data-nl-lib-remove title="Remove the picked note from your library">Remove</button></div>
+      <div class="nl-lib-row"><span class="pp-select nl-lib-pick"><select data-nl-lib-pick aria-label="A note from the EDC library">${options}</select><svg class="pp-caret" viewBox="0 0 12 12" aria-hidden="true"><path d="m3 4.5 3 3 3-3"/></svg></span><button type="button" class="p-btn" data-nl-lib-add>Add</button><button type="button" class="p-btn" data-nl-lib-remove title="${removable ? REMOVE_TIP : KEEP_TIP}" ${removable ? "" : "disabled"}>Remove</button></div>
       ${save}
       <p class="nl-hint">Type { in a note, or press Insert page, to pick a page. The note prints that page's number, even after the Sheets renumber.</p>
     </div>`;
@@ -98,6 +112,9 @@ export function installNotesLibraryPane(): void {
   void loadNotesLibrary();
   onNotesLibraryChange(() => repaintApp.peek()?.());
   document.addEventListener("click", (event) => void onClick(event));
+  document.addEventListener("change", (event) => {
+    if (event.target instanceof HTMLSelectElement && event.target.matches("[data-nl-lib-pick]")) syncRemove(event.target);
+  });
   // What a note prints follows his typing: the list keeps its caret, so it does not repaint per key.
   document.addEventListener("input", (event) => {
     const field = event.target instanceof HTMLTextAreaElement && event.target.dataset.nlText !== undefined ? event.target : null;
