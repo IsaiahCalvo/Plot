@@ -74,6 +74,7 @@ export function notesLiveHtml(): string {
   return `
     <div class="nl-live" data-notes-live>
       <p class="nl-lib-head">Page numbers in notes</p>
+      <p class="nl-hint">Type { in a note, or press Insert page, to pick a page. The note prints that page's number, even after the Sheets renumber.</p>
       <div class="nl-lib-row"><button type="button" class="p-btn" data-nl-live-run>Make page numbers live</button></div>
       <div role="status">${body}</div>
     </div>`;

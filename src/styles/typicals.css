@@ -252,6 +252,17 @@
   padding: 0 0 0 var(--sp-2);
 }
 
+/* Search at the library's head, as Rayon's libraries have; rows it hides take no room. */
+.ty-lib-search {
+  flex: none;
+  margin-bottom: var(--sp-05);
+}
+
+.ty-lib-row[hidden],
+.ty-lib-none[hidden] {
+  display: none;
+}
+
 .ty-cable-row {
   display: grid;
   grid-template-columns: 56px minmax(0, 1fr) auto;

@@ -1025,3 +1025,9 @@ Isaiah asked (2026-10-07) why a separate blue box stood off the title block in T
 - 2026-10-13 (made by Claude, Isaiah may overrule): A picked view's card stays on the paper. When it would run off the paper's foot it opens above the view; when there is no room there either (a phone), it slides up until its foot sits on the paper's edge, and its Layers list then opens upward. Before, Lock, Pan, Layers and Delete showed only their tops.
 - 2026-10-13 (made by Claude, Isaiah may overrule): The right rail shows a group's count once. A pick of one kind says "3 Devices" in the Selection head, as the bar over the plan does, with no "Devices 3" row and no count on Typical and cable. A mixed pick keeps the total in the head and the kinds in rows.
 - 2026-10-13 (made by Claude, Isaiah may overrule): In a Typical's Parts, the two boxes under each part name say "Maker" and "Part no." until filled. They had no label at all.
+
+### UI audit 27 (`docs/ui/audit-ui/ROUND-27.md`)
+
+- 2026-10-14 (made by Claude, Isaiah may overrule): The EDC library in the Typicals panel has a Search field at its head, "Search by code or name", like Rayon's libraries and the Stencil. It filters as you type and matches the start of any word in the code, the name or the kind, so "a1" finds A1 and A10 and "card" finds the card reader doors. Esc clears it. With no match it says "Nothing in the library matches “zzz”." The words stay after an Add or any other repaint.
+- 2026-10-14 (made by Claude, Isaiah may overrule): In the Notes pane, a note with no Markers shows no count. Each note showed a grey "0" at its right with nothing to say what it counted; a note with Markers still shows how many.
+- 2026-10-14 (made by Claude, Isaiah may overrule): The Notes pane's "Type { in a note, or press Insert page…" hint sits under Page numbers in notes, where it belongs, not under the EDC notes library.
