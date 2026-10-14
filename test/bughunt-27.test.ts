@@ -6,6 +6,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { runCommand } from "../src/agent/commands.ts";
 import { parsePlot, type PlotDocument } from "../src/document/model.ts";
 import { bomSchedule } from "../src/document/set-schedules/bom.ts";
+import { accessSchedule } from "../src/document/set-schedules/access.ts";
 import { resolveNoteText } from "../src/document/note-refs.ts";
 import { allSheets, drawingNumber } from "../src/document/sheet.ts";
 import { panelSheetColumn } from "../src/document/panel-sheets.ts";
@@ -116,6 +117,20 @@ describe("bughunt 27: a small retail store with an IDF only", () => {
     // The Cable Schedule's zone line names the speakers by their new code.
     const zone = cableSchedule(doc as never).groups.flatMap((g) => g.rows).find((row) => row.cells.includes("AMP-1-01") && row.cells.some((c) => c.includes("Speakers")));
     expect(zone?.cells.join(" ")).toContain("Zone Sales Speakers (Type V1)");
+  });
+
+  it("names a wireless lock's gateway as its Access Control Board on I01, as Schneider's I02 does", async () => {
+    const JOB = "Wireless";
+    await ok("job", "new", JOB, "--name", "Wireless");
+    await ok("block", "add", JOB, "--name", "GW", "--figure", "gateway", "--category", "Wireless Locks", "--typical", "M4");
+    await ok("device", "add", JOB, "--block", "GW", "--sheet", "B01", "--at", "8,8");
+    await ok("device", "add", JOB, "--block", "CR", "--sheet", "B01", "--at", "9,8", "--door", "104", "--typical", "C1");
+    await ok("device", "add", JOB, "--block", "ACP", "--sheet", "B01", "--at", "10,8");
+    await ok("panel", "set", JOB, "ACP-1-01", "--model", "AC42");
+    const table = accessSchedule(docOf(JOB) as never);
+    const board = table.columns.findIndex((column) => column.key === "boardName");
+    const row = table.groups.flatMap((group) => group.rows).find((one) => one.cells.includes("104"))!;
+    expect(row.cells[board]).toBe("GW-1-01");
   });
 
   it("names a door by its card reader on the Bill of Materials, not its door contact", async () => {

@@ -166,6 +166,18 @@ function landedBoardText(landing: Landing): string {
 }
 
 /** "A (MR52)": the board's position in the panel and its model, as Section H names it. */
+/**
+ * A wireless lock's Access Control Board is the gateway it talks to by radio,
+ * as Schneider's I02 prints "GW-C-01" there (bughunt 27: Plot left it blank).
+ */
+function gatewayOf(host: SetScheduleHost, door: AccessDoor): string {
+  for (const build of panelJob(host as unknown as PanelHost).builds) {
+    const hit = build.wireless.find((item) => item.door.members.some((member) => member.id === door.lead.id));
+    if (hit) return hit.gateway.name;
+  }
+  return "";
+}
+
 function boardName(landing: Landing | null): string {
   const board = landing?.board;
   return board ? `${board.position} (${board.product.model})` : landing ? "No free port" : "";
@@ -349,7 +361,7 @@ function doorRow(host: SetScheduleHost, door: AccessDoor, partners: ReadonlyMap<
       door.door,
       floorLabel(door.lead.buildingFloor),
       room,
-      boardName(landingOf(host, door)),
+      boardName(landingOf(host, door)) || gatewayOf(host, door),
       deviceListText(host, door),
       firstOf(door, (device) => bubbleCableText(host, device)),
       partnerBoardText(host, boardText(cables, landingOf(host, door)), partners.get(door.lead.id)),
