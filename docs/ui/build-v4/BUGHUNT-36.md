@@ -31,13 +31,13 @@ Tests: `test/bughunt-36.test.ts` (6). Each fails before its fix and passes after
 ## Left, with a recommendation
 
 1. **Each closet's wall layout draws its own "NVR-1" (Low).** Any closet whose cameras include a non-Verkada one gets an NVR, and all of them are tagged NVR-1, so Oak Campus prints NVR-1 on G02, G03 and G04. Recommend: one NVR in the MDF for the job's non-Verkada cameras, or number them per closet (NVR-1, NVR-2).
-2. **At phone width, Show me leaves the File drawer open over the plan (Low).** The pick is made, but the drawer that opened Issue still covers the lower half. Recommend: close the phone drawer when a Show me opens a Sheet.
+2. **At phone width, Show me left the File drawer open over the plan (Low).** The pick was made, but the drawer that opened Issue still covered the lower half. UI audit 39, merged at the end of this hunt, closes the drawer when Issue opens; checked again after the merge.
 3. **A Gym door lands on the MDF's panel in Main (Low, already warned).** Issue says "Gym has no panel"; it is the check working. No change.
 4. **Bughunt 35's other left items** (floor-change renumbering, blank note numbering, a no-maker door on a panel, D01's "Camera", the panic-bar exit, elevator Typicals, the stacked IDF, A1's fail-secure words): stand as they were.
 
 ## Overlaps
 
-UI audit 38 ran beside this hunt on the Stencil sheet on phones, category counts, History step names and the Issue dialog's group heading ("3 things to check"); this hunt stayed out of those files' changes. Shared: `src/sheet/print-ui.ts` (audit 38 renamed the group heading; this hunt added the Show me picks) and `docs/spec/v2/typicals-decisions.md` (both sections appended); the merge kept both.
+UI audit 38 and then UI audit 39 ran beside this hunt; audit 38 on the Stencil sheet on phones, category counts, History step names and the Issue dialog's group heading ("3 things to check"), and audit 39 on Issue from the phone's File drawer and its Page range. This hunt stayed out of their changes. Shared: `src/sheet/print-ui.ts` and `src/main.ts` (the audits renamed the group heading, closed the drawer and named the range; this hunt added the Show me picks) and `docs/spec/v2/typicals-decisions.md` (both sections appended); the merge kept both.
 
 ## Gates
 

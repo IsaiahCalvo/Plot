@@ -33,8 +33,9 @@
 ## Gates
 
 - `tsc`: clean.
-- Full vitest, one worker: see the hand-back.
-- `npm run test:walk`, `npm run test:rail`, `npm run test:rebuild`, `npm run site:build`: see the hand-back.
+- Full vitest, one worker, after merging bughunt 35: 4277 passed, 3 skipped, none failed (422 files). New: `test/ui-audit-38.test.ts` (the four History names on the Sample School, the phone sheet's height rule, no category counts, the warnings group's head, the groups' spacing and the foot reaching the dialog's edge).
+- `npm run test:walk`: 97 steps, 0 failures. `npm run test:rail`: 33 states at 1366 x 768, none scrolls.
+- `npm run test:rebuild`: 25 of 25 pages match. `npm run site:build`: 37 files, 13.86 MB.
 
 ## Left, ranked by how much they cost
 

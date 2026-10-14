@@ -1937,6 +1937,8 @@ function openPrintPrompt(): void {
   // The hint names the file Issue writes: the open PLT's name, else the Project's (bughunt 31).
   const fileStem = (state.openPath ? fileNameFromRelativePath(state.openPath) : state.document.project.name).replace(/\.(plt|pdf)$/i, "").trim();
   state.printPrompt = { ...printPromptFrom(state.document), ...(fileStem ? { fileStem } : {}) };
+  // On a phone the File drawer it came from would stay open behind it, its edge at the dialog's side (UI audit 39).
+  closePhoneDrawer();
   render();
 }
 
@@ -5421,6 +5423,7 @@ function openCreateDialog(): void {
   }
   nameFollowsFolder = state.projectName.trim() === "" || state.projectName === state.jobFolder;
   closeChromeMenus();
+  closePhoneDrawer();
   state.fileDialog = "create";
   state.jobError = "";
   state.nameError = "";
@@ -5430,6 +5433,7 @@ function openCreateDialog(): void {
 
 async function openPlotsDialog(): Promise<void> {
   closeChromeMenus();
+  closePhoneDrawer();
   state.fileDialog = "open";
   await refreshAllPlots({ quiet: true });
 }
