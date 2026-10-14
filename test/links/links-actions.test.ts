@@ -62,7 +62,7 @@ describe("ports and tags", () => {
     expect(texts(doc).filter((text) => text.startsWith("Port taken"))).toEqual([]);
     // A tech punches C-1-02 straight into switch port 1, where PP-1's cord already plugs in.
     doc = act(doc, { type: "editPatchingField", deviceId: b!.id, field: "switchPort", value: "1" });
-    expect(texts(doc).filter((text) => text.startsWith("Port taken"))).toEqual(["Port taken: C-1-02 and a patch cord both land on SW1 port 1."]);
+    expect(texts(doc).filter((text) => text.startsWith("Port taken"))).toEqual(["Port taken: C-1-02 and C-1-01's patch cord both land on SW1 port 1."]);
   });
 
   it("keeps one tag for a Device's two cables of one code, with no -2", () => {

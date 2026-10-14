@@ -105,6 +105,21 @@ function checkRuns(host: CheckHost, devices: ReadonlyMap<string, Device>): Model
       }
     }
   }
+  // The Device a patch cord serves: the one whose cable lands on the cord's patch panel port (bughunt 38).
+  // When two cables share that port, the first keeps the cord (links/patch.ts), and the clash is its own finding.
+  const cableOnPanel = new Map<string, Device>();
+  for (const run of runsOf(host)) {
+    const device = run.a.kind === "device" ? devices.get(run.a.deviceId) : undefined;
+    const key = run.cord ? null : landedOn(run.b);
+    if (device && key && findEquipment(host, (run.b as { equipmentId: string }).equipmentId)?.kind === "patchPanel" && !cableOnPanel.has(key)) cableOnPanel.set(key, device);
+  }
+  const cordDevice = (run: CableRun): Device | undefined => {
+    for (const end of [run.a, run.b]) {
+      const key = landedOn(end);
+      if (key && cableOnPanel.has(key)) return cableOnPanel.get(key);
+    }
+    return undefined;
+  };
   for (const [key, runs] of onPort) {
     const [equipmentId, port] = key.split("\u0000") as [string, string];
     // A patch panel port takes one cable behind and one cord in front; any other port is one jack.
@@ -114,11 +129,13 @@ function checkRuns(host: CheckHost, devices: ReadonlyMap<string, Device>): Model
     const where = endText(host, { kind: "port", equipmentId, port });
     // Devices first, cords last: "C-1-02 and a patch cord".
     const named = (panel && runs.length - cords >= 2 ? runs.filter((run) => !run.cord) : runs).slice().sort((x, y) => Number(Boolean(x.cord)) - Number(Boolean(y.cord)));
-    const who = named.map((run) => (run.cord ? "a patch cord" : (run.a.kind === "device" ? devices.get(run.a.deviceId)?.name : undefined) ?? cableName(host, run)));
+    // A cord says whose it is: "C-1-09's patch cord and C-1-10's patch cord" told nobody which two before.
+    const who = named.map((run) => (run.cord ? (cordDevice(run) ? `${cordDevice(run)!.name}'s patch cord` : "a patch cord") : (run.a.kind === "device" ? devices.get(run.a.deviceId)?.name : undefined) ?? cableName(host, run)));
     const list = who.length === 2 ? `${who[0]} and ${who[1]} both` : `${who.slice(0, -1).join(", ")} and ${who.at(-1)} all`;
     const sentence = `${list.charAt(0).toUpperCase()}${list.slice(1)} land on ${where}.`;
     const first = runs.find((run) => run.a.kind === "device");
-    out.push(finding("Port taken", `taken:${key}`, sentence, { equipmentId, ...(first?.a.kind === "device" ? { deviceId: first.a.deviceId } : {}) }));
+    const shown = first?.a.kind === "device" ? first.a.deviceId : runs.map(cordDevice).find(Boolean)?.id;
+    out.push(finding("Port taken", `taken:${key}`, sentence, { equipmentId, ...(shown ? { deviceId: shown } : {}) }));
   }
   return out;
 }

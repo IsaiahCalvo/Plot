@@ -59,11 +59,18 @@ export function networkWarnings(document: PlotDocument): NetworkWarning[] {
   const out: NetworkWarning[] = [...ports];
   const devices = ipDevicesOf(document);
   const firstWithIp = new Map<string, string>();
+  const firstWithMac = new Map<string, string>();
   for (const device of devices) {
     for (const [key, label] of NETWORK_FIELDS) {
       const value = device.patch[key].trim();
       if (value && networkCellProblem(key, value)) out.push({ deviceId: device.id, tag: device.name, text: `${label} ${value} is not a real ${key === "mac" ? "MAC address" : key === "subnetMask" ? "subnet mask" : "IPv4 address"}.` });
     }
+    // A MAC is one device's own: two rows with one MAC is a cell copied down in Excel (bughunt 38).
+    const mac = device.patch.mac.trim();
+    const macKey = MAC.test(mac) ? mac.replace(/[:-]/g, "").toLowerCase() : "";
+    const twin = macKey ? firstWithMac.get(macKey) : undefined;
+    if (twin) out.push({ deviceId: device.id, tag: device.name, text: `MAC ${mac} is also ${twin}'s.` });
+    else if (macKey) firstWithMac.set(macKey, device.name);
     const ip = device.patch.ip.trim();
     if (!ip) continue;
     const other = firstWithIp.get(ip);

@@ -6,6 +6,11 @@ import { applyAction, type PlotAction, type PlotDocument } from "../src/document
 import { panelJob } from "../src/document/panel-layout/index.ts";
 import { setWarnings, setWarningText } from "../src/document/issue-checks.ts";
 import { parseSetIssues } from "../src/document/front-matter.ts";
+import { allSheets } from "../src/document/sheet.ts";
+import { isPatchingSheet } from "../src/document/patching.ts";
+import { renderPatchingTableSvg } from "../src/sheet/patching-table.ts";
+import { networkWarnings } from "../src/document/issue-network.ts";
+import { modelFindings } from "../src/document/links/document.ts";
 
 let school: PlotDocument | null = null;
 const sample = (): PlotDocument => (school ??= sampleSchool(readFileSync("scripts/demo/demo-floor-plan.pdf"), readFileSync("scripts/demo/demo-aerial.png")));
@@ -83,5 +88,45 @@ describe("bughunt 37's left item 2: a door half-removed in an older job", { time
     const half = { ...sample(), devices: sample().devices.map((device) => (device.id === id ? { ...device, status: "remove" as const } : device)) };
     expect(warnings(half, "halfRemoved")).toEqual(["DC-1-04 is New, but its reader CR-1-04 is Remove, so its cable is gone. Mark DC-1-04 Remove too, or CR-1-04 New."]);
     expect(warnings(mark(sample(), "remove", "CR-1-04"), "halfRemoved")).toEqual([]);
+  });
+});
+
+// Part 2: the installer's Patching Schedule on a filled-in job.
+const edit = (document: PlotDocument, name: string, field: string, value: string, type = "editPatchingField") =>
+  applyAction({ document, action: { type, deviceId: idsOf(document, name)[0], field, value } as PlotAction });
+
+describe("the Patching Schedule the installer reads", { timeout: 120000 }, () => {
+  beforeAll(() => {
+    sample();
+  }, 180000);
+
+  it("wraps a long Description and Location inside their own cells, so no words hide under the next cell", () => {
+    const long = "Verkada CH52-E multisensor camera, 4 x 5MP, exterior pendant mount on the gym wall";
+    const room = "Corridor outside Classroom 104 and the Science Lab";
+    let doc = edit(sample(), "C-1-05", "description", long, "editScheduleField");
+    doc = edit(doc, "C-1-05", "location", room, "editScheduleField");
+    const sheet = allSheets(doc).filter(isPatchingSheet)[0]!;
+    const words = [...renderPatchingTableSvg({ document: doc, sheet }).matchAll(/<text [^>]*>([^<]*)</g)].map((match) => match[1]!);
+    expect(words).not.toContain(long);
+    expect(words).not.toContain(room);
+    const at = words.findIndex((text) => long.startsWith(text) && text.length > 8);
+    expect(`${words[at]} ${words[at + 1]}`.replace(/\s+/g, " ")).toBe(long);
+    // A short cell prints on one line, as before.
+    expect(words).toContain("SW-1-01");
+  });
+
+  it("names whose patch cords share a switch port", () => {
+    const port = sample().devices.find((device) => device.name === "C-1-05")!.patch.switchPort;
+    let doc = edit(sample(), "C-1-05", "patchPanelPort", "PP-05");
+    doc = edit(doc, "C-1-06", "patchPanelPort", "PP-06");
+    doc = edit(doc, "C-1-06", "switchPort", port);
+    const taken = modelFindings(doc).map((one) => one.text).filter((text) => text.includes("patch cord"));
+    expect(taken).toEqual([`Port taken: C-1-05's patch cord and C-1-06's patch cord both land on SW-1-01 port ${port}.`]);
+  });
+
+  it("warns when two Devices have one MAC, as from a cell copied down in Excel", () => {
+    let doc = edit(sample(), "C-1-05", "mac", "00:1A:2B:3C:4D:5E");
+    doc = edit(doc, "C-1-06", "mac", "00-1a-2b-3c-4d-5e");
+    expect(networkWarnings(doc).map((one) => `${one.tag}: ${one.text}`)).toContain("C-1-06: MAC 00-1a-2b-3c-4d-5e is also C-1-05's.");
   });
 });
