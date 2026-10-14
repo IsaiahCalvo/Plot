@@ -10,6 +10,7 @@ import { STATUS_WORDS } from "./device-status.ts";
 import { revisionStepName } from "./revision-actions.ts";
 import { wiringStepName } from "./typical-wiring.ts";
 import { layerStepName } from "./layer-step-names.ts";
+import { plainStepName } from "./plain-step-names.ts";
 import { printedTitle } from "./schedule-actions.ts";
 import { matchesShortcut } from "../shell/keymap.ts";
 
@@ -504,6 +505,8 @@ export function nameTheStep(label: string, action: PlotAction, before: PlotDocum
   if (revision) return revision;
   const layer = layerStepName(action, before, next);
   if (layer) return layer;
+  const plain = plainStepName(action, before, next);
+  if (plain) return plain;
   if (action.type === "editTitleBlockField" && (action.edit.field === "revisions" || action.edit.field === "revision")) {
     return revisionStep(action.sheetId, action.edit, before, next) ?? label;
   }
