@@ -32,7 +32,10 @@
 
 ## Gates
 
-GATES_PLACEHOLDER
+- `tsc`: clean.
+- Full vitest, one worker, after merging bughunt 34: 4259 passed, 3 skipped, none failed (423 files). New: `test/ui-audit-37.test.ts` (each step's name both ways on the Sample School, no code-like name left in the list, the bar's width rules, the quiet arm and the panel stepping aside, the tip's words). `test/bughunt-1.test.ts` follows the bar's new min-width.
+- `npm run test:walk`: 97 steps, 0 failures. `npm run test:rail`: 33 states at 1366 x 768, none scrolls.
+- `npm run test:rebuild`: 25 of 25 pages match. `npm run site:build`: 37 files, 13.86 MB.
 
 ## Left, ranked by how much they cost
 
