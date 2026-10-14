@@ -1041,3 +1041,10 @@ Isaiah asked (2026-10-07) why a separate blue box stood off the title block in T
 - 2026-10-14 (made by Claude, Isaiah may overrule): The EDC library in the Typicals panel has a Search field at its head, "Search by code or name", like Rayon's libraries and the Stencil. It filters as you type and matches the start of any word in the code, the name or the kind, so "a1" finds A1 and A10 and "card" finds the Card Reader Doors. Esc clears it. With no match it says "Nothing in the library matches “zzz”." The words stay after an Add or any other repaint.
 - 2026-10-14 (made by Claude, Isaiah may overrule): In the Notes pane, a note with no Markers shows no count. Each note showed a grey "0" at its right with nothing to say what it counted; a note with Markers still shows how many.
 - 2026-10-14 (made by Claude, Isaiah may overrule): The Notes pane's "Type { in a note, or press Insert page…" hint sits under Page numbers in notes, where it belongs, not under the EDC notes library.
+
+### UI audit 28 (`docs/ui/audit-ui/ROUND-28.md`)
+
+- 2026-10-14 (made by Claude, Isaiah may overrule): The Legend's Abbreviations list reads the closet names too, so a set whose schedules say "MDF (120)" and "IDF 1 (110)" spells out MDF and IDF. Before, it read only device tags, sheet titles, notes, cable types and Typicals, and left out the two codes printed most often in the set.
+- 2026-10-14 (made by Claude, Isaiah may overrule): A riser group of one device names it in the singular, as Schneider's "To AOR Intercom (Typ. of 1):" does: "To Card Reader (Typ. of 1): CR-1-06", not "To Card Readers (Typ. of 1)". Two or more stay plural.
+- 2026-10-14 (made by Claude, Isaiah may overrule): A Location typed as a closet ("MDF 120") prints on the Patching Schedule the way its closet heading prints, "MDF (120)", as the other schedules already do. The Excel file and the grid keep what was typed.
+- 2026-10-14 (made by Claude, Isaiah may overrule): When Issue fails while its dialog is open (a page range typed high to low), the red words above Issue PDF are the only message. The same words no longer also toast behind the dialog, where only a corner of the toast showed.
