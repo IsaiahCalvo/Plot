@@ -160,8 +160,13 @@
   width: 132px;
 }
 
-.arg-pill input.is-refused {
+/* A refused value reads red, box and words (UI audit 41: #app's ink beat it before). */
+#app .arg-pill input.is-refused {
   color: var(--error);
+}
+
+.arg-pill:has(> input.is-refused) {
+  border-color: var(--error);
 }
 
 .desk[data-tool="opening"] .viewport-hit,

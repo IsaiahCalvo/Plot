@@ -32,6 +32,20 @@ export function setOpeningSwingNext(on: boolean): void {
   swingNext = on;
 }
 
+/**
+ * The Opening tool's line on the command bar, for the kind he chose (UI audit
+ * 41): a window goes in with one click and has no swing, and a slider slides.
+ */
+export function openingPrompt(): string {
+  if (wallDraft.openingKind === "window") {
+    return "Click a wall to place the window";
+  }
+  if (wallDraft.openingKind === "sliding") {
+    return swingNext ? "Click the side the door slides on" : "Click a wall to place the door, then the side it slides on";
+  }
+  return swingNext ? "Click the side the door opens to" : "Click a wall to place the opening, then the side it swings to";
+}
+
 /** A picked opening only stands while its Wall is the one thing selected. */
 export function syncOpeningFocus(selectedShapeIds: readonly string[]): void {
   if (focus && !(selectedShapeIds.length === 1 && selectedShapeIds[0] === focus.wallId)) {

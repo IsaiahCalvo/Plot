@@ -1,5 +1,5 @@
 import { OPENING_KINDS, OPENING_WORD, type OpeningKind } from "../document/walls.ts";
-import { repaintApp } from "../shell/contracts.ts";
+import { repaintApp, showStatus } from "../shell/contracts.ts";
 import type { DeskTool } from "./draw-ui.ts";
 import { draftOpeningWidthIn, draftThicknessIn, openSheetScale, wallDraft } from "./wall-focus.ts";
 import { formatSpan, formatThickness, parseSpan, parseThickness, unitWord } from "./wall-units.ts";
@@ -47,6 +47,50 @@ export function wallModesHtml(tool: DeskTool): string {
   return `<div class="seg" role="group" aria-label="Opening kind">${items}</div>`;
 }
 
+/** Limits on the next Wall's thickness, in paper inches. */
+const THICK_MIN = 0.01;
+const THICK_MAX = 2;
+/** The smallest Opening width, in paper inches. */
+const WIDTH_MIN = 0.05;
+
+/**
+ * Why a typed Thickness or Width was refused, in his units (UI audit 41).
+ * Before, the box only turned red, and the red did not show.
+ */
+export function refusedWords(kind: "thickness" | "width", value: number | null, scale: number | null): string {
+  if (kind === "thickness") {
+    if (value === null) return `Type the wall thickness in inches, like ${formatThickness(draftThicknessIn(scale), scale)}.`;
+    return value < THICK_MIN
+      ? `Type a thickness of ${formatThickness(toEighth(THICK_MIN, scale, true), scale)} or more.`
+      : `Type a thickness of ${formatThickness(toEighth(THICK_MAX, scale, false), scale)} or less.`;
+  }
+  if (value === null) return `Type the width in ${scale && scale > 0 ? "feet and inches" : "inches"}, like ${formatSpan(draftOpeningWidthIn(scale), scale)}.`;
+  return `Type a width of ${formatSpan(toEighth(WIDTH_MIN, scale, true), scale)} or more.`;
+}
+
+/** A limit moved to the building's eighth inch on its own side, so the value the words name is one Plot takes. */
+function toEighth(paperIn: number, scale: number | null, up: boolean): number {
+  if (!scale || scale <= 0) return paperIn;
+  const eighths = (paperIn / scale) * 8;
+  return ((up ? Math.ceil(eighths - 1e-6) : Math.floor(eighths + 1e-6)) / 8) * scale;
+}
+
+function refuse(field: HTMLInputElement, words: string): void {
+  field.classList.add("is-refused");
+  field.setAttribute("aria-invalid", "true");
+  field.select();
+  const at = field.dataset.wallThickness !== undefined ? "[data-wall-thickness]" : "[data-opening-width]";
+  showStatus.peek()?.(words, "error");
+  // The message repaints the bar with the saved value; the caret goes back so he can type again.
+  requestAnimationFrame(() => {
+    const again = document.querySelector<HTMLInputElement>(at);
+    if (again && again !== field) {
+      again.focus({ preventScroll: true });
+      again.select();
+    }
+  });
+}
+
 function readField(field: HTMLInputElement): void {
   const scale = openSheetScale();
   if (field.value.trim() === (field.dataset.was ?? "").trim()) {
@@ -54,17 +98,15 @@ function readField(field: HTMLInputElement): void {
   }
   if (field.dataset.wallThickness !== undefined) {
     const value = parseThickness(field.value, scale);
-    if (value === null || value < 0.01 || value > 2) {
-      field.classList.add("is-refused");
-      field.select();
+    if (value === null || value < THICK_MIN || value > THICK_MAX) {
+      refuse(field, refusedWords("thickness", value, scale));
       return;
     }
     wallDraft.thicknessIn = value;
   } else if (field.dataset.openingWidth !== undefined) {
     const value = parseSpan(field.value, scale);
-    if (value === null || value < 0.05) {
-      field.classList.add("is-refused");
-      field.select();
+    if (value === null || value < WIDTH_MIN) {
+      refuse(field, refusedWords("width", value, scale));
       return;
     }
     wallDraft.openingWidthIn = value;
@@ -72,6 +114,7 @@ function readField(field: HTMLInputElement): void {
     return;
   }
   field.classList.remove("is-refused");
+  field.removeAttribute("aria-invalid");
   repaintApp.peek()?.();
 }
 

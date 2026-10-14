@@ -33,7 +33,8 @@ export function formatSpan(paperIn: number, scale: number | null): string {
     const feet = Math.floor(world / 12 + 1e-9);
     const rest = world - feet * 12;
     const shown = eighths(rest);
-    return shown === "12" ? `${feet + 1}'-0"` : `${feet}'-${shown}"`;
+    // 1'-0 7/8", not 1'-7/8", as the Drawing Scale label is written (bug hunt 10; UI audit 41).
+    return shown === "12" ? `${feet + 1}'-0"` : `${feet}'-${shown.includes(" ") || !shown.includes("/") ? shown : `0 ${shown}`}"`;
   }
   return `${paperIn.toFixed(2)}"`;
 }

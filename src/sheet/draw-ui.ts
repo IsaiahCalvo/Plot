@@ -48,7 +48,7 @@ import {
   gripSize,
 } from "./handles.ts";
 import { kitSvg } from "./handle-svg.ts";
-import { openingSwingNext } from "./wall-focus.ts";
+import { openingPrompt } from "./wall-focus.ts";
 import { kitFrame } from "./handle-kit.ts";
 import { pinFor, pinKey } from "./pin-state.ts";
 import { hitStrokeUnits } from "./hit.ts";
@@ -355,7 +355,7 @@ export function commandPrompt(tool: DeskTool, pending: number): string {
     return "Click what to erase";
   }
   if (tool === "opening") {
-    return openingSwingNext() ? "Click the side the door opens to" : "Click a wall to place the opening, then the side it swings to";
+    return openingPrompt();
   }
   if (tool === "zone") {
     return "Click inside a room closed by walls";

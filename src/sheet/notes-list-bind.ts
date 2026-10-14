@@ -287,6 +287,13 @@ export function installNotesList(): void {
   document.addEventListener("click", (event) => {
     const from = event.target instanceof Element ? event.target : null;
     if (from?.closest("[data-nl-add]") && notesListActions.current) {
+      // As Enter does: an empty last note is the one to type in, not a second blank (UI audit 41).
+      typingOn = "list";
+      const blank = rowIds().at(-1);
+      if (blank && fieldFor(blank)?.value.trim() === "") {
+        focusNoteRow(blank);
+        return;
+      }
       void notesListActions.current.add().then((created) => created && focusNoteRow(created));
       return;
     }
