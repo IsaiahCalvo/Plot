@@ -160,12 +160,19 @@ function drawType(ink: Ink, type: PanelType, w: number, h: number, sheetOf: Shee
     ry = drawTable(ink, rx, ry, table, columnWidths(table)) + 0.35;
   }
   const seen = new Set<string>();
+  const left: string[] = [];
   for (const landing of build.landings) {
-    const id = landing.door.typical?.id ?? "";
-    if (!id || seen.has(id) || !landing.board) continue;
-    if (ry + wiringHeight(landing) > h - 0.3) break;
-    seen.add(id);
-    ry = drawWiring(ink, landing, rx, ry, rw) + 0.3;
+    const t = landing.door.typical;
+    if (!t || seen.has(t.id) || !landing.board) continue;
+    seen.add(t.id);
+    // A door type with no room for its diagram is named, not left out (bughunt 26): I01 lists every door's terminations.
+    if (left.length > 0 || ry + wiringHeight(landing) > h - 0.3) left.push(`${landing.door.gateway ? "Gateway" : "Door"} Type ${t.family}${t.number} (${landing.door.name})`);
+    else ry = drawWiring(ink, landing, rx, ry, rw) + 0.3;
+  }
+  for (const name of left) {
+    if (ry + 0.2 > h - 0.1) break;
+    ink.text(rx, ry + 0.1, `${name} has no room here. The Access Control Point Schedule lists its terminations.`, PT.small, { italic: true });
+    ry += 0.2;
   }
 }
 

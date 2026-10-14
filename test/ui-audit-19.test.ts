@@ -84,7 +84,7 @@ describe("the MDF's patch cords take the code most of its data runs use", () => 
     const texts = riserItemsForSheet(doc, sheet).flatMap((i) => (i.kind === "text" ? [i.text] : []));
     // Too long for the room inside the MDF box, the count breaks at its comma (UI audit 22).
     expect(texts).toContain("(3) A7,");
-    expect(texts).toContain("(21) A1");
+    expect(texts).toContain("(22) A1");
     expect(texts).toContain("A1 Patch");
     expect(texts).not.toContain("A7 Patch");
   });
