@@ -1120,6 +1120,13 @@ Isaiah asked (2026-10-07) why a separate blue box stood off the title block in T
 - 2026-10-14 (made by Claude, Isaiah may overrule): In the Patching Schedule, the Closet header stays at the top as the rows scroll down, like every other header. Round 32's fix let Closet's header scroll away with the rows, so rows' closet names showed in its place.
 - 2026-10-14 (made by Claude, Isaiah may overrule): A refused field in a settings panel (the Project settings window, the right panel) is red only while its words show. Before, a second refusal in the same section took the first field's words away but left it red, and an older refusal's 5 s timer could take the red off a newer one and leave its words.
 
+### UI audit 34 (`docs/ui/audit-ui/ROUND-34.md`)
+
+- 2026-10-14 (made by Claude, Isaiah may overrule): A row picked in a split view pane's table puts the Selecting bar in the band above the grid, right of the pane's title card and right-aligned to the pane, level with the card. This is round 33's rule for a docked schedule's head. Before, the bar sat on the row above the pick and hid the column names and that row's words, and once the picked row scrolled away it went off the top of the window. Only a pane too narrow for it puts the bar back by the rows.
+- 2026-10-14 (made by Claude, Isaiah may overrule): A Project name already taken in the job folder is said under the Project name field only. Before, the Projects page behind the Create Project window said it too, and kept saying it after the next try had a different reason.
+- 2026-10-14 (made by Claude, Isaiah may overrule): The Open dialog is titled "Open a job", as the File menu item that opens it says since round 29, and its empty note says "No Projects in the jobs folder yet", as the Projects page does. Before, it said "Open PLT" and "No PLTs".
+- 2026-10-14 (made by Claude, Isaiah may overrule): Sort by Name on the Projects page sorts by the name each row shows, so "School" comes before "School Annex". Before, it sorted by the file name with ".plt", which put "School Annex" first.
+
 ### Bughunt 30 (`docs/ui/build-v4/BUGHUNT-30.md`)
 
 - 2026-10-14 (made by Claude, Isaiah may overrule): Issue warns when a home run ends more than 15 ft from the tag of the closet it names on the same scaled plan, with Show me on the plan: "The home run to IDF 1 on B01 ends 49 ft from IDF 1's tag, so its cables measure to where the run ends. Drag the run's end to the tag, or move the tag back." Moving a closet's tag leaves its drawn home run where it was, and the Cable Schedule measures to the run's end. 15 ft keeps a run that stops at the closet door quiet. Plot does not move the run itself: he drew it.
