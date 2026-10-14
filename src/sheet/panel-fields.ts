@@ -1,6 +1,7 @@
 import type { PlotDocument } from "../document/model.ts";
 import { deviceField, type Device } from "../document/device.ts";
 import { doorRoleOf } from "../document/door-schedule.ts";
+import { isWork, statusOf, STATUS_WORDS } from "../document/device-status.ts";
 import { typicalSheetOf } from "../document/detail-sheets.ts";
 import { isPanelDevice } from "../document/panel-layout/doors.ts";
 import { FAMILY_WORDS, landingWords, panelJob, panelModelHint, panelTypeOf } from "../document/panel-layout/index.ts";
@@ -46,7 +47,9 @@ export function panelSection(document: PlotDocument, device: Device): string {
   const landed = door ? job.builds.flatMap((build) => build.landings.filter((landing) => landing.door.id === door.id).map((landing) => ({ build, landing })))[0] : undefined;
   const named = deviceField(device, "panel") || door?.panelText || "";
   // Short: the panel, the port and the lock output; the board's position stays in the tooltip (bughunt 7: the port was dropped).
-  const short = lands ? lands.split(", ").filter((_, i, all) => all.length < 3 || i !== 1).join(", ") : named ? `No ACP is named ${named}` : "No ACP on this job yet";
+  // A door marked Existing or Remove lands on no panel; "No ACP on this job yet" read wrong on a job with two (bughunt 37).
+  const idle = !lands && !isWork(device) ? `None: you marked it ${STATUS_WORDS[statusOf(device)]}` : null;
+  const short = lands ? lands.split(", ").filter((_, i, all) => all.length < 3 || i !== 1).join(", ") : idle ?? (named ? `No ACP is named ${named}` : "No ACP on this job yet");
   const rows = `
     ${row("Panel", input({ edit: "device-panel", value: deviceField(device, "panel"), label: "Panel", placeholder: "Blank: the nearest ACP", data: who }))}
     ${row("Lands on", stat(short, lands ?? "The board and port Plot gave this door"))}

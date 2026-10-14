@@ -5,6 +5,7 @@ import { sampleSchool } from "../scripts/demo/make-site-jobs.ts";
 import { applyAction, type PlotAction, type PlotDocument } from "../src/document/model.ts";
 import { demoSchedule } from "../src/document/set-schedules/demo.ts";
 import type { SetScheduleHost } from "../src/document/set-schedules/table.ts";
+import { panelSection } from "../src/sheet/panel-fields.ts";
 import { closetsOf, type WallFieldHost } from "../src/document/wall-fields/closets.ts";
 import { closetGear } from "../src/document/wall-fields/gear.ts";
 
@@ -60,5 +61,12 @@ describe("the Demolition List on a renovation", () => {
     const rows = demoRows(mark(sample(), "remove", "ACP-1-02", "C-1-12"));
     expect(rows.find((cells) => cells[0] === "ACP-1-02")![5]).toBe("Remove the Device from the closet. Turn it over to the owner.");
     expect(rows.find((cells) => cells[0] === "C-1-12")![5]).toBe("Remove the Device and its cable back to the closet. Turn it over to the owner.");
+  });
+
+  it("says on the Device card that a removed door lands nowhere because you marked it, not that the job has no ACP", () => {
+    const removed = mark(sample(), "remove", "CR-1-04");
+    const card = panelSection(removed, removed.devices.find((device) => device.name === "CR-1-04")!);
+    expect(card).toContain("None: you marked it Remove");
+    expect(card).not.toContain("No ACP on this job yet");
   });
 });
