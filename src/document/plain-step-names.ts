@@ -4,9 +4,10 @@ import { tableSpec } from "./tables/index.ts";
 import { RISER_SYSTEM_LABELS, type RiserSystem } from "./closets.ts";
 import { floorName } from "./riser/riser-words.ts";
 import { CABLE_ROUNDING_WORDS } from "./pathways.ts";
-import { heightKind, refWords } from "./mounting-heights.ts";
+import { heightKind, mountWords, refWords } from "./mounting-heights.ts";
 import { pageOutOfDate } from "./recipes/out-of-date.ts";
 import { panelAddedKey } from "./panel-layout/hand.ts";
+import { buildRiserModel } from "./riser/riser-model.ts";
 
 /**
  * UI audit 37 (ROUND-36 Left 2 and 3): these steps read as code, named from
@@ -79,6 +80,22 @@ export function plainStepName(action: PlotAction, before: PlotDocument, next: Pl
       const ref = action.ref ?? item.mount.ref ?? "floor";
       return `Set the ${item.name} to ${action.heightIn} in${ref === "floor" ? "" : ` ${refWords(item, ref)}`}`;
     }
+    case "resetMountingHeight": {
+      // UI audit 38 (ROUND-37 Left 4): the reset button's own words, "Put the card reader back on 42 in".
+      // "Above the floor" goes without saying, as in the Set step above.
+      const item = heightKind(action.kind);
+      if (!item) return null;
+      return `Put the ${item.name} back on ${mountWords(item.mount, item.to).replace(/ above the floor$/, "")}`;
+    }
+    case "setSheetBuilding": {
+      const building = action.building.trim();
+      const page = drawingNumber(action.sheetId);
+      return building ? `Set ${page}'s building to ${building}` : `Clear ${page}'s building`;
+    }
+    case "moveRiserLabel":
+      return riserLabelStep(before, action.key);
+    case "resetRiserLabels":
+      return "Put the riser labels back";
     case "setPanelBoard": {
       const wanted = action.panelId.trim().toUpperCase();
       const panel = before.devices.find((device) => device.id === action.panelId || device.name.toUpperCase() === wanted);
@@ -92,4 +109,16 @@ export function plainStepName(action: PlotAction, before: PlotDocument, next: Pl
     default:
       return null;
   }
+}
+
+/** "Move the To Cameras (Typ. of 4) label on the riser": the label's own first line. */
+function riserLabelStep(document: PlotDocument, key: string): string {
+  let head = "";
+  try {
+    head = buildRiserModel(document).groups.find((group) => group.key === key)?.head ?? "";
+  } catch {
+    head = "";
+  }
+  const words = head.trim().replace(/:$/, "");
+  return words ? `Move the ${words} label on the riser` : "Move a label on the riser";
 }

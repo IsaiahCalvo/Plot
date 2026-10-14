@@ -252,7 +252,9 @@ function setHtml(prompt: PrintPrompt): string {
       <p class="print-warn-lead">The spec wants these on every device's row. Give the Device a Typical, or fill the field.</p><ul>${rows(facts)}</ul></details>`
     : "";
   const relabel = group(`Cable tags changed since revision ${since}: re-label ${moved.length === 1 ? "this cable" : "these cables"}`, moved, "data-print-tag-changes");
-  return `${relabel}${group("Sheets", sheets, "data-print-set-list")}${specs}`;
+  // UI audit 38: the group holds cable, Typical and plan warnings, not only Sheets, so its head says how many to check.
+  const check = `${sheets.length} thing${sheets.length === 1 ? "" : "s"} to check`;
+  return `${relabel}${group(check, sheets, "data-print-set-list")}${specs}`;
 }
 
 export function styleFromPrompt(prompt: PrintPrompt): Partial<PatchingTableStyle> {

@@ -104,10 +104,6 @@
   text-overflow: ellipsis;
 }
 
-.lib-check-count {
-  color: var(--ink-faint);
-}
-
 .lib-check:has(input:checked) {
   color: var(--ink);
 }
@@ -276,6 +272,12 @@
   width: auto;
 }
 
+/* UI audit 38: while a Stencil search holds words, the sheet keeps its full
+   height, so a search that finds little does not drop the field under the thumb. */
+.is-phone .left-panel:has([data-left-pane="stencil"]:not([hidden])):has(:is([data-library-search], [data-stencil-search]):not(:placeholder-shown)) {
+  height: calc(60vh - var(--h-phone-bottom-bar) - env(safe-area-inset-bottom, 0px));
+}
+
 .is-phone .lib-top .lib-set {
   flex-basis: 132px;
 }
@@ -293,8 +295,7 @@
   overflow-y: hidden;
 }
 
-.is-phone .lib-filter-head,
-.is-phone .lib-check-count {
+.is-phone .lib-filter-head {
   display: none;
 }
 

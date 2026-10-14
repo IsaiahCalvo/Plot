@@ -96,14 +96,13 @@ export function libraryCardsNode(): HTMLElement {
 }
 
 function filterHtml(): string {
-  const counts = new Map<string, number>();
-  for (const symbol of LIBRARY_SYMBOLS) {
-    counts.set(symbol.category, (counts.get(symbol.category) ?? 0) + 1);
-  }
-  const boxes = LIBRARY_CATEGORIES.filter((cat) => counts.has(cat))
+  // UI audit 38: no counts beside the categories, as Rayon's Category column shows none.
+  // A fixed count read wrong while a search left fewer cards ("Furniture 20" over 4 desks).
+  const used = new Set(LIBRARY_SYMBOLS.map((symbol) => symbol.category));
+  const boxes = LIBRARY_CATEGORIES.filter((cat) => used.has(cat))
     .map((cat) => {
       const on = libraryView.categories.has(cat);
-      return `<label class="lib-check"><input type="checkbox" data-library-cat="${esc(cat)}" ${on ? "checked" : ""} /><span class="lib-check-name">${esc(cat)}</span><span class="lib-check-count num">${counts.get(cat)}</span></label>`;
+      return `<label class="lib-check"><input type="checkbox" data-library-cat="${esc(cat)}" ${on ? "checked" : ""} /><span class="lib-check-name">${esc(cat)}</span></label>`;
     })
     .join("");
   // The license credits live in About Plot, in the main menu.
