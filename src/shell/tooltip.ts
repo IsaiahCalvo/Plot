@@ -46,9 +46,24 @@ function place(tip: HTMLElement, anchor: HTMLElement): void {
   void placeFloating(tip, anchor, { placement: side, gap: GAP_PX, margin: 4 });
 }
 
+/**
+ * True when the banner or a toast on screen already says the tip's words. A
+ * damaged job's row says why in its tip; once pressing it put the same
+ * sentence in the banner, the tip under the pointer said it twice (UI audit 35).
+ */
+export function saidAlready(label: string): boolean {
+  const tip = label.trim();
+  // A sentence, not a short name like "Close" that a toast may hold by chance.
+  if (tip.length < 24) return false;
+  return [...document.querySelectorAll<HTMLElement>(".save-banner:not([hidden]) .save-banner-text, .toast")].some((node) => {
+    const said = (node.textContent ?? "").trim();
+    return said.includes(tip);
+  });
+}
+
 function show(anchor: HTMLElement): void {
   const label = anchor.dataset.tip ?? "";
-  if (!label || !anchor.isConnected) {
+  if (!label || !anchor.isConnected || saidAlready(label)) {
     return;
   }
   const key = anchor.dataset.tipKey;
