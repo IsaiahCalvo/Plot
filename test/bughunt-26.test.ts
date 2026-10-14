@@ -9,6 +9,7 @@ import { builtinTypicalsLibrary } from "../src/document/typicals-builtin.ts";
 import { typicalCode } from "../src/document/typicals.ts";
 import { setWarnings, setWarningText } from "../src/document/issue-checks.ts";
 import { patchingRowsOf } from "../src/document/patching.ts";
+import { patchingPrintCell } from "../src/document/patching-print.ts";
 import { riserItemsForSheet } from "../src/document/riser/riser-sheets.ts";
 import type { RiserHost } from "../src/document/riser/riser-model.ts";
 import { allSheets } from "../src/document/sheet.ts";
@@ -93,5 +94,18 @@ describe("bughunt 26: bughunt 25's left list", () => {
     // SW-MDF lands both cameras and the intercom: three A1 come through the patch panel. The card reader's L lands on the ACP.
     expect(riserWords(docOf(JOB))).toContain("(3) A1");
     expect(riserWords(docOf(JOB))).not.toContain("(2) A1");
+  });
+});
+
+describe("bughunt 26: a three-floor office with a riser", () => {
+  it("names a pole camera on D01 by its Typical's model, as N01 and the Bill of Materials do", async () => {
+    const JOB = "Pole";
+    await ok("job", "new", JOB, "--name", "Pole");
+    await ok("device", "add", JOB, "--block", "Verkada CD53", "--sheet", "B01", "--at", "4,8", "--typical", "N12");
+    await ok("device", "add", JOB, "--block", "Verkada CD53", "--sheet", "B01", "--at", "6,8");
+    await ok("device", "add", JOB, "--block", "C", "--sheet", "B01", "--at", "8,8");
+    const words = patchingRowsOf(docOf(JOB) as never).map((row) => `${row.tag} ${patchingPrintCell(row, "description")}`);
+    // N12 is Verkada's CD63-E on a pole; the CD53 on its own Typical and the stock camera keep their Block's name.
+    expect(words).toEqual(["C-1-01 Verkada CD63-E", "C-1-02 Verkada CD53", "C-1-03 Camera"]);
   });
 });

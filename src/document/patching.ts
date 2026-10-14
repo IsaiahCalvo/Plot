@@ -3,6 +3,7 @@ import { EDC_ARCH_D_TEMPLATE } from "./template.ts";
 import { blockPlainName } from "./block-words.ts";
 import { deviceField, emptyDevicePatch, findBlock, findCategory, isIpBlock, isIpDevice, withDeviceField, type Block, type Device, type DevicePatch, type Stencil } from "./device.ts";
 import { isWork } from "./device-status.ts";
+import { deviceTypical } from "./view-cone-resolve.ts";
 import { createUnplacedFromExcel } from "./schedule.ts";
 import { decideField, firstRowPerTag, matchTagCase, type BlockChoices, type ImportReport, type SkippedRow } from "./excel-import.ts";
 import { readXlsxSheet, writeXlsxSheet } from "./xlsx.ts";
@@ -356,10 +357,24 @@ function patchingDeviceGroups(document: PatchingRowsHost): { heading: string; cl
   return patchingClosetGroups(document, sorted) ?? [{ heading: "", devices: sorted }];
 }
 
-function rowViewOf(device: Device, closet: string, stencil?: Stencil): PatchingRowView {
+/**
+ * The Block's name, with the model its Typical puts there (bughunt 26): a Verkada CD53 dropped on
+ * the pole Typical N12 is a CD63-E, as N01 and the Bill of Materials say. Only when the Block's name
+ * starts with the Typical camera's maker; the stock camera stays "Camera".
+ */
+function paperName(document: PatchingRowsHost, device: Device, blockName: string): string {
+  const typical = deviceTypical(document as never, device);
+  const first = typical ? [...typical.parts].sort((a, b) => a.key - b.key)[0] : undefined;
+  const maker = first?.maker.trim() ?? "";
+  const part = deviceField(device, "model").trim() || first?.partNumber.trim() || "";
+  return maker && part && blockName.startsWith(`${maker} `) ? `${maker} ${part}` : blockName;
+}
+
+function rowViewOf(device: Device, closet: string, document: PatchingRowsHost): PatchingRowView {
+  const stencil = document.stencil;
   const block = stencil ? findBlock(stencil, device.blockId) : undefined;
   const series = block && stencil ? stencil.series.find((item) => item.id === block.seriesId)?.name ?? "" : "";
-  const blockName = block ? blockPlainName(block, series) : "";
+  const blockName = block ? paperName(document, device, blockPlainName(block, series)) : "";
   return {
     deviceId: device.id,
     tag: device.name,
@@ -382,14 +397,14 @@ function rowViewOf(device: Device, closet: string, stencil?: Stencil): PatchingR
 }
 
 export function patchingRowsOf(document: PatchingRowsHost): PatchingRowView[] {
-  return patchingDeviceGroups(document).flatMap((group) => group.devices.map((device) => rowViewOf(device, group.closet ?? group.heading, document.stencil)));
+  return patchingDeviceGroups(document).flatMap((group) => group.devices.map((device) => rowViewOf(device, group.closet ?? group.heading, document)));
 }
 
 /** Every printed line: each closet's heading then its rows, or just the rows with one closet or none. */
 export function patchingLinesOf(document: PatchingRowsHost): PatchingLine[] {
   return patchingDeviceGroups(document).flatMap((group) => [
     ...(group.heading ? [{ kind: "band" as const, heading: group.heading }] : []),
-    ...group.devices.map((device) => ({ kind: "row" as const, row: rowViewOf(device, group.closet ?? group.heading, document.stencil) })),
+    ...group.devices.map((device) => ({ kind: "row" as const, row: rowViewOf(device, group.closet ?? group.heading, document) })),
   ]);
 }
 
