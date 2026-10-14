@@ -7,6 +7,9 @@ import { applyAction, type PlotAction } from "../src/document/model.ts";
 import { allSheets } from "../src/document/sheet.ts";
 import { noteText } from "../src/document/note-refs.ts";
 import { makeLivePlan } from "../src/document/note-refs-live.ts";
+import { frontItems } from "../src/document/front-layout.ts";
+import { legendItems, type LegendInput } from "../src/document/front-layout-legend.ts";
+import { widthOf, type FrontItem } from "../src/document/front-layout-kit.ts";
 
 let school: PlotDocument | null = null;
 const sample = (): PlotDocument => (school ??= sampleSchool(readFileSync("scripts/demo/demo-floor-plan.pdf"), readFileSync("scripts/demo/demo-aerial.png")));
@@ -55,5 +58,29 @@ describe("a SEC- range is one Section (bughunt 32 left 3)", { timeout: 60_000 },
 
   it("reads a lone SEC- number as its page", () => {
     expect(madeLive("See SEC-C01 for the riser.").after).toBe("See {sheet:riser} for the riser.");
+  });
+});
+
+describe("the Legend as printed", { timeout: 60_000 }, () => {
+  type Text = Extract<FrontItem, { kind: "text" }>;
+  const texts = (items: FrontItem[]): Text[] => items.filter((item): item is Text => item.kind === "text");
+
+  it("keeps the Cable Types headers apart and 23AWG – 4P on one line beside the Drawing List", () => {
+    const doc = run(sample(), { type: "setFrontCombine", combine: true } as PlotAction);
+    const legend = allSheets(doc).find((sheet) => sheet.kind === "legend")!;
+    const all = texts(frontItems(doc, legend));
+    const maker = all.find((item) => item.text === "Manufacturer")!;
+    const part = all.find((item) => item.text === "Part No.")!;
+    expect(part.x).toBeGreaterThan(maker.x + widthOf("Manufacturer", maker.sizePt, false) + 0.05);
+    expect(all.some((item) => item.text === "23AWG – 4P")).toBe(true);
+    expect(all.some((item) => item.text === "23AWG –")).toBe(false);
+  });
+
+  it("wraps a long meaning in two Abbreviations lists rather than cutting it off", () => {
+    const abbreviations = Array.from({ length: 60 }, (_, index) => ({ code: `X${String(index).padStart(2, "0")}`, meaning: index % 7 === 0 ? "Intermediate Distribution Frame Cabinet" : "Patch Panel" }));
+    const input: LegendInput = { symbols: [], abbreviations, labeling: null, cables: [], typicals: [] };
+    const all = texts(legendItems(input, 0, 30, 20));
+    expect(all.filter((item) => item.text.endsWith("...")).map((item) => item.text)).toEqual([]);
+    expect(all.filter((item) => item.text.startsWith("Intermediate"))).toHaveLength(9);
   });
 });

@@ -84,23 +84,44 @@ function abbreviationsBlock(out: FrontItem[], list: readonly Abbreviation[], x: 
     out.push({ kind: "hint", x, y: y + 0.3, text: "Codes your set uses list here.", sizePt: 18 });
     return y + 0.6;
   }
-  // The meaning column clears the longest code, never closer than SE-011's 1.64 inches.
-  const codeW = Math.max(1.64, Math.max(...list.map((item) => widthOf(item.code, BODY_PT, false))) + 0.3);
   // Two lists side by side when one would run past the room left.
   const rowH = lineIn(BODY_PT, 1.53);
   const fit = Math.max(1, Math.floor((maxY - y) / rowH));
   const twoUp = list.length > fit;
+  // The meaning column clears the longest code, never closer than SE-011's 1.64 inches. Two lists side by side
+  // can't spare that gap: "Fire Alarm Control Pa..." printed cut off (bughunt 33), so there it only clears the code.
+  const longestCode = Math.max(...list.map((item) => widthOf(item.code, BODY_PT, false))) + 0.3;
+  const codeW = twoUp ? longestCode : Math.max(1.64, longestCode);
   const colW = twoUp ? w / 2 : w;
-  const perCol = twoUp ? Math.ceil(list.length / 2) : list.length;
+  // A meaning too long for its column wraps under itself rather than printing cut off.
+  const inner = lineIn(BODY_PT, 1.25);
+  const lines = list.map((item) => wrap(item.meaning, colW - codeW - 0.1, BODY_PT));
+  const tall = lines.map((one) => rowH + (Math.max(1, one.length) - 1) * inner);
+  const total = tall.reduce((sum, value) => sum + value, 0);
+  // The second list starts where the two come out most even, the first the longer on a tie.
+  let split = list.length;
+  if (twoUp) {
+    let best = Infinity;
+    let run = 0;
+    tall.forEach((value, index) => {
+      run += value;
+      const taller = Math.max(run, total - run);
+      if (taller <= best + 1e-6) {
+        if (taller < best - 1e-6 || index + 1 <= Math.ceil(list.length / 2)) split = index + 1;
+        best = Math.min(best, taller);
+      }
+    });
+  }
+  const heights = [0, 0];
   list.forEach((item, index) => {
-    const col = twoUp && index >= perCol ? 1 : 0;
-    const row = col ? index - perCol : index;
+    const col = index >= split ? 1 : 0;
     const left = x + col * colW;
-    const base = y + row * rowH + BODY_PT / 72;
+    const base = y + heights[col]! + BODY_PT / 72;
     out.push(text(left, base, item.code, BODY_PT));
-    out.push(text(left + codeW, base, fitName(item.meaning, colW - codeW - 0.1, BODY_PT), BODY_PT));
+    lines[index]!.forEach((line, at) => out.push(text(left + codeW, base + at * inner, line, BODY_PT)));
+    heights[col]! += tall[index]!;
   });
-  return y + perCol * rowH + 0.4;
+  return y + Math.max(...heights) + 0.4;
 }
 
 /** "XX refers to the device type:": the code bold, the rest plain, wrapped to `w`. */
@@ -209,6 +230,43 @@ function openTable(out: FrontItem[], at: { x: number; y: number; columns: readon
   return { y, shown };
 }
 
+/**
+ * The Cable Types columns: SE-011's shares, Part No. widened for its longest
+ * part. On a narrow Legend (beside the Drawing List) a share can be narrower
+ * than its own header, so "Manufacturer" ran into "Part No.", and "23AWG – 4P"
+ * broke in two (bughunt 33). Then the columns are sized the way a browser
+ * sizes an auto table (CSS 2.1, 17.5.2.2): each gets its narrowest (header,
+ * longest word, "23AWG – 4P," as one) and the room left goes by how much
+ * each column's widest cell wants. A wide Legend is laid out as before.
+ */
+function cableColumns(rows: readonly (readonly string[])[], w: number, partExtra: number, size: number): Column[] {
+  const shares = CABLE_COLUMNS.map(([label, share]) => w * share + (label === "Part No." ? partExtra : label === "Applications" ? -partExtra : 0));
+  const longest = (values: string[]): number => Math.max(0, ...values.map((value) => widthOf(value, size, false)));
+  const cellsOf = (index: number): string[] => rows.map((row) => row[index] ?? "");
+  const least = CABLE_COLUMNS.map(([label], index) => {
+    // "22AWG – 1P," and "(plenum: 4EPL1S)" each keep to one line.
+    const split = label === "Description" ? /(?<=,)\s+/ : label === "Part No." ? /\s+(?=\()/ : /\s+/;
+    return Math.max(widthOf(label, size, false), longest(cellsOf(index).flatMap((cell) => cell.split(split)))) + 0.16;
+  });
+  const column = (label: string, width: number): Column => ({ label, w: width, align: label === "Type" || label === "Description" ? "middle" : "start" });
+  if (shares.every((width, index) => width >= least[index]!)) return CABLE_COLUMNS.map(([label], index) => column(label, shares[index]!));
+  const most = least.map((min, index) => Math.max(min, longest(cellsOf(index)) + 0.16));
+  const sum = (values: number[]): number => values.reduce((total, value) => total + value, 0);
+  let widths: number[];
+  if (sum(most) <= w) {
+    // Every cell fits on one line: the room left goes by SE-011's shares.
+    const extra = w - sum(most);
+    widths = most.map((value, index) => value + extra * CABLE_COLUMNS[index]![1]);
+  } else if (sum(least) <= w) {
+    const want = sum(most) - sum(least);
+    widths = least.map((value, index) => value + ((w - sum(least)) * (most[index]! - value)) / want);
+  } else {
+    // Too narrow for even the shortest words: each column gives back alike, so the table stays in its column.
+    widths = least.map((value) => (value * w) / sum(least));
+  }
+  return CABLE_COLUMNS.map(([label], index) => column(label, widths[index]!));
+}
+
 function cablesBlock(out: FrontItem[], cables: readonly CableType[], typicals: readonly TypicalIndexRow[], x: number, w: number, h: number): void {
   // Schneider's legend tables at the body size, 8.04 pt on 11x17; a narrow column never under 6.74 pt.
   const size = w > 11 ? BODY_PT : canvasPt(TYPE.tableI);
@@ -230,11 +288,7 @@ function cablesBlock(out: FrontItem[], cables: readonly CableType[], typicals: r
     const longestPhrase = Math.max(0, ...parts.flatMap((part) => part.split(/\s+(?=\()/).map((phrase) => widthOf(phrase, size, false))));
     const extra = (width: number) => Math.max(0, width + 0.16 - w * 0.1);
     const partExtra = Math.max(extra(longestWord), Math.min(extra(longestPhrase), w * 0.313 * 0.4));
-    const columns: Column[] = CABLE_COLUMNS.map(([label, share]) => ({
-      label,
-      w: w * share + (label === "Part No." ? partExtra : label === "Applications" ? -partExtra : 0),
-      align: label === "Type" || label === "Description" ? "middle" : "start",
-    }));
+    const columns = cableColumns(rows, w, partExtra, size);
     const done = openTable(out, { x, y, columns, rows, sizePt: size, maxY: h - 0.6 });
     y = done.y;
     const more = rows.length - done.shown;
