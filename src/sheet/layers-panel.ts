@@ -150,7 +150,6 @@ export function startRename(row: HTMLElement, onRename: (layerId: string, name: 
         field.setAttribute("aria-describedby", why.id);
         row.classList.add("is-taken");
         row.after(why);
-        field.select();
       } else {
         finish(true);
       }

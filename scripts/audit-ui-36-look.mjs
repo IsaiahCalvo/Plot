@@ -71,7 +71,25 @@ if (await page.locator(".layer-name-edit").count()) {
   await page.keyboard.press("Enter");
   await wait(500);
 }
-facts.rows = await page.locator(".layer-row .layer-name").allInnerTexts();
+facts.rows = (await page.locator(".layer-row .layer-name").allInnerTexts()).slice(0, 3);
+
+// More steps for History: a color, Move down, Don't print, Isolate, Unisolate, Delete.
+const fresh = page.locator(".layer-row").first();
+const menu = async (button, item) => {
+  if (!phone) await fresh.hover();
+  await fresh.locator(button).click();
+  await wait(400);
+  const pick = item ? page.locator("[role='menu']:visible [role='menuitem'], [role='menu']:visible button", { hasText: item }).first() : page.locator("[role='menu']:visible button").nth(2);
+  await pick.click({ timeout: 2000 }).catch(() => facts.missed = [...(facts.missed ?? []), item ?? "color"]);
+  await wait(500);
+};
+await menu("[data-layer-color]");
+await menu("[data-layer-more]", "Move down");
+const moved = page.locator(".layer-row").nth(1);
+if (!phone) await moved.hover();
+await moved.locator("[data-layer-print]").click();
+await wait(500);
+facts.printToast = await toast();
 
 // History: what each step is called.
 if (phone) {
@@ -87,6 +105,10 @@ facts.history = await page.locator(".hl-row").allInnerTexts().catch(() => []);
 facts.historySideways = await sideways();
 await shot("c-history");
 if (!phone) {
+  await page.locator(".hl-label", { hasText: "Rename" }).first().hover().catch(() => {});
+  await wait(1000);
+  facts.cutStepTip = await page.evaluate(() => document.querySelector(".tooltip:not([hidden])")?.textContent ?? null);
+  await shot("c-history-cut-tip");
   await page.locator(".strip-btn[data-history='undo'], [data-history='undo']").first().hover();
   await wait(1000);
   facts.undoTip = await page.evaluate(() => document.querySelector(".tooltip")?.textContent ?? null);

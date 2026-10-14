@@ -48,8 +48,8 @@ describe("the Layers panel (UI audit 35)", () => {
   });
 
   it("names the Sheet the eye and lock act on, not one Device on the Layer", () => {
-    expect(main).toContain("? `Hid ${name} on ${where}`");
-    expect(main).toContain("? `Locked ${name} on ${where}`");
+    // UI audit 36 made the four presses one sentence shape (and all quiet).
+    expect(main).toContain("setStatus(`${step} ${name} on ${where}`);");
     expect(main).not.toContain("unchanged` : \"\"}");
   });
 
