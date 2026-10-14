@@ -46,7 +46,9 @@ function titleBlock(document: PlotDocument, name: string): PlotDocument {
   let doc = document;
   const fields = [["site", "Main Campus"], ["address", "100 Example Road, Anytown, USA"], ["systemsDescription", "Security and Network Systems"]] as const;
   for (const [field, value] of fields) doc = act(doc, { type: "editTitleBlockField", sheetId: "B1", edit: { field, value } });
-  for (const [field, value] of [["submittalNumber", "SUB-001"], ["jobNumber", "SAMPLE-01"], ["status", "For Review"]] as const) {
+  // "For Review" is not one of the listed statuses: it goes in as Custom with its own words, or a save
+  // turned the Project's status to None while every Sheet still stamped For Review (bughunt 31).
+  for (const [field, value] of [["submittalNumber", "SUB-001"], ["jobNumber", "SAMPLE-01"], ["customStatus", "For Review"], ["status", "Custom"]] as const) {
     doc = act(doc, { type: "editFront", edit: { field, value } } as PlotAction);
   }
   return doc;

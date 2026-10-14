@@ -1923,7 +1923,9 @@ function openPrintPrompt(): void {
     render();
     return;
   }
-  state.printPrompt = printPromptFrom(state.document);
+  // The hint names the file Issue writes: the open PLT's name, else the Project's (bughunt 31).
+  const fileStem = (state.openPath ? fileNameFromRelativePath(state.openPath) : state.document.project.name).replace(/\.(plt|pdf)$/i, "").trim();
+  state.printPrompt = { ...printPromptFrom(state.document), ...(fileStem ? { fileStem } : {}) };
   render();
 }
 

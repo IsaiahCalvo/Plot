@@ -228,6 +228,8 @@ function toggled(list: readonly string[], id: string, on: boolean): string[] {
 export function applyFrontEdit(front: FrontMatter, edit: FrontEdit, _placedBlockIds?: ReadonlySet<string>): FrontMatter {
   switch (edit.field) {
     case "status":
+      // A word the saved file can't keep came back as None after a save (bughunt 31).
+      if (!isIssueStatus(edit.value)) throw new Error(`Pick a status: ${ISSUE_STATUSES.join(", ")}.`);
       return { ...front, status: edit.value };
     case "legendRow":
     case "legendWords":

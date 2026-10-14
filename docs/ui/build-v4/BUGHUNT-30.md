@@ -42,8 +42,8 @@ Other helpers ran beside this hunt. Shared: `docs/spec/v2/typicals-decisions.md`
 Run on the branch with every fix, in the shared heavy slots:
 
 - `npx tsc --noEmit`: clean.
-- `npx vitest run --maxWorkers=1`: PENDING.
-- `npm run test:walk` (throwaway jobs root): PENDING.
-- `npm run test:rail`: PENDING.
-- `npm run test:rebuild`: PENDING.
-- `npm run site:build`: PENDING.
+- `npx vitest run --maxWorkers=1`: 411 files passed, 3 skipped; 4,191 tests passed, 3 skipped.
+- `npm run test:walk` (throwaway jobs root): 97 steps, 0 failures.
+- `npm run test:rail`: passed at 1366 x 768, 33 states, none scrolls.
+- `npm run test:rebuild`: 25 of 25 pages match.
+- `npm run site:build`: built (37 files, 13.84 MB).
