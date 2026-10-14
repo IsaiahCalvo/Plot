@@ -2101,6 +2101,12 @@ button.sc-sync:hover > span {
   color: var(--warn);
 }
 
+/* UI audit 38: stacked groups sit as far apart as every other row (the
+   body's gap plus one margin), not both margins and the gap. */
+.print-warn + .print-warn {
+  margin-top: 0;
+}
+
 /* Drafts Issue leaves out (slice 19): a fact, not a problem, so plain ink. */
 .print-warn.is-info,
 .print-warn.is-info .p-group {
@@ -3045,12 +3051,14 @@ button.sc-sync:hover > span {
 /* The Issue dialog's footer (the page count or the error, Cancel, Issue PDF)
    stays in view at the foot of the dialog when its warnings make it scroll,
    so a "Type the page range from low to high" never lands out of sight. */
+/* UI audit 38: it reaches the dialog's own bottom padding (16 px), so no strip
+   of the row scrolling under it shows below Cancel and Issue PDF. */
 .print-dialog .print-footer {
   position: sticky;
-  bottom: calc(-1 * var(--sp-3));
+  bottom: calc(-1 * var(--sp-4));
   z-index: 1;
-  margin-bottom: calc(-1 * var(--sp-3));
-  padding: var(--sp-2) 0 var(--sp-3);
+  margin-bottom: calc(-1 * var(--sp-4));
+  padding: var(--sp-2) 0 var(--sp-4);
   background: var(--chrome);
 }
 

@@ -1,4 +1,4 @@
-import { dimensionEndMarks, dimensionLayout, dimensionTextWidthIn, type DimensionGeom, type DimensionLink } from "../document/dimension.ts";
+import { DEFAULT_DIMENSION_STYLE, dimensionEndMarks, dimensionLayout, dimensionTextWidthIn, type DimensionGeom, type DimensionLink } from "../document/dimension.ts";
 import { haloAttrs } from "./halo.ts";
 import { formatDimensionLength } from "../document/dimension-format.ts";
 import type { Point } from "../document/geom.ts";
@@ -40,6 +40,18 @@ export function dimensionText(geom: DimensionGeom, scale: number | null): string
 }
 
 /** The strokes, ends and text of one Dimension as SVG, in the shape layer's px units. */
+/**
+ * The label's size on screen. Paper-true when that reads; zoomed out it never
+ * drops under a floor, as CAD viewers do, and the floor grows with the Text
+ * size picked (9 px at 8 pt, 7 px at least), so 6 pt and 14 pt still read
+ * apart. With one 9 px floor every pick looked the same until zoomed in
+ * (control sweep 6). The PDF keeps the paper-true size (print-dimensions.ts).
+ */
+export function dimensionLabelSize(textPt: number, zoom: number): number {
+  const floorPx = Math.max(7, (9 * textPt) / DEFAULT_DIMENSION_STYLE.textPt);
+  return Math.max((textPt / 72) * PX_PER_IN, screen(floorPx, zoom));
+}
+
 export function dimensionBodySvg(input: {
   geom: DimensionGeom;
   color: string;
@@ -71,12 +83,11 @@ export function dimensionBodySvg(input: {
     }
   }
   const text = dimensionText(geom, input.scale);
-  // On screen the label never drops under 9 px, as CAD viewers do; the PDF
-  // keeps the paper-true size (print-dimensions.ts).
   const tx = layout.textAt.xIn * PX_PER_IN;
   const ty = layout.textAt.yIn * PX_PER_IN;
+  const size = dimensionLabelSize(geom.textPt, input.zoom);
   parts.push(
-    `<text class="dim-text" x="${n(tx)}" y="${n(ty)}" font-family="${DIMENSION_FONT}" font-size="${n(Math.max(layout.textSizeIn * PX_PER_IN, screen(9, input.zoom)))}" text-anchor="middle" fill="${esc(color)}" ${haloAttrs(Math.max(layout.textSizeIn * PX_PER_IN, screen(9, input.zoom)))} transform="rotate(${n(layout.textDeg)} ${n(tx)} ${n(ty)})">${esc(text)}</text>`,
+    `<text class="dim-text" x="${n(tx)}" y="${n(ty)}" font-family="${DIMENSION_FONT}" font-size="${n(size)}" text-anchor="middle" fill="${esc(color)}" ${haloAttrs(size)} transform="rotate(${n(layout.textDeg)} ${n(tx)} ${n(ty)})">${esc(text)}</text>`,
   );
   return parts.join("");
 }
@@ -105,8 +116,9 @@ export function svgForDimension(input: { shape: Shape; sheet: Sheet; selected: b
   const layout = dimensionLayout(geom);
   const hitW = screen(12, input.zoom);
   const text = dimensionText(geom, scale);
-  const half = (dimensionTextWidthIn(text, geom.textPt) / 2) * PX_PER_IN;
-  const tall = layout.textSizeIn * PX_PER_IN;
+  // The hit box is the label as drawn, so a label shown at its screen floor is as easy to click.
+  const tall = dimensionLabelSize(geom.textPt, input.zoom);
+  const half = (dimensionTextWidthIn(text, 72) / 2) * tall;
   const tx = layout.textAt.xIn * PX_PER_IN;
   const ty = layout.textAt.yIn * PX_PER_IN;
   const segs = [`M${at(layout.lineA)} L${at(layout.lineB)}`, ...[layout.extA, layout.extB].filter(Boolean).map((e) => `M${at(e![0])} L${at(e![1])}`)];
