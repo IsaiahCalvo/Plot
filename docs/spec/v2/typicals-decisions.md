@@ -1059,3 +1059,12 @@ Isaiah asked (2026-10-07) why a separate blue box stood off the title block in T
 - 2026-10-14 (made by Claude, Isaiah may overrule): A riser group of one device names it in the singular, as Schneider's "To AOR Intercom (Typ. of 1):" does: "To Card Reader (Typ. of 1): CR-1-06", not "To Card Readers (Typ. of 1)". Two or more stay plural.
 - 2026-10-14 (made by Claude, Isaiah may overrule): A Location typed as a closet ("MDF 120") prints on the Patching Schedule the way its closet heading prints, "MDF (120)", as the other schedules already do. The Excel file and the grid keep what was typed.
 - 2026-10-14 (made by Claude, Isaiah may overrule): When Issue fails while its dialog is open (a page range typed high to low), the red words above Issue PDF are the only message. The same words no longer also toast behind the dialog, where only a corner of the toast showed.
+
+### UI audit 29 (`docs/ui/audit-ui/ROUND-29.md`)
+
+- 2026-10-14 (made by Claude, Isaiah may overrule): The Legend's Abbreviations list reads every word the drawn pages print (schedules, riser, wall and panel layouts, details), not only device tags, titles and notes. A company-list code printed anywhere in the set is spelled out: LPS (H01), UPS, NVR and PP (wall layouts, riser), GND, NO and NC (terminations), VLAN and IP (Patching Schedule), PoE, FACP, IN, OUT, TBD and AP (T01's note). A single letter before a number (D0, C6) and a model number (AP9562, SMX2000LVUS) do not count as codes.
+- 2026-10-14 (made by Claude, Isaiah may overrule): The company list writes PoE the way the set and the makers write it, not POE.
+- 2026-10-14 (made by Claude, Isaiah may overrule): On the Access Control System Point Schedule, a row with stacked terminations pads 2.5 pt above and below its lines, as SE-011 I02's 36 pt rows hold four lines. One-line rows keep 0.9 pt, so Schneider's 11.25 pt one-line row is unchanged.
+- 2026-10-14 (made by Claude, Isaiah may overrule): The desk's File menu says "Open another job…", as the phone's File drawer says "Open another job".
+- 2026-10-14 (made by Claude, Isaiah may overrule): With a door or window picked in its Wall, the selection bar says "Selecting Door" (or Window), and its only button is Delete, which takes the opening alone, as the Del key and the right-click menu do. Before, the bar said "Selecting Wall", and its Delete took the whole Wall.
+- 2026-10-14 (made by Claude, Isaiah may overrule): After the Opening tool's first click on a wall, the command bar says "Click the side the door opens to".
