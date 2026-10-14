@@ -52,7 +52,7 @@ export const MASTER_ABBREVIATIONS: readonly Abbreviation[] = [
   { code: "OUT", meaning: "Output" },
   { code: "PB", meaning: "Push Button" },
   { code: "PIR", meaning: "Passive Infrared Detector" },
-  { code: "POE", meaning: "Power over Ethernet" },
+  { code: "PoE", meaning: "Power over Ethernet" },
   { code: "PP", meaning: "Patch Panel" },
   { code: "PS", meaning: "Power Supply" },
   { code: "PTZ", meaning: "Pan, Tilt, Zoom Camera" },
@@ -70,7 +70,7 @@ export const MASTER_ABBREVIATIONS: readonly Abbreviation[] = [
   { code: "WG", meaning: "Wireless Gateway" },
 ];
 
-const byCode = new Map(MASTER_ABBREVIATIONS.map((item) => [item.code, item]));
+const byCode = new Map(MASTER_ABBREVIATIONS.map((item) => [item.code.toUpperCase(), item]));
 
 /** The master meaning of a code, or "" when the list has none. Case does not matter. */
 export function abbreviationMeaning(code: string): string {
@@ -85,7 +85,7 @@ export function abbreviationMeaning(code: string): string {
 export function setTokens(texts: Iterable<string>): Set<string> {
   const tokens = new Set<string>();
   for (const text of texts) {
-    const joined = text.replace(/\bCAT ?(5E|6A?)\b/gi, (_, kind: string) => `CAT${kind.toUpperCase()}`);
+    const joined = joinCodes(text);
     for (const match of joined.matchAll(/\b[A-Z][A-Z0-9]*\b|(?<=[^A-Za-z]|^)[A-Z]+(?=\d)/g)) {
       tokens.add(match[0]);
       // "PTZ1" also counts as PTZ.
@@ -96,14 +96,41 @@ export function setTokens(texts: Iterable<string>): Set<string> {
   return tokens;
 }
 
+/** "CAT 6A" reads CAT6A; "PoE" reads POE, the one code written in mixed case. */
+function joinCodes(text: string): string {
+  return text.replace(/\bCAT ?(5E|6A?)\b/gi, (_, kind: string) => `CAT${kind.toUpperCase()}`).replace(/\bPoE\b/g, "POE");
+}
+
+/**
+ * The codes in the words the drawn pages print (set-printed-words.ts): whole
+ * capital words, and the letters of a name like LPS1 or UPS-1. A single letter
+ * before a number (D0, C6, A1) is a wire, port or Typical, not a code, and
+ * a model number (AP-635, AP9562, SMX2000LVUS) is not one either.
+ */
+export function printedTokens(texts: Iterable<string>): Set<string> {
+  const tokens = new Set<string>();
+  for (const text of texts) {
+    const words = joinCodes(text).replace(/\b[A-Z]+-?\d{3,}[A-Z0-9-]*/g, " ");
+    for (const match of words.matchAll(/\b[A-Z][A-Z0-9]*\b/g)) {
+      tokens.add(match[0]);
+      const letters = /^[A-Z]+/.exec(match[0])![0];
+      if (letters.length > 1) tokens.add(letters);
+    }
+  }
+  return tokens;
+}
+
 /**
  * The abbreviations a set prints: master codes found in its text, less the
  * ones he hid, plus his own codes. Sorted by code, as Schneider's list is.
  */
-export function abbreviationsInSet(front: FrontMatter, texts: Iterable<string>): Abbreviation[] {
-  const tokens = setTokens(texts);
+export function abbreviationsInSet(front: FrontMatter, texts: Iterable<string>, printed: Iterable<string> = []): Abbreviation[] {
+  const tokens = new Set([...setTokens(texts), ...printedTokens(printed)]);
   const hidden = new Set(front.abbreviationsHidden.map((code) => code.toUpperCase()));
   const own = new Set(front.abbreviations.map((item) => item.code.toUpperCase()));
-  const used = MASTER_ABBREVIATIONS.filter((item) => tokens.has(item.code) && !hidden.has(item.code) && !own.has(item.code));
+  const used = MASTER_ABBREVIATIONS.filter((item) => {
+    const code = item.code.toUpperCase();
+    return tokens.has(code) && !hidden.has(code) && !own.has(code);
+  });
   return [...used, ...front.abbreviations].sort((a, b) => a.code.localeCompare(b.code));
 }

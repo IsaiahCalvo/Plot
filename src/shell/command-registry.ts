@@ -110,7 +110,7 @@ export function allCommands(): Command[] {
     forward("issue", "Issue", "print", "#print-set", { key: keyText("issue"), words: "print pdf set export" }),
     forward("save", "Save now", "save", "#save-plot", { key: keyText("save") }),
     forward("new-project", "New Project", "file", "[data-empty-create]", { words: "create job" }),
-    forward("open-plt", "Open another PLT", "folder", "[data-open-another]", { words: "open job file" }),
+    forward("open-plt", "Open another job", "folder", "[data-open-another]", { words: "open job file plt" }),
     forward("add-sheet", "Add a Sheet", "plus", "[data-add-sheet]", { words: "new page" }),
     forward("duplicate-sheet", "Duplicate this Sheet", "sheet", "[data-duplicate-sheet]", { words: "copy floor" }),
     {
