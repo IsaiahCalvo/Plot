@@ -1399,8 +1399,13 @@ span.cat-fold {
   font-weight: var(--weight-regular);
 }
 
-.sc-grid[data-key-x="1"] .jss_worksheet > * > tr > td[data-x="0"] {
+.sc-grid[data-key-x="1"] .jss_worksheet > tbody > tr > td[data-x="0"] {
   position: static;
+}
+
+/* Its header still stays at the top as the rows scroll down; only its left pin goes (UI audit 33). */
+.sc-grid[data-key-x="1"] .jss_worksheet > thead > tr > td[data-x="0"] {
+  left: auto;
 }
 
 .sc-grid[data-key-x="1"] .jss_worksheet > tbody > tr > td[data-x="1"] {
