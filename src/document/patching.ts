@@ -192,6 +192,8 @@ export type PatchingExcelRow = {
   readonly subnetMask: string;
   readonly gateway: string;
   readonly mac: string;
+  /** The Device Plot wrote this tag's row for in the job's Excel, so the row follows it through a renumber (bughunt 30). */
+  readonly wroteFor?: string;
 };
 
 export type PatchingRowView = {
@@ -635,6 +637,7 @@ export function parsePatchingRows(rows: readonly PatchingExcelRow[]): PatchingEx
 
     parsed.push({
       ...(row.missing && row.missing.length > 0 ? { missing: row.missing } : {}),
+      ...(row.wroteFor ? { wroteFor: row.wroteFor } : {}),
       tag,
       description: row.description,
       ...(row.location === undefined ? {} : { location: row.location.trim() }),
@@ -864,6 +867,54 @@ function stockIpBlockForTag(stencil: Stencil, tag: string): Block | undefined {
   return undefined;
 }
 
+/** Each tag's Device in the job's Excel as Plot wrote it: tag to Device id, for the rows he can't renumber. */
+export function patchingExcelIdsOf(document: Pick<PatchingRowsHost, "devices">, table: readonly (readonly string[])[]): Record<string, string> {
+  const at = (table[0] ?? []).findIndex((header) => header.trim().toLowerCase() === "tag");
+  const byName = new Map(document.devices.map((device) => [device.name, device.id]));
+  const ids: Record<string, string> = {};
+  for (const cells of table.slice(1)) {
+    const tag = (cells[at] ?? "").trim();
+    const id = byName.get(tag);
+    if (id) ids[tag] = id;
+  }
+  return ids;
+}
+
+/** The job's Excel rows, each marked with the Device Plot wrote its tag for. */
+export function withWroteFor(rows: readonly PatchingExcelRow[], ids: Readonly<Record<string, string>> | null | undefined): PatchingExcelRow[] {
+  if (!ids) return [...rows];
+  return rows.map((row) => {
+    const id = Object.hasOwn(ids, row.tag.trim()) ? ids[row.tag.trim()] : undefined;
+    return id ? { ...row, wroteFor: id } : row;
+  });
+}
+
+/**
+ * Rows the job's Excel holds under the tags Plot wrote, carried to each Device's tag now (bughunt 30).
+ * Deleting C-1-02 closes the gap, so C-1-03 is C-1-02; an IP typed on Excel's C-1-03 row went to the
+ * camera that is C-1-03 now. A row whose Device was deleted since is listed, not added back.
+ */
+function retagPatchingRows(rows: readonly PatchingExcelRow[], devices: readonly Device[]): { rows: PatchingExcelRow[]; skipped: SkippedRow[]; excelTag: Map<string, string> } {
+  const excelTag = new Map<string, string>();
+  const byId = new Map(devices.map((device) => [device.id, device]));
+  const skipped: SkippedRow[] = [];
+  const out: PatchingExcelRow[] = [];
+  for (const row of rows) {
+    if (!row.wroteFor) {
+      out.push(row);
+      continue;
+    }
+    const device = byId.get(row.wroteFor);
+    if (!device) {
+      skipped.push({ tag: row.tag, reason: "deleted", why: "You deleted this Device in Plot after Plot wrote this file." });
+      continue;
+    }
+    if (device.name !== row.tag) excelTag.set(device.name, row.tag);
+    out.push(device.name === row.tag ? row : { ...row, tag: device.name });
+  }
+  return { rows: out, skipped, excelTag };
+}
+
 /**
  * Apply an Excel Patching Schedule by Tag. Survey's rules: every matching row
  * applies by the three-way rule, a new tag becomes an Unplaced Device when its
@@ -879,8 +930,9 @@ export function applyPatchingExcelOn(input: {
   rooms?: AutoRooms;
 }): { devices: Device[]; copies: readonly PatchingCopyRow[]; report: ImportReport } {
   const { stencil } = input.document;
-  const unique = firstRowPerTag(matchTagCase(parsePatchingRows(input.rows), input.document.devices.map((device) => device.name)));
-  const skipped: SkippedRow[] = [...unique.skipped];
+  const retagged = retagPatchingRows(parsePatchingRows(input.rows), input.document.devices);
+  const unique = firstRowPerTag(matchTagCase(retagged.rows, input.document.devices.map((device) => device.name)));
+  const skipped: SkippedRow[] = [...retagged.skipped, ...unique.skipped];
   const copies = input.document.scheduleCopies.patching;
   const byTag = new Map(input.document.devices.map((device) => [device.name, device]));
   const clashes: PatchingClash[] = [];
@@ -915,7 +967,7 @@ export function applyPatchingExcelOn(input: {
       continue;
     }
 
-    const base = baselineOf(copies, row.tag);
+    const base = baselineOf(copies, retagged.excelTag.get(row.tag) ?? row.tag);
     const mine: { description: string } & DevicePatch = { description: existing.description, ...existing.patch };
     let next = { ...mine };
     let room = deviceField(existing, "location");

@@ -25,6 +25,7 @@ import {
   renamePlot,
   patchingExcelHoldsEdits,
   acknowledgePatchingExcel,
+  patchingExcelIds,
   revisionOf,
   restoreBackup,
   writePlot,
@@ -408,6 +409,8 @@ export function plotLocalApi(): Plugin {
               path: path.relative(root, xlsxPath),
               bytesBase64: bytes.toString("base64"),
               stamp: revisionOf(bytes),
+              // Each tag's Device as Plot wrote it, so a row follows its Device through a renumber (bughunt 30).
+              ids: patchingExcelIds(xlsxPath.replace(/ Patching Schedule\.xlsx$/i, ".plt")) ?? undefined,
             });
             return;
           }
