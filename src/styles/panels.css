@@ -1392,6 +1392,42 @@ span.cat-fold {
   background-color: var(--chrome);
 }
 
+/* The Patching Schedule puts Closet before Tag. There Tag reads medium and
+   stays put, and Closet scrolls under it, so a row still names its Device
+   scrolled out to IP and Cable (UI audit 32). */
+.sc-grid[data-key-x="1"] .jss_worksheet > tbody > tr > td[data-x="0"] {
+  font-weight: var(--weight-regular);
+}
+
+.sc-grid[data-key-x="1"] .jss_worksheet > * > tr > td[data-x="0"] {
+  position: static;
+}
+
+.sc-grid[data-key-x="1"] .jss_worksheet > tbody > tr > td[data-x="1"] {
+  font-weight: var(--weight-medium);
+}
+
+.sc-grid[data-key-x="1"] .jss_worksheet > * > tr > td[data-x="1"] {
+  position: sticky;
+  left: 50px;
+  z-index: 1;
+  background-color: var(--chrome);
+}
+
+.sc-grid[data-key-x="1"] .jss_worksheet > thead > tr > td[data-x="1"] {
+  z-index: 3;
+  background-color: var(--fill-soft);
+}
+
+.sc-grid[data-key-x="1"] .jss_worksheet > tbody > tr > td.highlight[data-x="1"],
+.sc-grid[data-key-x="1"] .jss_worksheet > tbody > tr.is-linked > td[data-x="1"] {
+  background-color: var(--accent-wash);
+}
+
+.sc-grid[data-key-x="1"] .jss_worksheet > tbody > tr > td.highlight-selected[data-x="1"] {
+  background-color: var(--chrome);
+}
+
 /* A pick cell's words stop short of its arrow and end in an ellipsis; they ran under it (UI audit 3). */
 .sc-grid .jss_worksheet > tbody > tr > td.jss_dropdown {
   padding-right: 26px;

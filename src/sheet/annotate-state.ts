@@ -81,29 +81,29 @@ export function annotateInProgress(): boolean {
   return annotate.step !== "start" || annotate.points.length > 0 || annotate.done !== null || annotate.chainLine !== null;
 }
 
-/** Rayon's prompts, word for word where Rayon has one. */
+/** Rayon's prompts, with "Set" for a point as the draw tools say it (UI audit 31). */
 export function annotatePrompt(tool: AnnotateTool): string {
   if (tool === "dimension") {
     if (annotate.chainLine) {
-      return "Click the next point or press Done";
+      return "Set the next point or press Done";
     }
     if (annotate.step === "end") {
-      return "Click the end point or type a distance";
+      return "Set the end point or type a distance";
     }
     if (annotate.step === "place") {
       return "Place the dimension or type an offset";
     }
-    return "Click the start point";
+    return "Set the start point";
   }
   if (annotate.done) {
     return annotate.done.kind === "area" ? "Area measured. Keep as text or click to start again" : "Distance measured. Keep as text or click to start again";
   }
   if (annotateModes.measure === "area") {
     return annotate.points.length === 0
-      ? "Click inside a closed shape, or click the first point"
+      ? "Click inside a closed shape, or set the first point"
       : annotate.points.length < 3
-        ? "Click the next point"
-        : "Click the next point, or click the first point to close";
+        ? "Set the next point"
+        : "Set the next point, or the first point to close";
   }
-  return annotate.points.length === 0 ? "Click the first point" : "Click the next point or press Done";
+  return annotate.points.length === 0 ? "Set the first point" : "Set the next point or press Done";
 }

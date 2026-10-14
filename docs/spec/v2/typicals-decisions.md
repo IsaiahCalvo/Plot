@@ -1089,6 +1089,14 @@ Isaiah asked (2026-10-07) why a separate blue box stood off the title block in T
 - 2026-10-14 (made by Claude, Isaiah may overrule): With Pen or Freehand armed, the command bar says "Drag to draw". Before, it said "Set the first point", but both tools draw as you drag, not by points.
 - 2026-10-14 (made by Claude, Isaiah may overrule): The command bar sets the word it asks for in bold, but not the comma after it: "Set the first **point**, where this plan stops".
 
+### UI audit 31 (`docs/ui/audit-ui/ROUND-31.md`)
+
+- 2026-10-14 (made by Claude, Isaiah may overrule): With a door or window picked, the right-click menu says "Hide the Openings Layer" and "Lock the Openings Layer", and they act on that Layer. Isolate, Match Layer and Move to Layer are gone for a door, since the panel shows its Layer as fixed words. Before, the menu said "Hide its Layer" and acted on the Wall's Layer.
+- 2026-10-14 (made by Claude, Isaiah may overrule): Hiding the Openings Layer from that menu lets go of the door, so the Wall stays picked. Before, the panel kept showing a door you could no longer see.
+- 2026-10-14 (made by Claude, Isaiah may overrule): Dimension and Measure say "Set the start point", "Set the first point", "Set the next point", as the draw tools do. Before, they said "Click".
+- 2026-10-14 (made by Claude, Isaiah may overrule): The Text box Size list reads 4.5, 5, 6.3, 8, 10, 12, 18 and 24 pt. The sizes stored and printed stay Schneider's (5.04, 6.29, 9.96 pt). A size off the list still shows two places, so an old 4.47 pt box doesn't read as 4.5.
+- 2026-10-14 (made by Claude, Isaiah may overrule): A Sheet's right-click menu leaves "Floor in the building" off a page Plot makes (Cover, Legend, Drawing List, schedules, details), as the right panel already does. Plan Sheets and Sheets you draw keep it.
+
 ### Bughunt 29 (`docs/ui/build-v4/BUGHUNT-29.md`)
 
 - 2026-10-14 (made by Claude, Isaiah may overrule): On a campus, general note 3 on a building's plan points at that building's own riser page: "See C02 for closets, backbones and head-end equipment." C01 draws only the backbones between the buildings, so every building plan said "See C01" for closets it does not show. A site plan, which has no building, keeps C01. The Notes pane's "Prints:" line and `plot notes` say the same.
@@ -1099,3 +1107,9 @@ Isaiah asked (2026-10-07) why a separate blue box stood off the title block in T
 - 2026-10-14 (made by Claude, Isaiah may overrule): An issue's X on the Drawing List and its title block row stay on the pages that went out when a new page renumbers Plot's pages. A second floor's IDF put a third wall layout at G04 and pushed the Cable Schedule to G05; revision 0's X stayed on G04, so the new wall layout listed a submittal it never went out on and the Bill of Materials lost its row. A page Plot no longer draws leaves the issue, as a deleted Sheet does; a page you kept as your own keeps its rows.
 - 2026-10-14 (made by Claude, Isaiah may overrule): Two closets on one floor, one shown by its tag and the other only by the end of a home run that names it: a Device with no other pick runs to the nearer of the two, the run's end counting as the closet's place. Before, only tags counted, so putting IDF 1's tag on the Sample School's first floor sent the MDF's own panel, the main entry and every camera to IDF 1. This narrows bughunt 22's "nearest closet tag".
 - 2026-10-14 (made by Claude, Isaiah may overrule): While Issue records a new revision, it lists clouds that still say a revision already gone out, with Show me: "A cloud on B03 says revision 1, which already went out. If it marks a change in revision 2, set its Revision to 2. Else take it off." A cloud still takes its Sheet's newest row when drawn (bughunt 10, 2026-10-04), so a change clouded before Issue records the next revision said the old number. The words follow the Revision you type; with Record off, nothing shows.
+
+### UI audit 32 (`docs/ui/audit-ui/ROUND-32.md`)
+
+- 2026-10-14 (made by Claude, Isaiah may overrule): The Section list in a Sheet's menu and in Add a Sheet names a Section with no title "Section E", as the Sheets panel does. Titled Sections keep "D · Schedules". Before, an untitled Section showed its bare letter, which read like a gap.
+- 2026-10-14 (made by Claude, Isaiah may overrule): In a docked schedule, the Tag column reads medium and stays put as the grid scrolls sideways, wherever it sits. The Patching Schedule puts Closet before Tag once a job has a closet; Closet now scrolls under Tag, in regular type. Before, Closet stayed put and Tag slid under it, so a row scrolled out to IP and Cable named only its closet.
+- 2026-10-14 (made by Claude, Isaiah may overrule): Export .xlsx says the file it saved: "Exported Sample School Patching Schedule.xlsx". Before, it said "Exported Patching Schedule".
