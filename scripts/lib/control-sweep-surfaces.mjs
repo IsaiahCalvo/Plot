@@ -11,6 +11,7 @@ import { ROUND5_SURFACES } from "./control-sweep-round5.mjs";
 import { ROUND6_SURFACES } from "./control-sweep-round6.mjs";
 import { RAIL_SURFACES } from "./control-sweep-rail.mjs";
 import { ROUND8_SURFACES } from "./control-sweep-round8.mjs";
+import { ROUND9_SURFACES } from "./control-sweep-round9.mjs";
 
 const LEFT_PANELS = ["sheets", "layers", "stencil", "schedules", "typicals", "closets", "links", "notes", "markups", "history"];
 
@@ -53,4 +54,7 @@ export const SURFACES = [
   // Sweep 7: the right rail's new doors (Project window, More, dock Tool sets, list windows).
   .concat(RAIL_SURFACES)
   // Sweep 6, round 8: Hatch v2, snap and polar tracking, a Layer row's More menu, a schedule's Print menu.
-  .concat(ROUND8_SURFACES);
+  .concat(ROUND8_SURFACES)
+  // Sweep 7, round 9: the Calibrate line, Issue's file name, History names, a taken Layer name,
+  // the damaged-job banner and the Libraries tab with its placing bar (2026-10-14).
+  .concat(ROUND9_SURFACES);
