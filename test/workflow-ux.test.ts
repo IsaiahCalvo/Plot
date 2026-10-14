@@ -49,7 +49,9 @@ describe("Issue lists gaps in the set", () => {
   });
 
   it("says nothing once the set is whole", () => {
-    const document = type(job(), "B1", "systemsDescription", "Security Systems");
+    // A hand-drawn wall counts as a floor plan; an empty plan Sheet now warns (bughunt 26).
+    const drawn = applyAction({ document: job(), action: { type: "drawLine", sheetId: "B1", a: { xIn: 3, yIn: 2 }, b: { xIn: 8, yIn: 2 } } });
+    const document = type(drawn, "B1", "systemsDescription", "Security Systems");
     expect(setWarnings(document)).toEqual([]);
     expect(renderPrintDialogHtml(printPromptFrom(document))).not.toContain("data-print-set-list");
   });

@@ -6,10 +6,16 @@ import { readFileSync } from "node:fs";
 
 export const SAVE_MS = 2500;
 
-/** Slow every save to SAVE_MS, as a busy PC or a slow OneDrive would. */
+// While `timed` waits for an edit to show, every save is held until it has
+// looked: an edit the desk draws only after its save never shows, however
+// slow or busy the PC is. Between edits a save is slowed to SAVE_MS.
+let hold = null;
+
+/** Slow every save to SAVE_MS, as a busy PC or a slow OneDrive would, and hold it during `timed`. */
 export async function slowSaves(page) {
   await page.route("**/api/plots/save", async (route) => {
-    await new Promise((done) => setTimeout(done, SAVE_MS));
+    if (hold) await hold.promise;
+    else await new Promise((done) => setTimeout(done, SAVE_MS));
     await route.continue();
   });
 }
@@ -28,15 +34,26 @@ export function count(page, selector) {
  * Run `act`, then wait until `selector` counts `want`. Returns how long that
  * took and what the save dot read when it did.
  */
-export async function timed(page, act, selector, want, ms = 4000, atLeast = false) {
+export function timed(page, act, selector, want, ms = 8000, atLeast = false) {
+  const shows = ([sel, n, min]) => (min ? document.querySelectorAll(sel).length >= n : document.querySelectorAll(sel).length === n);
+  return timedUntil(page, act, shows, [selector, want, atLeast], ms);
+}
+
+/** As `timed`, but waits until `shows(arg)` is true in the page (UI audit 25: a View's zoom words). */
+export async function timedUntil(page, act, shows, arg, ms = 8000) {
+  const gate = {};
+  gate.promise = new Promise((done) => { gate.release = done; });
+  hold = gate;
   const t0 = Date.now();
   await act();
   const seen = await page
-    .waitForFunction(([sel, n, min]) => (min ? document.querySelectorAll(sel).length >= n : document.querySelectorAll(sel).length === n), [selector, want, atLeast], { timeout: ms, polling: 20 })
+    .waitForFunction(shows, arg, { timeout: ms, polling: 20 })
     .then(() => true)
     .catch(() => false);
   const took = Date.now() - t0;
   const dot = await page.evaluate(() => document.querySelector("[data-save-state]")?.getAttribute("data-save-state") ?? "none");
+  hold = null;
+  gate.release();
   return { seen, ms: took, dot };
 }
 

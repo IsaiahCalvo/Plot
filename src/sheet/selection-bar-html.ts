@@ -34,6 +34,8 @@ export type SelectionBarFacts = {
    * its Devices are left out, and on which Sheets ("B02").
    */
   readonly elsewhere?: { readonly count: number; readonly sheets: string };
+  /** A door or window picked in its Wall: the bar names it, and Delete takes it alone, as the Del key does (UI audit 29). */
+  readonly opening?: true;
 };
 
 export type SelectionBarAction = "move-sheet" | "duplicate" | "closet" | "typical" | "status" | "delete";
@@ -53,7 +55,7 @@ export function selectionBarButtons(facts: SelectionBarFacts): Button[] {
   if (facts.readOnly || facts.count === 0) return [];
   const out: Button[] = [];
   if (facts.devices > 0 && facts.canMoveSheet) out.push({ id: "move-sheet", label: "Move to Sheet", icon: "sheet", menu: true });
-  if (facts.onPlan !== false) out.push({ id: "duplicate", label: "Duplicate", icon: "copy", key: keyText("duplicate") });
+  if (facts.onPlan !== false && !facts.opening) out.push({ id: "duplicate", label: "Duplicate", icon: "copy", key: keyText("duplicate") });
   if (facts.devices > 0 && facts.hasClosets) out.push({ id: "closet", label: "Send to closet", icon: "network", menu: true });
   if (facts.devices > 0) out.push({ id: "typical", label: "Typical", icon: "typical", menu: true });
   // New, existing, relocate or remove, for every picked Device at once (device-status.ts).

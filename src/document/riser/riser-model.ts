@@ -16,7 +16,7 @@ import { findTypical, typicalCode, type Typical } from "../typicals.ts";
 import { isGatewaySpec } from "../panel-layout/wireless.ts";
 import { panelFor, type SetScheduleHost } from "../set-schedules/table.ts";
 import { panelClosetOf } from "../set-schedules/where.ts";
-import { addCables, cableCountText, groupWord, missingCableText, specItems, tagRange } from "./riser-words.ts";
+import { addCables, cableCountText, groupWord, missingCableText, singularWord, specItems, tagRange } from "./riser-words.ts";
 import { closetsOf } from "../links/types.ts";
 
 /**
@@ -74,6 +74,11 @@ export type RiserClosetInfo = {
    * a door homed to IDF 1 whose panel hangs in the MDF (UI audit 16, Left 2).
    */
   readonly onward?: readonly Onward[];
+  /**
+   * Data cables of door-side Devices that land on this closet's switch, so through its patch panel:
+   * an intercom's network cable (bughunt 26). The patch panel's count adds them to the left side's.
+   */
+  readonly patchedRight?: readonly CableItem[];
 };
 
 export type Onward = { readonly closet: Closet; readonly cables: readonly CableItem[]; readonly deviceIds: readonly string[] };
@@ -112,7 +117,7 @@ function groupHead(host: RiserHost, devices: readonly Device[]): string {
   const link = first.typical;
   const wiring = link?.kind === "ref" ? findTypical(host.typicals, link.typicalId)?.wiring : undefined;
   const word = gear?.role !== "gateway" ? plain : wiring && !isGatewaySpec(wiring) ? `${plain} with PIM` : `${gear.product || "Wireless"} Gateways`;
-  return `To ${word} (Typ. of ${devices.length}):`;
+  return `To ${devices.length === 1 ? singularWord(word) : word} (Typ. of ${devices.length}):`;
 }
 
 /** "A1", "L,D1", "(2) A1": one Device's codes, as the tick on its branch says them. */
@@ -269,7 +274,8 @@ export function buildRiserModel(host: RiserHost): RiserModel {
     const hand = handRiserGear(host as Parameters<typeof handRiserGear>[0], closet.id);
     const shown = heads.filter((head) => !drawn.has(head.id));
     const handHeads = hand.panels.filter((panel) => !shown.some((head) => head.name.toLowerCase() === panel.name.toLowerCase())).map((panel): HeadEnd => ({ id: panel.id, name: panel.name, codes: "" }));
-    return { closet: rack?.closet ?? closet, main: closet.id === plan.mainId, headEnd: [...shown, ...handHeads], bundles: { left, right: sum("right") }, ...(direct.length ? { direct } : {}), ...(hand.stack.length ? { hand: hand.stack } : {}), ...onwardOf(closet.id) };
+    const patchedRight = mine.filter((group) => group.side === "right").reduce<CableItem[]>((all, group) => addCables(all, group.deviceIds.flatMap((id) => switchBound(host, id))), []);
+    return { closet: rack?.closet ?? closet, main: closet.id === plan.mainId, headEnd: [...shown, ...handHeads], bundles: { left, right: sum("right") }, ...(direct.length ? { direct } : {}), ...(hand.stack.length ? { hand: hand.stack } : {}), ...onwardOf(closet.id), ...(patchedRight.length ? { patchedRight } : {}) };
   });
   function onwardOf(closetId: string): { onward?: Onward[] } {
     const list = [...(onward.get(closetId) ?? new Map()).entries()].flatMap(([id, entry]): Onward[] => {
@@ -310,6 +316,14 @@ export function panelBound(host: RiserHost, device: Device): readonly CableItem[
     const named = cables.filter((cable) => cable.code.toUpperCase() === code);
     return named.length === 0 || named.some((cable) => /panel|board|controller|lock power|power supply/i.test(cable.home ?? ""));
   });
+}
+
+/** A door-side Device's data cables that are not its panel's: they land on its own closet's switch (an intercom's A1). */
+function switchBound(host: RiserHost, deviceId: string): CableItem[] {
+  const device = (host.devices as readonly Device[]).find((item) => item.id === deviceId);
+  if (!device) return [];
+  const panel = new Set(panelBound(host, device).map((item) => item.cableTypeId));
+  return homeBound(host, device, specItems(device.cable)).filter((item) => !panel.has(item.cableTypeId) && patched(findCableType(host.cableTypes, item.cableTypeId)?.code ?? ""));
 }
 
 /**

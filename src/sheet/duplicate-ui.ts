@@ -1,5 +1,7 @@
 import { floorAbove, parseFloor } from "../document/floor-label.ts";
 import { retitleForFloor } from "../document/duplicate.ts";
+import { isSitePlanSheet } from "../document/plan-furniture.ts";
+import type { Sheet } from "../document/sheet.ts";
 
 function escapeAttr(value: string): string {
   return value.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll('"', "&quot;");
@@ -84,8 +86,9 @@ export function renderDuplicateDialogHtml(prompt: DuplicatePrompt, busy = false)
     </div>`;
 }
 
-export function nextDuplicateFloor(sourceFloor: number): number {
-  return floorAbove(sourceFloor);
+/** The floor Duplicate offers: the next one up, but a site plan's copy stays a site plan on its floor (bughunt 28). */
+export function nextDuplicateFloor(sheet: Pick<Sheet, "name" | "titleBlock" | "buildingFloor">): number {
+  return isSitePlanSheet(sheet) ? sheet.buildingFloor : floorAbove(sheet.buildingFloor);
 }
 
 /**

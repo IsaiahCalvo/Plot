@@ -396,21 +396,6 @@ body.is-sheet-dragging * {
   background: var(--chrome);
 }
 
-.ml-search {
-  width: 100%;
-  height: var(--h-control);
-  margin: 0;
-  padding: var(--sp-1) var(--sp-15);
-  border: 1px solid transparent;
-  border-radius: var(--r-control);
-  background: var(--fill);
-  color: var(--ink);
-  font: var(--weight-regular) var(--text-sm) / var(--lh-sm) var(--font-ui);
-}
-
-.ml-search:hover { border-color: var(--hairline-strong); }
-.ml-search:focus { border-color: var(--accent); outline: none; }
-
 .ml-row .ic {
   flex: none;
   color: var(--ink-muted);

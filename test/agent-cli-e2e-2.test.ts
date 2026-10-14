@@ -104,7 +104,7 @@ describe("plot undo and redo", () => {
   it("keep --dry-run a dry run, and refuse it where the command would still write", async () => {
     await ok("device", "add", JOB, "--block", "C", "--sheet", "B01", "--at", "5,5");
     const tried = await ok("undo", JOB, "--dry-run");
-    expect(tried).toMatchObject({ label: "Undo Place Device C-1-01", dryRun: true, changes: { removed: ["Device C-1-01", "Sheet D01", "Sheet G01", "Sheet G02", "Sheet N01", "Sheet O01", "Typical N1"] } });
+    expect(tried).toMatchObject({ label: "Undo Place Device C-1-01", dryRun: true, changes: { removed: ["Device C-1-01", "Sheet D01", "Sheet G01", "Sheet G02", "Sheet N01", "Sheet O01", "Typical N2"] } });
     expect((await ok("device", "list", JOB)).map((d: { device: string }) => d.device)).toEqual(["C-1-01"]);
     expect((await fails("job", "issue", JOB, "--dry-run")).error).toContain("has no --dry-run");
   });

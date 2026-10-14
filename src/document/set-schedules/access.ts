@@ -2,6 +2,8 @@ import { floorLabel, floorText } from "../floor-label.ts";
 import { closetsOf } from "../links/types.ts";
 import { deviceField, type Device } from "../device.ts";
 import { doorNameBook, doorPointName } from "../door-schedule.ts";
+import type { SetIssue } from "../front-matter.ts";
+import { issuedNumbers } from "../issued-numbers.ts";
 import { emptyScheduleCopies, scheduleRowsOf } from "../schedule.ts";
 import type { CableSpec as WiringCable, PartKind, PartSpec } from "../typical-gen/types.ts";
 import { compareTypicals, typicalCode, type Typical } from "../typicals.ts";
@@ -75,7 +77,10 @@ export function accessDoors(host: SetScheduleHost): AccessDoor[] {
   const byId = new Map(host.devices.map((device) => [device.id, device]));
   const byName = new Map(host.devices.map((device) => [device.name, device]));
   // One made-up name per door, the panel pages' way (bughunt 12).
-  const book = doorNameBook(host.stencil, rows.map((row) => byId.get(row.deviceId)).filter((device): device is Device => Boolean(device)));
+  const own = panelJob(host as unknown as PanelHost).builds.flatMap((build) => build.ownController);
+  // The intercom doors count too, so a reader door can't take the number an intercom door went out with.
+  const leads = [...rows.map((row) => byId.get(row.deviceId)), ...own.map((door) => door.lead)].filter((device, at, all): device is Device => Boolean(device) && all.indexOf(device) === at);
+  const book = doorNameBook(host.stencil, leads, issuedNumbers(host as { issues?: readonly SetIssue[] }));
   const doors = rows.flatMap((row): AccessDoor[] => {
     const lead = byId.get(row.deviceId);
     if (!lead) return [];
@@ -86,7 +91,6 @@ export function accessDoors(host: SetScheduleHost): AccessDoor[] {
   // A Verkada intercom door (A9) is an access point too, with its strike, contact and REX, though no
   // panel takes it: I01 left the clinic's lobby door out (bughunt 15).
   const seen = new Set(doors.flatMap((door) => door.members.map((device) => device.id)));
-  const own = panelJob(host as unknown as PanelHost).builds.flatMap((build) => build.ownController);
   for (const door of own) {
     if (door.members.some((device) => seen.has(device.id))) continue;
     door.members.forEach((device) => seen.add(device.id));
@@ -166,6 +170,18 @@ function landedBoardText(landing: Landing): string {
 }
 
 /** "A (MR52)": the board's position in the panel and its model, as Section H names it. */
+/**
+ * A wireless lock's Access Control Board is the gateway it talks to by radio,
+ * as Schneider's I02 prints "GW-C-01" there (bughunt 27: Plot left it blank).
+ */
+function gatewayOf(host: SetScheduleHost, door: AccessDoor): string {
+  for (const build of panelJob(host as unknown as PanelHost).builds) {
+    const hit = build.wireless.find((item) => item.door.members.some((member) => member.id === door.lead.id));
+    if (hit) return hit.gateway.name;
+  }
+  return "";
+}
+
 function boardName(landing: Landing | null): string {
   const board = landing?.board;
   return board ? `${board.position} (${board.product.model})` : landing ? "No free port" : "";
@@ -292,17 +308,32 @@ function typeNumber(host: SetScheduleHost, code: string, product: string): numbe
     types = new Map();
     const counts = new Map<string, number>();
     for (const typical of [...host.typicals].sort(compareTypicals)) {
-      for (const part of typical.wiring?.parts ?? []) {
-        const head = HARDWARE_CODE[part.kind];
-        const key = `${head}\u0000${part.productId}`;
-        if (!head || types.has(key)) continue;
-        counts.set(head, (counts.get(head) ?? 0) + 1);
-        types.set(key, counts.get(head)!);
+      const parts = typical.wiring?.parts ?? [];
+      for (const part of parts) {
+        for (const head of [HARDWARE_CODE[part.kind], ...builtIns(part, parts)]) {
+          const key = `${head}\u0000${part.productId}`;
+          if (!head || types.has(key)) continue;
+          counts.set(head, (counts.get(head) ?? 0) + 1);
+          types.set(key, counts.get(head)!);
+        }
       }
     }
     typeCache.set(host.typicals, types);
   }
   return types.get(`${code}\u0000${product}`) ?? 1;
+}
+
+/**
+ * What a lock holds inside it that the door's wiring has no part for: a lock with its own REX
+ * switch is a REX too, as its L2 cable shows; a wireless lock that reads cards (Schlage AD-400,
+ * "Wireless Lock with Card Reader, REX and Door Position Switch") is the door's CR and REX as well
+ * (bughunt 28). Its door position switch is its own part, DC.
+ */
+function builtIns(part: PartSpec, parts: readonly PartSpec[]): string[] {
+  if (HARDWARE_CODE[part.kind] !== "LU") return [];
+  const words = `${part.label} ${part.keyText ?? ""}`;
+  const has = (kind: PartKind) => parts.some((item) => item.kind === kind);
+  return [...(/\bcard reader\b/i.test(words) && !has("cardReader") ? ["CR"] : []), ...(/\bREX\b/.test(words) && !has("rex") ? ["REX"] : [])];
 }
 
 /** "CR(T1),DC(T1),REX(T1),LU(T1)": the door Typical's hardware, else the tags on the plan. */
@@ -314,8 +345,7 @@ function deviceListText(host: SetScheduleHost, door: AccessDoor): string {
     // A man trap's interlock contact (A10) is a second door contact, listed on its own (bughunt 20, Left 2).
     const name = code === "DC" && /interlock/i.test(part.label) ? "DC2" : code;
     const own = `${name}(T${typeNumber(host, code, part.productId)})`;
-    // A lock with its own REX switch is a REX too, as its L2 cable shows.
-    return code === "LU" && /\bREX\b/.test(part.label) && !wiring!.parts.some((item: PartSpec) => item.kind === "rex") ? ["REX(T1)", own] : [own];
+    return [...builtIns(part, wiring!.parts).map((head) => `${head}(T${typeNumber(host, head, part.productId)})`), own];
   });
   const order = ["CR", "DC", "DC2", "REX", "LU", "PB", "DO", "TS"];
   const rank = (code: string): number => order.indexOf(code.split("(")[0]!);
@@ -349,7 +379,7 @@ function doorRow(host: SetScheduleHost, door: AccessDoor, partners: ReadonlyMap<
       door.door,
       floorLabel(door.lead.buildingFloor),
       room,
-      boardName(landingOf(host, door)),
+      boardName(landingOf(host, door)) || gatewayOf(host, door),
       deviceListText(host, door),
       firstOf(door, (device) => bubbleCableText(host, device)),
       partnerBoardText(host, boardText(cables, landingOf(host, door)), partners.get(door.lead.id)),

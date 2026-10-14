@@ -52,7 +52,7 @@ export function renderPropsHeaderHtml(input: { document: PlotDocument; busy: boo
 
 export function renderContextRailHtml(input: RailInput): string {
   const sheet = input.sheet ?? null;
-  const scale = sheet ? (statusFacts.get().scaleLabel !== "None" ? statusFacts.get().scaleLabel : drawingScaleLabel(sheet)) : "None";
+  const scale = sheet ? (statusFacts.get().scaleLabel !== "None" ? statusFacts.get().scaleLabel : drawingScaleLabel(sheet, input.document?.printPaper === "ansiB" ? "half" : "arch-d")) : "None";
   return `
     <aside class="props-panel" aria-label="Properties">
       ${renderPropsHeaderHtml({ document: input.document, busy: input.busy ?? false, openFile: input.openFile ?? null })}

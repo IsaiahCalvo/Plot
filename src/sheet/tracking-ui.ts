@@ -160,13 +160,13 @@ function pathName(path: TrackPath): string {
   return path.kind === "polar" ? "Polar" : (NAMES[path.snap ?? ""] ?? "Point");
 }
 
-/** The tooltip: "Endpoint: 3'-4" < 90°", two guides at a crossing, or where a guide meets a line. */
+/** The tooltip: "Endpoint: 3'-4" at 90°" (AutoCAD writes "<"; plain words say "at"), two guides at a crossing, or where a guide meets a line. */
 export function trackTip(track: Track, scale: number | null): string {
   const [a, b] = track.paths;
   if (!a) return "";
-  if (b) return `${pathName(a)} < ${formatAngle(a.deg)}, ${pathName(b)} < ${formatAngle(b.deg)}`;
-  if (track.object) return `Intersection: ${pathName(a)} < ${formatAngle(a.deg)}`;
-  return `${pathName(a)}: ${formatLength(distance(a.from, track.point), scale)} < ${formatAngle(a.deg)}`;
+  if (b) return `${pathName(a)} at ${formatAngle(a.deg)}, ${pathName(b)} at ${formatAngle(b.deg)}`;
+  if (track.object) return `Intersection: ${pathName(a)} at ${formatAngle(a.deg)}`;
+  return `${pathName(a)}: ${formatLength(distance(a.from, track.point), scale)} at ${formatAngle(a.deg)}`;
 }
 
 function escapeText(text: string): string {

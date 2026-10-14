@@ -252,6 +252,17 @@
   padding: 0 0 0 var(--sp-2);
 }
 
+/* Search at the library's head, as Rayon's libraries have; rows it hides take no room. */
+.ty-lib-search {
+  flex: none;
+  margin-bottom: var(--sp-05);
+}
+
+.ty-lib-row[hidden],
+.ty-lib-none[hidden] {
+  display: none;
+}
+
 .ty-cable-row {
   display: grid;
   grid-template-columns: 56px minmax(0, 1fr) auto;
@@ -317,8 +328,11 @@
   min-width: 0;
 }
 
+/* The count sits under the part's name, as in the Typicals list above
+   (UI audit 26): wrapped after a margin, it stood 4 px in from the name. */
 .ty-wire-row .ty-facts {
-  margin-left: var(--sp-1);
+  flex-basis: 100%;
+  margin-left: 0;
 }
 
 .ty-wire-warn {

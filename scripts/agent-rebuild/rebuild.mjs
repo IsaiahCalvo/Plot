@@ -1,4 +1,4 @@
-// The agent's side of the proof: the twelve steps of "Rebuild an existing set
+// The agent's side of the proof: the thirteen steps of "Rebuild an existing set
 // (AI-pointed)" in docs/agents/plot-for-agents.md, walked with `plot` commands
 // only. Every fact comes off the issued set through `plot plan text`; the
 // architect's plan and the site aerial are the only other files.
@@ -55,7 +55,7 @@ export async function rebuild({ plot, job, handed, scratch }) {
   const site = rebuildSite({ plot, job, pages, facts, aerial, scratch });
   if (site) step(site);
 
-  // 7 to 9. Closets and each Device's closet, switch ports by CSV, door names, Typical numbers and the issue.
+  // 7 to 9. Closets and each Device's closet, switch ports by CSV, door names and Typical numbers.
   for (const line of rebuildClosets({ plot, job, pages, facts, scratch })) step(line);
 
   // 10. Each Device onto its symbol in the old set, until none moves.
@@ -77,5 +77,12 @@ export async function rebuild({ plot, job, handed, scratch }) {
   const again = snap();
   if (again.some((n) => n > 0)) step(`Moved ${again.join(", ")} more onto their symbols; ${settleDevices({ plot, job, pages, facts, scratch })}`);
   step(checkLengths({ plot, job, facts, scratch }));
+  // 13. The old set's issue, once every Device sits where the old set has it: an issue keeps the
+  // door numbers and cable tags it went out with (bughunt 32), so it goes on last.
+  const r = facts.revision;
+  if (r) {
+    plot("front", "revision", job, "--number", r.number, "--date", r.date, "--description", r.description, "--basis", r.basis, "--by", r.by);
+    step(`Issue ${r.number} on ${r.date}: ${r.description}.`);
+  }
   return steps;
 }

@@ -12,6 +12,7 @@ import {
 import type { Device, Stencil } from "./device.ts";
 import { addBlockToStencil } from "./block-add.ts";
 import { copyLibraryTypical } from "./typicals-library.ts";
+import { withTypeRefs } from "./typical-numbers.ts";
 import { WiringError, type WiringEdit } from "./typical-wiring.ts";
 import { applyWiringEdit } from "./typical-wiring-edit.ts";
 import { parseWiring } from "./typical-wiring-parse.ts";
@@ -249,14 +250,17 @@ function applyTypicalCore(host: TypicalHost, action: TypicalAction): Partial<Typ
       const number = requireTypicalNumber(action.number);
       const clash = host.typicals.find((item) => item.id !== current.id && item.family === family && item.number === number);
       if (clash) throw new TypicalActionError(`${family}${number} is already a Typical; the next free ${family} is ${family}${nextTypicalNumber(host.typicals.filter((item) => item.id !== current.id), family)}`);
-      return { typicals: host.typicals.map((item) => (item.id === current.id ? { ...item, family, number } : item)) };
+      const typicals = host.typicals.map((item) => (item.id === current.id ? { ...item, family, number } : item));
+      return { typicals: withTypeRefs(typicals, new Map([[typicalCode(current), `${family}${number}`]])) };
     }
     case "renumberTypicals": {
       const family = requireFamily(action.family);
       const inFamily = host.typicals.filter((item) => item.family === family).sort((a, b) => a.number - b.number);
       const numbers = new Map(inFamily.map((item, index) => [item.id, index + 1]));
       if (inFamily.every((item) => numbers.get(item.id) === item.number)) return {};
-      return { typicals: host.typicals.map((item) => (numbers.has(item.id) ? { ...item, number: numbers.get(item.id)! } : item)) };
+      const codes = new Map(inFamily.map((item) => [typicalCode(item), `${family}${numbers.get(item.id)!}`] as const));
+      const typicals = host.typicals.map((item) => (numbers.has(item.id) ? { ...item, number: numbers.get(item.id)! } : item));
+      return { typicals: withTypeRefs(typicals, codes) };
     }
     case "deleteTypical": {
       const current = requireTypical(host, action.typicalId);

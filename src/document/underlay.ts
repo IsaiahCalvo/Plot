@@ -32,6 +32,12 @@ export type UnderlaySource = {
   readonly width: number;
   readonly height: number;
   readonly unit: UnderlaySourceUnit;
+  /**
+   * The scale its architect printed on the page ("1/4" = 1'-0""), physical
+   * inches per real inch, read off the PDF's words when it was placed. Missing
+   * when the page states none. Issue checks the Drawing Scale against it (bughunt 35).
+   */
+  readonly printed?: number;
 };
 
 export type UnderlayPlacement = {
@@ -84,6 +90,8 @@ export type PlaceUnderlayInput = {
    * it (`native`, paper in per real in). Missing fits the page to the Viewport.
    */
   readonly placeAt?: { readonly native: number; readonly target: number; readonly label: string };
+  /** The scale printed on the page, physical inches per real inch, even when he fits the page instead. */
+  readonly printed?: number;
 };
 
 export function emptyUnderlay(): null {
@@ -195,6 +203,10 @@ function placedPageScale(page: number, sourceWidth: number, at: { native: number
   return { page, label: at.label, paperInPerWorldIn: at.target, worldInches, a: { u: 0, v: 0 }, b: { u: 1, v: 0 } };
 }
 
+function printedOf(kind: UnderlayKind, printed: number | undefined): { printed?: number } {
+  return kind === "pdf" && printed !== undefined && Number.isFinite(printed) && printed > 0 ? { printed } : {};
+}
+
 export function sourceUnitFor(kind: UnderlayKind): UnderlaySourceUnit {
   return kind === "pdf" ? "pdfUser" : "px";
 }
@@ -227,6 +239,7 @@ export function buildUnderlay(input: PlaceUnderlayInput & { viewport: { w: numbe
       width: requireFiniteInches(input.sourceWidth, "Underlay source width"),
       height: requireFiniteInches(input.sourceHeight, "Underlay source height"),
       unit: sourceUnitFor(kind),
+      ...printedOf(kind, input.printed ?? input.placeAt?.native),
     },
     placement: input.placeAt && kind === "pdf"
       ? placeAtScale({ viewport: input.viewport, sourceWidth: input.sourceWidth, sourceHeight: input.sourceHeight, ...input.placeAt })

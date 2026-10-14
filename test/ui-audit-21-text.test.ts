@@ -75,7 +75,7 @@ describe("text size", () => {
 
   it("offers the plan note size first among its neighbours, and the tool keeps the pick", () => {
     const choices = textSizeChoices(DEFAULT_TEXT_SIZE_PT);
-    expect(choices.find((c) => c.on)?.label).toBe("6.29 pt, plan note");
+    expect(choices.find((c) => c.on)?.label).toBe("6.3 pt, plan note");
     expect(textSizeChoices(9.75).find((c) => c.on)?.label).toBe("4.47 pt");
     const paint = paintAfterEdit({ stroke: { weightIn: 0.01, dash: [], color: "#000000" } }, "size", "22");
     expect(paint?.sizePt).toBe(22);

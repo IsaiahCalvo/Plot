@@ -9,6 +9,8 @@ import { usedRevisions } from "./revisions.ts";
 import { STATUS_WORDS } from "./device-status.ts";
 import { revisionStepName } from "./revision-actions.ts";
 import { wiringStepName } from "./typical-wiring.ts";
+import { layerStepName } from "./layer-step-names.ts";
+import { plainStepName } from "./plain-step-names.ts";
 import { printedTitle } from "./schedule-actions.ts";
 import { matchesShortcut } from "../shell/keymap.ts";
 
@@ -348,6 +350,8 @@ const LABELS: Record<string, string | null> = {
   setSheetLayerHidden: "Show or hide a Layer",
   setSheetLayerLocked: "Lock or unlock a Layer",
   setLayerPrint: "Print or don't print a Layer",
+  setLayerColor: "Change a Layer's color",
+  moveItemsToLayer: "Move to another Layer",
   isolateLayers: "Isolate Layers",
   unisolateLayers: "Unisolate Layers",
 
@@ -499,6 +503,10 @@ const PATCH_FIELD_WORD: Readonly<Record<string, string>> = {
 export function nameTheStep(label: string, action: PlotAction, before: PlotDocument, next: PlotDocument): string {
   const revision = revisionStepName(action, before, next);
   if (revision) return revision;
+  const layer = layerStepName(action, before, next);
+  if (layer) return layer;
+  const plain = plainStepName(action, before, next);
+  if (plain) return plain;
   if (action.type === "editTitleBlockField" && (action.edit.field === "revisions" || action.edit.field === "revision")) {
     return revisionStep(action.sheetId, action.edit, before, next) ?? label;
   }

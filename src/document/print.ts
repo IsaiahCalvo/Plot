@@ -360,7 +360,7 @@ function drawPatchingTable(page: PdfPageBuilder, document: PrintDocument, sheet:
       const row = line.row;
       rowIndex += 1;
       const fill = rowIndex % 2 === 0 ? "#ffffff" : "#f7f9fb";
-      const values = printed.map((column) => patchingPrintCell(row, column.key));
+      const values = printed.map((column) => patchingPrintCell(row, column.key, document));
       values.forEach((value, col) => {
         const left = x + widths.slice(0, col).reduce((sum, item) => sum + item, 0);
         page.fillRgb(fill).strokeRgb("#111").lineWidthIn(0.01).rectIn(left, top, widths[col] ?? 0, dataH, "b");
@@ -382,8 +382,8 @@ function drawPatchingTable(page: PdfPageBuilder, document: PrintDocument, sheet:
 type BuiltSheetPage = { readonly page: ReturnType<PdfPageBuilder["build"]>; readonly use: PdfUnderlayUse | null };
 
 /** A note's words as they print: its live references read now (note-refs.ts). */
-function notesWords(document: PrintDocument): (text: string) => string {
-  return (text) => noteText(document as unknown as NoteRefHost, text);
+function notesWords(document: PrintDocument, sheet?: Sheet): (text: string) => string {
+  return (text) => noteText(document as unknown as NoteRefHost, text, sheet);
 }
 
 /**
@@ -430,7 +430,7 @@ function renderSheetPage(document: PrintDocument, sheet: Sheet, pdfSource: PdfUn
     drawMadeContent(page, document, sheet);
     drawShapes(page, sheet);
     drawViewportEdge(page, sheet);
-    drawNotesFrame(page, sheet, false, notesWords(document));
+    drawNotesFrame(page, sheet, false, notesWords(document, sheet));
   } else if (isRiserSheet(sheet)) {
     drawMadeContent(page, document, sheet);
     drawShapes(page, sheet);
@@ -478,7 +478,7 @@ function renderSheetPage(document: PrintDocument, sheet: Sheet, pdfSource: PdfUn
       drawPathways(inner, document, seen);
     };
     drawEnlargedPlans(page, document, sheet, drawPlanIn);
-    drawNotesFrame(page, sheet, notesNeedBacking(sheet, viewportBoxInches(sheet), underlayPrints(sheet)), notesWords(document));
+    drawNotesFrame(page, sheet, notesNeedBacking(sheet, viewportBoxInches(sheet), underlayPrints(sheet)), notesWords(document, sheet));
     // The north arrow and key plan, in the frame's lower right corner (plan-furniture.ts).
     const furniture = planFurniture(document, sheet);
     // The key plan's view of the whole floor, under its lines (key-plan-view.ts).

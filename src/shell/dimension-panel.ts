@@ -73,7 +73,8 @@ export function dimensionBodyHtml(document: PlotDocument, sheet: Sheet, shape: S
   const props = [
     row("Length", `<span class="pp-static num">${esc(length)}</span>`),
     scale ? "" : `<p class="pp-note">No Drawing Scale on this Sheet, so this reads paper inches.</p>`,
-    row("Linked", `<div class="pp-joined"><span class="pp-static">${tieWord(geom)}</span>${unlink}</div>`),
+    // With nothing to unlink it reads as plain words, as Length does, not as a field.
+    row("Linked", unlink ? `<div class="pp-joined"><span class="pp-static">${tieWord(geom)}</span>${unlink}</div>` : `<span class="pp-static">${tieWord(geom)}</span>`),
   ].join("");
   return `${section("selection", "Selection", selection, `<span class="pp-kind">Dimension</span>`)}${section("style", "Style", styleRows(geom, target) + offset)}${section("properties", "Properties", props)}<div class="pp-actions"><button type="button" class="pp-btn" data-forward="[data-delete-selected]">${icon("trash", 14)}Delete</button></div>`;
 }

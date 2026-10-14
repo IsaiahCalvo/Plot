@@ -8,6 +8,7 @@ import {
   underlayToViewport,
   type StandardScale,
 } from "../document/scale.ts";
+import { offPrinted, printedLineNote } from "../document/printed-check.ts";
 import { PX_PER_IN } from "./camera.ts";
 import { viewportBoxInches } from "./title-block.ts";
 
@@ -112,6 +113,25 @@ export function scalePreview(session: CalibrateSession): string {
   } catch (error) {
     return error instanceof Error ? error.message : "Type a length such as 20' or 10'-6\"";
   }
+}
+
+/**
+ * What the plan's own scale note makes the picked line, and whether the typed
+ * length is more than a tenth off it (bughunt 35). Null when the PDF states no scale.
+ */
+export function printedNote(sheet: Sheet, session: CalibrateSession): { text: string; off: boolean } | null {
+  const underlay = sheet.viewport.underlay;
+  if (!underlay || !session.a || !session.b) return null;
+  const paper = paperDistanceInches(session.a, session.b);
+  const text = printedLineNote(underlay, paper);
+  if (!text) return null;
+  let off = false;
+  try {
+    off = session.length.trim().length > 0 && offPrinted(underlay, paper / parseWorldInches(session.length));
+  } catch {
+    off = false;
+  }
+  return { text, off };
 }
 
 export function calibrateHint(sheet: Sheet): string {

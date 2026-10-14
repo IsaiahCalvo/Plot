@@ -3,6 +3,7 @@ import { EDC_ARCH_D_TEMPLATE } from "./template.ts";
 import { blockPlainName } from "./block-words.ts";
 import { deviceField, emptyDevicePatch, findBlock, findCategory, isIpBlock, isIpDevice, withDeviceField, type Block, type Device, type DevicePatch, type Stencil } from "./device.ts";
 import { isWork } from "./device-status.ts";
+import { deviceTypical } from "./view-cone-resolve.ts";
 import { createUnplacedFromExcel } from "./schedule.ts";
 import { decideField, firstRowPerTag, matchTagCase, type BlockChoices, type ImportReport, type SkippedRow } from "./excel-import.ts";
 import { readXlsxSheet, writeXlsxSheet } from "./xlsx.ts";
@@ -191,6 +192,8 @@ export type PatchingExcelRow = {
   readonly subnetMask: string;
   readonly gateway: string;
   readonly mac: string;
+  /** The Device Plot wrote this tag's row for in the job's Excel, so the row follows it through a renumber (bughunt 30). */
+  readonly wroteFor?: string;
 };
 
 export type PatchingRowView = {
@@ -356,10 +359,24 @@ function patchingDeviceGroups(document: PatchingRowsHost): { heading: string; cl
   return patchingClosetGroups(document, sorted) ?? [{ heading: "", devices: sorted }];
 }
 
-function rowViewOf(device: Device, closet: string, stencil?: Stencil): PatchingRowView {
+/**
+ * The Block's name, with the model its Typical puts there (bughunt 26): a Verkada CD53 dropped on
+ * the pole Typical N12 is a CD63-E, as N01 and the Bill of Materials say. Only when the Block's name
+ * starts with the Typical camera's maker; the stock camera stays "Camera".
+ */
+function paperName(document: PatchingRowsHost, device: Device, blockName: string): string {
+  const typical = deviceTypical(document as never, device);
+  const first = typical ? [...typical.parts].sort((a, b) => a.key - b.key)[0] : undefined;
+  const maker = first?.maker.trim() ?? "";
+  const part = deviceField(device, "model").trim() || first?.partNumber.trim() || "";
+  return maker && part && blockName.startsWith(`${maker} `) ? `${maker} ${part}` : blockName;
+}
+
+function rowViewOf(device: Device, closet: string, document: PatchingRowsHost): PatchingRowView {
+  const stencil = document.stencil;
   const block = stencil ? findBlock(stencil, device.blockId) : undefined;
   const series = block && stencil ? stencil.series.find((item) => item.id === block.seriesId)?.name ?? "" : "";
-  const blockName = block ? blockPlainName(block, series) : "";
+  const blockName = block ? paperName(document, device, blockPlainName(block, series)) : "";
   return {
     deviceId: device.id,
     tag: device.name,
@@ -382,14 +399,14 @@ function rowViewOf(device: Device, closet: string, stencil?: Stencil): PatchingR
 }
 
 export function patchingRowsOf(document: PatchingRowsHost): PatchingRowView[] {
-  return patchingDeviceGroups(document).flatMap((group) => group.devices.map((device) => rowViewOf(device, group.closet ?? group.heading, document.stencil)));
+  return patchingDeviceGroups(document).flatMap((group) => group.devices.map((device) => rowViewOf(device, group.closet ?? group.heading, document)));
 }
 
 /** Every printed line: each closet's heading then its rows, or just the rows with one closet or none. */
 export function patchingLinesOf(document: PatchingRowsHost): PatchingLine[] {
   return patchingDeviceGroups(document).flatMap((group) => [
     ...(group.heading ? [{ kind: "band" as const, heading: group.heading }] : []),
-    ...group.devices.map((device) => ({ kind: "row" as const, row: rowViewOf(device, group.closet ?? group.heading, document.stencil) })),
+    ...group.devices.map((device) => ({ kind: "row" as const, row: rowViewOf(device, group.closet ?? group.heading, document) })),
   ]);
 }
 
@@ -614,12 +631,14 @@ export function parsePatchingRows(rows: readonly PatchingExcelRow[]): PatchingEx
   const parsed: PatchingExcelRow[] = [];
   for (const row of rows) {
     const tag = normalizeTag(row.tag);
-    if (tag.length === 0) {
+    // A blank Tag on a row that holds something stays, so Apply can list it (bughunt 31).
+    if (tag.length === 0 && untaggedPatchingRows([row]).length === 0) {
       continue;
     }
 
     parsed.push({
       ...(row.missing && row.missing.length > 0 ? { missing: row.missing } : {}),
+      ...(row.wroteFor ? { wroteFor: row.wroteFor } : {}),
       tag,
       description: row.description,
       ...(row.location === undefined ? {} : { location: row.location.trim() }),
@@ -849,6 +868,71 @@ function stockIpBlockForTag(stencil: Stencil, tag: string): Block | undefined {
   return undefined;
 }
 
+/** Each tag's Device in the job's Excel as Plot wrote it: tag to Device id, for the rows he can't renumber. */
+export function patchingExcelIdsOf(document: Pick<PatchingRowsHost, "devices">, table: readonly (readonly string[])[]): Record<string, string> {
+  const at = (table[0] ?? []).findIndex((header) => header.trim().toLowerCase() === "tag");
+  const byName = new Map(document.devices.map((device) => [device.name, device.id]));
+  const ids: Record<string, string> = {};
+  for (const cells of table.slice(1)) {
+    const tag = (cells[at] ?? "").trim();
+    const id = byName.get(tag);
+    if (id) ids[tag] = id;
+  }
+  return ids;
+}
+
+/** The job's Excel rows, each marked with the Device Plot wrote its tag for. */
+export function withWroteFor(rows: readonly PatchingExcelRow[], ids: Readonly<Record<string, string>> | null | undefined): PatchingExcelRow[] {
+  if (!ids) return [...rows];
+  return rows.map((row) => {
+    const id = Object.hasOwn(ids, row.tag.trim()) ? ids[row.tag.trim()] : undefined;
+    return id ? { ...row, wroteFor: id } : row;
+  });
+}
+
+/**
+ * Rows the job's Excel holds under the tags Plot wrote, carried to each Device's tag now (bughunt 30).
+ * Deleting C-1-02 closes the gap, so C-1-03 is C-1-02; an IP typed on Excel's C-1-03 row went to the
+ * camera that is C-1-03 now. A row whose Device was deleted since is listed, not added back.
+ */
+function retagPatchingRows(rows: readonly PatchingExcelRow[], devices: readonly Device[]): { rows: PatchingExcelRow[]; skipped: SkippedRow[]; excelTag: Map<string, string> } {
+  const excelTag = new Map<string, string>();
+  const byId = new Map(devices.map((device) => [device.id, device]));
+  const skipped: SkippedRow[] = [];
+  const out: PatchingExcelRow[] = [];
+  for (const row of rows) {
+    if (!row.wroteFor) {
+      out.push(row);
+      continue;
+    }
+    const device = byId.get(row.wroteFor);
+    if (!device) {
+      skipped.push({ tag: row.tag, reason: "deleted", why: "You deleted this Device in Plot after Plot wrote this file." });
+      continue;
+    }
+    if (device.name !== row.tag) excelTag.set(device.name, row.tag);
+    out.push(device.name === row.tag ? row : { ...row, tag: device.name });
+  }
+  return { rows: out, skipped, excelTag };
+}
+
+/**
+ * Rows with a blank Tag that hold something: an IP typed on such a row was dropped without a word
+ * (bughunt 30, left item 1). Each is listed by what it holds, so he can find it in Excel.
+ */
+function untaggedPatchingRows(rows: readonly PatchingExcelRow[]): SkippedRow[] {
+  const why = "This row has no tag, so Plot can't tell which Device it is.";
+  const order: readonly PatchingField[] = ["ip", "mac", "description", "switch", "switchPort", "patchPanelPort", "vlan", "subnetMask", "gateway"];
+  return rows.flatMap((row) => {
+    if (normalizeTag(row.tag) !== "") return [];
+    const field = order.find((key) => row[key].trim() !== "");
+    const location = (row.location ?? "").trim();
+    if (!field && !location) return [];
+    const holds = field ? `Its ${PATCHING_FIELD_LABEL[field]} is ${row[field].trim()}.` : `Its Location is ${location}.`;
+    return [{ tag: "No tag", reason: "no-tag" as const, why: `${why} ${holds}` }];
+  });
+}
+
 /**
  * Apply an Excel Patching Schedule by Tag. Survey's rules: every matching row
  * applies by the three-way rule, a new tag becomes an Unplaced Device when its
@@ -864,8 +948,9 @@ export function applyPatchingExcelOn(input: {
   rooms?: AutoRooms;
 }): { devices: Device[]; copies: readonly PatchingCopyRow[]; report: ImportReport } {
   const { stencil } = input.document;
-  const unique = firstRowPerTag(matchTagCase(parsePatchingRows(input.rows), input.document.devices.map((device) => device.name)));
-  const skipped: SkippedRow[] = [...unique.skipped];
+  const retagged = retagPatchingRows(parsePatchingRows(input.rows).filter((row) => row.tag !== ""), input.document.devices);
+  const unique = firstRowPerTag(matchTagCase(retagged.rows, input.document.devices.map((device) => device.name)));
+  const skipped: SkippedRow[] = [...untaggedPatchingRows(input.rows), ...retagged.skipped, ...unique.skipped];
   const copies = input.document.scheduleCopies.patching;
   const byTag = new Map(input.document.devices.map((device) => [device.name, device]));
   const clashes: PatchingClash[] = [];
@@ -900,7 +985,7 @@ export function applyPatchingExcelOn(input: {
       continue;
     }
 
-    const base = baselineOf(copies, row.tag);
+    const base = baselineOf(copies, retagged.excelTag.get(row.tag) ?? row.tag);
     const mine: { description: string } & DevicePatch = { description: existing.description, ...existing.patch };
     let next = { ...mine };
     let room = deviceField(existing, "location");

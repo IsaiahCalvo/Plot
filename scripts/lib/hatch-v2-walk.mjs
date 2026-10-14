@@ -14,9 +14,15 @@ async function typed(page, letters) {
   await page.waitForTimeout(300);
 }
 
-/** A 360 x 200 px rectangle split by a line, a circle in its left half. Returns its corner. */
+/**
+ * A 360 x 160 px rectangle split by a line, a circle in its left half. Returns its corner.
+ * The line starts 20 px above the rectangle, so the rectangle sits 40 px under the plan's top
+ * edge: at 1366 x 768 a corner at c.y - 270 put the line's first click off the plan, and no
+ * line was drawn.
+ */
 async function drawSetup(page, c) {
-  const o = { x: c.x - 380, y: c.y - 270 };
+  const top = await page.evaluate(() => document.querySelector("[data-viewport]")?.getBoundingClientRect().top ?? 0);
+  const o = { x: c.x - 380, y: Math.max(c.y - 270, Math.ceil(top) + 40) };
   await armTool(page, "rectangle");
   await page.mouse.click(o.x, o.y);
   await page.mouse.click(o.x + 360, o.y + 160);
@@ -60,7 +66,10 @@ export default async function walk(t) {
   const { page, check, shot, wait } = t;
   if (t.phone) return phoneWalk(t);
   const c = await enterPlan(page);
+  const lines = async () => (await shapesNow(page)).filter((s) => s.geom.kind === "line").length;
+  const linesBefore = await lines();
   const o = await drawSetup(page, c);
+  check((await lines()) === linesBefore + 1, "the split line is drawn");
   await shot("setup");
 
   await typed(page, "h");
@@ -107,7 +116,7 @@ export default async function walk(t) {
   // Break it: a click outside any closed area adds nothing and says why.
   await page.keyboard.press("Escape");
   await typed(page, "h");
-  await page.mouse.click(o.x + 60, o.y - 60);
+  await page.mouse.click(o.x + 60, o.y + 200);
   await wait(500);
   check((await regions(page)).length === before + 3, "a click outside any closed area adds nothing");
   await shot("outside-refused");

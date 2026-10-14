@@ -133,7 +133,7 @@ import { applyChromeState, bindAppFrame, closeOverlaidLeftPanel, closePhoneDrawe
 import { chromeState, openLeftPanel, setChromeState, toggleDrawRepeat, type DrawRepeat } from "./shell/chrome-state.ts";
 import { openCommandLine } from "./shell/command-line.ts";
 import { commandById, registerCommand, registerFinder, runCommand } from "./shell/command-registry.ts";
-import { findItemCommands } from "./shell/find-commands.ts";
+import { findItemCommands, hiddenDeviceWords } from "./shell/find-commands.ts";
 import { closetsOf } from "./document/links/types.ts";
 import { enlargedPlanApply } from "./sheet/enlarged-plan-bind.ts";
 import { installEnlargedPlanCommand } from "./sheet/enlarged-plan-command.ts";
@@ -174,7 +174,7 @@ import { installDeviceKeys, keepDeviceFocus, syncDeviceTabStop } from "./sheet/d
 import { installKeyPlace, provideKeyPlace, syncKeyPlace } from "./sheet/key-place.ts";
 import { importSummary, type ImportReport } from "./document/excel-import.ts";
 import { applyScheduleExcelOn } from "./document/schedule.ts";
-import { applyPatchingExcelOn } from "./document/patching.ts";
+import { applyPatchingExcelOn, withWroteFor } from "./document/patching.ts";
 import { actionsForEdits, gridViewOf, type GridEdit, type GridEditAction, type GridPastePlan } from "./sheet/schedule-grid-map.ts";
 import { commitGridEdits, keepScheduleOpen, pasteGridActions, pastedWords } from "./sheet/schedule-grid-commit.ts";
 import { importTableRows, tableFileRows } from "./sheet/table-import.ts";
@@ -197,7 +197,7 @@ import type { DeskFocus } from "./sheet/title-block.ts";
 import { installDockFit } from "./shell/dock-fit.ts";
 import { installSheetManage } from "./sheet/sheet-bind.ts";
 import { editBarHtml, LEAVE_MODE_CODE } from "./sheet/edit-mode.ts";
-import { sheetHost } from "./sheet/sheet-manage.ts";
+import { nextFloor, sheetHost } from "./sheet/sheet-manage.ts";
 import { sheetIdAfter } from "./document/sheet-actions.ts";
 import { bindHistoryPanel, historyJump } from "./sheet/history-panel.ts";
 import { bindMarkupsPanel } from "./sheet/markups-panel.ts";
@@ -218,11 +218,13 @@ import {
   renderCreateProjectDialogHtml,
   renderFileMenuHtml,
   renderLandingDeskHtml,
+  renderLandingResultsHtml,
   renderOpenPlotsDialogHtml,
   sheetNeighbors,
   toggleChrome,
   type ChromeOpen,
   type LandingPlot,
+  type LandingSort,
 } from "./sheet/chrome-ui.ts";
 import { isPaintTool, paintForTool, trackingSettings, withToolPaint } from "./document/tool-settings.ts";
 import { setTracking } from "./sheet/tracking-ui.ts";
@@ -334,6 +336,11 @@ let fieldSaveTimer: number | undefined;
  */
 let fieldSession: { key: string; label?: string } | null = null;
 let nudgeTimer: number | undefined;
+
+/** A nudge burst and a View's wheel end their own undo step when they pause, not on a paint. */
+function closesOnPause(key: string): boolean {
+  return key === "nudge" || key.startsWith("wheel:");
+}
 
 function closeFieldSession(): void {
   const open = fieldSession;
@@ -543,6 +550,38 @@ let gestureOwesRender = false;
 
 const history = createHistory();
 
+/** The Projects page's search and order (UI audit 25); Open lists in the same order. */
+const landingView: { sort: LandingSort; query: string } = { sort: "saved", query: "" };
+
+function bindOpenRows(root: ParentNode): void {
+  root.querySelectorAll<HTMLButtonElement>("[data-open-path]").forEach((button) => {
+    button.addEventListener("click", () => {
+      const filePath = button.dataset.openPath;
+      if (filePath) {
+        void openExisting(filePath);
+      }
+    });
+  });
+}
+
+/** Search and the sort pick redraw the rows only, so the field keeps the cursor. */
+function bindLandingTools(): void {
+  const results = document.querySelector<HTMLElement>("[data-landing-results]");
+  if (!results) return;
+  const redraw = (): void => {
+    results.innerHTML = renderLandingResultsHtml(state.plots, landingView);
+    bindOpenRows(results);
+  };
+  document.querySelector<HTMLInputElement>("[data-landing-search]")?.addEventListener("input", (event) => {
+    landingView.query = (event.target as HTMLInputElement).value;
+    redraw();
+  });
+  document.querySelector<HTMLSelectElement>("[data-landing-sort]")?.addEventListener("change", (event) => {
+    landingView.sort = (event.target as HTMLSelectElement).value === "name" ? "name" : "saved";
+    redraw();
+  });
+}
+
 /**
  * The one door every document write goes through. It applies the action and
  * records the checkpoint together, so no call site can write the document and
@@ -700,6 +739,15 @@ function toastWorthy(message: string, kind: "ok" | "error"): boolean {
   if (/^(Opening|Symbol|Stroke|Block|Floor|Device|Shape|Dimension|Wall|Walls|Text) (moved|changed|turned|resized|updated)$/.test(message)) {
     return false;
   }
+  // A new Layer opens its name for typing in the list, which says it (UI audit 35).
+  if (message === "Added a Layer") {
+    return false;
+  }
+  // The eye and the lock show their own state on the row, so hiding, showing, locking and
+  // unlocking a Layer are all quiet, as in Rayon (UI audit 36).
+  if (/^(Hid|Showed|Locked|Unlocked) .+ on \S+$/.test(message)) {
+    return false;
+  }
   if (/^(Drew|Placed|Moved|Pasted|Updated|Saved|Erased|Carved|Trimmed|Resized|Rotated|Scaled|Mirrored|Picked|Nothing in that pick|Grouped|Ungrouped|Nudged|Duplicated|Dropped|Aligned|Deleted \d+ Shapes?|Deleted the (pick|Shape)|Changed|Edited)\b/.test(message)) {
     return false;
   }
@@ -800,7 +848,7 @@ function render(): void {
   if (!(app instanceof HTMLElement)) {
     return;
   }
-  if (fieldSession && fieldSession.key !== "nudge" && state.focus !== "titleBlock") {
+  if (fieldSession && !closesOnPause(fieldSession.key) && state.focus !== "titleBlock") {
     // Leaving Title block mode ends the field's one undo step.
     closeFieldSession();
   }
@@ -1029,7 +1077,7 @@ function appHtml(): string {
         fileHtml,
         toast,
       })
-    : renderLandingDeskHtml({ toast, plots: state.plots });
+    : renderLandingDeskHtml({ toast, plots: state.plots, ...landingView });
   const createDialog =
     state.fileDialog === "create"
       ? renderCreateProjectDialogHtml({
@@ -1049,6 +1097,7 @@ function appHtml(): string {
           plots: state.plots,
           openPath: state.openPath,
           busy: state.busy,
+          sort: landingView.sort,
         })
       : "";
   const deleteTargets = state.document
@@ -1192,14 +1241,8 @@ function bind(): void {
       },
     });
   }
-  document.querySelectorAll<HTMLButtonElement>("[data-open-path]").forEach((button) => {
-    button.addEventListener("click", () => {
-      const filePath = button.dataset.openPath;
-      if (filePath) {
-        void openExisting(filePath);
-      }
-    });
-  });
+  bindOpenRows(document);
+  bindLandingTools();
   document.querySelectorAll<HTMLButtonElement>("[data-add-sheet]").forEach((button) => {
     button.addEventListener("click", () => {
       const letter = button.dataset.addSheet;
@@ -1501,6 +1544,8 @@ function bind(): void {
         if (!state.document) return;
         try {
           state.document = applyTracked({ document: state.document, action: { type: "renameLayer", layerId, name } });
+          // A taken name's error goes once a rename lands (UI audit 35).
+          if (state.statusKind === "error") setStatus("");
           saveSoon("Saved");
         } catch (error) {
           setStatus(error instanceof Error ? error.message : "Plot can't rename that Layer", "error");
@@ -1889,7 +1934,9 @@ function openPrintPrompt(): void {
     render();
     return;
   }
-  state.printPrompt = printPromptFrom(state.document);
+  // The hint names the file Issue writes: the open PLT's name, else the Project's (bughunt 31).
+  const fileStem = (state.openPath ? fileNameFromRelativePath(state.openPath) : state.document.project.name).replace(/\.(plt|pdf)$/i, "").trim();
+  state.printPrompt = { ...printPromptFrom(state.document), ...(fileStem ? { fileStem } : {}) };
   render();
 }
 
@@ -1980,10 +2027,13 @@ async function confirmPrint(): Promise<void> {
     state.printPrompt = null;
   } catch (error) {
     const message = error instanceof Error ? plainLoadWords(error.message) : "Plot can't Issue that PDF";
+    // The open dialog says it in red above Issue PDF; a toast behind the dialog
+    // would only peek out from under it (UI audit 28).
     if (state.printPrompt) {
       state.printPrompt = { ...state.printPrompt, error: message };
+    } else {
+      setStatus(message, "error");
     }
-    setStatus(message, "error");
   } finally {
     state.busy = false;
     render();
@@ -2210,7 +2260,7 @@ function openDuplicatePrompt(): void {
   const base: DuplicatePrompt = {
     sheetId: sheet.id,
     sourceFloor: sheet.buildingFloor,
-    buildingFloor: floorLabel(nextDuplicateFloor(sheet.buildingFloor)),
+    buildingFloor: floorLabel(nextDuplicateFloor(sheet)),
     bringDevices: state.document.duplicateBringDevices,
     error: "",
     sourceTitle: sheet.titleBlock.drawingTitle,
@@ -2316,7 +2366,7 @@ async function addSheet(section: SectionLetter): Promise<void> {
   try {
     const next = applyTracked({
       document: state.document,
-      action: { type: "createSheet", section, buildingFloor: state.newSheetFloor },
+      action: { type: "createSheet", section, buildingFloor: nextFloor(state.document, section) },
     });
     const created = next.sections.find((item) => item.letter === section)?.sheets.at(-1);
     state.document = next;
@@ -2424,16 +2474,6 @@ async function createUnplaced(blockId: string): Promise<void> {
 
 function currentScheduleKind(): OpenScheduleKind | null {
   return state.document?.scheduleView ?? null;
-}
-
-function scheduleStatusName(kind: OpenScheduleKind): string {
-  if (kind === "camera") {
-    return "Camera Schedule";
-  }
-  if (kind === "door") {
-    return "Door Schedule";
-  }
-  return tableSpec(kind).title;
 }
 
 async function openSchedule(kind: OpenScheduleKind): Promise<void> {
@@ -2714,14 +2754,16 @@ async function exportScheduleXlsx(): Promise<void> {
     const shown = withAutoLocations(state.document, autoRoomsFor(state.document, rooms));
     if (isReadOnlyScheduleKind(kind)) {
       // Read off the model: the file goes out, and its white cells stay as the base the next import compares against.
-      downloadBytes(serializeModelTableXlsx(shown, kind), tableFileName(state.document.project.name, kind), "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
+      const file = tableFileName(state.document.project.name, kind);
+      downloadBytes(serializeModelTableXlsx(shown, kind), file, "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
       const copied = applyTracked({ document: state.document, action: { type: "exportSchedule", kind, rooms } });
       if (copied.scheduleCopies !== state.document.scheduleCopies) {
         state.document = copied;
         render();
         await persistOpen("Saved Schedule copy");
       }
-      setStatus(`Exported ${scheduleStatusName(kind)}`);
+      // The file's own name, so he knows what to look for in Downloads (UI audit 32).
+      setStatus(`Exported ${file}`);
       render();
       return;
     }
@@ -2731,14 +2773,11 @@ async function exportScheduleXlsx(): Promise<void> {
       action: { type: "exportSchedule", kind, rooms },
     });
     const safe = state.document.project.name.replace(/[\\/:*?"<>|]+/g, " ").trim() || "Plot";
-    downloadBytes(
-      bytes,
-      `${safe} ${kind === "camera" ? "Camera" : kind === "door" ? "Door" : "Patching"} Schedule.xlsx`,
-      "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-    );
+    const file = `${safe} ${kind === "camera" ? "Camera" : kind === "door" ? "Door" : "Patching"} Schedule.xlsx`;
+    downloadBytes(bytes, file, "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
     render();
     await persistOpen("Saved Schedule copy");
-    setStatus(`Exported ${scheduleStatusName(kind)}`);
+    setStatus(`Exported ${file}`);
   } catch (error) {
     setStatus(error instanceof Error ? error.message : "Plot can't export that Schedule", "error");
   }
@@ -2918,12 +2957,13 @@ async function applyJobPatchingExcel(): Promise<void> {
     return;
   }
   try {
-    const payload = await api<{ path: string; bytesBase64: string; stamp?: string }>(
+    const payload = await api<{ path: string; bytesBase64: string; stamp?: string; ids?: Record<string, string> }>(
       `/api/plots/patching-xlsx?path=${encodeURIComponent(state.openPath)}`,
     );
     const binary = atob(payload.bytesBase64);
     const bytes = Uint8Array.from(binary, (char) => char.charCodeAt(0));
-    const rows = await parsePatchingXlsx(bytes);
+    // Each row follows the Device Plot wrote it for, through a renumber since (bughunt 30).
+    const rows = withWroteFor(await parsePatchingXlsx(bytes), payload.ids);
     jobExcelApplying = payload.stamp ? { rows, stamp: payload.stamp, path: state.openPath } : null;
     await applyPatchingRows(rows);
   } catch (error) {
@@ -3083,6 +3123,9 @@ function showDevice(deviceId: string, zoom = false): void {
   if (moved) openSheet(sheetId);
   state.document = applyTracked({ document: state.document, action: { type: "selectItems", sheetId, items: [{ kind: "device", id: deviceId }] } });
   syncSelectedDevice();
+  // Picked on a Layer hidden on its Sheet: the plan shows nothing, so say why.
+  const hidden = hiddenDeviceWords(state.document, deviceId);
+  if (hidden) setStatus(hidden);
   render();
   // On the phone the plan sits at Fit with 10 px tags: a found Device is
   // zoomed to, then nudged clear of the card that rises for it.
@@ -3391,7 +3434,8 @@ async function zoomSheetView(viewId: string, zoom: number): Promise<void> {
   }
   try {
     dragWrite(`wheel:view:${viewId}`, { type: "setSheetViewZoom", sheetId: state.selectedSheetId, viewId, zoom }, "Zoom View", "pause");
-    // Not drawn before the save (UI audit 24): a paint closes the wheel's undo step, so it would make one step per notch.
+    // Drawn before the save: a paint leaves the wheel's undo step open, so one burst of notches is one step (UI audit 25).
+    render();
     await persistOpen("Zoomed View");
     render();
   } catch (error) {
@@ -4257,6 +4301,10 @@ async function drawCommit(commit: DrawCommit): Promise<void> {
       state.tool = "select";
       resetDrawSession();
     }
+    // The new piece's name is ready to type as soon as the split shows (the
+    // next frame, after this paint), not once the save comes back: a slow save
+    // would leave him typing at nothing.
+    if (splitZone) focusZoneName();
     render();
     await persistOpen(pathwayId ? "Saved pathway" : "Saved Shape");
     if (once && state.tool === "select") {
@@ -4270,7 +4318,6 @@ async function drawCommit(commit: DrawCommit): Promise<void> {
           : savedShapeStatus(commit as ShapeCommit),
     );
     render();
-    if (splitZone) focusZoneName();
     return;
   } catch (error) {
     setStatus(error instanceof Error ? error.message : "Plot can't draw that Shape", "error");
@@ -4628,18 +4675,17 @@ async function setLayer(patch: { layerId: string; hidden?: boolean; locked?: boo
       });
     }
     const name = state.document.layers.find((layer) => layer.id === patch.layerId)?.name ?? "Layer";
-    const device = state.document.devices.find((item) => item.layerId === patch.layerId);
+    // The eye and lock act on this Sheet only, so the toast names it (UI audit 35).
+    const where = drawingNumber(state.selectedSheetId);
     // The eye and lock answer at once, then the file saves (UI audit 23): drawn only after the save, a slow save
     // left the Layer showing and its button unpressed, so a second press asked for the same state again.
     render();
     await persistOpen("Saved Layers");
-    setStatus(
-      patch.hidden
-        ? `Hid ${name}${device ? ` · ${device.name} unchanged` : ""}`
-        : patch.locked
-          ? `Locked ${name}`
-          : `Updated ${name}`,
-    );
+    // All four say their step the same way, and all four stay quiet: the row's eye or lock
+    // already shows it, as in Rayon (UI audit 36). The words stay for the status line.
+    const step =
+      patch.hidden !== undefined ? (patch.hidden ? "Hid" : "Showed") : patch.locked ? "Locked" : "Unlocked";
+    setStatus(`${step} ${name} on ${where}`);
   } catch (error) {
     setStatus(error instanceof Error ? error.message : "Plot can't change that Layer", "error");
   }
@@ -5209,9 +5255,10 @@ async function createAndSave(): Promise<void> {
     await refreshAllPlots({ quiet: true });
   } catch (error) {
     const message = error instanceof Error ? error.message : "Plot can't create that Project";
-    // A taken name is said under the field that caused it, not only in a toast.
+    // A taken name is said under the field that caused it, and only there (UI audit 34):
+    // the page behind repeated it, and kept it after the next try said something else.
     if (/already exists/.test(message)) state.nameError = message;
-    setStatus(message, "error");
+    else setStatus(message, "error");
   } finally {
     state.busy = false;
     render();

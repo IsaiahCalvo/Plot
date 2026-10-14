@@ -144,3 +144,13 @@ export function clearBarSpot(input: { readonly box: Box; readonly view: Box; rea
   return { left: best.left, top: best.top };
 }
 
+
+/**
+ * The first room that holds the bar (a docked schedule's head, then the band
+ * under its buttons; UI audit 33): right-aligned there and centered top to
+ * bottom. Null when none is wide and tall enough, and the bar goes by the rows.
+ */
+export function slotSpot(slots: readonly Box[], w: number, h: number): { left: number; top: number } | null {
+  const room = slots.find((slot) => slot.right - slot.left >= w && slot.bottom - slot.top >= h);
+  return room ? { left: room.right - w, top: room.top + (room.bottom - room.top - h) / 2 } : null;
+}

@@ -2,6 +2,7 @@ import type { PlotDocument } from "../document/model.ts";
 import { nextIssueNumber, type IssueRecord } from "../document/front-actions.ts";
 import { frontOf } from "../document/front-matter.ts";
 import { revisionDate } from "../document/revisions.ts";
+import { pastCloudsText, type PastClouds } from "../document/cloud-delta.ts";
 
 /**
  * The Issue dialog's revision fields (front-of-set decision 5): issuing the
@@ -47,18 +48,32 @@ const FIELDS: readonly { key: keyof Omit<RecordFields, "record">; attr: string; 
   { key: "revBy", attr: "data-print-rev-by", label: "By", placeholder: "Initials" },
 ];
 
-export function recordHtml(fields: RecordFields, disabled: string): string {
+/** Clouds that already went out, inside the record fields: they matter only when this issue is recorded. */
+function pastCloudsHtml(list: readonly PastClouds[] | undefined, next: string): string {
+  if (!list?.length) return "";
+  // Laid out as the Sheets group above it: the words, then Show me (the first Sheet named).
+  return `<div class="print-warn" role="alert" data-print-past-clouds="${esc(JSON.stringify(list))}"><p class="p-group">Revision clouds</p><ul><li><span data-print-past-clouds-words>${esc(pastCloudsText(list, next))}</span> <button type="button" class="p-link" data-print-sheet="${esc(list[0]!.sheetId)}">Show me</button></li></ul></div>`;
+}
+
+/** The Description Plot fills in for a later revision; it follows the number he types until he types his own. */
+function autoDescription(number: string): string {
+  return `Revision ${number}`;
+}
+
+export function recordHtml(fields: RecordFields, disabled: string, pastClouds?: readonly PastClouds[], fileStem = "Job"): string {
+  const auto = fields.revNumber.trim() !== "" && fields.revDescription === autoDescription(fields.revNumber.trim());
   const rows = FIELDS.map(
     (field) => `
       <label class="p-row"><span class="p-label">${field.label}</span>
-        <span class="p-field"><input class="p-input" ${field.attr} type="text" spellcheck="false" autocomplete="off" value="${esc(fields[field.key])}" placeholder="${esc(field.placeholder)}" aria-label="${esc(field.label)}" ${disabled} /></span>
+        <span class="p-field"><input class="p-input" ${field.attr}${field.key === "revDescription" && auto ? " data-print-rev-auto" : ""} type="text" spellcheck="false" autocomplete="off" value="${esc(fields[field.key])}" placeholder="${esc(field.placeholder)}" aria-label="${esc(field.label)}" ${disabled} /></span>
       </label>`,
   ).join("");
   return `
     <div class="print-record">
       <label class="p-row p-check"><input type="checkbox" data-print-record ${fields.record ? "checked" : ""} ${disabled} /><span>Record this issue in the Drawing List and title blocks</span></label>
       <div class="print-record-fields" ${fields.record ? "" : "hidden"}>${rows}
-        <p class="p-note">The PDF takes the revision in its name, like "Job Rev ${esc(fields.revNumber || "0")}.pdf". Older ones stay in the job folder.</p>
+        <p class="p-note">The PDF takes the revision in its name, like "${esc(fileStem)} Rev <span data-print-rev-hint>${esc(fields.revNumber.trim() || "0")}</span>.pdf". Older ones stay in the job folder.</p>
+        ${pastCloudsHtml(pastClouds, fields.revNumber)}
       </div>
     </div>`;
 }
@@ -80,5 +95,23 @@ export function bindRecordToggle(root: ParentNode): void {
   const fields = root.querySelector<HTMLElement>(".print-record-fields");
   box?.addEventListener("change", () => {
     if (fields) fields.hidden = !box.checked;
+  });
+  // The clouds' words name the revision he types.
+  const clouds = root.querySelector<HTMLElement>("[data-print-past-clouds]");
+  const words = clouds?.querySelector<HTMLElement>("[data-print-past-clouds-words]");
+  const hint = root.querySelector<HTMLElement>("[data-print-rev-hint]");
+  const description = root.querySelector<HTMLInputElement>("[data-print-rev-description]");
+  // Once he types a Description of his own, it stays as he typed it.
+  description?.addEventListener("input", () => description.removeAttribute("data-print-rev-auto"));
+  root.querySelector<HTMLInputElement>("[data-print-rev-number]")?.addEventListener("input", (event) => {
+    const typed = (event.target as HTMLInputElement).value.trim();
+    if (hint) hint.textContent = typed || "0";
+    if (description?.hasAttribute("data-print-rev-auto") && typed) description.value = autoDescription(typed);
+    if (!clouds || !words) return;
+    try {
+      words.textContent = pastCloudsText(JSON.parse(clouds.dataset.printPastClouds ?? "[]") as PastClouds[], (event.target as HTMLInputElement).value);
+    } catch {
+      // Plot wrote the list; a list it can't read keeps the words it has.
+    }
   });
 }

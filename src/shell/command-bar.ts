@@ -44,7 +44,10 @@ export function promptHtml(text: string): string {
     .split(" ")
     .map((word) => {
       const bare = word.toLowerCase().replace(/[^a-z]/g, "");
-      return NOUNS.has(bare) ? `<b>${escapeHtml(word)}</b>` : escapeHtml(word);
+      if (!NOUNS.has(bare)) return escapeHtml(word);
+      // The noun goes bold, not the comma or full stop after it.
+      const [, core = word, tail = ""] = /^(.*?)([,.;:]*)$/.exec(word) ?? [];
+      return `<b>${escapeHtml(core)}</b>${escapeHtml(tail)}`;
     })
     .join(" ");
 }

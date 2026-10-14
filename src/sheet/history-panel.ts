@@ -65,6 +65,14 @@ export function bindHistoryPanel(): void {
   bound = true;
   // A step that keeps a page Plot no longer draws says so in a toast (generated-keep.ts).
   watchKeptSheets();
+  // A step's name cut short shows whole on hover; one that fits keeps the row's tip (UI audit 36, as round 35's
+  // Layer names). Capture, so the tip is set before the tooltip's own listener reads it.
+  document.addEventListener("pointerover", (event) => {
+    const label = event.target instanceof Element ? event.target.closest<HTMLElement>(".hl-label") : null;
+    if (!label) return;
+    if (label.scrollWidth > label.clientWidth + 1) label.dataset.tip = label.textContent ?? "";
+    else delete label.dataset.tip;
+  }, true);
   document.addEventListener("click", (event) => {
     const row = event.target instanceof Element ? event.target.closest<HTMLElement>("[data-history-step]") : null;
     if (!row) return;

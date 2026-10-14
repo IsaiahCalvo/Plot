@@ -51,6 +51,22 @@ export function fitNotesFrame(sheet: Sheet): Sheet {
   return { ...sheet, notes: { ...frame, xIn, yIn, widthIn, heightIn, manualHeight } };
 }
 
+/**
+ * The frame as the page shows and prints it: grown, never shrunk, to hold each note's printed words
+ * (bughunt 32). A live reference prints other words than he typed: "{sheets:L}" is "L01 through L05",
+ * and grows when a page joins the Section, so a frame sized to the typed words cut off the last line.
+ */
+export function notesFrameAsPrinted(sheet: Sheet, words: (text: string) => string): NotesFrame | null {
+  const frame = sheet.notes;
+  if (!frame) return null;
+  const printed = frame.notes.map((note) => ({ ...note, text: words(note.text) }));
+  if (printed.every((note, at) => note.text === frame.notes[at]!.text)) return frame;
+  const shown: NotesFrame = { ...frame, manualHeight: true, notes: printed };
+  const fitted = fitNotesFrame({ ...sheet, notes: shown }).notes!;
+  if (fitted === shown) return frame;
+  return { ...frame, xIn: fitted.xIn, yIn: fitted.yIn, widthIn: fitted.widthIn, heightIn: fitted.heightIn };
+}
+
 /** Where `withGeneralNotes` puts a plan's notes: the upper right of the drawing area, a quarter inch in. */
 export function generalNotesSpot(sheet: Sheet, widthIn: number): { xIn: number; yIn: number } {
   const area = viewportBoxInches(sheet);

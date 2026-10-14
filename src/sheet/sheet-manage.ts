@@ -1,6 +1,6 @@
 import { floorAbove, isRoof } from "../document/floor-label.ts";
 import "../styles/sheets-history.css";
-import { nextSheetId, type PlotAction, type PlotDocument, type SectionLetter } from "../document/model.ts";
+import { nextSheetId, SECTION_LETTERS, type PlotAction, type PlotDocument, type SectionLetter } from "../document/model.ts";
 import { isPatchingSheet } from "../document/patching.ts";
 import { drawingNumber, findSheet, type Sheet } from "../document/sheet.ts";
 import { icon } from "../shell/icons.ts";
@@ -33,6 +33,18 @@ export const sheetHost = createSlot<SheetHostApi>("sheetHost");
 
 export function esc(value: string): string {
   return value.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll('"', "&quot;");
+}
+
+/**
+ * The Section list in a Sheet's menu and in Add a Sheet: "D · Schedules", or
+ * "Section E" for a Section with no title, as the Sheets panel names it, so no
+ * row reads as a bare letter (UI audit 32).
+ */
+export function sectionOptions(document: PlotDocument, selected: SectionLetter): string {
+  return SECTION_LETTERS.map((letter) => {
+    const title = document.sections.find((item) => item.letter === letter)?.title ?? "";
+    return `<option value="${letter}" ${letter === selected ? "selected" : ""}>${title ? `${letter} · ${esc(title)}` : `Section ${letter}`}</option>`;
+  }).join("");
 }
 
 export function sheetTitle(sheet: Sheet): string {

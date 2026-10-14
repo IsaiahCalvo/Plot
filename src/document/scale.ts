@@ -1,5 +1,5 @@
 import type { Sheet } from "./sheet.ts";
-import { decimalFractions } from "./dimension-format.ts";
+import { decimalFractions, straightQuotes } from "./dimension-format.ts";
 import type { ScaleUv, Underlay, UnderlayKind, UnderlayPageScale, UnderlayPlacement, UnderlaySource } from "./underlay.ts";
 
 export type { ScaleUv, UnderlayPageScale } from "./underlay.ts";
@@ -167,7 +167,7 @@ export function paperDistanceFromUv(a: ScaleUv, b: ScaleUv, placement: UnderlayP
 
 export function parseWorldInches(raw: string): number {
   // A tape's fractions (10'-6 1/2", 26'-3/8") read as decimals first (bughunt 10): Set Scale refused them.
-  const text = decimalFractions(raw.trim()).toLowerCase();
+  const text = decimalFractions(straightQuotes(raw.trim())).toLowerCase();
   if (text.length === 0) {
     throw new Error("Type a real-world length");
   }

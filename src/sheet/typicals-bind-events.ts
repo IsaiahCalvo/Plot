@@ -15,7 +15,7 @@ import {
   showError,
   typicalsDocument,
 } from "./typicals-bind.ts";
-import { typicalsPaneState } from "./typicals-pane.ts";
+import { filterLibraryRows, typicalsPaneState } from "./typicals-pane.ts";
 import { heightsPaneState } from "./mounting-heights-pane.ts";
 import { setHeightDone } from "../document/mounting-heights-actions.ts";
 import type { PartKind } from "../document/typical-gen/types.ts";
@@ -205,8 +205,32 @@ function onChange(event: Event): void {
   if ((field instanceof HTMLInputElement || field instanceof HTMLTextAreaElement) && field.dataset.tyKey && canEdit()) commitField(field);
 }
 
+/** The library's Search field filters as you type; Esc clears it, then leaves it. */
+function onLibrarySearch(event: Event): void {
+  const box = event.target;
+  if (!(box instanceof HTMLInputElement) || box.dataset.tyLibSearch === undefined) return;
+  const pane = inPane(box);
+  if (pane) filterLibraryRows(pane, box.value);
+}
+
+function onLibrarySearchKey(event: KeyboardEvent, box: HTMLInputElement): void {
+  if (event.key === "Escape") {
+    event.preventDefault();
+    event.stopPropagation();
+    if (box.value) {
+      box.value = "";
+      const pane = inPane(box);
+      if (pane) filterLibraryRows(pane, "");
+    } else box.blur();
+  } else if (event.key === "Enter") event.preventDefault();
+}
+
 function onKey(event: KeyboardEvent): void {
   const field = event.target;
+  if (field instanceof HTMLInputElement && field.dataset.tyLibSearch !== undefined && inPane(field)) {
+    onLibrarySearchKey(event, field);
+    return;
+  }
   if (!(field instanceof HTMLInputElement || field instanceof HTMLTextAreaElement) || !inPane(field) || !field.dataset.tyKey) return;
   if (field instanceof HTMLInputElement && field.type === "file") return;
   if (event.key === "Escape") {
@@ -230,6 +254,7 @@ export function bindTypicalsEvents(): void {
   bindTerminalEditorEvents();
   document.addEventListener("click", onClick);
   document.addEventListener("change", onChange);
+  document.addEventListener("input", onLibrarySearch);
   document.addEventListener("keydown", onKey, true);
   document.addEventListener("toggle", (event) => {
     const details = event.target instanceof HTMLDetailsElement ? event.target : null;

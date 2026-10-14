@@ -1,5 +1,5 @@
 import { namedFloor } from "./floor-label.ts";
-import { copyPlacedDevicesToSheet, emptyDevicePatch, withDeviceField, type Device, type Stencil } from "./device.ts";
+import { copyPlacedDevicesToSheet, deviceField, emptyDevicePatch, withDeviceField, type Device, type Stencil } from "./device.ts";
 import { drawingNumber, emptyRevisionRow } from "./sheet.ts";
 import type { DimensionLink } from "./dimension.ts";
 import type { Marker, NotesFrame } from "./notes.ts";
@@ -192,6 +192,8 @@ export function cloneSheetForDuplicate(input: {
     markers: cloneMarkers(input.source.markers, clonedNotes.noteIds),
     shapes: cloneShapes(input.source.shapes),
     layerStates: cloneValue(input.source.layerStates),
+    // An isolated Sheet's copy is isolated too, so it keeps its bar, its Unisolate and Issue's warning (bughunt 24).
+    ...(input.source.layerIsolation ? { layerIsolation: cloneValue(input.source.layerIsolation) } : {}),
     // The routes come along with fresh ids; relinkDuplicatedDevices points them at the copies.
     ...(input.source.pathways?.length ? { pathways: input.source.pathways.map((pathway) => ({ ...cloneValue(pathway), id: newId() })) } : {}),
   };
@@ -214,9 +216,29 @@ export function devicesAfterDuplicate(input: {
   // A typed Location is a room on the source floor ("Server Room"); the copy
   // takes its room from the Zones on its own Sheet instead, which stays
   // automatic (critique 8). Model, mount height, door and hardware carry over.
-  const copied = copyPlacedDevicesToSheet(input).map((device) => (before.has(device.id) ? device : withDeviceField(device, "location", "")));
+  const copied = withCopiedPanels(input.devices.filter((device) => device.placement.kind === "placed" && device.placement.sheetId === input.sourceSheetId), copyPlacedDevicesToSheet(input).map((device) => (before.has(device.id) ? device : withDeviceField(device, "location", ""))), before);
   if (input.keepPatch) {
     return copied;
   }
   return copied.map((device) => (before.has(device.id) ? device : { ...device, patch: emptyDevicePatch() }));
+}
+
+/**
+ * A copied door whose Panel field names a panel that was copied with it names the copy (bughunt 28).
+ * The copy of a site plan's guard booth door said "ACP-1-03", the source's panel, so it landed there
+ * and left the copied panel with no door. A panel left behind stays named, as he typed it.
+ */
+function withCopiedPanels(source: readonly Device[], all: Device[], before: ReadonlySet<string>): Device[] {
+  const spot = (device: Device): string => (device.placement.kind === "placed" ? `${device.seriesId}|${device.placement.xIn}|${device.placement.yIn}` : "");
+  const copies = all.filter((device) => !before.has(device.id));
+  const renamed = new Map<string, string>();
+  for (const copy of copies) {
+    const was = source.find((device) => device.placement.kind === "placed" && spot(device) === spot(copy));
+    if (was) renamed.set(was.name.toLowerCase(), copy.name);
+  }
+  return all.map((device) => {
+    const panel = before.has(device.id) ? "" : deviceField(device, "panel").trim();
+    const to = panel ? renamed.get(panel.toLowerCase()) : undefined;
+    return to ? withDeviceField(device, "panel", to) : device;
+  });
 }

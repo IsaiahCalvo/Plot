@@ -58,6 +58,27 @@ export function renumberTypicalActions(typicals: readonly Typical[]): { readonly
   return typicalGaps(typicals).map((gap) => ({ type: "renumberTypicals", family: gap.family }));
 }
 
+/** "Type V11": how one Typical's words name another (V18's "To Zone 1 Speakers (Type V11)", C1's "Schlage AD-400, Type M4"). */
+const TYPE_REF = /\bType ([A-Z]{1,3}\d{1,3})\b/g;
+
+/**
+ * The job's Typicals with every "Type V11" in their words and wiring moved to
+ * the code it now has, after a renumber or a new code (bughunt 27): V18's
+ * "To Zone 1 Speakers (Type V11)" read V11 on the detail and the Cable
+ * Schedule after Renumber Typicals made the speaker V1. `codes` is old code to
+ * new; a Typical with nothing to change is the same object.
+ */
+export function withTypeRefs(typicals: readonly Typical[], codes: ReadonlyMap<string, string>): Typical[] {
+  const swap = (text: string): string => text.replace(TYPE_REF, (whole, code: string) => (codes.has(code) ? `Type ${codes.get(code)}` : whole));
+  return typicals.map((typical) => {
+    // Its words: title, subtitle, notes, operation and every word of its wiring.
+    const { title, subtitle, notes, operation, wiring } = typical;
+    const before = JSON.stringify({ title, subtitle, notes, operation, wiring });
+    const after = swap(before);
+    return after === before ? typical : { ...typical, ...(JSON.parse(after) as Pick<Typical, "title" | "subtitle" | "notes" | "operation" | "wiring">) };
+  });
+}
+
 /**
  * The toast after Delete on a Typical. Devices that took it from their Block
  * lose it with no question asked, so say how many (bughunt 5):

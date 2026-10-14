@@ -64,7 +64,7 @@ function addLayer(host: LayerHost, action: Extract<LayerAction, { type: "addLaye
   const name = (action.name ?? "").trim().replace(/\s+/g, " ") || nextLayerName(host.layers);
   if (name.length > 60) throw new Error("Keep a Layer name under 60 letters");
   if (host.layers.some((layer) => layer.name.toLowerCase() === name.toLowerCase())) {
-    throw new Error(`There is already a Layer named ${name}`);
+    throw new Error(`A Layer named ${name} already exists. Pick another name.`);
   }
   const id = action.id ?? `layer-${crypto.randomUUID()}`;
   if (host.layers.some((layer) => layer.id === id)) throw new Error("That Layer is already in this Project");
@@ -135,7 +135,10 @@ function deleteLayer(host: LayerHost, layerId: string, moveTo: string | null): P
     if (moveTo === layerId) throw new Error("Pick another Layer for its things");
   }
   const to = (fallback: string): string => moveTo ?? fallback;
-  const sections = mapSheets(host, (sheet) => ({
+  const left = host.layers.filter((item) => item.id !== layerId);
+  // The last Layer an Isolate kept, deleted: the Sheet goes back as it was before the Isolate (bughunt 24).
+  const settled = (sheet: Sheet): Sheet => (sheet.layerIsolation?.layerIds.length === 0 ? unisolateLayersOn(sheet, left) : sheet);
+  const sections = mapSheets(host, (sheet) => settled({
     ...sheet,
     viewport: sheet.viewport.underlay?.layerId === layerId
       ? { ...sheet.viewport, underlay: { ...sheet.viewport.underlay, layerId: to(LAYER_UNDERLAY) } }

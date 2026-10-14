@@ -1,5 +1,7 @@
 import type { PlotDocument } from "../document/model.ts";
 import { closetsOf } from "../document/links/types.ts";
+import { isLayerHidden } from "../document/layers.ts";
+import { allSheets, drawingNumber } from "../document/sheet.ts";
 import { tagRank } from "../sheet/find-search.ts";
 import type { Command } from "./command-registry.ts";
 
@@ -53,4 +55,19 @@ export function findItemCommands(document: PlotDocument, raw: string, moves: Fin
     });
   }
   return found;
+}
+
+/**
+ * What a found Device's Sheet hides it under, said in the status line: its
+ * Layer is hidden or isolated away on that Sheet, so the pick shows nothing
+ * on the plan (bughunt 24). Null when it shows.
+ */
+export function hiddenDeviceWords(document: PlotDocument, deviceId: string): string | null {
+  const device = document.devices.find((item) => item.id === deviceId);
+  if (!device || device.placement.kind !== "placed") return null;
+  const sheetId = device.placement.sheetId;
+  const sheet = allSheets(document).find((item) => item.id === sheetId);
+  if (!sheet || !isLayerHidden(sheet.layerStates, device.layerId)) return null;
+  const layer = document.layers.find((item) => item.id === device.layerId)?.name ?? device.layerId;
+  return `${device.name} is on the ${layer} Layer, hidden on ${drawingNumber(sheet.id)}. Show ${layer} in the Layers panel to see it.`;
 }

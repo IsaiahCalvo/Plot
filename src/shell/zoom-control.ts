@@ -84,6 +84,11 @@ function legendGlyph(kind: SnapKind): string {
   return `<svg class="snap-legend-glyph" width="16" height="16" viewBox="0 0 16 16" aria-hidden="true">${snapGlyphSvg(hit, 1)}</svg>`;
 }
 
+/**
+ * One magnet and its menu, as Rayon's strip has: snap tracking and polar
+ * tracking are switches in the menu (F11, F10). Two more buttons in the 263 px
+ * strip cut the Drawing Scale to "3/16…" and Undo to 21 px (UI audit 25).
+ */
 function snapHtml(): string {
   const on = statusFacts.get().snapOn;
   const open = chromeState().flyout === "snap";
@@ -95,9 +100,7 @@ function snapHtml(): string {
   }).join("");
   return `
     <span class="strip-anchor">
-      <button type="button" class="strip-btn" data-snap-toggle aria-pressed="${on}" ${tipAttrs(on ? "Snap is on" : "Snap is off")}>${icon("magnet")}</button>
-      <button type="button" class="strip-btn" data-object-track-toggle aria-pressed="${track.objectTrack}" ${tipAttrs(track.objectTrack ? "Snap tracking is on" : "Snap tracking is off", keyText("object-track"))}>${icon("crosshair")}</button>
-      <button type="button" class="strip-btn" data-polar-track-toggle aria-pressed="${track.polarTrack}" ${tipAttrs(track.polarTrack ? `Polar tracking is on, every ${track.polarDeg}°` : "Polar tracking is off", keyText("polar-track"))}>${icon("draftingCompass")}</button>
+      <button type="button" class="strip-btn" data-snap-toggle aria-pressed="${on}" ${tipAttrs(on ? "Snap is on" : "Snap is off", keyText("snap"))}>${icon("magnet")}</button>
       <button type="button" class="strip-caret" data-flyout="snap" aria-expanded="${open}" aria-haspopup="menu" ${tipAttrs("Snap settings")}>${icon("caret", 12)}</button>
       <div class="popover flyout strip-menu snap-menu" role="menu" aria-label="Snap" ${open ? "" : "hidden"}>
         <p class="menu-group">Snap to</p>
@@ -132,7 +135,7 @@ export function renderZoomControlHtml(input: { scaleLabel?: string; hasUnderlay?
   return `
     <span class="strip-anchor strip-scale" data-zoom>
       <button type="button" class="scale-btn" data-zoom-readout data-flyout="zoom" aria-expanded="${open}" aria-haspopup="menu" ${tipAttrs("Zoom and Drawing Scale")}>
-        <span class="scale-word" data-scale-word>${escapeHtml(scale.replace(" = ", "\u2009=\u2009"))}</span>${slot("zoom", `<span class="scale-zoom num" data-zoom-value>${zoomPercent()}</span>`)}${icon("caret", 12)}
+        ${slot("scale", `<span class="scale-word" data-scale-word>${escapeHtml(scale.replace(" = ", "\u2009=\u2009"))}</span>`)}${slot("zoom", `<span class="scale-zoom num" data-zoom-value>${zoomPercent()}</span>`)}${icon("caret", 12)}
       </button>
       <div class="popover flyout strip-menu zoom-menu" role="menu" aria-label="Zoom" ${open ? "" : "hidden"}>
         <p class="menu-group">Zoom</p>

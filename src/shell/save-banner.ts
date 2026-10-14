@@ -20,6 +20,14 @@ function ensureHost(): HTMLElement {
   host.setAttribute("role", "alert");
   host.hidden = true;
   document.body.append(host);
+  // The Projects page makes room for the banner under its bar instead of
+  // sliding it over the "Projects" head (UI audit 35): it reads this height.
+  if (typeof ResizeObserver !== "undefined") {
+    const el = host;
+    new ResizeObserver(() => {
+      document.documentElement.style.setProperty("--save-banner-h", `${el.offsetHeight}px`);
+    }).observe(el);
+  }
   return host;
 }
 

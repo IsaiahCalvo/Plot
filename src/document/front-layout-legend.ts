@@ -45,18 +45,31 @@ function symbolsColumn(out: FrontItem[], rows: readonly LegendSymbol[], x: numbe
     out.push({ kind: "hint", x, y: y + 0.3, text: "Place Devices on a plan. Each kind you place gets a row here.", sizePt: 18 });
     return;
   }
-  // SE-011's pitch is 0.21 in on ANSI B, 0.46 in here; a long list tightens to fit.
-  const rowH = Math.max(0.3, Math.min(0.55, (h - y - 0.2) / rows.length));
+  // SE-011's pitch is 0.21 in on ANSI B, 0.46 in here; a long list tightens to fit, down to 0.3 in.
+  // Past that the symbols run in two lists side by side, as the abbreviations do, so the
+  // Device Status rows stay on the page (bughunt 34).
+  const room = h - y - 0.2;
+  const cols = room / rows.length < 0.3 ? 2 : 1;
+  const per = Math.ceil(rows.length / cols);
+  const colW = w / cols;
+  // Two lists keep the tightest pitch, so the type does not grow and cut a camera's model off its name.
+  const rowH = cols > 1 ? 0.3 : Math.max(0.3, Math.min(0.55, room / per));
   // SE-011's symbols stand about 80 percent of their row.
   const size = Math.min(0.62, rowH * 1.15);
   const body = Math.min(BODY_PT, Math.max(9, rowH * 36));
-  for (const row of rows) {
+  const top = y;
+  let bottom = y;
+  rows.forEach((row, index) => {
+    const left = x + Math.floor(index / per) * colW;
+    if (index > 0 && index % per === 0) y = top;
     const mid = y + rowH / 2;
-    out.push({ kind: "figure", figure: row.figure, style, cx: x + 0.35, cy: mid, size });
-    // The name only: the codes live in Abbreviations, as on every Schneider Legend.
-    out.push(text(x + 0.95, mid + (body / 72) * 0.35, fitName(row.name, w - 1.05, body), body));
     y += rowH;
-  }
+    bottom = Math.max(bottom, y);
+    out.push({ kind: "figure", figure: row.figure, style, cx: left + 0.35, cy: mid, size });
+    // The name only: the codes live in Abbreviations, as on every Schneider Legend.
+    out.push(text(left + 0.95, mid + (body / 72) * 0.35, fitName(row.name, colW - (cols > 1 ? 1.15 : 1.05), body), body));
+  });
+  y = bottom;
   if (marks.length > 0) statusRows(out, marks, x, y + 0.15, w, body);
 }
 
@@ -84,23 +97,44 @@ function abbreviationsBlock(out: FrontItem[], list: readonly Abbreviation[], x: 
     out.push({ kind: "hint", x, y: y + 0.3, text: "Codes your set uses list here.", sizePt: 18 });
     return y + 0.6;
   }
-  // The meaning column clears the longest code, never closer than SE-011's 1.64 inches.
-  const codeW = Math.max(1.64, Math.max(...list.map((item) => widthOf(item.code, BODY_PT, false))) + 0.3);
   // Two lists side by side when one would run past the room left.
   const rowH = lineIn(BODY_PT, 1.53);
   const fit = Math.max(1, Math.floor((maxY - y) / rowH));
   const twoUp = list.length > fit;
+  // The meaning column clears the longest code, never closer than SE-011's 1.64 inches. Two lists side by side
+  // can't spare that gap: "Fire Alarm Control Pa..." printed cut off (bughunt 33), so there it only clears the code.
+  const longestCode = Math.max(...list.map((item) => widthOf(item.code, BODY_PT, false))) + 0.3;
+  const codeW = twoUp ? longestCode : Math.max(1.64, longestCode);
   const colW = twoUp ? w / 2 : w;
-  const perCol = twoUp ? Math.ceil(list.length / 2) : list.length;
+  // A meaning too long for its column wraps under itself rather than printing cut off.
+  const inner = lineIn(BODY_PT, 1.25);
+  const lines = list.map((item) => wrap(item.meaning, colW - codeW - 0.1, BODY_PT));
+  const tall = lines.map((one) => rowH + (Math.max(1, one.length) - 1) * inner);
+  const total = tall.reduce((sum, value) => sum + value, 0);
+  // The second list starts where the two come out most even, the first the longer on a tie.
+  let split = list.length;
+  if (twoUp) {
+    let best = Infinity;
+    let run = 0;
+    tall.forEach((value, index) => {
+      run += value;
+      const taller = Math.max(run, total - run);
+      if (taller <= best + 1e-6) {
+        if (taller < best - 1e-6 || index + 1 <= Math.ceil(list.length / 2)) split = index + 1;
+        best = Math.min(best, taller);
+      }
+    });
+  }
+  const heights = [0, 0];
   list.forEach((item, index) => {
-    const col = twoUp && index >= perCol ? 1 : 0;
-    const row = col ? index - perCol : index;
+    const col = index >= split ? 1 : 0;
     const left = x + col * colW;
-    const base = y + row * rowH + BODY_PT / 72;
+    const base = y + heights[col]! + BODY_PT / 72;
     out.push(text(left, base, item.code, BODY_PT));
-    out.push(text(left + codeW, base, fitName(item.meaning, colW - codeW - 0.1, BODY_PT), BODY_PT));
+    lines[index]!.forEach((line, at) => out.push(text(left + codeW, base + at * inner, line, BODY_PT)));
+    heights[col]! += tall[index]!;
   });
-  return y + perCol * rowH + 0.4;
+  return y + Math.max(...heights) + 0.4;
 }
 
 /** "XX refers to the device type:": the code bold, the rest plain, wrapped to `w`. */
@@ -209,7 +243,66 @@ function openTable(out: FrontItem[], at: { x: number; y: number; columns: readon
   return { y, shown };
 }
 
-function cablesBlock(out: FrontItem[], cables: readonly CableType[], typicals: readonly TypicalIndexRow[], x: number, w: number, h: number): void {
+/**
+ * The Cable Types columns: SE-011's shares, Part No. widened for its longest
+ * part. On a narrow Legend (beside the Drawing List) a share can be narrower
+ * than its own header, so "Manufacturer" ran into "Part No.", and "23AWG – 4P"
+ * broke in two (bughunt 33). Then the columns are sized the way a browser
+ * sizes an auto table (CSS 2.1, 17.5.2.2): each gets its narrowest (header,
+ * longest word, "23AWG – 4P," as one) and the room left goes by how much
+ * each column's widest cell wants. A wide Legend is laid out as before.
+ */
+function cableColumns(rows: readonly (readonly string[])[], w: number, partExtra: number, size: number): Column[] {
+  const shares = CABLE_COLUMNS.map(([label, share]) => w * share + (label === "Part No." ? partExtra : label === "Applications" ? -partExtra : 0));
+  const longest = (values: string[]): number => Math.max(0, ...values.map((value) => widthOf(value, size, false)));
+  const cellsOf = (index: number): string[] => rows.map((row) => row[index] ?? "");
+  const least = CABLE_COLUMNS.map(([label], index) => {
+    // "22AWG – 1P," and "(plenum: 4EPL1S)" each keep to one line.
+    const split = label === "Description" ? /(?<=,)\s+/ : label === "Part No." ? /\s+(?=\()/ : /\s+/;
+    return Math.max(widthOf(label, size, false), longest(cellsOf(index).flatMap((cell) => cell.split(split)))) + 0.16;
+  });
+  const column = (label: string, width: number): Column => ({ label, w: width, align: label === "Type" || label === "Description" ? "middle" : "start" });
+  if (shares.every((width, index) => width >= least[index]!)) return CABLE_COLUMNS.map(([label], index) => column(label, shares[index]!));
+  const most = least.map((min, index) => Math.max(min, longest(cellsOf(index)) + 0.16));
+  const sum = (values: number[]): number => values.reduce((total, value) => total + value, 0);
+  let widths: number[];
+  if (sum(most) <= w) {
+    // Every cell fits on one line: the room left goes by SE-011's shares.
+    const extra = w - sum(most);
+    widths = most.map((value, index) => value + extra * CABLE_COLUMNS[index]![1]);
+  } else if (sum(least) <= w) {
+    const want = sum(most) - sum(least);
+    widths = least.map((value, index) => value + ((w - sum(least)) * (most[index]! - value)) / want);
+  } else {
+    // Too narrow for even the shortest words: each column gives back alike, so the table stays in its column.
+    widths = least.map((value) => (value * w) / sum(least));
+  }
+  return CABLE_COLUMNS.map(([label], index) => column(label, widths[index]!));
+}
+
+/** The lowest ink of some Legend items. */
+function lowest(items: readonly FrontItem[]): number {
+  return Math.max(0, ...items.map((item) => {
+    if (item.kind === "text" || item.kind === "hint") return item.y;
+    if (item.kind === "rule") return Math.max(item.y1, item.y2);
+    if (item.kind === "circle") return item.cy + item.r;
+    if (item.kind === "figure") return item.cy + item.size / 2;
+    if (item.kind === "box" || item.kind === "logo") return item.y + item.h;
+    return Math.max(0, ...item.points.map((point) => point.y));
+  }));
+}
+
+/** How tall Device Labeling prints in a column `w` wide. */
+function labelingHeight(labeling: Labeling, w: number): number {
+  const trial: FrontItem[] = [];
+  labelingBlock(trial, labeling, 0, 0, w);
+  return lowest(trial);
+}
+
+function cablesBlock(out: FrontItem[], cables: readonly CableType[], typicals: readonly TypicalIndexRow[], x: number, w: number, h: number, labeling: Labeling | null = null): void {
+  // Device Labeling moved here from under the abbreviations: it takes its room under the Cable Types.
+  const labelH = labeling ? labelingHeight(labeling, w) : 0;
+  const reserve = labeling ? labelH + 0.5 : 0;
   // Schneider's legend tables at the body size, 8.04 pt on 11x17; a narrow column never under 6.74 pt.
   const size = w > 11 ? BODY_PT : canvasPt(TYPE.tableI);
   let y = TOP;
@@ -230,19 +323,24 @@ function cablesBlock(out: FrontItem[], cables: readonly CableType[], typicals: r
     const longestPhrase = Math.max(0, ...parts.flatMap((part) => part.split(/\s+(?=\()/).map((phrase) => widthOf(phrase, size, false))));
     const extra = (width: number) => Math.max(0, width + 0.16 - w * 0.1);
     const partExtra = Math.max(extra(longestWord), Math.min(extra(longestPhrase), w * 0.313 * 0.4));
-    const columns: Column[] = CABLE_COLUMNS.map(([label, share]) => ({
-      label,
-      w: w * share + (label === "Part No." ? partExtra : label === "Applications" ? -partExtra : 0),
-      align: label === "Type" || label === "Description" ? "middle" : "start",
-    }));
-    const done = openTable(out, { x, y, columns, rows, sizePt: size, maxY: h - 0.6 });
+    const columns = cableColumns(rows, w, partExtra, size);
+    const done = openTable(out, { x, y, columns, rows, sizePt: size, maxY: h - 0.6 - reserve });
     y = done.y;
     const more = rows.length - done.shown;
     // Indented under the codes and a little clear of the last row, as SE-011 prints it.
     out.push(text(x + 0.15, y + 0.5, more > 0 ? `${more} more cable type${more === 1 ? "" : "s"} did not fit. Equivalent cable may be used with prior approval.` : "Equivalent cable may be used with prior approval.", size));
     y += 1.05;
   }
-  if (typicals.length === 0 || y > h - 1.5) return;
+  if (labeling) {
+    labelingBlock(out, labeling, x, y, w);
+    y += labelH + 0.6;
+  }
+  if (typicals.length === 0) return;
+  if (y > h - 1.5) {
+    // No room for the table (Device Labeling moved here): one line still says where they are.
+    if (labeling && y < h - 0.3) out.push(text(x, y + 0.3, `${typicals.length} Typical${typicals.length === 1 ? "" : "s"} on the detail Sheets.`, size));
+    return;
+  }
   y = heading(out, x, y, w, "Typicals", HEAD_PT);
   const columns: Column[] = [{ label: "Typical", w: w * 0.14 }, { label: "Description", w: w * 0.7 }, { label: "Sheet", w: w * 0.16 }];
   const done = openTable(out, { x, y, columns, rows: typicals.map((row) => [row.code, row.title, row.sheet]), sizePt: size, maxY: h - 0.45 });
@@ -261,7 +359,11 @@ export function legendItems(input: LegendInput, x0: number, w: number, h: number
   symbolsColumn(out, input.symbols, x0, c1, h, input.symbolStyle, input.statuses);
   const x2 = x0 + c1 + gap;
   const below = abbreviationsBlock(out, input.abbreviations, x2, TOP, c2, input.labeling ? h * 0.6 : h - 0.2);
-  if (input.labeling) labelingBlock(out, input.labeling, x2, Math.max(below, TOP), c2);
-  cablesBlock(out, input.cables, input.typicals, x2 + c2 + gap, c3, h);
+  // Device Labeling sits under the abbreviations; when a long list leaves it no room above the frame's
+  // foot, it moves under the Cable Types, where SE-011 leaves the column's foot empty (bughunt 34).
+  const labelTop = Math.max(below, TOP);
+  const moved = input.labeling !== null && labelTop + labelingHeight(input.labeling, c2) > h;
+  if (input.labeling && !moved) labelingBlock(out, input.labeling, x2, labelTop, c2);
+  cablesBlock(out, input.cables, input.typicals, x2 + c2 + gap, c3, h, moved ? input.labeling : null);
   return out;
 }

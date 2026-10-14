@@ -63,28 +63,35 @@ export const SNAP_STEPS = [
   }, (d, was, f) => f.second === "tangent" && d.made.length === 1 && touches(d.made[0].geom, was[0]) && touches(d.made[0].geom, was[1])),
   {
     name: "snap-menu",
-    full: true,
+    ownShots: true,
     draw: async () => [],
     act: async (page) => {
       await page.click('[data-flyout="snap"]');
       await page.waitForTimeout(300);
-      const row = page.locator('[data-snap-kind="quadrant"]:visible').first();
       await page.screenshot({ path: `${out()}/snap-menu-on.png` });
-      await row.click();
+      await page.locator('[data-snap-kind="quadrant"]:visible').first().click();
       await page.waitForTimeout(400);
       if (!(await page.locator('[data-snap-kind="quadrant"]:visible').count())) await page.click('[data-flyout="snap"]');
       await page.waitForTimeout(300);
       const checked = await page.locator('[data-snap-kind="quadrant"]').first().getAttribute("aria-checked");
       const kinds = await page.$$eval("[data-snap-kind]", (els) => els.map((el) => el.getAttribute("data-snap-kind")));
-      return { quadrantAfterClick: checked, kinds };
+      // The whole menu sits inside the window, so every switch can be reached.
+      const fits = await page.$eval(".snap-menu", (el) => {
+        const r = el.getBoundingClientRect();
+        return r.top >= 0 && r.bottom <= window.innerHeight && el.scrollHeight <= el.clientHeight + 1;
+      });
+      await page.screenshot({ path: `${out()}/snap-menu.png` });
+      return { quadrantAfterClick: checked, kinds, fits };
     },
-    expect: (_d, _was, f) => f.quadrantAfterClick === "false" && f.kinds.includes("tangent") && f.kinds.includes("quadrant"),
+    expect: (_d, _was, f) => f.quadrantAfterClick === "false" && f.kinds.includes("tangent") && f.kinds.includes("quadrant") && f.fits,
   },
   {
     // Plot is a desktop app; at phone width the menu only must not push the page sideways.
     name: "snap-menu-390",
+    ownShots: true,
     draw: async () => [],
     act: async (page) => {
+      const was = page.viewportSize();
       await page.setViewportSize({ width: 390, height: 844 });
       await page.waitForTimeout(600);
       const opener = page.locator('[data-flyout="snap"]:visible').first();
@@ -93,7 +100,7 @@ export const SNAP_STEPS = [
       const rows = await page.locator("[data-snap-kind]:visible").count();
       const overflowX = await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth);
       await page.screenshot({ path: `${out()}/snap-menu-390.png` });
-      await page.setViewportSize({ width: 1440, height: 900 });
+      await page.setViewportSize(was);
       return { rows, overflowX };
     },
     expect: (_d, _was, f) => !f.overflowX,

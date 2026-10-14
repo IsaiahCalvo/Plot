@@ -8,6 +8,7 @@ import { deviceSymbol, parseSymbolKey, styleKey, SYMBOL_WORDS, symbolStyleOf, sy
 import { attachmentsOf, frontOf, rfisOf, statusWord, type Abbreviation, type FrontMatter, type PendingRfi, type SetIssue } from "./front-matter.ts";
 import { frontSheetOf } from "./front-sheets.ts";
 import { sheetRevisions } from "./revisions.ts";
+import { setPrintedWords } from "./set-printed-words.ts";
 import { authoredSheets, drawingNumber, setSheets, type Sheet } from "./sheet.ts";
 import { bubblesOn } from "./tag-bubble.ts";
 import { typicalCode, TYPICAL_KIND_INFO, type Typical } from "./typicals.ts";
@@ -216,13 +217,17 @@ export type TypicalIndexRow = { readonly code: string; readonly title: string; r
  * A Typical's line in the Legend: "Interior Fixed Mini-Dome", not "Detail,
  * Interior Fixed Mini-Dome". The kind's stock title ("Detail", "Layout and
  * Wiring") is the column's word, not part of what the Typical is; a title he
- * typed still leads (first-use ruling 2026-10-03).
+ * typed still leads (first-use ruling 2026-10-03). The library's own detail
+ * headings count as stock too, whatever the kind: a W1's "Installation and
+ * Wiring Detail", a U1's "Elevation Detail", an M4's "Detail" (bughunt 24).
  */
+const STOCK_TITLES = new Set(["detail", "elevation detail", "installation and wiring detail", "layout and wiring"]);
+
 export function typicalIndexTitle(typical: Pick<Typical, "kind" | "title" | "subtitle">): string {
   const stock = TYPICAL_KIND_INFO[typical.kind]?.titleWord ?? "";
   const title = typical.title.trim();
   const subtitle = typical.subtitle.trim();
-  if (subtitle && title.toLowerCase() === stock.toLowerCase()) return subtitle;
+  if (subtitle && (title.toLowerCase() === stock.toLowerCase() || STOCK_TITLES.has(title.toLowerCase()))) return subtitle;
   return [title, subtitle].filter(Boolean).join(", ");
 }
 
@@ -268,6 +273,8 @@ function setTexts(host: FrontHost): string[] {
   const sheets = authoredSheets(host);
   return [
     ...host.devices.map((device) => device.name),
+    // Every schedule's Location and the riser name the closets: MDF, IDF 1 (UI audit 28).
+    ...(host.closets ?? []).map((closet) => closet.name),
     ...legendSymbols(host).map((row) => row.code),
     ...sheets.flatMap((sheet) => [sheet.titleBlock.drawingTitle, sheet.titleBlock.systemsDescription, ...(sheet.notes?.notes.map((note) => note.text) ?? [])]),
     ...cablesInSet(host).flatMap((type) => [type.application, type.description]),
@@ -276,7 +283,7 @@ function setTexts(host: FrontHost): string[] {
 }
 
 export function abbreviationsFor(host: FrontHost): Abbreviation[] {
-  const listed = abbreviationsInSet(frontOf(host), setTexts(host));
+  const listed = abbreviationsInSet(frontOf(host), setTexts(host), setPrintedWords(host));
   // A Legend row's code the master list lacks (SPK, ST-I, CW) is spelled out
   // here too, so every tag prefix on the plans has a meaning (bughunt 1).
   const front = frontOf(host);

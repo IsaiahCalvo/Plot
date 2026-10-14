@@ -60,25 +60,25 @@ describe("a new Project", () => {
 });
 
 describe("a dropped Device takes its Block's default Typical and cable", () => {
-  it("gives a camera N1 on A1, a door A6 on L, an intercom A9, a WAP W1; furniture and door parts none", () => {
+  it("gives a camera N2 on A1, a door A6 on L, an intercom A9, a WAP W1; furniture and door parts none", () => {
     let document = newProjectDocument({ name: "Maple" });
     for (const block of ["block-c", "block-cr", "block-ic", "block-wap", "block-chair", "block-dc"]) document = drop(document, block);
     expect(linksOf(document)).toEqual([
-      ["C-1-01", "N1", "A1"],
+      ["C-1-01", "N2", "A1"],
       ["CR-1-01", "A6", "L"],
       ["IC-1-01", "A9", "A1,L2,L3,L4,E1,E2"],
       ["WAP-1-01", "W1", "A1"],
       ["FN-1-01", null, null],
       ["DC-1-01", null, null],
     ]);
-    expect(document.typicals.map(typicalCode)).toEqual(["N1", "A6", "A9", "W1"]);
+    expect(document.typicals.map(typicalCode)).toEqual(["N2", "A6", "A9", "W1"]);
   });
 
   it("copies the library Typical once, and uses the job's own copy when it has one", () => {
     let document = newProjectDocument({ name: "Maple" });
     document = drop(drop(document, "block-c"), "block-c");
-    expect(document.typicals.map(typicalCode)).toEqual(["N1"]);
-    expect(linksOf(document).map((row) => row[1])).toEqual(["N1", "N1"]);
+    expect(document.typicals.map(typicalCode)).toEqual(["N2"]);
+    expect(linksOf(document).map((row) => row[1])).toEqual(["N2", "N2"]);
   });
 
   it("does not bring back a default he cleared", () => {
@@ -107,7 +107,7 @@ describe("plot job new is the desk's New Project", () => {
     return reply.result;
   }
 
-  it("makes the same Sheets and Block defaults, and a camera gets N1 after copying N1 from the library", async () => {
+  it("makes the same Sheets and Block defaults, and a camera gets N2 after copying N2 from the library", async () => {
     await ok("job", "new", "Maple", "--name", "Maple");
     const saved = readPlot(path.join(root, "Maple/Maple.plt")).document;
     const desk = newProjectDocument({ name: "Maple" });
@@ -115,15 +115,15 @@ describe("plot job new is the desk's New Project", () => {
     expect(saved.stencil.blocks.map((b) => b.defaultTypicalId ?? null)).toEqual(desk.stencil.blocks.map((b) => b.defaultTypicalId ?? null));
     expect((await ok("sheet", "list", "Maple")).map((s: { sheet: string; title: string }) => `${s.sheet} ${s.title}`).slice(0, 3)).toEqual(["A01 Cover Page", "A02 Legend", "A03 Drawing List"]);
     expect((await ok("sheet", "list", "Maple"))[3].sheet).toBe("B01");
-    await ok("typical", "new", "Maple", "--from-library", "N1");
+    await ok("typical", "new", "Maple", "--from-library", "N2");
     await ok("device", "add", "Maple", "--block", "C", "--sheet", "B01", "--at", "10,8");
     await ok("device", "add", "Maple", "--block", "CR");
     const devices = await ok("device", "list", "Maple");
     expect(devices.map((d: { device: string; typical: string; cable: string }) => [d.device, d.typical, d.cable])).toEqual([
-      ["C-1-01", "N1", "A1"],
+      ["C-1-01", "N2", "A1"],
       ["CR-1-01", "A6", "L"],
     ]);
-    expect((await ok("job", "show", "Maple")).typicals).toEqual(["N1", "A6"]);
+    expect((await ok("job", "show", "Maple")).typicals).toEqual(["N2", "A6"]);
   }, 60_000);
 
   it("takes --systems and --job-number as the New Project dialog does", async () => {

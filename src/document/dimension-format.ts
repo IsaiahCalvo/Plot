@@ -33,6 +33,23 @@ export function formatFeetInchesFraction(worldIn: number, stepIn = 1 / 8): strin
   return `${sign}${feet}'-${inches}"`;
 }
 
+/**
+ * Curly and prime feet and inch marks as plain ' and ": a Mac, a phone or a
+ * copy from the plan's PDF types 120’-0" (bughunt 34), and Set scale refused it.
+ * Thousands commas go too (thousandsCommas).
+ */
+export function straightQuotes(text: string): string {
+  return thousandsCommas(text.replace(/[’‘′]/g, "'").replace(/[”“″]/g, '"'));
+}
+
+/**
+ * A comma before three digits as a thousands mark: a site plan's 1,200' reads
+ * as 1200' (bughunt 35). Any other comma stays, so 1,5' is still refused.
+ */
+export function thousandsCommas(text: string): string {
+  return text.replace(/(\d),(?=\d{3}(?!\d))/g, "$1");
+}
+
 /** A tape's fractions as decimals, so `6'-6 3/4"` and `1/2"` read back: `6'-6.75"`, `0.5"`. */
 export function decimalFractions(text: string): string {
   return text

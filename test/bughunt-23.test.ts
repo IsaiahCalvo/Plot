@@ -154,6 +154,8 @@ describe("bughunt 23: the site plan, the gate and the long runs (bughunt 21 Left
     const check = checkTypicalSpec(DOOR_VERKADA_GATE);
     expect(check.pass).toBe(true);
     expect(DOOR_VERKADA_GATE.cables.find((c) => c.code === "E1")!.homeTerminals).toEqual({ Red: "EXIT", Black: "COM" });
+    // The visual check: a vehicle slide gate draws no lever on either face.
+    expect((DOOR_VERKADA_GATE.context as { trim?: unknown }).trim).toEqual({ entry: "none", exit: "none" });
     await ok("device", "add", JOB, "--block", "IC", "--sheet", "B02", "--at", "4,8", "--typical", "D2", "--closet", "Guard Shack");
     const doc = docOf(JOB);
     expect(doc.typicals.some((t) => typicalCode(t) === "D2")).toBe(true);

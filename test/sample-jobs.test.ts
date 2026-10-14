@@ -43,7 +43,7 @@ describe("the sample school's cameras", () => {
     const count = (blockId: string) => doc.devices.filter((device) => device.blockId === blockId).length;
     expect(count("block-c")).toBeGreaterThan(1);
     for (const blockId of ["block-vk-cd53", "block-vk-cb53", "block-vk-ch53"]) expect(count(blockId), blockId).toBeGreaterThan(1);
-    expect(doc.typicals.map(libraryCodeOf)).toEqual(expect.arrayContaining(["N1", "N14", "Q1", "R1"]));
+    expect(doc.typicals.map(libraryCodeOf)).toEqual(expect.arrayContaining(["N2", "N14", "Q1", "R1"]));
     expect(landAllPlans(doc)).toEqual([]);
   });
 });

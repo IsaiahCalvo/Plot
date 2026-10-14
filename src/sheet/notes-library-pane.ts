@@ -1,6 +1,6 @@
 import type { PlotAction } from "../document/model.ts";
-import { badRefWords, draftRefWords, hasNoteRefs, resolveNoteText, type NoteRefHost } from "../document/note-refs.ts";
-import type { Sheet } from "../document/sheet.ts";
+import { badRefWords, draftRefWords, hasNoteRefs, resolveNoteText, type NoteFrom, type NoteRefHost } from "../document/note-refs.ts";
+import { allSheets, type Sheet } from "../document/sheet.ts";
 import { currentDocument, repaintApp, showStatus } from "../shell/contracts.ts";
 import { panelAction } from "../shell/selection-panel.ts";
 import { libraryNotes, loadNotesLibrary, onNotesLibraryChange, removeNoteFromLibrary, saveNoteToLibrary } from "./notes-library-client.ts";
@@ -14,9 +14,9 @@ import { libraryNotes, loadNotesLibrary, onNotesLibraryChange, removeNoteFromLib
 const esc = (value: string): string => value.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll('"', "&quot;");
 
 /** "Prints: See C01 for ..." under a note with a reference; a warning when one finds nothing. */
-export function notePrintsHtml(host: NoteRefHost | undefined, text: string): string {
+export function notePrintsHtml(host: NoteRefHost | undefined, text: string, from?: NoteFrom): string {
   if (!host || !hasNoteRefs(text)) return "";
-  const { text: shown, bad, drafts } = resolveNoteText(host, text);
+  const { text: shown, bad, drafts } = resolveNoteText(host, text, from);
   const warn = bad.map((token) => `<p class="nl-prints is-warn" role="status">${esc(badRefWords(host, token))}</p>`).join("");
   const draft = drafts.map((item) => `<p class="nl-prints is-warn" role="status" data-nl-draft-ref>${esc(draftRefWords(item.token, item.sheet))}</p>`).join("");
   return `<p class="nl-prints"><span class="nl-prints-label">Prints:</span> ${esc(shown)}</p>${warn}${draft}`;
@@ -51,7 +51,6 @@ export function notesLibraryHtml(sheet: Sheet, pickedNoteId: string | null): str
       <p class="nl-lib-head">EDC notes library</p>
       <div class="nl-lib-row"><span class="pp-select nl-lib-pick"><select data-nl-lib-pick aria-label="A note from the EDC library">${options}</select><svg class="pp-caret" viewBox="0 0 12 12" aria-hidden="true"><path d="m3 4.5 3 3 3-3"/></svg></span><button type="button" class="p-btn" data-nl-lib-add>Add</button><button type="button" class="p-btn" data-nl-lib-remove title="${removable ? REMOVE_TIP : KEEP_TIP}" ${removable ? "" : "disabled"}>Remove</button></div>
       ${save}
-      <p class="nl-hint">Type { in a note, or press Insert page, to pick a page. The note prints that page's number, even after the Sheets renumber.</p>
     </div>`;
 }
 
@@ -127,6 +126,8 @@ export function installNotesLibraryPane(): void {
       next = next.nextElementSibling;
       gone.remove();
     }
-    row.insertAdjacentHTML("afterend", notePrintsHtml(doc, field.value));
+    // On a campus "the riser" is the note's own building's riser page (bughunt 29).
+    const from = allSheets(doc).find((sheet) => sheet.notes?.notes.some((note) => note.id === row.dataset.noteRow));
+    row.insertAdjacentHTML("afterend", notePrintsHtml(doc, field.value, from));
   });
 }

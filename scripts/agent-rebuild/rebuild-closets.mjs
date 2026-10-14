@@ -21,7 +21,7 @@ export function rebuildClosets({ plot, job, pages, facts, scratch }) {
   out.push(`Closets from the riser: ${closets.map((c) => `${c.name} (${c.room})`).join(", ")}.`);
 
   // Each Device's closet: the Patching Schedule's heading, else the riser group it hangs in
-  // ("To Card Readers (Typ. of 1): CR-1-06" under IDF 1), else the Cable Schedule's termination.
+  // ("To Card Reader (Typ. of 1): CR-1-06" under IDF 1), else the Cable Schedule's termination.
   const home = new Map();
   for (const row of facts.patching) if (row.closet) home.set(row.Tag, row.closet);
   for (const [tag, closet] of riserHomes(riser)) if (!home.has(tag)) home.set(tag, closet);
@@ -107,7 +107,7 @@ function expand(text) {
   return out;
 }
 
-/** Door names Plot would not make itself, Typical numbers closed up, and the set's issue. */
+/** Door names Plot would not make itself and Typical numbers closed up. The issue goes on last (rebuild.mjs). */
 function doorsAndIssue({ plot, job, pages, facts, set }) {
   const out = [];
   // A door point named by hand ("Main Entry") goes on the reader whose Typical matches, and on the
@@ -125,10 +125,5 @@ function doorsAndIssue({ plot, job, pages, facts, set }) {
     out.push(`Door "${row["Point Name"]}": ${[reader, ...with_].join(", ")}.`);
   }
   plot("typical", "renumber", job);
-  const r = facts.revision;
-  if (r) {
-    plot("front", "revision", job, "--number", r.number, "--date", r.date, "--description", r.description, "--basis", r.basis, "--by", r.by);
-    out.push(`Issue ${r.number} on ${r.date}: ${r.description}.`);
-  }
   return out;
 }

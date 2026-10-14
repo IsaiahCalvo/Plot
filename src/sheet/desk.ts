@@ -84,6 +84,7 @@ import {
 } from "./draw-ui.ts";
 import { bindNotesFrame, notesHint, renderMarkerLayerHtml, renderNotesFrameHtml } from "./notes.ts";
 import { noteText } from "../document/note-refs.ts";
+import { notesFrameAsPrinted } from "../document/notes-fit.ts";
 import { bindSheetTable, renderSheetTableHtml } from "./sheet-table-view.ts";
 import { bindSheetViews, paintSheetViewCrops, renderSheetViewsHtml } from "./sheet-view-ui.ts";
 import { calloutsSvgHtml, keyPictureHtml, passivePlanHtml, renderEnlargedPlansHtml, shapeClipCss, stillDeviceLayerHtml } from "./enlarged-plan-ui.ts";
@@ -513,19 +514,21 @@ export function renderPaperHtml(input: DeskRenderInput, sheet: Sheet, opts: { li
             ${viewportEdgeHtml(view, liveVp ? undefined : input.focus, framePickedOn(sheet.id))}
             ${liveVp ? liveViewEdgeHtml(liveVp) : ""}
             ${planFurnitureHtml(input.document, sheet)}
-            ${
+            <div class="notes-slot">${slot(
+              "notes",
               sheet.notes
                 ? renderNotesFrameHtml({
-                    frame: sheet.notes,
+                    // As tall as the words it prints (notes-fit.ts), as the PDF draws it.
+                    frame: notesFrameAsPrinted(sheet, (text) => noteText(input.document, text, sheet)) ?? sheet.notes,
                     markers: sheet.markers,
                     selection: input.document.selection,
                     pxPerIn: PX_PER_IN,
                     pendingMarker,
                     hidden: isLayerHidden(sheet.layerStates, sheet.notes.layerId),
-                    words: (text) => noteText(input.document, text),
+                    words: (text) => noteText(input.document, text, sheet),
                   })
-                : ""
-            }
+                : "",
+            )}</div>
             ${
               sheet.sheetTable && !isSetScheduleSheet(sheet)
                 ? renderSheetTableHtml({
@@ -2143,16 +2146,21 @@ export function bindDesk(input: {
   const keyView = input.document ? planFurniture(input.document, sheet)?.keyView : undefined;
   void paintEnlargedPlans(input.root, sheet, keyView ? [keyView.vp] : []);
 
-  bindNotesFrame({
-    root: input.root,
+  const notesFrameInput = (root: HTMLElement, onSheet: Sheet) => ({
+    root,
     paper,
-    sheet,
-    locked: Boolean(sheet.notes && isLayerLocked(sheet.layerStates, sheet.notes.layerId)),
-    onSelectNote: (noteId) => input.onSelectNote?.(noteId),
-    onEditNote: (noteId, patch) => input.onEditNote?.(noteId, patch),
-    onMoveNotes: (xIn, yIn) => input.onMoveNotes?.(xIn, yIn),
-    onResizeNotes: (box) => input.onResizeNotes?.(box),
+    sheet: onSheet,
+    locked: Boolean(onSheet.notes && isLayerLocked(onSheet.layerStates, onSheet.notes.layerId)),
+    onSelectNote: (noteId: string | null) => input.onSelectNote?.(noteId),
+    onEditNote: (noteId: string, patch: { number?: number; text?: string }) => input.onEditNote?.(noteId, patch),
+    onMoveNotes: (xIn: number, yIn: number) => input.onMoveNotes?.(xIn, yIn),
+    onResizeNotes: (box: { xIn: number; yIn: number; widthIn: number; heightIn: number }) => input.onResizeNotes?.(box),
   });
+  bindNotesFrame(notesFrameInput(input.root, sheet));
+  // The notes frame is a paint slot, so the notes settling into the blankest corner
+  // after a job opens is a patch, not a whole repaint that drops the focus. A patch
+  // that swaps it binds the new frame against the Sheet that patch painted.
+  onSlotPatched("notes", (root) => bindNotesFrame(notesFrameInput(root, currentLive?.sheet.id === sheet.id ? currentLive.sheet : sheet)), { desk: true });
 
   input.root.querySelector<HTMLButtonElement>("[data-add-notes]")?.addEventListener("click", () => {
     input.onAddNotes?.();

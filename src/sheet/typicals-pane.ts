@@ -8,6 +8,7 @@ import { compareTypicals, typicalCode, TYPICAL_KIND_INFO, TYPICAL_KINDS, type Ty
 import { bubblesOn } from "../document/tag-bubble.ts";
 import { icon } from "../shell/icons.ts";
 import { currentLibrary } from "./typicals-library-client.ts";
+import { hayMatches, queryWords } from "./block-search.ts";
 import { typicalEditorHtml } from "./typical-editor.ts";
 import { mountingHeightsHtml } from "./mounting-heights-pane.ts";
 
@@ -18,7 +19,7 @@ import { mountingHeightsHtml } from "./mounting-heights-pane.ts";
  * action through the panel sender, so each is one undo step.
  */
 
-export const typicalsPaneState = { openId: null as string | null, libraryOpen: false, cablesOpen: false };
+export const typicalsPaneState = { openId: null as string | null, libraryOpen: false, cablesOpen: false, libraryQuery: "" };
 
 export function esc(value: string): string {
   return value.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll('"', "&quot;");
@@ -35,7 +36,7 @@ function typicalRow(document: PlotDocument, typical: Typical): string {
   const facts = [count ? `${count} Device${count === 1 ? "" : "s"}` : typical.pinned ? "Pinned" : "Not used", sheet].filter(Boolean).join(" · ");
   return `<button type="button" class="sl-row ty-row" data-ty-open="${esc(typical.id)}" aria-pressed="${open}" aria-label="${esc(`${typicalCode(typical)} ${typical.subtitle || TYPICAL_KIND_INFO[typical.kind].label}, ${facts}`)}">
       <span class="ty-code num">${esc(typicalCode(typical))}</span>
-      <span class="ty-name">${esc(typical.subtitle || typical.title || TYPICAL_KIND_INFO[typical.kind].label)}</span>
+      <span class="ty-name" title="${esc(typical.subtitle || typical.title || TYPICAL_KIND_INFO[typical.kind].label)}">${esc(typical.subtitle || typical.title || TYPICAL_KIND_INFO[typical.kind].label)}</span>
       <span class="ty-facts">${esc(facts)}</span>
     </button>`;
 }
@@ -52,22 +53,61 @@ function listHtml(document: PlotDocument): string {
   }).join("");
 }
 
+/** What a library row answers to in Search: its code, its name and its kind, lower case. */
+function libraryHay(typical: Typical): string {
+  return `${typicalCode(typical)} ${typical.subtitle} ${typical.title} ${TYPICAL_KIND_INFO[typical.kind].label}`.toLowerCase();
+}
+
+/** The words under the library's Search field when nothing matches. */
+export function libraryNoneWords(query: string): string {
+  return `Nothing in the library matches “${query.trim()}”.`;
+}
+
 function libraryHtml(document: PlotDocument, edit: boolean): string {
   const library = currentLibrary();
   const inJob = new Set(document.typicals.map(libraryIdOf));
+  const words = queryWords(typicalsPaneState.libraryQuery);
+  let shown = 0;
   const rows = [...library.typicals].sort(compareTypicals).map((typical) => {
     const have = inJob.has(libraryIdOf(typical));
     const picture = typical.drawing.kind === "image" ? " · picture" : "";
-    return `<div class="ty-lib-row">
+    const hay = libraryHay(typical);
+    const hit = hayMatches(hay, words);
+    shown += hit ? 1 : 0;
+    return `<div class="ty-lib-row" data-ty-lib-hay="${esc(hay)}" ${hit ? "" : "hidden"}>
         <span class="ty-code num">${esc(typicalCode(typical))}</span>
-        <span class="ty-name">${esc(typical.subtitle || TYPICAL_KIND_INFO[typical.kind].label)}<span class="ty-facts">${esc(`${TYPICAL_KIND_INFO[typical.kind].label}${picture}`)}</span></span>
+        <span class="ty-name" title="${esc(typical.subtitle || TYPICAL_KIND_INFO[typical.kind].label)}">${esc(typical.subtitle || TYPICAL_KIND_INFO[typical.kind].label)}<span class="ty-facts">${esc(`${TYPICAL_KIND_INFO[typical.kind].label}${picture}`)}</span></span>
         <button type="button" class="p-btn is-ghost" data-ty-copy="${esc(libraryIdOf(typical))}" ${have || !edit ? "disabled" : ""}>${have ? "In job" : "Add"}</button>
       </div>`;
   });
+  const query = typicalsPaneState.libraryQuery;
   return `<details class="ty-section p-disclosure" data-ty-fold="library" ${typicalsPaneState.libraryOpen ? "open" : ""}>
       <summary>EDC library (${library.typicals.length})</summary>
-      <div class="ty-lib">${rows.join("")}</div>
+      <div class="ty-lib">
+        <label class="p-search ty-lib-search">${icon("search", 14)}<span class="sr-only">Search the EDC library</span>
+          <input type="search" data-ty-lib-search placeholder="Search by code or name" value="${esc(query)}" autocomplete="off" spellcheck="false" />
+        </label>
+        ${rows.join("")}
+        <p class="empty-line ty-lib-none" data-ty-lib-none role="status" ${shown > 0 ? "hidden" : ""}>${shown > 0 ? "" : esc(libraryNoneWords(query))}</p>
+      </div>
     </details>`;
+}
+
+/** Live filter as you type: no repaint, so the caret stays in the field. */
+export function filterLibraryRows(pane: ParentNode, query: string): void {
+  typicalsPaneState.libraryQuery = query;
+  const words = queryWords(query);
+  let shown = 0;
+  pane.querySelectorAll<HTMLElement>("[data-ty-lib-hay]").forEach((row) => {
+    const hit = hayMatches(row.dataset.tyLibHay ?? "", words);
+    row.hidden = !hit;
+    shown += hit ? 1 : 0;
+  });
+  const none = pane.querySelector<HTMLElement>("[data-ty-lib-none]");
+  if (none) {
+    none.hidden = shown > 0;
+    none.textContent = shown > 0 ? "" : libraryNoneWords(query);
+  }
 }
 
 /** The longest run, in feet: blank follows the cable (CAT 6 stops at 295 ft), 0 means no limit. */

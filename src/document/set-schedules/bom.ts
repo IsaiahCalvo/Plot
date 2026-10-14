@@ -2,7 +2,7 @@ import { floorText } from "../floor-label.ts";
 import type { Device } from "../device.ts";
 import { isWork, statusOf } from "../device-status.ts";
 import { compareTypicals, typicalCode, type Typical } from "../typicals.ts";
-import { cableRunsOf } from "./cable.ts";
+import { cableRunsOf, ownZoneLine } from "./cable.ts";
 import { cablePartText } from "../cable-types.ts";
 import { closetPlanOf, type ClosetSource } from "../closets.ts";
 import { accessDoors } from "./access.ts";
@@ -18,6 +18,7 @@ import { stationPorts, stationScheduleDevices } from "./paging.ts";
 import { PAGING_CABINET, sharedAmpCabinets } from "./bom-cabinets.ts";
 import { keyNumbers } from "../typical-gen/parts.ts";
 import { surfaceInGarage, TILE_MOUNTS } from "./camera.ts";
+import { poleBoxKeys, poleCount } from "./bom-poles.ts";
 import { blockOf, categoryNameOf, typicalOf, type SetGroup, type SetRow, type SetScheduleHost, type SetTable } from "./table.ts";
 
 /**
@@ -80,6 +81,20 @@ function switchDeviceByOthers(host: SetScheduleHost, device: Device): boolean {
   return !!home && closetSwitchByOthers(host as NetworkHost, home.id);
 }
 
+/**
+ * The key of the part that names a Typical's Device: the lead part its wiring
+ * names (V17's controller, not its cabinet); on a door, its card reader, else
+ * a wireless lock that is its own reader (bughunt 27: every door read its
+ * door contact, "TBD TBD"); else key 1.
+ */
+function leadKey(typical: Typical): number {
+  const wiring = typical.wiring!;
+  const keys = keyNumbers(wiring);
+  const door = typical.kind === "door" ? wiring.parts.find((part) => part.kind === "cardReader" && keys.has(part.id)) ?? wiring.parts.find((part) => part.kind === "lock" && !part.byOthers && keys.has(part.id)) : undefined;
+  const id = wiring.leadPart ?? door?.id;
+  return (id ? keys.get(id) : undefined) ?? 1;
+}
+
 function deviceGroup(host: SetScheduleHost, devices: readonly Device[]): SetGroup {
   // A switch in a pole or outdoor enclosure is bought as that enclosure's switch, under Head End (bughunt 14).
   const inEnclosure = new Set(enclosureGearOf(host).flatMap((g) => g.wall.flatMap((item) => (item.deviceId ? [item.deviceId] : []))));
@@ -97,7 +112,7 @@ function deviceGroup(host: SetScheduleHost, devices: readonly Device[]): SetGrou
     .map((bucket): SetRow => {
       const typical = bucket.typical;
       // The part that names the Device: key 1, or the lead part its wiring names (V17's controller, not its cabinet).
-      const lead = typical?.wiring?.leadPart ? keyNumbers(typical.wiring).get(typical.wiring.leadPart) ?? 1 : 1;
+      const lead = typical?.wiring ? leadKey(typical) : 1;
       const first = typical?.parts.find((part) => part.key === lead);
       const byOthers = !typical && bucket.devices.every((device) => switchDeviceByOthers(host, device));
       // An ACP is drawn on its H Sheet and counted board by board under Head End, not missing a Typical (CLI-E2E-2).
@@ -120,20 +135,26 @@ function partGroup(host: SetScheduleHost, devices: readonly Device[]): SetGroup 
     use.devices.push(device);
     uses.set(typical.id, use);
   }
-  const parts = new Map<string, { maker: string; part: string; description: string; qty: number; codes: Set<string>; ids: Set<string>; byOthers: boolean }>();
+  const parts = new Map<string, { maker: string; part: string; description: string; qty: number; codes: Set<string>; ids: Set<string>; byOthers: boolean; pole: boolean }>();
   for (const { typical, devices: allUsers } of uses.values()) {
+    const poleBoxes = poleBoxKeys(typical);
     for (const part of typical.parts) {
       // A garage camera goes on the surface: it needs no tile mount (camera.ts surfaceInGarage).
       const users = TILE_MOUNTS.has(part.partNumber.trim().toUpperCase()) ? allUsers.filter((device) => !surfaceInGarage(host, device, typical)) : allUsers;
       if (users.length === 0) continue;
       const key = part.partNumber ? `${part.maker}\u0000${part.partNumber}`.toLowerCase() : `\u0000${part.description}`.toLowerCase();
-      const entry = parts.get(key) ?? { maker: part.maker, part: part.partNumber, description: part.description, qty: 0, codes: new Set<string>(), ids: new Set<string>(), byOthers: part.byOthers };
+      // A key row that says "(by others)" is by others, though the part was not marked so (bughunt 27: the pole box read TBD).
+      const byOthers = part.byOthers || /\(by others\)\s*$/i.test(part.description);
+      const entry = parts.get(key) ?? { maker: part.maker, part: part.partNumber, description: part.description.replace(/\s*\(by others\)\s*$/i, ""), qty: 0, codes: new Set<string>(), ids: new Set<string>(), byOthers, pole: poleBoxes.has(part.key) };
       entry.qty += users.length;
       entry.codes.add(typicalCode(typical));
       users.forEach((device) => entry.ids.add(device.id));
       parts.set(key, entry);
     }
   }
+  // Cameras on one pole share its box (bughunt 27): one box a pole.
+  const byId = new Map(devices.map((device) => [device.id, device]));
+  for (const entry of parts.values()) if (entry.pole) entry.qty = poleCount(host, [...entry.ids].map((id) => byId.get(id)!));
   // An amplifier that rides in the head end's cabinet, or shares another amplifier's, buys no cabinet of its own.
   const cabinet = [...parts.values()].find((entry) => entry.part === PAGING_CABINET);
   if (cabinet) cabinet.qty -= Math.min(cabinet.qty - 1, sharedAmpCabinets(host, devices, (device) => typicalOf(host, device)));
@@ -142,7 +163,7 @@ function partGroup(host: SetScheduleHost, devices: readonly Device[]): SetGroup 
     .map((entry): SetRow => ({
       deviceIds: [...entry.ids],
       // A part we buy with no maker or part number says TBD, not a blank (Isaiah, 2026-10-02).
-      cells: [[...entry.codes].sort().join(", "), entry.byOthers ? `${entry.description} (by others)` : entry.description, tbd(entry.maker, entry.byOthers), tbd(entry.part, entry.byOthers), String(entry.qty), `${entry.ids.size} Device${entry.ids.size === 1 ? "" : "s"}`],
+      cells: [[...entry.codes].sort().join(", "), entry.byOthers ? `${entry.description} (by others)` : entry.description, tbd(entry.maker, entry.byOthers), tbd(entry.part, entry.byOthers), String(entry.qty), `${entry.ids.size} Device${entry.ids.size === 1 ? "" : "s"}${entry.pole && entry.qty < entry.ids.size ? ` on ${entry.qty} pole${entry.qty === 1 ? "" : "s"}` : ""}`],
     }));
   return { heading: "Parts", rows };
 }
@@ -151,7 +172,7 @@ function cableGroup(host: SetScheduleHost, devices: readonly Device[]): SetGroup
   const ids = new Set(devices.map((device) => device.id));
   const codes = new Map<string, { runs: number; ids: Set<string>; feet: number; measured: number }>();
   for (const run of cableRunsOf(host)) {
-    if (!ids.has(run.deviceId) || !run.code) continue;
+    if (!ids.has(run.deviceId) || !run.code || ownZoneLine(host, run)) continue;
     const entry = codes.get(run.code) ?? { runs: 0, ids: new Set<string>(), feet: 0, measured: 0 };
     entry.runs += 1;
     if (run.feet !== null) {

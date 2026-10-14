@@ -41,7 +41,7 @@ describe("decisions audit 2", () => {
     expect(blocks.get("LDB")).toBe("X1");
     expect(blocks.get("ST-E")).toBe("X6");
     expect(blocks.get("SPK")).toBe("V11");
-    expect(blocks.get("C")).toBe("N1");
+    expect(blocks.get("C")).toBe("N2");
   });
 
   it("gives a backbone added with no cables the uplink rule: CAT6 in a building, OM3 fiber between buildings", async () => {

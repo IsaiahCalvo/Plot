@@ -3,17 +3,17 @@
 // cross, follow a polar guide, and type a length on a guide. Pictures go in
 // docs/ui/tracking/; it prints one JSON line and fails when a check fails.
 // Point it at a dev server whose PLOT_JOBS_ROOT is a throwaway folder:
-//   node scripts/tracking-look.mjs http://127.0.0.1:5987 docs/ui/tracking 1440
+//   node scripts/tracking-look.mjs http://127.0.0.1:5987 docs/ui/tracking 1366 768
 import { chromium } from "playwright";
 import { openJob } from "./lib/oss-walk-kit.mjs";
 import { resetViewportJob, sheetOf, waitForJob } from "./lib/viewport-owns-kit.mjs";
 
-const [baseUrl, outDir, w = "1440"] = process.argv.slice(2);
-if (!baseUrl || !outDir) throw new Error("Usage: node scripts/tracking-look.mjs <base url> <out dir> [width]");
+const [baseUrl, outDir, w = "1366", h] = process.argv.slice(2);
+if (!baseUrl || !outDir) throw new Error("Usage: node scripts/tracking-look.mjs <base url> <out dir> [width] [height]");
 const width = Number(w);
 const phone = width < 600;
 const browser = await chromium.launch({ executablePath: process.env.PLOT_CHROMIUM ?? "/opt/pw-browsers/chromium" });
-const page = await (await browser.newContext({ viewport: { width, height: phone ? 844 : 900 } })).newPage();
+const page = await (await browser.newContext({ viewport: { width, height: Number(h ?? (phone ? 844 : 768)) } })).newPage();
 const errors = [];
 page.on("pageerror", (e) => errors.push(e.message));
 const checks = {};
@@ -73,7 +73,7 @@ await rest(A2);
 await page.mouse.move(A2.x + 2, A2.y + u * 0.9, { steps: 6 });
 await pause(200);
 checks.acquire = { marks: await acquired(), tip: await tip() };
-checks.acquireOk = checks.acquire.marks === 1 && /^Endpoint: .+ < 270°$/.test(checks.acquire.tip);
+checks.acquireOk = checks.acquire.marks === 1 && /^Endpoint: .+ at 270°$/.test(checks.acquire.tip);
 await shot("t01-acquire");
 
 // 2. Two guides cross: pick up the second line's top end too, then come near where they meet.
@@ -81,7 +81,7 @@ await rest(B1);
 await page.mouse.move(A2.x + 3, B1.y - 2, { steps: 6 });
 await pause(200);
 checks.crossing = { marks: await acquired(), tip: await tip() };
-checks.crossingOk = checks.crossing.marks === 2 && /^Endpoint < (90|270)°, Endpoint < (0|180)°$|^Endpoint < (0|180)°, Endpoint < (90|270)°$/.test(checks.crossing.tip);
+checks.crossingOk = checks.crossing.marks === 2 && /^Endpoint at (90|270)°, Endpoint at (0|180)°$|^Endpoint at (0|180)°, Endpoint at (90|270)°$/.test(checks.crossing.tip);
 await shot("t02-guide-crossing");
 
 // 3. Polar: start a line in the clear and lean it near 30°.
@@ -93,7 +93,7 @@ const r = u * 1.2;
 await page.mouse.move(P.x + r * Math.cos(Math.PI / 6) + 1, P.y - r * Math.sin(Math.PI / 6) + 2, { steps: 6 });
 await pause(200);
 checks.polar = { tip: await tip() };
-checks.polarOk = /^Polar: .+ < 30°$/.test(checks.polar.tip);
+checks.polarOk = /^Polar: .+ at 30°$/.test(checks.polar.tip);
 await shot("t03-polar");
 
 // 4. Direct distance: on the guide left of the first line's left end, type 2; then 2 again straight down.
@@ -135,17 +135,20 @@ if (fresh && made.length >= 3) {
 }
 await shot("t05-direct-distance-placed");
 
-// 5. The strip's toggles: F11 turns snap tracking off and on; the Snap menu lists both and the angle.
+// 5. F11 turns snap tracking off and on, and says so on the status line; the
+// Snap menu lists both switches and the angle (one magnet in the strip, UI audit 25).
 await page.keyboard.press("Escape");
-const pressed = () => page.locator(".bottom-strip [data-object-track-toggle]").first().getAttribute("aria-pressed").catch(() => null);
+const pressed = () => page.locator(".bottom-strip [data-object-track-toggle]").first().getAttribute("aria-checked").catch(() => null);
+const said = () => page.evaluate(() => document.querySelector(".toast")?.textContent?.trim() ?? "");
 const before = await pressed();
 await page.keyboard.press("F11");
 await pause(300);
 const flipped = await pressed();
+const offWords = await said();
 await page.keyboard.press("F11");
 await pause(300);
-checks.f11 = { before, flipped, back: await pressed() };
-checks.f11Ok = phone || (before === "true" && flipped === "false" && checks.f11.back === "true");
+checks.f11 = { before, flipped, back: await pressed(), offWords, onWords: await said() };
+checks.f11Ok = phone || (before === "true" && flipped === "false" && checks.f11.back === "true" && /Snap tracking is off/.test(offWords));
 if (!phone) {
   await page.click('.bottom-strip [data-flyout="snap"]');
   await pause(300);

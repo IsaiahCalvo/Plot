@@ -7,7 +7,7 @@ import { ppKit } from "../shell/selection-panel.ts";
 import { verkadaModelHint } from "../document/model-hint.ts";
 import { libraryIdOf } from "../document/typicals-library.ts";
 import { currentLibrary } from "./typicals-library-client.ts";
-import { LIBRARY_VALUE, libraryChoices, libraryTypicalFor, typicalKindsOf, typicalLabel } from "./rail-typical.ts";
+import { allIntercoms, LIBRARY_VALUE, libraryChoices, libraryTypicalFor, typicalKindsOf, typicalLabel } from "./rail-typical.ts";
 
 /**
  * A Device's Typical and Cable in the right panel: a picker for the Typical,
@@ -57,7 +57,7 @@ function typicalSelectHtml(document: PlotDocument, attrs: string, selected: stri
   const { esc } = ppKit;
   const option = (o: { value: string; label: string; on: boolean }): string => `<option value="${esc(o.value)}" ${o.on ? "selected" : ""}>${esc(o.label)}</option>`;
   const own = typicalOptions(document, selected, defaultLabel).map(option).join("");
-  const library = libraryChoices(document, typicalKindsOf(document, devices));
+  const library = libraryChoices(document, typicalKindsOf(document, devices), allIntercoms(document, devices));
   const fromLibrary = library.length === 0 ? "" : `<optgroup label="From the EDC library (adds it to this job)">${library.map((typical) => option({ value: `${LIBRARY_VALUE}${libraryIdOf(typical)}`, label: typicalLabel(typical), on: false })).join("")}</optgroup>`;
   const mixed = selected === "" ? `<option value="" selected disabled>Mixed</option>` : "";
   return `<span class="pp-select"><select ${attrs} aria-label="Typical">${mixed}${own}${fromLibrary}</select><svg class="pp-caret" viewBox="0 0 12 12" aria-hidden="true"><path d="m3 4.5 3 3 3-3"/></svg></span>`;
@@ -105,7 +105,8 @@ export function deviceLinksSection(document: PlotDocument, picked: Device | read
     ${row("Cable", input({ edit: "device-cable", value: cable, label: "Cable", placeholder: cables.size > 1 ? "Mixed" : CABLE_HINT, data: `${who} list="pp-cable-codes" title="${CABLE_HELP}"` }), cableOverride ? `data-override` : "")}
     ${cableOverride ? row("", `${mark(true)}${reset("cable", `Typical's cable (${defaults.cable || "blank"})`)}`, "data-override-note") : ""}
     ${cableDatalistHtml(document)}`;
-  return section("links", "Typical and cable", rows, group ? `<span class="pp-kind num">${devices.length}</span>` : "");
+  // A group's count shows once, in the Selection head (UI audit 26).
+  return section("links", "Typical and cable", rows);
 }
 
 /** The Devices a field or button acts on: one, or a group's list. */

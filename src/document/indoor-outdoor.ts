@@ -74,7 +74,8 @@ export function indoorOutside(host: RiserHost): IndoorOutside[] {
   return out;
 }
 
-const place = (closet: Closet): string => (closet.building?.trim() ? `${closet.name} in ${closet.building.trim()}` : closet.name);
+// A closet named for its building ("Guard Booth" in Guard Booth) says it once (bughunt 29).
+const place = (closet: Closet): string => (closet.building?.trim() && !sameBuilding(closet.building, closet.name) ? `${closet.name} in ${closet.building.trim()}` : closet.name);
 
 /** "Indoor cable outdoors: CR-1-08's L is rated Riser, Indoor, and it rides the backbone from ..." */
 export function indoorOutsideText(item: IndoorOutside): string {

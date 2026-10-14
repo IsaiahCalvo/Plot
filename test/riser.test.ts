@@ -72,7 +72,7 @@ describe("a K-12 school with one MDF and two IDFs", () => {
     doc = act(doc, { type: "setHomeCloset", deviceIds: [cam.id], closetId: "idf2" });
     expect(deviceHome(doc, cam)).toMatchObject({ closet: { id: "idf2" }, reason: "override" });
     const group = buildRiserModel(doc).groups.find((item) => item.deviceIds.includes(cam.id))!;
-    expect(group.label).toBe("To Cameras (Typ. of 1): C-3-01");
+    expect(group.label).toBe("To Camera (Typ. of 1): C-3-01");
     expect(group.overrides).toBe(1);
     doc = act(doc, { type: "setHomeCloset", deviceIds: [cam.id], closetId: null });
     expect(deviceHome(doc, cam)?.reason).toBe("floor");

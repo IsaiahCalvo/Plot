@@ -14,7 +14,11 @@ export type SkipReason =
   /** The same tag twice in one file. The first row was used. */
   | "duplicate"
   /** One cell Plot can't use (a Mount Height of "-3"). The rest of the row came in (bughunt 23). */
-  | "bad-cell";
+  | "bad-cell"
+  /** A row for a Device deleted in Plot after Plot wrote the file (bughunt 30). */
+  | "deleted"
+  /** A row with cells filled and a blank Tag: Plot can't tell which Device it is (bughunt 31). */
+  | "no-tag";
 
 export type SkippedRow = {
   readonly tag: string;

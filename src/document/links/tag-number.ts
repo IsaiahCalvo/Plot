@@ -5,6 +5,8 @@ import { jobDoors, type PanelHost } from "../panel-layout/doors.ts";
 import { labelUnderRule, typicalWiring } from "../typical-gen-input.ts";
 import { findTypical, type Typical } from "../typicals.ts";
 import { isPimRule } from "./pim-number.ts";
+import type { SetIssue } from "../front-matter.ts";
+import { issuedNumbers } from "../issued-numbers.ts";
 import { runsOf, type LinkLists } from "./types.ts";
 
 /**
@@ -20,6 +22,8 @@ import { runsOf, type LinkLists } from "./types.ts";
 export type TagHost = {
   readonly devices: readonly Device[];
   readonly typicals: readonly Typical[];
+  /** The set's issues: a Device keeps the number its tags went out with when its own is taken. */
+  readonly issues?: readonly SetIssue[];
 } & LinkLists & Partial<Pick<PanelHost, "stencil" | "sections">>;
 
 const two = (n: number): string => String(Math.max(0, n)).padStart(2, "0");
@@ -93,10 +97,34 @@ function doorNumbers(host: TagHost): Map<string, number> {
 const byTag = (a: Device, b: Device): number => a.buildingFloor - b.buildingFloor || a.seriesId.localeCompare(b.seriesId) || a.sequence - b.sequence || a.name.localeCompare(b.name);
 
 function build(host: TagHost): Map<string, number> {
+  const base = buildWith(host, new Map());
+  const held = issuedNumbers(host);
+  if (held.size === 0) return base;
+  // A Device whose tags still can't carry its own number keeps the number they went out with
+  // (issued-numbers.ts), so a Device added after an issue moves instead of pushing it up.
+  const pins = new Map<string, number>();
+  for (const id of base.keys()) {
+    const n = held.get(id);
+    const device = host.devices.find((item) => item.id === id);
+    if (n !== undefined && device && n !== device.sequence) pins.set(id, n);
+  }
+  return pins.size > 0 ? buildWith(host, pins) : base;
+}
+
+function buildWith(host: TagHost, pins: ReadonlyMap<string, number>): Map<string, number> {
   const doors = doorNumbers(host);
   const keeps = (device: Device): number => ((doors.get(device.id) ?? device.sequence) === device.sequence ? 0 : 1);
-  const order = host.devices.filter((device) => device.typical?.kind === "ref").sort((a, b) => keeps(a) - keeps(b) || byTag(a, b));
+  const typed = new Set(runsOf(host).flatMap((run) => (run.label?.trim() ? [run.label.trim().toUpperCase()] : [])));
   const taken = new Set<string>();
+  const out = new Map<string, number>();
+  for (const device of host.devices.filter((item) => pins.has(item.id)).sort(byTag)) {
+    const n = pins.get(device.id)!;
+    const keys = keysOf(host, device, n);
+    if (keys.some((key) => taken.has(key) || typed.has(key))) continue;
+    for (const key of keys) taken.add(key);
+    out.set(device.id, n);
+  }
+  const order = host.devices.filter((device) => device.typical?.kind === "ref" && !out.has(device.id)).sort((a, b) => keeps(a) - keeps(b) || byTag(a, b));
   const moving: Device[] = [];
   for (const device of order) {
     const keys = keysOf(host, device, device.sequence);
@@ -104,8 +132,7 @@ function build(host: TagHost): Map<string, number> {
     else for (const key of keys) taken.add(key);
   }
   // A tag he typed is taken too, so a moved Device never lands on it.
-  for (const run of runsOf(host)) if (run.label?.trim()) taken.add(run.label.trim().toUpperCase());
-  const out = new Map<string, number>();
+  for (const key of typed) taken.add(key);
   for (const device of moving.sort(byTag)) {
     const door = doors.get(device.id);
     const free = (n: number): boolean => keysOf(host, device, n).every((key) => !taken.has(key));
@@ -122,7 +149,7 @@ let recent: { parts: readonly unknown[]; numbers: Map<string, number> }[] = [];
 let plain = 0;
 let building = false;
 
-const partsOf = (host: TagHost): readonly unknown[] => [host.devices, host.typicals, host.cableRuns, host.stencil, host.sections];
+const partsOf = (host: TagHost): readonly unknown[] => [host.devices, host.typicals, host.cableRuns, host.stencil, host.sections, host.issues];
 
 /** Device id to its moved number, for every Device whose tag would clash. Most jobs: empty. */
 export function movedTagNumbers(host: TagHost): Map<string, number> {

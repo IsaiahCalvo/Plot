@@ -115,7 +115,7 @@ export function renderFileMenuHtml(input: {
         <button type="button" class="menu-item" role="menuitem" data-add-sheet="B" ${input.busy ? "disabled" : ""}>${icon("plus")}<span>Add a Sheet</span></button>
         <div class="menu-rule"></div>
         <button type="button" class="menu-item" role="menuitem" data-empty-create ${input.busy ? "disabled" : ""}>${icon("file")}<span>New Project…</span></button>
-        <button type="button" class="menu-item" role="menuitem" data-open-another ${input.busy ? "disabled" : ""}>${icon("folder")}<span>Open another PLT…</span></button>
+        <button type="button" class="menu-item" role="menuitem" data-open-another ${input.busy ? "disabled" : ""}>${icon("folder")}<span>Open another job…</span></button>
         <div class="menu-rule"></div>
         <button type="button" class="menu-item" role="menuitem" data-open-shortcuts>${icon("keyboard")}<span>Keyboard shortcuts</span><kbd>${keyText("shortcuts")}</kbd></button>
         <button type="button" class="menu-item" role="menuitem" data-open-about>${icon("info")}<span>About Plot…</span></button>
@@ -170,15 +170,16 @@ export function renderOpenPlotsDialogHtml(input: {
   plots: readonly LandingPlot[];
   openPath: string | null;
   busy: boolean;
+  sort?: LandingSort;
 }): string {
-  // The same rows as the Projects page: name, job folder, when it was saved,
-  // and a damaged file marked before he picks it (critique 6, leftover a).
-  const rows = sortedPlots(input.plots).map((plot) => landingRowHtml(plot, plot.path === input.openPath)).join("");
+  // The same rows as the Projects page, in its order: name, job folder, when it
+  // was saved, and a damaged file marked before he picks it (critique 6, leftover a).
+  const rows = sortedPlots(input.plots, input.sort).map((plot) => landingRowHtml(plot, plot.path === input.openPath)).join("");
   return `
     <div class="dialog-backdrop" data-open-dialog>
       <div class="dialog open-dialog" role="dialog" aria-modal="true" aria-labelledby="open-plots-title">
-        <h2 id="open-plots-title">Open PLT</h2>
-        ${rows ? `<ul class="landing-list plots" aria-label="Job files">${rows}</ul>` : `<p class="empty-note">No PLTs in the jobs folder yet. New Project makes one.</p>`}
+        <h2 id="open-plots-title">Open a job</h2>
+        ${rows ? `<ul class="landing-list plots" aria-label="Job files">${rows}</ul>` : `<p class="empty-note">No Projects in the jobs folder yet. New Project makes one.</p>`}
         <div class="dialog-actions">
           <button type="button" class="p-btn" data-open-cancel ${input.busy ? "disabled" : ""}>Cancel</button>
         </div>
@@ -236,6 +237,8 @@ function landingRowHtml(plot: LandingPlot, current = false): string {
   const name = plot.name.replace(/\.plt$/i, "");
   const where = plot.jobFolder ? `${plot.jobFolder} · ${plot.name}` : plot.name;
   const damaged = Boolean(plot.damage);
+  // A folder named as its Project says nothing new: at phone width the Saved time takes its line.
+  const sameFolder = (plot.jobFolder ?? "").toLowerCase() === name.toLowerCase();
   const tip = damaged ? String(plot.damage) : where;
   const badge = damaged
     ? `<span class="ip-badge is-error">Damaged</span>`
@@ -247,18 +250,49 @@ function landingRowHtml(plot: LandingPlot, current = false): string {
             <button type="button" class="landing-row${damaged ? " is-damaged" : ""}" data-open-path="${escapeAttr(plot.path)}" aria-label="Open ${escapeAttr(where)}${damaged ? `. ${escapeAttr(tip)}` : ""}" aria-current="${current ? "true" : "false"}" data-tip="${escapeAttr(tip)}">
               <span class="landing-row-ic">${icon(damaged ? "warn" : "file", 16)}</span>
               <span class="landing-row-name"><span class="landing-row-title">${escapeAttr(name)}</span>${badge}</span>
-              <span class="landing-row-job">${escapeAttr(plot.jobFolder ?? "")}</span>
-              <span class="landing-row-when num">${escapeAttr(savedWhen(plot.modifiedAt))}</span>
+              <span class="landing-row-meta"><span class="landing-row-job${sameFolder ? " is-same" : ""}">${escapeAttr(plot.jobFolder ?? "")}</span><span class="landing-row-when num">${escapeAttr(savedWhen(plot.modifiedAt))}</span></span>
               <span class="landing-row-go">${icon("enter", 14)}</span>
             </button>
           </li>`;
 }
 
-function sortedPlots(plots: readonly LandingPlot[]): LandingPlot[] {
-  return [...plots].sort((a, b) => (a.jobFolder ?? "").localeCompare(b.jobFolder ?? "") || a.name.localeCompare(b.name));
+/** The Projects page's order, as Rayon's home: the last saved first, or by name. */
+export type LandingSort = "saved" | "name";
+
+function sortedPlots(plots: readonly LandingPlot[], sort: LandingSort = "saved"): LandingPlot[] {
+  // By the name the row shows, without .plt, so "School" comes before "School Annex" (UI audit 34).
+  const shown = (plot: LandingPlot) => plot.name.replace(/\.plt$/i, "");
+  const byName = (a: LandingPlot, b: LandingPlot) => shown(a).localeCompare(shown(b)) || (a.jobFolder ?? "").localeCompare(b.jobFolder ?? "");
+  const savedAt = (plot: LandingPlot) => (plot.modifiedAt ? Date.parse(plot.modifiedAt) || 0 : 0);
+  return [...plots].sort(sort === "name" ? byName : (a, b) => savedAt(b) - savedAt(a) || byName(a, b));
 }
 
-function landingListHtml(plots: readonly LandingPlot[]): string {
+/** The Projects whose name or job folder holds every word of the search. */
+function matchingPlots(plots: readonly LandingPlot[], query: string): LandingPlot[] {
+  const words = query.toLowerCase().split(/\s+/).filter(Boolean);
+  return plots.filter((plot) => {
+    const text = `${plot.name.replace(/\.plt$/i, "")} ${plot.jobFolder ?? ""}`.toLowerCase();
+    return words.every((word) => text.includes(word));
+  });
+}
+
+/** The table under the Projects page's head: its column names and rows, or why none show. */
+export function renderLandingResultsHtml(plots: readonly LandingPlot[], view: { sort: LandingSort; query: string }): string {
+  const shown = sortedPlots(matchingPlots(plots, view.query), view.sort);
+  if (shown.length === 0) {
+    return `
+        <div class="landing-empty">
+          <p class="landing-empty-title">No Projects match “${escapeAttr(view.query.trim())}”</p>
+          <p class="landing-empty-note">Search looks in each Project's name and job folder.</p>
+        </div>`;
+  }
+  return `
+        <div class="landing-cols" aria-hidden="true"><span>Name</span><span>Job folder</span><span>Saved</span></div>
+        <ul class="landing-list" aria-label="Projects">${shown.map((plot) => landingRowHtml(plot)).join("")}
+        </ul>`;
+}
+
+function landingListHtml(plots: readonly LandingPlot[], view: { sort: LandingSort; query: string }): string {
   if (plots.length === 0) {
     return `
         <div class="landing-empty">
@@ -266,10 +300,19 @@ function landingListHtml(plots: readonly LandingPlot[]): string {
           <p class="landing-empty-note">New Project makes a job folder and its .plt file. Open finds a .plt that is already there.</p>
         </div>`;
   }
+  return `<div class="landing-results" data-landing-results>${renderLandingResultsHtml(plots, view)}</div>`;
+}
+
+/** Search and the sort pick, in the page's head as on Rayon's home. */
+function landingToolsHtml(view: { sort: LandingSort; query: string }): string {
+  const option = (value: LandingSort, label: string) => `<option value="${value}"${view.sort === value ? " selected" : ""}>${label}</option>`;
   return `
-        <div class="landing-cols" aria-hidden="true"><span>Name</span><span>Job folder</span><span>Saved</span></div>
-        <ul class="landing-list" aria-label="Projects">${sortedPlots(plots).map((plot) => landingRowHtml(plot)).join("")}
-        </ul>`;
+              <span class="landing-tools">
+                <label class="p-search landing-search">${icon("search", 14)}<span class="sr-only">Search Projects</span>
+                  <input type="search" data-landing-search placeholder="Search" value="${escapeAttr(view.query)}" autocomplete="off" spellcheck="false" />
+                </label>
+                <span class="pp-select landing-sort">${icon("sort", 14)}<select data-landing-sort aria-label="Sort Projects">${option("saved", "Last saved")}${option("name", "Name")}</select><svg class="pp-caret" viewBox="0 0 12 12" aria-hidden="true"><path d="m3 4.5 3 3 3-3"/></svg></span>
+              </span>`;
 }
 
 /**
@@ -278,10 +321,11 @@ function landingListHtml(plots: readonly LandingPlot[]): string {
  * blue New Project and a secondary Open, then every .plt the jobs folder holds.
  */
 export function renderLandingDeskHtml(
-  input: { toast?: string; plots?: readonly LandingPlot[] } = {},
+  input: { toast?: string; plots?: readonly LandingPlot[]; sort?: LandingSort; query?: string } = {},
 ): string {
   const note = noteFromToastHtml(input.toast);
   const plots = input.plots ?? [];
+  const view = { sort: input.sort ?? "saved", query: input.query ?? "" };
   const count = plots.length === 1 ? "1 Project" : `${plots.length} Projects`;
   return `
     <div class="desk-stack is-landing">
@@ -298,10 +342,10 @@ export function renderLandingDeskHtml(
           <main class="landing-body">
             <div class="landing-head">
               <h1 class="landing-title">Projects</h1>
-              <span class="landing-count num">${plots.length > 0 ? count : ""}</span>
+              <span class="landing-count num">${plots.length > 0 ? count : ""}</span>${plots.length > 0 ? landingToolsHtml(view) : ""}
             </div>
             ${note ? `<p class="landing-note" data-kind="${escapeAttr(note.kind)}" role="status">${escapeAttr(note.text)}</p>` : ""}
-            ${landingListHtml(plots)}
+            ${landingListHtml(plots, view)}
           </main>
         </div>
       </div>

@@ -1,8 +1,8 @@
 import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { importSummary } from "../document/excel-import.ts";
-import { acknowledgePatchingExcel, revisionOf, writePatchingSidecar } from "../document/plot-store.ts";
-import { applyPatchingExcelOn, isPatchingField, parsePatchingXlsx, PatchingClashError, patchingXlsxPathFor, PATCHING_FIELD_LABEL, type PatchingClash, type PatchingClashResolution } from "../document/patching.ts";
+import { acknowledgePatchingExcel, patchingExcelIds, revisionOf, writePatchingSidecar } from "../document/plot-store.ts";
+import { applyPatchingExcelOn, isPatchingField, parsePatchingXlsx, PatchingClashError, patchingXlsxPathFor, PATCHING_FIELD_LABEL, withWroteFor, type PatchingClash, type PatchingClashResolution } from "../document/patching.ts";
 import { arg, ArgsError, bool, flag, flags, type Args } from "./args.ts";
 import { findBlockRef } from "./refs.ts";
 import { AgentError, applySteps, openJob } from "./session.ts";
@@ -47,7 +47,8 @@ export async function patchingApply(ctx: Ctx, args: Args) {
   if (keep !== undefined && keep !== "plot" && keep !== "mine" && keep !== "excel") throw new ArgsError(`--keep takes plot or excel (got "${keep}")`);
   const bytes = readFileSync(xlsx);
   const stamp = revisionOf(bytes);
-  const rows = await parsePatchingXlsx(bytes);
+  // Each row follows the Device Plot wrote it for, through a renumber since (bughunt 30).
+  const rows = withWroteFor(await parsePatchingXlsx(bytes), patchingExcelIds(job.path));
   const blocks = blockChoices(job.document, args);
   // A trial first, as the desk does: a clash stops here, before the backups or the job change.
   let resolutions: PatchingClashResolution[] | undefined;
@@ -74,7 +75,8 @@ export async function patchingApply(ctx: Ctx, args: Args) {
     message: `Imported from Excel. ${importSummary(report)}.`,
     updated: report.updated,
     added: report.added,
-    ...(report.skipped.length ? { review: report.skipped.map((s) => ({ tag: s.tag, why: s.why })), next: "To add a row Plot held back, run it again with --block TAG=Block, like --block C-1-09=CD53." } : {}),
+    ...(report.skipped.length ? { review: report.skipped.map((s) => ({ tag: s.tag, why: s.why })) } : {}),
+    ...(report.skipped.some((s) => s.reason === "unknown-block") ? { next: "To add a row Plot held back, run it again with --block TAG=Block, like --block C-1-09=CD53." } : {}),
     ...(backup ? { backup } : {}),
   };
 }

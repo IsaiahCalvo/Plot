@@ -822,7 +822,9 @@ span.cat-fold {
   background: var(--fill);
 }
 
+/* Block, not the shared inline-flex: a flex box cuts text without its "…" (UI audit 35). */
 .layer-row .layer-name {
+  display: block;
   flex: 1 1 auto;
   min-width: 0;
   overflow: hidden;
@@ -844,6 +846,21 @@ span.cat-fold {
   color: var(--ink-body);
   background: var(--paper);
   outline: none;
+}
+
+/* A taken name keeps the field open, red, with the reason under it (UI audit 36). */
+.layer-row.is-taken .layer-name-edit {
+  border-color: var(--error);
+}
+
+.layer-list .layer-name-why {
+  margin: 0;
+  /* Lines up with the field: the row border, its padding, the 14 px pill and the gap. */
+  padding: 0 var(--sp-1) var(--sp-05) calc(1px + var(--sp-2) + 14px + var(--sp-2));
+  color: var(--error);
+  font-size: var(--text-sm);
+  line-height: 1.35;
+  overflow-wrap: anywhere;
 }
 
 .layer-row.is-hidden .layer-name {
@@ -1389,6 +1406,47 @@ span.cat-fold {
 }
 
 .sc-grid .jss_worksheet > tbody > tr > td.highlight-selected[data-x="0"] {
+  background-color: var(--chrome);
+}
+
+/* The Patching Schedule puts Closet before Tag. There Tag reads medium and
+   stays put, and Closet scrolls under it, so a row still names its Device
+   scrolled out to IP and Cable (UI audit 32). */
+.sc-grid[data-key-x="1"] .jss_worksheet > tbody > tr > td[data-x="0"] {
+  font-weight: var(--weight-regular);
+}
+
+.sc-grid[data-key-x="1"] .jss_worksheet > tbody > tr > td[data-x="0"] {
+  position: static;
+}
+
+/* Its header still stays at the top as the rows scroll down; only its left pin goes (UI audit 33). */
+.sc-grid[data-key-x="1"] .jss_worksheet > thead > tr > td[data-x="0"] {
+  left: auto;
+}
+
+.sc-grid[data-key-x="1"] .jss_worksheet > tbody > tr > td[data-x="1"] {
+  font-weight: var(--weight-medium);
+}
+
+.sc-grid[data-key-x="1"] .jss_worksheet > * > tr > td[data-x="1"] {
+  position: sticky;
+  left: 50px;
+  z-index: 1;
+  background-color: var(--chrome);
+}
+
+.sc-grid[data-key-x="1"] .jss_worksheet > thead > tr > td[data-x="1"] {
+  z-index: 3;
+  background-color: var(--fill-soft);
+}
+
+.sc-grid[data-key-x="1"] .jss_worksheet > tbody > tr > td.highlight[data-x="1"],
+.sc-grid[data-key-x="1"] .jss_worksheet > tbody > tr.is-linked > td[data-x="1"] {
+  background-color: var(--accent-wash);
+}
+
+.sc-grid[data-key-x="1"] .jss_worksheet > tbody > tr > td.highlight-selected[data-x="1"] {
   background-color: var(--chrome);
 }
 
@@ -2291,6 +2349,17 @@ button.sc-sync:hover > span {
   color: var(--error);
 }
 
+/* The plan's own scale note (bughunt 35): quiet, and warn-colored once the typed length is off it. */
+.calibrate-form .calibrate-printed {
+  margin: 0;
+  color: var(--ink-muted);
+  font: var(--weight-regular) var(--text-sm) / var(--lh-sm) var(--font-ui);
+}
+
+.calibrate-form .calibrate-printed.is-off {
+  color: var(--warn);
+}
+
 .calibrate-form .calibrate-actions {
   margin-top: var(--sp-05);
 }
@@ -2614,7 +2683,8 @@ button.sc-sync:hover > span {
 
 /* Under a note with a live reference: what it prints (slice 15). */
 .nl-prints {
-  margin: 0 0 var(--sp-1) 28px;
+  /* Under the note's words: the row's padding, the 16 px number and the gap. */
+  margin: 0 0 var(--sp-1) var(--sp-8);
   color: var(--ink-muted);
   font: var(--weight-regular) var(--text-sm) / var(--lh-sm) var(--font-ui);
   overflow-wrap: anywhere;
@@ -2706,9 +2776,13 @@ button.sc-sync:hover > span {
   line-height: 44px;
 }
 
+.is-phone .nl-text,
+.is-phone .nl-mirror {
+  padding-block: 14px;
+}
+
 .is-phone .nl-text {
   min-height: 44px;
-  padding-block: 14px;
 }
 
 /* A Device's Typical or Cable set by hand, not taken from the Block or the
@@ -2929,7 +3003,9 @@ button.sc-sync:hover > span {
   gap: var(--sp-15);
 }
 
-.print-record .p-note {
+/* Issue's two side notes read alike: the revision's file name and what a lock does. */
+.print-record .p-note,
+.print-lock-out .p-note {
   margin: var(--sp-1) 0 0;
   color: var(--ink-faint);
 }

@@ -73,7 +73,8 @@ export const DOOR_VERKADA_GATE: TypicalSpec = {
   titleFont: undefined,
   titleAt: undefined,
   // A slide gate in a fence: A9's door frame and callouts, the opening drawn as a gate, no ceiling.
-  context: { ...DOOR_CTX, opening: "gate", widthIn: 144, heightIn: 72, noCeiling: true },
+  // No lever: a vehicle slide gate has no handle on either face (bughunt 23's visual check).
+  context: { ...DOOR_CTX, opening: "gate", widthIn: 144, heightIn: 72, noCeiling: true, trim: { entry: "none", exit: "none" } },
   parts: [PEDESTAL_TD53, GATE_OPERATOR],
   // E1 first, as A9 lists it: the house tail is D-xx-yy, so A7 keeps its own IC-xx-yy and the two tags differ.
   cables: [GATE_E1, GATE_A7],

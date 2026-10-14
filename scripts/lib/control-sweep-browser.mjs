@@ -11,7 +11,7 @@ import { installPdfCatch } from "./control-sweep-pdf.mjs";
  * `recycleEvery`: after this many boundaries the context (its cache, its
  * storage, its PDF catch) is closed and a new one made.
  */
-export async function sweepBrowser({ url, recycleEvery = 40 }) {
+export async function sweepBrowser({ url, recycleEvery = 40, viewport = { width: 1440, height: 900 }, deviceScaleFactor = 1 }) {
   // As in sweep 4: Chromium keeps its shared memory in /dev/shm.
   const browser = await chromium.launch({ ignoreDefaultArgs: ["--disable-dev-shm-usage"] });
   let context = null;
@@ -20,7 +20,7 @@ export async function sweepBrowser({ url, recycleEvery = 40 }) {
 
   const newContext = async () => {
     await context?.close().catch(() => {});
-    context = await browser.newContext({ viewport: { width: 1440, height: 900 }, acceptDownloads: true });
+    context = await browser.newContext({ viewport, deviceScaleFactor, acceptDownloads: true });
     await installHelpers(context);
     // Copy on a schedule card writes the clipboard, as it would for him.
     await context.grantPermissions(["clipboard-read", "clipboard-write"]).catch(() => {});

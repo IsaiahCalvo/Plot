@@ -30,6 +30,16 @@ const PLURALS: Readonly<Record<string, string>> = {
   "ST-I": "Interior Strobes",
 };
 
+/**
+ * One of a kind reads singular, as Schneider's "To AOR Intercom (Typ. of 1):"
+ * does: "Card Readers" gives "Card Reader", "Switches" gives "Switch",
+ * "Doors with PIM" gives "Door with PIM" (UI audit 28).
+ */
+export function singularWord(plural: string): string {
+  const [kind = "", rest = ""] = plural.split(/(?= with )/);
+  return `${kind.replace(/(ch|sh|ss|x)es$/, "$1").replace(/([^s])s$/, "$1")}${rest}`;
+}
+
 /** "Cameras" for series C; else the Category's name, which is already plural. */
 export function groupWord(seriesPrefix: string, categoryName: string): string {
   return PLURALS[seriesPrefix.toUpperCase()] ?? (categoryName.trim() || seriesPrefix || "Devices");

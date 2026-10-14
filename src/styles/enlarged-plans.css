@@ -399,6 +399,25 @@
   transform-origin: 100% 0;
 }
 
+/* The paper clips what runs past its edge (UI audit 26): a card that would run
+   off the foot opens above the view, or, with no room there either, slides up
+   by --card-lift (enlarged-plan-fit.ts; the picked view's top rule below), as
+   a menu does at a window's edge. */
+.enlarged-plan-card.is-above {
+  top: auto;
+  bottom: calc(100% + 12px / var(--desk-zoom, 1));
+  transform-origin: 0 100%;
+}
+
+.enlarged-plan-card.is-right.is-above {
+  transform-origin: 100% 100%;
+}
+
+.enlarged-plan-card.is-lifted .viewport-card-layer-list {
+  top: auto;
+  bottom: calc(100% + 4px);
+}
+
 /* A view shaped as any closed outline (view-shape.ts): the box lets presses
    through, the shape takes them; the plan and Devices are cut to the shape. */
 .enlarged-plan.is-shaped {
@@ -577,5 +596,9 @@
 }
 
 .enlarged-plan.is-picked .enlarged-plan-card {
-  top: calc(100% + 36px + var(--view-title-drop));
+  top: calc(100% + 36px + var(--view-title-drop) - var(--card-lift, 0px));
+}
+
+.enlarged-plan.is-picked .enlarged-plan-card.is-above {
+  top: auto;
 }

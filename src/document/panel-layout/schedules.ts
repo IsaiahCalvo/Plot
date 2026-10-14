@@ -43,7 +43,8 @@ export function boardRows(builds: readonly PanelBuild[], detail: DetailOf): stri
       if (!(b.family === "verkada") && !p.module) outputs.set(key, (outputs.get(key) ?? 0) + 1);
       const output = outputs.get(key) ?? 0;
       const builtIn = b.family === "verkada";
-      const powered = builtIn ? "Built-in supply, 120 VAC" : x.product.module ? boardName(b, b.boards.find((o) => o.position === x.position && !o.product.module)!) : boardPower ? (boardPower.product.distribution ? distributionName(boardPower.tag) : boardPower.tag) : "";
+      // An AC12 runs on PoE from its switch port, with no supply of its own to plug in (bughunt 28).
+      const powered = builtIn ? (p.inputWords === "PoE" ? "PoE" : "Built-in supply, 120 VAC") : x.product.module ? boardName(b, b.boards.find((o) => o.position === x.position && !o.product.module)!) : boardPower ? (boardPower.product.distribution ? distributionName(boardPower.tag) : boardPower.tag) : "";
       const addr = p.addressSwitches ? addressText(++address, p.addressSwitches) : /M2150-\dDC$/.test(p.model) ? "5 (link center and right pins)" : "N/A";
       const ports = b.landings.filter((l) => l.board === x).length;
       const jumpers = p.model.endsWith("LP1502") ? "J7 PASS (12 VDC in); J5 EOL on (bus end)" : p.model.endsWith("MR52") ? "J1 PT (12 VDC in); J4 EOL on only at the bus's last unit" : "";
