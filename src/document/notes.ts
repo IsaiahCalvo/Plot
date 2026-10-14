@@ -283,10 +283,15 @@ export function deleteNoteOn(sheet: Sheet, noteId: string): Sheet {
   if (!sheet.notes) {
     throw new NotesError("This Sheet has no Notes");
   }
-  requireNote(sheet.notes, noteId);
+  const gone = requireNote(sheet.notes, noteId);
+  const left = sheet.notes.notes.filter((note) => note.id !== noteId);
+  // The notes after it close up, as a numbered list in Word does and as the sheet prints them
+  // (bughunt 32: deleting note 2 left the panel reading 1, 3 while the PDF read 1, 2).
+  const shared = left.some((note) => note.number === gone.number);
+  const notes = shared ? left : left.map((note) => (note.number > gone.number ? { ...note, number: note.number - 1 } : note));
   return {
     ...sheet,
-    notes: { ...sheet.notes, notes: sheet.notes.notes.filter((note) => note.id !== noteId) },
+    notes: { ...sheet.notes, notes },
     markers: sheet.markers.filter((marker) => marker.noteId !== noteId),
   };
 }

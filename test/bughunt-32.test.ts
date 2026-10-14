@@ -7,6 +7,10 @@ import { applyAction, type PlotAction } from "../src/document/model.ts";
 import { jobDoors } from "../src/document/panel-layout/doors.ts";
 import { accessDoors } from "../src/document/set-schedules/access.ts";
 import { tagsChangedSinceIssue } from "../src/document/cable-tag-changes.ts";
+import { allSheets } from "../src/document/sheet.ts";
+import { drawNotesFrame } from "../src/document/print-notes.ts";
+import { PdfPageBuilder } from "../src/document/pdf-write.ts";
+import { noteText } from "../src/document/note-refs.ts";
 
 let school: PlotDocument | null = null;
 const sample = (): PlotDocument => (school ??= sampleSchool(readFileSync("scripts/demo/demo-floor-plan.pdf"), readFileSync("scripts/demo/demo-aerial.png")));
@@ -52,5 +56,32 @@ describe("bughunt 32: a new door after an issue", { timeout: 60000 }, () => {
     const names = doorNames(withNewReader({ ...sample(), issues: [] } as PlotDocument));
     expect(names["CR-1-07"]).toBe("D-1-07");
     expect(names["IC-1-01"]).toBe("D-1-08");
+  });
+});
+
+const b01 = (document: PlotDocument) => allSheets(document).find((sheet) => sheet.id === "B1")!;
+const note = (document: PlotDocument, at: number) => b01(document).notes!.notes[at]!;
+
+describe("bughunt 32: the Notes", { timeout: 60000 }, () => {
+  it("closes up the note numbers when you delete a note", () => {
+    const doc = applyAction({ document: sample(), action: { type: "deleteNote", sheetId: "B1", noteId: note(sample(), 1).id } });
+    expect(b01(doc).notes!.notes.map((item) => item.number)).toEqual([1, 2]);
+    const more = applyAction({ document: doc, action: { type: "addNoteItem", sheetId: "B1", text: "Field verify." } });
+    expect(b01(more).notes!.notes.map((item) => item.number)).toEqual([1, 2, 3]);
+  });
+
+  it("prints the last line of a note whose live page numbers run longer than you typed", () => {
+    // "{sheets:L}" prints "L01 through L02": the typed words fit one line, the printed ones take two.
+    const text = "See {sheets:L} and then pull each cable to its closet and label it.";
+    const doc = applyAction({ document: sample(), action: { type: "editNote", sheetId: "B1", noteId: note(sample(), 2).id, text } });
+    const page = new PdfPageBuilder();
+    drawNotesFrame(page, b01(doc), false, (words) => noteText(doc as never, words, b01(doc)));
+    const ops = page.build().operators as string;
+    const clip = /([\d.]+) ([\d.]+) m ([\d.]+) ([\d.]+) l ([\d.]+) ([\d.]+) l ([\d.]+) ([\d.]+) l W n/.exec(ops)!;
+    const bottom = Math.min(...[2, 4, 6, 8].map((at) => Number(clip[at])));
+    const lines = [...ops.matchAll(/([\d.]+) ([\d.]+) Td\s+\((.*?)\) Tj/g)].map((m) => ({ y: Number(m[2]), text: m[3]! }));
+    const last = lines.find((line) => line.text.includes("label it."));
+    expect(last).toBeDefined();
+    expect(last!.y).toBeGreaterThan(bottom);
   });
 });

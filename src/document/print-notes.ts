@@ -2,6 +2,7 @@ import { isLayerHidden } from "./layers.ts";
 import type { NotesFrame } from "./notes.ts";
 import { NOTES_HEADING, printedNoteNumbers } from "./notes.ts";
 import { baselineInLine, noteLines, NOTES_LAYOUT, notesContentHeightIn } from "./notes-layout.ts";
+import { notesFrameAsPrinted } from "./notes-fit.ts";
 import type { PdfPageBuilder } from "./pdf-write.ts";
 import { regularWidthIn } from "./print-text.ts";
 import type { Sheet } from "./sheet.ts";
@@ -41,7 +42,8 @@ export const NOTES_BACKING_PAD_IN = 0.08;
  * `words` reads each note's live references (note-refs.ts).
  */
 export function drawNotesFrame(page: PdfPageBuilder, sheet: Sheet, backing = false, words: (text: string) => string = (text) => text): void {
-  const frame: NotesFrame | null | undefined = sheet.notes;
+  // Grown to hold the words as they print, live references read now.
+  const frame: NotesFrame | null = notesFrameAsPrinted(sheet, words);
   if (!frame || isLayerHidden(sheet.layerStates, frame.layerId)) {
     return;
   }

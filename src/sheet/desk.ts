@@ -84,6 +84,7 @@ import {
 } from "./draw-ui.ts";
 import { bindNotesFrame, notesHint, renderMarkerLayerHtml, renderNotesFrameHtml } from "./notes.ts";
 import { noteText } from "../document/note-refs.ts";
+import { notesFrameAsPrinted } from "../document/notes-fit.ts";
 import { bindSheetTable, renderSheetTableHtml } from "./sheet-table-view.ts";
 import { bindSheetViews, paintSheetViewCrops, renderSheetViewsHtml } from "./sheet-view-ui.ts";
 import { calloutsSvgHtml, keyPictureHtml, passivePlanHtml, renderEnlargedPlansHtml, shapeClipCss, stillDeviceLayerHtml } from "./enlarged-plan-ui.ts";
@@ -517,7 +518,8 @@ export function renderPaperHtml(input: DeskRenderInput, sheet: Sheet, opts: { li
               "notes",
               sheet.notes
                 ? renderNotesFrameHtml({
-                    frame: sheet.notes,
+                    // As tall as the words it prints (notes-fit.ts), as the PDF draws it.
+                    frame: notesFrameAsPrinted(sheet, (text) => noteText(input.document, text, sheet)) ?? sheet.notes,
                     markers: sheet.markers,
                     selection: input.document.selection,
                     pxPerIn: PX_PER_IN,
