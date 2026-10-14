@@ -66,7 +66,7 @@ describe("bughunt 37's left item 1: doors keep the ports that went out", { timeo
     const gone = mark(sample(), "remove", "ACP-1-01");
     const lines = warnings(gone, "portMoved");
     expect(lines.length).toBe(3);
-    expect(lines.find((line) => line.startsWith("Main Entry (CR-1-01)"))).toMatch(/^Main Entry \(CR-1-01\) went out on ACP-1-01 MR52 Reader 1, lock on LPS1-1-01 output 3 in revision 0\. It now lands on ACP-1-02 .+, so rewire it there\.$/);
+    expect(lines.find((line) => line.startsWith("Main Entry (CR-1-01)"))).toBe("Main Entry (CR-1-01) moves to ACP-1-02, MR52 Position C, Reader 2, lock on LPS1-1-02 output 6. Revision 0 put it on ACP-1-01, MR52 Position B, Reader 1, lock on LPS1-1-01 output 3, so rewire it.");
   });
 
   it("keeps the ports through a save", () => {
