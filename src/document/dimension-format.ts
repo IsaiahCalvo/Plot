@@ -33,6 +33,14 @@ export function formatFeetInchesFraction(worldIn: number, stepIn = 1 / 8): strin
   return `${sign}${feet}'-${inches}"`;
 }
 
+/**
+ * Curly and prime feet and inch marks as plain ' and ": a Mac, a phone or a
+ * copy from the plan's PDF types 120’-0" (bughunt 34), and Set scale refused it.
+ */
+export function straightQuotes(text: string): string {
+  return text.replace(/[’‘′]/g, "'").replace(/[”“″]/g, '"');
+}
+
 /** A tape's fractions as decimals, so `6'-6 3/4"` and `1/2"` read back: `6'-6.75"`, `0.5"`. */
 export function decimalFractions(text: string): string {
   return text

@@ -3,6 +3,8 @@ import { describe, expect, it } from "vitest";
 import { legendItems, type LegendInput } from "../src/document/front-layout-legend.ts";
 import type { FrontItem } from "../src/document/front-layout-kit.ts";
 import type { LegendSymbol } from "../src/document/front-data.ts";
+import { parseWorldInches } from "../src/document/scale.ts";
+import { parseTypedLength } from "../src/sheet/canvas-feedback.ts";
 
 /** The Sample School's Legend box on 11 x 17, in Viewport inches. */
 const W = 31.47;
@@ -58,5 +60,18 @@ describe("the Legend keeps inside its frame (bughunt 33 left 1 and 2)", () => {
     expect(names.every((item) => item.text.endsWith("(CB63-E)"))).toBe(true);
     // Never past the Symbols column into the abbreviations.
     expect(Math.max(...names.map((item) => item.x))).toBeLessThan(W * 0.28);
+  });
+});
+
+describe("a length typed with curly feet and inch marks", () => {
+  it("sets the Drawing Scale from the plan's own 120’-0\"", () => {
+    // The demo plan prints its dimension as 120’-0"; a Mac or a copy from the PDF types ’ and ”.
+    expect(parseWorldInches("120’-0\"")).toBe(1440);
+    expect(parseWorldInches("10’-6”")).toBe(126);
+    expect(parseWorldInches("10′ 6″")).toBe(126);
+  });
+
+  it("reads them in the Distance pill and the wall fields too", () => {
+    expect(parseTypedLength("12’6”", 1 / 96)).toBeCloseTo(150 / 96);
   });
 });
