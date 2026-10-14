@@ -37,7 +37,10 @@
 
 ## Gates
 
-GATES
+- `tsc`: clean.
+- Full vitest, one worker: 4185 passed, 3 skipped, 1 failed. The one failure, `critique-8-walk` ("a dragged Marker stops at the frame's edge"), timed out at 8 s on a double-click into the Viewport while other helpers loaded the machine; it touches nothing this round changed and passes 2 of 2 run alone. New: `test/ui-audit-32.test.ts` (Section names, Closet before Tag and the pinned Tag, Export naming its file).
+- `npm run test:walk`: 97 steps, 0 failures. `npm run test:rail`: 33 states at 1366 x 768, none scrolls.
+- `npm run test:rebuild`: 25 of 25 pages match. `npm run site:build`: 37 files, 13.84 MB.
 
 ## Left, ranked by how much they cost
 
