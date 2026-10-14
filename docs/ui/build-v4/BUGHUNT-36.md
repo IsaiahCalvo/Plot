@@ -44,7 +44,7 @@ UI audit 38 and then UI audit 39 ran beside this hunt; audit 38 on the Stencil s
 Run on the branch with every fix and audit 38's merge, in the shared heavy slots:
 
 - `npx tsc --noEmit`: clean.
-- `npx vitest run --maxWorkers=1`: 428 files passed, 3 skipped; 4,293 tests passed, 3 skipped. Bughunt 35's tests passed when this hunt started; the run before the sample's tests moved to `test/sample-one-panel.ts` failed 26 tests in 10 files, all on the old one-panel sample.
+- `npx vitest run --maxWorkers=1`: 428 files passed, 3 skipped; 4,293 tests passed, 3 skipped. Again after merging UI audit 39: 429 files, 4,301 tests passed, 3 skipped. Bughunt 35's tests passed when this hunt started; the run before the sample's tests moved to `test/sample-one-panel.ts` failed 26 tests in 10 files, all on the old one-panel sample.
 - `npm run test:walk` (throwaway jobs root): 97 steps, 0 failures.
 - `npm run test:rail`: passed at 1366 x 768, 33 states, none scrolls.
 - `npm run test:rebuild`: 25 of 25 pages match. The first run with ACP-1-02 matched 22 of 25: the kitchen door was still homed to the MDF while it landed on IDF 1's panel, which the rebuild read differently on C01, G02 and G03; homing it to IDF 1 fixed both the sample and the match.
