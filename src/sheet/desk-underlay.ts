@@ -2,7 +2,7 @@ import type { CalibrateDrawingScaleInput, Sheet, Underlay } from "../document/mo
 import type { CalibrateSession } from "./calibrate-ui.ts";
 import { paperDistanceInches, parseWorldInches, resolveScalePages } from "../document/scale.ts";
 import { PX_PER_IN } from "./camera.ts";
-import { calibrate, clearCalibrate, readApplyScope, scalePreview, snapButtonHtml, snapSuggestion, startCalibrate } from "./calibrate-ui.ts";
+import { calibrate, clearCalibrate, printedNote, readApplyScope, scalePreview, snapButtonHtml, snapSuggestion, startCalibrate } from "./calibrate-ui.ts";
 import { calibrateFormHtml } from "./calibrate-form.ts";
 import { imageUnderlaySrc, rasterPdfUnderlay } from "./underlay-raster.ts";
 import { underlayPaintKey } from "./underlay-paint-key.ts";
@@ -77,6 +77,10 @@ export function bindCalibrateForm(input: CalibrateFormInput): void {
     const preview = input.root.querySelector("[data-calibrate-preview]");
     if (preview) {
       preview.textContent = scalePreview(calibrate.session);
+    }
+    const printed = input.root.querySelector("[data-calibrate-printed]");
+    if (printed) {
+      printed.classList.toggle("is-off", printedNote(input.sheet, calibrate.session)?.off === true);
     }
     const snapSlot = input.root.querySelector("[data-calibrate-snap-slot]");
     if (snapSlot) {

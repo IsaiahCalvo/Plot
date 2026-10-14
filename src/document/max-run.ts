@@ -95,15 +95,36 @@ export function deviceMaxRun(host: Host, device: Device): { code: string; words:
   return best;
 }
 
+/**
+ * The length the Cable Schedule prints for each Device's cable, by code: the
+ * drawn route with the backbone leg on to the closet it lands in, or a length
+ * typed on the run. The limit check reads these, so a reader homed to IDF 1
+ * that lands in the MDF is held to its whole length, as G04 prints it (bughunt 35).
+ */
+function scheduleFeet(host: Host): Map<string, Map<string, number>> {
+  const out = new Map<string, Map<string, number>>();
+  for (const row of cableRunsOf(host)) {
+    if (row.feet === null) continue;
+    const codes = out.get(row.deviceId) ?? new Map<string, number>();
+    codes.set(row.code, Math.max(codes.get(row.code) ?? 0, row.feet));
+    out.set(row.deviceId, codes);
+  }
+  return out;
+}
+
 /** Every routed Device over its cable's limit on this Sheet. None when the plan has no scale. */
 export function runsOverOn(host: Host, sheet: Sheet): RunOver[] {
   if (!sheet.pathways?.length || !planScaleOf(sheet)) return [];
+  let printed: Map<string, Map<string, number>> | null = null;
   return host.devices.flatMap((device) => {
     const run = device.placement.kind === "placed" && device.placement.sheetId === sheet.id ? deviceRunOn(sheet, device, roundingOf(host)) : null;
     if (!run || run.lengthFt === null) return [];
     const limit = deviceMaxRun(host, device);
-    if (!limit || run.lengthFt <= limit.maxFt) return [];
-    return [{ deviceId: device.id, tag: device.name, sheetId: sheet.id, pathwayId: run.pathwayId, code: limit.code, cableWords: limit.words, lengthFt: run.lengthFt, maxFt: limit.maxFt, overFt: run.lengthFt - limit.maxFt }];
+    if (!limit) return [];
+    printed ??= scheduleFeet(host);
+    const lengthFt = printed.get(device.id)?.get(limit.code) ?? run.lengthFt;
+    if (lengthFt <= limit.maxFt) return [];
+    return [{ deviceId: device.id, tag: device.name, sheetId: sheet.id, pathwayId: run.pathwayId, code: limit.code, cableWords: limit.words, lengthFt, maxFt: limit.maxFt, overFt: lengthFt - limit.maxFt }];
   });
 }
 
@@ -163,7 +184,8 @@ export type EstimateOver = { readonly deviceId: string; readonly tag: string; re
  */
 export function estimatesOver(host: Host): EstimateOver[] {
   return cableRunsOf(host).flatMap((row) => {
-    if (row.feet === null || !/^Estimate: no route/i.test(row.pathway)) return [];
+    // Every estimate, not only "no route drawn": one along a home run that does not serve the Device is no drawn route either (bughunt 35).
+    if (row.feet === null || !/^Estimate:/i.test(row.pathway)) return [];
     const type = cableTypeOf(host, row.code);
     const maxFt = type ? cableMaxRunFt(type) : null;
     const device = host.devices.find((item) => item.id === row.deviceId);

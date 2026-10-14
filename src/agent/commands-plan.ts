@@ -116,7 +116,7 @@ export const PLAN_COMMANDS: Command[] = [
       const steps = (doc: PlotDocument): PlotAction[] => {
         const sheet = findSheetRef(doc, arg(args, 1, "the Sheet, like B01"));
         if (sheet.kind !== "plan") throw new ArgsError(`${arg(args, 1, "")} is not a plan Sheet. A floor plan goes on a Section B Sheet.`);
-        let input = seen.input;
+        let input = native !== null ? { ...seen.input, printed: native } : seen.input;
         if (!bool(args, "fit") && input.mimeType === "application/pdf") {
           if (wanted !== undefined && native === null) throw new ArgsError("Plot can't find a printed scale on that page. Give --printed (the scale the architect drew it at) with --scale.");
           if (native !== null) {

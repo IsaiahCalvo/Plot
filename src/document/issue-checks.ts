@@ -9,6 +9,7 @@ import { cablesInSet, type FrontHost } from "./front-data.ts";
 import { listOverflow } from "./front-layout.ts";
 import { stacksOn } from "./device-fan.ts";
 import { drawingScaleForSheet } from "./scale.ts";
+import { scaleOffPrinted, type ScaleOffPrinted } from "./printed-check.ts";
 import { planScaleOf, polylineToBox } from "./pathways.ts";
 import { setSheets, drawingNumber, viewportBoxInches, type PlotLike, type Sheet } from "./sheet.ts";
 import { systemChecks, systemFindingText, type SystemFinding, type SystemHost } from "./systems/index.ts";
@@ -37,6 +38,8 @@ import { noteRefProblems, noteRefProblemWords, type NoteRefHost, type NoteRefPro
 export type SetWarning =
   | { readonly kind: "unplaced"; readonly tags: readonly string[] }
   | { readonly kind: "noScale"; readonly sheetId: string; readonly number: string }
+  /** A Drawing Scale more than a tenth off the scale the plan's PDF prints, as from a typo in Set scale (bughunt 35). */
+  | { readonly kind: "scaleOffPlan"; readonly sheetId: string; readonly number: string; readonly off: ScaleOffPrinted }
   | { readonly kind: "noSystems"; readonly sheetId: string; readonly numbers: readonly string[] }
   | { readonly kind: "listShort"; readonly sheets: number; readonly attached?: number; readonly words?: string }
   /** Devices on one spot: the plan draws them side by side, so a quiet note, not a stop. */
@@ -88,6 +91,8 @@ export type SetWarning =
   | { readonly kind: "sameDoor"; readonly door: string; readonly tags: readonly string[]; readonly deviceId: string }
   /** A home run that ends away from its closet's tag on the same plan, as when the tag moved (bughunt 30): its cables measure to the run's end. */
   | { readonly kind: "runEndAway"; readonly sheetId: string; readonly number: string; readonly closet: string; readonly feet: number }
+  /** A home run whose To names no closet in the job, as from a typo: its cables measure only to its end (bughunt 35). Blank `to`: it names none. */
+  | { readonly kind: "runNoCloset"; readonly sheetId: string; readonly number: string; readonly to: string }
   | { readonly kind: "offPlan"; readonly sheetId: string; readonly number: string; readonly layer: string; readonly noPrint: boolean; readonly tags: readonly string[]; readonly deviceId: string };
 
 type Host = PlotLike & { readonly devices: readonly Device[] } & Partial<Omit<FrontHost, keyof PlotLike | "devices">>;
@@ -121,6 +126,8 @@ export function setWarnings(host: Host): SetWarning[] {
     if (sheet.viewport.underlay && !drawingScaleForSheet(sheet)) {
       out.push({ kind: "noScale", sheetId: sheet.id, number: drawingNumber(sheet.id) });
     }
+    const off = scaleOffPrinted(sheet);
+    if (off) out.push({ kind: "scaleOffPlan", sheetId: sheet.id, number: drawingNumber(sheet.id), off });
   }
   for (const sheet of sheets) {
     for (const stack of stacksOn(printed, sheet.id)) {
@@ -195,7 +202,7 @@ export function setWarnings(host: Host): SetWarning[] {
     const since = tagsChangedSinceIssue(host as unknown as Parameters<typeof tagsChangedSinceIssue>[0]);
     for (const change of since.changes) out.push({ kind: "tagChanged", revision: since.revision, change });
   }
-  if (host.stencil && host.typicals && host.cableTypes) out.push(...noLengths(host as unknown as SetScheduleHost, sheets), ...otherClosets(host as unknown as SetScheduleHost, sheets), ...runEndsAway(host as unknown as SetScheduleHost, sheets));
+  if (host.stencil && host.typicals && host.cableTypes) out.push(...noLengths(host as unknown as SetScheduleHost, sheets), ...otherClosets(host as unknown as SetScheduleHost, sheets), ...runEndsAway(host as unknown as SetScheduleHost, sheets), ...runsToNoCloset(host as unknown as SetScheduleHost, sheets));
   for (const item of missingAttachments((host as { front?: FrontMatter }).front?.attachments)) out.push({ kind: "attachmentMissing", title: item.title, fileName: item.file!.fileName ?? item.file!.name });
   if (host.cableTypes) {
     const blank = cablesInSet(host as FrontHost).filter((type) => !type.description.trim() && !type.application.trim() && !type.partNumber.trim());
@@ -294,6 +301,17 @@ function runEndsAway(host: SetScheduleHost, sheets: readonly Sheet[]): SetWarnin
   return out;
 }
 
+/** Home runs whose To names no closet the job has: one warning per run. A job with no closets yet has nothing to name. */
+function runsToNoCloset(host: SetScheduleHost, sheets: readonly Sheet[]): SetWarning[] {
+  const closets = closetsOf(host);
+  if (closets.length === 0) return [];
+  return sheets.flatMap((sheet) =>
+    (sheet.pathways ?? [])
+      .filter((run) => run.kind === "homeRun" && run.points.length > 1 && !closets.some((closet) => namesCloset(run.toLabel, closet)))
+      .map((run): SetWarning => ({ kind: "runNoCloset", sheetId: sheet.id, number: drawingNumber(sheet.id), to: (run.toLabel ?? "").trim() })),
+  );
+}
+
 /** Doors whose typed numbers match in one building: Duplicate carries the door field, so a copied plan's doors come out twice. */
 function sameDoors(host: SetScheduleHost): SetWarning[] {
   const buildingOf = new Map(host.sections.flatMap((section) => section.sheets).map((sheet) => [sheet.id, (sheet.building ?? "").trim().toLowerCase()]));
@@ -328,6 +346,8 @@ export function setWarningText(warning: SetWarning): string {
     }
     case "noScale":
       return `${warning.number} has a floor plan but no Drawing Scale, so it prints NTS.`;
+    case "scaleOffPlan":
+      return `${warning.number}'s floor plan says ${warning.off.printed}, which makes the line you set the scale on about ${warning.off.byPrinted}, not ${warning.off.typed}. Set the scale again.`;
     case "noSystems":
       return `Systems Description is blank on ${warning.numbers.length === 1 ? warning.numbers[0] : listed(warning.numbers)}.`;
     case "listShort":
@@ -417,6 +437,10 @@ export function setWarningText(warning: SetWarning): string {
     }
     case "runEndAway":
       return `The home run to ${warning.closet} on ${warning.number} ends ${warning.feet} ft from ${warning.closet}'s tag, so its cables measure to where the run ends. Drag the run's end to the tag, or move the tag back.`;
+    case "runNoCloset":
+      return warning.to
+        ? `A home run on ${warning.number} goes to "${warning.to}", and no closet has that name, so its cables measure only to where it ends. Type a closet's name in its To field.`
+        : `A home run on ${warning.number} names no closet, so its cables measure only to where it ends. Type a closet's name in its To field.`;
     case "sameSpot":
       return `${warning.tags.length === 2 ? warning.tags.join(" and ") : listed(warning.tags)} sit on one spot on ${warning.number}. The plan shows them side by side. Move one if you meant two spots.`;
   }

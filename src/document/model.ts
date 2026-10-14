@@ -3212,6 +3212,7 @@ function parseUnderlaySource(value: unknown): UnderlaySource {
     width,
     height,
     unit,
+    ...(typeof value.printed === "number" && Number.isFinite(value.printed) && value.printed > 0 ? { printed: value.printed } : {}),
   };
 }
 

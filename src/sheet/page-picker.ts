@@ -211,9 +211,11 @@ export async function prepareUnderlay(file: File, current: Underlay | null, view
     if (keep === null) return null;
     source = { ...source, keepScale: keep };
   }
-  if (view && source.keepScale !== true && !(carried && carried.sameSize) && (source.mimeType === "application/pdf" || /\.pdf$/i.test(source.fileName))) {
-    const bytes = new Uint8Array(await file.arrayBuffer());
-    const native = (await readPrintedScales(bytes, source.page ?? 1).catch(() => []))[0];
+  const pdf = source.mimeType === "application/pdf" || /\.pdf$/i.test(source.fileName);
+  // The page's own scale note rides along, so Set scale and Issue can check a typed length against it (bughunt 35).
+  const native = pdf ? (await readPrintedScales(new Uint8Array(await file.arrayBuffer()), source.page ?? 1).catch(() => []))[0] : undefined;
+  if (native) source = { ...source, printed: native };
+  if (view && source.keepScale !== true && !(carried && carried.sameSize) && pdf) {
     const fit = native
       ? largestFittingScale({ pageWidthIn: source.sourceWidth / 72, pageHeightIn: source.sourceHeight / 72, native, view })
       : null;
