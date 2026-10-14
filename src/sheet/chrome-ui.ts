@@ -178,8 +178,8 @@ export function renderOpenPlotsDialogHtml(input: {
   return `
     <div class="dialog-backdrop" data-open-dialog>
       <div class="dialog open-dialog" role="dialog" aria-modal="true" aria-labelledby="open-plots-title">
-        <h2 id="open-plots-title">Open PLT</h2>
-        ${rows ? `<ul class="landing-list plots" aria-label="Job files">${rows}</ul>` : `<p class="empty-note">No PLTs in the jobs folder yet. New Project makes one.</p>`}
+        <h2 id="open-plots-title">Open a job</h2>
+        ${rows ? `<ul class="landing-list plots" aria-label="Job files">${rows}</ul>` : `<p class="empty-note">No Projects in the jobs folder yet. New Project makes one.</p>`}
         <div class="dialog-actions">
           <button type="button" class="p-btn" data-open-cancel ${input.busy ? "disabled" : ""}>Cancel</button>
         </div>
@@ -260,7 +260,9 @@ function landingRowHtml(plot: LandingPlot, current = false): string {
 export type LandingSort = "saved" | "name";
 
 function sortedPlots(plots: readonly LandingPlot[], sort: LandingSort = "saved"): LandingPlot[] {
-  const byName = (a: LandingPlot, b: LandingPlot) => a.name.localeCompare(b.name) || (a.jobFolder ?? "").localeCompare(b.jobFolder ?? "");
+  // By the name the row shows, without .plt, so "School" comes before "School Annex" (UI audit 34).
+  const shown = (plot: LandingPlot) => plot.name.replace(/\.plt$/i, "");
+  const byName = (a: LandingPlot, b: LandingPlot) => shown(a).localeCompare(shown(b)) || (a.jobFolder ?? "").localeCompare(b.jobFolder ?? "");
   const savedAt = (plot: LandingPlot) => (plot.modifiedAt ? Date.parse(plot.modifiedAt) || 0 : 0);
   return [...plots].sort(sort === "name" ? byName : (a, b) => savedAt(b) - savedAt(a) || byName(a, b));
 }

@@ -92,6 +92,8 @@ type Where = { host: HTMLElement; floating: boolean; view: Box; box: Box | null;
  * there, as Rayon's sits by its dock, and covers no row's words.
  */
 function headSlots(grid: HTMLElement): Box[] {
+  const pane = grid.closest("[data-split-pane]");
+  if (pane) return paneSlots(pane);
   const card = grid.closest(".schedule-card");
   const head = card?.querySelector(":scope > .sc-head");
   const title = head?.querySelector(".sc-title");
@@ -111,6 +113,19 @@ function headSlots(grid: HTMLElement): Box[] {
     { left: boxOf(title).right + GAP, top: h.top, right: a.left - GAP, bottom: h.bottom },
     { left, top: a.bottom, right: a.right, bottom: boxOf(wrap).top },
   ];
+}
+
+/**
+ * A split view pane's table has no schedule head (UI audit 34): its title card
+ * floats over the band above the grid. The bar sits in that band, right of the
+ * card and right-aligned to the pane, and covers no row's words.
+ */
+function paneSlots(pane: Element): Box[] {
+  const head = pane.querySelector(":scope > .split-head");
+  const body = pane.querySelector(":scope > .split-body");
+  if (!head || !body) return [];
+  const p = boxOf(pane);
+  return [{ left: boxOf(head).right + GAP, top: p.top, right: p.right - GAP, bottom: boxOf(body).top }];
 }
 
 /** The desk's own chrome the bar never covers: the page tabs and the draw dock. */

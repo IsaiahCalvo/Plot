@@ -5245,9 +5245,10 @@ async function createAndSave(): Promise<void> {
     await refreshAllPlots({ quiet: true });
   } catch (error) {
     const message = error instanceof Error ? error.message : "Plot can't create that Project";
-    // A taken name is said under the field that caused it, not only in a toast.
+    // A taken name is said under the field that caused it, and only there (UI audit 34):
+    // the page behind repeated it, and kept it after the next try said something else.
     if (/already exists/.test(message)) state.nameError = message;
-    setStatus(message, "error");
+    else setStatus(message, "error");
   } finally {
     state.busy = false;
     render();
