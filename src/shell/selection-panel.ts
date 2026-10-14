@@ -729,10 +729,17 @@ function onFieldKey(event: KeyboardEvent): void {
 function refuse(field: PanelField, why: string, keepTyped = false): void {
   const was = field.dataset.ppWas ?? "";
   if (!keepTyped) field.value = was;
+  const row = field.closest(".pp-row");
+  // One note per section. A field whose note goes loses its red ring with it, and
+  // an older refusal's timer can't clear the new one: no red ring without words,
+  // no words without the ring (UI audit 33).
+  refusals.get(field)?.();
+  row?.parentElement?.querySelectorAll(".pp-error").forEach((node) => {
+    document.querySelectorAll(`[aria-describedby="${CSS.escape(node.id)}"]`).forEach((other) => refusals.get(other)?.());
+    node.remove();
+  });
   field.classList.add("is-invalid");
   field.setAttribute("aria-invalid", "true");
-  const row = field.closest(".pp-row");
-  row?.parentElement?.querySelectorAll(".pp-error").forEach((node) => node.remove());
   const note = document.createElement("p");
   note.className = "pp-error";
   note.id = `pp-error-${field.dataset.ppEdit ?? "field"}`;
@@ -741,14 +748,22 @@ function refuse(field: PanelField, why: string, keepTyped = false): void {
   row?.after(note);
   field.setAttribute("aria-describedby", note.id);
   const clear = (): void => {
+    if (refusals.get(field) !== clear) return;
+    refusals.delete(field);
+    window.clearTimeout(timer);
+    field.removeEventListener("input", clear);
     field.classList.remove("is-invalid");
     field.removeAttribute("aria-invalid");
     field.removeAttribute("aria-describedby");
     note.remove();
   };
+  refusals.set(field, clear);
   field.addEventListener("input", clear, { once: true });
-  window.setTimeout(clear, 5000);
+  const timer = window.setTimeout(clear, 5000);
 }
+
+/** Each refused field's way to clear its red ring and note. */
+const refusals = new WeakMap<Element, () => void>();
 
 /** The Sheet's Drawing Scale, for feet-inches typed into a field. */
 let panelScale: number | null = null;

@@ -14,7 +14,7 @@ import { editSession } from "./edit-state.ts";
 import { moveToSheetRows } from "./move-to-sheet-ui.ts";
 import { selectionBarHtml, type SelectionBarAction, type SelectionBarFacts } from "./selection-bar-html.ts";
 import { DEVICE_STATUSES, STATUS_WORDS, statusOf } from "../document/device-status.ts";
-import { anchorBox, clearBarSpot, gridRows, notePickFromGrid, pagePickIds, pageSpots, pickGrid, riserLeftOut, type BarMode, type Box } from "./selection-bar-pick.ts";
+import { anchorBox, clearBarSpot, gridRows, slotSpot, notePickFromGrid, pagePickIds, pageSpots, pickGrid, riserLeftOut, type BarMode, type Box } from "./selection-bar-pick.ts";
 import { selectedDeviceIds } from "../document/select.ts";
 import { typicalOptions } from "./typical-fields.ts";
 import { OPENING_WORD } from "../document/walls.ts";
@@ -83,7 +83,35 @@ function boxOf(node: Element): Box {
   return { left: r.left, top: r.top, right: r.right, bottom: r.bottom };
 }
 
-type Where = { host: HTMLElement; floating: boolean; view: Box; box: Box | null; words?: () => Box[] };
+type Where = { host: HTMLElement; floating: boolean; view: Box; box: Box | null; words?: () => Box[]; slots?: Box[] };
+
+/**
+ * Where a docked schedule has room for the bar off its rows (UI audit 33):
+ * first its head between the title and the buttons, then under the buttons,
+ * past the sync line's words and above the grid. The bar sits right-aligned
+ * there, as Rayon's sits by its dock, and covers no row's words.
+ */
+function headSlots(grid: HTMLElement): Box[] {
+  const card = grid.closest(".schedule-card");
+  const head = card?.querySelector(":scope > .sc-head");
+  const title = head?.querySelector(".sc-title");
+  const actions = head?.querySelector(".sc-actions");
+  const wrap = card?.querySelector(":scope > .sc-wrap");
+  if (!head || !title || !actions || !wrap) return [];
+  const h = boxOf(head);
+  const a = boxOf(actions);
+  const sync = card?.querySelector(":scope > .sc-sync");
+  let left = h.left;
+  if (sync) {
+    const words = document.createRange();
+    words.selectNodeContents(sync);
+    left = words.getBoundingClientRect().right + GAP;
+  }
+  return [
+    { left: boxOf(title).right + GAP, top: h.top, right: a.left - GAP, bottom: h.bottom },
+    { left, top: a.bottom, right: a.right, bottom: boxOf(wrap).top },
+  ];
+}
 
 /** The desk's own chrome the bar never covers: the page tabs and the draw dock. */
 function chromeBlocks(): Box[] {
@@ -104,7 +132,7 @@ function whereOf(want: Want): Where | null {
   if (want.mode === "grid" && want.grid) {
     const host = document.querySelector<HTMLElement>("#app") ?? document.body;
     const view = boxOf(want.grid);
-    return { host, floating: true, view, box: anchorBox(gridRows(want.grid), view) };
+    return { host, floating: true, view, box: anchorBox(gridRows(want.grid), view), slots: headSlots(want.grid) };
   }
   const host = hostOf();
   if (!host) return null;
@@ -164,6 +192,8 @@ export function paintSelectionBar(): void {
 function placeBar(bar: HTMLElement, where: Where): void {
   const { box, view } = where;
   const room = where.floating ? { left: 0, top: 0 } : where.host.getBoundingClientRect();
+  if (where.slots && placeInSlots(bar, where.slots)) return;
+  delete bar.dataset.selBarSpot;
   bar.hidden = pressing || !box;
   if (bar.hidden || !box) return;
   const w = bar.offsetWidth;
@@ -176,6 +206,17 @@ function placeBar(bar: HTMLElement, where: Where): void {
   const spot = where.words ? clearBarSpot({ box, view, left: x, w, h, gap: GAP, words: where.words(), blocks: chromeBlocks() }) : { left: x, top: first };
   bar.style.left = `${Math.round(spot.left - room.left)}px`;
   bar.style.top = `${Math.round(spot.top - room.top)}px`;
+}
+
+/** In a schedule's head when it fits there; it stays while the picked row scrolls away, as the pick stays. */
+function placeInSlots(bar: HTMLElement, slots: readonly Box[]): boolean {
+  bar.hidden = false;
+  const spot = slotSpot(slots, bar.offsetWidth, bar.offsetHeight);
+  if (!spot) return false;
+  bar.dataset.selBarSpot = "head";
+  bar.style.left = `${Math.round(spot.left)}px`;
+  bar.style.top = `${Math.round(spot.top)}px`;
+  return true;
 }
 
 /** Sends one action through the panels' sender; a refusal shows on the canvas. */
@@ -294,7 +335,8 @@ export function bindSelectionBar(): void {
     if (!d.desk.contains(from) && !grid?.contains(from)) return;
     pressing = true;
     const bar = document.querySelector<HTMLElement>("[data-selection-bar]");
-    if (bar) bar.hidden = true;
+    // In a schedule's head the bar is off the rows: nothing to see past.
+    if (bar && bar.dataset.selBarSpot !== "head") bar.hidden = true;
   }, { capture: true, passive: true });
   const release = (): void => {
     if (!pressing) return;

@@ -1114,6 +1114,12 @@ Isaiah asked (2026-10-07) why a separate blue box stood off the title block in T
 - 2026-10-14 (made by Claude, Isaiah may overrule): In a docked schedule, the Tag column reads medium and stays put as the grid scrolls sideways, wherever it sits. The Patching Schedule puts Closet before Tag once a job has a closet; Closet now scrolls under Tag, in regular type. Before, Closet stayed put and Tag slid under it, so a row scrolled out to IP and Cable named only its closet.
 - 2026-10-14 (made by Claude, Isaiah may overrule): Export .xlsx says the file it saved: "Exported Sample School Patching Schedule.xlsx". Before, it said "Exported Patching Schedule".
 
+### UI audit 33 (`docs/ui/audit-ui/ROUND-33.md`)
+
+- 2026-10-14 (made by Claude, Isaiah may overrule): A row picked in a docked schedule puts the Selecting bar in the schedule's head, right-aligned to its buttons, as Rayon puts its bar by its dock. When the head is too narrow (the dock between both side panels), the bar sits under the buttons, past the "Matches the plan." line. Only when neither has room does it go back over the rows. Before, it sat on the row above the pick and hid that row's words. In the head it stays while the picked row scrolls away, since the row stays picked. The plan and the pages Plot draws keep the bar by the pick.
+- 2026-10-14 (made by Claude, Isaiah may overrule): In the Patching Schedule, the Closet header stays at the top as the rows scroll down, like every other header. Round 32's fix let Closet's header scroll away with the rows, so rows' closet names showed in its place.
+- 2026-10-14 (made by Claude, Isaiah may overrule): A refused field in a settings panel (the Project settings window, the right panel) is red only while its words show. Before, a second refusal in the same section took the first field's words away but left it red, and an older refusal's 5 s timer could take the red off a newer one and leave its words.
+
 ### Bughunt 30 (`docs/ui/build-v4/BUGHUNT-30.md`)
 
 - 2026-10-14 (made by Claude, Isaiah may overrule): Issue warns when a home run ends more than 15 ft from the tag of the closet it names on the same scaled plan, with Show me on the plan: "The home run to IDF 1 on B01 ends 49 ft from IDF 1's tag, so its cables measure to where the run ends. Drag the run's end to the tag, or move the tag back." Moving a closet's tag leaves its drawn home run where it was, and the Cable Schedule measures to the run's end. 15 ft keeps a run that stops at the closet door quiet. Plot does not move the run itself: he drew it.
