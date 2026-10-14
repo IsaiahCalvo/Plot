@@ -822,7 +822,9 @@ span.cat-fold {
   background: var(--fill);
 }
 
+/* Block, not the shared inline-flex: a flex box cuts text without its "…" (UI audit 35). */
 .layer-row .layer-name {
+  display: block;
   flex: 1 1 auto;
   min-width: 0;
   overflow: hidden;

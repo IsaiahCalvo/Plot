@@ -2636,7 +2636,7 @@ function applyActionCore(input: {
         throw new Error("That Layer is not in this Project");
       }
       if (document.layers.some((layer) => layer.id !== action.layerId && layer.name.toLowerCase() === name.toLowerCase())) {
-        throw new Error(`There is already a Layer named ${name}`);
+        throw new Error(`A Layer named ${name} already exists. Pick another name.`);
       }
       return {
         ...document,

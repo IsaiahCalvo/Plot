@@ -48,6 +48,81 @@ if (want("damaged")) {
   await shot("a-damaged");
 }
 
+// The Layers panel: rows, hover, the "…" menu, the color menu, a new Layer,
+// renames that are blank, taken or long, hide and lock, and Delete.
+if (want("layers")) {
+  await page.click("[data-open-path*='School/School.plt']");
+  await page.waitForSelector("[data-desk='sheet']");
+  await wait(1000);
+  if (phone) await page.click('[data-phone-stop="layers"]'); else await page.click('[data-left-panel="layers"]');
+  await wait(600);
+  const panel = phone ? "body" : "[data-left-panel-host]";
+  const rows = () => page.locator(".layer-row .layer-name").allInnerTexts();
+  // Esc closes the phone's drawer with the menu; open it again.
+  const escape = async () => {
+    await page.keyboard.press("Escape");
+    await wait(300);
+    if (phone && !(await page.locator(".layer-row").first().isVisible())) { await page.click('[data-phone-stop="layers"]'); await wait(500); }
+  };
+  facts.layers = { rows: await rows(), text: (await page.locator(panel).innerText()).slice(0, 600), sideways: await sideways() };
+  await shot("b-layers");
+  const row = page.locator(".layer-row").nth(1);
+  if (!phone) { await row.hover(); await wait(900); }
+  facts.tipHover = await boxOf(".tooltip");
+  await shot("b-layers-hover");
+  await row.locator("[data-layer-more]").click();
+  await wait(400);
+  facts.more = await boxOf("[role='menu']");
+  await shot("b-layers-more");
+  await escape();
+  await row.locator("[data-layer-color]").click();
+  await wait(400);
+  facts.color = await boxOf("[role='menu']");
+  await shot("b-layers-color");
+  await escape();
+  await page.locator("[data-layer-add]:visible").first().click();
+  await wait(700);
+  facts.added = { field: await page.locator(".layer-name-edit").count(), rows: await rows() };
+  await shot("b-layers-new");
+  for (const name of ["   ", "Cameras", "A very long Layer name for the low voltage riser and closets"]) {
+    const field = page.locator(".layer-name-edit");
+    // The new Layer lands at the top of the list.
+    if (!(await field.count())) await page.locator(".layer-row .layer-name").first().dblclick();
+    await wait(300);
+    await page.fill(".layer-name-edit", name);
+    await page.keyboard.press("Enter");
+    await wait(700);
+    facts[`rename-${name.trim().slice(0, 8) || "blank"}`] = { rows: await rows(), toast: await boxOf(".toast"), sideways: await sideways() };
+    await shot(`b-layers-rename-${name.trim().slice(0, 4) || "blank"}`);
+  }
+  const last = page.locator(".layer-row").first();
+  await last.locator("[data-layer-hide]").click();
+  await wait(400);
+  await last.locator("[data-layer-lock]").click();
+  await wait(400);
+  facts.hidLocked = { classes: await last.getAttribute("class"), toast: await boxOf(".toast") };
+  await shot("b-layers-hidden");
+  await page.mouse.move(700, 700);
+  await wait(500);
+  if (!phone) { await last.locator(".layer-name").hover(); await wait(1000); }
+  facts.cutTip = await boxOf(".tooltip");
+  await shot("b-layers-cut-tip");
+  await last.locator("[data-layer-more]").click();
+  await wait(400);
+  facts.moreItems = await page.locator("[role='menu']:visible button").allInnerTexts();
+  const del = page.locator("[role='menu']:visible button:has-text('Delete')").first();
+  await del.click({ timeout: 2000 }).catch(() => {}); await wait(600);
+  facts.delete = { dialog: await boxOf("[role='dialog'], dialog[open], .dialog"), sideways: await sideways() };
+  await shot("b-layers-delete");
+  await escape();
+  const cams = page.locator(".layer-row", { hasText: "Cameras" }).first();
+  if (!phone) await cams.hover();
+  await cams.locator("[data-layer-hide]").click();
+  await wait(700);
+  facts.hideCameras = await boxOf(".toast");
+  await shot("b-layers-hide-cameras");
+}
+
 facts.sideways = await sideways();
 console.log(JSON.stringify(facts, null, 1));
 await browser.close();

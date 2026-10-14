@@ -47,18 +47,14 @@ function place(tip: HTMLElement, anchor: HTMLElement): void {
 }
 
 /**
- * True when the banner or a toast on screen already says the tip's words. A
- * damaged job's row says why in its tip; once pressing it put the same
- * sentence in the banner, the tip under the pointer said it twice (UI audit 35).
+ * True when the file banner on screen already says the tip's words. A damaged
+ * job's row says why in its tip; once pressing it put the same sentence in the
+ * banner, the tip under the pointer said it twice (UI audit 35).
  */
 export function saidAlready(label: string): boolean {
   const tip = label.trim();
-  // A sentence, not a short name like "Close" that a toast may hold by chance.
-  if (tip.length < 24) return false;
-  return [...document.querySelectorAll<HTMLElement>(".save-banner:not([hidden]) .save-banner-text, .toast")].some((node) => {
-    const said = (node.textContent ?? "").trim();
-    return said.includes(tip);
-  });
+  const said = document.querySelector<HTMLElement>(".save-banner:not([hidden]) .save-banner-text")?.textContent?.trim() ?? "";
+  return tip !== "" && said.includes(tip);
 }
 
 function show(anchor: HTMLElement): void {
