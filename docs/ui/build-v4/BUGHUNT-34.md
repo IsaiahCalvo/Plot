@@ -44,8 +44,8 @@ UI audit 35 ran beside this hunt on the Projects page and a fresh UI pass; this 
 Run on the branch with every fix, in the shared heavy slots:
 
 - `npx tsc --noEmit`: clean.
-- `npx vitest run --maxWorkers=1`: GATE_VITEST.
-- `npm run test:walk` (throwaway jobs root): GATE_WALK.
-- `npm run test:rail`: GATE_RAIL.
-- `npm run test:rebuild`: GATE_REBUILD.
-- `npm run site:build`: GATE_SITE.
+- `npx vitest run --maxWorkers=1`: 416 files passed, 2 failed, 3 skipped; 4,236 tests passed, 2 failed, 3 skipped. Both failures pass on a rerun (14 of 14): `bughunt-34` ran while its fix was switched off to prove the test fails, and `bughunt-5`'s undo test timed out at 5 s under load.
+- `npm run test:walk` (throwaway jobs root): 97 steps, 0 failures.
+- `npm run test:rail`: passed at 1366 x 768, 33 states, none scrolls.
+- `npm run test:rebuild`: 25 of 25 pages match.
+- `npm run site:build`: built (37 files, 13.85 MB).
