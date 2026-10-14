@@ -12,6 +12,7 @@ import { boardByModel, supplyByModel, supplyStem, type PanelHand } from "./hand.
 import { assignPorts, doorWords, type HandNote } from "./hand-build.ts";
 import { rexPowerOf, type RexPower } from "./rex-power.ts";
 import { doorLoads, onLockSupply, supplyLimitMa } from "./budget.ts";
+import type { IssuedPort } from "../issued-ports.ts";
 
 /**
  * What goes in one panel, from its doors: the boards (each at a lettered
@@ -69,6 +70,8 @@ export interface Landing {
   readonly aux?: boolean;
   /** He picked this board and port by hand (slice 11). */
   readonly pinned?: true;
+  /** It keeps the port it went out on in the last issue, which is not the one Plot would give it now (bughunt 38). */
+  readonly kept?: true;
   /** The board's 12 V AUX is full, so the motion sensor takes 12 V from AUX2 or its own reader port (rex-power.ts). */
   readonly rexPower?: RexPower;
 }
@@ -113,6 +116,8 @@ export interface PanelBuild {
 }
 
 const LETTERS = "ABCDEFGHIJKLMNOPQRSTUVWXYZ";
+/** How many doors past its own a panel is sized for, at most, to keep the boards its doors went out on. */
+const MAX_GROW = 64;
 const FAMILY_NAME: Record<PanelFamily, string> = { verkada: "Verkada", mercury: "Mercury", amag: "AMAG", ipro: "i-PRO", lens: "LENS" };
 
 /** Verkada when any door's typical is wired for a Verkada controller, AMAG for an AMAG one, else Mercury. */
@@ -254,7 +259,7 @@ function pimBusOf(busBoards: readonly PlacedBoard[], pims: readonly JobDoor[]): 
   return out;
 }
 
-export function buildPanel(panel: JobPanel, given: readonly JobDoor[], wireless: readonly WirelessLock[] = [], hand: PanelHand | null = null): PanelBuild {
+export function buildPanel(panel: JobPanel, given: readonly JobDoor[], wireless: readonly WirelessLock[] = [], hand: PanelHand | null = null, issued: ReadonlyMap<string, IssuedPort> | null = null): PanelBuild {
   // A Verkada intercom door is its own controller: it takes no port on this panel, whatever
   // its boards are, so it never turns a Mercury panel into a Verkada one. Alone, it still says Verkada.
   const intercoms = given.filter(isIntercomDoor);
@@ -263,11 +268,32 @@ export function buildPanel(panel: JobPanel, given: readonly JobDoor[], wireless:
   const family = panel.family ?? familyOfDoors(wired.length > 0 ? wired : rest.length > 0 ? rest : given);
   // A gateway (M4) lands its RS-485 pair on this family's reader port words.
   const doors = (intercoms.length > 0 ? given.filter((door) => !intercoms.includes(door)) : given).map((door) => (door.gateway ? gatewayOnFamily(door, family) : door));
-  const amag = family === "amag" ? amagBuild(doors.length) : null;
   const lsp = (family === "mercury" || family === "amag") && lifeSafetyPower(panel.model);
-  const enclosure = family === "verkada" ? null : amag ? amag.cabinet : family === "ipro" || lsp ? LSP_E8M : family === "lens" ? LENS_CABINET : ALTRONIX_TROVE;
   const access = family !== "lens";
-  const chosen = family === "verkada" ? verkadaBoards(panel.model, doors.length, intercoms.length, doors.some((door) => door.gateway || hasPim(door.wiring))) : { boards: amag ? amag.boards : access ? mercuryBoards(family, doors.length) : [], fixed: false };
+  const pims = doors.some((door) => door.gateway || hasPim(door.wiring));
+  const pick = (count: number) => {
+    const amag = family === "amag" ? amagBuild(count) : null;
+    const enclosure = family === "verkada" ? null : amag ? amag.cabinet : family === "ipro" || lsp ? LSP_E8M : family === "lens" ? LENS_CABINET : ALTRONIX_TROVE;
+    const chosen = family === "verkada" ? verkadaBoards(panel.model, count, intercoms.length, pims) : { boards: amag ? amag.boards : access ? mercuryBoards(family, count) : [], fixed: false };
+    return { amag, enclosure, chosen };
+  };
+  // After an issue, the panel keeps the boards its doors went out on (bughunt 38): sized as for more
+  // doors when that keeps more of them on their ports, the fewest more that does.
+  const heldHere = doors.flatMap((door) => {
+    const was = issued?.get(door.id);
+    return was && was.panel === panel.device.id && !hand?.ports.has(door.id) ? [[door.id, was] as const] : [];
+  });
+  const fitsIn = (boards: readonly PlacedBoard[]) => heldHere.filter(([, was]) => boards.some((b) => b.position === was.board && b.product.model === was.model));
+  let sized = pick(doors.length);
+  if (heldHere.length > 0 && family !== "lens") {
+    let best = fitsIn(place(sized.chosen.boards, sized.enclosure)).length;
+    for (let count = doors.length + 1; count <= doors.length + MAX_GROW && best < heldHere.length; count += 1) {
+      const more = pick(count);
+      const fit = fitsIn(place(more.chosen.boards, more.enclosure)).length;
+      if (fit > best) [sized, best] = [more, fit];
+    }
+  }
+  const { amag, enclosure, chosen } = sized;
   const notes: HandNote[] = [];
   // His boards (slice 11): added ones after Plot's, then the ones he hid taken out. Letters stay Plot's.
   const extra = (hand?.added ?? []).flatMap((model) => {
@@ -293,7 +319,17 @@ export function buildPanel(panel: JobPanel, given: readonly JobDoor[], wireless:
   });
   const lockSupplies = power.filter((s) => s.role === "lock");
   const lockSlots = lockSupplies.flatMap((supply) => Array.from({ length: supply.product.outputs }, (_, i) => ({ supply, output: i + 1 })));
-  let dryIndex = 0;
+  // Lock outputs: a door keeps the output it went out on while it is free (bughunt 38); the rest take the
+  // free outputs in door order, as before, so a job never issued lands its locks as it always has.
+  const lockFree = [...lockSlots];
+  const lockKept = new Map<JobDoor, (typeof lockSlots)[number]>();
+  for (const door of dry) {
+    const was = issued?.get(door.id);
+    if (!was?.lock || was.panel !== panel.device.id) continue;
+    const at = lockFree.findIndex((slot) => slot.supply.tag === was.lock!.supply && slot.output === was.lock!.output);
+    if (at >= 0) lockKept.set(door, lockFree.splice(at, 1)[0]!);
+  }
+  const nextLock = () => lockFree.shift() ?? null;
   // Verkada AC12 and AC42: every PIM rides Door 1's (Reader 1's) RS-485, daisy-chained, and takes no other
   // door port; Door 1 then holds no wired door (ruling 2026-10-03, sources in pimBusBoards).
   const busBoards = family === "verkada" ? pimBusBoards(boards) : [];
@@ -303,7 +339,8 @@ export function buildPanel(panel: JobPanel, given: readonly JobDoor[], wireless:
   const auxBoard = family === "verkada" ? boards.find((b) => b.product.model === "AC41") : undefined;
   const onAux = (door: JobDoor): boolean => !!auxBoard && !!door.gateway && !onBus.has(door);
   const portDoors = doors.filter((door) => !onBus.has(door) && !onAux(door));
-  const ports = assignPorts(boards, reservedOn, portDoors, hand?.ports ?? new Map(), panel.tag);
+  const kept = new Map(fitsIn(boards).map(([id, was]) => [id, { board: was.board, port: was.port }] as const));
+  const ports = assignPorts(boards, reservedOn, portDoors, hand?.ports ?? new Map(), panel.tag, kept);
   notes.push(...ports.notes);
   for (const door of doors) if ((onBus.has(door) || onAux(door)) && hand?.ports.has(door.id)) notes.push({ door: door.name, text: `PIM chain: ${doorWords(door)} has a PIM400-485 on the RS-485 chain, which Plot places, so your port for it is not used.` });
   // Every PIM on an AC41, a C2 door's or a gateway's, rides the AUX cassette's one RS-485, chained in door
@@ -322,16 +359,14 @@ export function buildPanel(panel: JobPanel, given: readonly JobDoor[], wireless:
     const dryLock = dry.includes(door);
     let lockOutput: Landing["lockOutput"] = null;
     if (dryLock && lockSupplies.length > 0) {
-      lockOutput = lockSlots[dryIndex] ?? null;
+      lockOutput = lockKept.get(door) ?? nextLock();
       if (!lockOutput) notes.push({ door: door.name, text: `No lock output: ${doorWords(door)} needs a lock output, and ${lockSupplies.map((s) => `${s.tag} (${s.product.model})`).join(" and ")} ${lockSupplies.length > 1 ? "have" : "has"} ${lockSlots.length}, all taken. Pick a supply with more outputs.` });
-      dryIndex += 1;
     }
-    return { door, board, port: got?.port ?? 0, lockOutput, dryLock, ...(got?.pinned ? { pinned: true as const } : {}), ...(chain && board?.product.model === "AC41" ? { pimBus: chain } : {}) };
+    return { door, board, port: got?.port ?? 0, lockOutput, dryLock, ...(got?.pinned ? { pinned: true as const } : {}), ...(got?.kept ? { kept: true as const } : {}), ...(chain && board?.product.model === "AC41" ? { pimBus: chain } : {}) };
   });
   // Each intercom door's strike takes the next lock output after the panel's own doors.
   const intercomLocks = intercomDry.flatMap((door) => {
-    const slot = lockSlots[dryIndex];
-    dryIndex += 1;
+    const slot = nextLock();
     if (!slot) notes.push({ door: door.name, text: `No lock output: ${doorWords(door)} needs a lock output, and ${lockSupplies.map((s) => `${s.tag} (${s.product.model})`).join(" and ")} ${lockSupplies.length > 1 ? "have" : "has"} ${lockSlots.length}, all taken. Pick a supply with more outputs.` });
     return slot ? [{ door, supply: slot.supply, output: slot.output }] : [];
   });

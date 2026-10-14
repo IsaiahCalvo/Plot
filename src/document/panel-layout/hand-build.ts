@@ -16,7 +16,7 @@ export interface HandNote {
 
 type BoardLike = { readonly position: string; readonly product: { readonly doors: number; readonly portWord: string; readonly model: string } };
 
-export type PortAt<B extends BoardLike> = { readonly board: B; readonly port: number; readonly pinned: boolean };
+export type PortAt<B extends BoardLike> = { readonly board: B; readonly port: number; readonly pinned: boolean; readonly kept?: true };
 
 /** "CR-1-02 (Exterior door 1)": a door by its lead tag, and its door name when it has one. */
 export function doorWords(door: Pick<JobDoor, "name" | "lead">): string {
@@ -44,6 +44,7 @@ export function assignPorts<B extends BoardLike>(
   doors: readonly JobDoor[],
   pins: ReadonlyMap<string, PortPin>,
   tag: string,
+  held: ReadonlyMap<string, PortPin> = new Map(),
 ): { at: Map<JobDoor, PortAt<B>>; notes: HandNote[] } {
   const slots = boards.flatMap((board) => Array.from({ length: board.product.doors }, (_, i) => i + 1).filter((port) => !(port === 1 && reservedOn.has(board))).map((port) => ({ board, port })));
   const taken = new Map<string, JobDoor>();
@@ -67,6 +68,17 @@ export function assignPorts<B extends BoardLike>(
     else if (holder) lost.push({ door, why: (where) => `Port taken: ${portOnBoard(board, pin.port)} already has ${doorWords(holder)}, so ${who} goes to ${where}. Pick a free port for ${door.lead.name}.` });
     else if (pin.port === 1 && reservedOn.has(board)) lost.push({ door, why: (where) => `PIM chain: ${board.product.portWord} 1 on board ${board.position} carries the PIM400-485 chain, so ${who} goes to ${where}.` });
     else lost.push({ door, why: (where) => `No such port: board ${board.position} is ${/^[AEFHILMNORSX]/.test(board.product.model) ? "an" : "a"} ${board.product.model} with ${portsOf(board, reservedOn.has(board))}, so ${who} goes to ${where}.` });
+  }
+  // After an issue, a door keeps the port it went out on while that port is free (bughunt 38). His
+  // picks come first; a door whose port is gone falls through to Plot's fill below, and Issue names it.
+  for (const [doorId, pin] of held) {
+    const door = byId.get(doorId);
+    if (!door || at.has(door)) continue;
+    const slot = slots.find((one) => one.board.position === pin.board && one.port === pin.port);
+    if (!slot || taken.has(slotKey(slot.board, slot.port))) continue;
+    taken.set(slotKey(slot.board, slot.port), door);
+    const own = slots[doors.indexOf(door)];
+    at.set(door, { board: slot.board, port: slot.port, pinned: false, ...(own === slot ? {} : { kept: true as const }) });
   }
   // Every other door keeps the port it has with no picks at all, when that port is still free. Only a
   // door whose port he gave away moves, into the first free port: moving door 101 to board F moved

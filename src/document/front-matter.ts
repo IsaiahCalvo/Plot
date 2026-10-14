@@ -1,3 +1,4 @@
+import { parsePortSnapshot, type PortSnapshot } from "./issued-ports.ts";
 /**
  * The front of the set's own facts (docs/spec/v2/front-of-set-decisions.md):
  * what the cover prints that no title block holds, the set's issue record
@@ -71,6 +72,8 @@ export type SetIssue = {
   readonly sheetIds: readonly string[];
   /** Every Device's cable tags as this issue printed them, by Device id (cable-tag-changes.ts). Missing on older issues. */
   readonly cableTags?: Readonly<Record<string, readonly string[]>>;
+  /** The panel port each door went out on, by door lead id (issued-ports.ts, bughunt 38). Missing on older issues. */
+  readonly doorPorts?: PortSnapshot;
 };
 
 export function defaultFrontMatter(): FrontMatter {
@@ -197,7 +200,8 @@ export function parseSetIssues(value: unknown): SetIssue[] | undefined {
     const id = text(raw.id, 80);
     if (!id) return [];
     const tags = parseTagSnapshot(raw.cableTags);
-    return [{ id, number: text(raw.number, 12), date: text(raw.date, 20), description: text(raw.description, 200), basis: text(raw.basis, 200), by: text(raw.by, 12), sheetIds: strings(raw.sheetIds), ...(tags ? { cableTags: tags } : {}) }];
+    const ports = parsePortSnapshot(raw.doorPorts);
+    return [{ id, number: text(raw.number, 12), date: text(raw.date, 20), description: text(raw.description, 200), basis: text(raw.basis, 200), by: text(raw.by, 12), sheetIds: strings(raw.sheetIds), ...(tags ? { cableTags: tags } : {}), ...(ports ? { doorPorts: ports } : {}) }];
   });
 }
 

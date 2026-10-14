@@ -6,6 +6,7 @@ import { assignDoors, jobDoors, jobPanels, sheetBuildingOf, type JobDoor, type P
 import { isWirelessDoor, jobGateways, pairLocks, VERKADA_GATEWAYS } from "./wireless.ts";
 import { panelHands } from "./hand.ts";
 import { isRemoved } from "../device-status.ts";
+import { issuedPorts } from "../issued-ports.ts";
 
 /**
  * Panel layouts (Schneider Section H), generated from the job: every ACP
@@ -68,7 +69,7 @@ function typeLetter(index: number): string {
 let cache: { key: readonly unknown[]; job: PanelJob } | null = null;
 
 export function panelJob(host: PanelHost): PanelJob {
-  const key = [host.devices, host.typicals, host.sections, host.stencil, host.cableRuns, host.equipment, host.overrides];
+  const key = [host.devices, host.typicals, host.sections, host.stencil, host.cableRuns, host.equipment, host.overrides, (host as { issues?: unknown }).issues];
   if (cache && cache.key.every((item, index) => item === key[index])) return cache.job;
   // A panel or door marked Remove comes off the head end: no port, no power (device-status.ts).
   // An existing door stays on its panel: the supply still feeds it (ruling 2026-10-07).
@@ -84,6 +85,8 @@ export function panelJob(host: PanelHost): PanelJob {
   const paired = pairLocks(locks, gateways);
   // His hand changes to each panel (slice 11): ports, supply models, boards hidden or added.
   const hands = panelHands(host);
+  // The ports the set last went out with: each door keeps its own while it can (bughunt 38).
+  const issued = issuedPorts(host as Parameters<typeof issuedPorts>[0]);
   const builds = panels.map((panel) =>
     buildPanel(
       panel,
@@ -93,6 +96,7 @@ export function panelJob(host: PanelHost): PanelJob {
         return gateway && landed.get(gateway.id) === panel ? [{ door, gateway }] : [];
       }),
       hands.get(panel.device.id) ?? null,
+      issued,
     ),
   );
   const groups = new Map<string, PanelBuild[]>();
