@@ -1038,6 +1038,6 @@ Isaiah asked (2026-10-07) why a separate blue box stood off the title block in T
 
 ### UI audit 27 (`docs/ui/audit-ui/ROUND-27.md`)
 
-- 2026-10-14 (made by Claude, Isaiah may overrule): The EDC library in the Typicals panel has a Search field at its head, "Search by code or name", like Rayon's libraries and the Stencil. It filters as you type and matches the start of any word in the code, the name or the kind, so "a1" finds A1 and A10 and "card" finds the card reader doors. Esc clears it. With no match it says "Nothing in the library matches “zzz”." The words stay after an Add or any other repaint.
+- 2026-10-14 (made by Claude, Isaiah may overrule): The EDC library in the Typicals panel has a Search field at its head, "Search by code or name", like Rayon's libraries and the Stencil. It filters as you type and matches the start of any word in the code, the name or the kind, so "a1" finds A1 and A10 and "card" finds the Card Reader Doors. Esc clears it. With no match it says "Nothing in the library matches “zzz”." The words stay after an Add or any other repaint.
 - 2026-10-14 (made by Claude, Isaiah may overrule): In the Notes pane, a note with no Markers shows no count. Each note showed a grey "0" at its right with nothing to say what it counted; a note with Markers still shows how many.
 - 2026-10-14 (made by Claude, Isaiah may overrule): The Notes pane's "Type { in a note, or press Insert page…" hint sits under Page numbers in notes, where it belongs, not under the EDC notes library.
