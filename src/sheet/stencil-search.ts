@@ -34,7 +34,7 @@ export function paintLibraryHits(stencil: Element, query: string): number {
   const rows = symbols.slice(0, SHOWN).map((hit) => {
     const symbol = librarySymbol(hit.id);
     const isTop = top?.kind === "symbol" && top.id === hit.id;
-    return `<button type="button" class="lib-hit ${isTop ? "is-top" : ""}" data-lib-hit="${esc(hit.id)}" title="${esc(`${hit.name}. Drag onto the Viewport, or click then click the Viewport.`)}">
+    return `<button type="button" class="lib-hit ${isTop ? "is-top" : ""}" data-lib-hit="${esc(hit.id)}" title="${esc(`${hit.name}. Drag it onto the Viewport, or click it and then click the Viewport.`)}">
         <span class="lib-hit-prev">${symbol ? symbolPreviewSvg(symbol) : ""}</span>
         <span class="lib-hit-name">${esc(hit.name)}</span>
         <span class="lib-hit-cat">${esc(symbol?.category ?? "")}</span>

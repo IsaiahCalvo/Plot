@@ -71,7 +71,7 @@ function wallTip(symbol: LibrarySymbol): string {
 function cardHtml(symbol: LibrarySymbol): string {
   const size = `${feetInches(symbol.worldW)} × ${feetInches(symbol.worldH)}`;
   const search = esc(`${symbol.name} ${symbol.category} ${symbol.words}`.toLowerCase());
-  const tip = `${symbol.name}. Drag onto the Viewport, or click then click the Viewport.${wallTip(symbol)}`;
+  const tip = `${symbol.name}. Drag it onto the Viewport, or click it and then click the Viewport.${wallTip(symbol)}`;
   return `<button type="button" class="lib-card" data-symbol-id="${esc(symbol.id)}" data-symbol-set="${esc(symbol.set)}" data-symbol-cat="${esc(symbol.category)}" data-search="${search}" aria-pressed="false" title="${esc(tip)}">
       <span class="lib-prev">${symbolPreviewSvg(symbol)}</span>
       <span class="lib-name">${esc(symbol.name)}</span>

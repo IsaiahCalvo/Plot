@@ -62,6 +62,13 @@
   pointer-events: none;
 }
 
+/* The command bar is 578 wide where the canvas has room, and the canvas's width
+   where it has less (Libraries open at 1366 leaves 535): the stack's own
+   min(578px, 100%) reads this width (UI audit 37). */
+.region-tool-bar:has(> [data-slot-shows="command"]) {
+  min-width: min(578px, calc(100% - var(--sp-4)));
+}
+
 .region-right-rail {
   grid-area: right;
   min-height: 0;
@@ -817,7 +824,9 @@ button:disabled,
      shape, kind and Once/Loop broke "Home run" and "J-hooks" over two lines
      in 578 (bughunt 1). */
   width: max-content;
-  min-width: 578px;
+  /* Never wider than the canvas: with Libraries open at 1366 the canvas is
+     535 wide, and 578 cut the bar's mark and Done off (UI audit 37). */
+  min-width: min(578px, 100%);
   max-width: 100%;
   pointer-events: none;
 }
@@ -2630,6 +2639,10 @@ label.dock-btn {
 
 /* 578 is the desktop width: on a phone the stack fits the screen, so the
    Distance pill (a length typed on a tracking guide) and the prompt show whole. */
+.is-phone .region-tool-bar:has(> [data-slot-shows="command"]) {
+  min-width: 0;
+}
+
 .is-phone .command-stack {
   min-width: 0;
   max-width: calc(100vw - var(--sp-4));
