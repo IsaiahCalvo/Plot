@@ -33,9 +33,9 @@
 ## Gates
 
 - `tsc`: clean.
-- Full vitest, one worker: GATE_VITEST
-- `npm run test:walk`: GATE_WALK `npm run test:rail`: GATE_RAIL
-- `npm run test:rebuild`: GATE_REBUILD `npm run site:build`: GATE_SITE
+- Full vitest, one worker: 4214 passed, 3 skipped, 0 failed (418 files). New: `test/ui-audit-34.test.ts` (where the bar goes in a pane, or back by the rows; the name sort; the Open dialog's words; the taken name said once).
+- `npm run test:walk`: 97 steps, 0 failures. `npm run test:rail`: 33 states at 1366 x 768, none scrolls.
+- `npm run test:rebuild`: 21 of 25 pages match. G04, H02, I01 and K01 differ by a few lines of words. They differ the same way with this round's three files put back as they were, so the change comes from the branch merged in (bughunt 32's door and note numbering), not this round; nothing printed changes here. `npm run site:build`: 37 files, 13.85 MB.
 
 ## Left, ranked by how much they cost
 
