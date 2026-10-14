@@ -131,7 +131,8 @@ describe("chrome that broke at 1440 wide", () => {
     expect(rule(css("components.css"), ".seg-item")).toContain("white-space: nowrap");
     const stack = rule(css("chrome.css"), ".command-stack");
     expect(stack).toContain("width: max-content");
-    expect(stack).toContain("min-width: 578px");
+    // 578 or the canvas, whichever is less (UI audit 37).
+    expect(stack).toContain("min-width: min(578px, 100%)");
   });
 
   it("drops the toast below the Sheet tab card", () => {

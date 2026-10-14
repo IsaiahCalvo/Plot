@@ -97,3 +97,34 @@ describe("History names the closet, riser, cable and height steps (UI audit 37)"
     for (const action of actions) expect(step(school, action).name).not.toMatch(CODE_LIKE);
   });
 });
+
+describe("the Libraries tab while a symbol is armed (UI audit 37)", () => {
+  const read = (file: string) => readFileSync(file, "utf8");
+
+  it("keeps the placing bar inside a canvas narrower than 578", () => {
+    const css = read("src/styles/chrome.css");
+    const stack = css.slice(css.indexOf(".command-stack {"), css.indexOf("}", css.indexOf(".command-stack {")));
+    expect(stack).toContain("min-width: min(578px, 100%)");
+    const region = '.region-tool-bar:has(> [data-slot-shows="command"]) {';
+    expect(css.slice(css.indexOf(region), css.indexOf("}", css.indexOf(region)))).toContain("min-width: min(578px, calc(100% - var(--sp-4)))");
+    // A phone's stack keeps fitting its own words.
+    expect(css).toContain(`.is-phone ${region}\n  min-width: 0;`);
+  });
+
+  it("arms a symbol the way a Block arms: no toast, and the panel over the plan steps aside", () => {
+    const place = read("src/sheet/library-place.ts");
+    const arm = place.slice(place.indexOf("export function armSymbol("), place.indexOf("/** A press on a card"));
+    expect(arm).toContain("closeOverlaidLeftPanel();");
+    expect(arm).toContain("`Click the plan to place ${symbol.name}. R turns it, Esc stops.`");
+    // "Click …" is a status-line word, not a toast (main.ts toastWorthy).
+    const main = read("src/main.ts");
+    expect(main.slice(main.indexOf("function toastWorthy("))).toContain("/^(Set|Click|Pick|Type) /");
+  });
+
+  it("says a card's two ways to place in plain words", () => {
+    for (const file of ["src/sheet/library-panel.ts", "src/sheet/stencil-search.ts"]) {
+      expect(read(file)).toContain("Drag it onto the Viewport, or click it and then click the Viewport.");
+      expect(read(file)).not.toContain("click then click");
+    }
+  });
+});

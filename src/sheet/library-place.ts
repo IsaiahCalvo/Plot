@@ -3,7 +3,7 @@ import { isTextEntryTarget } from "../document/history.ts";
 import { allSheets, viewportBoxInches, type Sheet } from "../document/sheet.ts";
 import { paperSizeOf } from "../document/symbol-actions.ts";
 import { librarySymbol, type LibrarySymbol } from "../library/catalog.ts";
-import { closePhoneDrawer } from "../shell/bind-chrome.ts";
+import { closeOverlaidLeftPanel, closePhoneDrawer } from "../shell/bind-chrome.ts";
 import { placeMode } from "../shell/place-bar.ts";
 import { selectItems } from "../shell/contracts.ts";
 import { panelAction } from "../shell/selection-panel.ts";
@@ -162,9 +162,12 @@ export function armSymbol(symbolId: string | null): void {
     if (wasArmed) ctx?.onArmed("");
   } else {
     closePhoneDrawer();
+    // At 1024 the Libraries panel lies over the plan: it gets out of the way, as it does for a Block (UI audit 37).
+    closeOverlaidLeftPanel();
     const symbol = librarySymbol(symbolId);
     if (symbol) {
-      ctx?.onArmed(`Placing ${symbol.name}. R turns it, Esc stops.`);
+      // The Block's shape, "Click the plan…", so the status line says it and no toast repeats the placing bar.
+      ctx?.onArmed(`Click the plan to place ${symbol.name}. R turns it, Esc stops.`);
     }
   }
   document.querySelectorAll<HTMLElement>(".lib-card").forEach((card) => {
