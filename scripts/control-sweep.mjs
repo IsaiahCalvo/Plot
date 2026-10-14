@@ -28,6 +28,7 @@ import { issuePdf, readPdf } from "./lib/control-sweep-pdf.mjs";
 import { SURFACES } from "./lib/control-sweep-surfaces.mjs";
 import { reportMarkdown, verdict } from "./lib/control-sweep-report.mjs";
 import { sweepBrowser } from "./lib/control-sweep-browser.mjs";
+import { watchTry } from "./lib/control-sweep-dog.mjs";
 import { doneMark, mergeShards, parseShard, resumeFrom, shardFile, shardOf, writeRows } from "./lib/control-sweep-shard.mjs";
 
 const t0 = Date.now();
@@ -121,7 +122,8 @@ async function runChecks(surface) {
     try {
       await browser.boundary();
       await fresh(surface);
-      const got = await check.run(page, { fresh: () => fresh(surface) });
+      const done = await watchTry(page, check.control);
+      const got = await check.run(page, { fresh: () => fresh(surface) }).finally(done);
       row.note = got.happened;
       row.verdict = got.skip ? "skip" : got.ok ? "ok" : "wrong";
     } catch (error) {
@@ -192,7 +194,8 @@ async function runControls(surface) {
       const attempt = queue[qi];
       let row;
       try {
-        row = await runTry(page, surface, attempt, hooks);
+        const done = await watchTry(page, attempt.control.text || attempt.control.key);
+        row = await runTry(page, surface, attempt, hooks).finally(done);
       } catch (error) {
         gone();
         row = { surface: surface.name, where: surface.where, control: attempt.control.text || attempt.control.key, key: attempt.control.key, kind: attempt.control.kind, action: attempt.action, signals: [], note: `could not finish: ${String(error.message).split("\n")[0].slice(0, 120)}` };
