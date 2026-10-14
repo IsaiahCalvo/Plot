@@ -1,5 +1,5 @@
 import type { Sheet } from "../document/model.ts";
-import { scalePreview, snapButtonHtml, type CalibrateSession } from "./calibrate-ui.ts";
+import { printedNote, scalePreview, snapButtonHtml, type CalibrateSession } from "./calibrate-ui.ts";
 
 function escapeAttr(value: string): string {
   return value.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll('"', "&quot;");
@@ -25,12 +25,16 @@ export function calibrateFormHtml(sheet: Sheet, session: CalibrateSession): stri
   const seg = (value: string, label: string): string =>
     `<label class="p-seg-item"><input type="radio" name="calibrate-apply" data-calibrate-apply value="${value}" ${session.applyKind === value ? "checked" : ""} /><span>${label}</span></label>`;
   const multi = pdf && pageCount > 1;
+  // The plan's own scale note, so a typo in the length shows before it is set (bughunt 35).
+  const note = printedNote(sheet, session);
+  const noteRow = note ? `<p class="calibrate-printed${note.off ? " is-off" : ""}" data-calibrate-printed>${escapeAttr(note.text)}</p>` : "";
   const lengthStep =
     session.step === "length"
       ? `<label class="p-row calibrate-length"><span class="p-label">Length</span>
           <input class="p-input" data-calibrate-length value="${escapeAttr(session.length)}" placeholder="20' or 10'-6&quot;" inputmode="text" autocomplete="off" spellcheck="false" ${session.error ? `aria-invalid="true"` : ""} />
         </label>
         <div class="p-row"><span class="p-label">Scale</span><span class="pp-static calibrate-preview" data-calibrate-preview>${escapeAttr(preview)}</span></div>
+        ${noteRow}
         <div class="p-row calibrate-snap-row"><span class="p-label"></span><span data-calibrate-snap-slot>${snapButtonHtml(session)}</span></div>
         <fieldset class="calibrate-apply p-row" ${multi ? "" : "hidden"}>
           <legend class="p-label">Apply to</legend>

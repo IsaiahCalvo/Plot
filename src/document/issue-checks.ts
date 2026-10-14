@@ -9,6 +9,7 @@ import { cablesInSet, type FrontHost } from "./front-data.ts";
 import { listOverflow } from "./front-layout.ts";
 import { stacksOn } from "./device-fan.ts";
 import { drawingScaleForSheet } from "./scale.ts";
+import { scaleOffPrinted, type ScaleOffPrinted } from "./printed-check.ts";
 import { planScaleOf, polylineToBox } from "./pathways.ts";
 import { setSheets, drawingNumber, viewportBoxInches, type PlotLike, type Sheet } from "./sheet.ts";
 import { systemChecks, systemFindingText, type SystemFinding, type SystemHost } from "./systems/index.ts";
@@ -37,6 +38,8 @@ import { noteRefProblems, noteRefProblemWords, type NoteRefHost, type NoteRefPro
 export type SetWarning =
   | { readonly kind: "unplaced"; readonly tags: readonly string[] }
   | { readonly kind: "noScale"; readonly sheetId: string; readonly number: string }
+  /** A Drawing Scale more than a tenth off the scale the plan's PDF prints, as from a typo in Set scale (bughunt 35). */
+  | { readonly kind: "scaleOffPlan"; readonly sheetId: string; readonly number: string; readonly off: ScaleOffPrinted }
   | { readonly kind: "noSystems"; readonly sheetId: string; readonly numbers: readonly string[] }
   | { readonly kind: "listShort"; readonly sheets: number; readonly attached?: number; readonly words?: string }
   /** Devices on one spot: the plan draws them side by side, so a quiet note, not a stop. */
@@ -121,6 +124,8 @@ export function setWarnings(host: Host): SetWarning[] {
     if (sheet.viewport.underlay && !drawingScaleForSheet(sheet)) {
       out.push({ kind: "noScale", sheetId: sheet.id, number: drawingNumber(sheet.id) });
     }
+    const off = scaleOffPrinted(sheet);
+    if (off) out.push({ kind: "scaleOffPlan", sheetId: sheet.id, number: drawingNumber(sheet.id), off });
   }
   for (const sheet of sheets) {
     for (const stack of stacksOn(printed, sheet.id)) {
@@ -328,6 +333,8 @@ export function setWarningText(warning: SetWarning): string {
     }
     case "noScale":
       return `${warning.number} has a floor plan but no Drawing Scale, so it prints NTS.`;
+    case "scaleOffPlan":
+      return `${warning.number}'s floor plan says ${warning.off.printed}, which makes the line you set the scale on about ${warning.off.byPrinted}, not ${warning.off.typed}. Set the scale again.`;
     case "noSystems":
       return `Systems Description is blank on ${warning.numbers.length === 1 ? warning.numbers[0] : listed(warning.numbers)}.`;
     case "listShort":

@@ -2349,6 +2349,17 @@ button.sc-sync:hover > span {
   color: var(--error);
 }
 
+/* The plan's own scale note (bughunt 35): quiet, and warn-colored once the typed length is off it. */
+.calibrate-form .calibrate-printed {
+  margin: 0;
+  color: var(--ink-muted);
+  font: var(--weight-regular) var(--text-sm) / var(--lh-sm) var(--font-ui);
+}
+
+.calibrate-form .calibrate-printed.is-off {
+  color: var(--warn);
+}
+
 .calibrate-form .calibrate-actions {
   margin-top: var(--sp-05);
 }
