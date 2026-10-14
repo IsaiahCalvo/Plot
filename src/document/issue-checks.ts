@@ -25,6 +25,8 @@ import { accessDoors, fireTypedClashes, type FireTypedClash } from "./set-schedu
 import { deviceField } from "./device.ts";
 import { cableRunsOf } from "./set-schedules/cable.ts";
 import { isLayerHidden, type Layer } from "./layers.ts";
+import { closetsOf } from "./links/types.ts";
+import { closetPointOn, namesCloset } from "./set-schedules/route-estimate.ts";
 import { noteRefProblems, noteRefProblemWords, type NoteRefHost, type NoteRefProblem } from "./note-refs.ts";
 
 /**
@@ -82,6 +84,8 @@ export type SetWarning =
   /** Devices on a Layer hidden on their Sheet, or set to Don't print: no plan shows them, yet every schedule lists them (bughunt 25). */
   /** Two doors with one typed door number in one building (bughunt 29): I01 lists the number twice. `deviceId` is the later door's lead. */
   | { readonly kind: "sameDoor"; readonly door: string; readonly tags: readonly string[]; readonly deviceId: string }
+  /** A home run that ends away from its closet's tag on the same plan, as when the tag moved (bughunt 30): its cables measure to the run's end. */
+  | { readonly kind: "runEndAway"; readonly sheetId: string; readonly number: string; readonly closet: string; readonly feet: number }
   | { readonly kind: "offPlan"; readonly sheetId: string; readonly number: string; readonly layer: string; readonly noPrint: boolean; readonly tags: readonly string[]; readonly deviceId: string };
 
 type Host = PlotLike & { readonly devices: readonly Device[] } & Partial<Omit<FrontHost, keyof PlotLike | "devices">>;
@@ -189,7 +193,7 @@ export function setWarnings(host: Host): SetWarning[] {
     const since = tagsChangedSinceIssue(host as unknown as Parameters<typeof tagsChangedSinceIssue>[0]);
     for (const change of since.changes) out.push({ kind: "tagChanged", revision: since.revision, change });
   }
-  if (host.stencil && host.typicals && host.cableTypes) out.push(...noLengths(host as unknown as SetScheduleHost, sheets), ...otherClosets(host as unknown as SetScheduleHost, sheets));
+  if (host.stencil && host.typicals && host.cableTypes) out.push(...noLengths(host as unknown as SetScheduleHost, sheets), ...otherClosets(host as unknown as SetScheduleHost, sheets), ...runEndsAway(host as unknown as SetScheduleHost, sheets));
   for (const item of missingAttachments((host as { front?: FrontMatter }).front?.attachments)) out.push({ kind: "attachmentMissing", title: item.title, fileName: item.file!.fileName ?? item.file!.name });
   return out;
 }
@@ -256,6 +260,32 @@ function otherClosets(host: SetScheduleHost, sheets: readonly Sheet[]): SetWarni
     groups.set(key, entry);
   }
   return [...groups.values()].map((entry) => ({ kind: "otherCloset", ...entry, number: drawingNumber(entry.sheetId), tags: entry.tags.sort((a, b) => a.localeCompare(b, undefined, { numeric: true })) }));
+}
+
+/** Feet a home run may end from its closet's tag: inside the closet, not the room next door. */
+export const RUN_END_AWAY_FT = 15;
+
+/**
+ * Home runs whose end sits more than RUN_END_AWAY_FT from the tag of the
+ * closet they name, on the same scaled plan: one warning per run. Moving a
+ * closet's tag leaves the run where it was, and its cables measure to there.
+ */
+function runEndsAway(host: SetScheduleHost, sheets: readonly Sheet[]): SetWarning[] {
+  const out: SetWarning[] = [];
+  for (const sheet of sheets) {
+    const scale = planScaleOf(sheet);
+    if (!scale) continue;
+    for (const run of sheet.pathways ?? []) {
+      if (run.kind !== "homeRun" || run.points.length < 2) continue;
+      const closet = closetsOf(host).find((item) => item.spot?.sheetId === sheet.id && namesCloset(run.toLabel, item));
+      const tag = closet ? closetPointOn(host, closet, sheet) : null;
+      if (!closet || !tag) continue;
+      const end = run.points.at(-1)!;
+      const feet = Math.hypot(end.xIn - tag.xIn, end.yIn - tag.yIn) / scale / 12;
+      if (feet > RUN_END_AWAY_FT) out.push({ kind: "runEndAway", sheetId: sheet.id, number: drawingNumber(sheet.id), closet: closet.name, feet: Math.round(feet) });
+    }
+  }
+  return out;
 }
 
 /** Doors whose typed numbers match in one building: Duplicate carries the door field, so a copied plan's doors come out twice. */
@@ -375,6 +405,8 @@ export function setWarningText(warning: SetWarning): string {
       const two = warning.tags.length === 2;
       return `${two ? warning.tags.join(" and ") : listed(warning.tags)} sit on ${two ? "two" : warning.tags.length} doors numbered ${warning.door}, so the schedules can't tell them apart. Give each door its own number.`;
     }
+    case "runEndAway":
+      return `The home run to ${warning.closet} on ${warning.number} ends ${warning.feet} ft from ${warning.closet}'s tag, so its cables measure to where the run ends. Drag the run's end to the tag, or move the tag back.`;
     case "sameSpot":
       return `${warning.tags.length === 2 ? warning.tags.join(" and ") : listed(warning.tags)} sit on one spot on ${warning.number}. The plan shows them side by side. Move one if you meant two spots.`;
   }
