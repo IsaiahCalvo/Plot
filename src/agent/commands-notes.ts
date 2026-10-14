@@ -31,7 +31,7 @@ function listNotes(document: PlotDocument, args: Args) {
     frame: sheet.notes ? { x: r(sheet.notes.xIn), y: r(sheet.notes.yIn), w: r(sheet.notes.widthIn), h: r(sheet.notes.heightIn) } : null,
     notes: (sheet.notes?.notes ?? []).map((note) => {
       // A live reference ({sheet:riser}) is kept as typed; `prints` is what the PDF says now.
-      const refs = hasNoteRefs(note.text) ? resolveNoteText(document, note.text) : null;
+      const refs = hasNoteRefs(note.text) ? resolveNoteText(document, note.text, sheet) : null;
       return {
         number: note.number,
         text: note.text,

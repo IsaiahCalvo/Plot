@@ -523,7 +523,7 @@ export function renderPaperHtml(input: DeskRenderInput, sheet: Sheet, opts: { li
                     pxPerIn: PX_PER_IN,
                     pendingMarker,
                     hidden: isLayerHidden(sheet.layerStates, sheet.notes.layerId),
-                    words: (text) => noteText(input.document, text),
+                    words: (text) => noteText(input.document, text, sheet),
                   })
                 : "",
             )}</div>

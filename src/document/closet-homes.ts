@@ -131,7 +131,7 @@ type Shown = { readonly closet: Closet; readonly at: { xIn: number; yIn: number;
  * the closet's tag or a home run that names it. When the Sheet shows two or
  * more and at least one by its tag, the "TO" words of a home run the Device
  * is on pick first, then a door's Panel field (the panel's closet), then the
- * nearest closet tag on the Sheet. A Sheet that shows none, or shows them only
+ * nearest closet on the Sheet, by its tag or a home run's end. A Sheet that shows none, or shows them only
  * by home runs' ends (the Sample School), keeps the floor's first closet, the
  * MDF first.
  */
@@ -161,7 +161,9 @@ function nearestShown(host: PlanHost, plan: ClosetPlan, device: PlacedLike, firs
   const cx = placed.xIn + placed.widthIn / 2;
   const cy = placed.yIn + placed.heightIn / 2;
   const far = (item: Shown) => Math.hypot(item.at.xIn - cx, item.at.yIn - cy);
-  const near = [...tagged].sort((a, b) => far(a) - far(b) || peers.indexOf(a.closet) - peers.indexOf(b.closet))[0]!;
+  // A closet shown by a home run's end counts where the run ends (bughunt 29): spotting IDF 1's tag on the
+  // Sample School sent the MDF's own panel and main entry to IDF 1, the only tag on the Sheet.
+  const near = [...shown].sort((a, b) => far(a) - far(b) || peers.indexOf(a.closet) - peers.indexOf(b.closet))[0]!;
   return { closet: near.closet, reason: "nearest" };
 }
 

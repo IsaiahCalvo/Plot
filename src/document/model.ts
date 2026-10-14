@@ -1789,7 +1789,41 @@ export function applyAction(input: { document: PlotDocument; action: PlotAction;
   const synced = customPagesInStep(input.document, closetSpotsStep(input.document, pathwaysInStep(input.document, risersInStep(input.document, wallsInStep(input.document, detailsInStep(input.document, setSchedulesInStep(input.document, runsInStep(input.document, linksInStep(input.document, countersInStep(input.document, patchingInStep(input.document, relinkDimensions(input.document, followWalls(input.document, held)))))))))))));
   const kept = keptInStep(input.document, numberedInStep(input.document, synced), input.action);
   // Shapes on a riser or detail page follow the closet or Typical they were drawn over (recipes/anchors.ts).
-  return input.action.type === "moveSheet" || input.action.type === "renumberSheets" ? kept : followAnchors(input.document, kept);
+  return input.action.type === "moveSheet" || input.action.type === "renumberSheets" ? kept : followAnchors(input.document, issuesFollowPages(input.document, kept));
+}
+
+/**
+ * An issue's Sheets follow Plot's pages when a new page pushes them to new numbers (bughunt 29):
+ * a second floor's wall layout made the Cable Schedule G05, and revision 0's X stayed on G04, the
+ * new wall layout, so its title block listed a submittal it never went out on and the Bill of
+ * Materials lost its row. A page Plot no longer draws leaves the issue, as a deleted Sheet does.
+ */
+function issuesFollowPages(before: PlotDocument, after: PlotDocument): PlotDocument {
+  if (after === before || after.sections === before.sections || !after.issues?.length) return after;
+  const keyOf = (sheet: Sheet): string | null => (sheet.generated ? `${sheet.generated.recipe}|${sheet.generated.key}` : null);
+  const now = new Map<string, string>();
+  for (const sheet of allSheets(after)) if (keyOf(sheet)) now.set(keyOf(sheet)!, sheet.id);
+  const afterById = new Map(allSheets(after).map((sheet) => [sheet.id, sheet] as const));
+  const ids = new Map<string, string>();
+  const gone = new Set<string>();
+  for (const sheet of allSheets(before)) {
+    const key = keyOf(sheet);
+    if (!key) continue;
+    const id = now.get(key);
+    // A dropped page he kept as his own keeps its id and its revisions (generated-keep.ts).
+    if (id === undefined) {
+      const holder = afterById.get(sheet.id);
+      if (!holder || holder.generated) gone.add(sheet.id);
+    } else if (id !== sheet.id) ids.set(sheet.id, id);
+  }
+  if (ids.size === 0 && gone.size === 0) return after;
+  let changed = false;
+  const issues = after.issues.map((issue) => {
+    if (!issue.sheetIds.some((id) => ids.has(id) || gone.has(id))) return issue;
+    changed = true;
+    return { ...issue, sheetIds: issue.sheetIds.filter((id) => ids.has(id) || !gone.has(id)).map((id) => ids.get(id) ?? id) };
+  });
+  return changed ? { ...after, issues } : after;
 }
 
 /**

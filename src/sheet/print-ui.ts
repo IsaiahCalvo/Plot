@@ -13,6 +13,7 @@ import { networkWarnings, type NetworkWarning } from "../document/issue-network.
 import { setWarnings, setWarningText, type SetWarning } from "../document/issue-checks.ts";
 import { tagChangeText } from "../document/cable-tag-changes.ts";
 import { canLock, isLocked } from "../document/recipes/page-state.ts";
+import { cloudsFromPastIssues, type PastClouds } from "../document/cloud-delta.ts";
 import { bindRecordToggle, readRecordFields, recordDefaults, recordHtml, type RecordFields } from "./print-issue-record.ts";
 import { panelJob, type PanelFinding } from "../document/panel-layout/index.ts";
 import { sheetCountOnPaper, type PrintPaper } from "../document/print-paper.ts";
@@ -41,6 +42,8 @@ function escapeAttr(value: string): string {
 }
 
 export type PrintPrompt = Partial<RecordFields> & {
+  /** Clouds that say a revision already recorded, listed while Issue records a new one (bughunt 29). */
+  readonly pastClouds?: readonly PastClouds[];
   readonly kind: "all" | "range";
   readonly from: string;
   readonly to: string;
@@ -107,6 +110,7 @@ export function printPromptFrom(document: PlotDocument): PrintPrompt {
     links: modelProblems(document),
     sets: setWarnings(document),
     ...recordDefaults(document),
+    pastClouds: cloudsFromPastIssues(document),
     panels: panelJob(document).findings,
     typicalGaps: typicalGaps(document.typicals),
     lockOut: false,
@@ -225,7 +229,7 @@ function setHtml(prompt: PrintPrompt): string {
   const show = (item: SetWarning): string =>
     item.kind === "noScale" || item.kind === "noPlan" || item.kind === "isolated" || item.kind === "outOfDate" || item.kind === "sameSpot" || item.kind === "matchOverNotes" || item.kind === "matchDraft" || item.kind === "runTooLong" || item.kind === "coverage" || item.kind === "longTag" || (item.kind === "lockWords" && item.sheetId)
       ? ` <button type="button" class="p-link" data-print-sheet="${escapeAttr(item.sheetId)}">Show me</button>`
-      : item.kind === "noLength" || item.kind === "otherCloset" || item.kind === "fireTyped" || item.kind === "estimateTooLong" || item.kind === "indoorOutside" || item.kind === "offPlan"
+      : item.kind === "noLength" || item.kind === "otherCloset" || item.kind === "fireTyped" || item.kind === "estimateTooLong" || item.kind === "indoorOutside" || item.kind === "offPlan" || item.kind === "sameDoor"
         ? ` <button type="button" class="p-link" data-print-device="${escapeAttr(item.kind === "fireTyped" ? item.clash.deviceId : item.deviceId)}">Show me</button>`
         : item.kind === "noSystems"
         ? ` <button type="button" class="p-link" data-print-show="${escapeAttr(item.sheetId)}" data-print-field="systemsDescription">Show me</button>`
@@ -364,7 +368,7 @@ export function renderPrintDialogHtml(prompt: PrintPrompt, busy = false): string
           </div>
           ${draftsHtml(prompt)}
           ${setHtml(prompt)}
-          ${prompt.revNumber !== undefined ? recordHtml(prompt as RecordFields, disabled) : ""}
+          ${prompt.revNumber !== undefined ? recordHtml(prompt as RecordFields, disabled, prompt.pastClouds) : ""}
           ${lockOutHtml(prompt, disabled)}
           ${overflowHtml(prompt)}
           ${unprintableHtml(prompt)}
