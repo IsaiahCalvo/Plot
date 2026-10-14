@@ -2,6 +2,8 @@ import { floorLabel, floorText } from "../floor-label.ts";
 import { closetsOf } from "../links/types.ts";
 import { deviceField, type Device } from "../device.ts";
 import { doorNameBook, doorPointName } from "../door-schedule.ts";
+import type { SetIssue } from "../front-matter.ts";
+import { issuedNumbers } from "../issued-numbers.ts";
 import { emptyScheduleCopies, scheduleRowsOf } from "../schedule.ts";
 import type { CableSpec as WiringCable, PartKind, PartSpec } from "../typical-gen/types.ts";
 import { compareTypicals, typicalCode, type Typical } from "../typicals.ts";
@@ -75,7 +77,10 @@ export function accessDoors(host: SetScheduleHost): AccessDoor[] {
   const byId = new Map(host.devices.map((device) => [device.id, device]));
   const byName = new Map(host.devices.map((device) => [device.name, device]));
   // One made-up name per door, the panel pages' way (bughunt 12).
-  const book = doorNameBook(host.stencil, rows.map((row) => byId.get(row.deviceId)).filter((device): device is Device => Boolean(device)));
+  const own = panelJob(host as unknown as PanelHost).builds.flatMap((build) => build.ownController);
+  // The intercom doors count too, so a reader door can't take the number an intercom door went out with.
+  const leads = [...rows.map((row) => byId.get(row.deviceId)), ...own.map((door) => door.lead)].filter((device, at, all): device is Device => Boolean(device) && all.indexOf(device) === at);
+  const book = doorNameBook(host.stencil, leads, issuedNumbers(host as { issues?: readonly SetIssue[] }));
   const doors = rows.flatMap((row): AccessDoor[] => {
     const lead = byId.get(row.deviceId);
     if (!lead) return [];
@@ -86,7 +91,6 @@ export function accessDoors(host: SetScheduleHost): AccessDoor[] {
   // A Verkada intercom door (A9) is an access point too, with its strike, contact and REX, though no
   // panel takes it: I01 left the clinic's lobby door out (bughunt 15).
   const seen = new Set(doors.flatMap((door) => door.members.map((device) => device.id)));
-  const own = panelJob(host as unknown as PanelHost).builds.flatMap((build) => build.ownController);
   for (const door of own) {
     if (door.members.some((device) => seen.has(device.id))) continue;
     door.members.forEach((device) => seen.add(device.id));

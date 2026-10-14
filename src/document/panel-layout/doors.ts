@@ -2,6 +2,8 @@ import { floorsApart } from "../floor-label.ts";
 import { gearClosetName, type WallFieldHost } from "../wall-fields/closets.ts";
 import { deviceField, findBlock, type Device, type Stencil } from "../device.ts";
 import { doorHardware, doorNameBook, doorOfHardware, doorPointName, doorRoleOf, isDoorScheduleRow } from "../door-schedule.ts";
+import type { SetIssue } from "../front-matter.ts";
+import { issuedNumbers } from "../issued-numbers.ts";
 import type { Sheet } from "../sheet.ts";
 import type { TypicalSpec } from "../typical-gen/types.ts";
 import { findTypical, type Typical } from "../typicals.ts";
@@ -132,7 +134,7 @@ export function jobDoors(host: PanelHost): JobDoor[] {
   const isLead = (device: Device) =>
     doorRoleOf(host.stencil, device) !== null && (onSchedule(device) || onDoorTypical(device)) ? isDoorScheduleRow(host.stencil, device, attached) : onDoorTypical(device) && !attached.has(device.id);
   const leads = host.devices.filter((device) => !notDoor(device) && isLead(device));
-  const book = doorNameBook(host.stencil, leads);
+  const book = doorNameBook(host.stencil, leads, issuedNumbers(host as { issues?: readonly SetIssue[] }));
   return leads
     .map((lead) => {
       const members = [lead, ...host.devices.filter((device) => attached.get(device.id)?.id === lead.id && device.id !== lead.id)];

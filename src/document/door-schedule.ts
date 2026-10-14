@@ -2,6 +2,7 @@ import { floorLabel } from "./floor-label.ts";
 import { deviceField, findBlock, type Device, type Stencil } from "./device.ts";
 import { doorGroups, doorScope, type DoorGroup } from "./door-groups.ts";
 import type { Sheet } from "./sheet.ts";
+import type { HeldNumbers } from "./issued-numbers.ts";
 
 /**
  * The Door Schedule lists doors, not every piece of access hardware (spec
@@ -140,7 +141,21 @@ const madeName = (floor: number, n: number): string => `D-${floorLabel(floor)}-$
  * PB-1-01 both printed D-1-01 beside the Door D-1-01, on I01, H02 and the
  * Termination Schedule. Made by Claude 2026-10-07; Isaiah may overrule.
  */
-export function doorNameBook(stencil: Stencil, leads: readonly Device[]): Map<string, string> {
+export function doorNameBook(stencil: Stencil, leads: readonly Device[], held: HeldNumbers = new Map()): Map<string, string> {
+  const base = bookOf(stencil, leads, new Map());
+  if (held.size === 0) return base;
+  // A door that still can't have its own number keeps the one it went out with (issued-numbers.ts),
+  // so a door added after an issue takes the next free number instead of pushing it up.
+  const pins = new Map<string, number>();
+  for (const device of leads) {
+    const n = held.get(device.id);
+    if (n === undefined || n === device.sequence || doorRoleOf(stencil, device) === "door") continue;
+    if (base.get(device.id) !== madeName(device.buildingFloor, device.sequence)) pins.set(device.id, n);
+  }
+  return pins.size > 0 ? bookOf(stencil, leads, pins) : base;
+}
+
+function bookOf(stencil: Stencil, leads: readonly Device[], pins: ReadonlyMap<string, number>): Map<string, string> {
   const taken = new Set(leads.filter((device) => doorRoleOf(stencil, device) === "door").map((device) => madeName(device.buildingFloor, device.sequence)));
   const out = new Map<string, string>();
   for (const device of leads) if (doorRoleOf(stencil, device) === "door") out.set(device.id, madeName(device.buildingFloor, device.sequence));
@@ -149,6 +164,14 @@ export function doorNameBook(stencil: Stencil, leads: readonly Device[]): Map<st
     .slice()
     .sort((a, b) => a.buildingFloor - b.buildingFloor || a.seriesId.localeCompare(b.seriesId) || a.sequence - b.sequence);
   for (const device of rest) {
+    const pin = pins.get(device.id);
+    const name = pin === undefined ? "" : madeName(device.buildingFloor, pin);
+    if (!name || taken.has(name)) continue;
+    taken.add(name);
+    out.set(device.id, name);
+  }
+  for (const device of rest) {
+    if (out.has(device.id)) continue;
     let n = device.sequence;
     while (taken.has(madeName(device.buildingFloor, n))) n += 1;
     const name = madeName(device.buildingFloor, n);
