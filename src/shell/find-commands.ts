@@ -24,6 +24,11 @@ function norm(value: string): string {
   return value.toLowerCase().replace(/\s+/g, " ").trim();
 }
 
+function closetScore(words: string, query: string): number {
+  if (!words) return 0;
+  return words === query ? 95 : words.startsWith(query) ? 75 : words.includes(query) ? 45 : 0;
+}
+
 export function findItemCommands(document: PlotDocument, raw: string, moves: FindMoves): FoundCommand[] {
   const query = norm(raw);
   if (query.length < 2) return [];
@@ -38,10 +43,10 @@ export function findItemCommands(document: PlotDocument, raw: string, moves: Fin
     });
   }
   for (const closet of closetsOf(document)) {
-    const name = norm(closet.name);
-    const score = name === query ? 95 : name.startsWith(query) ? 75 : name.includes(query) ? 45 : 0;
-    if (score === 0) continue;
     const room = closet.room ? ` (${closet.room})` : "";
+    // The row reads "IDF 1 (110)", so typing it whole, or the room, finds it too (control sweep 6).
+    const score = Math.max(...[closet.name, `${closet.name}${room}`, closet.room ?? ""].map((words) => closetScore(norm(words), query)));
+    if (score === 0) continue;
     found.push({
       score,
       command: { id: `find:closet:${closet.id}`, label: `${closet.name}${room}`, icon: "network", key: "Closet", run: () => moves.showCloset(closet.id) },

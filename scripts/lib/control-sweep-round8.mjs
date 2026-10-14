@@ -109,6 +109,26 @@ const rowToggle = (control, attr, prep = null) => ({
   },
 });
 
+/** Which rail window is open, and whether the focus sits in it. */
+const windowNow = (page, key) =>
+  page.evaluate((key) => {
+    const pop = document.querySelector(`[data-rail-window-pop="${key}"]`);
+    return { open: Boolean(pop && !pop.hidden), focusIn: Boolean(pop?.contains(document.activeElement)), focus: document.activeElement?.getAttribute("aria-label") ?? "" };
+  }, key);
+
+/** A02's links into its Legend rows: the window opens with the row in focus (it flashed a hidden row before). */
+const legendGo = (control, act) => ({
+  control,
+  expected: "the Legend rows window opens, with that row in focus",
+  run: async (page) => {
+    await openSheet(page, "A2");
+    await act(page);
+    await wait(page, 800);
+    const now = await windowNow(page, "front-legend");
+    return said(now.open && now.focusIn, `window ${now.open ? "open" : "closed"}; focus on "${now.focus}"${now.focusIn ? ", in it" : ""}`);
+  },
+});
+
 export const R8_CHECKS = [
   rowToggle("eye (Hide)", "data-layer-hide"),
   rowToggle("lock", "data-layer-lock"),
@@ -159,4 +179,15 @@ export const ROUND8_SURFACES = [
   },
   printMenu("camera", "Camera Schedule"),
   printMenu("cable", "Cable Schedule"),
+  // Last, so the parts already run keep their surfaces.
+  { name: "A02's links into its Legend rows window", where: "right panel", round: 8, checks: [
+    legendGo("A02's Symbols link (12 kinds)", async (page) => {
+      await visible(page, '.region-right-rail [data-page-go*="front-legend"]').click();
+    }),
+    legendGo("A02: double-click a name on the Legend", async (page) => {
+      const hit = page.locator("[data-open-legend]").first();
+      const b = await hit.boundingBox();
+      await page.mouse.dblclick(b.x + b.width / 2, b.y + b.height / 2);
+    }),
+  ] },
 ];
