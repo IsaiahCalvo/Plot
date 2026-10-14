@@ -117,8 +117,10 @@ export function closetGear(host: WallFieldHost, closet: Closet, closetCount: num
       // A9's contact and REX end on the intercom at the door, never in the closet (bughunt 17).
       if (endsAtTheDoor(host, device, run.code)) continue;
       // The paging head end's own 70 V lines are its speakers' lines, which the speakers already count (bughunt 19).
-      if (run.code === "U1" && systemHead(host as unknown as HomeHost, device) === "pa") continue;
-      runs.set(run.code, (runs.get(run.code) ?? 0) + run.count);
+      const head = run.code === "U1" ? systemHead(host as unknown as HomeHost, device) : null;
+      if (head === "pa") continue;
+      // So are an amplifier's own (V18): G02 read "(5) U1" for four speakers on AMP-1-01 (bughunt 28).
+      if (head !== "amp") runs.set(run.code, (runs.get(run.code) ?? 0) + run.count);
       if (DOOR.test(run.code)) {
         doors.push(device);
       } else if (CAT6.test(run.code)) {

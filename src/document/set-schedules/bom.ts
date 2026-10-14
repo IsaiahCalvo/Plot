@@ -2,7 +2,7 @@ import { floorText } from "../floor-label.ts";
 import type { Device } from "../device.ts";
 import { isWork, statusOf } from "../device-status.ts";
 import { compareTypicals, typicalCode, type Typical } from "../typicals.ts";
-import { cableRunsOf } from "./cable.ts";
+import { cableRunsOf, ownZoneLine } from "./cable.ts";
 import { cablePartText } from "../cable-types.ts";
 import { closetPlanOf, type ClosetSource } from "../closets.ts";
 import { accessDoors } from "./access.ts";
@@ -172,7 +172,7 @@ function cableGroup(host: SetScheduleHost, devices: readonly Device[]): SetGroup
   const ids = new Set(devices.map((device) => device.id));
   const codes = new Map<string, { runs: number; ids: Set<string>; feet: number; measured: number }>();
   for (const run of cableRunsOf(host)) {
-    if (!ids.has(run.deviceId) || !run.code) continue;
+    if (!ids.has(run.deviceId) || !run.code || ownZoneLine(host, run)) continue;
     const entry = codes.get(run.code) ?? { runs: 0, ids: new Set<string>(), feet: 0, measured: 0 };
     entry.runs += 1;
     if (run.feet !== null) {

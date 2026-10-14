@@ -4,7 +4,9 @@ import type { PanelBuild } from "./build.ts";
 export function panelNotes(build: PanelBuild): string[] {
   const notes: string[] = [];
   if (build.family === "verkada") {
-    notes.push("Each Verkada controller comes as one sealed box: its board, power supply and battery are inside. Do not open it to add parts.");
+    // An AC12 runs on PoE with no battery (bughunt 28): a page of AC12s names none.
+    const battery = build.boards.some((b) => b.product.model !== "AC12");
+    notes.push(`Each Verkada controller comes as one sealed box: its board${battery ? ", power supply and battery are" : " and power supply are"} inside. Do not open it to add parts.`);
     const hinged = [...new Set(build.boards.map((b) => b.product.model).filter((m) => m !== "AC12"))];
     if (hinged.length > 0) notes.push(`Leave 2 in clear on the left of each ${hinged.length > 1 ? `${hinged.slice(0, -1).join(", ")} and ${hinged.at(-1)}` : hinged[0]} so its door opens.`);
     notes.push("Locks are wet: each door port's relay powers its lock at 12 VDC. Set the door's voltage switch to 12VDC.");

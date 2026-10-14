@@ -304,17 +304,32 @@ function typeNumber(host: SetScheduleHost, code: string, product: string): numbe
     types = new Map();
     const counts = new Map<string, number>();
     for (const typical of [...host.typicals].sort(compareTypicals)) {
-      for (const part of typical.wiring?.parts ?? []) {
-        const head = HARDWARE_CODE[part.kind];
-        const key = `${head}\u0000${part.productId}`;
-        if (!head || types.has(key)) continue;
-        counts.set(head, (counts.get(head) ?? 0) + 1);
-        types.set(key, counts.get(head)!);
+      const parts = typical.wiring?.parts ?? [];
+      for (const part of parts) {
+        for (const head of [HARDWARE_CODE[part.kind], ...builtIns(part, parts)]) {
+          const key = `${head}\u0000${part.productId}`;
+          if (!head || types.has(key)) continue;
+          counts.set(head, (counts.get(head) ?? 0) + 1);
+          types.set(key, counts.get(head)!);
+        }
       }
     }
     typeCache.set(host.typicals, types);
   }
   return types.get(`${code}\u0000${product}`) ?? 1;
+}
+
+/**
+ * What a lock holds inside it that the door's wiring has no part for: a lock with its own REX
+ * switch is a REX too, as its L2 cable shows; a wireless lock that reads cards (Schlage AD-400,
+ * "Wireless Lock with Card Reader, REX and Door Position Switch") is the door's CR and REX as well
+ * (bughunt 28). Its door position switch is its own part, DC.
+ */
+function builtIns(part: PartSpec, parts: readonly PartSpec[]): string[] {
+  if (HARDWARE_CODE[part.kind] !== "LU") return [];
+  const words = `${part.label} ${part.keyText ?? ""}`;
+  const has = (kind: PartKind) => parts.some((item) => item.kind === kind);
+  return [...(/\bcard reader\b/i.test(words) && !has("cardReader") ? ["CR"] : []), ...(/\bREX\b/.test(words) && !has("rex") ? ["REX"] : [])];
 }
 
 /** "CR(T1),DC(T1),REX(T1),LU(T1)": the door Typical's hardware, else the tags on the plan. */
@@ -326,8 +341,7 @@ function deviceListText(host: SetScheduleHost, door: AccessDoor): string {
     // A man trap's interlock contact (A10) is a second door contact, listed on its own (bughunt 20, Left 2).
     const name = code === "DC" && /interlock/i.test(part.label) ? "DC2" : code;
     const own = `${name}(T${typeNumber(host, code, part.productId)})`;
-    // A lock with its own REX switch is a REX too, as its L2 cable shows.
-    return code === "LU" && /\bREX\b/.test(part.label) && !wiring!.parts.some((item: PartSpec) => item.kind === "rex") ? ["REX(T1)", own] : [own];
+    return [...builtIns(part, wiring!.parts).map((head) => `${head}(T${typeNumber(host, head, part.productId)})`), own];
   });
   const order = ["CR", "DC", "DC2", "REX", "LU", "PB", "DO", "TS"];
   const rank = (code: string): number => order.indexOf(code.split("(")[0]!);

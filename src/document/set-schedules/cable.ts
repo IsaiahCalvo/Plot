@@ -1,7 +1,7 @@
 import { closetsOf } from "../links/types.ts";
 import { estimateFeet } from "./route-estimate.ts";
 import { deviceField, type Device } from "../device.ts";
-import { deviceSystem, type HomeHost } from "../closet-homes.ts";
+import { deviceSystem, systemHead, type HomeHost } from "../closet-homes.ts";
 import { isWork } from "../device-status.ts";
 import type { CableSpec as WiringCable } from "../typical-gen/types.ts";
 import {
@@ -370,6 +370,19 @@ function cabledRuns(host: SetScheduleHost, device: Device): CableRun[] {
  * schedule each read them in one layout pass; every field of the host the
  * same (the model is never changed in place) gives the same runs.
  */
+/**
+ * A paging head end's (V17) or amplifier's (V18) own 70 V zone line is its speakers' line, which
+ * the speakers' rows already carry. Its row stays on the Cable Schedule, naming the zone and
+ * sharing the zone's tag (bughunt 7, decisions audit 5), but the Bill of Materials counts the line
+ * once, as the wall layout does (bughunt 19, 28).
+ */
+export function ownZoneLine(host: SetScheduleHost, run: Pick<CableRun, "code" | "deviceId">): boolean {
+  if (run.code !== "U1") return false;
+  const device = host.devices.find((one) => one.id === run.deviceId);
+  const head = device ? systemHead(host as unknown as HomeHost, device) : null;
+  return head === "pa" || head === "amp";
+}
+
 let runsCache: { key: readonly unknown[]; runs: CableRun[] } | null = null;
 
 export function cableRunsOf(host: SetScheduleHost): CableRun[] {
