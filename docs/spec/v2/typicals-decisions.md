@@ -1127,6 +1127,15 @@ Isaiah asked (2026-10-07) why a separate blue box stood off the title block in T
 - 2026-10-14 (made by Claude, Isaiah may overrule): The Open dialog is titled "Open a job", as the File menu item that opens it says since round 29, and its empty note says "No Projects in the jobs folder yet", as the Projects page does. Before, it said "Open PLT" and "No PLTs".
 - 2026-10-14 (made by Claude, Isaiah may overrule): Sort by Name on the Projects page sorts by the name each row shows, so "School" comes before "School Annex". Before, it sorted by the file name with ".plt", which put "School Annex" first.
 
+### UI audit 35 (`docs/ui/audit-ui/ROUND-35.md`)
+
+- 2026-10-14 (made by Claude, Isaiah may overrule): A tip stays quiet while the file banner already says its words. Pressing a damaged job on the Projects page put "Plot can't open Broken.plt. The file is damaged…" in the banner and the same sentence in the row's tip under the pointer. Now it shows once, in the banner.
+- 2026-10-14 (made by Claude, Isaiah may overrule): On the Projects page the file banner sits under the 48 px bar, as wide as the page's column, and the page moves down by its height while it shows. Before, it covered the "Projects" head, Search and the sort. A phone keeps it at the foot.
+- 2026-10-14 (made by Claude, Isaiah may overrule): A Layer name too long for its row ends in "…" and shows whole on hover. Before, it was clipped mid-word with no way to read it.
+- 2026-10-14 (made by Claude, Isaiah may overrule): A taken Layer name says "A Layer named Cameras already exists. Pick another name.", as a taken Project name does, and the error goes once a rename lands. Before, it said "There is already a Layer named Cameras" and stayed.
+- 2026-10-14 (made by Claude, Isaiah may overrule): Hiding or locking a Layer says "Hid Cameras on B01" or "Locked Cameras on B01": the eye and lock act on the open Sheet only. Before, it said "Hid Cameras · C-1-01 unchanged", naming one Device on the Layer.
+- 2026-10-14 (made by Claude, Isaiah may overrule): Adding a Layer shows no toast. Its row opens with the name selected for typing, and Rayon shows none.
+
 ### Bughunt 30 (`docs/ui/build-v4/BUGHUNT-30.md`)
 
 - 2026-10-14 (made by Claude, Isaiah may overrule): Issue warns when a home run ends more than 15 ft from the tag of the closet it names on the same scaled plan, with Show me on the plan: "The home run to IDF 1 on B01 ends 49 ft from IDF 1's tag, so its cables measure to where the run ends. Drag the run's end to the tag, or move the tag back." Moving a closet's tag leaves its drawn home run where it was, and the Cable Schedule measures to the run's end. 15 ft keeps a run that stops at the closet door quiet. Plot does not move the run itself: he drew it.
