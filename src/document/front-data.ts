@@ -8,6 +8,7 @@ import { deviceSymbol, parseSymbolKey, styleKey, SYMBOL_WORDS, symbolStyleOf, sy
 import { attachmentsOf, frontOf, rfisOf, statusWord, type Abbreviation, type FrontMatter, type PendingRfi, type SetIssue } from "./front-matter.ts";
 import { frontSheetOf } from "./front-sheets.ts";
 import { sheetRevisions } from "./revisions.ts";
+import { setPrintedWords } from "./set-printed-words.ts";
 import { authoredSheets, drawingNumber, setSheets, type Sheet } from "./sheet.ts";
 import { bubblesOn } from "./tag-bubble.ts";
 import { typicalCode, TYPICAL_KIND_INFO, type Typical } from "./typicals.ts";
@@ -282,7 +283,7 @@ function setTexts(host: FrontHost): string[] {
 }
 
 export function abbreviationsFor(host: FrontHost): Abbreviation[] {
-  const listed = abbreviationsInSet(frontOf(host), setTexts(host));
+  const listed = abbreviationsInSet(frontOf(host), setTexts(host), setPrintedWords(host));
   // A Legend row's code the master list lacks (SPK, ST-I, CW) is spelled out
   // here too, so every tag prefix on the plans has a meaning (bughunt 1).
   const front = frontOf(host);

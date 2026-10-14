@@ -17,6 +17,10 @@ import { DEVICE_STATUSES, STATUS_WORDS, statusOf } from "../document/device-stat
 import { anchorBox, clearBarSpot, gridRows, notePickFromGrid, pagePickIds, pageSpots, pickGrid, riserLeftOut, type BarMode, type Box } from "./selection-bar-pick.ts";
 import { selectedDeviceIds } from "../document/select.ts";
 import { typicalOptions } from "./typical-fields.ts";
+import { OPENING_WORD } from "../document/walls.ts";
+import { focusedOpening } from "./wall-focus.ts";
+import { deleteOpening } from "./wall-gestures.ts";
+import { openingOf } from "./wall-tools.ts";
 
 /**
  * Puts the selection bar on the canvas, just above what is picked (below it
@@ -52,7 +56,9 @@ function factsOf(want: Want): SelectionBarFacts {
   // On a riser page, a group on two floors says how many of its Devices the pick left out.
   const elsewhere = want.mode === "page" && d.desk.querySelector(".riser-sheet") ? riserLeftOut(d.document, deviceIdsOf(pick)) : null;
   const one = pick.length === 1 ? pick[0]! : null;
-  const oneName = one?.kind === "device"
+  const door = focusedOpening();
+  const opening = one?.kind === "shape" && door?.wallId === one.id ? openingOf(d.sheet, door.wallId, door.openingId)?.opening : undefined;
+  const oneName = opening ? OPENING_WORD[opening.kind] : one?.kind === "device"
     ? d.document.devices.find((x) => x.id === one.id)?.name
     : one ? shapeWord(d.sheet.shapes.find((s) => s.id === one.id)?.geom as { kind: string; closed?: boolean } | undefined) : undefined;
   return {
@@ -64,6 +70,7 @@ function factsOf(want: Want): SelectionBarFacts {
     readOnly: saveState.get() === "readonly" || panelAction.peek() === null,
     onPlan: want.mode === "plan",
     ...(elsewhere ? { elsewhere } : {}),
+    ...(opening ? { opening: true as const } : {}),
   };
 }
 
@@ -242,7 +249,12 @@ function act(id: SelectionBarAction, button: HTMLElement): void {
   if (id === "duplicate") {
     if (want.mode === "plan") duplicateSelection();
   }
-  else if (id === "delete") document.querySelector<HTMLElement>("[data-delete-selected]")?.click();
+  else if (id === "delete") {
+    // A picked door or window goes on its own; its Wall stays (the Del key and the right-click menu do the same).
+    const door = focusedOpening();
+    if (door && pick.length === 1 && pick[0]!.id === door.wallId) deleteOpening(door);
+    else document.querySelector<HTMLElement>("[data-delete-selected]")?.click();
+  }
   else if (id === "move-sheet") menu(moveToSheetRows(pick, want.fromSheetId));
   else if (id === "closet") menu(closetRows(d, deviceIdsOf(pick)));
   // Typical names run long ("A5 Door, Card Reader, Electric Strike"): a wider list shows them whole.

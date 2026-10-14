@@ -7,7 +7,8 @@ import { chromeState } from "../shell/chrome-state.ts";
 import { panelAction } from "../shell/selection-panel.ts";
 import { PX_PER_IN } from "./camera.ts";
 import type { DeskTool } from "./draw-ui.ts";
-import { draftOpeningWidthIn, focusedOpening, setFocusedOpening, wallDraft } from "./wall-focus.ts";
+import { draftOpeningWidthIn, focusedOpening, setFocusedOpening, setOpeningSwingNext, wallDraft } from "./wall-focus.ts";
+import { paintCommandPrompt } from "../shell/command-bar.ts";
 import { nearestWall, openingGhostSvg, openingOf, placeOn, swingFor } from "./wall-tools.ts";
 import { sheetScale } from "../document/wall-scene.ts";
 import { LAYER_WALLS, OPENING_WORD, type Opening, type WallGeom } from "../document/walls.ts";
@@ -49,6 +50,13 @@ let ctx: Ctx | null = null;
 let anchor: Anchor | null = null;
 let slide: Slide | null = null;
 
+/** Sets or clears the first click, and steps the command bar's words with it. */
+function setAnchor(next: Anchor | null): void {
+  anchor = next;
+  setOpeningSwingNext(next !== null);
+  if (typeof document !== "undefined") paintCommandPrompt(document, "opening", 0);
+}
+
 function paint(svg: string): void {
   const overlay = ctx?.overlay;
   if (!ctx || !overlay) {
@@ -74,7 +82,7 @@ function ghostAt(c: Ctx, point: Point): Anchor | null {
 function place(c: Ctx, ghost: Anchor): void {
   const id = crypto.randomUUID();
   const { kind, offsetIn, widthIn, side, hinge } = ghost.opening;
-  anchor = null;
+  setAnchor(null);
   paint("");
   const once = chromeState().drawRepeat === "once";
   send({ type: "editWalls", sheetId: c.sheet.id, edit: { op: "addOpening", shapeId: ghost.wallId, id, kind, offsetIn, widthIn, side, hinge } }, `Placed a ${OPENING_WORD[kind]}`);
@@ -121,7 +129,7 @@ function onToolDown(event: PointerEvent): void {
     place(c, ghost);
     return;
   }
-  anchor = ghost;
+  setAnchor(ghost);
   paint(openingGhostSvg(ghost.geom, swingFor(ghost.geom, ghost.opening, point)));
 }
 
@@ -215,7 +223,7 @@ function onKey(event: KeyboardEvent): void {
   if (event.key === "Escape" && (anchor || slide)) {
     event.preventDefault();
     event.stopPropagation();
-    anchor = null;
+    setAnchor(null);
     endSlide();
     return;
   }
@@ -240,6 +248,7 @@ let installed = false;
 export function bindWallGestures(next: Ctx): () => void {
   if (ctx?.tool !== next.tool || ctx?.sheet.id !== next.sheet.id) {
     anchor = null;
+    setOpeningSwingNext(false);
   }
   ctx = next;
   if (!installed && typeof window !== "undefined") {

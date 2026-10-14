@@ -22,6 +22,11 @@ export const PAGE_PAD_IN = sheetIn(CONTENT_LEFT_PT);
 /** Schneider's 1.9 pt left padding and a 0.9 pt pad above and below the words, on 11x17 (`paper-tokens.ts`). */
 const CELL_PAD_X = sheetIn(SPACING.cellPaddingLeft);
 const CELL_PAD_Y = sheetIn(0.9);
+/**
+ * A row of stacked terminations pads 2.5 pt above and below, as SE-011 I02's
+ * 36 pt rows hold four lines of 6.74 pt words: the lines never touch the rules (UI audit 29).
+ */
+const STACK_PAD_Y = sheetIn(2.5);
 /** Line pitch: 1.15 times the type, so a one-line row is Schneider's 11.25 pt at 8.24 pt words. */
 const LINE_PITCH = 1.15;
 /** Every table rule is Schneider's Excel "thin", 0.75 pt on 11x17, header and edges included. */
@@ -111,7 +116,8 @@ function lineOf(kind: Line["kind"], cells: readonly string[], widths: readonly n
       ? [[cells[0] ?? ""]]
       : cells.map((cell, index) => (merged[index] ? [""] : kind === "row" && stackedNow[index] ? cell.split(" / ").flatMap((part) => fit(part, index)) : fit(cell, index)));
   const count = Math.max(1, ...wrapped.map((cell) => cell.length));
-  return { kind, raw: cells, cells: wrapped, h: count * lineIn + CELL_PAD_Y * 2, merged };
+  const stacked = kind === "row" && wrapped.some((cell, index) => stackedNow[index] && cell.length > 1);
+  return { kind, raw: cells, cells: wrapped, h: count * lineIn + (stacked ? STACK_PAD_Y : CELL_PAD_Y) * 2, merged };
 }
 
 /** The table's rows as printed lines, each knowing its height, with merged repeats blanked. */
@@ -219,13 +225,12 @@ export function schedulePageItems(layout: ScheduleLayout, pageIndex: number, tit
   // Every cell sits in the middle of its row, as SE-011's do; headers and
   // short codes are centered across the cell too.
   const words = (line: Line, top: number): void => {
-    const count = Math.max(1, ...line.cells.map((cell) => cell.length));
     const at = page.lines.indexOf(line);
     line.cells.forEach((cell, col) => {
       // A merged run (Termination Location down a panel's doors) sits in the middle of the whole run.
       let span = line.h;
       for (let next = at + 1; at >= 0 && next < page.lines.length && page.lines[next]!.merged[col]; next += 1) span += page.lines[next]!.h;
-      const shift = span > line.h ? (span - cell.length * layout.lineIn) / 2 - CELL_PAD_Y : ((count - cell.length) * layout.lineIn) / 2;
+      const shift = span > line.h ? (span - cell.length * layout.lineIn) / 2 - CELL_PAD_Y : (line.h - CELL_PAD_Y * 2 - cell.length * layout.lineIn) / 2;
       const middle = line === layout.header || ((line.kind === "row" || line.kind === "total") && layout.centered[col]);
       cell.forEach((text, at) => {
         if (!text) return;

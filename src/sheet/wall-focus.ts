@@ -21,6 +21,17 @@ export function setFocusedOpening(next: OpeningFocus | null): void {
   focus = next;
 }
 
+let swingNext = false;
+
+/** True between the Opening tool's two clicks: the wall is picked, the swing side is next. */
+export function openingSwingNext(): boolean {
+  return swingNext;
+}
+
+export function setOpeningSwingNext(on: boolean): void {
+  swingNext = on;
+}
+
 /** A picked opening only stands while its Wall is the one thing selected. */
 export function syncOpeningFocus(selectedShapeIds: readonly string[]): void {
   if (focus && !(selectedShapeIds.length === 1 && selectedShapeIds[0] === focus.wallId)) {
