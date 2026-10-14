@@ -1,5 +1,6 @@
 import { isDeviceStatus, type DeviceStatus } from "./device-status.ts";
 import { withDeviceStatus } from "./device-status-apply.ts";
+import { readerDoorParts } from "./door-parts.ts";
 import { applyLinkAction, isLinkAction, LinkError, linksStep, parseLinkLists, type CableRun, type Closet, type Equipment, type FloorRule, type LinkAction } from "./links/index.ts";
 import { moveDevicesToSheetOn } from "./move-to-sheet.ts";
 import { applyEditVerb, type EditVerb } from "./edit-verbs.ts";
@@ -2549,7 +2550,10 @@ function applyActionCore(input: {
           }
         }
       }
-      const devices = withDeviceStatus(document.devices, action.deviceIds, action.status, action.to);
+      // A reader door's contact, REX and motion follow its reader, since its cables carry theirs (bughunt 37): a
+      // reader marked Remove took the door's cables off and left DC-1-04 printing as new work. Relocate moves the reader only.
+      const parts = action.status === "relocate" ? [] : [...readerDoorParts(document)].filter(([, reader]) => action.deviceIds.includes(reader.id)).map(([id]) => id);
+      const devices = withDeviceStatus(document.devices, [...action.deviceIds, ...parts], action.status, action.to);
       return devices === document.devices ? document : withDevices(document, devices, input.now);
     }
     case "setDeviceRotation": {

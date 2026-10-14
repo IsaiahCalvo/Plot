@@ -1,6 +1,7 @@
 import { floorLabel } from "../floor-label.ts";
 import type { Device } from "../device.ts";
 import { blockPlainName } from "../block-words.ts";
+import { isHeadEnd } from "../closet-homes.ts";
 import { isExisting, isRemoved, isWork, STATUS_WORDS } from "../device-status.ts";
 import { blockOf, categoryNameOf, locationOf, sheetOf, type SetColumn, type SetScheduleHost, type SetTable } from "./table.ts";
 
@@ -35,6 +36,16 @@ function deviceWords(host: SetScheduleHost, device: Device): string {
   return blockPlainName(block, series);
 }
 
+/**
+ * What the installer does. Gear that stands in the closet (an ACP, a switch)
+ * has no cable back to the closet: "its cable back to the closet" read wrong
+ * for ACP-1-02 in IDF 1 (bughunt 37).
+ */
+function workWords(host: SetScheduleHost, device: Device): string {
+  if (isHeadEnd(host, device)) return "Remove the Device from the closet. Turn it over to the owner.";
+  return "Remove the Device and its cable back to the closet. Turn it over to the owner.";
+}
+
 export function demoSchedule(host: SetScheduleHost): SetTable {
   const rows = demoDevices(host).map((device) => ({
     deviceIds: [device.id],
@@ -44,7 +55,7 @@ export function demoSchedule(host: SetScheduleHost): SetTable {
       locationOf(device, host),
       deviceWords(host, device),
       device.description,
-      "Remove the Device and its cable back to the closet. Turn it over to the owner.",
+      workWords(host, device),
       sheetOf(device),
     ],
   }));
