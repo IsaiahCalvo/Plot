@@ -145,7 +145,13 @@ export interface TerminationRow {
 export function terminationRows(landing: Landing): TerminationRow[] {
   const spec = landing.door.wiring;
   if (!spec) return [];
-  const label = (part: string, terminal: string): string => `${spec.parts.find((p) => p.id === part)?.label ?? part} ${sign(terminal)}`;
+  const label = (part: string, terminal: string): string => {
+    const name = spec.parts.find((p) => p.id === part)?.label ?? part;
+    // A terminal that starts with the part's last word says it once: "Magnetic Lock +", not "Magnetic Lock Lock +" (bughunt 27).
+    const last = name.split(" ").pop()!;
+    const rest = terminal.startsWith(`${last} `) && name.includes(" ") ? terminal.slice(last.length + 1) : terminal;
+    return `${name} ${sign(rest)}`;
+  };
   return spec.cables
     .filter((c) => c.home && !c.plugTo)
     .flatMap((c) =>

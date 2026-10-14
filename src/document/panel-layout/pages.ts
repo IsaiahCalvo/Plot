@@ -1,7 +1,7 @@
 import type { Drawing } from "../typical-gen/geometry.ts";
 import { budgetTable, terminationTable, type SheetOf } from "./draw-tables.ts";
 import { h01Tables, type DetailOf } from "./schedules.ts";
-import type { PanelBuild } from "./build.ts";
+import type { Landing, PanelBuild } from "./build.ts";
 import { columnWidths, drawTable, FACE, Ink, PT, ROW_IN, TABLE_TITLE_BASELINE_IN, type Table } from "./draw-kit.ts";
 import { SCHEDULE_LEFT_IN11, SCHEDULE_TITLE_BASELINE_IN11 } from "../schedule-title.ts";
 import { PAGE_DRAWING_SCALE, titleBaselineIn, TYPE } from "../paper-tokens.ts";
@@ -9,7 +9,7 @@ import { Key } from "./draw-key.ts";
 import { drawEnclosure } from "./draw-enclosure.ts";
 import { drawVerkada } from "./draw-verkada.ts";
 import { drawAmag } from "./draw-amag.ts";
-import { drawWiring, wiringHeight } from "./draw-wiring.ts";
+import { drawWiring, wiringHeight, wiringWidth } from "./draw-wiring.ts";
 import { FAMILY_WORDS, panelTypeOf, type PanelJob, type PanelType } from "./index.ts";
 import { panelNotes } from "./notes.ts";
 
@@ -133,21 +133,63 @@ function drawViews(ink: Ink, build: PanelBuild, key: Key, zone: { x: number; y: 
 /** Width the right column needs: its tables, and room for Typical Terminations. */
 const WIRING_W = 3.6;
 
+/** Room between two columns of Typical Terminations. */
+const GAP = 0.3;
+/** How wide a diagram draws in one of two columns; its title takes two lines there. */
+const NARROW_W = 3.4;
+/** The panel views keep this share of the page beside two columns. */
+const VIEWS_MIN_TWO = 0.3;
+
+/** The panel's door types, each by its first door on a board: one Typical Terminations each. */
+function doorTypes(build: PanelBuild): Landing[] {
+  const seen = new Set<string>();
+  return build.landings.filter((landing) => {
+    const t = landing.door.typical;
+    if (!t || seen.has(t.id) || !landing.board) return false;
+    seen.add(t.id);
+    return true;
+  });
+}
+
+/**
+ * The width of each of two Typical Terminations columns, when the door types
+ * run past the page's foot in one and two fit beside each other with the
+ * panel views kept to 40 percent of the page; else 0, one column (bughunt 27).
+ */
+function twoColumns(tables: readonly Table[], kinds: readonly Landing[], top: number, w: number, h: number): number {
+  if (kinds.length < 2) return 0;
+  const probe = new Ink();
+  let y = top;
+  for (const table of tables) y = drawTable(probe, 0, y, table, columnWidths(table)) + 0.35;
+  // The one column as it would draw: when every door type fits, nothing changes.
+  let fits = true;
+  for (const landing of kinds) {
+    if (y + wiringHeight(landing) > h - 0.3) fits = false;
+    if (!fits) break;
+    y = drawWiring(probe, landing, 0, y, WIRING_W) + 0.3;
+  }
+  if (fits) return 0;
+  const colW = Math.max(...kinds.map((landing) => wiringWidth(landing, NARROW_W, true)));
+  return colW * 2 + GAP <= w - LEFT - MARGIN - 0.6 - w * VIEWS_MIN_TWO ? colW : 0;
+}
+
 function drawType(ink: Ink, type: PanelType, w: number, h: number, sheetOf: SheetOf): void {
   const build = type.builds[0]!;
   // "ACP-1-01 in MDF (120)": the room may carry its own brackets (first-use ruling 2026-10-03).
   const others = type.builds.map((b) => (b.panel.room ? `${b.panel.tag} in ${b.panel.room}` : b.panel.tag));
   ink.para(LEFT, 0.42, `${FAMILY_WORDS[build.family]}. Typical for: ${others.join(", ")}.`, w * 0.9, PT.body);
   const tables = build.family === "lens" ? [] : [terminationTable(build, sheetOf), budgetTable(build)];
-  const rightW = Math.max(WIRING_W, ...tables.map((t) => columnWidths(t).reduce((sum, v) => sum + v, 0)));
+  const top = 0.6;
+  const kinds = doorTypes(build);
+  const narrow = twoColumns(tables, kinds, top, w, h);
+  const rightW = Math.max(WIRING_W, narrow ? narrow * 2 + GAP : 0, ...tables.map((t) => columnWidths(t).reduce((sum, v) => sum + v, 0)));
   // The views take the rest of the width and every inch of height the key and notes leave, as SEC-H03 fills its page.
   // The views give up width before the tables cross the frame: a wide Power Budget took the page past it (bughunt 25).
-  const leftW = Math.max(w * 0.4, w - LEFT - MARGIN - 0.6 - rightW);
+  const leftW = Math.max(w * (narrow ? VIEWS_MIN_TWO : 0.4), w - LEFT - MARGIN - 0.6 - rightW);
   // The drawing title centers over the panel views, as SEC-H03 centers its own and the detail Sheets center theirs (UI audit 2).
   ink.text(LEFT + leftW / 2, PANEL_TITLE_BASELINE_IN, `Panel Type ${type.letter} – Layout Details (${build.panel.tag})`, PT.title, { anchor: "middle", bold: true });
   const trial = new Ink();
   const trialKey = new Key();
-  const top = 0.6;
   const firstY = drawViews(trial, build, trialKey, { x: LEFT, y: top, w: leftW, h: h * 0.56 });
   const words = drawKeyNotes(trial, trialKey, build, firstY, leftW) - firstY;
   const key = new Key();
@@ -159,15 +201,25 @@ function drawType(ink: Ink, type: PanelType, w: number, h: number, sheetOf: Shee
   for (const table of tables) {
     ry = drawTable(ink, rx, ry, table, columnWidths(table)) + 0.35;
   }
-  const seen = new Set<string>();
   const left: string[] = [];
-  for (const landing of build.landings) {
-    const t = landing.door.typical;
-    if (!t || seen.has(t.id) || !landing.board) continue;
-    seen.add(t.id);
-    // A door type with no room for its diagram is named, not left out (bughunt 26): I01 lists every door's terminations.
-    if (left.length > 0 || ry + wiringHeight(landing) > h - 0.3) left.push(`${landing.door.gateway ? "Gateway" : "Door"} Type ${t.family}${t.number} (${landing.door.name})`);
-    else ry = drawWiring(ink, landing, rx, ry, rw) + 0.3;
+  // A door type with no room for its diagram is named, not left out (bughunt 26): I01 lists every door's terminations.
+  const typeName = (landing: Landing): string => `${landing.door.gateway ? "Gateway" : "Door"} Type ${landing.door.typical!.family}${landing.door.typical!.number} (${landing.door.name})`;
+  if (narrow) {
+    // Too many door types for one column: a second column to its right, as Schneider runs a long table on (bughunt 27).
+    const startY = ry;
+    let column = 0;
+    let end = ry;
+    for (const landing of kinds) {
+      if (left.length === 0 && ry + wiringHeight(landing, true) > h - 0.3 && column === 0) [column, end, ry] = [1, ry, startY];
+      if (left.length > 0 || ry + wiringHeight(landing, true) > h - 0.3) left.push(typeName(landing));
+      else ry = drawWiring(ink, landing, rx + column * (narrow + GAP), ry, NARROW_W, true) + 0.3;
+    }
+    ry = Math.max(ry, end);
+  } else {
+    for (const landing of kinds) {
+      if (left.length > 0 || ry + wiringHeight(landing) > h - 0.3) left.push(typeName(landing));
+      else ry = drawWiring(ink, landing, rx, ry, rw) + 0.3;
+    }
   }
   for (const name of left) {
     if (ry + 0.2 > h - 0.1) break;
