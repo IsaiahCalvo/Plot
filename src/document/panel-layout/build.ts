@@ -155,7 +155,8 @@ export function typedVerkadaBoard(model: string): Board | null {
  * Door 1 and three wired doors (ruling 2026-10-03, made by Claude, Isaiah may overrule).
  */
 function verkadaBoards(model: string, count: number, intercoms: number, pims = false): { boards: Board[]; fixed: boolean } {
-  if (count === 0 && intercoms > 0) return { boards: [], fixed: false };
+  // A typed Model Plot knows stays known with only an intercom on the panel: Issue said "Plot doesn't know AC12" (bughunt 28).
+  if (count === 0 && intercoms > 0) return { boards: [], fixed: !!typedVerkadaBoard(model) };
   const typed = typedVerkadaBoard(model);
   if (typed) return { boards: [typed], fixed: true };
   const byModel = { AC12: VERKADA_AC12, AC42: VERKADA_AC42, AC43: pims ? VERKADA_AC42 : VERKADA_AC43, AC62: VERKADA_AC62 };

@@ -15,6 +15,10 @@ import { closetGear } from "../src/document/wall-fields/gear.ts";
 import { setWarnings, setWarningText } from "../src/document/issue-checks.ts";
 import { nextDuplicateFloor } from "../src/sheet/duplicate-ui.ts";
 import type { Typical } from "../src/document/typicals.ts";
+import { panelJob } from "../src/document/panel-layout/index.ts";
+import { boardRows } from "../src/document/panel-layout/schedules.ts";
+import { panelNotes } from "../src/document/panel-layout/notes.ts";
+import { cameraSchedule } from "../src/document/set-schedules/camera.ts";
 
 let root = "";
 
@@ -103,5 +107,53 @@ describe("bughunt 28: bughunt 27's left list", () => {
     const row = (door: string) => table.groups.flatMap((group) => group.rows).find((one) => one.cells.includes(door))!.cells[list];
     expect(row("100")).toBe("CR(T1),DC(T1),REX(T1),LU(T1)");
     expect(row("104")).toBe("CR(T2),DC(T2),REX(T2),LU(T2)");
+  });
+});
+
+describe("bughunt 28: a two-building campus with a guard booth and a gate", () => {
+  /** A guard booth on a site plan: its door on its own AC12, its camera, the gate's intercom. */
+  async function booth(job: string): Promise<void> {
+    await ok("job", "new", job, "--name", job);
+    await ok("sheet", "title", job, "B01", "--field", "drawingTitle", "--value", "Site Plan");
+    await ok("device", "add", job, "--block", "CR", "--sheet", "B01", "--at", "6,8", "--door", "G1");
+    await ok("device", "add", job, "--block", "ACP", "--sheet", "B01", "--at", "4,8");
+    await ok("panel", "set", job, "ACP-1-01", "--model", "AC12");
+    await ok("panel", "assign", job, "CR-1-01", "--panel", "ACP-1-01");
+    await ok("device", "add", job, "--block", "IC", "--sheet", "B01", "--at", "9,9", "--typical", "D2", "--door", "GATE");
+  }
+
+  it("says an AC12 runs on PoE, with no battery, on H01 and its Panel Type page", async () => {
+    await booth("Booth");
+    const job = panelJob(docOf("Booth") as never);
+    const build = job.builds.find((b) => b.panel.tag === "ACP-1-01")!;
+    expect(boardRows([build], () => "A1 (L01)")[0]![5]).toBe("PoE");
+    expect(panelNotes(build)[0]).toBe("Each Verkada controller comes as one sealed box: its board and power supply are inside. Do not open it to add parts.");
+  });
+
+  it("points a copied site plan's door at the copied panel, not the source's", async () => {
+    await booth("Copy");
+    await ok("sheet", "duplicate", "Copy", "B01", "--floor", "1");
+    const doc = docOf("Copy");
+    const copy = doc.devices.find((d) => d.name === "CR-1-02")!;
+    expect(copy.fields?.panel).toBe("ACP-1-02");
+    // The source door keeps its own panel, and no panel's typed AC12 reads as unknown.
+    expect(doc.devices.find((d) => d.name === "CR-1-01")!.fields?.panel).toBe("ACP-1-01");
+    expect(panelJob(doc as never).findings.filter((f) => f.text.startsWith("Model unknown"))).toEqual([]);
+  });
+
+  it("knows a typed AC12 with only the gate's intercom on it", async () => {
+    await booth("Gate");
+    await ok("device", "delete", "Gate", "CR-1-01");
+    const job = panelJob(docOf("Gate") as never);
+    expect(job.findings.filter((f) => f.text.startsWith("Model unknown"))).toEqual([]);
+  });
+
+  it("prints Open to Structure for a fisheye in a warehouse, as for its domes", async () => {
+    await ok("job", "new", "Deck", "--name", "Deck");
+    await ok("device", "add", "Deck", "--block", "Verkada CF83-E", "--sheet", "B01", "--at", "6,8", "--location", "Warehouse 200");
+    await ok("device", "add", "Deck", "--block", "Verkada CD43", "--sheet", "B01", "--at", "8,8", "--location", "Warehouse 200");
+    const table = cameraSchedule(docOf("Deck") as never);
+    const col = table.columns.findIndex((c) => c.header === "Ceiling Type");
+    expect(table.groups.flatMap((g) => g.rows).map((r) => r.cells[col])).toEqual(["Open to Structure", "Open to Structure"]);
   });
 });

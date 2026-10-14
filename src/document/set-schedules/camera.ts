@@ -268,7 +268,7 @@ export function cameraMounting(host: SetScheduleHost, device: Device): [string, 
 /** The mount's ceiling guess, but Concrete Slab in a garage and Open to Structure in a warehouse. */
 function garageCeiling(host: SetScheduleHost, device: Device): string {
   const word = mountCeilingWord(host, device);
-  if (!word) return word;
+  // The room decides even when the mount names no ceiling: a fisheye on a warehouse's deck printed a blank beside its domes (bughunt 28).
   return inGarage(host, device) ? "Concrete Slab" : inOpenStructure(host, device) ? "Open to Structure" : word;
 }
 
