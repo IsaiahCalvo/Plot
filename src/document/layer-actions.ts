@@ -64,7 +64,7 @@ function addLayer(host: LayerHost, action: Extract<LayerAction, { type: "addLaye
   const name = (action.name ?? "").trim().replace(/\s+/g, " ") || nextLayerName(host.layers);
   if (name.length > 60) throw new Error("Keep a Layer name under 60 letters");
   if (host.layers.some((layer) => layer.name.toLowerCase() === name.toLowerCase())) {
-    throw new Error(`There is already a Layer named ${name}`);
+    throw new Error(`A Layer named ${name} already exists. Pick another name.`);
   }
   const id = action.id ?? `layer-${crypto.randomUUID()}`;
   if (host.layers.some((layer) => layer.id === id)) throw new Error("That Layer is already in this Project");

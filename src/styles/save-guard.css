@@ -88,3 +88,20 @@
     width: calc(100vw - 32px);
   }
 }
+
+/* On the Projects page the banner sits under the 48px bar, and the page moves
+   down by its height, so it covers neither the "Projects" head nor a row
+   (UI audit 35). The banner sets --save-banner-h as it grows or wraps. A phone
+   keeps it at the foot, where it covers nothing. */
+@media (min-width: 601px) {
+  /* As wide as the page's column (720 less its 16px sides), edges in line. */
+  body:has(.desk-stack.is-landing) .save-banner {
+    top: calc(48px + var(--sp-3));
+    width: min(688px, calc(100vw - 2 * var(--sp-4)));
+    max-width: none;
+  }
+
+  body:has(> .save-banner:not([hidden])) .is-landing .landing-body {
+    padding-top: calc(var(--sp-3) + var(--save-banner-h, 0px) + var(--sp-4));
+  }
+}

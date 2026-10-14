@@ -178,6 +178,13 @@ export function bindLayersPanel(input: {
 }): void {
   const rename = (layerId: string, name: string): void => input.onRename?.(layerId, name);
   input.root.querySelectorAll<HTMLElement>(".layer-row[data-layer-id]").forEach((row) => {
+    // A name cut short by the row's buttons shows whole on hover; one that fits
+    // gets no tip (UI audit 35, as round 26 did for Typical names).
+    row.querySelector<HTMLElement>(".layer-name")?.addEventListener("pointerover", (event) => {
+      const name = event.currentTarget as HTMLElement;
+      if (name.scrollWidth > name.clientWidth + 1) name.dataset.tip = name.textContent ?? "";
+      else delete name.dataset.tip;
+    });
     row.addEventListener("dblclick", (event) => {
       if (!input.onRename || (event.target instanceof Element && event.target.closest("button, input"))) return;
       startRename(row, rename);

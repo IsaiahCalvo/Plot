@@ -739,6 +739,10 @@ function toastWorthy(message: string, kind: "ok" | "error"): boolean {
   if (/^(Opening|Symbol|Stroke|Block|Floor|Device|Shape|Dimension|Wall|Walls|Text) (moved|changed|turned|resized|updated)$/.test(message)) {
     return false;
   }
+  // A new Layer opens its name for typing in the list, which says it (UI audit 35).
+  if (message === "Added a Layer") {
+    return false;
+  }
   if (/^(Drew|Placed|Moved|Pasted|Updated|Saved|Erased|Carved|Trimmed|Resized|Rotated|Scaled|Mirrored|Picked|Nothing in that pick|Grouped|Ungrouped|Nudged|Duplicated|Dropped|Aligned|Deleted \d+ Shapes?|Deleted the (pick|Shape)|Changed|Edited)\b/.test(message)) {
     return false;
   }
@@ -1535,6 +1539,8 @@ function bind(): void {
         if (!state.document) return;
         try {
           state.document = applyTracked({ document: state.document, action: { type: "renameLayer", layerId, name } });
+          // A taken name's error goes once a rename lands (UI audit 35).
+          if (state.statusKind === "error") setStatus("");
           saveSoon("Saved");
         } catch (error) {
           setStatus(error instanceof Error ? error.message : "Plot can't rename that Layer", "error");
@@ -4664,16 +4670,17 @@ async function setLayer(patch: { layerId: string; hidden?: boolean; locked?: boo
       });
     }
     const name = state.document.layers.find((layer) => layer.id === patch.layerId)?.name ?? "Layer";
-    const device = state.document.devices.find((item) => item.layerId === patch.layerId);
+    // The eye and lock act on this Sheet only, so the toast names it (UI audit 35).
+    const where = drawingNumber(state.selectedSheetId);
     // The eye and lock answer at once, then the file saves (UI audit 23): drawn only after the save, a slow save
     // left the Layer showing and its button unpressed, so a second press asked for the same state again.
     render();
     await persistOpen("Saved Layers");
     setStatus(
       patch.hidden
-        ? `Hid ${name}${device ? ` · ${device.name} unchanged` : ""}`
+        ? `Hid ${name} on ${where}`
         : patch.locked
-          ? `Locked ${name}`
+          ? `Locked ${name} on ${where}`
           : `Updated ${name}`,
     );
   } catch (error) {
