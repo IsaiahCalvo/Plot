@@ -109,9 +109,12 @@ export const SELECTION_SURFACES = [
       await page.waitForTimeout(200);
     }
   }),
+  // The frame pick is screen-only (frame-pick.ts) and the right rail redesign shows the page with it,
+  // not a Viewport card: the setup checks the frame shows picked instead (sweep 6).
   pick("viewport", async (page) => {
     await clickCenterOf(page, "[data-viewport-edge]");
-  }),
+    if (!(await page.locator("[data-viewport-edge].is-picked").count())) throw new Error("the Viewport frame is not picked");
+  }, { anyPanel: true }),
   pick("title block", async (page) => {
     const b = await page.locator("[data-title-block]").first().boundingBox();
     await page.mouse.dblclick(b.x + b.width / 2, b.y + b.height / 2);
