@@ -156,7 +156,7 @@ const zoneCache = new WeakMap<readonly Device[], { sections: unknown; rooms: Rec
  * prints as the Termination Location column prints that closet, "MDF (120)",
  * so one row never names one room two ways (Schneider fidelity audit).
  */
-function closetWords(typed: string, host: object): string {
+export function closetWords(typed: string, host: object): string {
   const closets = (host as Partial<LinkLists>).closets ?? [];
   const squash = (value: string) => value.toLowerCase().replace(/[^a-z0-9]/g, "");
   const want = squash(typed);

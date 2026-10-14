@@ -21,7 +21,7 @@ export function rebuildClosets({ plot, job, pages, facts, scratch }) {
   out.push(`Closets from the riser: ${closets.map((c) => `${c.name} (${c.room})`).join(", ")}.`);
 
   // Each Device's closet: the Patching Schedule's heading, else the riser group it hangs in
-  // ("To Card Readers (Typ. of 1): CR-1-06" under IDF 1), else the Cable Schedule's termination.
+  // ("To Card Reader (Typ. of 1): CR-1-06" under IDF 1), else the Cable Schedule's termination.
   const home = new Map();
   for (const row of facts.patching) if (row.closet) home.set(row.Tag, row.closet);
   for (const [tag, closet] of riserHomes(riser)) if (!home.has(tag)) home.set(tag, closet);

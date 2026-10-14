@@ -54,7 +54,7 @@ describe("the riser at Schneider's scale", () => {
     let next = doc;
     const camera = next.devices.find((device) => device.buildingFloor === 3)!;
     next = act(next, { type: "dropDevice", sheetId: "B3", blockId: "block-cr", xIn: 9, yIn: 9 });
-    const reader = buildRiserModel(next).groups.find((group) => group.head.startsWith("To Card Readers"))!;
+    const reader = buildRiserModel(next).groups.find((group) => group.head.startsWith("To Card Reader"))!;
     expect(reader.codeText).toBe("Cable not set");
     expect(reader.missing).toBe(true);
     const words = texts(riserItemsForSheet(next, riserSheets(next)[0]!));

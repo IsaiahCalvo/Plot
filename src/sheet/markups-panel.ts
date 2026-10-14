@@ -124,13 +124,13 @@ export function renderMarkupsListHtml(input: { document: PlotDocument; sheet: Sh
     const layer = layers.get(shape.layerId) ?? "";
     const hay = `${kind.word} ${detail} ${layer}`.toLowerCase();
     return `<li data-markup-group="${kind.group}" data-markup-hay="${esc(hay)}"><button type="button" class="ml-row${strayShapes.has(shape.id) ? " is-stray" : ""}" data-markup="${esc(shape.id)}" aria-pressed="${picked.has(shape.id)}">
-      ${icon(strayShapes.has(shape.id) ? "warn" : kind.glyph, 14)}<span class="ml-type">${esc(kind.word)}</span><span class="ml-detail">${esc(detail)}</span>
+      ${icon(strayShapes.has(shape.id) ? "warn" : kind.glyph, 14)}<span class="ml-type">${esc(kind.word)}</span><span class="ml-detail"${detail ? ` title="${esc(detail)}"` : ""}>${esc(detail)}</span>
       <span class="ml-layer">${esc(layer)}</span><span class="ml-time num">${esc(added.get(shape.id) ?? "")}</span></button></li>`;
   }).join("");
   const options = GROUPS.map(([id, label]) => `<option value="${id}" ${id === filter.group ? "selected" : ""}>${label}</option>`).join("");
   return `<div class="ml" data-markups>
     <div class="ml-filter">
-      <input type="search" class="ml-search" data-markup-search placeholder="Filter by type, text or Layer" value="${esc(filter.text)}" aria-label="Filter markups" />
+      <label class="p-search">${icon("search", 14)}<input type="search" data-markup-search placeholder="Filter by type, text or Layer" value="${esc(filter.text)}" aria-label="Filter markups" autocomplete="off" spellcheck="false" /></label>
       <span class="pp-select"><select data-markup-group-pick aria-label="Type">${options}</select><svg class="pp-caret" viewBox="0 0 12 12" aria-hidden="true"><path d="m3 4.5 3 3 3-3"/></svg></span>
     </div>
     ${strayHtml(input.document, sheet, strays)}

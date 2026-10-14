@@ -1,5 +1,6 @@
 import { printColumnsOf, type TableView } from "./schedule-placement.ts";
 import type { PatchingLine, PatchingRowView } from "./patching.ts";
+import { closetWords } from "./set-schedules/table.ts";
 
 /**
  * What the Patching Schedule prints (slice 12 leftover): the same Print
@@ -61,8 +62,10 @@ export function patchingExcelKeys(host: object): PatchingPrintKey[] {
  * A blank Description prints the Device's Block name ("Fixed Camera"), on paper only: the
  * Excel file and the grid keep what was typed, so a round trip changes nothing (UI audit 15).
  */
-export function patchingPrintCell(row: PatchingRowView, key: PatchingPrintKey): string {
+export function patchingPrintCell(row: PatchingRowView, key: PatchingPrintKey, host?: object): string {
   if (key === "description" && !row.description.trim()) return row.blockName ?? "";
+  // A typed "MDF 120" prints as its closet heading does, "MDF (120)" (UI audit 28).
+  if (key === "location" && host) return closetWords(row.location, host);
   return row[key];
 }
 

@@ -160,7 +160,7 @@ describe("C1: a wireless lock lands on its gateway, the gateway on the panel", (
 
   it("the riser names the gateway, not the locks", () => {
     const words = buildRiserModel(withClosets(lockJob("LP1502"), [{ id: "mdf", name: "MDF", floor: 1 }]) as never).groups.map((g) => g.head);
-    expect(words.some((w) => /^To Schlage PIM400-485 Gateways \(Typ\. of 1\):/.test(w))).toBe(true);
+    expect(words.some((w) => /^To Schlage PIM400-485 Gateway \(Typ\. of 1\):/.test(w))).toBe(true);
     expect(words.some((w) => /Wireless Locks/.test(w))).toBe(false);
   });
 });

@@ -16,7 +16,7 @@ import { findTypical, typicalCode, type Typical } from "../typicals.ts";
 import { isGatewaySpec } from "../panel-layout/wireless.ts";
 import { panelFor, type SetScheduleHost } from "../set-schedules/table.ts";
 import { panelClosetOf } from "../set-schedules/where.ts";
-import { addCables, cableCountText, groupWord, missingCableText, specItems, tagRange } from "./riser-words.ts";
+import { addCables, cableCountText, groupWord, missingCableText, singularWord, specItems, tagRange } from "./riser-words.ts";
 import { closetsOf } from "../links/types.ts";
 
 /**
@@ -117,7 +117,7 @@ function groupHead(host: RiserHost, devices: readonly Device[]): string {
   const link = first.typical;
   const wiring = link?.kind === "ref" ? findTypical(host.typicals, link.typicalId)?.wiring : undefined;
   const word = gear?.role !== "gateway" ? plain : wiring && !isGatewaySpec(wiring) ? `${plain} with PIM` : `${gear.product || "Wireless"} Gateways`;
-  return `To ${word} (Typ. of ${devices.length}):`;
+  return `To ${devices.length === 1 ? singularWord(word) : word} (Typ. of ${devices.length}):`;
 }
 
 /** "A1", "L,D1", "(2) A1": one Device's codes, as the tick on its branch says them. */

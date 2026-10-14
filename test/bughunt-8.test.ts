@@ -29,7 +29,7 @@ describe("a gateway Block he made with no Category", () => {
     await ok("device", "add", JOB, "--block", "ACP", "--sheet", "B02", "--at", "20,5", "--model", "AC41");
     await ok("device", "add", JOB, "--block", "GW", "--sheet", "B02", "--at", "12,8");
     const riser = JSON.stringify(await ok("riser", "show", JOB));
-    expect(riser).toContain("To Schlage PIM400-485 Gateways (Typ. of 1): GW-2-01");
+    expect(riser).toContain("To Schlage PIM400-485 Gateway (Typ. of 1): GW-2-01");
   });
 });
 
