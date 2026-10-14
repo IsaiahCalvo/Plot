@@ -31,7 +31,9 @@ export async function sweepBrowser({ url, recycleEvery = 40 }) {
   const newPage = async () => {
     await page?.close().catch(() => {});
     const fresh = await context.newPage();
-    fresh.on("dialog", (dialog) => dialog.dismiss().catch(() => {}));
+    // Leave on "Leave site?": a dismissed beforeunload stopped the next fresh job's load, and the try
+    // read "browser closed" (sweep 6, a custom table's Paste with its save still pending).
+    fresh.on("dialog", (dialog) => (dialog.type() === "beforeunload" ? dialog.accept() : dialog.dismiss()).catch(() => {}));
     fresh.on("crash", () => console.log("  (the page crashed: the next try starts a new one)"));
     page = fresh;
     return fresh;
