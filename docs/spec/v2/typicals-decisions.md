@@ -1088,3 +1088,11 @@ Isaiah asked (2026-10-07) why a separate blue box stood off the title block in T
 - 2026-10-14 (made by Claude, Isaiah may overrule): A picked Dimension that is tied to nothing reads "Not linked" as plain words, as Length does. Before, it sat in a grey box like a field you could type in. A tied Dimension keeps its box with the Unlink button.
 - 2026-10-14 (made by Claude, Isaiah may overrule): With Pen or Freehand armed, the command bar says "Drag to draw". Before, it said "Set the first point", but both tools draw as you drag, not by points.
 - 2026-10-14 (made by Claude, Isaiah may overrule): The command bar sets the word it asks for in bold, but not the comma after it: "Set the first **point**, where this plan stops".
+
+### UI audit 31 (`docs/ui/audit-ui/ROUND-31.md`)
+
+- 2026-10-14 (made by Claude, Isaiah may overrule): With a door or window picked, the right-click menu says "Hide the Openings Layer" and "Lock the Openings Layer", and they act on that Layer. Isolate, Match Layer and Move to Layer are gone for a door, since the panel shows its Layer as fixed words. Before, the menu said "Hide its Layer" and acted on the Wall's Layer.
+- 2026-10-14 (made by Claude, Isaiah may overrule): Hiding the Openings Layer from that menu lets go of the door, so the Wall stays picked. Before, the panel kept showing a door you could no longer see.
+- 2026-10-14 (made by Claude, Isaiah may overrule): Dimension and Measure say "Set the start point", "Set the first point", "Set the next point", as the draw tools do. Before, they said "Click".
+- 2026-10-14 (made by Claude, Isaiah may overrule): The Text box Size list reads 4.5, 5, 6.3, 8, 10, 12, 18 and 24 pt. The sizes stored and printed stay Schneider's (5.04, 6.29, 9.96 pt). A size off the list still shows two places, so an old 4.47 pt box doesn't read as 4.5.
+- 2026-10-14 (made by Claude, Isaiah may overrule): A Sheet's right-click menu leaves "Floor in the building" off a page Plot makes (Cover, Legend, Drawing List, schedules, details), as the right panel already does. Plan Sheets and Sheets you draw keep it.
