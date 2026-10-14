@@ -4,7 +4,7 @@
 
 ## How I checked
 
-- **Gates first.** Round 39 had not rerun every gate after bug hunt 36's last merge, so I ran tsc and the full vitest before any edit (see Gates).
+- **Gates first.** Round 39 had not rerun every gate after bug hunt 36's last merge, so I started tsc and the full vitest on round 39's tip before my first edit: tsc clean, 4301 passed, 3 skipped, none failed. Nothing from that merge needed fixing.
 - **A dev server** on a throwaway jobs root inside the worktree holding the Sample School and its "Messy" copy (`scripts/audit-ui-38-job.ts`, written fresh before each run). Driven by `scripts/audit-ui-40-look.mjs` at 1366 x 768, 1024 x 768 and 390 x 844 (touch). It presses Print this draft on Messy's B02 with the job folder's copy held back 5 seconds, reads the button, Issue and the Sheet menu's item while it prints, then again after. Then it opens Typicals > Cable Types and types a blank code, a taken code (A4) and "abc" as the longest run on A1, pressing Enter and then Esc each time; presses Add Cable Type; and presses Delete on A1. No page errors at any size, and no sideways scroll at 390. The Typicals panel is not on the phone (left for Isaiah), so Cable Types was looked at on desktop only. The "before" pictures ran the same script on round 39's code. Server restarted after each edit; server and jobs folder deleted after.
 - **Pictures** are in `round-40/`. `after-*` is after; `*-pair.png` shows before on the left (or top) and after on the right (or under) the red bar. `a*` Print this draft, `b*` Cable Types. `scripts/audit-ui-40-pairs.py` makes the pairs.
 
@@ -36,7 +36,10 @@
 
 ## Gates
 
-GATES_PLACEHOLDER
+- `tsc`: clean.
+- Full vitest, one worker, after merging bug hunt 37: 4311 passed, 3 skipped, none failed (434 files). New: `test/ui-audit-40.test.ts`. It covers: Print this draft off on the page card while Plot is busy and on again after; main.ts telling the card and the Sheet menu on each paint; the Cable Types boxes' names; the in-use words for many users and for one; the red line scrolling into view and Esc going back to the saved value. `test/typicals-model.test.ts` now checks the new in-use words.
+- `npm run test:walk`: 97 steps, 0 failures. `npm run test:rail`: 33 states at 1366 x 768, none scrolls.
+- `npm run test:rebuild`: 25 of 25 pages match. `npm run site:build`: 37 files, 13.87 MB.
 
 ## Left, ranked by how much they cost
 
