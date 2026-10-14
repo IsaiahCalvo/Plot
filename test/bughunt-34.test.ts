@@ -42,6 +42,17 @@ describe("the Legend keeps inside its frame (bughunt 33 left 1 and 2)", () => {
     expect(head.x).toBeGreaterThan(W * 0.56);
   });
 
+  it("still says where the Typicals are when Device Labeling takes their room", () => {
+    const cables = Array.from({ length: 24 }, (_, index) => ({ code: `A${index + 1}`, description: "23AWG – 4P", application: "Ethernet, Data (CAT 6)", installation: "Plenum, Indoor", maker: "Belden", partNumber: "24130091000" }));
+    const typicals = Array.from({ length: 9 }, (_, index) => ({ code: `N${index + 1}`, title: "Fixed Dome", sheet: "O01" }));
+    const input = { symbols: symbols(12), abbreviations: abbreviations(66), labeling: labeling(34), cables, typicals } as unknown as LegendInput;
+    const items = legendItems(input, 0, W, H);
+    expect(bottom(items)).toBeLessThanOrEqual(H);
+    const all = texts(items);
+    const table = all.some((item) => item.text === "Typicals");
+    expect(table || all.some((item) => /^9 Typicals on the detail Sheets\.$/.test(item.text))).toBe(true);
+  });
+
   it("keeps Device Labeling under the abbreviations when it fits", () => {
     const input: LegendInput = { symbols: symbols(12), abbreviations: abbreviations(29), labeling: labeling(8), cables: [], typicals: [] };
     const head = texts(legendItems(input, 0, W, H)).find((item) => item.text === "Device Labeling")!;
