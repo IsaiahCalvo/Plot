@@ -5,6 +5,8 @@ import type { PlotDocument } from "../src/document/index.ts";
 import { applyPatchingExcelOn, parsePatchingTable } from "../src/document/patching.ts";
 import { sampleSchool } from "../scripts/demo/make-site-jobs.ts";
 import { printPromptFrom, renderPrintDialogHtml } from "../src/sheet/print-ui.ts";
+import { applyAction, parsePlot, serializePlot, type PlotAction } from "../src/document/model.ts";
+import { allSheets, stampWord } from "../src/document/sheet.ts";
 
 let school: PlotDocument | null = null;
 const sample = (): PlotDocument => (school ??= sampleSchool(readFileSync("scripts/demo/demo-floor-plan.pdf"), readFileSync("scripts/demo/demo-aerial.png")));
@@ -37,5 +39,19 @@ describe("bughunt 31: bughunt 30's left list", { timeout: 60000 }, () => {
     const html = renderPrintDialogHtml({ ...printPromptFrom(sample()), fileStem: "Sample School" });
     expect(html).toContain('like "Sample School Rev <span data-print-rev-hint>');
     expect(html).not.toContain('"Job Rev');
+  });
+});
+
+describe("bughunt 31: the door set and the Sample School", { timeout: 60000 }, () => {
+  it("keeps the Sample School's For Review status through a save", () => {
+    const saved = parsePlot(serializePlot(sample()));
+    expect(saved.front?.status).toBe("Custom");
+    expect(saved.front?.customStatus).toBe("For Review");
+    expect(new Set(allSheets(saved).map((sheet) => stampWord(sheet.titleBlock)))).toEqual(new Set(["For Review"]));
+  });
+
+  it("refuses a status the saved file can't keep", () => {
+    const action = { type: "editFront", edit: { field: "status", value: "For Review" } } as unknown as PlotAction;
+    expect(() => applyAction({ document: sample(), action })).toThrow(/Pick a status: Submitted, For Record, As Built, None, Custom\./);
   });
 });
