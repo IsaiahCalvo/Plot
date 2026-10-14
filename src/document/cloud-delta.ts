@@ -2,6 +2,7 @@ import { cloudFrame, drawsCloud } from "./cloud-border.ts";
 import type { Point } from "./geom.ts";
 import type { Shape } from "./shapes.ts";
 import { sheetRevisionRows } from "./revisions.ts";
+import { drawingNumber, setSheets, type PlotLike } from "./sheet.ts";
 
 /**
  * The revision delta on a cloud (bughunt 10, left item 1): the triangle with
@@ -82,4 +83,32 @@ export function cloudDeltaSvg(shape: Shape, px: number): string {
   return `<g class="cloud-delta" data-cloud-delta="${escapeSvg(delta.label)}">` +
     `<polygon points="${pts}" fill="${CLOUD_DELTA_FILL}" stroke="${color}" stroke-width="${CLOUD_DELTA_STROKE_IN * px}" stroke-linejoin="miter" />` +
     `<text x="${delta.textAt.xIn * px}" y="${delta.textAt.yIn * px}" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-weight="700" font-size="${fontPx}" fill="${color}">${escapeSvg(delta.label)}</text></g>`;
+}
+
+/** A Sheet of the set whose clouds say revisions that already went out. */
+export type PastClouds = { readonly sheetId: string; readonly number: string; readonly revisions: readonly string[]; readonly count: number };
+
+/**
+ * Clouds that mark an issue already recorded (bughunt 29). A cloud takes its Sheet's newest
+ * revision, so one drawn after revision 0 went out says 0; when Issue records revision 1, the
+ * set would go out with the change marked 0. The Issue dialog lists them while it records.
+ */
+export function cloudsFromPastIssues(host: PlotLike & { readonly issues?: readonly { readonly number: string }[] }): PastClouds[] {
+  const issued = new Set((host.issues ?? []).map((issue) => cleanRevision(issue.number)).filter(Boolean));
+  if (issued.size === 0) return [];
+  return setSheets(host).flatMap((sheet) => {
+    const old = sheet.shapes.filter(drawsCloud).map((shape) => cleanRevision(shape.revision)).filter((revision) => issued.has(revision));
+    return old.length ? [{ sheetId: sheet.id, number: drawingNumber(sheet.id), revisions: [...new Set(old)], count: old.length }] : [];
+  });
+}
+
+/** What the Issue dialog says about them, by writing-rules.md. */
+export function pastCloudsText(list: readonly PastClouds[], next: string): string {
+  const pages = list.map((item) => item.number);
+  const where = pages.length === 1 ? pages[0]! : `${pages.slice(0, -1).join(", ")} and ${pages.at(-1)}`;
+  const said = [...new Set(list.flatMap((item) => item.revisions))];
+  const one = list.reduce((sum, item) => sum + item.count, 0) === 1;
+  const revs = said.length === 1 ? `revision ${said[0]}` : `revisions ${said.slice(0, -1).join(", ")} and ${said.at(-1)}`;
+  const issue = next.trim() ? `revision ${next.trim()}` : "this issue";
+  return `${one ? "A cloud" : "Clouds"} on ${where} ${one ? "says" : "say"} ${revs}, which already went out. If ${one ? "it marks" : "they mark"} a change in ${issue}, set ${one ? "its" : "each"} Revision to ${next.trim() || "this issue's number"}. Else take ${one ? "it" : "them"} off.`;
 }

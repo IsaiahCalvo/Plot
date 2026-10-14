@@ -9,6 +9,7 @@ import { noteText } from "../src/document/note-refs.ts";
 import { RISER_NOTE } from "../src/document/general-notes.ts";
 import { setWarnings, setWarningText } from "../src/document/issue-checks.ts";
 import { indoorOutsideText } from "../src/document/indoor-outdoor.ts";
+import { cloudsFromPastIssues, pastCloudsText } from "../src/document/cloud-delta.ts";
 import { deviceHome } from "../src/document/closet-homes.ts";
 import { setBodyFace } from "../src/document/typical-gen/geometry.ts";
 import { closetsOf } from "../src/document/wall-fields/closets.ts";
@@ -165,5 +166,26 @@ describe("bughunt 29: a revision of the Sample School", () => {
     const home = (tag: string) => deviceHome(doc as never, doc.devices.find((d) => d.name === tag)!)?.closet.name;
     expect(home("WAP-1-02")).toBe("IDF 1");
     expect(home("WAP-1-01")).toBe("MDF");
+  });
+
+  it("lists clouds that say a revision already gone out, for the Issue dialog to name while it records the next", async () => {
+    const job = "Clouded";
+    await ok("job", "new", job, "--name", job);
+    await ok("device", "add", job, "--block", "WAP", "--sheet", "B01", "--at", "5,8");
+    await ok("front", "revision", job, "--description", "Submittal", "--number", "0");
+    // The change for revision 1, clouded before Issue records it: the cloud takes the newest row, 0.
+    const cloud = (x: number) => JSON.stringify({ type: "drawCloud", sheetId: "B1", a: { xIn: x, yIn: 5 }, b: { xIn: x + 3, yIn: 7 } });
+    await ok("act", job, "--action", cloud(4));
+    let doc = docOf(job);
+    expect(sheetOf(doc, "B1").shapes.filter((s) => s.geom.kind === "cloud").map((s) => s.revision)).toEqual(["0"]);
+    expect(pastCloudsText(cloudsFromPastIssues(doc as never), "1")).toBe("A cloud on B01 says revision 0, which already went out. If it marks a change in revision 1, set its Revision to 1. Else take it off.");
+    await ok("act", job, "--action", cloud(10));
+    doc = docOf(job);
+    expect(pastCloudsText(cloudsFromPastIssues(doc as never), "1")).toBe("Clouds on B01 say revision 0, which already went out. If they mark a change in revision 1, set each Revision to 1. Else take them off.");
+    // A job with no issue yet has nothing gone out.
+    const fresh = "Fresh";
+    await ok("job", "new", fresh, "--name", fresh);
+    await ok("act", fresh, "--action", cloud(4));
+    expect(cloudsFromPastIssues(docOf(fresh) as never)).toEqual([]);
   });
 });
