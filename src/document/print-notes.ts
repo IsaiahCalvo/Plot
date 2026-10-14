@@ -47,6 +47,8 @@ export function drawNotesFrame(page: PdfPageBuilder, sheet: Sheet, backing = fal
   if (!frame || isLayerHidden(sheet.layerStates, frame.layerId)) {
     return;
   }
+  // A frame with no words prints nothing: a lone "Note:" heading tells the installer nothing (bughunt 32).
+  if (printedNoteNumbers(frame).size === 0) return;
   // The notes are drawn on the Notes Layer's PDF layer (pdf-layers.ts).
   page.inLayer(frame.layerId, () => {
     const L = NOTES_LAYOUT;

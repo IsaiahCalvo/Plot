@@ -10,7 +10,7 @@ const [base, root, outDir, step = "look", width = "1440", height = "900"] = proc
 mkdirSync(outDir, { recursive: true });
 const job = jobPaths(root, "School", "Sample School");
 const browser = await chromium.launch({ ignoreDefaultArgs: ["--disable-dev-shm-usage"] });
-const page = await (await browser.newContext({ viewport: { width: Number(width), height: Number(height) }, acceptDownloads: true })).newPage();
+const page = await (await browser.newContext({ viewport: { width: Number(width), height: Number(height) }, acceptDownloads: true, deviceScaleFactor: Number(process.env.DPR ?? "1") })).newPage();
 page.setDefaultTimeout(10000);
 const errors = [];
 page.on("pageerror", (e) => errors.push(e.message));
@@ -60,6 +60,15 @@ const steps = {
     say("after drop:", notesOf(readJob(job.file), SHEET), "| status:", await toast());
     await shot("dropped");
     void doc;
+    if (process.env.THEN === "undo") {
+      await page.locator("[data-viewport]").first().click({ position: { x: 5, y: 5 } }).catch(() => {});
+      for (const key of ["Control+z", "Control+Shift+z", "Control+z"]) {
+        await page.keyboard.press(key);
+        await wait(1500);
+        say("after", key, notesOf(readJob(job.file), SHEET), "| pane:", (await page.locator("[data-notes-list] .nl-num").allInnerTexts()).join(","));
+      }
+      await shot("undone");
+    }
   },
   /** Type a note with a typed page number, then a new one by Enter. */
   async type() {
@@ -73,6 +82,13 @@ const steps = {
     await wait(2000);
     say("after type:", notesOf(readJob(job.file), SHEET), "| status:", await toast());
     await shot("typed");
+  },
+  /** The plan's Notes frame up close, as the desk draws it. */
+  async frame() {
+    await tab(SHEET);
+    const box = page.locator("[data-notes-frame]").first();
+    say("frame px:", JSON.stringify(await box.boundingBox()), "| list px:", JSON.stringify(await page.locator("[data-notes-frame] .notes-list").first().boundingBox()));
+    await box.screenshot({ path: path.join(outDir, `${width}-frame.png`), scale: "device" });
   },
   async undo() {
     await tab(SHEET);

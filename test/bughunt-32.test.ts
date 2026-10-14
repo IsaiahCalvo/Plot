@@ -84,4 +84,12 @@ describe("bughunt 32: the Notes", { timeout: 60000 }, () => {
     expect(last).toBeDefined();
     expect(last!.y).toBeGreaterThan(bottom);
   });
+
+  it("prints no lone Note: heading once every note is gone", () => {
+    let doc = sample();
+    while (b01(doc).notes!.notes.length > 0) doc = applyAction({ document: doc, action: { type: "deleteNote", sheetId: "B1", noteId: note(doc, 0).id } });
+    const page = new PdfPageBuilder();
+    drawNotesFrame(page, b01(doc));
+    expect(page.build().operators as string).not.toContain("(Note:) Tj");
+  });
 });
