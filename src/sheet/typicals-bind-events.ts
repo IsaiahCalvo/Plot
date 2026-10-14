@@ -237,7 +237,12 @@ function onKey(event: KeyboardEvent): void {
     if (field.type === "checkbox") return;
     event.preventDefault();
     event.stopPropagation();
-    field.value = field.dataset.was ?? "";
+    // A refused value keeps "was" so a blur doesn't send it again; Esc goes back to the saved one.
+    field.value = field.dataset.saved ?? field.dataset.was ?? "";
+    if (field.dataset.saved !== undefined) field.dataset.was = field.dataset.saved;
+    delete field.dataset.saved;
+    field.closest(".pp-row, .ty-part, .ty-cable-row, .ty-height-row")?.parentElement?.querySelectorAll(".pp-error[data-ty-error]").forEach((note) => note.remove());
+    field.removeAttribute("aria-invalid");
     field.blur();
   } else if (event.key === "Enter" && field instanceof HTMLInputElement && field.type !== "checkbox" && !event.isComposing) {
     event.preventDefault();

@@ -120,7 +120,7 @@ describe("a Device's Typical and Cable follow the Block, then the Typical", () =
     doc = act(doc, { type: "setDeviceTypical", deviceIds: [doc.devices[0]!.id], value: { kind: "ref", typicalId: "t-a1" } });
     expect(() => act(doc, { type: "deleteTypical", typicalId: "t-a1" })).toThrow(/A1 is set on D-1-01/);
     const l = doc.cableTypes.find((type) => type.code === "L")!;
-    expect(() => act(doc, { type: "deleteCableType", cableTypeId: l.id })).toThrow(/Cable L is still used/);
+    expect(() => act(doc, { type: "deleteCableType", cableTypeId: l.id })).toThrow(/use[s]? cable L\. Give (it|them) another cable first/);
   });
 });
 

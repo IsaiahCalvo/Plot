@@ -151,9 +151,17 @@ function usedBy(host: TypicalHost, typicalId: string): Device[] {
   return host.devices.filter((device) => device.typical?.kind === "ref" && device.typical.typicalId === typicalId && device.typical.override);
 }
 
-function cableUsed(host: TypicalHost, cableTypeId: string): number {
+function cableUsed(host: TypicalHost, cableTypeId: string): { devices: number; typicals: number } {
   const inSpec = (spec: CableSpec | null | undefined): boolean => spec?.kind === "list" && spec.items.some((item) => item.cableTypeId === cableTypeId);
-  return host.devices.filter((device) => inSpec(device.cable)).length + host.typicals.filter((item) => inSpec(item.defaultCable)).length;
+  return { devices: host.devices.filter((device) => inSpec(device.cable)).length, typicals: host.typicals.filter((item) => inSpec(item.defaultCable)).length };
+}
+
+/** Why a cable in use can't go, naming what uses it (UI audit 40): "38 Devices and 3 Typicals use cable A1. …" */
+function cableInUseWords(code: string, used: { devices: number; typicals: number }): string {
+  const one = (n: number, noun: string): string => (n === 0 ? "" : `${n} ${noun}${n === 1 ? "" : "s"}`);
+  const who = [one(used.devices, "Device"), one(used.typicals, "Typical")].filter(Boolean).join(" and ");
+  const single = used.devices + used.typicals === 1;
+  return `${who} ${single ? "uses" : "use"} cable ${code}. Give ${single ? "it" : "them"} another cable first`;
 }
 
 /** Every Device brought in step with its Block and Typical defaults. Same array back when none moved. */
@@ -199,8 +207,8 @@ function applyCore(host: TypicalHost, action: TypicalAction): Partial<TypicalHos
     case "deleteCableType": {
       const current = host.cableTypes.find((item) => item.id === action.cableTypeId);
       if (!current) throw new TypicalActionError("That Cable Type is not in this Project");
-      const count = cableUsed(host, current.id);
-      if (count > 0) throw new TypicalActionError(`Cable ${current.code} is still used ${count} ${count === 1 ? "time" : "times"}; change those first`);
+      const used = cableUsed(host, current.id);
+      if (used.devices + used.typicals > 0) throw new TypicalActionError(cableInUseWords(current.code, used));
       return { cableTypes: host.cableTypes.filter((item) => item.id !== current.id) };
     }
     default:

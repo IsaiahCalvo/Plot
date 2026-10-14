@@ -77,7 +77,7 @@ import {
 } from "./document/model.ts";
 import { draftPdfName, inspectIssuePdf, issuedPdfName, renderDraftPdf, renderIssuePdf, sheetsForIssue as issuedSheetsInScope } from "./document/print.ts";
 import { attachedPageCount } from "./document/print-attachments.ts";
-import { printDraftNow } from "./shell/print-draft-slot.ts";
+import { plotBusy, printDraftNow } from "./shell/print-draft-slot.ts";
 import { canLock, isLocked, withLockedCopies } from "./document/recipes/page-state.ts";
 import { sheetCountOnPaper } from "./document/print-paper.ts";
 import { loadVendorArt, vendorArtReady } from "./shell/vendor-art-boot.ts";
@@ -840,6 +840,8 @@ function scheduleNotesSettle(retry = false): void {
 
 function render(): void {
   paintSerial += 1;
+  // Print this draft greys out while Plot is busy, as Issue does (UI audit 40).
+  plotBusy.set(state.busy);
   // The split view's other panes follow this paint on the next frame (split-view.ts).
   syncSplitView();
   // So does the whole set view's board (whole-set.ts).
