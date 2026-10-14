@@ -1,5 +1,12 @@
 // Bughunt 35: bughunt 34's left items 2 and 3 (Set scale typos), then a fresh workflow (docs/ui/build-v4/BUGHUNT-35.md).
-import { describe, expect, it } from "vitest";
+import { readFileSync } from "node:fs";
+import { beforeAll, describe, expect, it } from "vitest";
+import { sampleSchool } from "../scripts/demo/make-site-jobs.ts";
+import { type PlotAction } from "../src/document/model.ts";
+import { allSheets } from "../src/document/sheet.ts";
+import { estimateOverText, estimatesOver, runsOverOn } from "../src/document/max-run.ts";
+import { cableRunsOf } from "../src/document/set-schedules/cable.ts";
+import type { SetScheduleHost } from "../src/document/set-schedules/table.ts";
 import { applyAction, createProject, findSheet, type PlotDocument } from "../src/document/index.ts";
 import { parsePlot, serializePlot } from "../src/document/model.ts";
 import { encodeUnderlayBytes } from "../src/document/underlay.ts";
@@ -85,5 +92,49 @@ describe("a typo in Set scale against the plan's own scale note (bughunt 34 left
     const session = (length: string): CalibrateSession => ({ sheetId: S, step: "length", ...line(document), length, applyKind: "thisPage", rangeFrom: "1", rangeTo: "1", error: "" });
     expect(printedNote(sheet, session("10'"))).toEqual({ text: "The plan says 1/4\" = 1'-0\", so this line is about 120'.", off: true });
     expect(printedNote(sheet, session("120'"))?.off).toBe(false);
+  });
+});
+
+// Part 2: cable lengths after editing home runs, on the Sample School.
+let school: PlotDocument | null = null;
+const sample = (): PlotDocument => (school ??= sampleSchool(readFileSync("scripts/demo/demo-floor-plan.pdf"), readFileSync("scripts/demo/demo-aerial.png")));
+
+/** B01's home run to IDF 1 (path-wing), with its route or its To changed. */
+function editWing(document: PlotDocument, patch: Record<string, unknown>): PlotDocument {
+  const sheet = allSheets(document).find((item) => item.pathways?.some((run) => run.id === "path-wing"))!;
+  return applyAction({ document, action: { type: "editPathway", sheetId: sheet.id, pathwayId: "path-wing", patch } as PlotAction });
+}
+
+const feetOf = (document: PlotDocument, tag: string): number | null => cableRunsOf(document as unknown as SetScheduleHost).find((row) => row.tag === tag)!.feet;
+
+describe("cable limits read the lengths G04 prints (bughunt 35)", () => {
+  beforeAll(() => {
+    sample();
+  }, 180000);
+
+  it("holds a reader homed to IDF 1 that lands in the MDF to its whole length, backbone and all", () => {
+    // A longer home run: CR-1-06 runs about 260 ft to IDF 1, then the backbone on to its panel in the MDF.
+    const document = editWing(sample(), { points: [{ xIn: 4.886, yIn: 12.58 }, { xIn: 16.75, yIn: 12.58 }, { xIn: 16.75, yIn: 3 }, { xIn: 20, yIn: 3 }, { xIn: 20, yIn: 11.628 }, { xIn: 16.75, yIn: 11.628 }] });
+    const host = document as unknown as SetScheduleHost;
+    const sheet = allSheets(document).find((item) => item.pathways?.some((run) => run.id === "path-wing"))!;
+    const over = runsOverOn(host, sheet).find((item) => item.tag === "CR-1-06")!;
+    expect(over).toBeDefined();
+    expect(over.lengthFt).toBe(feetOf(document, "CR-D-01-06"));
+    expect(over.lengthFt).toBeGreaterThan(380);
+  });
+
+  it("warns about an estimate along a home run past the limit, not only one with no route", () => {
+    const found = estimatesOver(sample() as unknown as SetScheduleHost).find((item) => item.cableTag === "CR-D-01-02");
+    expect(found?.lengthFt).toBe(270);
+    expect(estimateOverText(found!)).toBe("CR-D-01-02 (CR-1-02) on B01 is about 270 ft by Plot's estimate. A card reader on 22 AWG stops at 250 ft. Land CR-1-02 on a panel nearer the door, or draw its route to measure it.");
+  });
+
+  it("warns when a home run goes to a closet the job does not have", () => {
+    const typo = setWarnings(editWing(sample(), { toLabel: "IDF 2" })).filter((item) => item.kind === "runNoCloset");
+    expect(typo.map(setWarningText)).toEqual([
+      "A home run on B01 goes to \"IDF 2\", and no closet has that name, so its cables measure only to where it ends. Type a closet's name in its To field.",
+    ]);
+    expect(setWarnings(editWing(sample(), { toLabel: "idf-1" })).some((item) => item.kind === "runNoCloset")).toBe(false);
+    expect(setWarnings(sample()).some((item) => item.kind === "runNoCloset")).toBe(false);
   });
 });

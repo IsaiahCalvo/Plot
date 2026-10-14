@@ -229,7 +229,7 @@ function setHtml(prompt: PrintPrompt): string {
   const list = prompt.sets ?? [];
   if (list.length === 0) return "";
   const show = (item: SetWarning): string =>
-    item.kind === "noScale" || item.kind === "scaleOffPlan" || item.kind === "noPlan" || item.kind === "isolated" || item.kind === "outOfDate" || item.kind === "sameSpot" || item.kind === "matchOverNotes" || item.kind === "matchDraft" || item.kind === "runTooLong" || item.kind === "runEndAway" || item.kind === "coverage" || item.kind === "longTag" || (item.kind === "lockWords" && item.sheetId)
+    item.kind === "noScale" || item.kind === "scaleOffPlan" || item.kind === "noPlan" || item.kind === "isolated" || item.kind === "outOfDate" || item.kind === "sameSpot" || item.kind === "matchOverNotes" || item.kind === "matchDraft" || item.kind === "runTooLong" || item.kind === "runEndAway" || item.kind === "runNoCloset" || item.kind === "coverage" || item.kind === "longTag" || (item.kind === "lockWords" && item.sheetId)
       ? ` <button type="button" class="p-link" data-print-sheet="${escapeAttr(item.sheetId)}">Show me</button>`
       : item.kind === "noLength" || item.kind === "otherCloset" || item.kind === "fireTyped" || item.kind === "estimateTooLong" || item.kind === "indoorOutside" || item.kind === "offPlan" || item.kind === "sameDoor"
         ? ` <button type="button" class="p-link" data-print-device="${escapeAttr(item.kind === "fireTyped" ? item.clash.deviceId : item.deviceId)}">Show me</button>`
