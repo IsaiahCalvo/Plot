@@ -4,6 +4,8 @@ import path from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { PlotDocument } from "../src/document/model.ts";
 import { sampleSchool } from "../scripts/demo/make-site-jobs.ts";
+// One ACP, as these tests were written for (bughunt 36 hung a second in IDF 1).
+import { onePanel } from "./sample-one-panel.ts";
 import { panelJob } from "../src/document/panel-layout/index.ts";
 import { distributionRows } from "../src/document/panel-layout/schedules.ts";
 import { terminationRows } from "../src/document/panel-layout/terminals.ts";
@@ -20,7 +22,7 @@ import { renderNotesFrameHtml } from "../src/sheet/notes.ts";
 /** UI audit 12: the Left list of round 11 (docs/ui/audit-ui/ROUND-12.md). */
 
 let school: PlotDocument | null = null;
-const sample = (): PlotDocument => (school ??= sampleSchool(readFileSync("scripts/demo/demo-floor-plan.pdf"), readFileSync("scripts/demo/demo-aerial.png")));
+const sample = (): PlotDocument => (school ??= onePanel(sampleSchool(readFileSync("scripts/demo/demo-floor-plan.pdf"), readFileSync("scripts/demo/demo-aerial.png"))));
 const acp = (doc: PlotDocument) => panelJob(doc).builds.find((build) => build.panel.tag === "ACP-1-01")!;
 const scratch = mkdtempSync(path.join(tmpdir(), "plot-audit-12-"));
 

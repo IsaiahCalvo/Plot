@@ -3,11 +3,13 @@ import { beforeAll, describe, expect, it } from "vitest";
 import { applyAction, type PlotAction, type PlotDocument } from "../src/document/model.ts";
 import { historyLabel, nameTheStep } from "../src/document/history.ts";
 import { sampleSchool } from "../scripts/demo/make-site-jobs.ts";
+// One ACP, as these tests were written for (bughunt 36 hung a second in IDF 1).
+import { onePanel } from "./sample-one-panel.ts";
 
 // UI audit 37 (docs/ui/audit-ui/ROUND-37.md).
 let school: PlotDocument;
 beforeAll(() => {
-  school = sampleSchool(readFileSync("scripts/demo/demo-floor-plan.pdf"), readFileSync("scripts/demo/demo-aerial.png"));
+  school = onePanel(sampleSchool(readFileSync("scripts/demo/demo-floor-plan.pdf"), readFileSync("scripts/demo/demo-aerial.png")));
 }, 120_000);
 
 /** What History calls a step, as `applyTracked` in main.ts names it. */

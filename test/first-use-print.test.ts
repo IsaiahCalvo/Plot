@@ -53,7 +53,8 @@ describe("door contacts and REX on a reader door", () => {
 describe("gear in a closet is named by the closet and its room", () => {
   it("reads MDF (120) on H01, G01 and the schedules", () => {
     const doc = sample();
-    expect(panelJob(doc).builds.map((build) => build.panel.room)).toEqual(["MDF (120)"]);
+    // ACP-1-02 hangs in IDF 1 for the wing's doors (bughunt 36).
+    expect(panelJob(doc).builds.map((build) => build.panel.room)).toEqual(["MDF (120)", "IDF 1 (110)"]);
     expect(closetsOf(doc).map((closet) => closet.name)).toEqual(["MDF (120)", "IDF 1 (110)"]);
     expect(locationOf(named(doc, "ACP-1-01"), doc)).toBe("MDF (120)");
     expect(wallFieldSet(doc).columns.map((column) => column.title)).toContain("Wall Layout MDF (120)");

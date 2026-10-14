@@ -11,6 +11,7 @@ import { findingHtml } from "./links-panel.ts";
 import { ipDevicesOf, isPatchingSheet } from "../document/patching.ts";
 import { networkWarnings, type NetworkWarning } from "../document/issue-network.ts";
 import { setWarnings, setWarningText, type SetWarning } from "../document/issue-checks.ts";
+import type { PickItem } from "../document/select.ts";
 import { tagChangeText } from "../document/cable-tag-changes.ts";
 import { canLock, isLocked } from "../document/recipes/page-state.ts";
 import { cloudsFromPastIssues, type PastClouds } from "../document/cloud-delta.ts";
@@ -30,7 +31,7 @@ export const showTbdDevice = createSlot<(deviceId: string) => void>("showTbdDevi
 export const showTitleField = createSlot<(sheetId: string, field: string) => void>("showTitleField");
 
 /** main.ts fills this: close Issue, open that Sheet. */
-export const showIssueSheet = createSlot<(sheetId: string) => void>("showIssueSheet");
+export const showIssueSheet = createSlot<(sheetId: string, pick?: PickItem) => void>("showIssueSheet");
 
 /** main.ts fills this: close Issue, open the Patching Schedule on that Device's row. */
 export const showPatchingRow = createSlot<(deviceId: string) => void>("showPatchingRow");
@@ -224,13 +225,24 @@ function tbdHtml(prompt: PrintPrompt): string {
   return `<div class="print-warn is-tbd" role="alert" data-print-tbd-list><p class="p-group">${count}</p><ul class="print-tbd-list">${rows}</ul></div>`;
 }
 
+/** What Show me picks on the Sheet it opens: the home run, or the closet's tag, so its fields are in the panel (bughunt 36). */
+function pickAttr(item: SetWarning): string {
+  const pick = item.kind === "runNoCloset" ? `pathway:${item.pathwayId}` : item.kind === "closetTagAway" ? `shape:${item.away.shapeId}` : "";
+  return pick ? ` data-print-pick="${escapeAttr(pick)}"` : "";
+}
+
+function pickOf(text: string | undefined): PickItem | undefined {
+  const [kind, ...rest] = (text ?? "").split(":");
+  return (kind === "pathway" || kind === "shape") && rest.length > 0 ? { kind, id: rest.join(":") } : undefined;
+}
+
 /** Gaps in the set itself, each with the way to it. Unplaced Devices wait in the Stencil. */
 function setHtml(prompt: PrintPrompt): string {
   const list = prompt.sets ?? [];
   if (list.length === 0) return "";
   const show = (item: SetWarning): string =>
-    item.kind === "noScale" || item.kind === "scaleOffPlan" || item.kind === "noPlan" || item.kind === "isolated" || item.kind === "outOfDate" || item.kind === "sameSpot" || item.kind === "matchOverNotes" || item.kind === "matchDraft" || item.kind === "runTooLong" || item.kind === "runEndAway" || item.kind === "runNoCloset" || item.kind === "coverage" || item.kind === "longTag" || (item.kind === "lockWords" && item.sheetId)
-      ? ` <button type="button" class="p-link" data-print-sheet="${escapeAttr(item.sheetId)}">Show me</button>`
+    item.kind === "noScale" || item.kind === "scaleOffPlan" || item.kind === "noPlan" || item.kind === "isolated" || item.kind === "outOfDate" || item.kind === "sameSpot" || item.kind === "matchOverNotes" || item.kind === "matchDraft" || item.kind === "runTooLong" || item.kind === "runEndAway" || item.kind === "runNoCloset" || item.kind === "closetTagAway" || item.kind === "coverage" || item.kind === "longTag" || (item.kind === "lockWords" && item.sheetId)
+      ? ` <button type="button" class="p-link" data-print-sheet="${escapeAttr(item.sheetId)}"${pickAttr(item)}>Show me</button>`
       : item.kind === "noLength" || item.kind === "otherCloset" || item.kind === "fireTyped" || item.kind === "estimateTooLong" || item.kind === "indoorOutside" || item.kind === "offPlan" || item.kind === "sameDoor"
         ? ` <button type="button" class="p-link" data-print-device="${escapeAttr(item.kind === "fireTyped" ? item.clash.deviceId : item.deviceId)}">Show me</button>`
         : item.kind === "noSystems"
@@ -458,7 +470,8 @@ export function bindPrintDialog(input: {
   dialog.querySelectorAll<HTMLElement>("[data-print-sheet]").forEach((button) =>
     button.addEventListener("click", () => {
       input.onCancel();
-      showIssueSheet.peek()?.(button.dataset.printSheet ?? "");
+      // A home run's warning picks the run too, so its To field is in the panel (bughunt 36).
+      showIssueSheet.peek()?.(button.dataset.printSheet ?? "", pickOf(button.dataset.printPick));
     }),
   );
   dialog.querySelectorAll<HTMLElement>("[data-print-network]").forEach((button) =>

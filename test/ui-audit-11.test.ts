@@ -2,6 +2,8 @@ import { readFileSync } from "node:fs";
 import { beforeAll, describe, expect, it } from "vitest";
 import type { PlotDocument } from "../src/document/model.ts";
 import { sampleSchool } from "../scripts/demo/make-site-jobs.ts";
+// One ACP, as these tests were written for (bughunt 36 hung a second in IDF 1).
+import { onePanel } from "./sample-one-panel.ts";
 import { panelJob } from "../src/document/panel-layout/index.ts";
 import { terminationRows } from "../src/document/panel-layout/terminals.ts";
 import { patchingPagesOf } from "../src/document/patching.ts";
@@ -14,7 +16,7 @@ import { movePlanBarHtml } from "../src/sheet/move-plan.ts";
 /** UI audit 11: the Left list of round 10 (docs/ui/audit-ui/ROUND-11.md). */
 
 let school: PlotDocument | null = null;
-const sample = (): PlotDocument => (school ??= sampleSchool(readFileSync("scripts/demo/demo-floor-plan.pdf"), readFileSync("scripts/demo/demo-aerial.png")));
+const sample = (): PlotDocument => (school ??= onePanel(sampleSchool(readFileSync("scripts/demo/demo-floor-plan.pdf"), readFileSync("scripts/demo/demo-aerial.png"))));
 const acp = (doc: PlotDocument) => panelJob(doc).builds.find((build) => build.panel.tag === "ACP-1-01")!;
 
 beforeAll(() => {

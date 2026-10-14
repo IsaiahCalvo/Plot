@@ -2,6 +2,8 @@ import { readFileSync } from "node:fs";
 import { beforeAll, describe, expect, it } from "vitest";
 import { applyAction, type PlotAction, type PlotDocument } from "../src/document/model.ts";
 import { sampleSchool } from "../scripts/demo/make-site-jobs.ts";
+// One ACP, as these tests were written for (bughunt 36 hung a second in IDF 1).
+import { onePanel } from "./sample-one-panel.ts";
 import { panelJob, type PanelBuild } from "../src/document/panel-layout/index.ts";
 import { terminationTable } from "../src/document/panel-layout/draw-tables.ts";
 import { serializeModelTableXlsx, tableData, tableSpecsOf } from "../src/document/tables/index.ts";
@@ -24,7 +26,7 @@ import type { TableView } from "../src/document/schedule-placement.ts";
  */
 
 let school: PlotDocument | null = null;
-const sample = (): PlotDocument => (school ??= sampleSchool(readFileSync("scripts/demo/demo-floor-plan.pdf"), readFileSync("scripts/demo/demo-aerial.png")));
+const sample = (): PlotDocument => (school ??= onePanel(sampleSchool(readFileSync("scripts/demo/demo-floor-plan.pdf"), readFileSync("scripts/demo/demo-aerial.png"))));
 const acp = (doc: PlotDocument): PanelBuild => panelJob(doc).builds.find((build) => build.panel.tag === "ACP-1-01")!;
 const ports = (doc: PlotDocument): string => acp(doc).landings.map((l) => `${l.door.lead.name}:${l.board?.position ?? "-"}${l.port}`).join(" ");
 const rowOf = (doc: PlotDocument, door: string) => tableData(doc, "termination").rows.find((row) => row.cells[2] === door)!;

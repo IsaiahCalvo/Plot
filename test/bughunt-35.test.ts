@@ -2,6 +2,7 @@
 import { readFileSync } from "node:fs";
 import { beforeAll, describe, expect, it } from "vitest";
 import { sampleSchool } from "../scripts/demo/make-site-jobs.ts";
+import { onePanel } from "./sample-one-panel.ts";
 import { type PlotAction } from "../src/document/model.ts";
 import { allSheets } from "../src/document/sheet.ts";
 import { estimateOverText, estimatesOver, runsOverOn } from "../src/document/max-run.ts";
@@ -98,7 +99,8 @@ describe("a typo in Set scale against the plan's own scale note (bughunt 34 left
 
 // Part 2: cable lengths after editing home runs, on the Sample School.
 let school: PlotDocument | null = null;
-const sample = (): PlotDocument => (school ??= sampleSchool(readFileSync("scripts/demo/demo-floor-plan.pdf"), readFileSync("scripts/demo/demo-aerial.png")));
+// The Sample School with one ACP, as bughunt 35 found it (test/sample-one-panel.ts).
+const sample = (): PlotDocument => (school ??= onePanel(sampleSchool(readFileSync("scripts/demo/demo-floor-plan.pdf"), readFileSync("scripts/demo/demo-aerial.png"))));
 
 /** B01's home run to IDF 1 (path-wing), with its route or its To changed. */
 function editWing(document: PlotDocument, patch: Record<string, unknown>): PlotDocument {

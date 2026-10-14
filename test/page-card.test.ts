@@ -3,6 +3,8 @@ import { beforeAll, describe, expect, it } from "vitest";
 import type { PlotDocument } from "../src/document/model.ts";
 import type { Sheet } from "../src/document/sheet.ts";
 import { sampleSchool } from "../scripts/demo/make-site-jobs.ts";
+// One ACP, as these tests were written for (bughunt 36 hung a second in IDF 1).
+import { onePanel } from "./sample-one-panel.ts";
 import { coverFieldOf, isGeneratedPage, legendBlockOf, pageRecipe, pageSources, scheduleRowHits } from "../src/document/page-sources.ts";
 import { setScheduleOf } from "../src/document/set-schedules/index.ts";
 import { legendRows } from "../src/document/front-data.ts";
@@ -16,7 +18,7 @@ import { typicalSheetOf } from "../src/document/detail-sheets.ts";
 /** Slice 2 of docs/ui/ux-architecture/BUILD-PLAN.md: the "Made by Plot" card and one double-click rule. */
 
 let school: PlotDocument | null = null;
-const sample = (): PlotDocument => (school ??= sampleSchool(readFileSync("scripts/demo/demo-floor-plan.pdf"), readFileSync("scripts/demo/demo-aerial.png")));
+const sample = (): PlotDocument => (school ??= onePanel(sampleSchool(readFileSync("scripts/demo/demo-floor-plan.pdf"), readFileSync("scripts/demo/demo-aerial.png"))));
 
 // The Sample School takes seconds to build on a busy machine: build it once,
 // up front, on the sample budget bughunt-11 uses, so no single test pays for it.
