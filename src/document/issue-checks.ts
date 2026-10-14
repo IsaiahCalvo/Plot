@@ -19,7 +19,8 @@ import { indoorOutside, indoorOutsideText, type IndoorOutside } from "./indoor-o
 import type { RiserHost } from "./riser/riser-model.ts";
 import { SPEC_FACT_WORDS, specGaps, type SpecFact } from "./spec-facts.ts";
 import { coverageGapsOn, coverageGapText, type CoverageGap } from "./range-checks.ts";
-import { strandedDoorParts, type DoorPartHost } from "./door-parts.ts";
+import { halfRemovedParts, strandedDoorParts, type DoorPartHost } from "./door-parts.ts";
+import { STATUS_WORDS, statusOf } from "./device-status.ts";
 import { bubblesOn, type BubbleHost } from "./tag-bubble.ts";
 import { lockWordsClashes, lockWordsText, type LockWordsClash } from "./lock-checks.ts";
 import { accessDoors, fireTypedClashes, type FireTypedClash } from "./set-schedules/access.ts";
@@ -29,6 +30,7 @@ import { isLayerHidden, type Layer } from "./layers.ts";
 import { closetsOf } from "./links/types.ts";
 import { closetPointOn, namesCloset } from "./set-schedules/route-estimate.ts";
 import { closetTagAwayText, closetTagsAway, type ClosetTagAway } from "./closet-tag-floor.ts";
+import { portMoveText, portsMovedSinceIssue, type PortMove } from "./panel-layout/issued.ts";
 import { noteRefProblems, noteRefProblemWords, type NoteRefHost, type NoteRefProblem } from "./note-refs.ts";
 
 /**
@@ -63,6 +65,8 @@ export type SetWarning =
   | { readonly kind: "specFact"; readonly fact: SpecFact; readonly tags: readonly string[] }
   /** Contacts and REXes on no reader door, with no cable of their own: nothing reaches them (door-parts.ts). */
   | { readonly kind: "doorPartAlone"; readonly tags: readonly string[] }
+  /** A contact or REX still New on a reader door whose reader is Remove: its cable went with the reader (bughunt 38). */
+  | { readonly kind: "halfRemoved"; readonly deviceId: string; readonly part: string; readonly status: string; readonly reader: string }
   /** A wireless lock past every gateway's reach, or two aimed radios that can't see each other. Scaled plans only. */
   | { readonly kind: "coverage"; readonly sheetId: string; readonly number: string; readonly gap: CoverageGap }
   /** Tags past LONG_TAG_LETTERS on one Sheet: they print small and grow every bubble there (bughunt 5, finding 9). */
@@ -85,6 +89,8 @@ export type SetWarning =
   | { readonly kind: "otherCloset"; readonly sheetId: string; readonly number: string; readonly tags: readonly string[]; readonly end: string; readonly closet: string; readonly deviceId: string }
   /** A cable tag that changed since the set last went out: its label on site is wrong now (cable-tag-changes.ts). */
   | { readonly kind: "tagChanged"; readonly revision: string; readonly change: TagChange }
+  /** A door that lands on another panel port or lock output than the last issue sent it to (bughunt 38). */
+  | { readonly kind: "portMoved"; readonly deviceId: string; readonly move: PortMove }
   /** Layers isolated on a plan (LAYISO): only the kept ones print. A reminder to Unisolate, not a stop. */
   | { readonly kind: "isolated"; readonly sheetId: string; readonly number: string; readonly kept: readonly string[] }
   /** Devices on a Layer hidden on their Sheet, or set to Don't print: no plan shows them, yet every schedule lists them (bughunt 25). */
@@ -173,6 +179,7 @@ export function setWarnings(host: Host): SetWarning[] {
   if (host.stencil) {
     const alone = strandedDoorParts(host as unknown as DoorPartHost);
     if (alone.length > 0) out.push({ kind: "doorPartAlone", tags: alone });
+    for (const { part, reader } of halfRemovedParts(host as unknown as DoorPartHost)) out.push({ kind: "halfRemoved", deviceId: part.id, part: part.name, status: STATUS_WORDS[statusOf(part)], reader: reader.name });
   }
   for (const gap of specGaps(host)) out.push({ kind: "specFact", fact: gap.fact, tags: gap.tags });
   if (host.stencil) {
@@ -204,6 +211,7 @@ export function setWarnings(host: Host): SetWarning[] {
   if (host.stencil && host.typicals && host.cableTypes) {
     const since = tagsChangedSinceIssue(host as unknown as Parameters<typeof tagsChangedSinceIssue>[0]);
     for (const change of since.changes) out.push({ kind: "tagChanged", revision: since.revision, change });
+    for (const move of portsMovedSinceIssue(host as never)) out.push({ kind: "portMoved", deviceId: move.deviceId, move });
   }
   if (host.stencil && host.typicals && host.cableTypes) out.push(...noLengths(host as unknown as SetScheduleHost, sheets), ...otherClosets(host as unknown as SetScheduleHost, sheets), ...runEndsAway(host as unknown as SetScheduleHost, sheets), ...runsToNoCloset(host as unknown as SetScheduleHost, sheets));
   for (const away of closetTagsAway(host as never, sheets)) out.push({ kind: "closetTagAway", sheetId: away.sheetId, away });
@@ -424,6 +432,10 @@ export function setWarningText(warning: SetWarning): string {
       return `${warning.number} is locked, and the job changed since. It prints as you locked it. Update it on its card to print Plot's drawing now.`;
     case "tagChanged":
       return warning.change.off ? `${tagChangeText(warning.change)}.` : `${tagChangeText(warning.change)}. Its cable carries the old label from revision ${warning.revision}, so put a new one on.`;
+    case "halfRemoved":
+      return `${warning.part} is ${warning.status}, but its reader ${warning.reader} is Remove, so its cable is gone. Mark ${warning.part} Remove too, or ${warning.reader} New.`;
+    case "portMoved":
+      return portMoveText(warning.move);
     case "isolated": {
       const one = warning.kept.length === 1;
       return `Layers are isolated on ${warning.number}, so only ${listed(warning.kept)} ${one ? "prints" : "print"} there. Unisolate them to print the whole plan.`;

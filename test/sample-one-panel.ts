@@ -13,5 +13,7 @@ export function onePanel(document: PlotDocument): PlotDocument {
     // Back to the floor's own pick (the MDF): the west exit's reader and the kitchen door.
     { type: "setHomeCloset", deviceIds: [id("CR-1-02"), id("CR-1-05"), id("DC-1-05")], closetId: null },
   ] as PlotAction[];
-  return actions.reduce((doc, action) => applyAction({ document: doc, action }), document);
+  const doc = actions.reduce((one, action) => applyAction({ document: one, action }), document);
+  // Its revision 0 went out with one panel, so no door is held on the two-panel ports the Sample School issued (bughunt 38).
+  return { ...doc, issues: doc.issues?.map(({ doorPorts: _two, ...issue }) => issue) };
 }

@@ -38,15 +38,15 @@ Tests: `test/bughunt-37.test.ts` (4). Each fails before its fix and passes after
 
 ## Overlaps
 
-UI audit 39 (the File drawer behind dialogs on phones, a fresh UI pass) and control sweep 7 ran beside this hunt. This hunt stayed out of their areas. Shared: `docs/spec/v2/typicals-decisions.md` (sections appended).
+UI audit 39 (the File drawer behind dialogs on phones, a fresh UI pass) and control sweep 7 ran beside this hunt. This hunt stayed out of their areas. UI audit 40 merged during the hunt. Shared: `docs/spec/v2/typicals-decisions.md` (sections appended; the merge kept both).
 
 ## Gates
 
 Run on the branch with every fix, in the shared heavy slots:
 
 - `npx tsc --noEmit`: clean.
-- `npx vitest run --maxWorkers=1`: GATE_VITEST
-- `npm run test:walk` (throwaway jobs root): GATE_WALK
-- `npm run test:rail`: GATE_RAIL
+- `npx vitest run --maxWorkers=1`: 431 files passed, 3 skipped; 4,311 tests passed, 3 skipped (after merging UI audit 40).
+- `npm run test:walk` (throwaway jobs root): 97 steps, 0 failures.
+- `npm run test:rail`: passed at 1366 x 768, 33 states, none scrolls.
 - `npm run test:rebuild`: 25 of 25 pages match, after the NVR fix and again after the Demolition fixes.
-- `npm run site:build`: GATE_SITE
+- `npm run site:build`: built (37 files, 13.87 MB).

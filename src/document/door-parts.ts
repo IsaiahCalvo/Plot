@@ -1,5 +1,6 @@
 import { cableSpecText } from "./device-links.ts";
 import { findBlock, type Device, type Stencil } from "./device.ts";
+import { isRemoved, isWork } from "./device-status.ts";
 import { doorOfHardware, DOOR_REACH_IN } from "./door-schedule.ts";
 import type { Sheet } from "./sheet.ts";
 import { findTypical, type Typical } from "./typicals.ts";
@@ -100,4 +101,19 @@ export function strandedDoorParts(host: DoorPartHost): string[] {
 
 export function isDoorPartHost(host: object): host is DoorPartHost {
   return "stencil" in host && "devices" in host;
+}
+
+/**
+ * Door parts still New (or relocated) on a reader door whose reader is Remove (bughunt 38): a job saved
+ * before bughunt 37 took the parts along, or a contact marked New by itself since. The reader carries
+ * the door's cables, so the part prints as new work with no cable. In tag order.
+ */
+export function halfRemovedParts(host: DoorPartHost): { readonly part: Device; readonly reader: Device }[] {
+  const parts = readerDoorParts(host);
+  return host.devices
+    .flatMap((part) => {
+      const reader = parts.get(part.id);
+      return reader && isRemoved(reader) && isWork(part) ? [{ part, reader }] : [];
+    })
+    .sort((a, b) => a.part.name.localeCompare(b.part.name, undefined, { numeric: true }));
 }

@@ -8,6 +8,8 @@ import { applyRevisionAction, recordIssueChange, REVISION_ACTION_TYPES, type Iss
 import { isBlankRevision } from "./revisions.ts";
 import { legendRowKey, withOverride, type Overrides } from "./overrides.ts";
 import type { RevisionRow, Sheet } from "./sheet.ts";
+import { doorPortSnapshot } from "./panel-layout/issued.ts";
+import type { PanelHost } from "./panel-layout/index.ts";
 
 /**
  * The front-of-set edits: add the front Sheets, fold the Drawing List onto the
@@ -104,7 +106,9 @@ export function applyFrontAction<S extends Section>(document: Host & { readonly 
       }
       // The issue keeps the cable tags it went out with, so the next one lists any that changed.
       const cableTags = cableTagSnapshot(document as unknown as Parameters<typeof cableTagSnapshot>[0]);
-      const issues = made.issues.map((issue) => (issue.id === made.issue.id ? { ...issue, cableTags } : issue));
+      // And the panel port each door went out on, so a later change keeps the doors where they were wired (bughunt 38).
+      const doorPorts = doorPortSnapshot(document as unknown as PanelHost);
+      const issues = made.issues.map((issue) => (issue.id === made.issue.id ? { ...issue, cableTags, doorPorts } : issue));
       return { issues, front: { ...front, basisLine: made.issue.basis }, sections: made.sections };
     }
     default:
