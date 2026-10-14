@@ -8,6 +8,7 @@ import { allSheets } from "../src/document/sheet.ts";
 import { noteText } from "../src/document/note-refs.ts";
 import { makeLivePlan } from "../src/document/note-refs-live.ts";
 import { frontItems } from "../src/document/front-layout.ts";
+import { setWarnings, setWarningText } from "../src/document/issue-checks.ts";
 import { legendItems, type LegendInput } from "../src/document/front-layout-legend.ts";
 import { widthOf, type FrontItem } from "../src/document/front-layout-kit.ts";
 
@@ -82,5 +83,12 @@ describe("the Legend as printed", { timeout: 60_000 }, () => {
     const all = texts(legendItems(input, 0, 30, 20));
     expect(all.filter((item) => item.text.endsWith("...")).map((item) => item.text)).toEqual([]);
     expect(all.filter((item) => item.text.startsWith("Intermediate"))).toHaveLength(9);
+  });
+
+  it("warns at Issue when a cable the set uses would print a blank Legend row", () => {
+    const blank = { ...sample(), cableTypes: sample().cableTypes.map((type) => (type.code === "L4" ? { ...type, description: "", application: " ", partNumber: "" } : type)) };
+    const words = setWarnings(blank).map(setWarningText);
+    expect(words).toContain("Cable L4 prints on the Legend with no description, application or part number. Fill it in on the Cable Types table.");
+    expect(setWarnings(sample()).some((warning) => warning.kind === "blankCable")).toBe(false);
   });
 });
