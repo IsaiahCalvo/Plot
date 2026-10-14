@@ -85,6 +85,10 @@ export type PrintPrompt = Partial<RecordFields> & {
   readonly drafts?: readonly { readonly sheetId: string; readonly number: string; readonly title: string }[];
   /** The Drawing List's Attached PDFs: a whole-set Issue prints their pages after the last Sheet. */
   readonly attached?: readonly { readonly title: string; readonly pages: number }[];
+  /** Each page's drawing number, in set order: a page range names the Sheets it prints (UI audit 39). */
+  readonly numbers?: readonly string[];
+  /** Each page, in set order: true when Lock can lock it, so a page range counts only its own (UI audit 39). */
+  readonly lockableAt?: readonly boolean[];
 };
 
 export function printPromptFrom(document: PlotDocument): PrintPrompt {
@@ -117,6 +121,8 @@ export function printPromptFrom(document: PlotDocument): PrintPrompt {
     typicalGaps: typicalGaps(document.typicals),
     lockOut: false,
     lockable: issuedSheets(document).filter((sheet) => canLock(sheet) && !isLocked(sheet)).length,
+    numbers: issuedSheets(document).map((sheet) => drawingNumber(sheet.id)),
+    lockableAt: issuedSheets(document).map((sheet) => canLock(sheet) && !isLocked(sheet)),
     drafts: authoredSheets(document)
       .filter((sheet) => !isInSet(sheet))
       .map((sheet) => ({ sheetId: sheet.id, number: drawingNumber(sheet.id), title: sheet.titleBlock.drawingTitle || sheet.name })),
@@ -275,16 +281,23 @@ export function scopeFromPrompt(prompt: PrintPrompt): PrintScope {
   return { kind: "range", from: Number(prompt.from), to: Number(prompt.to) };
 }
 
+/** A page range as typed: its pages, or why Issue would refuse it (the same checks as parsePrintScope). */
+export function typedRange(prompt: Pick<PrintPrompt, "from" | "to" | "pageCount">): { from: number; to: number } | "blank" | "reversed" | "past" {
+  if (prompt.from.trim() === "" || prompt.to.trim() === "") return "blank";
+  const from = Number(prompt.from);
+  const to = Number(prompt.to);
+  if (!Number.isInteger(from) || !Number.isInteger(to) || from < 1 || to < 1) return "blank";
+  if (from > to) return "reversed";
+  if (to > prompt.pageCount) return "past";
+  return { from, to };
+}
+
 export function previewIssueCount(prompt: PrintPrompt): number {
   if (prompt.kind === "all") {
     return prompt.pageCount;
   }
-  const from = Number(prompt.from);
-  const to = Number(prompt.to);
-  if (!Number.isInteger(from) || !Number.isInteger(to) || from < 1 || to < from) {
-    return 0;
-  }
-  return Math.max(0, Math.min(to, prompt.pageCount) - from + 1);
+  const range = typedRange(prompt);
+  return typeof range === "string" ? 0 : range.to - range.from + 1;
 }
 
 /** The set's paper, read only: every page prints on the Project panel's Paper pick. */
@@ -314,8 +327,16 @@ function previewLine(prompt: PrintPrompt): string {
     if ((prompt.drafts ?? []).length > 0) return "Every Sheet is a draft. Put one in the set to issue.";
     return "This Project has no Sheets to Issue.";
   }
-  if (count === 0) {
-    return "That range has no Sheets in it.";
+  if (prompt.kind === "range") {
+    // UI audit 39: a page number alone does not say which Sheet it is, so the line names them first,
+    // and says what to type when Issue would refuse. Short enough to sit beside Cancel at 400 px.
+    const range = typedRange(prompt);
+    const n = prompt.pageCount;
+    if (range === "blank" || range === "past") return n === 1 ? "Type 1 in both boxes." : `Type pages from 1 to ${n}.`;
+    if (range === "reversed") return "Type the lower page first.";
+    const first = prompt.numbers?.[range.from - 1];
+    const last = prompt.numbers?.[range.to - 1];
+    if (first) return `${first}${last && last !== first ? ` to ${last}` : ""}: ${sheetCountOnPaper(count, prompt.paper)}.${attachedLine(prompt)}`;
   }
   return `${sheetCountOnPaper(count, prompt.paper)} in one PDF.${attachedLine(prompt)}`;
 }
@@ -350,7 +371,7 @@ export function renderPrintDialogHtml(prompt: PrintPrompt, busy = false): string
     ? `<p class="field-error p-foot-note" data-print-error>${escapeAttr(prompt.error)}</p>`
     : `<p class="print-preview p-foot-note" data-print-preview>${escapeAttr(previewLine(prompt))}</p>`;
   return `
-    <div class="dialog-backdrop" data-print-dialog data-page-count="${prompt.pageCount}">
+    <div class="dialog-backdrop" data-print-dialog data-page-count="${prompt.pageCount}" data-page-numbers="${escapeAttr((prompt.numbers ?? []).join(" "))}" data-lockable-at="${(prompt.lockableAt ?? []).map((on) => (on ? "1" : "0")).join("")}">
       <div class="dialog print-dialog" role="dialog" aria-modal="true" aria-labelledby="print-set-title" tabindex="-1">
         <div class="dialog-head">
           <h2 id="print-set-title">Issue</h2>
@@ -398,14 +419,27 @@ export function renderPrintDialogHtml(prompt: PrintPrompt, busy = false): string
 }
 
 /** "Lock the pages that went out" (slice 13, page-states.md): off by default, ruling 2026-10-06. */
-export function lockOutHtml(prompt: Pick<PrintPrompt, "lockOut" | "lockable">, disabled = ""): string {
-  const n = prompt.lockable ?? 0;
-  if (n === 0) return "";
+export function lockOutHtml(prompt: Pick<PrintPrompt, "lockOut" | "lockable"> & Partial<Pick<PrintPrompt, "kind" | "from" | "to" | "pageCount" | "lockableAt">>, disabled = ""): string {
+  if ((prompt.lockable ?? 0) === 0) return "";
+  const n = lockCount(prompt);
   return `
-    <div class="print-lock-out">
-      <label class="p-row p-check"><input type="checkbox" data-print-lock-out ${prompt.lockOut ? "checked" : ""} ${disabled} /><span>Lock the ${n === 1 ? "page" : `${n} pages`} Plot draws that go out</span></label>
+    <div class="print-lock-out" ${n === 0 ? "hidden" : ""}>
+      <label class="p-row p-check"><input type="checkbox" data-print-lock-out ${prompt.lockOut ? "checked" : ""} ${disabled} /><span data-print-lock-words>${lockWords(n)}</span></label>
       <p class="p-note">A locked page keeps this drawing while the job changes. Its card says when it is out of date.</p>
     </div>`;
+}
+
+function lockWords(n: number): string {
+  // One page "goes out", many "go out" (UI audit 39: a one-page range read "the page … that go out").
+  return n === 1 ? "Lock the page Plot draws that goes out" : `Lock the ${n} pages Plot draws that go out`;
+}
+
+/** UI audit 39: a page range locks only its own pages, so the Lock row counts only those. */
+export function lockCount(prompt: Pick<PrintPrompt, "lockable"> & Partial<Pick<PrintPrompt, "kind" | "from" | "to" | "pageCount" | "lockableAt">>): number {
+  if (prompt.kind !== "range" || prompt.from === undefined || prompt.to === undefined || prompt.pageCount === undefined || !prompt.lockableAt) return prompt.lockable ?? 0;
+  const range = typedRange({ from: prompt.from, to: prompt.to, pageCount: prompt.pageCount });
+  if (typeof range === "string") return prompt.lockable ?? 0;
+  return prompt.lockableAt.slice(range.from - 1, range.to).filter(Boolean).length;
 }
 
 function readFields(root: ParentNode): Partial<PrintPrompt> {
@@ -506,13 +540,19 @@ export function bindPrintDialog(input: {
     });
   });
   const preview = dialog.querySelector<HTMLElement>("[data-print-preview]");
-  const base = { pageCount: Number(dialog.getAttribute("data-page-count") ?? "0") };
+  const numbers = (dialog.getAttribute("data-page-numbers") ?? "").split(" ").filter(Boolean);
+  const lockableAt = [...(dialog.getAttribute("data-lockable-at") ?? "")].map((flag) => flag === "1");
+  const base = { pageCount: Number(dialog.getAttribute("data-page-count") ?? "0"), numbers, lockableAt, lockable: lockableAt.filter(Boolean).length };
+  const lockRow = dialog.querySelector<HTMLElement>(".print-lock-out");
+  const lockText = dialog.querySelector<HTMLElement>("[data-print-lock-words]");
   dialog.querySelectorAll<HTMLInputElement>("[data-print-from], [data-print-to]").forEach((field) => {
     field.addEventListener("input", () => {
-      if (preview) {
-        const patch = readFields(dialog);
-        preview.textContent = previewLine({ ...(patch as PrintPrompt), kind: kind(), paper, pageCount: base.pageCount, error: "" });
-      }
+      const now = { ...(readFields(dialog) as PrintPrompt), ...base, kind: kind(), paper, error: "" };
+      if (preview) preview.textContent = previewLine(now);
+      // The Lock row counts the pages in the range as you type (UI audit 39).
+      const n = lockCount(now);
+      if (lockRow) lockRow.hidden = n === 0;
+      if (lockText) lockText.textContent = lockWords(n);
     });
   });
 }
