@@ -2,6 +2,8 @@ import { readFileSync } from "node:fs";
 import { beforeAll, describe, expect, it } from "vitest";
 import type { PlotDocument } from "../src/document/model.ts";
 import { sampleSchool } from "../scripts/demo/make-site-jobs.ts";
+// One ACP, as these tests were written for (bughunt 36 hung a second in IDF 1).
+import { onePanel } from "./sample-one-panel.ts";
 import { cableRunsOf } from "../src/document/set-schedules/cable.ts";
 import { backboneFeet, closetPointOn, estimateFeet, namesCloset, FLOOR_TO_FLOOR_FT } from "../src/document/set-schedules/route-estimate.ts";
 import { buildRiserModel } from "../src/document/riser/riser-model.ts";
@@ -17,7 +19,7 @@ import { demoSchedule } from "../src/document/set-schedules/demo.ts";
 /** UI audit 16: round 15's Left list (docs/ui/audit-ui/ROUND-16.md). */
 
 let school: PlotDocument | null = null;
-const sample = (): PlotDocument => (school ??= sampleSchool(readFileSync("scripts/demo/demo-floor-plan.pdf"), readFileSync("scripts/demo/demo-aerial.png")));
+const sample = (): PlotDocument => (school ??= onePanel(sampleSchool(readFileSync("scripts/demo/demo-floor-plan.pdf"), readFileSync("scripts/demo/demo-aerial.png"))));
 
 beforeAll(() => {
   sample();

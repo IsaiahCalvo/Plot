@@ -1,13 +1,15 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { sampleSchool } from "../scripts/demo/make-site-jobs.ts";
+// One ACP, as these tests were written for (bughunt 36 hung a second in IDF 1).
+import { onePanel } from "./sample-one-panel.ts";
 import { abbreviationsFor } from "../src/document/front-data.ts";
 import { buildRiserModel } from "../src/document/riser/riser-model.ts";
 import { singularWord } from "../src/document/riser/riser-words.ts";
 import { patchingRowsOf } from "../src/document/patching.ts";
 import { patchingPrintCell } from "../src/document/patching-print.ts";
 
-const school = sampleSchool(readFileSync("scripts/demo/demo-floor-plan.pdf"), readFileSync("scripts/demo/demo-aerial.png"));
+const school = onePanel(sampleSchool(readFileSync("scripts/demo/demo-floor-plan.pdf"), readFileSync("scripts/demo/demo-aerial.png")));
 
 describe("the printed set (UI audit 28)", () => {
   it("lists MDF and IDF in the Legend's Abbreviations, since every schedule names the closets", () => {

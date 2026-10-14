@@ -3,6 +3,7 @@ import type { Device } from "../device.ts";
 import { isWork, statusOf } from "../device-status.ts";
 import { compareTypicals, typicalCode, type Typical } from "../typicals.ts";
 import { cableRunsOf, ownZoneLine } from "./cable.ts";
+import { backboneCableFeet } from "./route-estimate.ts";
 import { cablePartText } from "../cable-types.ts";
 import { closetPlanOf, type ClosetSource } from "../closets.ts";
 import { accessDoors } from "./access.ts";
@@ -190,8 +191,10 @@ function cableGroup(host: SetScheduleHost, devices: readonly Device[]): SetGroup
       if (!code || item.count <= 0) continue;
       const entry = codes.get(code) ?? { runs: 0, ids: new Set<string>(), feet: 0, measured: 0 };
       entry.runs += item.count;
-      if (line.lengthFt !== undefined) {
-        entry.feet += line.lengthFt * item.count;
+      // No length typed: the leg Plot measures for the door cables on it, with slack (bughunt 36).
+      const feet = backboneCableFeet(host, line);
+      if (feet !== null) {
+        entry.feet += feet * item.count;
         entry.measured += item.count;
       }
       codes.set(code, entry);

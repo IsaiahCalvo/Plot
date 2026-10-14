@@ -3,6 +3,8 @@ import { beforeAll, describe, expect, it } from "vitest";
 import type { PlotDocument } from "../src/document/model.ts";
 import type { Sheet } from "../src/document/sheet.ts";
 import { sampleSchool } from "../scripts/demo/make-site-jobs.ts";
+// One ACP, as these tests were written for (bughunt 36 hung a second in IDF 1).
+import { onePanel } from "./sample-one-panel.ts";
 import { deviceIdOfRef, outlineSelectors, refOfDevice, rowWords, whereShown, whereShownAll } from "../src/document/where-shown.ts";
 import { buildRiserModel } from "../src/document/riser/riser-model.ts";
 import { deviceTypical } from "../src/document/view-cone-resolve.ts";
@@ -15,7 +17,7 @@ import { typicalSheetOf } from "../src/document/detail-sheets.ts";
 /** Slice 3 of docs/ui/ux-architecture/BUILD-PLAN.md: Show on… links and one selection. */
 
 let school: PlotDocument | null = null;
-const sample = (): PlotDocument => (school ??= sampleSchool(readFileSync("scripts/demo/demo-floor-plan.pdf"), readFileSync("scripts/demo/demo-aerial.png")));
+const sample = (): PlotDocument => (school ??= onePanel(sampleSchool(readFileSync("scripts/demo/demo-floor-plan.pdf"), readFileSync("scripts/demo/demo-aerial.png"))));
 const sheet = (doc: PlotDocument, id: string): Sheet => doc.sections.flatMap((section) => section.sheets).find((one) => one.id === id)!;
 const named = (doc: PlotDocument, name: string) => doc.devices.find((device) => device.name === name)!;
 /** The elements of an SVG string whose attribute is a word list holding this word. */

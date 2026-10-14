@@ -105,6 +105,19 @@ export function backboneFeet(host: Host, from: Closet, to: Closet): number | nul
 
 const total = (host: Host, feet: number): number => roundCableFeet(feet + SLACK_FT, roundingOf(host));
 
+/**
+ * One cable on a backbone: the length typed on it, else the leg Plot measures between its closets (as a door
+ * cable riding it counts that leg) with slack, rounded the job's way. Null when nothing measures it (bughunt 36).
+ */
+export function backboneCableFeet(host: Host, line: { readonly fromClosetId: string; readonly toClosetId: string; readonly lengthFt?: number }): number | null {
+  if (line.lengthFt !== undefined) return line.lengthFt;
+  const closets = closetsOf(host);
+  const from = closets.find((closet) => closet.id === line.fromClosetId);
+  const to = closets.find((closet) => closet.id === line.toClosetId);
+  const leg = from && to ? backboneFeet(host, from, to) : null;
+  return leg === null ? null : total(host, leg);
+}
+
 /** An estimate claims no foot: with slack, up to the next 5 ft; a tenth of a foot over stays (a plan read off a PDF). */
 export const ESTIMATE_STEP_FT = 5;
 export function estimateFeet(feet: number): number {

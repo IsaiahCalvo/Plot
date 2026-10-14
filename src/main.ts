@@ -5735,8 +5735,10 @@ function provideSlots(): void {
     if (state.printPrompt && state.document) state.printPrompt = { ...state.printPrompt, typicalGaps: typicalGaps(state.document.typicals) };
     render();
   });
-  showIssueSheet.provide((sheetId) => {
+  showIssueSheet.provide((sheetId, pick) => {
     openSheet(sheetId);
+    // A home run's or a closet tag's warning picks it, so its fields are in the panel (bughunt 36).
+    if (pick && state.selectedSheetId === sheetId) void selectItems([pick]);
   });
   printDraftNow.provide((sheetId) => {
     void printDraft(sheetId);

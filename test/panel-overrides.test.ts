@@ -5,6 +5,7 @@ import { beforeAll, describe, expect, it } from "vitest";
 import { applyAction, parsePlot, serializePlot, type PlotAction, type PlotDocument } from "../src/document/model.ts";
 import type { Sheet } from "../src/document/sheet.ts";
 import { sampleSchool } from "../scripts/demo/make-site-jobs.ts";
+import { onePanel } from "./sample-one-panel.ts";
 import { landingWords, panelJob, powerBudget, type PanelBuild } from "../src/document/panel-layout/index.ts";
 import { terminationTable } from "../src/document/panel-layout/draw-tables.ts";
 import { panelPortKey } from "../src/document/panel-layout/hand.ts";
@@ -19,7 +20,8 @@ import { saveNewPlot } from "../src/document/files.ts";
 /** Slice 11 of docs/ui/ux-architecture/BUILD-PLAN.md: panel port and supply overrides. */
 
 let school: PlotDocument | null = null;
-const sample = (): PlotDocument => (school ??= sampleSchool(readFileSync("scripts/demo/demo-floor-plan.pdf"), readFileSync("scripts/demo/demo-aerial.png")));
+// One ACP, as the panel tests were written for (test/sample-one-panel.ts).
+const sample = (): PlotDocument => (school ??= onePanel(sampleSchool(readFileSync("scripts/demo/demo-floor-plan.pdf"), readFileSync("scripts/demo/demo-aerial.png"))));
 const act = (document: PlotDocument, action: PlotAction): PlotDocument => applyAction({ document, action });
 const id = (doc: PlotDocument, name: string): string => doc.devices.find((device) => device.name === name)!.id;
 const sheet = (doc: PlotDocument, sheetId: string): Sheet => doc.sections.flatMap((section) => section.sheets).find((one) => one.id === sheetId)!;
