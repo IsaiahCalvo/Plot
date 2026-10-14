@@ -10,6 +10,12 @@ import { allSheets, drawingNumber } from "./sheet.ts";
  * A typed number is certain when exactly one page Plot can name prints it, or
  * when several do and the note's own words name just one of them ("riser",
  * "MDF", "A1"). Anything else is asked: he picks which page it means.
+ *
+ * Only a number a cue word points at is a page (bughunt 33): "See C01",
+ * "Refer to G02", "on L01", "Sheet K02", and the ones listed after it ("See
+ * K02 and L01"). "Patch at rack A01" names a rack, not the cover. Schneider
+ * writes "See SEC-L01 through SEC-L05": "SEC-" belongs to the number, so a
+ * range with it is one Section, and the live number prints Plot's own "L01".
  */
 
 export type LiveFind = {
@@ -31,8 +37,13 @@ export type LiveFind = {
 export type LiveEdit = { readonly sheetId: string; readonly noteId: string; readonly text: string };
 
 const TOKEN = /\{sheets?:[^{}\n]{1,80}\}/g;
-const RANGE = /\b([A-Z])(\d{2,3})\s*(?:through|thru|to|-|–)\s*([A-Z])(\d{2,3})\b/g;
-const NUMBER = /\b([A-Z])(\d{2,3})\b/g;
+const SEC = "(?:\\bSEC-)?";
+const RANGE = new RegExp(`${SEC}\\b([A-Z])(\\d{2,3})\\s*(?:through|thru|to|-|–)\\s*${SEC}([A-Z])(\\d{2,3})\\b`, "g");
+const NUMBER = new RegExp(`${SEC}\\b([A-Z])(\\d{2,3})\\b`, "g");
+/** The words just before a page number: "See", "Refer to", "on", "Sheet". */
+const CUE = /(?:^|[^A-Za-z])(?:see(?:\s+also)?|refer(?:\s+to)?|reference\s+to|on|sheets?|drawings?|dwgs?\.?|pages?)\s*:?\s*$/i;
+/** What may sit between two numbers of one list: "See K02 and L01", "C01, G02 or G04". */
+const JOIN = /^\s*(?:,|;|&|and|or|,\s*and|,\s*or)\s*$/i;
 
 const escape = (text: string): string => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
@@ -44,6 +55,26 @@ function named(text: string, item: RefChoice): boolean {
 /** The text with every live token blanked, so a number inside one is never matched. */
 const outsideTokens = (text: string): string => text.replace(TOKEN, (token) => " ".repeat(token.length));
 
+/**
+ * Where each number a cue word points at starts: right after "See" or
+ * "on", or after a joiner that follows one ("See K02 and L01", "on L01 through
+ * L03 or M01"). A range counts by its first number.
+ */
+function cuedSpots(text: string): Set<number> {
+  const spots = new Set<number>();
+  let lastEnd = -1;
+  for (const match of text.matchAll(NUMBER)) {
+    const start = match.index;
+    const between = lastEnd >= 0 ? text.slice(lastEnd, start) : null;
+    const rangeEnd = between !== null && /^\s*(?:through|thru|to|-|–)\s*$/i.test(between);
+    if (CUE.test(text.slice(0, start)) || (between !== null && (JOIN.test(between) || rangeEnd))) {
+      spots.add(start);
+      lastEnd = start + match[0].length;
+    }
+  }
+  return spots;
+}
+
 /** Every typed page number in every note that a page Plot can name prints now. */
 export function findTypedNumbers(host: NoteRefHost): LiveFind[] {
   const choices = refChoices(host).filter((item) => !item.draft);
@@ -54,8 +85,9 @@ export function findTypedNumbers(host: NoteRefHost): LiveFind[] {
     for (const note of sheet.notes?.notes ?? []) {
       let text = outsideTokens(note.text);
       const base = { sheetId: sheet.id, noteId: note.id, number: note.number };
+      const cued = cuedSpots(text);
       for (const match of text.matchAll(RANGE)) {
-        if (match[1] !== match[3]) continue;
+        if (match[1] !== match[3] || !cued.has(match.index)) continue;
         const shown = `${match[1]}${match[2]} through ${match[3]}${match[4]}`;
         const hit = ranges.find((item) => item.prints === shown);
         if (!hit) continue;
@@ -63,7 +95,8 @@ export function findTypedNumbers(host: NoteRefHost): LiveFind[] {
         text = text.slice(0, match.index) + " ".repeat(match[0].length) + text.slice(match.index + match[0].length);
       }
       for (const match of text.matchAll(NUMBER)) {
-        const hits = single.filter((item) => item.prints === match[0]);
+        if (!cued.has(match.index)) continue;
+        const hits = single.filter((item) => item.prints === `${match[1]}${match[2]}`);
         if (hits.length === 0) continue;
         const sure = hits.length === 1 ? hits : hits.filter((item) => named(note.text, item));
         out.push({ ...base, typed: match[0], at: match.index, choices: hits, certain: sure.length === 1 ? sure[0]! : null });

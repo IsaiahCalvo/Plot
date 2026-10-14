@@ -5,7 +5,7 @@ import type { Device } from "./device.ts";
 import type { PlotDocument } from "./model.ts";
 import { isLocked } from "./recipes/page-state.ts";
 import { pageOutOfDate } from "./recipes/out-of-date.ts";
-import type { FrontHost } from "./front-data.ts";
+import { cablesInSet, type FrontHost } from "./front-data.ts";
 import { listOverflow } from "./front-layout.ts";
 import { stacksOn } from "./device-fan.ts";
 import { drawingScaleForSheet } from "./scale.ts";
@@ -73,6 +73,8 @@ export type SetWarning =
   | { readonly kind: "fireTyped"; readonly clash: FireTypedClash }
   /** An Attached row whose PDF is gone from the job folder: its pages are left out (attachment-store.ts). */
   | { readonly kind: "attachmentMissing"; readonly title: string; readonly fileName: string }
+  /** A Cable Type the set uses with no description, application or part number: its Legend row prints only its code (bughunt 33). */
+  | { readonly kind: "blankCable"; readonly codes: readonly string[] }
   /** Cables on a Sheet with no home run, closet tag or closet gear to measure from: G04 prints no Length (UI audit 17). */
   | { readonly kind: "noLength"; readonly sheetId: string; readonly number: string; readonly tags: readonly string[]; readonly closets: readonly string[]; readonly deviceId: string; readonly noScale?: true }
   /** Cables whose drawn home run ends at another closet than the one they land in, with no plan showing both: G04 counts only the drawn part (UI audit 18). */
@@ -195,6 +197,10 @@ export function setWarnings(host: Host): SetWarning[] {
   }
   if (host.stencil && host.typicals && host.cableTypes) out.push(...noLengths(host as unknown as SetScheduleHost, sheets), ...otherClosets(host as unknown as SetScheduleHost, sheets), ...runEndsAway(host as unknown as SetScheduleHost, sheets));
   for (const item of missingAttachments((host as { front?: FrontMatter }).front?.attachments)) out.push({ kind: "attachmentMissing", title: item.title, fileName: item.file!.fileName ?? item.file!.name });
+  if (host.cableTypes) {
+    const blank = cablesInSet(host as FrontHost).filter((type) => !type.description.trim() && !type.application.trim() && !type.partNumber.trim());
+    if (blank.length > 0) out.push({ kind: "blankCable", codes: blank.map((type) => type.code) });
+  }
   return out;
 }
 
@@ -383,6 +389,10 @@ export function setWarningText(warning: SetWarning): string {
       const one = warning.tags.length === 1;
       const name = warning.closet.replace(/ \(.*\)$/, "");
       return `${one ? "Cable" : "Cables"} ${listed(warning.tags)} on ${warning.number} ${one ? "rides" : "ride"} a home run to ${warning.end}, but ${one ? "it lands" : "they land"} in ${warning.closet}, and no plan shows both closets. The Cable Schedule counts only the home run's feet. Draw ${one ? "its" : "their"} home run to ${name}, or send ${one ? "it" : "them"} to ${warning.end}.`;
+    }
+    case "blankCable": {
+      const one = warning.codes.length === 1;
+      return `${one ? "Cable" : "Cables"} ${listed(warning.codes)} ${one ? "prints" : "print"} on the Legend with no description, application or part number. Fill ${one ? "it" : "them"} in on the Cable Types table.`;
     }
     case "attachmentMissing":
       return `${warning.fileName} is not in the job folder, so ${warning.title} prints no pages. Put the PDF back beside the job file, or attach it again on the Drawing List.`;
