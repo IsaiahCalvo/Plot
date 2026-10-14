@@ -20,7 +20,7 @@ function copy(doc: PlotDocument, typical: Typical, id: string): PlotDocument {
   return act(doc, { type: "editTypical", typicalId: id, patch: { pinned: true, drawing: GENERATED } });
 }
 
-/** A1 and N1 drawn by the generator, and C1 with no drawing at all. */
+/** A1 and the mini-dome (N2) drawn by the generator, and C1 with no drawing at all. */
 function job(): PlotDocument {
   let doc = createProject({ name: "Generated" });
   doc = copy(doc, BUILTIN_A1, "a1");
@@ -100,7 +100,7 @@ describe("generated typicals on the detail Sheets", () => {
     const raw = Buffer.from(bytes).toString("latin1");
     const pages = await pdfPages(bytes);
     const doors = pages.find((page) => page.text.includes("Door Type A1"))!;
-    const cameras = pages.find((page) => page.text.includes("Camera Type N1"))!;
+    const cameras = pages.find((page) => page.text.includes("Camera Type N2"))!;
     expect(doors.text).toContain("RS-485:A: 12");
     expect(doors.text).toContain("To Access Control Panel");
     expect(doors.text).toContain("Typical to be issued");
