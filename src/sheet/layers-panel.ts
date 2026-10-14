@@ -89,7 +89,21 @@ function layerRowHtml(layer: Layer, sheet: Sheet, layers: readonly Layer[], pick
 /** A new Layer opens its name for typing on the next paint, as Rayon's does. */
 export const renameNext = { id: null as string | null };
 
-/** Rayon renames a layer in place: the name becomes a field. Enter or a click away keeps it, Esc puts it back. */
+/** Another row already holds this name (the model's check: any case, spaces squeezed). */
+export function layerNameTaken(row: HTMLElement, name: string): boolean {
+  const want = name.trim().replace(/\s+/g, " ").toLowerCase();
+  const list = row.closest("[data-layers]");
+  if (!list || !want) return false;
+  return [...list.querySelectorAll<HTMLElement>(".layer-row[data-layer-id]")].some(
+    (other) => other !== row && (other.querySelector(".layer-name")?.textContent ?? "").toLowerCase() === want,
+  );
+}
+
+/**
+ * Rayon renames a layer in place: the name becomes a field. Enter or a click away keeps it, Esc puts it back.
+ * Enter on a name another Layer has keeps the field open with the name typed and says why under it, as
+ * Rayon does (UI audit 36). A click away then puts the old name back, and the toast says why.
+ */
 export function startRename(row: HTMLElement, onRename: (layerId: string, name: string) => void): void {
   const name = row.querySelector<HTMLElement>(".layer-name");
   const layerId = row.dataset.layerId;
@@ -99,23 +113,47 @@ export function startRename(row: HTMLElement, onRename: (layerId: string, name: 
   field.value = name.textContent ?? "";
   field.setAttribute("aria-label", "Layer name");
   field.dataset.layerRename = layerId;
+  const why = document.createElement("p");
+  why.className = "layer-name-why";
+  why.id = `layer-why-${layerId}`;
+  why.setAttribute("role", "alert");
   row.draggable = false;
   name.replaceWith(field);
   field.focus();
   field.select();
   let done = false;
+  const quiet = (): void => {
+    why.remove();
+    row.classList.remove("is-taken");
+    field.removeAttribute("aria-invalid");
+    field.removeAttribute("aria-describedby");
+  };
   const finish = (keep: boolean): void => {
     if (done) return;
     done = true;
+    quiet();
     const next = field.value.trim();
     field.replaceWith(name);
     row.draggable = true;
     if (keep && next && next !== name.textContent) onRename(layerId, next);
   };
+  field.addEventListener("input", () => {
+    if (why.isConnected && !layerNameTaken(row, field.value)) quiet();
+  });
   field.addEventListener("keydown", (key) => {
     if (key.key === "Enter") {
       key.preventDefault();
-      finish(true);
+      const next = field.value.trim();
+      if (next !== name.textContent && layerNameTaken(row, next)) {
+        why.textContent = `A Layer named ${next.replace(/\s+/g, " ")} already exists. Pick another name.`;
+        field.setAttribute("aria-invalid", "true");
+        field.setAttribute("aria-describedby", why.id);
+        row.classList.add("is-taken");
+        row.after(why);
+        field.select();
+      } else {
+        finish(true);
+      }
     } else if (key.key === "Escape") {
       key.preventDefault();
       key.stopPropagation();

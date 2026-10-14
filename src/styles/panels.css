@@ -848,6 +848,21 @@ span.cat-fold {
   outline: none;
 }
 
+/* A taken name keeps the field open, red, with the reason under it (UI audit 36). */
+.layer-row.is-taken .layer-name-edit {
+  border-color: var(--error);
+}
+
+.layer-list .layer-name-why {
+  margin: 0;
+  /* Lines up with the field: the row border, its padding, the 14 px pill and the gap. */
+  padding: 0 var(--sp-1) var(--sp-05) calc(1px + var(--sp-2) + 14px + var(--sp-2));
+  color: var(--error);
+  font-size: var(--text-sm);
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+
 .layer-row.is-hidden .layer-name {
   color: var(--ink-faint);
   font-style: normal;

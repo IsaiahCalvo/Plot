@@ -743,6 +743,11 @@ function toastWorthy(message: string, kind: "ok" | "error"): boolean {
   if (message === "Added a Layer") {
     return false;
   }
+  // The eye and the lock show their own state on the row, so hiding, showing, locking and
+  // unlocking a Layer are all quiet, as in Rayon (UI audit 36).
+  if (/^(Hid|Showed|Locked|Unlocked) .+ on \S+$/.test(message)) {
+    return false;
+  }
   if (/^(Drew|Placed|Moved|Pasted|Updated|Saved|Erased|Carved|Trimmed|Resized|Rotated|Scaled|Mirrored|Picked|Nothing in that pick|Grouped|Ungrouped|Nudged|Duplicated|Dropped|Aligned|Deleted \d+ Shapes?|Deleted the (pick|Shape)|Changed|Edited)\b/.test(message)) {
     return false;
   }
@@ -4676,13 +4681,11 @@ async function setLayer(patch: { layerId: string; hidden?: boolean; locked?: boo
     // left the Layer showing and its button unpressed, so a second press asked for the same state again.
     render();
     await persistOpen("Saved Layers");
-    setStatus(
-      patch.hidden
-        ? `Hid ${name} on ${where}`
-        : patch.locked
-          ? `Locked ${name} on ${where}`
-          : `Updated ${name}`,
-    );
+    // All four say their step the same way, and all four stay quiet: the row's eye or lock
+    // already shows it, as in Rayon (UI audit 36). The words stay for the status line.
+    const step =
+      patch.hidden !== undefined ? (patch.hidden ? "Hid" : "Showed") : patch.locked ? "Locked" : "Unlocked";
+    setStatus(`${step} ${name} on ${where}`);
   } catch (error) {
     setStatus(error instanceof Error ? error.message : "Plot can't change that Layer", "error");
   }
