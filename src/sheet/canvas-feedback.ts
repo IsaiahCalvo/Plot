@@ -1,5 +1,6 @@
 import type { Point } from "../document/geom.ts";
 import type { SnapHit } from "../document/snap.ts";
+import { straightQuotes } from "../document/dimension-format.ts";
 import { formatFeetInches, PX_PER_IN } from "./camera.ts";
 import { liveViewportTurn, planDeltaToScreen } from "./viewport-camera.ts";
 
@@ -107,7 +108,7 @@ export function formatLength(paperIn: number, paperInPerWorldIn: number | null):
  * number is paper inches. Null when it is not a length.
  */
 export function parseTypedLength(text: string, paperInPerWorldIn: number | null): number | null {
-  const raw = text.trim().replace(/\s+/g, " ");
+  const raw = straightQuotes(text.trim()).replace(/\s+/g, " ");
   if (!raw) {
     return null;
   }

@@ -335,7 +335,12 @@ function cablesBlock(out: FrontItem[], cables: readonly CableType[], typicals: r
     labelingBlock(out, labeling, x, y, w);
     y += labelH + 0.6;
   }
-  if (typicals.length === 0 || y > h - 1.5) return;
+  if (typicals.length === 0) return;
+  if (y > h - 1.5) {
+    // No room for the table (Device Labeling moved here): one line still says where they are.
+    if (labeling && y < h - 0.3) out.push(text(x, y + 0.3, `${typicals.length} Typical${typicals.length === 1 ? "" : "s"} on the detail Sheets.`, size));
+    return;
+  }
   y = heading(out, x, y, w, "Typicals", HEAD_PT);
   const columns: Column[] = [{ label: "Typical", w: w * 0.14 }, { label: "Description", w: w * 0.7 }, { label: "Sheet", w: w * 0.16 }];
   const done = openTable(out, { x, y, columns, rows: typicals.map((row) => [row.code, row.title, row.sheet]), sizePt: size, maxY: h - 0.45 });
