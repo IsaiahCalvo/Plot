@@ -63,9 +63,12 @@ export function textSizeChoices(current: number | null): { readonly value: strin
   const sizes = TEXT_SIZES_PT11.map((pt) => Math.round(canvasPt(pt) * 1000) / 1000);
   const near = (a: number, b: number): boolean => Math.abs(a - b) < 0.01;
   const all = current !== null && !sizes.some((s) => near(s, current)) ? [...sizes, current].sort((a, b) => a - b) : sizes;
+  // UI audit 31: the list's own sizes read rounded ("6.3 pt", not "6.29 pt"); the
+  // stored size stays Schneider's exact one. A size off the list keeps its two places.
+  const word = (s: number): string => (sizes.some((x) => near(x, s)) ? `${Number(pt11Of(s).toFixed(1))} pt` : textSizeLabel(s));
   return all.map((s) => ({
     value: String(Math.round(s * 1000) / 1000),
-    label: near(s, DEFAULT_TEXT_SIZE_PT) ? `${textSizeLabel(s)}, plan note` : textSizeLabel(s),
+    label: near(s, DEFAULT_TEXT_SIZE_PT) ? `${word(s)}, plan note` : word(s),
     on: current !== null && near(s, current),
   }));
 }

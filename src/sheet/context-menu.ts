@@ -13,7 +13,8 @@ import { moveToLayer } from "./layer-move.ts";
 import { startRenumber } from "./renumber-ui.ts";
 import { armPhoneMove, isPhone, showDeviceCard } from "./device-card.ts";
 import { isPlanLocked, movePlanBlocked, startMovePlan, togglePlanLock } from "./move-plan.ts";
-import { focusedOpening } from "./wall-focus.ts";
+import { focusedOpening, setFocusedOpening } from "./wall-focus.ts";
+import { paintSelectionBar } from "./selection-bar.ts";
 import { deleteOpening } from "./wall-gestures.ts";
 import { OPENING_WORD } from "../document/walls.ts";
 import { keyText } from "../shell/keymap.ts";
@@ -128,11 +129,58 @@ function vertexRows(vertex: VertexAt): Row[] {
   return rows;
 }
 
+function openingOf(focus: { wallId: string; openingId: string }) {
+  const wall = editDesk()?.sheet.shapes.find((shape) => shape.id === focus.wallId);
+  return wall?.geom.kind === "wall" ? wall.geom.openings.find((o) => o.id === focus.openingId) : undefined;
+}
+
 /** "door", "double door" or "window": the kind, as the panel's Delete button names it. */
 function openingWord(focus: { wallId: string; openingId: string }): string {
-  const wall = editDesk()?.sheet.shapes.find((shape) => shape.id === focus.wallId);
-  const opening = wall?.geom.kind === "wall" ? wall.geom.openings.find((o) => o.id === focus.openingId) : undefined;
+  const opening = openingOf(focus);
   return opening ? OPENING_WORD[opening.kind].toLowerCase() : "opening";
+}
+
+/**
+ * A picked door's Layer rows (UI audit 31). The panel shows its Layer as plain
+ * words ("Openings") that can't change, so the menu hides and locks that Layer
+ * by name and offers no Isolate, Match Layer or Move to Layer: the door stays
+ * with its Wall on Openings.
+ */
+function openingLayerRows(focus: { wallId: string; openingId: string }): Row[] {
+  const d = editDesk();
+  const layerId = openingOf(focus)?.layerId;
+  if (!d || !layerId) return [];
+  const name = d.document.layers.find((layer) => layer.id === layerId)?.name ?? "Openings";
+  const locked = isLayerLocked(d.sheet.layerStates, layerId);
+  return [
+    // A hidden door can't stay picked: the panel would show a door you can't see.
+    item("hide", `Hide the ${name} Layer`, () => {
+      setFocusedOpening(null);
+      setLayers([layerId], "hidden", true, "Layer hidden on this Sheet");
+      paintSelectionBar();
+    }),
+    item("lock", `${locked ? "Unlock" : "Lock"} the ${name} Layer`, () => setLayers([layerId], "locked", !locked, locked ? "Layer unlocked" : "Layer locked on this Sheet")),
+  ];
+}
+
+/** Hide, Lock, Isolate, Match and Move to Layer for a pick's own Layers. */
+function layerRows(d: ReturnType<typeof editDesk>, pick: readonly PickItem[], layers: readonly string[], locked: boolean): Row[] {
+  return [
+    item("hide", layers.length > 1 ? "Hide their Layers" : "Hide its Layer", () => setLayers(layers, "hidden", true, "Layer hidden on this Sheet")),
+    item("lock", locked ? (layers.length > 1 ? "Unlock their Layers" : "Unlock its Layer") : layers.length > 1 ? "Lock their Layers" : "Lock its Layer", () => setLayers(layers, "locked", !locked, locked ? "Layer unlocked" : "Layer locked on this Sheet")),
+    // LAYISO: only the pick's Layers show (the floor plan stays); Unisolate brings the rest back.
+    item("isolate", layers.length > 1 ? "Isolate their Layers" : "Isolate its Layer", () => isolatePick(pick)),
+    // VP Freeze: in an added view he works in, hide the pick's Layers there only.
+    ...(d && liveExtraViewport(d.sheet) ? [item("view-hide", layers.length > 1 ? "Hide their Layers in this view" : "Hide its Layer in this view", () => {
+      const vp = layerViewOf(d.sheet);
+      if (vp) setViewLayers(vp, layers, true, `Hidden in ${layerViewName(d.sheet, vp)} only`);
+    })] : []),
+    // LAYMCH: the pick goes onto the Layer of the next thing he clicks.
+    item("match-layer", "Match Layer…", () => startMatchLayer()),
+    // Visio's Assign to Layer, Rayon's Layer select: every Layer, the current one ticked.
+    { kind: "sub", id: "move-layer", label: "Move to Layer", rows: (d?.document.layers ?? []).map((layer) =>
+      item(`to-layer:${layer.id}`, layer.name, () => moveToLayer(pick, layer.id), { icon: layers.length === 1 && layers[0] === layer.id ? "check" : undefined, off: layers.length === 1 && layers[0] === layer.id })) },
+  ];
 }
 
 function pickRows(at: Point | null, deviceId: string | null, pick: readonly PickItem[]): Row[] {
@@ -211,20 +259,7 @@ function pickRows(at: Point | null, deviceId: string | null, pick: readonly Pick
       item("front", "Bring to front", arrange("front", "Brought to front")), item("forward", "Bring forward", arrange("forward", "Brought forward")),
       item("backward", "Send backward", arrange("backward", "Sent backward")), item("back", "Send to back", arrange("back", "Sent to back")),
     ] },
-    item("hide", layers.length > 1 ? "Hide their Layers" : "Hide its Layer", () => setLayers(layers, "hidden", true, "Layer hidden on this Sheet")),
-    item("lock", locked ? (layers.length > 1 ? "Unlock their Layers" : "Unlock its Layer") : layers.length > 1 ? "Lock their Layers" : "Lock its Layer", () => setLayers(layers, "locked", !locked, locked ? "Layer unlocked" : "Layer locked on this Sheet")),
-    // LAYISO: only the pick's Layers show (the floor plan stays); Unisolate brings the rest back.
-    item("isolate", layers.length > 1 ? "Isolate their Layers" : "Isolate its Layer", () => isolatePick(pick)),
-    // VP Freeze: in an added view he works in, hide the pick's Layers there only.
-    ...(d && liveExtraViewport(d.sheet) ? [item("view-hide", layers.length > 1 ? "Hide their Layers in this view" : "Hide its Layer in this view", () => {
-      const vp = layerViewOf(d.sheet);
-      if (vp) setViewLayers(vp, layers, true, `Hidden in ${layerViewName(d.sheet, vp)} only`);
-    })] : []),
-    // LAYMCH: the pick goes onto the Layer of the next thing he clicks.
-    item("match-layer", "Match Layer…", () => startMatchLayer()),
-    // Visio's Assign to Layer, Rayon's Layer select: every Layer, the current one ticked.
-    { kind: "sub", id: "move-layer", label: "Move to Layer", rows: (d?.document.layers ?? []).map((layer) =>
-      item(`to-layer:${layer.id}`, layer.name, () => moveToLayer(pick, layer.id), { icon: layers.length === 1 && layers[0] === layer.id ? "check" : undefined, off: layers.length === 1 && layers[0] === layer.id })) },
+    ...(door ? openingLayerRows(door) : layerRows(d, pick, layers, locked)),
     // Bughunt 8: another floor's plan, the same Devices (tag, IP, cable), not a Cut and Paste copy.
     ...(pick.some((p) => p.kind === "device") ? [{ kind: "sub" as const, id: "move-sheet", label: "Move to Sheet", rows: moveToSheetRows(pick) }] : []),
     rule,
