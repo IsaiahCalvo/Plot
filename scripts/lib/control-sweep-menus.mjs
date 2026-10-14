@@ -19,7 +19,11 @@ export const MENU_SURFACES = [
   opened("Zoom and Drawing Scale", click('[data-flyout="zoom"]')),
   opened("Issue dialog", click(".region-right-rail button:has-text('Issue')")),
   opened("Keyboard shortcuts", click("[data-open-shortcuts]")),
-  opened("Duplicate sheet dialog", click('[data-forward="[data-duplicate-sheet]"]')),
+  // The right rail redesign put Duplicate sheet behind the rail's More (sweep 6).
+  opened("Duplicate sheet dialog", async (page) => {
+    await click('[data-rail-more="page"]')(page);
+    await click('[data-forward="[data-duplicate-sheet]"]')(page);
+  }),
   opened("Map and outline dialog", click("[data-map-open]")),
   ...DOCK_GROUPS.map((group) => opened(`Dock menu: ${group.slice(2)}`, click(`[data-flyout="${group}"]`))),
   opened("Page tab context menu", async (page) => {
