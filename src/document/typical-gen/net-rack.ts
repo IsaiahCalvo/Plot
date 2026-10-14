@@ -54,6 +54,13 @@ export function barWords(label: string, inner: number, open: number, keyed: bool
   return { x: (from + to) / 2, size };
 }
 
+/** "SW-Guard Booth, PoE Switch, 48P (by others)" as "SW-Guard Booth (by others)": the tag alone, for a bar whose key names the product. */
+export function shortBarLabel(label: string): string | null {
+  const comma = label.indexOf(", ");
+  if (comma <= 0) return null;
+  return `${label.slice(0, comma)}${label.endsWith(" (by others)") ? " (by others)" : ""}`;
+}
+
 const itemArt = (p: PartSpec, x: number, y: number, w: number, h: number): Prim[] | null => artIn(p.art, `rackArt:${p.id}`, x, y, w, h);
 
 export function netRack(spec: TypicalSpec, view: NetView, parts: PartSpec[], keys: Map<string, number>, x0: number, top: number): ViewOut {
@@ -135,7 +142,14 @@ export function netRack(spec: TypicalSpec, view: NetView, parts: PartSpec[], key
     const bubbleX = inner + pt(5);
     // Plain bar words that would run past the bar's edge or under the bubble print smaller to fit, as
     // Schneider keeps each name inside its bar; too long even then, they go beside the rack on a leader.
-    const fit = art ? null : barWords(p.label, inner, open, k !== undefined);
+    // A name too long even small keeps its tag in the bar ("SW-Guard Booth (by others)"); the key names the rest (bughunt 29).
+    let fit = art ? null : barWords(p.label, inner, open, k !== undefined);
+    let words = p.label;
+    const short = shortBarLabel(p.label);
+    if (fit === "beside" && short && k !== undefined) {
+      const shortFit = barWords(short, inner, open, true);
+      if (shortFit !== "beside") [fit, words] = [shortFit, short];
+    }
     if (art || fit === "beside") {
       if (art) out.push(...art);
       const ly = Math.max(y + h / 2, lastLabelY + pt(6.5));
@@ -144,7 +158,7 @@ export function netRack(spec: TypicalSpec, view: NetView, parts: PartSpec[], key
       if (k) out.push(...keyAt(labelX + textWidth(p.label, TEXT.body) + pt(6), ly, k));
       lastLabelY = ly;
     } else if (fit) {
-      out.push({ t: "text", x: fit.x, y: y + h / 2 + pt(1.8 * fit.size / TEXT.body), s: p.label, size: fit.size, anchor: "middle", tag: `itemLabel:${p.id}` });
+      out.push({ t: "text", x: fit.x, y: y + h / 2 + pt(1.8 * fit.size / TEXT.body), s: words, size: fit.size, anchor: "middle", tag: `itemLabel:${p.id}` });
       if (k) out.push(...keyAt(bubbleX, y + h / 2, k));
     }
   }

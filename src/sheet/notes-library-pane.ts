@@ -1,6 +1,6 @@
 import type { PlotAction } from "../document/model.ts";
-import { badRefWords, draftRefWords, hasNoteRefs, resolveNoteText, type NoteRefHost } from "../document/note-refs.ts";
-import type { Sheet } from "../document/sheet.ts";
+import { badRefWords, draftRefWords, hasNoteRefs, resolveNoteText, type NoteFrom, type NoteRefHost } from "../document/note-refs.ts";
+import { allSheets, type Sheet } from "../document/sheet.ts";
 import { currentDocument, repaintApp, showStatus } from "../shell/contracts.ts";
 import { panelAction } from "../shell/selection-panel.ts";
 import { libraryNotes, loadNotesLibrary, onNotesLibraryChange, removeNoteFromLibrary, saveNoteToLibrary } from "./notes-library-client.ts";
@@ -14,9 +14,9 @@ import { libraryNotes, loadNotesLibrary, onNotesLibraryChange, removeNoteFromLib
 const esc = (value: string): string => value.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll('"', "&quot;");
 
 /** "Prints: See C01 for ..." under a note with a reference; a warning when one finds nothing. */
-export function notePrintsHtml(host: NoteRefHost | undefined, text: string): string {
+export function notePrintsHtml(host: NoteRefHost | undefined, text: string, from?: NoteFrom): string {
   if (!host || !hasNoteRefs(text)) return "";
-  const { text: shown, bad, drafts } = resolveNoteText(host, text);
+  const { text: shown, bad, drafts } = resolveNoteText(host, text, from);
   const warn = bad.map((token) => `<p class="nl-prints is-warn" role="status">${esc(badRefWords(host, token))}</p>`).join("");
   const draft = drafts.map((item) => `<p class="nl-prints is-warn" role="status" data-nl-draft-ref>${esc(draftRefWords(item.token, item.sheet))}</p>`).join("");
   return `<p class="nl-prints"><span class="nl-prints-label">Prints:</span> ${esc(shown)}</p>${warn}${draft}`;
@@ -109,6 +109,8 @@ export function installNotesLibraryPane(): void {
       next = next.nextElementSibling;
       gone.remove();
     }
-    row.insertAdjacentHTML("afterend", notePrintsHtml(doc, field.value));
+    // On a campus "the riser" is the note's own building's riser page (bughunt 29).
+    const from = allSheets(doc).find((sheet) => sheet.notes?.notes.some((note) => note.id === row.dataset.noteRow));
+    row.insertAdjacentHTML("afterend", notePrintsHtml(doc, field.value, from));
   });
 }

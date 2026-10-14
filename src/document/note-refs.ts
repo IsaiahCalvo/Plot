@@ -3,6 +3,11 @@ import type { Device } from "./device.ts";
 import { frontSheetOf } from "./front-sheets.ts";
 import { allSheets, drawingNumber, isInSet, type Sheet } from "./sheet.ts";
 import { typicalCode, type Typical } from "./typicals.ts";
+import { sameBuilding } from "./closets.ts";
+import { pageOfFloor } from "./riser/riser-draw-links.ts";
+import type { RiserHost } from "./riser/riser-model.ts";
+import type { RiserPage } from "./riser/riser-pages.ts";
+import { riserLayout } from "./riser/riser-sheets.ts";
 
 /**
  * Live references in notes (BUILD-PLAN slice 15, legend-notes.md): a note
@@ -53,10 +58,43 @@ const bySetOrder = (host: NoteRefHost, test: (sheet: Sheet) => boolean): Sheet |
   return sheets.find(isInSet) ?? sheets[0];
 };
 
+/** The Sheet a note sits on, so "the riser" can mean its own building's riser page on a campus. */
+export type NoteFrom = Pick<Sheet, "building" | "buildingFloor">;
+
+/**
+ * On a campus, the riser page that draws this plan's building and floor
+ * (bughunt 29): C01 shows only the backbones, so a building's plans point at
+ * their own building's riser. Undefined off a campus or for a plan with no building.
+ */
+function buildingRiserFor(host: NoteRefHost, from: NoteFrom | undefined): Sheet | undefined {
+  const building = from?.building?.trim();
+  if (!building) return undefined;
+  const full = host as unknown as Partial<RiserHost>;
+  if (!full.devices || !full.closets) return undefined;
+  const pages = riserLayoutOf({ ...full, typicals: full.typicals ?? [], cableTypes: full.cableTypes ?? [] } as RiserHost, host);
+  if (!pages.some((page) => page.kind === "campus")) return undefined;
+  let at = pageOfFloor(pages, building, from!.buildingFloor);
+  if (at < 0) at = pages.findIndex((page) => page.kind === "building" && sameBuilding(page.building, building));
+  return at < 0 ? undefined : bySetOrder(host, (sheet) => sheet.generated?.key === `riser:${at + 1}`);
+}
+
+const riserCache = new WeakMap<object, readonly RiserPage[]>();
+function riserLayoutOf(full: RiserHost, key: object): readonly RiserPage[] {
+  const hit = riserCache.get(key);
+  if (hit) return hit;
+  const pages = riserLayout(full).pages;
+  riserCache.set(key, pages);
+  return pages;
+}
+
 /** The Sheet one `{sheet:...}` names, or undefined. */
-function sheetFor(host: NoteRefHost, what: string): Sheet | undefined {
+function sheetFor(host: NoteRefHost, what: string, from?: NoteFrom): Sheet | undefined {
   const key = what.trim();
   const lower = key.toLowerCase();
+  if (lower === "riser") {
+    const own = buildingRiserFor(host, from);
+    if (own) return own;
+  }
   // A page he detached is still that page to whoever reads the note (control sweep 2): Plot's own page first, then the detached one.
   // A one-closet job has no riser: its wall layout shows the closet and its head end instead (bughunt 27).
   if (lower === "riser") return bySetOrder(host, (sheet) => sheet.kind === "riser" || sheet.generated?.recipe === "riser") ?? bySetOrder(host, (sheet) => sheet.detachedFrom?.recipe === "riser") ?? bySetOrder(host, (sheet) => isInSet(sheet) && sheet.generated?.recipe === "wallLayout");
@@ -100,7 +138,7 @@ function plainWords(what: string): string {
 }
 
 /** One reference as it prints, and whether it found its page; `draft` names the draft it found instead. */
-export function resolveRef(host: NoteRefHost, kind: "sheet" | "sheets", what: string): { text: string; ok: boolean; draft?: string } {
+export function resolveRef(host: NoteRefHost, kind: "sheet" | "sheets", what: string, from?: NoteFrom): { text: string; ok: boolean; draft?: string } {
   if (kind === "sheets") {
     const letter = what.trim().toUpperCase();
     const all = host.sections.find((section) => section.letter.toUpperCase() === letter)?.sheets ?? [];
@@ -110,7 +148,7 @@ export function resolveRef(host: NoteRefHost, kind: "sheet" | "sheets", what: st
     const last = drawingNumber(sheets[sheets.length - 1]!.id);
     return { text: first === last ? first : `${first} through ${last}`, ok: true };
   }
-  const sheet = sheetFor(host, what);
+  const sheet = sheetFor(host, what, from);
   if (sheet && !isInSet(sheet)) return { text: plainWords(what), ok: false, draft: drawingNumber(sheet.id) };
   return sheet ? { text: drawingNumber(sheet.id), ok: true } : { text: plainWords(what), ok: false };
 }
@@ -119,11 +157,11 @@ export function resolveRef(host: NoteRefHost, kind: "sheet" | "sheets", what: st
  * A note's words as they print, the references in it that found nothing, and
  * the ones that found only a draft (`drafts`, token and the draft's number).
  */
-export function resolveNoteText(host: NoteRefHost, text: string): { text: string; bad: string[]; drafts: { token: string; sheet: string }[] } {
+export function resolveNoteText(host: NoteRefHost, text: string, from?: NoteFrom): { text: string; bad: string[]; drafts: { token: string; sheet: string }[] } {
   const bad: string[] = [];
   const drafts: { token: string; sheet: string }[] = [];
   const out = text.replace(TOKEN, (token, kind: string, what: string) => {
-    const hit = resolveRef(host, kind === "sheets" ? "sheets" : "sheet", what);
+    const hit = resolveRef(host, kind === "sheets" ? "sheets" : "sheet", what, from);
     if (hit.draft) drafts.push({ token, sheet: hit.draft });
     // "See the riser" reads right before a job has one (general note 3 on a new plan): only a named item that is missing is a problem.
     else if (!hit.ok && !(kind === "sheet" && NAMED_PAGES.has(what.trim().toLowerCase()))) bad.push(token);
@@ -152,8 +190,8 @@ export function draftRefWords(token: string, sheet: string): string {
 }
 
 /** A note's words as they print. */
-export function noteText(host: NoteRefHost, text: string): string {
-  return hasNoteRefs(text) ? resolveNoteText(host, text).text : text;
+export function noteText(host: NoteRefHost, text: string, from?: NoteFrom): string {
+  return hasNoteRefs(text) ? resolveNoteText(host, text, from).text : text;
 }
 
 /** `yours`: the token names a page he draws by its number ({sheet:B04}), which a reference cannot follow. */
@@ -164,7 +202,7 @@ export function noteRefProblems(host: NoteRefHost): NoteRefProblem[] {
   return allSheets(host).flatMap((sheet) =>
     (sheet.notes?.notes ?? []).flatMap((note) => {
       if (!hasNoteRefs(note.text)) return [];
-      const refs = resolveNoteText(host, note.text);
+      const refs = resolveNoteText(host, note.text, sheet);
       return [
         ...refs.bad.map((token) => {
           const yours = yourPageIn(host, token);

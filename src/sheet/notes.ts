@@ -58,7 +58,7 @@ export function renderNotesListHtml(input: {
           <span class="nl-num num">${note.number}</span>
           ${noteFieldHtml(input.refs, note.text, `<textarea class="nl-text" data-nl-text="${escapeAttr(note.id)}" rows="1" spellcheck="true" placeholder="Type note ${note.number}" aria-label="Note ${note.number}">${escapeAttr(note.text)}</textarea>`)}
           <span class="nl-count num" ${markers ? `title="${markers} marker${markers === 1 ? "" : "s"} point here"` : `aria-hidden="true"`}>${markers || ""}</span>
-        </div>${notePrintsHtml(input.refs, note.text)}`;
+        </div>${notePrintsHtml(input.refs, note.text, input.sheet)}`;
     })
     .join("");
   const pending = input.pendingMarkerNoteId !== null;

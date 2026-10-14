@@ -21,7 +21,8 @@ import { coverageGapsOn, coverageGapText, type CoverageGap } from "./range-check
 import { strandedDoorParts, type DoorPartHost } from "./door-parts.ts";
 import { bubblesOn, type BubbleHost } from "./tag-bubble.ts";
 import { lockWordsClashes, lockWordsText, type LockWordsClash } from "./lock-checks.ts";
-import { fireTypedClashes, type FireTypedClash } from "./set-schedules/access.ts";
+import { accessDoors, fireTypedClashes, type FireTypedClash } from "./set-schedules/access.ts";
+import { deviceField } from "./device.ts";
 import { cableRunsOf } from "./set-schedules/cable.ts";
 import { isLayerHidden, type Layer } from "./layers.ts";
 import { noteRefProblems, noteRefProblemWords, type NoteRefHost, type NoteRefProblem } from "./note-refs.ts";
@@ -79,6 +80,8 @@ export type SetWarning =
   /** Layers isolated on a plan (LAYISO): only the kept ones print. A reminder to Unisolate, not a stop. */
   | { readonly kind: "isolated"; readonly sheetId: string; readonly number: string; readonly kept: readonly string[] }
   /** Devices on a Layer hidden on their Sheet, or set to Don't print: no plan shows them, yet every schedule lists them (bughunt 25). */
+  /** Two doors with one typed door number in one building (bughunt 29): I01 lists the number twice. `deviceId` is the later door's lead. */
+  | { readonly kind: "sameDoor"; readonly door: string; readonly tags: readonly string[]; readonly deviceId: string }
   | { readonly kind: "offPlan"; readonly sheetId: string; readonly number: string; readonly layer: string; readonly noPrint: boolean; readonly tags: readonly string[]; readonly deviceId: string };
 
 type Host = PlotLike & { readonly devices: readonly Device[] } & Partial<Omit<FrontHost, keyof PlotLike | "devices">>;
@@ -178,6 +181,7 @@ export function setWarnings(host: Host): SetWarning[] {
   }
   if (host.stencil && host.typicals && host.cableTypes) {
     for (const clash of fireTypedClashes(host as unknown as SetScheduleHost)) out.push({ kind: "fireTyped", clash });
+    out.push(...sameDoors(host as unknown as SetScheduleHost));
   }
   for (const problem of noteRefProblems(host as unknown as NoteRefHost)) out.push({ kind: "noteRef", problem });
   for (const sheet of sheets) if (isLocked(sheet) && pageOutOfDate(host as unknown as PlotDocument, sheet)) out.push({ kind: "outOfDate", sheetId: sheet.id, number: drawingNumber(sheet.id) });
@@ -252,6 +256,26 @@ function otherClosets(host: SetScheduleHost, sheets: readonly Sheet[]): SetWarni
     groups.set(key, entry);
   }
   return [...groups.values()].map((entry) => ({ kind: "otherCloset", ...entry, number: drawingNumber(entry.sheetId), tags: entry.tags.sort((a, b) => a.localeCompare(b, undefined, { numeric: true })) }));
+}
+
+/** Doors whose typed numbers match in one building: Duplicate carries the door field, so a copied plan's doors come out twice. */
+function sameDoors(host: SetScheduleHost): SetWarning[] {
+  const buildingOf = new Map(host.sections.flatMap((section) => section.sheets).map((sheet) => [sheet.id, (sheet.building ?? "").trim().toLowerCase()]));
+  // One door sits on one Sheet: a door number whose readers sit on two Sheets is two doors, though the schedules join them.
+  const groups = new Map<string, { door: string; lead: Device }[]>();
+  const sheetOf = (device: Device): string => (device.placement.kind === "placed" ? device.placement.sheetId : "");
+  for (const door of accessDoors(host)) {
+    if (!door.members.some((device) => deviceField(device, "door").trim())) continue;
+    const bySheet = new Map<string, Device>();
+    for (const device of [door.lead, ...door.members]) if (!bySheet.has(sheetOf(device))) bySheet.set(sheetOf(device), device);
+    for (const [sheetId, lead] of bySheet) {
+      const key = JSON.stringify([buildingOf.get(sheetId) ?? "", door.door.trim().toLowerCase()]);
+      groups.set(key, [...(groups.get(key) ?? []), { door: door.door.trim(), lead }]);
+    }
+  }
+  return [...groups.values()]
+    .filter((doors) => doors.length > 1)
+    .map((doors) => ({ kind: "sameDoor" as const, door: doors[0]!.door, tags: doors.map((door) => door.lead.name), deviceId: doors[doors.length - 1]!.lead.id }));
 }
 
 function listed(items: readonly string[]): string {
@@ -346,6 +370,10 @@ export function setWarningText(warning: SetWarning): string {
       const why = warning.noPrint ? `The ${warning.layer} Layer is set to Don't print` : `${warning.number} hides the ${warning.layer} Layer`;
       const fix = warning.noPrint ? `Turn printing back on for ${warning.layer}` : `Show ${warning.layer} on ${warning.number}`;
       return `${why}, so ${tags} ${one ? "prints" : "print"} on no plan, yet the schedules and the Bill of Materials list ${one ? "it" : "them"}. ${fix} to print ${one ? "it" : "them"}.`;
+    }
+    case "sameDoor": {
+      const two = warning.tags.length === 2;
+      return `${two ? warning.tags.join(" and ") : listed(warning.tags)} sit on ${two ? "two" : warning.tags.length} doors numbered ${warning.door}, so the schedules can't tell them apart. Give each door its own number.`;
     }
     case "sameSpot":
       return `${warning.tags.length === 2 ? warning.tags.join(" and ") : listed(warning.tags)} sit on one spot on ${warning.number}. The plan shows them side by side. Move one if you meant two spots.`;
