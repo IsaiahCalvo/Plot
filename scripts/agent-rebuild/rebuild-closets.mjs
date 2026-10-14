@@ -107,7 +107,7 @@ function expand(text) {
   return out;
 }
 
-/** Door names Plot would not make itself, Typical numbers closed up, and the set's issue. */
+/** Door names Plot would not make itself and Typical numbers closed up. The issue goes on last (rebuild.mjs). */
 function doorsAndIssue({ plot, job, pages, facts, set }) {
   const out = [];
   // A door point named by hand ("Main Entry") goes on the reader whose Typical matches, and on the
@@ -125,10 +125,5 @@ function doorsAndIssue({ plot, job, pages, facts, set }) {
     out.push(`Door "${row["Point Name"]}": ${[reader, ...with_].join(", ")}.`);
   }
   plot("typical", "renumber", job);
-  const r = facts.revision;
-  if (r) {
-    plot("front", "revision", job, "--number", r.number, "--date", r.date, "--description", r.description, "--basis", r.basis, "--by", r.by);
-    out.push(`Issue ${r.number} on ${r.date}: ${r.description}.`);
-  }
   return out;
 }
