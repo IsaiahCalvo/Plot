@@ -30,8 +30,9 @@
 ## Gates
 
 - `tsc`: clean.
-- Full vitest, one worker: see the hand-back. New: `test/ui-audit-39.test.ts`. It covers: the three dialogs closing the drawer; a range naming its Sheets; the line for a blank, past-the-end or reversed range; the page numbers and lockable flags on the dialog; and the Lock count and wording for a range.
-- `npm run test:walk`, `npm run test:rail`, `npm run test:rebuild`, `npm run site:build`: see the hand-back.
+- Full vitest, one worker: 4295 passed, 3 skipped, none failed (431 files). New: `test/ui-audit-39.test.ts`. It covers: the three dialogs closing the drawer; a range naming its Sheets; the line for a blank, past-the-end or reversed range; the page numbers and lockable flags on the dialog; and the Lock count and wording for a range.
+- `npm run test:walk`: 97 steps, 0 failures. `npm run test:rail`: 33 states at 1366 x 768, none scrolls.
+- `npm run test:rebuild`: 25 of 25 pages match. `npm run site:build`: 37 files, 13.86 MB.
 
 ## Left, ranked by how much they cost
 
