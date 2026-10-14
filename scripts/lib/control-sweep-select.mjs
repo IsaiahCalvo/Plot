@@ -109,10 +109,11 @@ export const SELECTION_SURFACES = [
       await page.waitForTimeout(200);
     }
   }),
-  // The frame pick is screen-only (frame-pick.ts) and the right rail redesign shows the page with it,
-  // not a Viewport card: the setup checks the frame shows picked instead (sweep 6).
+  // In Sheet mode a press on a Device picks the Viewport frame (frame-pick.ts); an empty spot of the plan
+  // picks nothing. The pick is screen-only and the right rail redesign shows the page with it, not a
+  // Viewport card: the setup checks the frame shows picked instead (sweep 6).
   pick("viewport", async (page) => {
-    await clickCenterOf(page, "[data-viewport-edge]");
+    await clickCenterOf(page, "[data-viewport-world] [data-device-id]");
     if (!(await page.locator("[data-viewport-edge].is-picked").count())) throw new Error("the Viewport frame is not picked");
   }, { anyPanel: true }),
   pick("title block", async (page) => {
