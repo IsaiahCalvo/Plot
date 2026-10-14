@@ -12,7 +12,8 @@ import { patchingRowsOf } from "../src/document/patching.ts";
 import { patchingPrintCell } from "../src/document/patching-print.ts";
 import { riserItemsForSheet } from "../src/document/riser/riser-sheets.ts";
 import type { RiserHost } from "../src/document/riser/riser-model.ts";
-import { allSheets } from "../src/document/sheet.ts";
+import { allSheets, drawingNumber } from "../src/document/sheet.ts";
+import { panelSheetColumn } from "../src/document/panel-sheets.ts";
 import { panelAction } from "../src/shell/selection-panel.ts";
 
 let root = "";
@@ -107,5 +108,21 @@ describe("bughunt 26: a three-floor office with a riser", () => {
     const words = patchingRowsOf(docOf(JOB) as never).map((row) => `${row.tag} ${patchingPrintCell(row, "description")}`);
     // N12 is Verkada's CD63-E on a pole; the CD53 on its own Typical and the stock camera keep their Block's name.
     expect(words).toEqual(["C-1-01 Verkada CD63-E", "C-1-02 Verkada CD53", "C-1-03 Camera"]);
+  });
+
+  it("says on H02 where a door type's terminations are when its diagram has no room", async () => {
+    const JOB = "Maglock";
+    await ok("job", "new", JOB, "--name", "Maglock");
+    for (const [x, door] of [[3, "100"], [5, "101"], [7, "102"], [9, "103"]] as const) await ok("device", "add", JOB, "--block", "CR", "--sheet", "B01", "--at", `${x},8`, "--door", door);
+    await ok("device", "add", JOB, "--block", "CR", "--sheet", "B01", "--at", "11,8", "--door", "104", "--typical", "B5");
+    await ok("device", "add", JOB, "--block", "ACP", "--sheet", "B01", "--at", "13,8");
+    await ok("panel", "set", JOB, "ACP-1-01", "--model", "AC62");
+    const doc = docOf(JOB);
+    const sheet = allSheets(doc).find((s) => drawingNumber(s.id) === "H02")!;
+    const texts = panelSheetColumn(doc as never, sheet, () => "L01")!.drawing.prims.flatMap((p) => (p.t === "text" ? [p.s] : []));
+    expect(texts.some((t) => t.startsWith("Typical Terminations: Door Type A6"))).toBe(true);
+    // B5's diagram does not fit under A6's: the page says where to find it rather than leave it out.
+    expect(texts.some((t) => t.startsWith("Typical Terminations: Door Type B5"))).toBe(false);
+    expect(texts).toContain("Door Type B5 (104) has no room here. The Access Control Point Schedule lists its terminations.");
   });
 });
