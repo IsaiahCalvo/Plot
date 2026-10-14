@@ -119,3 +119,34 @@ describe("bughunt 29: bughunt 28's left list", () => {
     );
   });
 });
+
+describe("bughunt 29: a revision of the Sample School", () => {
+  /** What each page of an issue shows: its generated key, or its id for a page he draws. */
+  const shown = (doc: PlotDocument, number: string): string[] => {
+    const issue = doc.issues!.find((item) => item.number === number)!;
+    return issue.sheetIds.map((id) => { const sheet = sheetOf(doc, id); return sheet?.generated ? `${sheet.generated.recipe}|${sheet.generated.key}` : id; }).sort();
+  };
+
+  it("keeps an issue's X and title block row on the pages it went out on when a new page pushes Plot's pages down", async () => {
+    const job = "Revised";
+    await ok("job", "new", job, "--name", job);
+    await ok("closet", "add", job, "--floor", "1", "--name", "MDF", "--room", "120");
+    await ok("closet", "spot", job, "MDF", "--sheet", "B01", "--at", "10,10");
+    await ok("closet", "add", job, "--floor", "1", "--name", "IDF 1", "--room", "110");
+    await ok("closet", "spot", job, "IDF 1", "--sheet", "B01", "--at", "20,10");
+    for (const x of [4, 6, 18]) await ok("device", "add", job, "--block", "WAP", "--sheet", "B01", "--at", `${x},8`);
+    await ok("closet", "land-all", job);
+    await ok("front", "revision", job, "--description", "Submittal", "--number", "0");
+    const before = docOf(job);
+    const went = shown(before, "0");
+    expect(went).toContain("schedule|schedule:cable:1");
+    // Revision 1: a second floor's IDF puts a third wall layout page ahead of the Cable Schedule.
+    await ok("sheet", "add", job, "--section", "B", "--name", "Second Floor", "--floor", "2");
+    await ok("closet", "add", job, "--floor", "2", "--name", "IDF 2", "--room", "210");
+    await ok("device", "add", job, "--block", "WAP", "--sheet", "B02", "--at", "6,8");
+    await ok("closet", "land-all", job);
+    const after = docOf(job);
+    expect(allSheets(after).length).toBeGreaterThan(allSheets(before).length);
+    expect(shown(after, "0")).toEqual(went);
+  });
+});
