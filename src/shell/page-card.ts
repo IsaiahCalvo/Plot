@@ -8,7 +8,7 @@ import { icon } from "./icons.ts";
 import { riserSystemsOnJob } from "../document/riser/riser-model.ts";
 import { installLockCard, lockCardHtml } from "./page-lock-card.ts";
 import { createSlot, type Slot } from "./store.ts";
-import { printDraftNow } from "./print-draft-slot.ts";
+import { plotBusy, printDraftNow } from "./print-draft-slot.ts";
 import { CABLE_ROUNDINGS, CABLE_ROUNDING_WORDS, roundingOf, SLACK_FT } from "../document/pathways.ts";
 
 /**
@@ -84,7 +84,7 @@ export function inSetHtml(sheet: Sheet): string {
   const box = `<label class="p-check pc-check pc-in-set"><input type="checkbox" data-pc-in-set="${esc(sheet.id)}" ${on ? "checked" : ""} ${off} /><span>In the set</span></label>`;
   const note = on
     ? `<p class="pp-note pc-in-set-note">It is in the page count and the Drawing List, and Issue prints it.</p>`
-    : `<p class="pp-note pc-in-set-note is-draft" data-pc-draft>Draft — not in the set. It stays here, but Issue leaves it out and the Drawing List skips it.</p><div class="pp-actions"><button type="button" class="pp-btn" data-pc-print-draft="${esc(sheet.id)}" title="One PDF of this Sheet, marked DRAFT — NOT FOR CONSTRUCTION. The set stays as it is.">${icon("print", 14)}Print this draft</button></div>`;
+    : `<p class="pp-note pc-in-set-note is-draft" data-pc-draft>Draft — not in the set. It stays here, but Issue leaves it out and the Drawing List skips it.</p><div class="pp-actions"><button type="button" class="pp-btn" data-pc-print-draft="${esc(sheet.id)}" ${plotBusy.get() ? "disabled" : ""} title="One PDF of this Sheet, marked DRAFT — NOT FOR CONSTRUCTION. The set stays as it is.">${icon("print", 14)}Print this draft</button></div>`;
   return `${box}${note}`;
 }
 
@@ -171,6 +171,10 @@ export function installPageCard(): void {
   if (typeof window === "undefined" || marks.__plotPageCard) return;
   marks.__plotPageCard = true;
   installLockCard();
+  // Print this draft greys out while Plot prints, even if the card does not repaint (UI audit 40).
+  plotBusy.onChange((busy) => {
+    for (const button of window.document.querySelectorAll<HTMLButtonElement>("[data-pc-print-draft]")) button.disabled = busy;
+  });
   window.document.addEventListener("click", (event) => {
     const target = event.target instanceof Element ? event.target : null;
     const link = target?.closest<HTMLElement>("[data-page-card] [data-page-go]");
@@ -184,7 +188,7 @@ export function installPageCard(): void {
     }
     const draft = target?.closest<HTMLButtonElement>("[data-page-card] [data-pc-print-draft]");
     if (draft?.dataset.pcPrintDraft) {
-      printDraftNow.peek()?.(draft.dataset.pcPrintDraft);
+      if (!draft.disabled) printDraftNow.peek()?.(draft.dataset.pcPrintDraft);
       return;
     }
     const reset = target?.closest<HTMLButtonElement>("[data-pc-reset], [data-pc-reset-all]");

@@ -123,12 +123,13 @@ function cablesHtml(document: PlotDocument, edit: boolean): string {
   const ro = edit ? "" : "readonly";
   const rows = document.cableTypes.map((type) => {
     const who = `data-ty-cable="${esc(type.id)}"`;
-    const cell = (key: string, value: string, label: string, wide = false): string =>
-      `<label class="pp-input${wide ? " ty-wide" : ""}"><input type="text" ${ro} ${who} data-ty-key="cable-${esc(type.id)}-${key}" data-ty-cable-field="${key}" value="${esc(value)}" data-was="${esc(value)}" aria-label="${esc(`${type.code} ${label}`)}" spellcheck="false" autocomplete="off" /></label>`;
+    // A blank box names what goes in it, so an empty Maker or Part number reads (UI audit 40).
+    const cell = (key: string, value: string, label: string, hint: string, wide = false): string =>
+      `<label class="pp-input${wide ? " ty-wide" : ""}"><input type="text" ${ro} ${who} data-ty-key="cable-${esc(type.id)}-${key}" data-ty-cable-field="${key}" value="${esc(value)}" data-was="${esc(value)}" placeholder="${hint}" aria-label="${esc(`${type.code} ${label}`)}" spellcheck="false" autocomplete="off" /></label>`;
     return `<div class="ty-cable-row">
-        ${cell("code", type.code, "code")}${cell("description", type.description, "conductors", true)}
+        ${cell("code", type.code, "code", "Code")}${cell("description", type.description, "conductors", "Size", true)}
         <button type="button" class="p-btn is-icon" data-ty-cable-delete="${esc(type.id)}" aria-label="${esc(`Delete cable ${type.code}`)}" ${edit ? "" : "disabled"}>${icon("trash", 16)}</button>
-        ${cell("application", type.application, "application", true)}${cell("maker", type.maker, "maker")}${cell("partNumber", type.partNumber, "part number")}${maxRunCell(type, ro)}
+        ${cell("application", type.application, "application", "Use", true)}${cell("maker", type.maker, "maker", "Maker")}${cell("partNumber", type.partNumber, "part number", "Part number")}${maxRunCell(type, ro)}
       </div>`;
   });
   return `<details class="ty-section p-disclosure" data-ty-fold="cables" ${typicalsPaneState.cablesOpen ? "open" : ""}>

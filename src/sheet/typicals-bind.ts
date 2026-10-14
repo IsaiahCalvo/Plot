@@ -59,6 +59,8 @@ function showError(field: HTMLElement, why: string): void {
   note.setAttribute("role", "alert");
   note.textContent = why.endsWith(".") ? why : `${why}.`;
   holder?.after(note);
+  // A row at the panel's foot would hide it below the fold (UI audit 40).
+  note.scrollIntoView?.({ block: "nearest" });
   field.setAttribute("aria-invalid", "true");
   field.addEventListener("input", () => {
     note.remove();
@@ -80,6 +82,8 @@ function sendFrom(field: HTMLElement, action: PlotAction, done: string, step = 0
   if (refused) {
     const again = document.querySelector<HTMLElement>(`[data-typicals-pane] [data-ty-key="${CSS.escape(key ?? "")}"]`) ?? field;
     if (again instanceof HTMLInputElement && field instanceof HTMLInputElement) again.value = field.value;
+    // Esc then puts back what is saved, not the refused words (UI audit 40).
+    if (savedBefore !== undefined && again.dataset.saved === undefined) again.dataset.saved = savedBefore;
     showError(again, refused);
     again.focus();
     return;
@@ -110,8 +114,20 @@ export { canEdit, editTypical, focusKey, openTypical, partsWith, say, send, send
 
 /** A field's new value into its action. Null when nothing changed. */
 function commitField(field: HTMLInputElement | HTMLTextAreaElement, step = 0): void {
-  const typical = openTypical();
   const was = field.dataset.was ?? "";
+  savedBefore = was;
+  try {
+    commitFieldNow(field, was, step);
+  } finally {
+    savedBefore = undefined;
+  }
+}
+
+/** The field's saved value while its commit runs, so a refused one can put it back. */
+let savedBefore: string | undefined;
+
+function commitFieldNow(field: HTMLInputElement | HTMLTextAreaElement, was: string, step: number): void {
+  const typical = openTypical();
   const value = field instanceof HTMLInputElement && field.type === "checkbox" ? String(field.checked) : field.value;
   if (field instanceof HTMLInputElement && field.type !== "checkbox" && value === was) {
     if (step) focusKey(field.dataset.tyKey ?? null, step);
