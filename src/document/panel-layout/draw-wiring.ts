@@ -24,22 +24,46 @@ export function minusSign(name: string): string {
   return name.replace(/([A-Za-z0-9)])-(?=$|\s|\/|,)/g, "$1–");
 }
 
-/** Height the diagram for this door takes. */
-export function wiringHeight(landing: Landing): number {
-  const rows = terminationRows(landing);
-  const cables = new Set(rows.map((r) => r.cable)).size;
-  return rows.length === 0 ? 0 : 0.62 + rows.length * ROW + cables * 0.08 + (twoScrews(rows) ? ROW : 0);
+/** A title's second line when the diagram sits in a narrow column (bughunt 27): the door and its port. */
+const SPLIT = 0.18;
+
+/** "Typical Terminations: Door Type A6" and "(100, AC62 Door 1)": one line, or two in a narrow column. */
+function titleLines(landing: Landing, split: boolean): string[] {
+  const t = landing.door.typical;
+  const head = `Typical Terminations: ${landing.door.gateway ? "Gateway" : "Door"} Type ${t ? `${t.family}${t.number}` : ""}`;
+  const tail = `(${landing.door.name}, ${landing.board?.product.model ?? ""} ${portText(landing)})`;
+  return split ? [head, tail] : [`${head} ${tail}`];
 }
 
-export function drawWiring(ink: Ink, landing: Landing, x: number, y: number, width: number): number {
+/** Height the diagram for this door takes; `split`, its title on two lines. */
+export function wiringHeight(landing: Landing, split = false): number {
+  const rows = terminationRows(landing);
+  const cables = new Set(rows.map((r) => r.cable)).size;
+  return rows.length === 0 ? 0 : 0.62 + (split ? SPLIT : 0) + rows.length * ROW + cables * 0.08 + (twoScrews(rows) ? ROW : 0);
+}
+
+/** The panel side's width and the conductors' length, in a column `width` wide. */
+function spans(rows: readonly { panel: string }[], width: number): { leftW: number; line: number } {
+  return { leftW: Math.min(width * 0.32, Math.max(1.4, ...rows.map((r) => widthOf(r.panel, PT.small) + 0.15))), line: Math.min(2.8, width * 0.3) };
+}
+
+/** Width the diagram takes drawn `width` wide: its title, or its panel side, conductors and door words. */
+export function wiringWidth(landing: Landing, width: number, split = false): number {
+  const rows = terminationRows(landing);
+  if (rows.length === 0) return 0;
+  const { leftW, line } = spans(rows, width);
+  const words = Math.max(widthOf("At the door", PT.small), ...rows.map((r) => widthOf(minusSign(r.field), PT.small)));
+  return Math.max(leftW + line + 0.1 + words, ...titleLines(landing, split).map((one) => widthOf(one, PT.head, true)));
+}
+
+export function drawWiring(ink: Ink, landing: Landing, x: number, y: number, width: number, split = false): number {
   const rows = terminationRows(landing);
   if (rows.length === 0) return y;
-  const t = landing.door.typical;
-  const title = `Typical Terminations: ${landing.door.gateway ? "Gateway" : "Door"} Type ${t ? `${t.family}${t.number}` : ""} (${landing.door.name}, ${landing.board?.product.model ?? ""} ${portText(landing)})`;
-  ink.text(x, y + 0.2, title, PT.head, { bold: true });
-  const leftW = Math.min(width * 0.32, Math.max(1.4, ...rows.map((r) => widthOf(r.panel, PT.small) + 0.15)));
+  titleLines(landing, split).forEach((one, i) => ink.text(x, y + 0.2 + i * SPLIT, one, PT.head, { bold: true }));
+  if (split) y += SPLIT;
+  const { leftW, line } = spans(rows, width);
   const lineX1 = x + leftW;
-  const lineX2 = lineX1 + Math.min(2.8, width * 0.3);
+  const lineX2 = lineX1 + line;
   ink.text(x, y + 0.42, "At the panel", PT.small, { italic: true });
   ink.text(lineX2 + 0.1, y + 0.42, "At the door", PT.small, { italic: true });
   let cy = y + 0.62;

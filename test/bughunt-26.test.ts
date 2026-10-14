@@ -121,9 +121,9 @@ describe("bughunt 26: a three-floor office with a riser", () => {
     const sheet = allSheets(doc).find((s) => drawingNumber(s.id) === "H02")!;
     const texts = panelSheetColumn(doc as never, sheet, () => "L01")!.drawing.prims.flatMap((p) => (p.t === "text" ? [p.s] : []));
     expect(texts.some((t) => t.startsWith("Typical Terminations: Door Type A6"))).toBe(true);
-    // B5's diagram does not fit under A6's: the page says where to find it rather than leave it out.
-    expect(texts.some((t) => t.startsWith("Typical Terminations: Door Type B5"))).toBe(false);
-    expect(texts).toContain("Door Type B5 (104) has no room here. The Access Control Point Schedule lists its terminations.");
+    // B5's diagram does not fit under A6's. Bughunt 27 gives it a second column beside A6's, so it draws and nothing is named.
+    expect(texts.some((t) => t.startsWith("Typical Terminations: Door Type B5"))).toBe(true);
+    expect(texts.filter((t) => t.includes("has no room here"))).toEqual([]);
   });
 
   it("gives a Sheet added from Search or the phone's Add a Sheet the next floor up, as the tab's + suggests", () => {

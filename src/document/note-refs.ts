@@ -58,7 +58,8 @@ function sheetFor(host: NoteRefHost, what: string): Sheet | undefined {
   const key = what.trim();
   const lower = key.toLowerCase();
   // A page he detached is still that page to whoever reads the note (control sweep 2): Plot's own page first, then the detached one.
-  if (lower === "riser") return bySetOrder(host, (sheet) => sheet.kind === "riser" || sheet.generated?.recipe === "riser") ?? bySetOrder(host, (sheet) => sheet.detachedFrom?.recipe === "riser");
+  // A one-closet job has no riser: its wall layout shows the closet and its head end instead (bughunt 27).
+  if (lower === "riser") return bySetOrder(host, (sheet) => sheet.kind === "riser" || sheet.generated?.recipe === "riser") ?? bySetOrder(host, (sheet) => sheet.detachedFrom?.recipe === "riser") ?? bySetOrder(host, (sheet) => isInSet(sheet) && sheet.generated?.recipe === "wallLayout");
   if (lower === "legend" || lower === "cover") return frontSheetOf(host.sections, lower) ?? bySetOrder(host, (sheet) => sheet.detachedFrom?.recipe === lower);
   if (lower === "list" || lower === "drawing list") return frontSheetOf(host.sections, "drawingList") ?? bySetOrder(host, (sheet) => sheet.detachedFrom?.recipe === "drawingList") ?? frontSheetOf(host.sections, "legend");
   const typical = /^typical:(.+)$/i.exec(key);
