@@ -52,8 +52,8 @@ Other helpers ran beside this hunt. Shared: `docs/spec/v2/typicals-decisions.md`
 Run on the branch with every fix, in the shared heavy slots:
 
 - `npx tsc --noEmit`: clean.
-- `npx vitest run --maxWorkers=1`: (pending)
-- `npm run test:walk` (throwaway jobs root): (pending)
-- `npm run test:rail`: (pending)
-- `npm run test:rebuild`: (pending)
-- `npm run site:build`: (pending)
+- `npx vitest run --maxWorkers=1`: 405 files, 4,136 passed, 3 skipped. One test failed in that run, `test/bughunt-27.test.ts`'s I01 gateway check, because it ran while its fix was briefly taken out to prove the test fails without it; rerun alone with the fix it passes, with `test/bughunt-26.test.ts` (13 of 13).
+- `npm run test:walk` (throwaway jobs root): 97 steps, 0 failures.
+- `npm run test:rail`: passed at 1366 x 768, 33 states, none scrolls.
+- `npm run test:rebuild`: 25 of 25 pages match.
+- `npm run site:build`: built (37 files, 13.83 MB).
