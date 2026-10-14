@@ -360,7 +360,7 @@ function drawPatchingTable(page: PdfPageBuilder, document: PrintDocument, sheet:
       const row = line.row;
       rowIndex += 1;
       const fill = rowIndex % 2 === 0 ? "#ffffff" : "#f7f9fb";
-      const values = printed.map((column) => patchingPrintCell(row, column.key));
+      const values = printed.map((column) => patchingPrintCell(row, column.key, document));
       values.forEach((value, col) => {
         const left = x + widths.slice(0, col).reduce((sum, item) => sum + item, 0);
         page.fillRgb(fill).strokeRgb("#111").lineWidthIn(0.01).rectIn(left, top, widths[col] ?? 0, dataH, "b");

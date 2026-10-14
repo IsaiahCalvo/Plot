@@ -272,6 +272,8 @@ function setTexts(host: FrontHost): string[] {
   const sheets = authoredSheets(host);
   return [
     ...host.devices.map((device) => device.name),
+    // Every schedule's Location and the riser name the closets: MDF, IDF 1 (UI audit 28).
+    ...(host.closets ?? []).map((closet) => closet.name),
     ...legendSymbols(host).map((row) => row.code),
     ...sheets.flatMap((sheet) => [sheet.titleBlock.drawingTitle, sheet.titleBlock.systemsDescription, ...(sheet.notes?.notes.map((note) => note.text) ?? [])]),
     ...cablesInSet(host).flatMap((type) => [type.application, type.description]),

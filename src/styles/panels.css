@@ -2614,7 +2614,8 @@ button.sc-sync:hover > span {
 
 /* Under a note with a live reference: what it prints (slice 15). */
 .nl-prints {
-  margin: 0 0 var(--sp-1) 28px;
+  /* Under the note's words: the row's padding, the 16 px number and the gap. */
+  margin: 0 0 var(--sp-1) var(--sp-8);
   color: var(--ink-muted);
   font: var(--weight-regular) var(--text-sm) / var(--lh-sm) var(--font-ui);
   overflow-wrap: anywhere;
@@ -2706,9 +2707,13 @@ button.sc-sync:hover > span {
   line-height: 44px;
 }
 
+.is-phone .nl-text,
+.is-phone .nl-mirror {
+  padding-block: 14px;
+}
+
 .is-phone .nl-text {
   min-height: 44px;
-  padding-block: 14px;
 }
 
 /* A Device's Typical or Cable set by hand, not taken from the Block or the
@@ -2929,7 +2934,9 @@ button.sc-sync:hover > span {
   gap: var(--sp-15);
 }
 
-.print-record .p-note {
+/* Issue's two side notes read alike: the revision's file name and what a lock does. */
+.print-record .p-note,
+.print-lock-out .p-note {
   margin: var(--sp-1) 0 0;
   color: var(--ink-faint);
 }

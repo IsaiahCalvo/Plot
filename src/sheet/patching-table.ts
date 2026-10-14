@@ -71,7 +71,7 @@ export function renderPatchingTableSvg(input: { document: PlotDocument; sheet: S
             const row = line.row;
             const rowIndex = lines.slice(0, lineIndex).filter((item) => item.kind === "row").length;
             const fill = rowIndex % 2 === 0 ? "#fff" : "#f7f9fb";
-            const values = printed.map((column) => patchingPrintCell(row, column.key));
+            const values = printed.map((column) => patchingPrintCell(row, column.key, input.document));
             return values
               .map((value, col) => {
                 const left = x + widths.slice(0, col).reduce((sum, item) => sum + item, 0);

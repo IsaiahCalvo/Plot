@@ -2014,10 +2014,13 @@ async function confirmPrint(): Promise<void> {
     state.printPrompt = null;
   } catch (error) {
     const message = error instanceof Error ? plainLoadWords(error.message) : "Plot can't Issue that PDF";
+    // The open dialog says it in red above Issue PDF; a toast behind the dialog
+    // would only peek out from under it (UI audit 28).
     if (state.printPrompt) {
       state.printPrompt = { ...state.printPrompt, error: message };
+    } else {
+      setStatus(message, "error");
     }
-    setStatus(message, "error");
   } finally {
     state.busy = false;
     render();
