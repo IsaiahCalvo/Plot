@@ -8,6 +8,7 @@
 //   the click goes there.
 // - A Layer renamed to a taken name keeps its field open and says why.
 import { said, savedJob, wait } from "./control-sweep-r4-kit.mjs";
+import { openSheet } from "./control-sweep-sheets.mjs";
 
 const visible = (page, selector) => page.locator(`${selector}:visible`).first();
 
@@ -153,4 +154,31 @@ const layerTaken = {
   },
 };
 
-export const R9_CHECKS = [calibrateLine, issueName, historySteps, layerTaken];
+const scaleTypo = {
+  control: "Set scale with a typo: Issue's warning and Show me",
+  expected: "a scale set 10' on a line the plan makes about 102' gets a warning in Issue, and its Show me goes to B01",
+  run: async (page) => {
+    await page.locator("[data-calibrate-start]").first().evaluate((el) => el.click());
+    await wait(page, 800);
+    const box = await page.locator("[data-underlay-host] .underlay-graphic").first().boundingBox();
+    await page.mouse.click(box.x + box.width * 0.3, box.y + box.height * 0.5);
+    await wait(page, 400);
+    await page.mouse.click(box.x + box.width * 0.7, box.y + box.height * 0.5);
+    await wait(page, 700);
+    await page.locator("[data-calibrate-length]").fill("10'");
+    await visible(page, "[data-calibrate-apply-btn]").click();
+    await wait(page, 900);
+    await openSheet(page, "A2");
+    await visible(page, "#print-set, .region-right-rail button:has-text('Issue')").click();
+    await page.waitForSelector("[data-print-confirm]", { timeout: 8000 });
+    const item = page.locator("[role=dialog] li", { hasText: "floor plan says" }).first();
+    const words = ((await item.textContent().catch(() => "")) ?? "").replace(/\s+/g, " ").trim();
+    if (!words) return said(false, "Issue shows no warning for the scale");
+    await item.getByRole("button", { name: "Show me" }).click();
+    await wait(page, 900);
+    const sheet = await page.locator("[data-desk='sheet']").first().getAttribute("data-sheet-id");
+    return said(sheet === "B1", `"${words.replace(/ Show me$/, "")}"; Show me opened ${sheet}`);
+  },
+};
+
+export const R9_CHECKS = [calibrateLine, issueName, historySteps, layerTaken, scaleTypo];
