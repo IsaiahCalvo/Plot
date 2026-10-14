@@ -1,5 +1,6 @@
 import { deviceField, type Device } from "../device.ts";
-import { cableCodesOf, finding, fmt, tagList, typicalCodeOf, type SystemFinding, type SystemHost } from "./host.ts";
+import { cableCodesOf, finding, fmt, tagList, typicalCodeOf, typicalOfDevice, type SystemFinding, type SystemHost } from "./host.ts";
+import { isWork } from "../device-status.ts";
 import { isHead, lensDevices } from "./lens-roles.ts";
 import { ampChannels, ampZones, isAmplifier, isPagingSpeaker, isStationSpeaker, pagingZones, speakerTap, type Zone } from "./paging-zones.ts";
 
@@ -36,6 +37,7 @@ export function pagingChecks(host: SystemHost): SystemFinding[] {
     const list = idle.map((words) => `Zone ${words}`).join(" and ");
     out.push(finding(P, "warn", "stationzone", `Take ${list} off ${amp.name}'s Zone field: ${idle.length === 1 ? "its" : "their"} classroom stations run from their NQ-E7030 bridge, not an amplifier channel.`, [amp]));
   }
+  controllerCheck(out, host, amps);
   const loose = speakers.filter((d) => !deviceField(d, "zone").trim() && !isStation(host, d));
   if (loose.length) out.push(finding(P, "warn", "zone", `Give ${tagList(loose)} a Zone: a speaker in no zone hears no page and no All Call.`, loose));
   stations(out, host, speakers.filter((d) => isStation(host, d)));
@@ -110,4 +112,17 @@ function lensTieIn(out: SystemFinding[], host: SystemHost, speakers: readonly De
   const pa = host.devices.filter((d) => /^PA$/i.test(deviceField(d, "panel")) || typicalCodeOf(host, d) === "V17");
   if (!speakers.length && !amps.length && !pa.length) return;
   out.push(finding(P, "fail", "lens", "Tie LENS into paging as an emergency all-call: Type V15 (Nyquist NQ-E7010 input) or V16 (PCM2000 OVERRIDE). A LENS page on a normal page input does not cut in.", heads.map((h) => h.device)));
+}
+
+/**
+ * A Nyquist amplifier (V18) pages only through a Nyquist system controller, the V17 head end's
+ * (bughunt 28). An AMP on a job with no V17 named a head end and a switch the job does not have.
+ */
+function controllerCheck(out: SystemFinding[], host: SystemHost, amps: readonly Device[]): void {
+  const library = (d: Device) => typicalOfDevice(host, d)?.library?.id;
+  if (host.devices.some((d) => isWork(d) && library(d) === "lib-av-v17")) return;
+  const nyquist = amps.filter((d) => isWork(d) && library(d) === "lib-av-v18");
+  if (nyquist.length === 0) return;
+  const one = nyquist.length === 1;
+  out.push(finding(P, "warn", "controller", `${tagList(nyquist)} ${one ? "needs" : "need"} a Nyquist system controller to page, and the job has none. Add a PA head end (Type V17), or give ${one ? "it" : "them"} the Typical of the amplifier you use.`, nyquist));
 }

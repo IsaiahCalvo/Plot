@@ -2247,7 +2247,7 @@ function openDuplicatePrompt(): void {
   const base: DuplicatePrompt = {
     sheetId: sheet.id,
     sourceFloor: sheet.buildingFloor,
-    buildingFloor: floorLabel(nextDuplicateFloor(sheet.buildingFloor)),
+    buildingFloor: floorLabel(nextDuplicateFloor(sheet)),
     bringDevices: state.document.duplicateBringDevices,
     error: "",
     sourceTitle: sheet.titleBlock.drawingTitle,

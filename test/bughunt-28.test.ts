@@ -1,0 +1,107 @@
+// Bughunt 28: bughunt 27's left list, then a two-building campus (docs/ui/build-v4/BUGHUNT-28.md).
+import { mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import path from "node:path";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { runCommand } from "../src/agent/commands.ts";
+import { parsePlot, type PlotDocument } from "../src/document/model.ts";
+import { bomSchedule } from "../src/document/set-schedules/bom.ts";
+import { accessSchedule } from "../src/document/set-schedules/access.ts";
+import { cableSchedule } from "../src/document/set-schedules/cable.ts";
+import { typicalsOnDetailSheet } from "../src/document/detail-sheets.ts";
+import { allSheets } from "../src/document/sheet.ts";
+import { closetsOf } from "../src/document/wall-fields/closets.ts";
+import { closetGear } from "../src/document/wall-fields/gear.ts";
+import { setWarnings, setWarningText } from "../src/document/issue-checks.ts";
+import { nextDuplicateFloor } from "../src/sheet/duplicate-ui.ts";
+import type { Typical } from "../src/document/typicals.ts";
+
+let root = "";
+
+async function ok(...argv: string[]): Promise<any> {
+  const reply = await runCommand(root, argv);
+  if (!reply.ok) throw new Error(`${argv.join(" ")}: ${reply.error}`);
+  return reply.result;
+}
+const docOf = (job: string): PlotDocument => {
+  const file = readdirSync(path.join(root, job)).find((name) => name.endsWith(".plt"))!;
+  return parsePlot(readFileSync(path.join(root, job, file), "utf8"));
+};
+/** The Typical as its detail page prints it. */
+const printed = (doc: PlotDocument, lib: string): Typical =>
+  allSheets(doc).flatMap((sheet) => typicalsOnDetailSheet(doc as never, sheet)).find((t) => t.library?.id === lib)!;
+const words = (t: Typical): string => [...t.notes, JSON.stringify(t.wiring)].join("\n");
+const warnings = (doc: PlotDocument): string[] => setWarnings(doc as never).map((w) => setWarningText(w as never));
+
+/** A store's paging: four new speakers on one zone and a Nyquist amplifier in its IDF, with a PA head end when asked. */
+async function paging(job: string, head: boolean): Promise<PlotDocument> {
+  await ok("job", "new", job, "--name", job);
+  await ok("closet", "add", job, "--floor", "1", "--name", "IDF", "--room", "105");
+  await ok("closet", "spot", job, "IDF", "--sheet", "B01", "--at", "10,10");
+  for (const x of [3, 5, 7, 9]) await ok("device", "add", job, "--block", "SPK", "--sheet", "B01", "--at", `${x},8`, "--zone", "1");
+  await ok("device", "add", job, "--block", "AMP", "--sheet", "B01", "--at", "10,11", "--location", "IDF 105", "--zone", "1");
+  if (head) await ok("device", "add", job, "--block", "PA", "--sheet", "B01", "--at", "11,11", "--location", "IDF 105");
+  await ok("closet", "land-all", job);
+  return docOf(job);
+}
+
+beforeAll(() => {
+  root = mkdtempSync(path.join(tmpdir(), "plot-bh28-"));
+});
+afterAll(() => rmSync(root, { recursive: true, force: true }));
+
+describe("bughunt 28: bughunt 27's left list", () => {
+  it("names only what the job has on a Nyquist amplifier with no head end, and warns (Left 2)", async () => {
+    const doc = await paging("Store", false);
+    const amp = words(printed(doc, "lib-av-v18"));
+    expect(amp).not.toContain("V17");
+    expect(amp).not.toContain("TL-SG1016PE");
+    expect(amp).toContain("To Network Switch in Closet");
+    expect(warnings(doc)).toContain("Paging: AMP-1-01 needs a Nyquist system controller to page, and the job has none. Add a PA head end (Type V17), or give it the Typical of the amplifier you use.");
+    // New speakers on a new store: no existing-wire words.
+    const spk = words(printed(doc, "lib-av-v11"));
+    expect(spk).not.toMatch(/existing/i);
+    expect(spk).toContain("1. Loop the speaker line in and out on each speaker's terminals.");
+  });
+
+  it("keeps the head-end swap's words where the job has its head end (Left 2)", async () => {
+    const doc = await paging("School", true);
+    expect(words(printed(doc, "lib-av-v18"))).toContain("(Type V17)");
+    expect(words(printed(doc, "lib-av-v11"))).toContain("Head-end swap on existing wire");
+    expect(warnings(doc).filter((w) => w.includes("system controller"))).toEqual([]);
+  });
+
+  it("counts an amplifier's zone line once, on the wall layout and the Bill of Materials (Left 3)", async () => {
+    const doc = await paging("Count", false);
+    const closets = closetsOf(doc as never);
+    expect(closetGear(doc as never, closets[0]!, closets.length, closets).runs.find((r) => r.code === "U1")?.count).toBe(4);
+    const rows = cableSchedule(doc as never).groups.flatMap((g) => g.rows).map((r) => r.cells);
+    // The amplifier's row stays, naming its zone and sharing its speakers' tag (bughunt 7).
+    expect(rows.filter((cells) => cells.includes("U1")).map((cells) => `${cells[0]} ${cells[3]}`)).toEqual(["ZN-01-01 AMP-1-01", "ZN-01-01 SPK-1-01", "ZN-01-01 SPK-1-02", "ZN-01-01 SPK-1-03", "ZN-01-01 SPK-1-04"]);
+    const bom = bomSchedule(doc as never).groups.find((g) => g.heading === "Cables")!.rows.map((r) => r.cells.join(" | "));
+    expect(bom.find((row) => row.startsWith("U1 "))).toContain("| 4 | 4 runs");
+  });
+
+  it("offers a site plan's copy its own floor, and a floor plan's the next (Left 4)", () => {
+    const sheet = (name: string, drawingTitle: string) => ({ name, buildingFloor: 1, titleBlock: { drawingTitle } }) as never;
+    expect(nextDuplicateFloor(sheet("Site Plan", "Site Plan"))).toBe(1);
+    expect(nextDuplicateFloor(sheet("B01", "Overall Site Plan"))).toBe(1);
+    expect(nextDuplicateFloor(sheet("B01", "First Floor Plan"))).toBe(2);
+  });
+
+  it("lists a wireless lock's own reader and REX on I01 (Left 5)", async () => {
+    const JOB = "Wireless";
+    await ok("job", "new", JOB, "--name", JOB);
+    await ok("block", "add", JOB, "--name", "GW", "--figure", "gateway", "--category", "Wireless Locks", "--typical", "M4");
+    await ok("device", "add", JOB, "--block", "GW", "--sheet", "B01", "--at", "8,8");
+    await ok("device", "add", JOB, "--block", "CR", "--sheet", "B01", "--at", "7,8", "--door", "100");
+    await ok("device", "add", JOB, "--block", "CR", "--sheet", "B01", "--at", "9,8", "--door", "104", "--typical", "C1");
+    await ok("device", "add", JOB, "--block", "ACP", "--sheet", "B01", "--at", "10,8");
+    await ok("panel", "set", JOB, "ACP-1-01", "--model", "AC42");
+    const table = accessSchedule(docOf(JOB) as never);
+    const list = table.columns.findIndex((column) => column.key === "devices");
+    const row = (door: string) => table.groups.flatMap((group) => group.rows).find((one) => one.cells.includes(door))!.cells[list];
+    expect(row("100")).toBe("CR(T1),DC(T1),REX(T1),LU(T1)");
+    expect(row("104")).toBe("CR(T2),DC(T2),REX(T2),LU(T2)");
+  });
+});
