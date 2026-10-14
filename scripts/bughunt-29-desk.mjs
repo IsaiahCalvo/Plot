@@ -94,6 +94,27 @@ const steps = {
     await shot("shown");
   },
 
+  /** Issue PDF with Record on: revision 2 lands on the Drawing List and a PDF in the job folder; Ctrl Z takes the record back. */
+  async issue() {
+    const before = read().issues.length;
+    await page.locator("#print-set").click();
+    await wait(2500);
+    await page.locator("[data-print-rev-description]").fill("Bid revision");
+    await page.locator(".dialog button.is-primary, .dialog [data-print-confirm]").filter({ hasText: /Issue PDF/ }).first().click();
+    let doc = await waitDisk(job.file, (d) => d.issues.length > before, 60000);
+    say("issues:", doc.issues.map((i) => `${i.number} ${i.description} (${i.sheetIds.length})`).join(" | "), "| status:", await toast());
+    say("folder:", readdirSync(path.join(root, "School")).filter((f) => f.endsWith(".pdf")).join(", "));
+    await page.keyboard.press("Escape");
+    await page.keyboard.press("Control+z");
+    doc = await waitDisk(job.file, (d) => d.issues.length === before, 8000);
+    say("after undo:", doc.issues.map((i) => i.number).join(", "));
+    await page.keyboard.press("Control+Shift+z");
+    doc = await waitDisk(job.file, (d) => d.issues.length > before, 8000);
+    say("after redo:", doc.issues.map((i) => i.number).join(", "));
+    await tab("A3");
+    await shot("list");
+  },
+
   /** Reload: the cloud, the revision rows and B03 come back as saved. */
   async reload() {
     await page.reload();
