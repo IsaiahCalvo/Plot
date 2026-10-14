@@ -1080,3 +1080,11 @@ Isaiah asked (2026-10-07) why a separate blue box stood off the title block in T
 - 2026-10-14 (made by Claude, Isaiah may overrule): The desk's File menu says "Open another job…", as the phone's File drawer says "Open another job".
 - 2026-10-14 (made by Claude, Isaiah may overrule): With a door or window picked in its Wall, the selection bar says "Selecting Door" (or Window), and its only button is Delete, which takes the opening alone, as the Del key and the right-click menu do. Before, the bar said "Selecting Wall", and its Delete took the whole Wall.
 - 2026-10-14 (made by Claude, Isaiah may overrule): After the Opening tool's first click on a wall, the command bar says "Click the side the door opens to".
+
+### UI audit 30 (`docs/ui/audit-ui/ROUND-30.md`)
+
+- 2026-10-14 (made by Claude, Isaiah may overrule): A picked door's or window's Layer reads as plain words ("Openings"), as Host does. Before, it was a grey list that never opened. A door can't move to another Layer by itself: it stays with its Wall, so a list would offer a choice that does nothing.
+- 2026-10-14 (made by Claude, Isaiah may overrule): With a door or window picked, the right-click menu says "Delete door" (or "Delete double door", "Delete sliding door", "Delete window"), as the panel's button does. Before, it said "Delete the opening".
+- 2026-10-14 (made by Claude, Isaiah may overrule): A picked Dimension that is tied to nothing reads "Not linked" as plain words, as Length does. Before, it sat in a grey box like a field you could type in. A tied Dimension keeps its box with the Unlink button.
+- 2026-10-14 (made by Claude, Isaiah may overrule): With Pen or Freehand armed, the command bar says "Drag to draw". Before, it said "Set the first point", but both tools draw as you drag, not by points.
+- 2026-10-14 (made by Claude, Isaiah may overrule): The command bar sets the word it asks for in bold, but not the comma after it: "Set the first **point**, where this plan stops".

@@ -15,6 +15,7 @@ import { armPhoneMove, isPhone, showDeviceCard } from "./device-card.ts";
 import { isPlanLocked, movePlanBlocked, startMovePlan, togglePlanLock } from "./move-plan.ts";
 import { focusedOpening } from "./wall-focus.ts";
 import { deleteOpening } from "./wall-gestures.ts";
+import { OPENING_WORD } from "../document/walls.ts";
 import { keyText } from "../shell/keymap.ts";
 import { canClearVertices, vertexSpec, type VertexOp } from "../document/vertex-edit.ts";
 import { pickVertex } from "./grip-state.ts";
@@ -127,6 +128,13 @@ function vertexRows(vertex: VertexAt): Row[] {
   return rows;
 }
 
+/** "door", "double door" or "window": the kind, as the panel's Delete button names it. */
+function openingWord(focus: { wallId: string; openingId: string }): string {
+  const wall = editDesk()?.sheet.shapes.find((shape) => shape.id === focus.wallId);
+  const opening = wall?.geom.kind === "wall" ? wall.geom.openings.find((o) => o.id === focus.openingId) : undefined;
+  return opening ? OPENING_WORD[opening.kind].toLowerCase() : "opening";
+}
+
 function pickRows(at: Point | null, deviceId: string | null, pick: readonly PickItem[]): Row[] {
   const d = editDesk();
   const picked = pick.length > 0;
@@ -156,7 +164,7 @@ function pickRows(at: Point | null, deviceId: string | null, pick: readonly Pick
     item("paste", "Paste", () => pasteClip(false, at), { key: keyText("paste"), off: !hasClip() }),
     item("paste-in-place", "Paste in place", () => pasteClip(true), { key: keyText("paste-in-place"), off: !hasClip() }),
     item("duplicate", "Duplicate", duplicateSelection, { key: keyText("duplicate"), off: !picked }),
-    item("delete", door ? "Delete the opening" : "Delete", () => (door ? deleteOpening(door) : click("[data-delete-selected]")), { key: keyText("delete"), off: !picked }),
+    item("delete", door ? `Delete ${openingWord(door)}` : "Delete", () => (door ? deleteOpening(door) : click("[data-delete-selected]")), { key: keyText("delete"), off: !picked }),
     rule,
   ];
   if (!picked) {
