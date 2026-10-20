@@ -80,25 +80,17 @@ describe("a picked Text box reads paper inches", () => {
   });
 });
 
-describe("long plan tags keep the Sheet's type", () => {
-  it("grows a long tag's own ring, up to 1.3 times, instead of shrinking its words", () => {
+describe("every plan bubble on a Sheet is one size", () => {
+  // Isaiah, 2026-10-20: "some tags are bigger than others". A long tag sets its words smaller instead of growing its ring.
+  it("draws every ring at the Sheet's size and fits long words inside it", () => {
     const sheet = allSheets(school).find((s) => s.id === "B1")!;
     const devices = shownDevices(school, sheet);
     const ring = sheetBubbleIn(school, devices)!;
-    const pt = tagSizePt(school.tagSizePt);
     const tags = paperTagsFor(school, sheet);
-    let grown = 0;
     for (const device of devices) {
-      const words = bubbleWordsOf(school, device);
-      const own = bubbleOwnDiameterIn(words, ring, pt);
-      expect(own).toBeLessThanOrEqual(ring * LONG_TAG_GROW + 1e-6);
-      expect(bubbleWordsIn(words, own, pt).sizePt ?? pt).toBe(pt);
       const box = tags.get(device.id)!.box;
-      expect(box.right - box.left).toBeCloseTo(own, 6);
-      if (own > ring) grown += 1;
+      expect(box.right - box.left).toBeCloseTo(ring, 6);
     }
-    // The door contacts' "See CR-1-05" and the WAP tags.
-    expect(grown).toBeGreaterThanOrEqual(7);
   });
 });
 

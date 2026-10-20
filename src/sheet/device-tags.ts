@@ -1,3 +1,5 @@
+import { DEFAULT_TAG_PT } from "../document/device.ts";
+
 /**
  * Device tag layout (critique 2026-09-28, section 5): a tag is smaller than
  * its Device, and two Devices dropped close together must not print their tags
@@ -27,9 +29,6 @@ export const TAG_SIDES: readonly TagSide[] = [
   "below-2",
   "above-2",
 ];
-
-/** How far a picked Device's frame, plus half a handle, stands out from its glyph, in screen px. */
-const PICKED_FRAME_PX = 12;
 
 /** Layout px per paper inch on the desk (PX_PER_IN): the tag layout's unit. */
 export const TAG_LAYOUT_PX_PER_IN = 96;
@@ -282,11 +281,6 @@ function setVar(el: HTMLElement, name: string, value: string): void {
   }
 }
 
-function zoomVar(el: Element, selector: string, name: string): number {
-  const host = el.closest<HTMLElement>(selector);
-  return (host && Number.parseFloat(host.style.getPropertyValue(name))) || 1;
-}
-
 /**
  * One layer's tags, in layout px (TAG_LAYOUT_PX_PER_IN per paper inch), the
  * unit the marks are drawn in. The camera scales the whole layer, so a tag
@@ -306,9 +300,6 @@ function layoutLayer(layer: HTMLElement, tags: ReadonlyMap<string, PaperTag>): v
       labelSizes.set(text, { w: label.offsetWidth, h: label.offsetHeight });
     }
   }
-  // Screen px per layout px, only to keep a picked frame's handles (drawn at a
-  // screen size) off the tag: the paper's zoom times the plan's.
-  const s = zoomVar(layer, "[data-desk]", "--desk-zoom") * zoomVar(layer, "[data-viewport-world]", "--plan-zoom");
   const k = TAG_LAYOUT_PX_PER_IN;
   /** Where a mark's tag sits, in layout px from the mark's middle, stepped out by `grow`. */
   const spotOf = (mark: HTMLElement, grow: (gw: number, gh: number) => number): TagSpot | null => {
@@ -324,7 +315,8 @@ function layoutLayer(layer: HTMLElement, tags: ReadonlyMap<string, PaperTag>): v
     if (!label || !tag || !(widthIn > 0)) return null;
     const gw = widthIn * k;
     const gh = heightIn * k;
-    const px = tag.sizePt ? paperTagPx(tag.sizePt) : tagPxFor(Math.min(gw, gh));
+    // One size for every tag, never the symbol's (Isaiah, 2026-10-20): a tag with no size of its own takes the job's.
+    const px = paperTagPx(tag.sizePt || DEFAULT_TAG_PT);
     const out = tag.leader ? 0 : grow(gw, gh);
     // The 10 px layout size, before the scale that sets the tag's paper size.
     const w = (size.w * px) / 10;
@@ -340,27 +332,12 @@ function layoutLayer(layer: HTMLElement, tags: ReadonlyMap<string, PaperTag>): v
     const dy = Math.round((sy - fy * h) * 100) / 100;
     return { label, tag, px, dx, dy, w, h, sx, sy };
   };
-  // Every tag where it sits unpicked: the boxes a picked tag must not land on.
-  const homes = marks.map((mark) => ({ mark, spot: spotOf(mark, () => 0) }));
-  const boxOf = (mark: HTMLElement, spot: TagSpot) => ({
-    x: Number.parseFloat(mark.style.left) + spot.dx,
-    y: Number.parseFloat(mark.style.top) + spot.dy,
-    w: spot.w,
-    h: spot.h,
-  });
-  for (const { mark, spot: home } of homes) {
-    if (!home) continue;
-    let spot = home;
-    // A picked Device's frame and handles stand outside its glyph (select-ui.ts
-    // deviceFrameBox), so its tag steps out past them instead of under them.
-    // A tag out on a leader already stands clear of the frame: it stays on its paper spot.
-    if (mark.classList.contains("is-selected")) {
-      const grown = spotOf(mark, (gw, gh) => (PICKED_FRAME_PX + Math.max(0, (20 - Math.min(gw, gh) * s) / 2)) / s);
-      // Bughunt 1: zoomed out, the step out is a whole bubble, and it landed the
-      // tag on the next Device's tag. Then the tag stays home, under the handles.
-      const others = homes.filter((other) => other.mark !== mark && other.spot).map((other) => boxOf(other.mark, other.spot!));
-      if (grown && !tagLandsOnAnother(boxOf(mark, grown), others)) spot = grown;
-    }
+  for (const mark of marks) {
+    const spot = spotOf(mark, () => 0);
+    if (!spot) continue;
+    // A picked Device's tag stays where it prints, under its handles, as AutoCAD
+    // leaves text in place when grips show. It used to step out past the frame,
+    // and Isaiah found the jump abrupt (2026-10-20).
     const { label, tag, px, dx, dy, sx, sy } = spot;
     // On the label, not the mark: a mark's custom property restyles its whole figure too.
     setVar(label, "--tag-px", String(px));

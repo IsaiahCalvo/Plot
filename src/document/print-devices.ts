@@ -362,14 +362,13 @@ function annotationWords(sheet: Sheet, devices: readonly Device[]): PlanTextBox[
  * (tag-bubble.ts `bubbleOwnDiameterIn`, UI audit 22).
  */
 export function ownBubblesIn(document: TagDocument, devices: readonly Device[], bubbleIn: number | undefined): ReadonlyMap<string, number> {
-  const out = new Map<string, number>();
-  if (!bubbleIn) return out;
-  const pt = tagSizePt(document.tagSizePt);
-  for (const device of devices) {
-    const own = bubbleOwnDiameterIn(bubbleWordsOf(document, device), bubbleIn, pt);
-    if (own > bubbleIn) out.set(device.id, own);
-  }
-  return out;
+  // Every bubble on a Sheet is one size, as Schneider's are: a long tag sets its
+  // words smaller (bubbleWordsIn) instead of growing a ring of its own. Isaiah,
+  // 2026-10-20: "some tags are bigger than others for some reason".
+  void document;
+  void devices;
+  void bubbleIn;
+  return new Map<string, number>();
 }
 
 /** The shared diameter of this Sheet's bubbles, or undefined for plain name tags. */
