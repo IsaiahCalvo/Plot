@@ -5,7 +5,7 @@ import "jsuites/dist/jsuites.css";
 import "jspreadsheet-ce/dist/jspreadsheet.css";
 import type { OpenScheduleKind, PlotDocument } from "../document/model.ts";
 import { customIdOf, customRowIndex, isCustomKind } from "../document/tables/custom.ts";
-import { deviceOfGridRow, gridViewOf, planGridPaste, type GridEdit, type GridEditAction, type GridPastePlan, type GridView } from "./schedule-grid-map.ts";
+import { deviceOfGridRow, gridViewOf, planGridPaste, splitClipboardBlock, type GridEdit, type GridEditAction, type GridPastePlan, type GridView } from "./schedule-grid-map.ts";
 import { claimGridKeys, installGridKeys, type GridKeyTarget } from "./schedule-grid-keys.ts";
 import { blockLabel, tileWords } from "./stencil.ts";
 import { selectedDeviceIds } from "../document/select.ts";
@@ -16,6 +16,7 @@ import { headerMenuItems, hiddenColumns, setColumnHidden, showAllColumns } from 
 import { toTsv } from "../document/delimited.ts";
 import { isTextEntryTarget } from "../document/history.ts";
 import { notePickFromGrid } from "./selection-bar-pick.ts";
+import { caretAtX, fillEdits, stepInBox, type Box, type Cell } from "./schedule-grid-excel.ts";
 
 /**
  * The Schedule's editing surface is Jspreadsheet CE (MIT), not a grid of our
@@ -68,6 +69,18 @@ type Live = {
   linkedAll: ReadonlySet<string>;
   /** The last row this grid sent to the plan, so the echo does not scroll. */
   picked: string | null;
+  /** The active cell inside a picked range, once Enter or Tab walks it (Excel). Null: the range's first corner. */
+  cursor: Cell | null;
+  /** True while Plot itself moves the engine's pick, so the active cell is kept. */
+  placing: boolean;
+  /** The cells last copied, which wear Excel's moving border until Esc or typing. */
+  copied: Box | null;
+  /** How the open editor was started: "enter" by typing (arrows commit and move), "edit" by F2 or a double-click (arrows move the caret). */
+  mode: "enter" | "edit" | null;
+  /** A column's width fitted to its header and cells, as made. */
+  fit: (x: number) => number;
+  /** Fill the cells the fill handle was dragged over (installFillHandle). */
+  fillTo: (target: Box) => void;
 };
 
 let live: Live | null = null;
@@ -199,6 +212,8 @@ function markRows(state: Live): void {
       if (on) cell?.setAttribute("title", handKeys.has(key) ? "You set this. Right-click it and pick Use Plot's port to go back." : "Set by hand, not the default");
     });
   }
+  paintCursor(state);
+  paintCopied(state);
   const data = state.sheet.getData().map((row) => row.map((value) => String(value ?? "")));
   for (const [y, x] of duplicateCells(keys, data)) {
     const cell = rows[y]?.querySelector(`td[data-x="${x}"]`);
@@ -210,6 +225,71 @@ function markRows(state: Live): void {
     cell?.classList.add("is-bad");
     cell?.setAttribute("title", problem);
   }
+}
+
+function cellAt(state: Live, x: number, y: number): HTMLTableCellElement | null {
+  return state.host.querySelector<HTMLTableCellElement>(`tbody td[data-x="${x}"][data-y="${y}"]`);
+}
+
+/** The cell that takes typing: the walked cell inside a range, else the range's first corner. */
+function activeCell(state: Live): Cell | null {
+  const box = selectionOf(state);
+  if (!box) return null;
+  const at = state.cursor;
+  return at && at.x >= box.x1 && at.x <= box.x2 && at.y >= box.y1 && at.y <= box.y2 ? at : { x: box.x1, y: box.y1 };
+}
+
+/** The engine marks its first corner as the active cell; inside a walked range the mark follows the walk. */
+function paintCursor(state: Live): void {
+  const box = selectionOf(state);
+  if (!state.cursor || !box) return;
+  const at = activeCell(state);
+  if (!at) return;
+  state.host.querySelectorAll("tbody td.highlight-selected").forEach((cell) => cell.classList.remove("highlight-selected"));
+  cellAt(state, at.x, at.y)?.classList.add("highlight-selected");
+}
+
+const COPY_MARKS = ["copying", "copying-top", "copying-bottom", "copying-left", "copying-right"];
+
+/**
+ * Excel's moving border round copied cells ("Excel displays an animated
+ * moving border around cells that were cut or copied. To cancel a moving
+ * border, press Esc." Microsoft, "Move or copy cells and cell contents").
+ * Classes on the cells, so a repaint that keeps the cells keeps the border.
+ */
+function paintCopied(state: Live): void {
+  state.host.querySelectorAll("tbody td.copying").forEach((cell) => cell.classList.remove(...COPY_MARKS));
+  const box = state.copied;
+  if (!box) return;
+  for (let y = box.y1; y <= box.y2; y += 1) {
+    for (let x = box.x1; x <= box.x2; x += 1) {
+      const cell = cellAt(state, x, y);
+      if (!cell) continue;
+      cell.classList.add("copying");
+      if (y === box.y1) cell.classList.add("copying-top");
+      if (y === box.y2) cell.classList.add("copying-bottom");
+      if (x === box.x1) cell.classList.add("copying-left");
+      if (x === box.x2) cell.classList.add("copying-right");
+    }
+  }
+}
+
+function dropCopied(state: Live): void {
+  if (!state.copied) return;
+  state.copied = null;
+  paintCopied(state);
+}
+
+/** Pick cells from Plot's side, keeping the walked cell. */
+function place(state: Live, box: Box, cursor: Cell | null): void {
+  state.placing = true;
+  try {
+    state.sheet.updateSelectionFromCoords(box.x1, box.y1, box.x2, box.y2);
+  } finally {
+    state.placing = false;
+  }
+  state.cursor = cursor;
+  paintCursor(state);
 }
 
 function link(state: Live, picked: string | null | readonly string[]): void {
@@ -442,6 +522,7 @@ function create(input: { document: PlotDocument; kind: OpenScheduleKind; view: G
       window.setTimeout(() => sync(target, target.view), 0);
     },
     onselection: (_sheet, x1, y1, x2, y2, origin) => {
+      if (state && !state.syncing && !state.placing) state.cursor = null;
       focusSink();
       if (!state || state.syncing || !origin) return;
       const target = state;
@@ -465,8 +546,20 @@ function create(input: { document: PlotDocument; kind: OpenScheduleKind; view: G
         target.handlers.onRowPick?.(target.kind, deviceId);
       }, 90);
     },
-    oneditionstart: (_sheet, td, x, y) => showPickedType(td, source, String(worksheets[0]?.getValueFromCoords(Number(x), Number(y)) ?? "")),
-    oneditionend: () => focusSinkSoon(),
+    oneditionstart: (_sheet, td, x, y) => {
+      if (state) {
+        dropCopied(state);
+        // Typing (or Backspace) starts Enter mode; F2 and a double-click start Edit mode (Excel).
+        state.mode = pendingMode ?? "edit";
+        pendingMode = null;
+        placeCaret(state, td, Number(x), Number(y));
+      }
+      showPickedType(td, source, String(worksheets[0]?.getValueFromCoords(Number(x), Number(y)) ?? ""));
+    },
+    oneditionend: () => {
+      if (state) state.mode = null;
+      focusSinkSoon();
+    },
   });
   const sheet = worksheets[0];
   if (!sheet) {
@@ -483,10 +576,18 @@ function create(input: { document: PlotDocument; kind: OpenScheduleKind; view: G
   sink.tabIndex = -1;
   host.append(sink);
   holdFocus(host);
-  state = { kind: input.kind, host, sheet, sink, view: input.view, ids: [], sort: null, syncing: false, focused: false, handlers: input.handlers, linked: null, linkedAll: new Set(), picked: null };
+  const fit = (x: number): number => {
+    const view = state?.view ?? input.view;
+    const column = view.columns[x];
+    return column ? fitWidth(view, column, x, isPick(column), column.key === "type" ? typeNames : undefined) : 0;
+  };
+  state = { kind: input.kind, host, sheet, sink, view: input.view, ids: [], sort: null, syncing: false, focused: false, handlers: input.handlers, linked: null, linkedAll: new Set(), picked: null, cursor: null, placing: false, copied: null, mode: null, fit, fillTo: () => undefined };
   const hidden = hiddenColumns(input.kind).map((key) => input.view.columns.findIndex((column) => column.key === key)).filter((index) => index >= 0);
   if (hidden.length > 0) sheet.hideColumn(hidden);
   installSortClick(host, sheet);
+  installHeaderDouble(state);
+  installCellDouble(state);
+  installFillHandle(state);
   installWhyHover(state);
   installGridKeys(keyTarget(state));
   installTabWrap();
@@ -590,12 +691,229 @@ function onFillEnter(event: KeyboardEvent): void {
   focusSinkSoon();
 }
 
+/** A fill handle let go: Plot fills, not the engine (installFillHandle). */
+function onFillRelease(): void {
+  const state = activeGrid();
+  const engine = state?.sheet as unknown as { selectedCorner?: boolean; selection?: HTMLElement[] } | undefined;
+  if (!state || !engine?.selectedCorner || !state.host.isConnected) return;
+  const cells = engine.selection ?? [];
+  engine.selectedCorner = false;
+  engine.selection = [];
+  state.host.querySelectorAll("tbody td.selection").forEach((cell) => cell.classList.remove("selection", "selection-top", "selection-bottom", "selection-left", "selection-right"));
+  if (cells.length === 0) return;
+  const xs = cells.map((cell) => Number(cell.dataset.x)), ys = cells.map((cell) => Number(cell.dataset.y));
+  state.fillTo({ x1: Math.min(...xs), y1: Math.min(...ys), x2: Math.max(...xs), y2: Math.max(...ys) });
+}
+
+/** The engine's resize grip: the last pixels of a header (its `s.width - e.offsetX < 6`). */
+const RESIZE_EDGE = 6;
+
+/** How the next editor opens, set by the key that opens it. */
+let pendingMode: "enter" | "edit" | null = null;
+
+/** The grid that has the keys: the strip's, or a split view pane's. */
+function activeGrid(): Live | null {
+  if (live && jspreadsheet.current === live.sheet) return live;
+  return [...paneGrids].find((grid) => jspreadsheet.current === grid.sheet) ?? null;
+}
+
+function editorOf(state: Live): HTMLTableCellElement | null {
+  const edition = (state.sheet as unknown as { edition?: unknown[] }).edition;
+  return (edition?.[0] as HTMLTableCellElement | undefined) ?? null;
+}
+
+/** A plain text editor, not the Type or Typical list (its arrows walk the list). */
+function textField(cell: HTMLTableCellElement): HTMLInputElement | HTMLTextAreaElement | null {
+  const field = cell.querySelector<HTMLInputElement | HTMLTextAreaElement>(":scope > input, :scope > textarea");
+  return field && !cell.querySelector(".jdropdown") ? field : null;
+}
+
+function openAt(state: Live, at: Cell, empty: boolean): void {
+  const cell = cellAt(state, at.x, at.y);
+  if (cell && !cell.classList.contains("readonly")) state.sheet.openEditor(cell, empty);
+}
+
+function stopKey(event: KeyboardEvent): void {
+  event.preventDefault();
+  event.stopImmediatePropagation();
+}
+
+const ARROWS: Record<string, readonly [number, number]> = { ArrowUp: [0, -1], ArrowDown: [0, 1], ArrowLeft: [-1, 0], ArrowRight: [1, 0] };
+
+/**
+ * Excel's keys the engine gets wrong, from Microsoft's "Keyboard shortcuts in
+ * Excel":
+ * - Enter and Tab inside a picked range walk the range and keep it (Shift walks back).
+ * - Backspace on a picked cell clears it and starts typing in it; Esc puts the old words back.
+ * - Esc first drops the moving border round copied cells.
+ * - Typed straight into a cell (Enter mode), an arrow keeps the words and moves; after F2 or a
+ *   double-click (Edit mode) it moves the insertion point. F2 switches between the two.
+ */
+function onExcelKey(event: KeyboardEvent): void {
+  const state = activeGrid();
+  if (!state || !state.host.isConnected || event.altKey || event.metaKey) return;
+  const editing = editorOf(state);
+  const box = selectionOf(state);
+  const plain = !event.ctrlKey;
+  const range = box !== null && (box.x1 !== box.x2 || box.y1 !== box.y2);
+  if (editing) {
+    if (plain && (event.key === "Enter" || event.key === "Tab") && range && box) {
+      const at = activeCell(state) ?? { x: box.x1, y: box.y1 };
+      stopKey(event);
+      state.sheet.closeEditor(editing, true);
+      place(state, box, stepInBox(box, at, event.key, event.shiftKey));
+      focusSinkSoon();
+      return;
+    }
+    if (plain && event.key === "F2") {
+      stopKey(event);
+      state.mode = state.mode === "enter" ? "edit" : "enter";
+      return;
+    }
+    const arrow = ARROWS[event.key];
+    if (plain && !event.shiftKey && arrow && state.mode === "enter" && textField(editing)) {
+      stopKey(event);
+      const x = Number(editing.dataset.x), y = Number(editing.dataset.y);
+      state.sheet.closeEditor(editing, true);
+      const { cols, rows } = { cols: state.view.columns.length, rows: state.ids.length };
+      const nx = Math.min(cols - 1, Math.max(0, x + arrow[0])), ny = Math.min(rows - 1, Math.max(0, y + arrow[1]));
+      place(state, { x1: nx, y1: ny, x2: nx, y2: ny }, null);
+      focusSinkSoon();
+    }
+    return;
+  }
+  if (window.document.activeElement !== state.sink) return;
+  if (event.key === "Escape" && state.copied) {
+    stopKey(event);
+    dropCopied(state);
+    return;
+  }
+  if (plain && (event.key === "Enter" || event.key === "Tab") && range && box) {
+    stopKey(event);
+    place(state, box, stepInBox(box, activeCell(state) ?? { x: box.x1, y: box.y1 }, event.key, event.shiftKey));
+    return;
+  }
+  const at = activeCell(state);
+  if (!at) return;
+  if (plain && !event.shiftKey && event.key === "Backspace") {
+    stopKey(event);
+    pendingMode = "enter";
+    openAt(state, at, true);
+    return;
+  }
+  const typed = plain && (event.key.length === 1 || event.key === "Process");
+  if (typed || (plain && event.key === "F2")) {
+    pendingMode = typed ? "enter" : "edit";
+    // Inside a walked range the engine would open its first corner: open the walked cell instead.
+    // The key is left to fall into the editor, as the engine leaves it.
+    if (state.cursor && (at.x !== box?.x1 || at.y !== box?.y1)) {
+      event.stopImmediatePropagation();
+      if (!typed) event.preventDefault();
+      openAt(state, at, typed);
+    }
+  }
+}
+
+/** The last double-click on a cell, so its editor opens with the insertion point there. */
+let lastDouble: { cell: HTMLElement; clientX: number; at: number } | null = null;
+
+let ruler: CanvasRenderingContext2D | null = null;
+
+function placeCaret(state: Live, td: HTMLTableCellElement, x: number, y: number): void {
+  const hit = lastDouble;
+  lastDouble = null;
+  if (!hit || Date.now() - hit.at > 600 || Number(hit.cell.dataset.x) !== x || Number(hit.cell.dataset.y) !== y) return;
+  window.setTimeout(() => {
+    const field = textField(td);
+    if (!field || editorOf(state) !== td) return;
+    ruler ??= window.document.createElement("canvas").getContext("2d");
+    const style = window.getComputedStyle(field);
+    if (ruler) ruler.font = style.font;
+    const box = field.getBoundingClientRect();
+    const offset = hit.clientX - box.left - parseFloat(style.paddingLeft || "0") - parseFloat(style.borderLeftWidth || "0") + field.scrollLeft;
+    const caret = caretAtX(field.value, offset, (prefix) => ruler?.measureText(prefix).width ?? 0);
+    field.setSelectionRange(caret, caret);
+  }, 0);
+}
+
+/** A double-click on a cell edits it in place with the insertion point where it landed (Excel's Edit mode). */
+function installCellDouble(state: Live): void {
+  state.host.addEventListener("dblclick", (event) => {
+    const cell = event.target instanceof Element ? event.target.closest<HTMLElement>("tbody td[data-x]") : null;
+    if (cell && !cell.classList.contains("editor")) {
+      lastDouble = { cell, clientX: event.clientX, at: Date.now() };
+      pendingMode = "edit";
+    }
+  }, true);
+  // A click inside the open editor is Edit mode: the arrows then move the insertion point.
+  state.host.addEventListener("mousedown", (event) => {
+    if (event.target instanceof Element && event.target.closest("td.editor")) state.mode = "edit";
+  });
+}
+
+/**
+ * The header's double-click: on a column's boundary it fits the column to its
+ * longest words ("Double-click the boundary ... to fit", Microsoft, "Change the
+ * column width or row height in Excel"), every picked column at once; elsewhere
+ * it does nothing more than a click, as in Excel. The engine sorted on it.
+ */
+function installHeaderDouble(state: Live): void {
+  state.host.addEventListener("dblclick", (event) => {
+    const cell = event.target instanceof Element ? event.target.closest<HTMLElement>("thead td[data-x]") : null;
+    if (!cell) return;
+    event.preventDefault();
+    event.stopPropagation();
+    const box = cell.getBoundingClientRect();
+    if (event.clientX < box.right - RESIZE_EDGE) return;
+    const x = Number(cell.dataset.x);
+    const picked = state.sheet.getSelectedColumns?.() ?? [];
+    const columns = picked.includes(x) && selectionOf(state)?.y1 === 0 ? picked : [x];
+    for (const at of columns) {
+      const width = state.fit(at);
+      if (width > 0) state.sheet.setWidth(at, width);
+    }
+  }, true);
+}
+
+/**
+ * The fill handle, Excel's way: the picked cells' series carries on over the
+ * cells dragged across (Item1 fills Item2, Item3; see fillSeries), as one undo
+ * step, and the whole filled block stays picked. A double-click on the handle
+ * fills down to the last row. The engine only copied, and through its own cells.
+ */
+function installFillHandle(state: Live): void {
+  const fill = (target: Box): void => {
+    const box = selectionOf(state);
+    if (!box) return;
+    const cell = (x: number, y: number): string => String(state.sheet.getValueFromCoords(x, y) ?? "");
+    const edits = fillEdits(box, target, cell).flatMap(({ x, y, value }): GridEdit[] => {
+      const deviceId = state.ids[y];
+      const column = state.view.columns[x];
+      return deviceId && column && !column.readOnly && !state.view.locked?.has(`${deviceId}:${column.key}`) && value !== cell(x, y) ? [{ deviceId, key: column.key, value }] : [];
+    });
+    place(state, { x1: Math.min(box.x1, target.x1), y1: Math.min(box.y1, target.y1), x2: Math.max(box.x2, target.x2), y2: Math.max(box.y2, target.y2) }, null);
+    if (edits.length > 0) state.handlers.onEdits(state.kind, edits);
+    focusSinkSoon();
+  };
+  state.fillTo = fill;
+  state.host.addEventListener("dblclick", (event) => {
+    if (!(event.target instanceof Element) || !event.target.classList.contains("jss_corner")) return;
+    event.preventDefault();
+    event.stopPropagation();
+    const box = selectionOf(state);
+    const last = state.ids.length - 1;
+    if (box && box.y2 < last) fill({ x1: box.x1, y1: box.y2 + 1, x2: box.x2, y2: last });
+  }, true);
+}
+
 function installTabWrap(): void {
   const marks = globalThis as unknown as Record<string, boolean>;
   if (!marks.__plotGridTab) {
     marks.__plotGridTab = true;
     window.addEventListener("keydown", onTabKey, true);
     window.addEventListener("keydown", onFillEnter, true);
+    window.addEventListener("keydown", onExcelKey, true);
+    window.addEventListener("mouseup", onFillRelease, true);
     window.addEventListener("paste", onPagePaste, true);
   }
 }
@@ -641,10 +959,24 @@ function menuTarget(state: Live): GridKeyTarget {
   };
   return {
     ...target,
-    copyText: () => (repick(), target.copyText()),
+    copyText: () => (repick(), target.copied?.(), target.copyText()),
     clear: () => (repick(), target.clear()),
     paste: (text) => (repick(), target.paste(text)),
   };
+}
+
+/**
+ * A copied block pasted over a bigger pick fills it, repeated, when the pick
+ * is a whole number of blocks each way: one copied cell fills every picked
+ * cell, as in Excel. Otherwise the block lands once at the pick's corner.
+ */
+function tilePaste(text: string, box: Box): { text: string; rows: number; cols: number } {
+  const block = splitClipboardBlock(text);
+  const rows = block.length, cols = Math.max(0, ...block.map((row) => row.length));
+  const height = box.y2 - box.y1 + 1, width = box.x2 - box.x1 + 1;
+  if (rows === 0 || cols === 0 || height % rows !== 0 || width % cols !== 0 || (height === rows && width === cols)) return { text, rows, cols };
+  const tiled = Array.from({ length: height }, (_, y) => Array.from({ length: width }, (_, x) => block[y % rows]?.[x % cols] ?? ""));
+  return { text: toTsv(tiled, "\r\n"), rows: height, cols: width };
 }
 
 function keyTarget(state: Live): GridKeyTarget {
@@ -679,6 +1011,10 @@ function keyTarget(state: Live): GridKeyTarget {
       return toTsv(rows, "\r\n");
     },
     clear: () => state.handlers.onEdits(state.kind, editsOver(state, () => "")),
+    copied: () => {
+      state.copied = selectionOf(state);
+      paintCopied(state);
+    },
     fillDown: () => {
       const box = selectionOf(state);
       if (box && box.y2 > box.y1) {
@@ -694,7 +1030,11 @@ function keyTarget(state: Live): GridKeyTarget {
         return;
       }
       try {
-        const plan = planGridPaste({ view: { ...state.view, ids: state.ids, cells: state.sheet.getData().map((row) => row.map((value) => String(value ?? ""))) }, text, anchor: { row: box.y1, col: box.x1 } });
+        const { text: tiled, rows, cols } = tilePaste(text, box);
+        const plan = planGridPaste({ view: { ...state.view, ids: state.ids, cells: state.sheet.getData().map((row) => row.map((value) => String(value ?? ""))) }, text: tiled, anchor: { row: box.y1, col: box.x1 } });
+        // Excel leaves the pasted cells picked.
+        const size = { x2: Math.min(state.view.columns.length - 1, box.x1 + cols - 1), y2: Math.min(state.ids.length - 1, box.y1 + rows - 1) };
+        if (rows > 0 && cols > 0 && !plan.header) place(state, { x1: box.x1, y1: box.y1, ...size }, null);
         state.handlers.onPaste(state.kind, plan);
       } catch (error) {
         state.handlers.onError(error instanceof Error ? error.message : "Plot can't paste those cells");
@@ -713,7 +1053,8 @@ function installSortClick(host: HTMLElement, sheet: jspreadsheet.WorksheetInstan
     const cell = event.target instanceof Element ? event.target.closest<HTMLElement>("thead td[data-x]") : null;
     if (!cell) return;
     const box = cell.getBoundingClientRect();
-    if (event.clientX < box.right - 24) return;
+    // The last 6 px are the column's boundary: the engine resizes there (Excel's drag to widen).
+    if (event.clientX < box.right - 24 || event.clientX > box.right - RESIZE_EDGE) return;
     event.preventDefault();
     event.stopPropagation();
     const col = Number(cell.dataset.x);

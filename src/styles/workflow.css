@@ -483,6 +483,12 @@ body.is-renumbering [data-dock-slot] > :not(.renumber-stack) {
   background-color: var(--accent-wash);
 }
 
+/* The active cell stays white inside the wash, as Excel's does inside a picked
+   range, so Enter and Tab walking the range can be followed. */
+.sc-grid .jss_worksheet > tbody > tr.is-linked > td.highlight-selected {
+  background-color: var(--chrome);
+}
+
 .sc-grid .jss_worksheet > tbody > tr.is-linked > td:first-child {
   box-shadow: inset 2px 0 0 var(--accent);
   color: var(--accent);

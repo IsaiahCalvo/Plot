@@ -1533,24 +1533,48 @@ span.cat-fold {
   color: var(--ink);
 }
 
-.sc-grid .jss_worksheet .copying-top,
 .sc-grid .jss_worksheet .selection-top {
   border-top: 1px dashed var(--accent);
 }
 
-.sc-grid .jss_worksheet .copying-bottom,
 .sc-grid .jss_worksheet .selection-bottom {
   border-bottom: 1px dashed var(--accent);
 }
 
-.sc-grid .jss_worksheet .copying-left,
 .sc-grid .jss_worksheet .selection-left {
   border-left: 1px dashed var(--accent);
 }
 
-.sc-grid .jss_worksheet .copying-right,
 .sc-grid .jss_worksheet .selection-right {
   border-right: 1px dashed var(--accent);
+}
+
+/*
+ * Excel's moving border round copied cells (Microsoft, "Move or copy cells"):
+ * dashes drawn on each outside edge as a background, so they can march, and
+ * set over the cell's own border without moving its words a pixel.
+ */
+.sc-grid .jss_worksheet td.copying {
+  --sc-ant: linear-gradient(90deg, var(--accent) 50%, transparent 0);
+  --sc-ant-v: linear-gradient(180deg, var(--accent) 50%, transparent 0);
+  background-image: var(--sc-ant-t, none), var(--sc-ant-b, none), var(--sc-ant-l, none), var(--sc-ant-r, none);
+  background-repeat: repeat-x, repeat-x, repeat-y, repeat-y;
+  background-size: 8px 2px, 8px 2px, 2px 8px, 2px 8px;
+  background-position: 0 0, 0 100%, 0 0, 100% 0;
+  animation: sc-ants 0.6s linear infinite;
+}
+
+.sc-grid .jss_worksheet td.copying-top { --sc-ant-t: var(--sc-ant); }
+.sc-grid .jss_worksheet td.copying-bottom { --sc-ant-b: var(--sc-ant); }
+.sc-grid .jss_worksheet td.copying-left { --sc-ant-l: var(--sc-ant-v); }
+.sc-grid .jss_worksheet td.copying-right { --sc-ant-r: var(--sc-ant-v); }
+
+@keyframes sc-ants {
+  to { background-position: 8px 0, -8px 100%, 0 -8px, 100% 8px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sc-grid .jss_worksheet td.copying { animation: none; }
 }
 
 .sc-grid-hint {

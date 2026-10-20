@@ -19,6 +19,8 @@ export type GridKeyTarget = {
   readonly redo: () => void;
   readonly copyText: () => string | null;
   readonly clear: () => void;
+  /** The picked cells were copied: Excel's moving border goes round them. */
+  readonly copied?: () => void;
   readonly fillDown: () => void;
   readonly paste: (text: string) => void;
   /** The picked cells, corners sorted, or null. */
@@ -110,6 +112,7 @@ function bindSink(target: GridKeyTarget): void {
     if (text !== null && event.clipboardData) {
       event.clipboardData.setData("text/plain", text);
       event.preventDefault();
+      target.copied?.();
     }
     event.stopPropagation();
   });
