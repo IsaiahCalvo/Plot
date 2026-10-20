@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { caretAtX, fillEdits, fillSeries, stepInBox } from "../src/sheet/schedule-grid-excel.ts";
+import { caretAtX, cellsReplaced, copyBlock, fillEdits, fillSeries, moveEdits, stepInBox } from "../src/sheet/schedule-grid-excel.ts";
 
 describe("Excel's fill handle", () => {
   it("counts on text that ends in a number, as Item1 fills Item2, Item3", () => {
@@ -67,5 +67,35 @@ describe("The insertion point a double-click leaves", () => {
     expect(caretAtX("Corridor", -3, width)).toBe(0);
     expect(caretAtX("Corridor", 24, width)).toBe(2);
     expect(caretAtX("Corridor", 500, width)).toBe(8);
+  });
+});
+
+describe("Excel's nonadjacent pick and moving cells by their border", () => {
+  const grid: Record<string, string> = { "0,0": "a", "0,1": "b", "0,3": "c", "1,0": "x", "2,2": "z" };
+  const at = (x: number, y: number): string => grid[`${x},${y}`] ?? "";
+
+  it("copies ranges that share columns stacked, and ranges that share rows side by side", () => {
+    expect(copyBlock([{ x1: 0, y1: 3, x2: 0, y2: 3 }, { x1: 0, y1: 0, x2: 0, y2: 1 }], at)).toEqual([["a"], ["b"], ["c"]]);
+    expect(copyBlock([{ x1: 1, y1: 0, x2: 1, y2: 0 }, { x1: 0, y1: 0, x2: 0, y2: 0 }], at)).toEqual([["a", "x"]]);
+    expect(copyBlock([{ x1: 0, y1: 0, x2: 0, y2: 0 }, { x1: 1, y1: 3, x2: 1, y2: 3 }], at)).toBeNull();
+  });
+
+  it("moves a range, emptying what it leaves, and copies it with Ctrl", () => {
+    const from = { x1: 0, y1: 0, x2: 0, y2: 1 };
+    expect(moveEdits(from, { x: 0, y: 1 }, at, false)).toEqual([
+      { x: 0, y: 0, value: "" },
+      { x: 0, y: 1, value: "a" },
+      { x: 0, y: 2, value: "b" },
+    ]);
+    expect(moveEdits(from, { x: 2, y: 0 }, at, true)).toEqual([
+      { x: 2, y: 0, value: "a" },
+      { x: 2, y: 1, value: "b" },
+    ]);
+  });
+
+  it("counts the cells with words a move would replace, not the ones it leaves", () => {
+    expect(cellsReplaced({ x1: 0, y1: 0, x2: 0, y2: 1 }, { x: 0, y: 1 }, at)).toBe(0);
+    expect(cellsReplaced({ x1: 0, y1: 0, x2: 0, y2: 1 }, { x: 0, y: 3 }, at)).toBe(1);
+    expect(cellsReplaced({ x1: 0, y1: 0, x2: 0, y2: 0 }, { x: 2, y: 2 }, at)).toBe(1);
   });
 });

@@ -134,3 +134,62 @@ export function caretAtX(text: string, x: number, widthOf: (prefix: string) => n
   }
   return best;
 }
+
+/**
+ * A range dragged by its border to `to` (its new top-left cell): each cell's
+ * words land at the same place in the new range, and on a move the cells left
+ * behind are emptied ("Move or copy cells and cell contents"). On a copy
+ * (Ctrl held) the old range keeps its words.
+ */
+export function moveEdits(from: Box, to: Cell, valueAt: (x: number, y: number) => string, copy: boolean): { x: number; y: number; value: string }[] {
+  const dx = to.x - from.x1, dy = to.y - from.y1;
+  const out = new Map<string, { x: number; y: number; value: string }>();
+  if (!copy) {
+    for (let y = from.y1; y <= from.y2; y += 1) for (let x = from.x1; x <= from.x2; x += 1) out.set(`${x},${y}`, { x, y, value: "" });
+  }
+  for (let y = from.y1; y <= from.y2; y += 1) {
+    for (let x = from.x1; x <= from.x2; x += 1) out.set(`${x + dx},${y + dy}`, { x: x + dx, y: y + dy, value: valueAt(x, y) });
+  }
+  return [...out.values()];
+}
+
+/** The cells of the new range that already hold words and are not part of the range moved: Excel asks before it replaces them. */
+export function cellsReplaced(from: Box, to: Cell, valueAt: (x: number, y: number) => string): number {
+  let count = 0;
+  for (let y = 0; y <= from.y2 - from.y1; y += 1) {
+    for (let x = 0; x <= from.x2 - from.x1; x += 1) {
+      const tx = to.x + x, ty = to.y + y;
+      const inside = tx >= from.x1 && tx <= from.x2 && ty >= from.y1 && ty <= from.y2;
+      if (!inside && valueAt(tx, ty).trim() !== "") count += 1;
+    }
+  }
+  return count;
+}
+
+/**
+ * The cells a copy takes. Excel copies a nonadjacent pick only when its ranges
+ * share the same columns (stacked, top to bottom) or the same rows (side by
+ * side); any other pick says it won't work on multiple selections.
+ */
+export function copyBlock(boxes: readonly Box[], cell: (x: number, y: number) => string): string[][] | null {
+  const rowsOf = (box: Box): string[][] => {
+    const rows: string[][] = [];
+    for (let y = box.y1; y <= box.y2; y += 1) {
+      const row: string[] = [];
+      for (let x = box.x1; x <= box.x2; x += 1) row.push(cell(x, y));
+      rows.push(row);
+    }
+    return rows;
+  };
+  const first = boxes[0];
+  if (!first) return null;
+  if (boxes.length === 1) return rowsOf(first);
+  if (boxes.every((box) => box.x1 === first.x1 && box.x2 === first.x2)) {
+    return [...boxes].sort((a, b) => a.y1 - b.y1).flatMap(rowsOf);
+  }
+  if (boxes.every((box) => box.y1 === first.y1 && box.y2 === first.y2)) {
+    const parts = [...boxes].sort((a, b) => a.x1 - b.x1).map(rowsOf);
+    return parts[0]!.map((_, y) => parts.flatMap((part) => part[y]!));
+  }
+  return null;
+}

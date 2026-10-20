@@ -16,7 +16,8 @@ import { headerMenuItems, hiddenColumns, setColumnHidden, showAllColumns } from 
 import { toTsv } from "../document/delimited.ts";
 import { isTextEntryTarget } from "../document/history.ts";
 import { notePickFromGrid } from "./selection-bar-pick.ts";
-import { caretAtX, fillEdits, stepInBox, type Box, type Cell } from "./schedule-grid-excel.ts";
+import { caretAtX, cellsReplaced, copyBlock, fillEdits, moveEdits, stepInBox, type Box, type Cell } from "./schedule-grid-excel.ts";
+import { askReplace } from "./schedule-grid-replace.ts";
 
 /**
  * The Schedule's editing surface is Jspreadsheet CE (MIT), not a grid of our
@@ -73,8 +74,12 @@ type Live = {
   cursor: Cell | null;
   /** True while Plot itself moves the engine's pick, so the active cell is kept. */
   placing: boolean;
-  /** The cells last copied, which wear Excel's moving border until Esc or typing. */
-  copied: Box | null;
+  /** The cells last copied, which wear Excel's moving border until Esc or typing: one block per range. */
+  copied: Box[] | null;
+  /** Ranges picked before this one with Ctrl held, in the order picked (Excel's nonadjacent pick). The engine holds only the last. */
+  others: Box[];
+  /** True while a Ctrl or Shift press adds to the pick, so the earlier ranges stay. */
+  adding: boolean;
   /** How the open editor was started: "enter" by typing (arrows commit and move), "edit" by F2 or a double-click (arrows move the caret). */
   mode: "enter" | "edit" | null;
   /** A column's width fitted to its header and cells, as made. */
@@ -214,6 +219,7 @@ function markRows(state: Live): void {
   }
   paintCursor(state);
   paintCopied(state);
+  paintOthers(state);
   const data = state.sheet.getData().map((row) => row.map((value) => String(value ?? "")));
   for (const [y, x] of duplicateCells(keys, data)) {
     const cell = rows[y]?.querySelector(`td[data-x="${x}"]`);
@@ -259,20 +265,45 @@ const COPY_MARKS = ["copying", "copying-top", "copying-bottom", "copying-left", 
  */
 function paintCopied(state: Live): void {
   state.host.querySelectorAll("tbody td.copying").forEach((cell) => cell.classList.remove(...COPY_MARKS));
-  const box = state.copied;
-  if (!box) return;
-  for (let y = box.y1; y <= box.y2; y += 1) {
-    for (let x = box.x1; x <= box.x2; x += 1) {
-      const cell = cellAt(state, x, y);
-      if (!cell) continue;
-      cell.classList.add("copying");
-      if (y === box.y1) cell.classList.add("copying-top");
-      if (y === box.y2) cell.classList.add("copying-bottom");
-      if (x === box.x1) cell.classList.add("copying-left");
-      if (x === box.x2) cell.classList.add("copying-right");
+  for (const box of state.copied ?? []) {
+    for (let y = box.y1; y <= box.y2; y += 1) {
+      for (let x = box.x1; x <= box.x2; x += 1) {
+        const cell = cellAt(state, x, y);
+        if (!cell) continue;
+        cell.classList.add("copying");
+        if (y === box.y1) cell.classList.add("copying-top");
+        if (y === box.y2) cell.classList.add("copying-bottom");
+        if (x === box.x1) cell.classList.add("copying-left");
+        if (x === box.x2) cell.classList.add("copying-right");
+      }
     }
   }
 }
+
+/** Every picked range: the ones picked with Ctrl first, then the engine's own. */
+function boxesOf(state: Live): Box[] {
+  const box = selectionOf(state);
+  return box ? [...state.others, box] : [];
+}
+
+/** The earlier Ctrl ranges wear the same wash as the live one, without its ring, as in Excel. */
+function paintOthers(state: Live): void {
+  state.host.querySelectorAll("tbody td.is-also").forEach((cell) => cell.classList.remove("is-also"));
+  for (const box of state.others) {
+    for (let y = box.y1; y <= box.y2; y += 1) {
+      for (let x = box.x1; x <= box.x2; x += 1) cellAt(state, x, y)?.classList.add("is-also");
+    }
+  }
+}
+
+function dropOthers(state: Live): void {
+  if (state.others.length === 0) return;
+  state.others = [];
+  paintOthers(state);
+}
+
+/** Excel's words when an action cannot take a nonadjacent pick. */
+const MULTIPLE = "This action won't work on multiple selections.";
 
 function dropCopied(state: Live): void {
   if (!state.copied) return;
@@ -323,9 +354,9 @@ function devicesOfRows(state: Live, y1: number, y2: number): string[] {
   return out;
 }
 
-/** A block of rows picked (drag, Shift+click, Shift+arrow): their Devices make one pick, once the keys settle. */
-function pickRows(state: Live, y1: number, y2: number): void {
-  const ids = devicesOfRows(state, y1, y2);
+/** Blocks of rows picked (drag, Shift+click, Shift+arrow, Ctrl+click): their Devices make one pick, once the keys settle. */
+function pickRows(state: Live, spans: readonly (readonly [number, number])[]): void {
+  const ids = [...new Set(spans.flatMap(([y1, y2]) => devicesOfRows(state, y1, y2)))];
   if (ids.length === 0 || (ids.length === state.linkedAll.size && ids.every((id) => state.linkedAll.has(id)))) return;
   window.clearTimeout(pickTimer);
   pickTimer = window.setTimeout(() => {
@@ -522,15 +553,23 @@ function create(input: { document: PlotDocument; kind: OpenScheduleKind; view: G
       window.setTimeout(() => sync(target, target.view), 0);
     },
     onselection: (_sheet, x1, y1, x2, y2, origin) => {
-      if (state && !state.syncing && !state.placing) state.cursor = null;
+      if (state && !state.syncing && !state.placing) {
+        state.cursor = null;
+        if (!state.adding) dropOthers(state);
+      }
       focusSink();
       if (!state || state.syncing || !origin) return;
       const target = state;
+      if (target.others.length > 0) {
+        paintOthers(target);
+        pickRows(target, boxesOf(target).map((box) => [box.y1, box.y2] as const));
+        return;
+      }
       // A column picked from its header is about cells, not rows: it picks no Devices.
       const wholeColumn = x1 === x2 && Math.min(y1, y2) === 0 && Math.max(y1, y2) === target.ids.length - 1;
       if (y1 !== y2 && wholeColumn) return;
       if (y1 !== y2) {
-        pickRows(target, Math.min(y1, y2), Math.max(y1, y2));
+        pickRows(target, [[Math.min(y1, y2), Math.max(y1, y2)]]);
         return;
       }
       // A schedule with several rows per Device ("id#2") finds the Device
@@ -581,13 +620,15 @@ function create(input: { document: PlotDocument; kind: OpenScheduleKind; view: G
     const column = view.columns[x];
     return column ? fitWidth(view, column, x, isPick(column), column.key === "type" ? typeNames : undefined) : 0;
   };
-  state = { kind: input.kind, host, sheet, sink, view: input.view, ids: [], sort: null, syncing: false, focused: false, handlers: input.handlers, linked: null, linkedAll: new Set(), picked: null, cursor: null, placing: false, copied: null, mode: null, fit, fillTo: () => undefined };
+  state = { kind: input.kind, host, sheet, sink, view: input.view, ids: [], sort: null, syncing: false, focused: false, handlers: input.handlers, linked: null, linkedAll: new Set(), picked: null, cursor: null, placing: false, copied: null, others: [], adding: false, mode: null, fit, fillTo: () => undefined };
   const hidden = hiddenColumns(input.kind).map((key) => input.view.columns.findIndex((column) => column.key === key)).filter((index) => index >= 0);
   if (hidden.length > 0) sheet.hideColumn(hidden);
   installSortClick(host, sheet);
   installHeaderDouble(state);
   installCellDouble(state);
   installFillHandle(state);
+  installMoveDrag(state);
+  installAddPick(state);
   installWhyHover(state);
   installGridKeys(keyTarget(state));
   installTabWrap();
@@ -624,6 +665,8 @@ function installWhyHover(state: Live): void {
 function onTabKey(event: KeyboardEvent): void {
   const state = live;
   if (event.key !== "Tab" || event.ctrlKey || event.altKey || event.metaKey || !state || jspreadsheet.current !== state.sheet) return;
+  // A dialog over the grid (Replace?) keeps its own Tab.
+  if (!state.host.contains(window.document.activeElement)) return;
   const box = selectionOf(state);
   const last = state.view.columns.length - 1;
   if (!box || box.x1 !== box.x2 || box.y1 !== box.y2) return;
@@ -679,14 +722,14 @@ function onFillEnter(event: KeyboardEvent): void {
   if (event.key !== "Enter" || !(event.ctrlKey || event.metaKey) || event.altKey || event.shiftKey || !state || jspreadsheet.current !== state.sheet) return;
   const edition = (state.sheet as unknown as { edition?: unknown[] }).edition;
   const box = selectionOf(state);
-  if (!edition?.[0] || !box || (box.x1 === box.x2 && box.y1 === box.y2)) return;
+  if (!edition?.[0] || !box || (box.x1 === box.x2 && box.y1 === box.y2 && state.others.length === 0)) return;
   const field = (edition[0] as HTMLElement).querySelector<HTMLInputElement | HTMLTextAreaElement>("input, textarea");
   if (!field) return;
   event.preventDefault();
   event.stopPropagation();
   const value = field.value;
   state.sheet.closeEditor(edition[0] as HTMLTableCellElement, false);
-  state.sheet.updateSelectionFromCoords(box.x1, box.y1, box.x2, box.y2);
+  place(state, box, null);
   state.handlers.onEdits(state.kind, editsOver(state, () => value));
   focusSinkSoon();
 }
@@ -755,13 +798,13 @@ function onExcelKey(event: KeyboardEvent): void {
   const editing = editorOf(state);
   const box = selectionOf(state);
   const plain = !event.ctrlKey;
-  const range = box !== null && (box.x1 !== box.x2 || box.y1 !== box.y2);
+  const range = box !== null && (box.x1 !== box.x2 || box.y1 !== box.y2 || state.others.length > 0);
   if (editing) {
     if (plain && (event.key === "Enter" || event.key === "Tab") && range && box) {
       const at = activeCell(state) ?? { x: box.x1, y: box.y1 };
       stopKey(event);
       state.sheet.closeEditor(editing, true);
-      place(state, box, stepInBox(box, at, event.key, event.shiftKey));
+      walk(state, box, at, event.key, event.shiftKey);
       focusSinkSoon();
       return;
     }
@@ -790,8 +833,19 @@ function onExcelKey(event: KeyboardEvent): void {
   }
   if (plain && (event.key === "Enter" || event.key === "Tab") && range && box) {
     stopKey(event);
-    place(state, box, stepInBox(box, activeCell(state) ?? { x: box.x1, y: box.y1 }, event.key, event.shiftKey));
+    walk(state, box, activeCell(state) ?? { x: box.x1, y: box.y1 }, event.key, event.shiftKey);
     return;
+  }
+  // Delete clears every picked cell, in every Ctrl range (the engine clears only the last range).
+  if (plain && event.key === "Delete" && state.others.length > 0) {
+    stopKey(event);
+    state.handlers.onEdits(state.kind, editsOver(state, () => ""));
+    return;
+  }
+  // Shift+arrow grows the live range and keeps the earlier Ctrl ranges, as Excel does.
+  if (event.shiftKey && ARROWS[event.key] && state.others.length > 0) {
+    state.adding = true;
+    window.setTimeout(() => (state.adding = false), 0);
   }
   const at = activeCell(state);
   if (!at) return;
@@ -812,6 +866,225 @@ function onExcelKey(event: KeyboardEvent): void {
       openAt(state, at, typed);
     }
   }
+}
+
+/**
+ * Enter or Tab one cell on through the pick. Past the live range's end it goes
+ * on to the next range picked with Ctrl, in the order they were picked, and
+ * round again, as Excel walks a nonadjacent pick.
+ */
+function walk(state: Live, box: Box, at: Cell, by: "Enter" | "Tab", back: boolean): void {
+  const next = stepInBox(box, at, by, back);
+  // Enter's order and Tab's both start at the top-left cell and end at the bottom-right.
+  const wrapped = back ? at.x === box.x1 && at.y === box.y1 : at.x === box.x2 && at.y === box.y2;
+  if (!wrapped || state.others.length === 0) {
+    place(state, box, next);
+    return;
+  }
+  const others = state.others;
+  const to = back ? others[others.length - 1]! : others[0]!;
+  state.others = back ? [box, ...others.slice(0, -1)] : [...others.slice(1), box];
+  place(state, to, back ? { x: to.x2, y: to.y2 } : { x: to.x1, y: to.y1 });
+  paintOthers(state);
+}
+
+/**
+ * Ctrl+click (or Ctrl+drag) adds a range to the pick and keeps the ones
+ * before it ("To select non-adjacent cells and cell ranges, hold Ctrl and
+ * select the cells", Microsoft, "Select cell contents in Excel"); on a row
+ * number or a column header it adds that row or column. Shift+click grows the
+ * live range and keeps the others. A plain click starts over.
+ */
+function installAddPick(state: Live): void {
+  state.host.addEventListener("mousedown", (event) => {
+    if (event.button !== 0 || !(event.target instanceof Element) || editorOf(state)) return;
+    const cell = event.target.closest<HTMLElement>("tbody td, thead td[data-x]");
+    if (!cell || event.target.classList.contains("jss_corner")) return;
+    const ctrl = event.ctrlKey || event.metaKey;
+    if (!ctrl && !event.shiftKey) return;
+    state.adding = true;
+    const release = (): void => {
+      window.setTimeout(() => (state.adding = false), 0);
+      window.removeEventListener("mouseup", release, true);
+    };
+    window.addEventListener("mouseup", release, true);
+    if (!ctrl) return;
+    const box = selectionOf(state);
+    if (box) {
+      state.others = [...state.others, box];
+      paintOthers(state);
+    }
+    // The engine reads Ctrl on a header or row number as "grow from the last one": start a new range instead.
+    const engine = state.sheet as unknown as { selectedHeader?: unknown; selectedRow?: unknown };
+    engine.selectedHeader = null;
+    engine.selectedRow = null;
+  }, true);
+}
+
+/** How near the picked range's outside line the pointer must be to take it (Excel's border). */
+const MOVE_EDGE = 4;
+
+/** The picked range on screen, from its corner cells. */
+function rangeRect(state: Live, box: Box): { left: number; top: number; right: number; bottom: number } | null {
+  const a = cellAt(state, box.x1, box.y1)?.getBoundingClientRect();
+  const b = cellAt(state, box.x2, box.y2)?.getBoundingClientRect();
+  return a && b ? { left: a.left, top: a.top, right: b.right, bottom: b.bottom } : null;
+}
+
+/** True when the pointer is on the picked range's border, clear of the fill handle. */
+function onRangeBorder(state: Live, event: MouseEvent): boolean {
+  if (editorOf(state) || state.others.length > 0 || !(event.target instanceof Element) || !event.target.closest("tbody td[data-x]")) return false;
+  const box = selectionOf(state);
+  const r = box ? rangeRect(state, box) : null;
+  if (!r) return false;
+  const { clientX: x, clientY: y } = event;
+  const outer = x >= r.left - MOVE_EDGE && x <= r.right + MOVE_EDGE && y >= r.top - MOVE_EDGE && y <= r.bottom + MOVE_EDGE;
+  const inner = x > r.left + MOVE_EDGE && x < r.right - MOVE_EDGE && y > r.top + MOVE_EDGE && y < r.bottom - MOVE_EDGE;
+  const handle = x > r.right - 12 && y > r.bottom - 12;
+  return outer && !inner && !handle;
+}
+
+/** The nearest box that scrolls the rows: the card, or the grid's own content. */
+function scrollerOf(host: HTMLElement): HTMLElement | null {
+  for (let node: HTMLElement | null = host.querySelector("tbody"); node; node = node.parentElement) {
+    const style = window.getComputedStyle(node);
+    if ((node.scrollHeight > node.clientHeight + 1 || node.scrollWidth > node.clientWidth + 1) && /(auto|scroll)/.test(`${style.overflowY}${style.overflowX}`)) return node;
+  }
+  return null;
+}
+
+/**
+ * A picked range dragged by its border moves to where it is let go; with Ctrl
+ * (Option on a Mac) held it is copied instead ("Point to the border of the
+ * selection. When the pointer becomes a move pointer, drag ...", Microsoft,
+ * "Move or copy cells and cell contents"). The outline snaps from cell to
+ * cell, easing, and the rows scroll when it nears an edge. A move onto cells
+ * that hold words asks Excel's question first; a copy replaces them, as
+ * Excel's does. One undo step, and the moved range stays picked. Cells Plot
+ * fills from the plan neither move nor take a move. A Ctrl pick of several
+ * ranges cannot be dragged ("You cannot move or copy nonadjacent ... by using
+ * the mouse").
+ */
+function installMoveDrag(state: Live): void {
+  state.host.addEventListener("mousemove", (event) => {
+    if (event.buttons !== 0) return;
+    state.host.classList.toggle("is-move-edge", onRangeBorder(state, event));
+  });
+  state.host.addEventListener("mouseleave", () => state.host.classList.remove("is-move-edge"));
+  state.host.addEventListener("mousedown", (event) => {
+    if (event.button !== 0 || !onRangeBorder(state, event)) return;
+    const box = selectionOf(state);
+    if (!box) return;
+    event.preventDefault();
+    event.stopImmediatePropagation();
+    const cols = state.view.columns.length, rows = state.ids.length;
+    const w = box.x2 - box.x1, h = box.y2 - box.y1;
+    const under = (x: number, y: number): Cell | null => {
+      const cell = window.document.elementFromPoint(x, y)?.closest<HTMLElement>("tbody td[data-x]");
+      return cell && state.host.contains(cell) ? { x: Number(cell.dataset.x), y: Number(cell.dataset.y) } : null;
+    };
+    const grab = under(event.clientX, event.clientY) ?? { x: box.x1, y: box.y1 };
+    const off = { x: Math.min(w, Math.max(0, grab.x - box.x1)), y: Math.min(h, Math.max(0, grab.y - box.y1)) };
+    let to: Cell = { x: box.x1, y: box.y1 };
+    let pointer = { x: event.clientX, y: event.clientY };
+    let copy = event.ctrlKey || event.altKey;
+    const outline = window.document.createElement("div");
+    outline.className = "sc-grid-move";
+    outline.setAttribute("aria-hidden", "true");
+    window.document.body.append(outline);
+    const draw = (): void => {
+      const r = rangeRect(state, { x1: to.x, y1: to.y, x2: to.x + w, y2: to.y + h });
+      if (!r) return;
+      outline.style.transform = `translate(${r.left}px, ${r.top}px)`;
+      outline.style.width = `${r.right - r.left}px`;
+      outline.style.height = `${r.bottom - r.top}px`;
+      outline.classList.toggle("is-copy", copy);
+      window.document.documentElement.classList.toggle("is-grid-copying", copy);
+    };
+    const aim = (): void => {
+      const hit = under(pointer.x, pointer.y);
+      if (hit) to = { x: Math.min(cols - 1 - w, Math.max(0, hit.x - off.x)), y: Math.min(rows - 1 - h, Math.max(0, hit.y - off.y)) };
+      draw();
+    };
+    draw();
+    // The first frame sets the outline in place; easing starts after, so it never slides in from the corner.
+    requestAnimationFrame(() => outline.classList.add("is-live"));
+    const scroller = scrollerOf(state.host);
+    let frame = 0;
+    const roll = (): void => {
+      if (scroller) {
+        const r = scroller.getBoundingClientRect();
+        const edge = 28;
+        const dy = pointer.y < r.top + edge ? -1 : pointer.y > r.bottom - edge ? 1 : 0;
+        const dx = pointer.x < r.left + edge ? -1 : pointer.x > r.right - edge ? 1 : 0;
+        if (dx || dy) {
+          scroller.scrollBy({ left: dx * 12, top: dy * 12 });
+          aim();
+        }
+      }
+      frame = requestAnimationFrame(roll);
+    };
+    frame = requestAnimationFrame(roll);
+    const onMove = (move: MouseEvent): void => {
+      pointer = { x: move.clientX, y: move.clientY };
+      copy = move.ctrlKey || move.altKey;
+      aim();
+    };
+    const onKey = (key: KeyboardEvent): void => {
+      if (key.key === "Escape") {
+        stopKey(key);
+        end();
+        return;
+      }
+      if (key.key === "Control" || key.key === "Alt") {
+        copy = key.type === "keydown";
+        draw();
+      }
+    };
+    const end = (): void => {
+      cancelAnimationFrame(frame);
+      outline.remove();
+      window.document.documentElement.classList.remove("is-grid-copying");
+      window.removeEventListener("mousemove", onMove, true);
+      window.removeEventListener("mouseup", onUp, true);
+      window.removeEventListener("keydown", onKey, true);
+      window.removeEventListener("keyup", onKey, true);
+    };
+    const onUp = (up: MouseEvent): void => {
+      copy = up.ctrlKey || up.altKey;
+      end();
+      if (to.x === box.x1 && to.y === box.y1) return;
+      drop(state, box, to, copy);
+    };
+    window.addEventListener("mousemove", onMove, true);
+    window.addEventListener("mouseup", onUp, true);
+    window.addEventListener("keydown", onKey, true);
+    window.addEventListener("keyup", onKey, true);
+  }, true);
+}
+
+/** Land a dragged range at `to`: check Plot's own cells, ask before replacing, then one step. */
+function drop(state: Live, box: Box, to: Cell, copy: boolean): void {
+  const cell = (x: number, y: number): string => String(state.sheet.getValueFromCoords(x, y) ?? "");
+  const fixed = (x: number, y: number): boolean => {
+    const column = state.view.columns[x];
+    const id = state.ids[y];
+    return !column || !id || column.readOnly || Boolean(state.view.locked?.has(`${id}:${column.key}`));
+  };
+  const moved = moveEdits(box, to, cell, copy);
+  if (moved.some(({ x, y }) => fixed(x, y))) {
+    state.handlers.onError("Plot fills some of those cells from the plan, so they can't move.");
+    return;
+  }
+  const target: Box = { x1: to.x, y1: to.y, x2: to.x + box.x2 - box.x1, y2: to.y + box.y2 - box.y1 };
+  const commit = (): void => {
+    const edits = moved.filter(({ x, y, value }) => value !== cell(x, y)).map(({ x, y, value }): GridEdit => ({ deviceId: state.ids[y]!, key: state.view.columns[x]!.key, value }));
+    place(state, target, null);
+    if (edits.length > 0) state.handlers.onEdits(state.kind, edits);
+    focusSinkSoon();
+  };
+  if (!copy && cellsReplaced(box, to, cell) > 0) askReplace(commit, focusSinkSoon);
+  else commit();
 }
 
 /** The last double-click on a cell, so its editor opens with the insertion point there. */
@@ -885,6 +1158,10 @@ function installFillHandle(state: Live): void {
   const fill = (target: Box): void => {
     const box = selectionOf(state);
     if (!box) return;
+    if (state.others.length > 0) {
+      state.handlers.onError(MULTIPLE);
+      return;
+    }
     const cell = (x: number, y: number): string => String(state.sheet.getValueFromCoords(x, y) ?? "");
     const edits = fillEdits(box, target, cell).flatMap(({ x, y, value }): GridEdit[] => {
       const deviceId = state.ids[y];
@@ -927,18 +1204,17 @@ function selectionOf(state: Live): { x1: number; y1: number; x2: number; y2: num
   return { x1: Math.min(x1!, x2!), y1: Math.min(y1!, y2!), x2: Math.max(x1!, x2!), y2: Math.max(y1!, y2!) };
 }
 
-function editsOver(state: Live, value: (x: number, y: number) => string | null): GridEdit[] {
-  const box = selectionOf(state);
-  if (!box) {
-    return [];
-  }
+/** Edits over every picked cell, in every Ctrl range; a cell in two ranges is written once. */
+function editsOver(state: Live, value: (x: number, y: number, box: Box) => string | null): GridEdit[] {
   const edits: GridEdit[] = [];
-  for (let y = box.y1; y <= box.y2; y += 1) {
+  const seen = new Set<string>();
+  for (const box of boxesOf(state)) for (let y = box.y1; y <= box.y2; y += 1) {
     for (let x = box.x1; x <= box.x2; x += 1) {
       const deviceId = state.ids[y];
       const column = state.view.columns[x];
-      const next = value(x, y);
-      if (deviceId && column && !column.readOnly && next !== null) {
+      const next = value(x, y, box);
+      if (deviceId && column && !column.readOnly && next !== null && !seen.has(`${x},${y}`)) {
+        seen.add(`${x},${y}`);
         edits.push({ deviceId, key: column.key, value: next });
       }
     }
@@ -987,6 +1263,7 @@ function keyTarget(state: Live): GridKeyTarget {
     editing: () => Boolean((state.sheet as unknown as { edition?: unknown }).edition),
     active: () => jspreadsheet.current === state.sheet,
     release: () => {
+      dropOthers(state);
       if (jspreadsheet.current === state.sheet) {
         state.sheet.resetSelection();
         jspreadsheet.current = null;
@@ -995,30 +1272,27 @@ function keyTarget(state: Live): GridKeyTarget {
     undo: () => state.handlers.onUndo(),
     redo: () => state.handlers.onRedo(),
     copyText: () => {
-      const box = selectionOf(state);
-      if (!box) {
+      const boxes = boxesOf(state);
+      if (boxes.length === 0) {
         return null;
       }
-      const rows: string[][] = [];
-      for (let y = box.y1; y <= box.y2; y += 1) {
-        const row: string[] = [];
-        for (let x = box.x1; x <= box.x2; x += 1) {
-          row.push(cell(x, y));
-        }
-        rows.push(row);
+      const rows = copyBlock(boxes, cell);
+      if (!rows) {
+        state.handlers.onError(MULTIPLE);
+        return null;
       }
       // Excel's clipboard text: tabs between cells, CRLF between rows, quotes where needed.
       return toTsv(rows, "\r\n");
     },
     clear: () => state.handlers.onEdits(state.kind, editsOver(state, () => "")),
     copied: () => {
-      state.copied = selectionOf(state);
+      state.copied = boxesOf(state);
       paintCopied(state);
     },
+    // Each picked range fills down from its own top row.
     fillDown: () => {
-      const box = selectionOf(state);
-      if (box && box.y2 > box.y1) {
-        state.handlers.onEdits(state.kind, editsOver(state, (x, y) => (y === box.y1 ? null : cell(x, box.y1))));
+      if (boxesOf(state).some((box) => box.y2 > box.y1)) {
+        state.handlers.onEdits(state.kind, editsOver(state, (x, y, box) => (y === box.y1 ? null : cell(x, box.y1))));
       }
     },
     box: () => selectionOf(state),
@@ -1027,6 +1301,17 @@ function keyTarget(state: Live): GridKeyTarget {
     paste: (text) => {
       const box = selectionOf(state);
       if (!box) {
+        return;
+      }
+      if (state.others.length > 0) {
+        // One copied cell goes into every picked cell; a block has no one place to land.
+        const block = splitClipboardBlock(text);
+        if (block.length === 1 && block[0]?.length === 1) {
+          const value = block[0][0] ?? "";
+          state.handlers.onEdits(state.kind, editsOver(state, () => value));
+        } else {
+          state.handlers.onError(MULTIPLE);
+        }
         return;
       }
       try {
