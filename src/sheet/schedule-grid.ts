@@ -568,11 +568,34 @@ function onPagePaste(event: ClipboardEvent): void {
   }
 }
 
+/**
+ * Excel's Ctrl+Enter: "Fill the selected cell range with the current entry"
+ * (Microsoft, Keyboard shortcuts in Excel). What he typed goes into every
+ * picked cell that takes typing, as one undo step, and the pick stays.
+ */
+function onFillEnter(event: KeyboardEvent): void {
+  const state = live;
+  if (event.key !== "Enter" || !(event.ctrlKey || event.metaKey) || event.altKey || event.shiftKey || !state || jspreadsheet.current !== state.sheet) return;
+  const edition = (state.sheet as unknown as { edition?: unknown[] }).edition;
+  const box = selectionOf(state);
+  if (!edition?.[0] || !box || (box.x1 === box.x2 && box.y1 === box.y2)) return;
+  const field = (edition[0] as HTMLElement).querySelector<HTMLInputElement | HTMLTextAreaElement>("input, textarea");
+  if (!field) return;
+  event.preventDefault();
+  event.stopPropagation();
+  const value = field.value;
+  state.sheet.closeEditor(edition[0] as HTMLTableCellElement, false);
+  state.sheet.updateSelectionFromCoords(box.x1, box.y1, box.x2, box.y2);
+  state.handlers.onEdits(state.kind, editsOver(state, () => value));
+  focusSinkSoon();
+}
+
 function installTabWrap(): void {
   const marks = globalThis as unknown as Record<string, boolean>;
   if (!marks.__plotGridTab) {
     marks.__plotGridTab = true;
     window.addEventListener("keydown", onTabKey, true);
+    window.addEventListener("keydown", onFillEnter, true);
     window.addEventListener("paste", onPagePaste, true);
   }
 }
@@ -662,6 +685,9 @@ function keyTarget(state: Live): GridKeyTarget {
         state.handlers.onEdits(state.kind, editsOver(state, (x, y) => (y === box.y1 ? null : cell(x, box.y1))));
       }
     },
+    box: () => selectionOf(state),
+    size: () => ({ cols: state.view.columns.length, rows: state.ids.length }),
+    pick: (x1, y1, x2, y2) => state.sheet.updateSelectionFromCoords(x1, y1, x2, y2),
     paste: (text) => {
       const box = selectionOf(state);
       if (!box) {

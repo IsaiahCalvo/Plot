@@ -21,6 +21,11 @@ export type GridKeyTarget = {
   readonly clear: () => void;
   readonly fillDown: () => void;
   readonly paste: (text: string) => void;
+  /** The picked cells, corners sorted, or null. */
+  readonly box: () => { x1: number; y1: number; x2: number; y2: number } | null;
+  /** How many columns and rows the grid has. */
+  readonly size: () => { cols: number; rows: number };
+  readonly pick: (x1: number, y1: number, x2: number, y2: number) => void;
 };
 
 let current: GridKeyTarget | null = null;
@@ -59,6 +64,26 @@ function onSinkKey(target: GridKeyTarget, event: KeyboardEvent): void {
     // Let the browser fire copy, cut or paste on the sink; the engine's own
     // handler would read a stale or empty clipboard.
     event.stopPropagation();
+    return;
+  }
+  // Excel's own keys the engine lacks or gets wrong (Microsoft, "Keyboard shortcuts in Excel"):
+  // Shift+Space picks the whole row, Ctrl+Space the whole column, Ctrl+Home and Ctrl+End the first and last cell.
+  const box = target.box();
+  const { cols, rows } = target.size();
+  if (box && event.key === " " && (event.shiftKey || event.ctrlKey) && !(event.shiftKey && event.ctrlKey) && !event.altKey && !event.metaKey) {
+    event.preventDefault();
+    event.stopImmediatePropagation();
+    if (event.shiftKey) target.pick(0, box.y1, cols - 1, box.y2);
+    else target.pick(box.x1, 0, box.x2, rows - 1);
+    return;
+  }
+  if (box && (event.key === "End" || event.key === "Home") && ctrl(event) && rows > 0 && cols > 0) {
+    event.preventDefault();
+    event.stopImmediatePropagation();
+    // Ctrl+Home is the first cell, Ctrl+End the last; Shift extends the pick there.
+    const [x, y] = event.key === "End" ? [cols - 1, rows - 1] : [0, 0];
+    if (event.shiftKey) target.pick(event.key === "End" ? box.x1 : box.x2, event.key === "End" ? box.y1 : box.y2, x, y);
+    else target.pick(x, y, x, y);
     return;
   }
   if (ctrl(event) && key === "d") {
