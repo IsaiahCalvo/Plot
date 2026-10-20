@@ -1549,6 +1549,49 @@ span.cat-fold {
   border-right: 1px dashed var(--accent);
 }
 
+/* A range picked earlier with Ctrl: the live range's wash, without its ring (Excel). */
+.sc-grid .jss_worksheet > tbody > tr > td.is-also {
+  background-color: var(--accent-wash);
+}
+
+/* On a picked range's border the pointer takes the range (Excel's move pointer). */
+.sc-grid.is-move-edge .jss_worksheet > tbody > tr > td {
+  cursor: move;
+}
+
+:root.is-grid-copying,
+:root.is-grid-copying * {
+  cursor: copy !important;
+}
+
+/* Where a range dragged by its border will land: snaps cell to cell, easing. */
+.sc-grid-move {
+  position: fixed;
+  left: 0;
+  top: 0;
+  z-index: 1000;
+  pointer-events: none;
+  box-shadow: inset 0 0 0 2px var(--accent);
+  border-radius: 1px;
+}
+
+.sc-grid-move.is-live {
+  transition: transform 70ms ease-out, width 70ms ease-out, height 70ms ease-out;
+}
+
+.sc-grid-move.is-copy::after {
+  content: "+";
+  position: absolute;
+  right: -10px;
+  bottom: -14px;
+  color: var(--accent);
+  font-weight: var(--weight-medium);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sc-grid-move.is-live { transition: none; }
+}
+
 /*
  * Excel's moving border round copied cells (Microsoft, "Move or copy cells"):
  * dashes drawn on each outside edge as a background, so they can march, and
