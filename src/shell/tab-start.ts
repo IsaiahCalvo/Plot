@@ -46,6 +46,9 @@ export function chromeStops(root: ParentNode = document): HTMLElement[] {
 
 function onKey(event: KeyboardEvent): void {
   if (event.key !== "Tab" || event.ctrlKey || event.metaKey || event.altKey) return;
+  // A drawing tool with several snaps in reach: Tab steps through them (tracking-ui.ts), as in AutoCAD.
+  const tool = document.querySelector<HTMLElement>("[data-desk]")?.dataset.tool ?? "select";
+  if (!event.shiftKey && tool !== "select" && tool !== "hand" && (window as unknown as Record<string, boolean>).__plotSnapTab) return;
   const desk = event.target instanceof HTMLElement ? event.target : null;
   if (!desk || desk.dataset[AUTO] === undefined || !desk.matches("[data-desk]")) return;
   const stops = chromeStops();

@@ -1,7 +1,8 @@
 import type { Device } from "../document/device.ts";
 import { distance, type Point } from "../document/geom.ts";
 import type { Sheet } from "../document/sheet.ts";
-import { apertureInches, type DeviceSnap, type SnapAxis, type SnapHit } from "../document/snap.ts";
+import { isTextEntryTarget } from "../document/history.ts";
+import { apertureInches, cycleSnap, snapChoices, type DeviceSnap, type SnapAxis, type SnapHit } from "../document/snap.ts";
 import { DWELL_MS, lockPath, pointAlong, Tracker, trackConfig, trackObjects, type Track, type TrackPath } from "../document/snap-tracking.ts";
 import { DEFAULT_POLAR_DEG } from "../document/tool-settings.ts";
 import { crossSvg, formatAngle, formatLength, px } from "./canvas-feedback.ts";
@@ -62,6 +63,8 @@ export function dropTrack(): void {
 // last pointer move is sent again then, and the tool's own handler looks again.
 let timer: ReturnType<typeof setTimeout> | null = null;
 let lastMove: { target: EventTarget; init: PointerEventInit } | null = null;
+/** The snap marker showing now, if any: Tab cycles only while one shows. */
+let shownSnap: SnapHit | null = null;
 
 function watchPointer(): void {
   const marks = window as unknown as Record<string, boolean>;
@@ -76,6 +79,29 @@ function watchPointer(): void {
     },
     { capture: true, passive: true },
   );
+  // AutoCAD: with several snaps in reach, Tab steps to the next one (OSNAP help). Only while a
+  // snap marker shows and no field has the keys, so Tab keeps its other jobs everywhere else.
+  window.addEventListener(
+    "keydown",
+    (event) => {
+      if (event.key !== "Tab" || event.ctrlKey || event.metaKey || event.altKey || event.shiftKey || !shownSnap || isTextEntryTarget(event.target)) return;
+      const tool = document.querySelector<HTMLElement>("[data-desk]")?.dataset.tool ?? "select";
+      if (tool === "select" || tool === "hand") return;
+      const move = lastMove;
+      // A repaint since the last move replaced the node under the pointer: ask again what is there.
+      const target = move && (move.target as Node).isConnected !== false ? move.target : move ? document.elementFromPoint(move.init.clientX ?? 0, move.init.clientY ?? 0) : null;
+      if (!move || !target || !cycleSnap()) return;
+      event.preventDefault();
+      event.stopImmediatePropagation();
+      const had = document.activeElement;
+      target.dispatchEvent(new PointerEvent("pointermove", move.init));
+      // The keys stay on the desk: a repaint must not hand them to the first rail button.
+      requestAnimationFrame(() => {
+        if (document.activeElement !== had) document.querySelector<HTMLElement>("[data-desk]")?.focus({ preventScroll: true });
+      });
+    },
+    { capture: true },
+  );
 }
 
 /**
@@ -83,7 +109,12 @@ function watchPointer(): void {
  * dwell acquires it; a snap wins over tracking, so the last track is dropped.
  */
 export function noteSnap(hit: SnapHit | null, snapOn: boolean): void {
-  if (typeof window !== "undefined") watchPointer();
+  shownSnap = snapOn ? hit : null;
+  if (typeof window !== "undefined") {
+    watchPointer();
+    // tab-start.ts leaves Tab alone while it would step through snaps here.
+    (window as unknown as Record<string, boolean>).__plotSnapTab = shownSnap !== null && snapChoices() > 1;
+  }
   const cand = objectTrack && snapOn && hit && hit.kind !== "nearest" ? { at: hit.point, kind: hit.kind } : null;
   const pending = tracker.hover(cand, typeof performance !== "undefined" ? performance.now() : Date.now());
   if (hit) tracker.last = null;

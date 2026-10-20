@@ -147,6 +147,51 @@ await page.keyboard.press("Control+z");
 await wait(800);
 check("two undos take both copies off", (await count()) === n0, `${await count()} vs ${n0}`);
 
+// Space repeats the last command (keymap "repeat-command"; AutoCAD: Enter or Space at an empty prompt).
+// Esc then ends COPY and keeps the copy already made (Autodesk: Esc cancels the command in progress).
+const c1 = mid(await boxOf(a.id));
+await page.mouse.click(c1.x, c1.y);
+await wait(300);
+await page.keyboard.press("Space");
+await wait(500);
+const again = await page.evaluate(() => document.querySelector("[data-desk]")?.dataset.tool);
+await page.mouse.click(c1.x, c1.y);
+await wait(300);
+await page.mouse.click(c1.x, c1.y + 70);
+await wait(700);
+await page.keyboard.press("Escape");
+await wait(600);
+const toolEsc = await page.evaluate(() => document.querySelector("[data-desk]")?.dataset.tool);
+check("Space repeats Copy; Esc ends it and keeps the copy made", again === "copy" && (await count()) === n0 + 1 && toolEsc !== "copy", `space tool ${again}, ${await count()} vs ${n0 + 1}, after Esc ${toolEsc}`);
+
+// Tab steps through the snaps in reach while a tool asks for a point (AutoCAD OSNAP help: "Tab cycles").
+await page.keyboard.press("Escape");
+await wait(300);
+const empty = { x: vp.x + 160, y: vp.y + vp.height - 60 };
+const runLine = async () => { await page.keyboard.press("Control+k"); await wait(250); await page.keyboard.type("line"); await wait(300); await page.keyboard.press("Enter"); await wait(500); };
+await runLine();
+await page.mouse.click(empty.x, empty.y);
+await wait(200);
+await page.mouse.click(empty.x + 14, empty.y);
+await wait(400);
+await page.keyboard.press("Escape");
+await wait(300);
+if ((await page.evaluate(() => document.querySelector("[data-desk]")?.dataset.tool)) !== "line") await runLine();
+await page.mouse.move(empty.x + 4, empty.y + 30, { steps: 3 });
+await page.mouse.move(empty.x + 5, empty.y + 1, { steps: 3 });
+await wait(300);
+const kind = () => page.evaluate(() => { const g = [...document.querySelectorAll(".snap-glyph[data-snap-kind]")].find((n) => n.getBoundingClientRect().width > 0); if (!g) return "none"; const r = g.getBoundingClientRect(); return `${g.getAttribute("data-snap-kind")}@${Math.round(r.x + r.width / 2)},${Math.round(r.y + r.height / 2)}`; });
+const k1 = await kind();
+await page.keyboard.press("Tab");
+await wait(300);
+const k2 = await kind();
+await page.screenshot({ path: `${out}/4-tab-snap.png` });
+await wait(200);
+const focusAfterTab = await page.evaluate(() => document.activeElement?.tagName + "." + (document.activeElement?.className ?? ""));
+check("Tab steps to the next snap in reach and keeps the keys on the desk", k1 !== "none" && k2 !== "none" && k1 !== k2 && focusAfterTab.startsWith("DIV.desk"), `${k1} -> ${k2}, focus ${focusAfterTab}`);
+await page.keyboard.press("Escape");
+await page.keyboard.press("Escape");
+
 console.log("errors", errors);
 console.log(JSON.stringify({ failed: results.filter((r) => !r.ok).map((r) => r.name) }));
 await browser.close();

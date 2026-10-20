@@ -189,14 +189,44 @@ export function snapPoint(input: {
     throw new Error("Snap does not land on Underlay pixels");
   }
   const mode = input.deviceSnap ?? "all";
-  if (mode === "all") {
-    return snapAmong(input, geometryForSnap(input));
+  let hits = mode === "all" ? snapHits(input, geometryForSnap(input)) : snapHits(input, geometryForSnap({ sheet: input.sheet, devices: [] }));
+  if (hits.length === 0 && mode === "last") hits = snapHits(input, geometryForSnap({ sheet: { ...input.sheet, shapes: [] }, devices: input.devices }));
+  return cycled(hits);
+}
+
+/**
+ * AutoCAD's Tab at a point prompt: "Tab cycles candidates when several snaps"
+ * are in reach (docs/research/autocad-zoom-select-draw.md, OSNAP). Plot keeps
+ * one count of Tab presses for the spot under the cursor; moving to where a
+ * different set of snaps is in reach starts over at the best one.
+ */
+const cycle = { key: "", skip: 0, count: 0 };
+
+function cycled(hits: readonly SnapHit[]): SnapHit | null {
+  const distinct: SnapHit[] = [];
+  for (const hit of hits) {
+    if (!distinct.some((one) => distance(one.point, hit.point) < 1e-6)) distinct.push(hit);
   }
-  const drawn = snapAmong(input, geometryForSnap({ sheet: input.sheet, devices: [] }));
-  if (drawn || mode === "none") {
-    return drawn;
+  // Nearest slides with every pointer move, so only the fixed snaps name the spot.
+  const key = distinct.filter((hit) => hit.kind !== "nearest").map((hit) => `${hit.kind}:${hit.point.xIn.toFixed(4)},${hit.point.yIn.toFixed(4)}`).join("|");
+  if (key !== cycle.key) {
+    cycle.key = key;
+    cycle.skip = 0;
   }
-  return snapAmong(input, geometryForSnap({ sheet: { ...input.sheet, shapes: [] }, devices: input.devices }));
+  cycle.count = distinct.length;
+  return distinct.length === 0 ? null : distinct[cycle.skip % distinct.length]!;
+}
+
+/** How many distinct snaps the last look found in reach. */
+export function snapChoices(): number {
+  return cycle.count;
+}
+
+/** Tab: the next snap in reach. False when there is only one, so Tab keeps its other jobs. */
+export function cycleSnap(): boolean {
+  if (cycle.count < 2) return false;
+  cycle.skip += 1;
+  return true;
 }
 
 function offAxis(axis: SnapAxis, point: Point): number {
@@ -213,10 +243,11 @@ function axisCrossing(axis: SnapAxis, seg: SnapSegment): Point | null {
   return segmentsIntersect(a, b, seg.a, seg.b);
 }
 
-function snapAmong(
+/** Every snap in reach, best first. */
+function snapHits(
   input: { cursor: Point; from?: Point | null; zoom?: number; axis?: SnapAxis | null; deferTangent?: boolean },
   geom: ReturnType<typeof geometryForSnap>,
-): SnapHit | null {
+): SnapHit[] {
   const aperture = apertureInches(input.zoom ?? 1);
   const hits: SnapHit[] = [];
   const axis = input.axis ?? null;
@@ -300,10 +331,10 @@ function snapAmong(
   }
 
   hits.sort((left, right) => PRIORITY[left.kind] - PRIORITY[right.kind] || left.distance - right.distance);
-  const best = hits[0] ?? null;
   // A deferred tangent outranks only Nearest, as AutoCAD's does.
-  if (deferred && (!best || best.kind === "nearest")) {
-    return { kind: "tangent", point: deferred.point, distance: distance(deferred.point, input.cursor), tangentTo: deferred.circle };
+  if (deferred) {
+    const at = hits.findIndex((hit) => hit.kind === "nearest");
+    hits.splice(at < 0 ? hits.length : at, 0, { kind: "tangent", point: deferred.point, distance: distance(deferred.point, input.cursor), tangentTo: deferred.circle });
   }
-  return best;
+  return hits;
 }
