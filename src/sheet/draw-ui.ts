@@ -611,6 +611,15 @@ function screenFloor(zoom: number, screenPx: number): number {
   return screenPxToUserUnits(zoom, screenPx);
 }
 
+/**
+ * The ink of a mark (stroke, arrowhead, casing) is sized for one fixed zoom,
+ * the paper at 100%, and then scales with the paper, as Survey draws markups
+ * (its "no non-scaling-stroke" rule). Before, every zoom rebuilt the ink for
+ * the new zoom, so heads, hairlines and casings jumped when a zoom came to rest
+ * (Isaiah, 2026-10-20). Only handles and hit widths still follow the zoom.
+ */
+const INK_ZOOM = 1;
+
 function strokeAttrs(stroke: StrokeStyle, px: number, zoom: number): string {
   const dash = stroke.dash.map((item) => item * px).join(" ");
   // A line draws at its own paper weight, held to 1 screen px so a hairline
@@ -668,7 +677,7 @@ function pathFromPoints(points: readonly Point[], px: number, closed: boolean): 
 
 export function svgForShape(shape: Shape, px: number, selected: boolean, zoom = 1, withHandles = selected): string {
   const geom = shape.geom;
-  const attrs = `${strokeAttrs(shape.stroke, px, zoom)} class="shape-stroke" data-paper-weight="${shape.stroke.weightIn}"`;
+  const attrs = `${strokeAttrs(shape.stroke, px, INK_ZOOM)} class="shape-stroke" data-paper-weight="${shape.stroke.weightIn}"`;
   const fillHit = isClosedGeom(geom) ? `fill="transparent"` : `fill="none"`;
   const hit = `${fillHit} stroke="transparent" stroke-width="${hitStrokeUnits(zoom, shape.stroke.weightIn)}" stroke-linecap="round" stroke-linejoin="round"`;
   let visible = "";
@@ -681,18 +690,18 @@ export function svgForShape(shape: Shape, px: number, selected: boolean, zoom = 
     // triangle with a line through it. Spec 4.6.
     const drawn = [...pts];
     const beforeEnd = drawn[drawn.length - 2]!;
-    drawn[drawn.length - 1] = shaftEnd(beforeEnd, drawn[drawn.length - 1]!, shape.stroke.weightIn, zoom, headed.end, headed.endStyle);
-    drawn[0] = shaftEnd(drawn[1]!, drawn[0]!, shape.stroke.weightIn, zoom, headed.start, headed.startStyle);
+    drawn[drawn.length - 1] = shaftEnd(beforeEnd, drawn[drawn.length - 1]!, shape.stroke.weightIn, INK_ZOOM, headed.end, headed.endStyle);
+    drawn[0] = shaftEnd(drawn[1]!, drawn[0]!, shape.stroke.weightIn, INK_ZOOM, headed.start, headed.startStyle);
     visible = `<path ${attrs} d="${pathFromPoints(drawn, px, false)}" />`;
     extras = `<path ${hit} d="${pathFromPoints(pts, px, false)}" />`;
     if (geom.kind === "arrow") {
       const last = pts[pts.length - 2];
       if (last && geom.heads.end) {
-        extras += arrowHead(last, geom.b, shape.stroke.weightIn, px, shape.stroke.color, zoom, geom.heads.endStyle);
+        extras += arrowHead(last, geom.b, shape.stroke.weightIn, px, shape.stroke.color, INK_ZOOM, geom.heads.endStyle);
       }
       if (geom.heads.start) {
         const next = pts[1] ?? geom.b;
-        extras += arrowHead(next, geom.a, shape.stroke.weightIn, px, shape.stroke.color, zoom, geom.heads.startStyle);
+        extras += arrowHead(next, geom.a, shape.stroke.weightIn, px, shape.stroke.color, INK_ZOOM, geom.heads.startStyle);
       }
     }
   } else if (geom.kind === "polyline" && geom.region === "hatch") {
@@ -768,7 +777,7 @@ export function svgForShape(shape: Shape, px: number, selected: boolean, zoom = 
       const leader = `M${geom.tip.xIn * px} ${geom.tip.yIn * px}${bend} L${anchor.xIn * px} ${anchor.yIn * px}`;
       extras += `<path ${hit} d="${leader}" />`;
       extras += `<path ${attrs} d="${leader}" />`;
-      extras += arrowHead(knee ?? anchor, geom.tip, CALLOUT_HEAD_WEIGHT_IN, px, shape.stroke.color, zoom);
+      extras += arrowHead(knee ?? anchor, geom.tip, CALLOUT_HEAD_WEIGHT_IN, px, shape.stroke.color, INK_ZOOM);
     }
   }
   if (drawsCloud(shape)) {
@@ -882,7 +891,8 @@ function cubicPath(cubics: readonly { p0: Point; c1: Point; c2: Point; p1: Point
  * are cased here too; Walls, openings and Zone edges are cased by the wall
  * scene (wall-svg.ts); Dimensions keep their haloed text.
  */
-function casingWidth(weightIn: number, px: number, zoom: number): number {
+function casingWidth(weightIn: number, px: number, _zoom: number): number {
+  const zoom = INK_ZOOM;
   const ink = Math.max(weightIn * px, screenFloor(zoom, 1.35));
   return Math.max((weightIn + 2 * PLAN_CASING_IN) * px, ink + screenFloor(zoom, 3));
 }
