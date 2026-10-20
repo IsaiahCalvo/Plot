@@ -2,7 +2,7 @@ import { emptyTitleBlock, emptyViewport, sheetTemplateOf, titleSourceSheet, view
 import { nextFreeSheetId } from "./sheet-actions.ts";
 import { EDC_ARCH_D_TEMPLATE } from "./template.ts";
 import { boxRects, DEFAULT_SCALE, findBox, HAND_SCALES, HAND_TITLE, nextBoxId, nextTag, withoutRack, type HandBox, type HandKind, type HandLayout, type HandScale } from "./hand-gear.ts";
-import { HandGearError, settle } from "./hand-gear-snap.ts";
+import { HandGearError, settle, type Landing } from "./hand-gear-snap.ts";
 import { cleanTyped, isTyped, partOf, typedProblem, type PartRef } from "./hand-parts.ts";
 
 /**
@@ -26,7 +26,18 @@ export type HandGearAction =
       readonly rack?: string;
       readonly u?: number;
     }
-  | { readonly type: "moveHandBox"; readonly sheetId: string; readonly box: string; readonly xIn?: number; readonly yIn?: number; readonly rack?: string; readonly u?: number; readonly toSheet?: string }
+  | {
+      readonly type: "moveHandBox";
+      readonly sheetId: string;
+      readonly box: string;
+      readonly xIn?: number;
+      readonly yIn?: number;
+      readonly rack?: string;
+      readonly u?: number;
+      readonly toSheet?: string;
+      /** The snap step, real inches, finer than the grid: Visio's Shift+arrow nudge. */
+      readonly step?: number;
+    }
   | { readonly type: "editHandBox"; readonly sheetId: string; readonly box: string; readonly tag?: string; readonly byOthers?: boolean }
   | { readonly type: "deleteHandBox"; readonly sheetId: string; readonly box: string }
   | { readonly type: "setHandScale"; readonly sheetId: string; readonly scale: HandScale }
@@ -135,10 +146,22 @@ function moveBox(host: Host, a: Extract<HandGearAction, { type: "moveHandBox" }>
     const left = withLayout(host, sheet.id, { ...layout, boxes: layout.boxes.filter((b) => !gone.has(b.id)) });
     return withLayout(left, target.id, into);
   }
-  const at = settle(layout, part, viewportBoxInches(sheet), a.xIn ?? rect.x, a.yIn ?? rect.y, box.id, a.rack ? { rack: a.rack, ...(a.u !== undefined ? { u: a.u } : {}) } : undefined);
+  const moved = movedLayout(layout, viewportBoxInches(sheet), box, a.xIn ?? rect.x, a.yIn ?? rect.y, a.rack ? { rack: a.rack, ...(a.u !== undefined ? { u: a.u } : {}) } : undefined, a.step);
+  return moved.layout === layout ? host : withLayout(host, sheet.id, moved.layout);
+}
+
+/**
+ * The layout with one box moved to where it lands from a top-left, real
+ * inches: the step and the desk's live drag both call this, so the box he
+ * drags is drawn where the drop leaves it. The same layout when it stays put.
+ */
+export function movedLayout(layout: HandLayout, view: ReturnType<typeof viewportBoxInches>, box: HandBox, xIn: number, yIn: number, want?: { rack: string; u?: number }, step?: number): { layout: HandLayout; at: Landing } {
+  const part = partOf(box.part)!;
+  const rect = boxRects(layout).get(box.id)!;
+  const at = settle(layout, part, view, xIn, yIn, box.id, want, step);
   const next: HandBox = { ...withoutRack(box), xIn: at.rack ? rect.x : at.xIn, yIn: at.rack ? rect.y : at.yIn, ...(at.rack ? { rack: at.rack } : {}) };
-  if (JSON.stringify(next) === JSON.stringify(box)) return host;
-  return withLayout(host, sheet.id, { ...layout, boxes: layout.boxes.map((b) => (b.id === box.id ? next : b)) });
+  if (JSON.stringify(next) === JSON.stringify(box)) return { layout, at };
+  return { layout: { ...layout, boxes: layout.boxes.map((b) => (b.id === box.id ? next : b)) }, at };
 }
 
 function editBox(host: Host, a: Extract<HandGearAction, { type: "editHandBox" }>): Host {
