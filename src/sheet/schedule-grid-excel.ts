@@ -107,11 +107,11 @@ export function fillEdits(box: Box, target: Box, valueAt: (x: number, y: number)
  * wraps, and the range stays picked. Enter runs down a column then on to the
  * next; Tab runs along a row then on to the next; Shift walks back.
  */
-export function stepInBox(box: Box, at: Cell, key: "Enter" | "Tab", back: boolean): Cell {
+export function stepInBox(box: Box, at: Cell, by: "Enter" | "Tab", back: boolean): Cell {
   const width = box.x2 - box.x1 + 1, height = box.y2 - box.y1 + 1, size = width * height;
-  const index = key === "Enter" ? (at.x - box.x1) * height + (at.y - box.y1) : (at.y - box.y1) * width + (at.x - box.x1);
+  const index = by === "Enter" ? (at.x - box.x1) * height + (at.y - box.y1) : (at.y - box.y1) * width + (at.x - box.x1);
   const next = (index + (back ? -1 : 1) + size) % size;
-  return key === "Enter"
+  return by === "Enter"
     ? { x: box.x1 + Math.floor(next / height), y: box.y1 + (next % height) }
     : { x: box.x1 + (next % width), y: box.y1 + Math.floor(next / width) };
 }
