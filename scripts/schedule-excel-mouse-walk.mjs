@@ -194,6 +194,23 @@ const after = frames.slice(frames.findIndex((f) => f.text === "Steady"));
 check("no frame without a picked cell", frames.every((f) => f.marked), frames.filter((f) => !f.marked).length);
 check("the words never blink out after Enter", after.length > 0 && after.every((f) => f.text === "Steady"), after.map((f) => f.text));
 check("the rows do not scroll on commit", scroller < 0 || frames.every((f) => f.scroll === frames[0].scroll), [...new Set(frames.map((f) => f.scroll))]);
+
+// Paste: one copied cell fills every picked cell; a block lands cell for cell; the pasted cells stay picked.
+await fresh();
+const src = await text(X, 0);
+await cell(X, 0).click(); await page.keyboard.press("Control+c"); await settle(150);
+await cell(X, 2).click(); await cell(X, 4).click({ modifiers: ["Shift"] }); await page.keyboard.press("Control+v"); await settle(800);
+const pasted = [await text(X, 2), await text(X, 3), await text(X, 4)];
+check("one copied cell fills the picked cells", pasted.every((v) => v === src), pasted);
+check("the pasted cells stay picked", (await picked()) === `${X},2:${X},4`, await picked());
+await page.keyboard.press("Control+z"); await settle(700);
+check("one undo takes the paste back", (await text(X, 3)) !== src || src === "", await text(X, 3));
+await cell(X, 0).click(); await cell(X + 1, 1).click({ modifiers: ["Shift"] }); await page.keyboard.press("Control+c"); await settle(150);
+const block = [await text(X, 0), await text(X + 1, 0), await text(X, 1), await text(X + 1, 1)];
+await cell(X, 5).click(); await page.keyboard.press("Control+v"); await settle(800);
+const landed = [await text(X, 5), await text(X + 1, 5), await text(X, 6), await text(X + 1, 6)];
+check("a copied block lands cell for cell", landed.join("|") === block.join("|"), [block, landed]);
+check("the pasted block stays picked", (await picked()) === `${X},5:${X + 1},6`, await picked());
 if (shots) await page.screenshot({ path: `${shots}/grid.png` });
 check("no page errors", errors.length === 0, errors);
 await browser.close();

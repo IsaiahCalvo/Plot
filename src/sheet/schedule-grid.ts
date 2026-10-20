@@ -5,7 +5,7 @@ import "jsuites/dist/jsuites.css";
 import "jspreadsheet-ce/dist/jspreadsheet.css";
 import type { OpenScheduleKind, PlotDocument } from "../document/model.ts";
 import { customIdOf, customRowIndex, isCustomKind } from "../document/tables/custom.ts";
-import { deviceOfGridRow, gridViewOf, planGridPaste, type GridEdit, type GridEditAction, type GridPastePlan, type GridView } from "./schedule-grid-map.ts";
+import { deviceOfGridRow, gridViewOf, planGridPaste, splitClipboardBlock, type GridEdit, type GridEditAction, type GridPastePlan, type GridView } from "./schedule-grid-map.ts";
 import { claimGridKeys, installGridKeys, type GridKeyTarget } from "./schedule-grid-keys.ts";
 import { blockLabel, tileWords } from "./stencil.ts";
 import { selectedDeviceIds } from "../document/select.ts";
@@ -965,6 +965,20 @@ function menuTarget(state: Live): GridKeyTarget {
   };
 }
 
+/**
+ * A copied block pasted over a bigger pick fills it, repeated, when the pick
+ * is a whole number of blocks each way: one copied cell fills every picked
+ * cell, as in Excel. Otherwise the block lands once at the pick's corner.
+ */
+function tilePaste(text: string, box: Box): { text: string; rows: number; cols: number } {
+  const block = splitClipboardBlock(text);
+  const rows = block.length, cols = Math.max(0, ...block.map((row) => row.length));
+  const height = box.y2 - box.y1 + 1, width = box.x2 - box.x1 + 1;
+  if (rows === 0 || cols === 0 || height % rows !== 0 || width % cols !== 0 || (height === rows && width === cols)) return { text, rows, cols };
+  const tiled = Array.from({ length: height }, (_, y) => Array.from({ length: width }, (_, x) => block[y % rows]?.[x % cols] ?? ""));
+  return { text: toTsv(tiled, "\r\n"), rows: height, cols: width };
+}
+
 function keyTarget(state: Live): GridKeyTarget {
   const cell = (x: number, y: number): string => String(state.sheet.getValueFromCoords(x, y) ?? "");
   return {
@@ -1016,7 +1030,11 @@ function keyTarget(state: Live): GridKeyTarget {
         return;
       }
       try {
-        const plan = planGridPaste({ view: { ...state.view, ids: state.ids, cells: state.sheet.getData().map((row) => row.map((value) => String(value ?? ""))) }, text, anchor: { row: box.y1, col: box.x1 } });
+        const { text: tiled, rows, cols } = tilePaste(text, box);
+        const plan = planGridPaste({ view: { ...state.view, ids: state.ids, cells: state.sheet.getData().map((row) => row.map((value) => String(value ?? ""))) }, text: tiled, anchor: { row: box.y1, col: box.x1 } });
+        // Excel leaves the pasted cells picked.
+        const size = { x2: Math.min(state.view.columns.length - 1, box.x1 + cols - 1), y2: Math.min(state.ids.length - 1, box.y1 + rows - 1) };
+        if (rows > 0 && cols > 0 && !plan.header) place(state, { x1: box.x1, y1: box.y1, ...size }, null);
         state.handlers.onPaste(state.kind, plan);
       } catch (error) {
         state.handlers.onError(error instanceof Error ? error.message : "Plot can't paste those cells");
