@@ -12,14 +12,14 @@ export const FRONT_PAD_IN = sheetIn(CONTENT_LEFT_PT);
  * screen-only line that tells him what fills an empty part; paper never gets it.
  */
 export type FrontItem =
-  | { readonly kind: "text"; readonly x: number; readonly y: number; readonly text: string; readonly sizePt: number; readonly bold: boolean; readonly anchor: "start" | "middle" | "end" }
+  | { readonly kind: "text"; readonly x: number; readonly y: number; readonly text: string; readonly sizePt: number; readonly bold: boolean; readonly anchor: "start" | "middle" | "end"; readonly flip?: string }
   | { readonly kind: "hint"; readonly x: number; readonly y: number; readonly text: string; readonly sizePt: number }
   | { readonly kind: "rule"; readonly x1: number; readonly y1: number; readonly x2: number; readonly y2: number; readonly weight: number }
   | { readonly kind: "box"; readonly x: number; readonly y: number; readonly w: number; readonly h: number }
   | { readonly kind: "circle"; readonly cx: number; readonly cy: number; readonly r: number }
   /** A closed outline: a revision cloud's scallops or a delta's triangle. */
   | { readonly kind: "ring"; readonly points: readonly { readonly x: number; readonly y: number }[]; readonly weight: number }
-  | { readonly kind: "figure"; readonly figure: SymbolKey; readonly style?: SymbolStyle; readonly cx: number; readonly cy: number; readonly size: number }
+  | { readonly kind: "figure"; readonly figure: SymbolKey; readonly style?: SymbolStyle; readonly cx: number; readonly cy: number; readonly size: number; readonly flip?: string }
   | { readonly kind: "logo"; readonly x: number; readonly y: number; readonly w: number; readonly h: number };
 
 export const THIN = 0.01;

@@ -65,9 +65,11 @@ function symbolsColumn(out: FrontItem[], rows: readonly LegendSymbol[], x: numbe
     const mid = y + rowH / 2;
     y += rowH;
     bottom = Math.max(bottom, y);
-    out.push({ kind: "figure", figure: row.figure, style, cx: left + 0.35, cy: mid, size });
+    // A row's key, so the desk slides it to its new place when he moves it (Isaiah, 2026-10-20).
+    const flip = `legend:${row.blockId}:${row.figure}`;
+    out.push({ kind: "figure", figure: row.figure, style: row.style ?? style, cx: left + 0.35, cy: mid, size, flip: `${flip}:symbol` });
     // The name only: the codes live in Abbreviations, as on every Schneider Legend.
-    out.push(text(left + 0.95, mid + (body / 72) * 0.35, fitName(row.name, colW - (cols > 1 ? 1.15 : 1.05), body), body));
+    out.push({ ...(text(left + 0.95, mid + (body / 72) * 0.35, fitName(row.name, colW - (cols > 1 ? 1.15 : 1.05), body), body) as Extract<FrontItem, { kind: "text" }>), flip: `${flip}:name` });
   });
   y = bottom;
   if (marks.length > 0) statusRows(out, marks, x, y + 0.15, w, body);

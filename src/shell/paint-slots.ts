@@ -138,30 +138,54 @@ function rowKey(el: Element): string | null {
 }
 
 /**
+ * Rows that moved slide to their new places instead of jumping (Isaiah,
+ * 2026-10-20): a Legend row's arrows in the panel and on the Legend sheet.
+ * Read the rows under `root` before a paint; the returned call, run after it,
+ * finds them again by key (under `root`, or a fresh `again()` root after a
+ * full paint) and plays the slide. SVG rows move in their own user units.
+ */
+export function captureRowMoves(root: ParentNode | null, again: () => ParentNode | null = () => root): (() => void) | null {
+  if (!root || typeof Element.prototype.animate !== "function" || window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) return null;
+  const tops = new Map<string, number>();
+  for (const row of root.querySelectorAll(SETTLE_ROWS)) {
+    const key = rowKey(row);
+    if (key) tops.set(key, row.getBoundingClientRect().top);
+  }
+  if (tops.size === 0) return null;
+  return () => {
+    const now = again();
+    if (!now) return;
+    for (const row of now.querySelectorAll<HTMLElement | SVGGraphicsElement>(SETTLE_ROWS)) {
+      const key = rowKey(row);
+      const was = key ? tops.get(key) : undefined;
+      if (was === undefined) continue;
+      const rect = row.getBoundingClientRect();
+      let dy = was - rect.top;
+      if (Math.abs(dy) <= 1) continue;
+      if (row instanceof SVGGraphicsElement && typeof row.getBBox === "function") {
+        const box = row.getBBox();
+        if (box.height > 0 && rect.height > 0) dy *= box.height / rect.height;
+      }
+      row.animate([{ transform: `translateY(${dy}px)` }, { transform: "translateY(0)" }], { duration: SETTLE_MS, easing: "ease-out" });
+    }
+  };
+}
+
+/**
  * The right panel after a change grows, shrinks and reorders smoothly instead
  * of snapping (Isaiah, 2026-10-20): its height eases from the old to the new,
- * and a row that moved (a Legend row's arrows) slides there. Read before the
- * swap; the returned call plays it after.
+ * and its rows slide (captureRowMoves). Read before the swap; the returned
+ * call plays it after.
  */
 function measureForSettle(panel: HTMLElement): (() => void) | null {
   if (typeof panel.animate !== "function" || window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) return null;
   const height = panel.getBoundingClientRect().height;
-  const tops = new Map<string, number>();
-  for (const row of panel.querySelectorAll(SETTLE_ROWS)) {
-    const key = rowKey(row);
-    if (key) tops.set(key, row.getBoundingClientRect().top);
-  }
+  const rows = captureRowMoves(panel);
   return () => {
     const next = panel.getBoundingClientRect().height;
     if (Math.abs(next - height) > 1) {
       panel.animate([{ height: `${height}px`, overflow: "hidden" }, { height: `${next}px`, overflow: "hidden" }], { duration: SETTLE_MS, easing: "ease-out" });
     }
-    for (const row of panel.querySelectorAll<HTMLElement>(SETTLE_ROWS)) {
-      const key = rowKey(row);
-      const was = key ? tops.get(key) : undefined;
-      if (was === undefined) continue;
-      const dy = was - row.getBoundingClientRect().top;
-      if (Math.abs(dy) > 1) row.animate([{ transform: `translateY(${dy}px)` }, { transform: "translateY(0)" }], { duration: SETTLE_MS, easing: "ease-out" });
-    }
+    rows?.();
   };
 }

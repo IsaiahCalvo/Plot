@@ -21,6 +21,8 @@ function esc(value: string): string {
 const r = (value: number): string => String(Math.round(value * 1000) / 1000);
 const LOGO_HREF = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(EDC_LOGO_SVG)}`;
 
+const flipAttr = (key: string | undefined): string => (key ? ` data-flip-key="${esc(key)}"` : "");
+
 function itemSvg(item: FrontItem): string {
   switch (item.kind) {
     case "rule":
@@ -33,14 +35,14 @@ function itemSvg(item: FrontItem): string {
       return `<polygon class="fs-ring" points="${item.points.map((point) => `${r(point.x)},${r(point.y)}`).join(" ")}" stroke-width="${r(item.weight)}"/>`;
     case "figure": {
       const half = item.size / 2;
-      return figureSvg(item.figure, `x="${r(item.cx - half)}" y="${r(item.cy - half)}" width="${r(item.size)}" height="${r(item.size)}"`, item.style);
+      return figureSvg(item.figure, `x="${r(item.cx - half)}" y="${r(item.cy - half)}" width="${r(item.size)}" height="${r(item.size)}"${flipAttr(item.flip)}`, item.style);
     }
     case "logo":
       return `<image x="${r(item.x)}" y="${r(item.y)}" width="${r(item.w)}" height="${r(item.h)}" href="${LOGO_HREF}"/>`;
     case "hint":
       return `<text class="fs-hint" x="${r(item.x)}" y="${r(item.y)}" font-size="${r(item.sizePt / 72)}">${esc(item.text)}</text>`;
     case "text":
-      return `<text class="fs-text${item.bold ? " is-bold" : ""}" x="${r(item.x)}" y="${r(item.y)}" font-size="${r(item.sizePt / 72)}" text-anchor="${item.anchor}">${esc(item.text)}</text>`;
+      return `<text class="fs-text${item.bold ? " is-bold" : ""}"${flipAttr(item.flip)} x="${r(item.x)}" y="${r(item.y)}" font-size="${r(item.sizePt / 72)}" text-anchor="${item.anchor}">${esc(item.text)}</text>`;
   }
 }
 
@@ -79,7 +81,7 @@ const cache = new WeakMap<Sheet, { key: unknown[]; svg: string }>();
 export function renderFrontSheetSvg(input: { document: PlotDocument; sheet: Sheet }): string {
   if (!isFrontSheet(input.sheet)) return "";
   const doc = input.document;
-  const key = [doc.sections, doc.devices, doc.stencil, doc.typicals, doc.cableTypes, doc.front, doc.issues, doc.project.name, doc.tagStyle, doc.overrides];
+  const key = [doc.sections, doc.devices, doc.stencil, doc.typicals, doc.cableTypes, doc.front, doc.issues, doc.project.name, doc.tagStyle, doc.overrides, doc.lineSymbols, doc.symbolStyles];
   const hit = cache.get(input.sheet);
   if (hit && hit.key.every((item, index) => item === key[index])) return hit.svg;
   ensurePaperFontsOnScreen();

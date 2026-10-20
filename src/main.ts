@@ -119,7 +119,7 @@ import { repaintRanges } from "./sheet/range-layer.ts";
 import { pathwayDrawAction, pathwayDrawnStatus } from "./sheet/pathway-command.ts";
 import { repaintPathways } from "./sheet/pathway-layer.ts";
 import { PX_PER_IN } from "./sheet/camera.ts";
-import { changedSlots, clearDirtySlots, onSlotPatched, patchSlots, splitSlots, type SplitPaint } from "./shell/paint-slots.ts";
+import { captureRowMoves, changedSlots, clearDirtySlots, onSlotPatched, patchSlots, splitSlots, type SplitPaint } from "./shell/paint-slots.ts";
 import { layoutDeviceTags } from "./sheet/device-tags.ts";
 import { adoptDeviceLayer, patchDeviceLayer } from "./sheet/device-layer.ts";
 import { paperTagsFor } from "./document/print-devices.ts";
@@ -861,6 +861,9 @@ function render(): void {
   selection.set(state.document?.selection ?? null);
   scheduleNotesSettle();
 
+  // A Legend row moved on the Legend sheet slides there after the paint (paint-slots.ts).
+  const slide = captureRowMoves(app.querySelector("[data-desk]"), () => app.querySelector("[data-desk]"));
+  if (slide) queueMicrotask(slide);
   const paint = splitSlots(appHtml());
   const key = bindKey();
   if (lastPaint && lastPaint.key === key && lastPaint.skeleton === paint.skeleton && state.tool === "select" && patchPaint(app, paint)) {
