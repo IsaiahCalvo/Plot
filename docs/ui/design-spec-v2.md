@@ -551,7 +551,7 @@ corner-sized squares pushed out along the frame normal instead of bars. The rota
 - **Right to left = Crossing**: anything the box touches. Fill `rgba(31,122,77,.15)`, stroke
   `rgba(31,122,77,.8)` dashed `5,5`.
 - Both use `vector-effect: non-scaling-stroke` so the band is 1px at any zoom.
-- **Shift unions** with the existing selection, **Alt subtracts**, and if both are held **Alt wins**.
+- **A drag adds** to the selection and **Shift-drag takes away** from it, as AutoCAD does (PICKADD 2; Autodesk, To Select Objects). Alt does nothing. Esc clears. (Isaiah, 2026-10-20: the floor plan copies AutoCAD. Before, a drag replaced, Shift unioned and Alt subtracted.)
   The decision is read from the modifiers captured at drag start.
 - Lasso is the same machinery with a freeform path and the same inside-versus-touching rule.
 - `Esc` cancels an in-flight marquee. Clicking blank paper with nothing held clears the selection.

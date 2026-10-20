@@ -454,41 +454,33 @@ describe("the marquee, with modifiers", () => {
     expect(crossing.items.length).toBeGreaterThanOrEqual(1);
   });
 
-  it("replaces the selection when he holds nothing", () => {
+  // AutoCAD (Autodesk, To Select Objects; PICKADD 2): a drag adds, Shift-drag takes away, Alt does nothing.
+  it("adds to the selection with a plain drag", () => {
     const { ids, run } = band({ x0: 3.2, x1: 4.8 });
     const result = run({ existing: [{ kind: "device", id: ids[2]! }] });
-    expect(result.items).toEqual([{ kind: "device", id: ids[0]! }]);
-  });
-
-  it("adds to the selection when he holds Shift", () => {
-    const { ids, run } = band({ x0: 3.2, x1: 4.8 });
-    const result = run({ existing: [{ kind: "device", id: ids[2]! }], modifiers: { shiftKey: true } });
     expect(result.items).toHaveLength(2);
     expect(result.items).toContainEqual({ kind: "device", id: ids[2]! });
   });
 
-  it("takes away from the selection when he holds Alt", () => {
+  it("takes away from the selection when he holds Shift", () => {
     const { ids, run } = band({ x0: 3.2, x1: 4.8 });
     const existing: PickItem[] = [
       { kind: "device", id: ids[0]! },
       { kind: "device", id: ids[2]! },
     ];
-    const result = run({ existing, modifiers: { altKey: true } });
+    const result = run({ existing, modifiers: { shiftKey: true } });
     expect(result.items).toEqual([{ kind: "device", id: ids[2]! }]);
   });
 
-  it("lets Alt win when he holds both", () => {
+  it("does nothing different with Alt", () => {
     const { ids, run } = band({ x0: 3.2, x1: 4.8 });
-    const result = run({
-      existing: [{ kind: "device", id: ids[0]! }],
-      modifiers: { shiftKey: true, altKey: true },
-    });
-    expect(result.items).toEqual([]);
+    const result = run({ existing: [{ kind: "device", id: ids[2]! }], modifiers: { altKey: true } });
+    expect(result.items).toHaveLength(2);
   });
 
-  it("never lists the same thing twice after a Shift union", () => {
+  it("never lists the same thing twice after a drag", () => {
     const { ids, run } = band({ x0: 3.2, x1: 4.8 });
-    const result = run({ existing: [{ kind: "device", id: ids[0]! }], modifiers: { shiftKey: true } });
+    const result = run({ existing: [{ kind: "device", id: ids[0]! }] });
     expect(result.items).toEqual([{ kind: "device", id: ids[0]! }]);
   });
 

@@ -216,21 +216,21 @@ export function pickByCrossing(input: {
 export type MarqueeModifiers = { shiftKey?: boolean; altKey?: boolean };
 
 /**
- * Spec 5.4 -- Shift unions with the existing selection, Alt subtracts from it,
- * and if both are held Alt wins. Version 1 always replaced.
+ * AutoCAD's rule (Isaiah, 2026-10-20: the floor plan copies AutoCAD): a window
+ * or crossing adds what it catches to the pick (PICKADD 2, its default), and
+ * Shift-drag takes it away ("Shift-click or Shift-drag to remove", Autodesk,
+ * To Select Objects). Esc clears the pick. Alt does nothing: AutoCAD has no
+ * Alt-drag. Before, a plain drag replaced the pick and Shift added (spec 5.4).
  */
 export function combinePicks(input: {
   existing: readonly PickItem[];
   hits: readonly PickItem[];
   modifiers: MarqueeModifiers;
 }): PickItem[] {
-  if (input.modifiers.altKey === true) {
+  if (input.modifiers.shiftKey === true) {
     return input.existing.filter((item) => !input.hits.some((hit) => samePick(hit, item)));
   }
-  if (input.modifiers.shiftKey === true) {
-    return uniquePicks([...input.existing, ...input.hits]);
-  }
-  return uniquePicks(input.hits);
+  return uniquePicks([...input.existing, ...input.hits]);
 }
 
 /** Shift-click on a Shape toggles it into the selection. Survey 2.4. */

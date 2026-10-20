@@ -60,7 +60,7 @@ export function dragPick(document: PlotDocument, sheet: Sheet, current: readonly
     devices: document.devices,
     groups: document.groups,
     existing: current,
-    modifiers: { shiftKey: true },
+    modifiers: {},
     x0: a.xIn,
     y0: a.yIn,
     x1: b.xIn,

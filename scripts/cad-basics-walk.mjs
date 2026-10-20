@@ -87,6 +87,21 @@ await page.screenshot({ path: `${out}/1-window.png` });
 await page.keyboard.press("Escape");
 await wait(300);
 
+// AutoCAD (PICKADD 2): a drag adds to the pick; Shift-drag takes away (Autodesk, To Select Objects).
+await page.mouse.click(mid(far.b).x, mid(far.b).y);
+await wait(300);
+const ab2 = await boxOf(a.id);
+await drag({ x: ab2.x - 30, y: ab2.y - 30 }, { x: ab2.x + ab2.w + 30, y: ab2.y + ab2.h + 30 });
+const added = await picked();
+check("a drag adds to the pick", added.includes(a.id) && added.includes(far.id), JSON.stringify(added));
+await page.keyboard.down("Shift");
+await drag({ x: ab2.x - 30, y: ab2.y - 30 }, { x: ab2.x + ab2.w + 30, y: ab2.y + ab2.h + 30 });
+await page.keyboard.up("Shift");
+const less = await picked();
+check("Shift-drag takes away from the pick", !less.includes(a.id) && less.includes(far.id), JSON.stringify(less));
+await page.keyboard.press("Escape");
+await wait(300);
+
 // Move by drag, then undo: one step, back where it was.
 const start = mid(await boxOf(a.id));
 const before = { xIn: start.x, yIn: start.y };
