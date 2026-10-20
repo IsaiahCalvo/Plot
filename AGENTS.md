@@ -20,11 +20,11 @@ Write to Isaiah like a person in the room. Full sentences. No option codes (1A, 
 
 ## Cloud skills
 
-Cloud VMs do not see this PC. They clone [Kal-Voe/agent-skills](https://github.com/Kal-Voe/agent-skills) into `~/.cursor/skills` during the environment install (see `.cursor/environment.json`). That GitHub repo is the same tree as `C:\Users\icalvo\.cursor\skills`.
+Cloud VMs do not see this PC. They clone [IsaiahCalvo/agent-skills](https://github.com/IsaiahCalvo/agent-skills) into `~/.cursor/skills` during the environment install (see `.cursor/environment.json`). That GitHub repo is the same tree as `C:\Users\icalvo\.cursor\skills`.
 
 After you change a skill locally, commit and push `agent-skills`. Then start a new Cloud environment Build so the snapshot picks it up. For other Kal-Voe repos, use the same `install` script and `repositoryDependencies` entry, or set that install as the default Cloud environment.
 
-The `install` in `.cursor/environment.json` only runs `.cursor/install-cloud-skills.sh`, which clones the private `Kal-Voe/agent-skills` repo. That clone needs the `repositoryDependencies` GitHub token scope from a real environment build, so it 404s ("Repository not found") in a just-in-time run with no linked environment. That failure blocks agent skills, not the app or the prototype.
+The `install` in `.cursor/environment.json` only runs `.cursor/install-cloud-skills.sh`, which clones the private `IsaiahCalvo/agent-skills` repo. That clone needs the `repositoryDependencies` GitHub token scope from a real environment build, so it 404s ("Repository not found") in a just-in-time run with no linked environment. That failure blocks agent skills, not the app or the prototype.
 
 Cloud Linear is not the desktop Linear plugin. Add Linear MCP at [cursor.com/agents](https://cursor.com/agents) (`https://mcp.linear.app/mcp`). Keep `LINEAR_API_KEY` as a Cloud Runtime Secret for GraphQL fallback. A Cloud session must comment on the ticket itself. See `docs/agents/issue-tracker.md`.
 

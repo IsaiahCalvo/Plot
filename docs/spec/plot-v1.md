@@ -85,7 +85,7 @@ Plot is a Project of Sheets in lettered Sections. Version 1 authors Section B (f
 67. As Isaiah, I want typed actions that the UI and a local agent can both call, so that later agents can work the same Project I click.
 68. As Isaiah, I want version 1 to store a Block as a master (stable id, geometry, drop point, default size, SVG preferred, picture fallback), so that version 2 Visio import has somewhere to land.
 69. As Isaiah, I want research on `.vsdx` / `.vssx` during version 1 without blocking the first ship on a full Visio parser, so that we can start drawing now.
-70. As Isaiah, I want the Cloud build session to clone Kal-Voe/agent-skills and read this spec, so that implementation does not start from chat memory.
+70. As Isaiah, I want the Cloud build session to clone IsaiahCalvo/agent-skills and read this spec, so that implementation does not start from chat memory.
 71. As Isaiah, I want holding Space to pan, like Photoshop, so that I can move the desk without changing tools.
 72. As Isaiah, I want Ctrl+0 to follow focus, so that a focused Viewport fits its contents and a focused Sheet fits the paper on the desk.
 73. As Isaiah, I want Fit Viewport and Fit Sheet, Zoom Window, and Zoom Previous, so that I can frame the plan or the paper the way AutoCAD frames what I am in.
@@ -157,7 +157,7 @@ Plot is a Project of Sheets in lettered Sections. Version 1 authors Section B (f
 - Visio: research and master-shaped Blocks in version 1. Full `.vsdx` / `.vssx` import is version 2 and must not block version 1.
 - DWG, multi-user, and Electron stay unspecified.
 - Offset, fillet, stretch, explode, hatch, ortho, grid, match-properties, command line, ByLayer color, Visio multi-layer membership, and snap-to-Underlay stay on the catalog.
-- Implementation happens in a separate Cursor Cloud session after `/to-tickets`. That session clones [Kal-Voe/agent-skills](https://github.com/Kal-Voe/agent-skills) via `.cursor/environment.json`. Cloud does not see this PC. Do not start `/cloud` from a planning chat.
+- Implementation happens in a separate Cursor Cloud session after `/to-tickets`. That session clones [IsaiahCalvo/agent-skills](https://github.com/IsaiahCalvo/agent-skills) via `.cursor/environment.json`. Cloud does not see this PC. Do not start `/cloud` from a planning chat.
 
 Prototype measurements that encode the title-block decision (from `prototype/sheet-sketch.html` and `prototype/ref/source-inventory.md`):
 
