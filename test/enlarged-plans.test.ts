@@ -137,3 +137,15 @@ describe("printing an enlarged plan", () => {
     expect((printed.match(/ Do/g) ?? []).length).toBeGreaterThan((plain.match(/ Do/g) ?? []).length);
   });
 });
+
+describe("Duplicate Sheet keeps enlarged plans", () => {
+  it("copies each enlarged plan with a fresh id", () => {
+    const doc = apply(withPlan(), { type: "duplicateSheet", sheetId: S, buildingFloor: 2, bringDevices: false });
+    const src = findSheet(doc, S)!.enlargedPlans!;
+    const dup = findSheet(doc, "B2")!.enlargedPlans!;
+    expect(dup).toHaveLength(1);
+    expect(dup[0]!.title).toBe(src[0]!.title);
+    expect(dup[0]!.widthIn).toBeCloseTo(src[0]!.widthIn, 9);
+    expect(dup[0]!.id).not.toBe(src[0]!.id);
+  });
+});

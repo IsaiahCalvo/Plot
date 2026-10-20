@@ -189,6 +189,8 @@ export function cloneSheetForDuplicate(input: {
     notes: clonedNotes.notes,
     sheetTable: input.source.sheetTable ? { ...input.source.sheetTable } : null,
     views: input.source.views.map((view) => ({ ...view, id: newId() })),
+    // The enlarged plans come along too, with fresh ids; Duplicate Sheet used to drop them.
+    ...(input.source.enlargedPlans?.length ? { enlargedPlans: input.source.enlargedPlans.map((plan) => ({ ...cloneValue(plan), id: newId() })) } : {}),
     markers: cloneMarkers(input.source.markers, clonedNotes.noteIds),
     shapes: cloneShapes(input.source.shapes),
     layerStates: cloneValue(input.source.layerStates),
