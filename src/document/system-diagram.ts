@@ -91,6 +91,8 @@ const BOX_MIN_HEIGHT_IN = 0.6;
 const SLOT_IN = 3.2;
 const BAR_WEIGHT_IN = 0.12;
 const LINK_WEIGHT_IN = 0.03;
+/** The boxes' and label's words: half again the plain Text box, so they read on an Arch D print. */
+export const DIAGRAM_TEXT_PT = 15;
 /** From the bar to the near edge of the first row of boxes, and between rows. */
 const GAP_IN = 1.6;
 const ROW_STEP_IN = 2.2;
@@ -136,19 +138,19 @@ export function seedSystemDiagram(sheet: Sheet, host: SystemDiagramHost): Sheet 
   next = withTextBackground(next, plain, "none");
   next = drawLineOn(next, { a: { xIn: barStart, yIn: barY }, b: { xIn: barEnd, yIn: barY }, stroke: { weightIn: BAR_WEIGHT_IN } });
   for (const box of placeBoxes(products, barStart, barEnd)) {
-    const height = Math.max(BOX_MIN_HEIGHT_IN, shapeTextHeightIn(box.text, BOX_WIDTH_IN));
+    const height = Math.max(BOX_MIN_HEIGHT_IN, shapeTextHeightIn(box.text, BOX_WIDTH_IN, DIAGRAM_TEXT_PT, true));
     const reach = GAP_IN + box.row * ROW_STEP_IN;
     // A job with more products than rows fit stacks the last rows at the edge; he spreads them by hand.
     const want = box.side === "above" ? barY - reach - height : barY + reach;
     const top = Math.min(Math.max(want, 0.2), view.h - height - 0.2);
     const edge = box.side === "above" ? top + height : top;
     next = drawLineOn(next, { a: { xIn: box.cx, yIn: edge }, b: { xIn: box.cx, yIn: barY }, stroke: { weightIn: LINK_WEIGHT_IN } });
-    next = drawTextOn(next, { origin: { xIn: box.cx - BOX_WIDTH_IN / 2, yIn: top }, widthIn: BOX_WIDTH_IN, heightIn: height, text: box.text });
+    next = drawTextOn(next, { origin: { xIn: box.cx - BOX_WIDTH_IN / 2, yIn: top }, widthIn: BOX_WIDTH_IN, heightIn: height, text: box.text, sizePt: DIAGRAM_TEXT_PT });
   }
   // The label last, so its white box sits on top of the bar.
   const labelWidth = 1.6;
-  const labelHeight = shapeTextHeightIn(NETWORK_LABEL, labelWidth);
-  return drawTextOn(next, { origin: { xIn: barStart + 0.6, yIn: barY - labelHeight / 2 }, widthIn: labelWidth, heightIn: labelHeight, text: NETWORK_LABEL });
+  const labelHeight = shapeTextHeightIn(NETWORK_LABEL, labelWidth, DIAGRAM_TEXT_PT, true);
+  return drawTextOn(next, { origin: { xIn: barStart + 0.6, yIn: barY - labelHeight / 2 }, widthIn: labelWidth, heightIn: labelHeight, text: NETWORK_LABEL, sizePt: DIAGRAM_TEXT_PT });
 }
 
 type SectionLike = { readonly letter: string; readonly sheets: readonly Sheet[] };

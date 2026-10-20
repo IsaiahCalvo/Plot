@@ -112,3 +112,17 @@ describe("system diagram starter Sheet", () => {
     expect(products.map(boxText)).toEqual(["Axis P3265 (1)", "Cameras (2)"]);
   });
 });
+
+describe("system diagram words on Arch D", () => {
+  it("sets the boxes and the network label larger than a plain Text box", async () => {
+    const { seedSystemDiagram, DIAGRAM_TEXT_PT } = await import("../src/document/system-diagram.ts");
+    const { createProject, applyAction } = await import("../src/document/model.ts");
+    const { findSheet } = await import("../src/document/sheet.ts");
+    const { SHAPE_TEXT_PT } = await import("../src/document/print-text.ts");
+    const doc = applyAction({ document: createProject({ name: "D" }), action: { type: "createSheet", section: "B", buildingFloor: 1 } });
+    const sheet = seedSystemDiagram(findSheet(doc, "B1")!, doc);
+    const sized = sheet.shapes.filter((s) => s.geom.kind === "text" && (s.geom as { sizePt?: number }).sizePt === DIAGRAM_TEXT_PT);
+    expect(DIAGRAM_TEXT_PT).toBeGreaterThan(SHAPE_TEXT_PT);
+    expect(sized.length).toBeGreaterThan(1);
+  });
+});
