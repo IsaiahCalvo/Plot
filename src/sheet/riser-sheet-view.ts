@@ -64,7 +64,7 @@ export function itemSvg(item: RiserItem): string {
 function closetHits(items: readonly RiserItem[]): string {
   return items
     .map((item) => (item.kind === "box" && item.trace?.kind === "closet"
-      ? `<rect class="rs-hit" stroke-width="0" data-open-closet="${esc(item.trace.id)}" x="${r(item.x)}" y="${r(item.y)}" width="${r(item.w)}" height="${r(item.h)}" fill="transparent" pointer-events="all" style="cursor:pointer"><title>Double-click to change this closet</title></rect>`
+      ? `<rect class="rs-hit" stroke-width="0" data-open-closet="${esc(item.trace.id)}" x="${r(item.x)}" y="${r(item.y)}" width="${r(item.w)}" height="${r(item.h)}" fill="transparent" pointer-events="all" style="cursor:move"><title>Double-click to change this closet. Drag it sideways to move it on its floor.</title></rect>`
       : ""))
     .join("");
 }

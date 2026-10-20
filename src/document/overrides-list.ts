@@ -45,7 +45,7 @@ export function overrideRows(doc: PlotDocument): OverrideRow[] {
     .map(([key, item]): OverrideRow => {
       const parts = overrideParts(key);
       const base = { key, recipe: parts?.recipe ?? key.split("/")[0] ?? "", by: item.by, at: item.at };
-      if (parts?.recipe === "riser" && riser) return { ...base, ...riser(parts.item, parts.prop) };
+      if (parts?.recipe === "riser" && riser) return { ...base, ...riser(parts.item, parts.prop, parts.kind) };
       if (parts?.recipe === "legend" && legend) return { ...base, ...legend(parts.item, parts.prop, item.value) };
       const hand = parts?.recipe === "panel" && panel ? panel(key, item.value) : null;
       if (hand) return { ...base, ...hand };
@@ -74,11 +74,17 @@ export function overridePages(row: OverrideRow): string {
 
 const shortHead = (head: string): string => head.replace(/:\s*$/, "").trim();
 
-function riserFacts(doc: PlotDocument): (item: string, prop: string) => Pick<OverrideRow, "words" | "used" | "sheetIds"> {
+function riserFacts(doc: PlotDocument): (item: string, prop: string, kind?: string) => Pick<OverrideRow, "words" | "used" | "sheetIds"> {
   const groups = new Map(riserLayout(doc as unknown as RiserHost).model.groups.map((group) => [group.key, group]));
   const names = new Map((doc.closets ?? []).map((closet) => [closet.id, closet.name]));
   const drawn = allSheets(doc).filter(isRiserSheet).map((sheet) => ({ id: sheet.id, labels: new Set(riserItemsForSheet(doc, sheet).flatMap((item) => (item.kind === "text" && item.label ? [item.label] : []))) }));
-  return (item, prop) => {
+  const boxes = allSheets(doc).filter(isRiserSheet).map((sheet) => ({ id: sheet.id, closets: new Set(riserItemsForSheet(doc, sheet).flatMap((one) => (one.kind === "box" && one.trace?.kind === "closet" ? [one.trace.id] : []))) }));
+  return (item, prop, kind) => {
+    if (kind === "closet") {
+      const name = names.get(item);
+      const sheetIds = boxes.filter((one) => one.closets.has(item)).map((one) => one.id);
+      return name ? { words: `Moved closet: ${name}`, used: sheetIds.length > 0, sheetIds } : { words: "Moved closet: a closet no longer in the job", used: false, sheetIds };
+    }
     const group = groups.get(item);
     const sheetIds = drawn.filter((one) => one.labels.has(item)).map((one) => one.id);
     const what = prop === "words" ? "Retyped label" : "Moved label";

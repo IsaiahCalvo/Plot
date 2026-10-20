@@ -14,7 +14,8 @@ import {
   type ClosetHost,
 } from "./closet-actions.ts";
 import { sameBuilding, type Backbone, type RiserData } from "./closets.ts";
-import { riserLabelKey, riserLabelOffsets, riserLabelWords, riserWordsKey, withOverride, type LabelOffset } from "./overrides.ts";
+import { riserClosetOrderKey, riserClosetOrders, riserLabelKey, riserLabelOffsets, riserLabelWords, riserWordsKey, withOverride, type LabelOffset } from "./overrides.ts";
+import { floorMates } from "./riser/riser-bands.ts";
 import { buildRiserModel } from "./riser/riser-model.ts";
 import { cableTypeByCode, defaultCableTypes, type CableType } from "./cable-types.ts";
 import type { LinkAction } from "./links/actions.ts";
@@ -136,6 +137,8 @@ export function applyClosetAction<H extends ClosetHost>(host: H, action: ClosetA
       return withOverride(host, riserLabelKey(labelKey(action)), movedLabel(action), action.by ?? "desk", now);
     case "setRiserLabelWords":
       return withOverride(host, riserWordsKey(labelKey(action)), labelWords(host, action), action.by ?? "desk", now);
+    case "moveRiserCloset":
+      return movedCloset(host, action, now);
     case "resetRiserLabels": {
       const keys = [...Object.keys(riserLabelOffsets(host)).map(riserLabelKey), ...Object.keys(riserLabelWords(host)).map(riserWordsKey)];
       return keys.reduce((next, key) => withOverride(next, key, undefined), host);
@@ -167,6 +170,26 @@ function labelWords(host: ClosetHost, action: Extract<ClosetAction, { type: "set
   if (!group) throw new ClosetError("That label is no longer on the riser");
   const plot = [group.head, group.tags].filter(Boolean).join("\n");
   return words.replace(/\s+/g, " ") === plot.replace(/\s+/g, " ") ? undefined : words;
+}
+
+/**
+ * One closet to a new place among the closets on its floor: every mate gets
+ * its place as a sort key, in one step. Back in Plot's order, the keys go.
+ */
+function movedCloset<H extends ClosetHost>(host: H, action: Extract<ClosetAction, { type: "moveRiserCloset" }>, now: Date): H {
+  const plan = closetPlanOf(host);
+  const closet = requireCloset(plan, action.closetId);
+  if (!Number.isInteger(action.toIndex) || action.toIndex < 0) throw new ClosetError("Pick a place on the floor for the closet");
+  const orders = riserClosetOrders(host);
+  const here = plan.closets.filter((one) => sameBuilding(one.building, closet.building)).map((one) => ({ closet: one, main: one.id === plan.mainId, ...(one.id in orders ? { order: orders[one.id] } : {}) }));
+  const order = floorMates(here, closet.buildingFloor);
+  if (order.length < 2) throw new ClosetError(`${closet.name} is the only closet on its floor`);
+  const rest = order.filter((info) => info.closet.id !== closet.id);
+  const at = Math.min(action.toIndex, rest.length);
+  const next = [...rest.slice(0, at), order.find((info) => info.closet.id === closet.id)!, ...rest.slice(at)];
+  const plot = floorMates(here.map(({ closet: one, main }) => ({ closet: one, main })), closet.buildingFloor);
+  const same = next.every((info, index) => info.closet.id === plot[index]!.closet.id);
+  return next.reduce((out, info, index) => withOverride(out, riserClosetOrderKey(info.closet.id), same ? undefined : index, action.by ?? "desk", now), host);
 }
 
 /** The label's offset, or undefined when it is back where Plot puts it. */

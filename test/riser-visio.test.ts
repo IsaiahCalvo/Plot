@@ -81,3 +81,34 @@ describe("a dragged riser label keeps its branch glued (Visio and draw.io connec
     expect(css.split("\n").find((line) => line.startsWith(".riser-sheet text"))).not.toContain("font-weight");
   });
 });
+
+describe("a closet box moves among the closets on its floor (Visio: drag a list member to reorder it)", { timeout: 60_000 }, () => {
+  const boxX = (doc: PlotDocument, id: string): number => {
+    const box = items(doc).find((item) => item.kind === "box" && item.trace?.kind === "closet" && item.trace.id === id);
+    return box && box.kind === "box" ? box.x : Number.NaN;
+  };
+
+  it("swaps the MDF and IDF 1 on C01, keeps it through a reload, and lists it as a change", () => {
+    const doc = sample();
+    expect(boxX(doc, "closet-mdf")).toBeLessThan(boxX(doc, "closet-idf1"));
+    const moved = act(doc, { type: "moveRiserCloset", closetId: "closet-mdf", toIndex: 1 } as PlotAction);
+    expect(boxX(moved, "closet-mdf")).toBeGreaterThan(boxX(moved, "closet-idf1"));
+    const reopened = parsePlot(serializePlot(moved));
+    expect(boxX(reopened, "closet-mdf")).toBeCloseTo(boxX(moved, "closet-mdf"), 6);
+    expect(overridesOnSheet(moved, c1(moved)).map((row) => row.words)).toEqual(expect.arrayContaining(["Moved closet: MDF"]));
+  });
+
+  it("drops the hand order once the closets are back in Plot's order", () => {
+    const doc = sample();
+    const moved = act(doc, { type: "moveRiserCloset", closetId: "closet-mdf", toIndex: 1 } as PlotAction);
+    const back = act(moved, { type: "moveRiserCloset", closetId: "closet-mdf", toIndex: 0 } as PlotAction);
+    expect(Object.keys(back.overrides ?? {}).filter((key) => key.startsWith("riser/closet/"))).toEqual([]);
+    expect(items(back)).toEqual(items(doc));
+  });
+
+  it("refuses a closet alone on its floor, in plain words", () => {
+    const doc = act(sample(), { type: "addCloset", closet: { buildingFloor: 2, name: "IDF 9", room: "2-99" } } as PlotAction);
+    const lone = doc.closets!.find((closet) => closet.name === "IDF 9")!;
+    expect(() => act(doc, { type: "moveRiserCloset", closetId: lone.id, toIndex: 0 } as PlotAction)).toThrow(/only closet on its floor/);
+  });
+});

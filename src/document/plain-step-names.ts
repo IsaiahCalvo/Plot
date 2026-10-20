@@ -98,6 +98,10 @@ export function plainStepName(action: PlotAction, before: PlotDocument, next: Pl
       const step = riserLabelStep(before, action.key);
       return step.replace(/^Move (the|a) /, "Retype $1 ");
     }
+    case "moveRiserCloset": {
+      const name = (before.closets ?? []).find((closet) => closet.id === action.closetId)?.name;
+      return name ? `Move ${name} on the riser` : "Move a closet on the riser";
+    }
     case "resetRiserLabels":
       return "Put the riser labels back";
     case "setPanelBoard": {
