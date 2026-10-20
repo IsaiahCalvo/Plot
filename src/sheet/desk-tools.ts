@@ -452,6 +452,22 @@ export function bindUnderlay(input: {
     event.stopPropagation();
     return true;
   };
+  // Sheet mode is AutoCAD's paper space: a press inside the Viewport picks the
+  // Viewport itself and nothing in it. Double-click goes in to work on the plan
+  // (Isaiah, 2026-10-20). One gate, first in line, instead of a check per kind.
+  viewport.addEventListener(
+    "pointerdown",
+    (event) => {
+      if (input.focus !== "sheet" || event.button !== 0 || (input.tool ?? "select") !== "select") return;
+      if (input.pendingBlockId || input.pendingMarkerNoteId || calibrate.session) return;
+      if (input.desk.classList.contains("space-pan") || input.desk.classList.contains("is-panning")) return;
+      if (event.target instanceof Element && event.target.closest(".viewport-tools, .calibrate-form, .sheet-tools")) return;
+      event.preventDefault();
+      event.stopImmediatePropagation();
+      pickFrameNotDevice();
+    },
+    true,
+  );
   viewport.addEventListener("pointerdown", beginDeviceResize, true);
   bindViewConeDrag({ viewport, desk: input.desk, onTurn: (deviceId, headingDeg, what) => input.onTurnCamera?.(deviceId, headingDeg, what) });
   bindPathwayEditing({
