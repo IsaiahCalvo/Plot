@@ -374,6 +374,38 @@
   cursor: move;
 }
 
+/* The label's whole text block takes the pointer (riser-sheet-view.ts labelBoxes), as Visio's does.
+   No ink until the pick outlines it (show-on.ts). */
+.riser-sheet rect.rs-label-box {
+  fill: transparent;
+  stroke: none;
+  pointer-events: all;
+  cursor: move;
+}
+
+/* While a label is dragged: the alignment guide it snaps to (maxGraph Guide), a hairline at any zoom. */
+.riser-sheet .rs-guide {
+  stroke: var(--accent);
+  stroke-width: 1px;
+  stroke-dasharray: 4 3;
+  vector-effect: non-scaling-stroke;
+  pointer-events: none;
+}
+
+.is-riser-dragging,
+.is-riser-dragging * {
+  cursor: move !important;
+}
+
+/* Typing over a riser label (riser-trace.ts editRiserLabel): the editor floats over the page, on paper, in front. */
+.shape-text.is-on-screen {
+  z-index: 60;
+  padding: 1px 3px;
+  background: var(--paper);
+  font-family: var(--font-paper);
+  white-space: pre-wrap;
+}
+
 .riser-sheet [data-riser-group],
 .riser-sheet [data-riser-backbone] {
   pointer-events: visiblePainted;

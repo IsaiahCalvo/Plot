@@ -4,7 +4,7 @@
  * `<recipe>/<item key>/<prop>`. Plot draws its value; a change he makes is
  * kept here, survives every redraw, and resets to Plot's value in one click.
  *
- * Today it holds the riser labels he dragged (`riser/group/<group key>/offset`)
+ * Today it holds the riser labels he dragged (`riser/group/<group key>/offset`) or retyped (`/words`)
  * and the Legend rows he hid or added (`legend/symbol/<block id>/hidden`),
  * reworded (`/words`) or moved (`/order`, legend-overrides.ts).
  * A PLT from before kept these in `riser.labelOffsets` and the front record's
@@ -21,6 +21,7 @@ const RISER_LABEL = "riser/group/";
 const LEGEND_ROW = "legend/symbol/";
 
 export const riserLabelKey = (groupKey: string): string => `${RISER_LABEL}${groupKey}/offset`;
+export const riserWordsKey = (groupKey: string): string => `${RISER_LABEL}${groupKey}/words`;
 export const legendRowKey = (blockId: string): string => `${LEGEND_ROW}${blockId}/hidden`;
 
 /** A key's three parts. The item key sits between the first and last slash, so it may hold slashes itself. */
@@ -60,6 +61,16 @@ export function riserLabelOffsets(host: OverrideHost): Readonly<Record<string, L
   for (const [key, item] of Object.entries(overridesOf(host))) {
     if (!key.startsWith(RISER_LABEL) || !key.endsWith("/offset") || !isOffset(item.value)) continue;
     out[key.slice(RISER_LABEL.length, -"/offset".length)] = { dxIn: item.value.dxIn, dyIn: item.value.dyIn };
+  }
+  return out;
+}
+
+/** The riser labels he retyped, by group key: his words, one line per line. */
+export function riserLabelWords(host: OverrideHost): Readonly<Record<string, string>> {
+  const out: Record<string, string> = {};
+  for (const [key, item] of Object.entries(overridesOf(host))) {
+    if (!key.startsWith(RISER_LABEL) || !key.endsWith("/words") || typeof item.value !== "string" || !item.value.trim()) continue;
+    out[key.slice(RISER_LABEL.length, -"/words".length)] = item.value;
   }
   return out;
 }
@@ -119,7 +130,11 @@ const strings = (value: unknown): string[] => (Array.isArray(value) ? value.filt
 
 /** A saved value Plot can use for its key; anything else is dropped. */
 function usable(key: string, value: unknown): boolean {
-  if (key.startsWith(RISER_LABEL)) return key.endsWith("/offset") && isOffset(value);
+  if (key.startsWith(RISER_LABEL)) {
+    if (key.endsWith("/offset")) return isOffset(value);
+    // His words for a riser label: a few short lines.
+    return key.endsWith("/words") && typeof value === "string" && value.trim() !== "" && value.length <= 400;
+  }
   if (key.startsWith(LEGEND_ROW)) {
     if (key.endsWith("/hidden")) return typeof value === "boolean";
     // His words for a row (slice 15), and its place: a sort key among the rows (legend-overrides.ts).

@@ -45,7 +45,7 @@ export function overrideRows(doc: PlotDocument): OverrideRow[] {
     .map(([key, item]): OverrideRow => {
       const parts = overrideParts(key);
       const base = { key, recipe: parts?.recipe ?? key.split("/")[0] ?? "", by: item.by, at: item.at };
-      if (parts?.recipe === "riser" && riser) return { ...base, ...riser(parts.item) };
+      if (parts?.recipe === "riser" && riser) return { ...base, ...riser(parts.item, parts.prop) };
       if (parts?.recipe === "legend" && legend) return { ...base, ...legend(parts.item, parts.prop, item.value) };
       const hand = parts?.recipe === "panel" && panel ? panel(key, item.value) : null;
       if (hand) return { ...base, ...hand };
@@ -74,16 +74,17 @@ export function overridePages(row: OverrideRow): string {
 
 const shortHead = (head: string): string => head.replace(/:\s*$/, "").trim();
 
-function riserFacts(doc: PlotDocument): (item: string) => Pick<OverrideRow, "words" | "used" | "sheetIds"> {
+function riserFacts(doc: PlotDocument): (item: string, prop: string) => Pick<OverrideRow, "words" | "used" | "sheetIds"> {
   const groups = new Map(riserLayout(doc as unknown as RiserHost).model.groups.map((group) => [group.key, group]));
   const names = new Map((doc.closets ?? []).map((closet) => [closet.id, closet.name]));
   const drawn = allSheets(doc).filter(isRiserSheet).map((sheet) => ({ id: sheet.id, labels: new Set(riserItemsForSheet(doc, sheet).flatMap((item) => (item.kind === "text" && item.label ? [item.label] : []))) }));
-  return (item) => {
+  return (item, prop) => {
     const group = groups.get(item);
     const sheetIds = drawn.filter((one) => one.labels.has(item)).map((one) => one.id);
-    if (!group) return { words: "Moved label: a group of Devices no longer on the riser", used: false, sheetIds };
+    const what = prop === "words" ? "Retyped label" : "Moved label";
+    if (!group) return { words: `${what}: a group of Devices no longer on the riser`, used: false, sheetIds };
     const where = names.get(group.closetId);
-    return { words: `Moved label: ${where ? `${where}, ` : ""}${shortHead(group.head)}`, used: sheetIds.length > 0, sheetIds };
+    return { words: `${what}: ${where ? `${where}, ` : ""}${shortHead(group.words?.split("\n")[0] ?? group.head)}`, used: sheetIds.length > 0, sheetIds };
   };
 }
 

@@ -94,6 +94,10 @@ export function plainStepName(action: PlotAction, before: PlotDocument, next: Pl
     }
     case "moveRiserLabel":
       return riserLabelStep(before, action.key);
+    case "setRiserLabelWords": {
+      const step = riserLabelStep(before, action.key);
+      return step.replace(/^Move (the|a) /, "Retype $1 ");
+    }
     case "resetRiserLabels":
       return "Put the riser labels back";
     case "setPanelBoard": {

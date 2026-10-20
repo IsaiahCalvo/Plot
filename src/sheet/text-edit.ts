@@ -124,8 +124,13 @@ function onKey(event: KeyboardEvent): void {
   }
 }
 
+/** A label on a page Plot draws (a riser label): its spot on screen, in CSS px. */
+export type ScreenBox = { readonly left: number; readonly top: number; readonly width: number; readonly height: number; readonly fontPx: number; readonly align: "left" | "right" };
+
 export function openTextEditor(input: {
   box: TextBox;
+  /** Float the editor over the page here instead of in the plan's text layer. */
+  screen?: ScreenBox;
   seed: string;
   shapeId?: string | null;
   label: string;
@@ -133,15 +138,25 @@ export function openTextEditor(input: {
   onCancel?: () => void;
 }): boolean {
   commitTextEditor();
-  const layer = layerNode();
+  const screen = input.screen;
+  const layer = screen ? document.body : layerNode();
   if (!layer) return false;
   const node = document.createElement("div");
-  node.className = "shape-text is-editing";
+  node.className = `shape-text is-editing${screen ? " is-on-screen" : ""}`;
   node.dataset.textEditor = "";
-  if (input.box.regular) node.dataset.weight = "regular";
+  if (input.box.regular || screen) node.dataset.weight = "regular";
   const w = Math.max(input.box.widthIn, 0.6);
   const h = Math.max(input.box.heightIn, 0.25);
-  node.style.cssText = `left:${input.box.xIn * PX_PER_IN}px;top:${input.box.yIn * PX_PER_IN}px;width:${w * PX_PER_IN}px;min-height:${h * PX_PER_IN}px${input.box.sizePt ? `;font-size:${(input.box.sizePt / 9.75) * 13}px` : ""}`;
+  if (screen) {
+    // Readable while typing, as the plan's editor magnifies small text (READABLE_PX).
+    const font = Math.max(screen.fontPx, EDIT_PX);
+    const grow = font / Math.max(screen.fontPx, 1);
+    const width = Math.max(screen.width * grow + 24, 160);
+    const left = screen.align === "right" ? screen.left + screen.width - width : screen.left;
+    node.style.cssText = `position:fixed;left:${Math.max(4, left)}px;top:${screen.top}px;width:${width}px;min-height:${screen.height * grow}px;font-size:${font}px;text-align:${screen.align}`;
+  } else {
+    node.style.cssText = `left:${input.box.xIn * PX_PER_IN}px;top:${input.box.yIn * PX_PER_IN}px;width:${w * PX_PER_IN}px;min-height:${h * PX_PER_IN}px${input.box.sizePt ? `;font-size:${(input.box.sizePt / 9.75) * 13}px` : ""}`;
+  }
   const field = document.createElement("textarea");
   field.className = "shape-text-edit";
   field.rows = 1;
@@ -157,7 +172,7 @@ export function openTextEditor(input: {
   live = { node, field, shapeId: input.shapeId ?? null, seed: input.seed, onCommit: input.onCommit, onCancel: input.onCancel ?? (() => {}) };
   hideOriginal(live.shapeId);
   fit(field);
-  magnify(node, field);
+  if (!screen) magnify(node, field);
   field.focus({ preventScroll: true });
   field.setSelectionRange(field.value.length, field.value.length);
   if (input.seed) field.select();
@@ -189,6 +204,11 @@ export function editShapeTextInPlace(shapeId: string): boolean {
 export function reattachTextEditor(): void {
   const s = live;
   if (!s || s.node.isConnected) return;
+  if (s.node.classList.contains("is-on-screen")) {
+    document.body.append(s.node);
+    s.field.focus({ preventScroll: true });
+    return;
+  }
   const layer = layerNode();
   if (!layer) {
     close(true);

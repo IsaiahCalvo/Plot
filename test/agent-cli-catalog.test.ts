@@ -89,6 +89,8 @@ const ALL = [
   "filletPolyline", "chamferPolyline", "drawTangentCircle",
   // Legend symbols panel: one Block in the Line set or EDC colors (Isaiah, 2026-10-20). plot act only.
   "setBlockSymbolStyle",
+  // Riser labels retyped in place (Visio: double-click edits a shape's text). plot act only.
+  "setRiserLabelWords",
 ] as const satisfies readonly PlotAction["type"][];
 
 // A new PlotAction type that ALL lacks makes this line a type error: add the type to ALL.
@@ -106,7 +108,7 @@ export const FIRST_WAVE = {
   createFrontSheets: "front add", setFrontCombine: "front combine", editFront: "front set", recordIssue: "front revision",
   drawPathway: "pathway add", editPathway: "pathway edit", setDeviceTag: "device tag", drawMatchLine: "matchline add", setMatchLineTarget: "matchline target",
   putScheduleOnSheets: "schedule sheets",
-  addListSheet: "act", moveRiserLabel: "act", resetRiserLabels: "act",
+  addListSheet: "act", moveRiserLabel: "act", setRiserLabelWords: "act", resetRiserLabels: "act",
   editIssue: "front revision", setIssueSheet: "front revision", useSetRevisions: "front revision",
   editSheetRevision: "act", deleteSheetRevision: "act", addSheetRevision: "act",
 } as const satisfies Record<FirstWave, string>;

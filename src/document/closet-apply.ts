@@ -14,7 +14,8 @@ import {
   type ClosetHost,
 } from "./closet-actions.ts";
 import { sameBuilding, type Backbone, type RiserData } from "./closets.ts";
-import { riserLabelKey, riserLabelOffsets, withOverride, type LabelOffset } from "./overrides.ts";
+import { riserLabelKey, riserLabelOffsets, riserLabelWords, riserWordsKey, withOverride, type LabelOffset } from "./overrides.ts";
+import { buildRiserModel } from "./riser/riser-model.ts";
 import { cableTypeByCode, defaultCableTypes, type CableType } from "./cable-types.ts";
 import type { LinkAction } from "./links/actions.ts";
 import type { Closet as LinkCloset } from "./links/types.ts";
@@ -133,8 +134,10 @@ export function applyClosetAction<H extends ClosetHost>(host: H, action: ClosetA
     case "moveRiserLabel":
       // A dragged label is a hand change to the riser page: the overrides store keeps it (overrides.ts).
       return withOverride(host, riserLabelKey(labelKey(action)), movedLabel(action), action.by ?? "desk", now);
+    case "setRiserLabelWords":
+      return withOverride(host, riserWordsKey(labelKey(action)), labelWords(host, action), action.by ?? "desk", now);
     case "resetRiserLabels": {
-      const keys = Object.keys(riserLabelOffsets(host)).map(riserLabelKey);
+      const keys = [...Object.keys(riserLabelOffsets(host)).map(riserLabelKey), ...Object.keys(riserLabelWords(host)).map(riserWordsKey)];
       return keys.reduce((next, key) => withOverride(next, key, undefined), host);
     }
     default:
@@ -147,10 +150,23 @@ import { applyBackboneAction } from "./closet-backbone.ts";
 /** A label can move up to a foot from home; beyond that it is a typo, not a drag. */
 const MAX_LABEL_MOVE_IN = 12;
 
-function labelKey(action: Extract<ClosetAction, { type: "moveRiserLabel" }>): string {
+function labelKey(action: Extract<ClosetAction, { type: "moveRiserLabel" | "setRiserLabelWords" }>): string {
   const key = action.key.trim();
-  if (!key) throw new ClosetError("Pick a label on the riser to move");
+  if (!key) throw new ClosetError(action.type === "moveRiserLabel" ? "Pick a label on the riser to move" : "Pick a label on the riser to retype");
   return key;
+}
+
+/** His words, trimmed line by line, or undefined when they are empty or Plot's own. */
+function labelWords(host: ClosetHost, action: Extract<ClosetAction, { type: "setRiserLabelWords" }>): string | undefined {
+  const words = action.words.split("\n").map((line) => line.trim()).filter(Boolean).join("\n");
+  if (!words) return undefined;
+  if (words.length > 400) throw new ClosetError("Keep a riser label under 400 letters");
+  // A bare closet host (a test, a CLI step on closets alone) cannot draw a riser to compare with.
+  if (!("stencil" in host) || !("typicals" in host)) return words;
+  const group = buildRiserModel(host as unknown as Parameters<typeof buildRiserModel>[0]).groups.find((item) => item.key === action.key.trim());
+  if (!group) throw new ClosetError("That label is no longer on the riser");
+  const plot = [group.head, group.tags].filter(Boolean).join("\n");
+  return words.replace(/\s+/g, " ") === plot.replace(/\s+/g, " ") ? undefined : words;
 }
 
 /** The label's offset, or undefined when it is back where Plot puts it. */

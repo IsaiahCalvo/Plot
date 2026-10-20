@@ -90,7 +90,10 @@ export function showOnCss(document: PlotDocument, deviceIds: readonly string[]):
   return [
     `.detail-sheet .ds-hit${all} { fill: var(--accent-wash); fill-opacity: 0.4; stroke: var(--accent); stroke-width: 2px; vector-effect: non-scaling-stroke; }`,
     `.riser-sheet :is(line, path, ellipse, rect)${all} { stroke: var(--accent); stroke-width: 2px; vector-effect: non-scaling-stroke; }`,
-    `.riser-sheet text${all} { fill: var(--accent); stroke: none; font-weight: 700; }`,
+    // Color only: a heavier weight would widen the words and shift them on every pick (Visio keeps a picked shape's text as it is).
+    `.riser-sheet text${all} { fill: var(--accent); stroke: none; }`,
+    // A picked riser label's text block: maxGraph's selection box, one dashed pixel (VERTEX_SELECTION_DASHED).
+    `.riser-sheet rect.rs-label-box${all} { stroke-width: 1px; stroke-dasharray: 4 3; }`,
   ].join("\n");
 }
 
