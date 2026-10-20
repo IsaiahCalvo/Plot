@@ -151,9 +151,12 @@ export function openTextEditor(input: {
     // Readable while typing, as the plan's editor magnifies small text (READABLE_PX).
     const font = Math.max(screen.fontPx, EDIT_PX);
     const grow = font / Math.max(screen.fontPx, 1);
-    const width = Math.max(screen.width * grow + 24, 160);
-    const left = screen.align === "right" ? screen.left + screen.width - width : screen.left;
-    node.style.cssText = `position:fixed;left:${Math.max(4, left)}px;top:${screen.top}px;width:${width}px;min-height:${screen.height * grow}px;font-size:${font}px;text-align:${screen.align}`;
+    // Inside the desk's own box, so the rails never cover the start of a right-aligned label.
+    const room = document.querySelector<HTMLElement>("[data-desk]")?.getBoundingClientRect() ?? { left: 0, right: window.innerWidth };
+    const width = Math.min(Math.max(screen.width * grow + 24, 160), room.right - room.left - 8);
+    const want = screen.align === "right" ? screen.left + screen.width - width : screen.left;
+    const left = Math.min(Math.max(room.left + 4, want), room.right - 4 - width);
+    node.style.cssText = `position:fixed;left:${left}px;top:${screen.top}px;width:${width}px;min-height:${screen.height * grow}px;font-size:${font}px;text-align:${screen.align}`;
   } else {
     node.style.cssText = `left:${input.box.xIn * PX_PER_IN}px;top:${input.box.yIn * PX_PER_IN}px;width:${w * PX_PER_IN}px;min-height:${h * PX_PER_IN}px${input.box.sizePt ? `;font-size:${(input.box.sizePt / 9.75) * 13}px` : ""}`;
   }
