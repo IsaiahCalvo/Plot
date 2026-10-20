@@ -736,3 +736,16 @@
     flex-wrap: wrap;
   }
 }
+
+/* While a wire end is dragged, every terminal shows as a place to land (draw.io's connection points). */
+.te-svg.is-landing .te-hit {
+  stroke: var(--accent-mid);
+  stroke-width: 1px;
+  stroke-dasharray: 3 2;
+}
+
+.te-svg.is-landing .te-hit.is-over {
+  stroke: var(--accent);
+  stroke-width: 1.5px;
+  stroke-dasharray: none;
+}

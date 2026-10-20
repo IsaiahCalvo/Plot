@@ -28,6 +28,7 @@ Generated. "Existing conditions, field verify" prints when the wall is marked ex
 ## 3. Navigation and flow
 
 - **Works:** double-click a closet's column on a G Sheet opens its card (`data-open-closet`, `w2` walk `sheet-G2-dbl.png`). The card says "Floor 1. 27 Devices home here." and holds the four choices.
+- **Works (Oct 20, Visio's rules):** a click on a box picks what it holds, never the Viewport frame. A box on the plywood drags: the box and its conduit nipples move under the pointer, snapped to 2 in and stopped at the plywood's edge; Shift holds one axis, Esc puts it back, arrows nudge 2 in and Shift+arrow one screen pixel. The drop is the box's offset override, one undo step (`src/sheet/wall-box-drag.ts`). Rack gear stays in its rack unit. On a layout he draws himself the same moves hold, and a double-click, F2 or a typed letter edits a box's tag where it sits (`hand-gear-desk.ts`, `hand-gear-text.ts`). Walks: `scripts/visio-wall-walk.mjs`, `scripts/visio-hand-walk.mjs`.
 - **Missing:** a box on the wall should be pickable. Picking ACP-1-01's box should pick the ACP Device (same Ref), show its card in the right panel, and offer "Show on plan" and "Show panel layout (H02)". Wall decision 11 says a panel on the plan *is* the box on the wall; the UI should behave that way.
 - **Missing:** from a closet card, "Show riser", "Show wall layout", "Show patching rows".
 - Plan bubbles already say "See G02" for head-end gear (Schneider fidelity round 2). That printed cross-reference should also be a desk link.

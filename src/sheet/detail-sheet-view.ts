@@ -1,3 +1,4 @@
+import { bindWallBoxDrag } from "./wall-box-drag.ts";
 import { PAGE_DRAWING_SCALE } from "../document/paper-tokens.ts";
 import type { PlotDocument, Sheet } from "../document/model.ts";
 import { detailColumnsOf, isDetailSheet, typicalSheetOf, typicalsOnDetailSheet } from "../document/detail-sheets.ts";
@@ -145,20 +146,24 @@ function wallBoxHits(document: PlotDocument, columns: readonly WallColumn[], ite
     const byKey = new Map((boxes.get(column.closetKey) ?? []).map((box) => [box.item.key, box]));
     const { box, drawing } = column.column;
     return drawing.prims.map((prim) => {
-      const key = prim.t === "rect" && prim.tag ? /^(?:gear|item):(.+)$/.exec(prim.tag)?.[1] : undefined;
+      const found = prim.t === "rect" && prim.tag ? /^(gear|item):(.+)$/.exec(prim.tag) : null;
+      const key = found?.[2];
+      // A box on the plywood drags (wall-box-drag.ts); rack gear sits by rack unit.
+      const moves = found?.[1] === "gear" ? " data-wall-move" : "";
       const gear = key ? byKey.get(key) : undefined;
       if (!gear || prim.t !== "rect") return "";
       const x = item.x + (prim.x - box.x) * item.scale;
       const y = item.y + (prim.y - box.y) * item.scale;
       const own = gear.item.deviceId ? ` data-pick-device="${esc(gear.item.deviceId)}"` : "";
       const name = gear.item.tag ? `${gear.item.tag}, ${gear.item.label}` : gear.item.label;
-      return `<rect class="ds-hit ds-box-hit" stroke-width="0" data-wall-box="${esc(`${column.closetKey}/${gear.item.key}`)}"${own}${showsAttr(gear.shows)} x="${r(x)}" y="${r(y)}" width="${r(prim.w * item.scale)}" height="${r(prim.h * item.scale)}"><title>${esc(name)}</title></rect>`;
+      return `<rect class="ds-hit ds-box-hit" stroke-width="0" data-wall-box="${esc(`${column.closetKey}/${gear.item.key}`)}"${own}${moves}${showsAttr(gear.shows)} x="${r(x)}" y="${r(y)}" width="${r(prim.w * item.scale)}" height="${r(prim.h * item.scale)}"><title>${esc(moves ? `${name}. Drag to move it on the plywood.` : name)}</title></rect>`;
     }).join("");
   }).join("");
 }
 
 /** A G Sheet: its closets' columns, and a hit per column so a click opens that closet's settings. */
 function wallSheetSvg(document: PlotDocument, sheet: Sheet, box: { w: number; h: number }): string {
+  bindWallBoxDrag();
   const columns = isEnclosureScheduleSheet(document, sheet) ? [] : wallColumnsOnSheet(document, sheet);
   const items = wallSheetItems(document, sheet, box.w, box.h);
   const { slots } = wallFieldSlots(columns, box.w, box.h);

@@ -42,10 +42,11 @@
   stroke-width: 0.03;
 }
 
+/* The box itself moves under the pointer (hand-gear-desk.ts), so the drag wears only the pick's outline. */
 .hand-sheet .hand-hit.is-dragging {
-  fill: var(--accent-wash);
-  fill-opacity: 0.5;
-  stroke: var(--accent);
+  fill: transparent;
+  stroke: var(--select);
+  stroke-width: 0.03;
 }
 
 .hand-sheet .hand-ghost {
@@ -264,4 +265,41 @@
 .gear-fig .gear-port {
   fill: var(--ink-body);
   stroke: none;
+}
+
+/* A box's tag typed where the box sits (hand-gear-text.ts), as Visio edits a shape's text. */
+.hand-tag-edit {
+  position: fixed;
+  z-index: 40;
+  height: 24px;
+  padding: 0 var(--sp-1);
+  border: 1px solid var(--select);
+  border-radius: var(--r-control);
+  background: var(--panel);
+  color: var(--ink);
+  box-shadow: var(--shadow-float);
+  font: var(--weight-strong) var(--text-sm) / 1 var(--font-ui);
+  text-align: center;
+  outline: none;
+}
+
+.popover.hand-card {
+  transition: opacity 120ms ease;
+}
+
+.is-hand-tag-editing .popover.hand-card {
+  opacity: 0;
+  pointer-events: none;
+}
+
+/* Boxes on the wall layouts Plot draws (wall-box-drag.ts): a box on the plywood shows Visio's four-way
+   arrow and moves itself under the pointer; the drag wears only the pick's outline. */
+.wall-field-sheet .ds-box-hit[data-wall-move] {
+  cursor: move;
+}
+
+.wall-field-sheet .ds-box-hit.is-dragging {
+  fill: transparent;
+  stroke: var(--select);
+  stroke-width: 0.03;
 }

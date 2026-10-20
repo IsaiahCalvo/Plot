@@ -58,9 +58,12 @@ function rackAt(layout: HandLayout, rects: Map<string, Rect>, cx: number, cy: nu
   });
 }
 
-function onGrid(layout: HandLayout, part: HandPart, view: View, xIn: number, yIn: number): { xIn: number; yIn: number } {
+/** Finest step a nudge takes, real inches. */
+const FINE_IN = 1 / 16;
+
+function onGrid(layout: HandLayout, part: HandPart, view: View, xIn: number, yIn: number, fine?: number): { xIn: number; yIn: number } {
   const area = handArea(layout, view);
-  const step = GRID_IN[layout.kind];
+  const step = fine !== undefined && Number.isFinite(fine) ? Math.min(GRID_IN[layout.kind], Math.max(FINE_IN, fine)) : GRID_IN[layout.kind];
   return { xIn: clamp(snap(xIn, step), 0, Math.max(0, area.w - part.size.w)), yIn: clamp(snap(yIn, step), 0, Math.max(0, area.h - part.size.h)) };
 }
 
@@ -100,9 +103,10 @@ export function freeSpot(layout: HandLayout, part: HandPart, view: View): Landin
 /**
  * Where a part lands with its top-left at (xIn, yIn). `ignore`: the box
  * being moved. `want`: a rack named outright (the CLI's --rack and --u),
- * which must have the room or the step is refused.
+ * which must have the room or the step is refused. `step`: a snap finer than
+ * the grid, real inches (Visio's Shift+arrow nudge), never under 1/16 in.
  */
-export function settle(layout: HandLayout, part: HandPart, view: View, xIn: number, yIn: number, ignore?: string, want?: { rack: string; u?: number }): Landing {
+export function settle(layout: HandLayout, part: HandPart, view: View, xIn: number, yIn: number, ignore?: string, want?: { rack: string; u?: number }, step?: number): Landing {
   const n = part.units ?? 1;
   if (want) {
     const rack = findBox(layout, want.rack);
@@ -125,8 +129,8 @@ export function settle(layout: HandLayout, part: HandPart, view: View, xIn: numb
       const fromTop = Math.round((yIn - rails.y) / U_IN);
       const u = freeU(layout, rack, n, clamp(units - fromTop - n + 1, 1, Math.max(1, units - n + 1)), ignore);
       if (u !== null) return { xIn: 0, yIn: 0, rack: { box: rack.id, u } };
-      return { ...onGrid(layout, part, view, rects.get(rack.id)!.x + rects.get(rack.id)!.w + 4, yIn), said: `${rack.tag || "The rack"} has no room for ${n}U, so it sits on the wall beside it.` };
+      return { ...onGrid(layout, part, view, rects.get(rack.id)!.x + rects.get(rack.id)!.w + 4, yIn, step), said: `${rack.tag || "The rack"} has no room for ${n}U, so it sits on the wall beside it.` };
     }
   }
-  return onGrid(layout, part, view, xIn, yIn);
+  return onGrid(layout, part, view, xIn, yIn, step);
 }

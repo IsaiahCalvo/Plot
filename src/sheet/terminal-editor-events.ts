@@ -14,7 +14,7 @@ import {
   scheduleRender,
   sendWiring,
 } from "./terminal-editor.ts";
-import { bindTerminalDrags } from "./terminal-editor-drag.ts";
+import { bindTerminalDrags, cancelTerminalDrag } from "./terminal-editor-drag.ts";
 import { bindStageGestures, stageKey } from "./terminal-editor-gestures.ts";
 import { currentLibrary, savePartToLibraryFile } from "./typicals-library-client.ts";
 
@@ -120,6 +120,8 @@ function onKey(event: KeyboardEvent): void {
   const text = el instanceof HTMLInputElement ? el : null;
   if (event.key === "Escape") {
     event.preventDefault();
+    // A drag under way is called off first (draw.io: Esc resets the handler), and the editor stays.
+    if (cancelTerminalDrag()) return;
     if (text && text.value !== (text.dataset.was ?? "")) text.value = text.dataset.was ?? "";
     else if (state.confirmDelete || state.savingAs) {
       state.confirmDelete = null;

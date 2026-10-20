@@ -1,9 +1,14 @@
 import { viewportBoxInches } from "../document/sheet.ts";
-import { boxPart, boxRects, findBox, handArea, type HandBox, type HandLayout } from "../document/hand-gear.ts";
+import { boxPart, boxRects, findBox, GRID_IN, handArea, type HandBox, type HandLayout } from "../document/hand-gear.ts";
+import { movedLayout } from "../document/hand-gear-actions.ts";
+import { handSheetItem } from "../document/hand-gear-draw.ts";
 import { settle, type Landing } from "../document/hand-gear-snap.ts";
+import { generatedColumnSvg } from "../document/typical-drawing-svg.ts";
 import type { HandPart } from "../document/hand-parts.ts";
 import { sheetHost } from "./sheet-manage.ts";
 import { deletePicked, handPick, handSheetOf, runHand, setHandPick, syncHandCard } from "./hand-gear-pick.ts";
+import { editTagInPlace, startsTyping } from "./hand-gear-text.ts";
+import { hitsSvg } from "./hand-gear-view.ts";
 
 /**
  * Pick, drag and delete boxes on a layout he draws himself (BUILD-PLAN
@@ -68,6 +73,31 @@ export function landedWords(sheet: Sheetish, label: string, at: Landing): string
   return `${label} sits in ${rack?.tag || "the rack"} at U${at.rack.u}`;
 }
 
+/** The camera's paper inches per screen pixel on a hand sheet, for Shift+arrow's one-pixel nudge. */
+function inchesPerPixel(svg: SVGSVGElement): number {
+  const a = svgPoint(svg, 0, 0), b = svgPoint(svg, 1, 0);
+  return a && b ? Math.abs(b.x - a.x) : 0;
+}
+
+/**
+ * Paint the drawing and its hit boxes from a layout he has not dropped yet,
+ * so the box he drags is the box itself, drawn where the drop leaves it
+ * (draw.io moves the cells live, `maxLivePreview`; Visio moves the shape).
+ * Null paints the job's own layout back.
+ */
+function paintLive(svg: SVGSVGElement, sheet: Sheetish, layout: HandLayout | null, dragging: string | null): void {
+  const live = layout ? { ...sheet, handLayout: layout } : sheet;
+  const item = handSheetItem(live, viewportBoxInches(live));
+  const art = svg.querySelector("g.ds-generated");
+  if (art && item) art.outerHTML = generatedColumnSvg(item);
+  const hits = svg.querySelector(".hand-hits");
+  if (hits) hits.innerHTML = hitsSvg(live);
+  if (dragging) svg.querySelector(`[data-hand-box="${CSS.escape(dragging)}"]`)?.classList.add("is-dragging");
+}
+
+/** The drag under way, so Esc can call it off (Visio and draw.io: Esc during a drag puts the shape back). */
+let cancelDrag: (() => void) | null = null;
+
 function startDrag(event: PointerEvent, svg: SVGSVGElement, hit: SVGRectElement): void {
   const host = sheetHost.peek();
   const sheet = handSheetOf(host?.document(), svg.dataset.handSheet);
@@ -75,37 +105,68 @@ function startDrag(event: PointerEvent, svg: SVGSVGElement, hit: SVGRectElement)
   const part = box ? boxPart(box) : undefined;
   const start = svgPoint(svg, event.clientX, event.clientY);
   if (!sheet || !box || !part || !start) return;
+  // A click on the box takes the keys back from the card, so Delete and the arrows reach the box.
+  if (document.activeElement instanceof HTMLElement && document.activeElement.closest("[data-hand-card]")) document.activeElement.blur();
   const from = { x: Number(hit.getAttribute("x")), y: Number(hit.getAttribute("y")) };
   const sx = event.clientX, sy = event.clientY;
   let dragging = false;
   let last: { real: { x: number; y: number }; at: Landing } | null = null;
+  let shown: string | null = null;
+  let frame = 0;
+  let pending: { vx: number; vy: number } | null = null;
+  const paint = (): void => {
+    frame = 0;
+    if (!pending) return;
+    const { vx, vy } = pending;
+    pending = null;
+    last = landingAt(sheet, part, vx, vy, box.id);
+    const moved = movedLayout(sheet.handLayout, viewportBoxInches(sheet), box, last.real.x, last.real.y);
+    const key = JSON.stringify(moved.layout.boxes.find((b) => b.id === box.id));
+    if (key === shown) return;
+    shown = key;
+    paintLive(svg, sheet, moved.layout, box.id);
+  };
   const move = (e: PointerEvent): void => {
     if (!dragging && Math.hypot(e.clientX - sx, e.clientY - sy) < SLOP_PX) return;
     dragging = true;
     const p = svgPoint(svg, e.clientX, e.clientY);
     if (!p) return;
-    const vx = from.x + p.x - start.x, vy = from.y + p.y - start.y;
-    hit.setAttribute("x", String(vx));
-    hit.setAttribute("y", String(vy));
-    hit.classList.add("is-dragging");
-    last = landingAt(sheet, part, vx, vy, box.id);
-    showGhost(svg, landingRect(sheet, part, last.at));
+    let dx = p.x - start.x, dy = p.y - start.y;
+    // Shift holds the move to one axis, the longer one (Visio "hold down SHIFT while you drag"; draw.io isConstrainedEvent).
+    if (e.shiftKey) {
+      if (Math.abs(dx) > Math.abs(dy)) dy = 0;
+      else dx = 0;
+    }
+    pending = { vx: from.x + dx, vy: from.y + dy };
+    if (!frame) frame = requestAnimationFrame(paint);
   };
-  const done = (e: PointerEvent): void => {
+  const stop = (): void => {
     window.removeEventListener("pointermove", move, true);
     window.removeEventListener("pointerup", done, true);
     window.removeEventListener("pointercancel", done, true);
+    if (frame) cancelAnimationFrame(frame);
+    frame = 0;
+    cancelDrag = null;
     showGhost(svg, null);
-    hit.classList.remove("is-dragging");
+  };
+  const putBack = (): void => {
+    stop();
+    if (shown !== null) paintLive(svg, sheet, null, null);
+    setHandPick({ sheetId: sheet.id, boxId: box.id });
+  };
+  const done = (e: PointerEvent): void => {
+    if (pending) paint();
+    stop();
     if (!dragging || e.type === "pointercancel" || !last) {
       if (!dragging) setHandPick({ sheetId: sheet.id, boxId: box.id });
-      else { hit.setAttribute("x", String(from.x)); hit.setAttribute("y", String(from.y)); }
+      else putBack();
       return;
     }
     setHandPick({ sheetId: sheet.id, boxId: box.id });
     const ok = runHand([{ type: "moveHandBox", sheetId: sheet.id, box: box.id, xIn: last.real.x, yIn: last.real.y }], "Move a box", landedWords(sheet, box.tag || part.label, last.at));
-    if (!ok) { hit.setAttribute("x", String(from.x)); hit.setAttribute("y", String(from.y)); }
+    if (!ok) putBack();
   };
+  cancelDrag = putBack;
   window.addEventListener("pointermove", move, true);
   window.addEventListener("pointerup", done, true);
   window.addEventListener("pointercancel", done, true);
@@ -113,7 +174,7 @@ function startDrag(event: PointerEvent, svg: SVGSVGElement, hit: SVGRectElement)
 
 const typing = (target: EventTarget | null) => target instanceof HTMLElement && (target.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName));
 
-function nudge(key: string, big: boolean): boolean {
+function nudge(key: string, fine: boolean): boolean {
   const pick = handPick();
   const host = sheetHost.peek();
   const sheet = handSheetOf(host?.document(), pick?.sheetId);
@@ -126,10 +187,15 @@ function nudge(key: string, big: boolean): boolean {
     runHand([{ type: "moveHandBox", sheetId: sheet.id, box: box.id, rack: box.rack.box, u }], "Move a box", `${label} sits at U${u}`);
     return true;
   }
-  const step = (sheet.handLayout.kind === "wall" ? 2 : 0.5) * (big ? 6 : 1);
+  // Arrows nudge a grid step, Shift+arrow one screen pixel (Visio: "hold down SHIFT while pressing an arrow key").
+  const grid = GRID_IN[sheet.handLayout.kind];
+  const svg = document.querySelector<SVGSVGElement>(`svg[data-hand-sheet="${CSS.escape(sheet.id)}"]`);
+  const pixel = fine && svg ? inchesPerPixel(svg) / handArea(sheet.handLayout, viewportBoxInches(sheet)).s : 0;
+  // On sixteenths, so a nudged box never sits at 50.2239 in.
+  const step = fine ? Math.max(1 / 16, Math.round(pixel * 16) / 16) : grid;
   const dx = key === "ArrowLeft" ? -step : key === "ArrowRight" ? step : 0;
   const dy = key === "ArrowUp" ? -step : key === "ArrowDown" ? step : 0;
-  runHand([{ type: "moveHandBox", sheetId: sheet.id, box: box.id, xIn: box.xIn + dx, yIn: box.yIn + dy }], "Move a box", `Moved ${label}`);
+  runHand([{ type: "moveHandBox", sheetId: sheet.id, box: box.id, xIn: box.xIn + dx, yIn: box.yIn + dy, ...(fine ? { step } : {}) }], "Move a box", `Moved ${label}`);
   return true;
 }
 
@@ -159,12 +225,27 @@ export function bindHandGearDesk(): void {
     if (handPick() && !target.closest("[data-hand-card]")) setHandPick(null);
   }, true);
   window.addEventListener("keydown", (event) => {
-    if (!handPick() || typing(event.target) || event.ctrlKey || event.metaKey || event.altKey) return;
+    if (event.key === "Escape" && cancelDrag) { cancelDrag(); event.preventDefault(); event.stopPropagation(); return; }
+    const pick = handPick();
+    if (!pick || typing(event.target) || event.ctrlKey || event.metaKey || event.altKey) return;
     let done = false;
     if (event.key === "Delete" || event.key === "Backspace") { deletePicked(); done = true; }
     else if (event.key === "Escape") { setHandPick(null); done = true; }
     else if (event.key.startsWith("Arrow")) done = nudge(event.key, event.shiftKey);
+    // F2 edits the picked box's tag; typing a letter starts a new one (Visio: "When a shape is selected and you start typing").
+    else if (event.key === "F2") done = editTagInPlace(pick);
+    else if (startsTyping(event)) done = editTagInPlace(pick, event.key);
     if (done) { event.preventDefault(); event.stopPropagation(); }
+  }, true);
+  // A double-click on a box edits its tag where it sits (Visio: "double-click the shape that you want to edit").
+  window.addEventListener("dblclick", (event) => {
+    const target = event.target instanceof Element ? event.target : null;
+    const hit = target?.closest<SVGRectElement>("[data-hand-box]") ?? (target?.closest("[data-desk]") ? boxUnder(event.clientX, event.clientY) : null);
+    const svg = hit?.closest<SVGSVGElement>("svg[data-hand-sheet]");
+    if (!hit || !svg) return;
+    event.preventDefault();
+    event.stopPropagation();
+    editTagInPlace({ sheetId: svg.dataset.handSheet ?? "", boxId: hit.dataset.handBox ?? "" });
   }, true);
   // The card follows its box across repaints, and goes when the box or its Sheet leaves the desk.
   new MutationObserver(() => { if (handPick()) requestAnimationFrame(syncHandCard); }).observe(document.body, { childList: true, subtree: true });

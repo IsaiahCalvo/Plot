@@ -24,7 +24,7 @@ const r = (value: number): string => String(Math.round(value * 1000) / 1000);
 
 const LAYER = { plywood: 0, trough: 1, box: 2, rack: 2, rackGear: 3 } as const;
 
-function hitsSvg(sheet: Sheet & { handLayout: HandLayout }): string {
+export function hitsSvg(sheet: Sheet & { handLayout: HandLayout }): string {
   const layout = sheet.handLayout;
   const area = handArea(layout, viewportBoxInches(sheet));
   const rects = boxRects(layout);
