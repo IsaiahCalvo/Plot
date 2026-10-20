@@ -2,7 +2,7 @@ import type { PlotDocument, Sheet } from "../document/model.ts";
 import type { RiserItem, RiserTrace } from "../document/riser/riser-items.ts";
 import { isRiserSheet, riserItemsForSheet } from "../document/riser/riser-sheets.ts";
 import { viewportBoxInches } from "../document/sheet.ts";
-import { textRuns } from "../document/riser/print-riser.ts";
+import { runsWidth, textRuns } from "../document/riser/print-riser.ts";
 import { rememberRiserDocument } from "./riser-trace.ts";
 
 /**
@@ -41,7 +41,7 @@ function textSvg(item: Extract<RiserItem, { kind: "text" }>, attrs: string): str
   return `<text class="${cls}"${attrs}${label} x="${r(item.x)}" y="${r(item.y)}" font-size="${size}" text-anchor="${item.anchor}">${body}</text>`;
 }
 
-function itemSvg(item: RiserItem): string {
+export function itemSvg(item: RiserItem): string {
   const attrs = traceAttrs(item.trace);
   switch (item.kind) {
     case "line":
@@ -69,6 +69,43 @@ function closetHits(items: readonly RiserItem[]): string {
     .join("");
 }
 
+/** A label's text block in Viewport inches. */
+export type LabelBox = { readonly x: number; readonly y: number; readonly w: number; readonly h: number };
+
+/** Room around the words, so the block is easy to grab and its outline clears the letters. */
+const PAD_IN = 0.02;
+
+/**
+ * Each draggable label's whole text block, by group key. Visio and draw.io
+ * pick a text block anywhere inside it, not only on a letter's ink, and show
+ * the pick as a box around it (maxGraph `VertexHandler`).
+ */
+export function labelBoxes(items: readonly RiserItem[]): Map<string, LabelBox> {
+  const out = new Map<string, { x0: number; y0: number; x1: number; y1: number }>();
+  for (const item of items) {
+    if (item.kind !== "text" || !item.label) continue;
+    const w = runsWidth(textRuns(item), item.bold);
+    const size = item.sizePt / 72;
+    const x0 = item.anchor === "end" ? item.x - w : item.anchor === "middle" ? item.x - w / 2 : item.x;
+    const was = out.get(item.label);
+    const box = { x0: x0 - PAD_IN, y0: item.y - size * 0.8 - PAD_IN, x1: x0 + w + PAD_IN, y1: item.y + size * 0.25 + PAD_IN };
+    out.set(item.label, was ? { x0: Math.min(was.x0, box.x0), y0: Math.min(was.y0, box.y0), x1: Math.max(was.x1, box.x1), y1: Math.max(was.y1, box.y1) } : box);
+  }
+  return new Map([...out].map(([key, b]) => [key, { x: b.x0, y: b.y0, w: b.x1 - b.x0, h: b.y1 - b.y0 }]));
+}
+
+/** The grab box over one label: it carries the group's trace, so hover, click, drag and double-click treat it as the words. */
+export function labelBoxSvg(key: string, box: LabelBox): string {
+  return `<rect class="rs-label-box" data-riser-group="${esc(key)}" data-riser-label="${esc(key)}" x="${r(box.x)}" y="${r(box.y)}" width="${r(box.w)}" height="${r(box.h)}"/>`;
+}
+
+/** One group's lines, ticks and words, with its label's grab box on top: what a live drag redraws. */
+export function riserGroupSvg(items: readonly RiserItem[], key: string): string {
+  const own = items.filter((item) => item.trace?.kind === "group" && item.trace.key === key);
+  const box = labelBoxes(own).get(key);
+  return own.map(itemSvg).join("") + (box ? labelBoxSvg(key, box) : "");
+}
+
 export function renderRiserSheetSvg(input: { document: PlotDocument; sheet: Sheet }): string {
   if (!isRiserSheet(input.sheet)) return "";
   rememberRiserDocument(input.document);
@@ -80,6 +117,6 @@ export function renderRiserSheetSvg(input: { document: PlotDocument; sheet: Shee
   return `<svg class="riser-sheet" viewBox="0 0 ${r(box.w)} ${r(box.h)}" width="100%" height="100%" preserveAspectRatio="none" aria-label="${esc(input.sheet.titleBlock.drawingTitle || input.sheet.name)}">
       <rect class="ds-paper" x="0" y="0" width="${r(box.w)}" height="${r(box.h)}"/>
       ${closetHits(items)}
-      ${items.map(itemSvg).join("")}${empty}
+      ${items.map(itemSvg).join("")}${[...labelBoxes(items)].map(([key, one]) => labelBoxSvg(key, one)).join("")}${empty}
     </svg>`;
 }

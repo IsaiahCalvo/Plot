@@ -170,7 +170,11 @@ function columnGeom(x: number, colW: number, span: number, f: number, boxW: numb
 
 function rows(groups: readonly RiserGroup[], widthUnits: number): GroupRow[] {
   return groups.map((group) => {
-    const lines = [...wrapHead(group.head, widthUnits / 72, U.textPt), ...wrapLabel(group.tags, widthUnits / 72, U.textPt)];
+    const width = widthUnits / 72;
+    // His retyped label keeps his line breaks and wraps only a line too long for the column.
+    const lines = group.words
+      ? group.words.split("\n").flatMap((line) => (line.trim() ? wrapLabel(line.trim(), width, U.textPt) : []))
+      : [...wrapHead(group.head, width, U.textPt), ...wrapLabel(group.tags, width, U.textPt)];
     return { group, lines, h: lines.length * U.linePitch + U.rowGap };
   });
 }

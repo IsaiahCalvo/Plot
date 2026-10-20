@@ -35,10 +35,12 @@ export type ClosetAction =
   | { readonly type: "setSheetBuilding"; readonly sheetId: string; readonly building: string }
   /** Move a group's label on the riser, in inches off where Plot puts it; 0, 0 puts it back. */
   | { readonly type: "moveRiserLabel"; readonly key: string; readonly dxIn: number; readonly dyIn: number; readonly by?: "desk" | "cli" }
+  /** His own words for a riser label; empty or Plot's own words puts Plot's back. */
+  | { readonly type: "setRiserLabelWords"; readonly key: string; readonly words: string; readonly by?: "desk" | "cli" }
   /** Put every dragged riser label back where Plot puts it. */
   | { readonly type: "resetRiserLabels" };
 
-const TYPES = new Set<string>(["setMainCloset", "addBackbone", "editBackbone", "deleteBackbone", "setRiserSystems", "setSheetBuilding", "moveRiserLabel", "resetRiserLabels"]);
+const TYPES = new Set<string>(["setMainCloset", "addBackbone", "editBackbone", "deleteBackbone", "setRiserSystems", "setSheetBuilding", "moveRiserLabel", "setRiserLabelWords", "resetRiserLabels"]);
 
 export function isClosetAction(action: { readonly type: string }): action is ClosetAction {
   return TYPES.has(action.type);

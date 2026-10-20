@@ -1,4 +1,10 @@
-import { riserLabelOffsets } from "../document/overrides.ts";
+import { applyClosetAction } from "../document/closet-apply.ts";
+import { nudgeDelta } from "../document/drawing-geometry.ts";
+import { isTextEntryTarget } from "../document/history.ts";
+import { riserLabelOffsets, riserLabelWords, type LabelOffset } from "../document/overrides.ts";
+import { drawSource } from "../document/recipes/page-state.ts";
+import { riserItemsForSheet } from "../document/riser/riser-sheets.ts";
+import { findSheet } from "../document/sheet.ts";
 import { findCloset, closetLabelIn, closetPlanOf } from "../document/closets.ts";
 import type { PlotDocument } from "../document/model.ts";
 import { backboneText } from "../document/riser/riser-draw-backbones.ts";
@@ -8,15 +14,17 @@ import { drawingNumber } from "../document/sheet.ts";
 import { openLeftPanel } from "../shell/chrome-state.ts";
 import { repaintApp } from "../shell/contracts.ts";
 import { panelAction } from "../shell/selection-panel.ts";
-import { pickDevices, withPicked } from "../shell/show-on.ts";
+import { pickDevices, pickedDeviceIds, withPicked } from "../shell/show-on.ts";
 import { selection } from "../shell/contracts.ts";
 import { editHost } from "./edit-spec.ts";
+import { labelBoxes, riserGroupSvg, type LabelBox } from "./riser-sheet-view.ts";
+import { isEditingText, openTextEditor } from "./text-edit.ts";
 
 /**
  * Every riser line traces back to real cables. Hover lights the whole run;
- * a click picks its Devices and says what it carries and where; a double-click on a group opens
- * its plan Sheet with those Devices selected, and on a Closet or backbone
- * opens the Closets panel.
+ * a click picks its Devices and says what it carries and where; a double-click on a group's line opens
+ * its plan Sheet with those Devices selected, on its words types over them in place (Visio), and on a
+ * Closet or backbone opens the Closets panel.
  */
 
 let current: PlotDocument | null = null;
@@ -53,7 +61,7 @@ export function describeTrace(document: PlotDocument, attr: string, value: strin
     const devices = document.devices.filter((device) => group.deviceIds.includes(device.id));
     const closet = findCloset(plan, group.closetId);
     const sheets = [...new Set(devices.flatMap((device) => (device.placement.kind === "placed" ? [drawingNumber(device.placement.sheetId)] : [])))];
-    return `${tagRange(devices)}: ${group.missing ? "no cable set" : group.cableText} to ${closet ? closetLabelIn(closet, plan.closets) : "its closet"}${sheets.length ? `, on ${sheets.join(", ")}` : ""}. Double-click to see them on the plan. Drag the label to move it.`;
+    return `${tagRange(devices)}: ${group.missing ? "no cable set" : group.cableText} to ${closet ? closetLabelIn(closet, plan.closets) : "its closet"}${sheets.length ? `, on ${sheets.join(", ")}` : ""}. Double-click the words to change them, or the line to see them on the plan. Drag the words to move them.`;
   }
   if (attr === "data-riser-backbone") {
     const backbone = plan.backbones.find((item) => item.id === value);
@@ -67,66 +75,345 @@ export function describeTrace(document: PlotDocument, attr: string, value: strin
 
 /**
  * Dragging a group's label moves it on the riser (one undo step), so he can
- * clear a crowded spot. The label's lines move together; the branch keeps
- * its tick and stretches to meet the label.
+ * clear a crowded spot. Visio and draw.io keep a connector glued while its
+ * shape moves, so the branch, its slash and its leader are redrawn under the
+ * pointer each frame, from the same code that draws the page: letting go
+ * changes nothing on screen. As in maxGraph's `SelectionHandler`:
+ * - the label snaps to line up with another label's edge, or back home, with
+ *   a guide line drawn while it holds (`Guide`, tolerance half a grid step);
+ * - Shift keeps the move level or plumb (`isConstrainedEvent`);
+ * - Alt turns snapping off (`isGridEnabledEvent`);
+ * - Esc puts it back where it was (`escapeHandler`).
  */
-let drag: { key: string; svg: SVGSVGElement; x: number; y: number; dx: number; dy: number; moved: boolean; pointer: number } | null = null;
+type Drag = {
+  key: string;
+  svg: SVGSVGElement;
+  sheetId: string;
+  x: number;
+  y: number;
+  was: LabelOffset;
+  home: LabelBox;
+  others: LabelBox[];
+  at: LabelOffset;
+  moved: boolean;
+  pointer: number;
+  frame: number;
+};
+let drag: Drag | null = null;
 let justDragged = false;
+/** The label his last click picked (Visio picks the shape): F2, Enter and the arrows act on it. */
+let picked: string | null = null;
 
-function svgDelta(svg: SVGSVGElement, dxPx: number, dyPx: number): { dx: number; dy: number } {
+/** Screen px a label snaps from, as maxGraph's guides take half of draw.io's 10 px grid. */
+const SNAP_PX = 5;
+/** Plot keeps a label within a foot of home (closet-apply.ts). */
+const MAX_IN = 12;
+
+function inchesPerPx(page: SVGSVGElement): number {
+  const svg = page.isConnected ? page : document.querySelector<SVGSVGElement>("svg.riser-sheet") ?? page;
   const m = svg.getScreenCTM();
-  return m ? { dx: dxPx / m.a, dy: dyPx / m.d } : { dx: 0, dy: 0 };
+  return m && m.a > 0 ? 1 / m.a : 0;
 }
 
-function labelsOf(key: string): SVGTextElement[] {
-  return [...document.querySelectorAll<SVGTextElement>(`.riser-sheet text[data-riser-label="${CSS.escape(key)}"]`)];
+function sheetOf(id: string) {
+  return current ? findSheet(current, id) : undefined;
+}
+
+/** The label's own box with no offset, and every other label's box where it sits now. */
+function boxesFor(key: string, sheetId: string, was: LabelOffset): { home: LabelBox; others: LabelBox[] } | null {
+  const sheet = sheetOf(sheetId);
+  if (!current || !sheet) return null;
+  const boxes = labelBoxes(riserItemsForSheet(current, sheet));
+  const mine = boxes.get(key);
+  if (!mine) return null;
+  const home = { ...mine, x: mine.x - was.dxIn, y: mine.y - was.dyIn };
+  return { home, others: [...boxes].filter(([other]) => other !== key).map(([, box]) => box) };
+}
+
+/** The nearest line within reach: how far to shift `edges` to sit on one of `lines`. */
+function nearest(edges: readonly number[], lines: readonly number[], reach: number): { shift: number; line: number } | null {
+  let best: { shift: number; line: number } | null = null;
+  for (const edge of edges) {
+    for (const line of lines) {
+      const shift = line - edge;
+      if (Math.abs(shift) <= reach && (!best || Math.abs(shift) < Math.abs(best.shift))) best = { shift, line };
+    }
+  }
+  return best;
+}
+
+function clearGuides(svg: SVGSVGElement): void {
+  document.querySelectorAll(".riser-sheet .rs-guide").forEach((el) => el.remove());
+}
+
+function drawGuides(page: SVGSVGElement, gx: number | null, gy: number | null): void {
+  const svg = page.isConnected ? page : document.querySelector<SVGSVGElement>("svg.riser-sheet");
+  if (!svg) return;
+  clearGuides(svg);
+  const view = svg.viewBox.baseVal;
+  const ns = "http://www.w3.org/2000/svg";
+  const add = (x1: number, y1: number, x2: number, y2: number): void => {
+    const el = document.createElementNS(ns, "line");
+    el.setAttribute("class", "rs-guide");
+    el.setAttribute("x1", String(x1));
+    el.setAttribute("y1", String(y1));
+    el.setAttribute("x2", String(x2));
+    el.setAttribute("y2", String(y2));
+    svg.append(el);
+  };
+  if (gx !== null) add(gx, 0, gx, view.height);
+  if (gy !== null) add(0, gy, view.width, gy);
+}
+
+/** Where the label goes for this pointer: constrained with Shift, snapped unless Alt. */
+function placeFor(d: Drag, event: PointerEvent): { at: LabelOffset; gx: number | null; gy: number | null } {
+  const per = inchesPerPx(d.svg);
+  let dx = (event.clientX - d.x) * per;
+  let dy = (event.clientY - d.y) * per;
+  if (event.shiftKey) {
+    if (Math.abs(dx) > Math.abs(dy)) dy = 0;
+    else dx = 0;
+  }
+  let ox = d.was.dxIn + dx;
+  let oy = d.was.dyIn + dy;
+  let gx: number | null = null;
+  let gy: number | null = null;
+  if (!event.altKey) {
+    const reach = SNAP_PX * per;
+    const box = { x: d.home.x + ox, y: d.home.y + oy, w: d.home.w, h: d.home.h };
+    // A Shift move stays on its axis: only the free axis snaps.
+    if (!(event.shiftKey && dx === 0)) {
+      const hit = nearest([box.x, box.x + box.w], [d.home.x, d.home.x + d.home.w, ...d.others.flatMap((o) => [o.x, o.x + o.w])], reach);
+      if (hit) {
+        ox += hit.shift;
+        gx = hit.line;
+      }
+    }
+    if (!(event.shiftKey && dy === 0)) {
+      const hit = nearest([box.y, box.y + box.h], [d.home.y, d.home.y + d.home.h, ...d.others.flatMap((o) => [o.y, o.y + o.h])], reach);
+      if (hit) {
+        oy += hit.shift;
+        gy = hit.line;
+      }
+    }
+  }
+  const clamp = (v: number): number => Math.max(-MAX_IN, Math.min(MAX_IN, v));
+  return { at: { dxIn: clamp(ox), dyIn: clamp(oy) }, gx, gy };
+}
+
+/** Redraw one group's lines and words as they would be with this offset: the glued branch follows its label. */
+function redrawGroup(page: SVGSVGElement, key: string, sheetId: string, at: LabelOffset): void {
+  const sheet = sheetOf(sheetId);
+  // A repaint mid-drag (the pick above) puts a new riser on the page.
+  const svg = page.isConnected ? page : document.querySelector<SVGSVGElement>("svg.riser-sheet");
+  if (!svg) return;
+  if (!current || !sheet) return;
+  const preview = applyClosetAction(current, { type: "moveRiserLabel", key, dxIn: at.dxIn, dyIn: at.dyIn });
+  const markup = riserGroupSvg(riserItemsForSheet(preview, sheet), key);
+  const old = [...svg.querySelectorAll(`[data-riser-group="${CSS.escape(key)}"]`)].filter((el) => !el.matches("[data-open-closet]"));
+  const first = old[0];
+  if (!first) return;
+  const holder = document.createElementNS("http://www.w3.org/2000/svg", "g");
+  holder.innerHTML = markup;
+  const fresh = [...holder.childNodes];
+  first.before(...fresh);
+  old.forEach((el) => el.remove());
+  // Keep the hover and pick look on the redrawn run.
+  fresh.forEach((el) => el instanceof Element && el.classList.add("is-traced"));
+}
+
+function deskSheetId(svg: Element): string {
+  return svg.closest<HTMLElement>("[data-sheet-id]")?.dataset.sheetId ?? document.querySelector<HTMLElement>("[data-desk]")?.dataset.sheetId ?? "";
+}
+
+/** A locked page draws the job as it stood: its labels stay put until he unlocks it. */
+function lockedPage(sheetId: string): boolean {
+  const sheet = sheetOf(sheetId);
+  return !!current && !!sheet && drawSource(current, sheet).locked;
 }
 
 function onLabelDown(event: PointerEvent): void {
-  const el = event.target instanceof Element ? event.target.closest<SVGTextElement>(".riser-sheet text[data-riser-label]") : null;
+  const el = event.target instanceof Element ? event.target.closest<SVGElement>(".riser-sheet [data-riser-label]") : null;
   const svg = el?.closest<SVGSVGElement>("svg.riser-sheet");
-  if (!el || !svg || event.button !== 0 || !current) return;
-  drag = { key: el.dataset.riserLabel ?? "", svg, x: event.clientX, y: event.clientY, dx: 0, dy: 0, moved: false, pointer: event.pointerId };
+  if (!el || !svg || event.button !== 0 || !current || isEditingText()) return;
+  const key = el.dataset.riserLabel ?? "";
+  const sheetId = deskSheetId(svg);
+  const was = riserLabelOffsets(current)[key] ?? { dxIn: 0, dyIn: 0 };
+  const boxes = boxesFor(key, sheetId, was);
+  if (!boxes) return;
+  drag = { key, svg, sheetId, x: event.clientX, y: event.clientY, was, ...boxes, at: was, moved: false, pointer: event.pointerId, frame: 0 };
 }
 
 function onLabelMove(event: PointerEvent): void {
-  if (!drag || event.pointerId !== drag.pointer) return;
-  if (!drag.moved && Math.hypot(event.clientX - drag.x, event.clientY - drag.y) < 4) return;
-  drag.moved = true;
+  const d = drag;
+  if (!d || event.pointerId !== d.pointer) return;
+  if (!d.moved && Math.hypot(event.clientX - d.x, event.clientY - d.y) < 4) return;
   event.preventDefault();
   event.stopPropagation();
-  const { dx, dy } = svgDelta(drag.svg, event.clientX - drag.x, event.clientY - drag.y);
-  drag.dx = dx;
-  drag.dy = dy;
-  for (const el of labelsOf(drag.key)) el.setAttribute("transform", `translate(${dx} ${dy})`);
+  if (!d.moved && lockedPage(d.sheetId)) {
+    drag = null;
+    editHost.peek()?.say("This page is locked. Unlock it in the right panel to move its labels.");
+    return;
+  }
+  d.moved = true;
+  document.documentElement.classList.add("is-riser-dragging");
+  // Visio picks the shape it drags: the label's Devices become the pick, so it stays picked after the drop.
+  const group = groupOf(d.key);
+  picked = d.key;
+  if (group && !pickedNow(group)) pickDevices(current!, group.deviceIds, d.sheetId, true);
+  const place = placeFor(d, event);
+  d.at = place.at;
+  drawGuides(d.svg, place.gx, place.gy);
+  if (d.frame) return;
+  d.frame = requestAnimationFrame(() => {
+    d.frame = 0;
+    if (drag === d) redrawGroup(d.svg, d.key, d.sheetId, d.at);
+  });
+}
+
+function endDrag(d: Drag): void {
+  if (d.frame) cancelAnimationFrame(d.frame);
+  clearGuides(d.svg);
+  document.documentElement.classList.remove("is-riser-dragging");
 }
 
 function onLabelUp(event: PointerEvent): void {
-  if (!drag || event.pointerId !== drag.pointer) return;
-  const done = drag;
+  const d = drag;
+  if (!d || event.pointerId !== d.pointer) return;
   drag = null;
-  if (!done.moved || !current) return;
+  endDrag(d);
+  if (!d.moved || !current) return;
   event.preventDefault();
   event.stopPropagation();
   justDragged = true;
   setTimeout(() => (justDragged = false), 0);
-  const was = riserLabelOffsets(current)[done.key] ?? { dxIn: 0, dyIn: 0 };
-  const said = panelAction.peek()?.({ type: "moveRiserLabel", key: done.key, dxIn: was.dxIn + done.dx, dyIn: was.dyIn + done.dy }, "Label moved");
-  if (typeof said === "string" && said) {
-    for (const el of labelsOf(done.key)) el.removeAttribute("transform");
-    editHost.peek()?.say(said);
+  // The last frame may not have drawn yet: draw it now, so the commit's repaint matches what he sees.
+  redrawGroup(d.svg, d.key, d.sheetId, d.at);
+  if (Math.abs(d.at.dxIn - d.was.dxIn) < 0.0005 && Math.abs(d.at.dyIn - d.was.dyIn) < 0.0005) return;
+  picked = d.key;
+  panelAction.peek()?.({ type: "moveRiserLabel", key: d.key, dxIn: d.at.dxIn, dyIn: d.at.dyIn }, "Label moved");
+}
+
+/** Esc while dragging: the label and its branch go back where they were, and nothing is written. */
+function cancelDrag(): boolean {
+  const d = drag;
+  if (!d) return false;
+  drag = null;
+  endDrag(d);
+  if (d.moved) {
+    redrawGroup(d.svg, d.key, d.sheetId, d.was);
+    justDragged = true;
+    setTimeout(() => (justDragged = false), 0);
   }
+  return true;
+}
+
+// --- typing over a label (Visio: double-click, F2 or Enter edits a shape's text) -----------------
+
+function labelWordsNow(key: string): string {
+  if (!current) return "";
+  const own = riserLabelWords(current)[key];
+  if (own) return own;
+  return [...document.querySelectorAll<SVGTextElement>(`.riser-sheet text[data-riser-label="${CSS.escape(key)}"]`)].map((el) => el.textContent ?? "").join("\n");
+}
+
+export function editRiserLabel(key: string): boolean {
+  const texts = [...document.querySelectorAll<SVGTextElement>(`.riser-sheet text[data-riser-label="${CSS.escape(key)}"]`)];
+  if (!current || texts.length === 0) return false;
+  const sheetId = deskSheetId(texts[0]!);
+  if (lockedPage(sheetId)) {
+    editHost.peek()?.say("This page is locked. Unlock it in the right panel to change its labels.");
+    return false;
+  }
+  const rects = texts.map((el) => el.getBoundingClientRect());
+  const left = Math.min(...rects.map((one) => one.left));
+  const top = Math.min(...rects.map((one) => one.top));
+  const right = Math.max(...rects.map((one) => one.right));
+  const bottom = Math.max(...rects.map((one) => one.bottom));
+  const fontPx = (bottom - top) / texts.length / 1.25;
+  // A label half off the page's left edge types in full where he can see it, from that edge.
+  const edge = (texts[0]!.closest("[data-desk]")?.getBoundingClientRect().left ?? 0) + 4;
+  const align = texts[0]!.getAttribute("text-anchor") === "end" && left >= edge ? "right" : "left";
+  const hide = (on: boolean): void => texts.forEach((el) => (el.style.visibility = on ? "hidden" : ""));
+  hide(true);
+  picked = key;
+  return openTextEditor({
+    box: { xIn: 0, yIn: 0, widthIn: 0, heightIn: 0 },
+    screen: { left: Math.max(left, edge), top, width: right - left, height: bottom - top, fontPx, align },
+    seed: labelWordsNow(key),
+    label: "Type the label's words",
+    onCommit: (words) => {
+      hide(false);
+      panelAction.peek()?.({ type: "setRiserLabelWords", key, words }, "Label retyped");
+    },
+    onCancel: () => hide(false),
+  });
+}
+
+function onKey(event: KeyboardEvent): void {
+  if (event.key === "Escape" && cancelDrag()) {
+    event.preventDefault();
+    event.stopImmediatePropagation();
+    return;
+  }
+  if (!current || isEditingText() || isTextEntryTarget(event.target) || event.altKey) return;
+  const svg = document.querySelector<SVGSVGElement>("[data-desk] svg.riser-sheet");
+  // On a riser the picked Devices sit on a plan Sheet out of sight: the arrows must never move them from here.
+  if (svg && nudgeDelta(event.key, event) && pickedDeviceIds(selection.get() ?? current.selection).length > 0 && !picked) {
+    event.preventDefault();
+    event.stopImmediatePropagation();
+    return;
+  }
+  if (!picked) return;
+  const group = groupOf(picked);
+  const still = group && pickedNow(group);
+  if (!svg || !still || !svg.querySelector(`[data-riser-label="${CSS.escape(picked)}"]`)) {
+    picked = null;
+    if (svg && nudgeDelta(event.key, event) && pickedDeviceIds(selection.get() ?? current.selection).length > 0) {
+      event.preventDefault();
+      event.stopImmediatePropagation();
+    }
+    return;
+  }
+  if (event.key === "F2" || (event.key === "Enter" && !event.ctrlKey && !event.metaKey)) {
+    event.preventDefault();
+    event.stopImmediatePropagation();
+    editRiserLabel(picked);
+    return;
+  }
+  // Arrows nudge the picked label by Plot's nudge steps (Visio: "Nudge the selected shape").
+  const step = nudgeDelta(event.key, event);
+  if (!step) return;
+  event.preventDefault();
+  event.stopImmediatePropagation();
+  const sheetId = deskSheetId(svg);
+  if (lockedPage(sheetId)) {
+    editHost.peek()?.say("This page is locked. Unlock it in the right panel to move its labels.");
+    return;
+  }
+  const was = riserLabelOffsets(current)[picked] ?? { dxIn: 0, dyIn: 0 };
+  const clamp = (v: number): number => Math.max(-MAX_IN, Math.min(MAX_IN, v));
+  panelAction.peek()?.({ type: "moveRiserLabel", key: picked, dxIn: clamp(was.dxIn + step.dxIn), dyIn: clamp(was.dyIn + step.dyIn) }, "Label nudged");
+}
+
+/** True while the group's Devices are still the pick, so a click elsewhere ends the label's pick too. */
+function pickedNow(group: RiserGroup): boolean {
+  if (!current) return false;
+  const now = selection.get() ?? current.selection;
+  const ids = now.kind === "pick" ? now.items.filter((item) => item.kind === "device").map((item) => item.id) : [];
+  return ids.length > 0 && ids.some((id) => group.deviceIds.includes(id));
 }
 
 export function bindRiserTrace(): void {
-  document.addEventListener("pointerover", (event) => light(traced(event.target)));
+  document.addEventListener("pointerover", (event) => {
+    if (!drag?.moved) light(traced(event.target));
+  });
   document.addEventListener("pointerdown", onLabelDown, true);
   document.addEventListener("pointermove", onLabelMove, true);
   document.addEventListener("pointerup", onLabelUp, true);
-  document.addEventListener("pointercancel", () => {
-    if (drag) for (const el of labelsOf(drag.key)) el.removeAttribute("transform");
-    drag = null;
-  }, true);
+  document.addEventListener("pointercancel", () => cancelDrag(), true);
+  // On the window, ahead of the desk's own nudge (desk-tools.ts), which would move the plan's Devices.
+  window.addEventListener("keydown", onKey, true);
   document.addEventListener("click", (event) => {
     if (justDragged) {
       event.stopPropagation();
@@ -138,7 +425,10 @@ export function bindRiserTrace(): void {
     // One selection (slice 3): a click on a group picks its Devices, so the right panel shows their card and Show on.
     const group = hit.attr === "data-riser-group" ? groupOf(hit.value) : undefined;
     // Shift, Ctrl or Cmd adds the group to the pick (slice 16), so two groups share one selection bar.
-    const ids = group ? withPicked(current, selection.get() ?? current.selection, group.deviceIds, event.shiftKey || event.ctrlKey || event.metaKey) : [];
+    const adding = event.shiftKey || event.ctrlKey || event.metaKey;
+    const ids = group ? withPicked(current, selection.get() ?? current.selection, group.deviceIds, adding) : [];
+    // The group is one shape: its words are the part that moves, so the arrows and F2 act on them.
+    picked = group && !adding ? group.key : null;
     if (ids.length > 0) pickDevices(current, ids, document.querySelector<HTMLElement>("[data-desk]")?.dataset.sheetId ?? "");
     else if (group) panelAction.peek()?.({ type: "clearSelection" }, "");
     const words = describeTrace(current, hit.attr, hit.value);
@@ -152,6 +442,12 @@ export function bindRiserTrace(): void {
     if (hit.attr !== "data-riser-group") {
       openLeftPanel("closets");
       repaintApp.peek()?.();
+      return;
+    }
+    // On the words: type over them in place, as Visio edits a shape's text on a double-click.
+    const label = event.target instanceof Element ? event.target.closest<SVGElement>("[data-riser-label]") : null;
+    if (label) {
+      editRiserLabel(label.dataset.riserLabel ?? hit.value);
       return;
     }
     const group = groupOf(hit.value);

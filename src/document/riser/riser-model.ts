@@ -41,6 +41,8 @@ export type RiserGroup = {
   /** The label's first line, "To Cameras (Typ. of 4):", and its tag list. */
   readonly head: string;
   readonly tags: string;
+  /** His own words for the label (the `riser/group/<key>/words` override), drawn in place of head and tags. */
+  readonly words?: string;
   /** What the branch's tick says, Schneider's way: "A1 (Typ.)", "L,D1 (Typ.)", or "Cable not set". */
   readonly codeText: string;
   /** True when the Devices have no cable code at all, so the riser flags it. */

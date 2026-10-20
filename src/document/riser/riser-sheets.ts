@@ -10,7 +10,7 @@ import { buildRiserModel, wantsRiser, type RiserHost, type RiserModel } from "./
 import { riserPages, type RiserPage } from "./riser-pages.ts";
 import { refreshPage, type PageWant } from "../recipes/generated.ts";
 import { reconcilePages } from "../recipes/reconcile.ts";
-import { riserLabelOffsets } from "../overrides.ts";
+import { riserLabelOffsets, riserLabelWords } from "../overrides.ts";
 
 /**
  * Section C's riser Sheets lay themselves out from the job (riser decisions
@@ -33,7 +33,10 @@ const VIEW = viewportBoxInches({ template: { paper: PAPER } } as Sheet);
 
 /** The riser's pages for this job. Empty when the job has one Closet or none. */
 export function riserLayout(host: RiserHost): { model: RiserModel; pages: RiserPage[] } {
-  const model = buildRiserModel(host);
+  const built = buildRiserModel(host);
+  // Labels he retyped on the page (Visio: double-click edits a shape's text) draw his words.
+  const words = riserLabelWords(host);
+  const model = Object.keys(words).length === 0 ? built : { ...built, groups: built.groups.map((group) => (words[group.key] ? { ...group, words: words[group.key] } : group)) };
   return { model, pages: wantsRiser(host) ? riserPages(model, unitsFor(VIEW.w, VIEW.h)) : [] };
 }
 
