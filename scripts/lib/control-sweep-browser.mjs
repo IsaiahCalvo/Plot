@@ -13,7 +13,7 @@ import { installPdfCatch } from "./control-sweep-pdf.mjs";
  */
 export async function sweepBrowser({ url, recycleEvery = 40, viewport = { width: 1440, height: 900 }, deviceScaleFactor = 1 }) {
   // As in sweep 4: Chromium keeps its shared memory in /dev/shm.
-  const browser = await chromium.launch({ ignoreDefaultArgs: ["--disable-dev-shm-usage"] });
+  const browser = await chromium.launch({ ...(process.env.SWEEP_CHROMIUM ? { executablePath: process.env.SWEEP_CHROMIUM } : {}), ignoreDefaultArgs: ["--disable-dev-shm-usage"] });
   let context = null;
   let page = null;
   let starts = 0;
