@@ -65,7 +65,7 @@ function legendRowsHtml(document: PlotDocument): string {
     if (item.reworded) changed.push(change(legendWordsKey(item.blockId), `${label} reads "${item.name}"`));
     if (item.order !== undefined) changed.push(change(legendOrderKey(item.blockId), `${label} moved`));
     const mine = shownByHand || item.reworded || item.order !== undefined;
-    const dot = mine ? `<span class="ov-dot" aria-label="You changed this row"></span>` : "";
+    const dot = mine ? `<span class="ov-dot" aria-label="You changed this row" title="You changed this row. Use Plot's value under the list puts it back."></span>` : "";
     // The eye hides or shows the row, as on a Layer (UI audit 24): a press on the row itself did, by surprise.
     const eye = eyeButton(`data-front-legend="${esc(item.blockId)}" data-show="${item.hidden ? "on" : "off"}"`, item.hidden, `${item.hidden ? "Show" : "Hide"} ${label} on the Legend`, off);
     return `<div class="fp-row fp-item${item.hidden ? " is-hidden" : ""}${mine ? " is-override" : ""}" role="listitem"><span>${dot}${esc(label)}</span><span class="fp-count">${esc(count)}</span>${eye}</div>`;
@@ -81,7 +81,7 @@ function legendWordsHtml(document: PlotDocument): string {
   const off = canEdit() ? "" : "disabled";
   const ro = canEdit() ? "" : `readonly tabindex="-1"`;
   const lines = shown.map((item, at) => {
-    const dot = item.reworded || item.order !== undefined ? `<span class="ov-dot" aria-label="You changed this row"></span>` : "";
+    const dot = item.reworded || item.order !== undefined ? `<span class="ov-dot" aria-label="You changed this row" title="You changed this row. Use Plot's value under the list puts it back."></span>` : "";
     const field = `<label class="pp-input fp-words-input"><input type="text" ${ro} spellcheck="true" autocomplete="off" maxlength="${LEGEND_WORDS_MAX}" data-pp-edit="front-legend-words" data-block-id="${esc(item.blockId)}" value="${esc(item.name)}" data-pp-was="${esc(item.name)}" aria-label="Words for row ${at + 1}. Clear it for Plot's words" placeholder="${esc(item.plotName)}" title="Plot's words: ${esc(item.plotName)}" /></label>`;
     const up = `<button type="button" class="icon-btn fp-move" data-front-legend-move="${esc(item.blockId)}" data-to="${at - 1}" aria-label="Move ${esc(item.name)} up" title="Move up" ${at === 0 ? "disabled" : off}>${icon("arrowUp", 14)}</button>`;
     const down = `<button type="button" class="icon-btn fp-move" data-front-legend-move="${esc(item.blockId)}" data-to="${at + 1}" aria-label="Move ${esc(item.name)} down" title="Move down" ${at === shown.length - 1 ? "disabled" : off}>${icon("arrowDown", 14)}</button>`;

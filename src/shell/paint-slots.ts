@@ -112,12 +112,14 @@ export function patchSlots(root: HTMLElement, html: ReadonlyMap<string, string>,
     if (!parent || end.parentNode !== parent) {
       return false;
     }
+    const settle = name === "props" && parent instanceof HTMLElement ? measureForSettle(parent) : null;
     while (start.nextSibling && start.nextSibling !== end) {
       start.nextSibling.remove();
     }
     const range = root.ownerDocument.createRange();
     range.selectNode(start);
     parent.insertBefore(range.createContextualFragment(html.get(name) ?? ""), end);
+    settle?.();
     const binder = binders.get(name);
     if (binder && parent instanceof HTMLElement && !(binder.desk && options.skipDeskBinders)) {
       if (binder.desk) inDeskScope(root, () => binder.bind(parent));
@@ -125,4 +127,41 @@ export function patchSlots(root: HTMLElement, html: ReadonlyMap<string, string>,
     }
   }
   return true;
+}
+
+/** Rows a change may move: the panel slides them to their new places. */
+const SETTLE_ROWS = "[data-flip-key], [data-front-legend-row]";
+const SETTLE_MS = 180;
+
+function rowKey(el: Element): string | null {
+  return el.getAttribute("data-flip-key") ?? el.getAttribute("data-front-legend-row");
+}
+
+/**
+ * The right panel after a change grows, shrinks and reorders smoothly instead
+ * of snapping (Isaiah, 2026-10-20): its height eases from the old to the new,
+ * and a row that moved (a Legend row's arrows) slides there. Read before the
+ * swap; the returned call plays it after.
+ */
+function measureForSettle(panel: HTMLElement): (() => void) | null {
+  if (typeof panel.animate !== "function" || window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) return null;
+  const height = panel.getBoundingClientRect().height;
+  const tops = new Map<string, number>();
+  for (const row of panel.querySelectorAll(SETTLE_ROWS)) {
+    const key = rowKey(row);
+    if (key) tops.set(key, row.getBoundingClientRect().top);
+  }
+  return () => {
+    const next = panel.getBoundingClientRect().height;
+    if (Math.abs(next - height) > 1) {
+      panel.animate([{ height: `${height}px`, overflow: "hidden" }, { height: `${next}px`, overflow: "hidden" }], { duration: SETTLE_MS, easing: "ease-out" });
+    }
+    for (const row of panel.querySelectorAll<HTMLElement>(SETTLE_ROWS)) {
+      const key = rowKey(row);
+      const was = key ? tops.get(key) : undefined;
+      if (was === undefined) continue;
+      const dy = was - row.getBoundingClientRect().top;
+      if (Math.abs(dy) > 1) row.animate([{ transform: `translateY(${dy}px)` }, { transform: "translateY(0)" }], { duration: SETTLE_MS, easing: "ease-out" });
+    }
+  };
 }

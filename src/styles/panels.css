@@ -2825,6 +2825,7 @@ button.sc-sync:hover > span {
 }
 
 .fp-row {
+  position: relative;
   display: flex;
   align-items: center;
   gap: var(--sp-2);
@@ -2937,14 +2938,19 @@ button.sc-sync:hover > span {
 }
 
 .fp-words {
+  position: relative;
   display: flex;
   align-items: center;
   gap: 2px;
   min-width: 0;
 }
 
+/* The changed-row dot sits in the gutter to the left, so it never pushes the field in (Isaiah, 2026-10-20). */
 .fp-words .ov-dot {
-  margin-right: var(--sp-1);
+  position: absolute;
+  left: -9px;
+  top: 50%;
+  transform: translateY(-50%);
 }
 
 .fp-words .fp-words-input {

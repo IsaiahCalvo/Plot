@@ -139,7 +139,10 @@
 
 /* A Legend row he changed: the dot beside its name, and "Use Plot's value" under the list. */
 .fp-row .ov-dot {
-  margin-right: var(--sp-1);
+  position: absolute;
+  left: 1px;
+  top: 50%;
+  transform: translateY(-50%);
 }
 
 /* Show on (src/shell/show-on.ts): one link per page or table that shows the
