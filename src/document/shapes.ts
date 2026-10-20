@@ -66,11 +66,16 @@ export function isHeadStyle(value: unknown): value is HeadStyle {
 export type CircleConstruction = "radius" | "diameter" | "2point" | "3point";
 export type ArcConstruction = "3point" | "cse";
 
+/** A line end glued to a Text box: where it sits from the box's top-left corner, so it follows when the box moves (line-glue.ts). */
+export type LineGlue = { readonly shapeId: string; readonly dxIn: number; readonly dyIn: number };
+
 export type LineGeom = {
   readonly kind: "line";
   readonly a: Point;
   readonly b: Point;
   readonly mid: Point | null;
+  readonly aGlue?: LineGlue;
+  readonly bGlue?: LineGlue;
 };
 
 export type ArrowGeom = {
@@ -1297,6 +1302,12 @@ function parseHoles(value: unknown): { holes?: Point[][] } {
   return holes.length > 0 ? { holes } : {};
 }
 
+function parseGlue(key: "aGlue" | "bGlue", value: unknown): { aGlue?: LineGlue } | { bGlue?: LineGlue } {
+  if (!isRecord(value) || typeof value.shapeId !== "string" || typeof value.dxIn !== "number" || typeof value.dyIn !== "number") return {};
+  if (!Number.isFinite(value.dxIn) || !Number.isFinite(value.dyIn)) return {};
+  return { [key]: { shapeId: value.shapeId, dxIn: value.dxIn, dyIn: value.dyIn } };
+}
+
 function parseGeom(value: unknown): ShapeGeom {
   if (!isRecord(value) || typeof value.kind !== "string") {
     throw new Error("A Shape's drawing is damaged.");
@@ -1308,7 +1319,7 @@ function parseGeom(value: unknown): ShapeGeom {
     if (value.kind === "arrow") {
       return { kind: "arrow", a, b, mid, heads: parseHeads(value.heads) };
     }
-    return { kind: "line", a, b, mid };
+    return { kind: "line", a, b, mid, ...parseGlue("aGlue", value.aGlue), ...parseGlue("bGlue", value.bGlue) };
   }
   if (value.kind === "polyline") {
     if (!Array.isArray(value.points) || value.points.length < 2) {

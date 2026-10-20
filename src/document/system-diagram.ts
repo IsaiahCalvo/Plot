@@ -1,5 +1,7 @@
 import type { Block, Device, Stencil } from "./device.ts";
 import { drawLineOn, drawTextOn } from "./draw.ts";
+import { glueTo } from "./line-glue.ts";
+import type { Shape } from "./shapes.ts";
 import { deviceField } from "./device.ts";
 import { shapeTextHeightIn } from "./print-text.ts";
 import { viewportBoxInches, type Sheet } from "./sheet.ts";
@@ -122,6 +124,13 @@ export function placeBoxes(products: readonly DiagramProduct[], barStart: number
  * one box per product and a line from each box to the bar. A job with no
  * Devices gets a few labeled boxes and a note that says what to do.
  */
+function glueLastLine(sheet: Sheet, box: Shape): Sheet {
+  const line = sheet.shapes.at(-1)!;
+  if (line.geom.kind !== "line") return sheet;
+  const aGlue = glueTo(box, line.geom.a);
+  return aGlue ? { ...sheet, shapes: [...sheet.shapes.slice(0, -1), { ...line, geom: { ...line.geom, aGlue } }] } : sheet;
+}
+
 export function seedSystemDiagram(sheet: Sheet, host: SystemDiagramHost): Sheet {
   const view = viewportBoxInches(sheet);
   const found = diagramProducts(host);
@@ -144,8 +153,11 @@ export function seedSystemDiagram(sheet: Sheet, host: SystemDiagramHost): Sheet 
     const want = box.side === "above" ? barY - reach - height : barY + reach;
     const top = Math.min(Math.max(want, 0.2), view.h - height - 0.2);
     const edge = box.side === "above" ? top + height : top;
-    next = drawLineOn(next, { a: { xIn: box.cx, yIn: edge }, b: { xIn: box.cx, yIn: barY }, stroke: { weightIn: LINK_WEIGHT_IN } });
     next = drawTextOn(next, { origin: { xIn: box.cx - BOX_WIDTH_IN / 2, yIn: top }, widthIn: BOX_WIDTH_IN, heightIn: height, text: box.text, sizePt: DIAGRAM_TEXT_PT });
+    const drawnBox = next.shapes.at(-1)!;
+    next = drawLineOn(next, { a: { xIn: box.cx, yIn: edge }, b: { xIn: box.cx, yIn: barY }, stroke: { weightIn: LINK_WEIGHT_IN } });
+    // The link's box end is glued, so it follows the box when he drags it (line-glue.ts).
+    next = glueLastLine(next, drawnBox);
   }
   // The label last, so its white box sits on top of the bar.
   const labelWidth = 1.6;
