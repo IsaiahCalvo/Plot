@@ -2928,8 +2928,9 @@ button.sc-sync:hover > span {
   gap: var(--sp-1);
 }
 
-/* Legend rows as they print (slice 15): his words in a field, Move up and
-   down beside it; a dot marks a row he reworded or moved. */
+/* Legend rows as they print (slice 15, one list since 2026-10-20): each row
+   is its symbol (press it for Color or Line), the words that print, the
+   count, the eye and the grip. A Block that prints two symbols holds both. */
 .fp-words-list {
   display: flex;
   flex-direction: column;
@@ -2940,17 +2941,42 @@ button.sc-sync:hover > span {
 .fp-words {
   position: relative;
   display: flex;
-  align-items: center;
+  flex-direction: column;
   gap: 2px;
+  min-width: 0;
+  border-radius: var(--r-control);
+}
+
+.fp-words .fp-line {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-1);
   min-width: 0;
 }
 
-/* Legend symbols: the symbol as it prints, its name, then Color or Line. */
-.fp-row > span.fp-figure {
+/* The symbol is a button: it opens its own Color or Line pick. */
+#app .fp-row .fp-figure {
   flex: none;
   display: inline-flex;
-  width: 18px;
-  height: 18px;
+  align-items: center;
+  justify-content: center;
+  width: var(--h-control);
+  height: var(--h-control);
+  padding: 3px;
+  border: 1px solid transparent;
+  border-radius: var(--r-control);
+  background: transparent;
+  cursor: pointer;
+}
+
+#app .fp-row .fp-figure:hover:not(:disabled),
+#app .fp-row .fp-figure[aria-expanded="true"] {
+  border-color: var(--hairline);
+  background: var(--fill);
+}
+
+#app .fp-row .fp-figure:disabled {
+  cursor: default;
 }
 
 .fp-row .fp-figure .figure-svg {
@@ -2966,34 +2992,29 @@ button.sc-sync:hover > span {
   white-space: nowrap;
 }
 
-#app .fp-row .fp-style {
-  flex: none;
-  width: auto;
-  min-width: 0;
-  height: 20px;
-  padding: 0 2px;
-  font: inherit;
-  font-size: 11px;
-  border: 1px solid var(--hairline);
-  border-radius: var(--r-control);
-  background: var(--chrome);
-  color: inherit;
-}
-
-/* The changed-row dot sits in the gutter to the left, so it never pushes the field in (Isaiah, 2026-10-20). */
-.fp-words .ov-dot {
-  position: absolute;
-  left: -9px;
-  top: 50%;
-  transform: translateY(-50%);
-}
-
 .fp-words .fp-words-input {
   flex: 1 1 auto;
   min-width: 0;
 }
 
+.fp-words .fp-count {
+  flex: none;
+  min-width: 60px;
+  text-align: right;
+}
+
+.fp-toggle-gap,
+.fp-grip-gap {
+  flex: none;
+  width: var(--h-icon-button, 24px);
+}
+
+.pp-note.fp-sub {
+  margin-top: var(--sp-2);
+}
+
 #app .fp-words .fp-grip {
+  flex: none;
   width: var(--h-icon-button, 24px);
   height: var(--h-icon-button, 24px);
   cursor: grab;
@@ -3001,12 +3022,52 @@ button.sc-sync:hover > span {
 }
 
 #app .fp-words.is-lifted {
-  position: relative;
   z-index: 2;
+  background: var(--chrome);
+  box-shadow: var(--shadow-popover);
 }
 
 #app .fp-words.is-lifted .fp-grip {
   cursor: grabbing;
+}
+
+/* The symbol's own pick: each choice is the symbol drawn that way. */
+.fs-pop.fp-symbol-pick {
+  width: 236px;
+  gap: 0;
+}
+
+.fp-symbol-choices {
+  display: flex;
+  flex-direction: column;
+}
+
+.fp-symbol-pick .fs-opt[aria-checked="true"] {
+  background: var(--accent-wash);
+  color: var(--accent);
+}
+
+.fp-symbol-art {
+  flex: none;
+  display: inline-flex;
+  width: 24px;
+  height: 24px;
+}
+
+.fp-symbol-art .figure-svg {
+  width: 100%;
+  height: 100%;
+}
+
+.fp-symbol-words {
+  display: flex;
+  flex-direction: column;
+  line-height: 1.25;
+}
+
+.fp-symbol-hint {
+  color: var(--ink-muted);
+  font-size: 11px;
 }
 
 #app .fp-words .fp-move {

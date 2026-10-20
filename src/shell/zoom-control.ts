@@ -145,7 +145,7 @@ export function renderZoomControlHtml(input: { scaleLabel?: string; hasUnderlay?
         ${rows}
         <button type="button" class="menu-item is-check" role="menuitemcheckbox" data-minimap-toggle aria-checked="${minimapOn()}">${minimapOn() ? icon("check", 14) : ""}<span>Minimap</span><kbd>${keyText("minimap")}</kbd></button>
         <div class="menu-rule"></div>
-        <p class="menu-group">Drawing Scale · ${escapeHtml(scale)}</p>
+        <p class="menu-group">${slot("scale-menu", `Drawing Scale · ${escapeHtml(scale)}`)}</p>
         <button type="button" class="menu-item" role="menuitem" data-forward="[data-calibrate-start]" ${input.hasUnderlay ? "" : "disabled"}>${icon("ruler")}<span>Calibrate Drawing Scale…</span></button>
       </div>
     </span>`;

@@ -13,18 +13,55 @@ import { CAMERA_LENSES } from "../document/typical-gen/camera-lens.ts";
 const BLACK: Pen = { ink: "#000000", w: 1 };
 const pen = (ink: string, w = 1): Pen => ({ ink, w });
 
-/** EDC's camera colors, by model. Unknown models: teal inside, pink outside. */
-const CAMERA_COLOR: Readonly<Record<string, string>> = {
-  CD53: "#ffff00", CD52: "#ffff00", CD62: "#ffff00",
-  CM42: "#92d050", "CM42-S": "#92d050", CM41: "#92d050",
-  "CD43-E": "#9b59d6", "CD63-E": "#9b59d6", "CD53-E": "#9b59d6",
-  CD43: "#2e8b9a", CD63: "#2e8b9a",
-};
+/**
+ * A fixed camera's cone color, one per model: EDC color-codes its cameras by
+ * model so each reads apart on an aerial. Their Visio gallery gives CD53
+ * yellow, CM42 green, CD63-E purple and CD43 teal; it also drew CD43-E in
+ * CD63-E's purple, and Plot had grouped kin models (CD52, CD62 yellow; CD63
+ * teal). Isaiah, 2026-10-20: every model gets its own symbol. So the gallery's
+ * four keep theirs and every other model gets its own from Sasha Trubetskoy's
+ * 20 distinct colors (red is the bullet's, grey the Line set's, so they are
+ * left out). Bullets, PTZs, multisensors and fisheyes keep EDC's own shapes.
+ */
+const CONE_COLORS = [
+  "#ffff00", "#2e8b9a", "#9b59d6", "#92d050",
+  "#4363d8", "#f58231", "#42d4f4", "#f032e6", "#bfef45", "#fabed4", "#dcbeff", "#9a6324", "#fffac8", "#800000", "#aaffc3", "#808000", "#ffd8b1", "#000075",
+] as const;
+/** Where the colors after the gallery's four and CD63's blue start: the ones another maker's cameras take. */
+const OTHERS_FROM = 5;
+
+/** Verkada's models: the gallery's four first, then the rest of the line, current models before older ones. */
+const VERKADA_CONES = ["CD53", "CD43", "CD63-E", "CM42", "CD63", "CD43-E", "CM42-S", "CD53-E", "CD52", "CD62", "CM41", "CM41-E", "CD42", "CD52-E", "CD62-E", "CD42-E"];
+
+/**
+ * Every other maker's fixed cameras in the catalog, in catalog order. They
+ * skip the Verkada colors an EDC job is most likely to hold beside them.
+ */
+const OTHER_CONES = [
+  ["P3265-LV", "P3265-LVE", "P3245-LV", "P3245-V", "P3245-LVE", "P3247-LVE", "M3045-V", "M3065-V", "M3075-V", "Q8414-LVS", "F2105-RE", "F1035-E", "FA1105"],
+  ["WV-S22500-V3L", "WV-S25500-V3LN", "WV-S35402-F2L"],
+  ["XND-C6083RV"],
+];
+
+const otherColor = (index: number): string => CONE_COLORS[OTHERS_FROM + (index % (CONE_COLORS.length - OTHERS_FROM))]!;
+
+const CAMERA_COLOR: Readonly<Record<string, string>> = Object.fromEntries([
+  ...VERKADA_CONES.map((model, index) => [model, CONE_COLORS[index]!]),
+  ...OTHER_CONES.flatMap((models) => models.map((model, index) => [model, otherColor(index)])),
+]);
 const INSIDE = "#2e8b9a";
 const OUTSIDE = "#f08080";
 
+/** A model the catalog does not know still gets its own color, the same one every time. */
+function colorOfName(model: string): string {
+  let hash = 0;
+  for (const char of model) hash = (hash * 31 + char.charCodeAt(0)) >>> 0;
+  return otherColor(hash);
+}
+
 export function edcCameraColor(model: string, exterior: boolean): string {
-  return CAMERA_COLOR[model] ?? (exterior ? OUTSIDE : INSIDE);
+  if (!model) return exterior ? OUTSIDE : INSIDE;
+  return CAMERA_COLOR[model] ?? colorOfName(model);
 }
 
 /** The lens circle at the back and the cone flaring forward. */

@@ -113,12 +113,17 @@ export function patchSlots(root: HTMLElement, html: ReadonlyMap<string, string>,
       return false;
     }
     const settle = name === "props" && parent instanceof HTMLElement ? measureForSettle(parent) : null;
-    while (start.nextSibling && start.nextSibling !== end) {
-      start.nextSibling.remove();
-    }
     const range = root.ownerDocument.createRange();
     range.selectNode(start);
-    parent.insertBefore(range.createContextualFragment(html.get(name) ?? ""), end);
+    const fresh = range.createContextualFragment(html.get(name) ?? "");
+    if (MORPHED.has(name)) {
+      morphBetween(start, end, fresh);
+    } else {
+      while (start.nextSibling && start.nextSibling !== end) {
+        start.nextSibling.remove();
+      }
+      parent.insertBefore(fresh, end);
+    }
     settle?.();
     const binder = binders.get(name);
     if (binder && parent instanceof HTMLElement && !(binder.desk && options.skipDeskBinders)) {
@@ -127,6 +132,106 @@ export function patchSlots(root: HTMLElement, html: ReadonlyMap<string, string>,
     }
   }
   return true;
+}
+
+/**
+ * Slots changed in place, not swapped (Isaiah, 2026-10-20: a Color or Line
+ * pick in the Legend rows window flashed the whole window). A swap made every
+ * node new, so an open window's fade-in played again and the panel blinked.
+ * Changing in place keeps each element that is still there, as morphdom and
+ * idiomorph do: only the words, attributes and rows that differ change, focus
+ * stays put and nothing replays its opening animation. "made" is a page Plot
+ * draws (the Legend, a riser): a pick there changes one symbol, not the page.
+ */
+const MORPHED = new Set(["props", "made"]);
+
+const MATCH_KEYS = ["data-flip-key", "data-front-legend-row", "data-rail-window-pop", "data-rail-more-pop", "id"] as const;
+
+function matchKey(node: Node): string | null {
+  if (!(node instanceof Element)) return null;
+  for (const name of MATCH_KEYS) {
+    const value = node.getAttribute(name);
+    if (value !== null) return `${name}=${value}`;
+  }
+  return null;
+}
+
+function sameKind(a: Node, b: Node): boolean {
+  return a.nodeType === b.nodeType && a.nodeName === b.nodeName && matchKey(a) === matchKey(b);
+}
+
+function morphAttributes(old: Element, next: Element): void {
+  for (const { name } of [...old.attributes]) {
+    if (!next.hasAttribute(name)) old.removeAttribute(name);
+  }
+  for (const { name, value } of [...next.attributes]) {
+    if (old.getAttribute(name) !== value) old.setAttribute(name, value);
+  }
+  // A field's live value is a property, not its attribute: set it, unless he is typing in it.
+  if (old instanceof HTMLInputElement && next instanceof HTMLInputElement) {
+    if (old.ownerDocument.activeElement !== old && old.value !== next.value) old.value = next.value;
+    if (old.checked !== next.checked) old.checked = next.checked;
+  } else if (old instanceof HTMLTextAreaElement && next instanceof HTMLTextAreaElement) {
+    if (old.ownerDocument.activeElement !== old && old.value !== next.value) old.value = next.value;
+  } else if (old instanceof HTMLOptionElement && next instanceof HTMLOptionElement) {
+    if (old.selected !== next.selected) old.selected = next.selected;
+  }
+}
+
+function morphNode(old: Node, next: Node): void {
+  if (old.nodeType === Node.TEXT_NODE || old.nodeType === Node.COMMENT_NODE) {
+    if (old.nodeValue !== next.nodeValue) old.nodeValue = next.nodeValue;
+    return;
+  }
+  if (old instanceof Element && next instanceof Element) {
+    morphAttributes(old, next);
+    morphChildren(old, next.childNodes);
+    if (old instanceof HTMLSelectElement && next instanceof HTMLSelectElement && old.value !== next.value) old.value = next.value;
+  }
+}
+
+/** Make the children of `parent` match `nextNodes`, keeping what matches. */
+function morphChildren(parent: Node, nextNodes: NodeListOf<ChildNode>): void {
+  morphRun(parent, parent.firstChild, null, [...nextNodes]);
+}
+
+function morphRun(parent: Node, first: ChildNode | null, end: Node | null, wanted: readonly ChildNode[]): void {
+  let cursor = first;
+  for (const next of wanted) {
+    if (cursor && cursor !== end && sameKind(cursor, next)) {
+      morphNode(cursor, next);
+      cursor = cursor.nextSibling;
+      continue;
+    }
+    // A keyed row further on moves here, so a reorder keeps its elements.
+    const key = matchKey(next);
+    let found: ChildNode | null = null;
+    if (key) {
+      for (let probe = cursor; probe && probe !== end; probe = probe.nextSibling) {
+        if (sameKind(probe, next)) {
+          found = probe;
+          break;
+        }
+      }
+    }
+    if (found) {
+      parent.insertBefore(found, cursor);
+      morphNode(found, next);
+    } else {
+      parent.insertBefore(next, cursor && cursor !== end ? cursor : end);
+    }
+  }
+  while (cursor && cursor !== end) {
+    const gone = cursor;
+    cursor = cursor.nextSibling;
+    // A popover a gesture added (legend-symbol-pick.ts) stays until it closes itself.
+    if (gone instanceof HTMLElement && gone.dataset.morphKeep !== undefined) continue;
+    gone.remove();
+  }
+}
+
+function morphBetween(start: Comment, end: Comment, fresh: DocumentFragment): void {
+  morphRun(start.parentNode!, start.nextSibling, end, [...fresh.childNodes]);
 }
 
 /** Rows a change may move: the panel slides them to their new places. */

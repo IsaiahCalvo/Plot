@@ -1,6 +1,6 @@
 import { cableTagSnapshot } from "./cable-tag-changes.ts";
-import { legendRows, legendSymbols, placedCounts, type FrontHost } from "./front-data.ts";
-import { cleanLegendWords, legendOrderKey, legendWordsKey, legendOrderWrites } from "./legend-overrides.ts";
+import { legendRows, legendSymbolRows, legendSymbols, placedCounts, type FrontHost } from "./front-data.ts";
+import { cleanLegendWords, legendLineWordsKey, legendOrderKey, legendWordsKey, legendOrderWrites } from "./legend-overrides.ts";
 import { applyFrontEdit, frontOf, statusWord, type FrontEdit, type FrontMatter, type SetIssue } from "./front-matter.ts";
 import { withCombinedFront, withFrontSheets, withListSheet } from "./front-sheets.ts";
 import { markFrontPages } from "./recipes/front-marks.ts";
@@ -134,8 +134,16 @@ function legendRowChange(document: Host, edit: RowEdit, now: Date): Overrides | 
     } catch (error) {
       throw new FrontActionError(error instanceof Error ? error.message : "Plot can't keep those words");
     }
-    // Plot's own words are no change: the row goes back to following the Block.
-    const value = words === undefined || words === row.plotName ? undefined : words;
+    // His words go where the sheet prints them: the Block's row, or one of the rows it prints. Plot's own
+    // words for that row are no change: it goes back to following the Block.
+    const printed = legendSymbolRows(document).rows.filter((item) => item.blockId === edit.blockId);
+    const line = edit.symbol !== undefined && printed.length > 1 ? printed.find((item) => item.figure === edit.symbol) : undefined;
+    if (line) {
+      const value = words === undefined || words === line.plotName ? undefined : words;
+      return withOverride(document, legendLineWordsKey(edit.blockId, line.figure), value, by, now).overrides;
+    }
+    const plotName = printed.length === 1 ? printed[0]!.plotName : row.plotName;
+    const value = words === undefined || words === plotName ? undefined : words;
     return withOverride(document, legendWordsKey(edit.blockId), value, by, now).overrides;
   }
   if (row.hidden) throw new FrontActionError(`${row.name} is hidden on the Legend. Show it first, then move it`);

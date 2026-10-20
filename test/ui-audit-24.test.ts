@@ -42,7 +42,8 @@ describe("Legend symbols and Abbreviations rows (UI audit 24)", () => {
 
   it("are plain rows with an eye, never a whole-row button", () => {
     expect(windows).not.toMatch(/<button[^>]*class="seg-item fp-row/);
-    expect(windows).toMatch(/<div class="fp-row fp-item[^"]*" role="listitem"[^>]*>/);
+    // Each Legend row is its Block's group of printed rows (2026-10-20: one list, as the sheet prints).
+    expect(windows).toMatch(/<div class="fp-words" role="listitem" data-front-legend-row="[^"]+"><div class="fp-row fp-line">/);
     expect(windows).toMatch(/<button type="button" class="row-toggle fp-toggle" data-front-legend="[^"]+" data-show="(on|off)" aria-pressed="(true|false)" aria-label="(Hide|Show) [^"]+ on the Legend"/);
     expect(windows).toMatch(/<button type="button" class="row-toggle fp-toggle" data-front-abbr-hide="ACP" aria-pressed="false" aria-label="Hide ACP on the Legend"/);
   });

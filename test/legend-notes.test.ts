@@ -63,7 +63,9 @@ describe("Legend rows: his words and his order", () => {
     expect(await pdfText(next)).toContain("Proximity card reader");
     // Blank or Plot's own words: no change kept.
     expect(run(next, { type: "editFront", edit: { field: "legendWords", blockId: row.blockId, words: "" } }).overrides?.[legendWordsKey(row.blockId)]).toBeUndefined();
-    expect(run(next, { type: "editFront", edit: { field: "legendWords", blockId: row.blockId, words: row.plotName } }).overrides?.[legendWordsKey(row.blockId)]).toBeUndefined();
+    // Plot's own words are the ones the Legend prints for that row ("Fixed camera, interior (CD53)"), not the Block's name.
+    const printed = legendSymbolRows(doc).rows.find((item) => item.blockId === row.blockId)!.plotName;
+    expect(run(next, { type: "editFront", edit: { field: "legendWords", blockId: row.blockId, words: printed } }).overrides?.[legendWordsKey(row.blockId)]).toBeUndefined();
     expect(run(next, { type: "resetOverride", key: legendWordsKey(row.blockId) }).overrides?.[legendWordsKey(row.blockId)]).toBeUndefined();
   }, 60_000);
 

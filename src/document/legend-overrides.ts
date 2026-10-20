@@ -17,10 +17,21 @@ export const LEGEND_WORDS_MAX = 120;
 
 export const legendWordsKey = (blockId: string): string => `${LEGEND_ROW}${blockId}/words`;
 export const legendOrderKey = (blockId: string): string => `${LEGEND_ROW}${blockId}/order`;
+/** His words for one printed row of a Block that prints several (a dome and a PTZ): `legend/symbol/<block id>~<symbol>/words`. */
+export const legendLineWordsKey = (blockId: string, symbol: string): string => `${LEGEND_ROW}${blockId}~${symbol}/words`;
+
+/** The Block a Legend override's item names: "<block id>" or "<block id>~<symbol>". */
+export const legendItemBlock = (item: string): string => item.split("~")[0] ?? item;
 
 /** His words for a row, or undefined: Plot's words. */
 export function legendRowWords(host: OverrideHost, blockId: string): string | undefined {
   const value = overridesOf(host)[legendWordsKey(blockId)]?.value;
+  return typeof value === "string" && value.trim() ? value : undefined;
+}
+
+/** His words for one printed row, or undefined. */
+export function legendLineWords(host: OverrideHost, blockId: string, symbol: string): string | undefined {
+  const value = overridesOf(host)[legendLineWordsKey(blockId, symbol)]?.value;
   return typeof value === "string" && value.trim() ? value : undefined;
 }
 

@@ -209,8 +209,11 @@ export type FrontEdit =
   | { readonly field: "jobNumber" | "submittalNumber" | "basisLine" | "customStatus"; readonly value: string }
   | { readonly field: "status"; readonly value: IssueStatus }
   | { readonly field: "legendRow"; readonly blockId: string; readonly shown: boolean; readonly by?: "desk" | "cli" }
-  /** His words for a symbol row; blank, or Plot's own words, puts Plot's back. */
-  | { readonly field: "legendWords"; readonly blockId: string; readonly words: string; readonly by?: "desk" | "cli" }
+  /**
+   * His words for a symbol row; blank, or Plot's own words, puts Plot's back. `symbol` names one printed row of
+   * a Block that prints several (a dome and a PTZ); without it the words name the Block's row.
+   */
+  | { readonly field: "legendWords"; readonly blockId: string; readonly words: string; readonly symbol?: string; readonly by?: "desk" | "cli" }
   /** Move a shown symbol row to a place in the printed list, 0 first. */
   | { readonly field: "legendOrder"; readonly blockId: string; readonly to: number; readonly by?: "desk" | "cli" }
   | { readonly field: "abbreviation"; readonly code: string; readonly meaning: string }

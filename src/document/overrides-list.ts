@@ -5,6 +5,7 @@ import { frontSheetOf } from "./front-sheets.ts";
 import { isRiserSheet, riserItemsForSheet, riserLayout } from "./riser/riser-sheets.ts";
 import type { RiserHost } from "./riser/riser-model.ts";
 import { overrideParts, overridesOf, type OverrideBy } from "./overrides.ts";
+import { legendItemBlock } from "./legend-overrides.ts";
 import { panelHandFacts } from "./panel-layout/hand-list.ts";
 import { gearFacts } from "./wall-fields/gear-words.ts";
 
@@ -89,8 +90,8 @@ function riserFacts(doc: PlotDocument): (item: string) => Pick<OverrideRow, "wor
 function legendFacts(doc: PlotDocument): (blockId: string, prop: string, value: unknown) => Pick<OverrideRow, "words" | "used" | "sheetIds"> {
   const rows = new Map(legendRows(doc).map((row) => [row.blockId, row]));
   const sheet = frontSheetOf(doc.sections, "legend");
-  return (blockId, prop, value) => {
-    const row = rows.get(blockId);
+  return (item, prop, value) => {
+    const row = rows.get(legendItemBlock(item));
     const hidden = value === true;
     if (!row) {
       const what = prop === "words" ? "Reworded" : prop === "order" ? "Moved" : hidden ? "Hid" : "Added";

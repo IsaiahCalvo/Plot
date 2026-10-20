@@ -1,15 +1,14 @@
 import type { PlotAction, PlotDocument } from "../document/model.ts";
 import type { Sheet } from "../document/sheet.ts";
 import { MASTER_ABBREVIATIONS } from "../document/abbreviations.ts";
-import { abbreviationsFor, cablesInSet, legendRows, legendSymbols } from "../document/front-data.ts";
+import { abbreviationsFor, blockSymbol, cablesInSet, legendRows, legendSymbolRows, legendSymbols, type LegendSymbol } from "../document/front-data.ts";
 import { railWindowHtml, windowButtonHtml } from "./rail-more.ts";
-import { legendOrderKey, legendWordsKey, LEGEND_WORDS_MAX } from "../document/legend-overrides.ts";
+import { LEGEND_WORDS_MAX } from "../document/legend-overrides.ts";
 import { icon } from "./icons.ts";
 import { cableTypesPanelHtml, cableTypesClickAction, cableTypesFieldAction } from "./front-cable-panel.ts";
 import { attachmentsOf, frontOf, ISSUE_STATUSES, rfisOf, isIssueStatus, type FrontEdit } from "../document/front-matter.ts";
 import { frontSheetOf, isFrontSheet } from "../document/front-sheets.ts";
 import { listOverflow } from "../document/front-layout.ts";
-import { legendRowHidden, legendRowKey } from "../document/overrides.ts";
 import { styleKey, symbolStyleOf } from "../document/plan-symbols.ts";
 import { figureSvg } from "../sheet/figures.ts";
 import { ppKit } from "./selection-panel.ts";
@@ -53,47 +52,54 @@ function coverRows(document: PlotDocument): string {
   ].join("");
 }
 
-function legendRowsHtml(document: PlotDocument): string {
-  const rows = legendRows(document).filter((item) => item.placed > 0 || !item.hidden || document.stencil.blocks.length <= 24);
-  const off = canEdit() ? "" : "disabled";
-  const changed: string[] = [];
-  const change = (key: string, words: string): string => `<li class="pc-change"><span class="ov-dot" aria-hidden="true"></span><span class="pc-change-words">${esc(words)}</span><button type="button" class="pp-btn pc-reset" data-pc-reset="${esc(key)}" ${off}>Use Plot's value</button></li>`;
-  const list = rows.map((item) => {
-    const label = `${item.code && item.code !== item.plotName ? `${item.code} ` : ""}${item.plotName}`;
-    const count = item.placed > 0 ? `${item.placed} placed` : "None placed";
-    // A row he hid, added, reworded or moved wears the override dot, with "Use Plot's value" under the list (overrides.ts).
-    const shownByHand = legendRowHidden(document, item.blockId) !== undefined;
-    if (shownByHand) changed.push(change(legendRowKey(item.blockId), `${label} ${item.hidden ? "hidden" : "added"}`));
-    if (item.reworded) changed.push(change(legendWordsKey(item.blockId), `${label} reads "${item.name}"`));
-    if (item.order !== undefined) changed.push(change(legendOrderKey(item.blockId), `${label} moved`));
-    const mine = shownByHand || item.reworded || item.order !== undefined;
-    const dot = mine ? `<span class="ov-dot" aria-label="You changed this row" title="You changed this row. Use Plot's value under the list puts it back."></span>` : "";
-    // The eye hides or shows the row, as on a Layer (UI audit 24): a press on the row itself did, by surprise.
-    const eye = eyeButton(`data-front-legend="${esc(item.blockId)}" data-show="${item.hidden ? "on" : "off"}"`, item.hidden, `${item.hidden ? "Show" : "Hide"} ${label} on the Legend`, off);
-    // The symbol itself, in the set it prints in, and a pick between EDC's colors and Schneider's plain line (Isaiah, 2026-10-20).
-    const style = symbolStyleOf(document, item.blockId);
-    const figure = `<span class="fp-figure" title="${style === "line" ? "Line symbol" : "EDC color symbol"}">${figureSvg(styleKey(item.figure, style), "", style)}</span>`;
-    const pick = `<select class="fp-style" data-front-symbol-style="${esc(item.blockId)}" aria-label="Symbol set for ${esc(label)}" title="Print ${esc(label)} in EDC's colors or as a plain line symbol" ${off}><option value="edc"${style === "edc" ? " selected" : ""}>Color</option><option value="line"${style === "line" ? " selected" : ""}>Line</option></select>`;
-    return `<div class="fp-row fp-item${item.hidden ? " is-hidden" : ""}${mine ? " is-override" : ""}" role="listitem" data-flip-key="legend-symbol:${esc(item.blockId)}">${dot}${figure}<span class="fp-label">${esc(label)}</span>${pick}<span class="fp-count">${esc(count)}</span>${eye}</div>`;
-  }).join("");
-  const mine = changed.length > 0 ? `<p class="pp-note">A dot marks a row you changed. Plot shows a row once its symbol is placed.</p><ul class="pc-changes fp-changes">${changed.join("")}</ul>` : "";
-  return `<p class="pp-note">The Legend lists the kinds you place. Pick Color or Line for each symbol. Press a row's eye to show or hide it.</p><div class="fp-list" role="list" aria-label="Legend symbols">${list}</div>${mine}`;
-}
-
-/** The rows as they print, in order: his words in each, and a grip to drag the row. */
-function legendWordsHtml(document: PlotDocument): string {
-  const shown = legendSymbols(document);
-  if (shown.length === 0) return `<p class="pp-note">No rows print yet. Place a Device, or press a row's eye above to show it.</p>`;
+/**
+ * The Legend rows window: one list, the rows as the Legend sheet prints them,
+ * in that order (Isaiah, 2026-10-20: two lists, one naming the Block and one
+ * the printed row, read as two names for one thing). Each row is its symbol,
+ * which opens the Color or Line pick (legend-symbol-pick.ts), the words that
+ * print, its count, its eye and a grip to drag it (legend-row-drag.ts). A
+ * Block that prints two symbols (a dome and a PTZ) holds both rows and moves
+ * as one. The kinds the Legend leaves out sit below, each with its eye.
+ */
+function legendHtml(document: PlotDocument): string {
   const off = canEdit() ? "" : "disabled";
   const ro = canEdit() ? "" : `readonly tabindex="-1"`;
-  const lines = shown.map((item, at) => {
-    const dot = item.reworded || item.order !== undefined ? `<span class="ov-dot" aria-label="You changed this row" title="You changed this row. Use Plot's value under the list puts it back."></span>` : "";
-    const field = `<label class="pp-input fp-words-input"><input type="text" ${ro} spellcheck="true" autocomplete="off" maxlength="${LEGEND_WORDS_MAX}" data-pp-edit="front-legend-words" data-block-id="${esc(item.blockId)}" value="${esc(item.name)}" data-pp-was="${esc(item.name)}" aria-label="Words for row ${at + 1}. Clear it for Plot's words" placeholder="${esc(item.plotName)}" title="Plot's words: ${esc(item.plotName)}" /></label>`;
-    // A grip on the right, as Survey's lists: drag the row to its place (legend-row-drag.ts). Arrow keys on the grip move it one step.
-    const grip = `<button type="button" class="icon-btn fp-grip" data-legend-grip="${esc(item.blockId)}" data-at="${at}" aria-label="Drag to move ${esc(item.name)}. Arrow keys move it one row." title="Drag to move" ${off}>${icon("grip", 14)}</button>`;
-    return `<div class="fp-words" data-front-legend-row="${esc(item.blockId)}">${dot}${field}${grip}</div>`;
+  const lines = new Map<string, LegendSymbol[]>();
+  for (const line of legendSymbolRows(document, { merge: false }).rows) lines.set(line.blockId, [...(lines.get(line.blockId) ?? []), line]);
+  const shown = legendSymbols(document);
+  const figure = (item: LegendSymbol, label: string): string => {
+    const style = item.style ?? symbolStyleOf(document, item.blockId);
+    const words = style === "line" ? "Line" : "Color";
+    return `<button type="button" class="fp-figure" data-legend-symbol="${esc(item.blockId)}" data-symbol="${esc(item.symbol ?? item.figure)}" data-style="${style}" aria-haspopup="dialog" aria-label="Symbol for ${esc(label)}: ${words}. Press to pick Color or Line" title="${words}. Press to pick Color or Line" ${off}>${figureSvg(item.figure, "", style)}</button>`;
+  };
+  const count = (placed: number): string => `<span class="fp-count">${esc(placed > 0 ? `${placed} placed` : "None placed")}</span>`;
+  const rows = shown.map((block, at) => {
+    const own = lines.get(block.blockId) ?? [];
+    const body = own.map((item, index) => {
+      const field = `<label class="pp-input fp-words-input"><input type="text" ${ro} spellcheck="true" autocomplete="off" maxlength="${LEGEND_WORDS_MAX}" data-pp-edit="front-legend-words" data-block-id="${esc(item.blockId)}"${own.length > 1 ? ` data-symbol="${esc(item.figure)}"` : ""} value="${esc(item.name)}" data-pp-was="${esc(item.name)}" aria-label="Words row ${at + 1} prints. Clear it for Plot's words" placeholder="${esc(item.plotName)}" title="Plot's words: ${esc(item.plotName)}" /></label>`;
+      // The eye and the grip are the Block's: on its first row only.
+      const eye = index === 0 ? eyeButton(`data-front-legend="${esc(item.blockId)}" data-show="off"`, false, `Hide ${item.name} on the Legend`, off) : `<span class="fp-toggle-gap" aria-hidden="true"></span>`;
+      const grip = index === 0
+        ? `<button type="button" class="icon-btn fp-grip" data-legend-grip="${esc(item.blockId)}" data-at="${at}" aria-label="Drag to move ${esc(item.name)}. Arrow keys move it one row." title="Drag to move" ${off}>${icon("grip", 14)}</button>`
+        : `<span class="fp-grip-gap" aria-hidden="true"></span>`;
+      return `<div class="fp-row fp-line">${figure(item, item.name)}${field}${count(item.placed)}${eye}${grip}</div>`;
+    }).join("");
+    return `<div class="fp-words" role="listitem" data-front-legend-row="${esc(block.blockId)}">${body}</div>`;
   }).join("");
-  return `<p class="pp-note">Type your words for a row and press Enter. Clear a row to get Plot's words back. Drag a row by its grip to move it.</p><div class="fp-words-list">${lines}</div>`;
+  const left = legendRows(document).filter((item) => item.hidden && (item.placed > 0 || document.stencil.blocks.length <= 24));
+  const hidden = left.map((item) => {
+    const block = document.stencil.blocks.find((one) => one.id === item.blockId);
+    const symbol = block ? blockSymbol(document, block) : item.figure;
+    const style = symbolStyleOf(document, item.blockId);
+    const label = `${item.code && item.code !== item.plotName ? `${item.code} ` : ""}${item.plotName}`;
+    const eye = eyeButton(`data-front-legend="${esc(item.blockId)}" data-show="on"`, true, `Show ${label} on the Legend`, off);
+    return `<div class="fp-row fp-item is-hidden" role="listitem" data-flip-key="legend-left:${esc(item.blockId)}">${figure({ ...item, figure: styleKey(symbol, style), symbol, style }, label)}<span class="fp-label">${esc(label)}</span>${count(item.placed)}${eye}<span class="fp-grip-gap" aria-hidden="true"></span></div>`;
+  }).join("");
+  const list = shown.length > 0
+    ? `<div class="fp-words-list" role="list" aria-label="Legend rows">${rows}</div>`
+    : `<p class="pp-note">No rows print yet. Place a Device, or press an eye below to show its row.</p>`;
+  const out = left.length > 0 ? `<p class="pp-note fp-sub">Not on the Legend</p><div class="fp-list" role="list" aria-label="Kinds the Legend leaves out">${hidden}</div>` : "";
+  return `<p class="pp-note">Each row prints on the Legend as you see it here. Press a symbol to pick Color or Line. Type over a name to change what prints. Drag a row by its grip to move it.</p>${list}${out}`;
 }
 
 function abbreviationRows(document: PlotDocument): string {
@@ -140,7 +146,7 @@ export function frontPanelHtml(document: PlotDocument, sheet: Sheet): string {
   const attached = section("front-attach", "Attached documents", attachPanelHtml(document));
   if (sheet.kind === "drawingList") return `${section("front-list", "Drawing List", listRows(document))}${attached}${rfis}`;
   const combined = frontOf(document).combineLegendAndList ? section("front-list", "Drawing List", listRows(document)) : section("front-list", "Drawing List", row("List", seg("data-front-combine", false, ["Own Sheet", "On Legend"], "Where the Drawing List prints")));
-  return `${section("front-legend", "Legend symbols", legendRowsHtml(document))}${section("front-legend-words", "Legend rows", legendWordsHtml(document))}${section("front-cables", "Cable Types", cableTypesPanelHtml(document))}${section("front-abbr", "Abbreviations", abbreviationRows(document))}${combined}${frontOf(document).combineLegendAndList ? `${attached}${rfis}` : ""}`;
+  return `${section("front-legend", "Legend rows", legendHtml(document))}${section("front-cables", "Cable Types", cableTypesPanelHtml(document))}${section("front-abbr", "Abbreviations", abbreviationRows(document))}${combined}${frontOf(document).combineLegendAndList ? `${attached}${rfis}` : ""}`;
 }
 
 /** A row of window buttons, one per list, in the rail's own section. */
@@ -172,7 +178,7 @@ export function frontRailParts(document: PlotDocument, sheet: Sheet): { main: st
   if (sheet.kind === "drawingList") {
     return { main: `${section("front-list", "Drawing List", listRows(document))}${section("front-lists", "Lists", windowRows([docs, rfis]))}`, more: "", windows: windows.join("") };
   }
-  const legend = `${section("front-legend", "Legend symbols", legendRowsHtml(document))}${section("front-legend-words", "Legend rows", legendWordsHtml(document))}`;
+  const legend = `${section("front-legend", "Legend rows", legendHtml(document))}`;
   windows.push(
     railWindowHtml("front-legend", "Legend rows", legend, { wide: true }),
     railWindowHtml("front-cables", "Cable Types", section("front-cables", "Cable Types", cableTypesPanelHtml(document))),
@@ -242,7 +248,8 @@ export function frontFieldAction(field: HTMLInputElement): Edit | string | null 
     const blockId = field.dataset.blockId ?? "";
     const words = field.value.replace(/\s+/g, " ").trim();
     if (words.length > LEGEND_WORDS_MAX) return `Keep a Legend row to ${LEGEND_WORDS_MAX} characters`;
-    return edit({ field: "legendWords", blockId, words }, words ? "Legend row reworded" : "Legend row uses Plot's words");
+    const symbol = field.dataset.symbol;
+    return edit({ field: "legendWords", blockId, words, ...(symbol ? { symbol } : {}) }, words ? "Legend row renamed" : "Legend row uses Plot's words");
   }
   const cable = cableTypesFieldAction(field);
   if (cable !== null) return cable;

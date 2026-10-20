@@ -13,7 +13,7 @@ import { authoredSheets, drawingNumber, setSheets, type Sheet } from "./sheet.ts
 import { bubblesOn } from "./tag-bubble.ts";
 import { typicalCode, TYPICAL_KIND_INFO, type Typical } from "./typicals.ts";
 import { legendRowHidden, type Overrides } from "./overrides.ts";
-import { legendRowOrder, legendRowWords, sortLegendRows } from "./legend-overrides.ts";
+import { legendLineWords, legendRowOrder, legendRowWords, sortLegendRows } from "./legend-overrides.ts";
 
 /**
  * What the front Sheets print, read from the job (front-of-set decisions 3,
@@ -107,6 +107,10 @@ export type LegendSymbol = {
   readonly order?: number;
   readonly hidden: boolean;
   readonly placed: number;
+  /** The symbol in full, its model too, whichever set the row prints in. */
+  readonly symbol?: SymbolKey;
+  /** How many rows its Block prints: his words go on this one row when it is one of several. */
+  readonly lines?: number;
 };
 
 /** Devices on Sheets of the set, per Block. */
@@ -152,35 +156,60 @@ export function legendSymbols(host: FrontHost): LegendSymbol[] {
  * in the job's set, so a fixed camera inside and a PTZ outside get a row each
  * (plan-symbols.ts). A Block added by hand with nothing placed keeps one row.
  */
-export function legendSymbolRows(host: FrontHost): { rows: LegendSymbol[]; style: SymbolStyle } {
+export function legendSymbolRows(host: FrontHost, options: { readonly merge?: boolean } = {}): { rows: LegendSymbol[]; style: SymbolStyle } {
   const style = symbolStyleOf(host);
   const sheets = new Set(authoredSheets(host).map((sheet) => sheet.id));
   const rows = legendSymbols(host).flatMap((row) => {
     const block = host.stencil.blocks.find((item) => item.id === row.blockId);
     if (!block) return [row];
     const keys = new Map<SymbolKey, number>();
+    // The symbol in full (its model too) for each printed key, so the panel can show it in either set.
+    const full = new Map<SymbolKey, SymbolKey>();
     for (const device of host.devices) {
       if (device.blockId !== block.id || device.placement.kind !== "placed" || !sheets.has(device.placement.sheetId)) continue;
-      const key = styleKey(deviceSymbol(host, device, block), symbolStyleOf(host, block.id));
+      const raw = deviceSymbol(host, device, block);
+      const key = styleKey(raw, symbolStyleOf(host, block.id));
       keys.set(key, (keys.get(key) ?? 0) + 1);
+      if (!full.has(key)) full.set(key, raw);
     }
-    if (keys.size === 0) return [{ ...row, style: symbolStyleOf(host, block.id) }];
-    // One plain kind keeps the Block's own name, unless that is only a bare code ("ST"): then the symbol says what it is.
-    const named = (key: SymbolKey): string => {
+    if (keys.size === 0) {
+      const raw = blockSymbol(host, block);
+      return [{ ...row, figure: styleKey(raw, symbolStyleOf(host, block.id)), symbol: raw, lines: 1, style: symbolStyleOf(host, block.id) }];
+    }
+    // Plot's words for one printed row. One plain kind keeps the Block's own name, unless that is only a bare code ("ST"): then the symbol says what it is.
+    const plotNamed = (key: SymbolKey): string => {
       const parts = parseSymbolKey(key);
-      // His words name the Block's own symbol; a second kind it draws (a PTZ beside a dome) keeps Plot's words.
-      if (row.reworded && (keys.size === 1 || (parts.id === block.figure && !parts.exterior))) return row.name;
       // "Exterior Strobe" already says it is outside: not "Strobe, exterior" beside "Interior Strobe".
       // A camera always says its kind, side and model, as Schneider names a symbol by what it is: "Fixed camera,
       // interior (CD53)" beside "Bullet camera, exterior (CB53-E)", never a Block's "Verkada CD53" (UI audit 19).
       if (/^camera/.test(parts.id)) return symbolWords(key);
-      const plain = keys.size === 1 && parts.id === block.figure && (!parts.exterior || /exterior/i.test(row.name));
+      const plain = keys.size === 1 && parts.id === block.figure && (!parts.exterior || /exterior/i.test(row.plotName));
       if (!plain) return symbolWords(key);
-      return row.code && row.name === row.code ? SYMBOL_WORDS[parts.id] : row.name;
+      return row.code && row.plotName === row.code ? SYMBOL_WORDS[parts.id] : row.plotName;
     };
-    return [...keys].map(([key, placed]) => ({ ...row, figure: key, placed, name: named(key), style: symbolStyleOf(host, block.id) }));
+    // His words for this printed row; else his words for the Block name its own symbol (a second kind it
+    // draws, a PTZ beside a dome, keeps Plot's words).
+    const named = (key: SymbolKey): string => {
+      const own = legendLineWords(host, block.id, key);
+      if (own !== undefined) return own;
+      const parts = parseSymbolKey(key);
+      if (row.reworded && (keys.size === 1 || (parts.id === block.figure && !parts.exterior))) return row.name;
+      return plotNamed(key);
+    };
+    return [...keys].map(([key, placed]) => {
+      const name = named(key);
+      const plotName = plotNamed(key);
+      return { ...row, figure: key, symbol: full.get(key) ?? key, placed, name, plotName, reworded: name !== plotName, lines: keys.size, style: symbolStyleOf(host, block.id) };
+    });
   });
-  return { rows: sameSymbolOnce(rows), style };
+  // The panel lists each Block's own rows (merge: false), so a twin he drags or rewords is still his to find.
+  return { rows: options.merge === false ? rows : sameSymbolOnce(rows), style };
+}
+
+/** The symbol a Block draws before any of its Devices is placed: its default Typical's, as a new Device would. */
+export function blockSymbol(host: FrontHost, block: Stencil["blocks"][number]): SymbolKey {
+  const probe = { blockId: block.id } as unknown as Device;
+  return deviceSymbol(host, probe, block);
 }
 
 /**
