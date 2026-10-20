@@ -34,9 +34,8 @@ const WORD: Readonly<Record<Exclude<DeskFocus, "sheet">, string>> = {
 
 /** What each mode means, in one short line after its name. */
 const LINE: Readonly<Record<Exclude<DeskFocus, "sheet">, string>> = {
-  // Critique 4, finding 2: what shows after Done is what prints. Zoom and
-  // scroll in here are a look-around that Done, Esc or a click outside undoes.
-  viewport: "Zoom here only looks. Done shows what prints.",
+  // Zoom and pan stay after Done (Isaiah, 2026-10-20); the printed scale does not change.
+  viewport: "Zoom and pan stay when you leave. The printed scale stays the same.",
   // Read from title-block-expand.ts, which changes it while the big copy is up.
   titleBlock: titleBlockLine(false),
 };

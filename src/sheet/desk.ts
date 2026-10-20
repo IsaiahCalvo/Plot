@@ -173,6 +173,8 @@ type CalibrateSession = {
 
 const cameras = new Map<string, DeskCamera>();
 const viewportCams = new Map<string, ViewportCam>();
+/** The main view's camera, kept while an added view is live. */
+const mainCams = new Map<string, ViewportCam>();
 /** Per Sheet: the paper point in the middle of the view, and the view it was measured in. */
 const viewCenters = new Map<string, { xIn: number; yIn: number; size: string; zoom: number }>();
 /**
@@ -375,11 +377,16 @@ export function renderDeskRegionHtml(input: DeskRenderInput): string {
   // The Viewport frame's pick (frame-pick.ts) lives only in Sheet mode with nothing else picked.
   if (input.focus !== "sheet" || (input.document?.selection.kind ?? "none") !== "none") clearFramePick();
   if (input.focus !== "viewport") {
-    // Critique 4, finding 2: WYSIWYG. Zoom and scroll inside Viewport mode are
-    // a look-around; leaving the mode (Done, Esc, a click outside) puts the
-    // plan back in its printed framing. Only calibrate, the scale picker and
-    // Move plan change what prints.
-    viewportCams.delete(input.sheet.id);
+    // The main view keeps the zoom and pan he set inside it when he leaves, as
+    // an AutoCAD viewport does (Isaiah, 2026-10-20: "that is one of the main
+    // reasons for the viewport"). The printed scale stays the one he set; only
+    // calibrate, the scale picker and Move plan change what prints. An added
+    // view goes back to its own framing, and the main view's look comes back.
+    if (liveCamFor() !== null) {
+      const main = mainCams.get(input.sheet.id);
+      if (main) viewportCams.set(input.sheet.id, main);
+      else viewportCams.delete(input.sheet.id);
+    }
     endMovePlan(false);
     setLiveViewport(null);
     noteLiveCam(null);
@@ -390,6 +397,12 @@ export function renderDeskRegionHtml(input: DeskRenderInput): string {
   // A turned view stays turned while he works in it: the camera carries the turn,
   // and a turn changed under it puts the view back to its printed framing.
   if (liveVp && (liveCamFor() !== liveVp.id || (viewportCamFor(input.sheet.id).rotationDeg ?? 0) !== liveVp.rotationDeg)) {
+    // Keep the main view's look while an added view borrows the one camera.
+    if (liveCamFor() === null) {
+      const main = viewportCams.get(input.sheet.id);
+      if (main) mainCams.set(input.sheet.id, main);
+      else mainCams.delete(input.sheet.id);
+    }
     viewportCams.set(input.sheet.id, viewportCamOf(liveVp));
     noteLiveCam(liveVp.id);
   }
