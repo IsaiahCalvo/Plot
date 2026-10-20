@@ -58,6 +58,8 @@ export type RiserGroup = {
 export type RiserClosetInfo = {
   readonly closet: Closet;
   readonly main: boolean;
+  /** Where he dragged it among the closets on its floor (the `riser/closet/<id>/order` override): a sort key, left to right. */
+  readonly order?: number;
   /** Head-end Devices homed here (ACP-1-01), drawn inside the box with their cable codes. */
   readonly headEnd: readonly HeadEnd[];
   /** All field runs into the Closet, per side: (47) A1. */

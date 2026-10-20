@@ -91,6 +91,8 @@ const ALL = [
   "setBlockSymbolStyle",
   // Riser labels retyped in place (Visio: double-click edits a shape's text). plot act only.
   "setRiserLabelWords",
+  // Closets reordered on their floor by drag (Visio: drag a list member). plot act only.
+  "moveRiserCloset",
 ] as const satisfies readonly PlotAction["type"][];
 
 // A new PlotAction type that ALL lacks makes this line a type error: add the type to ALL.
@@ -108,7 +110,7 @@ export const FIRST_WAVE = {
   createFrontSheets: "front add", setFrontCombine: "front combine", editFront: "front set", recordIssue: "front revision",
   drawPathway: "pathway add", editPathway: "pathway edit", setDeviceTag: "device tag", drawMatchLine: "matchline add", setMatchLineTarget: "matchline target",
   putScheduleOnSheets: "schedule sheets",
-  addListSheet: "act", moveRiserLabel: "act", setRiserLabelWords: "act", resetRiserLabels: "act",
+  addListSheet: "act", moveRiserLabel: "act", setRiserLabelWords: "act", moveRiserCloset: "act", resetRiserLabels: "act",
   editIssue: "front revision", setIssueSheet: "front revision", useSetRevisions: "front revision",
   editSheetRevision: "act", deleteSheetRevision: "act", addSheetRevision: "act",
 } as const satisfies Record<FirstWave, string>;

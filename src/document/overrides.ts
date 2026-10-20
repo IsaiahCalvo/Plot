@@ -18,10 +18,12 @@ export type OverrideHost = { readonly overrides?: Overrides };
 export type LabelOffset = { readonly dxIn: number; readonly dyIn: number };
 
 const RISER_LABEL = "riser/group/";
+const RISER_CLOSET = "riser/closet/";
 const LEGEND_ROW = "legend/symbol/";
 
 export const riserLabelKey = (groupKey: string): string => `${RISER_LABEL}${groupKey}/offset`;
 export const riserWordsKey = (groupKey: string): string => `${RISER_LABEL}${groupKey}/words`;
+export const riserClosetOrderKey = (closetId: string): string => `${RISER_CLOSET}${closetId}/order`;
 export const legendRowKey = (blockId: string): string => `${LEGEND_ROW}${blockId}/hidden`;
 
 /** A key's three parts. The item key sits between the first and last slash, so it may hold slashes itself. */
@@ -71,6 +73,16 @@ export function riserLabelWords(host: OverrideHost): Readonly<Record<string, str
   for (const [key, item] of Object.entries(overridesOf(host))) {
     if (!key.startsWith(RISER_LABEL) || !key.endsWith("/words") || typeof item.value !== "string" || !item.value.trim()) continue;
     out[key.slice(RISER_LABEL.length, -"/words".length)] = item.value;
+  }
+  return out;
+}
+
+/** Where he put each closet among the closets on its floor, by closet id: a sort key, left to right. */
+export function riserClosetOrders(host: OverrideHost): Readonly<Record<string, number>> {
+  const out: Record<string, number> = {};
+  for (const [key, item] of Object.entries(overridesOf(host))) {
+    if (!key.startsWith(RISER_CLOSET) || !key.endsWith("/order") || typeof item.value !== "number" || !Number.isFinite(item.value)) continue;
+    out[key.slice(RISER_CLOSET.length, -"/order".length)] = item.value;
   }
   return out;
 }
@@ -130,6 +142,7 @@ const strings = (value: unknown): string[] => (Array.isArray(value) ? value.filt
 
 /** A saved value Plot can use for its key; anything else is dropped. */
 function usable(key: string, value: unknown): boolean {
+  if (key.startsWith(RISER_CLOSET)) return key.endsWith("/order") && typeof value === "number" && Number.isFinite(value);
   if (key.startsWith(RISER_LABEL)) {
     if (key.endsWith("/offset")) return isOffset(value);
     // His words for a riser label: a few short lines.

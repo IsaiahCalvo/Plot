@@ -132,12 +132,22 @@ export function closetBoxSize(info: RiserClosetInfo, f: number): { w: number; h:
 }
 
 /** Each closet's column: on its floor, closets take columns in the job's order, the main closet first. */
+/**
+ * The closets on one floor, left to right: the main closet first, then the
+ * rest as the job lists them (Plot's order), or where he dragged them.
+ */
+export function floorMates<T extends { readonly closet: { readonly buildingFloor: number }; readonly main: boolean; readonly order?: number }>(here: readonly T[], floor: number): T[] {
+  const plot = here.filter((info) => info.closet.buildingFloor === floor).sort((a, b) => Number(b.main) - Number(a.main));
+  const key = new Map(plot.map((info, index) => [info, info.order ?? index]));
+  return [...plot].sort((a, b) => key.get(a)! - key.get(b)! || plot.indexOf(a) - plot.indexOf(b));
+}
+
 export function closetColumns(model: RiserModel, building: string): { columnOf: Map<string, number>; count: number } {
   const here = model.closets.filter((info) => sameBuilding(info.closet.building, building));
   const columnOf = new Map<string, number>();
   let count = 1;
   for (const floor of new Set(here.map((info) => info.closet.buildingFloor))) {
-    const mates = here.filter((info) => info.closet.buildingFloor === floor).sort((a, b) => Number(b.main) - Number(a.main));
+    const mates = floorMates(here, floor);
     mates.forEach((info, index) => columnOf.set(info.closet.id, index));
     count = Math.max(count, mates.length);
   }
