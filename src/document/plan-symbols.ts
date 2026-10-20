@@ -26,8 +26,12 @@ export type SymbolKey = PlanSymbolId | `${PlanSymbolId}-ext` | `${PlanSymbolId}@
 /** The job's symbol set: EDC's colored Visio symbols (default, for aerials) or the Line set (for black-and-white plans). */
 export type SymbolStyle = "edc" | "line";
 
-export function symbolStyleOf(document: { readonly lineSymbols?: true }): SymbolStyle {
-  return document.lineSymbols ? "line" : "edc";
+/** Per-Block choices that override the job's set (Isaiah, 2026-10-20: a camera in Schneider's plain line, a strobe in EDC's colors). */
+export type BlockSymbolStyles = Readonly<Record<string, SymbolStyle>>;
+
+export function symbolStyleOf(document: { readonly lineSymbols?: true; readonly symbolStyles?: BlockSymbolStyles }, blockId?: string): SymbolStyle {
+  const own = blockId ? document.symbolStyles?.[blockId] : undefined;
+  return own ?? (document.lineSymbols ? "line" : "edc");
 }
 
 /** Symbols that draw filled inside and outlined outside. Furniture, doors and head-end boxes do not. */
@@ -174,11 +178,11 @@ export function symbolTurnDeg(device: Device, block: Block | undefined): number 
   return block?.figure === "camera" ? Math.round(device.view?.headingDeg ?? 0) % 360 : 0;
 }
 
-export type SymbolHost = Doc & { readonly lineSymbols?: true };
+export type SymbolHost = Doc & { readonly lineSymbols?: true; readonly symbolStyles?: BlockSymbolStyles };
 
 /** Everything a renderer needs for one Device's symbol: the key, its turn and the job's set. */
 export function drawnSymbol(host: SymbolHost, device: Device): { key: SymbolKey; turnDeg: number; style: SymbolStyle } | null {
   const block = host.stencil.blocks.find((item) => item.id === device.blockId);
   if (!block) return null;
-  return { key: deviceSymbol(host, device, block), turnDeg: symbolTurnDeg(device, block), style: symbolStyleOf(host) };
+  return { key: deviceSymbol(host, device, block), turnDeg: symbolTurnDeg(device, block), style: symbolStyleOf(host, block.id) };
 }

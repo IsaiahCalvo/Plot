@@ -1,3 +1,4 @@
+import { symbolStyleOf, type BlockSymbolStyles } from "./plan-symbols.ts";
 import { isDeviceStatus, type DeviceStatus } from "./device-status.ts";
 import { withDeviceStatus } from "./device-status-apply.ts";
 import { readerDoorParts } from "./door-parts.ts";
@@ -466,6 +467,8 @@ export type PlotDocument = {
    * aerials (Isaiah, 2026-10-02; plan-symbols.ts). The PDF follows it.
    */
   readonly lineSymbols?: true;
+  /** Per-Block symbol set, over the job's (Legend symbols panel, Isaiah 2026-10-20). */
+  readonly symbolStyles?: BlockSymbolStyles;
   /** The set's one paper size (Isaiah, 2026-10-02): 11x17 for the whole set. Missing: Arch D, the 11x17 page scaled up (2026-10-04). A new Project carries 11x17. */
   readonly printPaper?: "ansiB";
   /** How the Cable Schedule rounds a run to whole feet (pathways.ts). Missing: up to the next foot. */
@@ -530,6 +533,7 @@ export type PlotAction =
   | HandGearAction
   | { readonly type: "renameProject"; readonly name: string }
   | { readonly type: "setSymbolStyle"; readonly symbolSizeIn?: number; readonly tagSizePt?: number; readonly blackSymbols?: boolean; readonly lineSymbols?: boolean }
+  | { readonly type: "setBlockSymbolStyle"; readonly blockId: string; readonly style: "edc" | "line" | null }
   | { readonly type: "setPrintPaper"; readonly paper: "archD" | "ansiB" }
   | { readonly type: "setCableRounding"; readonly rounding: CableRounding }
   | { readonly type: "useProjectSymbolSize"; readonly deviceIds: readonly string[] }
@@ -2186,6 +2190,15 @@ function applyActionCore(input: {
         input.now,
       );
     }
+    case "setBlockSymbolStyle": {
+      if (!document.stencil.blocks.some((block) => block.id === action.blockId)) throw new PlotDocumentError("That symbol is not in this job");
+      const { [action.blockId]: _was, ...others } = document.symbolStyles ?? {};
+      // Matching the job's set is no choice of its own: it follows the job's set from then on.
+      const own = action.style && action.style !== symbolStyleOf({ ...(document.lineSymbols ? { lineSymbols: true as const } : {}) }) ? { [action.blockId]: action.style } : {};
+      const styles = { ...others, ...own };
+      const { symbolStyles: _old, ...rest } = document;
+      return { ...rest, ...(Object.keys(styles).length ? { symbolStyles: styles } : {}), project: { ...document.project, updatedAt: nowIso(input.now) } };
+    }
     case "useProjectSymbolSize": {
       const ids = new Set(action.deviceIds);
       const freed = document.devices.map((device) => {
@@ -3700,7 +3713,7 @@ function parseSymbolStyle(
   raw: Record<string, unknown>,
   stencil: Stencil,
   devices: readonly Device[],
-): { symbolSizeIn: number; tagSizePt: number; devices: readonly Device[]; blackSymbols?: true; lineSymbols?: true } {
+): { symbolSizeIn: number; tagSizePt: number; devices: readonly Device[]; blackSymbols?: true; lineSymbols?: true; symbolStyles?: BlockSymbolStyles } {
   const size = raw.symbolSizeIn;
   const tag = raw.tagSizePt;
   let symbolSizeIn = DEFAULT_SYMBOL_SIZE_IN;
@@ -3712,7 +3725,13 @@ function parseSymbolStyle(
   } catch (error) {
     throw new PlotDocumentError(error instanceof Error ? error.message : "The symbol size is damaged.");
   }
-  return { symbolSizeIn, tagSizePt, devices: withProjectSymbolSize(stencil, devices, symbolSizeIn), ...(raw.blackSymbols === true ? { blackSymbols: true as const } : {}), ...(raw.lineSymbols === true ? { lineSymbols: true as const } : {}) };
+  return { symbolSizeIn, tagSizePt, devices: withProjectSymbolSize(stencil, devices, symbolSizeIn), ...(raw.blackSymbols === true ? { blackSymbols: true as const } : {}), ...(raw.lineSymbols === true ? { lineSymbols: true as const } : {}), ...parseSymbolStyles(raw.symbolStyles) };
+}
+
+function parseSymbolStyles(value: unknown): { symbolStyles?: BlockSymbolStyles } {
+  if (!isRecord(value)) return {};
+  const styles = Object.fromEntries(Object.entries(value).filter(([, style]) => style === "edc" || style === "line")) as Record<string, "edc" | "line">;
+  return Object.keys(styles).length ? { symbolStyles: styles } : {};
 }
 
 function parseTypicalParts(raw: Record<string, unknown>): { cableTypes: CableType[]; typicals: Typical[]; tagStyle: TagStyle } {

@@ -236,6 +236,7 @@ const LABELS: Record<string, string | null> = {
   // Sheets and the Project.
   renameProject: "Rename Project",
   setSymbolStyle: "Change symbol size",
+  setBlockSymbolStyle: "Change a symbol's set",
   setPrintPaper: "Change paper size",
   useProjectSymbolSize: "Use Project symbol size",
   renameLayer: "Rename Layer",

@@ -46,7 +46,7 @@ export function tagSizePt(projectPt: number = DEFAULT_TAG_PT): number {
   return Math.max(MIN_TAG_PT, Number.isFinite(projectPt) ? projectPt : DEFAULT_TAG_PT);
 }
 
-type TagDocument = BubbleHost & { readonly tagSizePt?: number; readonly stencil?: Stencil; readonly layers?: readonly unknown[]; readonly lineSymbols?: true };
+type TagDocument = BubbleHost & { readonly tagSizePt?: number; readonly stencil?: Stencil; readonly layers?: readonly unknown[]; readonly lineSymbols?: true; readonly symbolStyles?: SymbolHost["symbolStyles"] };
 
 export type ConeAim = { readonly headingDeg: number; readonly spreadDeg: number };
 
@@ -270,8 +270,8 @@ function edgeOf(host: SymbolHost | undefined, device: Placed): { edge?: (cos: nu
   return { edge: (cos, sin) => glyphReachIn(drawn.key, widthIn, heightIn, cos, sin, drawn.turnDeg, drawn.style) };
 }
 
-function symbolHostOf(document: { readonly stencil?: Stencil; readonly typicals?: SymbolHost["typicals"]; readonly lineSymbols?: true }): SymbolHost | undefined {
-  return document.stencil ? { stencil: document.stencil, ...(document.typicals ? { typicals: document.typicals } : {}), ...(document.lineSymbols ? { lineSymbols: true as const } : {}) } : undefined;
+function symbolHostOf(document: { readonly stencil?: Stencil; readonly typicals?: SymbolHost["typicals"]; readonly lineSymbols?: true; readonly symbolStyles?: SymbolHost["symbolStyles"] }): SymbolHost | undefined {
+  return document.stencil ? { stencil: document.stencil, ...(document.typicals ? { typicals: document.typicals } : {}), ...(document.lineSymbols ? { lineSymbols: true as const } : {}), ...(document.symbolStyles ? { symbolStyles: document.symbolStyles } : {}) } : undefined;
 }
 
 function aimOf(aims: ReadonlyMap<string, ConeAim> | undefined, id: string): { aim?: ConeAim } {
@@ -386,7 +386,7 @@ export function paperTagsFor(document: TagDocument, sheet: Sheet, planText?: rea
   const pt = tagSizePt(document.tagSizePt);
   const cached = tagCache.get(sheet);
   // The plan's words land a moment after the Sheet opens; then the tags lay out again.
-  const key = [document.typicals, document.cableTypes, document.tagStyle, planText, document.stencil, document.lineSymbols];
+  const key = [document.typicals, document.cableTypes, document.tagStyle, planText, document.stencil, document.lineSymbols, document.symbolStyles];
   if (cached && cached.devices === document.devices && cached.pt === pt && cached.key.every((item, index) => item === key[index])) {
     return cached.tags;
   }

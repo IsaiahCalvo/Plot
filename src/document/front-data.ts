@@ -4,7 +4,7 @@ import type { CableType } from "./cable-types.ts";
 import { closetPlanOf, type ClosetSource } from "./closets.ts";
 import { typicalSheetOf, typicalsInSet } from "./detail-sheets.ts";
 import type { Device, Series, Stencil } from "./device.ts";
-import { deviceSymbol, parseSymbolKey, styleKey, SYMBOL_WORDS, symbolStyleOf, symbolWords, type SymbolKey, type SymbolStyle } from "./plan-symbols.ts";
+import { deviceSymbol, parseSymbolKey, styleKey, SYMBOL_WORDS, symbolStyleOf, symbolWords, type BlockSymbolStyles, type SymbolKey, type SymbolStyle } from "./plan-symbols.ts";
 import { attachmentsOf, frontOf, rfisOf, statusWord, type Abbreviation, type FrontMatter, type PendingRfi, type SetIssue } from "./front-matter.ts";
 import { frontSheetOf } from "./front-sheets.ts";
 import { sheetRevisions } from "./revisions.ts";
@@ -35,6 +35,7 @@ export type FrontHost = {
   readonly overrides?: Overrides;
   readonly issues?: readonly SetIssue[];
   readonly lineSymbols?: true;
+  readonly symbolStyles?: BlockSymbolStyles;
   /** The riser's backbones: their cables print on C01, so the Legend lists their codes (bughunt 20). */
   readonly riser?: ClosetSource["riser"];
   readonly closets?: ClosetSource["closets"];
@@ -93,6 +94,8 @@ export function coverFacts(host: FrontHost): CoverFacts {
 export type LegendSymbol = {
   readonly blockId: string;
   readonly figure: SymbolKey;
+  /** The set this row draws in: the Block's own choice, else the job's. */
+  readonly style?: SymbolStyle;
   readonly code: string;
   /** What the row prints: his words when he typed some, else Plot's. */
   readonly name: string;
@@ -158,10 +161,10 @@ export function legendSymbolRows(host: FrontHost): { rows: LegendSymbol[]; style
     const keys = new Map<SymbolKey, number>();
     for (const device of host.devices) {
       if (device.blockId !== block.id || device.placement.kind !== "placed" || !sheets.has(device.placement.sheetId)) continue;
-      const key = styleKey(deviceSymbol(host, device, block), style);
+      const key = styleKey(deviceSymbol(host, device, block), symbolStyleOf(host, block.id));
       keys.set(key, (keys.get(key) ?? 0) + 1);
     }
-    if (keys.size === 0) return [row];
+    if (keys.size === 0) return [{ ...row, style: symbolStyleOf(host, block.id) }];
     // One plain kind keeps the Block's own name, unless that is only a bare code ("ST"): then the symbol says what it is.
     const named = (key: SymbolKey): string => {
       const parts = parseSymbolKey(key);
@@ -175,7 +178,7 @@ export function legendSymbolRows(host: FrontHost): { rows: LegendSymbol[]; style
       if (!plain) return symbolWords(key);
       return row.code && row.name === row.code ? SYMBOL_WORDS[parts.id] : row.name;
     };
-    return [...keys].map(([key, placed]) => ({ ...row, figure: key, placed, name: named(key) }));
+    return [...keys].map(([key, placed]) => ({ ...row, figure: key, placed, name: named(key), style: symbolStyleOf(host, block.id) }));
   });
   return { rows: sameSymbolOnce(rows), style };
 }

@@ -87,6 +87,8 @@ const ALL = [
   "setLayerPrint", "isolateLayers", "unisolateLayers",
   // Curve fillet: every corner of a Polyline, and a Circle tangent to two or three Shapes.
   "filletPolyline", "chamferPolyline", "drawTangentCircle",
+  // Legend symbols panel: one Block in the Line set or EDC colors (Isaiah, 2026-10-20). plot act only.
+  "setBlockSymbolStyle",
 ] as const satisfies readonly PlotAction["type"][];
 
 // A new PlotAction type that ALL lacks makes this line a type error: add the type to ALL.
