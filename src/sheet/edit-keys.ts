@@ -49,6 +49,12 @@ function onKey(event: KeyboardEvent): void {
   if (event.key === "Enter") {
     event.preventDefault();
     event.stopPropagation();
+    // Enter with nothing new typed ends a repeating Copy (AutoCAD: <Exit> is COPY's default).
+    if (s.tool === "copy" && (s.copies ?? 0) > 0 && (s.typed ?? []).length === 0) {
+      endEdit();
+      armTool.peek()?.("select");
+      return;
+    }
     if (!commitTyped() && !s.picking) say("Click on the Sheet to go on, or press Esc");
     return;
   }

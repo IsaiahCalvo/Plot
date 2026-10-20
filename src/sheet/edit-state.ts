@@ -24,6 +24,8 @@ export type EditSession = {
   active: ArgKey | null;
   /** Pills he has typed in this run. The first key in any other replaces the remembered value, as in Rayon. */
   typed?: ArgKey[];
+  /** Copy repeats from one base point, as AutoCAD's COPY does: how many copies this run made. */
+  copies?: number;
 };
 
 let session: EditSession | null = null;
@@ -92,5 +94,6 @@ export function promptNow(picked: number): string {
   if ((session.tool === "fillet" || session.tool === "chamfer") && modes.corners === "polyline") {
     return session.tool === "fillet" ? "Pick a Polyline to round all its corners" : "Pick a Polyline to cut all its corners";
   }
+  if (session.tool === "copy" && (session.copies ?? 0) > 0 && session.points.length > 0) return "Pick the next copy's end point, or press Enter to finish";
   return editPromptText(session.tool, { picking: session.picking, step: session.points.length || session.shapes.length, picked });
 }

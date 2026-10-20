@@ -61,6 +61,18 @@ export function commitTyped(): boolean {
       say(s.tool === "scale" ? "Type a scale factor above 0" : s.tool === "array" || s.tool === "polar" ? "Count runs from 2 to 100" : "Type a value in the pill, or click a point", "error");
       return true;
     }
+    if (s.tool === "copy") {
+      // AutoCAD's COPY repeats (COPYMODE 0, its default): each copy goes from the same base
+      // point and the same originals, until Enter or Esc ends it.
+      const ok = sendVerb(plan.verb, WORD.copy!, false);
+      const next = editSession();
+      if (ok && next) {
+        next.points = [base];
+        next.copies = (next.copies ?? 0) + 1;
+        setPicks(items);
+      }
+      return true;
+    }
     sendVerb(plan.verb, WORD[s.tool] ?? "Done");
     return true;
   }
