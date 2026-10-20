@@ -10,6 +10,8 @@ import { attachmentsOf, frontOf, ISSUE_STATUSES, rfisOf, isIssueStatus, type Fro
 import { frontSheetOf, isFrontSheet } from "../document/front-sheets.ts";
 import { listOverflow } from "../document/front-layout.ts";
 import { legendRowHidden, legendRowKey } from "../document/overrides.ts";
+import { styleKey, symbolStyleOf } from "../document/plan-symbols.ts";
+import { figureSvg } from "../sheet/figures.ts";
 import { ppKit } from "./selection-panel.ts";
 import { rfiClickAction, rfiFieldAction, rfiPanelHtml } from "./front-rfi-panel.ts";
 import { attachClickAction, attachFieldAction, attachPanelHtml } from "./front-attach-panel.ts";
@@ -68,13 +70,17 @@ function legendRowsHtml(document: PlotDocument): string {
     const dot = mine ? `<span class="ov-dot" aria-label="You changed this row" title="You changed this row. Use Plot's value under the list puts it back."></span>` : "";
     // The eye hides or shows the row, as on a Layer (UI audit 24): a press on the row itself did, by surprise.
     const eye = eyeButton(`data-front-legend="${esc(item.blockId)}" data-show="${item.hidden ? "on" : "off"}"`, item.hidden, `${item.hidden ? "Show" : "Hide"} ${label} on the Legend`, off);
-    return `<div class="fp-row fp-item${item.hidden ? " is-hidden" : ""}${mine ? " is-override" : ""}" role="listitem"><span>${dot}${esc(label)}</span><span class="fp-count">${esc(count)}</span>${eye}</div>`;
+    // The symbol itself, in the set it prints in, and a pick between EDC's colors and Schneider's plain line (Isaiah, 2026-10-20).
+    const style = symbolStyleOf(document, item.blockId);
+    const figure = `<span class="fp-figure" title="${style === "line" ? "Line symbol" : "EDC color symbol"}">${figureSvg(styleKey(item.figure, style), "", style)}</span>`;
+    const pick = `<select class="fp-style" data-front-symbol-style="${esc(item.blockId)}" aria-label="Symbol set for ${esc(label)}" title="Print ${esc(label)} in EDC's colors or as a plain line symbol" ${off}><option value="edc"${style === "edc" ? " selected" : ""}>Color</option><option value="line"${style === "line" ? " selected" : ""}>Line</option></select>`;
+    return `<div class="fp-row fp-item${item.hidden ? " is-hidden" : ""}${mine ? " is-override" : ""}" role="listitem" data-flip-key="legend-symbol:${esc(item.blockId)}">${dot}${figure}<span class="fp-label">${esc(label)}</span>${pick}<span class="fp-count">${esc(count)}</span>${eye}</div>`;
   }).join("");
   const mine = changed.length > 0 ? `<p class="pp-note">A dot marks a row you changed. Plot shows a row once its symbol is placed.</p><ul class="pc-changes fp-changes">${changed.join("")}</ul>` : "";
-  return `<p class="pp-note">The Legend lists the kinds you place. Press a row's eye to show or hide it.</p><div class="fp-list" role="list" aria-label="Legend symbols">${list}</div>${mine}`;
+  return `<p class="pp-note">The Legend lists the kinds you place. Pick Color or Line for each symbol. Press a row's eye to show or hide it.</p><div class="fp-list" role="list" aria-label="Legend symbols">${list}</div>${mine}`;
 }
 
-/** The rows as they print, in order: his words in each, and Move up or down. */
+/** The rows as they print, in order: his words in each, and a grip to drag the row. */
 function legendWordsHtml(document: PlotDocument): string {
   const shown = legendSymbols(document);
   if (shown.length === 0) return `<p class="pp-note">No rows print yet. Place a Device, or press a row's eye above to show it.</p>`;
@@ -83,11 +89,11 @@ function legendWordsHtml(document: PlotDocument): string {
   const lines = shown.map((item, at) => {
     const dot = item.reworded || item.order !== undefined ? `<span class="ov-dot" aria-label="You changed this row" title="You changed this row. Use Plot's value under the list puts it back."></span>` : "";
     const field = `<label class="pp-input fp-words-input"><input type="text" ${ro} spellcheck="true" autocomplete="off" maxlength="${LEGEND_WORDS_MAX}" data-pp-edit="front-legend-words" data-block-id="${esc(item.blockId)}" value="${esc(item.name)}" data-pp-was="${esc(item.name)}" aria-label="Words for row ${at + 1}. Clear it for Plot's words" placeholder="${esc(item.plotName)}" title="Plot's words: ${esc(item.plotName)}" /></label>`;
-    const up = `<button type="button" class="icon-btn fp-move" data-front-legend-move="${esc(item.blockId)}" data-to="${at - 1}" aria-label="Move ${esc(item.name)} up" title="Move up" ${at === 0 ? "disabled" : off}>${icon("arrowUp", 14)}</button>`;
-    const down = `<button type="button" class="icon-btn fp-move" data-front-legend-move="${esc(item.blockId)}" data-to="${at + 1}" aria-label="Move ${esc(item.name)} down" title="Move down" ${at === shown.length - 1 ? "disabled" : off}>${icon("arrowDown", 14)}</button>`;
-    return `<div class="fp-words" data-front-legend-row="${esc(item.blockId)}">${dot}${field}${up}${down}</div>`;
+    // A grip on the right, as Survey's lists: drag the row to its place (legend-row-drag.ts). Arrow keys on the grip move it one step.
+    const grip = `<button type="button" class="icon-btn fp-grip" data-legend-grip="${esc(item.blockId)}" data-at="${at}" aria-label="Drag to move ${esc(item.name)}. Arrow keys move it one row." title="Drag to move" ${off}>${icon("grip", 14)}</button>`;
+    return `<div class="fp-words" data-front-legend-row="${esc(item.blockId)}">${dot}${field}${grip}</div>`;
   }).join("");
-  return `<p class="pp-note">Type your words for a row and press Enter. Clear a row to get Plot's words back.</p><div class="fp-words-list">${lines}</div>`;
+  return `<p class="pp-note">Type your words for a row and press Enter. Clear a row to get Plot's words back. Drag a row by its grip to move it.</p><div class="fp-words-list">${lines}</div>`;
 }
 
 function abbreviationRows(document: PlotDocument): string {
@@ -221,6 +227,10 @@ export function frontClickAction(target: Element): Edit | null {
 
 /** The Status pick list. */
 export function frontSelectAction(field: HTMLSelectElement): Edit | null {
+  const blockId = field.dataset.frontSymbolStyle;
+  if (blockId !== undefined && (field.value === "edc" || field.value === "line")) {
+    return { action: { type: "setBlockSymbolStyle", blockId, style: field.value }, done: field.value === "line" ? "That symbol prints as a plain line symbol" : "That symbol prints in EDC's colors" };
+  }
   if (field.dataset.frontStatus === undefined || !isIssueStatus(field.value)) return null;
   return edit({ field: "status", value: field.value }, field.value === "None" ? "No status word" : `Status: ${field.value}`);
 }

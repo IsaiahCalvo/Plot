@@ -18,6 +18,7 @@ import { canCloud, drawsCloud } from "../document/cloud-border.ts";
 import { saveState, selection } from "./contracts.ts";
 import { ownSiteSelectAction, titleBlockPanelEdit } from "./title-block-panel.ts";
 import { frontClickAction, frontFieldAction, frontSelectAction } from "./front-panel.ts";
+import { bindLegendRowDrag } from "./legend-row-drag.ts";
 import { rfiFieldAction } from "./front-rfi-panel.ts";
 import { revisionFieldEdit } from "./revisions-panel.ts";
 import { readFieldLength } from "../document/field-math.ts";
@@ -546,6 +547,7 @@ function installPanelListeners(): void {
   marks.__plotPanelGrid = true;
   installPageCard();
   document.addEventListener("click", onFoldClick);
+  bindLegendRowDrag();
   document.addEventListener("keydown", onFieldKey, true);
   document.addEventListener("change", onFieldChange);
   document.addEventListener("input", (event) => {
@@ -860,7 +862,7 @@ function onSelectChange(field: HTMLSelectElement, send: (action: PlotAction, don
     for (const shapeId of (field.dataset.ppShapes ?? "").split(",").filter(Boolean)) {
       send({ type: "setShapeStroke", sheetId, shapeId, border }, border === "cloud" ? "Cloud border on" : "Plain border");
     }
-  } else if (field.dataset.frontStatus !== undefined) {
+  } else if (field.dataset.frontStatus !== undefined || field.dataset.frontSymbolStyle !== undefined) {
     const edit = frontSelectAction(field);
     if (edit) send(edit.action, edit.done);
   } else if (field.dataset.ppStatus !== undefined && field.dataset.deviceId && isDeviceStatus(field.value)) {
