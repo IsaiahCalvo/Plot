@@ -78,7 +78,7 @@ export function warmSetPrintedWords(host: object, more: () => boolean): boolean 
 function printedInputs(host: object): unknown[] {
   const out: unknown[] = [];
   for (const [name, value] of Object.entries(host)) {
-    if (name === "selection" || name === "lastOpenSheetId") continue;
+    if (name === "selection" || name === "lastOpenSheetId" || name === "viewportViews") continue;
     if (name === "project" && value && typeof value === "object") {
       for (const [field, part] of Object.entries(value)) if (field !== "updatedAt") out.push(field, part);
       continue;

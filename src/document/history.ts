@@ -229,6 +229,7 @@ const LABELS: Record<string, string | null> = {
   openSchedule: null,
   closeSchedule: null,
   setLastOpenSheet: null,
+  setViewportViews: null,
   exportSchedule: null,
   issueSet: null,
   setPatchingTableStyle: null,

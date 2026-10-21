@@ -230,6 +230,40 @@ describe("jobs root", () => {
   });
 });
 
+describe("a main Viewport's view kept in the PLT (AutoCAD keeps a viewport's view)", () => {
+  function twoSheets(): ReturnType<typeof createProject> {
+    let document = createProject({ name: "Adelphi HS" });
+    document = applyAction({ document, action: { type: "createSheet", section: "B" } });
+    return applyAction({ document, action: { type: "createSheet", section: "B" } });
+  }
+
+  it("reopens with the view he left, and drops a Sheet that is gone", () => {
+    const filePath = path.join(tempDir(), "Views.plt");
+    const document = applyAction({
+      document: twoSheets(),
+      action: { type: "setViewportViews", views: { B2: { zoom: 3.2, xIn: -4.5, yIn: -2.25 }, B9: { zoom: 2, xIn: 0, yIn: 0 } } },
+    });
+    expect(document.viewportViews).toEqual({ B2: { zoom: 3.2, xIn: -4.5, yIn: -2.25 } });
+    savePlot({ document, path: filePath });
+    expect(openPlot({ path: filePath }).viewportViews).toEqual({ B2: { zoom: 3.2, xIn: -4.5, yIn: -2.25 } });
+  });
+
+  it("gives back the same document for the same views, and leaves no field for none", () => {
+    const document = applyAction({ document: twoSheets(), action: { type: "setViewportViews", views: { B1: { zoom: 2, xIn: 1, yIn: 1 } } } });
+    expect(applyAction({ document, action: { type: "setViewportViews", views: { B1: { zoom: 2, xIn: 1, yIn: 1 } } } })).toBe(document);
+    expect("viewportViews" in applyAction({ document, action: { type: "setViewportViews", views: {} } })).toBe(false);
+  });
+
+  it("opens a PLT with a damaged view, leaving that view out", () => {
+    const filePath = path.join(tempDir(), "Damaged.plt");
+    savePlot({ document: twoSheets(), path: filePath });
+    const raw = JSON.parse(readFileSync(filePath, "utf8")) as Record<string, unknown>;
+    raw.viewportViews = { B1: { zoom: "big", xIn: 0, yIn: 0 }, B2: { zoom: 0, xIn: 0, yIn: 0 } };
+    writeFileSync(filePath, JSON.stringify(raw));
+    expect(openPlot({ path: filePath }).viewportViews).toBeUndefined();
+  });
+});
+
 describe("the Sheet a reopened PLT lands on", () => {
   function twoSheetProject(): ReturnType<typeof createProject> {
     let document = createProject({ name: "Adelphi HS" });

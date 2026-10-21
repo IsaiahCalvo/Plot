@@ -8,7 +8,7 @@ import { isTouchMoveArmed } from "./device-drag.ts";
 import { isTextEntryTarget } from "../document/history.ts";
 import { matchesShortcut } from "../shell/keymap.ts";
 import { isLayerHidden, isLayerLocked } from "../document/layers.ts";
-import type { CalibrateDrawingScaleInput, PickItem, PlotDocument, PlotSelection, ScalePoint, Sheet } from "../document/model.ts";
+import type { CalibrateDrawingScaleInput, PickItem, PlotDocument, PlotSelection, ScalePoint, Sheet, ViewportView } from "../document/model.ts";
 import type { ArcConstruction, Box, CircleConstruction, ShapeEnd, StrokeStyle } from "../document/shapes.ts";
 import { defaultStroke } from "../document/shapes.ts";
 import { frameOf, holdDelta, placedDeviceBox } from "../document/frame-hold.ts";
@@ -278,6 +278,36 @@ export function forgetDeskViews(): void {
   cameraLayouts.clear();
 }
 
+/**
+ * Each Sheet's main Viewport view, to keep in the job. While an added view
+ * borrows the one camera, the main view's own look is the one kept. A turned
+ * camera belongs to an added view and is never the main view's.
+ */
+export function mainViewportViews(): Record<string, ViewportView> {
+  const out: Record<string, ViewportView> = {};
+  for (const [id, live] of viewportCams) {
+    const cam = extraLiveOn === id ? mainCams.get(id) : live;
+    if (!cam || (cam.rotationDeg ?? 0) !== 0) continue;
+    if (cam.zoom === 1 && cam.xIn === 0 && cam.yIn === 0) continue;
+    out[id] = { zoom: cam.zoom, xIn: cam.xIn, yIn: cam.yIn };
+  }
+  return out;
+}
+
+/** A job opened: its main Viewports show the views it was saved with. */
+export function seedViewportViews(views: Readonly<Record<string, ViewportView>> | undefined): void {
+  for (const [id, view] of Object.entries(views ?? {})) viewportCams.set(id, { zoom: view.zoom, xIn: view.xIn, yIn: view.yIn });
+}
+
+let viewMoved: (() => void) | null = null;
+/** The Sheet whose added view has the one camera now, if any. */
+let extraLiveOn: string | null = null;
+
+/** Called after a Viewport's view moves (a zoom or pan inside it), to keep the view in the job. */
+export function onViewportViewMoved(run: (() => void) | null): void {
+  viewMoved = run;
+}
+
 export function viewportCamFor(sheetId: string): ViewportCam {
   return viewportCams.get(sheetId) ?? IDENTITY_VIEWPORT_CAM;
 }
@@ -421,6 +451,7 @@ export function renderDeskRegionHtml(input: DeskRenderInput): string {
     endMovePlan(false);
     setLiveViewport(null);
     noteLiveCam(null);
+    extraLiveOn = null;
   }
   // Viewport mode in an added view (docs/ui/viewports/DESIGN.md): the one live
   // plan moves onto that view's frame and its camera shows what the view shows.
@@ -436,6 +467,7 @@ export function renderDeskRegionHtml(input: DeskRenderInput): string {
     }
     viewportCams.set(input.sheet.id, viewportCamOf(liveVp));
     noteLiveCam(liveVp.id);
+    extraLiveOn = input.sheet.id;
   }
   noteLiveViewportCam(viewportCamFor(input.sheet.id));
   setViewportZoomBase(liveVp?.k ?? 1);
@@ -954,7 +986,9 @@ export function bindDesk(input: {
   };
 
   const applyViewportWorld = (): void => {
+    const moved = viewportCamFor(sheet.id) !== vpCam;
     rememberViewportCam(sheet.id, vpCam);
+    if (moved) viewMoved?.();
     if (worldEl) {
       worldEl.style.transform = viewportWorldTransform(vpCam);
     }

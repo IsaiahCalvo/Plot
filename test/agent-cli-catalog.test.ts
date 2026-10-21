@@ -93,6 +93,8 @@ const ALL = [
   "setRiserLabelWords",
   // Closets reordered on their floor by drag (Visio: drag a list member). plot act only.
   "moveRiserCloset",
+  // The main Viewport's view kept in the job (AutoCAD keeps a viewport's view). plot act only.
+  "setViewportViews",
 ] as const satisfies readonly PlotAction["type"][];
 
 // A new PlotAction type that ALL lacks makes this line a type error: add the type to ALL.

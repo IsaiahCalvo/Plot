@@ -15,7 +15,7 @@ const errors = [];
 page.on("pageerror", (e) => errors.push(e.message));
 const wait = (ms) => page.waitForTimeout(ms);
 const failed = [];
-// A design question still open with Isaiah (interaction-rules.md): reported, not failed.
+// A trade-off settled with Isaiah: reported, not failed.
 const note = (name, ok, detail = "") => console.log(`${ok ? "ok  " : "ASK "} ${name}${detail ? `: ${detail}` : ""}`);
 const check = (name, ok, detail = "") => {
   if (!ok) failed.push(name);
@@ -109,7 +109,9 @@ check("from the sheet, the drawn rectangle's edge picks the viewport", (await ed
 await clear();
 
 // 2. Zoom inside the viewport sticks after leaving, and after a reload; the printed scale stays.
-const scale0 = await page.locator(".status-scale, [data-status-scale]").first().textContent().catch(() => "");
+// The printed scale, as the status bar and title block show it on the sheet.
+const scaleNow = () => page.evaluate(() => [...new Set(document.body.innerText.match(/\d+(?:\/\d+)?" = 1'-0"/g) ?? [])].join(" "));
+const scale0 = await scaleNow();
 await page.mouse.dblclick(vp.x + vp.width * 0.55, vp.y + vp.height * 0.45);
 await wait(600);
 check("a double-click works in the plan", (await focus()) === "viewport", await focus());
@@ -130,13 +132,19 @@ await wait(300);
 if ((await focus()) !== "sheet" && (await done.count())) await done.click();
 await wait(700);
 check("leaving the viewport keeps its zoom", (await world()) === zoomed, await world());
+// The view goes into the job a moment after it settles; the test site writes when the browser is idle.
+await wait(3500);
 await open();
-note("a reload keeps it too (zoom is not saved in the job)", (await world()) === zoomed, await world());
-const scale1 = await page.locator(".status-scale, [data-status-scale]").first().textContent().catch(() => "");
-check("the printed scale stays the same", scale0 === scale1, `${scale0} / ${scale1}`);
-await page.keyboard.press("Control+z");
-await wait(800);
-check("one undo puts the old view back", (await world()) === before, await world());
+check("a reload keeps it too (the view is saved in the job)", (await world()) === zoomed, await world());
+const scale1 = await scaleNow();
+check("the printed scale stays the same", scale0 !== "" && scale0 === scale1, `${scale0} / ${scale1}`);
+// The rest starts again from a fresh job at its first view.
+await page.goto(`${base}index.html?reset`);
+await page.waitForSelector(".app.has-project", { timeout: 60000 });
+await wait(1200);
+await page.click('[data-sheet-tab="B1"]');
+await wait(1200);
+check("a fresh job's view starts at the whole plan", (await world()) === before, await world());
 
 // 3. Picking a device in the plan moves no tag.
 await page.mouse.dblclick(vp.x + vp.width * 0.55, vp.y + vp.height * 0.45);
@@ -167,7 +175,10 @@ const sizes = await page.evaluate(() => {
 const uneven = Object.entries(sizes).filter(([, v]) => v.length > 1);
 check("every tag of a kind has one text size", uneven.length === 0, JSON.stringify(sizes));
 const all = [...new Set(Object.values(sizes).flat())];
-note("all kinds share one tag text size (long tags shrink to fit one bubble)", all.length === 1, all.join(" "));
+// Isaiah (Oct 20): no tag bigger than another. One bubble size; a long tag's words shrink to fit it.
+note("tag text sizes across kinds (long tags shrink to fit)", all.length === 1, all.join(" "));
+const bubbles = await page.evaluate(() => [...new Set([...document.querySelectorAll("[data-viewport] svg.tag-bubble")].map((t) => t.getBoundingClientRect().height.toFixed(1)))]);
+check("every tag bubble is one size", bubbles.length === 1, bubbles.join(" "));
 
 // 5. Zoom feel, as Survey: chrome (grips) a fixed screen size, annotations scale with the paper, no long frames.
 const grip = () => page.evaluate(() => { const g = document.querySelector("circle.handle.kit-dot"); if (!g) return 0; const r = g.getBoundingClientRect(); return Math.round(r.width * 10) / 10; });

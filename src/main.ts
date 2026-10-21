@@ -116,7 +116,7 @@ import { allSheets, drawingNumber, findSheet, TITLE_BLOCK_TEXT_FIELDS, viewportB
 import { validateJobFolderName, validatePlotName } from "./document/names.ts";
 import { missingPlotWords, plotPathForBoot, sessionPathOk } from "./document/boot-plot.ts";
 import { viewportWorldToLocal } from "./sheet/viewport-camera.ts";
-import { cameraFor, bindDesk, forgetDeskViews, viewportCamFor, rebindDockControls, layerZoomFor, repaintShapeLayers, stashUnderlayGraphic, switchDeskMode, updateDeskLive } from "./sheet/desk.ts";
+import { cameraFor, bindDesk, forgetDeskViews, mainViewportViews, onViewportViewMoved, seedViewportViews, viewportCamFor, rebindDockControls, layerZoomFor, repaintShapeLayers, stashUnderlayGraphic, switchDeskMode, updateDeskLive } from "./sheet/desk.ts";
 import { isPlainMode, setDockMode, skeletonInMode, withoutTitleEdit } from "./shell/mode-paint.ts";
 import { bindDeskScope } from "./shell/bind-scope.ts";
 import { applyChromeEdits, applyStripEdits, caughtUp, chromeEdits, chromeShapeDiff, onlyAttrs, onlyToolDiffers, onlyWords, splitDesk, splitStrip, WORD_ATTRS } from "./shell/sheet-paint.ts";
@@ -2496,8 +2496,31 @@ async function writeStep(before: PlotDocument | null, okPrefix: string): Promise
  * this PLT lands back on it instead of the empty desk.
  */
 function withLastOpenSheet(document: PlotDocument): PlotDocument {
-  return applyAction({ document, action: { type: "setLastOpenSheet", sheetId: state.selectedSheetId } });
+  const stamped = applyAction({ document, action: { type: "setLastOpenSheet", sheetId: state.selectedSheetId } });
+  return withViewportViews(stamped);
 }
+
+/** Stamps each main Viewport's view into the document, as AutoCAD keeps a viewport's view in the drawing. */
+function withViewportViews(document: PlotDocument): PlotDocument {
+  return applyAction({ document, action: { type: "setViewportViews", views: mainViewportViews() } });
+}
+
+let viewSaveTimer: number | undefined;
+
+/**
+ * A zoom or pan inside a Viewport is kept in the job a moment after it
+ * settles, so a reload shows the same view (Oct 20 complaints walk,
+ * 2026-10-21). Only when the view really differs from the one saved.
+ */
+onViewportViewMoved(() => {
+  window.clearTimeout(viewSaveTimer);
+  viewSaveTimer = window.setTimeout(() => {
+    viewSaveTimer = undefined;
+    if (!state.document || !state.openPath) return;
+    if (withViewportViews(state.document) === state.document) return;
+    saveSoon("Saved");
+  }, 800);
+});
 
 async function writeOpen(okPrefix: string): Promise<PlotResponse | null> {
   if (!state.document || !state.openPath) {
@@ -5987,7 +6010,10 @@ async function openJob(relativePath: string): Promise<void> {
     liveDue = !state.document.notesLive;
     if (liveDue) state.document = { ...state.document, notesLive: true };
     history.reset(state.document);
-    if (opened.path !== state.openPath) forgetJobViews();
+    if (opened.path !== state.openPath) {
+      forgetJobViews();
+      seedViewportViews(opened.document.viewportViews);
+    }
     state.openPath = opened.path;
     guardOpened(opened.path, opened.revision ?? null);
     jobExcelEdits = false;

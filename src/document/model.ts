@@ -451,6 +451,14 @@ export type PlotDocument = {
   readonly scheduleCopies: ScheduleCopies;
   readonly patchingTableStyle: PatchingTableStyle;
   readonly lastOpenSheetId: string | null;
+  /**
+   * The main Viewport's view on each Sheet, as he left it: a zoom and the plan
+   * point at the frame's corner. AutoCAD keeps a viewport's view in the
+   * drawing, so it comes back when the file opens again; Plot lost it on a
+   * reload (Oct 20 complaints walk, 2026-10-21). View state, not a step: it
+   * never changes what prints (the printed scale is the Sheet's own).
+   */
+  readonly viewportViews?: Readonly<Record<string, ViewportView>>;
   /** Paper size of every Device symbol, in inches, on every Sheet (annotative). Missing reads as the default. */
   readonly symbolSizeIn?: number;
   /** Device tag type on paper, in points. Missing reads as the default. */
@@ -554,6 +562,7 @@ export type PlotAction =
     }
   | { readonly type: "setSheetBuildingFloor"; readonly sheetId: string; readonly buildingFloor: number }
   | { readonly type: "setLastOpenSheet"; readonly sheetId: string | null }
+  | { readonly type: "setViewportViews"; readonly views: Readonly<Record<string, ViewportView>> }
   | { readonly type: "editTitleBlockField"; readonly sheetId: string; readonly edit: TitleBlockEdit }
   /** Own: the Sheet keeps its site and address to itself. Off: it takes the set's again. */
   | { readonly type: "setSheetOwnSite"; readonly sheetId: string; readonly own: boolean }
@@ -1618,6 +1627,41 @@ function setLastOpenSheetOn(input: {
   };
 }
 
+/** A main Viewport's view: the zoom, and where the plan's corner sits in the frame, in inches. */
+export type ViewportView = { readonly zoom: number; readonly xIn: number; readonly yIn: number };
+
+function sameViews(a: Readonly<Record<string, ViewportView>>, b: Readonly<Record<string, ViewportView>>): boolean {
+  const keys = Object.keys(a);
+  if (keys.length !== Object.keys(b).length) return false;
+  return keys.every((id) => {
+    const x = a[id];
+    const y = b[id];
+    return y !== undefined && x !== undefined && x.zoom === y.zoom && x.xIn === y.xIn && x.yIn === y.yIn;
+  });
+}
+
+/** Keeps the views of Sheets in the Project; the same views give back the same document. */
+function setViewportViewsOn(document: PlotDocument, views: Readonly<Record<string, ViewportView>>): PlotDocument {
+  const kept = Object.fromEntries(Object.entries(views).filter(([id]) => findSheet(document, id)));
+  if (sameViews(document.viewportViews ?? {}, kept)) return document;
+  const { viewportViews: _old, ...rest } = document;
+  return Object.keys(kept).length > 0 ? { ...rest, viewportViews: kept } : rest;
+}
+
+/** A damaged or unknown entry is dropped: a view is not worth refusing the job over. */
+function parseViewportViews(value: unknown): { viewportViews?: Readonly<Record<string, ViewportView>> } {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return {};
+  const views: Record<string, ViewportView> = {};
+  for (const [id, raw] of Object.entries(value as Record<string, unknown>)) {
+    if (!raw || typeof raw !== "object") continue;
+    const { zoom, xIn, yIn } = raw as Record<string, unknown>;
+    if (typeof zoom !== "number" || typeof xIn !== "number" || typeof yIn !== "number") continue;
+    if (!(zoom > 0) || !Number.isFinite(zoom) || !Number.isFinite(xIn) || !Number.isFinite(yIn)) continue;
+    views[id] = { zoom, xIn, yIn };
+  }
+  return Object.keys(views).length > 0 ? { viewportViews: views } : {};
+}
+
 function setSheetBuildingFloorOn(input: {
   document: PlotDocument;
   sheetId: string;
@@ -2252,6 +2296,8 @@ function applyActionCore(input: {
       });
     case "setLastOpenSheet":
       return setLastOpenSheetOn({ document, sheetId: action.sheetId, now: input.now });
+    case "setViewportViews":
+      return setViewportViewsOn(document, action.views);
     case "setSheetBuildingFloor":
       return setSheetBuildingFloorOn({
         document,
@@ -3599,6 +3645,7 @@ export function parsePlot(text: string): PlotDocument {
       }
     })(),
     lastOpenSheetId: parseLastOpenSheetId(raw.lastOpenSheetId),
+    ...parseViewportViews(raw.viewportViews),
     ...parseSymbolStyle(raw, catalog.stencil, catalog.devices),
     ...(raw.printPaper === "ansiB" ? { printPaper: "ansiB" as const } : {}),
     ...(raw.cableRounding === "upTenth" || raw.cableRounding === "nearest" ? { cableRounding: raw.cableRounding } : {}),
@@ -3659,7 +3706,8 @@ export function parsePlot(text: string): PlotDocument {
   // landed, before this mark, already carries 11x17 paper and 13.5 pt tags and is left alone.
   const onLayout = raw.layout === "11x17" || (raw.printPaper === "ansiB" && raw.tagSizePt === DEFAULT_TAG_PT);
   const laidOut = withLockedSources(onLayout ? { ...parsed, layout: "11x17" as const } : onto11x17Layout(parsed), raw.lockedSources);
-  return pruneDocument({ ...laidOut, lastOpenSheetId, selection: pruneSelection(incoming, selectedSheet) });
+  const viewed = laidOut.viewportViews ? setViewportViewsOn(laidOut, laidOut.viewportViews) : laidOut;
+  return pruneDocument({ ...viewed, lastOpenSheetId, selection: pruneSelection(incoming, selectedSheet) });
 }
 
 /**

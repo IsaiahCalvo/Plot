@@ -17,7 +17,7 @@ export function livePage(sheet: Sheet): Sheet {
   return { ...sheet, generated: mark };
 }
 
-const IGNORED = new Set(["selection", "lastOpenSheetId", "scheduleView", "project"]);
+const IGNORED = new Set(["selection", "lastOpenSheetId", "viewportViews", "scheduleView", "project"]);
 
 function inputsOf(document: PlotDocument): unknown[] {
   return Object.entries(document)
