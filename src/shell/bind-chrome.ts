@@ -451,8 +451,9 @@ export function bindAppFrame(root: ParentNode = document): void {
 
 /**
  * Opening or closing the command line swaps what the dock slot shows. `desk.ts`
- * binds the dock's buttons at paint, so the swap is a full repaint, never a
- * patch that would leave fresh buttons with no listeners.
+ * binds the dock's buttons at paint, so a patch that swaps the dock's slot binds
+ * the desk again (main.ts, the "dock" slot binder): fresh buttons never go
+ * without listeners.
  */
 function repaintDockSlot(): void {
   const repaint = repaintApp.peek();

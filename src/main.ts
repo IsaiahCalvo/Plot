@@ -802,8 +802,8 @@ function bindKey(focus: DeskFocus = state.focus, sheetId: string | null = state.
   ]);
 }
 
-/** bindKey's slots a desk swap can take: the Sheet, the tool, the circle and arc construction, the pen. */
-const DESK_KEY_SLOTS = new Set([0, 2, 7, 8, 9]);
+/** bindKey's slots a desk swap can take: the Sheet, the tool, the Stencil tile being placed, the circle and arc construction, the pen. */
+const DESK_KEY_SLOTS = new Set([0, 2, 3, 7, 8, 9]);
 
 function onlyDeskInputsDiffer(before: string, after: string): boolean {
   if (before === after) return false;
@@ -1481,6 +1481,20 @@ function dialogSlot(name: string, html: string): string {
   return `<div class="dialog-host" data-dialog-host="${name}">${slot(`dialog-${name}`, html)}</div>`;
 }
 
+/**
+ * The dock's buttons are bound by the desk's bind (bindDesk binds the dock tools
+ * and the command bar). A patch that swaps the dock's slot alone (Search opened
+ * or closed, a Library card armed) binds the desk again so they answer. A desk
+ * paint binds it anyway, so this binder is the desk's and skipped there.
+ */
+onSlotPatched(
+  "dock",
+  () => {
+    if (rebindDesk?.stack.isConnected) bindDeskScope(rebindDesk.stack, rebindDesk.run);
+  },
+  { desk: true },
+);
+
 /** Delete's confirm box. */
 function bindDeleteDialog(root: ParentNode): void {
   root.querySelectorAll<HTMLButtonElement>("[data-delete-mode]").forEach((button) => {
@@ -1958,7 +1972,10 @@ function bind(): void {
     bindStencil({
       root: document.querySelector(".app") ?? document.body,
       document: state.document,
-      pendingBlockId: state.pendingBlockId,
+      // Read live: a tile picked or let go no longer binds the app again (toolPaint).
+      get pendingBlockId() {
+        return state.pendingBlockId;
+      },
       getZoom: () => (state.selectedSheetId ? cameraFor(state.selectedSheetId).zoom : 1),
       onPickBlock: (blockId) => {
         state.pendingBlockId = blockId;

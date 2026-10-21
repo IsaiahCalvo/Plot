@@ -94,12 +94,17 @@ function decode(text: string, scratch: HTMLTextAreaElement): string {
   return scratch.value;
 }
 
-/** The chrome's elements on screen in skeleton order: slot contents and the desk's inside left out. */
+/**
+ * The chrome's elements on screen in skeleton order: slot contents, the desk's
+ * inside, and nodes kept across paints that no skeleton draws (the Library's
+ * cards, `data-paint-kept`) left out.
+ */
 function chromeElements(app: Element): Element[] {
   const out: Element[] = [];
   const walker = app.ownerDocument.createTreeWalker(app, NodeFilter.SHOW_ELEMENT | NodeFilter.SHOW_COMMENT);
   let slot: string | null = null;
   let desk: Element | null = null;
+  let kept: Element | null = null;
   for (let node = walker.nextNode(); node; node = walker.nextNode()) {
     if (node.nodeType === Node.COMMENT_NODE) {
       const data = (node as Comment).data;
@@ -107,7 +112,11 @@ function chromeElements(app: Element): Element[] {
       else if (slot !== null && data === `${slot}]`) slot = null;
       continue;
     }
-    if (slot !== null || (desk && desk.contains(node))) continue;
+    if (slot !== null || (desk && desk.contains(node)) || (kept && kept.contains(node))) continue;
+    if ((node as Element).hasAttribute("data-paint-kept")) {
+      kept = node as Element;
+      continue;
+    }
     const el = node as Element;
     out.push(el);
     if (el.matches('[data-region="desk"]')) desk = el;
@@ -202,8 +211,13 @@ export function applyStripEdits(strip: Element, before: string, edits: readonly 
   return true;
 }
 
-/** Attributes that only say something: a words paint may write them, as a Sheet's title shows in each. */
-const WORD_ATTRS = new Set(["title", "data-tip", "aria-label", "value", "data-tip-key"]);
+/**
+ * Attributes that only say something, or only style: a words paint may write
+ * them, as a Sheet's title shows in each. `data-slot-shows` says what the dock's
+ * slot holds (the dock, Search, a placing bar) for the CSS; nothing reads it
+ * at bind time, so Search and an armed Library card patch (2026-10-21).
+ */
+const WORD_ATTRS = new Set(["title", "data-tip", "aria-label", "value", "data-tip-key", "data-slot-shows"]);
 
 /** True when every edit changes only words, so no listener bound to the old node can have read anything stale. */
 export function onlyWords(before: string, edits: readonly ChromeEdit[]): boolean {
