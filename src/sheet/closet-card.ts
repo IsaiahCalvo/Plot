@@ -66,7 +66,12 @@ function cardHtml(key: string): string | null {
     <div class="sheet-add-actions"><button type="button" class="p-btn is-primary" data-closet-done>Done</button></div>`;
 }
 
-export function openClosetCard(key: string, at: { x: number; y: number }): void {
+/**
+ * Open a closet's card beside a point. With a box's key, the card opens on that
+ * box's row in the Equipment table, its first field focused and the row marked:
+ * Visio's double-click or F2 on a shape opens the shape's own data, not the page's.
+ */
+export function openClosetCard(key: string, at: { x: number; y: number }, boxKey?: string): void {
   closeClosetCard();
   const host = sheetHost.peek();
   const html = cardHtml(key);
@@ -167,5 +172,12 @@ export function openClosetCard(key: string, at: { x: number; y: number }): void 
     if (event.key === "Escape") { event.preventDefault(); close(); }
   });
   bind();
+  const row = boxKey ? card.querySelector<HTMLElement>(`[data-ce-row="${CSS.escape(boxKey)}"]`) : null;
+  if (row) {
+    row.classList.add("is-asked");
+    row.scrollIntoView({ block: "nearest" });
+    row.querySelector<HTMLElement>("select:not(:disabled), input:not(:disabled), button:not(:disabled)")?.focus({ preventScroll: true });
+    return;
+  }
   card.querySelector<HTMLSelectElement>("[data-closet-wall]")?.focus({ preventScroll: true });
 }

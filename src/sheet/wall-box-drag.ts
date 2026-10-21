@@ -10,6 +10,7 @@ import type { ClosetGear } from "../document/wall-fields/gear.ts";
 import { wallColumnsOnSheet, wallSheetItems } from "../document/wall-fields/sheets.ts";
 import { GRID_IN } from "../document/hand-gear.ts";
 import { sheetHost } from "./sheet-manage.ts";
+import { openClosetCard } from "./closet-card.ts";
 import { clearFramePick, pickFrame } from "./frame-pick.ts";
 import { insideArea, paperPressOn, startAreaSelect } from "./area-select.ts";
 import { panelAction } from "../shell/selection-panel.ts";
@@ -230,6 +231,15 @@ function pickedSpots(): Spot[] {
     const spot = hit ? spotOf(hit) : null;
     return spot ? [spot] : [];
   });
+}
+
+/** Open the box's own row in its closet's card, beside the box (Visio: double-click or F2 opens the shape's data). */
+function openBoxCard(hit: Element): boolean {
+  const spot = spotOf(hit);
+  if (!spot) return false;
+  const r = hit.getBoundingClientRect();
+  openClosetCard(spot.closetKey, { x: r.left, y: r.bottom }, spot.row.item.key);
+  return true;
 }
 
 /**
@@ -459,6 +469,14 @@ export function bindWallBoxDrag(): void {
     event.preventDefault();
     startDrag(event, svg, group);
   }, true);
+  window.addEventListener("dblclick", (event) => {
+    const target = event.target instanceof Element ? event.target : null;
+    if (event.button !== 0 || target?.closest("[data-shape-id], [data-text-shape], [data-notes-frame], [data-marker-id]")) return;
+    const hit = target?.closest<SVGRectElement>("svg.wall-field-sheet [data-wall-box]") ?? (target?.closest("[data-desk]") ? boxUnder(event.clientX, event.clientY) : null);
+    if (!hit || !openBoxCard(hit)) return;
+    event.preventDefault();
+    event.stopPropagation();
+  }, true);
   window.addEventListener("keydown", (event) => {
     if (event.key === "Escape" && cancelDrag) { cancelDrag(); event.preventDefault(); event.stopPropagation(); return; }
     if (typing(event.target) || event.altKey) return;
@@ -470,6 +488,14 @@ export function bindWallBoxDrag(): void {
     if (event.key === "Escape") { setPicks([]); return; }
     if ((event.key === "Delete" || event.key === "Backspace") && !event.shiftKey) {
       if (hidePicked()) { event.preventDefault(); event.stopPropagation(); }
+      return;
+    }
+    // F2 or Enter opens the picked box's row, as a double-click does. A press on a box keeps the keyboard
+    // where it was, so F2 used to reach a page tab still focused and rename the Sheet.
+    if ((event.key === "F2" || event.key === "Enter") && picks.length === 1 && !event.shiftKey) {
+      const svg = deskSvg();
+      const hit = svg ? hitFor(svg, picks[0]!) : null;
+      if (hit && openBoxCard(hit)) { event.preventDefault(); event.stopPropagation(); }
       return;
     }
     if (!event.key.startsWith("Arrow")) return;
