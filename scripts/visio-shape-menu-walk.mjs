@@ -237,6 +237,41 @@ try {
   await page.keyboard.press("Escape");
   await wait(200);
 
+  // 6c. Riser: a second click on a picked group picks the part under it (Visio's subselect).
+  {
+    const key = "|1|video|closet-mdf|series-c|A7";
+    const mid = (sel) => page.evaluate((sel) => { const r = document.querySelector(sel).getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; }, sel);
+    const lab = await mid(`.riser-sheet rect.rs-label-box[data-riser-group="${key}"]`);
+    const sym = await mid(`.riser-sheet ellipse[data-riser-group="${key}"]`);
+    const stroke = (sel) => page.evaluate((sel) => { const c = getComputedStyle(document.querySelector(sel)); return `${c.stroke} ${c.strokeDasharray}`; }, sel);
+    const boxSel = `.riser-sheet rect.rs-label-box[data-riser-group="${key}"]`;
+    await page.mouse.click(lab.x, lab.y);
+    await wait(500);
+    const groupBar = await bar();
+    check(/Selecting \d+ Devices/.test(groupBar) && /4px, 3px|4, 3/.test(await stroke(boxSel)), `the first click picks the whole group (${groupBar}), its words' box dashed`);
+    await wait(600);
+    await filmed("riser-member", () => page.mouse.click(lab.x, lab.y));
+    check((await bar()) === groupBar && !/4px, 3px|4, 3/.test(await stroke(boxSel)), "a second click picks the label inside it: its box solid, the group still picked");
+    await page.keyboard.press("Delete");
+    await wait(400);
+    check((await bar()) === groupBar && !(await page.locator(".dialog, dialog[open]").filter({ hasText: "Delete" }).count()), "Delete on the label takes no Devices");
+    await wait(600);
+    await page.mouse.click(sym.x, sym.y);
+    await wait(400);
+    check((await stroke(boxSel)).startsWith("none"), "a click on the symbol picks the symbol, the label drawn faint");
+    await page.keyboard.press("Escape");
+    await wait(300);
+    await page.mouse.click(lab.x, lab.y);
+    await wait(400);
+    await page.keyboard.type("Hi");
+    await wait(300);
+    check((await page.evaluate(() => document.querySelector("textarea.shape-text-edit")?.value)) === "Hi", "typing with the group picked types over its words");
+    await page.keyboard.press("Escape");
+    await wait(300);
+    await page.keyboard.press("Escape");
+    await wait(300);
+  }
+
   // 7. A Typical's detail is one shape: a click picks it (not the frame), Enter opens it, the menu picks its Devices.
   await page.keyboard.press("Escape");
   await page.click('[data-sheet-tab="L1"]');
