@@ -78,14 +78,16 @@ export function warmSetPrintedWords(host: object, more: () => boolean): boolean 
 
 /**
  * What the drawn pages are made from: the job's parts, less the pick, the
- * Sheet last open and the Project's saved-at stamp. A Sheet switch or a save
- * changes only those, and missed this list every time: drawing every page
- * again took 200 ms each time the Legend opened (2026-10-21).
+ * Sheet last open, the Schedule open in the dock and the Project's saved-at
+ * stamp. A Sheet switch or a save changes only those, and missed this list
+ * every time: drawing every page again took 200 ms each time the Legend opened
+ * (2026-10-21). Opening a Schedule then drew the whole set again in the
+ * background, 600 ms of work that held up the clicks after it.
  */
 function printedInputs(host: object): unknown[] {
   const out: unknown[] = [artGeneration()];
   for (const [name, value] of Object.entries(host)) {
-    if (name === "selection" || name === "lastOpenSheetId" || name === "viewportViews") continue;
+    if (name === "selection" || name === "lastOpenSheetId" || name === "viewportViews" || name === "scheduleView") continue;
     if (name === "project" && value && typeof value === "object") {
       for (const [field, part] of Object.entries(value)) if (field !== "updatedAt") out.push(field, part);
       continue;

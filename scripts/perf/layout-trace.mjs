@@ -20,7 +20,7 @@ async function trace(label, run, settle = 500) {
   let sum = 0;
   const lines = rows.map((e) => {
     const stack = e.args?.beginData?.stackTrace ?? e.args?.data?.stackTrace ?? [];
-    const top = stack.slice(0, 3).map((f) => `${f.functionName || "(anon)"}:${f.lineNumber}`).join(" < ");
+    const top = stack.slice(0, 3).map((f) => `${f.functionName || "(anon)"}:${f.lineNumber}`).join(" < ") + (e.args?.elementCount ? ` [${e.args.elementCount} el]` : "") + (e.args?.beginData?.dirtyObjects ? ` [dirty ${e.args.beginData.dirtyObjects}/${e.args.beginData.totalObjects}]` : "");
     sum += e.dur / 1000;
     return { ms: e.dur / 1000, line: `${(e.dur / 1000).toFixed(1).padStart(6)} ${e.name.padEnd(16)} ${top || "(frame)"}` };
   });
