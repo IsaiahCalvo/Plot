@@ -10,6 +10,7 @@ import type { Row } from "./context-menu.ts";
 import { editRiserLabel, pickRiserGroup, riserLabelMoved, riserLabelRetyped, riserPageLocked, showRiserGroupOnPlan } from "./riser-trace.ts";
 import { sheetHost } from "./sheet-manage.ts";
 import { pickWallBox, wallBoxSpot } from "./wall-box-drag.ts";
+import { detailUnder, devicesUsing, openDetail, pickDetail, pickDevicesUsing } from "./detail-column-pick.ts";
 
 /**
  * The right-click menu on a shape Plot draws: a box on a wall layout, a
@@ -105,6 +106,19 @@ function riserRows(el: Element, at: { x: number; y: number }): Row[] | null {
   return null;
 }
 
+/** A Typical's detail: open it, or pick the Devices it is drawn for (typical-details.md: "Show the Devices that use it"). */
+function detailRows(hit: SVGElement): Row[] | null {
+  const id = hit.getAttribute("data-open-typical");
+  const doc = sheetHost.peek()?.document();
+  if (!id || !doc) return null;
+  pickDetail(id);
+  const count = devicesUsing(doc, id).length;
+  return [
+    item("detail-open", "Open in Typicals", () => openDetail(id), { key: "F2" }),
+    item("detail-devices", count === 1 ? "Select the Device that uses it" : `Select the ${count} Devices that use it`, () => pickDevicesUsing(id), { off: count === 0 }),
+  ];
+}
+
 /** The menu rows for the drawn shape under a right-click, or null when it is on none. */
 export function generatedShapeRows(target: Element | null, at: { x: number; y: number }): Row[] | null {
   if (!target) return null;
@@ -112,6 +126,8 @@ export function generatedShapeRows(target: Element | null, at: { x: number; y: n
   if (target.closest("[data-shape-id], [data-text-shape], [data-notes-frame], [data-marker-id]")) return null;
   const box = target.closest<SVGElement>("svg.wall-field-sheet [data-wall-box]") ?? under(at, "svg.wall-field-sheet [data-wall-box]");
   if (box) return wallBoxRows(box, at);
+  const detail = target.closest<SVGElement>("svg.detail-sheet [data-open-typical]") ?? detailUnder(at.x, at.y);
+  if (detail) return detailRows(detail);
   const riser = target.closest(".riser-sheet") ? target : under(at, ".riser-sheet [data-riser-group], .riser-sheet [data-riser-label], .riser-sheet [data-riser-closet], .riser-sheet [data-open-closet], .riser-sheet [data-riser-backbone]");
   return riser ? riserRows(riser, at) : null;
 }

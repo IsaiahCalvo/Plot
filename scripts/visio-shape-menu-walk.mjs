@@ -103,6 +103,55 @@ try {
   await page.keyboard.press("Escape");
   await wait(300);
 
+  // 4b. Area select: a drag from empty plywood picks the boxes wholly inside; the pick drags, nudges and hides as one.
+  const offOf = async (slot) => (await jobs(page))[SCHOOL]?.overrides?.[`wall/closet-mdf/${slot}/offset`]?.value ?? { dxIn: 0, dyIn: 0 };
+  const L = await page.locator(box("closet-mdf/acp:LPS-1-01")).boundingBox();
+  const D = await page.locator(box("closet-mdf/acp:DPS-1-01")).boundingBox();
+  const area = { x0: Math.min(L.x, D.x) - 14, y0: L.y - 10, x1: Math.max(L.x + L.width, D.x + D.width) + 14, y1: D.y + D.height + 10 };
+  await page.mouse.move(area.x0, area.y0);
+  await page.mouse.down();
+  await page.mouse.move(area.x1, area.y1, { steps: 8 });
+  check(await page.locator(".wall-area-pick").isVisible(), "a drag from empty plywood draws the area select");
+  check(!(await page.evaluate(() => Boolean(document.querySelector("[data-viewport-edge].is-picked")))), "and does not pick the Viewport frame");
+  await page.screenshot({ path: path.join(outDir, "area-select.png") });
+  await page.mouse.up();
+  await wait(500);
+  check((await outlined("closet-mdf/acp:LPS-1-01")) && (await outlined("closet-mdf/acp:DPS-1-01")), "the boxes inside it are picked");
+  const l0 = await offOf("acp:LPS-1-01"), d0 = await offOf("acp:DPS-1-01");
+  await page.keyboard.press("ArrowRight");
+  await wait(700);
+  const l1 = await offOf("acp:LPS-1-01"), d1 = await offOf("acp:DPS-1-01");
+  check(l1.dxIn === l0.dxIn + 2 && d1.dxIn === d0.dxIn + 2, `an arrow nudges both (${JSON.stringify([l1, d1])})`);
+  const lc = await centre(box("closet-mdf/acp:LPS-1-01"));
+  await page.mouse.move(lc.x, lc.y);
+  await page.mouse.down();
+  await page.mouse.move(lc.x, lc.y + 40, { steps: 8 });
+  await wait(150);
+  await page.mouse.up();
+  await wait(800);
+  const l2 = await offOf("acp:LPS-1-01"), d2 = await offOf("acp:DPS-1-01");
+  check(l2.dyIn > l1.dyIn && l2.dyIn - l1.dyIn === d2.dyIn - d1.dyIn, `a drag moves both the same way (${JSON.stringify([l2, d2])})`);
+  await page.keyboard.press("Control+z");
+  await wait(600);
+  const l3 = await offOf("acp:LPS-1-01"), d3 = await offOf("acp:DPS-1-01");
+  check(l3.dyIn === l1.dyIn && d3.dyIn === d1.dyIn, "one Ctrl+Z puts both back");
+  await page.keyboard.press("Control+z");
+  await wait(600);
+  await page.keyboard.press("Control+a");
+  await wait(500);
+  const all = await page.evaluate(() => [...document.querySelectorAll("svg.wall-field-sheet [data-wall-box]")].filter((el) => getComputedStyle(el).strokeWidth !== "0px").length);
+  const total = await page.locator("svg.wall-field-sheet [data-wall-box]").count();
+  check(all === total, `Ctrl+A picks every box on the page (${all} of ${total})`);
+  await page.keyboard.press("Escape");
+  await wait(300);
+  check(!(await outlined("closet-mdf/ups")), "Esc lets go of them");
+  // A plain click on empty plywood still picks the frame, as before.
+  await page.mouse.click(area.x0, area.y0);
+  await wait(300);
+  check(await page.evaluate(() => Boolean(document.querySelector("[data-viewport-edge].is-picked"))), "a click on empty plywood picks the Viewport frame, as before");
+  await page.keyboard.press("Escape");
+  await wait(200);
+
   // 5. Right-click: the box's own menu.
   p = await centre(box("closet-mdf/ups"));
   await filmed("menu-ups", () => page.mouse.click(p.x, p.y, { button: "right" }));
@@ -159,6 +208,29 @@ try {
   await wait(500);
   check(await page.locator("[data-closet-card]").isVisible(), "Closet settings opens the closet's card");
   await page.screenshot({ path: path.join(outDir, "riser-closet-card.png") });
+
+  // 7. A Typical's detail is one shape: a click picks it (not the frame), Enter opens it, the menu picks its Devices.
+  await page.keyboard.press("Escape");
+  await page.click('[data-sheet-tab="L1"]');
+  await wait(1500);
+  const colAt = () => page.evaluate(() => { const r = document.querySelector('svg.detail-sheet [data-open-typical="sample-door-a1"]').getBoundingClientRect(); const pane = document.querySelector(".left-panel")?.getBoundingClientRect(); const left = Math.max(r.left, pane && pane.width > 0 ? pane.right : 0); return { x: (left + r.right) / 2, y: r.top + r.height / 3 }; });
+  let col = await colAt();
+  await filmed("pick-detail", () => page.mouse.click(col.x, col.y));
+  const framePicked = await page.evaluate(() => Boolean(document.querySelector("[data-viewport-edge].is-picked")));
+  check(!framePicked, "a click on A1's detail does not pick the Viewport frame");
+  check(await page.evaluate(() => getComputedStyle(document.querySelector('svg.detail-sheet [data-open-typical="sample-door-a1"]')).strokeWidth !== "0px"), "it outlines A1's detail");
+  await page.screenshot({ path: path.join(outDir, "detail-picked.png") });
+  await page.keyboard.press("Enter");
+  await wait(800);
+  check(await page.evaluate(() => (document.querySelector(".left-panel")?.innerText ?? "").includes("Door Type A1")), "Enter opens A1 in Typicals");
+  col = await colAt();
+  await page.mouse.click(col.x, col.y, { button: "right" });
+  await wait(400);
+  menu = await menuText();
+  check(menu.includes("Open in Typicals") && /Select the \d+ Devices that use it/.test(menu) && !menu.includes("Copy"), `A1's menu (${menu})`);
+  await page.locator(".canvas-menu [data-canvas-item]", { hasText: "Devices that use it" }).click();
+  await wait(700);
+  check(/\d+ Devices/.test(await bar()), `it picks the Devices that use A1 (${await bar()})`);
 } catch (error) {
   console.log("FAIL", error.message);
   failures += 1;

@@ -303,3 +303,14 @@
   stroke: var(--select);
   stroke-width: 0.03;
 }
+
+/* Visio's area select on a wall layout (wall-box-drag.ts): the marquee's fill and line, drawn over the page. */
+.wall-area-pick {
+  position: fixed;
+  top: 0;
+  left: 0;
+  z-index: 5;
+  pointer-events: none;
+  border: 1px solid var(--marquee-line);
+  background: var(--marquee-fill);
+}
