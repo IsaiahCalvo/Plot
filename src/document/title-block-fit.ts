@@ -56,8 +56,16 @@ function lineHeightIn(spec: FitSpec, scale: number): number {
   return (spec.style.sizePt * scale * spec.style.line) / 72;
 }
 
+/**
+ * A one-line box is measured this much narrower: the browser set G07's "Device
+ * Count and Bill of Materials" 0.4% wider than these widths, so the screen
+ * wrapped a title the PDF printed on one line, its second line on the box's foot.
+ */
+const ONE_LINE_SLACK = 0.985;
+
 function linesAt(text: string, spec: FitSpec, scale: number): number {
-  return wrapLines(text, spec.widthIn, { ...spec.style, sizePt: spec.style.sizePt * scale }).length;
+  const widthIn = spec.fixed ? spec.widthIn * ONE_LINE_SLACK : spec.widthIn;
+  return wrapLines(text, widthIn, { ...spec.style, sizePt: spec.style.sizePt * scale }).length;
 }
 
 /**

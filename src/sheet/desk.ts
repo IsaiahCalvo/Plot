@@ -40,7 +40,7 @@ import {
   type CameraApi,
   type ZoomChoice,
 } from "../shell/contracts.ts";
-import { drawingScaleForSheet, pageScaleOf } from "../document/scale.ts";
+import { pageScaleOf } from "../document/scale.ts";
 import { parseTypedLength } from "./canvas-feedback.ts";
 import { bindDeviceDrag } from "./device-drag.ts";
 import { previewDeviceDrag } from "./pathway-layer.ts";
@@ -88,8 +88,8 @@ import { notesFrameAsPrinted } from "../document/notes-fit.ts";
 import { bindSheetTable, renderSheetTableHtml } from "./sheet-table-view.ts";
 import { bindSheetViews, paintSheetViewCrops, renderSheetViewsHtml } from "./sheet-view-ui.ts";
 import { calloutsSvgHtml, keyPictureHtml, passivePlanHtml, renderEnlargedPlansHtml, shapeClipCss, stillDeviceLayerHtml } from "./enlarged-plan-ui.ts";
-import { liveCamFor, liveExtraViewport, liveViewportId, noteLiveCam, setLiveViewport } from "./live-viewport.ts";
-import { viewportAt, viewportCamOf, viewportScaleLabel, type PlotViewport } from "../document/viewports.ts";
+import { deskScaleLabel, liveCamFor, liveExtraViewport, liveViewportId, noteLiveCam, setLiveViewport } from "./live-viewport.ts";
+import { viewportAt, viewportCamOf, type PlotViewport } from "../document/viewports.ts";
 import { sheetSeenBy } from "../document/print-enlarged.ts";
 import { paperInchesFromClient } from "./notes.ts";
 import { bindEnlargedPlans } from "./enlarged-plan-bind.ts";
@@ -1667,9 +1667,7 @@ export function bindDesk(input: {
   // The scale button names the Sheet's Drawing Scale. No cursor readout:
   // Isaiah does not want the pointer's position shown (2026-10-02).
   // Inside an added view it names that view's scale.
-  const scaleView = input.focus === "viewport" ? liveExtraViewport(sheet) : null;
-  const scalePaper = input.document?.printPaper === "ansiB" ? "half" : "arch-d";
-  statusFacts.set({ ...statusFacts.get(), scaleLabel: scaleView ? viewportScaleLabel(scaleView, scalePaper) : drawingScaleForSheet(sheet, scalePaper) ?? "None" });
+  statusFacts.set({ ...statusFacts.get(), scaleLabel: deskScaleLabel(sheet, input.document?.printPaper, input.focus === "viewport") });
 
   /** A finger that has already lifted cannot be captured; the pan still runs. */
   const capturePan = (pointerId: number): void => {

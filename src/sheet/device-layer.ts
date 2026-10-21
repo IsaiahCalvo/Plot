@@ -7,7 +7,7 @@ import { figureSvg } from "./figures.ts";
 import { drawnSymbol } from "../document/plan-symbols.ts";
 import { tileWords } from "./stencil.ts";
 import { sheetBubbleIn, tagSizePt } from "../document/print-devices.ts";
-import { bubbleOwnDiameterIn, bubbleSvg, bubbleWordsIn, bubbleWordsOf } from "../document/tag-bubble.ts";
+import { bubbleSvg, bubbleWordsIn, bubbleWordsOf } from "../document/tag-bubble.ts";
 import { drawnAt, fanShifts } from "../document/device-fan.ts";
 import { statusAttr, statusKey, statusMarksHtml } from "./device-status-marks.ts";
 
@@ -64,9 +64,10 @@ export function deviceMarkName(device: Device, block: Block | undefined, blockWo
 
 function labelHtml(device: Placed, document: PlotDocument, bubble: BubbleOn): { html: string; key: string } {
   if (!bubble) return { html: `<span class="device-label" aria-hidden="true">${escapeAttr(device.name)}</span>`, key: "" };
-  // A long tag's own larger ring, as the PDF draws it (UI audit 22).
+  // Every ring the Sheet's size, as the PDF draws it: a long tag sets its words smaller (ownBubblesIn in
+  // print-devices.ts, Isaiah 2026-10-20). The desk still grew DC-1-06's ring a third past its neighbours'.
   const words = bubbleWordsOf(document, device);
-  const diameterIn = bubbleOwnDiameterIn(words, bubble.diameterIn, bubble.sizePt);
+  const diameterIn = bubble.diameterIn;
   const text = bubbleWordsIn(words, diameterIn, bubble.sizePt);
   const drawn = bubbleSvg(text, diameterIn, bubble.sizePt);
   const key = `${text.cable}|${text.typical}|${text.see ?? ""}|${text.sizePt ?? ""}|${diameterIn}|${bubble.sizePt}`;

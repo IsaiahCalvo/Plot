@@ -17,6 +17,7 @@ import { installReadOnlyFields } from "./shell/read-only.ts";
 import { focusDeskForKeys, installTabStart } from "./shell/tab-start.ts";
 import { installRevisionList } from "./shell/revisions-list.ts";
 import { NOTES_ROOM_IN } from "./sheet/notes-spot.ts";
+import { deskScaleLabel } from "./sheet/live-viewport.ts";
 import { giveUpNotesSettle, notesAwaitSettle, pickNotesCorner, settleNotesSpot } from "./sheet/notes-settle.ts";
 import { GENERAL_NOTES_WIDTH_IN } from "./document/general-notes.ts";
 import { warmSetPrintedWords } from "./document/set-printed-words.ts";
@@ -1080,7 +1081,40 @@ function render(): void {
     restoreScroll();
   }
   markNotesSettling();
+  settleNotesNow();
   warmWhenIdle();
+}
+
+/**
+ * Notes waiting for their first look on a Sheet with nothing left to draw (a
+ * new blank Sheet, a schedule page) take their corner in this same frame:
+ * through the timer they showed four or five frames after the Sheet did.
+ */
+let settlingNow = false;
+function settleNotesNow(): void {
+  const doc = state.document;
+  const sheet = selectedSheet();
+  if (settlingNow || !doc || !sheet || !notesAwaitSettle(sheet) || state.focus !== "sheet" || gestureLive || fieldSession) return;
+  const spot = settleNotesSpot(doc, sheet);
+  if (spot === "wait") return;
+  window.clearTimeout(notesSettleTimer);
+  if (!spot) {
+    markNotesSettling();
+    return;
+  }
+  const next = applyTracked({ document: doc, action: { type: "moveNotes", sheetId: sheet.id, ...spot, auto: true }, policy: "skip" });
+  if (next === doc) {
+    markNotesSettling();
+    return;
+  }
+  state.document = next;
+  settlingNow = true;
+  try {
+    render();
+  } finally {
+    settlingNow = false;
+  }
+  void persistOpen("Saved");
 }
 
 /**
@@ -1117,6 +1151,9 @@ function paintInto(app: HTMLElement): void {
   // W1's tool bar, status strip and right rail will.
   activeTool.set(state.tool);
   deskFocus.set(state.focus);
+  // A patch paint skips bindDesk, so a step that changes the scale without a new desk (the set's paper) names it here.
+  const scaleSheet = selectedSheet();
+  if (scaleSheet) statusFacts.set({ ...statusFacts.get(), scaleLabel: deskScaleLabel(scaleSheet, state.document?.printPaper, state.focus === "viewport") });
   selection.set(state.document?.selection ?? null);
   scheduleNotesSettle();
 
