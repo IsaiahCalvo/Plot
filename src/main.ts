@@ -1323,6 +1323,25 @@ function wordEdits(was: string, now: string): ((app: HTMLElement) => boolean) | 
   };
 }
 
+/**
+ * The old desk's custom properties (its zoom, overscroll and handle sizes),
+ * put on the desk that replaces it before it is measured. Written after, each
+ * restyled every node on the new Sheet a second time: 45 to 85 ms of a long
+ * schedule's Detach (2026-10-21). The camera writes what differs.
+ */
+function carryDeskVars(region: HTMLElement): () => void {
+  const old = region.querySelector<HTMLElement>("[data-desk]");
+  const vars: [string, string][] = [];
+  if (old) for (let i = 0; i < old.style.length; i += 1) {
+    const name = old.style.item(i);
+    if (name.startsWith("--")) vars.push([name, old.style.getPropertyValue(name)]);
+  }
+  return () => {
+    const fresh = region.querySelector<HTMLElement>("[data-desk]");
+    if (fresh) for (const [name, value] of vars) if (!fresh.style.getPropertyValue(name)) fresh.style.setProperty(name, value);
+  };
+}
+
 /** The desk's half of `bind()`, kept so a Sheet switch can bind the desk alone. */
 let rebindDesk: { readonly stack: HTMLElement; readonly run: () => void } | null = null;
 
@@ -1365,7 +1384,9 @@ function sheetPaint(app: HTMLElement, paint: SplitPaint, key: string): boolean {
   if (!patchSlots(app, paint.slots, names, { skipDeskBinders: true })) return false;
   stashUnderlayGraphic(app);
   const keepMenusStill = holdOpenMenus(app);
+  const deskVars = carryDeskVars(region);
   region.innerHTML = filled.desk;
+  deskVars();
   keepMenusStill();
   adoptDeviceLayer(app);
   clearDirtySlots();

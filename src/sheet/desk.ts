@@ -898,7 +898,11 @@ export function bindDesk(input: {
   let gesture = false;
   let settleTimer = 0;
   let pendingZoom: { desk?: number; plan?: number } = {};
+  // A desk swapped in on a Sheet switch carries the last desk's zoom (main.ts
+  // sheetPaint), so its first commit still runs for the layers it rebuilds.
+  let zoomCommitted = false;
   const commitZoomVars = (): void => {
+    zoomCommitted = true;
     window.clearTimeout(settleTimer);
     settleTimer = 0;
     const next = pendingZoom;
@@ -927,7 +931,7 @@ export function bindDesk(input: {
     const same =
       (next.desk === undefined || desk.style.getPropertyValue("--desk-zoom") === String(next.desk)) &&
       (next.plan === undefined || worldEl?.style.getPropertyValue("--plan-zoom") === String(next.plan));
-    if (same && pendingZoom.desk === undefined && pendingZoom.plan === undefined) {
+    if (same && zoomCommitted && pendingZoom.desk === undefined && pendingZoom.plan === undefined) {
       // Nothing changes size on screen (a pan, a re-applied camera).
       return;
     }
