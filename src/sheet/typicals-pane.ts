@@ -149,14 +149,14 @@ function tagStyleHtml(document: PlotDocument, edit: boolean): string {
     <p class="ty-hint">Plans show ${shown}. Auto shows split bubbles once any Device has a Typical or Cable.</p>`;
 }
 
-/** The pane body: tag style, the job's Typicals, the open one's editor, the library, the Cable Types. */
+/** The pane body: tag style, the job's Typicals, the library, the Cable Types; or the open Typical alone. */
 export function renderTypicalsPaneHtml(document: PlotDocument, edit: boolean): string {
   const open = document.typicals.find((typical) => typical.id === typicalsPaneState.openId) ?? null;
+  if (open) return `<div class="ty-pane is-open-typical" data-typicals-pane>${typicalEditorHtml(document, open, edit)}</div>`;
   return `<div class="ty-pane" data-typicals-pane>
       ${tagStyleHtml(document, edit)}
       ${newRowHtml(edit)}
       <div class="ty-list">${listHtml(document)}</div>
-      ${open ? typicalEditorHtml(document, open, edit) : ""}
       ${libraryHtml(document, edit)}
       ${mountingHeightsHtml(document, edit)}
       ${cablesHtml(document, edit)}

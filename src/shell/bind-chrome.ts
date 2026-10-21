@@ -108,6 +108,11 @@ function onChromeClick(event: MouseEvent): void {
     return;
   }
 
+  if (hit("[data-left-close]")) {
+    closeLeftPane();
+    return;
+  }
+
   const pane = hit("[data-left-panel]");
   if (pane) {
     toggleLeftPanel(pane.dataset.leftPanel as LeftPane);
@@ -238,6 +243,40 @@ function onChromeClick(event: MouseEvent): void {
   if (hit("[data-open-sheet]") && chromeState().phoneStop !== null) {
     closePhoneDrawer();
   }
+}
+
+/** Shut the left pane and give the keyboard to its rail icon, so a second Tab or Enter finds it. */
+function closeLeftPane(): void {
+  const open = chromeState().leftPanel;
+  setChromeState({ leftPanel: null, leftPanelChosen: true });
+  applyChromeState();
+  if (open) document.querySelector<HTMLElement>(`[data-left-panel="${open}"]`)?.focus({ preventScroll: true });
+}
+
+/**
+ * Esc with the keyboard in the left pane: the pane's own inner page closes
+ * first (an open Typical goes back to the list), then the pane, as a
+ * palette's Esc does. A text field keeps Esc for itself, and a menu or the
+ * command line over the pane closes before it (closeTopChromeLayer).
+ */
+function escapeLeftPane(): boolean {
+  const state = chromeState();
+  if (state.commandLine.open || state.flyout !== null || state.tabMenuSheetId !== null || state.leftPanel === null) return false;
+  const active = document.activeElement;
+  const host = active?.closest("[data-left-panel-host]");
+  if (!host || breakpointFor(window.innerWidth) === "phone") return false;
+  if (active instanceof HTMLTextAreaElement || active instanceof HTMLSelectElement || (active instanceof HTMLElement && active.isContentEditable)) return false;
+  // A menu or card opened from a row closes on its own Esc first.
+  const over = [...document.querySelectorAll<HTMLElement>('[role="menu"], [role="dialog"], .popover')].some((el) => !el.hidden && el.getClientRects().length > 0 && !host.contains(el));
+  if (over) return false;
+  if (active instanceof HTMLInputElement && !["button", "checkbox", "radio", "range", "file"].includes(active.type)) return false;
+  const back = host.querySelector<HTMLElement>(`[data-left-pane="${state.leftPanel}"] [data-pane-back]`);
+  if (back) {
+    back.click();
+    return true;
+  }
+  closeLeftPane();
+  return true;
 }
 
 /**
@@ -384,6 +423,10 @@ function bindKeys(): void {
       // Esc in a Schedule cell hands the keyboard back to the plan first; the
       // grid's own sink does that (schedule-grid-keys.ts). A second Esc closes.
       if (event.key === "Escape" && document.activeElement?.classList.contains("sc-grid-sink")) {
+        return;
+      }
+      if (event.key === "Escape" && escapeLeftPane()) {
+        event.stopPropagation();
         return;
       }
       if (event.key === "Escape") {

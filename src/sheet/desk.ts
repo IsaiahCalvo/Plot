@@ -1953,6 +1953,8 @@ export function bindDesk(input: {
       if (hit && live.document) {
         event.preventDefault();
         event.stopPropagation();
+        // The first click of the pair picked the whole frame; the item opened is the pick now.
+        clearFramePick();
         runPageGo(hit, { x: event.clientX, y: event.clientY }, { document: live.document, sheet });
         return;
       }

@@ -13,6 +13,7 @@ import { applyLibraryFilter, libraryView, renderLibraryPaneHtml, stencilTabsHtml
 import { bindLibrary } from "./library-bind.ts";
 import { blockHaystack, hayMatches, queryWords, searchHost } from "./block-search.ts";
 import { chromeState } from "../shell/chrome-state.ts";
+import { paneCloseHtml } from "../shell/pane-close.ts";
 import { armTopHit, paintLibraryHits } from "./stencil-search.ts";
 import { renderEquipmentStencilHtml } from "./hand-gear-stencil.ts";
 import { bindEquipmentStencil } from "./hand-gear-stencil-bind.ts";
@@ -91,7 +92,7 @@ export function renderStencilHtml(input: {
     .join("");
   return `
     <aside class="rail rail-left" data-stencil data-stencil-view="${libraryView.tab}" aria-label="Stencil">
-      <div class="panel-head stencil-head"><h2 class="sr-only">Stencil</h2>${stencilTabsHtml()}</div>
+      <div class="panel-head stencil-head"><h2 class="sr-only">Stencil</h2>${stencilTabsHtml()}<span class="grow"></span>${paneCloseHtml()}</div>
       ${renderLibraryPaneHtml()}
       <div class="search-row">
         <label class="search p-search">${icon("search", 14)}<span class="sr-only">Search Blocks</span>
