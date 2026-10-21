@@ -14,14 +14,14 @@ describe("handles change size with the zoom the way Survey's do", () => {
     expect(surveyScale(3)).toBeCloseTo(4, 10);
   });
 
-  it("grows a dot with the square root of the zoom, and shrinks it on zoom-out", () => {
-    // Survey: size on screen = base * sqrt(min(1 / s, 3)) * s.
+  it("keeps a dot one size on screen, and shrinks it only past the zoom-out cap", () => {
+    // Survey since its Drawboard audit: size on screen = base * min(1 / s, 3) * s.
     expect(kitFactor(0.75)).toBeCloseTo(1, 10);
-    expect(kitFactor(3)).toBeCloseTo(2, 10);
-    expect(kitFactor(0.75 / 2)).toBeCloseTo(Math.SQRT1_2, 10);
+    expect(kitFactor(3)).toBeCloseTo(1, 10);
+    expect(kitFactor(0.75 / 2)).toBeCloseTo(1, 10);
     // Past the cap (s under a third) the dot shrinks with the page.
     const s = surveyScale(0.1);
-    expect(kitFactor(0.1)).toBeCloseTo(Math.sqrt(3) * s, 10);
+    expect(kitFactor(0.1)).toBeCloseTo(3 * s, 10);
   });
 
   it("keeps hit pads the same on screen until the cap", () => {
@@ -30,17 +30,17 @@ describe("handles change size with the zoom the way Survey's do", () => {
     expect(padFactor(0.1)).toBeCloseTo(3 * surveyScale(0.1), 10);
   });
 
-  it("stands the rotate handle 36 page units off the top", () => {
+  it("stands the rotate handle 36 px off the top at every zoom (Drawboard: 50%, 100% and 400%)", () => {
     expect(armPx("all", 0.75)).toBeCloseTo(36, 10);
-    // Survey would stand it 144 px off at 400%; Plot stops it at 72.
-    expect(armPx("all", 3)).toBeCloseTo(72, 10);
-    // Zoomed far out the stem keeps clear of the top grabber.
-    expect(armPx("all", 0.04)).toBeCloseTo(18 * Math.sqrt(surveyScale(0.04)), 10);
+    expect(armPx("all", 3)).toBeCloseTo(36, 10);
+    expect(armPx("all", 0.04)).toBeCloseTo(36, 10);
   });
 
-  it("drops edge pills on a small box sooner when zoomed in, as Survey's fit test does", () => {
+  it("fits handles to a box by its size on screen, whatever the zoom", () => {
     expect(kitTier(60, 60, 0.75)).toBe("all");
-    expect(kitTier(60, 60, 3)).toBe("corners");
+    expect(kitTier(60, 60, 3)).toBe("all");
+    expect(kitTier(30, 30, 3)).toBe("corners");
+    expect(kitTier(10, 10, 0.1)).toBe("single");
   });
 });
 

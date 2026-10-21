@@ -133,7 +133,8 @@ describe("which handles a Shape gets", () => {
     // Picked, a Cloud shows a grip on each corner; in box mode, all four box corners.
     const grips = handlesForShape({ shape: cloud, box: shapeBox(cloud), zoom: 1 });
     expect(grips.filter((handle) => handle.shape === "vertex")).toHaveLength(4);
-    const handles = handlesForShape({ shape: cloud, box: shapeBox(cloud), zoom: 1, boxMode: true });
+    // Small on screen, the box keeps only its bottom right grabber.
+    const handles = handlesForShape({ shape: cloud, box: shapeBox(cloud), zoom: 0.5, boxMode: true });
     expect(handles.filter((handle) => handle.shape === "square").map((handle) => handle.id)).toEqual(["br"]);
   });
 
@@ -265,7 +266,7 @@ describe("a selected Device gets four corner handles", () => {
       expect(html).toMatch(/data-handle="mtr" data-handle-group/);
       const dot = html.match(/class="handle handle-square kit-dot" data-handle="tl"[^>]*\scx="([^"]+)"[^>]*\sr="([^"]+)"/);
       const r = Number(dot?.[2]);
-      // Survey's zoom rule: the dot grows with the square root of the zoom (handle-kit.ts kitFactor).
+      // Survey's zoom rule: the dot is one size on screen until the zoom-out cap (handle-kit.ts kitFactor).
       expect(r * 2 * zoom).toBeCloseTo(11 * kitFactor(zoom), 5);
       // The whole dot sits outside the 1/4 in glyph, so the symbol stays in sight.
       const glyphLeft = (8 - 0.125) * PX_PER_IN;
