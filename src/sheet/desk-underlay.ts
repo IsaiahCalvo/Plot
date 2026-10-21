@@ -174,6 +174,21 @@ export function bindCalibrateStart(input: {
   });
 }
 
+/** The plan pickers under `root`: a file picked is placed as the Underlay. */
+export function bindUnderlayFiles(root: ParentNode, onPlaceUnderlay: ((file: File) => void) | undefined): void {
+  root.querySelectorAll<HTMLInputElement>("[data-underlay-file]").forEach((field) => {
+    field.addEventListener("change", () => {
+      const picked = field.files?.[0];
+      if (!picked || !onPlaceUnderlay) {
+        return;
+      }
+      void picked.arrayBuffer().then((buffer) => {
+        onPlaceUnderlay(new File([buffer], picked.name, { type: picked.type, lastModified: picked.lastModified }));
+      });
+    });
+  });
+}
+
 /** Paint the Underlay for this Sheet, then take a file from the picker or a drop. */
 export function bindUnderlayPlacement(input: {
   root: HTMLElement;
@@ -195,18 +210,7 @@ export function bindUnderlayPlacement(input: {
     }
   };
 
-  input.root.querySelectorAll<HTMLInputElement>("[data-underlay-file]").forEach((field) => {
-    field.addEventListener("change", () => {
-      const picked = field.files?.[0];
-      if (!picked) {
-        return;
-      }
-      void picked.arrayBuffer().then((buffer) => {
-        const copy = new File([buffer], picked.name, { type: picked.type, lastModified: picked.lastModified });
-        takeFile(copy);
-      });
-    });
-  });
+  bindUnderlayFiles(input.root, input.onPlaceUnderlay);
 
   input.viewport.addEventListener("dragover", (event) => {
     event.preventDefault();

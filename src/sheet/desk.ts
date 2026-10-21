@@ -150,7 +150,7 @@ import { reattachTextEditor } from "./text-edit.ts";
 import { createDoubleTapTracker, DOUBLE_TAP_TOUCH_SLOP_PX } from "./double-tap.ts";
 export { underlayPaintKey } from "./underlay-paint-key.ts";
 export { stashUnderlayGraphic } from "./desk-underlay.ts";
-import { syncUnderlayDisplay } from "./desk-underlay.ts";
+import { bindUnderlayFiles, syncUnderlayDisplay } from "./desk-underlay.ts";
 import { focusDeskForKeys } from "../shell/tab-start.ts";
 
 export type DeskCamera = {
@@ -2278,128 +2278,138 @@ export function bindDesk(input: {
       input.onBuildingFloor?.(parseFloor(field.value) ?? Number.NaN);
     });
   });
-  input.root.querySelector<HTMLButtonElement>("[data-delete-selected]")?.addEventListener("click", () => {
-    input.onDeleteSelected?.();
-  });
-  input.root.querySelector<HTMLButtonElement>("[data-command-done]")?.addEventListener("click", () => {
-    const commit = finishDraw();
-    if (commit) {
-      input.onDraw?.(commit);
-      return;
-    }
-    resetDrawSession();
-    input.onTool?.("select");
-  });
-  const distance = input.root.querySelector<HTMLInputElement>("[data-command-distance]");
-  distance?.addEventListener("keydown", (event) => {
-    if (event.key !== "Enter") {
-      return;
-    }
-    event.preventDefault();
-    const underlay = input.sheet?.viewport.underlay ?? null;
-    const span = parseTypedLength(distance.value, underlay ? (pageScaleOf(underlay)?.paperInPerWorldIn ?? null) : null);
-    if (span === null) {
-      if (distance.value.trim() === "" && (input.tool === "wall" || input.tool === "polyline" || input.tool === "pathway")) {
-        // Rayon: Enter with nothing typed validates the run so far.
-        const done = finishDraw();
-        if (done) {
-          input.onDraw?.(done);
-        }
+  // The dock's own controls, bound again alone when only the dock slot is swapped.
+  const bindDock = (root: ParentNode): void => {
+    root.querySelector<HTMLButtonElement>("[data-delete-selected]")?.addEventListener("click", () => {
+      input.onDeleteSelected?.();
+    });
+    root.querySelector<HTMLButtonElement>("[data-command-done]")?.addEventListener("click", () => {
+      const commit = finishDraw();
+      if (commit) {
+        input.onDraw?.(commit);
         return;
       }
-      distance.select();
-      return;
-    }
-    const angleField = input.root.querySelector<HTMLInputElement>("[data-command-angle]");
-    const typed = angleField && angleField.value.trim() !== "" ? Number(angleField.value) : null;
-    const placed = currentDrawSession()?.points.length ?? 0;
-    const commit = commitTypedSpan(span, typed);
-    if (commit) {
-      input.onDraw?.(commit);
-    } else if ((input.tool === "wall" || (currentDrawSession()?.points.length ?? 0) !== placed) && input.sheet && isDrawTool(input.tool ?? "select")) {
-      // A Wall run keeps going after a typed length, and a length typed on a
-      // tracking guide places a point: show it, clear the field for the next.
-      const overlay = input.root.querySelector<SVGSVGElement>("[data-draw-overlay]");
-      if (overlay) {
-        paintDrawOverlay(overlay, input.sheet, currentDrawSession(), layerZoomFor(input.sheet.id));
+      resetDrawSession();
+      input.onTool?.("select");
+    });
+    const distance = root.querySelector<HTMLInputElement>("[data-command-distance]");
+    distance?.addEventListener("keydown", (event) => {
+      if (event.key !== "Enter") {
+        return;
       }
-      paintCommandPrompt(input.root, input.tool ?? "wall", currentDrawSession()?.points.length ?? 0);
-      distance.value = "";
-    }
-  });
-  input.root.querySelectorAll<HTMLButtonElement>("[data-desk-tool]").forEach((button) => {
-    button.addEventListener("click", () => {
-      const tool = button.dataset.deskTool;
-      // A tool picked from the dock is the plain tool; Trace arms Polygon itself after this.
-      takeTraceArming();
-      setMatchMode(null);
-      if (tool === "select" || tool === "erase" || tool === "trim" || tool === "offset" || tool === "fillet" || tool === "chamfer" || tool === "rotate" || tool === "move" || tool === "copy" || tool === "scale" || tool === "mirror" || tool === "array" || tool === "dimension" || tool === "measure" || tool === "opening" || tool === "zone" || tool === "hatch" || isDrawTool(tool ?? "")) {
-        if (tool !== input.tool) {
-          resetDrawSession();
+      event.preventDefault();
+      const underlay = input.sheet?.viewport.underlay ?? null;
+      const span = parseTypedLength(distance.value, underlay ? (pageScaleOf(underlay)?.paperInPerWorldIn ?? null) : null);
+      if (span === null) {
+        if (distance.value.trim() === "" && (input.tool === "wall" || input.tool === "polyline" || input.tool === "pathway")) {
+          // Rayon: Enter with nothing typed validates the run so far.
+          const done = finishDraw();
+          if (done) {
+            input.onDraw?.(done);
+          }
+          return;
         }
-        input.onTool?.(tool as DeskTool);
+        distance.select();
+        return;
+      }
+      const angleField = root.querySelector<HTMLInputElement>("[data-command-angle]");
+      const typed = angleField && angleField.value.trim() !== "" ? Number(angleField.value) : null;
+      const placed = currentDrawSession()?.points.length ?? 0;
+      const commit = commitTypedSpan(span, typed);
+      if (commit) {
+        input.onDraw?.(commit);
+      } else if ((input.tool === "wall" || (currentDrawSession()?.points.length ?? 0) !== placed) && input.sheet && isDrawTool(input.tool ?? "select")) {
+        // A Wall run keeps going after a typed length, and a length typed on a
+        // tracking guide places a point: show it, clear the field for the next.
+        const overlay = root.querySelector<SVGSVGElement>("[data-draw-overlay]");
+        if (overlay) {
+          paintDrawOverlay(overlay, input.sheet, currentDrawSession(), layerZoomFor(input.sheet.id));
+        }
+        paintCommandPrompt(input.root, input.tool ?? "wall", currentDrawSession()?.points.length ?? 0);
+        distance.value = "";
       }
     });
-  });
-  input.root.querySelectorAll<HTMLButtonElement>("button[data-circle-construction]").forEach((button) => {
-    button.addEventListener("click", () => {
-      const value = button.dataset.circleConstruction;
-      if (value === "radius" || value === "diameter" || value === "2point" || value === "3point") {
-        resetDrawSession();
-        input.onCircleConstruction?.(value);
+    root.querySelectorAll<HTMLButtonElement>("[data-desk-tool]").forEach((button) => {
+      button.addEventListener("click", () => {
+        const tool = button.dataset.deskTool;
+        // A tool picked from the dock is the plain tool; Trace arms Polygon itself after this.
+        takeTraceArming();
+        setMatchMode(null);
+        if (tool === "select" || tool === "erase" || tool === "trim" || tool === "offset" || tool === "fillet" || tool === "chamfer" || tool === "rotate" || tool === "move" || tool === "copy" || tool === "scale" || tool === "mirror" || tool === "array" || tool === "dimension" || tool === "measure" || tool === "opening" || tool === "zone" || tool === "hatch" || isDrawTool(tool ?? "")) {
+          if (tool !== input.tool) {
+            resetDrawSession();
+          }
+          input.onTool?.(tool as DeskTool);
+        }
+      });
+    });
+    root.querySelectorAll<HTMLButtonElement>("button[data-circle-construction]").forEach((button) => {
+      button.addEventListener("click", () => {
+        const value = button.dataset.circleConstruction;
+        if (value === "radius" || value === "diameter" || value === "2point" || value === "3point") {
+          resetDrawSession();
+          input.onCircleConstruction?.(value);
+        }
+      });
+    });
+    root.querySelectorAll<HTMLSelectElement>("select[data-circle-construction]").forEach((field) => {
+      field.addEventListener("change", () => {
+        const value = field.value;
+        if (value === "radius" || value === "diameter" || value === "2point" || value === "3point") {
+          resetDrawSession();
+          input.onCircleConstruction?.(value);
+        }
+      });
+    });
+    root.querySelectorAll<HTMLButtonElement>("button[data-arc-construction]").forEach((button) => {
+      button.addEventListener("click", () => {
+        const value = button.dataset.arcConstruction;
+        if (value === "3point" || value === "cse") {
+          resetDrawSession();
+          input.onArcConstruction?.(value);
+        }
+      });
+    });
+    root.querySelectorAll<HTMLSelectElement>("select[data-arc-construction]").forEach((field) => {
+      field.addEventListener("change", () => {
+        const value = field.value;
+        if (value === "3point" || value === "cse") {
+          resetDrawSession();
+          input.onArcConstruction?.(value);
+        }
+      });
+    });
+    root.querySelector<HTMLSelectElement>("[data-stroke-weight]")?.addEventListener("change", (event) => {
+      const field = event.currentTarget;
+      if (field instanceof HTMLSelectElement) {
+        input.onStroke?.(defaultStroke({ ...(input.stroke ?? defaultStroke()), weightIn: Number(field.value) }));
       }
     });
-  });
-  input.root.querySelectorAll<HTMLSelectElement>("select[data-circle-construction]").forEach((field) => {
-    field.addEventListener("change", () => {
-      const value = field.value;
-      if (value === "radius" || value === "diameter" || value === "2point" || value === "3point") {
-        resetDrawSession();
-        input.onCircleConstruction?.(value);
+    root.querySelector<HTMLSelectElement>("[data-stroke-dash]")?.addEventListener("change", (event) => {
+      const field = event.currentTarget;
+      if (field instanceof HTMLSelectElement) {
+        input.onStroke?.(
+          defaultStroke({
+            ...(input.stroke ?? defaultStroke()),
+            dash: field.value === "dash" ? [0.08, 0.05] : [],
+          }),
+        );
       }
     });
-  });
-  input.root.querySelectorAll<HTMLButtonElement>("button[data-arc-construction]").forEach((button) => {
-    button.addEventListener("click", () => {
-      const value = button.dataset.arcConstruction;
-      if (value === "3point" || value === "cse") {
-        resetDrawSession();
-        input.onArcConstruction?.(value);
-      }
+    root.querySelector<HTMLButtonElement>("[data-group-pick]")?.addEventListener("click", () => {
+      input.onGroup?.();
     });
-  });
-  input.root.querySelectorAll<HTMLSelectElement>("select[data-arc-construction]").forEach((field) => {
-    field.addEventListener("change", () => {
-      const value = field.value;
-      if (value === "3point" || value === "cse") {
-        resetDrawSession();
-        input.onArcConstruction?.(value);
-      }
+    root.querySelector<HTMLButtonElement>("[data-ungroup-pick]")?.addEventListener("click", () => {
+      input.onUngroup?.();
     });
-  });
-  input.root.querySelector<HTMLSelectElement>("[data-stroke-weight]")?.addEventListener("change", (event) => {
-    const field = event.currentTarget;
-    if (field instanceof HTMLSelectElement) {
-      input.onStroke?.(defaultStroke({ ...(input.stroke ?? defaultStroke()), weightIn: Number(field.value) }));
-    }
-  });
-  input.root.querySelector<HTMLSelectElement>("[data-stroke-dash]")?.addEventListener("change", (event) => {
-    const field = event.currentTarget;
-    if (field instanceof HTMLSelectElement) {
-      input.onStroke?.(
-        defaultStroke({
-          ...(input.stroke ?? defaultStroke()),
-          dash: field.value === "dash" ? [0.08, 0.05] : [],
-        }),
-      );
-    }
-  });
-  input.root.querySelector<HTMLButtonElement>("[data-group-pick]")?.addEventListener("click", () => {
-    input.onGroup?.();
-  });
-  input.root.querySelector<HTMLButtonElement>("[data-ungroup-pick]")?.addEventListener("click", () => {
-    input.onUngroup?.();
-  });
+  };
+  bindDock(input.root);
+  dockBind = (root) => {
+    bindDock(root);
+    bindUnderlayFiles(root, input.onPlaceUnderlay);
+    // A swap that took the focused control away (Search shut) hands the keys back to the desk.
+    if (!document.activeElement || document.activeElement === document.body) focusDeskForKeys(desk);
+  };
   const layersInput = {
     root: input.root,
     onHide: (layerId: string, hidden: boolean) => input.onLayerHide?.(layerId, hidden),
@@ -2413,6 +2423,16 @@ export function bindDesk(input: {
   // A cell or control in a split view pane keeps the keys (docs/ui/split-view/DESIGN.md).
   // So does a title block field he is typing in, on the Sheet or in the big copy (title-block-expand.ts).
   if (!document.activeElement?.closest(".split-host, .tb-expand, .title-strip.is-editing")) focusDeskForKeys(desk);
+}
+
+/** The bound desk's dock binder (bindDesk), for a patch that swaps the dock slot alone. */
+let dockBind: ((root: ParentNode) => void) | null = null;
+
+/** Bind a freshly swapped dock's controls to the desk already bound. False when no desk is bound. */
+export function rebindDockControls(root: ParentNode): boolean {
+  if (!dockBind) return false;
+  dockBind(root);
+  return true;
 }
 
 type PinchPoints = ReadonlyMap<number, { x: number; y: number }>;

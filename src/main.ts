@@ -113,7 +113,7 @@ import { installWholeSet, syncWholeSet } from "./shell/whole-set.ts";
 import { allSheets, drawingNumber, findSheet, TITLE_BLOCK_TEXT_FIELDS, viewportBoxInches, type TitleBlockTextField } from "./document/sheet.ts";
 import { validateJobFolderName, validatePlotName } from "./document/names.ts";
 import { missingPlotWords, plotPathForBoot, sessionPathOk } from "./document/boot-plot.ts";
-import { cameraFor, bindDesk, layerZoomFor, repaintShapeLayers, stashUnderlayGraphic, switchDeskMode, updateDeskLive } from "./sheet/desk.ts";
+import { cameraFor, bindDesk, rebindDockControls, layerZoomFor, repaintShapeLayers, stashUnderlayGraphic, switchDeskMode, updateDeskLive } from "./sheet/desk.ts";
 import { isPlainMode, setDockMode, skeletonInMode, withoutTitleEdit } from "./shell/mode-paint.ts";
 import { bindDeskScope } from "./shell/bind-scope.ts";
 import { applyChromeEdits, applyStripEdits, caughtUp, chromeEdits, chromeShapeDiff, onlyAttrs, onlyToolDiffers, onlyWords, splitDesk, splitStrip, WORD_ATTRS } from "./shell/sheet-paint.ts";
@@ -1692,13 +1692,16 @@ function dialogSlot(name: string, html: string): string {
 /**
  * The dock's buttons are bound by the desk's bind (bindDesk binds the dock tools
  * and the command bar). A patch that swaps the dock's slot alone (Search opened
- * or closed, a Library card armed) binds the desk again so they answer. A desk
- * paint binds it anyway, so this binder is the desk's and skipped there.
+ * or closed, a Library card armed) binds the new dock's controls to the desk
+ * already bound. Binding the whole desk again cost 60 ms of each Search open
+ * and close (2026-10-21). A desk paint binds it anyway, so this binder is the
+ * desk's and skipped there.
  */
 onSlotPatched(
   "dock",
-  () => {
-    if (rebindDesk?.stack.isConnected) bindDeskScope(rebindDesk.stack, rebindDesk.run);
+  (root) => {
+    if (!rebindDesk?.stack.isConnected) return;
+    if (!rebindDockControls(root)) bindDeskScope(rebindDesk.stack, rebindDesk.run);
   },
   { desk: true },
 );
