@@ -3,7 +3,8 @@ import { addableGear, GEAR, swapsFor, type Equipment } from "../document/wall-fi
 import { closetKeyOf } from "../document/wall-fields/closets.ts";
 import { wallFieldPlan } from "../document/wall-fields/columns.ts";
 import type { ClosetGear, GearItem } from "../document/wall-fields/gear.ts";
-import { addActions, byActions, closetBoxes, findBox, GearError, hideActions, modelActions, offsetActions, resetActions, type BoxRow } from "../document/wall-fields/gear-actions.ts";
+import { addBoxActions } from "../document/wall-fields/gear-add.ts";
+import { byActions, closetBoxes, findBox, GearError, hideActions, modelActions, offsetActions, resetActions, type BoxRow } from "../document/wall-fields/gear-actions.ts";
 import { sizeText } from "../document/wall-fields/draw-wall.ts";
 import { ArgsError, arg, bool, flag, num, type Args } from "./args.ts";
 import type { TypedModel } from "../document/wall-fields/gear-overrides.ts";
@@ -146,7 +147,7 @@ export const GEAR_COMMANDS: Command[] = [
       write(ctx, args, (document) => {
         const gear = gearOfCloset(document, arg(args, 1, 'the closet, like MDF or "IDF 1"'));
         const what = arg(args, 2, "the box to add: a catalog id like FE, or a part number");
-        return guard(() => addActions(document, gear, what, flag(args, "tag"), "cli")) as PlotAction[];
+        return guard(() => addBoxActions(document, gear, what, flag(args, "tag"), "cli")) as PlotAction[];
       }, "Add a box"),
   },
   {

@@ -72,6 +72,47 @@ function moved(placed: Placed[], sheets: number): Placed[] {
   });
 }
 
+/**
+ * Where a box just added should sit on the plywood, inches from where Plot packs it, or null
+ * when Plot's spot is clear. Plot packs as if no box had moved, so one he moved there sat under
+ * the new box (LPS-1 over a moved ACP-1-01, riser walk 2026-10-21). The new box takes the next
+ * clear spot instead, as draw.io's getFreeInsertPoint steps a new shape on until nothing lies
+ * under it. The step that adds it keeps that as its offset, so a box dragged over it later
+ * never shoves it: a drop in Visio leaves the shapes already on the page alone.
+ */
+export function addedOffset(items: readonly GearItem[], key: string): { dxIn: number; dyIn: number } | null {
+  const { sheets, placed } = packWall(items);
+  const at = placed.findIndex((p) => p.item.key === key);
+  const p = placed[at];
+  const others = placed.filter((_, j) => j !== at);
+  if (!p || !others.some((q) => overlaps(p, q))) return null;
+  const spot = clearSpot(p, others, sheets);
+  return spot ? { dxIn: spot.x - p.x, dyIn: spot.y - p.y } : null;
+}
+
+/** A box's footprint, inches: its face, and the words a short box prints under it. */
+function footprint(p: Pick<Placed, "item" | "x" | "y">): { x0: number; y0: number; x1: number; y1: number } {
+  const below = wordsInside(p.item) ? 0 : wordsBelowIn(p.item);
+  return { x0: p.x, y0: p.y, x1: p.x + p.item.size.w, y1: p.y + p.item.size.h + below };
+}
+
+/** Closer than the 2 in gap Plot keeps between boxes. */
+function overlaps(a: Pick<Placed, "item" | "x" | "y">, b: Pick<Placed, "item" | "x" | "y">): boolean {
+  const p = footprint(a), q = footprint(b);
+  return p.x0 < q.x1 + GAP && q.x0 < p.x1 + GAP && p.y0 < q.y1 + GAP && q.y0 < p.y1 + GAP;
+}
+
+/** The first spot, down each column under the trough and then right, as Plot packs, where the box clears every other. */
+function clearSpot(p: Placed, others: readonly Placed[], sheets: number): { x: number; y: number } | null {
+  const { w, h } = p.item.size;
+  for (let x = MARGIN; x + w <= sheets * PLY_W - MARGIN; x += GAP) {
+    for (let y = TOP; y + h <= PLY_H - 16; y += GAP) {
+      if (!others.some((q) => overlaps({ item: p.item, x, y }, q))) return { x, y };
+    }
+  }
+  return null;
+}
+
 const inch = (n: number) => `${Math.round(n * 10) / 10}"`;
 export const sizeText = (g: GearItem) => `${inch(g.size.h)}x${inch(g.size.w)}x${inch(g.size.d)} (HxWxD)`;
 

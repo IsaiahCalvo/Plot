@@ -2,7 +2,8 @@ import type { PlotAction, PlotDocument } from "../document/model.ts";
 import { addableGear, swapsFor, type Equipment } from "../document/wall-fields/catalog.ts";
 import type { ClosetGear } from "../document/wall-fields/gear.ts";
 import { fixedBox } from "../document/wall-fields/gear-edit.ts";
-import { addActions, boxName, byActions, closetBoxes, findBox, GearError, hideActions, inRackUnits, modelActions, offsetActions, resetActions, type BoxRow } from "../document/wall-fields/gear-actions.ts";
+import { addBoxActions } from "../document/wall-fields/gear-add.ts";
+import { boxName, byActions, closetBoxes, findBox, GearError, hideActions, inRackUnits, modelActions, offsetActions, resetActions, type BoxRow } from "../document/wall-fields/gear-actions.ts";
 import { TYPED_LIMITS, type TypedModel } from "../document/wall-fields/gear-overrides.ts";
 import { esc } from "./sheet-manage.ts";
 
@@ -200,6 +201,6 @@ export function bindEquipment(card: HTMLElement, doc: () => PlotDocument | null,
   });
   card.querySelector<HTMLButtonElement>("[data-ce-add-go]")?.addEventListener("click", () => {
     const pick = card.querySelector<HTMLSelectElement>("[data-ce-add]")?.value ?? "";
-    act((gear, document) => addActions(document, gear, pick) as PlotAction[], "Add a box", "Added the box");
+    act((gear, document) => addBoxActions(document, gear, pick), "Add a box", "Added the box");
   });
 }
