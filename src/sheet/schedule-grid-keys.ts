@@ -22,6 +22,8 @@ export type GridKeyTarget = {
   /** The picked cells were copied: Excel's moving border goes round them. */
   readonly copied?: () => void;
   readonly fillDown: () => void;
+  /** Excel's Ctrl+R. Browsers reload on it, so the grid takes it while it has the keys. */
+  readonly fillRight: () => void;
   readonly paste: (text: string) => void;
   /** The picked cells, corners sorted, or null. */
   readonly box: () => { x1: number; y1: number; x2: number; y2: number } | null;
@@ -130,10 +132,11 @@ function onSinkKey(target: GridKeyTarget, event: KeyboardEvent): void {
     else target.pick(x, y, x, y);
     return;
   }
-  if (ctrl(event) && key === "d") {
+  if (ctrl(event) && !event.shiftKey && (key === "d" || key === "r")) {
     event.preventDefault();
     event.stopPropagation();
-    target.fillDown();
+    if (key === "d") target.fillDown();
+    else target.fillRight();
     return;
   }
   if (ctrl(event) && (key === "s" || key === "y" || key === "z")) {

@@ -1316,11 +1316,16 @@ function keyTarget(state: Live): GridKeyTarget {
       state.copied = boxesOf(state);
       paintCopied(state);
     },
-    // Each picked range fills down from its own top row.
+    // Excel's Fill Down and Fill Right: each picked range fills from its own top
+    // row (left column); a range one row (column) deep takes the row above (the
+    // column to the left), as Excel's Ctrl+D and Ctrl+R do.
     fillDown: () => {
-      if (boxesOf(state).some((box) => box.y2 > box.y1)) {
-        state.handlers.onEdits(state.kind, editsOver(state, (x, y, box) => (y === box.y1 ? null : cell(x, box.y1))));
-      }
+      const edits = editsOver(state, (x, y, box) => (box.y2 > box.y1 ? (y === box.y1 ? null : cell(x, box.y1)) : y > 0 ? cell(x, y - 1) : null));
+      if (edits.length > 0) state.handlers.onEdits(state.kind, edits);
+    },
+    fillRight: () => {
+      const edits = editsOver(state, (x, y, box) => (box.x2 > box.x1 ? (x === box.x1 ? null : cell(box.x1, y)) : x > 0 ? cell(x - 1, y) : null));
+      if (edits.length > 0) state.handlers.onEdits(state.kind, edits);
     },
     box: () => selectionOf(state),
     size: () => ({ cols: state.view.columns.length, rows: state.ids.length }),
