@@ -137,11 +137,18 @@ export function openClosetCard(key: string, at: { x: number; y: number }): void 
   };
   const redraw = (): void => {
     const scroll = card.querySelector<HTMLElement>(".ce-wrap")?.scrollTop ?? 0;
+    const cardScroll = card.scrollTop;
+    // The field he just changed is drawn again: keep the keyboard on it, as it was before the change.
+    const active = document.activeElement instanceof HTMLElement && card.contains(document.activeElement) ? document.activeElement : null;
+    const mark = active?.getAttributeNames().find((name) => name.startsWith("data-"));
+    const markValue = mark ? active!.getAttribute(mark) ?? "" : "";
     const next = cardHtml(key);
     if (next) card.innerHTML = next;
     const wrap = card.querySelector<HTMLElement>(".ce-wrap");
     if (wrap) wrap.scrollTop = scroll;
+    card.scrollTop = cardScroll;
     bind();
+    if (mark) card.querySelector<HTMLElement>(`[${mark}="${CSS.escape(markValue)}"]`)?.focus({ preventScroll: true });
   };
   const away = (event: Event): void => {
     if (event.target instanceof Node && card.contains(event.target)) return;

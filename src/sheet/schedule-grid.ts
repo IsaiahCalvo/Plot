@@ -800,6 +800,14 @@ function onExcelKey(event: KeyboardEvent): void {
   const plain = !event.ctrlKey;
   const range = box !== null && (box.x1 !== box.x2 || box.y1 !== box.y2 || state.others.length > 0);
   if (editing) {
+    // Excel: Esc puts the old words back and the cell stays picked. Left to the engine, the key
+    // went on to the desk, which let go of the row's Device and swapped the right panel.
+    if (event.key === "Escape" && !event.shiftKey && plain) {
+      stopKey(event);
+      state.sheet.closeEditor(editing, false);
+      focusSinkSoon();
+      return;
+    }
     if (plain && (event.key === "Enter" || event.key === "Tab") && range && box) {
       const at = activeCell(state) ?? { x: box.x1, y: box.y1 };
       stopKey(event);
