@@ -78,8 +78,27 @@ function rowHtml(row: BoxRow): string {
   return `<tr class="${row.hidden ? "is-hidden" : ""}" data-ce-row="${esc(g.key)}"><th scope="row">${dot}<span>${esc(boxName(g))}</span></th><td>${modelCell(row)}</td><td class="ce-c">${by}</td><td class="ce-c">${moveCell(row)}</td><td class="ce-act">${hide}${reset}</td></tr>`;
 }
 
+/** Each closet's row order as last shown, by box key. */
+const shownOrder = new Map<string, readonly string[]>();
+
+/**
+ * The rows in the order he last saw them. Hide used to send its row to the
+ * table's foot, so the next row slid under the pointer and a second click hid
+ * that one too; Excel and Visio's Shape Data keep a hidden row where it was.
+ * A box he adds lands at Plot's place for it (riser walk, 2026-10-21).
+ */
+function steadyRows(closetKey: string, rows: readonly BoxRow[]): BoxRow[] {
+  const was = shownOrder.get(closetKey) ?? [];
+  const out = rows.filter((row) => was.includes(row.item.key)).sort((a, b) => was.indexOf(a.item.key) - was.indexOf(b.item.key));
+  rows.forEach((row, at) => {
+    if (!was.includes(row.item.key)) out.splice(Math.min(at, out.length), 0, row);
+  });
+  shownOrder.set(closetKey, out.map((row) => row.item.key));
+  return out;
+}
+
 export function equipmentHtml(gear: ClosetGear): string {
-  const rows = closetBoxes(gear);
+  const rows = steadyRows(gear.closet.key, closetBoxes(gear));
   const add = addableGear().map((eq) => `<option value="${esc(eq.id)}" ${eq.units !== undefined && !gear.rack ? "disabled" : ""}>${esc(`${eq.label}, ${eqName(eq)}`)}</option>`).join("");
   const changed = rows.some((row) => (row.item.hand?.length ?? 0) > 0) || (gear.hidden?.length ?? 0) > 0;
   return `

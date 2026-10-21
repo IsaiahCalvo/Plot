@@ -18,8 +18,12 @@ let picked: HandPick | null = null;
 
 export const handPick = (): HandPick | null => picked;
 
-export function setHandPick(next: HandPick | null): void {
+/** The pick stands without its card: a box just dragged stays picked, as a moved Visio shape stays selected, with nothing over its neighbors. */
+let cardShut = false;
+
+export function setHandPick(next: HandPick | null, withCard = true): void {
   picked = next;
+  cardShut = !withCard;
   document.querySelectorAll("[data-hand-box].is-picked").forEach((one) => one.classList.remove("is-picked"));
   if (next) document.querySelector(`[data-hand-sheet="${CSS.escape(next.sheetId)}"] [data-hand-box="${CSS.escape(next.boxId)}"]`)?.classList.add("is-picked");
   syncHandCard();
@@ -136,6 +140,10 @@ export function syncHandCard(): void {
     return;
   }
   anchor.classList.add("is-picked");
+  if (cardShut) {
+    closeCard();
+    return;
+  }
   const key = [sheet, box];
   if (!card || cardKey[0] !== key[0] || cardKey[1] !== key[1]) {
     const focusedTag = card?.contains(document.activeElement) ?? false;

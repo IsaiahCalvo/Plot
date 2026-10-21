@@ -761,7 +761,8 @@ function toastWorthy(message: string, kind: "ok" | "error"): boolean {
   // A closet, backbone or Typical part row appears or goes in its pane, a
   // Typical's field redraws its detail Sheet, and a Device picked from a list
   // opens its Sheet with it picked: all show where he looks (full job walk, 2026-10-21).
-  if (/^(Closet (added|deleted)|Main closet set|Backbone (added|deleted)|Typical saved|Part (added|deleted))$/.test(message) || /^[A-Z][A-Z0-9]*-[A-Z0-9-]+ on [A-Z]+\d+$/.test(message)) {
+  // The same for a field typed in the Closets pane: the field and the riser show it (riser walk, 2026-10-21).
+  if (/^(Closet (added|deleted|changed|floor changed)|Main closet set|Backbone (added|deleted|changed|cables changed|length set)|Building set|Riser filter changed|Floor (sent to that closet|back to the nearest closet)|Typical saved|Part (added|deleted))$/.test(message) || /^[A-Z][A-Z0-9]*-[A-Z0-9-]+ on [A-Z]+\d+$/.test(message)) {
     return false;
   }
   // A new Layer opens its name for typing in the list, which says it (UI audit 35).
@@ -6455,7 +6456,12 @@ function provideSlots(): void {
       return;
     }
     try {
+      const before = state.document;
       state.document = applyTracked({ document: state.document, action });
+      if (state.selectedSheetId && !findSheet(state.document, state.selectedSheetId)) {
+        state.selectedSheetId = neighborSheet(before, state.document, state.selectedSheetId);
+        syncSelectedSheet();
+      }
       void persistOpen(done);
       setStatus(done);
     } catch (error) {
@@ -6492,7 +6498,23 @@ document.addEventListener("dblclick", (event) => {
 
 /** The Sheet he was on, found again after a step that renumbered it. */
 function followSheet(before: PlotDocument, after: PlotDocument, id: string | null): string | null {
-  return id ? (sheetIdAfter(before, after, id) ?? id) : id;
+  if (!id) return id;
+  const kept = sheetIdAfter(before, after, id);
+  if (kept) return kept;
+  return findSheet(after, id) ? id : neighborSheet(before, after, id) ?? id;
+}
+
+/**
+ * The Sheet that took a gone Sheet's place in the set, or the last one when it was
+ * last: a step that removes the open page (deleting the second closet takes C01 with
+ * it, or an undo of adding it) opens its neighbor, as Excel opens the next sheet tab
+ * when the active one is deleted. It used to leave "This Project has no Sheets yet"
+ * on the desk, or jump to the set's last Sheet (riser walk, 2026-10-21).
+ */
+function neighborSheet(before: PlotDocument, after: PlotDocument, id: string): string | null {
+  const at = allSheets(before).findIndex((sheet) => sheet.id === id);
+  const left = allSheets(after);
+  return at < 0 ? null : left[Math.min(at, left.length - 1)]?.id ?? null;
 }
 
 /**

@@ -34,9 +34,10 @@ export function rememberRiserDocument(document: PlotDocument): void {
 }
 
 const ATTRS = ["data-riser-group", "data-riser-backbone", "data-riser-closet"] as const;
+const TRACED = ".riser-sheet [data-riser-group], .riser-sheet [data-riser-backbone], .riser-sheet [data-riser-closet], .riser-sheet [data-open-closet]";
 
 function traced(target: EventTarget | null): { attr: (typeof ATTRS)[number]; value: string } | null {
-  const el = target instanceof Element ? target.closest(".riser-sheet [data-riser-group], .riser-sheet [data-riser-backbone], .riser-sheet [data-riser-closet], .riser-sheet [data-open-closet]") : null;
+  const el = target instanceof Element ? target.closest(TRACED) : null;
   if (!el) return null;
   // A closet's box stands for the closet, as its words do.
   const box = el.getAttribute("data-open-closet");
@@ -64,7 +65,7 @@ export function describeTrace(document: PlotDocument, attr: string, value: strin
     const devices = document.devices.filter((device) => group.deviceIds.includes(device.id));
     const closet = findCloset(plan, group.closetId);
     const sheets = [...new Set(devices.flatMap((device) => (device.placement.kind === "placed" ? [drawingNumber(device.placement.sheetId)] : [])))];
-    return `${tagRange(devices)}: ${group.missing ? "no cable set" : group.cableText} to ${closet ? closetLabelIn(closet, plan.closets) : "its closet"}${sheets.length ? `, on ${sheets.join(", ")}` : ""}. Double-click the words to change them, or the line to see them on the plan. Drag the words to move them.`;
+    return `${tagRange(devices)}: ${group.missing ? "no cable set" : group.cableText} to ${closet ? closetLabelIn(closet, plan.closets) : "its closet"}${sheets.length ? `, on ${sheets.join(", ")}` : ""}`;
   }
   if (attr === "data-riser-backbone") {
     const backbone = plan.backbones.find((item) => item.id === value);
@@ -293,7 +294,7 @@ function onLabelUp(event: PointerEvent): void {
   redrawGroup(d.svg, d.key, d.sheetId, d.at);
   if (Math.abs(d.at.dxIn - d.was.dxIn) < 0.0005 && Math.abs(d.at.dyIn - d.was.dyIn) < 0.0005) return;
   picked = d.key;
-  panelAction.peek()?.({ type: "moveRiserLabel", key: d.key, dxIn: d.at.dxIn, dyIn: d.at.dyIn }, "Label moved");
+  panelAction.peek()?.({ type: "moveRiserLabel", key: d.key, dxIn: d.at.dxIn, dyIn: d.at.dyIn }, "Moved the label");
 }
 
 /** Esc while dragging: the label and its branch go back where they were, and nothing is written. */
@@ -345,7 +346,7 @@ export function editRiserLabel(key: string): boolean {
     label: "Type the label's words",
     onCommit: (words) => {
       hide(false);
-      panelAction.peek()?.({ type: "setRiserLabelWords", key, words }, "Label retyped");
+      panelAction.peek()?.({ type: "setRiserLabelWords", key, words }, "Edited the label");
     },
     onCancel: () => hide(false),
   });
@@ -394,7 +395,7 @@ function onKey(event: KeyboardEvent): void {
   }
   const was = riserLabelOffsets(current)[picked] ?? { dxIn: 0, dyIn: 0 };
   const clamp = (v: number): number => Math.max(-MAX_IN, Math.min(MAX_IN, v));
-  panelAction.peek()?.({ type: "moveRiserLabel", key: picked, dxIn: clamp(was.dxIn + step.dxIn), dyIn: clamp(was.dyIn + step.dyIn) }, "Label nudged");
+  panelAction.peek()?.({ type: "moveRiserLabel", key: picked, dxIn: clamp(was.dxIn + step.dxIn), dyIn: clamp(was.dyIn + step.dyIn) }, "Nudged the label");
 }
 
 /** True while the group's Devices are still the pick, so a click elsewhere ends the label's pick too. */
@@ -451,14 +452,15 @@ function boxOf(svg: SVGSVGElement, id: string): SVGRectElement | null {
 
 /** Which closet an item belongs to: its box and words, or a group drawn in its column. Backbones run between two. */
 function ownerOf(el: Element, groups: Map<string, string>): string | null {
-  const closet = el.getAttribute("data-riser-closet") ?? el.getAttribute("data-open-closet");
+  // The backbone's words under a box belong to that box: they ride along when it is dragged, as a shape's text does in Visio.
+  const closet = el.getAttribute("data-riser-closet") ?? el.getAttribute("data-open-closet") ?? el.getAttribute("data-riser-under");
   if (closet) return closet;
   const group = el.getAttribute("data-riser-group");
   return group ? groups.get(group) ?? null : null;
 }
 
 function closetItems(svg: SVGSVGElement, id: string, groups: Map<string, string>): SVGElement[] {
-  return [...svg.querySelectorAll<SVGElement>("[data-riser-closet], [data-open-closet], [data-riser-group]")].filter((el) => ownerOf(el, groups) === id);
+  return [...svg.querySelectorAll<SVGElement>("[data-riser-closet], [data-open-closet], [data-riser-group], [data-riser-under]")].filter((el) => ownerOf(el, groups) === id);
 }
 
 /** Every box's left edge as drawn now, the dragged one where the pointer holds it. */
@@ -632,7 +634,7 @@ function finishClosetDrag(d: ClosetDrag, commit: boolean): void {
   if (commit && d.slot !== d.startSlot) {
     const name = findCloset(closetPlanOf(current), d.id)?.name ?? "Closet";
     const write = (): void => {
-      panelAction.peek()?.({ type: "moveRiserCloset", closetId: d.id, toIndex: d.slot }, `${name} moved`);
+      panelAction.peek()?.({ type: "moveRiserCloset", closetId: d.id, toIndex: d.slot }, `Moved ${name}`);
     };
     // The page already shows the closets in their new order (the drag drew it), so the box
     // settles home now and the move is written once it has. Written first, the job's step
@@ -711,6 +713,16 @@ export function bindRiserTrace(): void {
   document.addEventListener("pointerover", (event) => {
     if (!drag?.moved) light(traced(event.target));
   });
+  // What a line, label or box stands for shows as its tip on hover, as a Visio shape's
+  // ScreenTip does. A click used to say it in a toast that popped on every pick (riser walk, 2026-10-21).
+  document.addEventListener("pointerover", (event) => {
+    const hit = traced(event.target);
+    const el = event.target instanceof Element ? event.target.closest<SVGElement>(TRACED) : null;
+    if (!hit || !el || !current) return;
+    const words = describeTrace(current, hit.attr, hit.value);
+    if (words) el.dataset.tip = words;
+    else delete el.dataset.tip;
+  }, true);
   // The click a drag ends with is swallowed, however late it comes: after Esc he may hold the
   // button a while, and that release used to land on the desk and let go of the pick.
   document.addEventListener("pointerdown", () => (justDragged = false), true);
@@ -744,8 +756,6 @@ export function bindRiserTrace(): void {
     if (ids.length > 0) pickDevices(current, ids, document.querySelector<HTMLElement>("[data-desk]")?.dataset.sheetId ?? "");
     // A backbone or a closet has no Devices of its own to pick: a click on it lets go of the last pick, as a click on another shape does in Visio.
     else if (group || !adding) panelAction.peek()?.({ type: "clearSelection" }, "");
-    const words = describeTrace(current, hit.attr, hit.value);
-    if (words) editHost.peek()?.say(words);
   }, true);
   document.addEventListener("dblclick", (event) => {
     // A closet's box opens its card (page-go.ts, through the desk), not the Closets panel.
