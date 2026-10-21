@@ -11,7 +11,7 @@ import { renderNotesListHtml } from "../sheet/notes.ts";
 import { historyHeadHtml, renderHistoryListHtml } from "../sheet/history-panel.ts";
 import { renderMarkupsListHtml } from "../sheet/markups-panel.ts";
 import { keyText } from "./keymap.ts";
-import { renderTypicalsPaneHtml } from "../sheet/typicals-pane.ts";
+import { renderTypicalsPaneHtml, typicalsPaneState } from "../sheet/typicals-pane.ts";
 import { rememberTypicalsDocument } from "../sheet/typicals-bind.ts";
 import { rememberClosetsDocument } from "../sheet/closets-bind.ts";
 import { renderClosetsPaneHtml } from "../sheet/closets-pane.ts";
@@ -100,16 +100,36 @@ export type LeftPanelInput = {
   pendingMarkerPuff: boolean;
 };
 
+/**
+ * The last pane built and what it was built from. A job is never changed in
+ * place, so the same job, Sheet and pane state build the same markup: a tool
+ * button, a Sheet switch or a pick that leaves them alone reuses it. Built on
+ * every paint, the Closets and Typicals panes cost 6 to 9 ms of each click
+ * though usually hidden (2026-10-21).
+ */
+type PaneMemo = { readonly from: readonly unknown[]; readonly html: string };
+let typicalsMemo: PaneMemo | null = null;
+let closetsMemo: PaneMemo | null = null;
+
+function memo(last: PaneMemo | null, from: readonly unknown[], build: () => string): PaneMemo {
+  return last && last.from.length === from.length && last.from.every((value, i) => value === from[i]) ? last : { from, html: build() };
+}
+
 /** The Typicals pane; the rail shows and hides panes without a repaint, so it is always built. */
 function typicalsPane(input: LeftPanelInput): string {
   rememberTypicalsDocument(input.document);
-  return renderTypicalsPaneHtml(input.document, !input.busy && saveState.get() !== "readonly");
+  const edit = !input.busy && saveState.get() !== "readonly";
+  const { openId, libraryOpen, cablesOpen, libraryQuery } = typicalsPaneState;
+  typicalsMemo = memo(typicalsMemo, [input.document, edit, openId, libraryOpen, cablesOpen, libraryQuery], () => renderTypicalsPaneHtml(input.document, edit));
+  return typicalsMemo.html;
 }
 
 /** The Closets pane: closets, backbones, floor rules and the riser filter. */
 function closetsPane(input: LeftPanelInput): string {
   rememberClosetsDocument(input.document, input.sheet);
-  return renderClosetsPaneHtml(input.document, input.sheet, !input.busy && saveState.get() !== "readonly");
+  const edit = !input.busy && saveState.get() !== "readonly";
+  closetsMemo = memo(closetsMemo, [input.document, input.sheet, edit], () => renderClosetsPaneHtml(input.document, input.sheet, edit));
+  return closetsMemo.html;
 }
 
 export function renderLeftSideHtml(input: LeftPanelInput): string {
@@ -126,7 +146,7 @@ export function renderLeftSideHtml(input: LeftPanelInput): string {
   const panes: readonly { name: LeftPane; html: string }[] = [
     {
       name: "sheets",
-      html: `${head("Sheets", addSheet)}<div class="pane-body is-flush">${renderSheetsListHtml({ document: input.document, selectedSheetId: input.sheet?.id ?? null, busy: input.busy })}</div>`,
+      html: `${head("Sheets", addSheet)}<div class="pane-body is-flush">${slot("sheets-list", renderSheetsListHtml({ document: input.document, selectedSheetId: input.sheet?.id ?? null, busy: input.busy }))}</div>`,
     },
     {
       name: "layers",

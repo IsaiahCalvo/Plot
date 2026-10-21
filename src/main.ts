@@ -124,7 +124,7 @@ import { repaintPathways } from "./sheet/pathway-layer.ts";
 import { PX_PER_IN } from "./sheet/camera.ts";
 import { keepScroll } from "./shell/keep-scroll.ts";
 import { holdStill } from "./shell/hold-still.ts";
-import { captureRowMoves, changedSlots, clearDirtySlots, fillCam, onSlotPatched, patchCam, patchSlots, slot, splitSlots, type SplitPaint } from "./shell/paint-slots.ts";
+import { captureRowMoves, changedSlots, clearDirtySlots, dropSettleAhead, fillCam, measureSettleAhead, onSlotPatched, patchCam, patchSlots, slot, splitSlots, type SplitPaint } from "./shell/paint-slots.ts";
 import { layoutDeviceTags } from "./sheet/device-tags.ts";
 import { adoptDeviceLayer, patchDeviceLayer } from "./sheet/device-layer.ts";
 import { paperTagsFor } from "./document/print-devices.ts";
@@ -794,12 +794,17 @@ function openSheet(id: string): void {
  */
 let lastPaint: { skeleton: string; slots: Map<string, string>; key: string; focus: DeskFocus; sheetId: string | null } | null = null;
 
-/** Everything `bind()` and `bindDesk` capture at bind time, other than the document. */
+/**
+ * Everything `bind()` and `bindDesk` capture at bind time, other than the
+ * document. Not `busy`: it only greys buttons out (`disabled`), which nothing
+ * reads at bind time, and is written in place (catchUpPaint). In the key, every
+ * Add Sheet, Duplicate and save rebuilt the app twice, on the way in and out.
+ */
 function bindKey(focus: DeskFocus = state.focus, sheetId: string | null = state.selectedSheetId): string {
   return JSON.stringify([
     sheetId, focus, state.tool, state.pendingBlockId, state.pendingMarkerNoteId,
     state.pendingMarkerPuff, state.liveViewId, state.circleConstruction, state.arcConstruction, state.stroke,
-    state.document?.selection.kind === "note", state.busy, state.chrome, state.document?.scheduleView ?? null,
+    state.document?.selection.kind === "note", state.chrome, state.document?.scheduleView ?? null,
   ]);
 }
 
@@ -814,7 +819,7 @@ function onlyDeskInputsDiffer(before: string, after: string): boolean {
 }
 
 /** bindKey's slot for the chrome's open menus and panels. */
-const CHROME_KEY_SLOT = 12;
+const CHROME_KEY_SLOT = 11;
 
 /** Two bind keys that differ only in whether the Menu is open. */
 function onlyMenuDiffers(before: string, after: string): boolean {
@@ -857,6 +862,9 @@ function menuPaint(app: HTMLElement, paint: SplitPaint, key: string): boolean {
   return true;
 }
 
+/** What a catch-up paint may write besides what the screen shows already: words, and Plot's busy greying. */
+const CATCH_UP_ATTRS = new Set([...WORD_ATTRS, "disabled", "aria-disabled", "aria-busy"]);
+
 /**
  * The chrome's skeleton changed only where the screen already shows the change
  * (the rail opened a panel in place; sheet-paint.ts `caughtUp`), plus words:
@@ -869,11 +877,12 @@ function catchUpPaint(app: HTMLElement, paint: SplitPaint, key: string): boolean
   const now = splitDesk(paint.skeleton);
   if (!was || !now || was.desk !== now.desk) return false;
   const edits = chromeEdits(was.chrome, now.chrome);
-  if (!edits || !caughtUp(app, was.chrome, edits, WORD_ATTRS)) return false;
+  if (!edits || !caughtUp(app, was.chrome, edits, CATCH_UP_ATTRS)) return false;
   if (!applyChromeEdits(app, was.chrome, edits)) return false;
   lastPaint = { ...before, skeleton: paint.skeleton, key };
   if (!patchPaint(app, paint)) {
     lastPaint = null;
+    modePaintMiss = "sheet switch: catch-up patch failed";
     return false;
   }
   lastPaint = { ...paint, key, focus: state.focus, sheetId: state.selectedSheetId };
@@ -881,7 +890,7 @@ function catchUpPaint(app: HTMLElement, paint: SplitPaint, key: string): boolean
 }
 
 /** bindKey's slot for the open Schedule. */
-const SCHEDULE_KEY_SLOT = 13;
+const SCHEDULE_KEY_SLOT = 12;
 
 function onlyScheduleDiffers(before: string, after: string): boolean {
   if (before === after) return false;
@@ -942,7 +951,7 @@ function schedulePaint(app: HTMLElement, paint: SplitPaint, key: string): boolea
   old?.remove();
   root.classList.toggle("has-schedule", Boolean(now.dock));
   // With the old dock out, the chrome on screen is the cut skeleton's (a full paint follows a miss).
-  if (edits.length > 0 && (!caughtUp(app, wasSplit.chrome, edits, WORD_ATTRS) || !applyChromeEdits(app, wasSplit.chrome, edits))) return false;
+  if (edits.length > 0 && (!caughtUp(app, wasSplit.chrome, edits, CATCH_UP_ATTRS) || !applyChromeEdits(app, wasSplit.chrome, edits))) return false;
   if (filled) frame.insertAdjacentHTML("afterend", filled);
   if (!patchSlots(app, paint.slots, names)) return false;
   lastPaint = { ...paint, key, focus: state.focus, sheetId: state.selectedSheetId };
@@ -1062,9 +1071,11 @@ function render(): void {
   // What was open stays open without its pop-in playing again (hold-still.ts).
   const restoreScroll = keepScroll(app);
   const restoreStill = holdStill(app);
+  measureSettleAhead(app);
   try {
     paintInto(app);
   } finally {
+    dropSettleAhead();
     restoreStill();
     restoreScroll();
   }
@@ -1150,6 +1161,13 @@ function paintInto(app: HTMLElement): void {
     paintCounts.patch += 1;
     return;
   }
+  // The same Sheet drawn anew (Detach turned a generated page into Shapes): a
+  // desk swap too. It rebuilt the whole app: a long Cable Schedule's Detach
+  // froze 1.7 s (2026-10-21).
+  if (lastPaint && lastPaint.focus === state.focus && lastPaint.key === key && lastPaint.sheetId === state.selectedSheetId && sheetPaint(app, paint, key)) {
+    paintCounts.patch += 1;
+    return;
+  }
   paintCounts.full += 1;
   // Why this paint was full, for the flash hunts: read `__plotPaintWhy` in a browser walk.
   paintWhy.push(modePaintMiss ? (modePaintMiss.startsWith("sheet switch") ? modePaintMiss : `mode flip: ${modePaintMiss}`) : fullPaintReason(lastPaint, paint, key));
@@ -1216,6 +1234,7 @@ function modePaint(app: HTMLElement, paint: SplitPaint, key: string): boolean {
   if ((words && !words(app)) || !patchPaint(app, paint)) {
     // Half switched: the full paint that follows rebuilds it all.
     lastPaint = null;
+    if (from === to) modePaintMiss = "sheet switch: a words paint did not line up with the screen";
     return miss("the patch failed");
   }
   lastPaint = { ...paint, key, focus: to, sheetId: before.sheetId };
@@ -1684,6 +1703,40 @@ onSlotPatched(
   { desk: true },
 );
 
+/**
+ * A Sheet's tab and its row open it; a Section's + adds one. The tabs and the
+ * Sheets list are paint slots changed in place, so a button kept across a patch
+ * is bound once: each reads its Sheet when pressed, not when bound.
+ */
+const sheetButtonsBound = new WeakSet<Element>();
+function bindSheetButtons(root: ParentNode): void {
+  root.querySelectorAll<HTMLButtonElement>("[data-add-sheet]").forEach((button) => {
+    if (sheetButtonsBound.has(button)) return;
+    sheetButtonsBound.add(button);
+    button.addEventListener("click", () => {
+      const letter = button.dataset.addSheet;
+      if (letter) {
+        void addSheet(letter as SectionLetter);
+      }
+    });
+  });
+  root.querySelectorAll<HTMLButtonElement>("[data-open-sheet]").forEach((button) => {
+    if (sheetButtonsBound.has(button)) return;
+    sheetButtonsBound.add(button);
+    button.addEventListener("click", () => {
+      const id = button.dataset.openSheet;
+      if (id) {
+        openSheet(id);
+      }
+    });
+  });
+}
+onSlotPatched("sheets-list", bindSheetButtons);
+onSlotPatched("sheet-tab-groups", (root) => {
+  bindSheetButtons(root);
+  syncSheetStrip();
+});
+
 /** Delete's confirm box. */
 function bindDeleteDialog(root: ParentNode): void {
   root.querySelectorAll<HTMLButtonElement>("[data-delete-mode]").forEach((button) => {
@@ -1783,22 +1836,7 @@ function bind(): void {
   bindPrintSlot(document);
   bindOpenRows(document);
   bindLandingTools();
-  document.querySelectorAll<HTMLButtonElement>("[data-add-sheet]").forEach((button) => {
-    button.addEventListener("click", () => {
-      const letter = button.dataset.addSheet;
-      if (letter) {
-        void addSheet(letter as SectionLetter);
-      }
-    });
-  });
-  document.querySelectorAll<HTMLButtonElement>("[data-open-sheet]").forEach((button) => {
-    button.addEventListener("click", () => {
-      const id = button.dataset.openSheet;
-      if (id) {
-        openSheet(id);
-      }
-    });
-  });
+  bindSheetButtons(document);
   document.querySelector("[data-rename-sheet]")?.addEventListener("click", () => {
     closeChromeMenus();
     renameSheetTab(state.selectedSheetId);

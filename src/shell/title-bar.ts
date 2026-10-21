@@ -89,9 +89,7 @@ export function renderSheetTabStripHtml(input: {
   return `
     <div class="sheet-tab-rail" data-sheet-tab-rail>
       ${picker}
-      <div class="sheet-tab-strip" data-sheet-tabs role="tablist" aria-label="Sheets">
-        ${groups}
-      </div>
+      <div class="sheet-tab-strip" data-sheet-tabs role="tablist" aria-label="Sheets">${slot("sheet-tab-groups", groups)}</div>
       <span class="tab-fade is-start" aria-hidden="true"></span>
       <span class="tab-fade is-end" aria-hidden="true"></span>
       ${add}

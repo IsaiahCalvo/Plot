@@ -150,11 +150,15 @@ export function applyMarkupFilter(root: ParentNode = document): void {
   rows.forEach((row) => {
     const hay = row.dataset.markupHay ?? "";
     const keep = (filter.group === "all" || row.dataset.markupGroup === filter.group) && words.every((word) => hay.includes(word));
-    row.hidden = !keep;
+    if (row.hidden !== !keep) row.hidden = !keep;
     if (keep) shown += 1;
   });
+  // Written only when it changes: the observer below runs this after any change
+  // on the page, so writing the same words again woke it every frame, for as
+  // long as a Sheet with Markups was open (6 to 12 ms a frame, 2026-10-21).
   const count = list.querySelector<HTMLElement>("[data-markup-count]");
-  if (count) count.textContent = rows.length === 0 ? "" : shown === rows.length ? `${rows.length} on this Sheet` : `${shown} of ${rows.length} shown`;
+  const said = rows.length === 0 ? "" : shown === rows.length ? `${rows.length} on this Sheet` : `${shown} of ${rows.length} shown`;
+  if (count && count.textContent !== said) count.textContent = said;
 }
 
 let bound = false;

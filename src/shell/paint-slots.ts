@@ -144,7 +144,7 @@ export function patchSlots(root: HTMLElement, html: ReadonlyMap<string, string>,
   // all are, so a patch reads the layout twice, not once per slot it crosses
   // (each read after a swap forced a full layout: 25 ms apiece on a pick).
   const propsParent = names.includes("props") ? markers.get("props")!.start.parentNode : null;
-  const settle = propsParent instanceof HTMLElement ? measureForSettle(propsParent) : null;
+  const settle = propsParent instanceof HTMLElement ? takeAhead(propsParent) ?? measureForSettle(propsParent) : null;
   for (const name of names) {
     const { start, end } = markers.get(name)!;
     const parent = start.parentNode;
@@ -180,8 +180,10 @@ export function patchSlots(root: HTMLElement, html: ReadonlyMap<string, string>,
  * idiomorph do: only the words, attributes and rows that differ change, focus
  * stays put and nothing replays its opening animation. "made" is a page Plot
  * draws (the Legend, a riser): a pick there changes one symbol, not the page.
+ * The Sheet tabs and the Sheets list change in place too, so a Sheet added or
+ * dropped (a Device deleted with its generated page) moves no tab he is on.
  */
-const MORPHED = new Set(["props", "made"]);
+const MORPHED = new Set(["props", "made", "sheet-tab-groups", "sheets-list"]);
 
 const MATCH_KEYS = ["data-flip-key", "data-front-legend-row", "data-rail-window-pop", "data-rail-more-pop", "id"] as const;
 
@@ -328,10 +330,45 @@ function measureForSettle(panel: HTMLElement): (() => void) | null {
   const height = panel.getBoundingClientRect().height;
   const rows = captureRowMoves(panel);
   return () => {
-    const next = panel.getBoundingClientRect().height;
-    if (Math.abs(next - height) > 1) {
-      panel.animate([{ height: `${height}px`, overflow: "hidden" }, { height: `${next}px`, overflow: "hidden" }], { duration: SETTLE_MS, easing: "ease-out" });
-    }
-    rows?.();
+    // Read on the next frame, before it is drawn: the browser lays the page
+    // out for that frame anyway, so the read costs nothing extra. Read here,
+    // it laid the page out once more mid-paint (5 to 10 ms a click).
+    const settle = (): void => {
+      if (!panel.isConnected) return;
+      const next = panel.getBoundingClientRect().height;
+      if (Math.abs(next - height) > 1) {
+        panel.animate([{ height: `${height}px`, overflow: "hidden" }, { height: `${next}px`, overflow: "hidden" }], { duration: SETTLE_MS, easing: "ease-out" });
+      }
+      rows?.();
+    };
+    if (typeof requestAnimationFrame === "function") requestAnimationFrame(settle);
+    else settle();
   };
+}
+
+/** The right panel measured before a paint wrote anything (`measureSettleAhead`). */
+let ahead: { panel: HTMLElement; settle: (() => void) | null } | null = null;
+
+/**
+ * Measure the right panel for its settle before the paint writes anything,
+ * while the page's layout is still the last frame's and a read is free. Read
+ * after the chrome's edits, the same read laid the page out first: 10 to 14 ms
+ * of each tool button (2026-10-21). The paint that follows takes it; `render`
+ * drops what it did not take.
+ */
+export function measureSettleAhead(root: HTMLElement): void {
+  ahead = null;
+  const start = findMarkers(root).get("props")?.start;
+  const panel = start?.parentNode;
+  if (panel instanceof HTMLElement) ahead = { panel, settle: measureForSettle(panel) };
+}
+
+export function dropSettleAhead(): void {
+  ahead = null;
+}
+
+function takeAhead(panel: HTMLElement): (() => void) | null | undefined {
+  const taken = ahead;
+  ahead = null;
+  return taken?.panel === panel ? taken.settle : undefined;
 }

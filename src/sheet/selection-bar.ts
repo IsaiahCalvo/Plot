@@ -190,7 +190,8 @@ export function paintSelectionBar(): void {
   const html = selectionBarHtml(factsOf(want));
   if (!bar) {
     remove();
-    host.insertAdjacentHTML("beforeend", `<div class="selection-bar" data-selection-bar role="toolbar" aria-label="Selection"></div>`);
+    // Kept by paints that write the chrome in place (sheet-paint.ts): no skeleton draws it.
+    host.insertAdjacentHTML("beforeend", `<div class="selection-bar" data-selection-bar data-paint-kept role="toolbar" aria-label="Selection"></div>`);
     bar = host.querySelector<HTMLElement>(":scope > [data-selection-bar]")!;
   }
   bar.classList.toggle("is-floating", where.floating);
