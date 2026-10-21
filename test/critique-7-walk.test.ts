@@ -96,7 +96,7 @@ async function zoomIntoViewport(page: Page): Promise<{ x: number; y: number }> {
     const still = now === last;
     last = now;
     return still;
-  }, { timeout: 10_000, intervals: [120] }).toBe(true);
+  }, { timeout: 10_000, interval: 120 }).toBe(true);
   return at;
 }
 
