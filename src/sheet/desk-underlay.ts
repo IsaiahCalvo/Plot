@@ -348,6 +348,8 @@ export async function paintUnderlay(host: HTMLElement, underlay: Underlay | null
     });
     // Drawn: what reads the plan's ink (notes-settle.ts) may measure it now.
     canvas.dataset.painted = "1";
+    // Notes waiting on the plan take their corner in this same frame (main.ts).
+    window.dispatchEvent(new Event("plot:underlay-painted"));
   } catch (error) {
     canvas.replaceWith(Object.assign(document.createElement("p"), {
       className: "underlay-error",

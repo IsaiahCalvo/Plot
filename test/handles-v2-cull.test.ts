@@ -67,4 +67,24 @@ describe("handles never collide, at any zoom (Survey's rule, handles v2)", () =>
     expect(html.match(/data-kit-tier-hide="corners"/g)).toHaveLength(4);
     expect(html.match(/data-kit-tier-hide="single"/g)).toHaveLength(3);
   });
+
+  it("leaves a small box's middle to move it: no grabber's pad covers it (mxGraph getHandlePadding)", () => {
+    // A closet tag on a 1/16" plan: about 20 x 10 px on screen. Every press on it used to resize it.
+    for (const zoom of ZOOMS) {
+      for (const w of SIZES) {
+        for (const h of [w, w / 3, w * 2]) {
+          const box = { xIn: 1, yIn: 1, widthIn: w, heightIn: h };
+          const handles = boxHandles({ box, zoom });
+          const svg = kitSvg({ handles, box, px: 96, zoom, own: (handle: Handle) => `data-handle="${handle.id}"`, coarse: false });
+          const mid = { x: (box.xIn + w / 2) * 96 * zoom, y: (box.yIn + h / 2) * 96 * zoom };
+          const tiny = { id: "mid", x: mid.x, y: mid.y, w: 0.01, h: 0.01 };
+          for (const pad of pads(svg, zoom).filter((rect) => rect.id !== "mtr" && rect.id !== "pin")) {
+            // A grabber you see may sit on the middle of a box smaller than itself; its pad is then only that grabber.
+            const seen = 11 * Math.sqrt(Math.min(1 / (zoom * 96 / 72), 3)) * (zoom * 96 / 72) + 0.5;
+            if (hitsOverlap(pad, tiny) && (pad.w > seen || pad.h > seen)) throw new Error(`zoom ${zoom}, ${w}x${h} in: ${pad.id} covers the middle`);
+          }
+        }
+      }
+    }
+  });
 });

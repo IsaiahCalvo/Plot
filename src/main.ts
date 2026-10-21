@@ -18,7 +18,7 @@ import { focusDeskForKeys, installTabStart } from "./shell/tab-start.ts";
 import { installRevisionList } from "./shell/revisions-list.ts";
 import { NOTES_ROOM_IN } from "./sheet/notes-spot.ts";
 import { deskScaleLabel } from "./sheet/live-viewport.ts";
-import { giveUpNotesSettle, notesAwaitSettle, pickNotesCorner, settleNotesSpot } from "./sheet/notes-settle.ts";
+import { forgetNotesSettle, giveUpNotesSettle, notesAwaitSettle, pickNotesCorner, settleNotesSpot } from "./sheet/notes-settle.ts";
 import { GENERAL_NOTES_WIDTH_IN } from "./document/general-notes.ts";
 import { warmSetPrintedWords } from "./document/set-printed-words.ts";
 import { isLayerHidden, isLayerLocked } from "./document/layers.ts";
@@ -115,7 +115,8 @@ import { installWholeSet, syncWholeSet } from "./shell/whole-set.ts";
 import { allSheets, drawingNumber, findSheet, TITLE_BLOCK_TEXT_FIELDS, viewportBoxInches, type TitleBlockTextField } from "./document/sheet.ts";
 import { validateJobFolderName, validatePlotName } from "./document/names.ts";
 import { missingPlotWords, plotPathForBoot, sessionPathOk } from "./document/boot-plot.ts";
-import { cameraFor, bindDesk, rebindDockControls, layerZoomFor, repaintShapeLayers, stashUnderlayGraphic, switchDeskMode, updateDeskLive } from "./sheet/desk.ts";
+import { viewportWorldToLocal } from "./sheet/viewport-camera.ts";
+import { cameraFor, bindDesk, forgetDeskViews, viewportCamFor, rebindDockControls, layerZoomFor, repaintShapeLayers, stashUnderlayGraphic, switchDeskMode, updateDeskLive } from "./sheet/desk.ts";
 import { isPlainMode, setDockMode, skeletonInMode, withoutTitleEdit } from "./shell/mode-paint.ts";
 import { bindDeskScope } from "./shell/bind-scope.ts";
 import { applyChromeEdits, applyStripEdits, caughtUp, chromeEdits, chromeShapeDiff, onlyAttrs, onlyToolDiffers, onlyWords, splitDesk, splitStrip, WORD_ATTRS } from "./shell/sheet-paint.ts";
@@ -1026,7 +1027,7 @@ function scheduleNotesSettle(retry = false): void {
   notesSettleTimer = window.setTimeout(() => {
     const doc = state.document;
     const sheetId = state.selectedSheetId;
-    if (!doc || !sheetId || gestureLive || fieldSession || state.focus !== "sheet") return;
+    if (!doc || !sheetId || gestureLive || fieldSession || !notesSettleFocus()) return;
     const sheet = findSheet(doc, sheetId);
     if (!sheet) return;
     const spot = settleNotesSpot(doc, sheet);
@@ -1046,12 +1047,21 @@ function scheduleNotesSettle(retry = false): void {
   }, soon ? 60 : 500);
 }
 
+/**
+ * Notes find their corner in Sheet mode and in the Viewport too: placing a
+ * floor plan opens the Viewport, and the notes waited there in the old corner
+ * until he left (full job walk, 2026-10-21).
+ */
+function notesSettleFocus(): boolean {
+  return state.focus === "sheet" || state.focus === "viewport";
+}
+
 /** Notes waiting for their first spot stay out of sight; once it is known they show, in place (notes-settle.ts). */
 function markNotesSettling(): void {
   const frame = document.querySelector<HTMLElement>("[data-notes-frame]");
   const sheet = selectedSheet();
   if (!frame || !sheet) return;
-  const wait = notesAwaitSettle(sheet) && state.focus === "sheet" && !gestureLive && !fieldSession;
+  const wait = notesAwaitSettle(sheet) && notesSettleFocus() && !gestureLive && !fieldSession;
   frame.classList.toggle("is-settling", wait);
 }
 
@@ -1095,7 +1105,7 @@ let settlingNow = false;
 function settleNotesNow(): void {
   const doc = state.document;
   const sheet = selectedSheet();
-  if (settlingNow || !doc || !sheet || !notesAwaitSettle(sheet) || state.focus !== "sheet" || gestureLive || fieldSession) return;
+  if (settlingNow || !doc || !sheet || !notesAwaitSettle(sheet) || !notesSettleFocus() || gestureLive || fieldSession) return;
   const spot = settleNotesSpot(doc, sheet);
   if (spot === "wait") return;
   window.clearTimeout(notesSettleTimer);
@@ -1117,6 +1127,9 @@ function settleNotesNow(): void {
   }
   void persistOpen("Saved");
 }
+
+// The plan just drew: notes waiting on it show with it, not a few frames later.
+window.addEventListener("plot:underlay-painted", () => settleNotesNow());
 
 /**
  * While he is not doing anything, draw the set's pages ahead, a few at a time,
@@ -4997,7 +5010,18 @@ function drawAction(commit: ShapeCommit, sheetId: string): PlotAction {
     };
   }
   if (commit.type === "drawView") {
-    return { type: "drawView", sheetId, a: commit.a, b: commit.b };
+    // A View is a window on the paper, as AutoCAD's MVIEW is drawn in paper
+    // space. The draw tool reads points on the plan inside the Viewport, so
+    // turn them back into paper inches: the new View landed half an inch up
+    // and left of the box he dragged (full job walk, 2026-10-21).
+    const sheet = state.document ? findSheet(state.document, sheetId) : undefined;
+    const toPaper = (point: { xIn: number; yIn: number }) => {
+      if (!sheet) return point;
+      const box = viewportBoxInches(sheet);
+      const local = viewportWorldToLocal(viewportCamFor(sheetId), point);
+      return { xIn: local.xIn + box.x, yIn: local.yIn + box.y };
+    };
+    return { type: "drawView", sheetId, a: toPaper(commit.a), b: toPaper(commit.b) };
   }
   return { type: "drawArc", sheetId, construction: commit.construction, points: commit.points, stroke: commit.stroke };
 }
@@ -5788,6 +5812,7 @@ async function createAndSave(): Promise<void> {
     });
     state.document = saved.document;
     history.reset(saved.document);
+    forgetJobViews();
     state.openPath = saved.path;
     guardOpened(saved.path, saved.revision ?? null);
     // Open on the first floor plan, where the work starts, not on the cover.
@@ -5923,6 +5948,7 @@ async function openJob(relativePath: string): Promise<void> {
     liveDue = !state.document.notesLive;
     if (liveDue) state.document = { ...state.document, notesLive: true };
     history.reset(state.document);
+    if (opened.path !== state.openPath) forgetJobViews();
     state.openPath = opened.path;
     guardOpened(opened.path, opened.revision ?? null);
     jobExcelEdits = false;
@@ -5952,6 +5978,16 @@ async function openJob(relativePath: string): Promise<void> {
     state.busy = false;
     render();
   }
+}
+
+/**
+ * What the desk remembers per Sheet (zoom, Viewport view, where the notes were
+ * measured) is kept by Sheet id, and every job has the same ids: forget it when
+ * another job opens.
+ */
+function forgetJobViews(): void {
+  forgetDeskViews();
+  forgetNotesSettle();
 }
 
 let jobsAsked = 0;

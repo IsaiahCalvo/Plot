@@ -248,6 +248,19 @@ export function rememberCamera(sheetId: string, camera: DeskCamera): void {
   cameras.set(sheetId, camera);
 }
 
+/**
+ * Forget every Sheet's view when another job opens. They are kept by Sheet id,
+ * and every job has a B1: a new job's floor plan showed the last job's
+ * Viewport zoom (full job walk, 2026-10-21).
+ */
+export function forgetDeskViews(): void {
+  cameras.clear();
+  viewportCams.clear();
+  mainCams.clear();
+  viewCenters.clear();
+  cameraLayouts.clear();
+}
+
 export function viewportCamFor(sheetId: string): ViewportCam {
   return viewportCams.get(sheetId) ?? IDENTITY_VIEWPORT_CAM;
 }
