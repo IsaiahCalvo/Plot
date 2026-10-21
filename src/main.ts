@@ -115,7 +115,8 @@ import { installWholeSet, syncWholeSet } from "./shell/whole-set.ts";
 import { allSheets, drawingNumber, findSheet, TITLE_BLOCK_TEXT_FIELDS, viewportBoxInches, type TitleBlockTextField } from "./document/sheet.ts";
 import { validateJobFolderName, validatePlotName } from "./document/names.ts";
 import { missingPlotWords, plotPathForBoot, sessionPathOk } from "./document/boot-plot.ts";
-import { cameraFor, bindDesk, forgetDeskViews, rebindDockControls, layerZoomFor, repaintShapeLayers, stashUnderlayGraphic, switchDeskMode, updateDeskLive } from "./sheet/desk.ts";
+import { viewportWorldToLocal } from "./sheet/viewport-camera.ts";
+import { cameraFor, bindDesk, forgetDeskViews, viewportCamFor, rebindDockControls, layerZoomFor, repaintShapeLayers, stashUnderlayGraphic, switchDeskMode, updateDeskLive } from "./sheet/desk.ts";
 import { isPlainMode, setDockMode, skeletonInMode, withoutTitleEdit } from "./shell/mode-paint.ts";
 import { bindDeskScope } from "./shell/bind-scope.ts";
 import { applyChromeEdits, applyStripEdits, caughtUp, chromeEdits, chromeShapeDiff, onlyAttrs, onlyToolDiffers, onlyWords, splitDesk, splitStrip, WORD_ATTRS } from "./shell/sheet-paint.ts";
@@ -5009,7 +5010,18 @@ function drawAction(commit: ShapeCommit, sheetId: string): PlotAction {
     };
   }
   if (commit.type === "drawView") {
-    return { type: "drawView", sheetId, a: commit.a, b: commit.b };
+    // A View is a window on the paper, as AutoCAD's MVIEW is drawn in paper
+    // space. The draw tool reads points on the plan inside the Viewport, so
+    // turn them back into paper inches: the new View landed half an inch up
+    // and left of the box he dragged (full job walk, 2026-10-21).
+    const sheet = state.document ? findSheet(state.document, sheetId) : undefined;
+    const toPaper = (point: { xIn: number; yIn: number }) => {
+      if (!sheet) return point;
+      const box = viewportBoxInches(sheet);
+      const local = viewportWorldToLocal(viewportCamFor(sheetId), point);
+      return { xIn: local.xIn + box.x, yIn: local.yIn + box.y };
+    };
+    return { type: "drawView", sheetId, a: toPaper(commit.a), b: toPaper(commit.b) };
   }
   return { type: "drawArc", sheetId, construction: commit.construction, points: commit.points, stroke: commit.stroke };
 }
