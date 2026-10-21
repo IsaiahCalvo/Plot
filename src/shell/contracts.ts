@@ -189,5 +189,8 @@ export const showScrollbars: Slot<() => void> = createSlot("showScrollbars");
 
 export const repaintApp: Slot<() => void> = createSlot("repaintApp");
 
+/** Swap one slot's markup in place and keep the last paint in step (`main.ts`). False sends the caller to a repaint. */
+export const fillSlot: Slot<(name: string, html: string) => boolean> = createSlot("fillSlot");
+
 /** A message in the app's toast from outside main.ts (the Map background dialog). */
 export const showStatus: Slot<(message: string, kind?: "ok" | "error") => void> = createSlot("showStatus");

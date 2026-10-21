@@ -1,4 +1,4 @@
-import { camera, cameraApi, deskFocus, historyFacts, repaintApp, selection, setArrowheads, setSnap, statusFacts, type HeadChoice } from "./contracts.ts";
+import { camera, cameraApi, deskFocus, fillSlot, historyFacts, repaintApp, selection, setArrowheads, setSnap, statusFacts, type HeadChoice } from "./contracts.ts";
 import { applyBreakpointClasses, breakpointFor, type BreakpointName } from "./layout.ts";
 import {
   chromeState,
@@ -13,7 +13,7 @@ import {
 import { applyZoomChoice, refreshZoomReadout } from "./zoom-control.ts";
 import { refreshStatusStrip } from "./status-strip.ts";
 import { placeFlyouts } from "./flyouts.ts";
-import { paneWantsBuild } from "./left-panel.ts";
+import { openPaneList } from "./left-panel.ts";
 import { matchesShortcut, type ShortcutId } from "./keymap.ts";
 import { bindTooltips, hideTooltip } from "./tooltip.ts";
 import { bindLeftPanelResize } from "./panel-resize.ts";
@@ -537,11 +537,13 @@ export function applyChromeState(root: ParentNode = document): void {
   if (state.commandLine.open) {
     focusCommandLine(frame);
   }
-  // A pane opened in place was left empty by the last paint (left-panel.ts).
-  if (!buildingPane && paneWantsBuild(frame)) {
+  // A pane opened in place was left empty by the last paint: its list is built
+  // now, in this task, so its rows are in before the frame is drawn (left-panel.ts).
+  const list = buildingPane ? null : openPaneList(frame);
+  if (list) {
     buildingPane = true;
     try {
-      repaintApp.peek()?.();
+      if (!fillSlot.peek()?.(list[0], list[1])) repaintApp.peek()?.();
     } finally {
       buildingPane = false;
     }

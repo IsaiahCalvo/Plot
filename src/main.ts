@@ -46,6 +46,7 @@ import {
   deskFocus,
   historyFacts,
   repaintApp,
+  fillSlot,
   currentDocument,
   showStatus,
   historyStep,
@@ -6131,6 +6132,12 @@ function provideSlots(): void {
   });
   repaintApp.provide(() => {
     render();
+  });
+  fillSlot.provide((name, html) => {
+    const app = document.querySelector<HTMLElement>("#app");
+    if (!app || !lastPaint?.slots.has(name) || !patchSlots(app, new Map([[name, html]]), [name])) return false;
+    lastPaint = { ...lastPaint, slots: new Map(lastPaint.slots).set(name, html) };
+    return true;
   });
   currentDocument.provide(() => state.document);
   installWholeSet({
