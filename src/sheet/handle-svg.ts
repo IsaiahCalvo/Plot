@@ -1,6 +1,6 @@
 import type { Box } from "../document/shapes.ts";
 import { KIT, kitFactor, kitFrame, padFactor } from "./handle-kit.ts";
-import { tileHits, type HitItem } from "./kit-tile.ts";
+import { clearBody, tileHits, type HitItem } from "./kit-tile.ts";
 import { handleSize, type Handle } from "./handles.ts";
 
 /**
@@ -43,14 +43,19 @@ export function kitSvg(input: KitPaint): string {
   const base = (coarse ? KIT.padCoarse : KIT.padFine) * padFactor(input.zoom);
   const items: HitItem[] = input.handles.map((handle) => ({ id: handle.id, ...scr(handle), ...visibleSize(handle, k), pad: handle.shape === "pin" ? (coarse ? 28 : 16) * padFactor(input.zoom) : base, optional: handle.shape === "pin" }));
   const tiled = tileHits(items);
-  const hit = new Map(tiled.rects.map((rect) => [rect.id, rect]));
+  // A small box keeps its body for moving it: the pads slide out past its edges (kit-tile.ts clearBody).
+  const body = { x: input.box.xIn * 96 * z, y: input.box.yIn * 96 * z, w: input.box.widthIn * 96 * z, h: input.box.heightIn * 96 * z };
+  const kept = (id: string) => input.handles.some((handle) => handle.id === id && (handle.shape === "pin" || handle.shape === "rotate"));
+  const hit = new Map(clearBody(tiled.rects, items, body, base, kept).map((rect) => [rect.id, rect]));
   const padRect = (handle: Handle, cls: string, round: number): string => {
     const r = hit.get(handle.id);
     if (!r) return "";
     const p = at(handle);
     const w = fixed(r.w);
     const h = fixed(r.h);
-    return `<rect class="handle-grab handle-pad kit-pad${cls}" ${input.own(handle)} x="${p.x - w / 2}" y="${p.y - h / 2}" width="${w}" height="${h}" rx="${Math.min(w, h) * round}" />`;
+    const x = p.x + fixed(r.dx ?? 0);
+    const y = p.y + fixed(r.dy ?? 0);
+    return `<rect class="handle-grab handle-pad kit-pad${cls}" ${input.own(handle)} x="${x - w / 2}" y="${y - h / 2}" width="${w}" height="${h}" rx="${Math.min(w, h) * round}" />`;
   };
   const parts: string[] = [];
   if (input.frame) {

@@ -8,6 +8,7 @@ import type { PlotAction, PlotDocument, Sheet } from "../document/model.ts";
 import { selectedDeviceIds } from "../document/select.ts";
 import { saveState } from "../shell/contracts.ts";
 import { panelAction } from "../shell/selection-panel.ts";
+import { setDeskFocus } from "./move-plan.ts";
 
 /**
  * The Closets panel's wiring, delegated once on the document so a repaint
@@ -156,6 +157,10 @@ function onClick(event: MouseEvent): void {
   event.preventDefault();
   const refused = send(made.action, made.done);
   if (refused) showError(target, refused);
+  // The tag is on the plan, so it is worked in the Viewport, as AutoCAD works
+  // model objects in model space. In Sheet mode a press on it picked the
+  // Viewport, and "drag it into the room" did nothing (full job walk, 2026-10-21).
+  else if (made.action.type === "placeClosetSpot") setDeskFocus.peek()?.("viewport");
 }
 
 export function bindClosetsPanel(): void {
