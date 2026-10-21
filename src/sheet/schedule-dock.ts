@@ -207,7 +207,9 @@ function bindEdge(dock: HTMLElement, edge: HTMLElement): void {
 /** After each paint that drew the dock: size it, wire its edge, watch the canvas. */
 export function bindScheduleDock(root?: ParentNode): void {
   if (typeof window === "undefined" || typeof document === "undefined") return;
-  const dock = (root ?? document).querySelector<HTMLElement>(".schedule-dock");
+  // Opening a Schedule binds the dock alone (main.ts schedulePaint), so the root may be the dock itself:
+  // it was missed, and the dock sat 12 px off the canvas until the first edit lined it up.
+  const dock = root instanceof HTMLElement && root.matches(".schedule-dock") ? root : (root ?? document).querySelector<HTMLElement>(".schedule-dock");
   if (!dock) return;
   const edge = dock.querySelector<HTMLElement>("[data-schedule-dock-edge]");
   if (edge && edge.dataset.bound !== "1") {

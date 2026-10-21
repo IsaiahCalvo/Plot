@@ -775,12 +775,47 @@ export function bindRiserTrace(): void {
       editRiserLabel(label.dataset.riserLabel ?? hit.value);
       return;
     }
-    const group = groupOf(hit.value);
-    const first = current.devices.find((device) => group?.deviceIds.includes(device.id) && device.placement.kind === "placed");
-    if (!group || !first || first.placement.kind !== "placed") return;
-    const sheetId = first.placement.sheetId;
-    const ids = current.devices.filter((device) => group.deviceIds.includes(device.id) && device.placement.kind === "placed" && device.placement.sheetId === sheetId).map((device) => device.id);
-    document.querySelector<HTMLElement>(`[data-sheet-tabs] [data-open-sheet="${CSS.escape(sheetId)}"], [data-open-sheet="${CSS.escape(sheetId)}"]`)?.click();
-    panelAction.peek()?.({ type: "selectItems", sheetId, items: ids.map((id) => ({ kind: "device" as const, id })) }, `${ids.length} selected`);
+    showRiserGroupOnPlan(hit.value);
   }, true);
+}
+
+/** Open the plan Sheet that holds the group's first Device, with the group's Devices there picked. */
+export function showRiserGroupOnPlan(key: string): boolean {
+  const group = groupOf(key);
+  const first = current?.devices.find((device) => group?.deviceIds.includes(device.id) && device.placement.kind === "placed");
+  if (!current || !group || !first || first.placement.kind !== "placed") return false;
+  const sheetId = first.placement.sheetId;
+  const ids = current.devices.filter((device) => group.deviceIds.includes(device.id) && device.placement.kind === "placed" && device.placement.sheetId === sheetId).map((device) => device.id);
+  document.querySelector<HTMLElement>(`[data-sheet-tabs] [data-open-sheet="${CSS.escape(sheetId)}"], [data-open-sheet="${CSS.escape(sheetId)}"]`)?.click();
+  panelAction.peek()?.({ type: "selectItems", sheetId, items: ids.map((id) => ({ kind: "device" as const, id })) }, `${ids.length} selected`);
+  return true;
+}
+
+/**
+ * A right-click on a group picks it, as a plain click does, unless it is
+ * picked already (Visio keeps the selection a right-click lands in).
+ */
+export function pickRiserGroup(key: string): void {
+  const group = groupOf(key);
+  if (!current || !group) return;
+  picked = key;
+  if (pickedNow(group)) return;
+  pickDevices(current, group.deviceIds, document.querySelector<HTMLElement>("[data-desk]")?.dataset.sheetId ?? "");
+}
+
+/** Has the group's label been dragged off its place? */
+export function riserLabelMoved(key: string): boolean {
+  const at = current ? riserLabelOffsets(current)[key] : undefined;
+  return Boolean(at && (at.dxIn !== 0 || at.dyIn !== 0));
+}
+
+/** Have the group's words been typed over? */
+export function riserLabelRetyped(key: string): boolean {
+  return Boolean(current && riserLabelWords(current)[key]);
+}
+
+/** A riser's page is locked while it stands as issued: its labels keep still. */
+export function riserPageLocked(): boolean {
+  const svg = document.querySelector<SVGSVGElement>("[data-desk] svg.riser-sheet");
+  return svg ? lockedPage(deskSheetId(svg)) : false;
 }

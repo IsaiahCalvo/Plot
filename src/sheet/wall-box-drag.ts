@@ -4,7 +4,7 @@ import { findSheet, viewportBoxInches, type Sheet } from "../document/sheet.ts";
 import { generatedColumnSvg } from "../document/typical-drawing-svg.ts";
 import { wallFieldPlan } from "../document/wall-fields/columns.ts";
 import { R } from "../document/wall-fields/draw-wall.ts";
-import { boxName, findBox, offsetActions, type BoxRow } from "../document/wall-fields/gear-actions.ts";
+import { boxName, findBox, GearError, hideActions, offsetActions, type BoxRow } from "../document/wall-fields/gear-actions.ts";
 import { gearKey, type WallOffset } from "../document/wall-fields/gear-overrides.ts";
 import type { ClosetGear } from "../document/wall-fields/gear.ts";
 import { wallSheetItems } from "../document/wall-fields/sheets.ts";
@@ -27,7 +27,7 @@ import { sheetHost } from "./sheet-manage.ts";
 const SLOP_PX = 3;
 const GRID = GRID_IN.wall;
 
-type Spot = {
+export type Spot = {
   readonly document: PlotDocument;
   readonly sheet: Sheet;
   readonly gear: ClosetGear;
@@ -39,6 +39,10 @@ type Spot = {
 type Drawn = { readonly svg: string; readonly hit: { x: number; y: number }; readonly id: string };
 
 /** The closet and box a hit names (`<closet key>/<slot>`; the closet key may hold a slash, the slot never does). */
+export function wallBoxSpot(hit: Element): Spot | null {
+  return spotOf(hit);
+}
+
 function spotOf(hit: Element): Spot | null {
   const host = sheetHost.peek();
   const document = host?.document();
@@ -133,8 +137,65 @@ function commit(spot: Spot, offset: WallOffset, done: string): boolean {
 }
 
 let cancelDrag: (() => void) | null = null;
-/** The box he last pressed, for the arrows. */
+/** The box he last pressed, for the arrows, Delete and its outline. */
 let picked: string | null = null;
+
+let pickSheet: CSSStyleSheet | null = null;
+
+/**
+ * The picked box wears Plot's pick outline, as a picked Visio shape shows its
+ * selection box. A box that holds a Device is outlined by the Device's pick
+ * already (show-on.ts); a UPS, a rack or a patch panel holds none, so a click
+ * on one used to show nothing at all. A sheet of its own, so it lasts across
+ * repaints of the page.
+ */
+function setPicked(key: string | null): void {
+  picked = key;
+  if (typeof CSSStyleSheet === "undefined") return;
+  if (!pickSheet) {
+    try {
+      pickSheet = new CSSStyleSheet();
+      document.adoptedStyleSheets = [...document.adoptedStyleSheets, pickSheet];
+    } catch {
+      return;
+    }
+  }
+  pickSheet.replaceSync(key ? `.wall-field-sheet .ds-box-hit[data-wall-box="${CSS.escape(key)}"]:not(.is-dragging) { fill: var(--accent-wash); fill-opacity: 0.4; stroke: var(--accent); stroke-width: 2px; vector-effect: non-scaling-stroke; }` : "");
+}
+
+/** The box picked on the open G Sheet, if any. */
+export function pickedWallBox(): string | null {
+  return picked;
+}
+
+/** Pick a box by its hit key, or let go of it (null). */
+export function pickWallBox(key: string | null): void {
+  setPicked(key);
+}
+
+/**
+ * Delete on a picked box takes it off the wall layout, as Visio's Delete
+ * takes a shape off the page ("Keyboard shortcuts for Visio": Delete). Plot
+ * drew the box, so the closet card's Hide is the delete: one undo step, and
+ * the card's Show brings it back. A box that holds a Device is that Device,
+ * so Delete there is the plan's Delete (it asks first); a rack or a panel's
+ * part says where to change it.
+ */
+function hidePicked(): boolean {
+  const hit = picked ? document.querySelector<SVGRectElement>(`[data-desk] svg.wall-field-sheet [data-wall-box="${CSS.escape(picked)}"]`) : null;
+  const spot = hit ? spotOf(hit) : null;
+  if (!hit || !spot || spot.row.item.deviceId) return false;
+  const host = sheetHost.peek();
+  try {
+    const actions = hideActions(spot.document, spot.gear, spot.row, true);
+    if (actions.length > 0) host?.run(actions, "Hide a box", "");
+    setPicked(null);
+  } catch (error) {
+    if (!(error instanceof GearError)) throw error;
+    host?.say(error.message);
+  }
+  return true;
+}
 
 function startDrag(event: PointerEvent, svg: SVGSVGElement, hit: SVGRectElement, spot: Spot): void {
   const home = drawnAt(spot, offsetOf(spot));
@@ -241,22 +302,30 @@ export function bindWallBoxDrag(): void {
     const target = event.target instanceof Element ? event.target : null;
     const hit = target?.closest<SVGRectElement>("svg.wall-field-sheet [data-wall-box]") ?? (target?.closest("[data-desk]") ? boxUnder(event.clientX, event.clientY) : null);
     const svg = hit ? svgOf(hit) : null;
-    if (!hit || !svg || event.button !== 0) {
-      if (!target?.closest("[data-selection-section], [data-closet-card]")) picked = null;
+    if (!hit || !svg || (event.button !== 0 && event.button !== 2)) {
+      if (!target?.closest("[data-selection-section], [data-closet-card], .canvas-menu")) setPicked(null);
       return;
     }
     const spot = spotOf(hit);
     if (!spot) return;
-    picked = hit.getAttribute("data-wall-box");
+    setPicked(hit.getAttribute("data-wall-box"));
     // On a wall layout a press on a box is the box's, never the Viewport frame's.
     event.stopPropagation();
+    // A right-click picks the box and opens its menu (generated-shape-menu.ts); it never drags.
+    if (event.button === 2) return;
     if (event.shiftKey || event.ctrlKey || event.metaKey || !movable(spot)) return;
     event.preventDefault();
     startDrag(event, svg, hit, spot);
   }, true);
   window.addEventListener("keydown", (event) => {
     if (event.key === "Escape" && cancelDrag) { cancelDrag(); event.preventDefault(); event.stopPropagation(); return; }
-    if (!picked || !event.key.startsWith("Arrow") || typing(event.target) || event.ctrlKey || event.metaKey || event.altKey) return;
+    if (!picked || typing(event.target) || event.ctrlKey || event.metaKey || event.altKey) return;
+    if (event.key === "Escape") { setPicked(null); return; }
+    if ((event.key === "Delete" || event.key === "Backspace") && !event.shiftKey) {
+      if (hidePicked()) { event.preventDefault(); event.stopPropagation(); }
+      return;
+    }
+    if (!event.key.startsWith("Arrow")) return;
     if (nudge(event.key, event.shiftKey)) { event.preventDefault(); event.stopPropagation(); }
   }, true);
 }

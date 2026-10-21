@@ -26,7 +26,7 @@ const picked = () => page.evaluate(() => {
 const editing = () => page.evaluate(() => Boolean(document.querySelector("[data-schedule-grid] tbody td input, [data-schedule-grid] tbody td textarea")));
 const cell = (x, y) => page.locator(`[data-schedule-grid] tbody td[data-x="${x}"][data-y="${y}"]`);
 const size = await page.evaluate(() => ({ cols: document.querySelectorAll("[data-schedule-grid] thead td[data-x]").length, rows: document.querySelectorAll("[data-schedule-grid] tbody tr").length }));
-const X = 3; // Location: a cell that takes typing.
+const X = 3; // Location: a cell that takes typing. Rows 0 to 3 hold words, the rest are blank.
 const lastX = size.cols - 1, lastY = size.rows - 1;
 let bad = 0;
 const check = (label, ok, got) => { if (!ok) bad += 1; console.log(`${ok ? "ok " : "NOT"} ${label}${ok ? "" : `  got ${JSON.stringify(got)}`}`); };
@@ -36,7 +36,7 @@ const key = async (k) => { await page.keyboard.press(k); await page.waitForTimeo
 const moves = [
   ["ArrowDown", 2, `${X},3:${X},3`], ["ArrowUp", 2, `${X},1:${X},1`], ["ArrowRight", 2, `${X + 1},2:${X + 1},2`], ["ArrowLeft", 2, `${X - 1},2:${X - 1},2`],
   ["Enter", 2, `${X},3:${X},3`], ["Shift+Enter", 2, `${X},1:${X},1`], ["Tab", 2, `${X + 1},2:${X + 1},2`], ["Shift+Tab", 2, `${X - 1},2:${X - 1},2`],
-  ["Shift+ArrowDown", 2, `${X},2:${X},3`], ["Control+ArrowDown", 2, `${X},${lastY}:${X},${lastY}`], ["Control+ArrowUp", 2, `${X},0:${X},0`],
+  ["Shift+ArrowDown", 2, `${X},2:${X},3`], ["Control+ArrowDown", 2, `${X},3:${X},3`], ["Control+ArrowDown", 4, `${X},${lastY}:${X},${lastY}`], ["Control+ArrowUp", 2, `${X},0:${X},0`],
   ["Home", 2, `0,2:0,2`], ["Control+Home", 2, `0,0:0,0`], ["Control+End", 2, `${lastX},${lastY}:${lastX},${lastY}`],
   ["Shift+Space", 2, `0,2:${lastX},2`], ["Control+Space", 2, `${X},0:${X},${lastY}`], ["Control+a", 2, `0,0:${lastX},${lastY}`],
 ];
