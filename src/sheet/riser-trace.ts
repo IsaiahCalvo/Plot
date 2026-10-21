@@ -36,8 +36,11 @@ export function rememberRiserDocument(document: PlotDocument): void {
 const ATTRS = ["data-riser-group", "data-riser-backbone", "data-riser-closet"] as const;
 
 function traced(target: EventTarget | null): { attr: (typeof ATTRS)[number]; value: string } | null {
-  const el = target instanceof Element ? target.closest(".riser-sheet [data-riser-group], .riser-sheet [data-riser-backbone], .riser-sheet [data-riser-closet]") : null;
+  const el = target instanceof Element ? target.closest(".riser-sheet [data-riser-group], .riser-sheet [data-riser-backbone], .riser-sheet [data-riser-closet], .riser-sheet [data-open-closet]") : null;
   if (!el) return null;
+  // A closet's box stands for the closet, as its words do.
+  const box = el.getAttribute("data-open-closet");
+  if (box !== null && !el.hasAttribute("data-riser-closet")) return { attr: "data-riser-closet", value: box };
   const attr = ATTRS.find((name) => el.hasAttribute(name))!;
   return { attr, value: el.getAttribute(attr) ?? "" };
 }
@@ -286,7 +289,6 @@ function onLabelUp(event: PointerEvent): void {
   event.preventDefault();
   event.stopPropagation();
   justDragged = true;
-  setTimeout(() => (justDragged = false), 0);
   // The last frame may not have drawn yet: draw it now, so the commit's repaint matches what he sees.
   redrawGroup(d.svg, d.key, d.sheetId, d.at);
   if (Math.abs(d.at.dxIn - d.was.dxIn) < 0.0005 && Math.abs(d.at.dyIn - d.was.dyIn) < 0.0005) return;
@@ -303,7 +305,6 @@ function cancelDrag(): boolean {
   if (d.moved) {
     redrawGroup(d.svg, d.key, d.sheetId, d.was);
     justDragged = true;
-    setTimeout(() => (justDragged = false), 0);
   }
   return true;
 }
@@ -477,6 +478,7 @@ function paintRiser(d: ClosetDrag, doc: PlotDocument, settleDragged: boolean): S
   if (!svg || !sheet) return null;
   const ids = [d.id, ...d.others.map((one) => one.id)];
   const was = boxXs(svg, ids, d);
+  const lines = lineShapes(svg);
   const keep = current;
   const markup = renderRiserSheetSvg({ document: doc, sheet });
   current = keep;
@@ -485,11 +487,23 @@ function paintRiser(d: ClosetDrag, doc: PlotDocument, settleDragged: boolean): S
   const fresh = holder.querySelector("svg");
   if (!fresh) return svg;
   svg.replaceChildren(...fresh.childNodes);
-  slide(svg, d, was, settleDragged);
+  slide(svg, d, was, settleDragged, lines);
   return svg;
 }
 
-function slide(svg: SVGSVGElement, d: ClosetDrag, was: Map<string, number>, settleDragged: boolean): void {
+/** Each backbone part as drawn, so a repaint can tell which ones really changed. */
+function lineShapes(svg: SVGSVGElement | null): Set<string> {
+  return new Set(svg ? [...svg.querySelectorAll<SVGElement>("[data-riser-backbone]")].map(lineShape) : []);
+}
+
+function lineShape(el: SVGElement): string {
+  const copy = el.cloneNode(true) as SVGElement;
+  copy.removeAttribute("style");
+  copy.classList.remove("is-traced");
+  return copy.outerHTML;
+}
+
+function slide(svg: SVGSVGElement, d: ClosetDrag, was: Map<string, number>, settleDragged: boolean, before: Set<string>): void {
   const still = reducedMotion();
   const moving: SVGElement[] = [];
   for (const [id, from] of was) {
@@ -505,7 +519,8 @@ function slide(svg: SVGSVGElement, d: ClosetDrag, was: Map<string, number>, sett
     }
   }
   // Backbones change shape as the boxes trade places: they fade in instead of jumping.
-  const lines = still ? [] : [...svg.querySelectorAll<SVGElement>("[data-riser-backbone]")];
+  // One already drawn the same way stays put; fading it again would blink it on drop.
+  const lines = still ? [] : [...svg.querySelectorAll<SVGElement>("[data-riser-backbone]")].filter((el) => !before.has(lineShape(el)));
   for (const el of lines) {
     el.style.transition = "none";
     el.style.opacity = "0";
@@ -609,16 +624,16 @@ function finishClosetDrag(d: ClosetDrag, commit: boolean): void {
   closetDrag = null;
   document.documentElement.classList.remove("is-riser-dragging");
   justDragged = true;
-  setTimeout(() => (justDragged = false), 0);
   if (!current) return;
   const svg = liveSvg(d.svg);
   const ids = [d.id, ...d.others.map((one) => one.id)];
   const was = svg ? boxXs(svg, ids, d) : new Map<string, number>();
+  const lines = lineShapes(svg);
   if (commit && d.slot !== d.startSlot) {
     const name = findCloset(closetPlanOf(current), d.id)?.name ?? "Closet";
     panelAction.peek()?.({ type: "moveRiserCloset", closetId: d.id, toIndex: d.slot }, `${name} moved`);
     const after = liveSvg(d.svg);
-    if (after) slide(after, d, was, true);
+    if (after) slide(after, d, was, true, lines);
     return;
   }
   // Back where it was: the job is unchanged, so draw it as it stands and settle every box home.
@@ -650,6 +665,9 @@ export function bindRiserTrace(): void {
   document.addEventListener("pointerover", (event) => {
     if (!drag?.moved) light(traced(event.target));
   });
+  // The click a drag ends with is swallowed, however late it comes: after Esc he may hold the
+  // button a while, and that release used to land on the desk and let go of the pick.
+  document.addEventListener("pointerdown", () => (justDragged = false), true);
   document.addEventListener("pointerdown", onLabelDown, true);
   document.addEventListener("pointermove", onLabelMove, true);
   document.addEventListener("pointerup", onLabelUp, true);
@@ -661,6 +679,7 @@ export function bindRiserTrace(): void {
   window.addEventListener("keydown", onKey, true);
   document.addEventListener("click", (event) => {
     if (justDragged) {
+      justDragged = false;
       event.stopPropagation();
       return;
     }
@@ -675,11 +694,14 @@ export function bindRiserTrace(): void {
     // The group is one shape: its words are the part that moves, so the arrows and F2 act on them.
     picked = group && !adding ? group.key : null;
     if (ids.length > 0) pickDevices(current, ids, document.querySelector<HTMLElement>("[data-desk]")?.dataset.sheetId ?? "");
-    else if (group) panelAction.peek()?.({ type: "clearSelection" }, "");
+    // A backbone or a closet has no Devices of its own to pick: a click on it lets go of the last pick, as a click on another shape does in Visio.
+    else if (group || !adding) panelAction.peek()?.({ type: "clearSelection" }, "");
     const words = describeTrace(current, hit.attr, hit.value);
     if (words) editHost.peek()?.say(words);
   }, true);
   document.addEventListener("dblclick", (event) => {
+    // A closet's box opens its card (page-go.ts, through the desk), not the Closets panel.
+    if (event.target instanceof Element && event.target.closest(".riser-sheet [data-open-closet]:not([data-riser-closet])")) return;
     const hit = traced(event.target);
     if (!hit || !current) return;
     event.preventDefault();

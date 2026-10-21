@@ -144,6 +144,9 @@ export function renderNow(): void {
     root.className = "dialog-backdrop te-backdrop";
     root.dataset.terminalEditor = "";
     document.body.append(root);
+  } else {
+    // Each edit draws the dialog again: only opening it may play the pop-in, or every edit blinks it.
+    root.dataset.shown = "";
   }
   const scroll = root.querySelector(".te-left")?.scrollTop ?? 0;
   const edit = canEditWiring();

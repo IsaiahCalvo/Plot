@@ -46,6 +46,21 @@ function normalDeg(deg: number): number {
 /** How close, in screen px, an edge or center has to come before a guide pulls it. */
 const GUIDE_PULL_PX = 6;
 
+/** Shapes and rows on a page Plot draws that pick themselves on a click (riser-trace.ts, show-on.ts), so sheet mode leaves the press to them. */
+const OWN_PRESS_HITS =
+  ".riser-sheet [data-riser-group], .riser-sheet [data-riser-backbone], .riser-sheet [data-riser-closet], .riser-sheet [data-riser-label], .riser-sheet [data-open-closet], [data-wall-box], [data-open-device], [data-open-row]";
+
+/** A drawn page's own shape or row under the press. Rows lie under the plan's layers, so look by point, as the click does; his own Shapes and Notes on top still win. */
+function pageOwnsPress(event: PointerEvent): boolean {
+  if (event.target instanceof Element && event.target.closest(OWN_PRESS_HITS)) return true;
+  if (typeof document.elementsFromPoint !== "function") return false;
+  for (const node of document.elementsFromPoint(event.clientX, event.clientY)) {
+    if (node.closest("[data-shape-id], [data-text-shape], [data-notes-frame], [data-marker-id]")) return false;
+    if (node.closest(OWN_PRESS_HITS)) return true;
+  }
+  return false;
+}
+
 function commandReadout(start: { xIn: number; yIn: number }, end: { xIn: number; yIn: number }): string {
   const dx = end.xIn - start.xIn;
   const dy = end.yIn - start.yIn;
@@ -464,6 +479,9 @@ export function bindUnderlay(input: {
       if (event.target instanceof Element && event.target.closest(".viewport-tools, .calibrate-form, .sheet-tools")) return;
       event.preventDefault();
       event.stopImmediatePropagation();
+      // A page Plot draws is Visio's or Excel's, not paper space: its own shapes and rows pick
+      // themselves on the click (riser-trace.ts, show-on.ts). Picking the frame first flashed it blue.
+      if (pageOwnsPress(event)) return;
       pickFrameNotDevice();
     },
     true,

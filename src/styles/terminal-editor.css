@@ -10,6 +10,11 @@
   padding: var(--sp-4);
 }
 
+/* Drawn again on every edit (terminal-editor.ts): the pop-in plays on open only. */
+.te-backdrop[data-shown] .dialog.te-dialog {
+  animation: none;
+}
+
 .dialog.te-dialog {
   width: min(1180px, calc(100vw - 2 * var(--sp-4)));
   max-width: none;
