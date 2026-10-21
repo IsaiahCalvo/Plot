@@ -221,16 +221,22 @@ const WORD_ATTRS = new Set(["title", "data-tip", "aria-label", "value", "data-ti
 
 /** True when every edit changes only words, so no listener bound to the old node can have read anything stale. */
 export function onlyWords(before: string, edits: readonly ChromeEdit[]): boolean {
+  return onlyAttrs(before, edits, WORD_ATTRS, true);
+}
+
+/** True when every edit changes only these attributes (and, with `words`, the words in a leaf). */
+export function onlyAttrs(before: string, edits: readonly ChromeEdit[], allowed: ReadonlySet<string>, words = false): boolean {
   const all = tags(before);
   if (!all) return false;
   const scratch = typeof document === "undefined" ? null : document.createElement("textarea");
   if (!scratch) return false;
   return edits.every((edit) => {
+    if (edit.text && !words) return false;
     if (edit.attrs === undefined) return true;
     const was = attrMap(all[edit.index]!.attrs, scratch);
     const now = attrMap(edit.attrs, scratch);
     const names = new Set([...was.keys(), ...now.keys()]);
-    return [...names].every((name) => was.get(name) === now.get(name) || WORD_ATTRS.has(name));
+    return [...names].every((name) => was.get(name) === now.get(name) || allowed.has(name));
   });
 }
 

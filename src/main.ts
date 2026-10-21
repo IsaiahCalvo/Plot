@@ -115,7 +115,7 @@ import { missingPlotWords, plotPathForBoot, sessionPathOk } from "./document/boo
 import { cameraFor, bindDesk, layerZoomFor, repaintShapeLayers, stashUnderlayGraphic, switchDeskMode, updateDeskLive } from "./sheet/desk.ts";
 import { isPlainMode, setDockMode, skeletonInMode, withoutTitleEdit } from "./shell/mode-paint.ts";
 import { bindDeskScope } from "./shell/bind-scope.ts";
-import { applyChromeEdits, applyStripEdits, chromeEdits, chromeShapeDiff, onlyToolDiffers, onlyWords, splitDesk, splitStrip } from "./shell/sheet-paint.ts";
+import { applyChromeEdits, applyStripEdits, chromeEdits, chromeShapeDiff, onlyAttrs, onlyToolDiffers, onlyWords, splitDesk, splitStrip } from "./shell/sheet-paint.ts";
 import { repaintViewCones } from "./sheet/view-cone-layer.ts";
 import { repaintRanges } from "./sheet/range-layer.ts";
 import { pathwayDrawAction, pathwayDrawnStatus } from "./sheet/pathway-command.ts";
@@ -812,6 +812,50 @@ function onlyDeskInputsDiffer(before: string, after: string): boolean {
   return a.length === b.length && a.every((value, index) => DESK_KEY_SLOTS.has(index) || JSON.stringify(value) === JSON.stringify(b[index]));
 }
 
+/** bindKey's slot for the chrome's open menus and panels. */
+const CHROME_KEY_SLOT = 12;
+
+/** Two bind keys that differ only in whether the Menu is open. */
+function onlyMenuDiffers(before: string, after: string): boolean {
+  if (before === after) return false;
+  const a = JSON.parse(before) as unknown[];
+  const b = JSON.parse(after) as unknown[];
+  if (a.length !== b.length || !a.every((value, index) => index === CHROME_KEY_SLOT || JSON.stringify(value) === JSON.stringify(b[index]))) return false;
+  const was = a[CHROME_KEY_SLOT] as Record<string, unknown>;
+  const now = b[CHROME_KEY_SLOT] as Record<string, unknown>;
+  const names = new Set([...Object.keys(was), ...Object.keys(now)]);
+  return [...names].every((name) => name === "file" || JSON.stringify(was[name]) === JSON.stringify(now[name]));
+}
+
+/** What a Menu open or close changes on the chrome: its popover's `hidden` and its button's `aria-expanded`. */
+const MENU_ATTRS = new Set(["hidden", "aria-expanded"]);
+
+/**
+ * The Menu opened or closed: its popover is drawn either way, so only its
+ * `hidden` and the button's `aria-expanded` change. They are written in place
+ * and the slots patched; nothing bound reads them. A full paint rebuilt the
+ * app here, 200 to 400 ms (flash hunt leftover, 2026-10-21). False, with
+ * nothing written, sends the caller on.
+ */
+function menuPaint(app: HTMLElement, paint: SplitPaint, key: string): boolean {
+  const before = lastPaint!;
+  const was = splitDesk(before.skeleton);
+  const now = splitDesk(paint.skeleton);
+  if (!was || !now || was.desk !== now.desk || before.focus !== state.focus || before.sheetId !== state.selectedSheetId) return false;
+  const edits = chromeEdits(was.chrome, now.chrome);
+  if (!edits || !onlyAttrs(was.chrome, edits, MENU_ATTRS)) return false;
+  if (!applyChromeEdits(app, was.chrome, edits)) return false;
+  lastPaint = { ...before, skeleton: paint.skeleton, key };
+  if (!patchPaint(app, paint)) {
+    lastPaint = null;
+    return false;
+  }
+  lastPaint = { ...paint, key, focus: state.focus, sheetId: state.selectedSheetId };
+  applyChromeState();
+  placeFlyouts();
+  return true;
+}
+
 let paintSerial = 0;
 /** Why the last mode flip could not patch, for `__plotPaintWhy`. */
 let modePaintMiss = "";
@@ -956,6 +1000,10 @@ function paintInto(app: HTMLElement): void {
   // Another Sheet, another tool or another pen: the chrome keeps its nodes and
   // only the desk is built and bound again. Arming a tool used to rebuild the
   // whole app, a 250 to 360 ms stall after each tool button.
+  if (lastPaint && onlyMenuDiffers(lastPaint.key, key) && menuPaint(app, paint, key)) {
+    paintCounts.patch += 1;
+    return;
+  }
   if (lastPaint && lastPaint.focus === state.focus && lastPaint.sheetId === state.selectedSheetId && onlyDeskInputsDiffer(lastPaint.key, key) && toolPaint(app, paint, key)) {
     paintCounts.patch += 1;
     return;
