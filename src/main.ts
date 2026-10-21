@@ -159,6 +159,7 @@ import {
   bindScheduleClashDialog,
   bindSchedulePasteDialog,
   bindScheduleView,
+  bindSyncLine,
   clashKey,
   renderScheduleClashDialogHtml,
   renderScheduleHtml,
@@ -2379,6 +2380,7 @@ function bind(): void {
     bindScheduleDockNow = (dock) => bindScheduleView({ ...scheduleViewInput, root: dock });
     // The Schedules list is a paint slot; a patch that swaps it binds its cards again.
     onSlotPatched("schedules-list", (root) => bindScheduleView({ ...scheduleViewInput, root }));
+    onSlotPatched("schedule-sync", (root) => bindSyncLine(root, scheduleViewInput.onSyncPick));
   }
   mountScheduleGrid({
     slot: document.querySelector<HTMLElement>("[data-schedule-grid-slot]"),

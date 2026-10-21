@@ -1,3 +1,4 @@
+import { bindGridZoom } from "./grid-zoom.ts";
 import jspreadsheet from "jspreadsheet-ce";
 import { wordMeasurer } from "./grid-measure.ts";
 import { fitColumnWidth } from "./grid-fit.ts";
@@ -624,6 +625,7 @@ function create(input: { document: PlotDocument; kind: OpenScheduleKind; view: G
   const hidden = hiddenColumns(input.kind).map((key) => input.view.columns.findIndex((column) => column.key === key)).filter((index) => index >= 0);
   if (hidden.length > 0) sheet.hideColumn(hidden);
   installSortClick(host, sheet);
+  bindGridZoom(host, input.kind);
   installHeaderDouble(state);
   installCellDouble(state);
   installFillHandle(state);
@@ -1306,6 +1308,13 @@ function keyTarget(state: Live): GridKeyTarget {
     box: () => selectionOf(state),
     size: () => ({ cols: state.view.columns.length, rows: state.ids.length }),
     pick: (x1, y1, x2, y2) => state.sheet.updateSelectionFromCoords(x1, y1, x2, y2),
+    ends: () => {
+      const raw = state.sheet.getSelection() as unknown;
+      if (!Array.isArray(raw) || raw.length < 4 || raw.some((item) => typeof item !== "number" || item < 0)) return null;
+      const [x1, y1, x2, y2] = raw as number[];
+      return { x1: x1!, y1: y1!, x2: x2!, y2: y2! };
+    },
+    filled: (x, y) => cell(x, y).trim() !== "",
     paste: (text) => {
       const box = selectionOf(state);
       if (!box) {

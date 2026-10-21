@@ -1706,6 +1706,10 @@ span.cat-fold {
 }
 
 /* The sync check's one line under the schedule card's title. */
+.sc-sync-slot {
+  display: contents;
+}
+
 .sc-sync {
   display: flex;
   align-items: center;

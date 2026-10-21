@@ -52,6 +52,15 @@
   cursor: text;
 }
 
+/* Blink gives an empty editable field a line box so the caret can show, and
+   the fields around it moved over by that line the moment he double-clicked
+   (6 to 9 px on a fresh job's blank Site, Address and Systems lines,
+   2026-10-21). The negative margin takes the line back out of the layout, so
+   nothing moves until he types; then the text takes its place as it prints. */
+.title-strip.is-editing [data-field]:empty:not(td) {
+  margin-block-end: -1lh;
+}
+
 .title-strip.is-editing [data-field][data-tb-readonly] {
   cursor: default;
 }

@@ -102,7 +102,7 @@ function headSlots(grid: HTMLElement): Box[] {
   if (!head || !title || !actions || !wrap) return [];
   const h = boxOf(head);
   const a = boxOf(actions);
-  const sync = card?.querySelector(":scope > .sc-sync");
+  const sync = card?.querySelector(":scope > .sc-sync-slot > .sc-sync");
   let left = h.left;
   if (sync) {
     const words = document.createRange();

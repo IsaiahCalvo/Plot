@@ -15,6 +15,7 @@ import { isPatchingField, patchingRowsOf, PATCHING_FIELD_LABEL } from "../docume
 import { plainLoadWords } from "../shell/load-failure.ts";
 import { bindScheduleDock, syncScheduleDock } from "./schedule-dock.ts";
 import { bindSchedulePrint, forgetPrintOpen, schedulePrintHtml, type PrintHandlers } from "./schedule-print.ts";
+import { slot } from "../shell/paint-slots.ts";
 
 function escapeAttr(value: string): string {
   return value.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll('"', "&quot;");
@@ -121,10 +122,22 @@ function scheduleHeadHtml(input: {
           <button type="button" class="p-btn is-icon" data-close-schedule aria-label="Close the schedule" title="Close (Esc)">${CLOSE_SVG}</button>
         </div>
       </header>
-      ${input.sync ? syncLineHtml(input.sync) : ""}`;
+      <div class="sc-sync-slot">${slot("schedule-sync", input.sync ? syncLineHtml(input.sync) : "")}</div>`;
 }
 
 export type SyncView = { readonly line: string; readonly ok: boolean; readonly deviceId: string | null; readonly all: readonly string[] };
+
+/**
+ * The sync line is its own paint slot: an edit that turns it from green to
+ * amber swaps it alone. In the dock's frame its tag and icon changed, and each
+ * such edit rebuilt the whole app (200 ms after a typed cell, 2026-10-21).
+ */
+export function bindSyncLine(root: ParentNode, onSyncPick?: (deviceId: string) => void): void {
+  root.querySelector<HTMLElement>("[data-sync-device]")?.addEventListener("click", (event) => {
+    const id = (event.currentTarget as HTMLElement).dataset.syncDevice;
+    if (id) onSyncPick?.(id);
+  });
+}
 
 /**
  * The sync check's one line: green when the schedule matches the plan, amber
@@ -530,10 +543,7 @@ export function bindScheduleView(input: PrintHandlers & {
     input.onPutOnSheets?.();
   });
   bindSchedulePrint(input.root, input);
-  input.root.querySelector<HTMLElement>("[data-sync-device]")?.addEventListener("click", (event) => {
-    const id = (event.currentTarget as HTMLElement).dataset.syncDevice;
-    if (id) input.onSyncPick?.(id);
-  });
+  bindSyncLine(input.root, input.onSyncPick);
   input.root.querySelectorAll<HTMLButtonElement>("[data-open-schedule]").forEach((button) => {
     button.addEventListener("click", () => {
       const kind = button.dataset.openSchedule;

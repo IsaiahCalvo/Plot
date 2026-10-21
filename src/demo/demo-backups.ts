@@ -28,7 +28,7 @@ export type BackupWriter = {
 type Schedule = (run: () => void) => void;
 
 /** requestIdleCallback where the browser has it, with a 2 s cap; a short timer elsewhere. */
-const whenIdle: Schedule = (run) => {
+export const whenIdle: Schedule = (run) => {
   const idle = (globalThis as { requestIdleCallback?: (cb: () => void, opts?: { timeout: number }) => number }).requestIdleCallback;
   if (typeof idle === "function") idle(run, { timeout: 2000 });
   else setTimeout(run, 250);

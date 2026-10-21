@@ -16,7 +16,7 @@ import { parseTypical } from "../document/typicals-parse.ts";
 import { parseWiring } from "../document/typical-wiring-parse.ts";
 import { parseCableTypes } from "../document/cable-types.ts";
 import { parseToolSettings } from "../document/tool-settings.ts";
-import { createBackupWriter, type Backups } from "./demo-backups.ts";
+import { createBackupWriter, whenIdle, type Backups } from "./demo-backups.ts";
 
 /** What a build seeds: each sample job by its `<job folder>/<file>.plt` path, and where the first visit opens. */
 export type DemoOptions = {
@@ -105,6 +105,8 @@ let seenRevs = "";
 let memoryRevs: Revs = {};
 
 function readRevs(): Revs {
+  // This tab saved last and has not written it yet: its memory is the newest copy.
+  if (unwritten) return memoryRevs;
   try {
     const raw = localStorage.getItem(REVS_KEY) ?? "{}";
     if (raw !== seenRevs) {
@@ -122,6 +124,32 @@ function readRevs(): Revs {
 function writeRevs(revs: Revs): void {
   memoryRevs = revs;
   seenRevs = JSON.stringify(revs);
+  noteUnwritten();
+}
+
+/**
+ * A save keeps the jobs in memory and writes them to browser storage when the
+ * browser is idle, or before the page goes away. Writing copies every job
+ * (2.8 MB with a placed plan PDF), 60 ms, and it ran inside each typed cell's
+ * Enter and each undo (2026-10-21). The store goes down before the revisions,
+ * so another tab that sees a new revision reads the jobs that go with it.
+ */
+let unwritten = false;
+
+function noteUnwritten(): void {
+  if (unwritten) return;
+  unwritten = true;
+  whenIdle(writeStore);
+}
+
+export function writeStore(): void {
+  if (!unwritten) return;
+  unwritten = false;
+  try {
+    if (memory) localStorage.setItem(STORE_KEY, JSON.stringify(memory));
+  } catch {
+    // Storage full or blocked: keep working from memory for this visit.
+  }
   try {
     localStorage.setItem(REVS_KEY, seenRevs);
   } catch {
@@ -203,11 +231,7 @@ function markSeedEdition(): void {
 
 function persist(store: Store): void {
   memory = store;
-  try {
-    localStorage.setItem(STORE_KEY, JSON.stringify(store));
-  } catch {
-    // Storage full or blocked: keep working from memory for this visit.
-  }
+  noteUnwritten();
 }
 
 /**
@@ -419,7 +443,13 @@ export function installDemoApi(next: DemoOptions): void {
   }
   resetIfAsked();
   // A backup noted but not yet written goes down before the page does.
-  window.addEventListener("pagehide", () => backups.flush());
+  window.addEventListener("pagehide", () => {
+    writeStore();
+    backups.flush();
+  });
+  window.addEventListener("visibilitychange", () => {
+    if (document.visibilityState === "hidden") writeStore();
+  });
   seedSession();
   catchPdfDownloads();
   const real = window.fetch.bind(window);

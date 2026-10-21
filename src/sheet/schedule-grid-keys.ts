@@ -28,7 +28,37 @@ export type GridKeyTarget = {
   /** How many columns and rows the grid has. */
   readonly size: () => { cols: number; rows: number };
   readonly pick: (x1: number, y1: number, x2: number, y2: number) => void;
+  /** The pick as the engine holds it: the active cell, then the corner a Shift move drags. */
+  readonly ends?: () => { x1: number; y1: number; x2: number; y2: number } | null;
+  /** True when the cell holds something. */
+  readonly filled?: (x: number, y: number) => boolean;
 };
+
+const ARROWS: Readonly<Record<string, readonly [number, number]>> = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
+
+/**
+ * Where Ctrl+Arrow lands, as in Excel: "move to the edge of the current data
+ * region" (Microsoft, "Keyboard shortcuts in Excel"). Inside a run of filled
+ * cells it stops at the run's last cell; from or before a blank it goes on to
+ * the next filled cell, or to the grid's edge when there is none.
+ */
+export function dataEdge(at: { x: number; y: number }, step: readonly [number, number], size: { cols: number; rows: number }, filled: (x: number, y: number) => boolean): { x: number; y: number } {
+  const inside = (x: number, y: number): boolean => x >= 0 && y >= 0 && x < size.cols && y < size.rows;
+  let { x, y } = at;
+  if (!inside(x + step[0], y + step[1])) return { x, y };
+  if (filled(x, y) && filled(x + step[0], y + step[1])) {
+    while (inside(x + step[0], y + step[1]) && filled(x + step[0], y + step[1])) {
+      x += step[0];
+      y += step[1];
+    }
+    return { x, y };
+  }
+  do {
+    x += step[0];
+    y += step[1];
+  } while (inside(x + step[0], y + step[1]) && !filled(x, y));
+  return { x, y };
+}
 
 let current: GridKeyTarget | null = null;
 
@@ -77,6 +107,18 @@ function onSinkKey(target: GridKeyTarget, event: KeyboardEvent): void {
     event.stopImmediatePropagation();
     if (event.shiftKey) target.pick(0, box.y1, cols - 1, box.y2);
     else target.pick(box.x1, 0, box.x2, rows - 1);
+    return;
+  }
+  const ends = target.ends?.();
+  const step = ARROWS[event.key];
+  if (step && ends && target.filled && ctrl(event) && rows > 0 && cols > 0) {
+    // The engine jumped to the grid's last column or row, past every gap.
+    event.preventDefault();
+    event.stopImmediatePropagation();
+    const from = event.shiftKey ? { x: ends.x2, y: ends.y2 } : { x: ends.x1, y: ends.y1 };
+    const to = dataEdge(from, step, { cols, rows }, target.filled);
+    if (event.shiftKey) target.pick(ends.x1, ends.y1, to.x, to.y);
+    else target.pick(to.x, to.y, to.x, to.y);
     return;
   }
   if (box && (event.key === "End" || event.key === "Home") && ctrl(event) && rows > 0 && cols > 0) {
