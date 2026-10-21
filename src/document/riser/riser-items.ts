@@ -9,7 +9,8 @@ import { boldWidthIn, regularWidthIn, wrapRegularText } from "../print-text.ts";
 
 export type RiserTrace =
   | { readonly kind: "group"; readonly key: string }
-  | { readonly kind: "backbone"; readonly id: string }
+  /** `under`: the closet whose box the words sit beneath, so they travel with it when the box is dragged. */
+  | { readonly kind: "backbone"; readonly id: string; readonly under?: string }
   | { readonly kind: "closet"; readonly id: string };
 
 /** A straight run to a point, or a cubic curve through two controls. Inches. */

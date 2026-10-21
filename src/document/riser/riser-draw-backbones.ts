@@ -209,7 +209,8 @@ export function drawBackbones(input: DrawInput, page: BuildingPage, placed: Plac
     const before = rowsUsed.get(closetId) ?? 0;
     rowsUsed.set(closetId, before + said.length);
     extraLines.set(closetId, before + said.length - 1);
-    said.forEach((one, k) => out.push(text(u.x(box.x + 6), u.x(box.y + box.h + U.closetLabel + U.linePitch * (1 + before + k)), one, { size: u.pt(U.textPt), trace, bold: cables.length === 0 })));
+    const under: RiserTrace = { ...trace, under: closetId };
+    said.forEach((one, k) => out.push(text(u.x(box.x + 6), u.x(box.y + box.h + U.closetLabel + U.linePitch * (1 + before + k)), one, { size: u.pt(U.textPt), trace: under, bold: cables.length === 0 })));
   }
   // A twin's stub crosses the inner lanes on its way out: it breaks 2.5 u each side where a lane runs past, crossed, not joined.
   const edgeAt = bottomEdgeU(placed);

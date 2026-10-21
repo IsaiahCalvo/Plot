@@ -21,7 +21,7 @@ const r = (value: number): string => String(Math.round(value * 1000) / 1000);
 function traceAttrs(trace: RiserTrace | undefined): string {
   if (!trace) return "";
   if (trace.kind === "group") return ` data-riser-group="${esc(trace.key)}"`;
-  if (trace.kind === "backbone") return ` data-riser-backbone="${esc(trace.id)}"`;
+  if (trace.kind === "backbone") return ` data-riser-backbone="${esc(trace.id)}"${trace.under ? ` data-riser-under="${esc(trace.under)}"` : ""}`;
   return ` data-riser-closet="${esc(trace.id)}"`;
 }
 
