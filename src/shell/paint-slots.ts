@@ -289,12 +289,27 @@ function rowKey(el: Element): string | null {
  * finds them again by key (under `root`, or a fresh `again()` root after a
  * full paint) and plays the slide. SVG rows move in their own user units.
  */
+let rowMovesHeldUntil = 0;
+
+/**
+ * The next paint swaps its rows in place instead of sliding them: a whole list
+ * re-sorted (Abbreviations A to Z, Z to A) sent every row flying across the
+ * window and the sheet at once, rows coming in from out of view (2026-10-21).
+ */
+export function holdRowMoves(ms = 400): void {
+  rowMovesHeldUntil = performance.now() + ms;
+}
+
 export function captureRowMoves(root: ParentNode | null, again: () => ParentNode | null = () => root): (() => void) | null {
+  if (performance.now() < rowMovesHeldUntil) return null;
   if (!root || typeof Element.prototype.animate !== "function" || window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) return null;
-  const tops = new Map<string, number>();
+  const tops = new Map<string, { readonly left: number; readonly top: number }>();
   for (const row of root.querySelectorAll(SETTLE_ROWS)) {
     const key = rowKey(row);
-    if (key) tops.set(key, row.getBoundingClientRect().top);
+    if (key) {
+      const box = row.getBoundingClientRect();
+      tops.set(key, { left: box.left, top: box.top });
+    }
   }
   if (tops.size === 0) return null;
   return () => {
@@ -305,16 +320,21 @@ export function captureRowMoves(root: ParentNode | null, again: () => ParentNode
       const was = key ? tops.get(key) : undefined;
       if (was === undefined) continue;
       const rect = row.getBoundingClientRect();
-      let dy = was - rect.top;
-      if (Math.abs(dy) <= 1) continue;
+      let dy = was.top - rect.top;
+      // A row of a list printed two up can change column, so it slides across as well (2026-10-21).
+      let dx = was.left - rect.left;
+      if (Math.abs(dx) <= 1) dx = 0;
+      if (Math.abs(dy) <= 1 && dx === 0) continue;
       // A transform on an SVG row moves it in its parent's units. A symbol is a
       // nested <svg> whose own box is in its viewBox units, so its bbox gave the
       // wrong scale and sent the symbols far off the sheet mid-slide.
       if (row instanceof SVGElement) {
-        const scale = (row.parentNode as SVGGraphicsElement | null)?.getScreenCTM?.()?.d;
-        if (scale) dy /= scale;
+        const ctm = (row.parentNode as SVGGraphicsElement | null)?.getScreenCTM?.();
+        if (ctm?.d) dy /= ctm.d;
+        if (ctm?.a) dx /= ctm.a;
       }
-      row.animate([{ transform: `translateY(${dy}px)` }, { transform: "translateY(0)" }], { duration: SETTLE_MS, easing: "ease-out" });
+      const from = dx ? `translate(${dx}px, ${dy}px)` : `translateY(${dy}px)`;
+      row.animate([{ transform: from }, { transform: dx ? "translate(0, 0)" : "translateY(0)" }], { duration: SETTLE_MS, easing: "ease-out" });
     }
   };
 }

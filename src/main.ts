@@ -761,8 +761,8 @@ function toastWorthy(message: string, kind: "ok" | "error"): boolean {
   }
   // A Legend row's move, name, eye and Color/Line pick show on the row and on the
   // Legend sheet at once; a toast on top popped in over them on every edit.
-  // An abbreviation's meaning typed over shows in its row as typed.
-  if (/^\S+ (means .+|uses the company's meaning)$/.test(message)) {
+  // An abbreviation's meaning typed over shows in its row as typed, a move or a sort in the list and on the sheet.
+  if (/^\S+ (means .+|uses the company's meaning|moved in Abbreviations)$|^Abbreviations listed (A to Z|Z to A)$/.test(message)) {
     return false;
   }
   if (/^(Row (moved|shows|hidden) on the Legend|Legend row renamed|Legend row uses Plot's words|That symbol prints (as a plain line symbol|in EDC's colors))$/.test(message)) {
