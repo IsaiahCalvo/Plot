@@ -212,6 +212,9 @@
   --dur-fade: 75ms;
   --dur-slow: 300ms;
   --dur-resize: 50ms;
+  /* A window over the desk (Legend rows, Cable Types) fades in and out at
+     twice a menu's pace: at 75ms its grey came and went in one frame. */
+  --dur-window: 150ms;
   --slide: 3px;
   --tooltip-delay: 700ms;
   --ease: ease-in-out;
@@ -233,6 +236,7 @@
     --dur-fade: 0ms;
     --dur-slow: 0ms;
     --dur-resize: 0ms;
+    --dur-window: 0ms;
     --slide: 0px;
   }
 }

@@ -11,6 +11,8 @@ import { newProjectDocument } from "./document/new-project.ts";
 import { bindScrollAreas } from "./shell/scroll-area.ts";
 import { bindModalTraps, modalShown } from "./shell/modal-trap.ts";
 import { bindDialogFade } from "./shell/dialog-fade.ts";
+import { bindLeaveFade } from "./shell/leave-fade.ts";
+import { bindPaneSlide } from "./shell/pane-slide.ts";
 import { holdOpenMenus, placeFlyouts } from "./shell/flyouts.ts";
 import { keyText, matchesShortcut } from "./shell/keymap.ts";
 import { installReadOnlyFields } from "./shell/read-only.ts";
@@ -6685,6 +6687,8 @@ onPlanTextRead(() => {
 });
 bindModalTraps();
 bindDialogFade();
+bindLeaveFade();
+bindPaneSlide();
 bindTypicalsPanel();
 installNotesLibraryPane();
 installNotesLivePane();

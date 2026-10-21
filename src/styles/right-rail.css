@@ -123,7 +123,7 @@
   place-items: center;
   padding: var(--sp-4);
   background: var(--overlay);
-  animation: plot-overlay-in var(--dur-fade) var(--ease);
+  animation: plot-overlay-in var(--dur-window) var(--ease);
 }
 
 .rw-window {

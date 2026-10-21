@@ -1873,6 +1873,53 @@ button.sc-sync:hover > span {
   transition: none !important;
 }
 
+/* A menu, popover or rail window's still copy as it leaves (src/shell/leave-fade.ts):
+   it fades and sinks back the 3px it rose, in the time it came in. */
+.is-leaving-pop {
+  pointer-events: none;
+  animation: plot-pop-out var(--dur-fade) var(--ease) forwards !important;
+}
+
+.rw-backdrop.is-leaving-pop {
+  animation: plot-overlay-out var(--dur-window) var(--ease) forwards !important;
+}
+
+/* The Schedule dock rises from the bottom edge as it comes and sinks back as it goes. */
+.schedule-dock.is-rising {
+  animation: sc-dock-rise var(--dur-grow) var(--ease-grow);
+}
+
+.schedule-dock.is-leaving-pop {
+  animation: sc-dock-sink var(--dur-grow) var(--ease-grow) forwards !important;
+}
+
+@keyframes sc-dock-rise {
+  from {
+    transform: translateY(100%);
+  }
+}
+
+@keyframes sc-dock-sink {
+  to {
+    transform: translateY(100%);
+  }
+}
+
+.is-leaving-pop * {
+  animation: none !important;
+  transition: none !important;
+}
+
+@keyframes plot-pop-out {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+    transform: translateY(var(--slide));
+  }
+}
+
 @keyframes plot-overlay-out {
   from {
     opacity: 1;

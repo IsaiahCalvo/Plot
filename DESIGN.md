@@ -176,7 +176,7 @@ and the tokens disagree, the tokens win and this file is fixed.
 - Radii follow Rayon's measured surfaces: 7 on every 28px control, 11 on menus and toasts, 12 on the
   dock and command bars, 15 on side cards and dialogs.
 - Lucide icons at 20px in the rail and dock, 16px in menus.
-- Hovers are instant. Menus and toasts fade and slide 3px in 75ms. Panels open with no animation.
+- Hovers are instant. Menus and toasts fade and slide 3px in 75ms. The left panel and the Schedule dock slide.
 
 ## Frame (desktop, 1440 x 900)
 
@@ -306,7 +306,13 @@ shadow.
 - Menus, the dock group menu and the context menu fade in and rise 3px in 75ms (`plot-pop-up`).
   Toasts and select popovers drop 3px (`plot-pop-down`).
 - Tooltips wait about 700ms, then swap instantly between neighbors, with no fade.
-- Panels open, close and swap with no animation. The dock swaps to the command bar with no fade.
+- Menus, popovers and the canvas menu fade out as they came in (`src/shell/leave-fade.ts`).
+- Windows over the desk (Legend rows, Cable Types, Abbreviations) and their grey fade in and out in
+  150ms (`--dur-window`).
+- The left panel slides in and out from behind the rail in 160ms (`--dur-grow`), pushing the canvas
+  with it, as Finder and Notes slide their sidebars (`src/shell/pane-slide.ts`). Swapping one pane
+  for another is instant. The Schedule dock rises from the bottom edge and sinks back the same way.
+- The dock swaps to the command bar with no fade.
 - `prefers-reduced-motion` zeroes every duration.
 
 ## Components
