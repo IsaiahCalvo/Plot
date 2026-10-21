@@ -191,7 +191,7 @@ import { renumberTypicalsNow, showIssueSheet, showPatchingRow, showTbdDevice, sh
 import { renumberTypicalActions, typicalGaps } from "./document/typical-numbers.ts";
 import { bindTypicalsPanel } from "./sheet/typicals-bind.ts";
 import { bindClosetsPanel } from "./sheet/closets-bind.ts";
-import { bindRiserTrace } from "./sheet/riser-trace.ts";
+import { bindRiserTrace, flushClosetMove } from "./sheet/riser-trace.ts";
 import { deleteToast, keepDeleteChoice } from "./document/delete-choice.ts";
 import { bindEditKeys } from "./sheet/edit-keys.ts";
 import { bindCanvasMenu } from "./sheet/context-menu-bind.ts";
@@ -459,6 +459,11 @@ function saveSoon(okPrefix: string): void {
 // on Leave, dropped the edit. The waiting save starts now instead; the
 // question gives it the moment it needs, and a small job goes out keepalive.
 window.addEventListener("beforeunload", () => {
+  leavingPage = true;
+  // Stayed on the page: saves wait for the frame again.
+  window.setTimeout(() => {
+    leavingPage = false;
+  }, 0);
   if (fieldSaveTimer !== undefined) {
     void flushPendingFieldSave();
   }
@@ -891,6 +896,8 @@ function markNotesSettling(): void {
 }
 
 function render(): void {
+  // A dropped riser closet's move is written before anything paints the job without it.
+  flushClosetMove();
   paintSerial += 1;
   // Print this draft greys out while Plot is busy, as Issue does (UI audit 40).
   plotBusy.set(state.busy);
@@ -2071,9 +2078,27 @@ function readField(id: string): string {
   return field instanceof HTMLInputElement ? field.value : "";
 }
 
+/**
+ * A save waits for the frame that shows the edit. Its writing (the job read
+ * into JSON, and on the test site the in-page server's parse and store) ran in
+ * the same task as the edit, 40 to 60 ms the eye waited on before a dropped
+ * riser closet began to settle (2026-10-21). The Saved dot says "saving" from
+ * the start, and a page being left writes at once.
+ */
+let leavingPage = false;
+function afterPaint(): Promise<void> {
+  return new Promise((resolve) => {
+    if (leavingPage || typeof requestAnimationFrame !== "function" || document.hidden) {
+      resolve();
+      return;
+    }
+    requestAnimationFrame(() => window.setTimeout(resolve, 0));
+  });
+}
+
 async function persistOpen(okPrefix: string): Promise<PlotResponse | null> {
   const release = holdSaving();
-  const run = persistChain.then(() => writeOpen(okPrefix)).finally(release);
+  const run = persistChain.then(afterPaint).then(() => writeOpen(okPrefix)).finally(release);
   persistChain = run.then(
     () => undefined,
     () => undefined,
@@ -2091,7 +2116,7 @@ async function persistStep(before: PlotDocument | null, okPrefix: string): Promi
   // Queued behind any save or rename in flight, so a quick redo after an undo
   // reads the file name the undo left, not the one it was moving away from.
   const release = holdSaving();
-  const run = persistChain.then(() => writeStep(before, okPrefix)).finally(release);
+  const run = persistChain.then(afterPaint).then(() => writeStep(before, okPrefix)).finally(release);
   persistChain = run.then(
     () => undefined,
     () => undefined,
