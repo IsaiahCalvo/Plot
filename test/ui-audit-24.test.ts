@@ -45,15 +45,16 @@ describe("Legend symbols and Abbreviations rows (UI audit 24)", () => {
     // Each Legend row is its Block's group of printed rows (2026-10-20: one list, as the sheet prints).
     expect(windows).toMatch(/<div class="fp-words" role="listitem" data-front-legend-row="[^"]+"><div class="fp-row fp-line">/);
     expect(windows).toMatch(/<button type="button" class="row-toggle fp-toggle" data-front-legend="[^"]+" data-show="(on|off)" aria-pressed="(true|false)" aria-label="(Hide|Show) [^"]+ on the Legend"/);
-    expect(windows).toMatch(/<button type="button" class="row-toggle fp-toggle" data-front-abbr-hide="ACP" aria-pressed="false" aria-label="Hide ACP on the Legend"/);
+    expect(windows).toMatch(/<button type="button" class="row-toggle fp-toggle" data-front-abbr-drop="ACP" data-own="0" aria-label="Take ACP off the Legend"/);
   });
 
-  it("give only a code you added an x", () => {
+  it("give a code you added an x that removes it outright", () => {
     expect(windows).not.toContain("data-front-abbr-remove");
+    expect(windows).not.toContain('data-own="1"');
     const mine = { ...school, front: { ...frontOf(school), abbreviations: [{ code: "EOL", meaning: "End of Line Resistor" }] } };
     const own = frontRailParts(mine, legend).windows;
-    expect(own).toMatch(/data-front-abbr-remove="EOL" aria-label="Remove EOL"/);
-    expect(own.match(/data-front-abbr-remove=/g)).toHaveLength(1);
+    expect(own).toMatch(/data-front-abbr-drop="EOL" data-own="1"/);
+    expect(own.match(/data-own="1"/g)).toHaveLength(1);
   });
 
   it("show their buttons on hover, on focus, while pressed, and always on a touch screen", () => {
