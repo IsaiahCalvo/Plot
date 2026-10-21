@@ -1152,6 +1152,34 @@ function toolPaint(app: HTMLElement, paint: SplitPaint, key: string): boolean {
   return true;
 }
 
+/**
+ * A dialog redrawn in its slot (Print's options) keeps the field he was on,
+ * caret and all: found again by its tag, name and data hooks, and its place
+ * among the matches.
+ */
+function keepDialogFocus(): () => void {
+  const active = document.activeElement;
+  const host = active instanceof HTMLElement ? active.closest<HTMLElement>("[data-dialog-host]") : null;
+  if (!host || !(active instanceof HTMLElement)) return () => {};
+  const hooks = [...active.attributes].filter((attr) => attr.name === "name" || attr.name === "type" || (attr.name.startsWith("data-") && attr.name !== "data-tip"));
+  const selector = active.localName + hooks.map((attr) => `[${attr.name}="${CSS.escape(attr.value)}"]`).join("");
+  const index = [...host.querySelectorAll(selector)].indexOf(active);
+  const caret = (active instanceof HTMLInputElement || active instanceof HTMLTextAreaElement) && typeof active.selectionStart === "number" ? [active.selectionStart, active.selectionEnd] as const : null;
+  const hostName = host.dataset.dialogHost ?? "";
+  return () => {
+    const again = document.querySelector<HTMLElement>(`[data-dialog-host="${CSS.escape(hostName)}"]`)?.querySelectorAll<HTMLElement>(selector)[index];
+    if (!again || again === document.activeElement) return;
+    again.focus({ preventScroll: true });
+    if (caret && (again instanceof HTMLInputElement || again instanceof HTMLTextAreaElement)) {
+      try {
+        again.setSelectionRange(caret[0], caret[1]);
+      } catch {
+        // A number field has no caret to set.
+      }
+    }
+  };
+}
+
 /** Swap only the slots that changed. False sends the caller to a full paint. */
 function patchPaint(app: HTMLElement, paint: SplitPaint): boolean {
   const names = changedSlots(lastPaint!.slots, paint.slots);
@@ -1162,6 +1190,7 @@ function patchPaint(app: HTMLElement, paint: SplitPaint): boolean {
   const restorePanelFocus = names.includes("props") ? keepPanelFocus() : () => {};
   const restoreNoteFocus = keepNoteFocus();
   const restoreDeviceFocus = keepDeviceFocus();
+  const restoreDialogFocus = names.some((name) => name.startsWith("dialog-")) ? keepDialogFocus() : () => {};
   // The Device layer is patched mark by mark, not swapped (sheet/device-layer.ts).
   const slotNames = names.includes("devices") && patchDeviceLayer(app) ? names.filter((name) => name !== "devices") : names;
   const keepMenusStill = holdOpenMenus(app);
@@ -1186,6 +1215,7 @@ function patchPaint(app: HTMLElement, paint: SplitPaint): boolean {
   restorePanelFocus();
   restoreNoteFocus();
   restoreDeviceFocus();
+  restoreDialogFocus();
   // A patch can take the focused node with it (a picked Device's mark). The
   // desk takes the keys back, as a full paint's bind does, so Esc, Ctrl+0 and
   // the arrows keep working. A control he reached from the keyboard keeps the
@@ -1303,16 +1333,148 @@ function appHtml(): string {
       ${scheduleDock}
       ${createDialog}
       ${openDialog}
-      <div class="dialog-host" data-dialog-host="delete">${slot("dialog-delete", deleteDialog)}</div>
-      ${duplicateDialog}
-      ${printDialog}
-      ${state.clashPrompt ? renderScheduleClashDialogHtml(state.clashPrompt) : ""}
-      ${state.pastePrompt ? renderSchedulePasteDialogHtml(state.pastePrompt.error) : ""}
+      ${dialogSlot("delete", deleteDialog)}
+      ${dialogSlot("duplicate", duplicateDialog)}
+      ${dialogSlot("print", printDialog)}
+      ${dialogSlot("clash", state.clashPrompt ? renderScheduleClashDialogHtml(state.clashPrompt) : "")}
+      ${dialogSlot("paste", state.pastePrompt ? renderSchedulePasteDialogHtml(state.pastePrompt.error) : "")}
     </div>
   `;
 }
 
-/** Delete's confirm box. It lives in its own slot, so opening it patches the app instead of rebuilding it. */
+/** Print's dialog, in its own slot like every dialog below (see dialogSlot). */
+function bindPrintSlot(root: ParentNode): void {
+  if (state.printPrompt) {
+    bindPrintDialog({
+      root,
+      onChange: (patch) => {
+        if (!state.printPrompt) {
+          return;
+        }
+        state.printPrompt = { ...state.printPrompt, ...patch, error: "" };
+        const styleKeys = ["typePt", "rowHeightIn", "cellPaddingIn", "marginIn", "headerIn", "footerIn"] as const;
+        if (state.document && styleKeys.some((key) => key in patch)) {
+          try {
+            state.document = applyTracked({
+              document: state.document,
+              action: { type: "setPatchingTableStyle", style: styleFromPrompt(state.printPrompt) },
+            });
+          } catch (error) {
+            state.printPrompt = {
+              ...state.printPrompt,
+              error: error instanceof Error ? error.message : "Plot can't use that table style.",
+            };
+          }
+        }
+        render();
+      },
+      onConfirm: () => {
+        void confirmPrint();
+      },
+      onCancel: () => {
+        closePrintPrompt();
+      },
+    });
+  }
+  root.querySelector("[data-print-dialog]")?.addEventListener("click", (event) => {
+    if (event.target instanceof HTMLElement && event.target.dataset.printDialog !== undefined) {
+      closePrintPrompt();
+    }
+  });
+}
+onSlotPatched("dialog-print", bindPrintSlot);
+
+/** Duplicate Sheet's dialog. */
+function bindDuplicateSlot(root: ParentNode): void {
+  const duplicateFloor = root.querySelector("[data-duplicate-floor]");
+  if (duplicateFloor instanceof HTMLInputElement) {
+    duplicateFloor.addEventListener("input", () => {
+      if (state.duplicatePrompt) {
+        state.duplicatePrompt = { ...state.duplicatePrompt, buildingFloor: duplicateFloor.value, error: "" };
+      }
+    });
+  }
+  const duplicateBring = root.querySelector("[data-duplicate-bring]");
+  if (duplicateBring instanceof HTMLInputElement) {
+    duplicateBring.addEventListener("change", () => {
+      if (state.duplicatePrompt) {
+        state.duplicatePrompt = { ...state.duplicatePrompt, bringDevices: duplicateBring.checked, error: "" };
+      }
+    });
+  }
+  bindDuplicateExtras({
+    root,
+    get: () => state.duplicatePrompt,
+    set: (next) => {
+      state.duplicatePrompt = next;
+    },
+  });
+  root.querySelector("#duplicate-sheet-form")?.addEventListener("submit", (event) => {
+    event.preventDefault();
+    void confirmDuplicate();
+  });
+  root.querySelector("#duplicate-sheet-form")?.addEventListener("keydown", (event) => {
+    if (event instanceof KeyboardEvent && event.key === "Escape") {
+      event.preventDefault();
+      closeDuplicatePrompt();
+    }
+  });
+  root.querySelector("[data-duplicate-cancel]")?.addEventListener("click", () => {
+    closeDuplicatePrompt();
+  });
+  root.querySelector("[data-duplicate-dialog]")?.addEventListener("click", (event) => {
+    if (event.target instanceof HTMLElement && event.target.dataset.duplicateDialog !== undefined) {
+      closeDuplicatePrompt();
+    }
+  });
+}
+onSlotPatched("dialog-duplicate", bindDuplicateSlot);
+
+function bindClashSlot(root: ParentNode): void {
+  if (state.clashPrompt) {
+    bindScheduleClashDialog({
+      root,
+      onChoice: (tag, field, choice) => {
+        chooseClash(tag, field, choice);
+      },
+      onApply: () => {
+        void applyClashChoices();
+      },
+      onCancel: () => {
+        closeClashPrompt();
+      },
+    });
+  }
+}
+onSlotPatched("dialog-clash", bindClashSlot);
+
+function bindPasteSlot(root: ParentNode): void {
+  if (state.pastePrompt) {
+    bindSchedulePasteDialog({
+      root,
+      onApply: (text) => {
+        void applyPastedSchedule(text);
+      },
+      onCancel: () => {
+        state.pastePrompt = null;
+        render();
+      },
+    });
+  }
+}
+onSlotPatched("dialog-paste", bindPasteSlot);
+
+/**
+ * A dialog the app paint draws, in its own slot inside a host that holds only
+ * that slot: opening, closing or redrawing it swaps the slot and its binder
+ * binds it again, instead of rebuilding the whole app (a 230 to 430 ms stall
+ * on Delete, Duplicate and Print, 2026-10-21). The host takes no box.
+ */
+function dialogSlot(name: string, html: string): string {
+  return `<div class="dialog-host" data-dialog-host="${name}">${slot(`dialog-${name}`, html)}</div>`;
+}
+
+/** Delete's confirm box. */
 function bindDeleteDialog(root: ParentNode): void {
   root.querySelectorAll<HTMLButtonElement>("[data-delete-mode]").forEach((button) => {
     button.addEventListener("click", () => {
@@ -1408,38 +1570,7 @@ function bind(): void {
     closeChromeMenus();
     openPrintPrompt();
   });
-  if (state.printPrompt) {
-    bindPrintDialog({
-      root: document,
-      onChange: (patch) => {
-        if (!state.printPrompt) {
-          return;
-        }
-        state.printPrompt = { ...state.printPrompt, ...patch, error: "" };
-        const styleKeys = ["typePt", "rowHeightIn", "cellPaddingIn", "marginIn", "headerIn", "footerIn"] as const;
-        if (state.document && styleKeys.some((key) => key in patch)) {
-          try {
-            state.document = applyTracked({
-              document: state.document,
-              action: { type: "setPatchingTableStyle", style: styleFromPrompt(state.printPrompt) },
-            });
-          } catch (error) {
-            state.printPrompt = {
-              ...state.printPrompt,
-              error: error instanceof Error ? error.message : "Plot can't use that table style.",
-            };
-          }
-        }
-        render();
-      },
-      onConfirm: () => {
-        void confirmPrint();
-      },
-      onCancel: () => {
-        closePrintPrompt();
-      },
-    });
-  }
+  bindPrintSlot(document);
   bindOpenRows(document);
   bindLandingTools();
   document.querySelectorAll<HTMLButtonElement>("[data-add-sheet]").forEach((button) => {
@@ -1923,32 +2054,8 @@ function bind(): void {
     handlers: scheduleGridHandlers,
   });
 
-  if (state.clashPrompt) {
-    bindScheduleClashDialog({
-      root: document,
-      onChoice: (tag, field, choice) => {
-        chooseClash(tag, field, choice);
-      },
-      onApply: () => {
-        void applyClashChoices();
-      },
-      onCancel: () => {
-        closeClashPrompt();
-      },
-    });
-  }
-  if (state.pastePrompt) {
-    bindSchedulePasteDialog({
-      root: document,
-      onApply: (text) => {
-        void applyPastedSchedule(text);
-      },
-      onCancel: () => {
-        state.pastePrompt = null;
-        render();
-      },
-    });
-  }
+  bindClashSlot(document);
+  bindPasteSlot(document);
 
   bindDeleteDialog(document);
 
@@ -1956,52 +2063,7 @@ function bind(): void {
     closeChromeMenus();
     openDuplicatePrompt();
   });
-  const duplicateFloor = document.querySelector("[data-duplicate-floor]");
-  if (duplicateFloor instanceof HTMLInputElement) {
-    duplicateFloor.addEventListener("input", () => {
-      if (state.duplicatePrompt) {
-        state.duplicatePrompt = { ...state.duplicatePrompt, buildingFloor: duplicateFloor.value, error: "" };
-      }
-    });
-  }
-  const duplicateBring = document.querySelector("[data-duplicate-bring]");
-  if (duplicateBring instanceof HTMLInputElement) {
-    duplicateBring.addEventListener("change", () => {
-      if (state.duplicatePrompt) {
-        state.duplicatePrompt = { ...state.duplicatePrompt, bringDevices: duplicateBring.checked, error: "" };
-      }
-    });
-  }
-  bindDuplicateExtras({
-    root: document,
-    get: () => state.duplicatePrompt,
-    set: (next) => {
-      state.duplicatePrompt = next;
-    },
-  });
-  document.querySelector("#duplicate-sheet-form")?.addEventListener("submit", (event) => {
-    event.preventDefault();
-    void confirmDuplicate();
-  });
-  document.querySelector("#duplicate-sheet-form")?.addEventListener("keydown", (event) => {
-    if (event instanceof KeyboardEvent && event.key === "Escape") {
-      event.preventDefault();
-      closeDuplicatePrompt();
-    }
-  });
-  document.querySelector("[data-duplicate-cancel]")?.addEventListener("click", () => {
-    closeDuplicatePrompt();
-  });
-  document.querySelector("[data-duplicate-dialog]")?.addEventListener("click", (event) => {
-    if (event.target instanceof HTMLElement && event.target.dataset.duplicateDialog !== undefined) {
-      closeDuplicatePrompt();
-    }
-  });
-  document.querySelector("[data-print-dialog]")?.addEventListener("click", (event) => {
-    if (event.target instanceof HTMLElement && event.target.dataset.printDialog !== undefined) {
-      closePrintPrompt();
-    }
-  });
+  bindDuplicateSlot(document);
 }
 
 function readField(id: string): string {
