@@ -206,12 +206,16 @@ function panelsHtml(prompt: PrintPrompt): string {
   return `<div class="print-warn is-tbd" role="alert" data-print-panels><p class="p-group">Panel layouts: ${list.length} to fix</p><ul class="print-tbd-list">${rows}</ul></div>`;
 }
 
-/** Typical numbers that skip, with one button that closes them all up. */
+/**
+ * Typical numbers that skip, with one button that closes them all up. Library
+ * numbers are kept on purpose (ruling 2026-10-03), so a new job that uses only
+ * A6 is not a problem: a fact in plain ink, like the drafts row, not an alert.
+ */
 export function typicalGapsHtml(prompt: Pick<PrintPrompt, "typicalGaps">): string {
   const list = prompt.typicalGaps ?? [];
   if (list.length === 0) return "";
   const rows = list.map((gap) => `<li><span>${escapeAttr(typicalGapText(gap))}</span></li>`).join("");
-  return `<div class="print-warn" role="alert" data-print-typical-gaps><p class="p-group">Typical numbers</p><ul>${rows}</ul>
+  return `<div class="print-warn is-info" data-print-typical-gaps><p class="p-group">Typical numbers (optional)</p><ul>${rows}</ul>
     <p class="print-warn-lead">Devices keep their Typicals. Notes copied from the library still say the library's numbers.</p>
     <button type="button" class="p-btn" data-print-renumber-typicals>Renumber Typicals</button></div>`;
 }

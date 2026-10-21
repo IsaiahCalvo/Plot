@@ -1562,18 +1562,36 @@ export function bindDesk(input: {
     // A ResizeObserver always fires once when it starts observing, and every
     // re-render starts a new one. Refitting on that first call would throw away
     // the scroll position on every keystroke, so only a real size change counts.
-    let seen: { width: number; height: number } | null = { width: desk.clientWidth, height: desk.clientHeight };
+    const measure = () => {
+      const box = desk.getBoundingClientRect();
+      return { width: desk.clientWidth, height: desk.clientHeight, left: box.left, right: box.right };
+    };
+    let seen: { width: number; height: number; left: number; right: number } | null = measure();
     const observer = new ResizeObserver(() => {
       if (!desk.isConnected) {
         observer.disconnect();
         return;
       }
-      const size = { width: desk.clientWidth, height: desk.clientHeight };
-      const changed = !seen || seen.width !== size.width || seen.height !== size.height;
+      const size = measure();
+      const was = seen;
+      const changed = !was || was.width !== size.width || was.height !== size.height;
       seen = size;
-      if (changed) {
-        api.refit();
+      if (!changed) return;
+      // A left panel (the Stencil, Sheets, Layers) opened or closed beside the
+      // desk: only its left edge moved. The paper holds still on screen at the
+      // same zoom, as it already does under 1280 where the panel stands over it
+      // (critique 4, finding 12), and as AutoCAD keeps VIEWSIZE when a docked
+      // palette narrows the drawing area. Refitting shrank the Sheet on every
+      // Stencil click (full job walk, 2026-10-21).
+      if (was && started && !pinned() && camera.fitted && input.focus !== "titleBlock" && was.height === size.height && Math.abs(was.right - size.right) < 1 && Math.abs(was.left - size.left) >= 1) {
+        desk.scrollLeft = camera.scrollLeft + (size.left - was.left);
+        camera = { ...camera, scrollLeft: desk.scrollLeft };
+        rememberCamera(sheet.id, camera);
+        publish();
+        bars?.refresh();
+        return;
       }
+      api.refit();
     });
     observer.observe(desk);
   }
