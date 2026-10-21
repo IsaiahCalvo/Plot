@@ -82,7 +82,7 @@ function riserRows(el: Element, at: { x: number; y: number }): Row[] | null {
     pickRiserGroup(group);
     const locked = riserPageLocked();
     const rows: Row[] = [
-      item("riser-words", "Edit the words", () => editRiserLabel(group), { key: "F2", off: locked }),
+      item("riser-words", "Edit the words", () => editRiserLabel(group), { key: keyText("edit-text"), off: locked }),
       item("riser-show", "Show on plan", () => showRiserGroupOnPlan(group)),
     ];
     const moved = riserLabelMoved(group), retyped = riserLabelRetyped(group);
@@ -114,7 +114,7 @@ function detailRows(hit: SVGElement): Row[] | null {
   pickDetail(id);
   const count = devicesUsing(doc, id).length;
   return [
-    item("detail-open", "Open in Typicals", () => openDetail(id), { key: "F2" }),
+    item("detail-open", "Open in Typicals", () => openDetail(id), { key: keyText("edit-text") }),
     item("detail-devices", count === 1 ? "Select the Device that uses it" : `Select the ${count} Devices that use it`, () => pickDevicesUsing(id), { off: count === 0 }),
   ];
 }
