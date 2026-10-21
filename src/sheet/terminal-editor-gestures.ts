@@ -74,6 +74,8 @@ function onUp(event: PointerEvent): void {
 function onDouble(event: MouseEvent): void {
   const stage = stageAt(event.target);
   if (!stage || (event.target instanceof Element && event.target.closest(".te-zoom"))) return;
+  // A double-click on a part opens its terminals instead (terminal-editor-bind.ts).
+  if (document.elementsFromPoint(event.clientX, event.clientY).some((el) => el.matches("[data-te-part-hit]"))) return;
   event.preventDefault();
   fitStage(stage);
 }

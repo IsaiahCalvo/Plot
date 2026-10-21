@@ -132,6 +132,24 @@ function onSinkKey(target: GridKeyTarget, event: KeyboardEvent): void {
     else target.pick(x, y, x, y);
     return;
   }
+  if (ends && (event.key === "PageDown" || event.key === "PageUp") && !ctrl(event) && rows > 0 && cols > 0) {
+    // Excel moves "one screen down" or up, keeping the column; Shift extends the pick; Alt goes a screen sideways.
+    event.preventDefault();
+    event.stopImmediatePropagation();
+    const sign = event.key === "PageDown" ? 1 : -1;
+    const from = event.shiftKey ? { x: ends.x2, y: ends.y2 } : { x: ends.x1, y: ends.y1 };
+    const rowPx = target.host.querySelector("tbody tr")?.getBoundingClientRect().height || 1;
+    const colPx = target.host.querySelector("tbody td[data-x]")?.getBoundingClientRect().width || 1;
+    const seen = target.host.getBoundingClientRect();
+    const across = event.altKey;
+    const page = Math.max(1, Math.floor((across ? seen.width / colPx : seen.height / rowPx)) - 1);
+    const to = across
+      ? { x: Math.min(cols - 1, Math.max(0, from.x + sign * page)), y: from.y }
+      : { x: from.x, y: Math.min(rows - 1, Math.max(0, from.y + sign * page)) };
+    if (event.shiftKey) target.pick(ends.x1, ends.y1, to.x, to.y);
+    else target.pick(to.x, to.y, to.x, to.y);
+    return;
+  }
   if (ctrl(event) && !event.shiftKey && (key === "d" || key === "r")) {
     event.preventDefault();
     event.stopPropagation();

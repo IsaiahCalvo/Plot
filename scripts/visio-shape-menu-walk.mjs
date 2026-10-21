@@ -294,6 +294,28 @@ try {
   await page.locator(".canvas-menu [data-canvas-item]", { hasText: "Devices that use it" }).click();
   await wait(700);
   check(/\d+ Devices/.test(await bar()), `it picks the Devices that use A1 (${await bar()})`);
+
+  // 8. F2, Enter or a double-click on a wall box opens that box's own row in the closet card.
+  await page.keyboard.press("Escape");
+  await page.click('[data-sheet-tab="G2"]');
+  await wait(1500);
+  const asked = () => page.evaluate(() => ({ row: document.querySelector("[data-closet-card] tr.is-asked")?.getAttribute("data-ce-row") ?? null, focus: Boolean(document.activeElement?.closest("[data-closet-card] tr.is-asked")), rename: Boolean(document.querySelector("[data-sheet-rename]")) }));
+  p = await centre(box("closet-mdf/ups"));
+  await page.mouse.click(p.x, p.y);
+  await wait(300);
+  await page.keyboard.press("F2");
+  await wait(500);
+  let got = await asked();
+  check(got.row === "ups" && got.focus && !got.rename, `F2 on the UPS opens its row in the closet card, not the Sheet's name (${JSON.stringify(got)})`);
+  await page.keyboard.press("Escape");
+  await wait(300);
+  // Beside the Typicals pane still open from step 7, on the rack's own frame (its top edge, above the boxes it holds).
+  p = await page.evaluate((sel) => { const r = document.querySelector(sel).getBoundingClientRect(); const pane = document.querySelector(".left-panel")?.getBoundingClientRect(); const left = Math.max(r.left, pane && pane.width > 0 ? pane.right : 0); return { x: (left + r.right) / 2, y: r.top + 2 }; }, box("closet-mdf/rack"));
+  await page.mouse.dblclick(p.x, p.y);
+  await wait(600);
+  got = await asked();
+  check(got.row === "rack" && got.focus, `a double-click on the rack opens its row (${JSON.stringify(got)})`);
+  await page.keyboard.press("Escape");
 } catch (error) {
   console.log("FAIL", error.message);
   failures += 1;

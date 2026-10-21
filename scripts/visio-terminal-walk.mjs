@@ -83,6 +83,17 @@ try {
   check(await page.locator("[data-te-svg]").count() === 1, "Esc in a drag leaves the editor open");
   check((await lands()) === before, "and lands nothing");
   check(await page.locator("[data-te-svg].is-landing, .te-hit.is-over").count() === 0, "and clears the lit terminals");
+
+  // 4. In the whole wiring diagram, a double-click on a part opens that part's terminals (Visio: a
+  // double-click acts on the shape under it); a double-click on the paper still fits the picture.
+  await page.locator('[data-te-view="whole"]').click();
+  await wait(600);
+  const reader = await page.evaluate(() => { const r = document.querySelector('[data-te-part-hit="CR"]').getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height * 0.8 }; });
+  await page.mouse.dblclick(reader.x, reader.y);
+  await wait(600);
+  const tab = await page.locator('[data-te-view="part"]').innerText();
+  check(tab.includes("Card Reader") && (await page.locator('[data-te-view="part"]').getAttribute("aria-pressed")) === "true", `a double-click on the Card Reader opens its terminals (${tab})`);
+  await shot("part-from-whole");
 } catch (error) {
   console.log("FAIL", error.message);
   failures += 1;

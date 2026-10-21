@@ -17,6 +17,21 @@ import { addConductor, addTerminal, bindTerminalEditor, commit, deleteTerminal, 
 
 if (typeof window !== "undefined") window.addEventListener("keydown", onKey, true);
 
+/** A double-click on a part in the whole wiring diagram opens that part's terminals. */
+function onDouble(event: MouseEvent): void {
+  const state = editorState();
+  // The stage holds the pointer while a press might pan (terminal-editor-gestures.ts), so the event lands on it: look under the point.
+  const hit = document.elementsFromPoint(event.clientX, event.clientY).find((el): el is SVGElement => el instanceof SVGElement && el.matches("[data-te-part-hit]")) ?? null;
+  const id = hit?.dataset.tePartHit;
+  if (!state || !id || !rootEl()?.contains(hit)) return;
+  event.preventDefault();
+  state.partId = id;
+  state.wholeOpen = false;
+  state.confirmDelete = null;
+  state.focus = { key: "view-part" };
+  renderNow();
+}
+
 function onClick(event: MouseEvent): void {
   const root = rootEl();
   const state = editorState();
@@ -113,6 +128,7 @@ export function bindTerminalEditorEvents(): void {
   if (bound) return;
   bound = true;
   document.addEventListener("click", onClick);
+  document.addEventListener("dblclick", onDouble);
   document.addEventListener("change", onChange);
   bindTerminalEditor();
 }

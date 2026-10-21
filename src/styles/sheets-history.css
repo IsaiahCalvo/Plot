@@ -763,3 +763,8 @@ body.is-row-drag .sl-drop-hint {
 .closet-card [data-closet-head]:focus {
   outline: none;
 }
+
+/* The box a double-click or F2 on the wall layout opened the card for (closet-card.ts). */
+.ce-table tr.is-asked > * {
+  background: var(--accent-wash);
+}

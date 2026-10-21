@@ -113,7 +113,12 @@ export function wiringPreviewSvg(spec: TypicalSpec, trace: TraceTarget = null): 
     const { under, over } = traceLayers(spec, out, trace);
     const paper = svg.indexOf("/>", svg.indexOf("<rect")) + 2;
     const end = svg.lastIndexOf("</svg>");
-    return `${svg.slice(0, paper)}${under}${svg.slice(paper, end)}${over}</svg>`;
+    // Each part's box takes a double-click, under the wire hits: it opens that part's own terminals (Visio:
+    // a double-click acts on the shape under it), where a double-click on the paper fits the picture.
+    const named = new Map(spec.parts.map((p) => [p.id, p.label]));
+    const parts = [...out.deviceBoxes, ...(out.homeBoxes ?? [])].filter((d) => named.has(d.id)).map(({ id, box }) =>
+      `<rect x="${box.x.toFixed(4)}" y="${box.y.toFixed(4)}" width="${box.w.toFixed(4)}" height="${box.h.toFixed(4)}" data-te-part-hit="${esc(id)}"><title>${esc(`${named.get(id)}: double-click for its terminals`)}</title></rect>`).join("");
+    return `${svg.slice(0, paper)}${under}${svg.slice(paper, end)}<g class="te-part-hits">${parts}</g>${over}</svg>`;
   } catch (error) {
     return `<p class="ty-hint">The diagram cannot be drawn yet: ${esc(error instanceof Error ? error.message : String(error))}</p>`;
   }
