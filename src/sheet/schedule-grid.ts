@@ -55,6 +55,8 @@ type Sort = { readonly col: number; readonly dir: 0 | 1 };
 
 type Live = {
   kind: OpenScheduleKind;
+  /** The Type column's picks: Blocks of the schedule's kind. */
+  types: readonly jspreadsheet.DropdownSourceItem[];
   host: HTMLDivElement;
   sheet: jspreadsheet.WorksheetInstance;
   sink: HTMLTextAreaElement;
@@ -117,6 +119,41 @@ function typicalPicks(view: GridView): jspreadsheet.DropdownSourceItem[] {
 }
 
 /**
+ * A column of fixed answers opens a pick list, as Excel's validated cells do
+ * (2026-10-21: the Termination Schedule's Position, the Access and AV
+ * schedules' Typical, a door's Termination Enclosure took any typing and only
+ * refused it after). `byRow` narrows the list to what that row can take (its
+ * panel's board letters). A `raw` column prints each cell as the schedule
+ * reads it ("A1(L01)", blank), not as its pick's name.
+ */
+type ColumnPick = { readonly list: readonly jspreadsheet.DropdownSourceItem[]; readonly byRow?: ReadonlyMap<string, readonly string[]>; readonly raw: boolean };
+
+function pickOf(view: GridView, index: number, types: readonly jspreadsheet.DropdownSourceItem[]): ColumnPick | null {
+  const column = view.columns[index];
+  const how = view.setEdits?.[index];
+  if (!column || column.readOnly) return null;
+  if (column.key === "type" && types.length > 0) return { list: types, raw: false };
+  if (column.key === "typical" || (how?.kind === "link" && how.field === "typical")) return { list: typicalPicks(view), raw: true };
+  if (how?.kind === "field" && how.field === "panel" && view.panelTags?.length) return { list: view.panelTags.map((tag) => ({ id: tag, name: tag })), raw: true };
+  if (how?.kind === "panelPort" && how.field === "board" && view.boardsByRow) {
+    const letters = [...new Set([...view.boardsByRow.values()].flat())].sort();
+    return letters.length > 0 ? { list: letters.map((letter) => ({ id: letter, name: letter })), byRow: view.boardsByRow, raw: true } : null;
+  }
+  return null;
+}
+
+/**
+ * What the engine reads a pick column's cells by: the picks, then each value
+ * the column holds as itself, so a value no pick names still prints (the
+ * engine draws a value it can't find as blank). Only the picks open in the list.
+ */
+function pickSource(view: GridView, index: number, pick: ColumnPick): jspreadsheet.DropdownSourceItem[] {
+  if (!pick.raw) return [...pick.list];
+  const values = new Set(view.cells.map((row) => row[index] ?? ""));
+  return [...pick.list, ...[...values].map((value) => ({ id: value, name: value }))];
+}
+
+/**
  * What a header says on hover, for the two columns that read as project-wide
  * but change one row (Revit's rule: picking a row's Type changes that element
  * only; a type's own values live with the type). Isaiah, 2026-10-21.
@@ -135,10 +172,12 @@ function tipHeaders(host: HTMLElement, view: GridView): void {
 
 function sync(state: Live, view: GridView): void {
   state.view = view;
-  const at = view.columns.findIndex((column) => column.key === "typical");
   const options = state.sheet.options as { columns?: { source?: unknown }[] };
-  const column = at >= 0 ? options.columns?.[at] : undefined;
-  if (column) column.source = typicalPicks(view);
+  view.columns.forEach((_, index) => {
+    const pick = pickOf(view, index, state.types);
+    const column = options.columns?.[index];
+    if (pick && column) column.source = pickSource(view, index, pick);
+  });
   const next = orderedRows(view, state.sort);
   state.ids = next.ids;
   if (sameCells(state.sheet.getData(), next.cells)) {
@@ -408,9 +447,11 @@ function showPickedType(td: HTMLTableCellElement, source: readonly jspreadsheet.
     const header = td.querySelector<HTMLInputElement>(".jdropdown-header");
     // A model name is not a word: no red squiggle under it.
     header?.setAttribute("spellcheck", "false");
-    const item = source.find((option) => typeof option === "object" && String(option.id) === value);
-    if (!header || !item || typeof item !== "object" || header.value) return;
-    header.value = String(item.name);
+    // A Typical prints with its Sheet, "A1(L01)": the pick is the code before it.
+    const code = value.replace(/\s*\([^)]*\)\s*$/, "");
+    const named = source.find((option) => typeof option === "object" && String(option.id) === code) ?? source.find((option) => typeof option === "object" && String(option.id) === value);
+    if (!header || !named || typeof named !== "object" || header.value) return;
+    header.value = String(named.name);
     header.select();
   }, 0);
 }
@@ -484,7 +525,7 @@ function create(input: { document: PlotDocument; kind: OpenScheduleKind; view: G
   host.dataset.keyX = String(key);
   const source = typeSource(input.document, input.kind);
   const typeNames = new Map(source.flatMap((item) => (typeof item === "object" ? [[String(item.id), String(item.name)] as const] : [])));
-  const isPick = (column: GridView["columns"][number]): boolean => (column.key === "type" && source.length > 0) || column.key === "typical";
+  const isPick = (view: GridView, index: number): boolean => pickOf(view, index, source) !== null;
   // Every header and cell measured in one layout before the columns ask (control sweep 6).
   words.measure(
     input.view.columns.flatMap((column, index) => [
@@ -492,14 +533,23 @@ function create(input: { document: PlotDocument; kind: OpenScheduleKind; view: G
       ...input.view.cells.map((row) => row[index] ?? "").filter(Boolean).map((value) => ({ text: (column.key === "type" ? typeNames.get(value) : undefined) ?? value, medium: index === key })),
     ]),
   );
+  const columnPick = (index: number): Partial<jspreadsheet.Column> => {
+    const pick = pickOf(input.view, index, source);
+    if (!pick) return { type: "text" };
+    // The list itself: only the picks, and on a row-narrowed column only that row's.
+    const filter = (_el: unknown, _cell: unknown, _x: unknown, y: number | string): jspreadsheet.DropdownSourceItem[] => {
+      const now = pickOf(state?.view ?? input.view, index, source) ?? pick;
+      const allowed = now.byRow?.get(state?.ids[Number(y)] ?? "");
+      return now.byRow ? now.list.filter((item) => typeof item === "object" && allowed?.includes(String(item.id))) : [...now.list];
+    };
+    return { type: "dropdown", source: pickSource(input.view, index, pick), autocomplete: true, filter } as Partial<jspreadsheet.Column>;
+  };
   const columns: jspreadsheet.Column[] = input.view.columns.map((column, index) => ({
     title: column.title,
-    width: fitWidth(input.view, column, index, isPick(column), column.key === "type" ? typeNames : undefined),
+    width: fitWidth(input.view, column, index, isPick(input.view, index), column.key === "type" ? typeNames : undefined),
     readOnly: column.readOnly,
     align: "left",
-    type: (column.key === "type" && source.length > 0) || column.key === "typical" ? "dropdown" : "text",
-    ...(column.key === "type" && source.length > 0 ? { source, autocomplete: true } : {}),
-    ...(column.key === "typical" ? { source: typicalPicks(input.view), autocomplete: true } : {}),
+    ...columnPick(index),
   }));
   let state: Live | null = null;
   const worksheets = jspreadsheet(host, {
@@ -677,9 +727,9 @@ function create(input: { document: PlotDocument; kind: OpenScheduleKind; view: G
   const fit = (x: number): number => {
     const view = state?.view ?? input.view;
     const column = view.columns[x];
-    return column ? fitWidth(view, column, x, isPick(column), column.key === "type" ? typeNames : undefined) : 0;
+    return column ? fitWidth(view, column, x, isPick(view, x), column.key === "type" ? typeNames : undefined) : 0;
   };
-  state = { kind: input.kind, host, sheet, sink, view: input.view, ids: [], sort: null, syncing: false, focused: false, handlers: input.handlers, linked: null, linkedAll: new Set(), picked: null, cursor: null, placing: false, copied: null, others: [], adding: false, mode: null, fit, fillTo: () => undefined };
+  state = { kind: input.kind, host, sheet, sink, view: input.view, types: source, ids: [], sort: null, syncing: false, focused: false, handlers: input.handlers, linked: null, linkedAll: new Set(), picked: null, cursor: null, placing: false, copied: null, others: [], adding: false, mode: null, fit, fillTo: () => undefined };
   const hidden = hiddenColumns(input.kind).map((key) => input.view.columns.findIndex((column) => column.key === key)).filter((index) => index >= 0);
   if (hidden.length > 0) sheet.hideColumn(hidden);
   installSortClick(host, sheet);

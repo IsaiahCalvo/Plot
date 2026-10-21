@@ -1487,6 +1487,12 @@ span.cat-fold {
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12' fill='none' stroke='%23707070' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 4.5l3 3 3-3'/%3E%3C/svg%3E");
 }
 
+/* A pick cell its row can't take (a door no board takes) shows no arrow. */
+.sc-grid .jss_worksheet > tbody > tr > td.jss_dropdown.is-auto {
+  padding-right: var(--sp-2);
+  background-image: none;
+}
+
 .sc-grid .jss_worksheet > tbody > tr > td.readonly {
   color: var(--ink-muted);
   background-color: var(--fill-soft);
