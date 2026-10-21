@@ -467,7 +467,7 @@ function installScheduleKeys(): void {
       return;
     }
     const card = document.querySelector("[data-schedule]");
-    if (!card || document.querySelector(".dialog-backdrop")) {
+    if (!card || document.querySelector(".dialog-backdrop:not(.is-leaving)")) {
       return;
     }
     const open = card.querySelector<HTMLDetailsElement>(".sc-more[open], .sc-print[open]");

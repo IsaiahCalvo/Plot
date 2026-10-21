@@ -10,6 +10,7 @@ import { canMoveToSheet, moveToSheetRows } from "./sheet/move-to-sheet-ui.ts";
 import { newProjectDocument } from "./document/new-project.ts";
 import { bindScrollAreas } from "./shell/scroll-area.ts";
 import { bindModalTraps, modalShown } from "./shell/modal-trap.ts";
+import { bindDialogFade } from "./shell/dialog-fade.ts";
 import { holdOpenMenus, placeFlyouts } from "./shell/flyouts.ts";
 import { keyText, matchesShortcut } from "./shell/keymap.ts";
 import { installReadOnlyFields } from "./shell/read-only.ts";
@@ -122,7 +123,7 @@ import { repaintPathways } from "./sheet/pathway-layer.ts";
 import { PX_PER_IN } from "./sheet/camera.ts";
 import { keepScroll } from "./shell/keep-scroll.ts";
 import { holdStill } from "./shell/hold-still.ts";
-import { captureRowMoves, changedSlots, clearDirtySlots, fillCam, onSlotPatched, patchCam, patchSlots, splitSlots, type SplitPaint } from "./shell/paint-slots.ts";
+import { captureRowMoves, changedSlots, clearDirtySlots, fillCam, onSlotPatched, patchCam, patchSlots, slot, splitSlots, type SplitPaint } from "./shell/paint-slots.ts";
 import { layoutDeviceTags } from "./sheet/device-tags.ts";
 import { adoptDeviceLayer, patchDeviceLayer } from "./sheet/device-layer.ts";
 import { paperTagsFor } from "./document/print-devices.ts";
@@ -1302,7 +1303,7 @@ function appHtml(): string {
       ${scheduleDock}
       ${createDialog}
       ${openDialog}
-      ${deleteDialog}
+      <div class="dialog-host" data-dialog-host="delete">${slot("dialog-delete", deleteDialog)}</div>
       ${duplicateDialog}
       ${printDialog}
       ${state.clashPrompt ? renderScheduleClashDialogHtml(state.clashPrompt) : ""}
@@ -1310,6 +1311,31 @@ function appHtml(): string {
     </div>
   `;
 }
+
+/** Delete's confirm box. It lives in its own slot, so opening it patches the app instead of rebuilding it. */
+function bindDeleteDialog(root: ParentNode): void {
+  root.querySelectorAll<HTMLButtonElement>("[data-delete-mode]").forEach((button) => {
+    button.addEventListener("click", () => {
+      const mode = button.dataset.deleteMode;
+      if (mode === "resequence" || mode === "gap") {
+        void confirmDelete(mode);
+      }
+    });
+  });
+  root.querySelector("[data-delete-cancel]")?.addEventListener("click", () => {
+    state.deletePromptId = null;
+    state.deletePromptIds = [];
+    render();
+  });
+  root.querySelector("[data-delete-dialog]")?.addEventListener("click", (event) => {
+    if (event.target instanceof HTMLElement && event.target.dataset.deleteDialog !== undefined) {
+      state.deletePromptId = null;
+      state.deletePromptIds = [];
+      render();
+    }
+  });
+}
+onSlotPatched("dialog-delete", bindDeleteDialog);
 
 function bind(): void {
   const jobFolder = document.querySelector("#job-folder");
@@ -1924,26 +1950,7 @@ function bind(): void {
     });
   }
 
-  document.querySelectorAll<HTMLButtonElement>("[data-delete-mode]").forEach((button) => {
-    button.addEventListener("click", () => {
-      const mode = button.dataset.deleteMode;
-      if (mode === "resequence" || mode === "gap") {
-        void confirmDelete(mode);
-      }
-    });
-  });
-  document.querySelector("[data-delete-cancel]")?.addEventListener("click", () => {
-    state.deletePromptId = null;
-    state.deletePromptIds = [];
-    render();
-  });
-  document.querySelector("[data-delete-dialog]")?.addEventListener("click", (event) => {
-    if (event.target instanceof HTMLElement && event.target.dataset.deleteDialog !== undefined) {
-      state.deletePromptId = null;
-      state.deletePromptIds = [];
-      render();
-    }
-  });
+  bindDeleteDialog(document);
 
   document.querySelector("[data-duplicate-sheet]")?.addEventListener("click", () => {
     closeChromeMenus();
@@ -6170,6 +6177,7 @@ onPlanTextRead(() => {
   if (state.document && state.selectedSheetId) render();
 });
 bindModalTraps();
+bindDialogFade();
 bindTypicalsPanel();
 installNotesLibraryPane();
 installNotesLivePane();
