@@ -8,8 +8,8 @@ import { pickEnlargedPlan } from "./enlarged-plan-ui.ts";
 import { paperInchesFromClient } from "./notes.ts";
 import { viewportCamFor } from "./desk.ts";
 import { viewportLocalToWorld } from "./viewport-camera.ts";
-import { findViewSpot } from "./notes-spot.ts";
-import { newViewSize } from "../document/enlarged-plan-actions.ts";
+import { findClearViewSpot, findViewSpot } from "./notes-spot.ts";
+import { newViewSize, viewScalesToTry } from "../document/enlarged-plan-actions.ts";
 
 /**
  * The way in: "Add an enlarged plan" on the command line. He drags a box
@@ -101,16 +101,33 @@ export function startEnlargedPlanBox(): void {
     start = null;
     window.removeEventListener("keydown", onKey, true);
     stop();
-    const crop = { xIn: Math.min(a.xIn, b.xIn), yIn: Math.min(a.yIn, b.yIn), widthIn: Math.abs(b.xIn - a.xIn), heightIn: Math.abs(b.yIn - a.yIn) };
-    const closets = currentDocument.peek()?.()?.closets ?? [];
-    const closet = closetForSheet(closets, sheet);
-    const id = crypto.randomUUID();
-    pickEnlargedPlan(id);
-    // Clear paper for the new view, read off the plan as it shows (2026-10-04); it used to land over the plan notes.
-    const doc = currentDocument.peek()?.();
-    const at = doc && crop.widthIn > 0.05 && crop.heightIn > 0.05 ? findViewSpot(sheet, doc.devices, doc, newViewSize(sheet, crop)) : undefined;
-    enlargedPlanApply.peek()?.({ op: "add", id, title: closet ? closetLabelIn(riserCloset(closet), closets) : "Closet", ...(closet ? { closetId: closet.id } : {}), crop, ...(at ? { at } : {}) }, "Added a view");
+    addPlanView(sheet, a, b);
   });
+}
+
+/**
+ * A view of the part of the plan between two plan points (the floor plan's own
+ * inches): a framed viewport with its title and scale, in clear paper, picked.
+ * The dock's View tool lands here too, as AutoCAD's MVIEW makes a bordered
+ * viewport with its own scale; it used to add a bare window at the plan's own
+ * scale, with no edge, over the main plan (full job walk, 2026-10-21).
+ */
+export function addPlanView(sheet: Sheet, a: { xIn: number; yIn: number }, b: { xIn: number; yIn: number }): void {
+  const crop = { xIn: Math.min(a.xIn, b.xIn), yIn: Math.min(a.yIn, b.yIn), widthIn: Math.abs(b.xIn - a.xIn), heightIn: Math.abs(b.yIn - a.yIn) };
+  const closets = currentDocument.peek()?.()?.closets ?? [];
+  const closet = closetForSheet(closets, sheet);
+  const id = crypto.randomUUID();
+  pickEnlargedPlan(id);
+  // Clear paper for the new view, read off the plan as it shows (2026-10-04); it used to land over the plan notes.
+  // When its scale finds none, the next smaller standard scale tries, so the view
+  // lands beside the plan, not over its Devices (full job walk, 2026-10-21).
+  const doc = currentDocument.peek()?.();
+  const usable = doc && crop.widthIn > 0.05 && crop.heightIn > 0.05;
+  const sizes = usable ? viewScalesToTry(sheet, crop).map((scale) => newViewSize(sheet, crop, scale)) : [];
+  const clear = usable ? findClearViewSpot(sheet, doc.devices, doc, sizes) : undefined;
+  const at = clear ? clear.at : usable ? findViewSpot(sheet, doc.devices, doc, sizes[0]!) : undefined;
+  const scale = clear ? { paperInPerWorldIn: clear.size.paperInPerWorldIn } : {};
+  enlargedPlanApply.peek()?.({ op: "add", id, title: closet ? closetLabelIn(riserCloset(closet), closets) : "Closet", ...(closet ? { closetId: closet.id } : {}), crop, ...(at ? { at } : {}), ...scale }, "Added a view");
 }
 
 export function installEnlargedPlanCommand(): void {

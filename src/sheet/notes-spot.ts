@@ -1,7 +1,7 @@
 import { emptyOccupancy, markBusy, type Box, type Occupancy } from "../document/notes-spot.ts";
 import { viewportBoxInches, type PlotLike, type Sheet } from "../document/sheet.ts";
 import type { Device } from "../document/device.ts";
-import { chooseViewSpot, viewObstacles, viewSpotGrid } from "../document/view-spot.ts";
+import { chooseViewSpot, clearViewSpot, viewObstacles, viewSpotGrid } from "../document/view-spot.ts";
 
 /**
  * The desk's half of placing a Notes frame (critique 6: it landed on the
@@ -144,11 +144,30 @@ export function measureDrawn(sheet: Sheet, grid: Occupancy, selectors: string): 
  * ink, so a view lands on bare paper beside the building, off the plan notes.
  */
 export function findViewSpot(sheet: Sheet, devices: readonly Device[], furniture: PlotLike, size: { widthIn: number; heightIn: number }): { xIn: number; yIn: number } | undefined {
+  const grid = viewGrid(sheet, devices, furniture);
+  return grid ? chooseViewSpot(grid, size) : undefined;
+}
+
+/**
+ * The first of `sizes` (largest first) that fits on clear paper, and its spot;
+ * null when none does, undefined when the desk is not showing the Sheet.
+ */
+export function findClearViewSpot<T extends { widthIn: number; heightIn: number }>(sheet: Sheet, devices: readonly Device[], furniture: PlotLike, sizes: readonly T[]): { size: T; at: { xIn: number; yIn: number } } | null | undefined {
+  const grid = viewGrid(sheet, devices, furniture);
+  if (!grid) return undefined;
+  for (const size of sizes) {
+    const at = clearViewSpot(grid, size);
+    if (at) return { size, at };
+  }
+  return null;
+}
+
+function viewGrid(sheet: Sheet, devices: readonly Device[], furniture: PlotLike): Occupancy | undefined {
   const grid = viewSpotGrid(sheet);
   if (!measureDrawn(sheet, grid, `${DRAWN_ON_SHEET}, [data-notes-frame], [data-enlarged-plan]`)) return undefined;
   // A thin wall line inks a sliver of its cell; for a view, any cell the plan draws in is plan.
   for (let i = 0; i < grid.busy.length; i += 1) if (grid.busy[i]! >= 0.03) grid.busy[i] = 1;
   // The model's boxes too (notes, views, north arrow and key plan), all but the page it cannot see.
   for (const { box, amount } of viewObstacles({ ...furniture, devices }, sheet)) if (amount >= 1) markBusy(grid, box, amount);
-  return chooseViewSpot(grid, size);
+  return grid;
 }

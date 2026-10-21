@@ -602,3 +602,9 @@
 .enlarged-plan.is-picked .enlarged-plan-card.is-above {
   top: auto;
 }
+
+/* A new view waits for its plan picture, then shows whole (enlarged-plan-paint.ts). */
+[data-enlarged-plan][data-painting],
+[data-viewport-picture][data-painting] {
+  visibility: hidden;
+}

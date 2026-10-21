@@ -1,7 +1,7 @@
 import type { Device } from "./device.ts";
 import { ENLARGED_CAPTION_IN, enlargedBounds } from "./enlarged-plans.ts";
 import { placedDeviceBox } from "./frame-hold.ts";
-import { chooseClearSpot, emptyOccupancy, markBusy, type Box, type Occupancy } from "./notes-spot.ts";
+import { chooseClearSpot, clearSpotOnly, emptyOccupancy, markBusy, type Box, type Occupancy } from "./notes-spot.ts";
 import { planFurniture } from "./plan-furniture.ts";
 import { viewportBoxInches, type PlotLike, type Sheet } from "./sheet.ts";
 
@@ -58,6 +58,12 @@ export function viewSpotGrid(sheet: Sheet): Occupancy {
 export function chooseViewSpot(grid: Occupancy, size: { widthIn: number; heightIn: number }): { xIn: number; yIn: number } {
   const spot = chooseClearSpot(grid, { widthIn: size.widthIn, heightIn: size.heightIn + ENLARGED_CAPTION_IN });
   return { xIn: spot.xIn, yIn: spot.yIn };
+}
+
+/** Like `chooseViewSpot`, but null when the view and its title fit nowhere on clear paper. */
+export function clearViewSpot(grid: Occupancy, size: { widthIn: number; heightIn: number }): { xIn: number; yIn: number } | null {
+  const spot = clearSpotOnly(grid, { widthIn: size.widthIn, heightIn: size.heightIn + ENLARGED_CAPTION_IN });
+  return spot ? { xIn: spot.xIn, yIn: spot.yIn } : null;
 }
 
 /** The model's spot for a new view of this size on the Sheet. */

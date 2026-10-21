@@ -144,7 +144,7 @@ import { commandById, registerCommand, registerFinder, runCommand } from "./shel
 import { findItemCommands, hiddenDeviceWords } from "./shell/find-commands.ts";
 import { closetsOf } from "./document/links/types.ts";
 import { enlargedPlanApply } from "./sheet/enlarged-plan-bind.ts";
-import { installEnlargedPlanCommand } from "./sheet/enlarged-plan-command.ts";
+import { addPlanView, installEnlargedPlanCommand } from "./sheet/enlarged-plan-command.ts";
 import { installMenuCommands } from "./sheet/menu-commands.ts";
 import { CHROME_SURFACES } from "./shell/layout.ts";
 import { commandPrompt, finishDraw, isDrawTool, isTraceMode, resetDrawSession, setPolarLock, setSnapping, type DrawCommit, type DeskTool } from "./sheet/draw-ui.ts";
@@ -4848,6 +4848,15 @@ async function drawCommit(commit: DrawCommit): Promise<void> {
   }
   if (commit.type === "matchPoints") {
     await lineUpCommit(commit);
+    return;
+  }
+  const viewOn = selectedSheet();
+  if (commit.type === "drawView" && viewOn?.kind === "plan") {
+    // On a floor plan the View tool makes the same framed, scaled view as
+    // "Add a view" (AutoCAD's MVIEW). The draw tool's points are plan inches.
+    state.tool = "select";
+    resetDrawSession();
+    addPlanView(viewOn, commit.a, commit.b);
     return;
   }
 

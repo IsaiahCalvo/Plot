@@ -130,6 +130,13 @@ export function chooseClearSpot(grid: Occupancy, size: { widthIn: number; height
   return pool.reduce((best, item) => (item.reach < best.reach ? item : best)).box;
 }
 
+/** A spot where nothing is drawn, or null when no box of this size fits on clear paper. */
+export function clearSpotOnly(grid: Occupancy, size: { widthIn: number; heightIn: number }): Box | null {
+  if (size.widthIn > grid.area.widthIn || size.heightIn > grid.area.heightIn) return null;
+  const clear = candidates(grid, summed(grid), size).filter((item) => item.ink <= CLEAR);
+  return clear.length > 0 ? clear.reduce((best, item) => (item.reach < best.reach ? item : best)).box : null;
+}
+
 /**
  * The spot for a new Notes frame. The first size with a clear spot wins, at
  * its clear spot nearest the title block. With no clear spot at any size (a
