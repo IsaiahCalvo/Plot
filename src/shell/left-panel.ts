@@ -115,9 +115,8 @@ function memo(last: PaneMemo | null, from: readonly unknown[], build: () => stri
   return last && last.from.length === from.length && last.from.every((value, i) => value === from[i]) ? last : { from, html: build() };
 }
 
-/** The Typicals pane; the rail shows and hides panes without a repaint, so it is always built. */
+/** The Typicals pane. */
 function typicalsPane(input: LeftPanelInput): string {
-  rememberTypicalsDocument(input.document);
   const edit = !input.busy && saveState.get() !== "readonly";
   const { openId, libraryOpen, cablesOpen, libraryQuery } = typicalsPaneState;
   typicalsMemo = memo(typicalsMemo, [input.document, edit, openId, libraryOpen, cablesOpen, libraryQuery], () => renderTypicalsPaneHtml(input.document, edit));
@@ -126,11 +125,18 @@ function typicalsPane(input: LeftPanelInput): string {
 
 /** The Closets pane: closets, backbones, floor rules and the riser filter. */
 function closetsPane(input: LeftPanelInput): string {
-  rememberClosetsDocument(input.document, input.sheet);
   const edit = !input.busy && saveState.get() !== "readonly";
   closetsMemo = memo(closetsMemo, [input.document, input.sheet, edit], () => renderClosetsPaneHtml(input.document, input.sheet, edit));
   return closetsMemo.html;
 }
+
+/**
+ * A shut pane's slots go out empty but for this mark: two thirds of the page
+ * was panes nobody could see (1,255 nodes in Typicals alone), and every
+ * lookup on a Sheet switch walked them, about half its 250 ms (2026-10-21).
+ * Opening one paints again to build it (`paneWantsBuild`).
+ */
+export const UNBUILT_PANE = `<i hidden data-pane-unbuilt></i>`;
 
 export function renderLeftSideHtml(input: LeftPanelInput): string {
   const open = chromeState().leftPanel;
@@ -142,44 +148,51 @@ export function renderLeftSideHtml(input: LeftPanelInput): string {
   const addSheet = firstTitled
     ? `<button type="button" class="icon-btn" data-add-sheet-menu ${input.busy ? "disabled" : ""} ${tipAttrs("Add a Sheet")}>${icon("plus")}</button>`
     : "";
+  // Only the open pane's slots are filled.
+  const fill = (pane: LeftPane, name: string, build: () => string): string => slot(name, pane === open ? build() : UNBUILT_PANE);
+  // The rail's panes remember their job even shut: their clicks read it.
+  const typicals = (): string => typicalsPane(input);
+  const closets = (): string => closetsPane(input);
+  rememberTypicalsDocument(input.document);
+  rememberClosetsDocument(input.document, input.sheet);
   // W3's lists carry their own 10px inset, so they mount with no pane padding.
   const panes: readonly { name: LeftPane; html: string }[] = [
     {
       name: "sheets",
-      html: `${head("Sheets", addSheet)}<div class="pane-body is-flush">${slot("sheets-list", renderSheetsListHtml({ document: input.document, selectedSheetId: input.sheet?.id ?? null, busy: input.busy }))}</div>`,
+      html: `${head("Sheets", addSheet)}<div class="pane-body is-flush">${fill("sheets", "sheets-list", () => renderSheetsListHtml({ document: input.document, selectedSheetId: input.sheet?.id ?? null, busy: input.busy }))}</div>`,
     },
     {
       name: "layers",
-      html: `${head("Layers", input.sheet ? layersAddButtonHtml() : "")}<div class="pane-body is-flush">${slot("layers-list", input.sheet ? renderLayersPanelHtml({ document: input.document, sheet: input.sheet }) : noSheet)}</div>`,
+      html: `${head("Layers", input.sheet ? layersAddButtonHtml() : "")}<div class="pane-body is-flush">${fill("layers", "layers-list", () => (input.sheet ? renderLayersPanelHtml({ document: input.document, sheet: input.sheet }) : noSheet))}</div>`,
     },
     { name: "stencil", html: input.stencilHtml },
     {
       name: "schedules",
-      html: `${head("Schedules")}<div class="pane-body is-flush">${slot("schedules-list", renderSchedulesListHtml({ document: input.document, open: input.document.scheduleView ?? null }))}</div>`,
+      html: `${head("Schedules")}<div class="pane-body is-flush">${fill("schedules", "schedules-list", () => renderSchedulesListHtml({ document: input.document, open: input.document.scheduleView ?? null }))}</div>`,
     },
     {
       name: "typicals",
-      html: `${head("Typicals")}<div class="pane-body is-flush">${slot("typicals-pane", typicalsPane(input))}</div>`,
+      html: `${head("Typicals")}<div class="pane-body is-flush">${fill("typicals", "typicals-pane", typicals)}</div>`,
     },
     {
       name: "closets",
-      html: `${head("Closets")}<div class="pane-body is-flush">${slot("closets-pane", closetsPane(input))}</div>`,
+      html: `${head("Closets")}<div class="pane-body is-flush">${fill("closets", "closets-pane", closets)}</div>`,
     },
     {
       name: "links",
-      html: `${head("Links")}<div class="pane-body is-flush">${slot("links-list", renderLinksListHtml(input.document))}</div>`,
+      html: `${head("Links")}<div class="pane-body is-flush">${fill("links", "links-list", () => renderLinksListHtml(input.document))}</div>`,
     },
     {
       name: "notes",
-      html: `${head("Notes")}<div class="pane-body is-flush">${slot("notes-list", input.sheet ? renderNotesListHtml({ sheet: input.sheet, pendingMarkerNoteId: input.pendingMarkerNoteId, pendingMarkerPuff: input.pendingMarkerPuff, selectedNoteId: highlightedNoteId(input.document.selection, input.sheet.markers), refs: input.document }) : noSheet)}</div>`,
+      html: `${head("Notes")}<div class="pane-body is-flush">${fill("notes", "notes-list", () => (input.sheet ? renderNotesListHtml({ sheet: input.sheet, pendingMarkerNoteId: input.pendingMarkerNoteId, pendingMarkerPuff: input.pendingMarkerPuff, selectedNoteId: highlightedNoteId(input.document.selection, input.sheet.markers), refs: input.document }) : noSheet))}</div>`,
     },
     {
       name: "markups",
-      html: `${head("Markups")}<div class="pane-body is-flush">${slot("markups-list", renderMarkupsListHtml({ document: input.document, sheet: input.sheet }))}</div>`,
+      html: `${head("Markups")}<div class="pane-body is-flush">${fill("markups", "markups-list", () => renderMarkupsListHtml({ document: input.document, sheet: input.sheet }))}</div>`,
     },
     {
       name: "history",
-      html: `${head("History", slot("history-head", historyHeadHtml()))}<div class="pane-body is-flush">${slot("history-list", renderHistoryListHtml())}</div>`,
+      html: `${head("History", slot("history-head", historyHeadHtml()))}<div class="pane-body is-flush">${fill("history", "history-list", renderHistoryListHtml)}</div>`,
     },
   ];
   const body = panes
@@ -193,4 +206,13 @@ export function renderLeftSideHtml(input: LeftPanelInput): string {
       ${body}
       ${leftPanelResizeHtml()}
     </div>`;
+}
+
+/**
+ * The rail opened a pane the last paint left empty: paint again, in this
+ * task, so its rows are in before the frame is drawn. True when it asked.
+ */
+export function paneWantsBuild(frame: ParentNode): boolean {
+  const open = chromeState().leftPanel;
+  return open !== null && frame.querySelector(`[data-left-pane="${open}"] [data-pane-unbuilt]`) !== null;
 }

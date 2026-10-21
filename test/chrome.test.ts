@@ -309,10 +309,15 @@ describe("the rail and the panels", () => {
     const open = leftSide();
     expect(open).not.toMatch(/data-left-pane="layers"[^>]*hidden/);
     expect(open).toMatch(/data-left-panel="layers" aria-pressed="true"/);
-    expect(open).toContain('data-open-schedule="camera"');
-    expect(open).toContain('data-open-schedule="door"');
-    expect(open).toContain('data-open-schedule="patching"');
-    toggleLeftPanel("layers");
+    // Only the open pane is built; a shut one carries the mark that builds it when opened.
+    expect(open).toMatch(/data-left-pane="schedules"[^>]*hidden>[\s\S]*?data-pane-unbuilt/);
+    toggleLeftPanel("schedules");
+    const schedules = leftSide();
+    expect(schedules).not.toMatch(/data-left-pane="schedules"[^>]*hidden/);
+    expect(schedules).toContain('data-open-schedule="camera"');
+    expect(schedules).toContain('data-open-schedule="door"');
+    expect(schedules).toContain('data-open-schedule="patching"');
+    toggleLeftPanel("schedules");
     expect(chromeState().leftPanel).toBeNull();
   });
 

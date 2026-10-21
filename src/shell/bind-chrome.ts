@@ -13,6 +13,7 @@ import {
 import { applyZoomChoice, refreshZoomReadout } from "./zoom-control.ts";
 import { refreshStatusStrip } from "./status-strip.ts";
 import { placeFlyouts } from "./flyouts.ts";
+import { paneWantsBuild } from "./left-panel.ts";
 import { matchesShortcut, type ShortcutId } from "./keymap.ts";
 import { bindTooltips, hideTooltip } from "./tooltip.ts";
 import { bindLeftPanelResize } from "./panel-resize.ts";
@@ -536,7 +537,18 @@ export function applyChromeState(root: ParentNode = document): void {
   if (state.commandLine.open) {
     focusCommandLine(frame);
   }
+  // A pane opened in place was left empty by the last paint (left-panel.ts).
+  if (!buildingPane && paneWantsBuild(frame)) {
+    buildingPane = true;
+    try {
+      repaintApp.peek()?.();
+    } finally {
+      buildingPane = false;
+    }
+  }
 }
+
+let buildingPane = false;
 
 /**
  * How much of the canvas a floating surface stands on, so Fit sheet puts the

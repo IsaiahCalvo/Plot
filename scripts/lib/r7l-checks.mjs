@@ -76,7 +76,8 @@ function onStroke(page, frac) {
 
 const grips = (page) => page.evaluate((id) => document.querySelectorAll(`.handle-vertex[data-handle-shape="${id}"]`).length, POLY);
 const menu = (page) => page.locator(".canvas-menu:not(.is-sub) .menu-item").allTextContents();
-const lastStep = (page) => page.evaluate(() => [...document.querySelectorAll(".hl-row")].map((row) => row.textContent.replace(/\s+/g, " ").trim()).pop() ?? "");
+// The History pane is built only while open, so the last step is read off the Undo button's name.
+const lastStep = (page) => page.evaluate(() => document.querySelector('.panel-head [data-history="undo"]')?.getAttribute("aria-label") ?? "");
 
 export async function checkVertexMenu(ctx, page, width) {
   await seedPolyline(ctx.baseUrl);
