@@ -248,12 +248,29 @@ export function rememberCamera(sheetId: string, camera: DeskCamera): void {
   cameras.set(sheetId, camera);
 }
 
+/** Where each Sheet's desk and paper sat on screen when Fit sheet last fitted it. */
+const fitHolds = new Map<string, { readonly rect: DeskRect; readonly paperLeft: number; readonly paperTop: number; readonly zoom: number }>();
+type DeskRect = { readonly left: number; readonly right: number; readonly height: number };
+
+/**
+ * A left panel (the Stencil, Typicals, Sheets, Layers) opened or closed beside
+ * the desk: only the desk's left edge moved. The paper then holds still on
+ * screen at the same zoom, as it already does under 1280 where the panel
+ * stands over it (critique 4, finding 12), and as AutoCAD keeps VIEWSIZE when a
+ * docked palette narrows the drawing area. Refitting shrank the Sheet each time
+ * a pane opened (full job walk, 2026-10-21).
+ */
+function onlyLeftEdge(was: DeskRect, now: DeskRect): boolean {
+  return was.height === now.height && Math.abs(was.right - now.right) < 1;
+}
+
 /**
  * Forget every Sheet's view when another job opens. They are kept by Sheet id,
  * and every job has a B1: a new job's floor plan showed the last job's
  * Viewport zoom (full job walk, 2026-10-21).
  */
 export function forgetDeskViews(): void {
+  fitHolds.clear();
   cameras.clear();
   viewportCams.clear();
   mainCams.clear();
@@ -986,6 +1003,10 @@ export function bindDesk(input: {
     return true;
   };
 
+  const rectNow = (): DeskRect => {
+    const box = desk.getBoundingClientRect();
+    return { left: box.left, right: box.right, height: desk.clientHeight };
+  };
   const publish = (): void => {
     noteCenter();
     cameraStore.set({
@@ -995,6 +1016,28 @@ export function bindDesk(input: {
       scrollTop: desk.scrollTop,
       fitted: camera.fitted === true,
     });
+  };
+
+  /**
+   * At Fit sheet, when only the desk's left edge moved since the fit (a left
+   * panel opened or closed), put the paper back where the fit put it on
+   * screen, at the fit's zoom. False when that does not apply; the caller fits.
+   */
+  const holdFit = (): boolean => {
+    const held = fitHolds.get(sheet.id);
+    if (!held || pinned() || input.focus === "titleBlock" || Math.abs(held.zoom - camera.zoom) > 1e-9) return false;
+    const now = rectNow();
+    if (!onlyLeftEdge(held.rect, now)) return false;
+    sizePaper(camera.zoom);
+    // Screen positions, not scroll offsets: a desk of another width has another overscroll margin.
+    const at = paperSlot.getBoundingClientRect();
+    desk.scrollLeft += at.left - held.paperLeft;
+    desk.scrollTop += at.top - held.paperTop;
+    camera = { ...camera, scrollLeft: desk.scrollLeft, scrollTop: desk.scrollTop };
+    rememberCamera(sheet.id, camera);
+    publish();
+    bars?.refresh();
+    return true;
   };
 
   /** §7.3 — the graphite margin is part of the scrollable content. */
@@ -1148,6 +1191,9 @@ export function bindDesk(input: {
     const scrollTop = phone && shownH < viewH - top ? Math.max(0, placed.y + (box ? box.y * PX_PER_IN * zoom : 0) - top) : centered.scrollTop;
     camera = { zoom, scrollLeft: centered.scrollLeft, scrollTop, fitted };
     applyCamera();
+    const at = paperSlot.getBoundingClientRect();
+    if (fitted && !box) fitHolds.set(sheet.id, { rect: rectNow(), paperLeft: at.left, paperTop: at.top, zoom });
+    else fitHolds.delete(sheet.id);
     flash();
   };
 
@@ -1369,6 +1415,7 @@ export function bindDesk(input: {
       quietBars = true;
       bars?.hush();
       try {
+        if (camera.fitted && !layoutMoved(sheet.id) && holdFit()) return;
         if (camera.fitted || layoutMoved(sheet.id)) {
           if (!fitPlanForPhone()) fitSheet();
           return;
@@ -1435,8 +1482,11 @@ export function bindDesk(input: {
       camera = cameraFor(sheet.id);
       applyCamera();
       // A paint that opened or closed a panel hands us a desk of another width:
-      // at Fit it fits again, otherwise the center point holds.
-      if (camera.fitted || layoutMoved(sheet.id)) {
+      // at Fit it fits again, otherwise the center point holds. A left panel
+      // alone holds the paper still (holdFit).
+      if (camera.fitted && !layoutMoved(sheet.id) && holdFit()) {
+        // Held where Fit sheet put it.
+      } else if (camera.fitted || layoutMoved(sheet.id)) {
         if (!fitPlanForPhone()) fitSheet();
       } else {
         recenter();
@@ -1562,36 +1612,18 @@ export function bindDesk(input: {
     // A ResizeObserver always fires once when it starts observing, and every
     // re-render starts a new one. Refitting on that first call would throw away
     // the scroll position on every keystroke, so only a real size change counts.
-    const measure = () => {
-      const box = desk.getBoundingClientRect();
-      return { width: desk.clientWidth, height: desk.clientHeight, left: box.left, right: box.right };
-    };
-    let seen: { width: number; height: number; left: number; right: number } | null = measure();
+    let seen: { width: number; height: number } | null = { width: desk.clientWidth, height: desk.clientHeight };
     const observer = new ResizeObserver(() => {
       if (!desk.isConnected) {
         observer.disconnect();
         return;
       }
-      const size = measure();
-      const was = seen;
-      const changed = !was || was.width !== size.width || was.height !== size.height;
+      const size = { width: desk.clientWidth, height: desk.clientHeight };
+      const changed = !seen || seen.width !== size.width || seen.height !== size.height;
       seen = size;
-      if (!changed) return;
-      // A left panel (the Stencil, Sheets, Layers) opened or closed beside the
-      // desk: only its left edge moved. The paper holds still on screen at the
-      // same zoom, as it already does under 1280 where the panel stands over it
-      // (critique 4, finding 12), and as AutoCAD keeps VIEWSIZE when a docked
-      // palette narrows the drawing area. Refitting shrank the Sheet on every
-      // Stencil click (full job walk, 2026-10-21).
-      if (was && started && !pinned() && camera.fitted && input.focus !== "titleBlock" && was.height === size.height && Math.abs(was.right - size.right) < 1 && Math.abs(was.left - size.left) >= 1) {
-        desk.scrollLeft = camera.scrollLeft + (size.left - was.left);
-        camera = { ...camera, scrollLeft: desk.scrollLeft };
-        rememberCamera(sheet.id, camera);
-        publish();
-        bars?.refresh();
-        return;
+      if (changed) {
+        api.refit();
       }
-      api.refit();
     });
     observer.observe(desk);
   }
