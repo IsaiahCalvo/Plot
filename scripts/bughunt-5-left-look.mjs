@@ -30,7 +30,7 @@ await page.waitForTimeout(1500);
 // Give one B01 Device the long tag and put a wide callout on B01, as saved work.
 // The samples live in memory until the first edit, so start from the seed file.
 const sheetId = await page.evaluate(async ({ key, school, long }) => {
-  const all = JSON.parse(localStorage.getItem(key) ?? "{}");
+  const all = JSON.parse(globalThis.__plotSiteJobs ? JSON.stringify(globalThis.__plotSiteJobs()) : localStorage.getItem(key) ?? "{}");
   all[school] ??= await (await fetch("seed/sample-school.json")).json();
   const job = all[school];
   const sheets = job.sections.flatMap((s) => s.sheets);

@@ -45,7 +45,7 @@ async function phoneWalk(t) {
   const { page, check, shot } = t;
   await page.evaluate(async (key) => {
     // The site keeps a job only after its first edit: start from the seed it opened.
-    const all = JSON.parse(localStorage.getItem(key) ?? "{}");
+    const all = JSON.parse(globalThis.__plotSiteJobs ? JSON.stringify(globalThis.__plotSiteJobs()) : localStorage.getItem(key) ?? "{}");
     const job = all["Sample School/Sample School.plt"] ?? (await (await fetch("seed/sample-school.json")).json());
     all["Sample School/Sample School.plt"] = job;
     const sheet = job.sections.flatMap((s) => s.sheets).find((s) => s.id === "B1");

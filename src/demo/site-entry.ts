@@ -18,7 +18,8 @@ const SAMPLES = [
 function firstVisit(): boolean {
   if (new URLSearchParams(window.location.search).has("reset")) return true;
   try {
-    return localStorage.getItem(`${PREFIX}.plots.v1`) === null;
+    // The jobs moved to IndexedDB (demo-idb.ts); the revisions stay here and say a save happened.
+    return localStorage.getItem(`${PREFIX}.plots.v1`) === null && localStorage.getItem(`${PREFIX}.revisions.v1`) === null;
   } catch {
     return true;
   }
@@ -48,7 +49,7 @@ async function loadSamples(): Promise<Record<string, unknown>> {
   return seeds;
 }
 
-installDemoApi({
+await installDemoApi({
   seeds: await loadSamples(),
   open: { jobFolder: "Sample School", openPath: SAMPLES[0][0], selectedSheetId: "B1" },
   keyPrefix: PREFIX,

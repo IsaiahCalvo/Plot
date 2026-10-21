@@ -19,7 +19,7 @@ try {
   await page.waitForSelector(".app.has-project", { timeout: 30000 });
   await page.evaluate(
     ({ store, key, doc }) => {
-      const all = JSON.parse(localStorage.getItem(store) ?? "{}");
+      const all = JSON.parse(globalThis.__plotSiteJobs ? JSON.stringify(globalThis.__plotSiteJobs()) : localStorage.getItem(store) ?? "{}");
       all[key] = { ...doc, lastOpenSheetId: "B1" };
       localStorage.setItem(store, JSON.stringify(all));
     },

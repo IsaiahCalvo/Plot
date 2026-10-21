@@ -103,7 +103,7 @@ if (step === "flow") {
   await page.keyboard.press("Escape");
   await page.evaluate((path) => {
     const key = "plot.site.plots.v1";
-    const store = JSON.parse(localStorage.getItem(key));
+    const store = JSON.parse(globalThis.__plotSiteJobs ? JSON.stringify(globalThis.__plotSiteJobs()) : localStorage.getItem(key));
     const job = store[path];
     const cam = job.devices.find((d) => d.blockId === "block-c");
     cam.fields = { ...(cam.fields ?? {}), model: "CD53" };

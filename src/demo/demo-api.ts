@@ -17,6 +17,8 @@ import { parseWiring } from "../document/typical-wiring-parse.ts";
 import { parseCableTypes } from "../document/cable-types.ts";
 import { parseToolSettings } from "../document/tool-settings.ts";
 import { createBackupWriter, whenIdle, type Backups } from "./demo-backups.ts";
+import { askToKeep, openBigKeeps, type BigKeeps } from "./demo-idb.ts";
+import { saveState } from "../shell/contracts.ts";
 
 /** What a build seeds: each sample job by its `<job folder>/<file>.plt` path, and where the first visit opens. */
 export type DemoOptions = {
@@ -124,7 +126,7 @@ let memoryRevs: Revs = {};
 
 function readRevs(): Revs {
   // This tab saved last and has not written it yet: its memory is the newest copy.
-  if (unwritten) return memoryRevs;
+  if (unwritten || revsPending) return memoryRevs;
   try {
     const raw = localStorage.getItem(REVS_KEY) ?? "{}";
     if (raw !== seenRevs) {
@@ -153,6 +155,7 @@ function writeRevs(revs: Revs): void {
  * so another tab that sees a new revision reads the jobs that go with it.
  */
 let unwritten = false;
+let revsPending = false;
 
 function noteUnwritten(): void {
   if (unwritten) return;
@@ -164,15 +167,21 @@ export function writeStore(): void {
   if (!unwritten) return;
   unwritten = false;
   try {
-    if (memory) localStorage.setItem(STORE_KEY, JSON.stringify(memory));
+    if (memory) big.setItem(STORE_KEY, JSON.stringify(memory));
   } catch {
     // Storage full or blocked: keep working from memory for this visit.
   }
-  try {
-    localStorage.setItem(REVS_KEY, seenRevs);
-  } catch {
-    // Kept in memory.
-  }
+  // The revisions go down once the jobs are written, so another tab that sees them reads the jobs that go with them.
+  const revs = seenRevs;
+  revsPending = true;
+  void big.settled().then(() => {
+    try {
+      localStorage.setItem(REVS_KEY, revs);
+    } catch {
+      // Kept in memory.
+    }
+    if (!unwritten) revsPending = false;
+  });
 }
 
 function nextRev(): string {
@@ -180,7 +189,15 @@ function nextRev(): string {
 }
 
 /** Backups are written when the browser is idle, not inside the save (demo-backups.ts). */
-const backups = createBackupWriter({ storageKey: () => BACKUPS_KEY, kept: BACKUPS_KEPT });
+/** The jobs and their backups, in IndexedDB (demo-idb.ts); localStorage until `installDemoApi` opens them. */
+let big: BigKeeps = {
+  getItem: (k) => localStorage.getItem(k),
+  setItem: (k, v) => localStorage.setItem(k, v),
+  removeItem: (k) => localStorage.removeItem(k),
+  refresh: async () => undefined,
+  settled: async () => undefined,
+};
+const backups = createBackupWriter({ storageKey: () => BACKUPS_KEY, kept: BACKUPS_KEPT, storage: () => big });
 
 function readBackups(): Backups {
   return backups.read();
@@ -195,7 +212,7 @@ function load(): Store {
   if (memory) return memory;
   let fresh = false;
   try {
-    const raw = localStorage.getItem(STORE_KEY);
+    const raw = big.getItem(STORE_KEY);
     fresh = raw === null;
     memory = raw ? (JSON.parse(raw) as Store) : {};
   } catch {
@@ -295,6 +312,9 @@ async function body(init?: RequestInit): Promise<Record<string, unknown>> {
 
 async function handle(url: string, init?: RequestInit): Promise<Response> {
   const method = (init?.method ?? "GET").toUpperCase();
+  readRevs();
+  // Another tab saved: read its jobs again before answering.
+  if (!memory) await big.refresh(STORE_KEY);
   const store = load();
   if (method === "GET" && url === "/api/jobs-root") return json(200, { jobsRoot: options.jobsRoot ?? "Demo (saved in this browser)" });
   if (method === "GET" && url === "/api/jobs") return json(200, { jobFolders: folders(store) });
@@ -351,6 +371,17 @@ async function handle(url: string, init?: RequestInit): Promise<Response> {
     persist({ ...store, [path]: document });
     writeRevs({ ...readRevs(), [path]: revision });
     noteLastOpen(path);
+    if (failed.has("jobs")) {
+      // The last write did not fit: this save waits for its own write and says how it went,
+      // so the app's Not saved banner and its retries take over from ours.
+      writeStore();
+      await big.settled();
+      if (failed.has("jobs")) {
+        appTold = true;
+        showSaveTrouble();
+        return json(507, { error: `${NO_ROOM} Delete jobs you no longer need, or free up space on this computer` });
+      }
+    }
     return json(200, b.lean === true ? { path, revision } : { document, path, revision });
   }
   if (method === "POST" && url === "/api/plots/open") {
@@ -455,7 +486,57 @@ function resetIfAsked(): void {
   history.replaceState(null, "", `${window.location.pathname}${rest ? `?${rest}` : ""}${window.location.hash}`);
 }
 
-export function installDemoApi(next: DemoOptions): void {
+/**
+ * Says so on the page when a save cannot be written, instead of losing it
+ * quietly: the backups used to be dropped without a word when the browser's
+ * room ran out (2026-10-21). It goes away once a later save is written.
+ */
+const failed = new Set<"jobs" | "backups">();
+/** A save answered Not saved: the app's own banner says it, with its retries, so ours steps aside. */
+let appTold = false;
+
+function showSaveTrouble(): void {
+  let banner = window.document.querySelector<HTMLElement>("[data-save-trouble]");
+  if (failed.size === 0 || (failed.has("jobs") && appTold)) {
+    banner?.remove();
+    return;
+  }
+  const words = failed.has("jobs")
+    ? `${NO_ROOM} Your latest changes stay while this tab is open. Delete jobs you no longer need, or free up space on this computer, then make any change to save again.`
+    : "This browser has no room left for backup copies of your jobs. Your jobs still save; only the backups stopped. Delete jobs you no longer need, or free up space on this computer.";
+  if (!banner) {
+    banner = window.document.createElement("div");
+    banner.className = "load-banner";
+    banner.setAttribute("role", "alert");
+    banner.dataset.saveTrouble = "";
+    const text = window.document.createElement("span");
+    const close = window.document.createElement("button");
+    close.type = "button";
+    close.textContent = "OK";
+    close.addEventListener("click", () => banner?.remove());
+    banner.append(text, close);
+    window.document.body.append(banner);
+  }
+  banner.querySelector("span")!.textContent = words;
+}
+
+const NO_ROOM = "This browser has no room left to save your jobs.";
+
+function keepFailed(which: string): void {
+  const jobs = which !== BACKUPS_KEY;
+  failed.add(jobs ? "jobs" : "backups");
+  // The save already answered Saved: the title's word turns to Not saved now.
+  if (jobs) saveState.set("failed");
+  showSaveTrouble();
+}
+
+function keepWritten(which: string): void {
+  if (which !== BACKUPS_KEY) appTold = false;
+  if (!failed.delete(which === BACKUPS_KEY ? "backups" : "jobs")) return;
+  showSaveTrouble();
+}
+
+export async function installDemoApi(next: DemoOptions): Promise<void> {
   options = next;
   if (next.keyPrefix) {
     STORE_KEY = key("plots.v1");
@@ -466,7 +547,16 @@ export function installDemoApi(next: DemoOptions): void {
     TOOLS_KEY = key("tool-settings.v1");
     LAST_KEY = key("last-open.v1");
   }
+  const reset = new URLSearchParams(window.location.search).has("reset");
   resetIfAsked();
+  big = await openBigKeeps([STORE_KEY, BACKUPS_KEY], { fail: keepFailed, ok: keepWritten });
+  if (reset) {
+    big.removeItem(STORE_KEY);
+    big.removeItem(BACKUPS_KEY);
+  }
+  askToKeep();
+  // For walk scripts: the jobs as this tab holds them (they no longer sit in localStorage).
+  (globalThis as { __plotSiteJobs?: () => Store }).__plotSiteJobs = () => load();
   // A backup noted but not yet written goes down before the page does.
   window.addEventListener("pagehide", () => {
     writeStore();

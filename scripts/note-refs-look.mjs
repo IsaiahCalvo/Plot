@@ -187,7 +187,7 @@ async function draftAndPaperLook() {
 /** The Sample School as a job saved before live numbers: typed numbers in B01's notes 1 and 2, no mark. */
 async function makeOldJob() {
   await page.evaluate(([key, school]) => {
-    const store = JSON.parse(localStorage.getItem(key));
+    const store = JSON.parse(globalThis.__plotSiteJobs ? JSON.stringify(globalThis.__plotSiteJobs()) : localStorage.getItem(key));
     const job = store[school];
     delete job.notesLive;
     const b1 = job.sections.flatMap((s) => s.sheets).find((s) => s.id === "B1");

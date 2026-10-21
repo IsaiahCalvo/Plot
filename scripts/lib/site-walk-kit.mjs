@@ -1,11 +1,13 @@
 // Shared pieces of the live test site walk (`scripts/site-walk.mjs`): read the
-// jobs the page keeps in this browser, wait for a save, and the desk moves.
+// jobs the page keeps in this browser (in IndexedDB since 2026-10-21, read
+// through the page's __plotSiteJobs), wait for a save, and the desk moves.
+// A job written to localStorage before a reload is taken over by the page.
 
 export const STORE = "plot.site.plots.v1";
 
 /** Every job the site keeps in this browser, by `<folder>/<file>.plt`. */
 export function jobs(page) {
-  return page.evaluate((key) => JSON.parse(localStorage.getItem(key) ?? "{}"), STORE);
+  return page.evaluate((key) => JSON.parse(globalThis.__plotSiteJobs ? JSON.stringify(globalThis.__plotSiteJobs()) : localStorage.getItem(key) ?? "{}"), STORE);
 }
 
 export async function waitForJobs(page, done, ms = 8000) {

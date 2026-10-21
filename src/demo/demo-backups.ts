@@ -34,7 +34,7 @@ export const whenIdle: Schedule = (run) => {
   else setTimeout(run, 250);
 };
 
-export function createBackupWriter(input: { storageKey: () => string; kept: number; schedule?: Schedule; storage?: () => Storage }): BackupWriter {
+export function createBackupWriter(input: { storageKey: () => string; kept: number; schedule?: Schedule; storage?: () => Pick<Storage, "getItem" | "setItem" | "removeItem"> }): BackupWriter {
   const storage = input.storage ?? (() => localStorage);
   const schedule = input.schedule ?? whenIdle;
   let pending: Pending[] = [];

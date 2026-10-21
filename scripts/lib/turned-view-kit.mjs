@@ -43,7 +43,7 @@ export async function turnView(page, deg) {
   await page.waitForTimeout(600);
   for (let attempt = 0; attempt < 3; attempt += 1) {
     await page.evaluate(({ key, file, deg }) => {
-      const all = JSON.parse(localStorage.getItem(key));
+      const all = JSON.parse(globalThis.__plotSiteJobs ? JSON.stringify(globalThis.__plotSiteJobs()) : localStorage.getItem(key));
       const sheet = all[file].sections.flatMap((s) => s.sheets).find((s) => s.id === "B1");
       sheet.enlargedPlans[0].rotationDeg = deg;
       localStorage.setItem(key, JSON.stringify(all));

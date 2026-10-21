@@ -14,7 +14,7 @@ export async function savedJob(page, name = "Sample School") {
   const read = () =>
     page.evaluate((name) => {
       try {
-        const store = JSON.parse(localStorage.getItem("plot.site.plots.v1") ?? "{}");
+        const store = JSON.parse(globalThis.__plotSiteJobs ? JSON.stringify(globalThis.__plotSiteJobs()) : localStorage.getItem("plot.site.plots.v1") ?? "{}");
         return Object.values(store).find((doc) => doc?.project?.name === name) ?? null;
       } catch {
         return null;
