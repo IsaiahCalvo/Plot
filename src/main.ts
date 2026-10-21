@@ -757,10 +757,10 @@ function toastWorthy(message: string, kind: "ok" | "error"): boolean {
   if (/^(Row (moved|shows|hidden) on the Legend|Legend row renamed|Legend row uses Plot's words|That symbol prints (as a plain line symbol|in EDC's colors))$/.test(message)) {
     return false;
   }
-  // A closet or backbone row appears or goes in the Closets pane, and a Device
-  // picked from a list opens its Sheet with it picked: both show where he looks
-  // (full job walk, 2026-10-21).
-  if (/^(Closet (added|deleted)|Main closet set|Backbone (added|deleted))$/.test(message) || /^[A-Z][A-Z0-9]*-[A-Z0-9-]+ on [A-Z]+\d+$/.test(message)) {
+  // A closet, backbone or Typical part row appears or goes in its pane, a
+  // Typical's field redraws its detail Sheet, and a Device picked from a list
+  // opens its Sheet with it picked: all show where he looks (full job walk, 2026-10-21).
+  if (/^(Closet (added|deleted)|Main closet set|Backbone (added|deleted)|Typical saved|Part (added|deleted))$/.test(message) || /^[A-Z][A-Z0-9]*-[A-Z0-9-]+ on [A-Z]+\d+$/.test(message)) {
     return false;
   }
   // A new Layer opens its name for typing in the list, which says it (UI audit 35).
