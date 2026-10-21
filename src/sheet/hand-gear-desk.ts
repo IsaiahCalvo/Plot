@@ -152,7 +152,7 @@ function startDrag(event: PointerEvent, svg: SVGSVGElement, hit: SVGRectElement)
   const putBack = (): void => {
     stop();
     if (shown !== null) paintLive(svg, sheet, null, null);
-    setHandPick({ sheetId: sheet.id, boxId: box.id });
+    setHandPick({ sheetId: sheet.id, boxId: box.id }, false);
   };
   const done = (e: PointerEvent): void => {
     if (pending) paint();
@@ -162,7 +162,9 @@ function startDrag(event: PointerEvent, svg: SVGSVGElement, hit: SVGRectElement)
       else putBack();
       return;
     }
-    setHandPick({ sheetId: sheet.id, boxId: box.id });
+    // Moved, it stays picked for the arrows and Delete, but its card stays shut: it came up
+    // over the boxes beside it after every drag (riser walk, 2026-10-21). A click opens it.
+    setHandPick({ sheetId: sheet.id, boxId: box.id }, false);
     const ok = runHand([{ type: "moveHandBox", sheetId: sheet.id, box: box.id, xIn: last.real.x, yIn: last.real.y }], "Move a box", landedWords(sheet, box.tag || part.label, last.at));
     if (!ok) putBack();
   };

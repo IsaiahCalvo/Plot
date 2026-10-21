@@ -23,7 +23,10 @@ function onDesk(): Sheetish | null {
 function add(sheet: Sheetish, ref: PartRef, part: HandPart, xIn: number, yIn: number, at: Landing, dropped: boolean): void {
   const rack = at.rack ? { rack: at.rack.box, u: at.rack.u } : {};
   const name = nextTag(sheet.handLayout, part.prefix) || part.label;
-  const said = at.said ?? (at.rack ? landedWords(sheet, name, at).replace(" sits", " went") : dropped ? `Added ${name}` : `Added ${name}. Drag it where it goes.`);
+  // A drop shows where it landed, so it says so quietly ("Dropped", main.ts), as a Visio drop says nothing.
+  // A part added with a click still says where it went, since he did not choose the spot (riser walk, 2026-10-21).
+  const landed = at.rack ? landedWords(sheet, name, at).replace(" sits", "") : name;
+  const said = at.said ?? (dropped ? `Dropped ${landed}` : at.rack ? landed.replace(" in ", " went in ") : `Added ${name}. Drag it where it goes.`);
   // The new box is not picked: its card would stand over the boxes beside it while he keeps dropping.
   setHandPick(null);
   runHand([{ type: "addHandBox", sheetId: sheet.id, part: ref, xIn, yIn, ...rack }], "Add a box", said);
