@@ -110,8 +110,19 @@ export function rememberLinksDocument(doc: PlotDocument): void {
   lastDoc = doc;
 }
 
+/** One pane per job object: every paint builds the hidden pane too, and a tool button or a Sheet switch leaves the job alone. */
+const built = new WeakMap<PlotDocument, string>();
+
 export function renderLinksListHtml(doc: PlotDocument): string {
   lastDoc = doc;
+  const hit = built.get(doc);
+  if (hit !== undefined) return hit;
+  const html = buildLinksList(doc);
+  built.set(doc, html);
+  return html;
+}
+
+function buildLinksList(doc: PlotDocument): string {
   const found = modelFindings(doc);
   const targets = targetsOf(doc);
   const row = (item: ModelFinding): string => rowHtml(item, doc, targets);
