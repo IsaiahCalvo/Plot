@@ -107,7 +107,8 @@
   position: absolute;
   display: none;
   box-sizing: border-box;
-  transform: translate(-50%, -50%);
+  /* --handle-zoom-k: one size on screen mid-zoom (end of this file). */
+  transform: translate(-50%, -50%) scale(var(--handle-zoom-k, 1));
   z-index: 3;
   width: calc(var(--hw, 11) * var(--kit-f, 1) * 1px / var(--desk-zoom, 1));
   height: calc(var(--hh, 11) * var(--kit-f, 1) * 1px / var(--desk-zoom, 1));
@@ -153,4 +154,17 @@
 /* The Device frame's layer passes presses only to its handles. */
 .resize-layer .kit-pad {
   pointer-events: auto;
+}
+
+/* Grabbers keep one screen size while the sheet zooms, as in Survey
+   (liveHandleZoom.js, styles.css): desk.ts writes --handle-zoom-k on a layer
+   that holds handles until the layer is drawn again for the new zoom. Each
+   grabber scales about its own middle, so it stays on its point. The diamond
+   carries its own rotate transform, so it is left out. */
+:is(.handle, .handle-grab):not(.handle-diamond, .kit-pin *),
+.kit-pin,
+.kit-rotate-icon-at {
+  transform-box: fill-box;
+  transform-origin: center;
+  transform: scale(var(--handle-zoom-k, 1));
 }

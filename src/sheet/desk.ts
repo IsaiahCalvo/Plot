@@ -14,6 +14,8 @@ import { defaultStroke } from "../document/shapes.ts";
 import { frameOf, holdDelta, placedDeviceBox } from "../document/frame-hold.ts";
 import type { VertexOp } from "../document/vertex-edit.ts";
 import {
+  MAX_ZOOM,
+  MIN_ZOOM,
   PX_PER_IN,
   centerScroll,
   clampZoom,
@@ -26,7 +28,8 @@ import {
   stepZoom,
 } from "./camera.ts";
 import { bindScrollbars, type ScrollbarHandle } from "./scrollbars.ts";
-import { createWheelRegimeLock, wheelIntent } from "./wheel.ts";
+import { WHEEL_SETTLE_MS, createWheelRegimeLock, wheelIntent } from "./wheel.ts";
+import { createZoomGlide, prefersReducedMotion, retargetZoomGlide, rubberZoom, stepZoomGlide, unrubberZoom, type GlideMode, type ZoomGlide } from "./zoom-glide.ts";
 import { kitFactor, padFactor } from "./handle-kit.ts";
 import { cullKitBoxes } from "./kit-html.ts";
 import type { DevicePin } from "../document/device.ts";
@@ -250,7 +253,7 @@ export function rememberCamera(sheetId: string, camera: DeskCamera): void {
 
 /** Where each Sheet's desk and paper sat on screen when Fit sheet last fitted it. */
 const fitHolds = new Map<string, { readonly rect: DeskRect; readonly paperLeft: number; readonly paperTop: number; readonly zoom: number }>();
-type DeskRect = { readonly left: number; readonly right: number; readonly height: number };
+type DeskRect = { readonly left: number; readonly right: number; readonly height: number; readonly windowHeight: number };
 
 /**
  * A left panel (the Stencil, Typicals, Sheets, Layers) opened or closed beside
@@ -262,6 +265,17 @@ type DeskRect = { readonly left: number; readonly right: number; readonly height
  */
 function onlyLeftEdge(was: DeskRect, now: DeskRect): boolean {
   return was.height === now.height && Math.abs(was.right - now.right) < 1;
+}
+
+/**
+ * A table or schedule docked at the bottom opened or closed: only the desk's
+ * bottom edge moved. The paper holds still the same way. Refitting shrank the
+ * plan from 31% to 13% the moment a table opened, then left it there when the
+ * table closed (2026-10-21).
+ */
+function onlyBottomEdge(was: DeskRect, now: DeskRect): boolean {
+  // A window made shorter is not a dock: that still fits again (AUDIT SC-8).
+  return was.windowHeight === now.windowHeight && Math.abs(was.left - now.left) < 1 && Math.abs(was.right - now.right) < 1;
 }
 
 /**
@@ -742,6 +756,31 @@ export function updateDeskLive(sheet: Sheet, document: PlotDocument): boolean {
   return true;
 }
 
+/**
+ * A pinch or Ctrl + wheel never zooms the whole page, as in Survey
+ * (PDFViewer.jsx `onDocumentWheel`). The app is the page: Chrome's page zoom
+ * blew up every panel, and over a window's dimmed backdrop a pinch did that
+ * instead of zooming the sheet. Over the backdrop the desk zooms as if the
+ * pinch were on it; anywhere else with no zoom of its own (a panel, the rail,
+ * a toolbar) the pinch does nothing.
+ */
+let deskWheel: { desk: HTMLElement; run: (event: WheelEvent) => void } | null = null;
+let pageZoomGuarded = false;
+function guardPageZoom(): void {
+  if (pageZoomGuarded || typeof document === "undefined") return;
+  pageZoomGuarded = true;
+  document.addEventListener(
+    "wheel",
+    (event) => {
+      if (!(event.ctrlKey || event.metaKey) || event.defaultPrevented) return;
+      event.preventDefault();
+      const target = event.target as Element | null;
+      if (target?.matches?.(".rw-backdrop") && deskWheel?.desk.isConnected) deskWheel.run(event);
+    },
+    { passive: false },
+  );
+}
+
 export function bindDesk(input: {
   root: HTMLElement;
   sheet: Sheet | null;
@@ -918,6 +957,40 @@ export function bindDesk(input: {
       }
     }
     if (live.document) layoutDeviceTags(desk, paperTagsFor(live.document, live.sheet, planTextNow(live.sheet)), planTextPending(live.sheet));
+    syncHandleZoom();
+  };
+
+  /**
+   * Survey's live handle zoom (liveHandleZoom.js): the handles are drawn for
+   * one zoom and only drawn again once the gesture rests, so between, they
+   * grew with the paper on a zoom in and snapped back after. Each grabber is
+   * scaled about its own middle by `--handle-zoom-k` instead, which keeps it
+   * one size on screen through the whole gesture. Only the layers that hold
+   * handles carry it, so the hundreds of Devices are not restyled.
+   */
+  const handleRatio = (zoom: number): number => kitFactor(zoom) / Math.max(zoom, MIN_ZOOM);
+  const writeHandleZoom = (el: Element, k: number): void => {
+    const style = (el as HTMLElement | SVGElement).style;
+    const value = Math.abs(k - 1) < 0.002 ? "" : String(Math.round(k * 10000) / 10000);
+    if (style.getPropertyValue("--handle-zoom-k") === value) return;
+    if (value) style.setProperty("--handle-zoom-k", value);
+    else style.removeProperty("--handle-zoom-k");
+  };
+  const syncHandleZoom = (): void => {
+    if (!desk.isConnected) return;
+    const live = layerZoomFor(sheet.id);
+    const svgK = handleRatio(live) / handleRatio(paintedZoom);
+    const shownDesk = Number(desk.style.getPropertyValue("--desk-zoom")) || camera.zoom;
+    const htmlK = handleRatio(camera.zoom) / handleRatio(shownDesk);
+    const hosts = new Set<Element>();
+    for (const handle of desk.querySelectorAll(".handle, .handle-grab, .kit-pin, .kit-html")) {
+      const host = handle.classList.contains("kit-html") ? handle.parentElement : handle.closest("svg:not(.kit-rotate-icon)");
+      if (host && !hosts.has(host)) {
+        hosts.add(host);
+        writeHandleZoom(host, handle.classList.contains("kit-html") ? htmlK : svgK);
+      }
+    }
+    for (const left of desk.querySelectorAll("[style*='--handle-zoom-k']")) if (!hosts.has(left)) writeHandleZoom(left, 1);
   };
 
   /**
@@ -947,6 +1020,8 @@ export function bindDesk(input: {
       setDeskVar(desk, "--kit-pad", String(padFactor(next.desk)));
     }
     if (next.plan !== undefined && worldEl) setDeskVar(worldEl, "--plan-zoom", String(next.plan));
+    // The HTML handles now read the new zoom; the SVG ones are drawn again next frame.
+    syncHandleZoom();
     refreshZoomLayers();
     desk.dispatchEvent(new Event("plot-zoomed"));
     sharpenSoon();
@@ -972,6 +1047,7 @@ export function bindDesk(input: {
       commitZoomVars();
       return;
     }
+    syncHandleZoom();
     window.clearTimeout(settleTimer);
     settleTimer = window.setTimeout(commitZoomVars, ZOOM_SETTLE_MS);
   };
@@ -1043,7 +1119,7 @@ export function bindDesk(input: {
 
   const rectNow = (): DeskRect => {
     const box = desk.getBoundingClientRect();
-    return { left: box.left, right: box.right, height: desk.clientHeight };
+    return { left: box.left, right: box.right, height: desk.clientHeight, windowHeight: window.innerHeight };
   };
   const publish = (): void => {
     noteCenter();
@@ -1065,12 +1141,14 @@ export function bindDesk(input: {
     const held = fitHolds.get(sheet.id);
     if (!held || pinned() || input.focus === "titleBlock" || Math.abs(held.zoom - camera.zoom) > 1e-9) return false;
     const now = rectNow();
-    if (!onlyLeftEdge(held.rect, now)) return false;
+    if (!onlyLeftEdge(held.rect, now) && !onlyBottomEdge(held.rect, now)) return false;
     sizePaper(camera.zoom);
     // Screen positions, not scroll offsets: a desk of another width has another overscroll margin.
     const at = paperSlot.getBoundingClientRect();
     desk.scrollLeft += at.left - held.paperLeft;
     desk.scrollTop += at.top - held.paperTop;
+    // The next edge to move (a table after a left panel) is measured from here.
+    fitHolds.set(sheet.id, { ...held, rect: now });
     camera = { ...camera, scrollLeft: desk.scrollLeft, scrollTop: desk.scrollTop };
     rememberCamera(sheet.id, camera);
     publish();
@@ -1078,6 +1156,8 @@ export function bindDesk(input: {
     return true;
   };
 
+  /** The desk size the paper and its margin were last laid out for. */
+  let sizedFor = { width: desk.clientWidth, height: desk.clientHeight };
   /** §7.3 — the graphite margin is part of the scrollable content. */
   const sizePaper = (zoom: number): void => {
     // Only on a change: a custom property written on the desk, even to the
@@ -1085,6 +1165,7 @@ export function bindDesk(input: {
     // Both sizes read before any write: a read after a write restyles the whole desk again.
     const height = desk.clientHeight;
     const width = desk.clientWidth;
+    sizedFor = { width, height };
     setDeskVar(desk, "--desk-overscroll", `${overscrollMargin(height, height)}px`);
     setDeskVar(desk, "--desk-overscroll-x", `${overscrollMargin(width, width)}px`);
     setDeskVar(desk, "--desk-phone-slack", `${height}px`);
@@ -1139,7 +1220,7 @@ export function bindDesk(input: {
   desk.addEventListener("pointerleave", () => {
     pointerOnDesk = null;
   });
-  const zoomAbout = (nextZoom: number, about?: { clientX: number; clientY: number }): void => {
+  const zoomAbout = (nextZoom: number, about?: { clientX: number; clientY: number }, stretched = false): void => {
     if (input.focus === "viewport") {
       zoomPlanAbout(nextZoom, about);
       return;
@@ -1157,7 +1238,8 @@ export function bindDesk(input: {
       originY: before.y,
       zoom: camera.zoom,
     });
-    const zoom = clampZoom(nextZoom);
+    // A pinch past the limits shows its stretch; it eases back when the fingers stop.
+    const zoom = stretched && Number.isFinite(nextZoom) && nextZoom > 0 ? nextZoom : clampZoom(nextZoom);
     sizePaper(zoom);
     const after = origin();
     const next = scrollToKeepContentPoint({
@@ -1181,17 +1263,117 @@ export function bindDesk(input: {
    * pinch or Ctrl - never takes the paper smaller than Fit sheet. A camera
    * already below it (an old saved one) is not pulled in.
    */
-  const floored = (zoom: number): number => {
+  const sheetFloor = (from = camera.zoom): number => {
     const viewW = desk.clientWidth - deskInset.left - deskInset.right;
     const viewH = desk.clientHeight - deskInset.bottom;
-    if (!(viewW > 0) || !(viewH > 0)) return zoom;
+    if (!(viewW > 0) || !(viewH > 0)) return 0;
     const fit = (w: number, h: number, by: number): number =>
       fitZoom({ contentWidth: sheet.template.paper.widthIn * PX_PER_IN, contentHeight: sheet.template.paper.heightIn * PX_PER_IN, viewWidth: w, viewHeight: h, padding: by });
     const sheetFit = Math.min(fit(viewW, Infinity, 48), fit(Infinity, viewH, Math.max(48, 2 * EDIT_BAR_PX)), fit(viewW, viewH, 24));
-    return Math.max(zoom, Math.min(camera.zoom, sheetFit));
+    return Math.min(from, sheetFit);
+  };
+  const floored = (zoom: number): number => Math.max(zoom, sheetFloor());
+
+  /**
+   * Survey's zoom glide (zoom-glide.ts): a mouse-wheel notch or Ctrl +/- moves
+   * a target and the camera eases to it once a frame, anchored where it
+   * started, so the sheet grows into the zoom instead of jumping to it. In
+   * Viewport mode the plan camera glides; otherwise the sheet's.
+   */
+  let glide: ZoomGlide | null = null;
+  let glideAbout: { clientX: number; clientY: number } | undefined;
+  let glidePlan = false;
+  let glideFrame = 0;
+  const stopGlide = (): void => {
+    if (glideFrame) cancelAnimationFrame(glideFrame);
+    glideFrame = 0;
+    glide = null;
+  };
+  const runGlide = (now: number): void => {
+    glideFrame = 0;
+    if (!glide || !desk.isConnected) {
+      glide = null;
+      return;
+    }
+    glide = stepZoomGlide(glide, now);
+    const shown = glide.shown;
+    asGesture(() => (glidePlan ? zoomPlanAbout(shown, glideAbout) : zoomAbout(shown, glideAbout)));
+    if (!glide.done) {
+      glideFrame = requestAnimationFrame(runGlide);
+      return;
+    }
+    glide = null;
+    // Back from a stretch: the same camera as before it, so Fit sheet is still Fit.
+    const back = returnTo;
+    returning = null;
+    returnTo = null;
+    if (back && !glidePlan && Math.abs(back.zoom - camera.zoom) < 1e-9 && Math.abs(back.scrollLeft - camera.scrollLeft) < 3 && Math.abs(back.scrollTop - camera.scrollTop) < 3) {
+      camera = back;
+      applyCamera();
+    }
+  };
+  const glideTo = (target: number, about: { clientX: number; clientY: number } | undefined, mode: GlideMode): void => {
+    const plan = input.focus === "viewport";
+    const shown = plan ? vpCam.zoom : camera.zoom;
+    if (prefersReducedMotion() || typeof requestAnimationFrame !== "function") {
+      stopGlide();
+      if (plan) zoomPlanAbout(target, about);
+      else zoomAbout(target, about);
+      return;
+    }
+    const now = performance.now();
+    glide = glide && glidePlan === plan ? retargetZoomGlide({ ...glide, shown }, { to: target, now, mode }) : createZoomGlide({ from: shown, to: target, now, mode });
+    glidePlan = plan;
+    glideAbout = about;
+    if (!glideFrame) glideFrame = requestAnimationFrame(runGlide);
+  };
+  /** Where the glide is headed, so the next notch adds to it rather than to what is shown. */
+  const glideTarget = (): number => (glide && glidePlan === (input.focus === "viewport") ? glide.target : input.focus === "viewport" ? vpCam.zoom : camera.zoom);
+
+  /**
+   * Survey's stretch past the limit (elasticEdges.js `rubberScale`): a trackpad
+   * pinch out past Fit sheet keeps giving, with resistance, and eases back to
+   * Fit 250 ms after the fingers stop. A hard stop read as a pinch that did
+   * nothing. The request is kept unclamped, so pinching back in first unwinds
+   * the stretch, as on a phone.
+   */
+  let stretch: { raw: number; floor: number; about: { clientX: number; clientY: number }; timer: number; start: typeof camera } | null = null;
+  /** The floor a return is easing back to: a pinch that catches it mid-way keeps that floor. */
+  let returning: number | null = null;
+  /** The camera the stretch began from: a return that lands on its zoom is that camera again, Fit included. */
+  let returnTo: typeof camera | null = null;
+  const endStretch = (): void => {
+    const s = stretch;
+    stretch = null;
+    if (!s || !desk.isConnected) return;
+    window.clearTimeout(s.timer);
+    if (camera.zoom < s.floor - 1e-9) {
+      returning = s.floor;
+      returnTo = Math.abs(s.start.zoom - s.floor) < 1e-9 ? s.start : null;
+      glideTo(s.floor, s.about, "return");
+    } else if (camera.zoom > MAX_ZOOM) {
+      returning = null;
+      glideTo(MAX_ZOOM, s.about, "return");
+    }
+  };
+  const pinchSheet = (factor: number, about: { clientX: number; clientY: number }): void => {
+    if (!stretch) {
+      const caught = returning !== null && camera.zoom < returning;
+      const found = sheetFloor();
+      const floor = caught ? returning! : found > 0 ? found : MIN_ZOOM;
+      stretch = { raw: unrubberZoom(camera.zoom, floor, MAX_ZOOM), floor, about, timer: 0, start: caught && returnTo ? returnTo : camera };
+      returning = null;
+      returnTo = null;
+    }
+    stretch.raw *= factor;
+    stretch.about = about;
+    window.clearTimeout(stretch.timer);
+    stretch.timer = window.setTimeout(endStretch, WHEEL_SETTLE_MS);
+    zoomAbout(rubberZoom(stretch.raw, stretch.floor, MAX_ZOOM), about, true);
   };
 
   const fitBox = (box: { x: number; y: number; w: number; h: number } | null, padding?: number, fitted = box === null): void => {
+    stopGlide();
     // §2.8 — an open drawer stands on the desk without shrinking it, so the fit
     // works against the part of the desk he can still see. W1 publishes how much.
     const phone = typeof window !== "undefined" && window.innerWidth <= TOOL_OVERFLOW_MAX_WIDTH;
@@ -1396,11 +1578,13 @@ export function bindDesk(input: {
     },
     zoomToClientBox,
     step(direction) {
+      // Survey's buttons and Ctrl +/- glide to the next rung; a quick second
+      // press carries on from where the glide is headed.
       if (input.focus === "viewport") {
-        zoomPlanAbout(stepZoom(vpCam.zoom, direction));
+        glideTo(stepZoom(glideTarget(), direction), undefined, "tween");
         return;
       }
-      zoomAbout(floored(stepZoom(camera.zoom, direction)));
+      glideTo(floored(stepZoom(glideTarget(), direction)), undefined, "tween");
     },
     apply(choice: ZoomChoice) {
       if (choice === "fit-sheet") {
@@ -1482,6 +1666,13 @@ export function bindDesk(input: {
       // stores a 0,0 camera and throws the paper into the corner of the next
       // desk, which is where AUDIT SC-8's drift came from.
       if (!desk.isConnected) {
+        return;
+      }
+      // The desk grew before its refit ran (a table closing under it) and the
+      // browser pulled the scroll in to fit the old margin. That is not his
+      // scroll: Fit stays Fit, and the refit puts the paper back. Reading it as
+      // his left the sheet tiny at the top after a table closed (2026-10-21).
+      if (desk.clientWidth !== sizedFor.width || desk.clientHeight !== sizedFor.height) {
         return;
       }
       // A scroll he made (not the camera putting itself back) leaves Fit.
@@ -1688,35 +1879,44 @@ export function bindDesk(input: {
   desk.addEventListener("scroll", cullSoon, { passive: true });
   desk.addEventListener("plot-zoomed", cullSoon);
   cullSoon();
+  guardPageZoom();
   const wheelRegime = createWheelRegimeLock();
-  desk.addEventListener(
-    "wheel",
-    (event) => {
-      const regime = event.ctrlKey || event.metaKey ? wheelRegime(event, desk.clientHeight) : undefined;
-      const intent = wheelIntent(event, desk.clientHeight, regime);
-      if (input.focus === "viewport") {
-        event.preventDefault();
-        if (intent.kind === "zoom") {
-          asGesture(() => zoomPlanAbout(vpCam.zoom * intent.factor, event));
-          return;
-        }
-        const perIn = PX_PER_IN * camera.zoom;
-        vpCam = panViewport(vpCam, -intent.dxPx / perIn, -intent.dyPx / perIn);
-        applyViewportWorld();
-        publish();
-        return;
-      }
-      if (intent.kind === "pan") {
-        // The sheet camera is the desk's own scroller, so a pan is native: the
-        // browser scrolls both axes, Shift+wheel goes sideways. §7.5, AUDIT SC-6.
-        flash();
-        return;
-      }
+  const onDeskWheel = (event: WheelEvent): void => {
+    const regime = event.ctrlKey || event.metaKey ? wheelRegime(event, desk.clientHeight) : undefined;
+    const intent = wheelIntent(event, desk.clientHeight, regime);
+    if (intent.kind === "zoom" && intent.regime === "notch" && !prefersReducedMotion()) {
+      // A mouse-wheel notch glides (Survey, owner 2026-10-07); a trackpad pinch stays 1:1 with the fingers.
       event.preventDefault();
-      asGesture(() => zoomAbout(input.focus === "viewport" ? camera.zoom * intent.factor : floored(camera.zoom * intent.factor), event));
-    },
-    { passive: false },
-  );
+      const at = { clientX: event.clientX, clientY: event.clientY };
+      const target = glideTarget() * intent.factor;
+      glideTo(input.focus === "viewport" ? target : floored(target), at, "chase");
+      return;
+    }
+    if (intent.kind === "zoom") stopGlide();
+    if (input.focus === "viewport") {
+      event.preventDefault();
+      if (intent.kind === "zoom") {
+        asGesture(() => zoomPlanAbout(vpCam.zoom * intent.factor, event));
+        return;
+      }
+      const perIn = PX_PER_IN * camera.zoom;
+      vpCam = panViewport(vpCam, -intent.dxPx / perIn, -intent.dyPx / perIn);
+      applyViewportWorld();
+      publish();
+      return;
+    }
+    if (intent.kind === "pan") {
+      // The sheet camera is the desk's own scroller, so a pan is native: the
+      // browser scrolls both axes, Shift+wheel goes sideways. §7.5, AUDIT SC-6.
+      flash();
+      return;
+    }
+    event.preventDefault();
+    const at = { clientX: event.clientX, clientY: event.clientY };
+    asGesture(() => (prefersReducedMotion() ? zoomAbout(floored(camera.zoom * intent.factor), at) : pinchSheet(intent.factor, at)));
+  };
+  desk.addEventListener("wheel", onDeskWheel, { passive: false });
+  deskWheel = { desk, run: onDeskWheel };
 
   // §7.5 — pinch zooms about the pinch center.
   const pinch = new Map<number, { x: number; y: number }>();

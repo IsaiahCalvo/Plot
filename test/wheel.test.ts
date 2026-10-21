@@ -28,10 +28,10 @@ describe("the one wheel rule (Survey)", () => {
     expect(intent.kind).toBe("zoom");
     if (intent.kind !== "zoom") return;
     expect(intent.regime).toBe("trackpad");
-    expect(intent.factor).toBeCloseTo(Math.exp(8 * 0.0029), 10);
+    expect(intent.factor).toBeCloseTo(Math.exp(8 * 0.0125), 10);
   });
 
-  it("Ctrl or Cmd + one mouse notch zooms x1.3", () => {
+  it("Ctrl or Cmd + one mouse notch zooms x1.156", () => {
     const zoomIn = wheelIntent({ ...plain, deltaY: -100, ctrlKey: true });
     const zoomOut = wheelIntent({ ...plain, deltaY: 100, metaKey: true });
     expect(zoomIn.kind === "zoom" && zoomIn.factor).toBeCloseTo(WHEEL_NOTCH_STEP_FACTOR, 10);

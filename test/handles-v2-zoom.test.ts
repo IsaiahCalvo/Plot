@@ -51,9 +51,9 @@ describe("the camera zooms at Survey's speed", () => {
     expect(MAX_ZOOM).toBe(30);
   });
 
-  it("zooms 1.3 times per mouse-wheel notch and exp(-0.0029 d) on a trackpad", () => {
-    expect(WHEEL_NOTCH_STEP_FACTOR).toBe(1.3);
-    expect(wheelZoomFactor(-100, 0, "notch")).toBeCloseTo(1.3, 10);
-    expect(wheelZoomFactor(-10, 0, "trackpad")).toBeCloseTo(Math.exp(0.029), 10);
+  it("zooms 1.156 times per mouse-wheel notch and exp(-0.0125 d) on a trackpad", () => {
+    expect(WHEEL_NOTCH_STEP_FACTOR).toBeCloseTo(Math.exp(0.145), 10);
+    expect(wheelZoomFactor(-100, 0, "notch")).toBeCloseTo(Math.exp(0.145), 10);
+    expect(wheelZoomFactor(-10, 0, "trackpad")).toBeCloseTo(Math.exp(0.125), 10);
   });
 });
