@@ -21,16 +21,50 @@ export function slot(name: string, html: string): string {
   return `<!--[${name}-->${html}<!--${name}]-->`;
 }
 
-export type SplitPaint = { skeleton: string; slots: Map<string, string> };
+export type SplitPaint = { skeleton: string; slots: Map<string, string>; cam?: string };
+
+/**
+ * The plan camera's style on the Viewport's world (desk.ts). A pan or a zoom
+ * writes it straight onto the node, so the next paint's skeleton differed from
+ * the last and every pick after a pan rebuilt the whole app (a 400 ms stall).
+ * It is held out of the skeleton and written onto the node on a patch.
+ */
+const CAM = /(<div class="viewport-world" data-viewport-world[^>]*? style=")([^"]*)(")/;
+export const CAM_HOLE = "{{plan-cam}}";
 
 /** The paint with every slot emptied, and what each slot held. */
 export function splitSlots(html: string): SplitPaint {
   const slots = new Map<string, string>();
-  const skeleton = html.replace(SLOT, (_all, name: string, inner: string) => {
-    slots.set(name, inner);
-    return `<!--[${name}--><!--${name}]-->`;
-  });
-  return { skeleton, slots };
+  let cam: string | undefined;
+  const skeleton = html
+    .replace(SLOT, (_all, name: string, inner: string) => {
+      slots.set(name, inner);
+      return `<!--[${name}--><!--${name}]-->`;
+    })
+    .replace(CAM, (_all, head: string, style: string, tail: string) => {
+      cam = style;
+      return `${head}${CAM_HOLE}${tail}`;
+    });
+  return cam === undefined ? { skeleton, slots } : { skeleton, slots, cam };
+}
+
+/** Put the plan camera back into a filled paint. */
+export function fillCam(html: string, cam: string | undefined): string {
+  return cam === undefined ? html : html.replace(CAM_HOLE, cam);
+}
+
+/** Write the plan camera onto the world on screen, when the patched paint's differs from it. */
+export function patchCam(root: ParentNode, cam: string | undefined): void {
+  if (cam === undefined) return;
+  const world = root.querySelector<HTMLElement>("[data-desk] [data-viewport-world]");
+  if (!world) return;
+  const probe = world.ownerDocument.createElement("div");
+  probe.setAttribute("style", cam);
+  for (let i = 0; i < probe.style.length; i += 1) {
+    const name = probe.style.item(i);
+    const value = probe.style.getPropertyValue(name);
+    if (world.style.getPropertyValue(name) !== value) world.style.setProperty(name, value);
+  }
 }
 
 /** Slots whose DOM a gesture changed by hand since the last paint (a drag frame, a hover mark). */
@@ -106,13 +140,17 @@ export function patchSlots(root: HTMLElement, html: ReadonlyMap<string, string>,
   if (names.some((name) => !markers.has(name))) {
     return false;
   }
+  // The right panel is measured before any slot is swapped, and settled after
+  // all are, so a patch reads the layout twice, not once per slot it crosses
+  // (each read after a swap forced a full layout: 25 ms apiece on a pick).
+  const propsParent = names.includes("props") ? markers.get("props")!.start.parentNode : null;
+  const settle = propsParent instanceof HTMLElement ? measureForSettle(propsParent) : null;
   for (const name of names) {
     const { start, end } = markers.get(name)!;
     const parent = start.parentNode;
     if (!parent || end.parentNode !== parent) {
       return false;
     }
-    const settle = name === "props" && parent instanceof HTMLElement ? measureForSettle(parent) : null;
     const range = root.ownerDocument.createRange();
     range.selectNode(start);
     const fresh = range.createContextualFragment(html.get(name) ?? "");
@@ -124,13 +162,13 @@ export function patchSlots(root: HTMLElement, html: ReadonlyMap<string, string>,
       }
       parent.insertBefore(fresh, end);
     }
-    settle?.();
     const binder = binders.get(name);
     if (binder && parent instanceof HTMLElement && !(binder.desk && options.skipDeskBinders)) {
       if (binder.desk) inDeskScope(root, () => binder.bind(parent));
       else binder.bind(parent);
     }
   }
+  settle?.();
   return true;
 }
 

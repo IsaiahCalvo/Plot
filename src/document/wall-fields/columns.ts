@@ -178,8 +178,19 @@ export function wallFieldSet(host: WallFieldHost): WallFieldSet {
 
 export type WallEntry = { readonly id: string; readonly kind: WallColumnKind; readonly title: string; readonly gear: ClosetGear };
 
+/** One answer per Project: a pick asked again for every page that shows the Device (where-shown.ts). */
+const planMemo = new WeakMap<WallFieldHost, { gear: ClosetGear[]; entries: WallEntry[] }>();
+
 /** The columns the set needs, in order, without drawing them: cheap enough for every edit. */
 export function wallFieldPlan(host: WallFieldHost): { gear: ClosetGear[]; entries: WallEntry[] } {
+  const known = planMemo.get(host);
+  if (known) return known;
+  const plan = wallFieldPlanOf(host);
+  planMemo.set(host, plan);
+  return plan;
+}
+
+function wallFieldPlanOf(host: WallFieldHost): { gear: ClosetGear[]; entries: WallEntry[] } {
   // Section G starts once an ACP or switch on the plan names a closet; a plan with only field Devices has none yet.
   const closets = closetsOf(host).filter((c) => !c.implicit);
   // A pole or outdoor enclosure holds its own gear: the switch, a surge protector per cable, its power (enclosure-gear.ts).

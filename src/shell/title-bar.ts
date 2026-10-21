@@ -115,13 +115,15 @@ export function renderSheetTabMenuHtml(input: { document: PlotDocument; sheetId:
   }
   const open = chromeState().tabMenuSheetId === sheet.id;
   // A generated Sheet keeps the item in the DOM (main.ts binds it), hidden: a copy of it means nothing.
+  // Its note is always there too, hidden on a plan, so a switch between the two
+  // kinds of Sheet stays a desk swap rather than a whole repaint (sheet-paint.ts).
   const generated = isGeneratedPage(input.document, sheet);
   return `
     <div class="popover tab-menu" data-tab-menu="${escapeAttr(sheet.id)}" role="menu" aria-label="Sheet ${escapeAttr(drawingNumber(sheet.id))}" ${open ? "" : "hidden"}>
       <p class="menu-group">Sheet ${escapeAttr(drawingNumber(sheet.id))}</p>
       <button type="button" class="menu-item" data-rename-sheet role="menuitem">${icon("text")}<span>Rename</span></button>
       <button type="button" class="menu-item" data-duplicate-sheet role="menuitem" ${generated ? "hidden" : ""}>${icon("copy")}<span>Duplicate…</span></button>
-      ${generated ? `<p class="menu-group">Plot draws this Sheet, so it has no copy.</p>` : ""}
+      <p class="menu-group" ${generated ? "" : "hidden"}>Plot draws this Sheet, so it has no copy.</p>
       <label class="menu-field"><span>Floor in the building</span>
         <input data-building-floor type="text" spellcheck="false" autocomplete="off" value="${floorLabel(sheet.buildingFloor)}" />
       </label>

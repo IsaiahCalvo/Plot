@@ -982,8 +982,6 @@ export function bindDrawGestures(input: {
   if (!isDrawTool(tool) || !isDragOutTool(tool)) {
     return () => {};
   }
-  const devices = input.document?.devices ?? [];
-  const view = viewportBoxInches(input.sheet);
   let active: number | null = null;
 
   const arm = (): void => {
@@ -1010,7 +1008,7 @@ export function bindDrawGestures(input: {
   /** Snap first, then the locked 15 degree Shift constraint. Both are Plot's. */
   const resolve = (event: PointerEvent): ScalePoint => {
     const raw = pointFrom(event);
-    return resolveDrawPoint({ cursor: raw, sheet: input.sheet, devices, zoom: input.zoom(), shift: event.shiftKey }).point;
+    return resolveDrawPoint({ cursor: raw, sheet: input.sheet, devices: input.document?.devices ?? [], zoom: input.zoom(), shift: event.shiftKey }).point;
   };
 
   const onMove = (event: PointerEvent): void => {
@@ -1099,6 +1097,7 @@ export function bindDrawGestures(input: {
       return;
     }
     const raw = pointFrom(event);
+    const view = viewportBoxInches(input.sheet);
     if (raw.xIn < 0 || raw.yIn < 0 || raw.xIn > view.w || raw.yIn > view.h) {
       return;
     }

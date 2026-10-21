@@ -124,6 +124,12 @@ export function planTextNow(sheet: Sheet): PlanTextBox[] | undefined {
   return page ? boxesFor(page, underlay) : undefined;
 }
 
+/** True while a Sheet's plan words are still being read: its tags may yet move off them. */
+export function planTextPending(sheet: Sheet): boolean {
+  const underlay = textUnderlay(sheet);
+  return Boolean(underlay) && !settled.has(sourceKey(underlay!));
+}
+
 export function onPlanTextRead(listener: () => void): () => void {
   listeners.add(listener);
   return () => listeners.delete(listener);

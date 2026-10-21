@@ -256,11 +256,15 @@ export type PaperTag = {
  * the issued PDF all agree. The screen only sizes the text: the tag is pinned
  * at its point nearest the Device and grows away from it.
  */
-export function layoutDeviceTags(root: ParentNode, tags: ReadonlyMap<string, PaperTag>): void {
+export function layoutDeviceTags(root: ParentNode, tags: ReadonlyMap<string, PaperTag>, waiting = false): void {
   // Every tag shows at every zoom (Isaiah, 2026-10-02): the paper layout
   // already keeps tags off each other, so nothing is hidden for room.
   for (const layer of root.querySelectorAll<HTMLElement>(".device-layer")) {
     layoutLayer(layer, tags);
+    // The plan's words are still being read, and a tag on a word moves once
+    // they land: half a second after a plan opened, 16 tags hopped. They stay
+    // out of sight until their spot is final, then fade in there (draw.css).
+    if (layer.hasAttribute("data-tags-wait") !== waiting) layer.toggleAttribute("data-tags-wait", waiting);
     for (const mark of layer.querySelectorAll<HTMLElement>(":scope > [data-tag-hidden]")) mark.removeAttribute("data-tag-hidden");
   }
 }
