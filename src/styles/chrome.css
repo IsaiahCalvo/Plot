@@ -2455,7 +2455,7 @@ label.dock-btn {
 
 /* The Schedule card's look is W3's (panels.css). The frame only says where the
    left panel ends, so the card centers on the canvas that is left. */
-.app:has([data-app-frame].is-left-open) .schedule-dock {
+.app:has(> [data-app-frame].is-left-open) .schedule-dock {
   left: calc(var(--w-rail-strip) + var(--w-left-rail) + var(--sp-3));
 }
 
@@ -2964,7 +2964,7 @@ label.dock-btn {
   height: 44px;
 }
 
-.app:has(.desk-stack.is-phone) .schedule-dock {
+.app:has(> .desk-stack.is-phone) .schedule-dock {
   top: calc(var(--sp-2) + 40px + var(--sp-2));
   left: var(--sp-2);
   right: var(--sp-2);

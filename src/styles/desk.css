@@ -185,6 +185,22 @@
    40vmin, which was dead space rather than a working margin. Sideways the
    margin is half the desk's own width, so Zoom to selection can center a pick
    at the paper's left or right edge on a wide desk too. */
+/* Set on .desk-space itself and read only there. Not inherited, so a new
+   margin (a Schedule opening makes the desk shorter) restyles this one node,
+   not every node on the Sheet under it. */
+@property --desk-overscroll {
+  syntax: "*";
+  inherits: false;
+}
+@property --desk-overscroll-x {
+  syntax: "*";
+  inherits: false;
+}
+@property --desk-phone-slack {
+  syntax: "*";
+  inherits: false;
+}
+
 .desk-space {
   padding: var(--desk-overscroll, 48px) var(--desk-overscroll-x, var(--desk-overscroll, 48px));
   width: max-content;

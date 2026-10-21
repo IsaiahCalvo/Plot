@@ -1190,9 +1190,13 @@ export function bindDesk(input: {
     const height = desk.clientHeight;
     const width = desk.clientWidth;
     sizedFor = { width, height };
-    setDeskVar(desk, "--desk-overscroll", `${overscrollMargin(height, height)}px`);
-    setDeskVar(desk, "--desk-overscroll-x", `${overscrollMargin(width, width)}px`);
-    setDeskVar(desk, "--desk-phone-slack", `${height}px`);
+    // On the desk space alone, where they are read, and registered as not
+    // inherited (desk.css): written on the desk, a Schedule opening (a shorter
+    // desk) restyled every node on the Sheet, 17 ms of it (2026-10-21).
+    const space = deskSpace ?? desk;
+    setDeskVar(space, "--desk-overscroll", `${overscrollMargin(height, height)}px`);
+    setDeskVar(space, "--desk-overscroll-x", `${overscrollMargin(width, width)}px`);
+    setDeskVar(space, "--desk-phone-slack", `${height}px`);
     paper.style.transform = `scale(${zoom})`;
     paperSlot.style.width = `${sheet.template.paper.widthIn * PX_PER_IN * zoom}px`;
     paperSlot.style.height = `${sheet.template.paper.heightIn * PX_PER_IN * zoom}px`;

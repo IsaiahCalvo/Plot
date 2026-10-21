@@ -10,6 +10,7 @@ import { lensSchedule, lensScheduleDevices } from "./lens.ts";
 import type { SetScheduleHost, SetTable } from "./table.ts";
 import { demoDevices, demoSchedule, withStatusRows } from "./demo.ts";
 import { isRemoved } from "../device-status.ts";
+import { jobKey, sameJob } from "../job-key.ts";
 
 export * from "./table.ts";
 export { accessSchedule, accessDoors } from "./access.ts";
@@ -53,9 +54,25 @@ export function isSetScheduleKind(value: unknown): value is SetScheduleKind {
   return typeof value === "string" && (SET_SCHEDULE_KINDS as readonly string[]).includes(value);
 }
 
+/**
+ * The set schedules worked out for the job as it stands. A paint reads the
+ * open Schedule's table more than once (its grid, its Print menu, the pages
+ * that print it), and each worked it out again: 5 to 40 ms apiece on the
+ * Sample School (2026-10-21). Nothing in the job is changed in place, so the
+ * same parts give the same tables (job-key.ts).
+ */
+let tables: { key: readonly unknown[]; byKind: Map<SetScheduleKind, SetTable> } | null = null;
+
 export function setScheduleOf(host: SetScheduleHost, kind: SetScheduleKind): SetTable {
-  // The cable schedule, the BOM and the Demolition List read status themselves; the Device schedules mark it (demo.ts).
-  return kind === "cable" || kind === "bom" || kind === "demo" ? tableOf(host, kind) : withStatusRows(host, tableOf(host, kind));
+  const key = jobKey(host);
+  if (!tables || !sameJob(tables.key, key)) tables = { key, byKind: new Map() };
+  let table = tables.byKind.get(kind);
+  if (!table) {
+    // The cable schedule, the BOM and the Demolition List read status themselves; the Device schedules mark it (demo.ts).
+    table = kind === "cable" || kind === "bom" || kind === "demo" ? tableOf(host, kind) : withStatusRows(host, tableOf(host, kind));
+    tables.byKind.set(kind, table);
+  }
+  return table;
 }
 
 function tableOf(host: SetScheduleHost, kind: SetScheduleKind): SetTable {

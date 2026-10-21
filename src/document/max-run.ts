@@ -5,6 +5,7 @@ import { deviceRunOn, nearestOnPolyline, planScaleOf, roundingOf, SLACK_FT, type
 import { bubbleCodes, cableRunsOf } from "./set-schedules/cable.ts";
 import { cableTypeOf, type SetScheduleHost } from "./set-schedules/table.ts";
 import { drawingNumber, type Sheet } from "./sheet.ts";
+import { jobKey, sameJob } from "./job-key.ts";
 
 /**
  * How long one cable may run. Ethernet (CAT 5e, 6, 6A) stops at a 100 m
@@ -115,6 +116,20 @@ function scheduleFeet(host: Host): Map<string, Map<string, number>> {
 /** Every routed Device over its cable's limit on this Sheet. None when the plan has no scale. */
 export function runsOverOn(host: Host, sheet: Sheet): RunOver[] {
   if (!sheet.pathways?.length || !planScaleOf(sheet)) return [];
+  // Each paint of a plan with routes asked again, and each answer read the
+  // whole Cable Schedule: 6 to 8 ms of every click there (2026-10-21).
+  const key = jobKey(host);
+  if (!overCache || !sameJob(overCache.key, key)) overCache = { key, bySheet: new Map() };
+  const known = overCache.bySheet.get(sheet);
+  if (known) return [...known];
+  const found = overOn(host, sheet);
+  overCache.bySheet.set(sheet, found);
+  return [...found];
+}
+
+let overCache: { key: readonly unknown[]; bySheet: Map<Sheet, readonly RunOver[]> } | null = null;
+
+function overOn(host: Host, sheet: Sheet): RunOver[] {
   let printed: Map<string, Map<string, number>> | null = null;
   return host.devices.flatMap((device) => {
     const run = device.placement.kind === "placed" && device.placement.sheetId === sheet.id ? deviceRunOn(sheet, device, roundingOf(host)) : null;

@@ -1,4 +1,5 @@
 import { closetsOf } from "../links/types.ts";
+import { jobKey, sameJob } from "../job-key.ts";
 import { estimateFeet } from "./route-estimate.ts";
 import { deviceField, type Device } from "../device.ts";
 import { deviceSystem, systemHead, type HomeHost } from "../closet-homes.ts";
@@ -386,8 +387,8 @@ export function ownZoneLine(host: SetScheduleHost, run: Pick<CableRun, "code" | 
 let runsCache: { key: readonly unknown[]; runs: CableRun[] } | null = null;
 
 export function cableRunsOf(host: SetScheduleHost): CableRun[] {
-  const key = [...Object.keys(host), ...Object.values(host)];
-  if (runsCache && runsCache.key.length === key.length && runsCache.key.every((item, at) => item === key[at])) return [...runsCache.runs];
+  const key = jobKey(host);
+  if (runsCache && sameJob(runsCache.key, key)) return [...runsCache.runs];
   // Only EDC's work pulls cable: an existing or demolished Device has none on the schedule (device-status.ts).
   const runs = host.devices.filter(isWork).flatMap((device) => runsOfDevice(host, device));
   runsCache = { key, runs };

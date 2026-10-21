@@ -1007,9 +1007,11 @@ span.cat-fold {
     margin-bottom: calc(var(--dock-gap) + var(--sc-dock-h, min(420px, 55dvh)));
   }
 
-  /* Full width: the side panels end above the band, as the canvas does. */
-  .app.has-schedule:has(.schedule-card.is-wide) .left-panel,
-  .app.has-schedule:has(.schedule-card.is-wide) .region-right-rail {
+  /* Full width: the side panels end above the band, as the canvas does. The
+     :has() looks only at the dock, not the whole app (a whole-app :has() cost
+     about 7 ms a restyle). */
+  .app.has-schedule:has(> .schedule-dock > .schedule-card.is-wide) .left-panel,
+  .app.has-schedule:has(> .schedule-dock > .schedule-card.is-wide) .region-right-rail {
     margin-bottom: var(--sc-dock-h, min(420px, 55dvh));
   }
 

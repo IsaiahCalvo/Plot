@@ -1,7 +1,8 @@
 // Film the steps item 4 sped up and look for flashes (scripts/flash-film-diff.py reads the frames):
 // Sheet switches between a plan and a schedule page (the dock is kept), first
 // visits (the paper is sized before its first layout), a tool armed and put
-// down, and the first Schedule open.
+// down, the Schedules pane (grids made in idle time), the first Schedule open
+// and a switch away and back (the grid put aside).
 //   node scripts/perf/item4-film.mjs http://localhost:8811/ <out dir>
 import { chromium } from "playwright";
 import { mkdirSync, writeFileSync } from "node:fs";
@@ -46,7 +47,10 @@ await film("back-C1", tab("C1"));
 await film("back-B1-again", tab("B1"));
 await film("tool-line", () => page.click('[data-desk-tool="line"]'));
 await film("tool-esc", () => page.keyboard.press("Escape"));
-await page.click('[data-left-panel="schedules"]');
-await page.waitForTimeout(900);
+// The pane opens while its grids are made in idle time: nothing on screen should move for them.
+await film("schedules-pane", () => page.click('[data-left-panel="schedules"]'), 1500);
 await film("schedule-open", () => page.click('.sc-card[data-open-schedule="camera"]'), 1500);
+// A grid put aside comes back as it was left.
+await film("schedule-door", () => page.click('.sc-card[data-open-schedule="door"]'), 1500);
+await film("schedule-camera-again", () => page.click('.sc-card[data-open-schedule="camera"]'), 1500);
 await browser.close();
