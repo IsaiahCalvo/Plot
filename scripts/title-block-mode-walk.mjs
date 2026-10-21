@@ -37,6 +37,9 @@ await page.waitForSelector("html[data-booted]", { state: "attached", timeout: 60
 await wait(1500);
 await page.click('[data-sheet-tab="B1"]');
 await wait(1500);
+// The Sheets list is built only while its pane is open: open it to read the title there.
+await page.click('[data-left-panel="sheets"]');
+await wait(500);
 const strip = page.locator(".title-strip[data-title-block]").first();
 const title = strip.locator('[data-field="drawingTitle"]').first();
 const tb = await title.boundingBox();
