@@ -157,7 +157,13 @@ export function applyChromeEdits(app: Element, skeleton: string, edits: readonly
       for (const [, name, dq, sq, bare] of edit.attrs.matchAll(ATTR)) {
         if (name && name !== "/") next.set(name, decode(dq ?? sq ?? bare ?? "", scratch));
       }
-      for (const attr of [...el.attributes]) if (!next.has(attr.name)) el.removeAttribute(attr.name);
+      // Only what the last skeleton wrote comes off. What the page wrote since
+      // stays: the frame's inline insets and its `data-desk-inset` came off on
+      // a Sheet switch after the rail had opened a panel, and putting them back
+      // restyled the whole page and fitted the Sheet again (Detach, 2026-10-21).
+      const had = new Set<string>();
+      for (const [, name] of all[edit.index]!.attrs.matchAll(ATTR)) if (name) had.add(name.toLowerCase());
+      for (const attr of [...el.attributes]) if (!next.has(attr.name) && had.has(attr.name)) el.removeAttribute(attr.name);
       for (const [name, value] of next) if (el.getAttribute(name) !== value) el.setAttribute(name, value);
       if (el instanceof HTMLInputElement) {
         el.value = el.getAttribute("value") ?? "";
