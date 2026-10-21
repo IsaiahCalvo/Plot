@@ -130,3 +130,79 @@ export function applyChromeEdits(app: Element, skeleton: string, edits: readonly
   }
   return true;
 }
+
+const STRIP_OPEN = '<div class="title-strip ';
+
+/** The desk's skeleton with the title strip's inside cut out, and that inside. Null unless there is exactly one strip. */
+export function splitStrip(desk: string): { rest: string; strip: string } | null {
+  const open = desk.indexOf(STRIP_OPEN);
+  if (open < 0 || desk.indexOf(STRIP_OPEN, open + 1) >= 0) return null;
+  const from = desk.indexOf(">", open) + 1;
+  let depth = 1;
+  const div = /<div\b|<\/div\s*>/g;
+  div.lastIndex = from;
+  for (let match = div.exec(desk); match; match = div.exec(desk)) {
+    depth += match[0].startsWith("</") ? -1 : 1;
+    if (depth === 0) return { rest: desk.slice(0, from) + desk.slice(match.index), strip: desk.slice(from, match.index) };
+  }
+  return null;
+}
+
+function attrMap(attrs: string, scratch: HTMLTextAreaElement): Map<string, string> {
+  const out = new Map<string, string>();
+  for (const [, name, dq, sq, bare] of attrs.matchAll(ATTR)) {
+    if (name && name !== "/") out.set(name, decode(dq ?? sq ?? bare ?? "", scratch));
+  }
+  return out;
+}
+
+/**
+ * The title strip's half of a words paint: its words and attributes, written in
+ * place. Only what the skeleton changed is touched, so Title block mode's own
+ * attributes on a field (title-block-fields.ts) stay, and a field that already
+ * shows the words he typed is left alone, caret and all.
+ */
+export function applyStripEdits(strip: Element, before: string, edits: readonly ChromeEdit[]): boolean {
+  const all = tags(before);
+  const live = [...strip.querySelectorAll("*")].filter((el) => !el.closest(".title-edit"));
+  if (!all || all.length !== live.length || all.some((tag, i) => live[i]!.localName.toLowerCase() !== tag.name)) return false;
+  const scratch = strip.ownerDocument.createElement("textarea");
+  for (const edit of edits) {
+    const el = live[edit.index]!;
+    if (!edit.text) continue;
+    const shown = el.textContent;
+    if (el.childElementCount > 0 || (shown !== decode(edit.text.was, scratch) && shown !== decode(edit.text.now, scratch))) return false;
+  }
+  for (const edit of edits) {
+    const el = live[edit.index]!;
+    if (edit.attrs !== undefined) {
+      const was = attrMap(all[edit.index]!.attrs, scratch);
+      const now = attrMap(edit.attrs, scratch);
+      for (const name of was.keys()) if (!now.has(name)) el.removeAttribute(name);
+      for (const [name, value] of now) if (was.get(name) !== value && el.getAttribute(name) !== value) el.setAttribute(name, value);
+    }
+    if (edit.text) {
+      const now = decode(edit.text.now, scratch);
+      if (el.textContent !== now) el.textContent = now;
+    }
+  }
+  return true;
+}
+
+/** Attributes that only say something: a words paint may write them, as a Sheet's title shows in each. */
+const WORD_ATTRS = new Set(["title", "data-tip", "aria-label", "value", "data-tip-key"]);
+
+/** True when every edit changes only words, so no listener bound to the old node can have read anything stale. */
+export function onlyWords(before: string, edits: readonly ChromeEdit[]): boolean {
+  const all = tags(before);
+  if (!all) return false;
+  const scratch = typeof document === "undefined" ? null : document.createElement("textarea");
+  if (!scratch) return false;
+  return edits.every((edit) => {
+    if (edit.attrs === undefined) return true;
+    const was = attrMap(all[edit.index]!.attrs, scratch);
+    const now = attrMap(edit.attrs, scratch);
+    const names = new Set([...was.keys(), ...now.keys()]);
+    return [...names].every((name) => was.get(name) === now.get(name) || WORD_ATTRS.has(name));
+  });
+}

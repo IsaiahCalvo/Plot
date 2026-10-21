@@ -137,6 +137,7 @@ function generatedHitAt(desk: HTMLElement, x: number, y: number): PageGo | null 
 import { paperSvg, titleBlockEditFields, titleStripHtml, viewportBoxInches, type DeskFocus } from "./title-block.ts";
 import { STRIP_HEIGHT_IN, STRIP_INSET_Y_IN, STRIP_RIGHT_IN, STRIP_WIDTH_IN } from "./title-block-layout.ts";
 import { titleBlockCameraPolicy } from "./title-block-camera.ts";
+import { disarmFields } from "./title-block-fields.ts";
 import { viewportEdgeHtml } from "./edit-mode.ts";
 import { clearFramePick, framePickedOn } from "./frame-pick.ts";
 import { devicesAt } from "./stack-pick.ts";
@@ -1454,8 +1455,11 @@ export function bindDesk(input: {
     const from = input.focus;
     if (!desk.isConnected || currentLive !== live) return false;
     if (from === focus) return true;
-    const plain = (mode: DeskFocus): boolean => mode === "sheet" || mode === "viewport";
+    const plain = (mode: DeskFocus): boolean => mode === "sheet" || mode === "viewport" || mode === "titleBlock";
     if (!plain(from) || !plain(focus) || input.pendingBlockId || input.pendingMarkerNoteId) return false;
+    const strip = desk.querySelector<HTMLElement>(".title-strip[data-title-block]:not(.tb-float-strip)");
+    const titled = from === "titleBlock" || focus === "titleBlock";
+    if (titled && (!strip || !live.document || document.querySelector(".tb-float-strip"))) return false;
     if (liveViewportId() !== null || liveExtraViewport(sheet) !== null) return false;
     // Leaving with the plan zoomed or panned inside the frame puts it back in its
     // printed framing, and the screen-size layers follow the zoom: a full paint.
@@ -1468,6 +1472,21 @@ export function bindDesk(input: {
     const edge = desk.querySelector("[data-viewport-edge]");
     edge?.classList.toggle("is-live", focus === "viewport");
     edge?.classList.remove("is-picked");
+    // Title block mode: the strip's own words become typeable where they sit
+    // (title-block-fields.ts), with the hidden commit inputs beside them.
+    if (strip && from === "titleBlock") {
+      strip.classList.remove("is-editing");
+      strip.parentElement?.querySelectorAll(":scope > .title-edit, :scope > .title-strip > .title-edit").forEach((bridge) => bridge.remove());
+      // The words are painted again as a full paint would: a field that held the
+      // caret keeps Chrome's editable-text antialiasing after its attributes go.
+      if (live.document) strip.innerHTML = titleStripHtml({ sheet: live.sheet, document: live.document });
+      else disarmFields(strip);
+    }
+    if (strip && live.document && focus === "titleBlock") {
+      strip.classList.add("is-editing");
+      strip.insertAdjacentHTML("beforeend", `<div class="title-edit">${titleBlockEditFields({ sheet: live.sheet, document: live.document })}</div>`);
+      bindTitleCommit(strip);
+    }
     lastBoundFocus = { sheetId: sheet.id, focus, pendingMarker: false };
     publish();
     return true;
@@ -1970,30 +1989,34 @@ export function bindDesk(input: {
     }
   });
 
-  input.root.querySelectorAll<HTMLInputElement>("[data-tb-field]").forEach((field) => {
-    const emit = (): void => {
-      const name = field.dataset.tbField;
-      if (name) {
-        input.onField(name, field.value);
-      }
-    };
-    field.addEventListener("input", emit);
-    field.addEventListener("change", emit);
-  });
-  input.root.querySelectorAll<HTMLInputElement>("[data-tb-rev-row]").forEach((field) => {
-    const emit = (): void => {
-      const row = Number(field.dataset.tbRevRow);
-      const column = field.dataset.tbRevCol;
-      if (Number.isInteger(row) && column) {
-        input.onRevision(row, column, field.value);
-      }
-    };
-    field.addEventListener("input", emit);
-    field.addEventListener("change", emit);
-  });
-  input.root.querySelector<HTMLButtonElement>("[data-tb-for-record]")?.addEventListener("click", () => {
-    input.onForRecord(!sheet.titleBlock.forRecord);
-  });
+  // The hidden commit inputs, here and when Title block mode is entered in place.
+  const bindTitleCommit = (scope: ParentNode): void => {
+    scope.querySelectorAll<HTMLInputElement>("[data-tb-field]").forEach((field) => {
+      const emit = (): void => {
+        const name = field.dataset.tbField;
+        if (name) {
+          input.onField(name, field.value);
+        }
+      };
+      field.addEventListener("input", emit);
+      field.addEventListener("change", emit);
+    });
+    scope.querySelectorAll<HTMLInputElement>("[data-tb-rev-row]").forEach((field) => {
+      const emit = (): void => {
+        const row = Number(field.dataset.tbRevRow);
+        const column = field.dataset.tbRevCol;
+        if (Number.isInteger(row) && column) {
+          input.onRevision(row, column, field.value);
+        }
+      };
+      field.addEventListener("input", emit);
+      field.addEventListener("change", emit);
+    });
+    scope.querySelector<HTMLButtonElement>("[data-tb-for-record]")?.addEventListener("click", () => {
+      input.onForRecord(!sheet.titleBlock.forRecord);
+    });
+  };
+  bindTitleCommit(input.root);
 
   bindUnderlay({
     root: input.root,

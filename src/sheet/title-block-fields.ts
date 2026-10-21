@@ -175,6 +175,15 @@ export function armFields(root: HTMLElement): void {
   }
 }
 
+/** Leaving the mode in place (desk.ts `modeSwitch`): the words go back to plain paint. */
+export function disarmFields(root: HTMLElement): void {
+  for (const el of fieldsOf(root)) {
+    el.removeAttribute("tabindex");
+    el.removeAttribute("spellcheck");
+    el.removeAttribute("contenteditable");
+  }
+}
+
 /** True while a text field outside the strip (the right panel's list) has the caret. */
 export function typingElsewhere(root: HTMLElement, active: Element | null = document.activeElement): boolean {
   if (!(active instanceof HTMLElement) || root.contains(active)) {

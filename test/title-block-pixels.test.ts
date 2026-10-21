@@ -229,6 +229,10 @@ async function shotStrip(page: Page, clip: Box): Promise<string> {
   const buffer = await page.screenshot({
     clip: { x: clip.x, y: clip.y, width: clip.width, height: clip.height },
   });
+  // Leaving the mode no longer repaints the desk, so the marks would outlive the shot.
+  await page.evaluate(() => {
+    for (const el of document.querySelectorAll("[data-w4-shot-hidden]")) el.removeAttribute("data-w4-shot-hidden");
+  });
   return buffer.toString("base64");
 }
 

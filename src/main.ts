@@ -111,9 +111,9 @@ import { allSheets, drawingNumber, findSheet, TITLE_BLOCK_TEXT_FIELDS, viewportB
 import { validateJobFolderName, validatePlotName } from "./document/names.ts";
 import { missingPlotWords, plotPathForBoot, sessionPathOk } from "./document/boot-plot.ts";
 import { cameraFor, bindDesk, layerZoomFor, repaintShapeLayers, stashUnderlayGraphic, switchDeskMode, updateDeskLive } from "./sheet/desk.ts";
-import { isPlainMode, setDockMode, skeletonInMode } from "./shell/mode-paint.ts";
+import { isPlainMode, setDockMode, skeletonInMode, withoutTitleEdit } from "./shell/mode-paint.ts";
 import { bindDeskScope } from "./shell/bind-scope.ts";
-import { applyChromeEdits, chromeEdits, splitDesk } from "./shell/sheet-paint.ts";
+import { applyChromeEdits, applyStripEdits, chromeEdits, onlyWords, splitDesk, splitStrip } from "./shell/sheet-paint.ts";
 import { repaintViewCones } from "./sheet/view-cone-layer.ts";
 import { repaintRanges } from "./sheet/range-layer.ts";
 import { pathwayDrawAction, pathwayDrawnStatus } from "./sheet/pathway-command.ts";
@@ -884,7 +884,7 @@ function render(): void {
     paintCounts.patch += 1;
     return;
   }
-  if (lastPaint && lastPaint.key !== key && state.tool === "select" && modePaint(app, paint, key)) {
+  if (lastPaint && (lastPaint.key !== key || lastPaint.skeleton !== paint.skeleton) && state.tool === "select" && modePaint(app, paint, key)) {
     paintCounts.patch += 1;
     return;
   }
@@ -924,29 +924,58 @@ function render(): void {
 }
 
 /**
- * Sheet mode to Viewport mode and back with nothing else changed: flip the
- * mode on the desk and the dock in place, then patch the slots as any small
- * edit does (src/shell/mode-paint.ts). False sends the caller to a full paint.
+ * Sheet, Viewport and Title block mode to one another, and words changed in
+ * place (a Sheet's title typed in its strip, or undone): flip the mode on the
+ * desk and the dock, write the changed words and attributes onto the chrome and
+ * the title strip already on screen, then patch the slots as any small edit
+ * does (src/shell/mode-paint.ts, src/shell/sheet-paint.ts). Isaiah, 2026-10-21:
+ * a full paint plays the panels' fade-ins again and reads as a flash. False
+ * sends the caller to a full paint.
  */
 function modePaint(app: HTMLElement, paint: SplitPaint, key: string): boolean {
   const before = lastPaint!;
   const from = before.focus;
   const to = state.focus;
-  if (from === to || !isPlainMode(from) || !isPlainMode(to) || bindKey(from) !== before.key) return false;
-  if (skeletonInMode(before.skeleton, from, to, { from: editBarHtml(from), to: editBarHtml(to) }) !== paint.skeleton) return false;
-  if (!switchDeskMode(to)) return false;
-  if (!setDockMode(app, to, editBarHtml(to))) {
-    lastPaint = null;
-    return false;
+  if (before.sheetId !== state.selectedSheetId || !isPlainMode(from) || !isPlainMode(to) || bindKey(from) !== before.key) return false;
+  const was = skeletonInMode(before.skeleton, from, to, { from: editBarHtml(from), to: editBarHtml(to) });
+  const now = withoutTitleEdit(paint.skeleton);
+  if (!was) return false;
+  const words = was === now ? null : wordEdits(was, now);
+  if (was !== now && !words) return false;
+  if (from !== to) {
+    if (!switchDeskMode(to)) return false;
+    if (!setDockMode(app, to, editBarHtml(to))) {
+      lastPaint = null;
+      return false;
+    }
   }
   lastPaint = { ...before, skeleton: paint.skeleton, key, focus: to };
-  if (!patchPaint(app, paint)) {
+  if ((words && !words(app)) || !patchPaint(app, paint)) {
     // Half switched: the full paint that follows rebuilds it all.
     lastPaint = null;
     return false;
   }
   lastPaint = { ...paint, key, focus: to, sheetId: before.sheetId };
   return true;
+}
+
+/**
+ * Two skeletons that differ only in the chrome's words and attributes and in the
+ * title strip's: the writer that puts them on screen, or null.
+ */
+function wordEdits(was: string, now: string): ((app: HTMLElement) => boolean) | null {
+  const a = splitDesk(was);
+  const b = splitDesk(now);
+  const sa = a && splitStrip(a.desk);
+  const sb = b && splitStrip(b.desk);
+  if (!a || !b || !sa || !sb || sa.rest !== sb.rest) return null;
+  const chrome = chromeEdits(a.chrome, b.chrome);
+  const strip = chromeEdits(sa.strip, sb.strip);
+  if (!chrome || !strip || !onlyWords(a.chrome, chrome) || !onlyWords(sa.strip, strip)) return null;
+  return (app) => {
+    const live = app.querySelector(".desk .title-strip[data-title-block]:not(.tb-float-strip)");
+    return Boolean(live) && applyChromeEdits(app, a.chrome, chrome) && applyStripEdits(live!, sa.strip, strip);
+  };
 }
 
 /** The desk's half of `bind()`, kept so a Sheet switch can bind the desk alone. */

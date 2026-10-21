@@ -1,7 +1,7 @@
 import type { DeskFocus } from "../sheet/title-block.ts";
 
 /**
- * Sheet mode and Viewport mode differ in four places of the paint: the desk's
+ * Sheet mode, Viewport mode and Title block mode differ in four places of the paint: the desk's
  * data-focus, the Viewport hit box's is-live, the Viewport border's class, and
  * the blue "Editing Viewport" bar in the dock. A switch between the two that
  * changes nothing else is done in place (BUGHUNT-1, finding 11): 330 ms of
@@ -12,10 +12,21 @@ import type { DeskFocus } from "../sheet/title-block.ts";
  * too, and the caller paints in full as before.
  */
 
-export type PlainMode = Extract<DeskFocus, "sheet" | "viewport">;
+export type PlainMode = Extract<DeskFocus, "sheet" | "viewport" | "titleBlock">;
 
 export function isPlainMode(focus: DeskFocus): focus is PlainMode {
-  return focus === "sheet" || focus === "viewport";
+  return focus === "sheet" || focus === "viewport" || focus === "titleBlock";
+}
+
+/**
+ * Title block mode paints the strip as Sheet mode does, plus `is-editing` and the
+ * hidden commit inputs, which the switch adds in place (desk.ts `modeSwitch`).
+ * Both skeletons are compared without them.
+ */
+export function withoutTitleEdit(skeleton: string): string {
+  return skeleton
+    .replace(/<div class="title-edit">[^]*?<\/div>/, "")
+    .replace(`<div class="title-strip is-editing" data-title-block`, `<div class="title-strip " data-title-block`);
 }
 
 function swapOnce(text: string, from: string, to: string): string | null {
@@ -26,8 +37,8 @@ function swapOnce(text: string, from: string, to: string): string | null {
 
 /** The skeleton `from` mode painted, as `to` mode would paint it; null when a mark is missing. */
 export function skeletonInMode(skeleton: string, from: PlainMode, to: PlainMode, bars: { readonly from: string; readonly to: string }): string | null {
-  if (from === to) return skeleton;
-  let out: string | null = swapOnce(skeleton, ` data-focus="${from}" data-tool=`, ` data-focus="${to}" data-tool=`);
+  if (from === to) return withoutTitleEdit(skeleton);
+  let out: string | null = swapOnce(withoutTitleEdit(skeleton), ` data-focus="${from}" data-tool=`, ` data-focus="${to}" data-tool=`);
   const live = (mode: PlainMode): string => (mode === "viewport" ? "is-live" : "");
   out = out && swapOnce(out, `class="viewport-hit ${live(from)} `, `class="viewport-hit ${live(to)} `);
   if (!out) return null;
