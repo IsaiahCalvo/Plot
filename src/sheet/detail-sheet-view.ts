@@ -167,7 +167,9 @@ function wallSheetSvg(document: PlotDocument, sheet: Sheet, box: { w: number; h:
   const columns = isEnclosureScheduleSheet(document, sheet) ? [] : wallColumnsOnSheet(document, sheet);
   const items = wallSheetItems(document, sheet, box.w, box.h);
   const { slots } = wallFieldSlots(columns, box.w, box.h);
-  const hits = columns.map((c, index) => `<rect class="ds-hit" stroke-width="0" data-open-closet="${esc(c.closetKey)}" x="${r(slots[index]!.x)}" y="0" width="${r(slots[index]!.w)}" height="${r(box.h)}"><title>${esc(`${c.title}: double-click for closet settings`)}</title></rect>`).join("");
+  const table = items.flatMap((item) => (item.kind === "generated" ? (item.column.drawing.hits ?? []).filter((hit) => hit.ref === "table:enclosure").map((hit) => ({ hit, k: item.scale })) : []));
+  const tableHits = table.map(({ hit, k }) => `<rect class="ds-hit" stroke-width="0" data-open-row="#table" data-row-schedule="enclosure" x="${r(hit.x * k)}" y="${r(hit.y * k)}" width="${r(hit.w * k)}" height="${r(hit.h * k)}"><title>${esc(`${hit.label}: double-click to open it in the table`)}</title></rect>`).join("");
+  const hits = tableHits + columns.map((c, index) => `<rect class="ds-hit" stroke-width="0" data-open-closet="${esc(c.closetKey)}" x="${r(slots[index]!.x)}" y="0" width="${r(slots[index]!.w)}" height="${r(box.h)}"><title>${esc(`${c.title}: double-click for closet settings`)}</title></rect>`).join("");
   return `<svg class="detail-sheet wall-field-sheet" viewBox="0 0 ${r(box.w)} ${r(box.h)}" width="100%" height="100%" preserveAspectRatio="none" aria-label="${esc(sheet.titleBlock.drawingTitle || sheet.name)}">
       <rect class="ds-paper" x="0" y="0" width="${r(box.w)}" height="${r(box.h)}"/>
       ${items.map(itemSvg).join("")}

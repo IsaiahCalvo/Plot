@@ -758,3 +758,8 @@ body.is-row-drag .sl-drop-hint {
   font-size: var(--text-sm);
   color: var(--ink);
 }
+
+/* The card takes the keyboard on its name (closet-card.ts); no ring on a heading. */
+.closet-card [data-closet-head]:focus {
+  outline: none;
+}
