@@ -9,7 +9,6 @@ import { selectedDeviceIds } from "../document/select.ts";
 import { saveState } from "../shell/contracts.ts";
 import { panelAction } from "../shell/selection-panel.ts";
 import { closetSpotPt } from "../document/closet-spot.ts";
-import { armClosetInsert } from "./closet-insert.ts";
 import { setDeskFocus } from "./move-plan.ts";
 
 /**
@@ -161,18 +160,26 @@ function onClick(event: MouseEvent): void {
     const closet = (doc.closets ?? []).find((item) => item.id === closetId);
     event.preventDefault();
     setDeskFocus.peek()?.("viewport");
-    const armed =
-      closet &&
-      armClosetInsert({
-        closet,
-        sheet: current.sheet,
-        sizePt: closetSpotPt(doc),
-        place: (at) => {
-          const refused = send({ type: "placeClosetSpot", closetId, sheetId, at }, "Placed the closet tag");
-          if (refused) showError(target, refused);
-        },
-      });
-    if (armed) return;
+    const sheet = current.sheet;
+    const fallback = made;
+    // Loaded on use: it reads the desk's camera, and desk.ts brings pdf.js, which this pane's tests cannot load.
+    void import("./closet-insert.ts").then(({ armClosetInsert }) => {
+      const armed =
+        closet &&
+        armClosetInsert({
+          closet,
+          sheet,
+          sizePt: closetSpotPt(doc),
+          place: (at) => {
+            const refused = send({ type: "placeClosetSpot", closetId, sheetId, at }, "Placed the closet tag");
+            if (refused) showError(target, refused);
+          },
+        });
+      if (armed) return;
+      const refused = send(fallback.action, fallback.done);
+      if (refused) showError(target, refused);
+    });
+    return;
   }
   if (!made) return;
   event.preventDefault();
