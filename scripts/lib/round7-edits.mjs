@@ -131,6 +131,15 @@ function frameFacts(page) {
   });
 }
 
+function boxOf(style) {
+  return ["left", "top", "width", "height"].map((name) => Number(new RegExp(`(?:^|;)\\s*${name}:\\s*([-\\d.]+)px`).exec(style ?? "")?.[1]));
+}
+
+function sameBox(a, b) {
+  const [x, y] = [boxOf(a), boxOf(b)];
+  return x.every((v, i) => Number.isFinite(v) && Math.abs(v - y[i]) < 0.5);
+}
+
 /** Place Notes on a Sheet through the dock's Notes frame verb, then undo, redo and reload. */
 export async function checkNotesSpot(ctx, page, width, sheetId, { full = false } = {}) {
   await page.click(`[data-sheet-tab="${sheetId}"]`).catch(() => {});
@@ -157,7 +166,8 @@ export async function checkNotesSpot(ctx, page, width, sheetId, { full = false }
   await page.waitForSelector("[data-desk='sheet']");
   await page.waitForTimeout(1200);
   const kept = await frameFacts(page);
-  ctx.report(`notes-reload-${sheetId}-${width}`, kept?.style === placed?.style, { kept: kept?.style });
+  // The same box, read as numbers: a paint may write the style through the CSSOM, which rounds it ("2564.48px").
+  ctx.report(`notes-reload-${sheetId}-${width}`, sameBox(kept?.style, placed?.style), { kept: kept?.style });
 }
 
 /** On the phone a tapped Device opens its card: a pasted two-line Description keeps its lines there too. */

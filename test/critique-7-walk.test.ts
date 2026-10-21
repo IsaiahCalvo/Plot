@@ -89,6 +89,14 @@ async function zoomIntoViewport(page: Page): Promise<{ x: number; y: number }> {
     await expect.poll(() => planZoom(page), { timeout: 10_000 }).not.toBe(before);
   }
   await page.keyboard.up("Control");
+  // A wheel notch glides to its zoom, as Survey's does (zoom-glide.ts): wait until the plan holds still.
+  let last = "";
+  await expect.poll(async () => {
+    const now = await planZoom(page);
+    const still = now === last;
+    last = now;
+    return still;
+  }, { timeout: 10_000, intervals: [120] }).toBe(true);
   return at;
 }
 

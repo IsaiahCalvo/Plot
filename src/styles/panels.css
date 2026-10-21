@@ -921,7 +921,10 @@ span.cat-fold {
 .schedule-dock {
   position: fixed;
   top: auto;
-  left: calc(var(--w-rail-strip) + var(--w-left-rail));
+  /* The canvas's own left edge: with the left panel shut the band starts at
+     the rail, not where the panel would end (a white strip, 2026-10-21).
+     chrome.css moves it past an open panel. */
+  left: var(--w-rail-strip);
   right: var(--w-right-rail);
   bottom: 0;
   z-index: var(--z-drawer);
@@ -934,6 +937,8 @@ span.cat-fold {
   border-top: 1px solid var(--hairline-strong);
   background: var(--chrome);
   pointer-events: auto;
+  /* Its left edge moves with the left panel's slide (pane-slide.ts), not ahead of it. */
+  transition: left var(--dur-grow) var(--ease-grow);
 }
 
 /* Fill the canvas and back: the band slides to its new edges (schedule-dock.ts). */
