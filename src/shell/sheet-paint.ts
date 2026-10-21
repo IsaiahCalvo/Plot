@@ -94,12 +94,17 @@ function decode(text: string, scratch: HTMLTextAreaElement): string {
   return scratch.value;
 }
 
-/** The chrome's elements on screen in skeleton order: slot contents and the desk's inside left out. */
+/**
+ * The chrome's elements on screen in skeleton order: slot contents, the desk's
+ * inside, and nodes kept across paints that no skeleton draws (the Library's
+ * cards, `data-paint-kept`) left out.
+ */
 function chromeElements(app: Element): Element[] {
   const out: Element[] = [];
   const walker = app.ownerDocument.createTreeWalker(app, NodeFilter.SHOW_ELEMENT | NodeFilter.SHOW_COMMENT);
   let slot: string | null = null;
   let desk: Element | null = null;
+  let kept: Element | null = null;
   for (let node = walker.nextNode(); node; node = walker.nextNode()) {
     if (node.nodeType === Node.COMMENT_NODE) {
       const data = (node as Comment).data;
@@ -107,7 +112,11 @@ function chromeElements(app: Element): Element[] {
       else if (slot !== null && data === `${slot}]`) slot = null;
       continue;
     }
-    if (slot !== null || (desk && desk.contains(node))) continue;
+    if (slot !== null || (desk && desk.contains(node)) || (kept && kept.contains(node))) continue;
+    if ((node as Element).hasAttribute("data-paint-kept")) {
+      kept = node as Element;
+      continue;
+    }
     const el = node as Element;
     out.push(el);
     if (el.matches('[data-region="desk"]')) desk = el;
@@ -202,20 +211,57 @@ export function applyStripEdits(strip: Element, before: string, edits: readonly 
   return true;
 }
 
-/** Attributes that only say something: a words paint may write them, as a Sheet's title shows in each. */
-const WORD_ATTRS = new Set(["title", "data-tip", "aria-label", "value", "data-tip-key"]);
+/**
+ * Attributes that only say something, or only style: a words paint may write
+ * them, as a Sheet's title shows in each. `data-slot-shows` says what the dock's
+ * slot holds (the dock, Search, a placing bar) for the CSS; nothing reads it
+ * at bind time, so Search and an armed Library card patch (2026-10-21).
+ */
+const WORD_ATTRS = new Set(["title", "data-tip", "aria-label", "value", "data-tip-key", "data-slot-shows"]);
 
 /** True when every edit changes only words, so no listener bound to the old node can have read anything stale. */
 export function onlyWords(before: string, edits: readonly ChromeEdit[]): boolean {
+  return onlyAttrs(before, edits, WORD_ATTRS, true);
+}
+
+/** True when every edit changes only these attributes (and, with `words`, the words in a leaf). */
+export function onlyAttrs(before: string, edits: readonly ChromeEdit[], allowed: ReadonlySet<string>, words = false): boolean {
   const all = tags(before);
   if (!all) return false;
   const scratch = typeof document === "undefined" ? null : document.createElement("textarea");
   if (!scratch) return false;
   return edits.every((edit) => {
+    if (edit.text && !words) return false;
     if (edit.attrs === undefined) return true;
     const was = attrMap(all[edit.index]!.attrs, scratch);
     const now = attrMap(edit.attrs, scratch);
     const names = new Set([...was.keys(), ...now.keys()]);
-    return [...names].every((name) => was.get(name) === now.get(name) || WORD_ATTRS.has(name));
+    return [...names].every((name) => was.get(name) === now.get(name) || allowed.has(name));
+  });
+}
+
+/** A class list read as its set of names, so `"a  b"` and `"a b"` match. */
+function sameAttrs(was: Map<string, string>, now: Map<string, string>, skip: string): boolean {
+  const names = new Set([...was.keys(), ...now.keys()]);
+  names.delete(skip);
+  const norm = (name: string, value: string | undefined) => (name === "class" && value !== undefined ? value.split(/\s+/).filter(Boolean).sort().join(" ") : value);
+  return [...names].every((name) => norm(name, was.get(name)) === norm(name, now.get(name)));
+}
+
+/**
+ * True when two skeletons of the desk differ only in the desk's own
+ * `data-tool`: arming a tool, so the nodes on screen can stay (main.ts toolPaint).
+ */
+export function onlyToolDiffers(before: string, after: string): boolean {
+  const a = tags(before);
+  const b = tags(after);
+  if (!a || !b || a.length !== b.length || typeof document === "undefined") return false;
+  const scratch = document.createElement("textarea");
+  return a.every((x, i) => {
+    const y = b[i]!;
+    if (x.name !== y.name || x.text.trim() !== y.text.trim()) return false;
+    if (x.attrs === y.attrs) return true;
+    const was = attrMap(x.attrs, scratch);
+    return sameAttrs(was, attrMap(y.attrs, scratch), was.has("data-desk") ? "data-tool" : "");
   });
 }

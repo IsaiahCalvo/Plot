@@ -90,6 +90,8 @@ export function libraryCardsNode(): HTMLElement {
     cardsNode = document.createElement("div");
     cardsNode.className = "lib-cards";
     cardsNode.dataset.libraryCards = "";
+    // Not in any paint's markup: a paint that writes the chrome in place passes over it (sheet-paint.ts).
+    cardsNode.dataset.paintKept = "";
     cardsNode.innerHTML = `${LIBRARY_SYMBOLS.map(cardHtml).join("")}<p class="lib-none" data-library-none hidden></p>`;
   }
   return cardsNode;

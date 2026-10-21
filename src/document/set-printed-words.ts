@@ -11,7 +11,7 @@ import type { Sheet } from "./sheet.ts";
  * Patching Schedule (UI audit 29).
  */
 export function setPrintedWords(host: object): readonly string[] {
-  const values = Object.values(host);
+  const values = printedInputs(host);
   if (last && last.values.length === values.length && last.values.every((value, i) => value === values[i])) return last.words;
   const sections = (host as { sections?: readonly { sheets: readonly Sheet[] }[] }).sections ?? [];
   const words: string[] = [];
@@ -25,6 +25,25 @@ export function setPrintedWords(host: object): readonly string[] {
 }
 
 let last: { values: readonly unknown[]; words: readonly string[] } | null = null;
+
+/**
+ * What the drawn pages are made from: the job's parts, less the pick, the
+ * Sheet last open and the Project's saved-at stamp. A Sheet switch or a save
+ * changes only those, and missed this list every time: drawing every page
+ * again took 200 ms each time the Legend opened (2026-10-21).
+ */
+function printedInputs(host: object): unknown[] {
+  const out: unknown[] = [];
+  for (const [name, value] of Object.entries(host)) {
+    if (name === "selection" || name === "lastOpenSheetId") continue;
+    if (name === "project" && value && typeof value === "object") {
+      for (const [field, part] of Object.entries(value)) if (field !== "updatedAt") out.push(field, part);
+      continue;
+    }
+    out.push(name, value);
+  }
+  return out;
+}
 
 /** The strings a page's operators show, unescaped. */
 function shownStrings(ops: string): string[] {

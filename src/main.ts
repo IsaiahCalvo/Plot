@@ -10,6 +10,7 @@ import { canMoveToSheet, moveToSheetRows } from "./sheet/move-to-sheet-ui.ts";
 import { newProjectDocument } from "./document/new-project.ts";
 import { bindScrollAreas } from "./shell/scroll-area.ts";
 import { bindModalTraps, modalShown } from "./shell/modal-trap.ts";
+import { bindDialogFade } from "./shell/dialog-fade.ts";
 import { holdOpenMenus, placeFlyouts } from "./shell/flyouts.ts";
 import { keyText, matchesShortcut } from "./shell/keymap.ts";
 import { installReadOnlyFields } from "./shell/read-only.ts";
@@ -114,7 +115,7 @@ import { missingPlotWords, plotPathForBoot, sessionPathOk } from "./document/boo
 import { cameraFor, bindDesk, layerZoomFor, repaintShapeLayers, stashUnderlayGraphic, switchDeskMode, updateDeskLive } from "./sheet/desk.ts";
 import { isPlainMode, setDockMode, skeletonInMode, withoutTitleEdit } from "./shell/mode-paint.ts";
 import { bindDeskScope } from "./shell/bind-scope.ts";
-import { applyChromeEdits, applyStripEdits, chromeEdits, chromeShapeDiff, onlyWords, splitDesk, splitStrip } from "./shell/sheet-paint.ts";
+import { applyChromeEdits, applyStripEdits, chromeEdits, chromeShapeDiff, onlyAttrs, onlyToolDiffers, onlyWords, splitDesk, splitStrip } from "./shell/sheet-paint.ts";
 import { repaintViewCones } from "./sheet/view-cone-layer.ts";
 import { repaintRanges } from "./sheet/range-layer.ts";
 import { pathwayDrawAction, pathwayDrawnStatus } from "./sheet/pathway-command.ts";
@@ -122,7 +123,7 @@ import { repaintPathways } from "./sheet/pathway-layer.ts";
 import { PX_PER_IN } from "./sheet/camera.ts";
 import { keepScroll } from "./shell/keep-scroll.ts";
 import { holdStill } from "./shell/hold-still.ts";
-import { captureRowMoves, changedSlots, clearDirtySlots, fillCam, onSlotPatched, patchCam, patchSlots, splitSlots, type SplitPaint } from "./shell/paint-slots.ts";
+import { captureRowMoves, changedSlots, clearDirtySlots, fillCam, onSlotPatched, patchCam, patchSlots, slot, splitSlots, type SplitPaint } from "./shell/paint-slots.ts";
 import { layoutDeviceTags } from "./sheet/device-tags.ts";
 import { adoptDeviceLayer, patchDeviceLayer } from "./sheet/device-layer.ts";
 import { paperTagsFor } from "./document/print-devices.ts";
@@ -190,7 +191,7 @@ import { renumberTypicalsNow, showIssueSheet, showPatchingRow, showTbdDevice, sh
 import { renumberTypicalActions, typicalGaps } from "./document/typical-numbers.ts";
 import { bindTypicalsPanel } from "./sheet/typicals-bind.ts";
 import { bindClosetsPanel } from "./sheet/closets-bind.ts";
-import { bindRiserTrace } from "./sheet/riser-trace.ts";
+import { bindRiserTrace, flushClosetMove } from "./sheet/riser-trace.ts";
 import { deleteToast, keepDeleteChoice } from "./document/delete-choice.ts";
 import { bindEditKeys } from "./sheet/edit-keys.ts";
 import { bindCanvasMenu } from "./sheet/context-menu-bind.ts";
@@ -458,6 +459,11 @@ function saveSoon(okPrefix: string): void {
 // on Leave, dropped the edit. The waiting save starts now instead; the
 // question gives it the moment it needs, and a small job goes out keepalive.
 window.addEventListener("beforeunload", () => {
+  leavingPage = true;
+  // Stayed on the page: saves wait for the frame again.
+  window.setTimeout(() => {
+    leavingPage = false;
+  }, 0);
   if (fieldSaveTimer !== undefined) {
     void flushPendingFieldSave();
   }
@@ -796,14 +802,58 @@ function bindKey(focus: DeskFocus = state.focus, sheetId: string | null = state.
   ]);
 }
 
-/** bindKey's slots a desk swap can take: the Sheet, the tool, the circle and arc construction, the pen. */
-const DESK_KEY_SLOTS = new Set([0, 2, 7, 8, 9]);
+/** bindKey's slots a desk swap can take: the Sheet, the tool, the Stencil tile being placed, the circle and arc construction, the pen. */
+const DESK_KEY_SLOTS = new Set([0, 2, 3, 7, 8, 9]);
 
 function onlyDeskInputsDiffer(before: string, after: string): boolean {
   if (before === after) return false;
   const a = JSON.parse(before) as unknown[];
   const b = JSON.parse(after) as unknown[];
   return a.length === b.length && a.every((value, index) => DESK_KEY_SLOTS.has(index) || JSON.stringify(value) === JSON.stringify(b[index]));
+}
+
+/** bindKey's slot for the chrome's open menus and panels. */
+const CHROME_KEY_SLOT = 12;
+
+/** Two bind keys that differ only in whether the Menu is open. */
+function onlyMenuDiffers(before: string, after: string): boolean {
+  if (before === after) return false;
+  const a = JSON.parse(before) as unknown[];
+  const b = JSON.parse(after) as unknown[];
+  if (a.length !== b.length || !a.every((value, index) => index === CHROME_KEY_SLOT || JSON.stringify(value) === JSON.stringify(b[index]))) return false;
+  const was = a[CHROME_KEY_SLOT] as Record<string, unknown>;
+  const now = b[CHROME_KEY_SLOT] as Record<string, unknown>;
+  const names = new Set([...Object.keys(was), ...Object.keys(now)]);
+  return [...names].every((name) => name === "file" || JSON.stringify(was[name]) === JSON.stringify(now[name]));
+}
+
+/** What a Menu open or close changes on the chrome: its popover's `hidden` and its button's `aria-expanded`. */
+const MENU_ATTRS = new Set(["hidden", "aria-expanded"]);
+
+/**
+ * The Menu opened or closed: its popover is drawn either way, so only its
+ * `hidden` and the button's `aria-expanded` change. They are written in place
+ * and the slots patched; nothing bound reads them. A full paint rebuilt the
+ * app here, 200 to 400 ms (flash hunt leftover, 2026-10-21). False, with
+ * nothing written, sends the caller on.
+ */
+function menuPaint(app: HTMLElement, paint: SplitPaint, key: string): boolean {
+  const before = lastPaint!;
+  const was = splitDesk(before.skeleton);
+  const now = splitDesk(paint.skeleton);
+  if (!was || !now || was.desk !== now.desk || before.focus !== state.focus || before.sheetId !== state.selectedSheetId) return false;
+  const edits = chromeEdits(was.chrome, now.chrome);
+  if (!edits || !onlyAttrs(was.chrome, edits, MENU_ATTRS)) return false;
+  if (!applyChromeEdits(app, was.chrome, edits)) return false;
+  lastPaint = { ...before, skeleton: paint.skeleton, key };
+  if (!patchPaint(app, paint)) {
+    lastPaint = null;
+    return false;
+  }
+  lastPaint = { ...paint, key, focus: state.focus, sheetId: state.selectedSheetId };
+  applyChromeState();
+  placeFlyouts();
+  return true;
 }
 
 let paintSerial = 0;
@@ -897,6 +947,8 @@ function render(): void {
   syncSplitView();
   // So does the whole set view's board (whole-set.ts).
   syncWholeSet();
+  // A dropped riser closet's move is written before anything paints the job without it.
+  flushClosetMove();
   const app = document.querySelector("#app");
   if (!(app instanceof HTMLElement)) {
     return;
@@ -948,6 +1000,14 @@ function paintInto(app: HTMLElement): void {
   // Another Sheet, another tool or another pen: the chrome keeps its nodes and
   // only the desk is built and bound again. Arming a tool used to rebuild the
   // whole app, a 250 to 360 ms stall after each tool button.
+  if (lastPaint && onlyMenuDiffers(lastPaint.key, key) && menuPaint(app, paint, key)) {
+    paintCounts.patch += 1;
+    return;
+  }
+  if (lastPaint && lastPaint.focus === state.focus && lastPaint.sheetId === state.selectedSheetId && onlyDeskInputsDiffer(lastPaint.key, key) && toolPaint(app, paint, key)) {
+    paintCounts.patch += 1;
+    return;
+  }
   if (lastPaint && lastPaint.focus === state.focus && onlyDeskInputsDiffer(lastPaint.key, key) && sheetPaint(app, paint, key)) {
     paintCounts.patch += 1;
     return;
@@ -1103,6 +1163,78 @@ function sheetPaint(app: HTMLElement, paint: SplitPaint, key: string): boolean {
   return true;
 }
 
+/**
+ * Another tool, construction or pen on the same Sheet: the desk's markup
+ * differs only in its `data-tool`, so nothing is built again. The chrome's
+ * attributes and words are written in place, the changed slots (the dock and
+ * the command stack, the right panel) are swapped, and the desk is bound again
+ * on the nodes it already has, since its gestures read the tool at bind time.
+ * A sheetPaint rebuilt the whole desk here: 150 to 250 ms after each tool
+ * button (2026-10-21). False, with nothing written, sends the caller on.
+ */
+function toolPaint(app: HTMLElement, paint: SplitPaint, key: string): boolean {
+  const before = lastPaint!;
+  const stack = app.querySelector<HTMLElement>(".desk-stack");
+  const bindAgain = rebindDesk?.stack === stack ? rebindDesk.run : null;
+  const desk = app.querySelector<HTMLElement>("[data-desk]");
+  const was = splitDesk(before.skeleton);
+  const now = splitDesk(paint.skeleton);
+  if (!bindAgain || !stack || !desk || !state.document || !selectedSheet() || !was || !now || !onlyToolDiffers(was.desk, now.desk)) return false;
+  const edits = chromeEdits(was.chrome, now.chrome);
+  if (!edits) return false;
+  const restorePanelFocus = keepPanelFocus();
+  const restoreNoteFocus = keepNoteFocus();
+  const restoreDeviceFocus = keepDeviceFocus();
+  clearPortaledPopovers();
+  if (!applyChromeEdits(app, was.chrome, edits)) return false;
+  desk.dataset.tool = state.tool;
+  const names = changedSlots(before.slots, paint.slots);
+  const keepMenusStill = holdOpenMenus(app);
+  lastPaint = null;
+  if (!updateDeskLive(selectedSheet()!, state.document) || !patchSlots(app, paint.slots, names, { skipDeskBinders: true })) return false;
+  keepMenusStill();
+  lastPaint = { ...paint, key, focus: state.focus, sheetId: state.selectedSheetId };
+  bindDeskScope(stack, bindAgain);
+  bindAppFrame();
+  placeFlyouts();
+  reattachTextEditor();
+  restorePanelFocus();
+  restoreNoteFocus();
+  restoreDeviceFocus();
+  syncDeviceTabStop(app);
+  syncKeyPlace();
+  syncFramePick();
+  return true;
+}
+
+/**
+ * A dialog redrawn in its slot (Print's options) keeps the field he was on,
+ * caret and all: found again by its tag, name and data hooks, and its place
+ * among the matches.
+ */
+function keepDialogFocus(): () => void {
+  const active = document.activeElement;
+  const host = active instanceof HTMLElement ? active.closest<HTMLElement>("[data-dialog-host]") : null;
+  if (!host || !(active instanceof HTMLElement)) return () => {};
+  const hooks = [...active.attributes].filter((attr) => attr.name === "name" || attr.name === "type" || (attr.name.startsWith("data-") && attr.name !== "data-tip"));
+  const selector = active.localName + hooks.map((attr) => `[${attr.name}="${CSS.escape(attr.value)}"]`).join("");
+  const index = [...host.querySelectorAll(selector)].indexOf(active);
+  const caret = (active instanceof HTMLInputElement || active instanceof HTMLTextAreaElement) && typeof active.selectionStart === "number" ? [active.selectionStart, active.selectionEnd] as const : null;
+  const hostName = host.dataset.dialogHost ?? "";
+  return () => {
+    const again = document.querySelector<HTMLElement>(`[data-dialog-host="${CSS.escape(hostName)}"]`)?.querySelectorAll<HTMLElement>(selector)[index];
+    if (!again || again === document.activeElement) return;
+    again.focus({ preventScroll: true });
+    if (caret && (again instanceof HTMLInputElement || again instanceof HTMLTextAreaElement)) {
+      try {
+        again.setSelectionRange(caret[0], caret[1]);
+      } catch {
+        // A number field has no caret to set.
+      }
+    }
+  };
+}
+
 /** Swap only the slots that changed. False sends the caller to a full paint. */
 function patchPaint(app: HTMLElement, paint: SplitPaint): boolean {
   const names = changedSlots(lastPaint!.slots, paint.slots);
@@ -1113,6 +1245,7 @@ function patchPaint(app: HTMLElement, paint: SplitPaint): boolean {
   const restorePanelFocus = names.includes("props") ? keepPanelFocus() : () => {};
   const restoreNoteFocus = keepNoteFocus();
   const restoreDeviceFocus = keepDeviceFocus();
+  const restoreDialogFocus = names.some((name) => name.startsWith("dialog-")) ? keepDialogFocus() : () => {};
   // The Device layer is patched mark by mark, not swapped (sheet/device-layer.ts).
   const slotNames = names.includes("devices") && patchDeviceLayer(app) ? names.filter((name) => name !== "devices") : names;
   const keepMenusStill = holdOpenMenus(app);
@@ -1137,6 +1270,7 @@ function patchPaint(app: HTMLElement, paint: SplitPaint): boolean {
   restorePanelFocus();
   restoreNoteFocus();
   restoreDeviceFocus();
+  restoreDialogFocus();
   // A patch can take the focused node with it (a picked Device's mark). The
   // desk takes the keys back, as a full paint's bind does, so Esc, Ctrl+0 and
   // the arrows keep working. A control he reached from the keyboard keeps the
@@ -1254,14 +1388,185 @@ function appHtml(): string {
       ${scheduleDock}
       ${createDialog}
       ${openDialog}
-      ${deleteDialog}
-      ${duplicateDialog}
-      ${printDialog}
-      ${state.clashPrompt ? renderScheduleClashDialogHtml(state.clashPrompt) : ""}
-      ${state.pastePrompt ? renderSchedulePasteDialogHtml(state.pastePrompt.error) : ""}
+      ${dialogSlot("delete", deleteDialog)}
+      ${dialogSlot("duplicate", duplicateDialog)}
+      ${dialogSlot("print", printDialog)}
+      ${dialogSlot("clash", state.clashPrompt ? renderScheduleClashDialogHtml(state.clashPrompt) : "")}
+      ${dialogSlot("paste", state.pastePrompt ? renderSchedulePasteDialogHtml(state.pastePrompt.error) : "")}
     </div>
   `;
 }
+
+/** Print's dialog, in its own slot like every dialog below (see dialogSlot). */
+function bindPrintSlot(root: ParentNode): void {
+  if (state.printPrompt) {
+    bindPrintDialog({
+      root,
+      onChange: (patch) => {
+        if (!state.printPrompt) {
+          return;
+        }
+        state.printPrompt = { ...state.printPrompt, ...patch, error: "" };
+        const styleKeys = ["typePt", "rowHeightIn", "cellPaddingIn", "marginIn", "headerIn", "footerIn"] as const;
+        if (state.document && styleKeys.some((key) => key in patch)) {
+          try {
+            state.document = applyTracked({
+              document: state.document,
+              action: { type: "setPatchingTableStyle", style: styleFromPrompt(state.printPrompt) },
+            });
+          } catch (error) {
+            state.printPrompt = {
+              ...state.printPrompt,
+              error: error instanceof Error ? error.message : "Plot can't use that table style.",
+            };
+          }
+        }
+        render();
+      },
+      onConfirm: () => {
+        void confirmPrint();
+      },
+      onCancel: () => {
+        closePrintPrompt();
+      },
+    });
+  }
+  root.querySelector("[data-print-dialog]")?.addEventListener("click", (event) => {
+    if (event.target instanceof HTMLElement && event.target.dataset.printDialog !== undefined) {
+      closePrintPrompt();
+    }
+  });
+}
+onSlotPatched("dialog-print", bindPrintSlot);
+
+/** Duplicate Sheet's dialog. */
+function bindDuplicateSlot(root: ParentNode): void {
+  const duplicateFloor = root.querySelector("[data-duplicate-floor]");
+  if (duplicateFloor instanceof HTMLInputElement) {
+    duplicateFloor.addEventListener("input", () => {
+      if (state.duplicatePrompt) {
+        state.duplicatePrompt = { ...state.duplicatePrompt, buildingFloor: duplicateFloor.value, error: "" };
+      }
+    });
+  }
+  const duplicateBring = root.querySelector("[data-duplicate-bring]");
+  if (duplicateBring instanceof HTMLInputElement) {
+    duplicateBring.addEventListener("change", () => {
+      if (state.duplicatePrompt) {
+        state.duplicatePrompt = { ...state.duplicatePrompt, bringDevices: duplicateBring.checked, error: "" };
+      }
+    });
+  }
+  bindDuplicateExtras({
+    root,
+    get: () => state.duplicatePrompt,
+    set: (next) => {
+      state.duplicatePrompt = next;
+    },
+  });
+  root.querySelector("#duplicate-sheet-form")?.addEventListener("submit", (event) => {
+    event.preventDefault();
+    void confirmDuplicate();
+  });
+  root.querySelector("#duplicate-sheet-form")?.addEventListener("keydown", (event) => {
+    if (event instanceof KeyboardEvent && event.key === "Escape") {
+      event.preventDefault();
+      closeDuplicatePrompt();
+    }
+  });
+  root.querySelector("[data-duplicate-cancel]")?.addEventListener("click", () => {
+    closeDuplicatePrompt();
+  });
+  root.querySelector("[data-duplicate-dialog]")?.addEventListener("click", (event) => {
+    if (event.target instanceof HTMLElement && event.target.dataset.duplicateDialog !== undefined) {
+      closeDuplicatePrompt();
+    }
+  });
+}
+onSlotPatched("dialog-duplicate", bindDuplicateSlot);
+
+function bindClashSlot(root: ParentNode): void {
+  if (state.clashPrompt) {
+    bindScheduleClashDialog({
+      root,
+      onChoice: (tag, field, choice) => {
+        chooseClash(tag, field, choice);
+      },
+      onApply: () => {
+        void applyClashChoices();
+      },
+      onCancel: () => {
+        closeClashPrompt();
+      },
+    });
+  }
+}
+onSlotPatched("dialog-clash", bindClashSlot);
+
+function bindPasteSlot(root: ParentNode): void {
+  if (state.pastePrompt) {
+    bindSchedulePasteDialog({
+      root,
+      onApply: (text) => {
+        void applyPastedSchedule(text);
+      },
+      onCancel: () => {
+        state.pastePrompt = null;
+        render();
+      },
+    });
+  }
+}
+onSlotPatched("dialog-paste", bindPasteSlot);
+
+/**
+ * A dialog the app paint draws, in its own slot inside a host that holds only
+ * that slot: opening, closing or redrawing it swaps the slot and its binder
+ * binds it again, instead of rebuilding the whole app (a 230 to 430 ms stall
+ * on Delete, Duplicate and Print, 2026-10-21). The host takes no box.
+ */
+function dialogSlot(name: string, html: string): string {
+  return `<div class="dialog-host" data-dialog-host="${name}">${slot(`dialog-${name}`, html)}</div>`;
+}
+
+/**
+ * The dock's buttons are bound by the desk's bind (bindDesk binds the dock tools
+ * and the command bar). A patch that swaps the dock's slot alone (Search opened
+ * or closed, a Library card armed) binds the desk again so they answer. A desk
+ * paint binds it anyway, so this binder is the desk's and skipped there.
+ */
+onSlotPatched(
+  "dock",
+  () => {
+    if (rebindDesk?.stack.isConnected) bindDeskScope(rebindDesk.stack, rebindDesk.run);
+  },
+  { desk: true },
+);
+
+/** Delete's confirm box. */
+function bindDeleteDialog(root: ParentNode): void {
+  root.querySelectorAll<HTMLButtonElement>("[data-delete-mode]").forEach((button) => {
+    button.addEventListener("click", () => {
+      const mode = button.dataset.deleteMode;
+      if (mode === "resequence" || mode === "gap") {
+        void confirmDelete(mode);
+      }
+    });
+  });
+  root.querySelector("[data-delete-cancel]")?.addEventListener("click", () => {
+    state.deletePromptId = null;
+    state.deletePromptIds = [];
+    render();
+  });
+  root.querySelector("[data-delete-dialog]")?.addEventListener("click", (event) => {
+    if (event.target instanceof HTMLElement && event.target.dataset.deleteDialog !== undefined) {
+      state.deletePromptId = null;
+      state.deletePromptIds = [];
+      render();
+    }
+  });
+}
+onSlotPatched("dialog-delete", bindDeleteDialog);
 
 function bind(): void {
   const jobFolder = document.querySelector("#job-folder");
@@ -1334,38 +1639,7 @@ function bind(): void {
     closeChromeMenus();
     openPrintPrompt();
   });
-  if (state.printPrompt) {
-    bindPrintDialog({
-      root: document,
-      onChange: (patch) => {
-        if (!state.printPrompt) {
-          return;
-        }
-        state.printPrompt = { ...state.printPrompt, ...patch, error: "" };
-        const styleKeys = ["typePt", "rowHeightIn", "cellPaddingIn", "marginIn", "headerIn", "footerIn"] as const;
-        if (state.document && styleKeys.some((key) => key in patch)) {
-          try {
-            state.document = applyTracked({
-              document: state.document,
-              action: { type: "setPatchingTableStyle", style: styleFromPrompt(state.printPrompt) },
-            });
-          } catch (error) {
-            state.printPrompt = {
-              ...state.printPrompt,
-              error: error instanceof Error ? error.message : "Plot can't use that table style.",
-            };
-          }
-        }
-        render();
-      },
-      onConfirm: () => {
-        void confirmPrint();
-      },
-      onCancel: () => {
-        closePrintPrompt();
-      },
-    });
-  }
+  bindPrintSlot(document);
   bindOpenRows(document);
   bindLandingTools();
   document.querySelectorAll<HTMLButtonElement>("[data-add-sheet]").forEach((button) => {
@@ -1746,7 +2020,10 @@ function bind(): void {
     bindStencil({
       root: document.querySelector(".app") ?? document.body,
       document: state.document,
-      pendingBlockId: state.pendingBlockId,
+      // Read live: a tile picked or let go no longer binds the app again (toolPaint).
+      get pendingBlockId() {
+        return state.pendingBlockId;
+      },
       getZoom: () => (state.selectedSheetId ? cameraFor(state.selectedSheetId).zoom : 1),
       onPickBlock: (blockId) => {
         state.pendingBlockId = blockId;
@@ -1849,104 +2126,16 @@ function bind(): void {
     handlers: scheduleGridHandlers,
   });
 
-  if (state.clashPrompt) {
-    bindScheduleClashDialog({
-      root: document,
-      onChoice: (tag, field, choice) => {
-        chooseClash(tag, field, choice);
-      },
-      onApply: () => {
-        void applyClashChoices();
-      },
-      onCancel: () => {
-        closeClashPrompt();
-      },
-    });
-  }
-  if (state.pastePrompt) {
-    bindSchedulePasteDialog({
-      root: document,
-      onApply: (text) => {
-        void applyPastedSchedule(text);
-      },
-      onCancel: () => {
-        state.pastePrompt = null;
-        render();
-      },
-    });
-  }
+  bindClashSlot(document);
+  bindPasteSlot(document);
 
-  document.querySelectorAll<HTMLButtonElement>("[data-delete-mode]").forEach((button) => {
-    button.addEventListener("click", () => {
-      const mode = button.dataset.deleteMode;
-      if (mode === "resequence" || mode === "gap") {
-        void confirmDelete(mode);
-      }
-    });
-  });
-  document.querySelector("[data-delete-cancel]")?.addEventListener("click", () => {
-    state.deletePromptId = null;
-    state.deletePromptIds = [];
-    render();
-  });
-  document.querySelector("[data-delete-dialog]")?.addEventListener("click", (event) => {
-    if (event.target instanceof HTMLElement && event.target.dataset.deleteDialog !== undefined) {
-      state.deletePromptId = null;
-      state.deletePromptIds = [];
-      render();
-    }
-  });
+  bindDeleteDialog(document);
 
   document.querySelector("[data-duplicate-sheet]")?.addEventListener("click", () => {
     closeChromeMenus();
     openDuplicatePrompt();
   });
-  const duplicateFloor = document.querySelector("[data-duplicate-floor]");
-  if (duplicateFloor instanceof HTMLInputElement) {
-    duplicateFloor.addEventListener("input", () => {
-      if (state.duplicatePrompt) {
-        state.duplicatePrompt = { ...state.duplicatePrompt, buildingFloor: duplicateFloor.value, error: "" };
-      }
-    });
-  }
-  const duplicateBring = document.querySelector("[data-duplicate-bring]");
-  if (duplicateBring instanceof HTMLInputElement) {
-    duplicateBring.addEventListener("change", () => {
-      if (state.duplicatePrompt) {
-        state.duplicatePrompt = { ...state.duplicatePrompt, bringDevices: duplicateBring.checked, error: "" };
-      }
-    });
-  }
-  bindDuplicateExtras({
-    root: document,
-    get: () => state.duplicatePrompt,
-    set: (next) => {
-      state.duplicatePrompt = next;
-    },
-  });
-  document.querySelector("#duplicate-sheet-form")?.addEventListener("submit", (event) => {
-    event.preventDefault();
-    void confirmDuplicate();
-  });
-  document.querySelector("#duplicate-sheet-form")?.addEventListener("keydown", (event) => {
-    if (event instanceof KeyboardEvent && event.key === "Escape") {
-      event.preventDefault();
-      closeDuplicatePrompt();
-    }
-  });
-  document.querySelector("[data-duplicate-cancel]")?.addEventListener("click", () => {
-    closeDuplicatePrompt();
-  });
-  document.querySelector("[data-duplicate-dialog]")?.addEventListener("click", (event) => {
-    if (event.target instanceof HTMLElement && event.target.dataset.duplicateDialog !== undefined) {
-      closeDuplicatePrompt();
-    }
-  });
-  document.querySelector("[data-print-dialog]")?.addEventListener("click", (event) => {
-    if (event.target instanceof HTMLElement && event.target.dataset.printDialog !== undefined) {
-      closePrintPrompt();
-    }
-  });
+  bindDuplicateSlot(document);
 }
 
 function readField(id: string): string {
@@ -1954,9 +2143,27 @@ function readField(id: string): string {
   return field instanceof HTMLInputElement ? field.value : "";
 }
 
+/**
+ * A save waits for the frame that shows the edit. Its writing (the job read
+ * into JSON, and on the test site the in-page server's parse and store) ran in
+ * the same task as the edit, 40 to 60 ms the eye waited on before a dropped
+ * riser closet began to settle (2026-10-21). The Saved dot says "saving" from
+ * the start, and a page being left writes at once.
+ */
+let leavingPage = false;
+function afterPaint(): Promise<void> {
+  return new Promise((resolve) => {
+    if (leavingPage || typeof requestAnimationFrame !== "function" || document.hidden) {
+      resolve();
+      return;
+    }
+    requestAnimationFrame(() => window.setTimeout(resolve, 0));
+  });
+}
+
 async function persistOpen(okPrefix: string): Promise<PlotResponse | null> {
   const release = holdSaving();
-  const run = persistChain.then(() => writeOpen(okPrefix)).finally(release);
+  const run = persistChain.then(afterPaint).then(() => writeOpen(okPrefix)).finally(release);
   persistChain = run.then(
     () => undefined,
     () => undefined,
@@ -1974,7 +2181,7 @@ async function persistStep(before: PlotDocument | null, okPrefix: string): Promi
   // Queued behind any save or rename in flight, so a quick redo after an undo
   // reads the file name the undo left, not the one it was moving away from.
   const release = holdSaving();
-  const run = persistChain.then(() => writeStep(before, okPrefix)).finally(release);
+  const run = persistChain.then(afterPaint).then(() => writeStep(before, okPrefix)).finally(release);
   persistChain = run.then(
     () => undefined,
     () => undefined,
@@ -6122,6 +6329,7 @@ onPlanTextRead(() => {
   if (state.document && state.selectedSheetId) render();
 });
 bindModalTraps();
+bindDialogFade();
 bindTypicalsPanel();
 installNotesLibraryPane();
 installNotesLivePane();

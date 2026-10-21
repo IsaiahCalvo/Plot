@@ -631,7 +631,17 @@ function finishClosetDrag(d: ClosetDrag, commit: boolean): void {
   const lines = lineShapes(svg);
   if (commit && d.slot !== d.startSlot) {
     const name = findCloset(closetPlanOf(current), d.id)?.name ?? "Closet";
-    panelAction.peek()?.({ type: "moveRiserCloset", closetId: d.id, toIndex: d.slot }, `${name} moved`);
+    const write = (): void => {
+      panelAction.peek()?.({ type: "moveRiserCloset", closetId: d.id, toIndex: d.slot }, `${name} moved`);
+    };
+    // The page already shows the closets in their new order (the drag drew it), so the box
+    // settles home now and the move is written once it has. Written first, the job's step
+    // and the paint held the box under the pointer for 120 to 200 ms after the release.
+    if (svg && settleHeld(svg, d)) {
+      pendingMove = { write, timer: window.setTimeout(flushClosetMove, SETTLE_MS + 20) };
+      return;
+    }
+    write();
     const after = liveSvg(d.svg);
     if (after) slide(after, d, was, true, lines);
     return;
@@ -639,6 +649,42 @@ function finishClosetDrag(d: ClosetDrag, commit: boolean): void {
   // Back where it was: the job is unchanged, so draw it as it stands and settle every box home.
   d.slot = d.startSlot;
   paintRiser(d, current, true);
+}
+
+/** A dropped closet's move, waiting for its box to settle. */
+let pendingMove: { readonly write: () => void; readonly timer: number } | null = null;
+
+/**
+ * Write a dropped closet's move now. Any press, key or paint does this first,
+ * so nothing reads or draws the job without it.
+ */
+export function flushClosetMove(): void {
+  const move = pendingMove;
+  if (!move) return;
+  pendingMove = null;
+  window.clearTimeout(move.timer);
+  move.write();
+}
+
+/**
+ * Slide the dragged box from under the pointer to the slot the drag drew it in.
+ * Web Animations, not the style attribute: the paint that writes the move changes
+ * the page in place (paint-slots.ts) and would take an inline transform off mid-slide.
+ * False when there is nothing to animate, so the caller writes at once.
+ */
+function settleHeld(svg: SVGSVGElement, d: ClosetDrag): boolean {
+  const box = boxOf(svg, d.id);
+  if (!box || reducedMotion()) return false;
+  const off = d.startX + d.dx - box.x.baseVal.value;
+  const items = closetItems(svg, d.id, d.owner);
+  for (const el of items) {
+    el.style.transition = "none";
+    el.style.transform = "";
+    if (Math.abs(off) >= 0.0005 && typeof el.animate === "function") {
+      el.animate([{ transform: `translate(${off}px, 0px)` }, { transform: "translate(0px, 0px)" }], { duration: SETTLE_MS, easing: "ease-out" });
+    }
+  }
+  return items.length > 0;
 }
 
 function onClosetUp(event: PointerEvent): void {
@@ -668,6 +714,8 @@ export function bindRiserTrace(): void {
   // The click a drag ends with is swallowed, however late it comes: after Esc he may hold the
   // button a while, and that release used to land on the desk and let go of the pick.
   document.addEventListener("pointerdown", () => (justDragged = false), true);
+  document.addEventListener("pointerdown", flushClosetMove, true);
+  window.addEventListener("keydown", flushClosetMove, true);
   document.addEventListener("pointerdown", onLabelDown, true);
   document.addEventListener("pointermove", onLabelMove, true);
   document.addEventListener("pointerup", onLabelUp, true);

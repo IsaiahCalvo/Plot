@@ -1856,6 +1856,32 @@ button.sc-sync:hover > span {
   animation: plot-overlay-in var(--dur-fade) var(--ease);
 }
 
+/* A dialog's still copy as it leaves (src/shell/dialog-fade.ts): the grey and
+   the card fade out together in the time they faded in. The card's own pop-in
+   must not play again on the copy. */
+.dialog-backdrop.is-leaving {
+  pointer-events: none;
+  animation: plot-overlay-out var(--dur-fade) var(--ease) forwards !important;
+}
+
+.dialog-backdrop.is-leaving * {
+  animation: none !important;
+  transition: none !important;
+}
+
+@keyframes plot-overlay-out {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+  }
+}
+
+.dialog-host {
+  display: contents;
+}
+
 .dialog-backdrop .dialog {
   box-sizing: border-box;
   display: flex;
