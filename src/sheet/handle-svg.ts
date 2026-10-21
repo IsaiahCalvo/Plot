@@ -79,7 +79,7 @@ export function kitSvg(input: KitPaint): string {
       `<g class="kit-rotate">` +
         padRect(rotate, " kit-rotate-pad", 0.5) +
         `<circle class="handle handle-rotate" ${input.own(rotate)} cx="${p.x}" cy="${p.y}" r="${u(KIT.rotateR)}" stroke-width="${u(KIT.ring)}" />` +
-        `<svg class="kit-rotate-icon" x="${p.x - icon / 2}" y="${p.y - icon / 2}" width="${icon}" height="${icon}" viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/></svg>` +
+        `<g class="kit-rotate-icon-at"><svg class="kit-rotate-icon" x="${p.x - icon / 2}" y="${p.y - icon / 2}" width="${icon}" height="${icon}" viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/></svg></g>` +
         `</g>`,
     );
   }

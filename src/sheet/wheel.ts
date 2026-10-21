@@ -11,11 +11,15 @@
 
 const WHEEL_LINE_PX = 16;
 const WHEEL_NOTCH_PX = 100;
-/** Survey: a trackpad pinch stream zooms by exp(-delta * 0.0029). */
-const TRACKPAD_EXPONENT = 0.0029;
-/** Survey: one mouse-wheel notch is x1.3. */
-export const WHEEL_NOTCH_STEP_FACTOR = 1.3;
-const WHEEL_NOTCH_EXPONENT = Math.log(WHEEL_NOTCH_STEP_FACTOR) / WHEEL_NOTCH_PX;
+/**
+ * Survey (pdfZoomMath.js, owner 2026-10-02, Walkthu parity): a trackpad pinch
+ * stream zooms by exp(-delta * 0.0125), 4.3x the old 0.0029. Thirty 4 px ticks
+ * go 100% to 448%, not 100% to 142%.
+ */
+const TRACKPAD_EXPONENT = 0.0125;
+/** Survey: one 100 px mouse-wheel notch is exp(100 * 0.00145) = x1.156, and the desk glides to it. */
+const WHEEL_NOTCH_EXPONENT = 0.00145;
+export const WHEEL_NOTCH_STEP_FACTOR = Math.exp(WHEEL_NOTCH_EXPONENT * WHEEL_NOTCH_PX);
 /** Survey: under 50 px in pixel mode is a trackpad stream, not a notch. */
 const TRACKPAD_THRESHOLD_PX = 50;
 /** Survey caps one event at ten notches. */
