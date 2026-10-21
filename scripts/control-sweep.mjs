@@ -159,7 +159,8 @@ async function runControls(surface) {
     rows.push({ surface: surface.name, where: surface.where, control: "(setup)", action: "list", signals: [], note: `could not list its controls: ${String(error.message).split("\n")[0]}`, verdict: "broken" });
     return [];
   });
-  const controls = listed.filter((c) => !(surface.skip ?? []).some((s) => c.key.includes(s)));
+  // The screen color picker (EyeDropper) is the system's own; headless Chrome closes the browser after it (sweep 7).
+  const controls = listed.filter((c) => !c.key.includes("data-cp-dropper") && !(surface.skip ?? []).some((s) => c.key.includes(s)));
   // --dry: set each surface up and count its controls, to check the setups.
   if (dry) {
     console.log(`  ${controls.length} controls: ${controls.slice(0, 40).map((c) => c.text || c.key.split("|")[0]).join(" · ")}`);
