@@ -96,6 +96,24 @@ let REVS_KEY = "plot.demo.revisions.v2";
 let BACKUPS_KEY = "plot.demo.backups.v2";
 const BACKUPS_KEPT = 3;
 const SESSION_KEY = "plot.session.v1";
+/** The job this browser last opened or saved, so a new tab opens it, as a desktop app reopens its last file. */
+let LAST_KEY = "plot.demo.last-open.v1";
+
+function noteLastOpen(path: unknown): void {
+  try {
+    if (typeof path === "string" && path) localStorage.setItem(LAST_KEY, path);
+  } catch {
+    // Storage blocked: a new tab opens the sample, as before.
+  }
+}
+
+function lastOpen(): string | null {
+  try {
+    return localStorage.getItem(LAST_KEY);
+  } catch {
+    return null;
+  }
+}
 const JOB = (): string => options.open.jobFolder;
 
 type Store = Record<string, PlotDocument>;
@@ -211,15 +229,19 @@ function persist(store: Store): void {
 }
 
 /**
- * Start at the demo job, unless this tab already had a Project open. A sample
- * that did not load, or one he renamed, gives way to the first job this
- * browser keeps; with none, the Projects page shows (bughunt 11).
+ * Start at the job this browser last had open, unless this tab already had a
+ * Project open. A new tab used to open the Sample School every time, where a
+ * click meant for his own job (Place floor plan) changed the sample (full job
+ * walk, 2026-10-21). With no last job, the demo job; a sample that did not
+ * load, or one he renamed, gives way to the first job this browser keeps;
+ * with none, the Projects page shows (bughunt 11).
  */
 function seedSession(): void {
   try {
     if (!sessionStorage.getItem(SESSION_KEY)) {
       const paths = Object.keys(load());
-      const openPath = paths.includes(options.open.openPath) ? options.open.openPath : paths[0];
+      const last = lastOpen();
+      const openPath = last && paths.includes(last) ? last : paths.includes(options.open.openPath) ? options.open.openPath : paths[0];
       if (!openPath) return;
       const open = openPath === options.open.openPath ? options.open : { jobFolder: openPath.split("/")[0], openPath };
       sessionStorage.setItem(SESSION_KEY, JSON.stringify(open));
@@ -304,12 +326,14 @@ async function handle(url: string, init?: RequestInit): Promise<Response> {
     const revision = nextRev();
     persist({ ...store, [path]: document });
     writeRevs({ ...readRevs(), [path]: revision });
+    noteLastOpen(path);
     return json(200, b.lean === true ? { path, revision } : { document, path, revision });
   }
   if (method === "POST" && url === "/api/plots/open") {
     const b = await body(init);
     const document = store[String(b.path)];
     const revision = readRevs()[String(b.path)] ?? "seed";
+    if (document) noteLastOpen(b.path);
     return document ? json(200, { document, path: b.path, revision }) : json(404, { error: "That job is not saved in this browser. Open another, or make a New Project." });
   }
   if (method === "POST" && url === "/api/plots/rename") {
@@ -416,6 +440,7 @@ export function installDemoApi(next: DemoOptions): void {
     LIBRARY_KEY = key("typicals-library.v1");
     NOTES_KEY = key("notes-library.v1");
     TOOLS_KEY = key("tool-settings.v1");
+    LAST_KEY = key("last-open.v1");
   }
   resetIfAsked();
   // A backup noted but not yet written goes down before the page does.
