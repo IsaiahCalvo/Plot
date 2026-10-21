@@ -1,7 +1,7 @@
 // Excel's keys in the schedule grid, against Microsoft's "Keyboard shortcuts in Excel"
 // (support.microsoft.com/en-us/office/keyboard-shortcuts-in-excel-1798d9d5-842a-42b8-9c99-9b7213f0040f):
 // arrows, Enter, Shift+Enter, Tab, Shift+Tab, Shift+arrow, Ctrl+arrow, Home, Ctrl+Home, Ctrl+End,
-// Shift+Space (row), Ctrl+Space (column), Ctrl+A, F2, Esc, type to replace, Ctrl+Z/Y, Ctrl+D and
+// Shift+Space (row), Ctrl+Space (column), Ctrl+A, Page Down and Page Up, F2, Esc, type to replace, Ctrl+Z/Y, Ctrl+D and
 // Ctrl+Enter (fill the picked cells). Point it at a dev server with a throwaway PLOT_JOBS_ROOT:
 //   node scripts/schedule-excel-keys-walk.mjs http://127.0.0.1:5931
 // Prints one line per key, ok or not, and exits 1 if any is not.
@@ -39,6 +39,8 @@ const moves = [
   ["Shift+ArrowDown", 2, `${X},2:${X},3`], ["Control+ArrowDown", 2, `${X},3:${X},3`], ["Control+ArrowDown", 4, `${X},${lastY}:${X},${lastY}`], ["Control+ArrowUp", 2, `${X},0:${X},0`],
   ["Home", 2, `0,2:0,2`], ["Control+Home", 2, `0,0:0,0`], ["Control+End", 2, `${lastX},${lastY}:${lastX},${lastY}`],
   ["Shift+Space", 2, `0,2:${lastX},2`], ["Control+Space", 2, `${X},0:${X},${lastY}`], ["Control+a", 2, `0,0:${lastX},${lastY}`],
+  // The whole grid fits in one screen, so a screen down lands on the last row and a screen up on the first.
+  ["PageDown", 2, `${X},${lastY}:${X},${lastY}`], ["PageUp", 2, `${X},0:${X},0`], ["Shift+PageDown", 2, `${X},2:${X},${lastY}`],
 ];
 for (const [k, y, want] of moves) {
   await from(X, y);
