@@ -936,6 +936,20 @@ span.cat-fold {
   pointer-events: auto;
 }
 
+/* Fill the canvas and back: the band slides to its new edges (schedule-dock.ts). */
+.schedule-dock.is-easing {
+  transition: height 200ms var(--ease), left 200ms var(--ease), right 200ms var(--ease);
+}
+
+/* Filled to the canvas there is no plan above to share with: no edge to drag, no rule on top. */
+.schedule-dock:has(.schedule-card.is-full) {
+  border-top-color: transparent;
+}
+
+.schedule-dock:has(.schedule-card.is-full) .sc-dock-edge {
+  display: none;
+}
+
 /* The top edge: a 7px strip to grab, drawn as the hairline it sits on. */
 .sc-dock-edge {
   position: absolute;
@@ -1409,6 +1423,12 @@ span.cat-fold {
   background-color: var(--chrome);
 }
 
+/* Scrolled sideways, the frozen column's edge darkens, as Excel's freeze line. */
+.sc-wrap.is-scrolled-x .sc-grid:not([data-key-x="1"]) .jss_worksheet > * > tr > td[data-x="0"],
+.sc-wrap.is-scrolled-x .sc-grid[data-key-x="1"] .jss_worksheet > * > tr > td[data-x="1"] {
+  border-right-color: var(--hairline-strong);
+}
+
 /* The Patching Schedule puts Closet before Tag. There Tag reads medium and
    stays put, and Closet scrolls under it, so a row still names its Device
    scrolled out to IP and Cable (UI audit 32). */
@@ -1450,35 +1470,21 @@ span.cat-fold {
   background-color: var(--chrome);
 }
 
-/* A pick cell's words stop short of its arrow and end in an ellipsis; they ran under it (UI audit 3). */
+/* A pick cell's words stop short of its arrow and end in an ellipsis; they ran under it (UI audit 3).
+   The arrow is Plot's chevron, quiet until the row is hovered or the cell is picked (Excel shows a
+   list's arrow only on the active cell). */
 .sc-grid .jss_worksheet > tbody > tr > td.jss_dropdown {
   padding-right: 26px;
   white-space: nowrap;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12' fill='none' stroke='%23b4b4b4' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 4.5l3 3 3-3'/%3E%3C/svg%3E");
+  background-position: right 9px center;
+  background-size: 12px 12px;
+  background-repeat: no-repeat;
 }
 
-/* The Type pick opens as a fixed popup in Plot's menu dress. */
-.jss_worksheet .jdropdown-container {
-  border: 0;
-  border-radius: var(--r-menu);
-  box-shadow: var(--shadow-popover);
-  font: var(--weight-regular) var(--text-sm) / var(--lh-sm) var(--font-ui);
-  overflow: hidden;
-}
-
-.jss_worksheet .jdropdown-item {
-  padding: var(--sp-15) var(--sp-3);
-  color: var(--ink);
-  text-transform: none;
-}
-
-.jss_worksheet .jdropdown-cursor,
-.jss_worksheet .jdropdown-item:hover {
-  background-color: var(--fill);
-}
-
-.jss_worksheet .jdropdown-selected {
-  background-color: var(--accent-wash);
-  color: var(--accent);
+.sc-grid .jss_worksheet > tbody > tr:hover > td.jss_dropdown,
+.sc-grid .jss_worksheet > tbody > tr > td.jss_dropdown.highlight-selected {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12' fill='none' stroke='%23707070' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 4.5l3 3 3-3'/%3E%3C/svg%3E");
 }
 
 .sc-grid .jss_worksheet > tbody > tr > td.readonly {
@@ -1494,43 +1500,194 @@ span.cat-fold {
   background-color: var(--chrome);
 }
 
-.sc-grid .jss_worksheet .highlight-top {
-  border-top: 1px solid var(--accent);
-  box-shadow: 0 -1px var(--accent);
+/*
+ * The picked range wears Excel's 2 px ring, drawn inside its edge cells as an
+ * inset shadow. The engine's own ring was a border added on pick, which pushed
+ * a cell's words 1 px right and down each time it was picked (Isaiah,
+ * 2026-10-21: "when I select a cell, it doesn't look that great either").
+ * A shadow takes no room, so nothing in the cell moves.
+ */
+.sc-grid .jss_worksheet > tbody > tr > td {
+  --sel-t: 0px;
+  --sel-r: 0px;
+  --sel-b: 0px;
+  --sel-l: 0px;
 }
 
-.sc-grid .jss_worksheet .highlight-left {
-  border-left: 1px solid var(--accent);
-  box-shadow: -1px 0 var(--accent);
+.sc-grid .jss_worksheet > tbody > tr > td.highlight-top,
+.sc-grid .jss_worksheet > tbody > tr > td.highlight-left,
+.sc-grid .jss_worksheet > tbody > tr > td.highlight-right,
+.sc-grid .jss_worksheet > tbody > tr > td.highlight-bottom {
+  border-top: 0;
+  border-left: 0;
+  border-right: 1px solid var(--hairline-mid);
+  border-bottom: 1px solid var(--hairline-mid);
+  box-shadow:
+    inset 0 var(--sel-t) 0 var(--accent),
+    inset calc(-1 * var(--sel-r)) 0 0 var(--accent),
+    inset 0 calc(-1 * var(--sel-b)) 0 var(--accent),
+    inset var(--sel-l) 0 0 var(--accent);
 }
 
-.sc-grid .jss_worksheet .highlight-top.highlight-left {
-  box-shadow: -1px -1px var(--accent);
-}
+.sc-grid .jss_worksheet > tbody > tr > td.highlight-top { --sel-t: 2px; }
+.sc-grid .jss_worksheet > tbody > tr > td.highlight-right { --sel-r: 2px; }
+.sc-grid .jss_worksheet > tbody > tr > td.highlight-bottom { --sel-b: 2px; }
+.sc-grid .jss_worksheet > tbody > tr > td.highlight-left { --sel-l: 2px; }
 
-.sc-grid .jss_worksheet .highlight-right {
-  border-right: 1px solid var(--accent);
-}
-
-.sc-grid .jss_worksheet .highlight-bottom {
-  border-bottom: 1px solid var(--accent);
-}
-
+/* Excel's fill handle: a small square on the ring's lower right corner, with a white edge. */
 .sc-grid .jss_corner {
+  width: 5px;
+  height: 5px;
+  margin: -1px 0 0 -1px;
   background-color: var(--accent);
-  border-color: var(--chrome);
+  border: 1px solid var(--chrome);
+  box-sizing: content-box;
 }
 
-.sc-grid .jss_worksheet .editor {
-  box-shadow: inset 0 0 0 2px var(--accent);
-  background: var(--chrome);
-  text-shadow: none;
+/*
+ * Typing into a cell: the words stay exactly where they sat, inside the same
+ * ring, as Excel's in-cell edit does. The engine set a box 4 px further right,
+ * as wide as the cell but starting at its padding, so it ran 9 px into the
+ * next cell with a stray line at its left (Isaiah, 2026-10-21: "there's this
+ * overlay"). The cell drops its padding and the field takes it instead.
+ */
+.sc-grid .jss_worksheet > tbody > tr > td.editor {
+  padding: 0;
+  text-overflow: clip;
 }
 
-.sc-grid .jss_worksheet > tbody > tr > td > input {
-  height: 30px;
-  font: inherit;
+.sc-grid .jss_worksheet > tbody > tr > td.editor > input {
+  display: block;
+  box-sizing: border-box;
+  width: 100% !important;
+  height: 100% !important;
+  min-height: 0 !important;
+  margin: 0;
+  padding: 0 var(--sp-2);
+  border: 0;
+  outline: 0;
+  background: transparent;
   color: var(--ink);
+  font: inherit;
+  letter-spacing: inherit;
+  font-variant-numeric: inherit;
+  caret-color: var(--accent);
+}
+
+/* While its list is open, the field draws the one chevron. */
+.sc-grid .jss_worksheet > tbody > tr > td.jss_dropdown.editor {
+  background-image: none;
+}
+
+/* A pick being changed: the field fills the cell, words where they sat, Plot's chevron turned up. */
+.sc-grid .jss_worksheet > tbody > tr > td.editor > .jdropdown {
+  display: block;
+  width: 100% !important;
+  height: 100% !important;
+  min-height: 0 !important;
+  background: transparent;
+}
+
+.sc-grid .jss_worksheet td.editor .jdropdown-container-header,
+.sc-grid .jss_worksheet td.editor .jdropdown-header {
+  height: 100%;
+}
+
+.sc-grid .jss_worksheet td.editor .jdropdown-header {
+  display: block;
+  width: 100%;
+  margin: 0;
+  padding: 0 26px 0 var(--sp-2) !important;
+  border: 0;
+  border-radius: 0;
+  outline: 0;
+  background-color: transparent;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12' fill='none' stroke='%230066ff' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 7.5l3-3 3 3'/%3E%3C/svg%3E");
+  background-position: right 9px center;
+  background-size: 12px 12px;
+  background-repeat: no-repeat;
+  color: var(--ink);
+  font: inherit;
+  letter-spacing: inherit;
+  caret-color: var(--accent);
+}
+
+.sc-grid .jss_worksheet td.editor .jdropdown-header::selection {
+  background: var(--accent-soft);
+}
+
+/* An open list sits over the selection bar, which floats over the dock's top rows. */
+.schedule-dock:has(.jdropdown-focus) {
+  z-index: 300;
+}
+
+/* The list under it: Plot's menu (the Block pick's look), never the kit's blue bar and capitals. */
+.jss_worksheet .jdropdown-container {
+  margin-top: 4px;
+  border: 0;
+  border-radius: var(--r-menu);
+  background: var(--chrome);
+  box-shadow: var(--shadow-popover);
+  font: var(--weight-regular) var(--text-sm) / var(--lh-sm) var(--font-ui);
+  letter-spacing: var(--tracking-ui);
+  overflow: hidden;
+}
+
+/* The kit hides a shut list by moving it off screen with a transform, so the
+   list fades in on opacity alone: a transform here would bring a shut list back. */
+.jss_worksheet .jdropdown-focus .jdropdown-container {
+  animation: sc-list-in var(--dur-fade) var(--ease);
+}
+
+@keyframes sc-list-in {
+  from { opacity: 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .jss_worksheet .jdropdown-focus .jdropdown-container { animation: none; }
+}
+
+.jss_worksheet .jdropdown-default .jdropdown-content {
+  min-width: max(100%, 140px);
+  max-height: 264px;
+  padding: var(--sp-1);
+  border: 0;
+  background: var(--chrome);
+  overscroll-behavior: contain;
+}
+
+.jss_worksheet .jdropdown-default .jdropdown-item,
+.app .jss_worksheet .jdropdown-item {
+  height: var(--h-control);
+  padding: 0 32px 0 var(--sp-2);
+  border-radius: var(--r-control);
+  color: var(--ink);
+  text-transform: none;
+}
+
+.jss_worksheet .jdropdown-description {
+  line-height: var(--lh-sm);
+}
+
+.jss_worksheet .jdropdown-default .jdropdown-item:hover,
+.jss_worksheet .jdropdown-default .jdropdown-cursor {
+  background-color: var(--fill);
+  color: var(--ink);
+}
+
+.jss_worksheet .jdropdown-default .jdropdown-selected,
+.jss_worksheet .jdropdown-default .jdropdown-selected:hover {
+  background-color: transparent;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 14 14' fill='none' stroke='%230066ff' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 7.3l2.7 2.7L11 4.6'/%3E%3C/svg%3E");
+  background-position: right 9px center;
+  background-size: 14px 14px;
+  background-repeat: no-repeat;
+  color: var(--accent);
+  font-weight: var(--weight-medium);
+}
+
+.jss_worksheet .jdropdown-default .jdropdown-selected.jdropdown-cursor {
+  background-color: var(--fill);
 }
 
 .sc-grid .jss_worksheet .selection-top {
@@ -2976,6 +3133,82 @@ button.sc-sync:hover > span {
 
 .fp-row.fp-abbr .fp-count {
   flex: 1 1 auto;
+}
+
+/* An abbreviation's meaning reads as plain words and takes typing in place:
+   the field's fill shows on hover, its edge while typing. */
+.fp-row.fp-abbr .fp-abbr-meaning {
+  flex: 1 1 auto;
+  min-width: 0;
+  height: 24px;
+}
+
+.fp-row.fp-abbr .fp-abbr-meaning input {
+  height: 24px;
+  min-height: 24px;
+  padding: 0 var(--sp-15);
+  background: transparent;
+  color: var(--ink-muted);
+}
+
+.fp-row.fp-abbr .fp-abbr-meaning input:hover {
+  border-color: transparent;
+  background: var(--chrome);
+}
+
+.fp-row.fp-abbr .fp-abbr-meaning input:focus {
+  border-color: var(--accent);
+  background: var(--chrome);
+  color: var(--ink);
+}
+
+/* The new row at the top of the list: Code, then Meaning, as the Legend prints them. */
+.fp-row.fp-abbr-draft {
+  height: auto;
+  min-height: 0;
+  padding: var(--sp-05) var(--sp-05) var(--sp-05) 0;
+  margin: 0;
+  background: var(--accent-wash);
+  animation: plot-overlay-in var(--dur-fade) var(--ease);
+}
+
+.fp-row.fp-abbr-draft:hover {
+  background: var(--accent-wash);
+}
+
+.fp-row.fp-abbr-draft > .pp-input:first-child {
+  flex: 0 0 64px;
+}
+
+.fp-row.fp-abbr-draft .pp-input input {
+  background: var(--chrome);
+}
+
+.fp-row.fp-abbr-draft > .pp-input:nth-child(2) {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.fp-row.fp-abbr-draft .fp-toggle {
+  opacity: 1;
+}
+
+.fp-abbr-tools {
+  margin: 0 0 var(--sp-2);
+}
+
+/* A code just added glows once where it landed in A to Z. */
+.fp-row.fp-abbr.is-new {
+  animation: fp-new-row 1.2s var(--ease);
+}
+
+@keyframes fp-new-row {
+  from { background: var(--accent-wash); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .fp-row.fp-abbr.is-new,
+  .fp-row.fp-abbr-draft { animation: none; }
 }
 
 /* The Layers pane's toggles: shown on hover, on keyboard focus, and while

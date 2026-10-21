@@ -107,7 +107,10 @@ export function openRailWindow(key: string): void {
   open.window = key;
   open.more = null;
   sync();
-  requestAnimationFrame(() => document.querySelector<HTMLElement>(`[data-rail-window-pop="${CSS.escape(key)}"] :is(input:not([readonly]), select, textarea, button:not([data-rail-close]))`)?.focus({ preventScroll: true }));
+  requestAnimationFrame(() => {
+    const pop = document.querySelector<HTMLElement>(`[data-rail-window-pop="${CSS.escape(key)}"]`);
+    (pop?.querySelector<HTMLElement>("[data-autofocus]") ?? pop?.querySelector<HTMLElement>(":is(input:not([readonly]), select, textarea, button:not([data-rail-close]))"))?.focus({ preventScroll: true });
+  });
 }
 
 /** Opens a More popover by key, as if its button were pressed. */

@@ -106,9 +106,31 @@ function typeSource(document: PlotDocument, kind: OpenScheduleKind): jspreadshee
     .map((block) => ({ id: block.name, name: blockLabel(document, block) }));
 }
 
-/** The Typical column picks from the Project's current codes, so a new Typical is offered at once. */
+/**
+ * The Typical column picks from the Project's current codes, so a new Typical
+ * is offered at once. It leads with "Same as its Type": a cell set by hand
+ * goes back to its Type's Typical (Isaiah, 2026-10-21, could not tell what a
+ * pick here changed). Blank reads None: it means no Typical, not the default.
+ */
 function typicalPicks(view: GridView): jspreadsheet.DropdownSourceItem[] {
-  return (view.typicalSource ?? []).map((code) => ({ id: code, name: code || "Blank" }));
+  return [{ id: "default", name: "Same as its Type" }, ...(view.typicalSource ?? []).map((code) => ({ id: code, name: code || "None" }))];
+}
+
+/**
+ * What a header says on hover, for the two columns that read as project-wide
+ * but change one row (Revit's rule: picking a row's Type changes that element
+ * only; a type's own values live with the type). Isaiah, 2026-10-21.
+ */
+const HEADER_TIPS: Partial<Record<string, string>> = {
+  type: "The model of this one Device. Pick another to change only this row. Its Typical then follows the new Type's, unless you set one.",
+  typical: "The Typical of this one Device. Each Type has its own Typical, set in the Typicals pane. A pick here changes only this row and turns it blue. Pick Same as its Type to go back.",
+};
+
+function tipHeaders(host: HTMLElement, view: GridView): void {
+  host.querySelectorAll<HTMLElement>("thead td[data-x]").forEach((cell) => {
+    const tip = HEADER_TIPS[view.columns[Number(cell.dataset.x)]?.key ?? ""];
+    if (tip) cell.title = tip;
+  });
 }
 
 function sync(state: Live, view: GridView): void {
@@ -215,7 +237,7 @@ function markRows(state: Live): void {
       const cell = row.querySelector(`td[data-x="${x}"]`);
       const on = state.view.overridden?.has(`${state.ids[y] ?? ""}:${key}`) ?? false;
       cell?.classList.toggle("is-override", on);
-      if (on) cell?.setAttribute("title", handKeys.has(key) ? "You set this. Right-click it and pick Use Plot's port to go back." : "Set by hand, not the default");
+      if (on) cell?.setAttribute("title", handKeys.has(key) ? "You set this. Right-click it and pick Use Plot's port to go back." : key === "typical" ? "Set for this Device only. Pick Same as its Type to go back." : "Set by hand, not the default");
     });
   }
   paintCursor(state);
@@ -377,13 +399,15 @@ function pickRows(state: Live, spans: readonly (readonly [number, number])[]): v
 }
 
 /**
- * The Type pick opens on a search field, which the engine leaves blank, so
- * the cell looked empty while open. Put the current Type in it, selected, the
- * way Excel's list shows its value: typing replaces it and filters the list.
+ * A pick opens on a search field, which the engine leaves blank, so the cell
+ * looked empty while open. Put the current value in it, selected, the way
+ * Excel's list shows its value: typing replaces it and filters the list.
  */
 function showPickedType(td: HTMLTableCellElement, source: readonly jspreadsheet.DropdownSourceItem[], value: string): void {
   window.setTimeout(() => {
     const header = td.querySelector<HTMLInputElement>(".jdropdown-header");
+    // A model name is not a word: no red squiggle under it.
+    header?.setAttribute("spellcheck", "false");
     const item = source.find((option) => typeof option === "object" && String(option.id) === value);
     if (!header || !item || typeof item !== "object" || header.value) return;
     header.value = String(item.name);
@@ -428,7 +452,31 @@ function fitWidth(view: GridView, column: GridView["columns"][number], index: nu
   return fitColumnWidth(gridTextWidth, column.title, shown, pick, (text) => gridTextWidth(text, index === keyColumnIndex(view)));
 }
 
+let freezeBound = false;
+
+/**
+ * Tag (or Type) stays put while a wide table scrolls sideways, as Excel's
+ * frozen first column does. Excel marks the frozen edge with a darker line;
+ * without it the next column slid under Tag and read as cut ("cription",
+ * Isaiah, 2026-10-21). The line shows only once the table has scrolled.
+ */
+function bindFreezeEdge(): void {
+  if (freezeBound) return;
+  freezeBound = true;
+  window.document.addEventListener(
+    "scroll",
+    (event) => {
+      const wrap = event.target;
+      if (!(wrap instanceof HTMLElement) || !wrap.classList.contains("sc-wrap")) return;
+      const on = wrap.scrollLeft > 0;
+      if (wrap.classList.contains("is-scrolled-x") !== on) wrap.classList.toggle("is-scrolled-x", on);
+    },
+    { capture: true, passive: true },
+  );
+}
+
 function create(input: { document: PlotDocument; kind: OpenScheduleKind; view: GridView; handlers: GridHandlers }): Live {
+  bindFreezeEdge();
   const host = window.document.createElement("div");
   host.className = "sc-grid";
   host.dataset.scheduleGrid = input.kind;
@@ -602,7 +650,9 @@ function create(input: { document: PlotDocument; kind: OpenScheduleKind; view: G
         pendingMode = null;
         placeCaret(state, td, Number(x), Number(y));
       }
-      showPickedType(td, source, String(worksheets[0]?.getValueFromCoords(Number(x), Number(y)) ?? ""));
+      // Each pick column shows its own value: the Typical pick opened blank, its arrow alone (Isaiah, 2026-10-21).
+      const own = (worksheets[0]?.options.columns?.[Number(x)] as { source?: unknown } | undefined)?.source;
+      showPickedType(td, Array.isArray(own) ? (own as jspreadsheet.DropdownSourceItem[]) : source, String(worksheets[0]?.getValueFromCoords(Number(x), Number(y)) ?? ""));
     },
     oneditionend: () => {
       if (state) state.mode = null;
@@ -633,6 +683,7 @@ function create(input: { document: PlotDocument; kind: OpenScheduleKind; view: G
   const hidden = hiddenColumns(input.kind).map((key) => input.view.columns.findIndex((column) => column.key === key)).filter((index) => index >= 0);
   if (hidden.length > 0) sheet.hideColumn(hidden);
   installSortClick(host, sheet);
+  tipHeaders(host, input.view);
   bindGridZoom(host, input.kind);
   host.addEventListener(
     "keydown",

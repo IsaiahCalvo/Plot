@@ -97,7 +97,7 @@ function scheduleHeadHtml(input: {
   // finding 10). These rows show only then (panels.css) and click the real button.
   const folded = [
     { forward: ".schedule-card [data-open-find]", label: "Find…" },
-    { forward: ".schedule-card [data-schedule-wide]", label: "Full width" },
+    { forward: ".schedule-card [data-schedule-wide]", label: "Fill the canvas" },
     ...(input.readOnly && !input.importBy ? [] : [{ forward: ".schedule-card [data-import-pick]", label: "Import .xlsx…" }]),
   ]
     .map((item) => `<button type="button" class="sc-menu-item sc-menu-narrow" role="menuitem" data-forward="${escapeAttr(item.forward)}">${escapeAttr(item.label)}</button>`)
@@ -107,7 +107,7 @@ function scheduleHeadHtml(input: {
         <h2 class="sc-title" id="schedule-card-title">${TABLE_SVG}<span>${escapeAttr(input.title)}</span><span class="sc-count num">${plural(input.count, input.unit ?? "row")}</span></h2>
         <div class="sc-actions">
           <button type="button" class="p-btn is-icon" data-open-find aria-label="Find a tag, room or IP" title="Find (Ctrl+F)">${FIND_SVG}</button>
-          <button type="button" class="p-btn is-icon sc-wide-btn" data-schedule-wide aria-pressed="false" aria-label="Full width" title="Full width">${WIDE_SVG}</button>
+          <button type="button" class="p-btn is-icon sc-wide-btn" data-schedule-wide aria-pressed="false" aria-label="Fill the canvas" title="Fill the canvas">${WIDE_SVG}</button>
           ${input.tools ?? ""}
           ${input.print}
           ${input.lead ? `<button type="button" class="p-btn is-primary sc-lead" ${input.lead.attr} title="${escapeAttr(input.lead.title)}">${escapeAttr(input.lead.label)}</button>` : ""}
@@ -562,6 +562,7 @@ export function bindScheduleView(input: PrintHandlers & {
     }),
   );
   input.root.querySelector("[data-close-schedule]")?.addEventListener("click", () => {
+    resetScheduleFull();
     input.onClose();
   });
   input.root.querySelector("[data-place-sheet-table]")?.addEventListener("click", () => {
@@ -617,30 +618,59 @@ function readWide(kind: string | undefined): boolean {
   }
 }
 
+/** Filled to the canvas until he puts it back or closes it; a new table opens under the plan again. */
+let full = false;
+let fullKind: string | undefined;
+
 /**
- * Full width: the card takes the whole canvas, so Gateway and MAC show
- * without scrolling sideways (workflow audit 13). Remembered per browser.
+ * Fill the canvas (Isaiah, 2026-10-21: "open up tables fully and have them
+ * take up the full canvas"): the table grows over the plan and both side
+ * panels, everything but the icon rail, as a maximized window does. The plan
+ * keeps its size and zoom under it, so putting the table back shows the plan
+ * just as he left it. The same button, a double-click on the title bar, or
+ * closing the table puts it back. Full width alone (the Patching Schedule's
+ * default, workflow audit 13) still runs the band under the side panels.
  */
 function bindWide(root: ParentNode): void {
   const card = root.querySelector<HTMLElement>(".schedule-card");
   const button = root.querySelector<HTMLButtonElement>("[data-schedule-wide]");
   if (!card || !button) return;
-  const apply = (on: boolean): void => {
-    card.classList.toggle("is-wide", on);
-    button.setAttribute("aria-pressed", String(on));
-    button.title = on ? "Back under the plan" : "Full width";
+  const kind = card.dataset.schedule;
+  if (fullKind !== kind) full = false;
+  fullKind = kind;
+  const apply = (): void => {
+    // The side panels keep their height under a filled table, so nothing moves when it goes back.
+    card.classList.toggle("is-wide", readWide(kind));
+    card.classList.toggle("is-full", full);
+    button.setAttribute("aria-pressed", String(full));
+    button.setAttribute("aria-label", full ? "Put the table back under the plan" : "Fill the canvas");
+    button.title = full ? "Back under the plan" : "Fill the canvas";
   };
-  apply(readWide(card.dataset.schedule));
-  button.addEventListener("click", () => {
-    const on = !card.classList.contains("is-wide");
-    apply(on);
-    syncScheduleDock();
-    try {
-      localStorage.setItem(WIDE_KEY, on ? "1" : "0");
-    } catch {
-      // A private window forgets it; the card still widens now.
+  apply();
+  const toggle = (): void => {
+    full = !full;
+    // The old Full width choice, kept from before this button filled the
+    // canvas, goes with the first put-back, so the band comes back narrow.
+    if (!full) {
+      try {
+        if (localStorage.getItem(WIDE_KEY) === "1") localStorage.removeItem(WIDE_KEY);
+      } catch {
+        // A private window forgets it.
+      }
     }
+    apply();
+    syncScheduleDock({ ease: true });
+  };
+  button.addEventListener("click", toggle);
+  card.querySelector<HTMLElement>(".sc-head")?.addEventListener("dblclick", (event) => {
+    if (event.target instanceof Element && event.target.closest("button, input, select, summary, .sc-menu")) return;
+    toggle();
   });
+}
+
+/** Closing the table puts it back under the plan for next time. */
+export function resetScheduleFull(): void {
+  full = false;
 }
 
 export function bindScheduleClashDialog(input: {

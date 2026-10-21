@@ -44,6 +44,9 @@ function usable(el: Element | null): el is HTMLElement {
  * to do. Null leaves it to focus-trap.
  */
 export function initialFocusOf(modal: HTMLElement): HTMLElement | null {
+  // A window can name where it opens: the Abbreviations list opens on Add, not with its first meaning picked.
+  const named = modal.querySelector("[data-autofocus]");
+  if (usable(named)) return named;
   const fields = modal.querySelectorAll("input:not([type=hidden]):not([type=button]):not([type=submit]):not([type=file]), select, textarea, [contenteditable=true]");
   const field = Array.from(fields).find(usable);
   if (field instanceof HTMLInputElement && field.type === "radio" && !field.checked) {
@@ -73,6 +76,10 @@ function trap(modal: HTMLElement): void {
     // The dialog decides its first field; take focus only when nothing inside has it.
     initialFocus: () => (modal.contains(document.activeElement) ? false : (initialFocusOf(modal) ?? undefined)),
     fallbackFocus: modal,
+    // Focus lands on the first field without scrolling the dialog to it: the
+    // Abbreviations window opened scrolled to its Add field at the foot, so its
+    // list jumped when he scrolled back up (Isaiah, 2026-10-21).
+    preventScroll: true,
     escapeDeactivates: false,
     clickOutsideDeactivates: false,
     allowOutsideClick: true,

@@ -1,6 +1,6 @@
 import type { PlotAction, PlotDocument } from "../document/model.ts";
 import type { Sheet } from "../document/sheet.ts";
-import { MASTER_ABBREVIATIONS } from "../document/abbreviations.ts";
+import { abbreviationMeaning } from "../document/abbreviations.ts";
 import { abbreviationsFor, blockSymbol, cablesInSet, legendRows, legendSymbolRows, legendSymbols, type LegendSymbol } from "../document/front-data.ts";
 import { railWindowHtml, windowButtonHtml } from "./rail-more.ts";
 import { LEGEND_WORDS_MAX } from "../document/legend-overrides.ts";
@@ -102,22 +102,35 @@ function legendHtml(document: PlotDocument): string {
   return `<p class="pp-note">Each row prints on the Legend as you see it here. Press a symbol to pick Color or Line. Type over a name to change what prints. Drag a row by its grip to move it.</p>${list}${out}`;
 }
 
+/**
+ * The Abbreviations list: the short codes the set prints (IDF, PoE, REX),
+ * spelled out on the Legend. Plot finds each code the set uses on the
+ * company list; he adds his own, types over a meaning, or takes a row off.
+ * It stays A to Z, as every drawing set's abbreviation list does (the
+ * National CAD Standard's lists are alphabetical), so there is no drag.
+ * Add opens a blank row at the top (front-abbr-add.ts); x takes a row off:
+ * his own code is deleted, a company code is hidden and waits below with an
+ * eye to bring it back. Ctrl+Z takes any of it back.
+ */
 function abbreviationRows(document: PlotDocument): string {
   const front = frontOf(document);
   const used = abbreviationsFor(document);
   const off = canEdit() ? "" : "disabled";
-  // Each row has an eye, and a code you added an x, as a Layer has (UI audit 24): a press on the row hid a
-  // company code or deleted yours, with nothing on the row to say so.
-  const hidden = front.abbreviationsHidden.map((code) => `<div class="fp-row fp-abbr fp-item is-hidden" role="listitem"><span>${esc(code)}</span><span class="fp-count">Hidden</span>${eyeButton(`data-front-abbr-show="${esc(code)}"`, true, `Show ${code} on the Legend`, off)}</div>`).join("");
-  const own = new Set(front.abbreviations.map((item) => item.code));
+  const ro = canEdit() ? "" : `readonly tabindex="-1"`;
+  const own = new Set(front.abbreviations.map((item) => item.code.toUpperCase()));
   const shown = used.map((item) => {
-    const eye = eyeButton(`data-front-abbr-hide="${esc(item.code)}"`, false, `Hide ${item.code} on the Legend`, off);
-    const remove = own.has(item.code) ? `<button type="button" class="row-toggle fp-toggle" data-front-abbr-remove="${esc(item.code)}" aria-label="${esc(`Remove ${item.code}`)}" title="Remove" ${off}>${icon("x", 14)}</button>` : "";
-    return `<div class="fp-row fp-abbr fp-item" role="listitem"><span>${esc(item.code)}</span><span class="fp-count">${esc(item.meaning)}</span>${eye}${remove}</div>`;
+    const company = abbreviationMeaning(item.code);
+    const mine = own.has(item.code.toUpperCase());
+    const tip = mine && company ? `Your meaning. Clear it for the company's: ${company}` : company ? "The company's meaning. Type over it to change what prints" : "Your code";
+    const meaning = `<label class="pp-input fp-abbr-meaning"><input type="text" ${ro} spellcheck="true" autocomplete="off" maxlength="80" data-pp-edit="front-abbr-edit" data-code="${esc(item.code)}" value="${esc(item.meaning)}" data-pp-was="${esc(item.meaning)}" aria-label="What ${esc(item.code)} means" placeholder="${esc(company || "Meaning")}" title="${esc(tip)}" /></label>`;
+    const remove = `<button type="button" class="row-toggle fp-toggle" data-front-abbr-drop="${esc(item.code)}" data-own="${mine && !company ? "1" : "0"}" aria-label="${esc(`Take ${item.code} off the Legend`)}" title="Take it off" ${off}>${icon("x", 14)}</button>`;
+    return `<div class="fp-row fp-abbr fp-item" role="listitem" data-abbr-code="${esc(item.code)}"><span class="fp-abbr-code">${esc(item.code)}</span>${meaning}${remove}</div>`;
   }).join("");
-  const add = `${row("Code", input({ edit: "front-abbr-code", value: "", label: "New abbreviation code", placeholder: "EOL" }))}${row("Meaning", input({ edit: "front-abbr-meaning", value: "", label: "What the code means. Enter adds it", placeholder: "End of Line Resistor" }))}`;
-  const note = `<p class="pp-note">${used.length} code${used.length === 1 ? "" : "s"} print, from the ${MASTER_ABBREVIATIONS.length}-code company list and the ones you add.</p>`;
-  return `${note}<div class="fp-list" role="list" aria-label="Abbreviations">${shown}${hidden}</div>${add}`;
+  const hidden = front.abbreviationsHidden.map((code) => `<div class="fp-row fp-abbr fp-item is-hidden" role="listitem"><span class="fp-abbr-code">${esc(code)}</span><span class="fp-count">${esc(abbreviationMeaning(code))}</span>${eyeButton(`data-front-abbr-show="${esc(code)}"`, true, `Show ${code} on the Legend again`, off)}</div>`).join("");
+  const note = `<p class="pp-note">Short codes your sheets print, spelled out on the Legend so a reader knows IDF means Intermediate Distribution Frame. Plot lists the ${used.length} code${used.length === 1 ? "" : "s"} your set uses, A to Z.</p>`;
+  const add = canEdit() ? `<div class="pp-actions fp-abbr-tools"><button type="button" class="pp-btn" data-front-abbr-add data-autofocus>${icon("plus", 14)}<span>Add an abbreviation</span></button></div>` : "";
+  const left = hidden ? `<p class="pp-note fp-sub">Taken off the Legend</p><div class="fp-list" role="list" aria-label="Abbreviations taken off">${hidden}</div>` : "";
+  return `${note}${add}<div class="fp-list" role="list" aria-label="Abbreviations" data-abbr-list>${shown}</div>${left}`;
 }
 
 /** A row's eye, the Layers pane's: pressed (eye crossed out) while the row is hidden. */
@@ -217,7 +230,7 @@ const edit = (value: FrontEdit, done: string): Edit => ({ action: { type: "editF
 export function frontClickAction(target: Element): Edit | null {
   const cable = cableTypesClickAction(target) ?? rfiClickAction(target) ?? attachClickAction(target);
   if (cable) return cable;
-  const el = target.closest<HTMLElement>("[data-front-create], [data-front-add-list], [data-front-combine], [data-front-legend], [data-front-legend-move], [data-front-abbr-show], [data-front-abbr-hide], [data-front-abbr-remove]");
+  const el = target.closest<HTMLElement>("[data-front-create], [data-front-add-list], [data-front-combine], [data-front-legend], [data-front-legend-move], [data-front-abbr-show], [data-front-abbr-hide], [data-front-abbr-remove], [data-front-abbr-drop]");
   if (!el) return null;
   const data = el.dataset;
   if (data.frontLegendMove) return edit({ field: "legendOrder", blockId: data.frontLegendMove, to: Number(data.to) }, "Row moved on the Legend");
@@ -228,6 +241,12 @@ export function frontClickAction(target: Element): Edit | null {
   if (data.frontAbbrShow) return edit({ field: "abbreviationShown", code: data.frontAbbrShow, shown: true }, `${data.frontAbbrShow} prints again`);
   if (data.frontAbbrHide) return edit({ field: "abbreviationShown", code: data.frontAbbrHide, shown: false }, `${data.frontAbbrHide} hidden`);
   if (data.frontAbbrRemove) return edit({ field: "abbreviation", code: data.frontAbbrRemove, meaning: "" }, `${data.frontAbbrRemove} removed`);
+  // Take a row off: his own code goes; a company code is hidden, to bring back with its eye.
+  if (data.frontAbbrDrop) {
+    return data.own === "1"
+      ? edit({ field: "abbreviation", code: data.frontAbbrDrop, meaning: "" }, `${data.frontAbbrDrop} removed. Ctrl+Z brings it back`)
+      : edit({ field: "abbreviationShown", code: data.frontAbbrDrop, shown: false }, `${data.frontAbbrDrop} taken off the Legend`);
+  }
   return null;
 }
 
@@ -257,6 +276,15 @@ export function frontFieldAction(field: HTMLInputElement): Edit | string | null 
   if (rfi !== undefined) return rfi;
   const attach = attachFieldAction(field);
   if (attach !== undefined) return attach;
+  if (name === "front-abbr-edit") {
+    const code = field.dataset.code ?? "";
+    const meaning = field.value.replace(/\s+/g, " ").trim();
+    const company = abbreviationMeaning(code);
+    // Cleared: a company code goes back to the company's meaning; his own code needs words, or its x.
+    if (!meaning && !company) return "Type what it means, or press the x to remove it";
+    if (meaning === company) return edit({ field: "abbreviation", code, meaning: "" }, `${code} uses the company's meaning`);
+    return edit({ field: "abbreviation", code, meaning }, meaning ? `${code} means ${meaning}` : `${code} uses the company's meaning`);
+  }
   if (name === "front-abbr-code" || name === "front-abbr-meaning") {
     // Either field can go first: the pair is added once both are typed.
     const body = field.closest(".pp-body");

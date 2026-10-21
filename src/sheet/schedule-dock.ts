@@ -106,8 +106,11 @@ function workAreaRect(): { left: number; right: number } | undefined {
   return { left: rect.left - left, right: rect.right + right };
 }
 
-/** Line the dock up with the canvas and size it; also used on every resize. */
-export function syncScheduleDock(): void {
+const EASE_MS = 200;
+let easeTimer: number | undefined;
+
+/** Line the dock up with the canvas and size it; also used on every resize. `ease` slides it to its new place (Fill the canvas and back). */
+export function syncScheduleDock(options: { ease?: boolean } = {}): void {
   if (typeof document === "undefined") return;
   const dock = document.querySelector<HTMLElement>(".schedule-dock");
   if (!dock) return;
@@ -120,7 +123,11 @@ export function syncScheduleDock(): void {
   }
   const area = areaHeight();
   const height = clampDockHeight(liveHeight ?? readDockHeight() ?? defaultDockHeight(area), area);
+  // Filled to the canvas, the dock covers the plan and leaves its band size
+  // alone, so the plan never refits under it and comes back as it was.
+  const full = Boolean(dock.querySelector(".schedule-card.is-full"));
   document.documentElement.style.setProperty("--sc-dock-h", `${height}px`);
+  document.documentElement.classList.toggle("is-schedule-full", full);
   const canvas = workAreaRect();
   const rail = document.querySelector<HTMLElement>(".icon-rail")?.getBoundingClientRect();
   const span = dockSpan({
@@ -128,9 +135,14 @@ export function syncScheduleDock(): void {
     canvasRight: canvas?.right ?? window.innerWidth,
     railRight: rail?.right ?? 44,
     windowWidth: window.innerWidth,
-    wide: Boolean(dock.querySelector(".schedule-card.is-wide")),
+    wide: full || Boolean(dock.querySelector(".schedule-card.is-wide")),
   });
-  dock.style.height = `${height}px`;
+  if (options.ease && !window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) {
+    dock.classList.add("is-easing");
+    window.clearTimeout(easeTimer);
+    easeTimer = window.setTimeout(() => dock.classList.remove("is-easing"), EASE_MS + 40);
+  }
+  dock.style.height = `${full ? area : height}px`;
   dock.style.left = `${span.left}px`;
   dock.style.right = `${span.right}px`;
   if (edge) {

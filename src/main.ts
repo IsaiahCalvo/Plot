@@ -165,7 +165,9 @@ import {
   renderScheduleHtml,
   renderSchedulePasteDialogHtml,
   type ScheduleClashPrompt,
+  resetScheduleFull,
 } from "./sheet/schedule-ui.ts";
+import { openWindowKey } from "./shell/rail-more.ts";
 import { mountScheduleGrid, refreshScheduleGrid, stashScheduleGrid, type GridHandlers } from "./sheet/schedule-grid.ts";
 import { scheduleDockEdgeHtml } from "./sheet/schedule-dock.ts";
 import { openImportReview, reviewBlockOptions } from "./sheet/import-review.ts";
@@ -194,6 +196,8 @@ import { editHost } from "./sheet/edit-spec.ts";
 import { setDeskFocus } from "./sheet/move-plan.ts";
 import { renumberTypicalsNow, showIssueSheet, showPatchingRow, showTbdDevice, showTitleField } from "./sheet/print-ui.ts";
 import { renumberTypicalActions, typicalGaps } from "./document/typical-numbers.ts";
+import { typicalOfDevice } from "./document/systems/host.ts";
+import { typicalCode } from "./document/typicals.ts";
 import { bindTypicalsPanel } from "./sheet/typicals-bind.ts";
 import { bindClosetsPanel } from "./sheet/closets-bind.ts";
 import { bindRiserTrace, flushClosetMove } from "./sheet/riser-trace.ts";
@@ -755,6 +759,10 @@ function toastWorthy(message: string, kind: "ok" | "error"): boolean {
   }
   // A Legend row's move, name, eye and Color/Line pick show on the row and on the
   // Legend sheet at once; a toast on top popped in over them on every edit.
+  // An abbreviation's meaning typed over shows in its row as typed.
+  if (/^\S+ (means .+|uses the company's meaning)$/.test(message)) {
+    return false;
+  }
   if (/^(Row (moved|shows|hidden) on the Legend|Legend row renamed|Legend row uses Plot's words|That symbol prints (as a plain line symbol|in EDC's colors))$/.test(message)) {
     return false;
   }
@@ -3342,6 +3350,7 @@ async function closeSchedule(): Promise<void> {
   if (!state.document) {
     return;
   }
+  resetScheduleFull();
   try {
     state.document = applyTracked({
       document: state.document,
@@ -3888,6 +3897,29 @@ async function applyClashChoices(): Promise<void> {
  * matches by Tag, asks about clashes and never places a Device on the plan.
  */
 /** Cell edits from a grid, one undo step: the strip's grid or a split view pane's. */
+/**
+ * A Type or Typical picked in a schedule says what it changed, since both read
+ * as if they changed the whole job (Isaiah, 2026-10-21). A row's Type swaps
+ * that one Device's model; a row's Typical sets that one Device's Typical. A
+ * model's own Typical, which every Device of it follows, lives in the
+ * Typicals pane (Revit's rule: a row's pick is the element's, not the type's).
+ */
+function scopeOfGridEdit(document: PlotDocument, edits: readonly GridEdit[]): string | null {
+  if (edits.length !== 1) return null;
+  const edit = edits[0]!;
+  if (edit.key !== "typical" && edit.key !== "type") return null;
+  const device = document.devices.find((item) => item.id === edit.deviceId);
+  if (!device) return null;
+  const tag = device.name;
+  const code = typicalOfDevice(document, device);
+  const now = code ? typicalCode(code) : "none";
+  if (edit.key === "type") {
+    return `Only ${tag} changed Type. Its Typical is now ${now}${device.typical?.override ? ", the one you set" : ", its Type's"}.`;
+  }
+  if (!device.typical?.override) return `${tag} follows its Type's Typical again: ${now}.`;
+  return `Only ${tag} uses ${now}. Other Devices of its Type keep theirs. To change them all, set the Type's Typical in the Typicals pane.`;
+}
+
 function commitGridCells(kind: OpenScheduleKind, edits: readonly GridEdit[]): void {
     if (!state.document) {
       return;
@@ -3896,6 +3928,8 @@ function commitGridCells(kind: OpenScheduleKind, edits: readonly GridEdit[]): vo
       const actions = actionsForEdits(gridViewOf(state.document, kind), edits);
       if (actions.length > 0) {
         state.document = commitGridEdits({ document: state.document, actions, history });
+        const said = scopeOfGridEdit(state.document, edits);
+        if (said) setStatus(said, "ok");
         window.clearTimeout(fieldSaveTimer);
         fieldSaveTimer = window.setTimeout(() => {
           void persistOpen(kind === "patching" ? "Saved Patching Schedule" : "Saved Schedule");
@@ -5691,7 +5725,11 @@ function bindGlobalKeys(): void {
     }
     // A dialog is up: the edit keys wait until it closes. Ctrl+Z on "Delete 5
     // Devices?" used to undo a paste on another Sheet behind it (BUGHUNT-3).
-    if (modalShown() && !isTextEntryTarget(event.target) && isEditKey(event)) {
+    // A rail window (Abbreviations, Cable Types) edits the job live, so Ctrl+Z
+    // and Ctrl+Y still walk the timeline from inside one: taking a row off says
+    // Ctrl+Z brings it back.
+    const inRailWindow = (isUndoKeyEvent(event) || isRedoKeyEvent(event)) && Boolean(openWindowKey()) && !document.querySelector('.dialog[aria-modal="true"], [role="alertdialog"]');
+    if (modalShown() && !inRailWindow && !isTextEntryTarget(event.target) && isEditKey(event)) {
       event.preventDefault();
       return;
     }

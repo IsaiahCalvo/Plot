@@ -132,5 +132,6 @@ export function abbreviationsInSet(front: FrontMatter, texts: Iterable<string>, 
     const code = item.code.toUpperCase();
     return tokens.has(code) && !hidden.has(code) && !own.has(code);
   });
-  return [...used, ...front.abbreviations].sort((a, b) => a.code.localeCompare(b.code));
+  // A code he took off stays off, his own meaning for it too.
+  return [...used, ...front.abbreviations.filter((item) => !hidden.has(item.code.toUpperCase()))].sort((a, b) => a.code.localeCompare(b.code));
 }

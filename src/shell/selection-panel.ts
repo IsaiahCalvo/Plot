@@ -19,6 +19,7 @@ import { saveState, selection } from "./contracts.ts";
 import { ownSiteSelectAction, titleBlockPanelEdit } from "./title-block-panel.ts";
 import { frontClickAction, frontFieldAction, frontSelectAction } from "./front-panel.ts";
 import { bindLegendRowDrag } from "./legend-row-drag.ts";
+import { bindAbbreviationAdd } from "./front-abbr-add.ts";
 import { bindLegendSymbolPick } from "./legend-symbol-pick.ts";
 import { rfiFieldAction } from "./front-rfi-panel.ts";
 import { revisionFieldEdit } from "./revisions-panel.ts";
@@ -549,6 +550,7 @@ function installPanelListeners(): void {
   installPageCard();
   document.addEventListener("click", onFoldClick);
   bindLegendRowDrag();
+  bindAbbreviationAdd();
   bindLegendSymbolPick();
   document.addEventListener("keydown", onFieldKey, true);
   document.addEventListener("change", onFieldChange);

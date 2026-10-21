@@ -248,7 +248,9 @@ export function applyFrontEdit(front: FrontMatter, edit: FrontEdit, _placedBlock
       if (!code) throw new Error("Type a code for the abbreviation");
       const rest = front.abbreviations.filter((item) => item.code.toUpperCase() !== code.toUpperCase());
       const meaning = edit.meaning.trim();
-      return { ...front, abbreviations: meaning ? [...rest, { code, meaning }] : rest };
+      // A code he types in again comes back on the Legend.
+      const abbreviationsHidden = meaning ? front.abbreviationsHidden.filter((item) => item.toUpperCase() !== code.toUpperCase()) : front.abbreviationsHidden;
+      return { ...front, abbreviations: meaning ? [...rest, { code, meaning }] : rest, abbreviationsHidden };
     }
     case "rfi": {
       const list = [...rfisOf(front)];
