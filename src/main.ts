@@ -940,8 +940,6 @@ function markNotesSettling(): void {
 }
 
 function render(): void {
-  // A dropped riser closet's move is written before anything paints the job without it.
-  flushClosetMove();
   paintSerial += 1;
   // Print this draft greys out while Plot is busy, as Issue does (UI audit 40).
   plotBusy.set(state.busy);
@@ -949,6 +947,8 @@ function render(): void {
   syncSplitView();
   // So does the whole set view's board (whole-set.ts).
   syncWholeSet();
+  // A dropped riser closet's move is written before anything paints the job without it.
+  flushClosetMove();
   const app = document.querySelector("#app");
   if (!(app instanceof HTMLElement)) {
     return;

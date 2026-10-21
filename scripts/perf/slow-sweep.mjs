@@ -29,17 +29,10 @@ for (const sheet of sheetList.split(",")) {
   await page.evaluate(() => {
     window.__ev = [];
     new PerformanceObserver((list) => { for (const e of list.getEntries()) window.__ev.push(e.duration); }).observe({ type: "event", durationThreshold: 16 });
+    // No per-frame probe here: one reading every popover's style each frame cost 200 ms to 1 s on a press and read as the app's.
     window.__dips = [];
-    const tick = () => {
-      for (const el of document.querySelectorAll("[data-rail-window-pop]:not([hidden]), .popover:not([hidden]), .dialog")) {
-        if (el.__seen && Number(getComputedStyle(el).opacity) < 0.98 && el.getClientRects().length) window.__dips.push(el.getAttribute("data-rail-window-pop") ?? el.className);
-      }
-      for (const el of document.querySelectorAll("[data-rail-window-pop]:not([hidden]), .popover:not([hidden]), .dialog")) if (!el.__seen) setTimeout(() => (el.__seen = 1), 400);
-      requestAnimationFrame(tick);
-    };
-    requestAnimationFrame(tick);
   });
-  // The chrome's controls: everything outside the desk and the tool dock, found again after each press.
+  // The controls: everything outside the desk, the dock included, found again after each press.
   const tag = () => page.evaluate(() => {
     const out = [];
     const seen = new Map();
