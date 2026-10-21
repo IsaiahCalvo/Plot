@@ -144,7 +144,7 @@ import { commandById, registerCommand, registerFinder, runCommand } from "./shel
 import { findItemCommands, hiddenDeviceWords } from "./shell/find-commands.ts";
 import { closetsOf } from "./document/links/types.ts";
 import { enlargedPlanApply } from "./sheet/enlarged-plan-bind.ts";
-import { installEnlargedPlanCommand } from "./sheet/enlarged-plan-command.ts";
+import { addPlanView, installEnlargedPlanCommand } from "./sheet/enlarged-plan-command.ts";
 import { installMenuCommands } from "./sheet/menu-commands.ts";
 import { CHROME_SURFACES } from "./shell/layout.ts";
 import { commandPrompt, finishDraw, isDrawTool, isTraceMode, resetDrawSession, setPolarLock, setSnapping, type DrawCommit, type DeskTool } from "./sheet/draw-ui.ts";
@@ -756,6 +756,12 @@ function toastWorthy(message: string, kind: "ok" | "error"): boolean {
   // A Legend row's move, name, eye and Color/Line pick show on the row and on the
   // Legend sheet at once; a toast on top popped in over them on every edit.
   if (/^(Row (moved|shows|hidden) on the Legend|Legend row renamed|Legend row uses Plot's words|That symbol prints (as a plain line symbol|in EDC's colors))$/.test(message)) {
+    return false;
+  }
+  // A closet, backbone or Typical part row appears or goes in its pane, a
+  // Typical's field redraws its detail Sheet, and a Device picked from a list
+  // opens its Sheet with it picked: all show where he looks (full job walk, 2026-10-21).
+  if (/^(Closet (added|deleted)|Main closet set|Backbone (added|deleted)|Typical saved|Part (added|deleted))$/.test(message) || /^[A-Z][A-Z0-9]*-[A-Z0-9-]+ on [A-Z]+\d+$/.test(message)) {
     return false;
   }
   // A new Layer opens its name for typing in the list, which says it (UI audit 35).
@@ -4865,6 +4871,15 @@ async function drawCommit(commit: DrawCommit): Promise<void> {
   }
   if (commit.type === "matchPoints") {
     await lineUpCommit(commit);
+    return;
+  }
+  const viewOn = selectedSheet();
+  if (commit.type === "drawView" && viewOn?.kind === "plan") {
+    // On a floor plan the View tool makes the same framed, scaled view as
+    // "Add a view" (AutoCAD's MVIEW). The draw tool's points are plan inches.
+    state.tool = "select";
+    resetDrawSession();
+    addPlanView(viewOn, commit.a, commit.b);
     return;
   }
 

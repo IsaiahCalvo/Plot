@@ -76,6 +76,21 @@ export function fittingScale(sheet: Sheet, crop: PlanRect, wanted = ENLARGED_DEF
   return choices.find((choice) => fits(choice.paperInPerWorldIn))?.paperInPerWorldIn ?? choices.at(-1)?.paperInPerWorldIn ?? wanted;
 }
 
+/**
+ * The scales a new view may take, largest first: the fitting scale, then each
+ * smaller standard one still larger than the floor plan's own. The first whose
+ * frame finds clear paper wins (enlarged-plan-command.ts).
+ */
+export function viewScalesToTry(sheet: Sheet, crop: PlanRect): number[] {
+  const first = fittingScale(sheet, crop);
+  const base = planScaleOf(sheet) ?? 0;
+  const smaller = enlargedScaleChoices(sheet)
+    .map((choice) => choice.paperInPerWorldIn)
+    .filter((scale) => scale < first * 0.9999 && scale > base * 1.0001)
+    .sort((a, b) => b - a);
+  return [first, ...smaller];
+}
+
 /** A new view's scale and frame size for the box he dragged. */
 export function newViewSize(sheet: Sheet, crop: PlanRect, scale?: number): { paperInPerWorldIn: number; widthIn: number; heightIn: number } {
   const paperInPerWorldIn = scale ?? fittingScale(sheet, crop);

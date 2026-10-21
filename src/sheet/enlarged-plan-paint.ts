@@ -67,9 +67,11 @@ export async function paintEnlargedPlans(root: ParentNode, sheet: Sheet, extra: 
     // The key plan's view is worked out, not stored: the desk hands it in.
     const plan = findViewport(sheet, id) ?? extra.find((vp) => vp.id === id);
     if (!crop || !plan) continue;
-    crop.replaceChildren();
     const shown = underlay && !isLayerHidden(sheet.layerStates, underlay.layerId) && !plan.hiddenLayerIds.includes(underlay.layerId) ? underlay : null;
-    if (!shown) continue;
+    if (!shown) {
+      crop.replaceChildren();
+      continue;
+    }
     const display = underlayDisplayOf(shown);
     if (shown.source.kind === "image") {
       const k = plan.k;
@@ -81,13 +83,22 @@ export async function paintEnlargedPlans(root: ParentNode, sheet: Sheet, extra: 
       img.draggable = false;
       img.style.cssText = `left:${(shown.placement.xIn - box.xIn) * k * PX_PER_IN}px;top:${(shown.placement.yIn - box.yIn) * k * PX_PER_IN}px;width:${shown.placement.widthIn * k * PX_PER_IN}px;height:${shown.placement.heightIn * k * PX_PER_IN}px;opacity:${display.opacity}`;
       img.src = imageUnderlaySrc(shown);
-      crop.append(img);
+      crop.replaceChildren(img);
       continue;
     }
     const key = keyOf(shown, plan);
+    // A new view stays hidden until its plan is drawn, so it comes in whole: it
+    // used to show an empty frame for a few frames first (full job walk,
+    // 2026-10-21). A view already showing keeps its picture until the new one is ready.
+    const fresh = !cache.has(key) && crop.childElementCount === 0;
+    if (fresh) frame.dataset.painting = "";
     if (!cache.has(key)) cache.set(key, renderCrop(shown, plan).catch(() => null));
     const source = await cache.get(key)!;
-    if (!source || !crop.isConnected) continue;
+    delete frame.dataset.painting;
+    if (!source || !crop.isConnected) {
+      crop.replaceChildren();
+      continue;
+    }
     const canvas = document.createElement("canvas");
     canvas.className = "underlay-graphic";
     canvas.dataset.tone = display.tone;
@@ -96,6 +107,6 @@ export async function paintEnlargedPlans(root: ParentNode, sheet: Sheet, extra: 
     canvas.getContext("2d")?.drawImage(source, 0, 0);
     const size = boxOf(plan);
     canvas.style.cssText = `left:0;top:0;width:${size.widthIn * PX_PER_IN}px;height:${size.heightIn * PX_PER_IN}px;opacity:${display.opacity}`;
-    crop.append(canvas);
+    crop.replaceChildren(canvas);
   }
 }

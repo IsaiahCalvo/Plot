@@ -8,6 +8,7 @@ import type { PlotAction, PlotDocument, Sheet } from "../document/model.ts";
 import { selectedDeviceIds } from "../document/select.ts";
 import { saveState } from "../shell/contracts.ts";
 import { panelAction } from "../shell/selection-panel.ts";
+import { closetSpotPt } from "../document/closet-spot.ts";
 import { setDeskFocus } from "./move-plan.ts";
 
 /**
@@ -143,7 +144,7 @@ function onClick(event: MouseEvent): void {
     const sheet = current?.sheet;
     made = { action: { type: "addCloset", closet: { buildingFloor: sheet?.buildingFloor ?? 1, building: sheet?.building ?? "" } }, done: "Closet added" };
   } else if (data.clMain) made = { action: { type: "setMainCloset", closetId: data.clMain }, done: "Main closet set" };
-  else if (data.clSpot && current?.sheet) made = { action: { type: "placeClosetSpot", closetId: data.clSpot, sheetId: current.sheet.id }, done: "The closet tag is in the middle of the plan. Drag it into the room." };
+  else if (data.clSpot && current?.sheet) made = { action: { type: "placeClosetSpot", closetId: data.clSpot, sheetId: current.sheet.id }, done: "Placed the closet tag in the middle of the plan" };
   else if (data.clDelete) made = { action: { type: "deleteCloset", closetId: data.clDelete }, done: "Closet deleted" };
   else if (target.hasAttribute("data-cl-labels-reset")) made = { action: { type: "resetRiserLabels" }, done: "Riser labels put back" };
   else if (data.clBbDelete) made = { action: { type: "deleteBackbone", backboneId: data.clBbDelete }, done: "Backbone deleted" };
@@ -152,6 +153,33 @@ function onClick(event: MouseEvent): void {
     if (to) made = { action: { type: "addBackbone", fromClosetId: data.clBbAdd, toClosetId: to.id }, done: "Backbone added" };
   } else if (target.hasAttribute("data-cl-clear")) {
     made = { action: { type: "setHomeCloset", deviceIds: selectedDeviceIds(doc.selection), closetId: null }, done: "Back to the floor rule" };
+  }
+  if (made?.action.type === "placeClosetSpot" && current?.sheet && doc) {
+    // AutoCAD's INSERT: the tag rides the cursor and the next click on the plan sets it down.
+    const { closetId, sheetId } = made.action;
+    const closet = (doc.closets ?? []).find((item) => item.id === closetId);
+    event.preventDefault();
+    setDeskFocus.peek()?.("viewport");
+    const sheet = current.sheet;
+    const fallback = made;
+    // Loaded on use: it reads the desk's camera, and desk.ts brings pdf.js, which this pane's tests cannot load.
+    void import("./closet-insert.ts").then(({ armClosetInsert }) => {
+      const armed =
+        closet &&
+        armClosetInsert({
+          closet,
+          sheet,
+          sizePt: closetSpotPt(doc),
+          place: (at) => {
+            const refused = send({ type: "placeClosetSpot", closetId, sheetId, at }, "Placed the closet tag");
+            if (refused) showError(target, refused);
+          },
+        });
+      if (armed) return;
+      const refused = send(fallback.action, fallback.done);
+      if (refused) showError(target, refused);
+    });
+    return;
   }
   if (!made) return;
   event.preventDefault();
