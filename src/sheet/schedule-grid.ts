@@ -343,6 +343,14 @@ function link(state: Live, picked: string | null | readonly string[]): void {
 }
 
 let pickTimer: number | undefined;
+/**
+ * True while a key that moves the active cell is being handled. The engine
+ * passes no origin for a keyboard move, so the plan pick stayed on the old row
+ * when Enter, an arrow or Tab moved down (job walk, 2026-10-21); a click and a
+ * keyboard move now both walk the plan, as the comment below always meant.
+ */
+let movingByKey = false;
+const MOVE_KEYS = new Set(["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "Enter", "Tab", "Home", "End", "PageUp", "PageDown"]);
 
 /** The Devices of rows y1 to y2, each once, in row order: a board row finds its panel. */
 function devicesOfRows(state: Live, y1: number, y2: number): string[] {
@@ -559,7 +567,7 @@ function create(input: { document: PlotDocument; kind: OpenScheduleKind; view: G
         if (!state.adding) dropOthers(state);
       }
       focusSink();
-      if (!state || state.syncing || !origin) return;
+      if (!state || state.syncing || (!origin && !movingByKey)) return;
       const target = state;
       if (target.others.length > 0) {
         paintOthers(target);
@@ -626,6 +634,15 @@ function create(input: { document: PlotDocument; kind: OpenScheduleKind; view: G
   if (hidden.length > 0) sheet.hideColumn(hidden);
   installSortClick(host, sheet);
   bindGridZoom(host, input.kind);
+  host.addEventListener(
+    "keydown",
+    (event) => {
+      if (!MOVE_KEYS.has(event.key)) return;
+      movingByKey = true;
+      window.setTimeout(() => (movingByKey = false), 0);
+    },
+    true,
+  );
   installHeaderDouble(state);
   installCellDouble(state);
   installFillHandle(state);

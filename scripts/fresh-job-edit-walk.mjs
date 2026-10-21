@@ -164,7 +164,23 @@ const expect = [];
 }
 check("Ctrl+Right lands on each data edge", jumps.join(" ") === expect.join(" "), `${jumps.join(" ")} (want ${expect.join(" ")})`);
 
-// 4. Double-clicking a fresh job's title block moves nothing on the paper.
+// 4. Enter, an arrow or Tab moves the plan pick with the active cell, as a click does.
+const planPick = () => page.evaluate(() => [...document.querySelectorAll("[data-device-id].is-selected")].map((n) => n.dataset.deviceId).join());
+await cell(3, 0).click();
+await wait(400);
+const first = await planPick();
+await film("4-enter-walks-plan", () => page.keyboard.press("Enter"), 600);
+const second = await planPick();
+check("Enter moves the plan pick to the next row's Device", first !== "" && second !== "" && second !== first, `${first} -> ${second}`);
+await page.keyboard.type("Lobby");
+await page.keyboard.press("Enter");
+await wait(500);
+check("the grid keeps the keys after the plan pick moves", (await cell(3, 1).textContent()) === "Lobby");
+await page.keyboard.press("ArrowUp");
+await wait(500);
+check("ArrowUp moves it back", (await planPick()) === first);
+
+// 5. Double-clicking a fresh job's title block moves nothing on the paper.
 await page.keyboard.press("Escape");
 await page.click('[data-close-schedule]');
 await wait(800);
@@ -181,7 +197,7 @@ const title = page.locator('[data-title-block] [data-field="drawingTitle"]').fir
 const tb = await title.boundingBox();
 const before = await boxes();
 p0 = await paints();
-await film("4-title-block-enter", () => page.mouse.dblclick(tb.x + 4, tb.y + tb.height / 2));
+await film("5-title-block-enter", () => page.mouse.dblclick(tb.x + 4, tb.y + tb.height / 2));
 const after = await boxes();
 const moved = before.filter((b, i) => b !== after[i]);
 check("entering Title block mode moves no filled field", moved.length === 0, moved.join(" "));
