@@ -1,4 +1,5 @@
 import { isFrontSheet } from "./front-sheets.ts";
+import { artGeneration, artReady } from "./typical-gen/art.ts";
 import { madeContentOps, type PrintDocument } from "./print.ts";
 import type { Sheet } from "./sheet.ts";
 
@@ -43,7 +44,10 @@ function drawnSheets(host: object): Sheet[] {
 function wordsOf(host: object, sheet: Sheet, part: Map<Sheet, readonly string[]>): readonly string[] {
   let words = part.get(sheet);
   if (!words) {
-    const ops = madeContentOps(host as PrintDocument, sheet);
+    // Before the art lands a page that needs it can't be drawn yet: it reads
+    // as no words, and the art's arrival (in printedInputs) draws it again.
+    let ops: string | null = null;
+    if (artReady()) ops = madeContentOps(host as PrintDocument, sheet);
     words = ops ? shownStrings(ops) : [];
     part.set(sheet, words);
   }
@@ -57,6 +61,9 @@ function wordsOf(host: object, sheet: Sheet, part: Map<Sheet, readonly string[]>
  * for another page. True once every page is drawn for the job as it stands.
  */
 export function warmSetPrintedWords(host: object, more: () => boolean): boolean {
+  // The test site's drawing art comes after the first screen; drawing a wall
+  // layout before it lands threw 'No symbol "keyBubble"' (2026-10-21).
+  if (!artReady()) return true;
   const values = printedInputs(host);
   if (last && sameValues(last.values, values)) return true;
   const part = partOf(values);
@@ -76,7 +83,7 @@ export function warmSetPrintedWords(host: object, more: () => boolean): boolean 
  * again took 200 ms each time the Legend opened (2026-10-21).
  */
 function printedInputs(host: object): unknown[] {
-  const out: unknown[] = [];
+  const out: unknown[] = [artGeneration()];
   for (const [name, value] of Object.entries(host)) {
     if (name === "selection" || name === "lastOpenSheetId" || name === "viewportViews") continue;
     if (name === "project" && value && typeof value === "object") {

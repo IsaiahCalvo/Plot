@@ -1,6 +1,7 @@
 import type { PlotDocument } from "../model.ts";
 import { madeContentOps, type PrintDocument } from "../print.ts";
 import { allSheets, type Sheet } from "../sheet.ts";
+import { artGeneration, artReady } from "../typical-gen/art.ts";
 import { isLocked, lockedSourceOf } from "./page-state.ts";
 
 /**
@@ -29,8 +30,8 @@ const cache = new WeakMap<Sheet, { inputs: unknown[]; stale: boolean }>();
 
 /** True when a locked page no longer matches the job. False for a live page, or when Plot can't draw it yet (art still loading). */
 export function pageOutOfDate(document: PlotDocument, sheet: Sheet): boolean {
-  if (!isLocked(sheet) || !lockedSourceOf(document, sheet)) return false;
-  const inputs = inputsOf(document);
+  if (!isLocked(sheet) || !lockedSourceOf(document, sheet) || !artReady()) return false;
+  const inputs = [artGeneration(), ...inputsOf(document)];
   const hit = cache.get(sheet);
   if (hit && hit.inputs.length === inputs.length && hit.inputs.every((value, index) => value === inputs[index])) return hit.stale;
   let stale: boolean;

@@ -17,12 +17,12 @@
 const BACKDROPS = ".dialog-backdrop";
 
 /** What tells one dialog from another: its data hooks, e.g. `data-delete-dialog`. */
-function identity(el: Element): string {
+export function identity(el: Element): string {
   const hooks = [...el.attributes].filter((attr) => attr.name.startsWith("data-")).map((attr) => attr.name).sort();
   return `${el.className}|${hooks.join(" ")}`;
 }
 
-function reducedMotion(): boolean {
+export function reducedMotion(): boolean {
   return window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false;
 }
 
@@ -49,7 +49,7 @@ function hooksInStyles(): Set<string> {
 }
 
 /** The copy that fades: looks the same, does nothing, and no code or key finds it. */
-function ghostOf(backdrop: Element): HTMLElement {
+export function ghostOf(backdrop: Element): HTMLElement {
   const ghost = backdrop.cloneNode(true) as HTMLElement;
   const styled = hooksInStyles();
   for (const el of [ghost, ...ghost.querySelectorAll("*")]) {
