@@ -18,7 +18,7 @@ import { PATCHING_COLUMNS } from "../document/tables/patching.ts";
 import { customIdOf, customRowIndex, customRowKey, customTableOf, isCustomKind, type CustomTable } from "../document/tables/custom.ts";
 import { planCustomPaste } from "../document/tables/custom-excel.ts";
 import type { CustomTableAction } from "../document/tables/custom-actions.ts";
-import type { PanelHandAction } from "../document/panel-layout/hand-actions.ts";
+import { doorLanding, type PanelHandAction } from "../document/panel-layout/hand-actions.ts";
 import { jobPanels, type PanelHost } from "../document/panel-layout/doors.ts";
 import { jobGateways } from "../document/panel-layout/wireless.ts";
 
@@ -88,6 +88,8 @@ export type GridView = {
   readonly customTable?: CustomTable;
   /** A door's Termination Enclosure takes only these: every panel's tag and wireless gateway's name (UI audit 17). */
   readonly panelTags?: readonly string[];
+  /** The Termination Schedule's Position pick: each row's door takes only its own panel's board letters (2026-10-21). */
+  readonly boardsByRow?: ReadonlyMap<string, readonly string[]>;
 };
 
 /** A table spec's column as the grid draws it. */
@@ -157,6 +159,33 @@ export function gridOfTable(table: TableData): SetGrid {
   return { columns, ids, cells, setEdits, targets, locked, picks, ...(overridden.size > 0 ? { overridden } : {}) };
 }
 
+/** Every Typical's code in the Typicals pane's order, then TBD; blank first. */
+function typicalSourceOf(document: PlotDocument): string[] {
+  return ["", ...[...document.typicals].sort(compareTypicals).map(typicalCode), "TBD"];
+}
+
+/** Each row's door's panel's board letters that take doors; a row whose door lands on no board has none. */
+function boardsOf(document: PlotDocument, targets: SetGrid["targets"]): Map<string, readonly string[]> {
+  const host = document as unknown as Parameters<typeof doorLanding>[0];
+  const out = new Map<string, readonly string[]>();
+  for (const [rowId, target] of targets) {
+    try {
+      const { build } = doorLanding(host, target.deviceId);
+      out.set(rowId, build.boards.filter((board) => board.product.doors > 0).map((board) => board.position));
+    } catch {
+      // A door on its own controller or by radio takes no board.
+    }
+  }
+  return out;
+}
+
+function lockBoardless(grid: SetGrid, boards: ReadonlyMap<string, readonly string[]>): Set<string> {
+  const locked = new Set(grid.locked);
+  const keys = grid.columns.filter((_, index) => grid.setEdits[index]?.kind === "panelPort").map((column) => column.key);
+  for (const id of grid.targets.keys()) if (!boards.get(id)?.length) for (const key of keys) locked.add(`${id}:${key}`);
+  return locked;
+}
+
 /** Every panel's tag and wireless gateway's name, in tag order: what a door's Panel field can name. */
 function panelTagsOf(document: PlotDocument): string[] {
   const host = document as unknown as PanelHost;
@@ -189,7 +218,13 @@ export function gridViewOf(shown: PlotDocument, kind: OpenScheduleKind): GridVie
   if (isReadOnlyScheduleKind(kind)) {
     const grid = setGridOf(document, kind);
     const panelTags = grid.setEdits.some((how) => how?.kind === "field" && how.field === "panel") ? panelTagsOf(document) : undefined;
-    return { kind, ...grid, ...(panelTags ? { panelTags } : {}) };
+    // A column of fixed answers opens a pick list, as Excel's validated cells do (2026-10-21): the Typical
+    // codes for a Typical column, the board letters for a Position.
+    const typicalSource = grid.setEdits.some((how) => how?.kind === "link" && how.field === "typical") ? typicalSourceOf(shown) : undefined;
+    const boardsByRow = grid.setEdits.some((how) => how?.kind === "panelPort" && how.field === "board") ? boardsOf(document, grid.targets) : undefined;
+    // A door no board takes (an intercom that is its own controller) has no Position or Port to pick.
+    const locked = boardsByRow ? lockBoardless(grid, boardsByRow) : grid.locked;
+    return { kind, ...grid, locked, ...(panelTags ? { panelTags } : {}), ...(typicalSource ? { typicalSource } : {}), ...(boardsByRow ? { boardsByRow } : {}) };
   }
   const columns = gridColumns(kind);
   const typed = new Map(shown.devices.map((device) => [device.id, Boolean(device.fields?.location)]));
@@ -198,7 +233,7 @@ export function gridViewOf(shown: PlotDocument, kind: OpenScheduleKind): GridVie
   for (const device of shown.devices) {
     for (const key of ["cable", "typical"] as const) if (device[key]?.override) overridden.add(`${device.id}:${key}`);
   }
-  const typicalSource = ["", ...[...shown.typicals].sort(compareTypicals).map(typicalCode), "TBD"];
+  const typicalSource = typicalSourceOf(shown);
   const table = tableData(document, kind);
   // Patching on two or more closets leads with its Closet column, from the spec.
   const shownColumns = kind === "patching" ? table.columns.map(gridColumnOf) : columns;
