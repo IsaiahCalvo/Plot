@@ -108,6 +108,27 @@ const scenes = {
     await film(page, "panel-tool-esc", () => page.keyboard.press("Escape"));
     await ctx.close();
   },
+  async "title-block"() {
+    const { ctx, page } = await boot("B1");
+    const title = page.locator('.title-strip [data-field="drawingTitle"]').first();
+    await film(page, "tb-enter", () => title.dblclick());
+    await page.keyboard.press("End");
+    await page.keyboard.type(" X");
+    await film(page, "tb-esc-typed", () => page.keyboard.press("Escape"));
+    await film(page, "tb-undo", () => page.keyboard.press("Control+z"));
+    await title.dblclick();
+    await page.waitForTimeout(600);
+    await film(page, "tb-expand", () => page.locator("[data-tb-expand]").first().click(), 1500);
+    await film(page, "tb-collapse", () => page.locator("[data-tb-expand]").first().click(), 1500);
+    await film(page, "tb-done", () => page.locator("[data-edit-done]").first().click());
+    await ctx.close();
+  },
+  async "issue"() {
+    const { ctx, page } = await boot("B1");
+    await film(page, "issue-open", () => page.locator("#print-set").click(), 1500);
+    await film(page, "issue-cancel", () => page.locator("[data-print-cancel]").first().click(), 1500);
+    await ctx.close();
+  },
   async "tabs"() {
     const { ctx, page } = await boot("A3");
     const tab = (s) => () => page.evaluate((t) => document.querySelector(`[data-sheet-tab="${t}"]`)?.click(), s);
