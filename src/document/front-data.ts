@@ -165,12 +165,21 @@ export function legendSymbolRows(host: FrontHost, options: { readonly merge?: bo
     const keys = new Map<SymbolKey, number>();
     // The symbol in full (its model too) for each printed key, so the panel can show it in either set.
     const full = new Map<SymbolKey, SymbolKey>();
+    // The models each printed key stands for. The Line set draws every model alike, but its row still
+    // names them, "Fixed camera, interior (CD53)", as the colored set does (Isaiah, 2026-10-21).
+    const models = new Map<SymbolKey, string[]>();
+    const words = (key: SymbolKey): string => {
+      const named = models.get(key) ?? [];
+      return parseSymbolKey(key).model || named.length === 0 ? symbolWords(key) : `${symbolWords(key)} (${named.join(", ")})`;
+    };
     for (const device of host.devices) {
       if (device.blockId !== block.id || device.placement.kind !== "placed" || !sheets.has(device.placement.sheetId)) continue;
       const raw = deviceSymbol(host, device, block);
       const key = styleKey(raw, symbolStyleOf(host, block.id));
       keys.set(key, (keys.get(key) ?? 0) + 1);
       if (!full.has(key)) full.set(key, raw);
+      const model = parseSymbolKey(raw).model;
+      if (model) models.set(key, [...new Set([...(models.get(key) ?? []), model])]);
     }
     if (keys.size === 0) {
       const raw = blockSymbol(host, block);
@@ -182,9 +191,9 @@ export function legendSymbolRows(host: FrontHost, options: { readonly merge?: bo
       // "Exterior Strobe" already says it is outside: not "Strobe, exterior" beside "Interior Strobe".
       // A camera always says its kind, side and model, as Schneider names a symbol by what it is: "Fixed camera,
       // interior (CD53)" beside "Bullet camera, exterior (CB53-E)", never a Block's "Verkada CD53" (UI audit 19).
-      if (/^camera/.test(parts.id)) return symbolWords(key);
+      if (/^camera/.test(parts.id)) return words(key);
       const plain = keys.size === 1 && parts.id === block.figure && (!parts.exterior || /exterior/i.test(row.plotName));
-      if (!plain) return symbolWords(key);
+      if (!plain) return words(key);
       return row.code && row.plotName === row.code ? SYMBOL_WORDS[parts.id] : row.plotName;
     };
     // His words for this printed row; else his words for the Block name its own symbol (a second kind it

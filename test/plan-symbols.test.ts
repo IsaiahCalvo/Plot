@@ -60,12 +60,12 @@ describe("each camera draws its kind, inside or out", () => {
     const edc = legendSymbolRows(doc);
     expect(edc.style).toBe("edc");
     expect(edc.rows.map((row) => row.figure)).toHaveLength(8);
-    // The Line set does not tell models apart: two fixed interior domes share a row.
+    // The Line set draws models alike: two fixed interior domes share a row, which still names both (Isaiah, 2026-10-21).
     const line = legendSymbolRows({ ...doc, lineSymbols: true });
     expect(line.style).toBe("line");
     expect(line.rows.map((row) => row.figure)).toEqual(["camera", "camera-ext", "camera360", "cameraBullet-ext", "cameraDual-ext", "cameraPtz-ext"]);
     expect(line.rows[0]!.placed).toBe(2);
-    expect(line.rows[0]!.name).toBe("Fixed camera, interior");
+    expect(line.rows[0]!.name).toBe("Fixed camera, interior (CD43, CM42)");
   });
 });
 
