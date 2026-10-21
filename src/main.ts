@@ -793,6 +793,19 @@ let paintSerial = 0;
 /** Full paints and patches since load; the scale walk reads them (scripts/perf). */
 const paintCounts = { full: 0, patch: 0 };
 (globalThis as { __plotPaints?: typeof paintCounts }).__plotPaints = paintCounts;
+const paintWhy: string[] = [];
+(globalThis as { __plotPaintWhy?: string[] }).__plotPaintWhy = paintWhy;
+
+/** One line on why a paint could not patch: the first place the skeleton changed, or what else stopped it. */
+function fullPaintReason(last: { key: string; skeleton: string } | null, next: { skeleton: string }, key: string, tool: string): string {
+  if (!last) return "first paint";
+  if (tool !== "select") return `tool ${tool}`;
+  if (last.key !== key) return `mode ${last.key} -> ${key}`;
+  if (last.skeleton === next.skeleton) return "a slot was missing";
+  let at = 0;
+  while (at < last.skeleton.length && last.skeleton[at] === next.skeleton[at]) at += 1;
+  return `skeleton at ${at}: ${JSON.stringify(last.skeleton.slice(Math.max(0, at - 60), at + 60))} -> ${JSON.stringify(next.skeleton.slice(Math.max(0, at - 60), at + 60))}`;
+}
 
 /**
  * Paint once this task is done, unless something paints first. A release both
@@ -881,6 +894,9 @@ function render(): void {
     return;
   }
   paintCounts.full += 1;
+  // Why this paint was full, for the flash hunts: read `__plotPaintWhy` in a browser walk.
+  paintWhy.push(fullPaintReason(lastPaint, paint, key, state.tool));
+  if (paintWhy.length > 40) paintWhy.shift();
   const restorePanelFocus = keepPanelFocus();
   const restoreNoteFocus = keepNoteFocus();
   const restoreDeviceFocus = keepDeviceFocus();
