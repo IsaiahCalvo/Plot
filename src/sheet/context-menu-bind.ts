@@ -16,6 +16,7 @@ import { toggleMinimap } from "./minimap.ts";
 import { floatBeside } from "../shell/float.ts";
 import { matchesShortcut } from "../shell/keymap.ts";
 import { modalShown } from "../shell/modal-trap.ts";
+import { generatedShapeRows } from "./generated-shape-menu.ts";
 
 /**
  * Opens the canvas menu on a right-click over the Sheet, and owns the
@@ -72,6 +73,12 @@ function show(event: MouseEvent): void {
   close();
   const d = editDesk();
   if (!d) return;
+  // A box on a wall layout or a riser's group, closet or backbone has its own menu.
+  const drawn = generatedShapeRows(event.target instanceof Element ? event.target : null, { x: event.clientX, y: event.clientY });
+  if (drawn) {
+    queueMicrotask(() => openMenuAt(event.clientX + 2, event.clientY, drawn, event.button === 2));
+    return;
+  }
   const at = d.pointFromEvent(event as PointerEvent);
   const picked = currentItems();
   // A grip of the picked Shape is that Shape, even where another one lies on top.

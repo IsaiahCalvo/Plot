@@ -1,0 +1,107 @@
+import { isTextEntryTarget } from "../document/history.ts";
+import type { PlotDocument } from "../document/model.ts";
+import { typicalOfDevice } from "../document/systems/host.ts";
+import { panelAction } from "../shell/selection-panel.ts";
+import { pickDevices } from "../shell/show-on.ts";
+import { sheetHost } from "./sheet-manage.ts";
+
+/**
+ * A Typical's detail on an L, O or T Sheet is one shape, as a Visio shape is:
+ * a click picks it (its column wears the pick outline) and lets go of the
+ * pick before, never the Viewport frame; Esc lets go; Enter or F2 opens it in
+ * Typicals, as a double-click does ("Keyboard shortcuts for Visio": F2 edits
+ * the selected shape's text). Its right-click menu is generated-shape-menu.ts.
+ */
+
+const HIT = "svg.detail-sheet [data-open-typical]";
+
+let picked: string | null = null;
+let pickSheet: CSSStyleSheet | null = null;
+
+function paint(): void {
+  if (typeof CSSStyleSheet === "undefined") return;
+  if (!pickSheet) {
+    try {
+      pickSheet = new CSSStyleSheet();
+      document.adoptedStyleSheets = [...document.adoptedStyleSheets, pickSheet];
+    } catch {
+      return;
+    }
+  }
+  pickSheet.replaceSync(picked ? `svg.detail-sheet .ds-hit[data-open-typical="${CSS.escape(picked)}"] { fill: var(--accent-wash); fill-opacity: 0.25; stroke: var(--accent); stroke-width: 2px; vector-effect: non-scaling-stroke; }` : "");
+}
+
+/** Pick a detail by its Typical's id, or let go (null). */
+export function pickDetail(id: string | null): void {
+  if (picked === id) return;
+  picked = id;
+  paint();
+}
+
+export function pickedDetail(): string | null {
+  return picked;
+}
+
+/** The detail column under a point, unless his own Shapes or Notes sit over it. */
+export function detailUnder(x: number, y: number): SVGElement | null {
+  if (typeof document.elementsFromPoint !== "function") return null;
+  for (const node of document.elementsFromPoint(x, y)) {
+    if (node.closest("[data-shape-id], [data-text-shape], [data-notes-frame], [data-marker-id]")) return null;
+    if (node instanceof SVGElement && node.matches(HIT)) return node;
+  }
+  return null;
+}
+
+/** Every Device the Typical draws for: the ones that name it, and the ones whose Block gives it by default. */
+export function devicesUsing(document: PlotDocument, typicalId: string): string[] {
+  return document.devices.filter((device) => typicalOfDevice(document, device)?.id === typicalId).map((device) => device.id);
+}
+
+/** Pick the Devices that use the Typical, on the plan Sheet that holds the first of them. */
+export function pickDevicesUsing(typicalId: string): number {
+  const doc = sheetHost.peek()?.document();
+  if (!doc) return 0;
+  const ids = devicesUsing(doc, typicalId);
+  if (ids.length > 0) pickDevices(doc, ids, sheetHost.peek()?.current() ?? "");
+  return ids.length;
+}
+
+export function openDetail(id: string): void {
+  window.dispatchEvent(new CustomEvent("plot:open-typical", { detail: id }));
+}
+
+let bound = false;
+
+export function bindDetailPick(): void {
+  if (bound || typeof window === "undefined") return;
+  bound = true;
+  window.addEventListener("pointerdown", (event) => {
+    const target = event.target instanceof Element ? event.target : null;
+    if (target?.closest(".canvas-menu")) return;
+    const desk = target?.closest("[data-desk]");
+    const hit = desk && (event.button === 0 || event.button === 2) ? detailUnder(event.clientX, event.clientY) : null;
+    if (!hit) {
+      if (!target?.closest("[data-selection-section], .left-panel")) pickDetail(null);
+      return;
+    }
+    const id = hit.getAttribute("data-open-typical");
+    if (id !== picked && !event.shiftKey) panelAction.peek()?.({ type: "clearSelection" }, "");
+    pickDetail(id);
+  }, true);
+  window.addEventListener("keydown", (event) => {
+    if (!picked || isTextEntryTarget(event.target) || event.ctrlKey || event.metaKey || event.altKey) return;
+    if (!document.querySelector(`[data-desk] ${HIT}[data-open-typical="${CSS.escape(picked)}"]`)) {
+      pickDetail(null);
+      return;
+    }
+    if (event.key === "Escape") {
+      pickDetail(null);
+      return;
+    }
+    if (event.key === "F2" || event.key === "Enter") {
+      event.preventDefault();
+      event.stopPropagation();
+      openDetail(picked);
+    }
+  }, true);
+}

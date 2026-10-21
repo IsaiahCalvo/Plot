@@ -171,16 +171,17 @@ function spotPicks(spot: HTMLElement): string[] {
   return spot.hasAttribute("data-wall-box") ? (spot.dataset.shows ?? "").split(" ").filter(Boolean) : [];
 }
 
-function pickAt(desk: HTMLElement, x: number, y: number): string[] {
-  if (typeof window.document.elementsFromPoint !== "function") return [];
+/** The Devices under a point; null when no spot is there (a box that holds no Device gives none). */
+function pickAt(desk: HTMLElement, x: number, y: number): string[] | null {
+  if (typeof window.document.elementsFromPoint !== "function") return null;
   for (const node of window.document.elementsFromPoint(x, y)) {
     if (!desk.contains(node)) continue;
     // His own Shapes and Notes on top win, as the double-click rule has it.
-    if (node.closest("[data-shape-id], [data-text-shape], [data-notes-frame], [data-marker-id]")) return [];
+    if (node.closest("[data-shape-id], [data-text-shape], [data-notes-frame], [data-marker-id]")) return null;
     const spot = node.closest<HTMLElement>(PICK_SELECTOR);
     if (spot) return spotPicks(spot);
   }
-  return [];
+  return null;
 }
 
 // --- following a link ---------------------------------------------------------
@@ -245,9 +246,11 @@ export function installShowOn(): void {
     const desk = target?.closest<HTMLElement>("[data-desk]");
     if (!desk || !live || event.button !== 0 || event.defaultPrevented) return;
     const ids = pickAt(desk, event.clientX, event.clientY);
+    if (!ids) return;
     const adding = event.shiftKey || event.ctrlKey || event.metaKey;
     const next = ids.length > 0 ? withPicked(live, selection.get() ?? live.selection, ids, adding) : [];
     if (next.length > 0) pickDevices(live, next, openSheetId());
-    else if (ids.length > 0) panelAction.peek()?.({ type: "clearSelection" }, "");
+    // A click on a UPS or a rack picks that box alone (wall-box-drag.ts), as a click on another shape does in Visio.
+    else if (ids.length > 0 || !adding) panelAction.peek()?.({ type: "clearSelection" }, "");
   });
 }

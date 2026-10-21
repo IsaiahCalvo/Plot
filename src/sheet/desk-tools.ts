@@ -48,7 +48,7 @@ const GUIDE_PULL_PX = 6;
 
 /** Shapes and rows on a page Plot draws that pick themselves on a click (riser-trace.ts, show-on.ts), so sheet mode leaves the press to them. */
 const OWN_PRESS_HITS =
-  ".riser-sheet [data-riser-group], .riser-sheet [data-riser-backbone], .riser-sheet [data-riser-closet], .riser-sheet [data-riser-label], .riser-sheet [data-open-closet], [data-wall-box], [data-open-device], [data-open-row]";
+  ".riser-sheet [data-riser-group], .riser-sheet [data-riser-backbone], .riser-sheet [data-riser-closet], .riser-sheet [data-riser-label], .riser-sheet [data-open-closet], [data-wall-box], [data-open-device], [data-open-row], .detail-sheet [data-open-typical]";
 
 /** A drawn page's own shape or row under the press. Rows lie under the plan's layers, so look by point, as the click does; his own Shapes and Notes on top still win. */
 function pageOwnsPress(event: PointerEvent): boolean {
