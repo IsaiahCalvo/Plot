@@ -688,6 +688,12 @@ button:disabled,
   pointer-events: auto;
 }
 
+/* Place or Replace floor plan, by whether the Sheet has one (tool-bar.ts). */
+.dock-slot[data-has-underlay="true"] .if-no-underlay,
+.dock-slot:not([data-has-underlay="true"]) .if-underlay {
+  display: none;
+}
+
 /* 68 tall, padding 5, radius 12, the float shadow, 16px above the bottom.
    Rayon's dock is as wide as its groups (608 with seven); ours grows the same
    way. It never scrolls: a scroller would clip the group menus that open

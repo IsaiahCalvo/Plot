@@ -68,18 +68,21 @@ function faceHtml(entry: Entry, armed: DeskTool): string {
   return `<button type="button" class="dock-btn" ${entry.attrs} ${tipAttrs(entry.label, typedHint(entry.key))}>${icon(entry.icon)}</button>`;
 }
 
-function menuRowHtml(entry: Entry, armed: DeskTool, hasUnderlay: boolean): string {
+function menuRowHtml(entry: Entry, armed: DeskTool): string {
   if (entry.kind === "tool") {
     const facts = TOOL_FACTS[entry.tool];
     return `<button type="button" class="menu-item" role="menuitem" data-desk-tool="${entry.tool}" data-face aria-current="${armed === entry.tool}">${icon(facts.icon)}<span>${facts.label}</span>${toolKeyHint(entry.tool) ? `<kbd>${toolKeyHint(entry.tool)}</kbd>` : ""}</button>`;
   }
   if (entry.kind === "file") {
-    return `<label class="menu-item" role="menuitem">${icon(entry.icon)}<span>${hasUnderlay ? "Replace floor plan…" : "Place floor plan…"}</span><input type="file" class="sr-file" data-underlay-file accept="${FILE_ACCEPT}" /></label>`;
+    // Both words, shown by the dock slot's `data-has-underlay`: the dock is then
+    // the same markup on a plan Sheet and on a schedule, so a Sheet switch keeps
+    // its 480 nodes instead of building them again (8 ms a switch, 2026-10-21).
+    return `<label class="menu-item" role="menuitem">${icon(entry.icon)}<span><span class="if-underlay">Replace floor plan…</span><span class="if-no-underlay">Place floor plan…</span></span><input type="file" class="sr-file" data-underlay-file accept="${FILE_ACCEPT}" /></label>`;
   }
   return `<button type="button" class="menu-item" role="menuitem" data-face ${entry.attrs}>${icon(entry.icon)}<span>${entry.label}</span>${entry.key ? `<kbd>${typedHint(entry.key)}</kbd>` : ""}</button>`;
 }
 
-function groupHtml(group: Group, armed: DeskTool, hasUnderlay: boolean): string {
+function groupHtml(group: Group, armed: DeskTool): string {
   const open = chromeState().flyout === group.id;
   const on = group.faces.some((entry) => entry.kind === "tool" && entry.tool === armed);
   // On a narrow canvas the 2 x 2 grid folds to one face, Rayon's group menu:
@@ -94,7 +97,7 @@ function groupHtml(group: Group, armed: DeskTool, hasUnderlay: boolean): string 
           <button type="button" class="dock-caret ${on ? "is-on" : ""}" data-flyout="${group.id}" aria-expanded="${open}" aria-haspopup="menu" ${tipAttrs(`${group.title} tools`)}>${icon("caret", 12)}</button>
           <div class="popover flyout dock-menu" role="menu" aria-label="${group.title}" ${open ? "" : "hidden"}>
             <p class="menu-group">${group.title}</p>
-            ${group.menu.map((entry) => menuRowHtml(entry, armed, hasUnderlay)).join("")}
+            ${group.menu.map((entry) => menuRowHtml(entry, armed)).join("")}
           </div>
         </span>
       </div>`;
@@ -133,7 +136,7 @@ function toolSetsDockHtml(armed: DeskTool): string {
       </div>`;
 }
 
-export function renderDockHtml(input: { tool: DeskTool; hasUnderlay: boolean }): string {
+export function renderDockHtml(input: { tool: DeskTool }): string {
   const armed = input.tool;
   const select = TOOL_FACTS.select;
   return `
@@ -144,7 +147,7 @@ export function renderDockHtml(input: { tool: DeskTool; hasUnderlay: boolean }):
           <button type="button" class="dock-btn" data-open-command-line aria-pressed="${chromeState().commandLine.open}" ${tipAttrs("Search", keyText("command-line"))}>${icon("search")}</button>
         </div>
       </div>
-      ${DOCK_GROUPS.map((group) => `<span class="dock-sep" aria-hidden="true"></span>${groupHtml(group, armed, input.hasUnderlay)}`).join("")}
+      ${DOCK_GROUPS.map((group) => `<span class="dock-sep" aria-hidden="true"></span>${groupHtml(group, armed)}`).join("")}
       <span class="dock-sep" aria-hidden="true"></span>
       ${toolSetsDockHtml(armed)}
     </div>`;
@@ -171,7 +174,7 @@ export function renderToolBarHtml(input: {
   // a tool swaps them in place instead of rebuilding the app (a 200 to 300 ms
   // stall after each tool button, 2026-10-21).
   return `
-    <div class="dock-slot" data-dock-slot data-slot-shows="${line.open ? "command-line" : command || placing ? "command" : "dock"}" data-edit-mode="${input.focus ?? "sheet"}">
+    <div class="dock-slot" data-dock-slot data-slot-shows="${line.open ? "command-line" : command || placing ? "command" : "dock"}" data-edit-mode="${input.focus ?? "sheet"}" data-has-underlay="${input.hasUnderlay}">
       ${slot("dock", body)}
     </div>
     ${proxyActionsHtml(input.hasUnderlay)}`;

@@ -248,6 +248,18 @@ export function rememberCamera(sheetId: string, camera: DeskCamera): void {
   cameras.set(sheetId, camera);
 }
 
+/** The last desk's inner size, for the next desk's first guess at Fit sheet (bindDesk presize). */
+let lastDeskSize: { readonly width: number; readonly height: number } | null = null;
+
+/**
+ * Fit sheet's zoom on the desk: the whole page across, and down with the blue
+ * Editing bar's height free above and below it (BUGHUNT-1, finding 13).
+ */
+function sheetFitZoom(contentWidth: number, contentHeight: number, viewWidth: number, viewHeight: number, padding: number): number {
+  const fit = (w: number, h: number, by: number): number => fitZoom({ contentWidth, contentHeight, viewWidth: w, viewHeight: h, padding: by });
+  return Math.min(fit(viewWidth, Infinity, padding), fit(Infinity, viewHeight, Math.max(padding, 2 * EDIT_BAR_PX)));
+}
+
 /** Where each Sheet's desk and paper sat on screen when Fit sheet last fitted it. */
 const fitHolds = new Map<string, { readonly rect: DeskRect; readonly paperLeft: number; readonly paperTop: number; readonly zoom: number }>();
 type DeskRect = { readonly left: number; readonly right: number; readonly height: number };
@@ -1208,7 +1220,7 @@ export function bindDesk(input: {
     // On the desk, Fit sheet leaves the blue Editing bar's height free above and
     // below the paper, so double-clicking into Viewport mode (which never moves
     // the camera) puts the bar under the frame, not on it (BUGHUNT-1, finding 13).
-    const zoom = box || phone ? fit(viewW, viewH, pad) : Math.min(fit(viewW, Infinity, pad), fit(Infinity, viewH, Math.max(pad, 2 * EDIT_BAR_PX)));
+    const zoom = box || phone ? fit(viewW, viewH, pad) : sheetFitZoom(contentW, contentH, viewW, viewH, pad);
     sizePaper(zoom);
     const slotW = sheet.template.paper.widthIn * PX_PER_IN * zoom;
     const slotH = sheet.template.paper.heightIn * PX_PER_IN * zoom;
@@ -1493,12 +1505,42 @@ export function bindDesk(input: {
     });
   };
 
+  /**
+   * The paper at the zoom the camera is about to give it, written before
+   * anything reads the new desk. A fresh desk is built at 100%, so the read in
+   * startCamera laid the whole paper out at 100% and the camera then laid it
+   * out again at its zoom: 4 to 12 ms of each Sheet switch (2026-10-21). This
+   * is only a guess (the Sheet's own camera, or Fit sheet on a desk the size
+   * of the last one); the camera still decides, and a wrong guess costs what
+   * the second layout cost before.
+   */
+  const presize = (): void => {
+    if (pinned()) return;
+    const phone = typeof window !== "undefined" && window.innerWidth <= TOOL_OVERFLOW_MAX_WIDTH;
+    const stored = cameras.get(sheet.id);
+    const contentW = sheet.template.paper.widthIn * PX_PER_IN;
+    const contentH = sheet.template.paper.heightIn * PX_PER_IN;
+    const zoom = stored
+      ? stored.zoom
+      : lastDeskSize && !phone
+        ? sheetFitZoom(contentW, contentH, lastDeskSize.width - deskInset.left - deskInset.right, lastDeskSize.height - deskInset.bottom, 48)
+        : null;
+    if (!zoom || !(zoom > 0)) return;
+    paper.style.transform = `scale(${zoom})`;
+    paperSlot.style.width = `${contentW * zoom}px`;
+    paperSlot.style.height = `${contentH * zoom}px`;
+    setDeskVar(desk, "--desk-zoom", String(zoom));
+    setDeskVar(desk, "--kit-f", String(kitFactor(zoom)));
+    setDeskVar(desk, "--kit-pad", String(padFactor(zoom)));
+  };
+
   const startCamera = (): void => {
     const ready = desk.clientWidth > 40 && desk.clientHeight > 40 && paperSlot.offsetLeft + paperSlot.offsetTop > 0;
     if (!ready) {
       requestAnimationFrame(startCamera);
       return;
     }
+    lastDeskSize = { width: desk.clientWidth, height: desk.clientHeight };
     started = true;
     if (railMount) {
       bars = bindScrollbars({ desk, mount: railMount, content: deskSpace });
@@ -1565,6 +1607,7 @@ export function bindDesk(input: {
       });
     }
   };
+  presize();
   // Synchronously, before the browser paints. A fresh `.desk` starts at 0,0, so
   // waiting a frame here shows the paper in the corner for that frame and, worse,
   // hands the second half of a double-click a desk that has moved under it.

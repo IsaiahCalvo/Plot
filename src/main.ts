@@ -1159,7 +1159,11 @@ function warmSoon(idle: (run: (deadline: { timeRemaining(): number }) => void) =
     idleWarm = 0;
     const doc = state.document;
     if (!doc || gestureLive) return;
-    if (!warmSetPrintedWords(doc, () => deadline.timeRemaining() > 4)) warmSoon(idle);
+    // One page a turn, and only in a long idle spell: a page takes 20 to 60 ms
+    // to draw, so starting one with 5 ms left held up the next click by that
+    // much. Three pages in one turn held the first Sheet switch for 90 ms.
+    let pages = 0;
+    if (!warmSetPrintedWords(doc, () => pages++ === 0 && deadline.timeRemaining() >= 40)) warmSoon(idle);
   });
 }
 
