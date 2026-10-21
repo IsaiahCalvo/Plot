@@ -21,9 +21,13 @@ function esc(value: string): string {
   return value.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll('"', "&quot;");
 }
 
+/** One formatter: `toLocaleTimeString` builds a new one per call, 0.1 ms each (sweep 7: 330 ms on a detached Cable Schedule). */
+let clock: Intl.DateTimeFormat | null = null;
+
 export function clockTime(at: number | null): string {
   if (at === null) return "";
-  return new Date(at).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
+  clock ??= new Intl.DateTimeFormat([], { hour: "numeric", minute: "2-digit" });
+  return clock.format(at);
 }
 
 export function historyHeadHtml(): string {

@@ -70,8 +70,9 @@ function addedTimes(sheet: Sheet): Map<string, string> {
   steps.forEach((entry, index) => {
     const there = entry.document.sections.flatMap((section) => section.sheets).find((item) => item.id === sheet.id)
       ?? entry.document.sections.flatMap((section) => section.sheets).find((item) => item.shapes === sheet.shapes);
+    const when = index === 0 ? "Earlier" : clockTime(entry.at);
     for (const shape of there?.shapes ?? []) {
-      if (!seen.has(shape.id)) seen.set(shape.id, index === 0 ? "Earlier" : clockTime(entry.at));
+      if (!seen.has(shape.id)) seen.set(shape.id, when);
     }
   });
   return seen;
