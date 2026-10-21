@@ -255,8 +255,8 @@ function closeLeftPane(): void {
 
 /**
  * Esc with the keyboard in the left pane: the pane's own inner page closes
- * first (an open Typical goes back to the list), then the pane, as a
- * palette's Esc does. A text field keeps Esc for itself, and a menu or the
+ * first (an open Typical goes back to the list), then the pane, one layer a
+ * press like the rest of Esc. A text field keeps Esc for itself, and a menu or the
  * command line over the pane closes before it (closeTopChromeLayer).
  */
 function escapeLeftPane(): boolean {
