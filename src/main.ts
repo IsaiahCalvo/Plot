@@ -1281,7 +1281,10 @@ function modePaint(app: HTMLElement, paint: SplitPaint, key: string): boolean {
 
 /**
  * Two skeletons that differ only in the chrome's words and attributes and in the
- * title strip's: the writer that puts them on screen, or null.
+ * title strip's: the writer that puts them on screen, or null. The chrome may
+ * also differ where the screen shows it already: a pane the rail opened in
+ * place left the last paint's skeleton behind, and the double-click into the
+ * title block after it rebuilt the whole app (2026-10-21).
  */
 function wordEdits(was: string, now: string): ((app: HTMLElement) => boolean) | null {
   const a = splitDesk(was);
@@ -1291,10 +1294,13 @@ function wordEdits(was: string, now: string): ((app: HTMLElement) => boolean) | 
   if (!a || !b || !sa || !sb || sa.rest !== sb.rest) return null;
   const chrome = chromeEdits(a.chrome, b.chrome);
   const strip = chromeEdits(sa.strip, sb.strip);
-  if (!chrome || !strip || !onlyWords(a.chrome, chrome) || !onlyWords(sa.strip, strip)) return null;
+  if (!chrome || !strip || !onlyWords(sa.strip, strip)) return null;
+  const words = onlyWords(a.chrome, chrome);
   return (app) => {
     const live = app.querySelector(".desk .title-strip[data-title-block]:not(.tb-float-strip)");
-    return Boolean(live) && applyChromeEdits(app, a.chrome, chrome) && applyStripEdits(live!, sa.strip, strip);
+    // Read once the desk and dock are in the new mode, when the screen's chrome lines up with `was`.
+    const shown = words || caughtUp(app, a.chrome, chrome, CATCH_UP_ATTRS);
+    return Boolean(live) && shown && applyChromeEdits(app, a.chrome, chrome) && applyStripEdits(live!, sa.strip, strip);
   };
 }
 
