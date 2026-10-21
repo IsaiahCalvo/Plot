@@ -209,6 +209,34 @@ try {
   check(await page.locator("[data-closet-card]").isVisible(), "Closet settings opens the closet's card");
   await page.screenshot({ path: path.join(outDir, "riser-closet-card.png") });
 
+  // 6b. Riser: a drag on empty paper boxes the groups wholly inside it; Ctrl+A picks them all; a click picks the frame.
+  await page.keyboard.press("Escape");
+  await wait(300);
+  const groups = await page.$$eval(".riser-sheet [data-riser-group]", (all) => { const m = {}; for (const e of all) { const r = e.getBoundingClientRect(); const o = m[e.getAttribute("data-riser-group")] ??= { l: 1e9, t: 1e9, r: -1e9, b: -1e9 }; o.l = Math.min(o.l, r.left); o.t = Math.min(o.t, r.top); o.r = Math.max(o.r, r.right); o.b = Math.max(o.b, r.bottom); } return Object.values(m); });
+  const left = groups.filter((g) => g.r < Math.min(...groups.map((one) => one.r)) + 1);
+  const rg = { x0: Math.min(...left.map((g) => g.l)) - 6, y0: Math.min(...left.map((g) => g.t)) - 6, x1: Math.max(...left.map((g) => g.r)) + 6, y1: Math.max(...left.map((g) => g.b)) + 6 };
+  await page.mouse.move(rg.x0, rg.y0);
+  await page.mouse.down();
+  await page.mouse.move((rg.x0 + rg.x1) / 2, (rg.y0 + rg.y1) / 2, { steps: 4 });
+  await page.mouse.move(rg.x1, rg.y1, { steps: 4 });
+  // The box grows under the pointer on purpose; the film watches the release, where the pick lands.
+  await filmed("riser-area", () => page.mouse.up());
+  const areaPick = await bar();
+  check(/Selecting \d+ Devices/.test(areaPick), `a box select on the riser picks the ${left.length} groups inside it (${areaPick})`);
+  check(!(await page.evaluate(() => Boolean(document.querySelector("[data-viewport-edge].is-picked")))), "and not the Viewport frame");
+  await page.keyboard.press("Control+a");
+  await wait(500);
+  const allPick = await bar();
+  const n = (text) => Number(/(\d+) Devices/.exec(text)?.[1] ?? 0);
+  check(n(allPick) > n(areaPick), `Ctrl+A on the riser picks every group (${allPick})`);
+  await page.keyboard.press("Escape");
+  await wait(300);
+  await page.mouse.click(rg.x1 + 40, rg.y1 + 120);
+  await wait(300);
+  check(await page.evaluate(() => Boolean(document.querySelector("[data-viewport-edge].is-picked"))), "a click on empty riser paper still picks the Viewport frame");
+  await page.keyboard.press("Escape");
+  await wait(200);
+
   // 7. A Typical's detail is one shape: a click picks it (not the frame), Enter opens it, the menu picks its Devices.
   await page.keyboard.press("Escape");
   await page.click('[data-sheet-tab="L1"]');

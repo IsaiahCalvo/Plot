@@ -16,7 +16,9 @@ import { repaintApp } from "../shell/contracts.ts";
 import { panelAction } from "../shell/selection-panel.ts";
 import { pickDevices, pickedDeviceIds, withPicked } from "../shell/show-on.ts";
 import { selection } from "../shell/contracts.ts";
+import { insideArea, paperPressOn, startAreaSelect } from "./area-select.ts";
 import { editHost } from "./edit-spec.ts";
+import { clearFramePick, pickFrame } from "./frame-pick.ts";
 import { labelBoxes, renderRiserSheetSvg, riserGroupSvg, type LabelBox } from "./riser-sheet-view.ts";
 import { isEditingText, openTextEditor } from "./text-edit.ts";
 
@@ -737,6 +739,8 @@ export function bindRiserTrace(): void {
   document.addEventListener("pointerup", onClosetUp, true);
   // On the window, ahead of the desk's own nudge (desk-tools.ts), which would move the plan's Devices.
   window.addEventListener("keydown", onKey, true);
+  window.addEventListener("pointerdown", onPaperDown, true);
+  window.addEventListener("keydown", onSelectAll, true);
   document.addEventListener("click", (event) => {
     if (justDragged) {
       justDragged = false;
@@ -777,6 +781,80 @@ export function bindRiserTrace(): void {
     }
     showRiserGroupOnPlan(hit.value);
   }, true);
+}
+
+// --- area select and Ctrl+A (Visio: "Select shapes on a page") -------------
+
+const RISER_ITEMS = ".riser-sheet [data-riser-group], .riser-sheet [data-riser-backbone], .riser-sheet [data-riser-closet], .riser-sheet [data-open-closet]";
+let cancelArea: (() => void) | null = null;
+
+/** Pick the groups' Devices, as Shift+clicks on each would. */
+function pickGroups(keys: readonly string[], adding: boolean): void {
+  if (!current) return;
+  const sheetId = document.querySelector<HTMLElement>("[data-desk]")?.dataset.sheetId ?? "";
+  const ids = [...new Set(keys.flatMap((key) => groupOf(key)?.deviceIds ?? []))];
+  // A pick holds one plan Sheet's Devices (show-on.ts): lead with the Sheet that holds most of them.
+  const sheetOf = new Map(current.devices.map((device) => [device.id, device.placement.kind === "placed" ? device.placement.sheetId : ""]));
+  const count = new Map<string, number>();
+  for (const id of ids) count.set(sheetOf.get(id) ?? "", (count.get(sheetOf.get(id) ?? "") ?? 0) + 1);
+  ids.sort((a, b) => (count.get(sheetOf.get(b) ?? "") ?? 0) - (count.get(sheetOf.get(a) ?? "") ?? 0));
+  const all = adding ? withPicked(current, selection.get() ?? current.selection, ids, true) : ids;
+  picked = !adding && keys.length === 1 ? keys[0] ?? null : null;
+  clearFramePick();
+  // Quiet: the outlines and the selection bar (which says what was left out) are the answer.
+  if (all.length > 0) pickDevices(current, all, sheetId, true);
+  else if (!adding) panelAction.peek()?.({ type: "clearSelection" }, "");
+}
+
+/**
+ * A drag from empty riser paper boxes groups (area-select.ts): a group is
+ * picked when every part of it, symbol and words, lies inside. Closets and
+ * backbones have no Devices of their own, so they are left out. A press that
+ * does not travel lets go of the pick and picks the Viewport frame, as before.
+ */
+function onPaperDown(event: PointerEvent): void {
+  const paper = paperPressOn(event, "svg.riser-sheet");
+  if (!paper || !current || drag || closetDrag) return;
+  if (document.elementsFromPoint(event.clientX, event.clientY).some((node) => node.matches(RISER_ITEMS))) return;
+  // Ahead of the frame's own pick (desk-tools.ts), which would flash blue under a box select.
+  event.stopPropagation();
+  event.preventDefault();
+  const { svg, sheetId } = paper;
+  cancelArea = startAreaSelect(event, {
+    area: (rect, adding) => {
+      const parts = new Map<string, Element[]>();
+      for (const el of svg.querySelectorAll("[data-riser-group]")) {
+        const key = el.getAttribute("data-riser-group") ?? "";
+        parts.set(key, [...(parts.get(key) ?? []), el]);
+      }
+      const inside = [...parts].filter(([, els]) => els.every((el) => insideArea(el, rect))).map(([key]) => key);
+      pickGroups(inside, adding);
+    },
+    click: () => {
+      picked = null;
+      if (current && current.selection.kind !== "none") panelAction.peek()?.({ type: "clearSelection" }, "");
+      pickFrame(sheetId);
+    },
+    ended: () => (cancelArea = null),
+  });
+}
+
+/** Ctrl+A on a riser picks every group's Devices (Visio's Select All). Esc ends a box select first. */
+function onSelectAll(event: KeyboardEvent): void {
+  if (event.key === "Escape" && cancelArea) {
+    cancelArea();
+    event.preventDefault();
+    event.stopPropagation();
+    return;
+  }
+  if (!(event.ctrlKey || event.metaKey) || event.shiftKey || event.altKey || event.key.toLowerCase() !== "a") return;
+  if (isTextEntryTarget(event.target) || isEditingText()) return;
+  const desk = document.querySelector<HTMLElement>("[data-desk]");
+  const svg = desk?.querySelector("svg.riser-sheet");
+  if (!svg || desk?.dataset.focus !== "sheet") return;
+  event.preventDefault();
+  event.stopPropagation();
+  pickGroups([...new Set([...svg.querySelectorAll("[data-riser-group]")].map((el) => el.getAttribute("data-riser-group") ?? ""))].filter(Boolean), false);
 }
 
 /** Open the plan Sheet that holds the group's first Device, with the group's Devices there picked. */

@@ -11,6 +11,7 @@ import { wallColumnsOnSheet, wallSheetItems } from "../document/wall-fields/shee
 import { GRID_IN } from "../document/hand-gear.ts";
 import { sheetHost } from "./sheet-manage.ts";
 import { clearFramePick, pickFrame } from "./frame-pick.ts";
+import { insideArea, paperPressOn, startAreaSelect } from "./area-select.ts";
 import { panelAction } from "../shell/selection-panel.ts";
 import { selection } from "../shell/contracts.ts";
 import { pickDevices, pickedDeviceIds } from "../shell/show-on.ts";
@@ -395,75 +396,23 @@ function pickAll(): boolean {
 }
 
 /**
- * A drag from empty paper on a wall layout draws Visio's area select: the
- * boxes wholly inside it are picked (Visio's "Area Select" takes "shapes that
- * are completely inside the area"); Shift adds them to the pick. A press that
- * does not travel is a click, and picks the Viewport frame as before.
+ * A drag from empty paper on a wall layout draws Visio's area select
+ * (area-select.ts). A press that does not travel is a click, and picks the
+ * Viewport frame as before.
  */
 function startArea(event: PointerEvent, svg: SVGSVGElement, sheetId: string): void {
-  const sx = event.clientX, sy = event.clientY;
-  const adding = event.shiftKey || event.ctrlKey || event.metaKey;
-  let box: HTMLDivElement | null = null;
-  let rect = { left: sx, top: sy, right: sx, bottom: sy };
-  const move = (e: PointerEvent): void => {
-    if (!box && Math.hypot(e.clientX - sx, e.clientY - sy) < SLOP_PX) return;
-    if (!box) {
-      box = document.createElement("div");
-      box.className = "wall-area-pick";
-      box.setAttribute("aria-hidden", "true");
-      document.body.append(box);
-    }
-    rect = { left: Math.min(sx, e.clientX), top: Math.min(sy, e.clientY), right: Math.max(sx, e.clientX), bottom: Math.max(sy, e.clientY) };
-    box.style.transform = `translate(${rect.left}px, ${rect.top}px)`;
-    box.style.width = `${rect.right - rect.left}px`;
-    box.style.height = `${rect.bottom - rect.top}px`;
-  };
-  const end = (): void => {
-    window.removeEventListener("pointermove", move, true);
-    window.removeEventListener("pointerup", up, true);
-    window.removeEventListener("pointercancel", cancel, true);
-    window.removeEventListener("keydown", key, true);
-    box?.remove();
-    cancelDrag = null;
-  };
-  const up = (): void => {
-    const drew = box !== null;
-    end();
-    if (!drew) {
+  cancelDrag = startAreaSelect(event, {
+    area: (rect, adding) => {
+      const inside = [...svg.querySelectorAll<SVGRectElement>("[data-wall-box]")].filter((hit) => insideArea(hit, rect)).map((hit) => hit.getAttribute("data-wall-box") ?? "");
+      pickBoxes(adding ? [...picks, ...inside] : inside);
+    },
+    click: () => {
       setPicks([]);
       if (sheetHost.peek()?.document()?.selection.kind !== "none") panelAction.peek()?.({ type: "clearSelection" }, "");
       pickFrame(sheetId);
-      return;
-    }
-    const inside = [...svg.querySelectorAll<SVGRectElement>("[data-wall-box]")].filter((hit) => {
-      const r = hit.getBoundingClientRect();
-      return r.left >= rect.left && r.right <= rect.right && r.top >= rect.top && r.bottom <= rect.bottom;
-    }).map((hit) => hit.getAttribute("data-wall-box") ?? "");
-    pickBoxes(adding ? [...picks, ...inside] : inside);
-  };
-  const cancel = (): void => end();
-  const key = (e: KeyboardEvent): void => {
-    if (e.key !== "Escape") return;
-    e.preventDefault();
-    e.stopPropagation();
-    end();
-  };
-  cancelDrag = end;
-  window.addEventListener("pointermove", move, true);
-  window.addEventListener("pointerup", up, true);
-  window.addEventListener("pointercancel", cancel, true);
-  window.addEventListener("keydown", key, true);
-}
-
-/** A press on the wall page's paper, away from his own Shapes and the page's other controls, in Sheet mode with the pick tool. */
-function paperPress(event: PointerEvent): { svg: SVGSVGElement; sheetId: string } | null {
-  const target = event.target instanceof Element ? event.target : null;
-  const desk = target?.closest<HTMLElement>("[data-desk]");
-  if (!desk || event.button !== 0 || desk.dataset.focus !== "sheet" || (desk.dataset.tool ?? "select") !== "select") return null;
-  if (desk.classList.contains("space-pan") || desk.classList.contains("is-panning")) return null;
-  if (!target?.closest("[data-viewport]") || target.closest("[data-shape-id], [data-text-shape], [data-notes-frame], [data-marker-id], .viewport-tools, .sheet-tools")) return null;
-  const svg = desk.querySelector<SVGSVGElement>("svg.wall-field-sheet");
-  return svg && desk.dataset.sheetId ? { svg, sheetId: desk.dataset.sheetId } : null;
+    },
+    ended: () => (cancelDrag = null),
+  });
 }
 
 let bound = false;
@@ -477,7 +426,7 @@ export function bindWallBoxDrag(): void {
     const hit = target?.closest<SVGRectElement>("svg.wall-field-sheet [data-wall-box]") ?? (target?.closest("[data-desk]") ? boxUnder(event.clientX, event.clientY) : null);
     const svg = hit ? svgOf(hit) : null;
     if (!hit || !svg || (event.button !== 0 && event.button !== 2)) {
-      const paper = !hit ? paperPress(event) : null;
+      const paper = !hit ? paperPressOn(event, "svg.wall-field-sheet") : null;
       if (paper) {
         // Ahead of the frame's own pick (desk-tools.ts), which would flash blue under a box select.
         event.stopPropagation();
