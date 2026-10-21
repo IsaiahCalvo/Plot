@@ -15,7 +15,7 @@ import { installReadOnlyFields } from "./shell/read-only.ts";
 import { focusDeskForKeys, installTabStart } from "./shell/tab-start.ts";
 import { installRevisionList } from "./shell/revisions-list.ts";
 import { NOTES_ROOM_IN } from "./sheet/notes-spot.ts";
-import { pickNotesCorner, settleNotesSpot } from "./sheet/notes-settle.ts";
+import { giveUpNotesSettle, notesAwaitSettle, pickNotesCorner, settleNotesSpot } from "./sheet/notes-settle.ts";
 import { GENERAL_NOTES_WIDTH_IN } from "./document/general-notes.ts";
 import { isLayerHidden, isLayerLocked } from "./document/layers.ts";
 import { fanShifts } from "./document/device-fan.ts";
@@ -119,6 +119,8 @@ import { repaintRanges } from "./sheet/range-layer.ts";
 import { pathwayDrawAction, pathwayDrawnStatus } from "./sheet/pathway-command.ts";
 import { repaintPathways } from "./sheet/pathway-layer.ts";
 import { PX_PER_IN } from "./sheet/camera.ts";
+import { keepScroll } from "./shell/keep-scroll.ts";
+import { holdStill } from "./shell/hold-still.ts";
 import { captureRowMoves, changedSlots, clearDirtySlots, onSlotPatched, patchSlots, splitSlots, type SplitPaint } from "./shell/paint-slots.ts";
 import { layoutDeviceTags } from "./sheet/device-tags.ts";
 import { adoptDeviceLayer, patchDeviceLayer } from "./sheet/device-layer.ts";
@@ -739,6 +741,11 @@ function toastWorthy(message: string, kind: "ok" | "error"): boolean {
   if (/^(Opening|Symbol|Stroke|Block|Floor|Device|Shape|Dimension|Wall|Walls|Text) (moved|changed|turned|resized|updated)$/.test(message)) {
     return false;
   }
+  // A Legend row's move, name, eye and Color/Line pick show on the row and on the
+  // Legend sheet at once; a toast on top popped in over them on every edit.
+  if (/^(Row (moved|shows|hidden) on the Legend|Legend row renamed|Legend row uses Plot's words|That symbol prints (as a plain line symbol|in EDC's colors))$/.test(message)) {
+    return false;
+  }
   // A new Layer opens its name for typing in the list, which says it (UI audit 35).
   if (message === "Added a Layer") {
     return false;
@@ -830,7 +837,14 @@ let notesSettleTries = 0;
 function scheduleNotesSettle(retry = false): void {
   window.clearTimeout(notesSettleTimer);
   notesSettleTries = retry ? notesSettleTries + 1 : 0;
-  if (notesSettleTries > 20) return;
+  if (notesSettleTries > 20) {
+    if (state.selectedSheetId) giveUpNotesSettle(state.selectedSheetId);
+    markNotesSettling();
+    return;
+  }
+  // Notes kept out of sight for their first look are wanted soon; a later re-measure can wait.
+  const sheetNow = selectedSheet();
+  const soon = sheetNow && notesAwaitSettle(sheetNow);
   notesSettleTimer = window.setTimeout(() => {
     const doc = state.document;
     const sheetId = state.selectedSheetId;
@@ -842,13 +856,25 @@ function scheduleNotesSettle(retry = false): void {
       scheduleNotesSettle(true);
       return;
     }
-    if (!spot) return;
+    if (!spot) {
+      markNotesSettling();
+      return;
+    }
     const next = applyTracked({ document: doc, action: { type: "moveNotes", sheetId, ...spot, auto: true }, policy: "skip" });
     if (next === doc) return;
     state.document = next;
     render();
     void persistOpen("Saved");
-  }, 500);
+  }, soon ? 60 : 500);
+}
+
+/** Notes waiting for their first spot stay out of sight; once it is known they show, in place (notes-settle.ts). */
+function markNotesSettling(): void {
+  const frame = document.querySelector<HTMLElement>("[data-notes-frame]");
+  const sheet = selectedSheet();
+  if (!frame || !sheet) return;
+  const wait = notesAwaitSettle(sheet) && state.focus === "sheet" && !gestureLive && !fieldSession;
+  frame.classList.toggle("is-settling", wait);
 }
 
 function render(): void {
@@ -863,6 +889,21 @@ function render(): void {
   if (!(app instanceof HTMLElement)) {
     return;
   }
+  // A panel scrolled down stays where he left it, whatever kind of paint follows (keep-scroll.ts).
+  // What was open stays open without its pop-in playing again (hold-still.ts).
+  const restoreScroll = keepScroll(app);
+  const restoreStill = holdStill(app);
+  try {
+    paintInto(app);
+  } finally {
+    restoreStill();
+    restoreScroll();
+  }
+  markNotesSettling();
+}
+
+/** One paint of `#app`: a patch when it can, else a full paint. */
+function paintInto(app: HTMLElement): void {
   if (fieldSession && !closesOnPause(fieldSession.key) && state.focus !== "titleBlock") {
     // Leaving Title block mode ends the field's one undo step.
     closeFieldSession();

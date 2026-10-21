@@ -290,7 +290,12 @@ export function bindScrollbars(input: {
     clock.show();
   };
 
-  const onScroll = (): void => show();
+  // A new desk puts its camera back with a scroll of its own as it is drawn
+  // (a Sheet opened, a tool picked, a menu opened). That scroll is not his, so
+  // the bars stay away: they used to blink up after every such paint.
+  let settling = true;
+  requestAnimationFrame(() => requestAnimationFrame(() => (settling = false)));
+  const onScroll = (): void => (settling ? refresh() : show());
   desk.addEventListener("scroll", onScroll, { passive: true });
   // Rayon paints no scrollbar at rest. They show on scroll, wheel, zoom and
   // pan, and when the pointer comes to the edge where their track is; merely

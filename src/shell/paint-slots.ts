@@ -267,9 +267,12 @@ export function captureRowMoves(root: ParentNode | null, again: () => ParentNode
       const rect = row.getBoundingClientRect();
       let dy = was - rect.top;
       if (Math.abs(dy) <= 1) continue;
-      if (row instanceof SVGGraphicsElement && typeof row.getBBox === "function") {
-        const box = row.getBBox();
-        if (box.height > 0 && rect.height > 0) dy *= box.height / rect.height;
+      // A transform on an SVG row moves it in its parent's units. A symbol is a
+      // nested <svg> whose own box is in its viewBox units, so its bbox gave the
+      // wrong scale and sent the symbols far off the sheet mid-slide.
+      if (row instanceof SVGElement) {
+        const scale = (row.parentNode as SVGGraphicsElement | null)?.getScreenCTM?.()?.d;
+        if (scale) dy /= scale;
       }
       row.animate([{ transform: `translateY(${dy}px)` }, { transform: "translateY(0)" }], { duration: SETTLE_MS, easing: "ease-out" });
     }

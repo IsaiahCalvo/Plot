@@ -71,7 +71,28 @@ export function pickNotesCorner(document: PlotLike & { readonly devices: readonl
   return chooseNotesCorner(grid, { widthIn: frame.widthIn, heightIn: Math.max(frame.heightIn, NOTES_ROOM_IN) });
 }
 
+/** Sheets whose first settle gave up (the plan never finished drawing): their notes show where they are. */
+const gaveUp = new Set<string>();
+
+/**
+ * True while notes Plot placed wait for their first look this session (flash
+ * hunt, 2026-10-21). They used to draw at their old spot and jump to the blank
+ * corner half a second after the Sheet opened; now the desk keeps them out of
+ * sight until the corner is known, and they show once, in their place.
+ */
+export function notesAwaitSettle(sheet: Sheet): boolean {
+  const frame = sheet.notes;
+  if (!frame || frame.placed !== false || measured.has(sheet.id) || gaveUp.has(sheet.id)) return false;
+  return !isLayerHidden(sheet.layerStates, frame.layerId) && !isLayerLocked(sheet.layerStates, frame.layerId);
+}
+
+/** The first settle stopped trying: show the notes where they stand. */
+export function giveUpNotesSettle(sheetId: string): void {
+  gaveUp.add(sheetId);
+}
+
 /** Forget what was measured (a job opened or closed), so its Sheets are looked at afresh. */
 export function forgetNotesSettle(): void {
   measured.clear();
+  gaveUp.clear();
 }

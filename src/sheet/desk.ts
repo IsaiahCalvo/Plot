@@ -807,8 +807,10 @@ export function bindDesk(input: {
   let panScrollY = 0;
   let panPlan = IDENTITY_VIEWPORT_CAM;
 
+  /** True while a new desk puts its first camera on: a fit then is Plot's, not his, so no bar blinks up. */
+  let quietBars = false;
   const flash = (): void => {
-    bars?.show();
+    if (!quietBars) bars?.show();
   };
 
   /**
@@ -822,35 +824,36 @@ export function bindDesk(input: {
     if (zoomLayersFrame || typeof requestAnimationFrame !== "function") {
       return;
     }
-    zoomLayersFrame = requestAnimationFrame(() => {
-      zoomLayersFrame = 0;
-      if (!desk.isConnected) {
-        return;
-      }
-      const zoom = layerZoomFor(sheet.id);
-      const doc = live.document;
-      if (Math.abs(zoom - paintedZoom) > 1e-6 && doc) {
-        paintedZoom = zoom;
-        repaintShapeLayers(live.sheet, doc.selection, desk);
-        const html = renderResizeHandlesHtml({ document: doc, sheet: live.sheet, pxPerIn: PX_PER_IN, zoom });
-        const resize = desk.querySelector("[data-resize-layer]");
-        markSlotDirty("resize");
-        if (resize) {
-          resize.outerHTML = html;
-        } else if (html) {
-          // Inside the resize slot, so a patch paint replaces it rather than adding a second.
-          let anchor = desk.querySelector("[data-pick-overlay]")?.previousSibling ?? null;
-          while (anchor && !(anchor.nodeType === Node.COMMENT_NODE && (anchor as Comment).data === "resize]")) {
-            anchor = anchor.previousSibling;
-          }
-          (anchor ?? desk.querySelector("[data-pick-overlay]"))?.parentNode?.insertBefore(
-            document.createRange().createContextualFragment(html),
-            anchor ?? desk.querySelector("[data-pick-overlay]"),
-          );
+    zoomLayersFrame = requestAnimationFrame(runZoomLayers);
+  };
+  const runZoomLayers = (): void => {
+    zoomLayersFrame = 0;
+    if (!desk.isConnected) {
+      return;
+    }
+    const zoom = layerZoomFor(sheet.id);
+    const doc = live.document;
+    if (Math.abs(zoom - paintedZoom) > 1e-6 && doc) {
+      paintedZoom = zoom;
+      repaintShapeLayers(live.sheet, doc.selection, desk);
+      const html = renderResizeHandlesHtml({ document: doc, sheet: live.sheet, pxPerIn: PX_PER_IN, zoom });
+      const resize = desk.querySelector("[data-resize-layer]");
+      markSlotDirty("resize");
+      if (resize) {
+        resize.outerHTML = html;
+      } else if (html) {
+        // Inside the resize slot, so a patch paint replaces it rather than adding a second.
+        let anchor = desk.querySelector("[data-pick-overlay]")?.previousSibling ?? null;
+        while (anchor && !(anchor.nodeType === Node.COMMENT_NODE && (anchor as Comment).data === "resize]")) {
+          anchor = anchor.previousSibling;
         }
+        (anchor ?? desk.querySelector("[data-pick-overlay]"))?.parentNode?.insertBefore(
+          document.createRange().createContextualFragment(html),
+          anchor ?? desk.querySelector("[data-pick-overlay]"),
+        );
       }
-      if (live.document) layoutDeviceTags(desk, paperTagsFor(live.document, live.sheet, planTextNow(live.sheet)));
-    });
+    }
+    if (live.document) layoutDeviceTags(desk, paperTagsFor(live.document, live.sheet, planTextNow(live.sheet)));
   };
 
   /**
@@ -1346,12 +1349,18 @@ export function bindDesk(input: {
       // left, so the title block never slides under a panel (critique 3,
       // finding 7). At a zoom he chose, the zoom stays, and so does the point
       // at the center of what he can see (Rayon, feel audit 13).
-      if (camera.fitted || layoutMoved(sheet.id)) {
-        if (!fitPlanForPhone()) fitSheet();
-        return;
-      }
-      if (!recenter()) {
-        applyCamera();
+      // The canvas changed size under him; the fit that follows is Plot's, so no bar blinks up.
+      quietBars = true;
+      try {
+        if (camera.fitted || layoutMoved(sheet.id)) {
+          if (!fitPlanForPhone()) fitSheet();
+          return;
+        }
+        if (!recenter()) {
+          applyCamera();
+        }
+      } finally {
+        quietBars = false;
       }
     },
     reveal,
@@ -1387,6 +1396,7 @@ export function bindDesk(input: {
     if (railMount) {
       bars = bindScrollbars({ desk, mount: railMount, content: deskSpace });
     }
+    quietBars = true;
     // A Sheet opens at Fit sheet exactly once. After that the camera is his, and
     // nothing — no focus change, no re-render — refits it. AUDIT TB-2, TB-3, SC-8.
     if (pinned()) {
@@ -1409,6 +1419,13 @@ export function bindDesk(input: {
       } else {
         recenter();
       }
+    }
+    quietBars = false;
+    // A new desk lays its tags out before its first frame is drawn, not on the
+    // next: for one frame every tag sat unplaced on its symbol (flash hunt).
+    if (zoomLayersFrame) {
+      cancelAnimationFrame(zoomLayersFrame);
+      runZoomLayers();
     }
     // Every re-render hands us a fresh, unscrolled `.desk`. His camera is back on
     // it before we start listening, so the browser pulling a freshly painted
