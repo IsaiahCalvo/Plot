@@ -969,15 +969,24 @@ export function bindDesk(input: {
    * handles carry it, so the hundreds of Devices are not restyled.
    */
   const handleRatio = (zoom: number): number => kitFactor(zoom) / Math.max(zoom, MIN_ZOOM);
+  // Only the hosts a gesture wrote to are touched again: a style write on a
+  // still Notes box rewrote its style attribute for nothing.
+  const zoomedHosts = new Set<Element>();
   const writeHandleZoom = (el: Element, k: number): void => {
     const style = (el as HTMLElement | SVGElement).style;
     const value = Math.abs(k - 1) < 0.002 ? "" : String(Math.round(k * 10000) / 10000);
     if (style.getPropertyValue("--handle-zoom-k") === value) return;
-    if (value) style.setProperty("--handle-zoom-k", value);
-    else style.removeProperty("--handle-zoom-k");
+    if (value) {
+      style.setProperty("--handle-zoom-k", value);
+      zoomedHosts.add(el);
+    } else {
+      style.removeProperty("--handle-zoom-k");
+      zoomedHosts.delete(el);
+    }
   };
-  const syncHandleZoom = (): void => {
-    if (!desk.isConnected) return;
+  /** `moving`: a gesture is moving the camera now. Otherwise only hosts it left scaled are put back. */
+  const syncHandleZoom = (moving = false): void => {
+    if (!desk.isConnected || (!moving && zoomedHosts.size === 0)) return;
     const live = layerZoomFor(sheet.id);
     const svgK = handleRatio(live) / handleRatio(paintedZoom);
     const shownDesk = Number(desk.style.getPropertyValue("--desk-zoom")) || camera.zoom;
@@ -985,12 +994,15 @@ export function bindDesk(input: {
     const hosts = new Set<Element>();
     for (const handle of desk.querySelectorAll(".handle, .handle-grab, .kit-pin, .kit-html")) {
       const host = handle.classList.contains("kit-html") ? handle.parentElement : handle.closest("svg:not(.kit-rotate-icon)");
-      if (host && !hosts.has(host)) {
+      if (host && !hosts.has(host) && (moving || zoomedHosts.has(host))) {
         hosts.add(host);
         writeHandleZoom(host, handle.classList.contains("kit-html") ? htmlK : svgK);
       }
     }
-    for (const left of desk.querySelectorAll("[style*='--handle-zoom-k']")) if (!hosts.has(left)) writeHandleZoom(left, 1);
+    for (const left of [...zoomedHosts]) {
+      if (!left.isConnected) zoomedHosts.delete(left);
+      else if (!hosts.has(left)) writeHandleZoom(left, 1);
+    }
   };
 
   /**
@@ -1047,7 +1059,7 @@ export function bindDesk(input: {
       commitZoomVars();
       return;
     }
-    syncHandleZoom();
+    syncHandleZoom(true);
     window.clearTimeout(settleTimer);
     settleTimer = window.setTimeout(commitZoomVars, ZOOM_SETTLE_MS);
   };
