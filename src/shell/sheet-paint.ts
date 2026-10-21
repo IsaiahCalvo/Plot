@@ -73,6 +73,19 @@ export function chromeEdits(before: string, after: string): ChromeEdit[] | null 
   return edits;
 }
 
+/** Where two chrome skeletons first differ in shape, for `__plotPaintWhy`. */
+export function chromeShapeDiff(before: string, after: string): string {
+  const a = tags(before);
+  const b = tags(after);
+  if (!a || !b) return "markup it cannot follow";
+  const at = (list: Tag[], i: number): string => list.slice(Math.max(0, i - 2), i + 2).map((tag) => `<${tag.name}${tag.attrs.slice(0, 70)}>`).join(" ");
+  for (let i = 0; i < Math.min(a.length, b.length); i += 1) {
+    if (a[i]!.name !== b[i]!.name) return `tag ${i}: ${at(a, i)} -> ${at(b, i)}`;
+    if (a[i]!.text !== b[i]!.text && (a[i]!.hasChildren || b[i]!.hasChildren)) return `words in a parent at ${i}: ${at(a, i)}`;
+  }
+  return `${a.length} tags -> ${b.length}`;
+}
+
 const ATTR = /([^\s=/>]+)(?:\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+)))?/g;
 
 function decode(text: string, scratch: HTMLTextAreaElement): string {

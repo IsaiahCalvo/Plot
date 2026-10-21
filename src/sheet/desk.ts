@@ -138,13 +138,13 @@ import { paperSvg, titleBlockEditFields, titleStripHtml, viewportBoxInches, type
 import { STRIP_HEIGHT_IN, STRIP_INSET_Y_IN, STRIP_RIGHT_IN, STRIP_WIDTH_IN } from "./title-block-layout.ts";
 import { titleBlockCameraPolicy } from "./title-block-camera.ts";
 import { viewportEdgeHtml } from "./edit-mode.ts";
-import { clearFramePick, framePickedOn } from "./frame-pick.ts";
+import { clearFramePick } from "./frame-pick.ts";
 import { devicesAt } from "./stack-pick.ts";
 import { UNDERLAY_FADED_MATRIX } from "../document/underlay-display.ts";
 import { layoutDeviceTags } from "./device-tags.ts";
 import { refreshUnderlayDetail } from "./underlay-detail.ts";
 import { paperTagsFor } from "../document/print-devices.ts";
-import { planTextNow } from "../document/plan-text-read.ts";
+import { planTextNow, planTextPending } from "../document/plan-text-read.ts";
 import { reattachTextEditor } from "./text-edit.ts";
 import { createDoubleTapTracker, DOUBLE_TAP_TOUCH_SLOP_PX } from "./double-tap.ts";
 export { underlayPaintKey } from "./underlay-paint-key.ts";
@@ -524,7 +524,7 @@ export function renderPaperHtml(input: DeskRenderInput, sheet: Sheet, opts: { li
               ${scaleOverlayHtml(sheet)}
               </div>
             </div>
-            ${viewportEdgeHtml(view, liveVp ? undefined : input.focus, framePickedOn(sheet.id))}
+            ${viewportEdgeHtml(view, liveVp ? undefined : input.focus)}
             ${liveVp ? liveViewEdgeHtml(liveVp) : ""}
             ${planFurnitureHtml(input.document, sheet)}
             <div class="notes-slot">${slot(
@@ -848,7 +848,7 @@ export function bindDesk(input: {
           );
         }
       }
-      if (live.document) layoutDeviceTags(desk, paperTagsFor(live.document, live.sheet, planTextNow(live.sheet)));
+      if (live.document) layoutDeviceTags(desk, paperTagsFor(live.document, live.sheet, planTextNow(live.sheet)), planTextPending(live.sheet));
     });
   };
 
@@ -1445,7 +1445,7 @@ export function bindDesk(input: {
   if (typeof document !== "undefined" && document.fonts) {
     void document.fonts.ready.then(() => {
       if (desk.isConnected) {
-        if (live.document) layoutDeviceTags(desk, paperTagsFor(live.document, live.sheet, planTextNow(live.sheet)));
+        if (live.document) layoutDeviceTags(desk, paperTagsFor(live.document, live.sheet, planTextNow(live.sheet)), planTextPending(live.sheet));
       }
     });
   }
@@ -1457,9 +1457,9 @@ export function bindDesk(input: {
     const plain = (mode: DeskFocus): boolean => mode === "sheet" || mode === "viewport";
     if (!plain(from) || !plain(focus) || input.pendingBlockId || input.pendingMarkerNoteId) return false;
     if (liveViewportId() !== null || liveExtraViewport(sheet) !== null) return false;
-    // Leaving with the plan zoomed or panned inside the frame puts it back in its
-    // printed framing, and the screen-size layers follow the zoom: a full paint.
-    if (from === "viewport" && (vpCam.zoom !== 1 || vpCam.xIn !== 0 || vpCam.yIn !== 0)) return false;
+    // Leaving with the plan zoomed or panned inside the frame keeps that view, as
+    // an AutoCAD viewport does, so the layers on screen stay right as they are.
+    // (This used to send every such leave to a full paint: a 300 ms stall.)
     // Every gesture bound here reads the mode at event time, so this is the switch.
     input.focus = focus;
     desk.dataset.focus = focus;
@@ -2056,10 +2056,16 @@ export function bindDesk(input: {
       bindDrawGestures({
         viewport,
         root: input.root,
-        sheet,
+        // Live, as the Wall tool reads it: a shape drawn is a patch now, not a
+        // rebind, and the next one snaps to it (main.ts render).
+        get sheet() {
+          return live.sheet;
+        },
         zoom: () => camera.zoom,
         tool: input.tool ?? "select",
-        document: input.document,
+        get document() {
+          return live.document ?? input.document;
+        },
         circleConstruction: input.circleConstruction ?? "radius",
         arcConstruction: input.arcConstruction ?? "3point",
         stroke: input.stroke ?? defaultStroke(),
@@ -2187,18 +2193,24 @@ export function bindDesk(input: {
   input.root.querySelector<HTMLButtonElement>("[data-place-marker]")?.addEventListener("click", () => {
     input.onPlaceMarker?.();
   });
-  input.root.querySelector<HTMLInputElement>("[data-pending-puff]")?.addEventListener("change", (event) => {
-    const field = event.currentTarget;
-    if (field instanceof HTMLInputElement) {
-      input.onPendingPuff?.(field.checked);
-    }
-  });
-  input.root.querySelector<HTMLSelectElement>("[data-retarget-marker]")?.addEventListener("change", (event) => {
-    const field = event.currentTarget;
-    if (field instanceof HTMLSelectElement && field.value) {
-      input.onRetargetMarker?.(field.value);
-    }
-  });
+  // The Notes list is a paint slot (a Sheet switch swaps it), so its two
+  // bound controls are bound again whenever a patch swaps it.
+  const bindNotesListControls = (root: ParentNode): void => {
+    root.querySelector<HTMLInputElement>("[data-pending-puff]")?.addEventListener("change", (event) => {
+      const field = event.currentTarget;
+      if (field instanceof HTMLInputElement) {
+        input.onPendingPuff?.(field.checked);
+      }
+    });
+    root.querySelector<HTMLSelectElement>("[data-retarget-marker]")?.addEventListener("change", (event) => {
+      const field = event.currentTarget;
+      if (field instanceof HTMLSelectElement && field.value) {
+        input.onRetargetMarker?.(field.value);
+      }
+    });
+  };
+  bindNotesListControls(input.root);
+  onSlotPatched("notes-list", bindNotesListControls, { desk: true });
   input.root.querySelector<HTMLButtonElement>("[data-delete-marker]")?.addEventListener("click", () => {
     input.onDeleteMarker?.();
   });

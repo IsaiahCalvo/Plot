@@ -1,5 +1,6 @@
 import { FLOOR_HINT, floorLabel, parseFloor } from "./document/floor-label.ts";
 import { notesGoTo } from "./sheet/notes-goto.ts";
+import { syncFramePick } from "./sheet/frame-pick.ts";
 import { devicesLandedOn, landedOnWords } from "./document/landed-on.ts";
 import { onPlanTextRead, usePdfjs, type PdfjsLike } from "./document/plan-text-read.ts";
 import { openMenuAt } from "./sheet/context-menu-bind.ts";
@@ -113,17 +114,17 @@ import { missingPlotWords, plotPathForBoot, sessionPathOk } from "./document/boo
 import { cameraFor, bindDesk, layerZoomFor, repaintShapeLayers, stashUnderlayGraphic, switchDeskMode, updateDeskLive } from "./sheet/desk.ts";
 import { isPlainMode, setDockMode, skeletonInMode } from "./shell/mode-paint.ts";
 import { bindDeskScope } from "./shell/bind-scope.ts";
-import { applyChromeEdits, chromeEdits, splitDesk } from "./shell/sheet-paint.ts";
+import { applyChromeEdits, chromeEdits, chromeShapeDiff, splitDesk } from "./shell/sheet-paint.ts";
 import { repaintViewCones } from "./sheet/view-cone-layer.ts";
 import { repaintRanges } from "./sheet/range-layer.ts";
 import { pathwayDrawAction, pathwayDrawnStatus } from "./sheet/pathway-command.ts";
 import { repaintPathways } from "./sheet/pathway-layer.ts";
 import { PX_PER_IN } from "./sheet/camera.ts";
-import { captureRowMoves, changedSlots, clearDirtySlots, onSlotPatched, patchSlots, splitSlots, type SplitPaint } from "./shell/paint-slots.ts";
+import { captureRowMoves, changedSlots, clearDirtySlots, fillCam, onSlotPatched, patchCam, patchSlots, splitSlots, type SplitPaint } from "./shell/paint-slots.ts";
 import { layoutDeviceTags } from "./sheet/device-tags.ts";
 import { adoptDeviceLayer, patchDeviceLayer } from "./sheet/device-layer.ts";
 import { paperTagsFor } from "./document/print-devices.ts";
-import { planTextNow } from "./document/plan-text-read.ts";
+import { planTextNow, planTextPending } from "./document/plan-text-read.ts";
 import { TAG_AT_MAX_IN, type DevicePin } from "./document/device.ts";
 import { renderAppFrameHtml } from "./shell/frame.ts";
 import { keepPanelFocus, panelAction } from "./shell/selection-panel.ts";
@@ -788,7 +789,19 @@ function bindKey(focus: DeskFocus = state.focus, sheetId: string | null = state.
   ]);
 }
 
+/** bindKey's slots a desk swap can take: the Sheet, the tool, the circle and arc construction, the pen. */
+const DESK_KEY_SLOTS = new Set([0, 2, 7, 8, 9]);
+
+function onlyDeskInputsDiffer(before: string, after: string): boolean {
+  if (before === after) return false;
+  const a = JSON.parse(before) as unknown[];
+  const b = JSON.parse(after) as unknown[];
+  return a.length === b.length && a.every((value, index) => DESK_KEY_SLOTS.has(index) || JSON.stringify(value) === JSON.stringify(b[index]));
+}
+
 let paintSerial = 0;
+/** Why the last mode flip could not patch, for `__plotPaintWhy`. */
+let modePaintMiss = "";
 
 /** Full paints and patches since load; the scale walk reads them (scripts/perf). */
 const paintCounts = { full: 0, patch: 0 };
@@ -797,9 +810,8 @@ const paintWhy: string[] = [];
 (globalThis as { __plotPaintWhy?: string[] }).__plotPaintWhy = paintWhy;
 
 /** One line on why a paint could not patch: the first place the skeleton changed, or what else stopped it. */
-function fullPaintReason(last: { key: string; skeleton: string } | null, next: { skeleton: string }, key: string, tool: string): string {
+function fullPaintReason(last: { key: string; skeleton: string } | null, next: { skeleton: string }, key: string): string {
   if (!last) return "first paint";
-  if (tool !== "select") return `tool ${tool}`;
   if (last.key !== key) return `mode ${last.key} -> ${key}`;
   if (last.skeleton === next.skeleton) return "a slot was missing";
   let at = 0;
@@ -879,23 +891,29 @@ function render(): void {
   if (slide) queueMicrotask(slide);
   const paint = splitSlots(appHtml());
   const key = bindKey();
-  if (lastPaint && lastPaint.key === key && lastPaint.skeleton === paint.skeleton && state.tool === "select" && patchPaint(app, paint)) {
+  // Any tool, not just Select: the desk's gestures read the Sheet live, so a
+  // shape drawn with a tool armed swaps its slot instead of rebuilding the app
+  // (a 230 to 330 ms stall after each rectangle, flash hunt 2026-10-21).
+  if (lastPaint && lastPaint.key === key && lastPaint.skeleton === paint.skeleton && patchPaint(app, paint)) {
     lastPaint = { ...paint, key, focus: state.focus, sheetId: state.selectedSheetId };
     paintCounts.patch += 1;
     return;
   }
+  modePaintMiss = "";
   if (lastPaint && lastPaint.key !== key && state.tool === "select" && modePaint(app, paint, key)) {
     paintCounts.patch += 1;
     return;
   }
-  const sheetSwitch = Boolean(lastPaint && lastPaint.sheetId !== state.selectedSheetId && bindKey(state.focus, lastPaint.sheetId) === lastPaint.key);
-  if (sheetSwitch && state.tool === "select" && sheetPaint(app, paint, key)) {
+  // Another Sheet, another tool or another pen: the chrome keeps its nodes and
+  // only the desk is built and bound again. Arming a tool used to rebuild the
+  // whole app, a 250 to 360 ms stall after each tool button.
+  if (lastPaint && lastPaint.focus === state.focus && onlyDeskInputsDiffer(lastPaint.key, key) && sheetPaint(app, paint, key)) {
     paintCounts.patch += 1;
     return;
   }
   paintCounts.full += 1;
   // Why this paint was full, for the flash hunts: read `__plotPaintWhy` in a browser walk.
-  paintWhy.push(fullPaintReason(lastPaint, paint, key, state.tool));
+  paintWhy.push(modePaintMiss ? (modePaintMiss.startsWith("sheet switch") ? modePaintMiss : `mode flip: ${modePaintMiss}`) : fullPaintReason(lastPaint, paint, key));
   if (paintWhy.length > 40) paintWhy.shift();
   const restorePanelFocus = keepPanelFocus();
   const restoreNoteFocus = keepNoteFocus();
@@ -921,6 +939,7 @@ function render(): void {
   syncSheetStrip();
   syncDeviceTabStop(app);
   syncKeyPlace();
+  syncFramePick();
 }
 
 /**
@@ -932,18 +951,24 @@ function modePaint(app: HTMLElement, paint: SplitPaint, key: string): boolean {
   const before = lastPaint!;
   const from = before.focus;
   const to = state.focus;
-  if (from === to || !isPlainMode(from) || !isPlainMode(to) || bindKey(from) !== before.key) return false;
-  if (skeletonInMode(before.skeleton, from, to, { from: editBarHtml(from), to: editBarHtml(to) }) !== paint.skeleton) return false;
-  if (!switchDeskMode(to)) return false;
+  const miss = (why: string): false => {
+    modePaintMiss = why;
+    return false;
+  };
+  if (from === to) return false;
+  if (!isPlainMode(from) || !isPlainMode(to) || bindKey(from) !== before.key) return miss("not a plain mode flip");
+  const flipped = skeletonInMode(before.skeleton, from, to, { from: editBarHtml(from), to: editBarHtml(to) });
+  if (flipped !== paint.skeleton) return miss(flipped === null ? "a mode mark is missing" : fullPaintReason({ key, skeleton: flipped }, paint, key));
+  if (!switchDeskMode(to)) return miss("the desk would not switch");
   if (!setDockMode(app, to, editBarHtml(to))) {
     lastPaint = null;
-    return false;
+    return miss("the dock would not switch");
   }
   lastPaint = { ...before, skeleton: paint.skeleton, key, focus: to };
   if (!patchPaint(app, paint)) {
     // Half switched: the full paint that follows rebuilds it all.
     lastPaint = null;
-    return false;
+    return miss("the patch failed");
   }
   lastPaint = { ...paint, key, focus: to, sheetId: before.sheetId };
   return true;
@@ -966,9 +991,15 @@ function sheetPaint(app: HTMLElement, paint: SplitPaint, key: string): boolean {
   const was = splitDesk(before.skeleton);
   const now = splitDesk(paint.skeleton);
   const filled = splitDesk(fillSlots(paint));
-  if (!bindAgain || !state.document || !selectedSheet() || !stack || !region || !was || !now || !filled) return false;
+  if (!bindAgain || !state.document || !selectedSheet() || !stack || !region || !was || !now || !filled) {
+    modePaintMiss = `sheet switch: ${!bindAgain ? "no desk bind" : !was || !now || !filled ? "no desk region" : "nothing to switch"}`;
+    return false;
+  }
   const edits = chromeEdits(was.chrome, now.chrome);
-  if (!edits) return false;
+  if (!edits) {
+    modePaintMiss = `sheet switch: the chrome changed shape: ${chromeShapeDiff(was.chrome, now.chrome)}`;
+    return false;
+  }
   const restorePanelFocus = keepPanelFocus();
   const restoreNoteFocus = keepNoteFocus();
   const restoreDeviceFocus = keepDeviceFocus();
@@ -999,6 +1030,7 @@ function sheetPaint(app: HTMLElement, paint: SplitPaint, key: string): boolean {
   syncSheetStrip();
   syncDeviceTabStop(app);
   syncKeyPlace();
+  syncFramePick();
   return true;
 }
 
@@ -1018,16 +1050,19 @@ function patchPaint(app: HTMLElement, paint: SplitPaint): boolean {
   if (!patchSlots(app, paint.slots, slotNames)) {
     return false;
   }
+  patchCam(app, paint.cam);
   keepMenusStill();
-  if (names.includes("devices")) {
-    // New marks carry no tag layout yet; it is measured once, reads before writes.
-    const desk = app.querySelector<HTMLElement>("[data-desk]");
-    if (desk) layoutDeviceTags(desk, paperTagsFor(state.document, sheet, planTextNow(sheet)));
-    syncDeviceTabStop(app);
-  }
+  // New marks carry no tag layout yet, and the plan's words landing late move
+  // tags off them (print-devices.ts). Laid out on every patch: it is arithmetic
+  // and writes only what changed. Left to the next full paint, the tags hopped
+  // on some later click (title block, a pick) instead.
+  const desk = app.querySelector<HTMLElement>("[data-desk]");
+  if (desk) layoutDeviceTags(desk, paperTagsFor(state.document, sheet, planTextNow(sheet)), planTextPending(sheet));
+  if (names.includes("devices")) syncDeviceTabStop(app);
   refreshScheduleGrid(state.document);
   followDerivedRooms();
   syncKeyPlace();
+  syncFramePick();
   applyChromeState();
   reattachTextEditor();
   restorePanelFocus();
@@ -1047,10 +1082,10 @@ function patchPaint(app: HTMLElement, paint: SplitPaint): boolean {
 }
 
 function fillSlots(paint: SplitPaint): string {
-  return paint.skeleton.replace(/<!--\[([\w-]+)--><!--\1\]-->/g, (all, name: string) => {
+  return fillCam(paint.skeleton.replace(/<!--\[([\w-]+)--><!--\1\]-->/g, (all, name: string) => {
     const html = paint.slots.get(name);
     return html === undefined ? all : `<!--[${name}-->${html}<!--${name}]-->`;
-  });
+  }), paint.cam);
 }
 
 function appHtml(): string {

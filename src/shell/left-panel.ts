@@ -151,7 +151,7 @@ export function renderLeftSideHtml(input: LeftPanelInput): string {
     },
     {
       name: "notes",
-      html: `${head("Notes")}<div class="pane-body is-flush">${input.sheet ? renderNotesListHtml({ sheet: input.sheet, pendingMarkerNoteId: input.pendingMarkerNoteId, pendingMarkerPuff: input.pendingMarkerPuff, selectedNoteId: highlightedNoteId(input.document.selection, input.sheet.markers), refs: input.document }) : noSheet}</div>`,
+      html: `${head("Notes")}<div class="pane-body is-flush">${slot("notes-list", input.sheet ? renderNotesListHtml({ sheet: input.sheet, pendingMarkerNoteId: input.pendingMarkerNoteId, pendingMarkerPuff: input.pendingMarkerPuff, selectedNoteId: highlightedNoteId(input.document.selection, input.sheet.markers), refs: input.document }) : noSheet)}</div>`,
     },
     {
       name: "markups",

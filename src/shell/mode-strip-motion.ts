@@ -26,7 +26,7 @@ import { afterGrow } from "./command-line.ts";
  * way at 4x and diffs the end frames against the resting shapes (0 px).
  */
 
-let shown: { html: string; need: number; rest: number } | null = null;
+let shown: { html: string; need: number; rest: number; tabs: string } | null = null;
 
 /**
  * The strip's whole line at its natural width: its name, the line, the tools
@@ -58,6 +58,11 @@ export function animateModeStrip(frame: HTMLElement): void {
   if (strip) {
     // The resting card is as wide as its row of tabs; the strip may need more.
     const rail = strip.parentElement?.querySelector<HTMLElement>(":scope > [data-sheet-tab-rail]");
+    // Nothing on the strip or the tabs changed (a pick, a drag): measuring
+    // again only forced a layout, 20 ms of every patch in Viewport mode.
+    const html = strip.outerHTML.replace(" is-opening", "");
+    const tabs = rail?.textContent ?? "";
+    if (shown && shown.html === html && shown.tabs === tabs) return;
     const rest = rail?.getBoundingClientRect().width ?? 0;
     const need = stripNeed(strip);
     setWidths(strip.closest<HTMLElement>(".sheet-tabs"), need, rest);
@@ -65,7 +70,7 @@ export function animateModeStrip(frame: HTMLElement): void {
       strip.classList.add("is-opening");
       afterGrow(strip, () => strip.classList.remove("is-opening"));
     }
-    shown = { html: strip.outerHTML.replace(" is-opening", ""), need, rest };
+    shown = { html, need, rest, tabs };
     return;
   }
   const was = shown;

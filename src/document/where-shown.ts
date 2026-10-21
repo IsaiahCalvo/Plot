@@ -210,15 +210,31 @@ function placesOf(doc: PlotDocument, device: Device): ShownPlace[] {
   return [...out, ...tablePlaces(ctx, out)];
 }
 
-let memo: { doc: PlotDocument; ref: Ref; places: ShownPlace[] } | null = null;
+/**
+ * The answers for the Project as it was last asked, by Ref. A pick makes a new
+ * document that differs only in its selection, and working every page out
+ * again on each pick took 95 ms of a 250 ms stall (flash hunt, 2026-10-21).
+ * Documents are never changed in place, so equal fields mean equal answers.
+ */
+let memo: { doc: PlotDocument; places: Map<Ref, ShownPlace[]> } | null = null;
+
+function sameButSelection(a: PlotDocument, b: PlotDocument): boolean {
+  if (a === b) return true;
+  const keys = Object.keys(a) as (keyof PlotDocument)[];
+  if (keys.length !== Object.keys(b).length) return false;
+  return keys.every((key) => key === "selection" || a[key] === b[key]);
+}
 
 /** Every page and table that shows one item, in the set's order, tables last. Only Devices answer for now. */
 export function whereShown(doc: PlotDocument, ref: Ref): ShownPlace[] {
-  if (memo && memo.doc === doc && memo.ref === ref) return memo.places;
+  if (!memo || !sameButSelection(memo.doc, doc)) memo = { doc, places: new Map() };
+  const known = memo.places.get(ref);
+  if (known) return known;
   const id = deviceIdOfRef(ref);
   const device = id ? doc.devices.find((one) => one.id === id) : undefined;
-  const places = device ? placesOf(doc, device) : [];
-  memo = { doc, ref, places };
+  const places = device ? placesOf(memo.doc, device) : [];
+  if (memo.places.size > 200) memo.places.clear();
+  memo.places.set(ref, places);
   return places;
 }
 

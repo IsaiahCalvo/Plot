@@ -16,6 +16,11 @@ export function framePickedOn(sheetId: string): boolean {
   return pickedSheet === sheetId;
 }
 
+/** Put the pick on the frame on screen: the desk's markup never carries it (desk.ts), so a pick or its end is no change to the page's skeleton. */
+export function syncFramePick(): void {
+  paint();
+}
+
 function paint(): void {
   if (typeof document === "undefined") return;
   for (const edge of document.querySelectorAll<SVGElement>("[data-viewport-edge]")) {

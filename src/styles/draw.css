@@ -173,6 +173,21 @@
   pointer-events: none;
 }
 
+/* While the plan's words are still being read a tag's spot is not final
+   (device-tags.ts), so it waits out of sight and fades in where it prints,
+   instead of showing once and hopping half a second later. */
+.device-label,
+.device-leader {
+  transition: opacity 140ms ease-out;
+}
+
+.device-layer[data-tags-wait] .device-label,
+.device-layer[data-tags-wait] .device-leader {
+  opacity: 0;
+  visibility: hidden;
+  transition: none;
+}
+
 /* Rayon moves what you press and drag: in Select, a tag takes the press and
    drags alone (device-drag.ts); a click on it still picks its Device. */
 .desk[data-focus="viewport"][data-tool="select"] .device-mark .device-label {
