@@ -83,7 +83,8 @@ function onMutations(records: MutationRecord[]): void {
       // A copy taking its own leave is not a dialog closing.
       if (!(node instanceof Element) || node.classList.contains("is-leaving") || node.isConnected) continue;
       if (node.matches(BACKDROPS)) gone.push(node);
-      else gone.push(...node.querySelectorAll(BACKDROPS));
+      // A class lookup, not a selector walk: a Sheet switch takes thousands of nodes off at once.
+      else if (node.getElementsByClassName("dialog-backdrop").length > 0) gone.push(...node.querySelectorAll(BACKDROPS));
     }
   }
   if (gone.length === 0) return;
