@@ -126,6 +126,18 @@ export function sourceWords(source: string): string {
   return source.replace(/\bRev(\d)/, "Rev $1").replace(/\s+p\.\s*(\d+)$/, ", page $1");
 }
 
+/** A subtitle like the library's own for this kind: a new Door Typical showed a camera's. */
+const SUBTITLE_EXAMPLE: Record<Typical["kind"], string> = {
+  door: "Card Reader Door, Electric Strike",
+  camera: "Interior fixed dome, recessed",
+  intercom: "Video intercom, surface mount",
+  misc: "Panic button, under desk",
+  av: "Ceiling speaker",
+  network: "Wi-Fi Access Point, Ceiling",
+  lens: "Interior strobe",
+  clock: "Wireless clock, wall mount",
+};
+
 export function typicalEditorHtml(document: PlotDocument, typical: Typical, edit: boolean): string {
   const info = TYPICAL_KIND_INFO[typical.kind];
   const code = `<div class="pp-pair">${field("family", typical.family, "Family letter", edit, 'maxlength="1"')}${field("number", String(typical.number), "Number", edit, 'inputmode="numeric"')}</div>`;
@@ -136,7 +148,7 @@ export function typicalEditorHtml(document: PlotDocument, typical: Typical, edit
       ${row("Code", code)}
       ${row("", `<button type="button" class="pp-btn pp-btn-inline" data-ty-renumber="${esc(typical.family)}" ${edit ? "" : "disabled"} title="Number ${esc(typical.family)} Typicals 1, 2, 3 with no gaps">Close gaps in ${esc(typical.family)}</button>`)}
       ${row("Title", field("title", typical.title, "Title", edit, `placeholder="${esc(info.titleWord)}"`))}
-      ${row("Subtitle", field("subtitle", typical.subtitle, "Subtitle", edit, 'placeholder="Interior fixed dome, recessed"'))}
+      ${row("Subtitle", field("subtitle", typical.subtitle, "Subtitle", edit, `placeholder="${esc(SUBTITLE_EXAMPLE[typical.kind])}"`))}
       ${drawingHtml(typical, edit)}
       <p class="p-group">Parts</p>
       ${partsHtml(typical, edit)}
