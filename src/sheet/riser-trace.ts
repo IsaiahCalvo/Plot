@@ -110,6 +110,57 @@ let justDragged = false;
 /** The label his last click picked (Visio picks the shape): F2, Enter and the arrows act on it. */
 let picked: string | null = null;
 
+/**
+ * Visio's click-again pick inside a group ("Group or ungroup shapes in
+ * Visio": "select the group, then click the shape you want"). The first click
+ * on a riser group picks the whole group, its Devices; a second, separate
+ * click picks the part under it: the label's words or the symbol. The group
+ * stays picked behind it, drawn faint, as Visio greys the group's box. A part
+ * cannot come off on its own, so Delete on a part never deletes the Devices.
+ */
+type Member = { key: string; part: "label" | "symbol" };
+let member: Member | null = null;
+let memberSheet: CSSStyleSheet | null = null;
+
+function paintMember(): void {
+  if (typeof CSSStyleSheet === "undefined") return;
+  if (!memberSheet) {
+    try {
+      memberSheet = new CSSStyleSheet();
+      document.adoptedStyleSheets = [...document.adoptedStyleSheets, memberSheet];
+    } catch {
+      return;
+    }
+  }
+  if (!member) {
+    memberSheet.replaceSync("");
+    return;
+  }
+  const key = `[data-riser-group="${CSS.escape(member.key)}"]`;
+  const label = `${key}[data-riser-label]`;
+  const rest = member.part === "label" ? `${key}:not([data-riser-label])` : label;
+  const own = member.part === "label" ? label : `${key}:not([data-riser-label])`;
+  memberSheet.replaceSync([
+    // The rest of the group: faint, the group still picked behind the part.
+    `.riser-sheet :is(line, path, ellipse)${rest} { stroke: var(--accent-mid) !important; stroke-width: 1px !important; }`,
+    `.riser-sheet text${rest} { fill: var(--accent-mid) !important; }`,
+    `.riser-sheet rect.rs-label-box${rest} { stroke: none !important; }`,
+    // The part: its words' box drawn solid, as Visio draws a subselected shape's box.
+    `.riser-sheet rect.rs-label-box${own} { stroke: var(--accent) !important; stroke-width: 1px !important; stroke-dasharray: none !important; }`,
+  ].join("\n"));
+}
+
+function setMember(next: Member | null): void {
+  if (member?.key === next?.key && member?.part === next?.part) return;
+  member = next;
+  paintMember();
+}
+
+/** The part picked inside the group, if any (generated-shape-menu.ts, walks). */
+export function riserMember(): Member | null {
+  return member;
+}
+
 /** Screen px a label snaps from, as maxGraph's guides take half of draw.io's 10 px grid. */
 const SNAP_PX = 5;
 /** Plot keeps a label within a foot of home (closet-apply.ts). */
@@ -368,6 +419,21 @@ function onKey(event: KeyboardEvent): void {
     event.stopImmediatePropagation();
     return;
   }
+  if (member && svg) {
+    if (event.key === "Escape") setMember(null);
+    // A part cannot come off on its own: Delete on it must never take the group's Devices.
+    else if ((event.key === "Delete" || event.key === "Backspace") && !event.ctrlKey && !event.metaKey) {
+      event.preventDefault();
+      event.stopImmediatePropagation();
+      editHost.peek()?.say(member.part === "label" ? "The label stays while its Devices do. To delete them, click away, then pick the group." : "The symbol stays while its Devices do. To delete them, click away, then pick the group.");
+      return;
+    } else if (member.part === "symbol" && nudgeDelta(event.key, event)) {
+      event.preventDefault();
+      event.stopImmediatePropagation();
+      editHost.peek()?.say("Plot draws the symbol from the closets. Drag its label to make room.");
+      return;
+    }
+  }
   if (!picked) return;
   const group = groupOf(picked);
   const still = group && pickedNow(group);
@@ -383,6 +449,13 @@ function onKey(event: KeyboardEvent): void {
     event.preventDefault();
     event.stopImmediatePropagation();
     editRiserLabel(picked);
+    return;
+  }
+  // Typing with a group or its label picked types over the words (Visio: "select the shape and start
+  // typing"). The editor opens with the words selected and takes this key, so the first letter lands.
+  if (event.key.length === 1 && !event.ctrlKey && !event.metaKey && event.key !== " ") {
+    event.stopImmediatePropagation();
+    if (!editRiserLabel(picked)) event.preventDefault();
     return;
   }
   // Arrows nudge the picked label by Plot's nudge steps (Visio: "Nudge the selected shape").
@@ -712,6 +785,11 @@ function cancelClosetDrag(): boolean {
 }
 
 export function bindRiserTrace(): void {
+  // A part's pick ends with its group's: a click elsewhere, the panel, Esc or Undo.
+  selection.onChange(() => {
+    const group = member ? groupOf(member.key) : undefined;
+    if (member && !(group && pickedNow(group))) setMember(null);
+  });
   document.addEventListener("pointerover", (event) => {
     if (!drag?.moved) light(traced(event.target));
   });
@@ -754,6 +832,16 @@ export function bindRiserTrace(): void {
     const group = hit.attr === "data-riser-group" ? groupOf(hit.value) : undefined;
     // Shift, Ctrl or Cmd adds the group to the pick (slice 16), so two groups share one selection bar.
     const adding = event.shiftKey || event.ctrlKey || event.metaKey;
+    // A second, separate click on the picked group picks the part under it (Visio's subselect).
+    // The click a double-click ends with keeps the part, so the double-click edits it.
+    if (group && !adding && picked === group.key && pickedNow(group)) {
+      if (event.detail <= 1 || !member) {
+        const onLabel = event.target instanceof Element && event.target.closest("[data-riser-label]");
+        setMember({ key: group.key, part: onLabel ? "label" : "symbol" });
+      }
+      return;
+    }
+    setMember(null);
     const ids = group ? withPicked(current, selection.get() ?? current.selection, group.deviceIds, adding) : [];
     // The group is one shape: its words are the part that moves, so the arrows and F2 act on them.
     picked = group && !adding ? group.key : null;
