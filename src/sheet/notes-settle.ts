@@ -20,6 +20,13 @@ import { underlayPaintKey } from "./underlay-paint-key.ts";
 
 /** What the notes' spot depends on, per Sheet, as last measured this session. */
 const measured = new Map<string, string>();
+/** The floor plan each Sheet's notes were last measured against. */
+const measuredPlan = new Map<string, string>();
+
+function planKey(sheet: Sheet): string {
+  const underlay = sheet.viewport.underlay;
+  return JSON.stringify(underlay && !isLayerHidden(sheet.layerStates, underlay.layerId) ? underlayPaintKey(underlay) : null);
+}
 
 export function notesSettleKey(sheet: Sheet): string {
   const underlay = sheet.viewport.underlay;
@@ -49,6 +56,7 @@ export function settleNotesSpot(document: PlotLike & { readonly devices: readonl
   const pick = pickNotesCorner(document, sheet, { widthIn: frame.widthIn, heightIn: frame.heightIn });
   if (!pick) return "wait";
   measured.set(sheet.id, key);
+  measuredPlan.set(sheet.id, planKey(sheet));
   const { box } = pick;
   // Low on the sheet the list keeps its foot, high up its head, as notes-fit.ts grows it.
   const area = viewportBoxInches(sheet);
@@ -78,11 +86,15 @@ const gaveUp = new Set<string>();
  * True while notes Plot placed wait for their first look this session (flash
  * hunt, 2026-10-21). They used to draw at their old spot and jump to the blank
  * corner half a second after the Sheet opened; now the desk keeps them out of
- * sight until the corner is known, and they show once, in their place.
+ * sight until the corner is known, and they show once, in their place. The
+ * same once a floor plan is placed or swapped: the notes sat in the old corner
+ * while the plan drew, then jumped when he left the Viewport (full job walk,
+ * 2026-10-21). They now show with the plan, in the corner it leaves blank.
  */
 export function notesAwaitSettle(sheet: Sheet): boolean {
   const frame = sheet.notes;
-  if (!frame || frame.placed !== false || measured.has(sheet.id) || gaveUp.has(sheet.id)) return false;
+  if (!frame || frame.placed !== false || gaveUp.has(sheet.id)) return false;
+  if (measured.has(sheet.id) && measuredPlan.get(sheet.id) === planKey(sheet)) return false;
   return !isLayerHidden(sheet.layerStates, frame.layerId) && !isLayerLocked(sheet.layerStates, frame.layerId);
 }
 
@@ -94,5 +106,6 @@ export function giveUpNotesSettle(sheetId: string): void {
 /** Forget what was measured (a job opened or closed), so its Sheets are looked at afresh. */
 export function forgetNotesSettle(): void {
   measured.clear();
+  measuredPlan.clear();
   gaveUp.clear();
 }
